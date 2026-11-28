@@ -30,18 +30,7 @@ constant Six = TypeEntry("Strict/Six", Rgb.members + Rgb.members, List(MethodEnt
 constant LoggedRgb = TypeEntry("Strict/LoggedRgb", Rgb.members + MemberEntry.LoggerMember, List(MethodEntry))
 constant Ranges = MlirLanes(MlirFunction((MlirLayout.Byting, Mono, Septet, Six, LoggedRgb), Mono, Making), 3)
 IsPacked(kind Text) Boolean
-	Sample.IsPacked("Rgb")
-	Sample.IsPacked("Strict/Rgb")
-	Sample.IsPacked("Byte") is false
-	couples = MlirCouples(function, 0)
-	layout = MlirLayout(function)
-	mutable parts = 0
-	for function.TypeOf(kind, true).members
-		if couples.IsPart(value)
-			if layout.IsByte(value.typeName) is false
-				return false
-			parts = parts + 1
-	parts >= 2 and parts <= 6
+	MlirShapes(function).IsPacked(kind)
 Members(kind Text) Texts
 	Sample.Members("Rgb") is ("red", "green", "blue")
 	(Ranges.IsPacked("Mono") or Ranges.IsPacked("Septet")) is false

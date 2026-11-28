@@ -11,7 +11,6 @@ constant Summing = TypeEntry("Strict/Math/Summing", List(MemberEntry) + Numbers,
 constant Reader = MlirFlats(MlirFunction((Tripling, Summing), Tripling, Tripling.methods.Last), 1)
 constant HalvedInstructions = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)), InstructionEntry.Return(2))
 constant Halving = TypeEntry("Strict/Math/Halving", List(MemberEntry) + Numbers, (Validating, MethodEntry("Halved", List(MemberEntry), "Strict/List(Number)", HalvedInstructions)))
-constant Accessors = ("X", "Y", "Z", "W", "Length", "Count")
 constant Construction = InstructionEntry.Invoke(4, ("Strict/Math/Tripling", "from", "Strict/Math/Tripling", "numbers"), List(Number) + 3, -1)
 constant FillingStart = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "listResult0"), InstructionEntry.LoadNumber(1, 2))
 constant Filling = FillingStart + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.LoadNumber(2, 3), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "listResult0"))
@@ -19,36 +18,18 @@ constant MadeEnding = List(InstructionEntry) + InstructionEntry.Named(Instructio
 constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", (List(InstructionEntry) + MlirOwned.Empty) + Filling + MadeEnding)
 constant Made = MlirFlats(MlirFunction((Tripling, Summing), Tripling, Making), 2)
 constant Sample = MlirFlats(MlirFunction((Tripling, Summing), Tripling, Zed), 1)
-constant MaximumCount = 16
 constant Listed = TypeEntry(Tripling, members = List(MemberEntry) + MemberEntry(Numbers, typeName = "Strict/Numbers"))
-constant Unflat = MemberEntry("", "Strict/Number", List(InstructionEntry), false)
 constant Looked = MlirFlats(MlirFunction((Tripling, Summing), Tripling, Zed, typeIndex = Dictionary(("Strict/Math/Tripling", 0), ("Tripling", 0))), 1)
+constant Wide = TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry(Numbers, Bits = 64), List(MethodEntry))
 Count(kind Text) Number
 	Sample.Count("Tripling") is 3 and Sample.Count("Strict/Math/Tripling") is 3
-	Sample.Count("Summing") is 0
-	MlirFlats(MlirPacking.Halved.function, 0).Count("Halving") is 3
-	Sample.Count("Number") is 0
-	Looked.Count("Strict/Math/Tripling") is 3
-	type = function.TypeOf(kind, true)
-	member = Flat(type)
-	isListed = member.typeName.EndsWith("s") or member.typeName.EndsWith(")")
-	if isListed is false or TypeEntry.ShortName(member.typeName) is not in ("List(Number)", "Numbers")
-		return 0
-	count = member.Count
-	count >= 3 and count <= MaximumCount and IsSupported(type, member.Name) then count else 0
+	MlirShapes(function).Count(kind)
 Flat(type TypeEntry) MemberEntry
-	Sample.Flat(Tripling) is Numbers
 	MlirFlats(MlirFunction(List(TypeEntry) + Listed, Listed, Zed), 1).Count("Tripling") is 3
-	Sample.Flat(TypeEntry("Strict/Two", (Numbers, Numbers), List(MethodEntry))) is Unflat
+	Sample.Flat(TypeEntry("Strict/Two", (Numbers, Numbers), List(MethodEntry))) is MlirShapes.Unflat
 	Sample.Flat(TypeEntry("Strict/Kept", (MemberEntry.SevenMember, Numbers), List(MethodEntry))) is Numbers
-	Sample.Flat(TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry(Numbers, Bits = 64), List(MethodEntry))) is Unflat
-	mutable only = Unflat
-	for type.members
-		if value.IsConstant is false
-			if only.Name is not ""
-				return Unflat
-			only = value
-	only.Bits is Number.SingleBits then only else Unflat
+	Sample.Flat(Wide) is MlirShapes.Unflat
+	MlirShapes(function).Flat(type)
 Constrain(type TypeEntry) Number
 	Sample.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Z", "N", "x"), List(Number) + 5, 2), 2)
 	Sample.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Code", "N"), List(Number), 0), 0)
@@ -62,35 +43,15 @@ Constrain(type TypeEntry) Number
 	changing = type.Changing
 	changing.Length is 1 then changing.First.Count else 0
 IsSupported(type TypeEntry, member Text) Boolean
-	Sample.IsSupported(Tripling, "numbers")
-	Sample.IsSupported(Summing, "numbers") is false
-	paren = member + "("
-	dot = member + "."
-	for type.methods
-		steps = value.instructions
-		for steps
-			name = value.texts.Length > 0 then value.texts(0) else ""
-			isNamed = name.StartsWith(member) then name is member or name.StartsWith(paren) or name.StartsWith(dot) else false
-			if isNamed then IsKept(steps, index) is false else false
-				return false
-	true
+	MlirShapes(function).IsSupported(type, member)
 IsKept(steps List(InstructionEntry), at Number) Boolean
-	Sample.IsKept(Zed.instructions, 0)
 	Sample.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), 0) is false
-	step = steps(at)
-	isRead = step.kind is InstructionType.LoadVariableToRegister
-	isRead then IsConsumed(steps, at, step.payload(0)) else step.kind is in MlirKinds.Indexing
+	MlirShapes(function).IsKept(steps, at)
 IsAccessor(step InstructionEntry, register Number) Boolean
 	Sample.IsAccessor(Reading, 0) and Sample.IsAccessor(Reading, 1) is false
-	Sample.IsAccessor(InstructionEntry.Return(0), 0) is false
 	Sample.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline2_elements"), 0)
 	Sample.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "to", "Strict/Text"), List(Number), 0), 0)
-	if step.kind is not InstructionType.Invoke
-		isAlias = Text.Combine(step.texts).StartsWith("inline") and step.payload(0) is register
-		return step.kind is InstructionType.StoreRegisterToVariable and isAlias
-	instance = PayloadDecoder(step).Instance
-	isText = step.texts(1) is "Code" or step.texts(1) is "to" and step.texts(2).EndsWith("Text")
-	instance is register and (step.texts(1) is in Accessors or isText)
+	MlirShapes(function).IsAccessor(step, register)
 Helper(entry InstructionEntry, owner Text, name Text) Text
 	Sample.IsConsumed(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x"), -1, 0) is false
 	Sample.Helper(Construction, "Tripling", "Z") is ""
@@ -176,17 +137,14 @@ Kind(kind Text) Text
 	Sample.Construct(Construction, "Tripling", MlirInstances(Sample.function, 1))(1).IndexOf("(%t1l) :") is 43
 	Sample.Construct(Construction, "Tripling", MlirInstances(Sample.function, 1))(1).IndexOf("1f = func") is 6
 	Sample.Construct(Construction, "Tripling", MlirInstances(Sample.function, 1))(2).IndexOf("%t1f, %r4 :") is 15
-	Sample.Kind("Tripling") is "Flat"
-	Sample.Kind("Summing") is ""
-	MlirFlats(MlirPairs.Sample.function, 0).Kind("Pairing") is "Pair"
-	MlirPairs(function, 0).IsPaired(kind) then "Pair" else (Count(kind) > 0 then "Flat" else "")
+	MlirShapes(function).FlatKind(kind)
 IsListed(kind Text) Boolean
 	Made.Append(Making.instructions(2), MlirLists(Made.function, 2)).Length is 6
 	MlirFlats(Made.function, 4).Append(Making.instructions(4), MlirLists(Made.function, 4))(1).EndsWith("t 1.0 : f64")
 	Sample.IsListed("Tripling")
 	MlirFlats(MlirPairs.Sample.function, 0).IsListed("Pairing")
 	MlirFlats(MlirCouples.Sample.function, 0).IsListed("Sizing") is false
-	MlirPairs(function, 0).IsListed(kind) or Count(kind) > 0
+	MlirShapes(function).IsListed(kind)
 Default(kind Text, initial Runtime/Core/VmValue, slot Text, suffix Text) Texts
 	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0").Last is "    llvm.store %t1d0f, %s : f64, !llvm.ptr"
 	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0")(7) is "    %t1d0fl = llvm.load %s : !llvm.ptr -> f64"
@@ -216,14 +174,5 @@ Fetch(entry InstructionEntry, fallback MlirLists) Texts
 	loads = (function.Load(temp + "l", "%v_" + entry.texts(0)), function.Load(temp + "i", "%r" + entry.payload(1)))
 	loads + read + function.Store(temp + "x", "%r" + entry.payload(0))
 IsConsumed(steps List(InstructionEntry), at Number, register Number) Boolean
-	Sample.IsConsumed(Zed.instructions, 0, 0)
-	Sample.IsConsumed(Halving.methods.Last.instructions, 0, 0)
-	Sample.IsConsumed(MlirAlone.Checking.Slice(0, 2) + Reading, 0, 0)
 	Sample.IsConsumed((InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)), 0, 0) is false
-	reuse = LoadReuse(steps)
-	for Range(at + 1, steps.Length)
-		kind = steps(value).kind
-		isArithmetic = kind > InstructionType.StoreSeparator and kind < InstructionType.ArithmeticSeparator
-		if register is in reuse.Reads(steps(value)) and kind is not InstructionType.CheckError
-			return isArithmetic or kind is in MlirEquality.Comparisons or IsAccessor(steps(value), register)
-	true
+	MlirShapes(function).IsConsumed(steps, at, register)

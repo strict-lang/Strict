@@ -206,4 +206,4 @@ IsKept(entry InstructionEntry, at Number) Boolean
 	if entry.kind is not InstructionType.Invoke
 		return entry.kind is in (InstructionType.Return, InstructionType.CheckError)
 	isText = entry.texts(1) is "to" and entry.texts(2).EndsWith("Text")
-	isText or entry.texts(1) is in MlirFlats.Accessors or MlirDestined(function, at).Hand(entry) is not ""
+	isText or entry.texts(1) is in MlirShapes.Accessors or MlirDestined(function, at).Hand(entry) is not ""

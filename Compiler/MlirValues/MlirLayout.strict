@@ -39,8 +39,8 @@ IsStruct(typeName Text) Boolean
 	Wrapping.IsStruct("List(Number)") is false
 	Wrapping.IsStruct("Scaled") is false
 	isStruct = function.TypeOf(typeName, true).IsStruct
-	couples = MlirCouples(function, 0)
-	isPacked = couples.IsCoupled(typeName) or couples.IsSingle(typeName) or MlirLanes(function, 0).IsPacked(typeName)
+	shapes = MlirShapes(function)
+	isPacked = shapes.IsCoupled(typeName) or shapes.IsSingle(typeName) or shapes.IsPacked(typeName)
 	isStruct and isPacked is false
 Represent(kind Text) Text
 	Wrapping.Represent("Angle") is "Number" and Wrapping.Represent("Shape") is "Shape"
@@ -50,7 +50,7 @@ Represent(kind Text) Text
 		return kind
 	if kind.StartsWith(Keyed)
 		return "List(" + Represent(MethodBodies.Item(kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1))) + ")"
-	packed = MlirLanes(function, 0).IsPacked(kind) then "Number" else MlirFlats(function, 0).Kind(kind)
+	packed = MlirShapes(function).IsPacked(kind) then "Number" else MlirShapes(function).FlatKind(kind)
 	packed is not "" then packed else Wrap(kind) is "" then Plural(kind) else Represent(Wrap(kind))
 Plural(kind Text) Text
 	Wrapping.Plural("Bytes") is "List(Number)"
@@ -66,7 +66,7 @@ Plural(kind Text) Text
 IsNumeric(kind Text) Boolean
 	Wrapping.IsNumeric("Byte")
 	MlirLayout(MlirLanes.Sample.function).IsNumeric("Rgb") is false
-	Represent(kind) is "Number" and MlirLanes(function, 0).IsPacked(kind) is false
+	Represent(kind) is "Number" and MlirShapes(function).IsPacked(kind) is false
 Wrap(typeName Text) Text
 	MlirLayout(Eights).Store("%d", "%p", 4)(0).Length is 76
 	Wrapping.Wrap("Angle") is "Degrees"
@@ -138,7 +138,7 @@ Pack(position Number) Number
 	Wrapping.Pack(0) is 0
 	MlirLayout(MlirLanes.Collecting).Pack(2) is 33
 	kind = MlirKinds(function).VariableKind(position, "forResult")
-	isLanes = MlirLanes(function, 0).IsPacked(MlirKinds(function).ElementKind(kind))
+	isLanes = MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(kind))
 	isLanes then MlirDoubles.LanesFormat else MlirNarrowing.Format(kind)
 Collect(register Text, pointer Text, at Number) Texts
 	MlirLayout(MlirDeviceStatements.Doubled).Collect("%d", "%p", 5)(0).Length is 77

@@ -18,39 +18,23 @@ constant Celled = MlirCouples(MlirFunction((MlirFlats.Tripling, MlirFlats.Summin
 constant Listed = MlirCouples(MlirPairs.Sample.function, 2)
 constant Own = MlirCouples(MlirFunction(List(TypeEntry) + Sizing, Sizing, MethodEntry.CountingLoop), 0)
 IsCoupled(kind Text) Boolean
-	Sample.IsCoupled("Sizing")
-	Sample.IsCoupled("Strict/Math/Sizing")
-	Sample.IsCoupled("Number") is false
-	mutable halves = 0
-	for function.TypeOf(kind, true).members
-		if IsPart(value)
-			if IsHalf(value) is false
-				return false
-			halves = halves + 1
-	halves is 2
+	MlirShapes(function).IsCoupled(kind)
 Halves(type TypeEntry) List(MemberEntry)
-	Sample.Halves(Sizing).Length is 2
 	Sample.Halves(TypeEntry("Strict/Walking", Walkers, List(MethodEntry))).Length is 1
-	for type.members
-		if IsPart(value)
-			value
+	MlirShapes(function).Halves(type)
 IsPart(member MemberEntry) Boolean
-	Sample.IsPart(Sizing.members.First)
 	Sample.IsPart(MemberEntry("walker", "Strict/Iterator", List(InstructionEntry), false)) is false
 	Sample.Aliase(InstructionEntry(InstructionType.FieldLoad, "value", (3, 2, -1)), "Sizing").Length is 2
 	Turns.Construct(Turned, "Turning", Instances) is Turns.Single(Turned, "Turning")
 	Sample.Construct(Sized, "Sizing", Instances)(1) is "    %t2cy = llvm.load %r1 : !llvm.ptr -> f64"
 	constant packing = "    %t2cp = func.call @strict_two_packed(%t2cx, %t2cy) : (f64, f64) -> f64"
 	Sample.Construct(Sized, "Sizing", Instances)(2) is packing
-	member.IsStored and member.typeName is not "Iterator" and member.typeName.EndsWith("/Iterator") is false
+	MlirShapes(function).IsPart(member)
 IsHalf(member MemberEntry) Boolean
-	Sample.IsHalf(Sizing.members.First)
-	Sample.IsHalf(Sizing.members.Last) is false
 	Sample.IsHalf(MemberEntry("Width", "Strict/Text", List(InstructionEntry), false, 32)) is false
 	Sample.IsHalf(MemberEntry("Width", "Number", List(InstructionEntry) + Heights, false, 32)) is false
-	Sample.IsHalf(MemberEntry("Width", "Number", List(InstructionEntry), false, 32))
 	Sample.IsHalf(MemberEntry("Width", "Strict/Number", List(InstructionEntry), false)) is false
-	member.typeName is in ("Number", "Strict/Number") and member.initial.Length is 0 and member.Bits is Number.SingleBits
+	MlirShapes(function).IsHalf(member)
 Construct(entry InstructionEntry, typeName Text, instances MlirInstances) Texts
 	Sample.Construct(Sized, "Sizing", Instances).Last is "    llvm.store %t2cp, %r2 : f64, !llvm.ptr"
 	Sample.Construct(Sized, "Sizing", Instances).First is "    %t2cx = llvm.load %r0 : !llvm.ptr -> f64"
@@ -65,12 +49,9 @@ Construct(entry InstructionEntry, typeName Text, instances MlirInstances) Texts
 	second = function.Load(temp + "y", Argument(entry, halves.Last.Name, 1))
 	(first, second, packed, function.Store(temp + "p", "%r" + entry.payload(0)))
 IsSingle(kind Text) Boolean
-	Turns.IsSingle("Turning")
-	Sample.IsSingle("Sizing") is false
 	Sample.IsFlatRead(Heights) is false
 	MlirCouples(MlirFlats.Reader.function, 1).IsFlatField(-1) is false
-	halves = Halves(function.TypeOf(kind, true))
-	halves.Length is 1 and (IsHalf(halves.First) or halves.First.Bits is 8)
+	MlirShapes(function).IsSingle(kind)
 Single(entry InstructionEntry, kind Text) Texts
 	Turns.Single(Turned, "Turning")(1) is "    %t1cr = func.call @strict_single(%t1cx) : (f64) -> f64"
 	Turns.Single(Turned, "Turning").Last is "    llvm.store %t1cr, %r1 : f64, !llvm.ptr"
