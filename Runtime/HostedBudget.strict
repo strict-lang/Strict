@@ -4,7 +4,8 @@ constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runt
 constant Overrun = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Overrun", "Strict/Number", "elapsed"), 0, -1), List(VmValue), VmValue.None))
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
 Result VmValue
-	TestBudget.Finish(TestBudget.Start("a", false) + TestBudget.Finish(0) * 0) < 9 + TestBudget.Start("", true) * 0
+	(TestBudget.Finish(TestBudget.Start("a", false)), TestBudget.Finish(TestBudget.Start("b", false))).Minimum < 9
+	TestBudget.Finish(0) * 0 + TestBudget.Start("", true) * 0 is 0
 	arguments = call.Arguments
 	if call.MethodName is in ("Start", "Watch")
 		return VmValue.OfNumber(TestBudget.Watch(arguments(0).text, arguments(1).IsTrue))

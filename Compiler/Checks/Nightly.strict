@@ -7,7 +7,7 @@ constant LastHour = 6
 constant RetrySeconds = 900
 constant BusyPercent = 10
 constant CommandSeconds = 3600
-constant RunSeconds = 20
+constant RunSeconds = 300
 constant Skipped = ("Release", "Tools", "Content")
 constant Earlier = ("# Bugs", "- nightly 2026-11-27: Math: test exit 1: Test failed: a", "- crash in Foo")
 constant Others = ("- nightly 2026-11-27: ./A: check exit 1", "- nightly 2026-11-27: ./B: test exit 1")
@@ -100,7 +100,8 @@ Build(strict Text, program Text) Texts slow
 		return List(Text)
 	executable = Process.OperatingSystem is "Windows" then ".exe" else ""
 	ran = Process.RunTool(Path(program).RemoveExtension.text + executable, "", RunSeconds)
-	isFine = ran.exitCode is 0 or ran.exitCode is Process.TimedOutExitCode or Cause(ran.Output + "\n" + ran.error) is ""
+	isTimedOut = ran.exitCode is Process.TimedOutExitCode
+	isFine = ran.exitCode is 0 or isTimedOut is false and Cause(ran.Output + "\n" + ran.error) is ""
 	isFine then List(Text) else List(Text) + Line(program, "run", ran)
 Cause(text Text) Text
 	Nightly(Logger).Cause("Compiling\nTest passed: x Error: y\nTest failed: z") is "Test failed: z"
@@ -124,6 +125,9 @@ IsPlainRun(lines Texts) Boolean
 Line(target Text, command Text, result ProcessResult) Text
 	Nightly(Logger).Line("Math", "test", Failing) is "Math: test exit 1: Test failed: Sum is 3"
 	Nightly(Logger).Line("Sum", "run", ProcessResult(20, "20", "")) is "Sum: run exit 20"
+	Nightly(Logger).Line("Sum", "run", ProcessResult(Process.TimedOutExitCode, "", "")) is "Sum: run timed out"
+	if result.exitCode is Process.TimedOutExitCode
+		return target + ": " + command + " timed out"
 	cause = Cause(result.Output + "\n" + result.error)
 	target + ": " + command + " exit " + result.exitCode + (cause is "" then "" else ": " + cause)
 Merge(existing Texts, problems Texts, date Text, scope = "") Texts

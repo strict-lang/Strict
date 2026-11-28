@@ -7520,12 +7520,17 @@
     func.call @strict_gc_filling_scanned(%reclaiming, %seen) : (i1, i1) -> ()
     return
   }
+  // the table entries the last reclaim or collection already looked at: an entry a stale stack slot still points to
+  // waits for new entries, by then the code moved on and wrote over the slot (a list read in a returned method)
+  llvm.mlir.global internal @strict_rc_examined(0 : i64) : i64
   // a long list whose holders died is in the table: reclaiming before taking new pages reuses its pages at once
   func.func private @strict_rc_reclaim_waiting() {
     %zero = arith.constant 0 : i64
     %lengthSlot = llvm.mlir.addressof @strict_rc_length : !llvm.ptr
     %length = llvm.load %lengthSlot : !llvm.ptr -> i64
-    %waiting = arith.cmpi ne, %length, %zero : i64
+    %examinedSlot = llvm.mlir.addressof @strict_rc_examined : !llvm.ptr
+    %examined = llvm.load %examinedSlot : !llvm.ptr -> i64
+    %waiting = arith.cmpi ugt, %length, %examined : i64
     %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
     %busy = llvm.load %busySlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %idle = arith.cmpi eq, %busy, %zero : i64
@@ -7554,6 +7559,8 @@
   ^forget:
     %lengthSlotForget = llvm.mlir.addressof @strict_rc_length : !llvm.ptr
     llvm.store %zero, %lengthSlotForget : i64, !llvm.ptr
+    %examinedForget = llvm.mlir.addressof @strict_rc_examined : !llvm.ptr
+    llvm.store %zero, %examinedForget : i64, !llvm.ptr
     return
   ^reclaim:
     llvm.call @llvm.eh.unwind.init() : () -> ()
@@ -7596,12 +7603,14 @@
     cf.br ^loop(%next, %moreKept : i64, i64)
   ^done:
     llvm.store %kept, %lengthSlot : i64, !llvm.ptr
+    %examinedSlot = llvm.mlir.addressof @strict_rc_examined : !llvm.ptr
+    llvm.store %kept, %examinedSlot : i64, !llvm.ptr
     func.call @strict_rc_roots(%unseen) : (i1) -> ()
     llvm.store %zero, %fromSlot : i64, !llvm.ptr
     return
   }
-  // 0: nothing to do (counted, already free or left to the collector), 1: freed, 2: kept for the next reclaim; a
-  // large object (a long list whose last holder died) goes back unless a stack slot points into it
+  // 0: nothing to do (counted, already free or left to the collector), 1: freed, 2: kept while a stack slot still
+  // points into it (a stale copy a returned method left), the next reclaim with new entries looks again
   func.func private @strict_rc_fate(%object: i64) -> i64 {
     %none = arith.constant 0 : i64
     %freed = arith.constant 1 : i64
@@ -7641,15 +7650,9 @@
     cf.cond_br %isSeen, ^keep, ^freeable
   ^keep:
     %keptFlag = arith.constant 8 : i16
-    %keptBefore = arith.andi %flagByte, %keptFlag : i16
-    %wasKept = arith.cmpi ne, %keptBefore, %noFlags : i16
     %withKept = arith.ori %flagByte, %keptFlag : i16
     llvm.store %withKept, %flags : i16, !llvm.ptr
-    %deviceFlag = arith.constant 64 : i16
-    %device = arith.andi %flagByte, %deviceFlag : i16
-    %isHost = arith.cmpi eq, %device, %noFlags : i16
-    %dropped = arith.andi %wasKept, %isHost : i1
-    cf.cond_br %dropped, ^nothing, ^again
+    cf.br ^again
   ^again:
     return %kept : i64
   ^freeable:
@@ -8369,6 +8372,8 @@
     cf.br ^loop(%next, %moreKept : i64, i64)
   ^done:
     llvm.store %kept, %lengthSlot : i64, !llvm.ptr
+    %survivedExamined = llvm.mlir.addressof @strict_rc_examined : !llvm.ptr
+    llvm.store %kept, %survivedExamined : i64, !llvm.ptr
     return
   }
   // STRICT_RC_CHECK=1: after the marking of a full collection every live scanned object takes its references off the
