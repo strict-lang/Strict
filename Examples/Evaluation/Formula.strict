@@ -1,0 +1,9 @@
+has skill Text
+has arguments List(Formula)
+constant X = Leaf("a")
+Leaf(name Text) Formula
+	Leaf("a").arguments.Length is 0
+	Formula(name, List(Formula))
+Binary(name Text, left Formula, right Formula) Formula
+	Binary("+", X, X).arguments.Length is 2
+	Formula(name, (left, right))

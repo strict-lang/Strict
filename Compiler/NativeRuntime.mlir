@@ -2674,8 +2674,8 @@
   llvm.mlir.global internal constant @strict_recursive_constant_text("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00RecursiveConstant\00") : !llvm.array<34 x i8>
   llvm.mlir.global internal thread_local @strict_constant_wait(0 : i64) : i64
   // the entry of a reuse table of MlirReuse for count keys (1024 entries of a sequence, the keys and the result, all
-  // 64 bits): the entry comes from the top bits of the hash, whole numbers have no low bits set
-  func.func private @strict_reuse_entry(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64) -> !llvm.ptr {
+  // 64 bits) and the hash of the keys: the entry comes from its top bits, whole numbers have no low bits set
+  func.func private @strict_reuse_entry(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64) -> (!llvm.ptr, i64) {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
@@ -2701,7 +2701,7 @@
     %width = arith.addi %count, %two : i64
     %start = arith.muli %at, %width : i64
     %entry = llvm.getelementptr %table[%start] : (!llvm.ptr, i64) -> !llvm.ptr, i64
-    return %entry : !llvm.ptr
+    return %entry, %final : !llvm.ptr, i64
   }
   // true with the result kept for the count numbers at keys written to kept: an entry is only read between two equal
   // even sequences from 2 on, so a concurrent strict_memo_keep is never read half written
@@ -2712,7 +2712,7 @@
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
     %null = llvm.mlir.zero : !llvm.ptr
-    %entry = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %entry, %entryHash = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> (!llvm.ptr, i64)
     %unkept = llvm.icmp "eq" %entry, %null : !llvm.ptr
     cf.cond_br %unkept, ^missed, ^read
   ^read:
@@ -2758,7 +2758,7 @@
     %isNumber = arith.cmpf ord, %result, %result : f64
     cf.cond_br %isNumber, ^place, ^done
   ^place:
-    %entry = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %entry, %entryHash = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> (!llvm.ptr, i64)
     %unkept = llvm.icmp "eq" %entry, %null : !llvm.ptr
     cf.cond_br %unkept, ^done, ^claim
   ^claim:
@@ -2796,8 +2796,10 @@
   ^done:
     return
   }
-  // strict_reuse_keep for a table of MlirReuse keeping references: it becomes a root of the collector once (registered
-  // is its slot), counts what it keeps and releases what the entry held before, an Error result is never kept
+  // strict_reuse_keep for a table of MlirReuse keeping references: it becomes a root of the collector once, counts what
+  // it keeps and releases what the entry held before, an Error result is never kept; a key is kept the second time it
+  // comes, the first only leaves its hash in the tag of its entry, so one-off calls neither count nor push out entries
+  // that come again; registered is the table's slot: 0 before its first keep, 1 while that sets up, then its 1024 tags
   func.func private @strict_reuse_keep_counted(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %result: f64, %registered: !llvm.ptr) {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -2808,17 +2810,34 @@
     cf.cond_br %failed, ^done, ^register
   ^register:
     %known = llvm.load %registered atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isKnown = arith.cmpi ne, %known, %none : i64
-    cf.cond_br %isKnown, ^place, ^first
+    %isReady = arith.cmpi ugt, %known, %one : i64
+    cf.cond_br %isReady, ^place(%known : i64), ^first
   ^first:
     %listed = llvm.cmpxchg %registered, %none, %one acq_rel monotonic : !llvm.ptr, i64
     %lists = llvm.extractvalue %listed[1] : !llvm.struct<(i64, i1)>
-    cf.cond_br %lists, ^list, ^place
+    cf.cond_br %lists, ^list, ^done
   ^list:
     func.call @strict_reuse_register(%table, %count) : (!llvm.ptr, i64) -> ()
-    cf.br ^place
-  ^place:
-    %entry = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %tagBytes = arith.constant 8192 : i64
+    %zeroByte = arith.constant 0 : i32
+    %fresh = func.call @strict_malloc(%tagBytes) : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%fresh, %zeroByte, %tagBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %freshBits = llvm.ptrtoint %fresh : !llvm.ptr to i64
+    llvm.store %freshBits, %registered atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^place(%tagsBits: i64):
+    %entry, %entryHash = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> (!llvm.ptr, i64)
+    %top = arith.constant 54 : i64
+    %tags = llvm.inttoptr %tagsBits : i64 to !llvm.ptr
+    %tagAt = arith.shrui %entryHash, %top : i64
+    %tagSlot = llvm.getelementptr %tags[%tagAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %tag = llvm.load %tagSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %seen = arith.cmpi eq, %tag, %entryHash : i64
+    cf.cond_br %seen, ^claim, ^tagged
+  ^tagged:
+    llvm.store %entryHash, %tagSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^claim:
     %sequence = llvm.load %entry atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %parity = arith.andi %sequence, %one : i64
     %busy = arith.cmpi ne, %parity, %none : i64

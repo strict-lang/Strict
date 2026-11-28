@@ -1,0 +1,29 @@
+has function MlirFunction
+has instanced Boolean
+constant Counting = MlirReuseKeys(MlirReuse.Counting, false)
+constant Instanced = MlirReuseKeys(MlirReuse.Instanced, true)
+Count Number
+	Counting.Count is 1 and Instanced.Count is 2
+	function.method.parameters.Length + (instanced then 1 else 0)
+Keys Texts
+	Counting.Keys.Last is "    llvm.store %p1, %key0 : f64, !llvm.ptr"
+	Instanced.Keys(3) is "    llvm.store %p0, %key0 : f64, !llvm.ptr"
+	Instanced.Keys.Last is "    llvm.store %p1, %key1 : f64, !llvm.ptr"
+	first = instanced then 0 else 1
+	mutable lines = ("    %count = arith.constant " + Count + " : i64", MlirReuse.Allocated)
+	for Count
+		lines = lines + ("    %key" + index + " = llvm.getelementptr %keys[" + index + "] : (!llvm.ptr) -> !llvm.ptr, f64")
+		lines = lines + ("    llvm.store %p" + (index + first) + ", %key" + index + " : f64, !llvm.ptr")
+	lines
+Names Texts
+	Counting.Names is ("%p0", "%p1")
+	for function.method.parameters.Length + 1
+		"%p" + index
+Typed Texts
+	Counting.Typed is ("%p0: f64", "%p1: f64")
+	for Names
+		value + ": f64"
+Floats Texts
+	Counting.Floats is ("f64", "f64")
+	for Names
+		"f64"
