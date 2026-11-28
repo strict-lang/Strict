@@ -4,7 +4,7 @@ constant Row = MlirWholeGuard(MlirWhole.Row.function, 6)
 Guarded Texts
 	Text.Combine(Row.Guarded).IndexOf("%t6wh0f = llvm.load %v_middle") > 0
 	Row.Guarded.Last.StartsWith("    %t6whok = arith.andi")
-	names = MlirWhole(function, position).Inputs + MlirSingle(function, position).Carried
+	names = MlirWhole(function, position).Inputs + MlirInstruction(function, position).Carried
 	mutable lines = Started + Line("whc", "arith.cmpf olt, " + Temp("n") + ", " + Temp("whlimit") + " : f64")
 	for names + MlirKernel(function, position).Sources
 		lines = lines + (index < names.Length then Guard(value, index) else Present("%b_" + value, index))
@@ -52,8 +52,7 @@ Measure(at Number) Text
 	entry = function.method.instructions(at)
 	bound = "    %t" + at + "wb = "
 	if entry.kind is InstructionType.LoadConstantToRegister
-		magnitude = PayloadDecoder(entry).Value(1).number.Absolute
-		return bound + "arith.constant " + MlirStatements(function, at).Hex(magnitude) + " : f64"
+		return bound + "arith.constant " + MlirNumberFormats.Hex(PayloadDecoder(entry).Value(1).number.Absolute) + " : f64"
 	if entry.kind is InstructionType.LoadVariableToRegister
 		input = MlirWhole(function, position).Inputs.Index(entry.texts(0))
 		return bound + "llvm.intr.fabs(" + (input < 0 then Temp("n") else Temp("wh" + input + "f")) + ") : (f64) -> f64"
@@ -70,7 +69,7 @@ Accumulate(at Number) Texts
 	Row.Accumulate(18)(2) is "    %t18wm = arith.mulf %t18wc, %t15wb : f64"
 	whole = MlirWhole(function, position)
 	term = "%t" + whole.Writer(function.method.instructions(at - 1).payload(2), at - 1) + "wb"
-	carried = MlirSingle(function, position).Carried.Index(function.method.instructions(at).texts(0))
+	carried = MlirInstruction(function, position).Carried.Index(function.method.instructions(at).texts(0))
 	start = Temp("wh" + (whole.Inputs.Length + carried) + "f")
 	initial = "    %t" + at + "wi = llvm.intr.fabs(" + start + ") : (f64) -> f64"
 	count = "    %t" + at + "wc = llvm.intr.fabs(" + Temp("n") + ") : (f64) -> f64"
@@ -79,7 +78,7 @@ Accumulate(at Number) Texts
 Conditions Texts
 	Row.Conditions(1) is "%t6wh0o"
 	Row.Conditions.Last is "%t18wk"
-	count = MlirWhole(function, position).Inputs.Length + MlirSingle(function, position).Carried.Length
+	count = MlirWhole(function, position).Inputs.Length + MlirInstruction(function, position).Carried.Length
 	mutable conditions = List(Text) + Temp("whc")
 	for count + MlirKernel(function, position).Sources.Length
 		conditions = conditions + Temp("wh" + index + "o")

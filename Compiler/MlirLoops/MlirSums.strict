@@ -45,11 +45,11 @@ Store(name Text, index Number) Texts
 FormatTypes(letter Text, separator Text) Text
 	Summing.FormatTypes("u", ": ") is ", %t2u0: f64"
 	Multiplying.FormatTypes("", "") is ", f32"
-	for MlirSingle(function, position).Carried
+	for MlirInstruction(function, position).Carried
 		", " + (letter is "" then "" else "%t" + position + letter + index) + separator + Type(value)
 Initials Texts
 	Summing.Initials is ("    %t2i0 = llvm.load %v_sum : !llvm.ptr -> f64")
 	mutable lines = List(Mutable(Text))
-	for MlirSingle(function, position).Carried
+	for MlirInstruction(function, position).Carried
 		lines = lines + Load(value, "%t" + position + "i" + index)
 	lines

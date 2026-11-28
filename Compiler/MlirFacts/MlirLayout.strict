@@ -10,6 +10,7 @@ constant Packing = MlirLayout(MlirFunction(List(TypeEntry) + MlirFunction.Shape,
 constant LoggerField = InstructionEntry(InstructionType.FieldLoad, "logger", (2, 1, -1))
 constant Keyed = "Dictionary("
 constant Plain = ("Number", "Text", "Boolean", "Character", "None")
+constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.CopyList)
 IsAliased(entry InstructionEntry, position Number) Boolean
 	MlirLayout(MlirInstances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "value", (2, 1, -1)), 2)
 	MlirLayout(MlirInstances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "width", (2, 0, -1)), 2)
@@ -97,3 +98,11 @@ Pack(position Number) Number
 	kind = MlirKinds(function).VariableKind(position, "forResult")
 	isLanes = MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(kind))
 	isLanes then MlirNumberFormats.LanesFormat else MlirNumberFormats.Format(kind)
+IsFixed(name Text) Boolean
+	MlirLayout(MlirParameters.Reading.function).IsFixed("numbers")
+	for function.method.instructions
+		if value.kind is in Writers
+			target = value.kind is InstructionType.StoreConstantToVariable then value.texts.Last else value.texts.First
+			if target is name or target.StartsWith(name + "(")
+				return false
+	true

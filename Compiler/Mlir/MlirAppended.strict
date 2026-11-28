@@ -104,7 +104,8 @@ IsHarmless(entry InstructionEntry, at Number) Boolean
 		return MlirLayout(function).Represent(TypeEntry.ShortName(entry.texts(2))) is in Values
 	lists = MlirListOperators(function, at)
 	isAdded = entry.kind is InstructionType.Add
-	isJoined = isAdded then lists.IsList(entry.payload(1)) and lists.IsList(entry.payload(2)) else false
+	instruction = MlirInstruction(lists.function, lists.position)
+	isJoined = isAdded then instruction.IsList(entry.payload(1)) and instruction.IsList(entry.payload(2)) else false
 	entry.kind is in Harmless and isJoined is false
 IsFilled(name Text) Boolean
 	Pushed.IsFilled("text")

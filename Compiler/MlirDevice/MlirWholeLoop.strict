@@ -43,7 +43,7 @@ Entered Text
 	single = MlirSingle(function, position)
 	first = MlirWhole(function, position).Inputs.Length
 	mutable initial = ""
-	for single.Carried
+	for MlirInstruction(single.function, single.position).Carried
 		initial = initial + ", " + Temp("wh" + (first + index))
 	arguments = "(" + Temp("whz") + initial + " : i64" + single.Repeat("", "i64") + ")"
 	"    cf.cond_br " + Temp("whok") + ", ^loop" + position + "whole" + arguments + ", ^loop" + position + "generic"
@@ -55,7 +55,7 @@ Looped Texts
 	for Range(position + 1, end)
 		lines = lines + Statement(value)
 	mutable carried = ""
-	for single.Carried
+	for MlirInstruction(single.function, single.position).Carried
 		carried = carried + ", " + single.Variable(value, end)
 	next = "    " + Temp("whnext") + " = arith.addi " + Temp("ki") + ", " + Temp("whone") + " : i64"
 	types = " : i64" + single.Repeat("", "i64") + ")"
@@ -117,7 +117,7 @@ Exited Texts
 Widen(prefix Text) Texts
 	Row.Widen("%w").First is "    %w0 = arith.sitofp %t6u0 : i64 to f64"
 	mutable lines = List(Mutable(Text))
-	for MlirSingle(function, position).Carried
+	for MlirInstruction(function, position).Carried
 		lines = lines + ("    " + prefix + index + " = arith.sitofp " + Temp("u" + index) + " : i64 to f64")
 		lines = lines + function.Store(prefix + index, "%v_" + value)
 	lines

@@ -28,7 +28,8 @@ Packable Texts
 	Summing.Packable is (MlirFastLoop.Iterated, "numbers")
 	Doubling.Packable is (MlirFastLoop.Iterated, "numbers")
 	loops = MlirLoops(function, position)
-	mutable names = loops.Collection is "List(Number)" then List(Text) + MlirFastLoop.Iterated else List(Text)
+	collection = MlirInstruction(loops.function, loops.position).Collection
+	mutable names = collection is "List(Number)" then List(Text) + MlirFastLoop.Iterated else List(Text)
 	for MlirKernel(function, position).Sources
 		if MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, value)) is "List(Number)"
 			names = names + value

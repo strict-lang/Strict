@@ -63,7 +63,7 @@ At(at Number) Texts
 	if entry.kind is in Constants
 		slot = entry.kind is InstructionType.StoreConstantToVariable then 0 else 1
 		number = PayloadDecoder(entry).Value(slot).number.Absolute
-		return List(Text) + ("    " + Name("wb", at) + " = arith.constant " + MlirStatements.Copy.Hex(number) + " : f64")
+		return List(Text) + ("    " + Name("wb", at) + " = arith.constant " + MlirNumberFormats.Hex(number) + " : f64")
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return Load(at)
 	entry.kind is in Bounded then Combine(at) else List(Text)

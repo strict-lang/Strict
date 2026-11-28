@@ -23,10 +23,6 @@ Candidate(entry InstructionEntry, decoder PayloadDecoder) Text
 	fallback = TypeEntry.ShortName(type.Name).StartsWith("Dictionary") or owned is "" then declared else owned
 	helper = MlirReadText(function, position).Helper(paired is "" then fallback else paired)
 	helper.StartsWith("strict_list_") and IsTextListCall(entry, type) then "" else helper
-IsAlwaysNative(entry InstructionEntry, decoder PayloadDecoder) Boolean
-	Listing.IsAlwaysNative(LengthCall, PayloadDecoder(LengthCall))
-	helper = Candidate(entry, decoder)
-	helper is not "" and helper is not "strict_validated"
 Owner(entry InstructionEntry, type TypeEntry) Text
 	MlirHelpers(MlirCalls.Shapes, 2).Owner(MlirCalls.Area, MlirCalls.AreaShape) is "Shape"
 	instance = PayloadDecoder(entry).Instance

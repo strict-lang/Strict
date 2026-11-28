@@ -146,7 +146,7 @@ Fetch(entry InstructionEntry, fallback MlirLists) Texts
 	Reader.Fetch(Tripling.methods(2).instructions(1), MlirLists(Sample.function, 1))(2).IndexOf("at(%t1l, %t1i) :") is 34
 	Reader.Fetch(Tripling.methods.Last.instructions(1), MlirLists(Sample.function, 1))(3).IndexOf("%t1x, %r1 :") is 15
 	Reader.Fetch(Tripling.methods.Last.instructions(1), MlirLists(Sample.function, 1))(2).IndexOf("flat_at(") > 0
-	if MlirCouples(function, position).IsFlatRead(entry) is false
+	if MlirInstruction(function, position).IsFlatRead(entry) is false
 		return fallback.EmitIndex(entry)
 	temp = "%t" + position
 	read = "    " + temp + "x = func.call @strict_flat_at(" + temp + "l, " + temp + "i) : (f64, f64) -> f64"

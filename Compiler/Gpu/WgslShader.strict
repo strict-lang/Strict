@@ -51,7 +51,7 @@ IsShaded Boolean
 	WgslShader(MlirGpu.Timing.function, 2).IsShaded is false
 	Halved.IsShaded
 	WgslShader(MlirDeviceRows.Picking, 2).IsShaded
-	collection = MlirLoops(function, position).Collection
+	collection = MlirInstruction(function, position).Collection
 	isFloats = MlirDoubles(function, position).Format is in (0, 7, 9, MlirNumberFormats.BFloat16Format, Number.SingleBits)
 	isKernel = MlirWholeKernel(function, position).IsKernel
 	collection is in ("", "List(Number)") and isFloats and isKernel is false and MlirGpuCheck(function, position).IsGpu
@@ -93,7 +93,7 @@ Started Texts
 	Doubling.Started.Last is "v_value = n_of(n_item(places[0], at));"
 	WgslShader(MlirLoops.Ranging.function, 3).Started.Last is "v_value = n_add(n_of(numbers[places[0]]), n_int(i32(at)));"
 	source = "places[" + MlirGpuCheck(function, position).Free.Length * 2 + "]"
-	collection = MlirLoops(function, position).Collection
+	collection = MlirInstruction(function, position).Collection
 	isCounted = collection is ""
 	isRanged = function.method.instructions(position).payload(1) is 1
 	isRows = MlirDeviceRows(function, position).IsRows(collection)

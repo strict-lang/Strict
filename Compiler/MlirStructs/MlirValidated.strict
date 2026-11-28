@@ -65,7 +65,7 @@ IsKept(made InstructionEntry, at Number, name Text) Boolean
 	source = MlirKinds(function).Writer(at, PayloadDecoder(made).Arguments(index))
 	loaded = source >= 0 then function.method.instructions(source) else made
 	isMember = loaded.kind is InstructionType.LoadVariableToRegister and loaded.texts(0) is name
-	isCopied = isMember and name is not in function.method.ParameterNames and MlirParameters(function).IsFixed(name)
+	isCopied = isMember and name is not in function.method.ParameterNames and MlirLayout(function).IsFixed(name)
 	isCopied or Count(name) > 0 and MlirValidated(function, source).Gathered is Count(name)
 Count(name Text) Number
 	Sizes.Count("numbers") is 16
@@ -104,5 +104,5 @@ Collected Number
 	if steps(end).kind is not InstructionType.LoopEnd or isRead is false
 		return 0
 	begin = function.method.LoopBeginOf(end)
-	isRaw = MlirKernel(function, begin).IsSimple and MlirLoops(function, begin).IsCollecting
-	isRaw then MlirCounter(function, begin).Constant(steps(begin).payload(0), -1) else 0
+	isRaw = MlirKernel(function, begin).IsSimple and MlirInstruction(function, begin).IsCollecting
+	isRaw then MlirInstruction(function, begin).Constant(steps(begin).payload(0), -1) else 0

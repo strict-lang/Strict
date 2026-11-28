@@ -29,7 +29,7 @@ Issue Text slow
 	file + loops + " with 64 bit numbers (" + Text.Combine(wide, ", ") + Advice
 Element Text
 	Sparking.Element is "Strict/Spark"
-	MlirKinds(function).ElementKind(MlirLoops(function, position).Collection)
+	MlirKinds(function).ElementKind(MlirInstruction(function, position).Collection)
 IsCandidate Boolean
 	Sparking.IsCandidate
 	MlirWideMembers(Sparking.function, 0).IsCandidate is false

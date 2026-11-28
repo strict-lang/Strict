@@ -60,7 +60,7 @@ IsResulted Boolean
 	MlirNarrowing(MlirKernel.Doubling.function, 2).IsResulted
 	Singling.IsResulted is false
 	Texting.IsResulted is false
-	MlirLoops(function, position).IsCollecting and IsWide("forResult")
+	MlirInstruction(function, position).IsCollecting and IsWide("forResult")
 IsWide(name Text) Boolean
 	Summing.IsWide("numbers")
 	Floats.IsWide("numbers") is false
@@ -74,7 +74,7 @@ Iterated Texts
 	Summing.Iterated is ("numbers")
 	Few.Iterated.Length is 0
 	writer = MlirKinds(function).Writer(position, function.method.instructions(position).payload(0))
-	if writer < 0 or MlirLoops(function, position).Collection is ""
+	if writer < 0 or MlirInstruction(function, position).Collection is ""
 		return List(Text)
 	entry = function.method.instructions(writer)
 	entry.kind is InstructionType.LoadVariableToRegister then List(Text) + entry.texts(0) else List(Text)

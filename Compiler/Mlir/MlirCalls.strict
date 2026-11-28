@@ -32,7 +32,7 @@ Emitted Texts
 		return Print(entry)
 	if entry.kind is InstructionType.FieldLoad
 		return MlirInstances(function, position).Field(entry)
-	if MlirTexts(function, position).IsConversion
+	if MlirInstruction(function, position).IsConversion
 		return MlirTexts(function, position).Convert(entry)
 	decoder = PayloadDecoder(entry)
 	decoder.Text(2) is "from" then Creat(entry, decoder) else Invoke(entry, decoder)

@@ -69,7 +69,7 @@ IsPlain(inspected MlirFunction, at Number, depth Number) Boolean
 	kind = inspected.method.instructions(at).kind
 	if kind is not InstructionType.LoopBegin
 		return kind is not InstructionType.Set
-	depth > 0 or MlirLoops(inspected, at).IsCollecting is false
+	depth > 0 or MlirInstruction(inspected, at).IsCollecting is false
 IsOwned(inspected MlirFunction, entry InstructionEntry) Boolean
 	Doubling.IsOwned(Doubling.function, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"))
 	Doubling.IsOwned(Doubling.function, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "numbers")) is false
@@ -151,7 +151,7 @@ IsIntrinsic(inspected MlirFunction, at Number) Boolean
 	type = inspected.TypeOf(decoder.Text(1))
 	isConstructor = decoder.Text(2) is "from" and type.members.Length > 0
 	helper = MlirCalls(inspected, at).NativeHelper(entry, decoder)
-	MlirTexts(inspected, at).IsConversion then true else isConstructor or helper is not ""
+	MlirInstruction(inspected, at).IsConversion then true else isConstructor or helper is not ""
 IsKnown(callee MlirFunction, inspected MlirFunction, depth Number) Boolean
 	Doubling.IsKnown(MlirFunction(Doubling.function.types, MlirParallel.Rows, MlirParallel.Twice), Doubling.function, 0)
 	Doubling.IsKnown(Timing.function, Doubling.function, 0) is false
@@ -208,6 +208,6 @@ IsChanging(at Number) Boolean
 		return entry.texts(0).IndexOf("(") > 0
 	if entry.kind is in Writes
 		return entry.texts.Length is 0 or entry.texts(0) is not "forResult"
-	if entry.kind is not in MlirListOperators.Operators
+	if entry.kind is not in MlirInstruction.Operators
 		return entry.kind is in (InstructionType.Invoke, InstructionType.Set)
-	MlirListOperators(function, at).IsOperation
+	MlirInstruction(function, at).IsOperation

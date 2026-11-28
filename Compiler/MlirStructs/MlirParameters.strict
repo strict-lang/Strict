@@ -1,5 +1,4 @@
 has function MlirFunction
-constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.CopyList)
 constant NumbersRead = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (2, 1, -1)))
 constant Reading = MlirParameters(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirLists.Items, "None", NumbersRead)))
 constant Copied = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "copy"))
@@ -24,7 +23,7 @@ FixedLists Texts
 	MlirParameters(MlirLists.Listed).FixedLists.Length is 0
 	Membered.FixedLists is ("numbers")
 	for function.method.parameters + Indexed
-		if value.typeName.StartsWith("Strict/List(") and IsFixed(value.Name)
+		if value.typeName.StartsWith("Strict/List(") and MlirLayout(function).IsFixed(value.Name)
 			value.Name
 Indexed List(MemberEntry)
 	Membered.Indexed.Length is 1
@@ -51,14 +50,6 @@ IsLooped(name Text) Boolean
 		if depth > 0 and value.kind is InstructionType.IndexCall and value.texts(0) is name
 			return true
 	false
-IsFixed(name Text) Boolean
-	Reading.IsFixed("numbers")
-	for function.method.instructions
-		if value.kind is in Writers
-			target = value.kind is InstructionType.StoreConstantToVariable then value.texts.Last else value.texts.First
-			if target is name or target.StartsWith(name + "(")
-				return false
-	true
 Hoist(entries List(MemberEntry)) Texts
 	Reading.Hoist(Reading.function.method.parameters).Length is 4
 	Membered.Hoist(Membered.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
@@ -116,7 +107,7 @@ Source(at Number, name Text) Text
 	Aliasing.Source(5, "other") is "?"
 	Aliasing.Source(5, "copy") is ""
 	entry = function.method.instructions(at)
-	if entry.kind is not in Writers
+	if entry.kind is not in MlirLayout.Writers
 		return ""
 	target = entry.kind is InstructionType.StoreConstantToVariable then entry.texts.Last else entry.texts.First
 	if target is not name

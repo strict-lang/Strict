@@ -55,7 +55,7 @@ Counted Texts
 	StartLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
 	entry = function.method.instructions(position)
 	isPlain = function.FastLoop < 0 and function.IsDeferred is false
-	if isPlain is false or MlirLoops(function, position).Collection is not ""
+	if isPlain is false or MlirInstruction(function, position).Collection is not ""
 		return List(Text)
 	isRange = entry.payload(1) is 1
 	Bound(entry, isRange then entry.payload(0) else -1, isRange then entry.payload(2) else entry.payload(0))
@@ -92,7 +92,7 @@ IsSafeRead Boolean
 	previous = function.method.instructions(position - 1)
 	register = function.method.instructions(position).payload(0)
 	isRead = previous.kind is InstructionType.IndexCall and previous.payload(0) is register
-	isRead then MlirCouples(function, position - 1).IsFlatRead(previous) or IsInside(previous) else false
+	isRead then MlirInstruction(function, position - 1).IsFlatRead(previous) or IsInside(previous) else false
 IsInside(read InstructionEntry) Boolean
 	Knowing.IsInside(KnownRead(3))
 	Knowing.IsInside(InstructionEntry(InstructionType.IndexCall, "other", (2, 1, -1))) is false
@@ -105,7 +105,7 @@ KnownLength(name Text, at Number) Number
 	Knowing.KnownLength("other", 3) is 0
 	mutable stores = 0
 	for function.method.instructions
-		if value.kind is in MlirParameters.Writers and name is in value.texts
+		if value.kind is in MlirLayout.Writers and name is in value.texts
 			stores = stores + 1
 	stored = stores is 1 then MlirKinds(function).Store(at, name) else -1
 	entry = stored >= 0 then function.method.instructions(stored) else function.method.instructions(at)
@@ -124,12 +124,7 @@ IsInfallible Boolean
 	Guarding.IsInfallible is false
 	Returning.IsInfallible is false
 	Measuring.IsInfallible
-	IsCallCheck(function, position) and IsFailing(function, position - 1, 0) is false
-IsCallCheck(callee MlirFunction, at Number) Boolean
-	Doubling.IsCallCheck(Measuring.function, 2)
-	Doubling.IsCallCheck(Guarding.function, 1) is false
-	previous = callee.method.instructions(at - 1)
-	previous.kind is InstructionType.Invoke and previous.payload(0) is callee.method.instructions(at).payload(0)
+	MlirInstruction(function, position).IsCallCheck and IsFailing(function, position - 1, 0) is false
 IsCalleeInfallible(callee MlirFunction, depth Number) Boolean
 	Doubling.IsCalleeInfallible(MlirFunction(Doubling.function.types, Calls, MlirParallel.Twice), 0)
 	Doubling.IsCalleeInfallible(MlirFunction(Doubling.function.types, Calls, Guarded), 0) is false
@@ -149,7 +144,8 @@ IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 	Doubling.IsFailing(Knowing.function, 3, 0) is false
 	entry = callee.method.instructions(at)
 	if entry.kind is InstructionType.CheckError
-		return (IsCallCheck(callee, at) or MlirChecks(callee, at).IsSafeRead) is false or IsFailing(callee, at - 1, depth)
+		isChecked = MlirInstruction(callee, at).IsCallCheck or MlirChecks(callee, at).IsSafeRead
+		return isChecked is false or IsFailing(callee, at - 1, depth)
 	if entry.kind is InstructionType.IndexCall
 		return MlirChecks(callee, at + 1).IsSafeRead is false
 	if entry.kind is not InstructionType.Invoke

@@ -77,6 +77,6 @@ Parameter(number Number, type Text) Texts
 	found = MlirArguments(callers).Constant(function, number, 0)
 	if found.Length is 0 or found.First.Floor is not found.First
 		return List(Text) + ("    llvm.store %p" + number + slot)
-	literal = "    %c" + number + " = arith.constant " + MlirStatements.Copy.Hex(found.First) + " : f64"
+	literal = "    %c" + number + " = arith.constant " + MlirNumberFormats.Hex(found.First) + " : f64"
 	converted = MlirWholeValues(0).Convert("%c" + number, "f", "i", "%c" + number + "i")
 	(literal, converted, "    llvm.store %c" + number + "i" + slot)

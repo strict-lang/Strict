@@ -25,7 +25,7 @@ IsShort Boolean
 	Short.IsShort and Doubling.IsShort is false and MlirGpuCheck(MlirLoops.Ranging.function, 3).IsShort is false
 	opened = function.method.instructions(position)
 	counted = opened.payload(1) is 1 then opened.payload(2) else opened.payload(0)
-	count = MlirCounter(function, position).Constant(counted, -1)
+	count = MlirInstruction(function, position).Constant(counted, -1)
 	count > 0 and count < MlirCost.Device
 IsKernelLoop Boolean
 	Doubling.IsKernelLoop
@@ -36,7 +36,7 @@ IsKernelLoop Boolean
 	MlirGpuCheck(MlirKernel.Doubler, 2).IsKernelLoop
 	MlirGpuCheck(MlirDeviceRows.Picking, 2).IsKernelLoop
 	Short.IsKernelLoop
-	isListed = MlirLoops(function, position).Collection is in Rows or MlirWholeKernel(function, position).IsKernel
+	isListed = MlirInstruction(function, position).Collection is in Rows or MlirWholeKernel(function, position).IsKernel
 	if isListed is false or IsPure is false or MlirLanes(function, position).IsTouched
 		return MlirWholeKernel(function, position).IsKernel
 	IsDeviceBody or MlirWholeKernel(function, position).IsKernel
@@ -44,7 +44,7 @@ IsPure Boolean
 	Doubling.IsPure
 	MlirGpuCheck(MlirKernel.Doubler, 2).IsPure
 	Timing.IsPure is false
-	isSimple = MlirKernel(function, position).IsSimple and MlirLoops(function, position).IsCollecting
+	isSimple = MlirKernel(function, position).IsSimple and MlirInstruction(function, position).IsCollecting
 	isSimple or MlirParallel(function, position).IsParallel
 IsDeviceBody Boolean
 	Doubling.IsDeviceBody
@@ -105,8 +105,9 @@ IsInnerLoop(inspected MlirFunction, at Number) Boolean
 	Layering.IsInnerLoop(Summed, 2)
 	Layering.IsInnerLoop(Layering.function, 2) is false
 	loops = MlirLoops(inspected, at)
-	isPlain = loops.Collection is "" or loops.Collection is "List(Number)"
-	isPlain and loops.IsCollecting is false and inspected.method.instructions(at).payload(1) is not 1
+	instruction = MlirInstruction(loops.function, loops.position)
+	isPlain = instruction.Collection is "" or instruction.Collection is "List(Number)"
+	isPlain and instruction.IsCollecting is false and inspected.method.instructions(at).payload(1) is not 1
 IsArithmetic(inspected MlirFunction, at Number) Boolean
 	Doubling.IsArithmetic(MlirDevice.Twice.function, 2)
 	Doubling.IsArithmetic(Powered, 2)

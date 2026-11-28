@@ -2,11 +2,12 @@ has types List(TypeEntry)
 Call(function MlirFunction, position Number) List(MlirFunction)
 	MlirCallees(MlirModule.Counters.types).Call(MlirModule.Counters.Functions.First, 0).Length is 0
 	MlirCallees(List(TypeEntry) + MlirTexts.Joined.type).Call(MlirTexts.Joined, 2).Length is 0
+	MlirCallees(MlirValidated.Kept.function.types).Call(MlirValidated.Kept.function, 2).Length is 0
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke
 		return MlirTextConversions(function, position).Conversions
 	decoder = PayloadDecoder(entry)
-	if MlirHelpers(function, position).IsAlwaysNative(entry, decoder)
+	if MlirCalls(function, position).NativeHelper(entry, decoder) is not ""
 		return List(MlirFunction)
 	type = MlirLayout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
 	owner = MlirTraits(types).Owner(type, decoder.Callee(type))

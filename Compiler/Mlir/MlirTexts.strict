@@ -31,44 +31,17 @@ constant SpelledLoads = ("    %t7lx = llvm.load %r3 : !llvm.ptr -> f64", "    %t
 constant SpelledWrites = ("    %t7sn = func.call @strict_text_written(%t7lx, %t7sa, %t7r) : (f64, f64, f64) -> f64", "    llvm.store %t7sn, %spelled3 : f64, !llvm.ptr", "    llvm.store %t7lx, %r4 : f64, !llvm.ptr")
 constant Quoting = MlirFunction(List(TypeEntry) + Quoted, Quoted, MethodEntry("Run", List(MemberEntry) + MemberEntry("quoted", "Strict/Quoted", List(InstructionEntry), false), "None", Unquoting))
 Temp(suffix Text) Text
+	MlirTexts(Joined, 7).Convert(Joined.method.instructions(7)) is NumberText
 	MlirTexts(Joined, 2).Temp("l") is "%t2l"
-	MlirTexts(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Boolean") is false
+	MlirInstruction(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Boolean") is false
 	MlirTexts(Listing, 1).Elements(0, "List(Text)", "%r1").Length is 2
 	MlirTexts(Listing, 1).Elements(0, "List(Boolean)", "%r1").Length is 2
 	MlirTexts(Joined, 1).Describe("", "d", "List(Text, Number)").Length is 4
 	MlirTexts(Joined, 1).Describe("", "d", "List(Text, Number)")(3).IndexOf("%t1dx = func.call @strict_pair_text(") > 0
 	MlirStatements(function, position).Temp(suffix)
-IsConversion Boolean
-	MlirTexts(Joined, 7).IsConversion
-	MlirTexts(Joined, 6).IsConversion is false
-	MlirTexts(Listing, 1).IsConversion
-	entry = function.method.instructions(position)
-	if entry.kind is not InstructionType.Invoke
-		return false
-	decoder = PayloadDecoder(entry)
-	target = TypeEntry.ShortName(decoder.ReturnType)
-	isTo = decoder.Text(2) is "to"
-	isPairCode = MlirHelpers(function, position).IsPairCode(entry)
-	isPairCode or isTo and (target.StartsWith("List(") or IsNativeConversion(entry, target))
-IsNativeConversion(entry InstructionEntry, target Text) Boolean
-	MlirTexts(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Number")
-	MlirTexts(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Shape") is false
-	MlirTexts(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Text")
-	MlirTexts(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Character")
-	MlirTexts(Quoting, 1).IsNativeConversion(Unquoting(1), "Number") is false
-	source = MlirKinds(function).KindOf(position, Instance(entry))
-	own = function.TypeOf(source).Callee("to", 0, target, List(Text))
-	isOwn = source is not "Text" and own.instructions.Length > 0
-	isSame = MlirLayout(function).Represent(source) is MlirLayout(function).Represent(target)
-	target is "Text" or isOwn is false and (target is in ("Number", "Character") or isSame)
-Instance(entry InstructionEntry) Number
-	MlirTexts(Joined, 7).Instance(Joined.method.instructions(7)) is 1
-	MlirTexts(Listing, 1).Instance(ToNumbers) is 0
-	MlirTexts(Joined, 7).Convert(Joined.method.instructions(7)) is NumberText
-	PayloadDecoder(entry).Instance
 Convert(entry InstructionEntry) Texts
 	MlirTexts(Joined, 7).Convert(Joined.method.instructions(7)).Length is 4
-	instance = Instance(entry)
+	instance = MlirInstruction(function, position).Instance(entry)
 	result = "%r" + entry.payload(0)
 	target = TypeEntry.ShortName(PayloadDecoder(entry).ReturnType)
 	if PayloadDecoder(entry).Text(2) is "Code"

@@ -121,7 +121,7 @@ IsCounted(at Number) Boolean
 	MlirWholeFunction(MlirLanes.Collecting).IsAllowed(4, 0) is false
 	MlirWholeFunction(MlirLoops.Listing.function).IsAllowed(1, 0) is false
 	Row.IsCounted(6)
-	MlirLoops(function, at).Collection is ""
+	MlirInstruction(function, at).Collection is ""
 IsLocal(name Text, at Number) Boolean
 	Row.IsLocal("sum", 7)
 	Row.IsLocal("value", 9)

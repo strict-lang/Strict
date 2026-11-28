@@ -46,7 +46,7 @@ IsSimple Boolean
 	MlirKernel(MlirLoops.Counting.function, 0).IsSimple is false
 	entry = function.method.instructions(position)
 	isCounted = entry.kind is InstructionType.LoopBegin and entry.payload(1) is not 1
-	if isCounted is false or function.FastLoop >= 0 or MlirLoops(function, position).Collection is "Text"
+	if isCounted is false or function.FastLoop >= 0 or MlirInstruction(function, position).Collection is "Text"
 		return false
 	end = function.method.LoopEndOf(position)
 	for Range(position + 1, end)
@@ -62,8 +62,8 @@ IsUseful Boolean
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is InstructionType.InvokeWriteToList
 			collected = collected + 1
-	isRead = Sources.Length > 0 or loops.Collection is not ""
-	loops.IsCollecting then collected is 1 else collected is 0 and isRead
+	isRead = Sources.Length > 0 or MlirInstruction(loops.function, loops.position).Collection is not ""
+	MlirInstruction(loops.function, loops.position).IsCollecting then collected is 1 else collected is 0 and isRead
 IsAllowed(at Number) Boolean
 	Doubling.IsAllowed(4)
 	Calling.IsAllowed(2) is false
@@ -104,8 +104,8 @@ IsCalled(at Number) Boolean
 IsCalculated(at Number) Boolean
 	Doubling.IsCalculated(6)
 	isText = MlirTextConversions(function, at).IsSum
-	isList = MlirListOperators(function, at).IsOperation
-	isCompared = MlirEquality(function, at).Handles(function.method.instructions(at))
+	isList = MlirInstruction(function, at).IsOperation
+	isCompared = MlirInstruction(function, at).Handles(function.method.instructions(at))
 	isText is false and isList is false and isCompared is false
 IsIndexedByLoop(at Number) Boolean
 	Doubling.IsIndexedByLoop(4)
@@ -118,7 +118,7 @@ IsIndexedByLoop(at Number) Boolean
 	kind = MlirLayout(function).Represent(MlirKinds(function).VariableKind(at, entry.texts(0)))
 	terms = Terms(entry.payload(1), at)
 	isList = kind.StartsWith("List(") and "" is not in terms and terms.Count("index") is 1
-	isList or MlirCouples(function, at).IsFlatRead(entry)
+	isList or MlirInstruction(function, at).IsFlatRead(entry)
 Terms(register Number, before Number) Texts
 	Offsetting.Terms(5, 8) is ("index", "0x4078D00000000000")
 	Rejecting.Terms(8, 10) is ("start")
@@ -137,10 +137,10 @@ Term(at Number) Texts
 	if entry.kind is InstructionType.Add
 		return Terms(entry.payload(1), at) + Terms(entry.payload(2), at)
 	if entry.kind is InstructionType.LoadConstantToRegister
-		return List(Text) + MlirStatements(function, at).Hex(PayloadDecoder(entry).Value(1).number)
+		return List(Text) + MlirNumberFormats.Hex(PayloadDecoder(entry).Value(1).number)
 	if entry.kind is not InstructionType.LoadVariableToRegister
 		return List(Text) + ""
-	List(Text) + (entry.texts(0) is in MlirSingle(function, position).Carried + "value" then "" else entry.texts(0))
+	List(Text) + (entry.texts(0) is in MlirInstruction(function, position).Carried + "value" then "" else entry.texts(0))
 Offsets(at Number) Texts
 	Squaring.Offsets(7) is ("start")
 	Doubling.Offsets(4).Length is 0
@@ -164,7 +164,7 @@ Sources Texts
 	mutable names = List(Mutable(Text))
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
-		isList = entry.kind is InstructionType.IndexCall and MlirCouples(function, value).IsFlatRead(entry) is false
+		isList = entry.kind is InstructionType.IndexCall and MlirInstruction(function, value).IsFlatRead(entry) is false
 		if isList and entry.texts(0) is not in names
 			names.Add(entry.texts(0))
 	names

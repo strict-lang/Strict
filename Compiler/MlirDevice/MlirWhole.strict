@@ -18,12 +18,12 @@ IsWhole Boolean
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.LoopBegin or entry.payload(1) is 1 or function.FastLoop >= 0
 		return false
-	if MlirLoops(function, position).Collection is not ""
+	if MlirInstruction(function, position).Collection is not ""
 		return false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if IsAllowed(value) is false
 			return false
-	MlirSingle(function, position).Carried.Length > 0
+	MlirInstruction(function, position).Carried.Length > 0
 IsAllowed(at Number) Boolean
 	Row.IsAllowed(13)
 	Row.IsAllowed(17)
@@ -67,7 +67,7 @@ IsBounded(register Number, at Number) Boolean
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return IsSmall(PayloadDecoder(entry).Value(1).number)
 	if entry.kind is InstructionType.LoadVariableToRegister
-		return entry.texts(0) is not in MlirSingle(function, position).Carried and Kind(writer) is "Number"
+		return entry.texts(0) is not in MlirInstruction(function, position).Carried and Kind(writer) is "Number"
 	entry.kind is InstructionType.IndexCall or IsGrown(entry, writer)
 IsGrown(entry InstructionEntry, at Number) Boolean
 	Row.IsGrown(Rows(13), 13)
@@ -92,7 +92,7 @@ Kind(at Number) Text
 	MlirLayout(function).Represent(MlirKinds(function).VariableKind(at, function.method.instructions(at).texts(0)))
 Inputs Texts
 	Row.Inputs is ("middle", "radius")
-	carried = MlirSingle(function, position).Carried
+	carried = MlirInstruction(function, position).Carried
 	mutable names = List(Mutable(Text))
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)

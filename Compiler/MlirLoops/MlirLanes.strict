@@ -100,7 +100,7 @@ Default(entry InstructionEntry, name Text, target Text) Text
 	Sample.Default(Tinted, "alpha", "%a") is "    %a = arith.constant 0x406FE00000000000 : f64"
 	Sample.Default(Made, "alpha", "%a") is "    %a = arith.constant 0x0000000000000000 : f64"
 	Sizes.Unpacked is MlirCouples.Sample.Unpacked
-	"    " + target + " = arith.constant " + MlirStatements.Copy.Hex(Initial(entry, name)) + " : f64"
+	"    " + target + " = arith.constant " + MlirNumberFormats.Hex(Initial(entry, name)) + " : f64"
 Initial(entry InstructionEntry, name Text) Number
 	Sample.Initial(Tinted, "alpha") is 255
 	Sample.Initial(Made, "alpha") is 0

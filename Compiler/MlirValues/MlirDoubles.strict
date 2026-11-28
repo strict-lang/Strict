@@ -34,11 +34,11 @@ IsKept Boolean
 	MlirDoubles(MlirGpu.Doubling.function, 2).IsKept is false
 	MlirDoubles(MlirLoops.Counting.function, 0).IsKept is false
 	isPlain = Uses(InstructionType.Invoke) is false and Uses(InstructionType.Power) is false
-	MlirLoops(function, position).IsCollecting and IsListed is false and isPlain
+	MlirInstruction(function, position).IsCollecting and IsListed is false and isPlain
 IsListed Boolean
 	MlirDoubles(MlirGpu.Doubling.function, 2).IsListed
 	Tabling.IsListed is false
-	if MlirLoops(function, position).Collection is not ""
+	if MlirInstruction(function, position).Collection is not ""
 		return true
 	for MlirGpuCheck(function, position).Free
 		if MlirDevice(function, position).IsList(value)

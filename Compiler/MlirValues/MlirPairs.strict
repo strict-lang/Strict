@@ -118,8 +118,7 @@ Default(initial Runtime/Core/VmValue, slot Text, suffix Text) Texts
 	if initial.items.Length is not 2
 		return List(Text) + function.Store("%zero", slot)
 	temp = "%t" + position + suffix
-	statements = MlirStatements(function, position)
-	first = "    " + temp + "dx = arith.constant " + statements.Hex(initial.items.First.number) + " : f64"
-	second = "    " + temp + "dy = arith.constant " + statements.Hex(initial.items.Last.number) + " : f64"
+	first = "    " + temp + "dx = arith.constant " + MlirNumberFormats.Hex(initial.items.First.number) + " : f64"
+	second = "    " + temp + "dy = arith.constant " + MlirNumberFormats.Hex(initial.items.Last.number) + " : f64"
 	packed = "    " + temp + "dp = func.call @strict_two_packed(" + temp + "dx, " + temp + "dy) : (f64, f64) -> f64"
 	(first, second, packed, function.Store(temp + "dp", slot))

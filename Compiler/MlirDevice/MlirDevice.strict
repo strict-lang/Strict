@@ -165,7 +165,7 @@ Started Texts
 	Layering.Started.Last is "    llvm.store %rowed#1, %v_value_b : i64, !llvm.ptr"
 	loops = MlirDeviceLoops(function, position)
 	index = (MlirGrouped(function, position).Body + loops.Counted + loops.Indexes) + loops.EmitIndex("%v_index")
-	collection = MlirLoops(function, position).Collection
+	collection = MlirInstruction(function, position).Collection
 	if collection is ""
 		return index + loops.EmitIndex("%v_value")
 	if collection is not "List(Number)"

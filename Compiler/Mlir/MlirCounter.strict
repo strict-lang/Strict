@@ -28,6 +28,7 @@ constant ValueLoad = (InstructionEntry.Named(InstructionType.LoadVariableToRegis
 constant ValueRem = (List(InstructionEntry) + MlirLoops.Emptied + MlirKernel.NumbersLoop) + ValueLoad + Remaining + ValueWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
 constant FastRem = MlirCounter(MlirFunction(Doubler.types, Doubler.type, MethodEntry("Rem", Doubler.method.parameters, "Strict/List(Number)", ValueRem), List(Number), 2), 2)
 Remainder(entry InstructionEntry, lines Texts) Texts
+	MlirInstruction(Quartering.function, 2).Constant(0, -1) is 0
 	MlirStatements(Quartering.function, 5).Calculate(Remaining)(1) is "    %t5i = arith.remsi %t2ki, %t5w : i64"
 	Quartering.Remainder(Divided.First, List(Text)).Last is "    llvm.store %t5c, %r3 : f64, !llvm.ptr"
 	MlirCounter(MlirFunction(Quartering.function, FastLoop = -1), 5).Remainder(Divided.First, "x") is ("x")
@@ -50,24 +51,14 @@ Divisor(left Number, right Number) Number
 	Quartering.Divisor(2, 1) is 0
 	Quartering.At(4).Divisor(1, 2) is 0
 	terms = MlirKernel(function, function.FastLoop).Terms(left, position)
-	function.FastLoop >= 0 and terms is ("index") then Constant(right, function.FastLoop) else 0
-Constant(register Number, after Number) Number
-	Quartering.Constant(2, 2) is 4
-	Quartering.Constant(1, 2) is 0
-	Quartering.At(2).Constant(0, -1) is 0
-	writer = LoadReuse(function.method.instructions).Writer(register, position, after)
-	if writer < 0
-		return 0
-	loaded = function.method.instructions(writer)
-	if loaded.kind is not InstructionType.LoadConstantToRegister
-		return 0
-	number = PayloadDecoder(loaded).Value(1).number
-	number >= 1 and number is number.Floor then number else 0
+	instruction = MlirInstruction(function, position)
+	function.FastLoop >= 0 and terms is ("index") then instruction.Constant(right, function.FastLoop) else 0
 Branch(target Text) Text
 	Unrolling.Looped.Last is "    llvm.br ^loop2(%t2next : i64)" + Unrolled
 	Quartering.At(2).Branch("^loop2") is "    cf.br ^loop2"
-	isCounted = MlirLoops(function, position).Collection is ""
-	count = isCounted then Constant(function.method.instructions(position).payload(0), -1) else 0
+	isCounted = MlirInstruction(function, position).Collection is ""
+	register = function.method.instructions(position).payload(0)
+	count = isCounted then MlirInstruction(function, position).Constant(register, -1) else 0
 	count > 0 and count <= Unrollable then "    llvm.br " + target + Unrolled else "    cf.br " + target
 Whole(divisor Number, operation Text, register Number, lines Texts) Texts
 	Quartering.Whole(0, "remsi", 3, "x") is ("x")
@@ -95,7 +86,7 @@ BeforeNames Texts
 	names
 IsPureLoop Boolean
 	FastRem.IsPureLoop
-	if MlirLoops(function, position).IsCollecting is false
+	if MlirInstruction(function, position).IsCollecting is false
 		return false
 	names = BeforeNames
 	for Range(position + 1, function.method.LoopEndOf(position))
@@ -109,7 +100,7 @@ IsFastModulo(entry InstructionEntry) Boolean
 	Quartering.IsFastModulo(Remaining) is false
 	if function.FastLoop < 0 or entry.kind is not InstructionType.Modulo
 		return false
-	divisor = Constant(entry.payload(2), function.FastLoop)
+	divisor = MlirInstruction(function, position).Constant(entry.payload(2), function.FastLoop)
 	if divisor <= 0 or divisor >= ExactLimit or Divisor(entry.payload(1), entry.payload(2)) > 0
 		return false
 	MlirCounter(function, function.FastLoop).IsPureLoop

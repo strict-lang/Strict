@@ -49,7 +49,7 @@ Pack(original Texts) Texts
 	Text.Combine(Doubling.Pack(Original)).IndexOf("%fs2g = arith.extf %fs2gn : f32 to f64") > 0
 	Text.Combine(Doubling.Pack(Original)).IndexOf("%fh2g = arith.select %f2brain_for, %fh2gg, %fh2gw : f64") > 0
 	MlirDeferred(MlirFunction(Doubling.function, Packing = "for 32"), 2).Pack(Original) is Original
-	if function.Packing is not "" or MlirLoops(function, position).Collection is not "List(Number)" or IsNested
+	if function.Packing is not "" or MlirInstruction(function, position).Collection is not "List(Number)" or IsNested
 		return original
 	label = "^loop" + position
 	halves = "^fhloop" + position + "packed"

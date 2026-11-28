@@ -9,53 +9,26 @@ constant PrologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one 
 constant PrologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %unset = arith.ori %aUnset, %bUnset : i1")
 constant ProloguePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
 constant Prologue = PrologueConstants + PrologueUnset + ProloguePointers + ("    cf.cond_br %same, ^equal, ^check", "  ^check:", "    cf.cond_br %unset, ^different, ^m0")
-constant ErrorKinds = ("Error", "ErrorWithValue")
-constant Packed = ("Pair", "Flat")
 constant ErrorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 constant NumberedInstructions = (InstructionEntry.LoadNumber(0, -3), ErrorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 constant Numbered = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", NumberedInstructions))
 constant Failing = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ErrorComparison))
 constant Greater = InstructionEntry.Binary(InstructionType.GreaterThan, (1, 1))
+constant Flipped = InstructionEntry.Binary(Greater.kind, (1, 0))
 constant EnumKind = TypeEntry("Kinds/Kind", List(MemberEntry) + MemberEntry("First", "Kinds/Kind", List(InstructionEntry), true), List(MethodEntry))
 constant Epilogue = ("    cf.br ^equal", "  ^equal:", "    return %one : f64", "  ^different:", "    return %zero : f64", "  }")
 constant CheckedLeft = ("  ^m0:", "    %t0a0 = llvm.getelementptr %pa[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0a0v = llvm.load %t0a0 : !llvm.ptr -> f64")
 constant CheckedRight = ("    %t0b0 = llvm.getelementptr %pb[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0b0v = llvm.load %t0b0 : !llvm.ptr -> f64")
 constant Checked = CheckedLeft + CheckedRight + ("    %e0 = func.call @strict_equal_number(%t0a0v, %t0b0v) : (f64, f64) -> f64", "    %s0 = arith.cmpf one, %e0, %zero : f64", "    cf.cond_br %s0, ^m1, ^different")
-Handles(entry InstructionEntry) Boolean
-	MlirEquality(Same, 2).Handles(Same.method.instructions(2))
-	MlirEquality(Same, 2).Handles(InstructionEntry.Binary(InstructionType.Equal, (0, 0, 0))) is false
-	MlirEquality(MlirKinds.Graded.function, 4).Handles(InstructionEntry.Binary(InstructionType.LessThan, (1, 2)))
-	MlirEquality(MlirKinds.Graded.function, 4).Handles(InstructionEntry.Binary(InstructionType.LessThan, (2, 1)))
-	MlirEquality(MlirPacking.Listing.function, 1).Handles(Failing.method.instructions(2))
-	MlirEquality(Failing, 2).Handles(Same.method.instructions(2))
-	MlirEquality(Numbered, 2).Handles(Numbered.method.instructions(2))
-	kinds = MlirKinds(function)
-	if kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
-		return true
-	kind = ComparedKind(entry, false)
-	isValue = kind is in Packed + "Error" or kind.StartsWith("List(") or MlirLayout(function).IsStruct(kind)
-	(isValue or kind.StartsWith("Error|")) and entry.kind is in MlirShapes.Comparisons
-ComparedKind(entry InstructionEntry, isText Boolean) Text
-	MlirEquality(Same, 2).ComparedKind(Same.method.instructions(2), true) is "Text"
-	MlirEquality(Same, 2).ComparedKind(Same.method.instructions(2), false) is "Shape"
-	MlirEquality(Failing, 2).ComparedKind(Failing.method.instructions(2), true) is "Error|Text"
-	MlirEquality(Numbered, 2).ComparedKind(Numbered.method.instructions(2), false) is "Error|Number"
-	layout = MlirLayout(function)
-	left = layout.Represent(MlirKinds(function).KindOf(position, entry.payload(1)))
-	right = layout.Represent(MlirKinds(function).KindOf(position, entry.payload(2)))
-	isLeftError = left is in ErrorKinds
-	isRightError = right is in ErrorKinds
-	if isLeftError and isRightError
-		return "Error"
-	packed = left is in Packed then left else right
-	plain = packed is in Packed then packed else isText then "Text" else (isLeftError then right else left)
-	isLeftError or isRightError then "Error|" + plain else plain
 Compare(entry InstructionEntry) Texts
+	MlirInstruction(Failing, 2).ComparedKind(Failing.method.instructions(2), true) is "Error|Text"
+	MlirInstruction(Numbered, 2).ComparedKind(Numbered.method.instructions(2), false) is "Error|Number"
 	MlirEquality(Same, 2).Compare(Same.method.instructions(2)).Length is 5
 	if entry.kind is not in (MlirShapes.Comparisons + InstructionType.LessThan + InstructionType.GreaterThan)
 		return List(Text) + MlirStatements(function, position).Unsupport("Text operator " + entry.kind)
 	kinds = MlirKinds(function)
-	kind = ComparedKind(entry, kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2)))
+	isText = kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
+	kind = MlirInstruction(function, position).ComparedKind(entry, isText)
 	loads = Operand(entry.payload(1), "l", kind) + Operand(entry.payload(2), "r", kind)
 	predicate = entry.kind is InstructionType.NotEqual then "oeq" else "one"
 	flag = "    " + Temp("f") + " = arith.cmpf " + predicate + ", " + Temp("q") + ", %zero : f64"
@@ -83,7 +56,7 @@ Operand(register Number, suffix Text, compared Text) Texts
 	kind = MlirLayout(function).Represent(MlirKinds(function).KindOf(position, register))
 	loaded = function.Load(Temp(suffix + "c"), "%r" + register)
 	converter = compared is "Pair" then "strict_two_from_list" else "strict_flat_from_list"
-	if compared is in Packed and kind is not compared
+	if compared is in MlirInstruction.Packed and kind is not compared
 		return (loaded, MlirMemory(function, position).Call(Temp(suffix), converter, Temp(suffix + "c")))
 	if compared is not "Text" or kind is not "Character"
 		return List(Text) + function.Load(Temp(suffix), "%r" + register)
@@ -138,10 +111,10 @@ NameKind(kind Text) Text
 	MlirEquality(Same, 2).NameKind("Pair") is "strict_two_equal"
 	MlirEquality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(1).StartsWith("    qv =")
 	MlirEquality(Same, 2).Helper("List(Shape)") is "strict_list_equal_number"
-	MlirEquality(Same, 2).Handles(Greater) is false
-	MlirEquality(Failing, 2).ComparedKind(MlirKinds.Graded.function.method.instructions(4), true) is "Error|Text"
-	MlirEquality(MlirFlats.Sample.function, 1).ComparedKind(MlirRational.Less, false) is "Flat"
-	if kind is in Packed
+	MlirInstruction(Same, 2).Handles(Greater) is false
+	MlirInstruction(Failing, 2).ComparedKind(MlirKinds.Graded.function.method.instructions(4), true) is "Error|Text"
+	MlirInstruction(MlirFlats.Sample.function, 1).ComparedKind(MlirRational.Less, false) is "Flat"
+	if kind is in MlirInstruction.Packed
 		return kind is "Pair" then "strict_two_equal" else "strict_flat_equal"
 	kind is in ("Text", "File", "Error") then (kind is "Error" then "strict_error_equal" else "strict_text_equal") else ""
 IsKnown(kind Text) Boolean
@@ -157,7 +130,7 @@ IsKnown(kind Text) Boolean
 			return MlirTraits(function.types).Order(value).Length > 0
 	false
 Functions Texts
-	MlirEquality(MlirFlats.Sample.function, 1).ComparedKind(InstructionEntry.Binary(Greater.kind, (1, 0)), false) is "Flat"
+	MlirInstruction(MlirFlats.Sample.function, 1).ComparedKind(Flipped, false) is "Flat"
 	MlirEquality(MlirFlats.Sample.function, 1).Operand(0, "l", "Flat") is ("    %t1l = llvm.load %r0 : !llvm.ptr -> f64")
 	MlirEquality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
 	MlirEquality(Same, 2).Compare(MlirWholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"

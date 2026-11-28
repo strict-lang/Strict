@@ -18,7 +18,7 @@ IsSingle(register Number) Boolean
 	writer = MlirKinds(function).Writer(position, register)
 	entry = writer >= 0 then function.method.instructions(writer) else InstructionEntry.Return(0)
 	if entry.kind is InstructionType.IndexCall
-		return MlirCouples(function, writer).IsFlatRead(entry)
+		return MlirInstruction(function, writer).IsFlatRead(entry)
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsHeld(entry.texts(0), writer)
 	entry.kind is in MlirSingle.Operators and MlirRounded(function, writer).IsRounded(entry)

@@ -29,7 +29,7 @@ constant Twice = MlirGroups(MlirFunction(Norming.function, method = MethodEntry(
 Call Number
 	Norming.Call is 11 and Twice.Call is -1
 	MlirGroups(MlirGpu.Layering.function, 2).Call is -1
-	if MlirLoops(function, position).Collection is not ""
+	if MlirInstruction(function, position).Collection is not ""
 		return Number.NotFound
 	mutable found = -1
 	for Range(position + 1, function.method.LoopEndOf(position))

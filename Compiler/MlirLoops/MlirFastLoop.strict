@@ -113,7 +113,8 @@ Started Texts
 		lines = lines + Widths.Point(Temp("h_" + value), Temp("l_" + value), value, "strict_list_start")
 	saved = (function.Load(Temp("x"), "%v_index"), function.Load(Temp("y"), "%v_value"))
 	results = MlirBytes(function, position).Start(Temp("r"), Temp("ri"))
-	lines + saved + loops.Outered + (loops.IsCollecting then results else List(Text))
+	isCollecting = MlirInstruction(loops.function, loops.position).IsCollecting
+	lines + saved + loops.Outered + (isCollecting then results else List(Text))
 Counted Texts
 	Doubling.Counted.Last is "  ^loop2body:"
 	Doubling.Counted(0) is "    %t2ni = arith.fptosi %t2n : f64 to i64"
@@ -135,7 +136,7 @@ Current Texts
 	Doubling.Current(3) is "    %t2g = llvm.load %t2gp : !llvm.ptr -> f64"
 	converted = "    " + Temp("c") + " = arith.sitofp " + Temp("ki") + " : i64 to f64"
 	index = (converted, function.Store(Temp("c"), "%v_index"))
-	if MlirLoops(function, position).Collection is ""
+	if MlirInstruction(function, position).Collection is ""
 		return index + function.Store(Temp("c"), "%v_value")
 	index + Widths.Load(Temp("g"), Temp("gp"), Temp("h"), Iterated) + function.Store(Temp("g"), "%v_value")
 Copied Texts
@@ -167,7 +168,7 @@ Exited Texts
 	helper = MlirParallel(function, position).Filler
 	filled = MlirMemory(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
 	restored = (function.Store(Temp("x"), "%v_index"), function.Store(Temp("y"), "%v_value"))
-	isFilled = MlirLoops(function, position).IsCollecting and MlirBytes(function, position).Flattened is 0
+	isFilled = MlirInstruction(function, position).IsCollecting and MlirBytes(function, position).Flattened is 0
 	collected = isFilled then List(Text) + filled else MlirBytes(function, position).Unbuffer(Temp("r"))
 	List(Text) + ("  ^loop" + position + "exit:") + collected + restored + loops.Restore(position)
 Emit(at Number) Texts

@@ -70,7 +70,7 @@ Keep(called Texts, register Number) Texts
 	Calling.Keep(List(Text) + "    call", 9)(5) is "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64"
 	MlirGrouped(MlirGroups.Norming.function, 7).Keep(List(Text) + "    call", 5) is ("    call")
 	begin = function.method.LoopBeginOf(position)
-	counted = begin >= 0 then MlirLoops(function, begin).Collection is "" else false
+	counted = begin >= 0 then MlirInstruction(function, begin).Collection is "" else false
 	call = (counted then MlirGroups(function, 0).Adding(position) else 0) < 1 then -1 else MlirGroups(function, begin).Call
 	call is not position then called else Key(MlirGroups(function, begin).Size(position)) + called + Rejoin(register)
 Key(size Text) Texts

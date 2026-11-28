@@ -35,7 +35,7 @@ Temp(suffix Text) Text
 Emitted Texts
 	MlirLists(Listed, 3).Emitted.Length is 4
 	entry = function.method.instructions(position)
-	isFlat = entry.kind is InstructionType.IndexCall and MlirCouples(function, position).IsFlatRead(entry)
+	isFlat = entry.kind is InstructionType.IndexCall and MlirInstruction(function, position).IsFlatRead(entry)
 	if function.FastLoop >= 0 and isFlat is false
 		return MlirFastLoop(function, function.FastLoop).Emit(position)
 	if entry.kind is InstructionType.CopyList
@@ -94,7 +94,7 @@ Creat(count Number, suffix Text) Texts
 	memory = MlirMemory(function, position)
 	if count is 0
 		return List(Text) + memory.Call(Temp(suffix + "l"), "strict_list_empty", List(Text))
-	size = MlirStatements(function, position).Hex(count + 4)
+	size = MlirNumberFormats.Hex(count + 4)
 	capacity = "    " + Temp(suffix + "q") + " = arith.constant " + size + " : f64"
 	(capacity, memory.Call(Temp(suffix + "l"), "strict_list_new", (Temp(suffix + "q"), "%zero")))
 Element(item Runtime/Core/VmValue, index Number, element Text) Texts
@@ -106,7 +106,7 @@ Element(item Runtime/Core/VmValue, index Number, element Text) Texts
 	if item.kind is not in ("Number", "Boolean")
 		unsupported = MlirStatements(function, position).Unsupport("nested " + item.kind + " constant")
 		return List(Text) + unsupported
-	number = MlirStatements(function, position).Hex(item.number)
+	number = MlirNumberFormats.Hex(item.number)
 	List(Text) + ("    " + Temp(element + "c") + " = arith.constant " + number + " : f64")
 ElementName(item Runtime/Core/VmValue, element Text) Text
 	MlirLists(Listed, 0).ElementName(VmValue.OfText("a"), "e1") is "%t0e1xf"

@@ -9,3 +9,10 @@ Format(kind Text) Number
 	MlirNumberFormats.Format("List(Number)") is 0
 	plural = kind.StartsWith("List(") then kind.Substring(5, kind.Length - 6) + "s" else kind
 	plural is in PackedNames then Formats(PackedNames.Index(plural)) else 0
+Hex(number Number) Text
+	MlirNumberFormats.Hex(-2) is "0xC000000000000000"
+	bytes = ByteEncoder.Empty.Double(number).bytes
+	mutable result = "0x"
+	for 8
+		result = result + MetalValue("").Hex(bytes(7 - index), 2)
+	result

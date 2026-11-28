@@ -29,7 +29,7 @@ Store(source Text, given Text, slot Text, wanted Text) Texts
 Constant(literal Runtime/Core/VmValue, slot Text, wanted Text) Texts
 	Sample.Constant(VmValue.OfNumber(4), "%r0", "i").Last is "    llvm.store %t3k, %r0 : i64, !llvm.ptr"
 	Sample.Constant(VmValue.OfNumber(0.5), "%r0", "f").Last is "    llvm.store %t3c, %r0 : f64, !llvm.ptr"
-	number = "    %t" + position + "c = arith.constant " + MlirStatements.Copy.Hex(literal.number) + " : f64"
+	number = "    %t" + position + "c = arith.constant " + MlirNumberFormats.Hex(literal.number) + " : f64"
 	if MapType(wanted) is "f64"
 		return (number, "    llvm.store %t" + position + "c, " + slot + " : f64, !llvm.ptr")
 	converted = Convert("%t" + position + "c", "f", "i", "%t" + position + "k")
