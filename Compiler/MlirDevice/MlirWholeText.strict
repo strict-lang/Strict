@@ -26,7 +26,7 @@ constant Wide = MlirWholeText(MlirFunction(Types, Lined, MethodEntry("Wide", At 
 Member Text
 	Sample.Member is "line"
 	MlirWholeText(MlirWholeTypes.Halving.function).Member is ""
-	stored = MlirInstances(function, 0).Store(function.type)
+	stored = MlirTraits(function.types).Order(function.type)
 	isText = MlirLayout(function).Represent(TypeEntry.ShortName(function.type.Name)) is "Text"
 	(isText and stored.Length is 1 then stored.First.typeName is "Strict/Text" else false) then stored.First.Name else ""
 Self Text

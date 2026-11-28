@@ -30,7 +30,7 @@ IsKept(list Text) Boolean
 	steps = function.method.instructions
 	for steps
 		isRead = value.kind is InstructionType.IndexCall then value.texts(0) is list else false
-		isConsumed = isRead then MlirFlats(function, index).IsConsumed(steps, index, value.payload(0)) else true
+		isConsumed = isRead then MlirShapes(function).IsConsumed(steps, index, value.payload(0)) else true
 		isLater = isRead and index > position then IsStored(index, value.payload(0)) is false else false
 		if (isConsumed or isLater or MlirMembered(function, position).Reader(index, value.payload(0)) is position) is false
 			return false

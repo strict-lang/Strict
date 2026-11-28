@@ -28,40 +28,22 @@ constant Projected = MlirPacking(MlirFunction((MlirPairs.Pairing, Projector), Pr
 constant Checking = ("    %t0c = llvm.load %r1 : !llvm.ptr -> f64", "    %t0cf = func.call @strict_is_failure(%t0c) : (f64) -> i1", "    cf.cond_br %t0cf, ^bb0ck, ^bb0cl", "  ^bb0cl:")
 constant Unfailing = Checking + Repacking(1) + ("    llvm.store %t0cl, %r1 : f64, !llvm.ptr", "    cf.br ^bb0ck", "  ^bb0ck:")
 constant Indexing = ("    %t0l = llvm.load %v_numbers : !llvm.ptr -> f64", "    %t0i = llvm.load %r1 : !llvm.ptr -> f64", "    %t0x = func.call @strict_two_at(%t0l, %t0i) : (f64, f64) -> f64", "    llvm.store %t0x, %r7 : f64, !llvm.ptr")
-Kind(written Text) Text
-	Listing.Kind("Pairing") is "List(Number)" and Listing.Kind("Number") is "Number"
-	MlirPacking(Packed.function, 2).Kind("List(Number)") is "Pairing" and Packed.Kind("Numbers") is "Pairing"
-	MlirPackedKinds(function, position).Kind(written)
-Expect(reader InstructionEntry, register Number, written Text) Text
-	Listing.Expect(InstructionEntry.LoopBegin(0, -1), 0, "Pairing") is "List(Number)"
-	Listing.Expect(InstructionEntry.Binary(InstructionType.Add, (1, 0, 2)), 0, "Pairing") is "List(Number)"
-	Listing.Expect(InstructionEntry.Binary(InstructionType.Equal, (1, 0)), 0, "Pairing") is ""
-	Listing.Expect(MlirPairs.Reading, 0, "Pairing") is ""
-	Listing.Expect(MlirPairs.Constructing, 0, "Pairing") is ""
-	Packed.Expect(InstructionEntry.Return(2), 2, "List(Number)") is "Pairing"
-	MlirPackedKinds(function, position).Expect(reader, register, written)
-Argument(decoder PayloadDecoder, register Number, written Text) Text
-	Listing.Argument(PayloadDecoder(Listing.function.method.instructions(1)), 0, "Pairing") is "List(Number)"
-	Packed.Argument(PayloadDecoder(Packed.function.method.instructions(1)), 0, "List(Number)") is "Pairing"
-	MlirPackedKinds(function, position).Argument(decoder, register, written)
-Convert(written Text, declared Text) Text
-	Listing.Convert("Pairing", "Strict/List(Number)") is "List(Number)"
-	Listing.Convert("List(Number)", "Strict/Math/Pairing") is "Pairing"
-	Listing.Convert("Pairing", "Strict/Math/Pairing") is ""
-	Halved.Convert("List(Number)", "Strict/Math/Halving") is "Halving"
-	Listing.Convert("Numbers", "Strict/Math/Pairing") is "Pairing"
-	Listing.Convert("Text", "Strict/Math/Pairing") is "" and Listing.Convert("Numbers", "Strict/List(Number)") is ""
-	MlirPackedKinds(function, position).Convert(written, declared)
-IsPair(kind Text) Boolean
-	Listing.Expect(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "x"), 0, "Pairing") is ""
-	MlirPackedKinds(function, position).IsPair(kind)
+constant HalvedKinds = MlirPackedKinds(Halved.function, Halved.position)
+constant ListingKinds = MlirPackedKinds(Listing.function, Listing.position)
+constant PackedKinds = MlirPackedKinds(Packed.function, Packed.position)
 Repacked Texts
+	ListingKinds.Expect(InstructionEntry.Binary(InstructionType.Add, (1, 0, 2)), 0, "Pairing") is "List(Number)"
+	ListingKinds.Kind("Pairing") is "List(Number)" and ListingKinds.Kind("Number") is "Number"
+	ListingKinds.Expect(InstructionEntry.Binary(InstructionType.Equal, (1, 0)), 0, "Pairing") is ""
+	ListingKinds.Argument(PayloadDecoder(Listing.function.method.instructions(1)), 0, "Pairing") is "List(Number)"
+	ListingKinds.Convert("Pairing", "Strict/Math/Pairing") is ""
+	ListingKinds.Expect(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "x"), 0, "Pairing") is ""
 	Listing.Repacked(1) is "    %t0cl = func.call @strict_two_list(%t0c) : (f64) -> f64"
 	Packed.Repacked(1) is "    %t0cl = func.call @strict_two_from_list(%t0c) : (f64) -> f64"
 	Halved.Repacked(1) is "    %t0cl = func.call @strict_flat_list(%t0c) : (f64) -> f64"
 	register = LoadReuse(function.method.instructions).Write(function.method.instructions(position))
 	written = register < 0 then "" else MlirKinds(function).WrittenKind(position)
-	converted = register < 0 then "" else Kind(written)
+	converted = register < 0 then "" else MlirPackedKinds(function, position).Kind(written)
 	if converted is written
 		return List(Text)
 	slot = "%r" + register
@@ -69,6 +51,11 @@ Repacked Texts
 	call = "    " + temp + "l = func.call @" + Helper(written, converted) + "(" + temp + ") : (f64) -> f64"
 	List(Text) + function.Load(temp, slot) + Unfail(temp, (call, function.Store(temp + "l", slot)))
 Unfail(temp Text, converting Texts) Texts
+	MlirPackedKinds(Packed.function, 2).Kind("List(Number)") is "Pairing" and PackedKinds.Kind("Numbers") is "Pairing"
+	ListingKinds.Expect(MlirPairs.Reading, 0, "Pairing") is ""
+	PackedKinds.Argument(PayloadDecoder(Packed.function.method.instructions(1)), 0, "List(Number)") is "Pairing"
+	HalvedKinds.Convert("List(Number)", "Strict/Math/Halving") is "Halving"
+	ListingKinds.Argument(PayloadDecoder(Twice), 0, "Pairing") is ""
 	Listing.Unfail("%t0c", Repacking) is Repacking
 	Projected.Repacked is Unfailing
 	MlirPacking(MlirFunction(Projected.function, FastLoop = 0), 0).Repacked.Length is 3
@@ -80,27 +67,32 @@ Unfail(temp Text, converting Texts) Texts
 	branch = "    cf.cond_br " + temp + "f, " + kept + ", " + converted
 	(test, branch, "  " + converted + ":") + converting + ("    cf.br " + kept, "  " + kept + ":")
 EmitIndex(entry InstructionEntry, fallback MlirLists) Texts
+	ListingKinds.Expect(InstructionEntry.LoopBegin(0, -1), 0, "Pairing") is "List(Number)"
+	ListingKinds.Expect(MlirPairs.Constructing, 0, "Pairing") is ""
+	ListingKinds.Convert("Pairing", "Strict/List(Number)") is "List(Number)"
+	ListingKinds.Convert("Numbers", "Strict/Math/Pairing") is "Pairing"
+	ListingKinds.Argument(PayloadDecoder(Instanced), 0, "Pairing") is "List(Number)"
 	Listing.EmitIndex(Fetching, MlirLists(Listing.function, 0)) is Indexing
 	Plain.EmitIndex(MlirLists.Steps(2), MlirLists(MlirLists.Listed, 2)) is Flattening
 	Text.Combine(Listing.EmitIndex(Fetching, MlirLists(Listing.function, 0))).IndexOf("@strict_two_at(%t0l, %t0i)") > 0
 	Plain.EmitIndex(MlirLists.Steps(2), MlirLists(MlirLists.Listed, 2)).Last.EndsWith("%r2 : f64, !llvm.ptr")
-	if IsPair(MlirKinds(function).VariableKind(position, entry.texts(0))) is false
+	if MlirPackedKinds(function, position).IsPair(MlirKinds(function).VariableKind(position, entry.texts(0))) is false
 		return MlirFlats(function, position).Fetch(entry, fallback)
 	temp = "%t" + position
 	loads = (function.Load(temp + "l", "%v_" + entry.texts(0)), function.Load(temp + "i", "%r" + entry.payload(1)))
 	call = MlirMemory(function, position).Call(temp + "x", "strict_two_at", (temp + "l", temp + "i"))
 	loads + call + function.Store(temp + "x", "%r" + entry.payload(0))
-IsPacked(kind Text) Boolean
-	Listing.Argument(PayloadDecoder(Twice), 0, "Pairing") is ""
-	Listing.Argument(PayloadDecoder(Instanced), 0, "Pairing") is "List(Number)"
-	Listing.Expect(MlirPairs.Constructing, 0, "List(Number)") is ""
-	MlirPackedKinds(function, position).IsPacked(kind)
 Helper(written Text, converted Text) Text
+	PackedKinds.Expect(InstructionEntry.Return(2), 2, "List(Number)") is "Pairing"
+	ListingKinds.Convert("List(Number)", "Strict/Math/Pairing") is "Pairing"
+	ListingKinds.Convert("Text", "Strict/Math/Pairing") is ""
+	ListingKinds.Convert("Numbers", "Strict/List(Number)") is ""
+	ListingKinds.Expect(MlirPairs.Constructing, 0, "List(Number)") is ""
 	Listing.Helper("Pairing", "List(Number)") is "strict_two_list"
 	Halved.Helper("Halving", "List(Number)") is "strict_flat_list"
 	Halved.Helper("List(Number)", "Halving") is "strict_flat_from_list"
 	Listing.Repacked is Repacking and MlirPacking(Listing.function, 1).Repacked is List(Text)
-	MlirPacking(Listing.function, 3).Kind("Pairing") is "Pairing"
+	MlirPackedKinds(Listing.function, 3).Kind("Pairing") is "Pairing"
 	isListed = converted is "List(Number)"
-	isFlat = MlirFlats(function, position).Count(isListed then written else converted) > 0
+	isFlat = MlirShapes(function).Count(isListed then written else converted) > 0
 	"strict_" + (isFlat then "flat_" else "two_") + (isListed then "list" else "from_list")

@@ -43,7 +43,7 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 	custom = decoder.Callee(type)
 	instances = MlirInstances(function, position)
 	target = "%r" + entry.payload(0)
-	isForeign = MlirForeign(MlirFunction(function.types, type, custom, typeIndex = function.typeIndex)).IsForeign
+	isForeign = MlirFunction(function.types, type, custom, typeIndex = function.typeIndex).IsForeign
 	if custom.instructions.Length is 0 and isForeign is false or IsMemberValue(entry, type, custom)
 		return Share(MlirPairs(function, position).Construct(entry, decoder.Text(1), instances), target)
 	instances.Fresh(type, target, "f", List(Text)) + Compile(entry, decoder, type, count)
@@ -52,7 +52,7 @@ Share(constructed Texts, target Text) Texts
 	MlirCalls(Hashes, 1).Share(List(Text), "%r1").Length is 0
 	if MlirConstants(function, position).IsConstant is false
 		return constructed
-	isFlat = MlirFlats(function, position).Count(function.method.instructions(position).texts(0)) > 0
+	isFlat = MlirShapes(function).Count(function.method.instructions(position).texts(0)) > 0
 	pin = isFlat then "strict_flat_pin" else "strict_pin"
 	MlirLists(function, position).Cache(constructed, Temp("of"), pin) + function.Store(Temp("r"), target)
 IsMemberValue(entry InstructionEntry, type TypeEntry, chosen MethodEntry) Boolean
@@ -87,7 +87,7 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	owner = MlirTraits(function.types).Owner(type, decoder.Callee(type))
 	callee = decoder.Callee(owner)
 	target = MlirFunction(function.types, owner, callee, typeIndex = function.typeIndex)
-	if callee.instructions.Length is 0 and MlirForeign(target).IsForeign is false
+	if callee.instructions.Length is 0 and target.IsForeign is false
 		return List(Text) + MlirStatements(function, position).Unsupport("call of " + type.Name + "." + decoder.Text(2))
 	types = Text.Combine(ArgumentTypes(target.Parameters.Length), ", ")
 	texts = MlirTextLists(value, MlirTextLists.IsTexted(type.Name, Owner(entry, type)), callee.declaredType)
@@ -120,7 +120,7 @@ NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
 	name = isWrite then "Write" + decoder.Names.First.Capitalize else decoder.Text(2)
 	declared = MlirNatives(function, position).Helper(type.Name, name, count)
 	owned = MlirNatives(function, position).Helper(Owner(entry, type), name, count)
-	paired = MlirPairs(function, position).Helper(entry, Owner(entry, type), name)
+	paired = MlirPackedKinds(function, position).PairHelper(entry, Owner(entry, type), name)
 	fallback = TypeEntry.ShortName(type.Name).StartsWith("Dictionary") or owned is "" then declared else owned
 	helper = MlirReadText(function, position).Helper(paired is "" then fallback else paired)
 	helper.StartsWith("strict_list_") and MlirTextLists.IsTexted(type.Name, Owner(entry, type)) then "" else helper

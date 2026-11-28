@@ -147,7 +147,7 @@ Printable(kind Text) Text
 	MlirTexts(Joined, 0).Helper("Flat") is "strict_flat_text"
 	MlirTexts(Joined, 0).Helper("Lanes3") is "strict_lanes3_text"
 	own = function.TypeOf(kind).Callee("to", 0, "Text", List(Text))
-	if own.instructions.Length is 0 and MlirLanes(function, 0).IsPacked(kind)
+	if own.instructions.Length is 0 and MlirShapes(function).IsPacked(kind)
 		return "Lanes" + MlirLanes(function, 0).Members(kind).Length
 	own.instructions.Length > 0 then kind else MlirLayout(function).Represent(kind)
 Helper(kind Text) Text

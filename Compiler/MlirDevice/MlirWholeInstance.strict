@@ -17,14 +17,14 @@ IsInstance(typeName Text) Boolean
 	short = TypeEntry.ShortName(typeName)
 	if MlirLayout(function).IsStruct(short) is false
 		return false
-	for MlirInstances(function, 0).Store(function.TypeOf(short))
+	for MlirTraits(function.types).Order(function.TypeOf(short))
 		if Kind(value.typeName) is ""
 			return false
 	true
 MemberKind(typeName Text, member Text) Text
 	Sized.MemberKind("Grid", "width") is "i"
 	Sized.MemberKind("Grid", "cells") is "d"
-	for MlirInstances(function, 0).Store(function.TypeOf(typeName, true))
+	for MlirTraits(function.types).Order(function.TypeOf(typeName, true))
 		if value.Name is member
 			return Kind(value.typeName)
 	""
@@ -35,9 +35,9 @@ Kind(typeName Text) Text
 	short = TypeEntry.ShortName(typeName)
 	if short is in ("Number", "Boolean") or MlirLayout(function).IsByte(short)
 		return "i"
-	if MlirLanes(function, 0).IsPacked(MlirKinds(function).ElementKind(short))
+	if MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(short))
 		return "d"
-	MlirCouples(function, 0).IsCoupled(short) then "c" else short is in ("Bytes", "List(Byte)") then "p" else ""
+	MlirShapes(function).IsCoupled(short) then "c" else short is in ("Bytes", "List(Byte)") then "p" else ""
 UsesSelf Boolean
 	Fits.UsesSelf
 	Sized.UsesSelf is false
@@ -63,7 +63,7 @@ Used(at Number, name Text, isSelf Boolean) Texts
 	entry = function.method.instructions(at)
 	isLoad = entry.kind is InstructionType.LoadVariableToRegister
 	isOwn = isSelf and isLoad and entry.texts(0) is not in function.method.ParameterNames
-	if isOwn and entry.texts(0) is in MlirInstances(function, 0).StoredNames(function.type)
+	if isOwn and entry.texts(0) is in MlirTraits(function.types).StoredNames(function.type)
 		return List(Text) + entry.texts(0)
 	if entry.kind is InstructionType.FieldLoad and IsFrom(entry.payload(1), at, name)
 		return List(Text) + entry.texts(0)
@@ -108,13 +108,13 @@ ParameterKind(parameter MemberEntry) Text
 OwnKind(name Text) Text
 	Fits.OwnKind("width") is "i"
 	Sized.OwnKind("width") is "-"
-	isOwn = UsesSelf and name is in MlirInstances(function, 0).StoredNames(function.type)
+	isOwn = UsesSelf and name is in MlirTraits(function.types).StoredNames(function.type)
 	isOwn then MemberKind(function.type.Name, name) else (MlirWholeText(function).IsText(name) then "t" else "-")
 IsReadable(entry InstructionEntry) Boolean
 	Sized.IsReadable(Sizing.instructions(1))
 	Coupled.IsReadable(MlirWholeNative.Widths)
 	MlirWholeInstance(MlirLanes.Sample.function).IsReadable(MlirLanes.Greens)
-	isPacked = MlirLanes(function, 0).IsPacked(entry.texts(1)) or MlirCouples(function, 0).IsCoupled(entry.texts(1))
+	isPacked = MlirShapes(function).IsPacked(entry.texts(1)) or MlirShapes(function).IsCoupled(entry.texts(1))
 	isMember = (IsInstance(entry.texts(1)) or isPacked) and MemberKind(entry.texts(1), entry.texts(0)) is not ""
 	isMember or MlirWholeText(function).Kind(entry) is not ""
 IsMemberList(name Text) Boolean

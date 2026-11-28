@@ -43,13 +43,13 @@ IsExported(method MethodEntry) Boolean
 	for method.parameters
 		isSupported = isSupported and Kind(value.typeName) is not ""
 	function = MlirFunction(types, types.First, method)
-	isPlain = MlirInstances(function, 0).Store(types.First).Length is 0
-	isPublic and isSupported and MlirForeign(function).IsForeign is false and (isPlain or IsRecord(types.First.Name))
+	isPlain = MlirTraits(function.types).Order(types.First).Length is 0
+	isPublic and isSupported and function.IsForeign is false and (isPlain or IsRecord(types.First.Name))
 IsRecord(typeName Text) Boolean
 	Trades.IsRecord("Strict/Trade")
 	Trades.IsRecord("Strict/Text") is false
 	type = MlirFunction(types, types.First, MethodEntry.CountingLoop).TypeOf(typeName)
-	stored = MlirInstances(MlirFunction(types, type, MethodEntry.CountingLoop), 0).Store(type)
+	stored = MlirTraits(MlirFunction(types, type, MethodEntry.CountingLoop).types).Order(type)
 	mutable isPlain = stored.Length > 0 and TypeEntry.ShortName(typeName) is not in ("Number", "Text", "Boolean")
 	for stored
 		isPlain = isPlain and TypeEntry.ShortName(value.typeName) is in ("Number", "Boolean")
@@ -58,7 +58,7 @@ Record(pointer Text, typeName Text, suffix Text) Texts
 	Trades.Record("%a0", "Strict/Trade", "a0").Last is "    %t0a0f = func.call @strict_bits(%t0a0p) : (!llvm.ptr) -> f64"
 	function = MlirFunction(types, MlirFunction(types, types.First, Total).TypeOf(typeName), Total)
 	memory = MlirMemory(function, 0)
-	stored = MlirInstances(function, 0).Store(function.type)
+	stored = MlirTraits(function.types).Order(function.type)
 	if MlirLayout(function).IsStruct(typeName) is false
 		return memory.Load(pointer, 0, suffix) + Copy(Temp(suffix + "f"), Temp(suffix + "v"))
 	mutable lines = memory.Allocate(stored.Length, suffix)
@@ -74,7 +74,7 @@ Fields(typeName Text) Texts slow
 	if MlirLayout(function).IsStruct(typeName) is false
 		return List(Text) + "    llvm.store %value, %result : f64, !llvm.ptr"
 	mutable lines = memory.Pointer("%value", "r")
-	for MlirInstances(function, 0).Store(function.type)
+	for MlirTraits(function.types).Order(function.type)
 		field = memory.Load(Temp("rp"), index, "r" + index)
 		slot = memory.Slot("%result", index, "o" + index)
 		lines = lines + field + slot + function.Store(Temp("r" + index + "v"), Temp("o" + index))

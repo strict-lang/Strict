@@ -51,7 +51,7 @@ IsOwned(name Text, depth = 0, seed = "") Boolean
 	Rebuilt.IsKept(9, "shape", "moved") is false
 	isItem = name.IndexOf("(") > 0
 	isTemporary = isItem or name is in Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
-	isOuter = name is in function.Parameters or name is in MlirInstances(function, 0).StoredNames(function.type)
+	isOuter = name is in function.Parameters or name is in MlirTraits(function.types).StoredNames(function.type)
 	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed)
 IsReference(name Text) Boolean
 	Owner.IsReference("moved")
@@ -64,7 +64,7 @@ IsHeap(kind Text) Boolean
 	Owner.IsHeap("Number") is false
 	represented = MlirLayout(function).Represent(kind)
 	isHeap = represented.StartsWith("List(") or represented is "Flat" or MlirLayout(function).IsStruct(kind)
-	isHeap and MlirPairs(function, 0).IsPaired(kind) is false
+	isHeap and MlirShapes(function).IsPaired(kind) is false
 IsContained(name Text, depth = 0, seed = "") Boolean
 	Owner.IsContained("moved")
 	Rebuilt.IsFresh(Rebuilt.function, 3, 2, 0)
@@ -178,7 +178,7 @@ Rewritten(entry InstructionEntry, owner TypeEntry, name Text) Texts
 	Rebuilt.Rewritten(Rebuilding(7), MlirInstances.Outer, "moved").Last is "    llvm.store %t7ra1, %t7r1 : f64, !llvm.ptr"
 	arguments = PayloadDecoder(entry).Arguments
 	mutable lines = List(Text)
-	for MlirInstances(function, 0).Store(owner)
+	for MlirTraits(function.types).Order(owner)
 		chosen = Argument(entry, value, index)
 		register = chosen >= 0 then arguments(chosen) else Number.NotFound
 		if chosen < 0 or IsKept(register, value.Name, name) is false

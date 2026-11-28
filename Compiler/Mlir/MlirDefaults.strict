@@ -26,7 +26,7 @@ Globals Texts
 	mutable lines = List(Mutable(Text))
 	for function.types
 		type = value
-		for MlirInstances(function, 0).Store(type)
+		for MlirTraits(function.types).Order(type)
 			lines = lines + Declare(type, value)
 	lines + ParameterGlobals + ElementGlobals
 Declare(owner TypeEntry, member MemberEntry) Texts

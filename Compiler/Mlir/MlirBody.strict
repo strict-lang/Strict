@@ -3,7 +3,7 @@ constant Counted = MlirBody(MlirFunction.Counter)
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
 	MlirBody(MlirTensors.Attending.function).Text.IndexOf(MlirTensors.Attending.Marker("Attention")) > 0
-	if MlirForeign(function).IsForeign
+	if function.IsForeign
 		return outer.Text.Combine(MlirForeign(function).Declaration, "\n")
 	mutable signature = List(Mutable(Text))
 	for function.Parameters

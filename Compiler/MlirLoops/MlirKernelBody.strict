@@ -92,7 +92,7 @@ Flatten(callee MlirFunction, depth Number) List(MlirFunction)
 	mutable found = List(MlirFunction) + callee
 	for callee.method.instructions
 		isCall = value.kind is InstructionType.Invoke and depth < 3
-		if isCall and MlirWholeFunction(callee).IsBuilt(value, index) is false and IsNative(callee, value, index) is false
+		if isCall and MlirWholeFunction(callee).IsBuilt(value) is false and IsNative(callee, value, index) is false
 			found = found + Flatten(MlirWholeFunction(callee).Callee(value), depth + 1)
 	found
 IsNative(callee MlirFunction, entry InstructionEntry, at Number) Boolean

@@ -22,22 +22,12 @@ constant Named = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), 
 constant Nesting = MlirFunction(List(TypeEntry) + MlirFunction.Shape + Outer, Outer, MethodEntry.CountingLoop)
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
 constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
-Store(owner TypeEntry) List(MemberEntry)
-	MlirInstances(Shapes, 0).StoredNames(MlirLayout.Byting) is ("number")
-	MlirInstances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 5)(1).IndexOf(" %r0 ") > 0
-	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Length is 4
-	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(2).EndsWith("%t1d1c, %t1s1 : f64, !llvm.ptr")
-	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Last is Written.Replace("%s", "%t1s1")
-	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(0).IndexOf("%t1op[1]") > 0
-	MlirInstances(Shapes, 0).Store(MlirFunction.Shape).Length is 1
-	MlirInstances(Shapes, 0).Store(TypeEntry("Strict/Logged", Loggers, List(MethodEntry))).Length is 1
-	MlirInstances(Ordering, 0).Store(Ordered).First.Name is "checker"
-	MlirTraits(function.types).Order(owner)
 IsSeed(name Text) Boolean
+	MlirTraits(Shapes.types).Order(TypeEntry("Strict/Logged", Loggers, List(MethodEntry))).Length is 1
 	MlirInstances(Shapes, 0).IsSeed("width")
 	MlirInstances(Shapes, 0).IsSeed("value") is false
-	name is in function.method.ParameterNames or name is in StoredNames(function.type)
-StoredNames(owner TypeEntry) Texts
+	name is in function.method.ParameterNames or name is in MlirTraits(function.types).StoredNames(function.type)
+Construct(entry InstructionEntry, typeName Text) Texts
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(0) is "    %t1oz = arith.constant 8 : i64"
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(1).IndexOf("%t1op = func.call @strict_alloc(%t1oz)") is 4
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(2).IndexOf("%t1s0 = llvm.getelementptr %t1op[0]") is 4
@@ -45,9 +35,6 @@ StoredNames(owner TypeEntry) Texts
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(4) is "    llvm.store %t1a0, %t1s0 : f64, !llvm.ptr"
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(5) is Counting.Replace("%s", "%t1s0")
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(6).IndexOf("%t1of = func.call @strict_bits(%t1op)") is 4
-	MlirInstances(Shapes, 0).StoredNames(MlirFunction.Shape) is ("width")
-	MlirTraits(function.types).StoredNames(owner)
-Construct(entry InstructionEntry, typeName Text) Texts
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape").Last is "    llvm.store %t1of, %r1 : f64, !llvm.ptr"
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Character").Length is 2
 	Text.Combine(MlirInstances(Shapes, 1).Construct(Built, "Strict/Error")).IndexOf("@strict_error_bits(") > 0
@@ -56,7 +43,7 @@ Construct(entry InstructionEntry, typeName Text) Texts
 	owner = function.TypeOf(typeName)
 	memory = MlirMemory(function, position)
 	mutable lines = memory.Allocate(MlirEmbedded(function).Slots(typeName), "o")
-	for Store(owner)
+	for MlirTraits(function.types).Order(owner)
 		lines = lines + MemberValue(entry, owner, value, index)
 	built = lines + memory.EmitBox(Temp("op"), "o", typeName) + function.Store(Temp("of"), "%r" + entry.payload(0))
 	MlirStructs(function, position).Construct(entry, owner, built)
@@ -70,11 +57,16 @@ Wrap(entry InstructionEntry) Texts
 		return function.Copy("%r" + arguments.First, "%r" + entry.payload(0), Temp("o"))
 	zero = Temp("o")
 	owner = function.TypeOf(PayloadDecoder(entry).Text(1))
-	stored = Store(owner)
+	stored = MlirTraits(function.types).Order(owner)
 	isKind = stored.Length is 1 then MlirTraits(function.types).IsSlot(owner, stored.First) else false
 	value = isKind then MlirTraits(function.types).Id(owner.Name) + ".0" else "0.0"
 	("    " + zero + " = arith.constant " + value + " : " + function.Float, function.Store(zero, "%r" + entry.payload(0)))
 MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Number) Texts
+	MlirInstances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 5)(1).IndexOf(" %r0 ") > 0
+	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Length is 4
+	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(2).EndsWith("%t1d1c, %t1s1 : f64, !llvm.ptr")
+	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Last is Written.Replace("%s", "%t1s1")
+	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(0).IndexOf("%t1op[1]") > 0
 	MlirInstances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 4
 	arguments = PayloadDecoder(entry).Arguments
 	isKind = MlirTraits(function.types).IsSlot(owner, member)
@@ -94,7 +86,7 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 		return MlirTraits(function.types).Kind(owner, slot, Temp(suffix))
 	named = MlirDefaults(function).Name(owner, member)
 	initial = Natives(function.types).Initial(member)
-	if MlirFlats(function, position).Kind(member.typeName) is not ""
+	if MlirShapes(function).FlatKind(member.typeName) is not ""
 		return MlirFlats(function, position).Default(member.typeName, initial, slot, suffix)
 	written = MlirStatements(function, position).Literal(initial, slot, suffix, named)
 	if MlirEmbedded(function).IsInline(owner, member) is false
@@ -104,7 +96,7 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 Fresh(type TypeEntry, target Text, prefix Text, creating Texts) Texts
 	MlirInstances(Shapes, 0).Fresh(MlirFunction.Shape, "%self", "", List(Text)).Length is 8
 	MlirInstances(MlirLayout.Wrapping.function, 0).Fresh(MlirLayout.Degrees, "%self", "", List(Text)).Length is 2
-	stored = Store(type)
+	stored = MlirTraits(function.types).Order(type)
 	unset = List(Text) + function.Store("%zero", target)
 	if MlirLayout(function).IsStruct(type.Name) is false
 		return stored.Length is 0 then unset else Default(type, stored.First, target, prefix + "d")
@@ -129,7 +121,7 @@ Field(entry InstructionEntry) Texts
 	kind = MlirKinds(function).KindOf(position, entry.payload(1))
 	if MlirLayout(function).IsAliased(entry, position)
 		return MlirLanes(function, position).Aliase(entry, kind)
-	slot = StoredNames(function.TypeOf(kind)).Index(entry.texts(0))
+	slot = MlirTraits(function.types).StoredNames(function.TypeOf(kind)).Index(entry.texts(0))
 	if slot < 0
 		return List(Text) + MlirStatements(function, position).Unsupport("member " + kind + "." + entry.texts(0))
 	memory = MlirMemory(function, position)
@@ -145,16 +137,17 @@ Member(memory MlirMemory, owner TypeEntry, slot Number) Texts
 	MlirInstances(Shapes, 2).Field(InstructionEntry(Width.kind, "h", (2, 1, -1)))(0).IndexOf("member Shape.h") > 0
 	Text.Combine(MlirInstances(MlirEmbedded.Boxer, 4).Field(MlirEmbedded.Boxing.instructions(4))).IndexOf("%t4ip[2]") > 0
 	Text.Combine(MlirInstances(MlirEmbedded.Boxer, 5).Field(MlirEmbedded.Reading)).IndexOf("@strict_bits(%t5m)") > 0
-	MlirEmbedded(function).Read(memory, owner, Store(owner)(slot), Temp("ip"), "m")
+	MlirEmbedded(function).Read(memory, owner, MlirTraits(function.types).Order(owner)(slot), Temp("ip"), "m")
 Unpacked Texts
 	MlirInstances(Looping, 0).Unpacked.Length is 10
 	MlirInstances(Looping, 0).Unpacked.Last is "  ^unpacked:"
 	MlirInstances(Sizing, 0).Unpacked.Length < MlirInstances(Nesting, 0).Unpacked.Length
-	if MlirLayout(function).IsStruct(function.type.Name) is false or Store(function.type).Length is 0
+	isStruct = MlirLayout(function).IsStruct(function.type.Name)
+	if isStruct is false or MlirTraits(function.types).Order(function.type).Length is 0
 		return Aliased
 	memory = MlirMemory(function, -1)
 	mutable lines = List(Text) + function.Load("%self", "%instance") + SelfGuard + memory.Pointer("%self", "self")
-	for Store(function.type)
+	for MlirTraits(function.types).Order(function.type)
 		if value.Name is not in function.method.ParameterNames
 			loaded = MlirEmbedded(function).Read(memory, function.type, value, memory.Temp("selfp"), "u" + index)
 			lines = lines + loaded + function.Store(memory.Temp("u" + index + "v"), "%v_" + value.Name)
@@ -175,10 +168,10 @@ Aliased Texts
 	MlirInstances(MlirLayout.Wrapping.function, 0).Aliased.First is "    %talias0 = llvm.load %instance : !llvm.ptr -> f64"
 	MlirInstances(Widened, 0).Aliased.Length is 0
 	MlirInstances(MlirCouples.Own.function, 0).Aliased.Length is 5
-	if MlirCouples(function, 0).IsCoupled(function.type.Name) or MlirLanes(function, 0).IsPacked(function.type.Name)
+	if MlirShapes(function).IsCoupled(function.type.Name) or MlirShapes(function).IsPacked(function.type.Name)
 		return MlirLanes(function, 0).Unpacked
 	mutable lines = List(Mutable(Text))
-	for Store(function.type)
+	for MlirTraits(function.types).Order(function.type)
 		if value.Name is not in function.method.ParameterNames
 			lines = lines + function.Copy("%instance", "%v_" + value.Name, "%talias" + index)
 	lines

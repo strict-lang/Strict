@@ -63,7 +63,7 @@ IsSmall(at Number) Boolean
 		return false
 	entry = function.method.instructions(at)
 	if entry.kind is InstructionType.FieldLoad
-		return MlirLanes(function, at).IsPacked(entry.texts(1))
+		return MlirShapes(function).IsPacked(entry.texts(1))
 	if entry.kind is not InstructionType.LoadConstantToRegister
 		return false
 	number = PayloadDecoder(entry).Value(1).number

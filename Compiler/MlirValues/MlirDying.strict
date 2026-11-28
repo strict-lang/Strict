@@ -44,7 +44,7 @@ IsSwept(name Text, kind = "") Boolean
 	Dropping.IsSwept("moved") is false
 	Dropping.IsSwept("", "Tripling") is false
 	known = kind is "" then MlirKinds(function).VariableKind(function.method.instructions.Length, name) else kind
-	MlirFlats(function, 0).Kind(known) is "Flat"
+	MlirShapes(function).FlatKind(known) is "Flat"
 IsReleased(name Text, seed Text) Boolean
 	Dropping.IsReleased("moved", "")
 	MlirDying(Sweeping, 9).IsReleased("moved", "") is false

@@ -41,7 +41,7 @@ Flattened Number
 	kernel = MlirKernel(MlirFunction(function, FastLoop = -1), position)
 	isRaw = kernel.IsSimple and kernel.Sources.Length is 0 and MlirLoops(function, position).IsCollecting
 	count = MlirCounter(function, position).Constant(function.method.instructions(position).payload(0), -1)
-	isRaw and MlirFlats(function, position).Count(type) is count then count else 0
+	isRaw and MlirShapes(function).Count(type) is count then count else 0
 Make(end Number) Text
 	Flattening.Make(5) is "Strict/Math/Tripling"
 	Flattening.Make(4) is ""
@@ -66,7 +66,7 @@ Iterated Number
 	kind = entry.payload(1) is 1 then "" else MlirKinds(function).KindOf(position, entry.payload(0))
 	if kind is in ("Bytes", "List(Byte)")
 		return 9
-	MlirLanes(function, 0).IsPacked(MlirKinds(function).ElementKind(kind)) then MlirNumberFormats.LanesFormat else 0
+	MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(kind)) then MlirNumberFormats.LanesFormat else 0
 Item Text
 	Iterating.Item is "byte"
 	Laning.Item is "lane"

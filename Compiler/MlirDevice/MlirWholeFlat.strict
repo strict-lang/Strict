@@ -91,7 +91,7 @@ IsFlatCall(entry InstructionEntry, at Number) Boolean
 	Sized.IsFlatCall(Fitting, 5)
 	helper = MlirCalls(function, at).NativeHelper(entry, PayloadDecoder(entry))
 	isNative = PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
-	if MlirWholeFunction(function).IsBuilt(entry, at) or isNative
+	if MlirWholeFunction(function).IsBuilt(entry) or isNative
 		return true
 	callee = MlirWholeFunction(function).Callee(entry)
 	kinds = MlirWholeFunction(callee).Kinds

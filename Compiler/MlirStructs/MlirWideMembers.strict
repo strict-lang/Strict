@@ -38,7 +38,7 @@ IsCandidate Boolean
 	narrowing = MlirNarrowing(function, position)
 	iterated = narrowing.Iterated
 	isMarked = iterated.Length > 0 and narrowing.Bits(iterated.First) > 0
-	isStruct = MlirEmbedded(function).IsNumbers(Element) and MlirPairs(function, 0).IsPaired(Element) is false
+	isStruct = MlirEmbedded(function).IsNumbers(Element) and MlirShapes(function).IsPaired(Element) is false
 	isCpu = MlirGpuCheck(function, position).IsGpu is false
 	isStruct and isMarked is false and isCpu and MlirParallel(function, position).IsParallel
 Wide(typeName Text, prefix Text, depth Number) Texts
@@ -46,7 +46,7 @@ Wide(typeName Text, prefix Text, depth Number) Texts
 	Flaming.Wide("Strict/Flame", "f.", 0) is ("f.spark.size", "f.cold")
 	Flaming.Wide("Strict/Flame", "f.", 9) is ("f.cold")
 	mutable names = List(Text)
-	for MlirInstances(function, 0).Store(function.TypeOf(typeName, true))
+	for MlirTraits(function.types).Order(function.TypeOf(typeName, true))
 		kind = MlirLayout(function).Represent(TypeEntry.ShortName(value.typeName))
 		isWide = kind is "Number" and IsMarked(value) is false
 		nested = kind is "Number" or kind is "Pair" or depth > 8 or value.Bits > 0
@@ -61,5 +61,5 @@ IsMarked(member MemberEntry) Boolean
 	Flaming.IsMarked(Flame.members.Last) is false
 	if member.Bits > 0 or TypeEntry.ShortName(member.typeName) is "Number"
 		return member.Bits > 0
-	stored = MlirInstances(function, 0).Store(function.TypeOf(member.typeName, true))
+	stored = MlirTraits(function.types).Order(function.TypeOf(member.typeName, true))
 	stored.Length is 1 and stored.First.Bits > 0

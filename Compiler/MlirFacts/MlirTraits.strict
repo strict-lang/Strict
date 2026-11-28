@@ -119,6 +119,8 @@ Raw(function MlirFunction) Text
 		names.Add("%p" + index)
 	Text.Combine(names, ", ")
 Order(owner TypeEntry) List(MemberEntry)
+	MlirTraits(MlirInstances.Shapes.types).Order(MlirFunction.Shape).Length is 1
+	MlirTraits(MlirInstances.Ordering.types).Order(MlirInstances.Ordered).First.Name is "checker"
 	MlirTraits((Checker, Mock)).Order(Mock).First.Name is "checker"
 	mutable first = List(Mutable(MemberEntry))
 	mutable rest = List(Mutable(MemberEntry))
@@ -129,6 +131,8 @@ Order(owner TypeEntry) List(MemberEntry)
 			rest.Add(value)
 	first + rest
 StoredNames(owner TypeEntry) Texts
+	MlirTraits(MlirInstances.Shapes.types).StoredNames(MlirLayout.Byting) is ("number")
+	MlirTraits(MlirInstances.Shapes.types).StoredNames(MlirFunction.Shape) is ("width")
 	MlirTraits((Checker, Mock)).StoredNames(Mock) is ("checker")
 	for Order(owner)
 		value.Name

@@ -26,7 +26,7 @@ IsFilteringValues Boolean
 	Doubling.IsFilteringValues is false
 	MlirParallel(Keeping.function, 2).IsParallel
 	kinds = MlirKinds(function)
-	flats = MlirFlats(function, position).Count(kinds.ElementKind(kinds.VariableKind(position, "forResult")))
+	flats = MlirShapes(function).Count(kinds.ElementKind(kinds.VariableKind(position, "forResult")))
 	IsFiltering and (flats > 0 or MlirBytes(function, position).IsCollected)
 Unhole(at Number) Texts
 	Filtering.Unhole(7).Length is 7 and Filtering.Unhole(7).Last.StartsWith("    llvm.store %t7hc, %r1")

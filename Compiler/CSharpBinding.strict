@@ -56,7 +56,7 @@ Struct(typeName Text) Text
 	Trades.Struct("Strict/Trade") is "public struct Trade { public double price; public double amount; }"
 	type = MlirFunction(library.types, library.types.First, MlirLibrary.Total).TypeOf(typeName)
 	mutable fields = ""
-	for MlirInstances(MlirFunction(library.types, type, MlirLibrary.Total), 0).Store(type)
+	for MlirTraits(MlirFunction(library.types, type, MlirLibrary.Total).types).Order(type)
 		fields = fields + " public double " + Identifier(value.Name) + ";"
 	"public struct " + TypeEntry.ShortName(typeName) + " {" + fields + " }"
 Import(method MethodEntry) Text

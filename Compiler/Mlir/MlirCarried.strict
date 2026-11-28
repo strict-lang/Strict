@@ -48,7 +48,7 @@ IsPlain(name Text) Boolean
 	Mixed.IsCarried("kept") and Mixed.IsCarried("count") is false and Reading.IsCarried("kept")
 	Escaping.IsCarried("kept") is false and Looping.IsCarried("kept") is false and Summed.IsCarried("kept") is false
 	isTemporary = name is in MlirOwned.Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
-	isOuter = name is in function.Parameters or name is in MlirInstances(function, 0).StoredNames(function.type)
+	isOuter = name is in function.Parameters or name is in MlirTraits(function.types).StoredNames(function.type)
 	(isTemporary or isOuter) is false
 IsKeptRead(at Number, name Text, depth Number) Boolean
 	Carrying.IsKeptRead(4, "kept", 0) and Leaking.IsKeptRead(4, "kept", 0) is false

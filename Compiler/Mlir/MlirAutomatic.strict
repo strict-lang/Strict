@@ -47,7 +47,7 @@ Function(type TypeEntry) Texts
 	name = function.Escape(TypeEntry.ShortName(type.Name))
 	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + "(%value: f64) -> f64 {") + Prologue
 	mutable count = 0
-	for MlirInstances(function, 0).Store(type)
+	for MlirTraits(function.types).Order(type)
 		member = Member(type, value, index, count)
 		if member.Length > 0
 			lines = lines + member

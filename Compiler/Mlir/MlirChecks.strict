@@ -137,7 +137,7 @@ IsCalleeInfallible(callee MlirFunction, depth Number) Boolean
 	Doubling.IsCalleeInfallible(FlatRead.function, 0)
 	Doubling.IsCalleeInfallible(MlirFunction(List(TypeEntry), MlirFunction.Shape, MlirFlats.FirstNumber), 0) is false
 	returned = callee.method.declaredType
-	if returned.EndsWith("Error") or returned.EndsWith("ErrorWithValue") or MlirForeign(callee).IsForeign
+	if returned.EndsWith("Error") or returned.EndsWith("ErrorWithValue") or callee.IsForeign
 		return false
 	for callee.method.instructions
 		if IsFailing(callee, index, depth)

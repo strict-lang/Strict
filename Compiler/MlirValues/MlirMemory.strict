@@ -78,7 +78,7 @@ Member(path Text) Numbers
 	Pairing.Member("pair.rest") is (1, 2)
 	dot = path.IndexOf(".")
 	ownerType = function.TypeOf(MlirKinds(function).VariableKind(position, path.Substring(0, dot)))
-	names = MlirInstances(function, position).StoredNames(ownerType)
+	names = MlirTraits(function.types).StoredNames(ownerType)
 	(names.Index(path.Substring(dot + 1, path.Length - dot - 1)), names.Length)
 Change(path Text, element Text, result Text) Texts
 	Pairing.Change("pair.rest", "%c", "%r").Last.IndexOf("@strict_instance_with(%t0o, %t0ms, %c, %t0mc)") > 0

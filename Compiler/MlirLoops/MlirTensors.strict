@@ -43,7 +43,7 @@ Kind Text
 	Softmaxing.Kind is "Softmax"
 	MlirTensors(MlirFunction(List(TypeEntry) + Attended, Attended, Multiplying.function.method)).Kind is ""
 	MlirTensors(MlirFunction(List(TypeEntry) + Multiplied, Multiplied, Merging)).Kind is "" and Rotating.Kind is ""
-	stored = MlirInstances(function, 0).StoredNames(function.type)
+	stored = MlirTraits(function.types).StoredNames(function.type)
 	if function.method.parameters.Length > 0
 		return IsSoftmax then "Softmax" else ""
 	isAttention = IsInvoked("Softmax.Shares") and IsInvoked("Softmax.Weight")

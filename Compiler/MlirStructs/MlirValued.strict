@@ -10,7 +10,7 @@ constant Single = MlirValued(MlirFunction(Many.function, method = MethodEntry("S
 constant None = MlirValued(MlirFunction.Counter)
 IsShown Boolean
 	Many.IsShown and Single.IsShown and None.IsShown is false
-	function.method.parameters.Length > 0 and MlirForeign(function).IsForeign is false
+	function.method.parameters.Length > 0 and function.IsForeign is false
 Kind(parameter MemberEntry) Text
 	Many.Kind(Simple.First) is "Nseed" and Many.Kind(Simple.Last) is "BisFirst"
 	Many.Kind(Listed.First) is "Tline" and Many.Kind(Listed.Last) is "twords"

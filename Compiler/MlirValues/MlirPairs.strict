@@ -19,31 +19,22 @@ constant Instances = MlirInstances(Sample.function, 1)
 constant AppendLoads = ("    %t3pl = llvm.load %v_listResult0 : !llvm.ptr -> f64", "    %t3pe = llvm.load %r1 : !llvm.ptr -> f64")
 constant AppendPacked = ("    %t3pk = func.call @strict_two_x(%t3pl) : (f64) -> f64", "    %t3pp = func.call @strict_two_packed(%t3pk, %t3pe) : (f64, f64) -> f64", "    llvm.store %t3pp, %v_listResult0 : f64, !llvm.ptr")
 constant Appending = AppendLoads + AppendPacked
-IsPaired(kind Text) Boolean
-	Built.Append(Building.instructions(3), MlirLists(Built.function, 3)) is Appending
-	Text.Combine(Built.Append(Building.instructions(4), MlirLists(Built.function, 3))).IndexOf("_push_number(") > 0
-	Text.Combine(Sample.Append(Building.instructions(2), MlirLists(Sample.function, 1))).IndexOf("push(") > 0
-	MlirShapes(function).IsPaired(kind)
-IsListed(kind Text) Boolean
-	MlirShapes(function).IsPairListed(kind)
-Helper(entry InstructionEntry, owner Text, name Text) Text
-	Sample.Helper(Reading, "Pairing", "X") is "strict_two_x"
-	Sample.Helper(Reading, "Pairing", "Length") is "strict_two_length"
-	Sample.Helper(Constructing, "Pairing", "Atan") is "strict_two_atan"
-	MlirPackedKinds(function, position).PairHelper(entry, owner, name)
+constant SampleKinds = MlirPackedKinds(Sample.function, Sample.position)
 Construct(entry InstructionEntry, typeName Text, instances MlirInstances) Texts
+	SampleKinds.PairHelper(Reading, "Pairing", "X") is "strict_two_x"
 	Sample.Construct(Constructing, "Strict/Math/Pairing", Instances).Last is "    llvm.store %t1pp, %r1 : f64, !llvm.ptr"
 	Text.Combine(Rewrapped.Construct(Constructing, "Pairing", Instances)).IndexOf("strict_two_from_list") is -1
-	if IsListed(typeName) is false
+	if MlirShapes(function).IsPairListed(typeName) is false
 		return MlirLanes(function, position).Build(entry, typeName, instances)
 	register = PayloadDecoder(entry).Arguments.First
 	argument = "%r" + register
-	if IsBuiltArgument(entry) or IsPaired(MlirKinds(function).KindOf(position, register))
+	if IsBuiltArgument(entry) or MlirShapes(function).IsPaired(MlirKinds(function).KindOf(position, register))
 		return function.Copy(argument, "%r" + entry.payload(0), "%t" + position + "pp")
 	call = "    %t" + position + "pp = func.call @strict_two_from_list(%t" + position + "pa) : (f64) -> f64"
 	loaded = function.Load("%t" + position + "pa", argument)
 	(loaded, call, function.Store("%t" + position + "pp", "%r" + entry.payload(0)))
 IsBuilt(name Text) Boolean
+	SampleKinds.PairHelper(Reading, "Pairing", "Length") is "strict_two_length"
 	Built.IsBuilt("listResult0")
 	Built.IsBuilt("numbers") is false
 	instructions = function.method.instructions
@@ -53,11 +44,13 @@ IsBuilt(name Text) Boolean
 			isPacked = index + 1 < instructions.Length and IsPacking(instructions(index + 1), value.payload(0))
 	isPacked and Writes(name) is 2
 IsPacking(entry InstructionEntry, register Number) Boolean
+	SampleKinds.PairHelper(Constructing, "Pairing", "Atan") is "strict_two_atan"
 	Built.IsPacking(InstructionEntry.Invoke(1, ("Strict/Math/Pairing", "Sum", "Number"), List(Number) + 2, -1), 2) is false
 	Built.IsPacking(InstructionEntry.Invoke(1, ("Strict/Number", "from", "Number"), List(Number) + 2, -1), 2) is false
 	Built.IsPacking(Building.instructions(5), 2)
 	Built.IsPacking(Building.instructions(5), 1) is false
-	isFrom = entry.kind is InstructionType.Invoke and entry.texts(1) is "from" and IsPaired(entry.texts(0))
+	isConstructor = entry.kind is InstructionType.Invoke and entry.texts(1) is "from"
+	isFrom = isConstructor then MlirShapes(function).IsPaired(entry.texts(0)) else false
 	isFrom and PayloadDecoder(entry).ArgumentCount is 1 and PayloadDecoder(entry).Arguments.First is register
 IsBuiltArgument(entry InstructionEntry) Boolean
 	Sample.Construct(Constructing, "Pairing", Instances)(0) is "    %t1pa = llvm.load %r0 : !llvm.ptr -> f64"
@@ -68,6 +61,9 @@ IsBuiltArgument(entry InstructionEntry) Boolean
 	previous = position > 0 then function.method.instructions(position - 1) else entry
 	previous.kind is InstructionType.LoadVariableToRegister and IsBuilt(previous.texts(0))
 Append(entry InstructionEntry, fallback MlirLists) Texts
+	Built.Append(Building.instructions(3), MlirLists(Built.function, 3)) is Appending
+	Text.Combine(Built.Append(Building.instructions(4), MlirLists(Built.function, 3))).IndexOf("_push_number(") > 0
+	Text.Combine(Sample.Append(Building.instructions(2), MlirLists(Sample.function, 1))).IndexOf("push(") > 0
 	MlirPairs(Built.function, 2).Append(Building.instructions(2), MlirLists(Built.function, 2)).Length is 5
 	if entry.kind is not InstructionType.InvokeWriteToList or IsBuilt(entry.texts(0)) is false
 		return MlirFlats(function, position).Append(entry, fallback)

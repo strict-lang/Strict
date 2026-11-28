@@ -27,7 +27,7 @@ EmitReturn(position Number) Texts
 		return List(Text) + "    return %zero : f64"
 	memory = MlirMemory(function, position)
 	mutable lines = memory.Allocate(MlirEmbedded(function).Slots(function.type.Name), "n")
-	for MlirInstances(function, 0).Store(function.type)
+	for MlirTraits(function.types).Order(function.type)
 		slot = memory.Slot(memory.Temp("np"), MlirEmbedded(function).Offset(function.type, value.Name), "n" + index)
 		lines = lines + slot + Copy(value, memory.Temp("v" + index), memory.Temp("n" + index))
 	lines = lines + MlirMemory.Counted.Replace("%p", memory.Temp("np")).Replace("%z", memory.Temp("nz"))

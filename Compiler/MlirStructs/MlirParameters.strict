@@ -33,7 +33,7 @@ Indexed List(MemberEntry)
 	MlirParameters(MlirFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
 	layout = MlirLayout(function)
 	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith("List(")
-	if MlirFlats(function, 0).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false
+	if MlirShapes(function).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false
 		return List(MemberEntry)
 	for function.type.members
 		kind = layout.Represent(TypeEntry.ShortName(value.typeName))

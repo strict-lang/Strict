@@ -27,7 +27,7 @@ constant Lined = MlirDestined(MlirListDestined.Lined.function, 1)
 IsDestined Boolean
 	Made.IsDestined
 	Swapped.IsDestined is false
-	if MlirFlats(function, 0).Count(function.method.returnType) is 0
+	if MlirShapes(function).Count(function.method.returnType) is 0
 		return false
 	mutable builder = ""
 	for function.method.instructions
@@ -184,7 +184,7 @@ IsRead(entry InstructionEntry, at Number) Boolean
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsPure(at, entry.payload(0))
 	steps = function.method.instructions
-	entry.kind is InstructionType.IndexCall then MlirFlats(function, at).IsConsumed(steps, at, entry.payload(0)) else true
+	entry.kind is InstructionType.IndexCall then MlirShapes(function).IsConsumed(steps, at, entry.payload(0)) else true
 IsPure(at Number, register Number) Boolean
 	Caller.IsPure(4, 2)
 	steps = function.method.instructions

@@ -41,7 +41,7 @@ Slot(at Number, register Number) Number
 	entry = function.method.instructions(at)
 	arguments = PayloadDecoder(entry).Arguments
 	names = Invocation(entry, List(VmValue), VmValue.None).ParameterNames
-	for MlirInstances(function, 0).Store(function.TypeOf(entry.texts(0), true))
+	for MlirTraits(function.types).Order(function.TypeOf(entry.texts(0), true))
 		chosen = names.Index(value.Name) < 0 then index else names.Index(value.Name)
 		if chosen < arguments.Length then arguments(chosen) is register else false
 			return index
@@ -54,14 +54,14 @@ Target(at Number, slot Number) Text
 	name = MlirOwned(function, at).Target(entry, owner)
 	if name is "" or MlirAlone(function).IsAlone(name) is false
 		return ""
-	IsKept(MlirInstances(function, 0).Store(owner)(slot).Name) then name else ""
+	IsKept(MlirTraits(function.types).Order(owner)(slot).Name) then name else ""
 IsKept(member Text) Boolean
 	Moved.IsKept("position")
 	MlirMembered(Moved.function, 7).IsKept("position") is false
 	steps = function.method.instructions
 	for steps
 		isField = value.kind is InstructionType.FieldLoad then value.texts(0) is member else false
-		isConsumed = isField then MlirFlats(function, index).IsConsumed(steps, index, value.payload(0)) else true
+		isConsumed = isField then MlirShapes(function).IsConsumed(steps, index, value.payload(0)) else true
 		if (isConsumed or Reader(index, value.payload(0)) is position) is false
 			return false
 	true

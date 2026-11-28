@@ -154,7 +154,7 @@ IsKnown(kind Text) Boolean
 		return false
 	for function.types
 		if TypeEntry.ShortName(value.Name) is kind
-			return MlirInstances(function, 0).Store(value).Length > 0
+			return MlirTraits(function.types).Order(value).Length > 0
 	false
 Functions Texts
 	MlirEquality(MlirFlats.Sample.function, 1).ComparedKind(InstructionEntry.Binary(Greater.kind, (1, 0)), false) is "Flat"
@@ -182,7 +182,7 @@ Function(type TypeEntry) Texts
 	Text.Combine(MlirEquality(MlirEmbedded.Boxer, 0).Function(MlirEmbedded.Boxed)).IndexOf("@strict_bits(%t0a0)") > 0
 	MlirEquality(Same, 0).Function(Same.type)(20) is "  ^m1:"
 	MlirEquality(Same, 0).Member(MlirFunction.Shape, MlirFunction.Shape.members.First, 0) is Checked
-	stored = MlirInstances(function, 0).Store(type)
+	stored = MlirTraits(function.types).Order(type)
 	name = function.Escape(TypeEntry.ShortName(type.Name))
 	header = "  func.func private @strict_equal_" + name + "(%a: f64, %b: f64) -> f64 {"
 	mutable lines = List(Text) + header + Prologue

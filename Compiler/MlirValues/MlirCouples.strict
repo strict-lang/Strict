@@ -17,12 +17,9 @@ constant Other = MemberEntry("other", "Strict/Math/Tripling", List(InstructionEn
 constant Celled = MlirCouples(MlirFunction((MlirFlats.Tripling, MlirFlats.Summing), MlirFlats.Tripling, MethodEntry("Cell", List(MemberEntry) + Other, "Strict/Number", Cells)), 1)
 constant Listed = MlirCouples(MlirPairs.Sample.function, 2)
 constant Own = MlirCouples(MlirFunction(List(TypeEntry) + Sizing, Sizing, MethodEntry.CountingLoop), 0)
-IsCoupled(kind Text) Boolean
-	MlirShapes(function).IsCoupled(kind)
-Halves(type TypeEntry) List(MemberEntry)
-	Sample.Halves(TypeEntry("Strict/Walking", Walkers, List(MethodEntry))).Length is 1
-	MlirShapes(function).Halves(type)
+constant SampleShapes = MlirShapes(Sample.function)
 IsPart(member MemberEntry) Boolean
+	SampleShapes.Halves(TypeEntry("Strict/Walking", Walkers, List(MethodEntry))).Length is 1
 	Sample.IsPart(MemberEntry("walker", "Strict/Iterator", List(InstructionEntry), false)) is false
 	Sample.Aliase(InstructionEntry(InstructionType.FieldLoad, "value", (3, 2, -1)), "Sizing").Length is 2
 	Turns.Construct(Turned, "Turning", Instances) is Turns.Single(Turned, "Turning")
@@ -30,39 +27,33 @@ IsPart(member MemberEntry) Boolean
 	constant packing = "    %t2cp = func.call @strict_two_packed(%t2cx, %t2cy) : (f64, f64) -> f64"
 	Sample.Construct(Sized, "Sizing", Instances)(2) is packing
 	MlirShapes(function).IsPart(member)
-IsHalf(member MemberEntry) Boolean
-	Sample.IsHalf(MemberEntry("Width", "Strict/Text", List(InstructionEntry), false, 32)) is false
-	Sample.IsHalf(MemberEntry("Width", "Number", List(InstructionEntry) + Heights, false, 32)) is false
-	Sample.IsHalf(MemberEntry("Width", "Strict/Number", List(InstructionEntry), false)) is false
-	MlirShapes(function).IsHalf(member)
 Construct(entry InstructionEntry, typeName Text, instances MlirInstances) Texts
+	SampleShapes.IsHalf(MemberEntry("Width", "Strict/Text", List(InstructionEntry), false, 32)) is false
 	Sample.Construct(Sized, "Sizing", Instances).Last is "    llvm.store %t2cp, %r2 : f64, !llvm.ptr"
 	Sample.Construct(Sized, "Sizing", Instances).First is "    %t2cx = llvm.load %r0 : !llvm.ptr -> f64"
-	if IsSingle(typeName)
+	if MlirShapes(function).IsSingle(typeName)
 		return Single(entry, typeName)
-	if IsCoupled(typeName) is false
+	if MlirShapes(function).IsCoupled(typeName) is false
 		return MlirFlats(function, position).Construct(entry, typeName, instances)
-	halves = Halves(function.TypeOf(typeName, true))
+	halves = MlirShapes(function).Halves(function.TypeOf(typeName, true))
 	temp = "%t" + position + "c"
 	packed = "    " + temp + "p = func.call @strict_two_packed(" + temp + "x, " + temp + "y) : (f64, f64) -> f64"
 	first = function.Load(temp + "x", Argument(entry, halves.First.Name, 0))
 	second = function.Load(temp + "y", Argument(entry, halves.Last.Name, 1))
 	(first, second, packed, function.Store(temp + "p", "%r" + entry.payload(0)))
-IsSingle(kind Text) Boolean
-	Sample.IsFlatRead(Heights) is false
-	MlirCouples(MlirFlats.Reader.function, 1).IsFlatField(-1) is false
-	MlirShapes(function).IsSingle(kind)
 Single(entry InstructionEntry, kind Text) Texts
+	SampleShapes.IsHalf(MemberEntry("Width", "Number", List(InstructionEntry) + Heights, false, 32)) is false
 	Turns.Single(Turned, "Turning")(1) is "    %t1cr = func.call @strict_single(%t1cx) : (f64) -> f64"
 	Turns.Single(Turned, "Turning").Last is "    llvm.store %t1cr, %r1 : f64, !llvm.ptr"
 	Turns.Single(Turned, "Turning").First is "    %t1cx = llvm.load %r0 : !llvm.ptr -> f64"
-	member = Halves(function.TypeOf(kind, true)).First
+	member = MlirShapes(function).Halves(function.TypeOf(kind, true)).First
 	temp = "%t" + position + "c"
 	rounding = member.Bits is 8 then "@strict_byte(" else "@strict_single("
 	rounded = "    " + temp + "r = func.call " + rounding + temp + "x) : (f64) -> f64"
 	loaded = function.Load(temp + "x", Argument(entry, member.Name, 0))
 	(loaded, rounded, function.Store(temp + "r", "%r" + entry.payload(0)))
 Argument(entry InstructionEntry, name Text, fallback Number) Text
+	SampleShapes.IsHalf(MemberEntry("Width", "Strict/Number", List(InstructionEntry), false)) is false
 	Sample.Argument(Sized, "Height", 0) is "%r1"
 	Sample.Argument(Sized, "Other", 0) is "%r0"
 	MlirCouples(MlirFlats.Made.function, 2).Construct(MlirFlats.Construction, "Tripling", Instances).Length is 3
@@ -86,12 +77,12 @@ Aliase(entry InstructionEntry, kind Text) Texts
 	Sample.Aliase(Heights, "Sizing")(1) is "    %t2hv = func.call @strict_two_y(%t2hp) : (f64) -> f64"
 	Listed.Aliase(Listing, "Pairing")(1) is "    %t2hv = func.call @strict_two_list(%t2hp) : (f64) -> f64"
 	MlirCouples(MlirFlats.Sample.function, 2).Aliase(Listing, "Tripling")(1).IndexOf("@strict_flat_list(") > 0
-	isListed = MlirFlats(function, position).IsListed(kind) and IsBlock is false
-	if entry.texts(0) is "value" or IsCoupled(kind) is false and isListed is false
+	isListed = MlirShapes(function).IsListed(kind) and IsBlock is false
+	if entry.texts(0) is "value" or MlirShapes(function).IsCoupled(kind) is false and isListed is false
 		return function.Copy("%r" + entry.payload(1), "%r" + entry.payload(0), "%t" + position + "a")
-	halves = Halves(function.TypeOf(kind, true))
+	halves = MlirShapes(function).Halves(function.TypeOf(kind, true))
 	half = isListed then "list" else (halves.First.Name is entry.texts(0) then "x" else "y")
-	helper = MlirFlats(function, position).Count(kind) > 0 then "flat_list" else "two_" + half
+	helper = MlirShapes(function).Count(kind) > 0 then "flat_list" else "two_" + half
 	temp = "%t" + position + "h"
 	read = "    " + temp + "v = func.call @strict_" + helper + "(" + temp + "p) : (f64) -> f64"
 	(function.Load(temp + "p", "%r" + entry.payload(1)), read, function.Store(temp + "v", "%r" + entry.payload(0)))
@@ -102,13 +93,14 @@ Unpacked Texts
 	Own.Unpacked(1) is "    %tcouple0 = func.call @strict_two_x(%tcouple) : (f64) -> f64"
 	Own.Unpacked(3) is "    %tcouple1 = func.call @strict_two_y(%tcouple) : (f64) -> f64"
 	mutable lines = List(Text) + function.Load("%tcouple", "%instance")
-	for Halves(function.type)
+	for MlirShapes(function).Halves(function.type)
 		if value.Name is not in function.method.ParameterNames
 			half = index is 0 then "x" else "y"
 			read = "    %tcouple" + index + " = func.call @strict_two_" + half + "(%tcouple) : (f64) -> f64"
 			lines = lines + read + function.Store("%tcouple" + index, "%v_" + value.Name)
 	lines
 IsFlatRead(entry InstructionEntry) Boolean
+	Sample.IsFlatRead(Heights) is false
 	MlirCouples(MlirFlats.Reader.function, 1).IsFlatRead(MlirFlats.Tripling.methods.Last.instructions(1))
 	constant widths = InstructionEntry(InstructionType.FieldLoad, "Width", (3, 2, -1))
 	Sample.Aliase(widths, "Sizing")(1) is "    %t2hv = func.call @strict_two_x(%t2hp) : (f64) -> f64"
@@ -117,7 +109,7 @@ IsFlatRead(entry InstructionEntry) Boolean
 	Sample.Aliase(Heights, "Number").First is "    %t2a = llvm.load %r2 : !llvm.ptr -> f64"
 	Sample.Aliase(Heights, "Number").Last is "    llvm.store %t2a, %r3 : f64, !llvm.ptr"
 	Celled.Aliase(Listing, "Tripling").Length is 2
-	isFlat = MlirFlats(function, position).Count(MlirKinds(function).VariableKind(position, entry.texts(0))) > 0
+	isFlat = MlirShapes(function).Count(MlirKinds(function).VariableKind(position, entry.texts(0))) > 0
 	isFlat or IsFlatAlias(entry.texts(0))
 IsFlatAlias(name Text) Boolean
 	Celled.IsFlatAlias("list0")
@@ -132,6 +124,7 @@ IsFlatAlias(name Text) Boolean
 		source = isStore then (source is -1 then MlirKinds(function).Writer(index, value.payload(0)) else -2) else source
 	IsFlatField(source)
 IsFlatField(at Number) Boolean
+	MlirCouples(MlirFlats.Reader.function, 1).IsFlatField(-1) is false
 	Celled.IsFlatField(1)
 	Celled.IsFlatField(0) is false
 	Sample.IsFlatField(3) is false
@@ -140,7 +133,7 @@ IsFlatField(at Number) Boolean
 	MlirFlats(Celled.function, 4).Fetch(Cells(4), MlirLists(Celled.function, 4))(2).IndexOf("flat_at(") > 0
 	field = at >= 0 then function.method.instructions(at) else InstructionEntry.Return(0)
 	isField = field.kind is InstructionType.FieldLoad
-	isField then MlirFlats(function, at).Count(MlirKinds(function).KindOf(at, field.payload(1))) > 0 else false
+	isField then MlirShapes(function).Count(MlirKinds(function).KindOf(at, field.payload(1))) > 0 else false
 IsBlock Boolean
 	Celled.IsBlock
 	MlirCouples(Celled.function, 0).IsBlock is false

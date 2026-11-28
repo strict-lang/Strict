@@ -22,7 +22,7 @@ Places Texts
 	mutable fills = List(Mutable(Text))
 	mutable count = 0
 	for functions
-		if MlirForeign(value).IsForeign is false
+		if value.IsForeign is false
 			fills = fills + Place(value, count)
 			count = count + 1
 	size = (count, 1).Maximum * 2

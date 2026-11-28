@@ -23,15 +23,6 @@ constant Ending = ("    return %zero : f64", "  }")
 constant Compared = "    %is0 = arith.cmpf oeq, %p0, %k0 : f64"
 constant StoredAsking = MlirFunction(MlirTraits.Stored, MlirTraits.Checker, MlirTraits.Checking)
 constant MockChecking = MlirFunction(MlirTraits.Both, MlirTraits.Mock, MlirTraits.Mock.methods.First)
-IsForeign Boolean
-	MlirForeign(Adder).IsForeign and MlirForeign(Counting).IsForeign
-	function.IsForeign
-Symbol Text
-	MlirForeign(Adder).Symbol is "Adder_Add"
-	function.ForeignName
-Wrapper Text
-	MlirForeign(Adder).Wrapper is "Adder_Add_foreign"
-	function.Symbol
 Declaration Texts
 	MlirForeign(Adder).Declaration.First is "  func.func private @Adder_Add(f64, f64, f64) -> f64"
 	MlirForeign(Adder).Declaration.Index("  func.func private @Adder_Add_foreign(" + Adding + ") -> f64 {") is 1
@@ -39,9 +30,9 @@ Declaration Texts
 	if MlirTraits(function.types).Implementers(function).Length > 0
 		return Dispatch
 	types = Text.Combine(MlirCalls(function, 0).ArgumentTypes(function.Parameters.Length), ", ")
-	header = "  func.func private @" + Wrapper + "(" + Parameters + ") -> f64 {"
-	call = "    %result = func.call @" + Symbol + "(" + Arguments + ") : (" + types + ") -> f64"
-	declaration = "  func.func private @" + Symbol + "(" + types + ") -> f64"
+	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
+	call = "    %result = func.call @" + function.ForeignName + "(" + Arguments + ") : (" + types + ") -> f64"
+	declaration = "  func.func private @" + function.ForeignName + "(" + types + ") -> f64"
 	(List(Text) + declaration + header) + Converted + call + Returned + "  }"
 Parameters Text
 	MlirForeign(Adder).Parameters is Adding
@@ -87,7 +78,7 @@ Dispatch Texts
 	MlirForeign(MlirTraits.Asking).Dispatch.Last is "  }"
 	Text.Combine(MlirForeign(StoredAsking).Dispatch).IndexOf("^none") > 0
 	Text.Combine(MlirForeign(MlirTraits.Asking).Dispatch).IndexOf(Address) < 0
-	header = "  func.func private @" + Wrapper + "(" + Parameters + ") -> f64 {"
+	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
 	targets = MlirTraits(function.types).Implementers(function)
 	structs = Cases(targets, true)
 	loaded = structs.Length is 0 then List(Text) else Guard + Address + Loaded + structs + Unloaded

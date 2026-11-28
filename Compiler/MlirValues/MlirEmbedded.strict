@@ -27,7 +27,7 @@ IsNested(typeName Text, depth Number) Boolean
 	layout = MlirLayout(function)
 	if depth > 8 or layout.IsStruct(typeName) is false
 		return false
-	stored = MlirInstances(function, 0).Store(function.TypeOf(typeName, true))
+	stored = MlirTraits(function.types).Order(function.TypeOf(typeName, true))
 	for stored
 		isNumber = layout.Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "Pair")
 		if isNumber is false and IsNested(value.typeName, depth + 1) is false
@@ -41,7 +41,7 @@ Slots(typeName Text) Number
 	Text.Combine(MlirPlacing(Initializing.function).EmitReturn(2)).IndexOf("constant 24 : i64") > 0
 	owner = function.TypeOf(typeName, true)
 	mutable count = 0
-	for MlirInstances(function, 0).Store(owner)
+	for MlirTraits(function.types).Order(owner)
 		count = count + Width(owner, value)
 	count
 Offset(owner TypeEntry, name Text) Number
@@ -50,7 +50,7 @@ Offset(owner TypeEntry, name Text) Number
 	Sample.Offset(Boxed, "missing") is -1
 	Building.MemberValue(Making, Boxed, Weight, 1)(0).IndexOf("%t3op[2]") > 0
 	mutable offset = 0
-	for MlirInstances(function, 0).Store(owner)
+	for MlirTraits(function.types).Order(owner)
 		if value.Name is name
 			return offset
 		offset = offset + Width(owner, value)
@@ -92,7 +92,7 @@ IsCopied(at Number, register Number) Boolean
 	slot = membered.Slot(built, register)
 	if slot < 0
 		return false
-	IsInline(owner, MlirInstances(function, 0).Store(owner)(slot)) and membered.Reader(built, register) < 0
+	IsInline(owner, MlirTraits(function.types).Order(owner)(slot)) and membered.Reader(built, register) < 0
 Stacks Texts
 	Wrapper.Stacks.Last is "    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr"
 	MlirEmbedded(MlirStructs.Forwarder.function).Stacks.Length is 0
@@ -138,7 +138,7 @@ Inline(instances MlirInstances, type TypeEntry, base Text, prefix Text, creating
 	Text.Combine(Sample.Inline(MlirInstances(Boxer, 0), Boxed, "%b", "x", List(Text))).IndexOf("@strict_alloc(") is -1
 	memory = MlirMemory(function, instances.position)
 	mutable lines = List(Text)
-	for instances.Store(type)
+	for MlirTraits(instances.function.types).Order(type)
 		slot = prefix + "s" + index
 		address = memory.Slot(base, Offset(type, value.Name), slot)
 		lines = lines + address + instances.Initialize(type, value, memory.Temp(slot), prefix + index, creating + type.Name)

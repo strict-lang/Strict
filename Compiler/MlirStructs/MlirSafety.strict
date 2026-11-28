@@ -72,7 +72,7 @@ IsDirect(function MlirFunction) Boolean
 WasDirect(function MlirFunction) Boolean
 	Rowed.WasDirect(Rowed.functions.Last)
 	Rowed.WasDirect(Rowed.functions.First) is false
-	if MlirForeign(function).IsForeign
+	if function.IsForeign
 		return true
 	purity = MlirPurity(function, 0)
 	for function.method.instructions

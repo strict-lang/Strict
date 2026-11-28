@@ -48,7 +48,7 @@ IsCallable(depth Number) Boolean
 	Row.IsCallable(0)
 	Row.IsCallable(4) is false
 	returned = function.method.returnType
-	isReturned = returned is in ("Strict/Number", "Strict/Boolean") or MlirLanes(function, 0).IsPacked(returned)
+	isReturned = returned is in ("Strict/Number", "Strict/Boolean") or MlirShapes(function).IsPacked(returned)
 	instructions = function.method.instructions
 	isEnded = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	if depth > 3 or isReturned is false or isEnded is false or HasWholeParameters is false
@@ -60,7 +60,7 @@ IsCallable(depth Number) Boolean
 HasWholeParameters Boolean
 	Nested.HasWholeParameters is false
 	Row.HasWholeParameters
-	for MlirInstances(function, 0).Store(function.type)
+	for MlirTraits(function.types).Order(function.type)
 		isKnown = MlirWholeText(function).IsText(value.Name) or MlirWholeInstance(function).Kind(value.typeName) is not ""
 		if value.Name is in function.VariableNames and isKnown is false
 			return false
@@ -69,10 +69,10 @@ HasWholeParameters Boolean
 			return false
 	MlirWholeText(function).Fits
 IsByteList(name Text) Boolean
-	Row.IsBuilt(Validating, 3)
-	Row.IsBuilt(MlirWholeTypes.Byted(3), 3)
-	Row.IsBuilt(MlirWholeTypes.Halves(3), 3) is false
-	Row.IsBuilt(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0), 3) is false
+	Row.IsBuilt(Validating)
+	Row.IsBuilt(MlirWholeTypes.Byted(3))
+	Row.IsBuilt(MlirWholeTypes.Halves(3)) is false
+	Row.IsBuilt(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0)) is false
 	Row.IsByteList("pixels")
 	Row.IsByteList("middle") is false
 	MlirParameters(function).IsBytes(name) and name is in MlirParameters(function).FixedLists
@@ -84,7 +84,7 @@ IsListed(name Text) Boolean
 	mutable isLanes = false
 	for function.method.parameters
 		if value.Name is name
-			isLanes = MlirLanes(function, 0).IsPacked(MlirKinds(function).ElementKind(TypeEntry.ShortName(value.typeName)))
+			isLanes = MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(TypeEntry.ShortName(value.typeName)))
 	isParameter = (parameters.IsBytes(name) or isLanes) and name is in parameters.FixedLists
 	isParameter or MlirWholeInstance(function).IsMemberList(name) or MlirWholeText(function).IsText(name)
 IsAllowed(at Number, depth Number) Boolean
@@ -146,8 +146,8 @@ IsInsideLoop(at Number) Boolean
 IsCalled(at Number, depth Number) Boolean
 	Halving.IsCalled(3, 0)
 	entry = function.method.instructions(at)
-	if entry.kind is InstructionType.FieldLoad or IsBuilt(entry, at)
-		return IsBuilt(entry, at)
+	if entry.kind is InstructionType.FieldLoad or IsBuilt(entry)
+		return IsBuilt(entry)
 	isFloor = PayloadDecoder(entry).Text(1) + "." + PayloadDecoder(entry).Text(2) is "Strict/Number.Floor"
 	if isFloor or MlirWholeText(function).Kind(entry) is not ""
 		return true
@@ -155,16 +155,15 @@ IsCalled(at Number, depth Number) Boolean
 		return false
 	callee = MlirWholeFunction(Callee(entry))
 	MlirWholeText(function).Reads(entry, callee.function) is callee.Kinds.Length and callee.IsCallable(depth + 1)
-IsBuilt(entry InstructionEntry, at Number) Boolean
-	MlirWholeFunction(MlirLanes.Sample.function).IsBuilt(MlirLanes.Made, 3)
-	MlirWholeFunction(MlirLanes.Sample.function).IsBuilt(MlirLanes.Greens, 4)
-	Halving.IsBuilt(MlirWholeTypes.Halves(3), 3) is false
-	lanes = MlirLanes(function, at)
+IsBuilt(entry InstructionEntry) Boolean
+	MlirWholeFunction(MlirLanes.Sample.function).IsBuilt(MlirLanes.Made)
+	MlirWholeFunction(MlirLanes.Sample.function).IsBuilt(MlirLanes.Greens)
+	Halving.IsBuilt(MlirWholeTypes.Halves(3)) is false
 	if entry.kind is InstructionType.FieldLoad
 		return MlirWholeInstance(function).IsReadable(entry)
 	decoder = PayloadDecoder(entry)
 	isByte = MlirLayout(function).IsByte(decoder.Text(1))
-	isBuilt = decoder.Text(2) is "from" and (isByte or lanes.IsPacked(decoder.Text(1)))
+	isBuilt = decoder.Text(2) is "from" and (isByte or MlirShapes(function).IsPacked(decoder.Text(1)))
 	isBuilt or decoder.Text(2) is "Validated" and isByte
 Callee(entry InstructionEntry) MlirFunction
 	Row.IsPlain(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "row.sum")) is false

@@ -149,5 +149,5 @@ Call(function MlirFunction, position Number) List(MlirFunction)
 	callee = decoder.Callee(owner)
 	called = MlirFunction(types, owner, callee, typeIndex = function.typeIndex)
 	none = MlirModule.NoFunctions
-	isReached = callee.instructions.Length > 0 or MlirForeign(called).IsForeign
+	isReached = callee.instructions.Length > 0 or called.IsForeign
 	isReached then none + called + MlirTraits(types).Implementers(called) else none

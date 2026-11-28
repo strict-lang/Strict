@@ -21,6 +21,7 @@ constant Shape = TypeEntry("Strict/Shape", (MemberEntry("width", "Strict/Number"
 constant Prologue = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", "    %end = arith.constant -1.0 : f64")
 IsCounted = lineSlots.Length > 0
 Symbol Text
+	MlirForeign.Adder.Symbol is "Adder_Add_foreign"
 	Counter.Symbol is "Counter_Run_0"
 	MlirFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "+")).Symbol is "Shape_Plus_0"
 	MlirFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "<")).Symbol is "Shape_Less_0"
@@ -32,9 +33,11 @@ Symbol Text
 	spelled = method.Name is in OperatorNames then OperatorWords(OperatorNames.Index(method.Name)) else plain
 	name + "_" + spelled + "_" + method.parameters.Length + conversion + type.OverloadSuffix(method)
 IsForeign Boolean
+	MlirForeign.Adder.IsForeign and MlirForeign.Counting.IsForeign
 	MlirForeign.Adder.IsForeign and Counter.IsForeign is false
 	ForeignMethod(type, method).IsForeign
 ForeignName Text
+	MlirForeign.Adder.ForeignName is "Adder_Add"
 	MlirForeign.Adder.ForeignName is "Adder_Add"
 	type.JustName + "_" + method.Name
 Escape(name Text) Text

@@ -32,7 +32,7 @@ Consumes(depth Number) Boolean
 	Checker.Consumes(0)
 	MlirStructs(MlirInstances.Shapes, 0).Consumes(0) is false
 	returned = TypeEntry.ShortName(function.method.returnType)
-	isStruct = MlirLayout(function).IsStruct(returned) and MlirFlats(function, 0).Kind(returned) is ""
+	isStruct = MlirLayout(function).IsStruct(returned) and MlirShapes(function).FlatKind(returned) is ""
 	if depth > 2 or isStruct is false
 		return false
 	for function.method.instructions
