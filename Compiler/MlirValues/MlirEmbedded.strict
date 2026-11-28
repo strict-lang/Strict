@@ -96,7 +96,7 @@ IsCopied(at Number, register Number) Boolean
 Stacks Texts
 	Wrapper.Stacks.Last is "    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr"
 	MlirEmbedded(MlirStructs.Forwarder.function).Stacks.Length is 0
-	Text.Combine(Wrapper.function.Slots).IndexOf("%stack1 = llvm.alloca") > 0
+	Text.Combine(MlirBody(Wrapper.function).Slots).IndexOf("%stack1 = llvm.alloca") > 0
 	mutable lines = List(Text)
 	for function.method.instructions
 		slots = StackSlots(index)

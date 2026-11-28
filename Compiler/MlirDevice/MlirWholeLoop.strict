@@ -106,7 +106,7 @@ Fail(at Number, offset Text) Texts
 	Row.Fail(15, "%t14s").Last is "    llvm.unreachable"
 	converted = "    %t" + at + "whf = arith.sitofp " + offset + " : i64 to f64"
 	stored = function.Store("%t" + at + "whf", "%r" + function.method.instructions(at).payload(1))
-	generic = MlirKernel(function, position).Rename(function.Emit(at) + function.Emit(at + 1), "w")
+	generic = MlirKernel(function, position).Rename(MlirBody(function).Emit(at) + MlirBody(function).Emit(at + 1), "w")
 	(converted, stored) + generic + ("  ^fwbb" + (at + 2) + ":", "    llvm.unreachable")
 Exited Texts
 	Row.Looped is Computed + Checking + Failing + Reading + Stepped

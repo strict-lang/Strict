@@ -153,7 +153,7 @@ Looped Texts
 	Doubling.Looped(15) is "    %t2next = arith.addi %t2ki, %t2one : i64"
 	mutable lines = List(Mutable(Text))
 	for Range(position + 1, function.method.LoopEndOf(position))
-		lines = lines + MlirLines(function).At(value, Temp("line")) + function.Emit(value)
+		lines = lines + MlirLines(function).At(value, Temp("line")) + MlirBody(function).Emit(value)
 	one = "    " + Temp("one") + " = arith.constant 1 : i64"
 	next = "    " + Temp("next") + " = arith.addi " + Temp("ki") + ", " + Temp("one") + " : i64"
 	lines + one + next + MlirCounter(function, position).Branch("^loop" + position + "(" + Temp("next") + " : i64)")

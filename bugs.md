@@ -1,2 +1,3 @@
 - nightly 2026-11-28: ./Runtime/Core/CheckFrames.strict: run exit 1: Error: FrameBudgetFailed: 2
 - A self-build once named Text.Split Text_Split_1_separator (TypeEntry.OverloadSuffix counted two 1-parameter Split methods in Text, so its entry held Split twice): stage 2 and 3 differed, the next two builds were identical again (1 of about 17 builds, 2026-11-28 19:43, look at type merging and parallel linking)
+- strict check accepts a call of a method the type does not have when a member has a member of that name: MlirFunction.Counter.Slots(5) after Slots moved to MlirBody passed check (0 issues), the unit test then failed with UnresolvedLink: Strict/Bytecode/Binary/MethodEntry.Slots (through the member method)

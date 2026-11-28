@@ -130,7 +130,7 @@ Child Texts
 	Doubling.Child.Last is "  }"
 	header = "  func.func private @" + function.Symbol + "_loop" + position + Signature
 	count = function.Parameters.Length
-	List(Text) + header + Restore(0, count) + function.Slots + Restore(count, Snapshot.Length) + Iterated + "  }"
+	List(Text) + header + Restore(0, count) + MlirBody(function).Slots + Restore(count, Snapshot.Length) + Iterated + "  }"
 Restore(first Number, limit Number) Texts
 	Doubling.Restore(0, 1).Last is "    %p0 = llvm.load %t2qa0 : !llvm.ptr -> f64"
 	Doubling.Restore(2, 3).Last is "    llvm.store %t2qv2, %r0 : f64, !llvm.ptr"
@@ -177,7 +177,7 @@ Body Texts
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
 		isCollect = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
-		emitted = isCollect then Collect(value) else function.Emit(value)
+		emitted = isCollect then Collect(value) else MlirBody(function).Emit(value)
 		lines = lines + function.Label(value) + emitted
 	end = function.method.LoopEndOf(position)
 	end < function.method.instructions.Length then lines + function.Label(end) else lines
