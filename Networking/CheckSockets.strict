@@ -47,7 +47,7 @@ CheckedThreads(folder Text) slow
 	exe = folder + "/threads" + (isWindows then ".exe" else "")
 	File(cFile).Write(ThreadCode("Networking/native/Networking." + (isWindows then "dll" else "so")))
 	args = "-O2 \"" + cFile + "\" -o \"" + exe + "\"" + (isWindows then "" else " -ldl -lpthread")
-	compile = Process.RunTool("clang", args, ToolSeconds)
+	compile = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), args, ToolSeconds)
 	if compile.exitCode is not 0
 		return Error("CompileFailed: " + compile.Output + compile.error)
 	ran = Process.RunTool(exe, "", ToolSeconds)

@@ -332,7 +332,7 @@
   llvm.mlir.global internal constant @strict_error_redirect("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00\22 2> \22\00") : !llvm.array<23 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
-  llvm.mlir.global internal constant @strict_timed_out("\1A\00\00\00\00\00\00\00\1A\00\00\00\00\00\00\00timed out after 10 minutes\00") : !llvm.array<43 x i8>
+  llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
   func.func private @strict_process_operatingsystem(%self: f64) -> f64 {
     %nameLengths = llvm.mlir.addressof @strict_macos : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8

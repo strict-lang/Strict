@@ -32,9 +32,9 @@ Run Number
 	folder = "Compiler/output/HadamardCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	Check(folder)
+	result = Check(folder)
 	Directory.Delete(folder)
-	0
+	result is Error then result else 0
 Check(folder Text)
 	body = ModuleLines("Device") + ModuleLines("Nvidia") + ModuleLines("Hadamard")
 	File(folder + "/hadamard.mlir").Write(MlirHeader + body + List(Text) + "}")
@@ -44,15 +44,15 @@ ModuleLines(name Text) Texts
 	File("Compiler/NativeRuntime" + name + ".mlir").ReadLines
 CompiledPtx(folder Text)
 	optArgs = "\"" + folder + "/hadamard.mlir\" " + OptFlags + " -o \"" + folder + "/h.llvm.mlir\""
-	optRes = Process.RunTool(FindTool("mlir-opt", "C:/msys64/ucrt64/bin/mlir-opt.exe"), optArgs, ToolSeconds)
+	optRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("mlir-opt"), optArgs, ToolSeconds)
 	if optRes.exitCode is not 0
 		return Error("MlirOptFailed: " + optRes.Output + optRes.error)
 	trArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + folder + "/h.llvm.mlir\" -o \"" + folder + "/h.ll\""
-	trRes = Process.RunTool(FindTool("mlir-translate", "C:/msys64/ucrt64/bin/mlir-translate.exe"), trArgs, ToolSeconds)
+	trRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("mlir-translate"), trArgs, ToolSeconds)
 	if trRes.exitCode is not 0
 		return Error("MlirTranslateFailed: " + trRes.Output + trRes.error)
 	ptxArgs = ClangFlags + " \"" + folder + "/h.ll\" -o \"" + folder + "/h.ptx\""
-	ptxRes = Process.RunTool(FindTool("clang", "C:/Program Files/LLVM/bin/clang.exe"), ptxArgs, ToolSeconds)
+	ptxRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), ptxArgs, ToolSeconds)
 	if ptxRes.exitCode is not 0
 		return Error("ClangPtxFailed: " + ptxRes.Output + ptxRes.error)
 RanHarness(folder Text)
@@ -60,15 +60,13 @@ RanHarness(folder Text)
 	exe = folder + "/check" + (win then ".exe" else "")
 	File(folder + "/check.c").Write(HarnessCode)
 	ccArgs = "-O2 \"" + folder + "/check.c\" -o \"" + exe + "\"" + (win then "" else " -ldl -lm")
-	comp = Process.RunTool("clang", ccArgs, ToolSeconds)
+	comp = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), ccArgs, ToolSeconds)
 	if comp.exitCode is not 0
 		return Error("CompileFailed: " + comp.Output + comp.error)
 	ran = Process.RunTool(exe, "\"" + folder + "/h.ptx\"", ToolSeconds)
 	logger.Log(ran.Output.Trim)
 	if ran.exitCode is not 0
 		return Error("HadamardCheckFailed: " + ran.Output + ran.error)
-FindTool(name Text, windowsPath Text) Text
-	Process.OperatingSystem is "Windows" and File(windowsPath).Exists then windowsPath else name
 HarnessCode Texts
 	h = HeadA + HeadB + HeadC + CudaHelpA + CudaHelpB + CudaRotA + CudaRotB + CudaBrn
 	g = CudaRunG1 + CudaRunG2 + CudaRunH + CudaRunI + CudaMainA + CudaMainA2

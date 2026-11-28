@@ -59,6 +59,8 @@ Percent(text Text) Number
 			return 100
 	trimmed.Length is 0 then 100 else trimmed to Number
 Problems(only Text) Texts slow
+	CheckFolders.Sweep("Examples")
+	CheckFolders.Sweep("Compiler/output")
 	strict = Process.Find("strict").executable
 	targets = only is "" then Packages(".") + Directory.Files(".", "*.strict") else List(Text) + only
 	mutable problems = List(Mutable(Text))

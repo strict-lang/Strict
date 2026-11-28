@@ -17,14 +17,18 @@ constant ValueMid = ("Results(count Number) Numbers", "	for count", "		Checked(i
 constant ValueTailA = ("	let appended = Stored + index", "	let mapped = Mapped(Stored)")
 constant ValueTailB = ("	let correct = (Stored is (0, 1, 2, 3)) and (mapped is (1, 2, 3, 4))", "	correct and (literal.Sum is 6) and (pair.Left + pair.Right is 3) and (appended.Length is 5) then 1 else 0")
 constant ValueExtra = ("Made(count Number) Numbers", "	for count", "		index", "Mapped(numbers Numbers) Numbers", "	for numbers", "		value + 1")
+constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
+constant Opt = Toolchain(Platform.Current, ".").Locate("mlir-opt")
+constant Translate = Toolchain(Platform.Current, ".").Locate("mlir-translate")
+constant Linker = Toolchain(Platform.Current, ".").Locate("lld-link")
 Run(arguments Texts) Number
 	folder = "Examples/AuditCheck" + 1000000.Random.Floor
+	result = RanSelect(folder, arguments)
+	Directory.Delete(folder)
+	result is Error then result else 0
+RanSelect(folder Text, arguments Texts) slow
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	RanSelect(folder, arguments)
-	Directory.Delete(folder)
-	0
-RanSelect(folder Text, arguments Texts)
 	for ("locks", "replace", "discovery", "linking", "values")
 		if arguments.Length is 0 or value is in arguments
 			RanName(folder, value)
@@ -53,11 +57,11 @@ LockedMlir(name Text) Texts
 BuiltLocks(folder Text)
 	trCmd = "--mlir-disable-threading --mlir-to-llvmir \"" + folder + "/l.mlir\" -o \"" + folder + "/l.ll\""
 	optArgs = "\"" + folder + "/locks.mlir\" " + OptLockFlags + " -o \"" + folder + "/l.mlir\""
-	r1 = Process.RunTool("mlir-opt", optArgs, ToolSeconds)
-	r2 = r1.exitCode is 0 then Process.RunTool("mlir-translate", trCmd, ToolSeconds) else r1
+	r1 = Process.RunTool(Opt, optArgs, ToolSeconds)
+	r2 = r1.exitCode is 0 then Process.RunTool(Translate, trCmd, ToolSeconds) else r1
 	ext = Process.OperatingSystem is "Windows" then ".exe" else ""
 	lArgs = "\"" + folder + "/l.ll\" \"" + folder + "/locks.c\" -O2 -Wno-override-module -o \""
-	r3 = r2.exitCode is 0 then Process.RunTool("clang", lArgs + folder + "/locks" + ext + "\"", ToolSeconds) else r2
+	r3 = r2.exitCode is 0 then Process.RunTool(Clang, lArgs + folder + "/locks" + ext + "\"", ToolSeconds) else r2
 	r4 = r3.exitCode is 0 then Process.RunTool(folder + "/locks" + ext, "", ToolSeconds) else r3
 	logger.Log(r4.Output.Trim)
 	if r4.exitCode is not 0
@@ -66,7 +70,7 @@ CheckReplace(folder Text)
 	if Process.OperatingSystem is not "Windows"
 		return Error("Replacement check requires Windows file sharing")
 	File(folder + "/hold.c").Write(HoldC)
-	hold = Process.RunTool("clang", "-O2 \"" + folder + "/hold.c\" -o \"" + folder + "/hold.exe\"", ToolSeconds)
+	hold = Process.RunTool(Clang, "-O2 \"" + folder + "/hold.c\" -o \"" + folder + "/hold.exe\"", ToolSeconds)
 	if hold.exitCode is not 0
 		return Error("HoldCompileFailed: " + hold.Output + hold.error)
 	File(folder + "/ReplaceCheck.strict").Write(ReplaceBody(folder + "/app.exe"))
@@ -85,12 +89,8 @@ VerifyReplace(folder Text)
 		return Error("CleanReplaceFailed: " + open.Output + open.error)
 	logger.Log("Failed replacement restores original; successful replacement removes backup")
 ReplaceBody(original Text) Texts
-	raw = Text.Combine(File("Compiler/NativeBuild.strict").ReadLines, "\n")
-	linked = raw.Split("Linked(base Text, tools Toolchain) Text slow\n")(1).Split("\nCrossBuild(")(0)
-	trimmed = "\tlet executable =" + linked.Split("\tlet executable =")(1)
-	fixed = trimmed.Replace("tools.Executable(base)", "\"" + original + "\"").Replace("tools.isWeb", "false")
-	patched = Regex("\tlet built = [^\n]*").Replace(fixed, "\tlet built = \"Built \" + target")
-	("has build Compiler/NativeBuild", "has logger", "Run", "	logger.Log(Attempt)", "Attempt Text") + patched.Split("\n")
+	replaced = "Intermediates(Logger).Replace(\"" + original + "\", \"" + original.Replace(".exe", ".new.exe") + "\")"
+	("has build Compiler/NativeBuild", "has logger", "Run", "\tlogger.Log(" + replaced + ")")
 CheckDiscovery(folder Text)
 	for ChainLength
 		line = index < ChainLast then "has next Hop" + (index + 1) else "has number"
@@ -106,7 +106,7 @@ CheckLinking(folder Text)
 	for ChainLength
 		body = index < ChainLast then "\tChain" + (index + 1) + ".Result" else "\t7"
 		File(folder + "/Chain" + index + ".strict").Write(("Result Number", body))
-	cmpCall = "FileCompiler(Logger).Compiled(\"./" + folder + "/Chain0.strict\", \".\", false).Length >= 70"
+	cmpCall = "FileCompiler(true).Compile(\"./" + folder + "/Chain0.strict\", \".\", false).Length >= 70"
 	line = "\tlogger.Log((" + cmpCall + ") to Text)"
 	File(folder + "/LinkCheck.strict").Write(("has logger", "Run", line))
 	res = Process.RunTool(Process.Find("strict").executable, folder + "/LinkCheck.strict", ToolSeconds)

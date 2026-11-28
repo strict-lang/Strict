@@ -44,10 +44,10 @@ Run Number
 	folder = "Examples/MemoryCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	CheckJobAndPressure(folder)
-	CheckUncollect(folder)
-	CheckCollections(folder)
+	result = CheckJobAndPressure(folder)
 	Directory.Delete(folder)
+	if result is Error
+		return result
 	logger.Log("CheckMemory passed")
 	0
 CheckJobAndPressure(folder Text) slow
@@ -78,6 +78,7 @@ CheckHeaps(folder Text) slow
 	ran = RunBuilt(folder, "SmallPressure", FilledSrc + SmallA + SmallB1 + SmallB2, "", SmallEnv, "total 1757700", "")
 	if ran is Error
 		return ran
+	CheckUncollect(folder)
 CheckUncollect(folder Text) slow
 	grown = (FilledSrc + (GrowA + GrowB)).Replace("Name", "GrownLists") + GrownRun
 	u1 = RunBuilt(folder, "GrownLists", grown, "", LogEnv, "total 8062000", "Collection: ")
@@ -91,6 +92,7 @@ CheckUncollect(folder Text) slow
 	large = RunBuilt(folder, "PassedLarge", pSrc, "", LogEnv, "total 2291430000", "Collection: ")
 	if large is Error
 		return large
+	CheckCollections(folder)
 CheckCollections(folder Text) slow
 	trimOut = RunBuilt(folder, "TrimmedPool", FilledSrc + TrimA + TrimB, "", LogEnv, "total 192", "")
 	if trimOut is Error

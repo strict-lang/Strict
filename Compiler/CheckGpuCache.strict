@@ -177,22 +177,22 @@ PoolTailB Text
 BuiltDll(folder Text, name Text, lines Texts, exports Text)
 	b = folder + "/" + name
 	File(b + ".mlir").Write(lines)
-	r1 = Process.RunTool("C:/msys64/ucrt64/bin/mlir-opt.exe", OptFlags + " " + b + ".mlir -o " + b + ".1", ToolSeconds)
+	r1 = Process.RunTool(CheckAudit.Opt, OptFlags + " " + b + ".mlir -o " + b + ".1", ToolSeconds)
 	tArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + b + ".1\" -o \"" + b + ".ll\""
-	r2 = r1.exitCode is 0 then Process.RunTool("C:/msys64/ucrt64/bin/mlir-translate.exe", tArgs, ToolSeconds) else r1
+	r2 = r1.exitCode is 0 then Process.RunTool(CheckAudit.Translate, tArgs, ToolSeconds) else r1
 	if r2.exitCode is 0
 		File(b + ".ll").Write(File(b + ".ll").ReadLines + (List(Text) + "@_fltused = global i32 0"))
 	cFlags = "--target=x86_64-pc-windows-msvc -Wno-override-module -O2 -c \"" + b + ".ll\" -o \"" + b + ".obj\""
-	r3 = r2.exitCode is 0 then Process.RunTool("C:/Program Files/LLVM/bin/clang.exe", cFlags, ToolSeconds) else r2
+	r3 = r2.exitCode is 0 then Process.RunTool(CheckAudit.Clang, cFlags, ToolSeconds) else r2
 	lFlags = "/dll /noentry " + exports + " /out:\"" + b + ".dll\" \"" + b + ".obj\""
-	r4 = r3.exitCode is 0 then Process.RunTool("C:/Program Files/LLVM/bin/lld-link.exe", lFlags, ToolSeconds) else r3
+	r4 = r3.exitCode is 0 then Process.RunTool(CheckAudit.Linker, lFlags, ToolSeconds) else r3
 	if r4.exitCode is not 0
 		return Error("BuildDllFailed " + name + ": " + r4.Output + r4.error)
 RunDriver(folder Text)
 	rep = (DriverA + "\n" + DriverB + "\n" + DriverC).Replace("`G", "int64_t").Replace("`P", "GetProcAddress")
 	File(folder + "/driver.c").Write(rep.Split("\n"))
 	ccFlags = "-O2 \"" + folder + "/driver.c\" -o \"" + folder + "/driver.exe\""
-	comp = Process.RunTool("C:/Program Files/LLVM/bin/clang.exe", ccFlags, ToolSeconds)
+	comp = Process.RunTool(CheckAudit.Clang, ccFlags, ToolSeconds)
 	if comp.exitCode is not 0
 		return Error("DriverCompileFailed: " + comp.Output + comp.error)
 	args = "\"" + folder + "/cache-kind.dll\" \"" + folder + "/cache-pool.dll\""

@@ -3,6 +3,9 @@ constant Rule = "PackageDependenciesMustNotCycle"
 Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text) + "Math").Length is 0
 	File("Math/obj/Cycles.stamp").Exists
+	AcyclicDependencies(".").Issues(List(Text)).Length is 0
+	if folders.Length is 0
+		return List(ValidationIssue)
 	key = Key(folders) + "\n#"
 	stamp = File(folders.First + "/obj/Cycles.stamp")
 	text = stamp.Exists then stamp.ReadText else ""

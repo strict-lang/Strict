@@ -1,16 +1,5 @@
-- nightly 2026-11-28: ./NativePlugins: check exit 1: Error: IndexOutOfRange
-- nightly 2026-11-28: ./Compiler/CheckBuild.strict: run exit 1: Error: HelperCompileFailed: tool not found: clang
-- nightly 2026-11-28: ./Compiler/CheckGpuHadamard.strict: run exit 1: Error: CompileFailed: tool not found: clang
-- nightly 2026-11-28: ./Compiler/Checks/CheckEmission.strict: run exit 1: Error: CompileFailed: tool not found: clang
-- nightly 2026-11-28: ./Compiler/Checks/CheckGpuAttentionBf16.strict: run exit 1: Error: PrepareSafetensorsFailed
-- nightly 2026-11-28: ./Compiler/Checks/CheckThrottling.strict: run exit 1: Error: CompileFailed: tool not found: clang
-- nightly 2026-11-28: ./Networking/CheckSockets.strict: run exit 1: Error: CompileFailed: tool not found: clang
-- nightly 2026-11-28: ./NeuralNetworks/Models/Lfm2Text.strict: run exit 1: Error: GgufFileNotReadable
-- nightly 2026-11-28: ./NeuralNetworks/Training/Curve.strict: run exit 1: Error: IndexOutOfRange
 - nightly 2026-11-28: ./Runtime/Core/CheckFrames.strict: run exit 1: Error: FrameBudgetFailed: 2
-- nightly 2026-11-28: ./NeuralNetworks: test exit 6: NeuralNetworks/Activation.strict:line 19: MutationSurvived: Output: replaced * with / kept passing all tests, improve the tests!
 - nightly 2026-11-28: ./Runtime: test exit 1: Test failed: TestBudget.Finish(TestBudget.Start("a", false) + TestBudget.Finish(0) * 0) < 9 + TestBudget.Start("", true) * 0 in Result at Runtime/HostedBudget.strict:line 7 (14.6 ms)
-- nightly 2026-11-28: ./Compiler/CheckProfile.strict: run exit 1: Error: RunFailed: [build] Frontend / shape loading and fusion (556 files): 0.0208 s
-- nightly 2026-11-28: ./Compiler/Checks/CheckGpuConvolution.strict: run exit 1: Error: BuildFailed: ./Compiler/output/Convolution919823/GpuConvolution.strict:line 14: MethodNotFound: Convolved.Tapped
-- nightly 2026-11-28: ./Compiler/Checks/CheckGpuKept.strict: run exit 1: Error: BuildFailed: ./Compiler/output/KeptTokens178946/KeptTokens.strict:line 5: MethodNotFound: Safetensors.Quantized
-- nightly 2026-11-28: ./Runtime/Core/CheckTests.strict: run exit 1: Error: HangsCheck unexpectedly passed: obj/TestPolicy628389/TestWork.strict:line 2: MethodWithBranchMustHaveTestOrBeIO: Pause, write a test line for each branch
+- A project type named like a base type loses to it: Ben's Learning/Library.strict (has n Number, Count Number) called as Library(2).Count from Other/Other.strict gives ArgumentTypeMismatch: Library got a Number for a Text in both files, and no Package/Type form picks the project type (repro Ben/obj/Probe/Lib)
+- strict_gpu_budget_wait (a642ac92) waits for NVML free memory >= bytes + 1 GB without first collecting the process's own reclaimable GPU memory: uncollected 27B state stalled a 1 GB allocation for 120 s (Ben, not retested)
+- CheckMemory GrownPassed collects (young, 1 MB marked, 93 MB heap) although lists of grown lists passed down should be freed without one, the same with STRICT_REUSE=0; the nightly hides it because it counts a program killed after 20 s as passing (2026-11-28)

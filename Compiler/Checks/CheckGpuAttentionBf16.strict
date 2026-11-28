@@ -10,13 +10,14 @@ constant WriterB = ("int main(int c,char**v){FILE*f=fopen(v[1],\"wb\");uint64_t 
 constant WriterC = ("  const char*h=\"{\\\"input\\\":{\\\"dtype\\\":\\\"F32\\\",\\\"shape\\\":[2113536],\\\"data_offsets\\\":[0,8454144]}}\";")
 constant WriterD = ("  uint64_t hl=strlen(h),pl=hl+((-hl)&7);fwrite(&pl,8,1,f);fwrite(h,1,hl,f);for(uint64_t i=hl;i<pl;i++)fputc(' ',f);")
 constant WriterE = ("  float pair[2]={0.0f,1.0f};for(uint64_t i=0;i<n/2;i++)fwrite(pair,4,2,f);fclose(f);return 0;}")
+constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
 Run Number
-	folder = "Compiler/output/AttentionBf16" + 1000000.Random.Floor
+	folder = "Compiler/output/AttentionCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	Check(folder)
+	result = Check(folder)
 	Directory.Delete(folder)
-	0
+	result is Error then result else 0
 Check(folder Text) slow
 	isWin = Process.OperatingSystem is "Windows"
 	if PreparedData(folder, isWin) is Error
@@ -33,7 +34,7 @@ VerifiedBuild(folder Text, isWin Boolean) slow
 		return Error("MissingRuntimePtx")
 	if not Regex("mma\\.sync\\.aligned\\.m16n8k16\\.row\\.col\\.f32\\.bf16\\.bf16\\.f32").IsMatch(ptx)
 		return Error("Bf16PromptAttentionStillConvertsToFp16")
-	ran = RunGpu(folder, "AttentionBrains" + (isWin then ".exe" else ""))
+	ran = RunGpu(folder, isWin then ".\\AttentionBrains.exe" else "./AttentionBrains")
 	if ran.exitCode is not 0 or "attention 2113536 0 1" is not in ran.Output
 		return Error("AttentionFailed: " + ran.Output + ran.error)
 	logger.Log(ran.Output.Trim)
@@ -41,7 +42,7 @@ PreparedData(folder Text, isWin Boolean) slow
 	cFile = folder + "/gen.c"
 	exe = folder + "/gen" + (isWin then ".exe" else "")
 	File(cFile).Write(WriterA + WriterB + WriterC + WriterD + WriterE)
-	comp = Process.RunTool("clang", "-O2 \"" + cFile + "\" -o \"" + exe + "\"", CompileSeconds)
+	comp = Process.RunTool(Clang, "-O2 \"" + cFile + "\" -o \"" + exe + "\"", CompileSeconds)
 	if comp.exitCode is not 0
 		return Error("CompileGenFailed: " + comp.Output + comp.error)
 	if Process.RunTool(exe, "\"" + folder + "/attention.safetensors\"", WriteSeconds).exitCode is not 0

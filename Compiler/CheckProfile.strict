@@ -1,5 +1,5 @@
 constant ToolSeconds = 90
-constant ProbeLines = ("has profile Compiler/BuildProfile", "Run Number", "	BuildProfile(Logger).Reported(\"Fast profile probe\", Process.Elapsed)", "	(profile.IsDetailed is Phases.IsDetailed) then 0 else 1")
+constant ProbeLines = ("has phases Expressions/Phases", "Run Number", "	phases.Report(\"Fast profile probe\", Process.Elapsed)", "	0")
 constant ProgramLines = ("Run Number", "	0")
 constant StagesA = ("Dependency inventory", "Dependency snapshot", "Frontend / source discovery", "Frontend / shape loading and fusion", "dependency types", "Frontend / syntax validation")
 constant StagesB = ("Emission / reachability", "Emission / safety", "Emission / function bodies", "GPU preparation", "Host runtime assembly")
@@ -8,8 +8,10 @@ Run Number
 	folder = "Compiler/output/ProfileCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	Check(folder)
+	result = Check(folder)
 	Directory.Delete(folder)
+	if result is Error
+		return result
 	logger.Log("Detailed VM/native timings are opt-in; cache hits still skip all compilation and tests")
 	0
 Check(folder Text)

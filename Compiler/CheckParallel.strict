@@ -51,14 +51,14 @@ BuiltAndCheck(folder Text)
 	if BuiltPoolMlir(folder) is Error
 		return Error("BuiltPoolMlirFailed")
 	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (ExA + ExB + ExC) + " " + OptFlags
-	opt = Process.RunTool("C:/msys64/ucrt64/bin/mlir-opt.exe", oArgs + " -o \"" + folder + "/pool.1\"", ToolSeconds)
+	opt = Process.RunTool(CheckAudit.Opt, oArgs + " -o \"" + folder + "/pool.1\"", ToolSeconds)
 	if opt.exitCode is not 0
 		return Error("OptFailed: " + opt.Output + opt.error)
 	trArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + folder + "/pool.1\" -o \"" + folder + "/pool.ll\""
-	if Process.RunTool("C:/msys64/ucrt64/bin/mlir-translate.exe", trArgs, ToolSeconds).exitCode is not 0
+	if Process.RunTool(CheckAudit.Translate, trArgs, ToolSeconds).exitCode is not 0
 		return Error("TranslateFailed")
 	cOut = "\"" + folder + "/pool.ll\" \"" + folder + "/driver.c\" " + ClangFlags + " -o \"" + folder + "/check.exe\""
-	cc = Process.RunTool("C:/Program Files/LLVM/bin/clang.exe", cOut, ToolSeconds)
+	cc = Process.RunTool(CheckAudit.Clang, cOut, ToolSeconds)
 	if cc.exitCode is not 0
 		return Error("BuildCheckExeFailed: " + cc.Output)
 	RanModes(folder, folder + "/check.exe")
