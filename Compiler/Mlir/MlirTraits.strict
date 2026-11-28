@@ -8,13 +8,6 @@ constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, ins
 constant Half = TypeEntry("Strict/A/Half", Held, List(MethodEntry) + MethodEntry(Checking, instructions = Bodies))
 constant Kinded = "    llvm.store %k, %s : f64, !llvm.ptr"
 constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
-constant Address = "    %address = func.call @strict_ptr(%p0) : (f64) -> !llvm.ptr"
-constant Loaded = "    %kind = llvm.load %address : !llvm.ptr -> f64"
-constant Guard = ("    %empty = arith.cmpf oeq, %p0, %zero : f64", "    cf.cond_br %empty, ^none, ^load", "  ^load:")
-constant Unloaded = ("    return %zero : f64", "  ^none:")
-constant Zero = "    %zero = arith.constant 0.0 : f64"
-constant Ending = ("    return %zero : f64", "  }")
-constant Compared = "    %is0 = arith.cmpf oeq, %p0, %k0 : f64"
 constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
 constant Request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = TypeEntry("Strict/A/Held", List(MemberEntry) + MemberEntry("request", "Strict/A/Request", List(InstructionEntry), false), List(MethodEntry))
@@ -103,34 +96,6 @@ Kind(owner TypeEntry, slot Text, temp Text) Texts
 	MlirTraits((Checker, Mock)).Kind(Mock, "%s", "%k") is ("    %k = arith.constant 2.0 : f64", Kinded)
 	line = "    " + temp + " = arith.constant " + Id(owner.Name) + ".0 : f64"
 	(line, "    llvm.store " + temp + ", " + slot + " : f64, !llvm.ptr")
-Dispatch(function MlirFunction) Texts
-	Text.Combine(MlirTraits(Both).Dispatch(Asking)).IndexOf("@MockCheck_IsChecked") > 0
-	MlirTraits(Both).Dispatch(Asking).First is "  func.func private @Checker_IsChecked_foreign(%p0: f64) -> f64 {"
-	MlirTraits(Both).Dispatch(Asking).Last is "  }"
-	Text.Combine(MlirTraits(Stored).Dispatch(Asking)).IndexOf("^none") > 0
-	Text.Combine(MlirTraits(Both).Dispatch(Asking)).IndexOf(Address) < 0
-	foreign = MlirForeign(function)
-	header = "  func.func private @" + foreign.Wrapper + "(" + foreign.Parameters + ") -> f64 {"
-	targets = Implementers(function)
-	structs = Cases(function, targets, true)
-	loaded = structs.Length is 0 then List(Text) else Guard + Address + Loaded + structs + Unloaded
-	((List(Text) + header + Zero) + Cases(function, targets, false)) + loaded + Ending
-Cases(function MlirFunction, targets List(MlirFunction), isStruct Boolean) Texts
-	MlirTraits(Both).Cases(Asking, MlirTraits(Both).Implementers(Asking), false).Length is 14
-	mutable lines = List(Mutable(Text))
-	for targets
-		if MlirLayout(function).IsStruct(value.type.Name) is isStruct
-			lines = lines + Case(value, isStruct then "%kind" else "%p0", index, Raw(function))
-	lines
-Case(target MlirFunction, compared Text, position Number, arguments Text) Texts
-	MlirTraits(Both).Case(MlirFunction(Both, Mock, Mock.methods.First), "%p0", 0, "%p0")(1) is Compared
-	kind = "    %k" + position + " = arith.constant " + Id(target.type.Name) + ".0 : f64"
-	compare = "    %is" + position + " = arith.cmpf oeq, " + compared + ", %k" + position + " : f64"
-	branch = "    cf.cond_br %is" + position + ", ^call" + position + ", ^next" + position
-	signature = Text.Combine(MlirCalls(target, 0).ArgumentTypes(target.Parameters.Length), ", ")
-	called = " = func.call @" + target.Symbol + "(" + arguments + ") : (" + signature + ") -> f64"
-	returned = "    return %r" + position + " : f64"
-	(kind, compare, branch, "  ^call" + position + ":", "    %r" + position + called, returned, "  ^next" + position + ":")
 Implementers(called MlirFunction) List(MlirFunction)
 	MlirTraits(Both).Implementers(Asking).Length is 2
 	MlirTraits(Both).Implementers(MlirFunction(Both, Mock, Mock.methods.First)).Length is 0
@@ -153,6 +118,20 @@ Raw(function MlirFunction) Text
 	for function.Parameters
 		names.Add("%p" + index)
 	Text.Combine(names, ", ")
+Order(owner TypeEntry) List(MemberEntry)
+	MlirTraits((Checker, Mock)).Order(Mock).First.Name is "checker"
+	mutable first = List(Mutable(MemberEntry))
+	mutable rest = List(Mutable(MemberEntry))
+	for owner.members
+		if value.IsStored and IsSlot(owner, value)
+			first.Add(value)
+		else if value.IsStored
+			rest.Add(value)
+	first + rest
+StoredNames(owner TypeEntry) Texts
+	MlirTraits((Checker, Mock)).StoredNames(Mock) is ("checker")
+	for Order(owner)
+		value.Name
 IsTrait(type TypeEntry) Boolean
 	MlirTraits(List(TypeEntry)).IsTrait(Checker) and MlirTraits(List(TypeEntry)).IsTrait(Request) is false
 	MlirTraits(List(TypeEntry)).IsTrait(TypeEntry(Checker, methods = (Checking, Ready)))

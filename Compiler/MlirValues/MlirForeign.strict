@@ -14,6 +14,15 @@ constant Splitter = MlirFunction(List(TypeEntry), Doubler.type, Splits)
 constant Started = ForeignMethod.Started
 constant Closed = MethodEntry("Close", List(MemberEntry), "None", List(InstructionEntry))
 constant Closing = MlirFunction(List(TypeEntry), Adder.type, Closed)
+constant Guard = ("    %empty = arith.cmpf oeq, %p0, %zero : f64", "    cf.cond_br %empty, ^none, ^load", "  ^load:")
+constant Address = "    %address = func.call @strict_ptr(%p0) : (f64) -> !llvm.ptr"
+constant Loaded = "    %kind = llvm.load %address : !llvm.ptr -> f64"
+constant Unloaded = ("    return %zero : f64", "  ^none:")
+constant Zero = "    %zero = arith.constant 0.0 : f64"
+constant Ending = ("    return %zero : f64", "  }")
+constant Compared = "    %is0 = arith.cmpf oeq, %p0, %k0 : f64"
+constant StoredAsking = MlirFunction(MlirTraits.Stored, MlirTraits.Checker, MlirTraits.Checking)
+constant MockChecking = MlirFunction(MlirTraits.Both, MlirTraits.Mock, MlirTraits.Mock.methods.First)
 IsForeign Boolean
 	MlirForeign(Adder).IsForeign and MlirForeign(Counting).IsForeign
 	function.IsForeign
@@ -28,7 +37,7 @@ Declaration Texts
 	MlirForeign(Adder).Declaration.Index("  func.func private @Adder_Add_foreign(" + Adding + ") -> f64 {") is 1
 	MlirForeign(Doubler).Declaration.Length is 7
 	if MlirTraits(function.types).Implementers(function).Length > 0
-		return MlirTraits(function.types).Dispatch(function)
+		return Dispatch
 	types = Text.Combine(MlirCalls(function, 0).ArgumentTypes(function.Parameters.Length), ", ")
 	header = "  func.func private @" + Wrapper + "(" + Parameters + ") -> f64 {"
 	call = "    %result = func.call @" + Symbol + "(" + Arguments + ") : (" + types + ") -> f64"
@@ -72,3 +81,31 @@ Returned Texts
 	single = returned is "None" then "none" else (returned.EndsWith("Text") then "text" else "number")
 	kind = ForeignMethod.IsNumbers(returned) then "numbers" else ForeignMethod.IsRows(returned) then "rows" else single
 	("    %converted = func.call @strict_foreign_" + kind + "(%result) : (f64) -> f64", "    return %converted : f64")
+Dispatch Texts
+	Text.Combine(MlirForeign(MlirTraits.Asking).Dispatch).IndexOf("@MockCheck_IsChecked") > 0
+	MlirForeign(MlirTraits.Asking).Dispatch.First is "  func.func private @Checker_IsChecked_foreign(%p0: f64) -> f64 {"
+	MlirForeign(MlirTraits.Asking).Dispatch.Last is "  }"
+	Text.Combine(MlirForeign(StoredAsking).Dispatch).IndexOf("^none") > 0
+	Text.Combine(MlirForeign(MlirTraits.Asking).Dispatch).IndexOf(Address) < 0
+	header = "  func.func private @" + Wrapper + "(" + Parameters + ") -> f64 {"
+	targets = MlirTraits(function.types).Implementers(function)
+	structs = Cases(targets, true)
+	loaded = structs.Length is 0 then List(Text) else Guard + Address + Loaded + structs + Unloaded
+	((List(Text) + header + Zero) + Cases(targets, false)) + loaded + Ending
+Cases(targets List(MlirFunction), isStruct Boolean) Texts
+	MlirForeign(MlirTraits.Asking).Cases(MlirTraits(MlirTraits.Both).Implementers(MlirTraits.Asking), false).Length is 14
+	raw = MlirTraits(function.types).Raw(function)
+	mutable lines = List(Mutable(Text))
+	for targets
+		if MlirLayout(function).IsStruct(value.type.Name) is isStruct
+			lines = lines + Case(value, isStruct then "%kind" else "%p0", index, raw)
+	lines
+Case(target MlirFunction, compared Text, position Number, arguments Text) Texts
+	MlirForeign(MlirTraits.Asking).Case(MockChecking, "%p0", 0, "%p0")(1) is Compared
+	kind = "    %k" + position + " = arith.constant " + MlirTraits(function.types).Id(target.type.Name) + ".0 : f64"
+	compare = "    %is" + position + " = arith.cmpf oeq, " + compared + ", %k" + position + " : f64"
+	branch = "    cf.cond_br %is" + position + ", ^call" + position + ", ^next" + position
+	signature = Text.Combine(MlirCalls(target, 0).ArgumentTypes(target.Parameters.Length), ", ")
+	called = " = func.call @" + target.Symbol + "(" + arguments + ") : (" + signature + ") -> f64"
+	returned = "    return %r" + position + " : f64"
+	(kind, compare, branch, "  ^call" + position + ":", "    %r" + position + called, returned, "  ^next" + position + ":")

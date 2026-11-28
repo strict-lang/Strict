@@ -32,15 +32,7 @@ Store(owner TypeEntry) List(MemberEntry)
 	MlirInstances(Shapes, 0).Store(MlirFunction.Shape).Length is 1
 	MlirInstances(Shapes, 0).Store(TypeEntry("Strict/Logged", Loggers, List(MethodEntry))).Length is 1
 	MlirInstances(Ordering, 0).Store(Ordered).First.Name is "checker"
-	traits = MlirTraits(function.types)
-	mutable first = List(Mutable(MemberEntry))
-	mutable rest = List(Mutable(MemberEntry))
-	for owner.members
-		if value.IsStored and traits.IsSlot(owner, value)
-			first.Add(value)
-		else if value.IsStored
-			rest.Add(value)
-	first + rest
+	MlirTraits(function.types).Order(owner)
 IsSeed(name Text) Boolean
 	MlirInstances(Shapes, 0).IsSeed("width")
 	MlirInstances(Shapes, 0).IsSeed("value") is false
@@ -54,8 +46,7 @@ StoredNames(owner TypeEntry) Texts
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(5) is Counting.Replace("%s", "%t1s0")
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape")(6).IndexOf("%t1of = func.call @strict_bits(%t1op)") is 4
 	MlirInstances(Shapes, 0).StoredNames(MlirFunction.Shape) is ("width")
-	for Store(owner)
-		value.Name
+	MlirTraits(function.types).StoredNames(owner)
 Construct(entry InstructionEntry, typeName Text) Texts
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Shape").Last is "    llvm.store %t1of, %r1 : f64, !llvm.ptr"
 	MlirInstances(Shapes, 1).Construct(Built, "Strict/Character").Length is 2
