@@ -2,6 +2,7 @@ has linker Linker
 constant Sample = LinkCompile(Linker.Sample)
 constant Housed = LinkCompile(Linker.Housed)
 constant Adding = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)
+constant Rerun = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry(MethodEntry.HelloRun, instructions = List(InstructionEntry)))
 constant CrcName = "Strict/Bytecode/Binary/Crc"
 LinkedType(type Text, methods Texts, compiled TypeEntry) TypeEntry slow
 	Sample.LinkedType("Strict/Logger", List(Text), Sample.Compiling("Strict/Logger", List(Text))).Name is "Strict/Logger"
@@ -37,14 +38,28 @@ Assemble(type Text, methods Texts, compiled TypeEntry) TypeEntry
 	Housed.Assemble("Strict/Logger", List(Text) + "Run", BinaryLinks.Unknown).methods.Length is 1
 	Housed.Assemble("Strict/Logger", List(Text), Linker.Go) is Linker.Go
 	Housed.Assemble("Strict/Logger", ("Run", "Add"), Adding).methods.Length is 2
+	Housed.Assemble("Strict/Logger", List(Text) + "Run", Rerun).methods is Rerun.methods
 	Housed.Assemble("Strict/Logger", List(Text) + "Run", Linker.Reading).members is TypeEntry.HelloLogger.members
 	Sample.Assemble("Strict/Logger", List(Text) + "Run", Linker.Reading).members is Linker.Reading.members
 	if methods.Length is 0
 		return compiled
 	own = Own(type)
-	whole = TypeEntry(own, methods = own.methods + compiled.methods)
+	whole = TypeEntry(own, methods = Keep(own, compiled) + compiled.methods)
 	members = own.Name is "" then compiled.members else own.members
 	TypeEntry(linker.main.Local(type), members, BinaryLinks.User.Pick(whole, methods))
+Keep(own TypeEntry, compiled TypeEntry) List(MethodEntry)
+	Housed.Keep(TypeEntry.HelloLogger, Rerun).Length is 0
+	Housed.Keep(TypeEntry.HelloLogger, Adding) is TypeEntry.HelloLogger.methods
+	for own.methods
+		if IsReplaced(value, compiled) is false
+			value
+IsReplaced(method MethodEntry, compiled TypeEntry) Boolean
+	Housed.IsReplaced(MethodEntry.HelloRun, Rerun)
+	Housed.IsReplaced(MethodEntry.HelloRun, Adding) is false
+	for compiled.methods
+		if value.Name is method.Name and value.ParameterNames is method.ParameterNames
+			return true
+	false
 Home(type Text, methods Texts) TypeEntry slow
 	Housed.Home("Strict/Logger", "Run").Name is "Strict/Logger"
 	Sample.Home("Strict/Logger", ("Log", "Reset")).methods.First.Name is "Log"
