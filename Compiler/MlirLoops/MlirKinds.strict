@@ -16,7 +16,6 @@ constant Shapes = MemberEntry("shapes", "Strict/List(Shape)", List(InstructionEn
 constant ShapesLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
 constant PairedInstructions = ShapesLoops + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer") + InstructionEntry(InstructionType.LoopEnd, List(Text), 2) + InstructionEntry(InstructionType.LoopEnd, List(Text), 4)
 constant Paired = MlirKinds(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + Shapes, "None", PairedInstructions)))
-constant Listed = MlirKinds(MlirListOperators.Mixed)
 KindOf(position Number, register Number) Text
 	Graded.KindOf(1, 0) is "Text"
 	Graded.KindOf(6, 4) is "Number"
@@ -69,10 +68,6 @@ AddedRight(writer Number, entry InstructionEntry) Text
 IsText(position Number, register Number) Boolean
 	Graded.Calculate(7, InstructionEntry.Binary(InstructionType.Add, (0, 4, 9))) is "Text"
 	Graded.Calculate(7, InstructionEntry.Binary(InstructionType.Add, (4, 4, 9))) is "Number"
-	Listed.Calculate(5, InstructionEntry.Binary(InstructionType.Invoke, (0, 0, 9))) is "Number"
-	Listed.Calculate(5, InstructionEntry.Binary(InstructionType.LoadConstantToRegister, (0, 0, 9))) is "Number"
-	Listed.Calculate(5, InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 9))) is "List(Number)"
-	Listed.Calculate(5, InstructionEntry.Binary(InstructionType.Add, (0, 1, 9))) is "List(Number)"
 	Graded.IsText(4, 1)
 	Graded.IsText(4, 2) is false
 	MlirLayout(function).Represent(KindOf(position, register)) is "Text"

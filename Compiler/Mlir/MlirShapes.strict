@@ -1,4 +1,5 @@
 has function MlirFunction
+constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual)
 constant MaximumCount = 16
 constant Unflat = MemberEntry("", "Strict/Number", List(InstructionEntry), false)
 constant Accessors = ("X", "Y", "Z", "W", "Length", "Count")
@@ -92,7 +93,7 @@ IsConsumed(steps List(InstructionEntry), at Number, register Number) Boolean
 		kind = steps(value).kind
 		isArithmetic = kind > InstructionType.StoreSeparator and kind < InstructionType.ArithmeticSeparator
 		if register is in reuse.Reads(steps(value)) and kind is not InstructionType.CheckError
-			return isArithmetic or kind is in MlirEquality.Comparisons or IsAccessor(steps(value), register)
+			return isArithmetic or kind is in Comparisons or IsAccessor(steps(value), register)
 	true
 IsListed(kind Text) Boolean
 	MlirShapes(MlirFlats.Sample.function).IsListed("Tripling")

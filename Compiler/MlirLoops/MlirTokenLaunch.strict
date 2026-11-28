@@ -11,7 +11,7 @@ Sourced Texts
 	if MlirTokens(function, position).Call >= 0
 		return (gpu.Temp("gb"), "1")
 	collection = MlirLoops(function, position).Collection
-	isPlain = collection is "List(Number)" or MlirBytes(function, position).Iterated is MlirDoubles.LanesFormat
+	isPlain = collection is "List(Number)" or MlirBytes(function, position).Iterated is MlirNumberFormats.LanesFormat
 	(collection is "" then gpu.Temp("b") else gpu.Temp("v"), (collection is "" then "0" else isPlain then "1" else "2"))
 Launched Texts
 	Summing.Launched.Last is "  ^loop2kernel:"

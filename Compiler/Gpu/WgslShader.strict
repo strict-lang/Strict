@@ -52,7 +52,7 @@ IsShaded Boolean
 	Halved.IsShaded
 	WgslShader(MlirDeviceRows.Picking, 2).IsShaded
 	collection = MlirLoops(function, position).Collection
-	isFloats = MlirDoubles(function, position).Format is in (0, 7, 9, MlirDoubles.BFloat16Format, Number.SingleBits)
+	isFloats = MlirDoubles(function, position).Format is in (0, 7, 9, MlirNumberFormats.BFloat16Format, Number.SingleBits)
 	isKernel = MlirWholeKernel(function, position).IsKernel
 	collection is in ("", "List(Number)") and isFloats and isKernel is false and MlirGpuCheck(function, position).IsGpu
 Functions Texts

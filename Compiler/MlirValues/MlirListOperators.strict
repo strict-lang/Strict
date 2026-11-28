@@ -16,6 +16,10 @@ constant Downcast = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunct
 constant Moduled = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirLists.Items, "None", ModuloSteps))
 constant Mixed = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirLists.Items, "None", Arithmetic))
 IsOperation Boolean
+	MlirKinds(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.Invoke, (0, 0, 9))) is "Number"
+	MlirKinds(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.LoadConstantToRegister, (0, 0, 9))) is "Number"
+	MlirKinds(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 9))) is "List(Number)"
+	MlirKinds(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.Add, (0, 1, 9))) is "List(Number)"
 	MlirListOperators(MlirLists.Listed, 4).IsOperation
 	MlirListOperators(MlirLists.Listed, 1).IsOperation is false
 	MlirListOperators(Mixed, 5).IsOperation

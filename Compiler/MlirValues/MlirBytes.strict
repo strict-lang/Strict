@@ -60,23 +60,23 @@ IsIterated Boolean
 	Iterated > 0
 Iterated Number
 	Iterating.Iterated is 9
-	Laning.Iterated is MlirDoubles.LanesFormat
+	Laning.Iterated is MlirNumberFormats.LanesFormat
 	Doubling.Iterated is 0
 	entry = function.method.instructions(position)
 	kind = entry.payload(1) is 1 then "" else MlirKinds(function).KindOf(position, entry.payload(0))
 	if kind is in ("Bytes", "List(Byte)")
 		return 9
-	MlirLanes(function, 0).IsPacked(MlirKinds(function).ElementKind(kind)) then MlirDoubles.LanesFormat else 0
+	MlirLanes(function, 0).IsPacked(MlirKinds(function).ElementKind(kind)) then MlirNumberFormats.LanesFormat else 0
 Item Text
 	Iterating.Item is "byte"
 	Laning.Item is "lane"
-	Iterated is MlirDoubles.LanesFormat then "lane" else "byte"
+	Iterated is MlirNumberFormats.LanesFormat then "lane" else "byte"
 IsCollected Boolean
 	Collecting.IsCollected
 	Laning.IsCollected
 	Singling.IsCollected
 	Doubling.IsCollected is false
-	MlirLayout(function).Pack(position) is in (9, MlirDoubles.Float32Format, MlirDoubles.LanesFormat)
+	MlirLayout(function).Pack(position) is in (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
 Itemizer Text
 	Collecting.Itemizer is "@strict_list_data"
 	Doubling.Itemizer is "@strict_list_items"
@@ -91,7 +91,8 @@ Width Text
 	if Flattened > 0
 		return "f32"
 	packed = MlirLayout(function).Pack(position)
-	IsCollected then ("i8", "f32", "i32")((9, MlirDoubles.Float32Format, MlirDoubles.LanesFormat).Index(packed)) else "f64"
+	formats = (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
+	IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
 Start(result Text, items Text) Texts
 	Collecting.Start("%r", "%i").Last is "    %i = func.call @strict_list_data(%r) : (f64) -> !llvm.ptr"
 	Doubling.Start("%t2r", "%i").Last is "    %i = func.call @strict_list_items(%t2r) : (f64) -> !llvm.ptr"

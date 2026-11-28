@@ -65,7 +65,7 @@ Store(register Text, pointer Text, at Number) Texts
 	MlirPlacing(MlirGuards.Shifted).Store("%d", "%p", 9).First.EndsWith("(%result, %at, %d, %results)" + Storing)
 	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + MlirFastLoop.Pointer
 	pack = MlirLayout(function).Pack(function.method.LoopBeginOf(at))
-	if pack is in (0, MlirDoubles.BFloat16Format, Number.SingleBits)
+	if pack is in (0, MlirNumberFormats.BFloat16Format, Number.SingleBits)
 		return List(Text) + ("    func.call @strict_device_stored(%result, %at, " + register + ", %results)" + Storing)
 	encoder = pack is 9 then "@strict_device_byte(" else "@strict_device_float8("
 	encoded = "    " + register + "b = func.call " + encoder + register + ") : (f32) -> i8"

@@ -59,7 +59,7 @@ Wrap(typeName Text) Text
 	Wrapping.Wrap("Shape") is ""
 	Wrapping.Wrap("Number") is ""
 	Wrapping.Wrap("Float32") is "Number"
-	(typeName + "s") is in MlirNarrowing.PackedNames then "Number" else function.TypeOf(typeName, true).Wrapped
+	(typeName + "s") is in MlirNumberFormats.PackedNames then "Number" else function.TypeOf(typeName, true).Wrapped
 Owner(type TypeEntry, name Text) TypeEntry
 	TypeEntry.ShortName(Wrapping.Owner(Angle, "Floor").Name) is "Number"
 	Wrapping.Owner(MlirFunction.Shape, "Floor").Name is MlirFunction.Shape.Name
@@ -96,4 +96,4 @@ Pack(position Number) Number
 	MlirLayout(MlirLanes.Collecting).Pack(2) is 33
 	kind = MlirKinds(function).VariableKind(position, "forResult")
 	isLanes = MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(kind))
-	isLanes then MlirDoubles.LanesFormat else MlirNarrowing.Format(kind)
+	isLanes then MlirNumberFormats.LanesFormat else MlirNumberFormats.Format(kind)

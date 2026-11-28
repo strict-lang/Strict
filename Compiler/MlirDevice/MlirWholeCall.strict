@@ -114,7 +114,7 @@ Usable(prefix Text, kind Text) Texts
 		return EmitCouple(prefix)
 	if kind is "d"
 		packed = "    " + prefix + "k = func.call @strict_list_packed(" + prefix + "v) : (f64) -> i64"
-		lanes = "    " + prefix + "l = arith.constant " + MlirDoubles.LanesFormat + " : i64"
+		lanes = "    " + prefix + "l = arith.constant " + MlirNumberFormats.LanesFormat + " : i64"
 		return (packed, lanes, "    " + prefix + "o = arith.cmpi eq, " + prefix + "k, " + prefix + "l : i64")
 	address = "    " + prefix + "i = llvm.ptrtoint " + prefix + "p : !llvm.ptr to i64"
 	present = (address, "    " + prefix + "o = arith.cmpi ne, " + prefix + "i, " + Temp("whz") + " : i64")

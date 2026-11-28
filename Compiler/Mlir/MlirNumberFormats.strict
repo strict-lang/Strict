@@ -1,0 +1,11 @@
+constant Float32Format = 32
+constant BFloat16Format = 17
+constant LanesFormat = 33
+constant PackedNames = ("Float32s", "BFloat16s", "Float8s", "Bytes")
+constant Formats = (Float32Format, BFloat16Format, 7, 9)
+Format(kind Text) Number
+	MlirNumberFormats.Format("List(Float32)") is 32
+	MlirNumberFormats.Format("Bytes") is 9
+	MlirNumberFormats.Format("List(Number)") is 0
+	plural = kind.StartsWith("List(") then kind.Substring(5, kind.Length - 6) + "s" else kind
+	plural is in PackedNames then Formats(PackedNames.Index(plural)) else 0

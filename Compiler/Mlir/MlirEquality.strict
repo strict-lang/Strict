@@ -1,6 +1,5 @@
 has function MlirFunction
 has position Number
-constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual)
 constant Built = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
 constant Same = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), Built, InstructionEntry.Binary(InstructionType.Equal, (1, 1)))))
 constant ListSignature = " : (f64, f64, (f64, f64) -> f64) -> f64"
@@ -35,7 +34,7 @@ Handles(entry InstructionEntry) Boolean
 		return true
 	kind = ComparedKind(entry, false)
 	isValue = kind is in Packed + "Error" or kind.StartsWith("List(") or MlirLayout(function).IsStruct(kind)
-	(isValue or kind.StartsWith("Error|")) and entry.kind is in Comparisons
+	(isValue or kind.StartsWith("Error|")) and entry.kind is in MlirShapes.Comparisons
 ComparedKind(entry InstructionEntry, isText Boolean) Text
 	MlirEquality(Same, 2).ComparedKind(Same.method.instructions(2), true) is "Text"
 	MlirEquality(Same, 2).ComparedKind(Same.method.instructions(2), false) is "Shape"
@@ -53,7 +52,7 @@ ComparedKind(entry InstructionEntry, isText Boolean) Text
 	isLeftError or isRightError then "Error|" + plain else plain
 Compare(entry InstructionEntry) Texts
 	MlirEquality(Same, 2).Compare(Same.method.instructions(2)).Length is 5
-	if entry.kind is not in (Comparisons + InstructionType.LessThan + InstructionType.GreaterThan)
+	if entry.kind is not in (MlirShapes.Comparisons + InstructionType.LessThan + InstructionType.GreaterThan)
 		return List(Text) + MlirStatements(function, position).Unsupport("Text operator " + entry.kind)
 	kinds = MlirKinds(function)
 	kind = ComparedKind(entry, kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2)))
