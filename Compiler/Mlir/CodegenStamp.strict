@@ -1,5 +1,5 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirFacts", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax")
 constant Range = 1000000007
 constant Output = CodegenStamp("Compiler/output")
@@ -14,7 +14,7 @@ Hashed Text slow
 	sum to Text
 Sources Texts slow
 	"./Compiler/MlirEquality.strict" is in CodegenStamp(".").Sources
-	"./Compiler/Mlir/MlirTraits.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirFacts/MlirTraits.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
 	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
 	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
