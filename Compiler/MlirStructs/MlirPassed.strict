@@ -1,11 +1,11 @@
 has function MlirFunction
 has position Number
-constant IndexLoop = (MlirLoops.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"))
+constant IndexLoop = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"))
 constant WrappedIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"), InstructionEntry.Binary(InstructionType.Modulo, (1, 2, 3)))
 constant DividedRead = (InstructionEntry(InstructionType.IndexCall, "numbers", (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"), InstructionEntry.Binary(InstructionType.Divide, (4, 2, 6)))
 constant DividedWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
 constant Wrapping = IndexLoop + WrappedIndex + DividedRead + DividedWritten
-constant Wrapped = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Wrapped", (MlirLists.Items, MlirGuards.Offset), "Strict/List(Number)", Wrapping), Float = "f32", Guarded = 2)
+constant Wrapped = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Wrapped", (MlirSteps.Items, MlirGuards.Offset), "Strict/List(Number)", Wrapping), Float = "f32", Guarded = 2)
 constant Wraps = MlirPassed(Wrapped, 5)
 constant Doubled = MlirPassed(MlirFunction(Wrapped, Float = "f64"), 2)
 constant DivisorChecks = ("    %qe = llvm.load %v_offset_e : !llvm.ptr -> i64", "    %qm = arith.cmpi eq, %b, %qe : i64", "    %qk = arith.constant 4294967296 : i64", "    %ql = arith.cmpi ult, %a, %qk : i64")

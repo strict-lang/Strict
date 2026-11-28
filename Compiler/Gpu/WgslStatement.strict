@@ -2,7 +2,7 @@ has function MlirFunction
 has at Number
 constant Twice = MlirDeviceStatements.Twice
 constant Doubled = MlirDeviceStatements.Doubled
-constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (GpuNumberSamples.ValueLoaded, MlirDeviceCalls.Making, InstructionEntry.Return(1)))
+constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (GpuNumberSamples.ValueLoaded, MlirSteps.DegreesMaking, InstructionEntry.Return(1)))
 constant Made = MlirFunction(MlirGpuCheck.Floored.types + MlirLayout.Degrees, MlirGpuCheck.Floored.type, Making)
 constant Absolute = MlirGpuCheck.Absolute
 constant Summed = MlirDeviceStatements.Summed
@@ -92,7 +92,7 @@ IndexAt(entry InstructionEntry, position Text, isRow Boolean) Texts
 Call(entry InstructionEntry) Texts
 	WgslStatement(Doubled, 4).Call(Doubled.method.instructions(4)) is ("r2 = s_Rows_Twice_1(n_int(0), r1);")
 	WgslStatement(MlirGpuCheck.Floored, 1).Call(MlirGpuCheck.Flooring) is ("r1 = n_floor(r0);")
-	WgslStatement(Made, 1).Call(MlirDeviceCalls.Making) is ("r1 = r0;")
+	WgslStatement(Made, 1).Call(MlirSteps.DegreesMaking) is ("r1 = r0;")
 	register = MlirDeviceCalls(function, at, function).Register(entry)
 	if IsNative(entry)
 		return List(Text) + Native(entry, "r" + register)
@@ -103,7 +103,7 @@ Call(entry InstructionEntry) Texts
 	instance = register < 0 then "n_int(0)" else "r" + register
 	List(Text) + ("r" + entry.payload(0) + " = " + called.Name + "(" + instance + called.Arguments(entry) + ");")
 IsNative(entry InstructionEntry) Boolean
-	WgslStatement(Made, 1).IsNative(MlirDeviceCalls.Making)
+	WgslStatement(Made, 1).IsNative(MlirSteps.DegreesMaking)
 	WgslStatement(Doubled, 4).IsNative(MlirDeviceCalls.Rounding)
 	WgslStatement(Doubled, 4).IsNative(MlirDeviceCalls.Sining)
 	WgslStatement(MlirDeviceCalls.Turned.function, 1).IsNative(MlirDeviceCalls.Turning) is false

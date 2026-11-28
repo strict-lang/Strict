@@ -97,7 +97,7 @@ Flatten(callee MlirFunction, depth Number) List(MlirFunction)
 	found
 IsNative(callee MlirFunction, entry InstructionEntry, at Number) Boolean
 	Body.IsNative(Body.function, MlirWholeKernel.Blurring(8), 8) is false
-	helper = MlirCalls(callee, at).NativeHelper(entry, PayloadDecoder(entry))
+	helper = MlirHelpers(callee, at).NativeHelper(entry, PayloadDecoder(entry))
 	PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
 Privatize(lines Texts) Texts
 	Body.Privatize(List(Text) + "    %r0 = llvm.alloca %one x i64 : (i64) -> !llvm.ptr").Length is 2

@@ -3,7 +3,7 @@ has position Number
 constant Lines = ("has scale Number with value.Bits is 32", "Scaled(count Number) Numbers", "\tfor count", "\t\tindex * scale")
 constant Scaling = TypeCodegen("Strict/Scaling", Lines, ValueCodegen.NoTypes, List(Text)).Entry
 constant Scaled = WgslShader(MlirFunction(List(TypeEntry) + Scaling, Scaling, Scaling.methods.First), 2)
-constant Doubling = WgslShader(MlirParallel.Doubling.function, 2)
+constant Doubling = WgslShader(MlirSteps.Doubling, 2)
 constant Halving = TypeCodegen("Strict/Halving", ("has numbers Numbers", "Halved BFloat16s", "\tfor numbers", "\t\tvalue / 2"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Halved = WgslShader(MlirFunction(List(TypeEntry) + Halving, Halving, Halving.methods.First), 2)
 constant Marker = "// web shaders"

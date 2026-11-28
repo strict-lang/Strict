@@ -1,6 +1,6 @@
 has function MlirFunction
 has at Number
-constant Doubled = MlirParallel.Doubling.function
+constant Doubled = MlirSteps.Doubling
 constant Twice = MlirDevice.Twice.function
 constant Singled = MlirFunction(Twice, Float = "f32")
 constant Checked = MlirGpu.Checking.function

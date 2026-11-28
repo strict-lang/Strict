@@ -9,7 +9,7 @@ constant Testing = MlirChecks(MlirFunction(List(TypeEntry), MlirFunction.Shape, 
 constant CheckedReturn = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1), InstructionEntry.Return(1))
 constant FirstRead = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0))) + CheckedReturn
 constant FlatRead = MlirChecks(MlirFunction((MlirFlats.Tripling, MlirFlats.Summing), MlirFlats.Tripling, MethodEntry("First", List(MemberEntry), "Strict/Number", FirstRead)), 2)
-constant Calls = TypeEntry("Strict/Calls", List(MemberEntry), (MlirParallel.Twice, Guarded))
+constant Calls = TypeEntry("Strict/Calls", List(MemberEntry), (MlirSteps.Twice, Guarded))
 constant TwiceCall = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Calls", "Twice", "Strict/Number", "number"), List(Number) + 0, -1))
 constant Doubling = MlirChecks(MlirFunction(List(TypeEntry) + Calls, Calls, MethodEntry("Run", List(MemberEntry), "Strict/Number", TwiceCall + CheckedReturn)), 2)
 constant GuardedCall = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Calls", "Guarded", "Strict/Number"), List(Number), -1))
@@ -24,6 +24,9 @@ constant WidthLoop = (InstructionEntry.Named(InstructionType.LoadVariableToRegis
 constant CountLoaded = MlirChecks(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", WidthLoop)), 1)
 constant WidthRange = (WidthLoop(0), InstructionEntry.LoopBegin(0, 7), WidthLoop(2))
 constant StartLoaded = MlirChecks(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", WidthRange)), 1)
+constant FirstNumbering = MlirFunction(List(TypeEntry), MlirFunction.Shape, MlirFlats.FirstNumber)
+constant DoublingFailures = MlirFailures(Doubling.function, Doubling.position)
+constant KnowingFailures = MlirFailures(Knowing.function, Knowing.position)
 Emitted Texts
 	FlatRead.Emitted is ("    cf.br ^bb3")
 	Returning.Emitted.Index("    cf.cond_br %t1k, ^bb1e, ^bb2") is 2
@@ -33,11 +36,14 @@ Emitted Texts
 	Knowing.Emitted is ("    cf.br ^bb5")
 	if function.FastLoop >= 0
 		return List(Text)
-	if IsSafeRead or IsInfallible
+	if MlirFailures(function, position).IsSafeRead or MlirFailures(function, position).IsInfallible
 		return List(Text) + ("    cf.br ^bb" + (position + 1))
 	entry = function.method.instructions(position)
 	function.IsDeferred then Defer(entry) else Check(entry, entry.payload(0), "^bb" + (position + 1))
 Check(entry InstructionEntry, register Number, continuation Text) Texts
+	MlirFailures(Doubling.function, Doubling.position).IsNativeFailing(Measuring.function, 1) is false
+	DoublingFailures.IsCalleeInfallible(MlirFunction(Doubling.function.types, Calls, Guarded), 0) is false
+	KnowingFailures.IsInside(InstructionEntry(InstructionType.IndexCall, "other", (2, 1, -1))) is false
 	Text.Combine(Returning.Check(Guarded.instructions(1), 0, "^bb2")).IndexOf("@strict_trace_checked(%t1v,") > 0
 	suffix = entry.kind is InstructionType.LoopBegin then "u" else ""
 	checked = "%t" + position + suffix
@@ -60,6 +66,8 @@ Counted Texts
 	isRange = entry.payload(1) is 1
 	Bound(entry, isRange then entry.payload(0) else -1, isRange then entry.payload(2) else entry.payload(0))
 Bound(entry InstructionEntry, starting Number, ending Number) Texts
+	MlirFailures(Doubling.function, Doubling.position).IsNativeFailing(Guarding.function, 1)
+	MlirFailures(Doubling.function, Doubling.position).IsCalleeInfallible(Measuring.function, 0)
 	StartLoaded.Bound(WidthRange(1), 0, 0)(5) is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
 	StartLoaded.Bound(WidthRange(1), 7, 0).First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
 	isEnding = CanFail(ending)
@@ -75,8 +83,10 @@ CanFail(register Number) Boolean
 	CountLoaded.CanFail(-1) is false
 	Measuring.CanFail(1) is false
 	writer = MlirKinds(function).Writer(position, register)
-	register >= 0 and writer >= 0 and IsUnfailing(function, writer) is false
+	register >= 0 and writer >= 0 and MlirFailures(function, position).IsUnfailing(function, writer) is false
 Select(starting Number, ending Number) Texts
+	MlirFailures(Doubling.function, Doubling.position).IsUnfailing(Guarding.function, 1) is false
+	MlirFailures(Doubling.function, Doubling.position).IsCalleeInfallible(FlatRead.function, 0)
 	StartLoaded.Select(0, 2)(3) is "    %t1sf = arith.select %t1sk, %t1sv, %t1fe : f64"
 	StartLoaded.Select(0, 2).Last is "    llvm.store %t1sf, %r2 : f64, !llvm.ptr"
 	checked = "%t" + position
@@ -85,98 +95,24 @@ Select(starting Number, ending Number) Texts
 	end = function.Load(checked + "fe", "%r" + ending)
 	select = "    " + checked + "sf = arith.select " + checked + "sk, " + checked + "sv, " + checked + "fe : f64"
 	(start, test, end, select, function.Store(checked + "sf", "%r" + ending))
-IsSafeRead Boolean
-	FlatRead.IsSafeRead
-	Returning.IsSafeRead is false
-	Knowing.IsSafeRead
-	previous = function.method.instructions(position - 1)
-	register = function.method.instructions(position).payload(0)
-	isRead = previous.kind is InstructionType.IndexCall and previous.payload(0) is register
-	isRead then MlirInstruction(function, position - 1).IsFlatRead(previous) or IsInside(previous) else false
-IsInside(read InstructionEntry) Boolean
-	Knowing.IsInside(KnownRead(3))
-	Knowing.IsInside(InstructionEntry(InstructionType.IndexCall, "other", (2, 1, -1))) is false
-	index = MlirKinds(function).Writer(position - 1, read.payload(1))
-	loaded = index >= 0 then function.method.instructions(index) else read
-	number = loaded.kind is InstructionType.LoadConstantToRegister then PayloadDecoder(loaded).Value(1).number else -1
-	number >= 0 and number is number.Floor and number < KnownLength(read.texts(0), position - 1)
-KnownLength(name Text, at Number) Number
-	Knowing.KnownLength("counted", 3) is 16
-	Knowing.KnownLength("other", 3) is 0
-	mutable stores = 0
-	for function.method.instructions
-		if value.kind is in MlirLayout.Writers and name is in value.texts
-			stores = stores + 1
-	stored = stores is 1 then MlirKinds(function).Store(at, name) else -1
-	entry = stored >= 0 then function.method.instructions(stored) else function.method.instructions(at)
-	isStore = entry.kind is InstructionType.StoreRegisterToVariable
-	call = isStore then MlirKinds(function).Writer(stored, entry.payload(0)) else -1
-	length = call >= 0 then MlirValidated(function, call).Seek(function.method.instructions(call)) else 0
-	length > 0 and IsFailing(function, call, 0) is false then length else 0
 Left(entry InstructionEntry, traced Text) Texts
+	DoublingFailures.IsCalleeInfallible(MlirFunction(Doubling.function.types, Calls, MlirSteps.Twice), 0)
 	Returning.Left(Returning.function.method.instructions(1), "%t1tr") is ("    return %t1tr : f64")
 	if entry.texts.Length is 0
 		return MlirChanged(function, position).Keep(true) + MlirLines(function).End + ("    return " + traced + " : f64")
 	target = MlirStatements(function, position).JumpEnd(PayloadDecoder(entry).SevenBit(1))
 	(function.Store(traced, "%v_" + entry.texts(0)), "    cf.br ^bb" + target)
-IsInfallible Boolean
-	Doubling.IsInfallible
-	Guarding.IsInfallible is false
-	Returning.IsInfallible is false
-	Measuring.IsInfallible
-	MlirInstruction(function, position).IsCallCheck and IsFailing(function, position - 1, 0) is false
-IsCalleeInfallible(callee MlirFunction, depth Number) Boolean
-	Doubling.IsCalleeInfallible(MlirFunction(Doubling.function.types, Calls, MlirParallel.Twice), 0)
-	Doubling.IsCalleeInfallible(MlirFunction(Doubling.function.types, Calls, Guarded), 0) is false
-	Doubling.IsCalleeInfallible(Measuring.function, 0)
-	Doubling.IsCalleeInfallible(FlatRead.function, 0)
-	Doubling.IsCalleeInfallible(MlirFunction(List(TypeEntry), MlirFunction.Shape, MlirFlats.FirstNumber), 0) is false
-	returned = callee.method.declaredType
-	if returned.EndsWith("Error") or returned.EndsWith("ErrorWithValue") or callee.IsForeign
-		return false
-	for callee.method.instructions
-		if IsFailing(callee, index, depth)
-			return false
-	true
-IsFailing(callee MlirFunction, at Number, depth Number) Boolean
-	Doubling.IsFailing(Guarding.function, 2, 0)
-	Doubling.IsFailing(Doubling.function, 1, 0) is false
-	Doubling.IsFailing(Knowing.function, 3, 0) is false
-	entry = callee.method.instructions(at)
-	if entry.kind is InstructionType.CheckError
-		isChecked = MlirInstruction(callee, at).IsCallCheck or MlirChecks(callee, at).IsSafeRead
-		return isChecked is false or IsFailing(callee, at - 1, depth)
-	if entry.kind is InstructionType.IndexCall
-		return MlirChecks(callee, at + 1).IsSafeRead is false
-	if entry.kind is not InstructionType.Invoke
-		return false
-	nested = MlirCallees(callee.types).Call(callee, at)
-	if nested.Length is 0
-		return IsNativeFailing(callee, at)
-	depth >= 3 or IsCalleeInfallible(nested.First, depth + 1) is false
-IsNativeFailing(callee MlirFunction, at Number) Boolean
-	Doubling.IsNativeFailing(Measuring.function, 1) is false
-	Doubling.IsNativeFailing(Guarding.function, 1)
-	PayloadDecoder(callee.method.instructions(at)).Text(1) is not "Strict/Number" and IsUnfailing(callee, at) is false
-IsUnfailing(callee MlirFunction, at Number) Boolean
-	Doubling.IsUnfailing(Measuring.function, 1)
-	Doubling.IsUnfailing(Measuring.function, 0)
-	Doubling.IsUnfailing(Guarding.function, 1) is false
-	entry = callee.method.instructions(at)
-	if entry.kind is InstructionType.LoadConstantToRegister
-		return true
-	if entry.kind is not InstructionType.Invoke
-		return false
-	MlirCalls(callee, at).NativeHelper(entry, PayloadDecoder(entry)) is in ("strict_text_length", "strict_list_length")
 EmitReturn(target MlirFunction, register Number) Texts
+	MlirFailures(Doubling.function, Doubling.position).IsFailing(Doubling.function, 1, 0) is false
 	Text.Combine(MlirCalls(Doubling.function, 1).Emitted).IndexOf("@strict_trace(") < 0
 	Text.Combine(MlirCalls(Guarding.function, 1).Emitted).IndexOf("@strict_trace(") > 0
 	result = "%t" + position + "r"
-	if IsCalleeInfallible(target, 0)
+	if MlirFailures(function, position).IsCalleeInfallible(target, 0)
 		return List(Text) + function.Store(result, "%r" + register)
 	traced = "%t" + position + "tr"
 	MlirMemory(function, position).Trace(result, traced, "strict_trace") + function.Store(traced, "%r" + register)
 Defer(entry InstructionEntry) Texts
+	MlirFailures(Doubling.function, Doubling.position).IsFailing(Knowing.function, 3, 0) is false
 	Deferring.Defer(Deferring.function.method.instructions(5)).Last is "    cf.br ^bb6"
 	Deferring.Defer(Deferring.function.method.instructions(5))(1).IndexOf("@strict_deferred_number(%t5v, %failed)") > 0
 	register = "%r" + entry.payload(0)

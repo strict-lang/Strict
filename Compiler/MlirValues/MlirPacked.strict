@@ -12,7 +12,7 @@ Branch Texts
 	Summing.Branch is ("    cf.cond_br %f1ok1, ^floop1packed, ^loop1generic")
 	Doubling.Branch.Last is "    cf.cond_br %f2fast, ^floop2packed, ^loop2generic"
 	kind = Packable.Length > 0 then "packed, ^loop" else "fast, ^loop"
-	flag = "%f" + position + "ok" + MlirKernel(function, position).Sources.Length
+	flag = "%f" + position + "ok" + MlirKernelShape(function, position).Sources.Length
 	targets = ", ^floop" + position + kind + position + "generic"
 	isParallel = MlirParallel(function, position).IsParallel
 	chosen = isParallel then "%f" + position + "fast" else flag
@@ -30,7 +30,7 @@ Packable Texts
 	loops = MlirLoops(function, position)
 	collection = MlirInstruction(loops.function, loops.position).Collection
 	mutable names = collection is "List(Number)" then List(Text) + MlirFastLoop.Iterated else List(Text)
-	for MlirKernel(function, position).Sources
+	for MlirKernelShape(function, position).Sources
 		if MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, value)) is "List(Number)"
 			names = names + value
 	names.Length > 3 then List(Text) else names

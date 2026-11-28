@@ -3,33 +3,19 @@ has position Number
 constant Shape = "(!llvm.ptr, i64, i64) -> f64"
 constant Signature = "(%context: !llvm.ptr, %from: i64, %to: i64) -> f64 {"
 constant Slot = " : (!llvm.ptr) -> !llvm.ptr, f64"
-constant NumberParameter = List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false)
-constant TwiceInstructions = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Multiply, (0, 1, 2)), InstructionEntry.Return(2))
-constant Twice = MethodEntry("Twice", NumberParameter, "Strict/Number", TwiceInstructions)
-constant ValueLoop = (MlirLoops.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"))
-constant WrittenLoopEnd = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 4))
-constant TwiceCall = InstructionEntry.Invoke(2, ("Strict/Rows", "Twice", "Strict/Number", "number"), List(Number) + 1, -1)
-constant Doubled = MethodEntry("Doubled", List(MemberEntry) + MlirLists.Items, "Strict/List(Number)", ValueLoop + TwiceCall + WrittenLoopEnd)
 constant RandomCall = InstructionEntry.Invoke(2, ("Strict/Number", "Random", "Strict/Number"), List(Number), 1)
-constant NowCall = InstructionEntry.Invoke(2, ("Strict/Time", "Now", "Strict/Number"), List(Number), -1)
-constant Timed = MethodEntry("Timed", List(MemberEntry) + MlirLists.Items, "Strict/List(Number)", ValueLoop + NowCall + WrittenLoopEnd)
-constant PositiveCheck = (InstructionEntry.LoadNumber(2, 0), InstructionEntry.Binary(InstructionType.GreaterThan, (1, 2)), InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0))
-constant PositiveWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.LoopEnd, 7))
-constant Filtered = MethodEntry("Filtered", List(MemberEntry) + MlirLists.Items, "Strict/List(Number)", ValueLoop + PositiveCheck + PositiveWritten)
-constant Rows = TypeEntry("Strict/Rows", List(MemberEntry), (Twice, Doubled, Timed, Filtered))
-constant Trailing = MlirParallel(MlirFunction(List(TypeEntry) + Rows, Rows, GpuLayerSamples.Trailing), 2)
-constant Byted = MethodEntry("Byted", Doubled.parameters, "Strict/Bytes", (List(InstructionEntry) + MlirPlacing.Bytings.method.instructions(0)) + Doubled.instructions.Slice(1, 5))
-constant Byting = MlirParallel(MlirFunction(List(TypeEntry) + Rows, Rows, Byted), 2)
-constant Doubling = MlirParallel(MlirFunction(List(TypeEntry) + Rows, Rows, Doubled), 2)
-constant Timing = MlirParallel(MlirFunction(List(TypeEntry) + Rows, Rows, Timed), 2)
-constant Randomizing = MlirParallel(MlirFunction(Timing.function, method = MethodEntry(Timed, instructions = ValueLoop + RandomCall + WrittenLoopEnd)), 2)
-constant Effects = MlirPurity.Caching.function.method.instructions + InstructionEntry.Print("value") + InstructionEntry.Invoke(3, ("Strict/Runtime/Hosted", "Result", "Strict/Number"), List(Number), -1)
+constant Trailing = MlirParallel(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, GpuLayerSamples.Trailing), 2)
+constant Byted = MethodEntry("Byted", MlirSteps.Doubled.parameters, "Strict/Bytes", (List(InstructionEntry) + MlirPlacing.Bytings.method.instructions(0)) + MlirSteps.Doubled.instructions.Slice(1, 5))
+constant Byting = MlirParallel(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, Byted), 2)
+constant Doubling = MlirParallel(MlirSteps.Doubling, 2)
+constant Timing = MlirParallel(MlirSteps.Timing, 2)
+constant Randomizing = MlirParallel(MlirFunction(Timing.function, method = MethodEntry(MlirSteps.Timed, instructions = MlirSteps.ValueLoop + RandomCall + MlirSteps.WrittenLoopEnd)), 2)
 constant Held = MlirParallel(MlirFunction(Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 2))), 2)
-constant Compiling = MlirParallel(MlirFunction(Held.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + Rows), 2)
-constant Logging = MlirParallel(MlirFunction(List(TypeEntry) + Rows + MlirPurity.Hosting, Rows, MethodEntry(Timed, instructions = Timed.instructions.Slice(0, 4) + Effects + Timed.instructions.Slice(5, 2))), 2)
+constant Compiling = MlirParallel(MlirFunction(Held.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + MlirSteps.Rows), 2)
+constant Logging = MlirParallel(MlirFunction(List(TypeEntry) + MlirSteps.Rows + MlirPurity.Hosting, MlirSteps.Rows, MlirSteps.Logged), 2)
 IsParallel Boolean
 	Doubling.IsParallel and Logging.IsParallel and Randomizing.IsParallel and Timing.IsParallel is false
-	MlirParallel(MlirFunction(List(TypeEntry) + Rows, Rows, Filtered), 2).IsParallel
+	MlirParallel(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Filtered), 2).IsParallel
 	MlirParallel(MlirKernel.Doubling.function, 2).IsParallel
 	MlirParallel(MlirFunction(Logging.function, method = MlirPurity.Written), 2).IsParallel is false
 	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
@@ -75,7 +61,7 @@ Enough Texts
 	Text.Combine(Held.Forked).IndexOf("forkable") > 0 and Text.Combine(Doubling.Forked).IndexOf("forkable") < 0
 	Text.Combine(Compiling.Forked).IndexOf("forkable") < 0
 	compared = "    " + Temp("pwc") + " = arith.cmpi sge, " + Temp("pn") + ", " + Temp("pt") + " : i64"
-	isGpu = MlirCost(function, position).IsCompiler then false else MlirPurity(function, position).IsReachingGpu
+	isGpu = MlirCost(function, position).IsCompiler then false else MlirCost(function, position).IsReachingGpu
 	flag = Temp(isGpu then "pwr" else "pww")
 	body = "    " + Temp("pwf") + " = func.constant @" + Symbol + " : " + Shape
 	called = "(" + Temp("pwf") + ", " + Temp("pn") + ") : (" + Shape + ", i64) -> i1"

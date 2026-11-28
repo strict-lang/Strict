@@ -59,7 +59,7 @@ Unfail(temp Text, converting Texts) Texts
 	Listing.Unfail("%t0c", Repacking) is Repacking
 	Projected.Repacked is Unfailing
 	MlirPacking(MlirFunction(Projected.function, FastLoop = 0), 0).Repacked.Length is 3
-	if function.FastLoop >= 0 or MlirChecks(function, position).IsFailing(function, position, 0) is false
+	if function.FastLoop >= 0 or MlirFailures(function, position).IsFailing(function, position, 0) is false
 		return converting
 	kept = "^bb" + position + "ck"
 	converted = "^bb" + position + "cl"

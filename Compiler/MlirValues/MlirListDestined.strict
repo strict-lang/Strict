@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
 constant Items = MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false)
-constant ItemsLooped = (MlirLoops.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "items"), InstructionEntry.LoopBegin(0, -1))
+constant ItemsLooped = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "items"), InstructionEntry.LoopBegin(0, -1))
 constant CopiesReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "forResult"), InstructionEntry.Return(2))
 constant ResultsReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "forResult"), InstructionEntry.Return(3))
 constant Copying = MethodEntry("Copied", List(MemberEntry) + Items, "Strict/List(Number)", ItemsLooped + MlirPlacing.ValuesWritten + CopiesReturned)

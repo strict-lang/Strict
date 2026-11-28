@@ -3,7 +3,7 @@ has position Number
 constant Summing = MlirNarrowing(MlirKernel.Summing.function, 1)
 constant Compiling = MlirNarrowing(MlirFunction(Summing.function, types = List(TypeEntry) + MlirParallel.Compiling.function.types.First + Summing.function.types), 1)
 constant FewSummed = (List(InstructionEntry) + InstructionEntry.LoadNumber(0, 8)) + MlirKernel.Summed.Slice(1, 7)
-constant Few = MlirNarrowing(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + MlirLists.Items, "Strict/Number", FewSummed)), 1)
+constant Few = MlirNarrowing(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + MlirSteps.Items, "Strict/Number", FewSummed)), 1)
 constant FloatNumbers = MemberEntry("numbers", "Strict/List(Float32)", List(InstructionEntry), false)
 constant Floats = MlirNarrowing(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + FloatNumbers, "Strict/Number", MlirKernel.Summed)), 1)
 constant Powered = (MlirKernel.Summed.Slice(0, 5) + InstructionEntry.Binary(InstructionType.Power, (3, 2, 4))) + MlirKernel.Summed.Slice(6, 2)
@@ -52,7 +52,8 @@ Wide Texts
 	MlirNarrowing(MlirKernel.Doubling.function, 2).Wide is ("result", "numbers")
 	Texting.Wide.Length is 0
 	Singling.Wide is ("numbers")
-	all = ((IsResulted then List(Text) + "result" else List(Text)) + Iterated) + MlirKernel(function, position).Sources
+	resulted = IsResulted then List(Text) + "result" else List(Text)
+	all = (resulted + Iterated) + MlirKernelShape(function, position).Sources
 	for all
 		if all.Index(value) is index and (value is "result" or IsWide(value))
 			value
@@ -88,7 +89,7 @@ IsCandidate Boolean
 	Summing.IsCandidate and Compiling.IsCandidate is false
 	if MlirCost(function, position).IsCompiler or TypeEntry.IsBaseName(TypeEntry.ShortName(function.type.Name))
 		return false
-	if MlirKernel(function, position).IsSimple is false
+	if MlirKernelShape(function, position).IsSimple is false
 		return false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is not in MlirSingle.Allowed
@@ -99,7 +100,7 @@ HasNumbers Boolean
 	Summing.HasNumbers
 	Texting.HasNumbers is false
 	kinds = MlirKinds(function)
-	for Iterated + MlirKernel(function, position).Sources
+	for Iterated + MlirKernelShape(function, position).Sources
 		kind = MlirLayout(function).Represent(kinds.VariableKind(position, value))
 		if kind is "List(Number)" or MlirNumberFormats.Format(kind) > 0
 			return true

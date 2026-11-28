@@ -3,7 +3,7 @@ has edges List(Numbers)
 mutable memory EmissionMemory = EmissionMemory.Empty
 mutable marked List(MlirFunction) = List(MlirFunction)
 constant Range = 4503599627370496
-constant Rows = (MlirParallel.Doubling.function, MlirFunction(MlirParallel.Doubling.function.types, MlirParallel.Rows, MlirParallel.Twice), MlirParallel.Timing.function)
+constant Rows = (MlirSteps.Doubling, MlirFunction(MlirSteps.Doubling.types, MlirSteps.Rows, MlirSteps.Twice), MlirSteps.Timing)
 constant Rowed = MlirSafety(Rows, MlirRecursion(Rows, 1).Edges)
 constant Chain = MlirSafety(List(MlirFunction), ((1), List(Number)))
 constant Tensored = MlirSafety(List(MlirFunction) + MlirTensors.Attending.function, List(Numbers) + List(Number))

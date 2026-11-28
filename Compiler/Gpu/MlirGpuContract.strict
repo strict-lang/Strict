@@ -6,12 +6,12 @@ constant Contracted = TypeEntry(GpuChoiceSamples.Weighted, members = GpuChoiceSa
 constant Weights = GpuChoiceSamples.Weighting
 constant Weighing = MlirGpuContract(MlirFunction(Weights.types, Contracted, Weights.method), 2)
 constant Free = MlirGpuContract(Weights, 2)
-constant Doubling = MlirGpuContract(MlirParallel.Doubling.function, 2)
-constant Timing = MlirGpuContract(MlirFunction(MlirParallel.Timing.function.types, Contracted, MlirParallel.Timed), 2)
+constant Doubling = MlirGpuContract(MlirSteps.Doubling, 2)
+constant Timing = MlirGpuContract(MlirFunction(MlirSteps.Timing.types, Contracted, MlirSteps.Timed), 2)
 constant Narrowed = MlirNarrowing.Texting.function
 constant Texts = MlirGpuContract(MlirFunction(Narrowed.types, Contracted, Narrowed.method), 2)
 constant Few = MlirGpuContract(MlirFunction(MlirNarrowing.Few.function.types, Contracted, MlirNarrowing.Few.function.method), 1)
-constant Doubled = MlirParallel.Doubling.function
+constant Doubled = MlirSteps.Doubling
 constant Running = MlirGpuContract(MlirFunction(Doubled.types, Contracted, Doubled.method), 2)
 constant Colored = MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false, 32)
 constant Coloring = MlirLanes.Collecting

@@ -11,8 +11,8 @@ constant Building = MlirInstances(Boxer, 3)
 constant Weight = Boxed.members.Last
 constant Reading = Boxing.instructions(5)
 constant WrapCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size"), MlirStructs.Calling)
-constant Wrapping = MethodEntry("Wrapped", List(MemberEntry) + MlirStructs.Sizing, "Strict/Outer", WrapCall + (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Return(2)))
-constant Wrapper = MlirEmbedded(MlirFunction(List(TypeEntry) + MlirStructs.Maker + MlirInstances.Outer, MlirInstances.Outer, Wrapping))
+constant Wrapping = MethodEntry("Wrapped", List(MemberEntry) + MlirSteps.Sizing, "Strict/Outer", WrapCall + (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Return(2)))
+constant Wrapper = MlirEmbedded(MlirFunction(List(TypeEntry) + MlirSteps.Maker + MlirInstances.Outer, MlirInstances.Outer, Wrapping))
 constant Stacking = MlirStructs(Wrapper.function, 1)
 constant Initializing = MlirLayout(MlirFunction(Boxer.types, Boxed, MethodEntry("from", List(MemberEntry), "Strict/Boxed", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "weight")))))
 IsNumbers(typeName Text) Boolean

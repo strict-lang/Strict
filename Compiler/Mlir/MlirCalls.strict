@@ -78,7 +78,7 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 	if MlirTails(function, position).IsTail
 		return MlirTails(function, position).Jump(entry, type)
 	count = PayloadDecoder(entry).ArgumentCount
-	helper = NativeHelper(entry, decoder)
+	helper = MlirHelpers(function, position).NativeHelper(entry, decoder)
 	if helper is not ""
 		return MlirDestined(function, position).Aim(entry, MlirNatives(function, position).Emit(entry, type, helper))
 	compiled = MlirDestined(function, position).Aim(entry, Compile(entry, decoder, type, count))
@@ -112,11 +112,6 @@ Defaults(callee MethodEntry, count Number) Texts
 		literal = MlirStatements(function, position).Literal(initial, scratch, "p" + value, named)
 		lines = lines + literal + function.Load(Temp("a" + value), scratch)
 	lines
-NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
-	MlirCalls(Shapes, 2).NativeHelper(Area, PayloadDecoder(Area)) is ""
-	MlirCalls(Unvalidated, 2).NativeHelper(Validating, PayloadDecoder(Validating)) is ""
-	helper = MlirHelpers(function, position).Candidate(entry, decoder)
-	helper is "strict_validated" and MlirValidated(function, position).IsKnown is false then "" else helper
 Loads(entry InstructionEntry, type TypeEntry) Texts
 	MlirCalls(Shapes, 2).Loads(Area, AreaShape).Length is 1
 	instance = PayloadDecoder(entry).Instance

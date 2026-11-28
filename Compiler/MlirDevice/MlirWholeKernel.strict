@@ -34,7 +34,7 @@ constant Checked = MlirWholeKernel(MlirFunction(Kernel.function, method = Method
 IsKernel Boolean
 	Kernel.IsKernel
 	Measure.IsKernel
-	MlirWholeKernel(MlirParallel.Doubling.function, 2).IsKernel is false
+	MlirWholeKernel(MlirSteps.Doubling, 2).IsKernel is false
 	MlirWholeKernel(Kernel.function, 0).IsKernel is false
 	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
 	if isBegin is false or Call < 0 or MlirLayout(function).Pack(position) is not MlirNumberFormats.LanesFormat
@@ -44,7 +44,7 @@ IsKernel Boolean
 	isWhole and IsPlain and IsSourced and MlirParallel(function, position).IsParallel
 Call Number
 	Kernel.Call is 8
-	MlirWholeKernel(MlirParallel.Doubling.function, 2).Call is 4
+	MlirWholeKernel(MlirSteps.Doubling, 2).Call is 4
 	MlirWholeKernel(MlirWholeChild.Brightening.function, 2).Call is -2
 	mutable found = -1
 	for Range(position + 1, function.method.LoopEndOf(position))
@@ -59,7 +59,7 @@ Callee MlirFunction
 	MlirWholeFunction(function).Callee(function.method.instructions(Call))
 IsPlain Boolean
 	Kernel.IsPlain
-	MlirWholeKernel(MlirParallel.Doubling.function, 2).IsPlain is false
+	MlirWholeKernel(MlirSteps.Doubling, 2).IsPlain is false
 	invoke = function.method.instructions(Call)
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
@@ -71,7 +71,7 @@ IsPlain Boolean
 	true
 IsSourced Boolean
 	Kernel.IsSourced
-	MlirWholeKernel(MlirParallel.Doubling.function, 2).IsSourced is false
+	MlirWholeKernel(MlirSteps.Doubling, 2).IsSourced is false
 	kinds = MlirWholeFunction(Callee).Kinds
 	for Reads
 		name = MlirWholeFlat(function).Source(value, Call)
@@ -83,7 +83,7 @@ IsSourced Boolean
 	true
 Reads Numbers
 	Kernel.Reads is (3, 4)
-	MlirWholeKernel(MlirParallel.Doubling.function, 2).Free is List(Text) + "value"
+	MlirWholeKernel(MlirSteps.Doubling, 2).Free is List(Text) + "value"
 	invoke = function.method.instructions(Call)
 	for LoadReuse(function.method.instructions).InvokeReads(invoke)
 		invoke.payload(value)

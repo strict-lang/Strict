@@ -5,12 +5,12 @@ constant PixelLength = (InstructionEntry.Named(InstructionType.LoadVariableToReg
 constant ResultWrite = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
 constant Lengths = PixelsLoop + PixelLength + InstructionEntry.Invoke(3, ("Strict/Rows", "Twice", "Strict/Number", "number"), List(Number) + 2, -1) + ResultWrite
 constant Brightened = MethodEntry("Brightened", List(MemberEntry) + MemberEntry("pixels", "Strict/List(Byte)", List(InstructionEntry), false), "Strict/Bytes", Lengths)
-constant Brightening = MlirWholeChild(MlirFunction(List(TypeEntry) + MlirFunction.Shape + MlirLayout.Byting + MlirParallel.Rows, MlirParallel.Rows, Brightened), 2)
+constant Brightening = MlirWholeChild(MlirFunction(List(TypeEntry) + MlirFunction.Shape + MlirLayout.Byting + MlirSteps.Rows, MlirSteps.Rows, Brightened), 2)
 constant PixelsLength = (MlirPlacing.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.Invoke(1, ("Strict/List", "Length", "Strict/Number"), List(Number), 0))
 constant IndexLoop = (InstructionEntry.LoopBegin(1, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"), InstructionEntry(InstructionType.IndexCall, "pixels", (3, 2)))
 constant PixelChecked = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3))
 constant Reads = PixelsLength + IndexLoop + PixelChecked + ResultWrite
-constant Reading = MlirWholeChild(MlirFunction(Brightening.function.types, MlirParallel.Rows, MethodEntry("Copied", Brightened.parameters, "Strict/Bytes", Reads)), 3)
+constant Reading = MlirWholeChild(MlirFunction(Brightening.function.types, MlirSteps.Rows, MethodEntry("Copied", Brightened.parameters, "Strict/Bytes", Reads)), 3)
 constant Types = MlirWholeTypes(Brightening.function)
 constant Pointer = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 constant Items = "    %witems = func.call @strict_list_bytes(%wil) : (f64) -> !llvm.ptr"
@@ -23,7 +23,7 @@ constant Exit = ("  ^wexit:") + Rerun + ("    %wz = arith.constant 0.0 : f64", "
 constant Element = ("    %wvp = llvm.getelementptr %witems[%wk]" + Pointer, "    %wvb = llvm.load %wvp : !llvm.ptr -> i8", "    %wv = arith.extui %wvb : i8 to i64")
 IsWhole Boolean
 	Brightening.IsWhole
-	MlirWholeChild(MlirParallel.Doubling.function, 2).IsWhole is false
+	MlirWholeChild(MlirSteps.Doubling, 2).IsWhole is false
 	isKernel = MlirWholeKernel(function, position).IsKernel
 	if isKernel or MlirParallel(function, position).IsParallel is false or MlirLayout(function).Pack(position) is not 9
 		return isKernel
@@ -52,7 +52,7 @@ Symbol Text
 Lines Texts
 	Brightening.Lines.First is "  func.func private @Rows_Brightened_1_loop2_whole" + MlirParallel.Signature
 	Brightening.Lines.Last is "  }"
-	MlirWholeChild(MlirParallel.Doubling.function, 2).Lines.Length is 0
+	MlirWholeChild(MlirSteps.Doubling, 2).Lines.Length is 0
 	if IsWhole is false
 		return List(Text)
 	header = "  func.func private @" + Symbol + MlirParallel.Signature

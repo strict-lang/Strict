@@ -1,24 +1,21 @@
 has function MlirFunction
 has position Number
-constant Sizing = MemberEntry("size", "Strict/Number", List(InstructionEntry), false)
-constant SizeLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size")
-constant Making = MethodEntry("Made", List(MemberEntry) + Sizing, "Strict/Shape", (SizeLoad, InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), InstructionEntry.Return(1)))
-constant Maker = TypeEntry("Strict/Shape", MlirFunction.Shape.members, List(MethodEntry) + Making)
-constant LocalMaker = TypeEntry(Maker, Name = "Shape")
-constant Made = MlirStructs(MlirFunction(List(TypeEntry) + Maker, Maker, Making), 1)
-constant Validating = InstructionEntry.Invoke(2, ("Strict/Shape", "Validated", "Strict/Shape"), List(Number), 1)
-constant Checker = MlirStructs(MlirFunction(List(TypeEntry) + Maker, Maker, MethodEntry("Checked", List(MemberEntry) + Sizing, "Strict/Shape", Making.instructions.Slice(0, 2) + Validating + InstructionEntry.Return(2))), 1)
+constant LocalMaker = TypeEntry(MlirSteps.Maker, Name = "Shape")
+constant Made = MlirStructs(MlirFunction(List(TypeEntry) + MlirSteps.Maker, MlirSteps.Maker, MlirSteps.Making), 1)
+constant Checker = MlirStructs(MlirSteps.Checker, 1)
+constant Maker = MlirSteps.Maker
+constant MakeEntry = MlirSteps.Making.instructions(1)
 constant Calling = InstructionEntry.Invoke(1, ("Strict/Shape", "Made", "Strict/Shape", "size"), 0, -1)
-constant Forwarding = MethodEntry("Forwarded", List(MemberEntry) + Sizing, "Strict/Shape", (SizeLoad, Calling, InstructionEntry.Return(1)))
-constant Forwarder = MlirStructs(MlirFunction(List(TypeEntry) + Maker, Maker, Forwarding), 1)
+constant Forwarding = MethodEntry("Forwarded", List(MemberEntry) + MlirSteps.Sizing, "Strict/Shape", (MlirSteps.SizeLoad, Calling, InstructionEntry.Return(1)))
+constant Forwarder = MlirStructs(MlirFunction(List(TypeEntry) + MlirSteps.Maker, MlirSteps.Maker, Forwarding), 1)
 constant ShapeItems = MemberEntry("items", "Strict/List(Strict/Shape)", List(InstructionEntry), false)
-constant Filling = MethodEntry("Filled", (ShapeItems, Sizing), "None", (SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "items(0)"), InstructionEntry.Return(1)))
-constant Filler = MlirStructs(MlirFunction(List(TypeEntry) + Maker, Maker, Filling), 1)
+constant Filling = MethodEntry("Filled", (ShapeItems, MlirSteps.Sizing), "None", (MlirSteps.SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "items(0)"), InstructionEntry.Return(1)))
+constant Filler = MlirStructs(MlirFunction(List(TypeEntry) + MlirSteps.Maker, MlirSteps.Maker, Filling), 1)
 constant ShapesEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Strict/Shape)", (0, 6, -1, 0)), "forResult")
-constant MakingLoop = (ShapesEmptied, SizeLoad, InstructionEntry.LoopBegin(0, -1), SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "made"))
+constant MakingLoop = (ShapesEmptied, MlirSteps.SizeLoad, InstructionEntry.LoopBegin(0, -1), MlirSteps.SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "made"))
 constant MadeAdding = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "made"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
-constant Collecting = MethodEntry("Collected", List(MemberEntry) + Sizing, "Strict/List(Strict/Shape)", MakingLoop + MadeAdding + InstructionEntry.Jump(InstructionType.LoopEnd, 6))
-constant Collector = MlirStructs(MlirFunction(List(TypeEntry) + Maker, Maker, Collecting), 4)
+constant Collecting = MethodEntry("Collected", List(MemberEntry) + MlirSteps.Sizing, "Strict/List(Strict/Shape)", MakingLoop + MadeAdding + InstructionEntry.Jump(InstructionType.LoopEnd, 6))
+constant Collector = MlirStructs(MlirFunction(List(TypeEntry) + MlirSteps.Maker, MlirSteps.Maker, Collecting), 4)
 constant Probe = TypeEntry("Strict/Probe", (MemberEntry.LoggerMember, MlirFunction.Shape.members.First, MemberEntry("y", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
 constant ProbeMade = InstructionEntry.Invoke(2, ("Strict/Probe", "from", "Strict/Probe", "logger", "width", "y"), (0, 1), -1)
 constant ProbeLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "logger"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "width"))
@@ -58,18 +55,18 @@ Prologue Texts
 	Collector.Collect(Calling, List(Text) + "call", "Text") is ("call")
 	Text.Combine(Collector.Collect(Calling, "call", "Shape")).Length is 237
 	Text.Combine(Forwarder.Aim(Calling, Forwarding.instructions(2), "call")).Length is 124
-	Made.Construct(Making.instructions(1), MlirInstances.Outer, MlirOwned.Fresh) is MlirOwned.Fresh
-	Text.Combine(Made.Construct(Making.instructions(1), Maker, MlirOwned.Fresh)).Length is 510
+	Made.Construct(MlirSteps.Making.instructions(1), MlirInstances.Outer, MlirOwned.Fresh) is MlirOwned.Fresh
+	Text.Combine(Made.Construct(MakeEntry, Maker, MlirOwned.Fresh)).Length is 510
 	Made.Prologue is Taking
 	Probing.IsRebuilt(ProbeMade, Probe)
 	MlirStructs(MlirInstances.Shapes, 0).Prologue.Length is 0
 	Consumes(0) then Taking else List(Text)
 IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
-	Made.IsRebuilt(Making.instructions(1), Maker)
-	Made.IsRebuilt(Making.instructions(1), LocalMaker)
-	Checker.IsRebuilt(Checker.function.method.instructions(1), Maker)
-	MlirStructs(Made.function, 0).IsRebuilt(Making.instructions(0), Maker) is false
-	Made.IsRebuilt(Making.instructions(1), MlirInstances.Outer) is false
+	Made.IsRebuilt(MlirSteps.Making.instructions(1), MlirSteps.Maker)
+	Made.IsRebuilt(MlirSteps.Making.instructions(1), LocalMaker)
+	Checker.IsRebuilt(Checker.function.method.instructions(1), MlirSteps.Maker)
+	MlirStructs(Made.function, 0).IsRebuilt(MlirSteps.Making.instructions(0), MlirSteps.Maker) is false
+	Made.IsRebuilt(MlirSteps.Making.instructions(1), MlirInstances.Outer) is false
 	MlirOwned(Probing.function, 2).Rewritten(ProbeMade, Probe, "").Last.EndsWith("%t2rd1c, %t2r1 : f64, !llvm.ptr")
 	if entry.kind is not InstructionType.Invoke
 		return false
@@ -81,8 +78,8 @@ IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
 	isReturned and (exact or local) and MlirConstants(function, position).IsConstant is false
 Construct(entry InstructionEntry, owner TypeEntry, built Texts) Texts
-	Text.Combine(Made.Construct(Making.instructions(1), Maker, MlirOwned.Fresh)).IndexOf("%structDestination") > 0
-	Text.Combine(Made.Construct(Making.instructions(1), LocalMaker, MlirOwned.Fresh)).IndexOf("%structDestination") > 0
+	Text.Combine(Made.Construct(MakeEntry, Maker, MlirOwned.Fresh)).IndexOf("%structDestination") > 0
+	Text.Combine(Made.Construct(MakeEntry, LocalMaker, MlirOwned.Fresh)).IndexOf("%structDestination") > 0
 	MlirStructs(MlirInstances.Shapes, 1).Construct(MlirInstances.Built, Maker, MlirOwned.Fresh) is MlirOwned.Fresh
 	owned = MlirOwned(function, position)
 	if owned.Target(entry, owner) is not "" or IsRebuilt(entry, owner) is false or Consumes(0) is false
@@ -96,7 +93,7 @@ Construct(entry InstructionEntry, owner TypeEntry, built Texts) Texts
 Aim(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 	Forwarder.Aim(Calling, Forwarding.instructions(2), List(Text) + "call")(1) is Forwarder.Destine("sd")
 	Text.Combine(Filler.Aim(Calling, Filling.instructions(2), List(Text) + "call")).IndexOf("_destine_element(") > 0
-	Made.Aim(Calling, Making.instructions(2), List(Text) + "call") is ("call")
+	Made.Aim(Calling, MlirSteps.Making.instructions(2), List(Text) + "call") is ("call")
 	Text.Combine(MlirDestined(Filler.function, 1).Aim(Calling, List(Text) + "call")).IndexOf("_destine_element(") > 0
 	Text.Combine(MlirDestined(Forwarder.function, 1).Aim(Calling, List(Text) + "call")).IndexOf("struct_destine(") > 0
 	callees = MlirCallees(function.types).Call(function, position)
@@ -108,7 +105,7 @@ Aim(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 		return (function.Load("%t" + position + "sd", "%structDestination"), Destine("sd")) + compiled
 	Element(entry, next, compiled, TypeEntry.ShortName(callees.First.method.returnType))
 Element(entry InstructionEntry, next InstructionEntry, compiled Texts, returned Text) Texts
-	Made.Element(Calling, Making.instructions(2), List(Text) + "call", "Shape") is ("call")
+	Made.Element(Calling, MlirSteps.Making.instructions(2), List(Text) + "call", "Shape") is ("call")
 	if IsTarget(entry, next, returned) is false
 		return Collect(entry, compiled, returned)
 	parts = PayloadDecoder(next).ElementParts
@@ -170,7 +167,7 @@ Destine(suffix Text) Text
 IsTarget(entry InstructionEntry, next InstructionEntry, returned Text) Boolean
 	Filler.IsTarget(Calling, Filling.instructions(2), "Shape")
 	Filler.IsTarget(Calling, Filling.instructions(2), "Number") is false
-	Made.IsTarget(Calling, Making.instructions(2), "Shape") is false
+	Made.IsTarget(Calling, MlirSteps.Making.instructions(2), "Shape") is false
 	isStored = next.kind is Inliner.Store and next.payload.Length is 2 and next.payload(0) is entry.payload(0)
 	if (isStored then next.texts(0).IndexOf("(") > 0 else false) is false
 		return false

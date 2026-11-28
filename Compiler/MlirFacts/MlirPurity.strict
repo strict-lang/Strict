@@ -2,28 +2,28 @@ has function MlirFunction
 has position Number
 constant Branches = (InstructionType.Jump, InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
 constant Writes = (InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
-constant Doubling = MlirPurity(MlirParallel.Doubling.function, 2)
-constant Timing = MlirPurity(MlirParallel.Timing.function, 2)
+constant Doubling = MlirPurity(MlirSteps.Doubling, 2)
+constant Timing = MlirPurity(MlirSteps.Timing, 2)
 constant ValueKept = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "conditional0"))
 constant ElseJumped = (InstructionEntry.LoadBoolean(4, true), InstructionEntry.Binary(InstructionType.Equal, (4, 4)), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1))
 constant ZeroKept = (InstructionEntry.LoadNumber(5, 0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "conditional0"), InstructionEntry.Jump(InstructionType.JumpEnd, 1))
 constant ConditionalWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "conditional0"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 16))
-constant ClampedInstructions = MlirParallel.ValueLoop + MlirParallel.PositiveCheck + ValueKept + ElseJumped + ZeroKept + ConditionalWritten
-constant Clamping = MlirPurity(MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, MethodEntry("Clamped", List(MemberEntry) + MlirLists.Items, "Strict/List(Number)", ClampedInstructions)), 2)
-constant Making = MlirFunction(MlirLayout.Wrapping.function.types, MlirLayout.Degrees, MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (InstructionEntry.LoadNumber(0, 1), MlirDeviceCalls.Making, InstructionEntry.Return(1))))
+constant ClampedInstructions = MlirSteps.ValueLoop + MlirSteps.PositiveCheck + ValueKept + ElseJumped + ZeroKept + ConditionalWritten
+constant Clamping = MlirPurity(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MethodEntry("Clamped", List(MemberEntry) + MlirSteps.Items, "Strict/List(Number)", ClampedInstructions)), 2)
+constant Making = MlirFunction(MlirLayout.Wrapping.function.types, MlirLayout.Degrees, MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (InstructionEntry.LoadNumber(0, 1), MlirSteps.DegreesMaking, InstructionEntry.Return(1))))
 constant TextAdded = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "number"), InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)), InstructionEntry.Return(2))
 constant Checking = MethodEntry("Validated", List(MemberEntry), "Strict/Math/Pairing", TextAdded)
-constant Reading = MlirPurity(MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, MlirCost.Reading), 2)
-constant Filtering = MlirPurity(MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, MlirParallel.Filtered), 2)
+constant Reading = MlirPurity(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Reading), 2)
+constant Filtering = MlirPurity(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Filtered), 2)
 constant Caching = MlirPurity(MlirFunction(Reading.function, method = MethodEntry("Cached", List(MemberEntry), "Strict/Number", InstructionEntry.Invoke(0, ("Strict/Runtime/ConstantCache", "Store", "None"), (1, 2), 0))), 0)
 constant Writing = MlirFunction(Reading.function, method = MethodEntry("Writing", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/File", "Write", "None", "text"), 1, 0)))
 constant InnerList = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)), "listResult1")
-constant InnerListLoop = (MlirLoops.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InnerList)
+constant InnerListLoop = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InnerList)
 constant ValueListed = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult1"))
 constant InnerListWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "listResult1"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 6))
-constant Pairing = MlirPurity(MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, MethodEntry("Paired", List(MemberEntry) + MlirLists.Items, "Strict/List(List(Number))", InnerListLoop + ValueListed + InnerListWritten)), 2)
+constant Pairing = MlirPurity(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MethodEntry("Paired", List(MemberEntry) + MlirSteps.Items, "Strict/List(List(Number))", InnerListLoop + ValueListed + InnerListWritten)), 2)
 constant Hosting = TypeEntry("Strict/Runtime/Hosted", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Result"))
-constant Written = MethodEntry(MlirParallel.Timed, instructions = MlirParallel.Timed.instructions.Slice(0, 4) + MlirParallel.Effects + Writing.method.instructions + MlirParallel.Timed.instructions.Slice(5, 2))
+constant Written = MethodEntry(MlirSteps.Timed, instructions = MlirSteps.Timed.instructions.Slice(0, 4) + MlirSteps.Effects + Writing.method.instructions + MlirSteps.Timed.instructions.Slice(5, 2))
 constant Setting = MlirFunction(Doubling.function, method = MethodEntry(Checking, instructions = List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7))))
 constant Gate = TypeEntry("Strict/Runtime/Foreign", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Called"))
 constant ProcessReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left")
@@ -61,7 +61,7 @@ IsCollected(at Number) Boolean
 IsPlain(inspected MlirFunction, at Number, depth Number) Boolean
 	Doubling.IsPlain(Doubling.function, 3, 0)
 	Doubling.IsPlain(MlirKernel.Doubling.function, 2, 1)
-	Doubling.IsPlain(MlirFunction(Doubling.function.types, MlirParallel.Rows, Checking), 2, 0)
+	Doubling.IsPlain(MlirFunction(Doubling.function.types, MlirSteps.Rows, Checking), 2, 0)
 	Doubling.IsPlain(Doubling.function, 2, 1) and Doubling.IsPlain(Doubling.function, 2, 0) is false
 	Doubling.IsPlain(MlirTexts.Joined, 3, 0)
 	Doubling.IsPlain(Setting, 0, 0) is false
@@ -150,10 +150,10 @@ IsIntrinsic(inspected MlirFunction, at Number) Boolean
 	decoder = PayloadDecoder(entry)
 	type = inspected.TypeOf(decoder.Text(1))
 	isConstructor = decoder.Text(2) is "from" and type.members.Length > 0
-	helper = MlirCalls(inspected, at).NativeHelper(entry, decoder)
+	helper = MlirHelpers(inspected, at).NativeHelper(entry, decoder)
 	MlirInstruction(inspected, at).IsConversion then true else isConstructor or helper is not ""
 IsKnown(callee MlirFunction, inspected MlirFunction, depth Number) Boolean
-	Doubling.IsKnown(MlirFunction(Doubling.function.types, MlirParallel.Rows, MlirParallel.Twice), Doubling.function, 0)
+	Doubling.IsKnown(MlirFunction(Doubling.function.types, MlirSteps.Rows, MlirSteps.Twice), Doubling.function, 0)
 	Doubling.IsKnown(Timing.function, Doubling.function, 0) is false
 	Doubling.IsKnown(Making, Doubling.function, 2) and Doubling.IsKnown(Making, Doubling.function, 3) is false
 	Doubling.IsKnown(Making, MlirFunction(Making, safeCalls = Dictionary(("Degrees_Made_0", 0))), 0) is false
@@ -166,9 +166,9 @@ IsKnown(callee MlirFunction, inspected MlirFunction, depth Number) Boolean
 		return inspected.safeCalls(callee.Symbol) is not 0
 	MlirPurity(callee, 0).IsGateway or depth < 3 and IsPureMethod(callee, depth + 1)
 IsPureMethod(callee MlirFunction, depth Number) Boolean
-	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirParallel.Rows, MlirParallel.Twice), 1)
-	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirParallel.Rows, Checking), 1)
-	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirParallel.Rows, MlirParallel.Doubled), 1)
+	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirSteps.Rows, MlirSteps.Twice), 1)
+	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirSteps.Rows, Checking), 1)
+	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirSteps.Rows, MlirSteps.Doubled), 1)
 	Reading.IsPureMethod(MlirFunction(Writing, method = MethodEntry(Writing.method, Name = "Validated")), 1) is false
 	Doubling.IsExternalSafe("Process", "Elapsed") and Doubling.IsExternalSafe("Library", "Load") is false
 	Doubling.IsExternalSafe("Text", "Length") and Doubling.IsExternalSafe("Text", "Random") is false
@@ -176,19 +176,6 @@ IsPureMethod(callee MlirFunction, depth Number) Boolean
 		if IsSafe(callee, index, depth) is false
 			return false
 	true
-IsReachingGpu Boolean
-	MlirPurity(MlirParallel.Held.function, 2).IsReachingGpu
-	Doubling.IsReachingGpu is false
-	MlirPurity(MlirFunction(Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 1))), 2).IsReachingGpu is false
-	Doubling.IsKnown(Timing.function, MlirFunction(Making, safeCalls = Dictionary(("Rows_Timed_1", 2))), 0)
-	MlirPurity(MlirCost.Devices.function, 2).IsReachingGpu
-	for Range(position + 1, function.method.LoopEndOf(position))
-		isCall = function.method.instructions(value).kind is InstructionType.Invoke
-		callees = isCall then MlirCallees(function.types).Call(function, value) else List(MlirFunction)
-		symbol = callees.Length > 0 then callees.First.Symbol else ""
-		if symbol is in function.safeCalls and function.safeCalls(symbol) is 2
-			return true
-	MlirCost(function, position).IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
 IsSteady Boolean
 	MlirPurity(MlirLoops.Listing.function, 1).IsSteady
 	MlirPurity(MlirKernel.Calling.function, 1).IsSteady is false
@@ -201,6 +188,7 @@ IsSteady Boolean
 			return false
 	true
 IsChanging(at Number) Boolean
+	Doubling.IsKnown(Timing.function, MlirFunction(Making, safeCalls = Dictionary(("Rows_Timed_1", 2))), 0)
 	MlirPurity(MlirLoops.Collecting.function, 1).IsChanging(2) is false
 	MlirPurity(MlirKernel.Calling.function, 1).IsChanging(2)
 	entry = function.method.instructions(at)

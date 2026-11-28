@@ -45,7 +45,7 @@ IsLooped Boolean
 	for function.method.instructions
 		if value.kind is Write and MlirFlats(function, index).Pack(value.texts(0)) > 0
 			return false
-		if value.kind is InstructionType.LoopBegin and MlirBytes(function, index).Flattened > 0
+		if value.kind is InstructionType.LoopBegin and MlirKernelShape(function, index).Flattened > 0
 			if IsEnding(function.method.LoopEndOf(index) + 3) is false
 				return false
 			loops = loops + 1
@@ -122,7 +122,7 @@ Next(entry InstructionEntry) InstructionEntry
 CheckedAt Number
 	MlirDestined(MlirListDestined.Checked.function, 9).CheckedAt is 10
 	MlirDestined(MlirListDestined.Lined.function, 9).CheckedAt is 9
-	MlirDestined(MlirStructs.Checker.function, 1).CheckedAt is 2
+	MlirDestined(MlirSteps.Checker, 1).CheckedAt is 2
 	Caller.Store(Calling(2), Calling(1), List(Text) + "call") is ("call")
 	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Number", "Made", "Strict/Text"), List(Number), -1), 5) is false
 	steps = function.method.instructions

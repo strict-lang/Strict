@@ -2,12 +2,12 @@ has function MlirFunction
 has position Number
 constant Validating = MethodEntry("Validated", List(MemberEntry), "Strict/Shape", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.Return(0)))
 constant WidthMade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
-constant Keeping = MethodEntry("Kept", List(MemberEntry), "Strict/Shape", WidthMade + MlirStructs.Validating + InstructionEntry.Return(2))
+constant Keeping = MethodEntry("Kept", List(MemberEntry), "Strict/Shape", WidthMade + MlirSteps.Validating + InstructionEntry.Return(2))
 constant Validator = TypeEntry("Strict/Shape", MlirFunction.Shape.members, (Validating, Keeping))
 constant Kept = MlirValidated(MlirFunction(List(TypeEntry) + Validator, Validator, Keeping), 2)
-constant Changed = MlirValidated(MlirFunction(List(TypeEntry) + Validator, Validator, MlirStructs.Checker.function.method), 2)
-constant Sixteens = (MlirLoops.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
-constant Pushed = (MlirCounter.IndexLoad, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"))
+constant Changed = MlirValidated(MlirFunction(List(TypeEntry) + Validator, Validator, MlirSteps.Checker.method), 2)
+constant Sixteens = (MlirSteps.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
+constant Pushed = (MlirSteps.IndexLoad, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"))
 constant ForResult = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult")
 constant Counted = Sixteens + Pushed + InstructionEntry.Jump(InstructionType.LoopEnd, 3) + ForResult
 constant Counting = MethodEntry("Counted", List(MemberEntry), "Strict/List(Number)", Counted + InstructionEntry.Return(0))
@@ -34,7 +34,7 @@ IsKnown Boolean
 	made.kind is InstructionType.Invoke and made.texts(1) is "from" and IsUnchanged(made, writer)
 IsUnchanged(made InstructionEntry, at Number) Boolean
 	Kept.IsUnchanged(Keeping.instructions(1), 1)
-	Changed.IsUnchanged(MlirStructs.Checker.function.method.instructions(1), 1) is false
+	Changed.IsUnchanged(MlirSteps.Checker.method.instructions(1), 1) is false
 	for Check(function.type)
 		if IsKept(made, at, value) is false
 			return false
@@ -57,7 +57,7 @@ Read(validation MethodEntry, names Texts) Texts
 			"?"
 IsKept(made InstructionEntry, at Number, name Text) Boolean
 	Kept.IsKept(Keeping.instructions(1), 1, "width")
-	Changed.IsKept(MlirStructs.Checker.function.method.instructions(1), 1, "width") is false
+	Changed.IsKept(MlirSteps.Checker.method.instructions(1), 1, "width") is false
 	named = Invocation(made, List(VmValue), VmValue.None).ParameterNames.Index(name)
 	index = named < 0 then MlirTraits(function.types).StoredNames(function.type).Index(name) else named
 	if index < 0 or index >= PayloadDecoder(made).ArgumentCount
@@ -92,7 +92,8 @@ Gathered Number
 	steps = function.method.instructions
 	isLoaded = position > 0 and steps(position).kind is InstructionType.LoadVariableToRegister
 	isGathered = isLoaded and steps(position - 1).kind is InstructionType.LoopEnd
-	isGathered then MlirBytes(function, function.method.LoopBeginOf(position - 1)).Flattened else Seek(steps(position))
+	loop = function.method.LoopBeginOf(position - 1)
+	isGathered then MlirKernelShape(function, loop).Flattened else Seek(steps(position))
 Collected Number
 	MlirValidated(MlirFunction(List(TypeEntry) + Sized, Sized, Counting), 0).Collected is 16
 	Emptied.Collected is 0
@@ -104,5 +105,5 @@ Collected Number
 	if steps(end).kind is not InstructionType.LoopEnd or isRead is false
 		return 0
 	begin = function.method.LoopBeginOf(end)
-	isRaw = MlirKernel(function, begin).IsSimple and MlirInstruction(function, begin).IsCollecting
+	isRaw = MlirKernelShape(function, begin).IsSimple and MlirInstruction(function, begin).IsCollecting
 	isRaw then MlirInstruction(function, begin).Constant(steps(begin).payload(0), -1) else 0

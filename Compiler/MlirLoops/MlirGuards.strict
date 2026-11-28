@@ -1,12 +1,12 @@
 has function MlirFunction
 has at Number
 constant Offset = MemberEntry("offset", "Strict/Number", List(InstructionEntry), false)
-constant NumbersLoop = (MlirLoops.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
+constant NumbersLoop = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
 constant ShiftOffset = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"), InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)))
 constant ShiftRead = (InstructionEntry(InstructionType.IndexCall, "numbers", (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"), InstructionEntry.Binary(InstructionType.Add, (4, 5, 6)))
 constant ShiftWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
 constant Shifting = NumbersLoop + ShiftOffset + ShiftRead + ShiftWritten
-constant Shifted = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Shifted", (MlirLists.Items, Offset), "Strict/List(Number)", Shifting), Float = "f32", Guarded = 2)
+constant Shifted = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Shifted", (MlirSteps.Items, Offset), "Strict/List(Number)", Shifting), Float = "f32", Guarded = 2)
 constant Shifts = MlirGuards(Shifted, 2)
 constant Reading = MlirGuards(Shifted, 6)
 constant Flooring = InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2)
@@ -23,7 +23,7 @@ constant StepCompared = (InstructionEntry.Binary(InstructionType.LessThan, (2, 1
 constant StepCalls = (InstructionEntry.Invoke(7, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Invoke(8, ("Strict/Number", "Length", "Strict/Number"), List(Number), 2))
 constant NestedEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 3), InstructionEntry.Jump(InstructionType.LoopEnd, 12))
 constant Nesting = NumbersLoop + StepStored + StepLoads + StepCompared + StepCalls + NestedEnds
-constant Nested = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Nested", (MlirLists.Items, Offset), "Strict/List(Number)", Nesting), Float = "f32", Guarded = 2)
+constant Nested = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Nested", (MlirSteps.Items, Offset), "Strict/List(Number)", Nesting), Float = "f32", Guarded = 2)
 constant MaximumDivisors = 20
 constant DivisorShift = 32
 Origins(position Number, register Number, seen = List(Text)) Texts

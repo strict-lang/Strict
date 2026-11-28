@@ -1,10 +1,10 @@
 has function MlirFunction
 constant NumbersRead = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (2, 1, -1)))
-constant Reading = MlirParameters(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirLists.Items, "None", NumbersRead)))
+constant Reading = MlirParameters(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirSteps.Items, "None", NumbersRead)))
 constant Copied = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "copy"))
 constant CopyRead = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "copy", (2, 1, -1)))
 constant OtherStored = (InstructionEntry.LoadNumber(3, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "other"))
-constant Aliasing = MlirParameters(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirLists.Items, "None", Copied + CopyRead + OtherStored)))
+constant Aliasing = MlirParameters(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirSteps.Items, "None", Copied + CopyRead + OtherStored)))
 constant DeferredTypes = " : (f64, f64, !llvm.ptr) -> i64"
 constant Numbered = " : (f64, !llvm.ptr) -> f64"
 constant ScopeDomain = ", domain = #llvm.alias_scope_domain<id = distinct[0]<>, description = \"strict\">>]"

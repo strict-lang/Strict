@@ -1,6 +1,5 @@
 has function MlirFunction
 has position Number
-constant IndexLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index")
 constant Remaining = InstructionEntry.Binary(InstructionType.Modulo, (1, 2, 3))
 constant Divided = (Remaining, InstructionEntry.Binary(InstructionType.Divide, (1, 2, 4)))
 constant FloorNames = ("Strict/Number", "Floor", "Strict/Number")
@@ -8,15 +7,15 @@ constant Floored = InstructionEntry.Invoke(5, FloorNames, List(Number), 4)
 constant Written = InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult")
 constant Ended = InstructionEntry.Jump(InstructionType.LoopEnd, 8)
 constant Summed = (InstructionEntry.Binary(InstructionType.Add, (3, 5, 6)), Written, Ended)
-constant Quarters = MlirKernel.NumbersLoop + IndexLoad + InstructionEntry.LoadNumber(2, 4) + Divided + Floored + Summed
+constant Quarters = MlirKernel.NumbersLoop + MlirSteps.IndexLoad + InstructionEntry.LoadNumber(2, 4) + Divided + Floored + Summed
 constant Doubler = MlirKernel.Doubler
 constant Number = TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry))
-constant Body = List(InstructionEntry) + MlirLoops.Emptied + Quarters
+constant Body = List(InstructionEntry) + MlirSteps.Emptied + Quarters
 constant Quartered = MethodEntry("Quartered", Doubler.method.parameters, "Strict/List(Number)", Body)
 constant Quotient = "    %t7i = arith.divsi %t2ki, %t7w : i64"
 constant Quartering = MlirCounter(MlirFunction(Doubler.types, Doubler.type, Quartered, List(Number), 2), 5)
-constant CountBegin = (MlirLoops.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
-constant Counted = CountBegin + IndexLoad + InstructionEntry.Jump(InstructionType.LoopEnd, 2)
+constant CountBegin = (MlirSteps.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
+constant Counted = CountBegin + MlirSteps.IndexLoad + InstructionEntry.Jump(InstructionType.LoopEnd, 2)
 constant Sixteen = MethodEntry("Sixteen", Doubler.method.parameters, "None", Counted)
 constant Unrolling = MlirFastLoop(MlirFunction(Doubler.types, Doubler.type, Sixteen, List(Number), 2), 2)
 constant Unrollable = 16
@@ -25,7 +24,7 @@ constant ModuloSlot = "%mok"
 constant ExactLimit = 4503599627370496
 constant ValueWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "forResult")
 constant ValueLoad = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.LoadNumber(2, 7))
-constant ValueRem = (List(InstructionEntry) + MlirLoops.Emptied + MlirKernel.NumbersLoop) + ValueLoad + Remaining + ValueWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
+constant ValueRem = (List(InstructionEntry) + MlirSteps.Emptied + MlirKernel.NumbersLoop) + ValueLoad + Remaining + ValueWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
 constant FastRem = MlirCounter(MlirFunction(Doubler.types, Doubler.type, MethodEntry("Rem", Doubler.method.parameters, "Strict/List(Number)", ValueRem), List(Number), 2), 2)
 Remainder(entry InstructionEntry, lines Texts) Texts
 	MlirInstruction(Quartering.function, 2).Constant(0, -1) is 0
@@ -50,7 +49,7 @@ Divisor(left Number, right Number) Number
 	Quartering.Divisor(1, 2) is 4
 	Quartering.Divisor(2, 1) is 0
 	Quartering.At(4).Divisor(1, 2) is 0
-	terms = MlirKernel(function, function.FastLoop).Terms(left, position)
+	terms = MlirKernelShape(function, function.FastLoop).Terms(left, position)
 	instruction = MlirInstruction(function, position)
 	function.FastLoop >= 0 and terms is ("index") then instruction.Constant(right, function.FastLoop) else 0
 Branch(target Text) Text

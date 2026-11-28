@@ -1,8 +1,8 @@
 has function MlirFunction
 has position Number
-constant Doubling = MlirGpu(MlirParallel.Doubling.function, 2)
-constant Timing = MlirGpu(MlirParallel.Timing.function, 2)
-constant Checking = MlirGpu(MlirFunction(Doubling.function.types, MlirParallel.Rows, GpuLayerSamples.Checked), 2)
+constant Doubling = MlirGpu(MlirSteps.Doubling, 2)
+constant Timing = MlirGpu(MlirSteps.Timing, 2)
+constant Checking = MlirGpu(MlirFunction(Doubling.function.types, MlirSteps.Rows, GpuLayerSamples.Checked), 2)
 constant Layering = MlirGpu(MlirFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, GpuLayerSamples.Sums), 2)
 constant SlotGlobal = "  llvm.mlir.global internal @fRows_Doubled_1_gpu2(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
 constant Twiced = List(MlirFunction) + MlirDevice.Twice.function
@@ -86,7 +86,7 @@ Value(at Number, name Text) Texts
 EmitCount(count Number, mask Number, rows Number, dots Number) Texts
 	Doubling.EmitCount(2, 3, 1, 2).Last is "    %t2gpf = arith.constant 0 : i64"
 	MlirGpu(MlirDoubles.Tabling.function, 2).EmitCount(0, 0, 0, 0).Last is "    %t2gpf = arith.constant 64 : i64"
-	constant reading = MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, MlirCost.Reading)
+	constant reading = MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Reading)
 	MlirGpu(reading, 2).EmitCount(0, 0, 0, 0).Last is "    %t2gpf = arith.constant 2816 : i64"
 	constant names = ("gw", "gm", "gr", "go", "gj", "gpf")
 	guards = MlirGuards(MlirFunction(function, Float = "f32", Guarded = position), position).Mask

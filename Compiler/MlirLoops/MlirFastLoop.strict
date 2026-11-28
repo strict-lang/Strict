@@ -32,7 +32,7 @@ Checked Texts
 	memory = MlirMemory(function, position)
 	mutable lines = MlirLoops(function, position).CountBounds(function.method.instructions(position))
 	lines = lines + ("    " + Temp("ok0") + " = arith.constant true")
-	for MlirKernel(function, position).Sources
+	for MlirKernelShape(function, position).Sources
 		length = memory.Call(Temp("n_" + value), "strict_list_length", List(Text) + Temp("l_" + value))
 		combined = Join("ok" + (index + 1), Temp("ok" + index), Temp("e_" + value))
 		lines = lines + EmitList(value) + length + Enough(value) + combined
@@ -109,7 +109,7 @@ Started Texts
 	collected = Widths.Point(Temp("h"), Temp("v"), Iterated, "strict_list_items")
 	items = loops.Items.Length is 0 then loops.Items else collected + loops.Items.Last
 	mutable lines = List(Text) + ("  ^loop" + position + "fast:") + items
-	for MlirKernel(function, position).Sources
+	for MlirKernelShape(function, position).Sources
 		lines = lines + Widths.Point(Temp("h_" + value), Temp("l_" + value), value, "strict_list_start")
 	saved = (function.Load(Temp("x"), "%v_index"), function.Load(Temp("y"), "%v_value"))
 	results = MlirBytes(function, position).Start(Temp("r"), Temp("ri"))
@@ -168,7 +168,7 @@ Exited Texts
 	helper = MlirParallel(function, position).Filler
 	filled = MlirMemory(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
 	restored = (function.Store(Temp("x"), "%v_index"), function.Store(Temp("y"), "%v_value"))
-	isFilled = MlirInstruction(function, position).IsCollecting and MlirBytes(function, position).Flattened is 0
+	isFilled = MlirInstruction(function, position).IsCollecting and MlirKernelShape(function, position).Flattened is 0
 	collected = isFilled then List(Text) + filled else MlirBytes(function, position).Unbuffer(Temp("r"))
 	List(Text) + ("  ^loop" + position + "exit:") + collected + restored + loops.Restore(position)
 Emit(at Number) Texts

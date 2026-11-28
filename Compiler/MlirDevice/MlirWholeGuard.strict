@@ -6,7 +6,7 @@ Guarded Texts
 	Row.Guarded.Last.StartsWith("    %t6whok = arith.andi")
 	names = MlirWhole(function, position).Inputs + MlirInstruction(function, position).Carried
 	mutable lines = Started + Line("whc", "arith.cmpf olt, " + Temp("n") + ", " + Temp("whlimit") + " : f64")
-	for names + MlirKernel(function, position).Sources
+	for names + MlirKernelShape(function, position).Sources
 		lines = lines + (index < names.Length then Guard(value, index) else Present("%b_" + value, index))
 	for Range(position + 1, function.method.LoopEndOf(position))
 		lines = lines + Bound(value)
@@ -80,7 +80,7 @@ Conditions Texts
 	Row.Conditions.Last is "%t18wk"
 	count = MlirWhole(function, position).Inputs.Length + MlirInstruction(function, position).Carried.Length
 	mutable conditions = List(Text) + Temp("whc")
-	for count + MlirKernel(function, position).Sources.Length
+	for count + MlirKernelShape(function, position).Sources.Length
 		conditions = conditions + Temp("wh" + index + "o")
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if HasBound(value)

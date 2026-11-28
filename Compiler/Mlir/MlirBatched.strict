@@ -7,7 +7,7 @@ has function MlirFunction
 has position Number
 constant Input = MemberEntry("input", "Strict/List(Number)", List(InstructionEntry), false)
 constant Count = MemberEntry("count", "Strict/Number", List(InstructionEntry), false)
-constant CountedLoop = (MlirLoops.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "count"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"))
+constant CountedLoop = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "count"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"))
 constant PairedNext = (InstructionEntry(InstructionType.IndexCall, "input", (2, 1, -1)), InstructionEntry.LoadNumber(3, 1), InstructionEntry.Binary(InstructionType.Add, (1, 3, 4)))
 constant PairedProduct = (InstructionEntry(InstructionType.IndexCall, "input", (5, 4, -1)), InstructionEntry.Binary(InstructionType.Multiply, (2, 5, 6)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"))
 constant PairedMethod = MethodEntry("Paired", (Input, Count), "Strict/List(Number)", CountedLoop + PairedNext + PairedProduct + InstructionEntry.Jump(InstructionType.LoopEnd, 7))

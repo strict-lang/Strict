@@ -5,9 +5,9 @@ constant KeptCheck = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(
 constant KeptWrite = (InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.JumpEnd, 0))
 constant KeptInstructions = KeptLoop + KeptCheck + KeptWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
 constant Kept = MethodEntry("Kept", List(MemberEntry) + MemberEntry("names", "Strict/List(Text)", List(InstructionEntry), false), "Strict/List(Text)", KeptInstructions)
-constant Keeping = MlirFiltering(MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, Kept), 2)
-constant Filtering = MlirFiltering(MlirFunction(List(TypeEntry) + MlirParallel.Rows, MlirParallel.Rows, MlirParallel.Filtered), 2)
-constant Doubling = MlirFiltering(MlirParallel.Doubling.function, 2)
+constant Keeping = MlirFiltering(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, Kept), 2)
+constant Filtering = MlirFiltering(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Filtered), 2)
+constant Doubling = MlirFiltering(MlirSteps.Doubling, 2)
 constant HoleBits = "9222527611924643840"
 constant Plain = "0x7FF8000000000000 : f64"
 IsFiltering Boolean

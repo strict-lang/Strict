@@ -148,3 +148,8 @@ TextHelper(name Text) Text
 	MlirHelpers(Texts, 1).TextHelper("Bytes") is "strict_text_as_bytes"
 	found = TextNames.Index(name)
 	found < 0 then "" else TextHelpers(found)
+NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
+	MlirHelpers(MlirCalls.Shapes, 2).NativeHelper(MlirCalls.Area, PayloadDecoder(MlirCalls.Area)) is ""
+	MlirHelpers(MlirCalls.Unvalidated, 2).NativeHelper(MlirCalls.Validating, PayloadDecoder(MlirCalls.Validating)) is ""
+	helper = Candidate(entry, decoder)
+	helper is "strict_validated" and MlirValidated(function, position).IsKnown is false then "" else helper

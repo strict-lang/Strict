@@ -1,0 +1,69 @@
+has function MlirFunction
+has position Number
+IsSafeRead Boolean
+	MlirFailures(MlirChecks.FlatRead.function, MlirChecks.FlatRead.position).IsSafeRead
+	MlirFailures(MlirChecks.Returning.function, MlirChecks.Returning.position).IsSafeRead is false
+	MlirFailures(MlirChecks.Knowing.function, MlirChecks.Knowing.position).IsSafeRead
+	previous = function.method.instructions(position - 1)
+	register = function.method.instructions(position).payload(0)
+	isRead = previous.kind is InstructionType.IndexCall and previous.payload(0) is register
+	isRead then MlirInstruction(function, position - 1).IsFlatRead(previous) or IsInside(previous) else false
+IsInside(read InstructionEntry) Boolean
+	MlirFailures(MlirChecks.Knowing.function, MlirChecks.Knowing.position).IsInside(MlirChecks.KnownRead(3))
+	index = MlirKinds(function).Writer(position - 1, read.payload(1))
+	loaded = index >= 0 then function.method.instructions(index) else read
+	number = loaded.kind is InstructionType.LoadConstantToRegister then PayloadDecoder(loaded).Value(1).number else -1
+	number >= 0 and number is number.Floor and number < KnownLength(read.texts(0), position - 1)
+KnownLength(name Text, at Number) Number
+	MlirFailures(MlirChecks.Knowing.function, MlirChecks.Knowing.position).KnownLength("counted", 3) is 16
+	MlirFailures(MlirChecks.Knowing.function, MlirChecks.Knowing.position).KnownLength("other", 3) is 0
+	mutable stores = 0
+	for function.method.instructions
+		if value.kind is in MlirLayout.Writers and name is in value.texts
+			stores = stores + 1
+	stored = stores is 1 then MlirKinds(function).Store(at, name) else -1
+	entry = stored >= 0 then function.method.instructions(stored) else function.method.instructions(at)
+	isStore = entry.kind is InstructionType.StoreRegisterToVariable
+	call = isStore then MlirKinds(function).Writer(stored, entry.payload(0)) else -1
+	length = call >= 0 then MlirValidated(function, call).Seek(function.method.instructions(call)) else 0
+	length > 0 and IsFailing(function, call, 0) is false then length else 0
+IsInfallible Boolean
+	MlirFailures(MlirChecks.Doubling.function, MlirChecks.Doubling.position).IsInfallible
+	MlirFailures(MlirChecks.Guarding.function, MlirChecks.Guarding.position).IsInfallible is false
+	MlirFailures(MlirChecks.Returning.function, MlirChecks.Returning.position).IsInfallible is false
+	MlirFailures(MlirChecks.Measuring.function, MlirChecks.Measuring.position).IsInfallible
+	MlirInstruction(function, position).IsCallCheck and IsFailing(function, position - 1, 0) is false
+IsCalleeInfallible(callee MlirFunction, depth Number) Boolean
+	MlirFailures(MlirChecks.Doubling.function, 0).IsCalleeInfallible(MlirChecks.FirstNumbering, 0) is false
+	returned = callee.method.declaredType
+	if returned.EndsWith("Error") or returned.EndsWith("ErrorWithValue") or callee.IsForeign
+		return false
+	for callee.method.instructions
+		if IsFailing(callee, index, depth)
+			return false
+	true
+IsFailing(callee MlirFunction, at Number, depth Number) Boolean
+	MlirFailures(MlirChecks.Doubling.function, MlirChecks.Doubling.position).IsFailing(MlirChecks.Guarding.function, 2, 0)
+	entry = callee.method.instructions(at)
+	if entry.kind is InstructionType.CheckError
+		isChecked = MlirInstruction(callee, at).IsCallCheck or MlirFailures(callee, at).IsSafeRead
+		return isChecked is false or IsFailing(callee, at - 1, depth)
+	if entry.kind is InstructionType.IndexCall
+		return MlirFailures(callee, at + 1).IsSafeRead is false
+	if entry.kind is not InstructionType.Invoke
+		return false
+	nested = MlirCallees(callee.types).Call(callee, at)
+	if nested.Length is 0
+		return IsNativeFailing(callee, at)
+	depth >= 3 or IsCalleeInfallible(nested.First, depth + 1) is false
+IsNativeFailing(callee MlirFunction, at Number) Boolean
+	PayloadDecoder(callee.method.instructions(at)).Text(1) is not "Strict/Number" and IsUnfailing(callee, at) is false
+IsUnfailing(callee MlirFunction, at Number) Boolean
+	MlirFailures(MlirChecks.Doubling.function, MlirChecks.Doubling.position).IsUnfailing(MlirChecks.Measuring.function, 1)
+	MlirFailures(MlirChecks.Doubling.function, MlirChecks.Doubling.position).IsUnfailing(MlirChecks.Measuring.function, 0)
+	entry = callee.method.instructions(at)
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return true
+	if entry.kind is not InstructionType.Invoke
+		return false
+	MlirHelpers(callee, at).NativeHelper(entry, PayloadDecoder(entry)) is in ("strict_text_length", "strict_list_length")

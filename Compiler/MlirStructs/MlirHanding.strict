@@ -9,7 +9,7 @@ constant Back = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 
 constant Ended = (InstructionEntry.Jump(InstructionType.LoopEnd, 4), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "current"), InstructionEntry.Return(0))
 constant Advancing = MethodEntry("Advance", List(MemberEntry) + Start, "Strict/Swarm", Seeded + Counted + (Current, Advanced, Back) + Ended)
 constant Swarm = TypeEntry("Strict/Swarm", MlirGiven.Swarm.members, (MlirGiven.Living, MlirGiving.Advancing, Advancing))
-constant Types = (MlirStructs.Maker, Swarm)
+constant Types = (MlirSteps.Maker, Swarm)
 constant Handing = MlirHanding(MlirFunction(Types, Swarm, Advancing), 5)
 constant Twice = MethodEntry(Advancing, instructions = Seeded + Counted + (Current, Advanced, Back, Current) + Ended)
 constant Fresh = InstructionEntry.Invoke(0, ("Strict/Swarm", "Other", "Strict/Swarm"), List(Number), -1)

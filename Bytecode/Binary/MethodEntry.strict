@@ -130,7 +130,7 @@ JumpEndOf(jump InstructionEntry) Number
 	GpuLayerSamples.Trailing.IsWritingResult(2)
 	MlirLoops.Collecting.function.method.IsWritingResult(0) is false
 	CountingLoop.IsWritingResult(1) is false
-	MethodEntry(GoRun, instructions = (CountingLoop.instructions.First, MlirLoops.Emptied)).IsWritingResult(0) is false
+	MethodEntry(GoRun, instructions = (CountingLoop.instructions.First, MlirSteps.Emptied)).IsWritingResult(0) is false
 	MethodEntry(GoRun, instructions = InstructionEntry(MlirLists.Pushing, texts = ("x"))).IsWritingResult(-1) is false
 	Branching.JumpEndOf(Branching.instructions(0)) is 2
 	Branching.JumpEndOf(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 5)) is 4

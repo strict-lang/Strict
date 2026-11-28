@@ -11,7 +11,7 @@ constant Flooring = Floored.method.instructions(1)
 constant Moves = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
 constant Controls = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd, InstructionType.LoopEnd, InstructionType.CheckError)
 constant Values = ("Number", "Boolean")
-constant Brief = (MlirLoops.Emptied, InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 123))
+constant Brief = (MlirSteps.Emptied, InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 123))
 constant Words = MethodEntry(GpuNumberSamples.Ranged, instructions = Brief + GpuNumberSamples.Ranged.instructions.Slice(3, 5))
 constant Short = MlirGpuCheck(MlirFunction(MlirLoops.Ranging.function, method = Words), 3)
 constant Heading = MlirGpuCheck(MlirFunction(List(TypeEntry) + GpuChoiceSamples.Headed, GpuChoiceSamples.Headed, GpuChoiceSamples.Heading), 2)
@@ -19,7 +19,7 @@ constant Rows = ("", "List(Number)", "List(Numbers)", "List(List(Number))")
 constant Compiled = MlirGpuCheck(MlirParallel.Compiling.function, 2)
 IsGpu Boolean
 	MlirGpuCheck(MlirLoops.Ranging.function, 3).IsGpu and Short.IsGpu is false
-	MlirGpuCheck(MlirParallel.Doubling.function, 2).IsGpu and Compiled.IsGpu is false
+	MlirGpuCheck(MlirSteps.Doubling, 2).IsGpu and Compiled.IsGpu is false
 	MlirCost(function, position).IsCompiler then false else IsShort is false and IsKernelLoop
 IsShort Boolean
 	Short.IsShort and Doubling.IsShort is false and MlirGpuCheck(MlirLoops.Ranging.function, 3).IsShort is false
@@ -44,7 +44,7 @@ IsPure Boolean
 	Doubling.IsPure
 	MlirGpuCheck(MlirKernel.Doubler, 2).IsPure
 	Timing.IsPure is false
-	isSimple = MlirKernel(function, position).IsSimple and MlirInstruction(function, position).IsCollecting
+	isSimple = MlirKernelShape(function, position).IsSimple and MlirInstruction(function, position).IsCollecting
 	isSimple or MlirParallel(function, position).IsParallel
 IsDeviceBody Boolean
 	Doubling.IsDeviceBody
