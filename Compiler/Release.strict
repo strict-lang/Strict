@@ -104,6 +104,8 @@ Sidecar(release Text)
 	for Sidecars
 		if isWeb is false
 			PtxLibraries.Of(base).Place(base, value, release)
+	if isWeb is false
+		PtxPrune(release).Prune(base)
 Mirror(target Text)
 	Release("Compiler/output/A").Mirror("Compiler/output/Release/Web/Content") is not Error
 	if target is ""

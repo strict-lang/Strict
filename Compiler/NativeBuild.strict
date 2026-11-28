@@ -62,10 +62,10 @@ Device(program Text, base Text, root Text) Text
 	if failure is not ""
 		return Check("Native compilation failed, " + failure + Command.AdviseBootstrap(base))
 	marker = program.IndexOf("\n" + MlirGpu.Marker)
-	if marker < 0 or isFast
-		return PtxCache(base).Unlaunch(program)
+	device = marker < 0 then "" else program.Substring(marker + 1, program.Length - marker - 1)
+	if marker < 0 or isFast or DeviceParts.IsLaunched(program, device) is false
+		return PtxCache(base).Unship(program)
 	gpu = DeviceBuild(Toolchain(Platform.Current, root))
-	device = program.Substring(marker + 1, program.Length - marker - 1)
 	ptx = Target is Platform.Current then gpu.Build(base, device, MlirTensors.Attending.Used(program)) else List(Text)
 	Check(gpu.Emb(program.Substring(0, marker), ptx, base))
 Check(built Text) Text

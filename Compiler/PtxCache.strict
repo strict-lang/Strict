@@ -9,6 +9,13 @@ constant Combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
 constant Quoted = "module {\n  \"" + MlirGpu.Marker + "\"\n"
 constant Pruning = " --symbol-dce --mlir-disable-threading -o "
+Unship(program Text) Text slow
+	PtxCache("Compiler/output/Unshipped").HasWritten(List(Text) + "// stale", ".ptx")
+	PtxCache("Compiler/output/Unshipped").Unship("module {\n}") is "module {\n" + Empty
+	File("Compiler/output/Unshipped.ptx").Exists is false
+	for Release.Sidecars
+		File(base + value).Delete
+	Unlaunch(program)
 Unlaunch(program Text) Text
 	Sample.Unlaunch("module {\n}") is "module {\n" + Empty
 	Sample.Unlaunch("module {\n}\n" + DeviceBuild.Doubling) is "module {\n" + Empty

@@ -1,0 +1,38 @@
+has release Text
+constant Pruned = PtxPrune("Compiler/output/Pruned")
+Prune(base Text) slow
+	File("Compiler/output/Pruned/ptx/Kept.ptx").Write("// strict program 1 needs ptx/sm_75/Used,") is not Error
+	File("Compiler/output/Pruned/ptx/sm_75/Used.ptx").Write("// strict library ptx/sm_75/Used needs ") is not Error
+	File("Compiler/output/Pruned/ptx/sm_75/Stale.ptx").Write("// strict library ptx/sm_75/Stale needs ") is not Error
+	File("Compiler/output/Pruned/ptx/Gone.ptx").Write("// strict program 2 needs ptx/sm_75/Stale,") is not Error
+	Pruned.Prune("Compiler/output/Pruned/obj/Gone") is not Error
+	File("Compiler/output/Pruned/ptx/Gone.ptx").Exists is false
+	File("Compiler/output/Pruned/ptx/Kept.ptx").Exists and File("Compiler/output/Pruned/ptx/sm_75/Used.ptx").Exists
+	File("Compiler/output/Pruned/ptx/sm_75/Stale.ptx").Exists is false
+	name = Path(base).FileName.text
+	for PtxLibraries.Endings
+		if File(Path(base).PathOnly.text + "/" + name + value).Exists is false
+			File(release + "/ptx/" + name + value).Delete
+	needed = Gather
+	for target, path in Directory.Directories(release + "/ptx"), Directory.Files(target, "*.ptx")
+		if Stem(path) is not in needed
+			File(path).Delete
+	Clear
+Clear slow
+	File("Compiler/output/Cleared/ptx/shared.runtime.ptx").Write("// runtime") is not Error
+	File("Compiler/output/Cleared/ptx/sm_75/Stale.ptx").Write("// strict library ptx/sm_75/Stale needs ") is not Error
+	PtxPrune("Compiler/output/Cleared").Clear is not Error and Directory.Exists("Compiler/output/Cleared/ptx") is false
+	PtxPrune("Compiler/output/Missing").Clear is not Error
+	shared = Directory.Files(release + "/ptx", "shared.*").Length
+	if Directory.Exists(release + "/ptx") and Directory.Files(release + "/ptx", "*.ptx").Length is shared
+		Directory.Delete(release + "/ptx")
+Gather Texts slow
+	PtxPrune("Compiler/output/Missing").Gather.Length is 0
+	mutable stems = List(Mutable(Text))
+	for Directory.Files(release + "/ptx", "*.ptx")
+		stems = stems + PtxLibraries(release, "").Traverse(value, ".ptx")
+	stems
+Stem(path Text) Text
+	Pruned.Stem("Compiler/output/Pruned/ptx/sm_75/A.older.ptx") is "ptx/sm_75/A"
+	relative = path.Replace("\\", "/").Substring(release.Length + 1)
+	relative.Substring(0, relative.IndexOf("."))

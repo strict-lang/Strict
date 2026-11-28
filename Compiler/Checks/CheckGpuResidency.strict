@@ -87,10 +87,9 @@ CheckViewingAndPending(folder Text) slow
 UpdatedPair Text
 	(PairA + "\n" + PairB).Replace("has imaginary Number\n", "has imaginary Number\nconstant Zero = Pair(0, 0)\n")
 BuiltAndRan(folder Text, name Text, code Text, allGpu Boolean, downloads Boolean) Text slow
-	File(folder + "/" + name + ".strict").Write(code.Split("\n"))
-	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/" + name + ".strict", ToolSeconds)
-	if built.exitCode is not 0
-		return Error("BuildFailed " + name + ": " + built.Output + built.error)
+	built = CheckMemory.Build(folder, name, code, "", true)
+	if built is Error
+		return built
 	win = Process.OperatingSystem is "Windows"
 	dl = downloads then (win then "set STRICT_GPU_DOWNLOADS=1&& " else "STRICT_GPU_DOWNLOADS=1 ") else ""
 	gStr = (win then "set STRICT_GPU=" + (allGpu then "all" else "") + "&& " else "STRICT_GPU= ") + dl
