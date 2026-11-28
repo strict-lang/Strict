@@ -3,11 +3,6 @@ has isTexted Boolean
 has declared Text = ""
 constant Plain = MlirTextLists(MlirCalls(MlirCalls.Shapes, 2), false)
 constant Texted = MlirTextLists(MlirCalls(MlirCalls.Shapes, 2), true, "List")
-IsTexted(callee Text, owner Text) Boolean
-	MlirTextLists.IsTexted("Strict/List(Character)", "Strict/Text")
-	MlirTextLists.IsTexted("Strict/List(Number)", "Strict/Text") is false
-	MlirTextLists.IsTexted("Strict/List(Character)", "Strict/List(Character)") is false
-	TypeEntry.ShortName(callee) is "List(Character)" and TypeEntry.ShortName(owner) is "Text"
 IsListed Boolean
 	Texted.IsListed and Plain.IsListed is false
 	MlirTextLists(Texted, declared = "List(Character)").IsListed

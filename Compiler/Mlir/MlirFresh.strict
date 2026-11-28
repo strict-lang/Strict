@@ -11,7 +11,7 @@ IsCall(at Number, depth Number) Boolean
 	if entry.texts(1) is "from"
 		isBuilt = arguments.Length > 0 and MlirOwned(function, 0).IsFresh(function, at, arguments.First, depth)
 		return MlirLayout(function).IsStruct(entry.texts(0)) or isBuilt
-	if MlirNatives(function, at).Helper(entry.texts(0), entry.texts(1), arguments.Length) is in MlirNatives.Destining
+	if MlirHelpers(function, at).Helper(entry.texts(0), entry.texts(1), arguments.Length) is in MlirNatives.Destining
 		return true
 	callees = MlirReach(function.types).Call(function, at)
 	depth < 4 and callees.Length > 0 and MlirFresh(callees.First).IsMethod(depth + 1, IsOwn(at, depth))

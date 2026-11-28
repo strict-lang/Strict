@@ -142,7 +142,7 @@ Call(function MlirFunction, position Number) List(MlirFunction)
 	if entry.kind is not InstructionType.Invoke
 		return MlirAutomatic(function).Conversions(position)
 	decoder = PayloadDecoder(entry)
-	if MlirCalls(function, position).NativeHelper(entry, decoder) is not ""
+	if MlirHelpers(function, position).IsAlwaysNative(entry, decoder)
 		return List(MlirFunction)
 	type = MlirLayout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
 	owner = MlirTraits(types).Owner(type, decoder.Callee(type))

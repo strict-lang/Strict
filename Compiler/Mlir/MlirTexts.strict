@@ -53,7 +53,7 @@ IsConversion Boolean
 	decoder = PayloadDecoder(entry)
 	target = TypeEntry.ShortName(decoder.ReturnType)
 	isTo = decoder.Text(2) is "to"
-	isPairCode = MlirCodes(function, position).IsPairCode(entry)
+	isPairCode = MlirHelpers(function, position).IsPairCode(entry)
 	isPairCode or isTo and (target.StartsWith("List(") or IsNativeConversion(entry, target))
 IsNativeConversion(entry InstructionEntry, target Text) Boolean
 	MlirTexts(Joined, 7).IsNativeConversion(Joined.method.instructions(7), "Number")

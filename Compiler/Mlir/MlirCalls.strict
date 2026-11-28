@@ -13,6 +13,8 @@ constant Holding = MlirFunction(TypeEntry.Holding, TypeEntry.Holding(1), MethodE
 constant CounterType = TypeEntry(MlirForeign.Counter.Name, MlirForeign.Counter.members, List(MethodEntry) + MlirForeign.Started)
 constant NewCounter = InstructionEntry.Invoke(2, (CounterType.Name, "from", CounterType.Name, "left", "right"), (0, 1), -1)
 constant Counters = MlirCalls(MlirFunction(List(TypeEntry) + CounterType, CounterType, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 10), InstructionEntry.LoadNumber(1, 5), NewCounter))), 2)
+constant Unvalidated = MlirValidated.Changed.function
+constant Validating = Unvalidated.method.instructions(2)
 Temp(suffix Text) Text
 	Text.Combine(MlirCalls(Shapes, 3).Print(InstructionEntry.Print("Hi"))).Length is 128
 	Text.Combine(MlirCalls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false))).Length is 448
@@ -90,7 +92,7 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	if callee.instructions.Length is 0 and target.IsForeign is false
 		return List(Text) + MlirStatements(function, position).Unsupport("call of " + type.Name + "." + decoder.Text(2))
 	types = Text.Combine(ArgumentTypes(target.Parameters.Length), ", ")
-	texts = MlirTextLists(value, MlirTextLists.IsTexted(type.Name, Owner(entry, type)), callee.declaredType)
+	texts = MlirTextLists(value, MlirHelpers(function, position).IsTextListCall(entry, type), callee.declaredType)
 	names = Text.Combine(List(Text) + texts.Instance + ArgumentNames(callee.parameters.Length), ", ")
 	called = "    " + texts.Result + " = func.call @" + MlirCached(target).Called
 	call = called + "(" + names + ") : (" + types + ") -> f64"
@@ -112,22 +114,9 @@ Defaults(callee MethodEntry, count Number) Texts
 	lines
 NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
 	MlirCalls(Shapes, 2).NativeHelper(Area, PayloadDecoder(Area)) is ""
-	if MlirCodes(function, position).IsPairCode(entry)
-		return "strict_pairs_text"
-	type = function.TypeOf(decoder.Text(1))
-	count = PayloadDecoder(entry).ArgumentCount
-	isWrite = decoder.Text(2) is "Write" and decoder.Names.Length is 1
-	name = isWrite then "Write" + decoder.Names.First.Capitalize else decoder.Text(2)
-	declared = MlirNatives(function, position).Helper(type.Name, name, count)
-	owned = MlirNatives(function, position).Helper(Owner(entry, type), name, count)
-	paired = MlirPackedKinds(function, position).PairHelper(entry, Owner(entry, type), name)
-	fallback = TypeEntry.ShortName(type.Name).StartsWith("Dictionary") or owned is "" then declared else owned
-	helper = MlirReadText(function, position).Helper(paired is "" then fallback else paired)
-	helper.StartsWith("strict_list_") and MlirTextLists.IsTexted(type.Name, Owner(entry, type)) then "" else helper
-Owner(entry InstructionEntry, type TypeEntry) Text
-	MlirCalls(Shapes, 2).Owner(Area, AreaShape) is "Shape"
-	instance = PayloadDecoder(entry).Instance
-	instance >= 0 then MlirKinds(function).KindOf(position, instance) else type.Name
+	MlirCalls(Unvalidated, 2).NativeHelper(Validating, PayloadDecoder(Validating)) is ""
+	helper = MlirHelpers(function, position).Candidate(entry, decoder)
+	helper is "strict_validated" and MlirValidated(function, position).IsKnown is false then "" else helper
 Loads(entry InstructionEntry, type TypeEntry) Texts
 	MlirCalls(Shapes, 2).Loads(Area, AreaShape).Length is 1
 	instance = PayloadDecoder(entry).Instance
