@@ -28,7 +28,7 @@ Given(name Text, format Number) Texts
 	source = "%f_" + name
 	target = "%v_" + name
 	if format < 0
-		return MlirDevice(function, position).Stores(source, target)
+		return MlirTyped.Stores(source, target)
 	bits = Bits(name, format)
 	fixed = "%format_" + name
 	data = MlirTyped.Pointer.Store(source + "_d", target + "_d")

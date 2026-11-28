@@ -2,32 +2,20 @@ has function MlirFunction
 has position Number
 has Format Number = -1
 constant Doubling = MlirDevice(MlirSteps.Doubling, 2)
-constant Twice = MlirDevice(MlirFunction(Doubling.function.types, MlirSteps.Rows, MlirSteps.Twice), 0)
-constant Layering = MlirDevice(MlirGpu.Layering.function, 2)
-constant Summing = MlirDevice(MlirFunction(MlirGpu.Layering.function.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed), 0)
+constant Twice = MlirDevice(MlirSteps.Twicing, 0)
+constant Layering = MlirDevice(GpuLayerSamples.Layering, 2)
+constant Summing = MlirDevice(MlirFunction(GpuLayerSamples.Layering.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed), 0)
 constant Exact = MlirDevice(MlirGuards.Shifted, 2)
 constant GateStores = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "gate"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "gated"))
 constant Gated = MlirDevice(MlirFunction(Doubling.function.types, MlirSteps.Rows, MethodEntry("Run", List(MemberEntry), "None", GateStores)), 0)
-constant Fixed = "%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64"
-constant DoublingHeader = "  llvm.func @Rows_Doubled_1_gpu2(" + Fixed + ", %results: i64) attributes {nvvm.kernel} {"
-constant Ending = ("    cf.br ^exit", "  ^exit:", "    llvm.return", "  }")
-constant LaunchLimits = ("    %lanesWanted = arith.constant 32 : i64", "    %lanesSingle = arith.constant 1 : i64", "    %launchBlocks = func.call @strict_device_block_count() : () -> i32")
-constant LaunchThreads = ("    %launchBlocksWide = arith.extui %launchBlocks : i32 to i64", "    %launchWidth = arith.extui %width : i32 to i64", "    %launchThreads = arith.muli %launchBlocksWide, %launchWidth : i64")
-constant LaneSelection = ("    %warpThreads = arith.muli %count, %lanesWanted : i64", "    %laneWarped = arith.cmpi uge, %launchThreads, %warpThreads : i64", "    %lanes = arith.select %laneWarped, %lanesWanted, %lanesSingle : i64")
-constant Launches = LaunchLimits + LaunchThreads + LaneSelection
+constant DoublingHeader = "  llvm.func @Rows_Doubled_1_gpu2(" + MlirKernelName.Fixed + ", %results: i64) attributes {nvvm.kernel} {"
 constant Singled = MlirDevice(MlirFunction(Twice.function, Float = "f32"), 0)
 constant RowLoad = ("    %rowed:3 = func.call @strict_device_row(%source, %at) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)", "    llvm.store %rowed#0, %v_value_d : !llvm.ptr, !llvm.ptr")
 constant Rows = RowLoad + ("    llvm.store %columns, %v_value_n : i64, !llvm.ptr", "    llvm.store %rowed#1, %v_value_b : i64, !llvm.ptr")
-Name Text
-	Doubling.Name is "Rows_Doubled_1_gpu2"
-	MlirDevice(MlirFunction(Doubling.function, Float = "f32"), 2).Name is "Rows_Doubled_1_gpu2s"
-	Exact.Name.EndsWith("_gpu2sx")
-	MlirDevice(Doubling.function, 2, 0).Name is "Rows_Doubled_1_gpu2f0"
+Kernel Texts
+	MlirKernelName(Exact.function, Exact.position).Name.EndsWith("_gpu2sx")
 	Doubling.Kernel(1) is "    %one = arith.constant 1 : i64"
 	Doubling.Kernel.Last is "  }"
-	suffix = MlirTyped(function.Float).Suffix + (function.Guarded is position then "x" else "")
-	function.Symbol + "_gpu" + position + suffix + (Format >= 0 then "f" + Format else "")
-Kernel Texts
 	Doubling.Kernel.First is DoublingHeader
 	Text.Combine(MlirDevice(MlirGroups.Norming.function, 2).Kernel).IndexOf("@strict_device_group_lanes(%group)") > 0
 	Text.Combine(Doubling.Kernel).IndexOf("func.call @Rows_Twice_1_device(") > 0
@@ -37,7 +25,8 @@ Kernel Texts
 	call = MlirGroups(function, position).Call
 	if function.Group < 0 and call >= 0
 		return MlirDevice(MlirFunction(function, Group = call), position, Format).Kernel
-	header = "  llvm.func @" + Name + "(" + Fixed + Freed + MlirPassed(function, position).Header
+	name = MlirKernelName(function, position, Format).Name
+	header = "  llvm.func @" + name + "(" + MlirKernelName.Fixed + Freed + MlirPassed(function, position).Header
 	body = MlirBatched(function, position).Body
 	(List(Text) + header) + Slots + Given + Indexed + body + MlirBatched(function, position).Ending
 Freed Text
@@ -78,14 +67,6 @@ Assumed Texts
 	for MlirGuards(function, position).Parameters
 		lines = lines + MlirTyped.Integer.Store("%one", "%v_" + value + "_q")
 	lines
-Stores(source Text, target Text) Texts
-	Doubling.Stores("%a", "%b").First is "    llvm.store %a_d, %b_d : !llvm.ptr, !llvm.ptr"
-	Singled.Entry(1) is "    llvm.store %p0_e, %v_value_e : i64, !llvm.ptr"
-	Singled.Entry(2) is "    llvm.store %p0_q, %v_value_q : i64, !llvm.ptr"
-	Singled.Entry(4) is "    llvm.store %p1_e, %v_number_e : i64, !llvm.ptr"
-	Singled.Entry(5) is "    llvm.store %p1_q, %v_number_q : i64, !llvm.ptr"
-	for MlirTyped.Parts
-		MlirTyped(MlirTyped.Types(index)).Store(source + value, target + value)
 Function Texts
 	Twice.Function.First.EndsWith("%lane: i64, %lanes: i64, %p0: f64, %p1: f64) -> !llvm.struct<(f64)> {")
 	Twice.Function.Last is "  }"
@@ -99,30 +80,27 @@ Function Texts
 	header = "  func.func private @" + symbol + "(" + Text.Combine(typed, ", ") + ") -> " + returned + " {"
 	(List(Text) + header) + Slots + Entry + Emit(0, function.method.instructions.Length) + "  }"
 Slots Texts
+	Singled.Slots(1) is "    %flag.private = llvm.alloca %one x i1 : (i64) -> !llvm.ptr<5>"
+	Singled.Slots(3) is "    %inexact = arith.constant 0 : i64"
+	Singled.Slots(4) is "    %r0.private = llvm.alloca %one x f32 : (i64) -> !llvm.ptr<5>"
+	Gated.Slots(3) is "    %r0.private = llvm.alloca %one x f64 : (i64) -> !llvm.ptr<5>"
 	Doubling.Slots.Last is "    %loop2 = llvm.addrspacecast %loop2.private : !llvm.ptr<5> to !llvm.ptr"
 	Gated.Slots.Index("    %v_gate_d = llvm.addrspacecast %v_gate_d.private : !llvm.ptr<5> to !llvm.ptr") > 0
 	mutable lines = (List(Text) + "    %one = arith.constant 1 : i64") + MlirTyped("i1").Private("%flag")
 	lines = function.Float is "f32" then lines + MlirTyped.Integer.Constant("%inexact", "0") else lines
 	for LoadReuse(function.method.instructions).RegisterCount
-		lines = lines + Slot("%r" + index)
+		lines = lines + MlirExact(function, 0).Allocate("%r" + index)
 	for function.VariableNames
-		lines = lines + Slot("%v_" + value)
+		lines = lines + MlirExact(function, 0).Allocate("%v_" + value)
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin
 			lines = lines + MlirTyped.Integer.Private("%loop" + index)
 	lines + MlirBatched(function, position).Slots
-Slot(name Text) Texts
-	Doubling.Slot("%r0").Last is "    %r0_b = llvm.addrspacecast %r0_b.private : !llvm.ptr<5> to !llvm.ptr"
-	Singled.Slots(1) is "    %flag.private = llvm.alloca %one x i1 : (i64) -> !llvm.ptr<5>"
-	Singled.Slots(3) is "    %inexact = arith.constant 0 : i64"
-	Singled.Slots(4) is "    %r0.private = llvm.alloca %one x f32 : (i64) -> !llvm.ptr<5>"
-	Singled.Slot("%r0").Last is "    llvm.store %inexact, %r0_q : i64, !llvm.ptr"
-	Gated.Slots(3) is "    %r0.private = llvm.alloca %one x f64 : (i64) -> !llvm.ptr<5>"
-	mutable lines = MlirTyped(function.Float).Private(name)
-	for MlirTyped.Parts
-		lines = lines + MlirTyped(MlirTyped.Types(index)).Private(name + value)
-	lines + MlirExact(function, 0).Slots(name)
 Entry Texts
+	Singled.Entry(1) is "    llvm.store %p0_e, %v_value_e : i64, !llvm.ptr"
+	Singled.Entry(2) is "    llvm.store %p0_q, %v_value_q : i64, !llvm.ptr"
+	Singled.Entry(4) is "    llvm.store %p1_e, %v_number_e : i64, !llvm.ptr"
+	Singled.Entry(5) is "    llvm.store %p1_q, %v_number_q : i64, !llvm.ptr"
 	Twice.Entry is ("    llvm.store %p0, %v_value : f64, !llvm.ptr", "    llvm.store %p1, %v_number : f64, !llvm.ptr")
 	Summing.Entry.Last is "    llvm.store %p2_b, %v_input_b : i64, !llvm.ptr"
 	"    llvm.store %m0, %v_heads : f64, !llvm.ptr" is in MlirDevice(MlirDeviceMembers.Head, 0).Entry
@@ -133,7 +111,7 @@ Entry Texts
 	for function.method.parameters
 		number = "%p" + (index + 1)
 		stored = StoredParameter(number, "%v_" + value.Name, value.Name, exact)
-		lines = calls.IsList(index) then lines + Stores(number, "%v_" + value.Name) else lines + stored
+		lines = calls.IsList(index) then lines + MlirTyped.Stores(number, "%v_" + value.Name) else lines + stored
 	lines + MlirDeviceMembers(function).Store(function.Float)
 StoredParameter(number Text, slot Text, name Text, exact MlirExact) Texts
 	Doubling.StoredParameter("%p0", "%v_value", "value", MlirExact(Doubling.function, 0)).Length is 1
@@ -149,17 +127,6 @@ Indexed Texts
 	constant sum = "    %sum = arith.addi %start, %thread : i32"
 	constant global = "    %global = arith.extui %sum : i32 to i64"
 	(thread, block, width, start, sum, global) + MlirBatched(function, position).Indexed
-Laned Texts
-	Layering.Laned.First is "    %lanes = arith.constant 32 : i64"
-	Doubling.Laned.First is "    %lanes = arith.constant 1 : i64"
-	Text.Combine(MlirDevice(MlirDeviceSums.Spreading.function, 2).Laned).IndexOf("@strict_device_block_count()") > 0
-	MlirDevice(MlirDeviceSums.Spreading.function, 2).Laned.Last is "    %lane = arith.remui %global, %lanes : i64"
-	Layering.Laned.Last is "    %lane = arith.remui %global, %lanes : i64"
-	constant divided = ("    %at = arith.divui %global, %lanes : i64", "    %lane = arith.remui %global, %lanes : i64")
-	sums = MlirDeviceSums(function, position)
-	if sums.IsSpread
-		return Launches + divided
-	List(Text) + MlirTyped.Integer.Constant("%lanes", sums.IsWarped then "32" else "1") + divided
 Started Texts
 	Doubling.Started.Last is "    llvm.store %element, %v_value : f64, !llvm.ptr"
 	Layering.Started.Last is "    llvm.store %rowed#1, %v_value_b : i64, !llvm.ptr"

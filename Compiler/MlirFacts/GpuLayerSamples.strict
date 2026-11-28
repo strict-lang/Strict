@@ -34,3 +34,5 @@ constant Rowed = MethodEntry("Rowed", List(MemberEntry) + MemberEntry("rows", "S
 constant Layered = TypeEntry("Strict/Layered", (MemberEntry("weights", "Strict/List(Numbers)", List(InstructionEntry), false), MemberEntry("biases", "Strict/List(Number)", List(InstructionEntry), false)), (Sums, Summed, Picked, Measured))
 constant Gathered = MethodEntry("Gathered", List(MemberEntry) + ChosenIndices, "Strict/List(Numbers)", Choosing + CheckedWritten + ResultReturned)
 constant Gathering = MlirFunction(List(TypeEntry) + Layered, Layered, Gathered)
+constant Checking = MlirFunction(MlirSteps.Doubling.types, MlirSteps.Rows, Checked)
+constant Layering = MlirFunction(List(TypeEntry) + Layered, Layered, Sums)

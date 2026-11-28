@@ -1,7 +1,7 @@
 has function MlirFunction
 has at Number
 has callee MlirFunction
-constant Twice = MlirDeviceCalls(MlirSteps.Doubling, 4, MlirDevice.Twice.function)
+constant Twice = MlirDeviceCalls(MlirSteps.Doubling, 4, MlirSteps.Twicing)
 constant Twicing = Twice.function.method.instructions(4)
 constant Flooring = MlirDeviceCalls(MlirGpuCheck.Floored, 1, MlirGpuCheck.Floored)
 constant Rounding = InstructionEntry.Invoke(1, ("Strict/Float8", "from", "Strict/Float8", "number"), List(Number) + 0, -1)
@@ -26,7 +26,7 @@ constant Logarithmic = InstructionEntry.Invoke(1, ("Strict/Number", "Logarithm",
 constant Natives = ("Floor", "Logarithm", "from", "Sin", "Cos")
 constant Approximations = ("Logarithm", "Sin", "Cos")
 constant Symbols = ("logarithm", "sine", "cosine")
-constant Summing = MlirDeviceCalls(MlirGpu.Layering.function, 5, MlirDeviceStatements.Summed)
+constant Summing = MlirDeviceCalls(GpuLayerSamples.Layering, 5, MlirDeviceStatements.Summed)
 Temp(suffix Text) Text
 	Twice.Temp("i") is "%d4i"
 	"%d" + at + suffix

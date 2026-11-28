@@ -28,7 +28,7 @@ constant Unsized = InstructionEntry.Invoke(10, SquaredCall(0).texts, (1, 8, 8), 
 constant Twice = MlirGroups(MlirFunction(Norming.function, method = MethodEntry(Normed, instructions = Normed.instructions.Slice(0, 11) + Unsized + Normed.instructions.Slice(11, 6))), 2)
 Call Number
 	Norming.Call is 11 and Twice.Call is -1
-	MlirGroups(MlirGpu.Layering.function, 2).Call is -1
+	MlirGroups(GpuLayerSamples.Layering, 2).Call is -1
 	if MlirInstruction(function, position).Collection is not ""
 		return Number.NotFound
 	mutable found = -1

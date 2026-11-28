@@ -10,7 +10,7 @@ constant Squaring = MlirDoubles(MlirFunction(Tabling.function.types, MlirSteps.R
 IsFailing Boolean
 	Squaring.IsFailing
 	Tabling.IsFailing is false
-	MlirDoubles(MlirGpu.Doubling.function, 2).IsFailing is false
+	MlirDoubles(MlirSteps.Doubling, 2).IsFailing is false
 	Text.Combine(MlirGpu.Kernels(Squaring.function)).IndexOf("_gpu2s(") > 0
 	Text.Combine(MlirGpu.Kernels(Squaring.function)).IndexOf("_gpu2(") is -1
 	MlirGuards(MlirFunction(Squaring.function, Guarded = 2), 2).Named.First.IndexOf("(\"\00") > 0
@@ -31,12 +31,12 @@ Fails(inspected MlirFunction, first Number, limit Number, depth Number) Boolean
 IsKept Boolean
 	Tabling.IsKept
 	Squaring.IsKept is false
-	MlirDoubles(MlirGpu.Doubling.function, 2).IsKept is false
+	MlirDoubles(MlirSteps.Doubling, 2).IsKept is false
 	MlirDoubles(MlirLoops.Counting.function, 0).IsKept is false
 	isPlain = Uses(InstructionType.Invoke) is false and Uses(InstructionType.Power) is false
 	MlirInstruction(function, position).IsCollecting and IsListed is false and isPlain
 IsListed Boolean
-	MlirDoubles(MlirGpu.Doubling.function, 2).IsListed
+	MlirDoubles(MlirSteps.Doubling, 2).IsListed
 	Tabling.IsListed is false
 	if MlirInstruction(function, position).Collection is not ""
 		return true

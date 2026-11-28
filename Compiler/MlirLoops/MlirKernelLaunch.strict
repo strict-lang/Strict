@@ -9,7 +9,7 @@ EmitLaunch(operands Text) Texts
 	if MlirWholeKernel(function, position).IsKernel is false
 		return List(Text) + ("    " + temp + "pr = func.call @strict_parallel" + operands)
 	gpu = MlirGpu(function, position)
-	name = MlirDevice(function, position).Name
+	name = MlirKernelName(function, position).Name
 	addresses = (gpu.Address("gp", "strict_gpu_ptx"), gpu.Address("gk", "k" + name), gpu.Address("gs", "f" + name))
 	addresses + gpu.Values + Sizes + ("    " + temp + "pr = func.call @strict_gpu_shared(" + Shared + ") : " + Sharing)
 Sizes Texts

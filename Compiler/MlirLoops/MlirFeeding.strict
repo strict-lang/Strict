@@ -59,8 +59,8 @@ Invoke(calls MlirDeviceCalls, result Text, operands Text) Texts
 	call = "    " + result + "r = func.call @" + Symbol(calls.callee) + operands
 	(List(Text) + (call + " : (" + calls.Types + ") -> " + MlirExact(function, at).Returned)) + Unpack(result)
 Symbol(callee MlirFunction) Text
-	Summing.Symbol(MlirDevice.Twice.function) is "Rows_Twice_1_device"
-	Singled.Symbol(MlirFunction(MlirDevice.Twice.function, Whole = ("b", "a"))) is "Rows_Twice_1_devicesx_a_b"
+	Summing.Symbol(MlirSteps.Twicing) is "Rows_Twice_1_device"
+	Singled.Symbol(MlirFunction(MlirSteps.Twicing, Whole = ("b", "a"))) is "Rows_Twice_1_devicesx_a_b"
 	callee.Symbol + "_device" + MlirTyped(function.Float).Suffix + callee.Variant
 Call(number Text, target Text) Texts
 	Singled.Call("%d6", "%r4").Last is "    llvm.store %d6_q, %r4_q : i64, !llvm.ptr"

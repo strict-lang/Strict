@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Layering = MlirDots(MlirGpu.Layering.function, 2)
+constant Layering = MlirDots(GpuLayerSamples.Layering, 2)
 constant Extra = MemberEntry("extra", "Strict/List(Number)", List(InstructionEntry), false)
 constant ExtraRead = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "extra")
 constant BothInstructions = (GpuLayerSamples.Summed.instructions.Slice(0, 12) + ExtraRead) + GpuLayerSamples.Summed.instructions.Slice(12, 2)

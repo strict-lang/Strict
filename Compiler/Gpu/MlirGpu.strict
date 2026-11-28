@@ -2,10 +2,10 @@ has function MlirFunction
 has position Number
 constant Doubling = MlirGpu(MlirSteps.Doubling, 2)
 constant Timing = MlirGpu(MlirSteps.Timing, 2)
-constant Checking = MlirGpu(MlirFunction(Doubling.function.types, MlirSteps.Rows, GpuLayerSamples.Checked), 2)
-constant Layering = MlirGpu(MlirFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, GpuLayerSamples.Sums), 2)
+constant Checking = MlirGpu(GpuLayerSamples.Checking, 2)
+constant Layering = MlirGpu(GpuLayerSamples.Layering, 2)
 constant SlotGlobal = "  llvm.mlir.global internal @fRows_Doubled_1_gpu2(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
-constant Twiced = List(MlirFunction) + MlirDevice.Twice.function
+constant Twiced = List(MlirFunction) + MlirSteps.Twicing
 constant Headed = (MlirFunction(MlirDeviceMembers.Head, Whole = List(Text) + "heads"), MlirFunction(MlirDeviceMembers.Head, Whole = List(Text) + "position"))
 constant Indexing = "] : (!llvm.ptr) -> !llvm.ptr, f64"
 constant Marker = "// device kernels"
@@ -41,7 +41,7 @@ Launched Texts
 Run Texts
 	Text.Combine(Doubling.Run).IndexOf("%t2gy, %t2gg, %t2gpf, %t2gj)") > 0
 	Text.Combine(MlirGpu(MlirTokens.Summing.function, 2).Run).IndexOf("@strict_gpu_tokens(%t2gp, %t2gc, %t2gh0") > 0
-	name = MlirDevice(function, position).Name
+	name = MlirKernelName(function, position).Name
 	addresses = (Address("gp", "strict_gpu_ptx"), Address("gk", "k" + name), Address("gs", "f" + name))
 	tokens = MlirTokenLaunch(function, position)
 	lanes = MlirDeviceSums(function, position).Lanes(Temp("gy"), Temp("gc")) + MlirGrouped(function, position).Launched
@@ -173,9 +173,9 @@ Devices(inspected MlirFunction, first Number, limit Number, depth Number) List(M
 				found = found + sub + Devices(sub, 0, sub.method.instructions.Length, depth + 1)
 	found
 Functions(callees List(MlirFunction)) Texts
-	MlirGpu.Functions(List(MlirFunction) + MlirDevice.Twice.function).First.IndexOf("@Rows_Twice_1_device(") > 0
+	MlirGpu.Functions(List(MlirFunction) + MlirSteps.Twicing).First.IndexOf("@Rows_Twice_1_device(") > 0
 	Text.Combine(MlirGpu.Functions(Twiced)).IndexOf("@Rows_Twice_1_devices(") > 0
-	MlirGpu.Functions(Twiced + MlirDevice.Twice.function) is MlirGpu.Functions(Twiced)
+	MlirGpu.Functions(Twiced + MlirSteps.Twicing) is MlirGpu.Functions(Twiced)
 	mutable lines = List(Mutable(Text))
 	mutable symbols = List(Mutable(Text))
 	for callees

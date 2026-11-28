@@ -25,5 +25,6 @@ constant Rows = TypeEntry("Strict/Rows", List(MemberEntry), (Twice, Doubled, Tim
 constant Maker = TypeEntry("Strict/Shape", MlirFunction.Shape.members, List(MethodEntry) + Making)
 constant Logged = MethodEntry(Timed, instructions = Timed.instructions.Slice(0, 4) + Effects + Timed.instructions.Slice(5, 2))
 constant Doubling = MlirFunction(List(TypeEntry) + Rows, Rows, Doubled)
+constant Twicing = MlirFunction(Doubling.types, Rows, Twice)
 constant Timing = MlirFunction(List(TypeEntry) + Rows, Rows, Timed)
 constant Checker = MlirFunction(List(TypeEntry) + Maker, Maker, MethodEntry("Checked", List(MemberEntry) + Sizing, "Strict/Shape", Making.instructions.Slice(0, 2) + Validating + InstructionEntry.Return(2)))

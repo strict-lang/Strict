@@ -79,7 +79,7 @@ Emit(loading Boolean, linear Boolean = false) Texts
 			lines = lines + reads.Compute(value)
 	lines
 Ending Texts
-	Gathered.Ending is MlirDevice.Ending
+	Gathered.Ending is MlirTyped.Ending
 	Paired.Ending(1) is "  ^computeNextBlock:" and Paired.Ending(6) is "  ^stored:"
 	Paired.Ending(2) is "    %computeNext = arith.addi %compute_at, %one : i64"
 	Paired.Ending(3) is "    %computeIndex = arith.addi %compute_batchIndex, %one : i64"
@@ -89,7 +89,7 @@ Ending Texts
 		return MlirGrouped(function, position).Ending
 	next = Advance("compute", "compute_batchIndex", "compute_at", "stored")
 	stored = function.Float is "f32" then MlirBatchReads(function, position).Stored else List(Text)
-	next + "  ^stored:" + stored + MlirDevice.Ending
+	next + "  ^stored:" + stored + MlirTyped.Ending
 Advance(label Text, index Text, at Text, done Text) Texts
 	Paired.Advance("l", "i", "a", "d").First is "    cf.br ^lNextBlock"
 	Paired.Advance("l", "i", "a", "d").Last.StartsWith("    llvm.cond_br %lMore, ^l(%lNext, %lIndex : i64, i64), ^d {")

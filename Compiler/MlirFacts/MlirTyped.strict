@@ -7,6 +7,7 @@ constant Parts = ("_d", "_n", "_b")
 constant Types = ("!llvm.ptr", "i64", "i64")
 constant PowerCall = "@strict_device_powers(%failed, %a, %b) : (!llvm.ptr, f32, f32) -> f32"
 constant Elements = " : (!llvm.ptr, i64, i64, i64) -> "
+constant Ending = ("    cf.br ^exit", "  ^exit:", "    llvm.return", "  }")
 Load(target Text, slot Text) Text
 	Integer.Load("%a", "%s") is "    %a = llvm.load %s : !llvm.ptr -> i64"
 	"    " + target + " = llvm.load " + slot + " : !llvm.ptr -> " + type
@@ -71,3 +72,7 @@ Given(source Text, slot Text) Texts
 	if type is "f64"
 		return List(Text) + Store(source, slot)
 	("    " + source + "_s = arith.truncf " + source + " : f64 to " + type, Store(source + "_s", slot))
+Stores(source Text, target Text) Texts
+	MlirTyped.Stores("%a", "%b").First is "    llvm.store %a_d, %b_d : !llvm.ptr, !llvm.ptr"
+	for MlirTyped.Parts
+		MlirTyped(MlirTyped.Types(index)).Store(source + value, target + value)

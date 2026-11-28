@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
 constant Norming = MlirGrouped(MlirFunction(MlirGroups.Norming.function, Group = 11), 2)
-constant Doubling = MlirGrouped(MlirGpu.Doubling.function, 2)
+constant Doubling = MlirGrouped(MlirSteps.Doubling, 2)
 constant Calling = MlirGrouped(MlirGroups.Norming.function, 11)
 constant Remembering = MlirGrouped(Norming.function, 11)
 constant Allocated = " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
@@ -30,9 +30,9 @@ Indexed Texts
 	Doubling.Indexed.Last is "    cf.cond_br %inside, ^body, ^exit"
 	Norming.Indexed.Last is "    cf.cond_br %inside, ^body(%atFirst : i64), ^exit"
 	if function.Group < 0
-		return MlirDevice(function, position).Laned + Plain
+		return MlirDeviceSums(function, position).LaneIndexes + Plain
 	size = function.Load("%groupd", "%v_" + MlirGroups(function, position).Size(function.Group))
-	memo = MlirDevice(function, position).Slot("%groupMemo")
+	memo = MlirExact(function, 0).Allocate("%groupMemo")
 	target = MlirGroupBatched(function, position).IsUsed then "^quadEntry" else "^body(%atFirst : i64)"
 	looped = (Looped.First, "    cf.cond_br %inside, " + target + ", ^exit")
 	(size, "    %group = arith.fptosi %groupd : " + function.Float + " to i64") + Lanes + memo + looped
@@ -116,9 +116,9 @@ Ending Texts
 	Norming.Body.Length is 4
 	Norming.Ending.Last is "  }"
 	Norming.Ending(4) is "    cf.cond_br %more, ^body(%atNext : i64), ^last"
-	Doubling.Ending is MlirDevice.Ending
+	Doubling.Ending is MlirTyped.Ending
 	Text.Combine(MlirDevice(MlirGroups.Norming.function, 2).Kernel).IndexOf("^body(%atNext : i64)") > 0
-	function.Group < 0 then MlirDevice.Ending else Next + MlirDevice.Ending
+	function.Group < 0 then MlirTyped.Ending else Next + MlirTyped.Ending
 Remember(called Texts) Texts
 	Remembering.Remember(List(Text) + "    call").First is "    %t11gf = arith.cmpi eq, %at, %atFirst : i64"
 	Remembering.Remember(List(Text) + "    call").Last is "  ^t11joined:"

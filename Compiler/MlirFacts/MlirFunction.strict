@@ -110,7 +110,7 @@ Copy(source Text, destination Text, temp Text) Texts
 	MlirFiltering.Filtering.function.Label(8) is ("    cf.br ^bb8", "  ^bb8:")
 	MlirFiltering.Filtering.function.Label(7) is ("  ^bb7:")
 	MlirFiltering.Filtering.function.Label(9) is List(Text)
-	MlirGpu.Checking.function.Label(6) is ("  ^bb6:")
+	GpuLayerSamples.Checking.Label(6) is ("  ^bb6:")
 	MlirLines.Lined.Label(0) is List(Text)
 	Counter.Copy("%r0", "%v_a", "%t1").Length is 2
 	(Load(temp, source), Store(temp, destination))

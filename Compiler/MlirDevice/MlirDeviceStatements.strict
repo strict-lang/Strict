@@ -1,10 +1,10 @@
 has function MlirFunction
 has at Number
 constant Doubled = MlirSteps.Doubling
-constant Twice = MlirDevice.Twice.function
+constant Twice = MlirSteps.Twicing
 constant Singled = MlirFunction(Twice, Float = "f32")
-constant Checked = MlirGpu.Checking.function
-constant Layered = MlirGpu.Layering.function
+constant Checked = GpuLayerSamples.Checking
+constant Layered = GpuLayerSamples.Layering
 constant Summed = MlirFunction(Layered.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed)
 constant Calling = MlirDeviceStatements(Doubled, 4)
 constant Call = Doubled.method.instructions(4)

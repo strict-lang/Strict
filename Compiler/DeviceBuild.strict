@@ -10,7 +10,7 @@ constant Local = DeviceBuild(Toolchain(Platform.Current, "."))
 constant Attending = List(Text) + "Attention"
 constant Without = List(Text)
 constant Doubled = "Compiler/output/Doubled"
-constant Doubling = MlirGpu.Module(List(MlirFunction) + MlirGpu.Doubling.function)
+constant Doubling = MlirGpu.Module(List(MlirFunction) + MlirSteps.Doubling)
 Ptx(base Text, isTiling = false, kept = "") Texts
 	Missing.Ptx("Compiler/output/missing").First.StartsWith("mlir-opt failed")
 	DeviceBuild(Toolchain(Platform.MacOS, ".")).Ptx("Compiler/output/missing").First.StartsWith("mlir-opt failed")

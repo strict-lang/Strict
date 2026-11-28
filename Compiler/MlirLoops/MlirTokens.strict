@@ -28,7 +28,7 @@ constant Returned = 21
 constant Marker = "    // reads the dot products of strict_device_tokens"
 Call Number
 	Summing.Call is 15
-	MlirTokens(MlirGpu.Layering.function, 2).Call is -1
+	MlirTokens(GpuLayerSamples.Layering, 2).Call is -1
 	MlirTokens(Summing.function, -1).Call is -1
 	if position < 0
 		return Number.NotFound

@@ -185,7 +185,7 @@ Kernel Texts
 Named Texts
 	Shifts.Named.Last.EndsWith("(dense<0> : tensor<9xi64>) : !llvm.array<9 x i64>")
 	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).Named.Last.EndsWith("!llvm.array<2 x i64>")
-	name = MlirDevice(MlirFunction(function, Float = "f64", Guarded = -1), at).Name
+	name = MlirKernelName(MlirFunction(function, Float = "f64", Guarded = -1), at).Name
 	isExact = Mask > 0
 	formats = MlirFormats(function, at)
 	first = MlirDoubles(function, at).IsFailing then "" else name

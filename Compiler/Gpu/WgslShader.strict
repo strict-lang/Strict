@@ -48,7 +48,7 @@ Source Text
 IsShaded Boolean
 	Scaled.IsShaded
 	Doubling.IsShaded
-	WgslShader(MlirGpu.Timing.function, 2).IsShaded is false
+	WgslShader(MlirSteps.Timing, 2).IsShaded is false
 	Halved.IsShaded
 	WgslShader(MlirDeviceRows.Picking, 2).IsShaded
 	collection = MlirInstruction(function, position).Collection
@@ -104,7 +104,7 @@ Started Texts
 Scripts(functions List(MlirFunction)) Text
 	WgslShader.Scripts(List(MlirFunction) + Scaled.function).StartsWith(Marker + "\n;(Module[\"strictShaders\"] ||= {})")
 	WgslShader.Scripts(List(MlirFunction) + Doubling.function).IndexOf("Rows_Doubled_1_gpu2s") > 0
-	WgslShader.Scripts(List(MlirFunction) + MlirGpu.Timing.function) is ""
+	WgslShader.Scripts(List(MlirFunction) + MlirSteps.Timing) is ""
 	WgslShader.Scripts(List(MlirFunction) + Halved.function).IndexOf("Halving_Halved_") > 0
 	mutable lines = List(Text)
 	for functions
@@ -118,7 +118,7 @@ EmitShader(inspected MlirFunction) Texts
 		if value.kind is InstructionType.LoopBegin
 			shader = WgslShader(inspected, index)
 			source = shader.Source.Replace("\n", "\\n")
-			name = "[\"" + MlirDevice(inspected, index).Name + "s\"] = "
+			name = "[\"" + MlirKernelName(inspected, index).Name + "s\"] = "
 			singles = " (Module[\"strictSingles\"] ||= {})" + name + shader.Singles + ";"
 			source is "" then "" else ";(Module[\"strictShaders\"] ||= {})" + name + "\"" + source + "\";" + singles
 Singles Text

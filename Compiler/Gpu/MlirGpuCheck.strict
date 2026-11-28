@@ -1,8 +1,8 @@
 has function MlirFunction
 has position Number
-constant Doubling = MlirGpuCheck(MlirGpu.Doubling.function, 2)
-constant Timing = MlirGpuCheck(MlirGpu.Timing.function, 2)
-constant Layering = MlirGpuCheck(MlirGpu.Layering.function, 2)
+constant Doubling = MlirGpuCheck(MlirSteps.Doubling, 2)
+constant Timing = MlirGpuCheck(MlirSteps.Timing, 2)
+constant Layering = MlirGpuCheck(GpuLayerSamples.Layering, 2)
 constant Summed = MlirDeviceStatements.Summed
 constant Absolute = MlirFunction(List(TypeEntry) + GpuNumberSamples.Numbered, GpuNumberSamples.Numbered, GpuNumberSamples.Absolute)
 constant Powered = MlirFunction(List(TypeEntry) + GpuNumberSamples.Numbered, GpuNumberSamples.Numbered, GpuNumberSamples.Powered)
@@ -31,7 +31,7 @@ IsKernelLoop Boolean
 	Doubling.IsKernelLoop
 	Heading.IsKernelLoop
 	Timing.IsKernelLoop is false
-	MlirGpuCheck(MlirGpu.Checking.function, 2).IsKernelLoop
+	MlirGpuCheck(GpuLayerSamples.Checking, 2).IsKernelLoop
 	Layering.IsKernelLoop
 	MlirGpuCheck(MlirKernel.Doubler, 2).IsKernelLoop
 	MlirGpuCheck(MlirDeviceRows.Picking, 2).IsKernelLoop
@@ -109,7 +109,7 @@ IsInnerLoop(inspected MlirFunction, at Number) Boolean
 	isPlain = instruction.Collection is "" or instruction.Collection is "List(Number)"
 	isPlain and instruction.IsCollecting is false and inspected.method.instructions(at).payload(1) is not 1
 IsArithmetic(inspected MlirFunction, at Number) Boolean
-	Doubling.IsArithmetic(MlirDevice.Twice.function, 2)
+	Doubling.IsArithmetic(MlirSteps.Twicing, 2)
 	Doubling.IsArithmetic(Powered, 2)
 	entry = inspected.method.instructions(at)
 	isCalculated = entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.ArithmeticSeparator
@@ -146,7 +146,7 @@ Instance(inspected MlirFunction, at Number) Text
 	register = MlirDeviceCalls(inspected, at, inspected).Register(inspected.method.instructions(at))
 	register < 0 then "Number" else MlirKinds(inspected).KindOf(at, register)
 IsDeviceMethod(callees List(MlirFunction), depth Number) Boolean
-	Doubling.IsDeviceMethod(List(MlirFunction) + MlirDevice.Twice.function, 1)
+	Doubling.IsDeviceMethod(List(MlirFunction) + MlirSteps.Twicing, 1)
 	Layering.IsDeviceMethod(List(MlirFunction) + Summed, 1)
 	Layering.IsDeviceMethod(List(MlirFunction) + Absolute, 1)
 	if callees.Length is not 1 or callees.First.method.instructions.Length is 0

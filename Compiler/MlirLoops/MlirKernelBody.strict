@@ -12,17 +12,18 @@ constant Threads = ThreadQueries + ThreadPosition
 constant PickedCall = "@Board_Picked_2_whole_flat(%wfailed, %f_board_cells_d, %at) : (!llvm.ptr, !llvm.ptr, i64)"
 constant Cleared = ("    %wfnone = arith.constant 0 : i64", "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr")
 constant Failed = ("    %wfl = llvm.load %wfailed : !llvm.ptr -> i64", "    %wfc = arith.cmpi ne, %wfl, %wfnone : i64", "    cf.cond_br %wfc, ^wfail, ^exit", "  ^wfail:", "    llvm.store %wfl, %failed : i64, !llvm.ptr")
+constant Fixed = MlirKernelName.Fixed
 Lines Texts
-	Body.Lines.First.StartsWith("  llvm.func @Board_Blurred_1_gpu5(" + MlirDevice.Fixed + ", %f_board_cells_d: !llvm.ptr")
+	Body.Lines.First.StartsWith("  llvm.func @Board_Blurred_1_gpu5(" + Fixed + ", %f_board_cells_d: !llvm.ptr")
 	Body.Lines.Last is "  }"
 	Body.Lines(8) is "    %wfailed.private = llvm.alloca %one x i64 : (i64) -> !llvm.ptr<5>"
 	Body.Lines(11) is "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr"
 	Body.Lines(Body.Lines.Length - 5) is "    llvm.store %wfl, %failed : i64, !llvm.ptr"
 	Text.Combine(Body.Lines).IndexOf(PickedCall) > 0
-	header = "  llvm.func @" + MlirDevice(function, position).Name + "(" + MlirDevice.Fixed + Freed + Attributes
+	header = "  llvm.func @" + MlirKernelName(function, position).Name + "(" + MlirKernelName.Fixed + Freed + Attributes
 	failing = ("    %one = arith.constant 1 : i64") + MlirTyped("i64").Private("%wfailed") + Cleared
 	started = (List(Text) + header) + Threads + failing + MlirGrouped.Plain + "  ^body:"
-	started + Arguments + Stored + Failed + MlirDevice.Ending
+	started + Arguments + Stored + Failed + MlirTyped.Ending
 Kernels Texts
 	Body.Kernels.Length is Body.Lines.Length * 2 + Body.Functions.Length
 	Lines + MlirKernelBody(MlirFunction(function, Float = "f32"), position).Lines + Functions

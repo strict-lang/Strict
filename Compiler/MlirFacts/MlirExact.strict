@@ -2,6 +2,7 @@ has function MlirFunction
 has at Number
 constant Single = MlirExact(MlirFunction(MlirFunction.Counter, Float = "f32"), 2)
 constant Double = MlirExact(MlirFunction.Counter, 2)
+constant Doubled = MlirExact(MlirSteps.Doubling, 0)
 Parts Texts
 	Single.Parts is ("_e", "_q")
 	Double.Parts.Length is 0
@@ -87,3 +88,10 @@ Integer(name Text, operation Text) Text
 Temp(suffix Text) Text
 	Single.Temp("n") is "%x2n"
 	"%x" + at + suffix
+Allocate(name Text) Texts
+	Doubled.Allocate("%r0").Last is "    %r0_b = llvm.addrspacecast %r0_b.private : !llvm.ptr<5> to !llvm.ptr"
+	MlirExact(MlirDevice.Singled.function, 0).Allocate("%r0").Last is "    llvm.store %inexact, %r0_q : i64, !llvm.ptr"
+	mutable lines = MlirTyped(function.Float).Private(name)
+	for MlirTyped.Parts
+		lines = lines + MlirTyped(MlirTyped.Types(index)).Private(name + value)
+	lines + Slots(name)

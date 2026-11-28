@@ -83,12 +83,12 @@ Operand Text
 	Biases is not "" then MlirGpu(function, position).Temp("gbias") else "%zero"
 Loaded Texts
 	Summing.Loaded.Length is 0
-	MlirBiased(MlirGpu.Layering.function, 2).IsFused is false
+	MlirBiased(GpuLayerSamples.Layering, 2).IsFused is false
 	Biasing.Loaded is ("    %t2gbias = llvm.load %v_biases : !llvm.ptr -> f64")
 	Operand is "%zero" then List(Text) else List(Text) + function.Load(Operand, "%v_" + Biases)
 Fused Texts
 	Biasing.Fused(1) is "    cf.cond_br %t2gn, ^loop2exit, ^loop2kernel"
-	MlirBiased(MlirGpu.Doubling.function, 2).Fused.Length is 0
+	MlirBiased(MlirSteps.Doubling, 2).Fused.Length is 0
 	Biasing.Fused(0) is "    llvm.store %t2gb, %v_forResult : f64, !llvm.ptr"
 	Biasing.Fused(2) is "  ^loop2kernel:"
 	if IsFused is false

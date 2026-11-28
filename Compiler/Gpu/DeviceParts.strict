@@ -1,12 +1,12 @@
 constant KernelEnd = "\n// device callees\n"
 constant Separator = "\n// device callee\n"
 constant Header = "module attributes {llvm.target_triple = \"nvptx64-nvidia-cuda\"} {"
-constant Doubled = DeviceParts.Part(MlirGpu.Doubling.function)
+constant Doubled = DeviceParts.Part(MlirSteps.Doubling)
 constant Worth = "// worth the GPU"
 constant IsEveryLoop = Process.Variable("STRICT_GPU") is "all"
 Part(function MlirFunction) Text
 	Doubled.StartsWith(MlirDevice.DoublingHeader)
-	DeviceParts.Part(MlirGpu.Timing.function) is ""
+	DeviceParts.Part(MlirSteps.Timing) is ""
 	DeviceParts.Part(MlirDeviceRows.Picking).IndexOf(Worth) > 0 and Doubled.IndexOf(Worth) is -1
 	kernels = MlirGpu.Kernels(function)
 	callees = MlirGpu.Callees(function)
@@ -18,7 +18,7 @@ Part(function MlirFunction) Text
 	worth = IsWorth(function) then "\n" + Worth else ""
 	Text.Combine(kernels, "\n") + worth + KernelEnd + Text.Combine(devices, Separator)
 Parts(functions List(MlirFunction)) Texts
-	DeviceParts.Parts(List(MlirFunction) + MlirGpu.Doubling.function) is (Doubled)
+	DeviceParts.Parts(List(MlirFunction) + MlirSteps.Doubling) is (Doubled)
 	for functions
 		Part(value)
 Assemble(parts Texts) Text
@@ -40,7 +40,7 @@ Devices(parts Texts) Texts
 	Text.Combine(callees, Separator).Split(Separator).Unique - ""
 IsWorth(function MlirFunction) Boolean
 	DeviceParts.IsWorth(MlirDeviceRows.Picking)
-	DeviceParts.IsWorth(MlirGpu.Doubling.function) is false
+	DeviceParts.IsWorth(MlirSteps.Doubling) is false
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and MlirGpuCheck(function, index).IsGpu
 			if IsHeavy(function, index)
@@ -48,7 +48,7 @@ IsWorth(function MlirFunction) Boolean
 	false
 IsHeavy(function MlirFunction, position Number) Boolean
 	DeviceParts.IsHeavy(MlirDeviceRows.Picking, 2)
-	DeviceParts.IsHeavy(MlirGpu.Doubling.function, 2) is false
+	DeviceParts.IsHeavy(MlirSteps.Doubling, 2) is false
 	DeviceParts.IsHeavy(MlirGroups.Norming.function, 2)
 	DeviceParts.IsHeavy(MlirGpuContract.Running.function, 2)
 	isRead = MlirGpu(function, position).Rows(MlirGpuCheck(function, position).Free) > 0

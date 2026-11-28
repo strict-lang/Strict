@@ -4,7 +4,7 @@ constant Summing = MlirTokenLaunch(MlirTokens.Summing.function, 2)
 constant Grouped = MlirTokenLaunch(MlirTokens.Grouped.function, 2)
 constant Signature = " : (!llvm.ptr, i64, f64, f64, f64, f64, f64, f64, f64) -> f64"
 Sourced Texts
-	MlirTokenLaunch(MlirGpu.Doubling.function, 2).Sourced is ("%t2v", "1")
+	MlirTokenLaunch(MlirSteps.Doubling, 2).Sourced is ("%t2v", "1")
 	Summing.Sourced is ("%t2gb", "1")
 	MlirTokenLaunch(MlirWholeKernel.Kernel.function, 5).Sourced is ("%t5v", "1")
 	gpu = MlirGpu(function, position)
