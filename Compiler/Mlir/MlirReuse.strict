@@ -7,6 +7,7 @@ constant Find = "    %found = func.call @strict_reuse_find(%table, %keys, %count
 constant Hit = ("    cf.cond_br %found, ^hit, ^miss", "  ^hit:", "    %reused = llvm.load %kept : !llvm.ptr -> f64")
 constant Miss = ("    return %reused : f64", "  ^miss:")
 constant Keep = "    func.call @strict_reuse_keep(%table, %keys, %count, %computed) : " + Pointers + "f64) -> ()"
+constant Counted = "@strict_reuse_keep_counted(%table, %keys, %count, %computed, %registered) : " + Pointers + "f64, !llvm.ptr) -> ()"
 constant Done = ("    return %computed : f64", "  }")
 constant Allocated = "    %keys = llvm.alloca %count x f64 : (i64) -> !llvm.ptr"
 constant Linkage = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
@@ -19,13 +20,18 @@ constant Elapsed = InstructionEntry.Invoke(0, ("Strict/Process", "Elapsed", "Str
 constant Timed = MethodEntry(TailCalls.Counting, instructions = (Elapsed, InstructionEntry.Return(0)))
 constant Elements = MemberEntry("elements", "Strict/List(Number)", List(InstructionEntry), false)
 constant Listed = TypeEntry("Strict/Listed", List(MemberEntry) + Elements, List(MethodEntry) + Inliner.First)
+constant Items = MemberEntry("items", "Strict/List(Mutable(Number))", List(InstructionEntry), false)
+constant Growing = TypeEntry("Strict/Growing", List(MemberEntry) + Items, List(MethodEntry))
+constant Shaped = MlirFunction(List(TypeEntry) + Listed + Growing, Listed, Inliner.First)
+constant Plainly = ("Strict/Number", "Strict/Boolean")
+constant Listing = MlirFunction(Shaped, method = MethodEntry(TailCalls.Counting, declaredType = "Strict/Listed"))
 constant Plain = MethodEntry(TailCalls.Counting, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 IsReused Boolean
 	MlirReuse(Counting).IsReused
 	MlirReuse(MlirFunction.Counter).IsReused is false
 	MlirReuse(MlirCalls.Shapes).IsReused is false
 	method = function.method
-	if method.parameters.Length is 0 or method.declaredType is not "Strict/Number"
+	if method.parameters.Length is 0 or IsKeyable(method.declaredType) is false
 		return false
 	itself = MlirFunction(function, safeCalls = Dictionary((function.Symbol, 1)))
 	isPlain = IsNumbered and IsWorth and IsDetached and IsSealed(function, 0)
@@ -67,11 +73,42 @@ IsSealed(inspected MlirFunction, depth Number) Boolean
 			if callees.Length > 0 and (depth >= 3 or IsSealed(callees.First, depth + 1) is false)
 				return false
 	true
+IsKeyable(typeName Text) Boolean
+	MlirReuse(Counting).IsKeyable("Strict/Number") and MlirReuse(Counting).IsKeyable("Strict/Boolean")
+	MlirReuse(Shaped).IsKeyable("Strict/Listed")
+	MlirReuse(Shaped).IsKeyable("Strict/Growing") is false
+	MlirReuse(Counting).IsKeyable("Strict/List(Number)") is false
+	MlirReuse(Counting).IsKeyable("Strict/Logger") is false
+	MlirReuse(Counting).IsKeyable("Strict/Missing") is false
+	if typeName is in Plainly
+		return true
+	short = TypeEntry.ShortName(typeName)
+	if short is in Changing or typeName.IndexOf("(") >= 0
+		return false
+	for function.types
+		if TypeEntry.ShortName(value.Name) is short
+			return IsUnchanging(value)
+	false
+IsUnchanging(type TypeEntry) Boolean
+	MlirReuse(Shaped).IsUnchanging(Listed) and MlirReuse(Shaped).IsUnchanging(Growing) is false
+	for type.members
+		if value.typeName.IndexOf("Mutable") >= 0
+			return false
+	true
+IsCounted Boolean
+	MlirReuse(Counting).IsCounted is false
+	MlirReuse(MlirFunction(Shaped, method = MethodEntry(TailCalls.Counting, declaredType = "Strict/Listed"))).IsCounted
+	if function.method.declaredType is not in Plainly
+		return true
+	for function.method.parameters
+		if value.typeName is not in Plainly
+			return true
+	false
 IsNumbered Boolean
 	MlirReuse(Counting).IsNumbered
 	MlirReuse(MlirFunction(Counting, method = Logging)).IsNumbered is false
 	for function.method.parameters
-		if value.typeName is not "Strict/Number"
+		if IsKeyable(value.typeName) is false
 			return false
 	true
 IsWorth Boolean
@@ -91,6 +128,7 @@ Wrapper Texts
 	MlirReuse(Counting).Wrapper(1).StartsWith("  func.func private @Counting_Count_1Reuse(%p0: f64, %p1: f64) -> f64")
 	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("func.call @strict_reuse_find(%table, %keys, %count, %kept)") > 0
 	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("%computed = func.call @Counting_Count_1(%p0, %p1)") > 0
+	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("@strict_reuse_keep(%table, %keys, %count, %computed)") > 0
 	MlirReuse(MlirFunction.Counter).Wrapper.Length is 0
 	if IsReused is false
 		return List(Text)
@@ -99,12 +137,22 @@ Wrapper Texts
 	table = "    %table = llvm.mlir.addressof @u" + symbol + " : !llvm.ptr"
 	called = "(" + Text.Combine(Names, ", ") + ") : (" + Text.Combine(Floats, ", ") + ") -> f64"
 	computed = "    %computed = func.call @" + symbol + called
-	((Globals + header + Keys + Kept + table + Find + Hit + Miss) + computed + Keep) + Done
+	((Globals + header + Keys + Kept + table + Find + Hit + Miss) + computed + Registered) + Done
 Globals Texts
 	MlirReuse(Counting).Globals(0).StartsWith("  llvm.mlir.global internal @uCounting_Count_1(dense<0> : tensor<3072")
+	MlirReuse(Counting).Globals.Length is 1 and MlirReuse(Listing).Globals.Last.EndsWith("@rListed_Count_1(0 : i64) : i64")
 	size = Entries * (function.method.parameters.Length + 2)
 	global = "  llvm.mlir.global internal @u" + function.Symbol
-	List(Text) + (global + "(dense<0> : tensor<" + size + "xi64>) : !llvm.array<" + size + " x i64>")
+	slot = "  llvm.mlir.global internal @r" + function.Symbol + "(0 : i64) : i64"
+	table = List(Text) + (global + "(dense<0> : tensor<" + size + "xi64>) : !llvm.array<" + size + " x i64>")
+	IsCounted then table + slot else table
+Registered Texts
+	MlirReuse(Counting).Registered is (Keep)
+	MlirReuse(Listing).Registered(0) is "    %registered = llvm.mlir.addressof @rListed_Count_1 : !llvm.ptr"
+	MlirReuse(Listing).Registered(1) is "    func.call " + Counted
+	if IsCounted is false
+		return List(Text) + Keep
+	("    %registered = llvm.mlir.addressof @r" + function.Symbol + " : !llvm.ptr", "    func.call " + Counted)
 Keys Texts
 	MlirReuse(Counting).Keys.Last is "    llvm.store %p1, %key0 : f64, !llvm.ptr"
 	count = function.method.parameters.Length

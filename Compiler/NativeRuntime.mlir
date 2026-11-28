@@ -2673,9 +2673,8 @@
   llvm.mlir.global internal constant @strict_recursive_constant("RecursiveConstant\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_recursive_constant_text("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00RecursiveConstant\00") : !llvm.array<34 x i8>
   llvm.mlir.global internal thread_local @strict_constant_wait(0 : i64) : i64
-  // the entry of a reuse table of MlirReuse for count numbers at keys (1024 entries of a sequence, the keys and the
-  // result, all 64 bits), null when a key is not a number (NaN, an Error or a pointer is never kept); the entry comes
-  // from the top bits of the hash, whole numbers have no low bits set
+  // the entry of a reuse table of MlirReuse for count keys (1024 entries of a sequence, the keys and the result, all
+  // 64 bits): the entry comes from the top bits of the hash, whole numbers have no low bits set
   func.func private @strict_reuse_entry(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64) -> !llvm.ptr {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -2683,18 +2682,13 @@
     %top = arith.constant 54 : i64
     %shift = arith.constant 29 : i64
     %golden = arith.constant -7046029254386353131 : i64
-    %null = llvm.mlir.zero : !llvm.ptr
     cf.br ^key(%none, %golden : i64, i64)
   ^key(%index: i64, %hash: i64):
     %more = arith.cmpi slt, %index, %count : i64
     cf.cond_br %more, ^mix, ^place
   ^mix:
-    %slot = llvm.getelementptr %keys[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %key = llvm.load %slot : !llvm.ptr -> f64
-    %isNumber = arith.cmpf ord, %key, %key : f64
-    cf.cond_br %isNumber, ^mixed, ^unkept
-  ^mixed:
-    %bits = arith.bitcast %key : f64 to i64
+    %slot = llvm.getelementptr %keys[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %bits = llvm.load %slot : !llvm.ptr -> i64
     %combined = arith.xori %hash, %bits : i64
     %multiplied = arith.muli %combined, %golden : i64
     %high = arith.shrui %multiplied, %shift : i64
@@ -2708,8 +2702,6 @@
     %start = arith.muli %at, %width : i64
     %entry = llvm.getelementptr %table[%start] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     return %entry : !llvm.ptr
-  ^unkept:
-    return %null : !llvm.ptr
   }
   // true with the result kept for the count numbers at keys written to kept: an entry is only read between two equal
   // even sequences from 2 on, so a concurrent strict_memo_keep is never read half written
@@ -2801,6 +2793,181 @@
     %ready = arith.addi %sequence, %two : i64
     llvm.store %ready, %entry atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     cf.br ^done
+  ^done:
+    return
+  }
+  // strict_reuse_keep for a table of MlirReuse keeping references: it becomes a root of the collector once (registered
+  // is its slot), counts what it keeps and releases what the entry held before, an Error result is never kept
+  func.func private @strict_reuse_keep_counted(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %result: f64, %registered: !llvm.ptr) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %up = arith.constant 1 : i32
+    %down = arith.constant -1 : i32
+    %failed = func.call @strict_is_failure(%result) : (f64) -> i1
+    cf.cond_br %failed, ^done, ^register
+  ^register:
+    %known = llvm.load %registered atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isKnown = arith.cmpi ne, %known, %none : i64
+    cf.cond_br %isKnown, ^place, ^first
+  ^first:
+    %listed = llvm.cmpxchg %registered, %none, %one acq_rel monotonic : !llvm.ptr, i64
+    %lists = llvm.extractvalue %listed[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %lists, ^list, ^place
+  ^list:
+    func.call @strict_reuse_register(%table, %count) : (!llvm.ptr, i64) -> ()
+    cf.br ^place
+  ^place:
+    %entry = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %sequence = llvm.load %entry atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %parity = arith.andi %sequence, %one : i64
+    %busy = arith.cmpi ne, %parity, %none : i64
+    cf.cond_br %busy, ^done, ^take
+  ^take:
+    %writing = arith.addi %sequence, %one : i64
+    %claimed = llvm.cmpxchg %entry, %sequence, %writing acq_rel monotonic : !llvm.ptr, i64
+    %owns = llvm.extractvalue %claimed[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %owns, ^fenced, ^done
+  ^fenced:
+    llvm.fence release
+    %stored = llvm.getelementptr %entry[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %resultSlot = llvm.getelementptr %stored[%count] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %resultBits = arith.bitcast %result : f64 to i64
+    %held = arith.cmpi uge, %sequence, %two : i64
+    func.call @strict_reuse_counted(%keys, %count, %up) : (!llvm.ptr, i64, i32) -> ()
+    func.call @strict_rc_add(%resultBits, %none, %up) : (i64, i64, i32) -> ()
+    cf.cond_br %held, ^release, ^released
+  ^release:
+    %countWithResult = arith.addi %count, %one : i64
+    func.call @strict_reuse_counted(%stored, %countWithResult, %down) : (!llvm.ptr, i64, i32) -> ()
+    cf.br ^released
+  ^released:
+    cf.br ^write(%none : i64)
+  ^write(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^key, ^finish
+  ^key:
+    %keySlot = llvm.getelementptr %keys[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %key = llvm.load %keySlot : !llvm.ptr -> i64
+    %storedSlot = llvm.getelementptr %stored[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %key, %storedSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %next = arith.addi %index, %one : i64
+    cf.br ^write(%next : i64)
+  ^finish:
+    llvm.store %resultBits, %resultSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %ready = arith.addi %sequence, %two : i64
+    llvm.store %ready, %entry atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
+  // adds step to the counts of the count words at words (keys and results of a reuse table, numbers are skipped)
+  func.func private @strict_reuse_counted(%words: !llvm.ptr, %count: i64, %step: i32) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    cf.br ^word(%none : i64)
+  ^word(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^count, ^done
+  ^count:
+    %slot = llvm.getelementptr %words[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %bits = llvm.load %slot : !llvm.ptr -> i64
+    func.call @strict_rc_add(%bits, %none, %step) : (i64, i64, i32) -> ()
+    %next = arith.addi %index, %one : i64
+    cf.br ^word(%next : i64)
+  ^done:
+    return
+  }
+  // the reuse tables keeping references (at most 256, a start and an end address each) are roots of the collector like
+  // the pinned values, so nothing an entry holds is freed or its address reused while the entry keeps it
+  llvm.mlir.global internal @strict_reuse_ranges(dense<0> : tensor<512xi64>) : !llvm.array<512 x i64>
+  llvm.mlir.global internal @strict_reuse_range_count(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_gc_roots_reused("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00reused\00") : !llvm.array<23 x i8>
+  func.func private @strict_reuse_register(%table: !llvm.ptr, %count: i64) {
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %most = arith.constant 256 : i64
+    %entries = arith.constant 1024 : i64
+    %eight = arith.constant 8 : i64
+    %countSlot = llvm.mlir.addressof @strict_reuse_range_count : !llvm.ptr
+    %index = llvm.atomicrmw add %countSlot, %one acq_rel : !llvm.ptr, i64
+    %fits = arith.cmpi slt, %index, %most : i64
+    cf.cond_br %fits, ^store, ^done
+  ^store:
+    %width = arith.addi %count, %two : i64
+    %words = arith.muli %width, %entries : i64
+    %bytes = arith.muli %words, %eight : i64
+    %start = llvm.ptrtoint %table : !llvm.ptr to i64
+    %end = arith.addi %start, %bytes : i64
+    %ranges = llvm.mlir.addressof @strict_reuse_ranges : !llvm.ptr
+    %at = arith.muli %index, %two : i64
+    %startSlot = llvm.getelementptr %ranges[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %start, %startSlot : i64, !llvm.ptr
+    %endSlot = llvm.getelementptr %startSlot[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %end, %endSlot : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
+  // the start and end address of reuse table index and how many tables there are (at most 256)
+  func.func private @strict_reuse_range(%index: i64) -> (i64, i64, i64) {
+    %two = arith.constant 2 : i64
+    %most = arith.constant 256 : i64
+    %countSlot = llvm.mlir.addressof @strict_reuse_range_count : !llvm.ptr
+    %registered = llvm.load %countSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %tables = arith.minui %registered, %most : i64
+    %ranges = llvm.mlir.addressof @strict_reuse_ranges : !llvm.ptr
+    %at = arith.muli %index, %two : i64
+    %startSlot = llvm.getelementptr %ranges[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %start = llvm.load %startSlot : !llvm.ptr -> i64
+    %endSlot = llvm.getelementptr %startSlot[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %end = llvm.load %endSlot : !llvm.ptr -> i64
+    return %start, %end, %tables : i64, i64, i64
+  }
+  func.func private @strict_reuse_seen(%seen: i1) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    cf.br ^table(%none : i64)
+  ^table(%index: i64):
+    %range:3 = func.call @strict_reuse_range(%index) : (i64) -> (i64, i64, i64)
+    %more = arith.cmpi slt, %index, %range#2 : i64
+    cf.cond_br %more, ^scan, ^done
+  ^scan:
+    func.call @strict_rc_seen_range(%range#0, %range#1, %seen) : (i64, i64, i1) -> ()
+    %next = arith.addi %index, %one : i64
+    cf.br ^table(%next : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_reuse_marked() {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    cf.br ^table(%none : i64)
+  ^table(%index: i64):
+    %range:3 = func.call @strict_reuse_range(%index) : (i64) -> (i64, i64, i64)
+    %more = arith.cmpi slt, %index, %range#2 : i64
+    cf.cond_br %more, ^scan, ^done
+  ^scan:
+    %marked = func.call @strict_gc_mark_range(%range#0, %range#1) : (i64, i64) -> i64
+    %next = arith.addi %index, %one : i64
+    cf.br ^table(%next : i64)
+  ^done:
+    return
+  }
+  func.func private @strict_reuse_rooted(%thread: i64, %least: i64) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %lengths = llvm.mlir.addressof @strict_gc_roots_reused : !llvm.ptr
+    %kind = llvm.getelementptr %lengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.br ^table(%none : i64)
+  ^table(%index: i64):
+    %range:3 = func.call @strict_reuse_range(%index) : (i64) -> (i64, i64, i64)
+    %more = arith.cmpi slt, %index, %range#2 : i64
+    cf.cond_br %more, ^scan, ^done
+  ^scan:
+    %held = func.call @strict_gc_roots_range(%kind, %thread, %range#0, %range#1, %least) : (!llvm.ptr, i64, i64, i64, i64) -> i1
+    %next = arith.addi %index, %one : i64
+    cf.br ^table(%next : i64)
   ^done:
     return
   }
@@ -7213,6 +7380,7 @@
     %pinnedBytes = arith.muli %pinnedCount, %eight : i64
     %pinnedEnd = arith.addi %pinnedStart, %pinnedBytes : i64
     func.call @strict_rc_seen_range(%pinnedStart, %pinnedEnd, %seen) : (i64, i64, i1) -> ()
+    func.call @strict_reuse_seen(%seen) : (i1) -> ()
     func.call @strict_rc_seen_range(%spilled#0, %spilled#1, %seen) : (i64, i64, i1) -> ()
     %reclaiming = arith.constant true
     func.call @strict_gc_filling_scanned(%reclaiming, %seen) : (i1, i1) -> ()
@@ -7678,6 +7846,7 @@
     %pinnedBytes = arith.muli %pinnedCount, %eight : i64
     %pinnedEnd = arith.addi %pinnedStart, %pinnedBytes : i64
     func.call @strict_gc_mark_range(%pinnedStart, %pinnedEnd) : (i64, i64) -> i64
+    func.call @strict_reuse_marked() : () -> ()
     func.call @strict_gc_mark_range(%spilled#0, %spilled#1) : (i64, i64) -> i64
     func.call @strict_gc_filling_marked() : () -> ()
     %publishing = arith.constant false
@@ -9698,6 +9867,7 @@
     %pinnedLengths = llvm.mlir.addressof @strict_gc_roots_pinned : !llvm.ptr
     %pinned = llvm.getelementptr %pinnedLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %pinnedHeld = func.call @strict_gc_roots_range(%pinned, %self, %pinnedStart, %pinnedEnd, %least) : (!llvm.ptr, i64, i64, i64, i64) -> i1
+    func.call @strict_reuse_rooted(%self, %least) : (i64, i64) -> ()
     %spilledLengths = llvm.mlir.addressof @strict_gc_roots_spilled : !llvm.ptr
     %spilled = llvm.getelementptr %spilledLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %spilledHeld = func.call @strict_gc_roots_range(%spilled, %self, %spilledFrom, %spilledTo, %least) : (!llvm.ptr, i64, i64, i64, i64) -> i1
@@ -9962,6 +10132,7 @@
     %pinnedBytes = arith.muli %pinnedCount, %wordBytes : i64
     %pinnedEnd = arith.addi %pinnedStart, %pinnedBytes : i64
     func.call @strict_gc_mark_range(%pinnedStart, %pinnedEnd) : (i64, i64) -> i64
+    func.call @strict_reuse_marked() : () -> ()
     func.call @strict_gc_mark_range(%spilled#0, %spilled#1) : (i64, i64) -> i64
     func.call @strict_gc_mark_threads(%from) : (i64) -> ()
     func.call @strict_gc_filling_marked() : () -> ()
