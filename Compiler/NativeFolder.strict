@@ -114,7 +114,7 @@ Merge(known List(TypeEntry), added List(TypeEntry)) List(TypeEntry)
 	NativeFolder.Merge(List(TypeEntry) + Counting, (Initializing, Counting)).First.methods.Length is 2
 	NativeFolder.Merge(List(TypeEntry) + Counting, List(TypeEntry) + Other).Length is 2
 	mutable merged = List(TypeEntry) + known
-	mutable names = Names(known)
+	mutable names = MlirLines.Names(known)
 	for added
 		at = names.Index(value.Name)
 		if at < 0
@@ -123,10 +123,6 @@ Merge(known List(TypeEntry), added List(TypeEntry)) List(TypeEntry)
 		else
 			merged(at) = Join(merged(at), value)
 	merged
-Names(types List(TypeEntry)) Texts
-	NativeFolder.Names((Counting, Other)) is ("Strict/A", "Strict/B")
-	for types
-		value.Name
 Join(type TypeEntry, other TypeEntry) TypeEntry
 	NativeFolder.Join(Counting, Counting).methods.Length is 1
 	known = Signatures(type.methods)

@@ -98,13 +98,13 @@ Uncompile(functions List(MlirFunction), mains List(TypeEntry)) List(MlirFunction
 Instrument(functions List(MlirFunction), mains List(TypeEntry), files Texts) List(MlirFunction) slow
 	MlirLines.Instrument(Shapes, List(TypeEntry) + MlirFunction.Shape, "Shape.strict").First.lineSlots is (0, 1)
 	Module.Text.IndexOf(Print) > 0
-	names = NativeFolder.Names(mains)
+	names = Names(mains)
 	places = Places(functions + Uncompile(functions, mains), names, files)
 	for functions
 		MlirFunction(value.types, value.type, value.method, MlirLines(value, names, files).Indexes(places))
 Table(functions List(MlirFunction), mains List(TypeEntry), files Texts) Texts slow
 	MlirLines.Table(Shapes, List(TypeEntry) + MlirFunction.Shape, "A.strict").First.IndexOf("tensor<6xf64>") > 0
-	places = Places(functions + Uncompile(functions, mains), NativeFolder.Names(mains), files)
+	places = Places(functions + Uncompile(functions, mains), Names(mains), files)
 	size = places.Length * 3
 	table = "  llvm.mlir.global internal @strict_lines(dense<0.0> : tensor<" + size + "xf64>)"
 	mutable lines = List(Text) + (table + " : !llvm.array<" + size + " x f64>")
@@ -113,6 +113,10 @@ Table(functions List(MlirFunction), mains List(TypeEntry), files Texts) Texts sl
 		lines = lines + MlirLines(functions.First).NamePlace(value, index)
 		printer = printer + EmitPrint(index)
 	lines + printer + ("    return", "  }")
+Names(types List(TypeEntry)) Texts
+	MlirLines.Names(List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry))) is ("Strict/A")
+	for types
+		value.Name
 NamePlace(place Text, index Number) Text
 	MlirLines(Lined).NamePlace("A.strict:2", 0).EndsWith("place0(\"A.strict:2\\00\") : !llvm.array<11 x i8>")
 	constants = MlirConstants(function, 0)

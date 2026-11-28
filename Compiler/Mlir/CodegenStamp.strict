@@ -1,17 +1,18 @@
 has root Text
-constant Folders = Intermediates.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
+constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax")
 constant Range = 1000000007
 constant Output = CodegenStamp("Compiler/output")
 constant Waiting = CodegenStamp("Compiler/output/Waiting")
 constant Promoting = CodegenStamp("Compiler/output/Promoting")
-Hashed Text
+Hashed Text slow
 	Output.Hashed is Output.Hashed
 	Output.Hashed is not Waiting.Hashed
 	mutable sum = 0
 	for Sources
 		sum = (sum + HashCode(value + "|" + File(value).ReadText).number % Range) % Range
 	sum to Text
-Sources Texts
+Sources Texts slow
 	"./Compiler/MlirEquality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/Mlir/MlirTraits.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
@@ -31,7 +32,7 @@ IsCodegen(path Text, name Text) Boolean
 	if path.IndexOf("/Compiler/") >= 0
 		return name.StartsWith("Mlir") or name is "CallGraph.strict" or name is "EmissionCache.strict"
 	true
-Pending(path Text)
+Pending(path Text) slow
 	Directory.Create("Compiler/output/Waiting") is not Error
 	Directory.Create("Compiler/output/Waiting/obj") is not Error
 	File("Compiler/output/Waiting/obj/Strict.codegen.pending").Write("old") is not Error
@@ -42,7 +43,7 @@ Pending(path Text)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		File(root + "/obj/Strict.codegen.pending").Write(Hashed)
-Promote(executable Text)
+Promote(executable Text) slow
 	Directory.Create("Compiler/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
@@ -51,7 +52,7 @@ Promote(executable Text)
 	if pending.Exists
 		File(root + "/obj/Strict.codegen").Write(pending.ReadText + "\n" + File(executable).Modified)
 		pending.Delete
-Current(executable Text) Text
+Current(executable Text) Text slow
 	Output.Pending("Strict.strict") is not Error
 	Output.Promote(Process.Current.executable) is not Error
 	Output.Current(Process.Current.executable) is "codegen " + Output.Hashed
