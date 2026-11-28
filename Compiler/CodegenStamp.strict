@@ -15,7 +15,7 @@ Sources Texts
 	"./Compiler/MlirEquality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/Mlir/MlirTraits.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
-	"./Compiler/CheckAudit.strict" is not in CodegenStamp(".").Sources
+	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
 	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
 	mutable files = Directory.Files(root, "*.strict")
 	for Folders

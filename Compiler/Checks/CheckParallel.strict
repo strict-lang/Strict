@@ -47,7 +47,7 @@ Run Number
 	Directory.Delete(OutputFolder)
 	logger.Log("CheckParallel passed")
 	0
-BuiltAndCheck(folder Text)
+BuiltAndCheck(folder Text) slow
 	if BuiltPoolMlir(folder) is Error
 		return Error("BuiltPoolMlirFailed")
 	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (ExA + ExB + ExC) + " " + OptFlags
@@ -62,7 +62,7 @@ BuiltAndCheck(folder Text)
 	if cc.exitCode is not 0
 		return Error("BuildCheckExeFailed: " + cc.Output)
 	RanModes(folder, folder + "/check.exe")
-BuiltPoolMlir(folder Text)
+BuiltPoolMlir(folder Text) slow
 	rt = PatchedRuntime
 	if rt is Error
 		return rt
@@ -74,7 +74,7 @@ BuiltPoolMlir(folder Text)
 	win = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")
 	hdr = "module {\n  llvm.func @printf(!llvm.ptr, ...) -> i32\n" + dec + "\n" + rt + win
 	File(folder + "/pool.mlir").Write((hdr + CheckParallelMlir.All + caches + "\n}").Split("\n"))
-PatchedRuntime Text
+PatchedRuntime Text slow
 	raw = Text.Combine(File("Compiler/NativeRuntime.mlir").ReadLines, "\n")
 	if "func.call @strict_rc_pin_in(" is not in raw.Split("func.func private @strict_rc_pin(")(1).Split("\n  }")(0)
 		return Error("Missing strict_rc_pin_in")
@@ -90,7 +90,7 @@ PatchedPoolRun(runtime Text) Text
 	sub = sub.Replace("  ^look:\n", "  ^look:\n    llvm.call @test_claiming(%job) : (i64) -> ()\n")
 	sub = sub.Replace("  ^leave:\n", "  ^leave:\n    llvm.call @test_retired(%job) : (i64) -> ()\n")
 	runtime.Substring(0, s2) + sub + runtime.Substring(e2)
-MlirConst(path Text, name Text) Text
+MlirConst(path Text, name Text) Text slow
 	prefix = "constant " + name + " = "
 	mutable resolved = ""
 	for File(path).ReadLines
@@ -107,7 +107,7 @@ CachedFn(name Text, compute Text, chk Text, sto Text) Text
 	h3 = "    %cache = llvm.mlir.addressof @" + name + "_cache : !llvm.ptr\n"
 	h4 = "    %set = llvm.mlir.addressof @" + name + "_set : !llvm.ptr\n"
 	h1 + h2 + h3 + h4 + chk + "\n    %computed = llvm.call @" + compute + "() : () -> f64\n" + sto
-RanModes(folder Text, exe Text)
+RanModes(folder Text, exe Text) slow
 	freed = "/c set STRICT_YOUNG=0&& " + exe.Replace("/", "\\") + " freed"
 	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan".Split(" ")
 		isFreed = value is "freed"
@@ -115,7 +115,7 @@ RanModes(folder Text, exe Text)
 		if res.exitCode is not 0
 			return Error("ModeFailed " + value + ": " + res.Output + res.error)
 	RanPostModes(folder, exe)
-RanPostModes(folder Text, exe Text)
+RanPostModes(folder Text, exe Text) slow
 	for ("", "carried", "wake", "await")
 		res = Process.RunTool(exe, value, ShortSeconds)
 		if res.exitCode is not 0
@@ -125,7 +125,7 @@ RanPostModes(folder Text, exe Text)
 		return Error("Checked")
 	CheckedToolShares(folder, exe)
 	CheckedPoolFailure(folder)
-CheckedToolShares(folder Text, exe Text)
+CheckedToolShares(folder Text, exe Text) slow
 	shares = folder + "/ToolShares"
 	for ("", "7")
 		Directory.Delete(shares)
@@ -136,7 +136,7 @@ CheckedToolShares(folder Text, exe Text)
 			return Error("ToolsShareFailed: " + res.Output)
 		if CheckedBatch(shares, "slow", BatchSlowCount, value) is Error or CheckedBatch(shares, "quick", 2, value) is Error
 			return Error("BadToolBatch")
-CheckedBatch(shares Text, kind Text, count Number, expected Text)
+CheckedBatch(shares Text, kind Text, count Number, expected Text) slow
 	mutable first = ""
 	for count
 		txt = Text.Combine(File(shares + "/" + kind + value + ".txt").ReadLines, "").Trim
@@ -146,7 +146,7 @@ CheckedBatch(shares Text, kind Text, count Number, expected Text)
 			first = txt
 		if txt is not first
 			return Error("BatchThreadShareChanged")
-CheckedPoolFailure(folder Text)
+CheckedPoolFailure(folder Text) slow
 	src = folder + "/PoolFailure.strict"
 	File(src).Write((PfA + PfB + PfC).Split("\n"))
 	built = Process.RunTool(Process.Find("strict").executable, "build " + src, ToolSeconds)

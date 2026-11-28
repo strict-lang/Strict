@@ -35,14 +35,14 @@ Run Number
 	result = Check(folder)
 	Directory.Delete(folder)
 	result is Error then result else 0
-Check(folder Text)
+Check(folder Text) slow
 	body = ModuleLines("Device") + ModuleLines("Nvidia") + ModuleLines("Hadamard")
 	File(folder + "/hadamard.mlir").Write(MlirHeader + body + List(Text) + "}")
 	CompiledPtx(folder)
 	RanHarness(folder)
-ModuleLines(name Text) Texts
+ModuleLines(name Text) Texts slow
 	File("Compiler/NativeRuntime" + name + ".mlir").ReadLines
-CompiledPtx(folder Text)
+CompiledPtx(folder Text) slow
 	optArgs = "\"" + folder + "/hadamard.mlir\" " + OptFlags + " -o \"" + folder + "/h.llvm.mlir\""
 	optRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("mlir-opt"), optArgs, ToolSeconds)
 	if optRes.exitCode is not 0
@@ -55,7 +55,7 @@ CompiledPtx(folder Text)
 	ptxRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), ptxArgs, ToolSeconds)
 	if ptxRes.exitCode is not 0
 		return Error("ClangPtxFailed: " + ptxRes.Output + ptxRes.error)
-RanHarness(folder Text)
+RanHarness(folder Text) slow
 	win = Process.OperatingSystem is "Windows"
 	exe = folder + "/check" + (win then ".exe" else "")
 	File(folder + "/check.c").Write(HarnessCode)

@@ -32,7 +32,7 @@ RanSelect(folder Text, arguments Texts) slow
 	for ("locks", "replace", "discovery", "linking", "values")
 		if arguments.Length is 0 or value is in arguments
 			RanName(folder, value)
-RanName(folder Text, name Text)
+RanName(folder Text, name Text) slow
 	if name is "locks"
 		return CheckLocks(folder)
 	if name is "replace"
@@ -42,19 +42,19 @@ RanName(folder Text, name Text)
 	if name is "linking"
 		return CheckLinking(folder)
 	CheckValues(folder)
-CheckLocks(folder Text)
+CheckLocks(folder Text) slow
 	posix = LockedMlir("Posix")
 	darwin = LockedMlir("Darwin")
 	kept = List(Text) + "  func.func private @strict_file_lock_kept(%p: f64, %k: i64) { return }"
 	File(folder + "/locks.mlir").Write(MlirLockHeadA + MlirLockHeadB + kept + posix + darwin + (List(Text) + "}"))
 	File(folder + "/locks.c").Write(LocksCA + LocksCB + LocksCC + LocksCD + LocksCE + LocksCF)
 	BuiltLocks(folder)
-LockedMlir(name Text) Texts
+LockedMlir(name Text) Texts slow
 	src = Text.Combine(File("Compiler/NativeRuntime" + name + ".mlir").ReadLines, "\n")
 	chunk = src.Split("  func.func private @strict_file_islocked(")(1).Split("\n  }")(0)
 	renamed = "  func.func @lock_" + name + "(" + chunk.Replace("@open(", "@test_open(")
 	(renamed.Replace("@flock(", "@test_flock(").Replace("@close(", "@test_close(") + "\n  }").Split("\n")
-BuiltLocks(folder Text)
+BuiltLocks(folder Text) slow
 	trCmd = "--mlir-disable-threading --mlir-to-llvmir \"" + folder + "/l.mlir\" -o \"" + folder + "/l.ll\""
 	optArgs = "\"" + folder + "/locks.mlir\" " + OptLockFlags + " -o \"" + folder + "/l.mlir\""
 	r1 = Process.RunTool(Opt, optArgs, ToolSeconds)
@@ -66,7 +66,7 @@ BuiltLocks(folder Text)
 	logger.Log(r4.Output.Trim)
 	if r4.exitCode is not 0
 		return Error("LocksFailed: " + r4.Output + r4.error)
-CheckReplace(folder Text)
+CheckReplace(folder Text) slow
 	if Process.OperatingSystem is not "Windows"
 		return Error("Replacement check requires Windows file sharing")
 	File(folder + "/hold.c").Write(HoldC)
@@ -77,7 +77,7 @@ CheckReplace(folder Text)
 	File(folder + "/app.exe").Write("old".Bytes)
 	File(folder + "/app.new.exe").Write("new".Bytes)
 	VerifyReplace(folder)
-VerifyReplace(folder Text)
+VerifyReplace(folder Text) slow
 	cmd = "\"" + Process.Find("strict").executable + "\" \"" + folder + "/ReplaceCheck.strict\""
 	held = Process.RunTool(folder + "/hold.exe", "\"" + folder + "/app.new.exe\" \"" + cmd + "\"", ToolSeconds)
 	keptOld = File(folder + "/app.exe").Exists and File(folder + "/app.exe").ReadBytes is "old".Bytes
@@ -91,7 +91,7 @@ VerifyReplace(folder Text)
 ReplaceBody(original Text) Texts
 	replaced = "Intermediates(Logger).Replace(\"" + original + "\", \"" + original.Replace(".exe", ".new.exe") + "\")"
 	("has build Compiler/NativeBuild", "has logger", "Run", "\tlogger.Log(" + replaced + ")")
-CheckDiscovery(folder Text)
+CheckDiscovery(folder Text) slow
 	for ChainLength
 		line = index < ChainLast then "has next Hop" + (index + 1) else "has number"
 		File(folder + "/Hop" + index + ".strict").Write(List(Text) + line)
@@ -102,7 +102,7 @@ CheckDiscovery(folder Text)
 	if res.exitCode is not 0 or not res.Output.Trim.EndsWith("true")
 		return Error("DiscoveryFailed: " + res.Output + res.error)
 	logger.Log("Source discovery reaches all 70 dependency edges")
-CheckLinking(folder Text)
+CheckLinking(folder Text) slow
 	for ChainLength
 		body = index < ChainLast then "\tChain" + (index + 1) + ".Result" else "\t7"
 		File(folder + "/Chain" + index + ".strict").Write(("Result Number", body))
@@ -113,7 +113,7 @@ CheckLinking(folder Text)
 	if res.exitCode is not 0 or not res.Output.Trim.EndsWith("true")
 		return Error("LinkingFailed: " + res.Output + res.error)
 	logger.Log("Linking closes a chain longer than 50 rounds")
-CheckValues(folder Text)
+CheckValues(folder Text) slow
 	File(folder + "/CachePair.strict").Write(("has Left Number", "has Right Number"))
 	src = folder + "/ValueCheck.strict"
 	File(src).Write(ValueHead + ValueMid + ValueTailA + ValueTailB + ValueExtra)
@@ -125,7 +125,7 @@ CheckValues(folder Text)
 	if not hasClaim or "ValueCheck_Results_1_loop" is not in mlir
 		return Error("MissingCacheOrParallelMlir")
 	RunValues(folder + "/ValueCheck" + (Process.OperatingSystem is "Windows" then ".exe" else ""))
-RunValues(exe Text)
+RunValues(exe Text) slow
 	win = Process.OperatingSystem is "Windows"
 	for ("1", "4")
 		env = "STRICT_THREADS=" + value + (win then "&& set STRICT_GPU=0&& " else " STRICT_GPU=0 ")

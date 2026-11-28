@@ -174,7 +174,7 @@ PoolTailB Text
 	out = out + "llvm.return %r : i64\n}\nllvm.func @pool_real(%d: i64, %c: i64) -> i64 {"
 	out = out + "%r = ~cstrict_gpu_lent_class(%d, %c) : (i64, i64) -> i64\nllvm.return %r : i64\n}"
 	Text.Combine(out, "\n") + "\n" + PoolStats
-BuiltDll(folder Text, name Text, lines Texts, exports Text)
+BuiltDll(folder Text, name Text, lines Texts, exports Text) slow
 	b = folder + "/" + name
 	File(b + ".mlir").Write(lines)
 	r1 = Process.RunTool(CheckAudit.Opt, OptFlags + " " + b + ".mlir -o " + b + ".1", ToolSeconds)
@@ -188,7 +188,7 @@ BuiltDll(folder Text, name Text, lines Texts, exports Text)
 	r4 = r3.exitCode is 0 then Process.RunTool(CheckAudit.Linker, lFlags, ToolSeconds) else r3
 	if r4.exitCode is not 0
 		return Error("BuildDllFailed " + name + ": " + r4.Output + r4.error)
-RunDriver(folder Text)
+RunDriver(folder Text) slow
 	rep = (DriverA + "\n" + DriverB + "\n" + DriverC).Replace("`G", "int64_t").Replace("`P", "GetProcAddress")
 	File(folder + "/driver.c").Write(rep.Split("\n"))
 	ccFlags = "-O2 \"" + folder + "/driver.c\" -o \"" + folder + "/driver.exe\""
