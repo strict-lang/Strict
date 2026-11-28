@@ -32,7 +32,7 @@ EmitIndex(entry InstructionEntry) Texts
 	slots = Slots(MlirKinds(function).VariableKind(at, entry.texts(0)))
 	if slots is 0
 		return MlirDeviceStatements(function, at).EmitIndex(entry)
-	position = MlirExact(function, at).Position("%r" + entry.payload(1), Temp("k"))
+	position = MlirPosition(MlirExact(function, at)).Position("%r" + entry.payload(1), Temp("k"))
 	factor = MlirTyped.Integer.Constant(Temp("q"), slots to Text)
 	scaled = Line("s", "arith.muli " + Temp("k") + ", " + Temp("q") + " : i64")
 	whole = MlirExact(function, at).Set(Temp("s"), "%one", "%r" + entry.payload(0))

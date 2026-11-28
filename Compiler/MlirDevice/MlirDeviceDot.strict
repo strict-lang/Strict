@@ -139,7 +139,7 @@ Whole(letter Text, slot Text) Texts
 	Squaring.OffsetEmitted(57).EndsWith("%d2xn, %d2ai, %d2yd, %d2yb, %d2yn, %d2bi, %d2ci" + Lanes + OffsetTypes)
 	Squaring.SquaredEmitted(37).StartsWith("    %d2 = func.call @strict_device_squares(%failed")
 	Squaring.Whole("a", "%v_start").Last is "  ^d2aiwhole(%d2ai: i64):"
-	MlirExact(function, at).Position(slot, Temp(letter + "i"))
+	MlirPosition(MlirExact(function, at)).Position(slot, Temp(letter + "i"))
 Accumulated Texts
 	Summing.Accumulated(1) is "    %d2s1 = arith.addf %d2s0, %d2 : f32"
 	Summing.Accumulated.First is "    %d2s0 = llvm.load %v_sum : !llvm.ptr -> f32"

@@ -1,6 +1,6 @@
 has exact MlirExact
-constant Single = MlirRational(MlirExact.Single)
-constant Double = MlirRational(MlirExact.Double)
+constant Single = MlirRational(MlirExact(MlirDeviceStatements.Singled, 2))
+constant Double = MlirRational(MlirExact(MlirDevice.Twice.function, 2))
 constant Adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1))
 constant Kinds = MlirSingle.Operators + InstructionType.Modulo

@@ -32,7 +32,7 @@ Emit(entry InstructionEntry) Texts
 	if IsRows(MlirKinds(function).VariableKind(at, entry.texts(0))) is false
 		return MlirDeviceRecords(function, at).EmitIndex(entry)
 	list = "%v_" + entry.texts(0)
-	position = MlirExact(function, at).Position("%r" + entry.payload(1), Temp("k"))
+	position = MlirPosition(MlirExact(function, at)).Position("%r" + entry.payload(1), Temp("k"))
 	called = " = func.call @strict_device_row(" + Temp("d") + ", " + Temp("k") + ")" + Types
 	row = (MlirTyped.Pointer.Load(Temp("d"), list + "_d"), "    " + Temp("w") + ":3" + called)
 	failed = MlirDeviceStatements(function, at).Failed + ("  ^d" + at + "done:")

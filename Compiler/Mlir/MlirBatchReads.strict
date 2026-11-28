@@ -26,7 +26,7 @@ Prefetch(at Number) Texts
 Save(at Number) Texts
 	entry = function.method.instructions(at)
 	temp = "%d" + at
-	indexed = MlirExact(function, at).Position("%r" + entry.payload(1), temp + "position")
+	indexed = MlirPosition(MlirExact(function, at)).Position("%r" + entry.payload(1), temp + "position")
 	pointer = "    " + temp + "Pointer = llvm.getelementptr %indices" + at + "[%batchIndex]"
 	constant typed = " : (!llvm.ptr, i64) -> !llvm.ptr, i64"
 	indexed + pointer + typed + MlirTyped.Integer.Store(temp + "position", temp + "Pointer")

@@ -1,7 +1,7 @@
 has function MlirFunction
 has at Number
-constant Single = MlirExact(MlirDeviceStatements.Singled, 2)
-constant Double = MlirExact(MlirDevice.Twice.function, 2)
+constant Single = MlirExact(MlirFunction(MlirFunction.Counter, Float = "f32"), 2)
+constant Double = MlirExact(MlirFunction.Counter, 2)
 Parts Texts
 	Single.Parts is ("_e", "_q")
 	Double.Parts.Length is 0
@@ -81,23 +81,6 @@ Parameters(name Text) Texts
 	types = Types
 	for Names(name)
 		value + ": " + types(index)
-Position(slot Text, target Text) Texts
-	Double.Position("%r1", "%k").Last is "    %k = arith.fptosi %kf : f64 to i64"
-	"    %kd = arith.divsi %k_e, %ks : i64" is in Single.Position("%r1", "%k")
-	MlirExact(MlirGuards.Shifted, 6).Position("%r3", "%k") is List(Text) + "    %k = llvm.load %r3_e : !llvm.ptr -> i64"
-	loaded = function.Load(target + "f", slot)
-	if Parts.Length is 0
-		return (loaded, "    " + target + " = arith.fptosi " + target + "f : f64 to i64")
-	if MlirGuards(function, at).IsWhole(slot)
-		return List(Text) + MlirTyped.Integer.Load(target, slot + "_e")
-	ReducedPosition(slot, target, loaded)
-ReducedPosition(slot Text, target Text, loaded Text) Texts
-	"    %kd = arith.divsi %k_e, %ks : i64" is in Single.ReducedPosition("%r1", "%k", Single.Load("%kf", "%r1"))
-	narrow = "    " + target + "n = arith.fptosi " + target + "f : f32 to i32"
-	whole = "    " + target + "j = arith.extsi " + target + "n : i32 to i64"
-	valid = "    " + target + "v = arith.cmpi eq, " + target + "_q, %one : i64"
-	prefix = (loaded, narrow, whole) + LoadExact(target, slot) + valid
-	prefix + MlirRational(MlirExact(function, at)).Whole(target, target + "j")
 Integer(name Text, operation Text) Text
 	Single.Integer("n", "arith.addi %a, %b") is "    %x2n = arith.addi %a, %b : i64"
 	"    " + Temp(name) + " = " + operation + " : i64"

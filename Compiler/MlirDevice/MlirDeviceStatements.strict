@@ -77,7 +77,7 @@ EmitIndex(entry InstructionEntry) Texts
 	Reading.EmitIndex(Lookup)(3).StartsWith("    llvm.store %d6y, %r")
 	Reading.EmitIndex(Lookup)(5) is "    %d6o = arith.cmpi ult, %d6k, %d6n : i64"
 	list = "%v_" + entry.texts(0)
-	position = MlirExact(function, at).Position("%r" + entry.payload(1), Temp("k"))
+	position = MlirPosition(MlirExact(function, at)).Position("%r" + entry.payload(1), Temp("k"))
 	target = "%r" + entry.payload(0)
 	cleared = MlirTyped(function.Float).Number(Temp("y"), "0x0") + MlirFeeding(function, at).Store(Temp("y"), target)
 	position + cleared + MlirDeviceRecords(function, at).Check(Temp("k"), list) + Failed + Read(list, target)
