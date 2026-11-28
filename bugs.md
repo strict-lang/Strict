@@ -1,0 +1,16 @@
+- nightly 2026-11-28: ./NativePlugins: check exit 1: Error: IndexOutOfRange
+- nightly 2026-11-28: ./Compiler/CheckBuild.strict: run exit 1: Error: HelperCompileFailed: tool not found: clang
+- nightly 2026-11-28: ./Compiler/CheckGpuHadamard.strict: run exit 1: Error: CompileFailed: tool not found: clang
+- nightly 2026-11-28: ./Compiler/Checks/CheckEmission.strict: run exit 1: Error: CompileFailed: tool not found: clang
+- nightly 2026-11-28: ./Compiler/Checks/CheckGpuAttentionBf16.strict: run exit 1: Error: PrepareSafetensorsFailed
+- nightly 2026-11-28: ./Compiler/Checks/CheckThrottling.strict: run exit 1: Error: CompileFailed: tool not found: clang
+- nightly 2026-11-28: ./Networking/CheckSockets.strict: run exit 1: Error: CompileFailed: tool not found: clang
+- nightly 2026-11-28: ./NeuralNetworks/Models/Lfm2Text.strict: run exit 1: Error: GgufFileNotReadable
+- nightly 2026-11-28: ./NeuralNetworks/Training/Curve.strict: run exit 1: Error: IndexOutOfRange
+- nightly 2026-11-28: ./Runtime/Core/CheckFrames.strict: run exit 1: Error: FrameBudgetFailed: 2
+- nightly 2026-11-28: ./NeuralNetworks: test exit 6: NeuralNetworks/Activation.strict:line 19: MutationSurvived: Output: replaced * with / kept passing all tests, improve the tests!
+- nightly 2026-11-28: ./Runtime: test exit 1: Test failed: TestBudget.Finish(TestBudget.Start("a", false) + TestBudget.Finish(0) * 0) < 9 + TestBudget.Start("", true) * 0 in Result at Runtime/HostedBudget.strict:line 7 (14.6 ms)
+- nightly 2026-11-28: ./Compiler/CheckProfile.strict: run exit 1: Error: RunFailed: [build] Frontend / shape loading and fusion (556 files): 0.0208 s
+- nightly 2026-11-28: ./Compiler/Checks/CheckGpuConvolution.strict: run exit 1: Error: BuildFailed: ./Compiler/output/Convolution919823/GpuConvolution.strict:line 14: MethodNotFound: Convolved.Tapped
+- nightly 2026-11-28: ./Compiler/Checks/CheckGpuKept.strict: run exit 1: Error: BuildFailed: ./Compiler/output/KeptTokens178946/KeptTokens.strict:line 5: MethodNotFound: Safetensors.Quantized
+- nightly 2026-11-28: ./Runtime/Core/CheckTests.strict: run exit 1: Error: HangsCheck unexpectedly passed: obj/TestPolicy628389/TestWork.strict:line 2: MethodWithBranchMustHaveTestOrBeIO: Pause, write a test line for each branch
