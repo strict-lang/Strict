@@ -13,12 +13,17 @@ constant Mixed = SyntaxParser(Tokenizer("Couple(\"a\", 2)").Tokens).Parse
 constant Mocked = SyntaxParser(Tokenizer("Mock(\"a\")").Tokens).Parse
 constant MockTyped = TypeInference(Mocks, KnownTypes.NoMemberPair)
 constant Boxing = SyntaxParser(Tokenizer("Box(\"a\", 1, 2)").Tokens).Parse
+constant Copying = SyntaxParser(Tokenizer("Couple(pair, second = 2)").Tokens).Parse
 Name(node SyntaxNode, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(SyntaxNode("Call", "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Pairing.Name(SyntaxNode("Call", "Couple"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Implicit.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, Scope("Couple", "Text")) is ""
+	Pairing.Name(Copying, Inferring, Scope("pair", "Couple(Text, Text)"), KnownTypes.NoMembers) is "Couple(Text, Number)"
+	isChanged = node.children.Length > 1 then node.children(1).Kind is "Reassignment" else false
+	if types.BaseName(isChanged then inference.TypeOf(node.children(0), scope, current) else "") is node.text
+		return Name(Copy(node, types.MembersOf(node.text).names), inference, scope, current)
 	isType = current.TypeOf(node.text) is "" and scope.TypeOf(node.text) is ""
 	declared = isType then ConstructorTypes(node) else List(Text)
 	mutable arguments = List(Mutable(Text))
@@ -90,6 +95,19 @@ IsGeneric(type Text) Boolean
 	Pairing.Fill("Strict/List(Number)", "Couple(Text, Generic, Number)") is "Couple(Text, Number, Number)"
 	Pairing.Fill("Strict/Number", "List(Generic)") is "List(Generic)"
 	type is in ("Generic", "Generics") or types.ParameterScope(type).TypeOf(" trait") is "true"
+Copy(call SyntaxNode, names Texts) SyntaxNode
+	Pairing.Copy(Copying, ("first", "second")) to Text is "Couple(pair.first, 2)"
+	mutable arguments = List(Mutable(SyntaxNode))
+	for names
+		arguments.Add(Change(call, value))
+	SyntaxNode("Call", call.text, arguments, call.line)
+Change(call SyntaxNode, name Text) SyntaxNode
+	Pairing.Change(Copying, "second") to Text is "2"
+	Pairing.Change(Copying, "first") to Text is "pair.first"
+	for call.children
+		if value.Kind is "Reassignment" and value.children(0).text is name
+			return value.children(1)
+	SyntaxNode("Member", name, call.children(0))
 Plural(element Text) Text
 	Instantiation(Boxed).Position("Box(Text, Number)", "second") is 1
 	Instantiation(Boxed).Position("Box(Text, Number)", "size") is -1

@@ -216,14 +216,4 @@ Replace(call SyntaxNode) SyntaxNode
 	names = values.target.FromNames(call.text, List(Text) + call.text)
 	if call.children.Length < 2 or call.children(1).Kind is not "Reassignment" or names.Length is 0
 		return call
-	mutable arguments = List(Mutable(SyntaxNode))
-	for names
-		arguments.Add(Replacement(call, value))
-	SyntaxNode("Call", call.text, arguments, call.line)
-Replacement(call SyntaxNode, name Text) SyntaxNode
-	Plain.Replacement(Repainted, "c") is NewColorValue
-	Plain.Replacement(Repainted, "size") to Text is "pixels.size"
-	for call.children
-		if value.Kind is "Reassignment" and value.children(0).text is name
-			return value.children(1)
-	SyntaxNode("Member", name, call.children(0))
+	Instantiation(values.inference.types).Copy(call, names)
