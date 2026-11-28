@@ -4,6 +4,7 @@ constant BooleanPrecedences = (1, 4, 5, 6)
 constant NoPrecedence = 99
 constant NotHint = ", write not without brackets"
 constant UnneededHint = ", brackets are not needed here"
+constant OuterHint = ", only the outer brackets are not needed, keep "
 constant Sample = Brackets(("Run", "\tif (a < 1) or (a > 2)", "\t(a or b) and c", "\t(a + b).Length", "\tf(1, (a then b else c))", "\tnot (a and b)"))
 constant Kept = Brackets(("\t(not a and b) or c", "\tif (not a) or b", "\ta is (not b)", "\t((a + b)) * c", "\t3 + (4)", "\tDecisionTree((-1))", "\t(a then b else c) then d else e", "\tf(a < 1) or b", "\tif (a < 1", "\tif (a < 1, b)"))
 Issues List(ValidationIssue)
@@ -93,6 +94,7 @@ RedundantDetail(tokens Texts, open Number, close Number) Text
 	Sample.RedundantDetail(("(", "not", "a", ")", "and", "b"), 0, 3) is "( not a )" + NotHint
 	Sample.RedundantDetail(("(", "a", "+", "b", ")", ".", "Length"), 0, 4) is ""
 	Sample.RedundantDetail(("(", "a", "*", "b", ")", "+", "c"), 0, 4) is ""
+	Sample.RedundantDetail(("a", "and", "(", "(", "b", ")", "to", "Text", ")"), 2, 8).EndsWith(OuterHint + "( b ) to Text")
 	after = close + 1 < tokens.Length then tokens(close + 1) else ""
 	left = LeftPrecedence(tokens, open)
 	if left < 0 or after is in (".", "(") or IsProtectedNot(tokens, open) or IsWrappedGroup(tokens, open, after)
@@ -101,7 +103,12 @@ RedundantDetail(tokens Texts, open Number, close Number) Text
 	snippet = Text.Combine(tokens.Slice(open, close - open + 1), " ")
 	if inner is NoPrecedence and (tokens(open + 1) is "not" or IsDouble(tokens, open, close))
 		return snippet + (tokens(open + 1) is "not" then NotHint else UnneededHint)
-	IsInnerRedundant(tokens, open, after, inner, left) then snippet + UnneededHint else ""
+	IsInnerRedundant(tokens, open, after, inner, left) then snippet + Hint(tokens, open, close) else ""
+Hint(tokens Texts, open Number, close Number) Text
+	Sample.Hint(("(", "a", "+", "b", ")"), 0, 4) is UnneededHint
+	Sample.Hint(("(", "(", "a", "-", "1", ")", "to", "Text", ")"), 0, 8) is OuterHint + "( a - 1 ) to Text"
+	inside = tokens.Slice(open + 1, close - open - 1)
+	"(" is in inside then OuterHint + Text.Combine(inside, " ") else UnneededHint
 IsProtectedNot(tokens Texts, open Number) Boolean
 	Sample.IsProtectedNot(("a", "is", "(", "not", "b", ")"), 2)
 	Sample.IsProtectedNot(("(", "not", "a", ")"), 0) is false
