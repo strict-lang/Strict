@@ -38,7 +38,7 @@ Slots(typeName Text) Number
 	Sample.Slots("Strict/Outer") is 2
 	Sample.Slots("Strict/Boxed") is 3
 	Text.Combine(Building.Construct(Making, "Strict/Boxed")).IndexOf("constant 24 : i64") > 0
-	Text.Combine(Initializing.EmitReturn(2)).IndexOf("constant 24 : i64") > 0
+	Text.Combine(MlirPlacing(Initializing.function).EmitReturn(2)).IndexOf("constant 24 : i64") > 0
 	owner = function.TypeOf(typeName, true)
 	mutable count = 0
 	for MlirInstances(function, 0).Store(owner)
@@ -62,7 +62,7 @@ Width(owner TypeEntry, member MemberEntry) Number
 IsInline(owner TypeEntry, member MemberEntry) Boolean
 	Sample.IsInline(Boxed, Boxed.members.First)
 	Sample.IsInline(Boxed, Boxed.members.Last) is false
-	Text.Combine(Initializing.EmitReturn(2)).IndexOf("@memcpy(") > 0
+	Text.Combine(MlirPlacing(Initializing.function).EmitReturn(2)).IndexOf("@memcpy(") > 0
 	IsNumbers(owner.Name) and IsNumbers(member.typeName)
 EmitList(element Text, result Text, capacity Text) Texts
 	Sample.EmitList("Strict/Boxed", "%r", "%a").Last.StartsWith("    %r = func.call @strict_record_list_new(%a, %rc)")

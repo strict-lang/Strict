@@ -9,7 +9,7 @@ constant Greens = InstructionEntry(InstructionType.FieldLoad, ("green", "Rgb"), 
 constant Making = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 2), InstructionEntry.LoadNumber(2, 3), Made, Greens))
 constant ResultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
 constant ColorsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "colors"), InstructionEntry.LoopBegin(0, -1))
-constant Collects = ResultCreated + ColorsLooped + MlirLayout.ValuesWritten + MlirLayout.ResultReturned
+constant Collects = ResultCreated + ColorsLooped + MlirPlacing.ValuesWritten + MlirPlacing.ResultReturned
 constant Collecting = MlirFunction((MlirLayout.Byting, Rgb), Rgb, MethodEntry("Collected", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/List(Rgb)", Collects))
 constant Sample = MlirLanes(MlirFunction((MlirLayout.Byting, Rgb, Rgba), Rgb, Making), 3)
 constant RedLane = ("    %t3a0 = llvm.load %r0 : !llvm.ptr -> f64", "    %t3s0 = arith.constant 0 : i64", "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64")

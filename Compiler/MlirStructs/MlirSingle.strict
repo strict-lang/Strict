@@ -3,7 +3,7 @@ has position Number
 constant Layered = MlirDeviceStatements.Summed
 constant Summing = MlirSingle(MlirFunction(Layered.types, Layered.type, Layered.method, List(Number), 2, "for 4"), 2)
 constant Unpacked = MlirSingle(MlirFastLoop.Summing.function, 1)
-constant Singled = MlirLayout.Singles
+constant Singled = MlirPlacing.Singles
 constant Collecting = MlirSingle(MlirFunction(Singled.types, Singled.type, Singled.method, List(Number), 2, "for 32"), 2)
 constant Operators = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide)
 constant Accesses = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall, InstructionType.CheckError, InstructionType.InvokeWriteToList)

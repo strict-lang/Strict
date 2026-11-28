@@ -54,7 +54,7 @@ Body Texts
 		lines = lines + function.Label(index) + counter.At(index, "%line") + Emit(index)
 	instructions = function.method.instructions
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
-	isReturning then lines else lines + counter.End + MlirLayout(function).EmitReturn(-2)
+	isReturning then lines else lines + counter.End + MlirPlacing(function).EmitReturn(-2)
 Emit(position Number) Texts
 	Counted.Emit(0).Length is 19
 	MlirBody(MlirFiltering.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"

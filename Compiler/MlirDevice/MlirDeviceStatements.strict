@@ -192,7 +192,7 @@ Collect(entry InstructionEntry) Texts
 	MlirDeviceStatements(Doubled, 5).Collect(Doubled.method.instructions(5)).Last is "  ^d5skip:"
 	MlirDeviceStatements(MlirGrouped.Norming.function, 13).Collect(Call).First is "    cf.br ^d13write"
 	MlirDeviceStatements(MlirGrouped.Norming.function, 13).Collect(Call)(1) is "  ^d13write:"
-	stored = MlirLayout(function).Collect(Temp(""), Temp("p"), at)
+	stored = MlirPlacing(function).Collect(Temp(""), Temp("p"), at)
 	compared = "    " + Temp("w") + " = arith.cmpi eq, %lane, " + Temp("z") + " : i64"
 	first = (MlirTyped.Integer.Constant(Temp("z"), "0"), compared)
 	branch = ("    cf.cond_br " + Temp("w") + ", ^d" + at + "write, ^d" + at + "skip", "  ^d" + at + "write:")

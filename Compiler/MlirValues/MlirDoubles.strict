@@ -57,7 +57,7 @@ Uses(kind Number) Boolean
 Format Number
 	Tabling.Format is 64
 	Squaring.Format is 0
-	MlirDoubles(MlirLayout.Halves, 2).Format is 17
+	MlirDoubles(MlirPlacing.Halves, 2).Format is 17
 	MlirDoubles(WgslShader.Scaled.function, 2).Format is 32
 	packed = MlirLayout(function).Pack(position)
 	packed is 0 and IsSingle then Number.SingleBits else packed is 0 and IsKept then Number.DoubleBits else packed

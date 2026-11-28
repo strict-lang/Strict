@@ -19,8 +19,8 @@ IsPlain Boolean
 		return false
 	MlirGroups(function, position).Call < 0 and IsFloat
 IsFloat Boolean
-	MlirBatchCheck(MlirLayout.Singles, 2).IsFloat
-	MlirBatchCheck(MlirLayout.Eights, 2).IsFloat is false
+	MlirBatchCheck(MlirPlacing.Singles, 2).IsFloat
+	MlirBatchCheck(MlirPlacing.Eights, 2).IsFloat is false
 	MlirLayout(function).Pack(position) is in (0, MlirDoubles.BFloat16Format, Number.SingleBits)
 Reads Numbers
 	Checked.Reads is (4, 7)
