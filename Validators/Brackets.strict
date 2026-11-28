@@ -96,13 +96,14 @@ RedundantDetail(tokens Texts, open Number, close Number) Text
 	Sample.RedundantDetail(("(", "a", "+", "b", ")", ".", "Length"), 0, 4) is ""
 	Sample.RedundantDetail(("(", "a", ".", "Last", ")", ".", "Sum"), 0, 4) is "( a . Last )" + ListHint
 	Sample.RedundantDetail(("(", "-", "a", ")", ".", "Exponential"), 0, 3) is ""
+	Sample.RedundantDetail(("(", "1", ")", ".", "Sorted"), 0, 2) is ""
 	Sample.RedundantDetail(("(", "a", "*", "b", ")", "+", "c"), 0, 4) is ""
 	Sample.RedundantDetail(("a", "and", "(", "(", "b", ")", "to", "Text", ")"), 2, 8).EndsWith(OuterHint + "( b ) to Text")
 	after = close + 1 < tokens.Length then tokens(close + 1) else ""
 	left = LeftPrecedence(tokens, open)
 	inner = InnerLowest(tokens, open, close)
 	snippet = Text.Combine(tokens.Slice(open, close - open + 1), " ")
-	if after is "." and inner is NoPrecedence and tokens(open + 1) is not in ("not", "-")
+	if after is "." and inner is NoPrecedence and tokens(open + 1) is not in ("not", "-") and close - open > 2
 		return snippet + ListHint
 	if left < 0 or after is in (".", "(") or IsProtectedNot(tokens, open) or IsWrappedGroup(tokens, open, after)
 		return ""

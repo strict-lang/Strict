@@ -1,3 +1,2 @@
 - nightly 2026-11-28: ./Runtime/Core/CheckFrames.strict: run exit 1: Error: FrameBudgetFailed: 2
 - A self-build once named Text.Split Text_Split_1_separator (TypeEntry.OverloadSuffix counted two 1-parameter Split methods in Text, so its entry held Split twice): stage 2 and 3 differed, the next two builds were identical again (1 of about 17 builds, 2026-11-28 19:43, look at type merging and parallel linking)
-- Sorted of a List(Mutable(Numbers)) leaves it unsorted because List has no <; the owner decided lists compare element by element like Python (first differing element decides, a shorter prefix is smaller) (Solver)

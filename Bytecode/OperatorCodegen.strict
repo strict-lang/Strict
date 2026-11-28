@@ -6,6 +6,7 @@ constant One = SyntaxNode("Number", "1")
 constant NoNode = SyntaxNode("Identifier", "x")
 constant Characters = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("Character", KnownTypes.NoMembers, Scope("+", "Text"), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant Texts = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("Text", KnownTypes.NoMembers, Scope(("+", "<"), ("Text", "Boolean")), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Lists = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("List", KnownTypes.NoMembers, Scope(("+", "<"), ("List", "Boolean")), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant HashTypes = KnownTypes("Hash", Scope("number", "Number"), KnownTypes.NoMembers, Scope(("from", "from types"), ("generic", "Generic")))
 constant Hashes = OperatorCodegen(ValueCodegen(TypeInference(HashTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant InOnes = SyntaxNode("Binary", "is in", (One, ValueCodegen.Ones))
@@ -67,11 +68,14 @@ HasOperator(type Text, operator Text) Boolean
 	Texts.HasOperator("Text", "<")
 	Texts.HasOperator("Text", "+") is false
 	Plain.HasOperator("Number", "<") is false
+	Lists.HasOperator("List(Number)", "<")
+	Lists.HasOperator("List(Number)", "+") is false
 	isOrdered = operator is in ("<", ">", "<=", ">=")
 	isBase = type is in ("Number", "Boolean") or type is "Text" and isOrdered is false
-	if isBase or type.StartsWith("List(") or values.inference.types.IsPlural(type)
+	isListed = type.StartsWith("List(") or values.inference.types.IsPlural(type)
+	if isListed then operator is not "<" else isBase
 		return false
-	values.inference.types.MethodsOf(type).TypeOf(operator) is not ""
+	values.inference.types.MethodsOf(isListed then "List" else type).TypeOf(operator) is not ""
 IsComposite(node SyntaxNode, block CodeBlock) Boolean
 	Plain.IsComposite(SyntaxNode("Binary", "xor", (One, One)), CodeBlock.Empty)
 	Plain.Choice(Choose, CodeBlock.Empty).instructions.Last.texts is ("conditional0")
