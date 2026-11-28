@@ -2748,6 +2748,121 @@
   ^missed:
     return %false : i1
   }
+  // strict_reuse_find that learns whether reuse pays for its method: state holds the mode (0 learning, 1 reusing, 2
+  // calling directly), the calls (low 32 bits) and hits, the cycles spent looking up and keeping, and those spent
+  // computing the misses; after 65536 calls (a key is kept the second time it comes, the first calls hardly hit) reuse
+  // stays when the hits saved more cycles than all lookups and keeps cost (half the calls hit without a cycle
+  // counter), else the method's Reuse gate calls it directly from then on
+  func.func private @strict_reuse_found(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %kept: !llvm.ptr, %state: !llvm.ptr) -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %mode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %learning = arith.cmpi eq, %mode, %none : i64
+    cf.cond_br %learning, ^timed, ^plain
+  ^plain:
+    %plainFound = func.call @strict_reuse_find(%table, %keys, %count, %kept) : (!llvm.ptr, !llvm.ptr, i64, !llvm.ptr) -> i1
+    return %plainFound : i1
+  ^timed:
+    %enabled = func.call @strict_reuse_enabled() : () -> i1
+    cf.cond_br %enabled, ^measure, ^disabled
+  ^disabled:
+    llvm.store %two, %state atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %unused = arith.constant false
+    return %unused : i1
+  ^measure:
+    %before = func.call @strict_reuse_clock() : () -> i64
+    %found = func.call @strict_reuse_find(%table, %keys, %count, %kept) : (!llvm.ptr, !llvm.ptr, i64, !llvm.ptr) -> i1
+    %after = func.call @strict_reuse_clock() : () -> i64
+    %looked = arith.subi %after, %before : i64
+    func.call @strict_reuse_measured(%state, %none, %looked) : (!llvm.ptr, i64, i64) -> ()
+    %countsSlot = llvm.getelementptr %state[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %oldCounts = llvm.load %countsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hit = arith.extui %found : i1 to i64
+    %hitShift = arith.constant 32 : i64
+    %hitStep = arith.shli %hit, %hitShift : i64
+    %step = arith.addi %one, %hitStep : i64
+    %counts = arith.addi %oldCounts, %step : i64
+    llvm.store %counts, %countsSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %lowMask = arith.constant 4294967295 : i64
+    %calls = arith.andi %counts, %lowMask : i64
+    %hits = arith.shrui %counts, %hitShift : i64
+    %learned = arith.constant 65536 : i64
+    %decides = arith.cmpi eq, %calls, %learned : i64
+    cf.cond_br %decides, ^decide, ^done
+  ^decide:
+    %costsSlot = llvm.getelementptr %state[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %costs = llvm.load %costsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %computingSlot = llvm.getelementptr %state[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %computing = llvm.load %computingSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %misses = arith.subi %calls, %hits : i64
+    %somePerMiss = arith.maxui %misses, %one : i64
+    %perMiss = arith.divui %computing, %somePerMiss : i64
+    %saved = arith.muli %hits, %perMiss : i64
+    %pays = arith.cmpi ugt, %saved, %costs : i64
+    %twice = arith.muli %hits, %two : i64
+    %oftenHit = arith.cmpi uge, %twice, %calls : i64
+    %unclocked = arith.cmpi eq, %computing, %none : i64
+    %reuses = arith.select %unclocked, %oftenHit, %pays : i1
+    %decided = arith.select %reuses, %one, %two : i64
+    llvm.store %decided, %state atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return %found : i1
+  }
+  // STRICT_REUSE=0 calls every method directly that MlirReuse would reuse (to compare), read once
+  llvm.mlir.global internal @strict_reuse_setting(-1 : i64) : i64
+  llvm.mlir.global internal constant @strict_reuse_switch("\0C\00\00\00\00\00\00\00\0C\00\00\00\00\00\00\00STRICT_REUSE\00") : !llvm.array<29 x i8>
+  func.func private @strict_reuse_enabled() -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %slot = llvm.mlir.addressof @strict_reuse_setting : !llvm.ptr
+    %known = llvm.load %slot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isKnown = arith.cmpi sge, %known, %none : i64
+    cf.cond_br %isKnown, ^done(%known : i64), ^read
+  ^read:
+    %nameLengths = llvm.mlir.addressof @strict_reuse_switch : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %setting = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %isUnset = llvm.icmp "eq" %setting, %unset : !llvm.ptr
+    cf.cond_br %isUnset, ^remember(%one : i64), ^parse
+  ^parse:
+    %first = llvm.load %setting : !llvm.ptr -> i8
+    %zeroDigit = arith.constant 48 : i8
+    %isOff = arith.cmpi eq, %first, %zeroDigit : i8
+    %chosen = arith.select %isOff, %none, %one : i64
+    cf.br ^remember(%chosen : i64)
+  ^remember(%remembered: i64):
+    llvm.store %remembered, %slot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done(%remembered : i64)
+  ^done(%result: i64):
+    %on = arith.cmpi ne, %result, %none : i64
+    return %on : i1
+  }
+  func.func private @strict_reuse_clock() -> i64 {
+    %cycles = llvm.call_intrinsic "llvm.readcyclecounter"() : () -> i64
+    return %cycles : i64
+  }
+  // adds the cycles spent computing a miss and those spent looking up or keeping while strict_reuse_found learns
+  func.func private @strict_reuse_measured(%state: !llvm.ptr, %spent: i64, %keeping: i64) {
+    %none = arith.constant 0 : i64
+    %mode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %learning = arith.cmpi eq, %mode, %none : i64
+    cf.cond_br %learning, ^add, ^done
+  ^add:
+    %costsSlot = llvm.getelementptr %state[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %oldCosts = llvm.load %costsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %costs = arith.addi %oldCosts, %keeping : i64
+    llvm.store %costs, %costsSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %computingSlot = llvm.getelementptr %state[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %oldComputing = llvm.load %computingSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %computing = arith.addi %oldComputing, %spent : i64
+    llvm.store %computing, %computingSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
   // keeps result for the count numbers at keys in its entry unless another thread writes it right now or the result is
   // not a number (an Error or a pointer)
   func.func private @strict_reuse_keep(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %result: f64) {

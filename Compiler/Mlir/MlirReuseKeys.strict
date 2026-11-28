@@ -1,5 +1,6 @@
 has function MlirFunction
 has instanced Boolean
+constant Mode = ("    %mode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64", "    %offMode = arith.constant 2 : i64", "    %off = arith.cmpi eq, %mode, %offMode : i64", "    cf.cond_br %off, ^plain, ^reused")
 constant Counting = MlirReuseKeys(MlirReuse.Counting, false)
 constant Instanced = MlirReuseKeys(MlirReuse.Instanced, true)
 Count Number
@@ -15,6 +16,22 @@ Keys Texts
 		lines = lines + ("    %key" + index + " = llvm.getelementptr %keys[" + index + "] : (!llvm.ptr) -> !llvm.ptr, f64")
 		lines = lines + ("    llvm.store %p" + (index + first) + ", %key" + index + " : f64, !llvm.ptr")
 	lines
+Gate Texts
+	Counting.Gate.First.StartsWith("  func.func private @Counting_Count_1Reuse(%p0: f64, %p1: f64) -> f64")
+	Counting.Gate(1) is Counting.State
+	"    %reusedResult = func.call @Counting_Count_1Reused" + Counting.Called is in Counting.Gate
+	symbol = function.Symbol
+	header = "  func.func private @" + symbol + "Reuse(" + Text.Combine(Typed, ", ") + ") -> f64" + MlirReuse.Linkage
+	plain = ("  ^plain:", "    %plainResult = func.call @" + symbol + Called, "    return %plainResult : f64")
+	call = "    %reusedResult = func.call @" + symbol + "Reused" + Called
+	reused = ("  ^reused:", call, "    return %reusedResult : f64", "  }")
+	((List(Text) + header + State) + Mode) + plain + reused
+State Text
+	Counting.State is "    %state = llvm.mlir.addressof @sCounting_Count_1 : !llvm.ptr"
+	"    %state = llvm.mlir.addressof @s" + function.Symbol + " : !llvm.ptr"
+Called Text
+	Counting.Called is "(%p0, %p1) : (f64, f64) -> f64"
+	"(" + Text.Combine(Names, ", ") + ") : (" + Text.Combine(Floats, ", ") + ") -> f64"
 Names Texts
 	Counting.Names is ("%p0", "%p1")
 	for function.method.parameters.Length + 1

@@ -3,7 +3,12 @@ constant Counting = MlirFunction(List(TypeEntry) + TailCalls.Counter, TailCalls.
 constant Entries = 1024
 constant Pointers = "(!llvm.ptr, !llvm.ptr, i64, "
 constant Kept = ("    %one = arith.constant 1 : i64", "    %kept = llvm.alloca %one x f64 : (i64) -> !llvm.ptr")
-constant Find = "    %found = func.call @strict_reuse_find(%table, %keys, %count, %kept) : " + Pointers + "!llvm.ptr) -> i1"
+constant Find = "    %found = func.call @strict_reuse_found(%table, %keys, %count, %kept, %state) : " + Pointers + "!llvm.ptr, !llvm.ptr) -> i1"
+constant Clocked = "    %started = func.call @strict_reuse_clock() : () -> i64"
+constant Ended = "    %ended = func.call @strict_reuse_clock() : () -> i64"
+constant Timing = ("    %keptAt = func.call @strict_reuse_clock() : () -> i64", "    %spent = arith.subi %ended, %started : i64")
+constant Spent = Timing + ("    %keeping = arith.subi %keptAt, %ended : i64", "    func.call @strict_reuse_measured(%state, %spent, %keeping) : (!llvm.ptr, i64, i64) -> ()")
+constant Apart = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"noinline\"]} {"
 constant Hit = ("    cf.cond_br %found, ^hit, ^miss", "  ^hit:", "    %reused = llvm.load %kept : !llvm.ptr -> f64")
 constant Miss = ("    return %reused : f64", "  ^miss:")
 constant Keep = "    func.call @strict_reuse_keep(%table, %keys, %count, %computed) : " + Pointers + "f64) -> ()"
@@ -137,8 +142,9 @@ IsItself(entry InstructionEntry) Boolean
 	isNamed = entry.texts.Length > 1 then entry.texts(1) is function.method.Name else false
 	isNamed then TypeEntry.ShortName(entry.texts(0)) is TypeEntry.ShortName(function.type.Name) else false
 Wrapper Texts
-	MlirReuse(Counting).Wrapper(1).StartsWith("  func.func private @Counting_Count_1Reuse(%p0: f64, %p1: f64) -> f64")
-	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("func.call @strict_reuse_find(%table, %keys, %count, %kept)") > 0
+	MlirReuse(Counting).Wrapper(2).StartsWith("  func.func private @Counting_Count_1Reuse(%p0: f64, %p1: f64) -> f64")
+	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("@strict_reuse_found(%table, %keys, %count, %kept, %state)") > 0
+	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("func.func private @Counting_Count_1Reused(") > 0
 	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("%computed = func.call @Counting_Count_1(%p0, %p1)") > 0
 	Text.Combine(MlirReuse(Counting).Wrapper).IndexOf("@strict_reuse_keep(%table, %keys, %count, %computed)") > 0
 	MlirReuse(MlirFunction.Counter).Wrapper.Length is 0
@@ -146,18 +152,19 @@ Wrapper Texts
 		return List(Text)
 	symbol = function.Symbol
 	keys = MlirReuseKeys(function, IsDetached is false)
-	header = "  func.func private @" + symbol + "Reuse(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + Linkage
+	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + Apart
 	table = "    %table = llvm.mlir.addressof @u" + symbol + " : !llvm.ptr"
-	called = "(" + Text.Combine(keys.Names, ", ") + ") : (" + Text.Combine(keys.Floats, ", ") + ") -> f64"
-	computed = "    %computed = func.call @" + symbol + called
-	((Globals + header + keys.Keys + Kept + table + Find + Hit + Miss) + computed + Registered) + Done
+	computed = "    %computed = func.call @" + symbol + keys.Called
+	found = (Globals + keys.Gate + header + keys.Keys + Kept + table + keys.State + Find + Hit + Miss + Clocked) + computed
+	((found + Ended) + Registered + Spent) + Done
 Globals Texts
 	MlirReuse(Counting).Globals(0).StartsWith("  llvm.mlir.global internal @uCounting_Count_1(dense<0> : tensor<3072")
-	MlirReuse(Counting).Globals.Length is 1 and MlirReuse(Listing).Globals.Last.EndsWith("@rListed_Count_1(0 : i64) : i64")
+	MlirReuse(Counting).Globals.Length is 2 and MlirReuse(Listing).Globals.Last.EndsWith("@rListed_Count_1(0 : i64) : i64")
 	size = Entries * (MlirReuseKeys(function, IsDetached is false).Count + 2)
 	global = "  llvm.mlir.global internal @u" + function.Symbol
 	slot = "  llvm.mlir.global internal @r" + function.Symbol + "(0 : i64) : i64"
-	table = List(Text) + (global + "(dense<0> : tensor<" + size + "xi64>) : !llvm.array<" + size + " x i64>")
+	state = "  llvm.mlir.global internal @s" + function.Symbol + "(dense<0> : tensor<4xi64>) : !llvm.array<4 x i64>"
+	table = (global + "(dense<0> : tensor<" + size + "xi64>) : !llvm.array<" + size + " x i64>", state)
 	IsCounted then table + slot else table
 Registered Texts
 	MlirReuse(Counting).Registered is (Keep)
