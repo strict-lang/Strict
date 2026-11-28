@@ -9,7 +9,7 @@ Issues ValidationIssues slow
 	mutable files = List(Mutable(Text))
 	for ValidateCheck.Parts(folder)
 		files = files + Directory.Files(value, "*.strict")
-	for Duplicates(files)
+	for Duplicates(files) + FindShadowed(files, Directory.Files(TypeSource.Root, "*.strict"))
 		ValidationIssue(Rule, value, 1)
 Duplicates(files Texts) Texts slow
 	TypeNames("").Duplicates(("A/F.strict", "B/F.strict")) is ("B/F.strict has the type name of A/F.strict")
@@ -24,6 +24,18 @@ Duplicates(files Texts) Texts slow
 		else if (IsProgram(value) or IsProgram(seen(name))) is false
 			found.Add(value + " has the type name of " + seen(name))
 	found
+FindShadowed(files Texts, bases Texts) Texts slow
+	TypeNames("").FindShadowed(List(Text) + "./Learning/Library.strict", List(Text) + "./Library.strict").Length is 1
+	TypeNames("").FindShadowed(List(Text) + "./Library.strict", List(Text) + "./Library.strict").Length is 0
+	TypeNames("").FindShadowed(List(Text) + "./Learning/Trainer.strict", List(Text) + "./Library.strict").Length is 0
+	names = Names(bases)
+	for files
+		if value is not in bases and Path(value).FileName.text is in names and IsProgram(value) is false
+			value + " has the name of the base type " + Path(value).FileName.RemoveExtension.text + ", rename it"
+Names(files Texts) Texts
+	TypeNames("").Names(List(Text) + "./Library.strict") is ("Library.strict")
+	for files
+		Path(value).FileName.text
 IsProgram(file Text) Boolean slow
 	TypeNames("").IsProgram("Examples/Sum.strict")
 	TypeNames("").IsProgram("Validators/TypeNames.strict") is false
