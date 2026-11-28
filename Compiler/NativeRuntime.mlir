@@ -2673,6 +2673,137 @@
   llvm.mlir.global internal constant @strict_recursive_constant("RecursiveConstant\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_recursive_constant_text("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00RecursiveConstant\00") : !llvm.array<34 x i8>
   llvm.mlir.global internal thread_local @strict_constant_wait(0 : i64) : i64
+  // the entry of a reuse table of MlirReuse for count numbers at keys (1024 entries of a sequence, the keys and the
+  // result, all 64 bits), null when a key is not a number (NaN, an Error or a pointer is never kept); the entry comes
+  // from the top bits of the hash, whole numbers have no low bits set
+  func.func private @strict_reuse_entry(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64) -> !llvm.ptr {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %top = arith.constant 54 : i64
+    %shift = arith.constant 29 : i64
+    %golden = arith.constant -7046029254386353131 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    cf.br ^key(%none, %golden : i64, i64)
+  ^key(%index: i64, %hash: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^mix, ^place
+  ^mix:
+    %slot = llvm.getelementptr %keys[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %key = llvm.load %slot : !llvm.ptr -> f64
+    %isNumber = arith.cmpf ord, %key, %key : f64
+    cf.cond_br %isNumber, ^mixed, ^unkept
+  ^mixed:
+    %bits = arith.bitcast %key : f64 to i64
+    %combined = arith.xori %hash, %bits : i64
+    %multiplied = arith.muli %combined, %golden : i64
+    %high = arith.shrui %multiplied, %shift : i64
+    %spread = arith.xori %multiplied, %high : i64
+    %next = arith.addi %index, %one : i64
+    cf.br ^key(%next, %spread : i64, i64)
+  ^place:
+    %final = arith.muli %hash, %golden : i64
+    %at = arith.shrui %final, %top : i64
+    %width = arith.addi %count, %two : i64
+    %start = arith.muli %at, %width : i64
+    %entry = llvm.getelementptr %table[%start] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    return %entry : !llvm.ptr
+  ^unkept:
+    return %null : !llvm.ptr
+  }
+  // true with the result kept for the count numbers at keys written to kept: an entry is only read between two equal
+  // even sequences from 2 on, so a concurrent strict_memo_keep is never read half written
+  func.func private @strict_reuse_find(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %kept: !llvm.ptr) -> i1 {
+    %false = arith.constant false
+    %true = arith.constant true
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %entry = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %unkept = llvm.icmp "eq" %entry, %null : !llvm.ptr
+    cf.cond_br %unkept, ^missed, ^read
+  ^read:
+    %before = llvm.load %entry atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %parity = arith.andi %before, %one : i64
+    %even = arith.cmpi eq, %parity, %none : i64
+    %written = arith.cmpi uge, %before, %two : i64
+    %readable = arith.andi %even, %written : i1
+    cf.cond_br %readable, ^compare(%none : i64), ^missed
+  ^compare(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^key, ^result
+  ^key:
+    %keySlot = llvm.getelementptr %keys[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %key = llvm.load %keySlot : !llvm.ptr -> i64
+    %storedAt = arith.addi %index, %one : i64
+    %storedSlot = llvm.getelementptr %entry[%storedAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %stored = llvm.load %storedSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %same = arith.cmpi eq, %key, %stored : i64
+    %next = arith.addi %index, %one : i64
+    cf.cond_br %same, ^compare(%next : i64), ^missed
+  ^result:
+    %resultAt = arith.addi %count, %one : i64
+    %resultSlot = llvm.getelementptr %entry[%resultAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %result = llvm.load %resultSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    llvm.fence acquire
+    %after = llvm.load %entry atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %unchanged = arith.cmpi eq, %before, %after : i64
+    cf.cond_br %unchanged, ^found, ^missed
+  ^found:
+    llvm.store %result, %kept : i64, !llvm.ptr
+    return %true : i1
+  ^missed:
+    return %false : i1
+  }
+  // keeps result for the count numbers at keys in its entry unless another thread writes it right now or the result is
+  // not a number (an Error or a pointer)
+  func.func private @strict_reuse_keep(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %result: f64) {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isNumber = arith.cmpf ord, %result, %result : f64
+    cf.cond_br %isNumber, ^place, ^done
+  ^place:
+    %entry = func.call @strict_reuse_entry(%table, %keys, %count) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %unkept = llvm.icmp "eq" %entry, %null : !llvm.ptr
+    cf.cond_br %unkept, ^done, ^claim
+  ^claim:
+    %sequence = llvm.load %entry atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %parity = arith.andi %sequence, %one : i64
+    %busy = arith.cmpi ne, %parity, %none : i64
+    cf.cond_br %busy, ^done, ^take
+  ^take:
+    %writing = arith.addi %sequence, %one : i64
+    %claimed = llvm.cmpxchg %entry, %sequence, %writing acq_rel monotonic : !llvm.ptr, i64
+    %owns = llvm.extractvalue %claimed[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %owns, ^fenced, ^done
+  ^fenced:
+    llvm.fence release
+    cf.br ^write(%none : i64)
+  ^write(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^key, ^finish
+  ^key:
+    %keySlot = llvm.getelementptr %keys[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %key = llvm.load %keySlot : !llvm.ptr -> i64
+    %storedAt = arith.addi %index, %one : i64
+    %storedSlot = llvm.getelementptr %entry[%storedAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %key, %storedSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %next = arith.addi %index, %one : i64
+    cf.br ^write(%next : i64)
+  ^finish:
+    %resultAt = arith.addi %count, %one : i64
+    %resultSlot = llvm.getelementptr %entry[%resultAt] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %resultBits = arith.bitcast %result : f64 to i64
+    llvm.store %resultBits, %resultSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
+    %ready = arith.addi %sequence, %two : i64
+    llvm.store %ready, %entry atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return
+  }
   // waits until the constant state at %set is ready, true when the threads owning it and the constants they wait
   // for lead back to this thread (%wait, its owner token): none of them can ever finish
   func.func private @strict_constant_blocked(%set: !llvm.ptr, %wait: !llvm.ptr) -> i1 {

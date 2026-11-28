@@ -20,15 +20,19 @@ constant Stored = Store + ("    cf.br ^done(%computed : f64)", "  ^done(%result:
 Called Text
 	Kept.Called is "A_B_0Cached"
 	MlirCached(MlirFunction.Counter).Called is "Counter_Run_0"
-	function.type.ConstantSlot(function.method) >= 0 then function.Symbol + "Cached" else function.Symbol
+	MlirCached(MlirReuse.Counting).Called is "Counting_Count_1Reuse"
+	if function.type.ConstantSlot(function.method) >= 0
+		return function.Symbol + "Cached"
+	MlirReuse(function).IsReused then function.Symbol + "Reuse" else function.Symbol
 Wrapper Texts
 	Kept.Wrapper(1) is "  llvm.mlir.global internal @sA_B_0(0 : i64) : i64"
 	Kept.Wrapper.Index("    llvm.store %ready, %set atomic release {alignment = 8 : i64} : i64, !llvm.ptr") > 0
 	Kept.Wrapper.Index("    %computed = func.call @A_B_0(%p0) : (f64) -> f64") > 0
 	Kept.Wrapper.Index("    %left = func.call @strict_testbudget_left(%p0, %entered) : (f64, f64) -> f64") > 0
 	MlirCached(MlirFunction.Counter).Wrapper.Length is 0
+	MlirCached(MlirReuse.Counting).Wrapper is MlirReuse(MlirReuse.Counting).Wrapper
 	if function.type.ConstantSlot(function.method) < 0
-		return List(Text)
+		return MlirReuse(function).Wrapper
 	symbol = function.Symbol
 	header = "  func.func private @" + Called + "(%p0: f64) -> f64 {"
 	compute = "    %computed = func.call @" + symbol + "(%p0) : (f64) -> f64"

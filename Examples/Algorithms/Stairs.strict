@@ -1,0 +1,8 @@
+has logger
+constant Steps = 80
+Run
+	logger.Log("ways " + Ways(Steps))
+Ways(steps Number) Number
+	Stairs(Logger).Ways(1) is 1
+	Stairs(Logger).Ways(10) is 89
+	steps < 2 then 1 else Ways(steps - 1) + Ways(steps - 2)

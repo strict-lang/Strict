@@ -28,7 +28,7 @@ Almost every unit test finishes in well under a millisecond. That is why a large
 What Strict does today:
 - **Self-hosted**: parser, type inference, validators, the Strict VM and the native code generator (MLIR and LLVM) are written in Strict, and `strict` builds itself.
 - **Sub-millisecond tests**: `strict test` runs the inline tests on the Strict VM. SCrunch in VS Code shows passing lines and the values of each line while you type. After the tests pass, mutation testing runs on the same VM.
-- **Native speed**: SIMD and AVX, automatic parallelization across CPU cores, NVIDIA GPUs with tensor cores (no CUDA toolkit needed), AMD GPUs through HIP, Metal on macOS, and WebAssembly for the browser.
+- **Native speed**: SIMD and AVX, automatic parallelization across CPU cores, NVIDIA GPUs with tensor cores (no CUDA toolkit needed), AMD GPUs through HIP, Metal on macOS, and WebAssembly for the browser. Values are immutable, so a pure recursive or looping method of numbers hands back its kept result for arguments it already saw (`Examples/Algorithms/Stairs.strict`: 80 steps of a doubling recursion in a millisecond).
 - **Platforms**: the same source builds for Windows, Linux, macOS, Android, iOS and the web. See [Platforms](https://strict-lang.org/docs/Platforms).
 - **Real workloads**: Qwen3.8 27B and the other Qwen3 models, Moss image generation, H3 image generation, H3 video generation, GPT-2, image processing, and the DeltaEngine games (SoulCraft, Arena Wars, WebWars, Quillhop, Racing Game, Rocket Commander, Forest, FractalZoomer, Blocks, Breakout, Artifex, Tiny Bat, GhostWars, Armies of Steel). C and C# libraries get generated bindings. The project list is on [strict-lang.org](https://strict-lang.org/docs/Projects).
 
