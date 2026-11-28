@@ -60,11 +60,7 @@ Helper(entry InstructionEntry, owner Text, name Text) Text
 	Sample.Helper(Reading, "Tripling", "Length") is "strict_flat_length"
 	Sample.Helper(Reading, "Summing", "Z") is ""
 	Sample.Helper(Reading, "Tripling", "Code") is "strict_flat_text"
-	if Count(owner) is 0 or entry.texts.First.StartsWith("Strict/List(") is false
-		return ""
-	if name is in ("Length", "Count", "Code")
-		return name is "Code" then "strict_flat_text" else "strict_flat_length"
-	name is in ("X", "Y", "Z", "W") then "strict_flat_" + name.Lower else ""
+	MlirPackedKinds(function, position).FlatHelper(entry, owner, name)
 Pack(name Text) Number
 	Made.Pack("listResult0") is 3
 	Sample.Pack("listResult0") is 0

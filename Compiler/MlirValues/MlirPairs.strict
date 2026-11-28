@@ -29,16 +29,8 @@ IsListed(kind Text) Boolean
 Helper(entry InstructionEntry, owner Text, name Text) Text
 	Sample.Helper(Reading, "Pairing", "X") is "strict_two_x"
 	Sample.Helper(Reading, "Pairing", "Length") is "strict_two_length"
-	Sample.Helper(Reading, "Number", "X") is ""
 	Sample.Helper(Constructing, "Pairing", "Atan") is "strict_two_atan"
-	if IsPaired(owner) is false
-		return MlirFlats(function, position).Helper(entry, owner, name)
-	if name is "Atan"
-		return "strict_two_atan"
-	isList = entry.texts.First.StartsWith("Strict/List(")
-	if isList and name is in ("Length", "Count")
-		return "strict_two_length"
-	isList and name is in ("X", "Y") then "strict_two_" + name.Lower else ""
+	MlirPackedKinds(function, position).PairHelper(entry, owner, name)
 Construct(entry InstructionEntry, typeName Text, instances MlirInstances) Texts
 	Sample.Construct(Constructing, "Strict/Math/Pairing", Instances).Last is "    llvm.store %t1pp, %r1 : f64, !llvm.ptr"
 	Text.Combine(Rewrapped.Construct(Constructing, "Pairing", Instances)).IndexOf("strict_two_from_list") is -1

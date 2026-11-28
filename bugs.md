@@ -1,2 +1,5 @@
 - nightly 2026-11-28: ./Runtime/Core/CheckFrames.strict: run exit 1: Error: FrameBudgetFailed: 2
 - A self-build once named Text.Split Text_Split_1_separator (TypeEntry.OverloadSuffix counted two 1-parameter Split methods in Text, so its entry held Split twice): stage 2 and 3 differed, the next two builds were identical again (1 of about 17 builds, 2026-11-28 19:43, look at type merging and parallel linking)
+- strict check of a one-file folder takes 29 s, all in Check validation (Solver obj/Trials/ListFiltering, STRICT_BUILD_PROFILE=1), strict test of it 0.22 s; Solver builds spend 22-34 s in Frontend / source discovery (795 files) (Solver bugs.md, 2026-11-28)
+- ((5, 6, 7).Slice(0, 2)).Sum is ((5, 6)) while (5, 6, 7).Slice(0, 2).Sum is 11 (Solver): (x) around one value is a one-element list by design, so check should report the outer brackets (BracketsMustBeNecessary does not) or the Sum of a list of lists
+- Sorted of a List(Mutable(Numbers)) leaves it unsorted because List has no < (owner decides whether to add one), and a failed test shows a Number result n as Name((0, 1, ..., n - 1)) (Solver)

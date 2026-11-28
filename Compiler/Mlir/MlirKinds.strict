@@ -26,7 +26,7 @@ KindOf(position Number, register Number) Text
 	if writer >= 0 and IsChanged(writer, register)
 		return MlirChanged(function, writer).Kind(register)
 	written = writer < 0 then "Number" else WrittenKind(writer)
-	writer < 0 then written else MlirPacking(function, writer).Kind(written)
+	writer < 0 then written else MlirPackedKinds(function, writer).Kind(written)
 IsChanged(at Number, register Number) Boolean
 	MlirKinds(MlirChanged.Taking.function).IsChanged(0, 1)
 	MlirKinds(MlirChanged.Taking.function).IsChanged(0, 0) is false
