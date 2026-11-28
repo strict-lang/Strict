@@ -8,6 +8,14 @@ constant Valued = FileCheck.Counted.With("self type", "Count")
 constant OuterCount = SyntaxParser(Tokenizer("outer.Count").Tokens).Parse
 constant OuterTwice = SyntaxParser(Tokenizer("outer.Count.Twice").Tokens).Parse
 constant Looped = FileCheck.Counted.With("outer", "")
+constant Inherited = Scope(("Size", "Members"), ("Number", "Texts"))
+constant Nothing = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant Named = KnownTypes(("G", "F", "Any"), (Scope(("inner", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, Inherited, Scope("Members", "Texts")), Nothing)
+constant Holding = HiddenType(TypeInference(Named, Nothing))
+constant Composed = HiddenType(TypeInference(KnownTypes.Nested, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant Sized = SyntaxParser(Tokenizer("g.Size").Tokens).Parse
+constant Lengthed = SyntaxParser(Tokenizer("g.Length").Tokens).Parse
+constant Held = Scope(List(Text) + "g", List(Text) + "G")
 Issue(call SyntaxNode, scope Scope, current Scope) Text
 	Counting.Issue(Created, Valued, Owning).EndsWith("use outer.Count")
 	Counting.Issue(Created, Valued, FileCheck.Counted) is ""
@@ -34,6 +42,24 @@ Ambiguous(call SyntaxNode, scope Scope, current Scope) Text
 	first = call.children(0).text
 	tip = ", use outer." + first + " for the type or value." + first + " for the method"
 	"AmbiguousName: " + first + " is a method and a type" + tip
+FindForwarded(call SyntaxNode, scope Scope, current Scope) Text
+	Holding.FindForwarded(Sized, Held, Held).StartsWith("MemberMethodMustBeWritten: G.Size is a method of member inner")
+	Composed.FindForwarded(Lengthed, Held, Held) is ""
+	Holding.FindForwarded(SyntaxParser(Tokenizer("g.Members").Tokens).Parse, Held, Held) is ""
+	Counting.FindForwarded(Twiced, Valued, FileCheck.Counted) is ""
+	if call.Kind is not in ("Member", "MethodCall") or call.children.Length is 0
+		return ""
+	instance = inference.types.BaseName(inference.TypeOf(call.children(0), scope, current))
+	isAny = inference.types.MethodsOf("Any").TypeOf(call.text) is not ""
+	isOwn = isAny or inference.types.DeclaredType(instance, call.text, 0) is not ""
+	held = isOwn then "" else inference.types.Holder(instance, call.text, 3)
+	members = inference.types.MembersOf(instance)
+	isComposed = members.names.Length is 1 or held.Lower is inference.types.BaseName(members.TypeOf(held)).Lower
+	member = isComposed then "" else held
+	written = call.children(0).text + "." + member + "." + call.text
+	called = instance + "." + call.text
+	issue = "MemberMethodMustBeWritten: " + called + " is a method of member " + member + ", write " + written
+	member is "" then "" else issue
 OuterType(call SyntaxNode, scope Scope) Text
 	Counting.OuterType(OuterCount, Looped) is "Count"
 	Counting.OuterType(OuterTwice, Looped) is "Count"

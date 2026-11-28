@@ -96,7 +96,9 @@ MethodIssue(node SyntaxNode, scope Scope, current Scope) Text
 	Counting.MethodIssue(Counting.Parse("1 > 0 and (count)"), Counted, Counted).StartsWith("LogicalOperandIsAList")
 	Counting.MethodIssue(Counting.Parse("Count.Twice"), SelfCounted, Owning).StartsWith("AmbiguousName")
 	Held.MethodIssue(Held.Parse("Twice(1, 2, 3)"), Counted.With("self type", "Box"), Counted).StartsWith("NoOverloadFits")
-	hidden = HiddenType(inference).Ambiguous(node, scope, current) + HiddenType(inference).Issue(node, scope, current)
+	hiding = HiddenType(inference)
+	forwarded = hiding.FindForwarded(node, scope, current)
+	hidden = hiding.Ambiguous(node, scope, current) + hiding.Issue(node, scope, current) + forwarded
 	called = IsCall(node) then CallIssue(node, scope, current) else ""
 	typed = called is "" then ArgumentTypes(inference).Check(node, scope, current) else called
 	hidden is "" then typed else hidden
