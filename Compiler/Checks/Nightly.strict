@@ -92,23 +92,32 @@ Build(strict Text, program Text) Texts slow
 		return List(Text) + Line(program, "build", built)
 	if IsPlainRun(File(program).ReadLines) is false
 		return List(Text)
-	ran = Process.RunTool(Path(program).RemoveExtension.text + Executable, "", RunSeconds)
-	isFine = ran.exitCode is 0 or ran.exitCode is Process.TimedOutExitCode
+	executable = Process.OperatingSystem is "Windows" then ".exe" else ""
+	ran = Process.RunTool(Path(program).RemoveExtension.text + executable, "", RunSeconds)
+	isFine = ran.exitCode is 0 or ran.exitCode is Process.TimedOutExitCode or Cause(ran.Output + "\n" + ran.error) is ""
 	isFine then List(Text) else List(Text) + Line(program, "run", ran)
-Executable Text
-	Nightly(Logger).Executable.Length <= 4
-	Process.OperatingSystem is "Windows" then ".exe" else ""
+Cause(text Text) Text
+	Nightly(Logger).Cause("Compiling\nTest passed: x Error: y\nTest failed: z") is "Test failed: z"
+	Nightly(Logger).Cause("Validation issues: 0\nall good") is ""
+	Nightly(Logger).Cause(" ./a.strict:line 3: MethodNotFound: b") is "./a.strict:line 3: MethodNotFound: b"
+	Nightly(Logger).Cause("2 tests failed") is "2 tests failed"
+	for text.Lines
+		trimmed = value.Trim
+		if trimmed.StartsWith("Test failed") or trimmed.StartsWith("Error") or trimmed.IndexOf(".strict:line") >= 0
+			return trimmed
+	for text.Lines
+		if value.IndexOf("failed") >= 0 or value.IndexOf("issues") >= 0 and value.IndexOf("issues: 0") < 0
+			return value.Trim
+	""
 IsPlainRun(lines Texts) Boolean
 	Nightly(Logger).IsPlainRun(("has logger", "Run", "\tlogger.Log(1)"))
 	Nightly(Logger).IsPlainRun(List(Text) + "Run(path Text)") is false
 	"Run" is in lines or "Run Number" is in lines
 Line(target Text, command Text, result ProcessResult) Text
 	Nightly(Logger).Line("Math", "test", Failing) is "Math: test exit 1: Test failed: Sum is 3"
-	for (result.Output + "\n" + result.error).Lines
-		isIssue = value.IndexOf("issues") >= 0 and value.IndexOf("issues: 0") < 0
-		if value.IndexOf("rror") >= 0 or value.IndexOf("failed") >= 0 or isIssue
-			return target + ": " + command + " exit " + result.exitCode + ": " + value.Trim
-	target + ": " + command + " exit " + result.exitCode
+	Nightly(Logger).Line("Sum", "run", ProcessResult(20, "20", "")) is "Sum: run exit 20"
+	cause = Cause(result.Output + "\n" + result.error)
+	target + ": " + command + " exit " + result.exitCode + (cause is "" then "" else ": " + cause)
 Merge(existing Texts, problems Texts, date Text) Texts
 	Nightly(Logger).Merge(Earlier, List(Text) + "Math: test exit 1: Test failed: a", "2026-11-28") is Earlier
 	Nightly(Logger).Merge(Earlier, List(Text), "2026-11-28") is ("# Bugs", "- crash in Foo")
