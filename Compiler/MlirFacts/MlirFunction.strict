@@ -17,6 +17,7 @@ constant OperatorNames = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant WholeFailure = "    %wfailed = llvm.alloca %one x !llvm.array<9 x i64> : (i64) -> !llvm.ptr"
 constant OperatorWords = ("Plus", "Minus", "Times", "Divide", "Modulo", "Power", "Less", "More", "AtMost", "AtLeast")
 constant Counter = MlirFunction(List(TypeEntry), TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry)), MethodEntry.CountingLoop)
+constant CounterTypes = List(TypeEntry) + TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Shape = TypeEntry("Strict/Shape", (MemberEntry("width", "Strict/Number", List(InstructionEntry), false), MemberEntry.LoggerMember), List(MethodEntry))
 constant Prologue = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", "    %end = arith.constant -1.0 : f64")
 IsCounted = lineSlots.Length > 0

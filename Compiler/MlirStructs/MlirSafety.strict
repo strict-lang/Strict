@@ -77,13 +77,13 @@ WasDirect(function MlirFunction) Boolean
 	purity = MlirPurity(function, 0)
 	for function.method.instructions
 		isCall = value.kind is InstructionType.Invoke
-		callees = isCall then MlirReach(function.types).Call(function, index) else List(MlirFunction)
+		callees = isCall then MlirCallees(function.types).Call(function, index) else List(MlirFunction)
 		if (isCall then purity.IsAllowed(function, index, callees) else purity.IsSafe(function, index, 1)) is false
 			return true
 	false
 SafetyKey(function MlirFunction) Text
 	Rowed.SafetyKey(Rowed.functions.First).IndexOf("|") > 0
-	key = MlirReach(function.types).Key(function)
+	key = MlirCallees(function.types).Key(function)
 	saved = memory.Call(key)
 	mutable sum = 0
 	for saved.Split("\n")

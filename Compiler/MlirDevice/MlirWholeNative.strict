@@ -85,7 +85,7 @@ Build(entry InstructionEntry) Texts
 Pack(entry InstructionEntry, typeName Text) Texts
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0)).Length is 3
 	MlirWholeNative(Painting).Pack(MlirLanes.Made, "Rgb")(1) is "    %t3z0 = arith.constant 0 : i64"
-	members = MlirLanes(statements.function, statements.position).Members(typeName)
+	members = MlirShapes(statements.function).LaneNames(typeName)
 	values = MlirWholeValues(statements.position)
 	mutable lines = List(Text)
 	for members
@@ -114,7 +114,7 @@ Read(entry InstructionEntry) Texts
 	if MlirWholeInstance(statements.function).IsInstance(entry.texts(1))
 		return Member(entry)
 	kind = MlirKinds(statements.function).KindOf(statements.position, entry.payload(1))
-	shift = MlirLanes(statements.function, statements.position).Members(kind).Index(entry.texts(0)) * 8
+	shift = MlirShapes(statements.function).LaneNames(kind).Index(entry.texts(0)) * 8
 	values = MlirWholeValues(statements.position)
 	constants = (values.Line("s", "arith.constant " + shift + " : i64"), values.Line("y", "arith.constant 255 : i64"))
 	moved = statements.Operation("v", "arith.shrui", "a", "s")

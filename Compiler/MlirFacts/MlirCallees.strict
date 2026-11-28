@@ -1,0 +1,26 @@
+has types List(TypeEntry)
+Call(function MlirFunction, position Number) List(MlirFunction)
+	MlirCallees(MlirModule.Counters.types).Call(MlirModule.Counters.Functions.First, 0).Length is 0
+	MlirCallees(List(TypeEntry) + MlirTexts.Joined.type).Call(MlirTexts.Joined, 2).Length is 0
+	entry = function.method.instructions(position)
+	if entry.kind is not InstructionType.Invoke
+		return MlirTextConversions(function, position).Conversions
+	decoder = PayloadDecoder(entry)
+	if MlirHelpers(function, position).IsAlwaysNative(entry, decoder)
+		return List(MlirFunction)
+	type = MlirLayout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
+	owner = MlirTraits(types).Owner(type, decoder.Callee(type))
+	callee = decoder.Callee(owner)
+	called = MlirFunction(types, owner, callee, typeIndex = function.typeIndex)
+	none = List(MlirFunction)
+	isReached = callee.instructions.Length > 0 or called.IsForeign
+	isReached then none + called + MlirTraits(types).Implementers(called) else none
+Callees(function MlirFunction) List(MlirFunction)
+	MlirCallees(MlirModule.Counters.types).Callees(MlirModule.Counters.Functions.First).Length is 0
+	mutable callees = List(Mutable(MlirFunction))
+	for function.method.instructions
+		callees = callees + Call(function, index)
+	callees
+Key(function MlirFunction) Text
+	MlirCallees(MlirModule.Counters.types).Key(MlirModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
+	function.Symbol + "|" + HashCode(function.method.instructions).number

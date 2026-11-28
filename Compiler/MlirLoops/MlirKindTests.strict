@@ -34,7 +34,8 @@ EmitText(register Number, suffix Text, kind Text) Texts
 	numeric = alternatives.First is in Numeric then alternatives.First else alternatives.Last
 	texts = MlirTexts(function, position)
 	input = texts.Temp(suffix)
-	converted = MlirMemory(function, position).Converting(texts.Temp(suffix + "n"), texts.Helper(numeric), input)
+	helper = MlirTextConversions(function, position).Helper(numeric)
+	converted = MlirMemory(function, position).Converting(texts.Temp(suffix + "n"), helper, input)
 	chosen = "arith.select " + Temp("r") + ", " + input + ", " + texts.Temp(suffix + "n") + " : f64"
 	loaded = List(Text) + function.Load(input, "%r" + register)
 	loaded + converted + Classify(input) + NameTest(texts.Temp(suffix + "x"), chosen)

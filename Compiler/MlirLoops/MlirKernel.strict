@@ -103,7 +103,7 @@ IsCalled(at Number) Boolean
 	isSure and MlirPurity(function, position).IsSafe(function, at, 0)
 IsCalculated(at Number) Boolean
 	Doubling.IsCalculated(6)
-	isText = MlirTexts(function, at).IsSum
+	isText = MlirTextConversions(function, at).IsSum
 	isList = MlirListOperators(function, at).IsOperation
 	isCompared = MlirEquality(function, at).Handles(function.method.instructions(at))
 	isText is false and isList is false and isCompared is false

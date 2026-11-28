@@ -32,7 +32,7 @@ Emitted Texts
 	kind is InstructionType.Return then Leave(entry) else Jump(entry)
 Binary(entry InstructionEntry) Texts
 	Copy.Binary(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4
-	if MlirTexts(function, position).IsSum
+	if MlirTextConversions(function, position).IsSum
 		return MlirTexts(function, position).Concatenate(entry)
 	operators = MlirListOperators(function, position)
 	operators.IsOperation then operators.Operate(entry) else Calculate(entry)

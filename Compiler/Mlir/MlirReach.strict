@@ -3,7 +3,7 @@ has entries = 1
 mutable memory EmissionMemory = EmissionMemory.Empty
 mutable indexed Dictionary(Text, MlirFunction) = Dictionary(Text, MlirFunction)
 mutable recursion MlirRecursion = MlirRecursion.Idle
-constant Counting = MlirReach(MlirModule.Counters.types)
+constant Counting = MlirReach(MlirFunction.CounterTypes)
 constant Range = 4503599627370496
 Reachable(known List(MlirFunction), fresh List(MlirFunction), prior List(Numbers)) MlirRecursion slow
 	Counting.Reachable(MlirModule.Counters.Functions, MlirModule.Counters.Functions, List(Numbers)).functions.Length is 1
@@ -22,19 +22,18 @@ Collect(fresh List(MlirFunction)) List(List(MlirFunction)) slow
 	for fresh
 		Callees(value)
 HasStored Boolean slow
-	mutable warm = MlirReach(MlirModule.Counters.types, memory = EmissionMemory.Empty)
-	found = warm.Callees(MlirModule.Counters.Functions.First)
-	found.Length is 0 and warm.memory.HasCall(warm.Key(MlirModule.Counters.Functions.First))
+	mutable warm = MlirReach(MlirFunction.CounterTypes, memory = EmissionMemory.Empty)
+	found = warm.Callees(MlirFunction.Counter)
+	key = MlirCallees(MlirFunction.CounterTypes).Key(MlirFunction.Counter)
+	found.Length is 0 and warm.memory.HasCall(key)
 Callees(function MlirFunction) List(MlirFunction) slow
 	Counting.Callees(MlirModule.Counters.Functions.First).Length is 0
 	Counting.HasStored
-	key = Key(function)
+	key = MlirCallees(types).Key(function)
 	memory = memory.Note(function.Symbol, HashCode(function.method.instructions).number)
 	if memory.HasCall(key)
 		return Take(key)
-	mutable callees = List(Mutable(MlirFunction))
-	for function.method.instructions
-		callees = callees + Call(function, index)
+	callees = MlirCallees(types).Callees(function)
 	memory = memory.Remember(key, Join(callees))
 	callees
 Take(key Text) List(MlirFunction)
@@ -118,11 +117,8 @@ Unpack(text Text) List(Numbers)
 			row.Add(value to Number)
 	rows
 Seal(found MlirRecursion) MlirReach
-	Counting.Seal(MlirRecursion.Looping).recursion.entries is 1
+	Counting.Seal(MlirModule.Looping).recursion.entries is 1
 	MlirReach(types, entries, memory, indexed, found)
-Key(function MlirFunction) Text
-	Counting.Key(MlirModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
-	function.Symbol + "|" + HashCode(function.method.instructions).number
 Scope Text
 	Counting.Scope.Length > 0
 	mutable sum = 0
@@ -135,19 +131,3 @@ Shape(type TypeEntry) Text
 	for type.methods
 		headers.Add(value.Name + (value.parameters to Text) + value.returnType)
 	type.Name + (type.members to Text) + Text.Combine(headers, ";")
-Call(function MlirFunction, position Number) List(MlirFunction)
-	Counting.Call(MlirModule.Counters.Functions.First, 0).Length is 0
-	MlirReach(List(TypeEntry) + MlirTexts.Joined.type).Call(MlirTexts.Joined, 2).Length is 0
-	entry = function.method.instructions(position)
-	if entry.kind is not InstructionType.Invoke
-		return MlirAutomatic(function).Conversions(position)
-	decoder = PayloadDecoder(entry)
-	if MlirHelpers(function, position).IsAlwaysNative(entry, decoder)
-		return List(MlirFunction)
-	type = MlirLayout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
-	owner = MlirTraits(types).Owner(type, decoder.Callee(type))
-	callee = decoder.Callee(owner)
-	called = MlirFunction(types, owner, callee, typeIndex = function.typeIndex)
-	none = MlirModule.NoFunctions
-	isReached = callee.instructions.Length > 0 or called.IsForeign
-	isReached then none + called + MlirTraits(types).Implementers(called) else none

@@ -80,7 +80,7 @@ IsSealed(inspected MlirFunction, depth Number) Boolean
 		if value.kind is InstructionType.Invoke and value.texts.Length > 1 and IsItself(value) is false
 			if TypeEntry.ShortName(value.texts(0)) is in Changing
 				return false
-			callees = MlirReach(inspected.types).Call(inspected, index)
+			callees = MlirCallees(inspected.types).Call(inspected, index)
 			if callees.Length > 0 and (depth >= 3 or IsSealed(callees.First, depth + 1) is false)
 				return false
 	true

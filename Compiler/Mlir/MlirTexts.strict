@@ -38,11 +38,6 @@ Temp(suffix Text) Text
 	MlirTexts(Joined, 1).Describe("", "d", "List(Text, Number)").Length is 4
 	MlirTexts(Joined, 1).Describe("", "d", "List(Text, Number)")(3).IndexOf("%t1dx = func.call @strict_pair_text(") > 0
 	MlirStatements(function, position).Temp(suffix)
-IsSum Boolean
-	MlirTexts(Joined, 2).IsSum
-	MlirTexts(Joined, 1).IsSum is false
-	entry = function.method.instructions(position)
-	entry.kind is InstructionType.Add and MlirKinds(function).IsText(position + 1, entry.payload(3))
 IsConversion Boolean
 	MlirTexts(Joined, 7).IsConversion
 	MlirTexts(Joined, 6).IsConversion is false
@@ -92,7 +87,7 @@ Textual(instance Number, target Text, result Text) Texts
 	MlirTexts(Joined, 7).Textual(1, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_at(%t7vx, %zero)") > 0
 	MlirTexts(Joined, 7).Textual(0, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_character(%t7vx)") > 0
 	MlirTexts(Joined, 7).Textual(1, "Character", "%r3").Last is "    llvm.store %t7vc, %r3 : f64, !llvm.ptr"
-	isText = Printable(MlirKinds(function).KindOf(position, instance)) is "Text"
+	isText = MlirTextConversions(function, position).Printable(MlirKinds(function).KindOf(position, instance)) is "Text"
 	loaded = function.Load(Temp("v"), "%r" + instance)
 	checked = MlirMemory(function, position).Converting(Temp("vx"), "strict_text_itself", Temp("v"))
 	text = isText then List(Text) + loaded + checked else TextBits(instance, "v")
@@ -132,37 +127,14 @@ TextBits(register Number, suffix Text) Texts
 	declared = MlirKinds(function).KindOf(position, register)
 	if declared.IndexOf(" or ") > 0
 		return MlirKindTests(function, position).EmitText(register, suffix, declared)
-	kind = Printable(declared)
+	kind = MlirTextConversions(function, position).Printable(declared)
 	if kind is "Text"
 		return List(Text) + function.Load(Temp(suffix + "x"), "%r" + register)
 	loaded = function.Load(Temp(suffix), "%r" + register)
-	helper = Helper(kind)
+	helper = MlirTextConversions(function, position).Helper(kind)
 	if helper is ""
 		return Describe(loaded, suffix, kind)
 	List(Text) + loaded + MlirMemory(function, position).Converting(Temp(suffix + "x"), helper, Temp(suffix))
-Printable(kind Text) Text
-	MlirTexts(Joined, 0).Printable("Number") is "Number"
-	MlirTexts(MlirLanes.Sample.function, 0).Printable("Rgb") is "Lanes3"
-	MlirTexts(Joined, 0).Helper("Pair") is "strict_two_text"
-	MlirTexts(Joined, 0).Helper("Flat") is "strict_flat_text"
-	MlirTexts(Joined, 0).Helper("Lanes3") is "strict_lanes3_text"
-	own = function.TypeOf(kind).Callee("to", 0, "Text", List(Text))
-	if own.instructions.Length is 0 and MlirShapes(function).IsPacked(kind)
-		return "Lanes" + MlirLanes(function, 0).Members(kind).Length
-	own.instructions.Length > 0 then kind else MlirLayout(function).Represent(kind)
-Helper(kind Text) Text
-	MlirTexts(Joined, 0).Helper("Boolean") is "strict_boolean_text"
-	MlirTexts(Joined, 0).Helper("Error") is "strict_error_report"
-	MlirTexts(Joined, 0).Helper("List(Text)") is "strict_list_text_text"
-	MlirTexts(Joined, 0).Helper("Shape") is ""
-	if kind is in ("Number", "Character", "Boolean")
-		return "strict_" + kind.Lower + "_text"
-	if kind is "Error"
-		return "strict_error_report"
-	if kind is in ("Pair", "Flat") or kind.StartsWith("Lanes")
-		return kind is "Pair" then "strict_two_text" else "strict_" + kind.Lower + "_text"
-	suffix = kind.StartsWith("List(") then MlirKinds(function).ElementSuffix(kind) else ""
-	suffix is "" then "" else "strict_list_text_" + suffix
 Describe(loaded Text, suffix Text, kind Text) Texts
 	MlirTexts(Joined, 1).Describe("", "d", "Shape").Index(ShapeConverter) is 1
 	MlirTexts(Joined, 1).Describe("", "d", "Logger").First.StartsWith("unsupported")

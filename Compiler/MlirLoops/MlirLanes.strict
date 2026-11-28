@@ -30,18 +30,14 @@ constant Six = TypeEntry("Strict/Six", Rgb.members + Rgb.members, List(MethodEnt
 constant LoggedRgb = TypeEntry("Strict/LoggedRgb", Rgb.members + MemberEntry.LoggerMember, List(MethodEntry))
 constant Ranges = MlirLanes(MlirFunction((MlirLayout.Byting, Mono, Septet, Six, LoggedRgb), Mono, Making), 3)
 constant RangesShapes = MlirShapes(Ranges.function)
-Members(kind Text) Texts
-	Sample.Members("Rgb") is ("red", "green", "blue")
+Construct(entry InstructionEntry, typeName Text) Texts
 	(RangesShapes.IsPacked("Mono") or RangesShapes.IsPacked("Septet")) is false
 	RangesShapes.IsPacked("Six") and RangesShapes.IsPacked("LoggedRgb")
 	MlirShapes(MlirCouples.Sample.function).IsPacked("Sizing") is false
-	for MlirShapes(function).Halves(function.TypeOf(kind, true))
-		value.Name
-Construct(entry InstructionEntry, typeName Text) Texts
 	Sample.Construct(Made, "Rgb")(2) is "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64"
 	Sample.Construct(Made, "Rgb").Last is "    llvm.store %t3f, %r3 : f64, !llvm.ptr"
 	temp = "%t" + position
-	members = Members(typeName)
+	members = MlirShapes(function).LaneNames(typeName)
 	mutable lines = List(Text)
 	for members
 		lines = lines + Lane(entry, value, index)
@@ -73,7 +69,8 @@ Read(entry InstructionEntry, kind Text) Texts
 	MlirKinds(Sample.function).KindOf(5, 4) is "Byte"
 	MlirLanes(Sample.function, 4).Read(Greens, "Rgb") is Reading
 	temp = "%t" + position
-	shift = "    " + temp + "s = arith.constant " + (Members(kind).Index(entry.texts(0)) * 8) + " : i64"
+	lane = MlirShapes(function).LaneNames(kind).Index(entry.texts(0))
+	shift = "    " + temp + "s = arith.constant " + (lane * 8) + " : i64"
 	call = "    " + temp + "v = func.call @strict_byte_of(" + temp + "p, " + temp + "s) : (f64, i64) -> f64"
 	(function.Load(temp + "p", "%r" + entry.payload(1)), shift, call, function.Store(temp + "v", "%r" + entry.payload(0)))
 Unpacked Texts
@@ -82,7 +79,7 @@ Unpacked Texts
 	if MlirShapes(function).IsPacked(function.type.Name) is false
 		return MlirCouples(function, 0).Unpacked
 	mutable lines = List(Text) + function.Load("%tbyte", "%instance")
-	for Members(function.type.Name)
+	for MlirShapes(function).LaneNames(function.type.Name)
 		if value is not in function.method.ParameterNames
 			shift = "    %tbyte" + index + "s = arith.constant " + (index * 8) + " : i64"
 			read = "    %tbyte" + index + " = func.call @strict_byte_of(%tbyte, %tbyte" + index + "s) : (f64, i64) -> f64"

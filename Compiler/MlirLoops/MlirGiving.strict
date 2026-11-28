@@ -27,7 +27,7 @@ Member Text
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke or MlirWholeFunction(function).IsInsideLoop(position)
 		return ""
-	callees = MlirReach(function.types).Call(function, position)
+	callees = MlirCallees(function.types).Call(function, position)
 	consumed = callees.Length > 0 then MlirGiven(callees.First, 0).Consumed else ""
 	consumed is "" then "" else IsFresh(Holder) and IsEnding(consumed) then consumed else ""
 Holder Text

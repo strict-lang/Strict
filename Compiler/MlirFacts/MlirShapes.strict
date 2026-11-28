@@ -126,3 +126,7 @@ IsPacked(kind Text) Boolean
 				return false
 			parts = parts + 1
 	parts >= 2 and parts <= 6
+LaneNames(kind Text) Texts
+	MlirShapes(MlirLanes.Sample.function).LaneNames("Rgb") is ("red", "green", "blue")
+	for MlirShapes(function).Halves(function.TypeOf(kind, true))
+		value.Name

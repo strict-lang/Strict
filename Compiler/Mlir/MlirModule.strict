@@ -6,7 +6,9 @@ has entrySymbol Text = "main"
 has platform = -1
 has Cached = ""
 mutable memory EmissionMemory = EmissionMemory.Empty
-constant Counters = MlirModule(List(TypeEntry) + TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop), "Run")
+constant Counters = MlirModule(MlirFunction.CounterTypes, "Run")
+constant Looped = MlirModule(List(TypeEntry) + TypeEntry("Strict/Looped", List(MemberEntry), (MlirRecursion.Starting, MlirRecursion.Again)), "Run")
+constant Looping = MlirRecursion(Looped.Functions, 1)
 constant Pair = MlirModule(Counters.types + TypeEntry("Strict/Other", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop), "Run", List(Text), 2)
 constant NoFunctions = List(MlirFunction)
 constant Scaled = MlirModule(List(TypeEntry) + WgslShader.Scaling, "Scaled")
@@ -46,7 +48,7 @@ Safe(reachable List(MlirFunction), edges List(Numbers)) List(MlirFunction)
 	functions
 Declare(texts List(MlirFunction), functions List(MlirFunction), edges List(Numbers)) Texts slow
 	Counters.Declare(Counters.Functions, Counters.Functions, List(Numbers) + List(Number)).First is "module {"
-	MlirRecursion.Looped.Text.IndexOf("^stackChecked") > MlirRecursion.Looped.Text.IndexOf("@Looped_Again_0(")
+	Looped.Text.IndexOf("^stackChecked") > Looped.Text.IndexOf("@Looped_Again_0(")
 	started = Process.Elapsed
 	recursive = MlirRecursion(functions, entries + Starts(functions).Length).Recursive(edges)
 	Phases.Report("Emission / recursion", started)
