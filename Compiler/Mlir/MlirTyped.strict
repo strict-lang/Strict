@@ -52,8 +52,16 @@ Operate(result Text, kind Number, operands Text) Text
 	power = " = func.call @strict_device_power" + Suffix + "(%failed, " + operands + ") : (!llvm.ptr, "
 	if kind is InstructionType.Power
 		return "    " + result + power + type + ", " + type + ") -> " + type
-	operation = kind is InstructionType.Modulo then "remf" else MlirStatements.Copy.Operation(kind)
+	operation = kind is InstructionType.Modulo then "remf" else Operation(kind)
 	"    " + result + " = arith." + operation + " " + operands + " : " + type
+Operation(kind Number) Text
+	Double.Operation(InstructionType.Divide) is "divf"
+	Double.Operation(InstructionType.Add) is "addf"
+	Double.Operation(InstructionType.Subtract) is "subf"
+	Double.Operation(InstructionType.Multiply) is "mulf"
+	if kind is InstructionType.Add
+		return "addf"
+	kind is InstructionType.Subtract then "subf" else kind is InstructionType.Multiply then "mulf" else "divf"
 Floor(result Text, number Text) Text
 	Single.Floor("%f", "%x") is "    %f = llvm.intr.floor(%x) : (f32) -> f32"
 	"    " + result + " = llvm.intr.floor(" + number + ") : (" + type + ") -> " + type

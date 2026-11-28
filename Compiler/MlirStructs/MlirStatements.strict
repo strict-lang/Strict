@@ -125,22 +125,14 @@ Operate(kind Number, left Text, right Text) Text
 		return result + Call(kind) + "(" + left + ", " + right + ") : (f64, f64) -> f64"
 	isSum = MlirFastLoop(function, function.FastLoop).IsAccumulated(position)
 	flags = isSum then Reassociated else (MlirRangeLoop(function, position).IsRanged then MlirRangeLoop.Flags else "")
-	result + "arith." + Operation(kind) + " " + left + ", " + right + flags + " : f64"
+	result + "arith." + MlirTyped.Double.Operation(kind) + " " + left + ", " + right + flags + " : f64"
 Call(kind Number) Text
 	Copy.Call(InstructionType.Modulo) is "func.call @strict_remainder"
 	if kind is InstructionType.Modulo
 		return "func.call @strict_remainder"
 	function.FastLoop >= 0 then "llvm.intr.pow" else "func.call @strict_power"
-Operation(kind Number) Text
-	Copy.Operation(InstructionType.Divide) is "divf"
-	Copy.Operation(InstructionType.Add) is "addf"
-	Copy.Operation(InstructionType.Subtract) is "subf"
-	Copy.Operation(InstructionType.Multiply) is "mulf"
-	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
-	if kind is InstructionType.Add
-		return "addf"
-	kind is InstructionType.Subtract then "subf" else kind is InstructionType.Multiply then "mulf" else "divf"
 Predicate(kind Number) Text
+	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
 	Copy.Predicate(InstructionType.NotEqual) is "une"
 	Copy.Predicate(InstructionType.Equal) is "oeq"
 	Copy.Predicate(InstructionType.LessThan) is "olt"

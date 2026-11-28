@@ -71,7 +71,7 @@ Operation(kind Number, isWhole Boolean, divisor Text) Text
 	operands = Temp("a") + ", " + divisor
 	if kind is InstructionType.Modulo and isWhole is false
 		return "    " + Temp("c") + " = func.call @strict_remainder(" + operands + ") : (f64, f64) -> f64"
-	generic = MlirStatements.Copy.Operation(kind)
+	generic = MlirTyped.Double.Operation(kind)
 	divided = kind is InstructionType.Divide then "floordivsi" else generic.Substring(0, 3) + "i"
 	whole = kind is InstructionType.Modulo then "remsi" else divided
 	isSum = isWhole is false and kind is in (InstructionType.Add, InstructionType.Subtract)

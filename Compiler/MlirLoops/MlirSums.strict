@@ -32,7 +32,7 @@ Add(entry InstructionEntry, at Number, left Text, right Text) Texts
 	Summing.Add(Adding, 9, "%a", "%b").First is "    %t9w = arith.extf %b : f32 to f64"
 	Summing.Add(Adding, 9, "%a", "%b").Last is "    %t9s = arith.addf %a, %t9w" + MlirSingle.Summed
 	widened = "%t" + at + "w"
-	operation = "    %t" + at + "s = arith." + MlirStatements(function, at).Operation(entry.kind) + " "
+	operation = "    %t" + at + "s = arith." + MlirTyped.Double.Operation(entry.kind) + " "
 	("    " + widened + " = arith.extf " + right + " : f32 to f64", operation + left + ", " + widened + MlirSingle.Summed)
 Store(name Text, index Number) Texts
 	Summing.Store("sum", 0) is ("    llvm.store %t2u0, %v_sum : f64, !llvm.ptr")
