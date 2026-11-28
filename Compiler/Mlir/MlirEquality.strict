@@ -132,7 +132,7 @@ Helper(kind Text) Text
 	if kind.StartsWith("List(")
 		suffix = MlirKinds(function).ElementSuffix(kind)
 		return "strict_list_equal_" + (suffix is "" then "number" else suffix)
-	IsKnown(kind) then "strict_equal_" + Symbol(kind) else "strict_equal_number"
+	IsKnown(kind) then "strict_equal_" + function.Escape(kind) else "strict_equal_number"
 NameKind(kind Text) Text
 	MlirEquality(Same, 2).NameKind("Flat") is "strict_flat_equal"
 	MlirEquality(Same, 2).NameKind("Shape") is ""
@@ -157,19 +157,12 @@ IsKnown(kind Text) Boolean
 		if TypeEntry.ShortName(value.Name) is kind
 			return MlirInstances(function, 0).Store(value).Length > 0
 	false
-Symbol(name Text) Text
-	MlirEquality(Same, 2).Symbol("Iterator(Number)") is "Iterator_Number_"
-	MlirEquality(Same, 2).Symbol("List(Text, Shape)") is "List_Text_Shape_"
+Functions Texts
 	MlirEquality(MlirFlats.Sample.function, 1).ComparedKind(InstructionEntry.Binary(Greater.kind, (1, 0)), false) is "Flat"
 	MlirEquality(MlirFlats.Sample.function, 1).Operand(0, "l", "Flat") is ("    %t1l = llvm.load %r0 : !llvm.ptr -> f64")
 	MlirEquality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
 	MlirEquality(Same, 2).Compare(MlirWholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"
 	MlirEquality(Same, 2).Compare(MlirFiltering.Kept.instructions(5))(3).IndexOf(" oeq,") > 0
-	MlirEquality(MlirKinds.Lettered.function, 2).Operand(1, "", "Text")(1).IndexOf("@strict_character_text(%t2c)") > 0
-	MlirEquality(MlirKinds.Lettered.function, 2).Operand(1, "l", "Shape") is MlirEquality(Same, 2).Operand(1, "l", "Shape")
-	MlirEquality(Same, 2).Operand(1, "l", "Text") is MlirEquality(Same, 2).Operand(1, "l", "Shape")
-	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_")
-Functions Texts
 	MlirEquality(Same, 0).Functions.Length is 27
 	MlirEquality(MlirFunction(Same.types + MlirFunction.Shape, MlirFunction.Shape, Same.method), 0).Functions.Length is 27
 	MlirEquality(MlirLayout.Wrapping.function, 0).Functions.Length is 27
@@ -177,18 +170,22 @@ Functions Texts
 	mutable symbols = List(Mutable(Text))
 	for function.types
 		kind = TypeEntry.ShortName(value.Name)
-		if IsKnown(kind) and Symbol(kind) is not in symbols
-			symbols.Add(Symbol(kind))
+		if IsKnown(kind) and function.Escape(kind) is not in symbols
+			symbols.Add(function.Escape(kind))
 			lines = lines + Function(value)
 	lines
 Function(type TypeEntry) Texts
+	MlirEquality(MlirKinds.Lettered.function, 2).Operand(1, "", "Text")(1).IndexOf("@strict_character_text(%t2c)") > 0
+	MlirEquality(MlirKinds.Lettered.function, 2).Operand(1, "l", "Shape") is MlirEquality(Same, 2).Operand(1, "l", "Shape")
+	MlirEquality(Same, 2).Operand(1, "l", "Text") is MlirEquality(Same, 2).Operand(1, "l", "Shape")
 	MlirEquality(Same, 0).Function(MlirFunction.Shape).First.StartsWith("  func.func private @strict_equal_Shape(")
 	Text.Combine(MlirEquality(MlirEmbedded.Boxer, 0).Function(MlirEmbedded.Boxed)).IndexOf("%pa[2]") > 0
 	Text.Combine(MlirEquality(MlirEmbedded.Boxer, 0).Function(MlirEmbedded.Boxed)).IndexOf("@strict_bits(%t0a0)") > 0
 	MlirEquality(Same, 0).Function(Same.type)(20) is "  ^m1:"
 	MlirEquality(Same, 0).Member(MlirFunction.Shape, MlirFunction.Shape.members.First, 0) is Checked
 	stored = MlirInstances(function, 0).Store(type)
-	header = "  func.func private @strict_equal_" + Symbol(TypeEntry.ShortName(type.Name)) + "(%a: f64, %b: f64) -> f64 {"
+	name = function.Escape(TypeEntry.ShortName(type.Name))
+	header = "  func.func private @strict_equal_" + name + "(%a: f64, %b: f64) -> f64 {"
 	mutable lines = List(Text) + header + Prologue
 	for stored
 		lines = lines + Member(type, value, index)

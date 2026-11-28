@@ -17,7 +17,7 @@ constant HiGlobal = "  llvm.mlir.global internal constant @dp0(\"\\02\\00\\00\\0
 Name(owner TypeEntry, member MemberEntry) Text
 	Labeling.Name(Labeled, Label) is "@dLabeled_label"
 	Text.Combine(Instances.Default(Labeled, Label, "%s", "d")).IndexOf(" @dLabeled_label ") > 0
-	"@d" + MlirEquality(function, 0).Symbol(owner.JustName) + "_" + member.Name
+	"@d" + function.Escape(owner.JustName) + "_" + member.Name
 Globals Texts
 	Labeling.Globals.First is LabelGlobal
 	Labeling.Globals.Last.StartsWith("  llvm.mlir.global internal constant @dLabeled_names_1(\"\\01")

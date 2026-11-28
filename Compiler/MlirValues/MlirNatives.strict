@@ -89,7 +89,7 @@ EmitKeys(kind Text) Texts
 	equality = MlirEquality(function, position)
 	if equality.IsKnown(key) is false
 		return ("strict_hash_number", "strict_equal_number")
-	("strict_hash_" + equality.Symbol(key), equality.Helper(key))
+	("strict_hash_" + function.Escape(key), equality.Helper(key))
 Key(kind Text) Text
 	MlirNatives(Texts, 1).Key("List(List(Number))") is "Number"
 	MlirNatives(Texts, 1).CollectionHelper("List(Number)", "Count", 2) is ""

@@ -16,13 +16,13 @@ constant Closed = MethodEntry("Close", List(MemberEntry), "None", List(Instructi
 constant Closing = MlirFunction(List(TypeEntry), Adder.type, Closed)
 IsForeign Boolean
 	MlirForeign(Adder).IsForeign and MlirForeign(Counting).IsForeign
-	ForeignMethod(function.type, function.method).IsForeign
+	function.IsForeign
 Symbol Text
 	MlirForeign(Adder).Symbol is "Adder_Add"
-	function.type.JustName + "_" + function.method.Name
+	function.ForeignName
 Wrapper Text
 	MlirForeign(Adder).Wrapper is "Adder_Add_foreign"
-	Symbol + "_foreign"
+	function.Symbol
 Declaration Texts
 	MlirForeign(Adder).Declaration.First is "  func.func private @Adder_Add(f64, f64, f64) -> f64"
 	MlirForeign(Adder).Declaration.Index("  func.func private @Adder_Add_foreign(" + Adding + ") -> f64 {") is 1

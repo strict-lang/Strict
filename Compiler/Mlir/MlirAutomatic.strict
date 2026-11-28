@@ -23,7 +23,7 @@ Functions Texts
 	mutable symbols = List(Mutable(Text))
 	for function.types
 		kind = TypeEntry.ShortName(value.Name)
-		symbol = MlirEquality(function, 0).Symbol(kind)
+		symbol = function.Escape(kind)
 		if MlirEquality(function, 0).IsKnown(kind) and symbol is not in symbols
 			symbols.Add(symbol)
 			lines = lines + Function(value) + Collection(symbol) + Collection("list_" + symbol) + Hash(symbol)
@@ -44,7 +44,7 @@ Hash(symbol Text) Texts
 Function(type TypeEntry) Texts
 	Shaped.Length is 24 and Shaped.First is "  func.func private @strict_automatic_Shape(%value: f64) -> f64 {"
 	Text.Combine(Sample.Function(Stating)).IndexOf("@skip") is -1
-	name = MlirEquality(function, 0).Symbol(TypeEntry.ShortName(type.Name))
+	name = function.Escape(TypeEntry.ShortName(type.Name))
 	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + "(%value: f64) -> f64 {") + Prologue
 	mutable count = 0
 	for MlirInstances(function, 0).Store(type)
@@ -130,8 +130,7 @@ Conversion(kind Text) Text
 	represented.StartsWith("List(") then ElementConversion(represented) else Structure(represented)
 Structure(kind Text) Text
 	Sample.Structure("Shape") is "strict_automatic_Shape"
-	equality = MlirEquality(function, 0)
-	equality.IsKnown(kind) then "strict_automatic_" + equality.Symbol(kind) else "skip"
+	MlirEquality(function, 0).IsKnown(kind) then "strict_automatic_" + function.Escape(kind) else "skip"
 Conversions(position Number) List(MlirFunction)
 	MlirAutomatic(MlirTexts.Joined).Conversions(2).Length is 0
 	texts = MlirTexts(function, position)

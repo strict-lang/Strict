@@ -24,14 +24,23 @@ Symbol Text
 	Counter.Symbol is "Counter_Run_0"
 	MlirFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "+")).Symbol is "Shape_Plus_0"
 	MlirFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "<")).Symbol is "Shape_Less_0"
-	if MlirForeign(value).IsForeign
-		return MlirForeign(value).Wrapper
-	symbols = MlirEquality(value, 0)
-	name = symbols.Symbol(type.JustName)
-	conversion = method.Name is "to" then "_" + symbols.Symbol(TypeEntry.ShortName(method.returnType)) else ""
-	plain = symbols.Symbol(method.Name)
+	if IsForeign
+		return ForeignName + "_foreign"
+	name = Escape(type.JustName)
+	conversion = method.Name is "to" then "_" + Escape(TypeEntry.ShortName(method.returnType)) else ""
+	plain = Escape(method.Name)
 	spelled = method.Name is in OperatorNames then OperatorWords(OperatorNames.Index(method.Name)) else plain
 	name + "_" + spelled + "_" + method.parameters.Length + conversion + type.OverloadSuffix(method)
+IsForeign Boolean
+	MlirForeign.Adder.IsForeign and Counter.IsForeign is false
+	ForeignMethod(type, method).IsForeign
+ForeignName Text
+	MlirForeign.Adder.ForeignName is "Adder_Add"
+	type.JustName + "_" + method.Name
+Escape(name Text) Text
+	Counter.Escape("Iterator(Number)") is "Iterator_Number_"
+	Counter.Escape("List(Text, Shape)") is "List_Text_Shape_"
+	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_")
 Variant Text
 	Counter.Variant is ""
 	MlirFunction(Counter, Whole = ("tokens", "heads")).Variant is "x_heads_tokens"
