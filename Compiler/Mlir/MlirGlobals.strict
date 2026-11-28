@@ -1,5 +1,5 @@
 has functions List(MlirFunction)
-constant Counted = MlirGlobals(MlirModule.Counters.Functions)
+constant Counted = MlirGlobals(List(MlirFunction) + MlirFunction.CountingRun)
 constant Lined = MethodEntry(MlirCalls.Shapes.method, instructions = CallGraph.Lined)
 constant Foreign = MlirGlobals(List(MlirFunction) + MlirForeign.Adder)
 constant Filling = ("  func.func private @strict_places_fill() -> i64 attributes {llvm.passthrough = [\"noinline\"]} {", "    %table = llvm.mlir.addressof @strict_places : !llvm.ptr")

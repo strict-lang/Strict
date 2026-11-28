@@ -1,7 +1,7 @@
 has entry MlirFunction
 has others List(MlirFunction) = List(MlirFunction)
 has symbol Text = "main"
-constant Counted = MlirEntry(MlirModule.Counters.Functions.First)
+constant Counted = MlirEntry(MlirFunction.CountingRun)
 constant Frames = MemberEntry("frames", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
 constant Loud = MemberEntry("loud", "Strict/Boolean", List(InstructionEntry), false)
 constant Valued = MemberEntry("values", "Strict/Numbers", Frames.initial, false)

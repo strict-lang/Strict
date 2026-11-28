@@ -6,7 +6,6 @@ constant RowHeader = "_row1(%failed: !llvm.ptr, %p0: !llvm.ptr, %p1: i64, %rx: i
 constant Row = MlirWholeBody(MlirWhole.Row.function)
 constant Halving = MlirWholeBody(MlirWholeTypes.Halving.function)
 constant Picked = MlirWholeBody(MlirWholeKernel.Measure.Callee)
-constant Module = MlirModule(List(TypeEntry) + MlirArguments.Halves + MlirFunction.Shape, "Run")
 constant Halfway = MlirWholeBody(MlirArguments.Called, MlirArguments.Halfway.functions)
 constant Constants = MlirWholeBody(MlirArguments.Called, MlirArguments.Calling.functions)
 Lines Texts
@@ -36,7 +35,7 @@ Body(registers Text, variables Text, naturals Text, isFlat Boolean) Texts
 	lines
 Header Text
 	Halving.Header.StartsWith("  func.func private @Shape_Halved_1_whole(%failed: !llvm.ptr, %p0: i64) -> i64")
-	Module.Text.IndexOf("@Halves_Halved_1_whole(") > 0
+	MlirModule.Halving.Text.IndexOf("@Halves_Halved_1_whole(") > 0
 	values = MlirWholeValues(0)
 	mutable typed = List(Mutable(Text)) + "%failed: !llvm.ptr"
 	for MlirWholeFunction(function).Kinds

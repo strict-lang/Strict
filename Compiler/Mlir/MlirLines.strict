@@ -17,7 +17,6 @@ constant Shaped = TypeEntry("Strict/Shape", List(MemberEntry), (Twice, MethodEnt
 constant Shapes = List(MlirFunction) + Unlined
 constant Printer = ("  func.func private @strict_lines_print() {", "    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr")
 constant Print = "    func.call @strict_lines_print() : () -> ()"
-constant Module = MlirModule(List(TypeEntry) + TypeEntry("Strict/Lined", List(MemberEntry), List(MethodEntry) + Twice), "Twice", "Lined.strict")
 Numbers Numbers
 	MlirLines(Lined).Numbers is (2, 3)
 	mutable numbers = List(Mutable(Number))
@@ -97,7 +96,7 @@ Uncompile(functions List(MlirFunction), mains List(TypeEntry)) List(MlirFunction
 	uncompiled
 Instrument(functions List(MlirFunction), mains List(TypeEntry), files Texts) List(MlirFunction) slow
 	MlirLines.Instrument(Shapes, List(TypeEntry) + MlirFunction.Shape, "Shape.strict").First.lineSlots is (0, 1)
-	Module.Text.IndexOf(Print) > 0
+	MlirModule.Lined.Text.IndexOf(Print) > 0
 	names = Names(mains)
 	places = Places(functions + Uncompile(functions, mains), names, files)
 	for functions
