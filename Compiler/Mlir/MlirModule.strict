@@ -77,7 +77,8 @@ Combine(lines Texts, functions List(MlirFunction), counted List(MlirFunction)) T
 	memory = cache.module.memory
 	Phases.Report("Emission / GPU kernels", started)
 	before = Process.Elapsed
-	main = MlirEntry(counted.First, Others(counted), entrySymbol).Main
+	wired = Wire(counted)
+	main = MlirEntry(wired.First, Others(wired), entrySymbol).Main
 	host = outer.Text.Combine(lines + MlirGlobals(functions).Lines + table + main + "}", "\n")
 	Phases.Report("Emission / globals and assembly", before)
 	outer.Text.Combine((host, device, platform is Platform.Web then WgslShader.Scripts(functions) else "") - "", "\n")
@@ -124,6 +125,10 @@ Mains List(TypeEntry)
 	Pair.Mains.Last.Name is "Strict/Other"
 	for Range(0, entries)
 		types(value)
+Wire(counted List(MlirFunction)) List(MlirFunction)
+	Pair.Wire(Pair.Functions).Last.body.IsRecursive is false
+	for counted
+		MlirFunction(value, body = MlirBodyEmitter(false))
 Others(counted List(MlirFunction)) List(MlirFunction)
 	Pair.Others(Pair.Functions).First.Symbol is "Other_Run_0"
 	for Range(1, entries)
