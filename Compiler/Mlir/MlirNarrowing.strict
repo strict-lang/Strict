@@ -19,6 +19,8 @@ constant WideType = TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry("nu
 constant Forced = MlirNarrowing(MlirFunction(List(TypeEntry), WideType, MethodEntry("Sum", List(MemberEntry), "Strict/Number", MlirLoopSamples.Summed)), 1)
 constant NarrowNumbers = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32)
 constant Marked = MlirNarrowing(MlirFunction(Few.function.types, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + NarrowNumbers, "Strict/Number", MlirLoopSamples.Summed)), 1)
+constant BasedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base Number) Number", "	mutable total = 0", "	for digits", "		total = total * base + value", "	total"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Based = MlirNarrowing(MlirFunction(List(TypeEntry) + BasedType, BasedType, BasedType.methods.First), 2)
 constant Rule = "VectorLoopMustUse32BitNumbers"
 constant Advice = ", use Float32s or value.Bits is 32"
 Issues(functions List(MlirFunction)) Texts slow
@@ -79,6 +81,7 @@ IsCandidate Boolean
 	MlirNarrowing(MlirKernel.Doubling.function, 2).IsCandidate is false
 	Forced.IsCandidate is false
 	Summing.IsCandidate and Compiling.IsCandidate is false
+	Based.IsCandidate is false
 	if MlirKernelChoice(function, position).IsCompiler or Instantiation.IsBaseName(TypeEntry.ShortName(function.type.Name))
 		return false
 	if MlirKernelShape(function, position).IsSimple is false
@@ -87,8 +90,39 @@ IsCandidate Boolean
 		if function.method.instructions(value).kind is not in MlirSingle.Allowed
 			return false
 	narrowed = MlirNarrowed(function, position)
-	isNumeric = narrowed.Iterated.Length is 0 or HasNumbers
-	MlirGpuCheck(function, position).IsGpu is false and IsFew is false and narrowed.IsForced is false and isNumeric
+	isVector = (narrowed.Iterated.Length is 0 or HasNumbers) and IsSerial is false
+	MlirGpuCheck(function, position).IsGpu is false and IsFew is false and narrowed.IsForced is false and isVector
+IsSerial Boolean
+	Based.IsSerial and Summing.IsSerial is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.StoreRegisterToVariable and Loads(entry.texts(0)) > 0
+			if IsReduced(value) is false
+				return true
+	false
+IsReduced(store Number) Boolean
+	Based.IsReduced(8) is false and Summing.IsReduced(6)
+	stored = function.method.instructions(store)
+	operation = function.method.instructions(store - 1)
+	name = stored.texts(0)
+	writes = LoadReuse(function.method.instructions)
+	isSum = operation.kind is InstructionType.Add or operation.kind is InstructionType.Subtract
+	if isSum is false or writes.Writer(stored.payload(0), store, position) is not store - 1 or Loads(name) is not 1
+		return false
+	left = IsLoad(writes.Writer(operation.payload(1), store - 1, position), name)
+	right = writes.Writer(operation.payload(2), store - 1, position)
+	left or operation.kind is InstructionType.Add and IsLoad(right, name)
+IsLoad(at Number, name Text) Boolean
+	Based.IsLoad(3, "total") and Based.IsLoad(4, "total") is false and Based.IsLoad(-1, "total") is false
+	entry = at >= 0 then function.method.instructions(at) else function.method.instructions(position)
+	at >= 0 and entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is name
+Loads(name Text) Number
+	Based.Loads("total") is 1 and Based.Loads("digits") is 0
+	mutable count = 0
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		count = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is name then count + 1 else count
+	count
 HasNumbers Boolean
 	Summing.HasNumbers
 	Texting.HasNumbers is false
