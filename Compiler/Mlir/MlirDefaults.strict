@@ -89,6 +89,16 @@ Add(texts Texts, parameters List(MemberEntry)) Texts
 		if initial.text is not "" and initial.text is not in added
 			added = added + initial.text
 	added
+IsFilled(callee MlirFunction, entry InstructionEntry) Boolean
+	MlirDefaults(MlirSteps.Doubling).IsFilled(MlirSteps.Twicing, MlirDeviceCalls.Twicing)
+	MlirDefaults(MlirSteps.Doubling).IsFilled(MlirDeviceCalls.Filling.callee, MlirDeviceCalls.Twicing)
+	MlirDefaults(MlirSteps.Doubling).IsFilled(MlirDeviceCalls.Required.callee, MlirDeviceCalls.Twicing) is false
+	given = PayloadDecoder(entry).ArgumentCount
+	parameters = callee.method.parameters
+	for Range(given, parameters.Length)
+		if IsWhole(parameters(value)) is false
+			return false
+	given <= parameters.Length
 IsWhole(parameter MemberEntry) Boolean
 	MlirDefaults(MlirDeviceCalls.Twice.function).IsWhole(MlirDeviceCalls.Decimals)
 	MlirDefaults(MlirDeviceCalls.Twice.function).IsWhole(MlirDeviceCalls.Spaced) is false

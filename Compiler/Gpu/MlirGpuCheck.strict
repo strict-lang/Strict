@@ -133,7 +133,7 @@ IsCall(inspected MlirFunction, at Number, depth Number) Boolean
 	if entry.texts(1) is "Length"
 		return MlirKernelChoice(inspected, at).IsListKind(instance)
 	callees = MlirDeviceMembers(inspected).Passable(at)
-	fits = callees.Length is 1 then MlirDeviceCalls(inspected, at, callees.First).IsFilled(entry) else false
+	fits = callees.Length is 1 then MlirDefaults(inspected).IsFilled(callees.First, entry) else false
 	isNative = MlirDeviceMembers(inspected).IsNativeCall(at)
 	IsNumbered(inspected, instance) and depth < 3 and (isNative or fits and IsDeviceMethod(callees, depth + 1))
 Instance(inspected MlirFunction, at Number) Text

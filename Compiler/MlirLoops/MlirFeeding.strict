@@ -46,18 +46,17 @@ Unpack(name Text) Texts
 	returned = MlirExact(function, at).Returned
 	for MlirExact(function, at).Names(name)
 		"    " + value + " = llvm.extractvalue " + name + "r[" + index + "] : " + returned
-Invoke(calls MlirDeviceCalls, result Text, operands Text) Texts
-	Summing.Invoke(MlirDeviceCalls.Twice, "%d6", "(%a)").First.StartsWith("    %d6r = func.call @Rows_Twice_1_device(%a)")
-	Singled.Invoke(MlirDeviceCalls.Twice, "%d6", "(%a)").Last.StartsWith("    %d6_q = llvm.extractvalue %d6r[2]")
-	Summing.Invoke(MlirDeviceCalls.Twice, "%d6", "(%a)").First is Invoking
+Invoke(callee MlirFunction, types Text, result Text, operands Text) Texts
+	Singled.Invoke(MlirSteps.Twicing, "f64", "%d6", "(%a)").Last.StartsWith("    %d6_q = llvm.extractvalue %d6r[2]")
+	Summing.Invoke(MlirSteps.Twicing, "!llvm.ptr, i64, i64, f64, f64", "%d6", "(%a)").First is Invoking
 	Chained.IsFloating(0, InstructionEntry.Invoke(0, ("Strict/List", "Length", "Strict/Number"), List(Number), 0)) is false
 	Chained.IsPositional(0, InstructionEntry.Invoke(0, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0), 0)
 	Passing.IsPositional(5, Passing.function.method.instructions(5), 2) is false
 	Summing.IsFloated(2, 1) is false
 	Chained.IsFloating(0, InstructionEntry.Invoke(0, ("Strict/Number", "Run", "Strict/Number"), List(Number), 0))
 	Passing.IsPassed(6, 5) is false
-	call = "    " + result + "r = func.call @" + Symbol(calls.callee) + operands
-	(List(Text) + (call + " : (" + calls.Types + ") -> " + MlirExact(function, at).Returned)) + Unpack(result)
+	call = "    " + result + "r = func.call @" + Symbol(callee) + operands
+	(List(Text) + (call + " : (" + types + ") -> " + MlirExact(function, at).Returned)) + Unpack(result)
 Symbol(callee MlirFunction) Text
 	Summing.Symbol(MlirSteps.Twicing) is "Rows_Twice_1_device"
 	Singled.Symbol(MlirFunction(MlirSteps.Twicing, Whole = ("b", "a"))) is "Rows_Twice_1_devicesx_a_b"

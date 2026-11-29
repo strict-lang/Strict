@@ -135,8 +135,8 @@ EmitCall(entry InstructionEntry) Texts
 	calls = MlirDeviceCalls(function, at, Callee)
 	arguments = "(" + Text.Combine(calls.Arguments, ", ") + ")"
 	feeding = MlirFeeding(function, at)
-	loaded = calls.Load(entry) + calls.Fill(entry)
-	(loaded + feeding.Invoke(calls, Temp(""), arguments)) + feeding.Call(Temp(""), "%r" + entry.payload(0))
+	loaded = calls.Load(entry) + calls.Fill(entry) + feeding.Invoke(calls.callee, calls.Types, Temp(""), arguments)
+	loaded + feeding.Call(Temp(""), "%r" + entry.payload(0))
 Callee MlirFunction
 	Reading.Emitted(0) is "    %d6kf = llvm.load %r3 : !llvm.ptr -> f64"
 	Reading.Emitted(1) is "    %d6k = arith.fptosi %d6kf : f64 to i64"

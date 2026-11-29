@@ -80,16 +80,6 @@ Instance(entry InstructionEntry, name Text) Texts
 	if register < 0
 		return (List(Text) + MlirTyped(function.Float).Constant(name, "0.0")) + exact.Whole(name, "0")
 	(List(Text) + function.Load(name, "%r" + register)) + exact.LoadExact(name, "%r" + register)
-IsFilled(entry InstructionEntry) Boolean
-	Twice.IsFilled(Twicing)
-	Filling.IsFilled(Twicing)
-	Required.IsFilled(Twicing) is false
-	given = PayloadDecoder(entry).ArgumentCount
-	parameters = callee.method.parameters
-	for Range(given, parameters.Length)
-		if MlirDefaults(function).IsWhole(parameters(value)) is false
-			return false
-	given <= parameters.Length
 Fill(entry InstructionEntry) Texts
 	Twice.Fill(Twicing).Length is 0
 	Filling.Fill(Twicing) is ("    %d4p1 = arith.constant 3.0 : f64")

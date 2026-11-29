@@ -120,13 +120,13 @@ Rounds(call Number, prefix Text, number Number) Texts
 Round(calls MlirDeviceCalls, prefix Text, number Number, round Number) Texts
 	Rounded(2).IndexOf("(%failed, %lane, %lanes, %d12h0, %d12c0r4, %d12s0r4)") > 0
 	Rounded.Last.StartsWith("    %d12c0r5 = llvm.extractvalue %d12c0r5r[0]")
-	current = prefix + "c" + number + "r" + round
+	running = prefix + "c" + number + "r"
 	offset = prefix + "o" + number + "r" + round
 	shuffled = prefix + "s" + number + "r" + round
 	exact = MlirExact(function, at)
 	held = calls.callee.method.parameters.Length is 1 then List(Text) else exact.Names(prefix + "h" + number)
-	numbers = held + exact.Inexact(current) + exact.Inexact(shuffled)
+	numbers = held + exact.Inexact(running + round) + exact.Inexact(shuffled)
 	operands = "(" + Text.Combine(("%failed", "%lane", "%lanes") + numbers + calls.MemberArguments, ", ") + ")"
-	invoked = MlirFeeding(function, at).Invoke(calls, prefix + "c" + number + "r" + (round + 1), operands)
+	invoked = MlirFeeding(function, at).Invoke(calls.callee, calls.Types, running + (round + 1), operands)
 	offsetLine = "    " + offset + " = arith.constant " + Offsets(round) + " : i32"
-	(offsetLine, MlirTyped(function.Float).Shuffle(shuffled, current, offset)) + invoked
+	(offsetLine, MlirTyped(function.Float).Shuffle(shuffled, running + round, offset)) + invoked
