@@ -70,18 +70,6 @@ EmitCount(slot Text, kind Text) Texts
 		return List(Text) + MlirTyped.Integer.Load(Temp("n"), slot)
 	divided = Line("n", "arith.divui " + Temp("t") + ", " + Temp("q") + " : i64")
 	(MlirTyped.Integer.Load(Temp("t"), slot), MlirTyped.Integer.Constant(Temp("q"), slots to Text), divided)
-IsRead(entry InstructionEntry) Boolean
-	Sample.IsRead(LaneFlow.Picking)
-	Fielding.IsRead(Field)
-	Fielding.IsRead(InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))) is false
-	MlirGpuCheck(Holding, 2).IsGpu
-	kinds = MlirKinds(function)
-	choice = MlirKernelChoice(function, at)
-	if entry.kind is InstructionType.IndexCall
-		return MlirGpuCheck(function, at).IsList(function, at, entry.texts(0))
-	source = kinds.Writer(at, entry.payload(1))
-	isIndexed = source >= 0 and function.method.instructions(source).kind is InstructionType.IndexCall
-	isIndexed and choice.RecordSlots(kinds.VariableKind(source, function.method.instructions(source).texts(0))) > 0
 Flatten(loaded Text, kind Text) Texts
 	Sample.Flatten("%a", "List(Pair)").Last is "    %ar = func.call @strict_records_flat(%a, %as) : (f64, f64) -> f64"
 	Sample.Flatten("%a", "Numbers").Length is 0

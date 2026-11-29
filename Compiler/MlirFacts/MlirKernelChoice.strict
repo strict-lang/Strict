@@ -1,5 +1,6 @@
 has function MlirFunction
 has position Number
+constant RealField = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))
 IsFiltering Boolean
 	MlirKernelChoice(MlirFiltering.Keeping.function, MlirFiltering.Keeping.position).IsFiltering
 	MlirKernelChoice(MlirFiltering.Filtering.function, MlirFiltering.Filtering.position).IsFiltering
@@ -59,3 +60,19 @@ IsDeviceList(name Text) Boolean
 		return MlirWholeKernel(function, position).IsList(name)
 	kind = MlirKinds(function).VariableKind(position, name)
 	IsListKind(kind) or IsRows(kind)
+IsListed(name Text) Boolean
+	MlirKernelChoice(GpuLayerSamples.Layering, 8).IsListed("biases")
+	MlirKernelChoice(MlirSteps.Doubling, 3).IsListed("value") is false
+	kind = MlirKinds(function).VariableKind(position, name)
+	IsListKind(kind) or IsRows(kind)
+IsRecordRead(entry InstructionEntry) Boolean
+	MlirKernelChoice(MlirDeviceRecords.Holding, 4).IsRecordRead(LaneFlow.Picking)
+	MlirKernelChoice(MlirDeviceRecords.Holding, 5).IsRecordRead(MlirDeviceRecords.Field)
+	MlirKernelChoice(MlirDeviceRecords.Holding, 5).IsRecordRead(RealField) is false
+	MlirGpuCheck(MlirDeviceRecords.Holding, 2).IsGpu
+	kinds = MlirKinds(function)
+	if entry.kind is InstructionType.IndexCall
+		return IsListed(entry.texts(0))
+	source = kinds.Writer(position, entry.payload(1))
+	isIndexed = source >= 0 and function.method.instructions(source).kind is InstructionType.IndexCall
+	isIndexed and RecordSlots(kinds.VariableKind(source, function.method.instructions(source).texts(0))) > 0
