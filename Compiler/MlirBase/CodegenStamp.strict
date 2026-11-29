@@ -1,5 +1,5 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirFacts", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax")
 constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Validators")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
@@ -15,6 +15,7 @@ Inputs Texts slow
 	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Inputs
 	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
 	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
+	"./Compiler/MlirBase/CallGraph.strict" is in CodegenStamp(".").Inputs
 	mutable files = Directory.Files(root, "*.strict") + Directory.Files(root + "/Compiler", "*.mlir")
 	for CoreFolders + ExtraFolders
 		native = root + "/" + value + "/native"
@@ -32,7 +33,7 @@ Hashed Text slow
 	Output.Hashed is not Waiting.Hashed
 	Sum(Sources, 0)
 Sources Texts slow
-	"./Compiler/MlirEquality.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirValues/MlirEquality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/MlirFacts/MlirTraits.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
 	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
