@@ -12,7 +12,7 @@ constant LaneIndex = ("    %lanes = func.call @strict_device_group_lanes(%group)
 constant GroupRange = ("    %groupStart = arith.muli %groupIndex, %group : i64", "    %groupEnd = arith.addi %groupStart, %group : i64", "    %atFirst = arith.addi %groupStart, %lane : i64")
 constant CountAssumed = ("    %countLimit = arith.constant 4294967295 : i64", "    %countFits = arith.cmpi ule, %count, %countLimit : i64", "    llvm.intr.assume %countFits : i1")
 constant Lanes = LaneIndex + GroupRange + CountAssumed
-constant Exacting = MlirGrouped(MlirGroupBatched.Sample.function, 11)
+constant Exacting = MlirGrouped(MlirGroups.BatchSample, 11)
 constant KeyFloored = ("    %t11gi = llvm.load %v_index : !llvm.ptr -> f64", "    %t11gs = llvm.load %v_size : !llvm.ptr -> f64", "    %t11gq = arith.divf %t11gi, %t11gs : f64", "    %t11gk = llvm.intr.floor(%t11gq) : (f64) -> f64")
 constant KeyCompared = ("    %t11gm = llvm.load %memo11k : !llvm.ptr -> f64", "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64", "    cf.cond_br %t11gh, ^t11kept, ^t11call", "  ^t11call:")
 constant Checking = KeyFloored + KeyCompared
@@ -33,7 +33,7 @@ Indexed Texts
 		return MlirDeviceSums(function, position).LaneIndexes + Plain
 	size = function.Load("%groupd", "%v_" + MlirGroups(function, position).Size(function.Group))
 	memo = MlirExact(function, 0).Allocate("%groupMemo")
-	target = MlirGroupBatched(function, position).IsUsed then "^quadEntry" else "^body(%atFirst : i64)"
+	target = MlirBatchCheck(function, position).IsGrouped then "^quadEntry" else "^body(%atFirst : i64)"
 	looped = (Looped.First, "    cf.cond_br %inside, " + target + ", ^exit")
 	(size, "    %group = arith.fptosi %groupd : " + function.Float + " to i64") + Lanes + memo + looped
 Launched Texts

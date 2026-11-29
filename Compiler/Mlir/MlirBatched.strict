@@ -33,8 +33,8 @@ Slots Texts
 	Gathered.Slots.Length is 0
 	Paired.Slots is ("    %batchSize = arith.constant 4 : i64")
 	MlirBatched(Single.function, 2).Slots.Length is 11
-	MlirBatched(MlirGroupBatched.Sample.function, 2).Slots.Length is 7
-	if (IsUsed or MlirGroupBatched(function, position).IsUsed) is false
+	MlirBatched(MlirGroups.BatchSample, 2).Slots.Length is 7
+	if (IsUsed or MlirBatchCheck(function, position).IsGrouped) is false
 		return List(Text)
 	batch = List(Text) + MlirTyped.Integer.Constant("%batchSize", "4")
 	function.Float is "f32" then batch + MlirBatchReads(function, position).Slots else batch
@@ -49,12 +49,12 @@ Body Texts
 	Paired.Body.Length is 79 and Paired.Body(7) is "  ^compute_body:"
 	Paired.Body(1) is "    cf.br ^computeEntry" and Paired.Body(2) is "  ^computeEntry:"
 	Gathered.Body.Length is 72 and MlirBatched(Single.function, 2).Body(1) is "    %linearBase = arith.constant true"
-	MlirBatched(MlirGroupBatched.Sample.function, 2).Body.Length is 400
+	MlirBatched(MlirGroups.BatchSample, 2).Body.Length is 400
 	device = MlirDevice(function, position)
 	grouped = MlirGroupBatched(function, position)
 	if IsUsed is false
 		scalar = device.Started + device.Emit(position + 1, function.method.LoopEndOf(position))
-		return grouped.IsUsed then grouped.Body + scalar else scalar
+		return MlirBatchCheck(function, position).IsGrouped then grouped.Body + scalar else scalar
 	loaded = function.Float is "f32" then Prefetched else List(Text) + "  ^loadStart:"
 	loaded + "    cf.br ^computeEntry" + "  ^computeEntry:" + Computing + Compute(device.Started + Emit(false))
 Prefetched Texts

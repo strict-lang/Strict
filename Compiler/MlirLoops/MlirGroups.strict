@@ -26,6 +26,13 @@ constant NormedCall = InstructionEntry.Invoke(3, ("Strict/Grouped", "Normed", "S
 constant Delegated = MethodEntry(Scaled, instructions = Scaled.instructions.Slice(0, 3) + NormedCall + Scaled.instructions.Slice(4, 3))
 constant Unsized = InstructionEntry.Invoke(10, SquaredCall(0).texts, (1, 8, 8), -1)
 constant Twice = MlirGroups(MlirFunction(Norming.function, method = MethodEntry(Normed, instructions = Normed.instructions.Slice(0, 11) + Unsized + Normed.instructions.Slice(11, 6))), 2)
+constant BatchWithin = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 10, "within")
+constant BatchInput = InstructionEntry(InstructionType.IndexCall, "input", (11, 10, -1))
+constant BatchScaled = InstructionEntry.Binary(InstructionType.Multiply, (9, 11, 12))
+constant BatchWritten = InstructionEntry.Named(InstructionType.InvokeWriteToList, 12, "forResult")
+constant BatchTail = (BatchWithin, BatchInput, BatchScaled, BatchWritten) + Normed.instructions.Slice(14, 3)
+constant BatchMethod = MethodEntry(Normed, instructions = AlignedCode.Slice(0, 13) + BatchTail)
+constant BatchSample = MlirFunction(Aligning.function, method = BatchMethod, Float = "f32", Guarded = 2, Group = 11)
 Call Number
 	Norming.Call is 11 and Twice.Call is -1
 	MlirGroups(GpuLayerSamples.Layering, 2).Call is -1

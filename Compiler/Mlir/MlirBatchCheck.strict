@@ -44,3 +44,13 @@ IsRead(at Number, entry InstructionEntry) Boolean
 	flat = MlirKernelChoice(function, at).IsListKind(kind)
 	free = entry.texts(0) is in MlirGpuCheck(function, position).Free
 	flat and free and MlirFeeding(function, at).IsFeeding(at, entry.payload(0)) is false
+IsGrouped Boolean
+	MlirBatchCheck(MlirGroups.BatchSample, 2).IsGrouped
+	MlirBatchCheck(MlirLoopSamples.SinglePaired, 2).IsGrouped is false
+	if function.Group < 0 or function.Guarded is not position or function.Float is not "f32"
+		return false
+	collecting = MlirInstruction(function, position).IsCollecting and IsFloat
+	target = function.method.instructions(function.Group).payload(0)
+	unchained = MlirFeeding(function, function.Group).IsFeeding(function.Group, target) is false
+	reads = MlirKernelShape(function, position).Reads
+	collecting and reads.Length > 0 and reads.First > function.Group and unchained and IsSafe
