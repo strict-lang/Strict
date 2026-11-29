@@ -57,7 +57,6 @@ Element(kind Text) Text
 Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	MlirNatives(Texts, 2).Emit(Search, TextType, "strict_text_index").Length is 4
 	temps = MlirTemps(position)
-	calls = MlirCalls(function, position)
 	count = PayloadDecoder(entry).ArgumentCount
 	owner = MlirHelpers(function, position).Owner(entry, type)
 	textual = Textual(entry, Element(owner), count)
@@ -65,7 +64,8 @@ Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	completed = Complete(helper, count, List(Text) + temps.Temp("m") + arguments)
 	plain = MlirMemory(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
 	call = helper.StartsWith("strict_dictionary_") then Keying(helper, completed, owner) else plain
-	lines = calls.Loads(entry, type) + textual + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
+	loaded = MlirCallLoads(function, position).Loads(entry, type) + textual
+	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
 	helper is "strict_floor" then MlirCounter(function, position).Floor(entry, lines) else lines
 Complete(helper Text, count Number, operands Texts) Texts
 	MlirNatives.Complete("strict_text_substring", 1, ("%m", "%a")) is ("%m", "%a", "%end")

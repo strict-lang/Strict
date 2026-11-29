@@ -10,12 +10,14 @@ constant Defaulted = MethodEntry("from", MemberEntry("text", "Strict/Text", Inst
 constant Hashed = InstructionEntry.Invoke(1, ("Strict/Hash", "from", "Strict/Hash", "text"), 0, -1)
 constant Hashes = MlirFunction(List(TypeEntry) + Hash, Hash, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "abc"), Hashed)))
 constant Holding = MlirFunction(TypeEntry.Holding, TypeEntry.Holding(1), MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 5), InstructionEntry.HolderFrom)))
-constant CounterType = TypeEntry(MlirForeign.Counter.Name, MlirForeign.Counter.members, List(MethodEntry) + MlirForeign.Started)
-constant NewCounter = InstructionEntry.Invoke(2, (CounterType.Name, "from", CounterType.Name, "left", "right"), (0, 1), -1)
-constant Counters = MlirCalls(MlirFunction(List(TypeEntry) + CounterType, CounterType, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 10), InstructionEntry.LoadNumber(1, 5), NewCounter))), 2)
+constant CounterType = MlirCallLoads.CounterType
+constant NewCounter = MlirCallLoads.NewCounter
+constant Counters = MlirCalls(MlirCallLoads.Counting, 2)
 constant Unvalidated = MlirValidated.Changed.function
 constant Validating = Unvalidated.method.instructions(2)
+constant ShapesLoads = MlirCallLoads(Shapes, 2)
 Emitted Texts
+	MlirCalls(Shapes, 3).Print(InstructionEntry.Print("Hi")).Last.IndexOf("@strict_log(%t3a, %t3a)") > 0
 	MlirCalls(Shapes, 1).Emitted.Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
 	MlirCalls(Hashes, 1).Emitted.Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
 	Text.Combine(MlirCalls(Shapes, 1).Emitted).IndexOf("@strict_pin(%t1of)") > 0
@@ -29,6 +31,7 @@ Emitted Texts
 	decoder = PayloadDecoder(entry)
 	decoder.Text(2) is "from" then Creat(entry, decoder) else Invoke(entry, decoder)
 Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
+	Text.Combine(MlirCalls(Shapes, 1).Share(List(Text), "%r1")).Length is 459
 	MlirCalls(Shapes, 1).Creat(NewShape, PayloadDecoder(NewShape)).Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
 	Text.Combine(MlirCalls(Hashes, 1).Creat(Hashed, PayloadDecoder(Hashed))).IndexOf("@Hash_from_1(%t1m") > 0
 	Text.Combine(Counters.Creat(NewCounter, PayloadDecoder(NewCounter))).IndexOf("@Counter_from_foreign(") > 0
@@ -42,7 +45,7 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 		return Share(MlirPairs(function, position).Construct(entry, decoder.Text(1), instances), target)
 	instances.Fresh(type, target, "f", List(Text)) + Compile(entry, decoder, type, count)
 Share(constructed Texts, target Text) Texts
-	MlirCalls(Shapes, 1).Loads(NewShape, AreaShape)(0) is "    %t1m = llvm.load %r1 : !llvm.ptr -> f64"
+	MlirCallLoads(Shapes, 1).Loads(NewShape, AreaShape)(0) is "    %t1m = llvm.load %r1 : !llvm.ptr -> f64"
 	MlirCalls(Shapes, 1).Share(List(Text), "%r1").Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
 	MlirCalls(Hashes, 1).Share(List(Text), "%r1").Length is 0
 	temps = MlirTemps(position)
@@ -52,7 +55,8 @@ Share(constructed Texts, target Text) Texts
 	pin = isFlat then "strict_flat_pin" else "strict_pin"
 	MlirLists(function, position).Cache(constructed, temps.Temp("of"), pin) + function.Store(temps.Temp("r"), target)
 IsMemberValue(entry InstructionEntry, type TypeEntry, chosen MethodEntry) Boolean
-	MlirCalls(Shapes, 2).Loads(Area, AreaShape) is ("    %t2m = llvm.load %r1 : !llvm.ptr -> f64")
+	Text.Combine(MlirCalls(Shapes, 2).Compile(Area, PayloadDecoder(Area), AreaShape, 0)).Length is 143
+	ShapesLoads.Loads(Area, AreaShape) is ("    %t2m = llvm.load %r1 : !llvm.ptr -> f64")
 	MlirCalls(Hashes, 1).IsMemberValue(Hashed, Hash, FromText) is false
 	MlirCalls(Holding, 1).IsMemberValue(InstructionEntry.HolderFrom, Holding.type, Holding.type.methods.First) is false
 	layout = MlirLayout(function)
@@ -80,7 +84,7 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 	giving = MlirGiving(function, position)
 	giving.Give + MlirGrouped(function, position).Keep(compiled, entry.payload(0)) + giving.Taken
 Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Number) Texts
-	MlirCalls(Shapes, 2).Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), Hash).First.Length is 35
+	ShapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), Hash).First.Length is 35
 	Text.Combine(MlirCalls(Shapes, 3).Print(InstructionEntry.Print("Hi"))).Length is 128
 	MlirCalls(Shapes, 2).Compile(Area, PayloadDecoder(Area), AreaShape, 0).Length is 3
 	owner = MlirTraits(function.types).Owner(type, decoder.Callee(type))
@@ -94,10 +98,10 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	called = "    " + texts.Result + " = func.call @" + MlirCached(target).Called
 	call = called + "(" + names + ") : (" + types + ") -> f64"
 	returned = MlirSpent(function, position).Dead + MlirChecks(function, position).EmitReturn(target, entry.payload(0))
-	defaults = Defaults(callee, count)
-	MlirWholeCall(function, position).Dispatch(texts.Call(Loads(entry, type), defaults, call) + returned)
+	loads = MlirCallLoads(function, position).Loads(entry, type)
+	MlirWholeCall(function, position).Dispatch(texts.Call(loads, Defaults(callee, count), call) + returned)
 Defaults(callee MethodEntry, count Number) Texts
-	MlirCalls(Shapes, 2).Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), AreaShape).First.Length is 49
+	ShapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), AreaShape).First.Length is 49
 	Text.Combine(MlirCalls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false))).Length is 448
 	MlirCalls(Hashes, 1).Defaults(Defaulted, 0).Last is "    %t1a0 = llvm.load %r1 : !llvm.ptr -> f64"
 	if count > callee.parameters.Length
@@ -111,41 +115,8 @@ Defaults(callee MethodEntry, count Number) Texts
 		literal = MlirLiterals(function, position, named).Literal(initial, scratch, "p" + value)
 		lines = lines + literal + function.Load(MlirTemps(position).Temp("a" + value), scratch)
 	lines
-Loads(entry InstructionEntry, type TypeEntry) Texts
-	Text.Combine(MlirCalls(Hashes, 1).Defaults(Defaulted, 0)).Length is 143
-	MlirCalls(Shapes, 3).Print(InstructionEntry.Print("Hi")).Last.IndexOf("@strict_log(%t3a, %t3a)") > 0
-	MlirCalls(Shapes, 2).Loads(Area, AreaShape).Length is 1
-	temps = MlirTemps(position)
-	instance = PayloadDecoder(entry).Instance
-	isOwn = type.Name is function.type.Name
-	owned = instance >= 0 then "%r" + instance else isOwn then "%instance" else ""
-	self = entry.texts(1) is "from" then "%r" + entry.payload(0) else owned
-	constant none = "    " + temps.Temp("m") + " = arith.constant 0.0 : f64"
-	first = self is "" then none else function.Load(temps.Temp("m"), self)
-	List(Text) + first + ArgumentLoads(entry, type)
-ArgumentLoads(entry InstructionEntry, type TypeEntry) Texts
-	Text.Combine(MlirCalls(Shapes, 1).Share(List(Text), "%r1")).Length is 459
-	MlirCalls(Shapes, 2).ArgumentLoads(Area, AreaShape).Length is 0
-	Counters.ArgumentLoads(NewCounter, CounterType).First is "    %t2a0 = llvm.load %r0 : !llvm.ptr -> f64"
-	for PayloadDecoder(entry).ArgumentCount
-		Argument(entry, type, index)
-Argument(entry InstructionEntry, type TypeEntry, number Number) Text
-	Text.Combine(MlirCalls(Shapes, 2).Compile(Area, PayloadDecoder(Area), AreaShape, 0)).Length is 143
-	Counters.Argument(NewCounter, CounterType, 1) is "    %t2a1 = llvm.load %r1 : !llvm.ptr -> f64"
-	register = PayloadDecoder(entry).Arguments(number)
-	layout = MlirLayout(function)
-	kind = layout.Represent(MlirKinds(function).KindOf(position, register))
-	parameters = PayloadDecoder(entry).Callee(type).parameters
-	wanted = number < parameters.Length then TypeEntry.ShortName(parameters(number).typeName) else ""
-	isText = kind is "Text" and TypeEntry.ShortName(type.Name) is "List(Character)"
-	isCharacter = isText and wanted is in ("Character", "Generic")
-	if isCharacter is false and (kind is not "List(Number)" or layout.Represent(wanted) is not "List(Text)")
-		return function.Load(MlirTemps(position).Temp("a" + number), "%r" + register)
-	raw = MlirTemps(position).Temp("an" + number)
-	helper = isCharacter then "strict_text_character" else "strict_list_texts"
-	converted = MlirMemory(function, position).Call(MlirTemps(position).Temp("a" + number), helper, List(Text) + raw)
-	function.Load(raw, "%r" + register) + Character.NewLine + converted
 Print(entry InstructionEntry) Texts
+	Text.Combine(MlirCalls(Hashes, 1).Defaults(Defaulted, 0)).Length is 143
 	Text.Combine(Counters.Creat(NewCounter, PayloadDecoder(NewCounter))).Length is 554
 	MlirCalls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false)).Last.IndexOf("@strict_log(") > 0
 	temps = MlirTemps(position)
