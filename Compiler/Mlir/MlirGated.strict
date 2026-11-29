@@ -93,7 +93,7 @@ IsExponential(at Number) Boolean
 		return false
 	tokens = MlirTokens(function, position)
 	isBase = isPower then tokens.IsConstant(entry.payload(1), at, Euler) else entry.texts(1) is "Exponential"
-	instance = isPower then entry.payload(2) else MlirDeviceCalls(function, at, function).Register(entry)
+	instance = isPower then entry.payload(2) else PayloadDecoder(entry).Instance
 	isBase and IsNegated(Trace(instance, at))
 IsNegated(at Number) Boolean
 	Gating.IsNegated(21)

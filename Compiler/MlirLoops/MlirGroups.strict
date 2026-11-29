@@ -98,7 +98,7 @@ Invoke(entry InstructionEntry, at Number) Text
 	Norming.Invoke(InstructionEntry.Invoke(5, ("Strict/Number", "Ceiling", "Strict/Number"), List(Number), 8), 11) is ""
 	Norming.Invoke(Normed.instructions(7), 7) is "size"
 	Norming.Invoke(Normed.instructions(11), 11) is "!"
-	register = MlirDeviceCalls(function, at, function).Register(entry)
+	register = PayloadDecoder(entry).Instance
 	instance = register < 0 then "" else Grouping(register, at)
 	entry.texts(1) is "Floor" then Floor(instance) else Combine(instance, Arguments(entry, at)) is "" then "" else "!"
 Writer(register Number, before Number) Number

@@ -138,7 +138,7 @@ IsCall(inspected MlirFunction, at Number, depth Number) Boolean
 	IsNumbered(inspected, instance) and depth < 3 and (isNative or fits and IsDeviceMethod(callees, depth + 1))
 Instance(inspected MlirFunction, at Number) Text
 	Layering.Instance(Floored, 1) is "Number"
-	register = MlirDeviceCalls(inspected, at, inspected).Register(inspected.method.instructions(at))
+	register = PayloadDecoder(inspected.method.instructions(at)).Instance
 	register < 0 then "Number" else MlirKinds(inspected).KindOf(at, register)
 IsDeviceMethod(callees List(MlirFunction), depth Number) Boolean
 	Doubling.IsDeviceMethod(List(MlirFunction) + MlirSteps.Twicing, 1)

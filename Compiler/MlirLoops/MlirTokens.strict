@@ -128,7 +128,7 @@ Floor(at Number) Number
 		return Number.NotFound
 	if floor.texts(1) is not "Floor"
 		return Number.NotFound
-	MlirGroups(function, position).Writer(MlirDeviceCalls(function, at, function).Register(floor), at)
+	MlirGroups(function, position).Writer(PayloadDecoder(floor).Instance, at)
 EmitFloor(at Number) Text
 	Summing.EmitFloor(12) is "rows"
 	Summing.EmitFloor(11) is ""

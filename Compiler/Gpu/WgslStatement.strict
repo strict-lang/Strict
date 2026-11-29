@@ -93,7 +93,7 @@ Call(entry InstructionEntry) Texts
 	WgslStatement(Doubled, 4).Call(Doubled.method.instructions(4)) is ("r2 = s_Rows_Twice_1(n_int(0), r1);")
 	WgslStatement(MlirGpuCheck.Floored, 1).Call(MlirGpuCheck.Flooring) is ("r1 = n_floor(r0);")
 	WgslStatement(Made, 1).Call(MlirSteps.DegreesMaking) is ("r1 = r0;")
-	register = MlirDeviceCalls(function, at, function).Register(entry)
+	register = PayloadDecoder(entry).Instance
 	if IsNative(entry)
 		return List(Text) + Native(entry, "r" + register)
 	callees = MlirCallees(function.types).Call(function, at)
@@ -119,7 +119,7 @@ Native(entry InstructionEntry, instance Text) Text
 	WgslStatement(Doubled, 4).Native(MlirGpuCheck.Flooring, "r0") is "r1 = n_floor(r0);"
 	WgslStatement(Doubled, 4).Native(MlirDeviceCalls.Logarithmic, "r0") is "r1 = n_Logarithm(r0);"
 	WgslStatement(Doubled, 4).Native(MlirDeviceCalls.Sining, "r0") is "r1 = n_Sin(r0);"
-	register = MlirDeviceCalls(function, at, function).Register(entry)
+	register = PayloadDecoder(entry).Instance
 	slots = MlirKernelChoice(function, at).RecordSlots(MlirKinds(function).KindOf(at, register))
 	counted = slots > 0 then "n_int(i32(" + instance + "l.y / " + slots + "u))" else "n_int(i32(" + instance + "l.y))"
 	name = entry.texts(1)

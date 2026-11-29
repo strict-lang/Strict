@@ -91,7 +91,7 @@ Floor(at Number, entry InstructionEntry) Number
 		return 0
 	if entry.texts(1) is not "Floor"
 		return Number.NotFound
-	Slope(at, MlirDeviceCalls(function, at, function).Register(entry)) is in (0, 2, 3) then 0 else Number.NotFound
+	Slope(at, PayloadDecoder(entry).Instance) is in (0, 2, 3) then 0 else Number.NotFound
 IsAligned(at Number, register Number) Boolean
 	Paired.IsAligned(4, 1)
 	Negative.IsAligned(2, 0) is false

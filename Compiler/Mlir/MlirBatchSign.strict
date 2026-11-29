@@ -34,6 +34,4 @@ IsCalled(at Number, entry InstructionEntry) Boolean
 	Signed.IsCalled(5, Lengthed) and Signed.IsCalled(5, Going) is false
 	if entry.texts(1) is "Length"
 		return true
-	if entry.texts(1) is not "Floor"
-		return false
-	IsNonnegative(at, MlirDeviceCalls(function, at, function).Register(entry))
+	entry.texts(1) is not "Floor" then false else IsNonnegative(at, PayloadDecoder(entry).Instance)

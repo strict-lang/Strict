@@ -33,7 +33,7 @@ Own(inspected MlirFunction, at Number) List(MlirFunction)
 	Heading.Own(Heading.function, 4).First.method.Name is "Head"
 	Heading.Own(Heading.function, 3).Length is 0
 	entry = inspected.method.instructions(at)
-	if entry.kind is not InstructionType.Invoke or MlirDeviceCalls(inspected, at, inspected).Register(entry) >= 0
+	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Instance >= 0
 		return List(MlirFunction)
 	callees = MlirCallees(inspected.types).Call(inspected, at)
 	callees.Length is 1 and callees.First.type.Name is inspected.type.Name then callees else List(MlirFunction)
@@ -54,7 +54,7 @@ Passable(at Number) List(MlirFunction)
 	Heading.Passable(4).Length is 1
 	Heading.Passable(4).First.method.Name is "Head"
 	callees = MlirCallees(function.types).Call(function, at)
-	isOwn = MlirDeviceCalls(function, at, function).Register(function.method.instructions(at)) < 0
+	isOwn = PayloadDecoder(function.method.instructions(at)).Instance < 0
 	isPlain = callees.Length is not 1 or MlirDeviceMembers(callees.First).Names.Length is 0
 	isOwn or isPlain then callees else List(MlirFunction)
 IsNativeCall(at Number) Boolean
