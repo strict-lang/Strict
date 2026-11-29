@@ -34,7 +34,7 @@ Emit(entry InstructionEntry) Texts
 		return Ended
 	if entry.kind is InstructionType.CheckError
 		return List(Text) + ("    cf.br ^bb" + (statements.position + 1))
-	MlirStatements(statements.function, statements.position).Jump(entry)
+	MlirBranches(statements.function, statements.position).Branch(entry)
 Begun(entry InstructionEntry) Texts
 	Begin.Begun(MlirKernelSamples.Rows(6))(8) is "  ^loop6:"
 	Text.Combine(Inner.Begun(MlirWholeFunction.Pairing(6))).IndexOf("llvm.store %t6y, %v_outer : i64, !llvm.ptr") > 0

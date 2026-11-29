@@ -156,7 +156,7 @@ Finish(entry InstructionEntry) Texts
 	if entry.kind is InstructionType.FieldLoad
 		return MlirDeviceRecords(function, at).EmitField(entry)
 	if entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd)
-		return MlirStatements(function, at).Jump(entry)
+		return MlirBranches(function, at).Branch(entry)
 	entry.kind is InstructionType.Return then EmitReturn("%r" + entry.payload(0)) else Collect(entry)
 EmitReturn(register Text) Texts
 	MlirDeviceStatements(Twice, 3).Emitted(0) is "    %d3 = llvm.load %r2 : !llvm.ptr -> f64"
