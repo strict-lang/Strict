@@ -50,3 +50,19 @@ Back(begin Number) Texts
 	flag = MlirTemps(position).Temp("f")
 	branch = "    cf.cond_br " + flag + ", ^loop" + begin + ", ^loop" + begin + "exit"
 	("    " + flag + " = llvm.load %flag : !llvm.ptr -> i1", branch)
+IsAccumulated(at Number) Boolean
+	MlirLoopFrame(MlirLoopSamples.FastSumming, 1).IsAccumulated(5)
+	MlirLoopFrame(MlirLoopSamples.FastDoubling, 2).IsAccumulated(6) is false
+	entry = function.method.instructions(at)
+	next = function.method.instructions(at + 1)
+	isSum = entry.kind is InstructionType.Add or entry.kind is InstructionType.Subtract
+	if function.FastLoop < 0 or isSum is false or next.kind is not InstructionType.StoreRegisterToVariable
+		return false
+	writer = Writer(entry.payload(1), at)
+	isLoaded = writer.kind is InstructionType.LoadVariableToRegister and next.texts(0) is in writer.texts
+	isLoaded and next.payload(0) is entry.payload(3)
+Writer(register Number, at Number) InstructionEntry
+	MlirLoopFrame(MlirLoopSamples.FastSumming, 1).Writer(3, 5).texts.First is "sum"
+	MlirLoopFrame(MlirLoopSamples.FastSumming, 1).Writer(0, 5).kind is InstructionType.Add
+	writer = LoadReuse(function.method.instructions).Writer(register, at, function.FastLoop)
+	function.method.instructions(writer < 0 then at else writer)

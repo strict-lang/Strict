@@ -5,7 +5,7 @@ constant Widths = (16, 32, 8, 6, 4)
 constant SharedWidths = (16, 32, 8)
 constant WidthBase = 64
 constant Numbered = " = arith.constant "
-constant Summing = MlirPacked(MlirKernel.Summing.function, 1)
+constant Summing = MlirPacked(MlirLoopSamples.Summing, 1)
 constant Doubling = MlirPacked(MlirKernel.Doubling.function, 2)
 constant SecondCases = ("1024: ^ffloop1fast", "2048: ^fgloop1fast", "512: ^fhloop1fast", "384: ^filoop1fast", "256: ^fjloop1fast")
 Branch Texts

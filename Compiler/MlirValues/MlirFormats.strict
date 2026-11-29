@@ -34,12 +34,6 @@ Given(name Text, format Number) Texts
 	data = MlirTyped.Pointer.Store(source + "_d", target + "_d")
 	count = MlirTyped.Integer.Store(source + "_n", target + "_n")
 	(data, count, MlirTyped.Integer.Constant(fixed, bits to Text), MlirTyped.Integer.Store(fixed, target + "_b"))
-Kernels Texts native
-	Sample.Kernels.First.StartsWith("  llvm.func @Tokens_Sums_4_gpu2sxf0(")
-	mutable lines = List(Mutable(Text))
-	for Count
-		lines = lines + MlirDevice(function, position, index).Kernel
-	lines
 Names(name Text) Text
 	Sample.Names("K").EndsWith("Ksxf4\00")
 	mutable text = ""

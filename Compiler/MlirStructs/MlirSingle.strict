@@ -2,7 +2,7 @@ has function MlirFunction
 has position Number
 constant Layered = MlirKernelSamples.DeviceSummed
 constant Summing = MlirSingle(MlirFunction(Layered.types, Layered.type, Layered.method, List(Number), 2, "for 4"), 2)
-constant Unpacked = MlirSingle(MlirFastLoop.Summing.function, 1)
+constant Unpacked = MlirSingle(MlirLoopSamples.FastSumming, 1)
 constant Singled = MlirPlacing.Singles
 constant Collecting = MlirSingle(MlirFunction(Singled.types, Singled.type, Singled.method, List(Number), 2, "for 32"), 2)
 constant Accesses = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall, InstructionType.CheckError, InstructionType.InvokeWriteToList)

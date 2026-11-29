@@ -73,11 +73,6 @@ Mask Number
 		mask = value is in MlirCalleeGuards(function, at).Parameters or value is in Reads then mask + 2 ^ index else mask
 		mask = index < MaximumDivisors and value is in divisors then mask + 2 ^ (DivisorShift + index) else mask
 	mask
-Kernel Texts
-	Text.Combine(Shifts.Kernel).IndexOf("_gpu2sx(") > 0
-	Text.Combine(Shifts.Kernel).IndexOf("%format_numbers = arith.constant 17 : i64") > 0
-	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).Kernel.Length is 0
-	IsUseful then MlirDevice(function, at).Kernel + MlirFormats(function, at).Kernels else List(Text)
 Named Texts
 	Shifts.Named is ExactNamed
 	MlirOrigins(Nested, 2).Sit(10) is ("offset")

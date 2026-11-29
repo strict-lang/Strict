@@ -2,8 +2,7 @@ has function MlirFunction
 has position Number
 constant Doubler = MlirKernel.Doubler
 constant Doubling = MlirFastLoop(MlirLoopSamples.FastDoubling, 2)
-constant Summed = MlirKernel.Summing.function
-constant Summing = MlirFastLoop(MlirFunction(Summed.types, Summed.type, Summed.method, List(Number), 1), 1)
+constant Summing = MlirFastLoop(MlirLoopSamples.FastSumming, 1)
 constant Halving = MlirFastLoop(MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 16"), 2)
 constant Quartering = MlirFastLoop(MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 8"), 2)
 constant Squared = MlirKernel.Squaring.function
@@ -197,19 +196,3 @@ Widths MlirWidths
 	Summing.Started.Last is "    %t1y = llvm.load %v_value : !llvm.ptr -> f64"
 	Summing.Exited(1) is "    llvm.store %t1x, %v_index : f64, !llvm.ptr"
 	MlirWidths(function, position)
-IsAccumulated(at Number) Boolean
-	Summing.IsAccumulated(5)
-	Doubling.IsAccumulated(6) is false
-	entry = function.method.instructions(at)
-	next = function.method.instructions(at + 1)
-	isSum = entry.kind is InstructionType.Add or entry.kind is InstructionType.Subtract
-	if function.FastLoop < 0 or isSum is false or next.kind is not InstructionType.StoreRegisterToVariable
-		return false
-	writer = Writer(entry.payload(1), at)
-	isLoaded = writer.kind is InstructionType.LoadVariableToRegister and next.texts(0) is in writer.texts
-	isLoaded and next.payload(0) is entry.payload(3)
-Writer(register Number, at Number) InstructionEntry
-	Summing.Writer(3, 5).texts.First is "sum"
-	Summing.Writer(0, 5).kind is InstructionType.Add
-	writer = LoadReuse(function.method.instructions).Writer(register, at, function.FastLoop)
-	function.method.instructions(writer < 0 then at else writer)

@@ -17,7 +17,7 @@ IsSummed(name Text) Boolean
 AddedTo(at Number) Text
 	Summing.AddedTo(9) is "sum"
 	Summing.AddedTo(8) is ""
-	MlirFastLoop(function, position).IsAccumulated(at) then function.method.instructions(at + 1).texts(0) else ""
+	MlirLoopFrame(function, position).IsAccumulated(at) then function.method.instructions(at + 1).texts(0) else ""
 Type(name Text) Text
 	Summing.Type("sum") is "f64"
 	Multiplying.Type("sum") is "f32"

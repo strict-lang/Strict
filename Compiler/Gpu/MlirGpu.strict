@@ -135,6 +135,17 @@ Export(device Text) Texts
 	for device.Lines
 		if value.StartsWith(FunctionStart) and value.IndexOf("nvvm.kernel") > 0
 			value.Substring(FunctionStart.Length, value.IndexOf("(") - FunctionStart.Length)
+ExactKernel(guarded MlirFunction, at Number) Texts
+	Text.Combine(MlirGpu.ExactKernel(MlirGuards.Shifted, 2)).IndexOf("_gpu2sx(") > 0
+	Text.Combine(MlirGpu.ExactKernel(MlirGuards.Shifted, 2)).IndexOf("%format_numbers = arith.constant 17 : i64") > 0
+	MlirGpu.ExactKernel(MlirFunction(MlirGuards.Shifted, Float = "f64"), 2).Length is 0
+	MlirGuards(guarded, at).IsUseful then MlirDevice(guarded, at).Kernel + FormatKernels(guarded, at) else List(Text)
+FormatKernels(guarded MlirFunction, at Number) Texts native
+	MlirGpu.FormatKernels(MlirFormats.Sample.function, 2).First.StartsWith("  llvm.func @Tokens_Sums_4_gpu2sxf0(")
+	mutable lines = List(Mutable(Text))
+	for MlirFormats(guarded, at).Count
+		lines = lines + MlirDevice(guarded, at, index).Kernel
+	lines
 Kernels(inspected MlirFunction) Texts
 	MlirGpu.Kernels(Doubling.function).First is MlirDevice.DoublingHeader
 	Text.Combine(MlirGpu.Kernels(Doubling.function)).IndexOf("llvm.func @Rows_Doubled_1_gpu2s(") > 0
@@ -142,7 +153,7 @@ Kernels(inspected MlirFunction) Texts
 	for inspected.method.instructions
 		if value.kind is InstructionType.LoopBegin and MlirGpuCheck(inspected, index).IsGpu
 			single = MlirFunction(inspected, Float = "f32")
-			exact = MlirGuards(MlirFunction(single, Guarded = index), index).Kernel
+			exact = ExactKernel(MlirFunction(single, Guarded = index), index)
 			doubled = MlirDoubles(inspected, index).IsFailing then List(Text) else MlirDevice(inspected, index).Kernel
 			kernels = doubled + MlirDevice(single, index).Kernel + exact
 			isKernel = MlirWholeKernel(inspected, index).IsKernel

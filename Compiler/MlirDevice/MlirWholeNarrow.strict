@@ -91,7 +91,7 @@ Bounds(at Number) Numbers
 	Adding.Bounds(2) is (9)
 	MlirWholeNarrow(MlirWholeFunction.Nesting, 11).Bounds(6) is (0, 3)
 	MlirWholeNarrow(Mixing, 0).Bounds(12) is (2) and MlirWholeNarrow(Mixing, 0).Bounds(6) is (2, 9000)
-	MlirWholeNarrow(MlirKernel.Summing.function, 0).Bounds(1).Length is 0
+	MlirWholeNarrow(MlirLoopSamples.Summing, 0).Bounds(1).Length is 0
 	entry = function.method.instructions(at)
 	for (entry.payload(1) is 1 then (entry.payload(0), entry.payload(2)) else List(Number) + entry.payload(0))
 		writer = LoadReuse(function.method.instructions).Writer(value, at, -1)
