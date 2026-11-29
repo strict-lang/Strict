@@ -7,14 +7,21 @@ constant Readme = ("See https://github.com/strict-lang/Strict.", "[a](https://gi
 constant Nested = ("Math/Vector2.strict", "Math/Shapes/Circle.strict", "Text.strict")
 constant Listed = ("  {", "    \"full_name\": \"strict-lang/Strict\",", "    \"full_name\": \"strict-lang/sdk\",")
 Download(type Text) Text
-	for Clones
-		local = SourceFiles(value).SubfolderWith(value, type)
-		if local is not "" and IsHere(value) is false
-			return Directory.Exists(target + "/" + Path(local).FileName.text) then "" else Copy(local, type)
+	local = InPlace(Clones, type)
+	if local is not ""
+		return local
 	for Directory.Exists(Development + "/strict-lang") then List(Text) else Candidates
 		folder = FetchFile(value, type)
 		if folder is not ""
 			return folder
+	""
+InPlace(clones Texts, type Text) Text slow
+	Repositories("Compiler/output/Unpacked").InPlace(List(Text) + "./Examples", "Adder") is "./Examples/NativeAdd"
+	Directory.Exists("Compiler/output/Unpacked/NativeAdd") is false
+	for clones
+		local = SourceFiles(value).SubfolderWith(value, type)
+		if local is not "" and IsHere(value) is false
+			return local
 	""
 Development Text
 	TypeSource.Absolute(TypeSource.Root).StartsWith(Repositories.Development + "/")
@@ -58,15 +65,6 @@ Download(url Text, file Text)
 	Repositories("artifacts").Download("https://missing.invalid/a", "Compiler/output/a") is Error
 	if Process.RunTool("curl", "-sfL --create-dirs -o \"" + file + "\" \"" + url + "\"").HasFailed
 		return Error("DownloadFailed: " + url)
-Copy(folder Text, type Text) Text slow
-	Repositories("artifacts").Copy("Examples/NativeAdd", "Adder") is "artifacts/NativeAdd"
-	local = target + "/" + Path(folder).FileName.text
-	for BinaryFile(folder).Contain(folder)
-		if value.EndsWith(".strict") or value.Replace("\\", "/").IndexOf("/native/") > 0
-			File(local + "/" + Relative(value.Replace("\\", "/"), folder)).Write(File(value).ReadBytes)
-	File(local + "/.origin").Write(List(Text) + folder)
-	logger.Log("Copied " + local + " from " + folder)
-	Provide(local, type)
 Fetch(url Text) Texts
 	token = Process.RunTool("gh", "auth token")
 	isAuthorized = token.HasSucceeded and token.Output.Trim is not ""

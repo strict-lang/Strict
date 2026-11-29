@@ -30,7 +30,7 @@ Build(path Text, root Text, withTests Boolean, files Texts, inference TypeInfere
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
 	missing = isParsed then Mentions(File(source).ReadLines).Missing(files) else List(Text)
 	if missing.Length > 0
-		return Unlinked.With(Locate(source, root, withTests, missing.First))
+		return Unlinked.With(Locate(source, root, withTests, missing.First, files))
 	if isParsed is false or IsResolved(source, inference, files) is false
 		return Unlinked
 	fused = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
@@ -69,7 +69,7 @@ Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 			if path is not source and path is not in paths and File(path).Exists
 				paths.Add(path)
 	paths
-Locate(path Text, root Text, withTests Boolean, type Text) List(TypeEntry)
+Locate(path Text, root Text, withTests Boolean, type Text, files Texts) List(TypeEntry)
 	normalized = Normalize(path)
 	hidden = Mentions(File(normalized).ReadLines).Hidden(path, type)
 	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
@@ -77,8 +77,9 @@ Locate(path Text, root Text, withTests Boolean, type Text) List(TypeEntry)
 		logger.Log(hidden is "" then "TypeNotFound: " + type + " used in " + path + " is in " + above + Project else hidden)
 		return List(TypeEntry)
 	if normalized.StartsWith("./") and normalized.IndexOf("/../") < 0
-		if Repositories(".").Download(type) is not ""
-			return Compile(path, root, withTests)
+		found = Repositories(".").Download(type)
+		if found is not ""
+			return Compile(path, root, withTests, files + SourceFiles(".").Folder(found))
 	logger.Log(ResolveCheck.Locate(path, LineOf(File(path).ReadLines, type), "TypeNotFound: " + type + Tips))
 	List(TypeEntry)
 Problems(files Texts) Texts slow
