@@ -13,6 +13,7 @@ constant Untested = ("Twice(number Number) Number", "\tTwice(2) is 4")
 constant OtherName = ScopedStatement(SyntaxParser(Tokenizer("count + other").Tokens).Parse, Counted, 0)
 constant RequiredTwice = KnownTypes(List(Text) + "Count", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(List(Text) + "Twice", List(Text) + "Count"), List(Scope) + Scope(("Twice", "Twice required"), ("times", "1")))
 constant Requiring = FileCheck(TypeInference(RequiredTwice, List(Scope) + KnownTypes.NoMembers), ("Count", "Text"))
+constant Bare = FileCheck(Requiring.inference, ("Count", "Twice"))
 constant HiddenCall = SyntaxParser(Tokenizer("Count.Missing").Tokens).Parse
 constant Flagged = Scope(List(Text) + "flag", List(Text) + "Boolean")
 constant FlagLoop = ScopedStatement(StatementParser(Tokenizer("for flag").Tokens).ParseStatement, Flagged, 0)
@@ -42,12 +43,16 @@ Unknown(scoped ScopedStatement, current Scope) Text
 	Counting.Unknown(TwiceCall, KnownTypes.NoMembers) is ""
 	Counting.Unknown(MissingCall, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"
 	Counting.Unknown(OtherName, KnownTypes.NoMembers) is "NameNotFound: other"
+	Bare.Unknown(ScopedStatement(Bare.Parse("Twice + 1"), Counted, 0), BareCalls.Owning) is BareCalls.Missing
 	Counting.Unknown(FlagLoop, KnownTypes.NoMembers).StartsWith("NotIterable: flag is a Boolean")
 	if scoped.statement.Kind is "Invalid"
 		return scoped.statement.text
 	names = UnknownNames(scoped.statement, known + scoped.scope.names + ValueNames(scoped.scope))
 	if names.Length > 0
 		return "NameNotFound: " + names.First
+	bare = BareCalls(inference).First(BareCalls.Names(scoped.statement), scoped.scope, current)
+	if bare is not ""
+		return bare
 	methods = UnknownMethods(scoped.statement, scoped.scope, current)
 	iterable = methods.Length > 0 then methods.First else NotIterable(scoped, current)
 	iterable is not "" then iterable else MutatingCheck(inference).Issue(scoped, current)
@@ -114,20 +119,9 @@ CallIssue(call SyntaxNode, scope Scope, current Scope) Text
 	isScalar = call.children.Length > 1 then ConstantCalls(inference).IsScalar(instance, call.text) else false
 	if IsMissing(instance, call.text) or isScalar
 		return "MethodNotFound: " + instance + "." + call.text + hint
-	fewest = Fewest(instance, call.text)
+	fewest = BareCalls(inference).Fewest(instance, call.text)
 	issue = "ArgumentMissing: " + instance + "." + call.text + " got " + (call.children.Length - 1) + " of " + fewest
 	fewest > call.children.Length - 1 then issue else ""
-Fewest(instance Text, name Text) Number
-	Requiring.Fewest("Count", "Twice") is 1
-	Counting.Fewest("Count", "Twice") is 0
-	FileCheck(TypeInference(RequiredThrice, NoScopes), "Count").Fewest("Count", "Twice") is 1
-	scope = inference.types.ParameterScope(instance)
-	mutable fewest = -1
-	for scope.names
-		if value is name + " required"
-			required = scope.types(index) to Number
-			fewest = fewest < 0 or required < fewest then required else fewest
-	fewest.Maximum(0)
 UnknownMembers(call SyntaxNode) Texts
 	Counting.UnknownMembers(SyntaxParser(Tokenizer("c + cs").Tokens).Parse).Length is 0
 	Counting.UnknownMembers(SyntaxParser(Tokenizer("c.Count(size = 2)").Tokens).Parse).Length is 0

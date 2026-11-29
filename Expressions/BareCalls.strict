@@ -1,0 +1,55 @@
+has inference TypeInference
+constant Requiring = BareCalls(FileCheck.Requiring.inference)
+constant Counted = FileCheck.Counted
+constant Owning = Counted.Owned("Count")
+constant Missing = "ArgumentMissing: Count.Twice got 0 of 1"
+Names(node SyntaxNode) Texts
+	BareCalls.Names(SyntaxParser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
+	BareCalls.Names(SyntaxParser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
+	if node.Kind is in ("Body", "Identifier")
+		return node.Kind is "Body" then List(Text) else Tokenizer(node.text).Tokens
+	mutable names = List(Mutable(Text))
+	for node.children
+		isNamed = node.Kind is "Call" and value.Kind is "Reassignment"
+		names = names + (isNamed then Names(value.children.Last) else Names(value))
+	names
+First(names Texts, scope Scope, current Scope) Text
+	Requiring.First(("count", "Twice"), Counted, Owning) is Missing
+	Requiring.First(List(Text) + "count", Counted, Owning) is ""
+	for names
+		if Issue(value, scope, current) is not ""
+			return Issue(value, scope, current)
+	""
+Issue(name Text, scope Scope, current Scope) Text
+	Requiring.Issue("Twice", Counted, Owning) is Missing
+	Requiring.Issue("count", Counted, Owning) is ""
+	Requiring.Issue("Twice", Counted, Counted) is ""
+	Requiring.Issue("Count", Counted, Owning) is "" and Requiring.Issue("Counts", Counted, Owning) is ""
+	isName = name(0).Upper is name(0) and IsType(name) is false and scope.TypeOf(name) is ""
+	instance = isName and current.owner is not "" then Instance(current.owner, name) else ""
+	fewest = instance is "" then 0 else Fewest(instance, name)
+	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
+IsType(name Text) Boolean
+	Requiring.IsType("Count") and Requiring.IsType("Counts") and Requiring.IsType("Twice") is false
+	single = name.EndsWith("s") then name.Substring(0, name.Length - 1) else name
+	inference.types.IsKnown(name) or inference.types.IsKnown(single)
+Instance(owner Text, name Text) Text
+	Requiring.Instance("Count", "Twice") is "Count"
+	Requiring.Instance("Count", "Missing") is ""
+	if inference.ConstantOf(owner, name) is not ""
+		return ""
+	if inference.types.MethodsOf(owner).TypeOf(name) is not ""
+		return owner
+	member = inference.types.Holder(owner, name, 3)
+	member is "" then "" else inference.types.BaseName(inference.types.MembersOf(owner).TypeOf(member))
+Fewest(instance Text, name Text) Number
+	Requiring.Fewest("Count", "Twice") is 1
+	BareCalls(FileCheck.Counting.inference).Fewest("Count", "Twice") is 0
+	BareCalls(TypeInference(FileCheck.RequiredThrice, FileCheck.NoScopes)).Fewest("Count", "Twice") is 1
+	scope = inference.types.ParameterScope(instance)
+	mutable fewest = -1
+	for scope.names
+		if value is name + " required"
+			required = scope.types(index) to Number
+			fewest = fewest < 0 or required < fewest then required else fewest
+	fewest.Maximum(0)

@@ -130,7 +130,7 @@ Compare(call SyntaxNode, instance Text, method Text, scope Scope, current Scope)
 	arguments = Arguments(call, scope, current)
 	at = Match(arguments, types, instance, method)
 	name = method is "from" then instance else instance + "." + method
-	fewest = method is "from" then 0 else FileCheck(inference, "").Fewest(Owner(instance, method), method)
+	fewest = method is "from" then 0 else BareCalls(inference).Fewest(Owner(instance, method), method)
 	if at < 0
 		return CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types)
 	"ArgumentTypeMismatch: " + name + " got a " + arguments(at) + " for a " + types(at.Minimum(types.Length - 1))
