@@ -18,7 +18,7 @@ Calibration(count Number) List(Texts) slow
 	Evaluation.Calibration(1)(0).First.StartsWith("It is a truth")
 	Texts(Download(Corpus + "calibration.txt", Novel), "It is a truth", "Compiler", count)
 Download(path Text, address Text) Text slow
-	Evaluation.Download("NeuralNetworks/Perplexity.strict", "").StartsWith("has model")
+	Evaluation.Download("NeuralNetworks/Models/Perplexity.strict", "").StartsWith("has model")
 	Evaluation.Download("NeuralNetworks/corpus/missing-download.txt", "") is Error
 	if File(path).Exists is false
 		partial = path + ".part"

@@ -153,7 +153,7 @@ Locate(files Texts, name Text) Text
 			return value
 	""
 Declare(path Text) Texts slow
-	Attending.Declare("NeuralNetworks/SituRotated.strict") is SituRotations
+	Attending.Declare("NeuralNetworks/Kernels/SituRotated.strict") is SituRotations
 	for File(path).ReadLines
 		if value.StartsWith("has ")
 			value.Split(" ")(1)
