@@ -77,12 +77,6 @@ Context Texts
 		store = "    llvm.store " + stored + ", " + Temp("pa" + index) + " : f64, !llvm.ptr"
 		lines = lines + loaded + (address + Slot) + store
 	lines + MlirMemory.Counted.Replace("%p", Temp("pc")).Replace("%z", Temp("ps"))
-Filler Text
-	Doubling.Filler is "strict_list_filled_numbers"
-	Byting.Filler is "strict_list_filled_numbers"
-	kind = MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, "forResult"))
-	isPlain = kind is "List(Number)" or MlirKernelChoice(function, position).IsCollected
-	isPlain then "strict_list_filled_numbers" else "strict_list_filled"
 Joined Texts
 	Doubling.Joined.Slice(Doubling.Joined.Length - 2, 2) is (Doubling.Released, "    cf.br ^loop2exit")
 	body = "    " + Temp("pf") + " = func.constant @" + Symbol + " : " + Shape
@@ -92,7 +86,7 @@ Joined Texts
 	label = "  ^loop" + position
 	returned = (label + "failed:", "    return " + Temp("pr") + " : f64", label + "filled:")
 	called = (List(Text) + body) + MlirKernelLaunch(function, position).EmitLaunch(operands) + (failed, branch)
-	filled = MlirFiltering(function, position).Fill(Filler) + Released
+	filled = MlirFiltering(function, position).Fill(MlirItems(function, position).Filler) + Released
 	called + returned + function.Load(Temp("pl"), "%v_forResult") + filled + ("    cf.br ^loop" + position + "exit")
 Released Text
 	Doubling.Released is "    func.call @strict_rc_unobject(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
@@ -169,4 +163,4 @@ Collect(at Number) Texts
 	unholed = MlirFiltering(function, position).Unhole(at) + emitted
 	stored = function.IsDeferred then MlirDeferred(function, position).EmitScope(unholed) else unholed
 	written = "    func.call @strict_rc_written(%t" + at + "p) : (!llvm.ptr) -> ()"
-	Filler is "strict_list_filled" then stored + written else stored
+	MlirItems(function, position).Filler is "strict_list_filled" then stored + written else stored

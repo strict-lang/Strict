@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Layered = MlirDeviceStatements.Summed
+constant Layered = MlirKernelSamples.DeviceSummed
 constant Summing = MlirSingle(MlirFunction(Layered.types, Layered.type, Layered.method, List(Number), 2, "for 4"), 2)
 constant Unpacked = MlirSingle(MlirFastLoop.Summing.function, 1)
 constant Singled = MlirPlacing.Singles

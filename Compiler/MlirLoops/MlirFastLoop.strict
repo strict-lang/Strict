@@ -168,7 +168,7 @@ Exited Texts
 	MlirFastLoop(MlirBytes.Flattening.function, 2).Exited(1) is MlirBytes.Flattening.Unbuffer("%t2r").First
 	loops = MlirLoops(function, function.method.LoopEndOf(position))
 	frame = MlirLoopFrame(loops.function, loops.position)
-	helper = MlirParallel(function, position).Filler
+	helper = MlirItems(function, position).Filler
 	filled = MlirMemory(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
 	restored = (function.Store(Temp("x"), "%v_index"), function.Store(Temp("y"), "%v_value"))
 	isFilled = MlirInstruction(function, position).IsCollecting and MlirKernelShape(function, position).Flattened is 0

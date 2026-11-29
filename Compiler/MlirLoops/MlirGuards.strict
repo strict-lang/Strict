@@ -1,12 +1,12 @@
 has function MlirFunction
 has at Number
 constant Offset = MlirLoopSamples.Offset
-constant NumbersLoop = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
-constant ShiftOffset = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"), InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)))
-constant ShiftRead = (InstructionEntry(InstructionType.IndexCall, "numbers", (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"), InstructionEntry.Binary(InstructionType.Add, (4, 5, 6)))
-constant ShiftWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
-constant Shifting = NumbersLoop + ShiftOffset + ShiftRead + ShiftWritten
-constant Shifted = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Shifted", (MlirSteps.Items, Offset), "Strict/List(Number)", Shifting), Float = "f32", Guarded = 2)
+constant NumbersLoop = MlirLoopSamples.ShiftNumbers
+constant ShiftOffset = MlirLoopSamples.ShiftOffset
+constant ShiftRead = MlirLoopSamples.ShiftRead
+constant ShiftWritten = MlirLoopSamples.ShiftWritten
+constant Shifting = MlirLoopSamples.Shifting
+constant Shifted = MlirLoopSamples.Shifted
 constant Shifts = MlirGuards(Shifted, 2)
 constant ShiftOrigins = MlirOrigins(Shifted, 2)
 constant LengthCall = InstructionEntry.Invoke(3, ("Strict/Number", "Length", "Strict/Number"), List(Number), 2)

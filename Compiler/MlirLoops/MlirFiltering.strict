@@ -14,7 +14,7 @@ Unhole(at Number) Texts
 	Filtering.Unhole(7).Length is 7 and Filtering.Unhole(7).Last.StartsWith("    llvm.store %t7hc, %r1")
 	Keeping.Unhole(7).Length is 0
 	isFiltering = MlirKernelChoice(function, position).IsFiltering
-	if isFiltering is false or MlirParallel(function, position).Filler is not "strict_list_filled_numbers"
+	if isFiltering is false or MlirItems(function, position).Filler is not "strict_list_filled_numbers"
 		return List(Text)
 	register = "%r" + function.method.instructions(at).payload(0)
 	named = "    %t" + at

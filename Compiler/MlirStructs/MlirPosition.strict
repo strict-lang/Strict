@@ -1,7 +1,7 @@
 has exact MlirExact
 constant Single = MlirPosition(MlirExact(MlirKernelSamples.DeviceSingled, 2))
 constant Double = MlirPosition(MlirExact(MlirSteps.Twicing, 2))
-constant Shifted = MlirPosition(MlirExact(MlirGuards.Shifted, 6))
+constant Shifted = MlirPosition(MlirExact(MlirLoopSamples.Shifted, 6))
 constant Loaded = Single.exact.function.Load("%kf", "%r1")
 Position(slot Text, target Text) Texts
 	Double.Position("%r1", "%k").Last is "    %k = arith.fptosi %kf : f64 to i64"

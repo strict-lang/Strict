@@ -10,7 +10,7 @@ constant Tinted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "re
 constant Painted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue", "alpha"), (0, 1, 2), -1)
 constant ResultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
 constant ColorsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "colors"), InstructionEntry.LoopBegin(0, -1))
-constant Collects = ResultCreated + ColorsLooped + MlirPlacing.ValuesWritten + MlirPlacing.ResultReturned
+constant Collects = ResultCreated + ColorsLooped + MlirLoopSamples.ValuesWritten + MlirLoopSamples.ResultReturned
 constant Collecting = MlirFunction((MlirLayout.Byting, Rgb), Rgb, MethodEntry("Collected", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/List(Rgb)", Collects))
 constant Sample = MlirLanes(Lanes, 3)
 constant RedLane = ("    %t3a0 = llvm.load %r0 : !llvm.ptr -> f64", "    %t3s0 = arith.constant 0 : i64", "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64")

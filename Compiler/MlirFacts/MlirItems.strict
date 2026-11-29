@@ -31,3 +31,9 @@ Width Text
 	packed = MlirLayout(function).Pack(position)
 	formats = (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
 	MlirKernelChoice(function, position).IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
+Filler Text
+	MlirItems(MlirSteps.Doubling, 2).Filler is "strict_list_filled_numbers"
+	MlirItems(MlirParallel.Byting.function, 2).Filler is "strict_list_filled_numbers"
+	kind = MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, "forResult"))
+	isPlain = kind is "List(Number)" or MlirKernelChoice(function, position).IsCollected
+	isPlain then "strict_list_filled_numbers" else "strict_list_filled"

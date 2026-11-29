@@ -6,3 +6,11 @@ constant Looped = NumbersLoop + ElementRead + ValueAdded + AddedWritten
 constant Body = List(InstructionEntry) + MlirSteps.Emptied + Looped
 constant Doubler = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Doubled", List(MemberEntry) + MlirSteps.Items, "Strict/List(Number)", Body))
 constant Offset = MemberEntry("offset", "Strict/Number", List(InstructionEntry), false)
+constant ShiftNumbers = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
+constant ShiftOffset = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"), InstructionEntry.Binary(InstructionType.Add, (1, 2, 3)))
+constant ShiftRead = (InstructionEntry(InstructionType.IndexCall, "numbers", (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"), InstructionEntry.Binary(InstructionType.Add, (4, 5, 6)))
+constant ShiftWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
+constant Shifting = ShiftNumbers + ShiftOffset + ShiftRead + ShiftWritten
+constant Shifted = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Shifted", (MlirSteps.Items, Offset), "Strict/List(Number)", Shifting), Float = "f32", Guarded = 2)
+constant ValuesWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
+constant ResultReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult"), InstructionEntry.Return(0))
