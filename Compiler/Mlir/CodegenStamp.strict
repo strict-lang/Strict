@@ -1,17 +1,36 @@
 has root Text
 constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirFacts", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax")
+constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Validators")
+constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
 constant Range = 1000000007
 constant Output = CodegenStamp("Compiler/output")
 constant Waiting = CodegenStamp("Compiler/output/Waiting")
 constant Promoting = CodegenStamp("Compiler/output/Promoting")
+Built Text slow
+	Output.Built is Output.Built
+	Output.Built is not Output.Hashed
+	Sum(Inputs, HashCode(Current(Process.Current.executable)).number % Range)
+Inputs Texts slow
+	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Inputs
+	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
+	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
+	mutable files = Directory.Files(root, "*.strict") + Directory.Files(root + "/Compiler", "*.mlir")
+	for CoreFolders + ExtraFolders
+		native = root + "/" + value + "/native"
+		files = files + Directory.Files(root + "/" + value, "*.strict") + Directory.Files(native, "*.c")
+		files = files + Directory.Files(native, "*.h")
+	files
+Sum(files Texts, start Number) Text slow
+	Output.Sum(List(Text), 5) is "5"
+	mutable sum = start
+	for files
+		sum = (sum + HashCode(value + "|" + File(value).ReadText).number % Range) % Range
+	sum to Text
 Hashed Text slow
 	Output.Hashed is Output.Hashed
 	Output.Hashed is not Waiting.Hashed
-	mutable sum = 0
-	for Sources
-		sum = (sum + HashCode(value + "|" + File(value).ReadText).number % Range) % Range
-	sum to Text
+	Sum(Sources, 0)
 Sources Texts slow
 	"./Compiler/MlirEquality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/MlirFacts/MlirTraits.strict" is in CodegenStamp(".").Sources
@@ -40,24 +59,26 @@ Pending(path Text) slow
 	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is "old"
 	Waiting.Pending("Strict.strict") is not Error
 	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
+	File("Compiler/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		File(root + "/obj/Strict.codegen.pending").Write(Hashed)
+		File(root + "/obj/Strict.sources.pending").Write(Built)
 Promote(executable Text) slow
 	Directory.Create("Compiler/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
 	File("Compiler/output/Promoting/obj/Strict.codegen.pending").Exists is false
-	pending = File(root + "/obj/Strict.codegen.pending")
-	if pending.Exists
-		File(root + "/obj/Strict.codegen").Write(pending.ReadText + "\n" + File(executable).Modified)
-		pending.Delete
+	BinarySources.Recall("Compiler/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
+	for ("/obj/Strict.codegen", "/obj/Strict.sources")
+		pending = File(root + value + ".pending")
+		if pending.Exists
+			File(root + value).Write(pending.ReadText + "\n" + File(executable).Modified)
+			pending.Delete
 Current(executable Text) Text slow
 	Output.Pending("Strict.strict") is not Error
 	Output.Promote(Process.Current.executable) is not Error
 	Output.Current(Process.Current.executable) is "codegen " + Output.Hashed
 	Output.Current("Compiler/output/missing.exe").StartsWith("Compiler/output/missing.exe|")
-	stamp = File(root + "/obj/Strict.codegen")
-	lines = stamp.Exists then stamp.ReadLines else List(Text)
-	built = File(executable).Modified
-	(lines.Length is 2 then lines(1) is built to Text else false) then "codegen " + lines(0) else executable + "|" + built
+	recorded = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
+	recorded is "" then executable + "|" + File(executable).Modified else "codegen " + recorded

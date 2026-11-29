@@ -4,9 +4,6 @@ constant Current = Error("Current")
 constant CheckedFile = "/obj/Strict.checked"
 constant BuildLock = "/obj/Strict.selfbuild.lock"
 constant HoldFile = "/obj/Strict.hold"
-constant CompilerPackages = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirFacts", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
-constant CorePackages = CompilerPackages + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax", "Runtime", "Runtime/Core", "Validators")
-constant ExtraPackages = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
 constant DaemonCommands = ("coordinator", "serve", "linked", "status", "stop")
 constant InfoCommands = ("help", "--help", "version", "--version")
 constant BuildOptions = ("", "windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full", "strict")
@@ -112,7 +109,7 @@ IsCoreTarget(target Text) Boolean
 	SelfBuild(".", "strict.exe").IsCoreTarget("Examples/Sum.strict") is false
 	if target is "" or target.EndsWith(".strict") and target.IndexOf("/") < 0
 		return true
-	for CorePackages + ExtraPackages
+	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
 		if target is value or target.StartsWith(value + "/")
 			return true
 	false
@@ -121,7 +118,7 @@ NewestSource Number
 	mutable newest = File(root + "/" + Command.Entry).Modified
 	newest = MaxModify(Directory.Files(root, "*.strict"), newest)
 	newest = MaxModify(Directory.Files(root + "/Compiler", "*.mlir"), newest)
-	for CorePackages + ExtraPackages
+	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
 		newest = MaxModify(Directory.Files(root + "/" + value, "*.strict"), newest)
 	newest
 MaxModify(paths Texts, current Number) Number

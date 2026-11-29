@@ -103,7 +103,7 @@ Value(path Text) Text
 	if path.EndsWith("/")
 		return Text.Combine(BuildOutput.Packages(path), "\t")
 	if path.EndsWith("/*") is false
-		return "" + File(path).Modified
+		return "" + BinarySources.Track(path)
 	folder = path.Substring(0, path.Length - 2)
 	mutable files = List(Text)
 	for ("*.strict", "*.c", "*.h", "*.m", "*.flags", "*.ico")

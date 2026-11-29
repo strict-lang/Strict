@@ -4,7 +4,8 @@ constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(Meth
 constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
 constant TimeWrap = 8589934592
 constant LengthWrap = 1048576
-constant CompilerStamp = BinarySources(List(Text) + Process.Current.executable).Stamped.stamps.First
+constant SourcesFixture = "Compiler/output/Compiled/obj/Strict.sources"
+constant CompilerStamp = Identify(Process.Current.executable)
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
@@ -61,6 +62,26 @@ Header Numbers
 	Mixed.Header.Last is 3
 	BinarySources(List(Text)).Header is (1, 0, 8, CompilerStamp)
 	BinaryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps
+Identify(executable Text) Number
+	BinarySources.Identify("Compiler/output/Missing/strict.exe") is 0
+	Directory.Create("Compiler/output/Compiled/obj") is not Error
+	File("Compiler/output/Compiled/strict.exe").Write("built") is not Error
+	File(SourcesFixture).Write("42\n" + File("Compiler/output/Compiled/strict.exe").Modified) is not Error
+	BinarySources.Identify("Compiler/output/Compiled/strict.exe") is 42
+	File(SourcesFixture).Write("42\n1") is not Error
+	BinarySources.Identify("Compiler/output/Compiled/strict.exe") is not 42
+	folder = Path(executable).PathOnly.text
+	recorded = Recall((folder is "" then "." else folder) + "/obj/Strict.sources", executable)
+	recorded is "" then BinarySources(List(Text) + executable).Stamped.stamps.First else recorded to Number
+Track(path Text) Number
+	BinarySources.Track(Process.Current.executable) is BinarySources.Identify(Process.Current.executable)
+	BinarySources.Track("./Any.strict") is File("./Any.strict").Modified
+	Path(path).FileName.RemoveExtension.text is "strict" then Identify(path) else File(path).Modified
+Recall(stampFile Text, executable Text) Text
+	BinarySources.Recall("Compiler/output/Missing/obj/Strict.sources", "strict.exe") is ""
+	stamp = File(stampFile)
+	lines = stamp.Exists then stamp.ReadLines else List(Text)
+	(lines.Length is 2 then lines(1) is File(executable).Modified to Text else false) then lines(0) else ""
 Matches(stream Numbers, start Number) Boolean
 	Mixed.Matches((0, 1, 2, 3), 1)
 	Mixed.Matches((0, 1, 2, 4), 1) is false

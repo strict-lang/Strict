@@ -39,6 +39,14 @@ Replace(executable Text, target Text) Text
 	Swapped.Save((".exe", ".old.exe", ".new.exe"), ("a", "b", "built")) is not Error
 	Intermediates.Replace("Compiler/output/Swapped.exe", "Compiler/output/Swapped.new.exe") is ""
 	Swapped.Read(".exe") is "built"
+	Directory.Create("Compiler/output/Promoted") is not Error
+	Directory.Create("Compiler/output/Promoted/obj") is not Error
+	File("Compiler/output/Promoted/strict.new.exe").Write("new") is not Error
+	File("Compiler/output/Promoted/obj/Strict.sources.pending").Write("7") is not Error
+	Intermediates.Replace("Compiler/output/Promoted/strict.exe", "Compiler/output/Promoted/strict.new.exe").Length > 0
+	BinarySources.Recall("Compiler/output/Promoted/obj/Strict.sources", "Compiler/output/Promoted/strict.new.exe") is "7"
+	if Path(executable).FileName.RemoveExtension.text is "strict"
+		CodegenStamp(Path(executable).PathOnly.text).Promote(target)
 	refused = Refuse(executable, target)
 	if refused is not ""
 		return refused
@@ -48,8 +56,6 @@ Replace(executable Text, target Text) Text
 	if File(target).Exists
 		File(old).Rename(executable)
 	File(old).Delete
-	if File(target).Exists is false and Path(executable).FileName.RemoveExtension.text is "strict"
-		CodegenStamp(Path(executable).PathOnly.text).Promote(executable)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text) Text
 	Intermediates.Refuse("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
