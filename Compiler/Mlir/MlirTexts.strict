@@ -38,7 +38,7 @@ Temp(suffix Text) Text
 	MlirTexts(Listing, 1).Elements(0, "List(Boolean)", "%r1").Length is 2
 	MlirTexts(Joined, 1).Describe("", "d", "List(Text, Number)").Length is 4
 	MlirTexts(Joined, 1).Describe("", "d", "List(Text, Number)")(3).IndexOf("%t1dx = func.call @strict_pair_text(") > 0
-	MlirStatements(function, position).Temp(suffix)
+	MlirTemps(position).Temp(suffix)
 Convert(entry InstructionEntry) Texts
 	MlirTexts(Joined, 7).Convert(Joined.method.instructions(7)).Length is 4
 	instance = MlirInstruction(function, position).Instance(entry)

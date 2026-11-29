@@ -81,7 +81,7 @@ Predicate(kind Number) Text
 	Single.Predicate(InstructionType.LessThan) is "slt"
 	Single.Predicate(InstructionType.NotEqual) is "ne"
 	Single.Predicate(InstructionType.Equal) is "eq"
-	predicate = MlirStatements.Copy.Predicate(kind)
+	predicate = MlirPredicate.Predicate(kind)
 	predicate is "oeq" then "eq" else (predicate is "une" then "ne" else "s" + predicate.Substring(1, 2))
 Rational(kind Number) Texts
 	Single.Rational(InstructionType.Multiply).First is "    %x2n = arith.muli %x2a_e, %x2b_e : i64"

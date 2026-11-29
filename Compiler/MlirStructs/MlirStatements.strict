@@ -3,7 +3,6 @@ has position Number
 constant CopyInstructions = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), InstructionEntry.Return(0))
 constant Copy = MlirStatements(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", CopyInstructions)), 0)
 constant Summing = MlirStatements(MlirFastLoop.Summing.function, 5)
-constant Reassociated = " fastmath<reassoc,contract>"
 constant AnyError = " = func.call @strict_any_error() : () -> f64"
 constant ListKinds = (InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.CopyList, InstructionType.InvokeRemove)
 constant Exact = "    %t0c = arith.select %x0v, %x0i, %t0f : i1"
@@ -113,32 +112,26 @@ Operate(kind Number, left Text, right Text) Text
 	MlirStatements(MlirFastLoop.Doubling.function, 6).Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
 	Copy.Operate(InstructionType.Power, "%a", "%b").IndexOf("@strict_power(%a, %b)") > 0
 	MlirStatements(MlirFastLoop.Doubling.function, 6).Operate(InstructionType.Power, "%a", "%b").IndexOf("intr.pow(") > 0
+	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
 	result = "    " + Temp("c") + " = "
 	if kind is in (InstructionType.Power, InstructionType.Modulo)
 		return result + Call(kind) + "(" + left + ", " + right + ") : (f64, f64) -> f64"
 	isSum = MlirFastLoop(function, function.FastLoop).IsAccumulated(position)
-	flags = isSum then Reassociated else (MlirRangeLoop(function, position).IsRanged then MlirRangeLoop.Flags else "")
+	ranged = MlirRangeLoop(function, position).IsRanged then MlirRangeLoop.Flags else ""
+	flags = isSum then MlirPredicate.Reassociated else ranged
 	result + "arith." + MlirTyped.Double.Operation(kind) + " " + left + ", " + right + flags + " : f64"
 Call(kind Number) Text
 	Copy.Call(InstructionType.Modulo) is "func.call @strict_remainder"
 	if kind is InstructionType.Modulo
 		return "func.call @strict_remainder"
 	function.FastLoop >= 0 then "llvm.intr.pow" else "func.call @strict_power"
-Predicate(kind Number) Text
-	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
-	Copy.Predicate(InstructionType.NotEqual) is "une"
-	Copy.Predicate(InstructionType.Equal) is "oeq"
-	Copy.Predicate(InstructionType.LessThan) is "olt"
-	Copy.Predicate(InstructionType.GreaterThan) is "ogt"
-	if kind is InstructionType.Equal
-		return "oeq"
-	kind is InstructionType.NotEqual then "une" else kind is InstructionType.LessThan then "olt" else "ogt"
 Compare(entry InstructionEntry, operands Text) Texts
 	Copy.Compare(InstructionEntry.Binary(InstructionType.Equal, (0, 1)), "%a, %b").Length is 2
 	Exact is in Singled.Compare(InstructionEntry.Binary(InstructionType.LessThan, (0, 1)), "%a, %b")
 	exact = MlirRational(MlirExact(function, position)).Compare(entry, Temp("f"), Temp("") + "c")
 	compared = Temp("") + (exact.Length is 0 then "c" else "f")
-	compare = "    " + compared + " = arith.cmpf " + Predicate(entry.kind) + ", " + operands + " : " + function.Float
+	predicate = MlirPredicate.Predicate(entry.kind)
+	compare = "    " + compared + " = arith.cmpf " + predicate + ", " + operands + " : " + function.Float
 	prefix = exact.Length is 3 then List(Text) else List(Text) + compare
 	flagged = prefix + exact + ("    llvm.store " + Temp("") + "c, %flag : i1, !llvm.ptr")
 	entry.payload(0) is not 3 then flagged else flagged + MlirExact(function, position).EmitNumber(Temp("c"), entry)

@@ -16,7 +16,7 @@ constant Bytes = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 constant Lanes = MlirWholeStatements(MlirWholeFunction.Painted, 0, "ii", "iidiii", "i")
 constant Reading = InstructionEntry(InstructionType.IndexCall, "colors", (1, 0, -1))
 constant Narrowing = MlirWholeStatements(MlirWholeNarrow.Summing, 6, "iiiiii", "ii", "iiiiiii")
-constant Reassociating = "    %t0c = arith.addf %t0a, %t0b" + MlirStatements.Reassociated + " : f64"
+constant Reassociating = "    %t0c = arith.addf %t0a, %t0b" + MlirPredicate.Reassociated + " : f64"
 constant Remainder = "    %t0c = func.call @strict_remainder(%t0a, %t0b) : (f64, f64) -> f64"
 Emitted Texts
 	Row.At(13).Emitted.Last is "    llvm.store %t13c, %r11 : i64, !llvm.ptr"
@@ -75,12 +75,12 @@ Operation(kind Number, isWhole Boolean, divisor Text) Text
 	divided = kind is InstructionType.Divide then "floordivsi" else generic.Substring(0, 3) + "i"
 	whole = kind is InstructionType.Modulo then "remsi" else divided
 	isSum = isWhole is false and kind is in (InstructionType.Add, InstructionType.Subtract)
-	typed = (isSum then MlirStatements.Reassociated else "") + " : " + (isWhole then "i64" else "f64")
+	typed = (isSum then MlirPredicate.Reassociated else "") + " : " + (isWhole then "i64" else "f64")
 	"    " + Temp("c") + " = arith." + (isWhole then whole else generic) + " " + operands + typed
 Compare(entry InstructionEntry) Texts
 	Row.At(6).Compare(Less)(2) is "    %t6c = arith.cmpi slt, %t6a, %t6b : i64"
 	type = MlirWholeTypes(function).Operands(entry, position, registers, naturals)
-	predicate = MlirStatements.Copy.Predicate(entry.kind)
+	predicate = MlirPredicate.Predicate(entry.kind)
 	whole = MlirRational.Single.Predicate(entry.kind)
 	operands = (type is "i" then "i " + whole else "f " + predicate) + ", " + Temp("a") + ", " + Temp("b")
 	compare = "    " + Temp("c") + " = arith.cmp" + operands + " : " + MlirWholeValues(position).MapType(type)
