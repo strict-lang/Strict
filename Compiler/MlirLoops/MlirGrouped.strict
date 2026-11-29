@@ -38,7 +38,7 @@ Indexed Texts
 	(size, "    %group = arith.fptosi %groupd : " + function.Float + " to i64") + Lanes + memo + looped
 Launched Texts
 	Norming.Launched.First is "    %t2ggd = llvm.load %v_size : !llvm.ptr -> f64"
-	MlirGrouped(MlirBatched.Paired.function, 2).Launched is ("    %t2gg = arith.constant -4 : i64")
+	MlirGrouped(MlirLoopSamples.Paired, 2).Launched is ("    %t2gg = arith.constant -4 : i64")
 	Norming.Launched.Last is "    %t2gg = arith.fptosi %t2ggd : f64 to i64"
 	Doubling.Launched is ("    %t2gg = arith.constant 0 : i64")
 	name = "%t" + position + "gg"

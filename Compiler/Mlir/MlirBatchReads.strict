@@ -1,7 +1,7 @@
 constant Storing = "    func.call @strict_device_cached_stored(%result, %batchFirst, %batchActive, %batchOutput, %results)"
 has function MlirFunction
 has position Number
-constant Reading = MlirBatchReads(MlirBatched.Single.function, 2)
+constant Reading = MlirBatchReads(MlirLoopSamples.SinglePaired, 2)
 constant Steps = Reading.function.method.instructions
 Slots Texts
 	Reading.Slots.Length is 10 and Reading.Slots.Last.EndsWith("%cached7Private : !llvm.ptr<5> to !llvm.ptr")
@@ -46,8 +46,8 @@ LoadedRead(at Number) Texts
 	arguments = temp + "Count, %indices" + at + ", %cached" + at + ", %batchActive)"
 	(data, bits, count, call + arguments + " : (!llvm.ptr, !llvm.ptr, i64, i64, !llvm.ptr, !llvm.ptr, i64) -> ()")
 Compute(at Number) Texts
-	MlirBatchReads(MlirBatched.Single.function, 2).Compute(6).Length is 0
-	MlirBatchReads(MlirBatched.Single.function, 2).Compute(8).Length > 0
+	MlirBatchReads(MlirLoopSamples.SinglePaired, 2).Compute(6).Length is 0
+	MlirBatchReads(MlirLoopSamples.SinglePaired, 2).Compute(8).Length > 0
 	entry = function.method.instructions(at)
 	if function.Float is "f64"
 		return MlirDeviceStatements(function, at).Emitted

@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Signed = MlirBatchSign(MlirFunction(MlirBatched.Paired.function, Float = "f32"), 2)
+constant Signed = MlirBatchSign(MlirFunction(MlirLoopSamples.Paired, Float = "f32"), 2)
 constant Lengthed = InstructionEntry.Invoke(9, ("Strict/List(Number)", "Length", "Strict/Number"), List(Number), -1)
 constant Going = InstructionEntry.Invoke(9, ("Strict/A", "Go", "Strict/Number"), List(Number), -1)
 IsNonnegative(at Number, register Number) Boolean

@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Checked = MlirBatchCheck(MlirFunction(MlirBatched.Paired.function, Float = "f32"), 2)
+constant Checked = MlirBatchCheck(MlirFunction(MlirLoopSamples.Paired, Float = "f32"), 2)
 constant Going = InstructionEntry.Invoke(9, ("Strict/A", "Go", "Strict/Number"), List(Number), -1)
 IsUsed Boolean
 	Checked.IsUsed and MlirBatchCheck(Checked.function, 1).IsUsed is false

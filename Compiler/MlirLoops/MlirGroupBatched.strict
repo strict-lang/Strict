@@ -15,7 +15,7 @@ constant ChunkHeader = ("    %quadOffset = arith.shli %lane, %quadShift : i64", 
 constant LoopBack = ("    %quadNext = arith.addi %batchFirst, %quadStep : i64", "    %quadMore = arith.cmpi slt, %quadNext, %groupEnd : i64", "    cf.cond_br %quadMore, ^quadChunk(%quadNext : i64), ^exit")
 IsUsed Boolean
 	Sample.IsUsed
-	MlirGroupBatched(MlirBatched.Single.function, 2).IsUsed is false
+	MlirGroupBatched(MlirLoopSamples.SinglePaired, 2).IsUsed is false
 	if function.Group < 0 or function.Guarded is not position or function.Float is not "f32"
 		return false
 	check = MlirBatchCheck(function, position)

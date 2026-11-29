@@ -3,7 +3,7 @@ has at Number
 constant ChainedIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "index"), InstructionEntry(InstructionType.IndexCall, "input", (1, 0, -1)))
 constant ChainedOffset = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "offset"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"))
 constant ChainedInstructions = ChainedIndex + ChainedOffset + (InstructionEntry(InstructionType.IndexCall, "input", (3, 2, -1)), InstructionEntry.Return(3))
-constant Chained = MlirFeeding(MlirFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, MethodEntry("Chained", List(MemberEntry) + MlirBatched.Input, "Strict/Number", ChainedInstructions)), 0)
+constant Chained = MlirFeeding(MlirFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, MethodEntry("Chained", List(MemberEntry) + MlirLoopSamples.Input, "Strict/Number", ChainedInstructions)), 0)
 constant Summing = MlirFeeding(MlirKernelSamples.DeviceSummed, 6)
 constant Singled = MlirFeeding(MlirFunction(MlirKernelSamples.DeviceSummed, Float = "f32"), 6)
 constant PassedWeight = (InstructionEntry(InstructionType.IndexCall, "weights", (2, 1, -1)), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2))
