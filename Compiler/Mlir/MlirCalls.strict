@@ -1,9 +1,9 @@
 has function MlirFunction
 has position Number
-constant NewShape = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
-constant Area = InstructionEntry.Invoke(2, ("Strict/Shape", "Area", "Strict/Number"), List(Number), 1)
-constant AreaShape = TypeEntry("Strict/Shape", MlirFunction.Shape.members, List(MethodEntry) + MethodEntry("Area", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 2), InstructionEntry.Return(0))))
-constant Shapes = MlirFunction(List(TypeEntry) + AreaShape, AreaShape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), NewShape, Area, InstructionEntry.PrintValue("Hi ", 0, false))))
+constant NewShape = MlirKernelSamples.NewShape
+constant Area = MlirKernelSamples.Area
+constant AreaShape = MlirKernelSamples.AreaShape
+constant Shapes = MlirKernelSamples.Shapes
 constant FromText = MethodEntry("from", MemberEntry("text", "Strict/Text", List(InstructionEntry), false), "Strict/Hash", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Return(0)))
 constant Hash = TypeEntry("Strict/Hash", MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + FromText)
 constant Defaulted = MethodEntry("from", MemberEntry("text", "Strict/Text", InstructionEntry.Set(List(Text), InstructionEntry.NumberValue(2)), false), "Strict/Hash", FromText.instructions)

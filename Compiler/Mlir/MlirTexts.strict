@@ -14,7 +14,7 @@ constant Printing = (InstructionEntry.PrintValue("x: ", 2, true), MlirKinds.Pass
 constant NumberConverting = (InstructionEntry.Invoke(3, ("Strict/Number", "to", "Strict/Text"), List(Number), 1))
 constant Joined = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", TextAdding + Printing + NumberConverting))
 constant ToNumbers = InstructionEntry.Invoke(1, ("Strict/List(Text)", "to", "Strict/List(Number)"), List(Number), 0)
-constant Listing = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirLists.Words, "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "words"), ToNumbers)))
+constant Listing = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirKernelSamples.Words, "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "words"), ToNumbers)))
 constant NumberTextLoad = ("    %t7v = llvm.load %r1 : !llvm.ptr -> f64", "    %t7vxc = func.constant @strict_number_text : (f64) -> f64")
 constant NumberTextStore = ("    %t7vx = func.call @strict_converted(%t7v, %t7vxc) : (f64, (f64) -> f64) -> f64", "    llvm.store %t7vx, %r3 : f64, !llvm.ptr")
 constant NumberText = NumberTextLoad + NumberTextStore

@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
-constant Built = MlirHanded(MlirCalls.Shapes, 1)
-constant Area = MlirHanded(MlirCalls.Shapes, 2)
+constant Built = MlirHanded(MlirKernelSamples.Shapes, 1)
+constant Area = MlirHanded(MlirKernelSamples.Shapes, 2)
 constant Stored = " : f64, !llvm.ptr"
 Reader Number
 	Built.Reader is 2

@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
 constant Numeric = ("Number", "Boolean", "Character", "Byte")
-constant Plain = MlirKindTests(MlirStatements.Copy.function, 4)
+constant Plain = MlirKindTests(MlirKernelSamples.Copying, 4)
 constant TextTest = InstructionEntry(InstructionType.OfType, ("Text", "Number", "Text"), (2, 0, 1))
 constant Numbered = InstructionEntry(TextTest, texts = ("Number", "Number", "Text"))
 constant Listed = InstructionEntry(TextTest, texts = ("Text", "List", "Text"))

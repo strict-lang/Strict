@@ -1,7 +1,6 @@
 has function MlirFunction
 has position Number
-constant CopyInstructions = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), InstructionEntry.Return(0))
-constant Copy = MlirStatements(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", CopyInstructions)), 0)
+constant Copy = MlirStatements(MlirKernelSamples.Copying, 0)
 constant Summing = MlirStatements(MlirFastLoop.Summing.function, 5)
 constant AnyError = " = func.call @strict_any_error() : () -> f64"
 constant ListKinds = (InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.CopyList, InstructionType.InvokeRemove)
