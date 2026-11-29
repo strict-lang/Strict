@@ -72,7 +72,8 @@ Production(body SyntaxNode, block CodeBlock) SyntaxNode
 	Plain.Generate(BodyParser("Run Number", "\tx + 2").Block(1, 1), NoScope, "Number").instructions.Last.payload is (2)
 	Plain.Generate(BodyParser("Run", "\tlet a = 1").Block(1, 1), NoScope, "None").instructions.Last.payload is (0)
 	Plain.Production(BodyParser("Run", "\tconstant a = 2", "\ta").Block(1, 1), CodeBlock.Empty).Lines("") is ("2")
-	inlined = ConstantFolding(values.target.TypeName, values.inference).Inline(TestLines(values).Without(body, block))
+	joined = ListJoins(values).Join(TestLines(values).Without(body, block))
+	inlined = ConstantFolding(values.target.TypeName, values.inference).Inline(joined)
 	rounded = StepRounding(values).Round(inlined, block)
 	IndexCodegen(values).Unnest(values.isOptimizing then LoopHoisting(values).Hoist(rounded, block) else rounded)
 Body(body SyntaxNode, block CodeBlock) CodeBlock

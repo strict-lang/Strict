@@ -30,7 +30,7 @@ Fold(node SyntaxNode, block CodeBlock) SyntaxNode
 	Plain.Fold(SyntaxParser(Tokenizer("outer.B.Greet").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Type"
 	folding = ConstantFolding(values.target.TypeName, values.inference, values.isOptimizing)
 	typed = block.scope.TypeOf("outer") is "" then folding.Outer(node) else node
-	ConversionCodegen(values).Retype(folding.Fold(typed), block)
+	ConversionCodegen(values).Retype(ListJoins(values).Merge(folding.Fold(typed), block), block)
 Handle(node SyntaxNode, block CodeBlock) CodeBlock
 	Plain.Handle(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.CanFail(SyntaxNode("Call", "Error", ValueCodegen.Hi), CodeBlock.Empty) is false
