@@ -22,7 +22,7 @@ IsLinear Boolean
 		return false
 	if function.method.instructions(position).payload(1) is 1
 		return false
-	for MlirBatchCheck(function, position).Reads
+	for MlirKernelShape(function, position).Reads
 		if Slope(value, function.method.instructions(value).payload(1)) is not 1
 			return false
 	true

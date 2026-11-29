@@ -6,7 +6,7 @@ IsUsed Boolean
 	Checked.IsUsed and MlirBatchCheck(Checked.function, 1).IsUsed is false
 	if IsPlain is false
 		return false
-	if Reads.Length is 0
+	if MlirKernelShape(function, position).Reads.Length is 0
 		return false
 	linear = MlirBatchLinear(MlirFunction(function, Float = "f32"), position).IsLinear
 	IsSafe and linear
@@ -23,11 +23,6 @@ IsFloat Boolean
 	MlirBatchCheck(MlirPlacing.Singles, 2).IsFloat
 	MlirBatchCheck(MlirPlacing.Eights, 2).IsFloat is false
 	MlirLayout(function).Pack(position) is in (0, MlirNumberFormats.BFloat16Format, Number.SingleBits)
-Reads Numbers
-	Checked.Reads is (4, 7)
-	for Range(position + 1, function.method.LoopEndOf(position))
-		if function.method.instructions(value).kind is InstructionType.IndexCall
-			value
 IsSafe Boolean
 	Checked.IsSafe
 	for Range(position + 1, function.method.LoopEndOf(position))
@@ -40,7 +35,8 @@ IsAllowed(at Number, entry InstructionEntry) Boolean
 	if entry.kind is InstructionType.IndexCall
 		return IsRead(at, entry)
 	if entry.kind is InstructionType.Invoke
-		return at is function.Group or at > Reads.Last or entry.texts(1) is in ("Floor", "Length")
+		last = MlirKernelShape(function, position).Reads.Last
+		return at is function.Group or at > last or entry.texts(1) is in ("Floor", "Length")
 	moved = entry.kind is in MlirGpuCheck.Moves
 	calculated = entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.ArithmeticSeparator
 	moved or calculated or entry.kind is in (InstructionType.CheckError, InstructionType.InvokeWriteToList)

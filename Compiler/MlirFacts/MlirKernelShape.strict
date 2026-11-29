@@ -125,3 +125,8 @@ IsUseful Boolean
 	collection = MlirInstruction(function, position).Collection
 	isRead = Sources.Length > 0 or collection is not ""
 	MlirInstruction(function, position).IsCollecting then collected is 1 else collected is 0 and isRead
+Reads Numbers
+	MlirKernelShape(MlirBatchCheck.Checked.function, MlirBatchCheck.Checked.position).Reads is (4, 7)
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if function.method.instructions(value).kind is InstructionType.IndexCall
+			value

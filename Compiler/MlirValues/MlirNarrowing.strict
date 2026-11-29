@@ -53,7 +53,7 @@ Wide Texts
 	Texting.Wide.Length is 0
 	Singling.Wide is ("numbers")
 	resulted = IsResulted then List(Text) + "result" else List(Text)
-	all = (resulted + Iterated) + MlirKernelShape(function, position).Sources
+	all = (resulted + MlirNarrowed(function, position).Iterated) + MlirKernelShape(function, position).Sources
 	for all
 		if all.Index(value) is index and (value is "result" or IsWide(value))
 			value
@@ -67,18 +67,10 @@ IsWide(name Text) Boolean
 	Floats.IsWide("numbers") is false
 	Texting.IsWide("numbers") is false
 	Marked.IsWide("numbers") is false
-	if Bits(name) > 0 and Bits(name) < Number.DoubleBits
+	if MlirNarrowed(function, position).Bits(name) > 0 and MlirNarrowed(function, position).Bits(name) < Number.DoubleBits
 		return false
 	kind = MlirKinds(function).VariableKind(position, name)
 	MlirLayout(function).Represent(kind) is "List(Number)" and MlirNumberFormats.Format(kind) is 0
-Iterated Texts
-	Summing.Iterated is ("numbers")
-	Few.Iterated.Length is 0
-	writer = MlirKinds(function).Writer(position, function.method.instructions(position).payload(0))
-	if writer < 0 or MlirInstruction(function, position).Collection is ""
-		return List(Text)
-	entry = function.method.instructions(writer)
-	entry.kind is InstructionType.LoadVariableToRegister then List(Text) + entry.texts(0) else List(Text)
 IsCandidate Boolean
 	Summing.IsCandidate
 	Few.IsCandidate is false
@@ -94,13 +86,14 @@ IsCandidate Boolean
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is not in MlirSingle.Allowed
 			return false
-	isNumeric = Iterated.Length is 0 or HasNumbers
-	MlirGpuCheck(function, position).IsGpu is false and IsFew is false and IsForced is false and isNumeric
+	narrowed = MlirNarrowed(function, position)
+	isNumeric = narrowed.Iterated.Length is 0 or HasNumbers
+	MlirGpuCheck(function, position).IsGpu is false and IsFew is false and narrowed.IsForced is false and isNumeric
 HasNumbers Boolean
 	Summing.HasNumbers
 	Texting.HasNumbers is false
 	kinds = MlirKinds(function)
-	for Iterated + MlirKernelShape(function, position).Sources
+	for MlirNarrowed(function, position).Iterated + MlirKernelShape(function, position).Sources
 		kind = MlirLayout(function).Represent(kinds.VariableKind(position, value))
 		if kind is "List(Number)" or MlirNumberFormats.Format(kind) > 0
 			return true
@@ -121,22 +114,3 @@ Problem(functions List(MlirFunction)) Text slow
 	MlirNarrowing.Problem(List(MlirFunction) + Summing.function) is "unsupported: loops\n" + Summing.Issue
 	issues = Issues(functions)
 	issues.Length is 0 then "" else "unsupported: loops\n" + Text.Combine(issues, "\n")
-IsForced Boolean
-	Forced.IsForced
-	Summing.IsForced is false
-	mutable names = Iterated
-	for Range(position + 1, function.method.LoopEndOf(position))
-		texts = function.method.instructions(value).texts
-		names = texts.Length > 0 then names + texts(0) else names
-	for names
-		if Bits(value) is Number.DoubleBits
-			return true
-	false
-Bits(name Text) Number
-	Forced.Bits("numbers") is 64
-	Marked.Bits("numbers") is 32
-	Summing.Bits("numbers") is 0
-	for function.type.members + function.method.parameters
-		if value.Name is name
-			return value.Bits
-	0

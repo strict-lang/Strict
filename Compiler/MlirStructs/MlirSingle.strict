@@ -35,7 +35,7 @@ IsSingle Boolean
 	MlirSingle(MlirFastLoop.Halving.function, 2).IsSingle is false
 	MlirSingle(MlirFunction(MlirNarrowing.Forced.function, Packing = "numbers 32"), 1).IsSingle is false
 	(MlirSingle(Scaled, 0).IsSingle or MlirSingle(Scaled, 6).IsSingle or MlirSingle(Scaled, 9).IsSingle) is false
-	if function.Packing is "" or MlirNarrowing(function, position).IsForced
+	if function.Packing is "" or MlirNarrowed(function, position).IsForced
 		return false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is not in Allowed

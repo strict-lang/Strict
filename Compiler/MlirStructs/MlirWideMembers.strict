@@ -36,8 +36,8 @@ IsCandidate Boolean
 	(Marked.IsCandidate or Unlooped.IsCandidate or Pairs.IsCandidate) is false
 	MlirWideMembers(MlirSteps.Doubling, 2).IsCandidate is false
 	narrowing = MlirNarrowing(function, position)
-	iterated = narrowing.Iterated
-	isMarked = iterated.Length > 0 and narrowing.Bits(iterated.First) > 0
+	iterated = MlirNarrowed(narrowing.function, narrowing.position).Iterated
+	isMarked = iterated.Length > 0 and MlirNarrowed(narrowing.function, narrowing.position).Bits(iterated.First) > 0
 	isStruct = MlirEmbedded(function).IsNumbers(Element) and MlirShapes(function).IsPaired(Element) is false
 	isCpu = MlirGpuCheck(function, position).IsGpu is false
 	isStruct and isMarked is false and isCpu and MlirKernelChoice(function, position).IsParallel

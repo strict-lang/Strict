@@ -6,7 +6,7 @@ constant Steps = Reading.function.method.instructions
 Slots Texts
 	Reading.Slots.Length is 10 and Reading.Slots.Last.EndsWith("%cached7Private : !llvm.ptr<5> to !llvm.ptr")
 	mutable lines = Allocate("%batchOutput", "f32")
-	for MlirBatchCheck(function, position).Reads
+	for MlirKernelShape(function, position).Reads
 		lines = lines + Allocate("%indices" + value, "i64") + Allocate("%cached" + value, "f32")
 	lines
 Allocate(name Text, kind Text) Texts
@@ -33,7 +33,7 @@ Save(at Number) Texts
 Loaded Texts
 	Reading.Loaded.Length is 8 and Reading.Loaded.Last.StartsWith("    func.call @strict_device_cached_four")
 	mutable lines = List(Mutable(Text))
-	for MlirBatchCheck(function, position).Reads
+	for MlirKernelShape(function, position).Reads
 		lines = lines + LoadedRead(value)
 	lines
 LoadedRead(at Number) Texts
