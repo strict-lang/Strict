@@ -97,7 +97,7 @@ Call(entry InstructionEntry) Texts
 	if IsNative(entry)
 		return List(Text) + Native(entry, "r" + register)
 	callees = MlirCallees(function.types).Call(function, at)
-	if callees.Length is not 1 or entry.texts(1) is in MlirDeviceCalls.Natives
+	if callees.Length is not 1 or entry.texts(1) is in MlirDeviceNatives.Natives
 		return List(Text) + ("unsupported: " + entry.texts(1))
 	called = WgslFunction(callees.First)
 	instance = register < 0 then "n_int(0)" else "r" + register
@@ -112,7 +112,7 @@ IsNative(entry InstructionEntry) Boolean
 	WgslStatement(Twice, 2).Call(Doubled.method.instructions(4)) is ("unsupported: Twice")
 	WgslStatement(MlirGpuCheck.Powered, 2).Lines is ("r2 = n_power(r0, r1);")
 	name = entry.texts(1)
-	isRounding = MlirDeviceCalls(function, at, function).IsRounding(entry)
+	isRounding = MlirDeviceNatives.IsRounding(entry)
 	isMade = name is "from" and isRounding is false and MlirDeviceMembers(function).IsNativeCall(at)
 	name is in ("Floor", "Length") or name is in MlirDeviceCalls.Approximations or isRounding or isMade
 Native(entry InstructionEntry, instance Text) Text
@@ -125,7 +125,7 @@ Native(entry InstructionEntry, instance Text) Text
 	name = entry.texts(1)
 	if name is "from"
 		arg = "r" + PayloadDecoder(entry).Arguments.First
-		rounded = MlirDeviceCalls(function, at, function).IsRounding(entry) then "n_float8(" + arg + ")" else arg
+		rounded = MlirDeviceNatives.IsRounding(entry) then "n_float8(" + arg + ")" else arg
 		return "r" + entry.payload(0) + " = " + rounded + ";"
 	called = name is "Floor" then "n_floor(" + instance + ")" else "n_" + name + "(" + instance + ")"
 	"r" + entry.payload(0) + " = " + (name is "Length" then counted else called) + ";"

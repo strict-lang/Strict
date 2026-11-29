@@ -62,9 +62,9 @@ IsNativeCall(at Number) Boolean
 	entry = function.method.instructions(at)
 	isFrom = entry.texts(1) is "from"
 	isNumbered = MlirLayout(function).Represent(TypeEntry.ShortName(entry.texts(0))) is in MlirGpuCheck.Values
-	isRounding = MlirDeviceCalls(function, at, function).IsRounding(entry)
+	isRounding = MlirDeviceNatives.IsRounding(entry)
 	isOwn = isFrom and isRounding is false and MlirCallees(function.types).Call(function, at).Length > 0
-	entry.texts(1) is in MlirDeviceCalls.Natives and (isFrom is false or isNumbered and isOwn is false)
+	entry.texts(1) is in MlirDeviceNatives.Natives and (isFrom is false or isNumbered and isOwn is false)
 Calling(first Number, limit Number, known Texts) Texts
 	Heading.Calling(3, 7, List(Text)) is ("heads", "weights")
 	Heading.Calling(3, 7, ("heads", "weights")).Length is 0

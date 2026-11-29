@@ -6,7 +6,7 @@ Devices(first Number, limit Number, depth Number) List(MlirFunction)
 	for Range(first, limit)
 		callAt = value
 		entry = function.method.instructions(callAt)
-		isRounding = MlirDeviceCalls(function, callAt, function).IsRounding(entry)
+		isRounding = MlirDeviceNatives.IsRounding(entry)
 		if depth < 3 and entry.kind is InstructionType.Invoke and isRounding is false
 			for MlirCallees(function.types).Call(function, callAt)
 				sub = MlirCalleeGuards(function, callAt).WithWhole(value)

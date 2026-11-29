@@ -23,7 +23,6 @@ constant Filling = MlirDeviceCalls(Twice.function, 4, MlirFunction(Twice.callee.
 constant Required = MlirDeviceCalls(Twice.function, 4, MlirFunction(Twice.callee.types, Twice.callee.type, MethodEntry("Twice", Sized + Spaced, "Strict/Number", Twice.callee.method.instructions)))
 constant Sining = GpuNumberSamples.Sined.instructions(1)
 constant Logarithmic = InstructionEntry.Invoke(1, ("Strict/Number", "Logarithm", "Strict/Number"), List(Number), 0)
-constant Natives = ("Floor", "Logarithm", "from", "Sin", "Cos")
 constant Approximations = ("Logarithm", "Sin", "Cos")
 constant Symbols = ("logarithm", "sine", "cosine")
 constant Summing = MlirDeviceCalls(GpuLayerSamples.Layering, 5, MlirKernelSamples.DeviceSummed)
@@ -115,7 +114,7 @@ Native(entry InstructionEntry) Texts
 	Flooring.Native(MlirGpuCheck.Flooring)(1).IndexOf("llvm.intr.floor") > 0
 	Flooring.Native(MlirSteps.DegreesMaking).Last is "    llvm.store %d1, %r1 : f64, !llvm.ptr"
 	Text.Combine(Flooring.Native(Rounding)).IndexOf("@strict_device_float8_rounded(%d1)") > 0
-	if entry.texts(1) is not in Natives
+	if entry.texts(1) is not in MlirDeviceNatives.Natives
 		return MlirTokenLaunch(function, function.method.LoopBeginOf(at)).Read(at)
 	if entry.texts(1) is in Approximations
 		return Approximate(entry)
@@ -129,19 +128,12 @@ Make(entry InstructionEntry) Texts
 	Flooring.Make(Rounding)(1) is "    %d1r = func.call @strict_device_float8_rounded(%d1) : (f64) -> f64"
 	source = "%r" + PayloadDecoder(entry).Arguments.First
 	target = "%r" + entry.payload(0)
-	if IsRounding(entry) is false
+	if MlirDeviceNatives.IsRounding(entry) is false
 		return function.Copy(source, target, Temp("")) + MlirExact(function, at).Copy(source, target)
 	typed = MlirTyped(function.Float)
 	types = " : (" + typed.type + ") -> " + typed.type
 	call = " = func.call @strict_device_float8_rounded" + typed.Suffix + "(" + Temp("") + ")" + types
 	(function.Load(Temp(""), source), "    " + Temp("r") + call, function.Store(Temp("r"), target))
-IsRounding(entry InstructionEntry) Boolean
-	Flooring.IsRounding(Rounding)
-	Flooring.IsRounding(MlirSteps.DegreesMaking) is false
-	Flooring.IsRounding(MlirGpuCheck.Floored.method.instructions(0)) is false
-	if entry.kind is not InstructionType.Invoke
-		return false
-	entry.texts(1) is "from" and TypeEntry.ShortName(entry.texts(0)) is "Float8"
 Approximate(entry InstructionEntry) Texts
 	Text.Combine(Flooring.Approximate(Logarithmic)).IndexOf("@strict_device_logarithm(%failed, %d1i)") > 0
 	Text.Combine(Flooring.Approximate(Sining)).IndexOf("@strict_device_sine(%failed, %d1i)") > 0
