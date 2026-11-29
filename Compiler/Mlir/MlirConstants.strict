@@ -19,11 +19,6 @@ IsConstant Boolean
 		return false
 	constant literal = Constant
 	literal.kind is "Text" or literal.kind is "List" and literal.items.Length > 0
-TextElements(literal Runtime/Core/VmValue) Numbers
-	MlirConstants(MlirTexts.Joined, 0).TextElements(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfText("a"))) is (1)
-	for literal.items
-		if value.kind is "Text"
-			index
 Constant Runtime/Core/VmValue
 	MlirConstants(MlirTexts.Joined, 0).Constant.text is "a%"
 	if position >= function.method.instructions.Length
@@ -39,7 +34,7 @@ Global Text
 		return TextGlobal(literal.text, "")
 	mutable lines = List(Mutable(Text))
 	lines.Add("  llvm.mlir.global internal " + Cache + "(0.0 : f64) : f64")
-	for TextElements(literal)
+	for MlirDefaults(function).TextElements(literal)
 		lines = lines + TextGlobal(literal.items(value).text, "_" + value)
 	Text.Combine(lines, "\n")
 IsShared Boolean

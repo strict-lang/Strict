@@ -14,7 +14,7 @@ Lines Texts slow
 	mutable lines = List(Mutable(Text))
 	for functions
 		lines = lines + Function(value, files(value.type.Name))
-	lines + MlirDefaults(functions.First).Globals + MlirChanged.Declarations(functions) + Places
+	lines + MlirDefaultGlobals(functions.First).Globals + MlirChanged.Declarations(functions) + Places
 Places Texts
 	Counted.Places.First is Table + "2xi64>) : !llvm.array<2 x i64>" and Foreign.Places.Length is 6
 	Counted.Places(1) is Filling.First and Counted.Places(3).StartsWith("    %f0 = func.constant @")

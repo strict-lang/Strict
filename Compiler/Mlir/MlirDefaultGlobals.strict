@@ -1,0 +1,40 @@
+has function MlirFunction
+constant Greets = MlirDefaultGlobals(MlirDefaults.Greets.function)
+constant Joins = MlirDefaultGlobals(MlirDefaults.Joins.function)
+constant Labeling = MlirDefaultGlobals(MlirDefaults.Labeling.function)
+constant Mixing = MlirDefaultGlobals(MlirDefaults.Mixing.function)
+Globals Texts
+	Labeling.Globals.First is MlirDefaults.LabelGlobal
+	Labeling.Globals.Last.StartsWith("  llvm.mlir.global internal constant @dLabeled_names_1(\"\\01")
+	Labeling.Globals.Length is 3
+	Greets.Globals is List(Text) + MlirDefaults.HiGlobal
+	mutable lines = List(Mutable(Text))
+	for function.types
+		type = value
+		for MlirTraits(function.types).Order(type)
+			lines = lines + Declare(type, value)
+	lines + ParameterGlobals + ElementGlobals
+Declare(owner TypeEntry, member MemberEntry) Texts
+	Labeling.Declare(MlirDefaults.Labeled, MlirDefaults.Label) is (MlirDefaults.LabelGlobal)
+	Mixing.Declare(MlirDefaults.Mixed, MlirDefaults.Mixed.members.First).Length is 0
+	Mixing.Declare(MlirDefaults.Mixed, MlirDefaults.Mixed.members.Last).Length is 0
+	literal = Natives(function.types).Initial(member)
+	constants = MlirConstants(function, 0, MlirDefaults(function).Name(owner, member))
+	if literal.kind is "Text"
+		return literal.text is "" then List(Text) else List(Text) + constants.TextGlobal(literal.text, "")
+	for MlirDefaults(function).TextElements(literal)
+		constants.TextGlobal(literal.items(value).text, "_" + value)
+ParameterGlobals Texts
+	Greets.ParameterGlobals.Length is 1
+	for MlirDefaults(function).ParameterTexts
+		MlirConstants(function, 0, "@dp" + index).TextGlobal(value, "")
+ElementGlobals Texts
+	Joins.ElementGlobals.Last.StartsWith("  llvm.mlir.global internal constant @dl0_1(")
+	Joins.ElementGlobals.Length is 2 and Greets.ElementGlobals.Length is 0
+	mutable lines = List(Mutable(Text))
+	for MlirDefaults(function).ParameterLists
+		list = value
+		constants = MlirConstants(function, 0, "@dl" + index)
+		for MlirDefaults(function).TextElements(list)
+			lines.Add(constants.TextGlobal(list.items(value).text, "_" + value))
+	lines
