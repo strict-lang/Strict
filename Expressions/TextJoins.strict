@@ -2,7 +2,11 @@ has inference TypeInference
 constant Sizing = TextJoins(ArgumentTypes.Sizing.inference)
 constant Named = Scope(("name", "names"), ("Text", "Texts"))
 constant Listed = SyntaxParser(Tokenizer("\"a\" + names").Tokens).Parse
-constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names")
+constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)")
+constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
+constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict")))
+constant Checking = ArgumentTypes(Operating.inference)
+constant None = KnownTypes.NoMembers
 constant Issues = (Sizing.Issue(Parse(0), Named, Named), Sizing.Issue(Parse(1), Named, Named))
 constant Passes = (Sizing.Issue(Parse(2), Named, Named), Sizing.Issue(Parse(3), Named, Named), Sizing.Issue(Parse(4), Named, Named), Sizing.Issue(Parse(5), Named, Named), Sizing.Issue(Parse(6), Named, Named))
 Issue(node SyntaxNode, scope Scope, current Scope) Text
@@ -10,6 +14,14 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	Issues(0).StartsWith("ListToTextMustBeExplicit") and Issues(1).StartsWith("ListToTextMustBeExplicit")
 	Passes is ("", "", "", "", "")
 	Sizing.Issue(SyntaxNode("Call", "+"), Named, Named) is ""
+	Operating.Issue(Parse(7), None, None) is "ArgumentTypeMismatch: Number.- got a Text for a Number"
+	Operating.Issue(Parse(8), None, None) is "MethodNotFound: Text.-"
+	Operating.Issue(Parse(9), None, None) is "" and Operating.Issue(Parse(10), None, None) is ""
+	Operating.Issue(Parse(11), None, None) is ""
+	joined = Join(node, scope, current)
+	joined is "" then Operator(node, scope, current) else joined
+Join(node SyntaxNode, scope Scope, current Scope) Text
+	Sizing.Join(Listed, Named, Named).StartsWith("ListToTextMustBeExplicit")
 	if node.Kind is not "Binary" or node.text is not "+"
 		return ""
 	isText = inference.TypeOf(node.children(0), scope, current) is "Text"
@@ -17,6 +29,36 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	right = node.children.Last
 	advice = " implicitly, write " + right + " to Text"
 	isList then "ListToTextMustBeExplicit: " + node + " converts the list " + right + advice else ""
+Operator(node SyntaxNode, scope Scope, current Scope) Text
+	Operating.Operator(Parse(9), None, None) is ""
+	if node.Kind is not "Binary" or node.text is not in Operators or node.children.Length is not 2
+		return ""
+	left = inference.TypeOf(node.children(0), scope, current)
+	right = inference.TypeOf(node.children(1), scope, current)
+	joining = right is "Text" or inference.types.IsPlural(right)
+	isJoined = node.text is "+" and (left is "Text" or left is "Number" and joining)
+	isGeneric = left is "Generic" or right is "Generic"
+	if isJoined or isGeneric or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
+		return ""
+	Compare(node, left, right, scope, current)
+Compare(node SyntaxNode, left Text, right Text, scope Scope, current Scope) Text
+	Operating.Compare(Parse(9), "Number", "Text", None, None).StartsWith("ArgumentTypeMismatch: Number.-")
+	Operating.Compare(Parse(9), "Number", "Number", None, None) is ""
+	Operating.Compare(Parse(9), "Missing", "Number", None, None) is ""
+	checker = ArgumentTypes(inference)
+	owner = checker.Owner(left, node.text)
+	overloads = inference.types.ParameterScope(owner).Count(node.text)
+	if owner is not left and inference.types.IsPlural(owner)
+		return "MethodNotFound: " + left + "." + node.text
+	if overloads is 0
+		return ""
+	if overloads > 1
+		return checker.Compare(SyntaxNode("MethodCall", node.text, node.children), left, node.text, scope, current)
+	declared = checker.Declare(left, node.text).First
+	parameter = declared is "Other" then left else declared
+	if parameter is "" or checker.IsMismatch(right, parameter) is false
+		return ""
+	"ArgumentTypeMismatch: " + left + "." + node.text + " got a " + right + " for a " + parameter
 Parse(at Number) SyntaxNode
 	Parse(4) to Text is "name + name"
 	SyntaxParser(Tokenizer(Joins(at)).Tokens).Parse

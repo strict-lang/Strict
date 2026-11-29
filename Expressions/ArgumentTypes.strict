@@ -149,8 +149,8 @@ CountIssue(call SyntaxNode, name Text, types Texts, fewest Number) Text
 	for call.children
 		if value.Kind is not "Reassignment" and (index > 0 or call.Kind is not "MethodCall")
 			given = given + 1
-	isOpen = "" is in types or Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
-	if IsListed(types) or isOpen
+	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
+	if IsListed(types) or "" is in types or isGeneric
 		return ""
 	if given < fewest
 		return "ArgumentMissing: " + name + " got " + given + " of " + fewest
@@ -179,9 +179,10 @@ Declare(instance Text, method Text) Texts
 	Sizing.Declare("Size", "Missing") is ("") and Couples.Declare("Couple", "Missing") is ("")
 	ArgumentTypes(FileCheck.Counting.inference).Declare("Count", "Increment") is ("")
 	ArgumentTypes(TypeInference(Overloads.Presets, Shapes)).Declare("Presets", "Preset") is ("Number")
+	TextJoins.Checking.Compare(TextJoins.Parse(12), "Mutable", "from", Counted, Counted).StartsWith("TooManyArguments")
 	parameters = inference.types.ParameterScope(Owner(instance, method))
 	if method is "from" and "Generic" is in inference.types.MembersOf(instance).types
-		return List(Text)
+		return inference.types.MembersOf(instance).types.Length is 1 then ("Any") else List(Text)
 	declared = parameters.TypeOf(method + " types")
 	isNone = declared is "" and parameters.TypeOf(method) is ""
 	none = IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3)) then ("Number") else ("")
@@ -251,8 +252,9 @@ IsMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsMismatch("Count", "Boolean") and Sizing.IsMismatch("Count", "Number") is false
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Plain", "Checker")
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Mock", "Checker") is false
+	isAny = parameter is in ("Generic", "Any")
 	types = inference.types
-	isUser = (Instantiation.IsBaseName(argument) or parameter is "Generic") is false and types.IsKnown(argument)
+	isUser = (Instantiation.IsBaseName(argument) or isAny) is false and types.IsKnown(argument)
 	members = types.MembersOf(argument)
 	isScalarLost = IsScalar(parameter) and members.names.Length > 0 and argument is not "Error"
 	isComposite = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
