@@ -72,7 +72,7 @@ Line(line Number) Texts
 		return List(Text) + ("    " + Temp("twl") + " = arith.constant 0 : i64")
 	base = "    " + Temp("twa") + " = llvm.mlir.addressof @l" + function.Symbol + " : !llvm.ptr"
 	loaded = "    " + Temp("twb") + " = llvm.load " + Temp("twa") + " : !llvm.ptr -> i64"
-	relative = "    " + Temp("twr") + " = arith.constant " + (line - MlirGlobals.Base(function)) + " : i64"
+	relative = "    " + Temp("twr") + " = arith.constant " + (line - function.FirstLine) + " : i64"
 	(base, loaded, relative, "    " + Temp("twl") + " = arith.addi " + Temp("twb") + ", " + Temp("twr") + " : i64")
 Member(path Text) Numbers
 	Pairing.Member("pair.rest") is (1, 2)

@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
 constant Summing = MlirNarrowing(MlirKernel.Summing.function, 1)
-constant Compiling = MlirNarrowing(MlirFunction(Summing.function, types = List(TypeEntry) + MlirParallel.Compiling.function.types.First + Summing.function.types), 1)
+constant Compiling = MlirNarrowing(MlirFunction(Summing.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + Summing.function.types), 1)
 constant FewSummed = (List(InstructionEntry) + InstructionEntry.LoadNumber(0, 8)) + MlirKernel.Summed.Slice(1, 7)
 constant Few = MlirNarrowing(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + MlirSteps.Items, "Strict/Number", FewSummed)), 1)
 constant FloatNumbers = MemberEntry("numbers", "Strict/List(Float32)", List(InstructionEntry), false)

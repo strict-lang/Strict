@@ -59,19 +59,12 @@ Function(function MlirFunction, file Text) Texts
 	content = location.Replace(" in ", "\\00") + "\\00" + valued.Named + "\")"
 	where = "  llvm.mlir.global internal constant @w" + function.Symbol + "(\"" + content
 	first = where + " : !llvm.array<" + (location.Length - 2 + valued.Size) + " x i8>"
-	based = "  llvm.mlir.global internal constant @l" + function.Symbol + "(" + Base(function) + " : i64) : i64"
+	based = "  llvm.mlir.global internal constant @l" + function.Symbol + "(" + function.FirstLine + " : i64) : i64"
 	mutable lines = (first, based)
 	for Positions(function)
 		if IsGlobal(function, value)
 			lines = lines + Global(function, value, file)
 	lines + MlirGpu(function, 0).Globals
-Base(function MlirFunction) Number
-	MlirGlobals.Base(MlirFunction(MlirCalls.Shapes, method = Lined)) is 5
-	MlirGlobals.Base(MlirCalls.Shapes) is 0
-	for function.method.instructions
-		if value.line > 0
-			return value.line
-	0
 Positions(function MlirFunction) Numbers
 	Counted.Positions(MlirCalls.Shapes).Length is 4
 	mutable positions = List(Mutable(Number))

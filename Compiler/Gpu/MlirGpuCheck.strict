@@ -16,7 +16,7 @@ constant Words = MethodEntry(GpuNumberSamples.Ranged, instructions = Brief + Gpu
 constant Short = MlirGpuCheck(MlirFunction(MlirSteps.Ranging, method = Words), 3)
 constant Heading = MlirGpuCheck(MlirFunction(List(TypeEntry) + GpuChoiceSamples.Headed, GpuChoiceSamples.Headed, GpuChoiceSamples.Heading), 2)
 constant Rows = ("", "List(Number)", "List(Numbers)", "List(List(Number))")
-constant Compiled = MlirGpuCheck(MlirParallel.Compiling.function, 2)
+constant Compiled = MlirGpuCheck(MlirFunction(MlirSteps.Doubling, safeCalls = Dictionary(("Rows_Twice_1", 2)), types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + MlirSteps.Rows), 2)
 IsGpu Boolean
 	MlirGpuCheck(MlirSteps.Ranging, 3).IsGpu and Short.IsGpu is false
 	MlirGpuCheck(MlirSteps.Doubling, 2).IsGpu and Compiled.IsGpu is false
@@ -104,8 +104,7 @@ IsControl(inspected MlirFunction, at Number, depth Number) Boolean
 IsInnerLoop(inspected MlirFunction, at Number) Boolean
 	Layering.IsInnerLoop(Summed, 2)
 	Layering.IsInnerLoop(Layering.function, 2) is false
-	loops = MlirLoops(inspected, at)
-	instruction = MlirInstruction(loops.function, loops.position)
+	instruction = MlirInstruction(inspected, at)
 	isPlain = instruction.Collection is "" or instruction.Collection is "List(Number)"
 	isPlain and instruction.IsCollecting is false and inspected.method.instructions(at).payload(1) is not 1
 IsArithmetic(inspected MlirFunction, at Number) Boolean

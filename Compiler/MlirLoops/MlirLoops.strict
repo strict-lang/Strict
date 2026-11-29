@@ -74,15 +74,6 @@ Element Text
 		call = " = func.call @strict_hoisted_" + bytes.Item + "_item(" + Temp("hb") + ", "
 		return "    " + Temp("g") + call + operands + types
 	"    " + Temp("g") + " = func.call @strict_hoisted_item(" + operands + " : (!llvm.ptr, f64, i64, f64) -> f64"
-Wanted Texts
-	Doubling.Wanted is ("    %t2gd = func.call @strict_gpu_wanted(%t2gc) : (i64) -> i1")
-	Ranging.Wanted.Last is "    %t3gd = arith.andi %t3gu, %t3ge : i1"
-	wanted = " = func.call @strict_gpu_wanted(" + Temp("gc") + ") : (i64) -> i1"
-	if function.method.instructions(position).payload(1) is not 1
-		return List(Text) + ("    " + Temp("gd") + wanted)
-	flipped = "    " + Temp("ge") + " = arith.xori " + Temp("d") + ", " + Temp("gt") + " : i1"
-	ascending = ("    " + Temp("gu") + wanted, "    " + Temp("gt") + " = arith.constant true", flipped)
-	ascending + ("    " + Temp("gd") + " = arith.andi " + Temp("gu") + ", " + Temp("ge") + " : i1")
 CountBounds(entry InstructionEntry) Texts
 	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1)).Length is 6
 	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1))(4) is "    %t0n = arith.maximumf %t0ns, %t0b : f64"

@@ -115,9 +115,9 @@ Value(at Number, name Text) Texts
 	Body.Value(0, "board_cells")(2).EndsWith("%t5gv0p[1] : (!llvm.ptr) -> !llvm.ptr, f64")
 	temp = "%t" + position + "gv" + at
 	pointer = "    " + temp + "p = func.call @strict_ptr(" + temp + "i) : (f64) -> !llvm.ptr"
-	address = "    " + temp + "s = llvm.getelementptr " + temp + "p[" + Slot(name) + MlirGpu.Indexing
+	address = "    " + temp + "s = llvm.getelementptr " + temp + "p[" + Slot(name) + MlirTemps.Indexing
 	slotted = "%t" + position + "gx" + at
-	target = "    " + slotted + " = llvm.getelementptr %t" + position + "ga[" + at + MlirGpu.Indexing
+	target = "    " + slotted + " = llvm.getelementptr %t" + position + "ga[" + at + MlirTemps.Indexing
 	loaded = "    " + temp + " = llvm.load " + temp + "s : !llvm.ptr -> f64"
 	instance = function.Load(temp + "i", "%v_" + name.Substring(0, name.IndexOf("_")))
 	(instance, pointer, address, loaded, target, function.Store(temp, slotted))

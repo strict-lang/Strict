@@ -90,6 +90,13 @@ Isolate(position Number, packing = "") MlirFunction
 	Counter.Isolate(2).FastLoop is 2
 	Counter.Isolate(2, "numbers 16").Packing is "numbers 16"
 	MlirFunction(types, type, method, lineSlots, position, packing, body = body)
+FirstLine Number
+	MlirFunction(MlirCalls.Shapes, method = MlirGlobals.Lined).FirstLine is 5
+	MlirCalls.Shapes.FirstLine is 0
+	for method.instructions
+		if value.line > 0
+			return value.line
+	0
 Load(target Text, slot Text) Text
 	MlirFunction(Counter, method = MlirSteps.Doubled).Named(4) is ""
 	MlirFunction(Counter, method = MlirSteps.Doubled).Named(5) is "forResult"

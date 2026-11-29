@@ -1,13 +1,13 @@
 has function MlirFunction
 has position Number
 constant Doubling = MlirGpu(MlirSteps.Doubling, 2)
+constant Ranging = MlirGpu(MlirSteps.Ranging, 3)
 constant Timing = MlirGpu(MlirSteps.Timing, 2)
 constant Checking = MlirGpu(GpuLayerSamples.Checking, 2)
 constant Layering = MlirGpu(GpuLayerSamples.Layering, 2)
 constant SlotGlobal = "  llvm.mlir.global internal @fRows_Doubled_1_gpu2(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
 constant Twiced = List(MlirFunction) + MlirSteps.Twicing
 constant Headed = (MlirFunction(MlirDeviceMembers.Head, Whole = List(Text) + "heads"), MlirFunction(MlirDeviceMembers.Head, Whole = List(Text) + "position"))
-constant Indexing = "] : (!llvm.ptr) -> !llvm.ptr, f64"
 constant Marker = "// device kernels"
 constant NameGlobal = "  llvm.mlir.global internal constant @kRows_Doubled_1_gpu2(\"Rows_Doubled_1_gpu2\\00Rows_Doubled_1_gpu2s\\00\") : !llvm.array<41 x i8>"
 constant Running = "(!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, f64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64, i64) -> f64"
@@ -37,7 +37,16 @@ Launched Texts
 		return List(Text)
 	count = "    " + Temp("gc") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
 	branch = "    cf.cond_br " + Temp("gd") + ", ^loop" + position + "gpu, ^loop" + position + "host"
-	((List(Text) + count) + MlirLoops(function, position).Wanted) + branch + Run + ("  ^loop" + position + "host:")
+	((List(Text) + count) + Wanted) + branch + Run + ("  ^loop" + position + "host:")
+Wanted Texts
+	Doubling.Wanted is ("    %t2gd = func.call @strict_gpu_wanted(%t2gc) : (i64) -> i1")
+	Ranging.Wanted.Last is "    %t3gd = arith.andi %t3gu, %t3ge : i1"
+	wanted = " = func.call @strict_gpu_wanted(" + Temp("gc") + ") : (i64) -> i1"
+	if function.method.instructions(position).payload(1) is not 1
+		return List(Text) + ("    " + Temp("gd") + wanted)
+	flipped = "    " + Temp("ge") + " = arith.xori " + Temp("d") + ", " + Temp("gt") + " : i1"
+	ascending = ("    " + Temp("gu") + wanted, "    " + Temp("gt") + " = arith.constant true", flipped)
+	ascending + ("    " + Temp("gd") + " = arith.andi " + Temp("gu") + ", " + Temp("ge") + " : i1")
 Run Texts
 	Text.Combine(Doubling.Run).IndexOf("%t2gy, %t2gg, %t2gpf, %t2gj)") > 0
 	Text.Combine(MlirGpu(MlirTokens.Summing.function, 2).Run).IndexOf("@strict_gpu_tokens(%t2gp, %t2gc, %t2gh0") > 0
@@ -79,7 +88,7 @@ Value(at Number, name Text) Texts
 	if MlirWholeKernel(function, position).IsKernel and name.IndexOf("_") > 0
 		return MlirKernelBody(function, position).Value(at, name)
 	loaded = Temp("gv" + at)
-	slot = "    " + Temp("gx" + at) + " = llvm.getelementptr " + Temp("ga") + "[" + at + Indexing
+	slot = "    " + Temp("gx" + at) + " = llvm.getelementptr " + Temp("ga") + "[" + at + MlirTemps.Indexing
 	flat = MlirDeviceRecords(function, position).Flatten(loaded, MlirKinds(function).VariableKind(position, name))
 	stored = function.Store(flat.Length > 0 then loaded + "r" else loaded, Temp("gx" + at))
 	(List(Text) + function.Load(loaded, "%v_" + name) + slot) + flat + stored
@@ -148,27 +157,16 @@ Callees(inspected MlirFunction) List(MlirFunction)
 	for inspected.method.instructions
 		if value.kind is InstructionType.LoopBegin and MlirGpuCheck(inspected, index).IsGpu
 			isKernel = MlirWholeKernel(inspected, index).IsKernel
-			plain = isKernel then List(MlirFunction) else Devices(inspected, index + 1, inspected.method.LoopEndOf(index), 0)
+			devices = MlirDeviceCallees(inspected).Devices(index + 1, inspected.method.LoopEndOf(index), 0)
+			plain = isKernel then List(MlirFunction) else devices
 			found = isKernel then found else found + plain + GuardedCallees(inspected, index)
 	found
 GuardedCallees(inspected MlirFunction, at Number) List(MlirFunction)
 	MlirGpu.GuardedCallees(Doubling.function, 2).Length is 0
 	Text.Combine(MlirGpu.Functions(Headed)).IndexOf("_devicesx_position(") > 0
 	loop = MlirGuards(MlirFunction(inspected, Float = "f32", Guarded = at), at)
-	loop.IsUseful then Devices(loop.function, at + 1, inspected.method.LoopEndOf(at), 0) else List(MlirFunction)
-Devices(inspected MlirFunction, first Number, limit Number, depth Number) List(MlirFunction)
-	MlirGpu.Devices(Doubling.function, 0, 7, 0).First.Symbol is "Rows_Twice_1"
-	MlirGpu.Devices(Doubling.function, 0, 7, 3).Length is 0
-	mutable found = List(Mutable(MlirFunction))
-	for Range(first, limit)
-		callAt = value
-		entry = inspected.method.instructions(callAt)
-		isRounding = MlirDeviceCalls(inspected, callAt, inspected).IsRounding(entry)
-		if depth < 3 and entry.kind is InstructionType.Invoke and isRounding is false
-			for MlirCallees(inspected.types).Call(inspected, callAt)
-				sub = MlirCalleeGuards(inspected, callAt).WithWhole(value)
-				found = found + sub + Devices(sub, 0, sub.method.instructions.Length, depth + 1)
-	found
+	end = inspected.method.LoopEndOf(at)
+	loop.IsUseful then MlirDeviceCallees(loop.function).Devices(at + 1, end, 0) else List(MlirFunction)
 Functions(callees List(MlirFunction)) Texts
 	MlirGpu.Functions(List(MlirFunction) + MlirSteps.Twicing).First.IndexOf("@Rows_Twice_1_device(") > 0
 	Text.Combine(MlirGpu.Functions(Twiced)).IndexOf("@Rows_Twice_1_devices(") > 0

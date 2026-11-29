@@ -1,4 +1,5 @@
 has position Number
+constant Indexing = "] : (!llvm.ptr) -> !llvm.ptr, f64"
 Temp(suffix Text) Text
 	MlirTemps(1).Temp("a") is "%t1a"
 	"%t" + position + suffix
