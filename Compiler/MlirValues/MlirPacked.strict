@@ -27,8 +27,7 @@ Limit(flag Text) Texts
 Packable Texts
 	Summing.Packable is (MlirFunction.Iterated, "numbers")
 	Doubling.Packable is (MlirFunction.Iterated, "numbers")
-	loops = MlirLoops(function, position)
-	collection = MlirInstruction(loops.function, loops.position).Collection
+	collection = MlirInstruction(function, position).Collection
 	mutable names = collection is "List(Number)" then List(Text) + MlirFunction.Iterated else List(Text)
 	for MlirKernelShape(function, position).Sources
 		if MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, value)) is "List(Number)"

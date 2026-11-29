@@ -14,8 +14,7 @@ IsPlain Boolean
 	Checked.IsPlain and MlirBatchCheck(Checked.function, 1).IsPlain is false
 	if function.method.instructions(position).kind is not InstructionType.LoopBegin
 		return false
-	loops = MlirLoops(function, position)
-	instruction = MlirInstruction(loops.function, loops.position)
+	instruction = MlirInstruction(function, position)
 	if instruction.Collection is not "" or instruction.IsCollecting is false or function.Group >= 0
 		return false
 	MlirGroups(function, position).Call < 0 and IsFloat
