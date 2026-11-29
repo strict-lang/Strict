@@ -1,0 +1,6 @@
+has name Text
+has checker Checker = MockCheck
+IsValid Boolean
+	Ticket("ok").IsValid
+	Ticket(Ticket("real"), checker = RealCheck).IsValid
+	checker.IsChecked(name)

@@ -1,0 +1,5 @@
+has host Host
+IsChecked(text Text) Boolean
+	Desk(Host.Test).IsChecked("ok")
+	Desk(Host.Test).IsChecked("real") is false
+	host.service.checker.IsChecked(text)

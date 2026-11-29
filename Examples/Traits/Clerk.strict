@@ -1,0 +1,7 @@
+has ticket Ticket
+IsAccepted Boolean
+	Clerk(Ticket("ok")).IsAccepted
+	Clerk(Ticket("real")).IsAccepted is false
+	Clerk(Ticket("real", RealCheck)).IsAccepted
+	Clerk(Ticket(Ticket("real"), checker = RealCheck)).IsAccepted
+	ticket.checker.IsChecked(ticket.name)

@@ -76,15 +76,13 @@ IsSlot(owner TypeEntry, member MemberEntry) Boolean
 	MlirTraits((Checker, Half)).IsSlot(Half, Half.members.First) is false
 	MlirTraits(List(TypeEntry) + Mock).IsSlot(Mock, Mock.members.First) is false
 	MlirTraits((Checker, Mock)).IsSlot(Mock, MemberEntry(Mock.members.First, Name = "Checker"))
+	MlirTraits((TypeEntry(Checker, Name = "Checker"), Mock)).IsSlot(Mock, Mock.members.First)
 	if member.typeName.LastIndexOf("/") is "Strict/".Length - 1
 		return false
 	short = TypeEntry.ShortName(member.typeName)
 	if member.Name.Length is not short.Length then true else member.Name.Lower is not short.Lower
 		return false
-	for types
-		if value.Name is member.typeName
-			return IsImplementing(owner, value)
-	false
+	IsImplementing(owner, Natives(types).TypeOf(member.typeName))
 Id(typeName Text) Number
 	MlirTraits((Checker, Mock)).Id("Strict/A/MockCheck") is 2
 	MlirTraits((Checker, Mock)).Id("Strict/A/Missing") is 0
