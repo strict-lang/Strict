@@ -62,21 +62,31 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	File("Compiler/output/Unsplit-0").Exists is false
 	if stamp is not ""
 		PartCache(root).Open(stamp)
+	pieces = Pieces
 	mutable changed = List(Mutable(Number))
-	for Range(0, Toolchain.Parts)
-		part = base + "-" + value
+	for pieces
+		part = base + "-" + index
 		File(part).Delete
-		if IsRefreshed(part, flags, value, root, stamp)
-			changed.Add(value)
+		if IsRefreshed(part, flags, value, index, root, stamp)
+			changed.Add(index)
 	changed
-IsRefreshed(part Text, flags Text, index Number, root Text = "", stamp Text = "") Boolean slow
-	Sample.IsRefreshed("Compiler/output/Refreshed", "a", Sample.owners.First)
-	File("Compiler/output/Refreshed.mlir").ReadLines.Length > 4
+Pieces List(Texts)
+	Sample.Pieces.Length is Toolchain.Parts
+	for Range(0, Toolchain.Parts)
+		Piece(value)
+Piece(index Number) Texts
+	Sample.Piece(0).Length is 2
+	Sample.Piece(0)(1).StartsWith("module {\n") and Sample.Piece(0)(1).EndsWith("\n}")
+	Sample.Piece(0)(0).StartsWith("module") is false
 	data = split.Data(index, shared, placed)
 	owned = split.Own(starts, owners, index)
-	if IsWritten(part, flags, Text.Combine(data + owned, "\n"), root, stamp, index) is false
+	(Text.Combine(data + owned, "\n"), Part(index, data, owned))
+IsRefreshed(part Text, flags Text, piece Texts, index Number, root Text = "", stamp Text = "") Boolean slow
+	Sample.IsRefreshed("Compiler/output/Refreshed", "a", Sample.Piece(Sample.owners.First), Sample.owners.First)
+	File("Compiler/output/Refreshed.mlir").ReadLines.Length > 4
+	if IsWritten(part, flags, piece(0), root, stamp, index) is false
 		return false
-	File(part + ".mlir").Write(Part(index, data, owned))
+	File(part + ".mlir").Write(piece(1))
 	true
 IsCurrent(part Text, key Text) Boolean slow
 	PtxCache("Compiler/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error
