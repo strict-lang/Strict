@@ -10,7 +10,7 @@ EmitLaunch(operands Text) Texts
 		return List(Text) + ("    " + temp + "pr = func.call @strict_parallel" + operands)
 	gpu = MlirGpu(function, position)
 	name = MlirKernelName(function, position).Name
-	addresses = (gpu.Address("gp", "strict_gpu_ptx"), gpu.Address("gk", "k" + name), gpu.Address("gs", "f" + name))
+	addresses = MlirTemps(gpu.position).KernelAddresses(name)
 	addresses + gpu.Values + Sizes + ("    " + temp + "pr = func.call @strict_gpu_shared(" + Shared + ") : " + Sharing)
 Sizes Texts
 	Launch.Sizes.First is "    %t5gq = arith.constant 1 : i64"

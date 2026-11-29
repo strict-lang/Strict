@@ -7,42 +7,42 @@ Sourced Texts
 	MlirTokenLaunch(MlirSteps.Doubling, 2).Sourced is ("%t2v", "1")
 	Summing.Sourced is ("%t2gb", "1")
 	MlirTokenLaunch(MlirWholeKernel.Kernel.function, 5).Sourced is ("%t5v", "1")
-	gpu = MlirGpu(function, position)
+	temps = MlirTemps(position)
 	if MlirTokens(function, position).Call >= 0
-		return (gpu.Temp("gb"), "1")
+		return (temps.Temp("gb"), "1")
 	collection = MlirInstruction(function, position).Collection
 	isPlain = collection is "List(Number)" or MlirBytes(function, position).Iterated is MlirNumberFormats.LanesFormat
-	(collection is "" then gpu.Temp("b") else gpu.Temp("v"), (collection is "" then "0" else isPlain then "1" else "2"))
+	(temps.Temp(collection is "" then "b" else "v"), (collection is "" then "0" else isPlain then "1" else "2"))
 Launched Texts
 	Summing.Launched.Last is "  ^loop2kernel:"
 	Text.Combine(MlirTokenLaunch(MlirGated.Gating.function, 2).Launched).IndexOf("%t2ggated = arith.constant 1.0") > 0
 	tokens = MlirTokens(function, position)
 	if tokens.Call < 0
 		return List(Text)
-	gpu = MlirGpu(function, position)
+	temps = MlirTemps(position)
 	biased = MlirBiased(function, position)
 	mutable lines = List(Mutable(Text))
 	for tokens.Names(tokens.Call)
-		lines = lines + function.Load(gpu.Temp("gh" + index), "%v_" + value)
-	call = "    " + gpu.Temp("gb") + " = func.call @strict_gpu_tokens(" + Operands + ")"
+		lines = lines + function.Load(temps.Temp("gh" + index), "%v_" + value)
+	call = "    " + temps.Temp("gb") + " = func.call @strict_gpu_tokens(" + Operands + ")"
 	(lines + biased.Loaded + MlirGated(function, position).Loaded + (call + Signature) + Checked) + biased.Fused
 Operands Text
 	Summing.Operands is "%t2gp, %t2gc, %t2gh0, %t2gh1, %t2gh2, %t2gh3, %zero, %zero, %zero"
 	Grouped.Operands is "%t2gp, %t2gc, %t2gh0, %t2gh1, %t2gh2, %t2gh3, %t2gh4, %zero, %zero"
 	MlirTokenLaunch(MlirGated.Gating.function, 2).Operands.EndsWith("%t2gh3, %zero, %zero, %t2ggated")
 	tokens = MlirTokens(function, position)
-	gpu = MlirGpu(function, position)
+	temps = MlirTemps(position)
 	names = tokens.Names(tokens.Call)
-	mutable operands = gpu.Temp("gp") + ", " + gpu.Temp("gc")
+	mutable operands = temps.Temp("gp") + ", " + temps.Temp("gc")
 	for names
-		operands = operands + ", " + gpu.Temp("gh" + index)
+		operands = operands + ", " + temps.Temp("gh" + index)
 	biased = (names.Length is 4 then ", %zero, " else ", ") + MlirBiased(function, position).Operand
 	operands + biased + ", " + MlirGated(function, position).Operand
 Checked Texts
 	Summing.Checked.First is "    %t2gn = arith.cmpf une, %t2gb, %zero : f64"
-	gpu = MlirGpu(function, position)
-	check = "    " + gpu.Temp("gn") + " = arith.cmpf une, " + gpu.Temp("gb") + ", %zero : f64"
-	branch = "    cf.cond_br " + gpu.Temp("gn") + ", ^loop" + position + "tokens, ^loop" + position + "host"
+	temps = MlirTemps(position)
+	check = "    " + temps.Temp("gn") + " = arith.cmpf une, " + temps.Temp("gb") + ", %zero : f64"
+	branch = "    cf.cond_br " + temps.Temp("gn") + ", ^loop" + position + "tokens, ^loop" + position + "host"
 	(check, branch, "  ^loop" + position + "tokens:")
 Devices(end Number) List(MlirFunction)
 	Summing.Devices(17).Length is 0

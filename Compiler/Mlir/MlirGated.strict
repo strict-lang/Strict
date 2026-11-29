@@ -110,7 +110,7 @@ IsGate(register Number, before Number) Boolean
 Operand Text
 	Gating.Operand is "%t2ggated"
 	Summing.Operand is "%zero"
-	IsGated then MlirGpu(function, position).Temp("ggated") else "%zero"
+	IsGated then MlirTemps(position).Temp("ggated") else "%zero"
 Loaded Texts
 	Gating.Loaded is ("    %t2ggated = arith.constant 1.0 : f64")
 	Summing.Loaded.Length is 0

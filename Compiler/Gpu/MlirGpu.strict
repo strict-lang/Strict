@@ -42,7 +42,7 @@ Run Texts
 	Text.Combine(Doubling.Run).IndexOf("%t2gy, %t2gg, %t2gpf, %t2gj)") > 0
 	Text.Combine(MlirGpu(MlirTokens.Summing.function, 2).Run).IndexOf("@strict_gpu_tokens(%t2gp, %t2gc, %t2gh0") > 0
 	name = MlirKernelName(function, position).Name
-	addresses = (Address("gp", "strict_gpu_ptx"), Address("gk", "k" + name), Address("gs", "f" + name))
+	addresses = MlirTemps(position).KernelAddresses(name)
 	tokens = MlirTokenLaunch(function, position)
 	lanes = MlirDeviceSums(function, position).Lanes(Temp("gy"), Temp("gc")) + MlirGrouped(function, position).Launched
 	sizes = (List(Text) + MlirTyped.Integer.Constant(Temp("gq"), tokens.Sourced.Last)) + lanes
@@ -100,9 +100,6 @@ Finished Texts
 	label = "  ^loop" + position
 	done = (label + "gpudone:", function.Store(Temp("gl"), "%v_forResult"), "    cf.br ^loop" + position + "exit")
 	(failed, branch) + done
-Address(suffix Text, name Text) Text
-	Doubling.Address("gp", "strict_gpu_ptx") is "    %t2gp = llvm.mlir.addressof @strict_gpu_ptx : !llvm.ptr"
-	"    " + Temp(suffix) + " = llvm.mlir.addressof @" + name + " : !llvm.ptr"
 Temp(suffix Text) Text
 	Doubling.Temp("gr") is "%t2gr"
 	"%t" + position + suffix

@@ -80,7 +80,7 @@ IsFused Boolean
 Operand Text
 	Summing.Operand is "%zero"
 	Biasing.Operand is "%t2gbias"
-	Biases is not "" then MlirGpu(function, position).Temp("gbias") else "%zero"
+	Biases is not "" then MlirTemps(position).Temp("gbias") else "%zero"
 Loaded Texts
 	Summing.Loaded.Length is 0
 	MlirBiased(GpuLayerSamples.Layering, 2).IsFused is false
@@ -93,7 +93,7 @@ Fused Texts
 	Biasing.Fused(2) is "  ^loop2kernel:"
 	if IsFused is false
 		return List(Text)
-	gpu = MlirGpu(function, position)
+	temps = MlirTemps(position)
 	label = "^loop" + position
-	exit = "    cf.cond_br " + gpu.Temp("gn") + ", " + label + "exit, " + label + "kernel"
-	(function.Store(gpu.Temp("gb"), "%v_forResult"), exit, "  " + label + "kernel:")
+	exit = "    cf.cond_br " + temps.Temp("gn") + ", " + label + "exit, " + label + "kernel"
+	(function.Store(temps.Temp("gb"), "%v_forResult"), exit, "  " + label + "kernel:")
