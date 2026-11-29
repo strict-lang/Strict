@@ -16,6 +16,17 @@ constant Reread = MethodEntry(Living, instructions = Head + Added + ValueLoad + 
 constant Twice = MethodEntry(Living, instructions = Head + Added + InstructionEntry.Jump(InstructionType.LoopEnd, 7) + ShapesLoad)
 constant Quad = "(f64, f64, f64, f64) -> f64"
 constant Five = "(f64, f64, f64, f64, f64) -> ()"
+constant Self = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value")
+constant SelfShapes = InstructionEntry(InstructionType.FieldLoad, ("shapes", "Swarm"), (1, 0, -1, -2))
+constant SelfAgain = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "value")
+constant SelfSize = InstructionEntry(InstructionType.FieldLoad, ("size", "Swarm"), (3, 2, -1, -2))
+constant Built = InstructionEntry.Invoke(4, ("Strict/Swarm", "from", "Swarm", "shapes", "size"), (1, 3), -1)
+constant Copied = (Self, SelfShapes, SelfAgain, SelfSize, Built, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "system"))
+constant Held = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "system")
+constant Lived = InstructionEntry.Invoke(1, ("Strict/Swarm", "Living", "Strict/List(Strict/Shape)"), List(Number), 0)
+constant HeldAgain = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "system")
+constant Ended = (HeldAgain, SelfSize, Built, InstructionEntry.Return(4))
+constant Advancing = MethodEntry("Advanced", List(MemberEntry), "Strict/Swarm", Copied + Held + Lived + Ended)
 Member Text
 	Given.Member is "shapes"
 	MlirGiven(MlirFunction(Types, Swarm, Reread), 2).Member is ""
@@ -133,3 +144,21 @@ Destine(temp Text) Texts
 	names = (temp + "l", temp + "i", temp + "n", temp + "s", temp + "e")
 	destined = "    func.call @strict_struct_destine_given(" + Text.Combine(names, ", ") + ") : " + Five
 	(function.Load(temp + "s", "%v_" + Member), function.Load(temp + "e", "%v_value"), destined)
+Holder Text
+	MlirGiven(MlirGiving.Giving.function, MlirGiving.Giving.position).Holder is "system"
+	MlirGiven(MlirGiving.Giving.function, 4).Holder is ""
+	instance = PayloadDecoder(function.method.instructions(position)).Instance
+	writer = instance < 0 then Number.NotFound else MlirKinds(function).Writer(position, instance)
+	if writer < 0
+		return ""
+	loaded = function.method.instructions(writer)
+	name = loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
+	name is in function.Parameters or MlirGiven(function, 0).IsMember(name) then "" else name
+HasOwner(at Number) Boolean
+	MlirGiven(MlirGiving.Giving.function, MlirGiving.Giving.position).HasOwner(7) is false
+	kinds = MlirKinds(function)
+	owner = TypeEntry.ShortName(function.method.instructions(position).texts(0))
+	for PayloadDecoder(function.method.instructions(at)).Arguments
+		if kinds.KindOf(at, value) is owner
+			return true
+	false

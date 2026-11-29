@@ -8,7 +8,7 @@ constant Advanced = InstructionEntry.Invoke(2, ("Strict/Swarm", "Advanced", "Str
 constant Back = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "current")
 constant Ended = (InstructionEntry.Jump(InstructionType.LoopEnd, 4), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "current"), InstructionEntry.Return(0))
 constant Advancing = MethodEntry("Advance", List(MemberEntry) + Start, "Strict/Swarm", Seeded + Counted + (Current, Advanced, Back) + Ended)
-constant Swarm = TypeEntry("Strict/Swarm", MlirGiven.Swarm.members, (MlirGiven.Living, MlirGiving.Advancing, Advancing))
+constant Swarm = TypeEntry("Strict/Swarm", MlirGiven.Swarm.members, (MlirGiven.Living, MlirGiven.Advancing, Advancing))
 constant Types = (MlirSteps.Maker, Swarm)
 constant Handing = MlirHanding(MlirFunction(Types, Swarm, Advancing), 5)
 constant Twice = MethodEntry(Advancing, instructions = Seeded + Counted + (Current, Advanced, Back, Current) + Ended)
@@ -22,12 +22,12 @@ Local Text
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke or Loop < 0
 		return ""
-	giving = MlirGiving(function, position)
-	name = giving.Holder
+	given = MlirGiven(function, position)
+	name = given.Holder
 	next = MlirFollowing(function, position).Next(entry)
 	isStore = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) is entry.payload(0)
 	isBack = isStore then next.texts(0) is name else false
-	isBack and Loads(name) is 1 and IsSeeded(name) and giving.HasOwner(position) is false then name else ""
+	isBack and Loads(name) is 1 and IsSeeded(name) and given.HasOwner(position) is false then name else ""
 Loop Number
 	Handing.Loop is 3
 	MlirHanding(Handing.function, 1).Loop is -1
