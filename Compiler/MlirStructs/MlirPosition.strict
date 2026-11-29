@@ -1,5 +1,5 @@
 has exact MlirExact
-constant Single = MlirPosition(MlirExact(MlirDeviceStatements.Singled, 2))
+constant Single = MlirPosition(MlirExact(MlirKernelSamples.DeviceSingled, 2))
 constant Double = MlirPosition(MlirExact(MlirSteps.Twicing, 2))
 constant Shifted = MlirPosition(MlirExact(MlirGuards.Shifted, 6))
 constant Loaded = Single.exact.function.Load("%kf", "%r1")

@@ -22,3 +22,5 @@ constant Making = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntr
 constant Rows = RowStart + RadiusLoop + PixelBase + PixelOffset + PixelStride + PixelAdded + SumStored + MlirTokenSamples.SumReturned
 constant Row = MlirFunction(List(TypeEntry) + MlirFunction.Shape + MlirLayout.Byting, MlirFunction.Shape, MethodEntry("Row", Parameters, "Strict/Number", Rows))
 constant Lanes = MlirFunction((MlirLayout.Byting, Rgb, Rgba), Rgb, Making)
+constant DeviceSummed = MlirFunction(GpuLayerSamples.Layering.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed)
+constant DeviceSingled = MlirFunction(MlirSteps.Twicing, Float = "f32")

@@ -3,7 +3,7 @@ has position Number
 constant Doubling = MlirGpuCheck(MlirSteps.Doubling, 2)
 constant Timing = MlirGpuCheck(MlirSteps.Timing, 2)
 constant Layering = MlirGpuCheck(GpuLayerSamples.Layering, 2)
-constant Summed = MlirDeviceStatements.Summed
+constant Summed = MlirKernelSamples.DeviceSummed
 constant Absolute = MlirFunction(List(TypeEntry) + GpuNumberSamples.Numbered, GpuNumberSamples.Numbered, GpuNumberSamples.Absolute)
 constant Powered = MlirFunction(List(TypeEntry) + GpuNumberSamples.Numbered, GpuNumberSamples.Numbered, GpuNumberSamples.Powered)
 constant Floored = MlirFunction(Powered.types, Powered.type, GpuNumberSamples.Floored)

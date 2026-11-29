@@ -1,5 +1,5 @@
 has exact MlirExact
-constant Single = MlirRational(MlirExact(MlirDeviceStatements.Singled, 2))
+constant Single = MlirRational(MlirExact(MlirKernelSamples.DeviceSingled, 2))
 constant Double = MlirRational(MlirExact(MlirSteps.Twicing, 2))
 constant Adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1))

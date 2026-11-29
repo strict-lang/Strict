@@ -26,7 +26,7 @@ constant Logarithmic = InstructionEntry.Invoke(1, ("Strict/Number", "Logarithm",
 constant Natives = ("Floor", "Logarithm", "from", "Sin", "Cos")
 constant Approximations = ("Logarithm", "Sin", "Cos")
 constant Symbols = ("logarithm", "sine", "cosine")
-constant Summing = MlirDeviceCalls(GpuLayerSamples.Layering, 5, MlirDeviceStatements.Summed)
+constant Summing = MlirDeviceCalls(GpuLayerSamples.Layering, 5, MlirKernelSamples.DeviceSummed)
 Temp(suffix Text) Text
 	Twice.Temp("i") is "%d4i"
 	"%d" + at + suffix

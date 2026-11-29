@@ -1,6 +1,6 @@
 has function MlirFunction
 has at Number
-constant Summed = MlirFunction(MlirDeviceStatements.Summed, Float = "f32")
+constant Summed = MlirFunction(MlirKernelSamples.DeviceSummed, Float = "f32")
 constant Summing = MlirDeviceDot(Summed, 2)
 constant Squaring = MlirDeviceDot(MlirFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, GpuNumberSamples.Squared, List(Number), -1, "", "f32"), 2)
 constant Loads = (InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister)
@@ -18,7 +18,7 @@ constant StoreAt = 14
 constant SquareTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
 IsDot Boolean
 	Summing.IsDot
-	MlirDeviceDot(MlirDeviceStatements.Summed, 2).IsDot is false
+	MlirDeviceDot(MlirKernelSamples.DeviceSummed, 2).IsDot is false
 	MlirDeviceDot(Summed, 3).IsDot is false
 	Squaring.IsDot
 	instructions = function.method.instructions
@@ -77,7 +77,7 @@ IsIndexed(load Number) Boolean
 IsCovered Boolean
 	MlirDeviceDot(Summed, 12).IsCovered is false
 	MlirDeviceDot(Summed, 0).IsCovered is false
-	MlirDeviceDot(MlirDeviceStatements.Summed, 5).IsCovered is false
+	MlirDeviceDot(MlirKernelSamples.DeviceSummed, 5).IsCovered is false
 	MlirDeviceDot(Summed, 5).IsCovered
 	MlirDeviceDot(Summed, 11).IsCovered
 	MlirDeviceDot(Squaring.function, 17).IsCovered
