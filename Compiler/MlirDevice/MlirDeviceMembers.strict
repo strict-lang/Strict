@@ -1,6 +1,6 @@
 has function MlirFunction
 constant Head = MlirFunction(List(TypeEntry) + GpuChoiceSamples.Headed, GpuChoiceSamples.Headed, GpuChoiceSamples.Head)
-constant Heading = MlirDeviceMembers(MlirGpuCheck.Heading.function)
+constant Heading = MlirDeviceMembers(GpuChoiceSamples.Headings)
 constant WholeHead = MlirDeviceMembers(MlirFunction(Head, Whole = List(Text) + "heads"))
 Names Texts
 	MlirDeviceMembers(Head).Names is ("heads", "weights")
@@ -49,7 +49,7 @@ IsMember(at Number, name Text) Boolean
 	MlirDeviceMembers(Head).IsMember(1, "weights")
 	MlirDeviceMembers(Head).IsMember(0, "position") is false
 	kind = MlirLayout(function).Represent(MlirKinds(function).VariableKind(at, name))
-	name is in Direct(function) and (kind is in MlirGpuCheck.Values or IsList(name))
+	name is in Direct(function) and (kind is in MlirDeviceNatives.Values or IsList(name))
 Passable(at Number) List(MlirFunction)
 	Heading.Passable(4).Length is 1
 	Heading.Passable(4).First.method.Name is "Head"
@@ -61,7 +61,7 @@ IsNativeCall(at Number) Boolean
 	MlirDeviceMembers(MlirGpuCheck.Floored).IsNativeCall(1)
 	entry = function.method.instructions(at)
 	isFrom = entry.texts(1) is "from"
-	isNumbered = MlirLayout(function).Represent(TypeEntry.ShortName(entry.texts(0))) is in MlirGpuCheck.Values
+	isNumbered = MlirLayout(function).Represent(TypeEntry.ShortName(entry.texts(0))) is in MlirDeviceNatives.Values
 	isRounding = MlirDeviceNatives.IsRounding(entry)
 	isOwn = isFrom and isRounding is false and MlirCallees(function.types).Call(function, at).Length > 0
 	entry.texts(1) is in MlirDeviceNatives.Natives and (isFrom is false or isNumbered and isOwn is false)

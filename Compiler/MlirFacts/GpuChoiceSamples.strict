@@ -34,3 +34,4 @@ constant MaximumCalled = (InstructionEntry(InstructionType.CheckError, List(Text
 constant Maximized = MethodEntry("Largest", Scoring, "Strict/Number", FirstScore + Positioning + ScoreIndexed + MaximumCalled + LargestStored + LargestReturned)
 constant Maximizing = TypeEntry("Strict/Chosen", List(MemberEntry), List(MethodEntry) + Maximized)
 constant Numbered = TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry) + Maximum)
+constant Headings = MlirFunction(List(TypeEntry) + Headed, Headed, Heading)

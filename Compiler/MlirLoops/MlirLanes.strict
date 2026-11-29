@@ -111,25 +111,3 @@ Initial(entry InstructionEntry, name Text) Number
 		if value.Name is name and value.initial.Length > 0
 			number = PayloadDecoder(value.initial.First).Value(0).number
 	number
-IsLaneEntry(at Number) Boolean
-	MlirLanes(Sample.function, 0).IsLaneEntry(3)
-	MlirLanes(Sample.function, 0).IsLaneEntry(0) is false
-	MlirLanes(Sample.function, 0).IsLaneEntry(4)
-	Sizes.IsLaneEntry(2) is false
-	entry = function.method.instructions(at)
-	if entry.kind is InstructionType.IndexCall
-		element = MlirKinds(function).ElementKind(MlirKinds(function).VariableKind(at, entry.texts(0)))
-		return MlirShapes(function).IsPacked(element)
-	isNamed = entry.kind is in (InstructionType.FieldLoad, InstructionType.Invoke)
-	isNamed and MlirShapes(function).IsPacked(entry.texts(entry.kind is InstructionType.FieldLoad then 1 else 0))
-IsTouched Boolean
-	MlirLanes(Collecting, 2).IsTouched
-	MlirLanes(MlirSteps.Listing, 1).IsTouched is false
-	kinds = MlirKinds(function)
-	element = kinds.ElementKind(kinds.KindOf(position, function.method.instructions(position).payload(0)))
-	if MlirShapes(function).IsPacked(element)
-		return true
-	for Range(position + 1, function.method.LoopEndOf(position))
-		if IsLaneEntry(value)
-			return true
-	MlirShapes(function).IsPacked(kinds.ElementKind(kinds.VariableKind(position, "forResult")))

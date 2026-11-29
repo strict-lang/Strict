@@ -1,3 +1,4 @@
+constant Values = ("Number", "Boolean")
 constant Natives = ("Floor", "Logarithm", "from", "Sin", "Cos")
 IsRounding(entry InstructionEntry) Boolean
 	MlirDeviceNatives.IsRounding(MlirDeviceCalls.Rounding)

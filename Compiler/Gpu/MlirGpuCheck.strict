@@ -10,23 +10,23 @@ constant Floored = MlirFunction(Powered.types, Powered.type, GpuNumberSamples.Fl
 constant Flooring = Floored.method.instructions(1)
 constant Moves = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable)
 constant Controls = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd, InstructionType.LoopEnd, InstructionType.CheckError)
-constant Values = ("Number", "Boolean")
+constant Values = MlirDeviceNatives.Values
 constant Brief = (MlirSteps.Emptied, InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 123))
 constant Words = MethodEntry(GpuNumberSamples.Ranged, instructions = Brief + GpuNumberSamples.Ranged.instructions.Slice(3, 5))
 constant Short = MlirGpuCheck(MlirFunction(MlirSteps.Ranging, method = Words), 3)
-constant Heading = MlirGpuCheck(MlirFunction(List(TypeEntry) + GpuChoiceSamples.Headed, GpuChoiceSamples.Headed, GpuChoiceSamples.Heading), 2)
+constant Heading = MlirGpuCheck(GpuChoiceSamples.Headings, 2)
 constant Rows = ("", "List(Number)", "List(Numbers)", "List(List(Number))")
 constant Compiled = MlirGpuCheck(MlirFunction(MlirSteps.Doubling, safeCalls = Dictionary(("Rows_Twice_1", 2)), types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + MlirSteps.Rows), 2)
 IsGpu Boolean
 	MlirGpuCheck(MlirSteps.Ranging, 3).IsGpu and Short.IsGpu is false
 	MlirGpuCheck(MlirSteps.Doubling, 2).IsGpu and Compiled.IsGpu is false
-	MlirCost(function, position).IsCompiler then false else IsShort is false and IsKernelLoop
+	MlirKernelChoice(function, position).IsCompiler then false else IsShort is false and IsKernelLoop
 IsShort Boolean
 	Short.IsShort and Doubling.IsShort is false and MlirGpuCheck(MlirSteps.Ranging, 3).IsShort is false
 	opened = function.method.instructions(position)
 	counted = opened.payload(1) is 1 then opened.payload(2) else opened.payload(0)
 	count = MlirInstruction(function, position).Constant(counted, -1)
-	count > 0 and count < MlirCost.Device
+	count > 0 and count < MlirKernelChoice.Device
 IsKernelLoop Boolean
 	Doubling.IsKernelLoop
 	Heading.IsKernelLoop
@@ -37,7 +37,7 @@ IsKernelLoop Boolean
 	MlirGpuCheck(MlirDeviceRows.Picking, 2).IsKernelLoop
 	Short.IsKernelLoop
 	isListed = MlirInstruction(function, position).Collection is in Rows or MlirWholeKernel(function, position).IsKernel
-	if isListed is false or IsPure is false or MlirLanes(function, position).IsTouched
+	if isListed is false or IsPure is false or MlirKernelChoice(function, position).IsTouched
 		return MlirWholeKernel(function, position).IsKernel
 	IsDeviceBody or MlirWholeKernel(function, position).IsKernel
 IsPure Boolean

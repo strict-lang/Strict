@@ -14,7 +14,6 @@ constant Doubler = MethodEntry("Doubler", List(MemberEntry) + RowsMember, "Stric
 constant Untimed = MlirFunction(MlirPurity.Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 1)))
 constant Devices = MlirCost(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, Doubler), 2)
 constant Reader = RowsLoop + MlirSteps.FileExists + DoubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
-constant Device = 4096
 constant SlowLoop = MlirCost(MlirFunction(Doubling.function, method = MethodEntry(Doubling.function.method, declaredType = "Slow(Numbers)")), 2)
 constant Normed = MlirGroups.Norming.function
 constant Norming = MlirCost(Normed, 2)
@@ -22,15 +21,11 @@ Threshold Number
 	SlowLoop.Threshold is Doubling.Threshold
 	Doubling.Threshold is 6250
 	Filtering.Threshold is 8334
-	Devices.Threshold is Device
+	Devices.Threshold is MlirKernelChoice.Device
 	MlirCost(MlirFunction(Devices.function, method = MethodEntry(Doubler, instructions = Reader)), 2).Threshold is 3
 	count = (Work / Iteration).Ceiling
 	isDevice = Iteration < Outside and IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
-	count.Maximum(isDevice then Device else 2)
-IsCompiler Boolean
-	MlirCost(MlirParallel.Compiling.function, 2).IsCompiler
-	MlirCost(MlirSteps.Doubling, 2).IsCompiler is false
-	function.types.Length > 0 then TypeEntry.ShortName(function.types.First.Name) is "Strict" else false
+	count.Maximum(isDevice then MlirKernelChoice.Device else 2)
 IsDevice(inspected MlirFunction, first Number, last Number, depth Number) Boolean
 	Devices.IsDevice(Devices.function, 3, 6, 0)
 	Doubling.IsDevice(Doubling.function, 3, 6, 0) is false

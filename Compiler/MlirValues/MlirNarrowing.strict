@@ -79,7 +79,7 @@ IsCandidate Boolean
 	MlirNarrowing(MlirKernel.Doubling.function, 2).IsCandidate is false
 	Forced.IsCandidate is false
 	Summing.IsCandidate and Compiling.IsCandidate is false
-	if MlirCost(function, position).IsCompiler or TypeEntry.IsBaseName(TypeEntry.ShortName(function.type.Name))
+	if MlirKernelChoice(function, position).IsCompiler or TypeEntry.IsBaseName(TypeEntry.ShortName(function.type.Name))
 		return false
 	if MlirKernelShape(function, position).IsSimple is false
 		return false

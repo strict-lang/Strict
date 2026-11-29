@@ -63,7 +63,7 @@ IsRequired Boolean
 	Running.IsRequired is false
 	check = MlirGpuCheck(function, position)
 	isListed = MlirInstruction(function, position).Collection is in MlirGpuCheck.Rows
-	isPlain = isListed and MlirLanes(function, position).IsTouched is false and check.IsPure
+	isPlain = isListed and MlirKernelChoice(function, position).IsTouched is false and check.IsPure
 	HasContract and isPlain and MlirNarrowing(function, position).IsFew is false and check.IsGpu is false
 HasContract Boolean
 	Weighing.HasContract

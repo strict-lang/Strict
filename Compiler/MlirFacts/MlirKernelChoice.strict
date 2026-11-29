@@ -1,6 +1,7 @@
 has function MlirFunction
 has position Number
 constant RealField = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))
+constant Device = 4096
 IsFiltering Boolean
 	MlirKernelChoice(MlirFiltering.Keeping.function, MlirFiltering.Keeping.position).IsFiltering
 	MlirKernelChoice(MlirFiltering.Filtering.function, MlirFiltering.Filtering.position).IsFiltering
@@ -76,3 +77,29 @@ IsRecordRead(entry InstructionEntry) Boolean
 	source = kinds.Writer(position, entry.payload(1))
 	isIndexed = source >= 0 and function.method.instructions(source).kind is InstructionType.IndexCall
 	isIndexed and RecordSlots(kinds.VariableKind(source, function.method.instructions(source).texts(0))) > 0
+IsCompiler Boolean
+	MlirKernelChoice(MlirParallel.Compiling.function, 2).IsCompiler
+	MlirKernelChoice(MlirSteps.Doubling, 2).IsCompiler is false
+	function.types.Length > 0 then TypeEntry.ShortName(function.types.First.Name) is "Strict" else false
+IsLaneEntry(at Number) Boolean
+	MlirKernelChoice(MlirLanes.Sample.function, 0).IsLaneEntry(3)
+	MlirKernelChoice(MlirLanes.Sample.function, 0).IsLaneEntry(0) is false
+	MlirKernelChoice(MlirLanes.Sample.function, 0).IsLaneEntry(4)
+	MlirKernelChoice(MlirLanes.Sizes.function, MlirLanes.Sizes.position).IsLaneEntry(2) is false
+	entry = function.method.instructions(at)
+	if entry.kind is InstructionType.IndexCall
+		element = MlirKinds(function).ElementKind(MlirKinds(function).VariableKind(at, entry.texts(0)))
+		return MlirShapes(function).IsPacked(element)
+	isNamed = entry.kind is in (InstructionType.FieldLoad, InstructionType.Invoke)
+	isNamed and MlirShapes(function).IsPacked(entry.texts(entry.kind is InstructionType.FieldLoad then 1 else 0))
+IsTouched Boolean
+	MlirKernelChoice(MlirLanes.Collecting, 2).IsTouched
+	MlirKernelChoice(MlirSteps.Listing, 1).IsTouched is false
+	kinds = MlirKinds(function)
+	element = kinds.ElementKind(kinds.KindOf(position, function.method.instructions(position).payload(0)))
+	if MlirShapes(function).IsPacked(element)
+		return true
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if IsLaneEntry(value)
+			return true
+	MlirShapes(function).IsPacked(kinds.ElementKind(kinds.VariableKind(position, "forResult")))
