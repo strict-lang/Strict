@@ -24,6 +24,7 @@ constant SizeParameters = Scope(("from", "from types"), ("Width,Height", "Number
 constant FontMembers = Scope(("atlas", "volume"), ("Size", "Number"))
 constant FontParameters = Scope(("from", "from types"), ("atlas,volume", "Size,Number"))
 constant AtlasTypes = KnownTypes(("Font", "Size"), (FontMembers, SizeMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (FontParameters, SizeParameters))
+constant GenericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
 constant Atlased = NamedArguments(ValueCodegen(TypeInference(AtlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(AtlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
 Arrange(call SyntaxNode, block CodeBlock) SyntaxNode slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
@@ -33,7 +34,8 @@ Arrange(call SyntaxNode, block CodeBlock) SyntaxNode slow
 	Curved.Arrange(SyntaxParser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Identifier"
 	positional = Positional(call)
 	isType = IsConstructor(call)
-	isReplacing = isType and positional > 0 and values.TypeOf(call.children(0), block) is call.text
+	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""
+	isReplacing = isType and values.inference.types.BaseName(copied) is call.text
 	if isType is false or isReplacing
 		return call
 	names = values.target.FromNames(call.text)
@@ -42,6 +44,7 @@ IsConstructor(call SyntaxNode) Boolean
 	Parts.IsConstructor(Parts.Parse("Part")) is false
 	Parts.Arrange(Parts.Parse("Part(Part(1), mask = 3)"), CodeBlock.Empty) to Text is "Part(Part(1), mask = 3)"
 	Parts.Arrange(Parts.Parse("Missing(1)"), CodeBlock.Empty) to Text is "Missing(1)"
+	Parts.Arrange(Parts.Parse("Part(part, mask = 3)"), GenericPart) to Text is "Part(part, mask = 3)"
 	Parts.IsConstructor(Masked)
 	Parts.IsConstructor(SyntaxParser(Tokenizer("Missing(1)").Tokens).Parse) is false
 	isOwnMethod = values.target.Header(call.text).tokens.Length > 0
