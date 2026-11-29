@@ -32,6 +32,15 @@ Remainders(numbers Numbers) Numbers
 	LoopSpeed.Remainders((15.5, -8, 13.999999999999998, 9007199254740996)) is (1.5, -1, 6.999999999999998, 1)
 	for numbers
 		value % Divisor
+Rising(numbers Numbers) Numbers
+	LoopSpeed.Rising((0, 1, 2, -5)) is (0, 1, 1, 0)
+	LoopSpeed.Rising(List(Number)).Length is 0
+	for numbers
+		index > 0 and numbers(index - 1) < value then 1 else 0
+Risings(count Number) Numbers native
+	LoopSpeed.Risings(2000000).First is 0
+	LoopSpeed.Risings(2000000).Sum is 1714284
+	Rising(Remainders(Enumerate(count + 6)).Slice(6, count))
 Gather(table Numbers, picks Numbers) Numbers
 	LoopSpeed.Gather((5, 6, 7), (2, 0)) is (7, 5)
 	for picks
