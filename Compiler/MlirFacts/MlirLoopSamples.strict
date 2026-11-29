@@ -24,3 +24,4 @@ constant Paired = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunctio
 constant SinglePaired = MlirFunction(Paired, Float = "f32")
 constant ReturningLoop = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
 constant Returned = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Number", ReturningLoop))
+constant FastDoubling = MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2)

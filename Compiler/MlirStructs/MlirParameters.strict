@@ -56,7 +56,7 @@ Defer(name Text, position Text, result Text) Texts
 	Reading.Defer("a", "%i", "%x")(0) is "    %xa = func.call @strict_deferred_at(%n_a, %i, %failed)" + DeferredTypes
 	Reading.Defer("a", "%i", "%x").Last is "    %x = llvm.load %xp" + ReadScope + " : !llvm.ptr -> f64"
 	call = " = func.call @strict_deferred_at(%n_" + name + ", " + position + ", %failed)" + DeferredTypes
-	address = " = llvm.getelementptr %h_" + name + "[" + result + "a]" + MlirFastLoop.Pointer + "f64"
+	address = " = llvm.getelementptr %h_" + name + "[" + result + "a]" + MlirFunction.ElementAt + "f64"
 	loaded = "    " + result + " = llvm.load " + result + "p" + ReadScope + " : !llvm.ptr -> f64"
 	("    " + result + "a" + call, "    " + result + "p" + address, loaded)
 Fix(name Text) Text

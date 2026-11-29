@@ -93,7 +93,7 @@ Ended Texts
 	added = statements.Operation("w", "arith.addi", "k", "o")
 	stored = "    llvm.store " + statements.Temp("w") + ", " + counter + " : i64, !llvm.ptr"
 	one = values.Line("o", "arith.constant 1 : i64")
-	stepped = MlirLoops(statements.function, statements.position).Step((loaded, one, added, stored), begin)
+	stepped = MlirLoopFrame(statements.function, statements.position).Step((loaded, one, added, stored), begin)
 	stepped + ("  ^loop" + begin + "exit:") + Restore(begin)
 Restore(begin Number) Texts
 	End.Restore(6).Length is 2

@@ -78,7 +78,7 @@ Formats Texts
 	(list, packed, "    " + Temp("zb") + " = arith.constant 17 : i64", brain)
 Variant(width Text, letter Text) Texts
 	MlirWired.Defer(Doubling).Variant("16", "h").First is "  ^fhloop2packed:"
-	packed = MlirParallel(MlirFunction(function, Packing = MlirFastLoop.Iterated + " " + width), position).Iterated
+	packed = MlirParallel(MlirFunction(function, Packing = MlirFunction.Iterated + " " + width), position).Iterated
 	Rename(List(Text) + ("  ^loop" + position + "packed:") + packed, letter)
 Rename(lines Texts, letter Text) Texts
 	Doubling.Rename(List(Text) + "    %t2m = arith.cmpi slt, %t2ki, %to : i64", "s").Last.EndsWith("%fs2ki, %to : i64")

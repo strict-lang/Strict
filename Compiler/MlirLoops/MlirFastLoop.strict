@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
 constant Doubler = MlirKernel.Doubler
-constant Doubling = MlirFastLoop(MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2), 2)
+constant Doubling = MlirFastLoop(MlirLoopSamples.FastDoubling, 2)
 constant Summed = MlirKernel.Summing.function
 constant Summing = MlirFastLoop(MlirFunction(Summed.types, Summed.type, Summed.method, List(Number), 1), 1)
 constant Halving = MlirFastLoop(MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 16"), 2)
@@ -13,8 +13,8 @@ constant Shifting = MlirFastLoop(MlirFunction(Shifted.types, Shifted.type, Shift
 constant Guarded = MlirKernel.Guarding.function
 constant Guarding = MlirFastLoop(MlirFunction(Guarded.types, Guarded.type, Guarded.method, List(Number), 1), 1)
 constant Byting = MlirFastLoop(MlirFunction(MlirPlacing.Bytings.types, MlirPlacing.Bytings.type, MlirPlacing.Bytings.method), 2)
-constant Pointer = " : (!llvm.ptr, i64) -> !llvm.ptr, "
-constant Iterated = "for"
+constant Pointer = MlirFunction.ElementAt
+constant Iterated = MlirFunction.Iterated
 constant Items = " : (f64) -> !llvm.ptr"
 Temp(suffix Text) Text
 	Doubling.Temp("ki") is "%t2ki"

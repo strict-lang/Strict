@@ -7,8 +7,8 @@ constant Indexing = MlirBytes(MlirFunction(List(TypeEntry) + MlirFunction.Shape,
 constant Placed = MlirSteps.Looped + (InstructionEntry.LoadNumber(1, 0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "numbers(value)"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
 constant Placing = MlirBytes(MlirFunction(Valuing.function, method = MethodEntry(Valuing.function.method, instructions = Placed)), 1)
 constant Iterating = MlirBytes(MlirSteps.Bytewise, 1)
-constant Collecting = MlirBytes(MlirFastLoop.Byting.function, 2)
-constant Doubling = MlirBytes(MlirFastLoop.Doubling.function, 2)
+constant Collecting = MlirBytes(MlirFunction(MlirPlacing.Bytings.types, MlirPlacing.Bytings.type, MlirPlacing.Bytings.method), 2)
+constant Doubling = MlirBytes(MlirLoopSamples.FastDoubling, 2)
 constant Laning = MlirBytes(MlirLanes.Collecting, 2)
 constant Singling = MlirBytes(MlirFunction(List(TypeEntry), MlirFunction.Shape, MlirPlacing.Singles.method), 2)
 constant Threes = (MlirSteps.Emptied, InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoopBegin(0, -1)) + MlirValidated.Pushed
@@ -54,7 +54,7 @@ Hoist(items Text, list Text, itemizer = "items") Texts
 	Doubling.Hoist("%h", "%v") is ("    %h = func.call @strict_list_items(%v) : (f64) -> !llvm.ptr")
 	Laning.Hoist("%h", "%v")(1) is "    %h = func.call @strict_list_lane_items(%v) : (f64) -> !llvm.ptr"
 	MlirBytes(MlirFunction(Doubling.function, Packing = "for 32"), 2).Hoist("%h", "%v").First.IndexOf("_data(%v)") > 0
-	reader = MlirWidths(function, position).Element(MlirFastLoop.Iterated) is "f64" then itemizer else "data"
+	reader = MlirWidths(function, position).Element(MlirFunction.Iterated) is "f64" then itemizer else "data"
 	plain = "    " + items + " = func.call @strict_list_" + reader + "(" + list + ") : (f64) -> !llvm.ptr"
 	if IsIterated is false
 		return List(Text) + plain

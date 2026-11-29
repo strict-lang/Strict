@@ -94,9 +94,9 @@ Operate(kind Number, left Text, right Text) Text
 	Copy.Operate(InstructionType.Modulo, "%a", "%b").IndexOf("@strict_remainder(%a, %b)") > 0
 	Copy.Operate(InstructionType.Add, "%a", "%b") is "    %t0c = arith.addf %a, %b : f64"
 	Summing.Operate(InstructionType.Add, "%a", "%b") is "    %t5c = arith.addf %a, %b fastmath<reassoc,contract> : f64"
-	MlirStatements(MlirFastLoop.Doubling.function, 6).Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
+	MlirStatements(MlirLoopSamples.FastDoubling, 6).Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
 	Copy.Operate(InstructionType.Power, "%a", "%b").IndexOf("@strict_power(%a, %b)") > 0
-	MlirStatements(MlirFastLoop.Doubling.function, 6).Operate(InstructionType.Power, "%a", "%b").IndexOf("intr.pow(") > 0
+	MlirStatements(MlirLoopSamples.FastDoubling, 6).Operate(InstructionType.Power, "%a", "%b").IndexOf("intr.pow(") > 0
 	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
 	result = "    " + Temp("c") + " = "
 	if kind is in (InstructionType.Power, InstructionType.Modulo)

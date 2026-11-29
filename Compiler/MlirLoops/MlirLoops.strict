@@ -62,7 +62,7 @@ Read Texts
 	at = "    " + Temp("ea") + " = arith.fptosi " + Temp("c") + " : f64 to i64"
 	call = "    " + Temp("g") + " = func.call @strict_steady_item(" + Temp("h") + ", " + Temp("ea") + ", " + Temp("v")
 	widths = MlirWidths(function, position, "f64", "ki", MlirParameters.ReadScope)
-	loaded = widths.Load(Temp("g"), Temp("ep"), Temp("h"), MlirFastLoop.Iterated)
+	loaded = widths.Load(Temp("g"), Temp("ep"), Temp("h"), MlirFunction.Iterated)
 	MlirDeferred(function, position).IsItemized(isChunk) then loaded else (at, call + ") : (!llvm.ptr, i64, f64) -> f64")
 Element Text
 	Listing.Element.StartsWith("    %t1g = func.call @strict_hoisted_item(%t1h, %t1c, %t1hv, %t1v)")
@@ -108,10 +108,9 @@ Presized Texts
 	Collecting.Presized.Last is "    llvm.store %t1r, %v_forResult : f64, !llvm.ptr"
 	MlirLoops(MlirParallel.Byting.function, 2).Presized.Length is 0
 	Spelling.Presized is TextCreated
-	isForked = MlirKernelChoice(function, position).IsCollected and MlirKernelChoice(function, position).IsParallel
-	isSpelling = MlirSpelling(function, position).IsSpelling
-	if (MlirInstruction(function, position).IsCollecting or isSpelling) is false or isForked
+	if MlirLoopFrame(function, position).IsPresized is false
 		return List(Text)
+	isSpelling = MlirSpelling(function, position).IsSpelling
 	constant capacity = "    " + Temp("a") + " = arith.maximumf " + Temp("n") + ", %zero : f64"
 	reset = function.Store("%zero", "%spelled" + position)
 	text = (MlirMemory(function, position).Call(Temp("r"), "strict_text_new", List(Text) + Temp("a")), reset)
@@ -122,6 +121,7 @@ Presized Texts
 End Texts
 	MlirLoopFrame(Nested.function, Nested.position).Outered.Last is "    llvm.store %t0y, %v_outer : f64, !llvm.ptr"
 	MlirLoops(Counting.function, 1).End.Length is 8
+	MlirLoops(Returned, 2).End.First is "  ^loop0exit:"
 	begin = function.method.LoopBeginOf(position)
 	if function.method.instructions(begin).payload(1) is 1
 		ranged = MlirRangeLoop(function, position)
@@ -131,16 +131,6 @@ End Texts
 	next = "    " + Temp("w") + " = arith.addf " + Temp("k") + ", " + Temp("u") + " : f64"
 	store = "    llvm.store " + Temp("w") + ", %loop" + begin + " : f64, !llvm.ptr"
 	restore = (function.Store("%t" + begin + "x", "%v_index"), function.Store("%t" + begin + "y", "%v_value"))
-	tail = Step((load, one, next, store), begin) + ("  ^loop" + begin + "exit:")
-	tail + restore + MlirLoopFrame(function, position).Restore(begin) + MlirKernel(function, begin).Joined
-Step(steps Texts, begin Number) Texts
-	MlirLoops(Returned, 2).End.First is "  ^loop0exit:"
-	MlirLoops(Counting.function, 1).Step(List(Text) + "a", 0) is ("a", "    cf.br ^loop0")
-	function.method.instructions(position - 1).kind is InstructionType.Return then List(Text) else steps + Back(begin)
-Back(begin Number) Texts
-	MlirLoops(Counting.function, 1).Back(0).Length is 1
-	MlirLoops(Repeated, 1).Back(0).Last is "    cf.cond_br %t1f, ^loop0, ^loop0exit"
-	if -1 is not in function.method.instructions(position).payload
-		return List(Text) + ("    cf.br ^loop" + begin)
-	flag = "    " + Temp("f") + " = llvm.load %flag : !llvm.ptr -> i1"
-	(flag, "    cf.cond_br " + Temp("f") + ", ^loop" + begin + ", ^loop" + begin + "exit")
+	frame = MlirLoopFrame(function, position)
+	tail = frame.Step((load, one, next, store), begin) + ("  ^loop" + begin + "exit:")
+	tail + restore + frame.Restore(begin) + MlirKernel(function, begin).Joined

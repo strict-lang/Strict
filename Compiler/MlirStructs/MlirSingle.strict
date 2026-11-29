@@ -72,7 +72,7 @@ Current Texts
 	if MlirInstruction(function, position).Collection is ""
 		return (index, "    " + Temp("gs") + " = arith.sitofp " + Temp("ki") + " : i64 to f32")
 	widths = MlirWidths(function, position, "f32")
-	List(Text) + index + widths.Load(Temp("gs"), Temp("gp"), Temp("h"), MlirFastLoop.Iterated)
+	List(Text) + index + widths.Load(Temp("gs"), Temp("gp"), Temp("h"), MlirFunction.Iterated)
 Looped Texts
 	Summing.Looped.Last is "    cf.br ^loop2(%t2next, %t9s : i64, f64)"
 	mutable lines = List(Mutable(Text))
@@ -103,7 +103,7 @@ Store(entry InstructionEntry, at Number) Texts
 	if entry.kind is not InstructionType.InvokeWriteToList
 		return List(Text)
 	pointer = "%t" + at + "p"
-	address = "    " + pointer + " = llvm.getelementptr " + Temp("ri") + "[" + Temp("ki") + "]" + MlirFastLoop.Pointer
+	address = "    " + pointer + " = llvm.getelementptr " + Temp("ri") + "[" + Temp("ki") + "]" + MlirFunction.ElementAt
 	(address + "f32", "    llvm.store " + Register(entry.payload(0), at) + ", " + pointer + " : f32, !llvm.ptr")
 Literal(entry InstructionEntry, at Number) Texts
 	Summing.Literal(InstructionEntry.LoadNumber(0, 2), 4).Last is "    %t4s = arith.truncf %t4sd : f64 to f32"

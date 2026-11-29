@@ -158,7 +158,7 @@ IsElementStore Boolean
 	MlirLists(Written, 1).IsElementStore
 	MlirLists(Written, 0).IsElementStore is false
 	MlirLists(MlirKinds.Graded.function, 1).IsElementStore is false
-	MlirLists(MlirFastLoop.Doubling.function, 2).Emitted is MlirFastLoop.Doubling.Emit(2)
+	MlirLists(MlirLoopSamples.FastDoubling, 2).Emitted is MlirFastLoop.Doubling.Emit(2)
 	MlirLists(Written, 1).Emitted is MlirLists(Written, 1).ElementStore(Written.method.instructions(1))
 	MlirLists(Written, 2).Emitted is MlirLists(Written, 2).Copy(Written.method.instructions(2))
 	entry = function.method.instructions(position)

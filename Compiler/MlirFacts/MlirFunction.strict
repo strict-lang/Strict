@@ -13,6 +13,8 @@ has IsDeferred Boolean = false
 has Whole Texts = List(Text)
 has kindTable MlirKindTable = MlirKindTable.Empty
 has body MlirEmitting = MlirUnwired
+constant Iterated = "for"
+constant ElementAt = " : (!llvm.ptr, i64) -> !llvm.ptr, "
 constant OperatorNames = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant WholeFailure = "    %wfailed = llvm.alloca %one x !llvm.array<9 x i64> : (i64) -> !llvm.ptr"
 constant OperatorWords = ("Plus", "Minus", "Times", "Divide", "Modulo", "Power", "Less", "More", "AtMost", "AtLeast")

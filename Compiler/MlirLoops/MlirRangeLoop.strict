@@ -78,7 +78,7 @@ Close(begin Number) Texts
 	one = "    " + Temp("u") + " = arith.constant 1 : i32"
 	next = "    " + Temp("w") + " = arith.addi " + Temp("k") + ", " + Temp("u") + " : i32"
 	store = "    llvm.store " + Temp("w") + ", " + loop + " : i32, !llvm.ptr"
-	MlirLoops(function, position).Step((load, one, next, store), begin) + Latch(begin)
+	MlirLoopFrame(function, position).Step((load, one, next, store), begin) + Latch(begin)
 Latch(begin Number) Texts
 	label = "^loop" + begin
 	moved = Advance(begin)

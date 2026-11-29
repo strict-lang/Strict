@@ -25,11 +25,11 @@ Limit(flag Text) Texts
 	few = "    " + prefix + "few = arith.cmpf olt, " + prefix + "n, " + prefix + "pt : f64"
 	(threshold, few, "    " + prefix + "fast = arith.andi " + flag + ", " + prefix + "few : i1")
 Packable Texts
-	Summing.Packable is (MlirFastLoop.Iterated, "numbers")
-	Doubling.Packable is (MlirFastLoop.Iterated, "numbers")
+	Summing.Packable is (MlirFunction.Iterated, "numbers")
+	Doubling.Packable is (MlirFunction.Iterated, "numbers")
 	loops = MlirLoops(function, position)
 	collection = MlirInstruction(loops.function, loops.position).Collection
-	mutable names = collection is "List(Number)" then List(Text) + MlirFastLoop.Iterated else List(Text)
+	mutable names = collection is "List(Number)" then List(Text) + MlirFunction.Iterated else List(Text)
 	for MlirKernelShape(function, position).Sources
 		if MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, value)) is "List(Number)"
 			names = names + value
@@ -38,7 +38,7 @@ Key(name Text, index Number) Texts
 	Summing.Key("numbers", 1).Last is "    %f1s2 = arith.addi %f1s1, %f1w1 : i64"
 	Summing.Key("for", 0).First is "    %f1k_for = func.call @strict_list_holder(%f1v) : (f64) -> !llvm.ptr"
 	prefix = "%f" + position
-	list = name is MlirFastLoop.Iterated then prefix + "v" else prefix + "l_" + name
+	list = name is MlirFunction.Iterated then prefix + "v" else prefix + "l_" + name
 	holder = prefix + "k_" + name
 	held = "    " + holder + " = func.call @strict_list_holder(" + list + ") : (f64) -> !llvm.ptr"
 	at = "    " + prefix

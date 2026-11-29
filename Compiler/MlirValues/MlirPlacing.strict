@@ -63,7 +63,7 @@ Store(register Text, pointer Text, at Number) Texts
 	MlirPlacing(Halves).Store("%d", "%p", 4).First.StartsWith("    func.call @strict_device_stored(%result, %at, %d")
 	MlirPlacing(Singles).Store("%d", "%p", 4).First.StartsWith("    func.call @strict_device_stored(%result, %at, %d")
 	MlirPlacing(MlirGuards.Shifted).Store("%d", "%p", 9).First.EndsWith("(%result, %at, %d, %results)" + Storing)
-	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + MlirFastLoop.Pointer
+	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + MlirFunction.ElementAt
 	pack = MlirLayout(function).Pack(function.method.LoopBeginOf(at))
 	if pack is in (0, MlirNumberFormats.BFloat16Format, Number.SingleBits)
 		return List(Text) + ("    func.call @strict_device_stored(%result, %at, " + register + ", %results)" + Storing)
@@ -73,7 +73,7 @@ Store(register Text, pointer Text, at Number) Texts
 Narrow(register Text, pointer Text, at Number) Texts
 	MlirPlacing(MlirDeviceStatements.Doubled).Narrow("%d", "%p", 5)(9).EndsWith("%dn, %results)" + Storing)
 	MlirPlacing(MlirDeviceStatements.Doubled).Narrow("%d", "%p", 5)(3) is "    cf.cond_br %pv, ^d5wide, ^d5narrow"
-	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + MlirFastLoop.Pointer + "f64"
+	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + MlirFunction.ElementAt + "f64"
 	compared = "    " + pointer + "v = arith.cmpi eq, %results, " + pointer + "w : i64"
 	branch = "    cf.cond_br " + pointer + "v, ^d" + at + "wide, ^d" + at + "narrow"
 	wide = (address, MlirTyped.Integer.Constant(pointer + "w", "64"), compared, branch, "  ^d" + at + "wide:")

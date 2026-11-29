@@ -4,14 +4,14 @@ has float = "f64"
 has index = "ki"
 has scope = ""
 constant Doubler = MlirKernel.Doubler
-constant Doubling = MlirWidths(MlirFastLoop.Doubling.function, 2)
+constant Doubling = MlirWidths(MlirLoopSamples.FastDoubling, 2)
 constant Halving = MlirWidths(MlirFastLoop.Halving.function, 2)
 constant Quartering = MlirWidths(MlirFastLoop.Quartering.function, 2)
 constant Sixes = MlirWidths(MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 6"), 2)
 constant Fours = MlirWidths(MlirFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 4"), 2)
 constant Paired = MlirWidths(MlirFunction(Fours.function, Packing = "for 4 numbers 6"), 2)
 constant Singles = MlirWidths(MlirFastLoop.Halving.function, 2, "f32")
-constant Narrowing = MlirWidths(MlirFastLoop.Doubling.function, 2, "f32")
+constant Narrowing = MlirWidths(MlirLoopSamples.FastDoubling, 2, "f32")
 constant Scaling = MlirWidths(MlirFastLoop.Quartering.function, 2, "f32")
 Width(source Text) Text
 	Halving.Width("numbers") is "16"
@@ -32,7 +32,7 @@ Load(result Text, address Text, items Text, source Text) Texts
 	Fours.Load("%x", "%p", "%h", "numbers").Last is "    %x = arith.extf %xn : f32 to f64"
 	MlirWidths(Fours.function, 2, "f32").Load("%x", "%p", "%h", "numbers").Last.EndsWith("-> f32")
 	type = Element(source)
-	pointer = "    " + address + " = llvm.getelementptr " + items + "[" + Temp(index) + "]" + MlirFastLoop.Pointer + type
+	pointer = "    " + address + " = llvm.getelementptr " + items + "[" + Temp(index) + "]" + MlirFunction.ElementAt + type
 	target = result + (type is float then "" else "n")
 	loaded = "    " + target + " = llvm.load " + address + scope + " : !llvm.ptr -> " + type
 	(pointer, loaded) + Widen(result, items, source)
@@ -76,7 +76,7 @@ Scale(result Text, items Text) Texts
 	Quartering.Scale("%x", "%h").First is "    %xf = arith.constant 5 : i64"
 	Scaling.Scale("%x", "%h").Last is "    %x = arith.mulf %xq, %xs : f32"
 	block = "    " + result + "b = arith.shrui " + Temp(index) + ", " + result + "f : i64"
-	address = "    " + result + "a = llvm.getelementptr " + items + "s[" + result + "b]" + MlirFastLoop.Pointer + "f32"
+	address = "    " + result + "a = llvm.getelementptr " + items + "s[" + result + "b]" + MlirFunction.ElementAt + "f32"
 	scale = "    " + result + "s = llvm.load " + result + "a : !llvm.ptr -> f32"
 	widened = "    " + result + "w = arith.extf " + result + "s : f32 to f64"
 	byte = "    " + result + "q = arith.sitofp " + result + "n : i8 to " + float

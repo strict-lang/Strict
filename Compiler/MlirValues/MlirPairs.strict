@@ -98,7 +98,7 @@ IsPresized(name Text) Boolean
 	steps = function.method.instructions
 	for Range(position + 1, steps.Length)
 		if steps(value).kind is InstructionType.LoopBegin
-			return name is "forResult" and MlirLoops(function, value).Presized.Length > 0
+			return name is "forResult" and MlirLoopFrame(function, value).IsPresized
 	false
 Write(name Text) Number
 	Sample.Default(Twice, "%s", "d3")(0) is "    %t1d3dx = arith.constant 0x3FF0000000000000 : f64"
