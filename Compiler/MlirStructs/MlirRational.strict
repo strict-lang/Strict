@@ -53,12 +53,12 @@ Compare(entry InstructionEntry, float Text, target Text) Texts
 	Double.Compare(Adding, "%f", "%c").Length is 0 and Single.Compare(Less, "%f", "%c") is Comparisons
 	if exact.Parts.Length is 0
 		return List(Text)
-	guards = MlirGuards(exact.function, exact.at)
+	origins = MlirOrigins(exact.function, exact.at)
 	left = "%r" + entry.payload(1)
 	right = "%r" + entry.payload(2)
-	if guards.IsWhole(left) and guards.IsWhole(right)
+	if origins.IsWhole(left) and origins.IsWhole(right)
 		return WholeCompare(left, right, Predicate(entry.kind), target)
-	SelectedCompare(left, right, Predicate(entry.kind), float, target, guards.IsKnown((left, right)))
+	SelectedCompare(left, right, Predicate(entry.kind), float, target, origins.IsKnown((left, right)))
 SelectedCompare(left Text, right Text, predicate Text, float Text, target Text, known Boolean) Texts
 	Wrapped.SelectedCompare("%r1", "%r6", "slt", "%f", "%c", true).Last.EndsWith("%x5i : i1")
 	compared = "    " + Temp("i") + " = arith.cmpi " + predicate + ", " + Temp("l") + ", " + Temp("r") + " : i64"
@@ -138,7 +138,7 @@ OrdinaryFloor(source Text, target Text) Texts
 	Wrapped.Floor("%r1", "%r2")(12) is "    %x5fx = arith.select %x5fv, %x5ff, %x5ff : i64"
 	Wrapped.Floor("%r1", "%r2")(13) is "    %x5fy = arith.select %x5fv, %one, %one : i64"
 	Wrapped.Floor("%r9", "%r2")(12) is "    %x5fx = arith.select %x5fv, %x5ff, %x5o_e : i64"
-	isKnown = MlirGuards(exact.function, exact.at).IsKnown(List(Text) + source)
+	isKnown = MlirOrigins(exact.function, exact.at).IsKnown(List(Text) + source)
 	fallback = isKnown then (Temp("ff"), "%one") else (Temp("o_e"), Temp("o_q"))
 	numerator = Integer("fx", "arith.select " + Temp("fv") + ", " + Temp("ff") + ", " + fallback(0))
 	denominator = Integer("fy", "arith.select " + Temp("fv") + ", %one, " + fallback(1))

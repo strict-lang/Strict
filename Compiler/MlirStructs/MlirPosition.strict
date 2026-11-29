@@ -10,7 +10,7 @@ Position(slot Text, target Text) Texts
 	loaded = exact.function.Load(target + "f", slot)
 	if exact.Parts.Length is 0
 		return (loaded, "    " + target + " = arith.fptosi " + target + "f : f64 to i64")
-	if MlirGuards(exact.function, exact.at).IsWhole(slot)
+	if MlirOrigins(exact.function, exact.at).IsWhole(slot)
 		return List(Text) + MlirTyped.Integer.Load(target, slot + "_e")
 	ReducedPosition(slot, target, loaded)
 ReducedPosition(slot Text, target Text, loaded Text) Texts

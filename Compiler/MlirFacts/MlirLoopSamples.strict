@@ -5,3 +5,4 @@ constant AddedWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToLis
 constant Looped = NumbersLoop + ElementRead + ValueAdded + AddedWritten
 constant Body = List(InstructionEntry) + MlirSteps.Emptied + Looped
 constant Doubler = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Doubled", List(MemberEntry) + MlirSteps.Items, "Strict/List(Number)", Body))
+constant Offset = MemberEntry("offset", "Strict/Number", List(InstructionEntry), false)
