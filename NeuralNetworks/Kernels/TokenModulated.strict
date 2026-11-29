@@ -7,7 +7,7 @@ Modulated BFloat16s
 	TokenModulated((3, 4), (1, 2), (0.5, 0, 1, 1, 0, 0), 0, 0.000001).Modulated(1).IsNearlyEqual(4.525483)
 	TokenModulated(Zeros(3072, 1), Zeros(3072, 2), Zeros(18432, 0.5), 0, 0.000001).Modulated.First.IsNearlyEqual(3.5)
 	width = weights.Length
-	scales = Qwen3Block.Scales(input, width, epsilon)
+	scales = RmsNorm.Scales(input, width, epsilon)
 	shifts = part * width
 	scaling = shifts + width
 	for input.Length

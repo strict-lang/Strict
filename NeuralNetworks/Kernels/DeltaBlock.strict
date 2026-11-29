@@ -45,7 +45,7 @@ KeyHeads Number
 	(convolution.Length / 4 / norm.Length - decays.Length) / 2
 Combine(input Numbers) Numbers
 	DeltaBlock(Tiny, rates = Layer(List(Numbers) + Layer.Zeros(8), Layer.Unbiased)).Combine(Drafter.Pair).Length is 66
-	normed = Qwen3Block.Normalize(input, 0, input.Length, attentionNorm)
+	normed = RmsNorm.Normalize(input, 0, input.Length, attentionNorm)
 	mixed = experts.basis.Sums(inputs.weights, inputs.biases, normed)
 	if rates.weights.Length is 0
 		return mixed
@@ -111,7 +111,7 @@ Key(mixed Numbers) Numbers
 		within = index % channels
 		query = within < keys / 2 then 1 / size else 1 / size.SquareRoot
 		squares = Normalization.Square(mixed, (index / size).Floor * size, size)
-		within >= keys then value else value * Normalization.Scale(squares, size, Qwen3Block.Epsilon / size) * query
+		within >= keys then value else value * Normalization.Scale(squares, size, RmsNorm.Epsilon / size) * query
 Decay(combined Numbers, tokens Number) Numbers
 	Tiny.Decay(Layer.Zeros(64), 2).Length is 16
 	Tiny.Decay(Layer.Zeros(32), 1)(4) is 0.5
@@ -160,10 +160,10 @@ Gate(raw Numbers, combined Numbers) Numbers
 	for raw
 		gate = combined((index / values).Floor * width + convolution.Length / 4 + index % values)
 		squares = Normalization.Square(raw, (index / size).Floor * size, size)
-		scaled = value * Normalization.Scale(squares, size, Qwen3Block.Epsilon) * norm(index % size)
+		scaled = value * Normalization.Scale(squares, size, RmsNorm.Epsilon) * norm(index % size)
 		(sigmoidGate then scaled else scaled * gate) / (1 + (-gate).Exponential)
 Output(input Numbers) Numbers
 	Tiny.Cached(Tiny.Combine(Drafter.Rows(1))).Output(Drafter.Rows(1)).Length is 8
 	grouped = experts.basis.Group(merged, norm.Length, KeyHeads, decays.Length)
 	attended = experts.basis.Sums(projection.weights, input, grouped)
-	experts.Add(Qwen3Block.Normalize(attended, 0, attended.Length, mlpNorm), attended)
+	experts.Add(RmsNorm.Normalize(attended, 0, attended.Length, mlpNorm), attended)

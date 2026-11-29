@@ -14,7 +14,7 @@ Identity Numbers
 		index < channels then 1 else offsets(index - channels)
 Plus(other FeatureMap) FeatureMap
 	Square.Plus(FeatureMap((1, 1, 1, 1), 2, 1, List(Number) + 3)) is FeatureMap((2, 3, 4, 5), 2, 1, List(Number) + 3)
-	FeatureMap(Accumulate(other.values), width, channels, Gpt2Block.Add(offsets, other.offsets))
+	FeatureMap(Accumulate(other.values), width, channels, Normalization.Add(offsets, other.offsets))
 Accumulate(other Numbers) BFloat16s
 	Square.Accumulate((1, 1, 1, 1)) is (2, 3, 4, 5)
 	for values

@@ -74,9 +74,9 @@ Forward(input Numbers) Numbers
 	Mix(scores, chosen, Contract(chosen, Gate(Expand(chosen, input), size), size))
 Add(input Numbers, residual Numbers) Numbers
 	Tiny.Add(Probe, Probe).First.IsNearlyEqual(0.9825967035647183, 0.000001)
-	Single.Add(Probe, Probe) is Gpt2Block.Add(Probe, Tiny.Expert(0, Probe))
+	Single.Add(Probe, Probe) is Normalization.Add(Probe, Tiny.Expert(0, Probe))
 	if router.weights.Length > 0
-		return Gpt2Block.Add(residual, Forward(input))
+		return Normalization.Add(residual, Forward(input))
 	expanded = basis.Sums(expansions.First.weights, expansions.First.biases, input)
 	basis.Sums(contractions.First.weights, residual, Gate(expanded, expansions.First.weights.Length / 2))
 Share(layers List(Layer), input Numbers) Numbers
