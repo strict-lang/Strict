@@ -13,6 +13,7 @@ constant TinyMixture = Qwen3.Loaded("NeuralNetworks/tinyqwen3moe.gguf", 32)
 constant Prompted = Tiny.Prefilled((1, 2), 0)
 constant TinyHybrid = Qwen3.Loaded("NeuralNetworks/tinyqwen35.gguf", 32)
 constant Primed = TinyHybrid.Prefilled((1, 2), 0)
+constant Batched = Primed.Copies(2).Steps((3, 4), (2, 2), 2)
 constant TinyBasis = Qwen3.Loaded("NeuralNetworks/tinyqwen35basis.gguf", 32)
 constant Interleaved = 60
 constant Uneven = ((1, 2), (1, 2, 3))
@@ -154,8 +155,8 @@ Embed(chosen Numbers) Numbers
 		tokens(chosen((index / width).Floor))(index % width)
 Copies(count Number, dropped = -1) Qwen3
 	Prompted.Copies(2).blocks.First.keys.Length is 16
-	Primed.Copies(2).Steps((3, 4), (2, 2), 2).Copies(2, 0).Step(5, 3).Next is Primed.Step(4, 2).Step(5, 3).Next
-	Primed.Copies(2).Steps((3, 4), (2, 2), 2).Copies(2, 1).Step(5, 3).Next is Primed.Step(3, 2).Step(5, 3).Next
+	Batched.Copies(2, 0).Step(5, 3).Next is Primed.Step(4, 2).Step(5, 3).Next
+	Batched.Copies(2, 1).Step(5, 3).Next is Primed.Step(3, 2).Step(5, 3).Next
 	mutable copied = List(Mutable(Qwen3Block))
 	for blocks
 		copied.Add(dropped < 0 then value.Copies(count, cacheBits) else value.Without(dropped, count, cacheBits))
