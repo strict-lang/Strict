@@ -95,6 +95,24 @@ IsGeneric(type Text) Boolean
 	Pairing.Fill("Strict/List(Number)", "Couple(Text, Generic, Number)") is "Couple(Text, Number, Number)"
 	Pairing.Fill("Strict/Number", "List(Generic)") is "List(Generic)"
 	type is in ("Generic", "Generics") or types.ParameterScope(type).TypeOf(" trait") is "true"
+IsTypeName(node SyntaxNode, scope Scope) Boolean
+	Pairing.IsTypeName(SyntaxNode("Identifier", "Couple"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(SyntaxNode("Identifier", "Couples"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(SyntaxNode("Identifier", "Couple"), Scope("Couple", "Text")) is false
+	Pairing.IsTypeName(SyntaxNode("Identifier", "pair"), KnownTypes.NoMembers) is false
+	Pairing.IsTypeName(SyntaxParser(Tokenizer("Couple(Texts)").Tokens).Parse, KnownTypes.NoMembers)
+	Pairing.IsTypeName(Mixed, KnownTypes.NoMembers) is false
+	isFree = scope.TypeOf(node.text) is ""
+	single = node.text.EndsWith("s") then node.text.Substring(0, node.text.Length - 1) else node.text
+	isKnown = isFree and (types.IsKnown(node.text) or types.IsKnown(single))
+	if node.Kind is "Identifier" or isKnown is false
+		return isKnown
+	if node.Kind is not "Call" or node.children.Length is 0
+		return false
+	for node.children
+		if IsTypeName(value, scope) is false
+			return false
+	true
 Copy(call SyntaxNode, names Texts) SyntaxNode
 	Pairing.Copy(Copying, ("first", "second")) to Text is "Couple(pair.first, 2)"
 	mutable arguments = List(Mutable(SyntaxNode))

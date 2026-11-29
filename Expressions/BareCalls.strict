@@ -35,8 +35,7 @@ Issue(name Text, scope Scope, current Scope) Text
 	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
 IsType(name Text) Boolean
 	Requiring.IsType("Count") and Requiring.IsType("Counts") and Requiring.IsType("Twice") is false
-	single = name.EndsWith("s") then name.Substring(0, name.Length - 1) else name
-	inference.types.IsKnown(name) or inference.types.IsKnown(single)
+	Instantiation(inference.types).IsTypeName(SyntaxNode("Identifier", name), KnownTypes.NoMembers)
 Instance(owner Text, name Text) Text
 	Requiring.Instance("Count", "Twice") is "Count"
 	Requiring.Instance("Count", "Missing") is ""
