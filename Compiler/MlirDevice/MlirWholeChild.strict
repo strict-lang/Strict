@@ -27,7 +27,7 @@ IsWhole Boolean
 	isKernel = MlirWholeKernel(function, position).IsKernel
 	if isKernel or MlirKernelChoice(function, position).IsParallel is false or MlirLayout(function).Pack(position) is not 9
 		return isKernel
-	if MlirInstruction(function, position).Collection is not "" and MlirBytes(function, position).Iterated is not 9
+	if MlirInstruction(function, position).Collection is not "" and MlirItems(function, position).Iterated is not 9
 		return false
 	settled = MlirWholeTypes(function).Settled
 	for Range(position + 1, function.method.LoopEndOf(position))

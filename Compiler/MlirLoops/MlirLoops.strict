@@ -71,7 +71,7 @@ Element Text
 	bytes = MlirBytes(function, position)
 	if bytes.IsIterated
 		constant types = " : (!llvm.ptr, !llvm.ptr, f64, i64, f64) -> f64"
-		call = " = func.call @strict_hoisted_" + bytes.Item + "_item(" + Temp("hb") + ", "
+		call = " = func.call @strict_hoisted_" + MlirItems(bytes.function, bytes.position).Item + "_item(" + Temp("hb") + ", "
 		return "    " + Temp("g") + call + operands + types
 	"    " + Temp("g") + " = func.call @strict_hoisted_item(" + operands + " : (!llvm.ptr, f64, i64, f64) -> f64"
 CountBounds(entry InstructionEntry) Texts

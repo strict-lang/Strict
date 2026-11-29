@@ -28,42 +28,14 @@ constant Single = ("    %eb = arith.truncf %e : f64 to f32", "    llvm.store %eb
 constant FlatStored = "    llvm.store %r, %v_forResult : f64, !llvm.ptr"
 constant Copy = "    \"llvm.intr.memcpy\"(%ritems, %flat2, %rbytes) <{isVolatile = false}> : (!llvm.ptr, !llvm.ptr, i64) -> ()"
 constant Elsewhere = InstructionEntry.Invoke(1, TriplingMade.texts, 3, -1)
+Items MlirItems
+	Doubling.Items.Width is "f64"
+	MlirItems(function, position)
 IsIterated Boolean
 	Iterating.IsIterated
 	Laning.IsIterated
 	MlirBytes(MlirSteps.Listing, 1).IsIterated is false
-	Iterated > 0
-Iterated Number
-	Iterating.Iterated is 9
-	Laning.Iterated is MlirNumberFormats.LanesFormat
-	Doubling.Iterated is 0
-	entry = function.method.instructions(position)
-	kind = entry.payload(1) is 1 then "" else MlirKinds(function).KindOf(position, entry.payload(0))
-	if kind is in ("Bytes", "List(Byte)")
-		return 9
-	MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(kind)) then MlirNumberFormats.LanesFormat else 0
-Item Text
-	Iterating.Item is "byte"
-	Laning.Item is "lane"
-	Iterated is MlirNumberFormats.LanesFormat then "lane" else "byte"
-Itemizer Text
-	Collecting.Itemizer is "@strict_list_data"
-	Doubling.Itemizer is "@strict_list_items"
-	Flattening.Itemizer is "@strict_flat_items"
-	if MlirKernelShape(function, position).Flattened > 0
-		return "@strict_flat_items"
-	MlirKernelChoice(function, position).IsCollected then "@strict_list_data" else "@strict_list_items"
-Width Text
-	Collecting.Width is "i8"
-	Doubling.Width is "f64"
-	Laning.Width is "i32"
-	Singling.Width is "f32"
-	Flattening.Width is "f32"
-	if MlirKernelShape(function, position).Flattened > 0
-		return "f32"
-	packed = MlirLayout(function).Pack(position)
-	formats = (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
-	MlirKernelChoice(function, position).IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
+	Items.Iterated > 0
 Start(result Text, items Text) Texts
 	Collecting.Start("%r", "%i").Last is "    %i = func.call @strict_list_data(%r) : (f64) -> !llvm.ptr"
 	Doubling.Start("%t2r", "%i").Last is "    %i = func.call @strict_list_items(%t2r) : (f64) -> !llvm.ptr"
@@ -76,7 +48,7 @@ Start(result Text, items Text) Texts
 		return FlatCreat(result) + buffered
 	isCollected = MlirKernelChoice(function, position).IsCollected
 	collected = isCollected then Creat(result) else MlirLoops(function, position).Presized
-	collected + ("    " + items + " = func.call " + Itemizer + "(" + result + ") : (f64) -> !llvm.ptr")
+	collected + ("    " + items + " = func.call " + Items.Itemizer + "(" + result + ") : (f64) -> !llvm.ptr")
 Hoist(items Text, list Text, itemizer = "items") Texts
 	Iterating.Hoist("%h", "%v")(1) is "    %h = func.call @strict_list_byte_items(%v) : (f64) -> !llvm.ptr"
 	Doubling.Hoist("%h", "%v") is ("    %h = func.call @strict_list_items(%v) : (f64) -> !llvm.ptr")
@@ -86,8 +58,8 @@ Hoist(items Text, list Text, itemizer = "items") Texts
 	plain = "    " + items + " = func.call @strict_list_" + reader + "(" + list + ") : (f64) -> !llvm.ptr"
 	if IsIterated is false
 		return List(Text) + plain
-	data = "    " + items + "b = func.call @strict_list_" + Item + "s(" + list + ") : (f64) -> !llvm.ptr"
-	(data, "    " + items + " = func.call @strict_list_" + Item + "_items(" + list + ") : (f64) -> !llvm.ptr")
+	data = "    " + items + "b = func.call @strict_list_" + Items.Item + "s(" + list + ") : (f64) -> !llvm.ptr"
+	(data, "    " + items + " = func.call @strict_list_" + Items.Item + "_items(" + list + ") : (f64) -> !llvm.ptr")
 Creat(result Text) Texts
 	Collecting.Creat("%r")(3) is "    %r = func.call @strict_packed_new(%relements, %rformat) : (i64, i64) -> f64"
 	Doubling.Creat("%r").Length is 0
@@ -138,8 +110,8 @@ Store(element Text, pointer Text) Texts
 	byte = "    " + element + "b = func.call @strict_byte_packed(" + element + ") : (f64) -> i8"
 	lanes = "    " + element + "b = arith.fptoui " + element + " : f64 to i32"
 	single = "    " + element + "b = arith.truncf " + element + " : f64 to f32"
-	converted = Width is "f32" then single else (Width is "i32" then lanes else byte)
-	(converted, "    llvm.store " + element + "b, " + pointer + " : " + Width + ", !llvm.ptr")
+	converted = Items.Width is "f32" then single else (Items.Width is "i32" then lanes else byte)
+	(converted, "    llvm.store " + element + "b, " + pointer + " : " + Items.Width + ", !llvm.ptr")
 IsValued Boolean
 	Valuing.IsValued
 	Indexing.IsValued

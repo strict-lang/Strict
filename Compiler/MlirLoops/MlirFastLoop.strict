@@ -185,7 +185,8 @@ Emit(at Number) Texts
 		return Widths.Read("%t" + at + "x", at) + function.Store("%t" + at + "x", "%r" + entry.payload(0))
 	element = "%t" + at + "e"
 	bytes = MlirBytes(function, position)
-	address = "    " + pointer + " = llvm.getelementptr " + Temp("ri") + "[" + Temp("ki") + "]" + Pointer + bytes.Width
+	slot = Temp("ri") + "[" + Temp("ki") + "]"
+	address = "    " + pointer + " = llvm.getelementptr " + slot + Pointer + bytes.Items.Width
 	(function.Load(element, "%r" + entry.payload(0)), address) + bytes.Store(element, pointer)
 Widths MlirWidths
 	Doubling.Widths.position is 2

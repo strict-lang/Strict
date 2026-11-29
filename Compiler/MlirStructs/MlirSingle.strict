@@ -40,7 +40,7 @@ IsSingle Boolean
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is not in Allowed
 			return false
-	isNarrow = MlirInstruction(function, position).IsCollecting is false or MlirBytes(function, position).Width is "f32"
+	isNarrow = MlirInstruction(function, position).IsCollecting is false or MlirItems(function, position).Width is "f32"
 	carried = MlirInstruction(function, position).Carried
 	isNarrow and "value" is not in carried and "index" is not in carried
 Copied Texts

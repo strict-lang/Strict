@@ -132,7 +132,7 @@ Iterated Texts
 	frame = MlirLoopFrame(loops.function, loops.position)
 	entry = function.method.instructions(position)
 	bounds = entry.payload(1) is 1 then frame.RangeBounds(entry) else loops.CountBounds(entry)
-	itemizer = MlirBytes(function, position).Itemizer
+	itemizer = MlirItems(function, position).Itemizer
 	items = "    " + Temp("ri") + " = func.call " + itemizer + "(" + Temp("rv") + ") : (f64) -> !llvm.ptr"
 	started = (function.Load(Temp("rv"), "%v_forResult"), items, "    cf.br ^loop" + position + "child(%from : i64)")
 	prefix = bounds + loops.Items + started + Checked + loops.Current
