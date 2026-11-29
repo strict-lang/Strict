@@ -33,7 +33,7 @@ constant Selfing = MlirCarried(MlirFunction(Types, Holder, MethodEntry("Run", Li
 IsCarried(name Text) Boolean
 	Carrying.IsCarried("kept") and Leaking.IsCarried("kept") is false and Copied.IsCarried("kept") is false
 	Branching.IsCarried("kept") and Branching.IsCarried("conditional0") is false
-	if IsPlain(name) is false or MlirOwned(function, 0).IsReference(name) is false
+	if IsPlain(name) is false or MlirOwnership(function).IsReference(name) is false
 		return false
 	for function.method.instructions
 		if value.kind is in MlirAlone.Named and value.texts(0) is name
@@ -47,7 +47,7 @@ IsPlain(name Text) Boolean
 	Carrying.IsPlain("listResult0") is false and Carrying.IsPlain("index") is false
 	Mixed.IsCarried("kept") and Mixed.IsCarried("count") is false and Reading.IsCarried("kept")
 	Escaping.IsCarried("kept") is false and Looping.IsCarried("kept") is false and Summed.IsCarried("kept") is false
-	isTemporary = name is in MlirOwned.Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
+	isTemporary = name is in MlirOwnership.Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
 	isOuter = name is in function.Parameters or name is in MlirTraits(function.types).StoredNames(function.type)
 	(isTemporary or isOuter) is false
 IsKeptRead(at Number, name Text, depth Number) Boolean
@@ -72,7 +72,7 @@ IsSafeUse(at Number, register Number, name Text, depth Number) Boolean
 		return IsBack(entry.texts(0), name, depth)
 	if entry.kind is InstructionType.LoopBegin and entry.payload(0) is register or depth > 6
 		return false
-	isPassed = entry.kind is InstructionType.Invoke and MlirOwned(function, 0).IsLeaked(at, register)
+	isPassed = entry.kind is InstructionType.Invoke and MlirOwnership(function).IsLeaked(at, register)
 	isPassed is false or IsKeepingCall(at, name, depth + 1) and IsKeptRead(at, name, depth + 1)
 IsBack(target Text, name Text, depth Number) Boolean
 	Branching.IsBack("conditional0", "kept", 0) and Branching.IsBack("kept", "kept", 0)
@@ -88,7 +88,7 @@ IsBack(target Text, name Text, depth Number) Boolean
 IsKeptValue(at Number, register Number, allowed Texts, depth Number) Boolean
 	Carrying.IsKeptValue(6, 4, Kept, 0) and Leaking.IsKeptValue(6, 4, Kept, 0) is false
 	Branching.IsKeptValue(10, 6, Kept, 0) and Carrying.IsKeptValue(6, 4, Kept, 7) is false
-	if depth > 6 or MlirOwned(function, 0).IsFresh(function, at, register, 0)
+	if depth > 6 or MlirOwnership(function).IsFresh(function, at, register, 0)
 		return depth <= 6
 	writer = MlirKinds(function).Writer(at, register)
 	entry = writer < 0 then InstructionEntry.Return(0) else function.method.instructions(writer)

@@ -40,18 +40,18 @@ IsSpentResult(register Number, writer Number) Boolean
 	owned = MlirOwned(function, position)
 	isCall = function.method.instructions(writer).kind is InstructionType.Invoke
 	kind = MlirKinds(function).KindOf(position, register)
-	if (isCall and owned.IsHeap(kind)) is false or MlirDying(function, position).IsSwept("", kind)
+	if (isCall and MlirOwnership(owned.function).IsHeap(kind)) is false or MlirDying(function, position).IsSwept("", kind)
 		return false
 	isKept = MlirCarried(function).IsKeptValue(position, register, List(Text), 0)
 	isNext = MlirHanded(function, writer).First(register) is position
-	isKept and isNext and owned.IsLeaked(position, register) is false and IsUnread(register)
+	isKept and isNext and MlirOwnership(owned.function).IsLeaked(position, register) is false and IsUnread(register)
 IsSpentLocal(register Number, writer Number) Boolean
 	Named.IsSpentLocal(4, 4)
 	MlirSpent(MlirFunction(Named.function, method = NamedAgain), 5).IsSpentLocal(4, 4) is false
 	name = function.method.instructions(writer).texts(0)
 	isFirst = MlirHanded(function, writer).First(register) is position
 	isLooped = MlirWholeFunction(function).IsInsideLoop(position)
-	isOwned = MlirOwned(function, position).IsOwned(name) and MlirDying(function, position).IsSwept(name) is false
+	isOwned = MlirOwnership(function).IsOwned(name) and MlirDying(function, position).IsSwept(name) is false
 	isFirst and isLooped is false and isOwned and IsLastLoad(name)
 IsLastLoad(name Text) Boolean
 	Named.IsLastLoad("moved")

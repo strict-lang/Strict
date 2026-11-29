@@ -11,14 +11,6 @@ constant Guarding = ("a", "b %t#same, x", "c", "d")
 constant Guard = "    %t#sv = llvm.load %v_start : !llvm.ptr -> f64"
 constant Unset = ("    %t#sz = arith.cmpf oeq, %t#o, %zero : f64", "    %t#sa = arith.ori %t#same, %t#ss : i1")
 constant Kept = (List(Text) + "    %t#ss = arith.cmpf oeq, %t#o, %t#sv : f64") + Unset + "    %t#sk = arith.ori %t#sa, %t#sz : i1"
-Load(register Number) Text
-	MlirDying(Seeding, 1).Load(0) is "start"
-	MlirDying(Seeding, 4).Load(0) is "listResult0"
-	MlirDying(Seeding, 0).Load(5) is "start"
-	MlirDying(Dropping.function, 3).Load(2) is ""
-	writer = MlirKinds(function).Writer(position, register)
-	loaded = writer >= 0 then function.method.instructions(writer) else function.method.instructions(position)
-	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
 Seed(name Text) Text
 	MlirDying(Seeding, 0).Seed("moved") is "start"
 	MlirDying(MlirOwned.Moving, 0).Seed("moved") is ""
@@ -26,7 +18,7 @@ Seed(name Text) Text
 	MlirDying(Seeding, 0).Seed("start") is ""
 	for function.method.instructions
 		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
-			loaded = MlirDying(function, index).Load(value.payload(0))
+			loaded = MlirOwnership(function).Load(index, value.payload(0))
 			if MlirInstances(function, 0).IsSeed(loaded)
 				return loaded
 	""
@@ -49,8 +41,7 @@ IsReleased(name Text, seed Text) Boolean
 	Dropping.IsReleased("moved", "")
 	MlirDying(Sweeping, 9).IsReleased("moved", "") is false
 	MlirOwned(Sweeping, 9).Store(Tripled(9)).Length is 2
-	isOwned = MlirOwned(function, position).IsOwned(name, 0, seed) or MlirCarried(function).IsCarried(name)
-	isOwned and IsSwept(name) is false
+	(MlirOwnership(function).IsOwned(name, 0, seed) or MlirCarried(function).IsCarried(name)) and IsSwept(name) is false
 Mutated Texts
 	Dropping.Mutated is ("moved")
 	MlirDying(Seeding, 4).Mutated.Length is 0
@@ -61,14 +52,14 @@ Mutated Texts
 		if value.kind is InstructionType.StoreRegisterToVariable
 			stored = stored + value.texts(0)
 	for stored
-		if stored.Index(value) is index and stored.Count(value) > 1 and MlirOwned(function, 0).IsOwned(value)
+		if stored.Index(value) is index and stored.Count(value) > 1 and MlirOwnership(function).IsOwned(value)
 			value
 EmitReturn(entry InstructionEntry) Texts
 	Dropping.EmitReturn(Dropped).First is "    %t10d0 = llvm.load %v_moved : !llvm.ptr -> f64"
 	Dropping.EmitReturn(Dropped).Last is "    func.call @strict_rc_dead(%t10d0, %t10) : (f64, f64) -> ()"
 	Dropping.EmitReturn(InstructionEntry.Return(7)).Length is 0
 	returned = "%t" + position
-	kept = Load(entry.payload(0))
+	kept = MlirOwnership(function).Load(position, entry.payload(0))
 	mutable lines = List(Text)
 	for Mutated
 		if value is not kept and IsSwept(value) is false
@@ -89,7 +80,7 @@ Adder(name Text) Text
 	MlirDying(Seeding, 0).Adder("forResult") is "strict_list_push"
 	MlirDying(Seeding, 0).Adder("listResult3") is "strict_list_push"
 	MlirDying(MlirAppended.Pushed.function, 3).Adder("text") is "strict_list_push"
-	isOwned = MlirOwned(function, position).IsOwned(name) or MlirCarried(function).IsCarried(name)
+	isOwned = MlirOwnership(function).IsOwned(name) or MlirCarried(function).IsCarried(name)
 	isFilled = isOwned then MlirAppended(function, position).IsFilled(name) else false
 	if name is "forResult" or name.StartsWith("listResult") or isFilled
 		return "strict_list_push"

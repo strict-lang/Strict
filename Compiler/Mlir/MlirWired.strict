@@ -1,6 +1,8 @@
 constant Unrolling = FastLoop(MlirFastLoop(MlirFunction(MlirLoopSamples.Doubler.types, MlirLoopSamples.Doubler.type, MlirCounter.Sixteen, List(Number), 2), 2))
 constant FreshItself = MlirFresh(MlirFunction(MlirCarried.Types, MlirCarried.Holder, MlirCarried.Itself))
 constant Given = Wire(MlirGiven.Given.function)
+constant FreshCalling = MethodEntry("Run", List(MemberEntry), "None", MlirOwned.OuterMade.Slice(0, 3) + MlirFresh.Checking)
+constant FreshChecked = MlirFresh(MlirFunction(MlirOwned.Rebuilt.function, method = FreshCalling))
 Wire(function MlirFunction) MlirFunction
 	MlirWired.Wire(MlirFunction.Counter).body.Allocate(MlirFunction.Counter) is MlirBody(MlirFunction.Counter).Slots
 	MlirFunction(function, body = MlirBodyEmitter(true))

@@ -43,7 +43,7 @@ Name Text
 	if position + 1 >= function.method.instructions.Length or entry.kind is not InstructionType.Add
 		return ""
 	next = function.method.instructions(position + 1)
-	name = MlirDying(function, position).Load(entry.payload(1))
+	name = MlirOwnership(function).Load(position, entry.payload(1))
 	isStored = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) is entry.payload(3)
 	(isStored and name is not "" then next.texts(0) is name else false) then name else ""
 Seed Text
@@ -56,7 +56,7 @@ IsLocal(name Text) Boolean
 	Growing.IsLocal("value") is false
 	Seeded.IsLocal("text") is false
 	isOuter = name is in function.Parameters or name is in MlirTraits(function.types).StoredNames(function.type)
-	if isOuter or name is in MlirOwned.Temporaries or (IsText(name) or IsList(name)) is false
+	if isOuter or name is in MlirOwnership.Temporaries or (IsText(name) or IsList(name)) is false
 		return false
 	for function.method.instructions
 		if value.kind is in MlirAlone.Named and value.texts(0) is name and IsKept(value, index) is false

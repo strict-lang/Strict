@@ -9,6 +9,7 @@ constant TextHelpers = TextSearchHelpers + TextChangeHelpers
 constant Named = TypeEntry("Strict/Named", (MemberEntry("name", "Strict/Text", List(InstructionEntry), false), MemberEntry.LoggerMember), List(MethodEntry))
 constant Texts = MlirFunction(List(TypeEntry), Named, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "ab"), LengthCall, Search)))
 constant Listing = MlirHelpers(Texts, 1)
+constant Destining = List(Text) + "strict_list_swap_removed"
 Candidate(entry InstructionEntry, decoder PayloadDecoder) Text
 	Listing.Candidate(LengthCall, PayloadDecoder(LengthCall)) is "strict_text_length"
 	if IsPairCode(entry)
