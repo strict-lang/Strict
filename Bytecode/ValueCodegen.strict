@@ -47,7 +47,7 @@ Variable(node SyntaxNode, block CodeBlock) CodeBlock
 	owner = target.ImplicitOwner(node.text, block.scope)
 	if isFree and node.text is "logger"
 		return TypeValue(SyntaxNode("Identifier", "Logger", List(SyntaxNode), node.line), block)
-	if isFree and owner is not ""
+	if isFree and owner is not "" and MemberConstants(inference).IsHidden(target.TypeName, node.text) is false
 		return InstanceCall(SyntaxNode("Member", node.text, SyntaxNode("Identifier", owner)), block)
 	if IsMethodCall(node, block) or isFree and node.text is "Error"
 		return ChangedInstance(value, node.text).Call(node, node, block)

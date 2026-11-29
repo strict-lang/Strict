@@ -145,7 +145,7 @@ ImplicitValueType(name Text, scope Scope) Text
 	NoInference.ImplicitValueType("Length", NoShape) is ""
 	TypeInference(KnownTypes.Nested, NoShapes).ImplicitValueType("Length", Scope("value", "G")) is ""
 	instance = scope.TypeOf("value")
-	if instance is ""
+	if instance is "" or MemberConstants(value).IsHidden(instance, name)
 		return ""
 	type = scope.TypeOf("outer") is "" then types.ResolvedType(instance, name, 1) else types.MemberType(instance, name)
 	type is "Unknown" then "" else type

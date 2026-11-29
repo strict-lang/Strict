@@ -1,0 +1,5 @@
+has level Number
+constant Wave = Holder(3)
+Doubled Number
+	Holder(2).Doubled is 4
+	level * 2
