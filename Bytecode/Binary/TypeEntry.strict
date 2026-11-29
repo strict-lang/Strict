@@ -94,7 +94,7 @@ Wrapped Text
 	Converting.Wrapped is "" and CharacterEntry.Wrapped is ""
 	TypeEntry("Strict/Shade", List(MemberEntry) + Lighting, List(MethodEntry)).Wrapped is "Number"
 	short = ShortName(Name)
-	if IsBaseName(short) or short is in ("Logger", "File")
+	if Instantiation.IsBaseName(short) or short is in ("Logger", "File")
 		return ""
 	changing = Changing
 	numbered = members.Length > 0 and members.First.typeName is "Strict/Number" and methods.Length is 0
@@ -108,7 +108,7 @@ IsStruct Boolean
 	Initialized.IsStruct and TypeEntry("Strict/S", List(MemberEntry) + Lighting, MethodEntry.HelloRun).IsStruct
 	TypeEntry("Strict/S", (CharacterEntry.members.First, CharacterEntry.members.First), List(MethodEntry)).IsStruct
 	short = ShortName(Name)
-	if IsBaseName(short) or short is in ("Logger", "File")
+	if Instantiation.IsBaseName(short) or short is in ("Logger", "File")
 		return short is in ("Logger", "File")
 	changing = Changing.Length
 	if members.Length is 0 or methods.Length > 0
@@ -126,11 +126,6 @@ Unconstant List(MemberEntry)
 	for members
 		if value.IsConstant is false
 			value
-IsBaseName(short Text) Boolean
-	HelloLogger.IsBaseName("Character")
-	HelloLogger.IsBaseName("List(Text)")
-	HelloLogger.IsBaseName("Shape") is false
-	short is in ("Number", "Text", "Boolean", "Character", "None") or short.StartsWith("List(")
 JustName Text
 	TypeEntry("Strict/Process", List(MemberEntry), List(MethodEntry)).JustName is "Process"
 	HelloLogger.JustName is "HelloLogger"

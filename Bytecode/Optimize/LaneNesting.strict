@@ -57,8 +57,7 @@ Defaults(entry InstructionEntry, owner TypeEntry, passed Texts, base Number) Lis
 DefaultLane(entry InstructionEntry, member MemberEntry, base Number) List(InstructionEntry)
 	Sample.DefaultLane(DefaultedCall, DefaultLow, 8).First.kind is InstructionType.LoadConstantToRegister
 	init = member.initial.First
-	number = PayloadDecoder(init).Value(init.kind is InstructionType.Set then 0 else 1).number
-	loaded = InstructionEntry.LoadNumber(base, number)
+	loaded = InstructionEntry.LoadNumber(base, PayloadNumber(init).At(init.kind is InstructionType.Set then 0 else 1))
 	numbered = InstructionEntry(loaded.kind, loaded.texts, loaded.payload, entry.line)
 	target = StructLanes.Lane("lanes" + entry.payload(0), member.Name)
 	(numbered, StructLanes.Label(InstructionType.StoreRegisterToVariable, base, target, entry.line))

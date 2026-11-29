@@ -249,12 +249,12 @@ IsMismatch(argument Text, parameter Text) Boolean
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Plain", "Checker")
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Mock", "Checker") is false
 	types = inference.types
-	isUser = (TypeEntry.IsBaseName(argument) or parameter is "Generic") is false and types.IsKnown(argument)
+	isUser = (Instantiation.IsBaseName(argument) or parameter is "Generic") is false and types.IsKnown(argument)
 	members = types.MembersOf(argument)
 	isScalarLost = IsScalar(parameter) and members.names.Length > 0 and argument is not "Error"
 	isComposite = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
 	isTrait = types.IsKnown(parameter) and types.MethodsOf(parameter).names.Length > 0
-	isShaped = TypeEntry.IsBaseName(parameter) then isScalarLost else isComposite or isTrait
+	isShaped = Instantiation.IsBaseName(parameter) then isScalarLost else isComposite or isTrait
 	isChecked = isUser and isShaped and argument is not parameter
 	IsBaseMismatch(argument, parameter) or isChecked and parameter is not in members.types
 IsBaseMismatch(argument Text, parameter Text) Boolean
@@ -266,7 +266,7 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	Logged.IsBaseMismatch("Number", "Logger")
 	types = inference.types
 	hasMembers = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
-	isComposite = hasMembers and TypeEntry.IsBaseName(parameter) is false
+	isComposite = hasMembers and Instantiation.IsBaseName(parameter) is false
 	isScalar = IsScalar(parameter) and argument is not parameter and (IsScalar(argument) or types.IsPlural(argument))
 	isUnnumbered = argument is "Number" and "Number" is not in types.MembersOf(parameter).types
 	isScalar or isComposite and (argument is "Text" and types.ValueOf(parameter) is not "Text" or isUnnumbered)

@@ -105,7 +105,7 @@ IsMissing(target Text, seen Texts, positions Dictionary(Text, Number)) Boolean
 	Single.IsMissing("Strict/Unknown.Run", List(Text), Single.Indices)
 	type = target.Substring(0, target.LastIndexOf("."))
 	method = target.Substring(type.Length + 1, target.Length - type.Length - 1)
-	hosted = TypeEntry.ShortName(type) + "." + method is in Hosted.Methods
+	hosted = TypeEntry.ShortName(type) + "." + method is in HostedMethods.Methods
 	if method is in ("from", "in", "Index", "to", "to Text", "to Type") or hosted or linker.IsNative(type, method)
 		return false
 	if type is not in positions or target is in seen

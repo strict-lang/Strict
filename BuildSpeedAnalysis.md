@@ -168,7 +168,7 @@ Profiled run, emission cold, link warm: 89.5 s. An earlier run the same morning 
 | Frontend inlining | 2.9 s | |
 | Host lowering (`mlir-opt` and `mlir-translate` were under 1 s here) | 0.9 s | |
 | Linking, warm ThinLTO cache | 0.6 s | The cold link the same morning was 21.3 s. The cache already skips it. |
-| New executable checks | 0.05 s | 23.3 s when a compiler file is newer than `strict.exe` (that file's check, plus `Runtime/Hosted.strict` and `NeuralNetworks/GpuMemory.strict`). Already skipped when nothing is newer. |
+| New executable checks | 0.05 s | 23.3 s when a compiler file is newer than `strict.exe` (that file's check, plus `Runtime/Hosted.strict` and `Runtime/Core/GpuMemory.strict`). Already skipped when nothing is newer. |
 | Not in a phase line | ~12 s | The 126 MB `.mlir` and the emitted table. |
 
 ### `Examples/Sum.strict`

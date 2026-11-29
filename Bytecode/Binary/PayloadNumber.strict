@@ -1,0 +1,20 @@
+has entry InstructionEntry
+constant Infinite = 2047
+constant Undefined = PayloadNumber(InstructionEntry.LoadNumber(0, 0 / 0)).Double(2)
+At(position Number) Number
+	PayloadNumber(InstructionEntry.LoadNumber(0, 7)).At(1) is 7
+	PayloadNumber(InstructionEntry.LoadNumber(0, 1.5)).At(1) is 1.5
+	entry.payload(position) is 1 then entry.payload(position + 1) else Double(position + 1)
+Double(position Number) Number
+	PayloadNumber(InstructionEntry.LoadNumber(0, 1.5)).Double(2) is 1.5
+	PayloadNumber(InstructionEntry.LoadNumber(0, -1000)).Double(2) is -1000
+	Undefined.IsFinite is false and Undefined is not 1 / 0
+	top = entry.payload(position + 7)
+	sixth = entry.payload(position + 6)
+	exponent = (top % ByteEncoder.SignBit) * ByteEncoder.ExponentLowBits + (sixth / ByteEncoder.ExponentLowBits).Floor
+	mutable mantissa = sixth % ByteEncoder.ExponentLowBits
+	for 6
+		mantissa = mantissa * Byte.Values + entry.payload(position + 5 - index)
+	fraction = (exponent is 0 then 0 else 1) + mantissa / 2 ^ ByteEncoder.MantissaBits
+	magnitude = fraction * 2 ^ ((exponent is 0 then 1 else exponent) - ByteEncoder.ExponentBias)
+	exponent < Infinite or mantissa is 0 then (top < ByteEncoder.SignBit then magnitude else -magnitude) else 0 / 0

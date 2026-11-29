@@ -99,6 +99,7 @@ Owners(folders Texts) Dictionary(Text, Text) slow
 	owners
 ProductionTypes(lines Texts) Texts
 	AcyclicDependencies(".").ProductionTypes(("Run Number", "\t1 is 1", "\tVector2(1, 2).X")) is ("Number", "Vector2")
+	AcyclicDependencies(".").ProductionTypes(("constant Batch = 2", "Run(width = Batch) Number", "\twidth")) is ("Number")
 	shape = TypeShape(lines)
 	mutable kept = List(Mutable(Text))
 	mutable isTest = false
@@ -107,7 +108,7 @@ ProductionTypes(lines Texts) Texts
 		isTest = value.StartsWith("\t") is false then shape.IsMethodHeader(value) else keep is false
 		if keep
 			kept.Add(value)
-	Mentions(kept).Types
+	Mentions(kept).Types - shape.ConstantScope.names
 IsLeadingTest(lines Texts, index Number) Boolean
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "\t2"), 1)
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), 1) is false

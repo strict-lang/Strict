@@ -147,7 +147,7 @@ Decode(entry InstructionEntry) InstructionEntry
 	at = entry.kind is InstructionType.LoadConstantToRegister then 1 else 0
 	if (at is 1 or entry.kind is InstructionType.StoreConstantToVariable) is false or entry.payload(at) is not 3
 		return entry
-	number = PayloadDecoder(entry).Double(at + 1)
+	number = PayloadNumber(entry).Double(at + 1)
 	mutable payload = at is 1 then (entry.payload(0), 1, number) else (1, number)
 	for Range(at + 9, entry.payload.Length)
 		payload = payload + entry.payload(value)

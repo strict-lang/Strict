@@ -40,7 +40,7 @@ Convert(written Text, declared Text) Text
 IsPair(kind Text) Boolean
 	MlirPackedKinds(MlirPacking.Listing.function, 0).IsPair("Pairing")
 	MlirPackedKinds(MlirPacking.Listing.function, 0).IsPair("List(Number)") is false
-	TypeEntry.IsBaseName(kind) is false and MlirShapes(function).IsPairListed(kind)
+	Instantiation.IsBaseName(kind) is false and MlirShapes(function).IsPairListed(kind)
 IsPacked(kind Text) Boolean
 	MlirPackedKinds(MlirPacking.Halved.function, 0).IsPacked("Halving")
 	MlirPackedKinds(MlirPacking.Listing.function, 0).IsPacked("Pairing")

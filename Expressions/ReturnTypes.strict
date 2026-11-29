@@ -52,7 +52,7 @@ Other(type Text, declared Text) Text
 	Measures.Other("F", "Number") is "ReturnTypeMismatch: a F is returned for Number"
 	Naming.Other("Count", "Number") is ""
 	types = inference.types
-	isRecord = TypeEntry.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
+	isRecord = Instantiation.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
 	isUnlisted = types.IsPlural(declared) and isRecord and ListFits(types).IsList(type) is false
 	isSpelled = types.IsPlural(type) and types.ElementType(type) is types.ElementType(declared)
 	arguments = ArgumentTypes(inference)

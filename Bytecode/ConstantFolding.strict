@@ -225,7 +225,7 @@ Unwrap(node SyntaxNode) SyntaxNode
 	Limits.Unwrap(Limit).text is "3"
 	folded = Construct(Fold(node))
 	members = inference.types.MembersOf(folded.text).types
-	isWrapper = folded.Kind is "Call" and members.Length is 1 and TypeEntry.IsBaseName(folded.text) is false
+	isWrapper = folded.Kind is "Call" and members.Length is 1 and Instantiation.IsBaseName(folded.text) is false
 	if isWrapper is false or inference.types.MethodsOf(folded.text).TypeOf("from") is not ""
 		return folded
 	folded.children.Length is 1 then Fold(folded.children(0)) else SyntaxNode("List", "", folded.children)

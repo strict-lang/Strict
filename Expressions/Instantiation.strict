@@ -170,3 +170,8 @@ Fill(owner Text, type Text) Text
 	argument = owner.Substring(open + 1, owner.Length - open - 2)
 	first = type.Replace("(Generic)", "(" + argument + ")").Replace("(Generic, ", "(" + argument + ", ")
 	first.Replace(", Generic)", ", " + argument + ")").Replace(", Generic,", ", " + argument + ",")
+IsBaseName(short Text) Boolean
+	Instantiation.IsBaseName("Character")
+	Instantiation.IsBaseName("List(Text)")
+	Instantiation.IsBaseName("Shape") is false
+	short is in ("Number", "Text", "Boolean", "Character", "None") or short.StartsWith("List(")

@@ -33,7 +33,7 @@ IsInputOutput(header Number, name Text) Boolean
 	Reading.IsInputOutput(0, "Sign") and Branched.IsInputOutput(0, "Sign") is false and Branched.IsInputOutput(0, "Run")
 	marker = Tokenizer(lines(header)).Tokens.Last
 	isMarked = name is "Run" or marker is "slow" or marker is "native"
-	isMarked or typeName + "." + name is in reaching or typeName + "." + name is in Hosted.Methods
+	isMarked or typeName + "." + name is in reaching or typeName + "." + name is in HostedMethods.Methods
 Tests(header Number) Texts
 	Parked.Tests(0) is ("Half(4) is 2", "Twice(4) is 8") and Branched.Tests(0).Length is 0
 	TestChecks(("A Number", "	constant B = 1", "	A is B", "	2")).Tests(0) is ("A is B")

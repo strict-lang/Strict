@@ -13,20 +13,8 @@ constant Deleting = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Delet
 constant Changing = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "Change", "None", "path"), 0, -1), Current, VmValue.None)
 constant Releasing = Invocation(InstructionEntry.Invoke(0, ("Strict/GpuMemory", "Trim", "None"), List(Number), -1), List(VmValue), VmValue.None)
 constant Unsent = VmValue.OfError("OutputNotChanged")
-constant FileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.InMemory")
-constant DirectoryMethods = ("Directory.Files", "Directory.Directories", "Directory.ReadModified", "Directory.Exists", "Directory.Create", "Directory.Change", "Directory.Current")
-constant ProcessMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead")
-constant ToolMethods = ("Process.Find", "Process.RunTool", "Process.RunTools", "Process.Start", "Process.Launch", "Process.Executed", "Process.Wait", "Process.Collect")
-constant MathMethods = ("Number.Logarithm", "Number.Random", "Degrees.Sin", "Degrees.Cos", "Degrees.Tan", "Ratio.Asin", "Ratio.Acos", "Ratio.Atan")
-constant LibraryMethods = ("Library.Call", "Library.TextSlot", "Library.NumbersSlot", "Library.TextResult", "Library.NumbersResult", "Library.Failure")
-constant Budgeted = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Entered", "TestBudget.Left", "TestBudget.Expired")
-constant RuntimeMethods = ("Time.Now", "Socket.Output", "Phases.IsDetailed", "ConstantCache.At", "ConstantCache.Store") + Budgeted
-constant GpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "GpuMemory.Finish", "GpuMemory.Freed")
-constant MemoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "Logger.Capture", "Strict.Test")
 constant ProcessKinds = ("Process", "Library", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Listings = ("ReadLines", "ReadBytes", "Files", "Directories")
-constant BudgetMethods = ("TestBudget.Overran", "TestBudget.Overrun", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit")
-constant Methods = FileMethods + HostedText.Methods + DirectoryMethods + ProcessMethods + ToolMethods + MathMethods + LibraryMethods + RuntimeMethods + BudgetMethods + GpuMethods + MemoMethods
 constant Kinds = ("File", "Directory", "Process", "Logger", "Strict", "Number", "Degrees", "Ratio", "Vector2", "Library", "Time", "Socket", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots")
 constant FileEffects = ("File.Write", "File.Append", "File.Delete", "File.Rename", "File.WriteLines", "File.WriteBytes", "File.WriteText")
 constant LocalEffects = FileEffects + ("Directory.Create", "Directory.Change", "Process.RunTool", "Process.RunTools", "Process.Start", "Library.Call")
@@ -41,13 +29,14 @@ IsChanging Boolean
 IsHosted Boolean
 	Hosted(SystemCall).IsHosted
 	Hosted(Invocation.AddCall).IsHosted is false
-	"Process.InputLine" is in Hosted.Methods
-	"Process.Collect" is in Hosted.Methods
+	"Process.InputLine" is in HostedMethods.Methods
+	"Process.Collect" is in HostedMethods.Methods
 	Hosted(Releasing).IsHosted
 	Hosted(HostedJson.Getting).IsHosted
 	Hosted(HostedRegex.Matching).IsHosted and Hosted(HostedTokenizer.Tokening).IsHosted
 	name = TypeEntry.ShortName(call.TypeName) + "." + call.MethodName
-	name is in Methods or HostedJson(call).IsHosted or HostedRegex(call).IsHosted or HostedTokenizer(call).IsHosted
+	isLibrary = HostedJson(call).IsHosted or HostedRegex(call).IsHosted or HostedTokenizer(call).IsHosted
+	name is in HostedMethods.Methods or isLibrary
 Result VmValue
 	Hosted(SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	Hosted(Existing).Result.IsTrue and Hosted(Timing).Result.number > 0 and Hosted(Releasing).Result.kind is "None"

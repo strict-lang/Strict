@@ -195,7 +195,7 @@ Textual(node SyntaxNode, block CodeBlock) SyntaxNode
 	types = values.inference.types
 	left = values.TypeOf(node.children(0), block)
 	isText = "Text" is in (left, types.ValueOf(left))
-	if types.MethodsOf(type).Has("to", "Text") is false or TypeEntry.IsBaseName(type)
+	if types.MethodsOf(type).Has("to", "Text") is false or Instantiation.IsBaseName(type)
 		return isText then Bracket(operand, block) else operand
 	isText then SyntaxNode("Binary", "to", (operand, SyntaxNode("Identifier", "Text"))) else operand
 Loop(node SyntaxNode, block CodeBlock) CodeBlock

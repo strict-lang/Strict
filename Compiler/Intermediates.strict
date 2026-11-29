@@ -7,7 +7,7 @@ constant Held = PtxCache("./Compiler/output/Held")
 constant Renewing = Held.base + ".new.exe"
 constant Rooted = "Compiler/output/Rooted"
 constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Syntax", "Runtime", "Runtime/Core", "")
-constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build NeuralNetworks/GpuMemory.strict")
+constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
 constant MaxFileChecks = 8
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant Kept = "Compiler\\output\\Held.old.exe"
@@ -97,7 +97,7 @@ Checks(changed Texts) Texts
 			checks = checks + ("check " + value)
 	checks + Guarded
 Commands(target Text, checks = Guarded) Texts
-	Intermediates.Commands("a.exe").Last.IndexOf("build NeuralNetworks/GpuMemory.strict") > 0
+	Intermediates.Commands("a.exe").Last.IndexOf("build Runtime/Core/GpuMemory.strict") > 0
 	for checks
 		Locally(target, value)
 Locally(target Text, command Text) Text
