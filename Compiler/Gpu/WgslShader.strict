@@ -77,7 +77,7 @@ Loaded Texts
 	for MlirGpuCheck(function, position).Free
 		place = "places[" + index * 2 + "]"
 		pair = "l = vec2<u32>(" + place + ", places[" + (index * 2 + 1) + "]);"
-		suffix = MlirDevice(function, position).IsList(value) then "l" else ""
+		suffix = MlirKernelChoice(function, position).IsDeviceList(value) then "l" else ""
 		loaded = "m_" + value + (suffix is "l" then pair else " = numbers[" + place + "];")
 		converted = suffix is "l" then "m_" + value + "l" else "n_of(m_" + value + ")"
 		lines = lines + loaded + ("v_" + value + suffix + " = " + converted + ";")
@@ -96,7 +96,7 @@ Started Texts
 	collection = MlirInstruction(function, position).Collection
 	isCounted = collection is ""
 	isRanged = function.method.instructions(position).payload(1) is 1
-	isRows = MlirDeviceRows(function, position).IsRows(collection)
+	isRows = MlirKernelChoice(function, position).IsRows(collection)
 	counter = isRanged then "n_add(n_of(numbers[" + source + "]), n_int(i32(at)))" else "n_int(i32(at))"
 	rowItem = "v_valuel = vec2<u32>(n_word(" + source + ", at * 2u), n_word(" + source + ", at * 2u + 1u));"
 	plainItem = "v_value = " + (isCounted then counter else "n_of(n_item(" + source + ", at))") + ";"

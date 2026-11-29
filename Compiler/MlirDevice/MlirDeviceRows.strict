@@ -20,16 +20,11 @@ constant RowedCount = ("    %d4c = arith.select %d4o, %d4n, %d4z : i64", "    ll
 constant Rowed = RowedLoad + RowedCall + RowedBounds + RowedRead + RowedCount + MlirDeviceRecords.IndexedFailure + "  ^d4done:"
 constant CountLoad = ("    %d1n = llvm.load %r0_n : !llvm.ptr -> i64", "    %d1 = arith.sitofp %d1n : i64 to f32")
 constant Counting = CountLoad + ("    llvm.store %d1, %r1 : f32, !llvm.ptr", "    llvm.store %d1n, %r1_e : i64, !llvm.ptr", "    llvm.store %one, %r1_q : i64, !llvm.ptr")
-IsRows(kind Text) Boolean
-	MlirDeviceRows(Picking, 4).IsRows("List(Numbers)")
-	MlirDeviceRows(Picking, 4).IsRows("Numbers") is false
-	Text.Combine(MlirDeviceStatements(Picking, 4).Emitted).IndexOf("@strict_device_row(") > 0
-	MlirLayout(function).Represent(kind) is in ("List(Numbers)", "List(List(Number))")
 Emit(entry InstructionEntry) Texts
 	Text.Combine(MlirDeviceRows(Picking, 4).Emit(Lookup)).IndexOf("@strict_device_row(%d4d, %d4k)") > 0
 	MlirDeviceRows(Picking, 4).Emit(Lookup).Last is "  ^d4done:"
 	MlirDeviceRows(Picking, 4).Emit(Lookup) is Rowed
-	if IsRows(MlirKinds(function).VariableKind(at, entry.texts(0))) is false
+	if MlirKernelChoice(function, at).IsRows(MlirKinds(function).VariableKind(at, entry.texts(0))) is false
 		return MlirDeviceRecords(function, at).EmitIndex(entry)
 	list = "%v_" + entry.texts(0)
 	position = MlirPosition(MlirExact(function, at)).Position("%r" + entry.payload(1), Temp("k"))
@@ -45,6 +40,7 @@ Bounded Texts
 	inside = "    " + Temp("o") + " = arith.andi " + Temp("l") + ", " + Temp("h") + " : i1"
 	(MlirTyped.Integer.Constant(Temp("z"), "0"), low, high, inside)
 View(list Text, target Text) Texts
+	Text.Combine(MlirDeviceStatements(Picking, 4).Emitted).IndexOf("@strict_device_row(") > 0
 	MlirDeviceRows(Picking, 4).View("%v_weights", "%r2")(0) is "    llvm.store %d4w#0, %r2_d : !llvm.ptr, !llvm.ptr"
 	pointer = MlirTyped.Pointer.Store(Temp("w") + "#0", target + "_d")
 	bits = MlirTyped.Integer.Store(Temp("w") + "#1", target + "_b")

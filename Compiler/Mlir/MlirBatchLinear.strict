@@ -163,7 +163,7 @@ Parameters Texts
 	Paired.IsAligned(9, 6) is false
 	Negative.Parameters is ("count")
 	for MlirGpuCheck(function, position).Free
-		if MlirDevice(function, position).IsList(value) is false
+		if MlirKernelChoice(function, position).IsDeviceList(value) is false
 			value
 Guard Texts
 	Negative.Guard.Last is "    cf.cond_br %linear0, ^linearStart, ^scalarLoadStart"

@@ -40,8 +40,8 @@ IsKernel Boolean
 	if isBegin is false or Call < 0 or MlirLayout(function).Pack(position) is not MlirNumberFormats.LanesFormat
 		return false
 	callee = Callee
-	isWhole = MlirWholeFunction(callee).IsWhole and MlirWholeFlat(callee).IsFlat
-	isWhole and IsPlain and IsSourced and MlirParallel(function, position).IsParallel
+	isWhole = MlirWholeFunction(callee).IsWhole and MlirWholeKinds(callee).IsFlat
+	isWhole and IsPlain and IsSourced and MlirKernelChoice(function, position).IsParallel
 Call Number
 	Kernel.Call is 8
 	MlirWholeKernel(MlirSteps.Doubling, 2).Call is 4
@@ -74,7 +74,7 @@ IsSourced Boolean
 	MlirWholeKernel(MlirSteps.Doubling, 2).IsSourced is false
 	kinds = MlirWholeFunction(Callee).Kinds
 	for Reads
-		name = MlirWholeFlat(function).Source(value, Call)
+		name = MlirWholeKinds(function).Source(value, Call)
 		isIndexed = name is "" and Source(value) is "index"
 		if kinds(index) is "o" and (name is "" or MemberKinds(index).Length is 0)
 			return false
@@ -99,7 +99,7 @@ MemberKinds(input Number) Texts
 	callee = Callee
 	mutable kinds = List(Mutable(Text))
 	for MlirWholeInstance(callee).Members(input)
-		kind = MlirWholeInstance(callee).MemberKind(MlirWholeFlat(callee).Owner(input), value)
+		kind = MlirWholeInstance(callee).MemberKind(MlirWholeKinds(callee).Owner(input), value)
 		if kind is not in ("i", "d", "c")
 			return List(Text)
 		kinds.Add(kind)

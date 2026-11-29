@@ -16,11 +16,7 @@ Kinds Texts
 MemberKinds(input Number) Texts
 	Sized.MemberKinds(0) is ("d", "i")
 	for MlirWholeInstance(function).Members(input)
-		MlirWholeInstance(function).MemberKind(Owner(input), value)
-Owner(input Number) Text
-	Sized.Owner(0) is "Strict/Grid"
-	Fits.Owner(1) is "Strict/Grid"
-	input >= function.method.parameters.Length then function.type.Name else function.method.parameters(input).typeName
+		MlirWholeInstance(function).MemberKind(MlirWholeKinds(function).Owner(input), value)
 Names Texts
 	Sized.Names is ("%p0_cells", "%p0_width")
 	Fits.Names is ("%p0", "%p1_width")
@@ -71,31 +67,7 @@ Store(input Number) Texts
 	fields = MlirWholeFields(function)
 	mutable lines = List(Mutable(Text))
 	for MlirWholeInstance(function).Members(input)
-		kind = MlirWholeInstance(function).MemberKind(Owner(input), value)
+		kind = MlirWholeInstance(function).MemberKind(MlirWholeKinds(function).Owner(input), value)
 		name = isSelf then value else function.method.parameters(input).Name + "_" + value
 		lines = lines + fields.Slot(name, kind, isSelf) + fields.Store("%p" + input + "_" + value, kind, name)
 	lines
-Source(register Number, at Number) Text
-	Sized.Source(2, 5) is "grid"
-	writer = MlirKinds(function).Writer(at, register)
-	loaded = function.method.instructions(writer < 0 then at else writer)
-	isLoaded = loaded.kind is InstructionType.LoadVariableToRegister
-	isLoaded and loaded.texts(0) is in function.method.ParameterNames then loaded.texts(0) else ""
-IsFlat Boolean
-	Sized.IsFlat
-	for function.method.instructions
-		if value.kind is InstructionType.Invoke and IsFlatCall(value, index) is false
-			return false
-	true
-IsFlatCall(entry InstructionEntry, at Number) Boolean
-	Sized.IsFlatCall(Fitting, 5)
-	helper = MlirHelpers(function, at).NativeHelper(entry, PayloadDecoder(entry))
-	isNative = PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
-	if MlirWholeFunction(function).IsBuilt(entry) or isNative
-		return true
-	callee = MlirWholeFunction(function).Callee(entry)
-	kinds = MlirWholeFunction(callee).Kinds
-	for LoadReuse(function.method.instructions).InvokeReads(entry)
-		if kinds(index) is "o" and Source(entry.payload(value), at) is ""
-			return false
-	MlirWholeFlat(callee).IsFlat

@@ -163,7 +163,7 @@ IsSingle(position Number) Boolean
 	if function.Guarded < 0 or entry.kind is not InstructionType.IndexCall
 		return false
 	name = entry.texts(0)
-	isRows = MlirDeviceRows(function, position).IsRows(MlirKinds(function).VariableKind(position, name))
+	isRows = MlirKernelChoice(function, position).IsRows(MlirKinds(function).VariableKind(position, name))
 	isRows is false and MlirKinds(function).Store(position, name) < function.Guarded
 Mask Number
 	Shifts.Mask > 0

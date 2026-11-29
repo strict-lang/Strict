@@ -14,6 +14,8 @@ constant Lookup = Summed.method.instructions(6)
 constant Absolute = MlirDeviceStatements(MlirGpuCheck.Absolute, 2)
 constant Passing = MlirDeviceStatements(Layered, 5)
 Emitted Texts
+	MlirDeviceStatements(Absolute.function, 7).Emitted(0) is "    %d7 = llvm.load %r4 : !llvm.ptr -> f64"
+	MlirDeviceStatements(Summed, 0).Emitted(0) is "    %d0 = arith.constant 0x0000000000000000 : f64"
 	MlirDeviceStatements(Doubled, 3).Emitted.First is "    %d3 = llvm.load %v_value : !llvm.ptr -> f64"
 	MlirDeviceStatements(Twice, 3).Emitted.Last is "    return %d3r1 : !llvm.struct<(f64)>"
 	entry = function.method.instructions(at)
@@ -37,6 +39,7 @@ Temp(suffix Text) Text
 	MlirDeviceStatements(Doubled, 3).Temp("a") is "%d3a"
 	"%d" + at + suffix
 Move(entry InstructionEntry) Texts
+	MlirDeviceStatements(Singled, 0).Emitted.Last is "    llvm.store %x0c_q, %r0_q : i64, !llvm.ptr"
 	MlirDeviceStatements(Twice, 1).Move(Twice.method.instructions(1)).First.EndsWith("0x4000000000000000 : f64")
 	Text.Combine(MlirDeviceStatements(Singled, 1).Move(Twice.method.instructions(1))).IndexOf("f64 to f32") > 0
 	MlirDeviceStatements(Layered, 4).Move(Layered.method.instructions(4)).Last.EndsWith(", %r2_b : i64, !llvm.ptr")
@@ -49,9 +52,11 @@ Move(entry InstructionEntry) Texts
 	target = isLoad then "%r" + entry.payload(0) else "%v_" + entry.texts.Last
 	MlirTyped(function.Float).Number(Temp(""), MlirNumberFormats.Hex(number)) + function.Store(Temp(""), target)
 Copy(source Text, target Text, name Text) Texts
+	MlirDeviceStatements(MlirDeviceRows.Nesting, 5).Emitted(1) is "    llvm.store %d5_d, %v_list0_d : !llvm.ptr, !llvm.ptr"
+	MlirDeviceStatements(Summed, 0).Emitted.Last is "    llvm.store %d0, %v_sum : f64, !llvm.ptr"
 	MlirDeviceStatements(Doubled, 3).Copy("%v_value", "%r1", "value").Last is "    llvm.store %d3, %r1 : f64, !llvm.ptr"
 	MlirDeviceStatements(MlirDeviceRows.Nesting, 5).Emitted.Last.EndsWith("%v_list0_b : i64, !llvm.ptr")
-	if IsList(MlirKinds(function).VariableKind(at + 1, name)) is false
+	if MlirKernelChoice(function, at).IsListKind(MlirKinds(function).VariableKind(at + 1, name)) is false
 		moved = (function.Load(Temp(""), source), function.Store(Temp(""), target))
 		return moved + MlirExact(function, at).Copy(source, target)
 	mutable lines = List(Mutable(Text))
@@ -59,19 +64,8 @@ Copy(source Text, target Text, name Text) Texts
 		lines = lines + MlirTyped(MlirTyped.Types(index)).Load(Temp(value), source + value)
 		lines = lines + MlirTyped(MlirTyped.Types(index)).Store(Temp(value), target + value)
 	lines
-IsList(kind Text) Boolean
-	MlirDeviceStatements(MlirDeviceRecords.Holding, 5).IsList("Pairs")
-	MlirDeviceStatements(Summed, 0).Emitted(0) is "    %d0 = arith.constant 0x0000000000000000 : f64"
-	MlirDeviceStatements(Summed, 0).Emitted.Last is "    llvm.store %d0, %v_sum : f64, !llvm.ptr"
-	MlirDeviceStatements(Twice, 1).Emitted.Last is "    llvm.store %d1, %r1 : f64, !llvm.ptr"
-	MlirDeviceStatements(Absolute.function, 7).Emitted(0) is "    %d7 = llvm.load %r4 : !llvm.ptr -> f64"
-	MlirDeviceStatements(Singled, 0).Emitted.Last is "    llvm.store %x0c_q, %r0_q : i64, !llvm.ptr"
-	MlirDeviceStatements(MlirDeviceRows.Nesting, 5).Emitted(1) is "    llvm.store %d5_d, %v_list0_d : !llvm.ptr, !llvm.ptr"
-	MlirDeviceStatements(MlirDeviceRows.Nesting, 5).Emitted(2) is "    %d5_n = llvm.load %r2_n : !llvm.ptr -> i64"
-	Reading.IsList("Numbers")
-	Reading.IsList("Number") is false
-	MlirLayout(function).Represent(kind) is "List(Number)" or MlirDeviceRecords(function, at).Slots(kind) > 0
 EmitIndex(entry InstructionEntry) Texts
+	MlirDeviceStatements(MlirDeviceRows.Nesting, 5).Emitted(2) is "    %d5_n = llvm.load %r2_n : !llvm.ptr -> i64"
 	Text.Combine(Reading.EmitIndex(Lookup)).IndexOf("@strict_device_element(%d6d, %d6b, %d6k, %d6n)") > 0
 	Reading.EmitIndex(Lookup)(3).StartsWith("    llvm.store %d6y, %r")
 	Reading.EmitIndex(Lookup)(5) is "    %d6o = arith.cmpi ult, %d6k, %d6n : i64"
@@ -154,6 +148,7 @@ Callee MlirFunction
 	Calling.Callee.Symbol is "Rows_Twice_1"
 	MlirCalleeGuards(function, at).WithWhole(MlirCallees(function.types).Call(function, at).First)
 Finish(entry InstructionEntry) Texts
+	MlirDeviceStatements(Twice, 1).Emitted.Last is "    llvm.store %d1, %r1 : f64, !llvm.ptr"
 	MlirDeviceStatements(Checked, 5).Finish(Checked.method.instructions(5)).Length is 0
 	MlirDeviceStatements(Absolute.function, 3).Finish(Absolute.function.method.instructions(3)).Length is 2
 	if entry.kind is InstructionType.CheckError

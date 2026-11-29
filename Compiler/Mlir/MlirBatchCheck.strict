@@ -46,6 +46,6 @@ IsAllowed(at Number, entry InstructionEntry) Boolean
 	moved or calculated or entry.kind is in (InstructionType.CheckError, InstructionType.InvokeWriteToList)
 IsRead(at Number, entry InstructionEntry) Boolean
 	kind = MlirKinds(function).VariableKind(at, entry.texts(0))
-	flat = MlirDeviceStatements(function, at).IsList(kind)
+	flat = MlirKernelChoice(function, at).IsListKind(kind)
 	free = entry.texts(0) is in MlirGpuCheck(function, position).Free
 	flat and free and MlirFeeding(function, at).IsFeeding(at, entry.payload(0)) is false

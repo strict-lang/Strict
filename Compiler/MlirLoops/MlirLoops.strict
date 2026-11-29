@@ -130,7 +130,7 @@ Presized Texts
 	Collecting.Presized.Last is "    llvm.store %t1r, %v_forResult : f64, !llvm.ptr"
 	MlirLoops(MlirParallel.Byting.function, 2).Presized.Length is 0
 	Spelling.Presized is TextCreated
-	isForked = MlirBytes(function, position).IsCollected and MlirParallel(function, position).IsParallel
+	isForked = MlirKernelChoice(function, position).IsCollected and MlirKernelChoice(function, position).IsParallel
 	if (MlirInstruction(function, position).IsCollecting or IsSpelling) is false or isForked
 		return List(Text)
 	constant capacity = "    " + Temp("a") + " = arith.maximumf " + Temp("n") + ", %zero : f64"

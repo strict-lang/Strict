@@ -1,0 +1,61 @@
+has function MlirFunction
+has position Number
+IsFiltering Boolean
+	MlirKernelChoice(MlirFiltering.Keeping.function, MlirFiltering.Keeping.position).IsFiltering
+	MlirKernelChoice(MlirFiltering.Filtering.function, MlirFiltering.Filtering.position).IsFiltering
+	MlirKernelChoice(MlirFiltering.Doubling.function, MlirFiltering.Doubling.position).IsFiltering is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		isResult = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
+		if isResult and MlirPurity(function, position).IsCollected(value) is false
+			return true
+	false
+IsFilteringValues Boolean
+	MlirKernelChoice(MlirFiltering.Filtering.function, MlirFiltering.Filtering.position).IsFilteringValues is false
+	MlirKernelChoice(MlirFiltering.Keeping.function, MlirFiltering.Keeping.position).IsFilteringValues is false
+	MlirKernelChoice(MlirFiltering.Doubling.function, MlirFiltering.Doubling.position).IsFilteringValues is false
+	MlirKernelChoice(MlirFiltering.Keeping.function, 2).IsParallel
+	kinds = MlirKinds(function)
+	flats = MlirShapes(function).Count(kinds.ElementKind(kinds.VariableKind(position, "forResult")))
+	IsFiltering and (flats > 0 or IsCollected)
+IsParallel Boolean
+	MlirKernelChoice(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Filtered), 2).IsParallel
+	MlirKernelChoice(MlirKernel.Doubling.function, 2).IsParallel
+	MlirKernelChoice(MlirFunction(MlirParallel.Logging.function, method = MlirPurity.Written), 2).IsParallel is false
+	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
+	isSpecial = function.IsCounted or MlirLayout(function).IsInitializer
+	if isBegin is false or isSpecial or MlirInstruction(function, position).IsCollecting is false
+		return false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if MlirPurity(function, position).IsSafe(function, value, 0) is false
+			return false
+	IsFilteringValues is false
+IsCollected Boolean
+	MlirKernelChoice(MlirBytes.Collecting.function, MlirBytes.Collecting.position).IsCollected
+	MlirKernelChoice(MlirBytes.Laning.function, MlirBytes.Laning.position).IsCollected
+	MlirKernelChoice(MlirBytes.Singling.function, MlirBytes.Singling.position).IsCollected
+	MlirKernelChoice(MlirBytes.Doubling.function, MlirBytes.Doubling.position).IsCollected is false
+	MlirLayout(function).Pack(position) is in (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
+RecordSlots(kind Text) Number
+	MlirKernelChoice(MlirDeviceRecords.Sample.function, MlirDeviceRecords.Sample.at).RecordSlots("List(Pair)") is 2
+	MlirKernelChoice(MlirDeviceRecords.Sample.function, MlirDeviceRecords.Sample.at).RecordSlots("Pairs") is 2
+	MlirKernelChoice(MlirDeviceRecords.Sample.function, MlirDeviceRecords.Sample.at).RecordSlots("List(Number)") is 0
+	element = LaneFlow(function.types).Element(kind)
+	element is "" then 0 else StructLanes(function.types).Members(function.TypeOf(element, true)).Length
+IsRows(kind Text) Boolean
+	MlirKernelChoice(MlirDeviceRows.Picking, 4).IsRows("List(Numbers)")
+	MlirKernelChoice(MlirDeviceRows.Picking, 4).IsRows("Numbers") is false
+	MlirLayout(function).Represent(kind) is in ("List(Numbers)", "List(List(Number))")
+IsListKind(kind Text) Boolean
+	MlirKernelChoice(MlirDeviceRecords.Holding, 5).IsListKind("Pairs")
+	MlirKernelChoice(MlirDeviceStatements.Reading.function, MlirDeviceStatements.Reading.at).IsListKind("Numbers")
+	MlirKernelChoice(MlirDeviceStatements.Reading.function, MlirDeviceStatements.Reading.at).IsListKind("Number") is false
+	MlirLayout(function).Represent(kind) is "List(Number)" or RecordSlots(kind) > 0
+IsDeviceList(name Text) Boolean
+	MlirKernelChoice(MlirDevice.Layering.function, MlirDevice.Layering.position).IsDeviceList("input")
+	MlirKernelChoice(MlirDevice.Doubling.function, MlirDevice.Doubling.position).IsDeviceList("value") is false
+	MlirKernelChoice(MlirDeviceRows.Picking, 2).IsDeviceList("weights")
+	if MlirWholeKernel(function, position).IsKernel
+		return MlirWholeKernel(function, position).IsList(name)
+	kind = MlirKinds(function).VariableKind(position, name)
+	IsListKind(kind) or IsRows(kind)

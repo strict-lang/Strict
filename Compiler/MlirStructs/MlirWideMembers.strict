@@ -40,7 +40,7 @@ IsCandidate Boolean
 	isMarked = iterated.Length > 0 and narrowing.Bits(iterated.First) > 0
 	isStruct = MlirEmbedded(function).IsNumbers(Element) and MlirShapes(function).IsPaired(Element) is false
 	isCpu = MlirGpuCheck(function, position).IsGpu is false
-	isStruct and isMarked is false and isCpu and MlirParallel(function, position).IsParallel
+	isStruct and isMarked is false and isCpu and MlirKernelChoice(function, position).IsParallel
 Wide(typeName Text, prefix Text, depth Number) Texts
 	Sparking.Wide("Strict/Spark", "", 0) is ("size")
 	Flaming.Wide("Strict/Flame", "f.", 0) is ("f.spark.size", "f.cold")

@@ -62,3 +62,31 @@ Fits Boolean
 	MlirWholeKinds(MlirWholeTypes.Halving.function).Fits
 	kinds = MlirWholeFunction(function).Kinds
 	"t" is not in kinds or kinds.Length <= Slots
+Source(register Number, at Number) Text
+	MlirWholeKinds(MlirWholeFlat.Sized.function).Source(2, 5) is "grid"
+	writer = MlirKinds(function).Writer(at, register)
+	loaded = function.method.instructions(writer < 0 then at else writer)
+	isLoaded = loaded.kind is InstructionType.LoadVariableToRegister
+	isLoaded and loaded.texts(0) is in function.method.ParameterNames then loaded.texts(0) else ""
+IsFlat Boolean
+	MlirWholeKinds(MlirWholeFlat.Sized.function).IsFlat
+	for function.method.instructions
+		if value.kind is InstructionType.Invoke and IsFlatCall(value, index) is false
+			return false
+	true
+IsFlatCall(entry InstructionEntry, at Number) Boolean
+	MlirWholeKinds(MlirWholeFlat.Sized.function).IsFlatCall(MlirWholeFlat.Fitting, 5)
+	helper = MlirHelpers(function, at).NativeHelper(entry, PayloadDecoder(entry))
+	isNative = PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
+	if MlirWholeFunction(function).IsBuilt(entry) or isNative
+		return true
+	callee = MlirWholeFunction(function).Callee(entry)
+	kinds = MlirWholeFunction(callee).Kinds
+	for LoadReuse(function.method.instructions).InvokeReads(entry)
+		if kinds(index) is "o" and Source(entry.payload(value), at) is ""
+			return false
+	MlirWholeKinds(callee).IsFlat
+Owner(input Number) Text
+	MlirWholeKinds(MlirWholeFlat.Sized.function).Owner(0) is "Strict/Grid"
+	MlirWholeKinds(MlirWholeFlat.Fits.function).Owner(1) is "Strict/Grid"
+	input >= function.method.parameters.Length then function.type.Name else function.method.parameters(input).typeName

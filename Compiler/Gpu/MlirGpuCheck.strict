@@ -45,7 +45,7 @@ IsPure Boolean
 	MlirGpuCheck(MlirKernel.Doubler, 2).IsPure
 	Timing.IsPure is false
 	isSimple = MlirKernelShape(function, position).IsSimple and MlirInstruction(function, position).IsCollecting
-	isSimple or MlirParallel(function, position).IsParallel
+	isSimple or MlirKernelChoice(function, position).IsParallel
 IsDeviceBody Boolean
 	Doubling.IsDeviceBody
 	Timing.IsDeviceBody is false
@@ -88,7 +88,7 @@ IsList(inspected MlirFunction, at Number, name Text) Boolean
 	Layering.IsList(Layering.function, 8, "biases")
 	Doubling.IsList(Doubling.function, 3, "value") is false
 	kind = MlirKinds(inspected).VariableKind(at, name)
-	MlirDeviceStatements(inspected, at).IsList(kind) or MlirDeviceRows(inspected, at).IsRows(kind)
+	MlirKernelChoice(inspected, at).IsListKind(kind) or MlirKernelChoice(inspected, at).IsRows(kind)
 IsControl(inspected MlirFunction, at Number, depth Number) Boolean
 	Doubling.IsControl(Doubling.function, 5, 0)
 	Layering.IsControl(Summed, 2, 1)
@@ -136,7 +136,7 @@ IsCall(inspected MlirFunction, at Number, depth Number) Boolean
 	entry = inspected.method.instructions(at)
 	instance = Instance(inspected, at)
 	if entry.texts(1) is "Length"
-		return MlirDeviceStatements(inspected, at).IsList(instance)
+		return MlirKernelChoice(inspected, at).IsListKind(instance)
 	callees = MlirDeviceMembers(inspected).Passable(at)
 	fits = callees.Length is 1 then MlirDeviceCalls(inspected, at, callees.First).IsFilled(entry) else false
 	isNative = MlirDeviceMembers(inspected).IsNativeCall(at)
@@ -162,7 +162,7 @@ IsPassable(callee MlirFunction) Boolean
 	Layering.IsPassable(Summed)
 	Layering.IsPassable(MlirFunction(Summed.types, GpuLayerSamples.Layered, GpuLayerSamples.Rowed)) is false
 	for callee.method.parameters
-		if MlirDeviceRows(callee, 0).IsRows(TypeEntry.ShortName(value.typeName))
+		if MlirKernelChoice(callee, 0).IsRows(TypeEntry.ShortName(value.typeName))
 			return false
 	true
 Free Texts

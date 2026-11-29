@@ -46,18 +46,13 @@ Item Text
 	Iterating.Item is "byte"
 	Laning.Item is "lane"
 	Iterated is MlirNumberFormats.LanesFormat then "lane" else "byte"
-IsCollected Boolean
-	Collecting.IsCollected
-	Laning.IsCollected
-	Singling.IsCollected
-	Doubling.IsCollected is false
-	MlirLayout(function).Pack(position) is in (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
 Itemizer Text
 	Collecting.Itemizer is "@strict_list_data"
 	Doubling.Itemizer is "@strict_list_items"
 	Flattening.Itemizer is "@strict_flat_items"
-	isFlat = MlirKernelShape(function, position).Flattened > 0
-	isFlat then "@strict_flat_items" else (IsCollected then "@strict_list_data" else "@strict_list_items")
+	if MlirKernelShape(function, position).Flattened > 0
+		return "@strict_flat_items"
+	MlirKernelChoice(function, position).IsCollected then "@strict_list_data" else "@strict_list_items"
 Width Text
 	Collecting.Width is "i8"
 	Doubling.Width is "f64"
@@ -68,7 +63,7 @@ Width Text
 		return "f32"
 	packed = MlirLayout(function).Pack(position)
 	formats = (9, MlirNumberFormats.Float32Format, MlirNumberFormats.LanesFormat)
-	IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
+	MlirKernelChoice(function, position).IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
 Start(result Text, items Text) Texts
 	Collecting.Start("%r", "%i").Last is "    %i = func.call @strict_list_data(%r) : (f64) -> !llvm.ptr"
 	Doubling.Start("%t2r", "%i").Last is "    %i = func.call @strict_list_items(%t2r) : (f64) -> !llvm.ptr"
@@ -79,7 +74,8 @@ Start(result Text, items Text) Texts
 	buffered = "    " + items + " = llvm.getelementptr %flat" + position + "[0] : (!llvm.ptr) -> !llvm.ptr, f32"
 	if MlirKernelShape(function, position).Flattened > 0
 		return FlatCreat(result) + buffered
-	collected = IsCollected then Creat(result) else MlirLoops(function, position).Presized
+	isCollected = MlirKernelChoice(function, position).IsCollected
+	collected = isCollected then Creat(result) else MlirLoops(function, position).Presized
 	collected + ("    " + items + " = func.call " + Itemizer + "(" + result + ") : (f64) -> !llvm.ptr")
 Hoist(items Text, list Text, itemizer = "items") Texts
 	Iterating.Hoist("%h", "%v")(1) is "    %h = func.call @strict_list_byte_items(%v) : (f64) -> !llvm.ptr"
@@ -96,7 +92,7 @@ Creat(result Text) Texts
 	Collecting.Creat("%r")(3) is "    %r = func.call @strict_packed_new(%relements, %rformat) : (i64, i64) -> f64"
 	Doubling.Creat("%r").Length is 0
 	Laning.Creat("%r")(2) is "    %rformat = arith.constant 33 : i64"
-	if IsCollected is false
+	if MlirKernelChoice(function, position).IsCollected is false
 		return List(Text)
 	count = "    " + result + "positive = arith.maximumf %t" + position + "n, %zero : f64"
 	whole = "    " + result + "elements = arith.fptosi " + result + "positive : f64 to i64"
@@ -137,7 +133,7 @@ Store(element Text, pointer Text) Texts
 	Doubling.Store("%e", "%p") is ("    llvm.store %e, %p : f64, !llvm.ptr")
 	Laning.Store("%e", "%p") is ("    %eb = arith.fptoui %e : f64 to i32", "    llvm.store %eb, %p : i32, !llvm.ptr")
 	Singling.Store("%e", "%p") is Single and Flattening.Store("%e", "%p") is Single
-	if (IsCollected or MlirKernelShape(function, position).Flattened > 0) is false
+	if (MlirKernelChoice(function, position).IsCollected or MlirKernelShape(function, position).Flattened > 0) is false
 		return List(Text) + ("    llvm.store " + element + ", " + pointer + " : f64, !llvm.ptr")
 	byte = "    " + element + "b = func.call @strict_byte_packed(" + element + ") : (f64) -> i8"
 	lanes = "    " + element + "b = arith.fptoui " + element + " : f64 to i32"

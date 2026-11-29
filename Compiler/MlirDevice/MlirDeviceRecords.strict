@@ -19,17 +19,11 @@ constant FieldedFailure = ("  ^d5fail:", "    %d5f = arith.constant 1 : i64", " 
 constant FieldedRead = ("  ^d5read:", "    %d5d = llvm.load %v_pairs_d : !llvm.ptr -> !llvm.ptr", "    %d5b = llvm.load %v_pairs_b : !llvm.ptr -> i64")
 constant FieldedElement = ("    %d5 = func.call @strict_device_element(%d5d, %d5b, %d5k, %d5n) : (!llvm.ptr, i64, i64, i64) -> f64", "    llvm.store %d5, %r3 : f64, !llvm.ptr", "    cf.br ^d5done", "  ^d5done:")
 constant FieldedLines = FieldedOffset + FieldedBounds + FieldedFailure + FieldedRead + FieldedElement
-Slots(kind Text) Number
-	Sample.Slots("List(Pair)") is 2
-	Sample.Slots("Pairs") is 2
-	Sample.Slots("List(Number)") is 0
-	element = LaneFlow(function.types).Element(kind)
-	element is "" then 0 else StructLanes(function.types).Members(function.TypeOf(element, true)).Length
 EmitIndex(entry InstructionEntry) Texts
 	"    %d4s = arith.muli %d4k, %d4q : i64" is in Sample.EmitIndex(LaneFlow.Picking)
 	Sample.EmitIndex(LaneFlow.Picking).Last is "  ^d4done:"
 	"    llvm.store %one, %r2_q : i64, !llvm.ptr" is in MlirDeviceRecords(Singles, 4).EmitIndex(LaneFlow.Picking)
-	slots = Slots(MlirKinds(function).VariableKind(at, entry.texts(0)))
+	slots = MlirKernelChoice(function, at).RecordSlots(MlirKinds(function).VariableKind(at, entry.texts(0)))
 	if slots is 0
 		return MlirDeviceStatements(function, at).EmitIndex(entry)
 	position = MlirPosition(MlirExact(function, at)).Position("%r" + entry.payload(1), Temp("k"))
@@ -71,7 +65,7 @@ EmitCount(slot Text, kind Text) Texts
 	Sample.EmitCount("%r2_n", "Numbers") is ("    %d4n = llvm.load %r2_n : !llvm.ptr -> i64")
 	Sample.EmitCount("%r2_n", "List(Pair)")(0) is "    %d4t = llvm.load %r2_n : !llvm.ptr -> i64"
 	Sample.EmitCount("%r2_n", "List(Pair)")(1) is "    %d4q = arith.constant 2 : i64"
-	slots = Slots(kind)
+	slots = MlirKernelChoice(function, at).RecordSlots(kind)
 	if slots is 0
 		return List(Text) + MlirTyped.Integer.Load(Temp("n"), slot)
 	divided = Line("n", "arith.divui " + Temp("t") + ", " + Temp("q") + " : i64")
@@ -81,16 +75,18 @@ IsRead(entry InstructionEntry) Boolean
 	Fielding.IsRead(Field)
 	Fielding.IsRead(InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))) is false
 	MlirGpuCheck(Holding, 2).IsGpu
+	kinds = MlirKinds(function)
+	choice = MlirKernelChoice(function, at)
 	if entry.kind is InstructionType.IndexCall
 		return MlirGpuCheck(function, at).IsList(function, at, entry.texts(0))
-	source = MlirKinds(function).Writer(at, entry.payload(1))
+	source = kinds.Writer(at, entry.payload(1))
 	isIndexed = source >= 0 and function.method.instructions(source).kind is InstructionType.IndexCall
-	isIndexed and Slots(MlirKinds(function).VariableKind(source, function.method.instructions(source).texts(0))) > 0
+	isIndexed and choice.RecordSlots(kinds.VariableKind(source, function.method.instructions(source).texts(0))) > 0
 Flatten(loaded Text, kind Text) Texts
 	Sample.Flatten("%a", "List(Pair)").Last is "    %ar = func.call @strict_records_flat(%a, %as) : (f64, f64) -> f64"
 	Sample.Flatten("%a", "Numbers").Length is 0
 	Sample.Flatten("%a", "List(Pair)")(0) is "    %as = arith.constant 2.0 : f64"
-	slots = Slots(kind)
+	slots = MlirKernelChoice(function, at).RecordSlots(kind)
 	if slots is 0
 		return List(Text)
 	call = " = func.call @strict_records_flat(" + loaded + ", " + loaded + "s) : (f64, f64) -> f64"

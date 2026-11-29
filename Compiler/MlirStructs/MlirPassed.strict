@@ -28,7 +28,7 @@ Header Text
 	Doubled.Header is ", %results: i64) attributes {nvvm.kernel} {"
 	mutable text = ", %results: i64"
 	for MlirGpuCheck(function, position).Free
-		if function.Float is "f32" and MlirDevice(function, position).IsList(value) is false
+		if function.Float is "f32" and MlirKernelChoice(function, position).IsDeviceList(value) is false
 			text = text + ", %e_" + value + ": i64, %m_" + value + ": i64"
 	text + ") attributes {nvvm.kernel} {"
 Given(name Text, slot Text) Texts

@@ -29,7 +29,7 @@ Member Text
 	name = isSource then loaded.texts(0) else ""
 	if IsMember(name) is false or IsLoadedOnce(name) is false
 		return ""
-	MlirParallel(function, position).IsParallel and IsRecorded(name) and Builder >= 0 then name else ""
+	MlirKernelChoice(function, position).IsParallel and IsRecorded(name) and Builder >= 0 then name else ""
 IsLoadedOnce(name Text) Boolean
 	Given.IsLoadedOnce("shapes")
 	Given.IsLoadedOnce("size")

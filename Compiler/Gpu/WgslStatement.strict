@@ -45,7 +45,7 @@ Copy(source Text, target Text, name Text) Texts
 	WgslStatement(Summed, 6).Lines is Indexing
 	WgslStatement(Records, 4).Lines is Recording
 	WgslStatement(Records, 5).Lines is Fielding
-	isList = MlirDeviceStatements(function, at).IsList(MlirKinds(function).VariableKind(at + 1, name))
+	isList = MlirKernelChoice(function, at).IsListKind(MlirKinds(function).VariableKind(at + 1, name))
 	List(Text) + (isList then target + "l = " + source + "l;" else target + " = " + source + ";")
 Literal(number Number) Text
 	WgslStatement(Twice, 1).Literal(-0.5) is "n_float(-0.5)"
@@ -75,8 +75,8 @@ EmitIndex(entry InstructionEntry) Texts
 	WgslStatement(Summed, 6).EmitIndex(Summed.method.instructions(6))(1).IndexOf(" = n_of(n_item(v_") > 0
 	WgslStatement(MlirDeviceRows.Picking, 4).Lines(1).EndsWith("n_word(v_weightsl.x, k4 * 2u + 1u)); }")
 	kind = MlirKinds(function).VariableKind(at, entry.texts(0))
-	slots = MlirDeviceRecords(function, at).Slots(kind)
-	slots > 0 then Record(entry, slots) else IndexAt(entry, "k" + at, MlirDeviceRows(function, at).IsRows(kind))
+	slots = MlirKernelChoice(function, at).RecordSlots(kind)
+	slots > 0 then Record(entry, slots) else IndexAt(entry, "k" + at, MlirKernelChoice(function, at).IsRows(kind))
 IndexAt(entry InstructionEntry, position Text, isRow Boolean) Texts
 	WgslStatement(Summed, 6).IndexAt(Summed.method.instructions(6), "k6", false)(1).IndexOf("n_of(n_item(") > 0
 	WgslStatement(MlirDeviceRows.Picking, 4).IndexAt(MlirDeviceRows.Lookup, "k4", true)(1).IndexOf("n_word(") > 0
@@ -120,7 +120,7 @@ Native(entry InstructionEntry, instance Text) Text
 	WgslStatement(Doubled, 4).Native(MlirDeviceCalls.Logarithmic, "r0") is "r1 = n_Logarithm(r0);"
 	WgslStatement(Doubled, 4).Native(MlirDeviceCalls.Sining, "r0") is "r1 = n_Sin(r0);"
 	register = MlirDeviceCalls(function, at, function).Register(entry)
-	slots = MlirDeviceRecords(function, at).Slots(MlirKinds(function).KindOf(at, register))
+	slots = MlirKernelChoice(function, at).RecordSlots(MlirKinds(function).KindOf(at, register))
 	counted = slots > 0 then "n_int(i32(" + instance + "l.y / " + slots + "u))" else "n_int(i32(" + instance + "l.y))"
 	name = entry.texts(1)
 	if name is "from"
@@ -141,7 +141,7 @@ Begun(register Text, entry InstructionEntry) Texts
 	WgslStatement(Summed, 2).Begun("r0", Summed.method.instructions(2)).Last.StartsWith("v_value = ")
 	WgslStatement(Records, 2).Begun("r0", Records.method.instructions(2))(3) is "let c2 = n_index(r0);"
 	WgslStatement(Records, 2).Lines.Last is "v_value = n_int(i32(k2));"
-	isList = MlirDeviceStatements(function, at).IsList(MlirKinds(function).KindOf(at, entry.payload(0)))
+	isList = MlirKernelChoice(function, at).IsListKind(MlirKinds(function).KindOf(at, entry.payload(0)))
 	counter = "k" + at
 	saved = ("let e" + at + " = " + register + "l;", "let s" + at + "i = v_index;", "let s" + at + "v = v_value;")
 	count = "let c" + at + " = " + (isList then "e" + at + ".y;" else "n_index(" + register + ");")

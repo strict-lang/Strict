@@ -61,7 +61,7 @@ Values Texts
 	mutable mask = 0
 	for free
 		lines = lines + Value(index, value)
-		mask = MlirDevice(function, position).IsList(value) then mask + 2 ^ index else mask
+		mask = MlirKernelChoice(function, position).IsDeviceList(value) then mask + 2 ^ index else mask
 	lines + EmitCount(free.Length, mask, Rows(free), MlirDots(function, position).Mask(free))
 Rows(free Texts) Number
 	MlirGpu(MlirDeviceRows.Picking, 2).Rows(("weights", "input")) is 1
@@ -70,7 +70,7 @@ Rows(free Texts) Number
 	mutable rows = 0
 	for free
 		kind = MlirKinds(function).VariableKind(position, value)
-		rows = MlirDeviceRows(function, position).IsRows(kind) then rows + 2 ^ index else rows
+		rows = MlirKernelChoice(function, position).IsRows(kind) then rows + 2 ^ index else rows
 	rows
 Value(at Number, name Text) Texts
 	Doubling.Value(0, "input").Last is "    llvm.store %t2gv0, %t2gx0 : f64, !llvm.ptr"

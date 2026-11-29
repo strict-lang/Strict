@@ -41,7 +41,7 @@ IsListed Boolean
 	if MlirInstruction(function, position).Collection is not ""
 		return true
 	for MlirGpuCheck(function, position).Free
-		if MlirDevice(function, position).IsList(value)
+		if MlirKernelChoice(function, position).IsDeviceList(value)
 			return true
 	false
 Uses(kind Number) Boolean

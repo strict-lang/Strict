@@ -36,26 +36,19 @@ Freed Text
 	mutable text = ""
 	for MlirGpuCheck(function, position).Free
 		parts = ", %f_" + value + "_d: !llvm.ptr, %f_" + value + "_n: i64, %f_" + value + "_b: i64"
-		text = text + (IsList(value) then parts else ", %f_" + value + ": f64")
+		text = text + (MlirKernelChoice(function, position).IsDeviceList(value) then parts else ", %f_" + value + ": f64")
 	text
-IsList(name Text) Boolean
-	Layering.IsList("input")
-	Doubling.IsList("value") is false
-	MlirDevice(MlirDeviceRows.Picking, 2).IsList("weights")
-	"    llvm.store %f_input_d, %v_input_d : !llvm.ptr, !llvm.ptr" is in Layering.Kernel
-	if MlirWholeKernel(function, position).IsKernel
-		return MlirWholeKernel(function, position).IsList(name)
-	kind = MlirKinds(function).VariableKind(position, name)
-	MlirDeviceStatements(function, position).IsList(kind) or MlirDeviceRows(function, position).IsRows(kind)
 Given Texts
 	Layering.Given.First is "    llvm.store %f_input_d, %v_input_d : !llvm.ptr, !llvm.ptr"
 	Exact.Given.Last is "    llvm.store %one, %v_offset_q : i64, !llvm.ptr"
+	formats = MlirFormats(function, position)
+	choice = MlirKernelChoice(function, position)
 	mutable lines = List(Mutable(Text))
 	for MlirGpuCheck(function, position).Free
 		given = "%f_" + value
 		slot = "%v_" + value
 		number = MlirTyped(function.Float).Given(given, slot) + MlirPassed(function, position).Given(value, slot)
-		lines = IsList(value) then lines + MlirFormats(function, position).Given(value, Format) else lines + number
+		lines = choice.IsDeviceList(value) then lines + formats.Given(value, Format) else lines + number
 	lines + (function.Guarded is position then Assumed else List(Text))
 Assumed Texts
 	Exact.Assumed is ("    llvm.store %one, %v_offset_q : i64, !llvm.ptr")
@@ -114,6 +107,7 @@ Entry Texts
 		lines = calls.IsList(index) then lines + MlirTyped.Stores(number, "%v_" + value.Name) else lines + stored
 	lines + MlirDeviceMembers(function).Store(function.Float)
 StoredParameter(number Text, slot Text, name Text, exact MlirExact) Texts
+	"    llvm.store %f_input_d, %v_input_d : !llvm.ptr, !llvm.ptr" is in Layering.Kernel
 	Doubling.StoredParameter("%p0", "%v_value", "value", MlirExact(Doubling.function, 0)).Length is 1
 	denom = name is in function.Whole then "%one" else number + "_q"
 	(List(Text) + MlirTyped(function.Float).Store(number, slot)) + exact.Set(number + "_e", denom, slot)

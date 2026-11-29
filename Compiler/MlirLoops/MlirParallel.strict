@@ -13,20 +13,13 @@ constant Randomizing = MlirParallel(MlirFunction(Timing.function, method = Metho
 constant Held = MlirParallel(MlirFunction(Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 2))), 2)
 constant Compiling = MlirParallel(MlirFunction(Held.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + MlirSteps.Rows), 2)
 constant Logging = MlirParallel(MlirFunction(List(TypeEntry) + MlirSteps.Rows + MlirPurity.Hosting, MlirSteps.Rows, MlirSteps.Logged), 2)
-IsParallel Boolean
-	Doubling.IsParallel and Logging.IsParallel and Randomizing.IsParallel and Timing.IsParallel is false
-	MlirParallel(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MlirSteps.Filtered), 2).IsParallel
-	MlirParallel(MlirKernel.Doubling.function, 2).IsParallel
-	MlirParallel(MlirFunction(Logging.function, method = MlirPurity.Written), 2).IsParallel is false
-	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
-	isSpecial = function.IsCounted or MlirLayout(function).IsInitializer
-	if isBegin is false or isSpecial or MlirInstruction(function, position).IsCollecting is false
-		return false
-	for Range(position + 1, function.method.LoopEndOf(position))
-		if MlirPurity(function, position).IsSafe(function, value, 0) is false
-			return false
-	MlirFiltering(function, position).IsFilteringValues is false
+constant DoublingChoice = MlirKernelChoice(Doubling.function, Doubling.position)
+constant LoggingChoice = MlirKernelChoice(Logging.function, Logging.position)
+constant RandomizingChoice = MlirKernelChoice(Randomizing.function, Randomizing.position)
+constant TimingChoice = MlirKernelChoice(Timing.function, Timing.position)
 Snapshot Texts
+	DoublingChoice.IsParallel and LoggingChoice.IsParallel and RandomizingChoice.IsParallel
+	TimingChoice.IsParallel is false
 	Text.Combine(Doubling.Snapshot, " ") is "%p0 %p1 %r0 %r1 %r2 %r3 %r4 %v_index %v_value %v_numbers %v_forResult"
 	mutable names = List(Mutable(Text))
 	for function.Parameters
@@ -43,7 +36,7 @@ Forked Texts
 	Text.Combine(Doubling.Forked).IndexOf("func.call @strict_parallel(%t2pf, %t2pc, %t2pn)") > 0
 	Timing.Forked.Length is 0
 	Text.Combine(Byting.Forked).IndexOf("@strict_packed_new(%t2pkelements, %t2pkformat)") > 0
-	if IsParallel is false
+	if MlirKernelChoice(function, position).IsParallel is false
 		return List(Text)
 	count = "    " + Temp("pn") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
 	threshold = "    " + Temp("pt") + " = arith.constant " + MlirCost(function, position).Threshold + " : i64"
@@ -88,7 +81,7 @@ Filler Text
 	Doubling.Filler is "strict_list_filled_numbers"
 	Byting.Filler is "strict_list_filled_numbers"
 	kind = MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, "forResult"))
-	isPlain = kind is "List(Number)" or MlirBytes(function, position).IsCollected
+	isPlain = kind is "List(Number)" or MlirKernelChoice(function, position).IsCollected
 	isPlain then "strict_list_filled_numbers" else "strict_list_filled"
 Joined Texts
 	Doubling.Joined.Slice(Doubling.Joined.Length - 2, 2) is (Doubling.Released, "    cf.br ^loop2exit")
@@ -109,7 +102,7 @@ Outlined Texts
 	Timing.Outlined.Length is 0
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
-		if value.kind is InstructionType.LoopBegin and MlirParallel(function, index).IsParallel
+		if value.kind is InstructionType.LoopBegin and MlirKernelChoice(function, index).IsParallel
 			lines = lines + MlirParallel(function, index).Child + MlirWholeChild(function, index).Lines
 	lines
 Child Texts

@@ -14,7 +14,7 @@ Branch Texts
 	kind = Packable.Length > 0 then "packed, ^loop" else "fast, ^loop"
 	flag = "%f" + position + "ok" + MlirKernelShape(function, position).Sources.Length
 	targets = ", ^floop" + position + kind + position + "generic"
-	isParallel = MlirParallel(function, position).IsParallel
+	isParallel = MlirKernelChoice(function, position).IsParallel
 	chosen = isParallel then "%f" + position + "fast" else flag
 	(isParallel then Limit(flag) else List(Text)) + ("    cf.cond_br " + chosen + targets)
 Limit(flag Text) Texts

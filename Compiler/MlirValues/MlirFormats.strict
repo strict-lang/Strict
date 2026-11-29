@@ -4,7 +4,7 @@ constant Sample = MlirFormats(MlirFunction(MlirBiased.Biasing.function, Float = 
 Inputs Texts
 	Sample.Inputs is ("weights", "input", "biases")
 	for MlirGpuCheck(function, position).Free
-		if MlirDevice(function, position).IsList(value)
+		if MlirKernelChoice(function, position).IsDeviceList(value)
 			value
 Count Number
 	MlirFormats(MlirGuards.Shifted, 2).Count is 2

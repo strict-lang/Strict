@@ -25,7 +25,7 @@ IsWhole Boolean
 	Brightening.IsWhole
 	MlirWholeChild(MlirSteps.Doubling, 2).IsWhole is false
 	isKernel = MlirWholeKernel(function, position).IsKernel
-	if isKernel or MlirParallel(function, position).IsParallel is false or MlirLayout(function).Pack(position) is not 9
+	if isKernel or MlirKernelChoice(function, position).IsParallel is false or MlirLayout(function).Pack(position) is not 9
 		return isKernel
 	if MlirInstruction(function, position).Collection is not "" and MlirBytes(function, position).Iterated is not 9
 		return false
