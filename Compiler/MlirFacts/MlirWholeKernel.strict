@@ -91,7 +91,9 @@ Source(register Number) Text
 	Kernel.Source(4) is "index"
 	Kernel.Source(5) is ""
 	writer = MlirKinds(function).Writer(Call, register)
-	loaded = function.method.instructions(writer < 0 then Call else writer)
+	if writer < 0
+		return ""
+	loaded = function.method.instructions(writer)
 	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
 MemberKinds(input Number) Texts
 	Kernel.MemberKinds(0) is List(Text) + "d"

@@ -1,5 +1,4 @@
 has base Text
-constant Opening = "= func.call @" + "Window_Open("
 constant Sidecars = (".ptx", ".older.ptx", ".runtime.ptx", ".runtime.older.ptx", ".hsaco", ".metal")
 AndroidPackage
 	release = Parent + "/Release/Android"
@@ -21,10 +20,12 @@ MobilePackage(platform Number)
 		Content(Parent + "/Release/Content")
 	release = Parent + "/Release/iOS"
 	Refresh(release, release + "/Content", base, (".ios.a", ".simulator.a"))
-Package(program Text, isWeb = false, isCrossing = false, platform = -1, isReleased = false)
-	Release("Examples/Sum").Package("module {\n}") is not Error
-	Release("Missing/App.test").Package(Opening) is not Error
-	Release("Compiler/output/Console").Package("module {\n}", false, false, -1, true) is not Error
+Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
+	Release("Examples/Sum").Package is not Error
+	Release("Missing/App.test").Package is not Error
+	Release("Compiler/output/Windowed/App").Package is not Error
+	Directory.Exists("Compiler/output/Windowed/Release") is false
+	Release("Compiler/output/Console").Package(isReleased = true) is not Error
 	Directory.Exists("Compiler/output/Release/" + Platform.NameOf(Platform.Current))
 	if platform is in (Platform.Android, Platform.IOS, Platform.IOSSimulator)
 		return MobilePackage(platform)
@@ -32,7 +33,7 @@ Package(program Text, isWeb = false, isCrossing = false, platform = -1, isReleas
 		return
 	if isWeb
 		return Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
-	if program.IndexOf(Opening) >= 0 or isReleased or isCrossing or File(Parent + "/" + Label(base) + ".shell.html").Exists
+	if isReleased or isCrossing
 		NativePackage(isCrossing)
 NativePackage(isCrossing Boolean)
 	if File(Parent + "/ContentBuild.strict").Exists
@@ -96,7 +97,7 @@ Sidecar(release Text)
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Web") is not Error
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Sided") is not Error
 	File("Compiler/output/Release/Sided/ptx/Sided.ptx").Exists
-	Release("Compiler/output/obj/A").Package("module {\n}") is not Error
+	Release("Compiler/output/obj/A").Package is not Error
 	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + "/Strict.ico" and IsPlaced(Icon, release + "/favicon.ico") is false

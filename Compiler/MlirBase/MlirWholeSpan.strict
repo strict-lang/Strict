@@ -149,7 +149,9 @@ Carry(at Number) Number
 	Quads.Carry(7) is -1
 	first = function.method.instructions(at).payload(1)
 	writer = LoadReuse(function.method.instructions).Writer(first, at, -1)
-	loaded = function.method.instructions(writer < 0 then at else writer)
+	if writer < 0
+		return Number.NotFound
+	loaded = function.method.instructions(writer)
 	if loaded.kind is not InstructionType.LoadVariableToRegister
 		return Number.NotFound
 	name = loaded.texts(0)

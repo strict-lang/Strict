@@ -76,8 +76,10 @@ IsSafe(entry InstructionEntry, at Number, writes Number) Boolean
 	if entry.kind is not InstructionType.IndexCall
 		return true
 	writer = MlirKinds(function).Writer(at, entry.payload(1))
-	source = writer >= 0 then function.method.instructions(writer) else entry
-	source.kind is InstructionType.LoadConstantToRegister then PayloadDecoder(source).Value(1).number >= writes else false
+	if writer < 0
+		return false
+	source = function.method.instructions(writer)
+	source.kind is InstructionType.LoadConstantToRegister and PayloadDecoder(source).Value(1).number >= writes
 Prologue Texts
 	Made.Prologue.Length is 3
 	Swapped.Prologue.Length is 0

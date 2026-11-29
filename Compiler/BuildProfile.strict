@@ -49,11 +49,11 @@ Inline(types List(TypeEntry)) List(TypeEntry)
 	split = StructLanes(inlined).Split
 	Phases.Report("Frontend / struct lanes", before)
 	split
-Package(build NativeBuild, base Text, program Text, tools Toolchain)
+Package(build NativeBuild, base Text, tools Toolchain)
 	if build.isFast
 		return
 	started = Process.Elapsed
-	Release(base).Package(program, tools.isWeb, build.isCrossing, build.Target, build.isReleased)
+	Release(base).Package(tools.isWeb, build.isCrossing, build.Target, build.isReleased)
 	Phases.Report("Packaging", started)
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed
