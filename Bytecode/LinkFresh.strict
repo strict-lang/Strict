@@ -9,6 +9,7 @@ constant Twice = LinkFresh(LinkRound.Twice, Earliest)
 constant Logged = LinkFresh(LinkRound(LinkRound.Twice, signatures = List(Text) + "Strict/Logger:Log"), Earliest)
 constant Running = LinkFresh(LinkRound(LinkRound.Twice, signatures = List(Text) + "Strict/Logger:Log;Run"), Earliest)
 constant Covered = LinkFresh(LinkRound(LinkRound.Single, linker = Linker(Linker.Hello, Known = Dictionary(("Strict/B:Add;Go", Linker.Go)))), Unplaced)
+constant GoLogger = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
 constant Homing = LinkFresh(LinkRound(LinkRound.Single, linker = Linker.Housed), Unplaced)
 Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Text, TypeEntry)) TypeEntry slow
 	Twice.Entry("Strict/Logger:", ResolveCheck.Positions(LinkRound.Twice.signatures), Nothing) is Linker.Go
@@ -81,11 +82,12 @@ Want(signature Text) Texts
 Fresh(signature Text, compiled TypeEntry) TypeEntry slow
 	Single.Fresh("Strict/Logger:", Single.Compile("Strict/Logger:")).Name is "Strict/Logger"
 	Twice.Fresh("Strict/Logger:Log", Twice.Compile("Strict/Logger:Log")).methods.Length is 2
+	Twice.Fresh("Strict/Logger:Run", GoLogger).methods.Length is 1
 	linked = LinkCompile(round.linker).LinkedType(Signature(signature).Type, Want(signature), compiled)
 	if IsWhole(signature)
 		return linked
 	entry = round.entries(Earlier(signature) + 1)
-	TypeEntry(entry.Name, entry.members, entry.methods + linked.methods)
+	TypeEntry(entry.Name, entry.members, entry.methods + LinkCompile(round.linker).Keep(linked, entry))
 Covering(signature Text) Text
 	Covered.Covering("Strict/B:Go") is "Strict/B:Add;Go" and Covered.Covering("Strict/B:Add;Go") is "Strict/B:Add;Go"
 	Covered.Covering("Strict/B:Run") is "" and Covered.Covering("Strict/C:Go") is ""
