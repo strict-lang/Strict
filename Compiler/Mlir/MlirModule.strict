@@ -21,6 +21,9 @@ constant FloorCall = InstructionEntry.Invoke(0, ("Strict/Degrees", "Floor", "Str
 constant Caller = TypeEntry("Strict/Caller", List(MemberEntry), MethodEntry("Run", List(MemberEntry), "None", FloorCall))
 constant Floored = MlirModule((Caller, MlirLayout.Degrees, TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry) + Floor)), "Run")
 constant NoRun = MlirModule(List(TypeEntry) + TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry)), "Tests")
+constant Keyed = ", a native build keys types by their plain name, rename one"
+constant Twins = MlirModule((TypeEntry("Strict/Left/Point", List(MemberEntry), List(MethodEntry)), TypeEntry("Right/Point", List(MemberEntry), List(MethodEntry))), "Run")
+constant Prefixed = MlirModule((TypeEntry("Text", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))), "Run")
 Text Text slow
 	Counters.Text.StartsWith("module {")
 	NoRun.Text.StartsWith("unsupported:")
@@ -39,7 +42,18 @@ Problem(functions List(MlirFunction)) Text slow
 	NoRun.Problem(NoRun.Functions).StartsWith("unsupported: no Tests method")
 	if functions.First.method.instructions.Length is 0
 		return "unsupported: no " + entryName + " method without parameters in " + types.First.Name
-	MlirNarrowing.Problem(functions)
+	clash = Clash
+	clash is "" then MlirNarrowing.Problem(functions) else clash
+Clash Text
+	Counters.Clash is "" and Prefixed.Clash is ""
+	Twins.Clash.StartsWith("unsupported: SameNamedTypes: Point in Left/Point and Right/Point, ")
+	mutable seen = Dictionary(Text, Text)
+	for types
+		full = value.Name.StartsWith("Strict/") then value.Name.Substring(7) else value.Name
+		if full.IndexOf("(") < 0 and value.JustName is in seen and seen(value.JustName) is not full
+			return "unsupported: SameNamedTypes: " + value.JustName + " in " + seen(value.JustName) + " and " + full + Keyed
+		seen(value.JustName) = full
+	""
 Safe(reachable List(MlirFunction), edges List(Numbers)) List(MlirFunction)
 	Counters.Safe(Counters.Functions, List(Numbers) + List(Number)).Length is 1
 	started = Process.Elapsed
