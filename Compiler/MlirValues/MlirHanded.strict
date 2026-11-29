@@ -13,23 +13,8 @@ Reader Number
 	reader < 0 then Number.NotFound else IsPlain(position) and IsReference then reader else Number.NotFound
 Next(register Number) Number
 	Built.Next(1) is 2
-	reader = First(register)
+	reader = MlirInstruction(function, position).Reader(register)
 	reader < 0 then Number.NotFound else IsPlain(reader) then reader else Number.NotFound
-First(register Number) Number
-	Built.First(1) is 2
-	steps = function.method.instructions
-	reuse = LoadReuse(steps)
-	for Range(position + 1, steps.Length)
-		isChecked = steps(value).kind is InstructionType.CheckError
-		if register is in reuse.Reads(steps(value)) and isChecked is false
-			return value
-		if IsFlow(steps(value).kind) or reuse.Write(steps(value)) is register
-			return Number.NotFound
-	Number.NotFound
-IsFlow(kind Number) Boolean
-	Built.IsFlow(InstructionType.Return)
-	Built.IsFlow(InstructionType.Invoke) is false
-	kind >= InstructionType.Return and kind <= InstructionType.JumpToIdIfTrue
 IsPlain(at Number) Boolean
 	Built.IsPlain(1)
 	Built.IsPlain(0) is false

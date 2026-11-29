@@ -149,3 +149,18 @@ IsFlatField(at Number) Boolean
 	field = at >= 0 then function.method.instructions(at) else InstructionEntry.Return(0)
 	isField = field.kind is InstructionType.FieldLoad
 	isField then MlirShapes(function).Count(MlirKinds(function).KindOf(at, field.payload(1))) > 0 else false
+Reader(register Number) Number
+	MlirInstruction(MlirKernelSamples.Shapes, 1).Reader(1) is 2
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	for Range(position + 1, steps.Length)
+		isChecked = steps(value).kind is InstructionType.CheckError
+		if register is in reuse.Reads(steps(value)) and isChecked is false
+			return value
+		if IsFlow(steps(value).kind) or reuse.Write(steps(value)) is register
+			return Number.NotFound
+	Number.NotFound
+IsFlow(kind Number) Boolean
+	MlirInstruction(MlirKernelSamples.Shapes, 0).IsFlow(InstructionType.Return)
+	MlirInstruction(MlirKernelSamples.Shapes, 0).IsFlow(InstructionType.Invoke) is false
+	kind >= InstructionType.Return and kind <= InstructionType.JumpToIdIfTrue
