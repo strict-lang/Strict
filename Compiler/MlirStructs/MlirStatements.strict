@@ -84,7 +84,7 @@ Operate(kind Number, left Text, right Text) Text
 	if kind is in (InstructionType.Power, InstructionType.Modulo)
 		return result + Call(kind) + "(" + left + ", " + right + ") : (f64, f64) -> f64"
 	isSum = MlirLoopFrame(function, function.FastLoop).IsAccumulated(position)
-	ranged = MlirRangeLoop(function, position).IsRanged then MlirRangeLoop.Flags else ""
+	ranged = MlirLoopFrame(function, position).IsRanged then MlirLoopFrame.Flags else ""
 	flags = isSum then MlirPredicate.Reassociated else ranged
 	result + "arith." + MlirTyped.Double.Operation(kind) + " " + left + ", " + right + flags + " : f64"
 Call(kind Number) Text

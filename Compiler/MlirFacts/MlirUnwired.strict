@@ -9,6 +9,9 @@ Allocate(function MlirFunction) Texts
 Fill(function MlirFunction, position Number, named Text, literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
 	MlirUnwired.Fill(MlirFunction.Counter, 0, "", VmValue.None, "%r", "0") is Error(Unwired + "Counter_Run_0 at 0 None%r0")
 	Error(Unwired + function.Symbol + " at " + position + " " + literal.kind + named + slot + suffix)
+Fast(function MlirFunction, position Number) Texts
+	MlirUnwired.Fast(MlirFunction.Counter, 0) is Error(Unwired + "Counter_Run_0 fast loop at 0")
+	Error(Unwired + function.Symbol + " fast loop at " + position)
 IsRecursive Boolean
 	MlirUnwired.IsRecursive
 	true

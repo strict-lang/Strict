@@ -35,7 +35,7 @@ Emitted Texts
 	entry = function.method.instructions(position)
 	isFlat = entry.kind is InstructionType.IndexCall and MlirInstruction(function, position).IsFlatRead(entry)
 	if function.FastLoop >= 0 and isFlat is false
-		return MlirFastLoop(function, function.FastLoop).Emit(position)
+		return function.body.Fast(function, position)
 	if entry.kind is InstructionType.CopyList
 		return Copy(entry)
 	if IsElementStore
@@ -156,7 +156,7 @@ IsElementStore Boolean
 	MlirLists(Written, 1).IsElementStore
 	MlirLists(Written, 0).IsElementStore is false
 	MlirLists(MlirKinds.Graded.function, 1).IsElementStore is false
-	MlirLists(MlirLoopSamples.FastDoubling, 2).Emitted is MlirFastLoop.Doubling.Emit(2)
+	MlirLists(MlirWired.Wire(MlirLoopSamples.FastDoubling), 2).Emitted is MlirFastLoop.Doubling.Emit(2)
 	MlirLists(Written, 1).Emitted is MlirLists(Written, 1).ElementStore(Written.method.instructions(1))
 	MlirLists(Written, 2).Emitted is MlirLists(Written, 2).Copy(Written.method.instructions(2))
 	entry = function.method.instructions(position)

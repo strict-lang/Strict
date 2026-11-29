@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
+constant Flags = MlirLoopFrame.Flags
 constant Ranging = MlirRangeLoop(MlirSteps.Ranging, 3)
-constant Flags = " fastmath<reassoc,nsz,contract>"
 Slots Texts
 	MlirRangeLoop(MlirFunction.Counter, 0).Slots is MlirFunction.Counter.Slot("%loop0")
 	Ranging.Slots.First.IndexOf("x i32") > 0
@@ -15,13 +15,6 @@ Slots Texts
 	left = "    %left" + position + " = llvm.alloca %one x i64 : (i64) -> !llvm.ptr"
 	base = "    %base" + position + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	(inner, left, base, "    %chunk" + position + " = llvm.alloca %one x i32 : (i64) -> !llvm.ptr") + spelled
-IsRanged Boolean
-	MlirRangeLoop(MlirStatements.Copy.function, 0).IsRanged is false
-	MlirRangeLoop(Ranging.function, 4).IsRanged
-	begin = function.method.LoopBeginOf(position)
-	opened = function.method.instructions(begin)
-	covers = function.method.LoopEndOf(begin) >= position
-	opened.kind is InstructionType.LoopBegin and covers and opened.payload(1) is 1
 Open(label Text) Texts
 	Text.Combine(MlirRangeLoop(MlirSteps.Counting, 0).Open("^loop0")).IndexOf("cmpf olt") > 0
 	Text.Combine(Ranging.Open("^loop3")).IndexOf("i32") > 0

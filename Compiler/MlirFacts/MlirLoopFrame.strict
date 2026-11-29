@@ -1,5 +1,6 @@
 has function MlirFunction
 has position Number
+constant Flags = " fastmath<reassoc,nsz,contract>"
 RangeBounds(entry InstructionEntry) Texts
 	prefix = MlirTemps(position).Temp("")
 	start = function.Load(prefix + "b", "%r" + entry.payload(0))
@@ -66,3 +67,10 @@ Writer(register Number, at Number) InstructionEntry
 	MlirLoopFrame(MlirLoopSamples.FastSumming, 1).Writer(0, 5).kind is InstructionType.Add
 	writer = LoadReuse(function.method.instructions).Writer(register, at, function.FastLoop)
 	function.method.instructions(writer < 0 then at else writer)
+IsRanged Boolean
+	MlirLoopFrame(MlirStatements.Copy.function, 0).IsRanged is false
+	MlirLoopFrame(MlirRangeLoop.Ranging.function, 4).IsRanged
+	begin = function.method.LoopBeginOf(position)
+	opened = function.method.instructions(begin)
+	covers = function.method.LoopEndOf(begin) >= position
+	opened.kind is InstructionType.LoopBegin and covers and opened.payload(1) is 1

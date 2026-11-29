@@ -1,4 +1,5 @@
 Emit(function MlirFunction, position Number) Texts
 Allocate(function MlirFunction) Texts
 IsRecursive Boolean
+Fast(function MlirFunction, position Number) Texts
 Fill(function MlirFunction, position Number, named Text, literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
