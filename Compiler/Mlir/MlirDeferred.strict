@@ -33,9 +33,9 @@ IsKept(at Number) Boolean
 	entry.texts.Length is 0 and kind is "Number"
 Version(prefix Texts, original Texts) Texts
 	Doubling.Version(List(Text), Original) is Original
-	Text.Combine(Reading.Version(List(Text), Original)).IndexOf("cf.cond_br %t2rr, ^fdloop2deferred, ^loop2retry") > 0
-	Text.Combine(Reading.Version(List(Text), Original)).IndexOf("@strict_deferred_at(%n_numbers") > 0
-	Reading.Version(List(Text), Original).Last is "  original"
+	"    cf.cond_br %t2rr, ^fdloop2deferred, ^loop2retry" is in MlirWired.Defer(Reading).Version(List(Text), Original)
+	Text.Combine(MlirWired.Defer(Reading).Version(List(Text), Original)).IndexOf("@strict_deferred_at(%n_numbers") > 0
+	MlirWired.Defer(Reading).Version(List(Text), Original).Last is "  original"
 	if IsDeferring is false or function.Packing is not ""
 		return original
 	label = "^loop" + position
@@ -44,10 +44,10 @@ Version(prefix Texts, original Texts) Texts
 	finished = ("  " + label + "done:", "    return %zero : f64", "  " + label + "retry:")
 	(Failing + Ready + entered) + Copy(prefix) + checked + finished + original
 Pack(original Texts) Texts
-	Doubling.Pack(Original).Last is "  original"
-	Text.Combine(Doubling.Pack(Original)).IndexOf("32: ^fsloop2packed, 16: ^fhloop2packed, 17: ^fhloop2packed]") > 0
-	Text.Combine(Doubling.Pack(Original)).IndexOf("%fs2g = arith.extf %fs2gn : f32 to f64") > 0
-	Text.Combine(Doubling.Pack(Original)).IndexOf("%fh2g = arith.select %f2brain_for, %fh2gg, %fh2gw : f64") > 0
+	MlirWired.Defer(Doubling).Pack(Original).Last is "  original"
+	MlirWired.Pack(Doubling).IndexOf("32: ^fsloop2packed, 16: ^fhloop2packed, 17: ^fhloop2packed]") > 0
+	MlirWired.Pack(Doubling).IndexOf("%fs2g = arith.extf %fs2gn : f32 to f64") > 0
+	MlirWired.Pack(Doubling).IndexOf("%fh2g = arith.select %f2brain_for, %fh2gg, %fh2gw : f64") > 0
 	MlirDeferred(MlirFunction(Doubling.function, Packing = "for 32"), 2).Pack(Original) is Original
 	if function.Packing is not "" or MlirInstruction(function, position).Collection is not "List(Number)" or IsNested
 		return original
@@ -77,7 +77,7 @@ Formats Texts
 	brain = "    %f" + position + "brain_for = arith.cmpi eq, " + Temp("zp") + ", " + Temp("zb") + " : i64"
 	(list, packed, "    " + Temp("zb") + " = arith.constant 17 : i64", brain)
 Variant(width Text, letter Text) Texts
-	Doubling.Variant("16", "h").First is "  ^fhloop2packed:"
+	MlirWired.Defer(Doubling).Variant("16", "h").First is "  ^fhloop2packed:"
 	packed = MlirParallel(MlirFunction(function, Packing = MlirFastLoop.Iterated + " " + width), position).Iterated
 	Rename(List(Text) + ("  ^loop" + position + "packed:") + packed, letter)
 Rename(lines Texts, letter Text) Texts
@@ -86,8 +86,8 @@ Rename(lines Texts, letter Text) Texts
 	for MlirKernel(function, position).Rename(lines, letter)
 		value.Replace("%f" + letter + "o ", "%to ").Replace("%f" + letter + "o)", "%to)")
 Copy(prefix Texts) Texts
-	Reading.Copy(List(Text)).First is "  ^fdloop2deferred:"
-	Text.Combine(Reading.Copy(MlirParallel(Reading.function, 2).Checked)).IndexOf("%fd2ki, %to : i64") > 0
+	MlirWired.Defer(Reading).Copy(List(Text)).First is "  ^fdloop2deferred:"
+	Text.Combine(MlirWired.Defer(Reading).Copy(MlirParallel(Reading.function, 2).Checked)).IndexOf("%fd2ki, %to : i64") > 0
 	parallel = MlirParallel(MlirFunction(function, IsDeferred = true), position)
 	Rename((List(Text) + ("  ^loop" + position + "deferred:")) + prefix + parallel.Body + parallel.Next.Slice(0, 3), "d")
 Ready Texts

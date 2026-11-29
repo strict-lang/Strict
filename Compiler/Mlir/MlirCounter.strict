@@ -53,7 +53,7 @@ Divisor(left Number, right Number) Number
 	instruction = MlirInstruction(function, position)
 	function.FastLoop >= 0 and terms is ("index") then instruction.Constant(right, function.FastLoop) else 0
 Branch(target Text) Text
-	Unrolling.Looped.Last is "    llvm.br ^loop2(%t2next : i64)" + Unrolled
+	MlirWired.FastLoop(Unrolling).Looped.Last is "    llvm.br ^loop2(%t2next : i64)" + Unrolled
 	Quartering.At(2).Branch("^loop2") is "    cf.br ^loop2"
 	isCounted = MlirInstruction(function, position).Collection is ""
 	register = function.method.instructions(position).payload(0)

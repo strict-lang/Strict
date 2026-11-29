@@ -3,6 +3,7 @@ has position Number
 constant Branches = (InstructionType.Jump, InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
 constant Writes = (InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
 constant Doubling = MlirPurity(MlirSteps.Doubling, 2)
+constant Dispatched = (List(MlirFunction) + MlirTraits.Asking) + MlirTraits(MlirTraits.Both).Implementers(MlirTraits.Asking)
 constant Timing = MlirPurity(MlirSteps.Timing, 2)
 constant ValueKept = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "conditional0"))
 constant ElseJumped = (InstructionEntry.LoadBoolean(4, true), InstructionEntry.Binary(InstructionType.Equal, (4, 4)), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1))
@@ -115,12 +116,20 @@ IsPureCall(inspected MlirFunction, at Number, depth Number) Boolean
 	callees = MlirCallees(inspected.types).Call(inspected, at)
 	if IsAllowed(inspected, at, callees) is false
 		return false
-	callees.Length is 0 then IsIntrinsic(inspected, at) else IsKnown(callees.First, inspected, depth)
+	callees.Length is 0 then IsIntrinsic(inspected, at) else AreKnown(callees, inspected, depth)
+AreKnown(callees List(MlirFunction), inspected MlirFunction, depth Number) Boolean
+	Doubling.AreKnown(Dispatched, Doubling.function, 0)
+	Doubling.AreKnown((List(MlirFunction) + Making) + Timing.function, Doubling.function, 0) is false
+	for callees
+		if IsKnown(value, inspected, depth) is false
+			return false
+	true
 IsAllowed(inspected MlirFunction, at Number, callees List(MlirFunction)) Boolean
 	Caching.IsAllowed(Caching.function, 0, List(MlirFunction))
 	Timing.IsAllowed(Timing.function, 4, List(MlirFunction)) is false
 	Reading.IsAllowed(Reading.function, 4, List(MlirFunction))
 	Reading.IsAllowed(Writing, 0, List(MlirFunction)) is false
+	Doubling.IsAllowed(Doubling.function, 4, Dispatched)
 	Doubling.IsExternalSafe("File", "Write") is false
 	Doubling.IsExternalSafe("Directory", "Delete") is false
 	Doubling.IsExternalSafe("Process", "RunTools") is false
@@ -128,7 +137,7 @@ IsAllowed(inspected MlirFunction, at Number, callees List(MlirFunction)) Boolean
 	Doubling.IsExternalSafe("TestBudget", "Start") is false
 	decoder = PayloadDecoder(inspected.method.instructions(at))
 	isNever = IsExternalSafe(TypeEntry.ShortName(decoder.Text(1)), decoder.Text(2)) is false
-	isNever is false and (callees.Length is 0 or callees.First.IsForeign is false)
+	isNever is false and (callees.Length is 0 or callees.First.IsForeign is false or callees.Length > 1)
 IsExternalSafe(kind Text, method Text) Boolean
 	Doubling.IsExternalSafe("File", "ReadLines") and Doubling.IsExternalSafe("TestBudget", "Entered")
 	Doubling.IsExternalSafe("File", "from") and Doubling.IsExternalSafe("Number", "Random")

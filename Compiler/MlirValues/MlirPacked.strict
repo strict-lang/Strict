@@ -127,7 +127,7 @@ Packings(names Texts) Texts
 	packings
 Variant(packing Text, number Number) Texts
 	Summing.Variant("for 16", 0).First is "  ^faloop1fast:"
-	packed = MlirFunction(function.types, function.type, function.method, function.lineSlots, position, packing)
+	packed = function.Isolate(position, packing)
 	single = MlirSingle(packed, position)
 	copied = single.IsSingle then single.Copied else MlirFastLoop(packed, position).Copied
 	finished = MlirCounter(function, position).Finish(Letters(number))

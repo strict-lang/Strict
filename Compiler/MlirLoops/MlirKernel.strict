@@ -72,14 +72,13 @@ Checked Texts
 			names.Add(loaded.texts(0))
 	names
 Versioned Texts
-	Text.Combine(Doubling.Versioned).IndexOf("cf.cond_br %f2fast, ^floop2packed, ^loop2generic") > 0
-	Doubling.Versioned.Last is "  ^loop2generic:"
+	Text.Combine(MlirWired.Kernel(Doubling).Versioned).IndexOf("cf.cond_br %f2fast, ^floop2packed, ^loop2generic") > 0
+	MlirWired.Kernel(Doubling).Versioned.Last is "  ^loop2generic:"
 	Calling.Versioned.Length is 0
-	Text.Combine(Summing.Versioned).IndexOf("cf.cond_br %f1ok1, ^floop1packed, ^loop1generic") > 0
+	Text.Combine(MlirWired.Kernel(Summing).Versioned).IndexOf("cf.cond_br %f1ok1, ^floop1packed, ^loop1generic") > 0
 	if MlirKernelShape(function, position).IsSimple is false
 		return List(Text)
-	fast = MlirFunction(function.types, function.type, function.method, function.lineSlots, position)
-	loop = MlirFastLoop(fast, position)
+	loop = MlirFastLoop(function.Isolate(position), position)
 	packed = MlirPacked(function, position)
 	copy = Rename(loop.Started + loop.Counted + loop.Current + loop.Looped + loop.Exited, "")
 	joined = MlirCounter(function, position).Finish("") + ("  ^loop" + position + "generic:")
@@ -91,8 +90,8 @@ Joined Texts
 	isSimple = MlirKernelShape(function, position).IsSimple
 	isSimple then ("    cf.br ^loop" + position + "joined", "  ^loop" + position + "joined:") else List(Text)
 Rename(lines Texts, letter Text) Texts
-	Text.Combine(FlatReading.Versioned).IndexOf("= func.call @strict_flat_at(%f4l, %f4i)") > 0
-	Reading.Versioned.Last is "  ^loop2generic:"
+	Text.Combine(MlirWired.Kernel(FlatReading).Versioned).IndexOf("= func.call @strict_flat_at(%f4l, %f4i)") > 0
+	MlirWired.Kernel(Reading).Versioned.Last is "  ^loop2generic:"
 	Doubling.Rename(("    %t2k = x", "  ^loop2:"), "") is ("    %f2k = x", "  ^floop2:")
 	Doubling.Rename(List(Text) + "  ^loop2:", "a") is List(Text) + "  ^faloop2:"
 	for lines

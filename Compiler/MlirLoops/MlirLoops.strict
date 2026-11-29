@@ -25,7 +25,7 @@ Temp(suffix Text) Text
 	"%t" + position + suffix
 Begin Texts
 	Counting.Begin.Length is 19
-	Text.Combine(Doubling.Begin).IndexOf("@strict_gpu_run(") < Text.Combine(Doubling.Begin).IndexOf("^floop2fast:")
+	MlirWired.Begin(Doubling).IndexOf("@strict_gpu_run(") < MlirWired.Begin(Doubling).IndexOf("^floop2fast:")
 	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in MlirLoops(MlirGroups.Norming.function, 2).Begin
 	frame = MlirLoopFrame(function, position)
 	entry = function.method.instructions(position)
@@ -103,7 +103,7 @@ Items Texts
 	Listing.Items.Last is "    %t1hv = func.call @strict_list_version() : () -> i64"
 	Bytewise.Items.First is "    %t1hb = func.call @strict_list_bytes(%t1v) : (f64) -> !llvm.ptr"
 	Bytewise.Items(1).IndexOf("@strict_list_byte_items(%t1v)") > 0
-	Text.Combine(Doubling.Begin).IndexOf("hoisted(%t2v)") > Text.Combine(Doubling.Begin).IndexOf("^loop2serial:")
+	MlirWired.Begin(Doubling).IndexOf("hoisted(%t2v)") > MlirWired.Begin(Doubling).IndexOf("^loop2serial:")
 	constant collection = MlirInstruction(function, position).Collection
 	if collection is "" or collection is "Text"
 		return List(Text)

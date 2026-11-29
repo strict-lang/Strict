@@ -1,0 +1,11 @@
+has MlirEmitting
+constant Unwired = "BodyNotWired: a nested body needs MlirFunction(function, body = MlirBodyEmitter(isRecursive)) in "
+Emit(function MlirFunction, position Number) Texts
+	MlirUnwired.Emit(MlirFunction.Counter, 0) is Error(Unwired + "Counter_Run_0 at 0")
+	Error(Unwired + function.Symbol + " at " + position)
+Allocate(function MlirFunction) Texts
+	MlirUnwired.Allocate(MlirFunction.Counter) is Error(Unwired + "Counter_Run_0")
+	Error(Unwired + function.Symbol)
+IsRecursive Boolean
+	MlirUnwired.IsRecursive
+	true

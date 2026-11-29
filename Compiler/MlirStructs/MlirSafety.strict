@@ -7,6 +7,7 @@ constant Rows = (MlirSteps.Doubling, MlirFunction(MlirSteps.Doubling.types, Mlir
 constant Rowed = MlirSafety(Rows, MlirRecursion(Rows, 1).Edges)
 constant Chain = MlirSafety(List(MlirFunction), ((1), List(Number)))
 constant Tensored = MlirSafety(List(MlirFunction) + MlirTensors.Attending.function, List(Numbers) + List(Number))
+constant Dispatching = MlirSafety(List(MlirFunction) + MlirTraits.Asking, List(Numbers) + List(Number))
 constant Gated = MlirSafety(List(MlirFunction) + MlirFunction(List(TypeEntry) + MlirPurity.Hosting, MlirPurity.Hosting, MlirPurity.Hosting.methods.First), List(Numbers) + List(Number))
 Applied MlirSafety
 	marked = Marked
@@ -33,6 +34,7 @@ Calls Dictionary(Text, Number)
 Direct Numbers
 	Rowed.Direct is (0, 0, 1)
 	Gated.Direct is (2)
+	Dispatching.Direct is (0)
 	for functions
 		MlirPurity(value, 0).IsGateway then 2 else IsDirect(value) then 1 else 0
 Heavy Numbers
@@ -73,7 +75,7 @@ WasDirect(function MlirFunction) Boolean
 	Rowed.WasDirect(Rowed.functions.Last)
 	Rowed.WasDirect(Rowed.functions.First) is false
 	if function.IsForeign
-		return true
+		return MlirTraits(function.types).Implementers(function).Length is 0
 	purity = MlirPurity(function, 0)
 	for function.method.instructions
 		isCall = value.kind is InstructionType.Invoke

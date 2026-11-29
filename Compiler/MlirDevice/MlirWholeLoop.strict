@@ -20,10 +20,10 @@ constant Failing = FailedIndex + ShapeBits + HoistedRead + FailureChecked + Trac
 constant Reading = ("  ^bb15whole:", "    %t15whp = llvm.getelementptr %b_pixels[%t14s] : (!llvm.ptr, i64) -> !llvm.ptr, i8", "    %t15whb = llvm.load %t15whp : !llvm.ptr -> i8", "    %t15s = arith.extui %t15whb : i8 to i64")
 constant Stepped = ("    %t17s = arith.addi %t6u0, %t15s : i64", "    %t6whnext = arith.addi %t6ki, %t6whone : i64", "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)")
 Versioned Texts
-	Text.Combine(Row.Versioned).IndexOf(Entering) > 0
-	Row.Versioned.Last is "  ^loop6generic:"
+	Text.Combine(MlirWired.WholeLoop(Row).Versioned).IndexOf(Entering) > 0
+	MlirWired.WholeLoop(Row).Versioned.Last is "  ^loop6generic:"
 	MlirWholeLoop(MlirSteps.Counting, 0).Versioned.Length is 0
-	Text.Combine(MlirLoops(MlirKernelSamples.Row, 6).Begin).IndexOf("  ^loop6generic:") > 0
+	Text.Combine(MlirLoops(MlirWired.Wire(MlirKernelSamples.Row), 6).Begin).IndexOf("  ^loop6generic:") > 0
 	if MlirWhole(function, position).IsWhole is false
 		return List(Text)
 	MlirWholeGuard(function, position).Guarded + Counted + Looped + Exited + ("  ^loop" + position + "generic:")
@@ -48,7 +48,7 @@ Entered Text
 	arguments = "(" + Temp("whz") + initial + " : i64" + single.Repeat("", "i64") + ")"
 	"    cf.cond_br " + Temp("whok") + ", ^loop" + position + "whole" + arguments + ", ^loop" + position + "generic"
 Looped Texts
-	Row.Looped.Last is "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)"
+	MlirWired.WholeLoop(Row).Looped.Last is "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)"
 	single = MlirSingle(function, position)
 	end = function.method.LoopEndOf(position)
 	mutable lines = List(Mutable(Text))
@@ -90,7 +90,7 @@ Operate(entry InstructionEntry, at Number) Texts
 	operation = entry.kind is InstructionType.Add then "addi" else subtracted
 	List(Text) + ("    %t" + at + "s = arith." + operation + " " + operands + " : i64")
 Read(at Number) Texts
-	Row.Read(15).Last is "    %t15s = arith.extui %t15whb : i8 to i64"
+	MlirWired.WholeLoop(Row).Read(15).Last is "    %t15s = arith.extui %t15whb : i8 to i64"
 	entry = function.method.instructions(at)
 	offset = MlirSingle(function, position).Register(entry.payload(1), at)
 	name = entry.texts(0)
@@ -103,13 +103,14 @@ Read(at Number) Texts
 	checked = (read + "l = arith.fptosi %n_" + name + " : f64 to i64", inside, branch, "  ^bb" + at + "wholefailed:")
 	checked + Fail(at, offset) + ("  ^bb" + at + "whole:", slot) + byte
 Fail(at Number, offset Text) Texts
-	Row.Fail(15, "%t14s").Last is "    llvm.unreachable"
+	MlirWired.WholeLoop(Row).Fail(15, "%t14s").Last is "    llvm.unreachable"
 	converted = "    %t" + at + "whf = arith.sitofp " + offset + " : i64 to f64"
 	stored = function.Store("%t" + at + "whf", "%r" + function.method.instructions(at).payload(1))
-	generic = MlirKernel(function, position).Rename(MlirBody(function).Emit(at) + MlirBody(function).Emit(at + 1), "w")
+	nested = function.body.Emit(function, at) + function.body.Emit(function, at + 1)
+	generic = MlirKernel(function, position).Rename(nested, "w")
 	(converted, stored) + generic + ("  ^fwbb" + (at + 2) + ":", "    llvm.unreachable")
 Exited Texts
-	Row.Looped is Computed + Checking + Failing + Reading + Stepped
+	MlirWired.WholeLoop(Row).Looped is Computed + Checking + Failing + Reading + Stepped
 	Row.Exited(0) is "  ^loop6wholeexit:"
 	Row.Exited.Last is "    cf.br ^loop6exit"
 	Row.Exited(2) is "    llvm.store %t6whw0, %v_sum : f64, !llvm.ptr"

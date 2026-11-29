@@ -8,6 +8,10 @@ constant StackTested = ("    %stackShort = func.call @strict_stack_short() : () 
 constant OverflowReturned = ("    %stackOverflow = func.call @strict_stack_overflowed() : () -> f64", "    return %stackOverflow : f64", "  ^stackChecked:")
 constant StackChecked = StackTested + OverflowReturned
 constant Idle = MlirRecursion(List(MlirFunction), 0)
+Guard(function MlirFunction) Texts
+	MlirRecursion.Guard(MlirFunction.Counter).Length is 0
+	MlirRecursion.Guard(MlirFunction(MlirGroups.Norming.function, body = MlirUnwired)) is StackChecked
+	function.body.IsRecursive and function.method.Invoked.Length > 0 then StackChecked else List(Text)
 Recursive(edges List(Numbers)) Texts
 	MlirModule.Looping.Recursive(MlirModule.Looping.Edges) is ("Looped_Again_0")
 	MlirRecursion(MlirModule.Counters.Functions, 1).Recursive(List(Numbers) + List(Number)).Length is 0

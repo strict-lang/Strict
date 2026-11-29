@@ -98,7 +98,7 @@ Released Text
 	Doubling.Released is "    func.call @strict_rc_unobject(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
 	MlirMemory.Counted.Replace("_object(%p, %z)", "_unobject(" + Temp("pc") + ", " + Temp("ps") + ")")
 Outlined Texts
-	Doubling.Outlined.First is "  func.func private @Rows_Doubled_1_loop2" + Signature
+	MlirWired.Parallel(Doubling).Outlined.First is "  func.func private @Rows_Doubled_1_loop2" + Signature
 	Timing.Outlined.Length is 0
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
@@ -106,10 +106,11 @@ Outlined Texts
 			lines = lines + MlirParallel(function, index).Child + MlirWholeChild(function, index).Lines
 	lines
 Child Texts
-	Doubling.Child.Last is "  }"
+	MlirWired.Parallel(Doubling).Child.Last is "  }"
 	header = "  func.func private @" + function.Symbol + "_loop" + position + Signature
 	count = function.Parameters.Length
-	List(Text) + header + Restore(0, count) + MlirBody(function).Slots + Restore(count, Snapshot.Length) + Iterated + "  }"
+	allocated = function.body.Allocate(function)
+	List(Text) + header + Restore(0, count) + allocated + Restore(count, Snapshot.Length) + Iterated + "  }"
 Restore(first Number, limit Number) Texts
 	Doubling.Restore(0, 1).Last is "    %p0 = llvm.load %t2qa0 : !llvm.ptr -> f64"
 	Doubling.Restore(2, 3).Last is "    llvm.store %t2qv2, %r0 : f64, !llvm.ptr"
@@ -123,10 +124,10 @@ Restore(first Number, limit Number) Texts
 		lines = lines + address + ("    " + target + " = llvm.load " + Temp("qa" + value) + " : !llvm.ptr -> f64") + stored
 	lines
 Iterated Texts
-	Text.Combine(Doubling.Iterated).IndexOf("cf.br ^loop2child(%from : i64)") > 0
-	Text.Combine(Byting.Iterated).IndexOf("@strict_list_data(%t2rv)") > 0
-	Text.Combine(Doubling.Iterated).IndexOf("%t2g = llvm.load %t2ep") > 0
-	Text.Combine(Doubling.Iterated).IndexOf("  ^fhloop2packed:") > 0
+	Text.Combine(MlirWired.Parallel(Doubling).Iterated).IndexOf("cf.br ^loop2child(%from : i64)") > 0
+	Text.Combine(MlirWired.Parallel(Byting).Iterated).IndexOf("@strict_list_data(%t2rv)") > 0
+	Text.Combine(MlirWired.Parallel(Doubling).Iterated).IndexOf("%t2g = llvm.load %t2ep") > 0
+	Text.Combine(MlirWired.Parallel(Doubling).Iterated).IndexOf("  ^fhloop2packed:") > 0
 	loops = MlirLoops(function, position, true)
 	frame = MlirLoopFrame(loops.function, loops.position)
 	entry = function.method.instructions(position)
@@ -149,15 +150,15 @@ Next Texts
 	next = "    " + Temp("kn") + " = arith.addi " + Temp("ki") + ", %one : i64"
 	(next, "    cf.br " + label + "(" + Temp("kn") + " : i64)", "  " + label + "exit:", "    return %zero : f64")
 Body Texts
-	Text.Combine(MlirParallel(MlirGiven.Given.function, 2).Body).IndexOf("@strict_item_holed(%t2ri, %t2ki, %t2hg)") > 0
-	Doubling.Body.Last.StartsWith("    llvm.store %t5e, %t5p")
-	Trailing.Body.Last is "  ^bb7:"
+	Text.Combine(MlirParallel(MlirWired.Given, 2).Body).IndexOf("@strict_item_holed(%t2ri, %t2ki, %t2hg)") > 0
+	MlirWired.Parallel(Doubling).Body.Last.StartsWith("    llvm.store %t5e, %t5p")
+	MlirWired.Parallel(Trailing).Body.Last is "  ^bb7:"
 	given = MlirGiven(function, position)
 	mutable lines = given.Member is "" then List(Text) else given.Holing
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
 		isCollect = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
-		emitted = isCollect then Collect(value) else MlirBody(function).Emit(value)
+		emitted = isCollect then Collect(value) else function.body.Emit(function, value)
 		lines = lines + function.Label(value) + emitted
 	end = function.method.LoopEndOf(position)
 	end < function.method.instructions.Length then lines + function.Label(end) else lines

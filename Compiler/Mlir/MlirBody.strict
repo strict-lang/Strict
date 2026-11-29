@@ -2,7 +2,7 @@ has function MlirFunction
 constant Counted = MlirBody(MlirFunction.Counter)
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
-	MlirBody(MlirTensors.Attending.function).Text.IndexOf(MlirTensors.Attending.Marker("Attention")) > 0
+	MlirBody(MlirWired.Wire(MlirTensors.Attending.function)).Text.IndexOf(MlirTensors.Attending.Marker("Attention")) > 0
 	if function.IsForeign
 		return outer.Text.Combine(MlirForeign(function).Declaration, "\n")
 	mutable signature = List(Mutable(Text))
@@ -34,8 +34,7 @@ Entry Texts
 	"  ^tailed:" is in MlirBody(MlirTails.Sample.function).Entry
 	"    %self = llvm.load %instance : !llvm.ptr -> f64" is in MlirBody(MlirInstances.Looping).Entry
 	"    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64" is in MlirBody(MlirParameters.Membered.function).Entry
-	checked = function.IsRecursive and function.method.Invoked.Length > 0 then MlirRecursion.StackChecked else List(Text)
-	mutable lines = function.Slot("%instance") + function.Store("%p0", "%instance") + checked
+	mutable lines = function.Slot("%instance") + function.Store("%p0", "%instance") + MlirRecursion.Guard(function)
 	for function.Parameters
 		lines = lines + function.Store("%p" + index, "%v_" + value)
 	lists = MlirParameters(function)
