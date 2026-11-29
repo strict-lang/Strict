@@ -1,0 +1,7 @@
+constant NumbersLoop = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
+constant ElementRead = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"), InstructionEntry(InstructionType.IndexCall, "numbers", (2, 1, -1)))
+constant ValueAdded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "value"), InstructionEntry.Binary(InstructionType.Add, (3, 2, 4)))
+constant AddedWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 6))
+constant Looped = NumbersLoop + ElementRead + ValueAdded + AddedWritten
+constant Body = List(InstructionEntry) + MlirSteps.Emptied + Looped
+constant Doubler = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Doubled", List(MemberEntry) + MlirSteps.Items, "Strict/List(Number)", Body))

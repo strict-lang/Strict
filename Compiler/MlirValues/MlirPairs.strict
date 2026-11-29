@@ -1,8 +1,8 @@
 has function MlirFunction
 has position Number
-constant Constraint = "ConstraintNotMet: numbers with Length is 2 is false for "
-constant Validating = MethodEntry("Validated", List(MemberEntry), "Strict/Math/Pairing", (InstructionEntry.LoadText(0, Constraint), InstructionEntry.Return(0)))
-constant Pairing = TypeEntry("Strict/Math/Pairing", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32, 2), List(MethodEntry) + Validating)
+constant Constraint = MlirKernelSamples.Constraint
+constant Validating = MlirKernelSamples.Validating
+constant Pairing = MlirKernelSamples.Pairing
 constant PairingFrom = ("Strict/Math/Pairing", "from", "Pairing", "numbers")
 constant Constructing = InstructionEntry.Invoke(1, PairingFrom, List(Number) + 0, -1)
 constant Reading = InstructionEntry.Invoke(1, ("Strict/List(Number)", "X", "Strict/Number"), List(Number), 0)
@@ -11,7 +11,7 @@ constant PairConstructed = (InstructionEntry.Named(InstructionType.LoadVariableT
 constant Building = MethodEntry("Doubled", List(MemberEntry), "Strict/Math/Pairing", PairWritten + PairConstructed)
 constant Built = MlirPairs(MlirFunction(List(TypeEntry) + Pairing, Pairing, Building), 3)
 constant Tripled = MlirFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Tripled", List(MemberEntry), "None", PairWritten + PairWritten(2)))
-constant Sample = MlirPairs(MlirFunction(List(TypeEntry) + Pairing, Pairing, Validating), 1)
+constant Sample = MlirPairs(MlirKernelSamples.Pairs, 1)
 constant Summing = InstructionEntry.Invoke(0, ("Strict/Math/Pairing", "Doubled", "Strict/Math/Pairing"), List(Number), -1)
 constant Rewrapped = MlirPairs(MlirFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Run", List(MemberEntry), "None", (Summing, Constructing))), 1)
 constant Twice = VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(2)))

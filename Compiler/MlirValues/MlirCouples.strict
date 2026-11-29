@@ -14,7 +14,7 @@ constant OtherList = (InstructionEntry.Named(InstructionType.LoadVariableToRegis
 constant Cells = OtherList + (InstructionEntry.LoadNumber(2, 1), InstructionEntry(InstructionType.IndexCall, "list0", (3, 2)), InstructionEntry.Return(3))
 constant Other = MemberEntry("other", "Strict/Math/Tripling", List(InstructionEntry), false)
 constant Celled = MlirCouples(MlirFunction((MlirFlats.Tripling, MlirFlats.Summing), MlirFlats.Tripling, MethodEntry("Cell", List(MemberEntry) + Other, "Strict/Number", Cells)), 1)
-constant Listed = MlirCouples(MlirPairs.Sample.function, 2)
+constant Listed = MlirCouples(MlirKernelSamples.Pairs, 2)
 constant Own = MlirCouples(MlirFunction(List(TypeEntry) + Sizing, Sizing, MethodEntry.CountingLoop), 0)
 constant SampleShapes = MlirShapes(Sample.function)
 IsPart(member MemberEntry) Boolean

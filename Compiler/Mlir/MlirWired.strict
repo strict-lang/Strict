@@ -1,3 +1,4 @@
+constant Unrolling = FastLoop(MlirFastLoop(MlirFunction(MlirLoopSamples.Doubler.types, MlirLoopSamples.Doubler.type, MlirCounter.Sixteen, List(Number), 2), 2))
 constant Given = Wire(MlirGiven.Given.function)
 Wire(function MlirFunction) MlirFunction
 	MlirWired.Wire(MlirFunction.Counter).body.Allocate(MlirFunction.Counter) is MlirBody(MlirFunction.Counter).Slots
