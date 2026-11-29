@@ -46,7 +46,7 @@ Ordered by gain per effort. Each is independent.
 
 ### 1. Stop keying emission on the compiler executable's mtime (small, high gain)
 
-`Compiler/Mlir/CodegenStamp.strict` puts `executable|mtime` into every emission key, so rebuilding `strict` invalidates 4832 cached functions for `Strict.strict` and everything else. What actually changes codegen is the MLIR text and the runtime header (`Compiler/NativeRuntime*.mlir`), both of which can be hashed directly.
+`Compiler/MlirBase/CodegenStamp.strict` puts `executable|mtime` into every emission key, so rebuilding `strict` invalidates 4832 cached functions for `Strict.strict` and everything else. What actually changes codegen is the MLIR text and the runtime header (`Compiler/NativeRuntime*.mlir`), both of which can be hashed directly.
 
 - Change: key on a content hash of the codegen sources and the runtime MLIR, not on the executable stamp.
 - Gain: after a compiler rebuild, `build Strict.strict` goes from a full re-emit (minutes) to the cached path (the observed 32 s rebuild window suggests ~30 s instead of several minutes); every other package keeps its cache too. This is the difference between "rebuild the compiler and wait" and "rebuild and keep working".
