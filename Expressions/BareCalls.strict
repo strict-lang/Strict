@@ -6,12 +6,16 @@ constant Missing = "ArgumentMissing: Count.Twice got 0 of 1"
 Names(node SyntaxNode) Texts
 	BareCalls.Names(SyntaxParser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
 	BareCalls.Names(SyntaxParser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
+	BareCalls.Names(SyntaxParser(Tokenizer("Value(key) to Number").Tokens).Parse) is ("key")
+	BareCalls.Names(SyntaxParser(Tokenizer("parts.Add(Point(p, Y = q))").Tokens).Parse) is ("parts", "p", "q")
 	if node.Kind is in ("Body", "Identifier")
 		return node.Kind is "Body" then List(Text) else Tokenizer(node.text).Tokens
+	isCast = node.Kind is "Binary" and node.text is "to"
+	if node.Kind is "Reassignment" or isCast
+		return Names(isCast then node.children.First else node.children.Last)
 	mutable names = List(Mutable(Text))
 	for node.children
-		isNamed = node.Kind is "Call" and value.Kind is "Reassignment"
-		names = names + (isNamed then Names(value.children.Last) else Names(value))
+		names = names + Names(value)
 	names
 First(names Texts, scope Scope, current Scope) Text
 	Requiring.First(("count", "Twice"), Counted, Owning) is Missing
