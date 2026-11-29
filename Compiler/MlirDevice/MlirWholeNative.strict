@@ -2,13 +2,13 @@ has statements MlirWholeStatements
 constant Floor = MlirWholeNative(MlirWholeStatements.Halving.At(3))
 constant Sizing = MlirWholeNative(MlirWholeStatements(MlirWholeInstance.Sized.function, 1, "od-ii", "-o-", "odoii"))
 constant Divided = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 0)), InstructionEntry.Return(0))
-constant Mixing = MlirFunction(MlirArguments.Called.types, MlirArguments.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", Divided))
+constant Mixing = MlirFunction(MlirKernelSamples.Called.types, MlirKernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", Divided))
 constant Mixed = MlirWholeNative(MlirWholeStatements(Mixing, 0, MlirWholeTypes(Mixing).Part(0), MlirWholeTypes(Mixing).Part(1), MlirWholeTypes(Mixing).Part(2)))
-constant Painting = MlirWholeStatements(MlirLanes.Sample.function, 3, "iiiii", "--", "iiiii")
+constant Painting = MlirWholeStatements(MlirKernelSamples.Lanes, 3, "iiiii", "--", "iiiii")
 constant Framing = TypeEntry("Strict/Framing", List(MemberEntry) + MemberEntry("Size", "Strict/Math/Sizing", List(InstructionEntry), false), List(MethodEntry))
 constant Widths = InstructionEntry(InstructionType.FieldLoad, ("Width", "Sizing"), (1, 0, -1))
 constant Widening = MethodEntry("Wide", List(MemberEntry), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "Size"), Widths, InstructionEntry.Return(1)))
-constant Framed = MlirWholeNative(MlirWholeStatements(MlirFunction((MlirCouples.Sizing, Framing), Framing, Widening), 1, "ci", "c", "ci"))
+constant Framed = MlirWholeNative(MlirWholeStatements(MlirFunction((MlirKernelSamples.Sizing, Framing), Framing, Widening), 1, "ci", "c", "ci"))
 constant RedLoaded = "    %t3a0 = llvm.load %r0 : !llvm.ptr -> i64|    %t3z0 = arith.constant 0 : i64|    %t3y0 = arith.constant 255 : i64|    %t3s0 = arith.constant 0 : i64|"
 constant RedClamped = "    %t3l0 = arith.maxsi %t3a0, %t3z0 : i64|    %t3h0 = arith.minsi %t3l0, %t3y0 : i64|    %t3b0 = arith.shli %t3h0, %t3s0 : i64|"
 constant GreenLoaded = "    %t3a1 = llvm.load %r1 : !llvm.ptr -> i64|    %t3z1 = arith.constant 0 : i64|    %t3y1 = arith.constant 255 : i64|    %t3s1 = arith.constant 8 : i64|"
@@ -49,9 +49,9 @@ EmitLength(entry InstructionEntry) Texts
 Copy(entry InstructionEntry) Texts
 	Mixed.Copy(Flooring)(2) is "    llvm.store %t0a, %r0i : i64, !llvm.ptr"
 	MlirWholeNative(MlirWholeStatements.Halving.At(1)).Constant(MlirWholeTypes.Halves(1)).Last.EndsWith("i64, !llvm.ptr")
-	Text.Combine(MlirWholeNative(Painting).Pack(MlirLanes.Made, "Rgb"), "|") is Packs
+	Text.Combine(MlirWholeNative(Painting).Pack(MlirKernelSamples.Made, "Rgb"), "|") is Packs
 	MlirWholeNative(Painting).Lane(MlirLanes.Tinted, "alpha", 3)(0) is "    %t3a3 = arith.constant 255 : i64"
-	Text.Combine(MlirWholeNative(Painting.At(4)).Read(MlirLanes.Greens), "|") is Greened
+	Text.Combine(MlirWholeNative(Painting.At(4)).Read(MlirKernelSamples.Greens), "|") is Greened
 	Text.Combine(Framed.Half(InstructionEntry(InstructionType.FieldLoad, ("Height", "Sizing"), (1, 0, -1)))).Length is 293
 	Framed.Read(Widths) is Framed.Half(Widths)
 	Framed.Half(Widths)(1) is "    %t1s = arith.constant 0 : i64"
@@ -71,20 +71,20 @@ EmitFloor(entry InstructionEntry) Texts
 	converted = MlirWholeValues(statements.position).Convert(statements.Temp("f"), "f", "i", statements.Temp("c"))
 	statements.Load("a", source, "f") + floored + converted + statements.Store("c", "i", entry.payload(0))
 Build(entry InstructionEntry) Texts
-	MlirWholeNative(Painting).Emit(MlirLanes.Made) is MlirWholeNative(Painting).Build(MlirLanes.Made)
+	MlirWholeNative(Painting).Emit(MlirKernelSamples.Made) is MlirWholeNative(Painting).Build(MlirKernelSamples.Made)
 	Sizing.Read(MlirWholeInstance.Sizing.instructions(1)) is Sizing.Member(MlirWholeInstance.Sizing.instructions(1))
 	Sizing.Member(MlirWholeInstance.Sizing.instructions(1))(1) is "    llvm.store %t1c, %r1p : !llvm.ptr, !llvm.ptr"
 	Sizing.Member(MlirWholeInstance.Sizing.instructions(1))(0).StartsWith("    %t1c = ")
 	Mixed.Emit(Flooring) is Mixed.EmitFloor(Flooring)
 	Mixed.EmitFloor(Flooring)(3) is "    llvm.store %t0c, %r0i : i64, !llvm.ptr"
-	MlirWholeNative(Painting).Build(MlirLanes.Made).Last is "    llvm.store %t3o2, %r3 : i64, !llvm.ptr"
+	MlirWholeNative(Painting).Build(MlirKernelSamples.Made).Last is "    llvm.store %t3o2, %r3 : i64, !llvm.ptr"
 	typeName = PayloadDecoder(entry).Text(1)
 	if MlirLayout(statements.function).IsByte(typeName)
 		return Copy(entry)
 	MlirShapes(statements.function).IsPacked(typeName) then Pack(entry, typeName) else List(Text)
 Pack(entry InstructionEntry, typeName Text) Texts
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0)).Length is 3
-	MlirWholeNative(Painting).Pack(MlirLanes.Made, "Rgb")(1) is "    %t3z0 = arith.constant 0 : i64"
+	MlirWholeNative(Painting).Pack(MlirKernelSamples.Made, "Rgb")(1) is "    %t3z0 = arith.constant 0 : i64"
 	members = MlirShapes(statements.function).LaneNames(typeName)
 	values = MlirWholeValues(statements.position)
 	mutable lines = List(Text)
@@ -95,7 +95,7 @@ Pack(entry InstructionEntry, typeName Text) Texts
 		lines = lines + values.Line("o" + value, "arith.ori " + previous + ", " + statements.Temp("b" + value) + " : i64")
 	lines + statements.Store("o" + (members.Length - 1), "i", entry.payload(0))
 Lane(entry InstructionEntry, name Text, lane Number) Texts
-	MlirWholeNative(Painting).Lane(MlirLanes.Made, "green", 1).Last is "    %t3b1 = arith.shli %t3h1, %t3s1 : i64"
+	MlirWholeNative(Painting).Lane(MlirKernelSamples.Made, "green", 1).Last is "    %t3b1 = arith.shli %t3h1, %t3s1 : i64"
 	values = MlirWholeValues(statements.position)
 	lanes = MlirLanes(statements.function, statements.position)
 	passed = lanes.Pass(entry, name)
@@ -108,7 +108,7 @@ Lane(entry InstructionEntry, name Text, lane Number) Texts
 	high = statements.Operation("h" + lane, "arith.minsi", "l" + lane, "y" + lane)
 	loaded + bounds + low + high + statements.Operation("b" + lane, "arith.shli", "h" + lane, "s" + lane)
 Read(entry InstructionEntry) Texts
-	MlirWholeNative(Painting.At(4)).Read(MlirLanes.Greens).Last is "    llvm.store %t4m, %r4 : i64, !llvm.ptr"
+	MlirWholeNative(Painting.At(4)).Read(MlirKernelSamples.Greens).Last is "    llvm.store %t4m, %r4 : i64, !llvm.ptr"
 	if MlirShapes(statements.function).IsCoupled(entry.texts(1))
 		return Half(entry)
 	if MlirWholeInstance(statements.function).IsInstance(entry.texts(1))

@@ -15,71 +15,13 @@ constant Sample = MlirWholeText(MlirFunction(Types, Lined, Coding))
 constant Sized = MlirWholeText(MlirFunction(Types, Lined, Sizing))
 constant Plain = MlirWholeText(MlirFunction(Types, Lined, Doubling))
 constant Reading = MlirWholeStatements(Sample.function, 4, MlirWholeTypes(Sample.function).Part(0), MlirWholeTypes(Sample.function).Part(1), MlirWholeTypes(Sample.function).Part(2))
-constant Slots = 4
 constant Inverted = InstructionEntry.Invoke(1, ("Strict/Boolean", "not", "Strict/Boolean"), List(Number), 0)
 constant Owning = InstructionEntry.Invoke(1, ("Strict/Lined", "Size", "Strict/Number"), List(Number), -1)
 constant Passing = InstructionEntry.Invoke(1, ("Strict/Lined", "Twice", "Strict/Number", "at"), 0, -1)
-constant Natives = ("Strict/Text.Length", "Strict/Boolean.not")
 constant Same = (Aliased(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "line"), InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2)), InstructionEntry.Return(2))
 constant Compared = MlirWholeText(MlirFunction(Types, Lined, MethodEntry("Same", List(MemberEntry), "Strict/Boolean", Same)))
 constant Wide = MlirWholeText(MlirFunction(Types, Lined, MethodEntry("Wide", At + At + At + At, "Strict/Number", Coding.instructions)))
-Member Text
-	Sample.Member is "line"
-	MlirWholeText(MlirWholeTypes.Halving.function).Member is ""
-	stored = MlirTraits(function.types).Order(function.type)
-	isText = MlirLayout(function).Represent(TypeEntry.ShortName(function.type.Name)) is "Text"
-	(isText and stored.Length is 1 then stored.First.typeName is "Strict/Text" else false) then stored.First.Name else ""
-Self Text
-	Sample.Self is "t"
-	Plain.Self is ""
-	MlirWholeText(MlirWholeTypes.Halving.function).Self is ""
-	member = Member
-	for function.method.instructions
-		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is member
-			return "t"
-	""
-IsText(name Text) Boolean
-	Sample.IsText("line")
-	Sample.IsText("letters")
-	Sample.IsText("at") is false
-	MlirWholeText(MlirWholeTypes.Halving.function).IsText("") is false
-	if name is not "" and name is Member
-		return true
-	for function.method.instructions
-		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
-			writer = MlirKinds(function).Writer(index, value.payload(0))
-			if writer >= 0 then Kind(function.method.instructions(writer)) is "t" else false
-				return true
-	false
-Kind(entry InstructionEntry) Text
-	Sample.Kind(Aliased(1)) is "t"
-	Sample.Kind(Numbered(0)) is "i"
-	Sample.Kind(Measured) is "i"
-	Sample.Kind(Inverted) is "i"
-	Sample.Kind(Picked(0)) is ""
-	Sample.Kind(InstructionEntry.Invoke(1, ("Strict/Text", "Trim", "Strict/Text"), List(Number), 0)) is ""
-	field = entry.kind is InstructionType.FieldLoad then entry.texts(0) + " " + entry.texts(1) else ""
-	if entry.kind is not InstructionType.Invoke
-		return field is "characters Text" then "t" else field is "number Character" then "i" else ""
-	PayloadDecoder(entry).Text(1) + "." + PayloadDecoder(entry).Text(2) is in Natives then "i" else ""
-IsNumber(at Number) Boolean
-	Sample.IsNumber(1)
-	Compared.IsNumber(2) is false
-	MlirWholeFunction(Compared.function).IsWhole is false
-	entry = function.method.instructions(at)
-	if entry.kind is not in MlirWholeFunction.Arithmetic + MlirWholeFunction.Comparisons
-		return true
-	(MlirKinds(function).IsText(at, entry.payload(0)) or MlirKinds(function).IsText(at, entry.payload(1))) is false
-Extra(entry InstructionEntry, callee MlirFunction) Number
-	Sample.Extra(Owning, Sized.function) is 1
-	Sample.Extra(Passing, Plain.function) is 0
-	Sample.Extra(Measured, Sized.function) is 0
-	isOwn = PayloadDecoder(entry).Instance < 0 and callee.type.Name is function.type.Name
-	isOwn and MlirWholeText(callee).Self is "t" and Member is not "" then 1 else 0
-Reads(entry InstructionEntry, callee MlirFunction) Number
-	Sample.Reads(Owning, Sized.function) is 1
-	Sample.Reads(Passing, Plain.function) is 1
-	LoadReuse(function.method.instructions).InvokeReads(entry).Length + Extra(entry, callee)
+constant SampleKinds = MlirWholeKinds(Sample.function)
 Read(statements MlirWholeStatements, entry InstructionEntry) Texts
 	Sample.Read(Reading, Picked(0)).First is "    %t4p = llvm.load %v_letters : !llvm.ptr -> !llvm.ptr"
 	Sample.Read(Reading, Picked(0))(6) is "    %t4e = arith.cmpi uge, %t4i, %t4m : i64"
@@ -102,6 +44,7 @@ Byte(statements MlirWholeStatements) Texts
 	byte = values.Line("b", "llvm.load " + statements.Temp("s") + " : !llvm.ptr -> i8")
 	safe + slot + byte + values.Line("c", "arith.extui " + statements.Temp("b") + " : i8 to i64")
 Sizes(statements MlirWholeStatements) Texts
+	SampleKinds.Kind(InstructionEntry.Invoke(1, ("Strict/Text", "Trim", "Strict/Text"), List(Number), 0)) is ""
 	Sample.Sizes(Reading).First is "    %t4q = llvm.getelementptr %t4p[1] : (!llvm.ptr) -> !llvm.ptr, i64"
 	Sample.Sizes(Reading).Last is "    %t4d = llvm.inttoptr %t4a : i64 to !llvm.ptr"
 	values = MlirWholeValues(statements.position)
@@ -124,11 +67,13 @@ Call(statements MlirWholeStatements, entry InstructionEntry) Texts
 Copy(statements MlirWholeStatements, entry InstructionEntry) Texts
 	Sample.Copy(Reading, Aliased(1)).First is "    %t4a = llvm.load %r0p : !llvm.ptr -> !llvm.ptr"
 	Sample.Copy(Reading, Numbered(0)).Last is "    llvm.store %t4a, %r4 : i64, !llvm.ptr"
-	statements.Load("a", entry.payload(1), Kind(entry)) + statements.Store("a", Kind(entry), entry.payload(0))
+	kind = MlirWholeKinds(function).Kind(entry)
+	statements.Load("a", entry.payload(1), kind) + statements.Store("a", kind, entry.payload(0))
 Access(statements MlirWholeStatements, entry InstructionEntry) Texts
+	MlirWholeFunction(Compared.function).IsWhole is false
 	Sample.Access(Reading, Picked(0)) is Sample.Read(Reading, Picked(0))
 	Sample.Access(Reading, Numbered(0)) is Sample.Copy(Reading, Numbered(0))
-	if Kind(entry) is not ""
+	if MlirWholeKinds(function).Kind(entry) is not ""
 		return Copy(statements, entry)
 	if entry.kind is InstructionType.FieldLoad
 		return MlirWholeNative(statements).Read(entry)
@@ -136,31 +81,26 @@ Access(statements MlirWholeStatements, entry InstructionEntry) Texts
 Native(statements MlirWholeStatements, entry InstructionEntry) Texts
 	Sized.Native(Reading, Measured) is Sized.Call(Reading, Measured)
 	Sample.Native(Reading, MlirWholeTypes.Halves(3)) is MlirWholeNative(Reading).Emit(MlirWholeTypes.Halves(3))
-	Kind(entry) is "" then MlirWholeNative(statements).Emit(entry) else Call(statements, entry)
+	MlirWholeKinds(function).Kind(entry) is "" then MlirWholeNative(statements).Emit(entry) else Call(statements, entry)
 Own(statements MlirWholeStatements, kinds Number, reads Number) Texts
 	Sample.Own(Reading, 1, 1).Length is 0
 	Sample.Own(Reading, 0, 1).Length is 0
 	Sample.Own(Reading, 1, 0) is ("    %t4a0 = llvm.load %v_line : !llvm.ptr -> !llvm.ptr")
 	if kinds <= reads
 		return List(Text)
-	MlirWholeValues(statements.position).Load(statements.Temp("a" + (kinds - 1)), "%v_" + Member, "t", "t")
+	member = "%v_" + MlirWholeKinds(function).Member
+	MlirWholeValues(statements.position).Load(statements.Temp("a" + (kinds - 1)), member, "t", "t")
 Prologue Texts
 	Sample.Prologue is ("    llvm.store %p1, %v_line : !llvm.ptr, !llvm.ptr")
 	Plain.Prologue.Length is 0
 	last = MlirWholeFunction(function).Kinds.Length - 1
-	stored = "    llvm.store %p" + last + ", %v_" + Member + " : !llvm.ptr, !llvm.ptr"
-	Self is "" then List(Text) else List(Text) + stored
-Fits Boolean
-	Sample.Fits
-	Wide.Fits is false
-	MlirWholeText(MlirWholeTypes.Halving.function).Fits
-	kinds = MlirWholeFunction(function).Kinds
-	"t" is not in kinds or kinds.Length <= Slots
+	stored = "    llvm.store %p" + last + ", %v_" + MlirWholeKinds(function).Member + " : !llvm.ptr, !llvm.ptr"
+	MlirWholeKinds(function).Self is "" then List(Text) else List(Text) + stored
 Guard(entry InstructionEntry, kinds Number, at Number) Texts
 	Sample.Guard(Owning, 1, 4).First is "    %t4wl0 = llvm.load %instance : !llvm.ptr -> f64"
 	Sample.Guard(Owning, 1, 4).Last is "    %t4wh0o = arith.cmpi eq, %t4wt0c, %t4wt0n : i64"
 	Sample.Guard(Passing, 1, 4).Length is 0
-	if Extra(entry, MlirWholeFunction(function).Callee(entry)) is 0
+	if MlirWholeKinds(function).Extra(entry, MlirWholeFunction(function).Callee(entry)) is 0
 		return List(Text)
 	loaded = "%t" + at + "wl" + (kinds - 1)
 	(List(Text) + function.Load(loaded, "%instance")) + MlirWholeDescribed(at, kinds - 1).Lines(loaded)

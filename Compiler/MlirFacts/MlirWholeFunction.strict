@@ -1,5 +1,10 @@
 has function MlirFunction
-constant Row = MlirWholeFunction(MlirWhole.Row.function)
+constant Greens = MlirKernelSamples.Greens
+constant Lanes = MlirKernelSamples.Lanes
+constant Made = MlirKernelSamples.Made
+constant Operators = MlirKernelSamples.Operators
+constant Rgb = MlirKernelSamples.Rgb
+constant Row = MlirWholeFunction(MlirKernelSamples.Row)
 constant Halving = MlirWholeFunction(MlirWholeTypes.Halving.function)
 constant Empty = MlirWholeFunction(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Empty", List(MemberEntry), "Strict/Number", List(InstructionEntry))))
 constant OuterLoop = (MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum"), InstructionEntry.LoadNumber(0, 0), InstructionEntry.LoadNumber(1, 3), InstructionEntry.LoopBegin(0, 1))
@@ -10,12 +15,12 @@ constant SumStored = (InstructionEntry.Binary(InstructionType.Add, (4, 7, 8)), I
 constant PairsEnded = (InstructionEntry.Jump(InstructionType.LoopEnd, 7), InstructionEntry.Jump(InstructionType.LoopEnd, 11), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 9, "sum"), InstructionEntry.Return(9))
 constant Pairing = OuterLoop + InnerLoop + SumLoads + Multiplied + SumStored + PairsEnded
 constant Nesting = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Pairs", List(MemberEntry), "Strict/Number", Pairing))
-constant Painted = MlirFunction(MlirLanes.Sample.function.types, MlirLanes.Rgb, MethodEntry("Painted", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/Rgb", List(InstructionEntry)))
+constant Painted = MlirFunction(Lanes.types, Rgb, MethodEntry("Painted", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/Rgb", List(InstructionEntry)))
 constant NestedType = TypeEntry("Strict/Nested", List(MemberEntry) + MemberEntry("position", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
 constant PositionRead = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "position"), InstructionEntry.Return(0))
 constant Nested = MlirWholeFunction(MlirFunction(List(TypeEntry), NestedType, MethodEntry("Read", List(MemberEntry), "Strict/Number", PositionRead)))
 constant Accesses = (InstructionType.FieldLoad, InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall)
-constant Arithmetic = MlirSingle.Operators + InstructionType.Modulo
+constant Arithmetic = Operators + InstructionType.Modulo
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
 constant Flow = (InstructionType.Invoke, InstructionType.Return, InstructionType.LoopBegin, InstructionType.LoopEnd)
 constant Jumps = (InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.CheckError)
@@ -27,8 +32,8 @@ constant Remaining = MlirWholeFunction(MlirFunction(List(TypeEntry), MlirFunctio
 constant Sevenths = MlirWholeFunction(MlirFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 7) + Remainder.Slice(2, 2))))
 constant Zeroed = MlirWholeFunction(MlirFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 0) + Remainder.Slice(2, 2))))
 Symbol Text
-	MlirWholeFunction(MlirLanes.Sample.function).IsCalled(4, 0)
-	MlirWholeFunction(MlirLanes.Sample.function).IsCalled(3, 0)
+	MlirWholeFunction(Lanes).IsCalled(4, 0)
+	MlirWholeFunction(Lanes).IsCalled(3, 0)
 	MlirWholeFunction(MlirArguments.Calling.functions.First).IsCalled(3, 0)
 	MlirWholeFunction(MlirArguments.Calling.functions.First).IsCalled(3, 3) is false
 	Row.Symbol.EndsWith("_whole")
@@ -61,13 +66,13 @@ HasWholeParameters Boolean
 	Nested.HasWholeParameters is false
 	Row.HasWholeParameters
 	for MlirTraits(function.types).Order(function.type)
-		isKnown = MlirWholeText(function).IsText(value.Name) or MlirWholeInstance(function).Kind(value.typeName) is not ""
+		isKnown = MlirWholeKinds(function).IsText(value.Name) or MlirWholeInstance(function).Kind(value.typeName) is not ""
 		if value.Name is in function.VariableNames and isKnown is false
 			return false
 	for function.method.parameters
 		if value.typeName is not "Strict/Number" and MlirWholeInstance(function).ParameterKind(value) is "i"
 			return false
-	MlirWholeText(function).Fits
+	MlirWholeKinds(function).Fits
 IsByteList(name Text) Boolean
 	Row.IsBuilt(Validating)
 	Row.IsBuilt(MlirWholeTypes.Byted(3))
@@ -75,18 +80,18 @@ IsByteList(name Text) Boolean
 	Row.IsBuilt(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0)) is false
 	Row.IsByteList("pixels")
 	Row.IsByteList("middle") is false
-	MlirParameters(function).IsBytes(name) and name is in MlirParameters(function).FixedLists
+	MlirLayout(function).IsBytes(name) and name is in MlirLayout(function).FixedLists
 IsListed(name Text) Boolean
 	Row.IsListed("pixels")
 	Row.IsListed("middle") is false
 	MlirWholeFunction(Painted).IsListed("colors")
-	parameters = MlirParameters(function)
+	layout = MlirLayout(function)
 	mutable isLanes = false
 	for function.method.parameters
 		if value.Name is name
 			isLanes = MlirShapes(function).IsPacked(MlirKinds(function).ElementKind(TypeEntry.ShortName(value.typeName)))
-	isParameter = (parameters.IsBytes(name) or isLanes) and name is in parameters.FixedLists
-	isParameter or MlirWholeInstance(function).IsMemberList(name) or MlirWholeText(function).IsText(name)
+	isParameter = (layout.IsBytes(name) or isLanes) and name is in layout.FixedLists
+	isParameter or MlirWholeInstance(function).IsMemberList(name) or MlirWholeKinds(function).IsText(name)
 IsAllowed(at Number, depth Number) Boolean
 	Row.IsAllowed(15, 0)
 	Row.IsAllowed(7, 0)
@@ -99,7 +104,8 @@ IsAllowed(at Number, depth Number) Boolean
 		return IsListed(entry.texts(0))
 	if entry.kind is in (InstructionType.Invoke, InstructionType.FieldLoad)
 		return IsCalled(at, depth)
-	entry.kind is InstructionType.LoopBegin then IsCounted(at) else IsPlain(entry) and MlirWholeText(function).IsNumber(at)
+	whole = MlirWholeKinds(function)
+	entry.kind is InstructionType.LoopBegin then IsCounted(at) else IsPlain(entry) and whole.IsNumber(at)
 IsSafeDivisor(register Number, at Number) Boolean
 	Sevenths.IsSafeDivisor(1, 2)
 	Zeroed.IsSafeDivisor(1, 2) is false
@@ -109,8 +115,8 @@ IsSafeDivisor(register Number, at Number) Boolean
 	divisor = writer < 0 then InstructionEntry.Return(0) else function.method.instructions(writer)
 	divisor.kind is InstructionType.LoadConstantToRegister and PayloadDecoder(divisor).Value(1).number is not 0
 IsPlain(entry InstructionEntry) Boolean
-	Row.IsPlain(MlirWhole.Rows(18))
-	Row.IsPlain(MlirWhole.Rows(1))
+	Row.IsPlain(MlirKernelSamples.Rows(18))
+	Row.IsPlain(MlirKernelSamples.Rows(1))
 	isPlain = entry.texts.Length is 0 or entry.texts.Last.IndexOf(".") < 0
 	if entry.kind is not in (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
 		return isPlain
@@ -149,15 +155,15 @@ IsCalled(at Number, depth Number) Boolean
 	if entry.kind is InstructionType.FieldLoad or IsBuilt(entry)
 		return IsBuilt(entry)
 	isFloor = PayloadDecoder(entry).Text(1) + "." + PayloadDecoder(entry).Text(2) is "Strict/Number.Floor"
-	if isFloor or MlirWholeText(function).Kind(entry) is not ""
+	if isFloor or MlirWholeKinds(function).Kind(entry) is not ""
 		return true
 	if MlirHelpers(function, at).NativeHelper(entry, PayloadDecoder(entry)) is not ""
 		return false
 	callee = MlirWholeFunction(Callee(entry))
-	MlirWholeText(function).Reads(entry, callee.function) is callee.Kinds.Length and callee.IsCallable(depth + 1)
+	MlirWholeKinds(function).Reads(entry, callee.function) is callee.Kinds.Length and callee.IsCallable(depth + 1)
 IsBuilt(entry InstructionEntry) Boolean
-	MlirWholeFunction(MlirLanes.Sample.function).IsBuilt(MlirLanes.Made)
-	MlirWholeFunction(MlirLanes.Sample.function).IsBuilt(MlirLanes.Greens)
+	MlirWholeFunction(Lanes).IsBuilt(Made)
+	MlirWholeFunction(Lanes).IsBuilt(Greens)
 	Halving.IsBuilt(MlirWholeTypes.Halves(3)) is false
 	if entry.kind is InstructionType.FieldLoad
 		return MlirWholeInstance(function).IsReadable(entry)
@@ -177,5 +183,5 @@ Kinds Texts
 	mutable kinds = List(Mutable(Text))
 	for function.method.parameters
 		kinds.Add(MlirWholeInstance(function).ParameterKind(value))
-	own = MlirWholeText(function).Self is "" then kinds else kinds + "t"
+	own = MlirWholeKinds(function).Self is "" then kinds else kinds + "t"
 	MlirWholeInstance(function).UsesSelf then kinds + "o" else own

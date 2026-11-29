@@ -1,17 +1,18 @@
 has function MlirFunction
 has position Number
-constant Rgb = TypeEntry("Strict/Rgb", (MlirLayout.Red, MemberEntry("green", "Strict/Byte", List(InstructionEntry), false), MemberEntry("blue", "Strict/Byte", List(InstructionEntry), false)), List(MethodEntry))
-constant Rgba = TypeEntry("Strict/Rgba", Rgb.members + MemberEntry("alpha", "Strict/Byte", InstructionEntry(InstructionType.Set, List(Text), (1, 255, 0)), false), List(MethodEntry))
+constant Greens = MlirKernelSamples.Greens
+constant Lanes = MlirKernelSamples.Lanes
+constant Made = MlirKernelSamples.Made
+constant Making = MlirKernelSamples.Making
+constant Rgb = MlirKernelSamples.Rgb
+constant Rgba = MlirKernelSamples.Rgba
 constant Tinted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue"), (0, 1, 2), -1)
 constant Painted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue", "alpha"), (0, 1, 2), -1)
-constant Made = InstructionEntry.Invoke(3, ("Strict/Rgb", "from", "Rgb", "red", "green", "blue"), (0, 1, 2), -1)
-constant Greens = InstructionEntry(InstructionType.FieldLoad, ("green", "Rgb"), (4, 3, -1))
-constant Making = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 2), InstructionEntry.LoadNumber(2, 3), Made, Greens))
 constant ResultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
 constant ColorsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "colors"), InstructionEntry.LoopBegin(0, -1))
 constant Collects = ResultCreated + ColorsLooped + MlirPlacing.ValuesWritten + MlirPlacing.ResultReturned
 constant Collecting = MlirFunction((MlirLayout.Byting, Rgb), Rgb, MethodEntry("Collected", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/List(Rgb)", Collects))
-constant Sample = MlirLanes(MlirFunction((MlirLayout.Byting, Rgb, Rgba), Rgb, Making), 3)
+constant Sample = MlirLanes(Lanes, 3)
 constant RedLane = ("    %t3a0 = llvm.load %r0 : !llvm.ptr -> f64", "    %t3s0 = arith.constant 0 : i64", "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64")
 constant GreenLane = ("    %t3a1 = llvm.load %r1 : !llvm.ptr -> f64", "    %t3s1 = arith.constant 8 : i64", "    %t3b1 = func.call @strict_byte_lane(%t3a1, %t3s1) : (f64, i64) -> i64")
 constant BlueLane = ("    %t3a2 = llvm.load %r2 : !llvm.ptr -> f64", "    %t3s2 = arith.constant 16 : i64", "    %t3b2 = func.call @strict_byte_lane(%t3a2, %t3s2) : (f64, i64) -> i64")

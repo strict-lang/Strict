@@ -112,7 +112,7 @@ Lists Texts
 		entry = function.method.instructions(value)
 		if entry.kind is InstructionType.IndexCall
 			fixed = parameters.Fix(entry.texts(0))
-			if fixed is not "" and parameters.IsBytes(fixed) is false and fixed is not in names
+			if fixed is not "" and MlirLayout(parameters.function).IsBytes(fixed) is false and fixed is not in names
 				names.Add(fixed)
 	names
 Temp(suffix Text) Text

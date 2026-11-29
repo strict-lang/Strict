@@ -1,7 +1,7 @@
 has functions List(MlirFunction)
 has recursive Texts
 Emit(function MlirFunction) Text
-	MlirEmission(MlirModule.NoFunctions, List(Text)).Emit(MlirWhole.Row.function).IndexOf("alwaysinline") > 0
+	MlirEmission(MlirModule.NoFunctions, List(Text)).Emit(MlirKernelSamples.Row).IndexOf("alwaysinline") > 0
 	text = MlirBody(MlirKindLearning(MlirFunction(function, IsRecursive = function.Symbol is in recursive)).Indexed).Text
 	emitted = MlirEntry.Optimize(function.method, text)
 	whole = MlirWholeBody(function, functions).Lines

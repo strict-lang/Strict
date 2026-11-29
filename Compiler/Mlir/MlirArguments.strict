@@ -1,9 +1,9 @@
 has functions List(MlirFunction)
-constant Multiplied = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoadNumber(1, 4), InstructionEntry.Binary(InstructionType.Multiply, (0, 1, 2)))
-constant Calls = Multiplied + (InstructionEntry.Invoke(3, ("Strict/Halves", "Halved", "Strict/Number", "number"), List(Number) + 2, -1), InstructionEntry.Return(3))
-constant Caller = MethodEntry("Run", List(MemberEntry), "Strict/Number", Calls)
-constant Halves = TypeEntry("Strict/Halves", List(MemberEntry), (MlirWholeTypes.Halved, Caller))
-constant Called = MlirFunction(List(TypeEntry) + MlirFunction.Shape + Halves, Halves, MlirWholeTypes.Halved)
+constant Called = MlirKernelSamples.Called
+constant Caller = MlirKernelSamples.Caller
+constant Calls = MlirKernelSamples.Calls
+constant Halves = MlirKernelSamples.Halves
+constant Multiplied = MlirKernelSamples.Multiplied
 constant Unknown = (0, 0)
 constant Halfway = MlirArguments((MlirFunction(Called.types, Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(2, 0.5), Calls(3), Calls(4)))), Called))
 constant Calling = MlirArguments((MlirFunction(Called.types, Halves, Caller), Called))

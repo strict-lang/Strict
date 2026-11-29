@@ -1,4 +1,5 @@
 has position Number
+constant Limit = 4503599627370496
 constant Sample = MlirWholeValues(3)
 constant FlaggedCall = "    %r = func.call @F(%f, %a0, %a1) : (!llvm.ptr, !llvm.ptr, i64) -> i64"
 MapType(type Text) Text
@@ -50,7 +51,7 @@ IsWhole(literal Runtime/Core/VmValue) Boolean
 	Sample.IsWhole(VmValue.OfNumber(4))
 	Sample.IsWhole(VmValue.OfNumber(0.5)) is false
 	number = literal.number
-	literal.kind is "Boolean" or number.Floor is number and number.Absolute < MlirWhole.Limit
+	literal.kind is "Boolean" or number.Floor is number and number.Absolute < Limit
 Mark(types Text, at Number, type Text) Text
 	Sample.Mark("iii", 1, "f") is "ifi"
 	Sample.Mark("-p-", 1, "i") is "-x-"

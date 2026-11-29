@@ -18,42 +18,12 @@ constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + MemberEntry("
 constant Membered = MlirParameters(MlirFunction(List(TypeEntry) + Holding, Holding, MethodEntry("Picked", List(MemberEntry), "Strict/List(Number)", MlirDeferred.Picking)))
 constant Texting = TypeEntry("Strict/Text", Holding.members, List(MethodEntry))
 constant Pairs = MlirParameters(MlirFunction(List(TypeEntry) + MlirPairs.Pairing, MlirPairs.Pairing, Membered.function.method))
-FixedLists Texts
-	Reading.FixedLists is ("numbers")
-	MlirParameters(MlirLists.Listed).FixedLists.Length is 0
-	Membered.FixedLists is ("numbers")
-	for function.method.parameters + Indexed
-		if value.typeName.StartsWith("Strict/List(") and MlirLayout(function).IsFixed(value.Name)
-			value.Name
-Indexed List(MemberEntry)
-	Membered.Indexed.Length is 1
-	Reading.Indexed.Length is 0
-	Pairs.Indexed.Length is 0
-	MlirParameters(MlirFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
-	layout = MlirLayout(function)
-	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith("List(")
-	if MlirShapes(function).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false
-		return List(MemberEntry)
-	for function.type.members
-		kind = layout.Represent(TypeEntry.ShortName(value.typeName))
-		if value.IsConstant is false and kind.StartsWith("List(") and IsLooped(value.Name)
-			value
-IsLooped(name Text) Boolean
-	Membered.IsLooped("numbers")
-	Reading.IsLooped("numbers") is false
-	if name is in function.method.ParameterNames
-		return false
-	mutable depth = 0
-	for function.method.instructions
-		isEnd = value.kind is InstructionType.LoopEnd
-		depth = depth + (value.kind is InstructionType.LoopBegin then 1 else (isEnd then -1 else 0))
-		if depth > 0 and value.kind is InstructionType.IndexCall and value.texts(0) is name
-			return true
-	false
+constant MemberedLayout = MlirLayout(Membered.function)
 Hoist(entries List(MemberEntry)) Texts
+	MlirLayout(MlirFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
 	Reading.Hoist(Reading.function.method.parameters).Length is 4
-	Membered.Hoist(Membered.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
-	fixed = FixedLists
+	Membered.Hoist(MemberedLayout.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
+	fixed = MlirLayout(function).FixedLists
 	mutable lines = List(Mutable(Text))
 	for entries
 		if value.Name is in fixed
@@ -67,19 +37,19 @@ Start(name Text, parameter Text) Texts
 	length = "    %n_" + name + " = func.call @strict_list_length(" + parameter + ") : (f64) -> f64"
 	started = (items, length, "    %k_" + name + " = func.call @strict_list_version() : () -> i64")
 	bytes = "    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + ") : (f64) -> !llvm.ptr"
-	IsBytes(name) then started + bytes else started
+	MlirLayout(function).IsBytes(name) then started + bytes else started
 Read(name Text, list Text, position Text, nameBits Text, result Text) Text
 	Reading.Read("a", "%l", "%i", "%nb", "%x").IndexOf("@strict_hoisted_read(%h_a, %n_a, %i, %nb, %k_a, %l)") > 0
 	Bytes.Read("pixels", "%l", "%i", "%nb", "%x").IndexOf("@strict_hoisted_byte_read(%b_pixels, %h_pixels") > 0
 	operands = "(%h_" + name + ", %n_" + name + ", " + position + ", " + nameBits + ", %k_" + name + ", " + list + ")"
-	if IsBytes(name)
+	if MlirLayout(function).IsBytes(name)
 		call = "    " + result + " = func.call @strict_hoisted_byte_read(%b_" + name + ", "
 		return call + operands.Substring(1) + ByteReadTypes
 	"    " + result + " = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
 Fetch(name Text, list Text, position Text, nameBits Text, result Text) Texts
 	Reading.Fetch("a", "%l", "%i", "%nb", "%x").Length is 1
 	Deferring.Fetch("a", "%l", "%i", "%nb", "%x").Length is 3
-	if function.IsDeferred and IsBytes(name) is false
+	if function.IsDeferred and MlirLayout(function).IsBytes(name) is false
 		return Defer(name, position, result)
 	List(Text) + Read(name, list, position, nameBits, result)
 Defer(name Text, position Text, result Text) Texts
@@ -93,7 +63,7 @@ Fix(name Text) Text
 	Reading.Fix("numbers") is "numbers"
 	Aliasing.Fix("copy") is "numbers"
 	Aliasing.Fix("other") is ""
-	if name is in FixedLists
+	if name is in MlirLayout(function).FixedLists
 		return name
 	mutable source = ""
 	for function.method.instructions
@@ -113,7 +83,7 @@ Source(at Number, name Text) Text
 	if target is not name
 		return target.StartsWith(name + "(") then "?" else ""
 	loaded = entry.kind is InstructionType.StoreRegisterToVariable then Load(at, entry.payload(0)) else ""
-	loaded is in FixedLists then loaded else "?"
+	loaded is in MlirLayout(function).FixedLists then loaded else "?"
 Load(at Number, register Number) Text
 	Aliasing.Load(1, 0) is "numbers"
 	Aliasing.Load(5, 3) is ""
@@ -123,10 +93,3 @@ Load(at Number, register Number) Text
 		if reuse.Write(earlier) is register
 			return earlier.kind is InstructionType.LoadVariableToRegister then earlier.texts(0) else ""
 	""
-IsBytes(name Text) Boolean
-	Bytes.IsBytes("pixels")
-	Reading.IsBytes("numbers") is false
-	for function.method.parameters
-		if value.Name is name and value.typeName is in ("Strict/List(Byte)", "Strict/Bytes")
-			return true
-	false

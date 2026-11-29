@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Row = MlirWholeLoop(MlirWhole.Row.function, 6)
+constant Row = MlirWholeLoop(MlirKernelSamples.Row, 6)
 constant Entering = "cf.cond_br %t6whok, ^loop6whole(%t6whz, %t6wh2 : i64, i64), ^loop6generic"
 constant LoopCompared = ("    %t6whn = arith.fptosi %t6n : f64 to i64", "    " + Entering, "  ^loop6whole(%t6ki: i64, %t6u0: i64):", "    %t6whm = arith.cmpi slt, %t6ki, %t6whn : i64")
 constant BodyStarted = ("    cf.cond_br %t6whm, ^loop6wholebody, ^loop6wholeexit", "  ^loop6wholebody:", "    %t6whone = arith.constant 1 : i64", "    %t6gs = arith.addi %t6ki, %t6whz : i64", "    %t6cs = arith.addi %t6ki, %t6whz : i64")
@@ -23,7 +23,7 @@ Versioned Texts
 	Text.Combine(Row.Versioned).IndexOf(Entering) > 0
 	Row.Versioned.Last is "  ^loop6generic:"
 	MlirWholeLoop(MlirSteps.Counting, 0).Versioned.Length is 0
-	Text.Combine(MlirLoops(MlirWhole.Row.function, 6).Begin).IndexOf("  ^loop6generic:") > 0
+	Text.Combine(MlirLoops(MlirKernelSamples.Row, 6).Begin).IndexOf("  ^loop6generic:") > 0
 	if MlirWhole(function, position).IsWhole is false
 		return List(Text)
 	MlirWholeGuard(function, position).Guarded + Counted + Looped + Exited + ("  ^loop" + position + "generic:")
@@ -69,8 +69,8 @@ Statement(at Number) Texts
 	isLoad = entry.kind is in (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
 	isLoad then Load(entry, at) else Operate(entry, at)
 Load(entry InstructionEntry, at Number) Texts
-	Row.Load(MlirWhole.Rows(8), 8) is ("    %t8s = arith.addi %t6wh0, %t6whz : i64")
-	Row.Load(MlirWhole.Rows(9), 9).Length is 0
+	Row.Load(MlirKernelSamples.Rows(8), 8) is ("    %t8s = arith.addi %t6wh0, %t6whz : i64")
+	Row.Load(MlirKernelSamples.Rows(9), 9).Length is 0
 	result = "%t" + at + "s"
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return List(Text) + ("    " + result + " = arith.constant " + PayloadDecoder(entry).Value(1).number + " : i64")
@@ -79,9 +79,9 @@ Load(entry InstructionEntry, at Number) Texts
 	input = Temp("wh" + MlirWhole(function, position).Inputs.Index(entry.texts(0)))
 	List(Text) + ("    " + result + " = arith.addi " + input + ", " + Temp("whz") + " : i64")
 Operate(entry InstructionEntry, at Number) Texts
-	Row.Operate(MlirWhole.Rows(13), 13) is ("    %t13s = arith.muli %t11s, %t12s : i64")
-	Row.Operate(MlirWhole.Rows(11), 11) is ("    %t11s = arith.subi %t6gs, %t10s : i64")
-	Row.Operate(MlirWhole.Rows(18), 18).Length is 0
+	Row.Operate(MlirKernelSamples.Rows(13), 13) is ("    %t13s = arith.muli %t11s, %t12s : i64")
+	Row.Operate(MlirKernelSamples.Rows(11), 11) is ("    %t11s = arith.subi %t6gs, %t10s : i64")
+	Row.Operate(MlirKernelSamples.Rows(18), 18).Length is 0
 	if (entry.kind is in (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply)) is false
 		return List(Text)
 	single = MlirSingle(function, position)

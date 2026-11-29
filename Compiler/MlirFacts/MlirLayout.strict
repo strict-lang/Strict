@@ -21,7 +21,7 @@ IsAliased(entry InstructionEntry, position Number) Boolean
 	isValue = entry.texts(0) is "value" or IsStruct(kinds.KindOf(position, entry.payload(1))) is false
 	isValue or TypeEntry.ShortName(kinds.WrittenKind(position)) is "Logger"
 IsStruct(typeName Text) Boolean
-	MlirLayout(MlirLanes.Sample.function).IsStruct("Rgb") is false
+	MlirLayout(MlirKernelSamples.Lanes).IsStruct("Rgb") is false
 	Wrapping.IsStruct("Shape")
 	Wrapping.IsStruct("Strict/Degrees") is false
 	Wrapping.IsStruct("List(Number)") is false
@@ -45,7 +45,7 @@ Plural(kind Text) Text
 	Wrapping.Plural("List(Byte)") is "List(Number)"
 	Wrapping.Plural("Degrees") is "Degrees"
 	Wrapping.Plural("Numberss") is "List(Numbers)"
-	MlirLayout(MlirLanes.Sample.function).Plural("List(Rgb)") is "List(Rgb)"
+	MlirLayout(MlirKernelSamples.Lanes).Plural("List(Rgb)") is "List(Rgb)"
 	if kind.StartsWith("List(") and kind.EndsWith(")")
 		return IsNumeric(kind.Substring(5, kind.Length - 6)) then "List(Number)" else kind
 	type = function.TypeOf(kind)
@@ -53,7 +53,7 @@ Plural(kind Text) Text
 	isUnknown then Plural("List(" + kind.Substring(0, kind.Length - 1) + ")") else kind
 IsNumeric(kind Text) Boolean
 	Wrapping.IsNumeric("Byte")
-	MlirLayout(MlirLanes.Sample.function).IsNumeric("Rgb") is false
+	MlirLayout(MlirKernelSamples.Lanes).IsNumeric("Rgb") is false
 	Represent(kind) is "Number" and MlirShapes(function).IsPacked(kind) is false
 Wrap(typeName Text) Text
 	Wrapping.Wrap("Angle") is "Degrees"
@@ -106,3 +106,41 @@ IsFixed(name Text) Boolean
 			if target is name or target.StartsWith(name + "(")
 				return false
 	true
+FixedLists Texts
+	MlirLayout(MlirParameters.Reading.function).FixedLists is ("numbers")
+	MlirLayout(MlirLists.Listed).FixedLists.Length is 0
+	MlirLayout(MlirParameters.Membered.function).FixedLists is ("numbers")
+	for function.method.parameters + Indexed
+		if value.typeName.StartsWith("Strict/List(") and IsFixed(value.Name)
+			value.Name
+IsBytes(name Text) Boolean
+	MlirLayout(MlirParameters.Bytes.function).IsBytes("pixels")
+	MlirLayout(MlirParameters.Reading.function).IsBytes("numbers") is false
+	for function.method.parameters
+		if value.Name is name and value.typeName is in ("Strict/List(Byte)", "Strict/Bytes")
+			return true
+	false
+Indexed List(MemberEntry)
+	MlirLayout(MlirParameters.Membered.function).Indexed.Length is 1
+	MlirLayout(MlirParameters.Reading.function).Indexed.Length is 0
+	MlirLayout(MlirParameters.Pairs.function).Indexed.Length is 0
+	layout = MlirLayout(function)
+	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith("List(")
+	if MlirShapes(function).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false
+		return List(MemberEntry)
+	for function.type.members
+		kind = layout.Represent(TypeEntry.ShortName(value.typeName))
+		if value.IsConstant is false and kind.StartsWith("List(") and IsLooped(value.Name)
+			value
+IsLooped(name Text) Boolean
+	MlirLayout(MlirParameters.Membered.function).IsLooped("numbers")
+	MlirLayout(MlirParameters.Reading.function).IsLooped("numbers") is false
+	if name is in function.method.ParameterNames
+		return false
+	mutable depth = 0
+	for function.method.instructions
+		isEnd = value.kind is InstructionType.LoopEnd
+		depth = depth + (value.kind is InstructionType.LoopBegin then 1 else (isEnd then -1 else 0))
+		if depth > 0 and value.kind is InstructionType.IndexCall and value.texts(0) is name
+			return true
+	false

@@ -24,9 +24,9 @@ constant ClosingIncremented = ("    %t13k = llvm.load %loop6 : !llvm.ptr -> i64"
 constant OuterRestored = ("    llvm.store %t6z, %v_outer : i64, !llvm.ptr")
 constant Closed = ClosingIncremented + LoopRestored + OuterRestored
 Emit(entry InstructionEntry) Texts
-	Begin.Emit(MlirWhole.Rows(6)).Length is 17
-	MlirWholeCounted(MlirWholeStatements.Row.At(16)).Emit(MlirWhole.Rows(16)) is ("    cf.br ^bb17")
-	End.Emit(MlirWhole.Rows(19)) is Exiting
+	Begin.Emit(MlirKernelSamples.Rows(6)).Length is 17
+	MlirWholeCounted(MlirWholeStatements.Row.At(16)).Emit(MlirKernelSamples.Rows(16)) is ("    cf.br ^bb17")
+	End.Emit(MlirKernelSamples.Rows(19)) is Exiting
 	Begin.Emit(InstructionEntry.Jump(InstructionType.JumpEnd, 0)).Length is 0
 	if entry.kind is InstructionType.LoopBegin
 		return Begun(entry)
@@ -36,16 +36,16 @@ Emit(entry InstructionEntry) Texts
 		return List(Text) + ("    cf.br ^bb" + (statements.position + 1))
 	MlirStatements(statements.function, statements.position).Jump(entry)
 Begun(entry InstructionEntry) Texts
-	Begin.Begun(MlirWhole.Rows(6))(8) is "  ^loop6:"
+	Begin.Begun(MlirKernelSamples.Rows(6))(8) is "  ^loop6:"
 	Text.Combine(Inner.Begun(MlirWholeFunction.Pairing(6))).IndexOf("llvm.store %t6y, %v_outer : i64, !llvm.ptr") > 0
-	Begin.Begun(MlirWhole.Rows(6)) is Counting
+	Begin.Begun(MlirKernelSamples.Rows(6)) is Counting
 	Inner.Begun(MlirWholeFunction.Pairing(6)) is Ranging
 	label = "^loop" + statements.position
 	zero = MlirWholeValues(statements.position).Line("a", "arith.constant 0 : i64")
 	stored = "    llvm.store " + statements.Temp("a") + ", %loop" + statements.position + " : i64, !llvm.ptr"
 	Bounds(entry) + Saved + zero + stored + ("    cf.br " + label, "  " + label + ":") + Checked
 Bounds(entry InstructionEntry) Texts
-	Begin.Bounds(MlirWhole.Rows(6)).Last is "    %t6s = arith.constant 1 : i64"
+	Begin.Bounds(MlirKernelSamples.Rows(6)).Last is "    %t6s = arith.constant 1 : i64"
 	Inner.Bounds(MlirWholeFunction.Pairing(6)).Last is "    %t6s = arith.select %t6d, %t6q, %t6p : i64"
 	values = MlirWholeValues(statements.position)
 	if entry.payload(1) is not 1

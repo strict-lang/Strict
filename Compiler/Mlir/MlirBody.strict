@@ -39,7 +39,8 @@ Entry Texts
 	for function.Parameters
 		lines = lines + function.Store("%p" + index, "%v_" + value)
 	lists = MlirParameters(function)
-	unpacked = lists.Hoist(function.method.parameters) + MlirInstances(function, 0).Unpacked + lists.Hoist(lists.Indexed)
+	hoisted = lists.Hoist(MlirLayout(function).Indexed)
+	unpacked = lists.Hoist(function.method.parameters) + MlirInstances(function, 0).Unpacked + hoisted
 	taken = MlirDestined(function, 0).Prologue + MlirGiven(function, 0).Taken
 	lines + taken + MlirTails(function, 0).Restart + unpacked + MlirInstances(function, 0).Constants
 Body Texts

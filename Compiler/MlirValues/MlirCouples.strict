@@ -1,7 +1,6 @@
 has function MlirFunction
 has position Number
-constant SizeMembers = (MemberEntry("Width", "Strict/Number", List(InstructionEntry), false, 32), MemberEntry("Height", "Strict/Number", List(InstructionEntry), false, 32))
-constant Sizing = TypeEntry("Strict/Math/Sizing", SizeMembers + MemberEntry("iterator", "Strict/Iterator", List(InstructionEntry), false), List(MethodEntry))
+constant Sizing = MlirKernelSamples.Sizing
 constant Sized = InstructionEntry.Invoke(2, ("Strict/Math/Sizing", "from", "Sizing", "Width", "Height"), (0, 1), -1)
 constant Heights = InstructionEntry(InstructionType.FieldLoad, "Height", (3, 2, -1))
 constant Walkers = (MemberEntry("a", "Iterator", List(InstructionEntry), false), MemberEntry("b", "Strict/Iterator", List(InstructionEntry), false), MemberEntry("c", "Number", List(InstructionEntry), false))

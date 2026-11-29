@@ -44,7 +44,7 @@ IsDispatched Boolean
 IsMatched(entry InstructionEntry, callee MlirWholeFunction) Boolean
 	Defaulting.IsDispatched is false
 	isComplete = PayloadDecoder(entry).ArgumentCount is callee.function.method.parameters.Length
-	isRead = MlirWholeText(function).Reads(entry, callee.function) is callee.Kinds.Length
+	isRead = MlirWholeKinds(function).Reads(entry, callee.function) is callee.Kinds.Length
 	isComplete and isRead and callee.IsWhole
 Dispatch(compiled Texts) Texts
 	Calling.Dispatch(List(Text) + "slow")(Calling.Dispatch(List(Text) + "slow").Index("  ^bb1slowcall:") + 1) is "slow"

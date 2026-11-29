@@ -4,20 +4,20 @@ constant FloorReturned = (InstructionEntry.Invoke(3, ("Strict/Number", "Floor", 
 constant Halves = NumberHalved + FloorReturned
 constant Halved = MethodEntry("Halved", List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false), "Strict/Number", Halves)
 constant Halving = MlirWholeTypes(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, Halved))
-constant Row = MlirWholeTypes(MlirWhole.Row.function)
+constant Row = MlirWholeTypes(MlirKernelSamples.Row)
 constant Byted = NumberHalved + InstructionEntry.Invoke(3, ("Strict/Byte", "from", "Strict/Byte", "number"), List(Number) + 2, -1)
 constant Byting = MlirWholeTypes(MlirFunction(Halving.function.types, MlirFunction.Shape, MethodEntry("Byted", Halved.parameters, "Strict/Byte", Byted + InstructionEntry.Return(3))))
 constant DivisionReturned = (InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)), InstructionEntry.Return(3))
-constant Shadowing = MlirArguments.Calls.Slice(0, 3) + InstructionEntry.Binary(InstructionType.Add, (2, 0, 3)) + DivisionReturned
-constant Shadowed = MlirWholeTypes(MlirFunction(MlirArguments.Called.types, MlirArguments.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", Shadowing)))
-constant Reused = MlirWholeTypes(MlirFunction(MlirArguments.Called.types, MlirArguments.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", MlirArguments.Calls.Slice(0, 4) + DivisionReturned)))
+constant Shadowing = MlirKernelSamples.Calls.Slice(0, 3) + InstructionEntry.Binary(InstructionType.Add, (2, 0, 3)) + DivisionReturned
+constant Shadowed = MlirWholeTypes(MlirFunction(MlirKernelSamples.Called.types, MlirKernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", Shadowing)))
+constant Reused = MlirWholeTypes(MlirFunction(MlirKernelSamples.Called.types, MlirKernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", MlirKernelSamples.Calls.Slice(0, 4) + DivisionReturned)))
 constant HalfStored = Shadowed.function.method.instructions.Slice(0, 5) + MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0.5), "half") + InstructionEntry.Return(2)
 constant Divided = MlirWholeTypes(MlirFunction(Shadowed.function, method = MethodEntry(Shadowed.function.method, instructions = HalfStored)))
 Part(number Number) Text
 	Halving.Natural(0, "iiii", "iif", "") is "f"
 	Divided.Initial is "----|-i-|"
-	Halving.Check(InstructionEntry(InstructionType.IndexCall, "input", (7, 1, -1))) is (1)
-	Halving.Check(InstructionEntry.LoopBegin(0, -1)) is List(Number)
+	MlirWholeTypes(Halving.function).Check(InstructionEntry(InstructionType.IndexCall, "input", (7, 1, -1))) is (1)
+	MlirWholeTypes(Halving.function).Check(InstructionEntry.LoopBegin(0, -1)) is List(Number)
 	Halving.Call(Byted(3)) is "i"
 	Halving.Part(0) is "iiii-"
 	Halving.Part(2) is "iiiii"
@@ -46,6 +46,7 @@ Settled Text
 		combined = next
 	combined
 Initial Text
+	MlirWholeTypes(Reused.function).Reaching(2, 3, Reused.Part(0), Reused.Part(2)) is "i"
 	Halving.Initial.StartsWith("-----|")
 	mutable registers = ""
 	for LoadReuse(function.method.instructions).RegisterCount
@@ -58,6 +59,7 @@ Initial Text
 		variables = variables + (parameter >= 0 then kinds(parameter) else other)
 	registers + "|" + variables + "|"
 Step(combined Text) Text
+	MlirWholeTypes(Reused.function).Reaching(2, 5, Reused.Part(0), Reused.Part(2)) is "f"
 	Halving.Step(Halving.Initial).StartsWith("iiii-|")
 	mutable registers = combined.Split("|")(0)
 	mutable variables = combined.Split("|")(1)
@@ -84,46 +86,6 @@ LocateName(entry InstructionEntry, stored Text) Number
 	Row.LocateName(Row.function.method.instructions(17), "") is -1
 	Divided.LocateName(Divided.function.method.instructions(5), "f") is 2
 	stored is "" then Number.NotFound else function.VariableNames.Index(entry.texts.Last)
-IsExact Boolean
-	Halving.IsExact
-	MlirWholeTypes(MlirArguments.Halfway.functions.First).IsExact is false
-	Reused.IsExact
-	settled = Settled
-	if settled.Split("|")(0).IndexOf("x") >= 0
-		return false
-	for function.method.instructions
-		if IsFractional(index, settled)
-			return false
-	true
-IsFractional(at Number, settled Text) Boolean
-	Halving.IsFractional(3, Halving.Settled) is false
-	Reused.IsFractional(3, Reused.Settled) is false
-	parts = settled.Split("|")
-	for Check(function.method.instructions(at))
-		if Reaching(value, at, parts(0), parts(2)) is "f"
-			return true
-	false
-Check(entry InstructionEntry) Numbers
-	Halving.Check(Halves(3)).Length is 0
-	MlirWholeTypes(MlirWholeFunction.Nesting).Check(MlirWholeFunction.Pairing(3)) is (0, 1)
-	if entry.kind is InstructionType.IndexCall
-		return List(Number) + entry.payload(1)
-	if entry.kind is InstructionType.LoopBegin
-		return entry.payload(1) is 1 then (entry.payload(0), entry.payload(2)) else List(Number)
-	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Text(2) is in ("Floor", "from", "Validated")
-		return List(Number)
-	for LoadReuse(function.method.instructions).InvokeReads(entry)
-		entry.payload(value)
-Reaching(register Number, at Number, registers Text, naturals Text) Text
-	Reused.Reaching(2, 3, Reused.Part(0), Reused.Part(2)) is "i"
-	Reused.Reaching(2, 5, Reused.Part(0), Reused.Part(2)) is "f"
-	writer = LoadReuse(function.method.instructions).Writer(register, at, -1)
-	if writer < 0
-		return registers(register) to Text
-	for Range(writer + 1, at)
-		if function.method.instructions(value).kind is InstructionType.JumpEnd
-			return registers(register) to Text
-	naturals(writer) to Text
 Natural(at Number, registers Text, variables Text, naturals Text) Text
 	Halving.Natural(2, "iiii", "i", "ii") is "i"
 	Shadowed.Natural(4, Shadowed.Part(0), Shadowed.Part(1), Shadowed.Part(2)) is "f"
@@ -152,24 +114,21 @@ IsFloored(next InstructionEntry) Boolean
 	Halving.Calculate(InstructionEntry.Binary(InstructionType.Divide, (0, 1, 3)), 2, "iiii", "ii") is "f"
 	Halving.Calculate(Halves(2), 2, "iiii", "fi") is "f"
 	Halving.Calculate(Halves(2), 4, "iiii", "iiiii") is "i"
-	Halving.Calculate(MlirArguments.Calls(2), 3, "iiii", "iii") is "i"
+	Halving.Calculate(MlirKernelSamples.Calls(2), 3, "iiii", "iii") is "i"
 	Reused.Calculate(Halves(2), 2, Reused.Part(0), Reused.Part(2)) is "f"
 	Halving.IsFloored(Halves(3))
 	Byting.IsFloored(Byted(3))
 	PayloadDecoder(next).Text(1) + "." + PayloadDecoder(next).Text(2) is in ("Strict/Number.Floor", "Strict/Byte.from")
 Operands(entry InstructionEntry, at Number, registers Text, naturals Text) Text
 	Halving.Operands(Halves(2), 2, "iiii", "if") is "f"
-	MlirWholeTypes(MlirLines.Jumped).Reaching(0, 3, "f", "i") is "f"
-	MlirWholeTypes(MlirLines.Jumped).Reaching(0, 2, "f", "i") is "i"
-	MlirWholeTypes(MlirLines.Jumped).Reaching(1, 1, "if", "ii") is "f"
-	Shadowed.Operands(MlirArguments.Calls(2), 2, Shadowed.Part(0), Shadowed.Part(2)) is "i"
+	Shadowed.Operands(MlirKernelSamples.Calls(2), 2, Shadowed.Part(0), Shadowed.Part(2)) is "i"
 	left = Reaching(entry.payload(1), at, registers, naturals)
 	(left + Reaching(entry.payload(2), at, registers, naturals)).IndexOf("f") < 0 then "i" else "f"
 Call(entry InstructionEntry) Text
 	MlirWholeTypes(MlirWholeInstance.Sized.function).Call(MlirWholeInstance.Sizing.instructions(1)) is "d"
 	Halving.Call(Halves(3)) is "i"
-	if MlirWholeText(function).Kind(entry) is not ""
-		return MlirWholeText(function).Kind(entry)
+	if MlirWholeKinds(function).Kind(entry) is not ""
+		return MlirWholeKinds(function).Kind(entry)
 	if entry.kind is InstructionType.FieldLoad
 		return MlirWholeInstance(function).MemberKind(entry.texts(1), entry.texts(0))
 	decoder = PayloadDecoder(entry)
@@ -187,4 +146,45 @@ Length(at Number) Text
 	instance = entry.payload(LoadReuse(function.method.instructions).InvokeReads(entry).Last)
 	writer = LoadReuse(function.method.instructions).Writer(instance, at, -1)
 	loaded = writer < 0 then "" else function.method.instructions(writer).texts.Last
-	MlirParameters(function).IsBytes(loaded) then loaded else ""
+	MlirLayout(function).IsBytes(loaded) then loaded else ""
+IsExact Boolean
+	MlirWholeTypes(MlirWholeTypes.Halving.function).IsExact
+	MlirWholeTypes(MlirArguments.Halfway.functions.First).IsExact is false
+	MlirWholeTypes(MlirWholeTypes.Reused.function).IsExact
+	settled = Settled
+	if settled.Split("|")(0).IndexOf("x") >= 0
+		return false
+	for function.method.instructions
+		if IsFractional(index, settled)
+			return false
+	true
+IsFractional(at Number, settled Text) Boolean
+	MlirWholeTypes(MlirWholeTypes.Halving.function).IsFractional(3, MlirWholeTypes.Halving.Settled) is false
+	MlirWholeTypes(MlirWholeTypes.Reused.function).IsFractional(3, MlirWholeTypes.Reused.Settled) is false
+	parts = settled.Split("|")
+	for Check(function.method.instructions(at))
+		if Reaching(value, at, parts(0), parts(2)) is "f"
+			return true
+	false
+Check(entry InstructionEntry) Numbers
+	MlirWholeTypes(MlirWholeTypes.Halving.function).Check(MlirWholeTypes.Halves(3)).Length is 0
+	MlirWholeTypes(MlirWholeFunction.Nesting).Check(MlirWholeFunction.Pairing(3)) is (0, 1)
+	if entry.kind is InstructionType.IndexCall
+		return List(Number) + entry.payload(1)
+	if entry.kind is InstructionType.LoopBegin
+		return entry.payload(1) is 1 then (entry.payload(0), entry.payload(2)) else List(Number)
+	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Text(2) is in ("Floor", "from", "Validated")
+		return List(Number)
+	for LoadReuse(function.method.instructions).InvokeReads(entry)
+		entry.payload(value)
+Reaching(register Number, at Number, registers Text, naturals Text) Text
+	MlirWholeTypes(MlirLines.Jumped).Reaching(0, 3, "f", "i") is "f"
+	MlirWholeTypes(MlirLines.Jumped).Reaching(0, 2, "f", "i") is "i"
+	MlirWholeTypes(MlirLines.Jumped).Reaching(1, 1, "if", "ii") is "f"
+	writer = LoadReuse(function.method.instructions).Writer(register, at, -1)
+	if writer < 0
+		return registers(register) to Text
+	for Range(writer + 1, at)
+		if function.method.instructions(value).kind is InstructionType.JumpEnd
+			return registers(register) to Text
+	naturals(writer) to Text

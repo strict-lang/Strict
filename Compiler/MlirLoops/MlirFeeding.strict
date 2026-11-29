@@ -40,7 +40,7 @@ Unpack(name Text) Texts
 	Summing.Unpack("%d6") is ("    %d6 = llvm.extractvalue %d6r[0] : !llvm.struct<(f64)>")
 	Summing.IsFloated(11, 0) is false
 	Summing.IsFloated(7, 1)
-	MlirFeeding(MlirWhole.Row.function, 0).IsFeeding(11, 9)
+	MlirFeeding(MlirKernelSamples.Row, 0).IsFeeding(11, 9)
 	MlirFeeding(MlirFunction(Chained.function, Group = 5), 0).IsFloating(5, InstructionEntry.Return(3)) is false
 	Summing.IsFloated(9, 5) is false
 	returned = MlirExact(function, at).Returned
@@ -86,11 +86,11 @@ IsFeeding(position Number, register Number) Boolean
 IsStored(position Number, entry InstructionEntry, register Number) Boolean
 	Chained.IsStored(2, Chained.function.method.instructions(2), 1)
 	Summing.IsStored(10, Summing.function.method.instructions(10), 6) is false
-	MlirFeeding(MlirWhole.Row.function, 0).IsPositional(13, MlirWhole.Rows(13), 9)
+	MlirFeeding(MlirKernelSamples.Row, 0).IsPositional(13, MlirKernelSamples.Rows(13), 9)
 	Chained.IsPositional(0, Chained.function.method.instructions(0), 0) is false
 	MlirFeeding(MlirFiltering.Filtering.function, 0).IsPositional(5, MlirSteps.Filtered.instructions(5), 1)
-	MlirFeeding(MlirWhole.Row.function, 0).IsFloating(13, MlirWhole.Rows(13)) is false
-	MlirFeeding(MlirWhole.Row.function, 0).IsFloating(10, MlirWhole.Rows(10))
+	MlirFeeding(MlirKernelSamples.Row, 0).IsFloating(13, MlirKernelSamples.Rows(13)) is false
+	MlirFeeding(MlirKernelSamples.Row, 0).IsFloating(10, MlirKernelSamples.Rows(10))
 	MlirFeeding(MlirFiltering.Filtering.function, 0).IsFloating(5, MlirSteps.Filtered.instructions(5)) is false
 	isStore = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
 	isStore and IsLoaded(position, entry.texts(0))

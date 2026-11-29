@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Row = MlirWholeGuard(MlirWhole.Row.function, 6)
+constant Row = MlirWholeGuard(MlirKernelSamples.Row, 6)
 Guarded Texts
 	Text.Combine(Row.Guarded).IndexOf("%t6wh0f = llvm.load %v_middle") > 0
 	Row.Guarded.Last.StartsWith("    %t6whok = arith.andi")

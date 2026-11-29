@@ -1,5 +1,6 @@
 has function MlirFunction
 has position Number
+constant Operators = MlirKernelSamples.Operators
 constant Read = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)))
 constant Squared = InstructionEntry.Binary(InstructionType.Multiply, (1, 1, 2))
 constant Shifted = (InstructionEntry.LoadNumber(3, 2), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Return(4))
@@ -21,7 +22,7 @@ IsSingle(register Number) Boolean
 		return MlirInstruction(function, writer).IsFlatRead(entry)
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsHeld(entry.texts(0), writer)
-	entry.kind is in MlirSingle.Operators and MlirRounded(function, writer).IsRounded(entry)
+	entry.kind is in Operators and MlirRounded(function, writer).IsRounded(entry)
 IsHeld(name Text, before Number) Boolean
 	Kept.IsHeld("first", 4)
 	Kept.IsHeld("first", 3) is false
@@ -37,7 +38,7 @@ IsRounded(entry InstructionEntry) Boolean
 	Sample.IsRounded(Squared)
 	MlirRounded(Sample.function, 4).IsRounded(Shifted(1)) is false
 	Sample.IsRounded(Read(1)) is false
-	entry.kind is not in MlirSingle.Operators then false else IsSingle(entry.payload(1)) and IsSingle(entry.payload(2))
+	entry.kind is not in Operators then false else IsSingle(entry.payload(1)) and IsSingle(entry.payload(2))
 Store(entry InstructionEntry) Texts
 	Sample.Store(Squared) is Narrowed + "    llvm.store %t2cw, %r2 : f64, !llvm.ptr"
 	MlirRounded(Sample.function, 4).Store(Shifted(1)) is List(Text) + "    llvm.store %t4c, %r4 : f64, !llvm.ptr"

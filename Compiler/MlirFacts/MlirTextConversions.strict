@@ -7,7 +7,7 @@ IsSum Boolean
 	entry.kind is InstructionType.Add and MlirKinds(function).IsText(position + 1, entry.payload(3))
 Printable(kind Text) Text
 	MlirTextConversions(MlirTexts.Joined, 0).Printable("Number") is "Number"
-	MlirTextConversions(MlirLanes.Sample.function, 0).Printable("Rgb") is "Lanes3"
+	MlirTextConversions(MlirKernelSamples.Lanes, 0).Printable("Rgb") is "Lanes3"
 	MlirTextConversions(MlirTexts.Joined, 0).Helper("Pair") is "strict_two_text"
 	MlirTextConversions(MlirTexts.Joined, 0).Helper("Flat") is "strict_flat_text"
 	MlirTextConversions(MlirTexts.Joined, 0).Helper("Lanes3") is "strict_lanes3_text"

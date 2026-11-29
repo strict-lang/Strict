@@ -7,10 +7,10 @@ constant FitsArguments = (InstructionEntry.Named(InstructionType.StoreRegisterTo
 constant FitsCall = (InstructionEntry.Invoke(4, ("Strict/Grid", "Fits", "Strict/Boolean", "x"), List(Number) + 3, 2), InstructionEntry.Return(4))
 constant Sizing = MethodEntry("Sized", List(MemberEntry) + MemberEntry("grid", "Strict/Grid", List(InstructionEntry), false), "Strict/Number", CellsLoaded + FitsArguments + FitsCall)
 constant Grid = TypeEntry("Strict/Grid", (MemberEntry("width", "Strict/Number", List(InstructionEntry), false), MemberEntry("cells", "Strict/List(Rgb)", List(InstructionEntry), false)), (Fitting, Sizing))
-constant Types = (MlirLayout.Byting, MlirLanes.Rgb, Grid)
+constant Types = (MlirLayout.Byting, MlirKernelSamples.Rgb, Grid)
 constant Fits = MlirWholeInstance(MlirFunction(Types, Grid, Fitting))
 constant Sized = MlirWholeInstance(MlirFunction(Types, Grid, Sizing))
-constant Coupled = MlirWholeInstance(MlirFunction(Types + MlirCouples.Sizing, Grid, Sizing))
+constant Coupled = MlirWholeInstance(MlirFunction(Types + MlirKernelSamples.Sizing, Grid, Sizing))
 IsInstance(typeName Text) Boolean
 	Sized.IsInstance("Grid")
 	Sized.IsInstance("Number") is false
@@ -97,26 +97,26 @@ Field(entry InstructionEntry, at Number) Text
 	isParameter then "%v_" + loaded.texts(0) + "_" + entry.texts(0) else ""
 ParameterKind(parameter MemberEntry) Text
 	Sized.ParameterKind(Sizing.parameters.First) is "o"
-	MlirWholeInstance(MlirWhole.Row.function).ParameterKind(MlirWhole.Parameters.First) is "p"
+	MlirWholeInstance(MlirKernelSamples.Row).ParameterKind(MlirKernelSamples.Parameters.First) is "p"
 	if parameter.typeName is "Strict/Text"
 		return "t"
 	if IsInstance(parameter.typeName)
 		return "o"
-	if MlirParameters(function).IsBytes(parameter.Name)
+	if MlirLayout(function).IsBytes(parameter.Name)
 		return "p"
 	MlirWholeFunction(function).IsListed(parameter.Name) then "d" else "i"
 OwnKind(name Text) Text
 	Fits.OwnKind("width") is "i"
 	Sized.OwnKind("width") is "-"
 	isOwn = UsesSelf and name is in MlirTraits(function.types).StoredNames(function.type)
-	isOwn then MemberKind(function.type.Name, name) else (MlirWholeText(function).IsText(name) then "t" else "-")
+	isOwn then MemberKind(function.type.Name, name) else (MlirWholeKinds(function).IsText(name) then "t" else "-")
 IsReadable(entry InstructionEntry) Boolean
 	Sized.IsReadable(Sizing.instructions(1))
 	Coupled.IsReadable(MlirWholeNative.Widths)
-	MlirWholeInstance(MlirLanes.Sample.function).IsReadable(MlirLanes.Greens)
+	MlirWholeInstance(MlirKernelSamples.Lanes).IsReadable(MlirKernelSamples.Greens)
 	isPacked = MlirShapes(function).IsPacked(entry.texts(1)) or MlirShapes(function).IsCoupled(entry.texts(1))
 	isMember = (IsInstance(entry.texts(1)) or isPacked) and MemberKind(entry.texts(1), entry.texts(0)) is not ""
-	isMember or MlirWholeText(function).Kind(entry) is not ""
+	isMember or MlirWholeKinds(function).Kind(entry) is not ""
 IsMemberList(name Text) Boolean
 	Sized.IsMemberList("list0")
 	Sized.IsMemberList("grid") is false

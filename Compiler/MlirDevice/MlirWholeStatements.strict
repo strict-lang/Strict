@@ -4,7 +4,7 @@ has registers Text
 has variables Text
 has naturals Text
 has isFlat Boolean = false
-constant Row = MlirWholeStatements(MlirWhole.Row.function, 0, MlirWholeTypes.Row.Part(0), MlirWholeTypes.Row.Part(1), MlirWholeTypes.Row.Part(2))
+constant Row = MlirWholeStatements(MlirKernelSamples.Row, 0, MlirWholeTypes.Row.Part(0), MlirWholeTypes.Row.Part(1), MlirWholeTypes.Row.Part(2))
 constant Halving = MlirWholeStatements(MlirWholeTypes.Halving.function, 0, MlirWholeTypes.Halving.Part(0), MlirWholeTypes.Halving.Part(1), MlirWholeTypes.Halving.Part(2))
 constant Mixed = MlirWholeStatements(MlirWholeTypes.Reused.function, 3, MlirWholeTypes.Reused.Part(0), MlirWholeTypes.Reused.Part(1), MlirWholeTypes.Reused.Part(2))
 constant RemainingTypes = MlirWholeTypes(MlirWholeFunction.Remaining.function)
@@ -32,8 +32,8 @@ Emitted Texts
 		return MlirWholeText(function).Access(At(position), entry)
 	entry.kind is InstructionType.Return then EmitReturn(entry) else MlirWholeCounted(At(position)).Emit(entry)
 Move(entry InstructionEntry) Texts
-	Row.At(0).Move(MlirWhole.Rows(0)).Last is "    llvm.store %t0k, %v_sum : i64, !llvm.ptr"
-	Row.At(8).Move(MlirWhole.Rows(8)).Last is "    llvm.store %t8, %r6 : i64, !llvm.ptr"
+	Row.At(0).Move(MlirKernelSamples.Rows(0)).Last is "    llvm.store %t0k, %v_sum : i64, !llvm.ptr"
+	Row.At(8).Move(MlirKernelSamples.Rows(8)).Last is "    llvm.store %t8, %r6 : i64, !llvm.ptr"
 	values = MlirWholeValues(position)
 	name = entry.texts.Length is 0 then "" else entry.texts.Last
 	if entry.kind is InstructionType.LoadConstantToRegister
@@ -112,7 +112,7 @@ Arguments(entry InstructionEntry, kinds Texts) Texts
 Read(entry InstructionEntry) Texts
 	Row.At(15).Emitted(2) is "    %t15s = llvm.getelementptr %t15p[%t15i] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 	Row.At(15).Emitted(5) is "    llvm.store %t15c, %r13 : i64, !llvm.ptr"
-	Row.At(15).Read(MlirWhole.Rows(15))(2).EndsWith("[%t15i]" + Bytes)
+	Row.At(15).Read(MlirKernelSamples.Rows(15))(2).EndsWith("[%t15i]" + Bytes)
 	Lanes.Read(Reading)(4) is "    %t0c = arith.extui %t0b : i32 to i64"
 	kind = Variable(entry.texts(0))
 	pointer = MlirWholeValues(position).Load(Temp("p"), "%v_" + entry.texts(0), kind, kind)
@@ -173,7 +173,7 @@ At(at Number) MlirWholeStatements
 	Row.At(5).position is 5
 	MlirWholeStatements(function, at, registers, variables, naturals, isFlat)
 Operation(suffix Text, operation Text, left Text, right Text) Text
-	constant Floating = MlirWholeStatements(MlirWhole.Row.function, 6, "fff", "", "fffffff")
+	constant Floating = MlirWholeStatements(MlirKernelSamples.Row, 6, "fff", "", "fffffff")
 	Floating.Compare(Less)(2) is "    %t6c = arith.cmpf olt, %t6a, %t6b : f64"
 	Floating.Compare(Less)(5) is "    llvm.store %t6d, %r2i : i64, !llvm.ptr"
 	Row.At(6).Compare(Less)(0) is "    %t6a = llvm.load %r0 : !llvm.ptr -> i64"

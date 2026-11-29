@@ -5,9 +5,8 @@ constant Summing = MlirSingle(MlirFunction(Layered.types, Layered.type, Layered.
 constant Unpacked = MlirSingle(MlirFastLoop.Summing.function, 1)
 constant Singled = MlirPlacing.Singles
 constant Collecting = MlirSingle(MlirFunction(Singled.types, Singled.type, Singled.method, List(Number), 2, "for 32"), 2)
-constant Operators = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide)
 constant Accesses = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall, InstructionType.CheckError, InstructionType.InvokeWriteToList)
-constant Allowed = Accesses + Operators
+constant Allowed = Accesses + MlirKernelSamples.Operators
 constant Summed = " fastmath<reassoc,contract> : f64"
 constant FastLength = ("  ^loop2fast:", "    %t2b = arith.constant 0.0 : f64", "    %t2v = llvm.load %r0 : !llvm.ptr -> f64", "    %t2n = func.call @strict_list_length(%t2v) : (f64) -> f64", "    %t2s = arith.constant 1.0 : f64")
 constant InputLength = ("    %t2ok0 = arith.constant true", "    %t2l_input = llvm.load %v_input : !llvm.ptr -> f64", "    %t2n_input = func.call @strict_list_length(%t2l_input) : (f64) -> f64")
@@ -98,7 +97,7 @@ Statement(at Number) Texts
 		return Literal(entry, at)
 	if entry.kind is InstructionType.LoadVariableToRegister and Variable(entry.texts(0), at) is result
 		return Narrow(result, "llvm.load %v_" + entry.texts(0) + " : !llvm.ptr -> f64")
-	entry.kind is in Operators then Calculate(entry, at) else Store(entry, at)
+	entry.kind is in MlirKernelSamples.Operators then Calculate(entry, at) else Store(entry, at)
 Store(entry InstructionEntry, at Number) Texts
 	Summing.Store(Layered.method.instructions(8), 8).Length is 0
 	if entry.kind is not InstructionType.InvokeWriteToList

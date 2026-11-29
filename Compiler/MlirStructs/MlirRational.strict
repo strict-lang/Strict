@@ -3,7 +3,7 @@ constant Single = MlirRational(MlirExact(MlirDeviceStatements.Singled, 2))
 constant Double = MlirRational(MlirExact(MlirSteps.Twicing, 2))
 constant Adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1))
-constant Kinds = MlirSingle.Operators + InstructionType.Modulo
+constant Kinds = MlirKernelSamples.Operators + InstructionType.Modulo
 constant Wrapped = MlirRational(MlirExact(MlirPassed.Wrapped, 5))
 constant FloorLoads = ("    %x2f_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2f_q = llvm.load %r1_q : !llvm.ptr -> i64")
 constant FloorDivided = ("    %x2fv = arith.cmpi ne, %x2f_q, %inexact : i64", "    %x2fs = arith.select %x2fv, %x2f_q, %one : i64", "    %x2ft = arith.divsi %x2f_e, %x2fs : i64")
