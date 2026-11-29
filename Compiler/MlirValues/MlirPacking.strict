@@ -14,7 +14,7 @@ constant Moves = (InstructionEntry.Named(InstructionType.LoadVariableToRegister,
 constant Packed = MlirPacking(MlirFunction((MlirPairs.Pairing, Adder), MlirPairs.Pairing, MethodEntry("Moved", ListParameter, "Strict/Math/Pairing", Moves)), 0)
 constant Fetching = InstructionEntry(InstructionType.IndexCall, "numbers", (7, 1, -1))
 constant Halved = MlirPacking(MlirFunction((MlirFlats.Halving, MlirFlats.Summing), MlirFlats.Halving, MlirFlats.Halving.methods.Last), 0)
-constant Plain = MlirPacking(MlirLists.Listed, 2)
+constant Plain = MlirPacking(MlirLoopSamples.Listed, 2)
 constant Repacking = ("    %t0c = llvm.load %r0 : !llvm.ptr -> f64", "    %t0cl = func.call @strict_two_list(%t0c) : (f64) -> f64", "    llvm.store %t0cl, %r0 : f64, !llvm.ptr")
 constant Twice = InstructionEntry.Invoke(1, SummedCall, (3, 0), -1)
 constant Instanced = InstructionEntry.Invoke(1, SummedCall, 0, 3)

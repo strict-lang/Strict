@@ -108,7 +108,7 @@ IsFixed(name Text) Boolean
 	true
 FixedLists Texts
 	MlirLayout(MlirParameters.Reading.function).FixedLists is ("numbers")
-	MlirLayout(MlirLists.Listed).FixedLists.Length is 0
+	MlirLayout(MlirLoopSamples.Listed).FixedLists.Length is 0
 	MlirLayout(MlirParameters.Membered.function).FixedLists is ("numbers")
 	for function.method.parameters + Indexed
 		if value.typeName.StartsWith("Strict/List(") and IsFixed(value.Name)

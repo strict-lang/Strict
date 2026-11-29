@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Steps = MlirLists.Listed.method.instructions
+constant Steps = MlirLoopSamples.ListedSteps
 constant WordSteps = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "words"), InstructionEntry.LoadNumber(1, 3), InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
 constant Worded = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirKernelSamples.Words, "None", WordSteps))
 constant NumbersSubtracted = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 2)))
@@ -53,29 +53,29 @@ IsNumbers(register Number) Boolean
 	MlirLayout(function).Represent(MlirKinds(function).KindOf(position, register)) is "List(Number)"
 Adder Text
 	MlirListOperators(MlirAppended.Filling.function, 4).Adder is "strict_list_add_seeded"
-	MlirListOperators(MlirLists.Listed, 4).Adder is "strict_list_add"
+	MlirListOperators(MlirLoopSamples.Listed, 4).Adder is "strict_list_add"
 	appended = MlirAppended(function, position)
 	if appended.IsOwned is false
 		return "strict_list_add"
 	appended.Seed is "" then "strict_list_add_owned" else "strict_list_add_seeded"
 Operands(entry InstructionEntry) Texts
 	MlirListOperators(MlirAppended.Filling.function, 4).Operands(MlirAppended.Added(0)).Length is 3
-	MlirListOperators(MlirLists.Listed, 4).Operands(Steps(4)).Length is 2
-	names = MlirLists(function, position)
+	MlirListOperators(MlirLoopSamples.Listed, 4).Operands(Steps(4)).Length is 2
+	names = MlirTemps(position)
 	plain = (names.Temp("a"), names.Temp("b"))
 	Helper(entry) is "strict_list_add_seeded" then plain + names.Temp("s") else plain
 Seeding(entry InstructionEntry) Texts
 	MlirListOperators(MlirAppended.Filling.function, 4).Seeding(MlirAppended.Added(0)).First.IndexOf("%v_numbers") > 0
-	MlirListOperators(MlirLists.Listed, 4).Seeding(Steps(4)).Length is 0
+	MlirListOperators(MlirLoopSamples.Listed, 4).Seeding(Steps(4)).Length is 0
 	if Helper(entry) is not "strict_list_add_seeded"
 		return List(Text)
-	seed = MlirLists(function, position).Temp("s")
+	seed = MlirTemps(position).Temp("s")
 	List(Text) + function.Load(seed, "%v_" + MlirAppended(function, position).Seed)
 Operate(entry InstructionEntry) Texts
-	MlirListOperators(MlirLists.Listed, 4).Operate(Steps(4)).Length is 4
-	Text.Combine(MlirListOperators(MlirLists.Listed, 5).Operate(Steps(5)), "").IndexOf("strict_list_concat") > 0
+	MlirListOperators(MlirLoopSamples.Listed, 4).Operate(Steps(4)).Length is 4
+	Text.Combine(MlirListOperators(MlirLoopSamples.Listed, 5).Operate(Steps(5)), "").IndexOf("strict_list_concat") > 0
 	MlirListOperators(MlirAppended.Filling.function, 4).Operate(MlirAppended.Added(0))(3).IndexOf("_seeded(") > 0
-	names = MlirLists(function, position)
+	names = MlirTemps(position)
 	result = names.Temp("c")
 	kinds = MlirKinds(function)
 	element = MlirLayout(function).Represent(kinds.ElementKind(kinds.KindOf(position, entry.payload(1))))
@@ -85,13 +85,13 @@ Operate(entry InstructionEntry) Texts
 	(List(Text) + left + right) + Seeding(entry) + call + function.Store(result, "%r" + entry.payload(3))
 RightOperand(entry InstructionEntry, isList Boolean) Texts
 	Text.Combine(MlirListOperators(Worded, 2).RightOperand(WordSteps(2), false)).IndexOf("strict_number_text") > 0
-	MlirListOperators(MlirLists.Listed, 4).RightOperand(Steps(4), false).Length is 1
+	MlirListOperators(MlirLoopSamples.Listed, 4).RightOperand(Steps(4), false).Length is 1
 	kinds = MlirKinds(function)
 	right = kinds.KindOf(position, entry.payload(2))
 	isNumbers = (isList then kinds.ElementKind(right) else right) is "Number"
 	needsTexts = isNumbers and kinds.ElementKind(kinds.KindOf(position, entry.payload(1))) is "Text"
 	helper = isList then "strict_list_texts" else "strict_number_text"
-	names = MlirLists(function, position)
+	names = MlirTemps(position)
 	raw = function.Load(names.Temp(needsTexts then "br" else "b"), "%r" + entry.payload(2))
 	converted = MlirMemory(function, position).Call(names.Temp("b"), helper, List(Text) + names.Temp("br"))
 	needsTexts then (raw, converted) else List(Text) + raw

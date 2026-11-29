@@ -70,7 +70,7 @@ MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Nu
 	MlirInstances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 4
 	arguments = PayloadDecoder(entry).Arguments
 	isKind = MlirTraits(function.types).IsSlot(owner, member)
-	chosen = isKind then -1 else MlirOwned(function, position).Argument(entry, member, slot)
+	chosen = isKind then -1 else MlirOwnership(function).Argument(entry, member, slot)
 	offset = MlirEmbedded(function).Offset(owner, member.Name)
 	target = MlirMemory(function, position).Slot(Temp("op"), offset, "s" + slot)
 	if chosen >= 0

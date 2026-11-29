@@ -48,8 +48,8 @@ IsCollecting Boolean
 			return entry.payload(0) is 6 and function.method.IsWritingResult(position)
 	false
 IsOperation Boolean
-	MlirInstruction(MlirLists.Listed, 4).IsOperation
-	MlirInstruction(MlirLists.Listed, 1).IsOperation is false
+	MlirInstruction(MlirLoopSamples.Listed, 4).IsOperation
+	MlirInstruction(MlirLoopSamples.Listed, 1).IsOperation is false
 	MlirInstruction(MlirListOperators.Mixed, 5).IsOperation
 	MlirInstruction(MlirListOperators.Moduled, 2).IsOperation
 	entry = function.method.instructions(position)

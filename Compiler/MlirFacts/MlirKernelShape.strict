@@ -57,7 +57,7 @@ IsCalculated(at Number) Boolean
 	isText is false and isList is false and isCompared is false
 IsIndexedByLoop(at Number) Boolean
 	MlirKernelShape(MlirKernel.Doubling.function, MlirKernel.Doubling.position).IsIndexedByLoop(4)
-	MlirKernelShape(MlirLists.Listed, 0).IsIndexedByLoop(2) is false
+	MlirKernelShape(MlirLoopSamples.Listed, 0).IsIndexedByLoop(2) is false
 	MlirKernelShape(MlirKernel.Squaring.function, MlirKernel.Squaring.position).IsIndexedByLoop(7)
 	MlirKernelShape(MlirKernel.FlatReading.function, MlirKernel.FlatReading.position).IsIndexedByLoop(4)
 	entry = function.method.instructions(at)

@@ -1,5 +1,6 @@
 has function MlirFunction
 has position Number
+constant Putting = ("    %t#r$ = llvm.getelementptr %t#rp[$] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t#ra$ = llvm.load %r& : !llvm.ptr -> f64", "    func.call @strict_rc_put(%t#r$, %t#ra$) : (!llvm.ptr, f64) -> ()")
 constant Empty = MlirOwnership.Empty
 constant Reloaded = MlirOwnership.Reloaded
 constant Moving = MlirOwnership.Moving
@@ -24,11 +25,6 @@ constant RewrittenRun = MethodEntry("Run", List(MemberEntry), "None", RewrittenL
 constant Rewriting = MlirOwned(MlirFunction(List(TypeEntry), MlirFunction.Shape, RewrittenRun), 3)
 constant Owner = MlirOwned(Moving, 2)
 constant Fresh = List(Text) + "fresh"
-constant UnsharedReuse = ("    %t#re = func.call @strict_rc_unshared(%t#old) : (f64) -> i1", "    cf.cond_br %t#re, ^t#reuse, ^t#fresh", "  ^t#reuse:", "    %t#rp = func.call @strict_ptr(%t#old) : (f64) -> !llvm.ptr", "    cf.br ^t#join")
-constant FreshJoined = ("  ^t#fresh:", "    cf.br ^t#join", "  ^t#join:", "    %t#same = arith.cmpf oeq, %t#o, %t# : f64", "    cf.cond_br %t#same, ^t#kept, ^t#dead")
-constant DeadReleased = ("  ^t#dead:", "    func.call @strict_rc_dead(%t#o, %t#) : (f64, f64) -> ()", "    cf.br ^t#kept", "  ^t#kept:")
-constant Reusing = UnsharedReuse + FreshJoined + DeadReleased
-constant Putting = ("    %t#r$ = llvm.getelementptr %t#rp[$] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t#ra$ = llvm.load %r& : !llvm.ptr -> f64", "    func.call @strict_rc_put(%t#r$, %t#ra$) : (!llvm.ptr, f64) -> ()")
 constant Rebuilt = MlirOwned(MlirOwnership.RebuiltFunction, 7)
 Store(entry InstructionEntry) Texts
 	Owner.Store(MlirOwnership.Built(2)).Index("    func.call @strict_rc_dead(%t2o, %t2) : (f64, f64) -> ()") is 6
@@ -41,7 +37,7 @@ Store(entry InstructionEntry) Texts
 	seed = MlirDying(function, position).Seed(entry.texts(0))
 	if MlirDying(function, position).IsReleased(entry.texts(0), seed) is false
 		return copied
-	dying = Place(MlirDying(function, position).EmitGuard(Reusing.Slice(8, 6), seed), 0, 0)
+	dying = MlirInPlace(position).Place(MlirDying(function, position).EmitGuard(MlirInPlace.Released, seed), 0, 0)
 	(List(Text) + function.Load("%t" + position + "o", slot)) + copied + dying
 Reconstruct(entry InstructionEntry, owner TypeEntry, fresh Texts) Texts
 	Text.Combine(Rebuilt.Reconstruct(Rebuilding(7), MlirInstances.Outer, Fresh)).IndexOf("@strict_rc_unshared(") > 0
@@ -52,9 +48,9 @@ Reconstruct(entry InstructionEntry, owner TypeEntry, fresh Texts) Texts
 	if name is ""
 		return fresh
 	old = "%t" + position + "old"
-	opened = (function.Load(old, "%v_" + name), Check(name)) + Place(Reusing.Slice(1, 3), 0, 0)
+	opened = (function.Load(old, "%v_" + name), Check(name)) + MlirInPlace(position).Opened
 	reused = Rewritten(entry, owner, name) + function.Store(old, "%r" + entry.payload(0))
-	opened + reused + Place(Reusing.Slice(4, 2), 0, 0) + fresh + Place(Reusing.Slice(6, 2), 0, 0)
+	opened + reused + MlirInPlace(position).Refreshed + fresh + MlirInPlace(position).Joined
 Target(entry InstructionEntry, owner TypeEntry) Text
 	Rebuilt.Target(Rebuilding(7), MlirInstances.Outer) is "moved"
 	Rebuilt.Target(Rebuilding(7), TypeEntry(MlirInstances.Outer, Name = "Outer")) is "moved"
@@ -68,57 +64,47 @@ Target(entry InstructionEntry, owner TypeEntry) Text
 	isBuilt = (exact or local) and MlirConstants(function, position).IsConstant is false
 	(isStored and isBuilt then MlirOwnership(function).IsOwned(next.texts(0)) else false) then next.texts(0) else ""
 Rewritten(entry InstructionEntry, owner TypeEntry, name Text) Texts
+	Text.Combine(Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.First, 4)).Length is 323
 	Rebuilt.IsKept(4, "size", "moved") is false and Rebuilt.IsKept(4, "shape", "kept") is false
 	MlirOwnership(Owner.function).IsOwned("moved") and MlirOwnership(Holding.function).IsOwned("held") is false
 	Rebuilt.Rewritten(Rebuilding(7), MlirInstances.Outer, "moved").Last is "    llvm.store %t7ra1, %t7r1 : f64, !llvm.ptr"
 	arguments = PayloadDecoder(entry).Arguments
 	mutable lines = List(Text)
 	for MlirTraits(function.types).Order(owner)
-		chosen = Argument(entry, value, index)
+		chosen = MlirOwnership(function).Argument(entry, value, index)
 		register = chosen >= 0 then arguments(chosen) else Number.NotFound
 		if chosen < 0 or IsKept(register, value.Name, name) is false
 			lines = lines + (chosen < 0 then Default(owner, value) else Put(owner, value, register))
 	lines
-Argument(entry InstructionEntry, member MemberEntry, slot Number) Number
-	Rebuilt.IsKept(9, "shape", "moved") is false
-	Rebuilt.Argument(Rebuilding(7), MlirInstances.Outer.members.Last, 0) is 1
-	Rebuilt.Argument(MlirStructs.ProbeMade, MlirStructs.Probe.members.Last, 1) is -1
-	names = Invocation(entry, List(VmValue), VmValue.None).ParameterNames
-	chosen = names.Index(member.Name) < 0 then slot else names.Index(member.Name)
-	chosen < PayloadDecoder(entry).ArgumentCount then chosen else Number.NotFound
 Default(owner TypeEntry, member MemberEntry) Texts
+	Text.Combine(Rebuilt.Put(MlirFunction.Shape, MlirFunction.Shape.members.First, 5)).Length is 165
 	Text.Combine(Rebuilt.Reconstruct(Rebuilding(7), MlirInstances.Outer, Fresh)).Length is 516
 	Rebuilt.Default(MlirInstances.Outer, MlirInstances.Outer.members.Last).Last.EndsWith("%t7rd1c, %t7r1 : f64, !llvm.ptr")
 	Owner.Default(MlirInstances.Outer, MlirInstances.Outer.members.Last)(1).IndexOf("@strict_rc_put(%t2r1, %zero)") > 0
 	offset = MlirEmbedded(function).Offset(owner, member.Name)
 	target = "%t" + position + "r" + offset
-	placed = Place(List(Text) + Putting(0), offset, 0)
+	placed = MlirInPlace(position).Place(List(Text) + Putting(0), offset, 0)
 	defaulted = MlirInstances(function, position).Default(owner, member, target, "rd" + offset)
 	if MlirEmbedded(function).IsNumbers(owner.Name)
 		return placed + defaulted
 	released = "    func.call @strict_rc_put(" + target + ", %zero) : (!llvm.ptr, f64) -> ()"
 	(placed + released) + defaulted + MlirTyped.Pointer.Write(target)
 Put(owner TypeEntry, member MemberEntry, register Number) Texts
+	Text.Combine(Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.First, 4)).IndexOf("(%t7r0, %t7ra0p,") > 0
 	Rebuilt.Rewritten(Rebuilding(7), MlirInstances.Outer, "moved")(1) is "    %t7ra1 = llvm.load %r5 : !llvm.ptr -> f64"
 	Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.Last, 5).Last.StartsWith("    llvm.store %t7ra1, %t7r1")
 	Rebuilt.Put(MlirFunction.Shape, MlirFunction.Shape.members.First, 5).Last.StartsWith("    llvm.store %t7ra0, %t7r0")
 	offset = MlirEmbedded(function).Offset(owner, member.Name)
+	reuse = MlirInPlace(position)
 	if MlirEmbedded(function).IsNumbers(owner.Name) is false
-		return Place(Putting, offset, register)
+		return reuse.Place(Putting, offset, register)
 	if MlirEmbedded(function).IsInline(owner, member) is false
-		return Place(Putting.Slice(0, 2) + "    llvm.store %t#ra$, %t#r$ : f64, !llvm.ptr", offset, register)
+		return reuse.Place(Putting.Slice(0, 2) + "    llvm.store %t#ra$, %t#r$ : f64, !llvm.ptr", offset, register)
 	source = "%t" + position + "ra" + offset
 	target = "%t" + position + "r" + offset
-	Place(Putting.Slice(0, 2), offset, register) + MlirEmbedded(function).Copy(source, target, member.typeName)
-Place(lines Texts, slot Number, register Number) Texts
-	Rebuilt.Place(Putting, 1, 5)(1) is "    %t7ra1 = llvm.load %r5 : !llvm.ptr -> f64"
-	Text.Combine(Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.First, 4)).Length is 323
-	Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.First, 4).Last.StartsWith("    %t7ra0m = llvm.call")
-	Text.Combine(Rebuilt.Put(MlirFunction.Shape, MlirFunction.Shape.members.First, 5)).Length is 165
-	Text.Combine(Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.First, 4)).IndexOf("(%t7r0, %t7ra0p,") > 0
-	for lines
-		value.Replace("#", position to Text).Replace("$", slot to Text).Replace("&", register to Text)
+	reuse.Place(Putting.Slice(0, 2), offset, register) + MlirEmbedded(function).Copy(source, target, member.typeName)
 IsKept(register Number, member Text, name Text) Boolean
+	Rebuilt.IsKept(9, "shape", "moved") is false
 	Rebuilt.Reconstruct(Rebuilding(7), MlirInstances.Outer, Fresh)(0).StartsWith("    %t7old = llvm.load %v_moved")
 	Rebuilt.IsKept(4, "shape", "moved")
 	Rebuilt.IsKept(5, "size", "moved") is false
@@ -131,7 +117,8 @@ IsKept(register Number, member Text, name Text) Boolean
 	loaded = source >= 0 then function.method.instructions(source) else field
 	loaded.kind is InstructionType.LoadVariableToRegister and loaded.texts(0) is name
 Check(name Text) Text
+	Rebuilt.Put(MlirInstances.Outer, MlirInstances.Outer.members.First, 4).Last.StartsWith("    %t7ra0m = llvm.call")
 	MlirOwned(MlirAlone.Moving.function, 3).Check("moved") is "    %t3re = arith.cmpf une, %t3old, %zero : f64"
 	Rebuilt.Check("moved") is "    %t7re = func.call @strict_rc_unshared(%t7old) : (f64) -> i1"
-	line = MlirAlone(function).IsAlone(name) then "    %t#re = arith.cmpf une, %t#old, %zero : f64" else Reusing(0)
-	line.Replace("#", position to Text)
+	constant alone = "    %t#re = arith.cmpf une, %t#old, %zero : f64"
+	(MlirAlone(function).IsAlone(name) then alone else MlirInPlace.Reusing(0)).Replace("#", position to Text)

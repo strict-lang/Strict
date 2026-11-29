@@ -115,3 +115,9 @@ Load(at Number, register Number) Text
 	writer = MlirKinds(function).Writer(at, register)
 	loaded = writer >= 0 then function.method.instructions(writer) else function.method.instructions(at)
 	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
+Argument(entry InstructionEntry, member MemberEntry, slot Number) Number
+	MlirOwnership(MlirOwned.Rebuilt.function).Argument(MlirOwned.Rebuilding(7), MlirInstances.Outer.members.Last, 0) is 1
+	MlirOwnership(MlirOwned.Rebuilt.function).Argument(MlirStructs.ProbeMade, MlirStructs.Probe.members.Last, 1) is -1
+	names = Invocation(entry, List(VmValue), VmValue.None).ParameterNames
+	chosen = names.Index(member.Name) < 0 then slot else names.Index(member.Name)
+	chosen < PayloadDecoder(entry).ArgumentCount then chosen else Number.NotFound
