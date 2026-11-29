@@ -128,6 +128,48 @@ Measured 2026-11-26 on `strict test RealTimeStrategy native` (DeltaEngine copy) 
 - Soundness question to settle first: what does emitting a function read from its callers? Candidates are parameter kinds inferred from call sites (`MlirKinds`), `safeCalls` and the whole-number guards, inlining decisions and `recursive`. Each of those must be part of the new caller key, or a reused body is wrong. `STRICT_EMISSION_CHECK=1` compares every reused body with a fresh emission and logs `EmissionCacheMismatch`, the test for any narrower key.
 - Gain: a test edit would re-emit the edited method, its callers and the test runner only, instead of everything the edited tests call.
 
+### 9. Lower changed parts in process through the MLIR and LLVM C APIs (planned 2026-11-29, owner approved the plan, not built)
+
+Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the build, of which about 0.40 s is the startup of external tools for one changed 2 KB part. mlir-opt takes 77 ms, mlir-translate 54 ms and clang 57 ms. The link takes 150 ms: the clang driver starts lld-link. The part cache already lowers only changed parts, so the work itself is a few milliseconds. The program then starts in about 15 ms.
+
+- **Replaces:** for host parts, mlir-opt (the pass list in `MlirSplit.Passes`), mlir-translate (`--mlir-to-llvmir`) and clang compiling the part to an `-O3` object. The C APIs cover every step:
+  - parsing: `mlirModuleCreateParse`
+  - the six passes: `mlirCreateTransformsSymbolDCEPass`, `mlirCreateConversionSCFToControlFlowPass`, `...ArithToLLVMConversionPass`, `...ConvertFuncToLLVMPass`, `...ConvertControlFlowToLLVMPass` and `...ReconcileUnrealizedCastsPass` on an `MlirPassManager`
+  - translation: `mlirTranslateModuleToLLVMIR` to an `LLVMModuleRef`
+  - optimizing: `LLVMRunPasses(module, "default<O3>", machine, options)`
+  - writing the object: `LLVMTargetMachineEmitToFile`, with the same `-march` CPU as `Toolchain.Bitcode`
+
+  lld has no C API. Linking stays external at first; calling `lld-link` directly instead of through the clang driver is a separate small step. The driver's MSVC and SDK library paths have to be resolved once and cached for that. GPU parts (NVPTX through mlir-translate and ptxas) stay as they are.
+- **Libraries:**
+  - Windows: msys64 ucrt64 ships the MLIR C API (`include/mlir-c`, `libMLIR-C.dll`), 57 `libMLIRCAPI*.a` and 438 MB of static MLIR archives. Its LLVM is `libLLVM-23.dll`, 153 MB, version 23.1.3, the same version as `C:/Program Files/LLVM` clang.
+  - Dynamic linking: load the DLLs at runtime through a C shim, so strict.exe keeps working where they are missing.
+  - Static linking: would make strict.exe self-contained, but adds an estimated 60-100 MB and minutes to every self-build link. So dynamic first.
+  - Linux and macOS use the same C API from the LLVM release in `Tools/LLVM-22.1.0-Linux-X64` (version pinned with the tools).
+  - Licensing: LLVM and MLIR are Apache 2.0 with the LLVM exception. Linking them is allowed. Shipping strict.exe with the DLLs (or linked statically) needs the Apache license text and LLVM's NOTICE next to it. The programs strict builds need nothing, which is what the exception is for.
+- **Shape:**
+  - One C file, `Compiler/native/Lower.c` (built like the other `native/` sources). Its narrow API is `strict_lower_part(mlirPath, objectPath, cpu) -> error text` and `strict_lower_available() -> Boolean`. The MLIR context and target machine are created once per process, so the resident server pays the setup once.
+  - Called from `MlirParts.Lower` instead of `RunTool("mlir-opt"...)`, `RunTool("mlir-translate"...)` and the later clang part compile, behind `strict_lower_available()`.
+- **Fallback:**
+  - The external tool path stays, unchanged and tested.
+  - It is used when the library is missing, when its version differs from the tools, for GPU parts, and when `STRICT_LOWER=tools` is set.
+  - A failure of the in-process path reports its error the way the tools do; it never silently retries with the tools. A crash inside MLIR would take the server down, which is the main reason to keep the switch.
+- **Expected time:**
+  - The three tool startups (about 0.19 s) become about 10-20 ms for a small part in the warm server, plus one-time context setup of an estimated 30-80 ms when a process starts. Loading a 153 MB DLL is the main unknown and the first thing to measure.
+  - A one-line edit would go from about 0.63 s to about 0.45 s inside the build. With lld-link called directly, about 0.35 s.
+  - Cold folder builds gain the same per part. About 50 parts are lowered in parallel today, each paying three process startups.
+- **Risks:**
+  - DLL load time and memory in every strict.exe process, not just the server. Only load it when a build lowers something.
+  - Output differences: the C API must produce the same object as the tools (same passes, same options, same `-O3` pipeline as clang `-x ir`). The parity check is to build `Examples/Sum`, Math's native tests and the self-build both ways and compare test results and fixpoint MLIR, plus object bytes where the build is reproducible (`-Brepro`).
+  - Thread safety: one MLIR context per worker thread for parallel parts.
+  - Version drift between the C API library and the external tools.
+  - Error messages must keep naming the failing part and pass.
+- **Steps:**
+  1. A standalone C probe, outside the build, that lowers one saved part through the C APIs. Measure the DLL load, the context setup and the per-part time, and compare its object with the tool chain's. Stop here if the load time eats the gain.
+  2. `Compiler/native/Lower.c` with the two functions, loaded at runtime, and the switch in `MlirParts.Lower` plus the clang part compile. Test-first on one part, with parity against the tool path.
+  3. Measure the one-line edit, a cold Math build and the self-build; keep only with a clear gain and identical test results and fixpoint.
+  4. Call `lld-link` directly for dev links, with the driver's library paths cached.
+  5. Linux through WSL, then macOS.
+
 ### Deferred
 
 - **A slower, smaller debug executable from a reduced emitter.** Tempting because emission dominates a cold numeric build, but the variants are not optional (table under option 5) and the cost is regenerating text per variant, so option 5 gets the same build speed with the fast executable and one code path. Only the toolchain side of the idea survives, and that is option 7.
