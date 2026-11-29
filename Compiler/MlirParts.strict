@@ -36,17 +36,26 @@ Used(texts Texts) Dictionary(Text, Number)
 	"x_1" is in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  call @x_1(%a)"))
 	"x_1" is not in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  }"))
 	mutable used = Dictionary(Text, Number)
-	for line, piece in texts, line.Split("@")
-		used(Token(piece)) = 0
+	for line, symbol in texts, Symbols(line)
+		used(symbol) = 0
 	used
-Token(piece Text) Text
-	Sample.Token("x_1 : !llvm.ptr") is "x_1"
-	Sample.Token("B() : () -> f64") is "B"
-	Sample.Token("d") is "d"
-	for Range(0, piece.Length)
-		if piece(value) is in Ends
-			return piece.Substring(0, value)
-	piece
+Symbols(line Text) Texts
+	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y")
+	Sample.Symbols("  }").Length is 0
+	mutable symbols = List(Mutable(Text))
+	mutable at = line.IndexOf("@")
+	for as long as at >= 0
+		symbols.Add(Token(line, at + 1))
+		at = line.IndexOf("@", at + 1)
+	symbols
+Token(line Text, start Number) Text
+	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1"
+	Sample.Token("call @B() : () -> f64", 6) is "B"
+	Sample.Token("d", 0) is "d"
+	for Range(start, line.Length)
+		if line(value) is in Ends
+			return line.Substring(start, value - start)
+	line.Substring(start)
 Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	PtxCache("Compiler/output/Unsplit-0").Save("", "stale") is not Error
 	Sample.Change("Compiler/output/Unsplit", "a").Length > 0

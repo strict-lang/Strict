@@ -86,16 +86,21 @@ IsShared(index Number, owned Text, folder Text) Boolean
 	PartCache(".").IsShared(0, "  func.func @Sum_Run() {\n", ".")
 	PartCache(".").IsShared(8, "  func.func @List_First() {\n", ".")
 	PartCache(".").IsShared(8, "  func.func @Sum_Run() {\n", ".") is false
-	index < MlirSplit.RuntimeParts or IsBase(owned, folder)
+	index < MlirSplit.RuntimeParts then true else IsBase(owned, folder)
 IsBase(owned Text, folder Text) Boolean
 	PartCache(".").IsBase("  func.func @List_First() {\n", ".")
 	PartCache(".").IsBase("  func.func @Sum_Run() {\n", ".") is false
 	names = FindNames(folder)
 	for owned.Split("\n")
-		name = MlirSplit.Sample.Name(value)
-		if IsDeclared(value) and IsRuntime(name) is false and MlirSplit.Sample.FindType(name) is not in names
-			return false
+		if IsDeclared(value)
+			if IsForeign(MlirSplit.Sample.Name(value), names)
+				return false
 	true
+IsForeign(name Text, names Texts) Boolean
+	PartCache(".").IsForeign("Sum_Run", ("List", "Text"))
+	PartCache(".").IsForeign("List_First", ("List", "Text")) is false
+	PartCache(".").IsForeign("strict_list_new", List(Text)) is false
+	IsRuntime(name) then false else MlirSplit.Sample.FindType(name) is not in names
 FindNames(folder Text) Texts
 	"List" is in PartCache(".").FindNames(".")
 	"Sum" is not in PartCache(".").FindNames(".")
