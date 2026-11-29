@@ -4,17 +4,19 @@ constant Small = "ggml-org/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf"
 constant Usual = "Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf"
 constant Liquid = "LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-Q8_0.gguf"
 constant Coder = "unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF/resolve/main/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf"
-constant Addresses = (Small, Usual, Liquid, Coder)
+constant Brilliance = "DavidAU/Qwen3.8-27B-Turbo-Brilliance-50X-Reasoning-Instruct-NEO-MAX-MTP-GGUF/resolve/main/Qwen3.8-27B-Turbo-Brilliance-50X-RI-NEO-MTP-Q4_K_M.gguf"
+constant Addresses = (Small, Usual, Liquid, Coder, Brilliance)
 constant Qwen = "NeuralNetworks/qwen3/"
 constant Paths = (Qwen + "model.gguf", Qwen + "Qwen3-8B-Q4_K_M.gguf", "NeuralNetworks/lfm3/LFM3-1.7B-Q8_0.gguf")
-constant Sizes = (804753632, 5027783488, 1846238496, 18556689568)
+constant Sizes = (804753632, 5027783488, 1846238496, 18556689568, 16810932480)
 Known Number
 	ModelSource("NeuralNetworks/qwen3/model.gguf").Known is 0
 	ModelSource("../Strict/NeuralNetworks/qwen3/Qwen3-8B-Q4_K_M.gguf").Known is 1
 	ModelSource("D:\\Models\\Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf").Known is 3
+	ModelSource("../Strict/NeuralNetworks/qwen3/Qwen3.8-27B-Brilliance-NEO-MTP-Q4_K_M.gguf").Known is 4
 	ModelSource("NeuralNetworks/missing.gguf").Known is Number.NotFound
 	slashed = path.Replace("\\", "/")
-	for Paths + ("/" + Path(Coder).FileName)
+	for Paths + ("/" + Path(Coder).FileName, Qwen + "Qwen3.8-27B-Brilliance-NEO-MTP-Q4_K_M.gguf")
 		if slashed.EndsWith(value)
 			return index
 	Number.NotFound
