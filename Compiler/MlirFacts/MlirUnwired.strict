@@ -6,6 +6,9 @@ Emit(function MlirFunction, position Number) Texts
 Allocate(function MlirFunction) Texts
 	MlirUnwired.Allocate(MlirFunction.Counter) is Error(Unwired + "Counter_Run_0")
 	Error(Unwired + function.Symbol)
+Fill(function MlirFunction, position Number, named Text, literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
+	MlirUnwired.Fill(MlirFunction.Counter, 0, "", VmValue.None, "%r", "0") is Error(Unwired + "Counter_Run_0 at 0 None%r0")
+	Error(Unwired + function.Symbol + " at " + position + " " + literal.kind + named + slot + suffix)
 IsRecursive Boolean
 	MlirUnwired.IsRecursive
 	true

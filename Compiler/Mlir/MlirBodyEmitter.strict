@@ -6,6 +6,9 @@ Emit(function MlirFunction, position Number) Texts
 Allocate(function MlirFunction) Texts
 	MlirBodyEmitter(true).Allocate(MlirFunction.Counter) is MlirBody(MlirFunction.Counter).Slots
 	MlirBody(function).Slots
+Fill(function MlirFunction, position Number, named Text, literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
+	MlirBodyEmitter(true).Fill(MlirLists.Listed, 0, "", VmValue.OfList(List(VmValue)), "%v_a", "").Length is 2
+	MlirLists(function, position, named).Literal(literal, slot, suffix)
 IsRecursive Boolean
 	MlirBodyEmitter(false).IsRecursive is false
 	isRecursive

@@ -124,16 +124,16 @@ Converter(writer Number) Text
 	isLoaded and MlirValidated(function, writer).Gathered > 0 then "strict_validated" else "strict_flat_from_list"
 Default(kind Text, initial Runtime/Core/VmValue, slot Text, suffix Text) Texts
 	SampleShapes.IsConsumed(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x"), -1, 0) is false
-	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0").Last is "    llvm.store %t1d0f, %s : f64, !llvm.ptr"
-	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0")(7) is "    %t1d0fl = llvm.load %s : !llvm.ptr -> f64"
-	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0")(8).IndexOf("f = func.call @strict_flat_from_list(") is 9
-	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0")(8).EndsWith("(%t1d0fl) : (f64) -> f64")
-	Sample.Default("Tripling", MlirPairs.Twice, "%s", "d0").Length is 10
+	MlirWired.Tripled.Last is "    llvm.store %t1d0f, %s : f64, !llvm.ptr"
+	MlirWired.Tripled(7) is "    %t1d0fl = llvm.load %s : !llvm.ptr -> f64"
+	MlirWired.Tripled(8).IndexOf("f = func.call @strict_flat_from_list(") is 9
+	MlirWired.Tripled(8).EndsWith("(%t1d0fl) : (f64) -> f64")
+	MlirWired.Tripled.Length is 10
 	MlirFlats(MlirPairs.Sample.function, 0).Default("Pairing", MlirPairs.Twice, "%s", "d0").Length is 4
-	Sample.Default("Summing", MlirPairs.Twice, "%s", "d0").Length is 7
+	MlirWired.Flats(Sample).Default("Summing", MlirPairs.Twice, "%s", "d0").Length is 7
 	if MlirShapes(function).FlatKind(kind) is "Pair"
 		return MlirPairs(function, position).Default(initial, slot, suffix)
-	built = MlirStatements(function, position).Literal(initial, slot, suffix)
+	built = MlirLiterals(function, position).Literal(initial, slot, suffix)
 	if MlirShapes(function).FlatKind(kind) is not "Flat"
 		return built
 	temp = "%t" + position + suffix

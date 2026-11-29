@@ -88,7 +88,7 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	initial = Natives(function.types).Initial(member)
 	if MlirShapes(function).FlatKind(member.typeName) is not ""
 		return MlirFlats(function, position).Default(member.typeName, initial, slot, suffix)
-	written = MlirStatements(function, position).Literal(initial, slot, suffix, named)
+	written = MlirLiterals(function, position, named).Literal(initial, slot, suffix)
 	if MlirEmbedded(function).IsInline(owner, member) is false
 		return written
 	loaded = function.Load(Temp(suffix + "v"), slot)
@@ -205,7 +205,7 @@ Constants Texts
 	mutable lines = List(Mutable(Text))
 	for ReferencedConstants
 		initial = Natives(function.types).Initial(value)
-		lines = lines + MlirStatements(function, MemberBase + index).Literal(initial, "%v_" + value.Name, "")
+		lines = lines + MlirLiterals(function, MemberBase + index).Literal(initial, "%v_" + value.Name, "")
 	lines
 Temp(suffix Text) Text
 	MlirInstances(Nesting, 1).Default(Outer, Outer.members(1), "%s", "")(1) is "    llvm.store %t1c, %s : f64, !llvm.ptr"

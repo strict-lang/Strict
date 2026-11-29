@@ -96,7 +96,7 @@ Default(parameter MemberEntry, index Number) Texts
 	slot = "%arg" + index + "slot"
 	initial = Natives(entry.types).Initial(parameter)
 	named = initial.kind is "Text" then MlirDefaults(entry).ParameterName(initial.text) else ""
-	stored = MlirStatements(entry, 0).Literal(initial, slot, "d" + index, named)
+	stored = MlirLiterals(entry, 0, named).Literal(initial, slot, "d" + index)
 	given = "    %arg" + index + "has = arith.cmpi sgt, %argc, %argindex" + index + " : i32"
 	operands = "%arg" + index + "has, %arg" + index + "given, %arg" + index + "default : f64"
 	allocated = "    " + slot + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"

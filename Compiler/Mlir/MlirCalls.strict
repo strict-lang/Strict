@@ -108,7 +108,7 @@ Defaults(callee MethodEntry, count Number) Texts
 	for Range(count, callee.parameters.Length)
 		initial = Natives(function.types).Initial(callee.parameters(value))
 		named = MlirDefaults(function).NameParameter(initial)
-		literal = MlirStatements(function, position).Literal(initial, scratch, "p" + value, named)
+		literal = MlirLiterals(function, position, named).Literal(initial, scratch, "p" + value)
 		lines = lines + literal + function.Load(MlirTemps(position).Temp("a" + value), scratch)
 	lines
 Loads(entry InstructionEntry, type TypeEntry) Texts

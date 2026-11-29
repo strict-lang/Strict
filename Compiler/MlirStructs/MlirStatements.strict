@@ -2,7 +2,6 @@ has function MlirFunction
 has position Number
 constant Copy = MlirStatements(MlirKernelSamples.Copying, 0)
 constant Summing = MlirStatements(MlirFastLoop.Summing.function, 5)
-constant AnyError = " = func.call @strict_any_error() : () -> f64"
 constant ListKinds = (InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.CopyList, InstructionType.InvokeRemove)
 constant Exact = "    %t0c = arith.select %x0v, %x0i, %t0f : i1"
 constant Flagged = ("    %t0d = arith.uitofp %f : i1 to f32", "    llvm.store %t0d, %r2 : f32, !llvm.ptr", "    %t0w = arith.extui %f : i1 to i64") + MlirExact.Single.Set("%t0w", "%one", "%r2")
@@ -21,9 +20,9 @@ Emitted Texts
 	entry = function.method.instructions(position)
 	kind = entry.kind
 	if kind is InstructionType.LoadConstantToRegister
-		return Literal(PayloadDecoder(entry).Value(1), "%r" + entry.payload(0), "")
+		return MlirLiterals(function, position).Literal(PayloadDecoder(entry).Value(1), "%r" + entry.payload(0), "")
 	if kind is InstructionType.StoreConstantToVariable
-		return Literal(PayloadDecoder(entry).Value(0), "%v_" + entry.texts.Last, "")
+		return MlirLiterals(function, position).Literal(PayloadDecoder(entry).Value(0), "%v_" + entry.texts.Last, "")
 	if kind is InstructionType.LoadVariableToRegister
 		return function.Copy("%v_" + entry.texts(0), "%r" + entry.payload(0), Temp(""))
 	if kind is InstructionType.StoreRegisterToVariable
@@ -42,19 +41,6 @@ Temp(suffix Text) Text
 	MlirStatements(Loading.function, 1).Emitted is Branched
 	MlirStatements(Copy.function, 2).Emitted.Last is "    return %t2 : f64"
 	"%t" + position + suffix
-Literal(literal Runtime/Core/VmValue, slot Text, suffix Text, named = "") Texts
-	Copy.Literal(VmValue.OfNumber(1), "%r0", "").First is "    %t0c = arith.constant 0x3FF0000000000000 : f64"
-	Copy.Literal(VmValue.OfText("b"), "%s", "d0", "@dA_b").First.IndexOf(" @dA_b ") > 0
-	Copy.Literal(VmValue.AnyError, "%r0", "").First is "    %t0c = func.call @strict_any_error() : () -> f64"
-	if literal.kind is "Text"
-		return MlirConstants(function, position, named).Literal(literal.text, slot, suffix)
-	if literal.kind is "List"
-		return MlirLists(function, position, named).Literal(literal, slot, suffix)
-	if literal.kind is not in ("Number", "Boolean", "None", "Strict/Error")
-		return List(Text) + function.Unsupport(literal.kind + " constant")
-	constantText = " = arith.constant " + MlirNumberFormats.Hex(literal.number) + " : f64"
-	loaded = literal.kind is "Strict/Error" then AnyError else constantText
-	("    " + Temp(suffix + "c") + loaded, function.Store(Temp(suffix + "c"), slot))
 Leave(entry InstructionEntry) Texts
 	MlirStatements(Copy.function, 2).Leave(InstructionEntry.Return(0)).Last is "    return %t2 : f64"
 	Text.Combine(MlirStatements(MlirChecks.Presenting, 2).Leave(InstructionEntry.Return(0))).IndexOf("frame_ended") > 0
