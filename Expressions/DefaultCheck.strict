@@ -1,4 +1,5 @@
 has inference TypeInference
+constant Traiting = DefaultCheck(TypeInference(KnownTypes.Traits, List(Scope)))
 constant Counting = DefaultCheck(TypeInference(KnownTypes.Sample, (Scope(("Limit", "Started"), ("3", "Count(1, 2)")), KnownTypes.NoMembers)))
 constant Keywords = ("has", "constant", "mutable", "if", "else", "for", "with", "return", "is", "in", "to", "and", "or", "xor", "not", "from", "then", "ignore")
 constant LoopVariables = ("value", "index", "outer")
@@ -159,11 +160,18 @@ Issue(tokens Texts) Text
 	Counting.Issue(Tokenizer("has size Count = Count.Limit").Tokens) is ""
 	Counting.Issue(Tokenizer("has size Count = Count.Started").Tokens) is ""
 	Counting.Issue(Tokenizer("has a Number = 5 with value > 0").Tokens) is ""
+	Traiting.Issue(Tokenizer("has c Checker = Plain").Tokens).StartsWith("Default")
+	Traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
+	Traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
 	end = tokens.Index("with") > 0 then tokens.Index("with") else tokens.Length
 	node = SyntaxParser(tokens).ParseRange(tokens.Index("=") + 1, end)
 	if node.Kind is not "Member" and IsConstant(node) is false
 		return "UnsupportedDefault: " + tokens(1) + hint + ", pass it to the constructor"
+	declared = tokens.Length > 3 then (tokens(3) is "=" then tokens(2) else "") else ""
+	valued = declared is "" then "" else inference.TypeOf(node, KnownTypes.NoMembers, KnownTypes.NoMembers)
+	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)
+		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
 	Missing(node)
 Missing(node SyntaxNode) Text
 	Counting.Missing(SyntaxParser(Tokenizer("Count.Missing").Tokens).Parse) is "ConstantNotFound: Count.Missing"

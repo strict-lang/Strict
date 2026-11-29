@@ -5,6 +5,8 @@ has parameters Scopes
 has positions Dictionary(Text, Number) = Dictionary(Text, Number)
 constant NoMembers = Scope(List(Text), List(Text))
 constant NoMemberPair = (NoMembers, NoMembers)
+constant Checks = Scope(List(Text) + "IsChecked", List(Text) + "Boolean")
+constant Traits = KnownTypes(("Checker", "Plain", "Mock"), (NoMembers, NoMembers, Scope(List(Text) + "checker", List(Text) + "Checker")), (Checks, Checks, NoMembers), (NoMembers, NoMembers, NoMembers))
 constant CountMembers = Scope(("number", "unused"), ("Number", "Unused"))
 constant CountMethods = Scope(("Increment", "Twice"), ("Count", "Count"))
 constant Lengths = (Scope("Length", "Length"), NoMembers)
