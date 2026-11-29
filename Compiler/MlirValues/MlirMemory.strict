@@ -43,7 +43,7 @@ Address(base Text, index Number, suffix Text) Texts
 	(Slot(base, index, suffix), "    " + Temp(suffix + "v") + bits)
 Call(result Text, name Text, operands Texts) Text
 	Sample.Call("%r", "add", ("%a", "%b")) is "    %r = func.call @add(%a, %b) : (f64, f64) -> f64"
-	types = Text.Combine(MlirCalls(function, position).ArgumentTypes(operands.Length), ", ")
+	types = Text.Combine(MlirTemps(position).ArgumentTypes(operands.Length), ", ")
 	"    " + result + " = func.call @" + name + "(" + Text.Combine(operands, ", ") + ") : (" + types + ") -> f64"
 Pass(result Text, helper Text, operands Texts, element Text) Texts
 	Sample.Pass("%r", "f", ("%a", "%b"), "Number") is List(Text) + "    %r = func.call @f(%a, %b) : (f64, f64) -> f64"
@@ -52,7 +52,7 @@ Pass(result Text, helper Text, operands Texts, element Text) Texts
 	if helper is not in Equated
 		return List(Text) + Call(result, helper, operands)
 	equal = Constant(Temp("q"), MlirEquality(function, position).Helper(element), Comparing)
-	types = Text.Combine(MlirCalls(function, position).ArgumentTypes(operands.Length) + Comparing, ", ")
+	types = Text.Combine(MlirTemps(position).ArgumentTypes(operands.Length) + Comparing, ", ")
 	arguments = Text.Combine(operands + Temp("q"), ", ")
 	(equal, "    " + result + " = func.call @" + helper + "(" + arguments + ") : (" + types + ") -> f64")
 Trace(operand Text, result Text, helper Text) Texts

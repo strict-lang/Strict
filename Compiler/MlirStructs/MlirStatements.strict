@@ -17,6 +17,7 @@ constant Returning = ("    %t0 = llvm.load %r1 : !llvm.ptr -> f64", "    return 
 constant Operands = ("    %t0a = llvm.load %r0 : !llvm.ptr -> f64", "    %t0b = llvm.load %r1 : !llvm.ptr -> f64")
 constant Added = Operands + ("    %t0c = arith.addf %t0a, %t0b : f64", "    llvm.store %t0c, %r2 : f64, !llvm.ptr")
 constant Equaled = Operands + ("    %t0c = arith.cmpf oeq, %t0a, %t0b : f64", "    llvm.store %t0c, %flag : i1, !llvm.ptr", "    %t0d = arith.uitofp %t0c : i1 to f64", "    llvm.store %t0d, %r2 : f64, !llvm.ptr")
+constant SingledExact = MlirExact(Singled.function, Singled.position)
 Emitted Texts
 	Copy.Emitted.Last is "    llvm.store %t0c, %r0 : f64, !llvm.ptr"
 	entry = function.method.instructions(position)
@@ -31,6 +32,7 @@ Emitted Texts
 		return MlirOwned(function, position).Store(entry)
 	kind is InstructionType.Return then Leave(entry) else Jump(entry)
 Binary(entry InstructionEntry) Texts
+	SingledExact.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged
 	Copy.Binary(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4
 	if MlirTextConversions(function, position).IsSum
 		return MlirTexts(function, position).Concatenate(entry)
@@ -51,7 +53,7 @@ Literal(literal Runtime/Core/VmValue, slot Text, suffix Text, named = "") Texts
 	if literal.kind is "List"
 		return MlirLists(function, position, named).Literal(literal, slot, suffix)
 	if literal.kind is not in ("Number", "Boolean", "None", "Strict/Error")
-		return List(Text) + Unsupport(literal.kind + " constant")
+		return List(Text) + function.Unsupport(literal.kind + " constant")
 	constantText = " = arith.constant " + MlirNumberFormats.Hex(literal.number) + " : f64"
 	loaded = literal.kind is "Strict/Error" then AnyError else constantText
 	("    " + Temp(suffix + "c") + loaded, function.Store(Temp(suffix + "c"), slot))
@@ -67,13 +69,15 @@ Leave(entry InstructionEntry) Texts
 	loaded = (List(Text) + function.Load(Temp(""), "%r" + entry.payload(0))) + dying
 	kept + loaded + MlirLines(function).Framed + ("    return " + Temp("") + " : f64")
 Jump(entry InstructionEntry) Texts
+	Copy.Jump(InstructionEntry.Return(0)).First is Copy.function.Unsupport("instruction kind " + InstructionType.Return)
+	Copy.Jump(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)).Last is "    cf.cond_br %t0, ^bb1, ^bb3"
 	Copy.Jump(InstructionEntry.Jump(InstructionType.JumpEnd, 0)).Length is 0
 	if entry.kind is InstructionType.JumpEnd
 		return List(Text)
 	if entry.kind is InstructionType.CheckError
 		return MlirChecks(function, position).Emitted
 	if entry.kind is not in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
-		return List(Text) + Unsupport("instruction kind " + entry.kind)
+		return List(Text) + function.Unsupport("instruction kind " + entry.kind)
 	target = "^bb" + JumpEnd(PayloadDecoder(entry).SevenBit(0))
 	next = "^bb" + (position + 1)
 	branches = entry.kind is InstructionType.JumpToIdIfTrue then target + ", " + next else next + ", " + target
@@ -86,11 +90,6 @@ JumpEnd(id Number) Number
 		if value.kind is InstructionType.JumpEnd and PayloadDecoder(value).SevenBit(0) is id
 			return index
 	function.method.instructions.Length
-Unsupport(what Text) Text
-	Copy.Unsupport("List") is "unsupported: List in Shape_Run_0"
-	Copy.Jump(InstructionEntry.Return(0)).First is Copy.Unsupport("instruction kind " + InstructionType.Return)
-	Copy.Jump(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)).Last is "    cf.cond_br %t0, ^bb1, ^bb3"
-	"unsupported: " + what + " in " + function.Symbol
 Calculate(entry InstructionEntry) Texts
 	Copy.Calculate(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4
 	Copy.Calculate(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))) is Added
@@ -142,14 +141,4 @@ Compare(entry InstructionEntry, operands Text) Texts
 	compare = "    " + compared + " = arith.cmpf " + Predicate(entry.kind) + ", " + operands + " : " + function.Float
 	prefix = exact.Length is 3 then List(Text) else List(Text) + compare
 	flagged = prefix + exact + ("    llvm.store " + Temp("") + "c, %flag : i1, !llvm.ptr")
-	entry.payload(0) is not 3 then flagged else flagged + EmitNumber(Temp("c"), entry)
-EmitNumber(flag Text, entry InstructionEntry) Texts
-	Copy.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))).Length is 2
-	Singled.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged
-	number = "    " + Temp("d") + " = arith.uitofp " + flag + " : i1 to " + function.Float
-	slot = "%r" + entry.payload(3)
-	exact = MlirExact(function, position)
-	if exact.Parts.Length is 0
-		return (number, function.Store(Temp("d"), slot))
-	whole = "    " + Temp("w") + " = arith.extui " + flag + " : i1 to i64"
-	(number, MlirTyped(function.Float).Store(Temp("d"), slot), whole) + exact.Set(Temp("w"), "%one", slot)
+	entry.payload(0) is not 3 then flagged else flagged + MlirExact(function, position).EmitNumber(Temp("c"), entry)

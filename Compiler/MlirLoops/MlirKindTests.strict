@@ -13,13 +13,13 @@ EmitTest(entry InstructionEntry) Texts
 	alternatives = entry.texts.Slice(1, entry.texts.Length - 1)
 	unsupported = "type test of " + Text.Combine(alternatives, " or ")
 	if IsMixed(alternatives) is false
-		return List(Text) + MlirStatements(function, position).Unsupport(unsupported)
+		return List(Text) + function.Unsupport(unsupported)
 	isNumber = entry.texts.First is in Numeric
 	flag = isNumber then Temp("c") else Temp("r")
 	flipped = (Line("o", "arith.constant true"), Line("c", "arith.xori " + Temp("r") + ", " + Temp("o") + " : i1"))
 	checked = Reference("%r" + entry.payload(1)) + (isNumber then flipped else List(Text))
 	stored = checked + ("    llvm.store " + flag + ", %flag : i1, !llvm.ptr")
-	entry.payload(0) is not 3 then stored else stored + MlirStatements(function, position).EmitNumber(flag, entry)
+	entry.payload(0) is not 3 then stored else stored + MlirExact(function, position).EmitNumber(flag, entry)
 IsMixed(alternatives Texts) Boolean
 	Plain.IsMixed(("Number", "Text")) and Plain.IsMixed(("Text", "List")) is false
 	MlirKindTests(MlirStatements.Singled.function, 0).IsMixed(("Number", "Text")) is false
@@ -30,7 +30,7 @@ EmitText(register Number, suffix Text, kind Text) Texts
 	Plain.EmitText(0, "b", "Number or Boolean").First.StartsWith("unsupported: text of")
 	alternatives = kind.Split(" or ")
 	if IsMixed(alternatives) is false or "Text" is not in alternatives
-		return List(Text) + MlirStatements(function, position).Unsupport("text of " + kind)
+		return List(Text) + function.Unsupport("text of " + kind)
 	numeric = alternatives.First is in Numeric then alternatives.First else alternatives.Last
 	texts = MlirTexts(function, position)
 	input = texts.Temp(suffix)

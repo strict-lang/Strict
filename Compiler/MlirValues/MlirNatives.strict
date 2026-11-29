@@ -43,7 +43,7 @@ Keying(helper Text, operands Texts, kind Text) Texts
 	hash = memory.Constant(memory.Temp("h"), functions(0), "(f64) -> i64")
 	equal = memory.Constant(memory.Temp("e"), functions(1), "(f64, f64) -> f64")
 	arguments = Text.Combine(operands + memory.Temp("h") + memory.Temp("e"), ", ")
-	types = Text.Combine(MlirCalls(function, position).ArgumentTypes(operands.Length), ", ")
+	types = Text.Combine(MlirTemps(position).ArgumentTypes(operands.Length), ", ")
 	call = "    " + memory.Temp("k") + " = func.call @" + helper + "(" + arguments + ") : (" + types
 	traced = memory.Trace(memory.Temp("k"), memory.Temp("r"), "strict_trace")
 	(hash, equal, call + ", (f64) -> i64, (f64, f64) -> f64) -> f64") + traced
@@ -57,15 +57,16 @@ Element(kind Text) Text
 	MlirLayout(function).Represent(MlirKinds(function).ElementKind(TypeEntry.ShortName(kind)))
 Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
 	MlirNatives(Texts, 2).Emit(Search, TextType, "strict_text_index").Length is 4
+	temps = MlirTemps(position)
 	calls = MlirCalls(function, position)
 	count = PayloadDecoder(entry).ArgumentCount
 	owner = MlirHelpers(function, position).Owner(entry, type)
 	textual = Textual(entry, Element(owner), count)
-	arguments = textual.Length > 0 then List(Text) + calls.Temp("ct") else calls.ArgumentNames(count)
-	completed = Complete(helper, count, List(Text) + calls.Temp("m") + arguments)
-	plain = MlirMemory(function, position).Pass(calls.Temp("r"), helper, completed, Element(owner))
+	arguments = textual.Length > 0 then List(Text) + temps.Temp("ct") else temps.ArgumentNames(count)
+	completed = Complete(helper, count, List(Text) + temps.Temp("m") + arguments)
+	plain = MlirMemory(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
 	call = helper.StartsWith("strict_dictionary_") then Keying(helper, completed, owner) else plain
-	lines = calls.Loads(entry, type) + textual + call + function.Store(calls.Temp("r"), "%r" + entry.payload(0))
+	lines = calls.Loads(entry, type) + textual + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
 	helper is "strict_floor" then MlirCounter(function, position).Floor(entry, lines) else lines
 Complete(helper Text, count Number, operands Texts) Texts
 	MlirNatives.Complete("strict_text_substring", 1, ("%m", "%a")) is ("%m", "%a", "%end")
@@ -82,10 +83,10 @@ Textual(entry InstructionEntry, element Text, count Number) Texts
 	MlirNatives(MlirKinds.Lettered.function, 2).Textual(Search, "Number", 1).Length is 0
 	MlirNatives(MlirKinds.Lettered.function, 2).Textual(Search, "Text", 2).Length is 0
 	MlirNatives(Texts, 2).Textual(Search, "Text", 1).Length is 0
+	temps = MlirTemps(position)
 	if element is not "Text" or count is not 1
 		return List(Text)
 	register = PayloadDecoder(entry).Arguments.First
 	if MlirLayout(function).Represent(MlirKinds(function).KindOf(position, register)) is not "Character"
 		return List(Text)
-	calls = MlirCalls(function, position)
-	List(Text) + MlirMemory(function, position).Call(calls.Temp("ct"), "strict_character_text", calls.ArgumentNames(1))
+	List(Text) + MlirMemory(function, position).Call(temps.Temp("ct"), "strict_character_text", temps.ArgumentNames(1))

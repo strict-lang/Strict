@@ -103,7 +103,7 @@ Element(item Runtime/Core/VmValue, index Number, element Text) Texts
 	if item.kind is "Text"
 		return MlirConstants(function, position, named).Address(item.text, "_" + index, element)
 	if item.kind is not in ("Number", "Boolean")
-		unsupported = MlirStatements(function, position).Unsupport("nested " + item.kind + " constant")
+		unsupported = function.Unsupport("nested " + item.kind + " constant")
 		return List(Text) + unsupported
 	number = MlirNumberFormats.Hex(item.number)
 	List(Text) + ("    " + Temp(element + "c") + " = arith.constant " + number + " : f64")

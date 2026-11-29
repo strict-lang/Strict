@@ -25,7 +25,7 @@ Compare(entry InstructionEntry) Texts
 	MlirInstruction(Numbered, 2).ComparedKind(Numbered.method.instructions(2), false) is "Error|Number"
 	MlirEquality(Same, 2).Compare(Same.method.instructions(2)).Length is 5
 	if entry.kind is not in (MlirShapes.Comparisons + InstructionType.LessThan + InstructionType.GreaterThan)
-		return List(Text) + MlirStatements(function, position).Unsupport("Text operator " + entry.kind)
+		return List(Text) + function.Unsupport("Text operator " + entry.kind)
 	kinds = MlirKinds(function)
 	isText = kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
 	kind = MlirInstruction(function, position).ComparedKind(entry, isText)
@@ -34,7 +34,7 @@ Compare(entry InstructionEntry) Texts
 	flag = "    " + Temp("f") + " = arith.cmpf " + predicate + ", " + Temp("q") + ", %zero : f64"
 	constant stored = "    llvm.store " + Temp("f") + ", %flag : i1, !llvm.ptr"
 	lines = loads + Order(entry, kind) + flag + stored
-	entry.payload(0) is not 3 then lines else lines + MlirStatements(function, position).EmitNumber(Temp("f"), entry)
+	entry.payload(0) is not 3 then lines else lines + MlirExact(function, position).EmitNumber(Temp("f"), entry)
 Order(entry InstructionEntry, kind Text) Texts
 	MlirEquality(Same, 2).Order(Greater, "Text").First.IndexOf("@strict_text_less(%t2r, %t2l)") > 0
 	MlirEquality(Same, 2).Order(Same.method.instructions(2), "Shape").Length is 1

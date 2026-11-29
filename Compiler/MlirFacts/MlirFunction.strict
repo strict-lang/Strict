@@ -139,3 +139,6 @@ Label(position Number) Texts
 		return List(Text)
 	label = "  ^bb" + position + ":"
 	afterTerminator then List(Text) + label else ("    cf.br ^bb" + position, label)
+Unsupport(what Text) Text
+	Counter.Unsupport("List") is "unsupported: List in Counter_Run_0"
+	"unsupported: " + what + " in " + Symbol

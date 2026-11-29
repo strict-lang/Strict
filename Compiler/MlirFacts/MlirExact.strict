@@ -3,6 +3,7 @@ has at Number
 constant Single = MlirExact(MlirFunction(MlirFunction.Counter, Float = "f32"), 2)
 constant Double = MlirExact(MlirFunction.Counter, 2)
 constant Doubled = MlirExact(MlirSteps.Doubling, 0)
+constant Equaling = InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))
 Parts Texts
 	Single.Parts is ("_e", "_q")
 	Double.Parts.Length is 0
@@ -95,3 +96,13 @@ Allocate(name Text) Texts
 	for MlirTyped.Parts
 		lines = lines + MlirTyped(MlirTyped.Types(index)).Private(name + value)
 	lines + Slots(name)
+EmitNumber(flag Text, entry InstructionEntry) Texts
+	MlirExact(MlirStatements.Copy.function, 0).EmitNumber("%f", Equaling).Length is 2
+	temps = MlirTemps(at)
+	number = "    " + temps.Temp("d") + " = arith.uitofp " + flag + " : i1 to " + function.Float
+	slot = "%r" + entry.payload(3)
+	exact = MlirExact(function, at)
+	if exact.Parts.Length is 0
+		return (number, function.Store(temps.Temp("d"), slot))
+	whole = "    " + temps.Temp("w") + " = arith.extui " + flag + " : i1 to i64"
+	(number, MlirTyped(function.Float).Store(temps.Temp("d"), slot), whole) + exact.Set(temps.Temp("w"), "%one", slot)

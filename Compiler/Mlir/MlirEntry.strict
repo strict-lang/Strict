@@ -75,9 +75,8 @@ EntryCall Text
 	Counted.EntryCall is "    %result = func.call @Counter_Run_0(%self) : (f64) -> f64"
 	Framed.EntryCall is "    %result = func.call @Shape_Run_1(%self, %arg0) : (f64, f64) -> f64"
 	count = entry.method.parameters.Length
-	names = List(Text) + "%self" + MlirCalls(entry, 0).ArgumentNames(count)
-	operands = Text.Combine(names, ", ").Replace("%t0a", "%arg")
-	signature = Text.Combine(MlirCalls(entry, 0).ArgumentTypes(count + 1), ", ")
+	operands = Text.Combine(List(Text) + "%self" + MlirTemps(0).ArgumentNames(count), ", ").Replace("%t0a", "%arg")
+	signature = Text.Combine(MlirTemps(0).ArgumentTypes(count + 1), ", ")
 	"    %result = func.call @" + entry.Symbol + "(" + operands + ") : (" + signature + ") -> f64"
 Arguments Texts
 	Counted.Arguments.Length is 0

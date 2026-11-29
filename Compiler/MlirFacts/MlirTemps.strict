@@ -1,0 +1,12 @@
+has position Number
+Temp(suffix Text) Text
+	MlirTemps(1).Temp("a") is "%t1a"
+	"%t" + position + suffix
+ArgumentNames(count Number) Texts
+	MlirTemps(2).ArgumentNames(2) is ("%t2a0", "%t2a1")
+	for count
+		Temp("a" + index)
+ArgumentTypes(count Number) Texts
+	MlirTemps(1).ArgumentTypes(2) is ("f64", "f64")
+	for count
+		"f64"

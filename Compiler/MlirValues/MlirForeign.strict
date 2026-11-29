@@ -29,7 +29,7 @@ Declaration Texts
 	MlirForeign(Doubler).Declaration.Length is 7
 	if MlirTraits(function.types).Implementers(function).Length > 0
 		return Dispatch
-	types = Text.Combine(MlirCalls(function, 0).ArgumentTypes(function.Parameters.Length), ", ")
+	types = Text.Combine(MlirTemps(0).ArgumentTypes(function.Parameters.Length), ", ")
 	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
 	call = "    %result = func.call @" + function.ForeignName + "(" + Arguments + ") : (" + types + ") -> f64"
 	declaration = "  func.func private @" + function.ForeignName + "(" + types + ") -> f64"
@@ -96,7 +96,7 @@ Case(target MlirFunction, compared Text, position Number, arguments Text) Texts
 	kind = "    %k" + position + " = arith.constant " + MlirTraits(function.types).Id(target.type.Name) + ".0 : f64"
 	compare = "    %is" + position + " = arith.cmpf oeq, " + compared + ", %k" + position + " : f64"
 	branch = "    cf.cond_br %is" + position + ", ^call" + position + ", ^next" + position
-	signature = Text.Combine(MlirCalls(target, 0).ArgumentTypes(target.Parameters.Length), ", ")
+	signature = Text.Combine(MlirTemps(0).ArgumentTypes(target.Parameters.Length), ", ")
 	called = " = func.call @" + target.Symbol + "(" + arguments + ") : (" + signature + ") -> f64"
 	returned = "    return %r" + position + " : f64"
 	(kind, compare, branch, "  ^call" + position + ":", "    %r" + position + called, returned, "  ^next" + position + ":")

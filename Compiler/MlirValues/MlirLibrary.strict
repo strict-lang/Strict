@@ -116,7 +116,7 @@ Call(method MethodEntry) Text slow
 	mutable operands = List(Text) + "%self"
 	for method.parameters
 		operands = operands + ("%v" + index)
-	signature = outer.Text.Combine(MlirCalls(function, 0).ArgumentTypes(operands.Length), ", ")
+	signature = outer.Text.Combine(MlirTemps(0).ArgumentTypes(operands.Length), ", ")
 	joined = outer.Text.Combine(operands, ", ")
 	"    %value = func.call @" + function.Symbol + "(" + joined + ") : (" + signature + ") -> f64"
 Argument(typeName Text, position Number) Texts slow

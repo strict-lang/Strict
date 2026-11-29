@@ -118,7 +118,7 @@ Describe(loaded Text, suffix Text, kind Text) Texts
 	if method.instructions.Length is 0 and MlirLayout(function).Pair(kind).Length > 0
 		return List(Text) + loaded + MlirAutomatic(function).Pairs(Temp(suffix + "x"), kind, Temp(suffix))
 	if method.instructions.Length is 0 and automatic is "skip"
-		return List(Text) + MlirStatements(function, position).Unsupport("text of " + kind)
+		return List(Text) + function.Unsupport("text of " + kind)
 	symbol = method.instructions.Length is 0 then automatic else MlirFunction(function.types, type, method).Symbol
 	List(Text) + loaded + MlirMemory(function, position).Converting(Temp(suffix + "x"), symbol, Temp(suffix))
 Pointer(register Number, suffix Text) Texts

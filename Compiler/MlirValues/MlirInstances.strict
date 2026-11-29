@@ -123,7 +123,7 @@ Field(entry InstructionEntry) Texts
 		return MlirLanes(function, position).Aliase(entry, kind)
 	slot = MlirTraits(function.types).StoredNames(function.TypeOf(kind)).Index(entry.texts(0))
 	if slot < 0
-		return List(Text) + MlirStatements(function, position).Unsupport("member " + kind + "." + entry.texts(0))
+		return List(Text) + function.Unsupport("member " + kind + "." + entry.texts(0))
 	memory = MlirMemory(function, position)
 	loaded = List(Text) + function.Load(Temp("i"), "%r" + entry.payload(1)) + memory.Pointer(Temp("i"), "i")
 	loaded + Member(memory, function.TypeOf(kind), slot) + function.Store(Temp("mv"), "%r" + entry.payload(0))
