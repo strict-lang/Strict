@@ -65,7 +65,7 @@ Constructing(entry InstructionEntry, register Number) Number
 	arguments = PayloadDecoder(entry).Arguments
 	isSingle = entry.texts(1) is "from" and arguments.Length is 1 and arguments.First is register
 	isSingle then MlirShapes(function).Count(entry.texts(0)) else 0
-Append(entry InstructionEntry, fallback MlirLists) Texts
+Append(entry InstructionEntry, fallback MlirListing) Texts
 	SampleShapes.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), 0) is false
 	SampleKinds.FlatHelper(Reading, "Summing", "Z") is ""
 	Made.Append(Making.instructions(2), MlirLists(Made.function, 2)).Length is 6
@@ -139,7 +139,7 @@ Default(kind Text, initial Runtime/Core/VmValue, slot Text, suffix Text) Texts
 	temp = "%t" + position + suffix
 	converted = "    " + temp + "f = func.call @strict_flat_from_list(" + temp + "fl) : (f64) -> f64"
 	built + function.Load(temp + "fl", slot) + converted + function.Store(temp + "f", slot)
-Fetch(entry InstructionEntry, fallback MlirLists) Texts
+Fetch(entry InstructionEntry, fallback MlirListing) Texts
 	SampleKinds.FlatHelper(Construction, "Tripling", "Z") is ""
 	Reader.Fetch(Tripling.methods(2).instructions(1), MlirLists(Sample.function, 1))(0).IndexOf("l = llvm.load %v_") is 7
 	Reader.Fetch(Tripling.methods(2).instructions(1), MlirLists(Sample.function, 1))(1).IndexOf("i = llvm.load %r0") is 7

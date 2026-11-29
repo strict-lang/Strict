@@ -1,0 +1,2 @@
+Append(entry InstructionEntry) Texts
+EmitIndex(entry InstructionEntry) Texts

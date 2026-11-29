@@ -60,7 +60,7 @@ IsBuiltArgument(entry InstructionEntry) Boolean
 	MlirPairs(Built.function, 5).IsBuiltArgument(Building.instructions(5))
 	previous = position > 0 then function.method.instructions(position - 1) else entry
 	previous.kind is InstructionType.LoadVariableToRegister and IsBuilt(previous.texts(0))
-Append(entry InstructionEntry, fallback MlirLists) Texts
+Append(entry InstructionEntry, fallback MlirListing) Texts
 	Built.Append(Building.instructions(3), MlirLists(Built.function, 3)) is Appending
 	Text.Combine(Built.Append(Building.instructions(4), MlirLists(Built.function, 3))).IndexOf("_push_number(") > 0
 	Text.Combine(Sample.Append(Building.instructions(2), MlirLists(Sample.function, 1))).IndexOf("push(") > 0
