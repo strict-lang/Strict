@@ -1,16 +1,16 @@
 has function MlirFunction
 has position Number
 constant Sizing = InstructionEntry.Invoke(3, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 2, -1)
-constant Made = MlirOwned.OuterMade.Slice(0, 3)
+constant Made = MlirOwnership.OuterMade.Slice(0, 3)
 constant Once = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing)
-constant Passing = MlirSpent(MlirFunction(MlirOwned.Rebuilt.function, method = Once), 3)
+constant Passing = MlirSpent(MlirFunction(MlirOwnership.RebuiltFunction, method = Once), 3)
 constant Again = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing + Sizing)
-constant Twice = MlirSpent(MlirFunction(MlirOwned.Rebuilt.function, method = Again), 3)
+constant Twice = MlirSpent(MlirFunction(MlirOwnership.RebuiltFunction, method = Again), 3)
 constant LoadNamed = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved")
 constant NamedSizing = InstructionEntry.Invoke(5, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 4, -1)
-constant NamedOnce = MethodEntry("Run", List(MemberEntry), "None", MlirOwned.OuterMade + LoadNamed + NamedSizing)
-constant Named = MlirSpent(MlirFunction(MlirOwned.Rebuilt.function, method = NamedOnce), 5)
-constant NamedAgain = MethodEntry("Run", List(MemberEntry), "None", MlirOwned.OuterMade + LoadNamed + NamedSizing + LoadNamed)
+constant NamedOnce = MethodEntry("Run", List(MemberEntry), "None", MlirOwnership.OuterMade + LoadNamed + NamedSizing)
+constant Named = MlirSpent(MlirFunction(MlirOwnership.RebuiltFunction, method = NamedOnce), 5)
+constant NamedAgain = MethodEntry("Run", List(MemberEntry), "None", MlirOwnership.OuterMade + LoadNamed + NamedSizing + LoadNamed)
 Dead Texts
 	Passing.Dead.First is "    %t3dz0 = arith.constant 0.0 : f64"
 	Passing.Dead.Last is "    func.call @strict_rc_dead(%t3a0, %t3dz0) : (f64, f64) -> ()"

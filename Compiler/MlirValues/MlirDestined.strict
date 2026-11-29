@@ -1,7 +1,7 @@
 has function MlirFunction
 has position Number
 constant Made = MlirDestined(MlirFlats.Made.function, 2)
-constant MovedForward = (MlirOwned.Empty, InstructionEntry.LoadNumber(0, 1), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"))
+constant MovedForward = (MlirOwnership.Empty, InstructionEntry.LoadNumber(0, 1), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"))
 constant MovedBack = (InstructionEntry.LoadNumber(2, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (3, 2)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "listResult0"))
 constant KeptLast = (InstructionEntry.LoadNumber(4, 2), InstructionEntry(InstructionType.IndexCall, "numbers", (5, 4)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "listResult0"))
 constant Rebuilt = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "listResult0"), InstructionEntry.Invoke(7, ("Strict/Math/Tripling", "from", "Strict/Math/Tripling", "numbers"), List(Number) + 6, -1))

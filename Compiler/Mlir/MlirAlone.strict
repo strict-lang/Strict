@@ -1,6 +1,6 @@
 has function MlirFunction
-constant Rebuilt = MlirAlone(MlirOwned.Rebuilt.function)
-constant Moving = MlirAlone(MlirFunction((MlirFunction.Shape, MlirInstances.Outer), MlirInstances.Outer, MethodEntry("Run", List(MemberEntry), "None", MlirOwned.Rebuilding.Slice(4, 7))))
+constant Rebuilt = MlirAlone(MlirOwnership.RebuiltFunction)
+constant Moving = MlirAlone(MlirFunction((MlirFunction.Shape, MlirOwnership.Outer), MlirOwnership.Outer, MethodEntry("Run", List(MemberEntry), "None", MlirOwnership.Rebuilding.Slice(4, 7))))
 constant Checking = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "moved"), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0))
 constant Checked = MlirAlone(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Checking)))
 constant Aliasing = (Checking(0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline1_self"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "inline1_self"), InstructionEntry.Return(1))
@@ -10,7 +10,7 @@ constant Reading = (InstructionType.FieldLoad, InstructionType.CheckError, Instr
 IsAlone(name Text) Boolean
 	Moving.IsAlone("moved")
 	Rebuilt.IsAlone("moved") is false
-	MlirAlone(MlirOwned.Copying).IsAlone("moved") is false
+	MlirAlone(MlirOwnership.Copying).IsAlone("moved") is false
 	if MlirOwnership(function).IsOwned(name) is false
 		return false
 	for function.method.instructions
@@ -18,8 +18,8 @@ IsAlone(name Text) Boolean
 			return false
 	true
 IsKept(entry InstructionEntry, at Number) Boolean
-	Moving.IsKept(MlirOwned.Rebuilding(8), 4)
-	Rebuilt.IsKept(MlirOwned.Rebuilding(3), 3) is false
+	Moving.IsKept(MlirOwnership.Rebuilding(8), 4)
+	Rebuilt.IsKept(MlirOwnership.Rebuilding(3), 3) is false
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsRead(at, entry.payload(0))
 	writer = MlirKinds(function).Writer(at, entry.payload(0))
@@ -29,7 +29,7 @@ IsKept(entry InstructionEntry, at Number) Boolean
 IsRead(at Number, register Number) Boolean
 	Moving.IsRead(0, 3)
 	Moving.IsRead(5, 7)
-	MlirAlone(MlirOwned.Copying).IsRead(3, 1) is false
+	MlirAlone(MlirOwnership.Copying).IsRead(3, 1) is false
 	Checked.IsRead(0, 0)
 	steps = function.method.instructions
 	reuse = LoadReuse(steps)
@@ -48,11 +48,6 @@ IsPlain(entry InstructionEntry) Boolean
 	if entry.kind is not InstructionType.Invoke
 		return entry.kind is in Reading
 	MlirLayout(function).Represent(TypeEntry.ShortName(entry.texts(2))) is in ("Number", "Boolean", "None", "Text")
-Check(name Text, position Number) Text
-	Moving.Check("moved", 3) is "    %t3re = arith.cmpf une, %t3old, %zero : f64"
-	Rebuilt.Check("moved", 7) is "    %t7re = func.call @strict_rc_unshared(%t7old) : (f64) -> i1"
-	line = IsAlone(name) then "    %t#re = arith.cmpf une, %t#old, %zero : f64" else MlirOwned.Reusing(0)
-	line.Replace("#", position to Text)
 IsAlias(name Text) Boolean
 	Aliased.IsAlias("inline1_self")
 	for function.method.instructions

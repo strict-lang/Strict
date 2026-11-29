@@ -14,7 +14,7 @@ constant Prefixing = MlirFunction((MlirTraits.Checker, Prefixed), Prefixed, Meth
 constant Mocked = InstructionEntry.Invoke(1, ("Strict/A/MockCheck", "from", "Strict/A/MockCheck"), List(Number), -1)
 constant Ordering = MlirFunction((MlirTraits.Checker, Ordered), Ordered, MethodEntry.CountingLoop)
 constant Looping = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry.CountingLoop)
-constant Outer = TypeEntry("Strict/Outer", (MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), MemberEntry("size", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
+constant Outer = MlirOwnership.Outer
 constant Widened = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("width", "Strict/Number", List(InstructionEntry), false), "None", List(InstructionEntry)))
 constant Sizing = MlirFunction(List(TypeEntry) + MlirFunction.Shape + Outer, Outer, MethodEntry("Run", List(MemberEntry) + MemberEntry("size", "Strict/Number", List(InstructionEntry), false), "None", List(InstructionEntry)))
 constant SelfGuard = ("    %hasSelf = arith.cmpf une, %self, %zero : f64", "    cf.cond_br %hasSelf, ^unpack, ^unpacked", "  ^unpack:")

@@ -1,7 +1,24 @@
 has function MlirFunction
 constant Temporaries = ("index", "value", "outer", "forResult", "changed_instance", "#this")
+constant Outer = TypeEntry("Strict/Outer", (MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), MemberEntry("size", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
+constant Empty = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)), "listResult0")
+constant Built = (Empty, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "listResult0"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
+constant Reloaded = Built + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "moved")
+constant MovedInstructions = Reloaded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "inline3_elements") + InstructionEntry.Return(1)
+constant Moving = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", MovedInstructions))
+constant Copying = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Reloaded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept")))
+constant ReturnedInstructions = Reloaded + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1) + InstructionEntry.Return(1)
+constant Returning = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ReturnedInstructions))
+constant OuterFrom = ("Strict/Outer", "from", "Strict/Outer", "shape", "size")
+constant Making = InstructionEntry.Invoke(2, OuterFrom, (0, 1), -1)
+constant Remaking = InstructionEntry.Invoke(6, OuterFrom, (4, 5), -1)
+constant OuterMade = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 2), Making, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "moved"))
+constant OuterRemade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "moved"), InstructionEntry(InstructionType.FieldLoad, "shape", (4, 3, -1)), InstructionEntry.LoadNumber(5, 7), Remaking)
+constant RemadeReturned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "moved"), InstructionEntry.Return(7))
+constant Rebuilding = OuterMade + OuterRemade + RemadeReturned
+constant RebuiltFunction = MlirFunction((MlirFunction.Shape, Outer), Outer, MethodEntry("Run", List(MemberEntry), "None", Rebuilding))
 IsOwned(name Text, depth = 0, seed = "") Boolean
-	MlirOwnership(MlirOwned.Copying).IsOwned("moved") is false
+	MlirOwnership(Copying).IsOwned("moved") is false
 	MlirOwnership(MlirOwned.Delaying.function).IsReread(3, "held")
 	MlirOwnership(MlirOwned.Rewriting.function).IsSafeRead(3, "moved")
 	MlirOwnership(MlirMembered.Moved.function).IsSafeRead(2, "entity")
@@ -21,7 +38,7 @@ IsHeap(kind Text) Boolean
 	isHeap and MlirShapes(function).IsPaired(kind) is false
 IsContained(name Text, depth = 0, seed = "") Boolean
 	MlirOwnership(MlirOwned.Owner.function).IsContained("moved")
-	MlirOwnership(MlirOwned.Rebuilt.function).IsFresh(MlirOwned.Rebuilt.function, 3, 2, 0)
+	MlirOwnership(RebuiltFunction).IsFresh(RebuiltFunction, 3, 2, 0)
 	for function.method.instructions
 		if value.kind is in MlirKinds.NameSteps and value.texts(0) is name
 			isLoad = value.kind is InstructionType.LoadVariableToRegister
@@ -31,8 +48,8 @@ IsContained(name Text, depth = 0, seed = "") Boolean
 	true
 IsFresh(inspected MlirFunction, at Number, register Number, depth Number) Boolean
 	MlirOwnership(MlirOwned.Owner.function).IsFresh(MlirInstances.Shapes, 2, 0, 0)
-	MlirOwnership(MlirOwned.Owner.function).IsFresh(MlirOwned.Moving, 2, 0, 0)
-	MlirOwnership(MlirOwned.Owner.function).IsFresh(MlirOwned.Moving, 4, 1, 0) is false
+	MlirOwnership(MlirOwned.Owner.function).IsFresh(Moving, 2, 0, 0)
+	MlirOwnership(MlirOwned.Owner.function).IsFresh(Moving, 4, 1, 0) is false
 	writer = MlirKinds(inspected).Writer(at, register)
 	if writer < 0
 		return false
@@ -57,7 +74,7 @@ IsReread(at Number, name Text) Boolean
 	false
 IsSafeRead(at Number, name Text) Boolean
 	MlirOwnership(MlirOwned.Owner.function).IsSafeRead(3, "moved")
-	MlirOwnership(MlirOwned.Copying).IsSafeRead(3, "moved") is false
+	MlirOwnership(Copying).IsSafeRead(3, "moved") is false
 	if IsReread(at, name)
 		return false
 	register = function.method.instructions(at).payload(0)
@@ -69,11 +86,11 @@ IsSafeRead(at Number, name Text) Boolean
 			return true
 	true
 IsEscaped(at Number, register Number, name Text) Boolean
-	MlirOwnership(MlirOwned.Copying).IsEscaped(4, 1, "moved")
+	MlirOwnership(Copying).IsEscaped(4, 1, "moved")
 	MlirOwnership(MlirOwned.Owner.function).IsEscaped(4, 1, "moved") is false
-	MlirOwnership(MlirOwned.Copying).IsEscaped(4, 0, "moved") is false
+	MlirOwnership(Copying).IsEscaped(4, 0, "moved") is false
 	MlirOwnership(MlirOwned.Owner.function).IsEscaped(2, 0, "moved") is false
-	MlirOwnership(MlirOwned.Rebuilt.function).IsLeaked(2, 0) is false
+	MlirOwnership(RebuiltFunction).IsLeaked(2, 0) is false
 	entry = function.method.instructions(at)
 	isStored = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
 	isLooped = entry.kind is InstructionType.LoopBegin and entry.payload(0) is register

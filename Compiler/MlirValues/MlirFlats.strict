@@ -15,7 +15,7 @@ constant Construction = InstructionEntry.Invoke(4, ("Strict/Math/Tripling", "fro
 constant FillingStart = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "listResult0"), InstructionEntry.LoadNumber(1, 2))
 constant Filling = FillingStart + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.LoadNumber(2, 3), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "listResult0"))
 constant MadeEnding = List(InstructionEntry) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "listResult0") + Construction + InstructionEntry.Return(4)
-constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", (List(InstructionEntry) + MlirOwned.Empty) + Filling + MadeEnding)
+constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", (List(InstructionEntry) + MlirOwnership.Empty) + Filling + MadeEnding)
 constant Made = MlirFlats(MlirFunction((Tripling, Summing), Tripling, Making), 2)
 constant Sample = MlirFlats(MlirFunction((Tripling, Summing), Tripling, Zed), 1)
 constant Listed = TypeEntry(Tripling, members = List(MemberEntry) + MemberEntry(Numbers, typeName = "Strict/Numbers"))

@@ -14,12 +14,12 @@ IsCall(at Number, depth Number) Boolean
 	depth < 4 and callees.Length > 0 and MlirFresh(callees.First).IsMethod(depth + 1, IsOwn(at, depth))
 IsOwn(at Number, depth Number) Boolean
 	MlirWired.FreshChecked.IsOwn(3, 0)
-	MlirFresh(MlirOwned.Rebuilt.function).IsCall(2, 0)
+	MlirFresh(MlirOwnership.RebuiltFunction).IsCall(2, 0)
 	instance = PayloadDecoder(function.method.instructions(at)).Instance
 	instance >= 0 then MlirOwnership(function).IsFresh(function, at, instance, depth) else false
 IsMethod(depth Number, isOwn Boolean) Boolean
-	MlirFresh(MlirOwned.Moving).IsMethod(0, false) is false
-	MlirFresh(MlirOwned.Returning).IsMethod(0, false)
+	MlirFresh(MlirOwnership.Moving).IsMethod(0, false) is false
+	MlirFresh(MlirOwnership.Returning).IsMethod(0, false)
 	for function.method.instructions
 		if value.kind is InstructionType.Return and IsReturn(index, depth, isOwn) is false
 			return false
