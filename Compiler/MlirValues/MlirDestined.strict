@@ -25,6 +25,8 @@ constant Write = InstructionType.InvokeWriteToList
 constant Swapped = MlirDestined(MlirFunction((MlirFlats.Tripling, MlirFlats.Summing), MlirFlats.Tripling, Swapping), 0)
 constant Lined = MlirDestined(MlirListDestined.Lined.function, 1)
 IsDestined Boolean
+	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Number", "Made", "Strict/Text"), List(Number), -1), 5) is false
+	Caller.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "inlined"), 5)
 	Made.IsDestined
 	Swapped.IsDestined is false
 	if MlirShapes(function).Count(function.method.returnType) is 0
@@ -51,6 +53,7 @@ IsLooped Boolean
 			loops = loops + 1
 	loops > 0
 IsEnding(start Number) Boolean
+	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Number", "to", "Strict/Text"), List(Number), -1), 5)
 	MlirDestined(MlirBytes.Flattening.function, 0).IsEnding(8)
 	MlirDestined(MlirBytes.Flattening.function, 0).IsEnding(7) is false
 	steps = function.method.instructions
@@ -103,35 +106,14 @@ Aim(entry InstructionEntry, compiled Texts) Texts
 	MlirDestined(MlirMembered.Moved.function, 4).Aim(MlirMembered.Moving(4), List(Text) + "x").Length is 4
 	if entry.kind is not InstructionType.Invoke
 		return compiled
-	next = Next(entry)
+	next = MlirFollowing(function, position).Next(entry)
 	if next.kind is Write
 		return MlirListDestined(function, position).Element(entry, next, compiled)
 	if next.kind is Inliner.Store
 		return Store(entry, next, compiled)
 	MlirMembered(function, position).Destine(entry, compiled)
-Next(entry InstructionEntry) InstructionEntry
-	Caller.Next(Calling(2)) is Calling(3)
-	MlirDestined(Caller.function, 5).Next(Calling(5)) is Calling(5)
-	MlirDestined(MlirChecks.Returning.function, 0).Next(Calling(0)) is InstructionEntry.Return(0)
-	Caller.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "inlined"), 5)
-	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Number", "to", "Strict/Text"), List(Number), -1), 5)
-	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Math/Vector2", "X", "Strict/Number"), List(Number), -1), 5)
-	steps = function.method.instructions
-	following = position + 1 < steps.Length then steps(position + 1) else entry
-	following.kind is InstructionType.CheckError and position + 2 < steps.Length then steps(position + 2) else following
-CheckedAt Number
-	MlirDestined(MlirListDestined.Checked.function, 9).CheckedAt is 10
-	MlirDestined(MlirListDestined.Lined.function, 9).CheckedAt is 9
-	MlirDestined(MlirSteps.Checker, 1).CheckedAt is 2
-	Caller.Store(Calling(2), Calling(1), List(Text) + "call") is ("call")
-	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Number", "Made", "Strict/Text"), List(Number), -1), 5) is false
-	steps = function.method.instructions
-	next = Next(steps(position))
-	isValidated = next.kind is InstructionType.Invoke then next.texts(1) is "Validated" else false
-	if isValidated is false or next.payload.Last is not steps(position).payload(0)
-		return position
-	steps(position + 1) is next then position + 1 else position + 2
 Store(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
+	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Math/Vector2", "X", "Strict/Number"), List(Number), -1), 5)
 	Caller.Store(Calling(2), Calling(3), List(Text) + "call")(1).EndsWith("@strict_flat_destine(%t2dold) : (f64) -> ()")
 	Caller.Store(Calling(2), Calling(5), List(Text) + "call") is ("call")
 	isStored = next.kind is Inliner.Store and next.payload(0) is entry.payload(0)
@@ -186,6 +168,8 @@ IsRead(entry InstructionEntry, at Number) Boolean
 	steps = function.method.instructions
 	entry.kind is InstructionType.IndexCall then MlirShapes(function).IsConsumed(steps, at, entry.payload(0)) else true
 IsPure(at Number, register Number) Boolean
+	Caller.Store(Calling(2), Calling(1), List(Text) + "call") is ("call")
+	MlirFollowing(Caller.function, Caller.position).Next(Calling(2)) is Calling(3)
 	Caller.IsPure(4, 2)
 	steps = function.method.instructions
 	reuse = LoadReuse(steps)

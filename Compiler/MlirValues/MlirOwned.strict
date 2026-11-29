@@ -69,7 +69,7 @@ IsContained(name Text, depth = 0, seed = "") Boolean
 	Owner.IsContained("moved")
 	Rebuilt.IsFresh(Rebuilt.function, 3, 2, 0)
 	for function.method.instructions
-		if value.kind is in MlirAlone.Named and value.texts(0) is name
+		if value.kind is in MlirKinds.NameSteps and value.texts(0) is name
 			isLoad = value.kind is InstructionType.LoadVariableToRegister
 			isSeed = seed is not "" and MlirDying(function, index).Load(value.payload(0)) is seed
 			if (isLoad then IsSafeRead(index, name) else isSeed or IsFresh(function, index, value.payload(0), depth)) is false
@@ -97,7 +97,7 @@ IsReread(at Number, name Text) Boolean
 	mutable isPassed = false
 	for Range(at + 1, function.method.instructions.Length)
 		entry = function.method.instructions(value)
-		if entry.kind is in MlirAlone.Named and entry.texts(0) is name
+		if entry.kind is in MlirKinds.NameSteps and entry.texts(0) is name
 			return isPassed and entry.kind is InstructionType.LoadVariableToRegister
 		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and register is in reuse.Reads(entry)
 	false

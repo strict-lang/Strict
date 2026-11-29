@@ -5,7 +5,7 @@ constant Checking = (InstructionEntry.Named(InstructionType.LoadVariableToRegist
 constant Checked = MlirAlone(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Checking)))
 constant Aliasing = (Checking(0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline1_self"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "inline1_self"), InstructionEntry.Return(1))
 constant Aliased = MlirAlone(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Aliasing)))
-constant Named = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
+constant Named = MlirKinds.NameSteps
 constant Reading = (InstructionType.FieldLoad, InstructionType.CheckError, InstructionType.Return)
 IsAlone(name Text) Boolean
 	Moving.IsAlone("moved")

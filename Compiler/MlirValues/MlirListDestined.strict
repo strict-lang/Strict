@@ -138,9 +138,9 @@ IsCollectedAt(at Number) Boolean
 	Lined.IsCollectedAt(9)
 	Checked.IsCollectedAt(9)
 	Lined.IsCollectedAt(8) is false
-	checkedAt = MlirDestined(function, at).CheckedAt
+	checkedAt = MlirFollowing(function, at).CheckedAt
 	checked = function.method.instructions(checkedAt)
-	written = MlirDestined(function, checkedAt).Next(checked)
+	written = MlirFollowing(function, checkedAt).Next(checked)
 	isWrite = written.kind is InstructionType.InvokeWriteToList
 	isWrite and Text.Combine(written.texts) is "forResult" and written.payload(0) is checked.payload(0)
 Iterated Text

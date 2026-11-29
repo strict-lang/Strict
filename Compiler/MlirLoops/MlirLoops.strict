@@ -21,6 +21,7 @@ constant Spelled = TextStarted + InstructionEntry.LoopBegin(0, -1) + Lettered + 
 constant TextCreated = ("    %t3a = arith.maximumf %t3n, %zero : f64", "    %t3r = func.call @strict_text_new(%t3a) : (f64) -> f64", "    llvm.store %zero, %spelled3 : f64, !llvm.ptr", "    llvm.store %t3r, %v_forResult : f64, !llvm.ptr")
 constant Spelling = MlirLoops(MlirFunction(List(TypeEntry) + TypeEntry.CharacterEntry, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Text", Spelled + InstructionEntry.Jump(InstructionType.LoopEnd, 6))), 3)
 Temp(suffix Text) Text
+	MlirLoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 9
 	Counting.Temp("k") is "%t0k"
 	"%t" + position + suffix
 Begin Texts
@@ -101,20 +102,6 @@ Items Texts
 	version = "    " + Temp("hv") + " = func.call @strict_list_version() : () -> i64"
 	itemizer = MlirDeferred(function, position).IsItemized(isChunk) then "items" else "hoisted"
 	MlirBytes(function, position).Hoist(Temp("h"), Temp("v"), itemizer) + version
-IsSpelling Boolean
-	MlirLoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 9
-	Spelling.IsSpelling
-	method = function.method
-	stored = MlirKinds(function).Store(position, "forResult")
-	start = stored > 0 then method.instructions(stored - 1) else method.instructions(position)
-	isEmptied = start.kind is InstructionType.LoadConstantToRegister and Text.Combine(start.texts) is ""
-	isText = isEmptied and MlirKinds(function).VariableKind(position, "forResult") is "Text"
-	if isText is false or method.LoopBeginOf(stored) is not method.LoopBeginOf(position)
-		return false
-	for Range(position + 1, method.LoopEndOf(position))
-		if MlirTexts(function, value).IsMisspelled(position)
-			return false
-	-1 is not in method.instructions(method.LoopEndOf(position)).payload
 Presized Texts
 	Counting.Presized.Length is 0
 	Text.Combine(MlirLoops(MlirGiven.Given.function, 2).Presized).IndexOf("@strict_record_list_given(%t2a, ") > 0
@@ -122,7 +109,8 @@ Presized Texts
 	MlirLoops(MlirParallel.Byting.function, 2).Presized.Length is 0
 	Spelling.Presized is TextCreated
 	isForked = MlirKernelChoice(function, position).IsCollected and MlirKernelChoice(function, position).IsParallel
-	if (MlirInstruction(function, position).IsCollecting or IsSpelling) is false or isForked
+	isSpelling = MlirSpelling(function, position).IsSpelling
+	if (MlirInstruction(function, position).IsCollecting or isSpelling) is false or isForked
 		return List(Text)
 	constant capacity = "    " + Temp("a") + " = arith.maximumf " + Temp("n") + ", %zero : f64"
 	reset = function.Store("%zero", "%spelled" + position)
@@ -130,7 +118,7 @@ Presized Texts
 	given = MlirGiven(function, position)
 	fresh = MlirListDestined(function, position)
 	listed = given.Member is "" then fresh.Creat(Temp("r"), Temp("a")) else given.Creat(Temp("r"), Temp("a"))
-	(List(Text) + capacity) + (IsSpelling then text else listed) + function.Store(Temp("r"), "%v_forResult")
+	(List(Text) + capacity) + (isSpelling then text else listed) + function.Store(Temp("r"), "%v_forResult")
 End Texts
 	MlirLoopFrame(Nested.function, Nested.position).Outered.Last is "    llvm.store %t0y, %v_outer : f64, !llvm.ptr"
 	MlirLoops(Counting.function, 1).End.Length is 8

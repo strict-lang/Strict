@@ -70,9 +70,9 @@ IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
 	MlirOwned(Probing.function, 2).Rewritten(ProbeMade, Probe, "").Last.EndsWith("%t2rd1c, %t2r1 : f64, !llvm.ptr")
 	if entry.kind is not InstructionType.Invoke
 		return false
-	checkedAt = MlirDestined(function, position).CheckedAt
+	checkedAt = MlirFollowing(function, position).CheckedAt
 	checked = function.method.instructions(checkedAt)
-	next = MlirDestined(function, checkedAt).Next(checked)
+	next = MlirFollowing(function, checkedAt).Next(checked)
 	isReturned = next.kind is InstructionType.Return and next.payload(0) is checked.payload(0)
 	exact = entry.texts(0) is owner.Name
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
@@ -133,7 +133,7 @@ IsKept(entry InstructionEntry) Boolean
 	Collector.IsKept(Calling)
 	Made.IsKept(Calling) is false
 	steps = function.method.instructions
-	next = MlirDestined(function, position).Next(entry)
+	next = MlirFollowing(function, position).Next(entry)
 	isStored = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) is entry.payload(0)
 	stored = isStored then next.texts(0) else ""
 	for Range(position + 1, steps.Length)

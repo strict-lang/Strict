@@ -24,7 +24,7 @@ Local Text
 		return ""
 	giving = MlirGiving(function, position)
 	name = giving.Holder
-	next = MlirDestined(function, position).Next(entry)
+	next = MlirFollowing(function, position).Next(entry)
 	isStore = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) is entry.payload(0)
 	isBack = isStore then next.texts(0) is name else false
 	isBack and Loads(name) is 1 and IsSeeded(name) and giving.HasOwner(position) is false then name else ""

@@ -8,7 +8,7 @@ Slots Texts
 	MlirRangeLoop(MlirLoops.Spelling.function, 3).Slots.Last is "    llvm.store %zero, %spelled3 : f64, !llvm.ptr"
 	MlirRangeLoop(MlirBytes.Flattening.function, 2).Slots.Last is MlirBytes.Flattening.Buffer.First
 	name = "%loop" + position
-	spelled = MlirLoops(function, position).IsSpelling then function.Slot("%spelled" + position) else List(Text)
+	spelled = MlirSpelling(function, position).IsSpelling then function.Slot("%spelled" + position) else List(Text)
 	if function.method.instructions(position).payload(1) is not 1
 		return function.Slot(name) + spelled + MlirBytes(function, position).Buffer
 	inner = "    " + name + " = llvm.alloca %one x i32 : (i64) -> !llvm.ptr"
