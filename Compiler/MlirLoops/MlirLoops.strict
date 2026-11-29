@@ -63,7 +63,7 @@ Read Texts
 	call = "    " + Temp("g") + " = func.call @strict_steady_item(" + Temp("h") + ", " + Temp("ea") + ", " + Temp("v")
 	widths = MlirWidths(function, position, "f64", "ki", MlirParameters.ReadScope)
 	loaded = widths.Load(Temp("g"), Temp("ep"), Temp("h"), MlirFunction.Iterated)
-	MlirDeferred(function, position).IsItemized(isChunk) then loaded else (at, call + ") : (!llvm.ptr, i64, f64) -> f64")
+	MlirLoopFrame(function, position).IsItemized(isChunk) then loaded else (at, call + ") : (!llvm.ptr, i64, f64) -> f64")
 Element Text
 	Listing.Element.StartsWith("    %t1g = func.call @strict_hoisted_item(%t1h, %t1c, %t1hv, %t1v)")
 	Bytewise.Element.StartsWith("    %t1g = func.call @strict_hoisted_byte_item(%t1hb, %t1h, %t1c, %t1hv, %t1v)")
@@ -100,7 +100,7 @@ Items Texts
 	if collection is "" or collection is "Text"
 		return List(Text)
 	version = "    " + Temp("hv") + " = func.call @strict_list_version() : () -> i64"
-	itemizer = MlirDeferred(function, position).IsItemized(isChunk) then "items" else "hoisted"
+	itemizer = MlirLoopFrame(function, position).IsItemized(isChunk) then "items" else "hoisted"
 	MlirBytes(function, position).Hoist(Temp("h"), Temp("v"), itemizer) + version
 Presized Texts
 	Counting.Presized.Length is 0

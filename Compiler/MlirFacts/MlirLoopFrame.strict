@@ -74,3 +74,15 @@ IsRanged Boolean
 	opened = function.method.instructions(begin)
 	covers = function.method.LoopEndOf(begin) >= position
 	opened.kind is InstructionType.LoopBegin and covers and opened.payload(1) is 1
+IsNested Boolean
+	MlirLoopFrame(MlirDeferred.Nesting.function, MlirDeferred.Nesting.position).IsNested
+	MlirLoopFrame(MlirDeferred.Doubling.function, MlirDeferred.Doubling.position).IsNested is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if function.method.instructions(value).kind is InstructionType.LoopBegin
+			return true
+	false
+IsItemized(isChunk Boolean) Boolean
+	MlirLoopFrame(MlirDeferred.Doubling.function, MlirDeferred.Doubling.position).IsItemized(true)
+	MlirLoopFrame(MlirDeferred.Doubling.function, MlirDeferred.Doubling.position).IsItemized(false) is false
+	MlirLoopFrame(MlirDeferred.Looping, 1).IsItemized(true) is false
+	isChunk and IsNested is false

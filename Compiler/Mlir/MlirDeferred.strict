@@ -1,10 +1,10 @@
 has function MlirFunction
 has position Number
-constant NumbersLoop = MlirLoopSamples.PickLoop
-constant FirstChecked = MlirLoopSamples.PickChecked
-constant ValueAdded = MlirLoopSamples.PickAdded
-constant Picking = MlirLoopSamples.Picking
-constant Reading = MlirDeferred(MlirFunction(List(TypeEntry) + MlirSteps.Rows, MlirSteps.Rows, MethodEntry("Picked", List(MemberEntry) + MlirSteps.Items, "Strict/List(Number)", Picking)), 2)
+constant NumbersLoop = GpuNumberSamples.PickLoop
+constant FirstChecked = GpuNumberSamples.PickChecked
+constant ValueAdded = GpuNumberSamples.PickAdded
+constant Picking = GpuNumberSamples.Picking
+constant Reading = MlirDeferred(GpuNumberSamples.PickingRows, 2)
 constant Doubling = MlirDeferred(MlirSteps.Doubling, 2)
 constant Original = List(Text) + "  original"
 constant Failing = ("    %failed = llvm.alloca %one x i1 : (i64) -> !llvm.ptr", "    %failedNot = arith.constant false", "    llvm.store %failedNot, %failed : i1, !llvm.ptr")
@@ -27,6 +27,7 @@ IsDeferring Boolean
 		isChecked = isChecked or kind is InstructionType.CheckError
 	isChecked
 IsKept(at Number) Boolean
+	MlirLoops(Looping, 1, true).Items.First.IndexOf("@strict_list_hoisted(%t1v)") > 0
 	Reading.IsKept(5)
 	entry = function.method.instructions(at)
 	kind = MlirLayout(function).Represent(MlirKinds(function).KindOf(at, entry.payload(0)))
@@ -49,28 +50,16 @@ Pack(original Texts) Texts
 	MlirWired.Pack(Doubling).IndexOf("%fs2g = arith.extf %fs2gn : f32 to f64") > 0
 	MlirWired.Pack(Doubling).IndexOf("%fh2g = arith.select %f2brain_for, %fh2gg, %fh2gw : f64") > 0
 	MlirDeferred(MlirFunction(Doubling.function, Packing = "for 32"), 2).Pack(Original) is Original
-	if function.Packing is not "" or MlirInstruction(function, position).Collection is not "List(Number)" or IsNested
+	isPacked = function.Packing is not "" or MlirInstruction(function, position).Collection is not "List(Number)"
+	if isPacked or MlirLoopFrame(function, position).IsNested
 		return original
 	label = "^loop" + position
 	halves = "^fhloop" + position + "packed"
 	targets = "[default: " + label + "generic, 32: ^fsloop" + position + "packed, 16: " + halves + ", 17: " + halves
 	switched = "    cf.switch " + Temp("zp") + " : i64, " + targets + "]"
 	(Formats + switched) + Variant("32", "s") + Variant("16", "h") + ("  " + label + "generic:") + original
-IsNested Boolean
-	Nesting.IsNested
-	Doubling.IsNested is false
-	for Range(position + 1, function.method.LoopEndOf(position))
-		if function.method.instructions(value).kind is InstructionType.LoopBegin
-			return true
-	false
-IsItemized(isChunk Boolean) Boolean
-	Doubling.IsItemized(true)
-	Doubling.IsItemized(false) is false
-	MlirDeferred(Looping, 1).IsItemized(true) is false
-	MlirLoops(Looping, 1, true).Items.First.IndexOf("@strict_list_hoisted(%t1v)") > 0
-	MlirLoops(Looping, 1, true).Read.Last.IndexOf("@strict_steady_item(%t1h, %t1ea, %t1v)") > 0
-	isChunk and IsNested is false
 Formats Texts
+	MlirLoops(Looping, 1, true).Read.Last.IndexOf("@strict_steady_item(%t1h, %t1ea, %t1v)") > 0
 	Doubling.Formats.Last is "    %f2brain_for = arith.cmpi eq, %t2zp, %t2zb : i64"
 	list = function.Load(Temp("zv"), "%r" + function.method.instructions(position).payload(0))
 	packed = "    " + Temp("zp") + " = func.call @strict_list_packed(" + Temp("zv") + ") : (f64) -> i64"

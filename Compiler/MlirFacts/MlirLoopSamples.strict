@@ -34,7 +34,3 @@ constant SumStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVari
 constant Summed = NumbersLoop + ElementRead + SumAdded + SumStored
 constant Summing = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + MlirSteps.Items, "Strict/Number", Summed))
 constant FastSumming = MlirFunction(Summing.types, Summing.type, Summing.method, List(Number), 1)
-constant PickLoop = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
-constant PickChecked = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (2, 1, -1)), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2))
-constant PickAdded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "value"), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult"))
-constant Picking = PickLoop + PickChecked + PickAdded + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
