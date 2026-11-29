@@ -114,7 +114,7 @@ IsKeepingCall(at Number, allowed Texts, depth Number) Boolean
 	if callees.Length is 0 or depth > 6
 		return false
 	callee = MlirCarried(callees.First, false)
-	callee.IsPassing(value, at, allowed, depth) and callee.IsReturning(callee.Typed, depth)
+	callee.IsPassing(value, at, allowed, depth) and callee.IsReturning(MlirCarry(callee.function).Typed, depth)
 IsPassing(caller MlirCarried, at Number, allowed Texts, depth Number) Boolean
 	Returning.IsPassing(Carrying, 5, Kept, 0)
 	Returning.IsPassing(Carrying, 5, Kept, 7) is false
@@ -124,7 +124,7 @@ IsPassing(caller MlirCarried, at Number, allowed Texts, depth Number) Boolean
 	count = PayloadDecoder(entry).ArgumentCount
 	for positions
 		parameter = index < count then function.Parameters(index + 1) else "value"
-		if parameter is in Typed and caller.IsKeptValue(at, entry.payload(value), allowed, depth) is false
+		if parameter is in MlirCarry(function).Typed and caller.IsKeptValue(at, entry.payload(value), allowed, depth) is false
 			return false
 	true
 IsReturning(allowed Texts, depth Number) Boolean
@@ -135,14 +135,3 @@ IsReturning(allowed Texts, depth Number) Boolean
 			if IsKeptValue(index, value.payload(0), allowed, depth) is false
 				return false
 	true
-Typed Texts
-	Returning.Typed is ("outer")
-	MlirCarried(MlirFunction(Types, MlirInstances.Outer, Same)).Typed is ("value", "outer")
-	returned = TypeEntry.ShortName(function.method.returnType)
-	(TypeEntry.ShortName(function.type.Name) is returned then ("value") else List(Text)) + NameCarry(returned)
-NameCarry(returned Text) Texts
-	Returning.NameCarry("Outer") is ("outer")
-	Returning.NameCarry("Shape").Length is 0
-	for function.method.parameters
-		if TypeEntry.ShortName(value.typeName) is returned
-			value.Name

@@ -3,7 +3,6 @@ constant Scalars = ("Number", "Boolean", "None", "Text")
 constant Checking = InstructionEntry.Invoke(3, ("Strict/Outer", "Validated", "Strict/Outer", "outer"), 2, 2)
 constant Calling = MethodEntry("Run", List(MemberEntry), "None", MlirOwned.OuterMade.Slice(0, 3) + Checking)
 constant Checked = MlirFresh(MlirFunction(MlirOwned.Rebuilt.function, method = Calling))
-constant Itself = MlirFresh(MlirFunction(MlirCarried.Types, MlirCarried.Holder, MlirCarried.Itself))
 IsCall(at Number, depth Number) Boolean
 	Checked.IsCall(3, 0) is false
 	entry = function.method.instructions(at)
@@ -28,8 +27,8 @@ IsMethod(depth Number, isOwn Boolean) Boolean
 			return false
 	true
 IsReturn(at Number, depth Number, isOwn Boolean) Boolean
-	Itself.IsMethod(0, true)
-	Itself.IsMethod(0, false) is false
+	MlirWired.FreshItself.IsMethod(0, true)
+	MlirWired.FreshItself.IsMethod(0, false) is false
 	steps = function.method.instructions
 	register = steps(at).payload(0)
 	writer = MlirKinds(function).Writer(at, register)
@@ -40,11 +39,9 @@ IsReturn(at Number, depth Number, isOwn Boolean) Boolean
 	kind = MlirLayout(function).Represent(MlirKinds(function).KindOf(at, register))
 	kind is in Scalars or MlirOwned(function, 0).IsFresh(function, at, register, depth)
 IsLocal(name Text, at Number, depth Number, isOwn Boolean) Boolean
-	Itself.IsLocal("value", 1, 0, true)
-	Itself.IsLocal("value", 1, 0, false) is false
+	MlirWired.FreshItself.IsLocal("value", 1, 0, true)
+	MlirWired.FreshItself.IsLocal("value", 1, 0, false) is false
 	if depth >= 4
 		return false
 	isSelf = name is "value" and MlirWholeFunction(function).IsInsideLoop(at) is false
-	if isSelf and "value" is in MlirCarried(function, false).Typed
-		return isOwn
-	MlirOwned(function, 0).IsOwned(name, depth + 1)
+	isSelf and "value" is in MlirCarry(function).Typed then isOwn else MlirOwned(function, 0).IsOwned(name, depth + 1)
