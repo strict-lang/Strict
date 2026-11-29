@@ -16,8 +16,17 @@ TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFul
 			failed = Verify(pending, root, listed is "")
 		else
 			failed = RunFolders(Commands("test", pending, root, isMutating, isFull))
-	for files - pending
-		failed = failed + Execute(isMutating = isMutating).Cache(value)
+	failed + Replay(files - pending, isMutating)
+Replay(cached Texts, isMutating Boolean) Number slow
+	logger.Capture(true) is ""
+	Folders.Replay(List(Text) + "Examples/Sum.strict", false) is 0
+	logger.Capture(false).IndexOf("All tests passed in Examples/Sum.strict") >= 0
+	mutable failed = 0
+	for cached
+		survivors = Execute(isMutating = isMutating).Cache(value)
+		if survivors is 0
+			logger.Log(Execute.Summary(0, value))
+		failed = failed + survivors
 	failed
 Gather(folder Text, isRecursive Boolean, listed Text) Texts slow
 	Directory.Create("Compiler/output/Listed") is not Error and Directory.Create("Compiler/output/Listed/obj") is not Error
