@@ -27,39 +27,8 @@ constant Nesting = NumbersLoop + StepStored + StepLoads + StepCompared + StepCal
 constant Nested = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Nested", (MlirSteps.Items, Offset), "Strict/List(Number)", Nesting), Float = "f32", Guarded = 2)
 constant MaximumDivisors = 20
 constant DivisorShift = 32
-Sit(position Number) Texts
-	MlirGuards(Nested, 2).Sit(11) is ("offset")
-	ShiftOrigins.Variable(4, "index").Length is 0 and ShiftOrigins.Variable(7, "value") is ("?")
-	Shifts.Sit(6) is ("offset")
-	Shifts.Sit(5) is ("?")
-	entry = function.method.instructions(position)
-	kind = entry.kind
-	if kind > InstructionType.ArithmeticSeparator and kind < InstructionType.BinaryOperatorsSeparator
-		origins = MlirOrigins(function, at)
-		return origins.Origins(position, entry.payload(1)) + origins.Origins(position, entry.payload(2))
-	if kind is InstructionType.IndexCall
-		return MlirOrigins(function, at).Origins(position, entry.payload(1))
-	if kind is InstructionType.LoopBegin
-		return MlirOrigins(function, at).Origins(position, entry.payload(0))
-	isFloor = kind is InstructionType.Invoke and PayloadDecoder(entry).Text(2) is "Floor"
-	isFloor then MlirOrigins(function, at).Floor(position, entry) else List(Text) + "?"
-Parameters Texts
-	MlirGuards(Nested, 2).Sit(12) is ("?")
-	Shifts.Named is ExactNamed
-	ShiftOrigins.Call(5, LengthCall).Length is 0
-	Shifts.Parameters is ("offset")
-	mutable names = List(Mutable(Text))
-	candidates = MlirCalleeGuards(function, at).FreeNumbers
-	for Range(at + 1, function.method.LoopEndOf(at))
-		origins = Sit(value)
-		if "?" is not in origins
-			names = names + MlirOrigins(function, at).Whole(origins)
-		if function.method.instructions(value).kind is InstructionType.Invoke
-			names = names + MlirCalleeGuards(function, value).Sites(candidates, 0)
-	for names.Unique
-		if value is in candidates
-			value
 IsUseful Boolean
+	ShiftOrigins.Call(5, LengthCall).Length is 0
 	Shifts.IsUseful
 	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).IsUseful is false
 	MlirGuards(MlirFunction(MlirGroups.Norming.function, Float = "f32", Group = 11), 2).IsUseful
@@ -67,7 +36,7 @@ IsUseful Boolean
 	if function.Float is not "f32"
 		return false
 	for Range(at + 1, function.method.LoopEndOf(at))
-		if "?" is not in Sit(value)
+		if "?" is not in MlirOrigins(function, at).Sit(value)
 			return true
 	false
 Reads Texts
@@ -81,7 +50,8 @@ Reads Texts
 			names = names + function.method.instructions(value).texts(0)
 	names.Unique
 IsSingle(position Number) Boolean
-	MlirGuards(Nested, 2).Sit(8) is ("offset", "offset")
+	ShiftOrigins.Variable(4, "index").Length is 0 and ShiftOrigins.Variable(7, "value") is ("?")
+	MlirOrigins(Nested, 2).Sit(8) is ("offset", "offset")
 	Shifts.IsSingle(6)
 	Shifts.IsSingle(5) is false
 	entry = function.method.instructions(position)
@@ -91,6 +61,7 @@ IsSingle(position Number) Boolean
 	isRows = MlirKernelChoice(function, position).IsRows(MlirKinds(function).VariableKind(position, name))
 	isRows is false and MlirKinds(function).Store(position, name) < function.Guarded
 Mask Number
+	MlirOrigins(Nested, 2).Sit(12) is ("?")
 	Shifts.Mask > 0
 	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).Mask is 0
 	MlirGuards(MlirPassed.Wrapped, 2).Mask is 2 ^ 32 + 3
@@ -99,7 +70,7 @@ Mask Number
 	mutable mask = 0
 	divisors = MlirPassed(MlirFunction(function, Guarded = at), at).Divisors
 	for MlirGpuCheck(function, at).Free
-		mask = value is in Parameters or value is in Reads then mask + 2 ^ index else mask
+		mask = value is in MlirCalleeGuards(function, at).Parameters or value is in Reads then mask + 2 ^ index else mask
 		mask = index < MaximumDivisors and value is in divisors then mask + 2 ^ (DivisorShift + index) else mask
 	mask
 Kernel Texts
@@ -108,7 +79,8 @@ Kernel Texts
 	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).Kernel.Length is 0
 	IsUseful then MlirDevice(function, at).Kernel + MlirFormats(function, at).Kernels else List(Text)
 Named Texts
-	MlirGuards(Nested, 2).Sit(10) is ("offset")
+	Shifts.Named is ExactNamed
+	MlirOrigins(Nested, 2).Sit(10) is ("offset")
 	Shifts.Named.Last.EndsWith("(dense<0> : tensor<9xi64>) : !llvm.array<9 x i64>")
 	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).Named.Last.EndsWith("!llvm.array<2 x i64>")
 	name = MlirKernelName(MlirFunction(function, Float = "f64", Guarded = -1), at).Name

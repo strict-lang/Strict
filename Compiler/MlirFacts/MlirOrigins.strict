@@ -94,3 +94,17 @@ IsWhole(slot Text) Boolean
 	MlirOrigins(MlirGuards.Nested, 10).IsWhole("%r6") is false
 	MlirOrigins(MlirGuards.Nested, 10).IsKnown(List(Text) + "ab6") is false
 	IsKnown(List(Text) + slot) and "/" is not in Origins(at, slot.Substring(2) to Number)
+Sit(position Number) Texts
+	MlirOrigins(MlirGuards.Nested, 2).Sit(11) is ("offset")
+	MlirOrigins(MlirGuards.Shifts.function, MlirGuards.Shifts.at).Sit(6) is ("offset")
+	MlirOrigins(MlirGuards.Shifts.function, MlirGuards.Shifts.at).Sit(5) is ("?")
+	entry = function.method.instructions(position)
+	kind = entry.kind
+	if kind > InstructionType.ArithmeticSeparator and kind < InstructionType.BinaryOperatorsSeparator
+		return Origins(position, entry.payload(1)) + Origins(position, entry.payload(2))
+	if kind is InstructionType.IndexCall
+		return Origins(position, entry.payload(1))
+	if kind is InstructionType.LoopBegin
+		return Origins(position, entry.payload(0))
+	isFloor = kind is InstructionType.Invoke and PayloadDecoder(entry).Text(2) is "Floor"
+	isFloor then Floor(position, entry) else List(Text) + "?"

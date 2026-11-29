@@ -1,7 +1,6 @@
 has function MlirFunction
 has at Number
-constant Shifts = MlirGuards.Shifts
-constant ShiftOrigins = MlirGuards.ShiftOrigins
+constant ShiftOrigins = MlirOrigins(MlirLoopSamples.Shifted, 2)
 FreeNumbers Texts
 	MlirCalleeGuards(MlirGuards.Shifted, 2).FreeNumbers is ("offset")
 	for MlirGpuCheck(function, at).Free
@@ -28,12 +27,12 @@ Resolve(sub MlirFunction, args Numbers, used Texts) Texts
 	result
 SubSites(sub MlirFunction, candidates Texts, depth Number) Texts
 	MlirCalleeGuards(MlirGuards.Shifted, 6).SubSites(MlirGuards.Shifted, List(Text), 0) is ("offset")
-	guards = MlirGuards(sub, 0)
+	subOrigins = MlirOrigins(sub, 0)
 	mutable names = List(Text)
 	for sub.method.instructions
-		origins = guards.Sit(index)
+		origins = subOrigins.Sit(index)
 		if "?" is not in origins
-			names = names + MlirOrigins(guards.function, guards.at).Whole(origins)
+			names = names + subOrigins.Whole(origins)
 		if value.kind is InstructionType.Invoke
 			names = names + MlirCalleeGuards(sub, index).Sites(PassedNames(sub, index, candidates), depth + 1)
 	names
@@ -42,11 +41,10 @@ PassedNames(caller MlirFunction, callPos Number, candidates Texts) Texts
 	entry = caller.method.instructions(callPos)
 	if entry.kind is not InstructionType.Invoke
 		return candidates
-	guards = MlirGuards(caller, callPos)
 	args = PayloadDecoder(entry).Arguments
 	sub = MlirCallees(caller.types).Call(caller, callPos)
 	members = sub.Length is 0 then candidates else Filter(candidates, sub.First.method.ParameterNames)
-	members + PassedArgs(args, sub, MlirOrigins(guards.function, guards.at))
+	members + PassedArgs(args, sub, MlirOrigins(caller, callPos))
 Filter(candidates Texts, params Texts) Texts
 	MlirCalleeGuards(MlirGuards.Shifted, 6).Filter(("a", "b"), List(Text) + "a") is List(Text) + "b"
 	for candidates
@@ -62,17 +60,30 @@ WithWhole(callee MlirFunction) MlirFunction
 	entry = function.method.instructions(at)
 	if entry.kind is not InstructionType.Invoke or function.Guarded < 0 and function.Whole.Length is 0
 		return callee
-	allowed = function.Whole.Length > 0 then function.Whole else MlirGuards(function, function.Guarded).Parameters
+	allowed = function.Whole.Length > 0 then function.Whole else MlirCalleeGuards(function, function.Guarded).Parameters
 	owned = callee.type.Name is function.type.Name then WholeMembers(allowed, callee) else List(Text)
-	combined = (owned + WholeArguments(PayloadDecoder(entry).Arguments, callee, MlirGuards(function, at))).Unique
+	combined = (owned + WholeArguments(PayloadDecoder(entry).Arguments, callee, MlirOrigins(function, at))).Unique
 	combined.Length is 0 then callee else MlirFunction(callee, Whole = combined)
 WholeMembers(allowed Texts, callee MlirFunction) Texts
 	MlirCalleeGuards(MlirGuards.Shifted, 6).WholeMembers(List(Text) + "offset", MlirGuards.Shifted).Length is 0
 	for allowed
 		if value is in MlirDeviceMembers(callee).Names
 			value
-WholeArguments(args Numbers, callee MlirFunction, guards MlirGuards) Texts
-	MlirCalleeGuards(MlirGuards.Shifted, 6).WholeArguments(List(Number), MlirGuards.Shifted, Shifts).Length is 0
+WholeArguments(args Numbers, callee MlirFunction, origins MlirOrigins) Texts
+	MlirCalleeGuards(MlirGuards.Shifted, 6).WholeArguments(List(Number), MlirGuards.Shifted, ShiftOrigins).Length is 0
 	for callee.method.parameters
-		if index < args.Length and MlirOrigins(guards.function, guards.at).IsWhole("%r" + args(index))
+		if index < args.Length and origins.IsWhole("%r" + args(index))
 			value.Name
+Parameters Texts
+	MlirCalleeGuards(MlirGuards.Shifted, 2).Parameters is ("offset")
+	mutable names = List(Mutable(Text))
+	candidates = FreeNumbers
+	for Range(at + 1, function.method.LoopEndOf(at))
+		origins = MlirOrigins(function, at).Sit(value)
+		if "?" is not in origins
+			names = names + MlirOrigins(function, at).Whole(origins)
+		if function.method.instructions(value).kind is InstructionType.Invoke
+			names = names + MlirCalleeGuards(function, value).Sites(candidates, 0)
+	for names.Unique
+		if value is in candidates
+			value

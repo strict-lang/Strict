@@ -57,7 +57,7 @@ Assumed Texts
 	Exact.Given(1) is "    llvm.store %f_offset_s, %v_offset : f32, !llvm.ptr"
 	Exact.Given(2) is "    %e_offset_s = arith.constant -9223372036854775808 : i64"
 	mutable lines = MlirPassed(function, position).Assumed
-	for MlirGuards(function, position).Parameters
+	for MlirCalleeGuards(function, position).Parameters
 		lines = lines + MlirTyped.Integer.Store("%one", "%v_" + value + "_q")
 	lines
 Function Texts
