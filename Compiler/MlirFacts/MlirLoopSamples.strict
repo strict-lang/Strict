@@ -22,3 +22,5 @@ constant PairedProduct = (InstructionEntry(InstructionType.IndexCall, "input", (
 constant PairedMethod = MethodEntry("Paired", (Input, Count), "Strict/List(Number)", CountedLoop + PairedNext + PairedProduct + InstructionEntry.Jump(InstructionType.LoopEnd, 7))
 constant Paired = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, PairedMethod)
 constant SinglePaired = MlirFunction(Paired, Float = "f32")
+constant ReturningLoop = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
+constant Returned = MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Number", ReturningLoop))

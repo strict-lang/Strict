@@ -1,22 +1,22 @@
-has calls MlirCalls
+has position Number
 has isTexted Boolean
 has declared Text = ""
-constant Plain = MlirTextLists(MlirCalls(MlirCalls.Shapes, 2), false)
-constant Texted = MlirTextLists(MlirCalls(MlirCalls.Shapes, 2), true, "List")
+constant Plain = MlirTextLists(2, false)
+constant Texted = MlirTextLists(2, true, "List")
 IsListed Boolean
 	Texted.IsListed and Plain.IsListed is false
 	MlirTextLists(Texted, declared = "List(Character)").IsListed
 	isTexted and TypeEntry.ShortName(declared) is in ("List", "List(Character)")
 Instance Text
 	Plain.Instance is "%t2m" and Texted.Instance is "%t2x"
-	MlirTemps(calls.position).Temp(isTexted then "x" else "m")
+	MlirTemps(position).Temp(isTexted then "x" else "m")
 Result Text
 	Plain.Result is "%t2r" and Texted.Result is "%t2l"
-	MlirTemps(calls.position).Temp(IsListed then "l" else "r")
+	MlirTemps(position).Temp(IsListed then "l" else "r")
 Converted Texts
 	Plain.Converted.Length is 0
 	Texted.Converted is List(Text) + "    %t2x = func.call @strict_text_list(%t2m) : (f64) -> f64"
-	line = "    " + Instance + " = func.call @strict_text_list(" + MlirTemps(calls.position).Temp("m") + ") : (f64) -> f64"
+	line = "    " + Instance + " = func.call @strict_text_list(" + MlirTemps(position).Temp("m") + ") : (f64) -> f64"
 	isTexted then List(Text) + line else List(Text)
 Call(loads Texts, defaults Texts, call Text) Texts
 	Plain.Call("a", "b", "c") is ("a", "b", "c")
@@ -26,5 +26,5 @@ Back Texts
 	Plain.Back.Length is 0
 	Texted.Back is List(Text) + "    %t2r = func.call @strict_characters_text(%t2l) : (f64) -> f64"
 	call = " = func.call @strict_characters_text(" + Result + ") : (f64) -> f64"
-	line = "    " + MlirTemps(calls.position).Temp("r") + call
+	line = "    " + MlirTemps(position).Temp("r") + call
 	IsListed then List(Text) + line else List(Text)

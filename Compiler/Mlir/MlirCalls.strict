@@ -89,7 +89,7 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	if callee.instructions.Length is 0 and target.IsForeign is false
 		return List(Text) + function.Unsupport("call of " + type.Name + "." + decoder.Text(2))
 	types = Text.Combine(MlirTemps(position).ArgumentTypes(target.Parameters.Length), ", ")
-	texts = MlirTextLists(value, MlirHelpers(function, position).IsTextListCall(entry, type), callee.declaredType)
+	texts = MlirTextLists(position, MlirHelpers(function, position).IsTextListCall(entry, type), callee.declaredType)
 	names = Text.Combine(List(Text) + texts.Instance + MlirTemps(position).ArgumentNames(callee.parameters.Length), ", ")
 	called = "    " + texts.Result + " = func.call @" + MlirCached(target).Called
 	call = called + "(" + names + ") : (" + types + ") -> f64"
