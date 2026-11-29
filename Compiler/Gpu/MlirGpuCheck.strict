@@ -13,16 +13,16 @@ constant Controls = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIf
 constant Values = ("Number", "Boolean")
 constant Brief = (MlirSteps.Emptied, InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 123))
 constant Words = MethodEntry(GpuNumberSamples.Ranged, instructions = Brief + GpuNumberSamples.Ranged.instructions.Slice(3, 5))
-constant Short = MlirGpuCheck(MlirFunction(MlirLoops.Ranging.function, method = Words), 3)
+constant Short = MlirGpuCheck(MlirFunction(MlirSteps.Ranging, method = Words), 3)
 constant Heading = MlirGpuCheck(MlirFunction(List(TypeEntry) + GpuChoiceSamples.Headed, GpuChoiceSamples.Headed, GpuChoiceSamples.Heading), 2)
 constant Rows = ("", "List(Number)", "List(Numbers)", "List(List(Number))")
 constant Compiled = MlirGpuCheck(MlirParallel.Compiling.function, 2)
 IsGpu Boolean
-	MlirGpuCheck(MlirLoops.Ranging.function, 3).IsGpu and Short.IsGpu is false
+	MlirGpuCheck(MlirSteps.Ranging, 3).IsGpu and Short.IsGpu is false
 	MlirGpuCheck(MlirSteps.Doubling, 2).IsGpu and Compiled.IsGpu is false
 	MlirCost(function, position).IsCompiler then false else IsShort is false and IsKernelLoop
 IsShort Boolean
-	Short.IsShort and Doubling.IsShort is false and MlirGpuCheck(MlirLoops.Ranging.function, 3).IsShort is false
+	Short.IsShort and Doubling.IsShort is false and MlirGpuCheck(MlirSteps.Ranging, 3).IsShort is false
 	opened = function.method.instructions(position)
 	counted = opened.payload(1) is 1 then opened.payload(2) else opened.payload(0)
 	count = MlirInstruction(function, position).Constant(counted, -1)

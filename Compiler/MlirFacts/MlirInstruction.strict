@@ -31,15 +31,15 @@ Instance(entry InstructionEntry) Number
 	MlirInstruction(MlirTexts.Listing, 1).Instance(MlirTexts.ToNumbers) is 0
 	PayloadDecoder(entry).Instance
 Collection Text
-	MlirInstruction(MlirLoops.Counting.function, MlirLoops.Counting.position).Collection is ""
+	MlirInstruction(MlirSteps.Counting, MlirLoops.Counting.position).Collection is ""
 	entry = function.method.instructions(position)
 	if entry.payload(1) is 1
 		return ""
 	kind = MlirLayout(function).Represent(MlirKinds(function).KindOf(position, entry.payload(0)))
 	kind is "Text" or kind.StartsWith("List(") then kind else ""
 IsCollecting Boolean
-	MlirInstruction(MlirLoops.Collecting.function, MlirLoops.Collecting.position).IsCollecting
-	MlirInstruction(MlirLoops.Counting.function, MlirLoops.Counting.position).IsCollecting is false
+	MlirInstruction(MlirSteps.Collecting, MlirLoops.Collecting.position).IsCollecting
+	MlirInstruction(MlirSteps.Counting, MlirLoops.Counting.position).IsCollecting is false
 	for position
 		entry = function.method.instructions(position - 1 - index)
 		if entry.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)

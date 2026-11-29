@@ -4,7 +4,7 @@ constant Accesses = (InstructionType.IndexCall, InstructionType.InvokeWriteToLis
 IsSimple Boolean
 	MlirKernelShape(MlirKernel.Doubling.function, MlirKernel.Doubling.position).IsSimple
 	MlirKernelShape(MlirKernel.Calling.function, MlirKernel.Calling.position).IsSimple is false
-	MlirKernelShape(MlirLoops.Counting.function, 0).IsSimple is false
+	MlirKernelShape(MlirSteps.Counting, 0).IsSimple is false
 	entry = function.method.instructions(position)
 	isCounted = entry.kind is InstructionType.LoopBegin and entry.payload(1) is not 1
 	if isCounted is false or function.FastLoop >= 0 or MlirInstruction(function, position).Collection is "Text"

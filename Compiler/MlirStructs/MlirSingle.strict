@@ -22,7 +22,7 @@ constant Accumulated = ("    %t8s = arith.mulf %t2gs, %t6s fastmath<contract> : 
 constant LoopNext = ("    %t2one = arith.constant 1 : i64", "    %t2next = arith.addi %t2ki, %t2one : i64", "    cf.br ^loop2(%t2next, %t9s : i64, f64)")
 constant LoopExit = ("  ^loop2exit:", "    llvm.store %t2u0, %v_sum : f64, !llvm.ptr", "    llvm.store %t2x, %v_index : f64, !llvm.ptr", "    llvm.store %t2y, %v_value : f64, !llvm.ptr")
 constant Fast = FastLength + InputLength + InputCovered + Holders + LoopInputs + LoopStart + LoopHeader + HolderRead + InputRead + Accumulated + LoopNext + LoopExit
-constant Counting = MlirSingle(MlirLoops.Counting.function, 0)
+constant Counting = MlirSingle(MlirSteps.Counting, 0)
 constant ScaleLoaded = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "scale"))
 constant ValueStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "value"), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
 constant IndexStored = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "index"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))

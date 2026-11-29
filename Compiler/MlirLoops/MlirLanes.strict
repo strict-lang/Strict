@@ -123,7 +123,7 @@ IsLaneEntry(at Number) Boolean
 	isNamed and MlirShapes(function).IsPacked(entry.texts(entry.kind is InstructionType.FieldLoad then 1 else 0))
 IsTouched Boolean
 	MlirLanes(Collecting, 2).IsTouched
-	MlirLanes(MlirLoops.Listing.function, 1).IsTouched is false
+	MlirLanes(MlirSteps.Listing, 1).IsTouched is false
 	kinds = MlirKinds(function)
 	element = kinds.ElementKind(kinds.KindOf(position, function.method.instructions(position).payload(0)))
 	if MlirShapes(function).IsPacked(element)

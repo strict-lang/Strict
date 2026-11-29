@@ -56,7 +56,7 @@ Check(entry InstructionEntry, register Number, continuation Text) Texts
 Counted Texts
 	CountLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
 	CountLoaded.Counted.Last is "  ^loop1counted:"
-	MlirChecks(MlirLoops.Counting.function, 0).Counted.Length is 0
+	MlirChecks(MlirSteps.Counting, 0).Counted.Length is 0
 	StartLoaded.Counted.First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
 	StartLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
 	entry = function.method.instructions(position)

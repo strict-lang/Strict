@@ -114,7 +114,7 @@ Started Texts
 	saved = (function.Load(Temp("x"), "%v_index"), function.Load(Temp("y"), "%v_value"))
 	results = MlirBytes(function, position).Start(Temp("r"), Temp("ri"))
 	isCollecting = MlirInstruction(loops.function, loops.position).IsCollecting
-	lines + saved + loops.Outered + (isCollecting then results else List(Text))
+	lines + saved + MlirLoopFrame(loops.function, loops.position).Outered + (isCollecting then results else List(Text))
 Counted Texts
 	Doubling.Counted.Last is "  ^loop2body:"
 	Doubling.Counted(0) is "    %t2ni = arith.fptosi %t2n : f64 to i64"
@@ -165,12 +165,13 @@ Exited Texts
 	Doubling.Exited(3) is "    llvm.store %t2y, %v_value : f64, !llvm.ptr"
 	MlirFastLoop(MlirBytes.Flattening.function, 2).Exited(1) is MlirBytes.Flattening.Unbuffer("%t2r").First
 	loops = MlirLoops(function, function.method.LoopEndOf(position))
+	frame = MlirLoopFrame(loops.function, loops.position)
 	helper = MlirParallel(function, position).Filler
 	filled = MlirMemory(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
 	restored = (function.Store(Temp("x"), "%v_index"), function.Store(Temp("y"), "%v_value"))
 	isFilled = MlirInstruction(function, position).IsCollecting and MlirKernelShape(function, position).Flattened is 0
 	collected = isFilled then List(Text) + filled else MlirBytes(function, position).Unbuffer(Temp("r"))
-	List(Text) + ("  ^loop" + position + "exit:") + collected + restored + loops.Restore(position)
+	List(Text) + ("  ^loop" + position + "exit:") + collected + restored + frame.Restore(position)
 Emit(at Number) Texts
 	Doubling.Emit(4).First is "    %t4p = llvm.getelementptr %t2h_numbers[%t2ki] : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 	Doubling.Emit(7).Last is "    llvm.store %t7e, %t7p : f64, !llvm.ptr"

@@ -22,7 +22,7 @@ constant Stepped = ("    %t17s = arith.addi %t6u0, %t15s : i64", "    %t6whnext 
 Versioned Texts
 	Text.Combine(Row.Versioned).IndexOf(Entering) > 0
 	Row.Versioned.Last is "  ^loop6generic:"
-	MlirWholeLoop(MlirLoops.Counting.function, 0).Versioned.Length is 0
+	MlirWholeLoop(MlirSteps.Counting, 0).Versioned.Length is 0
 	Text.Combine(MlirLoops(MlirWhole.Row.function, 6).Begin).IndexOf("  ^loop6generic:") > 0
 	if MlirWhole(function, position).IsWhole is false
 		return List(Text)

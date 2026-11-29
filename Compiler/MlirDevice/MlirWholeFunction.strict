@@ -36,7 +36,7 @@ Symbol Text
 IsWhole Boolean
 	Row.IsWhole
 	Halving.IsWhole
-	MlirWholeFunction(MlirLoops.Counting.function).IsWhole is false
+	MlirWholeFunction(MlirSteps.Counting).IsWhole is false
 	Empty.IsWhole is false
 	MlirWholeFunction(MlirArguments.Halfway.functions.First).IsWhole is false
 	MlirWholeFunction(Nesting).IsWhole
@@ -119,7 +119,7 @@ IsPlain(entry InstructionEntry) Boolean
 IsCounted(at Number) Boolean
 	Nested.Kinds is ("o")
 	MlirWholeFunction(MlirLanes.Collecting).IsAllowed(4, 0) is false
-	MlirWholeFunction(MlirLoops.Listing.function).IsAllowed(1, 0) is false
+	MlirWholeFunction(MlirSteps.Listing).IsAllowed(1, 0) is false
 	Row.IsCounted(6)
 	MlirInstruction(function, at).Collection is ""
 IsLocal(name Text, at Number) Boolean

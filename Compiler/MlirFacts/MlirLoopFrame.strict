@@ -1,0 +1,33 @@
+has function MlirFunction
+has position Number
+RangeBounds(entry InstructionEntry) Texts
+	prefix = MlirTemps(position).Temp("")
+	start = function.Load(prefix + "b", "%r" + entry.payload(0))
+	end = function.Load(prefix + "e", "%r" + entry.payload(2))
+	constant isDown = "    " + prefix + "d = arith.cmpf olt, " + prefix + "e, " + prefix + "b : f64"
+	constant up = "    " + prefix + "u = arith.subf " + prefix + "e, " + prefix + "b : f64"
+	constant down = "    " + prefix + "w = arith.subf " + prefix + "b, " + prefix + "e : f64"
+	constant count = "    " + prefix + "n = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
+	constant one = "    " + prefix + "p = arith.constant 1.0 : f64"
+	constant minusOne = "    " + prefix + "q = arith.constant -1.0 : f64"
+	constant step = "    " + prefix + "s = arith.select " + prefix + "d, " + prefix + "q, " + prefix + "p : f64"
+	(start, end, isDown, up, down, count, one, minusOne, step)
+Outered Texts
+	MlirLoopFrame(MlirLoops.Counting.function, MlirLoops.Counting.position).Outered.Length is 0
+	temps = MlirTemps(position)
+	names = function.Named
+	mutable lines = List(Mutable(Text))
+	if "outer" is in names
+		lines = lines + function.Load(temps.Temp("z"), "%v_outer") + function.Store(temps.Temp("y"), "%v_outer")
+	if "outer.index" is in names
+		lines = lines + function.Load(temps.Temp("j"), "%v_outer.index") + function.Store(temps.Temp("x"), "%v_outer.index")
+	lines
+Restore(begin Number) Texts
+	MlirLoopFrame(MlirLoops.Nested.function, 2).Restore(0) is List(Text) + "    llvm.store %t0z, %v_outer : f64, !llvm.ptr"
+	names = function.Named
+	mutable lines = List(Mutable(Text))
+	if "outer" is in names
+		lines = lines + function.Store("%t" + begin + "z", "%v_outer")
+	if "outer.index" is in names
+		lines = lines + function.Store("%t" + begin + "j", "%v_outer.index")
+	lines

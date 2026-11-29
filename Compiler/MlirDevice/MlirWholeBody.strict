@@ -12,7 +12,7 @@ Lines Texts
 	Row.Lines.First.EndsWith(Inlined)
 	Row.Lines.First.IndexOf("llvm.passthrough = [\"alwaysinline\"]") > 0
 	Row.Lines.Last is "  }"
-	MlirWholeBody(MlirLoops.Counting.function).Lines.Length is 0
+	MlirWholeBody(MlirSteps.Counting).Lines.Length is 0
 	Text.Combine(Picked.Lines).IndexOf(RowHeader) > 0
 	if MlirWholeFunction(function).IsWhole is false
 		return List(Text)

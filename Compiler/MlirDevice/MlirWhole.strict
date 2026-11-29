@@ -11,7 +11,7 @@ constant Rows = RowStart + RadiusLoop + PixelBase + PixelOffset + PixelStride + 
 constant Parameters = (MemberEntry("pixels", "Strict/List(Byte)", List(InstructionEntry), false), MemberEntry("middle", "Strict/Number", List(InstructionEntry), false), MemberEntry("radius", "Strict/Number", List(InstructionEntry), false))
 constant Row = MlirWhole(MlirFunction(List(TypeEntry) + MlirFunction.Shape + MlirLayout.Byting, MlirFunction.Shape, MethodEntry("Row", Parameters, "Strict/Number", Rows)), 6)
 constant Limit = 4503599627370496
-constant Counting = MlirWhole(MlirLoops.Counting.function, 0)
+constant Counting = MlirWhole(MlirSteps.Counting, 0)
 IsWhole Boolean
 	Row.IsWhole
 	Counting.IsWhole is false

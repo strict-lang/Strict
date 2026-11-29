@@ -127,9 +127,9 @@ Append(entry InstructionEntry) Texts
 	element = function.Load(Temp("e"), "%r" + entry.payload(0))
 	(function.Load(Temp("l"), name), element) + added + function.Store(Temp("n"), name)
 Pusher(adder Text, name Text) Text
-	MlirLists(MlirLoops.Collecting.function, 2).Pusher("strict_list_push", "forResult") is "strict_list_push_number"
+	MlirLists(MlirSteps.Collecting, 2).Pusher("strict_list_push", "forResult") is "strict_list_push_number"
 	MlirLists(Listed, 3).Pusher("strict_list_push", "forResult") is "strict_list_push"
-	MlirLists(MlirLoops.Collecting.function, 2).Pusher("strict_list_add", "forResult") is "strict_list_add"
+	MlirLists(MlirSteps.Collecting, 2).Pusher("strict_list_add", "forResult") is "strict_list_add"
 	isNumbers = MlirLayout(function).Represent(MlirKinds(function).VariableKind(position, name)) is "List(Number)"
 	adder is "strict_list_push" and isNumbers then "strict_list_push_number" else adder
 EmitIndex(entry InstructionEntry) Texts

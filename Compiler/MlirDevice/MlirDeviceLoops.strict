@@ -5,16 +5,16 @@ constant Ending = MlirDeviceLoops(MlirDeviceStatements.Summed, 11)
 constant Opening = MlirDeviceStatements.Summed.method.instructions(2)
 constant Saved = ("", "_d", "_n", "_b")
 constant Kinds = ("f64", "!llvm.ptr", "i64", "i64", "i64", "i64")
-constant Ranging = MlirDeviceLoops(MlirLoops.Ranging.function, 3)
-constant Singled = MlirDeviceLoops(MlirFunction(MlirLoops.Ranging.function, Float = "f32"), 3)
+constant Ranging = MlirDeviceLoops(MlirSteps.Ranging, 3)
+constant Singled = MlirDeviceLoops(MlirFunction(MlirSteps.Ranging, Float = "f32"), 3)
 constant Summing = MlirDeviceLoops(MlirFunction(MlirDeviceStatements.Summed, Float = "f32"), 2)
 Emitted Texts
 	Beginning.Emitted.Last is "    llvm.store %d2e, %v_value : f64, !llvm.ptr"
 	Ending.Emitted.First is "    %d11k = llvm.load %loop2 : !llvm.ptr -> i64"
 	Text.Combine(MlirDeviceLoops(MlirDeviceDot.Summed, 2).Emitted).IndexOf("@strict_device_dots(") > 0
 	Beginning.Emitted(5) is "    %d2c = llvm.load %r0_n : !llvm.ptr -> i64"
-	MlirDeviceLoops(MlirLoops.Ranging.function, 5).Emitted(2) is "    %d5n = arith.addi %d5k, %d5o : i64"
-	MlirDeviceLoops(MlirLoops.Ranging.function, 5).Emitted.Length is 11
+	MlirDeviceLoops(MlirSteps.Ranging, 5).Emitted(2) is "    %d5n = arith.addi %d5k, %d5o : i64"
+	MlirDeviceLoops(MlirSteps.Ranging, 5).Emitted.Length is 11
 	Singled.Emitted(9) is "    %d3cf = llvm.load %r0 : !llvm.ptr -> f32"
 	entry = function.method.instructions(at)
 	if MlirDeviceDot(function, at).IsDot

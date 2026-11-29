@@ -142,7 +142,7 @@ IsUseful Boolean
 	Shifts.IsUseful
 	MlirGuards(MlirFunction(Shifted, Float = "f64"), 2).IsUseful is false
 	MlirGuards(MlirFunction(MlirGroups.Norming.function, Float = "f32", Group = 11), 2).IsUseful
-	MlirGuards(MlirFunction(MlirLoops.Collecting.function, Float = "f32"), 1).IsUseful is false
+	MlirGuards(MlirFunction(MlirSteps.Collecting, Float = "f32"), 1).IsUseful is false
 	if function.Float is not "f32"
 		return false
 	for Range(at + 1, function.method.LoopEndOf(at))

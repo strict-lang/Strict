@@ -177,9 +177,9 @@ IsPureMethod(callee MlirFunction, depth Number) Boolean
 			return false
 	true
 IsSteady Boolean
-	MlirPurity(MlirLoops.Listing.function, 1).IsSteady
+	MlirPurity(MlirSteps.Listing, 1).IsSteady
 	MlirPurity(MlirKernel.Calling.function, 1).IsSteady is false
-	MlirPurity(MlirLoops.Collecting.function, 1).IsSteady
+	MlirPurity(MlirSteps.Collecting, 1).IsSteady
 	MlirPurity(MlirKernel.Calling.function, 1).IsChanging(3) is false
 	MlirPurity(MlirLoops.Assigning.function, 1).IsSteady is false
 	MlirPurity(MlirLoops.Assigning.function, 1).IsChanging(3)
@@ -189,7 +189,7 @@ IsSteady Boolean
 	true
 IsChanging(at Number) Boolean
 	Doubling.IsKnown(Timing.function, MlirFunction(Making, safeCalls = Dictionary(("Rows_Timed_1", 2))), 0)
-	MlirPurity(MlirLoops.Collecting.function, 1).IsChanging(2) is false
+	MlirPurity(MlirSteps.Collecting, 1).IsChanging(2) is false
 	MlirPurity(MlirKernel.Calling.function, 1).IsChanging(2)
 	entry = function.method.instructions(at)
 	if entry.kind is InstructionType.StoreRegisterToVariable

@@ -1,6 +1,6 @@
 has function MlirFunction
 has position Number
-constant Ranging = MlirRangeLoop(MlirLoops.Ranging.function, 3)
+constant Ranging = MlirRangeLoop(MlirSteps.Ranging, 3)
 constant Flags = " fastmath<reassoc,nsz,contract>"
 Slots Texts
 	MlirRangeLoop(MlirFunction.Counter, 0).Slots is MlirFunction.Counter.Slot("%loop0")
@@ -23,7 +23,7 @@ IsRanged Boolean
 	covers = function.method.LoopEndOf(begin) >= position
 	opened.kind is InstructionType.LoopBegin and covers and opened.payload(1) is 1
 Open(label Text) Texts
-	Text.Combine(MlirRangeLoop(MlirLoops.Counting.function, 0).Open("^loop0")).IndexOf("cmpf olt") > 0
+	Text.Combine(MlirRangeLoop(MlirSteps.Counting, 0).Open("^loop0")).IndexOf("cmpf olt") > 0
 	Text.Combine(Ranging.Open("^loop3")).IndexOf("i32") > 0
 	function.method.instructions(position).payload(1) is 1 then Chunk(label) else Head(label, false, "f64")
 Chunk(label Text) Texts
@@ -105,4 +105,4 @@ Temp(suffix Text) Text
 Finish(begin Number) Texts
 	exit = List(Text) + ("  ^loop" + begin + "exit:")
 	restore = (function.Store("%t" + begin + "x", "%v_index"), function.Store("%t" + begin + "y", "%v_value"))
-	exit + restore + MlirLoops(function, begin).Restore(begin) + MlirKernel(function, begin).Joined
+	exit + restore + MlirLoopFrame(function, begin).Restore(begin) + MlirKernel(function, begin).Joined

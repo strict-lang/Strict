@@ -83,7 +83,7 @@ Start(slot Text, suffix Text) Texts
 	Built.Start("%v_listResult0", "") is List(Text) + "    llvm.store %zero, %v_listResult0 : f64, !llvm.ptr"
 	MlirPairs(Tripled, 0).Start("%v_listResult0", "")(0).IndexOf("0x401C") > 0
 	MlirPairs(Tripled, 0).Start("%v_listResult0", "").Last is "    llvm.store %t0l, %v_listResult0 : f64, !llvm.ptr"
-	MlirPairs(MlirLoops.Collecting.function, 0).Start("%v_forResult", "").First.StartsWith("    llvm.store %zero, ")
+	MlirPairs(MlirSteps.Collecting, 0).Start("%v_forResult", "").First.StartsWith("    llvm.store %zero, ")
 	MlirPairs(MlirFlats.Made.function, 0).Start("%v_listResult0", "").Length is 1
 	name = slot.Substring(3)
 	if IsBuilt(name) or IsPresized(name) or MlirFlats(function, position).Pack(name) > 0
@@ -91,8 +91,8 @@ Start(slot Text, suffix Text) Texts
 	lists = MlirLists(function, position)
 	lists.Creat(Writes(name), suffix) + function.Store(lists.Temp(suffix + "l"), slot)
 IsPresized(name Text) Boolean
-	MlirPairs(MlirLoops.Collecting.function, 0).IsPresized("forResult")
-	MlirPairs(MlirLoops.Collecting.function, 0).IsPresized("listResult0") is false
+	MlirPairs(MlirSteps.Collecting, 0).IsPresized("forResult")
+	MlirPairs(MlirSteps.Collecting, 0).IsPresized("listResult0") is false
 	MlirPairs(MlirParallel.Byting.function, 0).IsPresized("forResult") is false
 	MlirPairs(MlirListDestined.Copied.function, 0).IsPresized("forResult")
 	steps = function.method.instructions

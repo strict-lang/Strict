@@ -1,13 +1,12 @@
 has function MlirFunction
 has position Number
-constant Looped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1))
-constant Values = Looped + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
+constant Values = MlirSteps.Looped + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
 constant Valuing = MlirBytes(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirSteps.Items, "None", Values)), 1)
-constant Indexes = Looped + (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "value", (2, 1, -1)), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
+constant Indexes = MlirSteps.Looped + (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "value", (2, 1, -1)), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
 constant Indexing = MlirBytes(MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + MlirSteps.Items, "None", Indexes)), 1)
-constant Placed = Looped + (InstructionEntry.LoadNumber(1, 0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "numbers(value)"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
+constant Placed = MlirSteps.Looped + (InstructionEntry.LoadNumber(1, 0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "numbers(value)"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
 constant Placing = MlirBytes(MlirFunction(Valuing.function, method = MethodEntry(Valuing.function.method, instructions = Placed)), 1)
-constant Iterating = MlirBytes(MlirLoops.Bytewise.function, 1)
+constant Iterating = MlirBytes(MlirSteps.Bytewise, 1)
 constant Collecting = MlirBytes(MlirFastLoop.Byting.function, 2)
 constant Doubling = MlirBytes(MlirFastLoop.Doubling.function, 2)
 constant Laning = MlirBytes(MlirLanes.Collecting, 2)
@@ -32,7 +31,7 @@ constant Elsewhere = InstructionEntry.Invoke(1, TriplingMade.texts, 3, -1)
 IsIterated Boolean
 	Iterating.IsIterated
 	Laning.IsIterated
-	MlirBytes(MlirLoops.Listing.function, 1).IsIterated is false
+	MlirBytes(MlirSteps.Listing, 1).IsIterated is false
 	Iterated > 0
 Iterated Number
 	Iterating.Iterated is 9
@@ -149,7 +148,7 @@ IsValued Boolean
 	Valuing.IsValued
 	Indexing.IsValued
 	Placing.IsValued
-	MlirBytes(MlirLoops.Listing.function, 1).IsValued is false
+	MlirBytes(MlirSteps.Listing, 1).IsValued is false
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
 		named = entry.texts.Length > 0 then entry.texts(0) else ""
