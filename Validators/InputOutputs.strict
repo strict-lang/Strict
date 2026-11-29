@@ -105,8 +105,9 @@ Issues(path Text, lines Texts, reaching Texts) List(ValidationIssue)
 	InputOutputs.Issues("Demo/Reader.strict", Loading, "Reader.Loaded").First.Line is 1
 	InputOutputs.Issues("Demo/Reader.strict", Loading, "Reader.Loaded").Length is 1
 	InputOutputs.Issues("Compiler/Reader.strict", Loading, "Reader.Loaded").Length is 0
+	InputOutputs.Issues("Bytecode/Binary/Reader.strict", Loading, "Reader.Loaded").Length is 0
 	InputOutputs.Issues("Demo/Reader.strict", "has logger", "Reader.has").Length is 0
-	isInternal = Path(Path(path).PathOnly.text).FileName.text is in TypeSource.InternalPackages
+	isInternal = TypeSource.IsInternalPath(path)
 	type = Path(path).FileName.RemoveExtension.text
 	shape = TypeShape(lines)
 	for lines

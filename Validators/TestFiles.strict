@@ -6,6 +6,7 @@ constant Regexed = TestFiles("Demo/Part.strict", ("constant Letter = Part(1)", "
 constant Listing = TestFiles("Demo/Replays.strict", ("constant Loaded = Replays(Directory.Files(\"Replays\", \"*.replay\"))", "Count Number", "	Count is 1", "	1"))
 constant Marked = TestFiles("Demo/Arena.strict", ("Saved Number slow", "	ArenaProfile.Empty.Saved is not Error", "	1"))
 constant Inside = TestFiles("Compiler/Arena.strict", Saving.lines)
+constant Deeper = TestFiles("Bytecode/Linking/Arena.strict", Saving.lines, Saving.reaching)
 constant Writing = ("Write", "Delete", "Rename", "Saved", "Save")
 constant Listed = ("Files", "Directories", "Create", "Delete")
 constant Hint = ", mark the method slow or keep the data in memory"
@@ -13,7 +14,8 @@ Issues List(ValidationIssue)
 	Saving.Issues.First to Text is "TestMustNotTouchFiles: ArenaProfile.Empty.Saved is not Error" + Hint
 	Saving.Issues.First.Line is 2 and Listing.Issues.First.Line is 1
 	Marked.Issues.Length is 0 and Inside.Issues.Length is 0
-	if Path(Path(path).PathOnly.text).FileName.text is in TypeSource.InternalPackages
+	Deeper.Issues.Length is 0
+	if TypeSource.IsInternalPath(path)
 		return List(ValidationIssue)
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))

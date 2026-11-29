@@ -2,6 +2,14 @@ has entry TypeEntry
 constant Sizing = TypeSource(TypeEntry("Strict/Math/Size", List(MemberEntry), List(MethodEntry)))
 constant Projected = "Compiler/output/Projected"
 constant InternalPackages = ("Compiler", "Runtime", "Bytecode", "Expressions")
+IsInternalPath(path Text) Boolean
+	TypeSource.IsInternalPath("Compiler/Reader.strict")
+	TypeSource.IsInternalPath("./Bytecode/Binary/Platform.strict")
+	TypeSource.IsInternalPath("Demo/Reader.strict") is false
+	for Path(path).PathOnly.text.Split("/")
+		if value is in InternalPackages
+			return true
+	false
 Root Text slow
 	TypeSource.Root is "."
 	if File("Any.strict").Exists
