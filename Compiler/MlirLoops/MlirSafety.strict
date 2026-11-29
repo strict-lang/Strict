@@ -17,9 +17,29 @@ Seal(list List(MlirFunction)) MlirSafety
 	MlirSafety(functions, edges, memory, list)
 Marked List(MlirFunction)
 	Rowed.Marked.First.safeCalls("Rows_Twice_1") is 1
+	Rowed.Marked.First.typeIndex.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length
 	calls = Calls
+	pures = Pures
 	for functions
-		MlirFunction(value, safeCalls = calls)
+		MlirFunction(value, safeCalls = calls, typeIndex = pures)
+Pures Dictionary(Text, Number)
+	Rowed.Pures.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length
+	Deeper(Deeper(Deeper(functions.First.typeIndex, 3), 2), 1)
+Deeper(table Dictionary(Text, Number), depth Number) Dictionary(Text, Number)
+	Rowed.Deeper(Dictionary(Text, Number), 3).Length is Rowed.functions.Length
+	pure = Purities(table, depth)
+	bit = 2 ^ depth
+	mutable next = table
+	for functions
+		key = MlirPurity.Key + value.Symbol
+		known = key is in next then next(key) else 1
+		next(key) = known + (pure(index) then bit else 0)
+	next
+Purities(table Dictionary(Text, Number), depth Number) Booleans
+	Rowed.Purities(Dictionary(Text, Number), 3).Length is Rowed.functions.Length
+	for functions
+		plain = MlirFunction(value.types, value.type, value.method, typeIndex = table)
+		MlirPurity(plain, 0).IsPureMethod(plain, depth)
 Calls Dictionary(Text, Number)
 	Rowed.Calls("Rows_Doubled_1") is 1
 	Rowed.Calls("Rows_Timed_1") is 0

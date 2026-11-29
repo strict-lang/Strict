@@ -28,6 +28,7 @@ constant Written = MethodEntry(MlirSteps.Timed, instructions = MlirSteps.Timed.i
 constant Setting = MlirFunction(Doubling.function, method = MethodEntry(Checking, instructions = List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7))))
 constant Gate = TypeEntry("Strict/Runtime/Foreign", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Called"))
 constant ProcessReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left")
+constant Key = "pure|"
 IsGateway Boolean
 	MlirPurity(MlirFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), 0).IsGateway
 	MlirPurity(MlirFunction(List(TypeEntry) + Gate, Gate, Gate.methods.First), 0).IsGateway
@@ -173,7 +174,15 @@ IsKnown(callee MlirFunction, inspected MlirFunction, depth Number) Boolean
 	Doubling.IsExternalSafe("Number", "Logarithm") and Doubling.IsExternalSafe("Time", "Now") is false
 	if callee.Symbol is in inspected.safeCalls
 		return inspected.safeCalls(callee.Symbol) is not 0
-	MlirPurity(callee, 0).IsGateway or depth < 3 and IsPureMethod(callee, depth + 1)
+	MlirPurity(callee, 0).IsGateway or depth < 3 and IsPure(callee, inspected, depth + 1)
+IsPure(callee MlirFunction, inspected MlirFunction, depth Number) Boolean
+	Doubling.IsPure(Making, Doubling.function, 1) is Doubling.IsPureMethod(Making, 1)
+	Doubling.IsPure(Making, MlirFunction(Making, typeIndex = Dictionary((Key + "Degrees_Made_0", 3))), 1)
+	Doubling.IsPure(Making, MlirFunction(Making, typeIndex = Dictionary((Key + "Degrees_Made_0", 1))), 1) is false
+	key = Key + callee.Symbol
+	if key is in inspected.typeIndex
+		return (inspected.typeIndex(key) / 2 ^ depth).Floor % 2 is 1
+	IsPureMethod(callee, depth)
 IsPureMethod(callee MlirFunction, depth Number) Boolean
 	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirSteps.Rows, MlirSteps.Twice), 1)
 	Doubling.IsPureMethod(MlirFunction(Doubling.function.types, MlirSteps.Rows, Checking), 1)
