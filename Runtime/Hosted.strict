@@ -6,6 +6,8 @@ constant Listing = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "D
 constant AnyFile = VmValue("Strict/File", 0, "", List(VmValue) + VmValue.OfText("Any.strict"))
 constant Reading = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "ReadBytes", "Strict/List(Byte)"), List(Number), 0), List(VmValue), AnyFile)
 constant Newest = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "ReadModified", "Strict/Number", "path"), 0, -1), Current, VmValue.None)
+constant Latest = Invocation(InstructionEntry.Invoke(2, ("Strict/Directory", "Newest", "Strict/Number", "path", "pattern"), (0, 1), -1), Current + VmValue.OfText("*.strict"), VmValue.None)
+constant Absent = Invocation(Latest.entry, Current + VmValue.OfText("*.missing"), VmValue.None)
 constant Dating = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Modified", "Strict/Number"), List(Number), 0), List(VmValue), AnyFile)
 constant Probing = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Exists", "Strict/Boolean"), List(Number), 0), List(VmValue), VmValue.OfText("."))
 constant Timing = Invocation(InstructionEntry.Invoke(0, ("Strict/Process", "Elapsed", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
@@ -115,7 +117,7 @@ AnswerPath(path Text) VmValue
 	MutationCache.IsReleased(("Runtime/Answered.lock", "Runtime/Held.lock"))
 	if call.MethodName is "IsLocked"
 		return VmValue.OfBoolean(File(path).IsLocked)
-	if call.MethodName is in ("Modified", "ReadModified", "Length")
+	if call.MethodName is in ("Modified", "ReadModified", "Newest", "Length")
 		return VmValue.OfNumber(call.MethodName is "Length" then File(path).Length else Date(path))
 	exists = call.TypeName is "Strict/Directory" then Directory.Exists(path) else File(path).Exists
 	call.MethodName is "Exists" then VmValue.OfBoolean(exists) else VmValue.None
@@ -123,6 +125,11 @@ Date(path Text) Number
 	Hosted(Dating).Date("Any.strict") is File("Any.strict").Modified
 	Hosted(Newest).Date("Math") >= File("Math/Vector3.strict").Modified
 	Hosted(Newest).Date("Missing") is 0
+	Hosted(Latest).Date("Math") >= File("Math/Vector3.strict").Modified
+	Hosted(Absent).Date("Math") is 0
+	Hosted(Latest).Date("Missing") is 0
+	if call.MethodName is "Newest"
+		return Directory.Newest(path, call.Arguments(1).text)
 	call.TypeName is "Strict/Directory" then Directory.ReadModified(path) else File(path).Modified
 Entries VmValue slow
 	Hosted(Listing).Entries.Length > 0

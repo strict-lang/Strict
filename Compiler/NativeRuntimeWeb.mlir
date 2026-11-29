@@ -452,7 +452,15 @@
     return %unknown : i64
   }
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
-    %newest = func.call @strict_directory_newest(%path) : (f64) -> f64
+    %newest = func.call @strict_directory_newest_tree(%path) : (f64) -> f64
+    return %newest : f64
+  }
+  // newest modification time of the files in a folder matching a pattern (not its subfolders), 0 for none
+  func.func private @strict_directory_newest(%self: f64, %path: f64, %pattern: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %isFile = arith.constant false
+    %files = func.call @strict_directory_files(%self, %path, %pattern) : (f64, f64, f64) -> f64
+    %newest = func.call @strict_newest_in(%files, %zero, %isFile) : (f64, f64, i1) -> f64
     return %newest : f64
   }
   func.func private @strict_directory_directories_listed(%self: f64, %path: f64) -> f64 {

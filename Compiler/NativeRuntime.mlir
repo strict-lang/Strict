@@ -11478,7 +11478,7 @@
     return %result : i1
   }
   // newest modification time of a folder, its subfolders and files (Windows lists the times with the names instead)
-  func.func private @strict_directory_newest(%path: f64) -> f64 {
+  func.func private @strict_directory_newest_tree(%path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %isFile = arith.constant false
     %isFolder = arith.constant true
@@ -11504,7 +11504,7 @@
     %path = llvm.load %slot : !llvm.ptr -> f64
     cf.cond_br %isFolder, ^folder(%path : f64), ^file(%path : f64)
   ^folder(%folder: f64):
-    %nested = func.call @strict_directory_newest(%folder) : (f64) -> f64
+    %nested = func.call @strict_directory_newest_tree(%folder) : (f64) -> f64
     cf.br ^compared(%nested : f64)
   ^file(%file: f64):
     %modified = func.call @strict_file_modified(%file) : (f64) -> f64

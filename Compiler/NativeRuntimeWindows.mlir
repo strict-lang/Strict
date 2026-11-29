@@ -239,6 +239,50 @@
   ^done(%result: f64):
     return %result : f64
   }
+  // newest write time of the files in a folder matching a pattern, read from the listing (not its subfolders), 0 for none
+  func.func private @strict_directory_newest(%self: f64, %path: f64, %pattern: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %size = arith.constant 320 : i64
+    %invalidHandle = arith.constant -1 : i64
+    %directoryFlag = arith.constant 16 : i32
+    %none = arith.constant 0 : i32
+    %epoch = arith.constant 116444736000000000 : i64
+    %perSecond = arith.constant 1.0e7 : f64
+    %anyTextLengths = llvm.mlir.addressof @strict_any_file : !llvm.ptr
+    %anyText = llvm.getelementptr %anyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %any = func.call @strict_bits(%anyText) : (!llvm.ptr) -> f64
+    %isUnset = arith.cmpf oeq, %pattern, %zero : f64
+    %safePattern = arith.select %isUnset, %any, %pattern : f64
+    %patternLength = func.call @strict_text_long(%safePattern) : (f64) -> f64
+    %isEmpty = arith.cmpf oeq, %patternLength, %zero : f64
+    %chosen = arith.select %isEmpty, %any, %safePattern : f64
+    %search = func.call @strict_path_join(%path, %chosen) : (f64, f64) -> f64
+    %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
+    %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
+    cf.cond_br %failed, ^done(%zero : f64), ^entry(%zero : f64)
+  ^entry(%newest: f64):
+    %attributes = llvm.load %data : !llvm.ptr -> i32
+    %masked = arith.andi %attributes, %directoryFlag : i32
+    %isFile = arith.cmpi eq, %masked, %none : i32
+    %writeSlot = llvm.getelementptr %data[20] : (!llvm.ptr) -> !llvm.ptr, i8
+    %fileTime = llvm.load %writeSlot {alignment = 4 : i64} : !llvm.ptr -> i64
+    %since = arith.subi %fileTime, %epoch : i64
+    %ticks = arith.sitofp %since : i64 to f64
+    %seconds = arith.divf %ticks, %perSecond : f64
+    %own = arith.select %isFile, %seconds, %zero : f64
+    %later = arith.maximumf %newest, %own : f64
+    %more = llvm.call @FindNextFileA(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %hasMore = arith.cmpi ne, %more, %none : i32
+    cf.cond_br %hasMore, ^entry(%later : f64), ^close(%later : f64)
+  ^close(%all: f64):
+    %closed = llvm.call @FindClose(%handle) : (!llvm.ptr) -> i32
+    cf.br ^done(%all : f64)
+  ^done(%result: f64):
+    return %result : f64
+  }
   // newest write time of the folder, its subfolders and files: one listing per folder, no call per file
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64

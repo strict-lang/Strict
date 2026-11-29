@@ -115,19 +115,11 @@ IsCoreTarget(target Text) Boolean
 	false
 NewestSource Number
 	SelfBuild("Compiler/output/Missing", "strict.exe").NewestSource is 0
-	mutable newest = File(root + "/" + Command.Entry).Modified
-	newest = MaxModify(Directory.Files(root, "*.strict"), newest)
-	newest = MaxModify(Directory.Files(root + "/Compiler", "*.mlir"), newest)
+	SelfBuild(".", "strict.exe").NewestSource >= File("Compiler/SelfBuild.strict").Modified
+	mutable newest = File(root + "/" + Command.Entry).Modified.Maximum(Directory.Newest(root, "*.strict"))
+	newest = newest.Maximum(Directory.Newest(root + "/Compiler", "*.mlir"))
 	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
-		newest = MaxModify(Directory.Files(root + "/" + value, "*.strict"), newest)
-	newest
-MaxModify(paths Texts, current Number) Number
-	SelfBuild(".", "strict.exe").MaxModify(List(Text) + "Missing.strict", 5) is 5
-	mutable newest = current
-	for paths
-		modified = File(value).Modified
-		if modified > newest
-			newest = modified
+		newest = newest.Maximum(Directory.Newest(root + "/" + value, "*.strict"))
 	newest
 Quote(arguments Texts) Text
 	SelfBuild(".", "strict.exe").Quote(("a b", "c\"d")) is "\"a b\" \"c\\\"d\""
