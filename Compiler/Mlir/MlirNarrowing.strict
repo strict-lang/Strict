@@ -21,33 +21,42 @@ constant NarrowNumbers = MemberEntry("numbers", "Strict/List(Number)", List(Inst
 constant Marked = MlirNarrowing(MlirFunction(Few.function.types, MlirFunction.Shape, MethodEntry("Sum", List(MemberEntry) + NarrowNumbers, "Strict/Number", MlirLoopSamples.Summed)), 1)
 constant BasedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base Number) Number", "	mutable total = 0", "	for digits", "		total = total * base + value", "	total"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Based = MlirNarrowing(MlirFunction(List(TypeEntry) + BasedType, BasedType, BasedType.methods.First), 2)
-constant Rule = "VectorLoopMustUse32BitNumbers"
-constant Advice = ", use Float32s or value.Bits is 32"
+constant Rule = "Hint"
+constant Advice = " one by one, a vector loop needs Float32s or value.Bits is 32"
 Issues(functions List(MlirFunction)) Texts slow
-	MlirNarrowing.Issues((Summing.function, MlirKernel.Doubling.function)) is List(Text) + Summing.Issue
+	MlirNarrowing.Issues((Summing.function, MlirKernel.Doubling.function)).Length is 0
+	MlirNarrowing.Issues((Summing.function, MlirGpuContract.Weighing.function)).Length is 1
 	mutable issues = List(Mutable(Text))
 	for functions
 		issues = issues + Find(value)
 	issues
 Find(inspected MlirFunction) Texts slow
 	MlirNarrowing.Find(Few.function).Length is 0
-	Text.Combine(MlirNarrowing.Find(MlirWideMembers.Sparking.function)).IndexOf("loops over Spark") > 0
+	MlirNarrowing.Find(MlirWideMembers.Sparking.function).Length is 0 and MlirNarrowing.Find(Summing.function).Length is 0
+	MlirNarrowing.Find(MlirGpuContract.Weighing.function).First is MlirGpuContract.Weighing.Issue
 	for inspected.method.instructions
-		isLoop = value.kind is InstructionType.LoopBegin
-		wide = isLoop then MlirNarrowing(inspected, index).Issue + MlirWideMembers(inspected, index).Issue else ""
-		issue = isLoop then wide + MlirGpuContract(inspected, index).Issue else ""
+		issue = value.kind is InstructionType.LoopBegin then MlirGpuContract(inspected, index).Issue else ""
 		if issue is not ""
 			issue
-Issue Text slow
-	Summing.Issue is "Shape.strict:line 0: " + Rule + ": Sum uses 64 bit numbers (numbers)" + Advice
-	Floats.Issue is ""
+Hints(inspected MlirFunction) Texts slow
+	MlirNarrowing.Hints(Summing.function) is List(Text) + Summing.Hint
+	MlirNarrowing.Hints(MlirWideMembers.Sparking.function) is List(Text) + MlirWideMembers.Sparking.Hint
+	MlirNarrowing.Hints(Few.function).Length is 0
+	for inspected.method.instructions
+		isLoop = value.kind is InstructionType.LoopBegin
+		hint = isLoop then MlirNarrowing(inspected, index).Hint + MlirWideMembers(inspected, index).Hint else ""
+		if hint is not ""
+			hint
+Hint Text slow
+	Summing.Hint is "Shape.strict:line 0: " + Rule + ": Sum loops over 64 bit numbers (numbers)" + Advice
+	Floats.Hint is "" and Few.Hint is "" and Based.Hint is ""
 	if IsCandidate is false
 		return ""
 	wide = Wide
 	file = TypeSource(function.type).Locate("") + ":line "
-	used = ": " + function.method.Name + " uses 64 bit numbers (" + Text.Combine(wide, ", ") + ")"
-	issue = file + function.method.instructions(position).line + ": " + Rule + used
-	wide.Length is 0 then "" else issue + Advice
+	looped = ": " + function.method.Name + " loops over 64 bit numbers (" + Text.Combine(wide, ", ") + ")"
+	hint = file + function.method.instructions(position).line + ": " + Rule + looped
+	wide.Length is 0 then "" else hint + Advice
 Wide Texts
 	Summing.Wide is ("numbers")
 	Floats.Wide.Length is 0
@@ -145,6 +154,7 @@ IsFew Boolean
 	literal.kind is not "Number" or literal.number < MlirCost(function, position).Threshold
 Problem(functions List(MlirFunction)) Text slow
 	MlirNarrowing.Problem(List(MlirFunction) + Few.function) is ""
-	MlirNarrowing.Problem(List(MlirFunction) + Summing.function) is "unsupported: loops\n" + Summing.Issue
+	MlirNarrowing.Problem(List(MlirFunction) + Summing.function) is ""
+	MlirNarrowing.Problem(List(MlirFunction) + MlirGpuContract.Weighing.function).StartsWith("unsupported: loops\n")
 	issues = Issues(functions)
 	issues.Length is 0 then "" else "unsupported: loops\n" + Text.Combine(issues, "\n")

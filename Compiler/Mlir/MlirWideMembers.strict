@@ -2,7 +2,7 @@ has function MlirFunction
 has position Number
 constant Spark = TypeEntry("Strict/Spark", (MemberEntry("size", "Strict/Number", List(InstructionEntry), false), MemberEntry("heat", "Strict/Number", List(InstructionEntry), false, 32)), List(MethodEntry))
 constant Sparks = MemberEntry("sparks", "Strict/List(Strict/Spark)", List(InstructionEntry), false)
-constant Advice = "), use value.Bits is 32 on them or on the list"
+constant Advice = ") one by one, a vector loop needs value.Bits is 32 on them or on the list"
 constant SparksLooped = (MlirSteps.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "sparks"), InstructionEntry.LoopBegin(0, -1))
 constant ValuesCollected = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
 constant Sparking = MlirWideMembers(MlirFunction(List(TypeEntry) + Spark + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Sparked", List(MemberEntry) + Sparks, "Strict/List(Strict/Spark)", SparksLooped + ValuesCollected)), 2)
@@ -18,9 +18,9 @@ constant OtherWrites = Sparking.function.method.instructions.Slice(0, 4) + Instr
 constant Unlooped = MlirWideMembers(MlirFunction(Sparking.function.types, MlirFunction.Shape, MethodEntry(Sparking.function.method, instructions = OtherWrites)), 2)
 constant SizingSparks = MemberEntry("sparks", "Strict/List(Strict/Math/Sizing)", List(InstructionEntry), false)
 constant Pairs = MlirWideMembers(MlirFunction(Flaming.function.types, MlirFunction.Shape, MethodEntry(Sparking.function.method, parameters = List(MemberEntry) + SizingSparks)), 2)
-Issue Text slow
-	Sparking.Issue.EndsWith(": VectorLoopMustUse32BitNumbers: Sparked loops over Spark with 64 bit numbers (size" + Advice)
-	MlirWideMembers(MlirSteps.Doubling, 2).Issue is ""
+Hint Text slow
+	Sparking.Hint.EndsWith(": Hint: Sparked loops over Spark with 64 bit numbers (size" + Advice)
+	MlirWideMembers(MlirSteps.Doubling, 2).Hint is ""
 	wide = IsCandidate then Wide(Element, "", 0) else List(Text)
 	if wide.Length is 0
 		return ""
