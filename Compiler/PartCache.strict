@@ -2,6 +2,7 @@ has root Text
 constant Copied = "Compiler/output/PartCopy"
 constant Recall = "Compiler/output/PartRecall"
 constant Kept = "Compiler/output/PartKeep"
+constant Fresh = "Compiler/output/PartFresh/fresh-0"
 constant Program = "  func.func @Sum_Run() {\n"
 Open(stamp Text) slow
 	Directory.Create("Compiler/output/PartOpen") is not Error
@@ -71,15 +72,15 @@ Keep(part Text, stamp Text, key Text, index Number, owned Text) slow
 	if IsCopied(part + ".o", located + ".o") is false
 		return
 	PtxCache(located).Save(".key", key)
-HasPublished(base Text) Boolean slow
+HasPublished(base Text, since = 0) Boolean slow
 	Directory.Create("Compiler/output/PartPublish") is not Error
 	PartCache("Compiler/output/PartPublish").HasPublished("Compiler/output/PartPublish/none")
 	stamp = CodegenStamp(root).Current(Process.Current.executable)
 	Open(stamp)
 	for Toolchain.Parts
 		part = base + "-" + value
-		text = File(part + ".owned").Exists then File(part + ".owned").ReadText else ""
-		if text is not "" and File(part + ".o").Exists
+		text = IsFresh(part, since) and File(part + ".owned").Exists then File(part + ".owned").ReadText else ""
+		if text is not ""
 			Keep(part, stamp, text, value, text)
 	true
 IsShared(index Number, owned Text, folder Text) Boolean
@@ -120,3 +121,10 @@ IsRuntime(name Text) Boolean
 	PartCache(".").IsRuntime("strict_places_fill") is false
 	PartCache(".").IsRuntime("List_First") is false
 	name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
+IsFresh(part Text, since Number) Boolean slow
+	Directory.Create("Compiler/output/PartFresh") is not Error
+	File(Fresh + ".o").Write("a".Bytes) is not Error
+	PartCache(".").IsFresh(Fresh, 0)
+	PartCache(".").IsFresh(Fresh, File(Fresh + ".o").Modified + 1) is false
+	PartCache(".").IsFresh("Compiler/output/PartFresh/missing-0", 0) is false
+	File(part + ".o").Exists and File(part + ".o").Modified >= since
