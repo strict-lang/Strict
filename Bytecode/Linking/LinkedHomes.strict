@@ -2,6 +2,8 @@ has file BinaryFile
 constant User = LinkedHomes(BinaryFile("./Examples/Linking.strict"))
 constant Homing = BinaryLinks.Linking.Split("\t")
 constant NoStamps = Dictionary(Text, Number)
+constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
+constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
 Open(parts Texts) List(ZipEntry)
 	BinaryLinks.Written and User.Open(Homing).Length is 2
 	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
@@ -34,3 +36,25 @@ Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeE
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
 	selected = EntryDecoder.Of(entries(1).content).Select(parts(1), asked)
 	selected.Name is "" then BinaryLinks.Unknown else selected
+IsLinked(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) Boolean
+	BinaryLinks.Written and User.IsLinked(Homing, User.Open(Homing), NoStamps)
+	User.IsLinked(List(Text) + "a", List(ZipEntry), NoStamps) is false
+	BinaryLinks.Written and User.IsLinked(Missed, User.Open(Homing), NoStamps) is false
+	if parts.Length is not 3 or parts(1) is "" or entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+		return false
+	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
+	file.IsCurrent(entries, stamps) and EntryDecoder.Of(entries(1).content).Offers(asked)
+AreLinked(links ZipEntry, own EntryDecoder) Boolean
+	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello)
+	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
+	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello) is false
+	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
+	heads = OpenAll(lines)
+	stamps = Stamp(heads)
+	for lines
+		parts = value.Split("\t")
+		isOwn = parts.Length is 3 and parts(0) is ""
+		asked = isOwn and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
+		if (isOwn then parts(1) is not "" and own.Offers(asked) else IsLinked(parts, heads(index), stamps)) is false
+			return false
+	true
