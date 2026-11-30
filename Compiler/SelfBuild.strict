@@ -26,6 +26,7 @@ Shown Text
 IsBuilt(arguments Texts) Boolean slow
 	exeBefore = File(TargetExecutable).Modified
 	if IsLocked is false
+		logger.Log(Shown + " is rebuilt by another strict right now, this command runs with the current one")
 		return false
 	home = Directory.Current
 	Directory.Change(root)
@@ -55,17 +56,11 @@ IsRebuilt(code Number) Boolean
 	logger.Log(Shown + " could not be rebuilt (exit code " + code + "), it stays in use until the sources change")
 	false
 IsLocked Boolean slow
+	SelfBuild("Compiler/output", "s").IsLocked and SelfBuild("Compiler/output", "s").IsLocked is false
+	SelfBuild("Compiler/output", "s").IsUnlocked
 	if Directory.Exists(root + "/obj") is false
 		Directory.Create(root + "/obj")
-	lock = File(root + BuildLock)
-	if lock.IsLocked
-		return true
-	started = Process.Elapsed
-	for as long as Process.Elapsed - started < Strict.BuildWait
-		Process.Wait(0.1)
-		if lock.IsLocked
-			return true
-	false
+	File(root + BuildLock).IsLocked
 IsUnlocked Boolean
 	SelfBuild("Compiler/output", "s").IsLocked and SelfBuild("Compiler/output", "s").IsUnlocked
 	File(root + BuildLock).Delete
