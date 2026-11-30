@@ -1,0 +1,14 @@
+has names Texts
+constant Searched = Toolchain.Needed + ("lld-link", "llvm-rc", "clang++")
+constant Found = ToolPaths(Searched).Located
+Located Dictionary(Text, Text) slow
+	ToolPaths(List(Text) + "noSuchStrictTool").Located.Length is 0
+	ToolPaths(List(Text) + "clang").Located.Length is (Platform.Current is Platform.Windows then 1 else 0)
+	mutable found = Dictionary(Text, Text)
+	if Platform.Current is not Platform.Windows
+		return found
+	for names
+		path = Toolchain(Platform.Windows, ".").Locate(value, false)
+		if path is not ""
+			found(value) = path
+	found
