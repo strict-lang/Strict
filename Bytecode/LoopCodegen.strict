@@ -138,9 +138,15 @@ Loop(node SyntaxNode, block CodeBlock, aggregation Text) CodeBlock
 	Plain.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Last.kind is InstructionType.LoopEnd
 	Plain.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Length is 30
 	FileCompiler.Unoptimized.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Length is 22
+	Plain.Loop(FlatLoops.Grid, FlatLoops.Sized, "list").scope.TypeOf("flat2w") is not ""
+	Plain.Loop(FlatLoops.Grid, FlatLoops.Sized, "sum").scope.TypeOf("flat2w") is ""
 	merged = methods.values.isOptimizing then FractionLoop.Merge(node) else node
 	if merged.Kind is "Body"
 		return methods.Body(merged, block)
+	isCollecting = methods.values.isOptimizing and aggregation is "list"
+	flat = isCollecting then FlatLoops(methods.values).Flatten(node, block) else node
+	if flat.Kind is "Body"
+		return Loop(flat.children.Last, methods.Statement(flat.children.First, block, false), aggregation)
 	peeled = methods.values.isOptimizing then LoopPeeling(methods, block).Peel(node, aggregation) else node
 	if peeled.Kind is "Body"
 		return LoopPeeling(methods, block).Emit(peeled, LoopCodegen(methods), aggregation)
