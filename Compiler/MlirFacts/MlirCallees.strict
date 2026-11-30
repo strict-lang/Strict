@@ -1,4 +1,5 @@
 has types List(TypeEntry)
+constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
 Call(function MlirFunction, position Number) List(MlirFunction)
 	MlirCallees(MlirModule.Counters.types).Call(MlirModule.Counters.Functions.First, 0).Length is 0
 	MlirCallees(List(TypeEntry) + MlirTexts.Joined.type).Call(MlirTexts.Joined, 2).Length is 0
@@ -22,6 +23,9 @@ Callees(function MlirFunction) List(MlirFunction)
 	for function.method.instructions
 		callees = callees + Call(function, index)
 	callees
-Key(function MlirFunction) Text
-	MlirCallees(MlirModule.Counters.types).Key(MlirModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
-	function.Symbol + "|" + HashCode(function.method.instructions).number
+Key(function MlirFunction, memory EmissionMemory) Text
+	MlirCallees(List(TypeEntry)).Key(MlirFunction.Counter, EmissionMemory.Empty).StartsWith("Counter_Run_0|")
+	MlirCallees(List(TypeEntry)).Key(MlirFunction.Counter, Noted) is "Counter_Run_0|7"
+	symbol = function.Symbol
+	noted = memory.HashOf(symbol)
+	symbol + "|" + (noted is 0 then HashCode(function.method.instructions).number else noted)

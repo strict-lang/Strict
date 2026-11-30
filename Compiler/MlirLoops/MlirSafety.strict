@@ -105,7 +105,7 @@ WasDirect(function MlirFunction) Boolean
 	false
 SafetyKey(function MlirFunction) Text
 	Rowed.SafetyKey(Rowed.functions.First).IndexOf("|") > 0
-	key = MlirCallees(function.types).Key(function)
+	key = MlirCallees(function.types).Key(function, memory)
 	saved = memory.Call(key)
 	mutable sum = 0
 	for saved.Split("\n")

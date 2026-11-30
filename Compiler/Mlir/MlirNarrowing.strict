@@ -34,6 +34,8 @@ Find(inspected MlirFunction) Texts slow
 	MlirNarrowing.Find(Few.function).Length is 0
 	MlirNarrowing.Find(MlirWideMembers.Sparking.function).Length is 0 and MlirNarrowing.Find(Summing.function).Length is 0
 	MlirNarrowing.Find(MlirGpuContract.Weighing.function).First is MlirGpuContract.Weighing.Issue
+	if MlirGpuContract(inspected, 0).IsContracted is false
+		return List(Text)
 	for inspected.method.instructions
 		issue = value.kind is InstructionType.LoopBegin then MlirGpuContract(inspected, index).Issue else ""
 		if issue is not ""

@@ -35,13 +35,14 @@ Collect(fresh List(MlirFunction)) List(List(MlirFunction)) slow
 HasStored Boolean slow
 	mutable warm = MlirReach(MlirFunction.CounterTypes, memory = EmissionMemory.Empty)
 	found = warm.Callees(MlirFunction.Counter)
-	key = MlirCallees(MlirFunction.CounterTypes).Key(MlirFunction.Counter)
+	key = MlirCallees(MlirFunction.CounterTypes).Key(MlirFunction.Counter, EmissionMemory.Empty)
 	found.Length is 0 and warm.memory.HasCall(key)
 Callees(function MlirFunction) List(MlirFunction) slow
 	Counting.Callees(MlirModule.Counters.Functions.First).Length is 0
 	Counting.HasStored
-	key = MlirCallees(types).Key(function)
-	memory = memory.Note(function.Symbol, HashCode(function.method.instructions).number)
+	key = MlirCallees(types).Key(function, memory)
+	if memory.HashOf(function.Symbol) is 0
+		memory = memory.Note(function.Symbol, HashCode(function.method.instructions).number)
 	if memory.HasCall(key)
 		return Take(key)
 	callees = MlirCallees(types).Callees(function)

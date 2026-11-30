@@ -1,5 +1,11 @@
-# Handoff (2026-11-30, evening)
-State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 6f502c15 by the staged self-build (the new executable builds a second stage, tests with it and compares both modules before the root changes, about 80 s). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
+# Handoff (2026-11-30, 19:20, written for the agent taking over)
+Was doing: emission speed of fresh native builds, guided by CPU samples of the compiler building itself (steps in the working notes below and in the agent memory `server-request-profiling`). Today's emission went 14.5 -> about 9.6 s with an identical module; the last batch is committed and installed, the tree is clean, no hold, nothing pushed.
+Next, by expected gain (performance.md, the "Emission of a fresh big build" line): 1) `MlirCallees.Call` is recomputed for every call in five phases, its trait scan still runs for Socket (foreign methods have no body, so it counts as a trait) and MlirEmitting; 2) `CallGraph` for the keys, 0.8 s (`HashTypes` 0.33 s, `Targets` twice); 3) `EmissionCache.Save` rewrites the whole cache file for one new key. Then the bugs.md lines.
+Open measurements: single timings swing 15 to 40 % here, compare two stages built alike in alternating runs; the narrowing precheck saves 0.25 s (2.4 % of the emission, just under the 3 % bar, kept because it removes the whole phase; revert `MlirNarrowing.Find`'s first two lines and `MlirGpuContract.IsContracted` if the bar is strict). Not measured: a served warm rebuild after a one-line edit, and any program other than the compiler.
+Rules that bit today: gate each self-build on `strict check Compiler`, never trust a profile's kernel frames under `strict_parallel_forked`, do not add members to `VmValue`.
+
+# Earlier handoff (2026-11-30, evening)
+State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root was built from 6f502c15 then (see git log for the commits after it) by the staged self-build (the new executable builds a second stage, tests with it and compares both modules before the root changes, about 80 s). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
 
 Done today after the first reboot:
 - 22e27703: a project's own tree skips what git ignores (answers kept in `obj/Strict.folders`).

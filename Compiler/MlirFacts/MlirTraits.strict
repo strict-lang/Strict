@@ -11,6 +11,7 @@ constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
 constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
 constant Request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = TypeEntry("Strict/A/Held", List(MemberEntry) + MemberEntry("request", "Strict/A/Request", List(InstructionEntry), false), List(MethodEntry))
+constant Changing = TypeEntry("Strict/A/Changing", List(MemberEntry) + MemberEntry("checker", "Strict/Mutable(Strict/A/Checker)", List(InstructionEntry), false), List(MethodEntry))
 constant Ready = MethodEntry(Readying, instructions = Bodies)
 constant Asking = MlirFunction(Both, Checker, Checking)
 constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
@@ -78,8 +79,12 @@ HasBody(candidate TypeEntry, name Text) Boolean
 IsHolding(candidate TypeEntry, trait TypeEntry) Boolean
 	MlirTraits(List(TypeEntry)).IsHolding(Mock, Checker)
 	MlirTraits(List(TypeEntry)).IsHolding(Checker, Checker) is false
+	MlirTraits(List(TypeEntry)).IsHolding(Changing, Checker)
+	MlirTraits(List(TypeEntry)).IsHolding(Changing, Request) is false
+	short = TypeEntry.ShortName(trait.Name)
 	for candidate.members
-		if TypeEntry.ShortName(value.typeName) is TypeEntry.ShortName(trait.Name)
+		isNear = value.typeName.EndsWith(short) or value.typeName.IndexOf("Mutable(") >= 0
+		if isNear and TypeEntry.ShortName(value.typeName) is short
 			return true
 	false
 IsSlot(owner TypeEntry, member MemberEntry) Boolean

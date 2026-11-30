@@ -65,6 +65,13 @@ IsRequired Boolean
 	isListed = MlirInstruction(function, position).Collection is in MlirGpuCheck.Rows
 	isPlain = isListed and MlirKernelChoice(function, position).IsTouched is false and check.IsPure
 	HasContract and isPlain and MlirNarrowing(function, position).IsFew is false and check.IsGpu is false
+IsContracted Boolean
+	Weighing.IsContracted and Laned.IsContracted and Sized.IsContracted
+	Free.IsContracted is false and Doubling.IsContracted is false
+	for function.type.members
+		if value.Bits is 32
+			return true
+	false
 HasContract Boolean
 	Weighing.HasContract
 	Free.HasContract is false and Sized.HasContract is false

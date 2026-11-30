@@ -7,6 +7,8 @@ constant Separator = "\n// strict emission "
 constant Counting = EmissionCache(MlirModule.Counters, MlirModule.Counters.Functions, List(Text))
 constant SafeCounter = MlirFunction(MlirModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
 constant Safe = EmissionCache(MlirModule.Counters, List(MlirFunction) + SafeCounter, List(Text))
+constant Noted = EmissionCache(MlirModule(MlirModule.Counters, memory = EmissionMemory.Empty.Remember("|keys", "a")), MlirModule.Counters.Functions, List(Text))
+constant Filed = EmissionCache(MlirModule(MlirModule.Counters, Cached = "Compiler/output/Keyed/Counter.emitted"), MlirModule.Counters.Functions, List(Text))
 Hold(texts List(MlirFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
 HoldDevice(all List(MlirFunction)) EmissionCache slow
@@ -17,10 +19,13 @@ Carry(lines Texts, text Text) EmissionCache
 	EmissionCache(module, functions, recursive, lines, text)
 Emit(texts List(MlirFunction)) Texts slow
 	Counting.Emit(MlirModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
+	Directory.Create("Compiler/output/Keyed") is not Error
+	Filed.Hold(Counting.functions).module.memory.Call("|keys") is Filed.Keys(Counting.functions).First
 	if module.Cached is ""
 		return Fresh(texts)
 	started = Process.Elapsed
 	keys = Keys(texts)
+	module = MlirModule(module, memory = module.memory.Remember("|keys", Text.Combine(keys, "\n")))
 	stored = Load(module.Cached)
 	emitted = Reuse(texts, keys, stored, Process.Variable("STRICT_EMISSION_CHECK") is "1", started)
 	Save(keys, emitted, stored, module.Cached)
@@ -29,7 +34,7 @@ Device(all List(MlirFunction)) Text slow
 	Counting.Device(MlirModule.Counters.Functions) is ""
 	if module.Cached is ""
 		return DeviceParts.Assemble(DeviceParts.Parts(all))
-	keys = Keys(all)
+	keys = Recall(all)
 	path = module.Cached + ".gpu"
 	stored = Load(path)
 	mutable parts = List(Mutable(Text))
@@ -95,6 +100,11 @@ Save(keys Texts, emitted Texts, stored Dictionary(Text, Text), path Text) slow
 		File(path).Write(Text.Combine(joined, ""))
 	kept = Process.Variable("STRICT_SERVER") is "0" or isNew is false
 	module.Store(path, kept then stored else Parse(Text.Combine(joined, "")))
+Recall(all List(MlirFunction)) Texts slow
+	Counting.Recall(MlirModule.Counters.Functions) is Counting.Keys(MlirModule.Counters.Functions)
+	Noted.Recall(MlirModule.Counters.Functions) is ("a") and Noted.Recall(List(MlirFunction)).Length is 0
+	noted = module.memory.Call("|keys").Split("\n")
+	noted.Length is all.Length and noted.First is not "" then noted else Keys(all)
 Keys(texts List(MlirFunction)) Texts slow
 	Counting.Keys(MlirModule.Counters.Functions).Length is 1
 	Counting.Keys(MlirModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
