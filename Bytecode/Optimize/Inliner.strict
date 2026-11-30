@@ -11,6 +11,7 @@ constant Elements = MemberEntry("elements", "Strict/List(Number)", List(Instruct
 constant CheckedReturn = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1), InstructionEntry.Return(1))
 constant First = MethodEntry("X", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "elements", (1, 0, -1))) + CheckedReturn)
 constant Listed = TypeEntry("Strict/List(Number)", List(MemberEntry) + Elements, List(MethodEntry) + First)
+constant Shadowing = MethodEntry("Y", List(MemberEntry) + Elements, "Strict/Number", First.instructions)
 constant NumbersMember = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false)
 constant CallingX = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Invoke(1, ("Strict/List(Number)", "X", "Strict/Number"), List(Number), 0)) + CheckedReturn
 constant Calling = MethodEntry("Run", List(MemberEntry) + NumbersMember, "Strict/Number", CallingX)
@@ -156,6 +157,8 @@ Declare(type TypeEntry, call InstructionEntry) MethodEntry
 Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) InlineSplice
 	Sample.Splice(Listed, First, InstructionEntry.Invoke(1, ("List(Number)", "", ""), List(Number), -1), 2).member is ""
 	Sample.Splice(Caller, Calling, Again.instructions.First, 2).kept is ("value")
+	Sample.Splice(Listed, First, Again.instructions.First, 2).kept is ("elements", "value")
+	Sample.Splice(Listed, Shadowing, Again.instructions.First, 2).kept is ("value")
 	Inliner(StructLanes.Sample.types).Splice(Caller, StructLanes.Squared, StructLanes.Calling(4), 5).fields.Length is 0
 	Sample.Splice(Caller, First, Calling.instructions(1), 2).member is "elements"
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).scratch is 21
@@ -163,7 +166,7 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 	type = TypeOf(call.texts(0))
 	isLaned = isSplitting and rules.IsLaned(type, call, IsReturning(callee))
 	member = rules.IsOwn(call) or isLaned then "" else rules.Wrap(type)
-	kept = rules.IsOwn(call) then rules.MemberNames(owner) + "value" else List(Text)
+	kept = rules.IsOwn(call) then rules.MemberNames(owner) + "value" - callee.ParameterNames else List(Text)
 	fields = isLaned then LaneNesting(types).DirectFields(type) else List(Text)
 	InlineSplice(callee, call, base, member, kept, fields, base + LoadReuse(callee.instructions).RegisterCount)
 IsReturning(callee MethodEntry) Boolean
