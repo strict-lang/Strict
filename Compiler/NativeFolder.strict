@@ -16,7 +16,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	types = isProgram then Program(loaded, path, root, sources) else loaded
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
 	symbol = platform is Platform.IOS then "strict_main" else "main"
-	inlined = BuildProfile.Inline(MissingNatives(types, path, root).Stubbed)
+	inlined = Order(BuildProfile.Inline(MissingNatives(types, path, root).Stubbed), paths.Length)
 	Phases.Report("Frontend", started)
 	MlirModule(inlined, isProgram then "Run" else TestCodegen.Runner, counted, paths.Length, symbol, platform)
 TestFolder(path Text, root Text, sources Texts) List(TypeEntry)
@@ -76,6 +76,13 @@ Leading(types List(TypeEntry), count Number) List(TypeEntry)
 	NativeFolder.Leading((Counting, Other), 1) is List(TypeEntry) + Counting
 	for Range(0, count)
 		types(value)
+Order(types List(TypeEntry), count Number) List(TypeEntry)
+	NativeFolder.Order((Other, Other, Counting), 1) is (Other, Counting, Other)
+	NativeFolder.Order((Other, Counting), 2) is (Other, Counting) and NativeFolder.Order(List(TypeEntry), 1).Length is 0
+	if types.Length <= count
+		return types
+	rest = types.Slice(count, types.Length - count)
+	Leading(types, count) + rest.SortedBy(MlirLines.Names(rest))
 CollectAll(paths Texts, root Text) List(TypeEntry) native
 	NativeFolder.CollectAll(Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
 	files = SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)

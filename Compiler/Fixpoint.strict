@@ -27,7 +27,7 @@ Settle Text slow
 	Sample.Settle.IndexOf("reaches no fixpoint") > 0
 	if IsSame(1)
 		return Clear
-	logger.Log(Differing(1))
+	Note(1)
 	started = Process.Elapsed
 	third = Stage(Later(2), 3)
 	Phases.Report("Third stage built", started)
@@ -59,6 +59,15 @@ IsSame(stage Number) Boolean slow
 	if File(Earlier(stage)).Exists is false or File(Module).Exists is false
 		return false
 	File(Earlier(stage)).Length is File(Module).Length and File(Earlier(stage)).ReadText is File(Module).ReadText
+Note(stage Number) slow
+	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nc") is not Error
+	Sample.Note(1) is not Error and File(Sample.Module + ".differs").ReadText.StartsWith("stage 2 emits")
+	File(Sample.Module + ".was").Exists and File(Sample.Earlier(1)).Exists is false
+	difference = Differing(stage)
+	File(Module + ".differs").Write(difference)
+	logger.Log(difference)
+	File(Module + ".was").Delete
+	File(Earlier(stage)).Rename(Module + ".was")
 Differing(stage Number) Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nc") is not Error
 	Sample.Differing(1) is "stage 2 emits another module than stage 1:\nline 2: b\n     is: c"
