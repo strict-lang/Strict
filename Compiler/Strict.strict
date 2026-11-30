@@ -55,6 +55,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, arguments Texts, 
 	isCode = Scripted.IsRun(arguments)
 	answer = Log(CommandLimit(arguments).Armed, isCode then last else Answer(last, known = last.Fresh(folder)))
 	TestBudget.Limit(0, "")
+	File(Scripted.Path).InMemory("")
 	Socket.Output(0)
 	if isMoved
 		Directory.Change(home)
