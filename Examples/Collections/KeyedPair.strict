@@ -1,0 +1,16 @@
+has first Number
+has second Number
+constant Origin = KeyedPair.Build(0)
+Build(count Number) KeyedPair
+	KeyedPair.Build(5) is KeyedPair(5, 2)
+	KeyedPair(count, 2)
+Found Number
+	KeyedPair(0, 2).Found is 2
+	mutable table = Dictionary(KeyedPair, Number)
+	table(Origin) = first + second
+	table(value)
+IsKept Boolean
+	KeyedPair(0, 2).IsKept and KeyedPair(1, 2).IsKept is false
+	mutable table = Dictionary(KeyedPair, Number)
+	table(Origin) = 7
+	value is in table
