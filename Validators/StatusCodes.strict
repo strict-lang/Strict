@@ -15,6 +15,7 @@ Issues ValidationIssues
 	Stopping.Issues.First to Text is "StatusNumberMustNotBeReturned: StopAll returns 0" + Hint
 	Stopping.Issues.First.Line is 4 and Counting.Issues.Length is 0 and Freeing.Issues.Length is 2
 	StatusCodes(("Run Number", "\tLog(1)", "\t0")).Issues.Length is 0 and Waiting.Issues.Length is 1
+	Flagged.Issues.Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
 		if IsNumbered(index)
@@ -140,6 +141,12 @@ IsBoolean(result Text) Boolean
 	Flagged.IsBoolean("(a then 2 else 0) + (b then 4 else 0)") and Flagged.IsBoolean("a then 2 else 0") is false
 	Flagged.IsBoolean("a then 1 else -1") is false and Flagged.IsBoolean("") is false
 	Flagged.IsBoolean("count + (a then 1 else 0)") is false and Flagged.IsBoolean("a then 1 else b then 1 else 0")
+	Flagged.IsBoolean("a is 1 else 0") is false and Flagged.IsBoolean("a then 1 or 0") is false
+	Flagged.IsBoolean("(a or 2 else 0) + (b then 4 else 0)") is false and Flagged.IsBoolean("a then 1") is false
+	Flagged.IsBoolean("(a then 2 or 0) + (b then 4 else 0)") is false
+	Flagged.IsBoolean("(a then 2 else 1) + (b then 4 else 0)") is false
+	Flagged.IsBoolean("(a then x else 0) + (b then 4 else 0)") is false
+	Flagged.IsBoolean("(a then 3 else 0) + (b then 4 else 0)") is false and Flagged.IsBoolean("c+a then 1 else 0") is false
 	tokens = Tokenizer(result).Tokens
 	tail = tokens.Length > 3 then tokens.Slice(tokens.Length - 4, 4) else ("", "", "", "")
 	isTail = tail(0) is "then" and tail(2) is "else" and tail(1) + " " + tail(3) is in ("1 0", "0 1")
@@ -152,6 +159,7 @@ IsBoolean(result Text) Boolean
 IsPlain(tokens Texts) Boolean
 	Flagged.IsPlain(("a", "then", "1")) and Flagged.IsPlain(("c", "+", "(", "a", ")")) is false
 	Flagged.IsPlain(("(", "a", "+", "b", ")", "then", "1")) and Flagged.IsPlain(("a", "-", "1")) is false
+	Flagged.IsPlain(("(", "a", ")", "+", "1")) is false
 	mutable depth = 0
 	for tokens
 		depth = value is "(" then depth + 1 else value is ")" then depth - 1 else depth
