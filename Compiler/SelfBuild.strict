@@ -4,6 +4,7 @@ constant Current = Error("Current")
 constant CheckedFile = "/obj/Strict.checked"
 constant BuildLock = "/obj/Strict.selfbuild.lock"
 constant HoldFile = "/obj/Strict.hold"
+constant Unchanged = "Compiler/output/Unchanged"
 constant DaemonCommands = ("coordinator", "serve", "linked", "status", "stop")
 constant InfoCommands = ("help", "--help", "version", "--version")
 constant BuildOptions = ("", "windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full", "strict")
@@ -28,11 +29,21 @@ IsBuilt(arguments Texts) Boolean slow
 		return false
 	home = Directory.Current
 	Directory.Change(root)
-	current = IsStale(arguments) is false or NativeCache("build", (Command.Entry, ".")).IsCurrent
+	current = IsStale(arguments) is false or IsUnchanged(".") or NativeCache("build", (Command.Entry, ".")).IsCurrent
 	built = current then File(TargetExecutable).Modified > exeBefore else IsCoreRebuilt
 	Mark
 	Directory.Change(home)
 	IsUnlocked and built
+IsUnchanged(inputs Text) Boolean slow
+	SelfBuild("Compiler/output/Missing", "strict.exe").IsUnchanged(".") is false
+	Directory.Create(Unchanged) is not Error
+	Directory.Create(Unchanged + "/obj") is not Error
+	File(Unchanged + "/strict.exe").Write("x") is not Error
+	File(Unchanged + "/obj/Strict.inputs").Write("0\n" + File(Unchanged + "/strict.exe").Modified) is not Error
+	SelfBuild(Unchanged, "strict.exe").IsUnchanged(Unchanged)
+	recorded = BinarySources.Recall(root + "/obj/Strict.inputs", TargetExecutable)
+	stamp = CodegenStamp(inputs)
+	recorded is not "" and recorded is stamp.Sum(stamp.Inputs, 0)
 IsCoreRebuilt Boolean slow
 	logger.Log(Shown + " is older than Strict sources, rebuilding")
 	IsRebuilt(Process(TargetExecutable).Start("build " + Command.Entry + " ."))

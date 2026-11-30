@@ -61,17 +61,19 @@ Pending(path Text) slow
 	Waiting.Pending("Strict.strict") is not Error
 	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
 	File("Compiler/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
+	File("Compiler/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		File(root + "/obj/Strict.codegen.pending").Write(Hashed)
 		File(root + "/obj/Strict.sources.pending").Write(Built)
+		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0))
 Promote(executable Text) slow
 	Directory.Create("Compiler/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
 	File("Compiler/output/Promoting/obj/Strict.codegen.pending").Exists is false
 	BinarySources.Recall("Compiler/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
-	for ("/obj/Strict.codegen", "/obj/Strict.sources")
+	for ("/obj/Strict.codegen", "/obj/Strict.sources", "/obj/Strict.inputs")
 		pending = File(root + value + ".pending")
 		if pending.Exists
 			File(root + value).Write(pending.ReadText + "\n" + File(executable).Modified)
