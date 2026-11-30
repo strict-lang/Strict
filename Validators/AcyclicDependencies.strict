@@ -1,5 +1,7 @@
 has root Text
 constant Rule = "PackageDependenciesMustNotCycle"
+constant Tested = ("Run Number", "\tVector2(1, 2).X is 1", "\tColor(1).Red is 1", "\tSize(1, 2).Width")
+constant Assigned = ("Run Number", "\tsize = Size(1, 2)", "\tVector2(1, 2).X is 1", "\tsize.Width")
 Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text) + "Math").Length is 0
 	File("Math/obj/Cycles.stamp").Exists
@@ -100,6 +102,9 @@ Owners(folders Texts) Dictionary(Text, Text) slow
 ProductionTypes(lines Texts) Texts
 	AcyclicDependencies(".").ProductionTypes(("Run Number", "\t1 is 1", "\tVector2(1, 2).X")) is ("Number", "Vector2")
 	AcyclicDependencies(".").ProductionTypes(("constant Batch = 2", "Run(width = Batch) Number", "\twidth")) is ("Number")
+	AcyclicDependencies(".").ProductionTypes(Tested) is ("Number", "Size")
+	AcyclicDependencies(".").ProductionTypes(Assigned) is ("Number", "Size", "Vector2")
+	AcyclicDependencies(".").ProductionTypes(("Check", "Run(size Size) Number", "\t1")) is ("Size", "Number")
 	shape = TypeShape(lines)
 	mutable kept = List(Mutable(Text))
 	mutable isTest = false
@@ -112,4 +117,6 @@ ProductionTypes(lines Texts) Texts
 IsLeadingTest(lines Texts, index Number) Boolean
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "\t2"), 1)
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), 1) is false
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\tx = 1", "\t2"), 1) is false
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "Other"), 1) is false
 	index + 1 < lines.Length and lines(index + 1).StartsWith("\t") and Duplicates.IsTest(lines(index).Trim)
