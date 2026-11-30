@@ -13,12 +13,12 @@ Step(steps Number) Vector3
 		positions = Move(positions, Vector3(1, 0, 0))
 	positions(2)
 Keep(steps Number) Vector3
-	Swarm.Keep(2) is Vector3(0, 0, 0)
+	Swarm.Keep(2) is Vector3(2, 0, 0)
 	mutable positions = Line(3)
 	first = positions(0)
 	for steps
 		positions = Move(positions, Vector3(1, 0, 0))
-	first + positions(0) - positions(0)
+	first + positions(0)
 Thin(count Number) List(Vector3)
 	Swarm.Thin(2) is (Vector3(2, 0, 0), Vector3(1, 0, 0))
 	mutable positions = Line(4)

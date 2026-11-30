@@ -1,7 +1,8 @@
 has count Number
 Open Service
 	Backend(1).Open.IsStored("ok") and Backend(0).Open.IsStored("ok")
-	count > 0 then Service(MockCheck, MemoryVault) else Service.Test
+	Backend(1).Open.vault.IsBound("k") is false and Backend(0).Open.vault.IsBound("k")
+	count > 0 then Service(MockCheck, RealVault("o")) else Service.Test
 IsServed Boolean
 	Backend(1).IsServed
 	Open.IsStored("ok")
