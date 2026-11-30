@@ -1,8 +1,8 @@
 has inference Expressions/TypeInference
 has isOptimizing Boolean = true
 constant Known = KnownTypes("Count", KnownTypes.CountMembers, Scope(("Increment", "Twice", "Started"), ("Count", "Count", "Count")), KnownTypes.CountParameters)
-constant ConstantNames = ("Started", "Alias", "Plain", "Rows", "Tally", "Row", "Both", "Sum")
-constant ConstantValues = ("Count(1).Twice", "Count.Started", "Count(1)", "(1, 2) + (3)", "1 + 2", "(1, 2)", "Row + Row", "Tally + Tally")
+constant ConstantNames = ("Started", "Alias", "Plain", "Rows", "Tally", "Row", "Both", "Sum", "Paired", "Named")
+constant ConstantValues = ("Count(1).Twice", "Count.Started", "Count(1)", "(1, 2) + (3)", "1 + 2", "(1, 2)", "Row + Row", "Tally + Tally", "Pair(Count(1), Count(-2))", "Pair(Count(1), Label(\"a\"))")
 constant Growing = ConstantMethods(TypeInference(Known, (Scope(ConstantNames, ConstantValues), TypeInference.NoShape)))
 constant Counting = TypeCodegen("Strict/Count", ("has number", "constant Started = Count(1).Twice", "Twice Count", "\tCount(number * 2)"), Growing.inference, List(Text))
 constant Unoptimized = ConstantMethods(Growing.inference, false)
@@ -25,12 +25,24 @@ IsCached(owner Text, name Text) Boolean
 	Growing.IsCached("Count", "Alias") is false
 	Growing.IsCached("Count", "Plain") is false
 	Growing.IsCached("Count", "Missing") is false
+	Growing.IsCached("Count", "Named") and Growing.IsCached("Count", "Paired") is false
 	Growing.HasCall(SyntaxNode("Member", "Twice", SyntaxNode("Type", "Count")))
 	Growing.HasCall(SyntaxNode("Member", "Plain", SyntaxNode("Identifier", "Count"))) is false
 	definition = Definition(owner, name)
 	isOther = definition.Kind is "Member" and definition.children(0).Kind is in ("Identifier", "Type")
 	isAlias = isOther and inference.ConstantOf(definition.children(0).text, definition.text) is not ""
-	isOptimizing is false and definition.text is not "Error" or isAlias is false and HasCall(definition, owner)
+	isNested = definition.Kind is "Call" and "Call" is in definition.Kinds and IsNumeric(definition) is false
+	isBuilt = isNested or HasCall(definition, owner)
+	isOptimizing is false and definition.text is not "Error" or isAlias is false and isBuilt
+IsNumeric(node SyntaxNode) Boolean
+	Growing.IsNumeric(Growing.Definition("Count", "Paired"))
+	Growing.IsNumeric(Growing.Definition("Count", "Named")) is false
+	if node.Kind is not in ("Call", "Negate", "Number")
+		return false
+	for node.children
+		if IsNumeric(value) is false
+			return false
+	true
 HasCall(node SyntaxNode, owner Text = "") Boolean
 	Growing.HasCall(SyntaxNode("Member", "Started", SyntaxNode("Type", "Count")))
 	Growing.HasCall(SyntaxNode("Member", "Plain", SyntaxNode("Type", "Count"))) is false
