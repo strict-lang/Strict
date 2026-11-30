@@ -7,6 +7,11 @@ has placed Numbers = List(Number)
 constant Sample = MlirParts(MlirSplit.Sample).Laid
 constant Swapped = MlirParts(Sample, owners = (1, 0))
 constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Sample.split.Own(Sample.starts, (1, 0), 1))
+constant Going = ("  func.func @Ab_Go_0() -> f64 {", "    %r = func.call @Ab_Help_0() : () -> f64", "    return %r : f64", "  }")
+constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constant 0.0 : f64", "    return %z : f64", "  }")
+constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
+constant Many = "*"
+constant Small = 150
 constant Ends = (" ", "(", ")", ",", ":", "\"", "\\", ">", "]", "}")
 Laid MlirParts
 	Sample.starts is (3, 7)
@@ -20,8 +25,40 @@ Laid MlirParts
 	MlirParts(laid, shared = common, placed = split.Place(common))
 Owners(lines Numbers) Numbers
 	MlirParts(MlirSplit.Sample).Owners(3) is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)))
+	Helped.split.Owner(Going.First) is not Helped.split.Owner(Helping.First)
+	Helped.owners.First is Helped.owners.Last
+	callers = Callers(lines)
 	for lines
-		split.Owner(split.lines(value))
+		split.Owner("  func.func @" + Follow(split.Name(split.lines(value)), callers, 0) + "(")
+Callers(lines Numbers) Dictionary(Text, Text)
+	Helped.Callers(Helped.starts)("Ab_Help_0") is "Ab_Go_0" and Helped.Callers(Helped.starts).Length is 1
+	MlirParts(MlirSplit(List(Text) + "module {")).Callers(List(Number)).Length is 0
+	ends = lines.Length is 0 then lines else lines - lines.First + split.lines.Length
+	mutable sizes = Dictionary(Text, Number)
+	for lines
+		sizes(split.Name(split.lines(value))) = ends(index) - value
+	mutable callers = Dictionary(Text, Text)
+	mutable caller = ""
+	for split.lines
+		isStart = value.EndsWith("{") and (value.StartsWith("  func.func ") or value.StartsWith("  llvm.func "))
+		caller = isStart then split.Name(value) else caller
+		callers = value.IndexOf("func.call @") > 0 then Note(callers, sizes, caller, split.Name(value)) else callers
+	callers
+Note(callers Dictionary(Text, Text), sizes Dictionary(Text, Number), caller Text, callee Text) Dictionary(Text, Text)
+	Helped.Note(Dictionary(Text, Text), Dictionary(("Ab_B_0", 9)), "Ab_A_0", "Ab_B_0")("Ab_B_0") is "Ab_A_0"
+	Helped.Note(Dictionary(("Ab_B_0", "Ab_C_0")), Dictionary(("Ab_B_0", 9)), "Ab_A_0", "Ab_B_0")("Ab_B_0") is Many
+	Helped.Note(Dictionary(Text, Text), Dictionary(("Ab_B_0", 900)), "Ab_A_0", "Ab_B_0").Length is 0
+	Helped.Note(Dictionary(Text, Text), Dictionary(("Cd_B_0", 9)), "Ab_A_0", "Cd_B_0").Length is 0
+	isSmall = callee is in sizes and sizes(callee) <= Small
+	isSame = callee is not caller and split.FindType(callee) is split.FindType(caller)
+	if isSmall is false or isSame is false
+		return callers
+	known = callee is in callers then split.Owner("  func.func @" + callers(callee) + "(") else -1
+	callers.set(callee, known >= 0 and known is not split.Owner("  func.func @" + caller + "(") then Many else caller)
+Follow(name Text, callers Dictionary(Text, Text), depth Number) Text
+	Helped.Follow("Ab_Help_0", Dictionary(("Ab_Help_0", "Ab_Go_0")), 0) is "Ab_Go_0"
+	Helped.Follow("Ab_Help_0", Dictionary(("Ab_Help_0", Many)), 0) is "Ab_Help_0"
+	depth > 8 or name is not in callers or callers(name) is Many then name else Follow(callers(name), callers, depth + 1)
 Part(index Number, data Texts, owned Texts) Text
 	Second.IndexOf("  func.func private @B(f64) -> f64\n") > 0
 	Second.IndexOf("  func.func @A() -> f64 {\n") > 0
