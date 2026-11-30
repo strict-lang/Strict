@@ -105,7 +105,7 @@ Suggest(rest Texts) Number slow
 	files = SourceFiles(rest(1)).Of(source)
 	Suggestions(source, rest(1), File(source).ReadLines, ResolveCheck.Inference(files)).Run(rest(2), files)
 Check(checker Validators/ValidateCheck, folder Text, root Text) Number slow
-	checker.Run(folder, root)
+	LoopHints(folder).Report(checker.Run(folder, root))
 Update(updater Bytecode/Repositories, folder Text) slow
 	logger.Log("Updated " + updater.Update(folder) + " packages in " + folder)
 Examine(rest Texts, known Dictionary(Text, TypeEntry), inferred InferenceCache, emission = EmissionMemory.Empty) Answer slow

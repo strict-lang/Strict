@@ -245,6 +245,7 @@ if operation is
 	for (1, 2, 3)
 		logger.Log(index + ": " + value)
 ```
+Numbers have 64 bits, and a loop over a list of them computes with 64 bits, one element after the other, on the VM and natively. A simple numeric loop becomes a vector loop when its list is declared with 32 bit numbers: `Float32s`, `numbers Numbers with value.Bits is 32`, or for a list of instances the number members constrained that way. `strict check` names the loops that could be one, as a speed hint after its issues: `Oracle.strict:line 6: Hint: Result loops over 64 bit numbers (numbers) one by one, a vector loop needs Float32s or value.Bits is 32`. A hint is no issue: it does not change the exit code and nothing refuses the loop (the hints of a folder are kept in `obj/Strict.hints` until one of its binaries is newer).
 A single iterator is always `value`, two or more are named in one `for` instead of nesting loops: `for y, x in Height, Width` runs the loop of x for every y (each iterator can use the names before it: `for type, method in types, type.methods`), `for width, height in sizes` names the parts of each element.
 ```
 	for y, x in Range(-Radius, Radius + 1), Range(-Radius, Radius + 1)
