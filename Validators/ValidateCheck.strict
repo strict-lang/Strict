@@ -1,4 +1,7 @@
 constant EmptyPart = "Compiler/output/EmptyPart"
+constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
+constant Faulty = Shaped + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
+constant Found = ValidateCheck.CheckFile("A.strict", Faulty, "A", List(Text), false) to Text
 Run(folder Text, root Text) Number
 	started = Process.Elapsed
 	mutations = Mutations(ResolveCheck.AllFiles(root))
@@ -100,6 +103,11 @@ CheckFile(path Text, lines Texts, typeName Text, mutations Texts, isBase Boolean
 	(CheckFile("A.strict", Assertions.Completing.lines, "A", List(Text), false) to Text).IndexOf(Assertions.Rule) >= 0
 	(CheckFile("A.strict", ResultNames.Hosting.lines, "A", List(Text), false) to Text).IndexOf(ResultNames.Rule) >= 0
 	(CheckFile("A.strict", RepeatedCalls.Filed.lines, "A", List(Text), false) to Text).IndexOf("SameCallTwice") >= 0
+	Found.IndexOf("SubstringLength") >= 0 and Found.IndexOf("OnlyLineCalls") >= 0 and Found.IndexOf("SingleUseLet") >= 0
+	Found.IndexOf("BaseMethodMust") >= 0 and Found.IndexOf("NotFoundMust") >= 0 and Found.IndexOf("WriteMust") >= 0
+	Found.IndexOf("StatusNumberMust") >= 0 and Found.IndexOf("SingleElement") >= 0 and Found.IndexOf("NumberMustBe") >= 0
+	Found.IndexOf("BranchesMust") >= 0 and Found.IndexOf("ErrorMustNotBe") >= 0 and Found.IndexOf("BracketsMust") >= 0
+	Found.IndexOf("WidthAndHeightMustBeSize") >= 0 and Found.IndexOf("ErrorMustIncludeValue") >= 0
 	limits = Limits(lines, isBase, Limits.Scale(path), typeName).Issues + SubstringLengths(lines).Issues
 	rules = TypeValidator(TypeShape(lines), mutations, typeName).Validate + limits
 	named = Names(lines).Issues + Recursions(lines, typeName).Issues + Assertions(lines, typeName).Issues
