@@ -86,10 +86,10 @@ InsertMainFile(arguments Texts) Texts slow
 	Command.InsertMainFile(("test", "Math")) is ("test", "Math")
 	Command.InsertMainFile(("test", "native")) is ("test", Entry, "native")
 	Command.Project(Command.InsertMainFile(("build", "strict"))) is ("build", Entry)
-	main = FindMainFile(".")
-	if arguments.Length is 0
-		return main is "" or main is Entry then arguments else List(Text) + main
-	arguments(0) is in ("build", "test") then Resolve(arguments, main) else arguments
+	Directory.Change("Examples/LinkChain") is not Error
+	Command.InsertMainFile(List(Text)) is List(Text)
+	Directory.Change("../..") is not Error
+	arguments.Length > 0 and arguments(0) is in ("build", "test") then Resolve(arguments, FindMainFile(".")) else arguments
 Resolve(arguments Texts, main Text) Texts slow
 	Command.Resolve(("build", "."), Entry) is ("build", Entry)
 	Command.Resolve(("test", "."), Entry) is ("test", ".")
