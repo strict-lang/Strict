@@ -66,7 +66,7 @@ Refuse(executable Text, target Text) Text
 	unrunnable = Unrunnable(executable, target)
 	refused = unrunnable is "" then Uncheck(executable, target) else unrunnable
 	Phases.Report("New executable checks", started)
-	refused is "" then Unbuilt(executable, target, Process.Variable("STRICT_STAGE")) else refused
+	refused is "" then Fixpoint(executable, target).Refusal(Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	Intermediates.Unrunnable("Compiler/output/strict.exe", "Compiler/output/missing.new.exe").Length > 0
@@ -88,23 +88,6 @@ Uncheck(executable Text, target Text) Text slow
 	for Process.RunTools(Shell, Commands(target, checks))
 		if value.exitCode is not 0
 			return target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), " + executable + " stays"
-	""
-Unbuilt(executable Text, target Text, stage Text) Text slow
-	Intermediates.Unbuilt("Compiler/output/A.exe", "Compiler/output/A.new.exe", "") is ""
-	Intermediates.Unbuilt("Compiler/output/strict.exe", "Compiler/output/missing.new.exe", "0") is ""
-	Intermediates.Unbuilt("Compiler/output/strict.exe", "Compiler/output/missing.new.exe", "").IndexOf(Staging) > 0
-	if Path(executable).FileName.RemoveExtension.text is not "strict" or stage is "0"
-		return ""
-	started = Process.Elapsed
-	second = Target(executable, true, "2")
-	built = Process.RunTool(Shell, Locally(target, Staging))
-	ran = built.exitCode is 0 then Process.RunTool(Shell, Locally(second, Proving)) else built
-	Phases.Report("Second stage built and tested", started)
-	step = built.exitCode is 0 then Proving else Staging
-	if ran.exitCode is not 0
-		logger.Log((ran.Output + ran.error).Trim)
-		return target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
-	File(second).Delete
 	""
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
