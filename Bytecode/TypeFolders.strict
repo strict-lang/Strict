@@ -5,7 +5,6 @@ has others Texts = List(Text)
 constant None = TypeFolders(Dictionary(Text, Text), Dictionary(Text, Text))
 constant Clashing = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Profile", "./Math")), Dictionary(("Profile", "./Runtime"), ("Coordinator", "./Runtime")))
 constant Single = Dictionary(("A", "."))
-constant Listing = "ls-files -- \"*.strict\""
 constant Mathematics = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Vector2", "./Math"), ("Size", "../Other")))
 Local(root Text) TypeFolders slow
 	"Vector2" is in TypeFolders.Local(".").locals
@@ -88,27 +87,18 @@ Folders(parent Text) Texts slow
 			result = result + Folders(parent + "/" + name)
 	result
 Track(project Text) Texts slow
-	TypeFolders.None.Track("../Strict") is TypeFolders.Places("../Strict", Process.RunTool("git", Listing).Output.Lines)
 	"../Strict/Compiler/Mlir" is in TypeFolders.None.Track("../Strict")
+	"../Strict" is not in TypeFolders.None.Track("../Strict")
 	TypeFolders.None.Track("Compiler/output/Missing").Length is 0
-	index = project + "/.git/index"
-	kept = Memo.Texts(index, Listing)
-	if kept.Length > 0
-		return kept.Slice(1, kept.Length - 1)
-	listed = Process.RunTool("git", "-C \"" + project + "\" " + Listing)
-	if listed.exitCode is not 0
+	staged = project + "/.git/index"
+	kept = Memo.Texts(staged, Tracking.Indexed)
+	tracked = kept.Length > 0 then kept.Slice(1, kept.Length - 1) else Tracking.Tree(project)
+	if tracked.Length is 1 and tracked.First is Tracking.Unknown
 		return Folders(project)
-	found = Places(project, listed.Output.Lines)
-	Memo.Keep(index, Listing, List(Text) + "" + found).Slice(1, found.Length)
-Places(project Text, files Texts) Texts
-	TypeFolders.Places("../A", ("B.strict", "C/D.strict", "C/E.strict", "C/F/G.strict")) is ("../A/C", "../A/C/F")
-	TypeFolders.Places("../A", ("obj/E.strict", "Code/Release/F.strict", "Tools/G.strict", "")).Length is 0
-	mutable found = List(Mutable(Text))
-	for files
-		folder = value.IndexOf("/") < 0 then "" else value.Substring(0, value.LastIndexOf("/"))
-		if folder is not "" and project + "/" + folder is not in found and IsWalked(folder)
-			found.Add(project + "/" + folder)
-	found
+	stored = kept.Length > 0 then kept else Memo.Keep(staged, Tracking.Indexed, List(Text) + "" + tracked)
+	for stored.Slice(1, stored.Length - 1)
+		if value is not project and IsWalked(value.Substring(project.Length + 1))
+			value
 IsWalked(folder Text) Boolean
 	TypeFolders.IsWalked("Code/Deep") and TypeFolders.IsWalked("Code/obj") is false
 	TypeFolders.IsWalked("Math") and TypeFolders.IsWalked("Release") is false and TypeFolders.IsWalked("A/Tools") is false

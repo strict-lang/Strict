@@ -11,7 +11,6 @@ constant WriterParameters = Scope(("Write", "Write", "Read", "Seek", "Seek", Typ
 constant Writers = KnownTypes(("W", "V"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (WriterParameters, Scope(("Go", "Go"), ("a", "b"))))
 constant OverloadShapes = (TypeShape("Write(lines Texts)"), TypeShape("Go Number", "\t1"))
 constant Writing = TypeShape("has W", "has V")
-constant DataNames = ("Content", "Tools")
 Resolve(path Text, inference TypeInference) Texts
 	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict"))).Length is 0
 	lines = File(path).ReadLines
@@ -46,22 +45,12 @@ Locate(path Text, line Number, issue Text) Text
 Tree(folder Text) Texts
 	ResolveCheck.Tree("./Math") is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in ResolveCheck.Tree("./Examples")
-	ResolveCheck.Tree("./Tools").Length is 0
-	mutable folders = List(Mutable(Text))
-	if Directory.Files(folder, "*.strict").Length > 0
-		folders.Add(folder)
-	for Directory.Directories(folder)
-		name = Path(value.Replace("\\", "/")).FileName.text
-		if IsCode(name, folder + "/" + name)
-			folders = folders + Tree(folder + "/" + name)
-	folders
+	CodeTree(folder).Folders
 IsCode(name Text, path Text) Boolean
 	ResolveCheck.IsCode("Math", "./Math") and ResolveCheck.IsCode("Content", "./Math")
 	(ResolveCheck.IsCode("Release", "./Math") or ResolveCheck.IsCode("Tools", "./Tools")) is false
 	(ResolveCheck.IsCode("obj", "./obj") or ResolveCheck.IsCode(".git", "./.git")) is false
-	first = name(0)
-	isData = name is "Release" or name is in DataNames and Directory.Files(path, "*.strict").Length is 0
-	first is first.Upper and first is not first.Lower and isData is false
+	Tracking.IsNamed(name) and Tracking.IsData(name, path) is false
 AllFiles(root Text) Texts
 	mutable files = Directory.Files(root, "*.strict")
 	for Directory.Directories(root)

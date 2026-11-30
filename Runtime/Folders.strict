@@ -71,10 +71,13 @@ Clean(folder Text) Number
 	Directory.Exists("Compiler/output/Clean/obj")
 	Folders.Clean("Compiler/output/Clean") is 0
 	Directory.Exists("Compiler/output/Clean/obj") is false
+	Directory.Create("Compiler/output/Clean/Data") is not Error
+	Directory.Create("Compiler/output/Clean/Data/obj") is not Error
+	Folders.Clean("Compiler/output/Clean") is 0 and Directory.Exists("Compiler/output/Clean/Data/obj")
 	mutable removed = 0
-	for Directory.Directories(folder)
-		name = Path(value).FileName.text
-		removed = removed + (name is "obj" then Remove(value) else (name is in (".git", "Tools") then 0 else Clean(value)))
+	for (List(Text) + folder) + ResolveCheck.Tree(folder)
+		if Directory.Exists(value + "/obj")
+			removed = removed + Remove(value + "/obj")
 	removed
 IsKept(file Text) Boolean
 	Folders.IsKept("./obj/strict.ptx")
