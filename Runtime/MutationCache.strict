@@ -1,7 +1,7 @@
 has path Text
 has isWhole Boolean = false
 constant Steps = 100000
-constant Version = 28
+constant Version = 29
 constant MaxRuns = 26
 constant RunWait = 90
 constant MaxItems = 1048576

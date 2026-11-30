@@ -7,6 +7,7 @@ constant Keeping = List(TypeEntry) + TypeEntry(Reading.First, members = List(Mem
 constant Used = List(TypeEntry) + TypeEntry("Strict/U", List(MemberEntry), List(MethodEntry) + Calling) + Keeping
 constant Libraries = Baseline(Mutants("Library.strict"))
 constant Sampled = Baseline(Mutants.Sample)
+constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem", "Strict/Text"), List(Number), -1)
 constant Rolled = InstructionEntry.Invoke(1, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
 constant Splitting = (InstructionEntry.LoadNumber(0, 0), Mutation.Marking, Rolled, Mutants.Budget, InstructionEntry.LoadNumber(1, 1), InstructionEntry.Return(0))
 constant Rolling = TypeEntry(Machine.Doubler, methods = (Mutants.Lined, MethodEntry(Mutants.Lined, Name = TestCodegen.Runner, instructions = Splitting)))
@@ -93,10 +94,11 @@ IsReaching(method MethodEntry, reaching Texts) Boolean
 	Sampled.IsReaching(Reader, List(Text)) and Sampled.IsReaching(Calling, List(Text)) is false
 	Baseline(Mutants.Sample).IsReaching(Calling, List(Text) + "T.Read")
 	Sampled.IsReaching(MethodEntry(Reader, instructions = List(InstructionEntry) + Rolled), List(Text))
+	Sampled.IsReaching(MethodEntry(Reader, instructions = List(InstructionEntry) + Asked), List(Text)) is false
 	for method.instructions
 		if value.kind is InstructionType.Invoke and value.texts.Length > 1
 			name = TypeEntry.ShortName(value.texts(0)) + "." + value.texts(1)
-			if mutants.IsInput(value.texts(0)) or value.texts(1) is "Random" or name is in reaching
+			if mutants.IsInputCall(value) or value.texts(1) is "Random" or name is in reaching
 				return true
 	false
 Pick(methods List(MethodEntry)) List(MethodEntry)

@@ -131,9 +131,15 @@ IsMutated(method MethodEntry) Boolean
 	if method.Name.StartsWith(TestCodegen.Runner) or isSkipped or last is 0 or last > File(path).ReadLines.Length
 		return false
 	for method.instructions
-		if value.kind is InstructionType.Invoke and value.texts.Length > 1 and IsInput(value.texts(0))
+		if IsInputCall(value)
 			return false
 	true
+IsInputCall(call InstructionEntry) Boolean
+	Sample.IsInputCall(Baseline.Asked) is false and Sample.IsInputCall(Baseline.Rolled) is false
+	Sample.IsInputCall(Baseline.Reader.instructions.First)
+	isCall = call.kind is InstructionType.Invoke and call.texts.Length > 1
+	isFixed = isCall and call.texts(0).EndsWith("/Process") and call.texts(1) is "OperatingSystem"
+	isCall and isFixed is false and IsInput(call.texts(0))
 IsInput(type Text) Boolean
 	Sample.IsInput("Strict/File")
 	Sample.IsInput("Strict/Number") is false
