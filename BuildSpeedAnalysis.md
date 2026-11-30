@@ -128,7 +128,7 @@ Measured 2026-11-26 on `strict test RealTimeStrategy native` (DeltaEngine copy) 
 - Soundness question to settle first: what does emitting a function read from its callers? Candidates are parameter kinds inferred from call sites (`MlirKinds`), `safeCalls` and the whole-number guards, inlining decisions and `recursive`. Each of those must be part of the new caller key, or a reused body is wrong. `STRICT_EMISSION_CHECK=1` compares every reused body with a fresh emission and logs `EmissionCacheMismatch`, the test for any narrower key.
 - Gain: a test edit would re-emit the edited method, its callers and the test runner only, instead of everything the edited tests call.
 
-### 9. Lower changed parts in process through the MLIR and LLVM C APIs (planned 2026-11-29, owner approved the plan, step 1 measured, not built)
+### 9. Lower changed parts in process through the MLIR and LLVM C APIs (planned 2026-11-29, steps 1 and 2 done 2026-11-30)
 
 Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the build, of which about 0.40 s is the startup of external tools for one changed 2 KB part. mlir-opt takes 77 ms, mlir-translate 54 ms and clang 57 ms. The link takes 150 ms: the clang driver starts lld-link. The part cache already lowers only changed parts, so the work itself is a few milliseconds. The program then starts in about 15 ms.
 
@@ -147,8 +147,8 @@ Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the
   - Linux and macOS use the same C API from the LLVM release in `Tools/LLVM-22.1.0-Linux-X64` (version pinned with the tools).
   - Licensing: LLVM and MLIR are Apache 2.0 with the LLVM exception. Linking them is allowed. Shipping strict.exe with the DLLs (or linked statically) needs the Apache license text and LLVM's NOTICE next to it. The programs strict builds need nothing, which is what the exception is for.
 - **Shape:**
-  - One C file, `Compiler/native/Lower.c` (built like the other `native/` sources). Its narrow API is `strict_lower_part(mlirPath, objectPath, cpu) -> error text` and `strict_lower_available() -> Boolean`. The MLIR context and target machine are created once per process, so the resident server pays the setup once.
-  - Called from `MlirParts.Lower` instead of `RunTool("mlir-opt"...)`, `RunTool("mlir-translate"...)` and the later clang part compile, behind `strict_lower_available()`.
+  - Built (step 2): one C++ file, `Compiler/NativeLower.cpp`, linked statically against msys2's MLIR and LLVM archives into `Tools/StrictLower.<hash of the source>.dll` by `Lowering.Build` (g++ with lld, 15 s to compile and 2 s to link, 62 MB, no msys2 DLL needed at run time). It exports `strict_lower_part(base, index, cpu) -> error text` with the `strict.h` convention, so `Lowering.Lower` calls it through the `Library` base type: no native code in strict.exe, nothing new in the bootstrap. A C file compiled into strict.exe was dropped: the bootstrap would have to compile it too, and `Library` already loads a DLL.
+  - `MlirParts.Lower` asks `Lowering.IsUsed` with the bytes of the changed parts and falls back to `MlirParts.Translate` (the tools).
 - **Fallback:**
   - The external tool path stays, unchanged and tested.
   - It is used when the library is missing, when its version differs from the tools, for GPU parts, and when `STRICT_LOWER=tools` is set.
@@ -182,6 +182,11 @@ Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the
   - The object code is the same: the disassembly of all three parts is byte identical with the tool chain's. The file differs by the empty `.llvm_addrsig` section clang adds (1155 against 1065 bytes for part 46); the C API has no switch for it (`TargetOptions::EmitAddrsig`), a C++ shim has.
   - The MLIR half (134 of the 191 ms for a small part) is not measurable with what is installed: msys2's `libMLIR-C.dll` and `libMLIR.dll` are empty shells (1 and 6 exports), the C API only exists as the 57 static `libMLIRCAPI*.a` (C++, mingw ABI), and this machine has no mingw compiler or CRT (`cc-libs`, `gcc-libs`, `llvm`, `mlir` and `lld` only). mlir-opt (136 MB) and mlir-translate (47 MB) link those archives statically and each load `libLLVM-23.dll` too.
   - Before step 2, one of these has to be decided: (a) install `mingw-w64-ucrt-x86_64-gcc` (or clang with the mingw CRT) with pacman like the other tools and build one shim DLL from the C API archives next to `strict` (a guess of 15-40 MB, built once per machine, loaded at runtime), (b) the same shim prebuilt and downloaded into `Tools/`, (c) only the LLVM half in process (50 ms of 191 for a small part, the pure C probe is that code already) and mlir-opt and mlir-translate stay tools. With (a) or (b) a small part should go from about 191 ms to 10-15 ms in the warm server, which is the 0.63 -> 0.45 s of the one-line edit estimated above; with (c) 0.63 -> 0.58 s.
+- **Step 2 result (2026-11-30, option a: msys2's `mingw-w64-ucrt-x86_64-gcc` installed with pacman, 25 s, no prompt):**
+  - Identical output: all 12 parts of a Sum copy (8 runtime parts of 200-300 KB, 4 program parts) give the same LLVM IR text as mlir-opt plus mlir-translate and the same object as clang apart from the 4 timestamp bytes of the COFF header (clang writes the time, the library 0); the linked executable has the same hash both ways. Two things were needed for that: the library prints the lowered MLIR and parses it again before translating, like the two tools do (otherwise phi inputs come out in another order), and it sets `EmitAddrsig` like clang.
+  - One-line edit of a Sum copy, served and warm, 6 edits each in the same session: 0.60-0.65 s wall and 0.52-0.57 s inside the build with a server started with `STRICT_LOWER=tools`, 0.38-0.54 s wall and 0.32-0.37 s inside in process. Lowering plus clang went from 0.18 s to 0.05 s (what is left is laying out the parts), the link is 0.14 s. A fresh process (`STRICT_SERVER=0`): 0.64 s -> 0.52 s inside the build, lowering 0.19 + 0.045 s -> 0.09 s including the load of the library.
+  - Per part in a warm process: 8 KB of MLIR 21-39 ms (tools 191 ms), 21 KB 108 ms (219 ms), 298 KB 0.86-0.99 s (0.96 s). The tools lower all changed parts in parallel, the library one after the other, so `Lowering.Budget` sends only edits of up to 40 KB of changed MLIR through it; cold builds and the self-build (2 MB per part) are unchanged.
+  - Not done: adding gcc to the pinned `WindowsTools` installer (the library is optional, the README has the pacman line), old `Tools/StrictLower.*.dll` of earlier source versions are not removed, Linux and macOS (step 5).
 
 ### Deferred
 
@@ -249,3 +254,4 @@ Served compiles, same flags. The published 2026-11-26 one-line edit was 7.0 s.
 The resident server keeps the parsed table, the closure, the safety flags and the GPU table. An edit that changes calls still walks reachability (1.5 s); that walk is the result, not a stale edge list.
 
 Fresh self-build function bodies (2026-11-27 evening, `STRICT_SERVER=0`): 4.6 s before the resident tables, 40.6 s after them (each per-function `module.Emission` went through `MlirModule`, which got a mutable `memory` member), 5.2-8.1 s since `MlirEmission` holds that call (cf191723); the stages vary by 3 s with the machine busy.
+
