@@ -1,5 +1,5 @@
 # Handoff (2026-11-30, late morning)
-State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 7783a507 by the two-stage self-build (b054671a: the new executable builds a second stage and tests with it before the root changes, about 106 s). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
+State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 036f5bba by the two-stage self-build (b054671a: the new executable builds a second stage and tests with it before the root changes, about 106 s). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
 
 Done today after the first reboot:
 - 22e27703: a project's own tree skips what git ignores (answers kept in `obj/Strict.folders`).
@@ -13,6 +13,8 @@ Done today after the first reboot:
 - 3d738006: a platform build runs the game's one `*ContentBuild.strict` (DeltaEngine's renamed builders).
 - b196a381 to ca6cdbac: 534 of the 542 surviving mutants killed with tests (Validators, Expressions, Examples, Math, Json); the 8 left are equivalent and listed with their reason in `EquivalentMutants.txt` of their folder (97abdd00), the runner leaves them out.
 - 7783a507: VM equality (is, is in, Index, list difference) no longer depends on the constant slots an instance copied when it was built; TrialMachine.Covers passes in its own run.
+- 4da72d4f: dictionary keys on the VM use the same equality (Examples/Collections/KeyedPair, VM and compiled).
+- 036f5bba: emission reachability keeps its symbols in a dictionary, 3.9-5.4 s -> 1.6-2.4 s for the compiler, a two-stage self-build takes about 77 s; performance.md has the two items found on the way (VM dictionaries are quadratic, MlirCallees.Callees is what is left of reachability).
 - 9a7453d2: a path with .. is collapsed before strict changes into the file's project (builds from another folder poisoned that project's caches).
 - 389f2229: another type's constant does not make a test count as using input (Ben's skipped Search methods).
 - 76efa663: Process.OperatingSystem is no input for the mutation run, mutation cache version 29.
