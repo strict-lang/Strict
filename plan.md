@@ -1,5 +1,5 @@
 # Handoff (2026-11-30, late morning)
-State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 76efa663 and that commit is at a fixpoint (two freshly linked stages equal). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
+State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from c8c1f0be and that commit is at a fixpoint (two freshly linked stages equal). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
 
 Done today after the first reboot:
 - 22e27703: a project's own tree skips what git ignores (answers kept in `obj/Strict.folders`).
@@ -11,7 +11,7 @@ Done today after the first reboot:
 - bd6fc607: a collecting nest of two number counts with a calculating body runs as one parallel loop (468-500 ms -> 20 ms on the CPU); Math/Size's iterator stays a nest until the GPU can be used (design in ideas.md).
 - dc24ca83: MlirDeviceSums.IsAccumulation no longer crashes on an Add that is not stored (Ben's RunningMin).
 - 3d738006: a platform build runs the game's one `*ContentBuild.strict` (DeltaEngine's renamed builders).
-- b196a381 to 81990b51: 334 surviving mutants of Validators and Expressions killed with tests (eighteen batches).
+- b196a381 to c8c1f0be: 385 surviving mutants of Validators and Expressions killed with tests (twenty-one batches); every file was run again after the runner fixes (bc3cf634), the counts in bugs.md are real.
 - 9a7453d2: a path with .. is collapsed before strict changes into the file's project (builds from another folder poisoned that project's caches).
 - 389f2229: another type's constant does not make a test count as using input (Ben's skipped Search methods).
 - 76efa663: Process.OperatingSystem is no input for the mutation run, mutation cache version 29.
@@ -22,7 +22,7 @@ Done today after the first reboot:
 - bc59e9b7: the pinned Windows installer brings gcc and lld, a fresh machine builds the lowering library.
 
 Open, in the coordinator's order:
-1. The mutation backlog in bugs.md: 204 of 542 survivors are open (next: Validators SuggestionCalls with 27 in Calls, Receiver and Call, then Expressions CrossChanges, FusedAverage, TypeInference, HiddenType), lists in `obj/MutationSweep.results` and `obj/mutationlogs/` (rerun with `strict test <file>` per file when obj was cleaned). Validators and Expressions first, small commits, one self-build per commit, a fixpoint every 3-4.
+1. The mutation backlog in bugs.md: 157 survivors in 28 files are open (Validators 7 in 6, all noted as equivalent or unreachable; Expressions 131 in 10: next HiddenType 10, StatementParser 12, BareCalls 13, Definitions 13, DefaultCheck 15, Instantiation 16, ReturnTypes 20, ArgumentTypes 30; Examples 13, Math 5, Json 1), lists in `obj/MutationSweep.results` and `obj/mutationlogs/` (rerun with `strict test <file>` per file when obj was cleaned). Validators and Expressions first, small commits, one self-build per commit, a fixpoint every 3-4.
 2. Older: Math/Size's iterator as one GPU loop (ideas.md, the coordinator chose to wait for the GPU), a fully cached `strict test <file> unit` of a file with many linked homes (Solver's `Language/Assignment.strict` 5.3 s before its first line, `Validators/ValidateCheck.strict` 1.1 s here; a shelved attempt is `obj/shelved-linkedhomes.patch`), the bugs.md lines (the nine Slow tests first, the nightly program without native tests, CheckFrames, the two outputs of the self-build, a text constant containing `with value.Bits is 32` taken as a 32 bit member) and StrictComfy's `Defaults` member flagged by `DefaultCheck`.
 
 Not to touch for now (the owner edits them): the file-row code of `Compiler/WebRuntime.js`, StrictComfy and DeltaEngine's visual diffs.
