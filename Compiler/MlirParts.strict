@@ -10,8 +10,7 @@ constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Sample.split.Ow
 constant Going = ("  func.func @Ab_Go_0() -> f64 {", "    %r = func.call @Ab_Help_0() : () -> f64", "    return %r : f64", "  }")
 constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constant 0.0 : f64", "    return %z : f64", "  }")
 constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
-constant Many = "*"
-constant Small = 150
+constant Many = MlirCallers.Many
 constant Ends = (" ", "(", ")", ",", ":", "\"", "\\", ">", "]", "}")
 Laid MlirParts
 	Sample.starts is (3, 7)
@@ -27,34 +26,9 @@ Owners(lines Numbers) Numbers
 	MlirParts(MlirSplit.Sample).Owners(3) is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)))
 	Helped.split.Owner(Going.First) is not Helped.split.Owner(Helping.First)
 	Helped.owners.First is Helped.owners.Last
-	callers = Callers(lines)
+	callers = MlirCallers(split).Measure(lines).Scan
 	for lines
 		split.Owner("  func.func @" + Follow(split.Name(split.lines(value)), callers, 0) + "(")
-Callers(lines Numbers) Dictionary(Text, Text)
-	Helped.Callers(Helped.starts)("Ab_Help_0") is "Ab_Go_0" and Helped.Callers(Helped.starts).Length is 1
-	MlirParts(MlirSplit(List(Text) + "module {")).Callers(List(Number)).Length is 0
-	ends = lines.Length is 0 then lines else lines - lines.First + split.lines.Length
-	mutable sizes = Dictionary(Text, Number)
-	for lines
-		sizes(split.Name(split.lines(value))) = ends(index) - value
-	mutable callers = Dictionary(Text, Text)
-	mutable caller = ""
-	for split.lines
-		isStart = value.EndsWith("{") and (value.StartsWith("  func.func ") or value.StartsWith("  llvm.func "))
-		caller = isStart then split.Name(value) else caller
-		callers = value.IndexOf("func.call @") > 0 then Note(callers, sizes, caller, split.Name(value)) else callers
-	callers
-Note(callers Dictionary(Text, Text), sizes Dictionary(Text, Number), caller Text, callee Text) Dictionary(Text, Text)
-	Helped.Note(Dictionary(Text, Text), Dictionary(("Ab_B_0", 9)), "Ab_A_0", "Ab_B_0")("Ab_B_0") is "Ab_A_0"
-	Helped.Note(Dictionary(("Ab_B_0", "Ab_C_0")), Dictionary(("Ab_B_0", 9)), "Ab_A_0", "Ab_B_0")("Ab_B_0") is Many
-	Helped.Note(Dictionary(Text, Text), Dictionary(("Ab_B_0", 900)), "Ab_A_0", "Ab_B_0").Length is 0
-	Helped.Note(Dictionary(Text, Text), Dictionary(("Cd_B_0", 9)), "Ab_A_0", "Cd_B_0").Length is 0
-	isSmall = callee is in sizes and sizes(callee) <= Small
-	isSame = callee is not caller and split.FindType(callee) is split.FindType(caller)
-	if isSmall is false or isSame is false
-		return callers
-	known = callee is in callers then split.Owner("  func.func @" + callers(callee) + "(") else -1
-	callers.set(callee, known >= 0 and known is not split.Owner("  func.func @" + caller + "(") then Many else caller)
 Follow(name Text, callers Dictionary(Text, Text), depth Number) Text
 	Helped.Follow("Ab_Help_0", Dictionary(("Ab_Help_0", "Ab_Go_0")), 0) is "Ab_Go_0"
 	Helped.Follow("Ab_Help_0", Dictionary(("Ab_Help_0", Many)), 0) is "Ab_Help_0"
@@ -107,23 +81,20 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 		if IsRefreshed(part, flags, value, index, root, stamp)
 			changed.Add(index)
 	changed
-Pieces List(Texts)
+Pieces Texts
 	Sample.Pieces.Length is Toolchain.Parts
+	Sample.Pieces(0).StartsWith("module") is false
 	for Range(0, Toolchain.Parts)
-		Piece(value)
-Piece(index Number) Texts
-	Sample.Piece(0).Length is 2
-	Sample.Piece(0)(1).StartsWith("module {\n") and Sample.Piece(0)(1).EndsWith("\n}")
-	Sample.Piece(0)(0).StartsWith("module") is false
-	data = split.Data(index, shared, placed)
-	owned = split.Own(starts, owners, index)
-	(Text.Combine(data + owned, "\n"), Part(index, data, owned))
-IsRefreshed(part Text, flags Text, piece Texts, index Number, root Text = "", stamp Text = "") Boolean slow
-	Sample.IsRefreshed("Compiler/output/Refreshed", "a", Sample.Piece(Sample.owners.First), Sample.owners.First)
+		Text.Combine(split.Data(value, shared, placed) + split.Own(starts, owners, value), "\n")
+Piece(index Number) Text
+	Sample.Piece(0).StartsWith("module {\n") and Sample.Piece(0).EndsWith("\n}")
+	Part(index, split.Data(index, shared, placed), split.Own(starts, owners, index))
+IsRefreshed(part Text, flags Text, key Text, index Number, root Text = "", stamp Text = "") Boolean slow
+	Sample.IsRefreshed("Compiler/output/Refreshed", "a", Sample.Pieces(Sample.owners.First), Sample.owners.First)
 	File("Compiler/output/Refreshed.mlir").ReadLines.Length > 4
-	if IsWritten(part, flags, piece(0), root, stamp, index) is false
+	if IsWritten(part, flags, key, root, stamp, index) is false
 		return false
-	File(part + ".mlir").Write(piece(1))
+	File(part + ".mlir").Write(Piece(index))
 	true
 IsCurrent(part Text, key Text) Boolean slow
 	PtxCache("Compiler/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error
