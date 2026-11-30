@@ -47,12 +47,14 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 Cache(path Text) Number
 	Execute.Cache("Missing.strict") is 0
 	Execute(isMutating = true).Cache("Missing.strict") is 0
+	Mutants.IsExcusing and Execute(isMutating = true).Cache(Mutants.Excused) is 0
 	cache = MutationCache(path)
 	if isMutating is false or cache.IsCurrent is false
 		return 0
-	for cache.Survivors
+	open = Equivalence(path, Mutants.Hint).Excuse(cache.Survivors, false)
+	for open
 		logger.Log(value)
-	cache.Survivors.Length
+	open.Length
 Source(stale Texts, root Text, sources Texts) Texts
 	Execute.Source(List(Text), ".", List(Text) + "A.strict").Length is 0
 	Execute.Source(List(Text) + "Examples/Sum.strict", ".", List(Text) + "A.strict") is ("A.strict")

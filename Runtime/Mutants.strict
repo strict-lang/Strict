@@ -15,19 +15,25 @@ constant Valued = TypeEntry(Machine.Doubler, members = List(MemberEntry) + Membe
 constant Inputs = ("/File", "/Memo", "/Directory", "/Process", "/Logger", "/TextWriter", "/Time", "/Library", "/Http", "/Socket", "/Random", "/GpuMemory")
 constant Hint = " kept passing all tests, improve the tests!"
 constant Wave = 8
+constant Excused = "Compiler/output/Excused.strict"
+constant Going = Excused + ":line 1: MutationSurvived: Go: replaced + with -" + Hint
+constant IsListed = File("Compiler/output/EquivalentMutants.txt").Write("Excused.Go: replaced + with -: both add nothing") is not Error
+constant IsExcusing = IsListed and MutationCache(Excused, true).Save(List(Text) + Going) is not Error
 Survivors(types List(TypeEntry)) Texts
 	Sample.Survivors(Doubled).Length is 0
 	Mutants("Compiler/output/Cached.strict", 0).Survivors(Doubled).Length is 0
+	IsExcusing and Mutants(Excused, 0, "", true).Survivors(Doubled).Length is 0
 	cache = MutationCache(path, isWhole)
 	isCached = part is "" and cache.IsCurrent
 	if isCached is false and seconds is 0
 		return List(Text)
 	survivors = isCached then cache.Survivors else Lines(types)
-	for survivors
-		logger.Log(Show(value))
 	if isWhole and part is "" and isCached is false
 		cache.Save(survivors)
-	survivors
+	open = Equivalence(path, Hint).Excuse(survivors, isWhole and part is "")
+	for open
+		logger.Log(Show(value))
+	open
 RunMutants(types List(TypeEntry), root Text, files Texts, inference TypeInference) Number
 	cache = MutationCache(path, isWhole)
 	held = part is "" then cache.Hold(TypeSource.Root + "/obj") else List(Text)

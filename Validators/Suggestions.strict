@@ -5,6 +5,7 @@ has inference TypeInference
 constant Doubling = Suggestions("A.strict", ".", ("has count Number", "Double(times Number) Number", "\tDouble(2) is 4", "\ttimes * 2", "Run", "\tlet a = 1", "\ta"), TypeInference.NoInference)
 constant Doubled = HeaderTokens(Tokenizer(Doubling.lines(1)).Tokens)
 constant Building = Suggestions("A.strict", ".", ("has count Number", "from(number Number)", "\tnumber", "Twice Number", "\tTwice is 2"), TypeInference.NoInference)
+constant Paired = Suggestions(Building, lines = ("has size Number", "has count Number") + Building.lines.Slice(1, 2))
 Run(name Text, files Texts) Number
 	header = Header(name)
 	if header < 0
@@ -29,6 +30,7 @@ Header(name Text) Number
 Candidates(method HeaderTokens) Texts
 	Doubling.Candidates(Doubled) is ("times", "count")
 	Building.Candidates(HeaderTokens(Tokenizer(Building.lines(1)).Tokens)) is ("count = number")
+	Paired.Candidates(HeaderTokens(Tokenizer(Paired.lines(2)).Tokens)).Length is 0
 	members = TypeShape(lines).MemberScope
 	if method.tokens.First is not "from" or members.names.Length is not 1
 		return Search(method).Candidates
