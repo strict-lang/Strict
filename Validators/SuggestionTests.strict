@@ -37,6 +37,8 @@ Compile(body Text, index Number) MethodEntry
 Change(types List(TypeEntry), candidate Number) List(TypeEntry)
 	Changing.Change(Offered, 0).First.methods.First.instructions.Length is 1
 	Changing.Change(Offered, 1).First.methods.First.instructions.Length is 0
+	Changing.Change(Offered, 1).First.methods.Last.instructions.Length is 1
+	Changing.Change(Offered + Offered, 0).Length is 2
 	mutable methods = types.First.methods
 	mutable replacement = methods.First
 	for methods
@@ -47,5 +49,8 @@ Change(types List(TypeEntry), candidate Number) List(TypeEntry)
 			methods(index) = MethodEntry(replacement, Name = value.Name)
 	List(TypeEntry) + TypeEntry(types.First, methods = methods) + types.Slice(1, types.Length - 1)
 Matches(method MethodEntry, replacement MethodEntry) Boolean
+	Changing.Matches(Twiced, Suggested) and Changing.Matches(Suggested, Suggested) is false
+	Changing.Matches(Twiced, MethodEntry("Twice", List(MemberEntry), "Strict/Text", List(InstructionEntry))) is false
+	Changing.Matches(MethodEntry(MethodEntry.Logged, Name = "Twice"), Twiced) is false
 	same = method.Name is header.tokens.First and method.returnType is replacement.returnType
 	same and method.parameters is replacement.parameters
