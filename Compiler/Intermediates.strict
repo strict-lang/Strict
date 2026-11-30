@@ -102,6 +102,7 @@ Unbuilt(executable Text, target Text, stage Text) Text slow
 	Phases.Report("Second stage built and tested", started)
 	step = built.exitCode is 0 then Proving else Staging
 	if ran.exitCode is not 0
+		logger.Log((ran.Output + ran.error).Trim)
 		return target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
 	File(second).Delete
 	""

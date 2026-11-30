@@ -61,7 +61,7 @@ IsUnlocked(target Text) Boolean
 	File(Lock(target)).Exists is false
 Lock(target Text) Text
 	NativeCompiler.Lock("Examples/Sum.strict") is "./Examples/obj/Sum.strict.lock"
-	path = BuildOutput.Intermediate(target) + ".lock"
+	path = BuildOutput.Intermediate(target) + Intermediates.Stage(Process.Variable("STRICT_STAGE")) + ".lock"
 	Directory.Create(Path(path).PathOnly.text)
 	path
 Compile(command Text, rest Texts, sources Texts = List(Text), emission = EmissionMemory.Empty) Number
@@ -166,4 +166,4 @@ Arguments(command Text, rest Texts) Text
 	mutable text = command
 	for rest
 		text = text + " \"" + value + "\""
-	text
+	text
