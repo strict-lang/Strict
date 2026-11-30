@@ -186,7 +186,8 @@ Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the
   - Identical output: all 12 parts of a Sum copy (8 runtime parts of 200-300 KB, 4 program parts) give the same LLVM IR text as mlir-opt plus mlir-translate and the same object as clang apart from the 4 timestamp bytes of the COFF header (clang writes the time, the library 0); the linked executable has the same hash both ways. Two things were needed for that: the library prints the lowered MLIR and parses it again before translating, like the two tools do (otherwise phi inputs come out in another order), and it sets `EmitAddrsig` like clang.
   - One-line edit of a Sum copy, served and warm, 6 edits each in the same session: 0.60-0.65 s wall and 0.52-0.57 s inside the build with a server started with `STRICT_LOWER=tools`, 0.38-0.54 s wall and 0.32-0.37 s inside in process. Lowering plus clang went from 0.18 s to 0.05 s (what is left is laying out the parts), the link is 0.14 s. A fresh process (`STRICT_SERVER=0`): 0.64 s -> 0.52 s inside the build, lowering 0.19 + 0.045 s -> 0.09 s including the load of the library.
   - Per part in a warm process: 8 KB of MLIR 21-39 ms (tools 191 ms), 21 KB 108 ms (219 ms), 298 KB 0.86-0.99 s (0.96 s). The tools lower all changed parts in parallel, the library one after the other, so `Lowering.Budget` sends only edits of up to 40 KB of changed MLIR through it; cold builds and the self-build (2 MB per part) are unchanged.
-  - Not done: adding gcc to the pinned `WindowsTools` installer (the library is optional, the README has the pacman line), old `Tools/StrictLower.*.dll` of earlier source versions are not removed, Linux and macOS (step 5).
+  - gcc and lld are in the pinned `WindowsTools` installer, a fresh machine builds the library (an older one: the pacman line in the README).
+  - Not done: old `Tools/StrictLower.*.dll` of earlier source versions are not removed, Linux and macOS (step 5).
 
 ### Deferred
 
