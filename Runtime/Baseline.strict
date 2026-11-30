@@ -114,7 +114,12 @@ IsExcluded Boolean
 	Baseline(Mutants(".\\Runtime\\Frame.strict")).IsExcluded
 	Baseline(Mutants("Math/Machine.strict")).IsExcluded is false
 	Baseline(Mutants("NeuralNetworks/Attention.strict")).IsExcluded
-	Path(Path(mutants.path).PathOnly.text).FileName.text is in ExcludedPackages
+	Baseline(Mutants("./NeuralNetworks/Kernels/TokenSplitter.strict")).IsExcluded
+	Baseline(Mutants(".\\Compiler\\Mlir\\MlirCalls.strict")).IsExcluded
+	for Path(mutants.path).PathOnly.text.Replace("\\", "/").Split("/")
+		if value is in ExcludedPackages
+			return true
+	false
 Reason(started Machine, runner Text, limit Number) Text
 	Baseline(Mutants.Sample).Reason(Machine.Hello, TestCodegen.Runner, 1) is ""
 	Baseline(Mutants.Sample).Reason(Frame.Doubling, "Missing", 0) is "its tests fail or take over 0s"
