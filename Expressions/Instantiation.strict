@@ -14,13 +14,18 @@ constant Mocked = SyntaxParser(Tokenizer("Mock(\"a\")").Tokens).Parse
 constant MockTyped = TypeInference(Mocks, KnownTypes.NoMemberPair)
 constant Boxing = SyntaxParser(Tokenizer("Box(\"a\", 1, 2)").Tokens).Parse
 constant Copying = SyntaxParser(Tokenizer("Couple(pair, second = 2)").Tokens).Parse
+constant Typing = Instantiation(KnownTypes(Couples.names, (Couples.members(0), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope(("from", "from types"), ("first,second", "Text,Generic")), KnownTypes.NoMembers)))
+constant Renamed = Instantiation(KnownTypes(Couples.names, (Couples.members(0), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "left,right"), KnownTypes.NoMembers)))
+constant Nesting = SyntaxParser(Tokenizer("Couple(pair, 2)").Tokens).Parse
+constant Paired = Scope("pair", "Couple(Text, Text)")
 Name(node SyntaxNode, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(SyntaxNode("Call", "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Pairing.Name(SyntaxNode("Call", "Couple"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Implicit.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, Scope("Couple", "Text")) is ""
-	Pairing.Name(Copying, Inferring, Scope("pair", "Couple(Text, Text)"), KnownTypes.NoMembers) is "Couple(Text, Number)"
+	Pairing.Name(Copying, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Text, Number)"
+	Pairing.Name(Nesting, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Couple(Text, Text), Number)"
 	isChanged = node.children.Length > 1 then node.children(1).Kind is "Reassignment" else false
 	if types.BaseName(isChanged then inference.TypeOf(node.children(0), scope, current) else "") is node.text
 		return Name(Copy(node, types.MembersOf(node.text).names), inference, scope, current)
@@ -37,6 +42,9 @@ ConstructorTypes(node SyntaxNode) Texts
 	Pairing.Position("Couple(Text, Number)", "first") is 0
 	Pairing.IsGeneric("Generics") and Pairing.IsGeneric("Text") is false
 	Instantiation(Mocks).Name(Mocked, MockTyped, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Typing.ConstructorTypes(Mixed) is ("Text", "Generic") and Renamed.ConstructorTypes(Mixed) is ("Generic", "Generic")
+	Instantiation(Boxed).ConstructorTypes(Boxing) is ("Generic", "Number", "Generic")
+	Instantiation(Mocks).ConstructorTypes(Mocked) is ("Text", "Text")
 	explicit = types.ParametersOf(node.text, "from types", node.children.Length)
 	if explicit.Length is node.children.Length
 		return explicit
@@ -102,6 +110,9 @@ IsTypeName(node SyntaxNode, scope Scope) Boolean
 	Pairing.IsTypeName(SyntaxNode("Identifier", "pair"), KnownTypes.NoMembers) is false
 	Pairing.IsTypeName(SyntaxParser(Tokenizer("Couple(Texts)").Tokens).Parse, KnownTypes.NoMembers)
 	Pairing.IsTypeName(Mixed, KnownTypes.NoMembers) is false
+	Instantiation(KnownTypes.Options).IsTypeName(SyntaxNode("Identifier", "Settings"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(SyntaxNode("Call", "Couple"), KnownTypes.NoMembers) is false
+	Pairing.IsTypeName(SyntaxParser(Tokenizer("Missing(Text)").Tokens).Parse, KnownTypes.NoMembers) is false
 	isFree = scope.TypeOf(node.text) is ""
 	single = node.text.EndsWith("s") then node.text.Substring(0, node.text.Length - 1) else node.text
 	isKnown = isFree and (types.IsKnown(node.text) or types.IsKnown(single))
@@ -143,7 +154,7 @@ Own(fullName Text, type Text) Text
 	Pairing.Own("Strict/Dictionary(Text, Number)", "Dictionary") is "Dictionary"
 	Pairing.Own("Strict/Couple(Text, Number)", "Text") is "Text"
 	Pairing.Own("Strict/Couple(Text, Number)", "Couple(second, first)") is "Couple(Number, Text)"
-	typeName = fullName.Substring(fullName.LastIndexOf("/") + 1, fullName.Length - fullName.LastIndexOf("/") - 1)
+	typeName = fullName.Substring(fullName.LastIndexOf("/") + 1)
 	if type is in ("List", "Dictionary") or types.BaseName(type) is not types.BaseName(typeName)
 		return type
 	type is types.BaseName(typeName) then typeName else Substitute(typeName, type)
@@ -167,6 +178,7 @@ Substitute(instanceType Text, template Text) Text
 	Instantiation(Mocks).Substitute("Mock(MockCheck)", "Mock(checker, platform)") is "Mock(MockCheck)"
 	Instantiation(Mocks).Substitute("Mock(MockCheck)", "Mock(platform, label)") is "Mock(MockCheck)"
 	Instantiation(Mocks).Substitute("Mock", "Mock(checker)") is "Mock"
+	Instantiation(Boxed).Substitute("Meter", "Meter(Number)") is "Meter"
 	members = types.MembersOf(instanceType)
 	mutable arguments = List(Mutable(Text))
 	for Arguments(template)
@@ -175,8 +187,7 @@ Substitute(instanceType Text, template Text) Text
 			if argument is "Unknown"
 				return instanceType
 			arguments.Add(argument)
-	isEmptied = arguments.Length is 0 and template.IndexOf("(") > 0
-	isEmptied then instanceType else types.BaseName(instanceType) + "(" + Text.Combine(arguments, ", ") + ")"
+	arguments.Length is 0 then instanceType else types.BaseName(instanceType) + "(" + Text.Combine(arguments, ", ") + ")"
 Fill(owner Text, type Text) Text
 	Pairing.Fill("Strict/List(Number)", "Dictionary(Generic, Boolean)") is "Dictionary(Number, Boolean)"
 	Pairing.Fill("Strict/List(Number)", "List(Generic)") is "List(Number)"

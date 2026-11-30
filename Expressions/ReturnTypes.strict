@@ -30,9 +30,15 @@ constant Keeping = ("Return", "Declaration", "Reassignment", "Ignore")
 constant Calls = ("Call", "Member", "MethodCall", "Identifier")
 constant Measures = ReturnTypes(TypeInference(KnownTypes.Measured, KnownTypes.NoMemberPair))
 constant Unvalued = "ReturnTypeMismatch: Drawn has no return type, its call gives no value"
+constant Lettering = (Scope("characters", "Characters"), Scope("name", "Text"), Scope("elements", "Generics"), Scope("keys", "Texts"))
+constant Getting = DefaultCheck.Empty + Scope("get", "Number")
+constant Lettered = ReturnTypes(TypeInference(KnownTypes(("Text", "Error", "List", "Map"), Lettering, Getting, DefaultCheck.Empty + KnownTypes.NoMembers), List(Scope)))
 Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Issue(Joined, Named, Lines).StartsWith("ReturnTypeMismatch: a Text is returned for Texts")
 	(Naming.Issue(Splitted, Named, Lines) + Naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Looped)) is ""
+	Naming.Issue(Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
+	Naming.Issue(ScopedStatement(Valued, Named, 1), Named, ("Made Count or Texts", "\tDrawn(1)")) is ""
+	Naming.Issue(Branched, Named, ("Named Text", "\tvalue")) is ""
 	constant hint = ", brackets around an operator only group, List(Text) + value is a list of one"
 	node = scoped.statement
 	if IsTail(scoped, lines) is false or node.HasBody or node.Kind is in ("Declaration", "Reassignment", "Return")
@@ -51,6 +57,9 @@ Other(type Text, declared Text) Text
 	Naming.Other("Characters", "Text") is ""
 	Measures.Other("F", "Number") is "ReturnTypeMismatch: a F is returned for Number"
 	Naming.Other("Count", "Number") is ""
+	(Lettered.Other("Text", "Texts") + Lettered.Other("Texts", "Texts") + Lettered.Other("Characters", "Text")) is ""
+	(Lettered.Other("Error", "Numbers") + Naming.Other("Count", "Shape")) is ""
+	(Naming.Other("Texts", "Number") + Lettered.Other("Number", "Map")).Split(" is returned for ").Length is 3
 	types = inference.types
 	isRecord = Instantiation.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
 	isUnlisted = types.IsPlural(declared) and isRecord and ListFits(types).IsList(type) is false
@@ -59,7 +68,7 @@ Other(type Text, declared Text) Text
 	isBase = arguments.IsBaseMismatch(type, declared) and isSpelled is false
 	isSingular = isRecord and types.IsPlural(type) is false and arguments.IsScalar(declared)
 	isUnwrapped = isSingular and declared is not in types.MembersOf(type).types
-	isWrong = type is not "Error" and declared is not "None" and (isBase or isUnlisted or isUnwrapped)
+	isWrong = type is not "Error" and (isBase or isUnlisted or isUnwrapped)
 	isWrong then "ReturnTypeMismatch: a " + type + " is returned for " + declared else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	Coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
