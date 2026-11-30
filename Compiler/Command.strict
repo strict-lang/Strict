@@ -115,6 +115,7 @@ Project(arguments Texts) Texts slow
 	Command.Project(("test", "Examples/Sum.strict")) is ("test", "Examples/Sum.strict")
 	Command.Project(("Examples/Sum", "5")) is ("Examples/Sum.strict", "5")
 	Command.Project(("build", "Examples/Sum", "web")) is ("build", "Examples/Sum.strict", "web")
+	Command.Project(("test", "Examples/../Examples/Sum.strict")) is ("test", "./Examples/Sum.strict")
 	at = arguments.Length > 0 and arguments(0) is in Commands then 1 else 0
 	source = TypeSource.Case(arguments.Length > at then arguments(at) else "")
 	project = source.EndsWith(".strict") or Directory.Exists(source) then TypeSource.Project(source) else ""
@@ -122,7 +123,7 @@ Project(arguments Texts) Texts slow
 	if project is not ""
 		Directory.Change(project)
 	for arguments
-		index is at then (project is "" then source else TypeSource.Relative(full)) else value
+		index is at then (project is "" and source.IndexOf("..") < 0 then source else TypeSource.Relative(full)) else value
 Join(arguments Texts) Text
 	Command.Join(("a b", "c")) is " \"a b\" c"
 	mutable joined = ""
