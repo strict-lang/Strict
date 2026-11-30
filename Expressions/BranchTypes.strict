@@ -24,6 +24,8 @@ constant Held = Scope("Checker", "Checker")
 constant Checks = Scope("IsChecked", "Boolean")
 constant Checkers = KnownTypes(("Checker", "MockCheck", "RealCheck"), (KnownTypes.NoMembers, Held, Held), (Checks, Checks, Checks), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Picking = BranchTypes(TypeInference(Checkers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant Limits = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks, Checks)
+constant Limiting = BranchTypes(TypeInference(KnownTypes(Checkers, methods = Limits), (Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Picked = SyntaxParser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
 Issue(node SyntaxNode, scope Scope, current Scope) Text
@@ -51,7 +53,13 @@ IsShared(first Text, second Text) Boolean
 	false
 IsCovering(type Text, trait Text) Boolean
 	Picking.IsCovering("MockCheck", "Checker")
-	(inference.types.MethodsOf(trait).names - inference.types.MethodsOf(type).names).Length is 0
+	Limiting.IsCovering("MockCheck", "Checker")
+	Picking.IsCovering("Checker", "RealCheck") and Limiting.IsCovering("Missing", "Checker") is false
+	own = inference.types.MethodsOf(type).names
+	for inference.types.MethodsOf(trait).names
+		if value is not in own and inference.ConstantOf(trait, value) is ""
+			return false
+	true
 IsSplit(first Text, second Text) Boolean
 	Coupled.IsSplit("Couple(Text, Number)", "Couple(Number, Number)")
 	(Coupled.IsSplit("Couple(Text)", "Couple") or Coupled.IsSplit("Couple", "Couple(Text)")) is false

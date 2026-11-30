@@ -5,4 +5,5 @@ Start(name Text) Text
 	"real start " + secret + " " + name
 Confirm(payload Text) Text
 	RealGate("s").Confirm("x") is "real s x"
-	"real " + secret + " " + payload
+	RealGate("s").Confirm("") is Error("EmptyPayload: within 300")
+	payload is "" then Error("EmptyPayload: within " + Gate.Tolerance) else "real " + secret + " " + payload

@@ -60,7 +60,8 @@ ConstantAccess(node SyntaxNode, scope Scope, current Scope) Text
 	Sizing.ConstantAccess(SyntaxParser(Tokenizer("Limit(count)").Tokens).Parse, Counted, Counted) is ""
 	isMember = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
 	first = isMember then node.children(0) else node
-	isTypeName = first.Kind is "Type" or scope.TypeOf(first.text) is "" and inference.types.IsKnown(first.text)
+	declared = scope.TypeOf(first.text)
+	isTypeName = first.Kind is "Type" or (declared is "" or declared is first.text) and inference.types.IsKnown(first.text)
 	owner = isMember and isTypeName is false then inference.TypeOf(first, scope, current) else ""
 	if inference.ConstantOf(owner, node.text) is ""
 		return ""
@@ -165,7 +166,7 @@ Owner(instance Text, method Text, depth = 3) Text
 	ArgumentTypes(TypeInference(KnownTypes.Nested, TypeInference.NoShapes)).Owner("G", "Length") is "Length"
 	ArgumentTypes(TypeInference(KnownTypes.Cycled, TypeInference.NoShapes)).Owner("A", "Length") is "F"
 	Sizing.ConstantAccess(SyntaxNode("Member", "Limit", SyntaxNode("Type", "Count")), CountNamed, Counted) is ""
-	Sizing.ConstantAccess(TypeLimited, CountNamed, Counted).StartsWith("ConstantNeedsTypeName")
+	Sizing.ConstantAccess(TypeLimited, CountNamed, Counted) is ""
 	types = inference.types
 	isOwn = types.ParameterScope(instance).Count(method) > 0 or types.MethodsOf(instance).TypeOf(method) is not ""
 	if isOwn or types.Inherit(instance, method) is not ""

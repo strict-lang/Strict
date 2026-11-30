@@ -85,6 +85,7 @@ Add(own TypeEntry, type TypeEntry) List(MethodEntry)
 		if CollectNames(TypeEntry("", List(MemberEntry), List(MethodEntry) + value)).First is in known
 			value
 Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources)
+	File(Growing.Path).Delete is not Error
 	BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text))) is not Error
 	BinaryLinks(Growing).Own(Growing.Unpack(File(Growing.Path).ReadBytes)) is Homed
 	BinaryLinks(Growing).Grown(Homed, Converter, List(Text), BinarySources(List(Text))) is not Error
