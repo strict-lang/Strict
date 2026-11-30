@@ -63,6 +63,7 @@ IsKnown(name Text, at Number) Boolean
 	Inlines(("has quoted", "Run", "\tquoted = true", "\tquoted")).IsKnown("quoted", 2)
 	Inlines(("Run", "\tmutable quoted = false", "\tquoted = true")).IsKnown("quoted", 2)
 	Inlines(("Run", "\ttotal = 1", "\tLog(total)")).IsKnown("total", 1) is false
+	Inlines(("Run", "\tother = 1", "\ttotal = 2", "\tLog(total)")).IsKnown("total", 2) is false
 	for Range(0, at).Reverse
 		if lines(value).StartsWith("\t") is false
 			return name is in HeaderTokens(Tokenizer(lines(value)).Tokens).ParameterNames or IsMember(name)
@@ -93,11 +94,11 @@ Value(line Text) Text
 	Inlines(("Run", "\tx", "\tx")).IsInlinable(1) is false
 	Evicted.Value("\tlet evicted = GpuMemory.Evict") is "GpuMemory.Evict"
 	Evicted.Value("\tevicted = GpuMemory.Evict") is "GpuMemory.Evict"
-	Evicted.Value("\tmutable count = 1") is ""
+	Evicted.Value("\tmutable count = 1") is "" and Evicted.Value("\tLog(total)") is ""
 	trimmed = line.Trim
 	tokens = Tokenizer(trimmed).Tokens
 	at = trimmed.IndexOf(" = ") + 3
-	isAssigned = tokens.Length > 1 and tokens(1) is "=" and trimmed.StartsWith("mutable ") is false
+	isAssigned = tokens.Length > 1 and tokens(1) is "="
 	trimmed.StartsWith("let ") or isAssigned then trimmed.Substring(at) else ""
 IsUsedLater(name Text, start Number) Boolean
 	Inlines(("Run", "\tLog(1)", "\t\ttotal")).IsUsedLater("total", 1)

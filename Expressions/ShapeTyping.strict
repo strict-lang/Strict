@@ -103,9 +103,9 @@ Infer(node SyntaxNode, typeName Text, known Scope) Text
 Expand(node SyntaxNode, typeName Text) SyntaxNode
 	Chained.Expand(SyntaxParser(Tokenizer("Box.Sample").Tokens).Parse, "User") is SyntaxNode("Type", "Item")
 	Chained.Expand(SyntaxNode("Identifier", "Sample"), "Box") is SyntaxNode("Type", "Item")
-	isOwn = node.Kind is "Identifier" and typeName is not ""
+	Chained.Expand(SyntaxNode("Text", "Sample"), "Box") is SyntaxNode("Text", "Sample")
 	isMember = node.Kind is "Member" and node.children(0).Kind is "Identifier"
-	owner = isMember then node.children(0).text else isOwn then typeName else ""
+	owner = isMember then node.children(0).text else node.Kind is "Identifier" then typeName else ""
 	definition = inference.types.IsKnown(owner) then inference.ConstantOf(owner, node.text) else ""
 	typed = definition is "" then "" else ChainType(Tokenizer("constant a = " + definition).Tokens, owner, NoScope)
 	if typed is not ""
