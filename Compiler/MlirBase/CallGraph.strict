@@ -1,8 +1,7 @@
 has hashes Dictionary(Text, Number)
 has callees Dictionary(Text, Text)
 has callers Dictionary(Text, Text)
-constant Range = 4503599627370496
-constant Shift = 1048576
+has closures Dictionary(Text, Number)
 constant Invoking = (InstructionEntry.Invoke(0, ("Strict/B", "Go", "Strict/Number"), List(Number), -1), InstructionEntry.Return(0))
 constant Going = MethodEntry("Go", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
 constant Running = MethodEntry("Run", List(MemberEntry), "Strict/Number", Invoking)
@@ -13,9 +12,11 @@ constant Shifted = (TypeEntry(Types.First, methods = List(MethodEntry) + MethodE
 constant Aimed = (Graph.Copy(Invoking(0), 0, 4), InstructionEntry.Return(0))
 from(types List(TypeEntry))
 	Graph.callees("A.Run") is ",B.Go" and Graph.callers("B.Go") is ",A.Run"
+	Graph.closures.Length is 2 and Graph.closures("B.Go") is Graph.hashes("B.Go")
 	hashes = HashTypes(types)
 	callees = Call(types)
 	callers = Callers(types)
+	closures = MlirClosures.Close(callees, hashes)
 Key(type TypeEntry, method MethodEntry) Text
 	Graph.Key(Types.First, Running) is "A.Run"
 	TypeEntry.ShortName(type.Name) + "." + method.Name
@@ -37,8 +38,8 @@ HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 		key = Key(type, method)
 		earlier = key is in hashed then hashed(key) else 0
 		stable = Stable(method.instructions)
-		wide = HashCode(stable).number * Shift + HashCode(stable.Reverse).number
-		hashed = hashed.set(key, (earlier + wide % Range) % Range)
+		wide = HashCode(stable).number * MlirClosures.Shift + HashCode(stable.Reverse).number
+		hashed = hashed.set(key, (earlier + wide % MlirClosures.Limit) % MlirClosures.Limit)
 	hashed
 Call(types List(TypeEntry)) Dictionary(Text, Text)
 	Graph.Call(Types)("A.Run") is ",B.Go"
@@ -77,31 +78,11 @@ Hash(key Text) Number
 	Graph.Hash("A.Run") is Graph.hashes("A.Run") and Graph.Hash("C.Do") is 1
 	key is in hashes then hashes(key) else 1
 Closure(start Text) Text
-	Graph.Closure("A.Run") is not Graph.Closure("B.Go")
-	mutable seen = Dictionary(Text, Number).Add(start, 1)
-	mutable pending = List(Mutable(Text)) + start
-	mutable sum = 0
-	for as long as pending.Length > 0
-		current = pending.Last
-		fresh = Unvisit(CollectEdges(current, callees), seen)
-		sum = (sum + Hash(current)) % Range
-		pending = pending.Slice(0, pending.Length - 1) + fresh
-		seen = Mark(fresh, seen)
-	sum to Text
-Unvisit(names Texts, seen Dictionary(Text, Number)) Texts
-	Graph.Unvisit(("B.Go", "C.Do"), Dictionary(Text, Number).Add("B.Go", 1)) is ("C.Do")
-	for names
-		if value is not in seen
-			value
-Mark(names Texts, seen Dictionary(Text, Number)) Dictionary(Text, Number)
-	Graph.Mark("B.Go", Dictionary(Text, Number)).Length is 1
-	mutable marked = seen
-	for names
-		marked = marked.set(value, 1)
-	marked
+	Graph.Closure("A.Run") is not Graph.Closure("B.Go") and Graph.Closure("C.Do") is "1"
+	(start is in closures then closures(start) else Hash(start)) to Text
 Calling(own Text) Text
 	Graph.Calling("B.Go") is Graph.hashes("A.Run") to Text and Graph.Calling("A.Run") is "0"
 	mutable sum = 0
 	for CollectEdges(own, callers)
-		sum = (sum + Hash(value)) % Range
+		sum = (sum + Hash(value)) % MlirClosures.Limit
 	sum to Text

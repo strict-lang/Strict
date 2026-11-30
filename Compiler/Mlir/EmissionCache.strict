@@ -4,7 +4,6 @@ has recursive Texts
 mutable kept Texts = List(Text)
 mutable kernel Text = ""
 constant Separator = "\n// strict emission "
-constant Range = 4503599627370496
 constant Counting = EmissionCache(MlirModule.Counters, MlirModule.Counters.Functions, List(Text))
 constant SafeCounter = MlirFunction(MlirModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
 constant Safe = EmissionCache(MlirModule.Counters, List(MlirFunction) + SafeCounter, List(Text))
@@ -118,13 +117,10 @@ Share(compiler Text) Text
 	Safe.Share("a") is not Counting.Share("a")
 	safe = functions.Length > 0 then functions.First.safeCalls to Text else ""
 	entry = compiler + "|" + safe + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
-	mutable sum = Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
+	mutable sum = MlirClosures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
 	for module.types
-		sum = (sum + Wide(Layout(value))) % Range
+		sum = (sum + MlirClosures.Wide(Layout(value))) % MlirClosures.Limit
 	sum to Text
-Wide(text Text) Number
-	Counting.Wide("Strict.Run") > 1000000007 and Counting.Wide("a") is not Counting.Wide("b")
-	(HashCode(text).number * CallGraph.Shift + HashCode(text + "|").number) % Range
 Layout(type TypeEntry) Text
 	Counting.Layout(MlirModule.Counters.types.First).StartsWith("Strict/Counter|")
 	mutable headers = List(Mutable(Text))
