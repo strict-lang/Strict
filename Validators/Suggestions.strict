@@ -20,6 +20,7 @@ Run(name Text, files Texts) Number
 	0
 Header(name Text) Number
 	Doubling.Header("Double") is 1 and Doubling.Header("5") is 4 and Doubling.Header("Missing") is Number.NotFound
+	Doubling.Header("3") is Number.NotFound
 	for lines
 		if TypeShape(lines).IsMethodHeader(value)
 			if Tokenizer(value).Tokens.First is name or (index + 1) to Text is name

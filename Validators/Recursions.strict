@@ -12,6 +12,8 @@ constant Making = Recursions(("Rest(number) Number", "	number is 0 then 0 else R
 constant ParsedCall = ("Parsed", "(", ")")
 constant Chained = Recursions(("A Number", "\tB", "B Number", "\tlet y = Xx","\ty", "D Number", "\tD"), "T")
 constant Placing = Recursions(("Placed Boolean", "\tRecursions(1).Placed", "Run", "\tPlaced"), "Recursions")
+constant Assigning = ("has number", "constant Sample = Shape(1)", "Area Number", "\tarea = Sample.Area", "\tarea is 1")
+constant Assigned = Recursions(Assigning, "Shape")
 constant Halving = Recursions(("Count(number) Number", "\tCount(5000) is 5000", "\t1 + Count(number - 2)"), "R")
 Issues List(ValidationIssue)
 	Looping.Issues.Length is 1
@@ -125,7 +127,7 @@ IsOwn(tokens Texts, position Number) Boolean
 	instance is typeName or instance is ")" and tokens.First is typeName
 Lets List(ValidationIssue)
 	Measuring.Lets.First to Text is "LetCallsItself: Area" + LetHint
-	Placing.Lets.Length is 0
+	Placing.Lets.Length is 0 and Assigned.Lets.Length is 1
 	Recursions(("Area Number", "	let area = Other.Area", "	area"), "Shape").Lets.Length is 0
 	Recursions(("constant Sample = Shape(1)", "Area Number", "\tSample.Area is 1", "\t1"), "Shape").Lets.Length is 0
 	mutable method = ""
