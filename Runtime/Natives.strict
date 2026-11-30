@@ -2,6 +2,8 @@ has types List(TypeEntry)
 has folder Text = ""
 constant Width = MemberEntry("width", "Strict/Number", List(InstructionEntry), false)
 constant Shape = TypeEntry("Strict/Shape", (Width, MemberEntry.LoggerMember), List(MethodEntry))
+constant WordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
+constant Worded = TypeEntry("Strict/Worded", List(MemberEntry) + MemberEntry("counts", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry) + WordsFrom)
 constant Shapes = Natives(List(TypeEntry) + Shape)
 constant NewShape = Invocation(InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), List(VmValue) + VmValue.OfNumber(3), VmValue.None)
 constant Degree = TypeEntry("Strict/Degree", List(MemberEntry) + Width, List(MethodEntry))
@@ -209,11 +211,14 @@ IsMemberCall(call Invocation, type TypeEntry, chosen MethodEntry) Boolean
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.Rounded, TypeEntry.Rounded.methods.First) is false
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.CharacterEntry, TypeEntry.ToNumber)
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.CharacterEntry, Either) is false
+	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, Worded, WordsFrom) is false
 	declared = chosen.parameters.Length is 1 then chosen.parameters.First.typeName else ""
 	parameter = TypeOf(declared)
 	kind = parameter.Wrapped is "" then TypeEntry.ShortName(parameter.Name) else parameter.Wrapped
 	isEither = declared.IndexOf(" or ") > 0
-	call.IsWrapping(type) and kind is not TypeEntry.ShortName(type.Changing.First.typeName) and isEither is false
+	member = type.Changing.Length is 1 then TypeEntry.ShortName(type.Changing.First.typeName) else ""
+	isLists = TypeEntry.ShortName(declared).StartsWith("List(") and member.StartsWith("List(")
+	call.IsWrapping(type) and kind is not member and isEither is false and isLists is false
 TypeOf(name Text) TypeEntry
 	Shapes.TypeOf("Strict/Shape").members.Length is 2
 	Shapes.TypeOf("Strict/Other").members.Length is 0

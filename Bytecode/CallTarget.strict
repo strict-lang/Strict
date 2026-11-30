@@ -10,6 +10,7 @@ constant Adder = CallTarget(NoTypes, TypeShape("Add(numbers) Number", "\t1"), "S
 constant Ranges = CallTarget(KnownTypes(List(Text) + "Range", NoScopes, NoScopes, (Scope(List(Text) + "from", List(Text) + "Start,ExclusiveEnd"), NoScope)), Greeter, "Strict/Range", List(Text))
 constant Overloaded = CallTarget(NoTypes, TypeShape("Members Number", "\tMembers(1)", "Members(lines Number) Number", "\tlines"), "Strict/C", List(Text))
 constant Hiding = CallTarget(NoTypes, TypeShape("C(first Number) Number", "	first"), "Strict/C", List(Text))
+constant Worded = CallTarget(NoTypes, TypeShape("has counts Numbers", "from(words Texts)", "	(words.Length)"), "Strict/C/Worded", List(Text))
 constant BareError = SyntaxNode("Identifier", "Error")
 constant Plain = CallTarget(NoTypes, Greeter, "Strict/Examples/Greeter", ("Strict/Logger", "Strict/Examples/Helper"))
 constant Counting = CallTarget(KnownTypes.Sample, Greeter, "Strict/C", List(Text))
@@ -83,12 +84,18 @@ FromNames(type Text, argumentTypes Texts = List(Text)) Texts
 	Plain.FromNames("Greeter", List(Text) + "Greeter") is ("text")
 	Ranges.FromNames("Range", List(Text) + "Range") is ("x", "z")
 	Ranges.FromNames("Range", List(Text) + "Number") is ("Start", "ExclusiveEnd")
+	Worded.FromNames("Worded", List(Text) + "Texts") is ("words")
+	Worded.FromNames("Worded", ("Number", "Number")) is ("counts")
 	if types.IsKnown(types.BaseName(type)) is false
-		return type is TypeName then shape.MemberScope.names else List(Text)
+		return type is TypeName then OwnFromNames(argumentTypes) else List(Text)
 	if argumentTypes.Length is 0
 		return types.ParametersOf(type, "from", -1)
 	isCopy = types.BaseName(argumentTypes.First) is types.BaseName(type)
 	isCopy then types.MembersOf(type).names else Declare(type, "from", argumentTypes, "")
+OwnFromNames(argumentTypes Texts) Texts
+	Worded.OwnFromNames(List(Text) + "Texts") is ("words") and Plain.OwnFromNames(List(Text)) is ("text")
+	declared = Chosen("from", argumentTypes).ParameterNames
+	argumentTypes.Length > 0 and declared.Length is argumentTypes.Length then declared else shape.MemberScope.names
 Chosen(name Text, argumentTypes Texts) HeaderTokens
 	Overloaded.Chosen("Members", List(Text) + "Number").ParameterNames is ("lines")
 	Overloaded.Chosen("Members", List(Text)).ParameterNames.Length is 0
