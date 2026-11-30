@@ -42,7 +42,9 @@ Message Text
 	prefix = command is "test" then "Tests up to date: " else "Up to date: "
 	prefix + source + changed + " < " + Path(executable).FileName.text + built
 IsCurrent Boolean
-	if IsEnabled is false or File(CacheFile).Exists is false or File(Output).Exists is false
+	if Intermediates.Stage(Process.Variable("STRICT_STAGE")) is not "" or IsEnabled is false
+		return false
+	if File(CacheFile).Exists is false or File(Output).Exists is false
 		return false
 	lines = File(CacheFile).ReadLines
 	lines.Length > 1 and lines.Length % 2 is 1 and lines.First is Key and Matches(lines.Slice(1, lines.Length - 1))
@@ -54,7 +56,7 @@ Matches(lines Texts) Boolean
 			return false
 	true
 Save(inputs Texts)
-	if IsEnabled and Matches(inputs)
+	if IsEnabled and Intermediates.Stage(Process.Variable("STRICT_STAGE")) is "" and Matches(inputs)
 		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache("test", ("Math", ".", "native")).Inputs(List(Text))

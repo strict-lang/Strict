@@ -144,7 +144,7 @@ Link(base Text, tools Toolchain) Text slow
 	NativeBuild.Link("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
 	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
-	stage = Process.Variable("STRICT_STAGE")
+	stage = Intermediates.Stage(Process.Variable("STRICT_STAGE"))
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
 	isReplaced = stage is "" and isSwapped and built.StartsWith("Built ")

@@ -8,6 +8,9 @@ constant Renewing = Held.base + ".new.exe"
 constant Rooted = "Compiler/output/Rooted"
 constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "")
 constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
+constant Staging = "build Compiler/Strict.strict"
+constant Proving = "test Json unit"
+constant Shell = IsWindows then "cmd" else "sh"
 constant MaxFileChecks = 8
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant Kept = "Compiler\\output\\Held.old.exe"
@@ -63,7 +66,7 @@ Refuse(executable Text, target Text) Text
 	unrunnable = Unrunnable(executable, target)
 	refused = unrunnable is "" then Uncheck(executable, target) else unrunnable
 	Phases.Report("New executable checks", started)
-	refused
+	refused is "" then Unbuilt(executable, target, Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	Intermediates.Unrunnable("Compiler/output/strict.exe", "Compiler/output/missing.new.exe").Length > 0
@@ -82,9 +85,25 @@ Uncheck(executable Text, target Text) Text slow
 	if changed.Length is 0
 		return ""
 	checks = Checks(changed)
-	for Process.RunTools(IsWindows then "cmd" else "sh", Commands(target, checks))
+	for Process.RunTools(Shell, Commands(target, checks))
 		if value.exitCode is not 0
 			return target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), " + executable + " stays"
+	""
+Unbuilt(executable Text, target Text, stage Text) Text slow
+	Intermediates.Unbuilt("Compiler/output/A.exe", "Compiler/output/A.new.exe", "") is ""
+	Intermediates.Unbuilt("Compiler/output/strict.exe", "Compiler/output/missing.new.exe", "0") is ""
+	Intermediates.Unbuilt("Compiler/output/strict.exe", "Compiler/output/missing.new.exe", "").IndexOf(Staging) > 0
+	if Path(executable).FileName.RemoveExtension.text is not "strict" or stage is "0"
+		return ""
+	started = Process.Elapsed
+	second = Target(executable, true, "2")
+	built = Process.RunTool(Shell, Locally(target, Staging))
+	ran = built.exitCode is 0 then Process.RunTool(Shell, Locally(second, Proving)) else built
+	Phases.Report("Second stage built and tested", started)
+	step = built.exitCode is 0 then Proving else Staging
+	if ran.exitCode is not 0
+		return target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
+	File(second).Delete
 	""
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
@@ -104,8 +123,9 @@ Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("STRICT_SERVER=0") >= 0
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("a.exe") > 0
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
+	Intermediates.Locally("a.exe", Staging).IndexOf("STRICT_STAGE=2") > 0
 	quoted = "\"" + target + "\" " + command
-	guard = command.StartsWith("check ") then "STRICT_GUARD=1" else ""
+	guard = command.StartsWith("check ") then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
 		return "/c set STRICT_SERVER=0&& " + (guard is "" then "" else "set " + guard + "&& ") + quoted
 	prefix = guard is "" then "STRICT_SERVER=0 " else "STRICT_SERVER=0 " + guard + " "
@@ -129,6 +149,9 @@ Free(executable Text) Text
 	for as long as File(Old(executable, number)).Exists
 		number = number + 1
 	Old(executable, number)
+Stage(named Text) Text
+	Intermediates.Stage("0") is "" and Intermediates.Stage("") is "" and Intermediates.Stage("2") is "2"
+	named is "0" then "" else named
 Target(executable Text, isSwapped Boolean, stage Text) Text
 	Intermediates.Target("a/strict.exe", true, "") is "a/strict.new.exe"
 	Intermediates.Target("a/strict.exe", true, "1") is "a/strict.stage1.exe"
