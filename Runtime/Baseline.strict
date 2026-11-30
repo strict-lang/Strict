@@ -3,6 +3,8 @@ constant ExcludedPackages = ("Compiler", "Bytecode", "Runtime", "Probe", "Neural
 constant Reader = MethodEntry("Read", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/File", "ReadLines", "Strict/List(Text)"), List(Number), -1))
 constant Calling = MethodEntry("Call", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/T", "Read", "None"), List(Number), -1))
 constant Reading = List(TypeEntry) + TypeEntry("Strict/T", List(MemberEntry), (Calling, Reader))
+constant Keeping = List(TypeEntry) + TypeEntry(Reading.First, members = List(MemberEntry) + MemberEntry("Read", "Strict/Number", List(InstructionEntry), true))
+constant Used = List(TypeEntry) + TypeEntry("Strict/U", List(MemberEntry), List(MethodEntry) + Calling) + Keeping
 constant Libraries = Baseline(Mutants("Library.strict"))
 constant Sampled = Baseline(Mutants.Sample)
 constant Rolled = InstructionEntry.Invoke(1, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
@@ -50,13 +52,16 @@ IsRun(tested List(TypeEntry), method MethodEntry, runner Text) Boolean
 	Machine(started, deadline = Process.Elapsed + 1).RunTests(tested.First.Name, runner) > 0
 Reaching(types List(TypeEntry)) Texts
 	Baseline(Mutants.Sample).Reaching(Reading) is ("T.Read", "T.Call")
+	Baseline(Mutants.Sample).Reaching(Keeping) is ("T.Read", "T.Call")
+	Baseline(Mutants.Sample).Reaching(Used).Length is 0
 	mutable reaching = List(Mutable(Text))
 	mutable count = -1
 	for as long as count < reaching.Length
 		count = reaching.Length
 		for type, method in types, type.methods
 			name = TypeEntry.ShortName(type.Name) + "." + method.Name
-			if name is not in reaching and IsReaching(method, reaching)
+			isBorrowed = type.Name is not types.First.Name and type.ConstantSlot(method) >= 0
+			if name is not in reaching and isBorrowed is false and IsReaching(method, reaching)
 				reaching.Add(name)
 	reaching
 Usable(types List(TypeEntry)) List(MethodEntry)
