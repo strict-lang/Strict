@@ -43,9 +43,10 @@ ConstantOf(typeName Text, name Text) Text
 	Counts.ConstantOf("Count", "Limit") is "3" and Counts.ConstantOf("Count(Number)", "Limit") is "3"
 	NoInference.ConstantOf("A", "Missing") is "" and ColorTexts.Converter("Color", "Text") is ""
 	base = types.BaseName(typeName)
-	index = types.Index(typeName.IndexOf("(") > 0 and base is not in ("List", "Dictionary") then base else typeName)
+	index = types.Index(base is not in ("List", "Dictionary") then base else typeName)
 	index is -1 then "" else constants(index).TypeOf(name)
 TypeOf(node SyntaxNode, scope Scope, own Scope) Text
+	TypeInference(KnownTypes(("List", "B"), NoShapes, NoShapes, NoShapes), Limits).ConstantOf("List(B)", "Limit") is ""
 	Scaling.TypeOf(SyntaxParser(Tokenizer("p.x").Tokens).Parse, Paired, NoShape) is "y"
 	NoInference.TypeOf(SyntaxNode("Number", "1"), NoShape, NoShape) is "Number"
 	NoInference.TypeOf(SyntaxNode("Type", "A"), NoShape, NoShape) is "A"
@@ -76,10 +77,10 @@ IdentifierType(name Text, scope Scope, current Scope) Text
 	NoInference.IdentifierType("logger", NoShape, NoShape) is "Logger"
 	Keys.IdentifierType("Key", InPairs, Keys.types.MethodsOf("Holder").Owned("Holder")) is "Numbers"
 	TypeInference(KnownTypes.Nested, NoShapes).IdentifierType("f", Scope("value", "G"), NoShape) is "F"
+	TypeInference(KnownTypes.Nested, NoShapes).IdentifierType("f", Scope("value", "G"), NoShape.Owned("G")) is "F"
 	if scope.TypeOf(name) is not ""
 		return scope.TypeOf(name)
-	isOwn = current.owner is not "" and ConstantOf(current.owner, name) is not ""
-	implicit = isOwn then "" else ImplicitValueType(name, scope)
+	implicit = ConstantOf(current.owner, name) is not "" then "" else ImplicitValueType(name, scope)
 	found = implicit is not "" then implicit else current.TypeOf(name)
 	if found is not ""
 		return found
@@ -144,6 +145,7 @@ ImplicitValueType(name Text, scope Scope) Text
 	NoInference.MemberCallType(SyntaxNode("MethodCall", "+", (ToText, ToText)), NoShape, NoShape) is "Text"
 	NoInference.ImplicitValueType("Length", NoShape) is ""
 	TypeInference(KnownTypes.Nested, NoShapes).ImplicitValueType("Length", Scope("value", "G")) is ""
+	MemberConstants.Sample.inference.ImplicitValueType("Wave", Scope("value", "User")) is ""
 	instance = scope.TypeOf("value")
 	if instance is "" or MemberConstants(value).IsHidden(instance, name)
 		return ""
