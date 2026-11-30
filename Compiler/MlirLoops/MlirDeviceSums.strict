@@ -10,6 +10,7 @@ constant SharedSum = (InstructionEntry.Binary(InstructionType.Add, (5, 6, 7)), I
 constant SharedInstructions = SharedLoop + SharedRead + Multiplied + SharedLoads + SharedSum + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "sum"), InstructionEntry.Return(0))
 constant Shared = MethodEntry("Shared", GpuLayerSamples.Summed.parameters, "Strict/Number", SharedInstructions)
 constant Sharing = MlirDeviceSums(MlirFunction(MlirKernelSamples.DeviceSummed.types, GpuLayerSamples.Layered, Shared), 2)
+constant Ending = MlirDeviceSums(MlirFunction(Sharing.function.types, GpuLayerSamples.Layered, MethodEntry(Shared, instructions = Shared.instructions.Slice(0, 12) + InstructionEntry.Return(7))), 2)
 constant StridedMembers = (MemberEntry("row", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("stride", "Strict/Number", List(InstructionEntry), false))
 constant StridedLoop = (MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "stride"), InstructionEntry.LoopBegin(0, -1))
 constant StridedLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "sum"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"))
@@ -76,10 +77,12 @@ IsLocal(store Number) Boolean
 IsAccumulation(store Number) Boolean
 	Summing.IsAccumulation(10)
 	Summing.IsAccumulation(5) is false
+	Ending.IsAccumulation(12) is false
 	entry = function.method.instructions(store)
 	previous = function.method.instructions(store - 1)
 	isSum = previous.kind is InstructionType.Add or previous.kind is InstructionType.Subtract
-	if isSum is false or previous.payload(3) is not entry.payload(0)
+	isStored = isSum and entry.kind is InstructionType.StoreRegisterToVariable
+	if isStored is false or previous.payload(3) is not entry.payload(0)
 		return false
 	loaded = Writer(store - 1, previous.payload(1))
 	if loaded < 0
