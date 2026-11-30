@@ -128,7 +128,7 @@ Measured 2026-11-26 on `strict test RealTimeStrategy native` (DeltaEngine copy) 
 - Soundness question to settle first: what does emitting a function read from its callers? Candidates are parameter kinds inferred from call sites (`MlirKinds`), `safeCalls` and the whole-number guards, inlining decisions and `recursive`. Each of those must be part of the new caller key, or a reused body is wrong. `STRICT_EMISSION_CHECK=1` compares every reused body with a fresh emission and logs `EmissionCacheMismatch`, the test for any narrower key.
 - Gain: a test edit would re-emit the edited method, its callers and the test runner only, instead of everything the edited tests call.
 
-### 9. Lower changed parts in process through the MLIR and LLVM C APIs (planned 2026-11-29, owner approved the plan, not built)
+### 9. Lower changed parts in process through the MLIR and LLVM C APIs (planned 2026-11-29, owner approved the plan, step 1 measured, not built)
 
 Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the build, of which about 0.40 s is the startup of external tools for one changed 2 KB part. mlir-opt takes 77 ms, mlir-translate 54 ms and clang 57 ms. The link takes 150 ms: the clang driver starts lld-link. The part cache already lowers only changed parts, so the work itself is a few milliseconds. The program then starts in about 15 ms.
 
@@ -141,7 +141,7 @@ Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the
 
   lld has no C API. Linking stays external at first; calling `lld-link` directly instead of through the clang driver is a separate small step. The driver's MSVC and SDK library paths have to be resolved once and cached for that. GPU parts (NVPTX through mlir-translate and ptxas) stay as they are.
 - **Libraries:**
-  - Windows: msys64 ucrt64 ships the MLIR C API (`include/mlir-c`, `libMLIR-C.dll`), 57 `libMLIRCAPI*.a` and 438 MB of static MLIR archives. Its LLVM is `libLLVM-23.dll`, 153 MB, version 23.1.3, the same version as `C:/Program Files/LLVM` clang.
+  - Windows: msys64 ucrt64 ships the MLIR C API headers (`include/mlir-c`), 57 `libMLIRCAPI*.a` and 438 MB of static MLIR archives; its `libMLIR-C.dll` exports nothing usable (step 1 result below), so the C API has to be linked from the archives. Its LLVM is `libLLVM-23.dll`, 153 MB, version 23.1.3, the same version as `C:/Program Files/LLVM` clang.
   - Dynamic linking: load the DLLs at runtime through a C shim, so strict.exe keeps working where they are missing.
   - Static linking: would make strict.exe self-contained, but adds an estimated 60-100 MB and minutes to every self-build link. So dynamic first.
   - Linux and macOS use the same C API from the LLVM release in `Tools/LLVM-22.1.0-Linux-X64` (version pinned with the tools).
@@ -169,6 +169,19 @@ Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the
   3. Measure the one-line edit, a cold Math build and the self-build; keep only with a clear gain and identical test results and fixpoint.
   4. Call `lld-link` directly for dev links, with the driver's library paths cached.
   5. Linux through WSL, then macOS.
+- **Step 1 result (2026-11-30, probe `obj/Lower/probe.c` with `obj/Lower/measure.ps1`, medians of 9, other sessions kept the CPU at about 40 %):** three real parts of `Examples/Sum` (laid out with `MlirParts.Piece`): part 46 is `Run` (8 KB of MLIR, 6 KB of LLVM IR), part 22 is `List(Number).Sum` (21 KB, 16 KB), part 2 is a runtime part (298 KB, 206 KB).
+
+  | Part | mlir-opt | mlir-translate | clang | LLVM half in process, warm |
+  | --- | --- | --- | --- | --- |
+  | 46 | 73 ms | 61 ms | 57 ms | 6.9 ms |
+  | 22 | 74 ms | 57 ms | 88 ms | 78 ms |
+  | 2 | 220 ms | 150 ms | 585 ms | 702 ms |
+
+  - The load does not eat the gain. `LoadLibrary` of `libLLVM-23.dll` (153 MB, in the file cache) takes 18.7 ms, target, context and target machine setup 1.1 ms, the first part of a process 17 ms (code not touched before), then a small part 6.9 ms. Loading adds 8 MB of working set, 27 MB after the three parts. A fresh process that lowers only part 46 in process takes 59 ms in all, the same as one clang start, so the gain is in a process that stays (the server) or lowers several parts.
+  - Only the LLVM half could be measured: parsing the IR, `default<O3>` and the object, the work of the clang step. A small part saves the clang start (57 -> 7 ms). A big part gains nothing: the msys2 `libLLVM` is about 20 % slower at the same work than the release `clang.exe` (702 against 585 ms), so parts over about 250 ms of clang time should stay with clang, or the library has to come from the LLVM release.
+  - The object code is the same: the disassembly of all three parts is byte identical with the tool chain's. The file differs by the empty `.llvm_addrsig` section clang adds (1155 against 1065 bytes for part 46); the C API has no switch for it (`TargetOptions::EmitAddrsig`), a C++ shim has.
+  - The MLIR half (134 of the 191 ms for a small part) is not measurable with what is installed: msys2's `libMLIR-C.dll` and `libMLIR.dll` are empty shells (1 and 6 exports), the C API only exists as the 57 static `libMLIRCAPI*.a` (C++, mingw ABI), and this machine has no mingw compiler or CRT (`cc-libs`, `gcc-libs`, `llvm`, `mlir` and `lld` only). mlir-opt (136 MB) and mlir-translate (47 MB) link those archives statically and each load `libLLVM-23.dll` too.
+  - Before step 2, one of these has to be decided: (a) install `mingw-w64-ucrt-x86_64-gcc` (or clang with the mingw CRT) with pacman like the other tools and build one shim DLL from the C API archives next to `strict` (a guess of 15-40 MB, built once per machine, loaded at runtime), (b) the same shim prebuilt and downloaded into `Tools/`, (c) only the LLVM half in process (50 ms of 191 for a small part, the pure C probe is that code already) and mlir-opt and mlir-translate stay tools. With (a) or (b) a small part should go from about 191 ms to 10-15 ms in the warm server, which is the 0.63 -> 0.45 s of the one-line edit estimated above; with (c) 0.63 -> 0.58 s.
 
 ### Deferred
 
