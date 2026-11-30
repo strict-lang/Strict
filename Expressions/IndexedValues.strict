@@ -4,7 +4,7 @@ constant NumberParameters = Scope(("Floor", "Floor types", "digits", "digits typ
 constant Typed = IndexedValues(TypeInference(KnownTypes("Number", KnownTypes.NoMembers, NumberMethods, NumberParameters), KnownTypes.NoMembers))
 constant Named = Scope(("other", "others", "name", "done", "thing", "self type"), ("Number", "Numbers", "Text", "Boolean", "Xyz", "Number"))
 constant Leading = ("other(0)", "other.Floor(1)", "done(0)", "Floor(1)", "others(0)", "name(0)", "other.digits(1)", "thing(0)", "Rounded(1)")
-constant Later = ("count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)", "other.digits(name)", "others(name, 1)")
+constant Later = ("count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)", "other.digits(name)", "others(name, 1)", "other.digits(1, 2)")
 constant Indexes = Leading + Later
 Issue(node SyntaxNode, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
@@ -24,10 +24,14 @@ Index(node SyntaxNode, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(12), "Numbers", Named, NumberMethods).EndsWith("with a Text")
 	Typed.Index(Parse(12), "Number", Named, NumberMethods) is ""
 	Typed.Index(Parse(14), "Numbers", Named, NumberMethods).EndsWith("other.digits(name) indexes Numbers with a Text")
-	Typed.Index(Parse(15), "Numbers", Named, NumberMethods) is ""
+	Typed.Index(Parse(15), "Numbers", Named, NumberMethods).EndsWith(": others(name, 1) indexes Numbers with 2 arguments")
+	Typed.Index(Parse(16), "Numbers", Named, NumberMethods).EndsWith("with 2 arguments")
 	first = node.Kind is "MethodCall" then 1 else 0
-	if (type is "Text" or ListFits(inference.types).IsList(type)) is false or node.children.Length is not first + 1
+	count = node.children.Length - first
+	if (type is "Text" or ListFits(inference.types).IsList(type)) is false
 		return ""
+	if count > 1
+		return "IndexMustBeNumber: " + node + " indexes " + type + " with " + count + " arguments"
 	argument = inference.TypeOf(node.children(first), scope, current)
 	isIndex = argument is in ("Number", "Byte", "Range", "Unknown", "")
 	isIndex then "" else "IndexMustBeNumber: " + node + " indexes " + type + " with a " + argument
