@@ -3,11 +3,16 @@ constant Requiring = BareCalls(FileCheck.Requiring.inference)
 constant Counted = FileCheck.Counted
 constant Owning = Counted.Owned("Count")
 constant Missing = "ArgumentMissing: Count.Twice got 0 of 1"
+constant None = KnownTypes.NoMembers
+constant Required = Scope(("Twice", "Twice required", "twice", "twice required"), ("number", "1", "number", "1"))
+constant BoxTypes = KnownTypes(("Box", "Count", "Twice"), (Scope("count", "Count"), None, None), (None, Scope(("Twice", "twice"), ("Count", "Count")), None), (None, Required, None))
+constant Boxed = BareCalls(TypeInference(BoxTypes, (None, None, None)))
 Names(node SyntaxNode) Texts
 	BareCalls.Names(SyntaxParser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
 	BareCalls.Names(SyntaxParser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
 	BareCalls.Names(SyntaxParser(Tokenizer("Value(key) to Number").Tokens).Parse) is ("key")
 	BareCalls.Names(SyntaxParser(Tokenizer("parts.Add(Point(p, Y = q))").Tokens).Parse) is ("parts", "p", "q")
+	BareCalls.Names(SyntaxNode("Call", "to", SyntaxParser(Tokenizer("f(p, q)").Tokens).Parse.children)) is ("p", "q")
 	if node.Kind is in ("Body", "Identifier")
 		return node.Kind is "Body" then List(Text) else Tokenizer(node.text).Tokens
 	isCast = node.Kind is "Binary" and node.text is "to"
@@ -29,8 +34,10 @@ Issue(name Text, scope Scope, current Scope) Text
 	Requiring.Issue("count", Counted, Owning) is ""
 	Requiring.Issue("Twice", Counted, Counted) is ""
 	Requiring.Issue("Count", Counted, Owning) is "" and Requiring.Issue("Counts", Counted, Owning) is ""
+	Boxed.Issue("Twice", Counted, Owning) is "" and Boxed.Issue("twice", Counted, Owning) is ""
+	Requiring.Issue("Twice", Counted.With("Twice", "Number"), Owning) is ""
 	isName = name(0).Upper is name(0) and IsType(name) is false and scope.TypeOf(name) is ""
-	instance = isName and current.owner is not "" then Instance(current.owner, name) else ""
+	instance = isName then Instance(current.owner, name) else ""
 	fewest = instance is "" then 0 else Fewest(instance, name)
 	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
 IsType(name Text) Boolean
@@ -39,6 +46,7 @@ IsType(name Text) Boolean
 Instance(owner Text, name Text) Text
 	Requiring.Instance("Count", "Twice") is "Count"
 	Requiring.Instance("Count", "Missing") is ""
+	Boxed.Instance("Box", "Twice") is "Count"
 	if inference.ConstantOf(owner, name) is not ""
 		return ""
 	if inference.types.MethodsOf(owner).TypeOf(name) is not ""

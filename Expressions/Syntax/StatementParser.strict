@@ -115,6 +115,11 @@ ParseAssignmentOrExpression SyntaxNode
 	StatementParser(Tokenizer("a").Tokens).ParseAssignmentOrExpression.Kind is "Identifier"
 	StatementParser(Tokenizer("next(add = 1) = add").Tokens).ParseAssignmentOrExpression to Text is "next(add = 1) = add"
 	StatementParser(Tokenizer("next(add = 1) = add").Tokens).ParseAssignmentOrExpression.Kind is "Computed"
+	StatementParser(Tokenizer("a = for 2").Tokens).ParseAssignmentOrExpression.text is ForProblem + "a = for()" + ForHint
+	StatementParser(Tokenizer("a = for 2").Tokens).ParseAssignmentOrExpression.Kind is "Invalid"
+	StatementParser(Tokenizer("a.b = for 2").Tokens).ParseAssignmentOrExpression.Kind is "Reassignment"
+	StatementParser(Tokenizer("a =").Tokens).ParseAssignmentOrExpression.Kind is "Declaration"
+	StatementParser("a", "=", "1").ParseAssignmentOrExpression.children.First.text is "1"
 	constant assignment = AssignmentIndex
 	if assignment is -1
 		return Syntax.Parse

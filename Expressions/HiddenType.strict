@@ -11,6 +11,9 @@ constant Looped = FileCheck.Counted.With("outer", "")
 constant Inherited = Scope(("Size", "Members"), ("Number", "Texts"))
 constant Nothing = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant Named = KnownTypes(("G", "F", "Any"), (Scope(("inner", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, Inherited, Scope("Members", "Texts")), Nothing)
+constant Declared = KnownTypes(Named.names, (Scope(("inner", "Size"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
+constant Single = KnownTypes(Named.names, (Scope("inner", "F"), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
+constant Typed = KnownTypes(Named.names, (Scope(("f", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
 constant Holding = HiddenType(TypeInference(Named, Nothing))
 constant Composed = HiddenType(TypeInference(KnownTypes.Nested, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Sized = SyntaxParser(Tokenizer("g.Size").Tokens).Parse
@@ -47,6 +50,11 @@ FindForwarded(call SyntaxNode, scope Scope, current Scope) Text
 	Composed.FindForwarded(Lengthed, Held, Held) is ""
 	Holding.FindForwarded(SyntaxParser(Tokenizer("g.Members").Tokens).Parse, Held, Held) is ""
 	Counting.FindForwarded(Twiced, Valued, FileCheck.Counted) is ""
+	Holding.FindForwarded(Sized, Held, Held).EndsWith(" is a method of member inner, write g.inner.Size")
+	Holding.FindForwarded(SyntaxNode("Member", "Size"), Held, Held) is ""
+	HiddenType(TypeInference(Declared, Nothing)).FindForwarded(Sized, Held, Held) is ""
+	HiddenType(TypeInference(Single, Nothing)).FindForwarded(Sized, Held, Held) is ""
+	HiddenType(TypeInference(Typed, Nothing)).FindForwarded(Sized, Held, Held) is ""
 	if call.Kind is not in ("Member", "MethodCall") or call.children.Length is 0
 		return ""
 	instance = inference.types.BaseName(inference.TypeOf(call.children(0), scope, current))
