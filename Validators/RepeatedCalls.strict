@@ -10,6 +10,7 @@ constant Reads = ("Exists", "ReadLines", "ReadText", "ReadBytes", "Length", "Mod
 Issues List(ValidationIssue)
 	Filed.Issues.First to Text is "SameCallTwiceMustBeLet: File(path).Exists, keep it in a let"
 	Filed.Issues.First.Line is 3 and Typed.Issues.Length is 0
+	Filed.Issues.Length is 1
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
@@ -24,6 +25,7 @@ Repeat(header Number) List(ValidationIssue)
 	Repeats(code, FileCheck.LastLine(lines, header) - code.Length + 2, Changing(code), Acting)
 Repeats(code Texts, start Number, changing Texts, acting Texts) List(ValidationIssue)
 	Recreated.Repeats(("Directory.Exists(a)", "Directory.Exists(a)"), 3, List(Text), List(Text)).First.Line is 4
+	Recreated.Repeats(("File(a).Exists", "File(a).Exists", "File(a).Exists"), 3, List(Text), List(Text)).Length is 1
 	mutable seen = Dictionary(Text, Boolean)
 	mutable issues = List(Mutable(ValidationIssue))
 	for code
@@ -35,7 +37,7 @@ Repeats(code Texts, start Number, changing Texts, acting Texts) List(ValidationI
 			seen(value) = value is not in seen
 	issues
 Acting Texts
-	Rechecked.Acting is ("Change")
+	Rechecked.Acting is ("Change") and RepeatedCalls(("Run slow", "\tspeed is slow")).Acting is ("Run")
 	for lines
 		if value.EndsWith(" slow") and value.StartsWith("	") is false
 			Tokenizer(value).Tokens.First
@@ -70,7 +72,14 @@ Lookups(tokens Texts, acting Texts) Texts
 Lookup(tokens Texts, at Number) Text
 	Filed.Lookup(("File", "(", "value", ")", ".", "Exists"), 0) is ""
 	Filed.Lookup(("File", "."), 0) is ""
-	isStatic = at + 3 < tokens.Length and tokens(at + 1) is "." and tokens(at + 3) is "("
+	Filed.Lookup(("File", "(", "path", ")", ".", "Exists"), 0) is "File(path).Exists"
+	Filed.Lookup(("Directory", ".", "Exists", "(", "folder", ")"), 0) is "Directory.Exists(folder)"
+	Filed.Lookup(("File", "(", "Path", "(", "x", ")", ")", ".", "Exists"), 0) is "File(Path(x)).Exists"
+	Filed.Lookup(List(Text) + "File", 0) is "" and Filed.Lookup(("Directory", ".", "Exists", ".", "x"), 0) is ""
+	Filed.Lookup(("File", "(", "index", ")", ".", "Exists"), 0) is ""
+	Filed.Lookup(("File", "(", "path", ")", ".", "Write"), 0) is ""
+	Filed.Lookup(("File", "(", "path", ")", "+", "Length"), 0) is ""
+	isStatic = at + 3 < tokens.Length and tokens(at + 1) is "."
 	open = isStatic then at + 3 else at + 1
 	close = open < tokens.Length and tokens(open) is "(" then Close(tokens, open) else -1
 	if close < 0 or "value" is in tokens.Slice(open, close - open) or "index" is in tokens.Slice(open, close - open)
@@ -78,9 +87,6 @@ Lookup(tokens Texts, at Number) Text
 	isRead = close + 2 < tokens.Length and tokens(close + 1) is "." and tokens(close + 2) is in Reads
 	end = isStatic then close else close + 2
 	(isStatic then tokens(at + 2) is in Reads else isRead) then Text.Combine(tokens.Slice(at, end - at + 1), "") else ""
-IsName(token Text) Boolean
-	Filed.IsName("File") and Filed.IsName("(") is false and Filed.IsName("\"a\"") is false
-	token.Length > 0 and token(0).Lower is not token(0).Upper
 Close(tokens Texts, open Number) Number
 	Filed.Close(("F", "(", "G", "(", "1", ")", ")"), 1) is 6 and Filed.Close(("F", "(", "a"), 1) is -1
 	mutable depth = 0
