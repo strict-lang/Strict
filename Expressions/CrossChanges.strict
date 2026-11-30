@@ -6,10 +6,14 @@ constant Counting = TypeShape(("mutable n Number", "Go Number", "\tn = n + 1", "
 constant Counted = CrossChanges(("A", "B"), (Calling, Counting))
 constant Sample = CrossChanges(("A", "B"), (Calling, Reading))
 constant Marked = (Scope(List(Text) + "Go changes", List(Text) + "changes"), KnownTypes.NoMembers)
+constant Chaining = TypeShape(("mutable c C", "Go Number", "\tc.Go"))
+constant Chained = CrossChanges(("A", "B", "C"), (Calling, Chaining, Reading))
+constant Mixed = Scope(("Go", "Go changes"), ("number", "changes"))
 constant Suffix = " changes"
 Settle(parameters List(Scope)) List(Scope)
 	Sample.Settle(Marked).First.TypeOf("Go changes") is ""
 	Counted.Settle((Marked.First, Marked.First)).First.TypeOf("Go changes") is "changes"
+	Chained.Settle((Marked.First, Marked.First, Marked.First)).First.TypeOf("Go changes") is ""
 	mutable settled = parameters
 	mutable marks = Marks(settled)
 	mutable previous = -1
@@ -29,6 +33,7 @@ Keys(type Text, scope Scope) Texts
 	(List(Text) + (type + ".")) + Changing(type, scope)
 Changing(type Text, scope Scope) Texts
 	Sample.Changing("A", Marked.First) is ("A.Go")
+	Sample.Changing("A", Mixed) is ("A.Go")
 	for scope.names
 		if value.EndsWith(Suffix)
 			type + "." + value.Substring(0, value.Length - Suffix.Length)
@@ -42,6 +47,7 @@ RefreshAll(parameters List(Scope), marks Scope) List(Scope)
 		Refresh(shapes(index).lines, value, marks)
 Refresh(lines Texts, scope Scope, marks Scope) Scope
 	Sample.Refresh(Reading.lines, Marked.First, Sample.Marks(Marked)).TypeOf("Go changes") is ""
+	Sample.Refresh(Counting.lines, Mixed, Sample.Marks(Marked)).names is ("Go", "Go changes")
 	if Changes(lines).Members.Length is 0
 		return scope
 	changing = Changes(lines, false, marks).Methods

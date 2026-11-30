@@ -32,6 +32,8 @@ Hide(path Text, at Number, members Texts) Texts
 	MemberOrder(("has number", "Twice(number Number) Number")).Hide("A", 1, "number").Length is 0
 	Constructed.Hide("A", 1, "number").Length is 0 and Constructed.Issues("A").Length is 0
 	MemberOrder(("from(value Number)", "\tvalue * 2")).Hide("A", 0, List(Text)).Length is 1
+	MemberOrder(("has number", "Twice(number Number) Number", "Other")).Hide("A", 1, "number").Length is 0
+	MemberOrder(("Twice(amount Number) Number", "\tfor 2", "\t\tamount")).Hide("A", 0, List(Text)).Length is 0
 	hasBody = at + 1 < lines.Length and lines(at + 1).StartsWith("\t")
 	isMethod = lines(at).StartsWith("from(") is false
 	for hasBody then HeaderTokens(Tokenizer(lines(at)).Tokens).ParameterNames else List(Text)

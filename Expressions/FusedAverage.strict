@@ -2,6 +2,7 @@ has fusion Fusion
 has name Text
 constant Ones = FusedAverage(Fusion.Averaging, "Ones")
 constant Grays = FusedAverage(Fusion.Coloring, "Grays")
+constant Assigning = FusedAverage(Fusion(("Ones(count Number) Numbers", "\tReady", "\tone = 1", "\tfor count", "\t\tone")), "Ones")
 Lines Texts
 	Ones.Lines.Last is "\tfusedSum / fusedCount"
 	Grays.Lines(6) is "\tfor count"
@@ -46,7 +47,7 @@ Result Text
 		averages.Add(types(index) is "Number" then average else types(index) + "(" + average + ")")
 	"\t" + Element + "(" + Text.Combine(averages) + ")"
 Statements(ending Number) Number
-	Ones.Statements(6) is 4
+	Ones.Statements(6) is 4 and Assigning.Statements(5) is 2
 	for Range(fusion.Header(name) + 1, ending)
 		tokens = Tokenizer(fusion.lines(value).TrimStart).Tokens
 		isAssigned = tokens.Length > 1 and tokens(1) is "="
