@@ -27,7 +27,7 @@ Declaration Texts
 	MlirForeign(Adder).Declaration.First is "  func.func private @Adder_Add(f64, f64, f64) -> f64"
 	MlirForeign(Adder).Declaration.Index("  func.func private @Adder_Add_foreign(" + Adding + ") -> f64 {") is 1
 	MlirForeign(Doubler).Declaration.Length is 7
-	if MlirTraits(function.types).Implementers(function).Length > 0
+	if MlirTraits(function.types, function.typeIndex).Implementers(function).Length > 0
 		return Dispatch
 	types = Text.Combine(MlirTemps(0).ArgumentTypes(function.Parameters.Length), ", ")
 	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
@@ -79,7 +79,7 @@ Dispatch Texts
 	Text.Combine(MlirForeign(StoredAsking).Dispatch).IndexOf("^none") > 0
 	Text.Combine(MlirForeign(MlirTraits.Asking).Dispatch).IndexOf(Address) < 0
 	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
-	targets = MlirTraits(function.types).Implementers(function)
+	targets = MlirTraits(function.types, function.typeIndex).Implementers(function)
 	structs = Cases(targets, true)
 	loaded = structs.Length is 0 then List(Text) else Guard + Address + Loaded + structs + Unloaded
 	((List(Text) + header + Zero) + Cases(targets, false)) + loaded + Ending

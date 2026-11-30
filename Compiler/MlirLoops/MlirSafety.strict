@@ -95,7 +95,7 @@ WasDirect(function MlirFunction) Boolean
 	Rowed.WasDirect(Rowed.functions.Last)
 	Rowed.WasDirect(Rowed.functions.First) is false
 	if function.IsForeign
-		return MlirTraits(function.types).Implementers(function).Length is 0
+		return MlirTraits(function.types, function.typeIndex).Implementers(function).Length is 0
 	purity = MlirPurity(function, 0)
 	for function.method.instructions
 		isCall = value.kind is InstructionType.Invoke

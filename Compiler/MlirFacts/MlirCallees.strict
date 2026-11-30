@@ -11,12 +11,12 @@ Call(function MlirFunction, position Number) List(MlirFunction)
 	if MlirHelpers(function, position).NativeHelper(entry, decoder) is not ""
 		return List(MlirFunction)
 	type = MlirLayout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
-	owner = MlirTraits(types).Owner(type, decoder.Callee(type))
+	traits = MlirTraits(types, function.typeIndex)
+	owner = traits.Owner(type, decoder.Callee(type))
 	callee = decoder.Callee(owner)
 	called = MlirFunction(types, owner, callee, typeIndex = function.typeIndex)
 	none = List(MlirFunction)
-	isReached = callee.instructions.Length > 0 or called.IsForeign
-	isReached then none + called + MlirTraits(types).Implementers(called) else none
+	callee.instructions.Length > 0 or called.IsForeign then none + called + traits.Implementers(called) else none
 Callees(function MlirFunction) List(MlirFunction)
 	MlirCallees(MlirModule.Counters.types).Callees(MlirModule.Counters.Functions.First).Length is 0
 	mutable callees = List(Mutable(MlirFunction))

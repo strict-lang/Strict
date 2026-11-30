@@ -87,7 +87,7 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	ShapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), Hash).First.Length is 35
 	Text.Combine(MlirCalls(Shapes, 3).Print(InstructionEntry.Print("Hi"))).Length is 128
 	MlirCalls(Shapes, 2).Compile(Area, PayloadDecoder(Area), AreaShape, 0).Length is 3
-	owner = MlirTraits(function.types).Owner(type, decoder.Callee(type))
+	owner = MlirTraits(function.types, function.typeIndex).Owner(type, decoder.Callee(type))
 	callee = decoder.Callee(owner)
 	target = MlirFunction(function.types, owner, callee, typeIndex = function.typeIndex)
 	if callee.instructions.Length is 0 and target.IsForeign is false

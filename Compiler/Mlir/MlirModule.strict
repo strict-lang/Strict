@@ -134,7 +134,7 @@ TypeIndex Dictionary(Text, Number) slow
 		short = Path(value.Name).FileName.text
 		if short is not in indexed
 			indexed(short) = index
-	indexed
+	MlirTraitIndex(types).Index(indexed)
 Mains List(TypeEntry)
 	Pair.Mains.Last.Name is "Strict/Other"
 	for Range(0, entries)

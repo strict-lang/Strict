@@ -91,15 +91,7 @@ Parse(text Text) Dictionary(Text, Text)
 			stored = stored.Add(key, value.Substring(end + 1))
 	stored
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text), path Text) slow
-	mutable isNew = keys.Length is not stored.Length
-	mutable joined = List(Mutable(Text))
-	for keys
-		isNew = isNew or value is not in stored
-		joined.Add(Separator + value + "\n" + emitted(index))
-	if isNew
-		File(path).Write(Text.Combine(joined, ""))
-	kept = Process.Variable("STRICT_SERVER") is "0" or isNew is false
-	module.Store(path, kept then stored else Parse(Text.Combine(joined, "")))
+	module.Store(path, EmissionFile(path).Save(keys, emitted, stored))
 Recall(all List(MlirFunction)) Texts slow
 	Counting.Recall(MlirModule.Counters.Functions) is Counting.Keys(MlirModule.Counters.Functions)
 	Noted.Recall(MlirModule.Counters.Functions) is ("a") and Noted.Recall(List(MlirFunction)).Length is 0
