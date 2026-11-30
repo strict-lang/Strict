@@ -18,5 +18,5 @@ IsIndexed(typeName Text, name Text, arguments Number) Boolean
 		return true
 	returned = types.MethodsOf(typeName).TypeOf(name)
 	isList = returned is not "" and types.ElementType(returned) is not returned
-	isGot = returned is not "" and types.ParametersOf(returned, "get", 1).Length is 1
+	isGot = types.ParametersOf(returned, "get", 1).Length is 1
 	(isList or isGot) and arguments is 1 and types.ParametersOf(typeName, name, 1).Length is 0

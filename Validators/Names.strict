@@ -148,6 +148,7 @@ DeclaredNames(line Text) Texts
 	Sample.DeclaredNames("Add(first Number, from Text) Number") is ("Add", "first", "from")
 	Sample.DeclaredNames("\t1").Length is 0 and Sample.DeclaredNames("has from Text") is ("from")
 	Looping.DeclaredNames("\tfor value, x in 2, 3") is ("value", "x") and Sample.DeclaredNames("\tlet").Length is 0
+	Sample.DeclaredNames("\tcount = 1") is ("count")
 	tokens = Tokenizer(line.Trim).Tokens
 	if line.StartsWith("\t") and StatementParser(tokens).IsNamed
 		return StatementParser(tokens).IteratorNames

@@ -134,6 +134,7 @@ ElementType(typeName Text) Text
 	Sample.ElementType("Dictionary(Text, Couple(Text, Number))") is "Couple(Text, Number)"
 	Sample.ElementType("Dictionary(Couple(Text, Number), Number)") is "Number"
 	Sample.ElementType("List(Number or Text)") is "Number or Text"
+	Sample.ElementType("List(Text, Number)") is "Unknown"
 	if typeName is in ("Number", "Range", "Text", "List")
 		return typeName is "Text" then "Character" else typeName is "List" then "Generics" else "Number"
 	isListed = typeName.StartsWith("List(") then Instantiation(value).Arguments(typeName).Length is 1 else false
