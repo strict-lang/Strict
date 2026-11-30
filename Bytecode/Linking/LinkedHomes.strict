@@ -2,15 +2,15 @@ has file BinaryFile
 constant User = LinkedHomes(BinaryFile("./Examples/Linking.strict"))
 constant Homing = BinaryLinks.Linking.Split("\t")
 constant NoStamps = Dictionary(Text, Number)
+constant Kind = "linked home"
 constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
 constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
 Open(parts Texts) List(ZipEntry)
 	BinaryLinks.Written and User.Open(Homing).Length is 2
 	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
 	User.Open(List(Text) + "a").Length is 0 and User.Open(("", "A", "Run")).Length is 0
-	folder = TypeSource.Absolute(parts(0)) is parts(0) then "" else Path(file.Path).PathOnly.text + "/"
-	path = folder + parts(0) + BinaryLinks.Extension
-	parts.Length is 3 and parts(0) is not "" and File(path).Exists then file.Head(File(path).ReadBytes) else List(ZipEntry)
+	path = Location(parts)
+	path is not "" and File(path).Exists then file.Head(File(path).ReadBytes) else List(ZipEntry)
 OpenAll(lines Texts) List(List(ZipEntry))
 	BinaryLinks.Written and User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).First.Length is 2
 	User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).Last.Length is 0
@@ -36,25 +36,76 @@ Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeE
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
 	selected = EntryDecoder.Of(entries(1).content).Select(parts(1), asked)
 	selected.Name is "" then BinaryLinks.Unknown else selected
-IsLinked(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) Boolean
-	BinaryLinks.Written and User.IsLinked(Homing, User.Open(Homing), NoStamps)
-	User.IsLinked(List(Text) + "a", List(ZipEntry), NoStamps) is false
-	BinaryLinks.Written and User.IsLinked(Missed, User.Open(Homing), NoStamps) is false
-	if parts.Length is not 3 or parts(1) is "" or entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+Location(parts Texts) Text
+	User.Location(Homing).EndsWith("Bytecode/obj/Homed.strictbinary")
+	User.Location(List(Text) + "a") is "" and User.Location(("", "A", "Run")) is ""
+	if parts.Length is not 3 or parts(0) is ""
+		return ""
+	folder = TypeSource.Absolute(parts(0)) is parts(0) then "" else Path(file.Path).PathOnly.text + "/"
+	folder + parts(0) + BinaryLinks.Extension
+Summary(parts Texts) Texts
+	BinaryLinks.Written and User.Summary(Homing).First is "1"
+	User.Summary(List(Text) + "a") is ("0")
+	path = Location(parts)
+	if path is "" or File(path).Exists is false
+		return List(Text) + "0"
+	Memo.Has(path, Kind) then Memo.Texts(path, Kind) else Memo.Keep(path, Kind, Summarize(file.Head(File(path).ReadBytes)))
+Summarize(entries List(ZipEntry)) Texts
+	BinaryLinks.Written and User.Summarize(User.Open(Homing)).First is "1"
+	"Run" is in User.Summarize(User.Open(Homing)) and User.Summarize(List(ZipEntry)) is ("0")
+	if entries.Length < 2 or entries.First.Name is not "sources" or entries(1).Name.EndsWith(".bytecode") is false
+		return List(Text) + "0"
+	header = EntryDecoder.Of(entries.First.content)
+	start = 1 + header.stream(0)
+	isComplete = header.stream.Length is start + 2 + header.names.Length
+	isCurrent = isComplete and header.stream(start + 1) is BinarySources.CompilerStamp
+	isValid = isCurrent and header.stream(start) is TypeEntry.FormatVersion
+	recorded = isComplete then Record(header.stream, start + 2, header.names.Length) else List(Text)
+	counted = List(Text) + (isValid then "1" else "0") + (header.names.Length to Text)
+	counted + header.names + recorded + EntryDecoder.Of(entries(1).content).Offered
+Record(stream Numbers, start Number, count Number) Texts
+	User.Record((5, 6, 7), 1, 2) is ("6", "7")
+	for Range(start, start + count)
+		stream(value) to Text
+Root(summary Texts) Texts
+	User.Root(("1", "1", "./Any.strict", "5")) is ("./Any.strict") and User.Root(List(Text) + "0").Length is 0
+	file.Root(summary.Slice(2, summary.Length > 1 then summary(1) to Number else 0))
+StampAll(summaries List(Texts)) Dictionary(Text, Number)
+	User.StampAll(List(Texts) + ("1", "1", "./Any.strict", "5")).Length is 1
+	mutable stamps = Dictionary(Text, Number)
+	for summary, name in summaries, Root(summary)
+		if name is not in stamps
+			stamps(name) = BinarySources.Stamp(name)
+	stamps
+Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
+	BinaryLinks.Written and User.Fits(Homing, User.Summary(Homing), User.StampAll(List(Texts) + User.Summary(Homing)))
+	User.Fits(Missed, List(Text) + "0", NoStamps) is false
+	User.Fits(List(Text) + "a", List(Text) + "0", NoStamps) is false
+	if parts.Length is not 3 or parts(1) is "" or summary.First is not "1"
 		return false
+	names = Root(summary)
+	for names
+		if (stamps(value) to Text) is not summary(2 + names.Length + index)
+			return false
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
-	file.IsCurrent(entries, stamps) and EntryDecoder.Of(entries(1).content).Offers(asked)
+	(asked - summary.Slice(2 + 2 * names.Length, summary.Length - 2 - 2 * names.Length)).Length is 0
 AreLinked(links ZipEntry, own EntryDecoder) Boolean
 	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello)
 	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
 	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello) is false
 	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
-	heads = OpenAll(lines)
-	stamps = Stamp(heads)
+	summaries = Summaries(lines)
+	stamps = StampAll(summaries)
+	offered = own.Offered
 	for lines
 		parts = value.Split("\t")
 		isOwn = parts.Length is 3 and parts(0) is ""
 		asked = isOwn and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
-		if (isOwn then parts(1) is not "" and own.Offers(asked) else IsLinked(parts, heads(index), stamps)) is false
+		isFitting = isOwn then parts(1) is not "" and (asked - offered).Length is 0 else Fits(parts, summaries(index), stamps)
+		if isFitting is false
 			return false
 	true
+Summaries(lines Texts) List(Texts)
+	User.Summaries(List(Text) + "\tA\tRun").First is ("0")
+	for lines
+		Summary(value.Split("\t"))
