@@ -3,20 +3,31 @@ has entries = 1
 mutable memory EmissionMemory = EmissionMemory.Empty
 mutable indexed Dictionary(Text, MlirFunction) = Dictionary(Text, MlirFunction)
 mutable recursion MlirRecursion = MlirRecursion.Idle
+mutable places Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Counting = MlirReach(MlirFunction.CounterTypes)
 constant Range = 4503599627370496
 Reachable(known List(MlirFunction), fresh List(MlirFunction), prior List(Numbers)) MlirRecursion slow
 	Counting.Reachable(MlirModule.Counters.Functions, MlirModule.Counters.Functions, List(Numbers)).functions.Length is 1
 	memory = (prior.Length is 0 then Prepare(known) else value).memory
-	mutable symbols = MlirRecursion.Symbols(known)
+	places = prior.Length is 0 then MlirRecursion.Places(known) else places
 	mutable found = List(Mutable(MlirFunction))
 	mutable calls = List(Mutable(Numbers))
 	for Collect(fresh)
-		unseen = MlirUnseen(symbols).Of(value)
-		found = found + unseen
-		symbols = symbols + MlirRecursion.Symbols(unseen)
-		calls.Add(MlirRecursion.Indexes(value, symbols))
+		before = places.Length
+		row = Row(value)
+		found = found + MlirRecursion.Fresh(value, row, before)
+		calls.Add(row)
 	found.Length is 0 then MlirRecursion(known, entries, prior + calls) else Reachable(known + found, found, prior + calls)
+Row(callees List(MlirFunction)) Numbers
+	Counting.Row(MlirModule.Counters.Functions + MlirModule.Counters.Functions) is (0, 0)
+	MlirReach(Counting, places = Dictionary(Text, Number).set("a", 0)).Row(MlirModule.Counters.Functions) is (1)
+	mutable row = List(Mutable(Number))
+	for callees
+		symbol = value.Symbol
+		if symbol is not in places
+			places(symbol) = places.Length
+		row.Add(places(symbol))
+	row
 Collect(fresh List(MlirFunction)) List(List(MlirFunction)) slow
 	Counting.Collect(MlirModule.Counters.Functions).First.Length is 0
 	for fresh

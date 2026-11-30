@@ -32,6 +32,22 @@ Indexes(callees List(MlirFunction), symbols Texts) Numbers
 	MlirModule.Looping.Indexes(MlirModule.Looping.functions, ("Looped_Again_0", "Looped_Run_0")) is (1, 0)
 	for callees
 		symbols.Index(value.Symbol)
+Places(listed List(MlirFunction)) Dictionary(Text, Number)
+	MlirRecursion.Places(MlirModule.Counters.Functions)("Counter_Run_0") is 0
+	MlirRecursion.Places(MlirModule.Looping.functions).Length is 2
+	mutable places = Dictionary(Text, Number)
+	for listed
+		places(value.Symbol) = index
+	places
+Fresh(callees List(MlirFunction), row Numbers, before Number) List(MlirFunction)
+	MlirRecursion.Fresh(MlirModule.Looping.functions, (3, 0), 3).First.Symbol is MlirModule.Looping.functions.First.Symbol
+	MlirRecursion.Fresh(MlirModule.Looping.functions, (1, 0), 3).Length is 0
+	MlirRecursion.Fresh(MlirModule.Counters.Functions + MlirModule.Counters.Functions, (3, 3), 3).Length is 1
+	mutable fresh = List(Mutable(MlirFunction))
+	for callees
+		if row(index) is before + fresh.Length
+			fresh.Add(value)
+	fresh
 Order(edges List(Numbers)) Numbers
 	MlirModule.Looping.Order(MlirModule.Looping.Edges) is (1, 0)
 	mutable order = List(Number)
