@@ -12,6 +12,8 @@ constant Unused = SyntaxNode("Body", "", (CallsNext, Next, SyntaxNode("Number", 
 constant Member = SyntaxNode("Reassignment", "", (SyntaxNode("Member", "b"), Body))
 constant LetNext = SyntaxNode("Declaration", "let next", List(SyntaxNode) + SyntaxNode("Number", "5"))
 constant Redeclared = BodyParser(("Run", "\tlet next = 1", "\tnext = 2")).Block(1, 1)
+constant Changing = SyntaxNode("Declaration", "mutable next", LetNext.children)
+constant Naming = SyntaxNode("Reassignment", "", (CallsNext, Body))
 Inline(body SyntaxNode, start Number) SyntaxNode
 	Positions.Inline(Body, 1).children.Length is 4
 	Positions.Inline(Body, 1).children.Last to Text is "position + 2"
@@ -28,6 +30,8 @@ Known(start Number) Texts
 	TypeShape(lines).MemberScope.names + header + "value"
 Expand(body SyntaxNode, known Texts, definitions SyntaxNodes) SyntaxNode
 	Positions.Expand(Body, ("value", "position"), List(SyntaxNode)).children(1) to Text is "position + 1"
+	Positions.Expand(SyntaxNode("Body", "", (CallsNext, CallsNext)), List(Text), List(SyntaxNode)).children.Length is 2
+	Positions.Define(Naming, List(Text) + "f", List(SyntaxNode)).Kind is "Reassignment"
 	mutable names = known
 	mutable computed = definitions
 	mutable statements = List(Mutable(SyntaxNode))
@@ -52,6 +56,10 @@ Define(statement SyntaxNode, known Texts, definitions SyntaxNodes) SyntaxNode
 	Positions.Define(Assigned, List(Text), List(SyntaxNode) + Next).Kind is "Invalid"
 	Positions.Define(Assigned, List(Text), List(SyntaxNode) + Next).text.StartsWith("ComputedNameMustNotBeAssigned")
 	Positions.Define(SyntaxNode("Reassignment", "", Next.children), List(Text), List(SyntaxNode) + Next).Kind is "Invalid"
+	Positions.Define(Changing, List(Text) + "next", List(SyntaxNode)).Kind is "Declaration"
+	Positions.Define(SyntaxNode("Text", "let next"), List(Text), List(SyntaxNode)).Kind is "Text"
+	Positions.Define(Assigned, List(Text), List(SyntaxNode)).children.First.text is "5"
+	Positions.Define(Naming, List(Text), List(SyntaxNode)).Kind is "Computed"
 	if statement.Kind is "Declaration" and statement.text.StartsWith("let ")
 		return Redefine(statement, known, definitions)
 	if statement.Kind is not "Reassignment"
@@ -66,6 +74,9 @@ Define(statement SyntaxNode, known Texts, definitions SyntaxNodes) SyntaxNode
 Redefine(declaration SyntaxNode, known Texts, definitions SyntaxNodes) SyntaxNode
 	Positions.Redefine(LetNext, List(Text), List(SyntaxNode)).Kind is "Declaration"
 	Positions.Redefine(LetNext, List(Text) + "next", List(SyntaxNode)).Kind is "Reassignment"
+	Positions.Redefine(LetNext, List(Text), List(SyntaxNode) + Next).text is "ComputedNameMustNotBeAssigned: next"
+	Positions.Redefine(LetNext, List(Text), List(SyntaxNode) + Next).Kind is "Invalid"
+	Positions.Redefine(LetNext, List(Text) + "next", List(SyntaxNode)).children.First.Kind is "Identifier"
 	name = Tokenizer(declaration.text).Tokens.Last
 	if name is in Names(definitions)
 		return SyntaxNode("Invalid", "ComputedNameMustNotBeAssigned: " + name, List(SyntaxNode), declaration.line)

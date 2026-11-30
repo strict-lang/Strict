@@ -22,6 +22,7 @@ constant Unstepped = "A:line 1: StepMustBeOnNumber: Numbers, only a Number is ro
 constant Paired = "A:line 1: GenericMemberTypeMustBeNamed: pair, name the type of each Generic member of Couple like has pair Couple(Number, Number)"
 constant Recoupled = Paired.Replace("pair", "couple").Replace("line 1", "line 2")
 constant Unlocated = Paired.Replace("A:line 1: ", "")
+constant Mistyped = "DefaultTypeMismatch: c Checker got a Plain, which has no Checker"
 constant Named = ("has pair Couple(Text, Number)", "has name Text", "has first Generic", "has items Generics", "has other Couple(first, Generic)")
 constant Typed = Named + ("constant Pair = Couple", "Swapped Couple", "\tCouple(1, 2)")
 CheckSupport(path Text, lines Texts) Texts
@@ -82,18 +83,17 @@ LoopNames(path Text, lines Texts) Texts
 	Counting.LoopNames("A.strict", ("Run", "\tlet outer = 1")).First is "A.strict:line 2: LoopNameMustNotBeDeclared: outer"
 	Counting.LoopNames("A.strict", Declared).Length is 2
 	Counting.LoopNames("A.strict", Declared).Last is "A.strict:line 3: LoopNameMustNotBeDeclared: outer"
+	Counting.LoopNames("A", ("Run", "\touter = 1")) is List(Text) + "A:line 2: LoopNameMustNotBeDeclared: outer"
 	for lines
 		tokens = Tokenizer(value.Trim).Tokens
-		mutable declared = ""
-		if tokens.Length > 1 and tokens(0) is in ("let", "mutable", "constant")
-			declared = tokens(1)
-		else if tokens.Length > 1
-			declared = tokens(0)
-		if declared is not "" and IsDeclared(value) and IsLoopName(declared, lines, index)
-			ResolveCheck.Locate(path, index + 1, "LoopNameMustNotBeDeclared: " + declared)
+		if IsDeclared(value)
+			declared = tokens(0) is in ("let", "mutable", "constant") then tokens(1) else tokens(0)
+			if IsLoopName(declared, lines, index)
+				ResolveCheck.Locate(path, index + 1, "LoopNameMustNotBeDeclared: " + declared)
 IsDeclared(line Text) Boolean
 	DefaultCheck.IsDeclared("\tmutable outer = 1")
 	(DefaultCheck.IsDeclared("constant outer = 1") or DefaultCheck.IsDeclared("\tlet")) is false
+	DefaultCheck.IsDeclared("\touter = 1") and DefaultCheck.IsDeclared("\touter + 1") is false
 	Counting.IsConstant(SyntaxNode("Index", "List")) is false
 	Counting.IsConstant(SyntaxParser(Tokenizer("Number(1)").Tokens).Parse)
 	tokens = Tokenizer(line.Trim).Tokens
@@ -160,7 +160,8 @@ Issue(tokens Texts) Text
 	Counting.Issue(Tokenizer("has size Count = Count.Limit").Tokens) is ""
 	Counting.Issue(Tokenizer("has size Count = Count.Started").Tokens) is ""
 	Counting.Issue(Tokenizer("has a Number = 5 with value > 0").Tokens) is ""
-	Traiting.Issue(Tokenizer("has c Checker = Plain").Tokens).StartsWith("Default")
+	Traiting.Issue(Tokenizer("has c Checker = Plain").Tokens) is Mistyped
+	Keeping.Issue(Tokenizer("has pair Couple(Number, Number) = Valued").Tokens) is ""
 	Traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
 	Traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
@@ -168,7 +169,7 @@ Issue(tokens Texts) Text
 	node = SyntaxParser(tokens).ParseRange(tokens.Index("=") + 1, end)
 	if node.Kind is not "Member" and IsConstant(node) is false
 		return "UnsupportedDefault: " + tokens(1) + hint + ", pass it to the constructor"
-	declared = tokens.Length > 3 then (tokens(3) is "=" then tokens(2) else "") else ""
+	declared = tokens.Index("=") is 3 then tokens(2) else ""
 	valued = declared is "" then "" else inference.TypeOf(node, KnownTypes.NoMembers, KnownTypes.NoMembers)
 	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)
 		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
