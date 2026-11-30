@@ -146,12 +146,13 @@ CountIssue(call SyntaxNode, name Text, types Texts, fewest Number) Text
 	Sizing.CountIssue(Created, "Count", ("Size", "Number"), 0) is ""
 	Sizing.CountIssue(Spread, "Count.Spread", List(Text) + "Areas", 0) is ""
 	Sizing.CountIssue(Grown, "Count.Grow", ("Area", "Size"), 2) is "ArgumentMissing: Count.Grow got 1 of 2"
+	Listing.CountIssue(Spread, "Count.Models", ("Area", "Size"), 0) is "TooManyArguments: Count.Models got 3 of 2"
 	mutable given = 0
 	for call.children
 		if value.Kind is not "Reassignment" and (index > 0 or call.Kind is not "MethodCall")
 			given = given + 1
 	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
-	if IsListed(types) or "" is in types or isGeneric
+	if IsListed(types) or "" is in types or isGeneric and name.IndexOf(".") < 0
 		return ""
 	if given < fewest
 		return "ArgumentMissing: " + name + " got " + given + " of " + fewest
