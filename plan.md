@@ -1,5 +1,5 @@
 # Handoff (2026-11-30, late morning)
-State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 389f2229 and that commit is at a fixpoint (two freshly linked stages equal). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
+State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 76efa663 and that commit is at a fixpoint (two freshly linked stages equal). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
 
 Done today after the first reboot:
 - 22e27703: a project's own tree skips what git ignores (answers kept in `obj/Strict.folders`).
@@ -13,7 +13,8 @@ Done today after the first reboot:
 - 3d738006: a platform build runs the game's one `*ContentBuild.strict` (DeltaEngine's renamed builders).
 - b196a381 to 81990b51: 334 surviving mutants of Validators and Expressions killed with tests (eighteen batches).
 - 9a7453d2: a path with .. is collapsed before strict changes into the file's project (builds from another folder poisoned that project's caches).
-- 389f2229: another type's constant does not make a test count as using input (Ben's skipped Search methods), mutation cache version 28.
+- 389f2229: another type's constant does not make a test count as using input (Ben's skipped Search methods).
+- 76efa663: Process.OperatingSystem is no input for the mutation run, mutation cache version 29.
 - f3e943a2: an Error check on the right of and/or keeps its place, only the check of a name the left side uses comes first (46 lines in the repos change order, list sent to the coordinator).
 - 7692cfe6: a constant that nests values which are not only numbers is built once, also as the default of an omitted constructor argument (strict.exe 19.5 -> 16.5 MB).
 - 910ec20e: a mutant in a `for as long as` condition changes both copies of the condition (false survivors, Solver's Gap.Skip), mutation cache version 26.
