@@ -1,0 +1,36 @@
+has file BinaryFile
+constant User = LinkedHomes(BinaryFile("./Examples/Linking.strict"))
+constant Homing = BinaryLinks.Linking.Split("\t")
+constant NoStamps = Dictionary(Text, Number)
+Open(parts Texts) List(ZipEntry)
+	BinaryLinks.Written and User.Open(Homing).Length is 2
+	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
+	User.Open(List(Text) + "a").Length is 0 and User.Open(("", "A", "Run")).Length is 0
+	folder = TypeSource.Absolute(parts(0)) is parts(0) then "" else Path(file.Path).PathOnly.text + "/"
+	path = folder + parts(0) + BinaryLinks.Extension
+	parts.Length is 3 and parts(0) is not "" and File(path).Exists then file.Head(File(path).ReadBytes) else List(ZipEntry)
+OpenAll(lines Texts) List(List(ZipEntry))
+	BinaryLinks.Written and User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).First.Length is 2
+	User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).Last.Length is 0
+	for lines
+		Open(value.Split("\t"))
+Stamp(heads List(List(ZipEntry))) Dictionary(Text, Number)
+	User.Stamp((BinaryFile.Outdated, BinaryFile.Outdated, List(ZipEntry))).Length is 1
+	User.Stamp(List(List(ZipEntry)) + BinaryFile.Packing).Length is 0
+	mutable stamps = Dictionary(Text, Number)
+	for head, name in heads, Names(head)
+		if name is not in stamps
+			stamps(name) = BinarySources.Stamp(name)
+	stamps
+Names(head List(ZipEntry)) Texts
+	User.Names(BinaryFile.Outdated) is ("./Any.strict") and User.Names(List(ZipEntry)).Length is 0
+	isHeaded = head.Length > 0 and head.First.Name is "sources"
+	isHeaded then file.Root(EntryDecoder.Of(head.First.content).names) else List(Text)
+Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
+	BinaryLinks.Written and User.Link(Homing, User.Open(Homing), NoStamps) is BinaryLinks.Needed
+	User.Link(List(Text) + "a", List(ZipEntry), NoStamps) is BinaryLinks.Unknown
+	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false or file.IsCurrent(entries, stamps) is false
+		return BinaryLinks.Unknown
+	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
+	selected = EntryDecoder.Of(entries(1).content).Select(parts(1), asked)
+	selected.Name is "" then BinaryLinks.Unknown else selected

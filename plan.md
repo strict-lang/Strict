@@ -41,7 +41,7 @@ Done today after the first reboot:
 - bc59e9b7: the pinned Windows installer brings gcc and lld, a fresh machine builds the lowering library.
 
 Open, in the coordinator's order:
-1. Older: Math/Size's iterator as one GPU loop (ideas.md, the coordinator chose to wait for the GPU), a fully cached `strict test <file> unit` of a file with many linked homes (Solver's `Language/Assignment.strict` 5.3 s before its first line, `Validators/ValidateCheck.strict` 1.1 s here; a shelved attempt is `obj/shelved-linkedhomes.patch`), the bugs.md lines (the nightly program without native tests, CheckFrames, a text constant containing `with value.Bits is 32` taken as a 32 bit member) and StrictComfy's `Defaults` member flagged by `DefaultCheck`.
+1. Older: Math/Size's iterator as one GPU loop (ideas.md, the coordinator chose to wait for the GPU), a fully cached `strict test <file> unit` of a file with many linked homes (done 2026-12-01: `LinkedHomes` opens every linked home once and stamps each source once, `Validators/ValidateCheck.strict` 1.03-1.26 -> 0.64-0.85 s locally; Solver's `Language/Assignment.strict` was 5.3 s, not re-measured here), the bugs.md lines (the nightly program without native tests, CheckFrames, a text constant containing `with value.Bits is 32` taken as a 32 bit member) and StrictComfy's `Defaults` member flagged by `DefaultCheck`.
 
 Not to touch for now (the owner edits them): the file-row code of `Compiler/WebRuntime.js`, StrictComfy and DeltaEngine's visual diffs.
 
