@@ -97,6 +97,7 @@ RedundantDetail(tokens Texts, open Number, close Number) Text
 	Sample.RedundantDetail(("(", "a", ".", "Last", ")", ".", "Sum"), 0, 4) is "( a . Last )" + ListHint
 	Sample.RedundantDetail(("(", "-", "a", ")", ".", "Exponential"), 0, 3) is ""
 	Sample.RedundantDetail(("(", "1", ")", ".", "Sorted"), 0, 2) is ""
+	Sample.RedundantDetail(("a", "+", "(", "1", ")", ".", "Sorted"), 2, 4) is ""
 	Sample.RedundantDetail(("(", "a", "*", "b", ")", "+", "c"), 0, 4) is ""
 	Sample.RedundantDetail(("a", "and", "(", "(", "b", ")", "to", "Text", ")"), 2, 8).EndsWith(OuterHint + "( b ) to Text")
 	after = close + 1 < tokens.Length then tokens(close + 1) else ""
