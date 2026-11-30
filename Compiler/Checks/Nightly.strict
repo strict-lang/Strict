@@ -83,8 +83,9 @@ HasSources(folder Text) Boolean slow
 			return true
 	false
 Check(strict Text, target Text) Texts slow
-	for ("check", "test")
-		result = Process.RunTool(strict, value + " " + target, CommandSeconds)
+	for ("check", "test", "native")
+		arguments = value is "native" then "test " + target + " native" else value + " " + target
+		result = Process.RunTool(strict, arguments, CommandSeconds)
 		if result.exitCode is not 0
 			Line(target, value, result)
 Programs(targets Texts) Texts slow
