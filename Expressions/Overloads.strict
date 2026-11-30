@@ -59,6 +59,8 @@ IsIndexing(owner Text, method Text, arguments Texts, ordinal Number) Boolean
 	ListFits.Sorts.IsIndexing("Sorter", "Sorted", List(Text) + "Number", 1)
 	ListFits.Sorts.IsIndexing("Sorter", "Sorted", List(Text) + "Numbers", 1) is false
 	Picking.IsIndexing("Picker", "Put", List(Text) + "Number", 0) is false
+	ListFits.Sorts.IsIndexing("Sorter", "Sorted", ("Number", "Number"), 1) is false
+	ListFits.Getting.IsIndexing("T", "Get", List(Text) + "Number", 1) is false
 	if ordinal < 0 or arguments.Length is not 1
 		return false
 	scope = types.ParameterScope(owner)
@@ -157,6 +159,7 @@ Unfit(call SyntaxNode, instance Text, method Text, inference TypeInference, scop
 	Scaling.Unfit(Rescaled, "Scaler", "Missing", ScalerInference, Scalers, Scalers) is ""
 	Scaling.Unfit(Renamed, "Scaler", "Scaled", ScalerInference, Scalers, Scalers) is ""
 	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", ScalerInference, Scalers, Scalers).StartsWith("IndexOrList")
+	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", ScalerInference, Scalers, Scalers).EndsWith(ListFits.Ambiguous)
 	arguments = Arguments(call, inference, scope, current)
 	isOverloaded = types.ParameterScope(instance).Count(method) > 1
 	isNamed = call.children.Length > 0 and call.children.Last.Kind is "Reassignment"
