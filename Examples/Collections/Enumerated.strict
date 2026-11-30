@@ -1,0 +1,11 @@
+mutable count Number
+mutable seen Number
+has deadline = Unlimited
+constant Unlimited = 1000000000000
+Next Number
+	Enumerated(0, 0).Next is 1
+	Enumerated(0, 0).deadline is Unlimited
+	count + seen + 1
+IsLate(now Number) Boolean
+	Enumerated(0, 0).IsLate(2000000000000)
+	now > deadline

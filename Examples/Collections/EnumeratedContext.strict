@@ -1,0 +1,5 @@
+has start Number
+has deadline = Enumerated.Unlimited
+Remaining Number
+	EnumeratedContext(1).Remaining is 999999999999
+	deadline - start

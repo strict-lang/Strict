@@ -62,8 +62,11 @@ Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(HeaderTokens("has", "numbers", "with", "Length", "is", "3"), 0, Unscoped).Count is 3
 	isConstant = header.tokens(0) is "constant"
 	typed = header.DeclaredType(1)
-	own = "=" is not in header.tokens then "" else methods.TypeOf(typed)
-	declared = Scope(List(Text) + header.MemberName, List(Text) + (own is "" then typed else own))
+	isDefaulted = "=" is in header.tokens
+	own = isDefaulted then methods.TypeOf(typed) else ""
+	known = inference.types.MembersOf(Generator.target.TypeName)
+	inferred = own is "" and isDefaulted then known.TypeOf(header.MemberName) else own
+	declared = Scope(List(Text) + header.MemberName, List(Text) + (inferred is "" then typed else inferred))
 	member = Instantiation(inference.types).Members(Generator.target.TypeName, declared)
 	type = Generator.target.FullName(Concrete(member.types.First))
 	MemberEntry(header.MemberName, type, InitialOf(header, position), isConstant).Limited(Text.Combine(header.tokens, " "))
