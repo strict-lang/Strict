@@ -17,18 +17,31 @@ constant Kept = "Compiler\\output\\Held.old.exe"
 constant Holding = "/c copy /y %SystemRoot%\\System32\\PING.EXE " + Kept + " >nul & start \"\" /b " + Kept + " -n 3 127.0.0.1 >nul"
 Remove(base Text)
 	Intermediates.Remove("Compiler/output/missing") is not Error
-	mutable files = Directory.Files(Path(base).PathOnly.text, Path(base).FileName.text + ".ios-*.o")
+	folder = Path(base).PathOnly.text
+	name = Path(base).FileName.text
+	mutable files = Directory.Files(folder, name + ".ios-*.o")
 	for Endings
 		files = files + (base + value)
-	for Toolchain.Parts
-		files = files + Part(base + "-" + value) + Part(base + ".linux-" + value) + Part(base + ".web-" + value)
+	listed = Directory.Files(folder, name + "-*") + Directory.Files(folder, name + ".linux-*")
+	for listed + Directory.Files(folder, name + ".web-*")
+		if IsPart(value)
+			files = files + value
 	for files
 		if Delet(value) is Error
 			logger.Log("Could not remove build intermediate: " + value + " (another program still held it after 5 s)")
 			return Error("IntermediateNotRemoved")
-Part(name Text) Texts
-	Intermediates.Part("a") is ("a", "a.mlir", "a.llvm.mlir")
-	(name, name + ".mlir", name + ".llvm.mlir")
+IsPart(file Text) Boolean
+	Intermediates.IsPart("o/A-3") and Intermediates.IsPart("o/A-3.mlir") and Intermediates.IsPart("o/A.linux-12.llvm.mlir")
+	Intermediates.IsPart("o/A-3.o") is false and Intermediates.IsPart("o/A-3.owned") is false
+	Intermediates.IsPart("o/A-x.mlir") is false and Intermediates.IsPart("o/A.mlir") is false
+	stem = file.Replace(".llvm.mlir", "").Replace(".mlir", "")
+	dash = stem.LastIndexOf("-")
+	if dash < 0 or dash is stem.Length - 1
+		return false
+	for stem.Substring(dash + 1, stem.Length - dash - 1)
+		if value is not in "0123456789"
+			return false
+	true
 Delet(path Text)
 	Intermediates.Delet("Compiler/output/missing") is not Error
 	started = Process.Elapsed
