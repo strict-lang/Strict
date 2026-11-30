@@ -46,13 +46,16 @@ FindType(name Text) Text
 Owner(line Text) Number
 	Sample.Owner("  func.func @strict_new() {") < RuntimeParts
 	Sample.Owner("  llvm.func @strict_new(%a: i64) {") is Sample.Owner("  func.func @strict_new() {")
-	Sample.Owner("  func.func @Xor_Run_0() {") is RuntimeParts + HashCode("Xor").number % (Toolchain.Parts - RuntimeParts)
+	Sample.Owner("  func.func @Xy_Go_0() {") is RuntimeParts + HashCode("Xy_Go").number % (Toolchain.Parts - RuntimeParts)
+	Sample.Owner("  func.func @Xor_Run_0Cached() {") is Sample.Owner("  func.func @Xor_Run_0_loop2() {")
 	Sample.Owner("  func.func @Xor_Run_0() {") is Sample.Owner("  llvm.mlir.global constant @lXor_Run_0_1(\"a\") : x")
 	Sample.Owner("  func.func private @strict_places_fill() -> i64 {") >= RuntimeParts
 	name = Name(line)
 	if name.StartsWith("strict_") and name is not in ProgramMade
 		return HashCode(name).number % RuntimeParts
-	RuntimeParts + HashCode(FindType(name)).number % (Toolchain.Parts - RuntimeParts)
+	words = name.Split("_")
+	unit = words.Length > 1 then FindType(name) + "_" + words(1) else FindType(name)
+	RuntimeParts + HashCode(unit).number % (Toolchain.Parts - RuntimeParts)
 Shared Texts
 	Sample.Shared.Length is 2
 	Sample.Shared.First is "  llvm.func @printf(!llvm.ptr, ...) -> i32"
