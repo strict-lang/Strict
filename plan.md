@@ -1,5 +1,5 @@
 # Handoff (2026-11-30, late morning)
-State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 29308a6b and that commit is at a fixpoint (two staged builds equal, never the root before that). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
+State: master is committed, nothing pushed, no `obj/Strict.hold`. `strict.exe` in the root is built from 33925b8e by the two-stage self-build (b054671a: the new executable builds a second stage and tests with it before the root changes, about 106 s). The GPU is back after the second reboot, but go light until the end of the week: everything runs with `STRICT_GPU=0`, no native GPU test suites, no GPU benchmarks, ask the coordinator before any short GPU step and check `nvidia-smi` before and after.
 
 Done today after the first reboot:
 - 22e27703: a project's own tree skips what git ignores (answers kept in `obj/Strict.folders`).
