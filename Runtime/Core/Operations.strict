@@ -6,6 +6,8 @@ constant Detailed = VmValue("Strict/ErrorWithValue", 0, "", (DimensionError, One
 constant Wrapped = VmValue.OfList(List(VmValue) + Letter)
 constant EmptyTextList = VmValue.OfList(List(VmValue) + VmValue.OfText(""))
 constant Undefined = VmValue.OfNumber(0 / 0)
+constant Lazy = ("$Constant", "$Computing")
+constant Unset = VmValue("Strict/Cat", 0, "", OneTwo.items + VmValue(Lazy.First, 0, "0", List(VmValue)))
 Result(kind Number, left VmValue, right VmValue) VmValue
 	Result(InstructionType.Add, VmValue.OfNumber(3), VmValue.OfNumber(4)).number is 7
 	Result(InstructionType.LessThan, VmValue.OfNumber(3), VmValue.OfNumber(4)).IsTrue
@@ -70,13 +72,16 @@ IsSame(left VmValue, right VmValue) Boolean
 IsAlike(left VmValue, right VmValue) Boolean
 	IsAlike(OneTwo, OneTwo) and IsAlike(OneTwo, VmValue.OfList(List(VmValue))) is false
 	IsAlike(VmValue("Strict/A/Cat", 0, "", List(VmValue)), VmValue("Strict/Cat", 0, "", List(VmValue)))
+	IsAlike(Unset, VmValue("Strict/Cat", 0, "", OneTwo.items + Letter))
+	IsAlike(VmValue(Unset, items = OneTwo.items + Letter), Unset)
+	IsAlike(Unset, VmValue("Strict/Cat", 0, "", Wrapped.items + OneTwo.items)) is false
 	if left is right
 		return true
 	isShaped = left.number is right.number and left.text is right.text and left.items.Length is right.items.Length
 	if isShaped is false or TypeEntry.ShortName(left.kind) is not TypeEntry.ShortName(right.kind)
 		return false
 	for left.items
-		if IsSame(value, right.items(index)) is false
+		if IsSame(value, right.items(index)) is false and value.kind is not in Lazy and right.items(index).kind is not in Lazy
 			return false
 	true
 Comparable(operand VmValue) VmValue
@@ -161,10 +166,11 @@ Add(left VmValue, right VmValue) VmValue
 Remove(elements VmValue, element VmValue) VmValue
 	Remove(OneTwo, VmValue.OfNumber(1)).items.First.number is 2
 	Remove(OneTwo, OneTwo).Length is 0
+	Remove(VmValue.OfList(List(VmValue) + Unset), VmValue(Unset, items = OneTwo.items + Letter)).Length is 0
 	unwanted = element.kind is "List" then element.items else List(VmValue) + element
 	mutable remaining = List(Mutable(VmValue))
 	for elements.items
-		if value is not in unwanted
+		if ValueSearch(unwanted).Index(value) < 0
 			remaining.Add(value)
 	VmValue.OfList(remaining)
 Concatenate(left VmValue, others List(VmValue)) VmValue

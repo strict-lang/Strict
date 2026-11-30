@@ -1,10 +1,21 @@
 has items List(VmValue)
 constant Pairs = (VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(3)), VmValue.Numbered)
+constant Filled = VmValue(Operations.Unset, items = Operations.OneTwo.items + Operations.Letter)
 Index(element VmValue) Number
 	ValueSearch((VmValue.OfText("a"), VmValue.OfText("b"))).Index(VmValue.OfText("b")) is 1
 	ValueSearch(List(VmValue) + VmValue.OfText("a")).Index(VmValue.OfText("c")) is -1
+	ValueSearch((VmValue.OfNumber(1), Operations.Unset)).Index(Filled) is 1
+	ValueSearch(List(VmValue) + Filled).Index(Operations.Unset) is 0
+	ValueSearch(List(VmValue) + Operations.Unset).Index(VmValue(Filled, items = Operations.OneTwo.items.Reverse)) is -1
 	for items
 		if Matches(value, element)
+			return index
+	element.items.Length > 0 then Alike(element) else Number.NotFound
+Alike(element VmValue) Number
+	ValueSearch(List(VmValue) + Operations.Unset).Alike(Filled) is 0
+	ValueSearch(List(VmValue) + Operations.OneTwo).Alike(Filled) is -1
+	for items
+		if value.kind is element.kind and Operations.IsAlike(value, element)
 			return index
 	Number.NotFound
 Key(key VmValue) Number
