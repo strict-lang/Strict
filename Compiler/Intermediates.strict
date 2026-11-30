@@ -129,6 +129,15 @@ Free(executable Text) Text
 	for as long as File(Old(executable, number)).Exists
 		number = number + 1
 	Old(executable, number)
+Target(executable Text, isSwapped Boolean, stage Text) Text
+	Intermediates.Target("a/strict.exe", true, "") is "a/strict.new.exe"
+	Intermediates.Target("a/strict.exe", true, "1") is "a/strict.stage1.exe"
+	Intermediates.Target("a/strict", false, "") is "a/strict"
+	Intermediates.Target("a/strict", false, "2") is "a/strict.stage2"
+	extension = executable.EndsWith(".exe") then ".exe" else ""
+	suffix = stage is "" then ".new" else ".stage" + stage
+	isMoved = isSwapped or stage is not ""
+	isMoved then executable.Substring(0, executable.Length - extension.Length) + suffix + extension else executable
 Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 1) is "a.old.exe"
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"

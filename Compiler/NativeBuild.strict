@@ -144,12 +144,14 @@ Link(base Text, tools Toolchain) Text slow
 	NativeBuild.Link("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
 	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
-	target = isSwapped then executable.Replace(".exe", ".new.exe") else executable
+	stage = Process.Variable("STRICT_STAGE")
+	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
-	problem = isSwapped and built.StartsWith("Built ") then Intermediates.Replace(executable, target) else ""
+	isReplaced = stage is "" and isSwapped and built.StartsWith("Built ")
+	problem = isReplaced then Intermediates.Replace(executable, target) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else "Could not replace ") + executable + ", " + problem + kept
-	problem is "" then built.Replace(target, executable) else failed
+	problem is "" then built.Replace(target, stage is "" then executable else target) else failed
 CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	NativeBuild.CrossBuild("Compiler/output/missing", "module {}", Toolchain.OnWindows, true) is not Error
 	NativeBuild(false).CrossBuild("Compiler/output/missing", "module {}", Toolchain.OnWindows, false) is not Error
