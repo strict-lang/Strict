@@ -15,7 +15,7 @@ from(types List(TypeEntry))
 	Graph.closures.Length is 2 and Graph.closures("B.Go") is Graph.hashes("B.Go")
 	hashes = HashTypes(types)
 	callees = Call(types)
-	callers = Callers(types)
+	callers = Callers(callees)
 	closures = MlirClosures.Close(callees, hashes)
 Key(type TypeEntry, method MethodEntry) Text
 	Graph.Key(Types.First, Running) is "A.Run"
@@ -48,11 +48,12 @@ Call(types List(TypeEntry)) Dictionary(Text, Text)
 	for type, method in types, type.methods
 		called = Join(Key(type, method), Targets(method), called)
 	called
-Callers(types List(TypeEntry)) Dictionary(Text, Text)
-	Graph.Callers(Types)("B.Go") is ",A.Run"
+Callers(called Dictionary(Text, Text)) Dictionary(Text, Text)
+	Graph.Callers(Graph.callees)("B.Go") is ",A.Run"
+	Graph.Callers(Dictionary(("A.Run", ",B.Go,B.Go")))("B.Go") is ",A.Run,A.Run"
 	mutable calling = Dictionary(Text, Text)
-	for type, method in types, type.methods
-		calling = Reverse(Key(type, method), Targets(method), calling)
+	for called.keysAndValues
+		calling = Reverse(value.Key, CollectEdges(value.Key, called), calling)
 	calling
 Targets(method MethodEntry) Texts
 	Graph.Targets(Running) is ("B.Go")

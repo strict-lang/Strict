@@ -19,11 +19,12 @@ Candidate(entry InstructionEntry, decoder PayloadDecoder) Text
 	isWrite = decoder.Text(2) is "Write" and decoder.Names.Length is 1
 	name = isWrite then "Write" + decoder.Names.First.Capitalize else decoder.Text(2)
 	declared = Helper(type.Name, name, count)
-	owned = Helper(Owner(entry, type), name, count)
-	paired = MlirPackedKinds(function, position).PairHelper(entry, Owner(entry, type), name)
+	owner = Owner(entry, type)
+	owned = Helper(owner, name, count)
+	paired = MlirPackedKinds(function, position).PairHelper(entry, owner, name)
 	fallback = TypeEntry.ShortName(type.Name).StartsWith("Dictionary") or owned is "" then declared else owned
 	helper = MlirReadText(function, position).Helper(paired is "" then fallback else paired)
-	helper.StartsWith("strict_list_") and IsTextListCall(entry, type) then "" else helper
+	helper.StartsWith("strict_list_") and IsTexted(type.Name, owner) then "" else helper
 Owner(entry InstructionEntry, type TypeEntry) Text
 	MlirHelpers(MlirCalls.Shapes, 2).Owner(MlirCalls.Area, MlirCalls.AreaShape) is "Shape"
 	instance = PayloadDecoder(entry).Instance
