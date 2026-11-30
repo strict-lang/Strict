@@ -7,6 +7,7 @@ constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict")))
 constant Checking = ArgumentTypes(Operating.inference)
 constant None = KnownTypes.NoMembers
+constant Joined = "ListToTextMustBeExplicit: \"a\" + names converts the list names implicitly, write names to Text"
 constant Issues = (Sizing.Issue(Parse(0), Named, Named), Sizing.Issue(Parse(1), Named, Named))
 constant Passes = (Sizing.Issue(Parse(2), Named, Named), Sizing.Issue(Parse(3), Named, Named), Sizing.Issue(Parse(4), Named, Named), Sizing.Issue(Parse(5), Named, Named), Sizing.Issue(Parse(6), Named, Named))
 Issue(node SyntaxNode, scope Scope, current Scope) Text
@@ -21,7 +22,9 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	joined = Join(node, scope, current)
 	joined is "" then Operator(node, scope, current) else joined
 Join(node SyntaxNode, scope Scope, current Scope) Text
-	Sizing.Join(Listed, Named, Named).StartsWith("ListToTextMustBeExplicit")
+	Sizing.Join(Listed, Named, Named) is Joined
+	Sizing.Join(SyntaxParser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
+	Sizing.Join(Parse(6), Named, Named) is ""
 	if node.Kind is not "Binary" or node.text is not "+"
 		return ""
 	isText = inference.TypeOf(node.children(0), scope, current) is "Text"
