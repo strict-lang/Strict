@@ -71,6 +71,8 @@ Promote(executable Text) slow
 	Directory.Create("Compiler/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
+	Promoting.Pending("Strict.strict") is not Error
+	Promoting.Promote(Process.Current.executable) is not Error
 	File("Compiler/output/Promoting/obj/Strict.codegen.pending").Exists is false
 	BinarySources.Recall("Compiler/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
 	for ("/obj/Strict.codegen", "/obj/Strict.sources", "/obj/Strict.inputs")

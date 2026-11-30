@@ -36,7 +36,7 @@ IsWaitedIdle Boolean slow
 	false
 IsIdle Boolean slow
 	Load < BusyPercent and GpuLoad < BusyPercent
-Load Number slow
+Load Number native
 	Nightly(Logger).Load >= 0
 	if Process.OperatingSystem is "Windows"
 		return Percent(Process.RunTool("powershell", "-NoProfile -Command \"" + Average + "\"").Output)
@@ -78,7 +78,10 @@ Packages(root Text) Texts slow
 			root + "/" + name
 HasSources(folder Text) Boolean slow
 	Nightly(Logger).HasSources("./Examples") and Nightly(Logger).HasSources("./Compiler/obj") is false
-	Directory.Files(folder, "*.strict").Length > 0 or TypeFolders.None.Folders(folder).Length > 0
+	for (List(Text) + folder) + TypeFolders.None.Folders(folder)
+		if Directory.Files(value, "*.strict").Length > 0
+			return true
+	false
 Check(strict Text, target Text) Texts slow
 	for ("check", "test")
 		result = Process.RunTool(strict, value + " " + target, CommandSeconds)

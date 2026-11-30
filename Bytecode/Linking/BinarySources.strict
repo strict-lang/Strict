@@ -5,6 +5,7 @@ constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", ".
 constant TimeWrap = 8589934592
 constant LengthWrap = 1048576
 constant SourcesFixture = "Compiler/output/Compiled/obj/Strict.sources"
+constant Compiled = "Compiler/output/Compiled/strict.exe"
 constant CompilerStamp = Identify(Process.Current.executable)
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
@@ -65,16 +66,16 @@ Header Numbers
 Identify(executable Text) Number
 	BinarySources.Identify("Compiler/output/Missing/strict.exe") is 0
 	Directory.Create("Compiler/output/Compiled/obj") is not Error
-	File("Compiler/output/Compiled/strict.exe").Write("built") is not Error
-	File(SourcesFixture).Write("42\n" + File("Compiler/output/Compiled/strict.exe").Modified) is not Error
-	BinarySources.Identify("Compiler/output/Compiled/strict.exe") is 42
+	File(Compiled).Write("built") is not Error
+	File(SourcesFixture).Write("42\n" + File(Compiled).Modified) is not Error
+	BinarySources.Identify(Compiled) is 42
 	File(SourcesFixture).Write("42\n1") is not Error
-	BinarySources.Identify("Compiler/output/Compiled/strict.exe") is not 42
+	BinarySources.Identify(Compiled) is not 42
 	folder = Path(executable).PathOnly.text
 	recorded = Recall((folder is "" then "." else folder) + "/obj/Strict.sources", executable)
 	recorded is "" then BinarySources(List(Text) + executable).Stamped.stamps.First else recorded to Number
 Track(path Text) Number
-	BinarySources.Track(Process.Current.executable) is BinarySources.Identify(Process.Current.executable)
+	BinarySources.Track(Compiled) is BinarySources.Identify(Compiled)
 	BinarySources.Track("./Any.strict") is File("./Any.strict").Modified
 	Path(path).FileName.RemoveExtension.text is "strict" then Identify(path) else File(path).Modified
 Recall(stampFile Text, executable Text) Text
