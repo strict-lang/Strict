@@ -3,6 +3,7 @@ constant Rule = "ParameterHidesMemberUseDifferentName: "
 constant Shadowed = MemberOrder(("has number", "Twice(number Number) Number", "\tnumber * 2"))
 constant Looped = MemberOrder(("has number", "Twice(index Number) Number", "\tfor 2", "\t\tindex", "\tindex"))
 constant Valued = MemberOrder(("Twice(value Number) Number", "\tvalue * 2"))
+constant Constructed = MemberOrder(("has number", "from(number Number)", "\tnumber * 2"))
 Misplaced Numbers
 	MemberOrder(("Run", "\t1", "has a")).Misplaced is (2)
 	MemberOrder(("has a", "Run", "\t1")).Misplaced.Length is 0
@@ -29,9 +30,12 @@ Hide(path Text, at Number, members Texts) Texts
 	Valued.Hide("A", 0, List(Text)) is List(Text) + ("A:line 1: " + Rule + "value")
 	MemberOrder(("Twice(outer Number) Number", "\touter")).Hide("A", 0, List(Text)).Length is 0
 	MemberOrder(("has number", "Twice(number Number) Number")).Hide("A", 1, "number").Length is 0
+	Constructed.Hide("A", 1, "number").Length is 0 and Constructed.Issues("A").Length is 0
+	MemberOrder(("from(value Number)", "\tvalue * 2")).Hide("A", 0, List(Text)).Length is 1
 	hasBody = at + 1 < lines.Length and lines(at + 1).StartsWith("\t")
+	isMethod = lines(at).StartsWith("from(") is false
 	for hasBody then HeaderTokens(Tokenizer(lines(at)).Tokens).ParameterNames else List(Text)
-		if value is in members or value is "value" or value is in ("index", "outer") and IsLooping(at)
+		if isMethod and value is in members or value is "value" or value is in ("index", "outer") and IsLooping(at)
 			ResolveCheck.Locate(path, at + 1, Rule + value)
 IsLooping(at Number) Boolean
 	Looped.IsLooping(1) and Shadowed.IsLooping(1) is false
