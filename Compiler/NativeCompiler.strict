@@ -122,8 +122,9 @@ IsGame(path Text) Boolean
 	Release("Compiler/output/Game/obj/Demo").Creat("Compiler/output/Game/Content") is not Error
 	NativeCompiler.IsGame("Compiler/output/Game/Game.strict")
 	NativeCompiler.IsGame("Compiler/output/Game/Demo.strict") is false
+	ContentBuilder.HasPacked and NativeCompiler.IsGame(ContentBuilder.Packed + "/Packed.strict")
 	folder = Path(path).PathOnly.text
-	content = Directory.Exists(folder + "/Content") or File(folder + "/ContentBuild.strict").Exists
+	content = Directory.Exists(folder + "/Content") or ContentBuilder(folder).Source is not ""
 	Path(path).FileName.text is Path(folder).FileName.text + ".strict" and content
 IsLearning(sources Texts) Boolean
 	NativeCompiler.IsLearning(Learning)
@@ -165,4 +166,4 @@ Arguments(command Text, rest Texts) Text
 	mutable text = command
 	for rest
 		text = text + " \"" + value + "\""
-	text
+	text
