@@ -28712,11 +28712,28 @@
     %lineMask = arith.constant -128 : i64
     %view = llvm.alloca %three x i64 : (i64) -> !llvm.ptr
     %buffer = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %activeSlots = llvm.alloca %three x i64 : (i64) -> !llvm.ptr
+    %activeFrame = llvm.alloca %three x i64 : (i64) -> !llvm.ptr
     llvm.store %none, %buffer : i64, !llvm.ptr
     %uploaded = func.call @strict_gpu_rows(%rows, %view, %buffer) : (f64, !llvm.ptr, !llvm.ptr) -> i1
     cf.cond_br %uploaded, ^factors, ^unable
   ^factors:
     %device = llvm.load %view : !llvm.ptr -> i64
+    llvm.store %device, %activeSlots : i64, !llvm.ptr
+    %activeSlot1 = llvm.getelementptr %activeSlots[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %none, %activeSlot1 : i64, !llvm.ptr
+    %activeSlot2 = llvm.getelementptr %activeSlots[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %none, %activeSlot2 : i64, !llvm.ptr
+    %activeFrameSlot = llvm.mlir.addressof @strict_gpu_active : !llvm.ptr
+    %previousActiveFrame = llvm.load %activeFrameSlot : !llvm.ptr -> i64
+    llvm.store %previousActiveFrame, %activeFrame : i64, !llvm.ptr
+    %activeSlotsField = llvm.getelementptr %activeFrame[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %activeCountField = llvm.getelementptr %activeFrame[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %activeSlotsBits = llvm.ptrtoint %activeSlots : !llvm.ptr to i64
+    llvm.store %activeSlotsBits, %activeSlotsField : i64, !llvm.ptr
+    llvm.store %three, %activeCountField : i64, !llvm.ptr
+    %activeFrameBits = llvm.ptrtoint %activeFrame : !llvm.ptr to i64
+    llvm.store %activeFrameBits, %activeFrameSlot : i64, !llvm.ptr
     %withTable = arith.addi %height, %eight : i64
     %paddedHeader = arith.addi %withTable, %lineSpare : i64
     %header = arith.andi %paddedHeader, %lineMask : i64
@@ -28724,7 +28741,9 @@
     %downCount = arith.muli %rank, %width : i64
     %upCount = arith.muli %height, %rank : i64
     %downResident = func.call @strict_gpu_tuned_resident(%factors, %none) : (!llvm.ptr, i64) -> i64
+    llvm.store %downResident, %activeSlot1 : i64, !llvm.ptr
     %upResident = func.call @strict_gpu_tuned_resident(%factors, %two) : (!llvm.ptr, i64) -> i64
+    llvm.store %upResident, %activeSlot2 : i64, !llvm.ptr
     %upBitsSlot = llvm.getelementptr %factors[3] : (!llvm.ptr) -> !llvm.ptr, i64
     %upBits = llvm.load %upBitsSlot : !llvm.ptr -> i64
     %downOnDevice = arith.cmpi ne, %downResident, %none : i64
@@ -28797,12 +28816,14 @@
     func.call @strict_gpu_tuned_fallback() : () -> ()
     cf.br ^forget
   ^forget:
+    llvm.store %previousActiveFrame, %activeFrameSlot : i64, !llvm.ptr
     %temporary = llvm.load %buffer : !llvm.ptr -> i64
     func.call @strict_gpu_release(%temporary) : (i64) -> ()
     %listBits = arith.bitcast %rows : f64 to i64
     func.call @strict_rc_forget_device(%listBits) : (i64) -> ()
     return %false : i1
   ^merged:
+    llvm.store %previousActiveFrame, %activeFrameSlot : i64, !llvm.ptr
     %factorsUsed = llvm.load %factorBuffer : !llvm.ptr -> i64
     func.call @strict_gpu_release(%factorsUsed) : (i64) -> ()
     %used = llvm.load %buffer : !llvm.ptr -> i64
