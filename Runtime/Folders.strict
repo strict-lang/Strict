@@ -34,6 +34,9 @@ Gather(folder Text, isRecursive Boolean, listed Text) Texts slow
 	File("Compiler/output/Listed/obj/Tests.part0.txt").Write("Math/Size.strict") is not Error
 	Folders.Gather("Math", false, "Compiler/output/Listed/obj/Tests.part0.txt") is ("Math/Size.strict")
 	Folders.Gather("Math", false, "").Length > 10
+	Folders.Gather("Math/Size.strict", false, "") is ("Math/Size.strict")
+	if listed is "" and folder.EndsWith(".strict")
+		return List(Text) + folder
 	listed is "" then SourceFiles.Plain.Folder(folder, isRecursive) else File(listed).ReadLines
 Pending(files Texts, isMutating Boolean) Texts slow
 	Folders.Pending(List(Text) + "Missing.strict", false) is ("Missing.strict")

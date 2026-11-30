@@ -57,7 +57,7 @@ HasEnded(id Text) Boolean
 	Process.OperatingSystem is not "Windows" or Missing.HasEnded("999999")
 	isClosed = Process.RunTool("taskkill", "/PID " + id).exitCode is in Stopped
 	isClosed or Process.RunTool("taskkill", "/F /PID " + id).exitCode is in Stopped or IsGone(id)
-IsGone(id Text) Boolean slow
+IsGone(id Text) Boolean native
 	Missing.IsGone("999999") and Missing.IsGone(Process.Id to Text) is false
 	for Range(0, 5)
 		if Process.RunTool("tasklist", "/FI \"PID eq " + id + "\" /NH").Output.IndexOf(" " + id + " ") < 0
