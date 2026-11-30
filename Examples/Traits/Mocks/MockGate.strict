@@ -1,0 +1,7 @@
+has Gate
+Start(name Text) Text
+	MockGate.Start("a") is "mock start a"
+	"mock start " + name
+Confirm(payload Text) Text
+	MockGate.Confirm("x") is "mock x"
+	"mock " + payload

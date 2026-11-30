@@ -41,11 +41,17 @@ Candidates(trait TypeEntry) List(TypeEntry)
 IsBuilt(name Text) Boolean
 	MlirTraits(List(TypeEntry) + Builder).IsBuilt("Strict/A/RealCheck")
 	MlirTraits(List(TypeEntry) + Builder).IsBuilt("Strict/A/MockCheck") is false
+	MlirTraits((Builder, TypeEntry(Real, Name = "RealCheck"))).IsBuilt("RealCheck")
+	qualified = "/" + TypeEntry.ShortName(name)
 	for owner, method, entry in types, owner.methods, method.instructions
 		isMade = entry.kind is InstructionType.Invoke and entry.texts.Length > 1
-		if isMade then entry.texts(1) is "from" and entry.texts(0) is name else false
+		if isMade then entry.texts(1) is "from" and IsNamed(entry.texts(0), name, qualified) else false
 			return true
 	false
+IsNamed(made Text, name Text, qualified Text) Boolean
+	MlirTraits(List(TypeEntry) + Real).IsNamed("Strict/A/MockCheck", "Strict/A/RealCheck", "/RealCheck") is false
+	MlirTraits(List(TypeEntry) + Real).IsNamed(Real.Name, Real.Name, "/RealCheck")
+	made is name or made.EndsWith(qualified) and Natives(types).TypeOf(made).Name is name
 IsImplementing(candidate TypeEntry, trait TypeEntry) Boolean
 	MlirTraits(List(TypeEntry)).IsImplementing(Mock, Checker)
 	MlirTraits(List(TypeEntry)).IsImplementing(Checker, Checker) is false
