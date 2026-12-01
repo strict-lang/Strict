@@ -19630,9 +19630,26 @@
     return
   }
   // exit waits for the warming thread: a process ending while it loads the driver crashed in the driver (0xC0000005),
-  // so that thread must not exit: with a missing or wrong PTX it gives up (strict_gpu_warm_abandoned), the first GPU
-  // loop reads it again and stops with the error
+  // so a missing or wrong PTX found while warming ends the program through strict_gpu_stop, which leaves the warming
+  // state first (strict_gpu_warm_abandoned is no longer set)
   llvm.mlir.global internal @strict_gpu_warm_abandoned(0 : i64) : i64
+  // a missing or wrong PTX ends the program with its error: the warming thread itself reading it leaves the warming
+  // state first (exit waits in strict_gpu_settled while it is set, the thread exiting would wait for itself forever with
+  // the error unprinted in the output buffer: Ben's worker hung silently), the output is flushed before exit
+  func.func private @strict_gpu_stop() {
+    %warming = arith.constant 3 : i64
+    %stopped = arith.constant 2 : i64
+    %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
+    %state = llvm.load %stateSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isWarming = arith.cmpi eq, %state, %warming : i64
+    %left = arith.select %isWarming, %stopped, %state : i64
+    llvm.store %left, %stateSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    %all = llvm.mlir.zero : !llvm.ptr
+    %flushed = llvm.call @fflush(%all) : (!llvm.ptr) -> i32
+    %exitCode = arith.constant 1 : i32
+    llvm.call @exit(%exitCode) : (i32) -> ()
+    return
+  }
   llvm.func @strict_gpu_settled() {
     %warming = llvm.mlir.constant(3 : i64) : i64
     %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
@@ -20253,8 +20270,7 @@
     %missingText = llvm.getelementptr %missingLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %executable = func.call @strict_gpu_executable() : () -> !llvm.ptr
     %printed = llvm.call @printf(%missingText, %name, %ending, %executable) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    %exitCode = arith.constant 1 : i32
-    llvm.call @exit(%exitCode) : (i32) -> ()
+    func.call @strict_gpu_stop() : () -> ()
     cf.br ^plain
   ^parts:
     %libraryNames = llvm.getelementptr %libraryNeeds[7] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -20509,14 +20525,11 @@
     %isWarming = arith.cmpi eq, %state, %warming : i64
     cf.cond_br %isWarming, ^abandoned, ^stopped(%format : !llvm.ptr)
   ^abandoned:
-    %abandonedSlot = llvm.mlir.addressof @strict_gpu_warm_abandoned : !llvm.ptr
-    llvm.store %one, %abandonedSlot : i64, !llvm.ptr
-    return
+    cf.br ^stopped(%format : !llvm.ptr)
   ^stopped(%stoppedFormat: !llvm.ptr):
     %executable = func.call @strict_gpu_executable() : () -> !llvm.ptr
     %printed = llvm.call @printf(%stoppedFormat, %stem, %ending, %executable) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    %exitCode = arith.constant 1 : i32
-    llvm.call @exit(%exitCode) : (i32) -> ()
+    func.call @strict_gpu_stop() : () -> ()
     cf.br ^done
   ^done:
     return
