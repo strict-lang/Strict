@@ -200,6 +200,10 @@ Measured on a one-line edit of a Sum copy (served, warm): 0.58-0.67 s inside the
   - gcc and lld are in the pinned `WindowsTools` installer, a fresh machine builds the library (an older one: the pacman line in the README).
   - Not done: old `Tools/StrictLower.*.dll` of earlier source versions are not removed, Linux and macOS (step 5).
 
+### 10. Keep type inference in obj between builds (measured 2026-12-01, skipped)
+
+A chunk job that a dependency edit makes stale infers its package again before compiling. NeuralNetworks after an edit of `Sylvester.strict`: the 16 chunks linking it rerun in parallel (2.8-3.4 s), one such job takes 0.99 s of which inference and source discovery are about 0.5 s. A stored inference would save about 0.5 s of a 10-12 s rebuild (about 4 %, less its load time) and needs a disk format for TypeInference with stamps; skipped at the 3 % line. Kept chunks no longer start a job at all (b84c4c81).
+
 ### Deferred
 
 - **A slower, smaller debug executable from a reduced emitter.** Tempting because emission dominates a cold numeric build, but the variants are not optional (table under option 5) and the cost is regenerating text per variant, so option 5 gets the same build speed with the fast executable and one code path. Only the toolchain side of the idea survives, and that is option 7.
