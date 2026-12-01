@@ -4,16 +4,21 @@ constant Inner = TypeEntry("Strict/Inner", List(MemberEntry), List(MethodEntry))
 constant Spare = TypeEntry("Strict/Spare", List(MemberEntry), List(MethodEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("inner", "Strict/Inner", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = MlirFunction((Holder, Inner, Spare), Holder, MethodEntry.CountingLoop)
+constant Coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
+constant CoupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", "is", "Strict/Boolean"), List(Number), -1)
+constant Coupling = MlirFunction(Holding, types = List(TypeEntry) + Coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + CoupleCall))
 constant Probe = UsedTypes(Holding.types, List(MlirFunction))
 constant Making = MlirFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
 Used List(TypeEntry)
 	UsedTypes(Holding.types, List(MlirFunction) + Holding).Used is (Holder, Inner)
 	UsedTypes(Holding.types, List(MlirFunction) + Making).Used is Holding.types
 	UsedTypes(Holding.types, List(MlirFunction)).Used.Length is 0
+	UsedTypes(List(TypeEntry) + Coupled, List(MlirFunction) + Making).Used.Length is 0
+	UsedTypes(List(TypeEntry) + Coupled, List(MlirFunction) + Coupling).Used is (Coupled)
 	named = Close(Gather(Mentioned))
-	for types
-		if TypeEntry.ShortName(value.Name) is in named
-			value
+	for Shorts
+		if value is in named
+			types(index)
 Mentioned Texts
 	UsedTypes(Holding.types, List(MlirFunction) + Making).Mentioned.Last is "Strict/Spare"
 	mutable texts = Signed
@@ -57,8 +62,9 @@ Close(named Dictionary(Text, Number)) Dictionary(Text, Number)
 	closed
 Shorts Texts
 	Probe.Shorts is ("Holder", "Inner", "Spare")
+	UsedTypes(List(TypeEntry) + Coupled, List(MlirFunction)).Shorts is ("Couple")
 	for types
-		TypeEntry.ShortName(value.Name)
+		Tokens(TypeEntry.ShortName(value.Name)).First
 MemberTokens List(Texts)
 	Probe.MemberTokens.First is ("Strict", "Inner")
 	for types
