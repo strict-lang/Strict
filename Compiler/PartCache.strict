@@ -3,6 +3,7 @@ constant Copied = "Compiler/output/PartCopy"
 constant Recall = "Compiler/output/PartRecall"
 constant Kept = "Compiler/output/PartKeep"
 constant Fresh = "Compiler/output/PartFresh/fresh-0"
+constant Limit = 400
 constant Program = "  func.func @Sum_Run() {\n"
 Open(stamp Text) slow
 	Directory.Create("Compiler/output/PartOpen") is not Error
@@ -72,10 +73,11 @@ Keep(part Text, stamp Text, key Text, index Number, owned Text) slow
 	if IsCopied(part + ".o", located + ".o") is false
 		return
 	PtxCache(located).Save(".key", key)
-HasPublished(base Text, since = 0) Boolean slow
+HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	Directory.Create("Compiler/output/PartPublish") is not Error
-	PartCache("Compiler/output/PartPublish").HasPublished("Compiler/output/PartPublish/none")
-	stamp = CodegenStamp(root).Current(Process.Current.executable)
+	PartCache("Compiler/output/PartPublish").HasPublished("Compiler/output/PartPublish/none", Toolchain.OnWindows)
+	stamp = Stamp(tools)
+	Trim(Limit)
 	Open(stamp)
 	for Toolchain.Parts
 		part = base + "-" + value
@@ -128,3 +130,22 @@ IsFresh(part Text, since Number) Boolean slow
 	PartCache(".").IsFresh(Fresh, File(Fresh + ".o").Modified + 1) is false
 	PartCache(".").IsFresh("Compiler/output/PartFresh/missing-0", 0) is false
 	File(part + ".o").Exists and File(part + ".o").Modified >= since
+Stamp(tools Toolchain) Text
+	PartCache(".").Stamp(Toolchain.OnWindows).IndexOf("mlir-translate") > 0
+	PartCache(".").Stamp(Toolchain.OnWindows).StartsWith("\n// ")
+	mutable stamp = ""
+	for ("clang", "mlir-opt", "mlir-translate")
+		path = Process.Find(tools.Locate(value)).executable
+		stamp = stamp + "\n// " + path + " " + File(path).Modified
+	stamp + (tools.platform is Platform.MacOS then "\n// " + File(Process.Current.executable).Modified else "")
+Trim(limit Number) slow
+	Directory.Create("Compiler/output/PartTrim/Tools/PartCache") is not Error
+	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Write("a".Bytes) is not Error
+	File("Compiler/output/PartTrim/Tools/PartCache/b.o").Write("b".Bytes) is not Error
+	PartCache("Compiler/output/PartTrim").Trim(2) is not Error
+	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Exists
+	PartCache("Compiler/output/PartTrim").Trim(1) is not Error
+	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Exists is false
+	folder = root + "/Tools/PartCache"
+	if Directory.Exists(folder) and Directory.Files(folder, "*.o").Length > limit
+		Directory.Delete(folder)

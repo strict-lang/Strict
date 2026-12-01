@@ -126,8 +126,7 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	true
 Lower(base Text, tools Toolchain) Text slow
 	Sample.Lower("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
-	flags = MlirSplit.Single + tools.Bitcode("")
-	changed = Change(base, flags, tools.root, CodegenStamp(tools.root).Current(Process.Current.executable))
+	changed = Change(base, MlirSplit.Single + tools.Bitcode(""), tools.root, PartCache(tools.root).Stamp(tools))
 	File(base + ".ll").Delete
 	shim = Lowering(tools)
 	shim.IsUsed(shim.Size(base, changed)) then shim.Lower(base, changed) else Translate(base, changed, tools)

@@ -157,7 +157,7 @@ PartsCompiled(base Text) Boolean
 			Logger.Log("clang failed (exit " + value.exitCode + "): " + value.Output + value.error)
 			return false
 	built = File(Executable(base))
-	PartCache(root).HasPublished(base, built.Exists then built.Modified else 0)
+	PartCache(root).HasPublished(base, value, built.Exists then built.Modified else 0)
 PartObjects(base Text) Text
 	OnWindows.PartObjects("Compiler/output/missing") is ""
 	mutable parts = ""
