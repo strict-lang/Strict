@@ -12,17 +12,17 @@ constant LargestWhole = 1000000
 constant Mixed = TypeCodegen("Strict/Mixed", ("has empty Text = \"\"", "has count = 3", "Run(name = \"Hi\", other = \"\", again = \"Hi\", count = 3) Text", "\tname"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Mixing = MlirDefaults(MlirFunction(List(TypeEntry) + Mixed, Mixed, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
 constant LabelGlobal = "  llvm.mlir.global internal constant @dLabeled_label(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Names\\00\") : !llvm.array<22 x i8>"
-constant HiGlobal = "  llvm.mlir.global internal constant @dp0(\"\\02\\00\\00\\00\\00\\00\\00\\00\\02\\00\\00\\00\\00\\00\\00\\00Hi\\00\") : !llvm.array<19 x i8>"
+constant HiGlobal = "  llvm.mlir.global internal constant @dp" + MlirClosures.Wide("Hi") + "(\"\\02\\00\\00\\00\\00\\00\\00\\00\\02\\00\\00\\00\\00\\00\\00\\00Hi\\00\") : !llvm.array<19 x i8>"
 Name(owner TypeEntry, member MemberEntry) Text
 	Labeling.Name(Labeled, Label) is "@dLabeled_label"
 	Text.Combine(MlirInstances(Labeling.function, 0).Default(Labeled, Label, "%s", "d")).IndexOf(" @dLabeled_label ") > 0
 	"@d" + function.Escape(owner.JustName) + "_" + member.Name
 ParameterName(text Text) Text
-	Greets.ParameterName("Hi") is "@dp0"
+	Greets.ParameterName("Hi") is "@dp" + MlirClosures.Wide("Hi")
 	Greets.ParameterName("") is ""
-	text is "" then "" else "@dp" + ParameterTexts.Index(text)
+	text is "" then "" else "@dp" + MlirClosures.Wide(text)
 NameParameter(initial Runtime/Core/VmValue) Text
-	Greets.NameParameter(VmValue.OfText("Hi")) is "@dp0"
+	Greets.NameParameter(VmValue.OfText("Hi")) is "@dp" + MlirClosures.Wide("Hi")
 	Greets.NameParameter(VmValue.OfNumber(1)) is ""
 	Joins.NameParameter(Pair) is "@dl0"
 	if initial.kind is "Text"

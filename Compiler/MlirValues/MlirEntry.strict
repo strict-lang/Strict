@@ -9,6 +9,7 @@ constant Mixed = MlirEntry(MlirFunction(Framed.entry, method = MethodEntry("Run"
 constant Both = MlirEntry(Counted.entry, List(MlirFunction) + Counted.entry)
 constant Framed = MlirEntry(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
 constant Folders = TypeCodegen("Strict/Folders", ("Run(folder = \"Content\") Number", "\t0"), ValueCodegen.NoTypes, List(Text)).Entry
+constant FolderGlobal = " @dp" + MlirClosures.Wide("Content") + " "
 constant Foldered = MlirEntry(MlirFunction(List(TypeEntry) + Folders, Folders, Folders.methods.First))
 constant Start = MethodEntry(DefaultInstance.Starter, List(MemberEntry), "Strict/Shape", List(InstructionEntry) + InstructionEntry.Return(0))
 constant Starting = MlirEntry(MlirFunction(List(TypeEntry), TypeEntry(MlirFunction.Shape, methods = List(MethodEntry) + Start), MethodEntry.CountingLoop))
@@ -92,7 +93,7 @@ Arguments Texts
 	lines
 Default(parameter MemberEntry, index Number) Texts
 	Framed.Default(Frames, 0).First is "    %arg0slot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
-	Text.Combine(Foldered.Default(Folders.methods.First.parameters.First, 0)).IndexOf(" @dp0 ") > 0
+	Text.Combine(Foldered.Default(Folders.methods.First.parameters.First, 0)).IndexOf(FolderGlobal) > 0
 	slot = "%arg" + index + "slot"
 	initial = Natives(entry.types).Initial(parameter)
 	named = initial.kind is "Text" then MlirDefaults(entry).ParameterName(initial.text) else ""
