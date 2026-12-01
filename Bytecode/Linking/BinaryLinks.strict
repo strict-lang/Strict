@@ -128,7 +128,7 @@ Resolve(stored List(TypeEntry), entry ZipEntry) List(TypeEntry)
 	homes = LinkedHomes(file)
 	lines = ByteEncoder(entry.content).Spell(0, entry.content.Length).Lines
 	heads = homes.OpenAll(lines)
-	stamps = homes.Stamp(heads)
+	stamps = homes.Stamp(heads, lines)
 	mutable types = stored
 	for lines
 		parts = value.Split("\t")

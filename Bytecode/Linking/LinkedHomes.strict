@@ -16,22 +16,30 @@ OpenAll(lines Texts) List(List(ZipEntry))
 	User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).Last.Length is 0
 	for lines
 		Open(value.Split("\t"))
-Stamp(heads List(List(ZipEntry))) Dictionary(Text, Number)
-	User.Stamp((BinaryFile.Outdated, BinaryFile.Outdated, List(ZipEntry))).Length is 1
-	User.Stamp(List(List(ZipEntry)) + BinaryFile.Packing).Length is 0
+Stamp(heads List(List(ZipEntry)), lines Texts) Dictionary(Text, Number)
+	User.Stamp((BinaryFile.Outdated, BinaryFile.Outdated), (BinaryLinks.Linking, BinaryLinks.Linking)).Length is 1
+	User.Stamp(List(List(ZipEntry)) + BinaryFile.Packing, List(Text) + BinaryLinks.Linking).Length is 0
+	StampNames(NamesOf(heads, lines))
+NamesOf(heads List(List(ZipEntry)), lines Texts) List(Texts)
+	User.NamesOf((BinaryFile.Outdated, BinaryFile.Outdated), (BinaryLinks.Linking, BinaryLinks.Linking)).First.Length is 1
+	for lines
+		Names(heads(index), value.Split("	"))
+StampNames(lists List(Texts)) Dictionary(Text, Number)
+	User.StampNames((List(Text) + "./Any.strict", List(Text) + "./Any.strict")).Length is 1
 	mutable stamps = Dictionary(Text, Number)
-	for head, name in heads, Names(head)
+	for names, name in lists, names
 		if name is not in stamps
 			stamps(name) = BinarySources.Stamp(name)
 	stamps
-Names(head List(ZipEntry)) Texts
-	User.Names(BinaryFile.Outdated) is ("./Any.strict") and User.Names(List(ZipEntry)).Length is 0
+Names(head List(ZipEntry), parts Texts) Texts
+	User.Names(BinaryFile.Outdated, Homing).Length is 1 and User.Names(List(ZipEntry), Homing).Length is 0
 	isHeaded = head.Length > 0 and head.First.Name is "sources"
-	isHeaded then file.Root(EntryDecoder.Of(head.First.content).names) else List(Text)
+	isHeaded then HomeFile(parts).Root(EntryDecoder.Of(head.First.content).names) else List(Text)
 Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks.Written and User.Link(Homing, User.Open(Homing), NoStamps) is BinaryLinks.Needed
 	User.Link(List(Text) + "a", List(ZipEntry), NoStamps) is BinaryLinks.Unknown
-	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false or file.IsCurrent(entries, stamps) is false
+	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(".bytecode")
+	if isCoded is false or HomeFile(parts).IsCurrent(entries, stamps) is false
 		return BinaryLinks.Unknown
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
 	selected = EntryDecoder.Of(entries(1).content).Select(parts(1), asked)
@@ -49,10 +57,20 @@ Summary(parts Texts) Texts
 	path = Location(parts)
 	if path is "" or File(path).Exists is false
 		return List(Text) + "0"
-	Memo.Has(path, Kind) then Memo.Texts(path, Kind) else Memo.Keep(path, Kind, Summarize(file.Head(File(path).ReadBytes)))
-Summarize(entries List(ZipEntry)) Texts
-	BinaryLinks.Written and User.Summarize(User.Open(Homing)).First is "1"
-	"Run" is in User.Summarize(User.Open(Homing)) and User.Summarize(List(ZipEntry)) is ("0")
+	home = HomeFile(parts)
+	Memo.Has(path, Kind) then Memo.Texts(path, Kind) else Memo.Keep(path, Kind, Summarize(Open(parts), home))
+HomeFile(parts Texts) BinaryFile
+	User.HomeFile(("C:/s/obj/Length", "Strict/Length", "")).source is "C:/s/Length.strict"
+	User.HomeFile(Homing).source.EndsWith("Bytecode/Homed.strict")
+	path = Location(parts)
+	at = path.LastIndexOf("/obj/")
+	name = at < 0 then path else path.Substring(at + 5, path.Length - at - 5).Replace(BinaryLinks.Extension, ".strict")
+	BinaryFile(at < 0 then path else path.Substring(0, at) + "/" + name)
+Summarize(entries List(ZipEntry), home BinaryFile) Texts
+	User.Summarize(BinaryFile.Outdated, BinaryFile("C:/s/Any.strict"))(2) is "C:/s/Any.strict"
+	BinaryLinks.Written and User.Summarize(User.Open(Homing), User.HomeFile(Homing)).First is "1"
+	"Run" is in User.Summarize(User.Open(Homing), User.HomeFile(Homing))
+	User.Summarize(List(ZipEntry), User.file) is ("0")
 	if entries.Length < 2 or entries.First.Name is not "sources" or entries(1).Name.EndsWith(".bytecode") is false
 		return List(Text) + "0"
 	header = EntryDecoder.Of(entries.First.content)
@@ -62,21 +80,21 @@ Summarize(entries List(ZipEntry)) Texts
 	isValid = isCurrent and header.stream(start) is TypeEntry.FormatVersion
 	recorded = isComplete then Record(header.stream, start + 2, header.names.Length) else List(Text)
 	counted = List(Text) + (isValid then "1" else "0") + (header.names.Length to Text)
-	counted + header.names + recorded + EntryDecoder.Of(entries(1).content).Offered
+	counted + home.Root(header.names) + recorded + EntryDecoder.Of(entries(1).content).Offered
 Record(stream Numbers, start Number, count Number) Texts
 	User.Record((5, 6, 7), 1, 2) is ("6", "7")
 	for Range(start, start + count)
 		stream(value) to Text
 Root(summary Texts) Texts
 	User.Root(("1", "1", "./Any.strict", "5")) is ("./Any.strict") and User.Root(List(Text) + "0").Length is 0
-	file.Root(summary.Slice(2, summary.Length > 1 then summary(1) to Number else 0))
+	summary.Slice(2, summary.Length > 1 then summary(1) to Number else 0)
 StampAll(summaries List(Texts)) Dictionary(Text, Number)
 	User.StampAll(List(Texts) + ("1", "1", "./Any.strict", "5")).Length is 1
-	mutable stamps = Dictionary(Text, Number)
-	for summary, name in summaries, Root(summary)
-		if name is not in stamps
-			stamps(name) = BinarySources.Stamp(name)
-	stamps
+	StampNames(Roots(summaries))
+Roots(summaries List(Texts)) List(Texts)
+	User.Roots(List(Texts) + ("1", "1", "./Any.strict", "5")).First is ("./Any.strict")
+	for summaries
+		Root(value)
 Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
 	BinaryLinks.Written and User.Fits(Homing, User.Summary(Homing), User.StampAll(List(Texts) + User.Summary(Homing)))
 	User.Fits(Missed, List(Text) + "0", NoStamps) is false

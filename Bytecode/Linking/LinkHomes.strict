@@ -1,5 +1,7 @@
 has round LinkRound
 constant Single = LinkHomes(LinkRound.Single)
+constant Housed = BinaryLinks.Home.Unpack(BinaryLinks.Home.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Homed, List(Text)))
+constant Unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
@@ -38,3 +40,22 @@ SourceNames(source Text, entry TypeEntry) Texts
 		short = TypeEntry.ShortName(value)
 		names = names + (short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("(")))
 	names
+Extend(signature Text, head List(ZipEntry)) Text
+	Single.Extend("Strict/A:Go", Housed) is "Strict/A:Go;Run"
+	Single.Extend("Strict/A:Run", Housed) is "Strict/A:Run"
+	Single.Extend("Strict/A:Go", List(ZipEntry)) is "Strict/A:Go"
+	isCoded = head.Length > 1 and head(1).Name.EndsWith(".bytecode")
+	names = Signature(signature).Names
+	added = (isCoded then EntryDecoder.Of(head(1).content).Offered else List(Text)).Unique - names
+	separator = names.Length > 0 then ";" else ""
+	added.Length is 0 then signature else signature + separator + Text.Combine(added, ";")
+Widen(signed Texts, homes Dictionary(Text, TypeEntry)) Texts slow
+	Single.Widen(List(Text) + "Strict/Missing:Go", Unclaimed) is ("Strict/Missing:Go")
+	Single.Widen(List(Text) + "Strict/A:Go", Dictionary(Text, TypeEntry)) is ("Strict/A:Go")
+	for signed
+		type = Signature(value).Type
+		type is in homes and homes(type).Name is "" then Extend(value, Head(type)) else value
+Head(type Text) List(ZipEntry) slow
+	Single.Head("Strict/Missing").Length is 0
+	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
+	File(file.Path).Exists then file.Head(File(file.Path).ReadBytes) else List(ZipEntry)
