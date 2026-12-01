@@ -22,6 +22,7 @@ constant Adding = MethodCodegen(ValueCodegen(TypeInference(NumberPlus, CallTarge
 constant OnText = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.NoTypes, ValueCodegen.Plain.methods, CallTarget(CallTarget.NoTypes, TypeShape("has characters"), "Strict/Text", List(Text)))))
 constant Wanting = CodeBlock.Empty.Declare(CodeBlock.ElementMarker, "Text")
 constant Letters = BodyParser("Letters Texts", "\tfor 2", "\t\tx(index)").Block(1, 1)
+constant RangeThree = SyntaxNode("Call", "Range", List(SyntaxNode) + SyntaxNode("Number", "3"))
 Aggregation(body SyntaxNode, returnType Text) Text
 	Plain.Aggregation(MethodCodegen.SumBody, "Number") is "sum"
 	Plain.Aggregation(DoubledBody, "Boolean") is "any"
@@ -217,13 +218,15 @@ Begin(iterator SyntaxNode, block CodeBlock) CodeBlock
 	Plain.Begin(SyntaxNode("Number", "3"), CodeBlock.Empty).instructions.Last.kind is InstructionType.LoopBegin
 	Plain.Begin(SyntaxNode("Identifier", "r"), CodeBlock.Empty.Declare("r", "Range")).instructions.Length is 4
 	Plain.Begin(SyntaxNode("Number", "3"), CodeBlock.Empty).instructions.Last is InstructionEntry.LoopBegin(0, -1)
+	Plain.Begin(RangeThree, CodeBlock.Empty).instructions.Last is InstructionEntry.LoopBegin(0, -1)
 	Plain.UsesValue(BodyParser("Outer Number", "	outer").Block(1, 1), Scope(("value", "outer"), ("Number", "Number")))
 	isRange = iterator.Kind is "Call" and iterator.text is "Range"
 	if isRange is false and methods.values.TypeOf(iterator, block) is "Range"
 		return RangeFields(iterator, block)
 	start = methods.values.Expression(isRange then iterator.children(0) else iterator, block)
-	end = isRange then methods.values.Expression(iterator.children(1), start) else start
-	end.Add(InstructionEntry.LoopBegin(start.Result, isRange then end.Result else -1))
+	isPair = isRange and iterator.children.Length is 2
+	end = isPair then methods.values.Expression(iterator.children(1), start) else start
+	end.Add(InstructionEntry.LoopBegin(start.Result, isPair then end.Result else -1))
 RangeFields(iterator SyntaxNode, block CodeBlock) CodeBlock
 	Plain.RangeFields(SyntaxNode("Identifier", "r"), CodeBlock.Empty).instructions(1).texts is ("Start", "Range")
 	Plain.RangeFields(SyntaxNode("Identifier", "r"), CodeBlock.Empty).instructions(2).texts is ("ExclusiveEnd", "Range")
