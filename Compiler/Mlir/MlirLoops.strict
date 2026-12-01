@@ -122,6 +122,7 @@ End Texts
 	MlirLoopFrame(Nested.function, Nested.position).Outered.Last is "    llvm.store %t0y, %v_outer : f64, !llvm.ptr"
 	MlirLoops(Counting.function, 1).End.Length is 8
 	MlirLoops(Returned, 2).End.First is "  ^loop0exit:"
+	"  ^loop2fill:" is in MlirLoops(MlirSerialFill.Texting.function, 5).End
 	begin = function.method.LoopBeginOf(position)
 	if function.method.instructions(begin).payload(1) is 1
 		ranged = MlirRangeLoop(function, position)
@@ -132,5 +133,5 @@ End Texts
 	store = "    llvm.store " + Temp("w") + ", %loop" + begin + " : f64, !llvm.ptr"
 	restore = (function.Store("%t" + begin + "x", "%v_index"), function.Store("%t" + begin + "y", "%v_value"))
 	frame = MlirLoopFrame(function, position)
-	tail = frame.Step((load, one, next, store), begin) + ("  ^loop" + begin + "exit:")
-	tail + restore + frame.Restore(begin) + MlirKernel(function, begin).Joined
+	stepped = frame.Step((load, one, next, store), begin) + MlirSerialFill(function, begin).Fill
+	stepped + ("  ^loop" + begin + "exit:") + restore + frame.Restore(begin) + MlirKernel(function, begin).Joined

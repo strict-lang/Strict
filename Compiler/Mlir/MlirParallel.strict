@@ -36,6 +36,7 @@ Forked Texts
 	Text.Combine(Doubling.Forked).IndexOf("func.call @strict_parallel(%t2pf, %t2pc, %t2pn)") > 0
 	Timing.Forked.Length is 0
 	Text.Combine(Byting.Forked).IndexOf("@strict_packed_new(%t2pkelements, %t2pkformat)") > 0
+	Text.Combine(MlirParallel(MlirSerialFill.Texting.function, 2).Forked).IndexOf("@strict_list_items(%t2fl)") > 0
 	if MlirKernelChoice(function, position).IsParallel is false
 		return List(Text)
 	count = "    " + Temp("pn") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
@@ -45,7 +46,7 @@ Forked Texts
 	packed = MlirBytes(function, position).Creat(Temp("pk")) + MlirFiltering(function, position).Holed
 	checked = (List(Text) + count + threshold) + Enough + branch
 	given = MlirGiven(function, position)
-	serial = given.Member is "" then List(Text) else given.Serial
+	serial = given.Member is "" then MlirSerialFill(function, position).Setup else given.Serial
 	checked + ("  " + label + "parallel:") + packed + Context + Joined + ("  " + label + "serial:") + serial
 Enough Texts
 	Doubling.Enough(2) is "    %t2pww = func.call @strict_parallel_worth(%t2pwf, %t2pn) : (" + Shape + ", i64) -> i1"

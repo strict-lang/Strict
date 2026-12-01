@@ -50,13 +50,15 @@ Slice(label Text) Texts
 Head(label Text, isRange Boolean, kind Text) Texts
 	Ranging.Head("^a", true, "i64").Length is 7
 	Ranging.Head("^a", false, "f64")(4) is "    %t3m = arith.cmpf olt, %t3k, %t3n : f64"
+	MlirRangeLoop(MlirSerialFill.Texting.function, 2).Head("^loop2", false, "f64")(5).EndsWith("^loop2body, ^loop2fill")
 	zero = isRange then Temp("iz") else "%zero"
 	limit = isRange then Temp("ni") else Temp("n")
 	math = isRange then "cmpi slt" else "cmpf olt"
 	stored = "    llvm.store " + zero + ", %loop" + position + " : " + kind + ", !llvm.ptr"
 	load = "    " + Temp("k") + " = llvm.load %loop" + position + " : !llvm.ptr -> " + kind
 	check = "    " + Temp("m") + " = arith." + math + ", " + Temp("k") + ", " + limit + " : " + kind
-	branch = "    cf.cond_br " + Temp("m") + ", " + label + "body, " + label + "exit"
+	exit = isRange is false and MlirSerialFill(function, position).IsFilling then "fill" else "exit"
+	branch = "    cf.cond_br " + Temp("m") + ", " + label + "body, " + label + exit
 	(stored, "    cf.br " + label, "  " + label + ":") + (load, check, branch, "  " + label + "body:")
 Value Texts
 	Text.Combine(Ranging.Value).IndexOf("arith.sitofp") > 0

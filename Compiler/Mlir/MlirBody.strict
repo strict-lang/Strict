@@ -1,5 +1,6 @@
 has function MlirFunction
 constant Counted = MlirBody(MlirFunction.Counter)
+constant Wired = MlirBody(MlirSerialFill.Texting.function)
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
 	MlirBody(MlirWired.Wire(MlirTensors.Attending.function)).Text.IndexOf(MlirTensors.Attending.Marker("Attention")) > 0
@@ -59,6 +60,7 @@ Emit(position Number) Texts
 	Counted.Emit(0).Length is 19
 	MlirBody(MlirFiltering.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"
 	MlirBody(MlirFiltering.Filtering.function).Emit(7)(3) is "    llvm.store %t7n, %v_forResult : f64, !llvm.ptr"
+	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in MlirBody(MlirSerialFill.Texting.function).Emit(4)
 	kind = function.method.instructions(position).kind
 	if kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)
 		loops = MlirLoops(function, position)
@@ -69,6 +71,13 @@ Emit(position Number) Texts
 	isCall = kind is in (InstructionType.Invoke, InstructionType.Print, InstructionType.FieldLoad)
 	lists = MlirLists(function, position)
 	isList = kind is in MlirStatements.ListKinds or lists.IsElementStore
-	emitted = isCall then MlirCalls(function, position).Emitted else isList then lists.Emitted else statements.Emitted
+	emitted = isCall then MlirCalls(function, position).Emitted else isList then EmitList(lists) else statements.Emitted
 	changed = MlirChanged(function, position).With(emitted)
 	MlirHanded(function, position).Wrap(changed + MlirPacking(function, position).Repacked)
+EmitList(lists MlirLists) Texts
+	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in Wired.EmitList(MlirLists(Wired.function, 4))
+	MlirBody(MlirSteps.Doubling).EmitList(MlirLists(MlirSteps.Doubling, 5)) is MlirLists(MlirSteps.Doubling, 5).Emitted
+	entry = function.method.instructions(lists.position)
+	isResult = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
+	filling = MlirSerialFill(function, isResult then function.method.LoopBeginOf(lists.position) else -1)
+	filling.IsFilling then filling.Store(lists.position) else lists.Emitted
