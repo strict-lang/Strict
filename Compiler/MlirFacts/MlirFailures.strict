@@ -1,5 +1,7 @@
 has function MlirFunction
 has position Number
+constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/Text"), List(Number), 1)
+constant Showing = MlirFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", MlirKinds.LetterText + Shown))
 IsSafeRead Boolean
 	MlirFailures(MlirChecks.FlatRead.function, MlirChecks.FlatRead.position).IsSafeRead
 	MlirFailures(MlirChecks.Returning.function, MlirChecks.Returning.position).IsSafeRead is false
@@ -44,18 +46,25 @@ IsCalleeInfallible(callee MlirFunction, depth Number) Boolean
 	true
 IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 	MlirFailures(MlirChecks.Doubling.function, MlirChecks.Doubling.position).IsFailing(MlirChecks.Guarding.function, 2, 0)
+	MlirFailures(Showing, 3).IsFailing(Showing, 2, 0) is false
 	entry = callee.method.instructions(at)
 	if entry.kind is InstructionType.CheckError
 		isChecked = MlirInstruction(callee, at).IsCallCheck or MlirFailures(callee, at).IsSafeRead
 		return isChecked is false or IsFailing(callee, at - 1, depth)
 	if entry.kind is InstructionType.IndexCall
 		return MlirFailures(callee, at + 1).IsSafeRead is false
-	if entry.kind is not InstructionType.Invoke
+	if entry.kind is not InstructionType.Invoke or IsNativeText(callee, at)
 		return false
-	nested = MlirCallees(callee.types).Call(callee, at)
+	nested =MlirCallees(callee.types).Call(callee, at)
 	if nested.Length is 0
 		return IsNativeFailing(callee, at)
 	depth >= 3 or IsCalleeInfallible(nested.First, depth + 1) is false
+IsNativeText(callee MlirFunction, at Number) Boolean
+	MlirFailures(Showing, 3).IsNativeText(Showing, 2)
+	MlirFailures(Showing, 3).IsNativeText(Showing, 1) is false
+	decoder = PayloadDecoder(callee.method.instructions(at))
+	isShown = decoder.Instance >= 0 and decoder.Text(2) is "to" and decoder.Text(3) is "Strict/Text"
+	isShown and MlirTextConversions(callee, at).Helper(MlirKinds(callee).KindOf(at, decoder.Instance)) is not ""
 IsNativeFailing(callee MlirFunction, at Number) Boolean
 	PayloadDecoder(callee.method.instructions(at)).Text(1) is not "Strict/Number" and IsUnfailing(callee, at) is false
 IsUnfailing(callee MlirFunction, at Number) Boolean
