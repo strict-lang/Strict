@@ -9591,6 +9591,15 @@
     %isPositive = arith.cmpi sgt, %every, %zero : i64
     cf.cond_br %isPositive, ^start(%every : i64), ^done
   ^start(%interval: i64):
+    %reported = arith.constant 1 : i1
+    func.call @strict_alloc_begin(%interval, %reported) : (i64, i1) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  // the sample tables; interval 0 counts no allocation, only strict_alloc_sample calls of the collector fill them
+  func.func private @strict_alloc_begin(%interval: i64, %reported: i1) {
+    %zero = arith.constant 0 : i64
     %count = func.call @strict_places_fill() : () -> i64
     %two = arith.constant 2 : i64
     %eight = arith.constant 8 : i64
@@ -9645,8 +9654,63 @@
     llvm.store %interval, %everySlot : i64, !llvm.ptr
     %leftSlot = llvm.mlir.addressof @strict_alloc_left : !llvm.ptr
     llvm.store %interval, %leftSlot : i64, !llvm.ptr
+    cf.cond_br %reported, ^register, ^done
+  ^register:
     %report = llvm.mlir.addressof @strict_alloc_exit : !llvm.ptr
     %registered = llvm.call @atexit(%report) : (!llvm.ptr) -> i32
+    cf.br ^done
+  ^done:
+    return
+  }
+  // GarbageCollectionExceedsLimit names where the collections were triggered: each collection samples the stack of
+  // the thread that ran it (one sample per collection, no counting in the allocation path)
+  llvm.mlir.global internal @strict_alloc_watching(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_alloc_named_text("\43\00\00\00\00\00\00\00\43\00\00\00\00\00\00\00  allocating most at the collections, Strict method <- its caller:\0A\00") : !llvm.array<84 x i8>
+  func.func private @strict_alloc_collected() {
+    %none = arith.constant 0 : i64
+    %watchingSlot = llvm.mlir.addressof @strict_alloc_watching : !llvm.ptr
+    %watching = llvm.load %watchingSlot : !llvm.ptr -> i64
+    %isStarted = arith.cmpi ne, %watching, %none : i64
+    cf.cond_br %isStarted, ^sample, ^begin
+  ^begin:
+    %one = arith.constant 1 : i64
+    llvm.store %one, %watchingSlot : i64, !llvm.ptr
+    %methodsSlot = llvm.mlir.addressof @strict_alloc_methods : !llvm.ptr
+    %methods = llvm.load %methodsSlot : !llvm.ptr -> i64
+    %isProfiled = arith.cmpi ne, %methods, %none : i64
+    %unreported = arith.constant 0 : i1
+    cf.cond_br %isProfiled, ^sample, ^tables
+  ^tables:
+    func.call @strict_alloc_begin(%none, %unreported) : (i64, i1) -> ()
+    cf.br ^sample
+  ^sample:
+    %methodsNow = llvm.mlir.addressof @strict_alloc_methods : !llvm.ptr
+    %known = llvm.load %methodsNow : !llvm.ptr -> i64
+    %hasMethods = arith.cmpi ne, %known, %none : i64
+    cf.cond_br %hasMethods, ^take, ^done
+  ^take:
+    func.call @strict_alloc_sample() : () -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  // the 5 largest method and caller pairs of those samples, not while STRICT_ALLOC_PROFILE prints its own report
+  func.func private @strict_alloc_named() {
+    %none = arith.constant 0 : i64
+    %everySlot = llvm.mlir.addressof @strict_alloc_every : !llvm.ptr
+    %every = llvm.load %everySlot : !llvm.ptr -> i64
+    %samplesSlot = llvm.mlir.addressof @strict_alloc_samples : !llvm.ptr
+    %samples = llvm.load %samplesSlot : !llvm.ptr -> i64
+    %isProfiled = arith.cmpi ne, %every, %none : i64
+    %isEmpty = arith.cmpi eq, %samples, %none : i64
+    %isSkipped = arith.ori %isProfiled, %isEmpty : i1
+    cf.cond_br %isSkipped, ^done, ^print
+  ^print:
+    %headerLengths = llvm.mlir.addressof @strict_alloc_named_text : !llvm.ptr
+    %header = llvm.getelementptr %headerLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %printed = llvm.call @printf(%header) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32
+    %shown = arith.constant 5 : i64
+    func.call @strict_alloc_pairs_top(%samples, %shown) : (i64, i64) -> ()
     cf.br ^done
   ^done:
     return
@@ -9809,11 +9873,10 @@
     return
   }
   // prints the 25 most frequent allocating method and caller pairs
-  func.func private @strict_alloc_pairs_top(%samples: i64) {
+  func.func private @strict_alloc_pairs_top(%samples: i64, %shown: i64) {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
-    %shown = arith.constant 25 : i64
     %slots = arith.constant 65536 : i64
     %shift = arith.constant 17 : i64
     %low = arith.constant 131071 : i64
@@ -9900,7 +9963,8 @@
     %pairedLengths = llvm.mlir.addressof @strict_alloc_paired : !llvm.ptr
     %paired = llvm.getelementptr %pairedLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %printedPaired = llvm.call @printf(%header, %samples, %every, %paired) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i32
-    func.call @strict_alloc_pairs_top(%samples) : (i64) -> ()
+    %listed = arith.constant 25 : i64
+    func.call @strict_alloc_pairs_top(%samples, %listed) : (i64, i64) -> ()
     %null = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
     return
@@ -10549,6 +10613,7 @@
     return %difference : f64
   }
   func.func private @strict_gc_watch(%ranBefore: f64, %full: i1, %swept: f64) {
+    func.call @strict_alloc_collected() : () -> ()
     %housekeepingSlot = llvm.mlir.addressof @strict_gc_housekeeping : !llvm.ptr
     %housekeeping = llvm.load %housekeepingSlot : !llvm.ptr -> i64
     %noHousekeeping = arith.constant 0 : i64
@@ -10658,6 +10723,7 @@
     llvm.store %once, %warnedSlot : i64, !llvm.ptr
     %warning = llvm.call @printf(%message, %collecting, %window, %percent) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, f64, f64, f64) -> i32
     func.call @strict_gc_explain(%oldest) : (i64) -> ()
+    func.call @strict_alloc_named() : () -> ()
     cf.br ^done
   ^done:
     return

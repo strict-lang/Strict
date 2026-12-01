@@ -109,7 +109,7 @@ CheckChurnAndProducts(folder Text) slow
 	cmd = "/c set " + ChurnEnv + "&& \"" + churnExe + "\""
 	churn = churnExe is Error then churnExe to Text else Process.RunTool("cmd", cmd, RunSeconds).Output
 	grp = Regex(ChurnPattern).Groups(churn)
-	badC = "GarbageCollectionExceedsLimit" is not in churn or grp.Length < 4
+	badC = "GarbageCollectionExceedsLimit" is not in churn or grp.Length < 4 or "Churning.Filled <- " is not in churn
 	if badC or grp(0) to Number + (grp(1) to Number) <= 0 or grp(2) is not "0"
 		return Error("ChurnWrong: " + churn)
 	prodOut = RunBuilt(folder, "Products", ProdSrc, "", LogEnv, "done", "")
