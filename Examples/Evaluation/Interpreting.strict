@@ -30,7 +30,12 @@ Evaluate(formula Formula, sample Sample) Number
 	Interpreting(Logger).Evaluate(Formula.Leaf("2"), One) is 2
 	if formula.arguments.Length is 0
 		return Leaf(formula.skill, sample)
-	Apply(formula.skill, Evaluate(formula.arguments(0), sample), Evaluate(formula.arguments(1), sample))
+	values = Arguments(formula, sample)
+	Apply(formula.skill, values(0), values(1))
+Arguments(formula Formula, sample Sample) Numbers
+	Interpreting(Logger).Arguments(Formula.Binary("+", Formula.X, Formula.Leaf("2")), One) is (3, 2)
+	for formula.arguments
+		Evaluate(value, sample)
 Leaf(name Text, sample Sample) Number
 	Interpreting(Logger).Leaf("b", One) is 4
 	Interpreting(Logger).Leaf("1", One) is 1

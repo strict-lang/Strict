@@ -43,13 +43,14 @@ IsReused Boolean
 	MlirReuse(MlirFunction.Counter).IsReused is false
 	MlirReuse(MlirCalls.Shapes).IsReused is false
 	MlirReuse(Instanced).IsReused
+	MlirReuse(MlirReuseCycle.Mutual).IsReused
 	method = function.method
 	if method.parameters.Length is 0 or IsKeyable(method.declaredType) is false
 		return false
-	itself = MlirFunction(function, safeCalls = Dictionary((function.Symbol, 1)))
-	isKeyed = IsDetached or IsUnchanging(function.type) and IsRecursive
-	isPlain = IsNumbered and IsWorth and isKeyed and IsSealed(function, 0)
-	isPlain then MlirPurity(itself, 0).IsPureMethod(itself, 1) else false
+	cycle = MlirReuseCycle(function).Reaching(function, 0)
+	isKeyed = IsDetached or IsUnchanging(function.type) and cycle.Length > 0
+	isPlain = IsNumbered and IsWorth(cycle.Length > 0) and isKeyed and IsSealed(function, 0)
+	isPlain then MlirReuseCycle(function).IsPure(cycle) else false
 IsDetached Boolean
 	MlirReuse(Counting).IsDetached and MlirReuse(MlirFunction(Counting, type = Logged)).IsDetached
 	MlirReuse(MlirFunction(MlirFunction.Counter.types, MlirFunction.Shape, Width)).IsDetached is false
@@ -125,19 +126,13 @@ IsNumbered Boolean
 		if IsKeyable(value.typeName) is false
 			return false
 	true
-IsWorth Boolean
-	MlirReuse(Counting).IsWorth
-	MlirReuse(MlirFunction(Counting, method = Plain)).IsWorth is false
+IsWorth(isRecursive Boolean) Boolean
+	MlirReuse(Counting).IsWorth(true)
+	MlirReuse(MlirFunction(Counting, method = Plain)).IsWorth(false) is false
 	for function.method.instructions
-		if value.kind is InstructionType.LoopBegin or value.kind is InstructionType.Invoke and IsItself(value)
+		if value.kind is InstructionType.LoopBegin
 			return true
-	false
-IsRecursive Boolean
-	MlirReuse(Instanced).IsRecursive and MlirReuse(MlirFunction(Counting, method = Plain)).IsRecursive is false
-	for function.method.instructions
-		if value.kind is InstructionType.Invoke and IsItself(value)
-			return true
-	false
+	isRecursive
 IsItself(entry InstructionEntry) Boolean
 	MlirReuse(Counting).IsItself(TailCalls.Again)
 	MlirReuse(Counting).IsItself(MlirCalls.Area) is false
