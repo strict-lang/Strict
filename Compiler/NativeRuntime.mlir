@@ -20488,8 +20488,9 @@
   // Gpu.Require(purpose): the purpose (copied out of the collected heap) of a program that must not run its GPU
   // loops on the CPU, any CPU fallback then ends it with GpuRequired, STRICT_GPU=cpu runs it on the CPU anyway
   llvm.mlir.global internal @strict_gpu_purpose(0 : i64) : i64
+  // with STRICT_GPU=0 Gpu.Require returns this Error instead of ending the program, a test run goes on with its other tests
+  llvm.mlir.global internal constant @strict_gpu_off_error("\2B\00\00\00\00\00\00\00\2B\00\00\00\00\00\00\00GpuRequired: STRICT_GPU=0 turns the GPU off\00") : !llvm.array<60 x i8>
   llvm.mlir.global internal constant @strict_gpu_purpose_format("\C2\00\00\00\00\00\00\00\C2\00\00\00\00\00\00\00Error: GpuRequired: %s needs the GPU, but the GPU check failed because %s. This code should not run on the CPU (it would be hundreds of times slower). Set STRICT_GPU=cpu to run it there anyway.\0A\00") : !llvm.array<211 x i8>
-  llvm.mlir.global internal constant @strict_gpu_off_text("\1E\00\00\00\00\00\00\00\1E\00\00\00\00\00\00\00STRICT_GPU=0 turns the GPU off\00") : !llvm.array<47 x i8>
   llvm.mlir.global internal constant @strict_gpu_unloaded_format("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00Error: %s\0A\00") : !llvm.array<27 x i8>
   // kernels a CUDA sm_75 or newer GPU did not load end the program at once with an Error (also from the warm thread)
   // instead of running its GPU loops on the CPU unnoticed, an older or an AMD GPU keeps one line and the CPU
@@ -20570,10 +20571,12 @@
     func.call @strict_gpu_warm(%ptx) : (!llvm.ptr) -> ()
     cf.br ^done
   ^off:
-    %offLengths = llvm.mlir.addressof @strict_gpu_off_text : !llvm.ptr
+    %cleared = arith.constant 0 : i64
+    llvm.store %cleared, %purposeSlot : i64, !llvm.ptr
+    %offLengths = llvm.mlir.addressof @strict_gpu_off_error : !llvm.ptr
     %offText = llvm.getelementptr %offLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    func.call @strict_gpu_required(%offText) : (!llvm.ptr) -> ()
-    cf.br ^done
+    %offError = func.call @strict_error_named(%offText) : (!llvm.ptr) -> f64
+    return %offError : f64
   ^done:
     return %done : f64
   }

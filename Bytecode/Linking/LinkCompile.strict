@@ -71,6 +71,11 @@ Compile(type Text, methods Texts) TypeEntry slow
 	Generate(type, Prepare(type, methods), methods)
 Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
+	File("Compiler/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
+	Sample.Prepare("Strict/Compiler/output/Unended", List(Text)) is Error
+	problem = FileCompiler.Problems(List(Text) + linker.SourcePath(type)).First
+	if problem is not ""
+		return Error(problem)
 	folder = Path(linker.SourcePath(type)).PathOnly.text
 	source = Fusion(File(linker.SourcePath(type)).ReadLines, folder).Fused
 	generator = Automatic(source, TypeEntry.ShortName(type), Instantiation(linker.main.inference.types))

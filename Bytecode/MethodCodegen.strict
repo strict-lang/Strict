@@ -9,6 +9,7 @@ constant SumBody = BodyParser("Sum Number", "\tfor 3", "\t\tindex").Block(1, 1)
 constant IfBody = BodyParser("Run", "\tif 1 > 2", "\t\treturn 3", "\t4").Block(1, 1)
 constant LoopBody = BodyParser("Run Number", "\tfor 3", "\t\tRun", "\t0").Block(1, 1)
 constant FilterBody = BodyParser("Count Number", "\tfor 3", "\t\tif index > 0", "\t\t\t1").Block(1, 1)
+constant ElseValued = BodyParser("Run", "	if 1 > 2", "		return 3", "	else 4").Block(1, 1)
 constant ElseBody = BodyParser("Run", "\tif 1 > 2", "\t\t3", "\telse", "\t\t4").Block(1, 1)
 constant ReturnElse = BodyParser("Run", "\tif 1 > 2", "\t\treturn 3", "\telse", "\t\treturn 4").Block(1, 1)
 constant InRun = CodeBlock.Empty.Declare(CodeBlock.ErrorMarker, "Run")
@@ -113,13 +114,15 @@ HasElse(body SyntaxNode, position Number) Boolean
 	Plain.Conditional(IfBody.children(0), CodeBlock.Empty, false, "Sum").instructions.Length is 10
 	Plain.HasElse(ElseBody, 0)
 	Plain.HasElse(ElseBody, 1) is false
-	position + 1 < body.children.Length and body.children(position + 1).Kind is in ("ElseIf", "Else")
+	Plain.HasElse(ElseValued, 0)
+	position + 1 < body.children.Length and body.children(position + 1).Kind is in ("ElseIf", "Else", "ElseValue")
 Statement(node SyntaxNode, previous CodeBlock, hasElse Boolean) CodeBlock
 	Plain.Statement(SyntaxNode("Return", "", One), CodeBlock.Empty, false).instructions.Length is 2
+	Plain.Body(ElseValued, InRun).instructions.Last.kind is not InstructionType.Subtract
 	block = ListCodegen(values).Disown(node, previous, false)
 	if node.Kind is in ("Declaration", "Reassignment")
 		return Assignment(IndexCodegen(values).Key(node, block), block)
-	if node.Kind is in ("If", "ElseIf", "Else")
+	if node.Kind is in ("If", "ElseIf", "Else", "ElseValue")
 		return node.Kind is "If" then Conditional(node, block, hasElse, "") else Else(node, block, hasElse)
 	if node.Kind is "For"
 		return node.text is "slices" then Slices(node, block) else LoopCodegen(MethodCodegen(values)).Loop(node, block, "")
