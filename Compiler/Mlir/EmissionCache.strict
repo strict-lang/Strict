@@ -9,6 +9,7 @@ constant SafeCounter = MlirFunction(MlirModule.Counters.Functions.First, safeCal
 constant Safe = EmissionCache(MlirModule.Counters, List(MlirFunction) + SafeCounter, List(Text))
 constant Noted = EmissionCache(MlirModule(MlirModule.Counters, memory = EmissionMemory.Empty.Remember("|keys", "a")), MlirModule.Counters.Functions, List(Text))
 constant Counter = MlirModule.Counters.types.First
+constant Spared = EmissionCache(MlirModule(MlirModule.Counters, types = MlirModule.Counters.types + UsedTypes.Spare), MlirModule.Counters.Functions, List(Text))
 constant Filed = EmissionCache(MlirModule(MlirModule.Counters, Cached = "Compiler/output/Keyed/Counter.emitted"), MlirModule.Counters.Functions, List(Text))
 Hold(texts List(MlirFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
@@ -118,10 +119,11 @@ Share(compiler Text) Text
 	Counting.Share("a").Length > 0
 	Counting.Share("a") is not Counting.Share("b")
 	Safe.Share("a") is Counting.Share("a")
+	Spared.Share("a") is Counting.Share("a")
 	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
 	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
 	mutable sum = MlirClosures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
-	for module.types
+	for UsedTypes(module.types, functions).Used
 		sum = (sum + MlirClosures.Wide(Layout(value))) % MlirClosures.Limit
 	sum to Text
 Layout(type TypeEntry) Text
