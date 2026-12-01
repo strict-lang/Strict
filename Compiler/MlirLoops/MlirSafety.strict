@@ -17,9 +17,10 @@ Seal(list List(MlirFunction)) MlirSafety
 	MlirSafety(functions, edges, memory, list)
 Marked List(MlirFunction)
 	Rowed.Marked.First.safeCalls("Rows_Twice_1") is 1
-	Rowed.Marked.First.typeIndex.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length
+	Rowed.Marked.First.typeIndex.Length is Rowed.functions.First.typeIndex.Length + Rowed.functions.Length * 2
+	Rowed.Marked.First.typeIndex(MlirReuseCycle.Sealed + "Rows_Doubled_1") is 1
 	calls = Calls
-	pures = Pures
+	pures = MlirSealing(functions, edges).Sealing(Pures)
 	for functions
 		MlirFunction(value, safeCalls = calls, typeIndex = pures)
 Pures Dictionary(Text, Number)

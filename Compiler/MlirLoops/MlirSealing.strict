@@ -1,0 +1,22 @@
+has functions List(MlirFunction)
+has edges List(Numbers)
+constant Rowed = MlirSealing(MlirSafety.Rows, MlirRecursion(MlirSafety.Rows, 1).Edges)
+Sealing(table Dictionary(Text, Number)) Dictionary(Text, Number)
+	Rowed.Sealing(Dictionary(Text, Number))(MlirReuseCycle.Sealed + "Rows_Doubled_1") is 1
+	Rowed.Sealing(Dictionary(Text, Number))(MlirReuseCycle.Sealed + "Rows_Timed_1") is 0
+	flags = MlirSafety(functions, edges).Spread(Changes)
+	mutable sealed = table
+	for functions
+		sealed(MlirReuseCycle.Sealed + value.Symbol) = flags(index) is 0 then 1 else 0
+	sealed
+Changes Numbers
+	Rowed.Changes is (0, 0, 1)
+	for functions
+		IsChanging(value) then 1 else 0
+IsChanging(function MlirFunction) Boolean
+	Rowed.IsChanging(Rowed.functions.Last) and Rowed.IsChanging(Rowed.functions.First) is false
+	for function.method.instructions
+		isCall = value.kind is InstructionType.Invoke and value.texts.Length > 1
+		if isCall and TypeEntry.ShortName(value.texts(0)) is in MlirReuse.Changing
+			return true
+	false

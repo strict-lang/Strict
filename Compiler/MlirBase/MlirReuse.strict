@@ -38,19 +38,29 @@ constant Measured = TypeEntry("Strict/Counting", List(MemberEntry) + Widths, Lis
 constant Measuring = MethodEntry(TailCalls.Counting, instructions = (WidthLoad, TailCalls.Again, InstructionEntry.Return(1)))
 constant Instanced = MlirFunction(List(TypeEntry) + Measured, Measured, Measuring)
 constant Plain = MethodEntry(TailCalls.Counting, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
+constant Known = MlirFunction(Counting, method = MlirReuseCycle.Recalling, safeCalls = Dictionary(("Counting_Count_1", 1)), typeIndex = Dictionary((MlirReuseCycle.Sealed + "Counting_Count_1", 1)))
 IsReused Boolean
 	MlirReuse(Counting).IsReused
 	MlirReuse(MlirFunction.Counter).IsReused is false
 	MlirReuse(MlirCalls.Shapes).IsReused is false
 	MlirReuse(Instanced).IsReused
 	MlirReuse(MlirReuseCycle.Mutual).IsReused
+	MlirReuse(Known).IsReused
+	MlirReuse(MlirFunction(Known, safeCalls = Dictionary(("Counting_Count_1", 0)))).IsReused is false
+	MlirReuse(MlirFunction(Known, typeIndex = Dictionary((MlirReuseCycle.Sealed + Known.Symbol, 0)))).IsReused is false
 	method = function.method
 	if method.parameters.Length is 0 or IsKeyable(method.declaredType) is false
 		return false
 	cycle = MlirReuseCycle(function).Reaching(function, 0)
 	isKeyed = IsDetached or IsUnchanging(function.type) and cycle.Length > 0
-	isPlain = IsNumbered and IsWorth(cycle.Length > 0) and isKeyed and IsSealed(function, 0)
-	isPlain then MlirReuseCycle(function).IsPure(cycle) else false
+	IsNumbered and IsWorth(cycle.Length > 0) and isKeyed and IsClean(cycle)
+IsClean(cycle List(MlirFunction)) Boolean
+	MlirReuse(Known).IsClean(List(MlirFunction)) and MlirReuse(Counting).IsClean(List(MlirFunction))
+	MlirReuse(MlirFunction(Counting, method = Timed)).IsClean(List(MlirFunction)) is false
+	key = MlirReuseCycle.Sealed + function.Symbol
+	if key is in function.typeIndex and function.Symbol is in function.safeCalls
+		return function.typeIndex(key) is 1 and function.safeCalls(function.Symbol) is not 0
+	IsSealed(function, 0) and MlirReuseCycle(function).IsPure(cycle)
 IsDetached Boolean
 	MlirReuse(Counting).IsDetached and MlirReuse(MlirFunction(Counting, type = Logged)).IsDetached
 	MlirReuse(MlirFunction(MlirFunction.Counter.types, MlirFunction.Shape, Width)).IsDetached is false

@@ -6,6 +6,8 @@ constant Twice = MethodEntry("Twice", List(MemberEntry) + TailCalls.Counted, "St
 constant Pair = TypeEntry("Strict/Counting", List(MemberEntry), (Counting, Twice))
 constant Mutual = MlirFunction(List(TypeEntry) + Pair, Pair, Counting)
 constant Cycle = MlirReuseCycle(Mutual)
+constant Sealed = "sealed|"
+constant Recalling = MethodEntry(TailCalls.Counting, instructions = (MlirReuse.Elapsed, TailCalls.Again, InstructionEntry.Return(1)))
 Reaching(inspected MlirFunction, depth Number) List(MlirFunction)
 	Cycle.Reaching(Mutual, 0).Length is 2 and Cycle.Reaching(Mutual, 2).Length is 0
 	MlirReuseCycle(MlirReuse.Counting).Reaching(MlirReuse.Counting, 0).Length is 1
