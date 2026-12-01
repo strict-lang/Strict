@@ -5,13 +5,14 @@ constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
 Find(start Number) Numbers
 	Plus.Find(0) is (1, 4)
 	Grouped.Find(0) is (1, 3, 1, 2)
-	mutable threads = List(Numbers)
+	fresh = RegexThread(0, Fresh)
+	mutable threads = List(RegexThread)
 	mutable matched = List(Number)
 	for Range(start, text.Length + 1)
-		current = matched.Length is 0 then Add(threads, Fresh, value) else threads
+		current = matched.Length is 0 then Add(threads, fresh, value) else threads
 		cut = MatchIndex(current)
-		matched = cut < current.Length then current(cut).Slice(1, current(cut).Length - 1) else matched
-		threads = Advance(current.Slice(0, cut), value)
+		matched = cut < current.Length then current(cut).slots else matched
+		threads = Advance(cut < current.Length then current.Slice(0, cut) else current, value)
 		if threads.Length is 0 and matched.Length > 0
 			return matched
 	List(Number)
@@ -28,12 +29,10 @@ IsFound(start Number) Boolean
 	Plus.Find(2) is (2, 4) and Plus.IsFound(4) is false
 	Find(start).Length > 0
 Fresh Numbers
-	Plus.Fresh is (0, -1, -1)
-	Grouped.Fresh.Length is 5
-	mutable fresh = List(Number) + 0
+	Plus.Fresh is (-1, -1)
+	Grouped.Fresh.Length is 4
 	for Slots
-		fresh = fresh + -1
-	fresh
+		-1
 Slots Number
 	Plus.Slots is 2
 	Grouped.Slots is 4
@@ -43,53 +42,46 @@ Slots Number
 		if value.Kind is RegexStep.Save and value.First >= slots
 			slots = value.First + 1
 	slots
-MatchIndex(threads List(Numbers)) Number
-	Plus.MatchIndex(List(Numbers) + (5, 0, 4)) is 0
-	Plus.MatchIndex(List(Numbers) + (1, -1, -1)) is 1
+MatchIndex(threads List(RegexThread)) Number
+	Plus.MatchIndex(List(RegexThread) + RegexThread(5, (0, 4))) is 0
+	Plus.MatchIndex(List(RegexThread) + RegexThread(1, (-1, -1))) is 1
 	RegexMachine(RegexParser("a*").Parsed, "aa").Find(0) is (0, 2)
 	for threads
-		if steps(value(0)).Kind is RegexStep.Match
+		if steps(value.step).Kind is RegexStep.Match
 			return index
 	threads.Length
-Advance(threads List(Numbers), at Number) List(Numbers)
-	Plus.Advance(List(Numbers) + (1, 1, -1), 1).Length is 3
-	Plus.Advance(List(Numbers) + (1, 1, -1), 0).Length is 0
-	Plus.Advance(List(Numbers) + (1, 1, -1), 4).Length is 0
-	mutable next = List(Numbers)
+Advance(threads List(RegexThread), at Number) List(RegexThread)
+	Plus.Advance(List(RegexThread) + RegexThread(1, (1, -1)), 1).Length is 3
+	Plus.Advance(List(RegexThread) + RegexThread(1, (1, -1)), 0).Length is 0
+	Plus.Advance(List(RegexThread) + RegexThread(1, (1, -1)), 4).Length is 0
+	mutable next = List(RegexThread)
 	if at is text.Length
 		return next
 	code = text(at).number
 	for threads
-		if steps(value(0)).Accepts(code)
-			next = Add(next, Move(value, value(0) + 1), at + 1)
+		if steps(value.step).Accepts(code)
+			next = Add(next, value.Move(value.step + 1), at + 1)
 	next
-Add(threads List(Numbers), thread Numbers, at Number) List(Numbers)
-	Plus.Add(List(Numbers), Plus.Fresh, 0).Length is 2
-	Plus.Add(List(Numbers) + (0, -1, -1), Plus.Fresh, 0).Length is 1
-	Has(threads, thread(0)) then threads else Follow(threads + thread, thread, at)
-Follow(listed List(Numbers), thread Numbers, at Number) List(Numbers)
-	Plus.Follow(List(Numbers), (2, 1, -1), 2).Length is 2
-	RegexMachine(RegexParser("^a").Parsed, "ba").Follow(List(Numbers), (1, 1, -1), 1).Length is 0
-	step = steps(thread(0))
+Add(threads List(RegexThread), thread RegexThread, at Number) List(RegexThread)
+	Plus.Add(List(RegexThread), RegexThread(0, Plus.Fresh), 0).Length is 2
+	Plus.Add(List(RegexThread) + RegexThread(0, (-1, -1)), RegexThread(0, Plus.Fresh), 0).Length is 1
+	Has(threads, thread.step) then threads else Follow(threads + thread, thread, at)
+Follow(listed List(RegexThread), thread RegexThread, at Number) List(RegexThread)
+	Plus.Follow(List(RegexThread), RegexThread(2, (1, -1)), 2).Length is 2
+	RegexMachine(RegexParser("^a").Parsed, "ba").Follow(List(RegexThread), RegexThread(1, (1, -1)), 1).Length is 0
+	step = steps(thread.step)
 	if step.Kind is RegexStep.Split
-		return Add(Add(listed, Move(thread, thread(0) + step.First), at), Move(thread, thread(0) + step.Second), at)
+		return Add(Add(listed, thread.Move(thread.step + step.First), at), thread.Move(thread.step + step.Second), at)
 	if step.Kind is RegexStep.Save
-		return Add(listed, Move(Store(thread, step.First, at), thread(0) + 1), at)
+		return Add(listed, thread.Store(step.First, at), at)
 	isBegun = step.Kind is RegexStep.Begin and at is 0
 	isEnded = step.Kind is RegexStep.End and at is text.Length
-	target = step.Kind is RegexStep.Jump then thread(0) + step.First else thread(0) + 1
-	step.Kind is RegexStep.Jump or isBegun or isEnded then Add(listed, Move(thread, target), at) else listed
-Move(thread Numbers, step Number) Numbers
-	Plus.Move((1, 7), 4) is (4, 7)
-	(List(Number) + step) + thread.Slice(1, thread.Length - 1)
-Store(thread Numbers, slot Number, at Number) Numbers
-	Plus.Store((1, -1, -1), 1, 9) is (1, -1, 9)
-	for thread
-		index is slot + 1 then at else value
-Has(threads List(Numbers), step Number) Boolean
-	Plus.Has(List(Numbers) + (1, 2), 1)
-	Plus.Has(List(Numbers) + (1, 2), 2) is false
+	target = step.Kind is RegexStep.Jump then thread.step + step.First else thread.step + 1
+	step.Kind is RegexStep.Jump or isBegun or isEnded then Add(listed, thread.Move(target), at) else listed
+Has(threads List(RegexThread), step Number) Boolean
+	Plus.Has(List(RegexThread) + RegexThread(1, (2, 3)), 1)
+	Plus.Has(List(RegexThread) + RegexThread(1, (2, 3)), 2) is false
 	for threads
-		if value(0) is step
+		if value.step is step
 			return true
 	false
