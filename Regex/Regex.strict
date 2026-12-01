@@ -90,8 +90,15 @@ Machine(text Text) RegexMachine
 Next(machine RegexMachine, start Number) Numbers
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abcbc"), 2) is (3, 5)
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
-	at = machine.text.IndexOf(prefix, start)
-	at >= 0 then machine.Find(at) else List(Number)
+	Pair.Next(RegexMachine(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
+	Pair.Next(RegexMachine(Pair.steps, "x, a"), 0).Length is 0
+	begun = Begin(machine.text, start)
+	begun >= 0 then machine.Find(begun) else List(Number)
+Begin(text Text, start Number) Number
+	Regex("bc").Begin("abcbc", 2) is 3 and Regex("bc").Begin("abc", 2) is Number.NotFound
+	Regex("ab+c").Begin("abd abbc", 0) is 0
+	Pair.Begin("x, a=b", 0) is 3 and Pair.Begin("x, a", 0) is Number.NotFound
+	prefix is "" then RegexScan(steps, text).Start(start) else text.IndexOf(prefix, start)
 Capture(text Text, found Numbers, group Number) Text
 	Pair.Capture("a=b", (0, 3, 0, 1, 2, 3), 2) is "b"
 	Pair.Capture("a=b", (0, 3, -1, -1), 1) is ""
