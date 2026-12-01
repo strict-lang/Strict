@@ -104,9 +104,12 @@ Coded Text
 	Paired.Coded.StartsWith("\t\"Couple(\" + first.Code")
 	Automatic(("Run", "\t1"), "B", Instantiation.Pairing).Coded is "\t\"B\""
 	Automatic(("has Width Number", "has iterator"), "S", Instantiation.Pairing).Coded is "\t\"S(\" + Width.Code + \")\""
-	name = instance.Split("(").First
+	Automatic(List(Text) + "has number Number", "W", Instantiation.Pairing).Coded is "\tnumber.Code"
+	name =instance.Split("(").First
 	if Stored.Length is 0
 		return "\t\"" + name + "\""
+	if Stored.Length is 1 and MemberType(Stored.First) is not "Iterator"
+		return "\t" + MemberCode(Stored.First)
 	mutable codes = List(Mutable(Text))
 	for Stored
 		if MemberType(value) is not "Iterator"

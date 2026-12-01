@@ -11,6 +11,7 @@ in(number) Boolean
 Length Number
 	Range(0, 5).Length is 5
 	Range(2, 18).Length is 16
+	(Range(1, 5) to Numbers) is (1, 2, 3, 4)
 	ExclusiveEnd - Start
 Sum Number
 	Range(2, 5).Sum is 2 + 3 + 4

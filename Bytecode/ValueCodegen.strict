@@ -127,6 +127,9 @@ InstanceCall(node SyntaxNode, block CodeBlock) CodeBlock
 	Plain.InstanceCall(SyntaxParser("outer", ".", "index").Parse, CodeBlock.Empty).instructions(0).texts is ("outer.index")
 	if node.Kind is "Member" and node.text is "index" and node.children(0).text is "outer"
 		return block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "outer.index"))
+	isRanged = node.Kind is "Binary" and TypeOf(node.children(0), block) is "Range"
+	if isRanged and inference.types.IsPlural(TypeOf(node, block))
+		return Expression(ConversionCodegen(value).Elements(node.children(0), TypeOf(node, block), block), block)
 	instance = Expression(node.children(0), block)
 	if node.Kind is "Member" and IsMethodCall(node, block) is false
 		return Field(node.text, TypeOf(node.children(0), block), instance, instance.Result)

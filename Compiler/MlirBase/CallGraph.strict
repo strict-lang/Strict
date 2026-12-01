@@ -15,7 +15,7 @@ constant Shifted = (TypeEntry(Types.First, methods = List(MethodEntry) + MethodE
 from(types List(TypeEntry), marks Dictionary(Text, Number))
 	Graph.callees("A.Run") is ",B.Go" and Graph.callers("B.Go") is ",A.Run"
 	Graph.closures.Length is 2 and Graph.closures("B.Go") is Graph.hashes("B.Go")
-	CallGraph(Types, Dictionary(("B.Go", 5))).closures("A.Run") is not Graph.closures("A.Run")
+	(CallGraph(Types, Dictionary(("B.Go", 5))).closures("A.Run") to Text) is not (Graph.closures("A.Run") to Text)
 	hashes = Mark(HashTypes(types), marks)
 	callees = Call(types)
 	callers = Callers(callees)
