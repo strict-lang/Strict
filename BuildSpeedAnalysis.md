@@ -124,7 +124,9 @@ The 0.90 s one-line-change link is ThinLTO, not a linker limit. Parts are compil
 - Do not make it the default for folder builds: every dev run of a DeltaEngine game or a NeuralNetworks model would be 2–10x slower and people would turn it off. Default stays optimized, release builds keep ThinLTO, and benchmarks keep using `Release/<Platform>`.
 - Risk: someone benchmarks a `--fast` build. Keep the flag out of `Release/` and say so in the build line it prints.
 
-### 8. Key a function by what its callers change about it (incremental builds, item 70)
+### 8. Key a function by what its callers change about it (incremental builds, item 70; done)
+
+Done in 04782388 (2026-11-27): only a whole-body function keeps the callers' hash, because the only thing emission reads from callers is `MlirArguments.Constant`, the constant argument a whole body folds into a parameter. Measured 2026-12-01: a test edit of `Rectangle.Intersects`, which calls the whole `Left`, `Right`, `Top` and `Bottom`, re-emits 1 of 269 Math functions (bodies 0.13 s), and `STRICT_EMISSION_CHECK=1` finds no mismatch. Keying a whole body by the constants themselves would save a few milliseconds per edit, below the 3 % rule.
 
 Measured 2026-11-26 on `strict test RealTimeStrategy native` (DeltaEngine copy) after a one-line test edit: the emission cache reuses 2321 of 2427 functions, the other 106 are emitted again (about 0.1 s each, 28 s for the whole test build). Diffing the keys in `obj/Tests.test.emitted` before and after: not line shifts (instruction hashes ignore `line`, and since c32c9963 trace lines are relative to a per-function `@l<Symbol>` base global, so a moved method reuses its body), but field 13 of `EmissionCache.Keys`, `CallGraph.Calling`, the sum of the instruction hashes of every caller. The edited `$Tests` calls `Unit.Jeep`, `Unit.WithDamage`, ... so each of those gets a new key, and `Closure` (callee hashes) carries the change further.
 
