@@ -10,6 +10,8 @@ has inferred InferenceCache = InferenceCache.None
 has trial TrialMachine = TrialMachine.None
 has listed Text = ""
 has sourceStamps Dictionary(Text, Number) = Dictionary(Text, Number)
+has seedTypes List(TypeEntry) = List(TypeEntry)
+has seedSignatures Texts = List(Text)
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant AdderFiles = SourceFiles(".").Of(Adder.source)
 constant Unstamped = BinarySources(List(Text))
@@ -98,7 +100,8 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isOwn = false, isTested = true) Answer
 	begun = Process.Elapsed
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	linked = FileCompiler(isQuiet, selection).Build(path, root, true, files, inference, known, sourceStamps)
+	compiler = FileCompiler(isQuiet, selection)
+	linked = compiler.Build(path, root, true, files, inference, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error
 		logger.Log(path + ": " + (linked to Text))
 		return Answer(1, known)
@@ -111,7 +114,9 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 		Store(cache, root, files, linked.linker.Sourced, isOwn, linked)
 	survived = tested.code is 0 and isTested then Mutate(types, path, root, files, inference, started) else 0
 	Phases.Report("Verified " + path, begun)
-	Answer(tested.code + survived, linked.Known(known), files = files, Types = types, constants = tested.constants)
+	code = tested.code + survived
+	answered = Answer(code, linked.Known(known), files = files, Types = types, constants = tested.constants)
+	Answer(answered, signatures = linked.signatures)
 Store(cache BinaryFile, root Text, files Texts, stamped BinarySources, isOwn Boolean, linked LinkRound)
 	Execute.Store(BinaryFile.Probe, ".", List(Text), Unstamped, true, LinkRound.Greeting) is not Error
 	File(BinaryFile.Probe.Path).Exists

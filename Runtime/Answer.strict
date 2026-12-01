@@ -8,6 +8,7 @@ has script ScriptCache = ScriptCache.Empty
 has constants Dictionary(Text, VmValue) = Dictionary(Text, VmValue)
 has inferred InferenceCache = InferenceCache.None
 has emission EmissionMemory = EmissionMemory.Empty
+has signatures Texts = List(Text)
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))

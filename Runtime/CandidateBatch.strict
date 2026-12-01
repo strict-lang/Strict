@@ -58,4 +58,5 @@ Warm(execute Execute, answer Answer) Execute slow
 	Absent.Warm(Execute, Answer(0, Dictionary(Text, TypeEntry))).trial is TrialMachine.None
 	stamps = Stamps(execute, answer)
 	trial = Trial(execute, answer)
-	Execute(execute, known = answer.known, inferred = answer.inferred, trial = trial, sourceStamps = stamps)
+	warmed = Execute(execute, known = answer.known, inferred = answer.inferred, trial = trial, sourceStamps = stamps)
+	Execute(warmed, seedTypes = answer.Types, seedSignatures = answer.signatures)
