@@ -74,11 +74,15 @@ Ambiguous(names Texts, path Text) Texts
 	Plain.Ambiguous(("Scene", "Unit"), "./Content/Catalog.strict").Length is 0
 	Both.Ambiguous(("Scene", "Scene"), "A.strict").First.StartsWith("A.strict:line 1: SameNamedTypes: Scene from")
 	Qualified.Ambiguous(("Scene", "Scene"), "A.strict").Length is 0
+	TypeChoice(("Run", "\tMachine.Go")).Ambiguous(("Machine", "Machine"), "./Runtime/Answer.strict").Length is 0
 	for names
 		if names.Index(value) is index and names.Count(value) > 1 and UsedLine(value) > 0
-			issue = Issue(value)
+			issue = IsOwn(value, path) then "" else Issue(value)
 			if issue is not ""
 				ResolveCheck.Locate(path, UsedLine(value), issue)
+IsOwn(name Text, path Text) Boolean
+	Plain.IsOwn("Machine", "./Runtime/Answer.strict") and Plain.IsOwn("Scene", "./Runtime/Answer.strict") is false
+	File(Path(path.Replace("\\", "/")).PathOnly.text + "/" + name + ".strict").Exists
 Issue(name Text) Text
 	Plain.Issue("Scene").StartsWith("AmbiguousType: Scene") and Qualified.Issue("Scene") is ""
 	Both.Issue("Scene").StartsWith("SameNamedTypes: Scene")
