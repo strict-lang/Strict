@@ -1,27 +1,23 @@
 # Build speed analysis
 
-Where `strict build` spends its time today, what is already cached, and which changes would make a small incremental build fast. Measured 2026-11-24 on this PC with `STRICT_BUILD_PROFILE=1`, scratch copies outside the repo, `--no-recursive` (no `.nativecache` read or write) so the pipeline really ran. The machine was building for another session at the same time, so treat single-digit percentages as noise and the shape of the numbers as the result.
+Where `strict build` spends its time, what is cached, and what is left to make an incremental build fast. First measured 2026-11-24 (sections below keep those numbers as the baseline), refreshed 2026-12-01 with `STRICT_BUILD_PROFILE=1`, `STRICT_GPU=0`, served and warm unless stated. Other sessions keep the machine busy, so single-digit percentages are noise.
 
 ## The short version
 
-| Case | Wall time | What dominates |
-| --- | --- | --- |
-| Warm VM (`run -c`, `test <file> unit`, `check <file>`) | 60–220 ms | nothing, already the fast path |
-| `build` with a current `.nativecache` | 0.1–0.6 s | stamp check |
-| Small program, cold (Sum, 1 file) | 2.7 s | lowering 1.29 s + link 0.75 s + clang 0.34 s |
-| Small program, one-line body change | 1.45–1.58 s | link 0.90 s + lowering 0.24 s |
-| Medium folder cold (Math, 17 files, 275 functions) | 31–37 s | emission 22–27 s (loop-heavy bodies 18–22 s) |
-| Medium folder, all cached | 4.6–7.1 s | emission cache re-read + reachability/safety/GPU selection |
-| Big program cold (Runtime tests, 2969 functions) | 66 s | frontend 14.8 + emission 11.4 + lowering 13.1 + link 15.6 |
+| Case | 2026-11-24 | 2026-12-01 | What is left |
+| --- | --- | --- | --- |
+| Warm VM (`run -c`, `test <file> unit`, `check <file>`) | 60–220 ms | same | nothing |
+| Cached unit run of a file with linked homes (ValidateCheck) | re-ran | 233–395 ms | per-home summaries kept in the server (0ae49b6b), cross-project homes fixed (c671ef28) |
+| Small program, one-line edit, build and run | 1.45–1.58 s (build only) | FizzBuzz 0.69–0.80 s, Interpreting 0.98–1.2 s | link 115–124 ms (lld-link direct, b359e890), one 12–20 KB part lowered in process 0.13 s |
+| Small program, cold (Sum) | 2.7 s | 1.65 s, 0.72 s with the shared part cache | runtime parts (option 4) |
+| Self-build function bodies | 48.4 s cold | fresh 9.6 s, a rebuild with 42 new functions 3.2–4.8 s; 5,280 of 5,322 functions reused | callers keyed by the whole caller (option 8) |
+| Medium folder cold (`test Math native`) | 31–37 s, emission 22–27 s | 5.2 s, bodies 2.1 s | re-measure, mostly GC parking (option 5) |
+| Medium folder, all cached | 4.6–7.1 s | 2.2 s second served compile | reachability walk when calls change (1.5 s) |
+| Big module, every part unchanged (85 MB) | lowering 13.1 s cold | host lowering 0.99 s | keep the module as lines through lowering (about 0.4 s) |
 
-A dev link without ThinLTO (option 7) cuts the small one-line change to about 0.6 s and the big link to about 1 s, at the cost of a slower executable; it is the one place where trading runtime speed for build speed pays.
+Done since the first version: options 1 (content hash of the codegen sources instead of the executable stamp), 2 (the server keeps the parsed table, closure, safety flags and GPU table), 6 (`.res` reuse), 7 (no ThinLTO for dev builds), 9 steps 1–4 (in-process lowering of small parts, lld-link direct), per-method parts (32c6d9f8, 4af8c832), an appended emission cache (5c9ffb05), publishing only new parts (2d62229e), intermediates found by one folder listing (2ddf8d2f), and the loop emission fixes of option 5. Option 3 is moot: the text compare only runs after every stamp matched and is a length check first.
 
-Two different problems hide behind "builds are slow":
-
-1. **Small edits still cost a full link.** Link is 0.90 s of the 1.45 s one-line-change build, and 15.6 s of the big one. This is not compiler work at all, it is ThinLTO + `llvm-rc`.
-2. **Emission is linear in loop bodies, not functions.** 31 functions of `Vector2` emit in 0.17 s; 30 functions of `Mandelbrot` take 10.2 s; 50 functions of `Matrix` take 19.0 s. Roughly 0.36 s per loop-heavy function. A folder of numeric code is minutes of emission before a single part is lowered.
-
-The per-method object design already exists and already works (see below); the wins left are (a) stop invalidating it for the wrong reasons, (b) stop re-parsing and re-analysing what did not change, (c) make the loop emission cheap, (d) share prebuilt runtime parts.
+Left, in this order: option 8 (key a callee by what its callers change about it), the rest of option 5 (cold numeric builds), option 4 (a shared prebuilt cache for runtime parts beyond today's `Tools/PartCache`).
 
 ## Stages and what is cached
 
@@ -44,7 +40,9 @@ Emission cache behaviour is correct: same source re-runs reuse (1/1 reused, 0.10
 
 Ordered by gain per effort. Each is independent.
 
-### 1. Stop keying emission on the compiler executable's mtime (small, high gain)
+### 1. Stop keying emission on the compiler executable's mtime (small, high gain; done)
+
+Done: `CodegenStamp.Built` hashes the codegen sources, the runtime MLIR and the native C files.
 
 `Compiler/MlirBase/CodegenStamp.strict` puts `executable|mtime` into every emission key, so rebuilding `strict` invalidates 4832 cached functions for `Strict.strict` and everything else. What actually changes codegen is the MLIR text and the runtime header (`Compiler/NativeRuntime*.mlir`), both of which can be hashed directly.
 
@@ -53,7 +51,9 @@ Ordered by gain per effort. Each is independent.
 - Effort: small, one file plus a hash source. Validate with `STRICT_EMISSION_CHECK=1` (re-emit and compare text) on one package before trusting it.
 - Risk: a codegen change that does not touch the hashed inputs silently keeps stale MLIR. Mitigate by hashing the whole `Compiler/` + `Runtime/*.mlir` set that feeds emission, and by keeping the check mode runnable in CI.
 
-### 2. Keep the parsed emission cache and the analysis results in the server (medium, high gain)
+### 2. Keep the parsed emission cache and the analysis results in the server (medium, high gain; done)
+
+Done: the resident server keeps the parsed table, the closure, the safety flags and the GPU table (see the Math table at the end).
 
 Today each request re-reads and re-parses `obj/Name.emitted` (429 MB for the big test binary), then redoes reachability, safety and GPU kernel selection even when every body was reused. That is the whole 4.6–7.1 s of an all-cached Math run, and 2.1 s of the big one, spent to learn that nothing changed.
 
@@ -62,7 +62,9 @@ Today each request re-reads and re-parses `obj/Name.emitted` (429 MB for the big
 - Effort: medium. The parse is already centralised, so this is a cache in front of it plus invalidation on file stamp.
 - Risk: memory (a 429 MB file's parsed form is not small) and staleness. Bound it by keeping only the most recent package's table, and drop it on stamp change.
 
-### 3. Compare keys instead of the MLIR text in `IsUnchanged` (small, medium gain)
+### 3. Compare keys instead of the MLIR text in `IsUnchanged` (small, medium gain; moot)
+
+The text compare runs only when every input stamp matched and compares lengths first; host parts are already skipped by their `.owned` keys.
 
 `NativeBuild.IsUnchanged` decides whether to skip lowering/link by comparing the freshly written `.mlir` against the previous one. For the big program that is 27–38 MB of text per build, and it runs even when every part was reused from cache.
 
@@ -70,7 +72,9 @@ Today each request re-reads and re-parses `obj/Name.emitted` (429 MB for the big
 - Gain: removes a 27–38 MB read/compare from the big incremental path; small on Sum, noticeable on `Strict.strict` and the test binaries.
 - Effort: small, localised to the skip decision.
 
-### 4. Shared prebuilt part cache for runtime and base-type parts (medium, high gain on cold builds)
+### 4. Shared prebuilt part cache for runtime and base-type parts (medium, high gain on cold builds; partly done)
+
+Partly done: `Compiler/PartCache.strict` keeps compiled parts in `Tools/PartCache`, keyed by the codegen stamp and the part text, and cleared when the stamp changes. A second program reuses the runtime parts (Sum cold 1.65 -> 0.72 s). Left: every compiler change clears it, so the first build after a self-build pays for every runtime part again.
 
 Every program links the same runtime and base-type parts. A fresh build lowers and compiles them again. `Tools/PtxCache.strict` already does exactly this pattern for GPU kernels, so the shape exists in the codebase.
 
