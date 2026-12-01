@@ -22,7 +22,7 @@ Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text
 	File(FileCompiler.Normalize(request.rest(0))).InMemory(Source(head, tails(at)))
 	logger.Log("Candidate " + (at + 1))
 	answer = execute.Serve(request.rest(0), request.rest(1), false, Reuse(files, names))
-	warm = Execute(execute, known = answer.known, inferred = answer.inferred, trial = Trial(execute, answer))
+	warm = Warm(execute, answer)
 	(List(Boolean) + (answer.code is 0)) + Test(tails, at + 1, warm, head, answer.files, Collect(names))
 Reuse(files Texts, names Texts) Texts
 	Absent.Reuse(List(Text), "Number").Length is 0
@@ -50,3 +50,12 @@ Trial(execute Execute, answer Answer) TrialMachine slow
 	if execute.trial.Covers(answer.Types)
 		return execute.trial
 	TrialMachine.Prepared(answer.Types, FileCompiler.Normalize(request.rest(0)))
+Stamps(execute Execute, answer Answer) Dictionary(Text, Number) slow
+	Absent.Stamps(Execute, Answer(0, Dictionary(Text, TypeEntry), files = List(Text) + "./Any.strict")).Length is 1
+	Absent.Stamps(Execute(sourceStamps = Dictionary(("a", 1))), Answer(0, Dictionary(Text, TypeEntry)))("a") is 1
+	execute.sourceStamps.Length > 0 then execute.sourceStamps else BinarySources(answer.files).Stamped.Indexed
+Warm(execute Execute, answer Answer) Execute slow
+	Absent.Warm(Execute, Answer(0, Dictionary(Text, TypeEntry))).trial is TrialMachine.None
+	stamps = Stamps(execute, answer)
+	trial = Trial(execute, answer)
+	Execute(execute, known = answer.known, inferred = answer.inferred, trial = trial, sourceStamps = stamps)

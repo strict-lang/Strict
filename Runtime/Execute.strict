@@ -9,6 +9,7 @@ has quietUntil Number = 0
 has inferred InferenceCache = InferenceCache.None
 has trial TrialMachine = TrialMachine.None
 has listed Text = ""
+has sourceStamps Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant AdderFiles = SourceFiles(".").Of(Adder.source)
 constant Unstamped = BinarySources(List(Text))
@@ -97,7 +98,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isOwn = false, isTested = true) Answer
 	begun = Process.Elapsed
 	cache = BinaryFile(FileCompiler.Normalize(path))
-	linked = FileCompiler(isQuiet, selection).Build(path, root, true, files, inference, known)
+	linked = FileCompiler(isQuiet, selection).Build(path, root, true, files, inference, known, sourceStamps)
 	if linked is Error
 		logger.Log(path + ": " + (linked to Text))
 		return Answer(1, known)

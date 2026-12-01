@@ -25,7 +25,7 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	inference = ResolveCheck.Inference(files)
 	Phases.Report("Frontend / type inference", before)
 	Build(path, root, withTests, files, inference).entries
-Build(path Text, root Text, withTests Boolean, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry)) LinkRound
+Build(path Text, root Text, withTests Boolean, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number)) LinkRound
 	source = Normalize(path)
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
 	missing = isParsed then Mentions(File(source).ReadLines).Missing(files) else List(Text)
@@ -36,7 +36,7 @@ Build(path Text, root Text, withTests Boolean, files Texts, inference TypeInfere
 	fused = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
 	main = TypeCodegen(FullName(source, root), fused, inference, FullNames(files, root), isOptimizing)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection)
-	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(files).Stamped), entry)
+	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(files).Stamped(stamped)), entry)
 	checked = linked.With(Check(linked.linker, linked.entries, source, inference))
 	before = Process.Elapsed
 	saved = LinkHomes(checked).Saved
