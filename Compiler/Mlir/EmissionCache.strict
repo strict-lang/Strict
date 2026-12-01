@@ -8,6 +8,7 @@ constant Counting = EmissionCache(MlirModule.Counters, MlirModule.Counters.Funct
 constant SafeCounter = MlirFunction(MlirModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
 constant Safe = EmissionCache(MlirModule.Counters, List(MlirFunction) + SafeCounter, List(Text))
 constant Noted = EmissionCache(MlirModule(MlirModule.Counters, memory = EmissionMemory.Empty.Remember("|keys", "a")), MlirModule.Counters.Functions, List(Text))
+constant Counter = MlirModule.Counters.types.First
 constant Filed = EmissionCache(MlirModule(MlirModule.Counters, Cached = "Compiler/output/Keyed/Counter.emitted"), MlirModule.Counters.Functions, List(Text))
 Hold(texts List(MlirFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
@@ -102,7 +103,7 @@ Keys(texts List(MlirFunction)) Texts slow
 	Counting.Keys(MlirModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(MlirModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	graph = CallGraph(module.types)
+	graph = CallGraph(module.types, SafeMarks(functions).Marks)
 	for texts
 		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 		callers = MlirWholeFunction(value).IsWhole then graph.Calling(own) else ""
@@ -116,16 +117,14 @@ Flags(function MlirFunction) Text
 Share(compiler Text) Text
 	Counting.Share("a").Length > 0
 	Counting.Share("a") is not Counting.Share("b")
-	Safe.Share("a") is not Counting.Share("a")
-	safe = functions.Length > 0 then functions.First.safeCalls to Text else ""
-	entry = compiler + "|" + safe + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
+	Safe.Share("a") is Counting.Share("a")
+	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
+	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
 	mutable sum = MlirClosures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
 	for module.types
 		sum = (sum + MlirClosures.Wide(Layout(value))) % MlirClosures.Limit
 	sum to Text
 Layout(type TypeEntry) Text
 	Counting.Layout(MlirModule.Counters.types.First).StartsWith("Strict/Counter|")
-	mutable headers = List(Mutable(Text))
-	for type.methods
-		headers.Add(value.Name + "(" + (value.parameters to Text) + ")" + value.returnType)
-	type.Name + "|" + (type.members to Text) + "|" + Text.Combine(headers, ";")
+	Counting.Layout(TypeEntry(Counter, methods = List(MethodEntry))) is Counting.Layout(Counter)
+	type.Name + "|" + (type.members to Text)

@@ -6,14 +6,17 @@ constant Invoking = (InstructionEntry.Invoke(0, ("Strict/B", "Go", "Strict/Numbe
 constant Going = MethodEntry("Go", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
 constant Running = MethodEntry("Run", List(MemberEntry), "Strict/Number", Invoking)
 constant Types = (TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + Running), TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry) + Going))
-constant Graph = CallGraph(Types)
+constant Unmarked = Dictionary(Text, Number)
+constant Graph = CallGraph(Types, Unmarked)
 constant Lined = (Graph.Copy(Invoking(0), 5, -1), Graph.Copy(Invoking(1), 6, -1))
-constant Pinned = (HashCode(Invoking).number * MlirClosures.Shift + HashCode(Invoking.Reverse).number) % MlirClosures.Limit
+constant Pinned = (HashCode(Invoking).number * MlirClosures.Shift + HashCode(Invoking.Reverse).number + HashCode(Graph.Header(Running)).number) % MlirClosures.Limit
+constant Returning = (Types.First, TypeEntry(Types.Last, methods = List(MethodEntry) + MethodEntry(Going, declaredType = "Strict/Text")))
 constant Shifted = (TypeEntry(Types.First, methods = List(MethodEntry) + MethodEntry(Running, instructions = Lined)), Types.Last)
-from(types List(TypeEntry))
+from(types List(TypeEntry), marks Dictionary(Text, Number))
 	Graph.callees("A.Run") is ",B.Go" and Graph.callers("B.Go") is ",A.Run"
 	Graph.closures.Length is 2 and Graph.closures("B.Go") is Graph.hashes("B.Go")
-	hashes = HashTypes(types)
+	CallGraph(Types, Dictionary(("B.Go", 5))).closures("A.Run") is not Graph.closures("A.Run")
+	hashes = Mark(HashTypes(types), marks)
 	callees = Call(types)
 	callers = Callers(callees)
 	closures = MlirClosures.Close(callees, hashes)
@@ -34,14 +37,27 @@ HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 	Graph.HashTypes(Types)("A.Run") is Pinned
 	MethodEntry(Running, instructions = Lined).instructions.First.line is 5
 	Graph.HashTypes(Shifted)("A.Run") is Graph.HashTypes(Types)("A.Run")
+	Graph.HashTypes(Returning)("B.Go") is not Graph.HashTypes(Types)("B.Go")
 	mutable hashed = Dictionary(Text, Number)
 	for type, method in types, type.methods
 		key = Key(type, method)
-		earlier = key is in hashed then hashed(key) else 0
+		earlier = (key is in hashed then hashed(key) else 0) + HashCode(Header(method)).number
 		summed = Hashes(method.instructions)
 		wide = HashCode(summed).number * MlirClosures.Shift + HashCode(summed.Reverse).number
 		hashed = hashed.set(key, (earlier + wide % MlirClosures.Limit) % MlirClosures.Limit)
 	hashed
+Mark(hashed Dictionary(Text, Number), marks Dictionary(Text, Number)) Dictionary(Text, Number)
+	Graph.Mark(Graph.hashes, Dictionary(("B.Go", 5)))("B.Go") is (Graph.hashes("B.Go") + 5) % MlirClosures.Limit
+	Graph.Mark(Graph.hashes, Dictionary(("C.Do", 5))).Length is 2
+	mutable marked = hashed
+	for marks.keysAndValues
+		if value.Key is in marked
+			marked = marked.set(value.Key, (marked(value.Key) + value.Value) % MlirClosures.Limit)
+	marked
+Header(method MethodEntry) Text
+	Graph.Header(Going).StartsWith("Go(")
+	Graph.Header(Going) is not Graph.Header(MethodEntry(Going, declaredType = "Strict/Text"))
+	method.Name + "(" + (method.parameters to Text) + ")" + method.returnType
 Call(types List(TypeEntry)) Dictionary(Text, Text)
 	Graph.Call(Types)("A.Run") is ",B.Go"
 	mutable called = Dictionary(Text, Text)
