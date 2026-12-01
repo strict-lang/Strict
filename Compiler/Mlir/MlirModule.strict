@@ -7,6 +7,7 @@ has platform = -1
 has Cached = ""
 mutable memory EmissionMemory = EmissionMemory.Empty
 constant Counters = MlirModule(MlirFunction.CounterTypes, "Run")
+constant Shaped = List(MlirFunction) + MlirFunction(Counters.Functions.First, types = Counters.Functions.First.types + MlirFunction.Shape)
 constant Looped = MlirModule(List(TypeEntry) + TypeEntry("Strict/Looped", List(MemberEntry), (MlirRecursion.Starting, MlirRecursion.Again)), "Run")
 constant Looping = MlirRecursion(Looped.Functions, 1)
 constant Pair = MlirModule(Counters.types + TypeEntry("Strict/Other", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop), "Run", List(Text), 2)
@@ -73,9 +74,13 @@ Declare(texts List(MlirFunction), functions List(MlirFunction), edges List(Numbe
 	emitted = Emit(texts, functions, recursive)
 	Phases.Report("Emission / function bodies (" + texts.Length + " functions)", bodyStarted)
 	before = Process.Elapsed
-	result = lines + emitted + MlirEquality(functions.First, 0).Functions + MlirAutomatic(functions.First).Functions
+	result = lines + emitted + Helpers(functions)
 	Phases.Report("Emission / helpers", before)
 	result
+Helpers(functions List(MlirFunction)) Texts
+	outer.Text.Combine(Counters.Helpers(Shaped)).IndexOf("strict_equal_Shape") < 0
+	used = UsedTypes(functions.First.types, functions).Used
+	MlirEquality(functions.First, 0).FunctionsOf(used) + MlirAutomatic(functions.First).FunctionsOf(used)
 Emit(texts List(MlirFunction), functions List(MlirFunction), recursive Texts) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0
 	cache = EmissionCache(value, functions, recursive).Hold(texts)

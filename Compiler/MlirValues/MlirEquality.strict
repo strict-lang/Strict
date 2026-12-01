@@ -138,9 +138,13 @@ Functions Texts
 	MlirEquality(Same, 0).Functions.Length is 27
 	MlirEquality(MlirFunction(Same.types + MlirFunction.Shape, MlirFunction.Shape, Same.method), 0).Functions.Length is 27
 	MlirEquality(MlirLayout.Wrapping.function, 0).Functions.Length is 27
+	FunctionsOf(function.types)
+FunctionsOf(chosen List(TypeEntry)) Texts
+	MlirEquality(Same, 0).FunctionsOf(List(TypeEntry)).Length is 0
+	MlirEquality(Same, 0).FunctionsOf(List(TypeEntry) + MlirFunction.Shape).First.IndexOf("@strict_equal_Shape(") > 0
 	mutable lines = List(Mutable(Text))
 	mutable symbols = List(Mutable(Text))
-	for function.types
+	for chosen
 		kind = TypeEntry.ShortName(value.Name)
 		if IsKnown(kind) and function.Escape(kind) is not in symbols
 			symbols.Add(function.Escape(kind))

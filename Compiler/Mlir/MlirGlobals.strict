@@ -1,5 +1,6 @@
 has functions List(MlirFunction)
 constant Counted = MlirGlobals(List(MlirFunction) + MlirFunction.CountingRun)
+constant Unlabeled = MlirGlobals(List(MlirFunction) + MlirFunction(MlirFunction.CountingRun, types = MlirFunction.CountingRun.types + MlirDefaults.Labeled))
 constant Lined = MethodEntry(MlirCalls.Shapes.method, instructions = CallGraph.Lined)
 constant Foreign = MlirGlobals(List(MlirFunction) + MlirForeign.Adder)
 constant Filling = ("  func.func private @strict_places_fill() -> i64 attributes {llvm.passthrough = [\"noinline\"]} {", "    %table = llvm.mlir.addressof @strict_places : !llvm.ptr")
@@ -10,11 +11,17 @@ constant ShapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr"
 constant Table = "  llvm.mlir.global internal @strict_places(dense<0> : tensor<"
 Lines Texts slow
 	Counted.Lines.Length is 15
+	outer.Text.Combine(Unlabeled.Lines).IndexOf("@dLabeled") < 0
 	files = Files
 	mutable lines = List(Mutable(Text))
 	for functions
 		lines = lines + Function(value, files(value.type.Name))
-	lines + MlirDefaultGlobals(functions.First).Globals + MlirChanged.Declarations(functions) + Places
+	used = UsedTypes(functions.First.types, functions).Used
+	lines + MlirDefaultGlobals(functions.First).GlobalsOf(used, Methods) + MlirChanged.Declarations(functions) + Places
+Methods List(MethodEntry)
+	Counted.Methods.Length is 1
+	for functions
+		value.method
 Places Texts
 	Counted.Places.First is Table + "2xi64>) : !llvm.array<2 x i64>" and Foreign.Places.Length is 6
 	Counted.Places(1) is Filling.First and Counted.Places(3).StartsWith("    %f0 = func.constant @")

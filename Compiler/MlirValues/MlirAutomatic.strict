@@ -19,9 +19,12 @@ Functions Texts
 	Sample.Functions.First.StartsWith("  func.func private @strict_automatic_")
 	Text.Combine(Sample.Functions).IndexOf("@strict_automatic_list_list_") > 0
 	Doubled.Functions is Sample.Functions
+	FunctionsOf(function.types)
+FunctionsOf(chosen List(TypeEntry)) Texts
+	Sample.FunctionsOf(List(TypeEntry)).Length is 0
 	mutable lines = List(Mutable(Text))
 	mutable symbols = List(Mutable(Text))
-	for function.types
+	for chosen
 		kind = TypeEntry.ShortName(value.Name)
 		symbol = function.Escape(kind)
 		if MlirEquality(function, 0).IsKnown(kind) and symbol is not in symbols

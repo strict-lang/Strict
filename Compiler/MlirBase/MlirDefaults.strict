@@ -24,26 +24,36 @@ ParameterName(text Text) Text
 NameParameter(initial Runtime/Core/VmValue) Text
 	Greets.NameParameter(VmValue.OfText("Hi")) is "@dp" + MlirClosures.Wide("Hi")
 	Greets.NameParameter(VmValue.OfNumber(1)) is ""
-	Joins.NameParameter(Pair) is "@dl0"
+	Joins.NameParameter(Pair) is "@dl" + MlirClosures.Wide(Pair to Text)
 	if initial.kind is "Text"
 		return ParameterName(initial.text)
 	at = initial.kind is "List" then ParameterLists.Index(initial) else -1
-	at < 0 then "" else "@dl" + at
+	at < 0 then "" else "@dl" + MlirClosures.Wide(initial to Text)
 ParameterLists List(Runtime/Core/VmValue)
 	Joins.ParameterLists is (Pair)
 	Greets.ParameterLists.Length is 0
+	ParameterListsOf(Methods(function.types))
+ParameterListsOf(methods List(MethodEntry)) List(Runtime/Core/VmValue)
+	Joins.ParameterListsOf(List(MethodEntry)).Length is 0
 	mutable lists = List(Mutable(VmValue))
-	for type, method, parameter in function.types, type.methods, method.parameters
+	for method, parameter in methods, method.parameters
 		initial = Natives(function.types).Initial(parameter)
 		if initial.kind is "List" and initial is not in lists and TextElements(initial).Length > 0
 			lists.Add(initial)
 	lists
 ParameterTexts Texts
 	Greets.ParameterTexts is ("Hi")
+	ParameterTextsOf(Methods(function.types))
+ParameterTextsOf(methods List(MethodEntry)) Texts
+	Greets.ParameterTextsOf(List(MethodEntry)).Length is 0
 	mutable texts = List(Mutable(Text))
-	for type, method in function.types, type.methods
-		texts = Add(texts, method.parameters)
+	for methods
+		texts = Add(texts, value.parameters)
 	texts
+Methods(types List(TypeEntry)) List(MethodEntry)
+	Greets.Methods(Greets.function.types).Length is 1
+	for type, method in types, type.methods
+		method
 Add(texts Texts, parameters List(MemberEntry)) Texts
 	Greets.Add(List(Text), Greeting.methods.First.parameters) is ("Hi")
 	Mixing.Add(List(Text), Mixed.methods.First.parameters) is ("Hi")
