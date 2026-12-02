@@ -1,0 +1,25 @@
+mutable groups Dictionary(Number, Numbers) = Dictionary(Number, Numbers)
+mutable pending Dictionary(Number, Numbers) = Dictionary(Number, Numbers)
+constant Top = Treasury(Dictionary(Number, Numbers))
+Add(slot Number, amount Number)
+	pending(slot) = Look(pending, slot) + amount
+Settle Number
+	Treasury.Top.Settle is 0
+	Treasury.Top.Filled(1, 2).Settle is 1
+	for pending
+		slot = value(0)
+		groups(slot) = Look(groups, slot) + value(1)
+	pending = Dictionary(Number, Numbers)
+	groups.Length
+Look(table Dictionary(Number, Numbers), slot Number) Numbers
+	Treasury.Top.Look(Dictionary(Number, Numbers), 1).Length is 0
+	Treasury.Top.Look(Treasury.Top.Filled(1, 2).groups, 1) is (2, 3)
+	slot is in table then table(slot) else List(Number)
+Filled(slot Number, amount Number) Treasury
+	Treasury.Top.Filled(1, 2).groups(1) is (2, 3) and Treasury.Top.Filled(1, 2).pending.Length is 0
+	Treasury.Top.Filled(1, 2).Filled(1, 4).groups(1) is (2, 3, 4, 5)
+	mutable treasury = value
+	treasury.Add(slot, amount)
+	treasury.Add(slot, amount + 1)
+	ignore(treasury.Settle)
+	treasury

@@ -1,0 +1,21 @@
+Literal(count Number) Text
+	Literals.Literal(3) is "1>5 1>6 1>7 "
+	mutable log = ""
+	for count
+		mutable tray = Tray((1, 2))
+		log = log + tray.items(0) + ">" + tray.Fill(index + 5) + " "
+	log
+LiteralLoop(count Number) Text
+	Literals.LiteralLoop(3) is "2>5 2>6 2>7 "
+	mutable log = ""
+	for count
+		mutable tray = Tray((1, 2))
+		log = log + tray.items(1) + ">" + tray.FillAll(index + 5) + " "
+	log
+LiteralTexts(count Number) Text
+	Literals.LiteralTexts(3) is "a>x0 a>x1 a>x2 "
+	mutable log = ""
+	for count
+		mutable tray = Tray((1, 2), ("a", "b"))
+		log = log + tray.names(0) + ">" + tray.Name("x" + index) + " "
+	log

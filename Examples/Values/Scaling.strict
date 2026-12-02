@@ -1,0 +1,17 @@
+IsLinear(small Number, large Number) Boolean slow
+	Scaling.IsLinear(4000, 16000)
+	warmed = Measure(small)
+	first = (Measure(small), warmed).Minimum
+	Measure(large) < (first, 0.001).Maximum * (large / small) * 4
+Measure(size Number) Number slow
+	Scaling.Measure(10) < 1
+	mutable marks = Marks(Zeros(size))
+	started = Process.Elapsed
+	mutable sum = 0
+	for size
+		sum = sum + marks.Mark(index, 1)
+	sum is size then Process.Elapsed - started else size
+Zeros(size Number) Numbers
+	Scaling.Zeros(2) is (0, 0)
+	for size
+		0

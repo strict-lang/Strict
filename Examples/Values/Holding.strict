@@ -1,0 +1,64 @@
+Learned Text
+	Holding.Learned is "0 1 1 9"
+	first = Engine.Plain.With("a", 1)
+	third = first.With("a", 9)
+	Engine.Plain.learned.Length + " " + first.learned.Length + " " + first.learned("a") + " " + third.learned("a")
+BankAdded Text
+	Holding.BankAdded is "1 3 0 0 0"
+	mutable bank = Bank.Top
+	bank.Add("a", 3)
+	sizes = Bank.Top.pending.Length + " " + Bank.Top.seen.Length + " " + Bank.Top.groups.Length
+	bank.groups.Length + " " + bank.seen("a") + " " + sizes
+BankSettled Text
+	Holding.BankSettled is "9 8 4 1"
+	mutable bank = Bank.Seeded
+	mutable other = Bank.Seeded
+	bank.Settle(9)
+	other.Settle(8)
+	bank.pending(0) + " " + other.groups(0)(0) + " " + Bank.Seeded.pending(0) + " " + Bank.Seeded.groups(0)(0)
+BankFilled Text
+	Holding.BankFilled is "6 4 2 0"
+	filled = Bank.Seeded.Filled(6)
+	filled.pending(0) + " " + Bank.Seeded.pending(0) + " " + Bank.Seeded.pending.Length + " " + Bank.Seeded.seen.Length
+MemberTaken Text
+	Holding.MemberTaken is "4 9"
+	mutable own = Bank.Seeded.pending
+	own(0) = 9
+	Bank.Seeded.pending(0) + " " + own(0)
+Settled Text
+	Holding.Settled is "(3, 4) (3, 4, 4, 5) (3, 4, 5, 6) 0"
+	first = Treasury.Top.Filled(1, 3)
+	second = first.Filled(1, 4)
+	third = first.Filled(1, 5)
+	later = (second.groups(1) to Text) + " " + (third.groups(1) to Text)
+	(first.groups(1) to Text) + " " + later + " " + Treasury.Top.groups.Length
+SlotReplaced Text
+	Holding.SlotReplaced is "3 9"
+	first = Treasury.Top.Filled(1, 3)
+	mutable groups = first.groups
+	groups(1) = List(Number) + 9
+	first.groups(1)(0) + " " + groups(1)(0)
+TableGrown Text
+	Holding.TableGrown is "(3) (3, 4)"
+	mutable table = Dictionary(Number, Numbers)
+	table(1) = List(Number) + 3
+	before = table
+	table(1) = table(1) + 4
+	(before(1) to Text) + " " + (table(1) to Text)
+PotsHeld Text
+	Holding.PotsHeld is "9 1 9"
+	mutable pots = Dictionary(Text, Pot)
+	pots("a") = Pot.Make
+	held = pots
+	mutable pot = pots("a")
+	handed = pot.Hand(9)
+	pots("a") = pot
+	handed(0) + " " + held("a").items(0) + " " + pots("a").items(0)
+TableHeld Text
+	Holding.TableHeld is "1 2"
+	mutable inner = Dictionary(Text, Number)
+	inner("x") = 1
+	mutable tables = Dictionary(Text, Dictionary(Text, Number))
+	tables("a") = inner
+	inner("x") = 2
+	tables("a")("x") + " " + inner("x")

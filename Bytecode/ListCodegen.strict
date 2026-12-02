@@ -14,6 +14,7 @@ constant Taking = "Run(values Numbers)"
 constant Appending = BodyParser(Taking, "\tvalues = values + 1").Method(1).children(0)
 constant WritingLoop = BodyParser("Run", "\tfor 3", "\t\tvalues(index) = index").Block(1, 1).children(0)
 constant ReturningLoop = BodyParser("Run", "\tfor 3", "\t\tif index > 1", "\t\t\treturn Other.Keep(values)", "\t\tvalues(index) = index").Block(1, 1).children(0)
+constant WholeLoop = BodyParser("Run", "	for values.Length", "		values(index) = index").Block(1, 1).children(0)
 constant SharingLoop = BodyParser("Run", "\tfor values", "\t\tvalues(index) = index").Block(1, 1).children(0)
 constant BranchCopy = BodyParser("Run", "\tmutable other = (1, 2)", "\tlet saved = other", "\tif 1 > 2", "\t\tother(0) = 5", "\tother(1) = 6").Block(1, 1)
 constant Iterated = ListCodegen(LoopCodegen.Iterating.methods.values)
@@ -95,13 +96,17 @@ CopiedBefore(loop SyntaxNode, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.CopiedBefore(WritingLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
 	MethodCodegen.Plain.Body(BranchCopy, CodeBlock.Empty).instructions.Last.payload.Length is 3
 	Plain.CopiedBefore(SharingLoop, Shared, false).instructions.Length is 0
+	Plain.CopiedBefore(WritingLoop, CodeBlock.Empty, false).instructions.Length is 0
+	Plain.CopiedBefore(WholeLoop, CodeBlock.Empty, false).instructions(0).kind is InstructionType.CopyList
 	Plain.CopiedBefore(WritingLoop, Owned, false).instructions.Length is 0
 	Plain.CopiedBefore(ReturningLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
 	ListCodegen(ValueCodegen.Plain, "Keep/0").CopiedBefore(ReturningLoop, Shared, false).instructions.Length is 0
 	mutable result = block
 	for ElementWritten(loop.children.Last)
 		owned = result.Sharing(value, false)
-		if result.Owns(value) is false and Disown(loop, owned, isUsed).Owns(value)
+		isMember = value.IndexOf(".") < 0 and block.scope.TypeOf(value + CodeBlock.SharedMarker) is ""
+		isCopied = isMember is false or loop.children.First to Text is value + ".Length"
+		if isCopied and result.Owns(value) is false and Disown(loop, owned, isUsed).Owns(value)
 			result = owned.Add(InstructionEntry(InstructionType.CopyList, value, -1))
 	result
 ElementWritten(node SyntaxNode) Texts
