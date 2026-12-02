@@ -2750,9 +2750,9 @@
   }
   // strict_reuse_find that learns whether reuse pays for its method: state holds the mode (0 learning, 1 reusing, 2
   // calling directly), the calls (low 32 bits) and hits, the cycles spent looking up and keeping, and those spent
-  // computing the misses; after 65536 calls (a key is kept the second time it comes, the first calls hardly hit) reuse
-  // stays when the hits saved more cycles than all lookups and keeps cost (half the calls hit without a cycle
-  // counter), else the method's Reuse gate calls it directly from then on
+  // computing every 8th hit anyway (what a hit saves); after 65536 calls (a key is kept the second time it comes, the
+  // first calls hardly hit) reuse stays when the hits saved more cycles than all lookups and keeps cost (half the calls
+  // hit without a cycle counter), else the method's Reuse gate calls it directly from then on
   func.func private @strict_reuse_found(%table: !llvm.ptr, %keys: !llvm.ptr, %count: i64, %kept: !llvm.ptr, %state: !llvm.ptr) -> i1 {
     %none = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -2795,10 +2795,13 @@
     %costs = llvm.load %costsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %computingSlot = llvm.getelementptr %state[3] : (!llvm.ptr) -> !llvm.ptr, i64
     %computing = llvm.load %computingSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
-    %misses = arith.subi %calls, %hits : i64
-    %somePerMiss = arith.maxui %misses, %one : i64
-    %perMiss = arith.divui %computing, %somePerMiss : i64
-    %saved = arith.muli %hits, %perMiss : i64
+    %sampleRound = arith.constant 7 : i64
+    %sampleEvery = arith.constant 8 : i64
+    %roundedHits = arith.addi %hits, %sampleRound : i64
+    %samples = arith.divui %roundedHits, %sampleEvery : i64
+    %someSamples = arith.maxui %samples, %one : i64
+    %perHit = arith.divui %computing, %someSamples : i64
+    %saved = arith.muli %hits, %perHit : i64
     %pays = arith.cmpi ugt, %saved, %costs : i64
     %twice = arith.muli %hits, %two : i64
     %oftenHit = arith.cmpi uge, %twice, %calls : i64
@@ -2844,7 +2847,7 @@
     %cycles = llvm.call_intrinsic "llvm.readcyclecounter"() : () -> i64
     return %cycles : i64
   }
-  // adds the cycles spent computing a miss and those spent looking up or keeping while strict_reuse_found learns
+  // adds the cycles spent computing a sampled hit and those spent looking up or keeping while strict_reuse_found learns
   func.func private @strict_reuse_measured(%state: !llvm.ptr, %spent: i64, %keeping: i64) {
     %none = arith.constant 0 : i64
     %mode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64

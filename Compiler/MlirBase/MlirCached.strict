@@ -30,9 +30,9 @@ Wrapper Texts
 	Kept.Wrapper.Index("    %computed = func.call @A_B_0(%p0) : (f64) -> f64") > 0
 	Kept.Wrapper.Index("    %left = func.call @strict_testbudget_left(%p0, %entered) : (f64, f64) -> f64") > 0
 	MlirCached(MlirFunction.Counter).Wrapper.Length is 0
-	MlirCached(MlirReuse.Counting).Wrapper is MlirReuse(MlirReuse.Counting).Wrapper
+	MlirCached(MlirReuse.Counting).Wrapper is MlirReuseLines(MlirReuse.Counting).Wrapper
 	if function.type.ConstantSlot(function.method) < 0
-		return MlirReuse(function).Wrapper
+		return MlirReuseLines(function).Wrapper
 	symbol = function.Symbol
 	header = "  func.func private @" + Called + "(%p0: f64) -> f64 {"
 	compute = "    %computed = func.call @" + symbol + "(%p0) : (f64) -> f64"
