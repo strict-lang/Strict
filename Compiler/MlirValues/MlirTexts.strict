@@ -60,7 +60,8 @@ Textual(instance Number, target Text, result Text) Texts
 	MlirTexts(Joined, 7).Textual(1, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_at(%t7vx, %zero)") > 0
 	MlirTexts(Joined, 7).Textual(0, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_character(%t7vx)") > 0
 	MlirTexts(Joined, 7).Textual(1, "Character", "%r3").Last is "    llvm.store %t7vc, %r3 : f64, !llvm.ptr"
-	isText = MlirTextConversions(function, position).Printable(MlirKinds(function).KindOf(position, instance)) is "Text"
+	conversions = MlirTextConversions(function, position)
+	isText = conversions.Printable(conversions.KindAt(instance)) is "Text"
 	loaded = function.Load(Temp("v"), "%r" + instance)
 	checked = MlirMemory(function, position).Converting(Temp("vx"), "strict_text_itself", Temp("v"))
 	text = isText then List(Text) + loaded + checked else TextBits(instance, "v")
@@ -97,7 +98,7 @@ TextBits(register Number, suffix Text) Texts
 	MlirTexts(Joined, 3).TextBits(2, "b") is ("    %t3bx = llvm.load %r2 : !llvm.ptr -> f64")
 	MlirTexts(Joined, 5).TextBits(2, "b").Last.IndexOf("@strict_converted(%t5b, %t5bxc)") > 0
 	MlirTexts(Joined, 6).TextBits(1, "b").Length is 3
-	declared = MlirKinds(function).KindOf(position, register)
+	declared = MlirTextConversions(function, position).KindAt(register)
 	if declared.IndexOf(" or ") > 0
 		return MlirKindTests(function, position).EmitText(register, suffix, declared)
 	kind = MlirTextConversions(function, position).Printable(declared)

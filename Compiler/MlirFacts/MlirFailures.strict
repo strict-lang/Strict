@@ -62,9 +62,11 @@ IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 IsNativeText(callee MlirFunction, at Number) Boolean
 	MlirFailures(Showing, 3).IsNativeText(Showing, 2)
 	MlirFailures(Showing, 3).IsNativeText(Showing, 1) is false
+	MlirFailures(Showing, 3).IsNativeText(MlirTextConversions.Narrowed, 1)
 	decoder = PayloadDecoder(callee.method.instructions(at))
 	isShown = decoder.Instance >= 0 and decoder.Text(2) is "to" and decoder.Text(3) is "Strict/Text"
-	isShown and MlirTextConversions(callee, at).Helper(MlirKinds(callee).KindOf(at, decoder.Instance)) is not ""
+	conversions = MlirTextConversions(callee, at)
+	isShown and conversions.Helper(conversions.KindAt(decoder.Instance)) is not ""
 IsNativeFailing(callee MlirFunction, at Number) Boolean
 	PayloadDecoder(callee.method.instructions(at)).Text(1) is not "Strict/Number" and IsUnfailing(callee, at) is false
 IsUnfailing(callee MlirFunction, at Number) Boolean
