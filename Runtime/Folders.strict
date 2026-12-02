@@ -11,20 +11,20 @@ TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFul
 	files = Gather(folder, isRecursive, listed)
 	if files.Length is 0
 		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
-	pending = Pending(files, isMutating)
+	pending = Pending(files, isMutating, isFull)
 	mutable failed = files.Length is 0 then 1 else 0
 	if pending.Length > 0 and (isMutating or isFull)
 		failed = RunFolders(Commands("test", pending, root, isMutating, isFull))
 	else if pending.Length > 0
 		failed = Verify(pending, root, listed is "")
-	failed + Replay(files - pending, isMutating)
-Replay(cached Texts, isMutating Boolean) Number slow
+	failed + Replay(files - pending, isMutating, isFull)
+Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	logger.Capture(true) is ""
 	Folders.Replay(List(Text) + "Examples/Sum.strict", false) is 0
 	logger.Capture(false).IndexOf("All tests passed in Examples/Sum.strict") >= 0
 	mutable failed = 0
 	for cached
-		survivors = Execute(isMutating = isMutating).Cache(value)
+		survivors = Execute(isFull then "*" else "", isMutating = isMutating).Cache(value)
 		if survivors is 0
 			logger.Log(Execute.Summary(0, value))
 		failed = failed + survivors
@@ -38,13 +38,14 @@ Gather(folder Text, isRecursive Boolean, listed Text) Texts slow
 	if listed is "" and folder.EndsWith(".strict")
 		return List(Text) + folder
 	listed is "" then SourceFiles.Plain.Folder(folder, isRecursive) else File(listed).ReadLines
-Pending(files Texts, isMutating Boolean) Texts slow
+Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	Folders.Pending(List(Text) + "Missing.strict", false) is ("Missing.strict")
 	PendingFile.Save(PendingBytes) is not Error
 	Folders.Pending(List(Text) + PendingPath, false).Length is 0
+	Folders.Pending(List(Text) + PendingPath, true).Length is 1
 	known = BinarySources(Normalize(files)).Stamped.Indexed
 	for files
-		if IsChanged(value, known) or isMutating and MutationCache(value).IsCurrent is false
+		if IsChanged(value, known) or isMutating and MutationCache(value, isFull).IsCurrent is false
 			value
 Normalize(files Texts) Texts
 	Folders.Normalize(("Math/Size.strict", "./A.strict")) is ("./Math/Size.strict", "./A.strict")

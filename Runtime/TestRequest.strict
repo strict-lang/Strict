@@ -55,8 +55,9 @@ IsFlag(option Text) Boolean
 	option is in Flags or option.StartsWith("rounds:") or option.StartsWith("candidates:") or option.StartsWith("files:")
 IsFull Boolean
 	TestRequest(("Math", ".", "full")).IsFull
+	TestRequest(("Math", ".", "mutations")).IsFull and TestRequest(("Math", ".", "unit", "mutations")).IsFull is false
 	TestRequest(List(Text) + "Math").IsFull is false
-	"full" is in Options
+	"full" is in Options or "mutations" is in Options and "unit" is not in Options
 IsRecursive Boolean
 	TestRequest(("a.strict", ".", "--no-recursive")).IsRecursive is false
 	TestRequest(List(Text) + "a.strict").IsRecursive

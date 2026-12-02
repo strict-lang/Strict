@@ -1,0 +1,26 @@
+has sources Texts
+constant Base = MutationSources(List(Text) + "./Any.strict")
+Line Text
+	Base.Line.StartsWith("./Any.strict|") and Base.Line.EndsWith("|" + File("./Any.strict").Length)
+	MutationSources(("./Any.strict", "./Missing.strict")).Line.IndexOf("\t./Missing.strict|") > 0
+	Text.Combine(Marked, "\t")
+Marked Texts
+	Base.Marked is (Base.Line)
+	for sources
+		value + "|" + File(value).Modified + "|" + File(value).Length
+IsCurrent(line Text) Boolean
+	MutationSources.IsCurrent(Base.Line)
+	MutationSources.IsCurrent("./Any.strict|1|1") is false
+	MutationSources.IsCurrent("") is false
+	line is not "" and MutationSources(Paths(line)).Line is line
+Paths(line Text) Texts
+	MutationSources.Paths("a|1|1\tb|2|2") is ("a", "b")
+	for line.Split("\t")
+		value.Split("|").First
+Of(round LinkRound, path Text) MutationSources slow
+	MutationSources.Of(FileCompiler.Unlinked, "Examples/Sum.strict").sources.Length is 0
+	if round.entries.Length is 0
+		return MutationSources(List(Text))
+	source = FileCompiler.Normalize(path)
+	names = BinarySources.Names(round.entries) + LinkHomes(round).SourceNames(source, round.entries.First)
+	MutationSources(round.linker.Sourced.Named(names).sources)

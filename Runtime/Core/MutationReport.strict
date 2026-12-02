@@ -1,0 +1,82 @@
+has path Text
+has kept List(KeptMethod)
+has results Texts = List(Text)
+has isWhole = true
+constant Killed = "killed"
+constant TimedOut = "timed out"
+constant Stopped = "stopped by an error"
+constant Unwritten = "not written in the source"
+constant Verdicts = (Killed, TimedOut, Stopped, Unwritten)
+constant Path = "Examples/Algorithms/Fibonacci.strict"
+constant Kept = KeptMethod(MethodEntry.HelloRun, 1)
+constant Slow = KeptMethod(MethodEntry(MethodEntry.HelloRun, Name = "Slow"), 0, "its tests read files")
+constant Survived = "x" + Equivalence.Marker + "y"
+constant Sample = MutationReport(Path, (Kept, Slow), (Killed, Killed, TimedOut, Survived))
+Lines Texts
+	Sample.Lines.First is Sample.Counts and Sample.Lines.Last is Survived
+	List(Text) + Counts + Skipped + Survivors
+Counts Text
+	Sample.Counts.StartsWith(Path + ": 4 mutants in 1 method: 2 killed, 1 timed out, 0 stopped by an error, ")
+	Sample.Counts.EndsWith("0 not written in the source, 1 survived")
+	MutationReport(Sample, isWhole = false).Counts.EndsWith(", 1 survived (a sample: Run)")
+	mutable counts = ""
+	for Verdicts
+		counts = counts + Tally(value) + " " + value + ", "
+	names = Mutated
+	sample = isWhole then "" else " (a sample: " + Text.Combine(names, ", ") + ")"
+	made = results.Length + " mutants in " + names.Length + (names.Length is 1 then " method: " else " methods: ")
+	path + ": " + made + counts + Survivors.Length + " survived" + sample
+Tally(verdict Text) Number
+	Sample.Tally(Killed) is 2
+	mutable count = 0
+	for results
+		count = value is verdict then count + 1 else count
+	count
+Survivors Texts
+	Sample.Survivors.First is Survived and Sample.Survivors.Length is 1
+	for results
+		if value.IndexOf(Equivalence.Marker) >= 0
+			value
+Mutated Texts
+	Sample.Mutated.First is "Run" and Sample.Mutated.Length is 1
+	for kept
+		if value.budget > 0
+			value.method.Name
+Skipped Texts
+	Sample.Skipped.Last is Path + ": Slow not mutated, its tests read files"
+	missing = Missing
+	mutable skipped = List(Text)
+	if missing.Length > 0
+		skipped = skipped + Skip(missing, "native or not used by a test on the VM")
+	for Reasons
+		skipped = skipped + Skip(Name(value), value)
+	skipped
+Skip(names Texts, reason Text) Text
+	Sample.Skip(("A", "B"), "slow") is Path + ": A, B not mutated, slow"
+	path + ": " + Text.Combine(names, ", ") + " not mutated, " + reason
+Reasons Texts
+	Sample.Reasons.First is "its tests read files"
+	mutable reasons = List(Text)
+	for kept
+		if value.budget is 0 and value.reason is not in reasons
+			reasons = reasons + value.reason
+	reasons
+Name(reason Text) Texts
+	Sample.Name("its tests read files").First is "Slow"
+	for kept
+		if value.budget is 0 and value.reason is reason
+			value.method.Name
+Missing Texts
+	Sample.Missing is ("Get")
+	mutable missing = List(Text)
+	for File(path).Exists then File(path).ReadLines else List(Text)
+		name = TypeShape(List(Text)).IsMethodHeader(value) then Tokenizer(value).Tokens.First else ""
+		if name is not "" and IsKnown(name) is false
+			missing = missing + name
+	missing
+IsKnown(name Text) Boolean
+	Sample.IsKnown("Run") and Sample.IsKnown("Other") is false
+	for kept
+		if value.method.Name is name
+			return true
+	false

@@ -1,2 +1,3 @@
 has method MethodEntry
 has budget Number
+has reason Text = ""

@@ -1,7 +1,7 @@
 has path Text
 has isWhole Boolean = false
 constant Steps = 100000
-constant Version = 29
+constant Version = 30
 constant MaxRuns = 26
 constant RunWait = 90
 constant MaxItems = 1048576
@@ -10,29 +10,34 @@ constant Sample = MutationCache("Compiler/output/Cached.strict")
 constant Survived = List(Text) + "line 1: MutationSurvived"
 Stamp Text
 	Sample.Stamp.StartsWith("unit ")
-	Sample.Stamp.EndsWith(" " + Version)
+	Sample.Stamp.EndsWith(" " + Version + " " + BinarySources.CompilerStamp)
 	MutationCache("Compiler/output/Cached.strict", true).Stamp.StartsWith("whole ")
 	source = File(path).Exists then Text.Combine(File(path).ReadLines, "\n") else ""
-	(isWhole then "whole " else "unit ") + HashCode(source).number + " " + Version
+	(isWhole then "whole " else "unit ") + HashCode(source).number + " " + Version + " " + BinarySources.CompilerStamp
 Location Text
 	Sample.Location.EndsWith("Cached.mutations")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".mutations")
 IsCurrent Boolean
-	Sample.Save(Survived) is not Error and Sample.IsCurrent
+	Sample.Save(Survived, MutationSources.Base) is not Error and Sample.IsCurrent
+	Sample.Save(Survived, MutationSources(List(Text))) is not Error and Sample.IsCurrent is false
+	Sample.Save(Survived, MutationSources.Base) is not Error
 	MutationCache("Compiler/output/Cached.strict", true).IsCurrent is false
 	lines = File(Location).Exists then File(Location).ReadLines else List(Text)
 	whole = "whole " + Stamp.Substring(Stamp.IndexOf(" ") + 1, Stamp.Length - Stamp.IndexOf(" ") - 1)
-	lines.Length > 0 and (lines.First is Stamp or lines.First is whole)
-Survivors Texts
-	Sample.Save(Survived) is not Error and Sample.Survivors is Survived
+	isStamped = lines.Length > 1 and (lines.First is Stamp or lines.First is whole)
+	isStamped then MutationSources.IsCurrent(lines(1)) else false
+Lines Texts
+	Sample.Save(Survived, MutationSources.Base) is not Error and Sample.Lines is Survived
 	lines = File(Location).ReadLines
-	lines.Slice(1, lines.Length - 1)
-Save(survivors Texts)
-	Sample.Save(List(Text)) is not Error and File(Sample.Location).ReadLines is (List(Text) + Sample.Stamp)
-	File(Location).Write(Text.Combine(List(Text) + Stamp + survivors, "\n"))
+	lines.Slice(2, lines.Length - 2)
+Save(lines Texts, sourced MutationSources)
+	Sample.Save(List(Text), MutationSources.Base) is not Error
+	File(Sample.Location).ReadLines is (Sample.Stamp, MutationSources.Base.Line)
+	File(Location).Write(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
 Hold(slots Text) Texts
 	MutationCache("Compiler/output/Missing/Waiting.strict", true).Hold("Compiler/output/Missing/Deeper").Length is 0
-	Sample.Save(List(Text)) is not Error and Sample.Hold("Compiler/output/Missing/Deeper").Length is 0
+	Sample.Save(List(Text), MutationSources.Base) is not Error
+	Sample.Hold("Compiler/output/Missing/Deeper").Length is 0
 	whole = isWhole and IsCurrent is false then Claim(List(Text) + Lock) else List(Text)
 	IsCurrent then (IsReleased(whole) then List(Text) else whole) else whole + Claim(Slot(slots))
 Lock Text

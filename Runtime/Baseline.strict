@@ -7,19 +7,30 @@ constant Keeping = List(TypeEntry) + TypeEntry(Reading.First, members = List(Mem
 constant Used = List(TypeEntry) + TypeEntry("Strict/U", List(MemberEntry), List(MethodEntry) + Calling) + Keeping
 constant Libraries = Baseline(Mutants("Library.strict"))
 constant Sampled = Baseline(Mutants.Sample)
+constant Packaged = "its package is not mutated"
+constant Rooted = "base types are not mutated"
+constant Undrawn = "not drawn for this sample"
+constant Unreached = "its tests pass although it fails"
 constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem", "Strict/Text"), List(Number), -1)
 constant Rolled = InstructionEntry.Invoke(1, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
 constant Splitting = (InstructionEntry.LoadNumber(0, 0), Mutation.Marking, Rolled, Mutants.Budget, InstructionEntry.LoadNumber(1, 1), InstructionEntry.Return(0))
 constant Rolling = TypeEntry(Machine.Doubler, methods = (Mutants.Lined, MethodEntry(Mutants.Lined, Name = TestCodegen.Runner, instructions = Splitting)))
 Keep(types List(TypeEntry)) List(KeptMethod)
-	Baseline(Mutants.Sample).Keep(Mutants.Doubled).Length is 0
-	Libraries.Keep(Mutants.Doubled).Length is 0
-	methods = IsBase or IsExcluded then List(MethodEntry) else Pick(Usable(types))
-	tested = mutants.AddRunners(types, mutants.Runner(types.First), methods)
-	for methods
-		kept = Check(tested, value, TestCodegen.Runner + index)
-		if kept.budget > 0
-			kept
+	Baseline(Mutants.Sample).Keep(Mutants.Doubled).First.budget is 0
+	Libraries.Keep(Mutants.Doubled).First.reason is Rooted
+	Baseline(Mutants("Compiler/NativeBuild.strict")).Keep(Mutants.Doubled).First.reason is Packaged
+	known = Judge(types)
+	picked = Pick(Open(known))
+	tested = mutants.AddRunners(types, mutants.Runner(types.First), picked)
+	for known
+		at = picked.Index(value.method)
+		drawn = at < 0 then KeptMethod(value.method, 0, Undrawn) else Check(tested, value.method, TestCodegen.Runner + at)
+		value.reason is "" then drawn else value
+Open(known List(KeptMethod)) List(MethodEntry)
+	Sampled.Open((KeptMethod(Mutants.Twice, 0), KeptMethod(Mutants.Lined, 0, "slow"))) is (Mutants.Twice)
+	for known
+		if value.reason is ""
+			value.method
 Check(tested List(TypeEntry), method MethodEntry, runner Text) KeptMethod
 	Sampled.Check(Mutants.Doubled, Mutants.Twice, "Missing").budget is 0
 	limit = mutants.isWhole then 1 else 0.1
@@ -27,17 +38,18 @@ Check(tested List(TypeEntry), method MethodEntry, runner Text) KeptMethod
 	begun = Process.Elapsed
 	reason = Reason(started, runner, limit)
 	budget = Budget(begun)
-	if reason is not "" and mutants.part is ""
-		logger.Log(mutants.path + ": " + method.Name + " is not mutated, " + reason)
-	KeptMethod(method, reason is "" and IsRun(tested, method, runner) then budget else 0)
+	why = reason is "" and IsRun(tested, method, runner) is false then Unreached else reason
+	KeptMethod(method, why is "" then budget else 0, why)
 Methods(kept List(KeptMethod)) List(MethodEntry)
 	Sampled.Methods(List(KeptMethod) + KeptMethod(Mutants.Twice, 2)).First is Mutants.Twice
 	for kept
-		value.method
+		if value.budget > 0
+			value.method
 Budgets(kept List(KeptMethod)) Numbers
-	Sampled.Budgets(List(KeptMethod) + KeptMethod(Mutants.Twice, 2)) is (2)
+	Sampled.Budgets((KeptMethod(Mutants.Twice, 2), KeptMethod(Mutants.Twice, 0))) is (2)
 	for kept
-		value.budget
+		if value.budget > 0
+			value.budget
 Budget(started Number) Number
 	Baseline.Budget(Process.Elapsed) is 0.001
 	Baseline.Budget(Process.Elapsed - 1) < 10.1
@@ -65,18 +77,18 @@ Reaching(types List(TypeEntry)) Texts
 			if name is not in reaching and isBorrowed is false and IsReaching(method, reaching)
 				reaching.Add(name)
 	reaching
-Usable(types List(TypeEntry)) List(MethodEntry)
-	Baseline(Mutants.Sample).Usable(Mutants.Doubled).Length is 0
-	Sampled.Usable(List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Mutants.Lined)).Length is 1
-	Sampled.Usable(List(TypeEntry) + Rolling).Length is 0
+Judge(types List(TypeEntry)) List(KeptMethod)
+	Baseline(Mutants.Sample).Judge(Mutants.Doubled).First.reason is Mutants.Lineless
+	Sampled.Judge(List(TypeEntry) + TypeEntry(Rolling, methods = List(MethodEntry) + Mutants.Lined)).First.reason is ""
+	Sampled.Judge(List(TypeEntry) + Rolling).First.reason is "its tests use input or Random"
 	reaching = Reaching(types)
 	runner = mutants.Runner(types.First)
-	for mutants.Mutate(types.First)
-		reason = Inputs(value, TypeEntry.ShortName(types.First.Name) + "." + value.Name, runner, reaching)
-		if reason is not "" and mutants.part is ""
-			logger.Log(mutants.path + ": " + value.Name + " is not mutated, " + reason)
-		if reason is ""
-			value
+	short = TypeEntry.ShortName(types.First.Name) + "."
+	general = IsBase then Rooted else (IsExcluded then Packaged else "")
+	for types.First.methods
+		if value.Name.StartsWith(TestCodegen.Runner) is false and types.First.ConstantSlot(value) < 0
+			own = general is "" then mutants.Skip(value) else general
+			KeptMethod(value, 0, own is "" then Inputs(value, short + value.Name, runner, reaching) else own)
 Inputs(method MethodEntry, name Text, runner MethodEntry, reaching Texts) Text
 	Sampled.Inputs(Reader, "T.Read", Calling, List(Text) + "T.Read") is "it uses input or Random"
 	Sampled.Inputs(Calling, "T.Call", Calling, List(Text)) is ""

@@ -46,10 +46,7 @@ RunTests(typeName Text, runner Text = TestCodegen.Runner) Number
 	Hello.RunTests("HelloLogger") is 0
 	Machine(Hello, deadline = 0.001).RunTests("HelloLogger") is 1
 	Defaulting.RunTests("Pair") is 5
-	main = Natives(types).TypeOf(typeName)
-	tests = main.Callee(runner, 0, "None", List(Text))
-	instance = Start(main)
-	result = Execute(tests, Bound(main, instance, tests, List(VmValue), instance), main.Name)
+	result = ProgramRun(value).Test(typeName, runner)
 	result.kind is "Strict/Error" then 1 else result.number
 Start(main TypeEntry) VmValue
 	Defaulting.Start(Defaulting.types.First).items.Last.number is 5
