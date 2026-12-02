@@ -3,6 +3,7 @@ has position Number
 constant Norming = MlirGrouped(MlirFunction(MlirGroups.Norming.function, Group = 11), 2)
 constant Doubling = MlirGrouped(MlirSteps.Doubling, 2)
 constant Calling = MlirGrouped(MlirGroups.Norming.function, 11)
+constant Outside = MlirGrouped(MlirFunction(MlirGroups.Norming.function, method = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0)))), 1)
 constant Remembering = MlirGrouped(Norming.function, 11)
 constant Allocated = " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 constant Plain = ("    %inside = arith.cmpi slt, %at, %count : i64", "    cf.cond_br %inside, ^body, ^exit")
@@ -69,8 +70,10 @@ Keep(called Texts, register Number) Texts
 	Calling.Keep(List(Text) + "    call", 9) is Checking + "    call" + Joining
 	Calling.Keep(List(Text) + "    call", 9)(5) is "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64"
 	MlirGrouped(MlirGroups.Norming.function, 7).Keep(List(Text) + "    call", 5) is ("    call")
+	Outside.Keep(List(Text) + "    call", 0) is ("    call")
 	begin = function.method.LoopBeginOf(position)
-	counted = begin >= 0 then MlirInstruction(function, begin).Collection is "" else false
+	isLooped = function.method.instructions(begin).kind is InstructionType.LoopBegin
+	counted = isLooped then MlirInstruction(function, begin).Collection is "" else false
 	call = (counted then MlirGroups(function, 0).Adding(position) else 0) < 1 then -1 else MlirGroups(function, begin).Call
 	call is not position then called else Key(MlirGroups(function, begin).Size(position)) + called + Rejoin(register)
 Key(size Text) Texts

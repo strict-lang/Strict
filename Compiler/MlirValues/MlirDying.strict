@@ -7,6 +7,11 @@ constant Dropped = InstructionEntry.Return(4)
 constant Numbered = MlirDying(MlirFunction(Dropping.function, method = MethodEntry(Dropping.function.method, declaredType = "Strict/Number")), 10)
 constant Tripled = MlirFlats.Making.instructions.Slice(0, 9) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "moved") + InstructionEntry.Return(0)
 constant Sweeping = MlirFunction(MlirFlats.Made.function, method = MethodEntry("Run", List(MemberEntry), "Strict/Number", Tripled))
+constant Given = MethodEntry(MlirChanged.Next, declaredType = "Strict/Ticker")
+constant Ticker = TypeEntry("Strict/Ticker", MlirInstances.Outer.members, List(MethodEntry) + Given)
+constant Ticking = (InstructionEntry.Invoke(0, ("Strict/Ticker", "Next", "Strict/Ticker"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ticker"))
+constant Reading = MethodEntry("Run", List(MemberEntry), "None", Ticking + InstructionEntry(InstructionType.FieldLoad, "count", (2, 0, -1)))
+constant Lending = MlirDying(MlirFunction((Ticker, MlirChanged.Caller), MlirChanged.Caller, Reading), 1)
 constant Guarding = ("a", "b %t#same, x", "c", "d")
 constant Guard = "    %t#sv = llvm.load %v_start : !llvm.ptr -> f64"
 constant Unset = ("    %t#sz = arith.cmpf oeq, %t#o, %zero : f64", "    %t#sa = arith.ori %t#same, %t#ss : i1")
@@ -41,7 +46,30 @@ IsReleased(name Text, seed Text) Boolean
 	Dropping.IsReleased("moved", "")
 	MlirDying(Sweeping, 9).IsReleased("moved", "") is false
 	MlirOwned(Sweeping, 9).Store(Tripled(9)).Length is 2
-	(MlirOwnership(function).IsOwned(name, 0, seed) or MlirCarried(function).IsCarried(name)) and IsSwept(name) is false
+	isKept = IsSwept(name) or IsLent
+	isKept is false and (MlirOwnership(function).IsOwned(name, 0, seed) or MlirCarried(function).IsCarried(name))
+IsLent Boolean
+	Lending.IsLent
+	MlirDying(MlirChanged.Taking.function, 1).IsLent is false
+	Dropping.IsLent is false
+	steps = function.method.instructions
+	if steps(position).kind is not InstructionType.StoreRegisterToVariable
+		return false
+	stored = steps(position).payload(0)
+	writer = MlirKinds(function).Writer(position, stored)
+	if writer >= 0 then steps(writer).payload(0) is stored else true
+		return false
+	for at, register in Range(position + 1, steps.Length), LoadReuse(steps).Reads(steps(at))
+		if register is not stored and IsOlder(register, at)
+			return true
+	false
+IsOlder(register Number, at Number) Boolean
+	Lending.IsOlder(0, 2)
+	Lending.IsOlder(5, 2) is false
+	Lending.IsOlder(0, 0) is false
+	writer = MlirKinds(function).Writer(at, register)
+	isOlder = writer >= 0 and writer < position
+	isOlder then MlirOwnership(function).IsHeap(MlirKinds(function).KindOf(at, register)) else false
 Mutated Texts
 	Dropping.Mutated is ("moved")
 	MlirDying(Seeding, 4).Mutated.Length is 0

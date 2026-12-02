@@ -1,0 +1,43 @@
+mutable items Numbers
+mutable pot Pot
+mutable count Number
+mutable label Text
+constant Start = Tally((1, 2), Pot((1, 2)), 3, "a")
+Return(amount Number) Tally
+	Tally.Start.Return(5).items(0) is 1
+	items(0) = amount
+	value
+ReturnAll(amount Number) Tally
+	Tally.Start.ReturnAll(5).count is 3
+	Tally.Start.Label(5) is "aa!"
+	Tally.Start.ReturnAll(5).label is "a"
+	count = amount
+	label = label + "!"
+	value
+ReturnPot(amount Number) Tally
+	Tally.Start.ReturnPot(5).pot.items(0) is 1
+	pot = Pot((amount, 2))
+	value
+Pass(amount Number) Number
+	Tally.Start.Pass(5) is 1
+	items(0) = amount
+	First(value)
+Read(amount Number) Number
+	Tally.Start.Read(5) is 15
+	items(0) = amount
+	value.items(0) * 10 + items(0)
+ReadGrown(amount Number) Number
+	Tally.Start.ReadGrown(5) is 23
+	items = items + amount
+	value.items.Length * 10 + items.Length
+Loop(amount Number) Number
+	Tally.Start.Loop(5) is 35
+	for items.Length
+		items(index) = amount
+	value.items.Sum * 10 + items(0)
+Label(amount Number) Text
+	Tally.Start.Label(5) is "aa!"
+	ReturnAll(amount).label + label
+First(tally Tally) Number
+	Tally.Start.First(Tally.Start) is 1
+	tally.items(0)
