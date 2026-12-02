@@ -8,6 +8,8 @@ Left(entered Number)
 Expired Text
 	""
 Overran(elapsed Number, place Text) Text
+Rest(tests Number) Number
+	tests * 0
 Watch(place Text, kind Number) Number
 Busy(depth Number, step Number) Number
 Limit(seconds Number, message Text)

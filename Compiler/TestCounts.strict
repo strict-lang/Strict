@@ -3,9 +3,7 @@ has exitCode Number
 has types List(TypeEntry)
 constant Line = "Test too slow: A(1) is 1 in Run at A.strict:line 2"
 constant Stopped = " (stopped, "
-constant Starting = InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Start", "Strict/Number", "place", "isSlow"), (0, 1), -1)
-constant Three = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Starting, Starting, Starting))
-constant Runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(MethodEntry) + Three)
+constant Runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
 constant Late = TestCounts("Test passed: a\nTest failed: b\n" + Line + " (300 ms)", 2, Runners)
 constant Ended = TestCounts("Test failed: b\n" + Line + Stopped + "the rest", 1, Runners)
 Count(start Text) Number
@@ -28,17 +26,8 @@ Started Number
 	Late.Started is 3
 	TestCounts("", 0, List(TypeEntry) + TypeEntry.HelloLogger).Started is 0
 	mutable count = 0
-	for type, method in types, type.methods
-		if method.Name is TestCodegen.Runner
-			count = count + Starts(method)
-	count
-Starts(method MethodEntry) Number
-	TestCounts.Starts(Three) is 3
-	TestCounts.Starts(MethodEntry.HelloRun) is 0
-	mutable count = 0
-	for method.instructions
-		if value.kind is InstructionType.Invoke and value.texts(1) is "Start" and value.texts(0).EndsWith("/TestBudget")
-			count = count + 1
+	for types
+		count = count + SlowTests.Count(value)
 	count
 Summary(path Text) Text
 	Late.Summary("A.strict") is "1 tests failed, 1 too slow, 0 not judged in A.strict"

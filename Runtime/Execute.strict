@@ -40,7 +40,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	mutable host = value
 	mutable failed = 0
 	for paths
-		hit = value is in stale then Answer(0, known) else Answer(Cache(value), known)
+		hit = value is in stale then Answer(TestBudget.Rest(index - paths.Length), known) else Answer(Cache(value), known)
 		got = value is in stale then host.Verify(value, root, isQuiet, files, types, stale.Length is 1) else hit
 		host = value is in stale then Execute(host, known = got.known) else host
 		if got.code is 0 and isQuiet is false and quietUntil is 0
@@ -139,6 +139,7 @@ Complete(cache BinaryFile, root Text, files Texts, stamped BinarySources, isOwn 
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	home = Directory.Current
 	machine = Constants(trial.Covers(types) then trial.Prepare(types, path) else Start(types, path)).SeedMachine(cached)
+	ignore(TestBudget.Rest(SlowTests.Count(types.First)))
 	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
 	failed = SlowTests.Total(counted)
 	Directory.Change(home)

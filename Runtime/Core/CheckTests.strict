@@ -10,6 +10,7 @@ constant DoubleCode = ("has number", "Doubled Number", "	Doubling(2).Doubled is 
 constant TripleCode = ("has number", "Tripled Number", "	Tripling(0).Tripled is 0", "	number + Doubling(number).Doubled")
 constant SixCode = ("has number", "Sixfolded Number", "	Sixfold(2).Sixfolded is 12", "	Tripling(number).Tripled * 2")
 constant HangLines = ("Spin Number", "	Hangs.Spin is 1", "	mutable count = 0", "	for as long as Process.Elapsed >= 0", "		count = count + 1", "	count")
+constant StuckLines = ("Wait Number", "	Stuck.Wait is 1", "	Process.Wait(40)", "	1", "Next Number", "	Stuck.Next is 4", "	4")
 constant PolicyHead = ("has logger", "constant Fixture = Policy.Value + 1", "Run Number", "	logger.Log(\"application\")", "	0", "Value Number slow", "	Policy.Value is 7", "	let started = Process.Elapsed")
 constant PolicyMid = ("	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	logger.Log(\"manual fixture\")", "	count > 0 then 7 else 0")
 constant PolicyTail = ("Quick Number", "	Policy.Quick is 3", "	3", "FixtureUsed Number slow", "	Policy.Fixture is 8", "	Fixture")
@@ -67,6 +68,9 @@ CheckSharedBudget(folder Text) slow
 	File(sharedSource).Write(SharedBudgetCode)
 	CheckPass(RunTests("test " + sharedSource + " unit", Pooled), "", "SharedVm")
 	CheckPass(RunTests("test " + sharedSource + " unit native", Pooled), "", "SharedNative")
+	File(folder + "/Stuck.strict").Write(StuckLines)
+	stuck = RunTests("test " + folder + "/Stuck.strict unit", Alone)
+	CheckFail(stuck, "Tests not judged: 1 in this file, files not tested: 0", "Stuck")
 CheckLazy(folder Text) slow
 	File(folder + "/LazyFixture.strict").Write(LazyHead + LazyTail)
 	lazy = RunTests("test " + folder + "/LazyFixture.strict unit", Pooled)

@@ -713,9 +713,44 @@
     cf.br ^wait
   ^report:
     %printed = llvm.call @printf(%format, %name) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
+    %restSlot = llvm.mlir.addressof @strict_test_rest : !llvm.ptr
+    %rest = llvm.load %restSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isKnown = arith.cmpi sge, %rest, %zero : i64
+    cf.cond_br %isKnown, ^counted, ^quit
+  ^counted:
+    %filesSlot = llvm.mlir.addressof @strict_test_rest_files : !llvm.ptr
+    %files = llvm.load %filesSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %restFormatLengths = llvm.mlir.addressof @strict_test_rest_format : !llvm.ptr
+    %restFormat = llvm.getelementptr %restFormatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %counted = llvm.call @printf(%restFormat, %rest, %files) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, i64, i64) -> i32
+    cf.br ^quit
+  ^quit:
     func.call @strict_flush() : () -> ()
     func.call @strict_test_quit() : () -> ()
     return
+  }
+  // the tests of the file on the VM that did not start yet (-1 is unknown, native tests) and the files after it, for a
+  // process that has to end (strict_test_failed)
+  llvm.mlir.global internal @strict_test_rest(-1 : i64) : i64
+  llvm.mlir.global internal @strict_test_rest_files(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_test_rest_format("\3C\00\00\00\00\00\00\00\3C\00\00\00\00\00\00\00Tests not judged: %lld in this file, files not tested: %lld\0A\00") : !llvm.array<77 x i8>
+  // a negative number is the files left: -1 for none after this one
+  func.func private @strict_testbudget_rest(%self: f64, %tests: f64) -> f64 {
+    %none = arith.constant 0.0 : f64
+    %minusOne = arith.constant -1.0 : f64
+    %files = arith.subf %minusOne, %tests : f64
+    %restSlot = llvm.mlir.addressof @strict_test_rest : !llvm.ptr
+    %filesSlot = llvm.mlir.addressof @strict_test_rest_files : !llvm.ptr
+    %restCount = arith.fptosi %tests : f64 to i64
+    %filesCount = arith.fptosi %files : f64 to i64
+    %hasTests = arith.cmpf oge, %tests, %none : f64
+    cf.cond_br %hasTests, ^tests, ^files
+  ^tests:
+    llvm.store %restCount, %restSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return %none : f64
+  ^files:
+    llvm.store %filesCount, %filesSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return %none : f64
   }
   // a unit test is timed on the CPU time of its thread (word 7 of its slot), other processes compiling meanwhile do
   // not count; without such a clock (web, macOS) on the wall clock, the wall guard (word 8) still ends a hung test
@@ -825,6 +860,12 @@
     %wallBits = arith.bitcast %wall : f64 to i64
     %startSlot = llvm.getelementptr %slot[10] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %wallBits, %startSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    %restSlot = llvm.mlir.addressof @strict_test_rest : !llvm.ptr
+    %restBefore = llvm.load %restSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %restLess = arith.subi %restBefore, %one : i64
+    %hasRest = arith.cmpi sgt, %restBefore, %zero : i64
+    %restAfter = arith.select %hasRest, %restLess, %restBefore : i64
+    llvm.store %restAfter, %restSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %watchingSlot = llvm.mlir.addressof @strict_test_watching : !llvm.ptr
     %watching = llvm.atomicrmw xchg %watchingSlot, %one acq_rel : !llvm.ptr, i64
     %active = arith.cmpi ne, %watching, %zero : i64

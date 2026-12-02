@@ -1,5 +1,5 @@
 - the reuse decision and the cycle counter change (7ac4955b, cc720910, NativeRuntime.mlir) have no unit test, reuse is off (2026-12-02)
-- a unit test stuck in a call into the operating system on the VM without the server (2026-12-02) ends the process after 5 s, the summary with the number of tests not judged is missing there (native runs have it) and files after it are not tested; with the server the call is waited for
+- a unit test stuck in a call into the operating system on the VM without the server ends the process after 5 s, the files after it are counted but not tested (2026-12-02), with the server the call is waited for
 - the VM asks for the test deadline at every method call since 2026-12-02 (every 64th level before): the cost was within the noise of a loaded PC (Fib(27), 15 alternating runs, fastest 6.38 and 6.98, median 10.0 and 9.1 billion cycles), to repeat on a quiet one
 - two native builds of one unchanged program differ (2026-12-02, reported by Solver, not reproduced here): Hold.exe 2103296 and 2102784 bytes with one strict.exe after clearing caches, which caches and the cause are open
 - not run since the Slow tests were brought inside the VM limit (2026-11-30): the Slow tests of NeuralNetworks and `strict test . nightly` as a whole, both need the GPU
