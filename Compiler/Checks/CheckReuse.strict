@@ -1,0 +1,34 @@
+constant Drain = ("mutable left Number", "Step(depth Number) Number", "	left = left - 1", "	depth is 0 then left else Step(depth - 1)")
+constant Shelf = ("mutable items Numbers", "Fill(amount Number) Number", "	items(0) = amount", "	items(0)", "Make(depth Number) Shelf", "	depth is 0 then Shelf(List(Number) + 1 + depth) else Make(depth - 1)")
+constant RunHead = ("Run Number", "	warmed = Wrong + Wrong + Wrong", "	mutable failures = warmed", "	for 4", "		failures = failures + Wrong", "	failures")
+constant Wrongs = ("Wrong Number", "	rolled = (Roll(9) is Roll(9) then 1 else 0) + (Through(9) is Through(9) then 1 else 0) + (Even(4) is Even(4) then 1 else 0)", "	rolled + Files + Clocks + Shelves + Drained")
+constant FileHead = ("Files Number", "	path = \"Compiler/output/ReuseSources.txt\"", "	File(path).Write(\"1\")", "	before = Size(path, 3) + Sized(path, 3)", "	File(path).Write(\"12345\")")
+constant FileTail = ("	Size(path, 3) + Sized(path, 3) is before * 5 then 0 else 10", "Clocks Number", "	before = Clock(3)", "	Clock(3) > before and Now(3) >= before then 0 else 100")
+constant ShelfRun = ("Shelves Number", "	mutable shelf = Shelf.Make(2)", "	before = shelf.items(0)", "	shelf.Fill(50) is 50 and before is 1 then 0 else 1000")
+constant DrainRun = ("Drained Number", "	mutable drain = Drain(100)", "	first = drain.Step(1)", "	first is 98 and drain.left is 98 then 0 else 10000")
+constant Rolls = ("Roll(count Number) Number", "	mutable total = 0", "	for count", "		total = total + 1000000.Random", "	total", "Draw Number", "	1000000.Random")
+constant Throughs = ("Through(count Number) Number", "	mutable total = 0", "	for count", "		total = total + Draw", "	total")
+constant Evens = ("Even(count Number) Number", "	count is 0 then Draw else Odd(count - 1)", "Odd(count Number) Number", "	count is 0 then 0 else Even(count - 1)")
+constant Sizes = ("Size(path Text, count Number) Number", "	mutable total = 0", "	for count", "		total = total + File(path).ReadText.Length", "	total", "Read(path Text) Number", "	File(path).ReadText.Length")
+constant Sizeds = ("Sized(path Text, count Number) Number", "	mutable total = 0", "	for count", "		total = total + Read(path)", "	total")
+constant Clocking = ("Clock(count Number) Number", "	mutable total = 0", "	for count", "		total = total + Process.Elapsed", "	total")
+constant Nows = ("Now(count Number) Number", "	mutable total = 0", "	for count", "		total = total + Time.Now", "	total")
+constant Program = RunHead + Wrongs + FileHead + FileTail + ShelfRun + DrainRun + Rolls + Throughs + Evens + Sizes + Sizeds + Clocking + Nows
+Run Number
+	folder = "Compiler/output/ReuseCheck" + 1000000.Random.Floor
+	result = Check(folder)
+	Directory.Delete(folder)
+	result is Error then result else 0
+Check(folder Text) slow
+	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	File(folder + "/Drain.strict").Write(Drain)
+	File(folder + "/Shelf.strict").Write(Shelf)
+	File(folder + "/ReuseSources.strict").Write(("has logger") + Program)
+	built = Process.RunTool("strict", "build " + folder + "/ReuseSources.strict")
+	if built.exitCode is not 0
+		return Error(built.Output + built.error)
+	ran = Process.RunTool(folder + "/ReuseSources" + extension, "")
+	if ran.exitCode is not 0
+		return Error("ReusedChangingResult: " + ran.exitCode + "\n" + ran.Output + ran.error)

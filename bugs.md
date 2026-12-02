@@ -1,1 +1,3 @@
+- a literal list in a mutable member is written in place (2026-12-02, native, also without reuse): `Shelf` with `mutable items Numbers` and `Fill(amount)` doing `items(0) = amount`, `mutable shelf = Shelf((1, 2))` four times in a loop starts with 1, 100, 101, 102 instead of 1 each time, the constant list itself is changed
+- `held = Make(4)`, `mutable copy = held`, `copy.Fill(50)` changes held.items too (2026-12-02, native, same Shelf)
 - not run since the Slow tests were brought inside the VM limit (2026-11-30): the Slow tests of NeuralNetworks and `strict test . nightly` as a whole, both need the GPU

@@ -71,10 +71,10 @@ Members Texts
 IsSealed(inspected MlirFunction, depth Number) Boolean
 	MlirReuse(Counting).IsSealed(Counting, 0)
 	MlirReuse(Counting).IsSealed(MlirFunction(Counting, method = Timed), 0) is false
+	if MlirRepeatable(inspected).IsChanging
+		return false
 	for inspected.method.instructions
 		if value.kind is InstructionType.Invoke and value.texts.Length > 1 and IsItself(value) is false
-			if TypeEntry.ShortName(value.texts(0)) is in Changing
-				return false
 			callees = MlirCallees(inspected.types).Call(inspected, index)
 			if callees.Length > 0 and (depth >= 3 or IsSealed(callees.First, depth + 1) is false)
 				return false
@@ -97,10 +97,7 @@ IsKeyable(typeName Text) Boolean
 	false
 IsUnchanging(type TypeEntry) Boolean
 	MlirReuse(Shaped).IsUnchanging(Listed) and MlirReuse(Shaped).IsUnchanging(Growing) is false
-	for type.members
-		if value.typeName.IndexOf("Mutable") >= 0
-			return false
-	true
+	MlirSteady(function.types).IsUnchanging(type, List(Text) + TypeEntry.ShortName(type.Name))
 IsCounted Boolean
 	MlirReuse(Counting).IsCounted is false and MlirReuse(Instanced).IsCounted
 	MlirReuse(MlirFunction(Shaped, method = MethodEntry(TailCalls.Counting, declaredType = "Strict/Listed"))).IsCounted

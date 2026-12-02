@@ -12,11 +12,4 @@ Sealing(table Dictionary(Text, Number)) Dictionary(Text, Number)
 Changes Numbers
 	Rowed.Changes is (0, 0, 1)
 	for functions
-		IsChanging(value) then 1 else 0
-IsChanging(function MlirFunction) Boolean
-	Rowed.IsChanging(Rowed.functions.Last) and Rowed.IsChanging(Rowed.functions.First) is false
-	for function.method.instructions
-		isCall = value.kind is InstructionType.Invoke and value.texts.Length > 1
-		if isCall and TypeEntry.ShortName(value.texts(0)) is in MlirReuse.Changing
-			return true
-	false
+		MlirRepeatable(value).IsChanging then 1 else 0
