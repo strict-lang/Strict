@@ -70,6 +70,7 @@ CheckSharedBudget(folder Text) slow
 	CheckPass(RunTests("test " + sharedSource + " unit native", Pooled), "", "SharedNative")
 	File(folder + "/Stuck.strict").Write(StuckLines)
 	stuck = RunTests("test " + folder + "/Stuck.strict unit", Alone)
+	File(folder + "/Stuck.strict").Delete
 	CheckFail(stuck, "Tests not judged: 1 in this file, files not tested: 0", "Stuck")
 CheckLazy(folder Text) slow
 	File(folder + "/LazyFixture.strict").Write(LazyHead + LazyTail)
