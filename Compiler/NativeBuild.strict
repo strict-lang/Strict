@@ -135,7 +135,7 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	result = ToolRunner(executable).Clean(Process.RunTool(executable, ""))
 	logger.Log(result.Output.Trim)
 	if ToolRunner.IsCrash(result.exitCode) is false
-		logger.Log(Execute.Summary(result.exitCode, path, true))
+		logger.Log(TestCounts(result.Output, result.exitCode, module.types).Summary(path))
 	if isCounting
 		File(executable).Delete
 		File(base + ".mlir").Delete

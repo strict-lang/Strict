@@ -151,7 +151,7 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	Machine(Frame.Doubling, isQuiet = true, isSampling = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
 	if depth > Invocation.MaxDepth
 		return VmValue.OfError("StackOverflow")
-	stopped = deadline > 0 or depth % 64 is 0 then MutationCache.Stop(deadline) else ""
+	stopped = MutationCache.Stop(deadline)
 	if stopped is not ""
 		return VmValue.OfError(stopped)
 	frame = Frame(value, method, owner, depth)
@@ -217,5 +217,7 @@ IsShown(message Text, isLate Boolean) Boolean
 	Machine(Hello, isQuiet = true).IsShown("  got: 1", false)
 	Machine(Hello, isQuiet = true).IsShown("Test slow: a", false)
 	Machine(Hello, isQuiet = true).IsShown("Slow: a", false)
-	isReport = message.StartsWith("Test failed: ") or message.StartsWith("Test slow: ") or message.StartsWith("Slow: ")
+	Machine(Hello, isQuiet = true).IsShown("Test too slow: a", false)
+	isSlow = message.StartsWith("Test slow: ") or message.StartsWith("Test too slow: ") or message.StartsWith("Slow: ")
+	isReport = isSlow or message.StartsWith("Test failed: ")
 	isQuiet is false or isLate or isReport or message.StartsWith("  got: ")

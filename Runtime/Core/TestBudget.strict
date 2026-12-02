@@ -8,7 +8,6 @@ Left(entered Number)
 Expired Text
 	""
 Overran(elapsed Number, place Text) Text
-Overrun(elapsed Number) Number
 Watch(place Text, isSlow Boolean) Number
 Busy(depth Number, step Number) Number
 Limit(seconds Number, message Text)

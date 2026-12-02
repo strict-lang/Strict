@@ -683,12 +683,11 @@
     %result = llvm.inttoptr %found : i64 to !llvm.ptr
     return %result : !llvm.ptr
   }
-  llvm.mlir.global internal constant @strict_test_timeout("\A1\00\00\00\00\00\00\00\A1\00\00\00\00\00\00\00Test failed: %s\0A  got: TestDurationMustNotExceedTwoHundredMilliseconds: unit test exceeded 200 ms; end the method header with slow for explicit functional tests\0A\00") : !llvm.array<178 x i8>
+  llvm.mlir.global internal constant @strict_test_timeout("\4F\00\00\00\00\00\00\00\4F\00\00\00\00\00\00\00Test too slow: %s (stopped, the tests after it in this process are not judged)\0A\00") : !llvm.array<96 x i8>
   llvm.mlir.global internal constant @strict_test_unavailable("\6D\00\00\00\00\00\00\00\6D\00\00\00\00\00\00\00Test failed: %s\0A  got: TestBudgetWatchdogUnavailable: cannot enforce the unit-test deadline on this platform\0A\00") : !llvm.array<126 x i8>
-  llvm.mlir.global internal constant @strict_test_vm_timeout("\55\00\00\00\00\00\00\00\55\00\00\00\00\00\00\00Test failed: %s\0A  got: TestMustNotRunOverSixtySecondsOnTheVm: mark the method native\0A\00") : !llvm.array<102 x i8>
   llvm.mlir.global internal constant @strict_test_slow("\52\00\00\00\00\00\00\00\52\00\00\00\00\00\00\00Test slow: %s has run 1 s on the VM, mark the method native (it fails after 60 s)\0A\00") : !llvm.array<99 x i8>
-  // a served request (output is its caller) gets the message and only its work fails, else the process ends; kind 0
-  // is a unit test over its deadline, 1 no watchdog on this platform, 2 a test that ran 60 s on the VM
+  // ends the process for a test that cannot be stopped (native code, a hosted call on the VM), kind 1 is no watchdog on
+  // this platform, a test that stops by itself or at a VM check is reported by its runner (strict_testbudget_finish)
   func.func private @strict_test_failed(%place: i64, %kind: i64, %output: i64) {
     %zero = arith.constant 0 : i64
     %one64 = arith.constant 1 : i64
@@ -697,13 +696,8 @@
     %timeoutFormat = llvm.getelementptr %timeoutFormatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %unavailableFormatLengths = llvm.mlir.addressof @strict_test_unavailable : !llvm.ptr
     %unavailableFormat = llvm.getelementptr %unavailableFormatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %vmFormatLengths = llvm.mlir.addressof @strict_test_vm_timeout : !llvm.ptr
-    %vmFormat = llvm.getelementptr %vmFormatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %unavailable = arith.cmpi eq, %kind, %one64 : i64
-    %two64 = arith.constant 2 : i64
-    %isVm = arith.cmpi eq, %kind, %two64 : i64
-    %unitFormat = arith.select %unavailable, %unavailableFormat, %timeoutFormat : !llvm.ptr
-    %format = arith.select %isVm, %vmFormat, %unitFormat : !llvm.ptr
+    %format = arith.select %unavailable, %unavailableFormat, %timeoutFormat : !llvm.ptr
     %served = arith.cmpi ne, %output, %zero : i64
     cf.cond_br %served, ^answer, ^process
   ^answer:
@@ -986,6 +980,13 @@
     %expired = llvm.cmpxchg %stateSlot, %one, %zero acq_rel acquire : !llvm.ptr, i64
     %seen = arith.constant 3 : i64
     %reported = llvm.cmpxchg %stateSlot, %seen, %zero acq_rel acquire : !llvm.ptr, i64
+    // a state left over is from the setup line of this test, only a test line resets it (strict_testbudget_finish)
+    %wasExpired = llvm.extractvalue %expired[1] : !llvm.struct<(i64, i1)>
+    %wasReported = llvm.extractvalue %reported[1] : !llvm.struct<(i64, i1)>
+    %setupSlow = arith.ori %wasExpired, %wasReported : i1
+    %freshSlow = arith.extui %setupSlow : i1 to i64
+    %freshSlowSlot = llvm.getelementptr %deadlineSlot[12] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %freshSlow, %freshSlowSlot : i64, !llvm.ptr
     %slow = arith.cmpf une, %isSlow, %zeroFloat : f64
     cf.cond_br %slow, ^untimed, ^watch
   ^watch:
@@ -1035,7 +1036,7 @@
     cf.cond_br %missing, ^untimed, ^timed
   ^untimed:
     %wallEnded = func.call @strict_clock() : () -> f64
-    cf.br ^done(%unshifted, %wallEnded : f64, f64)
+    cf.br ^done(%unshifted, %wallEnded, %claim : f64, f64, i1)
   ^timed:
     %versionSlot = llvm.getelementptr %deadlineSlot[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %version = llvm.atomicrmw add %versionSlot, %one acq_rel : !llvm.ptr, i64
@@ -1067,24 +1068,22 @@
     %stopped = llvm.extractvalue %reported[1] : !llvm.struct<(i64, i1)>
     %unreported = arith.xori %stopped, %true : i1
     %late = arith.andi %overrun, %unreported : i1
-    %failed = arith.ori %late, %unseen : i1
+    %unstopped = arith.ori %late, %unseen : i1
+    %failed = arith.ori %unstopped, %stopped : i1
+    %slowSlot = llvm.getelementptr %deadlineSlot[12] : (!llvm.ptr) -> !llvm.ptr, i64
     cf.cond_br %failed, ^failed, ^shifted
   ^failed:
-    llvm.store %one, %stateSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %placeSlot = llvm.getelementptr %deadlineSlot[2] : (!llvm.ptr) -> !llvm.ptr, i64
-    %place = llvm.load %placeSlot : !llvm.ptr -> i64
-    %watchStateSlot = llvm.getelementptr %deadlineSlot[11] : (!llvm.ptr) -> !llvm.ptr, i64
-    %watchState = llvm.load %watchStateSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %two = arith.constant 2 : i64
-    %wasVm = arith.cmpi eq, %watchState, %two : i64
-    %kind = arith.select %wasVm, %two, %zero : i64
-    func.call @strict_test_failed(%place, %kind, %output) : (i64, i64, i64) -> ()
+    llvm.store %one, %slowSlot : i64, !llvm.ptr
     cf.br ^shifted
   ^shifted:
+    // a unit test over its limit is reported too slow by its runner: its time is negative until the next test starts
+    %slow = llvm.load %slowSlot : !llvm.ptr -> i64
+    %wasSlow = arith.cmpi ne, %slow, %zero : i64
+    %isTooSlow = arith.andi %wasSlow, %wasArmed : i1
     %shiftSlot = llvm.getelementptr %deadlineSlot[4] : (!llvm.ptr) -> !llvm.ptr, i64
     %shift = llvm.load %shiftSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> f64
-    cf.br ^done(%shift, %now : f64, f64)
-  ^done(%moved: f64, %ended: f64):
+    cf.br ^done(%shift, %now, %isTooSlow : f64, f64, i1)
+  ^done(%moved: f64, %ended: f64, %isOver: i1):
     %measuredZero = arith.constant 0.0 : f64
     %isWallStart = arith.cmpf olt, %started, %measuredZero : f64
     %wallFinished = func.call @strict_clock() : () -> f64
@@ -1095,7 +1094,12 @@
     %seconds = arith.subf %passed, %moved : f64
     %thousand = arith.constant 1000.0 : f64
     %elapsed = arith.mulf %seconds, %thousand : f64
-    return %elapsed : f64
+    // a quick test line after a stopped setup line has the limit as its time
+    %unitLimit = arith.constant 200.0 : f64
+    %longer = arith.maximumf %elapsed, %unitLimit : f64
+    %below = arith.negf %longer : f64
+    %judged = arith.select %isOver, %below, %elapsed : f64
+    return %judged : f64
   }
   // a shared constant initializes on first use, once per run: its time does not count for the test that first used
   // it (the outermost of nested constants measures, the deadline is held off while it computes and then moves later)
@@ -1293,7 +1297,8 @@
     %next = arith.addi %index, %one : i64
     cf.br ^scan(%next : i64)
   }
-  // a test on the VM (word 10 is its wall start) is logged once after 1 s and fails after 60 s like an expired one
+  // a test on the VM (word 10 is its wall start) is logged once after 1 s and expires after 60 s, its frames stop at
+  // their next check; without a check 5 s after that (a hosted call) a process that is no server ends
   func.func private @strict_test_vm(%slot: !llvm.ptr) {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -1311,7 +1316,12 @@
     %place = llvm.load %placeSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %outputSlot = llvm.getelementptr %slot[6] : (!llvm.ptr) -> !llvm.ptr, i64
     %output = llvm.load %outputSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %limit = arith.constant 60.0 : f64
+    %expiredSlot = llvm.getelementptr %slot[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    %expiredState = llvm.load %expiredSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPending = arith.cmpi eq, %expiredState, %one : i64
+    %longest = arith.constant 60.0 : f64
+    %grace = arith.constant 5.0 : f64
+    %limit = arith.select %isPending, %grace, %longest : f64
     %over = arith.cmpf ogt, %ran, %limit : f64
     cf.cond_br %over, ^stop, ^second
   ^second:
@@ -1336,19 +1346,25 @@
     func.call @strict_flush() : () -> ()
     cf.br ^done
   ^stop:
-    %disarmed = llvm.cmpxchg %startSlot, %startBits, %zero acq_rel acquire : !llvm.ptr, i64
-    %won = llvm.extractvalue %disarmed[1] : !llvm.struct<(i64, i1)>
-    cf.cond_br %won, ^fail, ^done
-  ^fail:
-    llvm.store %two, %stateSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %isServed = arith.cmpi ne, %output, %zero : i64
-    cf.cond_br %isServed, ^expire, ^quit
+    cf.cond_br %isPending, ^stuck, ^expire
   ^expire:
-    %expiredSlot = llvm.getelementptr %slot[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    %wallBits = arith.bitcast %wall : f64 to i64
+    %moved = llvm.cmpxchg %startSlot, %startBits, %wallBits acq_rel acquire : !llvm.ptr, i64
+    %won = llvm.extractvalue %moved[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %won, ^mark, ^done
+  ^mark:
+    llvm.store %two, %stateSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %marked = llvm.cmpxchg %expiredSlot, %zero, %one acq_rel acquire : !llvm.ptr, i64
     cf.br ^done
+  ^stuck:
+    %isLocal = arith.cmpi eq, %output, %zero : i64
+    cf.cond_br %isLocal, ^disarm, ^done
+  ^disarm:
+    %disarmed = llvm.cmpxchg %startSlot, %startBits, %zero acq_rel acquire : !llvm.ptr, i64
+    %ended = llvm.extractvalue %disarmed[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %ended, ^quit, ^done
   ^quit:
-    func.call @strict_test_failed(%place, %two, %zero) : (i64, i64, i64) -> ()
+    func.call @strict_test_failed(%place, %zero, %zero) : (i64, i64, i64) -> ()
     cf.br ^done
   ^done:
     return
@@ -1384,7 +1400,11 @@
     %outputSlot = llvm.getelementptr %deadlineSlot[6] : (!llvm.ptr) -> !llvm.ptr, i64
     %output = llvm.load %outputSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %served = arith.cmpi ne, %output, %zero : i64
-    %expiring = arith.andi %same, %served : i1
+    %vmSlot = llvm.getelementptr %deadlineSlot[10] : (!llvm.ptr) -> !llvm.ptr, i64
+    %vmStart = llvm.load %vmSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %onVm = arith.cmpi ne, %vmStart, %zero : i64
+    %stoppable = arith.ori %served, %onVm : i1
+    %expiring = arith.andi %same, %stoppable : i1
     cf.cond_br %expiring, ^expire, ^local
   ^expire:
     %disarmed = llvm.cmpxchg %deadlineSlot, %bits, %zero acq_rel acquire : !llvm.ptr, i64
@@ -1392,6 +1412,8 @@
     cf.cond_br %stillRunning, ^mark, ^done
   ^mark:
     %stateSlot = llvm.getelementptr %deadlineSlot[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    %expiredBits = arith.bitcast %wall : f64 to i64
+    %moved = llvm.cmpxchg %vmSlot, %vmStart, %expiredBits acq_rel acquire : !llvm.ptr, i64
     %marked = llvm.cmpxchg %stateSlot, %zero, %one acq_rel acquire : !llvm.ptr, i64
     cf.br ^done
   ^local:
@@ -1432,10 +1454,7 @@
   ^asked:
     %output = func.call @strict_output_handle() : () -> i64
     %served = arith.cmpi ne, %output, %zero : i64
-    cf.cond_br %served, ^mine, ^done(%running : f64)
-  ^mine:
-    %claim = arith.constant true
-    %slot = func.call @strict_test_mine(%claim) : (i1) -> !llvm.ptr
+    %slot = func.call @strict_test_mine(%served) : (i1) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %missing = llvm.icmp "eq" %slot, %null : !llvm.ptr
     cf.cond_br %missing, ^done(%running : f64), ^state
@@ -1446,7 +1465,10 @@
     cf.cond_br %isGone, ^disconnected, ^timed
   ^timed:
     %isOver = arith.cmpi ne, %state, %zero : i64
-    cf.cond_br %isOver, ^expired, ^listen
+    %isSocketRequest = arith.cmpi sgt, %output, %zero : i64
+    cf.cond_br %isOver, ^expired, ^heeding
+  ^heeding:
+    cf.cond_br %isSocketRequest, ^listen, ^done(%running : f64)
   ^expired:
     %seen = llvm.cmpxchg %stateSlot, %one, %three acq_rel acquire : !llvm.ptr, i64
     %watchStateSlot = llvm.getelementptr %slot[11] : (!llvm.ptr) -> !llvm.ptr, i64
@@ -1465,12 +1487,9 @@
     %since = arith.subf %now, %heard : f64
     %pause = arith.constant 0.02 : f64
     %due = arith.cmpf oge, %since, %pause : f64
-    cf.cond_br %due, ^check, ^done(%running : f64)
-  ^check:
-    llvm.store %now, %heardSlot : f64, !llvm.ptr
-    %isSocket = arith.cmpi sgt, %output, %zero : i64
-    cf.cond_br %isSocket, ^peek, ^done(%running : f64)
+    cf.cond_br %due, ^peek, ^done(%running : f64)
   ^peek:
+    llvm.store %now, %heardSlot : f64, !llvm.ptr
     %hungUp = func.call @strict_test_hungup(%output) : (i64) -> i1
     cf.cond_br %hungUp, ^cancel, ^done(%running : f64)
   ^cancel:
@@ -11220,6 +11239,15 @@
     %counted = arith.select %unhandled, %one, %result : f64
     %sum = arith.addf %total, %counted : f64
     return %sum : f64
+  }
+  // the exit code of a test executable: its failed and its too slow tests (counted in steps of 65536)
+  func.func private @strict_test_code(%counted: f64) -> i32 {
+    %step = arith.constant 65536 : i32
+    %whole = arith.fptosi %counted : f64 to i32
+    %slow = arith.divsi %whole, %step : i32
+    %failed = arith.remsi %whole, %step : i32
+    %code = arith.addi %failed, %slow : i32
+    return %code : i32
   }
   llvm.mlir.global internal constant @strict_trace_skipping("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00\09... (skipped \00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_trace_lines("\07\00\00\00\00\00\00\00\07\00\00\00\00\00\00\00 lines)\00") : !llvm.array<24 x i8>

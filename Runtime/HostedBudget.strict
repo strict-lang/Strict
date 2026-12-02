@@ -1,7 +1,6 @@
 has call Invocation
 constant Overran = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place"), (0, 1), -1), List(VmValue), VmValue.None))
 constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Busy", "Strict/Number", "depth", "step"), (0, 1), -1), List(VmValue), VmValue.None))
-constant Overrun = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Overrun", "Strict/Number", "elapsed"), 0, -1), List(VmValue), VmValue.None))
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", false)), TestBudget.Finish(TestBudget.Start("b", false))).Minimum < 9
@@ -20,11 +19,9 @@ Result VmValue
 Measure(arguments List(VmValue)) VmValue
 	Overran.Measure((VmValue.OfNumber(5), VmValue.OfText("A"))).text is ""
 	Busy.Measure((VmValue.OfNumber(0), VmValue.OfNumber(1))).number is 0
-	Overrun.Measure(List(VmValue) + VmValue.OfNumber(5)).number is 0
 	Finished.Measure(List(VmValue) + VmValue.OfNumber(0)).kind is "Number"
 	if call.MethodName is "Overran"
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
 	if call.MethodName is "Busy"
 		return VmValue.OfNumber(TestBudget.Busy(arguments(0).number, arguments(1).number))
-	elapsed = arguments(0).number
-	VmValue.OfNumber(call.MethodName is "Overrun" then SlowTests.Overrun(elapsed) else TestBudget.Finish(elapsed))
+	VmValue.OfNumber(TestBudget.Finish(arguments(0).number))

@@ -1,17 +1,17 @@
-constant Slowest = 1000
 constant Recommended = 500
 Overran(elapsed Number, place Text) Text
-	SlowTests.Overran(1200, "a").StartsWith("Test failed: a took 1200 ms on the VM")
 	SlowTests.Overran(700, "a").StartsWith("Test slow: a took 700 ms on the VM, from 500 ms on")
 	SlowTests.Overran(400, "a") is ""
 	took = place + " took " + elapsed.Round + " ms on the VM"
-	if elapsed > Slowest
-		return "Test failed: " + took + ", slow tests may take " + Slowest + " ms at most: mark the method native"
 	elapsed > Recommended then "Test slow: " + took + ", from " + Recommended + " ms on mark the method native" else ""
-Overrun(elapsed Number) Number
-	SlowTests.Overrun(1200) is 1
-	SlowTests.Overrun(5) is 0
-	elapsed > Slowest then 1 else 0
+Slow(counted Number) Number
+	SlowTests.Slow(TestCodegen.SlowStep * 3 + 2) is 3
+	SlowTests.Slow(2) is 0
+	(counted / TestCodegen.SlowStep).Floor
+Total(counted Number) Number
+	SlowTests.Total(TestCodegen.SlowStep * 3 + 2) is 5
+	SlowTests.Total(7) is 7
+	counted % TestCodegen.SlowStep + Slow(counted)
 Marker(path Text) Text
 	SlowTests.Marker("Examples/Sum.strict").EndsWith("Examples/obj/Sum.slowpassed")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".slowpassed")

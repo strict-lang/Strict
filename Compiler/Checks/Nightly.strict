@@ -116,7 +116,7 @@ Cause(text Text) Text
 	for text.Lines
 		trimmed = value.Trim
 		isNamed = trimmed.IndexOf(".strict:line") >= 0 and trimmed.StartsWith("Test passed") is false
-		if trimmed.StartsWith("Test failed") or trimmed.StartsWith("Error") or isNamed
+		if trimmed.StartsWith("Test failed") or trimmed.StartsWith("Test too slow") or trimmed.StartsWith("Error") or isNamed
 			return trimmed
 	for text.Lines
 		if value.IndexOf("failed") >= 0 or value.IndexOf("issues") >= 0 and value.IndexOf("issues: 0") < 0

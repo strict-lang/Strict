@@ -139,10 +139,11 @@ Complete(cache BinaryFile, root Text, files Texts, stamped BinarySources, isOwn 
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	home = Directory.Current
 	machine = Constants(trial.Covers(types) then trial.Prepare(types, path) else Start(types, path)).SeedMachine(cached)
-	failed = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
+	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
+	failed = SlowTests.Total(counted)
 	Directory.Change(home)
 	if failed > 0
-		logger.Log(Summary(failed, path))
+		logger.Log(Summary(failed, path, false, SlowTests.Slow(counted)))
 	if failed is 0 and selection is "*" and IsEdited(path) is false
 		SlowTests.Pass(path)
 	Answer(failed, known, constants = Constants(machine).Record(cached))
@@ -168,13 +169,15 @@ HasRun(type TypeEntry) Boolean
 		if value.Name is "Run"
 			return true
 	false
-Summary(failed Number, path Text, isNative = false) Text slow
+Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
+	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"
 	Execute.Summary(0, "Validators/ProjectRules.strict").EndsWith("ProjectRules.strict native")
 	Execute.Summary(0, "Validators/ProjectRules.strict", true).EndsWith("ProjectRules.strict")
 	note = isNative then "" else SlowTests.NativeNote(path)
-	failed is 0 then "All tests passed in " + path + note else failed + " tests failed in " + path
+	late = slow > 0 then ", " + slow + " too slow, " + unjudged + " not judged" else ""
+	failed is 0 then "All tests passed in " + path + note else failed - slow + " tests failed" + late + " in " + path
 Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, isSampling = false) Machine
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "Examples/HelloLogger.strict").folder is "Examples"
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "A.strict", true).isTracing

@@ -8,6 +8,7 @@ constant Valued = MemberEntry("values", "Strict/Numbers", Frames.initial, false)
 constant Mixed = MlirEntry(MlirFunction(Framed.entry, method = MethodEntry("Run", (Loud, Valued), "Strict/Number", List(InstructionEntry))))
 constant Both = MlirEntry(Counted.entry, List(MlirFunction) + Counted.entry)
 constant Framed = MlirEntry(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
+constant Testing = MlirFunction(Framed.entry, method = MethodEntry(Framed.entry.method, Name = TestCodegen.Runner))
 constant Folders = TypeCodegen("Strict/Folders", ("Run(folder = \"Content\") Number", "\t0"), ValueCodegen.NoTypes, List(Text)).Entry
 constant FolderGlobal = " @dp" + MlirClosures.Wide("Content") + " "
 constant Foldered = MlirEntry(MlirFunction(List(TypeEntry) + Folders, Folders, Folders.methods.First))
@@ -58,10 +59,13 @@ Code Text
 	Counted.Code is "    %code = arith.constant 0 : i32"
 	Framed.Code is "    %code = arith.fptosi %result : f64 to i32"
 	MlirEntry(Framed.entry, List(MlirFunction) + Framed.entry).Code is "    %code = arith.fptosi %total1 : f64 to i32"
+	MlirEntry(Testing).Code is "    %code = func.call @strict_test_code(%result) : (f64) -> i32"
 	Framed.Arguments(0) is "    %argindex0 = arith.constant 1 : i32"
 	Framed.Arguments(1).StartsWith("    %arg0giventext = func.call @strict_argument(%argc, %argv, %argindex0)")
 	total = others.Length is 0 then "%result" else "%total" + others.Length
 	returned = TypeEntry.ShortName(entry.method.returnType) is "Number"
+	if entry.method.Name is TestCodegen.Runner
+		return "    %code = func.call @strict_test_code(" + total + ") : (f64) -> i32"
 	returned then "    %code = arith.fptosi " + total + " : f64 to i32" else "    %code = arith.constant 0 : i32"
 Others Texts
 	Counted.Others.Length is 0

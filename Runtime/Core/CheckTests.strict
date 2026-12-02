@@ -1,6 +1,6 @@
 constant ToolSeconds = 90
 constant ProbePath = "Bytecode/PolicyProbe.strict"
-constant DeadlineName = "TestDurationMustNotExceedTwoHundredMilliseconds"
+constant DeadlineName = "Test too slow: "
 constant PauseLines = ("constant Seconds = 0.25", "Pause Number slow", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < Seconds", "		count = count + 1", "	count > 0 then 1 else 0")
 constant LazyHead = ("has logger", "constant Shared = Created", "Created Text", "	logger.Log(\"fixture computed\")", "	\"seven\"")
 constant LazyTail = ("Check Text", "	LazyFixture.Check is \"seven\"", "	Shared is \"seven\"", "	Shared + Shared is \"sevenseven\"", "	false then Shared else \"seven\"")
@@ -17,6 +17,7 @@ constant WaitLines = ("Delay Number", "	Waiting.Delay is 1", "	let started = Pro
 constant LoopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
 constant Pooled = ("set STRICT_THREADS=8&& ", "STRICT_THREADS=8 ")
 constant NoThreads = ("set STRICT_THREADS=& ", "env -u STRICT_THREADS ")
+constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
 constant ShortDeadline = ("set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& ", "STRICT_SERVER=0 STRICT_DEADLINE=2 ")
 constant WindowsOrphans = ("logger.Log(Process.RunTool(\"cmd\", \"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\").exitCode to Text)", "logger.Log(Process.Find(\"cmd\").Start(\"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\") to Text)")
 constant LinuxOrphans = ("logger.Log(Process.RunTool(\"sh\", \"-c 'sleep 6; echo alive > MARK'\").exitCode to Text)", "logger.Log(Process.Find(\"sh\").Start(\"-c 'sleep 6; echo alive > MARK'\") to Text)")
@@ -82,6 +83,10 @@ CheckHangs(folder Text) slow
 	CheckFail(RunTests("test " + hangs + " unit", Pooled), DeadlineName, "HangsVm")
 	CheckFail(RunTests("test " + hangs + " unit native", Pooled), DeadlineName, "HangsNative")
 	CheckFail(RunTests("check " + folder, Pooled), DeadlineName, "HangsCheck")
+	File(folder + "/Zebra.strict").Write(Rename("Zebra", "0.04"))
+	batch = RunTests("test " + folder + " unit", Alone)
+	CheckFail(batch, DeadlineName + "Hangs.Spin", "HangsBatch")
+	CheckFail(batch, "All tests passed in " + folder + "/Zebra.strict", "JudgedAfterHang")
 CheckPolicy(folder Text) slow
 	File(folder + "/Policy.strict").Write(PolicyHead + PolicyMid + PolicyTail)
 	source = folder + "/Policy.strict"
@@ -112,7 +117,7 @@ CheckWaiting(folder Text) slow
 		return Error("BrokenFileStoppedFolder: " + broken.Output)
 	CheckFail(broken, "LoopBodyMissing", "BrokenFile")
 CheckProbe slow
-	File(ProbePath).Write(ProbeLines)
+	File(ProbePath).Write(Rename("PolicyProbe", "0.15"))
 	unitRes = RunTests("test " + ProbePath + " unit", Pooled)
 	natRes = RunTests("test " + ProbePath + " unit native", Pooled)
 	full = RunTests("test " + ProbePath, Pooled)
@@ -122,10 +127,10 @@ CheckProbe slow
 	if badUnit or natRes.exitCode is not 0 or "Test passed" is in natRes.Output
 		return Error("InternalTestedAutomatically")
 	CheckPass(full, "Test passed: PolicyProbe.Delay", "ExplicitInternalProbe")
-ProbeLines Texts
-	ProbeLines.Length is WaitLines.Length
+Rename(name Text, seconds Text) Texts
+	Rename("A", "1").Length is WaitLines.Length
 	for WaitLines
-		value.Replace("Waiting", "PolicyProbe").Replace("0.04", "0.15")
+		value.Replace("Waiting", name).Replace("0.04", seconds)
 CheckShares(folder Text) slow
 	isWin = Process.OperatingSystem is "Windows"
 	tool = isWin then "cmd" else "sh"
