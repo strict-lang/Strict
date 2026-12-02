@@ -45,7 +45,8 @@ Parameters(methods Scope, isContract Boolean) Scope
 		if shape.IsMethodHeader(value)
 			entries = HeaderEntries(HeaderTokens(Tokenizer(value).Tokens), methods).Parameters
 			scope = scope.WithAll(entries.names, entries.types)
-	added = Changes(lines).Add(Changes(lines, true).Add(Steps(List(Text)).Members(lines)))
+	touched = ChangedParameters(lines).Add(Steps(List(Text)).Members(lines))
+	added = Changes(lines).Add(Changes(lines, true).Add(touched))
 	scope.WithAll(added.names, added.types)
 Of(methods Scope, members Scope, names Texts) Scope
 	Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").TypeOf("from") is "x"

@@ -1,0 +1,149 @@
+has inference TypeInference
+has scope
+has current Scope
+constant Calls = ("Call", "MethodCall", "Binary", "List", "Index")
+constant Choices = ("then", "else", "and", "or")
+constant TalMethods = Scope(("Note", "Size", "Same", "Copy"), ("Number", "Number", "Tal", "Tal"))
+constant TalChanges = Scope(("Note", "Note types", "Note changes"), ("amount", "Number", "changes"))
+constant ShowMethods = Scope(("Show", "Pass", "Read", "All"), ("Text", "Number", "Number", "Numbers"))
+constant ShowTouches = Scope(("Pass", "Pass types", "Pass touches 0", "Read touches 0", "Hand touches 0"), ("tal", "Tal", "Note", "Size", "*"))
+constant TalMembers = Scope(("note", "items", "size"), ("Number", "Numbers", "Number"))
+constant BoxMembers = Scope("tal", "Tal")
+constant Plain = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant AllMembers = (TalMembers, BoxMembers) + Plain
+constant Types = KnownTypes(("Tal", "Shower", "Number", "List", "Text"), AllMembers, (TalMethods, ShowMethods) + Plain, (TalChanges, ShowTouches) + Plain)
+constant Locals = Scope(("self type", "tal", "tal mutable", "other", "other mutable", "fixed", "tals", "tals mutable"), ("Shower", "Tal", "mutable", "Tal", "mutable", "Tal", "Tals", "mutable"))
+constant Showing = SharedArguments(TypeInference(Types, List(Scope) + Types.members), Locals, ShowMethods)
+constant OwnTypes = KnownTypes(("Tal", "Text"), (TalMembers, KnownTypes.NoMembers), (TalMethods, KnownTypes.NoMembers), (TalChanges.With("Text changes", "changes"), KnownTypes.NoMembers))
+constant Owning = SharedArguments(TypeInference(OwnTypes, List(Scope) + OwnTypes.members), Scope("self type", "Tal"), TalMethods)
+Issue(statement SyntaxNode) Text
+	Showing.Of("Show(tal, tal.Note(5))").StartsWith("ArgumentMustNotBeChangedInItsCall: Show(tal, tal.Note(5))")
+	Showing.Of("Show(tal.Note(5), tal)") is not "" and Showing.Of("tal.Copy(tal.Note(5))") is not ""
+	Showing.Of("Show(other, tal.Note(5))") + Showing.Of("Show(fixed, tal.Note(5))") is ""
+	Showing.Of("Show(tal, tal.Size)") + Showing.Of("Show(tal.note, tal.Note(5))") is ""
+	Showing.Of("Show(tal.items, tal.Note(5))") is not "" and Showing.Of("Show(tal.Same, 1, tal.Note(5))") is not ""
+	Showing.Of("Show(tal, Pass(tal))") is not "" and Showing.Of("Show(tal, Read(tal))") is ""
+	Showing.Of("(tal, tal.Note(5))") is not "" and Showing.Of("tal.Note(5) + tal.note") is ""
+	Change(statement).Length is 0 then "" else Find(statement)
+Of(text Text) Text
+	Showing.Of("tal.Note(5)") is ""
+	Issue(StatementParser(Tokenizer(text).Tokens).ParseStatement)
+Find(node SyntaxNode) Text
+	Showing.Find(SyntaxNode("Body", "", SyntaxNode.one)) is ""
+	if node.Kind is "Body"
+		return ""
+	clash = Clash(node)
+	if clash is not ""
+		return clash
+	for node.children
+		found = Find(value)
+		if found is not ""
+			return found
+	""
+Clash(node SyntaxNode) Text
+	Showing.Of("1 + Show(1, Show(tal, tal.Note(5)))") is not ""
+	Showing.Of("fixed.Size > 1 then tal else tal.Same") is ""
+	Showing.Of("tal.Note(1) > 2 then tal else tal.Same") is ""
+	if node.Kind is not in Calls or node.Kind is "Binary" and node.text is in Choices
+		return ""
+	for node.children
+		clash = ClashOf(node, index, Change(value))
+		if clash is not ""
+			return clash
+	""
+ClashOf(node SyntaxNode, at Number, changed Texts) Text
+	Showing.ClashOf(SyntaxNode.sum, 0, List(Text) + "tal") is ""
+	for node.children
+		names = index is at then List(Text) else Pass(value)
+		for names
+			if value is in changed
+				change = node.children(at) to Text
+				named = value + ", call " + change + " first and keep its result in a variable"
+				return "ArgumentMustNotBeChangedInItsCall: " + node + " passes " + value + " and " + change + " changes " + named
+	""
+Change(node SyntaxNode) Texts
+	Showing.Change(SyntaxNode("Identifier", "tal")).Length is 0
+	if node.Kind is "Body"
+		return List(Text)
+	mutable changed = Direct(node) + Hand(node)
+	for node.children
+		changed = changed + Change(value)
+	changed
+Direct(node SyntaxNode) Texts
+	Showing.Direct(MutatingCheck.Ticking).Length is 0
+	Owning.Direct(SyntaxNode("Identifier", "Text")).Length is 0
+	Owning.Direct(SyntaxNode("Identifier", "Note")).Length > 0
+	if node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
+		return DirectOf(node.children(0), node.text)
+	isName = node.Kind is in ("Identifier", "Call") and scope.TypeOf(node.text) is ""
+	isOwn = isName and inference.types.IsKnown(node.text) is false
+	(isOwn then IsChanging(scope.TypeOf("self type"), node.text) else false) then Own else List(Text)
+DirectOf(target SyntaxNode, method Text) Texts
+	Showing.DirectOf(SyntaxNode("Identifier", "tal"), "Note") is ("tal", "value")
+	Showing.DirectOf(SyntaxNode("Identifier", "tal"), "Size").Length is 0
+	isVariable = target.Kind is "Identifier" and scope.TypeOf(target.text + " mutable") is not ""
+	(isVariable then IsChanging(TypeOf(target), method) else false) then Name(target.text) else List(Text)
+IsChanging(type Text, method Text) Boolean
+	Showing.IsChanging("Tal", "Note") and Showing.IsChanging("Tal", "Size") is false
+	inference.types.ParameterScope(type).TypeOf(method + " changes") is not ""
+Name(name Text) Texts
+	Showing.Name("tal") is ("tal", "value") and Showing.Name("other") is ("other")
+	name is in inference.types.MembersOf(scope.TypeOf("self type")).names then (name, "value") else List(Text) + name
+Own Texts
+	Showing.Own is ("value", "tal")
+	mutable names = List(Text) + "value"
+	for inference.types.MembersOf(scope.TypeOf("self type")).names
+		if scope.TypeOf(value + " mutable") is not ""
+			names = names + value
+	names
+Hand(node SyntaxNode) Texts
+	Showing.Hand(SyntaxParser("Pass", "(", "tal", ")").Parse) is ("tal", "value")
+	Showing.Hand(SyntaxParser("Read", "(", "tal", ")").Parse).Length is 0
+	if node.Kind is not in ("Call", "MethodCall")
+		return List(Text)
+	start = node.Kind is "MethodCall" then 1 else 0
+	isBuilt = start is 0 and inference.types.IsKnown(node.text)
+	owner = start is 1 then TypeOf(node.children(0)) else isBuilt then node.text else scope.TypeOf("self type")
+	mutable changed = List(Text)
+	for node.children
+		isVariable = index >= start and value.Kind is "Identifier" and scope.TypeOf(value.text + " mutable") is not ""
+		if isVariable then IsTouched(owner, isBuilt then "from" else node.text, index - start, value) else false
+			changed = changed + Name(value.text)
+	changed
+IsTouched(owner Text, method Text, at Number, argument SyntaxNode) Boolean
+	Showing.IsTouched("Shower", "Pass", 0, SyntaxNode("Identifier", "tal"))
+	Showing.IsTouched("Shower", "Hand", 0, SyntaxNode("Identifier", "tal"))
+	Showing.IsTouched("Shower", "Hand", 1, SyntaxNode("Identifier", "tal")) is false
+	type = TypeOf(argument)
+	parameters = inference.types.ParameterScope(owner)
+	if Changes.HasChanges(inference.types.ParameterScope(type)) is false
+		return false
+	for parameters.TypeOf(method + ChangedParameters.Marker + at).Split(",")
+		if value is ChangedParameters.Given or IsChanging(type, value)
+			return true
+	parameters.TypeOf(" trait") is not ""
+Pass(node SyntaxNode) Texts
+	Showing.Pass(SyntaxNode("Identifier", "tal")) is ("tal")
+	Showing.Pass(SyntaxNode("Identifier", "fixed")).Length is 0
+	Showing.Pass(SyntaxParser(Tokenizer("tals(0)").Tokens).Parse) is ("tals")
+	Showing.Pass(SyntaxParser(Tokenizer("tal.note").Tokens).Parse).Length is 0
+	if IsObject(TypeOf(node)) is false
+		return List(Text)
+	isNamed = node.Kind is in ("Identifier", "Call")
+	isVariable = isNamed and (node.text is "value" or scope.TypeOf(node.text + " mutable") is not "")
+	mutable names = isVariable then List(Text) + node.text else List(Text)
+	for node.children
+		names = names + Pass(value)
+	names
+IsObject(type Text) Boolean
+	Showing.IsObject("Tal") and Showing.IsObject("Numbers") and Showing.IsObject("Unknown")
+	(Showing.IsObject("Text") or Showing.IsObject("Number") or Showing.IsObject("Shower")) is false
+	if type is in ("Text", "Number", "Boolean", "Character", "None", "Error")
+		return false
+	parameters = inference.types.ParameterScope(type)
+	isList = inference.types.IsPlural(type) or inference.types.BaseName(type) is in ("List", "Dictionary")
+	isOpen = type is in ("Unknown", "Generic", "Any", "") or parameters.TypeOf(" trait") is not ""
+	isList or isOpen or Changes.HasChanges(parameters)
+TypeOf(node SyntaxNode) Text
+	Showing.TypeOf(SyntaxNode("Identifier", "tal")) is "Tal"
+	inference.TypeOf(node, scope, current)

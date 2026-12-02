@@ -48,7 +48,9 @@ IsInlinable(at Number) Boolean
 	length = Line(at + 1).Length + inlined.Length - name.Length
 	fits = length + (inlined.Count(" ") > 0 then 2 else 0) <= Limits.MaxCharacters
 	isOnce = Uses(next, name) is 1 and IsUsedLater(name, at + 2) is false
-	fits and isOnce and IsReordered(inlined, next, name) is false and IsRebound(inlined, next, name) is false
+	isShared = SharedLines(lines).IsShared(inlined, next, at)
+	isMoved = isShared or IsReordered(inlined, next, name) or IsRebound(inlined, next, name)
+	fits and isOnce and isMoved is false
 Declare(line Text) Text
 	Inlines(("Run", "\tlet total = 1")).Declare("\tlet total = 1") is "total"
 	Inlines(("Run", "\ttotal = 1")).Declare("\ttotal = 1") is "total"

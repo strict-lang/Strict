@@ -96,7 +96,8 @@ Apply(roots List(MlirFunction)) MlirReach slow
 	mutable prepared = Prepare(roots)
 	saved = prepared.memory.Call("|closure")
 	if saved is "" or prepared.memory.Call("|dirty") is "1"
-		return prepared.Store(prepared.Reachable(roots, roots, List(Numbers)))
+		found = prepared.Reachable(roots, roots, List(Numbers))
+		return prepared.Store(found)
 	prepared.Replay(saved)
 Store(found MlirRecursion) MlirReach
 	Counting.Store(MlirRecursion.Idle).memory.Call("|dirty") is ""

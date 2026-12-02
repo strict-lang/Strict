@@ -1,0 +1,63 @@
+has lines Texts
+constant Marker = " touches "
+constant Given = "*"
+constant Paint = ("Paint(ticker Ticker, count Number) Number", "\tticker.Next + count.Floor", "Pass(ticker Ticker) Number", "\tPaint(ticker, 1)")
+constant Keep = ("Copy(ticker Ticker) Number", "\tmutable own = ticker", "\town.Next", "Set(ticker Ticker)", "\tticker = other.ticker")
+constant Painting = ChangedParameters(Paint + Keep)
+constant Painted = Painting.Add(KnownTypes.NoMembers)
+Add(scope Scope) Scope
+	Painted.TypeOf("Paint touches 0") is "Next" and Painted.TypeOf("Paint touches 1") is "Floor"
+	Painted.TypeOf("Pass touches 0") is Given and Painted.TypeOf("Copy touches 0") is ""
+	mutable added = scope
+	shape = TypeShape(lines)
+	for lines
+		if shape.IsMethodHeader(value)
+			added = AddMethod(added, HeaderTokens(Tokenizer(value).Tokens), index)
+	added
+AddMethod(scope Scope, header HeaderTokens, at Number) Scope
+	Painting.AddMethod(KnownTypes.NoMembers, HeaderTokens(Tokenizer("Run").Tokens), 0).names.Length is 0
+	mutable added = scope
+	for header.ParameterNames
+		touched = Text.Combine(Touch(value, at), ",")
+		if touched is not ""
+			added = added.With(header.tokens(0) + Marker + index, touched)
+	added
+Touch(name Text, at Number) Texts
+	Painting.Touch("ticker", 0) is ("Next") and Painting.Touch("ticker", 7) is (Given)
+	Painting.Touch("other", 7).Length is 0
+	mutable touched = List(Mutable(Text))
+	for Body(at)
+		if value.IndexOf(name) >= 0
+			touched = touched + Uses(Tokenizer(value.TrimStart).Tokens, name)
+	touched.Unique
+Body(at Number) Texts
+	Painting.Body(4).Length is 2
+	Painting.Body(7) is ("\tticker = other.ticker")
+	mutable body = List(Mutable(Text))
+	for Range(at + 1, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return body
+		body.Add(lines(value))
+	body
+Uses(tokens Texts, name Text) Texts
+	Painting.Uses(("ticker", ".", "Next", "+", "a", ".", "ticker"), "ticker") is ("Next")
+	Painting.Uses(("Show", "(", "ticker", ",", "1", ")"), "ticker") is (Given)
+	Painting.Uses(("ticker", ".", "count"), "ticker").Length is 0
+	Painting.Uses(("ticker", "+", "1"), "ticker").Length is 0
+	for tokens
+		use = value is name and Before(tokens, index) is not "." then Use(tokens, index) else ""
+		if use is not ""
+			use
+Before(tokens Texts, at Number) Text
+	Painting.Before(("a", "b"), 1) is "a"
+	Painting.Before(("a", "b"), 0) is ""
+	at > 0 then tokens(at - 1) else ""
+Use(tokens Texts, at Number) Text
+	Painting.Use(("a", "=", "1"), 0) is Given and Painting.Use(("a", "is", "1"), 0) is ""
+	Painting.Use(List(Text) + "a", 0) is "" and Painting.Use(("(", "a", ")"), 1) is Given
+	Painting.Use(("x", "a", ")"), 1) is ""
+	next = at + 1 < tokens.Length then tokens(at + 1) else ""
+	called = next is "." and at + 2 < tokens.Length then tokens(at + 2) else ""
+	if called.Lower is not called
+		return called
+	next is "=" or Before(tokens, at) is in ("(", ",") and next is in (")", ",") then Given else ""

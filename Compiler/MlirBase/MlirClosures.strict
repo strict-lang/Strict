@@ -87,7 +87,8 @@ Seal(node Number) Number
 	group = sums.Length + 1
 	for Range(first, top)
 		groups(stack(value)) = group
-	sums.Add((Own(first) + Children(first, group)) % Limit)
+	sum = (Own(first) + Children(first, group)) % Limit
+	sums.Add(sum)
 	top = first
 	sums.Last
 Start(node Number) Number

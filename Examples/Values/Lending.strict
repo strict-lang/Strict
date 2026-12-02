@@ -1,21 +1,4 @@
 constant Size = 50
-Joined Text
-	Lending.Joined is "1 1"
-	mutable tally = Giving.Make
-	Describe(tally, tally.Pass(5))
-Describe(tally Tally, passed Number) Text
-	Lending.Describe(Giving.Make, 7) is "1 7"
-	tally.items(0) + " " + passed
-Listed Text
-	Lending.Listed is "1 1, 5 5, 6 6, "
-	mutable tally = Giving.Make
-	mutable log = ""
-	for 3
-		log = log + Count(tally.items, tally.Pass(5 + index)) + ", "
-	log
-Count(items Numbers, passed Number) Text
-	Lending.Count((4, 2), 7) is "4 7"
-	items(0) + " " + passed
 Iterated Number
 	Lending.Iterated is 1717
 	mutable tally = Tally(Fill(Size), Pot.Make, 3, "")

@@ -47,7 +47,8 @@ Issue(scoped ScopedStatement, current Scope) Text
 	Ticked.IsChangingCall(SyntaxNode("Member", "Next", List(SyntaxNode)), Holding, Holding) is false
 	Ticked.IsChangingCall(SyntaxNode("MethodCall", "Next", Ticking.children), Holding, Holding)
 	changing = Changing(scoped.statement, scoped.scope, current)
-	changing is "" then Redeclare(scoped, current) else changing
+	lost = changing is "" then SharedArguments(inference, scoped.scope, current).Issue(scoped.statement) else changing
+	lost is "" then Redeclare(scoped, current) else lost
 Redeclare(scoped ScopedStatement, current Scope) Text
 	Counting.Redeclare(ScopedStatement(Letting, Counted.With("a let", "let"), 0), Counted) is "NameAlreadyDeclared: a"
 	Counting.Redeclare(ScopedStatement(Letting, Counted, 0), Counted) is "VariableHidesParameterUseDifferentName: a"

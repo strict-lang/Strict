@@ -14,7 +14,8 @@ constant Filed = EmissionCache(MlirModule(MlirModule.Counters, Cached = "Compile
 Hold(texts List(MlirFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
 HoldDevice(all List(MlirFunction)) EmissionCache slow
-	Carry(kept, Device(all))
+	device = Device(all)
+	Carry(kept, device)
 Carry(lines Texts, text Text) EmissionCache
 	Counting.Carry(List(Text) + "module {", "kernel").kept.First is "module {"
 	Counting.Carry(List(Text), "kernel").kernel is "kernel"
