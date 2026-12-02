@@ -139,6 +139,8 @@ Stamp(tools Toolchain) Text
 		stamp = stamp + "\n// " + path + " " + File(path).Modified
 	stamp + (tools.platform is Platform.MacOS then "\n// " + File(Process.Current.executable).Modified else "")
 Trim(limit Number) slow
+	Directory.Create("Compiler/output/PartTrim") is not Error
+	Directory.Create("Compiler/output/PartTrim/Tools") is not Error
 	Directory.Create("Compiler/output/PartTrim/Tools/PartCache") is not Error
 	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Write("a".Bytes) is not Error
 	File("Compiler/output/PartTrim/Tools/PartCache/b.o").Write("b".Bytes) is not Error

@@ -8,6 +8,7 @@ constant Renewing = Held.base + ".new.exe"
 constant Rooted = "Compiler/output/Rooted"
 constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "")
 constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
+constant Natively = ("test Bytecode native", "test Runtime native", "test Expressions native", "test Validators native", "test Compiler native")
 constant Staging = "build Compiler/Strict.strict"
 constant Proving = "test Json unit"
 constant Shell = IsWindows then "cmd" else "sh"
@@ -97,13 +98,13 @@ Uncheck(executable Text, target Text) Text slow
 	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
 	if changed.Length is 0
 		return ""
-	checks = Checks(changed)
-	for Process.RunTools(Shell, Commands(target, checks))
-		if value.exitCode is not 0
-			return target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), " + executable + " stays"
+	for checks, ran in (Checks(changed), Natively), Process.RunTools(Shell, Commands(target, checks))
+		if ran.exitCode is not 0
+			return target + " fails strict " + checks(index) + " (exit " + ran.exitCode + "), " + executable + " stays"
 	""
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
+	"test Bytecode native" is in Intermediates.Natively
 	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).First is "check Compiler"
 	if changed.Length > MaxFileChecks
 		return (List(Text) + "check Compiler") + Guarded

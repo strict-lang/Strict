@@ -4,6 +4,7 @@ constant NoShape = Scope(("x", "z"), ("y", "w"))
 constant NoShapes = (NoShape, NoShape)
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoShapes, NoShapes, NoShapes), NoShapes)
 constant Limits = (Scope(List(Text) + "Limit", List(Text) + "3"), NoShape)
+constant Sampled = TypeInference(KnownTypes.Sample, Limits)
 constant NoNode = SyntaxNode("Identifier", "x")
 constant ToText = SyntaxNode("Binary", "to", (NoNode, SyntaxNode("Identifier", "Text")))
 constant Pairs = SyntaxParser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
@@ -68,7 +69,13 @@ ConstructedType(node SyntaxNode) Text
 	TypeInference(KnownTypes.Sample, Limits(0)).IsIndexed("Limit", KnownTypes.CountMethods.Owned("Text")) is false
 	NoInference.ConstructedType(SyntaxNode("Call", "List", NoNode)) is "List"
 	NoInference.ConstructedType(SyntaxNode("Call", "Mutable", (SyntaxNode("Identifier", "Text"), NoNode))) is "Text"
-	node.Kind is "Call" and node.text is "Mutable" then ConstructedType(node.children(0)) else node.text
+	Sampled.TypeOf(SyntaxParser(Tokenizer("List(List(Count))").Tokens).Parse, NoShape, NoShape) is "Countss"
+	if node.Kind is not "Call" or node.text is not in ("Mutable", "List")
+		return node.text
+	inner = ConstructedType(node.children(0))
+	if node.text is "Mutable"
+		return inner
+	node.children(0).Kind is "Call" or types.IsKnown(inner) then inner + "s" else node.text
 IdentifierType(name Text, scope Scope, current Scope) Text
 	NoInference.MemberCallType(SyntaxNode("Member", "+", (ToText, ToText)), NoShape, NoShape) is "Unknown"
 	NoInference.MemberCallType(SyntaxParser(Tokenizer("t.value(1)").Tokens).Parse, Scope("t", "Bs"), NoShape) is "B"

@@ -6,7 +6,8 @@ constant Keeping = MlirSerialFill(MlirFiltering.Keeping.function, MlirFiltering.
 IsFilling Boolean
 	Texting.IsFilling
 	Doubling.IsFilling is false and Keeping.IsFilling is false
-	if position < 0 or function.method.instructions(position).payload(1) is 1
+	MlirSerialFill(Texting.function.Isolate(2), 2).IsFilling is false
+	if position < 0 or position is function.FastLoop or function.method.instructions(position).payload(1) is 1
 		return false
 	choice = MlirKernelChoice(function, position)
 	isPlain = MlirGiven(function, position).Member is "" and MlirSpelling(function, position).IsSpelling is false

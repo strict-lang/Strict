@@ -14,6 +14,7 @@ constant ForNumbers = MethodEntry("for", List(MemberEntry), "Strict/Iterator(Num
 constant Iterating = TypeEntry("A", List(MemberEntry), List(MethodEntry) + ForNumbers)
 constant Sample = Linker(".", TypeCodegen("Strict/Bytecode/FileCompiler", List(Text), ValueCodegen.Logging, List(Text) + "Strict/Bytecode/Binary/MemberEntry"))
 constant Hello = Linker(".", TypeCodegen.Hello)
+constant Homeless = Linker(Hello, isFast = true)
 constant Reading = TypeEntry("A", List(MemberEntry) + MemberEntry("b", "Strict/List(Byte)", List(InstructionEntry), false), List(MethodEntry))
 constant Parameters = TypeEntry("Strict/Bytecode/Binary/MethodEntry", List(MemberEntry) + MemberEntry("parameters", "Strict/List(MemberEntry)", List(InstructionEntry), false), List(MethodEntry))
 constant DictionaryCode = MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Dictionary(Number, Text)", "Code", "Strict/Text"), List(Number), -1))
@@ -38,9 +39,9 @@ IsSettled(next LinkRound, complete Boolean, started Number) Boolean
 	complete
 Next(round LinkRound) LinkRound slow
 	Sample.Next(LinkRound.Single).entries.Length is 1
-	Hello.Next(LinkRound.Greeting).signatures is ("Strict/Logger:")
-	Hello.Next(LinkRound(Hello, LinkRound.Forwarding, List(Text) + "Strict/W:Code")).entries.First.methods.Length is 2
-	Linker(Hello, isFast = true).Next(LinkRound.Greeting).linker.Homes.Length is 0
+	Homeless.Next(LinkRound.Greeting).signatures is ("Strict/Logger:")
+	Homeless.Next(LinkRound(Hello, LinkRound.Forwarding, List(Text) + "Strict/W:Code")).entries.First.methods.Length is 2
+	Homeless.Next(LinkRound.Greeting).linker.Homes.Length is 0
 	used = round.Targets.Unique
 	traited = TraitLinks(main.inference, Path(main.fullName).PathOnly.text).Implementers(used, round.entries)
 	invoked = traited.Length is 0 then used else (used + traited).Unique
