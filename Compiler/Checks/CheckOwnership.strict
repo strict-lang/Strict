@@ -1,0 +1,89 @@
+has logger
+constant ToolSeconds = 200
+constant CellTests = 114
+constant Owned = "mutable items Numbers\nmutable pot Inner\nmutable count Number\nconstant Start = Owner(Owner.Fill(40, 1), Inner(Owner.Fill(40, 1)), 0)\n"
+constant Filling = "Fill(length Number, first Number) Numbers\n\tOwner.Fill(2, 7) is (7, 1)\n\tfor length\n\t\tindex is 0 then first else 1\n"
+constant Same = "Same Owner\n\tOwner.Start.Same.items(0) is 1\n\tvalue\nChange(amount Number)\n\tOwner.Start.items(0) is 1\n\titems(0) = amount\n"
+constant Writing = ("items(0) = amount", "items = Fill(40, amount)", "items = List(Number) + amount + items", "Change(amount)")
+constant Nesting = ("pot = Inner(Fill(40, amount))", "pot.Put(amount)", "if amount > 0\n\t\titems(0) = amount")
+constant Reads = ("items(0)", "items(0)", "items(0)", "items(0)", "pot.items(0)", "pot.items(0)", "items(0)")
+constant Inner = "mutable items Numbers\nPut(amount Number)\n\tInner((1, 2)).items.Length is 2\n\titems(0) = amount\n"
+constant Box = "has owner Owner\nFirst Number\n\tBox(Owner.Start).First is 1\n\towner.items(0)\n"
+constant Make = "Make Owner\n\tCells.Make.count is 0\n\tOwner(Owner.Fill(40, 1), Inner(Owner.Fill(40, 1)), 0)\n"
+constant Churn = "Churn Text\n\tCells.Churn is \"\"\n\tOwner.Fill(40, 900).Length is 40 then \"\" else \"x\"\n"
+constant Opening = "\tmutable owner = Make\n\tmutable log = \"\"\n\tfor 4\n"
+constant Closing = "\n\tlog\n"
+constant Called = ("owner.CALL.READ", "ShowNUM(owner.CALL) + Churn", "owner.CALL.Same.READ", "List(Owner).Length + owner.CALL.READ + Churn + owner.READ")
+constant Before = ("\t\tbefore = owner\n\t\tlog = log + owner.CALL.READ + before.READ", "\t\tbox = Box(owner)\n\t\tgot = owner.CALL\n\t\tlog = log + got.READ + box.owner.READ + owner.READ")
+constant After = ("\t\tgot = owner.CALL\n\t\tlog = log + got.READ + owner.READ", "\t\tgot = index % 2 is 0 then owner.CALL else owner.CALL\n\t\tlog = log + got.READ + Churn")
+constant Other = "\t\tmutable other = owner\n\t\tgot = owner.CALL\n\t\tlog = log + other.READ + Churn + got.READ"
+constant CalledResults = ("1 5 6 7 ", "1 5 6 7 ", "1 5 6 7 ", "015 056 067 078 ")
+constant Results = ("11 55 66 77 ", "115 556 667 778 ", "15 56 67 78 ", "1 5 6 7 ", "11 55 66 77 ")
+constant Listing = "\tmutable owner = Make\n\tmutable list = List(Owner)\n\tfor 4\n"
+constant Reading = "\n\tmutable log = Churn\n\tfor list\n\t\tlog = log + value.READ + \" \"\n\tlog\n"
+constant Kept = "\t\tlist = list + owner.CALL"
+constant Stored = "\t\tlist = list + owner\n\t\tgot = owner.CALL\n\t\tlist = got.count > 9 then list else list"
+constant Passed = "\tCells.PassedNUM(Make) is \"115 \"\n\tmutable owner = given\n\tgot = owner.CALL\n\tgot.READ + Churn + given.READ + owner.READ + \" \"\n"
+constant Last = "LastNUM Owner\n\tCells.LastNUM.READ is 1\n\tmutable owner = Make\n\towner.CALL\n"
+constant Looping = "\tmutable owner = Make\n\tmutable log = \"\"\n\tfor owner.items\n\t\tgot = owner.CALL\n"
+constant Looped = "\t\tlog = log + (index < 4 then value + \"\" + got.READ + Churn else \"\")\n\tlog\n"
+Run Number
+	folder = "obj/Ownership" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	File(folder + "/Inner.strict").Write(Inner)
+	File(folder + "/Box.strict").Write(Box)
+	File(folder + "/Owner.strict").Write(Owned + Filling + Same + Methods(Writing + Nesting))
+	File(folder + "/Cells.strict").Write(Make + Churn + Cells(Reads.Length))
+	result = Check(folder)
+	Directory.Delete(folder)
+	result is Error then result else 0
+Methods(changes Texts) Text
+	Methods("a = 1") is "Own0(amount Number) Owner\n\tOwner.Start.count is 0\n\ta = 1\n\tvalue\n"
+	mutable text = ""
+	for changes
+		text = text + "Own" + index + "(amount Number) Owner\n\tOwner.Start.count is 0\n\t" + value + "\n\tvalue\n"
+	text
+Cells(count Number) Text
+	Cells(0) is ""
+	Cells(7).Split(" is ").Length > 112
+	mutable text = ""
+	for count
+		text = text + Fill(Single + Repeat, index)
+	text
+Single Text
+	Single.StartsWith("ShowNUM(owner Owner) Number")
+	"PassedNUM(given Owner) Text" is in Single
+	constant show = "ShowNUM(owner Owner) Number\n\tCells.ShowNUM(Make) is 1\n\towner.READ\n"
+	returned = Cell("Returned", "1 ", "\tLastNUM.READ + Churn + \" \"\n")
+	show + Last + "PassedNUM(given Owner) Text\n" + Passed + returned + Cell("Looped", "11151617", Looping + Looped)
+Repeat Text
+	Repeat.Split("Text\n").Length is 12
+	mutable text = Cell("Kept", CalledResults(0), Listing + Kept + Reading)
+	text = text + Cell("Stored", CalledResults(0), Listing + Stored + Reading)
+	for Called
+		body = Opening + "		log = log + " + value + " + \" \"" + Closing
+		text = text + Cell("Called" + index + "N", CalledResults(index), body)
+	for Before + After + Other
+		text = text + Cell("Body" + index + "N", Results(index), Opening + value + " + \" \"" + Closing)
+	text
+Cell(name Text, expected Text, body Text) Text
+	Cell("A", "1", "b") is "ANUM Text\n\tCells.ANUM is \"1\"\nb"
+	name + "NUM Text\n\tCells." + name + "NUM is \"" + expected + "\"\n" + body
+Fill(text Text, number Number) Text
+	Fill("READ NUM", 4).Trim is "pot.items(0) 4"
+	Fill("\tfor 4\n\t\towner.CALL\n", 2) is "\tfor 4\n\t\towner.Own2(5 + index)\n"
+	Fill("owner.CALL\n", 2) is "owner.Own2(5)\n"
+	mutable lines = List(Text)
+	for text.Lines
+		lines = lines + value.Replace("CALL", "Own" + number + (value.StartsWith("		") then "(5 + index)" else "(5)"))
+	Text.Combine(lines, "\n").Replace("READ", Reads(number)).Replace("NUM", number to Text) + "\n"
+Check(folder Text) slow
+	strict = Process.Find("strict").executable
+	onVm = Process.RunTool(strict, "test " + folder + " unit", ToolSeconds)
+	native = Process.RunTool(strict, "test " + folder + "/Cells.strict unit native", ToolSeconds)
+	judged = onVm.Output.Split("Test passed: Cells.").Length - 1
+	natively = native.Output.Split("Test passed: Cells.").Length - 1
+	logger.Log("VM exit " + onVm.exitCode + ", " + judged + " cells, native " + native.exitCode + ", " + natively)
+	if onVm.exitCode + native.exitCode is not 0 or (judged, natively) is not (CellTests, CellTests)
+		return Error("OwnershipCellsDiffer: " + onVm.Output + native.Output)
