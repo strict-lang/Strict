@@ -70,12 +70,13 @@ ConstructedType(node SyntaxNode) Text
 	NoInference.ConstructedType(SyntaxNode("Call", "List", NoNode)) is "List"
 	NoInference.ConstructedType(SyntaxNode("Call", "Mutable", (SyntaxNode("Identifier", "Text"), NoNode))) is "Text"
 	Sampled.TypeOf(SyntaxParser(Tokenizer("List(List(Count))").Tokens).Parse, NoShape, NoShape) is "Countss"
+	Sampled.ConstructedType(SyntaxParser(Tokenizer("List(Counts)").Tokens).Parse) is "Countss"
 	if node.Kind is not "Call" or node.text is not in ("Mutable", "List")
 		return node.text
 	inner = ConstructedType(node.children(0))
 	if node.text is "Mutable"
 		return inner
-	node.children(0).Kind is "Call" or types.IsKnown(inner) then inner + "s" else node.text
+	node.children(0).Kind is "Call" or types.IsPlural(inner) or types.IsKnown(inner) then inner + "s" else node.text
 IdentifierType(name Text, scope Scope, current Scope) Text
 	NoInference.MemberCallType(SyntaxNode("Member", "+", (ToText, ToText)), NoShape, NoShape) is "Unknown"
 	NoInference.MemberCallType(SyntaxParser(Tokenizer("t.value(1)").Tokens).Parse, Scope("t", "Bs"), NoShape) is "B"

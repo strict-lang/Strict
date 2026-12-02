@@ -27,3 +27,15 @@ Append(lists List(List(ZipEntry)), zips List(ZipEntry)) Number
 Join(lists List(List(ZipEntry))) Number
 	ListsOfLists.Join((Two, Two)) is 4
 	(lists + lists).Length
+Rows(rows List(Numbers)) Number
+	ListsOfLists.Rows((Pair, Pair)) is 1
+	(List(List(Numbers)) + rows).Length
+Empty Number
+	ListsOfLists.Empty is 1
+	(List(List(Numbers)) + List(Numbers)).Length
+Words(words List(Texts)) Number
+	ListsOfLists.Words((("a", "b"), ("c", "d"))) is 1
+	(List(List(Texts)) + words).Length
+Deep(zips List(List(ZipEntry))) Number
+	ListsOfLists.Deep((Two, Two)) is 1
+	(List(List(List(ZipEntry))) + zips).Length
