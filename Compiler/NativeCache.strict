@@ -20,7 +20,8 @@ CacheFile Text
 	NativeCache("build", ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
 	NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))) + ".nativecache"
 Key Text
-	"3\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
+	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
+	"4\t" + BinarySources.CompilerStamp + "\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache("build", ("Examples/Sum.strict", ".", "web")).Output is "./Examples/Release/Web/Sum.html"
 	program = command is "build" and NativeBuild.IsProgram(rest(0))

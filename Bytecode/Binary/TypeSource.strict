@@ -16,6 +16,13 @@ Root Text slow
 		return "."
 	folder = Path(Process.Current.executable.Replace("\\", "/")).PathOnly.text
 	File(folder + "/Any.strict").Exists then folder else Path(folder).PathOnly.text
+Spell(root Text) Text slow
+	TypeSource.Spell(".") is "." and TypeSource.Spell(Directory.Current + "/") is "."
+	TypeSource.Spell("C:\x\Strict\\") is "C:/x/Strict"
+	TypeSource.Spell("./Math") is TypeSource.Absolute("Math")
+	slashed = TypeSource.Absolute(root)
+	whole = slashed.EndsWith("/") then slashed.Substring(0, slashed.Length - 1) else slashed
+	whole.Lower is TypeSource.Absolute(TypeSource.Root).Lower then TypeSource.Root else whole
 Locate(folder Text) Text slow
 	Sizing.Locate("./Fonts") is "Math/Size.strict"
 	TypeSource(TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))).Locate("") is "List.strict"

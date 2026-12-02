@@ -97,7 +97,7 @@ Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources)
 	if fresh.Name is not "" and Add(fresh, entry).Length is 0
 		return
 	whole = TypeEntry(short, entry.members, fresh.methods + Add(fresh, entry))
-	rest = fresh.Name is "" then List(ZipEntry) else read
+	rest = stored.Name is "" then List(ZipEntry) else read
 	older = rest.Length > 0 then EntryDecoder.Of(rest.First.content).names else List(Text)
 	found = (sources.Named(names + short).sources + older).Unique
 	file.Save(file.Rewritten(BinarySources(found).Stamped(sources.Indexed).Header, whole, rest))

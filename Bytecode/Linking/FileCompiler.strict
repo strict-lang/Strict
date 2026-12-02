@@ -182,11 +182,14 @@ FullName(path Text, root Text) Text
 	FullName("D:/project/Helper.strict", "C:/s") is "Strict/Helper"
 	FullName("/x/Helper.strict", "C:/s") is "Strict/Helper"
 	FullName("C:/sx/A.strict", "C:/s") is "Strict/A"
+	FullName("C:/s/Json/Json.strict", "C:\s") is "Strict/Json/Json"
+	FullName("C:\s/Json/Json.strict", "C:\s\\") is "Strict/Json/Json"
 	FullName("sx/A.strict", "s") is "Strict/sx/A"
 	slashed = path.Replace("\\", "/")
-	if slashed.StartsWith(root + "/") is false and (slashed.IndexOf(":") is 1 or slashed.StartsWith("/"))
+	base = root.EndsWith("/") or root.EndsWith("\\") then root.Replace("\\", "/") else root.Replace("\\", "/") + "/"
+	if slashed.StartsWith(base) is false and (slashed.IndexOf(":") is 1 or slashed.StartsWith("/"))
 		return "Strict/" + Path(slashed).FileName.RemoveExtension.text
-	start = slashed.StartsWith(root + "/") then root.Length + 1 else (slashed.StartsWith("./") then 2 else 0)
+	start = slashed.StartsWith(base) then base.Length else (slashed.StartsWith("./") then 2 else 0)
 	"Strict/" + slashed.Substring(start, slashed.Length - start - 7)
 FullNames(files Texts, root Text) Texts
 	Unoptimized.Loop(LoopPeeling.Summing, Counted, "") is LoopCodegen.Plain.Unpeel(LoopPeeling.Summing, Counted, "")

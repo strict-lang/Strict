@@ -23,11 +23,31 @@ Saved LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Places.Length is 0
 	if round.entries.Length is not round.signatures.Length + 1
 		return round
+	isStale = IsStale
 	for round.signatures
 		type = Signature(value).Type
 		if type is in round.linker.Places
 			Grew(BinaryLinks(BinaryFile(round.linker.Places(type))), round.linker.Homes(type), round.entries(index + 1))
-	round
+	isStale then Rehome.Link(round.entries.First, List(Text)) else round
+Rehome Linker
+	LinkHomes(LinkRound.Forgotten).Rehome.Homes("Strict/Logger").Name is "HelloLogger"
+	mutable homes = round.linker.Homes
+	for round.signatures
+		type = Signature(value).Type
+		if type is in homes
+			entry = round.entries(index + 1)
+			own = homes(type)
+			homes(type) = own.Name is "" then TypeEntry(entry, Name = TypeEntry.ShortName(entry.Name)) else own
+	Unplace(homes, false)
+Unplace(homes Dictionary(Text, TypeEntry), isFast Boolean) Linker
+	Single.Unplace(Unclaimed, true).isFast
+	Linker(round.linker, Homes = homes, Places = Dictionary(Text, Text), isFast = isFast)
+Settle(entries List(TypeEntry), signatures Texts) LinkRound slow
+	Single.Settle(Linker.Go, List(Text)).entries.Length is 0
+	if round.linker.Homes.Length is 0 or round.Unresolved.Length is 0
+		return round.With(round.Checked)
+	alone = Unplace(Dictionary(Text, TypeEntry), true).Link(entries, signatures)
+	alone.Unresolved.Length is 0 then alone else round.With(round.Checked)
 Grew(links BinaryLinks, own TypeEntry, entry TypeEntry)
 	Single.Grew(BinaryLinks.User, TypeEntry.HelloLogger, TypeEntry.HelloLogger) is not Error
 	File(BinaryLinks.User.file.Path).Exists is false
@@ -55,6 +75,12 @@ Widen(signed Texts, homes Dictionary(Text, TypeEntry)) Texts slow
 	for signed
 		type = Signature(value).Type
 		type is in homes and homes(type).Name is "" then Extend(value, Head(type)) else value
+IsStale Boolean slow
+	Single.IsStale is false
+	for round.linker.Homes.keysAndValues
+		if value.Value.Name is "" and Head(value.Key).Length > 0
+			return true
+	false
 Head(type Text) List(ZipEntry) slow
 	Single.Head("Strict/Missing").Length is 0
 	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
