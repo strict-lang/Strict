@@ -1,0 +1,35 @@
+mutable items Numbers
+mutable names Texts = List(Text)
+mutable rows Dictionary(Text, Number) = Dictionary(Text, Number)
+mutable nested List(Numbers) = List(Numbers)
+mutable label Text = ""
+Fill(amount Number) Number
+	items(0) = amount
+	items(0)
+FillAll(amount Number) Number
+	for items.Length
+		items(index) = amount
+	items(0)
+Put(amount Number) Number
+	items.Add(amount)
+	items.Length
+Plus(amount Number) Number
+	items = items + amount
+	items.Length
+Drop(amount Number) Number
+	items.Remove(amount)
+	items.Length
+Name(text Text) Text
+	names(0) = text
+	names(0)
+Row(key Text, amount Number) Number
+	rows(key) = amount
+	rows(key)
+Nest(amount Number) Number
+	nested(0) = List(Number) + amount
+	nested(0)(0)
+Mark(text Text) Text
+	label = label + text
+	label
+Own Numbers
+	items

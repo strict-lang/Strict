@@ -121,7 +121,7 @@ Start(block CodeBlock, returnType Text, aggregation Text) CodeBlock
 		return TypeSums(methods).Start(block, returnType)
 	type = methods.values.target.FullName(returnType)
 	empty = InstructionEntry(InstructionType.LoadConstantToRegister, type, (0, 6, -1, 0))
-	block.Add(MethodCodegen.StoreConstant(empty, "forResult"))
+	block.Add(MethodCodegen.StoreConstant(empty, "forResult")).Sharing("forResult", false)
 Collect(block CodeBlock, aggregation Text) CodeBlock
 	Plain.Collect(CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 1)), "sum").instructions.Length is 4
 	Plain.Collect(CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 1)), "list").instructions.Length is 2

@@ -1,0 +1,35 @@
+mutable items Numbers
+GrowFill(amount Number) Number
+	items = items + amount
+	items(0) = amount
+	items(0)
+AddFill(amount Number) Number
+	items.Add(amount)
+	items(0) = amount
+	items(0)
+FillTwice(amount Number) Number
+	before = items
+	items(0) = amount
+	items(1) = amount
+	before(0) * 1000 + items(0) + before(1)
+Swap(first Number, second Number) Number
+	kept = items(first)
+	items(first) = items(second)
+	items(second) = kept
+	items(first)
+Branch(amount Number) Number
+	if amount > 5
+		items(0) = amount
+	else
+		items(1) = amount
+	items(0) + items(1)
+Own(amount Number) Pot
+	items(0) = amount
+	value
+Given(numbers Numbers) Number
+	items = numbers
+	items(0) = 99
+	items(0)
+Hand(amount Number) Numbers
+	items(0) = amount
+	items

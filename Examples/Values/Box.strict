@@ -1,0 +1,3 @@
+mutable tray Tray
+Fill(amount Number) Number
+	tray.Fill(amount)

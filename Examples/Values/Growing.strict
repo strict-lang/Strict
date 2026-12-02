@@ -1,0 +1,103 @@
+has number
+LocalGrowSet Text
+	Growing(1).LocalGrowSet is "1 9"
+	list = List(Number) + 1 + 2
+	mutable copy = list
+	copy = copy + 3
+	copy(0) = 9
+	list(0) + " " + copy(0)
+LocalAddSet Text
+	Growing(1).LocalAddSet is "1 9"
+	list = List(Number) + 1 + 2
+	mutable copy = list
+	copy.Add(3)
+	copy(0) = 9
+	list(0) + " " + copy(0)
+ParameterGrowSet Text
+	Growing(1).ParameterGrowSet is "1 9"
+	list = List(Number) + 1 + 2
+	changed = GrowSet(list)
+	list(0) + " " + changed
+LoopGrowSet Text
+	Growing(1).LoopGrowSet is "1 9"
+	list = List(Number) + 1 + 2
+	mutable copy = list
+	for 5
+		copy = copy + index
+		copy(0) = 5 + index
+	list(0) + " " + copy(0)
+MemberGrowFill Text
+	Growing(1).MemberGrowFill is "1 9"
+	first = Make
+	mutable second = first
+	filled = second.GrowFill(9)
+	first.items(0) + " " + filled
+MemberAddFill Text
+	Growing(1).MemberAddFill is "1 9"
+	first = Make
+	mutable second = first
+	filled = second.AddFill(9)
+	first.items(0) + " " + filled
+FillTwice Text
+	Growing(1).FillTwice is "1 2 1011"
+	first = Make
+	mutable second = first
+	filled = second.FillTwice(9)
+	first.items(0) + " " + first.items(1) + " " + filled
+Swap Text
+	Growing(1).Swap is "1 2 2 2"
+	first = Make
+	mutable second = first
+	swapped = second.Swap(0, 1)
+	first.items(0) + " " + first.items(1) + " " + swapped + " " + second.items(0)
+Branch Text
+	Growing(1).Branch is "1 2 8 5"
+	first = Make
+	mutable second = first
+	mutable third = first
+	high = second.Branch(6)
+	low = third.Branch(4)
+	first.items(0) + " " + first.items(1) + " " + high + " " + low
+Owning Text
+	Growing(1).Owning is "1 9"
+	mutable first = Make
+	held = first
+	second = first.Own(9)
+	held.items(0) + " " + second.items(0)
+Giving Text
+	Growing(1).Giving is "1 99"
+	list = List(Number) + 1 + 2
+	mutable pot = Make
+	given = pot.Given(list)
+	list(0) + " " + given
+Handing Text
+	Growing(1).Handing is "5 6"
+	mutable pot = Make
+	hand = pot.Hand(5)
+	filled = pot.Hand(6)
+	hand(0) + " " + filled(0)
+History Text
+	Growing(1).History is "1 10 20 30 30"
+	mutable pot = Make
+	zero = pot
+	one = pot.Hand(10)
+	first = pot
+	two = pot.Hand(20)
+	second = pot
+	three = pot.Hand(30)
+	zero.items(0) + " " + first.items(0) + " " + second.items(0) + " " + pot.items(0) + " " + (three(0) + one(0) + two(0) - 30)
+Pots Text
+	Growing(1).Pots is "1 1 2 3"
+	first = Make
+	mutable pots = List(Pot) + first + first
+	mutable one = pots(1)
+	filled = one.Hand(3)
+	first.items(0) + " " + pots(1).items(0) + " " + pots.Length + " " + filled(0)
+GrowSet(numbers Numbers) Number
+	Growing(1).GrowSet((1, 2)) is 9
+	mutable result = numbers
+	result = result + 3
+	result(0) = 9
+	result(0)
+Make Pot
+	Pot(List(Number) + 1 + 2)

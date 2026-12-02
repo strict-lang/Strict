@@ -1,0 +1,143 @@
+has number
+Literal(count Number) Text
+	Shapes(1).Literal(3) is "1>100 1>101 1>102 "
+	mutable log = ""
+	for count
+		mutable tray = Tray((1, 2))
+		log = log + tray.items(0) + ">" + tray.Fill(100 + index) + " "
+	log
+LiteralLoop(count Number) Text
+	Shapes(1).LiteralLoop(3) is "2>100 2>101 2>102 "
+	mutable log = ""
+	for count
+		mutable tray = Tray((1, 2))
+		log = log + tray.items(1) + ">" + tray.FillAll(100 + index) + " "
+	log
+LiteralTexts(count Number) Text
+	Shapes(1).LiteralTexts(3) is "a>x0 a>x1 a>x2 "
+	mutable log = ""
+	for count
+		mutable tray = Tray((1, 2), ("a", "b"))
+		log = log + tray.names(0) + ">" + tray.Name("x" + index) + " "
+	log
+CopyFill Text
+	Shapes(1).CopyFill is "1 50 50"
+	first = Make
+	mutable second = first
+	filled = second.Fill(50)
+	first.items(0) + " " + filled + " " + second.items(0)
+CopyFillAll Text
+	Shapes(1).CopyFillAll is "1 50 50"
+	first = Make
+	mutable second = first
+	filled = second.FillAll(50)
+	first.items(0) + " " + filled + " " + second.items(0)
+CopyAdd Text
+	Shapes(1).CopyAdd is "2 3 4 4"
+	first = Make
+	mutable second = first
+	put = second.Put(9)
+	plus = second.Plus(8)
+	first.items.Length + " " + put + " " + plus + " " + second.items.Length
+CopyDrop Text
+	Shapes(1).CopyDrop is "2 1 1"
+	first = Make
+	mutable second = first
+	dropped = second.Drop(1)
+	first.items.Length + " " + dropped + " " + first.items(0)
+CopyRow Text
+	Shapes(1).CopyRow is "1 5 2"
+	first = Make
+	mutable second = first
+	row = second.Row("k", 5)
+	first.rows.Length + " " + row + " " + second.rows.Length
+CopyRowSet Text
+	Shapes(1).CopyRowSet is "1 8 8"
+	first = Make
+	mutable second = first
+	row = second.Row("z", 8)
+	first.rows("z") + " " + row + " " + second.rows("z")
+CopyNested Text
+	Shapes(1).CopyNested is "3 6"
+	first = Make
+	mutable second = first
+	deep = second.Nest(6)
+	first.nested(0)(0) + " " + deep
+CopyText Text
+	Shapes(1).CopyText is "m m!"
+	first = Make
+	mutable second = first
+	mark = second.Mark("!")
+	first.label + " " + mark
+Returned Text
+	Shapes(1).Returned is "1 60"
+	mutable tray = Make
+	taken = tray.Own
+	filled = tray.Fill(60)
+	taken(0) + " " + filled
+Given Text
+	Shapes(1).Given is "1 70"
+	list = List(Number) + 1 + 2
+	mutable made = Tray(list)
+	from = made.Fill(70)
+	list(0) + " " + from
+Inside Text
+	Shapes(1).Inside is "1 80"
+	inside = Make
+	mutable box = Box(inside)
+	boxed = box.Fill(80)
+	inside.items(0) + " " + boxed
+Parameter Text
+	Shapes(1).Parameter is "40 1"
+	tray = Make
+	Filled(tray) + " " + tray.items(0)
+Record Text
+	Shapes(1).Record is "1 90"
+	trays = List(Tray) + Make + Make
+	mutable one = trays(0)
+	record = one.Fill(90)
+	trays(0).items(0) + " " + record
+Loop Text
+	Shapes(1).Loop is "1 1 10"
+	trays = List(Tray) + Make + Make
+	mutable sum = 0
+	for trays
+		mutable each = value
+		sum = sum + each.Fill(5)
+	trays(0).items(0) + " " + trays(1).items(0) + " " + sum
+LocalList Text
+	Shapes(1).LocalList is "1 33"
+	mutable numbers = List(Number) + 1 + 2
+	kept = numbers
+	numbers(0) = 33
+	kept(0) + " " + numbers(0)
+LocalDictionary Text
+	Shapes(1).LocalDictionary is "1 2"
+	mutable table = Dictionary(Text, Number)
+	table("a") = 1
+	before = table
+	table("a") = 2
+	before("a") + " " + table("a")
+LocalNested Text
+	Shapes(1).LocalNested is "1 7"
+	mutable grid = List(Numbers) + (List(Number) + 1)
+	held = grid
+	grid(0) = List(Number) + 7
+	held(0)(0) + " " + grid(0)(0)
+MutableParameter Text
+	Shapes(1).MutableParameter is "9 1"
+	list = List(Number) + 1 + 2
+	Change(list) + " " + list(0)
+Filled(tray Tray) Number
+	Shapes(1).Filled(Shapes(1).Make) is 40
+	mutable own = tray
+	own.Fill(40)
+Change(numbers Numbers) Number
+	Shapes(1).Change((1, 2)) is 9
+	mutable own = numbers
+	own(0) = 9
+	own(0)
+Make Tray
+	mutable rows = Dictionary(Text, Number)
+	rows("z") = 1
+	Tray(List(Number) + 1 + 2, List(Text) + "a", rows, List(Numbers) + (List(Number) + 3), "m")

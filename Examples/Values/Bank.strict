@@ -1,0 +1,26 @@
+has limit Number
+mutable groups List(Numbers) = List(Numbers)
+mutable seen Dictionary(Text, Number) = Dictionary(Text, Number)
+mutable pending Numbers = List(Number)
+constant Top = Bank(5)
+constant Seeded = Bank(5, List(Numbers), Dictionary(Text, Number), (4, 5))
+Add(key Text, amount Number) Number
+	seen(key) = amount
+	pending = pending + amount
+	groups = groups + (List(Number) + amount)
+	pending.Length
+Settle(amount Number) Number
+	pending(0) = amount
+	groups(0) = List(Number) + amount
+	pending(0)
+Filled(amount Number) Bank
+	mutable bank = value
+	added = bank.Add("f", amount)
+	settled = bank.Settle(amount + added)
+	settled > 0 then bank else value
+Charge(amount Number) Number
+	mutable left = value
+	mutable right = value
+	first = left.Add("l", amount)
+	second = right.Add("r", amount) + right.Add("s", amount)
+	pending.Length * 100 + first * 10 + second

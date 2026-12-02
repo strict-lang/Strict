@@ -57,7 +57,7 @@ Constant(node SyntaxNode, block CodeBlock) CodeBlock
 	block.Load(InstructionEntry(InstructionType.LoadConstantToRegister, texts, content))
 Build(node SyntaxNode, block CodeBlock) CodeBlock
 	Plain.Build(ValueCodegen.Ones, CodeBlock.Empty).instructions.Last.texts is ("listResult0")
-	Plain.Add(ValueCodegen.Edits(0), CodeBlock.Empty).instructions(1).kind is InstructionType.InvokeWriteToList
+	Plain.Add(ValueCodegen.Edits(0), Owned).instructions(1).kind is InstructionType.InvokeWriteToList
 	Plain.Build(SyntaxNode("List", "", (ValueCodegen.NoNode, ValueCodegen.One)), CodeBlock.Empty).instructions.Length is 6
 	name = "listResult" + block.nextId
 	type = values.target.FullName(values.TypeOf(node, block))
@@ -69,10 +69,10 @@ Build(node SyntaxNode, block CodeBlock) CodeBlock
 		result = element.Add(write).At(block.register)
 	result.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, name))
 Add(node SyntaxNode, block CodeBlock) CodeBlock
-	Plain.Add(ValueCodegen.Edits(0), CodeBlock.Empty).register is 2
-	Plain.Add(ValueCodegen.Edits(1), CodeBlock.Empty).instructions(1).kind is InstructionType.InvokeRemove
+	Plain.Add(ValueCodegen.Edits(0), Owned).register is 2
+	Plain.Add(ValueCodegen.Edits(1), Owned).instructions(1).kind is InstructionType.InvokeRemove
 	Plain.Add(ValueCodegen.Edits(0), Shared).instructions.Last.kind is InstructionType.StoreRegisterToVariable
-	Colored.Add(AddColor, ConversionCodegen.Pixelated).instructions(3).texts(1) is "to"
+	Colored.Add(AddColor, ConversionCodegen.Pixelated.Sharing("pixels", false)).instructions(3).texts(1) is "to"
 	name = node.children(0).text
 	if block.Owns(name) is false
 		return Copy(node, block)
