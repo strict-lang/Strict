@@ -5,7 +5,7 @@ constant PauseLines = ("constant Seconds = 0.25", "Pause Number slow", "	let sta
 constant LazyHead = ("has logger", "constant Shared = Created", "Created Text", "	logger.Log(\"fixture computed\")", "	\"seven\"")
 constant LazyTail = ("Check Text", "	LazyFixture.Check is \"seven\"", "	Shared is \"seven\"", "	Shared + Shared is \"sevenseven\"", "	false then Shared else \"seven\"")
 constant SharedBudgetCode = ("constant Shared = TestWork.Pause", "Check Number", "	SharedBudget.Shared is 1", "	1")
-constant SetupBudgetCode = ("Check Number", "	constant sample = TestWork.Pause", "	sample is 1", "	1")
+constant SetupBudgetCode = ("Check Number", "	constant sample = TestWork.Pause", "	sample is 1", "	1 is 1", "	sample is 2", "	1", "Next Number", "	SetupBudget.Next is 4", "	4")
 constant DoubleCode = ("has number", "Doubled Number", "	Doubling(2).Doubled is 4", "	number * 2")
 constant TripleCode = ("has number", "Tripled Number", "	Tripling(0).Tripled is 0", "	number + Doubling(number).Doubled")
 constant SixCode = ("has number", "Sixfolded Number", "	Sixfold(2).Sixfolded is 12", "	Tripling(number).Tripled * 2")
@@ -75,7 +75,9 @@ CheckLazy(folder Text) slow
 	if lazy.Output.IndexOf(PassedLine) >= lazy.Output.IndexOf("fixture computed")
 		return Error("FixtureInitializedTooEarly: " + lazy.Output)
 	File(folder + "/SetupBudget.strict").Write(SetupBudgetCode)
-	CheckFail(RunTests("test " + folder + "/SetupBudget.strict unit", Pooled), DeadlineName, "SetupBudget")
+	setup = RunTests("test " + folder + "/SetupBudget.strict unit", Pooled)
+	CheckFail(setup, "0 tests failed, 3 too slow, 0 not judged in ", "SetupBudget")
+	CheckFail(setup, "Test passed: SetupBudget.Next is 4", "AfterSetup")
 	CheckHangs(folder)
 CheckHangs(folder Text) slow
 	hangs = folder + "/Hangs.strict"

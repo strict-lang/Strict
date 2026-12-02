@@ -980,14 +980,28 @@
     %expired = llvm.cmpxchg %stateSlot, %one, %zero acq_rel acquire : !llvm.ptr, i64
     %seen = arith.constant 3 : i64
     %reported = llvm.cmpxchg %stateSlot, %seen, %zero acq_rel acquire : !llvm.ptr, i64
-    // a state left over is from the setup line of this test, only a test line resets it (strict_testbudget_finish)
+    // kind 0 is the first line of a unit test method, 1 a slow test, 2 a line after a setup line, 3 a setup line that was
+    // stopped: the lines after it are too slow (word 13), a state left over is from a setup line as well
     %wasExpired = llvm.extractvalue %expired[1] : !llvm.struct<(i64, i1)>
     %wasReported = llvm.extractvalue %reported[1] : !llvm.struct<(i64, i1)>
-    %setupSlow = arith.ori %wasExpired, %wasReported : i1
+    %leftOver = arith.ori %wasExpired, %wasReported : i1
+    %followingKind = arith.constant 2.0 : f64
+    %follows = arith.cmpf oeq, %isSlow, %followingKind : f64
+    %isStopped = arith.cmpf ogt, %isSlow, %followingKind : f64
+    %setupSlot = llvm.getelementptr %deadlineSlot[13] : (!llvm.ptr) -> !llvm.ptr, i64
+    %setupBefore = llvm.load %setupSlot : !llvm.ptr -> i64
+    %wasStopped = arith.cmpi ne, %setupBefore, %zero : i64
+    %stillStopped = arith.andi %follows, %wasStopped : i1
+    %orLeft = arith.ori %stillStopped, %leftOver : i1
+    %setupSlow = arith.ori %orLeft, %isStopped : i1
     %freshSlow = arith.extui %setupSlow : i1 to i64
+    llvm.store %freshSlow, %setupSlot : i64, !llvm.ptr
     %freshSlowSlot = llvm.getelementptr %deadlineSlot[12] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %freshSlow, %freshSlowSlot : i64, !llvm.ptr
-    %slow = arith.cmpf une, %isSlow, %zeroFloat : f64
+    %isUnit = arith.cmpf oeq, %isSlow, %zeroFloat : f64
+    %isTimed = arith.ori %isUnit, %follows : i1
+    %isNotTimed = arith.constant true
+    %slow = arith.xori %isTimed, %isNotTimed : i1
     cf.cond_br %slow, ^untimed, ^watch
   ^watch:
     func.call @strict_test_collected() : () -> ()
@@ -1098,7 +1112,9 @@
     %unitLimit = arith.constant 200.0 : f64
     %longer = arith.maximumf %elapsed, %unitLimit : f64
     %below = arith.negf %longer : f64
-    %judged = arith.select %isOver, %below, %elapsed : f64
+    // only a test over its limit is negative, not one whose shared constants took longer than its own clock saw
+    %quick = arith.maximumf %elapsed, %measuredZero : f64
+    %judged = arith.select %isOver, %below, %quick : f64
     return %judged : f64
   }
   // a shared constant initializes on first use, once per run: its time does not count for the test that first used

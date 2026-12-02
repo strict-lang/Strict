@@ -3,8 +3,8 @@ has seconds Number = 0.2
 has part Text = ""
 has isWhole Boolean = false
 constant Starting = ("Strict/Runtime/Core/TestBudget", "Start")
-constant Budget = InstructionEntry.Invoke(2, Starting + ("Strict/Number", "place", "isSlow"), (0, 1), -1)
-constant Budgeted = (InstructionEntry.LoadBoolean(1, false), Budget)
+constant Budget = InstructionEntry.Invoke(2, Starting + ("Strict/Number", "place", "kind"), (0, 1), -1)
+constant Budgeted = (InstructionEntry.LoadNumber(1, 0), Budget)
 constant Unbudgeted = (Budgeted.First, InstructionEntry.Invoke(2, ("A", "Start", "N", "x"), (0, 1), -1))
 constant Twice = Machine.Doubler.methods.First
 constant Doubled = List(TypeEntry) + Machine.Doubler
@@ -163,12 +163,12 @@ Replace(types List(TypeEntry), methods List(MethodEntry), replacements List(Meth
 	changed(0) = TypeEntry(types.First, methods = replaced)
 	changed
 Silent(instructions List(InstructionEntry)) List(InstructionEntry)
-	Mutants.Silent(Budgeted).First is InstructionEntry.LoadBoolean(1, true)
+	Mutants.Silent(Budgeted).First is InstructionEntry.LoadNumber(1, 1)
 	Mutants.Silent(List(InstructionEntry) + InstructionEntry.Print("x")).Length is 0
 	Mutants.Silent(Unbudgeted).First is Unbudgeted.First
 	for instructions
 		if value.kind is not InstructionType.Print
-			IsBudgetFlag(instructions, index) then InstructionEntry.LoadBoolean(value.payload(0), true) else value
+			IsBudgetFlag(instructions, index) then InstructionEntry.LoadNumber(value.payload(0), 1) else value
 IsBudgetFlag(instructions List(InstructionEntry), position Number) Boolean
 	Mutants.IsBudgetFlag(Budgeted, 0)
 	Mutants.IsBudgetFlag(Budgeted.Reverse, 0) is false

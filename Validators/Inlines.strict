@@ -38,6 +38,7 @@ IsInlinable(at Number) Boolean
 	Inlines(("Run", "\tprompt = A(1)", "\tstop = 0", "\tF(prompt, prompt.Length)")).IsInlinable(1) is false
 	Inlines(("Run(count Number)", "\tcount = count + 1", "\tcount")).IsInlinable(1) is false
 	Inlines(("mutable reached = 1", "Followed", "\treached = reached + 1", "\tStepped(reached)")).IsInlinable(2) is false
+	Inlines(SharedLines.Ticked.lines).IsInlinable(2) is false
 	inlined = Value(lines(at))
 	if inlined is "" or BodyParser.Indent(Line(at + 1)) is not BodyParser.Indent(lines(at))
 		return false

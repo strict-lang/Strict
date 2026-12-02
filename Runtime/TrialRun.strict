@@ -14,7 +14,7 @@ Tested Text native
 	output = started + logger.Capture(false)
 	answer is Error then output + answer to Text else output
 Warmed Answer slow
-	TestBudget.Finish(TestBudget.Start("outer", true) + TestBudget.Finish(TestBudget.Start("inner", false)) * 0) >= 0
+	TestBudget.Finish(TestBudget.Start("outer", 1) + TestBudget.Finish(TestBudget.Start("inner", 0)) * 0) >= 0
 	Place
 	started = logger.Capture(true)
 	answer = RunTrial(Answer(0, Dictionary(Text, TypeEntry)), TrialMachine.None)

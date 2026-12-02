@@ -7,11 +7,12 @@ constant Added = SyntaxNode("Binary", "+", (SyntaxNode("Identifier", "a"), Synta
 constant Values = ("Binary", "Number", "Text", "List")
 constant Unchecked = ("None", "Error", "Boolean", "Unknown", "")
 constant Immutable = ScopedStatement(Increment, Counted, 0)
-constant NextChanges = Scope(("Next", "Next changes"), ("", "changes"))
+constant NextChanges = Scope(("Next", "Next changes", "Next alters"), ("", "changes", "count:="))
 constant Tickers = KnownTypes(List(Text) + "Ticker", List(Scope) + Scope(List(Text) + "count", List(Text) + "Number"), List(Scope) + Scope(List(Text) + "Next", List(Text) + "Number"), List(Scope) + NextChanges)
 constant Ticked = MutatingCheck(TypeInference(Tickers, TypeInference.Limits))
 constant Ticking = SyntaxNode("Member", "Next", SyntaxNode("Identifier", "ticker"))
 constant Holding = Scope(List(Text) + "ticker", List(Text) + "Ticker")
+constant Paired = SyntaxNode("List", "", (Ticking.children(0), Ticking))
 constant Typed = SyntaxNode("Member", "Next", SyntaxNode("Identifier", "Ticker"))
 constant Mutables = Holding.With("ticker mutable", "mutable")
 constant Letting = SyntaxNode("Declaration", "let a", SyntaxNode.one)
@@ -50,6 +51,7 @@ Issue(scoped ScopedStatement, current Scope) Text
 	lost = changing is "" then SharedArguments(inference, scoped.scope, current).Issue(scoped.statement) else changing
 	lost is "" then Redeclare(scoped, current) else lost
 Redeclare(scoped ScopedStatement, current Scope) Text
+	Ticked.Issue(ScopedStatement(Paired, Mutables, 0), Holding).StartsWith("ArgumentMustNotBeChangedInItsCall: (ticker, ")
 	Counting.Redeclare(ScopedStatement(Letting, Counted.With("a let", "let"), 0), Counted) is "NameAlreadyDeclared: a"
 	Counting.Redeclare(ScopedStatement(Letting, Counted, 0), Counted) is "VariableHidesParameterUseDifferentName: a"
 	Counting.Redeclare(ScopedStatement(Valued, ValueLet, 0), Counted) is "NameAlreadyDeclared: value"

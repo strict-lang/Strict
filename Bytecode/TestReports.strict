@@ -1,6 +1,7 @@
 has types TypeCodegen
 has isQuiet Boolean = false
 constant SlowLimit = 1000
+constant StoppedSetup = 3
 constant InTime = InstructionEntry.Binary(InstructionType.GreaterThan, (0, 1))
 constant Showing = " shown"
 constant Nearing = " near"
@@ -71,6 +72,13 @@ Near(kind Text, ordinal Number) MethodEntry slow
 	returned = body.Add(InstructionEntry.Return(body.Result))
 	parameters = (parameter, MemberEntry(parameter, Name = Expected))
 	MethodEntry(TestCodegen.Runner + "Near" + ordinal, parameters, "Strict/Boolean", returned.instructions)
+Kind(scope) Number
+	TestReports.Kind(TestCodegen.Counter.scope) is 0 and TestReports.Kind(TestCodegen.Budgeted.scope) is 1
+	TestReports.Kind(TestCodegen.Counter.scope.With(" setup", "1")) is 2
+	TestReports.Kind(TestCodegen.Budgeted.scope.With(" setup", "stopped")) is 3
+	setup = scope.TypeOf(" setup")
+	other = scope.TypeOf(" slow test") is not "" then 1 else (setup is "" then 0 else 2)
+	setup is "stopped" then StoppedSetup else other
 Judge(finished CodeBlock, isBudgeted Boolean) CodeBlock
 	TestReports.Judge(TestCodegen.Counter, false).instructions(1) is InstructionEntry.LoadNumber(1, -1)
 	TestReports.Judge(TestCodegen.Counter, true).instructions(1) is InstructionEntry.LoadNumber(1, SlowLimit)

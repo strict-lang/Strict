@@ -5,6 +5,9 @@ constant Ticking = TypeCodegen("Strict/Ticker", ("mutable count Number", "has st
 constant TickerParameters = List(Scope) + Scope(("Next", "Next types", "Next changes"), ("", "", "changes"))
 constant Tickers = KnownTypes(List(Text) + "Ticker", List(Scope) + Scope(List(Text) + "count", List(Text) + "Number"), List(Scope) + Scope(List(Text) + "Next", List(Text) + "Number"), TickerParameters)
 constant Ticked = ChangedInstance(ValueCodegen(TypeInference(Tickers, List(Scope) + KnownTypes.NoMembers), KnownTypes.NoMembers, CallTarget.Plain), "Next")
+constant ShapeTypes = KnownTypes(("Shape", "Ticker"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(" trait", "true"), KnownTypes.NoMembers))
+constant Shaped = ChangedInstance(ValueCodegen(TypeInference(ShapeTypes, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain), "Next")
+constant Mixed = Scope(("Shape", "Cached", "Ticker", "count"), ("Shape", "Text", "Ticker", "Number"))
 constant Calling = SyntaxNode("Member", "Next", SyntaxNode("Identifier", "ticker"))
 constant Holding = CodeBlock.Empty.Declare("ticker", "Ticker")
 constant Mutables = Holding.Declare("ticker mutable", "mutable")
@@ -52,7 +55,7 @@ Unpack(invoked CodeBlock) CodeBlock
 	changed = invoked.register
 	owner = values.target.TypeName
 	mutable unpacked = invoked
-	for values.target.shape.MemberScope.names
+	for KeepStored(values.target.shape.MemberScope)
 		read = InstructionEntry(InstructionType.FieldLoad, (value, owner), (changed + 1, changed, -1, -2))
 		unpacked = unpacked.Add(read).Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, changed + 1, value))
 	unpacked.Add(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, changed, "#this"))
@@ -80,9 +83,15 @@ Instance SyntaxNode
 	Nexting.Keep(Storing).instructions.Length is Storing.instructions.Length
 	Nexting.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	mutable members = List(Mutable(SyntaxNode))
-	for values.target.shape.MemberScope.names
+	for KeepStored(values.target.shape.MemberScope)
 		members.Add(SyntaxNode("Identifier", value))
 	SyntaxNode("Call", TypeEntry.ShortName(values.target.TypeName), members)
+KeepStored(members Scope) Texts
+	Shaped.KeepStored(Mixed) is ("Cached", "Ticker", "count")
+	types = values.inference.types
+	for members.names
+		if members.types(index) is not value or types.ParameterScope(value).TypeOf(" trait") is ""
+			value
 StoredBack(call SyntaxNode, invoked CodeBlock, block CodeBlock) CodeBlock
 	Ticked.StoredBack(Calling, Holding.At(1), Mutables).instructions.First.payload is (1, -1)
 	Ticked.StoredBack(Calling, Holding.At(1), Holding).instructions.Length is 0
