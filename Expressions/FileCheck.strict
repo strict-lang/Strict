@@ -182,9 +182,11 @@ IsKnown(name Text, names Texts) Boolean
 	IsKnown("Numbers", ("Number", "a"))
 	IsKnown("logger", ("Number", "a"))
 	IsKnown("b", ("Number", "a")) is false
+	IsKnown("firsts", ("first", "Number")) is false
 	if name is "logger" or name is in names
 		return true
-	name.EndsWith("s") is false then false else name.Substring(0, name.Length - 1) is in names
+	isType = name.EndsWith("s") and name(0).Upper is name(0)
+	isType and name.Substring(0, name.Length - 1) is in names
 CheckImplementation(path Text, lines Texts) Texts
 	Counting.CheckImplementation("A.strict", Untested + "\tTwice(3) is 6").Length is 1
 	Counting.CheckImplementation("A.strict", Untested) is ("A.strict:line 1: ImplementationNotFound: Twice")
