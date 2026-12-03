@@ -11,7 +11,11 @@ set "MSYS_BIN=C:\msys64\ucrt64\bin"
 set "LLVM_BIN=C:\Program Files\LLVM\bin"
 set "MLIR_OPT=%MSYS_BIN%\mlir-opt.exe"
 set "MLIR_TRANSLATE=%MSYS_BIN%\mlir-translate.exe"
+rem mlir-translate 23 writes f0x hex floats. The clang beside the SDK can be older and reject them.
+rem CI keeps the matching 23.1.3 MSVC clang in Tools; use that when it is there, else the LLVM install.
+set "TOOLS_CLANG=%~dp0..\Tools\LLVM-23.1.3-Windows\bin\clang.exe"
 set "CLANG=%LLVM_BIN%\clang.exe"
+if exist "%TOOLS_CLANG%" set "CLANG=%TOOLS_CLANG%"
 set "GNU_CLANG=%MSYS_BIN%\clang.exe"
 set "CLANG_DIR=%TEMP%\strict-clang"
 set "CLANG_WRAP=%CLANG_DIR%\clang.exe"
@@ -126,7 +130,10 @@ rem The LLVM release clang targets MSVC. When it can link, keep the old flags an
 "%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_needed
 if not errorlevel 0 goto :gnu_needed
-echo Using the MSVC toolchain.
+echo Using the MSVC toolchain (%CLANG%).
+rem the seed looks clang up on PATH. Keep the clang that understood this IR in front, outside ()
+for %%I in ("%CLANG%") do set "CLANG_BIN=%%~dpI"
+set "PATH=%CLANG_BIN%;%PATH%"
 if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 > "%LINK_CACHE%" echo msvc
 goto :build
