@@ -9,5 +9,5 @@ constant Budgeted = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Entere
 constant RuntimeMethods = ("Time.Now", "Socket.Output", "Phases.IsDetailed", "ConstantCache.At", "ConstantCache.Store") + Budgeted
 constant GpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "GpuMemory.Finish", "GpuMemory.Freed")
 constant MemoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "Logger.Capture", "Strict.Test")
-constant BudgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit")
+constant BudgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads")
 constant Methods = FileMethods + TextMethods + DirectoryMethods + ProcessMethods + ToolMethods + MathMethods + LibraryMethods + RuntimeMethods + BudgetMethods + GpuMethods + MemoMethods

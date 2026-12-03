@@ -17019,19 +17019,9 @@
   // a number stored into a Bytes list (format 9): its whole part like a C cast, below 0 is 0, above 255 is 255
   llvm.mlir.global internal constant @strict_threads_name("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00STRICT_THREADS\00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_threads_refused("Error: StrictThreadsMustBeOneToProcessors: STRICT_THREADS is %s, this computer has %lld logical processors\0A\00") : !llvm.array<108 x i8>
-  // the threads of the pool: STRICT_THREADS when it is a number from 1 to the logical processors (1 runs every loop on
-  // the calling thread, 0 and an empty one are the default), anything else ends the program before a thread starts; the
-  // collector knows 512 threads, so no pool has more than 500
-  func.func private @strict_pool_size(%default: i64, %processors: i64) -> i64 {
-    %nameLengths = llvm.mlir.addressof @strict_threads_name : !llvm.ptr
-    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %text = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
-    %null = llvm.mlir.zero : !llvm.ptr
-    %most = arith.constant 500 : i64
-    %standard = arith.minsi %default, %most : i64
-    %isSet = llvm.icmp "ne" %text, %null : !llvm.ptr
-    cf.cond_br %isSet, ^parse, ^unset
-  ^parse:
+  // how many threads a STRICT_THREADS text asks for: 0 the default (also an empty text), -1 when it is no number or not
+  // between 1 and the logical processors (TestBudget.Threads asks the same, no thread is started)
+  func.func private @strict_threads_chosen(%text: !llvm.ptr, %processors: i64) -> i64 {
     %one = arith.constant 1 : i64
     %endSlot = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr
     %ten = arith.constant 10 : i32
@@ -17048,9 +17038,37 @@
     %isPositive = arith.cmpi sge, %parsed, %zero : i64
     %isBetween = arith.andi %isInside, %isPositive : i1
     %isTaken = arith.andi %isBetween, %isNumber : i1
+    %refused = arith.constant -1 : i64
+    %chosen = arith.select %isTaken, %parsed, %refused : i64
+    return %chosen : i64
+  }
+  func.func private @strict_testbudget_threads(%self: f64, %setting: f64, %processors: f64) -> f64 {
+    %text = func.call @strict_text_ptr(%setting) : (f64) -> !llvm.ptr
+    %most = arith.fptosi %processors : f64 to i64
+    %chosen = func.call @strict_threads_chosen(%text, %most) : (!llvm.ptr, i64) -> i64
+    %number = arith.sitofp %chosen : i64 to f64
+    return %number : f64
+  }
+  // the threads of the pool: STRICT_THREADS when it is a number from 1 to the logical processors (1 runs every loop on
+  // the calling thread, 0 and an empty one are the default), anything else ends the program before a thread starts; the
+  // collector knows 512 threads, so no pool has more than 500
+  func.func private @strict_pool_size(%default: i64, %processors: i64) -> i64 {
+    %nameLengths = llvm.mlir.addressof @strict_threads_name : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %text = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %most = arith.constant 500 : i64
+    %standard = arith.minsi %default, %most : i64
+    %isSet = llvm.icmp "ne" %text, %null : !llvm.ptr
+    cf.cond_br %isSet, ^parse, ^unset
+  ^parse:
+    %zero = arith.constant 0 : i64
+    %parsed = func.call @strict_threads_chosen(%text, %processors) : (!llvm.ptr, i64) -> i64
+    %isTaken = arith.cmpi sge, %parsed, %zero : i64
     cf.cond_br %isTaken, ^chosen, ^refused
   ^chosen:
-    %isDefault = arith.cmpi eq, %parsed, %zero : i64
+    %isDefault
+ = arith.cmpi eq, %parsed, %zero : i64
     %limited = arith.minsi %parsed, %most : i64
     %chosen = arith.select %isDefault, %standard, %limited : i64
     return %chosen : i64
@@ -17060,7 +17078,7 @@
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
     %code = arith.constant 2 : i32
     llvm.call @exit(%code) : (i32) -> ()
-    return %one : i64
+    return %standard : i64
   ^unset:
     return %standard : i64
   }
