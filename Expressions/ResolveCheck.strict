@@ -20,8 +20,9 @@ Resolve(path Text, inference TypeInference) Texts
 	issues = check.CheckImplementation(path, lines) + DefaultCheck(inference).CheckSupport(path, lines)
 	ambiguous = TypeChoice(lines).Ambiguous(inference.types.names, path)
 	overloaded = Overloads(inference.types).Ambiguities(path, lines)
+	member = BareCalls.Instances(bodies, path)
 	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines)
-	placed + ambiguous + overloaded + Find(check, bodies, lines, path)
+	placed + member + ambiguous + overloaded + Find(check, bodies, lines, path)
 Misplace(path Text, lines Texts) Texts
 	ResolveCheck.Misplace("A.strict", ("Run", "\t1", "constant B = 1")) is (Stray)
 	ResolveCheck.Misplace("A.strict", ("constant B = 1", "Run", "\t1")).Length is 0

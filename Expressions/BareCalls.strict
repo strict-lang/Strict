@@ -7,6 +7,9 @@ constant None = KnownTypes.NoMembers
 constant Required = Scope(("Twice", "Twice required", "twice", "twice required"), ("number", "1", "number", "1"))
 constant BoxTypes = KnownTypes(("Box", "Count", "Twice"), (Scope("count", "Count"), None, None), (None, Scope(("Twice", "twice"), ("Count", "Count")), None), (None, Required, None))
 constant Boxed = BareCalls(TypeInference(BoxTypes, (None, None, None)))
+constant Unmade = ("has numbers Numbers", "has count = 2", "Size(list Numbers) Number", "	Size((1, 2)) is count", "	Size(numbers) is 2", "	list.Length", "All Number", "	All is 0", "	numbers.Length")
+constant Unbuilt = MethodBodies("Plainer", TypeShape(Unmade), FileCheck.Counting.inference)
+constant Hint = " is a member, a test reads it from an instance"
 Names(node SyntaxNode) Texts
 	BareCalls.Names(SyntaxParser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
 	BareCalls.Names(SyntaxParser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
@@ -64,3 +67,36 @@ Fewest(instance Text, name Text) Number
 			required = scope.types(index) to Number
 			fewest = fewest < 0 or required < fewest then required else fewest
 	fewest.Maximum(0)
+Instances(bodies MethodBodies, path Text) Texts
+	BareCalls.Instances(Unbuilt, "A.strict").Length is 1
+	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: numbers" + Hint
+	names = Unset(bodies.shape.lines)
+	statements = names.Length is 0 then List(ScopedStatement) else bodies.Statements
+	for statements
+		read = names - (names - Names(value.statement))
+		if read.Length > 0 and IsTesting(bodies, statements, index)
+			ResolveCheck.Locate(path, value.line + 1, "MemberNeedsInstance: " + read.First + Hint)
+Unset(lines Texts) Texts
+	BareCalls.Unset(Unmade) is ("numbers") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
+	for lines
+		isMember = value.StartsWith("has ") or value.StartsWith("mutable ")
+		if isMember and value.IndexOf(" = ") < 0 and value is not "has logger"
+			HeaderTokens(Tokenizer(value).Tokens).MemberName
+IsTesting(bodies MethodBodies, statements ScopedStatements, at Number) Boolean
+	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 1)
+	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 2) is false
+	lines = bodies.shape.lines
+	mutable header = statements(at).line
+	for as long as lines(header).StartsWith("\t")
+		header = header - 1
+	if statements(at).line >= FileCheck.LastLine(lines, header)
+		return false
+	for statements
+		if value.line > header and index <= at and IsTest(bodies, value) is false
+			return false
+	true
+IsTest(bodies MethodBodies, scoped ScopedStatement) Boolean
+	BareCalls.IsTest(Unbuilt, Unbuilt.Statements.First) and BareCalls.IsTest(Unbuilt, Unbuilt.Statements(2)) is false
+	isConstant = scoped.statement.text.StartsWith("constant ")
+	isPlain = scoped.statement.HasBody is false and scoped.statement.Kind is not "Declaration"
+	(isPlain or isConstant) and (isConstant or bodies.StatementType(scoped) is "Boolean")

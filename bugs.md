@@ -5,3 +5,4 @@
 - not run since the Slow tests were brought inside the VM limit (2026-11-30): the Slow tests of NeuralNetworks and `strict test . nightly` as a whole, both need the GPU
 - a mutant that exceeds the VM's memory limit inside a test counts as killed, the error is a value the test compares (2026-12-02), only a timeout and an error ending the run are told apart
 - the root argument: a working folder through a junction or short path still loses the folders of the project's own types (reading, 2026-12-02), not tested: no junction may be made, and the backslash root from a project outside Strict was only tested by unit tests and from Strict's folder
+- a test calling an own method that reads a member without a default gives 0 on the VM and an AccessViolation natively when the member is an instance (2026-12-03), the direct read is MemberNeedsInstance; refusing it would also hit methods that do not reach the member (DeltaEngine CommanderLevel.Shift)
