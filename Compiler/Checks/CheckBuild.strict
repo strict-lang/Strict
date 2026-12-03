@@ -1,3 +1,4 @@
+constant Tool = Path(Process.Find("strict").executable).PathOnly.text + "/strict.checked.exe"
 constant ToolSeconds = 270
 constant ShortSeconds = 60
 constant TraitExit = 49
@@ -42,7 +43,10 @@ Run Number
 	folder = "Examples/BuildCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
+	File(Tool).Write(File(Process.Find("strict").executable).ReadBytes)
 	result = CheckHeadersAndTraits(folder)
+	ignore(Process.RunTool(Tool, "stop", ShortSeconds))
+	File(Tool).Delete
 	Directory.Delete(folder)
 	if result is Error
 		return result
@@ -76,7 +80,7 @@ CheckCleanup(folder Text, helper Text) slow
 	locked = folder + "/Locked"
 	call = "Intermediates(Logger).Remove(\"" + locked + "\")"
 	File(src).Write(("has build Compiler/NativeBuild", "Run Number", "\t" + call, "\t0"))
-	cmd = "\\\"\\\"" + Process.Find("strict").executable + "\\\" \\\"" + src + "\\\"\\\""
+	cmd = "\\\"\\\"" + Tool + "\\\" \\\"" + src + "\\\"\\\""
 	ran = Process.RunTool(helper, "lock \"" + locked + ".ll\" \"" + cmd + "\"", ShortSeconds)
 	if "Could not remove build intermediate: " + locked + ".ll" is not in ran.Output
 		return Error("CleanupLockMessageMissing: " + ran.Output)
@@ -105,8 +109,7 @@ CheckProfileAndBuildCache(folder Text, helper Text) slow
 	File(folder + "/BuildValue.strict").Write(("Result Number", "\t0"))
 	src = folder + "/BuildCheck.strict"
 	File(src).Write(("Run Number", "\t1 is 2", "\tBuildValue.Result"))
-	fail = Process.RunTool(Process.Find("strict").executable, "build " + src, ToolSeconds)
-	if fail.exitCode is 0 or File(folder + "/BuildCheck.exe").Exists
+	if Process.RunTool(Tool, "build " + src, ToolSeconds).exitCode is 0 or File(folder + "/BuildCheck.exe").Exists
 		return Error("FailedUnitBuiltProgram")
 	File(src).Write(("Run Number", "\t1 is 1", "\tBuildValue.Result"))
 	CheckInc(folder, helper, src)
@@ -116,11 +119,11 @@ CheckInc(folder Text, helper Text, src Text) slow
 		return Error("CleanBuildFailed")
 	stamp = File(exe).Modified
 	File(folder + "/obj/BuildCheck.mlir").Delete
-	cached = Process.RunTool(Process.Find("strict").executable, "build " + src, ShortSeconds)
+	cached = Process.RunTool(Tool, "build " + src, ShortSeconds)
 	if "Up to date:" is not in cached.Output or File(exe).Modified is not stamp
 		return Error("CacheHitFailed: " + cached.Output)
 	File(folder + "/BuildValue.strict").Write(("Result Number", "\t1"))
-	dep = Process.RunTool(Process.Find("strict").executable, "build " + src, ToolSeconds)
+	dep = Process.RunTool(Tool, "build " + src, ToolSeconds)
 	if dep.exitCode is not 0 or Process.RunTool(exe, "", ShortSeconds).exitCode is not 1
 		return Error("Dep")
 	CheckReleaseAndFiles(folder, helper)
@@ -131,7 +134,7 @@ CheckReleaseAndFiles(folder Text, helper Text) slow
 	middle = " is true\n\t0\nRetained Boolean\n\tFile(\"" + base + ".exe\").Write(\"built\")\n\t"
 	m2 = "release.Refresh(\"" + target + "\", \"\", \"" + base + "\", (\".exe\"))\n\tFile(\"" + base + ".exe\").Exists"
 	File(folder + "/ReleaseCheck.strict").Write((head + middle + m2).Split("\n"))
-	rt = Process.RunTool(Process.Find("strict").executable, "test " + folder + "/ReleaseCheck.strict native", ToolSeconds)
+	rt = Process.RunTool(Tool, "test " + folder + "/ReleaseCheck.strict native", ToolSeconds)
 	if rt.exitCode is not 0 or Text.Combine(File(target + "/Built.exe").ReadLines, "") is not "built"
 		return Error("ReleaseCheckFailed")
 	CheckNativeTestCache(folder, helper)
@@ -140,12 +143,11 @@ CheckNativeTestCache(folder Text, helper Text) slow
 	mrk = folder + "/Ran.exe"
 	lines = ("Run Number", "\tTouched is true", "\t0", "Touched Boolean", "\tFile(\"" + mrk + "\").Write(\"t\")", "\ttrue")
 	File(src).Write(lines)
-	t1 = Process.RunTool(Process.Find("strict").executable, "test " + src + " native unit", ToolSeconds)
-	if t1.exitCode is not 0 or not File(mrk).Exists
+	if Process.RunTool(Tool, "test " + src + " native unit", ToolSeconds).exitCode is not 0 or not File(mrk).Exists
 		return Error("InitialNativeTestFailed")
 	File(mrk).Delete
 	File(folder + "/obj/CachedTests.test.mlir").Delete
-	t2 = Process.RunTool(Process.Find("strict").executable, "test " + src + " native unit", ShortSeconds)
+	t2 = Process.RunTool(Tool, "test " + src + " native unit", ShortSeconds)
 	if t2.exitCode is not 0 or File(mrk).Exists or File(folder + "/obj/CachedTests.test.mlir").Exists
 		return Error("NativeTestCacheMiss")
 	CheckGpuCacheEntry(folder, helper)
@@ -155,7 +157,7 @@ CheckGpuCacheEntry(folder Text, helper Text) slow
 	l1 = "has cache Compiler/PtxCache\nRun Number\n\tGpuCacheCheck(PtxCache(\"" + folder + "/OldGpu\")).Previous is 1"
 	code = (l1, "\t0", "Previous Number", "\tcache.Previous(\"module {\\n}\", false).Length")
 	File(folder + "/GpuCacheCheck.strict").Write(code)
-	tested = Process.RunTool(Process.Find("strict").executable, "test " + folder + "/GpuCacheCheck.strict", ShortSeconds)
+	tested = Process.RunTool(Tool, "test " + folder + "/GpuCacheCheck.strict", ShortSeconds)
 	if tested.exitCode is not 0
 		return Error("GpuCacheCheckFailed: " + tested.Output)
 	File(folder + "/GpuCacheCheck.strict").Delete
@@ -165,7 +167,7 @@ CheckReadTextAndLinks(folder Text, helper Text) slow
 	rtSrc = folder + "/ReadTextCheck.strict"
 	fnLine = "\tJoined(\"" + folder + "/sample.txt\") is \"one\\ntwo\""
 	File(rtSrc).Write(("Joined(path Text) Text", fnLine, "\tText.Combine(File(path).ReadLines, \"\\n\")"))
-	strict = Process.Find("strict").executable
+	strict = Tool
 	rt = Process.RunTool(strict, "test " + rtSrc + " native", ToolSeconds)
 	mlir = Text.Combine(File(folder + "/obj/ReadTextCheck.test.mlir").ReadLines, "\n")
 	if rt.exitCode is not 0 or "@strict_file_joined(" is not in mlir
@@ -177,7 +179,7 @@ CheckReadTextAndLinks(folder Text, helper Text) slow
 		return Error("LinkChainFailed: " + l1.Output)
 	CheckNamedAndMove(folder, helper)
 CheckNamedAndMove(folder Text, helper Text) slow
-	nr = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/NamedCheck.strict", ToolSeconds)
+	nr = Process.RunTool(Tool, "build " + folder + "/NamedCheck.strict", ToolSeconds)
 	if nr.exitCode is not 1 or "ResultMustBeUsed: Next(3)" is not in nr.Output
 		return Error("NamedFailureWrong: " + nr.Output)
 	moved = Build(folder, "MovedCheck", MovedA + MovedB)
@@ -191,30 +193,29 @@ CheckNamedAndMove(folder Text, helper Text) slow
 		return Error("MovedPtx")
 	CheckNativeFolder(folder, helper)
 CheckNativeFolder(folder Text, helper Text) slow
-	cmd = "/c cd /d Examples\\Algorithms && \"" + Process.Find("strict").executable + "\" test Fibonacci.strict"
-	s1 = Process.RunTool(Process.Find("strict").executable, "stop", ShortSeconds)
+	cmd = "/c cd /d Examples\\Algorithms && \"" + Tool + "\" test Fibonacci.strict"
+	s1 = Process.RunTool(Tool, "stop", ShortSeconds)
 	if s1.exitCode < 0 or Process.RunTool("cmd", cmd, ToolSeconds).exitCode is not 0
 		return Error("FibonacciFailed")
 	File("NeuralNetworks/obj/Layer.strictbinary").Delete
-	r2 = Process.RunTool(Process.Find("strict").executable, "test NeuralNetworks/Layer.strict", ToolSeconds)
+	r2 = Process.RunTool(Tool, "test NeuralNetworks/Layer.strict", ToolSeconds)
 	if r2.exitCode is not 0 or "GgufFileNotReadable" is in r2.Output
 		return Error("LayerRelativePathFailed: " + r2.Output)
 	File(folder + "/MovingCheck.strict").Write(("Moved Number", "\tDirectory.Change(\"Math\") is not Error", "\t1"))
-	mv = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/MovingCheck.strict", ToolSeconds)
-	if Process.RunTool(Process.Find("strict").executable, "stop", ShortSeconds).exitCode < 0 or mv.exitCode is not 0
+	mv = Process.RunTool(Tool, "build " + folder + "/MovingCheck.strict", ToolSeconds)
+	if Process.RunTool(Tool, "stop", ShortSeconds).exitCode < 0 or mv.exitCode is not 0
 		return Error("MovingCheckFailed: " + mv.Output)
 	CheckEnvAndConcurrency(folder, helper)
 CheckEnvAndConcurrency(folder Text, helper Text) slow
 	src = folder + "/ConcurrentCheck.strict"
 	File(src).Write(("Run Number", "\t1 is 1", "\t3"))
-	lk = folder + "/obj/ConcurrentCheck.strict.lock"
-	aC = "conc \"" + Process.Find("strict").executable + "\" \"" + src + "\" \"" + lk + "\" \""
+	aC = "conc \"" + Tool + "\" \"" + src + "\" \"" + folder + "/obj/ConcurrentCheck.strict.lock" + "\" \""
 	if Process.RunTool(helper, aC + folder + "/ConcurrentCheck.exe\"", ToolSeconds).exitCode is not 0
 		return Error("ConcurrentBuildFailed: " + helper)
-	aH = "held \"" + Process.Find("strict").executable + "\" \"" + folder + "/HeldCheck.strict\" \""
+	aH = "held \"" + Tool + "\" \"" + folder + "/HeldCheck.strict\" \""
 	if Process.RunTool(helper, aH + folder + "/HeldCheck.exe\"", ToolSeconds).exitCode is not 0
 		return Error("HeldCopyFailed: " + helper)
-	aR = "res \"" + Process.Find("strict").executable + "\" \"" + folder + "/ResidentCheck.strict\" \""
+	aR = "res \"" + Tool + "\" \"" + folder + "/ResidentCheck.strict\" \""
 	res = Process.RunTool(helper, aR + folder + "/ResidentCheck.exe\"", ToolSeconds)
 	if res.exitCode is not 0
 		return Error("ResidentFail: " + res.Output)
@@ -224,20 +225,20 @@ CheckCompilerChange(folder Text, helper Text) slow
 	src = folder + "/CompilerChange.strict"
 	File(src).Write(("Tripled(number Number) Number", "\tTripled(2) is 6", "\tCompilerUsed.Doubled(number) + number"))
 	usedBin = folder + "/obj/CompilerUsed.strictbinary"
-	if Process.RunTool(Process.Find("strict").executable, "test " + src + " native", ToolSeconds).exitCode is not 0
+	if Process.RunTool(Tool, "test " + src + " native", ToolSeconds).exitCode is not 0
 		return Error("CompilerChangeInitFailed")
 	stored = File(usedBin).Modified
 	tc = Process.RunTool(helper, "touch \"" + src + "\" 0", ShortSeconds)
-	t1 = Process.RunTool(Process.Find("strict").executable, "test " + src + " native", ToolSeconds)
+	t1 = Process.RunTool(Tool, "test " + src + " native", ToolSeconds)
 	if tc.exitCode is not 0 or t1.exitCode is not 0 or File(usedBin).Modified is not stored
 		return Error("UnchangedCompiler")
 	CheckCompilerTouch(folder, helper, stored)
 CheckCompilerTouch(folder Text, helper Text, stored Number) slow
 	src = folder + "/CompilerChange.strict"
 	usedBin = folder + "/obj/CompilerUsed.strictbinary"
-	tA = Process.RunTool(helper, "touch \"" + Process.Find("strict").executable + "\" 1000000000", ShortSeconds)
-	t2 = Process.RunTool(Process.Find("strict").executable, "test " + src + " native", ToolSeconds)
-	tB = Process.RunTool(helper, "touch \"" + Process.Find("strict").executable + "\" -1000000000", ShortSeconds)
+	tA = Process.RunTool(helper, "touch \"" + Tool + "\" 1000000000", ShortSeconds)
+	t2 = Process.RunTool(Tool, "test " + src + " native", ToolSeconds)
+	tB = Process.RunTool(helper, "touch \"" + Tool + "\" -1000000000", ShortSeconds)
 	if tA.exitCode is not 0 or tB.exitCode is not 0 or t2.exitCode is not 0 or File(usedBin).Modified is stored
 		return Error("ChangedCompilerReusedOldBytecode: " + usedBin)
 	if Build(folder, "NativeChange", "") is Error
@@ -251,8 +252,7 @@ Build(folder Text, name Text, code Text, everyLoop = false) Text slow
 	if code is not ""
 		File(src).Write(code.Split("\n"))
 	command = "build " + src
-	strict = Process.Find("strict").executable
-	res = everyLoop then CheckGpuMemory.RunEveryLoop(command) else Process.RunTool(strict, command, ToolSeconds)
+	res = everyLoop then CheckGpuMemory.RunEveryLoop(command) else Process.RunTool(Tool, command, ToolSeconds)
 	res.exitCode is not 0 then Error("BuildFail " + name + ": " + res.Output) else folder + "/" + name + ".exe"
 HelperCMain Text
 	mutable out = List(Text)
