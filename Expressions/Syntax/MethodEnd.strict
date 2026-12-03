@@ -1,0 +1,48 @@
+has lines Texts
+constant Falling = MethodEnd("Less(second Number) Number", "\tif second is 5", "\t\treturn 7", "Other")
+constant Nested = MethodEnd("Go", "\tif first", "\t\tif second", "\t\t\t1", "\telse if third", "\t\t2", "\telse", "\t\tif fourth", "\t\t\t3")
+constant Looped = MethodEnd("Go", "\tfor 5", "\t\tif value is 2", "\t\t\t1")
+constant Cases = MethodEnd("Go", "\tif first is", "\t\t5 then 7", "\t\telse 8")
+constant Looping = MethodEnd("Go", "\tfor 5", "\t\tif value is 2", "\t\t\t1", "\tif first is", "\t\t5 then 7")
+IsWithoutResult(position Number) Boolean
+	Falling.IsWithoutResult(1) and Falling.IsWithoutResult(2) is false and Falling.IsWithoutResult(0) is false
+	Nested.IsWithoutResult(2) and Nested.IsWithoutResult(7)
+	Nested.IsWithoutResult(1) is false and Nested.IsWithoutResult(4) is false and Nested.IsWithoutResult(6) is false
+	Looping.IsWithoutResult(2) is false and Looping.IsWithoutResult(4) is false
+	MethodEnd("Go", "\tif true", "\t\treturn 7").IsWithoutResult(1) is false
+	MethodEnd("Go", "\tif second", "\t\treturn 7", "\t5").IsWithoutResult(1) is false
+	MethodEnd("Go", "\tif a", "\t\t5", "\telse if b", "\t\t6").IsWithoutResult(3)
+	text = lines(position).Trim
+	isBlock = text.StartsWith("if ") or text.StartsWith("else if ")
+	isBlock and text is not "if true" and text.EndsWith(" is") is false and HasElse(position) is false and IsEnd(position)
+HasElse(position Number) Boolean
+	Nested.HasElse(1) and Nested.HasElse(4) and Nested.HasElse(2) is false and Nested.HasElse(7) is false
+	next = Next(position)
+	next < lines.Length and Indent(position) is Indent(next) and lines(next).Trim.StartsWith("else")
+IsEnd(position Number, isLooping = false) Boolean
+	Nested.IsEnd(1) and Nested.IsEnd(3) and Nested.IsEnd(8)
+	Looping.IsEnd(1) is false and Looping.IsEnd(3) is false and Looping.IsEnd(4)
+	Looped.IsEnd(3) is false and Looped.IsEnd(3, true) and Looping.IsEnd(3, true) is false
+	Cases.IsEnd(2) and Cases.IsEnd(3)
+	owner = Owner(position)
+	next = Next(position)
+	if HasElse(position) or lines(owner).EndsWith(" is")
+		return IsEnd(HasElse(position) then next else owner, isLooping)
+	if next < lines.Length and Indent(next) is Indent(position)
+		return false
+	Indent(position) is 1 or (isLooping or lines(owner).Trim.StartsWith("for") is false) and IsEnd(owner, isLooping)
+Next(position Number) Number
+	Nested.Next(1) is 4 and Nested.Next(7) is 9 and Falling.Next(1) is 3
+	for Range(position + 1, lines.Length)
+		if Indent(value) <= Indent(position)
+			return value
+	lines.Length
+Owner(position Number) Number
+	Nested.Owner(3) is 2 and Nested.Owner(2) is 1 and Nested.Owner(1) is 0
+	for Range(0, position).Reverse
+		if Indent(value) < Indent(position)
+			return value
+	0
+Indent(position Number) Number
+	Nested.Indent(0) is 0 and Nested.Indent(3) is 3
+	lines(position).Length - lines(position).TrimStart.Length
