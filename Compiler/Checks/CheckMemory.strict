@@ -197,7 +197,7 @@ Build(folder Text, name Text, code Text, platform Text, everyLoop = false) Text 
 	src = folder + "/" + name + ".strict"
 	File(src).Write(code.Split("\n"))
 	arg = "build " + src + (platform is "" then "" else " " + platform)
-	strict = Process.Find("strict").executable
+	strict = Process.Find(CheckTests.Tool).executable
 	built = everyLoop then CheckGpuMemory.RunEveryLoop(arg) else Process.RunTool(strict, arg, ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed " + name + ": " + built.Output + built.error)

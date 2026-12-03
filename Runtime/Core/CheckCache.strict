@@ -99,7 +99,7 @@ Race(name Text, second Texts) slow
 	File(Folder + "/" + name + "/Alpha.strict").Write(Slow("Alpha", "1"))
 	File(Folder + "/" + name + "/Beta.strict").Write(second)
 	base = Folder + "/" + name
-	tested = "\"" + Process.Find("strict").executable + "\" test " + base + " unit > " + base + ".txt 2>&1"
+	tested = "\"" + Process.Find(CheckTests.Tool).executable + "\" test " + base + " unit > " + base + ".txt 2>&1"
 	File(base + ".cmd").Write(("@set STRICT_SERVER=0", "@" + tested, "@echo done> " + base + ".done"))
 	command = "/c start \"\" /b cmd /c " + base.Replace("/", "\\") + ".cmd"
 	if Process.Find(Process.Variable("ComSpec")).Start(command) is Error

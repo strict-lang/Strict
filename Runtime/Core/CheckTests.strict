@@ -1,4 +1,6 @@
 constant ToolSeconds = 90
+constant Given = Process.Variable("STRICT_CHECKED")
+constant Tool = Given is "" then "strict" else Given
 constant ProbePath = "Bytecode/PolicyProbe.strict"
 constant DeadlineName = "Test too slow: "
 constant PauseLines = ("constant Seconds = 0.25", "Pause Number slow", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < Seconds", "		count = count + 1", "	count > 0 then 1 else 0")
@@ -172,7 +174,7 @@ SharedCount(output Text) Number
 	count
 RunTests(arguments Text, variables Texts) ProcessResult slow
 	win = Process.OperatingSystem is "Windows"
-	exe = "\"" + Process.Find("strict").executable + "\" "
+	exe = "\"" + Process.Find(Tool).executable + "\" "
 	cmd = variables(win then 0 else 1) + exe + arguments
 	Process.RunTool(win then "cmd" else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)
 CheckPass(res ProcessResult, needle Text, tag Text)

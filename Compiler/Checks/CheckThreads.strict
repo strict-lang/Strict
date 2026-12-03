@@ -7,7 +7,7 @@ constant RefusedCode = 2
 Run Number
 	Directory.Create(Folder)
 	File(Folder + "/Threaded.strict").Write(Program)
-	built = Process.RunTool("strict", "build " + Folder + "/Threaded.strict", BuildSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + Folder + "/Threaded.strict", BuildSeconds)
 	if built.exitCode is not 0
 		return Error("ThreadedNotBuilt: " + built.Output + built.error)
 	CheckRefused("3x")

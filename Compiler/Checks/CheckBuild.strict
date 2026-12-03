@@ -8,7 +8,7 @@ constant MovedA = "has logger\nhas weights Numbers with value.Bits is 32\nLoop(c
 constant MovedB = "Run(count Number)\n\tlet results = MovedCheck(logger, (1.1, 2.2, 3.3, 5.5)).Loop(count)\n\tlogger.Log(results(0) to Text)"
 constant NestedA = "has numbers Numbers\nhas logger\nRun Number\n\tlet result = NestedGpu(Counted(256), logger).Totals(8192).Sum\n\tlogger.Log(result to Text)\n\t0\n"
 constant NestedB = "Totals(c Number) Numbers\n\tfor c\n\t\tSquared.Sum + index\nSquared Numbers\n\tfor numbers\n\t\tvalue * value\nCounted(c Number) Numbers\n\tfor c\n\t\tindex"
-constant TraitFilesA = "Service.strict|Result Number\nServiceValue.strict|has number\\nResult Number\\n\tnumber\nServiceOther.strict|has number\\nResult Number\\n\tnumber * 2"
+constant TraitFilesA = "Service.strict|Result Number\nServiceValue.strict|has Service\\nhas number\\nResult Number\\n\tnumber\nServiceOther.strict|has Service\\nhas number\\nResult Number\\n\tnumber * 2"
 constant TraitFilesB = "ServiceHolder.strict|has service Service\\nResult Number\\n\tservice.Result"
 constant TraitA = "has logger\nRun Number\n\tlet first = ServiceHolder(ServiceValue(7)).Result + Read(ServiceOther(7))\n\tlet second = ServiceHolder(ServiceOther(7)).Result + Read(ServiceValue(7))\n"
 constant TraitB = "\tlet result = first + second + ServiceHolder(ServiceValue(7)).service.Result\n\tlogger.Log(result to Text)\n\tresult\nRead(service Service) Number\n\tservice.Result"
@@ -42,13 +42,13 @@ Run Number
 	folder = "Examples/BuildCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	File(Tool).Write(File(Process.Find("strict").executable).ReadBytes)
+	File(Tool).Write(File(Process.Find(CheckTests.Tool).executable).ReadBytes)
 	result = CheckHeadersAndTraits(folder)
 	ignore(Process.RunTool(Tool, "stop", ShortSeconds))
 	File(Tool).Delete
-	Directory.Delete(folder)
-	if result is Error
-		return result
+	deleted = Directory.Delete(folder)
+	if result is Error or deleted is Error
+		return result is Error then result else deleted
 	logger.Log("CheckBuild passed")
 	0
 CompiledHelper(folder Text) Text slow
