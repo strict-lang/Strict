@@ -1,7 +1,7 @@
 /* Puts msys2 ucrt64 clang in front of the seed compiler.
    Bootstrap.mlir still asks for the MSVC link spellings (-Wl,-Brepro, -Wl,/STACK,
-   -Wl,clang_rt.builtins-x86_64.lib, -Wl,/mllvm:, -Wl,/opt:lldltojobs). gcc builds this
-   wrapper; it rewrites those and execs C:\msys64\ucrt64\bin\clang.exe. A later strict.exe
+   -Wl,clang_rt.builtins-x86_64.lib, -Wl,/mllvm:, -Wl,/opt:lldltojobs). The ucrt64 clang
+   builds this wrapper; it rewrites those and execs C:\msys64\ucrt64\bin\clang.exe. A later strict.exe
    from Toolchain.strict already passes the GNU flags, which are left as they are. */
 #include <stdio.h>
 #include <stdlib.h>
