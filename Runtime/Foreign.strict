@@ -13,6 +13,9 @@ constant Rowed = MethodEntry(Add, parameters = List(MemberEntry) + MemberEntry("
 constant RowsCall = InstructionEntry.Invoke(2, ("Strict/Examples/NativeAdd/Adder", "Add", "Strict/Number", "rows"), List(Number) + 0, -1)
 constant RowsGiven = Invocation(RowsCall, List(VmValue) + VmValue.OfList(List(VmValue)), VmValue.None)
 constant Rowing = Foreign(RowsGiven, List(TypeEntry) + TypeEntry(Adder, methods = List(MethodEntry) + Rowed))
+constant KeptCall = InstructionEntry.Invoke(2, ("Strict/Math/Frame", "Add", "Strict/Number", "rows"), List(Number) + 0, -1)
+constant KeptGiven = Invocation(KeptCall, RowsGiven.Arguments, VmValue.None)
+constant Keeping = Foreign(KeptGiven, List(TypeEntry) + TypeEntry(Framing, methods = List(MethodEntry) + Rowed))
 constant Unpassable = "NativeArgumentNotPassed: "
 constant NeedsNative = " is a list the VM can not pass to C code, mark the method calling it native"
 constant Counter = ForeignMethod.Counter
@@ -36,12 +39,13 @@ Construct(type TypeEntry) VmValue
 	IsForeign(type) then Called else Rounding.Single.Build(type, call, Natives(types, folder), type.IsStruct, VmValue.None)
 Build(type TypeEntry) Text
 	Adding.Build(Framing).StartsWith("TraitHasNoImplementation: Frame.Add has no body")
-	unpassed = Unpass(Method(type))
-	if unpassed is not ""
-		return Unpassable + type.JustName + "." + call.MethodName + " " + unpassed + NeedsNative
+	Keeping.Called.items.First.text.StartsWith("TraitHasNoImplementation: Frame.Add")
 	native = Folder(type)
 	if Directory.Exists(native) is false
 		return ForeignMethod(type, Method(type)).Unimplemented
+	unpassed = Directory.Files(native, type.JustName + ".*").Length > 0 then Unpass(Method(type)) else ""
+	if unpassed is not ""
+		return Unpassable + type.JustName + "." + call.MethodName + " " + unpassed + NeedsNative
 	entered = TestBudget.Entered
 	library = LibraryBuilder.Build(native)
 	TestBudget.Left(entered)
