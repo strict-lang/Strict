@@ -68,7 +68,7 @@ RanHarness(folder Text) slow
 	if ran.exitCode is not 0
 		return Error("HadamardCheckFailed: " + ran.Output + ran.error)
 HarnessCode Texts
-	h = HeadA + HeadB + HeadC + CudaHelpA + CudaHelpB + CudaRotA + CudaRotB + CudaBrn
-	g = CudaRunG1 + CudaRunG2 + CudaRunH + CudaRunI + CudaMainA + CudaMainA2
-	m = CudaMainB + CudaMainB2 + CudaMainC + CudaMainD
-	h + CudaRunA + CudaRunB + CudaRunC + CudaRunC2 + CudaRunD + CudaRunE + CudaRunF1 + CudaRunF2 + g + m
+	head = HeadA + HeadB + HeadC + CudaHelpA + CudaHelpB + CudaRotA + CudaRotB + CudaBrn
+	middle = CudaRunG1 + CudaRunG2 + CudaRunH + CudaRunI + CudaMainA + CudaMainA2
+	tail = CudaMainB + CudaMainB2 + CudaMainC + CudaMainD
+	head + CudaRunA + CudaRunB + CudaRunC + CudaRunC2 + CudaRunD + CudaRunE + CudaRunF1 + CudaRunF2 + middle + tail

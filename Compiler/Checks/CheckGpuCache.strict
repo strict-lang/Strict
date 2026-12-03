@@ -44,9 +44,9 @@ Run Number
 		return Error("DirectoryNotCreated")
 	src = File("Compiler/NativeRuntime.mlir").ReadText
 	kEx = "/export:" + KindExp.Replace(",", " /export:")
-	m = KindMlirText(src)
+	module = KindMlirText(src)
 	CheckedPatterns(src)
-	BuiltDll(folder, "cache-kind", m, kEx)
+	BuiltDll(folder, "cache-kind", module, kEx)
 	BuiltDll(folder, "cache-pool", PoolMlirText(src), PoolExports)
 	RunDriver(folder)
 	Directory.Delete(folder)
@@ -81,8 +81,8 @@ ExtractedFn(src Text, name Text) Text
 	split = src.Split(marker)
 	split.Length < 2 then Error("MissingMlirFn: " + name) else marker + split(1).Split("\n  }")(0) + "\n  }"
 Expand(raw Text) Text
-	s = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @").Replace("~a", "arith.constant ")
-	expanded = s.Replace("~f", "func.func private @strict_gpu_").Replace("~mad", "llvm.mlir.addressof ")
+	spelled = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @").Replace("~a", "arith.constant ")
+	expanded = spelled.Replace("~f", "func.func private @strict_gpu_").Replace("~mad", "llvm.mlir.addressof ")
 	expanded.Replace("~gep", "llvm.getelementptr").Replace("~mc", "llvm.mlir.constant")
 KindMlirText(src Text) Texts
 	head = KM01 + "\n" + KM02 + "\n" + ExtractedFn(src, "strict_gpu_cached") + "\n" + KM03 + "\n" + KM04
@@ -175,16 +175,16 @@ PoolTailB Text
 	out = out + "%r = ~cstrict_gpu_lent_class(%d, %c) : (i64, i64) -> i64\nllvm.return %r : i64\n}"
 	Text.Combine(out, "\n") + "\n" + PoolStats
 BuiltDll(folder Text, name Text, lines Texts, exports Text) slow
-	b = folder + "/" + name
-	File(b + ".mlir").Write(lines)
-	r1 = Process.RunTool(CheckAudit.Opt, OptFlags + " " + b + ".mlir -o " + b + ".1", ToolSeconds)
-	tArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + b + ".1\" -o \"" + b + ".ll\""
+	base = folder + "/" + name
+	File(base + ".mlir").Write(lines)
+	r1 = Process.RunTool(CheckAudit.Opt, OptFlags + " " + base + ".mlir -o " + base + ".1", ToolSeconds)
+	tArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + base + ".1\" -o \"" + base + ".ll\""
 	r2 = r1.exitCode is 0 then Process.RunTool(CheckAudit.Translate, tArgs, ToolSeconds) else r1
 	if r2.exitCode is 0
-		File(b + ".ll").Write(File(b + ".ll").ReadLines + (List(Text) + "@_fltused = global i32 0"))
-	cFlags = "--target=x86_64-pc-windows-msvc -Wno-override-module -O2 -c \"" + b + ".ll\" -o \"" + b + ".obj\""
+		File(base + ".ll").Write(File(base + ".ll").ReadLines + (List(Text) + "@_fltused = global i32 0"))
+	cFlags = "--target=x86_64-pc-windows-msvc -Wno-override-module -O2 -c \"" + base + ".ll\" -o \"" + base + ".obj\""
 	r3 = r2.exitCode is 0 then Process.RunTool(CheckAudit.Clang, cFlags, ToolSeconds) else r2
-	lFlags = "/dll /noentry " + exports + " /out:\"" + b + ".dll\" \"" + b + ".obj\""
+	lFlags = "/dll /noentry " + exports + " /out:\"" + base + ".dll\" \"" + base + ".obj\""
 	r4 = r3.exitCode is 0 then Process.RunTool(CheckAudit.Linker, lFlags, ToolSeconds) else r3
 	if r4.exitCode is not 0
 		return Error("BuildDllFailed " + name + ": " + r4.Output + r4.error)

@@ -10,15 +10,15 @@ constant Failing = SyntaxNode("Call", "Error", SyntaxNode("Text", "\"Failed\""))
 constant GreetingPlusOne = SyntaxNode("Binary", "+", (Greeting, ValueCodegen.One))
 constant InTest = CodeBlock.Empty.Declare(FailureMarker, "7")
 constant Counted = CodeBlock.Empty.Declare("a", "Count")
-constant A = SyntaxNode("Identifier", "a")
+constant Own = SyntaxNode("Identifier", "a")
 constant Logging = CodeBlock.Empty.Declare("a", "Logger")
-constant LogHi = SyntaxNode("MethodCall", "Log", (A, ValueCodegen.Hi))
-constant IsError = SyntaxNode("Binary", "is", (A, BareError))
+constant LogHi = SyntaxNode("MethodCall", "Log", (Own, ValueCodegen.Hi))
+constant IsError = SyntaxNode("Binary", "is", (Own, BareError))
 constant AnyCall = SyntaxNode("Call", "Error", SyntaxNode("Text", "\"\""))
 constant FailingSum = SyntaxNode("Binary", "is", (GreetingPlusOne, BareError))
 constant LeftSum = Plain.Compare(FailingSum, GreetingPlusOne, CodeBlock.Empty)
 constant RightSum = Plain.Compare(IsError, GreetingPlusOne, CodeBlock.Empty)
-constant IsOne = SyntaxNode("Binary", "is", (A, ValueCodegen.One))
+constant IsOne = SyntaxNode("Binary", "is", (Own, ValueCodegen.One))
 constant TextA = CodeBlock.Empty.Declare("a", "Text")
 constant FallibleA = ErrorScope.Plain.Fallible("a", CodeBlock.Empty.Declare("a", "Number"))
 constant NewSize = SyntaxNode("Call", "Size", ValueCodegen.One)
@@ -39,8 +39,8 @@ Handle(node SyntaxNode, block CodeBlock) CodeBlock
 	Plain.CanFail(SyntaxNode("Call", "Dictionary", Greeting), CodeBlock.Empty) is false
 	Plain.CanFail(SyntaxNode("Call", "Mutable", Greeting), CodeBlock.Empty)
 	Plain.CanFail(SyntaxNode("Call", "Mutable", ValueCodegen.One), CodeBlock.Empty) is false
-	Plain.CanFail(SyntaxNode("MethodCall", "Add", (A, ValueCodegen.One)), ErrorScope.Numbered)
-	Plain.CanFail(SyntaxNode("Index", "", (A, ValueCodegen.One)), ErrorScope.Numbered)
+	Plain.CanFail(SyntaxNode("MethodCall", "Add", (Own, ValueCodegen.One)), ErrorScope.Numbered)
+	Plain.CanFail(SyntaxNode("Index", "", (Own, ValueCodegen.One)), ErrorScope.Numbered)
 	Plain.CanFail(ValueCodegen.GreeterText, CodeBlock.Empty) is false
 	Dispatch(Fold(node, block), block)
 Dispatch(node SyntaxNode, block CodeBlock) CodeBlock
@@ -76,7 +76,7 @@ Check(register Number, block CodeBlock) InstructionEntry
 IsLog(node SyntaxNode, block CodeBlock) Boolean
 	Plain.IsLog(LogHi, Logging)
 	Plain.IsLog(SyntaxNode("Identifier", "Log"), Logging) is false
-	Plain.IsLog(SyntaxNode("MethodCall", "Reset", (A, A)), Logging) is false
+	Plain.IsLog(SyntaxNode("MethodCall", "Reset", (Own, Own)), Logging) is false
 	Plain.CanFail(LogHi, Logging) is false
 	Plain.Dispatch(LogHi, Logging).instructions.Last.kind is InstructionType.Print
 	Plain.Dispatch(LogHi, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
@@ -86,7 +86,7 @@ IsLog(node SyntaxNode, block CodeBlock) Boolean
 CanFail(node SyntaxNode, block CodeBlock) Boolean
 	Plain.CanFail(Greeting, CodeBlock.Empty)
 	Plain.CanFail(BareError, CodeBlock.Empty) is false
-	Plain.CanFail(A, FallibleA)
+	Plain.CanFail(Own, FallibleA)
 	if IsLog(node, block) or values.TypeOf(node, block) is in ErrorTypes
 		return false
 	if node.Kind is "Identifier"
@@ -99,9 +99,9 @@ CanFail(node SyntaxNode, block CodeBlock) Boolean
 IsFailing(node SyntaxNode, block CodeBlock) Boolean
 	Plain.IsFailing(SyntaxNode("Binary", "+", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
 	Plain.IsFailing(ValueCodegen.ToText, CodeBlock.Empty)
-	Plain.IsFailing(SyntaxNode("Binary", "else", (SyntaxNode("Binary", "then", (A, Greeting)), BareError)), Counted)
-	Plain.IsFailing(SyntaxNode("Binary", "else", (SyntaxNode("Binary", "then", (A, BareError)), Greeting)), Counted)
-	Plain.IsFailing(SyntaxNode("Binary", "-", (A, A)), ErrorScope.Numbered)
+	Plain.IsFailing(SyntaxNode("Binary", "else", (SyntaxNode("Binary", "then", (Own, Greeting)), BareError)), Counted)
+	Plain.IsFailing(SyntaxNode("Binary", "else", (SyntaxNode("Binary", "then", (Own, BareError)), Greeting)), Counted)
+	Plain.IsFailing(SyntaxNode("Binary", "-", (Own, Own)), ErrorScope.Numbered)
 	if node.text is "else"
 		return CanFail(node.children(0).children(1), block) or CanFail(node.children(1), block)
 	if node.text is in ("to", "then") or IsOverloaded(node, block)
@@ -109,7 +109,7 @@ IsFailing(node SyntaxNode, block CodeBlock) Boolean
 	isList = ListFits(values.inference.types).IsList(values.TypeOf(node, block))
 	node.text is in ("+", "-", "*", "/", "%", "^") and isList
 IsOverloaded(node SyntaxNode, block CodeBlock) Boolean
-	ErrorCodegen(OperatorCodegen.Texts.values).IsOverloaded(SyntaxNode("Binary", "<", (A, A)), TextA)
+	ErrorCodegen(OperatorCodegen.Texts.values).IsOverloaded(SyntaxNode("Binary", "<", (Own, Own)), TextA)
 	Plain.IsOverloaded(SyntaxNode("Binary", "xor", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
 	operators = OperatorCodegen(values)
 	operators.IsCustom(node, block) and operators.IsBits(node, block) is false
@@ -128,7 +128,7 @@ AnyError(node SyntaxNode, block CodeBlock) SyntaxNode
 	Plain.AnyError(SyntaxNode("Binary", "is not", IsError.children), CodeBlock.Empty) to Text is "a is not Error(\"\")"
 	Plain.AnyError(SyntaxNode("Binary", "+", IsError.children), CodeBlock.Empty) to Text is "a + Error"
 	Plain.AnyError(IsError, CodeBlock.Empty.Declare("Error", "Number")) to Text is "a is Error"
-	Plain.AnyError(SyntaxNode("Binary", "is", (A, SyntaxNode("Text", "Error"))), CodeBlock.Empty) to Text is "a is Error"
+	Plain.AnyError(SyntaxNode("Binary", "is", (Own, SyntaxNode("Text", "Error"))), CodeBlock.Empty) to Text is "a is Error"
 	wanted = node.children.Last
 	isBare = wanted.Kind is "Identifier" and wanted.text is "Error" and block.scope.TypeOf("Error") is ""
 	if node.text is not in ("is", "is not") or isBare is false
@@ -140,7 +140,7 @@ IsErrorComparison(node SyntaxNode, block CodeBlock) Boolean
 	Plain.IsErrorComparison(SyntaxNode("Binary", "is not", IsError.children), CodeBlock.Empty)
 	Plain.IsErrorComparison(SyntaxNode("Call", "is", IsError.children), CodeBlock.Empty) is false
 	Plain.IsErrorComparison(SyntaxNode("Binary", "+", IsError.children), CodeBlock.Empty) is false
-	Plain.IsErrorComparison(SyntaxNode("Binary", "is", (BareError, A)), CodeBlock.Empty)
+	Plain.IsErrorComparison(SyntaxNode("Binary", "is", (BareError, Own)), CodeBlock.Empty)
 	if node.Kind is not "Binary" or node.text is not in ("is", "is not")
 		return false
 	values.TypeOf(node.children(0), block) is in ErrorTypes or values.TypeOf(node.children(1), block) is in ErrorTypes
@@ -149,7 +149,7 @@ Statement(node SyntaxNode, block CodeBlock) CodeBlock
 	Plain.Statement(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.CheckError
 	Plain.Statement(Ignoring, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Statement(SyntaxNode("Return", ""), CodeBlock.Empty).instructions.Last.kind is InstructionType.Return
-	Plain.AnyError(SyntaxNode("Binary", "is", (A, A)), CodeBlock.Empty) to Text is "a is a"
+	Plain.AnyError(SyntaxNode("Binary", "is", (Own, Own)), CodeBlock.Empty) to Text is "a is a"
 	Plain.Statement(SyntaxNode("Return", ""), CodeBlock.Empty.At(2)) is CodeBlock.Empty.At(2).Nothing
 	Plain.Statement(Failing, CodeBlock.Empty).instructions.Last.kind is InstructionType.CheckError
 	if node.Kind is in ("Return", "Ignore")
@@ -159,15 +159,15 @@ Right(node SyntaxNode, block CodeBlock, isConverted Boolean) CodeBlock
 	Plain.Right(IsError, CodeBlock.Empty, false).instructions is (InstructionEntry.LoadAnyError(0))
 	Plain.Right(IsError, Counted, true) is Plain.Compare(IsError, AnyCall, Counted)
 	Plain.Right(IsError, Counted, false) is Plain.Compare(IsError, AnyCall, Counted)
-	Plain.IsFailing(SyntaxNode("Binary", "then", (A, A)), CodeBlock.Empty)
-	Plain.IsFailing(SyntaxNode("Binary", "+", (A, A)), CodeBlock.Empty.Declare("a", "List(Number)"))
-	Plain.IsFailing(SyntaxNode("Binary", "is", (A, A)), ErrorScope.Numbered) is false
+	Plain.IsFailing(SyntaxNode("Binary", "then", (Own, Own)), CodeBlock.Empty)
+	Plain.IsFailing(SyntaxNode("Binary", "+", (Own, Own)), CodeBlock.Empty.Declare("a", "List(Number)"))
+	Plain.IsFailing(SyntaxNode("Binary", "is", (Own, Own)), ErrorScope.Numbered) is false
 	any = AnyError(node, block)
 	convert = isConverted and IsErrorComparison(node, block) is false
 	Compare(node, convert then ConversionCodegen(values).Operand(any, block) else any.children(1), block)
 Keep(node SyntaxNode, name Text, block CodeBlock) CodeBlock
 	Plain.Keep(Greeting, "kept", CodeBlock.Empty).instructions.Last.kind is InstructionType.StoreRegisterToVariable
-	Plain.CanFail(A, CodeBlock.Empty.Declare("a", "Number")) is false
+	Plain.CanFail(Own, CodeBlock.Empty.Declare("a", "Number")) is false
 	Plain.CanFail(SyntaxNode("Member", "Greet", ValueCodegen.NewGreeter), CodeBlock.Empty)
 	FallibleA.scope.TypeOf("a") is "Number"
 	ErrorScope.Plain.IsFallible("a", FallibleA)
@@ -178,7 +178,7 @@ Compare(comparison SyntaxNode, operand SyntaxNode, block CodeBlock) CodeBlock
 	LeftSum.instructions(1).texts is List(Text) + Tested
 	LeftSum.instructions.Last.texts is List(Text) + Tested
 	LeftSum.scope.TypeOf(Tested) is not ""
-	RightSum.instructions(1).texts.Length is 0 and Plain.Compare(IsError, A, CodeBlock.Empty).instructions.Length is 1
+	RightSum.instructions(1).texts.Length is 0 and Plain.Compare(IsError, Own, CodeBlock.Empty).instructions.Length is 1
 	if IsErrorComparison(comparison, block) is false
 		return Guard(operand, block, ErrorScope(values).IsRemainder(Fold(operand, block)))
 	if operand is not comparison.children(0) or operand.children.Length is 0

@@ -127,12 +127,12 @@ CheckedMaxHeap(matches Texts, limit Number)
 		if mb >= limit
 			return Error("HeapExceededLimit: " + mb)
 CheckTickersAndFiles(folder Text) slow
-	f = FrameTicker(folder, "FrameTicker", "Numbers", "index + seed", "(1, 2)", "5000000", "10")
-	if f is Error or not HasFramesEnded(f, true)
-		return Error("FrameTickerWrong: " + (f to Text))
-	w = FrameTicker(folder, "WordTicker", "Texts", "\"w\" + (index + seed)", "(\"w1\", \"w2\")", "100000", "40")
-	if w is Error or not HasWordsEnded(w)
-		return Error("WordTickerWrong: " + (w to Text))
+	frames = FrameTicker(folder, "FrameTicker", "Numbers", "index + seed", "(1, 2)", "5000000", "10")
+	if frames is Error or not HasFramesEnded(frames, true)
+		return Error("FrameTickerWrong: " + (frames to Text))
+	words = FrameTicker(folder, "WordTicker", "Texts", "\"w\" + (index + seed)", "(\"w1\", \"w2\")", "100000", "40")
+	if words is Error or not HasWordsEnded(words)
+		return Error("WordTickerWrong: " + (words to Text))
 	CheckLongLines(folder)
 FrameTicker(folder Text, name Text, itemType Text, item Text, two Text, size Text, frames Text) Texts slow
 	elem = itemType.Substring(0, itemType.Length - 1)

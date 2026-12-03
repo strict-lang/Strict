@@ -49,8 +49,8 @@ CheckPrimary(folder Text) slow
 		return Error("Averaged download count wrong")
 	CheckedBytes(File(folder + "/codes.bin").ReadBytes)
 PrimaryCode Text
-	a = ResA1 + "\n" + ResA2 + "\n" + ResB1 + ResB2 + "\n" + ResC1 + "\n" + ResC2 + "\n" + ResD1
-	a + "\n" + ResD2 + "\n" + PrimaryTail
+	text = ResA1 + "\n" + ResA2 + "\n" + ResB1 + ResB2 + "\n" + ResC1 + "\n" + ResC2 + "\n" + ResD1
+	text + "\n" + ResD2 + "\n" + PrimaryTail
 PrimaryTail Text
 	ResE1 + "\n" + ResE2 + "\n" + ResF1 + "\n" + ResF2 + "\n" + ResG1 + "\n" + ResG2
 CheckedBytes(bytes Bytes)
