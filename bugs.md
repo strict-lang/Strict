@@ -1,2 +1,1 @@
-- the VM asks for the test deadline at every method call since 2026-12-02 (every 64th level before): the cost was within the noise of a loaded PC (Fib(27), 15 alternating runs, fastest 6.38 and 6.98, median 10.0 and 9.1 billion cycles), one A/B of two stage builds on a quiet PC decides
 - native: a Text or list of an instance that does not exist (a member of its own type, read in a branch of a test's method) ends with AccessViolation, on the VM it is the Error MemberNeedsInstance (2026-12-03, obj/trial/unset/Outer5)

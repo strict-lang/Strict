@@ -1,7 +1,7 @@
 # Performance
 Open speed work, best first: gain, size, where. [bugs.md](bugs.md) first. A line goes once tried, kept from 3 % on, its measurement stays in the commit. Old texts and designs: `git show 52f45183:performance.md`.
 
-- The test count of a stored result decodes the whole test method, 3 ms a file (`test Math unit` 155 to 176 ms): store the number; small; `Runtime/Core/SlowTests`.
+- The VM asks for the test deadline at every call (a Text compared with ""): 68 ns of the 5.1 us of a call (1.3 %, Fib(25)); a number instead of a Text; small; together with other VM work; `MutationCache.Stop`.
 - Call closure derived anew without the server: 0.7 s of about 2.7 s of an unchanged native Math test build; keep it on disk; small to medium; `Compiler/MlirBase/MlirReach`.
 - Regex FindAll and Replace with groups on 48 KB: 245 to 258 ms natively, Python 76 ms; medium; `Regex/RegexMachine`, `Regex/RegexScan`.
 - Cleared pages of small texts: 31.5 to 29 ns a text (8 %) when unscanned texts get size classes of their own; medium, risk for GPU blocks in the same classes; `strict_gc_small_page`.
