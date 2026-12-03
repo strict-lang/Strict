@@ -19,7 +19,8 @@ Statements ScopedStatements
 	MethodBodies("Demo", Sample, NoInference).Statements.Length is 2
 	MethodBodies("Demo", Sample, NoInference).Statements.Last.line is 3
 	MethodBodies("Demo", TypeShape("has a Number", "constant Twice = a * 2"), NoInference).Statements.Last.line is 1
-	members = shape.MemberScope.With("self type", typeName)
+	resolved = inference.types.MembersOf(typeName)
+	members = (resolved.names.Length > 0 then resolved else shape.MemberScope).With("self type", typeName)
 	mutable statements = List(Mutable(ScopedStatement))
 	for shape.lines
 		if shape.IsMethodHeader(value)

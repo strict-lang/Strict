@@ -7,6 +7,14 @@ constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict")))
 constant Checking = ArgumentTypes(Operating.inference)
 constant None = KnownTypes.NoMembers
+constant Holding = (Scope(("number", "name"), ("Number", "Text")), Scope("number", "Number"), None, Scope(("name", "line"), ("Text", "Number")))
+constant Adding = (None, None, Scope("+", "Number"), None)
+constant Added = (None, None, Scope("+", "other"), None)
+constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error"), Holding, Adding, Added), List(Scope)))
+constant Lettered = Scope(("letter", "count", "error", "number"), ("Letter", "Count", "Error", "Number"))
+constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "letter + letter")
+constant Advice = ", read one of them or call a method of it like .Result"
+constant Refused = "NumberNeedsOneMember: letter is a Letter of number, name" + Advice
 constant Joined = "ListToTextMustBeExplicit: \"a\" + names converts the list names implicitly, write names to Text"
 constant Issues = (Sizing.Issue(Parse(0), Named, Named), Sizing.Issue(Parse(1), Named, Named))
 constant Passes = (Sizing.Issue(Parse(2), Named, Named), Sizing.Issue(Parse(3), Named, Named), Sizing.Issue(Parse(4), Named, Named), Sizing.Issue(Parse(5), Named, Named), Sizing.Issue(Parse(6), Named, Named))
@@ -20,7 +28,8 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	Operating.Issue(Parse(9), None, None) is "" and Operating.Issue(Parse(10), None, None) is ""
 	Operating.Issue(Parse(11), None, None) is ""
 	joined = Join(node, scope, current)
-	joined is "" then Operator(node, scope, current) else joined
+	several = joined is "" then Several(node, scope, current) else joined
+	several is "" then Operator(node, scope, current) else several
 Join(node SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Join(Listed, Named, Named) is Joined
 	Sizing.Join(SyntaxParser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
@@ -62,6 +71,31 @@ Compare(node SyntaxNode, left Text, right Text, scope Scope, current Scope) Text
 	if parameter is "" or checker.IsMismatch(right, parameter) is false
 		return ""
 	"ArgumentTypeMismatch: " + left + "." + node.text + " got a " + right + " for a " + parameter
+Several(node SyntaxNode, scope Scope, current Scope) Text
+	Split.Several(Use(0), Lettered, None) is Refused
+	Split.Several(Use(1), Lettered, None) is Refused and Split.Several(Use(2), Lettered, None) is Refused
+	Split.Several(Use(3), Lettered, None) is "" and Split.Several(Use(4), Lettered, None) is ""
+	Split.Several(Use(5), Lettered, None) is "" and Split.Several(Use(6), Lettered, None) is ""
+	if node.Kind is not "Binary" or node.text is not in Operators + "is" or node.children.Length is not 2
+		return ""
+	for node.children
+		other = inference.TypeOf(node.children(1 - index), scope, current)
+		type = inference.TypeOf(value, scope, current)
+		isTyped = Instantiation(inference.types).IsTypeName(value, scope)
+		if other is "Number" and isTyped is false and IsBorrowed(type, node.text, index)
+			members = Text.Combine(inference.types.MembersOf(type).names, ", ")
+			return "NumberNeedsOneMember: " + value + " is a " + type + " of " + members + Advice
+	""
+IsBorrowed(type Text, operator Text, position Number) Boolean
+	Split.IsBorrowed("Letter", "+", 0) and Split.IsBorrowed("Letter", "is", 1)
+	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", "is", 1) is false
+	isSeveral = inference.types.IsKnown(type) and inference.types.MembersOf(type).names.Length > 1
+	if isSeveral is false or type is "Error" or Instantiation.IsBaseName(type)
+		return false
+	position > 0 or operator is "is" or ArgumentTypes(inference).Owner(type, operator) is not type
+Use(at Number) SyntaxNode
+	Use(0) to Text is "letter + 1"
+	SyntaxParser(Tokenizer(Uses(at)).Tokens).Parse
 Parse(at Number) SyntaxNode
 	Parse(4) to Text is "name + name"
 	SyntaxParser(Tokenizer(Joins(at)).Tokens).Parse
