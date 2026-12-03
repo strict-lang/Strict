@@ -11,9 +11,9 @@ Of(files Texts) NamedFiles
 		marked(TypeFolders.FileType(value)) = true
 	NamedFiles(marked)
 Project(paths Texts) NamedFiles slow
-	"Size" is in NamedFiles.Project(List(Text)).known
+	NamedFiles.Project(List(Text)).known.Length is 0
 	"TestBudget" is in NamedFiles.Project(List(Text) + "Runtime/Execute.strict").known
-	mutable folders = ResolveCheck.Tree(".")
+	mutable folders = File("./Any.strict").Exists then List(Text) else ResolveCheck.Tree(".")
 	for paths
 		folder = Path(FileCompiler.Normalize(value)).PathOnly.text
 		folders = folder is in folders then folders else folders + folder

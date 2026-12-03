@@ -116,7 +116,8 @@ HeadNames Texts
 	if Kind is "Call"
 		names.Add(text)
 	for children
-		names = names + (Kind is "Call" and value.Kind is "Reassignment" then value.children.Last.HeadNames else HeadNames)
+		isNamed = Kind is "Call" and value.Kind is "Reassignment"
+		names = names + (isNamed then value.children.Last.HeadNames else value.HeadNames)
 	names
 Kinds Texts
 	SyntaxParser(Tokenizer("Point(p, y = q)").Tokens).Parse.Kinds is ("Identifier", "Reassignment")

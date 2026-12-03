@@ -120,13 +120,6 @@ Files(types Texts) Texts slow
 	for local.Length < types.Length then Match(wide, types) else local
 		files = files + Directory.Files(value, "*.strict")
 	files
-Head(heads Texts) Texts slow
-	TypeFolders.Local(".").Head(("Vector2", "Missing")).Length is Directory.Files("./Math", "*.strict").Length
-	None.Head(List(Text) + "Vector2").Length is 0
-	mutable files = List(Mutable(Text))
-	for Match(locals, heads)
-		files = files + Directory.Files(value, "*.strict")
-	files
 Match(indexed Dictionary(Text, Text), types Texts) Texts
 	Mathematics.Match(Mathematics.locals, List(Text) + "Vector2s") is ("./Math")
 	Mathematics.Match(Mathematics.folders, ("Sizes", "Vector2", "Size")) is ("../Other", "./Math")
