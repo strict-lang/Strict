@@ -16,6 +16,8 @@ constant NewSingle = Invocation(InstructionEntry.Invoke(1, ("Strict/Single", "fr
 constant Pairs = VmValue.OfList(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(3)), VmValue.OfList(VmValue.OfNumber(2), VmValue.OfNumber(4)))
 constant BcTwo = (VmValue.OfText("bc"), VmValue.OfNumber(2))
 constant Either = MethodEntry("from", List(MemberEntry) + MemberEntry("input", "Strict/Number or Text", List(InstructionEntry), false), "Strict/Character", List(InstructionEntry))
+constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), List(MethodEntry))
+constant Holders = Natives((Shape, Holder))
 constant Cut = VmValue.OfError("SubstringOutOfRange")
 constant TextMethods = ("StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Bytes", "Utf8")
 Result(call Invocation) VmValue
@@ -164,16 +166,23 @@ Construct(call Invocation) VmValue
 	Natives((Byted, Pixel)).Construct(NewPixel).items.First.number is 127
 	type = TypeOf(call.TypeName)
 	Rounding.Single.Build(type, call, value, type.IsStruct, VmValue.None)
-Fresh(type TypeEntry) VmValue
+Fresh(type TypeEntry, creating = List(Text)) VmValue
 	Shapes.Key("in", Pairs, List(VmValue) + VmValue.OfNumber(2)) is VmValue.TrueValue
 	Shapes.Key("in", Pairs, List(VmValue) + VmValue.OfNumber(7)) is VmValue.FalseValue
 	Shapes.Key("get", Pairs, List(VmValue) + VmValue.OfNumber(7)) is VmValue.OfError("KeyNotFound")
 	Shapes.Key("Remove", Pairs, List(VmValue) + VmValue.OfNumber(7)) is Pairs
 	Shapes.Key("Add", Pairs, (VmValue.OfNumber(7), VmValue.OfNumber(8))).items.Last.items.Last.number is 8
 	Shapes.Fresh(Shape).items.First.number is 0
+	Holders.Fresh(Holder).items.First is VmValue.None
+	Holders.Fresh(Holder, "Strict/Logger").items.First.items.First.number is 0
+	Holders.Fresh(Holder, "Strict/Shape").items.First is VmValue.None
 	mutable values = List(Mutable(VmValue))
 	for type.members
-		values.Add(Initial(value))
+		initial = Initial(value)
+		isUnset = initial.kind is "None" and value.IsConstant is false
+		held = isUnset and creating.Length > 0 then TypeOf(value.typeName) else type
+		isFresh = held.Name is not in creating + type.Name and held.IsStruct and held.members.Length > 0
+		values.Add(isFresh then Fresh(held, creating + type.Name) else initial)
 	VmValue(type.Name, 0, Rounding.Single.Mask(type), values)
 Construct(type TypeEntry, finished List(VmValue)) VmValue
 	Shapes.Construct(Shape, Frame.Listed).items.First.number is 1

@@ -100,8 +100,9 @@ Keep(traces List(VmValue), trace VmValue) List(VmValue)
 Length VmValue
 	Lengthless.Length is VmValue.OfError("MethodNotFound: Number.Length")
 	Invocation(Lengthless, Instance = VmValue.OfText("ab")).Length.number is 2
-	if Instance.kind is "Number"
-		return VmValue.OfError("MethodNotFound: Number." + MethodName)
+	Invocation(Lengthless, Instance = VmValue.Failed).Length is VmValue.Failed
+	if Instance.kind is in ("Number", "Strict/Error")
+		return Instance.kind is "Number" then VmValue.OfError("MethodNotFound: Number." + MethodName) else Instance
 	VmValue.OfNumber(Instance.CountMatches(Arguments))
 Native(natives Natives) VmValue
 	Emptied.Native(Natives.Shapes).text is ""

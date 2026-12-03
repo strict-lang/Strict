@@ -14,6 +14,7 @@ constant Doubler = TypeEntry("Strict/Doubler", List(MemberEntry), List(MethodEnt
 constant Texts = TypeEntry("Strict/Text", List(MemberEntry) + MemberEntry("characters", "Strict/List(Character)", List(InstructionEntry), false), List(MethodEntry))
 constant Defaulted = MethodEntry("Add", List(MemberEntry) + MemberEntry.SevenMember, "Strict/Number", List(InstructionEntry))
 constant Wrapper = TypeEntry("Strict/Wrapper", (MemberEntry.LoggerMember, MemberEntry.SevenMember), List(MethodEntry))
+constant Linked = TypeEntry("Strict/Linked", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry.SevenMember), List(MethodEntry))
 constant Coded = InstructionEntry(InstructionType.FieldLoad, ("number", "Character"), (1, 0, -1, -2))
 constant Paired = TypeEntry("Strict/Pair", (MemberEntry.LoggerMember, MemberEntry("b", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry) + MethodEntry.Initializing)
 constant Pairing = Machine(List(TypeEntry) + Paired)
@@ -54,7 +55,7 @@ RunTests(typeName Text, runner Text = TestCodegen.Runner) Number
 Start(main TypeEntry) VmValue
 	Defaulting.Start(Defaulting.types.First).items.Last.number is 5
 	Hello.Start(TypeEntry.HelloLogger) is Natives(Hello.types).Fresh(TypeEntry.HelloLogger)
-	fresh = Natives(types).Fresh(main)
+	fresh = Natives(types).Fresh(main, "Strict/Logger")
 	start = DefaultInstance.Start(main)
 	if start.instructions.Length is 0
 		return fresh
@@ -89,6 +90,8 @@ Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototyp
 	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is "Strict/Error"
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, VmValue.None).number is 7
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, Natives(List(TypeEntry)).Fresh(Wrapper)).number is 7
+	Hello.Member(Linked, VmValue.None, 6, 0, VmValue.None) is Accessor.Unset
+	Hello.Member(Linked, VmValue.OfNumber(1), 6, 0, VmValue.None).number is 1
 	if slot < Frame.MembersSlot
 		return slot < 2 then instance else VmValue.None
 	position = slot - Frame.MembersSlot
@@ -97,7 +100,7 @@ Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototyp
 	member = type.members(position)
 	if member.IsConstant
 		return position < prototype.items.Length then prototype.items(position) else Natives.Initial(member)
-	ownership > 0 then instance.Member(position) else instance.As(member.typeName)
+	ownership > 0 then instance.Member(position) else Accessor.Convert(instance, member)
 Argument(method MethodEntry, arguments List(VmValue), position Number) VmValue
 	Hello.Argument(Defaulted, List(VmValue), 0).number is 7
 	Hello.Argument(Defaulted, List(VmValue) + VmValue.OfNumber(2), 0).number is 2
