@@ -5,6 +5,8 @@ mutable indexed Dictionary(Text, MlirFunction) = Dictionary(Text, MlirFunction)
 mutable recursion MlirRecursion = MlirRecursion.Idle
 mutable places Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Counting = MlirReach(MlirFunction.CounterTypes)
+constant Bodied = MlirFunction.CounterTypes.First
+constant Bodiless = TypeEntry(Bodied, methods = MethodEntry(Bodied.methods.First, instructions = List(InstructionEntry)))
 constant Range = 4503599627370496
 Reachable(known List(MlirFunction), fresh List(MlirFunction), prior List(Numbers)) MlirRecursion slow
 	Counting.Reachable(MlirModule.Counters.Functions, MlirModule.Counters.Functions, List(Numbers)).functions.Length is 1
@@ -140,7 +142,9 @@ Scope Text
 	sum to Text
 Shape(type TypeEntry) Text
 	Counting.Shape(MlirModule.Counters.types.First).StartsWith("Strict/Counter")
+	Counting.Shape(Bodied) is not Counting.Shape(Bodiless)
 	mutable headers = List(Mutable(Text))
 	for type.methods
-		headers.Add(value.Name + (value.parameters to Text) + value.returnType)
+		bodiless = value.instructions.Length is 0 then " bodiless" else ""
+		headers.Add(value.Name + (value.parameters to Text) + value.returnType + bodiless)
 	type.Name + (type.members to Text) + Text.Combine(headers, ";")
