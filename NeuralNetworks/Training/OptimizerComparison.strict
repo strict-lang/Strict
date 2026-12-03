@@ -7,7 +7,7 @@ Run
 	logger.Log("Gradient descent with momentum " + Xor.Error(Xor.Train(network, Steps)))
 	logger.Log("RMSprop " + Xor.Error(Train(Optimizer.Started(network, Optimizer.RmsProp)).network))
 	logger.Log("Adam " + Xor.Error(Train(Optimizer.Started(network, Optimizer.Adam)).network))
-Train(optimizer Optimizer) Optimizer slow
+Train(optimizer Optimizer) Optimizer native
 	Xor.Error(OptimizerComparison.Train(Optimizer.Started(Uneven, Optimizer.Adam)).network) < 0.1
 	mutable trained = optimizer
 	for Steps

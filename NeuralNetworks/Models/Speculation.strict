@@ -10,7 +10,7 @@ constant Prompted = Qwen3.TinyHybrid.Prefilled((1, 2, 3), 0)
 constant Verified = Prompted.Steps((5, 4, 1), Qwen3.Positions(3, 3), 1)
 constant Drafting = Speculation(Prompted, (1, 2, 3), Prompted.Next, 3, 0, Drafter.Tiny)
 constant Kept = Speculation(Prompted, (1, 2, 3), 5).Truncate(Verified, 5)
-Generate(count Number) Numbers slow
+Generate(count Number) Numbers native
 	Started.Generate(6) is Generation(Qwen3.Tiny).Generate((1, 2, 3), 6)
 	Started.Generate(1) is (2)
 	Drafting.Generate(6) is Generation(Qwen3.TinyHybrid).Generate((1, 2, 3), 6)

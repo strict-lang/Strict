@@ -38,7 +38,7 @@ Split(values Numbers, count Number) List(Numbers)
 	Tiny.Split((1, 2, 3, 4), 2) is ((1, 2), (3, 4))
 	for count
 		values.Slice(index * values.Length / count, values.Length / count)
-Encode(image Numbers, height Number, width Number) List(Numbers) slow
+Encode(image Numbers, height Number, width Number) List(Numbers) native
 	Outputs.First(5).IsNearlyEqual(Reference.Values("reference.merged")(5), 0.001)
 	Outputs.Last(100).IsNearlyEqual(Reference.Values("reference.deepstack")(868), 0.001)
 	grid = Grid(height, width)
@@ -92,7 +92,7 @@ Blend(values Numbers, start Number, step Number, row Number, column Number, heig
 	upper = (1 - fraction) * values(first + left * step) + fraction * values(first + right * step)
 	lower = (1 - fraction) * values(second + left * step) + fraction * values(second + right * step)
 	(1 - row + top) * upper + (row - top) * lower
-Patch(pixels Numbers, grid Numbers) Numbers slow
+Patch(pixels Numbers, grid Numbers) Numbers native
 	Pixels(100).IsNearlyEqual(Reference.Values("reference.pixels")(100), 0.0001)
 	Pixels(30000).IsNearlyEqual(Reference.Values("reference.pixels")(30000), 0.0001)
 	size = 6 * patchSize * patchSize

@@ -11,10 +11,10 @@ Run(path Text)
 	reports = isQwen then Perplexity(Qwen3.Loaded(path, 8)).Reports(tokenizer, texts) else gpt2
 	logger.Log(path + " English: " + Describe(reports(0)))
 	logger.Log(path + " Strict: " + Describe(reports(1)))
-Heldout(count Number) List(Texts) slow
+Heldout(count Number) List(Texts) native
 	Evaluation.Heldout(1)(1).First.StartsWith("has real Number")
 	Texts(Download(Corpus + "heldout.txt", Book), "To Sherlock Holmes", "Math", count)
-Calibration(count Number) List(Texts) slow
+Calibration(count Number) List(Texts) native
 	Evaluation.Calibration(1)(0).First.StartsWith("It is a truth")
 	Texts(Download(Corpus + "calibration.txt", Novel), "It is a truth", "Compiler", count)
 Download(path Text, address Text) Text slow

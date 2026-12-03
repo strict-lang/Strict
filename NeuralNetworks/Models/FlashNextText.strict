@@ -18,7 +18,7 @@ Generate(folder Text, draft Text)
 	finished = Process.Elapsed
 	logger.Log(Qwen3Text.Prompt + tokenizer.Decode(generated))
 	logger.Log("Qwen3.8-Flash-Next loaded in " + (loaded - started).Round(1) + " s, " + Report(loaded, prompted, finished))
-Continue(prefilled FlashNext, prompt Numbers, draft Text, count Number) Numbers slow
+Continue(prefilled FlashNext, prompt Numbers, draft Text, count Number) Numbers native
 	Probe.Continue(FlashNext.Tiny.Steps((1, 2), 0), (1, 2), "", 2) is (19, 13)
 	Probe.Continue(FlashSpeculation.Prompted, (1, 2, 3), Head, 3) is Generation(FlashNext.Tiny).Generate((1, 2, 3), 3)
 	if draft is ""

@@ -4,7 +4,7 @@ constant Language = QwenSafetensors(Safetensors("NeuralNetworks/tinyqwen3vl.safe
 constant Tiny = Qwen3Images(Qwen3Images.Language.Load(5000000), QwenVision.Tiny)
 constant Prompted = Qwen3Images.Tiny.Prefill(((1, 2), (3, 4, 5)), List(Numbers) + QwenVision.Image, 32, 48)
 constant Twice = Qwen3Images.Tiny.Prefill(((1, 2), (6, 7), (3, 4, 5)), (QwenVision.Image, QwenVision.Image), 32, 48)
-Prefill(texts List(Numbers), images List(Numbers), height Number, width Number) Qwen3 slow
+Prefill(texts List(Numbers), images List(Numbers), height Number, width Number) Qwen3 native
 	Prompted.hidden(0).IsNearlyEqual(-6.42568, 0.05)
 	Prompted.hidden(150).IsNearlyEqual(-2.22829, 0.05)
 	Prompted.hidden(300).IsNearlyEqual(-4.96717, 0.05)
@@ -17,7 +17,7 @@ Prefill(texts List(Numbers), images List(Numbers), height Number, width Number) 
 	size = encoded.First.First.Length / model.norm.Length
 	rotation = Rotation(lengths, size, vision.Grid(height, width)(1) / 2)
 	model.Forwarded(Embed(texts, encoded), rotation, 1, Stacks(encoded), Rows(lengths, size))
-Encode(images List(Numbers), height Number, width Number) List(List(Numbers)) slow
+Encode(images List(Numbers), height Number, width Number) List(List(Numbers)) native
 	Tiny.Encode(List(Numbers) + QwenVision.Image, 32, 48).First.Length is 4
 	for images
 		vision.Encode(value, height, width)
