@@ -9,21 +9,24 @@ Source(head Text, tail Text) Text
 	Text.Combine(lines.Slice(0, end) + constants + lines.Slice(end, lines.Length - end) + (tail.Lines - constants), "\n")
 Serve(execute Execute) Answer slow
 	Absent.Serve(Execute).code is 1
-	Answer(Count(File(request.Candidates).ReadText, execute), execute.known)
-Count(tails Text, execute Execute) Number slow
-	Absent.Count("\tinput\n---\n\tinput * input", Execute) is 2
-	failed = Test(tails.Split("\n---\n"), 0, execute, File(request.rest(0)).ReadText).Count(false)
+	Count(File(request.Candidates).ReadText, execute)
+Count(tails Text, execute Execute) Answer slow
+	Absent.Count("\tinput\n---\n\tinput * input", Execute).code is 2
+	answer = Test(tails.Split("\n---\n"), 0, execute, File(request.rest(0)).ReadText)
 	File(FileCompiler.Normalize(request.rest(0))).InMemory("")
-	failed
-Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text), names Texts = List(Text)) Booleans slow
-	Absent.Test(("\t1", "\t2"), 2, Execute, Head).Length is 0
+	answer
+Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text), names Texts = List(Text)) Answer slow
+	Absent.Test(("\t1", "\t2"), 2, Execute, Head).code is 0
+	Absent.Test(List(Text) + "1", 1, Execute, Head, List(Text) + "./Any.strict").files is ("./Any.strict")
 	if at >= tails.Length
-		return List(Boolean)
+		return Answer(0, execute.known, files = files, inferred = execute.inferred)
 	File(FileCompiler.Normalize(request.rest(0))).InMemory(Source(head, tails(at)))
 	logger.Log("Candidate " + (at + 1))
 	answer = execute.Serve(request.rest(0), request.rest(1), false, Reuse(files, names))
-	warm = Warm(execute, answer)
-	(List(Boolean) + (answer.code is 0)) + Test(tails, at + 1, warm, head, answer.files, Collect(names))
+	isBuilt = answer.files.Length > 0
+	found = isBuilt then (files + answer.files).Unique else files
+	rest = Test(tails, at + 1, Warm(execute, answer), head, found, isBuilt then Collect(names) else names)
+	Answer(rest, code = rest.code + answer.code.Minimum(1))
 Reuse(files Texts, names Texts) Texts
 	Absent.Reuse(List(Text), "Number").Length is 0
 	fresh = SourceFiles(".").Mention(FileCompiler.Normalize(request.rest(0)))
