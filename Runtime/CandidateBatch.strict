@@ -56,6 +56,9 @@ Stamps(execute Execute, answer Answer) Dictionary(Text, Number) slow
 	execute.sourceStamps.Length > 0 then execute.sourceStamps else BinarySources(answer.files).Stamped.Indexed
 Warm(execute Execute, answer Answer) Execute slow
 	Absent.Warm(Execute, Answer(0, Dictionary(Text, TypeEntry))).trial is TrialMachine.None
+	Absent.Warm(Execute(trial = TrialMachine.Added), Answer(1, Dictionary(Text, TypeEntry))).trial is TrialMachine.Added
+	if answer.Types.Length is 0
+		return execute
 	stamps = Stamps(execute, answer)
 	trial = Trial(execute, answer)
 	warmed = Execute(execute, known = answer.known, inferred = answer.inferred, trial = trial, sourceStamps = stamps)
