@@ -1,4 +1,5 @@
 has types List(TypeEntry) = List(TypeEntry)
+has base = 0
 constant Real = MemberEntry("real", "Strict/Number", List(InstructionEntry), false)
 constant Imaginary = MemberEntry("imaginary", "Strict/Number", List(InstructionEntry), false)
 constant Made = InstructionEntry.Invoke(12, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (6, 11), -1)
@@ -12,7 +13,7 @@ constant ConstructedPair = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.
 constant SquaredReal = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3), InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (4, 3, -1, -2)), InstructionEntry.Return(4))
 constant Calling = ConstructedPair + InstructionEntry.Invoke(3, ("Strict/Pair", "Squared", "Strict/Pair"), List(Number), 2) + SquaredReal
 constant Caller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "Strict/Number", Calling))
-constant Sample = StructLanes((Caller, Pair))
+constant Sample = StructLanes((Caller, Pair), 8)
 constant Halves = TypeEntry("Strict/Halves", (Real, MemberEntry("half", "Strict/Number", List(InstructionEntry), false, 32)), List(MethodEntry))
 constant Custom = TypeEntry("Strict/Custom", (Real, Imaginary), List(MethodEntry) + MethodEntry("from", List(MemberEntry), "Strict/Custom", List(InstructionEntry)))
 constant Labeled = TypeEntry("Strict/Named", (MemberEntry("name", "Strict/Text", List(InstructionEntry), false), Real), List(MethodEntry))
@@ -87,39 +88,39 @@ Rewritten(type TypeEntry, method MethodEntry, skips LaneSkips) MethodEntry
 	fixed = Members(type).Length > 0 then List(Text) else LaneNesting(types).Fix(method) + calls.Lane(type.members)
 	flow = LaneFlow(types, LaneFlow(types).Lists(type, method), fixed, skips)
 	variables = flow.Variables(method.instructions, List(Text), 4) + fixed
-	base = LoadReuse(method.instructions).RegisterCount
+	lanes = StructLanes(types, LoadReuse(method.instructions).RegisterCount)
 	mutable laned = List(Text)
 	mutable result = List(InstructionEntry)
 	for method.instructions
-		plain = skips.IsPlainCall(value) then Materialize(value, laned, base) + value else List(InstructionEntry)
-		result = result + (plain.Length > 0 then plain else Replace(value, flow, laned, variables, base))
+		plain = skips.IsPlainCall(value) then lanes.Materialize(value, laned) + value else List(InstructionEntry)
+		result = result + (plain.Length > 0 then plain else lanes.Replace(value, flow, laned, variables))
 		laned = flow.Track(value, laned, variables)
 	MethodEntry(method.Name, method.parameters, method.declaredType, Inliner(types).Loop(result), method.Slots)
-Replace(entry InstructionEntry, flow LaneFlow, laned Texts, variables Texts, base Number) List(InstructionEntry)
-	Sample.Replace(Calling(3), LaneFlow.Sample, "2 Strict/Pair", List(Text), 8).Length is 0
-	Sample.Replace(Calling(4), LaneFlow.Sample, "2 Strict/Pair", List(Text), 8).Last is Calling(4)
-	Sample.Replace(Calling(6), LaneFlow.Sample, "3 Pair", List(Text), 8).First.texts is ("lanes3_real")
+Replace(entry InstructionEntry, flow LaneFlow, laned Texts, variables Texts) List(InstructionEntry)
+	Sample.Replace(Calling(3), LaneFlow.Sample, "2 Strict/Pair", List(Text)).Length is 0
+	Sample.Replace(Calling(4), LaneFlow.Sample, "2 Strict/Pair", List(Text)).Last is Calling(4)
+	Sample.Replace(Calling(6), LaneFlow.Sample, "3 Pair", List(Text)).First.texts is ("lanes3_real")
 	if entry.kind is InstructionType.FieldLoad and flow.FindType(laned, entry.payload(1) to Text) is not ""
-		return Forward(entry, base)
+		return Forward(entry)
 	produced = flow.Produce(entry, List(Text))
 	if produced is not ""
 		isCall = entry.kind is InstructionType.Invoke
-		return isCall then Build(entry, laned, base) else LaneCalls(types).Spread(entry, produced, base)
+		return isCall then Build(entry, laned) else LaneCalls(types, base).Spread(entry, produced)
 	isMoved = entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
 	variable = isMoved then flow.FindType(variables, entry.texts(0)) else ""
-	variable is "" then Other(entry, flow, laned, base) else Copy(entry, variable, base)
-Other(entry InstructionEntry, flow LaneFlow, laned Texts, base Number) List(InstructionEntry)
-	Sample.Other(Calling(6), LaneFlow.Sample, "3 Pair", 8).First.texts is ("lanes3_real")
-	StructLanes(LaneCalls.Sample.types).Other(LaneCalls.Shift, LaneFlow.Sample, "4 Pair", 9).Length is 3
-	Sample.Other(Calling(4), LaneFlow.Sample, "2 Pair", 8).Last is Calling(4)
+	variable is "" then Other(entry, flow, laned) else Copy(entry, variable)
+Other(entry InstructionEntry, flow LaneFlow, laned Texts) List(InstructionEntry)
+	Sample.Other(Calling(6), LaneFlow.Sample, "3 Pair").First.texts is ("lanes3_real")
+	StructLanes(LaneCalls.Sample.types).Other(LaneCalls.Shift, LaneFlow.Sample, "4 Pair").Length is 3
+	Sample.Other(Calling(4), LaneFlow.Sample, "2 Pair").Last is Calling(4)
 	source = entry.kind is InstructionType.FieldLoad then 1 else 0
 	laneType = entry.payload.Length > source then flow.FindType(laned, entry.payload(source) to Text) else ""
 	if laneType is not "" and entry.kind is in (InstructionType.FieldLoad, InstructionType.CheckError)
-		return Forward(entry, base)
-	calls = LaneCalls(types)
+		return Forward(entry)
+	calls = LaneCalls(types, base)
 	signature = calls.Signature(entry)
-	signature.Length > 0 then calls.Call(entry, laned, base, signature) else Materialize(entry, laned, base) + entry
-Forward(entry InstructionEntry, base = 0) List(InstructionEntry)
+	signature.Length > 0 then calls.Call(entry, laned, signature) else Materialize(entry, laned) + entry
+Forward(entry InstructionEntry) List(InstructionEntry)
 	Sample.Forward(Calling(6)).First.texts is ("lanes3_real")
 	Sample.Forward(Calling(6)).First.payload is (4, -1)
 	Sample.Forward(Calling(3)).Length is 0
@@ -128,42 +129,42 @@ Forward(entry InstructionEntry, base = 0) List(InstructionEntry)
 	subType = LaneNesting.Member(Inliner(types).TypeOf(entry.texts(1)), entry.texts(0)).typeName
 	lane = Lane("lanes" + entry.payload(1), entry.texts(0))
 	if types.Length > 0 and Members(Inliner(types).TypeOf(subType)).Length > 0
-		return Moves(lane, "lanes" + entry.payload(0), subType, base, entry.line)
+		return Moves(lane, "lanes" + entry.payload(0), subType, entry.line)
 	List(InstructionEntry) + Label(InstructionType.LoadVariableToRegister, entry.payload(0), lane, entry.line)
-Build(entry InstructionEntry, laned = List(Text), base = 0) List(InstructionEntry)
+Build(entry InstructionEntry, laned = List(Text)) List(InstructionEntry)
 	Sample.Build(Constructed).Last.texts is ("lanes2_imaginary")
 	Sample.Build(Constructed).Last.payload is (1, -1)
-	LaneNesting(types).Build(entry, laned, base)
-Copy(entry InstructionEntry, type Text, base Number) List(InstructionEntry)
-	Sample.Copy(LaneFlow.Kept, "Strict/Pair", 8)(1).texts is ("pair_real")
-	Sample.Copy(LaneFlow.Reloaded, "Strict/Pair", 8)(1).texts is ("lanes5_real")
-	Sample.Copy(LaneFlow.Reloaded, "Strict/Pair", 8)(0).texts is ("pair_real")
-	Sample.Copy(LaneFlow.Kept, "Strict/Pair", 8)(0).texts is ("lanes2_real")
+	LaneNesting(types, base).Build(entry, laned)
+Copy(entry InstructionEntry, type Text) List(InstructionEntry)
+	Sample.Copy(LaneFlow.Kept, "Strict/Pair")(1).texts is ("pair_real")
+	Sample.Copy(LaneFlow.Reloaded, "Strict/Pair")(1).texts is ("lanes5_real")
+	Sample.Copy(LaneFlow.Reloaded, "Strict/Pair")(0).texts is ("pair_real")
+	Sample.Copy(LaneFlow.Kept, "Strict/Pair")(0).texts is ("lanes2_real")
 	register = "lanes" + entry.payload(0)
 	isStored = entry.kind is InstructionType.StoreRegisterToVariable
-	Moves(isStored then register else entry.texts(0), isStored then entry.texts(0) else register, type, base, entry.line)
-Moves(source Text, target Text, type Text, base Number, line Number) List(InstructionEntry)
-	Sample.Moves("a", "b", "Strict/Pair", 8, 0).Length is 4
-	Sample.Moves("a", "b", "Strict/Pair", 8, 0)(3).texts is ("b_imaginary")
+	Moves(isStored then register else entry.texts(0), isStored then entry.texts(0) else register, type, entry.line)
+Moves(source Text, target Text, type Text, line Number) List(InstructionEntry)
+	Sample.Moves("a", "b", "Strict/Pair", 0).Length is 4
+	Sample.Moves("a", "b", "Strict/Pair", 0)(3).texts is ("b_imaginary")
 	mutable lines = List(InstructionEntry)
 	for Members(Inliner(types).TypeOf(type))
 		loaded = Label(InstructionType.LoadVariableToRegister, base, Lane(source, value), line)
 		lines = lines + (loaded, Label(InstructionType.StoreRegisterToVariable, base, Lane(target, value), line))
 	lines
-Materialize(entry InstructionEntry, laned Texts, base Number) List(InstructionEntry)
-	Sample.Materialize(Calling(4), "2 Strict/Pair", 8).Last.payload is (2, -1, -2, 2, -4, -5, -3, 2, 8, 9, 0)
-	Sample.Materialize(Calling(7), List(Text), 8).Length is 0
+Materialize(entry InstructionEntry, laned Texts) List(InstructionEntry)
+	Sample.Materialize(Calling(4), "2 Strict/Pair").Last.payload is (2, -1, -2, 2, -4, -5, -3, 2, 8, 9, 0)
+	Sample.Materialize(Calling(7), List(Text)).Length is 0
 	mutable lines = List(InstructionEntry)
 	for LoadReuse(List(InstructionEntry)).Reads(entry)
 		type = LaneFlow(types).FindType(laned, value to Text)
 		if type is not ""
-			lines = lines + Rebuilt(value, type, base + lines.Length, entry.line)
+			lines = lines + StructLanes(types, base + lines.Length).Rebuilt(value, type, entry.line)
 	lines
-Rebuilt(register Number, type Text, base Number, line Number) List(InstructionEntry)
-	Sample.Rebuilt(2, "Strict/Pair", 8, 0)(1).texts is ("lanes2_imaginary")
-	Sample.Rebuilt(2, "Strict/Pair", 8, 0)(1).payload is (9, -1)
-	Sample.Rebuilt(2, "Strict/Pair", 8, 0).Last.texts(1) is "from"
-	LaneNesting(types).Rebuilt(register, type, base, line)
+Rebuilt(register Number, type Text, line Number) List(InstructionEntry)
+	Sample.Rebuilt(2, "Strict/Pair", 0)(1).texts is ("lanes2_imaginary")
+	Sample.Rebuilt(2, "Strict/Pair", 0)(1).payload is (9, -1)
+	Sample.Rebuilt(2, "Strict/Pair", 0).Last.texts(1) is "from"
+	LaneNesting(types, base).Rebuilt(register, type, line)
 Label(kind Number, register Number, name Text, line Number) InstructionEntry
 	StructLanes.Label(InstructionType.LoadVariableToRegister, 2, "a", 7).line is 7
 	InstructionEntry(kind, List(Text) + name, (register, -1), line)

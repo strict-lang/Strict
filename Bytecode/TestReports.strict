@@ -66,7 +66,7 @@ Near(kind Text, ordinal Number) MethodEntry slow
 	values = Neutral
 	tested = ErrorCodegen.Tested
 	declared = CodeBlock.Empty.Declare(tested, kind).Declare(Expected, kind)
-	lines = Closeness(values.inference.types).Lines(tested, Expected, (kind, kind), "1", false, List(Text))
+	lines = Closeness(values.inference.types, "1").Lines(tested, Expected, (kind, kind), false)
 	body = MethodCodegen(values).Body(BodyParser(TestComparison(values).Shortcut(tested, lines)).Block(1, 1), declared)
 	parameter = MemberEntry(tested, values.target.FullName(kind), List(InstructionEntry), false)
 	returned = body.Add(InstructionEntry.Return(body.Result))

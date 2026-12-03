@@ -53,7 +53,7 @@ Fill(call SyntaxNode, names Texts, positional Number, scope Scope) SyntaxNode
 	Parts.Fill(Masked, ("buffer", "light", "mask"), 1, CallTarget.NoScope) to Text is "Part(1, 0, 3)"
 	mutable arguments = List(Mutable(SyntaxNode))
 	for Range(0, Last(call, names) + 1)
-		arguments.Add(value < positional then call.children(value) else Argument(call, call.text, "", names(value), scope))
+		arguments.Add(value < positional then call.children(value) else Argument(call, call.text, names(value), scope))
 	SyntaxNode("Call", call.text, arguments, call.line)
 Positional(call SyntaxNode) Number
 	Parts.Last(SyntaxNode("Call", "Part"), ("light", "mask")) is 1
@@ -83,40 +83,43 @@ IsComputed(owner Text, key Text) Boolean
 	Shined.IsComputed("Part", "Shine mask")
 	fallback = Fallback(owner, key)
 	fallback is not "" and ConstantFolding(owner, values.inference).Unwrap(Parse(fallback)).IsLiteral is false
-Argument(call SyntaxNode, owner Text, prefix Text, name Text, scope Scope) SyntaxNode
-	OwnDefaults.Argument(SyntaxNode("Call", "Part"), "Part", "", "mask", CallTarget.NoScope) to Text is "Part.Light"
-	Parts.Argument(Masked, "Part", "", "light", CallTarget.NoScope).text is "0"
-	Parts.Argument(Masked, "Part", "", "mask", CallTarget.NoScope).text is "3"
-	Shined.Argument(SyntaxNode("Call", "Shine"), "Part", "Shine ", "mask", CallTarget.NoScope).Kind is "Member"
+Argument(call SyntaxNode, owner Text, key Text, scope Scope) SyntaxNode
+	OwnDefaults.Argument(SyntaxNode("Call", "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
+	Parts.Argument(Masked, "Part", "light", CallTarget.NoScope).text is "0"
+	Parts.Argument(Masked, "Part", "mask", CallTarget.NoScope).text is "3"
+	Shined.Argument(SyntaxNode("Call", "Shine"), "Part", "Shine mask", CallTarget.NoScope).Kind is "Member"
+	name = key.Split(" ").Last
 	for call.children
 		if value.Kind is "Reassignment" and value.children(0).text is name
 			return value.children(1)
-	fallback = Fallback(owner, prefix + name)
-	fallback is "" then Capture(owner, prefix, name, scope) else Qualify(owner, fallback)
-Capture(owner Text, prefix Text, name Text, scope Scope) SyntaxNode
-	Parts.Capture("Part", "", "buffer", CallTarget.NoScope).Kind is "Identifier"
-	Boxing.Capture("Box", "", "Width", CallTarget.NoScope) to Text is "0"
-	Boxing.Capture("Box", "", "Width", Scope(List(Text) + "Width", List(Text) + "Number")).Kind is "Identifier"
-	Atlased.Capture("Font", "", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is "Identifier"
-	Atlased.Capture("Font", "", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
-	Atlased.Capture("Font", "", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
+	fallback = Fallback(owner, key)
+	fallback is "" then Capture(owner, key, scope) else Qualify(owner, fallback)
+Capture(owner Text, key Text, scope Scope) SyntaxNode
+	Parts.Capture("Part", "buffer", CallTarget.NoScope).Kind is "Identifier"
+	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
+	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + "Number")).Kind is "Identifier"
+	Atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is "Identifier"
+	Atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
+	Atlased.Capture("Font", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
+	name = key.Split(" ").Last
 	found = scope.TypeOf(name)
 	isHeld = found is "" and values.target.Holding(values.target.TypeName, name) is not ""
-	expected = ParameterType(owner, prefix, name)
+	expected = ParameterType(owner, key)
 	overloads = Overloads(values.inference.types)
 	mismatches = found is not "" and expected is not "" and overloads.IsAssignable(found, expected, false) is false
 	isHeld then SyntaxNode("Number", "0") else mismatches then DefaultNode(expected, 0) else SyntaxNode("Identifier", name)
-ParameterType(owner Text, prefix Text, name Text) Text
-	Atlased.ParameterType("Font", "", "atlas") is "Size"
-	Atlased.ParameterType("Font", "", "volume") is "Number"
-	Parts.ParameterType("Part", "", "mask") is "Number"
-	Boxing.ParameterType("Box", "", "Width") is ""
-	key = prefix is "" then "from" else prefix.Trim
+ParameterType(owner Text, key Text) Text
+	Atlased.ParameterType("Font", "atlas") is "Size"
+	Atlased.ParameterType("Font", "volume") is "Number"
+	Parts.ParameterType("Part", "mask") is "Number"
+	Boxing.ParameterType("Box", "Width") is ""
+	words = key.Split(" ")
+	method = words.Length is 1 then "from" else words.First
 	known = values.inference.types
 	parameters = known.ParameterScope(owner)
-	position = parameters.TypeOf(key).Split(",").Index(name)
-	types = known.ParameterNames(parameters.TypeOf(key + " types"))
-	position >= 0 and position < types.Length then types(position) else known.MembersOf(owner).TypeOf(name)
+	position = parameters.TypeOf(method).Split(",").Index(words.Last)
+	types = known.ParameterNames(parameters.TypeOf(method + " types"))
+	position >= 0 and position < types.Length then types(position) else known.MembersOf(owner).TypeOf(words.Last)
 DefaultNode(type Text, depth Number) SyntaxNode
 	Atlased.DefaultNode("Number", 0) to Text is "0"
 	Atlased.DefaultNode("Boolean", 0) to Text is "false"
@@ -158,7 +161,7 @@ Default(call SyntaxNode, owner Text, start Number, scope Scope) SyntaxNode
 	last = Compute(call, owner, names, given)
 	mutable children = call.children.Slice(0, Positional(call))
 	for Range(given, last + 1)
-		children = children + Bound(Argument(call, owner, call.text + " ", names(value), scope), names, children, start)
+		children = children + Bound(Argument(call, owner, call.text + " " + names(value), scope), names, children, start)
 	last < given then call else SyntaxNode(call.Kind, call.text, children, call.line)
 Bound(node SyntaxNode, names Texts, given SyntaxNodes, start Number) SyntaxNode
 	Parts.Bound(SyntaxNode("Identifier", "light"), Light, Five, 0) to Text is "5"

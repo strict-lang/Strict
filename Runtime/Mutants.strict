@@ -51,7 +51,7 @@ RunMutants(types List(TypeEntry), root Text, files Texts, inference TypeInferenc
 	held = part is "" then cache.Hold(TypeSource.Root + "/obj") else List(Text)
 	isFresh = part is not "" or cache.IsCurrent is false
 	unoptimized = FileCompiler(true, isWhole then "*" else "", false)
-	survivors = isFresh then Test(unoptimized.Build(path, root, true, files, inference)) else Survivors(types)
+	survivors = isFresh then Test(unoptimized.Build(path, root, files, inference)) else Survivors(types)
 	if cache.IsReleased(held) is false
 		logger.Log("Could not release the mutation locks: " + Text.Combine(held, ", "))
 	survivors.Length

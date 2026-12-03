@@ -43,7 +43,7 @@ Closed Texts
 	Outer.Closed(2) is "\tlet testEqual0x0 = inner.IsNearlyEqual(other.inner)"
 	Point.Lines(List(Text) + "IsNearlyEqual").Index("IsNearlyEqual(other Point) Boolean") is 6
 	mutable closed = List(Text) + ("IsNearlyEqual(other " + instance + ") Boolean")
-	for Closeness(instantiation.types).Fields("", "other", instance, "0", List(Text) + instance)
+	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", "other", instance)
 		closed = closed + ("\t" + value)
 	closed + "\ttestEqual0"
 Validations SyntaxNodes

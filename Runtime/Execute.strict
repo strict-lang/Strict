@@ -97,7 +97,7 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 	begun = Process.Elapsed
 	unit = SlowTests.Unit(path)
 	compiler = FileCompiler(isQuiet, selection)
-	linked = compiler.Build(path, root, true, files, inference, known, sourceStamps, seedTypes, seedSignatures)
+	linked = compiler.Build(path, root, files, inference, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error
 		logger.Log(path + ": " + (linked to Text))
 		return Answer(1, known)

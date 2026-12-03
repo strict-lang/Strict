@@ -113,7 +113,7 @@ LinkTypes(path Text, root Text, files Texts, inference TypeInference, known Dict
 		return FileCompiler.Unlinked
 	if selection is "" and Execute.Stale(List(Text) + path).Length is 0
 		return FileCompiler.Unlinked.With(Execute.Load(path, root))
-	linked = FileCompiler(false, selection).Build(path, root, true, files, inference, known)
+	linked = FileCompiler(false, selection).Build(path, root, files, inference, true, known)
 	if linked.entries.Length is 0
 		logger.Log("CompilationFailed: " + path)
 	linked
