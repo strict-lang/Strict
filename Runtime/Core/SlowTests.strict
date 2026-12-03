@@ -18,10 +18,13 @@ Marker(path Text) Text
 	SlowTests.Marker("Examples/Sum.strict").EndsWith("Examples/obj/Sum.slowpassed")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".slowpassed")
 Unit(path Text) Text slow
-	SlowTests.Unit("Missing.strict") is "0"
-	File(BinaryFile(FileCompiler.Normalize(path)).Path).Modified to Text
-Pass(path Text) slow
-	File(Marker(path)).Write(List(Text) + Unit(path))
+	SlowTests.Unit("Missing.strict") is "0 0"
+	source = FileCompiler.Normalize(path)
+	File(BinaryFile(source).Path).Modified + " " + BinarySources.Hash(source)
+Pass(path Text, unit Text) slow
+	SlowTests.Pass("Missing.strict", "changed") is not Error and File(SlowTests.Marker("Missing.strict")).Exists is false
+	if unit is Unit(path)
+		File(Marker(path)).Write(List(Text) + unit)
 IsPassed(path Text) Boolean slow
 	SlowTests.IsPassed("Missing.strict") is false
 	marker = Marker(path)

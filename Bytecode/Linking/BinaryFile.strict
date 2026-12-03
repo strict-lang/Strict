@@ -3,7 +3,7 @@ constant Probe = BinaryFile("./Bytecode/Probe.strict")
 constant Greeting = Probe.Pack(BinarySources(List(Text)).Header, List(TypeEntry) + TypeEntry.HelloLogger, List(Text))
 constant Recorded = ("./Any.strict", "./Bytecode/Probe.strict")
 constant Packing = Probe.Unpack(Greeting)
-constant Outdated = Probe.Unpack(Probe.Pack(BinaryNames(List(Text) + "./Any.strict").Integers + TypeEntry.FormatVersion + BinarySources.CompilerStamp + 5,List(TypeEntry) + TypeEntry.HelloLogger, List(Text)))
+constant Outdated = Probe.Unpack(Probe.Pack(BinaryNames(List(Text) + "./Any.strict").Integers + TypeEntry.FormatVersion + BinarySources.CompilerStamp + 5 + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text)))
 Path Text
 	Probe.Path is "./Bytecode/obj/Probe.strictbinary"
 	intermediate = BuildOutput.Intermediate(source)
@@ -25,7 +25,7 @@ Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
 		Byte(value)
 Unpack(bytes Bytes) List(ZipEntry)
 	Packing.Length is 2
-	Packing(0).content is ByteEncoder.Empty.SevenBits((1, 0, TypeEntry.FormatVersion, BinarySources.CompilerStamp)).bytes
+	Packing(0).content is ByteEncoder.Empty.SevenBits(BinarySources(List(Text)).Header).bytes
 	ZipReader(ZipReader.Copy(bytes, 0, bytes.Length)).Entries
 Head(bytes Bytes) List(ZipEntry)
 	Probe.Head(Greeting) is Packing
@@ -107,10 +107,12 @@ IsCurrent(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 		return false
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
-	complete = header.stream.Length is start + 2 + header.names.Length
+	complete = header.stream.Length is start + 2 + header.names.Length + 1
 	stamped = BinarySources(Root(header.names)).Stamped(known)
 	isSameCompiler = complete and header.stream(start + 1) is BinarySources.CompilerStamp
-	isSameCompiler and header.stream(start) is TypeEntry.FormatVersion and stamped.Matches(header.stream, start + 2)
+	isSame = isSameCompiler and header.stream(start) is TypeEntry.FormatVersion
+	isOwn = isSame and stamped.IsListed(source) and stamped.Matches(header.stream, start + 2)
+	isOwn and header.stream.Last is BinarySources.Hash(source)
 Root(names Texts) Texts
 	Probe.Root(("./Bytecode/Probe.strict", "./Any.strict")) is ("./Bytecode/Probe.strict", "./Any.strict")
 	BinaryFile("C:/s/Bytecode/Probe.strict").Root(Recorded) is ("C:/s/Any.strict", "C:/s/Bytecode/Probe.strict")

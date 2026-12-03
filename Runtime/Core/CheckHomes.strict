@@ -4,8 +4,7 @@ constant DeepCode = ("has number", "One Number", "	Deep(1).One is 2", "	number +
 constant Head = List(Text) + "has number"
 constant Home = BinaryFile("./" + Folder + "/Deep.strict")
 Run Number
-	if Directory.Exists(Folder)
-		Directory.Delete(Folder)
+	Directory.Delete(Folder)
 	Directory.Create(Folder)
 	File(Folder + "/Deep.strict").Write(DeepCode)
 	Use("First", "One")
@@ -21,25 +20,22 @@ CheckStale slow
 	first = Methods("First")
 	if Methods("Second") is 0
 		return Error("HomeNotGrown")
-	entries = Home.Unpack(File(Home.Path).ReadBytes)
-	types = Home.Types(entries)
-	sources = List(Text) + "./" + Folder + "/Deep.strict"
-	header = BinarySources(sources).Stamped.Header
-	mutable stale = header
+	types = Home.Types(Home.Unpack(File(Home.Path).ReadBytes))
+	mutable stale = Stamped
 	stale(3) = 1
 	Home.Save(Home.Rewritten(stale, types.First, List(ZipEntry)))
 	again = Methods("First")
 	if again is not first
 		return Error("StaleHomeChangesProgram: " + first + " methods, then " + again)
 CheckBroken slow
-	entries = Home.Unpack(File(Home.Path).ReadBytes)
-	header = BinarySources(List(Text) + ("./" + Folder + "/Deep.strict")).Stamped.Header
-	deep = Home.Types(entries).First
+	deep = Home.Types(Home.Unpack(File(Home.Path).ReadBytes)).First
 	call = InstructionEntry.Invoke(0, ("Strict/Missing", "Go", "Strict/Number"), List(Number), -1)
-	broken = TypeEntry(deep, methods = List(MethodEntry) + MethodEntry(deep.methods.First, instructions = (call, InstructionEntry.Return(0))))
-	Home.Save(Home.Rewritten(header, broken, List(ZipEntry)))
+	calling = MethodEntry(deep.methods.First, instructions = (call, InstructionEntry.Return(0)))
+	Home.Save(Home.Rewritten(Stamped, TypeEntry(deep, methods = List(MethodEntry) + calling), List(ZipEntry)))
 	if Methods("First") is 0
 		return Error("BrokenHomeNotLinkedAgain")
+Stamped Numbers slow
+	BinarySources(List(Text) + Home.source).Stamped.Seal(Home.source)
 Methods(name Text) Number slow
 	types = FileCompiler.Compile(Folder + "/" + name + ".strict", ".", true)
 	mutable count = 0

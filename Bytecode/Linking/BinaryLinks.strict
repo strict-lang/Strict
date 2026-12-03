@@ -100,7 +100,9 @@ Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources)
 	rest = stored.Name is "" then List(ZipEntry) else read
 	older = rest.Length > 0 then EntryDecoder.Of(rest.First.content).names else List(Text)
 	found = (sources.Named(names + short).sources + older).Unique
-	file.Save(file.Rewritten(BinarySources(found).Stamped(sources.Indexed).Header, whole, rest))
+	sourced = BinarySources(found).Stamped(sources.Indexed)
+	if sourced.IsListed(file.source) and sourced.IsUnchanged
+		file.Save(file.Rewritten(sourced.Seal(file.source), whole, rest))
 Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks(BinaryFile("./Missing.strict")).Claim(List(ZipEntry), Dictionary(Text, Number)) is Unknown
 	Written and BinaryLinks(Home).Claim(Home.Head(File(Home.Path).ReadBytes), Dictionary(Text, Number)) is Homed

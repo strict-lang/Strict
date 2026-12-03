@@ -105,9 +105,9 @@ Uncheck(executable Text, target Text) Text slow
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
 	"test Bytecode native" is in Intermediates.Natively
-	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).First is "check Compiler"
+	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).Slice(0, 3).Last is "check Runtime"
 	if changed.Length > MaxFileChecks
-		return (List(Text) + "check Compiler") + Guarded
+		return ("check Compiler", "check Bytecode", "check Runtime") + Guarded
 	mutable checks = List(Text)
 	for changed
 		if value.Replace("\\", "/").IndexOf("Expressions/") < 0

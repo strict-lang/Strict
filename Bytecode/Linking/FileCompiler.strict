@@ -14,6 +14,7 @@ constant Spaced = ("has a", "Run", "	1", "", "Next", "	2")
 constant Ending = ("Run", "	1", "", "")
 constant Tabbed = ("Run", "	1", "	")
 constant Marked = "ByteOrderMarkIsNotAllowed: save the file as UTF-8 without BOM"
+constant Emptied = "SourceIsEmpty: the file has no code, is it being written?"
 constant Project = ", run strict in the project folder"
 constant Tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry)
@@ -27,21 +28,18 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	Build(path, root, withTests, files, inference).entries
 Build(path Text, root Text, withTests Boolean, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound
 	source = Normalize(path)
+	sourced = BinarySources(files).Stamped(stamped)
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
 	missing = isParsed then Mentions(File(source).ReadLines).Missing(files) else List(Text)
 	if missing.Length > 0
 		return Unlinked.With(Locate(source, root, withTests, missing.First, files))
 	if isParsed is false or IsResolved(source, inference, files) is false
 		return Unlinked
-	fused = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
-	main = TypeCodegen(FullName(source, root), fused, inference, FullNames(files, root), isOptimizing)
+	lines = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
+	main = TypeCodegen(FullName(source, root), lines, inference, FullNames(files, root), isOptimizing)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection)
-	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(files).Stamped(stamped)), entry, seeds, signatures)
-	checked = linked.With(Check(linked.linker, linked.entries, source, inference))
-	before = Process.Elapsed
-	saved = LinkHomes(checked).Saved
-	Phases.Report("Frontend / saving homes", before)
-	saved
+	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures)
+	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, inference))).Saved
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
 	sources = BinaryFile.Uncheck(Sources(linker, linked, source))
@@ -84,11 +82,14 @@ Locate(path Text, root Text, withTests Boolean, type Text, files Texts) List(Typ
 	List(TypeEntry)
 Problems(files Texts) Texts slow
 	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")
+	File("Compiler/output/Emptied.strict").Write("") is not Error
+	FileCompiler.Problems(List(Text) + "Compiler/output/Emptied.strict").First.EndsWith(Emptied)
 	for files
 		lines = File(value).ReadLines
 		broken = Unparsable(lines)
 		issue = broken < 0 then "" else ResolveCheck.Locate(value, broken + 1, FileCheck.Problem(lines, broken))
-		IsMarked(File(value).ReadBytes) then ResolveCheck.Locate(value, 1, Marked) else issue
+		marked = IsMarked(File(value).ReadBytes) then ResolveCheck.Locate(value, 1, Marked) else issue
+		Text.Combine(lines, "").Trim is "" then ResolveCheck.Locate(value, 1, Emptied) else marked
 IsMarked(bytes Bytes) Boolean
 	FileCompiler.IsMarked((239, 187, 191, 104))
 	FileCompiler.IsMarked((239, 187)) is false and FileCompiler.IsMarked((239, 187, 104)) is false

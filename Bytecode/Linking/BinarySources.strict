@@ -1,5 +1,6 @@
 has sources Texts
 has stamps Numbers = List(Number)
+has hash Number = 0
 constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))
 constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
 constant TimeWrap = 8589934592
@@ -60,9 +61,32 @@ Names(types List(TypeEntry)) Texts
 		short = TypeEntry.ShortName(value.Name)
 		short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("("))
 Header Numbers
-	Mixed.Header.Last is 3
-	BinarySources(List(Text)).Header is (1, 0, 8, CompilerStamp)
-	BinaryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps
+	Mixed.Header.Last is 0 and BinarySources(Mixed, hash = 7).Header.Last is 7
+	BinarySources(List(Text)).Header is (1, 0, 8, CompilerStamp, 0)
+	BinaryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps + hash
+Seal(source Text) Numbers
+	BinarySources(List(Text)).Seal("./Missing.strict").Last is 0
+	BinarySources(List(Text)).Seal("./Any.strict").Last is Hash("./Any.strict")
+	BinarySources(sources, stamps, Hash(source)).Header
+Hash(path Text) Number
+	BinarySources.Hash("./Missing.strict") is 0
+	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
+	File(path).Exists then HashCode(File(path).ReadText).number else 0
+IsListed(source Text) Boolean slow
+	BinarySources(List(Text)).IsListed("./Missing.strict")
+	BinarySources(List(Text)).IsListed("./Any.strict") is false
+	BinarySources(List(Text) + TypeSource.Absolute("Any.strict")).IsListed("./Any.strict")
+	if source is in sources or File(source).Exists is false
+		return true
+	own = TypeSource.Absolute(source).Lower
+	for sources
+		if TypeSource.Absolute(value).Lower is own
+			return true
+	false
+IsUnchanged Boolean
+	BinarySources(List(Text) + "./Any.strict").Stamped.IsUnchanged
+	BinarySources(List(Text) + "./Any.strict", List(Number) + 1).IsUnchanged is false
+	BinarySources(sources).Stamped.stamps is stamps
 Identify(executable Text) Number
 	BinarySources.Identify("Compiler/output/Missing/strict.exe") is 0
 	Directory.Create("Compiler/output/Compiled/obj") is not Error

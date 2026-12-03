@@ -29,8 +29,9 @@ Survivors(types List(TypeEntry), sourced = MutationSources(List(Text))) Texts
 	isCached = part is "" and cache.IsCurrent
 	if isCached is false and seconds is 0
 		return List(Text)
+	stamp = cache.Stamp + sourced.Line
 	lines = isCached then cache.Lines else Lines(types)
-	if isWhole and part is "" and isCached is false and types.Length > 0
+	if isWhole and part is "" and isCached is false and types.Length > 0 and stamp is cache.Stamp + sourced.Line
 		cache.Save(lines, sourced)
 	open = Open(lines)
 	found = MutationReport(path, List(KeptMethod), lines).Survivors

@@ -75,9 +75,10 @@ Summarize(entries List(ZipEntry), home BinaryFile) Texts
 		return List(Text) + "0"
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
-	isComplete = header.stream.Length is start + 2 + header.names.Length
+	isComplete = header.stream.Length is start + 2 + header.names.Length + 1
 	isCurrent = isComplete and header.stream(start + 1) is BinarySources.CompilerStamp
-	isValid = isCurrent and header.stream(start) is TypeEntry.FormatVersion
+	isOwn = isCurrent and BinarySources(home.Root(header.names)).IsListed(home.source)
+	isValid = isOwn and header.stream(start) is TypeEntry.FormatVersion
 	recorded = isComplete then Record(header.stream, start + 2, header.names.Length) else List(Text)
 	counted = List(Text) + (isValid then "1" else "0") + (header.names.Length to Text)
 	counted + home.Root(header.names) + recorded + EntryDecoder.Of(entries(1).content).Offered
