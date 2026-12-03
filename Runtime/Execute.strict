@@ -108,11 +108,11 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
 	if tested.code is 0 and IsEdited(path) is false
 		Record(path, isTested then unit else "", root, isOwn, linked)
-	types = linked.entries
-	survived = tested.code is 0 and isTested then Mutate(types, path, root, files, inference, started) else 0
+	survived = tested.code is 0 and isTested then Mutate(linked.entries, path, root, files, inference, started) else 0
 	Phases.Report("Verified " + path, begun)
-	judged = Answer(tested.code + survived, linked.Known(known), files = files, Types = types)
-	Answer(judged, constants = tested.constants, signatures = linked.signatures)
+	judged = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
+	own = IsEdited(path) then judged.Spread(List(Text) + ResolveCheck.TypeName(path)) else List(Text)
+	Answer(judged, known = judged.Forget(own), constants = tested.constants, signatures = linked.signatures)
 Record(path Text, unit Text, root Text, isOwn Boolean, linked LinkRound)
 	Execute("Go").Record("Missing.strict", "", ".", true, LinkRound.Greeting) is not Error
 	if selection is ""

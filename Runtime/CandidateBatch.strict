@@ -84,8 +84,10 @@ Trial(execute Execute, answer Answer) TrialMachine slow
 	TrialMachine.Prepared(answer.Types, FileCompiler.Normalize(request.rest(0)))
 Stamps(execute Execute, answer Answer) Dictionary(Text, Number) slow
 	Absent.Stamps(Execute, Answer(0, Dictionary(Text, TypeEntry), files = List(Text) + "./Any.strict")).Length is 1
+	Absent.Stamps(Execute, Answer(0, Dictionary(Text, TypeEntry), files = List(Text) + "./Missing.strict")).Length is 0
 	Absent.Stamps(Execute(sourceStamps = Dictionary(("a", 1))), Answer(0, Dictionary(Text, TypeEntry)))("a") is 1
-	execute.sourceStamps.Length > 0 then execute.sourceStamps else BinarySources(answer.files).Stamped.Indexed
+	others = answer.files - FileCompiler.Normalize(request.rest(0))
+	execute.sourceStamps.Length > 0 then execute.sourceStamps else BinarySources(others).Stamped.Indexed
 Warm(execute Execute, answer Answer) Execute slow
 	Absent.Warm(Execute, Answer(0, Dictionary(Text, TypeEntry))).trial is TrialMachine.None
 	Absent.Warm(Execute(trial = TrialMachine.Added), Answer(1, Dictionary(Text, TypeEntry))).trial is TrialMachine.Added
@@ -93,5 +95,15 @@ Warm(execute Execute, answer Answer) Execute slow
 		return execute
 	stamps = Stamps(execute, answer)
 	inferred = InferenceCache(answer.inferred, isVerified = true)
-	warmed = Execute(execute, known = answer.known, sourceStamps = stamps, trial = Trial(execute, answer))
-	Execute(warmed, inferred = inferred, seedTypes = answer.Types, seedSignatures = answer.signatures)
+	warmed = Execute(execute, known = answer.known, sourceStamps = stamps, inferred = inferred)
+	if IsOwn(answer.Types, answer.Spread(List(Text) + ResolveCheck.TypeName(request.rest(0))))
+		return Execute(warmed, trial = TrialMachine.None, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	Execute(warmed, trial = Trial(execute, answer), seedTypes = answer.Types, seedSignatures = answer.signatures)
+IsOwn(types List(TypeEntry), names Texts) Boolean
+	Absent.IsOwn((TypeEntry.HelloLogger, Answer.Boxed), List(Text) + "Own")
+	Absent.IsOwn((TypeEntry.HelloLogger, Answer.Boxed), List(Text) + "Other") is false
+	Absent.IsOwn(List(TypeEntry) + Answer.Boxed, List(Text) + "Own") is false
+	for types
+		if index > 0 and Answer.IsUsing(value, names)
+			return true
+	false

@@ -13,6 +13,8 @@ has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
+constant Calling = TypeEntry("Strict/Calling", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
+constant Boxed = TypeEntry("Strict/obj/Own(Passing)", List(MemberEntry), List(MethodEntry))
 constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Kept = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v")))
 constant Warm = Answer(0, Known, emission = Kept)
@@ -30,12 +32,15 @@ Stamped(started Number) Answer
 Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh("elsewhere").Length is 0
 	Character.Fresh(".").Length is 1
-	if current is not folder
-		return Dictionary(Text, TypeEntry)
-	changed = Spread(Changed)
+	current is not folder then Dictionary(Text, TypeEntry) else Forget(Spread(Changed))
+Forget(names Texts) Dictionary(Text, TypeEntry)
+	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
+	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0
+	if names.Length is 0
+		return known
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
-		if IsUsing(value.Value, changed) is false
+		if IsUsing(value.Value, names) is false
 			kept(value.Key) = value.Value
 	kept
 Changed Texts
@@ -46,6 +51,7 @@ Changed Texts
 Spread(changed Texts) Texts slow
 	Character.Stamped(Time.Now).Spread(List(Text)).Length is 0
 	"Character" is in Character.Stamped(Time.Now).Spread(List(Text) + "Number")
+	"Vector2" is in Answer(Character, files = Sources + "./Math/Vector2.strict").Spread(List(Text) + "Number")
 	mutable spread = changed
 	mutable count = 0
 	for as long as count < spread.Length
@@ -54,24 +60,47 @@ Spread(changed Texts) Texts slow
 	spread
 Mentioning(names Texts) Texts slow
 	Character.Stamped(Time.Now).Mentioning(List(Text) + "Number") is ("Character")
-	for stamps
-		name = Path(value.Key).FileName.text.Replace(".strict", "")
-		if name is not in names and IsAny(mentions(value.Key), names)
+	for Paths
+		name = Path(value).FileName.text.Replace(".strict", "")
+		mentioned = value is in mentions then mentions(value) else SourceFiles(".").Mention(value)
+		if name is not in names and IsAny(mentioned, names)
 			name
+Paths Texts
+	Character.Stamped(Time.Now).Paths is Sources and Character.Paths.Length is 0
+	Answer(Character, files = Sources + "./Math/Vector2.strict").Paths is ("./Math/Vector2.strict")
+	if stamps.Length is 0
+		return Outside
+	for stamps
+		value.Key
+Outside Texts
+	Answer(Character, files = ("./Math/Vector2.strict", "./Number.strict")).Outside is ("./Math/Vector2.strict")
+	mutable base = ""
+	for files
+		base = value.EndsWith("/Number.strict") then value.Substring(0, value.LastIndexOf("/")) else base
+	for files
+		if Path(value).PathOnly.text is not base
+			value
 IsAny(mentioned Texts, names Texts) Boolean
 	Answer.IsAny(("a", "b"), ("c", "b")) and Answer.IsAny(List(Text), ("c", "b")) is false
 	for mentioned
 		if value is in names
 			return true
 	false
+Reach(entry TypeEntry) Texts
+	Answer.Reach(Calling) is ("Strict/Calling", "Strict/B")
+	mutable types = entry.UsedTypes + entry.Name
+	for entry.Invoked
+		types = types + value.Substring(0, value.LastIndexOf("."))
+	types.Unique
 IsUsing(entry TypeEntry, names Texts) Boolean
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Character")
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Missing") is false
 	Character.IsUsing(Holder, List(Text) + "List")
 	Character.IsUsing(Holder, List(Text) + "AList") is false
-	for entry.UsedTypes + entry.Name
-		open = value.IndexOf("(")
-		if Path(open > 0 then value.Substring(0, open) else value).FileName.text is in names
+	Character.IsUsing(Boxed, List(Text) + "Own") and Character.IsUsing(Boxed, List(Text) + "Passing")
+	Character.IsUsing(Calling, List(Text) + "B") and Character.IsUsing(Calling, List(Text) + "Go") is false
+	for used, part in Reach(entry), used.Replace("(", ",").Replace(")", "").Split(",")
+		if Path(part.Trim).FileName.text is in names
 			return true
 	false
 Carried(last Answer) Answer
