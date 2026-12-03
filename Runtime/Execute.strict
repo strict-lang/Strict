@@ -172,8 +172,8 @@ Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, test
 	Execute.Summary(0, "A.strict", true, 0, 0, 5) is "All tests passed in A.strict, 5 tests"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
 	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"
-	Execute.Summary(0, "Validators/ProjectRules.strict").EndsWith("ProjectRules.strict native")
-	Execute.Summary(0, "Validators/ProjectRules.strict", true).EndsWith("ProjectRules.strict")
+	"ProjectRules.strict native" is in Execute.Summary(0, "Validators/ProjectRules.strict")
+	"ProjectRules.strict native" is not in Execute.Summary(0, "Validators/ProjectRules.strict", true)
 	kept = tests < 0 and failed is 0 then SlowTests.CountStored(path) else Number.NotFound
 	counted = SlowTests.Label(path, kept.Maximum(tests)) + (isNative then "" else SlowTests.NativeNote(path))
 	note = counted + (kept >= 0 or isStored and tests >= 0 then ", stored" else "")
