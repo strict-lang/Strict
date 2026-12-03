@@ -29,7 +29,7 @@ Result(call Invocation) VmValue
 	if name is in ("to", "Code")
 		return name is "to" then Convert(call.Instance, call.ReturnType) else VmValue.OfText(ValueCode(call.Instance).Code)
 	if name is in ("Length", "Count")
-		return VmValue.OfNumber(call.Instance.CountMatches(call.Arguments))
+		return call.Length
 	name is in ("not", "and", "or", "xor") then Logical(name, call.Instance, call) else Query(name, call.Instance, call)
 Key(name Text, pairs VmValue, arguments List(VmValue)) VmValue
 	Shapes.Key("get", Pairs, List(VmValue) + VmValue.OfNumber(2)).number is 4
@@ -174,7 +174,7 @@ Fresh(type TypeEntry) VmValue
 	mutable values = List(Mutable(VmValue))
 	for type.members
 		values.Add(Initial(value))
-	VmValue(type.Name, 0, "", values)
+	VmValue(type.Name, 0, Rounding.Single.Mask(type), values)
 Construct(type TypeEntry, finished List(VmValue)) VmValue
 	Shapes.Construct(Shape, Frame.Listed).items.First.number is 1
 	Shapes.Construct(Shape, (VmValue.None, VmValue.None, VmValue.OfError("a"))).kind is "Strict/Error"
@@ -185,7 +185,7 @@ Construct(type TypeEntry, finished List(VmValue)) VmValue
 	mutable values = List(Mutable(VmValue))
 	for type.members
 		values.Add(Rounding.Single.RoundedValue(value, finished(Frame.MembersSlot + index), natives))
-	built = VmValue(type.Name, 0, "", values)
+	built = VmValue(type.Name, 0, finished(Frame.ThisSlot).text, values)
 	changed = result.kind is "Changing" then result.items.Slice(1, result.items.Length - 1) else List(VmValue)
 	changed.Length is 0 then built else VmValue(result, items = (List(VmValue) + built) + changed)
 Initial(member MemberEntry) VmValue

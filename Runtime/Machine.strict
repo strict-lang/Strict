@@ -35,6 +35,9 @@ Cast(parameters List(MemberEntry), arguments List(VmValue)) List(VmValue)
 	Hello.Cast(List(MemberEntry) + MemberEntry.NumbersMember, List(VmValue) + VmValue.OfText("5")).First.items.Length is 1
 	Hello.Cast((MemberEntry.NumbersMember, Paired.members.Last), (VmValue.OfText("5"), VmValue.OfText("6"))).Length is 2
 	Hello.Cast(List(MemberEntry) + Paired.members.Last, List(VmValue) + VmValue.OfText("abc")).Last.kind is "Strict/Error"
+	Hello.Cast(List(MemberEntry), List(VmValue) + VmValue.OfText("a")).Length is 0
+	if parameters.Length is 0
+		return List(VmValue)
 	mutable typed = List(Mutable(VmValue))
 	for arguments
 		parameter = index < parameters.Length then parameters(index) else parameters.Last

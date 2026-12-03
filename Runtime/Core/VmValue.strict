@@ -107,11 +107,12 @@ Automatic Text
 	VmValue("Strict/Process", 0, "", List(VmValue) + OfText("a") + None).Automatic is "(a)"
 	Failed.Automatic is "Error: x\n\tat B.C in B.strict:line 7"
 	VmValue("P", 0, "", (OfText("a"), OfText("b"))).Automatic is "(a, b)"
+	VmValue("P", 0, ",1,", (OfText("a"), OfText("b"), OfText("c"))).Automatic is "(a, c)"
 	if kind is "Strict/Error"
 		return "Error: " + items(0).text + Traces
 	mutable result = ""
 	for items
-		if value.kind is not "None"
+		if value.kind is not "None" and (text is "" or "," + index + "," is not in text)
 			shown = value to Text
 			result = result is "" then shown else result + ", " + shown
 	"(" + result + ")"
