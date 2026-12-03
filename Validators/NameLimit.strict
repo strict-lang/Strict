@@ -1,0 +1,62 @@
+has lines Texts
+has typeName Text = ""
+constant Rule = "NameMustHaveTwoToFiftyCharacters"
+constant Most = 50
+constant Axes = ("x", "y", "z", "X", "Y", "Z", "W")
+constant Fifty = "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+constant Methods = ("has a Number", "Go(i Number) Number", "\tmutable n = i", "\tn = n + 1", "\tn", "Other Number", "\tn = 5", "\tn")
+constant Sample = NameLimit(Methods, "Counter")
+constant Keyed = NameLimit(List(Text) + "constant A = 65", "Key")
+Issues(line Text, name Text, at Number) ValidationIssues
+	Sample.Issues(Methods(0), "a", 0).First to Text is Rule + ": a"
+	Sample.Issues(Methods(1), "i", 1).First to Text is Rule + ": i in Go"
+	Sample.Issues(Methods(2), "n", 2).First.Line is 3 and Sample.Issues(Methods(3), "n", 3).Length is 0
+	Sample.Issues(Methods(6), "n", 6).First to Text is Rule + ": n in Other"
+	Sample.Issues("\tx = 5", "x", 6).Length is 0 and Sample.Issues("+(other) Number", "+", 1).Length is 0
+	Sample.Issues("has W Number", "W", 0).Length is 0 and Sample.Issues("has w Number", "w", 0).Length is 1
+	Sample.Issues("has " + Fifty, Fifty, 0).Length is 0 and Sample.Issues("has z" + Fifty, "z" + Fifty, 0).Length is 1
+	Keyed.Issues("constant A = 65", "A", 0).Length is 0 and Sample.Issues("constant A = 65", "A", 0).Length is 1
+	NameLimit(Methods, "Number").Issues("constant E = 2.7", "E", 0).Length is 0
+	Sample.Issues("constant E = 2.7", "E", 0).Length is 1 and Keyed.Issues("has a Number", "a", 0).Length is 1
+	if IsAllowed(line, name) or IsFirst(name, at) is false
+		return List(ValidationIssue)
+	List(ValidationIssue) + ValidationIssue(Rule, name + Place(name, at), at + 1)
+Place(name Text, at Number) Text
+	Sample.Issues(Methods(1), "Go", 1).Length is 0
+	Sample.Place("n", 2) is " in Go" and Sample.Place("Go", 1) is "" and Sample.Place("a", 0) is ""
+	header = Header(at)
+	method = header < 0 then name else Tokenizer(lines(header)).Tokens.First
+	method is name then "" else " in " + method
+Type ValidationIssues
+	Sample.Type.Length is 0 and NameLimit(Methods, "T").Type.First to Text is Rule + ": T"
+	NameLimit(Methods, Fifty).Type.Length is 0 and NameLimit(Methods, "Z" + Fifty).Type.First.Line is 1
+	IsLong(typeName) then List(ValidationIssue) else List(ValidationIssue) + ValidationIssue(Rule, typeName, 1)
+IsLong(name Text) Boolean
+	Sample.IsLong("ab") and Sample.IsLong("+") and Sample.IsLong("a") is false and Sample.IsLong("a" + Fifty) is false
+	isLetter = name.Length is 1 and name.Lower is not name.Upper
+	name.Length <= Most and isLetter is false
+IsAllowed(line Text, name Text) Boolean
+	Sample.IsAllowed("has x", "x") and Sample.IsAllowed("has ab", "ab") and Sample.IsAllowed("has b", "b") is false
+	Keyed.IsAllowed("constant B = 1", "B") and Keyed.IsAllowed("constant b = 1", "b") is false
+	Keyed.IsAllowed("has B Number", "B") is false and Sample.IsAllowed("constant B = 1", "B") is false
+	NameLimit(Methods, "Number").IsAllowed("constant D = 1", "D") is false
+	Keyed.IsAllowed("constant Z" + Fifty.Upper, "Z" + Fifty.Upper) is false
+	isKey = typeName is "Key" and line.StartsWith("constant ") and name.Upper is name
+	IsLong(name) or name is in Axes or name.Length is 1 and (isKey or typeName is "Number" and name is "E")
+Header(at Number) Number
+	Sample.Header(2) is 1 and Sample.Header(6) is 5 and Sample.Header(1) is 1
+	Sample.Header(0) is Number.NotFound
+	NameLimit("\tn = 5").Header(0) is Number.NotFound
+	for Range(0, at + 1)
+		header = at - value
+		if lines(header).StartsWith("\t") is false
+			return TypeShape(lines).IsMethodHeader(lines(header)) then header else Number.NotFound
+	Number.NotFound
+IsFirst(name Text, at Number) Boolean
+	Sample.IsFirst("n", 2) and Sample.IsFirst("n", 3) is false and Sample.IsFirst("n", 6)
+	Sample.IsFirst("a", 0)
+	start = Header(at)
+	for Range(start < 0 then at else start, at)
+		if name is in Names(lines).DeclaredNames(lines(value))
+			return false
+	true
