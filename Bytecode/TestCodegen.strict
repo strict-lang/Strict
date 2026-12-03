@@ -1,6 +1,7 @@
 has types TypeCodegen
 has isQuiet Boolean = false
 has selection Text = ""
+has kept List(MethodEntry) = List(MethodEntry)
 constant Everything = "**"
 constant Unmarked = "*unit"
 constant Overran = ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place")
@@ -38,8 +39,11 @@ Tests List(MethodEntry) slow
 Entry TypeEntry
 	Even.Entry.methods(1).Name is "$TestsGot0"
 	Running.Entry.methods.Last.Name is "Run"
+	TestCodegen(Even.types, false, "", Even.Tests).Entry is Even.Entry
+	TestCodegen(Even.types, false, "", List(MethodEntry) + MethodEntry.HelloRun).Entry.methods.Length is 1
 	entry = types.Entry
-	TypeEntry(entry.Name, entry.members, Reachable(entry.methods, Tests + Runs(entry.methods)))
+	tests = kept.Length > 0 then kept else Tests
+	TypeEntry(entry.Name, entry.members, Reachable(entry.methods, tests + Runs(entry.methods)))
 Runs(methods List(MethodEntry)) List(MethodEntry)
 	Even.Runs(List(MethodEntry) + MethodEntry.HelloRun).Length is 1
 	Even.Runs(List(MethodEntry) + MethodEntry.Logged).Length is 0

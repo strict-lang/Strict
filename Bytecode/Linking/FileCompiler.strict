@@ -38,7 +38,8 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return Unlinked
 	lines = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
 	main = TypeCodegen(FullName(source, root), lines, inference, FullNames(files, root), isOptimizing)
-	entry = FrontProfile.Entry(main, withTests, isQuiet, selection)
+	kept = seeds.Length > 0 then seeds.First.methods else List(MethodEntry)
+	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, kept)
 	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures)
 	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, inference))).Saved
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
