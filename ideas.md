@@ -25,6 +25,8 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Dictionaries on the VM are searched pair by pair: 16000 keys 1.8 s, 0.1 s with an index on the native side table; medium; no workload above 64 pairs known.
 
 ## Waiting for the GPU
+- A program whose `.ptx` index names files in a missing `ptx/sm_80` folder must stop with the missing line (fixed f820658b, never run on the GPU): copy exe, `.ptx` and `.runtime.ptx` alone into an empty folder and start it there.
+- `strict test NeuralNetworks nightly` with the GPU on: without it 6 tests asking `Gpu.Require` fail, all others pass (2026-12-03).
 - Qwen3.5-9B decoding, about 760 small kernels a token (about 1 of 6.9 ms): a fusing emitter; large. `HeadScales` in `Rotate` and `Normalize` with quantize were tried, under 3 %.
 - Qwen3.5-9B MTP (5.5 ms a token): tree drafts, not measured; DeltaNet replay with one thread a state column saves up to 0.5 ms a step, needs a loop Strict can not express; large.
 - f32 kernels (loops reading `value.Bits is 32` members) for rows on WebGPU, CUDA has them; gain not measured; medium.
