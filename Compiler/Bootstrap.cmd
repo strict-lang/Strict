@@ -12,6 +12,10 @@ set "LLVM_BIN=C:\Program Files\LLVM\bin"
 set "MLIR_OPT=%MSYS_BIN%\mlir-opt.exe"
 set "MLIR_TRANSLATE=%MSYS_BIN%\mlir-translate.exe"
 set "CLANG=%LLVM_BIN%\clang.exe"
+set "TOOL_CHECK=%TEMP%\strict-tool-check.txt"
+set "PROBE_C=%TEMP%\strict-sdk-probe.c"
+set "PROBE_EXE=%TEMP%\strict-sdk-probe.exe"
+set "BLOCKED="
 
 rem Check for required tools and install if missing (versions/URLs match WindowsTools.strict)
 set "MSYS_TOOLS_MISSING=0"
@@ -88,20 +92,65 @@ if "%CLANG_MISSING%"=="1" (
 )
 
 :tools_ready
+rem Smart App Control blocks the unsigned msys2 tools; running one reports it. Admin rights do not lift that block
+"%MLIR_OPT%" --version >"%TOOL_CHECK%" 2>&1
+if errorlevel 1 set "BLOCKED=%MLIR_OPT%"
+if defined BLOCKED goto :blocked
+"%CLANG%" --version >"%TOOL_CHECK%" 2>&1
+if errorlevel 1 set "BLOCKED=%CLANG%"
+if defined BLOCKED goto :blocked
+goto :headers
+:blocked
+echo Windows blocked %BLOCKED% (Smart App Control / App Control for Business).
+echo Open Windows Security ^> App ^& browser control ^> Smart App Control settings and turn it off.
+echo Turning it off cannot be undone without reinstalling Windows.
+echo On a managed PC, ask the admin to allow C:\msys64\ucrt64\bin.
+echo Then rerun Bootstrap.cmd.
+type "%TOOL_CHECK%"
+exit /b 1
+
+:headers
+rem LLVM clang and the seed compiler link the MSVC way (-Wl,-Brepro -Wl,/STACK, clang_rt.builtins). That needs the
+rem Windows SDK headers and the MSVC CRT. The msys2 ucrt headers are a different target, so they do not replace this
+> "%PROBE_C%" echo #include ^<stdio.h^>
+>> "%PROBE_C%" echo #include ^<winsock2.h^>
+>> "%PROBE_C%" echo #include ^<windows.h^>
+>> "%PROBE_C%" echo int main(void^) { return 0; }
+"%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
+if not errorlevel 1 goto :headers_ready
+echo Clang cannot find the Windows C headers or libraries. Installing the Visual Studio 2022 C++ build tools...
+winget install -e --id Microsoft.VisualStudio.2022.BuildTools --accept-package-agreements --accept-source-agreements --override "--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.26100 --includeRecommended"
+set "WINGET_EXIT=%ERRORLEVEL%"
+"%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864 >"%TOOL_CHECK%" 2>&1
+if not errorlevel 1 goto :headers_ready
+echo Clang still cannot compile and link a C file (stdio.h or the Windows libraries are missing).
+if not "%WINGET_EXIT%"=="0" echo The Visual Studio 2022 Build Tools install returned %WINGET_EXIT%.
+type "%TOOL_CHECK%"
+exit /b 1
+
+:headers_ready
+if exist "%PROBE_C%" del "%PROBE_C%"
+if exist "%PROBE_EXE%" del "%PROBE_EXE%"
+if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
+echo Lowering MLIR...
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 "%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
+echo Translating to LLVM IR...
 "%MLIR_TRANSLATE%" --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
+echo Compiling seed compiler...
 "%CLANG%" NativeCompiler.ll ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O3 -march=native -Wno-override-module -Wl,-Brepro -Wl,/STACK:67108864 || exit /b 1
 cd ..
 set "GPU=%STRICT_GPU%"
 set "STRICT_GPU=0"
+echo Building strict.exe with the seed compiler...
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
 Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || exit /b 1
 rem a seed older than Compiler/Strict.strict puts strict.exe next to it
 if exist Compiler\strict.exe move /y Compiler\strict.exe strict.exe >nul
 del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
 set "STRICT_GPU=%GPU%"
+echo Building strict.exe again...
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
 .\strict.exe build strict || exit /b 1
 echo Built %CD%\strict.exe
