@@ -1,0 +1,31 @@
+has target Text
+constant Cached = ("Runtime/Core/CheckServer", "Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants")
+constant Tested = ("Runtime/Core/CheckTests", "Runtime/Core/CheckCandidates")
+constant Programs = Cached + Tested + ("Compiler/Checks/CheckThreads", "Compiler/Checks/CheckParallel")
+constant Seconds = 300
+constant Missing = GateChecks("no.exe")
+Refusal Text slow
+	Missing.Refusal.StartsWith("CheckServer (1 of 8 run)") or Intermediates.IsWindows is false
+	if Intermediates.IsWindows is false
+		return ""
+	started = Process.Elapsed
+	for Programs
+		ran = Process.RunTool(Intermediates.Shell, Command(value), Seconds)
+		if ran.exitCode is not 0
+			return Stop(Report(index, ran.Output + ran.error))
+	Phases.Report(Programs.Length + " Check programs passed", started)
+	Stop("")
+Command(program Text) Text
+	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=16&& set STRICT_SERVER=&& ")
+	Missing.Command("A/B").EndsWith("\"no.exe\" \"A/B.strict\"")
+	settings = "set STRICT_CHECKED=" + target + "&& set STRICT_THREADS=16&& set STRICT_SERVER=&& "
+	"/c " + settings + "\"" + target + "\" \"" + program + ".strict\""
+Report(position Number, output Text) Text
+	Missing.Report(0, "a\nb\n") is "CheckServer (1 of 8 run): a b"
+	Missing.Report(6, "x") is "CheckThreads (7 of 8 run): x"
+	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
+	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
+Stop(result Text) Text slow
+	Missing.Stop("a") is "a"
+	ignore(Process.RunTool(target, "stop"))
+	result

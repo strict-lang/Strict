@@ -1,7 +1,7 @@
 has logger
 constant Folder = "obj/TestServer"
-constant Served = ("set STRICT_SLOT=check&& ", "STRICT_SLOT=check ")
-constant Limited = ("set STRICT_SLOT=check&& set STRICT_DEADLINE=20&& ", "STRICT_SLOT=check STRICT_DEADLINE=20 ")
+constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=check&& ", "env -u STRICT_SERVER STRICT_SLOT=check ")
+constant Limited = (Served.First + "set STRICT_DEADLINE=20&& ", Served.Last + "STRICT_DEADLINE=20 ")
 constant MidCode = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Five")
 constant FoldCode = ("has number", "Fold Number", "	Folding(1).Fold > 0", "	number + Deeper.Base")
 constant SmallCode = ("has number", "Small Number", "	Smaller(1).Small is 1", "	number")

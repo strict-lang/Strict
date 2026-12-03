@@ -16,10 +16,14 @@ Refusal(stage Text) Text slow
 	ran = built.exitCode is 0 then Process.RunTool(Intermediates.Shell, proving) else built
 	Phases.Report("Second stage built and tested", started)
 	if ran.exitCode is 0
-		return Settle
+		return Prove(Settle)
 	logger.Log((ran.Output + ran.error).Trim)
 	step = built.exitCode is 0 then Intermediates.Proving else Intermediates.Staging
 	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
+Prove(refused Text) Text slow
+	Sample.Prove("refused") is "refused"
+	failed = refused is "" then GateChecks(target).Refusal else ""
+	failed is "" then refused else target + " fails " + failed + ", " + executable + " stays"
 Settle Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
 	Sample.Settle is "" and File(Sample.Earlier(1)).Exists is false
