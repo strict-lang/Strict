@@ -44,11 +44,11 @@ IsOrdered(isLess Boolean, left VmValue, right VmValue) Boolean
 	IsOrdered(true, VmValue.OfNumber(10), Letter)
 	IsOrdered(true, VmValue.OfNumber(2), VmValue.OfNumber(1)) is false
 	IsOrdered(false, VmValue.OfNumber(1), VmValue.OfNumber(2)) is false
+	IsOrdered(true, VmValue.EmptyList, VmValue.OfNumber(1)) is false
+	IsOrdered(true, OneTwo, VmValue.OfNumber(1)) is false and IsOrdered(true, VmValue.None, VmValue.OfNumber(1)) is false
 	if left.kind is "Text"
 		return isLess then left.text < right.text else right.text < left.text
-	leftNumber = left.items.Length is 0 then left.number else Comparable(left).number
-	rightNumber = right.items.Length is 0 then right.number else Comparable(right).number
-	isLess then leftNumber < rightNumber else leftNumber > rightNumber
+	isLess then left.Amount < right.Amount else left.Amount > right.Amount
 KindName(kind Text) Text
 	KindName("Strict/List(Number)") is "List" and KindName("Number") is "Number"
 	KindName("Strict/Examples/Pair") is "Pair"
@@ -122,7 +122,7 @@ Mix(kind Number, left VmValue, right VmValue) VmValue
 	Mix(InstructionType.Subtract, VmValue.OfNumber(3), VmValue.OfList(List(VmValue) + VmValue.OfNumber(1))).number is 2
 	Mix(InstructionType.Multiply, VmValue.OfNumber(3), VmValue.OfList(List(VmValue) + VmValue.OfNumber(2))).number is 6
 	Mix(InstructionType.Subtract, VmValue.OfNumber(3), OneTwo) is DimensionError
-	Mix(InstructionType.Subtract, VmValue.OfText("ab"), OneTwo).number is 0
+	Mix(InstructionType.Subtract, VmValue.None, VmValue.OfNumber(0)).number is not 0
 	isValue = left.kind is not in ("Text", "List") and right.kind is not in ("Text", "List")
 	if isValue and (left.kind is "Strict/Error" or right.kind is "Strict/Error")
 		return left.kind is "Strict/Error" then left else right
@@ -132,7 +132,7 @@ Mix(kind Number, left VmValue, right VmValue) VmValue
 		return kind is InstructionType.Subtract then Remove(left, right) else Zip(kind, left, right)
 	if left.kind is "Number" and right.kind is "List"
 		return right.items.Length is 1 then Calculate(kind, left, right.items.First) else DimensionError
-	Compute(kind, left.number, right.number)
+	Compute(kind, left.Amount, right.Amount)
 Compute(kind Number, left Number, right Number) VmValue
 	Compute(InstructionType.Divide, 6, 4).number is 1.5
 	number = Numeric(kind, left, right)
@@ -162,7 +162,7 @@ Add(left VmValue, right VmValue) VmValue
 		return VmValue.OfList(List(VmValue) + left + right.items)
 	if left.kind is "Text" or right.kind is "Text"
 		return VmValue.OfText(left to Text + right to Text)
-	VmValue.OfNumber(left.number + right.number)
+	VmValue.OfNumber(left.Amount + right.Amount)
 Remove(elements VmValue, element VmValue) VmValue
 	Remove(OneTwo, VmValue.OfNumber(1)).items.First.number is 2
 	Remove(OneTwo, OneTwo).Length is 0
@@ -201,7 +201,7 @@ Zip(kind Number, left VmValue, right VmValue) VmValue
 	length = left.items.Length is 0 or left.items.Length > others.Length then left.items.Length else others.Length
 	mutable results = List(Mutable(VmValue))
 	for length
-		results.Add(Compute(kind, Element(left.items, index).number, Element(others, index).number))
+		results.Add(Compute(kind, Element(left.items, index).Amount, Element(others, index).Amount))
 	VmValue.OfList(results)
 Element(items List(VmValue), position Number) VmValue
 	Element(OneTwo.items, 1).number is 2

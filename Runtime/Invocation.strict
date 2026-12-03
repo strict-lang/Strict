@@ -101,9 +101,11 @@ Length VmValue
 	Lengthless.Length is VmValue.OfError("MethodNotFound: Number.Length")
 	Invocation(Lengthless, Instance = VmValue.OfText("ab")).Length.number is 2
 	Invocation(Lengthless, Instance = VmValue.Failed).Length is VmValue.Failed
-	if Instance.kind is in ("Number", "Strict/Error")
-		return Instance.kind is "Number" then VmValue.OfError("MethodNotFound: Number." + MethodName) else Instance
-	VmValue.OfNumber(Instance.CountMatches(Arguments))
+	Invocation(Lengthless, Instance = VmValue.None).Length is VmValue.OfError("MethodNotFound: None.Length")
+	Invocation(Lengthless, Instance = VmValue.TrueValue).Length is VmValue.OfError("MethodNotFound: Boolean.Length")
+	if Instance.kind is in ("Number", "Boolean", "None")
+		return VmValue.OfError("MethodNotFound: " + Instance.kind + "." + MethodName)
+	Instance.kind is "Strict/Error" then Instance else VmValue.OfNumber(Instance.CountMatches(Arguments))
 Native(natives Natives) VmValue
 	Emptied.Native(Natives.Shapes).text is ""
 	Parsing.Native(Natives.Shapes).number is 5

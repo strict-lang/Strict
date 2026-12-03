@@ -73,6 +73,13 @@ As(typeName Text) VmValue
 IsTrue Boolean
 	OfBoolean(false).IsTrue is false
 	number is 1
+Amount Number
+	OfNumber(3).Amount is 3 and VmValue("Strict/Degree", 0, "", List(VmValue) + OfNumber(7)).Amount is 7
+	OfText("a").Amount < 1 / 0 is false
+	OfList(OfNumber(1), OfNumber(2)).Amount < 1 / 0 is false
+	OfList(List(VmValue) + OfNumber(5)).Amount < 1 / 0 is false and TrueValue.Amount is 1
+	isWrapping = items.Length is 1 and kind is not "List"
+	kind is in ("Number", "Boolean") then number else isWrapping then items.First.Amount else 0 / 0
 Length Number
 	OfText("abc").Length is 3
 	OfList(OfNumber(1), OfNumber(2)).Length is 2

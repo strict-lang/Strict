@@ -12,7 +12,7 @@ Measured VmValue
 	HostedMath(Sine).Measured.number is 1
 	HostedMath(Logging).Measured.number is 0
 	type = TypeEntry.ShortName(call.TypeName)
-	number = call.Instance.number
+	number = call.Instance.Amount
 	if type is in ("Number", "Time")
 		return VmValue.OfNumber(type is "Time" then Time.Now else Calculate(number))
 	if type is "Degrees"
@@ -22,10 +22,12 @@ Computed VmValue
 	HostedMath(Flooring).Computed.number is -3
 	HostedMath(Larger).Computed.number is 7
 	HostedMath(Signing).Computed.number is -1
-	number = call.Instance.number
+	HostedMath(Invocation(Flooring, Instance = VmValue.EmptyList)).Computed.number < 1 / 0 is false
+	HostedMath(Invocation(Larger, Arguments = List(VmValue) + VmValue.EmptyList)).Computed.number < 1 / 0 is false
+	number = call.Instance.Amount
 	name = call.MethodName
 	if call.Arguments.Length > 0
-		other = call.Arguments.First.number
+		other = call.Arguments.First.Amount
 		return VmValue.OfNumber(name is "Maximum" then number.Maximum(other) else number.Minimum(other))
 	if name is "Floor" or name is "Ceiling"
 		return VmValue.OfNumber(name is "Floor" then number.Floor else number.Ceiling)
