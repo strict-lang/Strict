@@ -1,2 +1,1 @@
 - native: a Text or list of an instance that does not exist (a member of its own type, read in a branch of a test's method) ends with AccessViolation, on the VM it is the Error MemberNeedsInstance (2026-12-03, obj/trial/unset/Outer5)
-- native: a single file whose tests only pass an empty `List(Type)` of a type in another folder is refused (unsupported: member Outcome.attempt, Ben Learning/Knowledge.strict, 2026-12-03): Linker.Qualify looks in its own folder and the root only, by reading, not reproduced alone

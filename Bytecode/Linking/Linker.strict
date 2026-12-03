@@ -180,11 +180,15 @@ Qualify(element Text, package Text) Text
 	Sample.Elements(List(Text) + "Strict/List(List(Byte))", "Strict") is ("Strict/List(List(Byte))")
 	Sample.Qualify("MemberEntry", "Strict/Bytecode") is "Strict/Bytecode/Binary/MemberEntry"
 	Sample.Qualify("Logger", "Strict/Bytecode") is "Strict/Logger"
+	Sample.Qualify("MemberEntry", "Strict/Compiler") is "Strict/Bytecode/Binary/MemberEntry"
 	nearby = package + "/" + element
 	if nearby is in main.typeNames or package is "Strict"
 		return nearby is in main.typeNames then nearby else "Strict/" + element
 	for main.typeNames
 		if value.StartsWith(package + "/") and value.EndsWith("/" + element)
+			return value
+	for main.typeNames
+		if value.EndsWith("/" + element)
 			return value
 	"Strict/" + element
 Targets(entries List(TypeEntry)) Texts
