@@ -25,6 +25,8 @@ Measure(arguments List(VmValue)) VmValue
 	Finished.Measure(List(VmValue) + VmValue.OfNumber(0)).kind is "Number"
 	if call.MethodName is "Overran"
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
+	if call.MethodName is "IsRedirected"
+		return VmValue.OfBoolean(TestBudget.IsRedirected)
 	if call.MethodName is "Rest"
 		return VmValue.OfNumber(TestBudget.Rest(arguments(0).number))
 	if call.MethodName is "Busy"

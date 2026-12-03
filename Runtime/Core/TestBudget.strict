@@ -8,6 +8,8 @@ Left(entered Number)
 Expired Text
 	""
 Overran(elapsed Number, place Text) Text
+IsRedirected Boolean
+	false
 Rest(tests Number) Number
 	tests * 0
 Watch(place Text, kind Number) Number

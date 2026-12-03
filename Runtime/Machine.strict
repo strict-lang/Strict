@@ -217,4 +217,5 @@ IsShown(message Text, isLate Boolean) Boolean
 	Machine(Hello, isQuiet = true).IsShown("Test too slow: a", false)
 	isSlow = message.StartsWith("Test slow: ") or message.StartsWith("Test too slow: ") or message.StartsWith("Slow: ")
 	isReport = isSlow or message.StartsWith("Test failed: ")
-	isQuiet is false or isLate or isReport or message.StartsWith("  got: ")
+	isHeard = TestBudget.IsRedirected or message.StartsWith("  got: ")
+	isQuiet is false or isLate or isReport or isHeard
