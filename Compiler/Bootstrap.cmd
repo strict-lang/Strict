@@ -81,17 +81,20 @@ if "%MSYS_TOOLS_MISSING%"=="1" (
 
 :tools_ready
 rem Smart App Control blocks the unsigned msys2 tools; running one reports it. Admin rights do not lift that block
+rem if errorlevel 1 is only 1 or higher. A missing DLL exits negative, so that must fail too
 "%MLIR_OPT%" --version >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 set "BLOCKED=%MLIR_OPT%"
+if not errorlevel 0 set "BLOCKED=%MLIR_OPT%"
 if defined BLOCKED goto :blocked
 "%CLANG%" --version >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 set "BLOCKED=%CLANG%"
+if not errorlevel 0 set "BLOCKED=%CLANG%"
 if defined BLOCKED goto :blocked
 goto :headers
 :blocked
 echo Windows blocked %BLOCKED% (Smart App Control / App Control for Business).
 echo Open Windows Security ^> App ^& browser control ^> Smart App Control settings and turn it off.
-echo Turning it off cannot be undone without reinstalling Windows.
+echo On an older Windows 11 that cannot be undone without reinstalling Windows. An updated Windows 11 can turn it back on.
 echo On a managed PC, ask the admin to allow C:\msys64\ucrt64\bin.
 echo Then rerun Bootstrap.cmd.
 type "%TOOL_CHECK%"
@@ -105,6 +108,7 @@ rem ucrt64 clang uses the headers and crt installed with gcc. No MSVC toolchain 
 >> "%PROBE_C%" echo int main(void^) { return 0; }
 "%CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" -lws2_32 -fuse-ld=lld -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :headers_failed
+if not errorlevel 0 goto :headers_failed
 goto :headers_ready
 :headers_failed
 echo Clang could not compile a C file with the msys2 ucrt64 toolchain.
@@ -118,6 +122,7 @@ if not exist "%CLANG_DIR%" mkdir "%CLANG_DIR%"
 rem the seed in Bootstrap.mlir still passes MSVC link flags; WindowsClang.c rewrites them. gcc builds that clang.exe
 "%GCC%" -O2 -s -o "%CLANG_WRAP%" "%~dp0WindowsClang.c"
 if errorlevel 1 goto :wrap_failed
+if not errorlevel 0 goto :wrap_failed
 goto :wrapped
 :wrap_failed
 echo Failed to build the clang wrapper %CLANG_WRAP%
