@@ -9,26 +9,34 @@ constant Joining = TypeEntry("Strict/Joining", List(MemberEntry), List(MethodEnt
 constant Joins = MlirDefaults(MlirFunction(List(TypeEntry) + Joining, Joining, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
 constant Pair = VmValue.OfList(VmValue.OfText("a"), VmValue.OfText("b"))
 constant LargestWhole = 1000000
+constant Split = 1000000000
 constant Mixed = TypeCodegen("Strict/Mixed", ("has empty Text = \"\"", "has count = 3", "Run(name = \"Hi\", other = \"\", again = \"Hi\", count = 3) Text", "\tname"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Mixing = MlirDefaults(MlirFunction(List(TypeEntry) + Mixed, Mixed, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
 constant LabelGlobal = "  llvm.mlir.global internal constant @dLabeled_label(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Names\\00\") : !llvm.array<22 x i8>"
-constant HiGlobal = "  llvm.mlir.global internal constant @dp" + MlirClosures.Wide("Hi") + "(\"\\02\\00\\00\\00\\00\\00\\00\\00\\02\\00\\00\\00\\00\\00\\00\\00Hi\\00\") : !llvm.array<19 x i8>"
+constant HiGlobal = "  llvm.mlir.global internal constant @dp" + MlirDefaults.Hash("Hi") + "(\"\\02\\00\\00\\00\\00\\00\\00\\00\\02\\00\\00\\00\\00\\00\\00\\00Hi\\00\") : !llvm.array<19 x i8>"
 Name(owner TypeEntry, member MemberEntry) Text
 	Labeling.Name(Labeled, Label) is "@dLabeled_label"
 	Text.Combine(MlirInstances(Labeling.function, 0).Default(Labeled, Label, "%s", "d")).IndexOf(" @dLabeled_label ") > 0
 	"@d" + function.Escape(owner.JustName) + "_" + member.Name
 ParameterName(text Text) Text
-	Greets.ParameterName("Hi") is "@dp" + MlirClosures.Wide("Hi")
+	Greets.ParameterName("Hi") is "@dp" + MlirDefaults.Hash("Hi")
 	Greets.ParameterName("") is ""
-	text is "" then "" else "@dp" + MlirClosures.Wide(text)
+	Greets.ParameterName("LaserFighter").IndexOf("+") is -1 and Greets.ParameterName("LaserFighter").IndexOf(".") is -1
+	text is "" then "" else "@dp" + MlirDefaults.Hash(text)
+Hash(text Text) Text
+	MlirDefaults.Hash("LaserFighter") is "1717849_684475690"
+	MlirDefaults.Hash("Hi") is not MlirDefaults.Hash("Ho")
+	wide = MlirClosures.Wide(text)
+	(wide / Split).Floor + "_" + wide % Split
 NameParameter(initial Runtime/Core/VmValue) Text
-	Greets.NameParameter(VmValue.OfText("Hi")) is "@dp" + MlirClosures.Wide("Hi")
+	Greets.NameParameter(VmValue.OfText("Hi")) is Greets.ParameterName("Hi")
 	Greets.NameParameter(VmValue.OfNumber(1)) is ""
-	Joins.NameParameter(Pair) is "@dl" + MlirClosures.Wide(Pair to Text)
+	Greets.NameParameter(VmValue.OfText("LaserFighter")) is Greets.ParameterName("LaserFighter")
+	Joins.NameParameter(Pair) is "@dl" + MlirDefaults.Hash(Pair to Text)
 	if initial.kind is "Text"
 		return ParameterName(initial.text)
 	at = initial.kind is "List" then ParameterLists.Index(initial) else -1
-	at < 0 then "" else "@dl" + MlirClosures.Wide(initial to Text)
+	at < 0 then "" else "@dl" + MlirDefaults.Hash(initial to Text)
 ParameterLists List(Runtime/Core/VmValue)
 	Joins.ParameterLists is (Pair)
 	Greets.ParameterLists.Length is 0

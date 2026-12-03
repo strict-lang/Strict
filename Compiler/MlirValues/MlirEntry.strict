@@ -10,7 +10,7 @@ constant Both = MlirEntry(Counted.entry, List(MlirFunction) + Counted.entry)
 constant Framed = MlirEntry(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
 constant Testing = MlirFunction(Framed.entry, method = MethodEntry(Framed.entry.method, Name = TestCodegen.Runner))
 constant Folders = TypeCodegen("Strict/Folders", ("Run(folder = \"Content\") Number", "\t0"), ValueCodegen.NoTypes, List(Text)).Entry
-constant FolderGlobal = " @dp" + MlirClosures.Wide("Content") + " "
+constant FolderGlobal = " @dp" + MlirDefaults.Hash("Content") + " "
 constant Foldered = MlirEntry(MlirFunction(List(TypeEntry) + Folders, Folders, Folders.methods.First))
 constant Start = MethodEntry(DefaultInstance.Starter, List(MemberEntry), "Strict/Shape", List(InstructionEntry) + InstructionEntry.Return(0))
 constant Starting = MlirEntry(MlirFunction(List(TypeEntry), TypeEntry(MlirFunction.Shape, methods = List(MethodEntry) + Start), MethodEntry.CountingLoop))

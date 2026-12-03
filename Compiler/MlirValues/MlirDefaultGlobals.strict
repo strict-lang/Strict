@@ -1,5 +1,5 @@
 has function MlirFunction
-constant PairGlobal = "  llvm.mlir.global internal constant @dl" + MlirClosures.Wide(MlirDefaults.Pair to Text) + "_1("
+constant PairGlobal = "  llvm.mlir.global internal constant @dl" + MlirDefaults.Hash(MlirDefaults.Pair to Text) + "_1("
 constant Greets = MlirDefaultGlobals(MlirDefaults.Greets.function)
 constant Joins = MlirDefaultGlobals(MlirDefaults.Joins.function)
 constant Labeling = MlirDefaultGlobals(MlirDefaults.Labeling.function)
