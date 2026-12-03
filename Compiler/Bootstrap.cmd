@@ -13,7 +13,6 @@ set "MLIR_OPT=%MSYS_BIN%\mlir-opt.exe"
 set "MLIR_TRANSLATE=%MSYS_BIN%\mlir-translate.exe"
 set "CLANG=%LLVM_BIN%\clang.exe"
 set "GNU_CLANG=%MSYS_BIN%\clang.exe"
-set "GCC=%MSYS_BIN%\gcc.exe"
 set "CLANG_DIR=%TEMP%\strict-clang"
 set "CLANG_WRAP=%CLANG_DIR%\clang.exe"
 set "TOOL_CHECK=%TEMP%\strict-tool-check.txt"
@@ -158,13 +157,15 @@ type "%TOOL_CHECK%"
 exit /b 1
 :gnu_ready
 if not exist "%CLANG_DIR%" mkdir "%CLANG_DIR%"
-rem the seed in Bootstrap.mlir still passes MSVC link flags; WindowsClang.c rewrites them. gcc builds that clang.exe
-"%GCC%" -O2 -s -o "%CLANG_WRAP%" "%~dp0WindowsClang.c"
+rem the seed still passes MSVC link flags. The ucrt64 clang that just linked the probe builds the rewriter.
+rem gcc is not used: it needs binutils (as, ld, strip) and ucrt64\bin on PATH, which this script has not set yet
+"%GNU_CLANG%" -O2 "%~dp0WindowsClang.c" -o "%CLANG_WRAP%" --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 --gcc-toolchain=C:/msys64/ucrt64 -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :wrap_failed
 if not errorlevel 0 goto :wrap_failed
 goto :gnu_wrapped
 :wrap_failed
 echo Failed to build the clang wrapper %CLANG_WRAP%
+type "%TOOL_CHECK%"
 exit /b 1
 :gnu_wrapped
 if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
