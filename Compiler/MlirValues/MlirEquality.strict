@@ -170,8 +170,8 @@ Member(owner TypeEntry, member MemberEntry, slot Number) Texts
 	MlirEquality(Same, 0).Member(MlirFunction.Shape, MlirFunction.Shape.members.First, 0).Length is 8
 	memory = MlirMemory(function, 0)
 	embedded = MlirEmbedded(function)
-	first = embedded.Read(memory, owner, member, "%pa", "a" + slot)
-	second = embedded.Read(memory, owner, member, "%pb", "b" + slot)
+	first = embedded.Read(owner, member, "%pa", "a" + slot)
+	second = embedded.Read(owner, member, "%pb", "b" + slot)
 	left = memory.Temp("a" + slot + "v")
 	right = memory.Temp("b" + slot + "v")
 	compared = Call(MlirLayout(function).Represent(TypeEntry.ShortName(member.typeName)), "%e" + slot, left, right)

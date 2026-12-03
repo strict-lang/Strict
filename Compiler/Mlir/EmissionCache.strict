@@ -30,7 +30,7 @@ Emit(texts List(MlirFunction)) Texts slow
 	keys = Keys(texts)
 	module = MlirModule(module, memory = module.memory.Remember("|keys", Text.Combine(keys, "\n")))
 	stored = Load(module.Cached)
-	emitted = Reuse(texts, keys, stored, Process.Variable("STRICT_EMISSION_CHECK") is "1", started)
+	emitted = Reuse(texts, keys, stored, started)
 	Save(keys, emitted, stored, module.Cached)
 	emitted
 Device(all List(MlirFunction)) Text slow
@@ -49,7 +49,8 @@ Fresh(texts List(MlirFunction)) Texts
 	Counting.Fresh(MlirModule.Counters.Functions).Length is 1
 	for texts
 		MlirEmission(functions, recursive).Emit(value)
-Reuse(texts List(MlirFunction), keys Texts, stored Dictionary(Text, Text), isChecked Boolean, started Number) Texts slow
+Reuse(texts List(MlirFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
+	isChecked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
 	mutable reused = 0
 	for keys
 		reused = value is in stored then reused + 1 else reused

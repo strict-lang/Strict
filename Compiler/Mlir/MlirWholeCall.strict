@@ -159,9 +159,9 @@ Direct Texts
 		converted = MlirWholeValues(position).Convert(Temp("wl" + index), "f", "i", Temp("wa" + index))
 		lines = value is in ("p", "d", "o", "t") then lines else lines + converted
 	returned = MlirWholeTypes(callee.function).Returned
-	result = Temp(returned is "f" then "wf" else "wr")
-	call = MlirWholeValues(position).Call(result, callee.Symbol, Temp("wa"), kinds, returned, "%wfailed")
-	lines + call + EmitReturn(returned)
+	values = MlirWholeValues(position)
+	call = values.Call(callee.Symbol, Temp("wa"), kinds, returned, "%wfailed")
+	lines + values.Line(returned is "f" then "wf" else "wr", call) + EmitReturn(returned)
 Clearing Texts
 	Calling.Clearing is Cleared
 	("    " + Temp("wfn") + " = arith.constant 0 : i64", "    llvm.store " + Temp("wfn") + ", %wfailed : i64, !llvm.ptr")

@@ -18,23 +18,23 @@ Mask(free Texts) Number
 		return 0
 	mutable dots = 0
 	for free
-		end = function.method.LoopEndOf(position)
-		dots = IsDotted(function, position + 1, end, value, true) then dots + 2 ^ index else dots
+		dots = IsDotted(function, position, value) then dots + 2 ^ index else dots
 	dots
-IsDotted(inspected MlirFunction, first Number, last Number, name Text, canPass Boolean) Boolean
-	Layering.IsDotted(Layering.function, 3, 12, "input", true)
-	Layering.IsDotted(Layering.function, 3, 12, "biases", true) is false
-	Layering.IsDotted(Layering.function, 3, 12, "input", false) is false
+IsDotted(inspected MlirFunction, loop Number, name Text) Boolean
+	Layering.IsDotted(Layering.function, 2, "input")
+	Layering.IsDotted(Layering.function, 2, "biases") is false
+	Layering.IsDotted(Layering.function, Number.NotFound, "input") is false
+	last = loop < 0 then inspected.method.instructions.Length else inspected.method.LoopEndOf(loop)
 	mutable uses = 0
-	for Range(first, last)
-		use = Use(inspected, value, name, canPass)
+	for Range(loop + 1, last)
+		use = Use(inspected, value, name, loop >= 0)
 		if use < 0
 			return false
 		uses = uses + use
 	uses > 0
 Use(inspected MlirFunction, at Number, name Text, canPass Boolean) Number
 	Layering.Use(Layering.function, 4, "input", true) is 1
-	Layering.Use(Layering.function, 8, "biases", true) is -1
+	Layering.Use(Layering.function, 8, "biases", true) is -1 and Layering.Use(Layering.function, 4, "input", false) is -1
 	Layering.Use(Layering.function, 10, "biases", true) is 0
 	entry = inspected.method.instructions(at)
 	isRead = entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.IndexCall)
@@ -72,4 +72,4 @@ IsDottedCall(call Number, register Number) Boolean
 IsDottedParameter(callee MlirFunction, parameter Number) Boolean
 	Mixing.IsDottedParameter(MlirFunction(Mixing.function, method = Both), 1)
 	Mixing.IsDottedParameter(MlirFunction(Mixing.function, method = Both), 2) is false
-	IsDotted(callee, 0, callee.method.instructions.Length, callee.method.parameters(parameter).Name, false)
+	IsDotted(callee, Number.NotFound, callee.method.parameters(parameter).Name)

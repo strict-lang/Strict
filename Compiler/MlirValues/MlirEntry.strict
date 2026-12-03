@@ -147,8 +147,7 @@ Instance(function MlirFunction, suffix Text) Texts
 	Starting.Instance(Starting.entry, "").Last is "    llvm.store %started, %selfslot : f64, !llvm.ptr"
 	Starting.Instance(Starting.entry, "1").Index("    %fresh1 = llvm.load %selfslot1 : !llvm.ptr -> f64") > 0
 	slot = "%selfslot" + suffix
-	prefix = suffix is "" then "" else "e" + suffix + "_"
-	fresh = MlirInstances(function, 0).Fresh(function.type, slot, prefix, List(Text))
+	fresh = MlirInstances(function, 0).Fresh(function.type, slot, suffix is "" then "" else "e" + suffix + "_")
 	start = DefaultInstance.Start(function.type)
 	if start.instructions.Length is 0
 		return fresh

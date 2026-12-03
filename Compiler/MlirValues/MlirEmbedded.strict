@@ -1,4 +1,5 @@
 has function MlirFunction
+has position = 0
 constant Boxed = TypeEntry("Strict/Boxed", (MemberEntry("outer", "Strict/Outer", List(InstructionEntry), false), MemberEntry("weight", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
 constant BoxShape = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
 constant BoxOuter = (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Invoke(3, ("Strict/Boxed", "from", "Strict/Boxed", "outer", "weight"), (2, 0), -1))
@@ -113,12 +114,13 @@ Stack(at Number, compiled Texts) Texts
 		return compiled
 	bits = "    %t" + at + "sd = func.call @strict_bits(%stack" + at + ") : (!llvm.ptr) -> f64"
 	(bits, MlirStructs(function, at).Destine("sd")) + compiled
-Read(memory MlirMemory, owner TypeEntry, member MemberEntry, base Text, suffix Text) Texts
-	Sample.Read(MlirMemory.Sample, Boxed, Boxed.members.Last, "%b", "m").First.IndexOf("%b[2]") > 0
-	Sample.Read(MlirMemory.Sample, Boxed, Boxed.members.First, "%b", "m").Last.IndexOf("@strict_bits(") > 0
+Read(owner TypeEntry, member MemberEntry, base Text, suffix Text) Texts
+	Sample.Read(Boxed, Boxed.members.Last, "%b", "m").First.IndexOf("%b[2]") > 0
+	Sample.Read(Boxed, Boxed.members.First, "%b", "m").Last.IndexOf("@strict_bits(") > 0
 	Text.Combine(MlirInstances(Boxer, 0).Unpacked).IndexOf("%t-1selfp[2]") > 0
 	Text.Combine(MlirAutomatic(Boxer).Function(Boxed)).IndexOf("%p[2]") > 0
 	offset = Offset(owner, member.Name)
+	memory = MlirMemory(function, position)
 	IsInline(owner, member) then memory.Address(base, offset, suffix) else memory.Load(base, offset, suffix)
 Copy(source Text, destination Text, typeName Text) Texts
 	Sample.Copy("%a", "%s", "Strict/Outer")(1) is "    %an = arith.constant 16 : i64"
@@ -133,13 +135,14 @@ Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 	Text.Combine(MlirOwned(Boxer, 7).Put(Boxed, Boxed.members.First, 2)).IndexOf("@memcpy(%t7r0") > 0
 	counted = (function.Store(source, slot), MlirInstances.Counting.Replace("%s", slot))
 	IsInline(owner, member) then Copy(source, slot, member.typeName) else counted
-Inline(instances MlirInstances, type TypeEntry, base Text, prefix Text, creating Texts) Texts
-	Text.Combine(Sample.Inline(MlirInstances(Boxer, 0), Boxed, "%b", "x", List(Text))).IndexOf("%b[2]") > 0
-	Text.Combine(Sample.Inline(MlirInstances(Boxer, 0), Boxed, "%b", "x", List(Text))).IndexOf("@strict_alloc(") is -1
-	memory = MlirMemory(function, instances.position)
+Inline(type TypeEntry, base Text, prefix Text, creating Texts) Texts
+	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("%b[2]") > 0
+	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("@strict_alloc(") is -1
+	memory = MlirMemory(function, position)
+	instances = MlirInstances(function, position, creating + type.Name)
 	mutable lines = List(Text)
-	for MlirTraits(instances.function.types).Order(type)
+	for MlirTraits(function.types).Order(type)
 		slot = prefix + "s" + index
 		address = memory.Slot(base, Offset(type, value.Name), slot)
-		lines = lines + address + instances.Initialize(type, value, memory.Temp(slot), prefix + index, creating + type.Name)
+		lines = lines + address + instances.Initialize(type, value, memory.Temp(slot), prefix + index)
 	lines

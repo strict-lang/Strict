@@ -231,8 +231,10 @@ CheckCompilerChange(folder Text, helper Text) slow
 	t1 = Process.RunTool(Process.Find("strict").executable, "test " + src + " native", ToolSeconds)
 	if tc.exitCode is not 0 or t1.exitCode is not 0 or File(usedBin).Modified is not stored
 		return Error("UnchangedCompiler")
-	CheckCompilerTouch(folder, helper, src, usedBin, stored)
-CheckCompilerTouch(folder Text, helper Text, src Text, usedBin Text, stored Number) slow
+	CheckCompilerTouch(folder, helper, stored)
+CheckCompilerTouch(folder Text, helper Text, stored Number) slow
+	src = folder + "/CompilerChange.strict"
+	usedBin = folder + "/obj/CompilerUsed.strictbinary"
 	tA = Process.RunTool(helper, "touch \"" + Process.Find("strict").executable + "\" 1000000000", ShortSeconds)
 	t2 = Process.RunTool(Process.Find("strict").executable, "test " + src + " native", ToolSeconds)
 	tB = Process.RunTool(helper, "touch \"" + Process.Find("strict").executable + "\" -1000000000", ShortSeconds)

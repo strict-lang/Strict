@@ -109,7 +109,7 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	Sample.IsWritten("Compiler/output/Keyed", "f", "a")
 	PartCache("Compiler/output").Open("parts") is not Error
 	File("Compiler/output/Cached-0.o").Write("ab".Bytes) is not Error
-	PartCache("Compiler/output").Keep("Compiler/output/Cached-0", "parts", "fa", 0, "a") is not Error
+	PartCache("Compiler/output").Keep("Compiler/output/Cached-0", "parts", "fa") is not Error
 	File("Compiler/output/Cached-0.o").Delete is not Error
 	Sample.IsWritten("Compiler/output/Cached-0", "f", "a", "Compiler/output", "parts", 0) is false
 	File("Compiler/output/Cached-0.o").ReadBytes is "ab".Bytes
@@ -119,7 +119,8 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 		return false
 	if IsCurrent(part, key)
 		return false
-	if stamp is not "" and PartCache(root).IsRecalled(part, stamp, key, index, owned)
+	cache = PartCache(root)
+	if stamp is not "" and cache.IsShared(index, owned, root) and cache.IsRecalled(part, stamp, key)
 		return false
 	File(part + ".o").Delete
 	PtxCache(part).Save(".owned", key)

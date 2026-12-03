@@ -114,12 +114,12 @@ Store(float Text) Texts
 	slots = Arguments("%v_", true)
 	mutable lines = List(Mutable(Text))
 	for Arguments("%m", false)
-		exact = ExactStore(value, types(index), float, slots(index), slots)
+		needsExact = types(index) is float and slots(index) + "_e" is not in slots
+		exact = ExactStore(value, types(index), slots(index), needsExact)
 		lines = (lines + MlirTyped(types(index)).Store(value, slots(index))) + exact
 	lines
-ExactStore(member Text, type Text, float Text, slot Text, slots Texts) Texts
-	WholeHead.ExactStore("%m0_e", "i64", "f32", "%v_heads_e", ("%v_heads", "%v_heads_e")).First.IndexOf("%v_heads_q") > 0
+ExactStore(member Text, type Text, slot Text, needsExact Boolean) Texts
+	WholeHead.ExactStore("%m0_e", "i64", "%v_heads_e", false).First.IndexOf("%v_heads_q") > 0
 	if type is "i64" and slot.EndsWith("_e")
 		return List(Text) + MlirTyped.Integer.Store("%one", slot.Substring(0, slot.Length - 2) + "_q")
-	needsExact = type is float and slot + "_e" is not in slots
-	needsExact then MlirExact(function, 0).Convert(member, float, slot) else List(Text)
+	needsExact then MlirExact(function, 0).Convert(member, type, slot) else List(Text)

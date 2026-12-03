@@ -65,10 +65,9 @@ Member(owner TypeEntry, member MemberEntry, slot Number, count Number) Texts
 	if IsSkipped(kind)
 		return List(Text)
 	conversion = Conversion(kind)
-	memory = MlirMemory(function, 0)
-	loaded = memory.Temp("m" + slot + "v")
+	loaded = MlirMemory(function, 0).Temp("m" + slot + "v")
 	text = conversion is "" then loaded else "%x" + slot
-	read = MlirEmbedded(function).Read(memory, owner, member, "%p", "m" + slot)
+	read = MlirEmbedded(function).Read(owner, member, "%p", "m" + slot)
 	read + Convert(text, kind, loaded) + Add(count, text, loaded, kind)
 IsSkipped(kind Text) Boolean
 	Sample.IsSkipped("Logger")

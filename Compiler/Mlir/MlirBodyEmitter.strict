@@ -6,9 +6,6 @@ Emit(function MlirFunction, position Number) Texts
 Allocate(function MlirFunction) Texts
 	MlirBodyEmitter(true).Allocate(MlirFunction.Counter) is MlirBody(MlirFunction.Counter).Slots
 	MlirBody(function).Slots
-Fill(function MlirFunction, position Number, named Text, literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
-	MlirBodyEmitter(true).Fill(MlirLoopSamples.Listed, 0, "", VmValue.OfList(List(VmValue)), "%v_a", "").Length is 2
-	MlirLists(function, position, named).Literal(literal, slot, suffix)
 Fast(function MlirFunction, position Number) Texts
 	MlirBodyEmitter(true).Fast(MlirLoopSamples.FastDoubling, 2) is MlirFastLoop.Doubling.Emit(2)
 	MlirFastLoop(function, function.FastLoop).Emit(position)

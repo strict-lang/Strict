@@ -13,7 +13,7 @@ Literal(literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
 	if literal.kind is "Text"
 		return MlirConstants(function, position, named).Literal(literal.text, slot, suffix)
 	if literal.kind is "List"
-		return function.body.Fill(function, position, named, literal, slot, suffix)
+		return MlirLists(function, position, named).Literal(literal, slot, suffix)
 	if literal.kind is not in ("Number", "Boolean", "None", "Strict/Error")
 		return List(Text) + function.Unsupport(literal.kind + " constant")
 	constantText = " = arith.constant " + MlirNumberFormats.Hex(literal.number) + " : f64"

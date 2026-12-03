@@ -43,28 +43,25 @@ IsCopied(source Text, into Text) Boolean slow
 		return false
 	File(into).Delete
 	File(temporary).Rename(into) is not Error and File(into).Exists
-IsRecalled(part Text, stamp Text, key Text, index Number, owned Text) Boolean slow
+IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	Directory.Create("Compiler/output/PartRecall") is not Error
 	PartCache("Compiler/output/PartRecall").Open("stamp") is not Error
 	File("Compiler/output/PartRecall/hit.o").Write("ab".Bytes) is not Error
-	PartCache("Compiler/output/PartRecall").Keep("Compiler/output/PartRecall/hit", "stamp", "fa", 0, "a") is not Error
+	PartCache("Compiler/output/PartRecall").Keep("Compiler/output/PartRecall/hit", "stamp", "fa") is not Error
 	File("Compiler/output/PartRecall/hit.o").Delete is not Error
-	PartCache("Compiler/output/PartRecall").IsRecalled("Compiler/output/PartRecall/hit", "stamp", "fa", 0, "a")
+	PartCache("Compiler/output/PartRecall").IsRecalled("Compiler/output/PartRecall/hit", "stamp", "fa")
 	File("Compiler/output/PartRecall/hit.o").ReadBytes is "ab".Bytes
-	PartCache("Compiler/output/PartRecall").IsRecalled("Compiler/output/PartRecall/hit", "stamp", "other", 0, "a") is false
-	PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fa", 8, Program) is false
-	if IsShared(index, owned, root) is false
-		return false
+	PartCache("Compiler/output/PartRecall").IsRecalled("Compiler/output/PartRecall/hit", "stamp", "other") is false
 	Open(stamp)
 	located = Locate(stamp, key)
 	if File(located + ".o").Exists is false or File(located + ".key").ReadText is not key
 		return false
 	IsCopied(located + ".o", part + ".o") is false then false else PtxCache(part).Save(".owned", key) is not Error
-Keep(part Text, stamp Text, key Text, index Number, owned Text) slow
+Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("Compiler/output/PartKeep") is not Error
-	PartCache(Kept).Keep(Kept + "/miss", "s", "k", 8, Program) is not Error
+	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
 	File("Compiler/output/PartKeep/Tools/PartCache").Exists is false
-	if IsShared(index, owned, root) is false or File(part + ".o").Exists is false
+	if File(part + ".o").Exists is false
 		return
 	Open(stamp)
 	located = Locate(stamp, key)
@@ -82,8 +79,8 @@ HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	for Toolchain.Parts
 		part = base + "-" + value
 		text = IsFresh(part, since) and File(part + ".owned").Exists then File(part + ".owned").ReadText else ""
-		if text is not ""
-			Keep(part, stamp, text, value, text)
+		if text is not "" and IsShared(value, text, root)
+			Keep(part, stamp, text)
 	true
 IsShared(index Number, owned Text, folder Text) Boolean
 	PartCache(".").IsShared(0, "  func.func @Sum_Run() {\n", ".")

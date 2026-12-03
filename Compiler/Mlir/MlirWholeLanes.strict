@@ -58,7 +58,7 @@ Looped Texts
 			lines = lines + ("    " + Arguments + index + " = arith.addi %wk, %wzero : i64")
 	kinds = callee.Kinds + (isRowed then ("i", "i", "i") else List(Text))
 	symbol = isRowed then MlirWholeRows(Kernel.Callee, Rowed).Symbol else callee.Symbol
-	called = MlirWholeValues(Kernel.Call).Call("%wr", symbol, Arguments, kinds, "i")
+	called = "    %wr = " + MlirWholeValues(Kernel.Call).Call(symbol, Arguments, kinds, "i")
 	ending = (isRowed then Advanced else List(Text)) + MlirWholeChild.Next + MlirWholeChild.Exit
 	lines + (isRowed then Positions else List(Text)) + called + Stored + ending
 Positions Texts

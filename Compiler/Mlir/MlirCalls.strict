@@ -43,7 +43,7 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 	isForeign = MlirFunction(function.types, type, custom, typeIndex = function.typeIndex).IsForeign
 	if custom.instructions.Length is 0 and isForeign is false or IsMemberValue(entry, type, custom)
 		return Share(MlirPairs(function, position).Construct(entry, decoder.Text(1), instances), target)
-	instances.Fresh(type, target, "f", List(Text)) + Compile(entry, decoder, type, count)
+	instances.Fresh(type, target, "f") + Compile(entry, decoder, type, count)
 Share(constructed Texts, target Text) Texts
 	MlirCallLoads(Shapes, 1).Loads(NewShape, AreaShape)(0) is "    %t1m = llvm.load %r1 : !llvm.ptr -> f64"
 	MlirCalls(Shapes, 1).Share(List(Text), "%r1").Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"

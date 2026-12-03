@@ -142,7 +142,7 @@ EmitIndex(entry InstructionEntry) Texts
 	stored = function.Store(Temp("x"), "%r" + entry.payload(0))
 	list = MlirParameters(function).Fix(entry.texts(0))
 	if list is not ""
-		return loads + Tag + MlirParameters(function).Fetch(list, Temp("l"), Temp("i"), Temp("nb"), Temp("x")) + stored
+		return loads + Tag + MlirParameters(function).Fetch(list, Temp("")) + stored
 	loads + Tag + access + stored
 Tag Texts
 	MlirLists(Listed, 2).Tag.Last.IndexOf("strict_bits") > 0

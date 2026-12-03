@@ -78,7 +78,7 @@ Call(statements MlirWholeStatements, entry InstructionEntry, passed Number) Text
 		lines = lines + values.Line("a" + (kinds.Length + index), "arith.ori " + value + ", " + value + " : i64")
 	returned = MlirWholeTypes(callee).Returned
 	symbol = MlirWholeRows(callee, passed).Symbol
-	call = values.Call(statements.Temp("c"), symbol, statements.Temp("a"), kinds + ("i", "i", "i"), returned)
+	call = values.Line("c", values.Call(symbol, statements.Temp("a"), kinds + ("i", "i", "i"), returned))
 	lines + call + statements.Store("c", returned, entry.payload(0))
 Symbol Text
 	Picking.Symbol.EndsWith("_whole_row1")

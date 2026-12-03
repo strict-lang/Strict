@@ -100,7 +100,8 @@ Call(entry InstructionEntry) Texts
 	callee = MlirWholeFunction(function).Callee(entry)
 	kinds = MlirWholeFunction(callee).Kinds
 	returned = MlirWholeTypes(callee).Returned
-	call = MlirWholeValues(position).Call(Temp("c"), MlirWholeFunction(callee).Symbol, Temp("a"), kinds, returned)
+	values = MlirWholeValues(position)
+	call = values.Line("c", values.Call(MlirWholeFunction(callee).Symbol, Temp("a"), kinds, returned))
 	Arguments(entry, kinds) + call + Store("c", returned, entry.payload(0))
 Arguments(entry InstructionEntry, kinds Texts) Texts
 	Halving.At(3).Arguments(MlirWholeTypes.Halves(3), "i") is ("    %t3a0 = llvm.load %r2 : !llvm.ptr -> i64")

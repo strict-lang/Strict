@@ -38,20 +38,20 @@ Start(name Text, parameter Text) Texts
 	started = (items, length, "    %k_" + name + " = func.call @strict_list_version() : () -> i64")
 	bytes = "    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + ") : (f64) -> !llvm.ptr"
 	MlirLayout(function).IsBytes(name) then started + bytes else started
-Read(name Text, list Text, position Text, nameBits Text, result Text) Text
-	Reading.Read("a", "%l", "%i", "%nb", "%x").IndexOf("@strict_hoisted_read(%h_a, %n_a, %i, %nb, %k_a, %l)") > 0
-	Bytes.Read("pixels", "%l", "%i", "%nb", "%x").IndexOf("@strict_hoisted_byte_read(%b_pixels, %h_pixels") > 0
-	operands = "(%h_" + name + ", %n_" + name + ", " + position + ", " + nameBits + ", %k_" + name + ", " + list + ")"
+Read(name Text, temp Text) Text
+	Reading.Read("a", "%").IndexOf("@strict_hoisted_read(%h_a, %n_a, %i, %nb, %k_a, %l)") > 0
+	Bytes.Read("pixels", "%").IndexOf("@strict_hoisted_byte_read(%b_pixels, %h_pixels") > 0
+	operands = "(%h_" + name + ", %n_" + name + ", " + temp + "i, " + temp + "nb, %k_" + name + ", " + temp + "l)"
 	if MlirLayout(function).IsBytes(name)
-		call = "    " + result + " = func.call @strict_hoisted_byte_read(%b_" + name + ", "
+		call = "    " + temp + "x = func.call @strict_hoisted_byte_read(%b_" + name + ", "
 		return call + operands.Substring(1) + ByteReadTypes
-	"    " + result + " = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
-Fetch(name Text, list Text, position Text, nameBits Text, result Text) Texts
-	Reading.Fetch("a", "%l", "%i", "%nb", "%x").Length is 1
-	Deferring.Fetch("a", "%l", "%i", "%nb", "%x").Length is 3
+	"    " + temp + "x = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
+Fetch(name Text, temp Text) Texts
+	Reading.Fetch("a", "%").Length is 1
+	Deferring.Fetch("a", "%").Length is 3
 	if function.IsDeferred and MlirLayout(function).IsBytes(name) is false
-		return Defer(name, position, result)
-	List(Text) + Read(name, list, position, nameBits, result)
+		return Defer(name, temp + "i", temp + "x")
+	List(Text) + Read(name, temp)
 Defer(name Text, position Text, result Text) Texts
 	Reading.Defer("a", "%i", "%x")(0) is "    %xa = func.call @strict_deferred_at(%n_a, %i, %failed)" + DeferredTypes
 	Reading.Defer("a", "%i", "%x").Last is "    %x = llvm.load %xp" + ReadScope + " : !llvm.ptr -> f64"

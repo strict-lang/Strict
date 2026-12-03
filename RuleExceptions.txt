@@ -1,26 +1,4 @@
 List.strict: ParameterCountMustNotExceedFour: IsLeftNext has 5
-Compiler/NativeFolder.strict: ParameterCountMustNotExceedFour: LinkTypes has 5
-Compiler/PartCache.strict: ParameterCountMustNotExceedFour: IsRecalled has 5
-Compiler/PartCache.strict: ParameterCountMustNotExceedFour: Keep has 5
-Compiler/Strict.strict: ParameterCountMustNotExceedFour: Reply has 5
-Compiler/Strict.strict: ParameterCountMustNotExceedFour: GenerateAnswer has 5
-Compiler/Checks/CheckBuild.strict: ParameterCountMustNotExceedFour: CheckCompilerTouch has 5
-Compiler/Checks/CheckGpuResidency.strict: ParameterCountMustNotExceedFour: BuiltAndRan has 5
-Compiler/Checks/CheckMemory.strict: ParameterCountMustNotExceedFour: FrameTicker has 7
-Compiler/Checks/CheckMemory.strict: ParameterCountMustNotExceedFour: RunBuilt has 7
-Compiler/Mlir/EmissionCache.strict: ParameterCountMustNotExceedFour: Reuse has 5
-Compiler/Mlir/MlirBodyEmitter.strict: ParameterCountMustNotExceedFour: Fill has 6
-Compiler/MlirBase/MlirDeviceMembers.strict: ParameterCountMustNotExceedFour: ExactStore has 5
-Compiler/MlirFacts/MlirEmitting.strict: ParameterCountMustNotExceedFour: Fill has 6
-Compiler/MlirFacts/MlirUnwired.strict: ParameterCountMustNotExceedFour: Fill has 6
-Compiler/MlirFacts/MlirWholeValues.strict: ParameterCountMustNotExceedFour: Call has 5
-Compiler/MlirLoops/MlirDots.strict: ParameterCountMustNotExceedFour: IsDotted has 5
-Compiler/MlirLoops/MlirRational.strict: ParameterCountMustNotExceedFour: SelectedCompare has 6
-Compiler/MlirValues/MlirEmbedded.strict: ParameterCountMustNotExceedFour: Read has 5
-Compiler/MlirValues/MlirEmbedded.strict: ParameterCountMustNotExceedFour: Inline has 5
-Compiler/MlirValues/MlirInstances.strict: ParameterCountMustNotExceedFour: Initialize has 5
-Compiler/MlirValues/MlirParameters.strict: ParameterCountMustNotExceedFour: Read has 5
-Compiler/MlirValues/MlirParameters.strict: ParameterCountMustNotExceedFour: Fetch has 5
 Examples/NativeAdd/Adder.strict: ParameterCountMustNotExceedFour: Sum has 6: signature of native/Adder.c, the example of it
 Networking/Http.strict: ParameterCountMustNotExceedFour: Request has 6: signature of the hosted native
 NeuralNetworks/MachineUse.strict: ParameterCountMustNotExceedFour: Models has 5

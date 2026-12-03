@@ -58,13 +58,14 @@ Compare(entry InstructionEntry, float Text, target Text) Texts
 	right = "%r" + entry.payload(2)
 	if origins.IsWhole(left) and origins.IsWhole(right)
 		return WholeCompare(left, right, Predicate(entry.kind), target)
-	SelectedCompare(left, right, Predicate(entry.kind), float, target, origins.IsKnown((left, right)))
-SelectedCompare(left Text, right Text, predicate Text, float Text, target Text, known Boolean) Texts
-	Wrapped.SelectedCompare("%r1", "%r6", "slt", "%f", "%c", true).Last.EndsWith("%x5i : i1")
+	fallback = origins.IsKnown((left, right)) then Temp("i") else float
+	loads = exact.LoadExact(Temp("a"), left) + exact.LoadExact(Temp("b"), right)
+	loads + SelectedCompare(Predicate(entry.kind), fallback, target)
+SelectedCompare(predicate Text, fallback Text, target Text) Texts
+	Wrapped.SelectedCompare("slt", "%x5i", "%c").Last.EndsWith("%x5i : i1")
 	compared = "    " + Temp("i") + " = arith.cmpi " + predicate + ", " + Temp("l") + ", " + Temp("r") + " : i64"
-	fallback = known then Temp("i") else float
 	chosen = "    " + target + " = arith.select " + Temp("v") + ", " + Temp("i") + ", " + fallback + " : i1"
-	exact.LoadExact(Temp("a"), left) + exact.LoadExact(Temp("b"), right) + Crossed + Valid + compared + chosen
+	Crossed + Valid + compared + chosen
 WholeCompare(left Text, right Text, predicate Text, target Text) Texts
 	MlirRational(MlirExact(MlirGuards.Shifted, 6)).WholeCompare("%r3", "%r1", "slt", "%c").Length is 3
 	loaded = (MlirTyped.Integer.Load(Temp("a_e"), left + "_e"), MlirTyped.Integer.Load(Temp("b_e"), right + "_e"))
