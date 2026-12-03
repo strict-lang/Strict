@@ -42,26 +42,8 @@ IsReusable(files Texts, path Text) Boolean
 	Empty.IsReusable(Pair, "TextWriter.strict") is false
 	Writing.IsReusable(Pair, "TextWriter.strict")
 	KeptInference(Writing, signature = "x").IsReusable(Pair, "TextWriter.strict") is false
-	Shadowed.IsReusable(Pair, "./obj/T.strict")
-	if tested is not path or base.files is not files or folder is not Directory.Current
-		return false
-	IsOutside(path) and Stamps(Rest(files, path)) is stamps then true else IsCurrent(files, path)
-IsOutside(path Text) Boolean
-	Empty.IsOutside("./obj/Batch/Batched.strict")
-	Empty.IsOutside("./Models/Batched.strict") is false
-	Empty.IsOutside("TextWriter.strict") is false
-	trimmed = Path(path.Replace("\\", "/")).PathOnly.text
-	bare = trimmed.StartsWith("./") then trimmed.Substring(2) else trimmed
-	slash = bare.IndexOf("/")
-	head = slash < 0 then bare else bare.Substring(0, slash)
-	if head is "" or head is "."
-		return false
-	if head is "Release" or head is "Tools"
-		return true
-	head.Length is 0 or head(0) is not head(0).Upper or head(0) is head(0).Lower
-IsCurrent(files Texts, path Text) Boolean
-	Writing.IsCurrent(Pair, "TextWriter.strict") and Loggers.IsCurrent(Pair, "Logger.strict") is false
-	KeptInference(Writing, signature = "x").IsCurrent(Pair, "TextWriter.strict") is false
+	Shadowed.IsReusable(Pair, "./obj/T.strict") is false
+	Writing.IsReusable(Pair, "TextWriter.strict") and Loggers.IsReusable(Pair, "Logger.strict") is false
 	if tested is not path or base.files is not files or folder is not Directory.Current
 		return false
 	Stamps(Rest(files, path)) is stamps and Signature(ResolveCheck.Shapes(List(Text) + path).First.lines) is signature

@@ -15,6 +15,7 @@ Run Number
 	CheckDependency
 	CheckFolded
 	CheckRenamed
+	CheckMentioned
 	CheckRun
 	Directory.Delete(Folder)
 	logger.Log("A served test sees every changed source, its stored verdict too")
@@ -45,6 +46,18 @@ CheckRenamed slow
 	Write("Midway", RenamedMid)
 	Write("Topmost", Top(6))
 	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "RenamedWithCaller")
+CheckMentioned slow
+	Write("Duration", Name("Number", "number + first"))
+	CheckTests.CheckPass(Test("Duration"), "All tests passed", "WarmMentioned")
+	Process.Wait(Settling)
+	Write("Duration", Name("Number", "first + number"))
+	CheckTests.CheckPass(Test("Duration"), "All tests passed", "MentionedBody")
+	Process.Wait(Settling)
+	Write("Duration", Name("Text", "number + 1"))
+	CheckTests.CheckFail(Test("Duration"), "ArgumentTypeMismatch", "MentionedHead")
+Name(type Text, body Text) Texts
+	Name("Number", "first").Length is 4
+	("has number", "Go(first " + type + ") Number", "	Duration(2).Go(1) is 3", "	" + body)
 CheckRun slow
 	Place
 	Process.Wait(Settling)
