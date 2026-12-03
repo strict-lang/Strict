@@ -35,6 +35,6 @@ Summary(path Text) Text
 	TestCounts("Test failed: b", 1, Runners).Summary("A.strict") is "1 tests failed in A.strict"
 	slow = Count("Test too slow: ")
 	if slow is 0
-		return Execute.Summary(exitCode, path, true)
+		return Execute.Summary(exitCode, path, true, 0, 0, Started)
 	failed = IsStopped then Count("Test failed: ") + Count("Test error: ") + slow else exitCode
 	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)

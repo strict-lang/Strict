@@ -35,6 +35,21 @@ NativeNote(path Text) Text slow
 	SlowTests.NativeNote("Validators/ProjectRules.strict").StartsWith(", 3 native methods are tested only by")
 	count = Natives(path).Length
 	count is 0 then "" else ", " + count + " native methods are tested only by strict test " + path + " native"
+Label(path Text, tests Number) Text
+	SlowTests.Label("A.strict", 5) is ", 5 tests" and SlowTests.Label("A.strict", 1) is ", 1 test"
+	SlowTests.Label("A.strict", 0) is ", 0 tests" and SlowTests.Label("A.strict", -1) is ""
+	SlowTests.Label("Runtime", 5) is ""
+	tests >= 0 and path.EndsWith(".strict") then ", " + tests + " test" + (tests is 1 then "" else "s") else ""
+CountFirst(types List(TypeEntry)) Number
+	SlowTests.CountFirst(List(TypeEntry)) is -1 and SlowTests.CountFirst(List(TypeEntry) + TypeEntry.HelloLogger) is 0
+	types.Length is 0 then Number.NotFound else Count(types.First)
+CountStored(path Text) Number slow
+	SlowTests.CountStored("Missing.strict") is -1
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	if path.EndsWith(".strict") is false or File(cache.Path).Exists is false
+		return Number.NotFound
+	entries = cache.Head(File(cache.Path).ReadBytes)
+	BinaryLinks(cache).IsTested(entries) then Count(BinaryLinks(cache).Own(entries)) else Number.NotFound
 Natives(path Text) Texts slow
 	SlowTests.Natives("Missing.strict").Length is 0
 	for File(path).Exists then File(path).ReadLines else List(Text)

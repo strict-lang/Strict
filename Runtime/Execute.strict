@@ -22,7 +22,7 @@ Run(arguments Texts) Number
 		return failed
 	types = Load(arguments(0), arguments(1), false)
 	if HasRun(types.First) is false
-		logger.Log(Summary(0, arguments(0)))
+		logger.Log(Summary(0, arguments(0), false, 0, 0, SlowTests.CountFirst(types)))
 		return 0
 	mutable texts = List(Mutable(VmValue))
 	for Range(2, arguments.Length)
@@ -44,7 +44,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 		got = value is in stale then host.Verify(value, root, isQuiet, files, types, stale.Length is 1) else hit
 		host = value is in stale then Execute(host, known = got.known) else host
 		if got.code is 0 and isQuiet is false and quietUntil is 0
-			logger.Log(Summary(0, value))
+			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
 		failed = failed + got.code
 	failed
 Cache(path Text) Number
@@ -90,7 +90,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	joined = inferred.Of(files, FileCompiler.Normalize(path))
 	answer = Verify(path, root, isQuiet, files, joined.Result.joined, true)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
-		logger.Log(Summary(0, path))
+		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
 	Answer(answer, inferred = joined)
 Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isOwn = false, isTested = true) Answer
 	begun = Process.Elapsed
@@ -165,13 +165,15 @@ HasRun(type TypeEntry) Boolean
 		if value.Name is "Run"
 			return true
 	false
-Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0) Text slow
+Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
+	Execute.Summary(0, "A.strict", true, 0, 0, 5) is "All tests passed in A.strict, 5 tests"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
 	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"
 	Execute.Summary(0, "Validators/ProjectRules.strict").EndsWith("ProjectRules.strict native")
 	Execute.Summary(0, "Validators/ProjectRules.strict", true).EndsWith("ProjectRules.strict")
-	note = isNative then "" else SlowTests.NativeNote(path)
+	counted = SlowTests.Label(path, tests < 0 then SlowTests.CountStored(path) else tests)
+	note = counted + (isNative then "" else SlowTests.NativeNote(path))
 	late = slow > 0 then ", " + slow + " too slow, " + unjudged + " not judged" else ""
 	failed is 0 then "All tests passed in " + path + note else failed - slow + " tests failed" + late + " in " + path
 Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, isSampling = false) Machine
