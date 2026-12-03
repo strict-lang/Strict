@@ -31,21 +31,25 @@ if "%MSYS_TOOLS_MISSING%"=="1" (
         )
     )
     
-    rem Initialize MSYS2 keyring if needed (fresh install)
+    rem Initialize MSYS2 keyring and sync databases if needed (fresh install)
     if not exist "C:\msys64\var\lib\pacman\sync\ucrt64.db" (
         echo Initializing MSYS2 keyring...
         C:\msys64\usr\bin\bash.exe -lc "pacman-key --init && pacman-key --populate msys2"
         if errorlevel 1 (
             echo Warning: keyring initialization had issues, continuing anyway
         )
+        echo Syncing package databases...
+        C:\msys64\usr\bin\pacman.exe -Sy --noconfirm
+        if errorlevel 1 (
+            echo Failed to sync package databases
+            exit /b 1
+        )
     )
     
     rem Install MLIR and LLVM tools via MSYS2 pacman (versions match WindowsTools.strict)
     echo Installing MLIR and LLVM tools from MSYS2...
-    setlocal enabledelayedexpansion
     set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
-    C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed !REPO!cc-libs-16.2.0-6-any.pkg.tar.zst !REPO!gcc-libs-16.2.0-6-any.pkg.tar.zst !REPO!gcc-16.2.0-6-any.pkg.tar.zst !REPO!mlir-23.1.3-1-any.pkg.tar.zst !REPO!llvm-23.1.3-1-any.pkg.tar.zst !REPO!llvm-libs-23.1.3-1-any.pkg.tar.zst !REPO!llvm-tools-23.1.3-1-any.pkg.tar.zst !REPO!lld-23.1.3-1-any.pkg.tar.zst
-    endlocal
+    C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%cc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-16.2.0-6-any.pkg.tar.zst %REPO%mlir-23.1.3-1-any.pkg.tar.zst %REPO%llvm-23.1.3-1-any.pkg.tar.zst %REPO%llvm-libs-23.1.3-1-any.pkg.tar.zst %REPO%llvm-tools-23.1.3-1-any.pkg.tar.zst %REPO%lld-23.1.3-1-any.pkg.tar.zst
     if errorlevel 1 (
         echo Failed to install MSYS2 packages
         exit /b 1
