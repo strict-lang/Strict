@@ -157,12 +157,16 @@ Stream(socket Number) Number
 		code = StreamedLines.Code(block.Split("\n"), block.EndsWith("\n") then code else Dropped)
 	code is Resident.Refused then Unserved else code
 Loopback(code Number) Number slow
+	Sample.Loopback(Dropped) is Dropped
 	server = Socket.Local(0)
 	client = Socket.Connect("127.0.0.1", Socket.Port(server))
 	accepted = Socket.Accept(server)
 	Server.Send(client, Resident.Request(Directory.Current, ("test", "a.strict")))
 	isRequested = Resident.Arguments(Server.ReadRequest(accepted)) is ("test", "a.strict")
-	Server.Finish(accepted, code)
+	if code is Dropped
+		Socket.Close(accepted)
+	else
+		Server.Finish(accepted, code)
 	streamed = isRequested and IsGreeted(client) then Stream(client) else 1
 	Socket.Close(client)
 	Socket.Close(server)

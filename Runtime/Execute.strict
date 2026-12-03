@@ -126,8 +126,8 @@ Store(cache BinaryFile, root Text, stamped BinarySources, isOwn Boolean, linked 
 	kept = BinaryLinks(cache).Keep(types, links)
 	own = BinaryLinks(cache).Claim(cache.Head(File(cache.Path).ReadBytes), stamped.Indexed)
 	whole = TypeEntry(kept.First, methods = kept.First.methods + BinaryLinks(cache).Add(kept.First, own))
-	packed = BinarySources.Names(kept)
-	names = BinarySources.Names(types) + LinkHomes(linked).SourceNames(cache.source, whole, packed)
+	linkedNames = BinarySources.Names(types)
+	names = linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
 	found = isOwn then stamped else BinarySources(SourceFiles(root).Of(cache.source)).Stamped(stamped.Indexed)
 	sourced = found.Typed(kept, folder).Named(names)
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged

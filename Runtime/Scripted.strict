@@ -149,13 +149,14 @@ HasRun(arguments Texts, root Text) Boolean slow
 	types = Load(root)
 	types.Length > 0 then Execute.Start(types, Path).IsCompleted(types.First.Name, texts) else false
 RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
+	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).mentions.Length is 2
 	raw = Lines
 	lines = LinesOf(Members(root, raw), raw)
 	if lines.Length is 0
-		return Answer(1, cache.known, cache.folder, cache.stamps, cache.files, cache.Types, cache.script)
+		return Answer(cache, code = 1)
 	mutable texts = List(Mutable(VmValue))
 	for Range(IsCode(arguments) then 3 else 2, arguments.Length)
 		texts.Add(VmValue.OfText(arguments(value)))
 	next = cache.script.RanLines(lines, texts, root, logger, path)
 	clean = next.code is 0 then next else ScriptCache(next, code = 0)
-	Answer(next.code, cache.known, cache.folder, cache.stamps, cache.files, next.resolvedTypes, clean)
+	Answer(cache, code = next.code, Types = next.resolvedTypes, script = clean)

@@ -1,0 +1,10 @@
+has resident
+constant Sample = FailedRequest(Resident.Sample)
+Report(socket Number, reason Text) Text slow
+	Sample.Report(0, "a") is "The strict server ended: a"
+	Socket.Output(0)
+	ended = "The strict server ended: " + reason
+	logger.Log(ended)
+	ignore(resident.Send(socket, ended + "\n"))
+	resident.End(socket, 1)
+	ended

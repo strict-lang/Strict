@@ -30,16 +30,19 @@ Serve(resident Resident) slow
 	mutable answer = Answer(0, Dictionary(Text, TypeEntry))
 	for as long as socket is not Error
 		request = resident.ReadRequest(socket)
-		arguments = resident.Arguments(request)
-		answer = Reply(resident, request, socket, arguments, Resident.Variables, answer)
-		socket = arguments is (Resident.Stopping) then Resident.Unaccepted else resident.Accept(server, built)
+		answer = Reply(resident, request, socket, Resident.Variables, answer)
+		isEnded = answer is Error or resident.Arguments(request) is (Resident.Stopping)
+		socket = isEnded then Resident.Unaccepted else resident.Accept(server, built)
 	resident.Close(server)
-Reply(resident Resident, request Text, socket Number, arguments Texts, variables Text, last Answer) Answer slow
+Reply(resident Resident, request Text, socket Number, variables Text, last Answer) Answer slow
+	arguments = resident.Arguments(request)
 	isStopping = arguments is (Resident.Stopping)
 	isAnswered = isStopping is false and resident.IsCurrent(request, variables)
 	started = isAnswered and Scripted.IsRun(arguments) is false then Time.Now else 0
 	stamped = isAnswered then GenerateAnswer(resident, request, socket, arguments, last, started) else last
 	resident.FreePort(request)
+	if stamped is Error
+		return Error(FailedRequest(resident).Report(socket, stamped to Text))
 	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
 	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
 	resident.End(socket, code)
@@ -65,7 +68,7 @@ Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	answer = Scripted.IsRun(arguments) then GenerateCodeAnswer(arguments, last) else RunForAnswer(arguments, last)
 	if answer is Error
 		logger.Log(Command.Shorten(answer to Text))
-		return Answer(1, last.known, last.folder, last.stamps, last.files, last.Types, last.script, emission = last.emission)
+		return Answer(last, code = 1)
 	answer
 GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	if Scripted.IsCode(arguments)
@@ -74,7 +77,7 @@ GenerateCodeAnswer(arguments Texts, last Answer) Answer slow
 	path = File(given).Exists then given else TypeSource.Case(given)
 	if File(path).Exists is false
 		logger.Log(given + " not found")
-		return Answer(2, last.known, last.folder, last.stamps, last.files, last.Types, last.script)
+		return Answer(last, code = 2)
 	Scripted(File(path).ReadText).RanWith(arguments, TypeSource.Root, last, path)
 RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	known = last.known
