@@ -19,7 +19,7 @@ Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text
 	Absent.Test(("\t1", "\t2"), 2, Execute, Head).code is 0
 	Absent.Test(List(Text) + "1", 1, Execute, Head, List(Text) + "./Any.strict").files is ("./Any.strict")
 	if at >= tails.Length
-		return Answer(0, execute.known, files = files, inferred = execute.inferred)
+		return Answer(0, execute.known, files = files, inferred = InferenceCache(execute.inferred, isVerified = false))
 	File(FileCompiler.Normalize(request.rest(0))).InMemory(Source(head, tails(at)))
 	logger.Log("Candidate " + (at + 1))
 	answer = execute.Serve(request.rest(0), request.rest(1), false, Reuse(files, names))
@@ -63,6 +63,6 @@ Warm(execute Execute, answer Answer) Execute slow
 	if answer.Types.Length is 0
 		return execute
 	stamps = Stamps(execute, answer)
-	trial = Trial(execute, answer)
-	warmed = Execute(execute, known = answer.known, inferred = answer.inferred, trial = trial, sourceStamps = stamps)
-	Execute(warmed, seedTypes = answer.Types, seedSignatures = answer.signatures)
+	inferred = InferenceCache(answer.inferred, isVerified = true)
+	warmed = Execute(execute, known = answer.known, sourceStamps = stamps, trial = Trial(execute, answer))
+	Execute(warmed, inferred = inferred, seedTypes = answer.Types, seedSignatures = answer.signatures)

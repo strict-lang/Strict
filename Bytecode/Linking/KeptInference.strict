@@ -19,17 +19,17 @@ constant Writing = Empty.Of(Pair, "TextWriter.strict")
 constant Reading = ("mutable n Number", "Go Number", "\tn")
 constant Doctored = KeptInference(Loggers, raw = Counted, refined = Counted)
 constant Shadowed = KeptInference(Writing, tested = "./obj/T.strict", signature = "x", stamps = Empty.Stamps(Pair))
-Of(files Texts, path Text) KeptInference
+Of(files Texts, path Text, isVerified = false) KeptInference
 	Loggers.joined is ResolveCheck.Inference(Pair) and Loggers.base.files is Writer
 	Loggers.Of(Swapped, "Logger.strict").joined is ResolveCheck.Inference(Swapped)
 	Doctored.Of(Pair, "Logger.strict").joined.types.members(1) is KnownTypes.CountMembers
 	Empty.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	Writing.tested is "TextWriter.strict" and Writing.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	at = files.Index(path)
-	if at >= 0 and IsReusable(files, path)
+	if at >= 0 and IsReusable(files, path, isVerified)
 		return Replaced(files, at)
 	rest = Rest(files, path)
-	isKept = IsKept(rest)
+	isKept = IsKept(rest, isVerified)
 	names = isKept then mentioned else Mention(rest)
 	name = ResolveCheck.TypeName(path)
 	if at < 0 or name is in names or name + "s" is in names
@@ -38,15 +38,18 @@ Of(files Texts, path Text) KeptInference
 Matches(files Texts, path Text) Boolean
 	Writing.Matches(Pair, "TextWriter.strict") and Writing.Matches(Pair, "Logger.strict") is false
 	Fits(Rest(files, path)) or tested is path and base.files is files
-IsReusable(files Texts, path Text) Boolean
+IsReusable(files Texts, path Text, isVerified = false) Boolean
 	Empty.IsReusable(Pair, "TextWriter.strict") is false
 	Writing.IsReusable(Pair, "TextWriter.strict")
-	KeptInference(Writing, signature = "x").IsReusable(Pair, "TextWriter.strict") is false
+	KeptInference(Writing, signature = "x").IsReusable(Pair, "TextWriter.strict", true) is false
+	KeptInference(Writing, stamps = List(Number) + 1).IsReusable(Pair, "TextWriter.strict") is false
+	KeptInference(Writing, stamps = List(Number) + 1).IsReusable(Pair, "TextWriter.strict", true)
 	Shadowed.IsReusable(Pair, "./obj/T.strict") is false
 	Writing.IsReusable(Pair, "TextWriter.strict") and Loggers.IsReusable(Pair, "Logger.strict") is false
 	if tested is not path or base.files is not files or folder is not Directory.Current
 		return false
-	Stamps(Rest(files, path)) is stamps and Signature(ResolveCheck.Shapes(List(Text) + path).First.lines) is signature
+	isFresh = isVerified or Stamps(Rest(files, path)) is stamps
+	isFresh and Signature(ResolveCheck.Shapes(List(Text) + path).First.lines) is signature
 Signature(lines Texts) Text
 	Empty.Signature(("Run", "\t1")) is Empty.Signature(("Run", "\t2"))
 	Empty.Signature(("has items Generics", "Run", "\t1")) is not Empty.Signature(("has items Numbers", "Run", "\t1"))
@@ -75,11 +78,12 @@ Replaced(files Texts, at Number) KeptInference
 	typed = Inferring(files, shapes, base.templates).InferScope(indexed, at)
 	methods = refined.types.methods.Slice(0, at) + typed + refined.types.methods.Slice(at + 1, files.Length - at - 1)
 	KeptInference(value, joined = TypeInference(KnownTypes(refined.types, methods = methods), refined.constants))
-IsKept(rest Texts) Boolean
+IsKept(rest Texts, isVerified = false) Boolean
 	Loggers.IsKept(Writer) and Empty.IsKept(List(Text)) is false
 	Loggers.IsKept(List(Text) + "Text.strict") is false
 	KeptInference(Loggers, stamps = List(Number) + 1).IsKept(Writer) is false
-	Fits(rest) then Stamps(rest) is stamps else false
+	KeptInference(Loggers, stamps = List(Number) + 1).IsKept(Writer, true)
+	Fits(rest) then isVerified or Stamps(rest) is stamps else false
 Fits(rest Texts) Boolean
 	Loggers.Fits(Writer) and Loggers.Fits(Pair) is false and Empty.Fits(List(Text)) is false
 	folder is Directory.Current and rest is base.files

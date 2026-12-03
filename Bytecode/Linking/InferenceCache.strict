@@ -1,5 +1,6 @@
 has entries List(KeptInference)
 has Result KeptInference = KeptInference.Empty
+has isVerified Boolean = false
 constant Limit = 8
 constant None = InferenceCache(List(KeptInference))
 constant Logged = None.Of(KeptInference.Pair, "Logger.strict")
@@ -9,12 +10,13 @@ Of(files Texts, path Text) InferenceCache
 	Logged.entries.Length is 1 and Logged.Result.joined is ResolveCheck.Inference(KeptInference.Pair)
 	Written.entries.Length is 1 and Written.Of(KeptInference.Pair, "Logger.strict").entries.Length is 2
 	None.Of(KeptInference.Pair, "TextWriter.strict").entries.Length is 1
-	joined = Fitting(files, path).Of(files, path)
+	InferenceCache(Logged, isVerified = true).Of(KeptInference.Pair, "Logger.strict").isVerified
+	joined = Fitting(files, path).Of(files, path, isVerified)
 	if joined.folder is ""
-		return InferenceCache(entries, joined)
+		return InferenceCache(entries, joined, isVerified)
 	others = Others(files, path)
 	kept = others.Slice(0, others.Length < Limit then others.Length else Limit - 1)
-	InferenceCache(List(KeptInference) + joined + kept, joined)
+	InferenceCache(List(KeptInference) + joined + kept, joined, isVerified)
 Fitting(files Texts, path Text) KeptInference
 	Logged.Fitting(KeptInference.Pair, "Logger.strict").base.files is KeptInference.Writer
 	Logged.Fitting(KeptInference.Pair, "Text.strict").folder is ""
