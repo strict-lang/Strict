@@ -36,11 +36,6 @@ Compiler/MlirValues/MlirInstances.strict: ParameterCountMustNotExceedFour: Initi
 Compiler/MlirValues/MlirParameters.strict: ParameterCountMustNotExceedFour: Read has 5
 Compiler/MlirValues/MlirParameters.strict: ParameterCountMustNotExceedFour: Fetch has 5
 Examples/NativeAdd/Adder.strict: ParameterCountMustNotExceedFour: Sum has 6: signature of native/Adder.c, the example of it
-Expressions/ArgumentTypes.strict: ParameterCountMustNotExceedFour: Compare has 5
-Expressions/Overloads.strict: ParameterCountMustNotExceedFour: Fits has 5
-Expressions/Overloads.strict: ParameterCountMustNotExceedFour: Unfit has 6
-Expressions/Overloads.strict: ParameterCountMustNotExceedFour: Infer has 5
-Expressions/TextJoins.strict: ParameterCountMustNotExceedFour: Compare has 5
 Networking/Http.strict: ParameterCountMustNotExceedFour: Request has 6: signature of the hosted native
 NeuralNetworks/MachineUse.strict: ParameterCountMustNotExceedFour: Models has 5
 NeuralNetworks/RmsNorm.strict: ParameterCountMustNotExceedFour: HeadScales has 5

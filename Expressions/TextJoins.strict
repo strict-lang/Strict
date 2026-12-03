@@ -52,11 +52,11 @@ Operator(node SyntaxNode, scope Scope, current Scope) Text
 	isGeneric = left is "Generic" or right is "Generic"
 	if isJoined or isGeneric or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
 		return ""
-	Compare(node, left, right, scope, current)
-Compare(node SyntaxNode, left Text, right Text, scope Scope, current Scope) Text
-	Operating.Compare(Parse(9), "Number", "Text", None, None).StartsWith("ArgumentTypeMismatch: Number.-")
-	Operating.Compare(Parse(9), "Number", "Number", None, None) is ""
-	Operating.Compare(Parse(9), "Missing", "Number", None, None) is ""
+	Compare(node, left, right)
+Compare(node SyntaxNode, left Text, right Text) Text
+	Operating.Compare(Parse(9), "Number", "Text").StartsWith("ArgumentTypeMismatch: Number.-")
+	Operating.Compare(Parse(9), "Number", "Number") is ""
+	Operating.Compare(Parse(9), "Missing", "Number") is ""
 	checker = ArgumentTypes(inference)
 	owner = checker.Owner(left, node.text)
 	overloads = inference.types.ParameterScope(owner).Count(node.text)
@@ -65,7 +65,7 @@ Compare(node SyntaxNode, left Text, right Text, scope Scope, current Scope) Text
 	if overloads is 0
 		return ""
 	if overloads > 1
-		return checker.Compare(SyntaxNode("MethodCall", node.text, node.children), left, node.text, scope, current)
+		return Overloads(inference.types).Unfit(node, left, node.text, List(Text) + right)
 	declared = checker.Declare(left, node.text).First
 	parameter = declared is "Other" then left else declared
 	if parameter is "" or checker.IsMismatch(right, parameter) is false

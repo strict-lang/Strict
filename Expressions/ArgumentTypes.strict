@@ -92,7 +92,7 @@ Issue(call SyntaxNode, scope Scope, current Scope) Text
 	if (isCall or isConstructor) is false
 		return ""
 	instance = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
-	compared = Compare(call, instance, isCall then call.text else "from", scope, current)
+	compared = Compare(call, instance, isCall then call.text else "from", Arguments(call, scope, current))
 	compared is "" and isConstructor then Copy(call, scope, current) else compared
 OwnCall(call SyntaxNode, scope Scope, current Scope) Text
 	Sizing.OwnCall(OwnGrown, Owned, Methods(0)).EndsWith("Count.Grow got a Count for a Area")
@@ -109,8 +109,8 @@ OwnCall(call SyntaxNode, scope Scope, current Scope) Text
 	isHeld = call.Kind is "Call" and isOwn is false and inference.types.IsKnown(call.text) is false
 	holder = isHeld then inference.types.Holder(self, call.text, 3) else ""
 	if holder is not ""
-		return Compare(call, inference.types.MembersOf(self).TypeOf(holder), call.text, scope, current)
-	isOwn then Compare(call, self, call.text, scope, current) else ""
+		return Compare(call, inference.types.MembersOf(self).TypeOf(holder), call.text, Arguments(call, scope, current))
+	isOwn then Compare(call, self, call.text, Arguments(call, scope, current)) else ""
 Copy(call SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Copy(SyntaxParser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).EndsWith("use area itself")
 	Sizing.Copy(Copies(0), Counted, Counted) is Mixed
@@ -128,20 +128,19 @@ Copy(call SyntaxNode, scope Scope, current Scope) Text
 	if isCopy is false or call.children.Length > 1 or inference.types.MembersOf(call.text).names.Length < 2
 		return ""
 	"CopyWithoutChanges: " + call + " copies " + first + " without naming a changed member, use " + first + " itself"
-Compare(call SyntaxNode, instance Text, method Text, scope Scope, current Scope) Text
-	Sizing.Compare(Grown, "Count", "Grow", Counted, Counted).StartsWith("ArgumentTypeMismatch: Count.Grow")
-	Sizing.Compare(Spread, "Count", "Spread", Counted, Counted) is "TooManyArguments: Count.Spread got 3 of 2"
+Compare(call SyntaxNode, instance Text, method Text, arguments Texts) Text
+	Sizing.Compare(Grown, "Count", "Grow", List(Text) + "Count").StartsWith("ArgumentTypeMismatch: Count.Grow")
+	Sizing.Compare(Spread, "Count", "Spread", ("Area", "Size", "Size")) is "TooManyArguments: Count.Spread got 3 of 2"
 	Logged.OwnCall(Logging, Scope("self type", "Wrong"), Counted).EndsWith("Logger.Log got a Number for a Text")
 	Logged.OwnCall(SyntaxNode("MethodCall", "Log", Made.children), Scope("self type", "Wrong"), Counted) is ""
 	Logged.OwnCall(Logging, Scope("self type", "Wrong"), Scope("Log", "None")).IndexOf("Wrong.Log got a Number") > 0
 	Logged.OwnCall(Made, Scope("self type", "Wrong"), Counted) is ""
 	Sizing.OwnCall(SyntaxNode("Call", "Grow"), Owned, Methods(0)) is "ArgumentMissing: Count.Grow got 0 of 1"
-	Inheriting.Compare(Reparsing, "Settings", "Parsed", Counted, Counted).EndsWith("Parsed got a Number for a Texts")
+	Inheriting.Compare(Reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
 	Sizing.Mismatch(("Size", "Text"), ("Sizes", "Text")) is -1
 	if inference.types.ParameterScope(Owner(instance, method)).Count(method) is not 1
-		return Overloads(inference.types).Unfit(call, instance, method, inference, scope, current)
+		return Overloads(inference.types).Unfit(call, instance, method, arguments)
 	types = Declare(instance, method)
-	arguments = Arguments(call, scope, current)
 	at = Match(arguments, types, instance, method)
 	name = method is "from" then instance else instance + "." + method
 	fewest = method is "from" then 0 else BareCalls(inference).Fewest(Owner(instance, method), method)
@@ -149,7 +148,7 @@ Compare(call SyntaxNode, instance Text, method Text, scope Scope, current Scope)
 		return CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types)
 	"ArgumentTypeMismatch: " + name + " got a " + arguments(at) + " for a " + types(at.Minimum(types.Length - 1))
 CountIssue(call SyntaxNode, name Text, types Texts, fewest Number) Text
-	Logged.Compare(Made, "Wrong", "from", Counted, Counted) is "TooManyArguments: Wrong got 2 of 1"
+	Logged.Compare(Made, "Wrong", "from", ("Logger", "Number")) is "TooManyArguments: Wrong got 2 of 1"
 	Sizing.CountIssue(DepthCopies(1), "Area", List(Text) + "Size", 0) is ""
 	Logged.CountIssue(Made, "Wrong", "", 0) is ""
 	Couples.CountIssue(Instantiation.Mixed, "Couple", List(Text), 0) is ""
@@ -173,7 +172,7 @@ Owner(instance Text, method Text, depth = 3) Text
 	Inheriting.Owner("Text", "Parsed") is "Text"
 	Inheriting.Owner("Settings", "from") is "Settings"
 	Inheriting.Owner("Settings", "to") is "Settings"
-	Inheriting.Compare(Parsing, "Settings", "Parsed", Counted, Counted).EndsWith(".Parsed got a Number for a Texts")
+	Inheriting.Compare(Parsing, "Settings", "Parsed", List(Text) + "Number").EndsWith(".Parsed got a Number for a Texts")
 	Sizing.Owner("Count", "Grow") is "Count"
 	ArgumentTypes(TypeInference(KnownTypes.Nested, TypeInference.NoShapes)).Owner("G", "Length") is "Length"
 	ArgumentTypes(TypeInference(KnownTypes.Cycled, TypeInference.NoShapes)).Owner("A", "Length") is "F"
@@ -191,7 +190,7 @@ Declare(instance Text, method Text) Texts
 	Sizing.Declare("Size", "Missing") is ("") and Couples.Declare("Couple", "Missing") is ("")
 	ArgumentTypes(FileCheck.Counting.inference).Declare("Count", "Increment") is ("")
 	ArgumentTypes(TypeInference(Overloads.Presets, Shapes)).Declare("Presets", "Preset") is ("Number")
-	TextJoins.Checking.Compare(TextJoins.Parse(12), "Mutable", "from", Counted, Counted).StartsWith("TooManyArguments")
+	TextJoins.Checking.Compare(TextJoins.Parse(12), "Mutable", "from", ("Number", "Number")).StartsWith("TooManyArguments")
 	parameters = inference.types.ParameterScope(Owner(instance, method))
 	if method is "from" and "Generic" is in inference.types.MembersOf(instance).types
 		return inference.types.MembersOf(instance).types.Length is 1 then ("Any") else List(Text)
@@ -216,7 +215,7 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	isMemberCall = (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
 	method is "from" and isMemberCall then Number.NotFound else Mismatch(arguments, types)
 Arguments(call SyntaxNode, scope Scope, current Scope) Texts
-	Sizing.Compare(Grown, "Count", "Missing", Counted, Counted) is ""
+	Sizing.Compare(Grown, "Count", "Missing", List(Text) + "Count") is ""
 	Sizing.IsBaseMismatch("Number", "Count") is false
 	Sizing.IsBaseMismatch("Text", "Xyz") is false
 	Sizing.IsBaseMismatch("Count", "Number") is false

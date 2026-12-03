@@ -80,7 +80,8 @@ Ordinal(owner Text, method Text, arguments Texts, isExact Boolean) Number
 	for scope.names
 		if value is method + " types"
 			ordinal = ordinal + 1
-			if Fits(types.ParameterNames(scope.types(index)), arguments, owner, isExact, Require(owner, method, ordinal).Length)
+			isFull = arguments.Length >= Require(owner, method, ordinal).Length
+			if isFull and Fits(types.ParameterNames(scope.types(index)), arguments, owner, isExact)
 				return ordinal
 	Number.NotFound
 Require(owner Text, method Text, ordinal Number) Texts
@@ -94,13 +95,12 @@ Require(owner Text, method Text, ordinal Number) Texts
 		isMember = method is "from" and scope.TypeOf(value + " default") is not ""
 		if value is not "" and (isOwn or isMember) is false
 			value
-Fits(declared Texts, argumentTypes Texts, owner Text, isExact Boolean, required Number) Boolean
-	Scaling.Fits(("Other", "Bytes"), ("Scaler", "List(Byte)"), "Scaler", true, 2)
-	Scaling.Fits(List(Text) + "Texts", List(Text) + "Bytes", "Scaler", true, 1) is false
-	Scaling.Fits(("Number", "Number"), List(Text) + "Number", "Scaler", true, 1)
-	Scaling.Fits(("Number", "Number"), List(Text) + "Number", "Scaler", true, 2) is false
-	Scaling.Fits(List(Text) + "Number", ("Number", "Number"), "Scaler", true, 1) is false
-	if argumentTypes.Length > declared.Length or argumentTypes.Length < required
+Fits(declared Texts, argumentTypes Texts, owner Text, isExact Boolean) Boolean
+	Scaling.Fits(("Other", "Bytes"), ("Scaler", "List(Byte)"), "Scaler", true)
+	Scaling.Fits(List(Text) + "Texts", List(Text) + "Bytes", "Scaler", true) is false
+	Scaling.Fits(("Number", "Number"), List(Text) + "Number", "Scaler", true)
+	Scaling.Fits(List(Text) + "Number", ("Number", "Number"), "Scaler", true) is false
+	if argumentTypes.Length > declared.Length
 		return false
 	for argumentTypes
 		if IsAssignable(value, declared(index) is "Other" then owner else declared(index), isExact) is false
@@ -152,15 +152,14 @@ CheckIndex(node SyntaxNode, current Scope) Text
 	returned = current.TypeOf(node.text)
 	isPlain = types.ParameterScope(types.names(position)).TypeOf(node.text) is ""
 	returned is not "" and isPlain then types.ElementType(returned) else ""
-Unfit(call SyntaxNode, instance Text, method Text, inference TypeInference, scope Scope, current Scope) Text
-	Scaling.Unfit(Rescaled, "Scaler", "Scaled", ScalerInference, Scalers, Scalers) is Unfitted
-	Scaling.Unfit(ScaledOnce, "Scaler", "Scaled", ScalerInference, Scalers, Scalers) is ""
-	Scaling.Unfit(ScaledTwice, "Scaler", "Scaled", ScalerInference, Scalers, Scalers).EndsWith("Number, Number")
-	Scaling.Unfit(Rescaled, "Scaler", "Missing", ScalerInference, Scalers, Scalers) is ""
-	Scaling.Unfit(Renamed, "Scaler", "Scaled", ScalerInference, Scalers, Scalers) is ""
-	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", ScalerInference, Scalers, Scalers).StartsWith("IndexOrList")
-	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", ScalerInference, Scalers, Scalers).EndsWith(ListFits.Ambiguous)
-	arguments = Arguments(call, inference, scope, current)
+Unfit(call SyntaxNode, instance Text, method Text, arguments Texts) Text
+	Scaling.Unfit(Rescaled, "Scaler", "Scaled", List(Text) + "Scaler") is Unfitted
+	Scaling.Unfit(ScaledOnce, "Scaler", "Scaled", List(Text) + "Number") is ""
+	Scaling.Unfit(ScaledTwice, "Scaler", "Scaled", ("Number", "Number")).EndsWith("Number, Number")
+	Scaling.Unfit(Rescaled, "Scaler", "Missing", List(Text) + "Scaler") is ""
+	Scaling.Unfit(Renamed, "Scaler", "Scaled", ("Scaler", "Number")) is ""
+	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", List(Text) + "Number").StartsWith("IndexOrList")
+	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", List(Text) + "Number").EndsWith(ListFits.Ambiguous)
 	isOverloaded = types.ParameterScope(instance).Count(method) > 1
 	isNamed = call.children.Length > 0 and call.children.Last.Kind is "Reassignment"
 	if isOverloaded is false or isNamed or Chosen(instance, method, arguments) >= 0
@@ -172,16 +171,16 @@ Unfit(call SyntaxNode, instance Text, method Text, inference TypeInference, scop
 	"NoOverloadFits: " + target + " got " + Text.Combine(arguments, ", ")
 Arguments(node SyntaxNode, inference TypeInference, scope Scope, current Scope) Texts
 	Labeling.Arguments(LabelsMember, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)).Length is 0
-	Picking.Infer(SyntaxNode("Identifier", "value"), "A", LabelInference, KnownTypes.NoMembers, Relabeled) is "A"
-	Picking.Infer(Mixing, "A", LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Unknown"
-	Scaling.Unfit(SyntaxNode("Call", "Scaled"), "Scaler", "Scaled", ScalerInference, Scalers, Scalers).StartsWith("No")
-	Picking.Infer(SecondCall, "Picker", LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Text"
+	Picking.Infer(SyntaxNode("Identifier", "value"), "A", List(Text)) is "A"
+	Picking.Infer(Mixing, "A", List(Text) + "Numbers") is "Unknown"
+	Scaling.Unfit(SyntaxNode("Call", "Scaled"), "Scaler", "Scaled", List(Text)).StartsWith("No")
+	Picking.Infer(SecondCall, "Picker", ("Number", "Text")) is "Text"
 	for Range(node.Kind is in ("Member", "MethodCall") then 1 else 0, node.children.Length)
 		inference.TypeOf(node.children(value), scope, current)
-Infer(node SyntaxNode, instanceType Text, inference TypeInference, scope Scope, current Scope) Text
-	Picking.Infer(Mixing, "Picker", LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Numbers"
-	Picking.Infer(Choosing, "Picker", LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Text"
-	Labeling.Infer(LabelerLabels, "Labeler", LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is "List(Numbers)"
+Infer(node SyntaxNode, instanceType Text, arguments Texts) Text
+	Picking.Infer(Mixing, "Picker", List(Text) + "Numbers") is "Numbers"
+	Picking.Infer(Choosing, "Picker", List(Text) + "Texts") is "Text"
+	Labeling.Infer(LabelerLabels, "Labeler", List(Text)) is "List(Numbers)"
 	if node.text is "value"
 		return instanceType
 	position = types.Index(instanceType)
@@ -189,7 +188,7 @@ Infer(node SyntaxNode, instanceType Text, inference TypeInference, scope Scope, 
 	if declared is not in ("Generic", "Generics")
 		return types.MemberType(instanceType, node.text)
 	parameters = types.ParameterNames(types.parameters(position).TypeOf(node.text + " types"))
-	specialized = Specialize(declared, parameters, Arguments(node, inference, scope, current))
+	specialized = Specialize(declared, parameters, arguments)
 	specialized is declared then types.MemberType(instanceType, node.text) else specialized
 Specialize(type Text, declared Texts, arguments Texts) Text
 	Picking.Specialize("Generics", "Generics", "Numbers") is "Numbers"
@@ -216,7 +215,7 @@ Ambiguities(path Text, lines Texts) Texts
 			ResolveCheck.Locate(path, index + 1, rule + value + " like line " + first)
 Signatures(lines Texts) Texts
 	Scaling.Signatures(Valued) is ("Value(name, default)", "", "Value(name, default)", "")
-	Picking.Infer(SyntaxNode("Call", "Chosen"), "Picker", LabelInference, Relabeled, Relabeled) is "Unknown"
+	Picking.Infer(SyntaxNode("Call", "Chosen"), "Picker", List(Text)) is "Unknown"
 	shape = TypeShape(lines)
 	for lines
 		tokens = Tokenizer(value).Tokens

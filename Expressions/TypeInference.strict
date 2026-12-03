@@ -143,9 +143,12 @@ MemberCallType(node SyntaxNode, scope Scope, current Scope) Text
 	Overloads.LabelInference.MemberCallType(Overloads.LabelerLabels, NoShape, NoShape) is "Numbers"
 	instanceType = TypeOf(node.children(0), scope, current)
 	precedence = node.Kind is "MethodCall" then SyntaxNode("Binary", node.text).Precedence else 0
-	if precedence is in SyntaxNode.ArithmeticPrecedences or types.MethodsOf(instanceType).Count(node.text) > 1
+	methods = types.MethodsOf(instanceType)
+	if precedence is in SyntaxNode.ArithmeticPrecedences or methods.Count(node.text) > 1
 		return ArithmeticType(node, scope, current)
-	type = Overloads(types).Infer(node, instanceType, value, scope, current)
+	isGeneric = node.children.Length > 1 and methods.TypeOf(node.text) is in ("Generic", "Generics")
+	arguments = isGeneric then Overloads(types).Arguments(node, value, scope, current) else List(Text)
+	type = Overloads(types).Infer(node, instanceType, arguments)
 	isMember = node.text is "value" or Indexing(types).IsIndexed(instanceType, node.text, node.children.Length - 1)
 	node.Kind is "MethodCall" and isMember then types.ElementType(type) else type
 ImplicitValueType(name Text, scope Scope) Text
