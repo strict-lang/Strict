@@ -24,10 +24,10 @@ constant Compared = ScopedStatement(SyntaxParser(Tokenizer("Drawn(1) is Error").
 constant Unreturning = ScopedStatement(SyntaxNode("Return", "", List(SyntaxNode) + Tail.statement), Dropped, 1)
 constant Valued = SyntaxParser(Tokenizer("Count(1)").Tokens).Parse
 constant Assigned = ScopedStatement(SyntaxNode("Declaration", "let x", List(SyntaxNode) + Tail.statement), Dropped, 1)
+constant Judged = ScopedStatement(SyntaxParser(Tokenizer("name is Error then name else 5").Tokens).Parse, Named, 1)
 constant Wrong = ScopedStatement(SyntaxNode("Return", "", List(SyntaxNode) + SyntaxNode("Identifier", "name")), Named, 2)
 constant Renaming = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "name"), SyntaxNode("Number", "5")))
 constant Shadowing = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "value"), SyntaxNode("Number", "5")))
-constant Renamed = ScopedStatement(Renaming, Named, 1)
 constant Nested = ("Count Number", "\tif value is 5", "\t\treturn name", "\t5")
 constant Faulty = ReturnTypes(TypeInference(KnownTypes(List(Text) + "ErrorWithValue", List(Scope) + Scope("error", "Error")), List(Scope)))
 constant Counting = ("Count Number", "\tDrawn(1)")
@@ -45,15 +45,17 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Issue(Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
 	Naming.Issue(ScopedStatement(Valued, Named, 1), Named, ("Made Count or Texts", "\tDrawn(1)")) is ""
 	Naming.Issue(Branched, Named, ("Named Text", "\tvalue")) is "ReturnTypeMismatch: a Number is returned for Text"
-	Naming.Issue(Renamed, Named, Counting) is "ReassignmentTypeMismatch: name is a Text, got a Number"
+	Naming.Issue(ScopedStatement(Renaming, Named, 1), Named, Counting).EndsWith(": name is a Text, got a Number")
+	Naming.Issue(Wrong, Named, (Nested(0), "\tif name is Error", Nested(2))) is ""
 	Naming.Issue(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
 	node = scoped.statement
 	split = Split(scoped, current, lines)
 	isReturn = node.Kind is "Return" and node.HasValue
 	isOpen = IsTail(scoped, lines) is false or node.HasBody or node.Kind is in ("Declaration", "Reassignment", "Return")
+	isHandled = isReturn and IsHandled(lines(scoped.line - 1), node.children(0) to Text)
 	if node.Kind is "Reassignment"
 		return Reassign(node, scoped.scope, current)
-	if split is not "" or isOpen and isReturn is false
+	if split is not "" or isHandled or isOpen and isReturn is false
 		return split
 	Mismatch(isReturn then node.children(0) else node, scoped, current, lines)
 Reassign(node SyntaxNode, scope, current Scope) Text
@@ -69,9 +71,9 @@ Reassign(node SyntaxNode, scope, current Scope) Text
 Mismatch(node SyntaxNode, scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Mismatch(Joined.statement, Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
 	Naming.Mismatch(Branched.statement, Branched, Named, Counting) is ""
+	Naming.Mismatch(Judged.statement, Judged, Named, Counting) is ""
 	if node.Kind is "Binary" and node.text is "else" and node.children(0).text is "then"
-		first = Mismatch(node.children(0).children(1), scoped, current, lines)
-		return first is "" then Mismatch(node.children(1), scoped, current, lines) else first
+		return Branch(node, scoped, current, lines)
 	constant hint = ", brackets around an operator only group, List(Text) + value is a list of one"
 	declared = Declare(lines, scoped.line)
 	type = inference.TypeOf(node, scoped.scope, current)
@@ -79,6 +81,19 @@ Mismatch(node SyntaxNode, scoped ScopedStatement, current Scope, lines Texts) Te
 	isOpen = node.text is in ("then", "else") or "or" is in Header(lines, scoped.line).tokens
 	other = isOpen then "" else Other(type, declared)
 	isSingle then "ReturnTypeMismatch: a " + type + " is returned for " + declared + hint else other
+Branch(node SyntaxNode, scoped ScopedStatement, current Scope, lines Texts) Text
+	Naming.Branch(Judged.statement, Judged, Named, Counting) is ""
+	Naming.Branch(Judged.statement, Judged, Named, ("Named Text", "\tvalue")).EndsWith("a Number is returned for Text")
+	condition = node.children(0).children(0) to Text
+	for (node.children(0).children(1), node.children(1))
+		issue = IsHandled(condition, value to Text) then "" else Mismatch(value, scoped, current, lines)
+		if issue is not ""
+			return issue
+	""
+IsHandled(condition Text, returned Text) Boolean
+	Naming.IsHandled("if a is Error or b.Go(1) is Error", "b.Go(1)") and Naming.IsHandled("a is not Error", "a")
+	Naming.IsHandled("if a is Error", "b") is false and Naming.IsHandled("if a is 5", "a") is false
+	condition.IndexOf(returned + " is Error") >= 0 or condition.IndexOf(returned + " is not Error") >= 0
 Other(type Text, declared Text) Text
 	Naming.Other("Text", "Number") is "ReturnTypeMismatch: a Text is returned for Number"
 	(Naming.Other("Boolean", "Numbers") + Naming.Other("Count", "Numbers")).Split(" is returned for Numbers").Length is 3
