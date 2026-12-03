@@ -47,7 +47,7 @@ Callees(function MlirFunction) List(MlirFunction) slow
 		memory = memory.Note(function.Symbol, HashCode(function.method.instructions).number)
 	if memory.HasCall(key)
 		return Take(key)
-	callees = MlirCallees(types).Callees(function)
+	callees = MlirCallees(types).Callees(MlirKindLearning(function).Indexed)
 	memory = memory.Remember(key, Join(callees))
 	callees
 Take(key Text) List(MlirFunction)

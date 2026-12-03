@@ -1,6 +1,8 @@
 has function MlirFunction
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual)
 constant MaximumCount = 16
+constant Key = "flat "
+constant Known = MlirFunction(MlirFunction.Counter, typeIndex = Dictionary((Key + "Strict/Math/Tripling", 0)))
 constant Unflat = MemberEntry("", "Strict/Number", List(InstructionEntry), false)
 constant Accessors = ("X", "Y", "Z", "W", "Length", "Count")
 IsCoupled(kind Text) Boolean
@@ -58,6 +60,12 @@ Flat(type TypeEntry) MemberEntry
 IsSupported(type TypeEntry, member Text) Boolean
 	MlirShapes(MlirFlats.Sample.function).IsSupported(MlirFlats.Tripling, "numbers")
 	MlirShapes(MlirFlats.Sample.function).IsSupported(MlirFlats.Summing, "numbers") is false
+	MlirShapes(Known).IsSupported(MlirFlats.Tripling, "numbers") is false
+	key = Key + type.Name
+	key is in function.typeIndex then function.typeIndex(key) is 1 else IsOnlyRead(type, member)
+IsOnlyRead(type TypeEntry, member Text) Boolean
+	MlirShapes(MlirFlats.Sample.function).IsOnlyRead(MlirFlats.Tripling, "numbers")
+	MlirShapes(MlirFlats.Sample.function).IsOnlyRead(MlirFlats.Summing, "numbers") is false
 	paren = member + "("
 	dot = member + "."
 	for type.methods
