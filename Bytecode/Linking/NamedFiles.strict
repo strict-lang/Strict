@@ -12,7 +12,7 @@ Of(files Texts) NamedFiles
 	NamedFiles(marked)
 Project(paths Texts) NamedFiles slow
 	NamedFiles.Project(List(Text)).known.Length is 0
-	"TestBudget" is in NamedFiles.Project(List(Text) + "Runtime/Execute.strict").known
+	"Folders" is in NamedFiles.Project(List(Text) + "Runtime/Execute.strict").known
 	mutable folders = File("./Any.strict").Exists then List(Text) else ResolveCheck.Tree(".")
 	for paths
 		folder = Path(FileCompiler.Normalize(value)).PathOnly.text
