@@ -2840,6 +2840,35 @@
   ^missed:
     return %false : i1
   }
+  // whether the hits (every 8th was computed anyway, in computing cycles) saved more than the lookups and keeps cost,
+  // without a cycle counter whether half the calls hit (TestBudget.Repays asks the same for the 65536 calls learned)
+  func.func private @strict_reuse_repays(%hits: i64, %costs: i64, %computing: i64, %calls: i64) -> i1 {
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %sampleRound = arith.constant 7 : i64
+    %sampleEvery = arith.constant 8 : i64
+    %roundedHits = arith.addi %hits, %sampleRound : i64
+    %samples = arith.divui %roundedHits, %sampleEvery : i64
+    %someSamples = arith.maxui %samples, %one : i64
+    %perHit = arith.divui %computing, %someSamples : i64
+    %saved = arith.muli %hits, %perHit : i64
+    %pays = arith.cmpi ugt, %saved, %costs : i64
+    %twice = arith.muli %hits, %two : i64
+    %oftenHit = arith.cmpi uge, %twice, %calls : i64
+    %unclocked = arith.cmpi eq, %computing, %none : i64
+    %reuses = arith.select %unclocked, %oftenHit, %pays : i1
+    return %reuses : i1
+  }
+  func.func private @strict_testbudget_repays(%self: f64, %hits: f64, %costs: f64, %computing: f64) -> f64 {
+    %hitCount = arith.fptosi %hits : f64 to i64
+    %costCycles = arith.fptosi %costs : f64 to i64
+    %computingCycles = arith.fptosi %computing : f64 to i64
+    %calls = arith.constant 65536 : i64
+    %reuses = func.call @strict_reuse_repays(%hitCount, %costCycles, %computingCycles, %calls) : (i64, i64, i64, i64) -> i1
+    %number = arith.uitofp %reuses : i1 to f64
+    return %number : f64
+  }
   // strict_reuse_find that learns whether reuse pays for its method: state holds the mode (0 learning, 1 reusing, 2
   // calling directly), the calls (low 32 bits) and hits, the cycles spent looking up and keeping, and those spent
   // computing every 8th hit anyway (what a hit saves); after 65536 calls (a key is kept the second time it comes, the
@@ -2887,18 +2916,7 @@
     %costs = llvm.load %costsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %computingSlot = llvm.getelementptr %state[3] : (!llvm.ptr) -> !llvm.ptr, i64
     %computing = llvm.load %computingSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
-    %sampleRound = arith.constant 7 : i64
-    %sampleEvery = arith.constant 8 : i64
-    %roundedHits = arith.addi %hits, %sampleRound : i64
-    %samples = arith.divui %roundedHits, %sampleEvery : i64
-    %someSamples = arith.maxui %samples, %one : i64
-    %perHit = arith.divui %computing, %someSamples : i64
-    %saved = arith.muli %hits, %perHit : i64
-    %pays = arith.cmpi ugt, %saved, %costs : i64
-    %twice = arith.muli %hits, %two : i64
-    %oftenHit = arith.cmpi uge, %twice, %calls : i64
-    %unclocked = arith.cmpi eq, %computing, %none : i64
-    %reuses = arith.select %unclocked, %oftenHit, %pays : i1
+    %reuses = func.call @strict_reuse_repays(%hits, %costs, %computing, %calls) : (i64, i64, i64, i64) -> i1
     %decided = arith.select %reuses, %one, %two : i64
     llvm.store %decided, %state atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
     cf.br ^done
@@ -17067,8 +17085,7 @@
     %isTaken = arith.cmpi sge, %parsed, %zero : i64
     cf.cond_br %isTaken, ^chosen, ^refused
   ^chosen:
-    %isDefault
- = arith.cmpi eq, %parsed, %zero : i64
+    %isDefault = arith.cmpi eq, %parsed, %zero : i64
     %limited = arith.minsi %parsed, %most : i64
     %chosen = arith.select %isDefault, %standard, %limited : i64
     return %chosen : i64

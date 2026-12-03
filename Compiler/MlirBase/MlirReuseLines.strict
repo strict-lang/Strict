@@ -35,6 +35,8 @@ Wrapper Texts
 	Text.Combine(Counting.Wrapper).IndexOf("@strict_reuse_keep(%table, %keys, %count, %computed)") > 0
 	Text.Combine(Counting.Wrapper).IndexOf("%sampled = func.call @Counting_Count_1(%p0, %p1)") > 0
 	Text.Combine(Counting.Wrapper).IndexOf("cf.cond_br %isSample, ^sample, ^reuse") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("cf.cond_br %learning, ^clocked, ^keep(%unclocked : i64)") > 0
+	Text.Combine(Counting.Wrapper).Split("@strict_reuse_clock").Length is 5
 	MlirReuseLines(MlirFunction.Counter).Wrapper.Length is 0
 	if MlirReuse(function).IsReused is false
 		return List(Text)

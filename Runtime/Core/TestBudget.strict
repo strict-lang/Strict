@@ -17,3 +17,4 @@ Busy(depth Number, step Number) Number
 Limit(seconds Number, message Text)
 Threads(setting Text, processors Number) Number
 	setting.Length * 0 + processors
+Repays(hits Number, costs Number, computing Number) Number
