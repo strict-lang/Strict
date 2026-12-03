@@ -7,10 +7,11 @@ constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict")))
 constant Checking = ArgumentTypes(Operating.inference)
 constant None = KnownTypes.NoMembers
-constant Holding = (Scope(("number", "name"), ("Number", "Text")), Scope("number", "Number"), None, Scope(("name", "line"), ("Text", "Number")), Scope(("number", "name"), ("Number", "Text")))
-constant Adding = (None, None, Scope("+", "Number"), None, Scope("+", "Money"))
-constant Added = (None, None, Scope("+", "other"), None, Scope("+", "other"))
-constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error", "Money"), Holding, Adding, Added), List(Scope)))
+constant Both = Scope(("iterator", "elements"), ("Iterator", "Generics"))
+constant Holding = (Scope(("number", "name"), ("Number", "Text")), Scope("number", "Number"), None, Scope(("name", "line"), ("Text", "Number")), Scope(("number", "name"), ("Number", "Text")), Both, Both)
+constant Adding = (None, None, Scope("+", "Number"), None, Scope("+", "Money"), None, None)
+constant Added = (None, None, Scope("+", "other"), None, Scope("+", "other"), None, None)
+constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error", "Money", "List", "Text"), Holding, Adding, Added), List(Scope)))
 constant Lettered = Scope(("letter", "count", "error", "number", "money"), ("Letter", "Count", "Error", "Number", "Money"))
 constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter")
 constant Advice = ", read one of them or call a method of it like .Result"
@@ -98,9 +99,10 @@ IsBorrowed(type Text, operator Text, position Number) Boolean
 	Split.IsBorrowed("Letter", "+", 0) and Split.IsBorrowed("Letter", "is", 1)
 	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", "is", 1) is false
 	Split.IsBorrowed("Money", "+", 1) and Split.IsBorrowed("Money", "+", 0) is false
-	Split.IsBorrowed("Money", "is", 0)
-	isSeveral = inference.types.MembersOf(type).names.Length > 1
-	if isSeveral is false or type is "Error"
+	Split.IsBorrowed("Money", "is", 0) and Split.IsBorrowed("Numbers", "+", 1) is false
+	Split.IsBorrowed("List(Text)", "+", 1) is false and Split.IsBorrowed("Text", "+", 1) is false
+	isSeveral = inference.types.IsKnown(type) and inference.types.MembersOf(type).names.Length > 1
+	if isSeveral is false or type is "Error" or Instantiation.IsBaseName(type)
 		return false
 	position > 0 or operator is "is" or ArgumentTypes(inference).Owner(type, operator) is not type
 Use(at Number) SyntaxNode
