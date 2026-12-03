@@ -1,7 +1,7 @@
 constant EmptyPart = "Compiler/output/EmptyPart"
 constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
 constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
-constant Found = ValidateCheck.CheckFile("A.strict", Faulty, "A", List(Text), false) to Text
+constant Found = ValidateCheck.CheckFile("A.strict", Faulty, List(Text), false) to Text
 Run(folder Text, root Text) Number
 	started = Process.Elapsed
 	mutations = Mutations(ResolveCheck.AllFiles(root))
@@ -62,19 +62,18 @@ Parts(path Text) Texts slow
 	ValidateCheck.Parts("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	ValidateCheck.Parts("./Math") is ResolveCheck.Tree("./Math")
 	path.EndsWith(".strict") then List(Text) + path else ResolveCheck.Tree(path)
-Check(folder Text, root Text, known Texts) Number native
+Check(folder Text, root Text, mutations Texts) Number native
 	ValidateCheck.Check("Examples/MutatingNeighbor/Placer.strict", ".", List(Text)) is 0
 	problems = FileCompiler.Problems(Files(folder))
 	files = Parse(Files(folder), problems)
-	isBase = SureMethods.IsBaseFolder(folder, root)
-	duplicates = Duplicates.Of(files + Directory.Files(root, "*.strict"))
 	reached = files.Length is 0 then files else SourceFiles(root).Of(files.First, files)
-	mutations = known + Mutations(reached)
 	inference = ResolveCheck.Inference(reached)
-	sure = SureMethods(inference).Collect(reached)
-	reaching = InputOutputs(inference).Collect(reached, InputOutputs.Slowly)
-	branching = InputOutputs(inference).Collect(reached, InputOutputs.Natively)
-	Report(problems - "") + Counts(files, mutations, isBase, duplicates, inference, (sure, reaching, branching)).Sum
+	marked = InputOutputs(inference)
+	marks = (marked.Collect(reached, InputOutputs.Slowly), marked.Collect(reached, InputOutputs.Natively))
+	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached))
+	found = Issues(files, known, inference, SureMethods.IsBaseFolder(folder, root))
+	duplicates = Duplicates.Of(files + Directory.Files(root, "*.strict"))
+	Report(problems - "") + Counts(files, found, duplicates, inference).Sum
 Parse(files Texts, problems Texts) Texts
 	ValidateCheck.Parse(("A.strict", "B.strict"), ("EmptyLineIsNotAllowed", "")) is ("B.strict")
 	for files
@@ -84,35 +83,37 @@ Files(folder Text) Texts slow
 	ValidateCheck.Files("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	ValidateCheck.Files("Validators").Length > 1
 	folder.EndsWith(".strict") then List(Text) + folder else Directory.Files(folder, "*.strict")
-Counts(files Texts, mutations Texts, isBase Boolean, duplicates Duplicates, inference Expressions/TypeInference, known List(Texts)) Numbers slow
-	exceptions = RuleExceptions.Stored
+Issues(files Texts, known List(Texts), inference Expressions/TypeInference, isBase Boolean) List(List(ValidationIssue)) slow
 	for files
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text
-		found = CheckFile(value, lines, typeName, mutations, isBase) + duplicates.Issues(value, lines)
-		reached = SureChecks(lines, known(0), typeName, inference).Issues + InputOutputs.Issues(value, lines, known(1))
-		tested = TestChecks(lines, known(2), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
+		found = CheckFile(value, lines, known(3), isBase) + InputOutputs.Issues(value, lines, known(0))
+		reached = SureChecks(lines, known(2), typeName, inference).Issues + TestFiles(value, lines, known(0)).Issues
+		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
 		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
-		looped = AccumulatedLoops(lines, typeName, inference).Issues + TestFiles(value, lines, known(1)).Issues + named
-		Log(value, exceptions.Open(value, found + reached + tested + looped)) + Resolve(value, inference)
-Resolve(path Text, inference Expressions/TypeInference) Number slow
-	Report(ResolveCheck.Resolve(path, inference))
+		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named
+Counts(files Texts, found List(List(ValidationIssue)), duplicates Duplicates, inference Expressions/TypeInference) Numbers slow
+	exceptions = RuleExceptions.Stored
+	for files
+		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
+		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, inference))
 Report(issues Texts) Number
 	Report(List(Text)) is 0
 	for issues
 		logger.Log(value)
 	issues.Length
-CheckFile(path Text, lines Texts, typeName Text, mutations Texts, isBase Boolean) List(ValidationIssue)
-	(CheckFile("A.strict", Assertions.Completing.lines, "A", List(Text), false) to Text).IndexOf(Assertions.Rule) >= 0
-	(CheckFile("A.strict", ResultNames.Hosting.lines, "A", List(Text), false) to Text).IndexOf(ResultNames.Rule) >= 0
-	(CheckFile("A.strict", RepeatedCalls.Filed.lines, "A", List(Text), false) to Text).IndexOf("SameCallTwice") >= 0
+CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(ValidationIssue)
+	(CheckFile("A.strict", Assertions.Completing.lines, List(Text), false) to Text).IndexOf(Assertions.Rule) >= 0
+	(CheckFile("A.strict", ResultNames.Hosting.lines, List(Text), false) to Text).IndexOf(ResultNames.Rule) >= 0
+	(CheckFile("A.strict", RepeatedCalls.Filed.lines, List(Text), false) to Text).IndexOf("SameCallTwice") >= 0
 	Found.IndexOf("SubstringLength") >= 0 and Found.IndexOf("OnlyLineCalls") >= 0 and Found.IndexOf("SingleUseLet") >= 0
 	Found.IndexOf("BaseMethodMust") >= 0 and Found.IndexOf("NotFoundMust") >= 0 and Found.IndexOf("WriteMust") >= 0
 	Found.IndexOf("StatusNumberMust") >= 0 and Found.IndexOf("SingleElement") >= 0 and Found.IndexOf("NumberMustBe") >= 0
 	Found.IndexOf("BranchesMust") >= 0 and Found.IndexOf("ErrorMustNotBe") >= 0 and Found.IndexOf("BracketsMust") >= 0
 	Found.IndexOf("WidthAndHeightMustBeSize") >= 0 and Found.IndexOf("ErrorMustIncludeValue") >= 0
 	Found.IndexOf(ParameterLimit.Rule) >= 0 and Found.IndexOf(NameLimit.Rule) >= 0
-	CheckFile("T.strict", List(Text) + "has number", "T", List(Text), false).Last to Text is NameLimit.Rule + ": T"
+	CheckFile("T.strict", List(Text) + "has number", List(Text), false).Last to Text is NameLimit.Rule + ": T"
+	typeName = Path(path).FileName.RemoveExtension.text
 	limits = Limits(lines, isBase, Limits.Scale(path), typeName).Issues + SubstringLengths(lines).Issues
 	rules = TypeValidator(TypeShape(lines), mutations, typeName).Validate + limits
 	named = Names(lines, typeName).Issues + Recursions(lines, typeName).Issues + Assertions(lines, typeName).Issues
