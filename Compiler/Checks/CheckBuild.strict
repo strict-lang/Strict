@@ -2,7 +2,6 @@ constant Tool = Path(Process.Find("strict").executable).PathOnly.text + "/strict
 constant ToolSeconds = 270
 constant ShortSeconds = 60
 constant TraitExit = 49
-constant LinkChainSrc = "Examples/LinkChain/LinkChain.strict"
 constant ProfCode = "has phases Expressions/Phases\nRun Number\n\tphases.Report(\"Fast phase\", Process.Elapsed)\n\tphases.Report(\"Slow phase\", Process.Elapsed - 3.1)\n\t0"
 constant NamedCode = "has logger\nNext(number Number) Number\n\tnumber + 1\nRun\n\tNext(3)\n\tlogger.Log(\"done\")"
 constant MovedA = "has logger\nhas weights Numbers with value.Bits is 32\nLoop(count Number) Numbers\n\tfor count\n\t\tweights(index % 4) * 3\n"
@@ -172,7 +171,7 @@ CheckReadTextAndLinks(folder Text, helper Text) slow
 	mlir = Text.Combine(File(folder + "/obj/ReadTextCheck.test.mlir").ReadLines, "\n")
 	if rt.exitCode is not 0 or "@strict_file_joined(" is not in mlir
 		return Error("ReadTextFusionFailed: " + rt.Output)
-	cmd = "/c set STRICT_THREADS=1&& \"" + strict + "\" test " + LinkChainSrc + " native"
+	cmd = "/c set STRICT_THREADS=1&& \"" + strict + "\" test Examples/LinkChain/LinkChain.strict native"
 	l1 = Process.RunTool("cmd", cmd, ToolSeconds)
 	File(folder + "/NamedCheck.strict").Write(NamedCode.Split("\n"))
 	if l1.exitCode is not 0
