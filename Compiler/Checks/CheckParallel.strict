@@ -3,6 +3,7 @@ constant ShortSeconds = 30
 constant FailAttempts = 12
 constant OutputFolder = "Compiler/output/ParallelCheck"
 constant BatchSlowCount = 4
+constant WakeThreads = 16
 constant PublishLine = "    llvm.store %count, %countSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr"
 constant ExA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage,test_released,test_parallel,"
 constant ExB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
@@ -37,17 +38,17 @@ constant D22 = "if(c>1&&(v[1][0]=='k'||v[1][0]=='j'||v[1][0]=='l')){rec=v[1][0]=
 constant D23 = "for(int i=0;i<16;i++)h[i]=CreateThread(0,0,cr,0,0,0);SetEvent(c_st);if(WaitForMultipleObjects(16,h,1,5000)!=0)return 2;"
 constant D24 = "for(int i=0;i<16;i++){DWORD e;GetExitCodeThread(h[i],&e);if(e)return 3;CloseHandle(h[i]);}CloseHandle(c_st);return atomic_load(&cmp)!=1;}"
 constant D25 = "if(c>1&&v[1][0]=='p'){_putenv_s(\"STRICT_THREADS\",\"1\");return test_published(&c)!=1;}if(c>1&&v[1][0]=='x'){test_scan_invalidation(&c);"
-Run Number
+Run(threads = WakeThreads) Number
 	if Process.OperatingSystem is not "Windows"
 		return Error("CheckParallel uses Windows events to force pool interleaving")
 	if Directory.Create(OutputFolder) is Error
 		return Error("DirectoryNotCreated")
 	File(OutputFolder + "/driver.c").Write(DriverSrc.Split("\n"))
-	BuiltAndCheck(OutputFolder)
+	BuiltAndCheck(OutputFolder, threads to Text)
 	Directory.Delete(OutputFolder)
 	logger.Log("CheckParallel passed")
 	0
-BuiltAndCheck(folder Text) slow
+BuiltAndCheck(folder Text, threads Text) slow
 	if BuiltPoolMlir(folder) is Error
 		return Error("BuiltPoolMlirFailed")
 	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (ExA + ExB + ExC) + " " + OptFlags
@@ -61,14 +62,14 @@ BuiltAndCheck(folder Text) slow
 	cc = Process.RunTool(CheckAudit.Clang, cOut, ToolSeconds)
 	if cc.exitCode is not 0
 		return Error("BuildCheckExeFailed: " + cc.Output)
-	RanModes(folder, folder + "/check.exe")
+	RanModes(folder, folder + "/check.exe", threads)
 BuiltPoolMlir(folder Text) slow
 	rt = PatchedRuntime
 	if rt is Error
 		return rt
 	dec = MlirConst("Compiler/MlirValues/MlirTexts.strict", "Declarations")
-	chk = MlirConst("Compiler/MlirCached.strict", "Checked")
-	sto = MlirConst("Compiler/MlirCached.strict", "Stored")
+	chk = MlirConst("Compiler/MlirBase/MlirCached.strict", "Checked")
+	sto = MlirConst("Compiler/MlirBase/MlirCached.strict", "Stored")
 	c1 = CachedFn("test_cached", "test_compute", chk, sto) + CachedFn("test_first", "test_first_compute", chk, sto)
 	caches = c1 + CachedFn("test_second", "test_second_compute", chk, sto)
 	win = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")
@@ -98,7 +99,7 @@ MlirConst(path Text, name Text) Text slow
 			rhs = value.Substring(prefix.Length, value.Length - prefix.Length)
 			for Regex("\"((?:[^\"\\\\]|\\\\.)*)\"|([A-Za-z_][A-Za-z0-9_]*)").FindAll(rhs)
 				resolved = resolved + (value.StartsWith("\"") then Unescape(value) else MlirConst(path, value)) + "\n"
-	resolved
+	resolved is "" then Error("ConstantNotFound: " + path + " " + name) else resolved
 Unescape(quoted Text) Text
 	quoted.Substring(1, quoted.Length - 2).Replace("\\\"", "\"").Replace("\\n", "\n").Replace("\\\\", "\\")
 CachedFn(name Text, compute Text, chk Text, sto Text) Text
@@ -107,16 +108,16 @@ CachedFn(name Text, compute Text, chk Text, sto Text) Text
 	h3 = "    %cache = llvm.mlir.addressof @" + name + "_cache : !llvm.ptr\n"
 	h4 = "    %set = llvm.mlir.addressof @" + name + "_set : !llvm.ptr\n"
 	h1 + h2 + h3 + h4 + chk + "\n    %computed = llvm.call @" + compute + "() : () -> f64\n" + sto
-RanModes(folder Text, exe Text) slow
+RanModes(folder Text, exe Text, threads Text) slow
 	freed = "/c set STRICT_YOUNG=0&& " + exe.Replace("/", "\\") + " freed"
 	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan".Split(" ")
 		isFreed = value is "freed"
 		res = Process.RunTool(isFreed then "cmd" else exe, isFreed then freed else value, ShortSeconds)
 		if res.exitCode is not 0
 			return Error("ModeFailed " + value + ": " + res.Output + res.error)
-	RanPostModes(folder, exe)
-RanPostModes(folder Text, exe Text) slow
-	for ("", "carried", "wake", "await")
+	RanPostModes(folder, exe, threads)
+RanPostModes(folder Text, exe Text, threads Text) slow
+	for ("", "carried", "wake " + threads, "await")
 		res = Process.RunTool(exe, value, ShortSeconds)
 		if res.exitCode is not 0
 			return Error("PostModeFailed " + value + ": " + res.Output + res.error)
@@ -176,9 +177,9 @@ DriverTail Text
 	Text.Combine(out, "\n")
 DriverMid Text
 	constant reused = "if(c>1&&v[1][0]=='r')return test_reused_counts(&c,v[1][1]=='s')!=11;"
-	constant wide = "if(c>1&&v[1][0]=='w'){_putenv_s(\"STRICT_THREADS\",\"64\");pub_e=CreateEventA(0,1,1,0);int idle=0;"
+	constant wide = "if(c>1&&v[1][0]=='w'){_putenv_s(\"STRICT_THREADS\",v[2]);pub_e=CreateEventA(0,1,1,0);int idle=0;"
 	mutable out = List(Text) + reused + wide
-	out = out + "test_parallel(body,&idle,64);LARGE_INTEGER fq,st,en;QueryPerformanceFrequency(&fq);f64 sp=0;"
+	out = out + "test_parallel(body,&idle,atoi(v[2]));LARGE_INTEGER fq,st,en;QueryPerformanceFrequency(&fq);f64 sp=0;"
 	out = out + "for(int j=0;j<1000;j++){QueryPerformanceCounter(&st);do QueryPerformanceCounter(&en);"
 	out = out + "while((en.QuadPart-st.QuadPart)*10000<3*fq.QuadPart);QueryPerformanceCounter(&st);"
 	out = out + "test_parallel(body,&idle,4);QueryPerformanceCounter(&en);"
