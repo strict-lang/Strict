@@ -12,9 +12,9 @@ constant Adding = (None, None, Scope("+", "Number"), None)
 constant Added = (None, None, Scope("+", "other"), None)
 constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error"), Holding, Adding, Added), List(Scope)))
 constant Lettered = Scope(("letter", "count", "error", "number"), ("Letter", "Count", "Error", "Number"))
-constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "letter + letter")
+constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count")
 constant Advice = ", read one of them or call a method of it like .Result"
-constant Refused = "NumberNeedsOneMember: letter is a Letter of number, name" + Advice
+constant Refused = "OperatorNeedsOneMember: letter is a Letter of number, name" + Advice
 constant Joined = "ListToTextMustBeExplicit: \"a\" + names converts the list names implicitly, write names to Text"
 constant Issues = (Sizing.Issue(Parse(0), Named, Named), Sizing.Issue(Parse(1), Named, Named))
 constant Passes = (Sizing.Issue(Parse(2), Named, Named), Sizing.Issue(Parse(3), Named, Named), Sizing.Issue(Parse(4), Named, Named), Sizing.Issue(Parse(5), Named, Named), Sizing.Issue(Parse(6), Named, Named))
@@ -76,16 +76,20 @@ Several(node SyntaxNode, scope Scope, current Scope) Text
 	Split.Several(Use(1), Lettered, None) is Refused and Split.Several(Use(2), Lettered, None) is Refused
 	Split.Several(Use(3), Lettered, None) is "" and Split.Several(Use(4), Lettered, None) is ""
 	Split.Several(Use(5), Lettered, None) is "" and Split.Several(Use(6), Lettered, None) is ""
+	Split.Several(Use(7), Lettered, None) is Refused and Split.Several(Use(8), Lettered, None) is ""
 	if node.Kind is not "Binary" or node.text is not in Operators + "is" or node.children.Length is not 2
 		return ""
 	for node.children
 		other = inference.TypeOf(node.children(1 - index), scope, current)
 		type = inference.TypeOf(value, scope, current)
 		isTyped = Instantiation(inference.types).IsTypeName(value, scope)
-		if other is "Number" and isTyped is false and IsBorrowed(type, node.text, index)
-			members = Text.Combine(inference.types.MembersOf(type).names, ", ")
-			return "NumberNeedsOneMember: " + value + " is a " + type + " of " + members + Advice
+		isSame = other is type and index is 0 and node.text is not "is"
+		if (other is "Number" or isSame) and isTyped is false and IsBorrowed(type, node.text, index)
+			return "OperatorNeedsOneMember: " + value + " is a " + type + Members(type) + Advice
 	""
+Members(type Text) Text
+	Split.Members("Letter") is " of number, name"
+	" of " + Text.Combine(inference.types.MembersOf(type).names, ", ")
 IsBorrowed(type Text, operator Text, position Number) Boolean
 	Split.IsBorrowed("Letter", "+", 0) and Split.IsBorrowed("Letter", "is", 1)
 	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", "is", 1) is false
