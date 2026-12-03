@@ -76,8 +76,12 @@ Linkable(types Texts, signatures Texts) Texts
 IsLinkable(type Text) Boolean
 	Hello.IsLinkable("Strict/Logger")
 	Hello.IsLinkable("Strict/Missing") is false
+	Hello.IsLinkable("Strict/ErrorWithValue(Number)") and Hello.IsLinkable("Strict/Iterator(Number)") is false
 	source = File(SourcePath(type))
-	source.Exists and (type.IndexOf("(") is -1 or TypeShape(source.ReadLines).IsTrait is false)
+	if type.IndexOf("(") is -1 or source.Exists is false
+		return source.Exists
+	shape = TypeShape(source.ReadLines)
+	shape.IsTrait is false or shape.MethodScope.names.Length is 0
 Signatures(types Texts, targets Texts) Texts
 	Sample.Signatures("Strict/B", "Strict/B.Go") is ("Strict/B:Go")
 	Sample.Signatures("Strict/B", ("Strict/B.Go", "Strict/B.Add")) is ("Strict/B:Add;Go")
