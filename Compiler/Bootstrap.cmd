@@ -6,6 +6,67 @@ cd /d "%~dp0"
 rem an old strict server would answer the new strict.exe
 if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
 set "PATH=%PATH%;C:\msys64\ucrt64\bin;C:\Program Files\LLVM\bin"
+
+rem Check for required tools and install if missing (versions/URLs match WindowsTools.strict)
+set "MSYS_TOOLS_MISSING=0"
+set "CLANG_MISSING=0"
+where /q mlir-opt
+if errorlevel 1 set "MSYS_TOOLS_MISSING=1"
+where /q mlir-translate
+if errorlevel 1 set "MSYS_TOOLS_MISSING=1"
+where /q clang
+if errorlevel 1 set "CLANG_MISSING=1"
+
+if "%MSYS_TOOLS_MISSING%%CLANG_MISSING%"=="00" goto :tools_ready
+echo Installing required build tools...
+
+rem Install MSYS2 and its packages if mlir-opt or mlir-translate are missing
+if "%MSYS_TOOLS_MISSING%"=="1" (
+    if not exist "C:\msys64\usr\bin\pacman.exe" (
+        echo Installing MSYS2...
+        winget install -e --id MSYS2.MSYS2 --accept-package-agreements --accept-source-agreements
+        if errorlevel 1 (
+            echo Failed to install MSYS2
+            exit /b 1
+        )
+    )
+    
+    rem Initialize MSYS2 keyring if needed (fresh install)
+    if not exist "C:\msys64\var\lib\pacman\sync\ucrt64.db" (
+        echo Initializing MSYS2 keyring...
+        C:\msys64\usr\bin\bash.exe -lc "pacman-key --init && pacman-key --populate msys2"
+        if errorlevel 1 (
+            echo Warning: keyring initialization had issues, continuing anyway
+        )
+    )
+    
+    rem Install MLIR and LLVM tools via MSYS2 pacman (versions match WindowsTools.strict)
+    echo Installing MLIR and LLVM tools from MSYS2...
+    setlocal enabledelayedexpansion
+    set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
+    C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed !REPO!cc-libs-16.2.0-6-any.pkg.tar.zst !REPO!gcc-libs-16.2.0-6-any.pkg.tar.zst !REPO!gcc-16.2.0-6-any.pkg.tar.zst !REPO!mlir-23.1.3-1-any.pkg.tar.zst !REPO!llvm-23.1.3-1-any.pkg.tar.zst !REPO!llvm-libs-23.1.3-1-any.pkg.tar.zst !REPO!llvm-tools-23.1.3-1-any.pkg.tar.zst !REPO!lld-23.1.3-1-any.pkg.tar.zst
+    endlocal
+    if errorlevel 1 (
+        echo Failed to install MSYS2 packages
+        exit /b 1
+    )
+    set "PATH=%PATH%;C:\msys64\ucrt64\bin"
+)
+
+rem Install LLVM (for clang) via winget if missing
+if "%CLANG_MISSING%"=="1" (
+    echo Installing LLVM...
+    winget install -e --id LLVM.LLVM --version 23.1.3 --accept-package-agreements --accept-source-agreements
+    if errorlevel 1 (
+        echo Failed to install LLVM
+        exit /b 1
+    )
+    set "PATH=%PATH%;C:\Program Files\LLVM\bin"
+)
+
+echo Tools installed successfully
+
+:tools_ready
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 mlir-opt NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
