@@ -1,0 +1,46 @@
+has known Dictionary(Text, Boolean)
+constant Probing = BinaryFile("./Compiler/output/NamedProbing.strict")
+constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
+constant None = NamedFiles.Of(List(Text))
+constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
+constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
+Of(files Texts) NamedFiles
+	"Choice" is in Clashing.known and Clashing.known.Length is 2
+	mutable marked = Dictionary(Text, Boolean)
+	for files
+		marked(TypeFolders.FileType(value)) = true
+	NamedFiles(marked)
+Project(paths Texts) NamedFiles slow
+	"Size" is in NamedFiles.Project(List(Text)).known
+	"TestBudget" is in NamedFiles.Project(List(Text) + "Runtime/Execute.strict").known
+	mutable folders = ResolveCheck.Tree(".")
+	for paths
+		folder = Path(FileCompiler.Normalize(value)).PathOnly.text
+		folders = folder is in folders then folders else folders + folder
+	mutable files = List(Mutable(Text))
+	for folders
+		files = files + Directory.Files(value, "*.strict")
+	Of(files)
+IsListed(cache BinaryFile, entries List(ZipEntry)) Boolean
+	IsWritten and Clashing.IsListed(Probing, Headed) is false
+	NamedFiles.None.IsListed(BinaryFile.Probe, BinaryFile.Packing)
+	Clashing.IsListed(Probing, List(ZipEntry))
+	if entries.Length is 0 or File(cache.source).Exists is false
+		return true
+	names = Unlist(cache.source, EntryDecoder.Of(entries.First.content).names)
+	files = names.Length is 0 or known.Length > 0 then value else Project(List(Text) + cache.source)
+	for names
+		if value is in files.known
+			return false
+	true
+Unlist(source Text, paths Texts) Texts
+	IsWritten and Clashing.Unlist(Probing.source, List(Text) + "./Number.strict") is ("Choice")
+	listed = Of(paths)
+	for SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
+		if Mentions.IsKnown(value, listed.known) is false
+			value
+IsPassed(path Text) Boolean
+	Clashing.IsPassed("Missing.strict") is false
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	entries = cache.Unpack(File(cache.Path).ReadBytes)
+	cache.IsFresh(entries) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

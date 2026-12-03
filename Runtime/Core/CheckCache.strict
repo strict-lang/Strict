@@ -4,6 +4,7 @@ constant Single = Folder + "/Single.strict"
 constant Kept = Folder + "/kept.txt"
 constant Good = ("has number", "Go Number", "	Single(1).Go is 1", "	number")
 constant Bad = ("has number", "Go Number", "	Single(1).Go is 2", "	number")
+constant Chooser = ("has number", "Choice Number", "	Chooser(1).Choice is 2", "	number + 1", "Pick Number", "	Chooser(1).Pick is 2", "	Choice.Floor")
 constant Member = ("has number", "Any number is wrong")
 constant SlowLines = ("	mutable sum = 0", "	for 150000", "		sum = sum + 1", "	sum > 0 then 1 else 0")
 constant SlowTests = 8
@@ -16,8 +17,9 @@ Run Number
 	CheckSingle
 	CheckAdded
 	CheckDeleted
+	CheckNamed
 	Directory.Delete(Folder)
-	logger.Log("An empty, restored, unlisted, changed or deleted source is no pass from the cache")
+	logger.Log("A changed, restored, unlisted or deleted source or a new type of a used name is no cached pass")
 	0
 CheckSingle slow
 	CheckEmpty
@@ -71,6 +73,11 @@ CheckDeleted slow
 	CheckTests.CheckFail(Test(Folder + "/Deleted/Beta.strict unit"), "tests failed", "DeletedBeta")
 	File(Folder + "/Deleted/Beta.strict").Write(Member)
 	CheckTests.CheckFail(Test(Folder + "/Deleted/Beta.strict unit"), "", "OtherBeta")
+CheckNamed slow
+	File(Folder + "/Chooser.strict").Write(Chooser)
+	CheckTests.CheckPass(Test(Folder + "/Chooser.strict unit"), "All tests passed", "NamedMethod")
+	File(Folder + "/Choice.strict").Write("has number")
+	CheckTests.CheckFail(Test(Folder + "/Chooser.strict unit"), "AmbiguousName", "AddedType")
 Race(name Text, second Texts) slow
 	Directory.Create(Folder + "/" + name)
 	File(Folder + "/" + name + "/Alpha.strict").Write(Slow("Alpha", "1"))

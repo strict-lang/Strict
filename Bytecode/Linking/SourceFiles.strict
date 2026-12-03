@@ -56,12 +56,16 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	for frontier
 		names = names + Mention(value)
 	mentioned = names.Unique
+	heads = Heads(frontier)
 	unmatched = Mentions.Unmatch(mentioned, known) - searched
-	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
+	headed = Mentions.Unmatch(heads, known) - searched
+	local = unmatched.Length + headed.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
 	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
-	grown = unmatched.Length is 0 then known else Add(known, TypeChoice(known).Unique(indexed.Files(unmatched)))
+	wide = headed.Length is 0 then List(Text) else local.Head(headed)
+	more = unmatched.Length is 0 then wide else wide + indexed.Files(unmatched)
+	grown = more.Length is 0 then known else Add(known, TypeChoice(known).Unique(more))
 	visited = Add(reached, frontier)
-	Traverse(grown, Matching(mentioned, grown) - visited, visited, searched + unmatched, indexed)
+	Traverse(grown, Matching(mentioned + heads, grown) - visited, visited, searched + unmatched + headed, indexed)
 Matching(names Texts, files Texts) Texts
 	SourceFiles(".").Traverse(Imaging, List(Text), Imaging) is Imaging
 	SourceFiles(".").Matching(("Vector2s", "Missing"), Imaging + "./Math/Vector2.strict") is ("./Math/Vector2.strict")
@@ -108,6 +112,16 @@ Packages(file Text) Texts
 	found = PackagesIn(File(file).ReadLines)
 	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then List(Text) else stored
+Heads(files Texts) Texts
+	SourceFiles(".").Heads(List(Text) + "./Bytecode/Linking/LinkHomes.strict") is ("Rehome")
+	constant kind = "heads"
+	mutable heads = List(Mutable(Text))
+	for files
+		cached = Memo.Texts(value, kind)
+		found = cached.Length > 0 then cached else List(Text) + Nothing + Mentions(File(value).ReadLines).Heads
+		stored = cached.Length > 0 then cached else Memo.Keep(value, kind, found)
+		heads = heads + stored.Slice(1, stored.Length - 1)
+	heads.Unique
 Mention(file Text) Texts
 	"Number" is in SourceFiles(".").Mention("./Math/Vector2.strict")
 	constant kind = "mentions"

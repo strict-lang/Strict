@@ -1,0 +1,29 @@
+has day Text
+Key Text
+	Payday("d").Key is "pay-d"
+	"pay-" + day
+IsSent(sent Texts) Boolean
+	Payday("d").IsSent(("x", "pay-d|one"))
+	Payday("d").IsSent(List(Text) + "pay-e|one") is false
+	for sent
+		if value.StartsWith(Key + "|")
+			return true
+	false
+Keys(sent Texts) Texts
+	Payday("d").Keys(("a", "b")) is ("pay-d", "pay-d")
+	for sent
+		Key
+Join(sent Texts) Texts
+	Payday("d").Join(("a", "b")) is ("pay-da", "pay-db")
+	for sent
+		Key + value
+Nest(sent Texts) Number
+	Payday("d").Nest(("a", "b")) is 10
+	mutable sum = 0
+	for paid, time in sent, Range(0, 1)
+		sum = sum + Key.Length
+	sum
+First(numbers Numbers) Numbers
+	Payday("d").First((5, 6)) is (5, 6)
+	for numbers
+		value.Floor

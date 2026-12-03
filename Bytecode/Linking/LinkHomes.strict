@@ -6,6 +6,7 @@ Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
 	stamps = round.linker.Sourced.Indexed
+	named = NamedFiles.Of(round.linker.Sourced.sources)
 	mutable homes = round.linker.Homes
 	mutable places = round.linker.Places
 	fresh = LinkFresh(round, LinkFresh.Unplaced)
@@ -13,10 +14,15 @@ Homing(signed Texts) LinkRound
 		type = Signature(value).Type
 		if type is not in homes and type.IndexOf("(") < 0 and fresh.Covering(value) is ""
 			file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
-			homes(type) = BinaryLinks(file).Claim(file.Head(File(file.Path).ReadBytes), stamps)
+			homes(type) = Claim(file, named, stamps)
 			if file.source is in stamps and stamps(file.source) > 0
 				places(type) = file.source
 	LinkRound(round, linker = Linker(round.linker, Homes = homes, Places = places))
+Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
+	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Unknown
+	Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Homed
+	head = file.Head(File(file.Path).ReadBytes)
+	named.IsListed(file, head) then BinaryLinks(file).Claim(head, stamps) else BinaryLinks.Unknown
 Saved LinkRound
 	Single.Saved is LinkRound.Single
 	Single.Homing(List(Text) + "Strict/List(Text):Length").linker.Homes.Length is 0

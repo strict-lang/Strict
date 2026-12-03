@@ -62,10 +62,9 @@ Source(stale Texts, root Text, sources Texts) Texts
 Stale(paths Texts) Texts
 	if selection is not "" and selection is not "*"
 		return paths
+	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths)
 	for paths
-		cache = BinaryFile(FileCompiler.Normalize(value))
-		entries = cache.Unpack(File(cache.Path).ReadBytes)
-		isCurrent = IsEdited(value) is false and cache.IsFresh(entries) and BinaryLinks(cache).IsTested(entries)
+		isCurrent = IsEdited(value) is false and named.IsPassed(value)
 		isPassed = selection is not "*" or SlowTests.IsPassed(value)
 		isReplayed = isMutating is false or MutationCache(value, selection is "*").IsCurrent
 		if isCurrent is false or isPassed is false or isReplayed is false

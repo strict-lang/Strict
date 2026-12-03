@@ -2,6 +2,7 @@ has lines Texts
 constant Typo = Mentions(("constant Limit = 3", "has numbr", "has counts Numbers", "Add(other Number, most = Limit) Other", "	other"))
 constant Hiding = Mentions(("has prefix Text", "Kata(skills Texts) Kata", "	Kata(prefix)"))
 constant HiddenType = "MethodHidesTypeUseDifferentName: "
+constant Headed = Mentions(("has number", "Choice Number", "	1", "Pick Number", "	Choice.Floor + Pick + Other.Floor"))
 constant Units = Mentions(("has units List(Unit)", "has logger", "Scored(model Shape, count = 2) Number", "\tCounted(model).Area"))
 Types Texts
 	Units.Types is ("List", "Unit", "Shape", "Number", "Counted", "Units", "Logger")
@@ -44,6 +45,22 @@ Outer(tokens Texts) Texts
 	for tokens
 		if index > 1 and tokens(index - 1) is "." and tokens(index - 2) is "outer"
 			value
+Heads Texts
+	Headed.Heads is ("Choice")
+	Typo.Heads.Length is 0
+	own = TypeShape(lines).MethodScope.names - Constants
+	mutable heads = List(Text)
+	for lines
+		if value.IndexOf(".") > 0
+			heads = heads + Head(Tokenizer(value.Trim).Tokens, own)
+	heads.Unique
+Head(tokens Texts, own Texts) Texts
+	Mentions.Head(("A", ".", "B", ".", "C"), ("A", "B")) is ("A")
+	Mentions.Head(("outer", ".", "A", ".", "F"), List(Text) + "A").Length is 0
+	for tokens
+		if index + 1 < tokens.Length and value is in own
+			if tokens(index + 1) is "." and (index is 0 or tokens(index - 1) is not ".")
+				value
 Missing(files Texts) Texts slow
 	Typo.Missing(Directory.Files(".", "*.strict")) is ("Numbr")
 	Mentions(("Run", "\tVectr2(1, 2)")).Missing(Directory.Files(".", "*.strict")) is ("Vectr2")
