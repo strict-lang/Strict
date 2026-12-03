@@ -11202,8 +11202,18 @@
     return %closed : f64
   }
   llvm.mlir.global internal constant @strict_trace_list("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00List\00") : !llvm.array<21 x i8>
-  // like TraceEntry.Shown of the Strict VM: a text in quotes cut after 40 characters, a list of up to 4 values
+  llvm.mlir.global internal constant @strict_trace_error("\05\00\00\00\00\00\00\00\05\00\00\00\00\00\00\00Error\00") : !llvm.array<22 x i8>
+  // like TraceEntry.Shown of the Strict VM: a text in quotes cut after 40 characters, a list of up to 4 values, an Error
+  // given for any of them by its type name
   func.func private @strict_trace_value(%kind: i8, %value: f64) -> f64 {
+    %isFailure = func.call @strict_is_failure(%value) : (f64) -> i1
+    cf.cond_br %isFailure, ^failure, ^kinds
+  ^failure:
+    %errorLengths = llvm.mlir.addressof @strict_trace_error : !llvm.ptr
+    %errorName = llvm.getelementptr %errorLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %errorBits = func.call @strict_bits(%errorName) : (!llvm.ptr) -> f64
+    return %errorBits : f64
+  ^kinds:
     %number = arith.constant 78 : i8
     %boolean = arith.constant 66 : i8
     %text = arith.constant 84 : i8

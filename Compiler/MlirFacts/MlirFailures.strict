@@ -1,5 +1,6 @@
 has function MlirFunction
 has position Number
+constant Given = "error "
 constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/Text"), List(Number), 1)
 constant Showing = MlirFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", MlirKinds.LetterText + Shown))
 IsSafeRead Boolean
@@ -58,7 +59,8 @@ IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 	nested =MlirCallees(callee.types).Call(callee, at)
 	if nested.Length is 0
 		return IsNativeFailing(callee, at)
-	depth >= 3 or IsCalleeInfallible(nested.First, depth + 1) is false
+	isGiven = Given + nested.First.Symbol is in function.safeCalls
+	depth >= 3 or isGiven or IsCalleeInfallible(nested.First, depth + 1) is false
 IsNativeText(callee MlirFunction, at Number) Boolean
 	MlirFailures(Showing, 3).IsNativeText(Showing, 2)
 	MlirFailures(Showing, 3).IsNativeText(Showing, 1) is false

@@ -8,3 +8,10 @@ IsLargeRest Boolean
 	ErrorOrder(5).IsLargeRest is false
 	ErrorOrder(0).IsLargeRest is Error
 	7 % number > 2 and Rest is not Error
+CountLines(lines Texts) Number
+	ErrorOrder.CountLines(("a", "b")) is 2
+	ErrorOrder.CountLines(Error("Broken")) is Error("Broken")
+	mutable count = 0
+	for lines
+		count = count + value.Length
+	count

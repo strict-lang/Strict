@@ -1,14 +1,18 @@
 has functions List(MlirFunction)
+constant Passed = Dictionary(("Counter_Run_0", 1), (MlirFailures.Given + "Counter_Run_0", 1))
+constant Given = MlirFunction(EmissionCache.SafeCounter, safeCalls = Passed)
 constant None = SafeMarks(List(MlirFunction))
 Marks Dictionary(Text, Number)
 	SafeMarks(List(MlirFunction) + EmissionCache.SafeCounter).Marks.Length is 1
 	SafeMarks(MlirModule.Counters.Functions).Marks.Length is 0
+	SafeMarks(List(MlirFunction) + Given).Marks is not SafeMarks(List(MlirFunction) + EmissionCache.SafeCounter).Marks
 	safe = functions.Length > 0 then functions.First.safeCalls else Dictionary(Text, Number)
 	mutable marks = Dictionary(Text, Number)
 	for functions
 		if value.Symbol is in safe
 			own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
-			marks = Mark(marks, own, value.Symbol + "=" + safe(value.Symbol))
+			given = MlirFailures.Given + value.Symbol is in safe then MlirFailures.Given else ""
+			marks = Mark(marks, own, given + value.Symbol + "=" + safe(value.Symbol))
 	marks
 Mark(marks Dictionary(Text, Number), key Text, mark Text) Dictionary(Text, Number)
 	None.Mark(Dictionary(Text, Number), "A.Run", "x")("A.Run") is HashCode("x").number % MlirClosures.Limit

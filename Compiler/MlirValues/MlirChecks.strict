@@ -25,6 +25,7 @@ constant CountLoaded = MlirChecks(MlirFunction(List(TypeEntry), MlirFunction.Sha
 constant WidthRange = (WidthLoop(0), InstructionEntry.LoopBegin(0, 7), WidthLoop(2))
 constant StartLoaded = MlirChecks(MlirFunction(List(TypeEntry), MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", WidthRange)), 1)
 constant FirstNumbering = MlirFunction(List(TypeEntry), MlirFunction.Shape, MlirFlats.FirstNumber)
+constant GivenRows = MlirChecks(MlirFunction(MlirSteps.Doubling, safeCalls = Dictionary((MlirFailures.Given + "Rows_Doubled_1", 1))), 2)
 constant DoublingFailures = MlirFailures(Doubling.function, Doubling.position)
 constant KnowingFailures = MlirFailures(Knowing.function, Knowing.position)
 Emitted Texts
@@ -58,13 +59,21 @@ Counted Texts
 	CountLoaded.Counted.Last is "  ^loop1counted:"
 	MlirChecks(MlirSteps.Counting, 0).Counted.Length is 0
 	StartLoaded.Counted.First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
+	GivenRows.Counted.Last is "  ^loop2counted:" and MlirChecks(MlirSteps.Doubling, 2).Counted.Length is 0
 	StartLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
 	entry = function.method.instructions(position)
 	isPlain = function.FastLoop < 0 and function.IsDeferred is false
-	if isPlain is false or MlirInstruction(function, position).Collection is not ""
+	if isPlain is false or MlirInstruction(function, position).Collection is not "" and IsGiven(entry) is false
 		return List(Text)
 	isRange = entry.payload(1) is 1
 	Bound(entry, isRange then entry.payload(0) else -1, isRange then entry.payload(2) else entry.payload(0))
+IsGiven(entry InstructionEntry) Boolean
+	GivenRows.IsGiven(MlirSteps.Doubled.instructions(2))
+	MlirChecks(MlirSteps.Doubling, 2).IsGiven(MlirSteps.Doubled.instructions(2)) is false
+	if MlirFailures.Given + function.Symbol is not in function.safeCalls
+		return false
+	loaded = function.method.instructions(MlirKinds(function).Writer(position, entry.payload(0)).Maximum(0))
+	loaded.kind is InstructionType.LoadVariableToRegister and loaded.texts(0) is in function.method.ParameterNames
 Bound(entry InstructionEntry, starting Number, ending Number) Texts
 	MlirFailures(Doubling.function, Doubling.position).IsNativeFailing(Guarding.function, 1)
 	MlirFailures(Doubling.function, Doubling.position).IsCalleeInfallible(Measuring.function, 0)

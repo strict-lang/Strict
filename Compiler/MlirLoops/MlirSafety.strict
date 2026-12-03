@@ -51,7 +51,7 @@ Calls Dictionary(Text, Number)
 	mutable calls = Dictionary(Text, Number)
 	for functions
 		calls(value.Symbol) = flags(index) is 1 then 0 else (heavy(index) is 1 then 2 else 1)
-	calls
+	MlirErring(functions).Mark(calls)
 Direct Numbers
 	Rowed.Direct is (0, 0, 1)
 	Gated.Direct is (2)

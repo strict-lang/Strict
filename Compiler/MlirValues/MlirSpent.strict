@@ -1,6 +1,7 @@
 has function MlirFunction
 has position Number
 constant Sizing = InstructionEntry.Invoke(3, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 2, -1)
+constant Erring = Dictionary((MlirFailures.Given + "Item_to_0_Text", 1))
 constant Made = MlirOwnership.OuterMade.Slice(0, 3)
 constant Once = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing)
 constant Passing = MlirSpent(MlirFunction(MlirOwnership.RebuiltFunction, method = Once), 3)
@@ -18,11 +19,18 @@ Dead Texts
 	registers = PayloadDecoder(function.method.instructions(position)).Arguments
 	mutable lines = List(Mutable(Text))
 	for registers
-		if registers.Index(value) is index and IsSpent(value)
+		if registers.Index(value) is index and IsSpent(value) and IsGiven is false
 			zero = "%t" + position + "dz" + index
 			dead = "    func.call @strict_rc_dead(%t" + position + "a" + index + ", " + zero + ") : (f64, f64) -> ()"
 			lines = lines + ("    " + zero + " = arith.constant 0.0 : f64") + dead
 	lines
+IsGiven Boolean
+	Passing.IsGiven is false
+	MlirSpent(MlirFunction(MlirCallees.Itemed, safeCalls = Erring), 2).IsGiven
+	for MlirCallees(function.types).Call(function, position)
+		if MlirFailures.Given + value.Symbol is in function.safeCalls
+			return true
+	false
 IsSpent(register Number) Boolean
 	Passing.IsSpent(2)
 	Passing.IsSpent(0) is false
