@@ -1,7 +1,6 @@
 - the reuse decision and the cycle counter change (7ac4955b, cc720910, NativeRuntime.mlir) have no unit test, reuse is off (2026-12-02)
 - a unit test stuck in a call into the operating system on the VM without the server ends the process after 5 s, the files after it are counted but not tested (2026-12-02), with the server the call is waited for
 - the VM asks for the test deadline at every method call since 2026-12-02 (every 64th level before): the cost was within the noise of a loaded PC (Fib(27), 15 alternating runs, fastest 6.38 and 6.98, median 10.0 and 9.1 billion cycles), to repeat on a quiet one
-- two native builds of one unchanged program differ (2026-12-02, reported by Solver, not reproduced here): Hold.exe 2103296 and 2102784 bytes with one strict.exe after clearing caches, which caches and the cause are open
 - not run since the Slow tests were brought inside the VM limit (2026-11-30): the Slow tests of NeuralNetworks and `strict test . nightly` as a whole, both need the GPU
 - a mutant that exceeds the VM's memory limit inside a test counts as killed, the error is a value the test compares (2026-12-02), only a timeout and an error ending the run are told apart
 - the root argument: a working folder through a junction or short path still loses the folders of the project's own types (reading, 2026-12-02), not tested: no junction may be made, and the backslash root from a project outside Strict was only tested by unit tests and from Strict's folder
