@@ -1,0 +1,43 @@
+has text
+constant Sample = ReuseCase("CaseA kept\n-- CaseA.strict\nhas logger\nRun\n-- native/B.c\nint b;\n")
+constant BuildSeconds = 100
+Name Text
+	Sample.Name is "CaseA"
+	text.Lines.First.Split(" ").First
+IsKept Boolean
+	Sample.IsKept and ReuseCase("CaseA refused").IsKept is false
+	text.Lines.First.EndsWith(" kept")
+Files Texts
+	Sample.Files is ("CaseA.strict\nhas logger\nRun\n", "native/B.c\nint b;\n")
+	for text.Split("-- ")
+		if index > 0
+			value
+Issue(root Text, reusing Text) Text slow
+	folder = root + "/" + Name
+	Write(folder)
+	plain = Output(Process.Find("strict").executable, folder)
+	if reusing is ""
+		return plain.StartsWith("Build failed") then Name + ": " + plain else ""
+	kept = Output(reusing, folder)
+	if kept is not plain
+		return Name + " differs, without reuse: " + plain.Trim + ", with it: " + kept.Trim
+	isKept = File(folder + "/obj/" + Name + ".mlir").ReadText.IndexOf("Reuse(%t") >= 0
+	shown = isKept then " keeps results, it has to be refused" else " is refused, it was kept"
+	isKept is IsKept then "" else Name + shown
+Write(folder Text) slow
+	Directory.Create(folder)
+	Directory.Create(folder + "/native")
+	for Files
+		File(folder + "/" + value.Lines.First).Write(value.Substring(value.Lines.First.Length + 1))
+Output(executable Text, folder Text) Text slow
+	built = Process.RunTool(executable, "build " + folder + "/" + Name + ".strict", BuildSeconds)
+	if built.exitCode is not 0
+		return "Build failed: " + built.Output + built.error
+	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+	ran = Process.RunTool(folder + "/" + Name + extension, "", BuildSeconds)
+	ran.Output + (ran.exitCode is 0 then "" else "exit " + ran.exitCode + ran.error)
+Blocks(all Text) Texts
+	ReuseCase.Blocks("== a == b") is ("a ", "b") and ReuseCase.Blocks("").Length is 0
+	for all.Split("== ")
+		if value is not ""
+			value
