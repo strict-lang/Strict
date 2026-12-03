@@ -1,0 +1,51 @@
+has sources Texts
+constant Kind = "folded"
+constant Deeper = "Compiler/output/FoldedDeeper.strict"
+constant Copying = "Compiler/output/FoldedCopying.strict"
+constant IsWritten = File(Copying).Write(("constant Copy = FoldedDeeper.Base", "Run Number", "	Size.One")) is not Error
+constant Pair = FoldedNames((Deeper, Copying))
+Of(names Texts, packed Texts) Texts slow
+	IsWritten and "FoldedDeeper" is in Pair.Of(List(Text) + "FoldedCopying", List(Text))
+	"Size" is not in Pair.Of(List(Text) + "FoldedCopying", List(Text))
+	"Size" is in Pair.Of(List(Text) + "FoldedCopying", List(Text) + "FoldedCopying")
+	files = Files
+	mutable reached = (names + Mention(packed, files)).Unique
+	mutable start = 0
+	for as long as start < reached.Length
+		fresh = reached.Slice(start, reached.Length - start)
+		start = reached.Length
+		reached = (reached + Fold(fresh, files)).Unique
+	reached
+Files Dictionary(Text, Text)
+	Pair.Files("FoldedDeeper") is Deeper
+	mutable files = Dictionary(Text, Text)
+	for sources
+		files(Path(value).FileName.RemoveExtension.text) = value
+	files
+Mention(names Texts, files Dictionary(Text, Text)) Texts
+	Pair.Mention(List(Text) + "Missing", Pair.Files).Length is 0
+	mutable found = List(Text)
+	for names
+		if value is in files
+			found = found + SourceFiles(".").Mention(files(value))
+	found
+Fold(names Texts, files Dictionary(Text, Text)) Texts
+	IsWritten and "FoldedDeeper" is in Pair.Fold(List(Text) + "FoldedCopying", Pair.Files)
+	mutable found = List(Text)
+	for names
+		if value is in files
+			found = found + Head(files(value))
+	found
+Head(file Text) Texts
+	IsWritten and "FoldedDeeper" is in Pair.Head(Copying) and "Size" is not in Pair.Head(Copying)
+	FoldedNames.Head("Compiler/output/Missing/A.strict").Length is 0
+	cached = Memo.Texts(file, Kind)
+	if cached.Length > 0
+		return cached - ""
+	found = Mentions(Unindent(File(file).Exists then File(file).ReadLines else List(Text))).Types
+	Memo.Keep(file, Kind, List(Text) + "" + found) - ""
+Unindent(lines Texts) Texts
+	FoldedNames.Unindent(("has a", "Run", "	1", "constant B = 2")) is ("has a", "Run", "constant B = 2")
+	for lines
+		if value.StartsWith("	") is false
+			value

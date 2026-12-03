@@ -9,6 +9,7 @@ has constants Dictionary(Text, VmValue) = Dictionary(Text, VmValue)
 has inferred InferenceCache = InferenceCache.None
 has emission EmissionMemory = EmissionMemory.Empty
 has signatures Texts = List(Text)
+has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
@@ -18,17 +19,20 @@ constant Warm = Answer(0, Known, emission = Kept)
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
-	mutable stamped = Dictionary(Text, Number)
+	mutable stamped = stamps
+	mutable noted = mentions
 	for files
-		modified = File(value).Modified
-		stamped(value) = modified < started then BinarySources.Stamp(value) else -1
-	Answer(value, stamps = stamped)
+		stamp = File(value).Modified < started then BinarySources.Stamp(value) else -1
+		if value is in stamps then stamps(value) is not stamp or stamp < 0 else true
+			stamped(value) = stamp
+			noted(value) = SourceFiles(".").Mention(value)
+	Answer(value, stamps = stamped, mentions = noted)
 Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh("elsewhere").Length is 0
 	Character.Fresh(".").Length is 1
 	if current is not folder
 		return Dictionary(Text, TypeEntry)
-	changed = Changed
+	changed = Spread(Changed)
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
 		if IsUsing(value.Value, changed) is false
@@ -39,6 +43,27 @@ Changed Texts
 	for stamps
 		if BinarySources.Stamp(value.Key) is not value.Value
 			Path(value.Key).FileName.text.Replace(".strict", "")
+Spread(changed Texts) Texts slow
+	Character.Stamped(Time.Now).Spread(List(Text)).Length is 0
+	"Character" is in Character.Stamped(Time.Now).Spread(List(Text) + "Number")
+	mutable spread = changed
+	mutable count = 0
+	for as long as count < spread.Length
+		count = spread.Length
+		spread = (spread + Mentioning(spread)).Unique
+	spread
+Mentioning(names Texts) Texts slow
+	Character.Stamped(Time.Now).Mentioning(List(Text) + "Number") is ("Character")
+	for stamps
+		name = Path(value.Key).FileName.text.Replace(".strict", "")
+		if name is not in names and IsAny(mentions(value.Key), names)
+			name
+IsAny(mentioned Texts, names Texts) Boolean
+	Answer.IsAny(("a", "b"), ("c", "b")) and Answer.IsAny(List(Text), ("c", "b")) is false
+	for mentioned
+		if value is in names
+			return true
+	false
 IsUsing(entry TypeEntry, names Texts) Boolean
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Character")
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Missing") is false
@@ -50,7 +75,8 @@ IsUsing(entry TypeEntry, names Texts) Boolean
 			return true
 	false
 Carried(last Answer) Answer
-	Answer(0, Known).Carried(Character).files is Sources
+	Answer(0, Known, ".").Carried(Character.Stamped(0)).stamps.Length is 2
+	Answer(0, Known, "other").Carried(Character.Stamped(0)).stamps.Length is 0
 	Character.Carried(Answer(0, Known)).files is Sources
 	Answer(0, Known, script = ScriptCache.Sample).Carried(Character).script.IsFresh(".", ".")
 	Warm.Carried(Character).emission.files.Table("k") is "v"
@@ -58,7 +84,7 @@ Carried(last Answer) Answer
 	kept = script.files.Length > 0 then script else last.script
 	inference = inferred.entries.Length is 0 then last.inferred else inferred
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
-	if files.Length > 0
-		return Answer(value, script = kept, inferred = inference, emission = keptEmission)
-	copied = Answer(value, folder = last.folder, stamps = last.stamps, files = last.files, script = kept)
-	Answer(copied, inferred = inference, emission = keptEmission)
+	earlier = folder is last.folder then last.stamps else Dictionary(Text, Number)
+	noted = folder is last.folder then last.mentions else Dictionary(Text, Texts)
+	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
+	Answer(carried, mentions = noted)

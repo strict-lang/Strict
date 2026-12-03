@@ -158,4 +158,4 @@ RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
 		texts.Add(VmValue.OfText(arguments(value)))
 	next = cache.script.RanLines(lines, texts, root, logger, path)
 	clean = next.code is 0 then next else ScriptCache(next, code = 0)
-	Answer(next.code, next.known, cache.folder, cache.stamps, next.files, next.resolvedTypes, clean)
+	Answer(next.code, cache.known, cache.folder, cache.stamps, cache.files, next.resolvedTypes, clean)

@@ -38,14 +38,13 @@ Reply(resident Resident, request Text, socket Number, arguments Texts, variables
 	isStopping = arguments is (Resident.Stopping)
 	isAnswered = isStopping is false and resident.IsCurrent(request, variables)
 	started = isAnswered and Scripted.IsRun(arguments) is false then Time.Now else 0
-	answer = isAnswered then GenerateAnswer(resident, request, socket, arguments, last) else last
-	stamped = isAnswered and started > 0 then answer.Stamped(started) else answer
+	stamped = isAnswered then GenerateAnswer(resident, request, socket, arguments, last, started) else last
 	resident.FreePort(request)
 	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
 	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
 	resident.End(socket, code)
 	stamped
-GenerateAnswer(resident Resident, request Text, socket Number, arguments Texts, last Answer) Answer slow
+GenerateAnswer(resident Resident, request Text, socket Number, arguments Texts, last Answer, started = 0) Answer slow
 	home = Directory.Current
 	folder = resident.Folder(request)
 	isMoved = folder is not home
@@ -57,9 +56,11 @@ GenerateAnswer(resident Resident, request Text, socket Number, arguments Texts, 
 	TestBudget.Limit(0, "")
 	File(Scripted.Path).InMemory("")
 	Socket.Output(0)
+	carried = isCode then answer else Answer(answer, folder = folder).Carried(last)
+	stamped = started > 0 then carried.Stamped(started) else carried
 	if isMoved
 		Directory.Change(home)
-	isCode then answer else Answer(answer, folder = folder).Carried(last)
+	stamped
 Log(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	answer = Scripted.IsRun(arguments) then GenerateCodeAnswer(arguments, last) else RunForAnswer(arguments, last)
 	if answer is Error
