@@ -13,13 +13,11 @@ constant LinuxDownload = "https://github.com/llvm/llvm-project/releases/download
 constant Optimized = " -march=native -Wno-override-module -O3"
 constant Optimization = " -O3"
 constant Parts = 64
-constant Direct = " -fuse-ld=lld"
+constant Direct = " -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib"
 constant LtoCachePolicy = "prune_interval=0s:cache_size_bytes=64m"
-constant Thin = " -x none -flto=thin -Wl,--thinlto-jobs=all -Wl,-mllvm=-mcpu=native" + Direct
-constant NoImports = " -Wl,-mllvm=-import-instr-limit=0"
-constant Edited = " -Wl,-mllvm=-import-instr-limit=25"
-constant Gnu = " --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 --gcc-toolchain=C:/msys64/ucrt64"
-constant Stack = " -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc -Wl,-Bstatic -lpthread -Wl,-Bdynamic"
+constant Thin = " -x none -flto=thin -Wl,/opt:lldltojobs=all -Wl,/mllvm:-mcpu=native" + Direct
+constant NoImports = " -Wl,/mllvm:-import-instr-limit=0"
+constant Edited = " -Wl,/mllvm:-import-instr-limit=25"
 constant OnWindows = Toolchain(Platform.Windows, "C:/s")
 constant OnLinux = Toolchain(Platform.Linux, "/s")
 Locate(name Text, isCached = true) Text
@@ -71,7 +69,9 @@ InstallLines(missing Texts) Texts
 	others = missing - "emcc"
 	unixLines = platform is Platform.MacOS then MacOSTools(root).Lines else LinuxLines
 	hostLines = platform is Platform.Windows then WindowsTools.Lines(others) else unixLines
-	host = others.Length is 0 then List(Text) else hostLines
+	gnu = platform is Platform.Windows and isWeb is false and WindowsLink.IsGnu
+	extra = gnu then List(Text) + WindowsTools.GnuLine else List(Text)
+	host = others.Length is 0 then extra else hostLines + extra
 	host + ("emcc" is in missing then WebBuild(value).InstallLines else List(Text))
 LinuxLines Texts
 	OnLinux.LinuxLines.First is "mkdir -p /s/Tools"
@@ -108,7 +108,10 @@ Build(base Text, executable Text) Text
 	lowered = BuildProfile.Lower(value, base)
 	if lowered is not ""
 		return lowered
-	system = platform is Platform.Windows then HostTarget + Stack else MacOSTools.Link(platform)
+	ready = WindowsLink.Ensure
+	if ready is not ""
+		return ready
+	system = platform is Platform.Windows then WindowsLink.System(isWeb) else MacOSTools.Link(platform)
 	files = NativeSources(natives).Objects(platform, root, cpu)
 	resource = files.StartsWith("clang") then files else NativeSources(natives).Resource(base, platform, root)
 	if resource.StartsWith("llvm-rc failed") or resource.StartsWith("clang failed")
@@ -119,34 +122,34 @@ Build(base Text, executable Text) Text
 Inputs(base Text) Text
 	OnLinux.Inputs("Compiler/output/missing") is "\"Compiler/output/missing.ll\""
 	if (platform is Platform.Windows and File(base + ".ll").Exists is false) is false
-		return Quote(base + ".ll") + (platform is Platform.Windows then Direct else "")
+		return Quote(base + ".ll") + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
 		return Quote(base + ".ll")
 	parts = PartObjects(base)
-	cache = " -Xlinker " + Quote("--thinlto-cache-dir=" + base + ".lto") + " -Wl,--thinlto-cache-policy=" + LtoCachePolicy
-	linked = IsThin then Thin.Replace("native", cpu) + Importing(base) + cache else Direct
+	prefix = WindowsLink.CachePrefix(isWeb) + base + ".lto"
+	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy
+	cache = " -Xlinker " + Quote(prefix) + policy
+	thin = WindowsLink.Thin(isWeb).Replace("native", cpu) + Importing(base) + cache
+	linked = IsThin then thin else WindowsLink.Direct(isWeb)
 	parts + linked + " -Wno-unused-command-line-argument"
 Importing(base Text) Text
-	OnWindows.Importing("a/obj/Tests.test") is NoImports
-	OnWindows.Importing("a/obj/Sum") is Edited
+	OnWindows.Importing("a/obj/Tests.test") is (WindowsLink.IsGnu then WindowsLink.GnuNoImports else NoImports)
+	OnWindows.Importing("a/obj/Sum") is (WindowsLink.IsGnu then WindowsLink.GnuEdited else Edited)
 	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Sum") is ""
-	base.EndsWith(".test") then NoImports else isReleased then "" else Edited
-HostTarget Text
-	OnWindows.HostTarget is Gnu
-	Toolchain(OnWindows, isWeb = true).HostTarget is ""
-	Toolchain(OnWindows, target = " --target=x").HostTarget is " --target=x"
-	OnLinux.HostTarget is ""
-	isWeb or platform is not Platform.Windows then "" else target is "" then Gnu else target
+	none = isWeb or WindowsLink.IsGnu is false then NoImports else WindowsLink.GnuNoImports
+	edited = isWeb or WindowsLink.IsGnu is false then Edited else WindowsLink.GnuEdited
+	base.EndsWith(".test") then none else isReleased then "" else edited
 Bitcode(part Text) Text
-	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" --target=x86_64-w64-windows-gnu")
-	OnWindows.Bitcode("p").IndexOf("--sysroot=C:/msys64/ucrt64") > 0
-	Toolchain(OnWindows, isReleased = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\" --target=")
+	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" -march=") or WindowsLink.IsGnu
+	WindowsLink.IsGnu is false or OnWindows.Bitcode("p").IndexOf("--sysroot=C:/msys64/ucrt64") > 0
+	WindowsLink.IsGnu or Toolchain(OnWindows, isReleased = true).Bitcode("p").IndexOf(" -o \"p.o\" -march=") > 0
 	Toolchain(OnLinux, isEdited = true).Bitcode("p").StartsWith("-c -flto=thin -x ir")
 	Toolchain(Platform.Windows, ".", cpu = "skylake").Bitcode("p").IndexOf("-march=skylake") > 0
 	Toolchain(Platform.Windows, ".", target = " --target=x").Bitcode("p").IndexOf(" --target=x -march=") > 0
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\"" + WebBuild.Target)
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
-	native = HostTarget + Optimized.Replace("native", cpu)
+	chosen = isWeb or platform is not Platform.Windows or target is not "" then target else WindowsLink.Target
+	native = chosen + Optimized.Replace("native", cpu)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
 	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + " -o " + Quote(part + ".o") + flags
 IsThin Boolean

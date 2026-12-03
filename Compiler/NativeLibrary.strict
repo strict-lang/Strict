@@ -42,7 +42,8 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 		return List(Text)
 	suffix = "." + RandomSuffixRange.Random.Floor + ".o"
 	isWeb = platform is Platform.Web
-	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Toolchain.Optimized) + options
+	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
+	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Toolchain.Optimized + host) + options
 	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
 	for ToolRunner(tools.Locate(isWeb then "emcc" else "clang")).ExecuteAll(Commands(files, suffix, flags))
 		Finish(value, Path(files(index)).RemoveExtension.text + suffix, Object(files(index), platform), options)
