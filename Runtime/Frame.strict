@@ -55,7 +55,7 @@ Value(entry InstructionEntry, position Number, slots List(VmValue)) VmValue
 		return Store(entry, slots, position)
 	if entry.kind < InstructionType.BinaryOperatorsSeparator
 		result = Operations.Result(entry.kind, slots(entry.payload(1)), slots(entry.payload(2)))
-		return machine.deadline > 0 then MutationCache.Budget(result) else result
+		return machine.deadline > 0 then MutationCache.Budget(result, machine) else result
 	Other(entry, slots, position)
 Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 	Twice.Next(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7)), 1, Listed) is 7

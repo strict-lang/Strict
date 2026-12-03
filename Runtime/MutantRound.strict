@@ -3,6 +3,12 @@ constant Sample = MutantRound(Mutants.Sample)
 constant Placed = Resolver(Mutants.Doubled).Resolved
 constant Broken = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = Invocation.Failing.methods.First.instructions)
 constant Breaking = List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Broken)
+constant Twofold = InstructionEntry.Binary(InstructionType.Add, (0, 0, 0))
+constant Sixteenfold = (Twofold, Twofold, Twofold, Twofold)
+constant Huge = Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold
+constant Failed = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0))
+constant Growing = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = (List(InstructionEntry) + InstructionEntry.LoadText(0, "a")) + Huge + Failed)
+constant Grown = Machine(Resolver(List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Growing)).Resolved)
 Of(types List(TypeEntry), ready List(TypeEntry), methods List(MethodEntry), budgets Numbers, round Number) Texts
 	Sample.Of(Mutants.Doubled, Mutants.Doubled, List(MethodEntry), List(Number), 0).Length is 0
 	mutable results = List(Mutable(Text))
@@ -21,12 +27,13 @@ Alone(ready List(TypeEntry), position Number, mutant MethodEntry) Machine
 	looped = TailCalls(ready).Loop(first, mutant)
 	placed = Resolver(ready).Methods(TypeEntry(first, methods = List(MethodEntry) + looped)).First
 	changed = mutants.Replace(ready, List(MethodEntry) + first.methods(position), List(MethodEntry) + placed)
-	Machine(changed, ConstantCache(List(VmValue)), Path(mutants.path).PathOnly.text).Prepared
+	MutationCache.Mark(Machine(changed, ConstantCache(List(VmValue)), Path(mutants.path).PathOnly.text).Prepared)
 Judge(started Machine, runner Text, budget Number, isRetried = false) Text
 	Sample.Judge(Machine.Hello, TestCodegen.Runner, 1) is ""
 	Sample.Judge(Machine.Defaulting, TestCodegen.Runner, 10) is MutationReport.Killed
 	Sample.Judge(Frame.Doubling, "Missing", 0) is MutationReport.TimedOut
 	Sample.Judge(Machine(Breaking), TestCodegen.Runner, 10) is MutationReport.Stopped
+	Sample.Judge(MutationCache.Mark(Grown), TestCodegen.Runner, 10) is MutationReport.Stopped
 	begun = Process.Elapsed
 	result = ProgramRun(Machine(started, deadline = begun + budget)).Test(started.types.First.Name, runner)
 	isStopped = result is Error or result.kind is "Strict/Error"
@@ -35,7 +42,7 @@ Judge(started Machine, runner Text, budget Number, isRetried = false) Text
 	isLate = Baseline.IsExpired(begun, budget)
 	if isLate and isRetried is false
 		return Judge(started, runner, budget, true)
-	ended = isStopped then MutationReport.Stopped else MutationReport.Killed
+	ended = isStopped or MutationCache.IsSpent(started) then MutationReport.Stopped else MutationReport.Killed
 	isLate then MutationReport.TimedOut else ended
 Survivor(method MethodEntry, code Number) Text
 	Sample.Survivor(Mutants.Twice, 13) is MutationReport.Unwritten
