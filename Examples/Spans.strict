@@ -1,4 +1,5 @@
 constant Many = 300
+constant Never = "Compiler/output/Never.strict"
 constant Start = 400
 constant Size = 40
 constant Big = 2100
@@ -48,3 +49,11 @@ CountSpans(count Number) Number
 	for Words(count)
 		counts(value) = index
 	counts("w3")
+Overridden(first Text) Text slow
+	Overridden("alpha") is "alpha"
+	File(Never).InMemory(first + " and the rest of it")
+	lines = File(Never).ReadLines
+	for Many
+		File(Never).InMemory("bravo and the rest of it")
+	File(Never).InMemory("")
+	lines.First.Substring(0, 5)

@@ -19179,7 +19179,12 @@
     %isOverridden = arith.cmpf one, %overriddenText, %unsetText : f64
     cf.cond_br %isOverridden, ^overridden, ^disk
   ^overridden:
-    return %overriddenText : f64
+    %keptText = func.call @strict_text_ptr(%overriddenText) : (f64) -> !llvm.ptr
+    %keptBytes = func.call @strict_text_size(%overriddenText) : (f64) -> i64
+    %room = func.call @strict_text_room(%keptBytes) : (i64) -> !llvm.ptr
+    %copied = llvm.call @memcpy(%room, %keptText, %keptBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %copy = func.call @strict_text_made(%room, %keptBytes) : (!llvm.ptr, i64) -> f64
+    return %copy : f64
   ^disk:
     %start = arith.constant 0 : i64
     %ending = arith.constant 2 : i32
