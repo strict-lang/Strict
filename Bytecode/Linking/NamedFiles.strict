@@ -1,4 +1,5 @@
 has known Dictionary(Text, Boolean)
+has stamps Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Probing = BinaryFile("./Compiler/output/NamedProbing.strict")
 constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
 constant None = NamedFiles.Of(List(Text))
@@ -39,8 +40,23 @@ Unlist(source Text, paths Texts) Texts
 	for SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
 		if Mentions.IsKnown(value, listed.known) is false
 			value
+Stamped(paths Texts) NamedFiles slow
+	NamedFiles.None.Stamped(List(Text) + "Any.strict").stamps("./Any.strict") is BinarySources.Stamp("./Any.strict")
+	mutable listed = Dictionary(Text, Boolean)
+	for lists, name in Lists(paths), lists
+		listed(name) = true
+	NamedFiles(value, stamps = BinarySources(Keys(listed)).Stamped.Indexed)
+Keys(listed Dictionary(Text, Boolean)) Texts
+	NamedFiles.Keys(Clashing.known) is ("Choice", "Size")
+	for listed
+		value.Key
+Lists(paths Texts) List(Texts) slow
+	NamedFiles.None.Lists(List(Text) + "Any.strict").First.First is "./Any.strict"
+	for paths
+		cache = BinaryFile(FileCompiler.Normalize(value))
+		LinkedHomes(cache).Sources(cache.Head(File(cache.Path).ReadBytes)) + cache.source
 IsPassed(path Text) Boolean
 	Clashing.IsPassed("Missing.strict") is false
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	entries = cache.Unpack(File(cache.Path).ReadBytes)
-	cache.IsFresh(entries) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)
+	cache.IsFresh(entries, stamps) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

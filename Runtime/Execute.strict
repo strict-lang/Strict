@@ -62,7 +62,7 @@ Source(stale Texts, root Text, sources Texts) Texts
 Stale(paths Texts) Texts
 	if selection is not "" and selection is not "*"
 		return paths
-	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths)
+	named = (paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths)).Stamped(paths)
 	for paths
 		isCurrent = IsEdited(value) is false and named.IsPassed(value)
 		isPassed = selection is not "*" or SlowTests.IsPassed(value)
@@ -85,7 +85,8 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	Execute.Serve("Missing.strict", ".", true).Types.Length is 0
 	isFile = File(path).Exists and Directory.Exists(path) is false and selection is in ("", "*")
 	if isFile then Stale(path).Length is 0 else true
-		return Answer(Test(path, root, isQuiet, sources), known)
+		kept = List(Text)
+		return Answer(isFile then Failures(path, kept, root, isQuiet) else Test(path, root, isQuiet, sources), known)
 	files = Source(path, root, sources)
 	joined = inferred.Of(files, FileCompiler.Normalize(path))
 	answer = Verify(path, root, isQuiet, files, joined.Result.joined, true)
@@ -165,15 +166,17 @@ HasRun(type TypeEntry) Boolean
 		if value.Name is "Run"
 			return true
 	false
-Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound) Text slow
+Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
+	Execute.Summary(0, "Examples/Sum.strict").EndsWith(" stored") is SlowTests.CountStored("Examples/Sum.strict") >= 0
 	Execute.Summary(0, "A.strict", true, 0, 0, 5) is "All tests passed in A.strict, 5 tests"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
 	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"
 	Execute.Summary(0, "Validators/ProjectRules.strict").EndsWith("ProjectRules.strict native")
 	Execute.Summary(0, "Validators/ProjectRules.strict", true).EndsWith("ProjectRules.strict")
-	counted = SlowTests.Label(path, tests < 0 then SlowTests.CountStored(path) else tests)
-	note = counted + (isNative then "" else SlowTests.NativeNote(path))
+	kept = tests < 0 and failed is 0 then SlowTests.CountStored(path) else Number.NotFound
+	counted = SlowTests.Label(path, kept.Maximum(tests)) + (isNative then "" else SlowTests.NativeNote(path))
+	note = counted + (kept >= 0 or isStored and tests >= 0 then ", stored" else "")
 	late = slow > 0 then ", " + slow + " too slow, " + unjudged + " not judged" else ""
 	failed is 0 then "All tests passed in " + path + note else failed - slow + " tests failed" + late + " in " + path
 Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, isSampling = false) Machine

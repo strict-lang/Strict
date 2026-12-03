@@ -43,13 +43,19 @@ Label(path Text, tests Number) Text
 CountFirst(types List(TypeEntry)) Number
 	SlowTests.CountFirst(List(TypeEntry)) is -1 and SlowTests.CountFirst(List(TypeEntry) + TypeEntry.HelloLogger) is 0
 	types.Length is 0 then Number.NotFound else Count(types.First)
+CountAll(paths Texts) Numbers slow
+	SlowTests.CountAll(List(Text) + "Missing.strict") is (-1)
+	for paths
+		CountStored(value)
 CountStored(path Text) Number slow
 	SlowTests.CountStored("Missing.strict") is -1
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	if path.EndsWith(".strict") is false or File(cache.Path).Exists is false
 		return Number.NotFound
 	entries = cache.Head(File(cache.Path).ReadBytes)
-	BinaryLinks(cache).IsTested(entries) then Count(BinaryLinks(cache).Own(entries)) else Number.NotFound
+	if BinaryLinks(cache).IsTested(entries) is false
+		return Number.NotFound
+	Count(EntryDecoder.Of(entries(1).content).Select("", List(Text) + TestCodegen.Runner))
 Natives(path Text) Texts slow
 	SlowTests.Natives("Missing.strict").Length is 0
 	for File(path).Exists then File(path).ReadLines else List(Text)

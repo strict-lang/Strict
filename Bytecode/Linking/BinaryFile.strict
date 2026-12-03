@@ -65,12 +65,13 @@ Header(bytes Bytes, position Number) ZipReader
 	start = position + ZipReader.LocalHeaderSize
 	named = (header.Read(ZipReader.NameLengthOffset, 2), bytes.Length - start).Minimum
 	ZipReader(header.bytes + ZipReader.Copy(bytes, start, named))
-IsFresh(entries List(ZipEntry)) Boolean
+IsFresh(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 	Probe.IsFresh(Packing)
 	Probe.IsFresh(Packing + ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))) is false
-	if IsCurrent(entries) is false or entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+	if IsCurrent(entries, known) is false or entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
 		return false
-	entries.Last.Name is not "links" or LinkedHomes(value).AreLinked(entries.Last, EntryDecoder.Of(entries(1).content))
+	own = EntryDecoder.Of(entries(1).content)
+	entries.Last.Name is not "links" or LinkedHomes(value).AreLinked(entries.Last, own, known)
 Uncheck(paths Texts) Texts
 	Probe.Uncheck(List(Text) + "./Missing.strict") is ("./Missing.strict")
 	for paths

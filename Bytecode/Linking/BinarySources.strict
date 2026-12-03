@@ -12,10 +12,11 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
-	mutable found = List(Number)
+	BinarySources(sources, Read(known))
+Read(known Dictionary(Text, Number)) Numbers
+	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
 	for sources
-		found = found + (value is in known then known(value) else Stamp(value))
-	BinarySources(sources, found)
+		value is in known then known(value) else Stamp(value)
 Mark(milliseconds Number, length Number) Number
 	BinarySources.Mark(5, 1) is 5242881 and BinarySources.Mark(5, 2) is 5242882
 	BinarySources.Mark(6, 0) is 6291456 and BinarySources.Mark(TimeWrap + 6, LengthWrap + 1) is 6291457
@@ -23,8 +24,10 @@ Mark(milliseconds Number, length Number) Number
 	milliseconds % TimeWrap * LengthWrap + length % LengthWrap
 Stamp(path Text) Number
 	BinarySources.Stamp("./Missing.strict") is 0
+	BinarySources.Stamp("Compiler/Stamped.txt") is 0
 	BinarySources.Stamp("./Any.strict") % LengthWrap is File("./Any.strict").Length
-	Mark((File(path).Modified * 1000).Floor, File(path).Length)
+	content = path.EndsWith(".strict") then Hash(path).Absolute else 0
+	Mark((File(path).Modified * 1000).Floor + content, File(path).Length)
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
 	mutable indexed = Dictionary(Text, Number)
