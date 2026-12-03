@@ -15,3 +15,23 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Named iterators over counts (`for row, column in rows, width`) as one flat loop of rows * width with the names from the index (parallel, GPU kernel), then the `(index / n).Floor` and `index % n` loops of NeuralNetworks, Math/Matrix and the image decoders can name their iterators without losing their kernels.
 - Equivalent mutants kept on purpose as shortcuts that skip real work (2026-11-30, all others were looked at): LoadReuse.Remapped/Source, MlirPacking.Kind/Repacked, MlirGrouped.Kept, MlirBiased.Biases, MlirGuards.IsSingle, Inliner.Inlinable, Mentions.Typed, ChangedArguments.Positions, ConstantMethods.Methods, the Floor special cases of MlirWholeFunction and MlirWholeCall, and SpectralFit.Linear `coords.Length < 2` (guards a list of one coordinate).
 - Later: Qwen3-Coder-Next 80B-A3B and Qwen3-Coder-30B with all experts, image blur on the GPU, Apple Silicon, AMD GPUs, batched training ideas.
+
+## Speed, waiting (from performance.md 2026-12-03, old texts: `git show 52f45183:performance.md`)
+- Result reuse on again (off since e0e98c0f): Ben's practice 408 to 374 s, Examples/Evaluation 2 to 3 times; measure Ben and Solver first, owner decides; `CheckReuseCases`, `obj/pending/reuse-plan.md`.
+- Text.Repeat and byte helpers (hex, little endian, `\HH`) for agents' scripts instead of Python: new methods of root types, owner decides; small.
+- 32 bit members of number-only types as 4 byte words: not measured; weeks; every reader of member slots changes.
+- Incremental marking for framed programs: the one full collection of ParticleStress 1M is 38 to 58 ms, slices of 1 ms at frame ends; weeks.
+- In-process lowering of more than 40 KB changed MLIR: library from the LLVM release, a thread per part; gain not measured; large; `Compiler/Lowering`, [BuildSpeedAnalysis.md](BuildSpeedAnalysis.md).
+- Dictionaries on the VM are searched pair by pair: 16000 keys 1.8 s, 0.1 s with an index on the native side table; medium; no workload above 64 pairs known.
+
+## Waiting for the GPU
+- Qwen3.5-9B decoding, about 760 small kernels a token (about 1 of 6.9 ms): a fusing emitter; large. `HeadScales` in `Rotate` and `Normalize` with quantize were tried, under 3 %.
+- Qwen3.5-9B MTP (5.5 ms a token): tree drafts, not measured; DeltaNet replay with one thread a state column saves up to 0.5 ms a step, needs a loop Strict can not express; large.
+- f32 kernels (loops reading `value.Bits is 32` members) for rows on WebGPU, CUDA has them; gain not measured; medium.
+- Ternary Bonsai 27B (12.7 to 18 ms a token, llama.cpp about 11): 5 to 8 tokens in one kernel for `LookupDecoding`: 8 tokens take 32.4 ms, 4 take 18.1; two 4 token chunks (37.8) and a whole block a lane were slower; medium.
+- Ternary Bonsai 27B: Small kernels are 3.2 of 11 ms a token: `Sylvester` 0.63, `DeltaBlock.Read` 0.46, `Normalize` 0.46, quantize 0.33, `Update` 0.26; one pass for both reads gave nothing on 9B; large.
+- Ternary Bonsai 27B: 10 GB budget: 22 to 24 instead of 12 to 14 ms a token: 3 to 4 of 12 CUDA graphs made anew, 3 to 4 allocations and frees a token; medium.
+- Ternary Bonsai 27B: CPU loops unpack 3 bit rows to doubles (`MlirWidths` decodes 4 and 6 bit blocks per use); gain not measured; medium; no GPU.
+- Qwen3.8-Flash-Next (about 280 ms a token, 325 with MTP drafts): Draft acceptance on a longer chat answer and with 3 drafts: 7 and 12 of 24, llama.cpp reports 89 %; medium.
+- Qwen3.8-Flash-Next: The 3 token `Steps` costs about 1.5 plain steps; medium.
+- Qwen3.8-Flash-Next: The QSA indexer past 2051 tokens; medium.
