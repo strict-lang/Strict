@@ -1,5 +1,7 @@
 constant Logged = (Linker.Counted, TypeEntry.HelloLogger)
 constant Running = TypeCodegen("Strict/A", ("Run Number", "\t1"), ValueCodegen.NoTypes, List(Text))
+constant Emptied = MethodEntry(MethodEntry.GoRun, instructions = List(InstructionEntry))
+constant Tested = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry))
 Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry)) TypeEntry
 	FrontProfile.Entry(Running, false, true).Name is "A"
 	FrontProfile.Entry(Running, true, true).methods.Length is 2
@@ -7,10 +9,12 @@ Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept
 	entry = withTests then TestCodegen(main, isQuiet, selection, kept).Entry else main.Entry
 	Phases.Report("Frontend / main codegen (" + entry.methods.Length + " methods)", started)
 	entry
-Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text)) LinkRound
+Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false) LinkRound
 	started = Process.Elapsed
 	seeded = Seed(entry, types, signatures)
-	linked = linker.Link(seeded, seeded.Length > 1 then signatures else List(Text))
+	isSame = isRepeated and seeded.Length > 1 and IsRepeated(entry, types.First)
+	signed = seeded.Length > 1 then signatures else List(Text)
+	linked = isSame then LinkRound(linker, seeded, signatures) else linker.Link(seeded, signed)
 	Phases.Report("Linking " + linked.entries.Length + " dependency types", started)
 	linked
 IsParsed(compiler FileCompiler, sources Texts) Boolean
@@ -31,3 +35,23 @@ Seed(entry TypeEntry, types List(TypeEntry), signatures Texts) List(TypeEntry)
 	FrontProfile.Seed(Linker.Go, Logged, List(Text)) is (Linker.Go)
 	isAligned = types.Length > 1 and types.Length is signatures.Length + 1
 	isAligned then List(TypeEntry) + entry + types.Slice(1, types.Length - 1) else List(TypeEntry) + entry
+IsRepeated(entry TypeEntry, last TypeEntry) Boolean
+	FrontProfile.IsRepeated(Linker.Counted, Linker.Counted) and FrontProfile.IsRepeated(Linker.Counted, Linker.Go) is false
+	FrontProfile.IsRepeated(TypeEntry(Linker.Counted, methods = List(MethodEntry)), Linker.Counted) is false
+	FrontProfile.IsRepeated(TypeEntry(Linker.Go, methods = List(MethodEntry) + Emptied), Linker.Go) is false
+	isNamed = Names(entry.methods) is Names(last.methods)
+	isNamed and IsSame(entry.Invoked, last.Invoked) and IsSame(entry.UsedTypes, last.UsedTypes)
+Names(methods List(MethodEntry)) Texts
+	FrontProfile.Names(List(MethodEntry) + MethodEntry.HelloRun) is ("Run")
+	for methods
+		value.Name
+IsSame(names Texts, others Texts) Boolean
+	FrontProfile.IsSame(("a", "b", "a"), ("b", "a")) and FrontProfile.IsSame(("a", "b"), "a") is false
+	FrontProfile.IsSame("a", ("a", "b")) is false
+	(names - others).Length is 0 and (others - names).Length is 0
+Tests(methods List(MethodEntry)) List(MethodEntry)
+	FrontProfile.Tests(List(MethodEntry) + MethodEntry.HelloRun).Length is 0
+	FrontProfile.Tests((MethodEntry.HelloRun, Tested)) is (Tested)
+	for methods
+		if value.Name.StartsWith(TestCodegen.Runner)
+			value

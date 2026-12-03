@@ -11,7 +11,7 @@ constant WriterParameters = Scope(("Write", "Write", "Read", "Seek", "Seek", Typ
 constant Writers = KnownTypes(("W", "V"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (WriterParameters, Scope(("Go", "Go"), ("a", "b"))))
 constant OverloadShapes = (TypeShape("Write(lines Texts)"), TypeShape("Go Number", "\t1"))
 constant Writing = TypeShape("has W", "has V")
-Resolve(path Text, inference TypeInference) Texts
+Resolve(path Text, inference TypeInference, isLast = false) Texts
 	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict"))).Length is 0
 	lines = File(path).ReadLines
 	bodies = MethodBodies(TypeName(path), TypeShape(lines), inference)
@@ -21,25 +21,36 @@ Resolve(path Text, inference TypeInference) Texts
 	ambiguous = TypeChoice(lines).Ambiguous(inference.types.names, path)
 	overloaded = Overloads(inference.types).Ambiguities(path, lines)
 	member = BareCalls.Instances(bodies, path)
-	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines)
-	placed + member + ambiguous + overloaded + Find(check, bodies, lines, path)
+	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines) + member + ambiguous + overloaded
+	placed + Find(check, bodies, path, isLast then LastHeader(bodies.shape) else 0)
 Misplace(path Text, lines Texts) Texts
 	ResolveCheck.Misplace("A.strict", ("Run", "\t1", "constant B = 1")) is (Stray)
 	ResolveCheck.Misplace("A.strict", ("constant B = 1", "Run", "\t1")).Length is 0
 	ResolveCheck.Misplace("A", MemberOrder.Shadowed.lines).First.EndsWith(MemberOrder.Rule + "number")
 	MemberOrder(lines).Issues(path)
-Find(check FileCheck, bodies MethodBodies, lines Texts, path Text) Texts
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Joining, Joined, "A.strict").First.StartsWith("A.strict:line 2: ")
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, Missing, "A").First is "A:line 2: NameNotFound: missing"
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, Missing, "A").Length is 1
-	ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, Drawn, "A").First is "A:line 3: " + ReturnTypes.Unvalued
+Find(check FileCheck, bodies MethodBodies, path Text, first = 0) Texts
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Joining, "A.strict").First.StartsWith("A.strict:line 2: ")
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").First is "A:line 2: NameNotFound: missing"
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").Length is 1
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A", 2).Length is 0
+	ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, "A").First is "A:line 3: " + ReturnTypes.Unvalued
 	for bodies.Statements
-		found = check.Unknown(value, bodies.Methods)
-		returns = ReturnTypes(check.inference)
-		returned = found is "" then returns.Issue(value, bodies.Methods, lines) else found
-		unknown = returned is "" then returns.CheckResult(value, bodies.Methods, lines) else returned
+		unknown = value.line < first then "" else Issue(check, bodies, value)
 		if unknown is not ""
 			Locate(path, value.line + 1, unknown)
+Issue(check FileCheck, bodies MethodBodies, statement ScopedStatement) Text
+	ResolveCheck.Issue(FileCheck(Counting, List(Text)), Missed, Missed.Statements.First) is "NameNotFound: missing"
+	found = check.Unknown(statement, bodies.Methods)
+	returns = ReturnTypes(check.inference)
+	returned = found is "" then returns.Issue(statement, bodies.Methods, bodies.shape.lines) else found
+	returned is "" then returns.CheckResult(statement, bodies.Methods, bodies.shape.lines) else returned
+LastHeader(shape TypeShape) Number
+	ResolveCheck.LastHeader(TypeShape("has a", "Run", "\t1", "Go Number", "\t2")) is 3
+	ResolveCheck.LastHeader(TypeShape("has a")) is 0
+	mutable last = 0
+	for shape.lines
+		last = shape.IsMethodHeader(value) then index else last
+	last
 Locate(path Text, line Number, issue Text) Text
 	ResolveCheck.Locate("A.strict", 2, "NameNotFound: b") is "A.strict:line 2: NameNotFound: b"
 	path + ":line " + line + ": " + issue

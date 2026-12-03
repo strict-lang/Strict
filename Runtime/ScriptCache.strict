@@ -154,7 +154,7 @@ IsValidated(lines Texts, merged TypeInference, logger Logger) Boolean
 		return false
 	knownNames = merged.types.names + ("value", "index", "outer") + merged.types.ShapeScope("Scratch").names
 	bodies = MethodBodies("Scratch", TypeShape(lines), merged)
-	issues = ResolveCheck.Find(FileCheck(merged, knownNames), bodies, lines, Scripted.Path)
+	issues = ResolveCheck.Find(FileCheck(merged, knownNames), bodies, Scripted.Path)
 	for issues
 		logger.Log(value)
 	issues.Length is 0

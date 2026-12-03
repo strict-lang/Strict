@@ -12,6 +12,7 @@ has listed Text = ""
 has sourceStamps Dictionary(Text, Number) = Dictionary(Text, Number)
 has seedTypes List(TypeEntry) = List(TypeEntry)
 has seedSignatures Texts = List(Text)
+has isRepeated Boolean = false
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant AdderFiles = SourceFiles(".").Of(Adder.source)
 constant Unstamped = BinarySources(List(Text))
@@ -96,7 +97,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isOwn = false, isTested = true) Answer
 	begun = Process.Elapsed
 	unit = SlowTests.Unit(path)
-	compiler = FileCompiler(isQuiet, selection)
+	compiler = FileCompiler(isQuiet, selection, true, isRepeated)
 	linked = compiler.Build(path, root, files, inference, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error
 		logger.Log(path + ": " + (linked to Text))
