@@ -10,6 +10,7 @@ set "PATH=%PATH%;C:\msys64\ucrt64\bin;C:\Program Files\LLVM\bin"
 rem Check for required tools and install if missing (versions/URLs match WindowsTools.strict)
 set "MSYS_TOOLS_MISSING=0"
 set "CLANG_MISSING=0"
+set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
 where /q mlir-opt
 if errorlevel 1 set "MSYS_TOOLS_MISSING=1"
 where /q mlir-translate
@@ -48,7 +49,6 @@ if "%MSYS_TOOLS_MISSING%"=="1" (
     
     rem Install MLIR and LLVM tools via MSYS2 pacman (versions match WindowsTools.strict)
     echo Installing MLIR and LLVM tools from MSYS2...
-    set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
     C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%cc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-16.2.0-6-any.pkg.tar.zst %REPO%mlir-23.1.3-1-any.pkg.tar.zst %REPO%llvm-23.1.3-1-any.pkg.tar.zst %REPO%llvm-libs-23.1.3-1-any.pkg.tar.zst %REPO%llvm-tools-23.1.3-1-any.pkg.tar.zst %REPO%lld-23.1.3-1-any.pkg.tar.zst
     if errorlevel 1 (
         echo Failed to install MSYS2 packages
