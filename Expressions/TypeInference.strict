@@ -88,7 +88,10 @@ IdentifierType(name Text, scope Scope, current Scope) Text
 	TypeInference(KnownTypes.Nested, NoShapes).IdentifierType("f", Scope("value", "G"), NoShape.Owned("G")) is "F"
 	if scope.TypeOf(name) is not ""
 		return scope.TypeOf(name)
-	implicit = ConstantOf(current.owner, name) is not "" then "" else ImplicitValueType(name, scope)
+	isOwn = types.MethodsOf(current.owner).TypeOf(name) is not ""
+	isHidden = isOwn and LoopOwner(types).IsDirect(scope.TypeOf("value"), name) is false
+	isConstant = ConstantOf(current.owner, name) is not ""
+	implicit = isConstant or isHidden then "" else ImplicitValueType(name, scope)
 	found = implicit is not "" then implicit else current.TypeOf(name)
 	if found is not ""
 		return found

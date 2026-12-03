@@ -149,9 +149,12 @@ ImplicitOwner(name Text, scope Scope) Text
 	CallTarget(NoTypes, TypeShape("has a A"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is "a"
 	CallTarget(NoTypes, TypeShape("has a A", "x Number"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is ""
 	Boxed.ImplicitOwner("Width", NoScope) is "Size"
-	if scope.TypeOf("outer") is not "" and IsLoopMember(scope.TypeOf("value"), name)
+	element = scope.TypeOf("value")
+	isOwn = Header(name).tokens.Length > 0
+	isLooped = scope.TypeOf("outer") is not "" and IsLoopMember(element, name)
+	if isLooped and (isOwn is false or LoopOwner(types).IsDirect(element, name))
 		return "value"
-	Header(name).tokens.Length > 0 then "" else Holding(TypeName, name)
+	isOwn then "" else Holding(TypeName, name)
 IsLoopMember(type Text, name Text) Boolean
 	Iterated.IsLoopMember("Number", "Floor")
 	Iterated.IsLoopMember("Number", "Length") is false
