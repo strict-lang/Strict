@@ -5,18 +5,21 @@ setlocal
 cd /d "%~dp0"
 rem an old strict server would answer the new strict.exe
 if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
-set "PATH=%PATH%;C:\msys64\ucrt64\bin;C:\Program Files\LLVM\bin"
+
+rem Set tool paths (matches Toolchain.strict WindowsFolders)
+set "MSYS_BIN=C:\msys64\ucrt64\bin"
+set "LLVM_BIN=C:\Program Files\LLVM\bin"
+set "MLIR_OPT=%MSYS_BIN%\mlir-opt.exe"
+set "MLIR_TRANSLATE=%MSYS_BIN%\mlir-translate.exe"
+set "CLANG=%LLVM_BIN%\clang.exe"
 
 rem Check for required tools and install if missing (versions/URLs match WindowsTools.strict)
 set "MSYS_TOOLS_MISSING=0"
 set "CLANG_MISSING=0"
 set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
-where /q mlir-opt
-if errorlevel 1 set "MSYS_TOOLS_MISSING=1"
-where /q mlir-translate
-if errorlevel 1 set "MSYS_TOOLS_MISSING=1"
-where /q clang
-if errorlevel 1 set "CLANG_MISSING=1"
+if not exist "%MLIR_OPT%" set "MSYS_TOOLS_MISSING=1"
+if not exist "%MLIR_TRANSLATE%" set "MSYS_TOOLS_MISSING=1"
+if not exist "%CLANG%" set "CLANG_MISSING=1"
 
 if "%MSYS_TOOLS_MISSING%%CLANG_MISSING%"=="00" goto :tools_ready
 echo Installing required build tools...
@@ -49,12 +52,22 @@ if "%MSYS_TOOLS_MISSING%"=="1" (
     
     rem Install MLIR and LLVM tools via MSYS2 pacman (versions match WindowsTools.strict)
     echo Installing MLIR and LLVM tools from MSYS2...
-    C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%cc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-16.2.0-6-any.pkg.tar.zst %REPO%mlir-23.1.3-1-any.pkg.tar.zst %REPO%llvm-23.1.3-1-any.pkg.tar.zst %REPO%llvm-libs-23.1.3-1-any.pkg.tar.zst %REPO%llvm-tools-23.1.3-1-any.pkg.tar.zst %REPO%lld-23.1.3-1-any.pkg.tar.zst
+    C:\msys64\usr\bin\pacman.exe -U --noconfirm --needed %REPO%libgcc-16.2.0-6-any.pkg.tar.zst %REPO%libstdc++-16.2.0-6-any.pkg.tar.zst %REPO%libatomic-16.2.0-6-any.pkg.tar.zst %REPO%libgomp-16.2.0-6-any.pkg.tar.zst %REPO%libquadmath-16.2.0-6-any.pkg.tar.zst %REPO%cc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-libs-16.2.0-6-any.pkg.tar.zst %REPO%gcc-16.2.0-6-any.pkg.tar.zst %REPO%mlir-23.1.3-1-any.pkg.tar.zst %REPO%llvm-23.1.3-1-any.pkg.tar.zst %REPO%llvm-libs-23.1.3-1-any.pkg.tar.zst %REPO%llvm-tools-23.1.3-1-any.pkg.tar.zst %REPO%lld-23.1.3-1-any.pkg.tar.zst
     if errorlevel 1 (
         echo Failed to install MSYS2 packages
         exit /b 1
     )
-    set "PATH=%PATH%;C:\msys64\ucrt64\bin"
+    
+    rem Verify tools are now present
+    if not exist "%MLIR_OPT%" (
+        echo ERROR: mlir-opt.exe not found at %MLIR_OPT% after installation
+        exit /b 1
+    )
+    if not exist "%MLIR_TRANSLATE%" (
+        echo ERROR: mlir-translate.exe not found at %MLIR_TRANSLATE% after installation
+        exit /b 1
+    )
+    echo MSYS2 tools installed successfully
 )
 
 rem Install LLVM (for clang) via winget if missing
@@ -65,17 +78,21 @@ if "%CLANG_MISSING%"=="1" (
         echo Failed to install LLVM
         exit /b 1
     )
-    set "PATH=%PATH%;C:\Program Files\LLVM\bin"
+    
+    rem Verify clang is now present
+    if not exist "%CLANG%" (
+        echo ERROR: clang.exe not found at %CLANG% after installation
+        exit /b 1
+    )
+    echo LLVM installed successfully
 )
-
-echo Tools installed successfully
 
 :tools_ready
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
-mlir-opt NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
-mlir-translate --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
-clang NativeCompiler.ll ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O3 -march=native -Wno-override-module -Wl,-Brepro -Wl,/STACK:67108864 || exit /b 1
+"%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
+"%MLIR_TRANSLATE%" --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
+"%CLANG%" NativeCompiler.ll ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O3 -march=native -Wno-override-module -Wl,-Brepro -Wl,/STACK:67108864 || exit /b 1
 cd ..
 set "GPU=%STRICT_GPU%"
 set "STRICT_GPU=0"

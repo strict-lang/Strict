@@ -3,7 +3,7 @@ constant Pacman = "C:\\msys64\\usr\\bin\\pacman.exe"
 constant Version = "23.1.3"
 constant Repository = " https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
 constant Packages = ("mlir", "llvm", "llvm-libs", "llvm-tools", "lld")
-constant Libraries = ("cc-libs-16.2.0-6", "gcc-libs-16.2.0-6", "gcc-16.2.0-6")
+constant Libraries = ("libgcc-16.2.0-6", "libstdc++-16.2.0-6", "libatomic-16.2.0-6", "libgomp-16.2.0-6", "libquadmath-16.2.0-6", "cc-libs-16.2.0-6", "gcc-libs-16.2.0-6", "gcc-16.2.0-6")
 Lines(missing Texts) Texts
 	WindowsTools.Lines("clang").First is "winget install -e --id LLVM.LLVM --version " + Version + Accept
 	WindowsTools.Lines("llc").Last.EndsWith("lld-23.1.3-1-any.pkg.tar.zst")
@@ -17,8 +17,8 @@ Lines(missing Texts) Texts
 		lines.Add("winget install -e --id LLVM.LLVM --version " + Version + Accept)
 	lines
 Urls Texts
-	WindowsTools.Urls.First is Repository + "cc-libs-16.2.0-6-any.pkg.tar.zst"
-	WindowsTools.Urls(2) is Repository + "gcc-16.2.0-6-any.pkg.tar.zst"
-	WindowsTools.Urls(3) is Repository + "mlir-23.1.3-1-any.pkg.tar.zst"
+	WindowsTools.Urls.First is Repository + "libgcc-16.2.0-6-any.pkg.tar.zst"
+	WindowsTools.Urls(7) is Repository + "gcc-16.2.0-6-any.pkg.tar.zst"
+	WindowsTools.Urls(8) is Repository + "mlir-23.1.3-1-any.pkg.tar.zst"
 	for Libraries + Packages
 		Repository + value + (value is in Libraries then "" else "-" + Version + "-1") + "-any.pkg.tar.zst"
