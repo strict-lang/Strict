@@ -13,7 +13,6 @@ has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
-constant Calling = TypeEntry("Strict/Calling", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
 constant Boxed = TypeEntry("Strict/obj/Own(Passing)", List(MemberEntry), List(MethodEntry))
 constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Kept = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v")))
@@ -86,20 +85,13 @@ IsAny(mentioned Texts, names Texts) Boolean
 		if value is in names
 			return true
 	false
-Reach(entry TypeEntry) Texts
-	Answer.Reach(Calling) is ("Strict/Calling", "Strict/B")
-	mutable types = entry.UsedTypes + entry.Name
-	for entry.Invoked
-		types = types + value.Substring(0, value.LastIndexOf("."))
-	types.Unique
 IsUsing(entry TypeEntry, names Texts) Boolean
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Character")
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Missing") is false
 	Character.IsUsing(Holder, List(Text) + "List")
 	Character.IsUsing(Holder, List(Text) + "AList") is false
 	Character.IsUsing(Boxed, List(Text) + "Own") and Character.IsUsing(Boxed, List(Text) + "Passing")
-	Character.IsUsing(Calling, List(Text) + "B") and Character.IsUsing(Calling, List(Text) + "Go") is false
-	for used, part in Reach(entry), used.Replace("(", ",").Replace(")", "").Split(",")
+	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
 		if Path(part.Trim).FileName.text is in names
 			return true
 	false
