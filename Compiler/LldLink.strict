@@ -37,9 +37,9 @@ Flag(token Text, isOutput Boolean) Text
 		return " " + token.Substring(4, token.Length - 4).Replace(",", " ")
 	token.StartsWith("-l") then " " + token.Substring(2, token.Length - 2) + ".lib" else Unsupported
 Driver Texts slow
-	Host.Driver.Length is (Platform.Current is Platform.Windows then 2 else 0)
+	Host.Driver.Length is (Platform.Current is Platform.Windows and WindowsLink.IsGnu is false then 2 else 0)
 	clang = tools.Locate("clang")
-	if Platform.Current is not Platform.Windows or clang is ""
+	if Platform.Current is not Platform.Windows or WindowsLink.IsGnu or clang is ""
 		return List(Text)
 	probed = ToolRunner(clang).Execute("-### -fuse-ld=lld " + tools.Quote(Process.Current.executable) + " -o x.exe")
 	for (probed.error + "\n" + probed.Output).Lines

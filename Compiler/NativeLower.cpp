@@ -40,7 +40,7 @@
 #include <mutex>
 #include <string>
 
-static const char* const HostTriple = "x86_64-pc-windows-msvc";
+static const char* const MsvcTriple = "x86_64-pc-windows-msvc";
 
 // strict.h is C only: a Text argument is the address in the low 48 bits of its double, a Text result its address.
 static const char* Text(double value)
@@ -105,8 +105,9 @@ static bool Translate(const std::string& mlirPath, std::string& text, std::strin
 	return true;
 }
 
-// The -O3 object of the LLVM IR text for cpu (native is this machine with its features), like clang -c -x ir.
-static bool Compile(const std::string& irPath, const std::string& text, const std::string& cpu, std::string& problem)
+// The -O3 object of the LLVM IR text for cpu (native is this machine with its features) and target, like clang -c -x ir.
+static bool Compile(const std::string& irPath, const std::string& text, const std::string& cpu, const char* tripleName,
+	std::string& problem)
 {
 	static std::once_flag initialized;
 	std::call_once(initialized, []
@@ -126,7 +127,7 @@ static bool Compile(const std::string& irPath, const std::string& text, const st
 		diagnostic.print(irPath.c_str(), problems);
 		return false;
 	}
-	llvm::Triple triple(HostTriple);
+	llvm::Triple triple(tripleName);
 	std::string failure;
 	const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, failure);
 	if (!target)
@@ -186,7 +187,7 @@ extern "C"
 {
 	// Lowers part index of base (base-index.mlir): writes its LLVM IR to base-index and its object to base-index.o,
 	// "" or what failed. The texts are only read during the call.
-	__declspec(dllexport) double strict_lower_part(double base, double index, double cpu)
+	__declspec(dllexport) double strict_lower_target(double base, double index, double cpu, double target)
 	{
 		static thread_local std::string problem;
 		problem.clear();
@@ -205,10 +206,16 @@ extern "C"
 				written << text;
 				written.close();
 				std::string failed;
-				if (!Compile(part, text, Text(cpu), failed))
+				if (!Compile(part, text, Text(cpu), Text(target), failed))
 					problem = "compiling " + part + " failed: " + failed;
 			}
 		}
 		return Result(problem.c_str());
+	}
+
+	// The call of compilers built before strict_lower_target, they only lowered for MSVC.
+	__declspec(dllexport) double strict_lower_part(double base, double index, double cpu)
+	{
+		return strict_lower_target(base, index, cpu, Result(MsvcTriple));
 	}
 }

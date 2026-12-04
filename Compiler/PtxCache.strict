@@ -5,7 +5,6 @@ constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
 constant Reducing = PtxCache("Compiler/output/Reducing")
 constant Known = PtxCache("Compiler/output/Known")
 constant Unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
-constant Doubles = Text.Combine(MlirGpu.Export(DeviceBuild.Doubling), ",")
 constant Combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
 constant Quoted = "module {\n  \"" + MlirGpu.Marker + "\"\n"
@@ -63,21 +62,9 @@ Build(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Texts
 	isSplit = isCached and kept is not ""
 	built = isSplit then GpuBuilt(base, builder).IndexPtx(device, kept, isTiling) else builder.Ptx(base, isTiling, kept)
 	isCached then Remember(key, built) else built
-Reduce(isTiling Boolean, builder DeviceBuild, kept Text) Texts
-	Reducing.Build(Combining, false, DeviceBuild.Local, Doubles).First.StartsWith("//")
-	Reducing.Save((".ptx", ".gpu.mlir"), ("// reused", Combining + "\n// changed")) is not Error
-	Reducing.Reduce(false, DeviceBuild.Local, Doubles) is ("// reused")
-	key = Keep(builder.tools, kept) is "" then Fingerprint(Read(".gpu.kept.mlir"), isTiling, builder, kept) else ""
-	previous = key is "" then List(Text) else Previous(key, isTiling, ".kept.mlir")
-	if previous.Length > 0
-		return previous
-	File(base + ".kept.mlir").Delete
-	built = builder.Ptx(base, isTiling, kept)
-	if key is not "" and built.First.StartsWith("//") and HasWritten(built, ".ptx")
-		Save(".kept.mlir", key)
-	built
 Keep(tools Toolchain, kept Text) Text
 	PtxCache("Compiler/output/missing").Keep(DeviceBuild.Missing.tools, "A").StartsWith("mlir-opt failed")
+	Reducing.Save(".gpu.mlir", Combining + "\n// changed") is not Error
 	Reducing.Keep(DeviceBuild.Local.tools, "") is ""
 	Reducing.Read(".gpu.kept.mlir").IndexOf("// changed") is -1
 	Reducing.Read(".gpu.kept.mlir").IndexOf("@strict_device_thread_index") > 0

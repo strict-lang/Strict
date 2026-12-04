@@ -4,12 +4,13 @@ rem needs mlir-opt, mlir-translate and clang; the seed has no GPU code, so its c
 setlocal
 cd /d "%~dp0"
 if "%~1"==":part" goto :part
-rem every step and every compiler phase shows the time since this script started, like 05.2s: (STRICT_STARTED, ms)
+rem every step prints how long it took when it is done, like 12.3s: Step 1 of 5, and the total at the end
 call :clock
 set "BEGUN=%CENTI%"
-for /f %%T in ('powershell -NoProfile -Command "[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()"') do set "STRICT_STARTED=%%T"
 rem an old strict server would answer the new strict.exe
 if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
+rem the install checks run strict by name, it is on the PATH (README)
+set "PATH=%~dp0..;%PATH%"
 
 rem Paths and the link choice are set up here, never inside (), so %VAR% is already defined when a block is parsed
 set "MSYS_BIN=C:\msys64\ucrt64\bin"
@@ -195,7 +196,7 @@ set "PATH=%CLANG_DIR%;%MSYS_BIN%;%PATH%"
 if exist "%PROBE_C%" del "%PROBE_C%"
 if exist "%PROBE_EXE%" del "%PROBE_EXE%"
 if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
-call :stamp "Step 1 of 5: lowering the seed's MLIR (about 15 s)"
+call :step 1 "lowering the seed's MLIR (about 15 s)"
 if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
 goto :lower
@@ -212,9 +213,9 @@ exit /b 1
 :lower
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 "%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
-call :stamp "Step 2 of 5: translating to LLVM IR (about 10 s)"
+call :step 2 "translating to LLVM IR (about 10 s)"
 "%MLIR_TRANSLATE%" --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
-call :stamp "Step 3 of 5: compiling the seed compiler in 8 parts side by side (about 10 s)"
+call :step 3 "compiling the seed compiler in 8 parts side by side (about 10 s)"
 rem one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side.
 rem The parts are text so the GNU wrapper can drop the MSVC library lines. -O1: the seed only builds strict.exe once
 del /q NativeCompiler.part* 2>nul
@@ -235,33 +236,50 @@ set "SEEDED=strict.exe"
 if exist strict.exe set "SEEDED=strict.stageseed.exe"
 if exist strict.exe set "STRICT_STAGE=seed"
 if not exist strict.exe set "STRICT_BOOTSTRAP=1"
-call :stamp "Step 4 of 5: the seed builds %SEEDED%, each phase prints a line when it is done (2 to 4 minutes)"
+call :step 4 "the seed builds %SEEDED%, each phase prints a line when it is done (2 to 4 minutes)"
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
-Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || exit /b 1
+Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || goto :failed
 set "STRICT_STAGE="
 del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
 set "STRICT_GPU=%GPU%"
-call :stamp "Step 5 of 5: %SEEDED% builds strict.exe with GPU code, then a second stage and the install checks (5 to 10 minutes)"
+call :step 5 "%SEEDED% builds strict.exe with GPU code, then a second stage and the install checks (5 to 10 minutes)"
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
-.\%SEEDED% build strict || exit /b 1
+.\%SEEDED% build strict || goto :failed
 if "%SEEDED%"=="strict.stageseed.exe" .\strict.stageseed.exe stop >nul 2>&1
 if "%SEEDED%"=="strict.stageseed.exe" del strict.stageseed.exe
-call :stamp "Built %CD%\strict.exe"
+call :step
+call :took %BEGUN%
+echo %SECONDS%s total: Built %CD%\strict.exe
 exit /b 0
+:failed
+call :step
+call :took %BEGUN%
+echo %SECONDS%s total: the bootstrap failed
+exit /b 1
 
 rem centiseconds since midnight from %TIME% (HH:MM:SS.cc or HH:MM:SS,cc), the 1 in front keeps 08 and 09 decimal
 :clock
 set "NOW=%TIME: =0%"
 set /a "CENTI=((1%NOW:~0,2%-100)*3600+(1%NOW:~3,2%-100)*60+(1%NOW:~6,2%-100))*100+(1%NOW:~9,2%-100)"
 exit /b 0
-:stamp
+rem ends the running step with its duration and starts step %1 described by %2, without arguments only ends it
+:step
+if defined STEP call :took %STEP_BEGUN%
+if defined STEP echo %SECONDS%s: Step %STEP% of 5
+set "STEP=%~1"
+if "%~1"=="" exit /b 0
+echo Step %~1 of 5: %~2
 call :clock
-set /a "PASSED=CENTI-BEGUN"
+set "STEP_BEGUN=%CENTI%"
+exit /b 0
+rem seconds since the centiseconds %1 with one decimal, like 05.2
+:took
+call :clock
+set /a "PASSED=CENTI-%~1"
 if %PASSED% lss 0 set /a "PASSED+=8640000"
 set /a "WHOLE=PASSED/100, TENTH=PASSED%%100/10"
-set "PAD="
-if %WHOLE% lss 10 set "PAD=0"
-echo %PAD%%WHOLE%.%TENTH%s: %~1
+set "SECONDS=%WHOLE%.%TENTH%"
+if %WHOLE% lss 10 set "SECONDS=0%SECONDS%"
 exit /b 0
 
 :part_failed

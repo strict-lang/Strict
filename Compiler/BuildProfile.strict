@@ -30,8 +30,8 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 		Phases.Report("Build stamp write", before)
 	result
 Announce(delivered Text, elapsed Number) Text
-	BuildProfile.Announce("Built ./strict.exe", 36.784).EndsWith("s: strict.exe built (36.8 s)")
-	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1).EndsWith("s: A.exe built (1 s)")
+	BuildProfile.Announce("Built ./strict.exe", 36.784) is "36.8s: strict.exe built"
+	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1) is "01.0s: A.exe built"
 	BuildProfile.Announce("", 1) is ""
 	if delivered is ""
 		return ""

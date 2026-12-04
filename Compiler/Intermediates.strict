@@ -111,14 +111,19 @@ Told(output Text) Text
 	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
 	Intermediates.Told(" \n") is ""
 	Intermediates.Told("clang failed\nError: NotBuilt\n\tat A in B:line 1\n4s: FAILED") is Stackless
+	Intermediates.Told("Test failed: a\nTest passed: b") is ", it ended with: Test failed: a"
+	Intermediates.Told("Test failed: a\nb\nc\nd\ne\nf\ng") is ", it ended with: Test failed: a | b | c | d | e | f | g"
 	if output.Trim is ""
 		return ""
+	mutable failed = List(Mutable(Text))
 	mutable lines = List(Mutable(Text))
 	for output.Trim.Lines
-		if value.TrimStart.StartsWith("at ") is false
+		if value.StartsWith("Test failed: ")
+			failed.Add(value)
+		else if value.TrimStart.StartsWith("at ") is false and value.StartsWith("Test passed: ") is false
 			lines.Add(value)
 	start = (lines.Length - 6).Clamp(0, lines.Length)
-	", it ended with: " + Text.Combine(lines.Slice(start, lines.Length - start), " | ")
+	", it ended with: " + Text.Combine(failed + lines.Slice(start, lines.Length - start), " | ")
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
 	"test Bytecode native" is in Intermediates.Natively

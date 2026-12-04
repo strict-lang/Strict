@@ -4,10 +4,17 @@
 # The seed has no GPU code, so its compiler runs on the CPU
 set -e
 cd "$(dirname "$0")"
-# every step and every compiler phase shows the time since this script started, like 05.0s: (STRICT_STARTED, ms)
+# every step prints how long it took when it is done, like 12.0s: Step 1 of 5, and the total at the end
 begun=$(date +%s)
-export STRICT_STARTED=${begun}000
-stamp() { printf '%02d.0s: %s\n' $(($(date +%s) - begun)) "$1"; }
+running=
+step() {
+	[ -z "$running" ] || printf '%02d.0s: Step %s of 5\n' $(($(date +%s) - running_since)) "$running"
+	running=$1
+	running_since=$(date +%s)
+	[ -z "$1" ] || echo "Step $1 of 5: $2"
+}
+# the install checks run strict by name, it is on the PATH (README)
+PATH="$(cd .. && pwd):$PATH"
 # an old strict server would answer the new strict
 [ -x ../strict ] && ../strict stop >/dev/null 2>&1 || true
 platform=Linux
@@ -25,11 +32,11 @@ if [ $platform = Linux ] && ! command -v mlir-opt >/dev/null; then
 fi
 { cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } > NativeCompiler.$platform.mlir
 passes="--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
-stamp "Step 1 of 5: lowering the seed's MLIR (about 15 s)"
+step 1 "lowering the seed's MLIR (about 15 s)"
 mlir-opt NativeCompiler.$platform.mlir $passes -o NativeCompiler.$platform.llvm.mlir
-stamp "Step 2 of 5: translating to LLVM IR (about 10 s)"
+step 2 "translating to LLVM IR (about 10 s)"
 mlir-translate --mlir-to-llvmir NativeCompiler.$platform.llvm.mlir -o NativeCompiler.$platform.ll
-stamp "Step 3 of 5: compiling the seed compiler in 8 parts side by side (about 10 s)"
+step 3 "compiling the seed compiler in 8 parts side by side (about 10 s)"
 # one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side
 llvm-split -j 8 -o NativeCompiler.$platform.part NativeCompiler.$platform.ll
 compiling=
@@ -52,11 +59,12 @@ stage=
 bootstrap=1
 [ -x strict ] && stage=seed && bootstrap=
 seeded=strict${stage:+.stage$stage}
-stamp "Step 4 of 5: the seed builds $seeded, each phase prints a line when it is done (2 to 4 minutes)"
+step 4 "the seed builds $seeded, each phase prints a line when it is done (2 to 4 minutes)"
 STRICT_STAGE=$stage STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
 rm -f Compiler/NativeCompiler Compiler/NativeCompiler.$platform.ll Compiler/NativeCompiler.$platform.llvm.mlir Compiler/NativeCompiler.$platform.mlir
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
-stamp "Step 5 of 5: $seeded builds strict with GPU code, then a second stage (3 to 6 minutes)"
+step 5 "$seeded builds strict with GPU code, then a second stage (3 to 6 minutes)"
 STRICT_BOOTSTRAP=$bootstrap ./$seeded build strict
 if [ -n "$stage" ]; then ./$seeded stop >/dev/null 2>&1 || true; rm -f $seeded; fi
-stamp "Built $(pwd)/strict"
+step
+printf '%02d.0s total: Built %s/strict\n' $(($(date +%s) - begun)) "$(pwd)"
