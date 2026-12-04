@@ -179,7 +179,7 @@ Mlir(program Text, root Text, platform Number) Text native
 	NativeBuild(isWeb = true).Mlir("module {\n}", ".", Platform.Linux).IndexOf("(0 : i64)") > 0
 	read = Text.Combine(File(root + "/Compiler/NativeRuntime.mlir").ReadLines, "\n")
 	runtime = isWeb then read.Replace(CpuNotice, CpuNotice.Replace("(1 : i64)", "(0 : i64)")) else read
-	system = Text.Combine(Platform.Runtime(platform, root), "\n")
+	mutable system = Text.Combine(Platform.Runtime(platform, root), "\n")
 	if platform is Platform.Windows and WindowsLink.IsGnu
 		system = WindowsLink.WithoutLinkerOptions(system)
 	body = program.Substring(0, program.Length - 1)
