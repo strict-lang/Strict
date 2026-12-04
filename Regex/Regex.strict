@@ -71,12 +71,14 @@ Replace(text Text, replacement Text) Text
 	Decimal.Replace("a1b22", "#") is "a#b#"
 	Pair.Replace("a=1, b=2", "$2=$1") is "1=a, 2=b"
 	Regex("x").Replace("abc", "y") is "abc"
-	mutable replaced = ""
+	hasGroup = "$" is in replacement
+	mutable pieces = List(Text)
 	mutable last = 0
 	for Spans(text)
-		replaced = replaced + text.Substring(last, value(0) - last) + Expand(replacement, text, value)
+		filled = hasGroup then Expand(replacement, text, value) else replacement
+		pieces = pieces + text.Substring(last, value(0) - last) + filled
 		last = value(1)
-	replaced + text.Substring(last)
+	"".Combine(pieces + text.Substring(last), "")
 Split(text Text) Texts
 	Regex(",\\s*").Split("a, b,c") is ("a", "b", "c")
 	Regex(",").Split("a,") is ("a", "")
