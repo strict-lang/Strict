@@ -25,7 +25,8 @@ Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text
 	File(FileCompiler.Normalize(request.rest(0))).InMemory(Source(head, tails(at)))
 	logger.Log("Candidate " + (at + 1))
 	reused = Reuse(files, names)
-	tried = Execute(execute, isRepeated = reused.Length > 0 and IsRepeated(execute, last, tails(at), head))
+	isRepeated = reused.Length > 0 and IsRepeated(execute, last, tails(at), head)
+	tried = Execute(execute, judged = isRepeated then Judge(head, tails(at)) else 0)
 	answer = tried.Serve(request.rest(0), request.rest(1), false, reused)
 	isBuilt = answer.files.Length > 0
 	found = isBuilt then (files + answer.files).Unique else files
@@ -39,6 +40,10 @@ IsRepeated(execute Execute, last Text, tail Text, head Text) Boolean
 	Absent.IsRepeated(Tried, "\t1", "\ta = a + 1\n\ta", Changing) is false
 	isPlain = execute.seedTypes.Length > 0 and IsPlain(last) and IsPlain(tail)
 	isPlain and Sign(head, last) is Sign(head, tail)
+Judge(head Text, tail Text) Number
+	Absent.Judge(Head, "\ta") is 3 and Absent.Judge(Head, "\t\ta\n\tb") is 1 and Absent.Judge(Head, "\telse a") is 1
+	isInside = tail.StartsWith("\t\t") or tail.StartsWith("\telse")
+	isInside then ResolveCheck.LastHeader(TypeShape(head.Lines)) else head.Lines.Length
 Sign(head Text, tail Text) Text
 	Absent.Sign(Head, "\t1") is Absent.Sign(Head, "\t2")
 	Absent.Sign(Changing, "\t1") is not Absent.Sign(Changing, "\ta = 1")

@@ -12,7 +12,7 @@ has listed Text = ""
 has sourceStamps Dictionary(Text, Number) = Dictionary(Text, Number)
 has seedTypes List(TypeEntry) = List(TypeEntry)
 has seedSignatures Texts = List(Text)
-has isRepeated Boolean = false
+has judged Number = 0
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
 constant AdderFiles = SourceFiles(".").Of(Adder.source)
 constant Unstamped = BinarySources(List(Text))
@@ -97,7 +97,7 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isOwn = false, isTested = true) Answer
 	begun = Process.Elapsed
 	unit = SlowTests.Unit(path)
-	compiler = FileCompiler(isQuiet, selection, true, isRepeated)
+	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, inference, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error
 		logger.Log(path + ": " + (linked to Text))
@@ -110,10 +110,10 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 		Record(path, isTested then unit else "", root, isOwn, linked)
 	survived = tested.code is 0 and isTested then Mutate(linked.entries, path, root, files, inference, started) else 0
 	Phases.Report("Verified " + path, begun)
-	judged = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
+	answer = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
-	own = isJudged then List(Text) else judged.Spread(List(Text) + ResolveCheck.TypeName(path))
-	Answer(judged, known = judged.Forget(own), constants = tested.constants, signatures = linked.signatures)
+	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
+	Answer(answer, known = answer.Forget(own), constants = tested.constants, signatures = linked.signatures)
 Record(path Text, unit Text, root Text, isOwn Boolean, linked LinkRound)
 	Execute("Go").Record("Missing.strict", "", ".", true, LinkRound.Greeting) is not Error
 	if selection is ""

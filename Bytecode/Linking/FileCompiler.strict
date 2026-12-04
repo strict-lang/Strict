@@ -1,7 +1,7 @@
 has isQuiet Boolean = false
 has selection Text = ""
 has isOptimizing Boolean = true
-has isRepeated Boolean = false
+has judged Number = 0
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
 constant Counted = LoopPeeling.Counted
@@ -31,7 +31,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	source = Normalize(path)
 	sourced = BinarySources(files).Stamped(stamped)
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
-	missing = isParsed and isRepeated is false then Mentions(File(source).ReadLines).Missing(files) else List(Text)
+	missing = isParsed and judged is 0 then Mentions(File(source).ReadLines).Missing(files) else List(Text)
 	if missing.Length > 0
 		found = Locate(source, missing.First)
 		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, files + found))
@@ -39,9 +39,9 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return Unlinked
 	lines = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
 	main = TypeCodegen(FullName(source, root), lines, inference, FullNames(files, root), isOptimizing)
-	kept = isRepeated then FrontProfile.Tests(seeds.First.methods) else List(MethodEntry)
+	kept = judged > 0 then FrontProfile.Tests(seeds.First.methods) else List(MethodEntry)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, kept)
-	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures, isRepeated)
+	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures, judged > 0)
 	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, inference))).Saved
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
@@ -155,8 +155,8 @@ IsOperand(node SyntaxNode, position Number) Boolean
 	node.Kind is in ("Not", "Negate", "List") or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(("./Logger.strict", "./TextWriter.strict")))
-	mutable unresolved = ResolveCheck.Resolve(source, inference, isRepeated)
-	for isRepeated then List(Text) else files
+	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)
+	for judged > 0 then List(Text) else files
 		if value is not source and DefaultCheck(inference).HasCheckedMembers(ResolveCheck.TypeName(value))
 			unresolved = unresolved + DefaultCheck(inference).Members(value, File(value).ReadLines)
 	for unresolved
