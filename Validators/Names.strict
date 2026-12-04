@@ -4,6 +4,7 @@ constant Looping = Names(("Filled(value Number) Numbers", "\tfor 3", "\t\tvalue"
 constant Sample = Names(("has from Text", "constant Number = 3", "ListNumbers Number", "\tlet constant = 1", "\t1"))
 constant Nested = Names(("Pairs Numbers", "\tfor 2", "\t\tfor value + 1", "\t\t\tindex"))
 constant Shared = Names(("Run", "\tfor 2", "\t\tfor 3", "\t\t\t1", "\t\t2"))
+constant Named = Names(("Run", "\tfor numbers", "\t\tfor first, second in (1, 2), (3, 4)", "\t\t\tfirst"))
 constant Tripled = Names(("Run", "\tfor 2", "\t\tfor y, x in 3, 4", "\t\t\tfor value + 5", "\t\t\t\t1"))
 constant Ordinals = ("first", "second", "third", "fourth", "fifth")
 Issues ValidationIssues
@@ -51,9 +52,13 @@ Iterate(line Text) Texts
 Merge(at Number, names Texts, iterables Texts) Text
 	Nested.Merge(1, List(Text), List(Text)) is "for first, second in 2, first + 1"
 	Tripled.Merge(1, List(Text), List(Text)) is "for first, y, x, fourth in 2, 3, 4, x + 5"
+	Named.Merge(1, List(Text), List(Text)) is "for third, first, second in numbers, (1, 2), (3, 4)"
 	tokens = Tokenizer(lines(at).Trim).Tokens
 	isNamed = StatementParser(tokens).IsNamed
-	named = names + (isNamed then StatementParser(tokens).IteratorNames else List(Text) + Ordinal(names.Length))
+	mutable position = names.Length
+	for as long as isNamed is false and Ordinal(position) is in Gather(at)
+		position = position + 1
+	named = names + (isNamed then StatementParser(tokens).IteratorNames else List(Text) + Ordinal(position))
 	own = isNamed then Iterate(lines(at)) else List(Text) + Rewritten(Iterate(lines(at)).First, names)
 	if IsNested(at)
 		return Merge(at + 1, named, iterables + own)
@@ -62,6 +67,12 @@ Rewritten(iterable Text, names Texts) Text
 	Nested.Rewritten("value + 1", List(Text) + "first") is "first + 1"
 	Nested.Rewritten("value + 1", List(Text)) is "value + 1"
 	names.Length is 0 then iterable else SyntaxParser(Rename(Tokenizer(iterable).Tokens, names.Last)).Parse to Text
+Gather(at Number) Texts
+	Named.Gather(1) is ("first", "second")
+	Nested.Gather(1).Length is 0
+	tokens = Tokenizer(lines(at).Trim).Tokens
+	own = StatementParser(tokens).IsNamed then StatementParser(tokens).IteratorNames else List(Text)
+	IsNested(at) then own + Gather(at + 1) else own
 Ordinal(position Number) Text
 	Nested.Ordinal(1) is "second"
 	Nested.Ordinal(9) is "iterator10"

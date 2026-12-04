@@ -16,6 +16,7 @@ Result VmValue
 	HostedProcess(Hosted.SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	HostedProcess(Running).Result.items.Last.items.First.number is 127
 	Process.Find("strict").Launch("version") > 0
+	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
 	if TypeEntry.ShortName(call.TypeName) is in Directed
 		return Direct
 	if call.MethodName is in ("Start", "Launch")
