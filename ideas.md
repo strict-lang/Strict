@@ -23,6 +23,10 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Incremental marking for framed programs: the one full collection of ParticleStress 1M is 38 to 58 ms, slices of 1 ms at frame ends; weeks.
 - In-process lowering of more than 40 KB changed MLIR: library from the LLVM release, a thread per part; gain not measured; large; `Compiler/Lowering`, [BuildSpeedAnalysis.md](BuildSpeedAnalysis.md).
 - Project rules in `strict check` run on the VM even for methods marked native: a DeltaEngine rule took 24 s (stopped at 10 s), 28 s on the VM against 3.7 s natively; run them natively when marked native (DeltaEngine, 2026-12-04).
+- The VM asks for the test deadline at every call (a Text compared with ""): 68 ns of the 5.1 us of a call (1.3 %, Fib(25)); a number instead of a Text; small; together with other VM work; `MutationCache.Stop`.
+- Writes into a list member are versioned: 3 million 72 to 727-1375 ms; time it on the current build, then the method-local proof or a 24 byte record; large; `obj/pending/cheaper-ownership.md`.
+- Type inference kept in obj between builds: 1.4 s in each chunk job, 3 % of a Runtime native test build, 5 % with 2 file chunks; large; `Bytecode/Linking/KeptInference`.
+- strict.exe .text is 16.9 MB, 7.4 without ThinLTO but twice as slow; -inline-threshold=100 in the LTO link gives 15.7 MB instead of 18.6 with speed inside the noise of a busy machine; a quiet-machine timing, then the owner decides; small; `Toolchain.Thin`, `WindowsLink.GnuThin`.
 - Dictionaries on the VM are searched pair by pair: 16000 keys 1.8 s, 0.1 s with an index on the native side table; medium; no workload above 64 pairs known.
 - Regex Replace with groups on 48 KB (`pair_replace`, Python 76 ms): profiled natively (2696ee87..4da037a0) at 262.98 ms total: `Spans(false)` matching 126.58 ms, `Spans(true)` group tracking (`RunFrom` `RegexThread` + `FillAt` slot copies) +108.72 ms (235.3 ms total), `Expand` (5,400 calls) 24.1 ms, result `Substring` + `Combine` 3.58 ms; `FindAll` 113-129 ms; closing the gap needs replacing `RegexThread` + `slots` copies in `RunFrom` with flat buffers; `Regex/RegexMachine`.
 
