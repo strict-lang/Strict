@@ -4,6 +4,7 @@ has prefix Text
 has firstStep Number
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
+constant ZeroCode = 48
 from(text Text)
 	Regex("strict_\\w+").prefix is "strict_"
 	Regex("ab+c").prefix is "ab"
@@ -124,7 +125,13 @@ Capture(text Text, found Numbers, group Number) Text
 Expand(replacement Text, text Text, found Numbers) Text
 	Pair.Expand("[$1]", "a=b", (0, 3, 0, 1, 2, 3)) is "[a]"
 	Pair.Expand("$0", "a=b", (0, 3, 0, 1, 2, 3)) is "a=b"
-	mutable expanded = replacement
-	for Range(0, found.Length / 2).Reverse
-		expanded = expanded.Replace("$" + value, Capture(text, found, value))
-	expanded
+	mutable pieces = List(Text)
+	mutable cursor = 0
+	mutable dollar = replacement.IndexOf("$")
+	for as long as dollar >= 0 and dollar + 1 < replacement.Length
+		digit = replacement(dollar + 1).number - ZeroCode
+		if digit >= 0 and digit < found.Length / 2
+			pieces = pieces + replacement.Substring(cursor, dollar - cursor) + Capture(text, found, digit)
+			cursor = dollar + 2
+		dollar = replacement.IndexOf("$", dollar + (digit >= 0 and digit < found.Length / 2 then 2 else 1))
+	"".Combine(pieces + replacement.Substring(cursor), "")
