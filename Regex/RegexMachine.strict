@@ -1,21 +1,42 @@
 has steps List(RegexStep)
 has text Text
+has firstStep Number = -1
 constant Plus = RegexMachine(RegexParser("a+b").Parsed, "xaab")
 constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
 Find(start Number) Numbers
 	Plus.Find(0) is (1, 4)
 	Grouped.Find(0) is (1, 3, 1, 2)
+	firstStep < 0 then RunFrom(start, true) else FindFirst(start)
+FindFirst(start Number) Numbers
+	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).FindFirst(0) is (2, 4)
+	mutable at = NextAt(start)
+	for as long as at <= text.Length
+		result = RunFrom(at, false)
+		if result.Length > 0
+			return result
+		at = NextAt(at + 1)
+	List(Number)
+RunFrom(origin Number, scan Boolean) Numbers
+	Plus.RunFrom(1, false) is (1, 4)
 	fresh = RegexThread(0, Fresh)
 	mutable threads = List(RegexThread)
 	mutable matched = List(Number)
-	for Range(start, text.Length + 1)
-		current = matched.Length is 0 then Add(threads, fresh, value) else threads
+	for Range(origin, text.Length + 1)
+		current = matched.Length is 0 and (scan or value is origin) then Add(threads, fresh, value) else threads
 		cut = MatchIndex(current)
 		matched = cut < current.Length then current(cut).slots else matched
 		threads = Advance(cut < current.Length then current.Slice(0, cut) else current, value)
-		if threads.Length is 0 and matched.Length > 0
+		if threads.Length is 0 and (matched.Length > 0 or not scan)
 			return matched
 	List(Number)
+NextAt(origin Number) Number
+	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).NextAt(0) is 2
+	RegexMachine(RegexParser("a+b").Parsed, "xxx", 1).NextAt(0) is 4
+	step = steps(firstStep)
+	for Range(origin, text.Length)
+		if step.Accepts(text(value).number)
+			return value
+	text.Length + 1
 IsFound(start Number) Boolean
 	RegexMachine(RegexParser("abc|a|d").Parsed, "abd").Find(0) is (0, 1)
 	RegexMachine(RegexParser("ab|a").Parsed, "ab").Find(0) is (0, 2)
