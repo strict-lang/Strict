@@ -10,6 +10,7 @@ has inferred InferenceCache = InferenceCache.None
 has emission EmissionMemory = EmissionMemory.Empty
 has signatures Texts = List(Text)
 has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
+has signs Dictionary(Text, Text) = Dictionary(Text, Text)
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
@@ -22,16 +23,19 @@ Stamped(started Number) Answer
 	Character.Stamped(0).Fresh(".").Length is 0
 	mutable stamped = stamps
 	mutable noted = mentions
+	mutable signed = signs
 	for files
 		stamp = File(value).Modified < started then BinarySources.Stamp(value) else -1
 		if value is in stamps then stamps(value) is not stamp or stamp < 0 else true
 			stamped(value) = stamp
 			noted(value) = SourceFiles(".").Mention(value)
-	Answer(value, stamps = stamped, mentions = noted)
+			signed(value) = Sign(value)
+	Answer(value, stamps = stamped, mentions = noted, signs = signed)
 Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh("elsewhere").Length is 0
 	Character.Fresh(".").Length is 1
-	current is not folder then Dictionary(Text, TypeEntry) else Forget(Spread(Changed))
+	changed = Changed
+	current is not folder then Dictionary(Text, TypeEntry) else Forget((changed + Spread(Head(changed))).Unique)
 Forget(names Texts) Dictionary(Text, TypeEntry)
 	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0
@@ -47,6 +51,32 @@ Changed Texts
 	for stamps
 		if BinarySources.Stamp(value.Key) is not value.Value
 			Path(value.Key).FileName.text.Replace(".strict", "")
+Head(changed Texts) Texts slow
+	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
+	Answer(Character, signs = Dictionary((Sources.Last, "other"))).Head(List(Text) + "Number") is ("Number")
+	for stamps.Length > 0 then Paths else files
+		name = Path(value).FileName.text.Replace(".strict", "")
+		sign = value is in signs then signs(value) else ""
+		if name is in changed and (sign is "" or Sign(value) is not sign)
+			name
+Sign(path Text) Text slow
+	Character.Sign("./Missing.strict") is "" and Character.Sign("./Number.strict") is ""
+	if File(path).Exists is false
+		return ""
+	lines = File(path).ReadLines
+	IsDeclared(path, lines) then KeptInference.Empty.Signature(lines) else ""
+IsDeclared(path Text, lines Texts) Boolean
+	Character.IsDeclared("./Number.strict", "Go Number") is false
+	types = inferred.Result.joined.types
+	shape = TypeShape(lines)
+	found = types.MethodsOf(ResolveCheck.TypeName(path))
+	if found.names is not shape.MethodScope.names
+		return false
+	for shape.MethodScope.types
+		isGeneric = types.IsPlural(value) is false and "Generic" is in types.MembersOf(value).types
+		if found.names(index) is not in shape.ConstantScope.names and (isGeneric or found.types(index) is not value)
+			return false
+	true
 Spread(changed Texts) Texts slow
 	Character.Stamped(Time.Now).Spread(List(Text)).Length is 0
 	"Character" is in Character.Stamped(Time.Now).Spread(List(Text) + "Number")
