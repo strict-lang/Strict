@@ -83,6 +83,8 @@ Processed VmValue
 	HostedProcess(call).WrapResult(Process.RunTool(first, call.Arguments(1).text, HostedProcess(call).Seconds))
 Stored VmValue
 	Hosted(Existing).Stored.IsTrue
+	Directory.Delete("Compiler/output/Nested") is not Error
+	Directory.Create("Compiler/output/Nested/a/b") is not Error and Directory.Exists("Compiler/output/Nested/a/b")
 	if call.MethodName is "Write"
 		if "bytes" is in call.ParameterNames
 			File(Location).Write(BytesOf(call.Arguments.First))

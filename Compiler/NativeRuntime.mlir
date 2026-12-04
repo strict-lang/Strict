@@ -14661,16 +14661,36 @@
     return %current : f64
   }
   llvm.mlir.global internal constant @strict_directory_not_created("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00DirectoryNotCreated\00") : !llvm.array<36 x i8>
-  // Directory.Create: None when the directory is there afterwards, else an Error
+  // Directory.Create: None when the directory is there afterwards, else an Error; a missing parent is created first
   func.func private @strict_directory_created(%made: i1, %path: f64) -> f64 {
     %none = arith.constant 0.0 : f64
+    %nothing = arith.constant 0 : i64
     cf.cond_br %made, ^done(%none : f64), ^check
   ^check:
     %yes = arith.constant true
     %created = func.call @strict_boolean(%yes) : (i1) -> f64
     %exists = func.call @strict_directory_exists(%none, %path) : (f64, f64) -> f64
     %isThere = arith.cmpf oeq, %exists, %created : f64
-    cf.cond_br %isThere, ^done(%none : f64), ^failed
+    cf.cond_br %isThere, ^done(%none : f64), ^parent
+  ^parent:
+    %full = func.call @strict_folder_joined(%path) : (f64) -> f64
+    %fullName = func.call @strict_text_ptr(%full) : (f64) -> !llvm.ptr
+    %length = func.call @strict_parent_length(%fullName) : (!llvm.ptr) -> i64
+    %hasParent = arith.cmpi sgt, %length, %nothing : i64
+    cf.cond_br %hasParent, ^parentCheck, ^failed
+  ^parentCheck:
+    %count = arith.sitofp %length : i64 to f64
+    %folder = func.call @strict_text_cut(%full, %none, %count) : (f64, f64, f64) -> f64
+    %parentExists = func.call @strict_directory_exists(%none, %folder) : (f64, f64) -> f64
+    %isMissing = arith.cmpf one, %parentExists, %created : f64
+    cf.cond_br %isMissing, ^make, ^failed
+  ^make:
+    %parentMade = func.call @strict_directory_create(%none, %folder) : (f64, f64) -> f64
+    %isMade = arith.cmpf oeq, %parentMade, %none : f64
+    cf.cond_br %isMade, ^retry, ^done(%parentMade : f64)
+  ^retry:
+    %again = func.call @strict_directory_create(%none, %path) : (f64, f64) -> f64
+    cf.br ^done(%again : f64)
   ^failed:
     %nameLengths = llvm.mlir.addressof @strict_directory_not_created : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -19355,9 +19375,7 @@
   // opens with the mode ("wbN" or "abN"), creating missing folders of the path when the first try fails
   func.func private @strict_file_opened(%path: f64, %mode: !llvm.ptr) -> !llvm.ptr {
     %zero = arith.constant 0.0 : f64
-    %step = arith.constant 1 : i64
-    %slash = arith.constant 47 : i8
-    %backslash = arith.constant 92 : i8
+    %nothing = arith.constant 0 : i64
     %full = func.call @strict_folder_joined(%path) : (f64) -> f64
     %name = func.call @strict_text_ptr(%full) : (f64) -> !llvm.ptr
     %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
@@ -19365,31 +19383,40 @@
     %failed = llvm.icmp "eq" %file, %null : !llvm.ptr
     cf.cond_br %failed, ^folders, ^done(%file : !llvm.ptr)
   ^folders:
+    %length = func.call @strict_parent_length(%name) : (!llvm.ptr) -> i64
+    %hasParent = arith.cmpi sgt, %length, %nothing : i64
+    cf.cond_br %hasParent, ^retry, ^done(%file : !llvm.ptr)
+  ^retry:
+    %count = arith.sitofp %length : i64 to f64
+    %folder = func.call @strict_text_cut(%full, %zero, %count) : (f64, f64, f64) -> f64
+    %created = func.call @strict_directory_create(%zero, %folder) : (f64, f64) -> f64
+    %again = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    cf.br ^done(%again : !llvm.ptr)
+  ^done(%result: !llvm.ptr):
+    return %result : !llvm.ptr
+  }
+  // the length of the folder part of a C path, before its last / or \ after the first character, 0 when it has none
+  func.func private @strict_parent_length(%name: !llvm.ptr) -> i64 {
+    %nothing = arith.constant 0 : i64
+    %step = arith.constant 1 : i64
+    %slash = arith.constant 47 : i8
+    %backslash = arith.constant 92 : i8
     %length = llvm.call @strlen(%name) : (!llvm.ptr) -> i64
-    cf.br ^character(%step : i64)
+    %last = arith.subi %length, %step : i64
+    cf.br ^character(%last : i64)
   ^character(%index: i64):
-    %more = arith.cmpi slt, %index, %length : i64
-    cf.cond_br %more, ^check, ^retry
+    %more = arith.cmpi sge, %index, %step : i64
+    cf.cond_br %more, ^check, ^done(%nothing : i64)
   ^check:
     %slot = llvm.getelementptr %name[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %character = llvm.load %slot : !llvm.ptr -> i8
     %isSlash = arith.cmpi eq, %character, %slash : i8
     %isBackslash = arith.cmpi eq, %character, %backslash : i8
     %isSeparator = arith.ori %isSlash, %isBackslash : i1
-    cf.cond_br %isSeparator, ^create, ^next
-  ^create:
-    %count = arith.sitofp %index : i64 to f64
-    %folder = func.call @strict_text_cut(%full, %zero, %count) : (f64, f64, f64) -> f64
-    %created = func.call @strict_directory_create(%zero, %folder) : (f64, f64) -> f64
-    cf.br ^next
-  ^next:
-    %following = arith.addi %index, %step : i64
-    cf.br ^character(%following : i64)
-  ^retry:
-    %again = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    cf.br ^done(%again : !llvm.ptr)
-  ^done(%result: !llvm.ptr):
-    return %result : !llvm.ptr
+    %previous = arith.subi %index, %step : i64
+    cf.cond_br %isSeparator, ^done(%index : i64), ^character(%previous : i64)
+  ^done(%result: i64):
+    return %result : i64
   }
   // a file that already exists keeps its line endings: CRLF when its first line ends with one, also for lines that
   // still carry their CR (split from a CRLF text), so agents and tools stop flipping every line of a file back and forth
