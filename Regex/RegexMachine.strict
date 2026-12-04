@@ -10,14 +10,14 @@ Find(start Number, withGroups = true) Numbers
 	RegexMachine(RegexParser("((a+)?b)*|(a|)+").Parsed, "aaaaaaaaaab").Find(0) is (0, 11, 0, 11, 0, 10, -1, -1)
 	RegexMachine(RegexParser("((a+)?b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 4, 0, 3)
 	RegexMachine(RegexParser("(?:(a*)b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 3)
-	Slots is 2 or not withGroups then RunNoGroups(start) else RunFrom(start, true)
-RunFrom(origin Number, scan Boolean) Numbers
-	Plus.RunFrom(1, false) is (1, 4)
-	mutable runs = scan then List(RegexThread) else Add(List(RegexThread), RegexThread(0, Fresh), origin)
+	Slots is 2 or not withGroups then RunNoGroups(start) else RunFrom(start, true, RegexThread(0, Fresh))
+RunFrom(origin Number, scan Boolean, seed RegexThread) Numbers
+	Plus.RunFrom(1, false, RegexThread(0, Plus.Fresh)) is (1, 4)
+	mutable runs = scan then List(RegexThread) else Add(List(RegexThread), seed, origin)
 	mutable matched = List(Number)
 	mutable at = scan and firstStep >= 0 then NextAt(origin) else origin
 	for as long as at <= text.Length and (runs.Length > 0 or scan and matched.Length is 0)
-		current = scan and matched.Length is 0 then Add(runs, RegexThread(0, Fresh), at) else runs
+		current = scan and matched.Length is 0 then Add(runs, seed, at) else runs
 		cut = MatchIndex(current)
 		matched = cut < current.Length then current(cut).slots else matched
 		runs = Advance(cut < current.Length then current.Slice(0, cut) else current, at)
@@ -115,7 +115,7 @@ RunNoGroups(origin Number) Numbers
 	mutable matched = List(Number)
 	mutable at = firstStep >= 0 then NextAt(origin) else origin
 	for as long as at <= text.Length and (active.Length > 0 or matched.Length is 0)
-		current = matched.Length is 0 then AddStep(active, 0, at, at) else active
+		current = matched.Length is 0 then AddStep(active, firstStep.Maximum(0), at, at) else active
 		cut = MatchStep(current)
 		matched = cut < current.Length then (current(cut), at) else matched
 		active = StepOnly(cut < current.Length then current.Slice(0, cut) else current, at)
