@@ -35,6 +35,7 @@ jobs:
       NATIVE: ${{ matrix.native }}
       PART: ${{ matrix.part }}
       OPTIONS: ${{ matrix.options }}
+      STRICT_GPU: cpu
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -113,6 +114,7 @@ jobs:
     env:
       UNITS: Compression Validators Examples Math Networking Json Xml Binary
       NATIVE: Compression Validators Examples Math Json Xml Binary Runtime Expressions
+      STRICT_GPU: cpu
     defaults:
       run:
         shell: bash
