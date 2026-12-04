@@ -8,7 +8,7 @@ constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
 	TestBudget.Finish(0) * 0 + TestBudget.Start("", 1) * 0 is 0
-	TestBudget.Finish(Process.Elapsed + 1000000) is 0
+	TestBudget.Finish(1000000000000) is 0
 	arguments = call.Arguments
 	if call.MethodName is in ("Start", "Watch")
 		return VmValue.OfNumber(TestBudget.Watch(arguments(0).text, arguments(1).number))
