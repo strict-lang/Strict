@@ -19,6 +19,8 @@ constant VectorTypes = KnownTypes(List(Text) + "Vector2", List(Scope) + Scope(Li
 constant Vectors = TypeCodegen("Strict/C", List(Text), TypeInference(VectorTypes, List(Scope) + KnownTypes.NoMembers), List(Text))
 constant Texted = TypeCodegen("Strict/Digit", ("has a Number", "to Text", "\t\"c\""), NoTypes, List(Text))
 constant Leveled = TypeCodegen("Strict/L", ("has level = Fast", "constant Fast = \"a\""), NoTypes, List(Text))
+constant Users = TypeCodegen("Strict/User", Inferring.Aliased.shapes(2).lines, Inferring.Aliased.Refine(Inferring.Aliased.Raw), List(Text))
+constant HolderItems = HeaderTokens(Tokenizer("constant Items = Holder.Items").Tokens)
 constant Flats = (Scope(("from", "from types", "items default"), ("items", "Texts", "Plain.Flat")), KnownTypes.NoMembers)
 constant Filling = TypeInference(KnownTypes(DefaultInstance.Bags, parameters = Flats), DefaultInstance.Computing.constants)
 constant Defaulted = TypeCodegen("Strict/Bag", ("has items Texts = Plain.Flat", "Count Number", "\titems.Length"), Filling, List(Text))
@@ -56,6 +58,7 @@ Members List(MemberEntry) slow
 	members
 Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(Logging, 0, Unscoped).typeName is "Strict/Logger" and Aliased.typeName is "Strict/Text"
+	Users.Member(HolderItems, 0, Unscoped).typeName is "Strict/List(Item)"
 	Hello.Member(HeaderTokens("constant", "Add"), 0, Unscoped).initial.First.payload is (1, 0, 0)
 	Hello.Member(Alpha, 0, Unscoped).initial.First.payload is (1, 1, 0)
 	Hello.Member(HeaderTokens("has", "x", "Number", "with", "value", ".", "Bits", "is", "32"), 0, Unscoped).Bits is 32
@@ -64,11 +67,11 @@ Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	typed = header.DeclaredType(1)
 	isDefaulted = "=" is in header.tokens
 	own = isDefaulted then methods.TypeOf(typed) else ""
-	known = inference.types.MembersOf(Generator.target.TypeName)
+	target = Generator.target.TypeName
+	known = isConstant then inference.types.MethodsOf(target) else inference.types.MembersOf(target)
 	inferred = own is "" and isDefaulted then known.TypeOf(header.MemberName) else own
 	declared = Scope(List(Text) + header.MemberName, List(Text) + (inferred is "" then typed else inferred))
-	member = Instantiation(inference.types).Members(Generator.target.TypeName, declared)
-	type = Generator.target.FullName(Concrete(member.types.First))
+	type = Generator.target.FullName(Concrete(Instantiation(inference.types).Members(target, declared).types.First))
 	MemberEntry(header.MemberName, type, InitialOf(header, position), isConstant).Limited(Text.Combine(header.tokens, " "))
 InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
 	Hello.InitialOf(HeaderTokens("has", "count", "Number"), 0).Length is 0
