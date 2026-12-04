@@ -1,3 +1,8 @@
 has number with value >= 0 and value <= Max and value.Bits is 8
 constant Max = 255
 constant Values = 256
+constant Digits = "0123456789ABCDEF"
+Hex Text
+	Byte(10).Hex is "0A"
+	Byte(255).Hex is "FF" and Byte(0).Hex is "00"
+	Digits((number / 16).Floor) to Text + Digits(number % 16) to Text

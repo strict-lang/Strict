@@ -18,10 +18,11 @@ Large features, difficult or long work and far fetched things, kept here until s
 
 ## Speed, waiting (from performance.md 2026-12-03, old texts: `git show 52f45183:performance.md`)
 - Result reuse on again (off since e0e98c0f): Ben's practice 408 to 374 s, Examples/Evaluation 2 to 3 times; measure Ben and Solver first, owner decides; `CheckReuseCases`, `obj/pending/reuse-plan.md`.
-- Text.Repeat and byte helpers (hex, little endian, `\HH`) for agents' scripts instead of Python: new methods of root types, owner decides; small.
+- `\HH` byte escapes in texts for agents' scripts instead of Python (Text.Repeat, Byte.Hex, Number.Bytes and Range.Slice are in, Byte(hex) comes with the next install): owner decides; small.
 - 32 bit members of number-only types as 4 byte words: not measured; weeks; every reader of member slots changes.
 - Incremental marking for framed programs: the one full collection of ParticleStress 1M is 38 to 58 ms, slices of 1 ms at frame ends; weeks.
 - In-process lowering of more than 40 KB changed MLIR: library from the LLVM release, a thread per part; gain not measured; large; `Compiler/Lowering`, [BuildSpeedAnalysis.md](BuildSpeedAnalysis.md).
+- Project rules in `strict check` run on the VM even for methods marked native: a DeltaEngine rule took 24 s (stopped at 10 s), 28 s on the VM against 3.7 s natively; run them natively when marked native (DeltaEngine, 2026-12-04).
 - Dictionaries on the VM are searched pair by pair: 16000 keys 1.8 s, 0.1 s with an index on the native side table; medium; no workload above 64 pairs known.
 - Regex Replace with groups on 48 KB (`pair_replace`, Python 76 ms): profiled natively (2696ee87..4da037a0) at 262.98 ms total: `Spans(false)` matching 126.58 ms, `Spans(true)` group tracking (`RunFrom` `RegexThread` + `FillAt` slot copies) +108.72 ms (235.3 ms total), `Expand` (5,400 calls) 24.1 ms, result `Substring` + `Combine` 3.58 ms; `FindAll` 113-129 ms; closing the gap needs replacing `RegexThread` + `slots` copies in `RunFrom` with flat buffers; `Regex/RegexMachine`.
 

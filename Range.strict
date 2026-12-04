@@ -18,6 +18,11 @@ Sum Number
 	Range(42, 45).Sum is 42 + 43 + 44
 	for
 		index
+Slice(start Number, count Number) Numbers
+	Range(2, 10).Slice(1, 3) is (3, 4, 5)
+	Range(5, 0).Slice(0, 2) is (5, 4)
+	Range(1, 3).Slice(2, 0) is List(Number)
+	(value to Numbers).Slice(start, count)
 Reverse Range
 	Range(0, 5).Reverse is Range(4, -1)
 	Range(1, 4).Reverse is Range(3, 0)
