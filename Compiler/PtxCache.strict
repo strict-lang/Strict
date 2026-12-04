@@ -4,6 +4,7 @@ constant Single = PtxCache("Compiler/output/Single")
 constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
 constant Reducing = PtxCache("Compiler/output/Reducing")
 constant Known = PtxCache("Compiler/output/Known")
+constant Unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
 constant Doubles = Text.Combine(MlirGpu.Export(DeviceBuild.Doubling), ",")
 constant Combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
@@ -95,7 +96,7 @@ Fingerprint(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Text
 Share(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	Known.Save((".ptx", ".shared.mlir"), ("// known", Fingerprint("x", false, DeviceBuild.Missing, ""))) is not Error
 	Known.Share("x", false, DeviceBuild.Missing) is ("// known")
-	Known.Share("y", false, DeviceBuild.Missing) is Error("DirectoryNotCreated")
+	Known.Share("y", false, Unwritable) is Error("DirectoryNotCreated")
 	direct = Fingerprint(device, isTiling, builder, "")
 	isReady = builder.isShipped is false or File(base + ".fatbin").Exists
 	known = isReady then Previous(direct, isTiling, ".shared.mlir") else List(Text)
