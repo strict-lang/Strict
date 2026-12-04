@@ -48,9 +48,10 @@ Prepare(chunks List(Texts), root Text, base Text) Texts
 	if chunks.Length is 1
 		return List(Text) + ""
 	jobs = Pending(chunks, root, base)
-	finished = ToolRunner(NativeCompiler.Executable(root)).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)")
+	strict = NativeCompiler.Executable(root, Process.Current.executable)
+	finished = ToolRunner(strict).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)")
 	for chunks
-		finished.Length is jobs.Length then Chunk(base, index) else ""
+		finished.Length is jobs.Length and IsKept(Chunk(base, index), value, root) then Chunk(base, index) else ""
 Pending(chunks List(Texts), root Text, base Text) Texts
 	NativeChunks("*").Save(Chunk(Pended, 0), ".", NativeFolder.Hellos) is not Error
 	NativeChunks("*").Pending((NativeFolder.Hellos, NativeFolder.Hellos), ".", Pended).Length is 1
@@ -78,11 +79,11 @@ IsKept(output Text, paths Texts, root Text) Boolean
 	lines = stamp.ReadLines
 	lines.First is Key(paths, root) and NativeCache.Adding.Matches(lines.Slice(1, lines.Length - 1))
 Key(paths Texts, root Text) Text
-	NativeChunks("*").Key(List(Text) + "A.strict", ".") is ".\t*\tA.strict"
-	Text.Combine((root, selection) + paths, "\t")
+	NativeChunks("*").Key(List(Text) + "A.strict", ".") is BinarySources.CompilerStamp + "\t.\t*\tA.strict"
+	Text.Combine((BinarySources.CompilerStamp to Text, root, selection) + paths, "\t")
 Stamp(output Text, paths Texts, root Text, types List(TypeEntry))
 	NativeChunks.Stamp(Unsaved, List(Text) + "Examples/Sum.strict", ".", List(TypeEntry)) is not Error
-	mutable inputs = List(Text) + Process.Current.executable
+	mutable inputs = List(Text)
 	for paths
 		inputs = inputs + (Path(value).PathOnly.text + "/*")
 	for types

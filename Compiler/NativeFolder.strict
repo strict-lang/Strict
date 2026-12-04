@@ -56,7 +56,7 @@ Files(folder Text) Texts
 Collect(path Text, root Text) List(TypeEntry)
 	NativeFolder.Collect("Examples/NativeAdd/native", ".").Length is 0
 	folders = Directory.Exists(path) and isRecursive then ResolveCheck.Tree(path) else List(Text) + path
-	chunks = NativeChunks.Of(folders, File(NativeCompiler.Executable(root)).Exists)
+	chunks = NativeChunks.Of(folders, File(NativeCompiler.Executable(root, Process.Current.executable)).Exists)
 	counted = NativeChunks(selection).Compile(chunks, root, NativeBuild.Output(path, false))
 	mutable mains = List(Mutable(TypeEntry))
 	mutable used = List(Mutable(TypeEntry))
