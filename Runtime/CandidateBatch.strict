@@ -11,10 +11,10 @@ Source(head Text, tail Text) Text
 	constants = Constants(tail.Lines)
 	Text.Combine(lines.Slice(0, end) + constants + lines.Slice(end, lines.Length - end) + (tail.Lines - constants), "\n")
 Serve(execute Execute) Answer slow
-	Absent.Serve(Execute).code is 1
+	Absent.Serve(Execute) is Error("FileNotFound: Missing.txt")
 	Count(File(request.Candidates).ReadText, execute)
 Count(tails Text, execute Execute) Answer slow
-	Absent.Count("\tinput\n---\n\tinput * input", Execute).code is 2
+	Absent.Count("\tinput\n---\n\tinput * input", Execute) is Error("FileNotFound: Missing.strict")
 	answer = Test(tails.Split("\n---\n"), 0, execute, File(request.rest(0)).ReadText)
 	File(FileCompiler.Normalize(request.rest(0))).InMemory("")
 	answer

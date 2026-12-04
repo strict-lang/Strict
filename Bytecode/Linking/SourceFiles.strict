@@ -106,7 +106,7 @@ Packages(file Text) Texts
 	if Memo.Has(file, kind)
 		cached = Memo.Texts(file, kind)
 		return cached.First is Nothing then List(Text) else cached
-	found = PackagesIn(File(file).ReadLines)
+	found = PackagesIn(Fusion.Read(file))
 	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then List(Text) else stored
 Heads(files Texts) Texts
@@ -115,7 +115,7 @@ Heads(files Texts) Texts
 	mutable heads = List(Mutable(Text))
 	for files
 		cached = Memo.Texts(value, kind)
-		found = cached.Length > 0 then cached else List(Text) + Nothing + Mentions(File(value).ReadLines).Heads
+		found = cached.Length > 0 then cached else List(Text) + Nothing + Mentions(Fusion.Read(value)).Heads
 		stored = cached.Length > 0 then cached else Memo.Keep(value, kind, found)
 		heads = heads + stored.Slice(1, stored.Length - 1)
 	heads.Unique
@@ -125,7 +125,7 @@ Mention(file Text) Texts
 	cached = Memo.Texts(file, kind)
 	if cached.Length > 0
 		return cached.First is Nothing then List(Text) else cached
-	found = Mentions(File(file).ReadLines).Types
+	found = Mentions(Fusion.Read(file)).Types
 	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then found else stored
 PackagesIn(lines Texts) Texts

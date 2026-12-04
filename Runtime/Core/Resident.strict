@@ -94,7 +94,7 @@ Accept(server Number, built Number, limit = IdleSeconds) Number slow
 	mutable idle = 0
 	own = File(Process.Current.executable)
 	stamp = File(Stamped)
-	for as long as idle < limit and own.Modified is built and Socket.Port(server) to Text is in stamp.ReadLines
+	for as long as idle < limit and own.Modified is built and stamp.Exists and Socket.Port(server) to Text is in stamp.ReadLines
 		waited = Socket.Waiting(server, WakeSeconds)
 		if waited is not 0
 			return waited is Error then Unaccepted else Take(server, built)

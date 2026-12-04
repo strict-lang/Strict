@@ -6,3 +6,7 @@
 - strict run of a file in obj does not find a type of another file in obj, even in the same folder (Ben's obj/Columns/Scratch.strict using obj/Columns/Columns.strict: 'Scratch.strict: Columns'), so a script can't use a prototype kept in obj (2026-12-04)
 - strict test, build and run accept a non-ASCII character in a string of a test line ('Ä:/x', BenServer); only strict check reports SourceMustBeAscii (2026-12-04)
 - in a for over two lists nested inside another for, outer.value names something other than the outer loop's element and nothing warns; it should name the outer element or be refused (Ben, 2026-12-04)
+- a native test exe built by another compiler counts as up to date (strict test <folder> native says 'Tests up to date' while its Tests.test.exe is newer than the sources); the check should also compare the compiler that built it (2026-12-04)
+- Process.Find or Launch with a relative path launches nothing and returns pid 0 without an Error; it should resolve the path or give an Error (BenServer, 2026-12-04)
+- in a mutation run, reading past the end of a list or text passes silently instead of failing the mutant, so such mutants survive or die by luck; to check: only in mutation runs or also in normal VM runs (DeltaEngine, 2026-12-04)
+- Runtime/Execute.strict:173 (Execute.Summary of Examples/Sum.strict ends with ' stored' exactly when SlowTests.CountStored is >= 0) fails on the VM with the installed strict.exe and with stage 105, passes natively; it depends on the state of Examples/obj/Sum.strictbinary (2026-12-04)
