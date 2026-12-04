@@ -7,6 +7,8 @@ constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict")))
 constant Checking = ArgumentTypes(Operating.inference)
 constant None = KnownTypes.NoMembers
+constant Arithmetic = "MethodNotFound: Character.*, a Character has no arithmetic, write c.number * 2"
+constant Coded = "ArgumentTypeMismatch: Number.+ got a Character, write c.number"
 constant Both = Scope(("iterator", "elements"), ("Iterator", "Generics"))
 constant Holding = (Scope(("number", "name"), ("Number", "Text")), Scope("number", "Number"), None, Scope(("name", "line"), ("Text", "Number")), Scope(("number", "name"), ("Number", "Text")), Both, Both)
 constant Adding = (None, None, Scope("+", "Number"), None, Scope("+", "Money"), None, None)
@@ -53,7 +55,23 @@ Operator(node SyntaxNode, scope Scope, current Scope) Text
 	isGeneric = left is "Generic" or right is "Generic"
 	if isJoined or isGeneric or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
 		return ""
-	Compare(node, left, right)
+	refused = Refuse(node, left, right)
+	refused is "" then Compare(node, left, right) else refused
+Refuse(node SyntaxNode, left Text, right Text) Text
+	Operating.Refuse(SyntaxParser(Tokenizer("c * 2").Tokens).Parse, "Character", "Number") is Arithmetic
+	Operating.Refuse(SyntaxParser(Tokenizer("1 + c").Tokens).Parse, "Number", "Character") is Coded
+	Operating.Refuse(SyntaxParser(Tokenizer("c > 2").Tokens).Parse, "Character", "Number") is ""
+	Operating.Refuse(SyntaxParser(Tokenizer("c + \"a\"").Tokens).Parse, "Character", "Text") is ""
+	Operating.Refuse(SyntaxParser(Tokenizer("Length - 1").Tokens).Parse, "Character", "Number") is ""
+	first = node.children(0)
+	if first.Kind is "Identifier" and first.text(0).Lower is not first.text(0)
+		return ""
+	if left is "Character" and node.text is in ("-", "*", "/", "%")
+		written = (node.children(0) to Text) + ".number " + node.text + " " + (node.children(1) to Text)
+		return "MethodNotFound: Character." + node.text + ", a Character has no arithmetic, write " + written
+	isCoded = left is "Number" and right is "Character" and node.text is in ("+", "-", "*", "/", "%", "^")
+	coded = "ArgumentTypeMismatch: Number." + node.text + " got a Character, write " + (node.children(1) to Text)
+	isCoded then coded + ".number" else ""
 Compare(node SyntaxNode, left Text, right Text) Text
 	Operating.Compare(Parse(9), "Number", "Text").StartsWith("ArgumentTypeMismatch: Number.-")
 	Operating.Compare(Parse(9), "Number", "Number") is ""
