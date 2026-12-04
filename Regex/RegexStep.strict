@@ -27,6 +27,10 @@ Accepts(code Number) Boolean
 		if code >= ranges(value * 2) and code <= ranges(value * 2 + 1)
 			return isNegated is false
 	isNegated
+CanCross(at Number, length Number) Boolean
+	RegexStep(Jump).CanCross(0, 1) and RegexStep(Begin).CanCross(0, 1)
+	RegexStep(Begin).CanCross(1, 1) is false and RegexStep(End).CanCross(1, 1)
+	Kind is Jump or Kind is Save or Kind is Begin and at is 0 or Kind is End and at is length
 Literal(code Number) RegexStep
 	RegexStep.Literal(97).Accepts(97)
 	RegexStep.Literal(97).Accepts(98) is false

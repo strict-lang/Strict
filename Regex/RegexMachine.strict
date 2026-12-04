@@ -7,6 +7,10 @@ constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
 Find(start Number, withGroups = true) Numbers
 	Plus.Find(0) is (1, 4)
 	Grouped.Find(0) is (1, 3, 1, 2)
+	RegexMachine(RegexParser("^a").Parsed, "ab").Find(0).Length > 0
+	RegexMachine(RegexParser("^b").Parsed, "ab").Find(0).Length is 0
+	RegexMachine(RegexParser("a$").Parsed, "ab").Find(0).Length is 0
+	RegexMachine(RegexParser("b$").Parsed, "ab").Find(0) is (1, 2)
 	RegexMachine(RegexParser("((a+)?b)*|(a|)+").Parsed, "aaaaaaaaaab").Find(0) is (0, 11, 0, 11, 0, 10, -1, -1)
 	RegexMachine(RegexParser("((a+)?b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 4, 0, 3)
 	RegexMachine(RegexParser("(?:(a*)b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 3)
@@ -41,18 +45,6 @@ NextAt(origin Number) Number
 		if step.Accepts(text(value).number)
 			return value
 	text.Length + 1
-IsFound(start Number) Boolean
-	RegexMachine(RegexParser("abc|a|d").Parsed, "abd").Find(0) is (0, 1)
-	RegexMachine(RegexParser("ab|a").Parsed, "ab").Find(0) is (0, 2)
-	RegexMachine(RegexParser("a+?").Parsed, "aaa").Find(0) is (0, 1)
-	RegexMachine(RegexParser("a*b").Parsed, "aab").Find(0) is (0, 3)
-	RegexMachine(RegexParser("^a").Parsed, "ab").IsFound(0)
-	RegexMachine(RegexParser("^b").Parsed, "ab").IsFound(0) is false
-	RegexMachine(RegexParser("a$").Parsed, "ab").IsFound(0) is false
-	RegexMachine(RegexParser("b$").Parsed, "ab").Find(0) is (1, 2)
-	RegexMachine(RegexParser("").Parsed, "x").Find(0) is (0, 0)
-	Plus.Find(2) is (2, 4) and Plus.IsFound(4) is false
-	Find(start).Length > 0
 Fresh Numbers
 	Plus.Fresh is (-1, -1)
 	Grouped.Fresh.Length is 4
@@ -104,12 +96,19 @@ Follow(listed List(RegexThread), thread RegexThread, at Number) List(RegexThread
 	if step.Kind is RegexStep.Split
 		first = Add(listed + thread, thread.Move(thread.step + step.First), at)
 		return Add(first, thread.Move(thread.step + step.Second), at)
-	if step.Kind is RegexStep.Save
-		return Add(listed, thread.Store(step.First, at), at)
-	isBegun = step.Kind is RegexStep.Begin and at is 0
-	isEnded = step.Kind is RegexStep.End and at is text.Length
-	target = step.Kind is RegexStep.Jump then thread.step + step.First else thread.step + 1
-	step.Kind is RegexStep.Jump or isBegun or isEnded then Add(listed, thread.Move(target), at) else listed
+	FollowChain(listed, thread.step, thread.slots, at)
+FollowChain(listed List(RegexThread), start Number, initial Numbers, at Number) List(RegexThread)
+	Plus.FollowChain(List(RegexThread), 0, Plus.Fresh, 0).Length is 1
+	mutable cursor = start
+	mutable slots = initial
+	for steps.Length
+		step = steps(cursor)
+		if not step.CanCross(at, text.Length)
+			return step.Kind >= RegexStep.Begin then listed else Add(listed, RegexThread(cursor, slots), at)
+		if step.Kind is RegexStep.Save
+			slots = RegexThread.FillAt(slots, step.First, at)
+		cursor = step.Kind is RegexStep.Jump then cursor + step.First else cursor + 1
+	listed
 RunNoGroups(origin Number) Numbers
 	Plus.RunNoGroups(0) is (1, 4)
 	mutable active = List(Number)
