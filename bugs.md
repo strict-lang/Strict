@@ -1,1 +1,3 @@
 - native: a Text or list of an instance that does not exist (a member of its own type, read in a branch of a test's method) ends with AccessViolation, on the VM it is the Error MemberNeedsInstance (2026-12-03, obj/trial/unset/Outer5)
+- Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
+- Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
