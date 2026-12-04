@@ -18,6 +18,8 @@ constant Boxed = TypeEntry("Strict/obj/Own(Passing)", List(MemberEntry), List(Me
 constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Kept = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v")))
 constant Warm = Answer(0, Known, emission = Kept)
+constant Logging = Answer(Character, inferred = InferenceCache.Logged)
+constant LoggerLines = ("has textWriter", "Log(text)", "	textWriter.Write(text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
@@ -67,6 +69,8 @@ Sign(path Text) Text slow
 	IsDeclared(path, lines) then KeptInference.Empty.Signature(lines) else ""
 IsDeclared(path Text, lines Texts) Boolean
 	Character.IsDeclared("./Number.strict", "Go Number") is false
+	Logging.IsDeclared("./Logger.strict", LoggerLines)
+	Logging.IsDeclared("./Logger.strict", LoggerLines.Slice(0, 3) + "Capture(isCapturing Boolean) Number slow") is false
 	types = inferred.Result.joined.types
 	shape = TypeShape(lines)
 	found = types.MethodsOf(ResolveCheck.TypeName(path))

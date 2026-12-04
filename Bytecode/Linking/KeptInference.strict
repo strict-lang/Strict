@@ -54,6 +54,11 @@ Signature(lines Texts) Text
 	Empty.Signature(("Run", "\t1")) is Empty.Signature(("Run", "\t2"))
 	Empty.Signature(("has items Generics", "Run", "\t1")) is not Empty.Signature(("has items Numbers", "Run", "\t1"))
 	Empty.Signature(Reading) is not Empty.Signature(("mutable n Number", "Go Number", "\tn = 1"))
+	Empty.Signature(("has a", "Run")) is not Empty.Signature(("has a", "has b = 1", "Run"))
+	Empty.Signature(("constant Limit = 1", "Run")) is not Empty.Signature(("constant Limit = 2", "Run"))
+	Empty.Signature(("Go(extra = 1) Number", "\textra")) is not Empty.Signature(("Go(extra = 2) Number", "\textra"))
+	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Text", "\t\"1\""))
+	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Number", "\t1", "Extra Number", "\t5"))
 	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods
 	Text.Combine(Unindent(lines) + marks, "\n")
 Unindent(lines Texts) Texts
