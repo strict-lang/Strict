@@ -92,7 +92,9 @@ Next(machine RegexMachine, start Number) Numbers
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
 	Pair.Next(RegexMachine(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
 	Pair.Next(RegexMachine(Pair.steps, "x, a"), 0).Length is 0
-	begun = Begin(machine.text, start)
+	if prefix is ""
+		return machine.Find(start)
+	begun = machine.text.IndexOf(prefix, start)
 	begun >= 0 then machine.Find(begun) else List(Number)
 Begin(text Text, start Number) Number
 	Regex("bc").Begin("abcbc", 2) is 3 and Regex("bc").Begin("abc", 2) is Number.NotFound
