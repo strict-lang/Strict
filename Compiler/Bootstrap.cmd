@@ -3,6 +3,7 @@ rem Builds a seed compiler from Bootstrap.mlir without any Strict binary, with i
 rem needs mlir-opt, mlir-translate and clang; the seed has no GPU code, so its compiler runs on the CPU
 setlocal
 cd /d "%~dp0"
+if "%~1"==":part" goto :part
 rem an old strict server would answer the new strict.exe
 if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
 
@@ -11,6 +12,7 @@ set "MSYS_BIN=C:\msys64\ucrt64\bin"
 set "LLVM_BIN=C:\Program Files\LLVM\bin"
 set "MLIR_OPT=%MSYS_BIN%\mlir-opt.exe"
 set "MLIR_TRANSLATE=%MSYS_BIN%\mlir-translate.exe"
+set "LLVM_SPLIT=%MSYS_BIN%\llvm-split.exe"
 rem mlir-translate 23 writes f0x hex floats. The clang beside the SDK can be older and reject them.
 rem CI keeps the matching 23.1.3 MSVC clang in Tools; use that when it is there, else the LLVM install.
 set "TOOLS_CLANG=%~dp0..\Tools\LLVM-23.1.3-Windows\bin\clang.exe"
@@ -34,6 +36,7 @@ set "CLANG_MISSING=0"
 set "REPO=https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-"
 if not exist "%MLIR_OPT%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%MLIR_TRANSLATE%" set "MSYS_TOOLS_MISSING=1"
+if not exist "%LLVM_SPLIT%" set "MSYS_TOOLS_MISSING=1"
 if not exist "%CLANG%" set "CLANG_MISSING=1"
 
 if "%MSYS_TOOLS_MISSING%%CLANG_MISSING%"=="00" goto :tools_ready
@@ -207,26 +210,46 @@ set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-f
 "%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
 echo [%TIME%] Step 2 of 5: translating to LLVM IR (about 10 s)
 "%MLIR_TRANSLATE%" --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
-echo [%TIME%] Step 3 of 5: compiling the seed compiler, one clang on one core that prints nothing (2 to 4 minutes)
-rem -O1: the seed only builds strict.exe once and is as fast at that as with -O3, the compile takes a quarter less
-"%COMPILE_CLANG%" NativeCompiler.ll ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
+echo [%TIME%] Step 3 of 5: compiling the seed compiler in 8 parts side by side (about 10 s)
+rem one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side.
+rem The parts are text so the GNU wrapper can drop the MSVC library lines. -O1: the seed only builds strict.exe once
+del /q NativeCompiler.part* 2>nul
+"%LLVM_SPLIT%" -S -j 8 -o NativeCompiler.part NativeCompiler.ll || exit /b 1
+for /l %%P in (0,1,7) do start "" /b cmd /c ""%~f0" :part %%P"
+:parts_wait
+ping -n 2 127.0.0.1 >nul
+for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.done goto :parts_wait
+for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok goto :part_failed
+"%COMPILE_CLANG%" NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
+del /q NativeCompiler.part*
 cd ..
 set "GPU=%STRICT_GPU%"
 set "STRICT_GPU=0"
-rem the seed replaces an existing strict.exe only after its old install checks, which a first build does not need
-if not exist strict.exe goto :seed_build
-if not exist obj mkdir obj
-move /y strict.exe obj\strict.before-bootstrap.exe >nul || exit /b 1
-echo The strict.exe that was here is now obj\strict.before-bootstrap.exe
-:seed_build
-echo [%TIME%] Step 4 of 5: the seed builds strict.exe, each phase prints a line when it is done (2 to 4 minutes)
+rem a strict.exe that is here stays until a new one passed the install checks: the seed builds a stage beside it.
+rem A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped
+set "SEEDED=strict.exe"
+if exist strict.exe set "SEEDED=strict.stageseed.exe"
+if exist strict.exe set "STRICT_STAGE=seed"
+if not exist strict.exe set "STRICT_BOOTSTRAP=1"
+echo [%TIME%] Step 4 of 5: the seed builds %SEEDED%, each phase prints a line when it is done (2 to 4 minutes)
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
 Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || exit /b 1
-rem a seed older than Compiler/Strict.strict puts strict.exe next to it
-if exist Compiler\strict.exe move /y Compiler\strict.exe strict.exe >nul
+set "STRICT_STAGE="
 del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
 set "STRICT_GPU=%GPU%"
-echo [%TIME%] Step 5 of 5: strict.exe builds itself with GPU code, then a second stage and the install checks (5 to 10 minutes)
+echo [%TIME%] Step 5 of 5: %SEEDED% builds strict.exe with GPU code, then a second stage and the install checks (5 to 10 minutes)
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
-.\strict.exe build strict || exit /b 1
+.\%SEEDED% build strict || exit /b 1
+if "%SEEDED%"=="strict.stageseed.exe" .\strict.stageseed.exe stop >nul 2>&1
+if "%SEEDED%"=="strict.stageseed.exe" del strict.stageseed.exe
 echo [%TIME%] Built %CD%\strict.exe
+exit /b 0
+
+:part_failed
+for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok type NativeCompiler.part%%P.log
+exit /b 1
+rem one part of step 3, started by the script itself with :part and the number
+:part
+"%COMPILE_CLANG%" -c -x ir NativeCompiler.part%2 -o NativeCompiler.part%2.o -O1 -march=native -Wno-override-module %TARGET_FLAGS% >NativeCompiler.part%2.log 2>&1 && echo ok>NativeCompiler.part%2.ok
+echo done>NativeCompiler.part%2.done
+exit /b 0

@@ -6,7 +6,7 @@ constant Seconds = 300
 constant Missing = GateChecks("no.exe")
 Refusal Text slow
 	Missing.Refusal.StartsWith("CheckServer (1 of 8 run)") or Intermediates.IsWindows is false
-	if Intermediates.IsWindows is false
+	if IsSkipped(Process.Variable("STRICT_BOOTSTRAP"))
 		return ""
 	started = Process.Elapsed
 	for Programs
@@ -15,6 +15,9 @@ Refusal Text slow
 			return Stop(Report(index, ran.Output + ran.error))
 	Phases.Report(Programs.Length + " Check programs passed", started)
 	Stop("")
+IsSkipped(bootstrap Text) Boolean
+	Missing.IsSkipped("1") and Missing.IsSkipped("") is not Intermediates.IsWindows
+	Intermediates.IsWindows is false or bootstrap is "1"
 Command(program Text) Text
 	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=")
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0

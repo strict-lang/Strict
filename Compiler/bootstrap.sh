@@ -17,7 +17,7 @@ if [ $platform = Linux ] && ! command -v mlir-opt >/dev/null; then
 	llvm=LLVM-23.1.3-Linux-X64
 	bin=$llvm/bin
 	mkdir -p ../Tools
-	curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/$llvm.tar.xz | tar -xJ --occurrence -C ../Tools $bin/clang $bin/clang-23 $bin/mlir-opt $bin/mlir-translate $bin/opt $bin/llc $bin/lld $bin/ld.lld $bin/clang-offload-bundler $bin/amdgpu-arch $llvm/lib/clang/23/include
+	curl -fsSL https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/$llvm.tar.xz | tar -xJ --occurrence -C ../Tools $bin/clang $bin/clang-23 $bin/mlir-opt $bin/mlir-translate $bin/llvm-split $bin/opt $bin/llc $bin/lld $bin/ld.lld $bin/clang-offload-bundler $bin/amdgpu-arch $llvm/lib/clang/23/include
 fi
 { cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } > NativeCompiler.$platform.mlir
 passes="--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
@@ -25,20 +25,34 @@ echo "[$(date +%T)] Step 1 of 5: lowering the seed's MLIR (about 15 s)"
 mlir-opt NativeCompiler.$platform.mlir $passes -o NativeCompiler.$platform.llvm.mlir
 echo "[$(date +%T)] Step 2 of 5: translating to LLVM IR (about 10 s)"
 mlir-translate --mlir-to-llvmir NativeCompiler.$platform.llvm.mlir -o NativeCompiler.$platform.ll
-echo "[$(date +%T)] Step 3 of 5: compiling the seed compiler, one clang on one core that prints nothing (2 to 4 minutes)"
-clang NativeCompiler.$platform.ll ../Networking/native/Socket.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
+echo "[$(date +%T)] Step 3 of 5: compiling the seed compiler in 8 parts side by side (about 10 s)"
+# one clang on the whole module takes 100 s on one core, 8 parts 34 s one after another and 5 s side by side
+llvm-split -j 8 -o NativeCompiler.$platform.part NativeCompiler.$platform.ll
+compiling=
+for part in 0 1 2 3 4 5 6 7; do
+	clang -c -x ir NativeCompiler.$platform.part$part -o NativeCompiler.$platform.part$part.o -O1 -march=native -Wno-override-module &
+	compiling="$compiling $!"
+done
+for process in $compiling; do wait $process; done
+clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
+rm -f NativeCompiler.$platform.part*
 cd ..
 # linux builds a release compiler: a long garbage collection warns instead of stopping
 release=linux
 if [ "$(uname)" = Darwin ]; then
 	release=
 fi
-echo "[$(date +%T)] Step 4 of 5: the seed builds strict, each phase prints a line when it is done (2 to 4 minutes)"
-STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
-# a seed older than Compiler/Strict.strict puts strict next to it
-[ -f Compiler/strict ] && mv -f Compiler/strict strict
+# a strict that is here stays until a new one is built: the seed builds a stage beside it.
+# A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped
+stage=
+bootstrap=1
+[ -x strict ] && stage=seed && bootstrap=
+seeded=strict${stage:+.stage$stage}
+echo "[$(date +%T)] Step 4 of 5: the seed builds $seeded, each phase prints a line when it is done (2 to 4 minutes)"
+STRICT_STAGE=$stage STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
 rm -f Compiler/NativeCompiler Compiler/NativeCompiler.$platform.ll Compiler/NativeCompiler.$platform.llvm.mlir Compiler/NativeCompiler.$platform.mlir
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
-echo "[$(date +%T)] Step 5 of 5: strict builds itself with GPU code, then a second stage (3 to 6 minutes)"
-./strict build strict
+echo "[$(date +%T)] Step 5 of 5: $seeded builds strict with GPU code, then a second stage (3 to 6 minutes)"
+STRICT_BOOTSTRAP=$bootstrap ./$seeded build strict
+if [ -n "$stage" ]; then ./$seeded stop >/dev/null 2>&1 || true; rm -f $seeded; fi
 echo "[$(date +%T)] Built $(pwd)/strict"
