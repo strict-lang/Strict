@@ -121,12 +121,17 @@ Copy(call SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Copy(MixedCopy, Scope("area", "Area(Number)"), Counted).StartsWith("CopyChangesMustBeNamed")
 	Sizing.Copy(SyntaxParser(Tokenizer("Area(Areas)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(SyntaxParser(Tokenizer("Area(Area)").Tokens).Parse, Counted, Counted) is ""
+	Sizing.Copy(Copies(4), Counted, Counted).EndsWith("Area(area, size) copies area, name every change like size = size")
 	first = call.children.Length > 0 then call.children(0) else call
 	isValue = first is not call and Instantiation(inference.types).IsTypeName(first, scope) is false
 	isCopy = isValue and inference.types.BaseName(inference.TypeOf(first, scope, current)) is call.text
 	named = call.Kinds.Count("Reassignment")
-	if isCopy and named > 0 and named < call.children.Length - 1
-		change = call.children(call.Kinds.Index("Reassignment"))
+	if isCopy and named < call.children.Length - 1
+		members = inference.types.MembersOf(call.text)
+		matched = members.types.Index(inference.TypeOf(call.children(1), scope, current))
+		slot = (matched >= 0 then matched else 1).Minimum(members.names.Length - 1)
+		guess = members.names(slot) + " = " + call.children(1)
+		change = named > 0 then call.children(call.Kinds.Index("Reassignment")) to Text else guess
 		return "CopyChangesMustBeNamed: " + call + " copies " + first + ", name every change like " + change
 	if isCopy is false or call.children.Length > 1 or inference.types.MembersOf(call.text).names.Length < 2
 		return ""
@@ -294,7 +299,7 @@ IsListed(types Texts) Boolean
 	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + "Generic")
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false
 	Sizing.Copy(Copies(1), Counted, Counted) is "" and Sizing.Copy(Copies(2), Counted, Counted) is ""
-	Sizing.Copy(Copies(3), Counted, Counted) is "" and Sizing.Copy(Copies(4), Counted, Counted) is ""
+	Sizing.Copy(Copies(3), Counted, Counted) is ""
 	Sizing.Copy(Copies(5), Counted, Counted) is "" and Sizing.Copy(Copies(6), Counted, Counted) is ""
 	Sizing.ConstantAccess(SyntaxNode("Member", "Limit"), Counted, Counted) is ""
 	Sizing.ConstantAccess(SyntaxNode("Value", "count"), Counted, Counted) is ""

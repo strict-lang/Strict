@@ -10,7 +10,7 @@ IsChanging Boolean
 	MlirRepeatable.Calling(("Strict/Networking/Socket", "Receive", "Strict/Text")).IsChanging
 	MlirRepeatable.Calling(("Strict/Runtime/Threads", "Join", "Strict/Number")).IsChanging
 	MlirRepeatable.Calling(("Strict/Text", "Length", "Strict/Number")).IsChanging is false
-	MlirRepeatable(MlirFunction(MlirReuse.Counting, MlirChanged.Ticker, MlirChanged.Next)).IsChanging
+	MlirRepeatable(MlirFunction(MlirReuse.Counting, type = MlirChanged.Ticker, method = MlirChanged.Next)).IsChanging
 	isChanged = MlirChanged(function, 0).Names(function.method).Length > 0
 	if isChanged or function.IsForeign or MlirPurity(function, 0).IsGateway
 		return true
