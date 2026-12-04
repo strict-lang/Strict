@@ -130,8 +130,7 @@ Inputs(base Text) Text
 	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy
 	cache = " -Xlinker " + Quote(prefix) + policy
 	thin = WindowsLink.Thin(isWeb).Replace("native", cpu) + Importing(base) + cache
-	linked = IsThin then thin else WindowsLink.Direct(isWeb)
-	parts + linked + " -Wno-unused-command-line-argument"
+	parts + (IsThin then thin else WindowsLink.Direct(isWeb)) + " -Wno-unused-command-line-argument"
 Importing(base Text) Text
 	OnWindows.Importing("a/obj/Tests.test") is (WindowsLink.IsGnu then WindowsLink.GnuNoImports else NoImports)
 	OnWindows.Importing("a/obj/Sum") is (WindowsLink.IsGnu then WindowsLink.GnuEdited else Edited)
