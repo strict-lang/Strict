@@ -7,6 +7,9 @@ constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
 Find(start Number, withGroups = true) Numbers
 	Plus.Find(0) is (1, 4)
 	Grouped.Find(0) is (1, 3, 1, 2)
+	RegexMachine(RegexParser("((a+)?b)*|(a|)+").Parsed, "aaaaaaaaaab").Find(0) is (0, 11, 0, 11, 0, 10, -1, -1)
+	RegexMachine(RegexParser("((a+)?b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 4, 0, 3)
+	RegexMachine(RegexParser("(?:(a*)b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 3)
 	Slots is 2 or not withGroups then RunNoGroups(start) else RunFrom(start, true)
 RunFrom(origin Number, scan Boolean) Numbers
 	Plus.RunFrom(1, false) is (1, 4)
@@ -26,7 +29,7 @@ NextScanAt(runs List(RegexThread), hasMatch Boolean, scan Boolean, at Number) Nu
 		return at + 1 < text.Length then NextAt(at + 1) else text.Length + 1
 	canSkip = runs.Length is 3 and steps(runs(2).step).Kind is not RegexStep.Match
 	if canSkip and (not scan or hasMatch or runs(1).step is firstStep)
-		return SkipLoop((runs(0).step, runs(1).step, runs(2).step), at + 1, not scan or not hasMatch)
+		return SkipLoop((runs(0).step, runs(1).step, runs(2).step), at + 1, true)
 	at + 1
 NextAt(origin Number) Number
 	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).NextAt(0) is 2

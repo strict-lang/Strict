@@ -5,7 +5,7 @@ has firstStep Number
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
 constant ZeroCode = 48
-constant ManyA = Repeat("aaaaaaaaaa", 20)
+constant ManyA = Repeat("aaaaaaaaaa", 10)
 from(text Text)
 	Regex("strict_\\w+").prefix is "strict_"
 	Regex("ab+c").prefix is "ab"
@@ -74,6 +74,7 @@ Groups(text Text) Texts
 	Pair.Groups("nothing").Length is 0
 	Regex("(a)?b").Groups("b") is ("")
 	Regex("(a)|()").Groups("") is ("", "")
+	Regex("((a+)?b)*|(a|)+").Groups(ManyA + "b") is (ManyA + "b", ManyA, "")
 	found = Next(Machine(text), 0)
 	if found.Length is 0
 		return List(Text)
