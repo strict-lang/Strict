@@ -87,13 +87,14 @@ Replace(text Text, replacement Text) Text
 	Regex("(a)(b)?(c)").Replace("ac", "$1-$2-$3") is "a--c"
 	Pair.Replace("a=1", "$1=$1") is "a=a"
 	hasGroup = "$" is in replacement
-	mutable pieces = List(Text)
+	mutable pieces = List(Mutable(Text))
 	mutable last = 0
 	for Spans(text, hasGroup)
-		filled = hasGroup then Expand(replacement, text, value) else replacement
-		pieces = pieces + text.Substring(last, value(0) - last) + filled
+		pieces.Add(text.Substring(last, value(0) - last))
+		pieces.Add(hasGroup then Expand(replacement, text, value) else replacement)
 		last = value(1)
-	"".Combine(pieces + text.Substring(last), "")
+	pieces.Add(text.Substring(last))
+	"".Combine(pieces, "")
 Split(text Text) Texts
 	Regex(",\\s*").Split("a, b,c") is ("a", "b", "c")
 	Regex(",").Split("a,") is ("a", "")

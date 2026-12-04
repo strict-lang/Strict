@@ -10,7 +10,7 @@ Find(start Number, withGroups = true) Numbers
 	RegexMachine(RegexParser("((a+)?b)*|(a|)+").Parsed, "aaaaaaaaaab").Find(0) is (0, 11, 0, 11, 0, 10, -1, -1)
 	RegexMachine(RegexParser("((a+)?b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 4, 0, 3)
 	RegexMachine(RegexParser("(?:(a*)b)*").Parsed, "aaab").Find(0) is (0, 4, 0, 3)
-	Slots is 2 or not withGroups then RunNoGroups(start) else RunFrom(start, true, RegexThread(0, Fresh))
+	not withGroups or Slots is 2 then RunNoGroups(start) else RunFrom(start, true, RegexThread(0, Fresh))
 RunFrom(origin Number, scan Boolean, seed RegexThread) Numbers
 	Plus.RunFrom(1, false, RegexThread(0, Plus.Fresh)) is (1, 4)
 	mutable runs = scan then List(RegexThread) else Add(List(RegexThread), seed, origin)
@@ -90,8 +90,9 @@ Advance(threads List(RegexThread), at Number) List(RegexThread)
 Add(threads List(RegexThread), thread RegexThread, at Number) List(RegexThread)
 	Plus.Add(List(RegexThread), RegexThread(0, Plus.Fresh), 0).Length is 1
 	Plus.Add(List(RegexThread) + RegexThread(0, (-1, -1)), RegexThread(0, Plus.Fresh), 0).Length is 1
+	check = thread.step is 0 and firstStep >= 0 then firstStep else thread.step
 	for threads
-		if value.step is thread.step
+		if value.step is check
 			return threads
 	Follow(threads, thread, at)
 Follow(listed List(RegexThread), thread RegexThread, at Number) List(RegexThread)
