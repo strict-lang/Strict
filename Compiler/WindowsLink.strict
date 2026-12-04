@@ -7,6 +7,9 @@ constant MsysClang = "C:/msys64/ucrt64/bin/clang.exe"
 constant Pacman = "C:/msys64/usr/bin/pacman.exe"
 constant ProbeSource = "obj/windows-sdk-probe.c"
 constant ProbeOutput = "obj/windows-sdk-probe.exe"
+constant Probe = "#include <stdio.h>\n#include <winsock2.h>\n#include <windows.h>\nint main(void) { return 0; }\n"
+constant ProbeSeconds = 120
+constant InstallSeconds = 600
 constant MsvcLink = " -Wl,-Brepro -Wl,/STACK:67108864"
 constant GnuTarget = " --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64"
 constant GnuLink = " -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc -Wl,-Bstatic -lpthread -Wl,-Bdynamic"
@@ -15,10 +18,10 @@ constant GnuThin = " -x none -flto=thin -Wl,--thinlto-jobs=all -Wl,-mllvm=-mcpu=
 constant GnuNoImports = " -Wl,-mllvm=-import-instr-limit=0"
 constant GnuEdited = " -Wl,-mllvm=-import-instr-limit=25"
 constant GnuCache = "--thinlto-cache-dir="
-constant GnuPolicy = " -Wl,--thinlto-cache-policy:"
-constant IsGnu = WindowsLink.Decide
-Decide Boolean slow
-	Platform.Current is Platform.Windows or WindowsLink.Decide is false
+constant GnuPolicy = " -Wl,--thinlto-cache-policy="
+constant IsGnu = WindowsLink.IsMsvcMissing
+IsMsvcMissing Boolean slow
+	Platform.Current is Platform.Windows or WindowsLink.IsMsvcMissing is false
 	if Platform.Current is not Platform.Windows
 		return false
 	if File(Name).Exists
@@ -26,11 +29,10 @@ Decide Boolean slow
 	if File(LlvmClang).Exists is false
 		return false
 	Directory.Create(Folder)
-	probe = "#include <stdio.h>\n#include <winsock2.h>\n#include <windows.h>\nint main(void) { return 0; }\n"
-	File(ProbeSource).Write(probe)
+	File(ProbeSource).Write(Probe)
 	arguments = "\"" + ProbeSource + "\" -o \"" + ProbeOutput + "\" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864"
-	linked = Process.RunTool(LlvmClang, arguments, 120).HasSucceeded
-	File(Name).Write((linked then Msvc else Gnu))
+	linked = Process.RunTool(LlvmClang, arguments, ProbeSeconds).HasSucceeded
+	File(Name).Write(linked then Msvc else Gnu)
 	linked is false
 Ensure Text
 	WindowsLink.Ensure is ""
@@ -38,7 +40,7 @@ Ensure Text
 		return ""
 	if File(Pacman).Exists is false
 		return "clang failed: msys2 is missing, so the ucrt64 clang cannot be installed"
-	ran = Process.RunTool(Pacman, "-U --noconfirm --needed" + WindowsTools.ClangArguments, 600)
+	ran = Process.RunTool(Pacman, "-U --noconfirm --needed" + WindowsTools.ClangArguments, InstallSeconds)
 	ran.HasSucceeded then "" else "clang failed: " + ran.Output + ran.error
 Target Text
 	WindowsLink.Target is (WindowsLink.IsGnu then GnuTarget else "")
@@ -59,9 +61,9 @@ NoImports(isWeb Boolean) Text
 	WindowsLink.NoImports(true) is Toolchain.NoImports
 	WindowsLink.NoImports(false) is (WindowsLink.IsGnu then GnuNoImports else Toolchain.NoImports)
 	isWeb or IsGnu is false then Toolchain.NoImports else GnuNoImports
-Edited(isWeb Boolean) Text
-	WindowsLink.Edited(true) is Toolchain.Edited
-	WindowsLink.Edited(false) is (WindowsLink.IsGnu then GnuEdited else Toolchain.Edited)
+Edit(isWeb Boolean) Text
+	WindowsLink.Edit(true) is Toolchain.Edited
+	WindowsLink.Edit(false) is (WindowsLink.IsGnu then GnuEdited else Toolchain.Edited)
 	isWeb or IsGnu is false then Toolchain.Edited else GnuEdited
 CachePrefix(isWeb Boolean) Text
 	WindowsLink.CachePrefix(true) is "/lldltocache:"
