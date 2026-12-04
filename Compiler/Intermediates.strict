@@ -103,6 +103,7 @@ Uncheck(executable Text, target Text) Text slow
 	if changed.Length is 0
 		return ""
 	for checks, ran in (Checks(changed), Natively), Process.RunTools(Shell, Commands(target, checks))
+		logger.Log(Phases.Line(checks(index), ran.Seconds))
 		if ran.exitCode is not 0
 			failed = target + " fails strict " + checks(index) + " (exit " + ran.exitCode + "), "
 			return failed + executable + " stays" + Told(ran.Output + ran.error)
