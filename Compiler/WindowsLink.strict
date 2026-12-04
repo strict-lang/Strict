@@ -8,7 +8,7 @@ constant Pacman = "C:/msys64/usr/bin/pacman.exe"
 constant ProbeSource = "obj/windows-sdk-probe.c"
 constant ProbeOutput = "obj/windows-sdk-probe.exe"
 constant MsvcLink = " -Wl,-Brepro -Wl,/STACK:67108864"
-constant GnuTarget = " --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 --gcc-toolchain=C:/msys64/ucrt64"
+constant GnuTarget = " --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64"
 constant GnuLink = " -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc -Wl,-Bstatic -lpthread -Wl,-Bdynamic"
 constant GnuDirect = " -fuse-ld=lld"
 constant GnuThin = " -x none -flto=thin -Wl,--thinlto-jobs=all -Wl,-mllvm=-mcpu=native"
@@ -71,3 +71,11 @@ Policy(isWeb Boolean) Text
 	WindowsLink.Policy(true) is " -Wl,/lldltocachepolicy:"
 	WindowsLink.Policy(false) is (WindowsLink.IsGnu then GnuPolicy else " -Wl,/lldltocachepolicy:")
 	isWeb or IsGnu is false then " -Wl,/lldltocachepolicy:" else GnuPolicy
+WithoutLinkerOptions(text Text) Text
+	WindowsLink.WithoutLinkerOptions("  llvm.linker_options [\"a\"]\n  kept") is "  kept"
+	WindowsLink.WithoutLinkerOptions("  kept\n  llvm.linker_options [\"b\"]") is "  kept"
+	mutable kept = List(Mutable(Text))
+	for text.Lines
+		if value.StartsWith("  llvm.linker_options") is false
+			kept.Add(value)
+	Text.Combine(kept, "\n")

@@ -180,6 +180,8 @@ Mlir(program Text, root Text, platform Number) Text native
 	read = Text.Combine(File(root + "/Compiler/NativeRuntime.mlir").ReadLines, "\n")
 	runtime = isWeb then read.Replace(CpuNotice, CpuNotice.Replace("(1 : i64)", "(0 : i64)")) else read
 	system = Text.Combine(Platform.Runtime(platform, root), "\n")
+	if platform is Platform.Windows and WindowsLink.IsGnu
+		system = WindowsLink.WithoutLinkerOptions(system)
 	body = program.Substring(0, program.Length - 1)
 	if platform is Platform.Web
 		return WebBuild.Patch(body + runtime) + "\n" + system + "\n}"

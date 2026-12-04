@@ -154,7 +154,7 @@ exit /b 1
 if errorlevel 1 set "BLOCKED=%GNU_CLANG%"
 if not errorlevel 0 set "BLOCKED=%GNU_CLANG%"
 if defined BLOCKED goto :blocked
-"%GNU_CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 --gcc-toolchain=C:/msys64/ucrt64 -lws2_32 -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
+"%GNU_CLANG%" "%PROBE_C%" -o "%PROBE_EXE%" --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 -lws2_32 -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :gnu_compile_failed
 if not errorlevel 0 goto :gnu_compile_failed
 goto :gnu_ready
@@ -166,7 +166,7 @@ exit /b 1
 if not exist "%CLANG_DIR%" mkdir "%CLANG_DIR%"
 rem the seed still passes MSVC link flags. The ucrt64 clang that just linked the probe builds the rewriter.
 rem gcc is not used: it needs binutils (as, ld, strip) and ucrt64\bin on PATH, which this script has not set yet
-"%GNU_CLANG%" -O2 "%~dp0WindowsClang.c" -o "%CLANG_WRAP%" --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 --gcc-toolchain=C:/msys64/ucrt64 -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
+"%GNU_CLANG%" -O2 "%~dp0WindowsClang.c" -o "%CLANG_WRAP%" --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 -fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc >"%TOOL_CHECK%" 2>&1
 if errorlevel 1 goto :wrap_failed
 if not errorlevel 0 goto :wrap_failed
 goto :gnu_wrapped
@@ -177,8 +177,9 @@ exit /b 1
 :gnu_wrapped
 if not exist "%~dp0..\obj" mkdir "%~dp0..\obj"
 > "%LINK_CACHE%" echo gnu
-set "COMPILE_CLANG=%GNU_CLANG%"
-set "TARGET_FLAGS=--target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64 --gcc-toolchain=C:/msys64/ucrt64"
+rem the wrapper drops MSVC /DEFAULTLIB metadata from the IR the seed still compiles
+set "COMPILE_CLANG=%CLANG_WRAP%"
+set "TARGET_FLAGS=--target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64"
 set "LINK_FLAGS=-fuse-ld=lld -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc"
 rem quoted, and not inside (), so a PATH entry like Program Files (x86) does not break the line
 set "PATH=%CLANG_DIR%;%MSYS_BIN%;%PATH%"
@@ -188,7 +189,20 @@ if exist "%PROBE_C%" del "%PROBE_C%"
 if exist "%PROBE_EXE%" del "%PROBE_EXE%"
 if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
 echo Lowering MLIR...
+if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
+goto :lower
+:gnu_mlir
+rem MinGW ld.lld has no liblegacy_stdio_definitions.a; snprintf is already in libucrt. The MSVC path keeps the line.
+findstr /v /b /c:"  llvm.linker_options" NativeRuntimeWindows.mlir > "%TEMP%\strict-runtime-windows.mlir"
+if errorlevel 1 goto :strip_failed
+if not errorlevel 0 goto :strip_failed
+(type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type "%TEMP%\strict-runtime-windows.mlir" & echo. & echo }) > NativeCompiler.mlir
+goto :lower
+:strip_failed
+echo Could not drop the MSVC linker options from the runtime.
+exit /b 1
+:lower
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 "%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
 echo Translating to LLVM IR...
