@@ -12,6 +12,11 @@ constant Inner = BodyParser("Run", "\tfor 4", "\t\tx + y").Block(1, 1).children(
 constant Counts = (SyntaxNode("Number", "2"), SyntaxNode("Number", "3"))
 constant Eighths = BodyParser("Run", "\tfor y, x in 8, 8", "\t\tDot(values, y * 8, 1, x)").Block(1, 1).children(0)
 constant Counting = BodyParser("Run", "\tfor y, x in height, width", "\t\tmutable count = 0", "\t\tfor as long as count < x", "\t\t\tcount = count + 1", "\t\tcount").Block(1, 1)
+constant Captured = "outerValue"
+constant Outside = SyntaxNode("Identifier", "outer")
+constant CapturedIndex = "outerIndex"
+constant OutsideIndex = SyntaxParser(Tokenizer("outer.index").Tokens).Parse
+constant Outered = BodyParser("Run", "\tfor y, x in height, width", "\t\touter + y + x").Block(1, 1)
 constant HidingBody = BodyParser("Run", "\tlet x = 5").Block(1, 1)
 Unroll(body SyntaxNode) SyntaxNode
 	NamedIterators.Unroll(Pairing).Lines("\t") is ("\tfor height", "\t\tfor width", "\t\t\touter * width + value")
@@ -22,6 +27,8 @@ Unroll(body SyntaxNode) SyntaxNode
 	NamedIterators.Unroll(Cubing).Lines("\t")(4) is "\t\t\t\tz + outer + value"
 	NamedIterators.Unroll(Counting).Lines("\t")(2) is "\t\t\tlet x = value"
 	NamedIterators.Unroll(Counting).Lines("\t")(4) is "\t\t\tfor as long as count < x"
+	NamedIterators.Unroll(Outered).Lines("\t")(1) is "\t\tlet outerValue = outer"
+	NamedIterators.Unroll(Outered).Lines("\t").Last is "\t\t\touterValue + outer + value"
 	IsUnrolled(body) then body else SyntaxNode(body.Kind, body.text, Statements(body), body.line)
 IsUnrolled(body SyntaxNode) Boolean
 	NamedIterators.IsUnrolled(Pairing) is false
@@ -91,7 +98,9 @@ Loop(iterables SyntaxNodes, body SyntaxNode, bound Texts, position Number) Synta
 	inner = isLast then body.children else List(SyntaxNode) + Loop(iterables, body, bound, position + 1)
 	element = Declare(names(position), SyntaxNode("Identifier", "value"))
 	declared = names(position) is in bound then List(SyntaxNode) + element else List(SyntaxNode)
-	SyntaxNode("For", "", (iterables(position), SyntaxNode("Body", "", declared + inner)), line)
+	held = position is 0 and Captured is in bound then List(SyntaxNode) + Declare(Captured, Outside) else List(SyntaxNode)
+	captured = position is 0 and CapturedIndex is in bound then held + Declare(CapturedIndex, OutsideIndex) else held
+	SyntaxNode("For", "", (iterables(position), SyntaxNode("Body", "", captured + declared + inner)), line)
 Iterables(iterables SyntaxNodes) SyntaxNodes
 	Pairs.Rename(BodyParser("Run", "\tif x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tif value", "\t\tvalue")
 	Pairs.Rename(BodyParser("Run", "\tfor x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tfor value", "\t\touter")
@@ -107,11 +116,15 @@ Rename(node SyntaxNode, level Number) SyntaxNode
 	Pairs.Rename(SyntaxParser(Tokenizer("y.Length + x.Length").Tokens).Parse, 2) to Text is "y.Length + value.Length"
 	Cubes.Rename(SyntaxNode("Identifier", "z"), 3) to Text is "z"
 	Pairs.Rename(HidingBody.children(0), 2) to Text is "VariableHidesIteratorUseDifferentName: x"
+	Pairs.Rename(SyntaxParser(Tokenizer("outer.index + x").Tokens).Parse, 2) to Text is "outerIndex + value"
 	declared = node.Kind is "Declaration" then Tokenizer(node.text).Tokens.Last else ""
 	if declared is in names
 		return SyntaxNode("Invalid", "VariableHidesIteratorUseDifferentName: " + declared, List(SyntaxNode), node.line)
+	if level is names.Length and node.Kind is "Member" and node to Text is "outer.index"
+		return SyntaxNode("Identifier", CapturedIndex, List(SyntaxNode), node.line)
 	distance = Distance(node, level)
-	text = distance is 0 then "value" else (distance is 1 then "outer" else node.text)
+	isOuter = node.Kind is "Identifier" and node.text is "outer" and level is names.Length
+	text = isOuter then Captured else (distance is 0 then "value" else (distance is 1 then "outer" else node.text))
 	SyntaxNode(node.Kind, text, RenamedChildren(node, level), node.line)
 RenamedChildren(node SyntaxNode, level Number) SyntaxNodes
 	Pairs.RenamedChildren(Inner, 2).Last.Lines("\t") is ("\touter + y")
@@ -136,7 +149,8 @@ IsTarget(node SyntaxNode, position Number) Boolean
 Mentions(node SyntaxNode) Texts
 	Cubes.Mentions(SyntaxParser(Tokenizer("z + f(x = 1)").Tokens).Parse) is ("z")
 	Cubes.Mentions(SyntaxParser(Tokenizer("a.y").Tokens).Parse).Length is 0
-	mutable found = Distance(node, names.Length) >= 0 then List(Text) + node.text else List(Text)
+	isCaptured = node.Kind is "Identifier" and node.text is in (Captured, CapturedIndex)
+	mutable found = Distance(node, names.Length) >= 0 or isCaptured then List(Text) + node.text else List(Text)
 	for node.children
 		if IsTarget(node, index) is false
 			found = found + Mentions(value)
