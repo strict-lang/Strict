@@ -18,7 +18,8 @@ constant PolicyMid = ("	mutable count = 0", "	for as long as Process.Elapsed - s
 constant PolicyTail = ("Quick Number", "	Policy.Quick is 3", "	3", "FixtureUsed Number slow", "	Policy.Fixture is 8", "	Fixture")
 constant WaitLines = ("Delay Number", "	Waiting.Delay is 1", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	count > 0 then 1 else 0")
 constant LoopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
-constant Pooled = ("set STRICT_THREADS=8&& ", "STRICT_THREADS=8 ")
+constant Threads = Process.Executed(0).Clamp(2, 8)
+constant Pooled = ("set STRICT_THREADS=" + Threads + "&& ", "STRICT_THREADS=" + Threads + " ")
 constant NoThreads = ("set STRICT_THREADS=& ", "env -u STRICT_THREADS ")
 constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
 constant ShortDeadline = ("set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& ", "STRICT_SERVER=0 STRICT_DEADLINE=2 ")
@@ -151,7 +152,7 @@ CheckShares(folder Text) slow
 	if shared.exitCode is not 0 or SharedCount(shared.Output) is not 2
 		return Error("ToolSharesWrong: " + shared.Output)
 	kept = RunTests(folder + "/Shares.strict", Pooled)
-	if kept.exitCode is not 0 or kept.Output.Split("threads 8").Length is not 3
+	if kept.exitCode is not 0 or kept.Output.Split("threads " + Threads).Length is not 3
 		return Error("ExplicitThreadsNotKept: " + kept.Output)
 	CheckDeadline(folder)
 CheckDeadline(folder Text) slow

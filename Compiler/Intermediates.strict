@@ -100,8 +100,17 @@ Uncheck(executable Text, target Text) Text slow
 		return ""
 	for checks, ran in (Checks(changed), Natively), Process.RunTools(Shell, Commands(target, checks))
 		if ran.exitCode is not 0
-			return target + " fails strict " + checks(index) + " (exit " + ran.exitCode + "), " + executable + " stays"
+			failed = target + " fails strict " + checks(index) + " (exit " + ran.exitCode + "), "
+			return failed + executable + " stays" + Told(ran.Output + ran.error)
 	""
+Told(output Text) Text
+	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
+	Intermediates.Told(" \n") is ""
+	if output.Trim is ""
+		return ""
+	lines = output.Trim.Lines
+	start = (lines.Length - 6).Clamp(0, lines.Length)
+	", it ended with: " + Text.Combine(lines.Slice(start, lines.Length - start), " | ")
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
 	"test Bytecode native" is in Intermediates.Natively

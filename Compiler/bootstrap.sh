@@ -21,19 +21,24 @@ if [ $platform = Linux ] && ! command -v mlir-opt >/dev/null; then
 fi
 { cat Bootstrap.mlir NativeRuntime.mlir; echo; [ "$platform" = Linux ] && cat NativeRuntimePosix.mlir && echo; [ "$platform" = MacOS ] && cat NativeRuntimeDarwin.mlir && echo; cat NativeRuntime$platform.mlir; echo; [ -n "$architecture" ] && cat NativeRuntime$architecture.mlir && echo; [ "$architecture" = Arm64 ] && cat NativeRuntimeDirectories.mlir && echo; [ "$architecture" = X64 ] && cat NativeRuntimeMacOSX64.mlir && echo; echo "}"; } > NativeCompiler.$platform.mlir
 passes="--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
+echo "[$(date +%T)] Step 1 of 5: lowering the seed's MLIR (about 15 s)"
 mlir-opt NativeCompiler.$platform.mlir $passes -o NativeCompiler.$platform.llvm.mlir
+echo "[$(date +%T)] Step 2 of 5: translating to LLVM IR (about 10 s)"
 mlir-translate --mlir-to-llvmir NativeCompiler.$platform.llvm.mlir -o NativeCompiler.$platform.ll
-clang NativeCompiler.$platform.ll ../Networking/native/Socket.c -I . -o NativeCompiler -O3 -march=native -Wno-override-module $linked
+echo "[$(date +%T)] Step 3 of 5: compiling the seed compiler, one clang on one core that prints nothing (2 to 4 minutes)"
+clang NativeCompiler.$platform.ll ../Networking/native/Socket.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
 cd ..
 # linux builds a release compiler: a long garbage collection warns instead of stopping
 release=linux
 if [ "$(uname)" = Darwin ]; then
 	release=
 fi
+echo "[$(date +%T)] Step 4 of 5: the seed builds strict, each phase prints a line when it is done (2 to 4 minutes)"
 STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
 # a seed older than Compiler/Strict.strict puts strict next to it
 [ -f Compiler/strict ] && mv -f Compiler/strict strict
 rm -f Compiler/NativeCompiler Compiler/NativeCompiler.$platform.ll Compiler/NativeCompiler.$platform.llvm.mlir Compiler/NativeCompiler.$platform.mlir
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
+echo "[$(date +%T)] Step 5 of 5: strict builds itself with GPU code, then a second stage (3 to 6 minutes)"
 ./strict build strict
-echo "Built $(pwd)/strict"
+echo "[$(date +%T)] Built $(pwd)/strict"

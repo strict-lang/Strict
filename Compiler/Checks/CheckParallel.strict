@@ -128,10 +128,10 @@ RanPostModes(folder Text, exe Text, threads Text) slow
 	CheckedPoolFailure(folder)
 CheckedToolShares(folder Text, exe Text) slow
 	shares = folder + "/ToolShares"
-	for ("", "7")
+	for ("", Process.Executed(0).Clamp(2, 7) to Text)
 		Directory.Delete(shares)
 		Directory.Create(shares)
-		cmd = "/c set STRICT_THREADS=7&& " + exe.Replace("/", "\\") + " tools " + shares
+		cmd = "/c set STRICT_THREADS=" + value + "&& " + exe.Replace("/", "\\") + " tools " + shares
 		res = Process.RunTool(value is "" then exe else "cmd", value is "" then "tools " + shares else cmd, ShortSeconds)
 		if res.exitCode is not 0
 			return Error("ToolsShareFailed: " + res.Output)

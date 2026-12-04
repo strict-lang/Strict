@@ -188,7 +188,7 @@ set "PATH=%CLANG_DIR%;%MSYS_BIN%;%PATH%"
 if exist "%PROBE_C%" del "%PROBE_C%"
 if exist "%PROBE_EXE%" del "%PROBE_EXE%"
 if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
-echo Lowering MLIR...
+echo [%TIME%] Step 1 of 5: lowering the seed's MLIR (about 15 s)
 if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
 (type Bootstrap.mlir & type NativeRuntime.mlir & echo. & type NativeRuntimeWindows.mlir & echo. & echo }) > NativeCompiler.mlir
 goto :lower
@@ -205,21 +205,28 @@ exit /b 1
 :lower
 set "PASSES=--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 "%MLIR_OPT%" NativeCompiler.mlir %PASSES% -o NativeCompiler.llvm.mlir || exit /b 1
-echo Translating to LLVM IR...
+echo [%TIME%] Step 2 of 5: translating to LLVM IR (about 10 s)
 "%MLIR_TRANSLATE%" --mlir-to-llvmir NativeCompiler.llvm.mlir -o NativeCompiler.ll || exit /b 1
-echo Compiling seed compiler...
-"%COMPILE_CLANG%" NativeCompiler.ll ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O3 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
+echo [%TIME%] Step 3 of 5: compiling the seed compiler, one clang on one core that prints nothing (2 to 4 minutes)
+rem -O1: the seed only builds strict.exe once and is as fast at that as with -O3, the compile takes a quarter less
+"%COMPILE_CLANG%" NativeCompiler.ll ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
 cd ..
 set "GPU=%STRICT_GPU%"
 set "STRICT_GPU=0"
-echo Building strict.exe with the seed compiler...
+rem the seed replaces an existing strict.exe only after its old install checks, which a first build does not need
+if not exist strict.exe goto :seed_build
+if not exist obj mkdir obj
+move /y strict.exe obj\strict.before-bootstrap.exe >nul || exit /b 1
+echo The strict.exe that was here is now obj\strict.before-bootstrap.exe
+:seed_build
+echo [%TIME%] Step 4 of 5: the seed builds strict.exe, each phase prints a line when it is done (2 to 4 minutes)
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
 Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || exit /b 1
 rem a seed older than Compiler/Strict.strict puts strict.exe next to it
 if exist Compiler\strict.exe move /y Compiler\strict.exe strict.exe >nul
 del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
 set "STRICT_GPU=%GPU%"
-echo Building strict.exe again...
+echo [%TIME%] Step 5 of 5: strict.exe builds itself with GPU code, then a second stage and the install checks (5 to 10 minutes)
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
 .\strict.exe build strict || exit /b 1
-echo Built %CD%\strict.exe
+echo [%TIME%] Built %CD%\strict.exe
