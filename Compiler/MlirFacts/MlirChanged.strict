@@ -5,6 +5,9 @@ constant Next = MethodEntry("Next", List(MemberEntry), "Strict/Number", (Instruc
 constant Ticker = TypeEntry("Strict/Ticker", List(MemberEntry) + MemberEntry("count", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + Next)
 constant Calls = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Invoke(0, ("Strict/Ticker", "Next", "Strict/Number"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ticker")))
 constant Caller = TypeEntry("Strict/User", List(MemberEntry), List(MethodEntry) + Calls)
+constant Bumped = MethodEntry("Bump", List(MemberEntry) + MemberEntry("step", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), false), "Strict/Number", Next.instructions)
+constant Bumping = TypeEntry("Strict/Ticker", Ticker.members, (Next, Bumped))
+constant BumpCalls = MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Ticker", "Bump", "Strict/Number"), List(Number), -1))
 constant Untyped = TypeEntry("", List(MemberEntry), List(MethodEntry))
 constant Taking = MlirChanged(MlirFunction((Ticker, Caller), Caller, Calls), 0)
 constant Food = List(MemberEntry) + MemberEntry("food", "Strict/Number", List(InstructionEntry), false)
@@ -41,10 +44,11 @@ Taken Texts
 Callee MethodEntry
 	Taking.Callee is Next
 	MlirChanged(Taking.function, 1).Callee.Name is ""
+	MlirChanged(MlirFunction((Bumping, Caller), Caller, BumpCalls), 0).Callee.Name is "Bump"
 	entry = function.method.instructions(position)
 	inliner = Inliner(function.types)
 	type = entry.kind is InstructionType.Invoke then inliner.TypeOf(entry.texts(0)) else Untyped
-	type.Name is "" then Inliner.NoMethod else inliner.Callee(type, entry)
+	type.Name is "" then Inliner.NoMethod else inliner.Declare(type, entry)
 Kind(register Number) Text
 	Taking.Kind(1) is "Ticker"
 	entry = function.method.instructions(position)
