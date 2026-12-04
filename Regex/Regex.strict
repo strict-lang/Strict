@@ -44,12 +44,17 @@ IsMatch(text Text) Boolean
 	Regex("b$").IsMatch("ab")
 	Regex("(").IsMatch("a") is Error
 	Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
+	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false
+	Regex("^$").IsMatch("") and Regex("(a+)+b").IsMatch("aaaaaaaaaa") is false
+	Regex("[A-Z]+").IsMatch("abcXYZ") and Regex("[a-z]+").IsMatch("ABC") is false
 	Next(Machine(text), 0, false).Length > 0
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
 	Regex("a+?").Find("aaa") is "a"
 	Regex("").Find("x") is ""
 	Regex("colou?r").Find("no match") is ""
+	Regex("\\w+").Find((Character(228) to Text) + "abc") is "abc"
+	Regex(".").Find(Character(945) to Text) is (Character(945) to Text)
 	found = Next(Machine(text), 0, false)
 	found.Length is 0 then "" else Capture(text, found, 0)
 FindAll(text Text) Texts
@@ -57,12 +62,16 @@ FindAll(text Text) Texts
 	Regex("x*").FindAll("ab").Length is 3
 	Regex("a").FindAll("aa") is ("a", "a")
 	Regex("a*").FindAll("baaa") is ("", "aaa")
+	Regex("aba").FindAll("ababa") is ("aba")
+	Regex("").FindAll("ab") is ("", "", "")
 	for Spans(text, false)
 		Capture(text, value, 0)
 Groups(text Text) Texts
 	Pair.Groups("set name=Strict") is ("name", "Strict")
 	Regex("(a)|(b)").Groups("b") is ("", "b")
 	Pair.Groups("nothing").Length is 0
+	Regex("(a)?b").Groups("b") is ("")
+	Regex("(a)|()").Groups("") is ("", "")
 	found = Next(Machine(text), 0)
 	if found.Length is 0
 		return List(Text)
@@ -72,6 +81,8 @@ Replace(text Text, replacement Text) Text
 	Decimal.Replace("a1b22", "#") is "a#b#"
 	Pair.Replace("a=1, b=2", "$2=$1") is "1=a, 2=b"
 	Regex("x").Replace("abc", "y") is "abc"
+	Regex("(a)(b)?(c)").Replace("ac", "$1-$2-$3") is "a--c"
+	Pair.Replace("a=1", "$1=$1") is "a=a"
 	hasGroup = "$" is in replacement
 	mutable pieces = List(Text)
 	mutable last = 0
@@ -121,7 +132,9 @@ Begin(text Text, start Number) Number
 Capture(text Text, found Numbers, group Number) Text
 	Pair.Capture("a=b", (0, 3, 0, 1, 2, 3), 2) is "b"
 	Pair.Capture("a=b", (0, 3, -1, -1), 1) is ""
-	text.Substring(found(group * 2), found(group * 2 + 1) - found(group * 2))
+	Pair.Capture("", (0, 0, -1, -1), 1) is ""
+	start = found(group * 2)
+	start < 0 then "" else text.Substring(start, found(group * 2 + 1) - start)
 Expand(replacement Text, text Text, found Numbers) Text
 	Pair.Expand("[$1]", "a=b", (0, 3, 0, 1, 2, 3)) is "[a]"
 	Pair.Expand("$0", "a=b", (0, 3, 0, 1, 2, 3)) is "a=b"
