@@ -38,3 +38,4 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Qwen3.8-Flash-Next (about 280 ms a token, 325 with MTP drafts): Draft acceptance on a longer chat answer and with 3 drafts: 7 and 12 of 24, llama.cpp reports 89 %; medium.
 - Qwen3.8-Flash-Next: The 3 token `Steps` costs about 1.5 plain steps; medium.
 - Qwen3.8-Flash-Next: The QSA indexer past 2051 tokens; medium.
+- Strict has no call for the machine's CPU load, a process's affinity or its priority, so benchmark waits and pinning stay in PowerShell (DeltaEngine, 2026-12-04)
