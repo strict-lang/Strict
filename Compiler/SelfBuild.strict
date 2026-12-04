@@ -14,7 +14,8 @@ Rebuilt(arguments Texts) Number slow
 	if IsStale(arguments) is false
 		return Current
 	if File(root + HoldFile).Exists
-		logger.Log(Shown + " is older than Strict sources, not rebuilt while obj/Strict.hold exists")
+		if IsTold(arguments)
+			logger.Log(Shown + " is older than Strict sources, not rebuilt while obj/Strict.hold exists")
 		return Current
 	IsBuilt(arguments) then Process(TargetExecutable).Start(Quote(arguments)) else Current
 TargetExecutable Text
@@ -68,6 +69,11 @@ IsUnlocked Boolean
 Mark
 	Directory.Create(root + "/obj")
 	File(root + CheckedFile).Write("checked")
+IsTold(arguments Texts) Boolean
+	SelfBuild(".", "strict.exe").IsTold(("build", "Strict.strict"))
+	SelfBuild(".", "strict.exe").IsTold(("run", "a.strict")) is false
+	SelfBuild(".", "strict.exe").IsTold(List(Text)) is false
+	arguments.Length > 0 and arguments.First is in ("build", "test", "check")
 IsStale(arguments Texts) Boolean
 	SelfBuild("Compiler/output/Missing", "strict.exe").IsStale(List(Text) + "test") is false
 	if File(root + "/" + Command.Entry).Exists is false or IsSkipped(arguments)
