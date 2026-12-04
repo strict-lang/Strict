@@ -1,5 +1,5 @@
 has call Invocation
-constant Names = ("get", "Elements", "Values", "Keys")
+constant Names = ("get", "Elements", "Values", "Keys", "IsWhole")
 constant Bones = VmValue.OfText("{ \"bones\": [1, 2.5], \"name\": \"root\" }")
 constant Getting = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "get", "Strict/Json/Json", "key"), 0, 0), List(VmValue) + VmValue.OfText("bones"), Bones)
 constant Listing = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "Keys", "Strict/List(Text)"), List(Number), 0), List(VmValue), Bones)
@@ -7,17 +7,23 @@ constant Valued = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "Va
 constant Unnumbered = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "Values", "Strict/List(Number)"), List(Number), 0), List(VmValue), Bones)
 constant Elementing = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "Elements", "Strict/List(Text)"), List(Number), 0), List(VmValue), VmValue.OfText("[1, [2]]"))
 constant Texting = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "Keys", "Strict/List(Text)"), List(Number), 0), List(VmValue), Bones)
+constant Whole = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "IsWhole", "Strict/Boolean"), List(Number), 0), List(VmValue), Bones)
+constant Cut = Invocation(Whole.entry, List(VmValue), VmValue.OfText("{ \"a\": [1"))
 constant Counted = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "Count", "Strict/Number"), List(Number), 0), List(VmValue), Bones)
 IsHosted Boolean
 	HostedJson(Getting).IsHosted
 	HostedJson(Invocation.AddCall).IsHosted is false
 	HostedJson(Texting).IsHosted is false and HostedJson(Counted).IsHosted is false and HostedJson(Valued).IsHosted
+	HostedJson(Whole).IsHosted
 	call.TypeName is "Strict/Json/Json" and call.MethodName is in Names
 Result VmValue
 	HostedJson(Getting).Result.text is "[1, 2.5]"
 	HostedJson(Listing).Result.items.Last.text is "name"
 	HostedJson(Valued).Result.items.Last.number is 2.5 and HostedJson(Elementing).Result.items.Last.text is "[2]"
+	HostedJson(Whole).Result is VmValue.TrueValue and HostedJson(Cut).Result is VmValue.FalseValue
 	json = Json(call.Instance.text)
+	if call.MethodName is "IsWhole"
+		return VmValue.OfBoolean(json.IsWhole)
 	if call.MethodName is "get"
 		return VmValue.OfText(json(call.Arguments.First.text).text)
 	if call.MethodName is in ("Keys", "Elements")
