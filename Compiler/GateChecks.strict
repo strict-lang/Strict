@@ -16,10 +16,13 @@ Refusal Text slow
 	Phases.Report(Programs.Length + " Check programs passed", started)
 	Stop("")
 Command(program Text) Text
-	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=16&& set STRICT_SERVER=&& ")
-	Missing.Command("A/B").EndsWith("\"no.exe\" \"A/B.strict\"")
-	settings = "set STRICT_CHECKED=" + target + "&& set STRICT_THREADS=16&& set STRICT_SERVER=&& "
-	"/c " + settings + "\"" + target + "\" \"" + program + ".strict\""
+	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=")
+	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
+	threads = "&& set STRICT_THREADS=" + Threads(Process.Executed(0))
+	"/c set STRICT_CHECKED=" + target + threads + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
+Threads(processors Number) Number
+	Missing.Threads(4) is 4 and Missing.Threads(128) is 16 and Missing.Threads(1) is 1
+	processors.Clamp(1, 16)
 Report(position Number, output Text) Text
 	Missing.Report(0, "a\nb\n") is "CheckServer (1 of 8 run): a b"
 	Missing.Report(6, "x") is "CheckThreads (7 of 8 run): x"
