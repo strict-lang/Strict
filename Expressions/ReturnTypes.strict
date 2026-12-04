@@ -52,13 +52,14 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	node = scoped.statement
 	if node.Kind is in ("Reassignment", "Return")
 		return node.Kind is "Return" then Leave(scoped, current, lines) else Reassign(node, scoped.scope, current)
-	if node.HasBody or node.Kind is in ("Declaration", "Else")
+	if node.HasBody
 		return ""
 	isEnd = IsTail(scoped, lines) or IsNested(scoped, lines)
 	isEnd then Mismatch(node, scoped, current, lines) else Collect(scoped, current, lines)
 Leave(scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Leave(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
 	Naming.Leave(Bare, Named, Nested) is ""
+	Coupling.Leave(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
 	node = scoped.statement
 	split = Split(scoped, current, lines)
 	isOpen = node.HasValue is false or IsHandled(lines(scoped.line - 1), node.children(0) to Text)
@@ -70,25 +71,27 @@ IsNested(scoped ScopedStatement, lines Texts, isLooping = false) Boolean
 	lines(scoped.line).StartsWith("\t\t") and MethodEnd(lines).IsEnd(scoped.line, isLooping)
 Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	constant numbers = ScopedStatement(Renaming.children(0), Scope("name", "Numbers"), 2)
-	Naming.Collect(numbers, Named, Looped) is ""
+	Naming.Collect(numbers, Named, Looped) + Naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))) is ""
 	constant flagged = ScopedStatement(SyntaxNode("Boolean", "true"), Named, 2)
 	Naming.Collect(flagged, Named, ("Counts Numbers", Looped(1), Looped(2))).EndsWith("a Boolean is collected for Numbers")
 	Naming.Collect(flagged, Named, (Counting(0), Looped(1), Looped(2))) is ""
 	Naming.Collect(numbers, Named, (Counting(0), Looped(1), Looped(2))).EndsWith("a Numbers is collected for Number")
 	declared = Declare(lines, scoped.line)
 	type = IsNested(scoped, lines, true) then inference.TypeOf(scoped.statement, scoped.scope, current) else ""
-	isList = declared is "Number" and ListFits(inference.types).IsList(type)
-	isWrong = isList or type is "Boolean" and IsNumbers(declared)
+	isWrong = declared is "Number" and ListFits(inference.types).IsList(type) or IsFlagged(type + "s", declared)
 	isWrong then "ReturnTypeMismatch: a " + type + " is collected for " + declared else ""
-IsNumbers(declared Text) Boolean
-	Naming.IsNumbers("Numbers") and Naming.IsNumbers("Number") is false and Naming.IsNumbers("Texts") is false
-	inference.types.IsPlural(declared) and inference.types.ElementType(declared) is "Number"
+IsFlagged(type Text, declared Text) Boolean
+	Naming.IsFlagged("Booleans", "Numbers") and Naming.IsFlagged("Booleans", "Texts") is false
+	Naming.IsFlagged("Numbers", "Numbers") is false and Naming.IsFlagged("Booleans", "Number") is false
+	type is "Booleans" and inference.types.IsPlural(declared) and inference.types.ElementType(declared) is "Number"
 Reassign(node SyntaxNode, scope, current Scope) Text
 	Naming.Reassign(Renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
 	Naming.Reassign(Renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")
 	Naming.Reassign(Renaming, Scope("name", "Number"), Named) is ""
 	constant shadowing = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "value"), SyntaxNode("Number", "5")))
 	Naming.Reassign(shadowing, Scope("value", "Text"), Named) is ""
+	constant same = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "name"), SyntaxNode("Identifier", "name")))
+	Naming.Reassign(same, Scope("name", "Numbers"), Named) is ""
 	target = inference.TypeOf(node.children(0), scope, current)
 	type = inference.TypeOf(node.children(1), scope, current)
 	isSingle = inference.types.IsPlural(target) and inference.types.ElementType(target) is type
@@ -99,9 +102,13 @@ Mismatch(node SyntaxNode, scoped ScopedStatement, current Scope, lines Texts) Te
 	Naming.Mismatch(Branched.statement, Branched, Named, Counting) is ""
 	Naming.Mismatch(Judged.statement, Judged, Named, Counting) is ""
 	Naming.Mismatch(SyntaxNode("ElseValue", "", Joined.statement), Joined, Named, Counting).EndsWith("for Number")
-	if node.Kind is "ElseValue" or node.Kind is "Binary" and node.text is "then"
+	Naming.Mismatch(SyntaxNode("Binary", "then", Joined.statement.children), Joined, Named, Counting) is not ""
+	Naming.Mismatch(Compared.statement, Compared, Named, ("Named Boolean", "\tvalue")) is ""
+	constant fallback = SyntaxParser(Tokenizer("name else 5").Tokens).Parse
+	Naming.Mismatch(fallback, Joined, Named, Counting) is ""
+	if node.Kind is "ElseValue"
 		return Mismatch(node.children.Last, scoped, current, lines)
-	if node.Kind is "Binary" and node.text is "else" and node.children(0).text is "then"
+	if node.text is "else" and node.children(0).text is "then"
 		return Branch(node, scoped, current, lines)
 	constant hint = ", brackets around an operator only group, List(Text) + value is a list of one"
 	declared = Declare(lines, scoped.line)
@@ -119,7 +126,8 @@ Branch(node SyntaxNode, scoped ScopedStatement, current Scope, lines Texts) Text
 			return issue
 	""
 IsHandled(condition Text, returned Text) Boolean
-	Naming.IsHandled("if a is Error or b.Go(1) is Error", "b.Go(1)") and Naming.IsHandled("a is not Error", "a")
+	Naming.IsHandled("if a is Error or b.Go(1) is Error", "b.Go(1)")
+	Naming.IsHandled("if a is not Error", "a") and Naming.IsHandled("a is not Error", "a")
 	Naming.IsHandled("if a is Error", "b") is false and Naming.IsHandled("if a is 5", "a") is false
 	condition.IndexOf(returned + " is Error") >= 0 or condition.IndexOf(returned + " is not Error") >= 0
 Other(type Text, declared Text) Text
@@ -141,8 +149,8 @@ Other(type Text, declared Text) Text
 	isBase = arguments.IsBaseMismatch(type, declared) and (isSame is false or declared is types.ElementType(type))
 	isSingular = isRecord and types.IsPlural(type) is false and arguments.IsScalar(declared)
 	isUnwrapped = isSingular and declared is not in types.MembersOf(type).types
-	isFlags = type is "Booleans" and IsNumbers(declared)
-	isWrong = type is not in ("Error", "ErrorWithValue") and (isBase or isUnlisted or isUnwrapped or isFlags)
+	isOther = isBase or isUnlisted or isUnwrapped or IsFlagged(type, declared)
+	isWrong = type is not in ("Error", "ErrorWithValue") and isOther
 	isWrong then "ReturnTypeMismatch: a " + type + " is returned for " + declared else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	Coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")

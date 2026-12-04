@@ -183,6 +183,7 @@ IsKnown(name Text, names Texts) Boolean
 	IsKnown("logger", ("Number", "a"))
 	IsKnown("b", ("Number", "a")) is false
 	IsKnown("firsts", ("first", "Number")) is false
+	IsKnown("Numberx", ("Number", "a")) is false and IsKnown("Texts", ("Number", "a")) is false
 	if name is "logger" or name is in names
 		return true
 	isType = name.EndsWith("s") and name(0).Upper is name(0)

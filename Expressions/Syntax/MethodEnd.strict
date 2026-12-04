@@ -2,7 +2,7 @@ has lines Texts
 constant Falling = MethodEnd("Less(second Number) Number", "\tif second is 5", "\t\treturn 7", "Other")
 constant Nested = MethodEnd("Go", "\tif first", "\t\tif second", "\t\t\t1", "\telse if third", "\t\t2", "\telse", "\t\tif fourth", "\t\t\t3")
 constant Looped = MethodEnd("Go", "\tfor 5", "\t\tif value is 2", "\t\t\t1")
-constant Cases = MethodEnd("Go", "\tif first is", "\t\t5 then 7", "\t\telse 8")
+constant Cases = MethodEnd("Go", "\tif first is", "\t\t5 then 7", "\t\t6 then 8", "\t\telse 9")
 constant Looping = MethodEnd("Go", "\tfor 5", "\t\tif value is 2", "\t\t\t1", "\tif first is", "\t\t5 then 7")
 IsWithoutResult(position Number) Boolean
 	Falling.IsWithoutResult(1) and Falling.IsWithoutResult(2) is false and Falling.IsWithoutResult(0) is false
@@ -23,7 +23,7 @@ IsEnd(position Number, isLooping = false) Boolean
 	Nested.IsEnd(1) and Nested.IsEnd(3) and Nested.IsEnd(8)
 	Looping.IsEnd(1) is false and Looping.IsEnd(3) is false and Looping.IsEnd(4)
 	Looped.IsEnd(3) is false and Looped.IsEnd(3, true) and Looping.IsEnd(3, true) is false
-	Cases.IsEnd(2) and Cases.IsEnd(3)
+	Cases.IsEnd(2) and Cases.IsEnd(4)
 	owner = Owner(position)
 	next = Next(position)
 	if HasElse(position) or lines(owner).EndsWith(" is")
