@@ -85,15 +85,18 @@ Advance(threads List(RegexThread), at Number) List(RegexThread)
 			next = Add(next, value.Move(value.step + 1), at + 1)
 	next
 Add(threads List(RegexThread), thread RegexThread, at Number) List(RegexThread)
-	Plus.Add(List(RegexThread), RegexThread(0, Plus.Fresh), 0).Length is 2
+	Plus.Add(List(RegexThread), RegexThread(0, Plus.Fresh), 0).Length is 1
 	Plus.Add(List(RegexThread) + RegexThread(0, (-1, -1)), RegexThread(0, Plus.Fresh), 0).Length is 1
-	Has(threads, thread.step) then threads else Follow(threads + thread, thread, at)
+	Has(threads, thread.step) then threads else Follow(threads, thread, at)
 Follow(listed List(RegexThread), thread RegexThread, at Number) List(RegexThread)
-	Plus.Follow(List(RegexThread), RegexThread(2, (1, -1)), 2).Length is 2
+	Plus.Follow(List(RegexThread), RegexThread(2, (1, -1)), 2).Length is 3
 	RegexMachine(RegexParser("^a").Parsed, "ba").Follow(List(RegexThread), RegexThread(1, (1, -1)), 1).Length is 0
 	step = steps(thread.step)
+	if step.Kind is RegexStep.Consume or step.Kind is RegexStep.Match
+		return listed + thread
 	if step.Kind is RegexStep.Split
-		return Add(Add(listed, thread.Move(thread.step + step.First), at), thread.Move(thread.step + step.Second), at)
+		first = Add(listed + thread, thread.Move(thread.step + step.First), at)
+		return Add(first, thread.Move(thread.step + step.Second), at)
 	if step.Kind is RegexStep.Save
 		return Add(listed, thread.Store(step.First, at), at)
 	isBegun = step.Kind is RegexStep.Begin and at is 0

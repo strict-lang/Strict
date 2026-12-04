@@ -9,5 +9,6 @@ Store(slot Number, at Number) RegexThread
 	RegexThread(step + 1, Fill(slot, at))
 Fill(slot Number, at Number) Numbers
 	RegexThread(1, (-1, -1)).Fill(0, 9) is (9, -1)
-	for slots
-		index is slot then at else value
+	mutable updated = slots
+	updated(slot) = at
+	updated
