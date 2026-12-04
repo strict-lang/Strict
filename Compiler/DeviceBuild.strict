@@ -132,9 +132,12 @@ BundleTargets(targets Texts, prefix Text, suffix Text) Texts
 		prefix + value + suffix
 Runtime(names Texts) Text
 	Local.Runtime(List(Text) + "Tokens").IndexOf("@strict_device_tokens(") > 0
+	Local.Runtime(List(Text) + "Absent") is ""
 	mutable combined = ""
 	for names
-		combined = combined + "\n" + File(tools.root + "/Compiler/NativeRuntime" + value + ".mlir").ReadText
+		piece = File(tools.root + "/Compiler/NativeRuntime" + value + ".mlir")
+		if piece.Exists
+			combined = combined + "\n" + piece.ReadText
 	combined
 Emb(host Text, ptx Texts, base Text) Text
 	Missing.Emb("module {\n}", List(Text) + "// a", Kernels).EndsWith("s\\001446433\\00\") : !llvm.array<21 x i8>\n}")
