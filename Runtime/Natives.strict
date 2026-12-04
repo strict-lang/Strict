@@ -19,7 +19,7 @@ constant Either = MethodEntry("from", List(MemberEntry) + MemberEntry("input", "
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), List(MethodEntry))
 constant Holders = Natives((Shape, Holder))
 constant Cut = VmValue.OfError("SubstringOutOfRange")
-constant TextMethods = ("StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Bytes", "Utf8")
+constant TextMethods = ("StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Bytes", "Utf8", "Split", "Replace")
 Result(call Invocation) VmValue
 	Shapes.Result(NewShape).items.First.number is 3 and Shapes.Result(Invocation.Parsing).number is 5
 	name = call.MethodName
@@ -120,8 +120,10 @@ Search(name Text, text Text, arguments List(VmValue)) VmValue
 	Shapes.Search("StartsWith", "abbc", BcTwo).IsTrue and Shapes.Search("IndexOf", "bcbcbc", BcTwo).number is 2
 	Shapes.Search("Substring", "abc", BcTwo).text is "ab" and Shapes.Search("Substring", "a", BcTwo) is Cut
 	Shapes.Search("Substring", "abc", List(VmValue) + VmValue.OfNumber(1)).text is "bc"
-	if arguments.Length is 0 or name is "Utf8"
-		return name is in ("Bytes", "Utf8") then ByteTexts(name, text, arguments) else Edit(name, text)
+	Shapes.Search("Split", "a,,b", List(VmValue) + VmValue.OfText(",")).items.Length is 3
+	Shapes.Search("Replace", "a,b", (VmValue.OfText(","), VmValue.OfText(";"))).text is "a;b"
+	if arguments.Length is 0 or name is in TextEdits.Names
+		return TextEdits(text).Apply(name, arguments)
 	first = arguments.First
 	second = arguments.Length > 1 then arguments(1).number else name is "Substring" then Text.End else 0
 	if name is "Substring"
@@ -130,32 +132,6 @@ Search(name Text, text Text, arguments List(VmValue)) VmValue
 	if name is in ("StartsWith", "EndsWith")
 		return VmValue.OfBoolean(name is "EndsWith" then text.EndsWith(first.text) else text.StartsWith(first.text, second))
 	VmValue.OfNumber(name is "IndexOf" then text.IndexOf(first.text, second) else text.LastIndexOf(first.text))
-ByteTexts(name Text, text Text, arguments List(VmValue)) VmValue
-	Shapes.ByteTexts("Bytes", "ab", List(VmValue)).items.Last.number is 98
-	Shapes.ByteTexts("Bytes", "", List(VmValue)).items.Length is 0
-	Shapes.ByteTexts("Utf8", "", List(VmValue) + Shapes.ByteTexts("Bytes", "ab", List(VmValue))).text is "ab"
-	mutable numbers = List(VmValue)
-	for text.Bytes
-		numbers = numbers + VmValue.OfNumber(value)
-	if name is "Bytes"
-		return VmValue.OfList(numbers)
-	mutable bytes = List(Number)
-	for arguments.First.items
-		bytes = bytes + value.number
-	VmValue.OfText(Text.Utf8(bytes))
-Edit(name Text, text Text) VmValue
-	Shapes.Edit("Capitalize", "ab").text is "Ab" and Shapes.Edit("Trim", " a ").text is "a"
-	Shapes.Edit("TrimEnd", " a ").text is " a" and Shapes.Edit("TrimStart", " a ").text is "a "
-	Shapes.Edit("Upper", "ab").text is "AB" and Shapes.Edit("Lower", "AB").text is "ab"
-	if name is "Upper"
-		return VmValue.OfText(text.Upper)
-	if name is "Lower"
-		return VmValue.OfText(text.Lower)
-	if name is "Capitalize"
-		return VmValue.OfText(text.Capitalize)
-	if name is "Trim"
-		return VmValue.OfText(text.Trim)
-	VmValue.OfText(name is "TrimStart" then text.TrimStart else text.TrimEnd)
 Construct(call Invocation) VmValue
 	Shapes.Initial(MemberEntry("list", "Strict/List(Number)", List(InstructionEntry), false)).kind is "List"
 	Shapes.Construct(Shape, Frame.Listed).items.Last is Frame.Listed(7)

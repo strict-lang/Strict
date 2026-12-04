@@ -27,7 +27,7 @@ Result VmValue
 	if call.MethodName is "get"
 		return VmValue.OfText(json(call.Arguments.First.text).text)
 	if call.MethodName is in ("Keys", "Elements")
-		return Hosted(call).Values(call.MethodName is "Keys" then json.Keys else Texts(json.Elements))
+		return TextEdits.Values(call.MethodName is "Keys" then json.Keys else Texts(json.Elements))
 	mutable values = List(Mutable(VmValue))
 	for json.Values
 		values.Add(VmValue.OfNumber(value))

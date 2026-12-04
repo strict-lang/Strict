@@ -63,10 +63,10 @@ Memoized VmValue
 	if call.MethodName is "Has"
 		return VmValue.OfBoolean(Memo.Has(file, kind))
 	if call.MethodName is "Texts"
-		return Hosted(call).Values(Memo.Texts(file, kind))
+		return TextEdits.Values(Memo.Texts(file, kind))
 	if kind.Length is 0
 		return VmValue.OfError("Memo needs a kind for " + file)
-	Hosted(call).Values(Memo.Keep(file, kind, Hosted(call).TextsOf(call.Arguments(2))))
+	TextEdits.Values(Memo.Keep(file, kind, Hosted(call).TextsOf(call.Arguments(2))))
 Paused VmValue
 	HostedProcess(Collecting).Paused.kind is "None"
 	if call.MethodName is "Wait"

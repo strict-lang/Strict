@@ -138,28 +138,22 @@ Entries VmValue slow
 	Hosted(Reading).Entries.items.First.number is 102
 	path = Location
 	if call.MethodName is "ReadLines"
-		return Values(File(path).ReadLines)
+		return TextEdits.Values(File(path).ReadLines)
 	if call.MethodName is "ReadBytes"
 		return ByteValues(File(path).ReadBytes)
 	pattern = call.Arguments.Length > 1 then call.Arguments.Last.text else ""
-	Values(call.MethodName is "Files" then Directory.Files(path, pattern) else Directory.Directories(path))
+	TextEdits.Values(call.MethodName is "Files" then Directory.Files(path, pattern) else Directory.Directories(path))
 Report(name Text) VmValue
 	Hosted(SystemCall).Report("Executed").items(5).number > 0
 	Hosted(SystemCall).Report("MemoryUsed").number > 1000000
 	Hosted(SystemCall).Report("Id").number > 0
 	if name is "FilesRead"
-		return Values(Process.FilesRead)
+		return TextEdits.Values(Process.FilesRead)
 	if name is in ("MemoryUsed", "Id")
 		return VmValue.OfNumber(name is "Id" then Process.Id else Process.MemoryUsed)
 	mutable values = List(Mutable(VmValue))
 	for Process.Executed
 		values.Add(VmValue.OfNumber(value))
-	VmValue.OfList(values)
-Values(texts Texts) VmValue
-	Hosted(Listing).Values(("a", "b")).Length is 2
-	mutable values = List(Mutable(VmValue))
-	for texts
-		values.Add(VmValue.OfText(value))
 	VmValue.OfList(values)
 ByteValues(bytes Bytes) VmValue
 	Hosted(Listing).ByteValues(List(Byte) + Byte(7)).items.First.number is 7
