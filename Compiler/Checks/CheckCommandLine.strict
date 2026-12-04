@@ -1,0 +1,25 @@
+has logger
+constant NativeOnly = ("IsVm Boolean", "\tNativeOnly.IsVm", "\tProcess.Current.executable.EndsWith(\".test.exe\") is false")
+constant Good = ("has number", "Twice Number", "\tGood(2).Twice is 4", "\tnumber * 2")
+constant Long = "\tnumber * 2 + 0 * 1111111111 + 0 * 2222222222 + 0 * 3333333333 + 0 * 4444444444 + 0 * 5555555555 + 0 * 66"
+constant Bad = ("has number", "Twice Number", "\tBad(2).Twice is 4", Long)
+constant BuildSeconds = 120
+Run Number
+	folder = "Examples/CommandLineCheck" + 1000000.Random.Floor
+	Prepare(folder)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/NativeOnly.strict", BuildSeconds)
+	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", BuildSeconds)
+	deleted = Directory.Delete(folder)
+	if built.exitCode is 0
+		return Error("NativeTestFailureBuilt: a test failing natively did not fail strict build with " + CheckTests.Tool)
+	if "Bad.strict:line" is not in checked.Output
+		return Error("LaterFileNotChecked: strict check of two files did not check the second with " + CheckTests.Tool)
+	if deleted is Error
+		return deleted
+	logger.Log("CheckCommandLine passed: native test failures fail strict build, strict check checks every file given")
+	0
+Prepare(folder Text) slow
+	Directory.Create(folder)
+	File(folder + "/NativeOnly.strict").Write(NativeOnly)
+	File(folder + "/Good.strict").Write(Good)
+	File(folder + "/Bad.strict").Write(Bad)
