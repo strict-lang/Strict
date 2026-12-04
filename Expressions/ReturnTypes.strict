@@ -49,10 +49,11 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Issue(Wrong, Named, (Nested(0), "\tif name is Error", Nested(2))) is ""
 	Naming.Issue(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
 	Naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Chosen).EndsWith("a Text is returned for Number")
+	Naming.Issue(ScopedStatement(SyntaxNode("Else", "else"), Named, 1), Named, Counting) is ""
 	node = scoped.statement
 	if node.Kind is in ("Reassignment", "Return")
 		return node.Kind is "Return" then Leave(scoped, current, lines) else Reassign(node, scoped.scope, current)
-	if node.HasBody
+	if node.HasBody or node.Kind is "Else"
 		return ""
 	isEnd = IsTail(scoped, lines) or IsNested(scoped, lines)
 	isEnd then Mismatch(node, scoped, current, lines) else Collect(scoped, current, lines)
@@ -104,9 +105,10 @@ Mismatch(node SyntaxNode, scoped ScopedStatement, current Scope, lines Texts) Te
 	Naming.Mismatch(SyntaxNode("ElseValue", "", Joined.statement), Joined, Named, Counting).EndsWith("for Number")
 	Naming.Mismatch(SyntaxNode("Binary", "then", Joined.statement.children), Joined, Named, Counting) is not ""
 	Naming.Mismatch(Compared.statement, Compared, Named, ("Named Boolean", "\tvalue")) is ""
+	Naming.Mismatch(SyntaxNode("Binary", "then", (Judged.statement, Judged.statement)), Judged, Named, Counting) is ""
 	constant fallback = SyntaxParser(Tokenizer("name else 5").Tokens).Parse
 	Naming.Mismatch(fallback, Joined, Named, Counting) is ""
-	if node.Kind is "ElseValue"
+	if node.Kind is "ElseValue" or node.text is "then"
 		return Mismatch(node.children.Last, scoped, current, lines)
 	if node.text is "else" and node.children(0).text is "then"
 		return Branch(node, scoped, current, lines)
