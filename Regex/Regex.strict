@@ -43,20 +43,20 @@ IsMatch(text Text) Boolean
 	Regex("b$").IsMatch("ab")
 	Regex("(").IsMatch("a") is Error
 	Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
-	Next(Machine(text), 0).Length > 0
+	Next(Machine(text), 0, false).Length > 0
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
 	Regex("a+?").Find("aaa") is "a"
 	Regex("").Find("x") is ""
 	Regex("colou?r").Find("no match") is ""
-	found = Next(Machine(text), 0)
+	found = Next(Machine(text), 0, false)
 	found.Length is 0 then "" else Capture(text, found, 0)
 FindAll(text Text) Texts
 	Decimal.FindAll("1, 22 and 3.5") is ("1", "22", "3.5")
 	Regex("x*").FindAll("ab").Length is 3
 	Regex("a").FindAll("aa") is ("a", "a")
 	Regex("a*").FindAll("baaa") is ("", "aaa")
-	for Spans(text)
+	for Spans(text, false)
 		Capture(text, value, 0)
 Groups(text Text) Texts
 	Pair.Groups("set name=Strict") is ("name", "Strict")
@@ -74,7 +74,7 @@ Replace(text Text, replacement Text) Text
 	hasGroup = "$" is in replacement
 	mutable pieces = List(Text)
 	mutable last = 0
-	for Spans(text)
+	for Spans(text, hasGroup)
 		filled = hasGroup then Expand(replacement, text, value) else replacement
 		pieces = pieces + text.Substring(last, value(0) - last) + filled
 		last = value(1)
@@ -85,33 +85,33 @@ Split(text Text) Texts
 	Regex(",").Split("abc") is ("abc")
 	mutable pieces = List(Text)
 	mutable last = 0
-	for Spans(text)
+	for Spans(text, false)
 		pieces = pieces + text.Substring(last, value(0) - last)
 		last = value(1)
 	pieces + text.Substring(last)
-Spans(text Text) List(Numbers)
+Spans(text Text, withGroups = true) List(Numbers)
 	Decimal.Spans("1 22").Length is 2
 	Decimal.Spans("1 22")(1) is (2, 4, -1, -1)
 	machine = Machine(text)
 	mutable spans = List(Numbers)
-	mutable found = Next(machine, 0)
+	mutable found = Next(machine, 0, withGroups)
 	for as long as found.Length > 0
 		spans = spans + found
 		after = found(1) > found(0) then found(1) else found(1) + 1
-		found = found(1) < text.Length then Next(machine, after) else List(Number)
+		found = found(1) < text.Length then Next(machine, after, withGroups) else List(Number)
 	spans
 Machine(text Text) RegexMachine
 	Regex("a").Machine("b").text is "b"
 	RegexMachine(steps, text, firstStep)
-Next(machine RegexMachine, start Number) Numbers
+Next(machine RegexMachine, start Number, withGroups = true) Numbers
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abcbc"), 2) is (3, 5)
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
 	Pair.Next(RegexMachine(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
 	Pair.Next(RegexMachine(Pair.steps, "x, a"), 0).Length is 0
 	if prefix is ""
-		return machine.Find(start)
+		return machine.Find(start, withGroups)
 	begun = machine.text.IndexOf(prefix, start)
-	begun >= 0 then machine.Find(begun) else List(Number)
+	begun >= 0 then machine.Find(begun, withGroups) else List(Number)
 Begin(text Text, start Number) Number
 	Regex("bc").Begin("abcbc", 2) is 3 and Regex("bc").Begin("abc", 2) is Number.NotFound
 	Regex("ab+c").Begin("abd abbc", 0) is 0

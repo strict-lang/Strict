@@ -3,15 +3,15 @@ has text Text
 has firstStep Number = -1
 constant Plus = RegexMachine(RegexParser("a+b").Parsed, "xaab")
 constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
-Find(start Number) Numbers
+Find(start Number, withGroups = true) Numbers
 	Plus.Find(0) is (1, 4)
 	Grouped.Find(0) is (1, 3, 1, 2)
-	firstStep < 0 then RunFrom(start, true) else FindFirst(start)
-FindFirst(start Number) Numbers
-	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).FindFirst(0) is (2, 4)
+	firstStep < 0 then RunFrom(start, true) else FindFirst(start, withGroups)
+FindFirst(start Number, withGroups Boolean) Numbers
+	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).FindFirst(0, false) is (2, 4)
 	mutable at = NextAt(start)
 	for as long as at <= text.Length
-		result = Slots is 2 then RunNoGroups(at) else RunFrom(at, false)
+		result = Slots is 2 or not withGroups then RunNoGroups(at) else RunFrom(at, false)
 		if result.Length > 0
 			return result
 		at = NextAt(at + 1)
