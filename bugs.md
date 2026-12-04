@@ -2,3 +2,4 @@
 - Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
 - Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
 - Regex: a pattern that starts with a consumed character is n squared on text without a match since b37e60a0 (a+b on 3000 a: 2.4 s, 18 ms before); Gemini fixes RegexMachine.FindFirst, the differential and Slow.strict in obj/trial/RegexDiff check it
+- inside a for over the own characters of a type made of characters, a bare Length is the element's (a Character, 1) and typed as a Character: Spaced(" ab".characters).Rest returns 0, not 2, on the VM and natively (obj/trial/quirk/Spaced.strict; characters.Length is right); Text.TrimStart's Length - startIndex is typed Character the same way (2026-12-04)
