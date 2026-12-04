@@ -15,6 +15,7 @@ has fullNames Texts = List(Text)
 has stamps Numbers = List(Number)
 constant Empty = ScriptCache
 constant Columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
+constant Doubled = ("Run Number", "\tColumns(3).Double")
 constant ReturnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
 constant ScratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), ReturnOne)
 constant SampleTargets = List(Text) + "Strict/B.Go"
@@ -115,7 +116,7 @@ MethodTargets(entries List(TypeEntry)) Texts
 			result.Add(entryName + "." + value.Name)
 	result
 Linked(entry TypeEntry, main TypeCodegen) ScriptCache
-	fast = Linker(root, main, known, Linker.Unsourced, isFast = true)
+	fast = Linker(root, main, known, BinarySources(files), isFast = true)
 	round = fast.Link((List(TypeEntry) + entry) + BaseRaw, signatures)
 	if round.entries.Length is 0
 		return ScriptCache(value, code = 1)
@@ -162,7 +163,9 @@ IsValidated(lines Texts, merged TypeInference, logger Logger) Boolean
 	for issues
 		logger.Log(value)
 	issues.Length is 0
-RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path = "") ScriptCache
+RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path = "") ScriptCache native
+	File(Directory.Temporary + "/ScriptTypes/Columns.strict").Write(Columned) is not Error
+	Empty.RanLines(Doubled, List(VmValue), ".", Logger, Directory.Temporary + "/ScriptTypes/Scratch.strict").code is 0
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else FileCompiler.Normalize(path))
 	if base.code > 0
 		return ScriptCache(value, code = 1)

@@ -1,11 +1,11 @@
 has target Text
 constant Cached = ("Runtime/Core/CheckServer", "Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants")
 constant Tested = ("Runtime/Core/CheckTests", "Runtime/Core/CheckCandidates")
-constant Programs = Cached + Tested + ("Compiler/Checks/CheckThreads", "Compiler/Checks/CheckParallel")
+constant Programs = Cached + Tested + ("Compiler/Checks/CheckThreads", "Compiler/Checks/CheckParallel", "Compiler/Checks/CheckCommandLine")
 constant Seconds = 300
 constant Missing = GateChecks("no.exe")
 Refusal Text slow
-	Missing.Refusal.StartsWith("CheckServer (1 of 8 run)") or Intermediates.IsWindows is false
+	Missing.Refusal.StartsWith("CheckServer (1 of 9 run)") or Intermediates.IsWindows is false
 	if IsSkipped(Process.Variable("STRICT_BOOTSTRAP"))
 		return ""
 	started = Process.Elapsed
@@ -27,8 +27,8 @@ Threads(processors Number) Number
 	Missing.Threads(4) is 4 and Missing.Threads(128) is 16 and Missing.Threads(1) is 1
 	processors.Clamp(1, 16)
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckServer (1 of 8 run): a b"
-	Missing.Report(6, "x") is "CheckThreads (7 of 8 run): x"
+	Missing.Report(0, "a\nb\n") is "CheckServer (1 of 9 run): a b"
+	Missing.Report(6, "x") is "CheckThreads (7 of 9 run): x"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow

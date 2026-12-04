@@ -66,10 +66,13 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 Matching(names Texts, files Texts) Texts
 	SourceFiles(".").Traverse(Imaging, List(Text), Imaging) is Imaging
 	SourceFiles(".").Matching(("Vector2s", "Missing"), Imaging + "./Math/Vector2.strict") is ("./Math/Vector2.strict")
+	SourceFiles(".").Matching(List(Text) + "Names", ("./Validators/Names.strict", "./Name.strict")).Length is 2
+	SourceFiles(".").Matching(List(Text) + "Numbers", List(Text) + "./obj/Numbers.strict").Length is 0
 	wanted = Mentions.MarkNames(names)
 	for files
 		name = TypeFolders.FileType(value)
-		if name is in wanted or name + "s" is in wanted
+		isListed = name.EndsWith("s") and Instantiation.IsBaseName(name.Substring(0, name.Length - 1))
+		if (name is in wanted or name + "s" is in wanted) and isListed is false
 			value
 Folders(folders Texts, depth Number, scanned = 0) Texts
 	SourceFiles(".").Folders(List(Text) + "./Missing", 2).Length is 1

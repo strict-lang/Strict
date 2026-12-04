@@ -170,7 +170,7 @@ HasRun(type TypeEntry) Boolean
 	false
 Summary(failed Number, path Text, isNative = false, slow = 0, unjudged = 0, tests = Number.NotFound, isStored = false) Text slow
 	Execute.Summary(0, "A.strict") is "All tests passed in A.strict"
-	Execute.Summary(0, "Examples/Sum.strict").EndsWith(" stored") is SlowTests.CountStored("Examples/Sum.strict") >= 0
+	Execute.Summary(0, "Examples/Sum.strict").EndsWith(" stored") is (SlowTests.CountStored("Examples/Sum.strict") >= 0)
 	Execute.Summary(0, "A.strict", true, 0, 0, 5) is "All tests passed in A.strict, 5 tests"
 	Execute.Summary(2, "A.strict") is "2 tests failed in A.strict"
 	Execute.Summary(5, "A.strict", false, 3, 4) is "2 tests failed, 3 too slow, 4 not judged in A.strict"

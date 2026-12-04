@@ -2,9 +2,9 @@ has inference TypeInference
 constant Sizing = TextJoins(ArgumentTypes.Sizing.inference)
 constant Named = Scope(("name", "names"), ("Text", "Texts"))
 constant Listed = SyntaxParser(Tokenizer("\"a\" + names").Tokens).Parse
-constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)")
+constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)", "isOpen >= 0")
 constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
-constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict")))
+constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
 constant Checking = ArgumentTypes(Operating.inference)
 constant None = KnownTypes.NoMembers
 constant Arithmetic = "MethodNotFound: Character.*, a Character has no arithmetic, write c.number * 2"
@@ -76,10 +76,13 @@ Compare(node SyntaxNode, left Text, right Text) Text
 	Operating.Compare(Parse(9), "Number", "Text").StartsWith("ArgumentTypeMismatch: Number.-")
 	Operating.Compare(Parse(9), "Number", "Number") is ""
 	Operating.Compare(Parse(9), "Missing", "Number") is ""
+	Operating.Compare(Parse(13), "Boolean", "Number") is "MethodNotFound: Boolean.>="
 	checker = ArgumentTypes(inference)
 	owner = checker.Owner(left, node.text)
 	overloads = inference.types.ParameterScope(owner).Count(node.text)
-	if owner is not left and inference.types.IsPlural(owner)
+	isBare = overloads is 0 and owner is left and inference.types.IsKnown(left)
+	isPlural = owner is not left and inference.types.IsPlural(owner)
+	if isPlural or isBare and inference.types.MembersOf(left).names.Length is 0
 		return "MethodNotFound: " + left + "." + node.text
 	if overloads is 0
 		return ""
