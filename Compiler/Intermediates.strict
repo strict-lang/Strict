@@ -7,6 +7,7 @@ constant Held = PtxCache("./Compiler/output/Held")
 constant Unlocked = "only Windows refuses to rename a running executable"
 constant HeldFile = Held.base + ".exe"
 constant Busy = " is in use by another program"
+constant Stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
 constant Renewing = Held.base + ".new.exe"
 constant Rooted = "Compiler/output/Rooted"
 constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "")
@@ -109,9 +110,13 @@ Uncheck(executable Text, target Text) Text slow
 Told(output Text) Text
 	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
 	Intermediates.Told(" \n") is ""
+	Intermediates.Told("clang failed\nError: NotBuilt\n\tat A in B:line 1\n4s: FAILED") is Stackless
 	if output.Trim is ""
 		return ""
-	lines = output.Trim.Lines
+	mutable lines = List(Mutable(Text))
+	for output.Trim.Lines
+		if value.TrimStart.StartsWith("at ") is false
+			lines.Add(value)
 	start = (lines.Length - 6).Clamp(0, lines.Length)
 	", it ended with: " + Text.Combine(lines.Slice(start, lines.Length - start), " | ")
 Checks(changed Texts) Texts
