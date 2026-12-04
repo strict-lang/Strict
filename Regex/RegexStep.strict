@@ -20,6 +20,9 @@ Accepts(code Number) Boolean
 	NotNewLine.Accepts(10) is false
 	RegexStep(Consume, (97, 97, 100, 102)).Accepts(101)
 	RegexStep(Consume, (97, 97, 100, 102)).Accepts(98) is false
+	if ranges.Length is 2
+		inside = code >= ranges(0) and code <= ranges(1)
+		return isNegated then not inside else inside
 	for Range(0, ranges.Length / 2)
 		if code >= ranges(value * 2) and code <= ranges(value * 2 + 1)
 			return isNegated is false
