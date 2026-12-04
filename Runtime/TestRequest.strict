@@ -86,7 +86,7 @@ Message Text
 		return ""
 	if Directory.Exists(rest(0)) or "unit" is in Options
 		return "A functional test method requires one explicit file"
-	names = TypeShape(File(rest(0)).ReadLines).MethodScope.names
+	names = TypeShape(Fusion.Read(rest(0))).MethodScope.names
 	methods.First is in names then "" else "MethodNotFound: " + methods.First + " in " + rest(0)
 IsInternal Boolean
 	Seeded.IsInternal and Seeded.Selection is TestCodegen.Unmarked

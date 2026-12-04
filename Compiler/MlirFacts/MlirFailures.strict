@@ -5,6 +5,9 @@ constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/T
 constant Chained = TypeEntry("Strict/Chain", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)), List(MethodEntry))
 constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Return(0))
 constant Unsettable = MlirFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
+constant ValueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
+constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
+constant Passed = MlirFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
 constant Showing = MlirFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", MlirKinds.LetterText + Shown))
 IsSafeRead Boolean
 	MlirFailures(MlirChecks.FlatRead.function, MlirChecks.FlatRead.position).IsSafeRead
@@ -66,14 +69,25 @@ IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 	isGiven = Given + nested.First.Symbol is in function.safeCalls
 	depth >= 3 or isGiven or IsCalleeInfallible(nested.First, depth + 1) is false
 IsUnsettable(entry InstructionEntry) Boolean
-	MlirFailures(Unsettable, 0).IsUnsettable(Chaining.First) and MlirFailures(Unsettable, 0).IsUnsettable(Chaining.Last) is false
-	MlirFailures(Showing, 3).IsUnsettable(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")) is false
+	MlirFailures(Unsettable, 0).IsUnsettable(Chaining.First)
+	MlirFailures(Unsettable, 0).IsUnsettable(Chaining.Last) is false
+	MlirFailures(Showing, 3).IsUnsettable(ValueLoad) is false
+	MlirFailures(Passed, 0).IsUnsettable(Passing.First) is false
 	if entry.kind is not InstructionType.LoadVariableToRegister
 		return false
 	for function.type.members
 		if value.Name is entry.texts(0)
 			isInstance = MlirLayout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).members.Length > 0
-			return value.initial.Length is 0 and isInstance
+			return value.initial.Length is 0 and isInstance and IsCreating(entry.payload(0)) is false
+	false
+IsCreating(register Number) Boolean
+	MlirFailures(Passed, 0).IsCreating(0)
+	MlirFailures(Unsettable, 0).IsCreating(0) is false
+	length = function.method.instructions.Length
+	for Range((position + 1).Minimum(length), length)
+		later = function.method.instructions(value)
+		if later.kind is InstructionType.Invoke and register is in PayloadDecoder(later).Arguments
+			return later.texts.Length > 1 and later.texts(1) is "from"
 	false
 IsNativeText(callee MlirFunction, at Number) Boolean
 	MlirFailures(Showing, 3).IsNativeText(Showing, 2)

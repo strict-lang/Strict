@@ -15,7 +15,7 @@ mutable delivered Text = ""
 constant Logged = List(TypeEntry) + TypeEntry.HelloLogger
 constant Uncrossed = "only a Windows build also builds Linux (WSL)"
 constant Crossed = "Compiler/output/Crossed/Strict"
-constant Windowed = Toolchain.OnWindows
+constant Windowed = Toolchain(Platform.Windows, ".")
 constant Elsewhere = Platform.Current is not Platform.Windows
 constant Broken = "module {\n  func.func private @A() -> f64 {\n    return %missing : f64\n  }\n}"
 constant Unbuilt = NativeBuild(false, isReleased = true)
@@ -92,7 +92,7 @@ Natives(path Text, root Text, types List(TypeEntry)) Texts
 				folders.Add(folder)
 	folders
 Build(base Text, program Text, tools Toolchain, isCounting = false)
-	Unbuilt.Build("Compiler/output/Unbuilt/App", Broken, Toolchain.OnWindows) is Error("NotBuilt")
+	Unbuilt.Build("Compiler/output/Unbuilt/App", Broken, Windowed) is Error("NotBuilt")
 	Directory.Exists("Compiler/output/Unbuilt/Release") is false
 	Elsewhere and Skipped.IsLogged(Uncrossed) or NativeBuild.Build(Crossed, Broken, Windowed) is Error("CrossBuildFailed")
 	File("Compiler/output/Crossed/Strict.exe").Exists is false

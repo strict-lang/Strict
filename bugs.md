@@ -3,7 +3,6 @@
 - Text.TrimStart's bare Length inside for characters (Text's own Length, right at runtime) is typed as a Character, the inherited-method rule of KnownTypes.ResolvedType; TextJoins.Refuse skips uppercase bare names for it (2026-12-04)
 - value.Length of a Character: 1 on the VM, natively "unsupported: call of Strict/Character.Length" (NoProgramEmitted), strict check accepts it; Character declares no Length (2026-12-04)
 - a bare call of an own method in a test line of a type with members (Build(...) in NativeBuild) runs on a default instance on the VM and reads address 0 natively (AccessViolation, NativeBuild.strict:97 in 963ed26e); strict check accepts it (2026-12-04)
-- strict run of a file in obj does not find a type of another file in obj, even in the same folder (Ben's obj/Columns/Scratch.strict using obj/Columns/Columns.strict: 'Scratch.strict: Columns'), so a script can't use a prototype kept in obj (2026-12-04)
 - strict test, build and run accept a non-ASCII character in a string of a test line ('Ä:/x', BenServer); only strict check reports SourceMustBeAscii (2026-12-04)
 - in a for over two lists nested inside another for, outer.value names something other than the outer loop's element and nothing warns; it should name the outer element or be refused (Ben, 2026-12-04)
 - Process.Find or Launch with a relative path launches nothing and returns pid 0 without an Error; it should resolve the path or give an Error (BenServer, 2026-12-04)
