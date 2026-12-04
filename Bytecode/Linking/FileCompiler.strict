@@ -37,7 +37,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, files + found))
 	if isParsed is false or IsResolved(source, inference, files) is false
 		return Unlinked
-	lines = Fusion(File(source).ReadLines, Path(source).PathOnly.text).Fused
+	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
 	main = TypeCodegen(FullName(source, root), lines, inference, FullNames(files, root), isOptimizing)
 	kept = judged > 0 then FrontProfile.Tests(seeds.First.methods) else List(MethodEntry)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, kept)
@@ -87,8 +87,9 @@ Problems(files Texts) Texts slow
 	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")
 	File("Compiler/output/Emptied.strict").Write("") is not Error
 	FileCompiler.Problems(List(Text) + "Compiler/output/Emptied.strict").First.EndsWith(Emptied)
+	FileCompiler.Problems(List(Text) + "Compiler/output/Vanished.strict").First.EndsWith(Emptied)
 	for files
-		lines = File(value).ReadLines
+		lines = Fusion.Read(value)
 		broken = Unparsable(lines)
 		issue = broken < 0 then "" else ResolveCheck.Locate(value, broken + 1, FileCheck.Problem(lines, broken))
 		marked = IsMarked(File(value).ReadBytes) then ResolveCheck.Locate(value, 1, Marked) else issue

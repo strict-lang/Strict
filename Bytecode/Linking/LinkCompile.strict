@@ -77,7 +77,7 @@ Prepare(type Text, methods Texts) Texts slow
 	if problem is not ""
 		return Error(problem)
 	folder = Path(linker.SourcePath(type)).PathOnly.text
-	source = Fusion(File(linker.SourcePath(type)).ReadLines, folder).Fused
+	source = Fusion(Fusion.Read(linker.SourcePath(type)), folder).Fused
 	generator = Automatic(source, TypeEntry.ShortName(type), Instantiation(linker.main.inference.types))
 	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
 	MemberAverage(type, linker.main.inference.types).Replace(automatic)
