@@ -124,7 +124,7 @@ CheckWaiting(folder Text) slow
 	broken = RunTests("test Runtime/broken unit", Pooled)
 	if "All tests passed in Runtime/broken/Fine.strict" is not in broken.Output
 		return Error("BrokenFileStoppedFolder: " + broken.Output)
-	CheckFail(broken, "LoopBodyMissing", "BrokenFile")
+	CheckFail(broken, "BlockMustHaveLines", "BrokenFile")
 CheckProbe slow
 	File(ProbePath).Write(Rename("PolicyProbe", "0.15"))
 	unitRes = RunTests("test " + ProbePath + " unit", Pooled)
