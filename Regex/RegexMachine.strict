@@ -7,31 +7,32 @@ constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
 Find(start Number, withGroups = true) Numbers
 	Plus.Find(0) is (1, 4)
 	Grouped.Find(0) is (1, 3, 1, 2)
-	firstStep < 0 then RunFrom(start, true) else FindFirst(start, withGroups)
-FindFirst(start Number, withGroups Boolean) Numbers
-	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).FindFirst(0, false) is (2, 4)
-	mutable at = NextAt(start)
-	for as long as at <= text.Length
-		result = Slots is 2 or not withGroups then RunNoGroups(at) else RunFrom(at, false)
-		if result.Length > 0
-			return result
-		at = NextAt(at + 1)
-	List(Number)
+	Slots is 2 or not withGroups then RunNoGroups(start) else RunFrom(start, true)
 RunFrom(origin Number, scan Boolean) Numbers
 	Plus.RunFrom(1, false) is (1, 4)
 	mutable runs = scan then List(RegexThread) else Add(List(RegexThread), RegexThread(0, Fresh), origin)
 	mutable matched = List(Number)
-	mutable at = origin
+	mutable at = scan and firstStep >= 0 then NextAt(origin) else origin
 	for as long as at <= text.Length and (runs.Length > 0 or scan and matched.Length is 0)
 		current = scan and matched.Length is 0 then Add(runs, RegexThread(0, Fresh), at) else runs
 		cut = MatchIndex(current)
 		matched = cut < current.Length then current(cut).slots else matched
 		runs = Advance(cut < current.Length then current.Slice(0, cut) else current, at)
-		at = not scan and runs.Length is 3 then SkipLoop((runs(0).step, runs(1).step, runs(2).step), at + 1, true) else at + 1
+		at = NextScanAt(runs, matched.Length > 0, scan, at)
 	matched
+NextScanAt(runs List(RegexThread), hasMatch Boolean, scan Boolean, at Number) Number
+	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).NextScanAt(List(RegexThread), false, true, 0) is 2
+	if runs.Length is 0 and scan and not hasMatch and firstStep >= 0
+		return at + 1 < text.Length then NextAt(at + 1) else text.Length + 1
+	canSkip = runs.Length is 3 and steps(runs(2).step).Kind is not RegexStep.Match
+	if canSkip and (not scan or hasMatch or runs(1).step is firstStep)
+		return SkipLoop((runs(0).step, runs(1).step, runs(2).step), at + 1, not scan or not hasMatch)
+	at + 1
 NextAt(origin Number) Number
 	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).NextAt(0) is 2
 	RegexMachine(RegexParser("a+b").Parsed, "xxx", 1).NextAt(0) is 4
+	if origin >= text.Length
+		return text.Length + 1
 	step = steps(firstStep)
 	for Range(origin, text.Length)
 		if step.Accepts(text(value).number)
@@ -86,7 +87,10 @@ Advance(threads List(RegexThread), at Number) List(RegexThread)
 Add(threads List(RegexThread), thread RegexThread, at Number) List(RegexThread)
 	Plus.Add(List(RegexThread), RegexThread(0, Plus.Fresh), 0).Length is 1
 	Plus.Add(List(RegexThread) + RegexThread(0, (-1, -1)), RegexThread(0, Plus.Fresh), 0).Length is 1
-	Has(threads, thread.step) then threads else Follow(threads, thread, at)
+	for threads
+		if value.step is thread.step
+			return threads
+	Follow(threads, thread, at)
 Follow(listed List(RegexThread), thread RegexThread, at Number) List(RegexThread)
 	Plus.Follow(List(RegexThread), RegexThread(2, (1, -1)), 2).Length is 3
 	RegexMachine(RegexParser("^a").Parsed, "ba").Follow(List(RegexThread), RegexThread(1, (1, -1)), 1).Length is 0
@@ -102,25 +106,25 @@ Follow(listed List(RegexThread), thread RegexThread, at Number) List(RegexThread
 	isEnded = step.Kind is RegexStep.End and at is text.Length
 	target = step.Kind is RegexStep.Jump then thread.step + step.First else thread.step + 1
 	step.Kind is RegexStep.Jump or isBegun or isEnded then Add(listed, thread.Move(target), at) else listed
-Has(threads List(RegexThread), step Number) Boolean
-	Plus.Has(List(RegexThread) + RegexThread(1, (2, 3)), 1)
-	Plus.Has(List(RegexThread) + RegexThread(1, (2, 3)), 2) is false
-	for threads
-		if value.step is step
-			return true
-	false
 RunNoGroups(origin Number) Numbers
-	Plus.RunNoGroups(1) is (1, 4)
-	mutable active = AddStep(List(Number), 0, origin)
-	mutable matchedEnd = Number.NotFound
-	mutable at = origin
-	for as long as active.Length > 0 and at <= text.Length
-		at = active.Length is 3 then SkipLoop(active, at) else at
-		cut = MatchStep(active)
-		matchedEnd = cut < active.Length then at else matchedEnd
-		active = StepOnly(cut < active.Length then active.Slice(0, cut) else active, at)
-		at = at + 1
-	matchedEnd >= 0 then (origin, matchedEnd) else List(Number)
+	Plus.RunNoGroups(0) is (1, 4)
+	mutable active = List(Number)
+	mutable matched = List(Number)
+	mutable at = firstStep >= 0 then NextAt(origin) else origin
+	for as long as at <= text.Length and (active.Length > 0 or matched.Length is 0)
+		current = matched.Length is 0 then AddStep(active, 0, at, at) else active
+		cut = MatchStep(current)
+		matched = cut < current.Length then (current(cut), at) else matched
+		active = StepOnly(cut < current.Length then current.Slice(0, cut) else current, at)
+		at = NextStepAt(active, matched.Length > 0, at)
+	matched
+NextStepAt(active Numbers, hasMatch Boolean, at Number) Number
+	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).NextStepAt(List(Number), false, 0) is 2
+	if active.Length is 0 and not hasMatch and firstStep >= 0
+		return at + 1 < text.Length then NextAt(at + 1) else text.Length + 1
+	if active.Length is 6 and (hasMatch or active(3) is firstStep)
+		return SkipLoop((active(1), active(3), active(5)), at + 1, not hasMatch)
+	at + 1
 SkipLoop(active Numbers, origin Number, stopAtMatch = false) Number
 	Plus.SkipLoop((2, 1, 3), 1) is 3
 	loop = steps(active(1))
@@ -140,34 +144,39 @@ SkipLoop(active Numbers, origin Number, stopAtMatch = false) Number
 		at = at + 1
 	stopAtMatch and at > origin then at - 1 else at
 MatchStep(active Numbers) Number
-	Plus.MatchStep((1, 5)) is 1
-	Plus.MatchStep((1, 2)) is 2
-	for active
-		if steps(value).Kind is RegexStep.Match
-			return index
+	Plus.MatchStep((1, 1, 1, 5)) is 2
+	Plus.MatchStep((1, 1, 1, 2)) is 4
+	for Range(0, active.Length / 2)
+		if steps(active(value * 2 + 1)).Kind is RegexStep.Match
+			return value * 2
 	active.Length
 StepOnly(active Numbers, at Number) Numbers
-	Plus.StepOnly(1, 1) is (2, 1, 3)
+	Plus.StepOnly((1, 1), 1) is (1, 2, 1, 1, 1, 3)
 	mutable next = List(Number)
 	if at is text.Length
 		return next
 	code = text(at).number
-	for active
-		if steps(value).Accepts(code)
-			next = AddStep(next, value + 1, at + 1)
+	for Range(0, active.Length / 2)
+		step = active(value * 2 + 1)
+		if steps(step).Accepts(code)
+			next = AddStep(next, step + 1, at + 1, active(value * 2))
 	next
-AddStep(active Numbers, step Number, at Number) Numbers
-	Plus.AddStep(List(Number), 0, 0).Length is 1
-	step is in active then active else FollowStep(active, step, at)
-FollowStep(listed Numbers, step Number, at Number) Numbers
-	Plus.FollowStep(List(Number), 2, 2) is (2, 1, 3)
+AddStep(active Numbers, step Number, at Number, origin Number) Numbers
+	Plus.AddStep(List(Number), 0, 0, 0).Length is 2
+	for Range(0, active.Length / 2)
+		if active(value * 2 + 1) is step
+			return active
+	FollowStep(active, step, at, origin)
+FollowStep(listed Numbers, step Number, at Number, origin Number) Numbers
+	Plus.FollowStep(List(Number), 2, 2, 1) is (1, 2, 1, 1, 1, 3)
 	instruction = steps(step)
 	if instruction.Kind is RegexStep.Consume or instruction.Kind is RegexStep.Match
-		return listed + step
+		return listed + origin + step
 	if instruction.Kind is RegexStep.Split
-		return AddStep(AddStep(listed + step, step + instruction.First, at), step + instruction.Second, at)
+		first = AddStep(listed + origin + step, step + instruction.First, at, origin)
+		return AddStep(first, step + instruction.Second, at, origin)
 	isBegun = instruction.Kind is RegexStep.Begin and at is 0
 	isEnded = instruction.Kind is RegexStep.End and at is text.Length
 	isMove = instruction.Kind is RegexStep.Save or instruction.Kind is RegexStep.Jump
 	target = instruction.Kind is RegexStep.Jump then step + instruction.First else step + 1
-	isMove or isBegun or isEnded then AddStep(listed, target, at) else listed
+	isMove or isBegun or isEnded then AddStep(listed, target, at, origin) else listed

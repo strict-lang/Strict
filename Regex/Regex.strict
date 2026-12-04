@@ -5,6 +5,7 @@ has firstStep Number
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
 constant ZeroCode = 48
+constant ManyA = Repeat("aaaaaaaaaa", 20)
 from(text Text)
 	Regex("strict_\\w+").prefix is "strict_"
 	Regex("ab+c").prefix is "ab"
@@ -40,13 +41,14 @@ Prefix(parsed List(RegexStep)) Text
 IsMatch(text Text) Boolean
 	Decimal.IsMatch("x = 3.5;")
 	Decimal.IsMatch("x = y") is false
-	Regex("^b").IsMatch("ab") is false
-	Regex("b$").IsMatch("ab")
+	Regex("^b").IsMatch("ab") is false and Regex("b$").IsMatch("ab")
 	Regex("(").IsMatch("a") is Error
 	Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
 	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false
 	Regex("^$").IsMatch("") and Regex("(a+)+b").IsMatch("aaaaaaaaaa") is false
 	Regex("[A-Z]+").IsMatch("abcXYZ") and Regex("[a-z]+").IsMatch("ABC") is false
+	Regex("a+b").IsMatch(ManyA) is false and Regex("\\w+x").IsMatch(ManyA) is false
+	Regex("(a+)+b").IsMatch(ManyA) is false and Regex("a(a|b)*c").IsMatch(ManyA) is false
 	Next(Machine(text), 0, false).Length > 0
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
@@ -129,6 +131,12 @@ Begin(text Text, start Number) Number
 	Regex("ab+c").Begin("abd abbc", 0) is 0
 	Pair.Begin("x, a=b", 0) is 3 and Pair.Begin("x, a", 0) is Number.NotFound
 	prefix is "" then RegexScan(steps, text).Start(start) else text.IndexOf(prefix, start)
+Repeat(chunk Text, count Number) Text
+	Regex.Repeat("a", 3) is "aaa"
+	mutable repeated = ""
+	for count
+		repeated = repeated + chunk
+	repeated
 Capture(text Text, found Numbers, group Number) Text
 	Pair.Capture("a=b", (0, 3, 0, 1, 2, 3), 2) is "b"
 	Pair.Capture("a=b", (0, 3, -1, -1), 1) is ""
