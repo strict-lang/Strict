@@ -9,7 +9,7 @@ constant ExA = "test_put_card,test_swept,test_owned,test_copies,test_job_garbage
 constant ExB = "test_pinned,test_carried,test_checked_collection,test_reused_counts,test_scan_invalidation,"
 constant ExC = "test_pool_gpu,test_cached,test_first,test_second,test_tools,test_literal,test_published"
 constant OptFlags = "--symbol-dce --convert-scf-to-cf --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
-constant ClangFlags = "-O2 -march=native -Wno-override-module -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib"
+constant ClangFlags = (WindowsLink.IsGnu then WindowsLink.GnuTarget + " " else "") + "-O2 -march=native -Wno-override-module -fuse-ld=lld" + (WindowsLink.IsGnu then "" else " -Wl,clang_rt.builtins-x86_64.lib")
 constant PfA = "has logger\nNamed(at Number, inner Number) Number\n\tPoolFailure(Logger).Named(3, 1) is 4\n\t(at is 5) and (inner is 7777) then List(Number).Last else at + inner % 3\n"
 constant PfB = "Inner(at Number) Numbers slow\n\tPoolFailure(Logger).Inner(1).Length is 20000\n\tfor 20000\n\t\tNamed(at, index)\nSummed(at Number) Text slow\n\tPoolFailure(Logger).Summed(1).Length > 0\n"
 constant PfC = "\t\"\" + Inner(at).Sum\nAll(count Number) Texts slow\n\tPoolFailure(Logger).All(2).Length is 2\n\tfor count\n\t\tSummed(index)\nRun\n\tlogger.Log(\"count \" + All(64).Length)"
