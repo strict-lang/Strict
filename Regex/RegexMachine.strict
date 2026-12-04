@@ -11,7 +11,7 @@ FindFirst(start Number) Numbers
 	RegexMachine(RegexParser("a+b").Parsed, "xxab", 1).FindFirst(0) is (2, 4)
 	mutable at = NextAt(start)
 	for as long as at <= text.Length
-		result = RunFrom(at, false)
+		result = Slots is 2 then RunNoGroups(at) else RunFrom(at, false)
 		if result.Length > 0
 			return result
 		at = NextAt(at + 1)
@@ -106,3 +106,44 @@ Has(threads List(RegexThread), step Number) Boolean
 		if value.step is step
 			return true
 	false
+RunNoGroups(origin Number) Numbers
+	Plus.RunNoGroups(1) is (1, 4)
+	mutable active = AddStep(List(Number), 0, origin)
+	mutable matchedEnd = Number.NotFound
+	for Range(origin, text.Length + 1)
+		cut = MatchStep(active)
+		matchedEnd = cut < active.Length then value else matchedEnd
+		active = StepOnly(cut < active.Length then active.Slice(0, cut) else active, value)
+		if active.Length is 0
+			return matchedEnd >= 0 then (origin, matchedEnd) else List(Number)
+	List(Number)
+MatchStep(active Numbers) Number
+	Plus.MatchStep((1, 5)) is 1
+	Plus.MatchStep((1, 2)) is 2
+	for active
+		if steps(value).Kind is RegexStep.Match
+			return index
+	active.Length
+StepOnly(active Numbers, at Number) Numbers
+	Plus.StepOnly(1, 1) is (2, 1, 3)
+	mutable next = List(Number)
+	if at is text.Length
+		return next
+	code = text(at).number
+	for active
+		if steps(value).Accepts(code)
+			next = AddStep(next, value + 1, at + 1)
+	next
+AddStep(active Numbers, step Number, at Number) Numbers
+	Plus.AddStep(List(Number), 0, 0) is (0, 1)
+	step is in active then active else FollowStep(active + step, step, at)
+FollowStep(listed Numbers, step Number, at Number) Numbers
+	Plus.FollowStep(2, 2, 2) is (2, 1, 3)
+	instruction = steps(step)
+	if instruction.Kind is RegexStep.Split
+		return AddStep(AddStep(listed, step + instruction.First, at), step + instruction.Second, at)
+	isBegun = instruction.Kind is RegexStep.Begin and at is 0
+	isEnded = instruction.Kind is RegexStep.End and at is text.Length
+	isMove = instruction.Kind is RegexStep.Save or instruction.Kind is RegexStep.Jump
+	target = instruction.Kind is RegexStep.Jump then step + instruction.First else step + 1
+	isMove or isBegun or isEnded then AddStep(listed, target, at) else listed
