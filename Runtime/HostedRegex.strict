@@ -19,13 +19,15 @@ Create(pattern Text) VmValue
 	Built.Member(1).items.Length is Regex("ab+c").steps.Length
 	HostedRegex(Invocation(Matching.entry, List(VmValue) + VmValue.OfText("xabbc"), Built)).Result.IsTrue
 	HostedRegex(Building).Create("(").kind is "Strict/Error"
+	HostedRegex(Building).Create("(\\w+)=").Member(3).number is Regex("(\\w+)=").firstStep
 	regex = Regex(pattern)
 	if regex is Error
 		return VmValue.OfError("InvalidPattern")
 	mutable steps = List(Mutable(VmValue))
 	for regex.steps
 		steps.Add(Step(value))
-	VmValue(Type, 0, "", (VmValue.OfText(pattern), VmValue.OfList(steps), VmValue.OfText(regex.prefix)))
+	found = VmValue.OfNumber(regex.firstStep)
+	VmValue(Type, 0, "", (VmValue.OfText(pattern), VmValue.OfList(steps), VmValue.OfText(regex.prefix), found))
 Step(step RegexStep) VmValue
 	Stepped.kind is "Strict/Regex/RegexStep" and Stepped.Member(0).number is RegexStep.Consume
 	Stepped.Member(1).items.Length is 2 and Stepped.Member(1).items.First.number is 10 and Stepped.Member(2).IsTrue
