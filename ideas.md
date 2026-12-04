@@ -23,6 +23,7 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Incremental marking for framed programs: the one full collection of ParticleStress 1M is 38 to 58 ms, slices of 1 ms at frame ends; weeks.
 - In-process lowering of more than 40 KB changed MLIR: library from the LLVM release, a thread per part; gain not measured; large; `Compiler/Lowering`, [BuildSpeedAnalysis.md](BuildSpeedAnalysis.md).
 - Dictionaries on the VM are searched pair by pair: 16000 keys 1.8 s, 0.1 s with an index on the native side table; medium; no workload above 64 pairs known.
+- Regex Replace with groups on 48 KB (`pair_replace`, Python 76 ms): profiled natively (2696ee87..4da037a0) at 262.98 ms total: `Spans(false)` matching 126.58 ms, `Spans(true)` group tracking (`RunFrom` `RegexThread` + `FillAt` slot copies) +108.72 ms (235.3 ms total), `Expand` (5,400 calls) 24.1 ms, result `Substring` + `Combine` 3.58 ms; `FindAll` 113-129 ms; closing the gap needs replacing `RegexThread` + `slots` copies in `RunFrom` with flat buffers; `Regex/RegexMachine`.
 
 ## Waiting for the GPU
 - `Compiler/Checks/CheckGpuMemory.strict` and `CheckGpuResidency.strict` run once: `RunBuilt` and `BuiltAndRan` take fewer parameters (097842ad), only checked and compiled since.

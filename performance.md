@@ -2,7 +2,6 @@
 Open speed work, best first: gain, size, where. [bugs.md](bugs.md) first. A line goes once tried, kept from 3 % on, its measurement stays in the commit. Old texts and designs: `git show 52f45183:performance.md`.
 
 - The VM asks for the test deadline at every call (a Text compared with ""): 68 ns of the 5.1 us of a call (1.3 %, Fib(25)); a number instead of a Text; small; together with other VM work; `MutationCache.Stop`.
-- Regex FindAll and Replace with groups on 48 KB: FindAll 113 ms and Replace with groups 244 ms natively (down from 245 to 258 ms for FindAll/Replace before 2696ee87/191de087), Python 76 ms; remaining gap is `RunFrom` allocating `RegexThread` and copying `slots` per `Save`; medium; `Regex/RegexMachine`, `Regex/RegexScan`.
 - Cleared pages of small texts: 31.5 to 29 ns a text (8 %) when unscanned texts get size classes of their own; medium, risk for GPU blocks in the same classes; `strict_gc_small_page`.
 - Writes into a list member are versioned: 3 million 72 to 727-1375 ms; time it on the current build, then the method-local proof or a 24 byte record; large; `obj/pending/cheaper-ownership.md`.
 - Edit and unit test of a compiler file on a server: 3 s for a file many types mention (Runtime/Answer, 5.9 before 013c1284), 0.8 to 0.95 in a trial that links only the edited type anew; when only bodies change nothing else needs it, its inferred scopes say so; medium; `Runtime/Answer.Fresh`, `Runtime/Execute.Serve`, design in `obj/pending/handoff.md`.
