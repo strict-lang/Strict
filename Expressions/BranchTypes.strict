@@ -28,6 +28,10 @@ constant Limits = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks,
 constant Limiting = BranchTypes(TypeInference(KnownTypes(Checkers, methods = Limits), (Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Picked = SyntaxParser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
+constant Numbers = KnownTypes(("Number", "Boolean"), KnownTypes.NoMemberPair, (Scope("%", "Number"), KnownTypes.NoMembers), KnownTypes.NoMemberPair)
+constant Typed = BranchTypes(TypeInference(Numbers, KnownTypes.NoMemberPair))
+constant Flags = Scope(("number", "flag"), ("Number", "Boolean"))
+constant Odd = BranchTypes.Parse("if number % 2")
 Issue(node SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Issue(Mixed, Counted, Counted) is Message
 	Sizing.Issue(Same, Counted, Counted) is "" and Sizing.Issue(Failing, Counted, Counted) is ""
@@ -85,3 +89,23 @@ IsHanded(branch SyntaxNode) Boolean
 	Sizing.Issue(Handed, Counted, Counted) is ""
 	condition = branch.children(0)
 	condition.text is "is" and condition.children.Last.text is "Error" and condition.children(0) is branch.children(1)
+Condition(node SyntaxNode, scope Scope, current Scope) Text
+	Typed.Condition(Odd, Flags, Counted) is "ConditionMustBeBoolean: number % 2 is a Number"
+	Typed.Condition(Parse("else if number"), Flags, Counted) is "ConditionMustBeBoolean: number is a Number"
+	Typed.Condition(Parse("for as long as number"), Flags, Counted) is "ConditionMustBeBoolean: number is a Number"
+	Typed.Condition(Parse("return number then 1 else 2").children(0), Flags, Counted).EndsWith(" a Number")
+	Typed.Condition(Parse("if number % 2 is 1"), Flags, Counted) is ""
+	Typed.Condition(Parse("if flag"), Flags, Counted) is ""
+	Typed.Condition(Parse("for number"), Flags, Counted) is ""
+	Typed.Condition(Parse("if missing"), Flags, Counted) is ""
+	Typed.Condition(Parse("1 then 2"), Flags, Counted) is ""
+	isStatement = node.Kind is in ("If", "ElseIf") or node.text is "for as long as"
+	isBranch = node.Kind is "Binary" and node.text is "else" and node.children(0).text is "then"
+	if isStatement is false and isBranch is false or node.children.Length is 0
+		return ""
+	condition = isBranch then node.children(0).children(0) else node.children(0)
+	type = inference.TypeOf(condition, scope, current)
+	type is in Unchecked + "Boolean" then "" else "ConditionMustBeBoolean: " + condition + " is a " + type
+Parse(line Text) SyntaxNode
+	Parse("if flag").Kind is "If"
+	StatementParser(Tokenizer(line).Tokens).ParseStatement

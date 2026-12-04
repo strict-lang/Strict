@@ -3,5 +3,4 @@
 - Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
 - Text.TrimStart's bare Length inside for characters (Text's own Length, right at runtime) is typed as a Character, the inherited-method rule of KnownTypes.ResolvedType; TextJoins.Refuse skips uppercase bare names for it (2026-12-04)
 - value.Length of a Character: 1 on the VM, natively "unsupported: call of Strict/Character.Length" (NoProgramEmitted), strict check accepts it; Character declares no Length (2026-12-04)
-- an if (or then) with a Number condition builds and is false for every value: if number % 2 on 3 is false on the VM and natively, strict check accepts it; a condition must be a Boolean (Solver translator report, obj/trial/ifnumber/IfNumber.strict, 2026-12-04)
 - a bare call of an own method in a test line of a type with members (Build(...) in NativeBuild) runs on a default instance on the VM and reads address 0 natively (AccessViolation, NativeBuild.strict:97 in 963ed26e); strict check accepts it (2026-12-04)

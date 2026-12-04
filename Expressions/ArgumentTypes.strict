@@ -48,7 +48,10 @@ Check(node SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Operands(SyntaxNode("Binary", "+", Listed.children)) is ""
 	Sizing.Check(TextJoins.Listed, TextJoins.Named, TextJoins.Named).StartsWith("ListToTextMustBeExplicit")
 	Indexing.Check(IndexedValues.Parse(0), IndexedValues.Named, Counted).StartsWith("IndexedValueMustHaveElements")
-	branched = BranchTypes(inference).Issue(node, scope, current) + TextJoins(inference).Issue(node, scope, current)
+	ArgumentTypes(BranchTypes.Typed.inference).Check(BranchTypes.Odd, BranchTypes.Flags, Counted).Length > 0
+	branches = BranchTypes(inference)
+	joined = TextJoins(inference).Issue(node, scope, current) + branches.Condition(node, scope, current)
+	branched = branches.Issue(node, scope, current) + joined
 	indexed = IndexedValues(inference).Issue(node, scope, current)
 	operands = Operands(node) + ConstantAccess(node, scope, current) + branched + indexed
 	operands is "" then Issue(node, scope, current) + OwnCall(node, scope, current) else operands
