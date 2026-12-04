@@ -18,10 +18,10 @@ constant GnuThin = " -x none -flto=thin -Wl,--thinlto-jobs=all -Wl,-mllvm=-mcpu=
 constant GnuNoImports = " -Wl,-mllvm=-import-instr-limit=0"
 constant GnuEdited = " -Wl,-mllvm=-import-instr-limit=25"
 constant GnuCache = "--thinlto-cache-dir="
-constant GnuPolicy = " -Wl,--thinlto-cache-policy:"
-constant IsGnu = WindowsLink.IsWithoutSdk
-IsWithoutSdk Boolean slow
-	Platform.Current is Platform.Windows or WindowsLink.IsWithoutSdk is false
+constant GnuPolicy = " -Wl,--thinlto-cache-policy="
+constant IsGnu = WindowsLink.IsMsvcMissing
+IsMsvcMissing Boolean slow
+	Platform.Current is Platform.Windows or WindowsLink.IsMsvcMissing is false
 	if Platform.Current is not Platform.Windows or File(LlvmClang).Exists is false
 		return false
 	kept = Keep(TypeSource.Root + Folder + Name)

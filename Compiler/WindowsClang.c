@@ -213,6 +213,43 @@ static char *prepared(const char *arg)
 	return stripped;
 }
 
+/* Windows has no real exec: execv starts clang and returns at once, so the caller (cmd) would go on
+   before the link finished. _spawnv waits, but joins argv with spaces, so quote what needs it. */
+static char *quoted(const char *arg)
+{
+	size_t length = strlen(arg);
+	char *text;
+	char *out;
+	size_t index;
+	if (length && !strpbrk(arg, " \t\""))
+		return (char *)arg;
+	text = malloc(length * 2 + 3);
+	if (!text)
+		return (char *)arg;
+	out = text;
+	*out++ = '"';
+	for (index = 0; index < length; index++) {
+		size_t slashes = 0;
+		while (index < length && arg[index] == '\\') {
+			slashes++;
+			index++;
+		}
+		if (index == length) {
+			while (slashes--) { *out++ = '\\'; *out++ = '\\'; }
+			break;
+		}
+		if (arg[index] == '"') {
+			while (slashes--) { *out++ = '\\'; *out++ = '\\'; }
+			*out++ = '\\';
+		} else
+			while (slashes--) *out++ = '\\';
+		*out++ = arg[index];
+	}
+	*out++ = '"';
+	*out = 0;
+	return text;
+}
+
 int main(int argc, char **argv)
 {
 	char **out = malloc((size_t)(argc + 8) * sizeof(char *));
