@@ -4,11 +4,20 @@ constant Wide = Json("[" + "xxxxxxxxxxxxxxxxxxxx".Replace("x", "{ \"a\": \"" + U
 constant Bones = Json("{ \"bones\": [ { \"name\": \"root\" }, { \"name\": \"Body\", \"y\": 39.54 } ], \"loop\": true }")
 constant Escaped = Json(" \"a\\\"b\\nc\\u0041\" ")
 constant Spaces = (" ", "\t", "\n", "\r")
+constant Cut = "Compiler/output/Cut.json"
 constant Ends = (",", "}", "]", " ", "\t", "\n", "\r")
 Read(path Text) Json slow
 	Json.Read("Json/BatSkeleton.json").get("skeleton").get("width") to Number is 205.28
 	Json.Read("Json/BatSkeleton.json").get("bones").Elements(2).get("parent") to Text is "Bat_Bone"
-	Json(Text.Combine(File(path).ReadLines, "\n"))
+	File(Cut).Write("{ \"a\": [1") is not Error and Json.Read(Cut) is Error("JsonNotValid: " + Cut)
+	json = Json(Text.Combine(File(path).ReadLines, "\n"))
+	json.IsWhole then json else Error("JsonNotValid: " + path)
+IsWhole Boolean
+	Json(" {\"a\": [1, \"b\"]} ").IsWhole and Json("{\"a\": [1").IsWhole is false
+	Json("{\"a\": \"b").IsWhole is false and Json("").IsWhole is false and Json("12").IsWhole
+	Json("{} x").IsWhole is false and Json("[1]\n").IsWhole
+	start = Skip(0)
+	start < text.Length and Skip(ValueEnd(start)) is text.Length
 get(key Text) Json
 	Bones("bones").Elements(1).get("y") to Number is 39.54
 	Bones("loop") to Text is "true"
