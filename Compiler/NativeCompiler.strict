@@ -9,7 +9,6 @@ constant Summing = List(Text) + "Examples/Sum.strict"
 constant Learning = ("Examples/Sum.strict", "NeuralNetworks/Batch.strict")
 constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOptions")
 constant Whole = "fast builds single programs, build a complete game with its Content without fast: "
-constant WebOnly = " is a Web app, build it with web"
 constant Tested = NativeCompiler
 constant Web = "MossWeb.strict"
 RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
@@ -109,18 +108,12 @@ Problem(path Text, options Texts, sources Texts) Text
 	NativeCompiler.Problem("Examples/Sum.strict", ("fast", "linux"), Summing) is Alone
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + "fast", Learning) is "Examples/Sum.strict" + Model
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text), Learning) is ""
-	Tested.Problem(Web, List(Text), Summing) is Web + WebOnly and Tested.Problem(Web, List(Text) + "web", Summing) is ""
-	if IsWebOnly(path, options)
-		return path + WebOnly
+	Tested.Problem(Web, List(Text), Summing) is ""
+	Tested.Problem("WebWars.strict", List(Text) + "windows", Summing) is ""
 	isFast = "fast" is in options
 	if IsMixed(options) or isFast and options.Length > 1
 		return isFast then Alone else Mixed
 	isFast and IsGame(path) then Whole + path else isFast and IsLearning(sources) then path + Model else ""
-IsWebOnly(path Text, options Texts) Boolean
-	NativeCompiler.IsWebOnly(Web, List(Text)) and NativeCompiler.IsWebOnly(Web, List(Text) + "linux")
-	NativeCompiler.IsWebOnly(Web, List(Text) + "web") is false
-	NativeCompiler.IsWebOnly("Sum.strict", List(Text)) is false
-	Path(path).FileName.text.IndexOf("Web") >= 0 and "web" is not in options
 IsGame(path Text) Boolean
 	NativeCompiler.IsGame("Missing/App/App.strict") is false
 	Release("Compiler/output/Game/obj/Demo").Creat("Compiler/output/Game/Content") is not Error
