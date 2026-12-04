@@ -22,15 +22,22 @@ constant ProbeLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegi
 constant Probing = MlirStructs(MlirFunction(List(TypeEntry) + Probe, Probe, MethodEntry("Moved", MlirFunction.Shape.members, "Strict/Probe", ProbeLoads + ProbeMade + InstructionEntry.Return(2))), 2)
 constant DestinationRead = ("    %structDestinationGlobal = llvm.mlir.addressof @strict_struct_destination : !llvm.ptr", "    %structDestinationValue = llvm.load %structDestinationGlobal : !llvm.ptr -> f64")
 constant DestinationCopied = ("    %structDestination = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", "    llvm.store %structDestinationValue, %structDestination : f64, !llvm.ptr")
+constant WidthLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width")
+constant Fixed = MethodEntry("Fixed", List(MemberEntry), "Strict/Shape", (WidthLoad, InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), InstructionEntry.Return(1)))
+constant Unfixed = TypeEntry("Strict/Shape", MlirFunction.Shape.members, List(MethodEntry) + Fixed)
+constant Fixing = TypeEntry("Strict/Shape", MlirFunction.Shape.members + MemberEntry("Fixed", "Strict/Shape", List(InstructionEntry), true), List(MethodEntry) + Fixed)
 constant Taking = DestinationRead + "    llvm.store %zero, %structDestinationGlobal : f64, !llvm.ptr" + DestinationCopied
 Consumes(depth Number) Boolean
 	Made.Consumes(0)
 	Forwarder.Consumes(0)
 	Checker.Consumes(0)
 	MlirStructs(MlirInstances.Shapes, 0).Consumes(0) is false
+	MlirStructs(MlirFunction(List(TypeEntry) + Unfixed, Unfixed, Fixed), 0).Consumes(0)
+	MlirStructs(MlirFunction(List(TypeEntry) + Fixing, Fixing, Fixed), 0).Consumes(0) is false
 	returned = TypeEntry.ShortName(function.method.returnType)
 	isStruct = MlirLayout(function).IsStruct(returned) and MlirShapes(function).FlatKind(returned) is ""
-	if depth > 2 or isStruct is false
+	isCached = function.type.ConstantSlot(function.method) >= 0
+	if depth > 2 or isStruct is false or isCached
 		return false
 	for function.method.instructions
 		if value.kind is InstructionType.Return and IsSource(index, value.payload(0), depth)
