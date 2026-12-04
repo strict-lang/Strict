@@ -1,5 +1,6 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable delivered Text = ""
+mutable tested Number = 0
 constant Swapped = PtxCache("Compiler/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
@@ -84,7 +85,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	gate = Execute.Serve(rest(0), rest(1), true, sources)
 	if gate.code is 0
 		Build(rest, sources, gate.Types, emission)
-	gate.code
+	gate.code is 0 then tested else gate.code
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty)
 	cached = emission
 	options = Options(rest)
@@ -98,6 +99,9 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	outcome = build.Compile(rest(0), rest(1), sources = sources, emission = emission)
 	cached = build.cached
 	delivered = build.delivered
+	isTested = outcome is not Error and NativeBuild.IsProgram(rest(0)) is false and build.Target is Platform.Current
+	output = NativeBuild.Output(rest(0), false)
+	tested = isTested then build.RunBuilt(output, Toolchain(Platform.Current, rest(1)), rest(0), false) else 0
 	outcome
 Problem(path Text, options Texts, sources Texts) Text
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + "fast", Summing) is ""

@@ -6,4 +6,3 @@
 - strict run of a file in obj does not find a type of another file in obj, even in the same folder (Ben's obj/Columns/Scratch.strict using obj/Columns/Columns.strict: 'Scratch.strict: Columns'), so a script can't use a prototype kept in obj (2026-12-04)
 - strict test, build and run accept a non-ASCII character in a string of a test line ('Ä:/x', BenServer); only strict check reports SourceMustBeAscii (2026-12-04)
 - in a for over two lists nested inside another for, outer.value names something other than the outer loop's element and nothing warns; it should name the outer element or be refused (Ben, 2026-12-04)
-- strict build Examples/Values/Unchained.strict (stage 97, before the missing-instance guard) printed only 'Unchained.test.exe built' and exited 0 while its test exe, run directly, crashed with an AccessViolation in Unchained.Rest (2026-12-04)

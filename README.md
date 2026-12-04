@@ -71,6 +71,7 @@ strict test Examples/Sum.strict unit      run only unit tests, no mutation testi
 strict test Math mutations                mutate every method of every file of Math (a folder run only takes a sample)
 strict test Math full                     remove all obj/ folders in Math, then retest everything with Slow tests and all mutants
 strict build Examples/Sum.strict          pass cached or current unit tests, then build Examples/Sum.exe
+strict build Examples/Values/OwnLength.strict  a type without Run: build obj/OwnLength.test.exe and run it, the exit code is its failed tests
 strict build FractalZoomer web            build FractalZoomer.strict for a platform (web, linux, windows, android, ios), in FractalZoomer/ also just strict build web
 strict build Examples/Sum.strict windows  also the executable in Release/Windows (Release/<Platform> on other systems)
 strict build Examples/Sum.strict linux    also the Linux executable in Release/Linux (on Windows through WSL)
