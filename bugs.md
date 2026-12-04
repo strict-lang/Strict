@@ -1,3 +1,4 @@
+- natively a member `has characters` set from a Text's characters (OwnLength(" ab".characters)) is not a list: characters.Length reads 3.2e-317 and a for over it crashes with an AccessViolation, the VM is right; since at least stage 86, Examples/Values/OwnLength.strict fails natively (obj/trial/ownlength: PlainLength, LoopOnly, LoopLength) (2026-12-04)
 - Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
 - Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
 - Text.TrimStart's bare Length inside for characters (Text's own Length, right at runtime) is typed as a Character, the inherited-method rule of KnownTypes.ResolvedType; TextJoins.Refuse skips uppercase bare names for it (2026-12-04)
