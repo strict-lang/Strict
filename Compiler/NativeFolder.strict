@@ -107,8 +107,11 @@ Rounds(paths Texts, root Text, files Texts, inference TypeInference) List(LinkRo
 		known = linked.Known(known)
 	rounds
 LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry)) LinkRound
+	logger.Capture(true) is ""
 	NativeFolder.LinkTypes("Missing.strict", ".", List(Text), ResolveCheck.Counting).entries.Length is 0
+	logger.Capture(false).IndexOf("FileNotFound: Missing.strict") >= 0
 	if File(path).Exists is false
+		logger.Log("FileNotFound: " + path)
 		return FileCompiler.Unlinked
 	if selection is "" and Execute.Stale(List(Text) + path).Length is 0
 		return FileCompiler.Unlinked.With(Execute.Load(path, root))
