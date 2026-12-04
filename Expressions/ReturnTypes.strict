@@ -71,10 +71,18 @@ IsNested(scoped ScopedStatement, lines Texts, isLooping = false) Boolean
 Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	constant numbers = ScopedStatement(Renaming.children(0), Scope("name", "Numbers"), 2)
 	Naming.Collect(numbers, Named, Looped) is ""
+	constant flagged = ScopedStatement(SyntaxNode("Boolean", "true"), Named, 2)
+	Naming.Collect(flagged, Named, ("Counts Numbers", Looped(1), Looped(2))).EndsWith("a Boolean is collected for Numbers")
+	Naming.Collect(flagged, Named, (Counting(0), Looped(1), Looped(2))) is ""
 	Naming.Collect(numbers, Named, (Counting(0), Looped(1), Looped(2))).EndsWith("a Numbers is collected for Number")
-	isCollected = Declare(lines, scoped.line) is "Number" and IsNested(scoped, lines, true)
-	type = isCollected then inference.TypeOf(scoped.statement, scoped.scope, current) else ""
-	ListFits(inference.types).IsList(type) then "ReturnTypeMismatch: a " + type + " is collected for Number" else ""
+	declared = Declare(lines, scoped.line)
+	type = IsNested(scoped, lines, true) then inference.TypeOf(scoped.statement, scoped.scope, current) else ""
+	isList = declared is "Number" and ListFits(inference.types).IsList(type)
+	isWrong = isList or type is "Boolean" and IsNumbers(declared)
+	isWrong then "ReturnTypeMismatch: a " + type + " is collected for " + declared else ""
+IsNumbers(declared Text) Boolean
+	Naming.IsNumbers("Numbers") and Naming.IsNumbers("Number") is false and Naming.IsNumbers("Texts") is false
+	inference.types.IsPlural(declared) and inference.types.ElementType(declared) is "Number"
 Reassign(node SyntaxNode, scope, current Scope) Text
 	Naming.Reassign(Renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
 	Naming.Reassign(Renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")
@@ -117,11 +125,11 @@ IsHandled(condition Text, returned Text) Boolean
 Other(type Text, declared Text) Text
 	Naming.Other("Text", "Number") is "ReturnTypeMismatch: a Text is returned for Number"
 	(Naming.Other("Boolean", "Numbers") + Naming.Other("Count", "Numbers")).Split(" is returned for Numbers").Length is 3
+	Naming.Other("Booleans", "Numbers").EndsWith("for Numbers") and Naming.Other("Booleans", "Texts") is ""
 	(Naming.Other("Number", "Number") + Naming.Other("Text", "None") + Naming.Other("Count", "Count")) is ""
 	(Naming.Other("Texts", "Texts") + Naming.Other("Unknown", "Number") + Naming.Other("Characters", "Text")) is ""
-	Naming.Other("Numbers", "Number") is "ReturnTypeMismatch: a Numbers is returned for Number"
+	Naming.Other("Numbers", "Number").EndsWith("Numbers is returned for Number") and Naming.Other("Count", "Number") is ""
 	Measures.Other("F", "Number") is "ReturnTypeMismatch: a F is returned for Number"
-	Naming.Other("Count", "Number") is ""
 	(Lettered.Other("Text", "Texts") + Lettered.Other("Texts", "Texts") + Lettered.Other("Characters", "Text")) is ""
 	(Lettered.Other("Error", "Numbers") + Naming.Other("Count", "Shape") + Faulty.Other("ErrorWithValue", "Number")) is ""
 	(Naming.Other("Texts", "Number") + Lettered.Other("Number", "Map")).Split(" is returned for ").Length is 3
@@ -133,7 +141,8 @@ Other(type Text, declared Text) Text
 	isBase = arguments.IsBaseMismatch(type, declared) and (isSame is false or declared is types.ElementType(type))
 	isSingular = isRecord and types.IsPlural(type) is false and arguments.IsScalar(declared)
 	isUnwrapped = isSingular and declared is not in types.MembersOf(type).types
-	isWrong = type is not in ("Error", "ErrorWithValue") and (isBase or isUnlisted or isUnwrapped)
+	isFlags = type is "Booleans" and IsNumbers(declared)
+	isWrong = type is not in ("Error", "ErrorWithValue") and (isBase or isUnlisted or isUnwrapped or isFlags)
 	isWrong then "ReturnTypeMismatch: a " + type + " is returned for " + declared else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	Coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
