@@ -45,7 +45,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, inference))).Saved
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
-	sources = BinaryFile.Uncheck(Sources(linker, linked, source))
+	sources = BinaryFile.Uncheck(Sources(linker, linked, source), linker.Sourced.Indexed)
 	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
 		return List(TypeEntry)
 	mutable failures = 0

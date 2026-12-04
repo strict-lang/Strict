@@ -84,7 +84,7 @@ Keep(path Text, root Text) Number
 Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	Execute.Serve("Missing.strict", ".").code is 1
 	Execute.Serve("Missing.strict", ".", true).Types.Length is 0
-	isFile = File(path).Exists and Directory.Exists(path) is false and selection is in ("", "*")
+	isFile = File(path).Exists and Directory.Exists(path) is false
 	if isFile then Stale(path).Length is 0 else true
 		kept = List(Text)
 		return Answer(isFile then Failures(path, kept, root, isQuiet) else Test(path, root, isQuiet, sources), known)

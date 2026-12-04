@@ -73,7 +73,7 @@ Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
 	File("Compiler/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
 	Sample.Prepare("Strict/Compiler/output/Unended", List(Text)) is Error
-	problem = FileCompiler.Problems(List(Text) + linker.SourcePath(type)).First
+	problem = Problem(linker.SourcePath(type))
 	if problem is not ""
 		return Error(problem)
 	folder = Path(linker.SourcePath(type)).PathOnly.text
@@ -81,6 +81,11 @@ Prepare(type Text, methods Texts) Texts slow
 	generator = Automatic(source, TypeEntry.ShortName(type), Instantiation(linker.main.inference.types))
 	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
 	MemberAverage(type, linker.main.inference.types).Replace(automatic)
+Problem(path Text) Text slow
+	Sample.Problem("./Any.strict") is "" and Sample.Problem("./Any.strict") is ""
+	constant kind = "problem"
+	kept = Memo.Texts(path, kind)
+	(kept.Length > 0 then kept else Memo.Keep(path, kind, FileCompiler.Problems(List(Text) + path))).First
 Generate(type Text, lines Texts, methods Texts) TypeEntry
 	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text)).Name is "Strict/Logger"
 	generator = TypeCodegen(type, lines, linker.main.inference, linker.main.typeNames)

@@ -72,12 +72,12 @@ IsFresh(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 		return false
 	own = EntryDecoder.Of(entries(1).content)
 	entries.Last.Name is not "links" or LinkedHomes(value).AreLinked(entries.Last, own, known)
-Uncheck(paths Texts) Texts
+Uncheck(paths Texts, stamps = Dictionary(Text, Number)) Texts
 	Probe.Uncheck(List(Text) + "./Missing.strict") is ("./Missing.strict")
 	for paths
 		cache = BinaryFile(value)
 		header = File(cache.Path).Exists then cache.Head(File(cache.Path).ReadBytes) else List(ZipEntry)
-		if header.Length is 0 or cache.IsCurrent(header) is false
+		if header.Length is 0 or cache.IsCurrent(header, stamps) is false
 			value
 Current(entries List(ZipEntry)) List(TypeEntry)
 	Probe.Current(Packing) is List(TypeEntry) + TypeEntry.HelloLogger
