@@ -24,6 +24,7 @@
     return %top : i64
   }
   // snprintf with one or two numbers, its size is 32 bits in wasm32, newer Windows SDKs only have it inline in stdio.h
+  // the GNU path drops this line: MinGW libucrt already defines snprintf, and ld.lld would seek liblegacy_stdio_definitions.a
   llvm.linker_options ["/DEFAULTLIB:legacy_stdio_definitions.lib"]
   llvm.func @strict_print_precise(%buffer: !llvm.ptr, %size: i64, %format: !llvm.ptr, %precision: i32, %number: f64) -> i32 {
     %written = llvm.call @snprintf(%buffer, %size, %format, %precision, %number) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, i32, f64) -> i32
