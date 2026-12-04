@@ -1,3 +1,2 @@
 - native: the lines of a `File.InMemory` are views of its text, which the next `InMemory` frees: names kept from them turn into other text (seen in `CandidateBatch.names`, may reach what a server keeps between candidates, so a verdict is not certain); fixed by 8543b3ea, stays here until it is installed and Examples/Spans passed on that (2026-12-03)
 - native: a Text or list of an instance that does not exist (a member of its own type, read in a branch of a test's method) ends with AccessViolation, on the VM it is the Error MemberNeedsInstance (2026-12-03, obj/trial/unset/Outer5)
-- an `else` without lines below it (last line of a method) is the Error IndexOutOfRange of MethodCodegen.Else instead of an issue with its line (2026-12-04)

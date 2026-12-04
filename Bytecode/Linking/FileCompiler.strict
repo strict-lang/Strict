@@ -102,12 +102,13 @@ Unparsable(lines Texts) Number
 	Unparsable(("Run", "	logger.Log(1 + 2)")) is -1 and Unparsable(Ending) is -1 and Unparsable(Tabbed) is 2
 	FileCompiler.Unparsable(("Run", "\t", "\t1")) is 1 and FileCompiler.Unparsable(("Run", "", "\t1")) is 1
 	FileCompiler.Unparsable(("Run", "\t1 is 1", "", "\t1")) is 2 and FileCompiler.Unparsable(("\t1", "")) is -1
+	FileCompiler.Unparsable(("Run", "\tif a", "\t\t1", "\telse")) is 3 and Unparsable(MethodEnd.Falling.lines) is -1
 	Unparsable(Helped) is 1 and Unparsable(Trailing) is 1 and Unparsable(Unspaced) is 0 and Unparsable(Opened) is 0
 	for lines
 		next = index + 1 < lines.Length then lines(index + 1) else ""
 		isEmpty = value.Trim is "" and next.Trim is not ""
 		isBroken = value.StartsWith("	") then IsParsed(value.Trim) is false else Declaration.IsUnspaced(value)
-		if isEmpty or isBroken or IsBrokenConstant(value) or Tokenizer(value).HasOpenText
+		if isEmpty or isBroken or FileCheck.IsBare(lines, index) or IsBrokenConstant(value) or Tokenizer(value).HasOpenText
 			return index
 	Number.NotFound
 IsBrokenConstant(line Text) Boolean
@@ -137,7 +138,10 @@ IsParsed(line Text) Boolean
 IsComplete(node SyntaxNode) Boolean
 	FileCompiler.IsComplete(SyntaxParser(Tokenizer("a + b * c").Tokens).Parse)
 	FileCompiler.IsComplete(SyntaxParser(Tokenizer("a + + b").Tokens).Parse) is false
+	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
 	FileCompiler.IsComplete(SyntaxParser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
+	if node.Kind is "Binary" and node.text is "else" and node.children.First.text is not "then"
+		return false
 	for node.children
 		if value.Kind is "Missing" and IsOperand(node, index)
 			return false

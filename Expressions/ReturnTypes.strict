@@ -184,22 +184,29 @@ Header(lines Texts, line Number) HeaderTokens
 	HeaderTokens(List(Text))
 CheckResult(scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.CheckResult(Counted, Drawers, MethodEnd.Falling.lines).EndsWith("Result: Less has none after if second is 5")
+	Naming.CheckResult(ScopedStatement(Renaming, Named, 1), Drawers, Counting).EndsWith("none after Drawn(1)")
 	Naming.CheckResult(Counted, Drawers, ("Run", MethodEnd.Falling.lines(1), MethodEnd.Falling.lines(2))) is ""
-	Naming.CheckResult(Tail, Drawers, Counting) is Unvalued
+	Naming.CheckResult(Tail, Drawers, Counting) is Unvalued and Naming.CheckResult(Argued, Drawers, Running) is Unvalued
 	Naming.CheckResult(Unreturning, Drawers, Counting) is Unvalued
 	Naming.CheckResult(Branched, Drawers, Counting) is Unvalued
 	Naming.CheckResult(Assigned, Drawers, Running) is ""
-	Naming.CheckResult(Argued, Drawers, Running) is Unvalued
 	(Naming.CheckResult(Tail, Drawers, Running) + Naming.CheckResult(Compared, Drawers, Counting)) is ""
 	Naming.CheckResult(Unreturning, Drawers, Running) is ""
 	Naming.CheckResult(ScopedStatement(Tail.statement, Dropped, 1), Drawers, Counting) is ""
 	declared = Declare(lines, scoped.line)
-	if declared is not "None" and MethodEnd(lines).IsWithoutResult(scoped.line)
+	if declared is not "None" and (MethodEnd(lines).IsWithoutResult(scoped.line) or IsUnvalued(scoped, lines))
 		name = Header(lines, scoped.line).tokens.First
 		return "MethodMustHaveAResult: " + name + " has none after " + lines(scoped.line).Trim
 	isValue = declared is not "None" and (scoped.statement.Kind is "Return" or IsTail(scoped, lines))
 	names = Resultless(scoped.statement, isValue, scoped.scope, current)
 	names.Length is 0 then "" else "ReturnTypeMismatch: " + names.First + " has no return type, its call gives no value"
+IsUnvalued(scoped ScopedStatement, lines Texts) Boolean
+	Naming.IsUnvalued(ScopedStatement(Renaming, Named, 1), Counting) and Naming.IsUnvalued(Tail, Counting) is false
+	Naming.IsUnvalued(ScopedStatement(Renaming, Named, 1), ("Add Mutable(List)", Counting(1))) is false
+	Naming.IsUnvalued(ScopedStatement(Renaming, Dropped, 1), Counting) is false
+	Naming.IsUnvalued(ScopedStatement(Renaming, Named, 2), Looped) is false
+	isStored = scoped.statement.Kind is in ("Declaration", "Reassignment") and scoped.scope.TypeOf(" dropped") is ""
+	isStored and "Mutable" is not in Header(lines, scoped.line).tokens and MethodEnd(lines).IsEnd(scoped.line)
 Resultless(node SyntaxNode, isValue Boolean, scope Scope, current Scope) Texts
 	Naming.Resultless(Branched.statement, false, Named, Drawers) is (List(Text) + "Drawn")
 	(Naming.Resultless(Valued, true, Named, Drawers) + Naming.Resultless(Ignored, false, Named, Drawers)).Length is 0

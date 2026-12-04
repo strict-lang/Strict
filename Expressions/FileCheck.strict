@@ -232,9 +232,23 @@ Problem(lines Texts, broken Number) Text
 	Counting.Problem(("Run", "	let a = for 3"), 1).StartsWith("ForWithBodyOnlyAsMethodResult: let a = for 3, ")
 	Counting.Problem(("has number", "Run", "	1", "", "	2"), 3) is "EmptyLineIsNotAllowed: remove it"
 	Counting.Problem(("", "Run"), 0) is "EmptyLineIsNotAllowed: remove it"
+	Counting.Problem(("Run", "\telse"), 1) is "BlockMustHaveLines: else, indent the lines it runs below it"
 	Counting.CheckImplementation("A.strict", ("Run", "\tA.\t", "\tA.\t is 1")).Length is 0
 	Counting.IsUnimplemented(("has number", "\thas 1 is 1"), 0, "A") is false
-	lines(broken).Trim is "" then "EmptyLineIsNotAllowed: remove it" else StatementParser.Problem(lines(broken).Trim)
+	line = lines(broken).Trim
+	if IsBare(lines, broken)
+		return "BlockMustHaveLines: " + line + ", indent the lines it runs below it"
+	line is "" then "EmptyLineIsNotAllowed: remove it" else StatementParser.Problem(line)
+IsBare(lines Texts, position Number) Boolean
+	Counting.IsBare(("Run", "\tif a", "\t1"), 1) and Counting.IsBare(("Run", "\telse if a"), 1)
+	Counting.IsBare(("Run", "\tfor 3"), 1) and Counting.IsBare(("Run", "\tfor"), 1)
+	Counting.IsBare(("Run", "\tif a", "\t\t1"), 1) is false and Counting.IsBare(("Run", "\tformat"), 1) is false
+	Counting.IsBare(("Run", "\telse 5"), 1) is false and Counting.IsBare(("if a", "Run"), 0) is false
+	line = lines(position).Trim
+	isLoop = line is "for" or line.StartsWith("for ")
+	isBlock = isLoop or line is "else" or line.StartsWith("if ") or line.StartsWith("else if ")
+	next = position + 1 < lines.Length then lines(position + 1) else ""
+	isBlock and lines(position).StartsWith("\t") and BodyParser.Indent(next) <= BodyParser.Indent(lines(position))
 Parse(code Text) SyntaxNode
 	Counting.UnknownMethods(Parse("count is Error then count.Missing else 1"), Counted, KnownTypes.NoMembers).Length is 0
 	Counting.UnknownMethods(Parse("count is Error then 1 else count.Missing"), Counted, KnownTypes.NoMembers).Length is 1
