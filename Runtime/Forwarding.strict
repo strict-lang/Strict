@@ -109,7 +109,7 @@ Start(slot Text) Number
 	served = " serve " + slot + Log(root + "/obj", isWindows, slot)
 	command = "/c \"\"" + executable + "\"" + served + "\""
 	nohup = "-c \"nohup '" + executable + "'" + served + " &\""
-	if isWindows then Process.Find("cmd").Launch(command) is 0 else Process.RunTool("sh", nohup).exitCode is not 0
+	if isWindows then Process.Find("cmd").Launch(command) is Error else Process.RunTool("sh", nohup).exitCode is not 0
 		logger.Log("strict server " + slot + " did not start: " + executable + served)
 	Unserved
 Log(objects Text, isWindows Boolean, slot Text) Text

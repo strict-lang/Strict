@@ -19285,6 +19285,8 @@
   // without read rights FileNotReadable, both with the path as given
   llvm.mlir.global internal constant @strict_file_not_found("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00FileNotFound: \00") : !llvm.array<31 x i8>
   llvm.mlir.global internal constant @strict_file_not_readable("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00FileNotReadable: \00") : !llvm.array<34 x i8>
+  // a Process that cannot start is ProcessNotStarted with its path, like a missing file
+  llvm.mlir.global internal constant @strict_process_not_started("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00ProcessNotStarted: \00") : !llvm.array<36 x i8>
   func.func private @strict_file_error(%lengths: !llvm.ptr, %path: f64) -> f64 {
     %prefix = llvm.getelementptr %lengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %prefixText = func.call @strict_bits(%prefix) : (!llvm.ptr) -> f64

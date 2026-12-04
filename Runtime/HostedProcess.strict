@@ -30,7 +30,10 @@ Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	process = Process(call.Instance.Member(0).text)
 	arguments = call.Arguments.First.text
-	VmValue.OfNumber(call.MethodName is "Start" then process.Start(arguments) else process.Launch(arguments))
+	if call.MethodName is "Start"
+		return VmValue.OfNumber(process.Start(arguments))
+	launched = process.Launch(arguments)
+	launched is Error then VmValue.OfError(launched.Name.text) else VmValue.OfNumber(launched)
 Direct VmValue
 	HostedProcess(Sampling).Direct.kind is not "None" and HostedProcess(Sampling).Direct.IsTrue is false
 	HostedProcess(Rooting).Direct is Frame.Listed(7)

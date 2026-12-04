@@ -859,7 +859,9 @@
     %id = arith.sitofp %child : i32 to f64
     return %id : f64
   ^failed:
-    return %noProcess : f64
+    %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr
+    %notStarted = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %notStarted : f64
   }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %none = arith.constant 0 : i32

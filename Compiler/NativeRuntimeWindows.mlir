@@ -1031,8 +1031,9 @@
     %failed = arith.cmpi eq, %started, %noInherit : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
-    %none = arith.constant 0.0 : f64
-    return %none : f64
+    %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr
+    %notStarted = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %notStarted : f64
   ^running:
     %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
