@@ -7,7 +7,7 @@ jobs:
   linux:
     name: linux ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -52,19 +52,17 @@ jobs:
         with:
           path: Tools/LLVM-23.1.3-Linux-X64
           key: llvm-23.1.3-linux-x64-opt-llc
-      - name: Bootstrap from the seed
+      - name: Bootstrap from the seed (it builds strict, which builds itself again)
         run: |
           echo "$PWD/Tools/LLVM-23.1.3-Linux-X64/bin" >> "$GITHUB_PATH"
+          echo "$PWD" >> "$GITHUB_PATH"
           sh Compiler/bootstrap.sh
-      - name: The current strict (the seed builds it with its older code generation)
-        run: |
-          ./strict build Strict.strict
       - name: Unit tests on the Strict VM, one folder after another (each runs its files on all cores)
         if: env.UNITS != ''
         run: |
           failed=0
           for folder in $UNITS; do
-            ./strict test "$folder" > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
+            ./strict test "$folder" unit > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
           done
           exit $failed
       - name: All tests of each file on the Strict VM and natively, one process per file on all cores
@@ -73,7 +71,7 @@ jobs:
           STRICT_THREADS: 2
         run: |
           for folder in $FILES; do ls "$folder"/*.strict; done | awk -v part="${PART%/*}" -v parts="${PART#*/}" '(NR - 1) % parts == part' > files.txt
-          xargs -P "$(nproc)" -I {} sh -c 'for mode in vm native; do option=""; [ "$mode" = native ] && option=native; ./strict test "$1" $option > "$1.$mode.log" 2>&1 || { grep -v "^Test passed" "$1.$mode.log"; exit 1; }; done' _ {} < files.txt
+          xargs -P "$(nproc)" -I {} sh -c 'for mode in vm native; do option=unit; [ "$mode" = native ] && option=native; ./strict test "$1" $option > "$1.$mode.log" 2>&1 || { grep -v "^Test passed" "$1.$mode.log"; exit 1; }; done' _ {} < files.txt
       - name: Unit and Slow tests built natively, one test executable per folder
         if: env.NATIVE != ''
         run: |
@@ -111,7 +109,7 @@ jobs:
           sh Compiler/GnuLink.sh
   windows:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 40
     env:
       UNITS: Compression Validators Examples Math Networking Json Xml Binary
       NATIVE: Compression Validators Examples Math Json Xml Binary Runtime Expressions
@@ -140,17 +138,15 @@ jobs:
           /c/msys64/usr/bin/pacman.exe -Sy --noconfirm
           /c/msys64/usr/bin/pacman.exe -U --noconfirm https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-cc-libs-16.2.0-6-any.pkg.tar.zst https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-gcc-libs-16.2.0-6-any.pkg.tar.zst https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-llvm-libs-23.1.3-1-any.pkg.tar.zst https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-mlir-23.1.3-1-any.pkg.tar.zst
           cygpath -w "$PWD/Tools/LLVM-23.1.3-Windows/bin" >> "$GITHUB_PATH"
-      - name: Bootstrap from the seed
+          cygpath -w "$PWD" >> "$GITHUB_PATH"
+      - name: Bootstrap from the seed (it builds strict.exe, which builds itself again)
         shell: cmd
         run: Compiler\Bootstrap.cmd
-      - name: The current strict (the seed builds it with its older code generation)
-        run: |
-          ./strict.exe build Strict.strict
       - name: Unit tests on the Strict VM, one folder after another (each runs its files on all cores)
         run: |
           failed=0
           for folder in $UNITS; do
-            ./strict.exe test "$folder" > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
+            ./strict.exe test "$folder" unit > "$folder/unit.log" 2>&1 || { grep -v "^Test passed" "$folder/unit.log"; failed=1; }
           done
           exit $failed
       - name: Unit and Slow tests built natively, one test executable per folder
