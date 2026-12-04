@@ -4,6 +4,10 @@ constant Adding = NativeLibrary(NativeSources.Adding)
 constant Failing = "clang failed for Compiler/output/Cut.o: no"
 constant NoObject = "clang failed for Compiler/output/No" + Platform.ObjectExtension(Platform.Current)
 constant RandomSuffixRange = 999999
+constant HasEmcc = Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc") is not ""
+constant Unwebbed = "a web object needs emcc (Tools/emsdk)"
+constant Webbed = Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "")
+constant WebObject = "Examples/NativeAdd/native/Adder.web.o"
 constant AdderObject = "Examples/NativeAdd/native/Adder" + Platform.ObjectExtension(Platform.Current)
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
@@ -36,8 +40,8 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 		built.StartsWith("Built ") then built.Substring(6) else built
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Compile(List(Text) + "Compiler/output/No.c", Platform.Current, ".", "").First.StartsWith(NoObject)
-	Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "").First.EndsWith("/Adder.web.o")
-	File("Examples/NativeAdd/native/Adder.web.o").ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
+	HasEmcc is false and Skipped.IsLogged(Unwebbed) or Webbed.First.EndsWith("/Adder.web.o")
+	HasEmcc is false and Skipped.IsLogged(Unwebbed) or File(WebObject).ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
 	if files.Length is 0
 		return List(Text)
 	suffix = "." + RandomSuffixRange.Random.Floor + ".o"

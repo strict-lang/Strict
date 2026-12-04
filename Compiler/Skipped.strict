@@ -1,0 +1,5 @@
+has logger
+IsLogged(reason Text) Boolean
+	Skipped.IsLogged("Skipped shows its own reason line")
+	logger.Log("Test skipped: " + reason)
+	true

@@ -22,6 +22,8 @@ constant Entry = "Compiler/Strict.strict"
 constant Help = RunHelp + CodeHelp + BuildHelp + PlatformHelp + EditHelp + AppHelp + BuildModeHelp + TestHelp + TestInputHelp + LinesHelp + ValuesHelp + FullHelp + SourceHelp + MaintenanceHelp + SuggestHelp
 constant FirstTraceLines = 3
 constant LastTraceLines = 3
+constant Lowered = ("a.strict", Directory.Current.Lower)
+constant Cased = "a root written in other letter case is the same folder only on Windows"
 constant LongTrace = "Error: A\n\t1\n\t2\n\t3\n\t4\n\t5\n\t6\n\tat Strict.Logged in Strict.strict:line 66"
 Shorten(trace Text) Text
 	Command.Shorten("Error: A\n\t1") is "Error: A\n\t1"
@@ -64,7 +66,7 @@ Root(arguments Texts) Texts slow
 	Command.Root(("a.strict", ".")) is ("a.strict", ".")
 	Command.Root(("a.strict", Directory.Current)) is ("a.strict", ".")
 	Command.Root(("a.strict", Directory.Current + "/")) is ("a.strict", ".")
-	Command.Root(("a.strict", Directory.Current.Lower)) is ("a.strict", ".")
+	Process.OperatingSystem is not "Windows" and Skipped.IsLogged(Cased) or Command.Root(Lowered) is ("a.strict", ".")
 	Command.Root(("a.strict", "./Math/..")) is ("a.strict", ".")
 	Command.Root(("a.strict", "Compiler")) is ("a.strict", ".", "Compiler")
 	Command.Root(("a.strict", "5")) is ("a.strict", ".", "5")

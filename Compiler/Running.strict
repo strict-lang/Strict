@@ -9,6 +9,8 @@ constant Missing = Running("Compiler/output/Missing.exe")
 constant Served = Running("C:/s/strict.exe")
 constant Idling = Running("Compiler/output/strict.exe")
 constant EndedCodes = (0, 128)
+constant Windowed = "Running lists and ends processes with PowerShell, taskkill and tasklist, only on Windows"
+constant IsWindows = Process.OperatingSystem is "Windows"
 constant Line = "12\t\"C:/s/Sum.exe\" 5"
 Listed Texts
 	Missing.Listed.Length is 0
@@ -53,12 +55,13 @@ Stopping Texts
 		if IsStopped(value)
 			value
 HasEnded(id Text) Boolean
-	Missing.HasEnded("0") is false
-	Process.OperatingSystem is not "Windows" or Missing.HasEnded("999999")
+	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.HasEnded("0") is false
+	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.HasEnded("999999")
 	isClosed = Process.RunTool("taskkill", "/PID " + id).exitCode is in Stopped
 	isClosed or Process.RunTool("taskkill", "/F /PID " + id).exitCode is in Stopped or IsGone(id)
 IsGone(id Text) Boolean native
-	Missing.IsGone("999999") and Missing.IsGone(Process.Id to Text) is false
+	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.IsGone("999999")
+	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.IsGone(Process.Id to Text) is false
 	for Range(0, 5)
 		if Process.RunTool("tasklist", "/FI \"PID eq " + id + "\" /NH").Output.IndexOf(" " + id + " ") < 0
 			return true
