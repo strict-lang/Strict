@@ -16,6 +16,8 @@ constant Shadowed = KnownTypes(("G", "F"), (Scope("f", "F"), NoMembers), Sizes, 
 constant Nested = KnownTypes(("G", "F", "Length"), (Scope("f", "F"), Lengths(0), NoMembers), (NoMembers, NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers))
 constant Measuring = (NoMembers, NoMembers, NoMembers, Scope("Length", "Number"))
 constant Near = KnownTypes(("H", "G", "F", "Length"), (Scope(("g", "length"), ("G", "Length")), Scope("f", "F"), Lengths(0), NoMembers), Measuring, (NoMembers, NoMembers, NoMembers, NoMembers))
+constant LetterMembers = (Scope("number", "Number"), Scope("iterator", "Iterator"), Scope("length", "Length"), NoMembers)
+constant Lettered = KnownTypes(("Character", "Number", "Iterator", "Length"), LetterMembers, (NoMembers, Scope("Floor", "Number"), NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers, NoMembers))
 constant Cycled = KnownTypes(("A", "B", "F"), (Scope("b", "B"), Scope(("a", "f"), ("A", "F")), NoMembers), (NoMembers, NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers))
 constant CountParameters = Scope(("Increment", "Increment mutable", "Twice", "Twice", "Twice types"), ("", "Mutable", "times,offset", "times", "Number"))
 constant SampleParameters = (CountParameters, NoMembers)
@@ -202,13 +204,15 @@ Holder(typeName Text, name Text, depth Number) Text
 	Cycled.Holder("B", "Length", 3) is "f"
 	Near.Holder("H", "Length", 3) is "length"
 	Sample.Holder("Count", "Twice", 1) is ""
+	Lettered.Holder("Character", "Floor", 3) is "number"
+	Lettered.Holder("Character", "Length", 3) is ""
 	Shadowed.Holder("G", "Size", 1) is ""
 	Layered.DeclaredType("A", "Weight", 2) is "Number"
 	if MethodsOf(typeName).TypeOf(name) is not ""
 		return ""
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
 	for level, memberType in Range(0, depth), typeMembers.types
-		if MemberMethodType(memberType, name, level) is not ""
+		if MemberMethodType(memberType, name, memberType is "Number" then 0 else level) is not ""
 			return typeMembers.names(typeMembers.types.Index(memberType))
 	""
 MemberMethodType(memberType Text, name Text, depth Number) Text

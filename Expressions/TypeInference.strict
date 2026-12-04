@@ -2,6 +2,11 @@ has types KnownTypes
 has constants Scopes
 constant NoShape = Scope(("x", "z"), ("y", "w"))
 constant NoShapes = (NoShape, NoShape)
+constant TextMembers = (Scope("characters", "Characters"), KnownTypes.NoMembers, Scope("number", "Number"), KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant TextMethods = (KnownTypes.NoMembers, Scope("Length", "Number"), KnownTypes.NoMembers, KnownTypes.NoMembers, Scope("Length", "Number"))
+constant Unparameterized = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant TextLengths = TypeInference(KnownTypes(("Text", "List", "Character", "Number", "Length"), TextMembers, TextMethods, Unparameterized), NoShapes)
+constant InCharacters = Scope(("value", "outer"), ("Character", "Text"))
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoShapes, NoShapes, NoShapes), NoShapes)
 constant Limits = (Scope(List(Text) + "Limit", List(Text) + "3"), NoShape)
 constant Sampled = TypeInference(KnownTypes.Sample, Limits)
@@ -86,11 +91,11 @@ IdentifierType(name Text, scope Scope, current Scope) Text
 	Keys.IdentifierType("Key", InPairs, Keys.types.MethodsOf("Holder").Owned("Holder")) is "Numbers"
 	TypeInference(KnownTypes.Nested, NoShapes).IdentifierType("f", Scope("value", "G"), NoShape) is "F"
 	TypeInference(KnownTypes.Nested, NoShapes).IdentifierType("f", Scope("value", "G"), NoShape.Owned("G")) is "F"
+	TextLengths.IdentifierType("Length", InCharacters, NoShape.Owned("Text")) is "Number"
 	if scope.TypeOf(name) is not ""
 		return scope.TypeOf(name)
 	isDirect = LoopOwner(types).IsDirect(scope.TypeOf("value"), name)
-	isLooped = scope.TypeOf("outer") is not "" and types.IsKnown(name) is false
-	if isLooped and isDirect is false and types.Holder(current.owner, name, 1) is not ""
+	if scope.TypeOf("outer") is not "" and isDirect is false and types.Holder(current.owner, name, 1) is not ""
 		return types.MemberType(current.owner, name)
 	isHidden = types.MethodsOf(current.owner).TypeOf(name) is not "" and isDirect is false
 	isConstant = ConstantOf(current.owner, name) is not ""
