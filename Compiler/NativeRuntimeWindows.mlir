@@ -888,7 +888,8 @@
   }
   func.func private @strict_removed_file(%path: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %text = func.call @strict_file_text(%path) : (f64) -> f64
+    %read = func.call @strict_file_text(%path) : (f64) -> f64
+    %text = func.call @strict_file_or_empty(%read) : (f64) -> f64
     %deleted = llvm.call @DeleteFileA(%name) : (!llvm.ptr) -> i32
     return %text : f64
   }

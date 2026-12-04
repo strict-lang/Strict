@@ -1,5 +1,6 @@
 has request TestRequest
 constant Absent = CandidateBatch(TestRequest(("Missing.strict", ".", "candidates:Missing.txt")))
+constant Present = CandidateBatch(TestRequest(("Math/Vector2.strict", ".", "candidates:Missing.txt")))
 constant Head = "has a Number\nB Number\n\tS(5).B is 25"
 constant Changing = "mutable a Number\nB Number\n\tS(5).B is 25"
 constant Tried = Execute(seedTypes = List(TypeEntry) + TypeEntry.HelloLogger)
@@ -66,7 +67,7 @@ Reuse(files Texts, names Texts) Texts
 	fresh = SourceFiles(".").Mention(FileCompiler.Normalize(request.rest(0)))
 	files.Length > 0 and IsCovered(fresh, names) then files else List(Text)
 Collect(names Texts) Texts
-	"Number" is in Absent.Collect("Number")
+	"Number" is in Present.Collect("Text") and "Text" is in Present.Collect("Text")
 	names + SourceFiles(".").Mention(FileCompiler.Normalize(request.rest(0)))
 IsCovered(fresh Texts, names Texts) Boolean
 	Absent.IsCovered("Number", ("Number", "Text"))

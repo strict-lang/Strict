@@ -1,0 +1,35 @@
+constant Missing = "Missing.txt"
+constant Gone = Error("FileNotFound: Missing.txt")
+constant Empty = "Compiler/output/Empty.txt"
+constant Held = "Compiler/output/Held.txt"
+constant Unheld = Error("FileNotReadable: Compiler/output/Held.txt")
+Lines Texts slow
+	File(Missing).ReadLines is Gone
+	File("Examples").ReadLines is Error("FileNotFound: Examples")
+	File("").ReadLines is Error("FileNotFound: ")
+	File(Missing).ReadText is Gone
+	File("Examples").ReadText is Error("FileNotFound: Examples")
+	File(Empty).Write("") is not Error and File(Empty).ReadText is "" and File(Empty).ReadLines is ("")
+	File(Missing).ReadBytes.Length is 0 and File(Missing).Exists is false and File(Missing).Length is 0
+	File(Missing).ReadLines
+Count(path Text) Number slow
+	MissingFiles.Count(Missing) is Gone
+	MissingFiles.Count("Any.strict") > 5
+	mutable count = 0
+	for File(path).ReadLines
+		count = count + 1
+	count
+Join(path Text) Text slow
+	MissingFiles.Join(Missing) is Gone
+	MissingFiles.Join("Any.strict").Length > 5
+	Text.Combine(File(path).ReadLines, "\n")
+Size(path Text) Number slow
+	MissingFiles.Size(Missing) is Gone
+	MissingFiles.Size("Any.strict") > 5
+	File(path).ReadLines.Length + File(path).ReadText.Split(" ").Length
+Pass(path Text) Number slow
+	MissingFiles.Pass(Missing) is Gone
+	Count(path) + 1
+Unreadable(path Text) Text slow
+	Process.OperatingSystem is not "Windows" or File(Held).IsLocked and MissingFiles.Unreadable(Held) is Unheld
+	File(path).ReadText

@@ -101,7 +101,7 @@ Reference(folder Text) Texts
 		result = Add(result, Packages(value))
 	result
 Packages(file Text) Texts
-	SourceFiles(".").Packages("./Bytecode/SourceFiles.strict") is List(Text)
+	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	constant kind = "packages"
 	if Memo.Has(file, kind)
 		cached = Memo.Texts(file, kind)

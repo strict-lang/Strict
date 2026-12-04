@@ -19211,9 +19211,15 @@
     %beginning = arith.constant 0 : i32
     %one = arith.constant 1 : i64
     %terminator = arith.constant 0 : i8
+    %first = arith.constant 0 : i32
+    %one32 = arith.constant 1 : i32
+    %attempts = arith.constant 50 : i32
+    %endless = arith.constant 9223372036854775807 : i64
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %modeLengths = llvm.mlir.addressof @strict_read_mode : !llvm.ptr
     %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.br ^open(%first : i32)
+  ^open(%attempt: i32):
     %file = llvm.call @fopen(%name, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %missing = llvm.icmp "eq" %file, %null : !llvm.ptr
@@ -19222,10 +19228,24 @@
     func.call @strict_file_noted(%path) : (f64) -> ()
     %toEnd = llvm.call @fseek(%file, %start, %ending) : (!llvm.ptr, i64, i32) -> i32
     %size = llvm.call @ftell(%file) : (!llvm.ptr) -> i64
+    %isUnsized = arith.cmpi slt, %size, %start : i64
+    %isEndless = arith.cmpi eq, %size, %endless : i64
+    %isFolder = arith.ori %isUnsized, %isEndless : i1
+    cf.cond_br %isFolder, ^folder, ^sized
+  ^folder:
+    %folderClosed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    cf.br ^unfound
+  ^sized:
     %toStart = llvm.call @fseek(%file, %start, %beginning) : (!llvm.ptr, i64, i32) -> i32
     %buffer = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
     %count = llvm.call @fread(%buffer, %one, %size, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
     %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
+    %isEmpty = arith.cmpi eq, %count, %start : i64
+    cf.cond_br %isEmpty, ^empty, ^made
+  ^empty:
+    %isFile = func.call @strict_file_present(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %isFile, ^made, ^unfound
+  ^made:
     %skipped = func.call @strict_bom_length(%buffer, %count) : (!llvm.ptr, i64) -> i64
     %marked = llvm.getelementptr %buffer[%skipped] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %kept = arith.subi %count, %skipped : i64
@@ -19233,10 +19253,45 @@
     %result = func.call @strict_text_made(%buffer, %kept) : (!llvm.ptr, i64) -> f64
     return %result : f64
   ^absent:
+    %present = func.call @strict_file_present(%name) : (!llvm.ptr) -> i1
+    cf.cond_br %present, ^held, ^unfound
+  ^held:
+    %next = arith.addi %attempt, %one32 : i32
+    %isLeft = arith.cmpi ult, %next, %attempts : i32
+    cf.cond_br %isLeft, ^wait, ^unreadable
+  ^wait:
+    %millisecond = arith.constant 0.001 : f64
+    %unset = arith.constant 0.0 : f64
+    %waited = func.call @strict_process_wait(%unset, %millisecond) : (f64, f64) -> f64
+    cf.br ^open(%next : i32)
+  ^unfound:
+    %foundLengths = llvm.mlir.addressof @strict_file_not_found : !llvm.ptr
+    %notFound = func.call @strict_file_error(%foundLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %notFound : f64
+  ^unreadable:
+    %readableLengths = llvm.mlir.addressof @strict_file_not_readable : !llvm.ptr
+    %notReadable = func.call @strict_file_error(%readableLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %notReadable : f64
+  }
+  // ReadText and ReadLines of a missing file or a folder is FileNotFound, of a file held longer than about 50 ms or
+  // without read rights FileNotReadable, both with the path as given
+  llvm.mlir.global internal constant @strict_file_not_found("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00FileNotFound: \00") : !llvm.array<31 x i8>
+  llvm.mlir.global internal constant @strict_file_not_readable("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00FileNotReadable: \00") : !llvm.array<34 x i8>
+  func.func private @strict_file_error(%lengths: !llvm.ptr, %path: f64) -> f64 {
+    %prefix = llvm.getelementptr %lengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %prefixText = func.call @strict_bits(%prefix) : (!llvm.ptr) -> f64
+    %named = func.call @strict_text_concat(%prefixText, %path) : (f64, f64) -> f64
+    %error = func.call @strict_error_text(%named) : (f64) -> f64
+    return %error : f64
+  }
+  // tool outputs read once and deleted: a missing one is ""
+  func.func private @strict_file_or_empty(%text: f64) -> f64 {
+    %failed = func.call @strict_is_failure(%text) : (f64) -> i1
     %emptyLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
     %empty = llvm.getelementptr %emptyLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %none = func.call @strict_bits(%empty) : (!llvm.ptr) -> f64
-    return %none : f64
+    %result = arith.select %failed, %none, %text : f64
+    return %result : f64
   }
   func.func private @strict_bom_length(%buffer: !llvm.ptr, %count: i64) -> i64 {
     %none = arith.constant 0 : i64
@@ -19267,6 +19322,9 @@
   }
   func.func private @strict_file_joined(%path: f64) -> f64 {
     %text = func.call @strict_file_text(%path) : (f64) -> f64
+    %failed = func.call @strict_is_failure(%text) : (f64) -> i1
+    cf.cond_br %failed, ^unchanged, ^read
+  ^read:
     %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
     %carriage32 = arith.constant 13 : i32
     %found = llvm.call @strchr(%pointer, %carriage32) : (!llvm.ptr, i32) -> !llvm.ptr
@@ -19318,8 +19376,13 @@
   }
   func.func private @strict_file_read_lines(%path: f64) -> f64 {
     %text = func.call @strict_file_text(%path) : (f64) -> f64
+    %failed = func.call @strict_is_failure(%text) : (f64) -> i1
+    cf.cond_br %failed, ^done(%text : f64), ^split
+  ^split:
     %lines = func.call @strict_text_lines(%text) : (f64) -> f64
-    return %lines : f64
+    cf.br ^done(%lines : f64)
+  ^done(%result: f64):
+    return %result : f64
   }
   func.func private @strict_text_lines(%text: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
