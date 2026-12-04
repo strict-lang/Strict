@@ -68,10 +68,14 @@ Matching(names Texts, files Texts) Texts
 	SourceFiles(".").Matching(("Vector2s", "Missing"), Imaging + "./Math/Vector2.strict") is ("./Math/Vector2.strict")
 	SourceFiles(".").Matching(List(Text) + "Names", ("./Validators/Names.strict", "./Name.strict")).Length is 2
 	SourceFiles(".").Matching(List(Text) + "Numbers", List(Text) + "./obj/Numbers.strict").Length is 0
+	SourceFiles(".").Matching(List(Text) + "Peers", ("./Peer.strict", "../Strict/Runtime/Core/Peers.strict")).Length is 1
 	wanted = Mentions.MarkNames(names)
+	known = Mentions.MarkNames(Mentions.Names(files))
 	for files
 		name = TypeFolders.FileType(value)
-		isListed = name.EndsWith("s") and Instantiation.IsBaseName(name.Substring(0, name.Length - 1))
+		singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
+		place = singular is in known then FileCompiler.Normalize(value) else "./"
+		isListed = Instantiation.IsBaseName(singular) or place.StartsWith("./") is false or place.StartsWith("./..")
 		if (name is in wanted or name + "s" is in wanted) and isListed is false
 			value
 Folders(folders Texts, depth Number, scanned = 0) Texts
