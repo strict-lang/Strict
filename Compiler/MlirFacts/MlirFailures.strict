@@ -2,6 +2,9 @@ has function MlirFunction
 has position Number
 constant Given = "error "
 constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/Text"), List(Number), 1)
+constant Chained = TypeEntry("Strict/Chain", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)), List(MethodEntry))
+constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Return(0))
+constant Unsettable = MlirFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
 constant Showing = MlirFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", MlirKinds.LetterText + Shown))
 IsSafeRead Boolean
 	MlirFailures(MlirChecks.FlatRead.function, MlirChecks.FlatRead.position).IsSafeRead
@@ -48,6 +51,7 @@ IsCalleeInfallible(callee MlirFunction, depth Number) Boolean
 IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 	MlirFailures(MlirChecks.Doubling.function, MlirChecks.Doubling.position).IsFailing(MlirChecks.Guarding.function, 2, 0)
 	MlirFailures(Showing, 3).IsFailing(Showing, 2, 0) is false
+	MlirFailures(Showing, 3).IsFailing(Unsettable, 0, 0)
 	entry = callee.method.instructions(at)
 	if entry.kind is InstructionType.CheckError
 		isChecked = MlirInstruction(callee, at).IsCallCheck or MlirFailures(callee, at).IsSafeRead
@@ -55,12 +59,22 @@ IsFailing(callee MlirFunction, at Number, depth Number) Boolean
 	if entry.kind is InstructionType.IndexCall
 		return MlirFailures(callee, at + 1).IsSafeRead is false
 	if entry.kind is not InstructionType.Invoke or IsNativeText(callee, at)
-		return false
+		return MlirFailures(callee, at).IsUnsettable(entry)
 	nested =MlirCallees(callee.types).Call(callee, at)
 	if nested.Length is 0
 		return IsNativeFailing(callee, at)
 	isGiven = Given + nested.First.Symbol is in function.safeCalls
 	depth >= 3 or isGiven or IsCalleeInfallible(nested.First, depth + 1) is false
+IsUnsettable(entry InstructionEntry) Boolean
+	MlirFailures(Unsettable, 0).IsUnsettable(Chaining.First) and MlirFailures(Unsettable, 0).IsUnsettable(Chaining.Last) is false
+	MlirFailures(Showing, 3).IsUnsettable(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")) is false
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return false
+	for function.type.members
+		if value.Name is entry.texts(0)
+			isInstance = MlirLayout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).members.Length > 0
+			return value.initial.Length is 0 and isInstance
+	false
 IsNativeText(callee MlirFunction, at Number) Boolean
 	MlirFailures(Showing, 3).IsNativeText(Showing, 2)
 	MlirFailures(Showing, 3).IsNativeText(Showing, 1) is false

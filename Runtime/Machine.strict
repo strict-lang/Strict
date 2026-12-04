@@ -8,6 +8,7 @@ has isQuiet = false
 has isSampling = false
 has places Dictionary(Text, Number) = Dictionary(Text, Number)
 has quietUntil Number = 0
+constant Unset = Accessor.Unset
 constant Hello = Machine(List(TypeEntry) + TypeEntry.HelloLogger)
 constant TwiceMethod = MethodEntry("Twice", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 21), InstructionEntry.Binary(InstructionType.Add, (0, 0, 1)), InstructionEntry.Return(1)))
 constant Doubler = TypeEntry("Strict/Doubler", List(MemberEntry), List(MethodEntry) + TwiceMethod)
@@ -125,6 +126,7 @@ MemberValue(owner TypeEntry, instance VmValue, index Number) VmValue
 	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 0).kind is "Strict/Error"
 	Hello.MemberValue(Wrapper, VmValue.OfError("a"), 1).number is 7
 	Hello.MemberValue(TypeEntry.CharacterEntry, VmValue.OfText("a"), 0).number is 97
+	Hello.MemberValue(TypeEntry.CharacterEntry, VmValue.None, 0) is Unset
 	Hello.MemberValue(Paired, VmValue("Strict/Pair(Number)", 0, "", (VmValue.None, VmValue.OfNumber(2))), 1).number is 2
 	member = owner.members(index)
 	if member.IsConstant
@@ -132,7 +134,7 @@ MemberValue(owner TypeEntry, instance VmValue, index Number) VmValue
 	mode = Ownership(owner, instance.kind)
 	if mode is 2 and index < instance.items.Length
 		return instance.items(index)
-	mode > 0 then instance.Member(index) else instance.As(member.typeName)
+	mode > 0 then instance.Member(index) else (instance.kind is "None" then Unset else instance.As(member.typeName))
 Ownership(type TypeEntry, kind Text) Number
 	Hello.Ownership(Paired, "Strict/Pair(Number)") > 0
 	Hello.Ownership(Paired, "Strict/Other") is 0

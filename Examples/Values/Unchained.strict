@@ -1,0 +1,28 @@
+has text
+has next Unchained
+Rest Text
+	Unchained("a", Unchained("b")).Rest is "b"
+	Unchained("a").Rest is Error("MemberNeedsInstance")
+	next.text
+Measured Number
+	Unchained("a", Unchained("bc")).Measured is 3
+	Unchained("a").Measured is Error("MemberNeedsInstance")
+	text.Length + next.text.Length
+Passed Number
+	Unchained("a", Unchained("bc")).Passed is 2
+	Unchained("a").Passed is Error("MemberNeedsInstance")
+	Size(next)
+Size(other Unchained) Number
+	Unchained("a").Size(Unchained("xyz")) is 3
+	other.text.Length
+Listed Number
+	Unchained("a", Unchained("bc")).Listed is 2
+	Unchained("a").Listed is Error("MemberNeedsInstance")
+	(next, Unchained("x")).First.text.Length
+Returned Number
+	Unchained("a", Unchained("bc")).Returned is 2
+	Unchained("a").Returned is Error("MemberNeedsInstance")
+	Following.text.Length
+Following Unchained
+	Unchained("a", Unchained("b")).Following.text is "b"
+	next

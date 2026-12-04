@@ -39,3 +39,4 @@ Large features, difficult or long work and far fetched things, kept here until s
 - Qwen3.8-Flash-Next: The 3 token `Steps` costs about 1.5 plain steps; medium.
 - Qwen3.8-Flash-Next: The QSA indexer past 2051 tokens; medium.
 - Strict has no call for the machine's CPU load, a process's affinity or its priority, so benchmark waits and pinning stay in PowerShell (DeltaEngine, 2026-12-04)
+- Strict scripts can start and wait for a process but not stop one they started (no Process.Stop or kill by id), so test scripts that start a server fall back to PowerShell (BenServer, 2026-12-04)

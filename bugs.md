@@ -1,4 +1,3 @@
-- a Text member of a missing nested instance (chained.next.text in a branch) is "" on the VM and natively, its .Length is MethodNotFound: None.Length, a method of it is MemberNeedsInstance; the AccessViolation of 2026-12-03 is gone (obj/trial/unset/Outer7)
 - Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
 - Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
 - Text.TrimStart's bare Length inside for characters (Text's own Length, right at runtime) is typed as a Character, the inherited-method rule of KnownTypes.ResolvedType; TextJoins.Refuse skips uppercase bare names for it (2026-12-04)
@@ -7,3 +6,4 @@
 - strict run of a file in obj does not find a type of another file in obj, even in the same folder (Ben's obj/Columns/Scratch.strict using obj/Columns/Columns.strict: 'Scratch.strict: Columns'), so a script can't use a prototype kept in obj (2026-12-04)
 - strict test, build and run accept a non-ASCII character in a string of a test line ('Ä:/x', BenServer); only strict check reports SourceMustBeAscii (2026-12-04)
 - in a for over two lists nested inside another for, outer.value names something other than the outer loop's element and nothing warns; it should name the outer element or be refused (Ben, 2026-12-04)
+- strict build Examples/Values/Unchained.strict (stage 97, before the missing-instance guard) printed only 'Unchained.test.exe built' and exited 0 while its test exe, run directly, crashed with an AccessViolation in Unchained.Rest (2026-12-04)

@@ -14699,6 +14699,14 @@
   ^done(%result: f64):
     return %result : f64
   }
+  llvm.mlir.global internal constant @strict_member_needs_instance("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00MemberNeedsInstance\00") : !llvm.array<36 x i8>
+  // a member without default of an instance type read while unset (Unchained("a").next), the method returns this
+  func.func private @strict_member_unset() -> f64 {
+    %nameLengths = llvm.mlir.addressof @strict_member_needs_instance : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %error = func.call @strict_error_named(%name) : (!llvm.ptr) -> f64
+    return %error : f64
+  }
   llvm.mlir.global internal constant @strict_directory_not_found("\11\00\00\00\00\00\00\00\11\00\00\00\00\00\00\00DirectoryNotFound\00") : !llvm.array<34 x i8>
   func.func private @strict_directory_changed(%isChanged: i1) -> f64 {
     %none = arith.constant 0.0 : f64
