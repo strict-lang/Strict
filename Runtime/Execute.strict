@@ -111,7 +111,8 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 	survived = tested.code is 0 and isTested then Mutate(linked.entries, path, root, files, inference, started) else 0
 	Phases.Report("Verified " + path, begun)
 	judged = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
-	own = IsEdited(path) then judged.Spread(List(Text) + ResolveCheck.TypeName(path)) else List(Text)
+	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
+	own = isJudged then List(Text) else judged.Spread(List(Text) + ResolveCheck.TypeName(path))
 	Answer(judged, known = judged.Forget(own), constants = tested.constants, signatures = linked.signatures)
 Record(path Text, unit Text, root Text, isOwn Boolean, linked LinkRound)
 	Execute("Go").Record("Missing.strict", "", ".", true, LinkRound.Greeting) is not Error

@@ -31,7 +31,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	source = Normalize(path)
 	sourced = BinarySources(files).Stamped(stamped)
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
-	missing = isParsed then Mentions(File(source).ReadLines).Missing(files) else List(Text)
+	missing = isParsed and isRepeated is false then Mentions(File(source).ReadLines).Missing(files) else List(Text)
 	if missing.Length > 0
 		found = Locate(source, missing.First)
 		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, files + found))

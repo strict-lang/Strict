@@ -96,7 +96,8 @@ Warm(execute Execute, answer Answer) Execute slow
 	stamps = Stamps(execute, answer)
 	inferred = InferenceCache(answer.inferred, isVerified = true)
 	warmed = Execute(execute, known = answer.known, sourceStamps = stamps, inferred = inferred)
-	if IsOwn(answer.Types, answer.Spread(List(Text) + ResolveCheck.TypeName(request.rest(0))))
+	isJudged = execute.seedSignatures.Length > 0 and answer.signatures is execute.seedSignatures
+	if isJudged is false and IsOwn(answer.Types, answer.Spread(List(Text) + ResolveCheck.TypeName(request.rest(0))))
 		return Execute(warmed, trial = TrialMachine.None, seedTypes = List(TypeEntry), seedSignatures = List(Text))
 	Execute(warmed, trial = Trial(execute, answer), seedTypes = answer.Types, seedSignatures = answer.signatures)
 IsOwn(types List(TypeEntry), names Texts) Boolean
