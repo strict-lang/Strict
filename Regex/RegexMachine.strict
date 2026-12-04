@@ -1,6 +1,7 @@
 has steps List(RegexStep)
 has text Text
 has firstStep Number = -1
+constant MinusTwo = -2
 constant Plus = RegexMachine(RegexParser("a+b").Parsed, "xaab")
 constant Grouped = RegexMachine(RegexParser("(a|b)c").Parsed, "zbc")
 Find(start Number, withGroups = true) Numbers
@@ -126,8 +127,9 @@ SkipLoop(active Numbers, origin Number) Number
 		return origin
 	after = steps(active(1) + 1)
 	isMatch = next.Kind is RegexStep.Match
-	isSelf = after.Kind is RegexStep.Split and after.First is Number.NotFound
-	if not isSelf or not isMatch and next.Kind is not RegexStep.Consume
+	isPlus = after.Kind is RegexStep.Split and after.First is Number.NotFound
+	isStar = after.Kind is RegexStep.Jump and after.First is MinusTwo and active(0) is active(1) - 1
+	if not isPlus and not isStar or not isMatch and next.Kind is not RegexStep.Consume
 		return origin
 	mutable at = origin
 	for as long as at < text.Length and loop.Accepts(text(at).number)
