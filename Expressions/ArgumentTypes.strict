@@ -87,7 +87,8 @@ Operands(node SyntaxNode) Text
 Issue(call SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Issue(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
 	Sizing.Issue(SyntaxParser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ""
-	Sizing.Issue(Created, Counted, Counted).EndsWith("Count got a Count for a Size")
+	Sizing.Issue(SyntaxParser(Tokenizer("Count(\"a\")").Tokens).Parse, Counted, Counted).EndsWith("got a Text for a Size")
+	Sizing.Issue(Created, Counted, Counted) is ""
 	Sizing.Issue(Created, Counted, Scope(List(Text) + "Count", List(Text) + "Count")) is ""
 	Sizing.Issue(SyntaxParser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).StartsWith("CopyWithoutChanges")
 	isConstructor = call.Kind is "Call" and inference.types.IsKnown(call.text) and current.TypeOf(call.text) is ""
@@ -152,8 +153,10 @@ Compare(call SyntaxNode, instance Text, method Text, arguments Texts) Text
 	at = Match(arguments, types, instance, method)
 	name = method is "from" then instance else instance + "." + method
 	fewest = method is "from" then 0 else BareCalls(inference).Fewest(Owner(instance, method), method)
-	if at < 0
-		return CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types)
+	members = inference.types.MembersOf(instance).types
+	isBuilt = method is "from" and arguments.Length is 1 and members.Length is 1 and Mismatch(arguments, members) < 0
+	if at < 0 or isBuilt
+		return at < 0 then CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types) else ""
 	"ArgumentTypeMismatch: " + name + " got a " + arguments(at) + " for a " + types(at.Minimum(types.Length - 1))
 CountIssue(call SyntaxNode, name Text, types Texts, fewest Number) Text
 	Logged.Compare(Made, "Wrong", "from", ("Logger", "Number")) is "TooManyArguments: Wrong got 2 of 1"

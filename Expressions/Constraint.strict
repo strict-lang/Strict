@@ -32,10 +32,11 @@ Failure(constraint Text) Text
 	"return Error(\"ConstraintNotMet: " + name + " with " + escaped + " is false for \" + " + name + ")"
 Check(constraint Text, line Number) SyntaxNode
 	Counting.Check("value > 0", 3).line is 3
-	Counting.Check("value > 0", 3) to Text is "if count > 0 is false"
+	Counting.Check("value > 0", 3) to Text is "if count is not Error and count > 0 is false"
 	Counting.Check("value > 0", 3).children.Last.Kind is "Body"
 	Counting.Check("value > 0", 3).children.Last.children.Length is 1
-	check = StatementParser(Tokenizer("if (" + Condition(constraint) + ") is false").Tokens).ParseStatement
+	condition = "if " + name + " is not Error and (" + Condition(constraint) + ") is false"
+	check = StatementParser(Tokenizer(condition).Tokens).ParseStatement
 	failed = StatementParser(Tokenizer(Failure(constraint)).Tokens).ParseStatement
 	body = SyntaxNode("Body", "", List(SyntaxNode) + SyntaxNode(failed.Kind, failed.text, failed.children, line))
 	SyntaxNode(check.Kind, check.text, check.children + body, line)
