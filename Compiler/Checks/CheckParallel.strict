@@ -44,7 +44,7 @@ Run(threads = WakeThreads) Number
 	if Directory.Create(OutputFolder) is Error
 		return Error("DirectoryNotCreated")
 	File(OutputFolder + "/driver.c").Write(DriverSrc.Split("\n"))
-	BuiltAndCheck(OutputFolder, threads to Text)
+	BuiltAndCheck(OutputFolder, threads.Clamp(1, Process.Executed(0)) to Text)
 	Directory.Delete(OutputFolder)
 	logger.Log("CheckParallel passed")
 	0
@@ -72,7 +72,8 @@ BuiltPoolMlir(folder Text) slow
 	sto = MlirConst("Compiler/MlirBase/MlirCached.strict", "Stored")
 	c1 = CachedFn("test_cached", "test_compute", chk, sto) + CachedFn("test_first", "test_first_compute", chk, sto)
 	caches = c1 + CachedFn("test_second", "test_second_compute", chk, sto)
-	win = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")
+	windows = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")
+	win = WindowsLink.IsGnu then WindowsLink.WithoutLinkerOptions(windows) else windows
 	hdr = "module {\n  llvm.func @printf(!llvm.ptr, ...) -> i32\n" + dec + "\n" + rt + win
 	File(folder + "/pool.mlir").Write((hdr + CheckParallelMlir.All + caches + "\n}").Split("\n"))
 PatchedRuntime Text slow

@@ -12,6 +12,7 @@ constant Tiny = (List(Text) + "module {") + Adding + ("    return %sum : f64", "
 constant Part = "Compiler/output/Lowered-0"
 constant Tooled = "Compiler/output/LoweredByTools"
 constant Optimizing = List(Text) + ("\"" + Part + ".mlir\"" + MlirSplit.Single + Tooled + ".llvm.mlir\"")
+constant Sharing = List(Text) + ("-shared -fuse-ld=lld" + WindowsLink.Target + " " + Part + ".o -o " + Part + ".dll")
 constant Translating = List(Text) + (MlirSplit.Translating + "\"" + Tooled + ".llvm.mlir\" -o \"" + Tooled + "\"")
 constant Parts = MlirParts.Sample
 constant Refused = "lowering Compiler/output/Unlowered-0.mlir failed"
@@ -75,14 +76,16 @@ Lower(base Text, changed Numbers) Text slow
 	File(Part + ".mlir").Write(Tiny) is not Error
 	File(Host.Shim).Exists is false or Host.Lower("Compiler/output/Lowered", List(Number) + 0) is ""
 	File(Host.Shim).Exists is false or File(Part + ".o").Exists
+	File(Host.Shim).Exists is false or Parts.RunTool("clang", Sharing, Host.tools) is ""
 	File(Host.Shim).Exists is false or Parts.RunTool("mlir-opt", Optimizing, Host.tools) is ""
 	File(Host.Shim).Exists is false or Parts.RunTool("mlir-translate", Translating, Host.tools) is ""
 	File(Host.Shim).Exists is false or File(Part).ReadText is File(Tooled).ReadText
 	File("Compiler/output/Unlowered-0.mlir").Write("module {") is not Error
 	File(Host.Shim).Exists is false or Host.Lower("Compiler/output/Unlowered", List(Number) + 0).StartsWith(Refused)
 	shim = Library(Shim)
+	triple = shim.TextSlot(WindowsLink.IsGnu then "x86_64-w64-windows-gnu" else "x86_64-pc-windows-msvc")
 	for changed
-		lowered = shim.Call("strict_lower_part", (shim.TextSlot(base), value, shim.TextSlot(tools.cpu)))
+		lowered = shim.Call("strict_lower_target", (shim.TextSlot(base), value, shim.TextSlot(tools.cpu), triple))
 		if shim.TextResult(lowered) is not ""
 			return shim.TextResult(lowered)
 	""
