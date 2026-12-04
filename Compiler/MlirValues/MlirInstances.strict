@@ -21,6 +21,10 @@ constant Sizing = MlirFunction(List(TypeEntry) + MlirFunction.Shape + Outer, Out
 constant SelfGuard = ("    %hasSelf = arith.cmpf une, %self, %zero : f64", "    cf.cond_br %hasSelf, ^unpack, ^unpacked", "  ^unpack:")
 constant Named = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (2, 1, -1))
 constant Nesting = MlirFunction(List(TypeEntry) + MlirFunction.Shape + Outer, Outer, MethodEntry.CountingLoop)
+constant Spelled = TypeEntry("Strict/Spelled", List(MemberEntry) + MemberEntry("characters", "Strict/List(Character)", List(InstructionEntry), false), List(MethodEntry))
+constant Spelling = InstructionEntry.Invoke(2, ("Strict/Spelled", "from", "Strict/Spelled", "characters"), 1, -1)
+constant Spelling2 = (InstructionEntry.LoadText(0, "ab"), InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), Spelling)
+constant Spellings = MlirFunction(List(TypeEntry) + Spelled, Spelled, MethodEntry("Run", List(MemberEntry), "None", Spelling2))
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
 constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
 IsSeed(name Text) Boolean
@@ -53,15 +57,27 @@ Wrap(entry InstructionEntry) Texts
 	MlirInstances(Shapes, 1).Wrap(Unfilled).Length is 2
 	MlirInstances(Mocking, 1).Wrap(Mocked).First.EndsWith("2.0 : f64")
 	MlirInstances(Prefixing, 1).Wrap(Mocked).First.EndsWith("2.0 : f64")
+	Text.Combine(MlirInstances(Spellings, 2).Wrap(Spelling)).IndexOf("@strict_text_list(%t2o)") > 0
 	arguments = PayloadDecoder(entry).Arguments
-	if arguments.Length > 0
-		return function.Copy("%r" + arguments.First, "%r" + entry.payload(0), Temp("o"))
-	zero = Temp("o")
 	owner = function.TypeOf(PayloadDecoder(entry).Text(1))
+	if arguments.Length > 0
+		return Spread(arguments.First, owner, entry.payload(0))
+	zero = Temp("o")
 	stored = MlirTraits(function.types).Order(owner)
 	isKind = stored.Length is 1 then MlirTraits(function.types).IsSlot(owner, stored.First) else false
 	value = isKind then MlirTraits(function.types).Id(owner.Name) + ".0" else "0.0"
 	("    " + zero + " = arith.constant " + value + " : " + function.Float, function.Store(zero, "%r" + entry.payload(0)))
+Spread(argument Number, owner TypeEntry, target Number) Texts
+	Text.Combine(MlirInstances(Spellings, 2).Spread(1, Spelled, 2)).IndexOf("@strict_text_list(%t2o)") > 0
+	MlirInstances(Shapes, 1).Spread(0, MlirFunction.Shape, 1).Length is 2
+	copied = function.Copy("%r" + argument, "%r" + target, Temp("o"))
+	stored = MlirTraits(function.types).Order(owner)
+	kind = MlirKinds(function).KindOf(position, argument)
+	isTexted = stored.Length is 1 and owner.Name is not "Strict/Text" and MlirHelpers.IsTexted(stored.First.typeName, kind)
+	if isTexted is false
+		return copied
+	converted = "    " + Temp("x") + " = func.call @strict_text_list(" + Temp("o") + ") : (f64) -> f64"
+	(function.Load(Temp("o"), "%r" + argument), converted, function.Store(Temp("x"), "%r" + target))
 MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Number) Texts
 	MlirInstances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 5)(1).IndexOf(" %r0 ") > 0
 	MlirInstances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Length is 4

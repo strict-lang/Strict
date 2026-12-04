@@ -26,11 +26,20 @@ Argument(entry InstructionEntry, type TypeEntry, number Number) Text
 	kind = layout.Represent(MlirKinds(function).KindOf(position, register))
 	parameters = PayloadDecoder(entry).Callee(type).parameters
 	wanted = number < parameters.Length then TypeEntry.ShortName(parameters(number).typeName) else ""
-	isText = kind is "Text" and TypeEntry.ShortName(type.Name) is "List(Character)"
-	isCharacter = isText and wanted is in ("Character", "Generic")
-	if isCharacter is false and (kind is not "List(Number)" or layout.Represent(wanted) is not "List(Text)")
+	helper = Helper(kind, wanted, layout.Represent(wanted), TypeEntry.ShortName(type.Name))
+	if helper is ""
 		return function.Load(MlirTemps(position).Temp("a" + number), "%r" + register)
 	raw = MlirTemps(position).Temp("an" + number)
-	helper = isCharacter then "strict_text_character" else "strict_list_texts"
 	converted = MlirMemory(function, position).Call(MlirTemps(position).Temp("a" + number), helper, List(Text) + raw)
 	function.Load(raw, "%r" + register) + Character.NewLine + converted
+Helper(kind Text, wanted Text, represented Text, owner Text) Text
+	Counted.Helper("Text", "Character", "Character", "List(Character)") is "strict_text_character"
+	Counted.Helper("Text", "List(Character)", "List(Character)", "Spelled") is "strict_text_list"
+	Counted.Helper("Text", "List(Character)", "List(Character)", "Text") is ""
+	Counted.Helper("List(Number)", "Texts", "List(Text)", "Any") is "strict_list_texts"
+	Counted.Helper("Number", "Number", "Number", "Any") is ""
+	if kind is "Text" and owner is "List(Character)" and wanted is in ("Character", "Generic")
+		return "strict_text_character"
+	if kind is "Text" and wanted is "List(Character)" and owner is not "Text"
+		return "strict_text_list"
+	kind is "List(Number)" and represented is "List(Text)" then "strict_list_texts" else ""
