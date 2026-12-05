@@ -1,20 +1,22 @@
 has target Text
-constant Cached = ("Runtime/Core/CheckServer", "Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants")
-constant Tested = ("Runtime/Core/CheckTests", "Runtime/Core/CheckCandidates")
-constant Programs = Cached + Tested + ("Compiler/Checks/CheckThreads", "Compiler/Checks/CheckParallel", "Compiler/Checks/CheckCommandLine")
-constant Seconds = 300
+constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckServer", "Runtime/Core/CheckMutants")
+constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
+constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
 constant Missing = GateChecks("no.exe")
 Refusal Text slow
-	Missing.Refusal.StartsWith("CheckServer (1 of 9 run)") or Intermediates.IsWindows is false
+	Missing.Refusal.StartsWith("CheckTests (1 of 9 run)") or Intermediates.IsWindows is false
 	if IsSkipped(Process.Variable("STRICT_BOOTSTRAP"))
 		return ""
 	started = Process.Elapsed
-	for Programs
-		ran = Process.RunTool(Intermediates.Shell, Command(value), Seconds)
-		if ran.exitCode is not 0
-			return Stop(Report(index, ran.Output + ran.error))
+	for ToolRunner(Intermediates.Shell).Waves(Commands, Intermediates.CommandBytes)
+		if value.exitCode is not 0
+			return Stop(Report(index, value.Output + value.error))
 	Phases.Report(Programs.Length + " Check programs passed", started)
 	Stop("")
+Commands Texts
+	Missing.Commands.Length is Programs.Length
+	for Programs
+		Command(value)
 IsSkipped(bootstrap Text) Boolean
 	Missing.IsSkipped("1") and Missing.IsSkipped("") is not Intermediates.IsWindows
 	Intermediates.IsWindows is false or bootstrap is "1"
@@ -27,8 +29,8 @@ Threads(processors Number) Number
 	Missing.Threads(4) is 4 and Missing.Threads(128) is 16 and Missing.Threads(1) is 1
 	processors.Clamp(1, 16)
 Report(position Number, output Text) Text
-	Missing.Report(0, "a\nb\n") is "CheckServer (1 of 9 run): a b"
-	Missing.Report(6, "x") is "CheckThreads (7 of 9 run): x"
+	Missing.Report(0, "a\nb\n") is "CheckTests (1 of 9 run): a b"
+	Missing.Report(8, "x") is "CheckThreads (9 of 9 run): x"
 	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
 	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
 Stop(result Text) Text slow
