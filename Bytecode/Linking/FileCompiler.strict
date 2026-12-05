@@ -2,6 +2,7 @@ has isQuiet Boolean = false
 has selection Text = ""
 has isOptimizing Boolean = true
 has judged Number = 0
+constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
 constant Counted = LoopPeeling.Counted
@@ -162,7 +163,7 @@ IsOperand(node SyntaxNode, position Number) Boolean
 	isBinary = node.Kind is "Binary" and (position is 0 or node.text is not "is")
 	node.Kind is in ("Not", "Negate", "List") or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
-	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(("./Logger.strict", "./TextWriter.strict", "./Text.strict")))
+	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)
 	for judged > 0 then List(Text) else files
 		if value is not source and DefaultCheck(inference).HasCheckedMembers(ResolveCheck.TypeName(value))
