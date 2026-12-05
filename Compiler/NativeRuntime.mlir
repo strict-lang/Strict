@@ -850,6 +850,14 @@
   ^done(%result: i1):
     return %result : i1
   }
+  // a native test executable calls this first (MlirEntry.Poisoning): every page of unscanned objects is poisoned, a
+  // byte read before it is written fails a test instead of reading as zero by luck
+  func.func private @strict_gc_poison_on() {
+    %poisonByte = arith.constant 171 : i32
+    %poisonSlot = llvm.mlir.addressof @strict_gc_poison : !llvm.ptr
+    llvm.store %poisonByte, %poisonSlot : i32, !llvm.ptr
+    return
+  }
   func.func private @strict_testbudget_start(%self: f64, %place: f64, %isSlow: f64) -> f64 {
     %limit = arith.constant 0.2 : f64
     %started = func.call @strict_test_begin(%self, %place, %isSlow, %limit) : (f64, f64, f64, f64) -> f64
@@ -5478,9 +5486,17 @@
     %listBit = arith.constant 32 : i64
     %listed = arith.andi %class, %listBit : i64
     %isUnscanned = arith.cmpi ne, %listed, %zero : i64
-    %isKept = arith.ori %isFresh, %isUnscanned : i1
+    %poisonSlot = llvm.mlir.addressof @strict_gc_poison : !llvm.ptr
+    %poison = llvm.load %poisonSlot : !llvm.ptr -> i32
+    %hasPoison = arith.cmpi ne, %poison, %clearObjects : i32
+    %isPoisoned = arith.andi %isUnscanned, %hasPoison : i1
+    %isUnwritten = arith.ori %isFresh, %isUnscanned : i1
+    %always = arith.constant true
+    %isClean = arith.xori %isPoisoned, %always : i1
+    %isKept = arith.andi %isUnwritten, %isClean : i1
     %objectsLength = arith.select %isKept, %zero, %objectBytes : i64
-    %objectsCleared = llvm.call @memset(%objectsPointer, %clearObjects, %objectsLength) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %fillByte = arith.select %isPoisoned, %poison, %clearObjects : i32
+    %objectsCleared = llvm.call @memset(%objectsPointer, %fillByte, %objectsLength) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     return %start, %end : i64, i64
   }
   // tags a small page with the pool job and lane taking it (strict_gc_mine)
@@ -10599,6 +10615,10 @@
   llvm.mlir.global internal constant @strict_gc_exceeded("\99\00\00\00\00\00\00\00\99\00\00\00\00\00\00\00GarbageCollectionExceedsLimit: %.2f of the last %.1f seconds were spent collecting garbage (at most %.0f %%), allocate less in the loops of this program\0A\00") : !llvm.array<170 x i8>
   llvm.mlir.global internal constant @strict_gc_above("\A2\00\00\00\00\00\00\00\A2\00\00\00\00\00\00\00GarbageCollectionAboveTarget: %.2f of the last %.1f seconds were spent collecting garbage (below %.0f %% is the goal), allocate less in the loops of this program\0A\00") : !llvm.array<179 x i8>
   llvm.mlir.global internal constant @strict_gc_limit_switch("\0F\00\00\00\00\00\00\00\0F\00\00\00\00\00\00\00STRICT_GC_LIMIT\00") : !llvm.array<32 x i8>
+  // STRICT_GC_POISON=1 fills every page of unscanned objects with 0xAB when it is set up, so a test sees a byte
+  // its maker did not write (strict_gc_small_page), unset leaves those pages as they are
+  llvm.mlir.global internal @strict_gc_poison(0 : i32) : i32
+  llvm.mlir.global internal constant @strict_gc_poison_switch("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00STRICT_GC_POISON\00") : !llvm.array<33 x i8>
   llvm.mlir.global internal constant @strict_gc_window_switch("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00STRICT_GC_WINDOW\00") : !llvm.array<33 x i8>
   llvm.func @atof(!llvm.ptr) -> f64
   func.func private @strict_gc_limits() {
@@ -10638,6 +10658,17 @@
     llvm.store %window, %windowSlot : f64, !llvm.ptr
     cf.br ^done
   ^done:
+    %poisonNameLengths = llvm.mlir.addressof @strict_gc_poison_switch : !llvm.ptr
+    %poisonName = llvm.getelementptr %poisonNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %poisonText = llvm.call @getenv(%poisonName) : (!llvm.ptr) -> !llvm.ptr
+    %isPoisoned = llvm.icmp "ne" %poisonText, %unset : !llvm.ptr
+    cf.cond_br %isPoisoned, ^poison, ^end
+  ^poison:
+    %poisonByte = arith.constant 171 : i32
+    %poisonSlot = llvm.mlir.addressof @strict_gc_poison : !llvm.ptr
+    llvm.store %poisonByte, %poisonSlot : i32, !llvm.ptr
+    cf.br ^end
+  ^end:
     return
   }
   // 1 during a collection the runtime asks for itself to find dead lists and give back their WebGPU buffers
@@ -15027,7 +15058,7 @@
   ^allocate(%size: i64):
     %entries = arith.addi %size, %two : i64
     %bytes = arith.muli %entries, %eight : i64
-    %fresh = func.call @strict_alloc_text(%bytes) : (i64) -> !llvm.ptr
+    %fresh = func.call @strict_alloc_text_dirty(%bytes) : (i64) -> !llvm.ptr
     %clear = arith.constant 0 : i32
     %cleared = llvm.call @memset(%fresh, %clear, %bytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     llvm.store %size, %fresh : i64, !llvm.ptr

@@ -18,6 +18,7 @@ constant Unhandled = ("    %unhandled = func.call @strict_unhandled(%result) : (
 constant Finished = "    func.call @strict_rc_finished() : () -> ()"
 constant Exit = "    %exit = arith.select %unhandled, %failing, %code : i32"
 constant CollectorStart = ("    %stackBase = llvm.call_intrinsic \"llvm.addressofreturnaddress.p0\"() : () -> !llvm.ptr", "    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()", "    func.call @strict_rc_counted() : () -> ()")
+constant Poisoning = "    func.call @strict_gc_poison_on() : () -> ()"
 constant Linked = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
 constant Unoptimized = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"optnone\", \"noinline\"]} {"
 Main Texts
@@ -48,13 +49,15 @@ Rejected Texts
 Header Texts
 	MlirEntry(Counted, symbol = "strict_main").Header.First.StartsWith("  func.func @strict_main(")
 	Counted.Header.Length is 7
+	MlirEntry(Testing).Header(1) is Poisoning and Counted.Header(1) is not Poisoning
 	Counted.Main(10) is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
 	MlirLines.Print is in MlirEntry(MlirFunction(Counted.entry, lineSlots = (1))).Main
 	Framed.Main(23) is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
 	constant slot = "    %selfslot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	constant constants = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", slot)
 	declaration = "  func.func @" + symbol + "(%argc: i32, %argv: !llvm.ptr) -> i32 {"
-	List(Text) + declaration + CollectorStart + constants
+	poisoned = entry.method.Name is TestCodegen.Runner then List(Text) + Poisoning else List(Text)
+	(List(Text) + declaration) + poisoned + CollectorStart + constants
 Code Text
 	Counted.Code is "    %code = arith.constant 0 : i32"
 	Framed.Code is "    %code = arith.fptosi %result : f64 to i32"

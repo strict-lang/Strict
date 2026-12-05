@@ -1,0 +1,10 @@
+constant Keys = 100
+Count(keys Number) Number
+	Cleared.Count(Keys) is Keys
+	mutable prices = Dictionary(Number, Number)
+	for keys
+		prices(index * 7) = index
+	mutable found = 0
+	for keys
+		found = found + (prices(index * 7) is index then 1 else 0)
+	found
