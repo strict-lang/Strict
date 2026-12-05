@@ -2,6 +2,7 @@ has name Text
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
+constant JobBytes = 1e9
 Executable Text
 	ToolRunner("noSuchStrictTool").Executable is ""
 	Process.Find(name).executable
@@ -17,10 +18,16 @@ ExecuteAll(arguments Texts, phase = "") List(ProcessResult) slow
 	Echo.ExecuteAll((Echoed + "a", Echoed + "b")).Last.Output is "b\n"
 	tool = "Tool " + Path(name).FileName.text + " (" + arguments.Length + " jobs)"
 	started = Process.Elapsed
-	results = Process.RunTools(name, arguments)
+	results = Waves(arguments)
 	Phases.Report(phase is "" then tool else phase, started)
 	for results
 		Retry(Clean(value), arguments(index))
+Waves(arguments Texts) List(ProcessResult) slow
+	ToolRunner("noSuchStrictTool").Waves(("", "")).Length is 2
+	if arguments.Length is 0
+		return List(ProcessResult)
+	size = Wave(GpuMemory.HostAvailable, arguments.Length)
+	Process.RunTools(name, arguments.Slice(0, size)) + Waves(arguments.Slice(size, arguments.Length - size))
 Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1
@@ -31,6 +38,10 @@ Clean(result ProcessResult) ProcessResult
 	silent = result.HasFailed and result.Output is "" and result.error is ""
 	error = silent then "Tool " + name + " exited " + result.exitCode + " without output" else result.error
 	ProcessResult(result.exitCode, result.Output.Replace("\r", ""), error.Replace("\r", ""))
+Wave(available Number, count Number) Number
+	ToolRunner.Wave(0, 64) is 64 and ToolRunner.Wave(8e9, 64) is 8
+	ToolRunner.Wave(5e8, 64) is 1 and ToolRunner.Wave(8e10, 3) is 3
+	available <= 0 then count else (available / JobBytes).Floor.Clamp(1, count)
 IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(139)
 	ToolRunner.IsCrash(-1073741819)
