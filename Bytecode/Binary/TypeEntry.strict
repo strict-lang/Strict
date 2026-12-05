@@ -17,6 +17,7 @@ constant Kept = TypeEntry("A", List(MemberEntry) + MemberEntry("B", "C", List(In
 constant Lighting = MemberEntry("Light", "Strict/Number", List(InstructionEntry), true)
 constant ToNumber = MethodEntry("to", List(MemberEntry), "Strict/Number", List(InstructionEntry))
 constant Converting = TypeEntry("Strict/Digit", List(MemberEntry), (ToNumber, MethodEntry("to", List(MemberEntry) + MemberEntry.SevenMember, "Strict/Text", List(InstructionEntry))))
+constant Shown = MemberEntry("Shown", "Strict/Holder", List(InstructionEntry), true)
 Names BinaryNames
 	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", "None", "Hi")
 	mutable result = BinaryNames.Empty.With(Name)
@@ -135,9 +136,11 @@ UsedTypes Texts
 	TypeEntry("A", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry)).UsedTypes is ("Strict/Logger")
 	TypeEntry("A", List(MemberEntry), MethodEntry.Logged).UsedTypes is ("Strict/Number", "Strict/Logger")
 	TypeEntry("A", List(MemberEntry), MethodEntry.Converting).UsedTypes is ("Strict/Text")
+	TypeEntry("A", List(MemberEntry) + Shown, List(MethodEntry)).UsedTypes is List(Text)
 	mutable types = List(Mutable(Text))
 	for members
-		types.Add(value.typeName)
+		if value.IsConstant is false
+			types.Add(value.typeName)
 	for methods
 		types = types + value.SignatureTypes + value.InvokedTypes
 	for types
