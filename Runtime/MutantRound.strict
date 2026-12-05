@@ -9,25 +9,63 @@ constant Huge = Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenf
 constant Failed = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0))
 constant Growing = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = (List(InstructionEntry) + InstructionEntry.LoadText(0, "a")) + Huge + Failed)
 constant Grown = Machine(Resolver(List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Growing)).Resolved)
+constant Specialized = (TypeEntry(Baseline.Specialized.First, methods = (Mutants.Twice, MethodEntry(Baseline.Checking, Name = TestCodegen.Runner + 0))), Baseline.Instantiated)
+constant Ready = Resolver(Specialized).Resolved
+constant Loaded = (InstructionEntry.LoadNumber(0, 21), InstructionEntry.LoadNumber(1, 42), InstructionEntry.Return(1))
+constant Shifted = TypeEntry(Baseline.Instantiated, methods = List(MethodEntry) + MethodEntry(Mutants.Twice, instructions = Loaded))
+constant Misaligned = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Mutants.Twice), Shifted)
+constant Unaligned = Resolver(Misaligned).Resolved
+constant Texted = (InstructionEntry.LoadText(0, "a"), InstructionEntry.LoadText(1, "a"))
+constant Lettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(1))
+constant Relettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(0))
 Of(types List(TypeEntry), ready List(TypeEntry), methods List(MethodEntry), budgets Numbers, round Number) Texts
 	Sample.Of(Mutants.Doubled, Mutants.Doubled, List(MethodEntry), List(Number), 0).Length is 0
+	Sample.Of(Specialized, Ready, List(MethodEntry) + Mutants.Twice, List(Number) + 10, 0) is (MutationReport.Killed)
 	mutable results = List(Mutable(Text))
 	for methods
 		candidates = Mutation(value).Candidates
 		if candidates.Length > round
-			alone = Alone(ready, types.First.methods.Index(value), Mutation(value).Mutant(candidates(round)))
+			alone = Alone(types, ready, value, candidates(round))
 			own = Judge(alone, TestCodegen.Runner + index, budgets(index))
 			whole = TestCodegen.Runner + methods.Length
 			verdict = own is "" then Judge(alone, whole, mutants.seconds) else own
 			results.Add(verdict is "" then Survivor(value, candidates(round)) else verdict)
 	results
-Alone(ready List(TypeEntry), position Number, mutant MethodEntry) Machine
-	Sample.Alone(Placed, 0, Mutation.Twice.Mutant(13)).types.First.methods.First is Mutants.Started13
-	first = ready.First
-	looped = TailCalls(ready).Loop(first, mutant)
-	placed = Resolver(ready).Methods(TypeEntry(first, methods = List(MethodEntry) + looped)).First
-	changed = mutants.Replace(ready, List(MethodEntry) + first.methods(position), List(MethodEntry) + placed)
+Alone(types List(TypeEntry), ready List(TypeEntry), method MethodEntry, code Number) Machine
+	Sample.Alone(Mutants.Doubled, Placed, Mutants.Twice, 13).types.First.methods.First is Mutants.Started13
+	Sample.Alone(Misaligned, Unaligned, Mutants.Twice, 13).types.Last.methods is Unaligned.Last.methods
+	copies = Instanced(types)
+	mutable changed = ready
+	for copies.Owned
+		at = copies.Copy(types(value).methods, method)
+		twin = at < 0 then Number.NotFound else Twin(types(value).methods(at), method, code)
+		if twin >= 0
+			changed(value) = Place(ready, value, at, Mutation(types(value).methods(at)).Mutant(twin))
 	MutationCache.Mark(Machine(changed, ConstantCache(List(VmValue)), Path(mutants.path).PathOnly.text).Prepared)
+Twin(copy MethodEntry, method MethodEntry, code Number) Number
+	Sample.Twin(Baseline.Twin, Mutants.Twice, 13) is 13
+	Sample.Twin(Relettered, Lettered, 14) is 14
+	Sample.Twin(Shifted.methods.First, Mutants.Twice, 13) is Number.NotFound
+	if copy is method
+		return code
+	line = Mutation(method).Line(code)
+	description = Mutation(method).Describe(code)
+	rank = Matching(method, line, description).Index(code)
+	twins = Matching(copy, line, description)
+	rank < twins.Length then twins(rank) else Number.NotFound
+Matching(method MethodEntry, line Number, description Text) Numbers
+	Sample.Matching(Lettered, 0, "replaced text \"a\" with empty text \"\"") is (6, 14)
+	mutation = Mutation(method)
+	for mutation.Candidates
+		if mutation.Line(value) is line and mutation.Describe(value) is description
+			value
+Place(ready List(TypeEntry), position Number, at Number, mutant MethodEntry) TypeEntry
+	Sample.Place(Placed, 0, 0, Mutation.Twice.Mutant(13)).methods.First is Mutants.Started13
+	own = ready(position)
+	looped = TailCalls(ready).Loop(own, mutant)
+	mutable methods = own.methods
+	methods(at) = Resolver(ready).Methods(TypeEntry(own, methods = List(MethodEntry) + looped)).First
+	TypeEntry(own, methods = methods)
 Judge(started Machine, runner Text, budget Number, isRetried = false) Text
 	Sample.Judge(Machine.Hello, TestCodegen.Runner, 1) is ""
 	Sample.Judge(Machine.Defaulting, TestCodegen.Runner, 10) is MutationReport.Killed

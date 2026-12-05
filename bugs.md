@@ -1,3 +1,2 @@
 - Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
 - Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
-- mutation reports BenServer's Shop.Buy as "not mutated, its tests pass although it fails" though each hand-made break of Buy fails its first test; suspected: Baseline.IsRun runs the tests of the failing body under Machine(deadline = Process.Elapsed + 1), tests that clear folders and write files don't reach the method within 1 s, so 0 failures and Unreached instead of too slow to judge (BenServer, 077ced7b, 2026-12-05)

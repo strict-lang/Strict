@@ -1,0 +1,45 @@
+has types List(TypeEntry)
+constant Run = MethodEntry.HelloRun
+constant Copied = MethodEntry(Run, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
+constant Generic = TypeEntry("Strict/Hello", List(MemberEntry), List(MethodEntry) + Run)
+constant Typed = TypeEntry("Hello(Number)", List(MemberEntry), List(MethodEntry) + Copied)
+constant Other = TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry) + Run)
+constant Sample = Instanced((Generic, Other, Typed))
+Owned Numbers
+	Sample.Owned is (0, 2)
+	base = TypeEntry.Base(types.First.Name)
+	for types
+		if TypeEntry.Base(value.Name) is base
+			index
+Copy(methods List(MethodEntry), method MethodEntry) Number
+	Sample.Copy(Typed.methods, Run) is 0 and Sample.Copy(Typed.methods, MethodEntry(Run, Name = "Go")) is Number.NotFound
+	for methods
+		if value.Name is method.Name and value.ParameterNames is method.ParameterNames
+			return index
+	Number.NotFound
+Copies(method MethodEntry) List(MethodEntry)
+	Sample.Copies(Run) is (Run, Copied)
+	for Owned
+		at = Copy(types(value).methods, method)
+		if at >= 0
+			types(value).methods(at)
+Own List(MethodEntry)
+	Sample.Own is (Run) and Instanced((TypeEntry(Generic, methods = List(MethodEntry)), Typed, Typed)).Own is (Copied)
+	mutable own = List(Mutable(MethodEntry))
+	for position, method in Owned, types(position).methods
+		if Copy(own, method) < 0
+			own.Add(method)
+	own
+Replace(methods List(MethodEntry), replacements List(MethodEntry)) List(TypeEntry)
+	Sample.Replace((Run, Copied), (Copied, Run)).First.methods is (Copied)
+	Sample.Replace((Run, Copied), (Copied, Run)).Last.methods is (Run)
+	Sample.Replace(Run, Copied)(1).methods is (Run)
+	mutable changed = types
+	for Owned
+		changed(value) = TypeEntry(types(value), methods = Swap(types(value).methods, methods, replacements))
+	changed
+Swap(own List(MethodEntry), methods List(MethodEntry), replacements List(MethodEntry)) List(MethodEntry)
+	Sample.Swap((Run, Copied), List(MethodEntry) + Copied, List(MethodEntry) + Run) is (Run, Run)
+	for own
+		at = methods.Index(value)
+		at >= 0 then replacements(at) else value

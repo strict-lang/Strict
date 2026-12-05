@@ -8,7 +8,7 @@ constant Budgeted = (InstructionEntry.LoadNumber(1, 0), Budget)
 constant Unbudgeted = (Budgeted.First, InstructionEntry.Invoke(2, ("A", "Start", "N", "x"), (0, 1), -1))
 constant Twice = Machine.Doubler.methods.First
 constant Doubled = List(TypeEntry) + Machine.Doubler
-constant Started13 = Resolver(Sample.Replace(Doubled, Twice, Mutation.Twice.Mutant(13))).Resolved.First.methods.First
+constant Started13 = Resolver(Instanced(Doubled).Replace(Twice, Mutation.Twice.Mutant(13))).Resolved.First.methods.First
 constant Sample = Mutants("Examples/Algorithms/Fibonacci.strict")
 constant Lined = MethodEntry(Twice, instructions = List(InstructionEntry) + InstructionEntry(InstructionEntry.Return(0), line = 2))
 constant Inputs = ("/File", "/Memo", "/Directory", "/Process", "/Logger", "/TextWriter", "/Time", "/Library", "/Http", "/Socket", "/Random", "/GpuMemory")
@@ -130,15 +130,6 @@ IsInput(type Text) Boolean
 		if type.EndsWith(value) or type.IndexOf(value + "/") >= 0
 			return true
 	false
-Replace(types List(TypeEntry), methods List(MethodEntry), replacements List(MethodEntry)) List(TypeEntry)
-	Sample.Replace(Doubled, Twice, Mutation.Twice.Mutant(13)).First.methods.First is Mutation.Twice.Mutant(13)
-	mutable changed = types
-	mutable replaced = List(Mutable(MethodEntry))
-	for types.First.methods
-		at = methods.Index(value)
-		replaced.Add(at >= 0 then replacements(at) else value)
-	changed(0) = TypeEntry(types.First, methods = replaced)
-	changed
 Silent(instructions List(InstructionEntry)) List(InstructionEntry)
 	Mutants.Silent(Budgeted).First is InstructionEntry.LoadNumber(1, 1)
 	Mutants.Silent(List(InstructionEntry) + InstructionEntry.Print("x")).Length is 0

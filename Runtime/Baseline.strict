@@ -14,6 +14,14 @@ constant Unreached = "its tests pass although it fails"
 constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem", "Strict/Text"), List(Number), -1)
 constant Rolled = InstructionEntry.Invoke(1, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
 constant Splitting = (InstructionEntry.LoadNumber(0, 0), Mutation.Marking, Rolled, Mutants.Budget, InstructionEntry.LoadNumber(1, 1), InstructionEntry.Return(0))
+constant Added = InstructionEntry.Binary(InstructionType.Add, (0, 0, 2))
+constant Twin = MethodEntry(Machine.TwiceMethod, instructions = (InstructionEntry.LoadNumber(0, 21), Added, InstructionEntry.Return(2)))
+constant Called = InstructionEntry.Invoke(0, ("Doubler(Number)", "Twice", "Strict/Number"), List(Number), -1)
+constant Compared = (Called, InstructionEntry.LoadNumber(1, 42), InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 2)))
+constant Checking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", Compared + InstructionEntry.Return(2))
+constant Instantiated = TypeEntry("Doubler(Number)", List(MemberEntry), List(MethodEntry) + Twin)
+constant Specialized = (TypeEntry(Machine.Doubler, methods = (Machine.TwiceMethod, Checking)), Instantiated)
+constant Unshared = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Checking), Instantiated)
 constant Rolling = TypeEntry(Machine.Doubler, methods = (Mutants.Lined, MethodEntry(Mutants.Lined, Name = TestCodegen.Runner, instructions = Splitting)))
 Keep(types List(TypeEntry)) List(KeptMethod)
 	Baseline(Mutants.Sample).Keep(Mutants.Doubled).First.budget is 0
@@ -60,8 +68,12 @@ IsExpired(begun Number, budget Number) Boolean
 	Process.Elapsed - begun >= budget
 IsRun(tested List(TypeEntry), method MethodEntry, runner Text) Boolean
 	Baseline(Mutants.Sample).IsRun(Mutants.Doubled, Mutants.Twice, TestCodegen.Runner) is false
-	failing = List(MethodEntry) + MethodEntry(method, instructions = Invocation.Failing.methods.First.instructions)
-	started = Execute.Start(mutants.Replace(tested, List(MethodEntry) + method, failing), mutants.path, false, false)
+	Sampled.IsRun(Specialized, Machine.TwiceMethod, TestCodegen.Runner)
+	copies = Instanced(tested).Copies(method)
+	mutable failing = List(Mutable(MethodEntry))
+	for copies
+		failing.Add(MethodEntry(value, instructions = Invocation.Failing.methods.First.instructions))
+	started = Execute.Start(Instanced(tested).Replace(copies, failing), mutants.path, false, false)
 	Machine(started, deadline = Process.Elapsed + 1).RunTests(tested.First.Name, runner) > 0
 Reaching(types List(TypeEntry)) Texts
 	Baseline(Mutants.Sample).Reaching(Reading) is ("T.Read", "T.Call")
@@ -81,11 +93,12 @@ Judge(types List(TypeEntry)) List(KeptMethod)
 	Baseline(Mutants.Sample).Judge(Mutants.Doubled).First.reason is Mutants.Lineless
 	Sampled.Judge(List(TypeEntry) + TypeEntry(Rolling, methods = List(MethodEntry) + Mutants.Lined)).First.reason is ""
 	Sampled.Judge(List(TypeEntry) + Rolling).First.reason is "its tests use input or Random"
+	Sampled.Judge(Unshared).Length is 1
 	reaching = Reaching(types)
 	runner = mutants.Runner(types.First)
 	short = TypeEntry.ShortName(types.First.Name) + "."
 	general = IsBase then Rooted else (IsExcluded then Packaged else "")
-	for types.First.methods
+	for Instanced(types).Own
 		if value.Name.StartsWith(TestCodegen.Runner) is false and types.First.ConstantSlot(value) < 0
 			own = general is "" then mutants.Skip(value) else general
 			KeptMethod(value, 0, own is "" then Inputs(value, short + value.Name, runner, reaching) else own)
