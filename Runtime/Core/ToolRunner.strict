@@ -22,12 +22,12 @@ ExecuteAll(arguments Texts, phase = "") List(ProcessResult) slow
 	Phases.Report(phase is "" then tool else phase, started)
 	for results
 		Retry(Clean(value), arguments(index))
-Waves(arguments Texts) List(ProcessResult) slow
+Waves(arguments Texts, bytes = JobBytes) List(ProcessResult) slow
 	ToolRunner("noSuchStrictTool").Waves(("", "")).Length is 2
 	if arguments.Length is 0
 		return List(ProcessResult)
-	size = Wave(GpuMemory.HostAvailable, arguments.Length)
-	Process.RunTools(name, arguments.Slice(0, size)) + Waves(arguments.Slice(size, arguments.Length - size))
+	size = Wave(GpuMemory.HostAvailable, arguments.Length, bytes)
+	Process.RunTools(name, arguments.Slice(0, size)) + Waves(arguments.Slice(size, arguments.Length - size), bytes)
 Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1
@@ -38,10 +38,11 @@ Clean(result ProcessResult) ProcessResult
 	silent = result.HasFailed and result.Output is "" and result.error is ""
 	error = silent then "Tool " + name + " exited " + result.exitCode + " without output" else result.error
 	ProcessResult(result.exitCode, result.Output.Replace("\r", ""), error.Replace("\r", ""))
-Wave(available Number, count Number) Number
+Wave(available Number, count Number, bytes = JobBytes) Number
 	ToolRunner.Wave(0, 64) is 64 and ToolRunner.Wave(8e9, 64) is 8
 	ToolRunner.Wave(5e8, 64) is 1 and ToolRunner.Wave(8e10, 3) is 3
-	available <= 0 then count else (available / JobBytes).Floor.Clamp(1, count)
+	ToolRunner.Wave(8e9, 64, 2e9) is 4
+	available <= 0 then count else (available / bytes).Floor.Clamp(1, count)
 IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(139)
 	ToolRunner.IsCrash(-1073741819)
