@@ -3429,7 +3429,19 @@
     %object = func.call @strict_gc_allocate(%size, %scanned) : (i64, i64) -> !llvm.ptr
     return %object : !llvm.ptr
   }
+  // an unscanned block that comes cleared (packed rows, list leaves, GPU blocks), reused unscanned pages are not
   func.func private @strict_alloc_text(%size: i64) -> !llvm.ptr {
+    %object = func.call @strict_alloc_text_dirty(%size) : (i64) -> !llvm.ptr
+    %maxSmall = arith.constant 16384 : i64
+    %isSmall = arith.cmpi ule, %size, %maxSmall : i64
+    %none = arith.constant 0 : i64
+    %clearLength = arith.select %isSmall, %size, %none : i64
+    %clear = arith.constant 0 : i32
+    %cleared = llvm.call @memset(%object, %clear, %clearLength) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    return %object : !llvm.ptr
+  }
+  // an unscanned block its maker writes whole, a text its lengths, bytes and zero byte (strict_text_sized)
+  func.func private @strict_alloc_text_dirty(%size: i64) -> !llvm.ptr {
     %unscanned = arith.constant 32 : i64
     %object = func.call @strict_gc_allocate(%size, %unscanned) : (i64, i64) -> !llvm.ptr
     return %object : !llvm.ptr
@@ -3444,7 +3456,7 @@
     %flag = arith.extui %isLarge : i1 to i64
     %filledSlot = llvm.mlir.addressof @strict_gc_filled : !llvm.ptr
     llvm.store %flag, %filledSlot : i64, !llvm.ptr
-    %object = func.call @strict_alloc_text(%size) : (i64) -> !llvm.ptr
+    %object = func.call @strict_alloc_text_dirty(%size) : (i64) -> !llvm.ptr
     llvm.store %zero, %filledSlot : i64, !llvm.ptr
     return %object : !llvm.ptr
   }
@@ -3453,7 +3465,7 @@
   func.func private @strict_text_room(%bytes: i64) -> !llvm.ptr {
     %lengths = arith.constant 17 : i64
     %size = arith.addi %bytes, %lengths : i64
-    %block = func.call @strict_alloc_text(%size) : (i64) -> !llvm.ptr
+    %block = func.call @strict_alloc_text_dirty(%size) : (i64) -> !llvm.ptr
     %data = llvm.getelementptr %block[16] : (!llvm.ptr) -> !llvm.ptr, i8
     func.call @strict_text_sized(%data, %bytes, %bytes) : (!llvm.ptr, i64, i64) -> ()
     return %data : !llvm.ptr
@@ -3477,6 +3489,9 @@
     return %slot : !llvm.ptr
   }
   func.func private @strict_text_sized(%data: !llvm.ptr, %bytes: i64, %characters: i64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %terminatorSlot = llvm.getelementptr %data[%bytes] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %terminator = arith.constant 0 : i8
+    llvm.store %terminator, %terminatorSlot : i8, !llvm.ptr
     %bytesSlot = llvm.getelementptr %data[-16] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %bytes, %bytesSlot {alignment = 1 : i64} : i64, !llvm.ptr
     %charactersSlot = llvm.getelementptr %data[-8] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -5460,7 +5475,11 @@
     %end = arith.addi %start, %objectBytes : i64
     %objectsPointer = llvm.inttoptr %start : i64 to !llvm.ptr
     %clearObjects = arith.constant 0 : i32
-    %objectsLength = arith.select %isFresh, %zero, %objectBytes : i64
+    %listBit = arith.constant 32 : i64
+    %listed = arith.andi %class, %listBit : i64
+    %isUnscanned = arith.cmpi ne, %listed, %zero : i64
+    %isKept = arith.ori %isFresh, %isUnscanned : i1
+    %objectsLength = arith.select %isKept, %zero, %objectBytes : i64
     %objectsCleared = llvm.call @memset(%objectsPointer, %clearObjects, %objectsLength) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     return %start, %end : i64, i64
   }
