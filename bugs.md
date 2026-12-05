@@ -1,0 +1,1 @@
+- native: Unchained("a").Listed crashes with AccessViolation (address 0) instead of Error("MemberNeedsInstance"), an unset member inside a list literal ((next, Unchained("x")).First); the VM is right, strict test Examples native stops there (Examples/Values/Unchained.strict, from 5e343634)
