@@ -7,6 +7,9 @@ constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegist
 constant Unsettable = MlirFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
 constant ValueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
 constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
+constant Reloaded = (Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
+constant Listed = MlirFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Listed", List(MemberEntry), "Strict/Chain", Reloaded))
+constant Writers = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.Invoke)
 constant Passed = MlirFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
 constant Showing = MlirFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", MlirKinds.LetterText + Shown))
 IsSafeRead Boolean
@@ -83,11 +86,14 @@ IsUnsettable(entry InstructionEntry) Boolean
 IsCreating(register Number) Boolean
 	MlirFailures(Passed, 0).IsCreating(0)
 	MlirFailures(Unsettable, 0).IsCreating(0) is false
+	MlirFailures(Listed, 0).IsCreating(0) is false
 	length = function.method.instructions.Length
 	for Range((position + 1).Minimum(length), length)
 		later = function.method.instructions(value)
 		if later.kind is InstructionType.Invoke and register is in PayloadDecoder(later).Arguments
 			return later.texts.Length > 1 and later.texts(1) is "from"
+		if later.kind is in Writers and later.payload(0) is register
+			return false
 	false
 IsNativeText(callee MlirFunction, at Number) Boolean
 	MlirFailures(Showing, 3).IsNativeText(Showing, 2)
