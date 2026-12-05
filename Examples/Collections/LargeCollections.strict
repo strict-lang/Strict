@@ -14,4 +14,4 @@ Double(text Text, times Number) Text
 	doubled
 Run
 	constant Copies = 1100
-	logger.Log(Copy(Copies) to Text)
+	logger.Log(Copy(Copies))

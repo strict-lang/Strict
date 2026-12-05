@@ -30,12 +30,12 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 		Phases.Report("Build stamp write", before)
 	result
 Announce(delivered Text, elapsed Number) Text
-	BuildProfile.Announce("Built ./strict.exe", 36.784) is "36.8s: strict.exe built in all"
-	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1) is "01.0s: A.exe built in all"
+	BuildProfile.Announce("Built ./strict.exe", 562.31) is "Total: 562.3s, strict.exe built"
+	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1) is "Total: 01.0s, A.exe built"
 	BuildProfile.Announce("", 1) is ""
 	if delivered is ""
 		return ""
-	Phases.Line(Path(delivered.Substring(6).Split(", ").First).FileName.text + " built in all", elapsed)
+	"Total: " + Phases.Seconds(elapsed) + "s, " + Path(delivered.Substring(6).Split(", ").First).FileName.text + " built"
 Runtime(build NativeBuild, program Text, root Text) Text
 	started = Process.Elapsed
 	text = build.Mlir(program, root, build.Target)

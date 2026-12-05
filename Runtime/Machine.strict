@@ -29,7 +29,7 @@ IsCompleted(typeName Text, arguments List(VmValue)) Boolean
 	result = ProgramRun(value).Result(typeName, arguments)
 	isFailed = result.kind is in VmValue.ErrorKinds
 	if isFailed
-		logger.Log(result to Text)
+		logger.Log(result)
 	isFailed is false
 Cast(parameters List(MemberEntry), arguments List(VmValue)) List(VmValue)
 	Hello.Cast(List(MemberEntry) + Paired.members.Last, List(VmValue) + VmValue.OfText("5")).First.number is 5
