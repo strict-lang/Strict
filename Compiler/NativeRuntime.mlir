@@ -1270,7 +1270,7 @@
     return
   }
   // a whole command (strict test, check or build, or one request of a resident server) ends with an Error when it runs
-  // past this clock time (TestBudget.Limit, 0 is no limit): a compiler or a test child that loops can not stay for hours
+  // past this awake time (TestBudget.Limit, 0 is no limit, time the machine slept does not count): a compiler or a test child that loops can not stay for hours
   llvm.mlir.global internal @strict_command_until(0.0 : f64) : f64
   llvm.mlir.global internal @strict_command_message(0 : i64) : i64
   llvm.mlir.global internal @strict_command_output(0 : i64) : i64
@@ -1295,7 +1295,7 @@
     %output = func.call @strict_output_handle() : () -> i64
     %outputSlot = llvm.mlir.addressof @strict_command_output : !llvm.ptr
     llvm.store %output, %outputSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %now = func.call @strict_clock() : () -> f64
+    %now = func.call @strict_awake_clock() : () -> f64
     %until = arith.addf %now, %seconds : f64
     llvm.store %until, %untilSlot atomic release {alignment = 8 : i64} : f64, !llvm.ptr
     %zero = arith.constant 0 : i64
@@ -1318,7 +1318,7 @@
     %isLimited = arith.cmpf one, %until, %none : f64
     cf.cond_br %isLimited, ^clock, ^done
   ^clock:
-    %now = func.call @strict_clock() : () -> f64
+    %now = func.call @strict_awake_clock() : () -> f64
     %isOver = arith.cmpf ogt, %now, %until : f64
     cf.cond_br %isOver, ^stop, ^done
   ^stop:

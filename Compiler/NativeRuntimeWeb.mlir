@@ -528,6 +528,11 @@
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64
     return %seconds : f64
   }
+  // a page has no sleep of its own, the command limit uses the same clock
+  func.func private @strict_awake_clock() -> f64 {
+    %seconds = func.call @strict_clock() : () -> f64
+    return %seconds : f64
+  }
   func.func private @strict_time_now(%self: f64) -> f64 {
     %realtime = arith.constant 0 : i32
     %seconds = func.call @strict_clock_read(%realtime) : (i32) -> f64

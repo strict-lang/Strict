@@ -442,6 +442,11 @@
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64
     return %seconds : f64
   }
+  // CLOCK_MONOTONIC stops while the machine sleeps, the command limit uses the same clock
+  func.func private @strict_awake_clock() -> f64 {
+    %seconds = func.call @strict_clock() : () -> f64
+    return %seconds : f64
+  }
   func.func private @strict_time_now(%self: f64) -> f64 {
     %realtime = arith.constant 0 : i32
     %seconds = func.call @strict_clock_read(%realtime) : (i32) -> f64
@@ -860,8 +865,8 @@
     return %id : f64
   ^failed:
     %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr
-    %notStarted = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
-    return %notStarted : f64
+    %startError = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %startError : f64
   }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %none = arith.constant 0 : i32

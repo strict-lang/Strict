@@ -498,6 +498,18 @@
     %seconds = arith.divf %ticksFloat, %perSecondFloat : f64
     return %seconds : f64
   }
+  llvm.func @QueryUnbiasedInterruptTime(!llvm.ptr) -> i32
+  // the time the machine was awake (interrupt time without sleep and hibernation, 100 ns ticks), for the command limit
+  func.func private @strict_awake_clock() -> f64 {
+    %one = arith.constant 1 : i64
+    %slot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %read = llvm.call @QueryUnbiasedInterruptTime(%slot) : (!llvm.ptr) -> i32
+    %ticks = llvm.load %slot : !llvm.ptr -> i64
+    %ticksFloat = arith.uitofp %ticks : i64 to f64
+    %perSecond = arith.constant 1.0e7 : f64
+    %seconds = arith.divf %ticksFloat, %perSecond : f64
+    return %seconds : f64
+  }
   llvm.func @GetSystemTimePreciseAsFileTime(!llvm.ptr)
   func.func private @strict_time_now(%self: f64) -> f64 {
     %one = arith.constant 1 : i64
