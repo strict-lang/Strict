@@ -12,16 +12,44 @@ constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constan
 constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
 constant Many = MlirCallers.Many
 constant Ends = (" ", "(", ")", ",", ":", "\"", "\\", ">", "]", "}")
+constant UsedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
+constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
+constant Pruned = MlirSplit((List(Text) + "module {") + UsedPair + Unused)
 Laid MlirParts
 	Sample.starts is (3, 7)
 	Sample.declarations.Length is 2
 	Sample.owners is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)), MlirSplit.Sample.Owner(MlirSplit.Sample.lines(7)))
 	Sample.shared.Length is 2
 	Sample.placed.Length is 2
-	lines = split.Starts
 	common = split.Shared
+	lines = Reachable(split.Starts, common)
 	laid = MlirParts(split, lines, split.Declarations(lines), Owners(lines))
 	MlirParts(laid, shared = common, placed = split.Place(common))
+Reachable(entries Numbers, common Texts) Numbers
+	Sample.Reachable(Sample.starts, Sample.shared) is Sample.starts
+	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared).Length is 3
+	mutable seen = Used(common)
+	mutable map = Dictionary(Text, Number)
+	mutable queue = List(Mutable(Number))
+	for entries
+		name = split.Name(split.lines(value))
+		map(name) = index
+		if not name.StartsWith("strict_") or name is in seen or split.Public(split.lines(value)) is split.lines(value)
+			seen(name) = 0
+			queue.Add(index)
+	Visit(map, queue, seen, entries)
+Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary(Text, Number), entries Numbers) Numbers
+	Sample.Visit(Dictionary(("A", 0), ("B", 1)), List(Mutable(Number)) + 0, Dictionary(("A", 0)), (3, 7)) is (3, 7)
+	mutable visited = seen
+	mutable head = 0
+	for as long as head < queue.Length
+		for line, symbol in split.Body(entries(queue(head)) + 1), Symbols(line)
+			if symbol is not in visited and symbol is in map
+				visited(symbol) = 0
+				queue.Add(map(symbol))
+		head = head + 1
+	for queue.Sorted
+		entries(value)
 Owners(lines Numbers) Numbers
 	MlirParts(MlirSplit.Sample).Owners(3) is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)))
 	Helped.split.Owner(Going.First) is not Helped.split.Owner(Helping.First)
