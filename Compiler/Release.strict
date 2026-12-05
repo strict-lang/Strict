@@ -97,7 +97,7 @@ Sidecar(release Text)
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Web") is not Error
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Sided") is not Error
 	File("Compiler/output/Release/Sided/ptx/Sided.ptx").Exists
-	Release("Compiler/output/obj/A").Package(false, false, -1, true) is not Error
+	Release("Compiler/output/obj/A").Package(isReleased = true) is not Error
 	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + "/Strict.ico" and IsPlaced(Icon, release + "/favicon.ico") is false
@@ -167,4 +167,4 @@ Remove(source Text, target Text)
 		Remove(source + "/" + Label(value), value)
 Label(path Text) Text
 	Release("App").Label("a\b/c.png") is "c.png"
-	Path(path.Replace("\\", "/")).FileName.text
+	Path(path.Replace("\\", "/")).FileName.text

@@ -2,6 +2,14 @@ has number with value >= 0 and value <= Max and value.Bits is 8
 constant Max = 255
 constant Values = 256
 constant Digits = "0123456789ABCDEF"
+from(hex Text)
+	Byte("0A") is Byte(10)
+	Byte("ff") is Byte(255)
+	Byte("G1") is Error("HexNotValid: G1")
+	Byte("100") is Error("HexNotValid: 100")
+	high = hex.Length is 2 then Digits.IndexOf(hex.Upper(0) to Text) else -1
+	low = high < 0 then -1 else Digits.IndexOf(hex.Upper(1) to Text)
+	high < 0 or low < 0 then Error("HexNotValid: " + hex) else high * 16 + low
 Hex Text
 	Byte(10).Hex is "0A"
 	Byte(255).Hex is "FF" and Byte(0).Hex is "00"
