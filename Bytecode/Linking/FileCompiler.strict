@@ -162,7 +162,7 @@ IsOperand(node SyntaxNode, position Number) Boolean
 	isBinary = node.Kind is "Binary" and (position is 0 or node.text is not "is")
 	node.Kind is in ("Not", "Negate", "List") or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
-	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(("./Logger.strict", "./TextWriter.strict")))
+	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(("./Logger.strict", "./TextWriter.strict", "./Text.strict")))
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)
 	for judged > 0 then List(Text) else files
 		if value is not source and DefaultCheck(inference).HasCheckedMembers(ResolveCheck.TypeName(value))

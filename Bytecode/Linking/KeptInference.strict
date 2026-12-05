@@ -101,7 +101,7 @@ Stamps(sources Texts) Numbers
 	for sources
 		BinarySources.Stamp(value)
 Mention(sources Texts) Texts
-	Empty.Mention(Pair).Slice(0, 3) is ("Logger", "TextWriter", "Boolean")
+	Empty.Mention(Pair).Slice(0, 3) is ("Logger", "TextWriter", "Any")
 	"Logger" is not in Empty.Mention(Writer)
 	mutable names = ResolveCheck.TypeNames(sources)
 	for sources

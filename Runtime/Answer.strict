@@ -19,7 +19,7 @@ constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Kept = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v")))
 constant Warm = Answer(0, Known, emission = Kept)
 constant Logging = Answer(Character, inferred = InferenceCache.Logged)
-constant LoggerLines = ("has textWriter", "Log(text)", "	textWriter.Write(text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
+constant LoggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write(message to Text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
