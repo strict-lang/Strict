@@ -6,6 +6,7 @@ constant Server = Resident("Compiler/output")
 constant Missing = Forwarding("Compiler/output/Missing", Nowhere)
 constant Dropped = -3
 constant NoPort = 0
+constant StartSeconds = 3
 constant NoClaim = ""
 constant Unserved = Error("NotServed")
 constant Ended = Error("RequestEnded")
@@ -34,7 +35,7 @@ Slot(arguments Texts, slot Number) Number
 	answer = isFree then ForwardAnswer(server, port, arguments) else Unserved
 	if answer is not Unserved
 		return answer
-	(isFree then false else port is NoPort or IsDead(port)) then Start(server.slot) else Slot(arguments, slot + 1)
+	(isFree then false else port is NoPort or IsDead(port)) then Start(server, arguments) else Slot(arguments, slot + 1)
 Port(server Resident) Number
 	Missing.Port(Resident("Compiler/output/Missing")) is 0
 	stamp = File(server.Stamped)
@@ -103,15 +104,16 @@ IsForwarded(arguments Texts) Boolean
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
 	isServed = command is in ("test", "check", "build", "run") and isLocal is false and isOptedOut is false
 	command is Resident.Stopping or isServed
-Start(slot Text) Number
+Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
 	isWindows = Process.OperatingSystem is "Windows"
-	served = " serve " + slot + Log(root + "/obj", isWindows, slot)
+	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot)
 	command = "/c \"\"" + executable + "\"" + served + "\""
 	nohup = "-c \"nohup '" + executable + "'" + served + " &\""
 	if isWindows then Process.Find("cmd").Launch(command) is Error else Process.RunTool("sh", nohup).exitCode is not 0
-		logger.Log("strict server " + slot + " did not start: " + executable + served)
-	Unserved
+		logger.Log("strict server " + server.slot + " did not start: " + executable + served)
+		return Unserved
+	ServerStart(server).IsReady(StartSeconds) then ForwardAnswer(server, Port(server), arguments) else Unserved
 Log(objects Text, isWindows Boolean, slot Text) Text
 	Sample.Log("Compiler", true, "").EndsWith(" 2>>\"Compiler/server.errors.log\"")
 	Sample.Log("Compiler", false, "2") is " >>'Compiler/server2.log' 2>>'Compiler/server2.errors.log'"
