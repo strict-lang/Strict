@@ -102,11 +102,12 @@ Uncheck(executable Text, target Text) Text slow
 	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
 	if changed.Length is 0
 		return ""
-	for checks, ran in (Checks(changed), Natively), Process.RunTools(Shell, Commands(target, checks))
-		logger.Log(Phases.Line(checks(index), ran.Seconds))
-		if ran.exitCode is not 0
-			failed = target + " fails strict " + checks(index) + " (exit " + ran.exitCode + "), "
-			return failed + executable + " stays" + Told(ran.Output + ran.error)
+	checks = Checks(changed)
+	for Process.RunTools(Shell, Commands(target, checks))
+		logger.Log(Phases.Line(checks(index), value.Seconds))
+		if value.exitCode is not 0
+			failed = target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), "
+			return failed + executable + " stays" + Told(value.Output + value.error)
 	""
 Told(output Text) Text
 	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
@@ -128,14 +129,15 @@ Told(output Text) Text
 Checks(changed Texts) Texts
 	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
 	"test Bytecode native" is in Intermediates.Natively
+	Intermediates.Checks(List(Text) + "Compiler/A.strict").Last is "test Compiler native"
 	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).Slice(0, 3).Last is "check Runtime"
 	if changed.Length > MaxFileChecks
-		return ("check Compiler", "check Bytecode", "check Runtime") + Guarded
+		return ("check Compiler", "check Bytecode", "check Runtime") + Guarded + Natively
 	mutable checks = List(Text)
 	for changed
 		if value.Replace("\\", "/").IndexOf("Expressions/") < 0
 			checks = checks + ("check " + value)
-	checks + Guarded
+	checks + Guarded + Natively
 Commands(target Text, checks = Guarded) Texts
 	Intermediates.Commands("a.exe").Last.IndexOf("build Runtime/Core/GpuMemory.strict") > 0
 	for checks
