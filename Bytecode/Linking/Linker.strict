@@ -22,6 +22,8 @@ constant Knowing = Linker(Sample, Known = Dictionary(("Strict/Bytecode/HelloLogg
 constant Housed = Linker(Sample, Homes = Dictionary(("Strict/Logger", TypeEntry.HelloLogger), ("Strict/Bytecode/Logged", TypeEntry.HelloLogger)))
 constant IsChecking = Process.Variable("STRICT_LINK_CHECK") is "1"
 constant Placed = BinarySources(List(Text) + "/elsewhere/Tripling.strict")
+constant Valued = "Strict/Dictionary(Number, Byte)"
+constant Collections = ("Strict/List(", "Strict/Dictionary(")
 constant Natives = ("to", "not", "and", "or", "xor", "Exists", "ReadLines")
 Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
@@ -169,12 +171,16 @@ Elements(types Texts, package Text) Texts
 	Sample.Elements(("Strict/List(Byte)", "Strict/Text"), "Strict") is ("Strict/List(Byte)", "Strict/Byte", "Strict/Text")
 	Sample.UsedTypes(Parameters) is ("Strict/List(MemberEntry)", "Strict/Bytecode/Binary/MemberEntry")
 	Sample.Elements(List(Text) + "Strict/List(Character)", "Strict") is ("Strict/List(Character)", "Strict/Character")
-	constant listPrefix = "Strict/List("
+	Sample.Elements(List(Text) + Valued, "Strict") is (Valued, "Strict/Number", "Strict/Byte")
 	mutable result = List(Mutable(Text))
 	for types
 		result.Add(value)
-		if value.StartsWith(listPrefix) and value.LastIndexOf("(") is listPrefix.Length - 1
-			result.Add(Qualify(value.Substring(listPrefix.Length, value.Length - listPrefix.Length - 1), package))
+		isFlat = value.Split("(").First + "(" is in Collections and value.IndexOf("(") is value.LastIndexOf("(")
+		inner = isFlat then value.Substring(value.IndexOf("(") + 1).Replace(")", "").Split(", ") else List(Text)
+		if inner.Length > 0
+			result.Add(Qualify(inner.First, package))
+		if inner.Length > 1
+			result.Add(Qualify(inner.Last, package))
 	result
 Qualify(element Text, package Text) Text
 	Sample.Elements(List(Text) + "Strict/List(List(Byte))", "Strict") is ("Strict/List(List(Byte))")
