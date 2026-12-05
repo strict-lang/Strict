@@ -91,13 +91,17 @@ Issue(call SyntaxNode, scope Scope, current Scope) Text
 	Sizing.Issue(Created, Counted, Counted) is ""
 	Sizing.Issue(Created, Counted, Scope(List(Text) + "Count", List(Text) + "Count")) is ""
 	Sizing.Issue(SyntaxParser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).StartsWith("CopyWithoutChanges")
+	Sizing.Issue(NamedParameters.Misnamed, Counted, Counted) is "ParameterNotFound: Count.Spread has no parameter sise"
+	Sizing.Issue(SyntaxParser(Tokenizer("count.Spread(area, size = size)").Tokens).Parse, Counted, Counted) is ""
 	isConstructor = call.Kind is "Call" and inference.types.IsKnown(call.text) and current.TypeOf(call.text) is ""
 	isCall = call.Kind is "MethodCall" and call.children.Length > 1
 	if (isCall or isConstructor) is false
 		return ""
 	instance = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
 	compared = Compare(call, instance, isCall then call.text else "from", Arguments(call, scope, current))
-	compared is "" and isConstructor then Copy(call, scope, current) else compared
+	owner = isCall then Owner(instance, call.text) else instance
+	named = NamedParameters.Issue(call, instance, inference.types.ParametersOf(owner, call.text, call.children.Length - 1))
+	named is not "" then named else compared is "" and isConstructor then Copy(call, scope, current) else compared
 OwnCall(call SyntaxNode, scope Scope, current Scope) Text
 	Sizing.OwnCall(OwnGrown, Owned, Methods(0)).EndsWith("Count.Grow got a Count for a Area")
 	Scaling.Issue(Overloads.Rescaled, Scalers, Scalers).StartsWith("NoOverloadFits")

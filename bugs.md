@@ -4,4 +4,3 @@
 - Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
 - Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)
 - the fixpoint of a self-build failed: stage 3 emits another module than stage 2, MlirUnwired is type 266 in one and 267 in the other (also 344/345, 96 lines). MlirTraits.Id is the position in the linked types and FrontProfile.Link seeds that order from earlier types/signatures, so it can depend on cache state instead of only the sources (strict build of Bytecode/Automatic.strict, 2026-12-05)
-- a named argument in a test line of another method is NameNotFound: Release("Compiler/output/obj/A").Package(isReleased = true) in Release.Sidecar, the same call works in Package's own tests (2026-12-04)

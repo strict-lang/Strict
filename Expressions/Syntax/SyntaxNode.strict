@@ -110,13 +110,14 @@ HeadNames Texts
 	StatementParser(Tokenizer("let a = b.Length + Add(c)").Tokens).ParseStatement.HeadNames is ("b", "Add", "c")
 	SyntaxNode("Body", "", (SyntaxNode("Identifier", "a"), SyntaxNode("Identifier", "b"))).HeadNames.Length is 0
 	SyntaxParser(Tokenizer("Point(p, y = q)").Tokens).Parse.HeadNames is ("Point", "p", "q")
+	SyntaxParser(Tokenizer("p.Moved(y = q)").Tokens).Parse.HeadNames is ("p", "q")
 	if Kind is in ("Body", "Identifier")
 		return Kind is "Body" then List(Text) else Tokenizer(text).Tokens
 	mutable names = List(Mutable(Text))
 	if Kind is "Call"
 		names.Add(text)
 	for children
-		isNamed = Kind is "Call" and value.Kind is "Reassignment"
+		isNamed = Kind is in ("Call", "MethodCall") and value.Kind is "Reassignment"
 		names = names + (isNamed then value.children.Last.HeadNames else value.HeadNames)
 	names
 Kinds Texts
