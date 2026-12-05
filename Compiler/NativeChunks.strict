@@ -4,9 +4,8 @@ constant Saving = "Compiler/output/Hellos.strictbinary"
 constant Unsaved = "Compiler/output/Unsaved.strictbinary"
 constant Pended = "Compiler/output/Pended"
 constant Stamping = "Compiler/output/Stamping.strictbinary"
-constant FrontendFolders = ("Bytecode", "Expressions", "Validators")
-constant FrontendFiles = ("NativeChunks", "NativeFolder", "NativeCache")
 constant HashStep = 31
+constant Unrecorded = NativeChunks.StampFor(TypeEntry.FormatVersion, (BinarySources.CompilerStamp, NativeChunks.Settings))
 constant HashModulus = 9007199254740991
 constant Single = NativeChunks.Of(List(Text) + "Missing.strict", true)
 constant Clashing = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
@@ -91,22 +90,23 @@ Key(paths Texts, root Text, stamp = FrontendStamp(root)) Text
 	Text.Combine((stamp to Text, root, selection) + paths, "\t")
 FrontendStamp(root Text) Number
 	NativeChunks.FrontendStamp(".") > 0
-	mutable stamps = List(Mutable(Number))
-	for FrontendList(root)
-		stamps.Add(File(value).Modified)
-	StampFor(TypeEntry.FormatVersion, stamps)
+	NativeChunks.FrontendStamp("Compiler/output/Missing") is Unrecorded
+	recorded = BinarySources.Recall(root + "/obj/Strict.frontend", Process.Current.executable)
+	identity = recorded is "" then BinarySources.CompilerStamp else recorded to Number
+	StampFor(TypeEntry.FormatVersion, (identity, Settings))
 FrontendList(root Text) Texts
 	"./Bytecode/Linking/BinaryFile.strict" is in NativeChunks.FrontendList(".")
 	"./Expressions/BodyParser.strict" is in NativeChunks.FrontendList(".")
 	"./Validators/AccumulatedLoops.strict" is in NativeChunks.FrontendList(".")
 	"./Compiler/NativeChunks.strict" is in NativeChunks.FrontendList(".")
 	("./Compiler/MlirParts.strict" is in NativeChunks.FrontendList(".")) is false
-	mutable files = List(Mutable(Text))
-	for folder, file in FrontendFolders, SourceFiles.Plain.Folder(root + "/" + folder, true)
-		files.Add(file)
-	for FrontendFiles
-		files.Add(root + "/Compiler/" + value + ".strict")
-	files
+	"./Number.strict" is in NativeChunks.FrontendList(".") and "./Text.strict" is in NativeChunks.FrontendList(".")
+	"./Runtime/Core/TestBudget.strict" is in NativeChunks.FrontendList(".")
+	"./Regex/Regex.strict" is in NativeChunks.FrontendList(".")
+	CodegenStamp(root).FrontendSources
+Settings Number
+	NativeChunks.Settings >= 0 and NativeChunks.Settings < 4
+	(Linker.IsChecking then 1 else 0) + (Process.Variable("STRICT_LANES_CHECK") is "1" then 2 else 0)
 StampFor(version Number, stamps Numbers) Number
 	NativeChunks.StampFor(1, (2, 3)) is not NativeChunks.StampFor(2, (2, 3))
 	NativeChunks.StampFor(1, (2, 3)) is not NativeChunks.StampFor(1, (2, 4))
