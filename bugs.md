@@ -1,2 +1,0 @@
-- Regex: lazy counted quantifiers (a{2}?, a{1,3}?) are InvalidPattern though the README allows them (RegexParser.ApplyCount; obj/pending/regex-differential.md)
-- Regex: a last group that is only under {0} is missing: Groups is one short, Replace keeps $1 as text ((b){0}\S on "bA"; obj/pending/regex-differential.md)

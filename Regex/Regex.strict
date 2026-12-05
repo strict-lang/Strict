@@ -53,6 +53,7 @@ IsMatch(text Text) Boolean
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
 	Regex("a+?").Find("aaa") is "a"
+	Regex("a{1,3}?").Find("aaa") is "a" and Regex("a{2,}?").Find("aaaa") is "aa" and Regex("a{2}?").Find("aaa") is "aa"
 	Regex("").Find("x") is ""
 	Regex("colou?r").Find("no match") is ""
 	Regex("\\w+").Find((Character(228) to Text) + "abc") is "abc"
@@ -74,6 +75,7 @@ Groups(text Text) Texts
 	Pair.Groups("nothing").Length is 0
 	Regex("(a)?b").Groups("b") is ("")
 	Regex("(a)|()").Groups("") is ("", "")
+	Regex("(b){0}\S").Groups("bA") is ("")
 	Regex("((a+)?b)*|(a|)+").Groups(ManyA + "b") is (ManyA + "b", ManyA, "")
 	found = Next(Machine(text), 0)
 	if found.Length is 0
@@ -85,6 +87,7 @@ Replace(text Text, replacement Text) Text
 	Pair.Replace("a=1, b=2", "$2=$1") is "1=a, 2=b"
 	Regex("x").Replace("abc", "y") is "abc"
 	Regex("(a)(b)?(c)").Replace("ac", "$1-$2-$3") is "a--c"
+	Regex("(b){0}\S").Replace("bA", "<$1>") is "<><>"
 	Pair.Replace("a=1", "$1=$1") is "a=a"
 	hasGroup = "$" is in replacement
 	mutable pieces = List(Mutable(Text))

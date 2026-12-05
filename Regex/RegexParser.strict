@@ -19,7 +19,8 @@ Parsed List(RegexStep)
 	RegexParser("\\da").Parsed(1).Accepts(55)
 	RegexParser("^").Parsed(1).Kind is RegexStep.Begin
 	part = Alternation(0, 0)
-	part.next < pattern.Length then InvalidPattern(pattern) else part.Capture(0) + RegexStep(RegexStep.Match)
+	matched = RegexStep(RegexStep.Match, First = part.groups * 2 + 2)
+	part.next < pattern.Length then InvalidPattern(pattern) else part.Capture(0) + matched
 Alternation(start Number, groups Number) RegexPart
 	RegexParser("a|b").Alternation(0, 0).steps.Length is 4
 	RegexParser("a|b|c").Alternation(0, 0).steps.Length is 7
@@ -56,14 +57,16 @@ ApplyCount(atom RegexPart) RegexPart
 	RegexParser("a{2,3}").ApplyCount(RegexPart.Letter).steps.Length is 4
 	RegexParser("a{2,}").ApplyCount(RegexPart.Letter).steps.Length is 5
 	RegexParser("a{2").ApplyCount(RegexPart.Letter) is InvalidPattern
+	RegexParser("a{1,3}?").ApplyCount(RegexPart.Letter).next is 7
 	close = pattern.IndexOf("}", atom.next)
 	if close < 0
 		return InvalidPattern
 	bounds = pattern.Substring(atom.next + 1, close - atom.next - 1).Split(",")
 	least = bounds(0) to Number
 	most = bounds.Length is 1 then least else bounds(1) is "" then -1 else bounds(1) to Number
-	extra = most < 0 then atom.Star(false) else RegexPart(atom.Optional(false), 0, 0).Repeat(most - least)
-	RegexPart(atom.Repeat(least) + extra, close + 1, atom.groups)
+	isLazy = At(close + 1) is "?"
+	extra = most < 0 then atom.Star(isLazy) else RegexPart(atom.Optional(isLazy), 0, 0).Repeat(most - least)
+	RegexPart(atom.Repeat(least) + extra, close + (isLazy then 2 else 1), atom.groups)
 Atom(start Number, groups Number) RegexPart
 	RegexParser("*").Atom(0, 0) is InvalidPattern
 	RegexParser("\\d").Atom(0, 0).next is 2

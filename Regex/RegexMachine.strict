@@ -56,8 +56,9 @@ Slots Number
 	RegexMachine(RegexParser("a|bcdef").Parsed, "").Slots is 2
 	mutable slots = 0
 	for steps
-		if value.Kind is RegexStep.Save and value.First >= slots
-			slots = value.First + 1
+		count = value.Kind is RegexStep.Save then value.First + 1 else value.Kind is RegexStep.Match then value.First else 0
+		if count > slots
+			slots = count
 	slots
 MatchIndex(threads List(RegexThread)) Number
 	Plus.MatchIndex(List(RegexThread) + RegexThread(5, (0, 4))) is 0
