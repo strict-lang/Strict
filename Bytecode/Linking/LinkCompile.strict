@@ -3,6 +3,7 @@ constant Sample = LinkCompile(Linker.Sample)
 constant Housed = LinkCompile(Linker.Housed)
 constant Adding = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)
 constant Rerun = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry(MethodEntry.HelloRun, instructions = List(InstructionEntry)))
+constant Unoptimized = LinkCompile(Linker(Linker.Sample, main = TypeCodegen(Linker.Sample.main, isOptimizing = false)))
 constant CrcName = "Strict/Bytecode/Binary/Crc"
 LinkedType(type Text, methods Texts, compiled TypeEntry) TypeEntry slow
 	Sample.LinkedType("Strict/Logger", List(Text), Sample.Compiling("Strict/Logger", List(Text))).Name is "Strict/Logger"
@@ -86,7 +87,11 @@ Problem(path Text) Text slow
 	constant kind = "problem"
 	kept = Memo.Texts(path, kind)
 	(kept.Length > 0 then kept else Memo.Keep(path, kind, FileCompiler.Problems(List(Text) + path))).First
+IsOptimized(type Text) Boolean
+	Sample.IsOptimized("Strict/Logger") and Unoptimized.IsOptimized("Strict/Logger")
+	Unoptimized.IsOptimized("Strict/Bytecode/FileCompiler(Number)") is false
+	linker.main.isOptimizing or type.StartsWith(linker.main.fullName + "(") is false
 Generate(type Text, lines Texts, methods Texts) TypeEntry
 	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text)).Name is "Strict/Logger"
-	generator = TypeCodegen(type, lines, linker.main.inference, linker.main.typeNames)
+	generator = TypeCodegen(type, lines, linker.main.inference, linker.main.typeNames, IsOptimized(type))
 	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
