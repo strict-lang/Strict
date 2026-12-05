@@ -140,39 +140,38 @@ Join(arguments Texts) Text
 	for arguments
 		joined = joined + " " + (value.IndexOf(" ") >= 0 then "\"" + value + "\"" else value)
 	joined
-Launch(rest Texts, folder Text) Number slow
+Launch(rest Texts, folder Text) Number native
+	logger.Capture(true) is ""
+	Command.Launch(("Examples/Sum.strict", ".", "1", "2"), ".") is 0
+	logger.Capture(false).IndexOf("Sum.exe") < 0
 	if NativeBuild.IsProgram(rest(0)) is false
 		return Native("test", (rest(0), rest(1), "native"))
 	base = NativeBuild.Output(rest(0), true)
-	extension = Toolchain(Platform.Current, rest(1)).Extension
+	tools = Toolchain(Platform.Current, rest(1))
 	cache = NativeCache("build", (rest(0), rest(1)))
-	fresh = cache.IsCurrent then BuildOutput.Fresh(base, extension, List(Text)) else ""
-	if fresh is ""
-		tested = Retest(rest)
-		if tested is not 0
-			return tested
-	Start(rest, folder, fresh)
+	fresh = cache.IsCurrent then BuildOutput.Fresh(base, tools.Extension, List(Text)) else ""
+	prepared = fresh is "" then Prepare(rest) else 0
+	if prepared is not 0
+		return prepared
+	target = TypeSource.Absolute(fresh is "" then tools.Executable(base) else fresh)
+	Directory.Change(folder)
+	Process(target).Start(Join(rest.Slice(2, rest.Length - 2)).Trim)
+Prepare(rest Texts) Number slow
+	before = logger.Capture(true)
+	tested = Retest(rest)
+	built = tested is 0 then Compile(rest) else tested
+	captured = logger.Capture(false)
+	if built is not 0
+		logger.Log(before + captured)
+	built
 Retest(rest Texts) Number slow
 	quietUntil = Process.Elapsed + QuietSeconds
 	tested = Execute("", quietUntil = quietUntil).Serve(rest(0), rest(1))
 	if tested.code is 0 and Process.Elapsed >= quietUntil
 		logger.Log(Execute.Summary(0, rest(0), false, 0, 0, SlowTests.CountFirst(tested.Types)))
 	tested.code
-Compile(rest Texts, fresh Text) Number slow
-	if fresh is not ""
-		return 0
+Compile(rest Texts) Number slow
 	NativeCache("build", (rest(0), rest(1))).IsCurrent then 0 else Native("build", (rest(0), rest(1)))
-Start(rest Texts, folder Text, fresh Text) Number slow
-	base = NativeBuild.Output(rest(0), true)
-	tools = Toolchain(Platform.Current, rest(1))
-	built = Compile(rest, fresh)
-	if built is not 0
-		return built
-	if fresh is not ""
-		logger.Log("Up to date: " + fresh)
-	target = TypeSource.Absolute(fresh is "" then tools.Executable(base) else fresh)
-	Directory.Change(folder)
-	Process(target).Start(Join(rest.Slice(2, rest.Length - 2)).Trim)
 Rest(arguments Texts) Texts
 	Command.Rest(("test", "a", "b")) is ("a", "b")
 	for Range(1, arguments.Length)

@@ -1,0 +1,1 @@
+- strict Broken 1 2 runs a program whose tests fail (Twice(2) is 5, strict test finds 2 failures): Command.Retest returns 0 for an outdated program and Launch builds and runs it, also with the strict.exe of 2026-12-05 00:14 (2026-12-05)
