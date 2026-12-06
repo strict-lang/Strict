@@ -91,6 +91,8 @@ ValueEnd(start Number) Number
 	after
 BracketEnd(start Number) Number
 	Json("[1, [2]]").BracketEnd(0) is 8 and Json("[1").BracketEnd(0) is 3
+	Json("{\"a\": \"a]{\", \"b\": [\"x\\\"y\\\\\"]}").BracketEnd(0) is 29
+	Json("{\"a\": \"a]{\", \"b\": [\"x\\\"y\\\\\"").BracketEnd(0) is 28
 	mutable depth = 0
 	mutable at = start
 	for as long as at < text.Length
