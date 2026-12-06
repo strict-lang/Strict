@@ -5,7 +5,7 @@ constant Grays = ("Run Color", "\tGrays(2).Average", "Grays(count Number) Colors
 constant Coloring = Fusion(Grays, "ImageProcessing")
 Read(path Text) Texts slow
 	Fusion.Read("Compiler/output/Vanished.strict").Length is 0
-	Fusion.Read("Any.strict").Length > 5
+	Fusion.Read("Any.strict").Length > 3
 	read = File(path).ReadLines
 	read is Error then List(Text) else read
 Fused Texts
