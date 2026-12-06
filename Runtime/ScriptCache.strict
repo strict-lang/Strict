@@ -68,8 +68,13 @@ WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	stamped = KeptInference.Empty.Stamps(baseFiles)
 	nextInference = InferenceDisk(currentRoot).Load(baseFiles)
 	names = FileCompiler.FullNames(baseFiles, currentRoot) + "Strict/Scratch"
-	found = GenericsOf(nextInference.types)
-	ScriptCache(currentRoot, currentFolder, baseFiles, found, nextInference, fullNames = names, stamps = stamped)
+	loaded = ScriptDisk(currentRoot).Read(baseFiles, stamped)
+	mutable nextKnown = Dictionary(Text, TypeEntry)
+	for loaded.signatures
+		nextKnown(value) = loaded.entries(index)
+	raw = loaded.entries.Length > 0 then List(TypeEntry) + TypeEntry.HelloLogger + loaded.entries else List(TypeEntry)
+	next = ScriptCache(currentRoot, currentFolder, baseFiles, GenericsOf(nextInference.types), nextInference, nextKnown)
+	ScriptCache(next, rawTypes = raw, signatures = loaded.signatures, fullNames = names, stamps = stamped)
 BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly((Scripted.Path, "./A.strict", "./B.strict"), "./A.strict") is (List(Text) + "./B.strict")
 	for discovered
@@ -129,6 +134,10 @@ Cached(round LinkRound, entry TypeEntry, nextMachine Machine, nextKnown Dictiona
 	invoked = Linker.Sample.Targets(List(TypeEntry) + entry)
 	nextTargets = (MethodTargets(round.entries) + invoked + round.Targets).Unique
 	nextNames = (typeNames + EntryNames(round.entries) + entry.UsedTypes).Unique
+	entries = round.entries
+	if entries.Length > 1 and entries.Length > rawTypes.Length and files.Length > 0
+		base = entries.Slice(1, entries.Length - 1)
+		ScriptDisk(root).Write(files, KeptInference.Empty.Stamps(files), base, round.signatures)
 	updated = ScriptCache(value, known = nextKnown, rawTypes = round.entries, code = 0)
 	wired = ScriptCache(updated, resolvedTypes = nextMachine.types, signatures = round.signatures)
 	ScriptCache(wired, targets = nextTargets, typeNames = nextNames, machine = nextMachine)
