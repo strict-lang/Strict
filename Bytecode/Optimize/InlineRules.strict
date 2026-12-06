@@ -186,6 +186,7 @@ IsOwnCall(entry InstructionEntry) Boolean
 	entry.kind is InstructionType.Invoke and IsOwn(entry) and entry.texts(1) is not "from"
 IsPure Boolean
 	InlineRules(Inliner.Plain).IsPure and InlineRules(Storing).IsPure is false
+	InlineRules(Inliner.Calling).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
 	for callee.instructions
 		if value.kind is in (Inliner.Store, InstructionType.Invoke, InstructionType.CheckError)
 			return false

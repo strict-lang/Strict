@@ -202,6 +202,7 @@ Owner(instance Text, method Text, depth = 3) Text
 Declare(instance Text, method Text) Texts
 	Sizing.Declare("Count", "Grow") is ("Area")
 	Sizing.Declare("Size", "from") is ("Number")
+	Sizing.Declare("Size", "IsNearlyEqual") is ("Size")
 	Couples.Declare("Couple", "from").Length is 0
 	Sizing.Declare("Size", "Missing") is ("") and Couples.Declare("Couple", "Missing") is ("")
 	ArgumentTypes(FileCheck.Counting.inference).Declare("Count", "Increment") is ("")
@@ -212,6 +213,8 @@ Declare(instance Text, method Text) Texts
 		return inference.types.MembersOf(instance).types.Length is 1 then ("Any") else List(Text)
 	declared = parameters.TypeOf(method + " types")
 	isNone = declared is "" and parameters.TypeOf(method) is ""
+	if method is "IsNearlyEqual" and isNone
+		return List(Text) + instance
 	none = IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3)) then ("Number") else ("")
 	if declared is not "" or method is not "from"
 		return isNone then none else declared is "" then declared.Split(",") else inference.types.ParameterNames(declared)

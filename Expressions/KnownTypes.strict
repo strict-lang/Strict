@@ -192,11 +192,13 @@ Inherit(typeName Text, name Text) Text
 	Options.Inherit("Settings", "Usage") is "Text"
 	Options.Inherit("Text", "Usage") is ""
 	Options.Inherit("Text", "to") is "Text"
-	if name is in ("Code", "Members")
-		found = MethodsOf(name is "Code" then "Codeable" else "Reflection").TypeOf(name)
-		return found is "" then MethodsOf("Any").TypeOf(name) else found
+	Options.Inherit("Settings", "IsNearlyEqual") is "Boolean"
+	Options.Inherit("Text", "IsNearlyEqual") is ""
+	if name is "IsNearlyEqual" and MethodsOf("Any").TypeOf(name) is ""
+		return BaseName(typeName) is not in ("Text", "List") and MembersOf(typeName).names.Length > 0 then "Boolean" else ""
 	if name is not in ("Parsed", "Usage")
-		return MethodsOf("Any").TypeOf(name)
+		trait = name is "Code" then "Codeable" else (name is "Members" then "Reflection" else "Any")
+		return MethodsOf(trait).TypeOf(name) is "" then MethodsOf("Any").TypeOf(name) else MethodsOf(trait).TypeOf(name)
 	for MembersOf(typeName).names
 		if ParameterScope(typeName).TypeOf(value + " default") is not ""
 			inherited = MethodsOf("Parsable").TypeOf(name)
