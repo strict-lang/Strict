@@ -18,6 +18,10 @@ constant Recursing = MethodEntry(Adding, instructions = Inliner.Again.instructio
 constant Valued = MethodEntry(Adding, instructions = List(InstructionEntry) + Placeholder.instructions.First + Adding.instructions)
 constant Reloaded = MethodEntry(Adding, instructions = List(InstructionEntry) + Adding.instructions.First + Placeholder.instructions)
 constant Twice = MethodEntry(Adding, instructions = Adding.instructions + Adding.instructions)
+constant Written = MethodEntry(Inliner.Plain, instructions = Storing.instructions)
+constant RandomCall = InstructionEntry.Invoke(0, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
+constant Randoming = MethodEntry(Inliner.Plain, instructions = (RandomCall, InstructionEntry.Return(0)))
+constant Erring = MethodEntry(Inliner.Plain, instructions = (Inliner.MadeError, InstructionEntry.Return(0)))
 constant Boxing = InlineRules(Adding, (StructLanes.Sized, Inliner.Boxed))
 Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Inliner.Listed, Inliner.Calling.instructions(1))
@@ -25,11 +29,16 @@ Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Cached, Inliner.Calling.instructions(1)) is false
 	Boxing.Fits(Inliner.Caller, Inliner.Boxed, Inliner.BoxedCall) is false
 	InlineRules(Inliner.Plain).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY)
+	InlineRules(Inliner.Again).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	InlineRules(Inliner.First).Fits(Inliner.Caller, Inliner.Listed, Inliner.CallingY) is false
+	InlineRules(Written).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	InlineRules(Randoming).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	InlineRules(Erring).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
 	isOwn = IsOwn(call)
 	own = isOwn and type.Name is owner.Name and IsContained(MemberNames(owner))
 	member = isOwn or StructLanes(types).Members(type).Length > 0 then "" else Wrap(type)
 	wrapped = member is not "" and HasOwnCall is false and IsContained((member, "value"))
-	pure = HasOwnCall is false and callee.Name is not "" and callee.Name is not "from" and IsContained(List(Text))
+	pure = IsPure and callee.Name is not "" and callee.Name is not "from" and IsContained(List(Text))
 	inlined = (own or wrapped or pure) and type.ConstantSlot(callee) < 0
 	inlined and IsSmall and IsComputed and IsReplaceable(type) and IsReturningComputed
 IsOwn(call InstructionEntry) Boolean
@@ -175,6 +184,12 @@ IsOwnCall(entry InstructionEntry) Boolean
 	Listing.IsOwnCall(StructLanes.Constructed) is false
 	Listing.IsOwnCall(Inliner.Scaled) is false
 	entry.kind is InstructionType.Invoke and IsOwn(entry) and entry.texts(1) is not "from"
+IsPure Boolean
+	InlineRules(Inliner.Plain).IsPure and InlineRules(Storing).IsPure is false
+	for callee.instructions
+		if value.kind is in (Inliner.Store, InstructionType.Invoke, InstructionType.CheckError)
+			return false
+	true
 IsPlain Boolean
 	InlineRules(Inliner.Plain).IsPlain and Listing.IsPlain is false and InlineRules(Inliner.Again).IsPlain is false
 	for callee.instructions
