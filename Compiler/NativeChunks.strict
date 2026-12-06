@@ -1,5 +1,5 @@
 has selection Text = ""
-constant Size = 4
+constant Size = 16
 constant Saving = "Compiler/output/Hellos.strictbinary"
 constant Unsaved = "Compiler/output/Unsaved.strictbinary"
 constant Pended = "Compiler/output/Pended"
@@ -12,7 +12,7 @@ constant Clashing = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
 Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
 	NativeChunks.Of(List(Text) + "Math", false).Length is 1
-	NativeChunks.Of(List(Text) + "Math", true).First.Length is 4
+	NativeChunks.Of(List(Text) + "Math", true).First.Length is Size
 	mutable chunks = List(Mutable(Texts))
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
