@@ -83,7 +83,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Text s
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
 	files = Files(folder)
 	reached = files.Length is 0 then files else sources.Of(files.First, files)
-	Stamp(reached + (Directory.Files(root, "*.strict") - reached) + RuleExceptions.FileName, mutations)
+	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, "*.strict") - reached) + mutations)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
 	compiler = "strict.exe|" + File(Process.Current.executable).Modified
