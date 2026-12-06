@@ -19,9 +19,11 @@ CacheFile Text
 	NativeCache("test", ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
 	NativeCache("build", ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
 	NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))) + ".nativecache"
-Key Text
+Key(gpu = Process.Variable("STRICT_GPU")) Text
 	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
-	"4\t" + BinarySources.CompilerStamp + "\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
+	Adding.Key("0") is not Adding.Key("all")
+	settings = BinarySources.CompilerStamp + "\t" + gpu
+	"4\t" + settings + "\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache("build", ("Examples/Sum.strict", ".", "web")).Output is "./Examples/Release/Web/Sum.html"
 	program = command is "build" and NativeBuild.IsProgram(rest(0))

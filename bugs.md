@@ -1,2 +1,0 @@
-- strict Broken 1 2 runs a program whose tests fail (Twice(2) is 5, strict test finds 2 failures): Command.Retest returns 0 for an outdated program and Launch builds and runs it, also with the strict.exe of 2026-12-05 00:14 (2026-12-05)
-- the build cache ignores STRICT_GPU: STRICT_GPU=all strict build GpuProbe.strict said "Up to date" for the exe built without kernels, which then stopped with "the GPU driver did not load the kernels next to the executable"; deleting the exe built it with kernels (2026-12-05)
