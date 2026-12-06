@@ -1,5 +1,5 @@
 has root Text
-constant Version = 1
+constant Version = 2
 constant MinimumFiles = 10
 constant Sample = InferenceDisk(".")
 constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), List(Scope)), List(Scope))
@@ -7,6 +7,8 @@ constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
 constant OldFile = "./obj/OldCompiler.inference"
 constant OldBytes = ByteEncoder.Empty.SevenBits(BinaryNames(FileCompiler.Logging).Integers + (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)).bytes
+constant BadHeader = ByteEncoder.Empty.SevenBits((Version, BinarySources.CompilerStamp, 3, 0, 1, 2, 3)).bytes
+constant BadStamps = (BadHeader.Length, 0, 0, 0) + BadHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
 Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
 	if files.Length < MinimumFiles
@@ -59,16 +61,24 @@ Read(path Text, files Texts, stamps Numbers) TypeInference slow
 	Sample.Read("./obj/Missing.inference", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	if File(path).Exists is false
 		return Empty
-	decoder = EntryDecoder.Of(File(path).ReadBytes)
-	pos = 1 + decoder.stream(0)
-	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
-	if meta.Length < 4 or meta(0) is not Version or meta(1) is not BinarySources.CompilerStamp
+	bytes = File(path).ReadBytes
+	size = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
+	size > 0 and 4 + size <= bytes.Length then Unpack(bytes, size, files, stamps) else Empty
+Unpack(bytes Numbers, size Number, files Texts, stamps Numbers) TypeInference
+	Sample.Unpack((0, 0, 0, 0, 0, 0, 0, 0), 4, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
+	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging.Reverse, (1, 2, 3)).types.names.Length is 0
+	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	meta = ByteEncoder(bytes.Slice(4, size)).Integers
+	isHead = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) + meta(3) * 8
 		return Empty
-	loadedFiles = decoder.names.Slice(0, meta(2))
-	loadedStamps = meta.Slice(4, meta(2))
-	if loadedFiles is not files or loadedStamps is not stamps
+	if meta.Slice(4, meta(2)) is not stamps
 		return Empty
-	Build(decoder.names, meta.Slice(4 + meta(2), meta.Length - 4 - meta(2)), meta(2), meta(3))
+	texts = Text.Utf8(bytes.Slice(4 + size, bytes.Length - 4 - size)).Split("\n")
+	if texts.Length < meta(2) + meta(3) or texts.Slice(0, meta(2)) is not files
+		return Empty
+	Build(texts, meta.Slice(4 + meta(2), meta.Length - 4 - meta(2)), meta(2), meta(3))
 Build(texts Texts, counts Numbers, fileCount Number, typeCount Number) TypeInference
 	Sample.Build(List(Text), List(Number), 0, 0).types.names.Length is 0
 	names = texts.Slice(fileCount, typeCount)
@@ -99,4 +109,7 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
-	File(path).Write(ByteEncoder.Empty.SevenBits(BinaryNames(texts).Integers + counts).bytes)
+	header = ByteEncoder.Empty.SevenBits(counts).bytes
+	size = header.Length
+	prefix = (size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256)
+	File(path).Write(prefix + header + Text.Combine(texts, "\n").Bytes)
