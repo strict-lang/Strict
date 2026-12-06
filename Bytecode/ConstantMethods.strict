@@ -8,6 +8,8 @@ constant Counting = TypeCodegen("Strict/Count", ("has number", "constant Started
 constant Unoptimized = ConstantMethods(Growing.inference, false)
 constant Value = SyntaxNode("Number", "1")
 constant Lettered = TypeCodegen("Strict/Count", ("has number", "constant Started", "Twice Count", "mutable Started = Count(1)"), Growing.inference, List(Text))
+constant BuiltKnown = KnownTypes("Built", Scope, Scope("from", "Built"), Scope)
+constant BuiltConstants = ConstantMethods(TypeInference(BuiltKnown, (Scope("One", "Built(\"a\")"), TypeInference.NoShape)))
 Definition(owner Text, name Text) SyntaxNode
 	Unoptimized.IsCached("Count", "Plain")
 	Growing.Definition("Count", "Plain").Kind is "Call"
@@ -26,12 +28,14 @@ IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	Growing.IsCached("Count", "Plain") is false and Growing.IsCached("Count", "Missing") is false
 	(Growing.IsCached("Count", "Self") or Growing.IsCached("Count", "Ring")) is false
 	Growing.IsCached("Count", "Named") and Growing.IsCached("Count", "Paired") is false
+	BuiltConstants.IsCached("Built", "One")
 	Growing.HasCall(SyntaxNode("Member", "Twice", SyntaxNode("Type", "Count")))
 	Growing.HasCall(SyntaxNode("Member", "Plain", SyntaxNode("Identifier", "Count"))) is false
 	definition = Definition(owner, name)
 	isOther = definition.Kind is "Member" and definition.children(0).Kind is in ("Identifier", "Type")
 	isAlias = isOther and inference.ConstantOf(definition.children(0).text, definition.text) is not ""
-	isNested = definition.Kind is "Call" and "Call" is in definition.Kinds and IsNumeric(definition) is false
+	isFrom = definition.Kind is "Call" and inference.types.MethodsOf(definition.text).TypeOf("from") is not ""
+	isNested = isFrom or definition.Kind is "Call" and "Call" is in definition.Kinds and IsNumeric(definition) is false
 	isBuilt = isNested or HasCall(definition, owner, trail + (owner + "." + name))
 	isOptimizing is false and definition.text is not "Error" or isAlias is false and isBuilt
 IsNumeric(node SyntaxNode) Boolean
