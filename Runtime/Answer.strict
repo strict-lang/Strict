@@ -162,4 +162,5 @@ Carried(last Answer) Answer
 	earlier = folder is last.folder then last.stamps else Dictionary(Text, Number)
 	noted = folder is last.folder then last.mentions else Dictionary(Text, Texts)
 	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
-	Answer(carried, mentions = noted)
+	keptSignatures = signatures.Length is 0 and Types.Length > 0 then last.signatures else signatures
+	Answer(carried, mentions = noted, signatures = keptSignatures)

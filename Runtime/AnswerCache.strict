@@ -1,5 +1,5 @@
 has entries List(Answer) = List(Answer)
-has isDone Boolean = false
+has IsDone Boolean = false
 constant Limit = 4
 constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")
@@ -27,3 +27,9 @@ Keep(folder Text, answer Answer, isStopping = false) AnswerCache
 			kept.Add(value)
 	kept.Add(answer)
 	AnswerCache(kept.Length > Limit then kept.Slice(kept.Length - Limit, Limit) else kept, isStopping)
+Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selection Text) Boolean
+	AnswerCache.Has(List(TypeEntry), Answer.Known, "Character.strict", "shown") is false
+	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", "shown")
+	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", "native") is false
+	name = ResolveCheck.TypeName(path)
+	selection is in ("", "unit", "shown") and types.Length > 0 and types.First.Name is name and name + ":" is in known
