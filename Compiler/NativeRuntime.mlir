@@ -15666,25 +15666,49 @@
     %leftBits = arith.bitcast %left : f64 to i64
     %rightBits = arith.bitcast %right : f64 to i64
     %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
-    cf.cond_br %sameBits, ^done(%sameBits : i1), ^measure
-  ^measure:
-    %zero = arith.constant 0 : i32
+    cf.cond_br %sameBits, ^done(%sameBits : i1), ^check_span
+  ^check_span:
     %no = arith.constant false
+    %shift = arith.constant 48 : i64
+    %spanTag = arith.constant 32765 : i64
+    %leftTag = arith.shrui %leftBits, %shift : i64
+    %rightTag = arith.shrui %rightBits, %shift : i64
+    %leftIsSpan = arith.cmpi eq, %leftTag, %spanTag : i64
+    %rightIsSpan = arith.cmpi eq, %rightTag, %spanTag : i64
+    %anySpan = arith.ori %leftIsSpan, %rightIsSpan : i1
+    cf.cond_br %anySpan, ^measure, ^plain
+  ^plain:
+    %address = arith.constant 281474976710655 : i64
+    %leftAddr = arith.andi %leftBits, %address : i64
+    %rightAddr = arith.andi %rightBits, %address : i64
+    %aPlain = llvm.inttoptr %leftAddr : i64 to !llvm.ptr
+    %bPlain = llvm.inttoptr %rightAddr : i64 to !llvm.ptr
+    %samePtr = llvm.icmp "eq" %aPlain, %bPlain : !llvm.ptr
+    cf.cond_br %samePtr, ^done(%samePtr : i1), ^plain_sizes
+  ^plain_sizes:
+    %leftSlot = llvm.getelementptr %aPlain[-16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %leftPlainSize = llvm.load %leftSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    %rightSlot = llvm.getelementptr %bPlain[-16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %rightPlainSize = llvm.load %rightSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    %samePlainSize = arith.cmpi eq, %leftPlainSize, %rightPlainSize : i64
+    cf.cond_br %samePlainSize, ^compare(%aPlain, %bPlain, %leftPlainSize : !llvm.ptr, !llvm.ptr, i64), ^done(%no : i1)
+  ^measure:
     %leftSize = func.call @strict_text_size(%left) : (f64) -> i64
     %rightSize = func.call @strict_text_size(%right) : (f64) -> i64
     %sameSize = arith.cmpi eq, %leftSize, %rightSize : i64
-    cf.cond_br %sameSize, ^sized, ^done(%no : i1)
-  ^sized:
+    cf.cond_br %sameSize, ^sized(%leftSize : i64), ^done(%no : i1)
+  ^sized(%size: i64):
     %a = func.call @strict_text_data(%left) : (f64) -> !llvm.ptr
     %b = func.call @strict_text_data(%right) : (f64) -> !llvm.ptr
     %identical = llvm.icmp "eq" %a, %b : !llvm.ptr
-    cf.cond_br %identical, ^done(%identical : i1), ^compare
-  ^compare:
-    %compared = llvm.call @strncmp(%a, %b, %leftSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    cf.cond_br %identical, ^done(%identical : i1), ^compare(%a, %b, %size : !llvm.ptr, !llvm.ptr, i64)
+  ^compare(%leftPtr: !llvm.ptr, %rightPtr: !llvm.ptr, %cmpSize: i64):
+    %zero = arith.constant 0 : i32
+    %compared = llvm.call @strncmp(%leftPtr, %rightPtr, %cmpSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %same = arith.cmpi eq, %compared, %zero : i32
     cf.br ^done(%same : i1)
   ^done(%isEqual: i1):
-    %result = func.call @strict_boolean(%isEqual) : (i1) -> f64
+    %result = arith.uitofp %isEqual : i1 to f64
     return %result : f64
   }
   func.func private @strict_text_less(%left: f64, %right: f64) -> f64 {
