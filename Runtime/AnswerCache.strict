@@ -7,6 +7,9 @@ constant Third = Answer(0, Answer.Known, "C")
 constant Fourth = Answer(0, Answer.Known, "D")
 constant Fifth = Answer(0, Answer.Known, "E")
 constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Third).Keep("D", Fourth).Keep("A", First).Keep("E", Fifth)
+constant Unchanged = Answer(Answer.Character, Types = List(TypeEntry) + TypeEntry.CharacterEntry).Keep(".")
+constant StaleFile = Answer(Answer.Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.CharacterEntry).Keep(".")
+constant StaleDep = Answer(Answer.Character.Stamped(0), Types = Answer.Pair).Keep(".")
 For(folder Text) Answer
 	AnswerCache.For("A").known.Length is 0
 	AnswerCache(List(Answer) + First).For("A").folder is "A"
@@ -31,6 +34,9 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	AnswerCache.Has(List(TypeEntry), Answer.Known, "Character.strict", "shown") is false
 	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", "shown")
 	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", "native") is false
+	AnswerCache.Has(Unchanged.Types, Unchanged.known, "Character.strict", "shown")
+	AnswerCache.Has(StaleFile.Types, StaleFile.known, "Character.strict", "shown") is false
+	AnswerCache.Has(StaleDep.Types, StaleDep.known, "Logger.strict", "shown") is false
 	if selection is not in ("", "unit", "shown") or types.Length is 0
 		return false
 	entry = types.First.Name
