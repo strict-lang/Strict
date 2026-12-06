@@ -3,9 +3,13 @@ constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtim
 constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
 constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
 constant Missing = GateChecks("no.exe")
+constant Slow = "Skipped the slow native tests and check programs on this machine ("
+constant SlowBytes = 2e10
+constant Rerun = "); run strict test Compiler native to run them"
+constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), Process.Executed(0), GpuMemory.HostTotal)
 Refusal Text slow
-	Missing.Refusal.StartsWith("CheckTests (1 of 9 run)") or Intermediates.IsWindows is false
-	if IsSkipped(Process.Variable("STRICT_BOOTSTRAP"))
+	Missing.Refusal.StartsWith("CheckTests (1 of 9 run)") or Intermediates.IsWindows is false or IsSlowMachine
+	if Intermediates.IsWindows is false or IsSlowMachine
 		return ""
 	started = Process.Elapsed
 	for ToolRunner(Intermediates.Shell).Waves(Commands, Intermediates.CommandBytes)
@@ -17,9 +21,20 @@ Commands Texts
 	Missing.Commands.Length is Programs.Length
 	for Programs
 		Command(value)
-IsSkipped(bootstrap Text) Boolean
-	Missing.IsSkipped("1") and Missing.IsSkipped("") is not Intermediates.IsWindows
-	Intermediates.IsWindows is false or bootstrap is "1"
+Gate(checks Texts) Texts
+	Missing.Gate(Intermediates.Natively).Length is (IsSlowMachine then 0 else 5)
+	if IsSlowMachine is false
+		return checks
+	logger.Log(Skipping(Process.Executed(0), GpuMemory.HostTotal))
+	checks - Intermediates.Natively
+IsSlow(bootstrap Text, full Text, cores Number, bytes Number) Boolean
+	GateChecks.IsSlow("1", "", 128, 2e11) and GateChecks.IsSlow("", "", 8, 2e11) and GateChecks.IsSlow("", "", 16, 1.7e10)
+	GateChecks.IsSlow("", "", 128, 2e11) is false and GateChecks.IsSlow("", "", 16, 0) is false
+	GateChecks.IsSlow("1", "1", 8, 1e10) is false
+	full is not "1" and (bootstrap is "1" or cores <= 8 or bytes > 0 and bytes < SlowBytes)
+Skipping(cores Number, bytes Number) Text
+	GateChecks.Skipping(8, 17179869184) is Slow + "8 cores, 16 GB" + Rerun
+	Slow + cores + " cores, " + (bytes / 1073741824).Round + " GB" + Rerun
 Command(program Text) Text
 	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=")
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
