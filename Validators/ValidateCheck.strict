@@ -54,12 +54,12 @@ Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	files = at.EndsWith(".strict") then List(Text) else Files(at)
 	mutable stale = List(Mutable(Text))
 	for files
-		if File(BuildOutput.Intermediate(value) + ".validated").ReadText is not Key(value, root, rules, SourceFiles(root))
+		stamp = File(BuildOutput.Intermediate(value) + ".validated")
+		if stamp.Exists is false or stamp.ReadText is not Key(value, root, rules, SourceFiles(root))
 			stale.Add(value)
 	found = files.Length < 1 or stale.Length > 0 then Check(stale.Length is 1 then stale.First else at, root, rules) else 0
-	if found is 0
-		for (files.Length is 0 then List(Text) + at else stale + at)
-			WriteStamp(value, value is at then key else Key(value, root, rules, SourceFiles(root)))
+	for found is 0 then (files.Length is 0 then List(Text) + at else stale + at) else List(Text)
+		WriteStamp(value, value is at then key else Key(value, root, rules, SourceFiles(root)))
 	found
 WriteStamp(path Text, key Text) slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.WriteStamp(EmptyPart, "key") is not Error
