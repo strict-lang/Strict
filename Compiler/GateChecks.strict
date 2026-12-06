@@ -3,7 +3,7 @@ constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtim
 constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
 constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads")
 constant Missing = GateChecks("no.exe")
-constant Slow = "Skipped the slow native tests, check programs and second stage on this machine ("
+constant Slow = "Skipped the slow native tests and check programs on this machine ("
 constant SlowBytes = 2e10
 constant Rerun = "); STRICT_FULL_GATE=1 runs them"
 constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), Process.Executed(0), GpuMemory.HostTotal)
