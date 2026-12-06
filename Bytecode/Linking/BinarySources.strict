@@ -1,6 +1,7 @@
 has sources Texts
 has stamps Numbers = List(Number)
 has hash Number = 0
+has times Numbers = List(Number)
 constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))
 constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
 constant TimeWrap = 8589934592
@@ -12,7 +13,15 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
-	BinarySources(sources, Read(known))
+	mutable marks = List(Number)
+	mutable modifieds = List(Number)
+	for sources
+		isKnown = value is in known
+		modified = isKnown then 0 else (File(value).Modified * 1000).Floor
+		content = isKnown or value.EndsWith(".strict") is false then 0 else Hash(value).Absolute
+		marks = marks + (isKnown then known(value) else Mark(modified + content, File(value).Length))
+		modifieds = modifieds + modified
+	BinarySources(sources, marks, times = modifieds)
 Read(known Dictionary(Text, Number)) Numbers
 	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
 	for sources
@@ -86,10 +95,17 @@ IsListed(source Text) Boolean slow
 		if TypeSource.Absolute(value).Lower is own
 			return true
 	false
-IsUnchanged Boolean
+IsUnchanged(checkedFiles = List(Text), checkedTimes = List(Number)) Boolean
 	BinarySources(List(Text) + "./Any.strict").Stamped.IsUnchanged
 	BinarySources(List(Text) + "./Any.strict", List(Number) + 1).IsUnchanged is false
-	BinarySources(sources).Stamped.stamps is stamps
+	for sources
+		at = checkedFiles.Index(value)
+		hasTime = at >= 0 and at < checkedTimes.Length
+		isTime = hasTime and (File(value).Modified * 1000).Floor is checkedTimes(at)
+		isSized = isTime and File(value).Length % LengthWrap is stamps(index) % LengthWrap
+		if isSized is false and Stamp(value) is not stamps(index)
+			return false
+	true
 Identify(executable Text) Number
 	BinarySources.Identify("Compiler/output/Missing/strict.exe") is 0
 	Directory.Create("Compiler/output/Compiled/obj") is not Error
