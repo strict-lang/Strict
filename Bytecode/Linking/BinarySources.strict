@@ -26,7 +26,8 @@ Stamp(path Text) Number
 	BinarySources.Stamp("./Missing.strict") is 0
 	BinarySources.Stamp("Compiler/Stamped.txt") is 0
 	BinarySources.Stamp("./Any.strict") % LengthWrap is File("./Any.strict").Length
-	Mark((File(path).Modified * 1000).Floor, File(path).Length)
+	content = path.EndsWith(".strict") then Hash(path).Absolute else 0
+	Mark((File(path).Modified * 1000).Floor + content, File(path).Length)
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
 	mutable indexed = Dictionary(Text, Number)
