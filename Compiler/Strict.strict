@@ -1,4 +1,11 @@
 constant BuildWait = 90
+constant RefuseDir = "Compiler/output/ServerRefuse"
+constant RefuseDep = RefuseDir + "/Dep.strict"
+constant RefuseMain = RefuseDir + "/Main.strict"
+constant RefuseReady = Directory.Create(RefuseDir) is not Error and File(RefuseDep).Write("Go Number\n\t1") is not Error
+constant RefuseSet = RefuseReady and File(RefuseMain).Write("Run Number\n\tDep.Go is 1\n\tDep.Go") is not Error
+constant NoAns = Answer(0, Dictionary(Text, TypeEntry))
+constant RefuseFirst = RefuseSet then Testing((RefuseMain, ".", "shown"), NoAns).Stamped(Time.Now) else NoAns
 Run(arguments Texts) Number
 	resident = Resident(Path(Process.Current.executable).PathOnly.text)
 	command = arguments.Length > 0 then arguments(0) else ""
@@ -132,6 +139,8 @@ Nightly(rest Texts) Number slow
 Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Strict.Testing(("Missing.strict", ".")).code is 1
 	Strict.Testing(("Missing.strict", "."), Answer.Character).Types.Length is 0
+	RefuseFirst.code is 0 and File(RefuseDep).Write("Go Number\n\t2") is not Error
+	Strict.Testing((RefuseMain, ".", "shown"), RefuseFirst.Keep(".")).code is 1
 	request = TestRequest(rest)
 	if request.Message is not ""
 		logger.Log(request.Message)

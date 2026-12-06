@@ -12,6 +12,7 @@ has signatures Texts = List(Text)
 has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
 has signs Dictionary(Text, Text) = Dictionary(Text, Text)
 constant Sources = ("./Character.strict", "./Number.strict")
+constant Pair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
 constant Boxed = TypeEntry("Strict/obj/Own(Passing)", List(MemberEntry), List(MethodEntry))
@@ -42,10 +43,21 @@ Keep(current Text) Answer
 	Character.Keep("elsewhere").Types.Length is 0
 	Answer(Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 0
 	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
-	fresh = Fresh(current)
-	same = current is folder and fresh.Length is known.Length
+	changed = Changed
+	gone = (changed + Spread(Head(changed))).Unique
+	fresh = current is not folder then Dictionary(Text, TypeEntry) else Forget(gone)
+	same = current is folder and fresh.Length is known.Length and IsReused(gone)
 	kept = same then Types else List(TypeEntry)
 	Answer(value, known = fresh, Types = kept, signatures = same then signatures else List(Text))
+IsReused(names Texts) Boolean
+	Character.IsReused(List(Text) + "Number")
+	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false
+	if names.Length is 0 or Types.Length <= 1
+		return true
+	for Range(1, Types.Length)
+		if IsUsing(Types(value), names)
+			return false
+	true
 Forget(names Texts) Dictionary(Text, TypeEntry)
 	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0
