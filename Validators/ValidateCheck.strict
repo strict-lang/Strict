@@ -68,7 +68,7 @@ Check(folder Text, root Text, mutations Texts) Number native
 	problems = FileCompiler.Problems(Files(folder))
 	files = Parse(Files(folder), problems)
 	reached = files.Length is 0 then files else SourceFiles(root).Of(files.First, files)
-	inference = ResolveCheck.Inference(reached)
+	inference = InferenceDisk(root).Load(reached)
 	marked = InputOutputs(inference)
 	marks = (marked.Collect(reached, InputOutputs.Slowly), marked.Collect(reached, InputOutputs.Natively))
 	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached))
