@@ -192,6 +192,9 @@ Inherit(typeName Text, name Text) Text
 	Options.Inherit("Settings", "Usage") is "Text"
 	Options.Inherit("Text", "Usage") is ""
 	Options.Inherit("Text", "to") is "Text"
+	if name is "Code"
+		code = MethodsOf("Codeable").TypeOf(name)
+		return code is "" then MethodsOf("Any").TypeOf(name) else code
 	if name is not in ("Parsed", "Usage")
 		return MethodsOf("Any").TypeOf(name)
 	for MembersOf(typeName).names
