@@ -31,8 +31,8 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) N
 	File("Compiler/output/StampSingle/obj/Good.strict.validated").Write("stale") is not Error
 	ValidateCheck.Validate("Compiler/output/StampSingle/Good.strict", ".", List(Text)) is 0
 	File("Compiler/output/StampSingle/obj/Good.strict.validated").ReadText is not "stale"
-	Directory.Create(StampDir) is not Error and File(StampDir + "/A.strict").Write("Run\n\t1") is not Error
-	File(StampDir + "/B.strict").Write("has number\nGo Number\n\t1") is not Error
+	Directory.Create(StampDir) is not Error and File(StampDir + "/First.strict").Write("Run\n\t1") is not Error
+	File(StampDir + "/Second.strict").Write("has number\nGo Number\n\t1") is not Error
 	isFile = folder.EndsWith(".strict")
 	key = Key(folder, root, mutations, sources)
 	stamp = File(isFile then BuildOutput.Intermediate(folder) + ".validated" else folder + "/obj/Validated.stamp")
@@ -40,11 +40,11 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) N
 	limit + (stamp.Exists and stamp.ReadText is key then 0 else Fresh(folder, root, mutations, key))
 Fresh(path Text, root Text, mutations Texts, key Text) Number slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Fresh(EmptyPart, ".", List(Text), "key") is 0
-	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0 and File(StampDir + "/obj/A.strict.validated").Exists
+	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0 and File(StampDir + "/obj/First.strict.validated").Exists
 	File(StampDir + "/obj/Validated.stamp").Delete is not Error
-	File(StampDir + "/obj/A.strict.validated").Write("stale") is not Error
+	File(StampDir + "/obj/First.strict.validated").Write("stale") is not Error
 	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0
-	File(StampDir + "/obj/A.strict.validated").ReadText is not "stale"
+	File(StampDir + "/obj/First.strict.validated").ReadText is not "stale"
 	Change(path, key)
 	files = path.EndsWith(".strict") then List(Text) else Files(path)
 	mutable issues = files.Length is 0 then Check(path, root, mutations) else 0
