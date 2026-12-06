@@ -108,7 +108,7 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
 	if tested.code is 0 and IsEdited(path) is false
 		Record(path, isTested then unit else "", linked)
-	survived = tested.code is 0 and isTested then Mutate(linked.entries, path, root, files, inference, started) else 0
+	survived = tested.code is 0 and isTested then Mutate(linked, path, root, files, inference, started) else 0
 	Phases.Report("Verified " + path, begun)
 	answer = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
@@ -145,10 +145,11 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	if failed > 0
 		logger.Log(Summary(failed, path, false, SlowTests.Slow(counted)))
 	Answer(failed, known, constants = Constants(machine).Record(cached))
-Mutate(types List(TypeEntry), path Text, root Text, files Texts, inference TypeInference, started Number) Number
+Mutate(linked LinkRound, path Text, root Text, files Texts, inference TypeInference, started Number) Number
 	home = Directory.Current
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
-	survived = isMutating and selection is in ("", "*") then mutants.RunMutants(types, root, files, inference) else 0
+	ok = isMutating and selection is in ("", "*")
+	survived = ok then mutants.RunMutants(linked.entries, root, files, inference, linked.Known(known), sourceStamps) else 0
 	Directory.Change(home)
 	survived
 Load(path Text, root Text, withTests = true, sources Texts = List(Text)) List(TypeEntry)

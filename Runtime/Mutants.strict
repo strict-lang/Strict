@@ -46,12 +46,13 @@ Open(lines Texts) Texts
 	failed = lines.Length > 0 and lines.Last.EndsWith(Uncompiled)
 	found = MutationReport(path, List(KeptMethod), lines).Survivors
 	failed then lines else Equivalence(path, Hint).Excuse(found, isWhole and part is "")
-RunMutants(types List(TypeEntry), root Text, files Texts, inference TypeInference) Number
+RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number)) Number
 	cache = MutationCache(path, isWhole)
 	held = part is "" then cache.Hold(TypeSource.Root + "/obj") else List(Text)
 	isFresh = part is not "" or cache.IsCurrent is false
 	unoptimized = FileCompiler(true, isWhole then "*" else "", false)
-	survivors = isFresh then Test(unoptimized.Build(path, root, files, inference)) else Survivors(types)
+	built = isFresh then unoptimized.Build(path, root, files, inf, true, known, stamped) else FileCompiler.Unlinked
+	survivors = isFresh then Test(built) else Survivors(types)
 	if cache.IsReleased(held) is false
 		logger.Log("Could not release the mutation locks: " + Text.Combine(held, ", "))
 	survivors.Length

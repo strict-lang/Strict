@@ -17,9 +17,41 @@ Load(files Texts) TypeInference slow
 		cached = Read(path, files, stamps)
 		if cached.types.names.Length > 0
 			return cached
+	if IsLeaf(files)
+		return Leaf(files, stamps)
 	computed = ResolveCheck.Inference(files)
 	Write(path, files, stamps, computed)
 	computed
+IsLeaf(files Texts) Boolean
+	firstFolder = Path(files.First).PathOnly.text
+	firstFolder is not Path(files(1)).PathOnly.text and firstFolder is not TypeSource.Root and firstFolder is not "."
+Leaf(files Texts, stamps Numbers) TypeInference slow
+	rest = files.Slice(1, files.Length - 1)
+	restStamps = stamps.Slice(1, stamps.Length - 1)
+	restPath = CachePath(rest)
+	cached = File(restPath).Exists then Read(restPath, rest, restStamps) else Empty
+	base = cached.types.names.Length > 0 then cached else ResolveCheck.Inference(rest)
+	if cached.types.names.Length is 0
+		Write(restPath, rest, restStamps, base)
+	shapes = Phases.Shapes(files)
+	inferring = Inferring(files, shapes, ResolveCheck.Generics(files, shapes))
+	Prepend(inferring, base, files.First)
+Prepend(inferring Inferring, base TypeInference, path Text) TypeInference
+	shape = inferring.shapes.First
+	name = ResolveCheck.TypeName(path)
+	names = (List(Text) + name) + base.types.names
+	member = inferring.TypeMembers(shape, names).Indexed.Owned(name)
+	method = shape.MethodScope
+	param = inferring.Parameters(shape, method, member, names)
+	rawTypes = Combine(names, (member, method, param), base.types)
+	raw = TypeInference(rawTypes, (List(Scope) + shape.ConstantScope) + base.constants)
+	refinedMethod = inferring.InferScope(raw, 0)
+	refinedParam = ResolveCheck.OverloadedMembers(rawTypes, inferring.shapes, member.types, param)
+	TypeInference(Combine(names, (rawTypes.members.First, refinedMethod, refinedParam), base.types), raw.constants)
+Combine(names Texts, head Scopes, types KnownTypes) KnownTypes
+	members = (List(Scope) + head(0)) + types.members
+	methods = (List(Scope) + head(1)) + types.methods
+	KnownTypes(names, members, methods, (List(Scope) + head(2)) + types.parameters, ResolveCheck.Positions(names))
 CachePath(files Texts) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Inference_3_")
 	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + ".inference"

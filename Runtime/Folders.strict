@@ -13,10 +13,12 @@ TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFul
 		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
 	pending = Pending(files, isMutating, isFull)
 	mutable failed = files.Length is 0 then 1 else 0
-	if pending.Length > 0 and (isMutating or isFull)
+	if pending.Length > 1 and (isMutating or isFull)
 		failed = RunFolders(Commands("test", pending, root, isMutating, isFull))
 	else if pending.Length > 0
-		failed = Verify(pending, root, listed is "")
+		single = Execute(isFull then "*" else "", isMutating = isMutating)
+		isOne = isMutating or isFull
+		failed = isOne then single.Failures(pending, pending, root, false) else Verify(pending, root, listed is "")
 	failed + Replay(files - pending, isMutating, isFull)
 Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	logger.Capture(true) is ""
