@@ -13,7 +13,7 @@ Rebuilt(arguments Texts) Number slow
 	SelfBuild(".", "strict.exe").Rebuilt(List(Text) + "stop") is Current
 	if IsStale(arguments) is false
 		return Current
-	if File(root + HoldFile).Exists
+	if HoldCheck(root).IsHeld
 		if IsTold(arguments)
 			logger.Log(Shown + " is older than Strict sources, not rebuilt while obj/Strict.hold exists")
 		return Current
