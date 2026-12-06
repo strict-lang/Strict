@@ -19794,11 +19794,13 @@
     %chosen = arith.select %isSet, %zero, %enough : i64
     return %chosen : i64
   }
-  // Process.RunTools: the pool runs the tool for every argument line at the same time, the results keep their order
-  func.func private @strict_process_runtools(%self: f64, %name: f64, %arguments: f64, %seconds: f64) -> f64 {
+  // Process.RunTools: the pool runs the tool for every argument line at the same time, the results keep their order,
+  // a run with a label logs "05.2s: label" (its own time) the moment it ends
+  llvm.mlir.global internal constant @strict_tool_label("\0D\00\00\00\00\00\00\00\0D\00\00\00\00\00\00\00%04.1fs: %%s\0A\00") : !llvm.array<30 x i8>
+  func.func private @strict_process_runtools(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64) -> f64 {
     func.call @strict_gc_release() : () -> ()
     %zero = arith.constant 0.0 : f64
-    %size = arith.constant 48 : i64
+    %size = arith.constant 56 : i64
     %count = func.call @strict_list_length(%arguments) : (f64) -> f64
     %results = func.call @strict_list_new(%count, %zero) : (f64, f64) -> f64
     %items = func.call @strict_list_items(%results) : (f64) -> !llvm.ptr
@@ -19817,6 +19819,8 @@
     llvm.store %share, %shareSlot : i64, !llvm.ptr
     %secondsSlot = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %seconds, %secondsSlot : f64, !llvm.ptr
+    %labelsSlot = llvm.getelementptr %context[6] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %labels, %labelsSlot : f64, !llvm.ptr
     %ran = func.call @strict_parallel(%body, %context, %lines) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
     llvm.call @free(%context) : (!llvm.ptr) -> ()
     %filled = func.call @strict_list_filled(%results, %count) : (f64, f64) -> f64
@@ -19835,6 +19839,13 @@
     %share = llvm.load %shareSlot : !llvm.ptr -> i64
     %secondsSlot = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, f64
     %seconds = llvm.load %secondsSlot : !llvm.ptr -> f64
+    %labelsSlot = llvm.getelementptr %context[6] : (!llvm.ptr) -> !llvm.ptr, f64
+    %labels = llvm.load %labelsSlot : !llvm.ptr -> f64
+    %labelCount = func.call @strict_list_length(%labels) : (f64) -> f64
+    %formatLengths = llvm.mlir.addressof @strict_tool_label : !llvm.ptr
+    %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %bufferSize = arith.constant 32 : i64
+    %buffer = llvm.alloca %bufferSize x i8 : (i64) -> !llvm.ptr
     %threadShare = llvm.mlir.addressof @strict_tool_threads : !llvm.ptr
     %outerShare = llvm.load %threadShare : !llvm.ptr -> i64
     llvm.store %share, %threadShare : i64, !llvm.ptr
@@ -19845,9 +19856,21 @@
   ^run:
     %at = arith.sitofp %index : i64 to f64
     %line = func.call @strict_list_get(%arguments, %at) : (f64, f64) -> f64
+    %begun = func.call @strict_clock() : () -> f64
     %result = func.call @strict_process_runtool(%self, %name, %line, %seconds) : (f64, f64, f64, f64) -> f64
     %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%slot, %result) : (!llvm.ptr, f64) -> ()
+    %isLabeled = arith.cmpf olt, %at, %labelCount : f64
+    cf.cond_br %isLabeled, ^label, ^following
+  ^label:
+    %finished = func.call @strict_clock() : () -> f64
+    %took = arith.subf %finished, %begun : f64
+    %printed = llvm.call @strict_print_number(%buffer, %bufferSize, %format, %took) : (!llvm.ptr, i64, !llvm.ptr, f64) -> i32
+    %label = func.call @strict_list_get(%labels, %at) : (f64, f64) -> f64
+    %labelText = func.call @strict_text_ptr(%label) : (f64) -> !llvm.ptr
+    func.call @strict_log(%buffer, %labelText) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^following
+  ^following:
     %following = arith.addi %index, %one : i64
     cf.br ^next(%following : i64)
   ^done:

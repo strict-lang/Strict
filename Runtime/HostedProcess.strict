@@ -1,6 +1,7 @@
 has call Invocation
 constant RunToolsCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunTools", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
 constant Running = Invocation(RunToolsCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))), VmValue.None)
+constant Labeled = Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2) + VmValue.OfList(List(VmValue) + VmValue.OfText("A")), VmValue.None)
 constant Directed = ("TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "Capture", "Strict/Text", "isCapturing"), 0, -1), VmValue.OfBoolean(false), VmValue("Strict/Logger", 0, "", VmValue.OfText("")))
 constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "Start", "Strict/Number", "arguments"), 0, -1), VmValue.OfText(""), VmValue("Strict/Process", 0, "", VmValue.OfText("")))
@@ -12,6 +13,10 @@ Seconds Number
 	Process.RunTool("strict", "-c Process.Wait(3)", 1).exitCode is Process.TimedOutExitCode
 	HostedProcess(Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2), VmValue.None)).Seconds is 2
 	call.Arguments.Length > 2 then call.Arguments(2).number else Process.ToolSeconds
+Labels Texts
+	HostedProcess(Running).Labels.Length is 0
+	HostedProcess(Labeled).Labels is ("A")
+	call.Arguments.Length > 3 then Hosted(call).TextsOf(call.Arguments(3)) else List(Text)
 Result VmValue
 	HostedProcess(Hosted.SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	HostedProcess(Running).Result.items.Last.items.First.number is 127
@@ -24,7 +29,8 @@ Result VmValue
 	if call.MethodName is in ("Wait", "Collect")
 		return Paused
 	if call.MethodName is "RunTools"
-		return WrapResults(Process.RunTools(call.Arguments.First.text, Hosted(call).TextsOf(call.Arguments(1)), Seconds))
+		lines = Hosted(call).TextsOf(call.Arguments(1))
+		return WrapResults(Process.RunTools(call.Arguments.First.text, lines, Seconds, Labels))
 	Hosted(call).Processed
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127

@@ -2,7 +2,8 @@ has function MlirFunction
 has position Number
 constant TextType = TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))
 constant DefaultedLast = ("strict_text_index", "strict_text_starts", "strict_directory_files", "strict_text_combine")
-constant DefaultedThird = ("strict_process_runtool", "strict_process_runtools")
+constant DefaultedThird = ("strict_process_runtool")
+constant DefaultedBoth = "strict_process_runtools"
 constant Getting = InstructionEntry.Invoke(2, ("Strict/Dictionary(Text, Number)", "get", "Strict/Number", "key"), 1, -1)
 constant Counted = TypeEntry("Strict/Dictionary(Text, Number)", List(MemberEntry), List(MethodEntry))
 constant ArgumentLoad = "    %t2a0 = llvm.load %r1 : !llvm.ptr -> f64"
@@ -71,8 +72,12 @@ Complete(helper Text, count Number, operands Texts) Texts
 	MlirNatives.Complete("strict_text_substring", 1, ("%m", "%a")) is ("%m", "%a", "%end")
 	MlirNatives.Complete("strict_text_index", 1, ("%m", "%a")) is ("%m", "%a", "%zero")
 	MlirNatives.Complete("strict_text_substring", 2, ("%m", "%a", "%b")) is ("%m", "%a", "%b")
+	MlirNatives.Complete("strict_process_runtools", 2, ("%m", "%a", "%b")) is ("%m", "%a", "%b", "%zero", "%zero")
+	MlirNatives.Complete("strict_process_runtools", 3, ("%m", "%a", "%b", "%c")) is ("%m", "%a", "%b", "%c", "%zero")
 	isEnded = helper is "strict_text_substring" and count is 1
-	IsShort(helper, count) then operands + "%zero" else isEnded then operands + "%end" else operands
+	missing = helper is DefaultedBoth then 4 - count else IsShort(helper, count) then 1 else 0
+	padded = missing > 1 then operands + "%zero" else operands
+	missing > 0 then padded + "%zero" else isEnded then operands + "%end" else operands
 IsShort(helper Text, count Number) Boolean
 	MlirNatives.IsShort("strict_text_index", 1) and MlirNatives.IsShort("strict_process_runtool", 2)
 	MlirNatives.IsShort("strict_text_index", 2) is false and MlirNatives.IsShort("strict_process_runtool", 3) is false

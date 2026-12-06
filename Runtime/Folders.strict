@@ -111,7 +111,7 @@ RunFolders(arguments Texts, width = Batch) Number
 	for Range(0, ((arguments.Length + width - 1) / width).Floor)
 		start = value * width
 		count = arguments.Length - start < width then arguments.Length - start else width
-		for Process.RunTools(Process.Current.executable, arguments.Slice(start, count))
+		for Process.RunTools(Process.Current.executable, arguments.Slice(start, count), Process.ToolSeconds, List(Text))
 			logger.Log((value.Output + value.error).Replace("\r", "").Trim)
 			if value.exitCode is not 0
 				logger.Log("strict " + arguments(start + index) + " exited with " + value.exitCode)

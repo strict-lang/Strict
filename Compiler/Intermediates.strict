@@ -79,10 +79,8 @@ Replace(executable Text, target Text) Text
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text) Text
 	Intermediates.Refuse("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
-	started = Process.Elapsed
 	unrunnable = Unrunnable(executable, target)
 	refused = unrunnable is "" then Uncheck(executable, target) else unrunnable
-	Phases.Report("New executable checks", started)
 	refused is "" then Fixpoint(executable, target).Refusal(Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
@@ -102,12 +100,15 @@ Uncheck(executable Text, target Text) Text slow
 	if changed.Length is 0
 		return ""
 	checks = GateChecks.Gate(Checks(changed))
-	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes)
-		logger.Log(Phases.Line(checks(index), value.Seconds))
+	logger.Log(Checking(checks))
+	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes, checks)
 		if value.exitCode is not 0
 			failed = target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), "
 			return failed + executable + " stays" + Told(value.Output + value.error)
 	""
+Checking(checks Texts) Text
+	Intermediates.Checking(("check A", "test B native")) is "Checking the new executable: check A, test B native"
+	"Checking the new executable: " + Text.Combine(checks, ", ")
 Told(output Text) Text
 	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
 	Intermediates.Told(" \n") is ""
