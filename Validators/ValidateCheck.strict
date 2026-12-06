@@ -52,8 +52,8 @@ Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0
 	File(StampDir + "/obj/First.strict.validated").ReadText is not "stale"
 	files = at.EndsWith(".strict") then List(Text) else Files(at)
-	mutable stale = List(Mutable(Text))
-	for files
+	mutable stale = files.Length > 1 then Stale(at, files, key) else List(Text)
+	for stale.Length > 0 then List(Text) else files
 		stamp = File(BuildOutput.Intermediate(value) + ".validated")
 		if stamp.Exists is false or stamp.ReadText is not Key(value, root, rules, SourceFiles(root))
 			stale.Add(value)
@@ -61,6 +61,19 @@ Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	for found is 0 then (files.Length is 0 then List(Text) + at else stale + at) else List(Text)
 		WriteStamp(value, value is at then key else Key(value, root, rules, SourceFiles(root)))
 	found
+Stale(at Text, files Texts, key Text) Texts slow
+	ValidateCheck.Stale(StampDir, Files(StampDir), "strict.exe|0").Length is 0
+	ValidateCheck.Stale(StampDir, Files(StampDir), StampDir + "/First.strict|999").Length is 1
+	prev = File(at + "/obj/Validated.stamp")
+	diff = prev.Exists then key.Split("\n") - prev.ReadLines else List(Text)
+	mutable names = List(Mutable(Text))
+	for diff
+		if value.Split("|").First is not in files
+			return List(Text)
+		names.Add(ResolveCheck.TypeName(value.Split("|").First))
+	for diff.Length is 0 then List(Text) else files
+		if ResolveCheck.TypeName(value) is in names or (names - SourceFiles(".").Mention(value)).Length < names.Length
+			value
 WriteStamp(path Text, key Text) slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.WriteStamp(EmptyPart, "key") is not Error
 	stamp = path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ".validated" else path + "/obj/Validated.stamp"
@@ -71,14 +84,13 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Text s
 	files = Files(folder)
 	reached = files.Length is 0 then files else sources.Of(files.First, files)
 	Stamp(reached + (Directory.Files(root, "*.strict") - reached) + RuleExceptions.FileName, mutations)
-Stamp(paths Texts, mutations Texts) Text slow
+Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
 	compiler = "strict.exe|" + File(Process.Current.executable).Modified
-	Text.Combine((List(Text) + compiler) + Stamps(paths) + mutations, "\n")
-Stamps(paths Texts) Texts slow
-	ValidateCheck.Stamps(List(Text) + "Missing.strict") is ("Missing.strict|0")
+	mutable lines = List(Mutable(Text)) + compiler
 	for paths
-		value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value))
+		lines.Add(value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value)))
+	Text.Combine(lines + rules, "\n")
 Parts(path Text) Texts slow
 	ValidateCheck.Parts("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	ValidateCheck.Parts("./Math") is ResolveCheck.Tree("./Math")
@@ -158,7 +170,7 @@ Mutations(files Texts) Texts slow
 	for files
 		mutations = mutations + FileMutations(TypeShape(File(value).ReadLines), ResolveCheck.TypeName(value))
 	mutations
-FileMutations(shape Expressions/TypeShape, typeName Text = "") Texts
+FileMutations(shape TypeShape, typeName Text = "") Texts
 	FileMutations(TypeShape("Add(element Number) Mutable(List)", "\telement")) is ("Add")
 	FileMutations(TypeShape("mutable count Number", "Next Number", "\tcount = count + 1")) is ("Next")
 	FileMutations(TypeShape("mutable count Number", "Next Number", "\tcount = count + 1"), "Ticker") is ("Next", "Ticker")
