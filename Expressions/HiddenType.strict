@@ -58,7 +58,7 @@ FindForwarded(call SyntaxNode, scope Scope, current Scope) Text
 	if call.Kind is not in ("Member", "MethodCall") or call.children.Length is 0
 		return ""
 	instance = inference.types.BaseName(inference.TypeOf(call.children(0), scope, current))
-	isAny = inference.types.MethodsOf("Any").TypeOf(call.text) is not ""
+	isAny = inference.types.Inherit(instance, call.text) is not ""
 	isOwn = isAny or inference.types.DeclaredType(instance, call.text, 0) is not ""
 	held = isOwn then "" else inference.types.Holder(instance, call.text, 3)
 	members = inference.types.MembersOf(instance)
