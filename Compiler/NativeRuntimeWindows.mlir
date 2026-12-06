@@ -1239,10 +1239,13 @@
   llvm.func @CreateThread(!llvm.ptr, i64, !llvm.ptr, !llvm.ptr, i32, !llvm.ptr) -> !llvm.ptr
   llvm.func @AcquireSRWLockExclusive(!llvm.ptr)
   llvm.func @ReleaseSRWLockExclusive(!llvm.ptr)
+  llvm.func @AcquireSRWLockShared(!llvm.ptr)
+  llvm.func @ReleaseSRWLockShared(!llvm.ptr)
   llvm.func @SleepConditionVariableSRW(!llvm.ptr, !llvm.ptr, i32, i32) -> i32
   llvm.func @WakeAllConditionVariable(!llvm.ptr)
   llvm.func @WakeConditionVariable(!llvm.ptr)
   llvm.mlir.global internal @strict_pool_lock(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_await_lock(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_signal(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_finish(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_awaiting(0 : i64) : i64
@@ -1398,8 +1401,8 @@
     %sleepersSlot = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
     %one = llvm.mlir.constant(1 : i64) : i64
     %forever = llvm.mlir.constant(-1 : i32) : i32
-    %exclusive = llvm.mlir.constant(0 : i32) : i32
-    llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
+    %shared = llvm.mlir.constant(1 : i32) : i32
+    llvm.call @AcquireSRWLockShared(%lock) : (!llvm.ptr) -> ()
     %sleeping = llvm.atomicrmw add %sleepersSlot, %one seq_cst : !llvm.ptr, i64
     llvm.br ^check
   ^check:
@@ -1412,11 +1415,11 @@
     %isSleeping = llvm.and %same, %isQuiet : i1
     llvm.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
-    %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %exclusive) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32
+    %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %shared) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32
     llvm.br ^check
   ^leave:
     %awake = llvm.atomicrmw sub %sleepersSlot, %one seq_cst : !llvm.ptr, i64
-    llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
+    llvm.call @ReleaseSRWLockShared(%lock) : (!llvm.ptr) -> ()
     llvm.return
   }
   // wakes as many sleeping workers as the job has chunks for besides the caller's: waking all 95 for a job of 4 items
@@ -1453,7 +1456,7 @@
   // the caller of a job sleeps here until its last chunk is done instead of spinning through a slow chunk
   // (a folder test's caller spun a core for the slowest child), strict_pool_finished of that chunk wakes it
   llvm.func @strict_pool_await(%count: i64) {
-    %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
+    %lock = llvm.mlir.addressof @strict_pool_await_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_finish : !llvm.ptr
     %doneSlot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
     %awaitingSlot = llvm.mlir.addressof @strict_pool_awaiting : !llvm.ptr
@@ -1477,7 +1480,7 @@
     llvm.return
   }
   llvm.func @strict_pool_finished() {
-    %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
+    %lock = llvm.mlir.addressof @strict_pool_await_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_finish : !llvm.ptr
     %awaitingSlot = llvm.mlir.addressof @strict_pool_awaiting : !llvm.ptr
     %zero = llvm.mlir.constant(0 : i64) : i64
