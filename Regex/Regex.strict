@@ -60,6 +60,9 @@ Find(text Text) Text
 	Regex("colou?r").Find("no match") is ""
 	Regex("\\w+").Find((Character(228) to Text) + "abc") is "abc"
 	Regex(".").Find(Character(945) to Text) is (Character(945) to Text)
+	Regex("(a|b)cd").Find("xacd") is "acd" and Regex("(ab|cd)ef").Find("cdef") is "cdef"
+	Regex("(xy)?ab(zw)*").Find("ab") is "ab" and Regex("a{0,2}bc").Find("bc") is "bc"
+	Regex("[a-z]+\\.append\\([0-9]+\\)").Find("x.append(1)") is "x.append(1)"
 	found = Next(Machine(text), 0, false)
 	found.Length is 0 then "" else Capture(text, found, 0)
 FindAll(text Text) Texts
@@ -129,6 +132,8 @@ Next(machine RegexMachine, start Number, withGroups = true) Numbers
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
 	Pair.Next(RegexMachine(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
 	Pair.Next(RegexMachine(Pair.steps, "x, a"), 0).Length is 0
+	Regex("[^0-9]ab").Find("xab") is "xab" and Regex("^ab|cd$").Find("cd") is "cd"
+	Regex("^a|b$").Find("b") is "b" and Regex("a|b|cd").Find("cd") is "cd"
 	if anchor is not "" and machine.text.IndexOf(anchor, start) < 0
 		return List(Number)
 	if prefix is ""

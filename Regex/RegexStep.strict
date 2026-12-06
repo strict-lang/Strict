@@ -46,6 +46,11 @@ Anchor(parsed List(RegexStep)) Text
 	RegexStep.Anchor(RegexParser("([A-Za-z_]+)\\.append\\(([^()]*)\\)").Parsed) is ".append("
 	RegexStep.Anchor(RegexParser("a|b").Parsed) is ""
 	RegexStep.Anchor(RegexParser("ab?cd").Parsed) is "cd"
+	RegexStep.Anchor(RegexParser("(a|b)cd").Parsed) is "cd"
+	RegexStep.Anchor(RegexParser("(xy)*ab(zw)+").Parsed) is "abzw"
+	RegexStep.Anchor(RegexParser("(xy)*ab(zw)*").Parsed) is "ab"
+	RegexStep.Anchor(RegexParser("^ab$").Parsed) is "ab"
+	RegexStep.Anchor(RegexParser("^ab|cd$").Parsed) is ""
 	mutable best = ""
 	mutable current = ""
 	mutable position = 0
