@@ -3,16 +3,17 @@ constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("
 constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
 constant Found = ValidateCheck.CheckFile("A.strict", Faulty, List(Text), false) to Text
 Run(folder Text, root Text) Number
-	isFile = folder.EndsWith(".strict")
-	mutations = isFile then List(Text) else Mutations(ResolveCheck.AllFiles(root))
-	sources = isFile then SourceFiles(root) else SourceFiles(root).WithProject
+	parts = Parts(folder)
+	isSingle = folder.EndsWith(".strict") or parts.Length is 1 and Files(parts.First).Length <= 1
+	mutations = isSingle then List(Text) else Mutations(ResolveCheck.AllFiles(root))
+	sources = isSingle then SourceFiles(root) else SourceFiles(root).WithProject
 	mutable issues = 0
-	for Parts(folder)
+	for parts
 		started = Process.Elapsed
 		issues = issues + Validate(value, root, mutations, sources)
 		Phases.Report("Validated " + value, started)
 	before = Process.Elapsed
-	cycles = folder.EndsWith(".strict") then 0 else Log(folder, AcyclicDependencies(root).Issues(Parts(folder)))
+	cycles = isSingle then 0 else Log(folder, AcyclicDependencies(root).Issues(parts))
 	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder).Count
 	issues = issues + cycles + ProjectRules(root).Check(folder) + excused
 	Phases.Report("Check dependency cycles and project rules", before)

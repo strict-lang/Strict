@@ -10,7 +10,7 @@ Issues ValidationIssues slow
 	TypeNames("./Math/Vector2.strict").Issues.Length is 0
 	isFile = folder.EndsWith(".strict")
 	files = isFile then List(Text) + FileCompiler.Normalize(folder) else Gather(ValidateCheck.Parts(folder))
-	all = isFile then SourceFiles(".").Of(files.First) else Gather(ResolveCheck.Tree("."))
+	all = files.Length is 1 then SourceFiles(".").Of(files.First) else Gather(ResolveCheck.Tree("."))
 	for Clashes(files, all) + FindShadowed(files, Directory.Files(TypeSource.Root, "*.strict"))
 		ValidationIssue(Rule, value, 1)
 Duplicates(files Texts) Texts slow
