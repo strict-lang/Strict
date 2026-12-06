@@ -26,7 +26,7 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	if known.Length is 0
 		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
 	before = Process.Elapsed
-	inference = ResolveCheck.Inference(files)
+	inference = InferenceDisk(root).Load(files)
 	Phases.Report("Frontend / type inference", before)
 	Build(path, root, files, inference, withTests).entries
 Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound

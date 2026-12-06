@@ -1,0 +1,63 @@
+has root Text
+constant Version = 1
+constant MinimumFiles = 10
+constant Sample = InferenceDisk(".")
+constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), List(Scope)), List(Scope))
+constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
+constant SampleFile = "./obj/Test.inference"
+Load(files Texts) TypeInference slow
+	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
+	if files.Length < MinimumFiles
+		return ResolveCheck.Inference(files)
+	stamps = KeptInference.Empty.Stamps(files)
+	path = CachePath(files)
+	if File(path).Exists
+		cached = Read(path, files, stamps)
+		if cached.types.names.Length > 0
+			return cached
+	computed = ResolveCheck.Inference(files)
+	Write(path, files, stamps, computed)
+	computed
+CachePath(files Texts) Text
+	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Inference_3_")
+	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + ".inference"
+Read(path Text, files Texts, stamps Numbers) TypeInference slow
+	Sample.Read("./obj/Missing.inference", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	if File(path).Exists is false
+		return Empty
+	decoder = EntryDecoder.Of(File(path).ReadBytes)
+	pos = 1 + decoder.stream(0)
+	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
+	if meta.Length < 4 or meta(0) is not Version or meta(1) is not BinarySources.CompilerStamp
+		return Empty
+	loadedFiles = decoder.names.Slice(0, meta(2))
+	loadedStamps = meta.Slice(4, meta(2))
+	if loadedFiles is not files or loadedStamps is not stamps
+		return Empty
+	Build(decoder.names, meta.Slice(4 + meta(2), meta.Length - 4 - meta(2)), meta(2), meta(3))
+Build(texts Texts, counts Numbers, fileCount Number, typeCount Number) TypeInference
+	Sample.Build(List(Text), List(Number), 0, 0).types.names.Length is 0
+	names = texts.Slice(fileCount, typeCount)
+	mutable offset = fileCount + typeCount
+	mutable scopes = List(Mutable(Scope))
+	for Range(0, 4 * typeCount)
+		nameCount = counts(value * 2)
+		typeLength = counts(1 + value * 2)
+		scopeOwner = texts(offset + nameCount + typeLength)
+		scopes.Add(Scope(texts.Slice(offset, nameCount), texts.Slice(offset + nameCount, typeLength), owner = scopeOwner))
+		offset = offset + nameCount + typeLength + 1
+	TypeInference(Known(names, scopes, typeCount), scopes.Slice(typeCount * 3, typeCount))
+Known(names Texts, scopes Scopes, count Number) KnownTypes
+	Sample.Known(List(Text), List(Scope), 0).names.Length is 0
+	positions = ResolveCheck.Positions(names)
+	KnownTypes(names, scopes.Slice(0, count), scopes.Slice(count, count), scopes.Slice(count * 2, count), positions)
+Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
+	Sample.Write(SampleFile, FileCompiler.Logging, (1, 2, 3), Logged) is not Error
+	Sample.Read(SampleFile, FileCompiler.Logging, (1, 2, 3)) is Logged
+	Directory.Create(root + "/obj")
+	mutable texts = files + inference.types.names
+	mutable counts = (Version, BinarySources.CompilerStamp, files.Length, inference.types.names.Length) + stamps
+	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
+		counts = counts + (value.names.Length, value.types.Length)
+		texts = texts + value.names + value.types + value.owner
+	File(path).Write(ByteEncoder.Empty.SevenBits(BinaryNames(texts).Integers + counts).bytes)
