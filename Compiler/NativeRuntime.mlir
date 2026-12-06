@@ -3813,11 +3813,13 @@
     %leftFloat = arith.sitofp %leftCount : i64 to f64
     %perIteration = arith.divf %spent, %doneFloat : f64
     %restTime = arith.mulf %perIteration, %leftFloat : f64
-    // only as many helpers as the measured rest keeps busy for 50 microseconds each wake up
+    // only as many helpers as the measured rest keeps busy for 50 microseconds each wake up; skip handoff if 0 needed
     %helperShare = arith.constant 5.0e-5 : f64
     %wantedFloat = arith.divf %restTime, %helperShare : f64
     %wanted = arith.fptosi %wantedFloat : f64 to i64
-    cf.cond_br %overBudget, ^handoff(%next, %wanted : i64, i64), ^step(%next, %grown : i64, i64)
+    %worthHelpers = arith.cmpi sgt, %wanted, %zero : i64
+    %shouldHandoff = arith.andi %overBudget, %worthHelpers : i1
+    cf.cond_br %shouldHandoff, ^handoff(%next, %wanted : i64, i64), ^step(%next, %grown : i64, i64)
   ^probed(%probeResult: f64):
     llvm.store %probeWasInside, %probeInsideSlot : i64, !llvm.ptr
     llvm.store %zero, %busySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
