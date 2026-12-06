@@ -51,11 +51,15 @@ Fresh(texts List(MlirFunction)) Texts
 		MlirEmission(functions, recursive).Emit(value)
 Reuse(texts List(MlirFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
 	isChecked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
+	emitter = MlirEmission(functions, recursive)
 	mutable reused = 0
-	for keys
-		reused = value is in stored then reused + 1 else reused
+	mutable emitted = List(Mutable(Text))
+	for texts
+		hit = keys(index) is in stored
+		reused = hit then reused + 1 else reused
+		emitted.Add(hit then Check(value, stored(keys(index)), isChecked) else emitter.Emit(value))
 	Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked), Process.Elapsed - started))
-	Pick(texts, keys, stored, isChecked)
+	emitted
 Report(reused Number, count Number, isChecked Boolean) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, fresh build: nothing cached to reuse"
 	Counting.Report(1, 2, true) is "1 of 2 functions reused from emission cache, each compared with a fresh emission"
@@ -63,16 +67,11 @@ Report(reused Number, count Number, isChecked Boolean) Text
 		return "Emitting all " + count + " functions, fresh build: nothing cached to reuse"
 	checking = isChecked then ", each compared with a fresh emission" else ""
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
-Pick(texts List(MlirFunction), keys Texts, stored Dictionary(Text, Text), isChecked Boolean) Texts slow
-	for texts
-		Chosen(value, keys(index), stored, isChecked)
-Chosen(function MlirFunction, key Text, stored Dictionary(Text, Text), isChecked Boolean) Text slow
-	if key is not in stored
-		return MlirEmission(functions, recursive).Emit(function)
+Check(function MlirFunction, cached Text, isChecked Boolean) Text slow
 	if isChecked is false
-		return stored(key)
+		return cached
 	fresh = MlirEmission(functions, recursive).Emit(function)
-	if stored(key) is not fresh
+	if cached is not fresh
 		Logger.Log("EmissionCacheMismatch: " + function.Symbol + function.Variant)
 	fresh
 Load(path Text) Dictionary(Text, Text) slow

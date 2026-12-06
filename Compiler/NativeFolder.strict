@@ -83,10 +83,10 @@ Order(types List(TypeEntry), count Number) List(TypeEntry)
 		return types
 	rest = types.Slice(count, types.Length - count)
 	Leading(types, count) + rest.SortedBy(MlirLines.Names(rest))
-CollectAll(paths Texts, root Text) List(TypeEntry) native
+CollectAll(paths Texts, root Text, files = List(Text), inference TypeInference = ResolveCheck.Counting) List(TypeEntry) native
 	NativeFolder.CollectAll(Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
-	files = SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)
-	rounds = Rounds(paths, root, files, ResolveCheck.Inference(files))
+	usedFiles = files.Length > 0 then files else SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)
+	rounds = Rounds(paths, root, usedFiles, files.Length > 0 then inference else ResolveCheck.Inference(usedFiles))
 	if rounds.Length < paths.Length
 		return List(TypeEntry)
 	mutable mains = List(Mutable(TypeEntry))

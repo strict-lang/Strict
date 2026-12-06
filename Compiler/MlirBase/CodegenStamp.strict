@@ -28,6 +28,13 @@ Sum(files Texts, start Number) Text slow
 	for files
 		sum = (sum + HashCode(value + "|" + File(value).ReadText).number % Range) % Range
 	sum to Text
+FrontendSources Texts slow
+	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
+	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
+	for Inputs
+		isFrontend = value.IndexOf("/Compiler/") < 0 or IsCodegen(value, Path(value).FileName.text) is false
+		if value.EndsWith(".strict") and isFrontend
+			value
 Hashed Text slow
 	Output.Hashed is Output.Hashed
 	Output.Hashed is not Waiting.Hashed
@@ -67,6 +74,7 @@ Pending(path Text) slow
 		File(root + "/obj/Strict.codegen.pending").Write(Hashed)
 		File(root + "/obj/Strict.sources.pending").Write(Built)
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0))
+		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources, 0))
 Promote(executable Text) slow
 	Directory.Create("Compiler/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
@@ -75,7 +83,7 @@ Promote(executable Text) slow
 	Promoting.Promote(Process.Current.executable) is not Error
 	File("Compiler/output/Promoting/obj/Strict.codegen.pending").Exists is false
 	BinarySources.Recall("Compiler/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
-	for ("/obj/Strict.codegen", "/obj/Strict.sources", "/obj/Strict.inputs")
+	for ("/obj/Strict.codegen", "/obj/Strict.sources", "/obj/Strict.inputs", "/obj/Strict.frontend")
 		pending = File(root + value + ".pending")
 		if pending.Exists
 			File(root + value).Write(pending.ReadText + "\n" + File(executable).Modified)

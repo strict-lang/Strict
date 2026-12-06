@@ -4,6 +4,7 @@ has declarations Texts = List(Text)
 has owners Numbers = List(Number)
 has shared Texts = List(Text)
 has placed Numbers = List(Number)
+has ends Numbers = List(Number)
 constant Sample = MlirParts(MlirSplit.Sample).Laid
 constant Swapped = MlirParts(Sample, owners = (1, 0))
 constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Sample.split.Own(Sample.starts, (1, 0), 1))
@@ -21,10 +22,12 @@ Laid MlirParts
 	Sample.owners is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)), MlirSplit.Sample.Owner(MlirSplit.Sample.lines(7)))
 	Sample.shared.Length is 2
 	Sample.placed.Length is 2
-	common = split.Shared
-	lines = Reachable(split.Starts, common)
-	laid = MlirParts(split, lines, split.Declarations(lines), Owners(lines))
-	MlirParts(laid, shared = common, placed = split.Place(common))
+	scan = MlirScan(split).Run
+	common = scan.shared
+	lines = Reachable(scan.starts, common)
+	keptEnds = scan.SelectEnds(lines)
+	laid = MlirParts(split, lines, split.Declarations(lines), Owners(lines, keptEnds))
+	MlirParts(laid, shared = common, placed = split.Place(common), ends = keptEnds)
 Reachable(entries Numbers, common Texts) Numbers
 	Sample.Reachable(Sample.starts, Sample.shared) is Sample.starts
 	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared).Length is 3
@@ -50,11 +53,13 @@ Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary
 		head = head + 1
 	for queue.Sorted
 		entries(value)
-Owners(lines Numbers) Numbers
+Owners(lines Numbers, keptEnds = List(Number)) Numbers
 	MlirParts(MlirSplit.Sample).Owners(3) is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)))
 	Helped.split.Owner(Going.First) is not Helped.split.Owner(Helping.First)
 	Helped.owners.First is Helped.owners.Last
-	callers = MlirCallers(split).Measure(lines).Scan
+	measured = MlirCallers(split).Measure(lines)
+	isFast = keptEnds.Length is lines.Length
+	callers = isFast then MlirScan(split).ScanCallers(measured, lines, keptEnds) else measured.Scan
 	for lines
 		split.Owner("  func.func @" + Follow(split.Name(split.lines(value)), callers, 0) + "(")
 Follow(name Text, callers Dictionary(Text, Text), depth Number) Text
@@ -79,14 +84,8 @@ Used(texts Texts) Dictionary(Text, Number)
 		used(symbol) = 0
 	used
 Symbols(line Text) Texts
-	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y")
-	Sample.Symbols("  }").Length is 0
-	mutable symbols = List(Mutable(Text))
-	mutable at = line.IndexOf("@")
-	for as long as at >= 0
-		symbols.Add(Token(line, at + 1))
-		at = line.IndexOf("@", at + 1)
-	symbols
+	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols("  }").Length is 0
+	MlirScan(split).Symbols(line)
 Token(line Text, start Number) Text
 	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1"
 	Sample.Token("call @B() : () -> f64", 6) is "B"
@@ -112,6 +111,8 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 Pieces Texts
 	Sample.Pieces.Length is Toolchain.Parts
 	Sample.Pieces(0).StartsWith("module") is false
+	if ends.Length is starts.Length
+		return MlirScan(split, shared = shared).Buckets(placed, starts, ends, owners)
 	for Range(0, Toolchain.Parts)
 		Text.Combine(split.Data(value, shared, placed) + split.Own(starts, owners, value), "\n")
 Piece(index Number) Text
