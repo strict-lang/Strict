@@ -123,7 +123,6 @@ Record(path Text, unit Text, linked LinkRound)
 Store(cache BinaryFile, stamped BinarySources, linked LinkRound)
 	Execute.Store(BinaryFile.Probe, Unstamped, LinkRound.Greeting) is not Error
 	File(BinaryFile.Probe.Path).Exists
-	folder = Path(cache.source).PathOnly.text
 	types = linked.entries
 	links = BinaryLinks(cache).Lines(types, linked.TypeNames, linked.linker)
 	kept = BinaryLinks(cache).Keep(types, links)
@@ -131,8 +130,10 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound)
 	whole = TypeEntry(kept.First, methods = kept.First.methods + BinaryLinks(cache).Add(kept.First, own))
 	linkedNames = BinarySources.Names(types)
 	names = linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
-	sourced = stamped.Typed(kept, folder).Named(names)
-	if sourced.IsListed(cache.source) and sourced.IsUnchanged
+	sourced = stamped.Typed(kept, Path(cache.source).PathOnly.text).Named(names)
+	at = sourced.sources.Index(cache.source)
+	isSame = at < 0 then sourced.IsUnchanged else BinarySources.Stamp(cache.source) is sourced.stamps(at)
+	if sourced.IsListed(cache.source) and isSame
 		rest = kept.Slice(1, kept.Length - 1)
 		cache.Save(cache.Pack(sourced.Seal(cache.source), (List(TypeEntry) + whole) + rest, links - ""))
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
