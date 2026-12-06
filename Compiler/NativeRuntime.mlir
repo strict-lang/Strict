@@ -1,6 +1,7 @@
   llvm.func @llvm.eh.unwind.init()
   llvm.func @exit(i32)
   llvm.func @memset(!llvm.ptr, i32, i64) -> !llvm.ptr
+  llvm.func @memcmp(!llvm.ptr, !llvm.ptr, i64) -> i32
   llvm.func @sin(f64) -> f64
   llvm.func @cos(f64) -> f64
   llvm.func @tan(f64) -> f64
@@ -15666,19 +15667,33 @@
     %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
     cf.cond_br %sameBits, ^done(%sameBits : i1), ^measure
   ^measure:
+    %zero64 = arith.constant 0 : i64
     %zero = arith.constant 0 : i32
+    %one64 = arith.constant 1 : i64
     %no = arith.constant false
+    %yes = arith.constant true
     %leftSize = func.call @strict_text_size(%left) : (f64) -> i64
     %rightSize = func.call @strict_text_size(%right) : (f64) -> i64
     %sameSize = arith.cmpi eq, %leftSize, %rightSize : i64
-    cf.cond_br %sameSize, ^sized, ^done(%no : i1)
+    cf.cond_br %sameSize, ^nonempty, ^done(%no : i1)
+  ^nonempty:
+    %isEmpty = arith.cmpi eq, %leftSize, %zero64 : i64
+    cf.cond_br %isEmpty, ^done(%yes : i1), ^sized
   ^sized:
     %a = func.call @strict_text_data(%left) : (f64) -> !llvm.ptr
     %b = func.call @strict_text_data(%right) : (f64) -> !llvm.ptr
     %identical = llvm.icmp "eq" %a, %b : !llvm.ptr
-    cf.cond_br %identical, ^done(%identical : i1), ^compare
+    cf.cond_br %identical, ^done(%yes : i1), ^head
+  ^head:
+    %firstA = llvm.load %a : !llvm.ptr -> i8
+    %firstB = llvm.load %b : !llvm.ptr -> i8
+    %sameFirst = arith.cmpi eq, %firstA, %firstB : i8
+    cf.cond_br %sameFirst, ^multi, ^done(%no : i1)
+  ^multi:
+    %isOne = arith.cmpi eq, %leftSize, %one64 : i64
+    cf.cond_br %isOne, ^done(%yes : i1), ^compare
   ^compare:
-    %compared = llvm.call @strncmp(%a, %b, %leftSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%a, %b, %leftSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %same = arith.cmpi eq, %compared, %zero : i32
     cf.br ^done(%same : i1)
   ^done(%isEqual: i1):
