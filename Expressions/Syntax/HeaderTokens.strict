@@ -9,6 +9,7 @@ DeclaredType(nameIndex Number) Text
 	HeaderTokens("has", "count", "=", "0").DeclaredType(1) is "Number"
 	HeaderTokens(Tokenizer("has numbers = List(Number)").Tokens).DeclaredType(1) is "Numbers"
 	HeaderTokens("has", "ops", "Bytecode", "/", "InstructionList").DeclaredType(1) is "InstructionList"
+	HeaderTokens("has", "kata", "Ben", "/", "Asking", "/", "Kata").DeclaredType(1) is "Kata"
 	next = nameIndex + 1
 	if next < tokens.Length and tokens(next) is "/"
 		return TypeName(nameIndex)
@@ -48,12 +49,14 @@ MemberName Text
 	HeaderTokens("constant", "a", "=", "\"x\"", "+", "1").ValueType(3) is "Text"
 	HeaderTokens("constant", "a", "=", "Vector2", "(", "1", ")").ValueType(3) is "Vector2"
 	HeaderTokens("has", "Math", "/", "Size").MemberName is "Size"
+	HeaderTokens("has", "Ben", "/", "Asking", "/", "Kata").MemberName is "Kata"
 	HeaderTokens("has", "count", "Number").MemberName is "count"
-	tokens.Length > 3 and tokens(2) is "/" then tokens(3) else tokens(1)
+	tokens.Length > 3 and tokens(2) is "/" then TypeName(1) else tokens(1)
 TypeName(start Number) Text
 	HeaderTokens("Mutable", "(", "List", ")").TypeName(0) is "List"
 	HeaderTokens("List", "(", "Mutable", "(", "Text", ")", ")").TypeName(0) is "Texts"
 	HeaderTokens("Bytecode", "/", "InstructionList").TypeName(0) is "InstructionList"
+	HeaderTokens("Ben", "/", "Asking", "/", "Kata").TypeName(0) is "Kata"
 	HeaderTokens("List", "(", "key", "Generic", ")").TypeName(0) is "List"
 	HeaderTokens("Iterator", "(", "Vector2", ")").TypeName(0) is "Iterator(Vector2)"
 	HeaderTokens(Tokenizer("Number or Text").Tokens).TypeName(0) is "Number or Text"

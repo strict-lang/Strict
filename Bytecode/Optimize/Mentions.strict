@@ -27,7 +27,7 @@ CollectedNames(sources Texts) Texts
 	for sources
 		names = names + Tokenizer(value.Trim).Names
 	names
-CollectTypes(shape Expressions/TypeShape) Texts
+CollectTypes(shape TypeShape) Texts
 	Units.CollectTypes(TypeShape(Units.lines)) is ("Units", "Logger", "Shape", "Number")
 	Mentions(("Size Size", "\touter.Size(1, 2)")).Types is ("Size")
 	mutable types = shape.MemberScope.types
@@ -113,7 +113,7 @@ IsKnown(name Text, known Dictionary(Text, Boolean)) Boolean
 	Mentions.IsKnown("Numberss", MarkNames(List(Text) + "Number"))
 	Mentions.IsKnown("Sizes", MarkNames(List(Text) + "Number")) is false
 	name is in known then true else name.EndsWith("s") and IsKnown(name.Substring(0, name.Length - 1), known)
-Declare(shape Expressions/TypeShape) Texts
+Declare(shape TypeShape) Texts
 	Mentions.Declare(TypeShape(Typo.lines)) is ("Numbr", "Numbers", "Other", "Number")
 	calls = shape.CallScope(List(Text))
 	mutable types = shape.MemberScope.types + CollectReturns(shape)
@@ -126,7 +126,7 @@ Declare(shape Expressions/TypeShape) Texts
 		if name is not "" and name.IndexOf(")") < 0 and name.IndexOf(" ") < 0 and name is not in result
 			result.Add(name)
 	result
-CollectReturns(shape Expressions/TypeShape) Texts
+CollectReturns(shape TypeShape) Texts
 	Mentions.CollectReturns(TypeShape(("constant Pair = (1, 2)", "Add(other) Number", "	other"))) is ("Number")
 	Mentions.CollectReturns(TypeShape(("has x Number", "Area = 1", "Add(other) Number", "\tother"))) is ("Number")
 	for shape.lines

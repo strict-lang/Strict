@@ -1,5 +1,5 @@
-has types Expressions/KnownTypes
-has shape Expressions/TypeShape
+has types KnownTypes
+has shape TypeShape
 has fullName Text
 has typeNames Texts
 constant NoScope = Scope(("x", "z"), ("y", "w"))

@@ -1,4 +1,4 @@
-has inference Expressions/TypeInference
+has inference TypeInference
 has isOptimizing Boolean = true
 constant Known = KnownTypes("Count", KnownTypes.CountMembers, Scope(("Increment", "Twice", "Started"), ("Count", "Count", "Count")), KnownTypes.CountParameters)
 constant ConstantNames = ("Started", "Alias", "Plain", "Rows", "Tally", "Row", "Both", "Sum", "Paired", "Named", "Self", "Ring", "Round")

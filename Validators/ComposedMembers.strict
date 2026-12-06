@@ -1,6 +1,6 @@
 has lines Texts
 has typeName = "Box"
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Rule = "ComposedMemberMustBeDirect"
 constant Fields = (Scope(("Width", "Height"), ("Number", "Number")), Scope(List(Text) + "Size", List(Text) + "Size"))
 constant Sizes = KnownTypes(("Size", "Box"), Fields, (Scope(List(Text) + "Area", List(Text) + "Number"), KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers))
@@ -20,7 +20,7 @@ Issues List(ValidationIssue)
 	for MethodBodies(typeName, TypeShape(lines), inference).Statements
 		issues = issues + NodeIssues(value.statement, value.scope, value.line + 1, target)
 	issues
-NodeIssues(node SyntaxNode, scope Scope, line Number, target Bytecode/CallTarget) List(ValidationIssue)
+NodeIssues(node SyntaxNode, scope Scope, line Number, target CallTarget) List(ValidationIssue)
 	Sample.NodeIssues(FileCheck.Parse("(Size.Width)"), Scoped, 4, Boxing).First.Line is 4
 	ComposedMembers(("has Size", "Run", "\tif Size.Width > 1", "\t\tSize.Height"), "Box", Sized).Issues.Length is 2
 	mutable issues = List(Mutable(ValidationIssue))
@@ -31,7 +31,7 @@ NodeIssues(node SyntaxNode, scope Scope, line Number, target Bytecode/CallTarget
 		if value.Kind is not "Body"
 			issues = issues + NodeIssues(value, scope, line, target)
 	issues
-Compose(node SyntaxNode, scope Scope, target Bytecode/CallTarget) Text
+Compose(node SyntaxNode, scope Scope, target CallTarget) Text
 	Sample.Compose(FileCheck.Parse("area.Size"), Scoped, Boxing) is ""
 	Sample.Compose(FileCheck.Parse("Size(1, 2).Width"), Scoped, Boxing) is ""
 	Sample.Compose(FileCheck.Parse("Width"), Scoped, Boxing) is ""
@@ -41,7 +41,7 @@ Compose(node SyntaxNode, scope Scope, target Bytecode/CallTarget) Text
 	held = node.children(0)
 	owner = held.Kind is "Member" then inference.TypeOf(held.children(0), scope, scope) else typeName
 	Write(held, node.text, owner, target)
-Write(held SyntaxNode, name Text, owner Text, target Bytecode/CallTarget) Text
+Write(held SyntaxNode, name Text, owner Text, target CallTarget) Text
 	Sample.Write(FileCheck.Parse("area.Size"), "Height", "Box", Boxing) is "area.Size.Height, write area.Height"
 	Sample.Write(FileCheck.Parse("Size"), "Area", "Box", Boxing) is "Size.Area, write Area"
 	Areas.Write(FileCheck.Parse("Area"), "Width", "Box", Area) is ""

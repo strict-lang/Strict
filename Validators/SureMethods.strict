@@ -1,4 +1,4 @@
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Booleans = List(Text) + "Boolean.strict"
 constant Dictionaries = List(Text) + "Dictionary.strict"
 constant Sending = ("Next Number", "\tlow + 1", "Send(x Number)", "\tSend(1) is 1", "\tLog(x)")

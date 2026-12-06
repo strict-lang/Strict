@@ -1,4 +1,4 @@
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Slowly = List(Text) + "slow"
 constant Natively = ("slow", "native")
 constant Kinds = ("File", "Directory", "Process", "Socket", "Http")

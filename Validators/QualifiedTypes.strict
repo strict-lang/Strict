@@ -1,0 +1,61 @@
+has lines Texts
+has path Text = ""
+has names Texts = List(Text)
+has packages Texts = ("Strict")
+constant Rule = "UnnecessaryPackagePrefix"
+constant UnknownRule = "UnknownPackage"
+constant Sample = QualifiedTypes(("has inf Expressions/TypeInference", "Go(r GameData/SheetRow)", "\t1"), "A.strict", ("TypeInference", "SheetRow"))
+constant Ambiguous = QualifiedTypes(List(Text) + "has kata Ben/Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
+constant Ghost = QualifiedTypes(List(Text) + "has kata Ghost/Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
+constant Short = QualifiedTypes(List(Text) + "has kata Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
+Issues ValidationIssues slow
+	Sample.Issues.Length is 2 and Sample.Issues.First to Text is Rule + ": Expressions/TypeInference: write TypeInference"
+	Ambiguous.Issues.Length is 0
+	Ghost.Issues.First.ruleName is UnknownRule and Short.Issues.First.ruleName is Rule
+	mutable issues = List(Mutable(ValidationIssue))
+	for lines
+		if value.StartsWith("\t") is false
+			for Tokens(value, index + 1)
+				issues.Add(value)
+	issues
+Tokens(line Text, lineNumber Number) ValidationIssues slow
+	Sample.Tokens("has k Strict/Asking/TypeInference", 1).First.ruleName is Rule
+	tokens = Tokenizer(line).Tokens
+	mutable issues = List(Mutable(ValidationIssue))
+	for Range(0, tokens.Length > 2 then tokens.Length - 2 else 0)
+		isThree = value + 4 < tokens.Length and tokens(value + 1) is "/" and tokens(value + 3) is "/"
+		isTwo = (value < 2 or tokens(value - 1) is not "/") and tokens(value + 1) is "/"
+		if isThree and IsType(tokens(value)) and IsType(tokens(value + 2)) and IsType(tokens(value + 4))
+			issues.Add(CheckThree(tokens(value), tokens(value + 2), tokens(value + 4), lineNumber))
+		else if isTwo and IsType(tokens(value)) and IsType(tokens(value + 2))
+			issues.Add(CheckTwo(tokens(value), tokens(value + 2), lineNumber))
+	issues - ValidationIssue("", "", 0)
+CheckThree(package Text, folder Text, name Text, lineNumber Number) ValidationIssue slow
+	Ambiguous.CheckThree("Ghost", "Asking", "Kata", 1).ruleName is UnknownRule
+	Ambiguous.CheckThree("Ben", "Asking", "Kata", 1).ruleName is ""
+	full = package + "/" + folder + "/" + name
+	if package is not in packages
+		return ValidationIssue(UnknownRule, "Unknown package " + package + " in " + full, lineNumber)
+	IsUnique(name) then ValidationIssue(Rule, full + ": write " + name, lineNumber) else ValidationIssue("", "", 0)
+CheckTwo(folder Text, name Text, lineNumber Number) ValidationIssue slow
+	Ambiguous.CheckTwo("Asking", "Kata", 1).ruleName is Rule
+	full = folder + "/" + name
+	ValidationIssue(Rule, IsUnique(name) then full + ": write " + name else full + ": write package/" + full, lineNumber)
+IsUnique(name Text) Boolean slow
+	Sample.IsUnique("TypeInference") and Ambiguous.IsUnique("Kata") is false
+	isOwn = path is not "" and File(Path(path.Replace("\\", "/")).PathOnly.text + "/" + name + ".strict").Exists
+	isOwn or names.Count(name) <= 1
+IsType(token Text) Boolean
+	Sample.IsType("Kata") and Sample.IsType("1") is false and Sample.IsType("x") is false
+	token.Length > 0 and token(0) is token(0).Upper and token(0) is not token(0).Lower
+Packages(root Text) Texts slow
+	"Strict" is in QualifiedTypes.Packages(".")
+	file = File(root + "/README.md")
+	readme = file.Exists then Repositories(root).Link(file.ReadLines) else List(Text)
+	own = Path(Directory.Current.Replace("\\", "/")).FileName.text
+	mutable list = List(Mutable(Text)) + "Strict" + own
+	for readme
+		short = Path(value).FileName.text
+		if short is not in list
+			list.Add(short)
+	list

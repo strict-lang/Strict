@@ -1,5 +1,5 @@
 has typeName Text
-has inference Expressions/TypeInference
+has inference TypeInference
 has isOptimizing Boolean = true
 constant Counts = TypeInference(KnownTypes.Sample, TypeInference.Limits)
 constant Limits = ConstantFolding("Count", Counts)

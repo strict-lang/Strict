@@ -1,6 +1,6 @@
 has fullName Text
 has lines Texts
-has inference Expressions/TypeInference
+has inference TypeInference
 has typeNames Texts
 has isOptimizing Boolean = true
 constant NoTypes = ValueCodegen.NoTypes

@@ -1,4 +1,4 @@
-has types Expressions/KnownTypes
+has types KnownTypes
 has slot = "0"
 has expanded Texts = List(Text)
 constant Scalars = ("Text", "Boolean", "Error", "ErrorWithValue", "Dictionary")

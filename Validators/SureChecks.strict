@@ -1,7 +1,7 @@
 has lines Texts
 has sure Texts
 has typeName = "Sample"
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Random = Scope("random", "PseudoRandom")
 constant NextCheck = BodyParser("Run", "\tif random.Next is Error").Block(1, 1).children(0)
 constant PlainCall = SyntaxParser(Tokenizer("Get(1) is Error").Tokens).Parse

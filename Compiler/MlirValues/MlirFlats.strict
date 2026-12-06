@@ -122,7 +122,7 @@ Converter(writer Number) Text
 	MlirFlats(MlirValidated.Sizes.function, 1).Converter(0) is "strict_flat_from_list"
 	isLoaded = writer >= 0 and function.method.instructions(writer).kind is InstructionType.LoadVariableToRegister
 	isLoaded and MlirValidated(function, writer).Gathered > 0 then "strict_validated" else "strict_flat_from_list"
-Default(kind Text, initial Runtime/Core/VmValue, slot Text, suffix Text) Texts
+Default(kind Text, initial VmValue, slot Text, suffix Text) Texts
 	SampleShapes.IsConsumed(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x"), -1, 0) is false
 	MlirWired.Tripled.Last is "    llvm.store %t1d0f, %s : f64, !llvm.ptr"
 	MlirWired.Tripled(7) is "    %t1d0fl = llvm.load %s : !llvm.ptr -> f64"

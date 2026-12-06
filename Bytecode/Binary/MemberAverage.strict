@@ -1,5 +1,5 @@
 has type Text
-has types Expressions/KnownTypes
+has types KnownTypes
 constant Bytes = (Scope(("Red", "Green"), ("Byte", "Byte")), Scope(List(Text) + "number", List(Text) + "Number"))
 constant Rg = MemberAverage("Strict/List(Rg)", KnownTypes(("Rg", "Byte"), Bytes, Bytes, Bytes))
 constant Averaging = ("has elements Generics", "Average Generic", "\t(1, 2, 6).Average is 3", "\tSum / Length", "Median Number")

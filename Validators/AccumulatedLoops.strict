@@ -1,6 +1,6 @@
 has lines Texts
 has typeName = "Sample"
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Mapped = AccumulatedLoops(("Doubled(numbers Numbers) Numbers", "	Doubled((1, 2)) is (2, 4)", "	mutable doubled = List(Mutable(Number))", "	for numbers", "		doubled.Add(value * 2)", "	doubled"))
 constant Filtered = AccumulatedLoops(("Evens(numbers Numbers) Numbers", "	Evens((1, 2)) is (2)", "	mutable evens = List(Number)", "	for numbers", "		if value % 2 is 0", "			evens = evens + value", "	evens"))
 constant Unique = AccumulatedLoops(("Kept(numbers Numbers) Numbers", "	Kept((1, 1)) is (1)", "	mutable kept = List(Number)", "	for numbers", "		if value is not in kept", "			kept = kept + value", "	kept"))

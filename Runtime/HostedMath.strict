@@ -39,11 +39,11 @@ Computed VmValue
 Calculate(number Number) Number
 	HostedMath(Logging).Calculate(1) is 0
 	call.MethodName is "Logarithm" then number.Logarithm else number.Random
-Turn(angle Math/Degrees) Math/Ratio
+Turn(angle Degrees) Ratio
 	HostedMath(Sine).Turn(Degrees(90)).number is 1
 	HostedMath(Cosine).Turn(Degrees(0)).number is 1 and HostedMath(Logging).Turn(Degrees(0)).number is 0
 	call.MethodName is "Sin" then angle.Sin else call.MethodName is "Cos" then angle.Cos else angle.Tan
-Invert(ratio Math/Ratio) Math/Degrees
+Invert(ratio Ratio) Degrees
 	HostedMath(Sine).Invert(Ratio(1)).number is 45
 	HostedMath(Arcsine).Invert(Ratio(1)).number is 90 and HostedMath(Arccosine).Invert(Ratio(1)).number is 0
 	call.MethodName is "Asin" then ratio.Asin else call.MethodName is "Acos" then ratio.Acos else ratio.Atan

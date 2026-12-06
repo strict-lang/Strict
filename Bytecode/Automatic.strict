@@ -1,6 +1,6 @@
 has lines Texts
 has instance Text
-has instantiation Expressions/Instantiation
+has instantiation Instantiation
 constant Generating = ("Members", "Code", "to HashCode", "Validated", "IsNearlyEqual")
 constant Names = Generating.Slice(0, 4)
 constant Wanted = ("Strict/HelloLogger.Run", "Strict/HelloLogger.Members")

@@ -1,5 +1,5 @@
-has header Expressions/Syntax/HeaderTokens
-has statements Expressions/SyntaxNodes
+has header HeaderTokens
+has statements SyntaxNodes
 has memberNames Texts
 has mutations Texts
 has line Number = 0
@@ -163,4 +163,4 @@ RootName(node SyntaxNode) Text
 	Sample.RootName(Sample.statements(3)) is "count"
 	Sample.RootName(SyntaxNode("Number", "3")) is ""
 	names = node.HeadNames
-	names.Length is 0 then "" else names(0)
+	names.Length is 0 then "" else names(0)

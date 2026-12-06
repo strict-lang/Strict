@@ -1,4 +1,4 @@
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Operators = ("+", "-", "*", "/", "%", "^")
 constant Numbered = Scope(("low", "elements"), ("Number", "Numbers"))
 constant Counts = KnownTypes(List(Text) + "Count", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Limit", "Increment"), ("Number", "Count")), List(Scope) + KnownTypes.NoMembers)

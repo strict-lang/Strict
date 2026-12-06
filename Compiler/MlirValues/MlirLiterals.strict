@@ -6,7 +6,7 @@ constant AnyError = " = func.call @strict_any_error() : () -> f64"
 Temp(suffix Text) Text
 	MlirLiterals(Copy, 0).Temp("c") is "%t0c"
 	MlirTemps(position).Temp(suffix)
-Literal(literal Runtime/Core/VmValue, slot Text, suffix Text) Texts
+Literal(literal VmValue, slot Text, suffix Text) Texts
 	MlirLiterals(Copy, 0).Literal(VmValue.OfNumber(1), "%r", "")(0) is "    %t0c = arith.constant 0x3FF0000000000000 : f64"
 	MlirLiterals(Copy, 0, "@dA_b").Literal(VmValue.OfText("b"), "%s", "")(0).IndexOf(" @dA_b ") > 0
 	MlirLiterals(Copy, 0).Literal(VmValue.AnyError, "%r", "")(0) is "    %t0c = func.call @strict_any_error() : () -> f64"

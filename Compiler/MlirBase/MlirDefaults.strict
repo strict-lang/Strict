@@ -28,7 +28,7 @@ Hash(text Text) Text
 	MlirDefaults.Hash("Hi") is not MlirDefaults.Hash("Ho")
 	wide = MlirClosures.Wide(text)
 	(wide / Split).Floor + "_" + wide % Split
-NameParameter(initial Runtime/Core/VmValue) Text
+NameParameter(initial VmValue) Text
 	Greets.NameParameter(VmValue.OfText("Hi")) is Greets.ParameterName("Hi")
 	Greets.NameParameter(VmValue.OfNumber(1)) is ""
 	Greets.NameParameter(VmValue.OfText("LaserFighter")) is Greets.ParameterName("LaserFighter")
@@ -37,11 +37,11 @@ NameParameter(initial Runtime/Core/VmValue) Text
 		return ParameterName(initial.text)
 	at = initial.kind is "List" then ParameterLists.Index(initial) else -1
 	at < 0 then "" else "@dl" + MlirDefaults.Hash(initial to Text)
-ParameterLists List(Runtime/Core/VmValue)
+ParameterLists List(VmValue)
 	Joins.ParameterLists is (Pair)
 	Greets.ParameterLists.Length is 0
 	ParameterListsOf(Methods(function.types))
-ParameterListsOf(methods List(MethodEntry)) List(Runtime/Core/VmValue)
+ParameterListsOf(methods List(MethodEntry)) List(VmValue)
 	Joins.ParameterListsOf(List(MethodEntry)).Length is 0
 	mutable lists = List(Mutable(VmValue))
 	for method, parameter in methods, method.parameters
@@ -96,7 +96,7 @@ IsWhole(parameter MemberEntry) Boolean
 Whole(parameter MemberEntry) Number
 	MlirDefaults(MlirDeviceCalls.Twice.function).Whole(MlirDeviceCalls.Decimals) is 3
 	Natives(function.types).Initial(parameter).number
-TextElements(literal Runtime/Core/VmValue) Numbers
+TextElements(literal VmValue) Numbers
 	MlirDefaults(MlirTexts.Joined).TextElements(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfText("a"))) is (1)
 	for literal.items
 		if value.kind is "Text"

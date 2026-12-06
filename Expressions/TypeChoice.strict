@@ -8,6 +8,7 @@ constant Qualified = TypeChoice(("has scene WebWars/Scene", "Loaded Number", "\t
 constant Based = TypeChoice(("Loaded Number", "\tLibrary.Load"), List(Text) + "./Library.strict")
 constant Libraries = ("./Learning/Library.strict", "./Library.strict")
 constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
+constant QualifiedKata = TypeChoice(("has kata Ben/Asking/Kata", "Loaded"))
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
@@ -15,8 +16,8 @@ Chosen(files Texts, source Text) Texts
 	Based.Chosen(Libraries, "./Solver/Solve.strict") is List(Text) + "./Library.strict"
 	Based.Chosen(Libraries, "./Learning/Trainer.strict") is List(Text) + "./Learning/Library.strict"
 	Plain.Chosen(Siblings, "./Solving/Probe.strict") is List(Text) + "./Core/Kata.strict"
-	TypeChoice("\touter.Kata").Chosen(Siblings, "./Core/Use.strict") is List(Text) + "../Ben/Asking/Kata.strict"
-	TypeChoice("\touter.Kata").Chosen(Siblings + "../Other/Kata.strict", "./Core/Use.strict").Length is 3
+	QualifiedKata.Chosen(Siblings, "./Core/Use.strict") is List(Text) + "../Ben/Asking/Kata.strict"
+	Plain.Chosen(("../Ben/Asking/Kata.strict", "../Other/Kata.strict"), "./Core/Use.strict").Length is 2
 	Plain.Chosen(("./LogoApp/Scene.strict", "./LogoApp/Scene.strict"), "./LogoApp/Game.strict").Length is 2
 	names = Names(files)
 	mutable counts = Dictionary(Text, Number)
@@ -47,23 +48,11 @@ Best(candidates Texts, source Text) Text
 	qualified = Qualifying(candidates)
 	if candidates.Length is 1 or qualified.Length > 0
 		return candidates.Length is 1 then candidates.First else (qualified.Length is 1 then qualified.First else "")
-	folder = Path(source.Replace("\\", "/")).PathOnly.text
-	if HasOuter(Names(List(Text) + candidates.First).First.Replace(".strict", ""))
-		outside = InFolder(candidates, folder, true)
-		return outside.Length is 1 then outside.First else ""
-	same = InFolder(candidates, folder, false)
+	same = InFolder(candidates, Path(source.Replace("\\", "/")).PathOnly.text, false)
 	if same.Length > 0
 		return same.Length is 1 then same.First else ""
 	local = IsSibling(source) then List(Text) else Own(candidates)
 	local.Length is 1 then local.First else Root(local.Length > 1 then local else candidates)
-HasOuter(name Text) Boolean
-	TypeChoice("x = outer.Kata.Count").HasOuter("Kata") and Plain.HasOuter("Scene") is false
-	for lines
-		tokens = Tokenizer(value).Tokens
-		for Range(0, tokens.Length > 2 then tokens.Length - 2 else 0)
-			if tokens(value) is "outer" and tokens(value + 1) is "." and tokens(value + 2) is name
-				return true
-	false
 InFolder(candidates Texts, folder Text, isOutside Boolean) Texts
 	Plain.InFolder(Scenes, "./LogoApp", false) is List(Text) + "./LogoApp/Scene.strict"
 	Plain.InFolder(Scenes, "./LogoApp", true) is List(Text) + "./WebWars/Scene.strict"
@@ -98,8 +87,12 @@ IsQualified(path Text) Boolean
 	Qualified.IsQualified("./WebWars/Scene.strict")
 	Plain.IsQualified("./WebWars/Scene.strict") is false
 	TypeChoice(("has a WebWars/Scenery", "\tlet b = \"WebWars/Scene\"")).IsQualified("./WebWars/Scene.strict") is false
+	TypeChoice("has k Ben/Asking/Kata").IsQualified("../Ben/Asking/Kata.strict")
 	parts = path.Replace("\\", "/").Split("/")
-	parts(parts.Length - 2) is in Packages(parts.Last.Replace(".strict", ""))
+	folder = parts.Length > 1 then parts(parts.Length - 2) else ""
+	prefix = parts.Length > 2 then parts(parts.Length - 3) + "/" + folder else folder
+	qualified = Packages(parts.Last.Replace(".strict", ""))
+	folder is in qualified or prefix is in qualified
 Ambiguous(names Texts, path Text) Texts
 	Plain.Ambiguous(("Scene", "Scene", "Unit", "Unit"), "A").Length is 1
 	Plain.Ambiguous(("Scene", "Scene", "Unit"), "A").First.StartsWith("A:line 2: AmbiguousType: Scene")
@@ -122,7 +115,7 @@ Issue(name Text) Text
 	if packages.Length is 1
 		return ""
 	clash = " from " + Text.Combine(packages, " and ") + ", a build keys types by their plain name, rename one"
-	advice = " is defined in several packages here, write outer." + name + " in a declaration"
+	advice = " is defined in several packages here, write package/folder/" + name + " in a declaration"
 	packages.Length > 1 then "SameNamedTypes: " + name + clash else "AmbiguousType: " + name + advice
 Unique(candidates Texts) Texts
 	TypeChoice(List(Text) + "a/Net.strict").Unique(("b/Net.strict", "b/Lay.strict")) is ("b/Lay.strict")
@@ -141,11 +134,18 @@ Packages(name Text) Texts
 	for lines
 		tokens = Tokenizer(value).Tokens
 		for Range(0, tokens.Length > 2 then tokens.Length - 2 else 0)
-			if tokens(value + 1) is "/" and tokens(value + 2) is name and tokens(value) is not in packages
-				packages.Add(tokens(value))
+			found = PackageAt(tokens, value, name)
+			if found is not "" and found is not in packages
+				packages.Add(found)
 	packages
+PackageAt(tokens Texts, at Number, name Text) Text
+	Plain.PackageAt(("a", "Ben", "/", "Asking", "/", "Kata"), 1, "Kata") is "Ben/Asking"
+	Plain.PackageAt(("a", "WebWars", "/", "Scene"), 1, "Scene") is "WebWars"
+	isThree = at + 4 < tokens.Length and tokens(at + 1) is "/" and tokens(at + 3) is "/" and tokens(at + 4) is name
+	isTwo = (at < 2 or tokens(at - 1) is not "/") and tokens(at + 1) is "/" and tokens(at + 2) is name
+	isThree then tokens(at) + "/" + tokens(at + 2) else (isTwo then tokens(at) else "")
 UsedLine(name Text) Number
-	Plain.Ambiguous(("Scene", "Scene"), "A").First.EndsWith("write outer.Scene in a declaration")
+	Plain.Ambiguous(("Scene", "Scene"), "A").First.EndsWith("write package/folder/Scene in a declaration")
 	Both.Ambiguous(("Scene", "Scene"), "A")(0).EndsWith(" and WebWars, a build keys types by their plain name, rename one")
 	Plain.UsedLine("Scene") is 2
 	Plain.UsedLine("Unit") is 0

@@ -1,4 +1,4 @@
-has evaluation NeuralNetworks/Models/Evaluation
+has evaluation Evaluation
 constant Address = "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"
 constant Downloaded = "MachineLearning/shakespeare.txt"
 constant Characters = 200000

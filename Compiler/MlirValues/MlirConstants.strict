@@ -19,7 +19,7 @@ IsConstant Boolean
 		return false
 	constant literal = Constant
 	literal.kind is "Text" or literal.kind is "List" and literal.items.Length > 0
-Constant Runtime/Core/VmValue
+Constant VmValue
 	MlirConstants(MlirTexts.Joined, 0).Constant.text is "a%"
 	if position >= function.method.instructions.Length
 		member = MlirInstances(function, 0).ReferencedConstants(position - MlirInstances.MemberBase)

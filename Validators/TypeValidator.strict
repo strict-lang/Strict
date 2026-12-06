@@ -1,4 +1,4 @@
-has shape Expressions/TypeShape
+has shape TypeShape
 has mutations Texts
 has typeName Text = ""
 constant ReservedNames = ("value", "iterator", "elements", "generic")

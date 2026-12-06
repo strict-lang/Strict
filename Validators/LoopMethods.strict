@@ -1,6 +1,6 @@
 has lines Texts
 has typeName = "Sample"
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Rule = "LoopMethodMustBeUnambiguous"
 constant Hint = " is a method of this type and of the loop element, write value. or outer. before it"
 constant Looping = ("has number", "constant Increment = 2", "Twice Count", "	Count(1).Twice", "Run(counts Counts)", "	for counts", "		Twice", "Other(counts Counts)", "	for counts", "		value.Twice")
