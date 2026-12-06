@@ -32,7 +32,7 @@ IsPassed(path Text) Boolean slow
 NativeNote(path Text) Text slow
 	SlowTests.NativeNote("Missing.strict") is ""
 	SlowTests.NativeNote("Runtime/Core/SlowTests.strict") is ""
-	SlowTests.NativeNote("Validators/ProjectRules.strict").StartsWith(", 3 native methods are tested only by")
+	SlowTests.NativeNote("Validators/ProjectRules.strict").StartsWith(", 4 native methods are tested only by")
 	count = Natives(path).Length
 	count is 0 then "" else ", " + count + " native methods are tested only by strict test " + path + " native"
 Label(path Text, tests Number) Text
