@@ -168,7 +168,7 @@ ResolvedType(instanceType Text, name Text, depth Number) Text
 	if type.IndexOf("(") > 0 and BaseName(type) is BaseName(instanceType)
 		return Instantiation(value).Substitute(instanceType, type)
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
-	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and MethodsOf("Any").TypeOf(name) is "Any"
+	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is "Any"
 	isOwn or isInherited and type is ValueOf(instanceType) then instanceType else type
 ValueOf(typeName Text) Text
 	Sample.ValueOf("Text") is ""
@@ -196,7 +196,8 @@ Inherit(typeName Text, name Text) Text
 		return MethodsOf("Any").TypeOf(name)
 	for MembersOf(typeName).names
 		if ParameterScope(typeName).TypeOf(value + " default") is not ""
-			return MethodsOf("Any").TypeOf(name)
+			inherited = MethodsOf("Parsable").TypeOf(name)
+			return inherited is "" then MethodsOf("Any").TypeOf(name) else inherited
 	""
 Holder(typeName Text, name Text, depth Number) Text
 	Measured.Holder("F", "Length", 1) is "Length"

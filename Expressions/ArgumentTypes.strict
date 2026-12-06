@@ -195,7 +195,8 @@ Owner(instance Text, method Text, depth = 3) Text
 	types = inference.types
 	isOwn = types.ParameterScope(instance).Count(method) > 0 or types.MethodsOf(instance).TypeOf(method) is not ""
 	if isOwn or types.Inherit(instance, method) is not ""
-		return isOwn then instance else "Any"
+		inherited = method is in ("Parsed", "Usage") and types.MethodsOf("Parsable").TypeOf(method) is not ""
+		return isOwn then instance else (inherited then "Parsable" else "Any")
 	holder = depth is 0 then "" else types.Holder(instance, method, depth)
 	holder is "" then instance else Owner(types.MembersOf(instance).TypeOf(holder), method, depth - 1)
 Declare(instance Text, method Text) Texts

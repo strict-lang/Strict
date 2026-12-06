@@ -71,7 +71,8 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	declared = Declare(type, name is type then "from" else name, argumentTypes, " types")
 	isUndeclared = type is TypeName then Header(name).tokens.Length is 0 else declared.Length is 0
 	if name is not type and isUndeclared and types.Inherit(type, name) is not ""
-		return Declare("Any", name, argumentTypes, " types")
+		isParsable = name is in ("Parsed", "Usage") and types.MethodsOf("Parsable").TypeOf(name) is not ""
+		return Declare(isParsable then "Parsable" else "Any", name, argumentTypes, " types")
 	if type is TypeName and (name is not type or Header(name).tokens.Length > 0)
 		return HeaderEntries(Chosen(name, argumentTypes), types.MethodsOf(type)).ParameterTypes
 	if name is not type or declared.Length > 0
@@ -183,7 +184,7 @@ Holding(type Text, name Text) Text
 	Boxed.Holding("List(Box)", "Width") is "" and Selfish.Holding("Box", "Width") is ""
 	Anything.Holding("Box", "Area") is "" and Anything.Holding("Box", "Width") is "Size"
 	isComposite = type is TypeName or types.IsKnown(type) and types.IsPlural(type) is false and type.IndexOf("(") < 0
-	isInherited = types.MethodsOf(type).TypeOf(name) is not "" or types.MethodsOf("Any").TypeOf(name) is not ""
+	isInherited = types.MethodsOf(type).TypeOf(name) is not "" or types.Inherit(type, name) is not ""
 	isOwn = IsMember(type, name) or isInherited
 	isComposite and isOwn is false then Holder(type, name) else ""
 Holder(type Text, name Text) Text
