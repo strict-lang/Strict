@@ -46,14 +46,16 @@ Open(lines Texts) Texts
 	failed = lines.Length > 0 and lines.Last.EndsWith(Uncompiled)
 	found = MutationReport(path, List(KeptMethod), lines).Survivors
 	failed then lines else Equivalence(path, Hint).Excuse(found, isWhole and part is "")
-RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number)) Number slow
+RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), prebuilt LinkRound = FileCompiler.Unlinked) Number slow
 	Sample.RunDep is 0 and Sample.RunSelf is 1
 	cache = MutationCache(path, isWhole)
 	held = part is "" then cache.Hold(TypeSource.Root + "/obj") else List(Text)
 	isFresh = part is not "" or cache.IsCurrent is false
 	unoptimized = FileCompiler(true, isWhole then "*" else "", false)
-	built = isFresh then unoptimized.Build(path, root, files, inf, true, known, stamped) else FileCompiler.Unlinked
-	survivors = isFresh then Test(built) else Survivors(types)
+	isQuick = isFresh and prebuilt.entries.Length > 0
+	isBuild = isFresh and isQuick is false
+	rebuilt = isBuild then unoptimized.Build(path, root, files, inf, true, known, stamped) else FileCompiler.Unlinked
+	survivors = isFresh then Test(isQuick then prebuilt else rebuilt) else Survivors(types)
 	if cache.IsReleased(held) is false
 		logger.Log("Could not release the mutation locks: " + Text.Combine(held, ", "))
 	survivors.Length
@@ -165,3 +167,16 @@ RunOn(folder Text, depLines Texts, mainLines Texts, name Text) Number slow
 	File(BinaryFile(FileCompiler.Normalize(main)).Path.Replace(".strictbinary", ".mutations")).Delete
 	files = Execute.Source(List(Text) + main, ".", List(Text))
 	Execute(isMutating = true).Verify(main, ".", true, files, ResolveCheck.Inference(files)).code
+Quick(linked LinkRound) LinkRound
+	Sample.Quick(FileCompiler.Unlinked) is FileCompiler.Unlinked
+	prefix = linked.linker.main.fullName + "("
+	for linked.signatures
+		if value.StartsWith(prefix)
+			return FileCompiler.Unlinked
+	if linked.entries.Length is 0
+		return FileCompiler.Unlinked
+	codegen = TypeCodegen(linked.linker.main, isOptimizing = false)
+	entry = FrontProfile.Entry(codegen, true, true, isWhole then "*" else "", List(MethodEntry))
+	rest = linked.entries.Slice(1, linked.entries.Length - 1)
+	candidate = LinkRound(linked.linker, (List(TypeEntry) + entry) + rest, linked.signatures)
+	candidate.Unresolved.Length is 0 then candidate else FileCompiler.Unlinked

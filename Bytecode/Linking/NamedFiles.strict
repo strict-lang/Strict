@@ -2,6 +2,9 @@ has known Dictionary(Text, Boolean)
 has stamps Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Probing = BinaryFile("./Compiler/output/NamedProbing.strict")
 constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
+constant UsingProject = BinaryFile("./Compiler/output/UsingProject.strict")
+constant IsChoice = File("./Compiler/output/Choice.strict").Write("has n") is not Error
+constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	Choice.Floor")) is not Error
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
@@ -24,6 +27,7 @@ Project(paths Texts) NamedFiles slow
 	Of(files)
 IsListed(cache BinaryFile, entries List(ZipEntry)) Boolean
 	IsWritten and Clashing.IsListed(Probing, Headed) is false
+	IsUsing and NamedFiles.None.IsListed(UsingProject, Headed) is false
 	NamedFiles.None.IsListed(BinaryFile.Probe, BinaryFile.Packing)
 	Clashing.IsListed(Probing, List(ZipEntry))
 	if entries.Length is 0 or File(cache.source).Exists is false

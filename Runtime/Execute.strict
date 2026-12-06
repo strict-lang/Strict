@@ -149,8 +149,9 @@ Mutate(linked LinkRound, path Text, root Text, files Texts, inference TypeInfere
 	home = Directory.Current
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
 	ok = isMutating and selection is in ("", "*")
-	deps = linked.Known(known, linked.linker.main.fullName + "(")
-	survived = ok then mutants.RunMutants(linked.entries, root, files, inference, deps, sourceStamps) else 0
+	quick = ok then mutants.Quick(linked) else FileCompiler.Unlinked
+	deps = ok and quick.entries.Length is 0 then linked.Known(known, linked.linker.main.fullName + "(") else known
+	survived = ok then mutants.RunMutants(linked.entries, root, files, inference, deps, sourceStamps, quick) else 0
 	Directory.Change(home)
 	survived
 Load(path Text, root Text, withTests = true, sources Texts = List(Text)) List(TypeEntry)
