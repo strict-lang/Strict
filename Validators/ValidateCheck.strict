@@ -13,14 +13,16 @@ Run(folder Text, root Text) Number
 	parts = Parts(folder)
 	isSingle = folder.EndsWith(".strict") or parts.Length is 1 and Files(parts.First).Length <= 1
 	sources = SourceFiles(root)
+	single = isSingle and parts.Length is 1 then Files(parts.First) else List(Text)
+	reached = single.Length is 1 then sources.Of(single.First, single) else List(Text)
 	mutable issues = 0
 	for parts
 		started = Process.Elapsed
-		issues = issues + Validate(value, root, List(Text), sources)
+		issues = issues + Validate(value, root, List(Text), sources, reached)
 		Phases.Report("Validated " + value, started)
 	before = Process.Elapsed
 	cycles = isSingle then 0 else Log(folder, AcyclicDependencies(root).Issues(parts))
-	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder).Count
+	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder, reached).Count
 	issues = issues + cycles + ProjectRules(root).Check(folder) + excused
 	Phases.Report("Check dependency cycles and project rules", before)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
@@ -28,7 +30,7 @@ Run(folder Text, root Text) Number
 	failed = issues is 0 then Folders.TestFolder(folder, root) else 0
 	Phases.Report("Check tests", tested)
 	issues + failed
-Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Number slow
+Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Number slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Validate(EmptyPart, ".", List(Text)) is 0
 	File(EmptyPart + "/obj/Validated.stamp").Exists
 	File("Compiler/output/StampSingle/Good.strict").Write("Run\n\t1") is not Error
@@ -40,7 +42,7 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) N
 	Directory.Create(StampDir) is not Error and File(StampDir + "/First.strict").Write("Run\n\t1") is not Error
 	File(StampDir + "/Second.strict").Write("has number\nGo Number\n\t1") is not Error
 	isFile = folder.EndsWith(".strict")
-	key = Key(folder, root, mutations, sources)
+	key = Key(folder, root, mutations, sources, found)
 	stamp = File(isFile then BuildOutput.Intermediate(folder) + ".validated" else folder + "/obj/Validated.stamp")
 	limit = isFile or Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderFileLimit(folder).Issues)
 	if stamp.Exists and stamp.ReadText is key
@@ -84,7 +86,7 @@ WriteStamp(path Text, key Text) slow
 	stamp = path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ".validated" else path + "/obj/Validated.stamp"
 	Directory.Create(Path(stamp).PathOnly.text)
 	File(stamp).Write(key)
-Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Text slow
+Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Text slow
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
 	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
 	File(RefuseUnreached).Write("has a") is not Error
@@ -95,7 +97,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Text s
 	File(RefuseUnreached).Delete is not Error
 	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
 	files = Files(folder)
-	reached = files.Length is 0 then files else sources.Of(files.First, files)
+	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files))
 	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, "*.strict") - reached) + mutations)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
