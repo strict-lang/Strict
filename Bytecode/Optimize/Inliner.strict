@@ -71,6 +71,7 @@ Methods(type TypeEntry) List(MethodEntry)
 	Failed.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(6)).Name is ""
 	Sample.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(5)).Name is ""
 	Inliner(List(TypeEntry) + Owner).Inlinable(Owner, CallingY, InstructionEntry.Return(1)).Name is "Y"
+	Inliner((Caller, Owner)).Inlinable(Caller, CallingY, InstructionEntry.Return(1)).Name is "Y"
 	for type.methods
 		MethodEntry(value.Name, value.parameters, value.declaredType, Expand(type, value.instructions, 3), value.Slots)
 Expand(owner TypeEntry, instructions List(InstructionEntry), depth Number) List(InstructionEntry)
@@ -165,7 +166,7 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 	rules = InlineRules(callee, types)
 	type = TypeOf(call.texts(0))
 	isLaned = isSplitting and rules.IsLaned(type, call, IsReturning(callee))
-	member = rules.IsOwn(call) or isLaned then "" else rules.Wrap(type)
+	member = rules.IsOwn(call) or isLaned or rules.IsContained(List(Text)) then "" else rules.Wrap(type)
 	kept = rules.IsOwn(call) then rules.MemberNames(owner) + "value" - callee.ParameterNames else List(Text)
 	fields = isLaned then LaneNesting(types).DirectFields(type) else List(Text)
 	InlineSplice(callee, call, base, member, kept, fields, base + LoadReuse(callee.instructions).RegisterCount)

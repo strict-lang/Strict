@@ -24,12 +24,14 @@ Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Inliner.Caller, Inliner.Calling.instructions(1)) is false
 	Listing.Fits(Inliner.Caller, Cached, Inliner.Calling.instructions(1)) is false
 	Boxing.Fits(Inliner.Caller, Inliner.Boxed, Inliner.BoxedCall) is false
+	InlineRules(Inliner.Plain).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY)
 	isOwn = IsOwn(call)
 	own = isOwn and type.Name is owner.Name and IsContained(MemberNames(owner))
 	member = isOwn or StructLanes(types).Members(type).Length > 0 then "" else Wrap(type)
 	wrapped = member is not "" and HasOwnCall is false and IsContained((member, "value"))
-	isCached = type.ConstantSlot(callee) >= 0
-	(own or wrapped) and isCached is false and IsSmall and IsComputed and IsReplaceable(type) and IsReturningComputed
+	pure = HasOwnCall is false and callee.Name is not "" and callee.Name is not "from" and IsContained(List(Text))
+	inlined = (own or wrapped or pure) and type.ConstantSlot(callee) < 0
+	inlined and IsSmall and IsComputed and IsReplaceable(type) and IsReturningComputed
 IsOwn(call InstructionEntry) Boolean
 	Listing.IsOwn(Inliner.Calling.instructions(1)) is false
 	Listing.IsOwn(Inliner.Again.instructions.First)
