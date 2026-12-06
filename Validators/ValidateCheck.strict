@@ -1,3 +1,4 @@
+has cached Dictionary(Text, Number) = Dictionary(Text, Number)
 constant EmptyPart = "Compiler/output/EmptyPart"
 constant StampDir = "Compiler/output/StampFolder"
 constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
@@ -37,7 +38,12 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) N
 	key = Key(folder, root, mutations, sources)
 	stamp = File(isFile then BuildOutput.Intermediate(folder) + ".validated" else folder + "/obj/Validated.stamp")
 	limit = isFile or Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderFileLimit(folder).Issues)
-	limit + (stamp.Exists and stamp.ReadText is key then 0 else Fresh(folder, root, mutations, key))
+	if stamp.Exists and stamp.ReadText is key
+		return limit
+	mutable map = cached
+	for isFile or map.Length > 0 then List(Text) else key.Split("\n")
+		map(value.Split("|").First) = value.IndexOf(".strict|") > 0 then value.Split("|").Last to Number else 0
+	limit + ValidateCheck(map).Fresh(folder, root, mutations, key)
 Fresh(path Text, root Text, mutations Texts, key Text) Number slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Fresh(EmptyPart, ".", List(Text), "key") is 0
 	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0 and File(StampDir + "/obj/First.strict.validated").Exists
@@ -75,7 +81,7 @@ Stamp(paths Texts, mutations Texts) Text slow
 Stamps(paths Texts) Texts slow
 	ValidateCheck.Stamps(List(Text) + "Missing.strict") is ("Missing.strict|0")
 	for paths
-		value + "|" + BinarySources.Stamp(value)
+		value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value))
 Parts(path Text) Texts slow
 	ValidateCheck.Parts("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	ValidateCheck.Parts("./Math") is ResolveCheck.Tree("./Math")

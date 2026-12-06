@@ -37,7 +37,7 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	isFolder then Folders.TestFolder(path, root, isRecursive, isMutating, isFull, listed) else 1
 Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Number
 	files = Source(stale, root, sources)
-	mutable host = Execute(value, sourceStamps = BinarySources(files).Stamped.Indexed)
+	mutable host = Execute(value, sourceStamps = BinarySources(files).Stamped(sourceStamps).Indexed)
 	types = InferenceDisk(root).Load(files)
 	mutable failed = 0
 	for paths
