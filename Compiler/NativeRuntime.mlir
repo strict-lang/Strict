@@ -11483,6 +11483,11 @@
     return %value : f64
   }
   func.func private @strict_error_equal(%left: f64, %right: f64) -> f64 {
+    %leftBits = arith.bitcast %left : f64 to i64
+    %rightBits = arith.bitcast %right : f64 to i64
+    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
+    cf.cond_br %sameBits, ^same, ^check
+  ^check:
     %zero = arith.constant 0.0 : f64
     %leftName = func.call @strict_error_name(%left) : (f64) -> f64
     %rightName = func.call @strict_error_name(%right) : (f64) -> f64
@@ -15656,6 +15661,11 @@
     return %result : f64
   }
   func.func private @strict_text_equal(%left: f64, %right: f64) -> f64 {
+    %leftBits = arith.bitcast %left : f64 to i64
+    %rightBits = arith.bitcast %right : f64 to i64
+    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
+    cf.cond_br %sameBits, ^done(%sameBits : i1), ^measure
+  ^measure:
     %zero = arith.constant 0 : i32
     %no = arith.constant false
     %leftSize = func.call @strict_text_size(%left) : (f64) -> i64
@@ -16917,6 +16927,11 @@
     return %flat : f64
   }
   func.func private @strict_flat_equal(%left: f64, %right: f64) -> f64 {
+    %leftBits = arith.bitcast %left : f64 to i64
+    %rightBits = arith.bitcast %right : f64 to i64
+    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
+    cf.cond_br %sameBits, ^same, ^measure
+  ^measure:
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
     %leftCount = func.call @strict_flat_length(%left) : (f64) -> f64
@@ -18438,8 +18453,13 @@
     return %result : f64
   }
   func.func private @strict_pair_equal(%left: f64, %right: f64, %keyEqual: (f64, f64) -> f64, %valueEqual: (f64, f64) -> f64) -> f64 {
-    %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
+    %leftBits = arith.bitcast %left : f64 to i64
+    %rightBits = arith.bitcast %right : f64 to i64
+    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
+    cf.cond_br %sameBits, ^equal, ^measure
+  ^measure:
+    %zero = arith.constant 0.0 : f64
     %leftKey = func.call @strict_list_get(%left, %zero) : (f64, f64) -> f64
     %rightKey = func.call @strict_list_get(%right, %zero) : (f64, f64) -> f64
     %equalKeys = func.call_indirect %keyEqual(%leftKey, %rightKey) : (f64, f64) -> f64
@@ -18450,12 +18470,19 @@
     %rightValue = func.call @strict_list_get(%right, %one) : (f64, f64) -> f64
     %equalValues = func.call_indirect %valueEqual(%leftValue, %rightValue) : (f64, f64) -> f64
     return %equalValues : f64
+  ^equal:
+    return %one : f64
   ^different:
     return %zero : f64
   }
   func.func private @strict_pairs_equal(%left: f64, %right: f64, %keyEqual: (f64, f64) -> f64, %valueEqual: (f64, f64) -> f64) -> f64 {
-    %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
+    %leftBits = arith.bitcast %left : f64 to i64
+    %rightBits = arith.bitcast %right : f64 to i64
+    %sameBits = arith.cmpi eq, %leftBits, %rightBits : i64
+    cf.cond_br %sameBits, ^equal, ^measure
+  ^measure:
+    %zero = arith.constant 0.0 : f64
     %leftLength = func.call @strict_list_length(%left) : (f64) -> f64
     %rightLength = func.call @strict_list_length(%right) : (f64) -> f64
     %sameLength = arith.cmpf oeq, %leftLength, %rightLength : f64

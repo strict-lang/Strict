@@ -5,10 +5,12 @@ constant Same = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.
 constant ListSignature = " : (f64, f64, (f64, f64) -> f64) -> f64"
 constant PairSignature = " : (f64, f64, (f64, f64) -> f64, (f64, f64) -> f64) -> f64"
 constant Comparing = "(f64, f64) -> f64"
-constant PrologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one = arith.constant 1.0 : f64", "    %same = arith.cmpf oeq, %a, %b : f64")
+constant PrologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one = arith.constant 1.0 : f64")
+constant PrologueSame = ("    %aBits = arith.bitcast %a : f64 to i64", "    %bBits = arith.bitcast %b : f64 to i64", "    %same = arith.cmpi eq, %aBits, %bBits : i64")
 constant PrologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %unset = arith.ori %aUnset, %bUnset : i1")
 constant ProloguePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
-constant Prologue = PrologueConstants + PrologueUnset + ProloguePointers + ("    cf.cond_br %same, ^equal, ^check", "  ^check:", "    cf.cond_br %unset, ^different, ^m0")
+constant PrologueCheck = PrologueSame + ("    cf.cond_br %same, ^equal, ^check", "  ^check:") + PrologueUnset
+constant Prologue = PrologueConstants + PrologueCheck + ("    cf.cond_br %unset, ^different, ^pointers", "  ^pointers:") + ProloguePointers + "    cf.br ^m0"
 constant ErrorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 constant NumberedInstructions = (InstructionEntry.LoadNumber(0, -3), ErrorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 constant Numbered = MlirFunction(List(TypeEntry) + MlirFunction.Shape, MlirFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", NumberedInstructions))
@@ -135,9 +137,9 @@ Functions Texts
 	MlirEquality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
 	MlirEquality(Same, 2).Compare(MlirWholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"
 	MlirEquality(Same, 2).Compare(MlirFiltering.Kept.instructions(5))(3).IndexOf(" oeq,") > 0
-	MlirEquality(Same, 0).Functions.Length is 27
-	MlirEquality(MlirFunction(Same.types + MlirFunction.Shape, MlirFunction.Shape, Same.method), 0).Functions.Length is 27
-	MlirEquality(MlirLayout.Wrapping.function, 0).Functions.Length is 27
+	MlirEquality(Same, 0).Functions.Length is 31
+	MlirEquality(MlirFunction(Same.types + MlirFunction.Shape, MlirFunction.Shape, Same.method), 0).Functions.Length is 31
+	MlirEquality(MlirLayout.Wrapping.function, 0).Functions.Length is 31
 	FunctionsOf(function.types)
 FunctionsOf(chosen List(TypeEntry)) Texts
 	MlirEquality(Same, 0).FunctionsOf(List(TypeEntry)).Length is 0
@@ -157,7 +159,7 @@ Function(type TypeEntry) Texts
 	MlirEquality(Same, 0).Function(MlirFunction.Shape).First.StartsWith("  func.func private @strict_equal_Shape(")
 	Text.Combine(MlirEquality(MlirEmbedded.Boxer, 0).Function(MlirEmbedded.Boxed)).IndexOf("%pa[2]") > 0
 	Text.Combine(MlirEquality(MlirEmbedded.Boxer, 0).Function(MlirEmbedded.Boxed)).IndexOf("@strict_bits(%t0a0)") > 0
-	MlirEquality(Same, 0).Function(Same.type)(20) is "  ^m1:"
+	MlirEquality(Same, 0).Function(Same.type)(24) is "  ^m1:"
 	MlirEquality(Same, 0).Member(MlirFunction.Shape, MlirFunction.Shape.members.First, 0) is Checked
 	stored = MlirTraits(function.types).Order(type)
 	name = function.Escape(TypeEntry.ShortName(type.Name))
