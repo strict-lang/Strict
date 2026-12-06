@@ -130,16 +130,17 @@ With(linked List(TypeEntry)) LinkRound
 	LinkRound(Twice, entries = List(TypeEntry) + Linker.Go).Known(Dictionary(Text, TypeEntry)).Length is 0
 	Twice.Known(Dictionary(("Strict/Logger:", Linker.Iterating)))("Strict/Logger:") is Linker.Iterating
 	LinkRound(linker, linked, signatures)
-Known(known Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
+Known(known Dictionary(Text, TypeEntry), skip = "") Dictionary(Text, TypeEntry)
 	Twice.Known(Dictionary(Text, TypeEntry))("Strict/Logger:") is Linker.Go
 	Single.Known(Dictionary(Text, TypeEntry)).Length is 0
 	LinkRound(Linker.Sample, (Linker.Go, Linker.Go), List(Text)).Known(Dictionary(Text, TypeEntry)).Length is 0
 	Wrapping.Known(Dictionary(Text, TypeEntry))("Strict/Character:Floor") is TypeEntry.CharacterEntry
+	Wrapping.Known(Dictionary(Text, TypeEntry), "Strict/Character").Length is 1
 	if entries.Length is not signatures.Length + 1
 		return known
 	mutable result = known
 	for signatures
-		if value is not in result
+		if (skip is "" or value.StartsWith(skip) is false) and value is not in result
 			result.Add(value, entries(index + 1))
 	result
 Types Texts

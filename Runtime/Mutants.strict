@@ -46,7 +46,8 @@ Open(lines Texts) Texts
 	failed = lines.Length > 0 and lines.Last.EndsWith(Uncompiled)
 	found = MutationReport(path, List(KeptMethod), lines).Survivors
 	failed then lines else Equivalence(path, Hint).Excuse(found, isWhole and part is "")
-RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number)) Number
+RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number)) Number slow
+	Sample.RunDep is 0 and Sample.RunSelf is 1
 	cache = MutationCache(path, isWhole)
 	held = part is "" then cache.Hold(TypeSource.Root + "/obj") else List(Text)
 	isFresh = part is not "" or cache.IsCurrent is false
@@ -147,3 +148,20 @@ IsBudgetFlag(instructions List(InstructionEntry), position Number) Boolean
 	next = position + 1 < instructions.Length then instructions(position + 1) else instructions(position)
 	isStarted = next.texts.Length > 2 then next.texts.Slice(0, 2) is Starting else false
 	next.kind is InstructionType.Invoke and isStarted
+RunDep Number slow
+	constant dep = ("has count Number", "Get Number", "\tcount")
+	constant main = ("has helper Tag", "constant Base = 1", "Path Number", "\tBase + helper.Get", "Run Number")
+	constant calls = ("\tShelfy(Tag(2)).Run is 3", "\tShelfy(Tag(2)).Path")
+	RunOn("obj/MutDep", dep, main + calls, "Shelfy")
+RunSelf Number slow
+	RunOn("obj/MutSelf", List(Text), ("Go(number Number) Number", "\tSelf.Go(2) > 0", "\tnumber + 1"), "Self")
+RunOn(folder Text, depLines Texts, mainLines Texts, name Text) Number slow
+	Directory.Create(folder)
+	dep = folder + "/Tag.strict"
+	main = folder + "/" + name + ".strict"
+	if depLines.Length > 0
+		File(dep).Write(Text.Combine(depLines, "\n"))
+	File(main).Write(Text.Combine(mainLines, "\n"))
+	File(BinaryFile(FileCompiler.Normalize(main)).Path.Replace(".strictbinary", ".mutations")).Delete
+	files = Execute.Source(List(Text) + main, ".", List(Text))
+	Execute(isMutating = true).Verify(main, ".", true, files, ResolveCheck.Inference(files)).code
