@@ -33,7 +33,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	source = Normalize(path)
 	sourced = BinarySources(files).Stamped(stamped)
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
-	missing = isParsed and judged is 0 then Mentions(File(source).ReadLines).Missing(files) else List(Text)
+	missing = isParsed and judged is 0 then Mentions(Fusion.Read(source)).Missing(files) else List(Text)
 	if missing.Length > 0
 		found = Locate(source, missing.First)
 		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, files + found))
@@ -166,9 +166,10 @@ IsOperand(node SyntaxNode, position Number) Boolean
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)
+	checker = DefaultCheck(inference)
 	for judged > 0 then List(Text) else files
-		if value is not source and DefaultCheck(inference).HasCheckedMembers(ResolveCheck.TypeName(value))
-			unresolved = unresolved + DefaultCheck(inference).Members(value, File(value).ReadLines)
+		if value is not source and checker.HasCheckedMembers(ResolveCheck.TypeName(value))
+			unresolved = unresolved + checker.Members(value, Fusion.Read(value))
 	for unresolved
 		logger.Log(value)
 	unresolved.Length is 0

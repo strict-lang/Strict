@@ -15,12 +15,12 @@ Of(path Text, others Texts = List(Text)) Texts slow
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
 	base = Directory.Files(root, "*.strict")
 	reached = Traverse(Add(IndexPaths(start), base), start, base, List(Text), types)
-	TypeChoice(File(path).Exists then File(path).ReadLines else List(Text), base).Chosen(reached, path)
+	TypeChoice(FileCompiler.Normalize(path) is in start then Fusion.Read(path) else List(Text), base).Chosen(reached, path)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
 	Plain.Folder(".", false) is Directory.Files(".", "*.strict")
-	if Directory.Exists(path) is false
+	if path.EndsWith(".strict") or Directory.Exists(path) is false
 		return List(Text)
 	mutable files = List(Text)
 	for isRecursive then ResolveCheck.Tree(path) else List(Text) + path
@@ -157,7 +157,7 @@ Package(name Text) Text
 	SourceFiles("C:/Missing").Package("Missing") is ""
 	if name is "Strict" or Directory.Exists("./" + name)
 		return name is "Strict" then "" else "./" + name
-	Directory.Exists(root + "/" + name) then root + "/" + name else ""
+	root is not "." and Directory.Exists(root + "/" + name) then root + "/" + name else ""
 PackageWith(type Text, projects Text) Text
 	SourceFiles("C:/Missing").PackageWith("Adder", ".") is "./Examples/NativeAdd"
 	for Directory.Directories(projects)
