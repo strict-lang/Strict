@@ -36,8 +36,8 @@ Close(slots List(VmValue)) List(VmValue)
 	Twice.Close(Listed)(0).text is "ab"
 	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
 	Frame(Machine(Doubling, deadline = 0.001), Twice.method, "D").Close(Listed)(ResultSlot).items.First.text is "Timeout"
-	stopped = machine.deadline > 0 or depth is 0 then MutationCache.Stop(machine.deadline) else ""
-	stopped is "" then Looping.ReturnSlots(slots) else MutationCache.Exhaust(slots, machine.deadline)
+	stopped = machine.deadline > 0 or depth is 0 then MutationCache.Stop(machine.deadline) else 0
+	stopped is 0 then Looping.ReturnSlots(slots) else MutationCache.Exhaust(slots, machine.deadline)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
 	Frame(Machine(Doubling, deadline = 0.001), Twice.method, "D").IsLate(End, 0)

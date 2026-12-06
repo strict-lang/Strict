@@ -73,9 +73,9 @@ Slot(folder Text) Texts
 Exhaust(slots List(VmValue), deadline = 0) List(VmValue)
 	MutationCache.Exhaust(Frame.Listed)(Frame.ResultSlot).kind is "Strict/Error"
 	MutationCache.Exhaust(Frame.Listed, 0.001)(Frame.ResultSlot).items.First.text is "Timeout"
-	stopped = Stop(deadline)
+	reason = Stop(deadline) is 2 then TestBudget.Expired else "Timeout"
 	mutable exhausted = slots
-	exhausted(Frame.ResultSlot) = VmValue.OfError(stopped is "" then "Timeout" else stopped)
+	exhausted(Frame.ResultSlot) = VmValue.OfError(reason)
 	exhausted
 Mark(machine Machine) Machine
 	MutationCache.Mark(Machine.Hello).prototypes.entries.Last.kind is Unspent.kind
@@ -108,11 +108,11 @@ Budget(result VmValue, machine Machine, limit = MaxItems) VmValue
 	VmValue.OfError("MemoryBudget")
 IsLate(machine Machine) Boolean
 	MutationCache.IsLate(Machine(Machine.Hello, deadline = 0.001)) and MutationCache.IsLate(Machine.Hello) is false
-	Stop(machine.deadline) is not ""
-Stop(deadline Number, step = 1) Text
-	MutationCache.Stop(0) is ""
-	MutationCache.Stop(0.001) is "Timeout"
-	MutationCache.Stop(0.001, 2) is ""
+	Stop(machine.deadline) is not 0
+Stop(deadline Number, step = 1) Number
+	MutationCache.Stop(0) is 0
+	MutationCache.Stop(0.001) is 1
+	MutationCache.Stop(0.001, 2) is 0
 	if step % Frame.CheckSteps is not 1
-		return ""
-	(deadline > 0 then Process.Elapsed > deadline else false) then "Timeout" else TestBudget.Expired
+		return 0
+	deadline > 0 and Process.Elapsed > deadline then 1 else TestBudget.Expired is "" then 0 else 2

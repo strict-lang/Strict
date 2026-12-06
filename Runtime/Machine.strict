@@ -157,8 +157,8 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	if depth > Invocation.MaxDepth
 		return VmValue.OfError("StackOverflow")
 	stopped = MutationCache.Stop(deadline)
-	if stopped is not ""
-		return VmValue.OfError(stopped)
+	if stopped is not 0
+		return VmValue.OfError(stopped is 1 then "Timeout" else TestBudget.Expired)
 	frame = Frame(value, method, owner, depth)
 	(isTracing or isSampling then SampledFrame(frame).Chosen(locals) else frame.Finish(locals))(Frame.ResultSlot)
 Call(call Invocation) VmValue
