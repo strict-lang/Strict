@@ -5,19 +5,29 @@ constant Unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
+	missing = Unhome(signed)
+	if missing.Length is 0
+		return round
 	stamps = round.linker.Sourced.Indexed
 	named = NamedFiles.Of(round.linker.Sourced.sources)
 	mutable homes = round.linker.Homes
 	mutable places = round.linker.Places
+	for missing
+		file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(value)))
+		homes(value) = Claim(file, named, stamps)
+		if file.source is in stamps and stamps(file.source) > 0
+			places(value) = file.source
+	LinkRound(round, linker = Linker(round.linker, Homes = homes, Places = places))
+Unhome(signed Texts) Texts
+	Single.Unhome(List(Text) + "Strict/Logger:") is ("Strict/Logger")
 	fresh = LinkFresh(round, LinkFresh.Unplaced)
+	mutable missing = List(Mutable(Text))
 	for signed
 		type = Signature(value).Type
-		if type is not in homes and type.IndexOf("(") < 0 and fresh.Covering(value) is ""
-			file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
-			homes(type) = Claim(file, named, stamps)
-			if file.source is in stamps and stamps(file.source) > 0
-				places(type) = file.source
-	LinkRound(round, linker = Linker(round.linker, Homes = homes, Places = places))
+		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and fresh.Covering(value) is ""
+			if type is not in missing
+				missing.Add(type)
+	missing
 Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
 	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Unknown
 	Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Homed

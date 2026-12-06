@@ -24,11 +24,39 @@ Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Te
 Precompile(signed Texts, positions Dictionary(Text, Number)) Dictionary(Text, TypeEntry) slow
 	Single.Precompile(Logging, Unplaced)("Strict/Logger:").Name is "Strict/Logger"
 	fresh = Probe(signed, positions).Unique
-	generated = Generating(fresh, Read(fresh))
+	compile = LinkCompile(round.linker)
+	absents = Absents(compile, fresh)
+	generated = Generate(compile, fresh, absents, ReadPrepared(compile, fresh, absents))
 	mutable compiled = Dictionary(Text, TypeEntry)
 	for fresh
 		compiled.Add(value, generated(index))
 	compiled
+Absents(compile LinkCompile, fresh Texts) List(Texts)
+	Single.Absents(LinkCompile(Single.round.linker), Logging).Length is 1
+	Homing.Absents(LinkCompile(Homing.round.linker), List(Text) + "Strict/Logger:Run").Length is 1
+	for fresh
+		wanted = Want(value)
+		type = Signature(value).Type
+		wanted.Length is 0 or compile.Own(type).Name is "" then List(Text) else compile.Absent(type, wanted)
+ReadPrepared(compile LinkCompile, fresh Texts, absents List(Texts)) List(Texts) slow
+	for fresh
+		IsReady(compile, value, absents(index)) then compile.Prepare(Signature(value).Type, absents(index)) else List(Text)
+Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)) List(TypeEntry)
+	constant empty = List(Texts) + List(Text)
+	Single.Generate(LinkCompile(Single.round.linker), List(Text), empty, empty).Length is 0
+	Single.Generate(LinkCompile(Single.round.linker), Logging, empty, empty).First.Name is "Strict/Logger"
+	Homing.Generate(Homing.Compile, List(Text) + "Strict/Logger:Run", empty, empty).First is BinaryLinks.Unknown
+	for fresh
+		type = Signature(value).Type
+		absent = absents(index)
+		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
+Compile LinkCompile
+	LinkCompile(round.linker)
+IsReady(compile LinkCompile, signature Text, absent Texts) Boolean
+	Single.IsReady(LinkCompile(Single.round.linker), "Strict/Logger:", List(Text))
+	Homing.IsReady(LinkCompile(Homing.round.linker), "Strict/Logger:Run", List(Text)) is false
+	Homing.IsReady(LinkCompile(Homing.round.linker), "Strict/Logger:Log", List(Text) + "Log")
+	Want(signature).Length is 0 or absent.Length > 0 or compile.Own(Signature(signature).Type).Name is ""
 Probe(signed Texts, positions Dictionary(Text, Number)) Texts
 	Twice.Probe(("Strict/Logger:", "Strict/B:Go"), ResolveCheck.Positions(LinkRound.Twice.signatures)) is ("Strict/B:Go")
 	LinkFresh(LinkRound.Cached, Unplaced).Probe(Logging, Unplaced).Length is 0
