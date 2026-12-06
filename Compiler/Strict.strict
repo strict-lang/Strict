@@ -38,7 +38,7 @@ Serve(resident Resident) slow
 	for as long as socket is not Error
 		request = resident.ReadRequest(socket)
 		cache = Reply(resident, request, socket, cache)
-		socket = cache.isDone then Resident.Unaccepted else resident.Accept(server, built)
+		socket = cache.IsDone then Resident.Unaccepted else resident.Accept(server, built)
 	resident.Close(server)
 Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerCache slow
 	arguments = resident.Arguments(request)
