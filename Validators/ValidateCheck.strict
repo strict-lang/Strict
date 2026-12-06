@@ -1,6 +1,11 @@
 has cached Dictionary(Text, Number) = Dictionary(Text, Number)
 constant EmptyPart = "Compiler/output/EmptyPart"
 constant StampDir = "Compiler/output/StampFolder"
+constant RefuseDir = "Compiler/output/KeyRefuse"
+constant RefuseEmpty = RefuseDir + "/Empty"
+constant RefuseReached = RefuseDir + "/Sub/Reached.strict"
+constant RefuseUnreached = RefuseDir + "/Unreached.strict"
+constant RefuseStamp = RefuseDir + "/Sub/obj/Reached.strict.validated"
 constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
 constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
 constant Found = ValidateCheck.CheckFile("A.strict", Faulty, List(Text), false) to Text
@@ -81,11 +86,23 @@ WriteStamp(path Text, key Text) slow
 	File(stamp).Write(key)
 Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Text slow
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
+	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
+	File(RefuseUnreached).Write("has a") is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
+	File(RefuseUnreached).Write("has b") is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is File(RefuseStamp).ReadText
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text) + "Rule") is not File(RefuseStamp).ReadText
+	File(RefuseUnreached).Delete is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
 	files = Files(folder)
 	reached = files.Length is 0 then files else sources.Of(files.First, files)
 	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, "*.strict") - reached) + mutations)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
+	Directory.Create(RefuseDir + "/Sub/obj") is not Error and File(RefuseReached).Write("Run\n\t2") is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseReached, RefuseDir, List(Text))) is not Error
+	File(RefuseReached).Write("Run\n\t3") is not Error
+	ValidateCheck.Key(RefuseReached, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
 	compiler = "strict.exe|" + File(Process.Current.executable).Modified
 	mutable lines = List(Mutable(Text)) + compiler
 	for paths
