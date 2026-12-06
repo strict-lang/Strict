@@ -61,6 +61,9 @@ IsSame(left VmValue, right VmValue) Boolean
 	IsSame(EmptyTextList, DimensionError) is false and IsSame(DimensionError, EmptyTextList) is false
 	IsSame(VmValue("Strict/Content/Cat", 0, "", OneTwo.items), VmValue("Strict/Cat", 0, "", OneTwo.items))
 	IsSame(VmValue("Strict/Dog", 0, "", OneTwo.items), VmValue("Strict/Cat", 0, "", OneTwo.items)) is false
+	IsSame(Undefined, Undefined) is false
+	if left is right
+		return left.kind is not "Number" or left.number is left.number
 	if left.kind is right.kind and left.kind is in ("Number", "Text", "Boolean", "None")
 		return left.kind is "Text" then left.text is right.text else left.number is right.number
 	compared = Comparable(left)
