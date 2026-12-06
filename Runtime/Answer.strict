@@ -38,6 +38,14 @@ Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh(".").Length is 1
 	changed = Changed
 	current is not folder then Dictionary(Text, TypeEntry) else Forget((changed + Spread(Head(changed))).Unique)
+Keep(current Text) Answer
+	Character.Keep("elsewhere").Types.Length is 0
+	Answer(Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 0
+	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
+	fresh = Fresh(current)
+	same = current is folder and fresh.Length is known.Length
+	kept = same then Types else List(TypeEntry)
+	Answer(value, known = fresh, Types = kept, signatures = same then signatures else List(Text))
 Forget(names Texts) Dictionary(Text, TypeEntry)
 	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
 	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0

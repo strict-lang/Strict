@@ -57,7 +57,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	Socket.Output(socket)
 	isCode = Scripted.IsRun(arguments)
 	needsKnown = isCode is false and arguments.Length > 0 and arguments(0) is in ("build", "test")
-	answer = Log(CommandLimit(arguments).Armed, needsKnown then Answer(last, known = last.Fresh(folder)) else last)
+	answer = Log(CommandLimit(arguments).Armed, needsKnown then last.Keep(folder) else last)
 	TestBudget.Limit(0, "")
 	File(Scripted.Path).InMemory("")
 	Socket.Output(0)
@@ -97,7 +97,7 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 		return Answer(command is in Command.Informing then 0 else 2, known)
 	if command is in ("build", "check", "update", "format", "suggest")
 		return command is "build" then NativeAnswer(command, rest, known, emission) else Tool(command, rest, known)
-	command is "test" then Examine(rest, known, last.inferred, emission) else Answer(Command.Launch(rest, folder), known)
+	command is "test" then Examine(rest, last) else Answer(Command.Launch(rest, folder), known)
 Tool(command Text, rest Texts, known = Dictionary(Text, TypeEntry)) Answer slow
 	if command is "format"
 		logger.Log(Command.Format(rest(0)))
@@ -122,26 +122,27 @@ Check(checker ValidateCheck, rest Texts) Number slow
 	issues
 Update(updater Repositories, folder Text) slow
 	logger.Log("Updated " + updater.Update(folder) + " packages in " + folder)
-Examine(rest Texts, known Dictionary(Text, TypeEntry), inferred InferenceCache, emission = EmissionMemory.Empty) Answer slow
-	"nightly" is in rest then Answer(Nightly(rest), known) else Testing(rest, known, inferred, emission)
+Examine(rest Texts, last Answer) Answer slow
+	"nightly" is in rest then Answer(Nightly(rest), last.known) else Testing(rest, last)
 Nightly(rest Texts) Number slow
 	if File(rest(0)).Exists is false
 		return Folders.Nightly(rest(0), rest(1)) + Command.Native("test", (rest(0), rest(1), "native"))
 	unit = Execute.Serve(rest(0), rest(1), true).code
 	unit > 0 then unit else Execute("*").Serve(rest(0), rest(1), true).code
-Testing(rest Texts, known = Dictionary(Text, TypeEntry), inferred = InferenceCache.None, emission = EmissionMemory.Empty) Answer slow
+Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 	Strict.Testing(("Missing.strict", ".")).code is 1
+	Strict.Testing(("Missing.strict", "."), Answer.Character).Types.Length is 0
 	request = TestRequest(rest)
 	if request.Message is not ""
 		logger.Log(request.Message)
-		return Answer(2, known)
+		return Answer(2, last.known)
 	if request.Option is "-"
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in ("values", "trace", "profile", "sampled")
-		return Answer(Trace(request, rest), known)
-	execute = request.Executing(known, inferred)
+		return Answer(Trace(request, rest), last.known)
+	execute = request.Executing(last.known, last.inferred, last.Types, last.signatures)
 	if request.Option is in ("lines", "native")
-		return NativeAnswer("test", rest, known, emission)
+		return NativeAnswer("test", rest, last.known, last.emission)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)
 NativeAnswer(command Text, rest Texts, known Dictionary(Text, TypeEntry), emission EmissionMemory) Answer
 	mutable commands = Command
