@@ -5,6 +5,7 @@ constant RefuseDir = "Compiler/output/KeyRefuse"
 constant RefuseEmpty = RefuseDir + "/Empty"
 constant RefuseReached = RefuseDir + "/Sub/Reached.strict"
 constant RefuseUnreached = RefuseDir + "/Unreached.strict"
+constant RefuseAdded = RefuseDir + "/Added.strict"
 constant RefuseStamp = RefuseDir + "/Sub/obj/Reached.strict.validated"
 constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
 constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
@@ -83,6 +84,13 @@ Stale(at Text, files Texts, key Text) Texts slow
 			value
 WriteStamp(path Text, key Text) slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.WriteStamp(EmptyPart, "key") is not Error
+	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
+	File(RefuseUnreached).Exists is false or File(RefuseUnreached).Delete is not Error
+	File(RefuseAdded).Write("has c") is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
+	File(RefuseAdded).Rename(RefuseUnreached) is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	File(RefuseUnreached).Delete is not Error
 	stamp = path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ".validated" else path + "/obj/Validated.stamp"
 	Directory.Create(Path(stamp).PathOnly.text)
 	File(stamp).Write(key)
@@ -105,6 +113,11 @@ Stamp(paths Texts, rules Texts) Text slow
 	File(RefuseStamp).Write(ValidateCheck.Key(RefuseReached, RefuseDir, List(Text))) is not Error
 	File(RefuseReached).Write("Run\n\t3") is not Error
 	ValidateCheck.Key(RefuseReached, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	Directory.Create(RefuseEmpty) is not Error
+	File(RefuseAdded).Exists is false or File(RefuseAdded).Delete is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
+	File(RefuseAdded).Write("has c") is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
 	compiler = "strict.exe|" + File(Process.Current.executable).Modified
 	mutable lines = List(Mutable(Text)) + compiler
 	for paths
