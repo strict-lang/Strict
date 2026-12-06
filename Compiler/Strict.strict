@@ -34,26 +34,27 @@ Serve(resident Resident) slow
 		return server
 	built = File(Process.Current.executable).Modified
 	mutable socket = resident.Accept(server, built)
-	mutable answer = Answer(0, Dictionary(Text, TypeEntry))
+	mutable cache = AnswerCache
 	for as long as socket is not Error
 		request = resident.ReadRequest(socket)
-		answer = Reply(resident, request, socket, answer)
-		isEnded = answer is Error or resident.Arguments(request) is (Resident.Stopping)
-		socket = isEnded then Resident.Unaccepted else resident.Accept(server, built)
+		cache = Reply(resident, request, socket, cache)
+		socket = cache.isDone then Resident.Unaccepted else resident.Accept(server, built)
 	resident.Close(server)
-Reply(resident Resident, request Text, socket Number, last Answer) Answer slow
+Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerCache slow
 	arguments = resident.Arguments(request)
 	isStopping = arguments is (Resident.Stopping)
 	isAnswered = isStopping is false and resident.IsCurrent(request, Resident.Variables)
 	started = isAnswered and Scripted.IsRun(arguments) is false then Time.Now else 0
+	last = cache.For(resident.Folder(request))
 	stamped = isAnswered then GenerateAnswer(resident, request, socket, last, started) else last
 	resident.FreePort(request)
 	if stamped is Error
-		return Error(FailedRequest(resident).Report(socket, stamped to Text))
+		logger.Log(FailedRequest(resident).Report(socket, stamped to Text))
+		return AnswerCache(cache.entries, true)
 	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
 	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
 	resident.End(socket, code)
-	stamped
+	cache.Keep(resident.Folder(request), stamped, isStopping)
 GenerateAnswer(resident Resident, request Text, socket Number, last Answer, started = 0) Answer slow
 	arguments = resident.Arguments(request)
 	home = Directory.Current

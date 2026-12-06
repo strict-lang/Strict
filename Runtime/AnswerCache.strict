@@ -1,0 +1,29 @@
+has entries List(Answer) = List(Answer)
+has isDone Boolean = false
+constant Limit = 4
+constant First = Answer(0, Answer.Known, "A")
+constant Second = Answer(0, Answer.Known, "B")
+constant Third = Answer(0, Answer.Known, "C")
+constant Fourth = Answer(0, Answer.Known, "D")
+constant Fifth = Answer(0, Answer.Known, "E")
+constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Third).Keep("D", Fourth).Keep("A", First).Keep("E", Fifth)
+For(folder Text) Answer
+	AnswerCache.For("A").known.Length is 0
+	AnswerCache(List(Answer) + First).For("A").folder is "A"
+	AnswerCache((First, Second)).For("B").folder is "B"
+	for entries
+		if value.folder is folder
+			return value
+	Answer(0, Dictionary(Text, TypeEntry))
+Keep(folder Text, answer Answer, isStopping = false) AnswerCache
+	AnswerCache.Keep("A", First).Keep("B", Second).For("A").folder is "A"
+	Five.For("B").folder is ""
+	Five.For("A").folder is "A"
+	if folder is ""
+		return AnswerCache(entries, isStopping)
+	mutable kept = List(Mutable(Answer))
+	for entries
+		if value.folder is not folder
+			kept.Add(value)
+	kept.Add(answer)
+	AnswerCache(kept.Length > Limit then kept.Slice(kept.Length - Limit, Limit) else kept, isStopping)
