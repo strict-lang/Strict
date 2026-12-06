@@ -53,9 +53,10 @@ CountStored(path Text) Number slow
 	if path.EndsWith(".strict") is false or File(cache.Path).Exists is false
 		return Number.NotFound
 	entries = cache.Head(File(cache.Path).ReadBytes)
-	if BinaryLinks(cache).IsTested(entries) is false
+	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
 		return Number.NotFound
-	Count(EntryDecoder.Of(entries(1).content).Select("", List(Text) + TestCodegen.Runner))
+	decoder = EntryDecoder.Of(entries(1).content)
+	decoder.Has(TestCodegen.Runner) then Count(decoder.Select("", List(Text) + TestCodegen.Runner)) else Number.NotFound
 Natives(path Text) Texts slow
 	SlowTests.Natives("Missing.strict").Length is 0
 	for File(path).Exists then File(path).ReadLines else List(Text)

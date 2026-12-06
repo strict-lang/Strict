@@ -46,7 +46,7 @@ Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	PendingFile.Save(PendingBytes) is not Error
 	Folders.Pending(List(Text) + PendingPath, false).Length is 0
 	Folders.Pending(List(Text) + PendingPath, true).Length is 1
-	named = (files.Length is 1 then NamedFiles.None else NamedFiles.Project(files)).Stamped(files)
+	named = files.Length is 1 then NamedFiles.None else NamedFiles.Project(files).Stamped(files)
 	for files
 		if IsChanged(value, named) or isMutating and MutationCache(value, isFull).IsCurrent is false
 			value

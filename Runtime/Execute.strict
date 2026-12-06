@@ -69,7 +69,7 @@ Source(stale Texts, root Text, sources Texts) Texts
 Stale(paths Texts) Texts
 	if selection is not "" and selection is not "*"
 		return paths
-	named = (paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths)).Stamped(paths)
+	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths).Stamped(paths)
 	for paths
 		isCurrent = IsEdited(value) is false and named.IsPassed(value)
 		isPassed = selection is not "*" or SlowTests.IsPassed(value)
