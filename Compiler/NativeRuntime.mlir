@@ -10963,15 +10963,14 @@
   ^none:
     return %zero : f64
   }
-  func.func private @strict_is_failure(%value: f64) -> i1 {
+  func.func private @strict_is_failure(%value: f64) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
     %shift = arith.constant 48 : i64
     %errorTag = arith.constant 32762 : i64
-    %valueTag = arith.constant 32763 : i64
+    %one = arith.constant 1 : i64
     %bits = arith.bitcast %value : f64 to i64
     %tag = arith.shrui %bits, %shift : i64
-    %isError = arith.cmpi eq, %tag, %errorTag : i64
-    %isValue = arith.cmpi eq, %tag, %valueTag : i64
-    %isFailure = arith.ori %isError, %isValue : i1
+    %diff = arith.xori %tag, %errorTag : i64
+    %isFailure = arith.cmpi ule, %diff, %one : i64
     return %isFailure : i1
   }
   func.func private @strict_failed_error(%value: f64) -> f64 {
@@ -12485,7 +12484,7 @@
     %set = func.call @strict_list_set(%copied, %index, %element) : (f64, f64, f64) -> f64
     return %copied : f64
   }
-  func.func private @strict_list_length(%list: f64) -> f64 {
+  func.func private @strict_list_length(%list: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %empty = arith.cmpf oeq, %list, %zero : f64
     cf.cond_br %empty, ^none, ^some
@@ -12498,11 +12497,16 @@
   }
   func.func private @strict_list_get(%list: f64, %index: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
-    %length = func.call @strict_list_length(%list) : (f64) -> f64
     %negative = arith.cmpf olt, %index, %zero : f64
+    cf.cond_br %negative, ^wrap, ^direct
+  ^wrap:
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
     %wrapped = arith.addf %index, %length : f64
-    %chosen = arith.select %negative, %wrapped, %index : f64
-    %at = arith.fptosi %chosen : f64 to i64
+    %wrappedAt = arith.fptosi %wrapped : f64 to i64
+    %wrappedValue = func.call @strict_list_at(%list, %wrappedAt) : (f64, i64) -> f64
+    return %wrappedValue : f64
+  ^direct:
+    %at = arith.fptosi %index : f64 to i64
     %value = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
     return %value : f64
   }
