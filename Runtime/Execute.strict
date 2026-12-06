@@ -21,6 +21,9 @@ constant MidMain = "obj/StoreMid/Main.strict"
 constant MidDir = Directory.Create("obj/StoreMid") is not Error and File("obj/StoreMid/obj/Main.strictbinary").Delete is not Error
 constant MidReady = MidDir and File(MidDep).Write("Go Number\n\t1") is not Error and File(MidMain).Write("Run Number\n\tDep.Go") is not Error
 constant MidStamped = MidReady then BinarySources((MidMain, MidDep)).Stamped else Unstamped
+constant StaleDep = "Compiler/output/StaleOne/Dep.strict"
+constant StaleMain = "Compiler/output/StaleOne/Main.strict"
+constant StaleOld = BinaryFile.Probe.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
 Run(arguments Texts) Number
 	paths = List(Text) + arguments(0)
 	failed = Failures(paths, Stale(paths), arguments(1), true)
@@ -66,7 +69,17 @@ Source(stale Texts, root Text, sources Texts) Texts
 	if stale.Length is 0 or sources.Length > 0
 		return stale.Length is 0 then List(Text) else sources
 	SourceFiles(root).Of(FileCompiler.Normalize(stale.First), stale)
-Stale(paths Texts) Texts
+Stale(paths Texts) Texts slow
+	Directory.Create("Compiler/output/StaleOne") is not Error and File(StaleDep).Write("Go Number\n\t1") is not Error
+	File(StaleMain).Write("Run Number\n\tDep.Go + 1") is not Error
+	Execute.Test(StaleMain, ".") is 0 and Execute.Stale(List(Text) + StaleMain).Length is 0
+	File(StaleMain).Write("Run Number\n\tDep.Go + 2") is not Error
+	Execute.Stale(List(Text) + StaleMain).Length is 1
+	Execute.Test(StaleMain, ".") is 0 and Execute.Stale(List(Text) + StaleMain).Length is 0
+	File(StaleDep).Write("Go Number\n\t2") is not Error
+	Execute.Stale(List(Text) + StaleMain).Length is 1
+	BinaryFile(StaleMain).Save(StaleOld) is not Error
+	Execute.Stale(List(Text) + StaleMain).Length is 1
 	if selection is not "" and selection is not "*"
 		return paths
 	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths).Stamped(paths)
