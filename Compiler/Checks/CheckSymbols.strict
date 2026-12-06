@@ -1,0 +1,18 @@
+has logger
+constant BuildSeconds = 120
+constant Folder = "Compiler/output/Symbols"
+constant Pdbs = " Compiler\\output\\Symbols\\Named.pdb Compiler\\output\\Symbols\\Named.new.pdb"
+constant Named = "Run\n\tlogger.Log(\"named\")"
+constant Building = "/c set STRICT_SYMBOLS=1&& set STRICT_SERVER=0&& \""
+Run Number
+	if Platform.Current is not Platform.Windows
+		return 0
+	program = Folder + "/Named.strict"
+	written = Directory.Create(Folder) is not Error and File(program).Write(Named) is not Error
+	strict = Process.Find(CheckTests.Tool).executable
+	built = Process.RunTool("cmd", Building + strict + "\" build " + program, BuildSeconds)
+	found = Process.RunTool("findstr", "/m Named_Run" + Pdbs)
+	if written is false or built.exitCode is not 0 or found.Output.Trim is ""
+		return Error("SymbolsMissing: STRICT_SYMBOLS=1 build of " + program + " has no Named_Run in its pdb " + built.Output)
+	logger.Log("CheckSymbols passed: " + found.Output.Trim + " names Named_Run")
+	0

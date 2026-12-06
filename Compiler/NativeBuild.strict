@@ -118,7 +118,7 @@ IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
 	inputs = (base + ".mlir", Process.Current.executable, Release(base).Icon) + sources.Files + headers
 	previous = File(base + ".mlir")
-	isCross = isAndroid or isIOS or tools.isWeb or tools.cpu is not "native"
+	isCross = isAndroid or isIOS or tools.isWeb or tools.cpu is not "native" or LldLink.IsUnnamed(base)
 	if isCross or previous.Exists is false or sources.IsCurrent(tools.Executable(base), inputs) is false
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir

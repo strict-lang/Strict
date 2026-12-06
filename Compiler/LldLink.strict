@@ -4,6 +4,8 @@ constant Plain = " \"a b.o\" -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib -o \"
 constant Probed = " \"C:\\\\L\\\\lld-link\" \"-out:x.exe\" \"-defaultlib:libcmt\" \"-libpath:C:\\\\K\\\\x64\" \"C:\\\\s\\\\strict.exe\""
 constant Host = LldLink(Toolchain(Platform.Current, "."))
 constant Driven = Host.Driver
+constant IsSymbols = Process.Variable("STRICT_SYMBOLS") is "1"
+constant Symbolic = " -Wl,/DEBUG -Wl,/OPT:REF -Wl,/OPT:ICF"
 Tokens(arguments Text) Texts
 	Host.Tokens(" \"a b.o\" -O3 -o \"x\"") is ("\"a b.o\"", "-O3", "-o", "\"x\"")
 	mutable tokens = List(Mutable(Text))
@@ -14,6 +16,7 @@ Tokens(arguments Text) Texts
 			tokens = tokens + (value.Split(" ") - "")
 	tokens
 Translate(arguments Text) Text
+	Host.Translate(" \"a.o\" -o \"x.exe\"" + Symbolic) is " \"a.o\" -out:\"x.exe\" /DEBUG /OPT:REF /OPT:ICF"
 	Host.Translate(Plain) is " \"a b.o\" clang_rt.builtins-x86_64.lib -out:\"x.exe\" -Brepro gdi32.lib"
 	Host.Translate(" \"a.o\" -x none -flto=thin -o \"x.exe\"") is ""
 	tokens = Tokens(arguments)
@@ -46,6 +49,9 @@ Driver Texts slow
 		if value.IndexOf("lld-link") > 0 and value.Trim.StartsWith("\"")
 			return Separate(value)
 	List(Text)
+IsUnnamed(base Text) Boolean
+	Host.IsUnnamed("Compiler/output/missing") is IsSymbols
+	IsSymbols and File(base + ".pdb").Exists is false and File(base + ".new.pdb").Exists is false
 Separate(line Text) Texts
 	Host.Separate(Probed) is ("C:\\L\\lld-link", " \"-defaultlib:libcmt\" \"-libpath:C:\\K\\x64\"")
 	tokens = Tokens(line.Replace("\\\\", "\\"))
@@ -57,9 +63,10 @@ Separate(line Text) Texts
 Run(arguments Text) ProcessResult slow
 	Host.Run(" \"Compiler/output/none.o\" -o \"Compiler/output/none.exe\"").HasFailed
 	isPlain = tools.platform is Platform.Windows and tools.target is "" and tools.isWeb is false
-	direct = isPlain and Driven.Length is 2 then Translate(arguments) else ""
+	linking = IsSymbols and isPlain and WindowsLink.IsGnu is false then arguments + Symbolic else arguments
+	direct = isPlain and Driven.Length is 2 then Translate(linking) else ""
 	driver = ToolRunner(tools.Locate("clang"))
 	if direct is ""
-		return driver.Execute(arguments, "Linking")
+		return driver.Execute(linking, "Linking")
 	linked = ToolRunner(Driven.First).Execute(Driven.Last + direct, "Linking")
-	linked.HasFailed then driver.Execute(arguments, "Linking") else linked
+	linked.HasFailed then driver.Execute(linking, "Linking") else linked
