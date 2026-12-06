@@ -70,8 +70,12 @@ IsFresh(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 	Probe.IsFresh(Packing + ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))) is false
 	if IsCurrent(entries, known) is false or entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
 		return false
-	own = EntryDecoder.Of(entries(1).content)
-	entries.Last.Name is not "links" or LinkedHomes(value).AreLinked(entries.Last, own, known)
+	if entries.Last.Name is not "links"
+		return true
+	homes = LinkedHomes(value)
+	if homes.AreFresh(entries.Last, entries(1), File(Path).Modified)
+		return true
+	homes.AreLinked(entries.Last, EntryDecoder.Of(entries(1).content), known)
 Uncheck(paths Texts, stamps = Dictionary(Text, Number)) Texts
 	Probe.Uncheck(List(Text) + "./Missing.strict") is ("./Missing.strict")
 	for paths

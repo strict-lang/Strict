@@ -6,6 +6,7 @@ constant Tab = "\t"
 constant Kind = "linked home"
 constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
 constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
+constant MissingOwn = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing"))
 Open(parts Texts) List(ZipEntry)
 	BinaryLinks.Written and User.Open(Homing).Length is 2
 	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
@@ -115,18 +116,28 @@ AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number)) Bo
 	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
 	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello) is false
 	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
-	summaries = Summaries(lines)
+	mutable summaries = List(Mutable(Texts))
+	for lines
+		summaries.Add(Summary(value.Split("\t")))
 	stamps = StampAll(summaries, known)
-	offered = own.Offered
 	for lines
 		parts = value.Split("\t")
 		isOwn = parts.Length is 3 and parts(0) is ""
 		asked = isOwn and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
-		isFitting = isOwn then parts(1) is not "" and (asked - offered).Length is 0 else Fits(parts, summaries(index), stamps)
-		if isFitting is false
+		if isOwn then parts(1) is "" or (asked - own.Offered).Length > 0 else Fits(parts, summaries(index), stamps) is false
 			return false
 	true
-Summaries(lines Texts) List(Texts)
-	User.Summaries(List(Text) + "\tA\tRun").First is ("0")
-	for lines
-		Summary(value.Split("\t"))
+AreFresh(links ZipEntry, own ZipEntry, built Number) Boolean
+	BinaryLinks.Written and User.AreFresh(BinaryLinks.Pointing, BinaryFile.Packing(1), Time.Now)
+	User.AreFresh(Unlinked, BinaryFile.Packing(1), Time.Now) is false
+	User.AreFresh(BinaryLinks.Pointing, BinaryFile.Packing(1), 1) is false
+	User.AreFresh(MissingOwn, BinaryFile.Packing(1), Time.Now) is false
+	for ByteEncoder(links.content).Spell(0, links.content.Length).Lines
+		parts = value.Split(Tab)
+		path = parts.Length is 3 and parts(0) is not "" then Location(parts) else ""
+		asked = parts.Length is 3 and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
+		isSelf = parts.Length is 3 and parts(0) is "" and (asked - EntryDecoder.Of(own.content).Offered).Length is 0
+		isOther = path is not "" and File(path).Exists and File(path).Modified <= built
+		if parts.Length is not 3 or parts(1) is "" or (parts(0) is "" then isSelf is false else isOther is false)
+			return false
+	true
