@@ -1,4 +1,5 @@
 has lines Texts
+constant Sizing = ("constant Size = \"ab\".Length", "has size = Size")
 constant Paired = Scope(("a", "b"), ("N", "M"))
 constant Custom = Scope(List(Text) + "from", List(Text) + "c")
 constant Pairs = Scope(List(Text) + "from", List(Text) + "x,y")
@@ -60,9 +61,20 @@ Of(methods Scope, members Scope, names Texts) Scope
 ConstantType(name Text) Text
 	Defaults(("has a = B", "constant B = 3")).ConstantType("B") is "Number"
 	Defaults(List(Text)).ConstantType("B") is ""
+	Defaults(Sizing).ConstantType("Size") is ""
 	for lines
 		if value.StartsWith("constant " + name + " ")
-			return HeaderTokens(Tokenizer(value).Tokens).DeclaredType(1)
+			tokens = Tokenizer(value).Tokens
+			return "." is in tokens then "" else HeaderTokens(tokens).DeclaredType(1)
+	""
+CheckTyped(tokens Texts) Text
+	Defaults(Sizing).CheckTyped(Tokenizer("has size = Size").Tokens).StartsWith("MemberTypeNeeded: size = Size")
+	Defaults(("constant Max = 5", "has limit = Max")).CheckTyped(Tokenizer("has limit = Max").Tokens) is ""
+	if tokens.Length is not 4 or tokens(2) is not "=" or ConstantType(tokens(3)) is not ""
+		return ""
+	for lines
+		if value.StartsWith("constant " + tokens(3) + " ")
+			return "MemberTypeNeeded: " + tokens(1) + " = " + tokens(3) + ", the type its call returns is not known, write it"
 	""
 ConstantScope(end Number) Scope
 	Defaults(("constant A", "constant B = 10", "constant C")).ConstantScope(3).TypeOf("C") is "11"

@@ -51,7 +51,7 @@ MemberScope Scope
 	TypeShape("has count Number", "constant Limit = 3").MemberScope.TypeOf("count") is "Number"
 	TypeShape("has count Number", "constant Limit = 3").MemberScope.names.Length is 1
 	TypeShape("has count Number", "", "Run").MemberScope.names.Length is 1
-	TypeShape("constant Cached = Engine.Made(3)", "has engine = Cached").MemberScope.TypeOf("engine") is "Engine"
+	TypeShape("constant Max = 5", "has limit = Max").MemberScope.TypeOf("limit") is "Number"
 	mutable names = List(Mutable(Text))
 	mutable types = List(Mutable(Text))
 	for lines.Slice(0, MembersEnd)

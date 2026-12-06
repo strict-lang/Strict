@@ -34,7 +34,7 @@ CheckSupport(path Text, lines Texts) Texts
 	Counting.CheckSupport("A", List(Text) + "has value Number").Length is 1
 	Counting.CheckSupport("A", List(Text) + "L(prices Numbers with Step 0.5) Number").First is Unstepped
 	named = LoopNames(path, lines) + LoopParameters(path, lines) + Members(path, lines)
-	Defaults(path, lines) + Keyword(path, lines) + named + Steps(List(Text)).CheckNumbering(path, lines)
+	CheckDefaults(path, lines) + Keyword(path, lines) + named + Steps(List(Text)).CheckNumbering(path, lines)
 Members(path Text, lines Texts) Texts
 	Coupled.Members("A", ("has value Number", "has pair Couple")).Length is 2
 	ValueMembers(path, lines) + OpenMembers(path, lines)
@@ -143,16 +143,16 @@ LoopParameters(path Text, lines Texts) Texts
 				if value is in LoopVariables
 					issues.Add(ResolveCheck.Locate(path, line, "LoopNameMustNotBeDeclared: " + value))
 	issues
-Defaults(path Text, lines Texts) Texts
+CheckDefaults(path Text, lines Texts) Texts
 	Counting.CheckSupport("A.strict", Sized).First.StartsWith("A.strict:line 1: UnsupportedDefault: size, ")
 	Counting.CheckSupport("A.strict", ("has a Number = 5", "has c Numbers = List(Number)")).Length is 0
 	Counting.CheckSupport("A.strict", List(Text) + "has b Text = Text(other)").Length is 1
-	Counting.Defaults("A.strict", Defaulted).Length is 0
+	Counting.CheckDefaults("A.strict", Defaulted).Length is 0
 	shape = TypeShape(lines)
 	for lines
 		tokens = Tokenizer(value).Tokens
 		isDefault = shape.IsMemberLine(value) and value.StartsWith("constant ") is false and tokens.Index("=") > 0
-		issue = isDefault then Issue(tokens) else ""
+		issue = isDefault then Issue(tokens) + Defaults(lines).CheckTyped(tokens) else ""
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
 Issue(tokens Texts) Text
