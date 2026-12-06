@@ -3,8 +3,9 @@ constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("
 constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
 constant Found = ValidateCheck.CheckFile("A.strict", Faulty, List(Text), false) to Text
 Run(folder Text, root Text) Number
-	mutations = Mutations(ResolveCheck.AllFiles(root))
-	sources = SourceFiles(root).WithProject
+	isFile = folder.EndsWith(".strict")
+	mutations = isFile then List(Text) else Mutations(ResolveCheck.AllFiles(root))
+	sources = isFile then SourceFiles(root) else SourceFiles(root).WithProject
 	mutable issues = 0
 	for Parts(folder)
 		started = Process.Elapsed

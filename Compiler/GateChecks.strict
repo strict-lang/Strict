@@ -6,7 +6,8 @@ constant Missing = GateChecks("no.exe")
 constant Slow = "Skipped the slow native tests and check programs on this machine ("
 constant SlowBytes = 2e10
 constant Rerun = "); STRICT_FULL_GATE=1 runs them"
-constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), Process.Executed(0), GpuMemory.HostTotal)
+constant CoreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
+constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), CoreCount, GpuMemory.HostTotal)
 Refusal Text slow
 	Missing.Refusal.StartsWith("CheckTests (1 of 9 run)") or Intermediates.IsWindows is false or IsSlowMachine
 	if Intermediates.IsWindows is false or IsSlowMachine
@@ -23,8 +24,12 @@ Gate(checks Texts) Texts
 	Missing.Gate(Intermediates.Natively).Length is (IsSlowMachine then 0 else 5)
 	if IsSlowMachine is false
 		return checks
-	logger.Log(Skipping(Process.Executed(0), GpuMemory.HostTotal))
+	logger.Log(Skipping(CoreCount, GpuMemory.HostTotal))
 	checks - Intermediates.Natively
+Cores(executed Number, processors Text) Number
+	Missing.Cores(8, "128") is 128 and Missing.Cores(8, "") is 8 and Missing.Cores(16, "bad") is 16
+	parsed = processors is "" then 0 else processors to Number
+	parsed is Error then executed else executed.Maximum(parsed)
 IsSlow(bootstrap Text, full Text, cores Number, bytes Number) Boolean
 	GateChecks.IsSlow("1", "", 128, 2e11) and GateChecks.IsSlow("", "", 8, 2e11) and GateChecks.IsSlow("", "", 16, 1.7e10)
 	GateChecks.IsSlow("", "", 128, 2e11) is false and GateChecks.IsSlow("", "", 16, 0) is false
@@ -36,7 +41,7 @@ Skipping(cores Number, bytes Number) Text
 Command(program Text) Text
 	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=")
 	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
-	threads = "&& set STRICT_THREADS=" + Threads(Process.Executed(0))
+	threads = "&& set STRICT_THREADS=" + Threads(CoreCount)
 	"/c set STRICT_CHECKED=" + target + threads + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
 Threads(processors Number) Number
 	Missing.Threads(4) is 4 and Missing.Threads(128) is 16 and Missing.Threads(1) is 1
