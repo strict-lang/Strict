@@ -1,6 +1,7 @@
 has pattern Text
 has steps List(RegexStep)
 has prefix Text
+has anchor Text
 has firstStep Number
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
@@ -16,6 +17,7 @@ from(text Text)
 	pattern = text
 	steps = RegexParser(text).Parsed
 	prefix = Prefix(steps)
+	anchor = RegexStep.Anchor(steps)
 	firstStep = FirstStep(steps)
 FirstStep(parsed List(RegexStep)) Number
 	Regex("(\\w+)=").firstStep is 2
@@ -127,6 +129,8 @@ Next(machine RegexMachine, start Number, withGroups = true) Numbers
 	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
 	Pair.Next(RegexMachine(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
 	Pair.Next(RegexMachine(Pair.steps, "x, a"), 0).Length is 0
+	if anchor is not "" and machine.text.IndexOf(anchor, start) < 0
+		return List(Number)
 	if prefix is ""
 		return machine.Find(start, withGroups)
 	begun = machine.text.IndexOf(prefix, start)

@@ -42,3 +42,29 @@ IsLiteral Boolean
 	NotNewLine.IsLiteral is false and RegexStep(Save, (97, 97)).IsLiteral is false
 	RegexStep(Consume, (97, 97, 100, 102)).IsLiteral is false
 	Kind is Consume and isNegated is false and ranges.Length is 2 then ranges(0) is ranges(1) else false
+Anchor(parsed List(RegexStep)) Text
+	RegexStep.Anchor(RegexParser("([A-Za-z_]+)\\.append\\(([^()]*)\\)").Parsed) is ".append("
+	RegexStep.Anchor(RegexParser("a|b").Parsed) is ""
+	RegexStep.Anchor(RegexParser("ab?cd").Parsed) is "cd"
+	mutable best = ""
+	mutable current = ""
+	mutable position = 0
+	for as long as position < parsed.Length
+		step = parsed(position)
+		kept = step.Kind is Save then current else ""
+		current = step.IsLiteral then current + Character(step.ranges.First) to Text else kept
+		best = current.Length > best.Length then current else best
+		position = Skip(parsed, position)
+	best
+Skip(parsed List(RegexStep), at Number) Number
+	RegexStep.Skip(RegexParser("a|b").Parsed, 1) is 5
+	RegexStep.Skip(RegexParser("a*").Parsed, 1) is 4
+	RegexStep.Skip(RegexParser("ab").Parsed, 1) is 2
+	step = parsed(at)
+	if step.Kind is Jump and step.First > 0
+		return at + step.First
+	if step.Kind is not Split or step.First <= 0 or step.Second <= 0
+		return at + 1
+	target = at + step.First.Maximum(step.Second)
+	end = target > at and target - 1 < parsed.Length then parsed(target - 1) else RegexStep(Consume)
+	end.Kind is Jump and end.First > 0 then target - 1 + end.First else target
