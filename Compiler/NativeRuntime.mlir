@@ -4101,8 +4101,8 @@
     %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
     %zero = llvm.mlir.constant(0 : i64) : i64
     %one = llvm.mlir.constant(1 : i64) : i64
-    // about 0.1 ms of spinning before sleeping: spinning workers slow down the threads sharing their cores
-    %limit = llvm.mlir.constant(2000 : i64) : i64
+    // about 0.01 ms of spinning before sleeping: spinning workers slow down the threads sharing their cores
+    %limit = llvm.mlir.constant(200 : i64) : i64
     llvm.br ^wait(%zero, %zero : i64, i64)
   ^wait(%seen: i64, %spins: i64):
     %current = llvm.load %jobSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
