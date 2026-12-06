@@ -46,7 +46,7 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Number
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
-	mutable host = Execute(value, sourceStamps = checked.Indexed)
+	mutable host = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
 	types = InferenceDisk(root).Load(files, host.sourceStamps)
 	mutable failed = 0
 	for paths
@@ -56,7 +56,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 		if got.code is 0 and isQuiet is false and quietUntil is 0
 			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
 		failed = failed + got.code
-	failed
+	LinkCache(root).Save(checked, host.known, paths, failed)
 Cache(path Text) Number
 	Execute.Cache("Missing.strict") is 0
 	Execute(isMutating = true).Cache("Missing.strict") is 0
