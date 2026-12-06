@@ -12503,6 +12503,10 @@
     %wrapped = arith.addf %index, %length : f64
     %chosen = arith.select %negative, %wrapped, %index : f64
     %at = arith.fptosi %chosen : f64 to i64
+    %value = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
+    return %value : f64
+  }
+  func.func private @strict_list_at(%list: f64, %at: i64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     // f64 items in the holder are read right away, only a list without them (packed or stale) checks its format
     %plainHolder = func.call @strict_list_holder(%list) : (f64) -> !llvm.ptr
     %noHolder = llvm.mlir.zero : !llvm.ptr
@@ -12639,7 +12643,8 @@
     %error = func.call @strict_index_error(%name) : (f64) -> f64
     return %error : f64
   ^inside:
-    %value = func.call @strict_list_get(%list, %chosen) : (f64, f64) -> f64
+    %at = arith.fptosi %chosen : f64 to i64
+    %value = func.call @strict_list_at(%list, %at) : (f64, i64) -> f64
     return %value : f64
   }
   // the bytes of a list in format 9 (Bytes) for reads in place, null for any other list
