@@ -44,7 +44,7 @@ IsClean(cycle List(MlirFunction)) Boolean
 	IsSealed(function, 0) and MlirReuseCycle(function).IsPure(cycle)
 IsDetached Boolean
 	MlirReuse(Counting).IsDetached and MlirReuse(MlirFunction(Counting, type = Logged)).IsDetached
-	MlirReuse(MlirFunction(MlirFunction.Counter.types, MlirFunction.Shape, Width)).IsDetached is false
+	MlirReuse(MlirFunction(List(TypeEntry), MlirFunction.Shape, Width)).IsDetached is false
 	MlirReuse(MlirFunction(List(TypeEntry) + Listed, Listed, Inliner.First)).IsDetached is false
 	names = Members
 	own = TypeEntry.ShortName(function.type.Name)
