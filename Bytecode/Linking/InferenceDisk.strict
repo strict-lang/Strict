@@ -7,11 +7,11 @@ constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
 constant OldFile = "./obj/OldCompiler.inference"
 constant OldBytes = ByteEncoder.Empty.SevenBits(BinaryNames(FileCompiler.Logging).Integers + (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)).bytes
-Load(files Texts) TypeInference slow
+Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
 	if files.Length < MinimumFiles
 		return ResolveCheck.Inference(files)
-	stamps = KeptInference.Empty.Stamps(files)
+	stamps = BinarySources(files).Stamped(stamped).stamps
 	path = CachePath(files)
 	if File(path).Exists
 		cached = Read(path, files, stamps)
