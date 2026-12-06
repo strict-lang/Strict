@@ -44,7 +44,8 @@ Build(texts Texts, counts Numbers, fileCount Number, typeCount Number) TypeInfer
 		nameCount = counts(value * 2)
 		typeLength = counts(1 + value * 2)
 		scopeOwner = texts(offset + nameCount + typeLength)
-		scopes.Add(Scope(texts.Slice(offset, nameCount), texts.Slice(offset + nameCount, typeLength), owner = scopeOwner))
+		built = Scope(texts.Slice(offset, nameCount), texts.Slice(offset + nameCount, typeLength), owner = scopeOwner)
+		scopes.Add(value < typeCount * 2 then built.Indexed else built)
 		offset = offset + nameCount + typeLength + 1
 	TypeInference(Known(names, scopes, typeCount), scopes.Slice(typeCount * 3, typeCount))
 Known(names Texts, scopes Scopes, count Number) KnownTypes

@@ -78,7 +78,7 @@ Compose(files Texts) Texts slow
 	names
 Unknown(names Texts) Texts
 	Typo.Unknown(List(Text) + "Number") is ("Numbr", "Other")
-	Mentions(("constant Limit = 3", "has count = Limit")).Unknown(List(Text)) is List(Text)
+	Mentions(("constant Limit = 3", "has count = Limit")).Unknown(List(Text) + "Number") is List(Text)
 	all = MarkNames(names + Constants)
 	for Declare(TypeShape(lines)) + TypeShape(lines).UsedTypes
 		if IsKnown(value, all) is false
