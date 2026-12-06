@@ -4,8 +4,9 @@ constant Sine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Degrees", "S
 constant Cosine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Degrees", "Cos", "Strict/Math/Ratio"), List(Number), 0), List(VmValue), VmValue.OfNumber(0))
 constant Arcsine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Ratio", "Asin", "Strict/Math/Degrees"), List(Number), 0), List(VmValue), VmValue.OfNumber(1))
 constant Arccosine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Ratio", "Acos", "Strict/Math/Degrees"), List(Number), 0), List(VmValue), VmValue.OfNumber(1))
-constant NumberMethods = ("Floor", "Ceiling", "Absolute", "Sign", "Truncated", "Maximum", "Minimum")
+constant NumberMethods = ("Floor", "Ceiling", "Absolute", "Sign", "Truncated", "Maximum", "Minimum", "Round")
 constant Flooring = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(-2.5))
+constant Rounding = Invocation(Flooring, entry = InstructionEntry(Flooring.entry, texts = ("Strict/Number", "Round", "Strict/Number")))
 constant Signing = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Sign", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(-2.5))
 constant Larger = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Maximum", "Strict/Number", "other"), 0, 0), List(VmValue) + VmValue.OfNumber(7), VmValue.OfNumber(3))
 Measured VmValue
@@ -24,8 +25,11 @@ Computed VmValue
 	HostedMath(Signing).Computed.number is -1
 	HostedMath(Invocation(Flooring, Instance = VmValue.EmptyList)).Computed.number < 1 / 0 is false
 	HostedMath(Invocation(Larger, Arguments = List(VmValue) + VmValue.EmptyList)).Computed.number < 1 / 0 is false
+	HostedMath(Rounding).Computed.number is -2
 	number = call.Instance.Amount
 	name = call.MethodName
+	if name is "Round"
+		return VmValue.OfNumber(number.Round(call.Arguments.Length > 0 then call.Arguments.First.Amount else 0))
 	if call.Arguments.Length > 0
 		other = call.Arguments.First.Amount
 		return VmValue.OfNumber(name is "Maximum" then number.Maximum(other) else number.Minimum(other))
