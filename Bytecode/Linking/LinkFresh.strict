@@ -39,7 +39,7 @@ Absents(compile LinkCompile, fresh Texts) List(Texts)
 		wanted.Length is 0 then List(Text) else compile.Absent(Signature(value).Type, wanted)
 ReadPrepared(compile LinkCompile, fresh Texts, absents List(Texts)) List(Texts) slow
 	for fresh
-		IsReady(value, absents(index)) then compile.Prepare(Signature(value).Type, absents(index)) else List(Text)
+		IsReady(compile, value, absents(index)) then compile.Prepare(Signature(value).Type, absents(index)) else List(Text)
 Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)) List(TypeEntry)
 	constant empty = List(Texts) + List(Text)
 	Single.Generate(LinkCompile(Single.round.linker), List(Text), empty, empty).Length is 0
@@ -48,14 +48,15 @@ Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)
 	for fresh
 		type = Signature(value).Type
 		absent = absents(index)
-		IsReady(value, absent) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
+		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
 Compile LinkCompile
 	LinkCompile(round.linker)
-IsReady(signature Text, absent Texts) Boolean
-	Single.IsReady("Strict/Logger:", List(Text))
-	Homing.IsReady("Strict/Logger:Run", List(Text)) is false
-	Homing.IsReady("Strict/Logger:Log", List(Text) + "Log")
-	Want(signature).Length is 0 or absent.Length > 0
+IsReady(compile LinkCompile, signature Text, absent Texts) Boolean
+	Single.IsReady(Single.Compile, "Strict/Logger:", List(Text))
+	Single.IsReady(Single.Compile, "Strict/Logger:from", List(Text))
+	Homing.IsReady(Homing.Compile, "Strict/Logger:Run", List(Text)) is false
+	Homing.IsReady(Homing.Compile, "Strict/Logger:Log", List(Text) + "Log")
+	Want(signature).Length is 0 or absent.Length > 0 or compile.Own(Signature(signature).Type).Name is ""
 Probe(signed Texts, positions Dictionary(Text, Number)) Texts
 	Twice.Probe(("Strict/Logger:", "Strict/B:Go"), ResolveCheck.Positions(LinkRound.Twice.signatures)) is ("Strict/B:Go")
 	LinkFresh(LinkRound.Cached, Unplaced).Probe(Logging, Unplaced).Length is 0
