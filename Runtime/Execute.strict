@@ -38,7 +38,7 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Number
 	files = Source(stale, root, sources)
 	mutable host = Execute(value, sourceStamps = BinarySources(files).Stamped.Indexed)
-	types = ResolveCheck.Inference(files)
+	types = InferenceDisk(root).Load(files)
 	mutable failed = 0
 	for paths
 		hit = value is in stale then Answer(TestBudget.Rest(index - paths.Length), known) else Answer(Cache(value), known)

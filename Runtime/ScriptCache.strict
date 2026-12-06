@@ -66,7 +66,7 @@ GenericsOf(knownTypes KnownTypes) Texts
 			value
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	stamped = KeptInference.Empty.Stamps(baseFiles)
-	nextInference = ResolveCheck.Inference(baseFiles)
+	nextInference = InferenceDisk(currentRoot).Load(baseFiles)
 	names = FileCompiler.FullNames(baseFiles, currentRoot) + "Strict/Scratch"
 	found = GenericsOf(nextInference.types)
 	ScriptCache(currentRoot, currentFolder, baseFiles, found, nextInference, fullNames = names, stamps = stamped)

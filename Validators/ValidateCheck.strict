@@ -64,6 +64,7 @@ Parts(path Text) Texts slow
 	path.EndsWith(".strict") then List(Text) + path else ResolveCheck.Tree(path)
 Check(folder Text, root Text, mutations Texts) Number native
 	ValidateCheck.Check("Examples/MutatingNeighbor/Placer.strict", ".", List(Text)) is 0
+	ValidateCheck.Mutations(SourceFiles(".").Of("Examples/MutatingNeighbor/Placer.strict")).Length > 0
 	problems = FileCompiler.Problems(Files(folder))
 	files = Parse(Files(folder), problems)
 	reached = files.Length is 0 then files else SourceFiles(root).Of(files.First, files)
