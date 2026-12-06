@@ -20,7 +20,8 @@ Issues ValidationIssues slow
 	issues
 Tokens(line Text, lineNumber Number) ValidationIssues slow
 	Sample.Tokens("has k Strict/Asking/TypeInference", 1).First.ruleName is Rule
-	tokens = Tokenizer(line).Tokens
+	Sample.Tokens("constant X = Length / Width", 1).Length is 0
+	tokens = Tokenizer(line.Split(" = ").First).Tokens
 	mutable issues = List(Mutable(ValidationIssue))
 	for Range(0, tokens.Length > 2 then tokens.Length - 2 else 0)
 		isThree = value + 4 < tokens.Length and tokens(value + 1) is "/" and tokens(value + 3) is "/"
