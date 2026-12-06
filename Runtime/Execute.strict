@@ -42,7 +42,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	mutable failed = 0
 	for paths
 		hit = value is in stale then Answer(TestBudget.Rest(index - paths.Length), known) else Answer(Cache(value), known)
-		got = value is in stale then host.Verify(value, root, isQuiet, files, types, stale.Length is 1) else hit
+		got = value is in stale then host.Verify(value, root, isQuiet, files, types) else hit
 		host = value is in stale then Execute(host, known = got.known) else host
 		if got.code is 0 and isQuiet is false and quietUntil is 0
 			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
@@ -80,7 +80,7 @@ Keep(path Text, root Text) Number
 	if File(path).Exists is false
 		return 1
 	files = SourceFiles(root).Of(FileCompiler.Normalize(path))
-	Verify(path, root, true, files, ResolveCheck.Inference(files), true, false).code
+	Verify(path, root, true, files, ResolveCheck.Inference(files), false).code
 Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	Execute.Serve("Missing.strict", ".").code is 1
 	Execute.Serve("Missing.strict", ".", true).Types.Length is 0
@@ -90,11 +90,11 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		return Answer(isFile then Failures(path, kept, root, isQuiet) else Test(path, root, isQuiet, sources), known)
 	files = Source(path, root, sources)
 	joined = inferred.Of(files, FileCompiler.Normalize(path))
-	answer = Verify(path, root, isQuiet, files, joined.Result.joined, true)
+	answer = Verify(path, root, isQuiet, files, joined.Result.joined)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
 	Answer(answer, inferred = joined)
-Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isOwn = false, isTested = true) Answer
+Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInference, isTested = true) Answer
 	begun = Process.Elapsed
 	unit = SlowTests.Unit(path)
 	compiler = FileCompiler(isQuiet, selection, true, judged)
@@ -107,21 +107,21 @@ Verify(path Text, root Text, isQuiet Boolean, files Texts, inference TypeInferen
 	started = Process.Elapsed
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
 	if tested.code is 0 and IsEdited(path) is false
-		Record(path, isTested then unit else "", root, isOwn, linked)
+		Record(path, isTested then unit else "", linked)
 	survived = tested.code is 0 and isTested then Mutate(linked.entries, path, root, files, inference, started) else 0
 	Phases.Report("Verified " + path, begun)
 	answer = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
 	Answer(answer, known = answer.Forget(own), constants = tested.constants, signatures = linked.signatures)
-Record(path Text, unit Text, root Text, isOwn Boolean, linked LinkRound)
-	Execute("Go").Record("Missing.strict", "", ".", true, LinkRound.Greeting) is not Error
+Record(path Text, unit Text, linked LinkRound)
+	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
 	if selection is ""
-		Store(BinaryFile(FileCompiler.Normalize(path)), root, linked.linker.Sourced, isOwn, linked)
+		Store(BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked)
 	if selection is "*"
 		SlowTests.Pass(path, unit)
-Store(cache BinaryFile, root Text, stamped BinarySources, isOwn Boolean, linked LinkRound)
-	Execute.Store(BinaryFile.Probe, ".", Unstamped, true, LinkRound.Greeting) is not Error
+Store(cache BinaryFile, stamped BinarySources, linked LinkRound)
+	Execute.Store(BinaryFile.Probe, Unstamped, LinkRound.Greeting) is not Error
 	File(BinaryFile.Probe.Path).Exists
 	folder = Path(cache.source).PathOnly.text
 	types = linked.entries
@@ -131,8 +131,7 @@ Store(cache BinaryFile, root Text, stamped BinarySources, isOwn Boolean, linked 
 	whole = TypeEntry(kept.First, methods = kept.First.methods + BinaryLinks(cache).Add(kept.First, own))
 	linkedNames = BinarySources.Names(types)
 	names = linkedNames + LinkHomes(linked).SourceNames(cache.source, whole, linkedNames)
-	found = isOwn then stamped else BinarySources(SourceFiles(root).Of(cache.source)).Stamped(stamped.Indexed)
-	sourced = found.Typed(kept, folder).Named(names)
+	sourced = stamped.Typed(kept, folder).Named(names)
 	if sourced.IsListed(cache.source) and sourced.IsUnchanged
 		rest = kept.Slice(1, kept.Length - 1)
 		cache.Save(cache.Pack(sourced.Seal(cache.source), (List(TypeEntry) + whole) + rest, links - ""))

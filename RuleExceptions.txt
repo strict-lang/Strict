@@ -26,8 +26,6 @@ NeuralNetworks/Training/Gru.strict: ParameterCountMustNotExceedFour: Updated has
 NeuralNetworks/Training/Smallest.strict: ParameterCountMustNotExceedFour: Fit has 5
 NeuralNetworks/Training/SpectralHistory.strict: ParameterCountMustNotExceedFour: Combine has 6
 Runtime/Execute.strict: ParameterCountMustNotExceedFour: Verify has 5
-Runtime/Execute.strict: ParameterCountMustNotExceedFour: Record has 5
-Runtime/Execute.strict: ParameterCountMustNotExceedFour: Store has 5
 Runtime/Execute.strict: ParameterCountMustNotExceedFour: Mutate has 6
 Runtime/Machine.strict: ParameterCountMustNotExceedFour: Bound has 5
 Runtime/Machine.strict: ParameterCountMustNotExceedFour: Member has 5
