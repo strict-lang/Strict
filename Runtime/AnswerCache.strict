@@ -31,5 +31,8 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	AnswerCache.Has(List(TypeEntry), Answer.Known, "Character.strict", "shown") is false
 	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", "shown")
 	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", "native") is false
-	name = ResolveCheck.TypeName(path)
-	selection is in ("", "unit", "shown") and types.Length > 0 and types.First.Name is name and name + ":" is in known
+	if selection is not in ("", "unit", "shown") or types.Length is 0
+		return false
+	entry = types.First.Name
+	full = Path(Directory.Current).FileName.text + "/" + entry + ":"
+	TypeEntry.ShortName(entry) is ResolveCheck.TypeName(path) and (entry + ":" is in known or full is in known)
