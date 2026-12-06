@@ -227,7 +227,7 @@ ToolsTail Text
 	CheckParallelMlir.ToolsTail.Length > 0
 	mutable out = List(Text)
 	out = out + "%t = ~a30.0 : f64\n%sp = ~ctext_from(%sh) : (~p) -> f64"
-	out = out + "%rs = ~cprocess_runtools(%z, %sp, %ls, %t) : (f64, f64, f64, f64) -> f64"
+	out = out + "%rs = ~cprocess_runtools(%z, %sp, %ls, %t, %z) : (f64, f64, f64, f64, f64) -> f64"
 	out = out + "return %rs : f64\n}"
 	out = out + "func.func @test_parallel(%bd: ~p, %cx: ~p, %cn: i64) -> f64 {"
 	out = out + "%cb = builtin.unrealized_conversion_cast %bd : ~p to (~p, i64, i64) -> f64"

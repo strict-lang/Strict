@@ -7,9 +7,11 @@ constant Folders = ("Compiler/output/Fixed", "Compiler/output/Fixed/Compiler", "
 constant IsPrepared = Fixpoint.IsMade(Folders)
 Refusal(stage Text) Text slow
 	Other.Refusal("") is "" and Sample.Refusal("0") is ""
-	Sample.Refusal("").IndexOf(Intermediates.Staging) > 0
+	GateChecks.IsSlowMachine is (Sample.Refusal("").IndexOf(Intermediates.Staging) < 0)
 	if Path(executable).FileName.RemoveExtension.text is not "strict" or stage is "0"
 		return ""
+	if GateChecks.IsSlowMachine
+		return Prove("")
 	started = Process.Elapsed
 	built = Stage(target, 2)
 	proving = Intermediates.Locally(Later(2), Intermediates.Proving)

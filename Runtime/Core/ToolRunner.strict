@@ -22,12 +22,17 @@ ExecuteAll(arguments Texts, phase = "") List(ProcessResult) slow
 	Phases.Report(phase is "" then tool else phase, started)
 	for results
 		Retry(Clean(value), arguments(index))
-Waves(arguments Texts, bytes = JobBytes) List(ProcessResult) slow
+Waves(arguments Texts, bytes = JobBytes, labels = List(Text)) List(ProcessResult) slow
 	ToolRunner("noSuchStrictTool").Waves(("", "")).Length is 2
+	logger.Capture(true) is ""
+	Echo.Waves(List(Text) + (Echoed + "a"), JobBytes, List(Text) + "Echo a").Length is 1
+	logger.Capture(false).IndexOf("s: Echo a\n") > 0
 	if arguments.Length is 0
 		return List(ProcessResult)
 	size = Wave(GpuMemory.HostAvailable, arguments.Length, bytes)
-	Process.RunTools(name, arguments.Slice(0, size)) + Waves(arguments.Slice(size, arguments.Length - size), bytes)
+	named = labels.Length is 0 then 0 else size
+	wave = Process.RunTools(name, arguments.Slice(0, size), Process.ToolSeconds, labels.Slice(0, named))
+	wave + Waves(arguments.Slice(size, arguments.Length - size), bytes, labels.Slice(named, labels.Length - named))
 Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1

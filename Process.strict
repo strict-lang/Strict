@@ -19,10 +19,10 @@ Launch(arguments Text) Number slow
 RunTool(name Text, arguments Text, seconds = ToolSeconds) ProcessResult slow
 	tool = Find(name)
 	tool.IsAvailable then tool.Run(arguments, seconds) else ProcessResult(NotFoundExitCode, "", "tool not found: " + name)
-RunTools(name Text, arguments Texts, seconds = ToolSeconds) List(ProcessResult) slow
+RunTools(name Text, arguments Texts, seconds = ToolSeconds, labels = List(Text)) List(ProcessResult) slow
 	Process.RunTools("missingStrictTool", ("a", "b")).Length is 2
 	Process.RunTools("missingStrictTool", ("a", "b")).Last.exitCode is 127
-	Error("Process.RunTools needs the native runtime: " + name + " " + arguments.Length + " times, " + seconds + " s")
+	Error("Process.RunTools needs the native runtime: " + name + " " + arguments.Length + " times, " + seconds + " s, " + labels.Length + " labels")
 OperatingSystem Text
 	Process.OperatingSystem is in ("Windows", "Linux", "MacOS")
 	"Unknown"
