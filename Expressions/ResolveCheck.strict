@@ -18,10 +18,10 @@ Resolve(path Text, inference TypeInference, judged = 0) Texts
 	known = inference.types.names + ("value", "index", "outer") + inference.types.ShapeScope(TypeName(path)).names
 	check = FileCheck(inference, known)
 	issues = check.CheckImplementation(path, lines) + DefaultCheck(inference).CheckSupport(path, lines)
-	ambiguous = TypeChoice(lines).Ambiguous(inference.types.names, path)
+	member = BareCalls.Instances(bodies, path) + TypeChoice(lines).Ambiguous(inference.types.names, path)
 	overloaded = Overloads(inference.types).Ambiguities(path, lines)
-	member = BareCalls.Instances(bodies, path)
-	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines) + member + ambiguous + overloaded
+	endless = EndlessRecursion(bodies.shape, TypeName(path), inference.types).Issues(path)
+	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines) + member + overloaded + endless
 	placed + Find(check, bodies, path, judged)
 Misplace(path Text, lines Texts) Texts
 	ResolveCheck.Misplace("A.strict", ("Run", "\t1", "constant B = 1")) is (Stray)

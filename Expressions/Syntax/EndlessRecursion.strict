@@ -1,0 +1,61 @@
+has shape TypeShape
+has typeName Text
+has types KnownTypes
+constant Rule = "EndlessRecursion: "
+constant OppShape = TypeShape("has number", "from(number Number)", "	OppositeNumber0(1) is -1", "	OppositeNumber0(number)")
+constant Sample = EndlessRecursion(OppShape, "OppositeNumber0", KnownTypes.Sample)
+constant Direct = EndlessRecursion(TypeShape("Go(x Number) Number", "	Go(x)"), "Demo", KnownTypes.Sample)
+constant Mutated = EndlessRecursion(TypeShape("Go(x Number) Number", "	x = x + 1", "	Go(x)"), "Demo", KnownTypes.Sample)
+constant DemoTypes = KnownTypes("Demo", KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant Constructed = EndlessRecursion(TypeShape("Demo(x Number) Demo", "	Demo(x)"), "Demo", DemoTypes)
+Issues(path Text) Texts
+	Sample.Issues("Opp.strict") is List(Text) + ("Opp.strict:line 4: " + Rule + "OppositeNumber0(number)")
+	Direct.Issues("A.strict") is List(Text) + ("A.strict:line 2: " + Rule + "Go(x)")
+	Mutated.Issues("A.strict").Length is 0
+	Constructed.Issues("A.strict").Length is 0
+	mutable issues = List(Mutable(Text))
+	for shape.lines
+		if shape.IsMethodHeader(value)
+			issue = MethodIssue(index)
+			if issue is not ""
+				issues.Add(ResolveCheck.Locate(path, FileCheck.LastLine(shape.lines, index) + 1, Rule + issue))
+	issues
+MethodIssue(header Number) Text
+	Sample.MethodIssue(1) is "OppositeNumber0(number)"
+	Constructed.MethodIssue(0) is ""
+	Mutated.MethodIssue(0) is ""
+	tokens = Tokenizer(shape.lines(header)).Tokens
+	method = tokens.First
+	target = method is "from" then typeName else method
+	if method is not "from" and types.IsKnown(method)
+		return ""
+	last = FileCheck.LastLine(shape.lines, header)
+	if IsPlainBody(header + 1, last) is false
+		return ""
+	line = shape.lines(last).Trim
+	IsSelfCall(SyntaxParser(Tokenizer(line).Tokens).Parse, target, HeaderTokens(tokens).ParameterNames) then line else ""
+IsPlainBody(first Number, last Number) Boolean
+	Sample.IsPlainBody(2, 3)
+	Sample.IsPlainBody(4, 3) is false
+	Mutated.IsPlainBody(1, 2) is false
+	if last < first
+		return false
+	for Range(first, last)
+		line = shape.lines(value)
+		isFlow = line.StartsWith("	if ") or line is "	for" or line.StartsWith("	for ") or line.StartsWith("	return ")
+		if line.StartsWith("		") or " = " is in line or isFlow
+			return false
+	true
+IsSelfCall(node SyntaxNode, target Text, names Texts) Boolean
+	Sample.IsSelfCall(SyntaxParser(Tokenizer("Go").Tokens).Parse, "Go", List(Text))
+	Sample.IsSelfCall(SyntaxParser(Tokenizer("Go(x)").Tokens).Parse, "Go", List(Text) + "x")
+	Sample.IsSelfCall(SyntaxParser(Tokenizer("Go(x + 1)").Tokens).Parse, "Go", List(Text) + "x") is false
+	if names.Length is 0
+		isZero = node.Kind is "Identifier" or node.Kind is "Call" and node.children.Length is 0
+		return isZero and node.text is target
+	if node.Kind is not "Call" or node.text is not target or node.children.Length is not names.Length
+		return false
+	for names
+		if node.children(index).Kind is not "Identifier" or node.children(index).text is not value
+			return false
+	true
