@@ -57,6 +57,13 @@ Of(methods Scope, members Scope, names Texts) Scope
 	parameters = Add(Parameters(methods, TypeShape(lines).IsContract))
 	kind = Constraint.Kind(lines)
 	Constructors(kind is "" then parameters else parameters.With(TypeShape.Constrained, kind), names, members)
+ConstantType(name Text) Text
+	Defaults(("has a = B", "constant B = 3")).ConstantType("B") is "Number"
+	Defaults(List(Text)).ConstantType("B") is ""
+	for lines
+		if value.StartsWith("constant " + name + " ")
+			return HeaderTokens(Tokenizer(value).Tokens).DeclaredType(1)
+	""
 ConstantScope(end Number) Scope
 	Defaults(("constant A", "constant B = 10", "constant C")).ConstantScope(3).TypeOf("C") is "11"
 	mutable names = List(Mutable(Text))

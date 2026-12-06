@@ -51,13 +51,16 @@ MemberScope Scope
 	TypeShape("has count Number", "constant Limit = 3").MemberScope.TypeOf("count") is "Number"
 	TypeShape("has count Number", "constant Limit = 3").MemberScope.names.Length is 1
 	TypeShape("has count Number", "", "Run").MemberScope.names.Length is 1
+	TypeShape("constant Cached = Engine.Made(3)", "has engine = Cached").MemberScope.TypeOf("engine") is "Engine"
 	mutable names = List(Mutable(Text))
 	mutable types = List(Mutable(Text))
 	for lines.Slice(0, MembersEnd)
 		if IsMemberLine(value) and not value.StartsWith("constant ")
 			header = HeaderTokens(Tokenizer(value).Tokens)
 			names.Add(header.MemberName)
-			types.Add(header.DeclaredType(1))
+			declared = header.DeclaredType(1)
+			own = Defaults(lines).ConstantType(declared)
+			types.Add(own is "" then declared else own)
 	Scope(names, types)
 MembersEnd Number
 	TypeShape("has a", "constant B = 1", "Run", "\t1").MembersEnd is 2

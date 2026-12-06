@@ -1,0 +1,5 @@
+constant Greeting = "ab".Repeat(2)
+has greeting = Greeting
+Length Number
+	ConstantDefault.Length is 4
+	greeting.Length

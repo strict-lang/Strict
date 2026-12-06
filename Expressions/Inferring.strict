@@ -63,10 +63,7 @@ Resolve(shape TypeShape, default Text, names Texts) Text
 	dot < 0 then ConstantType(shape, default) else position < 0 then "" else ConstantType(shapes(position), named)
 ConstantType(shape TypeShape, name Text) Text
 	Deadlined.ConstantType(Clocked(0), "Unlimited") is "Number" and Deadlined.ConstantType(Clocked(0), "count") is ""
-	for shape.lines
-		if value.StartsWith("constant " + name + " ")
-			return HeaderTokens(Tokenizer(value).Tokens).DeclaredType(1)
-	""
+	Defaults(shape.lines).ConstantType(name)
 Parameters(shape TypeShape, methods Scope, members Scope, names Texts) Scope
 	Implementing.Parameters(Mocking(1), Mocking(1).MethodScope, Mocking(1).MemberScope, Mocks).TypeOf("from") is "platform"
 	Defaults(shape.lines).Of(methods, members, shape.ConstructorNames(members, Skips(shape, names)))
