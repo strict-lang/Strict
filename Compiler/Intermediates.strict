@@ -4,11 +4,9 @@ constant RuntimeEndings = (".runtime.gpu.mlir", ".runtime.gpu.kept.mlir", ".runt
 constant Endings = CrossEndings + LinuxEndings + RuntimeEndings
 constant Swapped = PtxCache("Compiler/output/Swapped")
 constant Held = PtxCache("./Compiler/output/Held")
-constant Unlocked = "only Windows refuses to rename a running executable"
 constant HeldFile = Held.base + ".exe"
 constant Busy = " is in use by another program"
 constant Stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
-constant Renewing = Held.base + ".new.exe"
 constant Rooted = "Compiler/output/Rooted"
 constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "")
 constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
@@ -190,8 +188,5 @@ Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"
 	executable.Replace(".exe", number is 1 then ".old.exe" else ".old" + number + ".exe")
 Used(file Text, executable Text) Text native
-	File("Compiler/output/Held.exe").IsLocked
-	Held.Save(List(Text) + ".new.exe", List(Text) + "built") is not Error
-	IsWindows is false and Skipped.IsLogged(Unlocked) or Replace(HeldFile, Renewing) is HeldFile + Busy
-	File("Compiler/output/Held.exe").Delete
+	Intermediates.Used(HeldFile, "Compiler/output/Missing.exe") is HeldFile + Busy
 	file + " is in use by " + Running(executable).Described
