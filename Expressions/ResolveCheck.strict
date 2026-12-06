@@ -20,7 +20,7 @@ Resolve(path Text, inference TypeInference, judged = 0) Texts
 	issues = check.CheckImplementation(path, lines) + DefaultCheck(inference).CheckSupport(path, lines)
 	member = BareCalls.Instances(bodies, path) + TypeChoice(lines).Ambiguous(inference.types.names, path)
 	overloaded = Overloads(inference.types).Ambiguities(path, lines)
-	endless = EndlessRecursion(bodies.shape, TypeName(path), inference.types).Issues(path)
+	endless = EndlessRecursion(lines, TypeName(path), inference.types.names).Issues(path)
 	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines) + member + overloaded + endless
 	placed + Find(check, bodies, path, judged)
 Misplace(path Text, lines Texts) Texts
