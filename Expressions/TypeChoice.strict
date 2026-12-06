@@ -7,12 +7,14 @@ constant Plain = TypeChoice(("Loaded Number", "\tScene.Units.Length"))
 constant Qualified = TypeChoice(("has scene WebWars/Scene", "Loaded Number", "\tscene.Units.Length"))
 constant Based = TypeChoice(("Loaded Number", "\tLibrary.Load"), List(Text) + "./Library.strict")
 constant Libraries = ("./Learning/Library.strict", "./Library.strict")
+constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
 	Plain.Chosen(Project, "./Content/Catalog.strict") is Project
 	Based.Chosen(Libraries, "./Solver/Solve.strict") is List(Text) + "./Library.strict"
 	Based.Chosen(Libraries, "./Learning/Trainer.strict") is List(Text) + "./Learning/Library.strict"
+	Plain.Chosen(Siblings, "./Solving/Probe.strict") is List(Text) + "./Core/Kata.strict"
 	names = Names(files)
 	mutable counts = Dictionary(Text, Number)
 	for names
@@ -46,7 +48,17 @@ Best(candidates Texts, source Text) Text
 	for candidates
 		if Path(value.Replace("\\", "/")).PathOnly.text is folder
 			return value
-	Root(candidates)
+	local = IsSibling(source) then List(Text) else Own(candidates)
+	local.Length is 1 then local.First else Root(local.Length > 1 then local else candidates)
+IsSibling(path Text) Boolean
+	Plain.IsSibling("../Ben/Kata.strict") and Plain.IsSibling("./Core/Kata.strict") is false
+	slashed = path.Replace("\\", "/")
+	slashed.StartsWith("../") or slashed.StartsWith("./..")
+Own(candidates Texts) Texts
+	Plain.Own(Siblings) is List(Text) + "./Core/Kata.strict"
+	for candidates
+		if IsSibling(value) is false
+			value
 Root(candidates Texts) Text
 	Based.Root(Libraries) is "./Library.strict"
 	mutable rooted = ""

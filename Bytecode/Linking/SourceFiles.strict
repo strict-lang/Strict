@@ -30,11 +30,12 @@ IndexPaths(paths Texts) Texts
 	"./Math/Size.strict" is in SourceFiles(".").IndexPaths(List(Text) + "./Math/Vector2.strict")
 	if projectFiles.Length > 0
 		return projectFiles
+	project = File("./Any.strict").Exists then List(Text) else ResolveCheck.Tree(".")
 	mutable local = List(Mutable(Text))
 	for paths
 		local = Add(local, List(Text) + Path(value).PathOnly.text)
 	mutable files = List(Mutable(Text))
-	for Folders(local, 3)
+	for project.Length > 0 then Add(project, local) else Folders(local, 3)
 		files = files + Directory.Files(value, "*.strict")
 	files
 WithProject SourceFiles
