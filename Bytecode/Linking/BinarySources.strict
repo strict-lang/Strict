@@ -8,19 +8,22 @@ constant TimeWrap = 8589934592
 constant LengthWrap = 1048576
 constant SourcesFixture = "Compiler/output/Compiled/obj/Strict.sources"
 constant Compiled = "Compiler/output/Compiled/strict.exe"
+constant MidPath = "Compiler/output/MidStamp.strict"
+constant MidFirst = File(MidPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(MidPath) else 0
 constant CompilerStamp = Identify(Process.Current.executable)
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
-	mutable marks = List(Number)
-	mutable modifieds = List(Number)
+	mutable marks = List(Mutable(Number))
+	mutable modifieds = List(Mutable(Number))
 	for sources
 		isKnown = value is in known
-		modified = isKnown then 0 else (File(value).Modified * 1000).Floor
-		content = isKnown or value.EndsWith(".strict") is false then 0 else Hash(value).Absolute
-		marks = marks + (isKnown then known(value) else Mark(modified + content, File(value).Length))
-		modifieds = modifieds + modified
+		modified = isKnown then 0 else File(value).Modified
+		isStrict = isKnown is false and value.EndsWith(".strict")
+		content = isStrict and modified > 0 and Time.Now - modified < 2 then Hash(value).Absolute else 0
+		marks.Add(isKnown then known(value) else Mark((modified * 1000).Floor + content, File(value).Length))
+		modifieds.Add((modified * 1000).Floor)
 	BinarySources(sources, marks, times = modifieds)
 Read(known Dictionary(Text, Number)) Numbers
 	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
@@ -35,8 +38,10 @@ Stamp(path Text) Number
 	BinarySources.Stamp("./Missing.strict") is 0
 	BinarySources.Stamp("Compiler/Stamped.txt") is 0
 	BinarySources.Stamp("./Any.strict") % LengthWrap is File("./Any.strict").Length
-	content = path.EndsWith(".strict") then Hash(path).Absolute else 0
-	Mark((File(path).Modified * 1000).Floor + content, File(path).Length)
+	MidFirst > 0 and File(MidPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(MidPath) is not MidFirst
+	modified = File(path).Modified
+	content = modified > 0 and Time.Now - modified < 2 and path.EndsWith(".strict") then Hash(path).Absolute else 0
+	Mark((modified * 1000).Floor + content, File(path).Length)
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
 	mutable indexed = Dictionary(Text, Number)
