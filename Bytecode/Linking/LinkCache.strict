@@ -52,12 +52,15 @@ Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, fa
 Base(files Texts) Texts
 	Sample.Base(FileCompiler.Logging + "App/Main.strict").Length is 3
 	for files
-		if Path(value).PathOnly.text is TypeSource.Root
+		if IsBase(value)
 			value
+IsBase(file Text) Boolean
+	Sample.IsBase("./Logger.strict") and LinkCache("App").IsBase("App/Main.strict")
+	Path(file).PathOnly.text is TypeSource.Root or Path(file).PathOnly.text is root
 BaseStamps(files Texts, stamps Numbers) Numbers
 	Sample.BaseStamps(FileCompiler.Logging + "App/Main.strict", (1, 2, 3, 4)).Length is 3
 	for files
-		if Path(value).PathOnly.text is TypeSource.Root
+		if IsBase(value)
 			stamps(index)
 Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Texts) slow
 	Sample.Write(FileCompiler.Logging, (1, 2, 3), SampleKnown, List(Text) + "Character") is not Error

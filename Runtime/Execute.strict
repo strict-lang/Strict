@@ -24,6 +24,14 @@ constant MidStamped = MidReady then BinarySources((MidMain, MidDep)).Stamped els
 constant StaleDep = "Compiler/output/StaleOne/Dep.strict"
 constant StaleMain = "Compiler/output/StaleOne/Main.strict"
 constant StaleOld = BinaryFile.Probe.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant LinkRoot = "Compiler/output/LinkProbe"
+constant LinkBaseA = LinkRoot + "/BaseA.strict"
+constant LinkBaseB = LinkRoot + "/BaseB.strict"
+constant LinkGood = LinkRoot + "/Sub/Good.strict"
+constant LinkBad = LinkRoot + "/Sub/Bad.strict"
+constant LinkFiles = Directory.Files(".", "*.strict") + LinkBaseA + LinkBaseB
+constant LinkDir = Directory.Create(LinkRoot + "/Sub") is not Error and File(LinkBaseB).Write("Go Number\n\t2") is not Error
+constant LinkReady = LinkDir and File(LinkBaseA).Write("Go Number\n\t1") is not Error
 Run(arguments Texts) Number
 	paths = List(Text) + arguments(0)
 	failed = Failures(paths, Stale(paths), arguments(1), true)
@@ -43,7 +51,16 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	if File(path).Exists and isFolder is false
 		return Failures(path, Stale(path), root, isQuiet, sources)
 	isFolder then Folders.TestFolder(path, root, isRecursive, isMutating, isFull, listed) else 1
-Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Number
+Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Number slow
+	LinkReady and File(LinkGood).Write("Run Number\n\tBaseA.Go is 1\n\tBaseA.Go") is not Error
+	File(LinkBad).Write("Run Number\n\tBaseA.Go + unknownName") is not Error
+	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood) is 0
+	LinkCache(LinkRoot).Load(LinkFiles + LinkBad, BinarySources(LinkFiles + LinkBad).Stamped.stamps).Length > 0
+	Execute.Failures(List(Text) + LinkBad, List(Text) + LinkBad, LinkRoot, true, LinkFiles + LinkBad) is 1
+	File(LinkBaseA).Write("Go Number\n\t3") is not Error
+	File(LinkGood).Write("Run Number\n\tBaseA.Go is 3\n\tBaseA.Go") is not Error
+	LinkCache(LinkRoot).Load(LinkFiles + LinkGood, BinarySources(LinkFiles + LinkGood).Stamped.stamps).Length is 0
+	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood) is 0
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
 	mutable host = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
