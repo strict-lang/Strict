@@ -43,20 +43,24 @@ Keep(current Text) Answer
 	Character.Keep("elsewhere").Types.Length is 0
 	Answer(Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 0
 	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
-	changed = Changed
+	changed = current is folder then Changed else List(Text)
 	gone = (changed + Spread(Head(changed))).Unique
 	fresh = current is not folder then Dictionary(Text, TypeEntry) else Forget(gone)
 	same = current is folder and fresh.Length is known.Length and IsReused(gone)
 	kept = same then Types else List(TypeEntry)
-	cleaned = current is folder and changed.Length > 0 then DropStamps(changed) else stamps
-	Answer(value, known = fresh, stamps = cleaned, Types = kept, signatures = same then signatures else List(Text))
-DropStamps(changed Texts) Dictionary(Text, Number)
-	Character.Stamped(0).DropStamps(List(Text) + "Character").Length is 1
-	mutable kept = Dictionary(Text, Number)
+	base = current is folder and changed.Length > 0 then DropStamps(changed) else value
+	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text))
+DropStamps(changed Texts) Answer
+	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
+	mutable keptStamps = Dictionary(Text, Number)
+	mutable keptMentions = Dictionary(Text, Texts)
+	mutable keptSigns = Dictionary(Text, Text)
 	for stamps
 		if Path(value.Key).FileName.text.Replace(".strict", "") is not in changed
-			kept(value.Key) = value.Value
-	kept
+			keptStamps(value.Key) = value.Value
+			keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
+			keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
+	Answer(value, stamps = keptStamps, mentions = keptMentions, signs = keptSigns)
 IsReused(names Texts) Boolean
 	Character.IsReused(List(Text) + "Number")
 	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false

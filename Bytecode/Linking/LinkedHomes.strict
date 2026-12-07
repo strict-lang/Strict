@@ -101,43 +101,40 @@ Roots(summaries List(Texts)) List(Texts)
 		Root(value)
 Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
 	BinaryLinks.Written and User.Fits(Homing, User.Summary(Homing), User.StampAll(List(Texts) + User.Summary(Homing)))
+	User.Fits(Homing, List(Text) + "base", NoStamps)
 	User.Fits(Missed, List(Text) + "0", NoStamps) is false
 	User.Fits(List(Text) + "a", List(Text) + "0", NoStamps) is false
-	if parts.Length is not 3 or parts(1) is "" or summary.First is not "1"
+	if parts.Length is not 3 or parts(1) is "" or summary.First is not in ("1", "base")
 		return false
 	names = Root(summary)
 	for names
 		if (stamps(value) to Text) is not summary(2 + names.Length + index)
 			return false
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
-	(asked - summary.Slice(2 + 2 * names.Length, summary.Length - 2 - 2 * names.Length)).Length is 0
-AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number)) Boolean
+	start = 2 + 2 * names.Length
+	summary.First is "base" or (asked - summary.Slice(start, summary.Length - start)).Length is 0
+AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number), built = 0) Boolean
 	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello)
 	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
 	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello) is false
 	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
 	mutable summaries = List(Mutable(Texts))
 	for lines
-		summaries.Add(Summary(value.Split("\t")))
+		summaries.Add(IsBaseFresh(value.Split(Tab), built) then List(Text) + "base" else Summary(value.Split(Tab)))
 	stamps = StampAll(summaries, known)
 	for lines
-		parts = value.Split("\t")
+		parts = value.Split(Tab)
 		isOwn = parts.Length is 3 and parts(0) is ""
 		asked = isOwn and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
 		if isOwn then parts(1) is "" or (asked - own.Offered).Length > 0 else Fits(parts, summaries(index), stamps) is false
 			return false
 	true
-AreFresh(links ZipEntry, own ZipEntry, built Number) Boolean
-	BinaryLinks.Written and User.AreFresh(BinaryLinks.Pointing, BinaryFile.Packing(1), Time.Now)
-	User.AreFresh(Unlinked, BinaryFile.Packing(1), Time.Now) is false
-	User.AreFresh(BinaryLinks.Pointing, BinaryFile.Packing(1), 1) is false
-	User.AreFresh(MissingOwn, BinaryFile.Packing(1), Time.Now) is false
-	for ByteEncoder(links.content).Spell(0, links.content.Length).Lines
-		parts = value.Split(Tab)
-		path = parts.Length is 3 and parts(0) is not "" then Location(parts) else ""
-		asked = parts.Length is 3 and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
-		isSelf = parts.Length is 3 and parts(0) is "" and (asked - EntryDecoder.Of(own.content).Offered).Length is 0
-		isOther = path is not "" and File(path).Exists and File(path).Modified <= built
-		if parts.Length is not 3 or parts(1) is "" or (parts(0) is "" then isSelf is false else isOther is false)
-			return false
-	true
+IsBaseFresh(parts Texts, built Number) Boolean
+	User.IsBaseFresh(Homing, 0) is false
+	User.IsBaseFresh(List(Text) + "a", Time.Now) is false
+	base = built > 0 and TypeSource.Root is not "." then TypeSource.Absolute(TypeSource.Root).Lower + "/" else ""
+	if base is "" or parts.Length is not 3 or parts(0) is "" or parts(1) is ""
+		return false
+	path = Location(parts)
+	isRoot = path is not "" and TypeSource.Absolute(path).Lower.StartsWith(base)
+	isRoot and File(path).Exists and File(path).Modified <= built

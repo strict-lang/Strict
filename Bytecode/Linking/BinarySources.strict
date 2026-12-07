@@ -18,11 +18,8 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 	mutable marks = List(Mutable(Number))
 	mutable modifieds = List(Mutable(Number))
 	for sources
-		isKnown = value is in known
-		modified = isKnown then 0 else File(value).Modified
-		isStrict = isKnown is false and value.EndsWith(".strict")
-		content = isStrict and modified > 0 then Hash(value).Absolute else 0
-		marks.Add(isKnown then known(value) else Mark((modified * 1000).Floor + content, File(value).Length))
+		modified = value is in known then 0 else File(value).Modified
+		marks.Add(value is in known then known(value) else Stamp(value))
 		modifieds.Add((modified * 1000).Floor)
 	BinarySources(sources, marks, times = modifieds)
 Read(known Dictionary(Text, Number)) Numbers
@@ -41,7 +38,9 @@ Stamp(path Text) Number
 	MidFirst > 0 and File(MidPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(MidPath) is not MidFirst
 	BinarySources.Track(MidPath) is BinarySources.Stamp(MidPath)
 	modified = File(path).Modified
-	content = modified > 0 and path.EndsWith(".strict") then Hash(path).Absolute else 0
+	prefix = TypeSource.Root is "." then "" else TypeSource.Root.Lower + "/"
+	isProject = prefix is "" or path.Replace("\\", "/").Lower.StartsWith(prefix) is false
+	content = modified > 0 and isProject and path.EndsWith(".strict") then Hash(path).Absolute else 0
 	Mark((modified * 1000).Floor + content, File(path).Length)
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
