@@ -35,21 +35,22 @@ Convolve(gated Numbers, channels Number, sequences Number) Numbers
 	ShortConvolution(Tiny, window = (2, 3)).Convolve((1, 1), 2, 1) is (2, 7)
 	perSequence = gated.Length / channels / sequences
 	for gated.Length
-		token = (index / channels).Floor
-		channel = index % channels
-		sequence = (token / perSequence).Floor
-		row = token % perSequence - width + 1
-		first = sequence * perSequence
+		position = index
 		mutable sum = 0
 		for width
-			sum = sum + kernel(channel * width + value) * Tap(gated, first, row + value, sequence, channel, channels)
+			sum = sum + kernel((position % channels) * width + value) * Tap(gated, perSequence, position, value)
 		sum
-Tap(gated Numbers, first Number, row Number, sequence Number, channel Number, channels Number) Number
-	Tiny.Tap((1, 4), 0, -1, 0, 0, 2) is 0
-	ShortConvolution(Tiny, window = (2, 3)).Tap((1, 4), 0, -1, 0, 1, 2) is 3
-	ShortConvolution(Tiny, window = (2, 3, 4, 5)).Tap((1, 4, 1, 4), 1, -1, 1, 0, 2) is 4
+Tap(gated Numbers, perSequence Number, position Number, weight Number) Number
+	Tiny.Tap((1, 4), 1, 1, 1) is 4 and Tiny.Tap((1, 4), 1, 0, 0) is 0
+	ShortConvolution(Tiny, window = (2, 3)).Tap((1, 4), 1, 1, 0) is 3
+	ShortConvolution(Tiny, window = (2, 3, 4, 5)).Tap((1, 4, 1, 4), 1, 2, 0) is 4
+	channels = projection.weights.First.Length
+	token = (position / channels).Floor
+	channel = position % channels
+	sequence = (token / perSequence).Floor
+	row = token % perSequence - width + 1 + weight
 	if row >= 0
-		return gated((first + row) * channels + channel)
+		return gated((sequence * perSequence + row) * channels + channel)
 	Earlier(sequence * (width - 1) + width - 1 + row, channel, channels)
 Pick(combined Numbers, convolved Numbers, channels Number) Numbers
 	Tiny.Pick((1, 2, 3, 4, 5, 6), (10, 20), 2) is (30, 80)

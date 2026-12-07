@@ -32,21 +32,22 @@ Folds Float32s
 	Center.Folds is (0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0)
 	Box.Folds(3) is 4
 	inputs = weights.Length / biases.Length / 9
-	constant FoldedTaps = 16
-	for FoldedTaps * weights.Length / 9
+	quarter = 4 * weights.Length / 9
+	for 4 * quarter
 		tap = (index / inputs).Floor % 4
-		parity = (index / (4 * weights.Length / 9)).Floor
-		output = (index / (4 * inputs)).Floor % biases.Length
-		Fold(output * 9 * inputs + index % inputs, inputs, (parity / 2).Floor, (tap / 2).Floor, parity % 2, tap % 2)
-Fold(start Number, inputs Number, rowParity Number, rowTap Number, columnParity Number, columnTap Number) Number
-	Box.Fold(0, 1, 0, 1, 0, 1) is 4
-	Center.Fold(0, 1, 1, 1, 0, 0) is 0
+		parity = (index / quarter).Floor
+		Fold(((index / (4 * inputs)).Floor % biases.Length) * 9 * inputs + index % inputs, inputs, parity, tap)
+Fold(start Number, inputs Number, parity Number, tap Number) Number
+	Box.Fold(0, 1, 0, 3) is 4
+	Center.Fold(0, 1, 2, 2) is 0
+	rowParity = (parity / 2).Floor
+	rowTap = (tap / 2).Floor
 	rows = rowParity is rowTap then 1 else 2
-	columns = columnParity is columnTap then 1 else 2
+	columns = parity % 2 is tap % 2 then 1 else 2
 	mutable sum = 0
 	for rows * columns
 		row = rowTap * (1 + rowParity) + (index / columns).Floor
-		sum = sum + weights(start + (row * 3 + columnTap * (1 + columnParity) + index % columns) * inputs)
+		sum = sum + weights(start + (row * 3 + (tap % 2) * (1 + parity % 2) + index % columns) * inputs)
 	sum
 Project(map FeatureMap) FeatureMap
 	Convolution((1, 2, 3, 4), (0, 1)).Project(FeatureMap((1, 0, 0, 1), 1, 2, (1, 1))).values is (1, 3, 2, 4)

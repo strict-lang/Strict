@@ -3,10 +3,6 @@ Examples/NativeAdd/Adder.strict: ParameterCountMustNotExceedFour: Sum has 6: sig
 Networking/Http.strict: ParameterCountMustNotExceedFour: Request has 6: signature of the hosted native
 NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: HostedPart has 5: signature of the hosted native
 NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: Fours has 7: signature of the hosted native
-NeuralNetworks/Kernels/AttentionGradients.strict: ParameterCountMustNotExceedFour: Stride has 7
-NeuralNetworks/Kernels/Convolution.strict: ParameterCountMustNotExceedFour: Fold has 6
-NeuralNetworks/Kernels/Experts.strict: ParameterCountMustNotExceedFour: Blend has 6
-NeuralNetworks/Kernels/ShortConvolution.strict: ParameterCountMustNotExceedFour: Tap has 6
 NeuralNetworks/Models/DeltaBlock.strict: ParameterCountMustNotExceedFour: Tap has 6
 NeuralNetworks/Models/DeltaBlock.strict: ParameterCountMustNotExceedFour: TapChannel has 5
 NeuralNetworks/Models/Gemma4Benchmark.strict: ParameterCountMustNotExceedFour: Durations has 5
