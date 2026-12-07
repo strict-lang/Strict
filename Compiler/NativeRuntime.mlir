@@ -17763,6 +17763,81 @@
     %result = func.call @strict_boolean(%found) : (i1) -> f64
     return %result : f64
   }
+  func.func private @strict_list_has_text(%list: f64, %item: f64) -> f64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %fzero = arith.constant 0.0 : f64
+    %fone = arith.constant 1.0 : f64
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %empty = arith.cmpi sle, %count, %zero : i64
+    cf.cond_br %empty, ^missing, ^start
+  ^start:
+    %items = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    %itemBits = arith.bitcast %item : f64 to i64
+    %shift = arith.constant 48 : i64
+    %spanTag = arith.constant 32765 : i64
+    %itemTag = arith.shrui %itemBits, %shift : i64
+    %itemIsSpan = arith.cmpi eq, %itemTag, %spanTag : i64
+    cf.cond_br %itemIsSpan, ^span_loop(%zero : i64), ^plain_setup
+  ^plain_setup:
+    %address = arith.constant 281474976710655 : i64
+    %itemAddr = arith.andi %itemBits, %address : i64
+    %itemPtr = llvm.inttoptr %itemAddr : i64 to !llvm.ptr
+    %itemSizeSlot = llvm.getelementptr %itemPtr[-16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %itemSize = llvm.load %itemSizeSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    cf.br ^plain_loop(%zero : i64)
+  ^plain_loop(%index: i64):
+    %more = arith.cmpi slt, %index, %count : i64
+    cf.cond_br %more, ^plain_check, ^missing
+  ^plain_check:
+    %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %valueBits = llvm.load %slot : !llvm.ptr -> i64
+    %next = arith.addi %index, %one : i64
+    %sameBits = arith.cmpi eq, %valueBits, %itemBits : i64
+    cf.cond_br %sameBits, ^found, ^plain_tag
+  ^plain_tag:
+    %valueTag = arith.shrui %valueBits, %shift : i64
+    %valueIsSpan = arith.cmpi eq, %valueTag, %spanTag : i64
+    cf.cond_br %valueIsSpan, ^span_compare(%valueBits, %next : i64, i64), ^plain_ptr
+  ^plain_ptr:
+    %valueAddr = arith.andi %valueBits, %address : i64
+    %valuePtr = llvm.inttoptr %valueAddr : i64 to !llvm.ptr
+    %samePtr = llvm.icmp "eq" %valuePtr, %itemPtr : !llvm.ptr
+    cf.cond_br %samePtr, ^found, ^plain_size
+  ^plain_size:
+    %valueSizeSlot = llvm.getelementptr %valuePtr[-16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %valueSize = llvm.load %valueSizeSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    %sameSize = arith.cmpi eq, %valueSize, %itemSize : i64
+    cf.cond_br %sameSize, ^plain_empty, ^plain_loop(%next : i64)
+  ^plain_empty:
+    %isEmpty = arith.cmpi eq, %itemSize, %zero : i64
+    cf.cond_br %isEmpty, ^found, ^plain_cmp
+  ^plain_cmp:
+    %izero = arith.constant 0 : i32
+    %compared = llvm.call @strncmp(%valuePtr, %itemPtr, %itemSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %same = arith.cmpi eq, %compared, %izero : i32
+    cf.cond_br %same, ^found, ^plain_loop(%next : i64)
+  ^span_compare(%valBits: i64, %nextIndex: i64):
+    %val = arith.bitcast %valBits : i64 to f64
+    %eq = func.call @strict_text_equal(%val, %item) : (f64, f64) -> f64
+    %matched = arith.cmpf one, %eq, %fzero : f64
+    cf.cond_br %matched, ^found, ^plain_loop(%nextIndex : i64)
+  ^span_loop(%sindex: i64):
+    %smore = arith.cmpi slt, %sindex, %count : i64
+    cf.cond_br %smore, ^span_check, ^missing
+  ^span_check:
+    %sslot = llvm.getelementptr %items[%sindex] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %sval = llvm.load %sslot : !llvm.ptr -> f64
+    %seq = func.call @strict_text_equal(%sval, %item) : (f64, f64) -> f64
+    %smatched = arith.cmpf one, %seq, %fzero : f64
+    %snext = arith.addi %sindex, %one : i64
+    cf.cond_br %smatched, ^found, ^span_loop(%snext : i64)
+  ^found:
+    return %fone : f64
+  ^missing:
+    return %fzero : f64
+  }
   func.func private @strict_not(%value: f64) -> f64 {
     %one = arith.constant 1.0 : f64
     %result = arith.subf %one, %value : f64
