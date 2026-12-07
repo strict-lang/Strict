@@ -1,0 +1,189 @@
+has function EmitFunction
+has position Number
+constant Built = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
+constant Same = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), Built, InstructionEntry.Binary(InstructionType.Equal, (1, 1)))))
+constant ListSignature = " : (f64, f64, (f64, f64) -> f64) -> f64"
+constant PairSignature = " : (f64, f64, (f64, f64) -> f64, (f64, f64) -> f64) -> f64"
+constant Comparing = "(f64, f64) -> f64"
+constant PrologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one = arith.constant 1.0 : f64")
+constant PrologueSame = ("    %aBits = arith.bitcast %a : f64 to i64", "    %bBits = arith.bitcast %b : f64 to i64", "    %same = arith.cmpi eq, %aBits, %bBits : i64")
+constant PrologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %unset = arith.ori %aUnset, %bUnset : i1")
+constant ProloguePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
+constant PrologueCheck = PrologueSame + ("    cf.cond_br %same, ^equal, ^check", "  ^check:") + PrologueUnset
+constant Prologue = PrologueConstants + PrologueCheck + ("    cf.cond_br %unset, ^different, ^pointers", "  ^pointers:") + ProloguePointers + "    cf.br ^m0"
+constant ErrorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
+constant NumberedInstructions = (InstructionEntry.LoadNumber(0, -3), ErrorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
+constant Numbered = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", NumberedInstructions))
+constant Failing = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ErrorComparison))
+constant Greater = InstructionEntry.Binary(InstructionType.GreaterThan, (1, 1))
+constant Flipped = InstructionEntry.Binary(Greater.kind, (1, 0))
+constant EnumKind = TypeEntry("Kinds/Kind", List(MemberEntry) + MemberEntry("First", "Kinds/Kind", List(InstructionEntry), true), List(MethodEntry))
+constant Epilogue = ("    cf.br ^equal", "  ^equal:", "    return %one : f64", "  ^different:", "    return %zero : f64", "  }")
+constant CheckedLeft = ("  ^m0:", "    %t0a0 = llvm.getelementptr %pa[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0a0v = llvm.load %t0a0 : !llvm.ptr -> f64")
+constant CheckedRight = ("    %t0b0 = llvm.getelementptr %pb[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0b0v = llvm.load %t0b0 : !llvm.ptr -> f64")
+constant Checked = CheckedLeft + CheckedRight + ("    %e0 = func.call @strict_equal_number(%t0a0v, %t0b0v) : (f64, f64) -> f64", "    %s0 = arith.cmpf one, %e0, %zero : f64", "    cf.cond_br %s0, ^m1, ^different")
+Compare(entry InstructionEntry) Texts
+	StepEntry(Failing, 2).ComparedKind(Failing.method.instructions(2), true) is "Error|Text"
+	StepEntry(Numbered, 2).ComparedKind(Numbered.method.instructions(2), false) is "Error|Number"
+	Equality(Same, 2).Compare(Same.method.instructions(2)).Length is 5
+	if entry.kind is not in (KindShapes.Comparisons + InstructionType.LessThan + InstructionType.GreaterThan)
+		return List(Text) + function.Unsupport("Text operator " + entry.kind)
+	kinds = KindFacts(function)
+	isText = kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
+	kind = StepEntry(function, position).ComparedKind(entry, isText)
+	loads = Operand(entry.payload(1), "l", kind) + Operand(entry.payload(2), "r", kind)
+	predicate = entry.kind is InstructionType.NotEqual then "oeq" else "one"
+	flag = "    " + Temp("f") + " = arith.cmpf " + predicate + ", " + Temp("q") + ", %zero : f64"
+	constant stored = "    llvm.store " + Temp("f") + ", %flag : i1, !llvm.ptr"
+	lines = loads + Order(entry, kind) + flag + stored
+	entry.payload(0) is not 3 then lines else lines + ExactMath(function, position).EmitNumber(Temp("f"), entry)
+Order(entry InstructionEntry, kind Text) Texts
+	Equality(Same, 2).Order(Greater, "Text").First.IndexOf("@strict_text_less(%t2r, %t2l)") > 0
+	Equality(Same, 2).Order(Same.method.instructions(2), "Shape").Length is 1
+	Equality(Same, 2).Order(RationalMath.Less, "Text")(0).IndexOf("q = func.call @strict_text_less(%t2l, %t2r)") > 0
+	Equality(Same, 2).Compare(Greater)(2) is "    %t2q = func.call @strict_text_less(%t2r, %t2l) : (f64, f64) -> f64"
+	Equality(Same, 2).Compare(Greater)(3) is "    %t2f = arith.cmpf one, %t2q, %zero : f64"
+	Equality(Same, 2).Compare(Greater)(4) is "    llvm.store %t2f, %flag : i1, !llvm.ptr"
+	memory = Memory(function, position)
+	if entry.kind is InstructionType.LessThan
+		return List(Text) + memory.Call(Temp("q"), "strict_text_less", (Temp("l"), Temp("r")))
+	if entry.kind is InstructionType.GreaterThan
+		return List(Text) + memory.Call(Temp("q"), "strict_text_less", (Temp("r"), Temp("l")))
+	Call(kind, Temp("q"), Temp("l"), Temp("r"))
+Operand(register Number, suffix Text, compared Text) Texts
+	Equality(Same, 2).Operand(1, "l", "Shape") is ("    %t2l = llvm.load %r1 : !llvm.ptr -> f64")
+	Equality(Same, 2).Operand(1, "l", "Pair").Last.IndexOf("@strict_two_from_list(%t2lc)") > 0
+	Equality(Same, 2).Operand(1, "l", "Pair")(0) is "    %t2lc = llvm.load %r1 : !llvm.ptr -> f64"
+	Equality(Same, 2).Operand(1, "l", "Flat")(1).IndexOf("@strict_flat_from_list(%t2lc)") > 0
+	kind = Layout(function).Represent(KindFacts(function).KindOf(position, register))
+	loaded = function.Load(Temp(suffix + "c"), "%r" + register)
+	converter = compared is "Pair" then "strict_two_from_list" else "strict_flat_from_list"
+	if compared is in StepEntry.Packed and kind is not compared
+		return (loaded, Memory(function, position).Call(Temp(suffix), converter, Temp(suffix + "c")))
+	if compared is not "Text" or kind is not "Character"
+		return List(Text) + function.Load(Temp(suffix), "%r" + register)
+	(loaded, Memory(function, position).Call(Temp(suffix), "strict_character_text", List(Text) + Temp(suffix + "c")))
+Call(kind Text, result Text, left Text, right Text) Texts
+	Equality(Same, 2).Call("Shape", "%q", "%l", "%r").First.IndexOf("@strict_equal_Shape(%l, %r)") > 0
+	Equality(Same, 2).Call("List(Text)", "%q", "%l", "%r").Length is 2
+	Equality(Failing, 2).Call("Error|Text", "q", "l", "r")(1).IndexOf("@strict_error_or_equal(l, r, qe)") > 0
+	Equality(Same, 2).Call("List(Text, Shape)", "%q", "%l", "%r").Last.IndexOf("pair_equal(%l, %r, %qk") > 0
+	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(0).StartsWith("    qe = func.constant @strict_text_equal")
+	memory = Memory(function, position)
+	if kind.StartsWith("Error|")
+		values = Text.Combine((left, right, result + "e"), ", ")
+		call = "    " + result + " = func.call @strict_error_or_equal(" + values + ")"
+		return (memory.Constant(result + "e", Helper(kind.Replace("Error|", "")), Comparing), call + ListSignature)
+	if kind.StartsWith("List(") is false
+		return List(Text) + memory.Call(result, Helper(kind), (left, right))
+	if Layout(function).Pair(kind).Length > 0
+		return Pair(kind, result, left, right)
+	helper = Helper(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
+	call = "    " + result + " = func.call @strict_list_equal(" + left + ", " + right + ", " + result + "e)"
+	(memory.Constant(result + "e", helper, Comparing), call + ListSignature)
+Pair(kind Text, result Text, left Text, right Text) Texts
+	Equality(Same, 2).Pair("List(List(Text, Shape))", "%q", "%l", "%r").Last.IndexOf("pairs_equal") > 0
+	Equality(Same, 2).Pair("List(Text, Shape)", "%q", "%l", "%r").First.IndexOf("@strict_text_equal") > 0
+	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(2).StartsWith("    q = func.call @strict_pair_")
+	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(2).IndexOf("_equal(l, r, qk, qv)") > 0
+	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(0).StartsWith("    qk =")
+	layout = Layout(function)
+	pair = layout.Pair(kind)
+	memory = Memory(function, position)
+	runtime = MethodBodies.Pair(kind).Length > 0 then "strict_pair_equal(" else "strict_pairs_equal("
+	call = "    " + result + " = func.call @" + runtime + left + ", " + right + ", " + result + "k, " + result + "v)"
+	key = memory.Constant(result + "k", Helper(layout.Represent(pair(0))), Comparing)
+	(key, memory.Constant(result + "v", Helper(layout.Represent(pair(1))), Comparing), call + PairSignature)
+Helper(kind Text) Text
+	Equality(Same, 2).Helper("Shape") is "strict_equal_Shape"
+	Equality(Same, 2).Helper("Text") is "strict_text_equal"
+	Equality(Same, 2).Helper("Number") is "strict_equal_number"
+	Equality(Same, 2).Helper("List(Text)") is "strict_list_equal_text"
+	Equality(Same, 2).Helper("Error") is "strict_error_equal"
+	named = NameKind(kind)
+	if named is not ""
+		return named
+	if kind.StartsWith("List(")
+		suffix = KindFacts(function).ElementSuffix(kind)
+		return "strict_list_equal_" + (suffix is "" then "number" else suffix)
+	IsKnown(kind) then "strict_equal_" + function.Escape(kind) else "strict_equal_number"
+NameKind(kind Text) Text
+	Equality(Same, 2).NameKind("Flat") is "strict_flat_equal"
+	Equality(Same, 2).NameKind("Shape") is ""
+	Equality(Same, 2).NameKind("Pair") is "strict_two_equal"
+	Equality(Same, 2).Pair("List(Text, Shape)", "q", "l", "r")(1).StartsWith("    qv =")
+	Equality(Same, 2).Helper("List(Shape)") is "strict_list_equal_number"
+	StepEntry(Same, 2).Handles(Greater) is false
+	StepEntry(Failing, 2).ComparedKind(KindFacts.Graded.function.method.instructions(4), true) is "Error|Text"
+	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(RationalMath.Less, false) is "Flat"
+	if kind is in StepEntry.Packed
+		return kind is "Pair" then "strict_two_equal" else "strict_flat_equal"
+	kind is in ("Text", "File", "Error") then (kind is "Error" then "strict_error_equal" else "strict_text_equal") else ""
+IsKnown(kind Text) Boolean
+	Equality(Same, 2).IsKnown("Shape")
+	Equality(Same, 2).IsKnown("Number") is false
+	Equality(Layout.Wrapping.function, 0).IsKnown("Scaled") is false
+	Equality(Same, 2).IsKnown("Range") is false
+	Equality(EmitFunction(Same.types + EnumKind, EmitFunction.Shape, Same.method), 0).IsKnown("Kind") is false
+	if Layout(function).IsStruct(kind) is false
+		return false
+	for function.types
+		if TypeEntry.ShortName(value.Name) is kind
+			return Traits(function.types).Order(value).Length > 0
+	false
+Functions Texts
+	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(Flipped, false) is "Flat"
+	Equality(FlatSlots.Sample.function, 1).Operand(0, "l", "Flat") is ("    %t1l = llvm.load %r0 : !llvm.ptr -> f64")
+	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
+	Equality(Same, 2).Compare(WholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"
+	Equality(Same, 2).Compare(FilterEmit.Kept.instructions(5))(3).IndexOf(" oeq,") > 0
+	Equality(Same, 0).Functions.Length is 31
+	Equality(EmitFunction(Same.types + EmitFunction.Shape, EmitFunction.Shape, Same.method), 0).Functions.Length is 31
+	Equality(Layout.Wrapping.function, 0).Functions.Length is 31
+	FunctionsOf(function.types)
+FunctionsOf(chosen List(TypeEntry)) Texts
+	Equality(Same, 0).FunctionsOf(List(TypeEntry)).Length is 0
+	Equality(Same, 0).FunctionsOf(List(TypeEntry) + EmitFunction.Shape).First.IndexOf("@strict_equal_Shape(") > 0
+	mutable lines = List(Mutable(Text))
+	mutable symbols = List(Mutable(Text))
+	for chosen
+		kind = TypeEntry.ShortName(value.Name)
+		if IsKnown(kind) and function.Escape(kind) is not in symbols
+			symbols.Add(function.Escape(kind))
+			lines = lines + Function(value)
+	lines
+Function(type TypeEntry) Texts
+	Equality(KindFacts.Lettered.function, 2).Operand(1, "", "Text")(1).IndexOf("@strict_character_text(%t2c)") > 0
+	Equality(KindFacts.Lettered.function, 2).Operand(1, "l", "Shape") is Equality(Same, 2).Operand(1, "l", "Shape")
+	Equality(Same, 2).Operand(1, "l", "Text") is Equality(Same, 2).Operand(1, "l", "Shape")
+	Equality(Same, 0).Function(EmitFunction.Shape).First.StartsWith("  func.func private @strict_equal_Shape(")
+	Text.Combine(Equality(Embedded.Boxer, 0).Function(Embedded.Boxed)).IndexOf("%pa[2]") > 0
+	Text.Combine(Equality(Embedded.Boxer, 0).Function(Embedded.Boxed)).IndexOf("@strict_bits(%t0a0)") > 0
+	Equality(Same, 0).Function(Same.type)(24) is "  ^m1:"
+	Equality(Same, 0).Member(EmitFunction.Shape, EmitFunction.Shape.members.First, 0) is Checked
+	stored = Traits(function.types).Order(type)
+	name = function.Escape(TypeEntry.ShortName(type.Name))
+	header = "  func.func private @strict_equal_" + name + "(%a: f64, %b: f64) -> f64 {"
+	mutable lines = List(Text) + header + Prologue
+	for stored
+		lines = lines + Member(type, value, index)
+	lines + ("  ^m" + stored.Length + ":") + Epilogue
+Member(owner TypeEntry, member MemberEntry, slot Number) Texts
+	Equality(Same, 0).Member(EmitFunction.Shape, EmitFunction.Shape.members.First, 0).Length is 8
+	memory = Memory(function, 0)
+	embedded = Embedded(function)
+	first = embedded.Read(owner, member, "%pa", "a" + slot)
+	second = embedded.Read(owner, member, "%pb", "b" + slot)
+	left = memory.Temp("a" + slot + "v")
+	right = memory.Temp("b" + slot + "v")
+	compared = Call(Layout(function).Represent(TypeEntry.ShortName(member.typeName)), "%e" + slot, left, right)
+	check = "    %s" + slot + " = arith.cmpf one, %e" + slot + ", %zero : f64"
+	next = "    cf.cond_br %s" + slot + ", ^m" + (slot + 1) + ", ^different"
+	List(Text) + ("  ^m" + slot + ":") + first + second + compared + check + next
+Temp(suffix Text) Text
+	Equality(Same, 2).Temp("q") is "%t2q"
+	Equality(Same, 2).Compare(Built)(0) is "unsupported: Text operator " + Built.kind + " in Shape_Run_0"
+	Equality(Same, 2).Order(Built, "Shape")(0).IndexOf("q = func.call @strict_equal_Shape(%t2l, %t2r)") > 0
+	Equality(Same, 2).Compare(Greater)(0) is "    %t2l = llvm.load %r1 : !llvm.ptr -> f64"
+	Equality(Same, 2).Compare(Greater)(1) is "    %t2r = llvm.load %r1 : !llvm.ptr -> f64"
+	"%t" + position + suffix

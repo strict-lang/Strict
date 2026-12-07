@@ -1,0 +1,38 @@
+constant Unrolling = FastLoop(FastLoopEmit(EmitFunction(LoopSamples.Doubler.types, LoopSamples.Doubler.type, NameCounter.Sixteen, List(Number), 2), 2))
+constant FreshItself = FreshSlots(EmitFunction(Carried.Types, Carried.Holder, Carried.Itself))
+constant Given = Wire(GivenSlot.Given.function)
+constant FreshCalling = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade.Slice(0, 3) + FreshSlots.Checking)
+constant FreshChecked = FreshSlots(EmitFunction(Ownership.RebuiltFunction, method = FreshCalling))
+Wire(function EmitFunction) EmitFunction
+	BodyWiring.Wire(EmitFunction.Counter).body.Allocate(EmitFunction.Counter) is EmitBody(EmitFunction.Counter).Slots
+	EmitFunction(function, body = BodyEmitter(true))
+FastLoop(loop FastLoopEmit) FastLoopEmit
+	BodyWiring.FastLoop(FastLoopEmit.Doubling).Looped.Length > 0
+	FastLoopEmit(loop, function = Wire(loop.function))
+Parallel(loop ParallelEmit) ParallelEmit
+	BodyWiring.Parallel(ParallelEmit.Doubling).Child.Last is "  }"
+	ParallelEmit(loop, function = Wire(loop.function))
+WholeLoop(loop WholeLoopEmit) WholeLoopEmit
+	BodyWiring.WholeLoop(WholeLoopEmit.Row).Looped.Length > 0
+	WholeLoopEmit(loop, function = Wire(loop.function))
+Kernel(kernel GpuKernel) GpuKernel
+	BodyWiring.Kernel(GpuKernel.Doubling).Versioned.Last is "  ^loop2generic:"
+	GpuKernel(kernel, function = Wire(kernel.function))
+Loops(loops EmitLoops) EmitLoops
+	BodyWiring.Loops(EmitLoops.Doubling).Begin.Length > 0
+	EmitLoops(loops, function = Wire(loops.function))
+Begin(loops EmitLoops) Text
+	BodyWiring.Begin(EmitLoops.Doubling).IndexOf("^loop2serial:") > 0
+	Text.Combine(Loops(loops).Begin)
+Pack(deferred Deferred) Text
+	BodyWiring.Pack(Deferred.Doubling).IndexOf("  original") > 0
+	Text.Combine(Defer(deferred).Pack(Deferred.Original))
+Flats(flats FlatSlots) FlatSlots
+	BodyWiring.Flats(FlatSlots.Sample).Default("Summing", PairSlots.Twice, "%s", "d0").Length is 7
+	FlatSlots(flats, function = Wire(flats.function))
+Tripled Texts
+	BodyWiring.Tripled.Length is 10
+	Flats(FlatSlots.Sample).Default("Tripling", PairSlots.Twice, "%s", "d0")
+Defer(deferred Deferred) Deferred
+	BodyWiring.Defer(Deferred.Doubling).Pack(List(Text) + "a").Last is "a"
+	Deferred(deferred, function = Wire(deferred.function))

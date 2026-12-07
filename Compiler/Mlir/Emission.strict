@@ -1,0 +1,8 @@
+has functions List(EmitFunction)
+has recursive Texts
+Emit(function EmitFunction) Text
+	Emission(EmitModule.NoFunctions, List(Text)).Emit(KernelSamples.Row).IndexOf("alwaysinline") > 0
+	wired = EmitFunction(function, body = BodyEmitter(function.Symbol is in recursive))
+	emitted = Entry.Optimize(function.method, EmitBody(KindLearning(wired).Indexed).Text)
+	whole = WholeBody(EmitFunction(function, body = BodyEmitter(true)), functions).Lines
+	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")

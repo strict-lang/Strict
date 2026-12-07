@@ -1,5 +1,5 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/EmitLoops", "Compiler/MlirValues")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
 constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Suggestions")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
@@ -40,8 +40,8 @@ Hashed Text slow
 	Output.Hashed is not Waiting.Hashed
 	Sum(Sources, 0)
 Sources Texts slow
-	"./Compiler/MlirValues/MlirEquality.strict" is in CodegenStamp(".").Sources
-	"./Compiler/MlirFacts/MlirTraits.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirValues/Equality.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirFacts/Traits.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
 	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
 	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
@@ -52,13 +52,11 @@ Sources Texts slow
 		if IsCodegen(value, Path(value).FileName.text)
 			value
 IsCodegen(path Text, name Text) Boolean
-	CodegenStamp(".").IsCodegen("./Compiler/MlirEquality.strict", "MlirEquality.strict")
+	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/Equality.strict", "Equality.strict")
 	CodegenStamp(".").IsCodegen("./Compiler/SelfBuild.strict", "SelfBuild.strict") is false
-	if name.StartsWith("Check") or name.EndsWith("Check.strict")
+	if name.StartsWith("Check") or name.EndsWith("Check.strict") or name is "CodegenStamp.strict"
 		return false
-	if path.IndexOf("/Compiler/") >= 0
-		return name.StartsWith("Mlir") or name is "CallGraph.strict" or name is "EmissionCache.strict"
-	true
+	path.IndexOf("/Compiler/") < 0 or path.IndexOf("/Compiler/Mlir") >= 0
 Pending(path Text) slow
 	Directory.Create("Compiler/output/Waiting") is not Error
 	Directory.Create("Compiler/output/Waiting/obj") is not Error

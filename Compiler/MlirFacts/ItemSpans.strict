@@ -1,0 +1,39 @@
+has function EmitFunction
+has position Number
+Iterated Number
+	ItemSpans(ByteSpans.Iterating.function, ByteSpans.Iterating.position).Iterated is 9
+	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Iterated is NumberFormats.LanesFormat
+	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Iterated is 0
+	entry = function.method.instructions(position)
+	kind = entry.payload(1) is 1 then "" else KindFacts(function).KindOf(position, entry.payload(0))
+	if kind is in ("Bytes", "List(Byte)")
+		return 9
+	KindShapes(function).IsPacked(KindFacts(function).ElementKind(kind)) then NumberFormats.LanesFormat else 0
+Item Text
+	ItemSpans(ByteSpans.Iterating.function, ByteSpans.Iterating.position).Item is "byte"
+	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Item is "lane"
+	Iterated is NumberFormats.LanesFormat then "lane" else "byte"
+Itemizer Text
+	ItemSpans(ByteSpans.Collecting.function, ByteSpans.Collecting.position).Itemizer is "@strict_list_data"
+	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Itemizer is "@strict_list_items"
+	ItemSpans(ByteSpans.Flattening.function, ByteSpans.Flattening.position).Itemizer is "@strict_flat_items"
+	if KernelShape(function, position).Flattened > 0
+		return "@strict_flat_items"
+	KernelChoice(function, position).IsCollected then "@strict_list_data" else "@strict_list_items"
+Width Text
+	ItemSpans(ByteSpans.Collecting.function, ByteSpans.Collecting.position).Width is "i8"
+	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Width is "f64"
+	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Width is "i32"
+	ItemSpans(ByteSpans.Singling.function, ByteSpans.Singling.position).Width is "f32"
+	ItemSpans(ByteSpans.Flattening.function, ByteSpans.Flattening.position).Width is "f32"
+	if KernelShape(function, position).Flattened > 0
+		return "f32"
+	packed = Layout(function).Pack(position)
+	formats = (9, NumberFormats.Float32Format, NumberFormats.LanesFormat)
+	KernelChoice(function, position).IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
+Filler Text
+	ItemSpans(StepFacts.Doubling, 2).Filler is "strict_list_filled_numbers"
+	ItemSpans(ParallelEmit.Byting.function, 2).Filler is "strict_list_filled_numbers"
+	kind = Layout(function).Represent(KindFacts(function).VariableKind(position, "forResult"))
+	isPlain = kind is "List(Number)" or KernelChoice(function, position).IsCollected
+	isPlain then "strict_list_filled_numbers" else "strict_list_filled"

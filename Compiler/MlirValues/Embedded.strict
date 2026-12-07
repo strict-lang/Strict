@@ -1,0 +1,148 @@
+has function EmitFunction
+has position = 0
+constant Boxed = TypeEntry("Strict/Boxed", (MemberEntry("outer", "Strict/Outer", List(InstructionEntry), false), MemberEntry("weight", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
+constant BoxShape = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
+constant BoxOuter = (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Invoke(3, ("Strict/Boxed", "from", "Strict/Boxed", "outer", "weight"), (2, 0), -1))
+constant BoxInstructions = BoxShape + BoxOuter + (InstructionEntry(InstructionType.FieldLoad, "weight", (4, 3, -1)), InstructionEntry(InstructionType.FieldLoad, "outer", (5, 3, -1)))
+constant Boxing = MethodEntry("Run", List(MemberEntry), "None", BoxInstructions)
+constant Boxer = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Instances.Outer + Boxed, Boxed, Boxing)
+constant Sample = Embedded(Boxer)
+constant Making = Boxing.instructions(3)
+constant Building = Instances(Boxer, 3)
+constant Weight = Boxed.members.Last
+constant Reading = Boxing.instructions(5)
+constant WrapCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size"), Structs.Calling)
+constant Wrapping = MethodEntry("Wrapped", List(MemberEntry) + StepFacts.Sizing, "Strict/Outer", WrapCall + (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Return(2)))
+constant Wrapper = Embedded(EmitFunction(List(TypeEntry) + StepFacts.Maker + Instances.Outer, Instances.Outer, Wrapping))
+constant Stacking = Structs(Wrapper.function, 1)
+constant Initializing = Layout(EmitFunction(Boxer.types, Boxed, MethodEntry("from", List(MemberEntry), "Strict/Boxed", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "weight")))))
+IsNumbers(typeName Text) Boolean
+	Sample.IsNumbers("Strict/Shape")
+	Sample.IsNumbers("Strict/Boxed")
+	Sample.IsNumbers("Number") is false
+	Sample.IsNumbers("Strict/Missing") is false
+	IsNested(typeName, 0)
+IsNested(typeName Text, depth Number) Boolean
+	Sample.IsNested("Strict/Outer", 0)
+	Sample.IsNested("Strict/Outer", 9) is false
+	layout = Layout(function)
+	if depth > 8 or layout.IsStruct(typeName) is false
+		return false
+	stored = Traits(function.types).Order(function.TypeOf(typeName, true))
+	for stored
+		isNumber = layout.Represent(TypeEntry.ShortName(value.typeName)) is in ("Number", "Pair")
+		if isNumber is false and IsNested(value.typeName, depth + 1) is false
+			return false
+	stored.Length > 0
+Slots(typeName Text) Number
+	Sample.Slots("Strict/Shape") is 1
+	Sample.Slots("Strict/Outer") is 2
+	Sample.Slots("Strict/Boxed") is 3
+	Text.Combine(Building.Construct(Making, "Strict/Boxed")).IndexOf("constant 24 : i64") > 0
+	Text.Combine(PlaceSpans(Initializing.function).EmitReturn(2)).IndexOf("constant 24 : i64") > 0
+	owner = function.TypeOf(typeName, true)
+	mutable count = 0
+	for Traits(function.types).Order(owner)
+		count = count + Width(owner, value)
+	count
+Offset(owner TypeEntry, name Text) Number
+	Sample.Offset(Boxed, "outer") is 0
+	Sample.Offset(Boxed, "weight") is 2
+	Sample.Offset(Boxed, "missing") is -1
+	Building.MemberValue(Making, Boxed, Weight, 1)(0).IndexOf("%t3op[2]") > 0
+	mutable offset = 0
+	for Traits(function.types).Order(owner)
+		if value.Name is name
+			return offset
+		offset = offset + Width(owner, value)
+	Number.NotFound
+Width(owner TypeEntry, member MemberEntry) Number
+	Sample.Width(Boxed, Boxed.members.First) is 2
+	Sample.Width(Instances.Outer, Instances.Outer.members.Last) is 1
+	IsInline(owner, member) then Slots(member.typeName) else 1
+IsInline(owner TypeEntry, member MemberEntry) Boolean
+	Sample.IsInline(Boxed, Boxed.members.First)
+	Sample.IsInline(Boxed, Boxed.members.Last) is false
+	Text.Combine(PlaceSpans(Initializing.function).EmitReturn(2)).IndexOf("@memcpy(") > 0
+	IsNumbers(owner.Name) and IsNumbers(member.typeName)
+EmitList(element Text, result Text, capacity Text) Texts
+	Sample.EmitList("Strict/Boxed", "%r", "%a").Last.StartsWith("    %r = func.call @strict_record_list_new(%a, %rc)")
+	Text.Combine(ListDestined(Structs.Collector.function, 2).Creat("%r", "%a")).IndexOf("_record_list_new(") > 0
+	counted = "    " + result + "c = arith.constant " + Slots(element) + ".0 : f64"
+	call = " = func.call @strict_record_list_new(" + capacity + ", " + result + "c) : (f64, f64) -> f64"
+	(counted, "    " + result + call)
+StackSlots(at Number) Number
+	Wrapper.StackSlots(1) is 1
+	Wrapper.StackSlots(2) is 0
+	Embedded(Structs.Forwarder.function).StackSlots(1) is 0
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.Invoke or IsCopied(at, entry.payload(0)) is false
+		return 0
+	callees = CalleeGraph(function.types).Call(function, at)
+	returned = callees.Length > 0 then callees.First.method.returnType else ""
+	isConsumed = callees.Length > 0 then Structs(callees.First, 0).Consumes(1) else false
+	isConsumed and IsNumbers(returned) then Slots(returned) else 0
+IsCopied(at Number, register Number) Boolean
+	Wrapper.IsCopied(1, 1)
+	Wrapper.IsCopied(0, 0) is false
+	membered = MemberSlot(function, at)
+	built = membered.Rebuilding(register)
+	if built < 0 or membered.Reader(at, register) is not built
+		return false
+	owner = function.TypeOf(function.method.instructions(built).texts(0), true)
+	slot = membered.Slot(built, register)
+	if slot < 0
+		return false
+	IsInline(owner, Traits(function.types).Order(owner)(slot)) and membered.Reader(built, register) < 0
+Stacks Texts
+	Wrapper.Stacks.Last is "    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr"
+	Embedded(Structs.Forwarder.function).Stacks.Length is 0
+	Text.Combine(EmitBody(Wrapper.function).Slots).IndexOf("%stack1 = llvm.alloca") > 0
+	mutable lines = List(Text)
+	for function.method.instructions
+		slots = StackSlots(index)
+		if slots > 0
+			name = "%stack" + index
+			counted = "    " + name + "n = arith.constant " + slots + " : i64"
+			lines = lines + (counted, "    " + name + " = llvm.alloca " + name + "n x f64 : (i64) -> !llvm.ptr")
+	lines
+Stack(at Number, compiled Texts) Texts
+	Wrapper.Stack(1, List(Text) + "call")(1) is Stacking.Destine("sd")
+	Wrapper.Stack(2, List(Text) + "call") is ("call")
+	Text.Combine(Stacking.Collect(Structs.Calling, List(Text) + "call", "Shape")).IndexOf("(%t1sd)") > 0
+	if StackSlots(at) is 0
+		return compiled
+	bits = "    %t" + at + "sd = func.call @strict_bits(%stack" + at + ") : (!llvm.ptr) -> f64"
+	(bits, Structs(function, at).Destine("sd")) + compiled
+Read(owner TypeEntry, member MemberEntry, base Text, suffix Text) Texts
+	Sample.Read(Boxed, Boxed.members.Last, "%b", "m").First.IndexOf("%b[2]") > 0
+	Sample.Read(Boxed, Boxed.members.First, "%b", "m").Last.IndexOf("@strict_bits(") > 0
+	Text.Combine(Instances(Boxer, 0).Unpacked).IndexOf("%t-1selfp[2]") > 0
+	Text.Combine(AutoMethods(Boxer).Function(Boxed)).IndexOf("%p[2]") > 0
+	offset = Offset(owner, member.Name)
+	memory = Memory(function, position)
+	IsInline(owner, member) then memory.Address(base, offset, suffix) else memory.Load(base, offset, suffix)
+Copy(source Text, destination Text, typeName Text) Texts
+	Sample.Copy("%a", "%s", "Strict/Outer")(1) is "    %an = arith.constant 16 : i64"
+	Sample.Copy("%a", "%s", "Strict/Outer").Last.StartsWith("    %am = llvm.call @memcpy(%s, %ap, %an) : (!llvm.ptr")
+	pointer = "    " + source + "p = func.call @strict_ptr(" + source + ") : (f64) -> !llvm.ptr"
+	bytes = "    " + source + "n = arith.constant " + Slots(typeName) * 8 + " : i64"
+	copy = " = llvm.call @memcpy(" + destination + ", " + source + "p, " + source + "n)"
+	(pointer, bytes, "    " + source + "m" + copy + " : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr")
+Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
+	Sample.Place(Boxed, Boxed.members.First, "%a", "%s").Last.IndexOf("@memcpy(%s, %ap, %an)") > 0
+	Sample.Place(Boxed, Boxed.members.Last, "%a", "%s").Last is Instances.Counting.Replace("%s", "%s")
+	Text.Combine(OwnedSlot(Boxer, 7).Put(Boxed, Boxed.members.First, 2)).IndexOf("@memcpy(%t7r0") > 0
+	counted = (function.Store(source, slot), Instances.Counting.Replace("%s", slot))
+	IsInline(owner, member) then Copy(source, slot, member.typeName) else counted
+Inline(type TypeEntry, base Text, prefix Text, creating Texts) Texts
+	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("%b[2]") > 0
+	Text.Combine(Sample.Inline(Boxed, "%b", "x", List(Text))).IndexOf("@strict_alloc(") is -1
+	memory = Memory(function, position)
+	instances = Instances(function, position, creating + type.Name)
+	mutable lines = List(Text)
+	for Traits(function.types).Order(type)
+		slot = prefix + "s" + index
+		address = memory.Slot(base, Offset(type, value.Name), slot)
+		lines = lines + address + instances.Initialize(type, value, memory.Temp(slot), prefix + index)
+	lines

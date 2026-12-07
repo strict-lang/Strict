@@ -147,7 +147,7 @@ IsExcluded Boolean
 	Baseline(Mutants("Math/Machine.strict")).IsExcluded is false
 	Baseline(Mutants("NeuralNetworks/Attention.strict")).IsExcluded
 	Baseline(Mutants("./NeuralNetworks/Kernels/TokenSplitter.strict")).IsExcluded
-	Baseline(Mutants(".\\Compiler\\Mlir\\MlirCalls.strict")).IsExcluded
+	Baseline(Mutants(".\\Compiler\\Mlir\\Calls.strict")).IsExcluded
 	for Path(mutants.path).PathOnly.text.Replace("\\", "/").Split("/")
 		if value is in ExcludedPackages
 			return true

@@ -1,0 +1,105 @@
+has function EmitFunction
+has position Number
+constant RealField = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))
+constant Device = 4096
+IsFiltering Boolean
+	KernelChoice(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsFiltering
+	KernelChoice(FilterEmit.Filtering.function, FilterEmit.Filtering.position).IsFiltering
+	KernelChoice(FilterEmit.Doubling.function, FilterEmit.Doubling.position).IsFiltering is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		isResult = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"
+		if isResult and Purity(function, position).IsCollected(value) is false
+			return true
+	false
+IsFilteringValues Boolean
+	KernelChoice(FilterEmit.Filtering.function, FilterEmit.Filtering.position).IsFilteringValues is false
+	KernelChoice(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsFilteringValues is false
+	KernelChoice(FilterEmit.Doubling.function, FilterEmit.Doubling.position).IsFilteringValues is false
+	KernelChoice(FilterEmit.Keeping.function, 2).IsParallel
+	kinds = KindFacts(function)
+	flats = KindShapes(function).Count(kinds.ElementKind(kinds.VariableKind(position, "forResult")))
+	IsFiltering and (flats > 0 or IsCollected)
+IsParallel Boolean
+	KernelChoice(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2).IsParallel
+	KernelChoice(GpuKernel.Doubling.function, 2).IsParallel
+	KernelChoice(EmitFunction(ParallelEmit.Logging.function, method = Purity.Written), 2).IsParallel is false
+	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
+	isSpecial = function.IsCounted or Layout(function).IsInitializer
+	if isBegin is false or isSpecial or StepEntry(function, position).IsCollecting is false
+		return false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if Purity(function, position).IsSafe(function, value, 0) is false
+			return false
+	IsFilteringValues is false
+IsCollected Boolean
+	KernelChoice(ByteSpans.Collecting.function, ByteSpans.Collecting.position).IsCollected
+	KernelChoice(ByteSpans.Laning.function, ByteSpans.Laning.position).IsCollected
+	KernelChoice(ByteSpans.Singling.function, ByteSpans.Singling.position).IsCollected
+	KernelChoice(ByteSpans.Doubling.function, ByteSpans.Doubling.position).IsCollected is false
+	Layout(function).Pack(position) is in (9, NumberFormats.Float32Format, NumberFormats.LanesFormat)
+RecordSlots(kind Text) Number
+	KernelChoice(DeviceRecords.Sample.function, DeviceRecords.Sample.at).RecordSlots("List(Pair)") is 2
+	KernelChoice(DeviceRecords.Sample.function, DeviceRecords.Sample.at).RecordSlots("Pairs") is 2
+	KernelChoice(DeviceRecords.Sample.function, DeviceRecords.Sample.at).RecordSlots("List(Number)") is 0
+	element = LaneFlow(function.types).Element(kind)
+	element is "" then 0 else StructLanes(function.types).Members(function.TypeOf(element, true)).Length
+IsRows(kind Text) Boolean
+	KernelChoice(DeviceRows.Picking, 4).IsRows("List(Numbers)")
+	KernelChoice(DeviceRows.Picking, 4).IsRows("Numbers") is false
+	Layout(function).Represent(kind) is in ("List(Numbers)", "List(List(Number))")
+IsListKind(kind Text) Boolean
+	KernelChoice(DeviceRecords.Holding, 5).IsListKind("Pairs")
+	KernelChoice(DeviceStatements.Reading.function, DeviceStatements.Reading.at).IsListKind("Numbers")
+	KernelChoice(DeviceStatements.Reading.function, DeviceStatements.Reading.at).IsListKind("Number") is false
+	Layout(function).Represent(kind) is "List(Number)" or RecordSlots(kind) > 0
+IsDeviceList(name Text) Boolean
+	KernelChoice(DeviceEmit.Layering.function, DeviceEmit.Layering.position).IsDeviceList("input")
+	KernelChoice(DeviceEmit.Doubling.function, DeviceEmit.Doubling.position).IsDeviceList("value") is false
+	KernelChoice(DeviceRows.Picking, 2).IsDeviceList("weights")
+	if WholeKernel(function, position).IsKernel
+		return WholeKernel(function, position).IsList(name)
+	kind = KindFacts(function).VariableKind(position, name)
+	IsListKind(kind) or IsRows(kind)
+IsListed(name Text) Boolean
+	KernelChoice(GpuLayerSamples.Layering, 8).IsListed("biases")
+	KernelChoice(StepFacts.Doubling, 3).IsListed("value") is false
+	kind = KindFacts(function).VariableKind(position, name)
+	IsListKind(kind) or IsRows(kind)
+IsRecordRead(entry InstructionEntry) Boolean
+	KernelChoice(DeviceRecords.Holding, 4).IsRecordRead(LaneFlow.Picking)
+	KernelChoice(DeviceRecords.Holding, 5).IsRecordRead(DeviceRecords.Field)
+	KernelChoice(DeviceRecords.Holding, 5).IsRecordRead(RealField) is false
+	GpuCheck(DeviceRecords.Holding, 2).IsGpu
+	kinds = KindFacts(function)
+	if entry.kind is InstructionType.IndexCall
+		return IsListed(entry.texts(0))
+	source = kinds.Writer(position, entry.payload(1))
+	isIndexed = source >= 0 and function.method.instructions(source).kind is InstructionType.IndexCall
+	isIndexed and RecordSlots(kinds.VariableKind(source, function.method.instructions(source).texts(0))) > 0
+IsCompiler Boolean
+	KernelChoice(ParallelEmit.Compiling.function, 2).IsCompiler
+	KernelChoice(StepFacts.Doubling, 2).IsCompiler is false
+	function.types.Length > 0 then TypeEntry.ShortName(function.types.First.Name) is "Strict" else false
+IsLaneEntry(at Number) Boolean
+	KernelChoice(ByteLanes.Sample.function, 0).IsLaneEntry(3)
+	KernelChoice(ByteLanes.Sample.function, 0).IsLaneEntry(0) is false
+	KernelChoice(ByteLanes.Sample.function, 0).IsLaneEntry(4)
+	KernelChoice(ByteLanes.Sizes.function, ByteLanes.Sizes.position).IsLaneEntry(2) is false
+	entry = function.method.instructions(at)
+	if entry.kind is InstructionType.IndexCall
+		element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(at, entry.texts(0)))
+		return KindShapes(function).IsPacked(element)
+	isNamed = entry.kind is in (InstructionType.FieldLoad, InstructionType.Invoke)
+	isNamed and KindShapes(function).IsPacked(entry.texts(entry.kind is InstructionType.FieldLoad then 1 else 0))
+IsTouched Boolean
+	KernelChoice(ByteLanes.Collecting, 2).IsTouched
+	KernelChoice(StepFacts.Listing, 1).IsTouched is false
+	kinds = KindFacts(function)
+	element = kinds.ElementKind(kinds.KindOf(position, function.method.instructions(position).payload(0)))
+	if KindShapes(function).IsPacked(element)
+		return true
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if IsLaneEntry(value)
+			return true
+	KindShapes(function).IsPacked(kinds.ElementKind(kinds.VariableKind(position, "forResult")))

@@ -1,0 +1,19 @@
+has position Number
+constant UnsharedReuse = ("    %t#re = func.call @strict_rc_unshared(%t#old) : (f64) -> i1", "    cf.cond_br %t#re, ^t#reuse, ^t#fresh", "  ^t#reuse:", "    %t#rp = func.call @strict_ptr(%t#old) : (f64) -> !llvm.ptr", "    cf.br ^t#join")
+constant FreshJoined = ("  ^t#fresh:", "    cf.br ^t#join", "  ^t#join:", "    %t#same = arith.cmpf oeq, %t#o, %t# : f64", "    cf.cond_br %t#same, ^t#kept, ^t#dead")
+constant DeadReleased = ("  ^t#dead:", "    func.call @strict_rc_dead(%t#o, %t#) : (f64, f64) -> ()", "    cf.br ^t#kept", "  ^t#kept:")
+constant Reusing = UnsharedReuse + FreshJoined + DeadReleased
+constant Released = Reusing.Slice(8, 6)
+Place(lines Texts, slot Number, register Number) Texts
+	InPlace(7).Place(OwnedSlot.Putting, 1, 5)(1) is "    %t7ra1 = llvm.load %r5 : !llvm.ptr -> f64"
+	for lines
+		value.Replace("#", position to Text).Replace("$", slot to Text).Replace("&", register to Text)
+Opened Texts
+	InPlace(7).Opened.Last is "    %t7rp = func.call @strict_ptr(%t7old) : (f64) -> !llvm.ptr"
+	Place(Reusing.Slice(1, 3), 0, 0)
+Refreshed Texts
+	InPlace(7).Refreshed is ("    cf.br ^t7join", "  ^t7fresh:")
+	Place(Reusing.Slice(4, 2), 0, 0)
+Joined Texts
+	InPlace(7).Joined is ("    cf.br ^t7join", "  ^t7join:")
+	Place(Reusing.Slice(6, 2), 0, 0)

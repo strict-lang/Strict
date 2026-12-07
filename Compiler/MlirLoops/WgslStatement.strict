@@ -1,14 +1,14 @@
-has function MlirFunction
+has function EmitFunction
 has at Number
-constant Twice = MlirDeviceStatements.Twice
-constant Doubled = MlirDeviceStatements.Doubled
-constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (GpuNumberSamples.ValueLoaded, MlirSteps.DegreesMaking, InstructionEntry.Return(1)))
-constant Made = MlirFunction(MlirGpuCheck.Floored.types + MlirLayout.Degrees, MlirGpuCheck.Floored.type, Making)
-constant Absolute = MlirGpuCheck.Absolute
-constant Summed = MlirDeviceStatements.Summed
-constant Records = MlirDeviceRecords.Holding
+constant Twice = DeviceStatements.Twice
+constant Doubled = DeviceStatements.Doubled
+constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (GpuNumberSamples.ValueLoaded, StepFacts.DegreesMaking, InstructionEntry.Return(1)))
+constant Made = EmitFunction(GpuCheck.Floored.types + Layout.Degrees, GpuCheck.Floored.type, Making)
+constant Absolute = GpuCheck.Absolute
+constant Summed = DeviceStatements.Summed
+constant Records = DeviceRecords.Holding
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 2))
-constant Measuring = MlirFunction(Summed.types, GpuLayerSamples.Layered, GpuLayerSamples.Measured)
+constant Measuring = EmitFunction(Summed.types, GpuLayerSamples.Layered, GpuLayerSamples.Measured)
 constant Looping = ("let e2 = r0l;", "let s2i = v_index;", "let s2v = v_value;", "let c2 = e2.y;", "for (var k2 = 0u; k2 < c2; k2++) {", "v_index = n_int(i32(k2));", "v_value = n_of(n_item(e2.x, k2));")
 constant Indexing = ("let k6 = n_index(r3);", "if (r3.f >= 0.0 && k6 < v_inputl.y) { r4 = n_of(n_item(v_inputl.x, k6)); }", "else { failed[0] = 1u; r4 = n_int(0); }")
 constant Recording = ("let k4 = n_index(r1) * 2u;", "if (r1.f >= 0.0 && k4 < v_pairsl.y) { r2 = n_int(i32(k4)); }", "else { failed[0] = 1u; r2 = n_int(0); }")
@@ -45,7 +45,7 @@ Copy(source Text, target Text, name Text) Texts
 	WgslStatement(Summed, 6).Lines is Indexing
 	WgslStatement(Records, 4).Lines is Recording
 	WgslStatement(Records, 5).Lines is Fielding
-	isList = MlirKernelChoice(function, at).IsListKind(MlirKinds(function).VariableKind(at + 1, name))
+	isList = KernelChoice(function, at).IsListKind(KindFacts(function).VariableKind(at + 1, name))
 	List(Text) + (isList then target + "l = " + source + "l;" else target + " = " + source + ";")
 Literal(number Number) Text
 	WgslStatement(Twice, 1).Literal(-0.5) is "n_float(-0.5)"
@@ -73,13 +73,13 @@ Calculate(entry InstructionEntry) Texts
 EmitIndex(entry InstructionEntry) Texts
 	WgslStatement(Summed, 6).EmitIndex(Summed.method.instructions(6)).First.StartsWith("let k6 = n_index(r")
 	WgslStatement(Summed, 6).EmitIndex(Summed.method.instructions(6))(1).IndexOf(" = n_of(n_item(v_") > 0
-	WgslStatement(MlirDeviceRows.Picking, 4).Lines(1).EndsWith("n_word(v_weightsl.x, k4 * 2u + 1u)); }")
-	kind = MlirKinds(function).VariableKind(at, entry.texts(0))
-	slots = MlirKernelChoice(function, at).RecordSlots(kind)
-	slots > 0 then Record(entry, slots) else IndexAt(entry, "k" + at, MlirKernelChoice(function, at).IsRows(kind))
+	WgslStatement(DeviceRows.Picking, 4).Lines(1).EndsWith("n_word(v_weightsl.x, k4 * 2u + 1u)); }")
+	kind = KindFacts(function).VariableKind(at, entry.texts(0))
+	slots = KernelChoice(function, at).RecordSlots(kind)
+	slots > 0 then Record(entry, slots) else IndexAt(entry, "k" + at, KernelChoice(function, at).IsRows(kind))
 IndexAt(entry InstructionEntry, position Text, isRow Boolean) Texts
 	WgslStatement(Summed, 6).IndexAt(Summed.method.instructions(6), "k6", false)(1).IndexOf("n_of(n_item(") > 0
-	WgslStatement(MlirDeviceRows.Picking, 4).IndexAt(MlirDeviceRows.Lookup, "k4", true)(1).IndexOf("n_word(") > 0
+	WgslStatement(DeviceRows.Picking, 4).IndexAt(DeviceRows.Lookup, "k4", true)(1).IndexOf("n_word(") > 0
 	list = "v_" + entry.texts(0) + "l"
 	index = "r" + entry.payload(1)
 	target = "r" + entry.payload(0)
@@ -91,41 +91,41 @@ IndexAt(entry InstructionEntry, position Text, isRow Boolean) Texts
 	("let " + position + " = n_index(" + index + ");", inside + read, "else { failed[0] = 1u; " + zeroed)
 Call(entry InstructionEntry) Texts
 	WgslStatement(Doubled, 4).Call(Doubled.method.instructions(4)) is ("r2 = s_Rows_Twice_1(n_int(0), r1);")
-	WgslStatement(MlirGpuCheck.Floored, 1).Call(MlirGpuCheck.Flooring) is ("r1 = n_floor(r0);")
-	WgslStatement(Made, 1).Call(MlirSteps.DegreesMaking) is ("r1 = r0;")
+	WgslStatement(GpuCheck.Floored, 1).Call(GpuCheck.Flooring) is ("r1 = n_floor(r0);")
+	WgslStatement(Made, 1).Call(StepFacts.DegreesMaking) is ("r1 = r0;")
 	register = PayloadDecoder(entry).Instance
 	if IsNative(entry)
 		return List(Text) + Native(entry, "r" + register)
-	callees = MlirCallees(function.types).Call(function, at)
-	if callees.Length is not 1 or entry.texts(1) is in MlirDeviceNatives.Natives
+	callees = CalleeGraph(function.types).Call(function, at)
+	if callees.Length is not 1 or entry.texts(1) is in DeviceNatives.Natives
 		return List(Text) + ("unsupported: " + entry.texts(1))
 	called = WgslFunction(callees.First)
 	instance = register < 0 then "n_int(0)" else "r" + register
 	List(Text) + ("r" + entry.payload(0) + " = " + called.Name + "(" + instance + called.Arguments(entry) + ");")
 IsNative(entry InstructionEntry) Boolean
-	WgslStatement(Made, 1).IsNative(MlirSteps.DegreesMaking)
-	WgslStatement(Doubled, 4).IsNative(MlirDeviceCalls.Rounding)
-	WgslStatement(Doubled, 4).IsNative(MlirDeviceCalls.Sining)
-	WgslStatement(MlirDeviceCalls.Turned.function, 1).IsNative(MlirDeviceCalls.Turning) is false
+	WgslStatement(Made, 1).IsNative(StepFacts.DegreesMaking)
+	WgslStatement(Doubled, 4).IsNative(DeviceCalls.Rounding)
+	WgslStatement(Doubled, 4).IsNative(DeviceCalls.Sining)
+	WgslStatement(DeviceCalls.Turned.function, 1).IsNative(DeviceCalls.Turning) is false
 	WgslStatement(Measuring, 1).Lines is ("r1 = n_int(i32(r0l.y));")
-	WgslStatement(Doubled, 4).Call(MlirDeviceCalls.Rounding) is ("r1 = n_float8(r0);")
+	WgslStatement(Doubled, 4).Call(DeviceCalls.Rounding) is ("r1 = n_float8(r0);")
 	WgslStatement(Twice, 2).Call(Doubled.method.instructions(4)) is ("unsupported: Twice")
-	WgslStatement(MlirGpuCheck.Powered, 2).Lines is ("r2 = n_power(r0, r1);")
+	WgslStatement(GpuCheck.Powered, 2).Lines is ("r2 = n_power(r0, r1);")
 	name = entry.texts(1)
-	isRounding = MlirDeviceNatives.IsRounding(entry)
-	isMade = name is "from" and isRounding is false and MlirDeviceMembers(function).IsNativeCall(at)
-	name is in ("Floor", "Length") or name is in MlirDeviceCalls.Approximations or isRounding or isMade
+	isRounding = DeviceNatives.IsRounding(entry)
+	isMade = name is "from" and isRounding is false and DeviceMembers(function).IsNativeCall(at)
+	name is in ("Floor", "Length") or name is in DeviceCalls.Approximations or isRounding or isMade
 Native(entry InstructionEntry, instance Text) Text
-	WgslStatement(Doubled, 4).Native(MlirGpuCheck.Flooring, "r0") is "r1 = n_floor(r0);"
-	WgslStatement(Doubled, 4).Native(MlirDeviceCalls.Logarithmic, "r0") is "r1 = n_Logarithm(r0);"
-	WgslStatement(Doubled, 4).Native(MlirDeviceCalls.Sining, "r0") is "r1 = n_Sin(r0);"
+	WgslStatement(Doubled, 4).Native(GpuCheck.Flooring, "r0") is "r1 = n_floor(r0);"
+	WgslStatement(Doubled, 4).Native(DeviceCalls.Logarithmic, "r0") is "r1 = n_Logarithm(r0);"
+	WgslStatement(Doubled, 4).Native(DeviceCalls.Sining, "r0") is "r1 = n_Sin(r0);"
 	register = PayloadDecoder(entry).Instance
-	slots = MlirKernelChoice(function, at).RecordSlots(MlirKinds(function).KindOf(at, register))
+	slots = KernelChoice(function, at).RecordSlots(KindFacts(function).KindOf(at, register))
 	counted = slots > 0 then "n_int(i32(" + instance + "l.y / " + slots + "u))" else "n_int(i32(" + instance + "l.y))"
 	name = entry.texts(1)
 	if name is "from"
 		arg = "r" + PayloadDecoder(entry).Arguments.First
-		rounded = MlirDeviceNatives.IsRounding(entry) then "n_float8(" + arg + ")" else arg
+		rounded = DeviceNatives.IsRounding(entry) then "n_float8(" + arg + ")" else arg
 		return "r" + entry.payload(0) + " = " + rounded + ";"
 	called = name is "Floor" then "n_floor(" + instance + ")" else "n_" + name + "(" + instance + ")"
 	"r" + entry.payload(0) + " = " + (name is "Length" then counted else called) + ";"
@@ -141,7 +141,7 @@ Begun(register Text, entry InstructionEntry) Texts
 	WgslStatement(Summed, 2).Begun("r0", Summed.method.instructions(2)).Last.StartsWith("v_value = ")
 	WgslStatement(Records, 2).Begun("r0", Records.method.instructions(2))(3) is "let c2 = n_index(r0);"
 	WgslStatement(Records, 2).Lines.Last is "v_value = n_int(i32(k2));"
-	isList = MlirKernelChoice(function, at).IsListKind(MlirKinds(function).KindOf(at, entry.payload(0)))
+	isList = KernelChoice(function, at).IsListKind(KindFacts(function).KindOf(at, entry.payload(0)))
 	counter = "k" + at
 	saved = ("let e" + at + " = " + register + "l;", "let s" + at + "i = v_index;", "let s" + at + "v = v_value;")
 	count = "let c" + at + " = " + (isList then "e" + at + ".y;" else "n_index(" + register + ");")
@@ -169,8 +169,8 @@ Record(entry InstructionEntry, slots Number) Texts
 	read = inside + target + " = n_int(i32(" + position + ")); }"
 	(first, read, "else { failed[0] = 1u; " + target + " = n_int(0); }")
 Field(entry InstructionEntry) Texts
-	WgslStatement(Records, 5).Field(MlirDeviceRecords.Field)(1).EndsWith("r3 = n_of(n_item(v_pairsl.x, k5)); }")
-	list = "v_" + function.method.instructions(MlirKinds(function).Writer(at, entry.payload(1))).texts(0) + "l"
+	WgslStatement(Records, 5).Field(DeviceRecords.Field)(1).EndsWith("r3 = n_of(n_item(v_pairsl.x, k5)); }")
+	list = "v_" + function.method.instructions(KindFacts(function).Writer(at, entry.payload(1))).texts(0) + "l"
 	member = StructLanes(function.types).Members(function.TypeOf(entry.texts(1))).Index(entry.texts(0))
 	position = "k" + at
 	target = "r" + entry.payload(0)

@@ -1,0 +1,162 @@
+has function EmitFunction
+has position Number
+constant Summing = NarrowLoop(LoopSamples.Summing, 1)
+constant Compiling = NarrowLoop(EmitFunction(Summing.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + Summing.function.types), 1)
+constant FewSummed = (List(InstructionEntry) + InstructionEntry.LoadNumber(0, 8)) + LoopSamples.Summed.Slice(1, 7)
+constant Few = NarrowLoop(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + StepFacts.Items, "Strict/Number", FewSummed)), 1)
+constant FloatNumbers = MemberEntry("numbers", "Strict/List(Float32)", List(InstructionEntry), false)
+constant Floats = NarrowLoop(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + FloatNumbers, "Strict/Number", LoopSamples.Summed)), 1)
+constant Powered = (LoopSamples.Summed.Slice(0, 5) + InstructionEntry.Binary(InstructionType.Power, (3, 2, 4))) + LoopSamples.Summed.Slice(6, 2)
+constant Powering = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", Few.function.method.parameters, "Strict/Number", Powered)), 1)
+constant Listed = NarrowLoop(EmitFunction(Summing.function.types, TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry)), Summing.function.method), 1)
+constant TextNumbers = MemberEntry("numbers", "Strict/List(Text)", List(InstructionEntry), false)
+constant TextsEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Text)", (0, 6, -1, 0)), "forResult")
+constant TextPaths = (List(InstructionEntry) + TextsEmptied) + PlaceSpans.Singles.method.instructions.Slice(1, 7)
+constant Texting = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Paths", List(MemberEntry) + TextNumbers, "Strict/List(Text)", TextPaths)), 2)
+constant Float32Type = TypeEntry("Strict/Float32", List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry))
+constant Singling = NarrowLoop(EmitFunction(Few.function.types + Float32Type, EmitFunction.Shape, PlaceSpans.Singles.method), 2)
+constant WideType = TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 64), List(MethodEntry))
+constant Forced = NarrowLoop(EmitFunction(List(TypeEntry), WideType, MethodEntry("Sum", List(MemberEntry), "Strict/Number", LoopSamples.Summed)), 1)
+constant NarrowNumbers = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32)
+constant Marked = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + NarrowNumbers, "Strict/Number", LoopSamples.Summed)), 1)
+constant BasedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base Number) Number", "	mutable total = 0", "	for digits", "		total = total * base + value", "	total"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Based = NarrowLoop(EmitFunction(List(TypeEntry) + BasedType, BasedType, BasedType.methods.First), 2)
+constant Rule = "Hint"
+constant Advice = " one by one, a vector loop needs Float32s or value.Bits is 32"
+Issues(functions List(EmitFunction)) Texts slow
+	NarrowLoop.Issues((Summing.function, GpuKernel.Doubling.function)).Length is 0
+	NarrowLoop.Issues((Summing.function, GpuContract.Weighing.function)).Length is 1
+	mutable issues = List(Mutable(Text))
+	for functions
+		issues = issues + Find(value)
+	issues
+Find(inspected EmitFunction) Texts slow
+	NarrowLoop.Find(Few.function).Length is 0
+	NarrowLoop.Find(WideMembers.Sparking.function).Length is 0 and NarrowLoop.Find(Summing.function).Length is 0
+	NarrowLoop.Find(GpuContract.Weighing.function).First is GpuContract.Weighing.Issue
+	if GpuContract(inspected, 0).IsContracted is false
+		return List(Text)
+	for inspected.method.instructions
+		issue = value.kind is InstructionType.LoopBegin then GpuContract(inspected, index).Issue else ""
+		if issue is not ""
+			issue
+Hints(inspected EmitFunction) Texts slow
+	NarrowLoop.Hints(Summing.function) is List(Text) + Summing.Hint
+	NarrowLoop.Hints(WideMembers.Sparking.function) is List(Text) + WideMembers.Sparking.Hint
+	NarrowLoop.Hints(Few.function).Length is 0
+	for inspected.method.instructions
+		isLoop = value.kind is InstructionType.LoopBegin
+		hint = isLoop then NarrowLoop(inspected, index).Hint + WideMembers(inspected, index).Hint else ""
+		if hint is not ""
+			hint
+Hint Text slow
+	Summing.Hint is "Shape.strict:line 0: " + Rule + ": Sum loops over 64 bit numbers (numbers)" + Advice
+	Floats.Hint is "" and Few.Hint is "" and Based.Hint is ""
+	if IsCandidate is false
+		return ""
+	wide = Wide
+	file = TypeSource(function.type).Locate("") + ":line "
+	looped = ": " + function.method.Name + " loops over 64 bit numbers (" + Text.Combine(wide, ", ") + ")"
+	hint = file + function.method.instructions(position).line + ": " + Rule + looped
+	wide.Length is 0 then "" else hint + Advice
+Wide Texts
+	Summing.Wide is ("numbers")
+	Floats.Wide.Length is 0
+	NarrowLoop(GpuKernel.Doubling.function, 2).Wide is ("result", "numbers")
+	Texting.Wide.Length is 0
+	Singling.Wide is ("numbers")
+	resulted = IsResulted then List(Text) + "result" else List(Text)
+	all = (resulted + NarrowCast(function, position).Iterated) + KernelShape(function, position).Sources
+	for all
+		if all.Index(value) is index and (value is "result" or IsWide(value))
+			value
+IsResulted Boolean
+	NarrowLoop(GpuKernel.Doubling.function, 2).IsResulted
+	Singling.IsResulted is false
+	Texting.IsResulted is false
+	StepEntry(function, position).IsCollecting and IsWide("forResult")
+IsWide(name Text) Boolean
+	Summing.IsWide("numbers")
+	Floats.IsWide("numbers") is false
+	Texting.IsWide("numbers") is false
+	Marked.IsWide("numbers") is false
+	if NarrowCast(function, position).Bits(name) > 0 and NarrowCast(function, position).Bits(name) < Number.DoubleBits
+		return false
+	kind = KindFacts(function).VariableKind(position, name)
+	Layout(function).Represent(kind) is "List(Number)" and NumberFormats.Format(kind) is 0
+IsCandidate Boolean
+	Summing.IsCandidate
+	Few.IsCandidate is false
+	Powering.IsCandidate is false
+	Listed.IsCandidate is false
+	NarrowLoop(GpuKernel.Doubling.function, 2).IsCandidate is false
+	Forced.IsCandidate is false
+	Summing.IsCandidate and Compiling.IsCandidate is false
+	Based.IsCandidate is false
+	if KernelChoice(function, position).IsCompiler or Instantiation.IsBaseName(TypeEntry.ShortName(function.type.Name))
+		return false
+	if KernelShape(function, position).IsSimple is false
+		return false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if function.method.instructions(value).kind is not in SingleEmit.Allowed
+			return false
+	narrowed = NarrowCast(function, position)
+	isVector = (narrowed.Iterated.Length is 0 or HasNumbers) and IsSerial is false
+	GpuCheck(function, position).IsGpu is false and IsFew is false and narrowed.IsForced is false and isVector
+IsSerial Boolean
+	Based.IsSerial and Summing.IsSerial is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.StoreRegisterToVariable and Loads(entry.texts(0)) > 0
+			if IsReduced(value) is false
+				return true
+	false
+IsReduced(store Number) Boolean
+	Based.IsReduced(8) is false and Summing.IsReduced(6)
+	stored = function.method.instructions(store)
+	operation = function.method.instructions(store - 1)
+	name = stored.texts(0)
+	writes = LoadReuse(function.method.instructions)
+	isSum = operation.kind is InstructionType.Add or operation.kind is InstructionType.Subtract
+	if isSum is false or writes.Writer(stored.payload(0), store, position) is not store - 1 or Loads(name) is not 1
+		return false
+	left = IsLoad(writes.Writer(operation.payload(1), store - 1, position), name)
+	right = writes.Writer(operation.payload(2), store - 1, position)
+	left or operation.kind is InstructionType.Add and IsLoad(right, name)
+IsLoad(at Number, name Text) Boolean
+	Based.IsLoad(3, "total") and Based.IsLoad(4, "total") is false and Based.IsLoad(-1, "total") is false
+	entry = at >= 0 then function.method.instructions(at) else function.method.instructions(position)
+	at >= 0 and entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is name
+Loads(name Text) Number
+	Based.Loads("total") is 1 and Based.Loads("digits") is 0
+	mutable count = 0
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		count = entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is name then count + 1 else count
+	count
+HasNumbers Boolean
+	Summing.HasNumbers
+	Texting.HasNumbers is false
+	kinds = KindFacts(function)
+	for NarrowCast(function, position).Iterated + KernelShape(function, position).Sources
+		kind = Layout(function).Represent(kinds.VariableKind(position, value))
+		if kind is "List(Number)" or NumberFormats.Format(kind) > 0
+			return true
+	false
+IsFew Boolean
+	Few.IsFew
+	Summing.IsFew is false
+	writer = KindFacts(function).Writer(position, function.method.instructions(position).payload(0))
+	if writer < 0
+		return false
+	entry = function.method.instructions(writer)
+	if entry.kind is not InstructionType.LoadConstantToRegister
+		return false
+	literal = PayloadDecoder(entry).Value(1)
+	literal.kind is not "Number" or literal.number < Cost(function, position).Threshold
+Problem(functions List(EmitFunction)) Text slow
+	NarrowLoop.Problem(List(EmitFunction) + Few.function) is ""
+	NarrowLoop.Problem(List(EmitFunction) + Summing.function) is ""
+	NarrowLoop.Problem(List(EmitFunction) + GpuContract.Weighing.function).StartsWith("unsupported: loops\n")
+	issues = Issues(functions)
+	issues.Length is 0 then "" else "unsupported: loops\n" + Text.Combine(issues, "\n")

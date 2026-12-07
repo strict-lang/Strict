@@ -1,9 +1,0 @@
-constant Values = ("Number", "Boolean")
-constant Natives = ("Floor", "Logarithm", "from", "Sin", "Cos")
-IsRounding(entry InstructionEntry) Boolean
-	MlirDeviceNatives.IsRounding(MlirDeviceCalls.Rounding)
-	MlirDeviceNatives.IsRounding(MlirSteps.DegreesMaking) is false
-	MlirDeviceNatives.IsRounding(MlirGpuCheck.Floored.method.instructions(0)) is false
-	if entry.kind is not InstructionType.Invoke
-		return false
-	entry.texts(1) is "from" and TypeEntry.ShortName(entry.texts(0)) is "Float8"

@@ -1,0 +1,166 @@
+has function EmitFunction
+has position Number
+constant Operators = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
+constant ErrorKinds = ("Error", "ErrorWithValue")
+constant Packed = ("Pair", "Flat")
+IsConversion Boolean
+	StepEntry(TextOps.Joined, 7).IsConversion
+	StepEntry(TextOps.Joined, 6).IsConversion is false
+	StepEntry(TextOps.Listing, 1).IsConversion
+	entry = function.method.instructions(position)
+	if entry.kind is not InstructionType.Invoke
+		return false
+	decoder = PayloadDecoder(entry)
+	target = TypeEntry.ShortName(decoder.ReturnType)
+	isTo = decoder.Text(2) is "to"
+	isPairCode = Helpers(function, position).IsPairCode(entry)
+	isPairCode or isTo and (target.StartsWith("List(") or IsNativeConversion(entry, target))
+IsNativeConversion(entry InstructionEntry, target Text) Boolean
+	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Number")
+	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Shape") is false
+	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Text")
+	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Character")
+	StepEntry(TextOps.Quoting, 1).IsNativeConversion(TextOps.Unquoting(1), "Number") is false
+	source = KindFacts(function).KindOf(position, Instance(entry))
+	own = function.TypeOf(source).Callee("to", 0, target, List(Text))
+	isOwn = source is not "Text" and own.instructions.Length > 0
+	isSame = Layout(function).Represent(source) is Layout(function).Represent(target)
+	target is "Text" or isOwn is false and (target is in ("Number", "Character") or isSame)
+Instance(entry InstructionEntry) Number
+	StepEntry(TextOps.Joined, 7).Instance(TextOps.Joined.method.instructions(7)) is 1
+	StepEntry(TextOps.Listing, 1).Instance(TextOps.ToNumbers) is 0
+	PayloadDecoder(entry).Instance
+Collection Text
+	StepEntry(StepFacts.Counting, EmitLoops.Counting.position).Collection is ""
+	entry = function.method.instructions(position)
+	if entry.payload(1) is 1
+		return ""
+	kind = Layout(function).Represent(KindFacts(function).KindOf(position, entry.payload(0)))
+	kind is "Text" or kind.StartsWith("List(") then kind else ""
+IsCollecting Boolean
+	StepEntry(StepFacts.Collecting, EmitLoops.Collecting.position).IsCollecting
+	StepEntry(StepFacts.Counting, EmitLoops.Counting.position).IsCollecting is false
+	for position
+		entry = function.method.instructions(position - 1 - index)
+		if entry.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)
+			return false
+		if entry.kind is InstructionType.StoreConstantToVariable and entry.texts.Last is "forResult"
+			return entry.payload(0) is 6 and function.method.IsWritingResult(position)
+	false
+IsOperation Boolean
+	StepEntry(LoopSamples.Listed, 4).IsOperation
+	StepEntry(LoopSamples.Listed, 1).IsOperation is false
+	StepEntry(ListOperators.Mixed, 5).IsOperation
+	StepEntry(ListOperators.Moduled, 2).IsOperation
+	entry = function.method.instructions(position)
+	if entry.kind is not in Operators
+		return false
+	IsList(entry.payload(1)) or entry.kind is InstructionType.Add and IsList(entry.payload(2))
+IsList(register Number) Boolean
+	StepEntry(ListOperators.Mixed, 2).IsList(0)
+	StepEntry(ListOperators.Mixed, 2).IsList(1) is false
+	Layout(function).Represent(KindFacts(function).KindOf(position, register)).StartsWith("List(")
+IsCallCheck Boolean
+	StepEntry(Checks.Measuring.function, 2).IsCallCheck
+	StepEntry(Checks.Guarding.function, 1).IsCallCheck is false
+	previous = function.method.instructions(position - 1)
+	previous.kind is InstructionType.Invoke and previous.payload(0) is function.method.instructions(position).payload(0)
+Constant(register Number, after Number) Number
+	StepEntry(NameCounter.Quartering.function, NameCounter.Quartering.position).Constant(2, 2) is 4
+	StepEntry(NameCounter.Quartering.function, NameCounter.Quartering.position).Constant(1, 2) is 0
+	writer = LoadReuse(function.method.instructions).Writer(register, position, after)
+	if writer < 0
+		return 0
+	loaded = function.method.instructions(writer)
+	if loaded.kind is not InstructionType.LoadConstantToRegister
+		return 0
+	number = PayloadDecoder(loaded).Value(1).number
+	number >= 1 and number is number.Floor then number else 0
+Handles(entry InstructionEntry) Boolean
+	StepEntry(Equality.Same, 2).Handles(Equality.Same.method.instructions(2))
+	StepEntry(Equality.Same, 2).Handles(InstructionEntry.Binary(InstructionType.Equal, (0, 0, 0))) is false
+	StepEntry(KindFacts.Graded.function, 4).Handles(InstructionEntry.Binary(InstructionType.LessThan, (1, 2)))
+	StepEntry(KindFacts.Graded.function, 4).Handles(InstructionEntry.Binary(InstructionType.LessThan, (2, 1)))
+	StepEntry(PackValues.Listing.function, 1).Handles(Equality.Failing.method.instructions(2))
+	StepEntry(Equality.Failing, 2).Handles(Equality.Same.method.instructions(2))
+	StepEntry(Equality.Numbered, 2).Handles(Equality.Numbered.method.instructions(2))
+	kinds = KindFacts(function)
+	if kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
+		return true
+	kind = ComparedKind(entry, false)
+	isValue = kind is in Packed + "Error" or kind.StartsWith("List(") or Layout(function).IsStruct(kind)
+	(isValue or kind.StartsWith("Error|")) and entry.kind is in KindShapes.Comparisons
+ComparedKind(entry InstructionEntry, isText Boolean) Text
+	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), true) is "Text"
+	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), false) is "Shape"
+	layout = Layout(function)
+	left = layout.Represent(KindFacts(function).KindOf(position, entry.payload(1)))
+	right = layout.Represent(KindFacts(function).KindOf(position, entry.payload(2)))
+	isLeftError = left is in ErrorKinds
+	isRightError = right is in ErrorKinds
+	if isLeftError and isRightError
+		return "Error"
+	packed = left is in Packed then left else right
+	plain = packed is in Packed then packed else isText then "Text" else (isLeftError then right else left)
+	isLeftError or isRightError then "Error|" + plain else plain
+Carried Texts
+	StepEntry(SingleEmit.Summing.function, SingleEmit.Summing.position).Carried is ("sum")
+	StepEntry(SingleEmit.Scaled, 0).Carried is ("value")
+	mutable names = List(Mutable(Text))
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.StoreRegisterToVariable and entry.texts(0) is not in names
+			names.Add(entry.texts(0))
+	names
+Make(end Number) Text
+	StepEntry(ByteSpans.Flattening.function, ByteSpans.Flattening.position).Make(5) is "Strict/Math/Tripling"
+	StepEntry(ByteSpans.Flattening.function, ByteSpans.Flattening.position).Make(4) is ""
+	StepEntry(ByteSpans.Listing.function, ByteSpans.Listing.position).Make(5) is ""
+	StepEntry(ByteSpans.Misread.function, ByteSpans.Misread.position).Make(5) is ""
+	steps = function.method.instructions
+	if end + 2 >= steps.Length or Text.Combine(steps(end + 1).texts) is not "forResult"
+		return ""
+	made = steps(end + 2)
+	isMade = made.kind is InstructionType.Invoke and made.texts(1) is "from"
+	isMade and PayloadDecoder(made).Arguments is (steps(end + 1).payload(0)) then made.texts(0) else ""
+IsFlatRead(entry InstructionEntry) Boolean
+	StepEntry(PairCouples.Sample.function, PairCouples.Sample.position).IsFlatRead(PairCouples.Heights) is false
+	StepEntry(FlatSlots.Reader.function, 1).IsFlatRead(FlatSlots.Tripling.methods.Last.instructions(1))
+	isFlat = KindShapes(function).Count(KindFacts(function).VariableKind(position, entry.texts(0))) > 0
+	isFlat or IsFlatAlias(entry.texts(0))
+IsFlatAlias(name Text) Boolean
+	StepEntry(PairCouples.Celled.function, PairCouples.Celled.position).IsFlatAlias("list0")
+	StepEntry(PairCouples.Celled.function, PairCouples.Celled.position).IsFlatAlias("other") is false
+	steps = function.method.instructions
+	mutable source = -1
+	for steps
+		isNamed = value.texts.Length > 0 then value.texts(0) is name else false
+		if isNamed and value.kind is not in (Inliner.Store, InstructionType.IndexCall)
+			return false
+		isStore = isNamed and value.kind is Inliner.Store
+		source = isStore then (source is -1 then KindFacts(function).Writer(index, value.payload(0)) else -2) else source
+	IsFlatField(source)
+IsFlatField(at Number) Boolean
+	StepEntry(FlatSlots.Reader.function, 1).IsFlatField(-1) is false
+	StepEntry(PairCouples.Celled.function, PairCouples.Celled.position).IsFlatField(1)
+	StepEntry(PairCouples.Celled.function, PairCouples.Celled.position).IsFlatField(0) is false
+	StepEntry(PairCouples.Sample.function, PairCouples.Sample.position).IsFlatField(3) is false
+	StepEntry(PairCouples.Celled.function, PairCouples.Celled.position).IsFlatAlias("missing") is false
+	field = at >= 0 then function.method.instructions(at) else InstructionEntry.Return(0)
+	isField = field.kind is InstructionType.FieldLoad
+	isField then KindShapes(function).Count(KindFacts(function).KindOf(at, field.payload(1))) > 0 else false
+Reader(register Number) Number
+	StepEntry(KernelSamples.Shapes, 1).Reader(1) is 2
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	for Range(position + 1, steps.Length)
+		isChecked = steps(value).kind is InstructionType.CheckError
+		if register is in reuse.Reads(steps(value)) and isChecked is false
+			return value
+		if IsFlow(steps(value).kind) or reuse.Write(steps(value)) is register
+			return Number.NotFound
+	Number.NotFound
+IsFlow(kind Number) Boolean
+	StepEntry(KernelSamples.Shapes, 0).IsFlow(InstructionType.Return)
+	StepEntry(KernelSamples.Shapes, 0).IsFlow(InstructionType.Invoke) is false
+	kind >= InstructionType.Return and kind <= InstructionType.JumpToIdIfTrue

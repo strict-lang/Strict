@@ -1,7 +1,7 @@
 constant NoExports = ", a library exports the public methods with Number, Text, Boolean or record values and lists of numbers or records"
 Build(path Text, root Text)
-	Export(MlirLibrary(Execute.Load(path, root, false)), NativeBuild.Output(path, true), root)
-Export(library MlirLibrary, base Text, root Text)
+	Export(HostLibrary(Execute.Load(path, root, false)), NativeBuild.Output(path, true), root)
+Export(library HostLibrary, base Text, root Text)
 	if library.Exported.Length is 0
 		logger.Log("No exported methods in " + base + ".strict" + NoExports)
 		return Error("NoExportedMethods")
@@ -13,7 +13,7 @@ Export(library MlirLibrary, base Text, root Text)
 		return Error("LibraryNotBuilt")
 	File(base + ".cs").Write(CSharpBinding(library, File(base + ".strict").ReadLines).Lines)
 	Intermediates.Remove(base)
-Link(base Text, tools Toolchain, library MlirLibrary) Text
+Link(base Text, tools Toolchain, library HostLibrary) Text
 	lowered = tools.Lower(base)
 	if lowered is not ""
 		return lowered
@@ -28,8 +28,8 @@ Target(base Text, platform Number) Text
 	name = Path(base).FileName.text
 	folder = base.Substring(0, base.Length - name.Length)
 	platform is Platform.Windows then base + ".dll" else folder + "lib" + name + Platform.LibraryExtension(platform)
-Share(library MlirLibrary) Text
-	LibraryBuild.Share(MlirLibrary.Policy).EndsWith("Policy_Start") is (Platform.Current is Platform.Windows)
+Share(library HostLibrary) Text
+	LibraryBuild.Share(HostLibrary.Policy).EndsWith("Policy_Start") is (Platform.Current is Platform.Windows)
 	if Platform.Current is not Platform.Windows
 		return " -shared -fPIC -lm -lpthread"
 	mutable exports = " -shared -Wl,/EXPORT:strict_last_error -Wl,/EXPORT:strict_release"

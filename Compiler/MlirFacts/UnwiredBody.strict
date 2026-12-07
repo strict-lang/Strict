@@ -1,0 +1,14 @@
+has Emitting
+constant Unwired = "BodyNotWired: a nested body needs EmitFunction(function, body = BodyEmitter(isRecursive)) in "
+Emit(function EmitFunction, position Number) Texts
+	UnwiredBody.Emit(EmitFunction.Counter, 0) is Error(Unwired + "Counter_Run_0 at 0")
+	Error(Unwired + function.Symbol + " at " + position)
+Allocate(function EmitFunction) Texts
+	UnwiredBody.Allocate(EmitFunction.Counter) is Error(Unwired + "Counter_Run_0")
+	Error(Unwired + function.Symbol)
+Fast(function EmitFunction, position Number) Texts
+	UnwiredBody.Fast(EmitFunction.Counter, 0) is Error(Unwired + "Counter_Run_0 fast loop at 0")
+	Error(Unwired + function.Symbol + " fast loop at " + position)
+IsRecursive Boolean
+	UnwiredBody.IsRecursive
+	true

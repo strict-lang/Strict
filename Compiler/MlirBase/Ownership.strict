@@ -1,0 +1,123 @@
+has function EmitFunction
+constant Temporaries = ("index", "value", "outer", "forResult", "changed_instance", "#this")
+constant Outer = TypeEntry("Strict/Outer", (MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), MemberEntry("size", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
+constant Empty = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)), "listResult0")
+constant Built = (Empty, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "listResult0"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
+constant Reloaded = Built + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "moved")
+constant MovedInstructions = Reloaded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "inline3_elements") + InstructionEntry.Return(1)
+constant Moving = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", MovedInstructions))
+constant Copying = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Reloaded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept")))
+constant ReturnedInstructions = Reloaded + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1) + InstructionEntry.Return(1)
+constant Returning = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ReturnedInstructions))
+constant OuterFrom = ("Strict/Outer", "from", "Strict/Outer", "shape", "size")
+constant Making = InstructionEntry.Invoke(2, OuterFrom, (0, 1), -1)
+constant Remaking = InstructionEntry.Invoke(6, OuterFrom, (4, 5), -1)
+constant OuterMade = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 2), Making, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "moved"))
+constant OuterRemade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "moved"), InstructionEntry(InstructionType.FieldLoad, "shape", (4, 3, -1)), InstructionEntry.LoadNumber(5, 7), Remaking)
+constant RemadeReturned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "moved"), InstructionEntry.Return(7))
+constant Rebuilding = OuterMade + OuterRemade + RemadeReturned
+constant RebuiltFunction = EmitFunction((EmitFunction.Shape, Outer), Outer, MethodEntry("Run", List(MemberEntry), "None", Rebuilding))
+IsOwned(name Text, depth = 0, seed = "") Boolean
+	Ownership(Copying).IsOwned("moved") is false
+	Ownership(OwnedSlot.Delaying.function).IsReread(3, "held")
+	Ownership(OwnedSlot.Rewriting.function).IsSafeRead(3, "moved")
+	Ownership(MemberSlot.Moved.function).IsSafeRead(2, "entity")
+	Ownership(OwnedSlot.Owner.function).IsOwned("listResult0") is false
+	isItem = name.IndexOf("(") > 0
+	isTemporary = isItem or name is in Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
+	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
+	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed)
+IsReference(name Text) Boolean
+	Ownership(OwnedSlot.Owner.function).IsReference("moved")
+	IsHeap(KindFacts(function).VariableKind(function.method.instructions.Length, name))
+IsHeap(kind Text) Boolean
+	Ownership(OwnedSlot.Owner.function).IsHeap("List(Number)")
+	Ownership(OwnedSlot.Owner.function).IsHeap("Number") is false
+	represented = Layout(function).Represent(kind)
+	isHeap = represented.StartsWith("List(") or represented is "Flat" or Layout(function).IsStruct(kind)
+	isHeap and KindShapes(function).IsPaired(kind) is false
+IsContained(name Text, depth = 0, seed = "") Boolean
+	Ownership(OwnedSlot.Owner.function).IsContained("moved")
+	Ownership(RebuiltFunction).IsFresh(RebuiltFunction, 3, 2, 0)
+	for function.method.instructions
+		if value.kind is in KindFacts.NameSteps and value.texts(0) is name
+			isLoad = value.kind is InstructionType.LoadVariableToRegister
+			isSeed = seed is not "" and Load(index, value.payload(0)) is seed
+			if (isLoad then IsSafeRead(index, name) else isSeed or IsFresh(function, index, value.payload(0), depth)) is false
+				return false
+	true
+IsFresh(inspected EmitFunction, at Number, register Number, depth Number) Boolean
+	Ownership(OwnedSlot.Owner.function).IsFresh(Instances.Shapes, 2, 0, 0)
+	Ownership(OwnedSlot.Owner.function).IsFresh(Moving, 2, 0, 0)
+	Ownership(OwnedSlot.Owner.function).IsFresh(Moving, 4, 1, 0) is false
+	writer = KindFacts(inspected).Writer(at, register)
+	if writer < 0
+		return false
+	entry = inspected.method.instructions(writer)
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return entry.texts(0) is "forResult" or entry.texts(0).StartsWith("listResult")
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return true
+	entry.kind is InstructionType.Invoke and FreshSlots(inspected).IsCall(writer, depth)
+IsReread(at Number, name Text) Boolean
+	Ownership(OwnedSlot.Holding.function).IsReread(3, "held")
+	Ownership(OwnedSlot.Owner.function).IsReread(3, "moved") is false
+	Ownership(OwnedSlot.Rewriting.function).IsReread(3, "moved") is false
+	register = function.method.instructions(at).payload(0)
+	reuse = LoadReuse(function.method.instructions)
+	mutable isPassed = false
+	for Range(at + 1, function.method.instructions.Length)
+		entry = function.method.instructions(value)
+		if entry.kind is in KindFacts.NameSteps and entry.texts(0) is name
+			return isPassed and entry.kind is InstructionType.LoadVariableToRegister
+		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and register is in reuse.Reads(entry)
+	false
+IsSafeRead(at Number, name Text) Boolean
+	Ownership(OwnedSlot.Owner.function).IsSafeRead(3, "moved")
+	Ownership(Copying).IsSafeRead(3, "moved") is false
+	if IsReread(at, name)
+		return false
+	register = function.method.instructions(at).payload(0)
+	reuse = LoadReuse(function.method.instructions)
+	for Range(at + 1, function.method.instructions.Length)
+		if IsEscaped(value, register, name)
+			return false
+		if reuse.Write(function.method.instructions(value)) is register
+			return true
+	true
+IsEscaped(at Number, register Number, name Text) Boolean
+	Ownership(Copying).IsEscaped(4, 1, "moved")
+	Ownership(OwnedSlot.Owner.function).IsEscaped(4, 1, "moved") is false
+	Ownership(Copying).IsEscaped(4, 0, "moved") is false
+	Ownership(OwnedSlot.Owner.function).IsEscaped(2, 0, "moved") is false
+	Ownership(RebuiltFunction).IsLeaked(2, 0) is false
+	entry = function.method.instructions(at)
+	isStored = entry.kind is InstructionType.StoreRegisterToVariable and entry.payload(0) is register
+	isLooped = entry.kind is InstructionType.LoopBegin and entry.payload(0) is register
+	isAlias = isStored then entry.texts(0) is name or entry.texts(0).StartsWith("inline") else false
+	isStored and isAlias is false or isLooped or IsLeaked(at, register)
+IsLeaked(at Number, register Number) Boolean
+	Ownership(OwnedSlot.Owner.function).IsLeaked(4, 1) is false
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.Invoke
+		return false
+	mutable isTaken = false
+	for LoadReuse(function.method.instructions).InvokeReads(entry)
+		if entry.payload(value) is register
+			isTaken = true
+	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
+	isTaken and returned is not in FreshSlots.Scalars and FreshSlots(function).IsCall(at, 0) is false
+Load(at Number, register Number) Text
+	Ownership(Dying.Seeding).Load(1, 0) is "start"
+	Ownership(Dying.Seeding).Load(4, 0) is "listResult0"
+	Ownership(Dying.Seeding).Load(0, 5) is "start"
+	Ownership(Dying.Dropping.function).Load(3, 2) is ""
+	writer = KindFacts(function).Writer(at, register)
+	loaded = writer >= 0 then function.method.instructions(writer) else function.method.instructions(at)
+	loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
+Argument(entry InstructionEntry, member MemberEntry, slot Number) Number
+	Ownership(OwnedSlot.Rebuilt.function).Argument(OwnedSlot.Rebuilding(7), Instances.Outer.members.Last, 0) is 1
+	Ownership(OwnedSlot.Rebuilt.function).Argument(Structs.ProbeMade, Structs.Probe.members.Last, 1) is -1
+	names = Invocation(entry, List(VmValue), VmValue.None).ParameterNames
+	chosen = names.Index(member.Name) < 0 then slot else names.Index(member.Name)
+	chosen < PayloadDecoder(entry).ArgumentCount then chosen else Number.NotFound

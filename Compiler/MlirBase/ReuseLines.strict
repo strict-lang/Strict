@@ -1,0 +1,65 @@
+has function EmitFunction
+constant Counting = ReuseLines(Reuse.Counting)
+constant Listing = ReuseLines(Reuse.Listing)
+constant Entries = 1024
+constant Pointers = "(!llvm.ptr, !llvm.ptr, i64, "
+constant Kept = ("    %one = arith.constant 1 : i64", "    %kept = llvm.alloca %one x f64 : (i64) -> !llvm.ptr")
+constant Find = "    %found = func.call @strict_reuse_found(%table, %keys, %count, %kept, %state) : " + Pointers + "!llvm.ptr, !llvm.ptr) -> i1"
+constant Apart = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"noinline\"]} {"
+constant Hit = ("    %learnMode = arith.constant 0 : i64", "    cf.cond_br %found, ^hit, ^miss", "  ^hit:", "    %reused = llvm.load %kept : !llvm.ptr -> f64")
+constant HitLoaded = ("    %hitMode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64", "    %hitLearning = arith.cmpi eq, %hitMode, %learnMode : i64", "    cf.cond_br %hitLearning, ^sampling, ^reuse")
+constant HitLearning = List(Text) + "  ^sampling:"
+constant Sampling = ("    %countsSlot = llvm.getelementptr %state[1] : (!llvm.ptr) -> !llvm.ptr, i64", "    %counts = llvm.load %countsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64")
+constant SampleCounts = ("    %hitShift = arith.constant 32 : i64", "    %hitsNow = arith.shrui %counts, %hitShift : i64", "    %seven = arith.constant 7 : i64", "    %phase = arith.andi %hitsNow, %seven : i64")
+constant SamplePhase = ("    %firstPhase = arith.constant 1 : i64", "    %isSample = arith.cmpi eq, %phase, %firstPhase : i64", "    cf.cond_br %isSample, ^sample, ^reuse", "  ^sample:")
+constant SampleStarted = List(Text) + "    %sampleStart = func.call @strict_reuse_clock() : () -> i64"
+constant Sampled = ("    %sampleEnd = func.call @strict_reuse_clock() : () -> i64", "    %sampleSpent = arith.subi %sampleEnd, %sampleStart : i64", "    %noKeeping = arith.constant 0 : i64")
+constant SampleMeasured = ("    func.call @strict_reuse_measured(%state, %sampleSpent, %noKeeping) : (!llvm.ptr, i64, i64) -> ()", "    cf.br ^reuse", "  ^reuse:", "    return %reused : f64", "  ^miss:")
+constant Miss = (ReuseKeys.Mode(0), "    %learning = arith.cmpi eq, %mode, %learnMode : i64", "    %unclocked = arith.constant 0 : i64", "    cf.cond_br %learning, ^clocked, ^keep(%unclocked : i64)", "  ^clocked:")
+constant MissClocking = ("    %endedAt = func.call @strict_reuse_clock() : () -> i64", "    cf.br ^keep(%endedAt : i64)", "  ^keep(%ended: i64):")
+constant Measure = ("    cf.cond_br %learning, ^measure, ^done", "  ^measure:", "    %keptAt = func.call @strict_reuse_clock() : () -> i64", "    %keeping = arith.subi %keptAt, %ended : i64", "    %noSpent = arith.constant 0 : i64")
+constant Measured = ("    func.call @strict_reuse_measured(%state, %noSpent, %keeping) : (!llvm.ptr, i64, i64) -> ()", "    cf.br ^done", "  ^done:", "    return %computed : f64", "  }")
+constant Hits = Hit + HitLoaded + HitLearning + Sampling + SampleCounts + SamplePhase + SampleStarted
+constant Samples = Sampled + SampleMeasured
+constant Misses = Miss + MissClocking
+constant Measures = Measure + Measured
+constant Keep = "    func.call @strict_reuse_keep(%table, %keys, %count, %computed) : " + Pointers + "f64) -> ()"
+constant Counted = "@strict_reuse_keep_counted(%table, %keys, %count, %computed, %registered) : " + Pointers + "f64, !llvm.ptr) -> ()"
+constant Allocated = "    %keys = llvm.alloca %count x f64 : (i64) -> !llvm.ptr"
+constant Linkage = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
+Wrapper Texts
+	Counting.Wrapper(2).StartsWith("  func.func private @Counting_Count_1Reuse(%p0: f64, %p1: f64) -> f64")
+	Text.Combine(Counting.Wrapper).IndexOf("@strict_reuse_found(%table, %keys, %count, %kept, %state)") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("func.func private @Counting_Count_1Reused(") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("%computed = func.call @Counting_Count_1(%p0, %p1)") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("@strict_reuse_keep(%table, %keys, %count, %computed)") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("%sampled = func.call @Counting_Count_1(%p0, %p1)") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("cf.cond_br %isSample, ^sample, ^reuse") > 0
+	Text.Combine(Counting.Wrapper).IndexOf("cf.cond_br %learning, ^clocked, ^keep(%unclocked : i64)") > 0
+	Text.Combine(Counting.Wrapper).Split("@strict_reuse_clock").Length is 5
+	ReuseLines(EmitFunction.Counter).Wrapper.Length is 0
+	if Reuse(function).IsReused is false
+		return List(Text)
+	symbol = function.Symbol
+	keys = ReuseKeys(function, Reuse(function).IsDetached is false)
+	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + Apart
+	table = "    %table = llvm.mlir.addressof @u" + symbol + " : !llvm.ptr"
+	found = Globals + keys.Gate + header + keys.Keys + Kept + table + keys.State + Find + Hits
+	call = " = func.call @" + symbol + keys.Called
+	(found + ("    %sampled" + call) + Samples + ("    %computed" + call) + Misses + Registered) + Measures
+Globals Texts
+	Counting.Globals(0).StartsWith("  llvm.mlir.global internal @uCounting_Count_1(dense<0> : tensor<3072")
+	Counting.Globals.Length is 2 and Listing.Globals.Last.EndsWith("@rListed_Count_1(0 : i64) : i64")
+	size = Entries * (ReuseKeys(function, Reuse(function).IsDetached is false).Count + 2)
+	global = "  llvm.mlir.global internal @u" + function.Symbol
+	slot = "  llvm.mlir.global internal @r" + function.Symbol + "(0 : i64) : i64"
+	state = "  llvm.mlir.global internal @s" + function.Symbol + "(dense<0> : tensor<4xi64>) : !llvm.array<4 x i64>"
+	table = (global + "(dense<0> : tensor<" + size + "xi64>) : !llvm.array<" + size + " x i64>", state)
+	Reuse(function).IsCounted then table + slot else table
+Registered Texts
+	Counting.Registered is (Keep)
+	Listing.Registered(0) is "    %registered = llvm.mlir.addressof @rListed_Count_1 : !llvm.ptr"
+	Listing.Registered(1) is "    func.call " + Counted
+	if Reuse(function).IsCounted is false
+		return List(Text) + Keep
+	("    %registered = llvm.mlir.addressof @r" + function.Symbol + " : !llvm.ptr", "    func.call " + Counted)

@@ -9,7 +9,7 @@ constant Types = (TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + R
 constant Unmarked = Dictionary(Text, Number)
 constant Graph = CallGraph(Types, Unmarked)
 constant Lined = (Graph.Copy(Invoking(0), 5, -1), Graph.Copy(Invoking(1), 6, -1))
-constant Pinned = (HashCode(Invoking).number * MlirClosures.Shift + HashCode(Invoking.Reverse).number + HashCode(Graph.Header(Running)).number) % MlirClosures.Limit
+constant Pinned = (HashCode(Invoking).number * Closures.Shift + HashCode(Invoking.Reverse).number + HashCode(Graph.Header(Running)).number) % Closures.Limit
 constant Returning = (Types.First, TypeEntry(Types.Last, methods = List(MethodEntry) + MethodEntry(Going, declaredType = "Strict/Text")))
 constant Shifted = (TypeEntry(Types.First, methods = List(MethodEntry) + MethodEntry(Running, instructions = Lined)), Types.Last)
 from(types List(TypeEntry), marks Dictionary(Text, Number))
@@ -19,7 +19,7 @@ from(types List(TypeEntry), marks Dictionary(Text, Number))
 	hashes = Mark(HashTypes(types), marks)
 	callees = Call(types)
 	callers = Callers(callees)
-	closures = MlirClosures.Close(callees, hashes)
+	closures = Closures.Close(callees, hashes)
 Key(type TypeEntry, method MethodEntry) Text
 	Graph.Key(Types.First, Running) is "A.Run"
 	TypeEntry.ShortName(type.Name) + "." + method.Name
@@ -43,16 +43,16 @@ HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 		key = Key(type, method)
 		earlier = (key is in hashed then hashed(key) else 0) + HashCode(Header(method)).number
 		summed = Hashes(method.instructions)
-		wide = HashCode(summed).number * MlirClosures.Shift + HashCode(summed.Reverse).number
-		hashed = hashed.set(key, (earlier + wide % MlirClosures.Limit) % MlirClosures.Limit)
+		wide = HashCode(summed).number * Closures.Shift + HashCode(summed.Reverse).number
+		hashed = hashed.set(key, (earlier + wide % Closures.Limit) % Closures.Limit)
 	hashed
 Mark(hashed Dictionary(Text, Number), marks Dictionary(Text, Number)) Dictionary(Text, Number)
-	Graph.Mark(Graph.hashes, Dictionary(("B.Go", 5)))("B.Go") is (Graph.hashes("B.Go") + 5) % MlirClosures.Limit
+	Graph.Mark(Graph.hashes, Dictionary(("B.Go", 5)))("B.Go") is (Graph.hashes("B.Go") + 5) % Closures.Limit
 	Graph.Mark(Graph.hashes, Dictionary(("C.Do", 5))).Length is 2
 	mutable marked = hashed
 	for marks.keysAndValues
 		if value.Key is in marked
-			marked = marked.set(value.Key, (marked(value.Key) + value.Value) % MlirClosures.Limit)
+			marked = marked.set(value.Key, (marked(value.Key) + value.Value) % Closures.Limit)
 	marked
 Header(method MethodEntry) Text
 	Graph.Header(Going).StartsWith("Go(")
@@ -102,5 +102,5 @@ Calling(own Text) Text
 	Graph.Calling("B.Go") is Graph.hashes("A.Run") to Text and Graph.Calling("A.Run") is "0"
 	mutable sum = 0
 	for CollectEdges(own, callers)
-		sum = (sum + Hash(value)) % MlirClosures.Limit
+		sum = (sum + Hash(value)) % Closures.Limit
 	sum to Text

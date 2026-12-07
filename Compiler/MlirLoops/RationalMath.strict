@@ -1,0 +1,182 @@
+has exact ExactMath
+constant Single = RationalMath(ExactMath(KernelSamples.DeviceSingled, 2))
+constant Double = RationalMath(ExactMath(StepFacts.Twicing, 2))
+constant Adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1))
+constant Kinds = KernelSamples.Operators + InstructionType.Modulo
+constant Wrapped = RationalMath(ExactMath(PassValues.Wrapped, 5))
+constant FloorLoads = ("    %x2f_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2f_q = llvm.load %r1_q : !llvm.ptr -> i64")
+constant FloorDivided = ("    %x2fv = arith.cmpi ne, %x2f_q, %inexact : i64", "    %x2fs = arith.select %x2fv, %x2f_q, %one : i64", "    %x2ft = arith.divsi %x2f_e, %x2fs : i64")
+constant FloorRemainder = ("    %x2fp = arith.muli %x2ft, %x2fs : i64", "    %x2fr = arith.subi %x2f_e, %x2fp : i64", "    %x2fn = arith.cmpi slt, %x2fr, %inexact : i64")
+constant FloorRounded = ("    %x2fb = arith.subi %x2ft, %one : i64", "    %x2ff = arith.select %x2fn, %x2fb, %x2ft : i64")
+constant FallbackLoads = ("    %x2o_e = llvm.load %r2_e : !llvm.ptr -> i64", "    %x2o_q = llvm.load %r2_q : !llvm.ptr -> i64")
+constant FloorStored = ("    %x2fx = arith.select %x2fv, %x2ff, %x2o_e : i64", "    %x2fy = arith.select %x2fv, %one, %x2o_q : i64", "    llvm.store %x2fx, %r2_e : i64, !llvm.ptr", "    llvm.store %x2fy, %r2_q : i64, !llvm.ptr")
+constant Floors = FloorLoads + FloorDivided + FloorRemainder + FloorRounded + FallbackLoads + FloorStored
+constant LeftLoads = ("    %x2a_e = llvm.load %r0_e : !llvm.ptr -> i64", "    %x2a_q = llvm.load %r0_q : !llvm.ptr -> i64")
+constant RightLoads = ("    %x2b_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2b_q = llvm.load %r1_q : !llvm.ptr -> i64")
+constant CrossMultiplied = ("    %x2l = arith.muli %x2a_e, %x2b_q : i64", "    %x2r = arith.muli %x2b_e, %x2a_q : i64")
+constant BothExact = ("    %x2w = arith.cmpi ne, %x2a_q, %inexact : i64", "    %x2y = arith.cmpi ne, %x2b_q, %inexact : i64", "    %x2v = arith.andi %x2w, %x2y : i1")
+constant LessSelected = ("    %x2i = arith.cmpi slt, %x2l, %x2r : i64", "    %c = arith.select %x2v, %x2i, %f : i1")
+constant Comparisons = LeftLoads + RightLoads + CrossMultiplied + BothExact + LessSelected
+constant WholeBranch = ("    cf.cond_br %kv, ^kwhole(%k_e : i64), ^kreduced", "  ^kreduced:")
+constant ReducedDivided = ("    %kw = arith.cmpi ne, %k_q, %inexact : i64", "    %ks = arith.select %kw, %k_q, %one : i64", "    %kd = arith.divsi %k_e, %ks : i64")
+constant ReducedExact = ("    %kp = arith.muli %kd, %ks : i64", "    %kz = arith.cmpi eq, %kp, %k_e : i64", "    %ka = arith.andi %kw, %kz : i1")
+constant WholeJoined = ("    %kc = arith.select %ka, %kd, %kj : i64", "    cf.br ^kwhole(%kc : i64)", "  ^kwhole(%k: i64):")
+constant Wholes = WholeBranch + ReducedDivided + ReducedExact + WholeJoined
+constant SumStored = ("    %x2n = arith.addi %x2l, %x2r : i64", "    %x2d = arith.muli %x2a_q, %x2b_q : i64", "    llvm.store %x2n, %r2_e : i64, !llvm.ptr", "    llvm.store %x2d, %r2_q : i64, !llvm.ptr")
+constant Sums = LeftLoads + RightLoads + CrossMultiplied + SumStored
+constant ZeroGuarded = ("    %x2z = arith.cmpi eq, %x2r, %inexact : i64", "    %x2s = arith.select %x2z, %one, %x2r : i64")
+constant RemainderDivided = ("    %x2nq = arith.divsi %x2l, %x2s : i64", "    %x2nm = arith.muli %x2nq, %x2s : i64", "    %x2n = arith.subi %x2l, %x2nm : i64")
+constant RemainderDenominator = ("    %x2m = arith.muli %x2a_q, %x2b_q : i64", "    %x2d = arith.select %x2z, %inexact, %x2m : i64")
+constant Remainders = ZeroGuarded + RemainderDivided + RemainderDenominator
+constant SignsFlipped = ("    %x2g = arith.cmpi slt, %x2r, %inexact : i64", "    %x2o = arith.subi %inexact, %x2l : i64", "    %x2u = arith.subi %inexact, %x2r : i64")
+constant SignsSelected = ("    %x2n = arith.select %x2g, %x2o, %x2l : i64", "    %x2p = arith.select %x2g, %x2u, %x2r : i64")
+constant DenominatorSelected = ("    %x2z = arith.cmpi eq, %x2b_q, %inexact : i64", "    %x2d = arith.select %x2z, %inexact, %x2p : i64")
+constant Divisions = SignsFlipped + SignsSelected + DenominatorSelected
+Operate(entry InstructionEntry) Texts
+	Single.Operate(Adding).Last is "    llvm.store %x2d, %r2_q : i64, !llvm.ptr"
+	"    llvm.store %x2h, %r2 : f32, !llvm.ptr" is not in Single.Operate(Adding)
+	Double.Operate(Adding).Length is 0
+	Single.Operate(Adding) is Sums
+	RationalMath(ExactMath(GroupIndex.Aligning.function, 6)).Operate(Adding) is GroupIndex.Aligning.Remainder
+	Single.Operate(InstructionEntry.Binary(InstructionType.Power, (0, 1, 2))).Length is 0
+	if exact.Parts.Length is 0 or entry.kind is not in Kinds
+		return List(Text)
+	grouped = GroupIndex(exact.function, exact.at).Remainder
+	grouped.Length > 0 then grouped else OrdinaryOperate(entry)
+OrdinaryOperate(entry InstructionEntry) Texts
+	operands = exact.LoadExact(Temp("a"), "%r" + entry.payload(1)) + exact.LoadExact(Temp("b"), "%r" + entry.payload(2))
+	target = "%r" + entry.payload(3)
+	operands + Rational(entry.kind) + exact.Set(Temp("n"), Temp("d"), target)
+Compare(entry InstructionEntry, float Text, target Text) Texts
+	Single.Compare(Less, "%f", "%c").Last is "    %c = arith.select %x2v, %x2i, %f : i1"
+	Double.Compare(Adding, "%f", "%c").Length is 0 and Single.Compare(Less, "%f", "%c") is Comparisons
+	if exact.Parts.Length is 0
+		return List(Text)
+	origins = OriginTrace(exact.function, exact.at)
+	left = "%r" + entry.payload(1)
+	right = "%r" + entry.payload(2)
+	if origins.IsWhole(left) and origins.IsWhole(right)
+		return WholeCompare(left, right, Predicate(entry.kind), target)
+	fallback = origins.IsKnown((left, right)) then Temp("i") else float
+	loads = exact.LoadExact(Temp("a"), left) + exact.LoadExact(Temp("b"), right)
+	loads + SelectedCompare(Predicate(entry.kind), fallback, target)
+SelectedCompare(predicate Text, fallback Text, target Text) Texts
+	Wrapped.SelectedCompare("slt", "%x5i", "%c").Last.EndsWith("%x5i : i1")
+	compared = "    " + Temp("i") + " = arith.cmpi " + predicate + ", " + Temp("l") + ", " + Temp("r") + " : i64"
+	chosen = "    " + target + " = arith.select " + Temp("v") + ", " + Temp("i") + ", " + fallback + " : i1"
+	Crossed + Valid + compared + chosen
+WholeCompare(left Text, right Text, predicate Text, target Text) Texts
+	RationalMath(ExactMath(Guards.Shifted, 6)).WholeCompare("%r3", "%r1", "slt", "%c").Length is 3
+	loaded = (TypeOps.Integer.Load(Temp("a_e"), left + "_e"), TypeOps.Integer.Load(Temp("b_e"), right + "_e"))
+	loaded + ("    " + target + " = arith.cmpi " + predicate + ", " + Temp("a_e") + ", " + Temp("b_e") + " : i64")
+Valid Texts
+	Single.Valid.Last is "    %x2v = arith.andi %x2w, %x2y : i1"
+	Wrapped.Compare(InstructionEntry.Binary(InstructionType.LessThan, (1, 2)), "%f", "%c").Last.EndsWith("%x5b_e : i64")
+	Wrapped.Compare(InstructionEntry.Binary(InstructionType.LessThan, (1, 9)), "%f", "%c").Last.EndsWith("%f : i1")
+	Wrapped.Compare(InstructionEntry.Binary(InstructionType.LessThan, (9, 1)), "%f", "%c").Last.EndsWith("%f : i1")
+	left = "    " + Temp("w") + " = arith.cmpi ne, " + Temp("a_q") + ", %inexact : i64"
+	right = "    " + Temp("y") + " = arith.cmpi ne, " + Temp("b_q") + ", %inexact : i64"
+	(left, right, "    " + Temp("v") + " = arith.andi " + Temp("w") + ", " + Temp("y") + " : i1")
+Predicate(kind Number) Text
+	Single.Predicate(InstructionType.LessThan) is "slt"
+	Single.Predicate(InstructionType.NotEqual) is "ne"
+	Single.Predicate(InstructionType.Equal) is "eq"
+	predicate = CompareKind.Predicate(kind)
+	predicate is "oeq" then "eq" else (predicate is "une" then "ne" else "s" + predicate.Substring(1, 2))
+Rational(kind Number) Texts
+	Single.Rational(InstructionType.Multiply).First is "    %x2n = arith.muli %x2a_e, %x2b_e : i64"
+	Single.Rational(InstructionType.Subtract)(2) is "    %x2n = arith.subi %x2l, %x2r : i64"
+	Single.Rational(InstructionType.Modulo).Last is "    %x2d = arith.select %x2z, %inexact, %x2m : i64"
+	if kind is InstructionType.Divide
+		return Crossed + Divided
+	if kind is InstructionType.Modulo
+		return Crossed + Remainder
+	denominator = Integer("d", "arith.muli " + Temp("a_q") + ", " + Temp("b_q"))
+	if kind is InstructionType.Multiply
+		return (Integer("n", "arith.muli " + Temp("a_e") + ", " + Temp("b_e")), denominator)
+	operation = kind is InstructionType.Add then "arith.addi " else "arith.subi "
+	Crossed + (Integer("n", operation + Temp("l") + ", " + Temp("r")), denominator)
+Crossed Texts
+	Single.Crossed is ("    %x2l = arith.muli %x2a_e, %x2b_q : i64", "    %x2r = arith.muli %x2b_e, %x2a_q : i64")
+	Single.Rational(InstructionType.Divide) is Single.Crossed + Divisions
+	Single.Rational(InstructionType.Multiply).Last is Sums(7)
+	left = Integer("l", "arith.muli " + Temp("a_e") + ", " + Temp("b_q"))
+	(left, Integer("r", "arith.muli " + Temp("b_e") + ", " + Temp("a_q")))
+Remainder Texts
+	Single.Remainder(3) is "    %x2nm = arith.muli %x2nq, %x2s : i64" and Single.Remainder is Remainders
+	zero = Integer("z", "arith.cmpi eq, " + Temp("r") + ", %inexact")
+	safe = Integer("s", "arith.select " + Temp("z") + ", %one, " + Temp("r"))
+	divisor = "%r" + exact.function.method.instructions(exact.at).payload(2)
+	quotient = PassValues(exact.function, exact.at).Divide(Temp("l"), Temp("s"), divisor, Temp("nq"))
+	product = Integer("nm", "arith.muli " + Temp("nq") + ", " + Temp("s"))
+	remainder = Integer("n", "arith.subi " + Temp("l") + ", " + Temp("nm"))
+	denominator = Integer("m", "arith.muli " + Temp("a_q") + ", " + Temp("b_q"))
+	chosen = Integer("d", "arith.select " + Temp("z") + ", %inexact, " + Temp("m"))
+	(zero, safe) + quotient + (product, remainder, denominator, chosen)
+Divided Texts
+	Single.Divided.First is "    %x2g = arith.cmpi slt, %x2r, %inexact : i64"
+	Single.Divided.Last is "    %x2d = arith.select %x2z, %inexact, %x2p : i64"
+	Single.Divided is Divisions
+	Wrapped.Remainder(10) is "  ^x5nqfast:"
+	negative = Integer("g", "arith.cmpi slt, " + Temp("r") + ", %inexact")
+	negated = (Integer("o", "arith.subi %inexact, " + Temp("l")), Integer("u", "arith.subi %inexact, " + Temp("r")))
+	numerator = Integer("n", "arith.select " + Temp("g") + ", " + Temp("o") + ", " + Temp("l"))
+	positive = Integer("p", "arith.select " + Temp("g") + ", " + Temp("u") + ", " + Temp("r"))
+	zero = Integer("z", "arith.cmpi eq, " + Temp("b_q") + ", %inexact")
+	denominator = Integer("d", "arith.select " + Temp("z") + ", %inexact, " + Temp("p"))
+	(List(Text) + negative) + negated + (numerator, positive, zero, denominator)
+Floor(source Text, target Text) Texts
+	Single.Floor("%r1", "%r2").Last is "    llvm.store %x2fy, %r2_q : i64, !llvm.ptr"
+	Double.Floor("%r1", "%r2").Length is 0
+	Single.Floor("%r1", "%r2") is Floors
+	RationalMath(ExactMath(GroupIndex.Norming.function, 7)).Floor("%r1", "%r2") is GroupIndex.Norming.Floored
+	if exact.Parts.Length is 0
+		return List(Text)
+	grouped = GroupIndex(exact.function, exact.at).Floored
+	grouped.Length > 0 then grouped else OrdinaryFloor(source, target)
+OrdinaryFloor(source Text, target Text) Texts
+	Wrapped.Floor("%r1", "%r2")(12) is "    %x5fx = arith.select %x5fv, %x5ff, %x5ff : i64"
+	Wrapped.Floor("%r1", "%r2")(13) is "    %x5fy = arith.select %x5fv, %one, %one : i64"
+	Wrapped.Floor("%r9", "%r2")(12) is "    %x5fx = arith.select %x5fv, %x5ff, %x5o_e : i64"
+	isKnown = OriginTrace(exact.function, exact.at).IsKnown(List(Text) + source)
+	fallback = isKnown then (Temp("ff"), "%one") else (Temp("o_e"), Temp("o_q"))
+	numerator = Integer("fx", "arith.select " + Temp("fv") + ", " + Temp("ff") + ", " + fallback(0))
+	denominator = Integer("fy", "arith.select " + Temp("fv") + ", %one, " + fallback(1))
+	kept = exact.LoadExact(Temp("o"), target) + (numerator, denominator)
+	refreshed = exact.Set(Temp("fx"), Temp("fy"), target)
+	exact.LoadExact(Temp("f"), source) + Quotient(source) + kept + refreshed
+Quotient(source Text) Texts
+	Single.Quotient("%r1").Last is "    %x2ff = arith.select %x2fn, %x2fb, %x2ft : i64"
+	valid = Integer("fv", "arith.cmpi ne, " + Temp("f_q") + ", %inexact")
+	safe = Integer("fs", "arith.select " + Temp("fv") + ", " + Temp("f_q") + ", %one")
+	quotient = PassValues(exact.function, exact.at).Divide(Temp("f_e"), Temp("fs"), source, Temp("ft"))
+	product = Integer("fp", "arith.muli " + Temp("ft") + ", " + Temp("fs"))
+	remainder = Integer("fr", "arith.subi " + Temp("f_e") + ", " + Temp("fp"))
+	negative = Integer("fn", "arith.cmpi slt, " + Temp("fr") + ", %inexact")
+	below = Integer("fb", "arith.subi " + Temp("ft") + ", %one")
+	floor = Integer("ff", "arith.select " + Temp("fn") + ", " + Temp("fb") + ", " + Temp("ft"))
+	(valid, safe) + quotient + (product, remainder, negative, below, floor)
+Whole(target Text, fallback Text) Texts
+	Single.Whole("%k", "%kj").First is "    cf.cond_br %kv, ^kwhole(%k_e : i64), ^kreduced"
+	Single.Whole("%k", "%kj").Last is "  ^kwhole(%k: i64):"
+	Single.Whole("%k", "%kj") is Wholes
+	label = "^" + target.Substring(1)
+	branch = "    cf.cond_br " + target + "v, " + label + "whole(" + target + "_e : i64), " + label + "reduced"
+	chosen = "    " + target + "c = arith.select " + target + "a, " + target + "d, " + fallback + " : i64"
+	joined = ("    cf.br " + label + "whole(" + target + "c : i64)", "  " + label + "whole(" + target + ": i64):")
+	(branch, "  " + label + "reduced:") + Divisible(target) + chosen + joined
+Divisible(target Text) Texts
+	Single.Divisible("%k")(2) is "    %kd = arith.divsi %k_e, %ks : i64"
+	known = "    " + target + "w = arith.cmpi ne, " + target + "_q, %inexact : i64"
+	safe = "    " + target + "s = arith.select " + target + "w, " + target + "_q, %one : i64"
+	quotient = "    " + target + "d = arith.divsi " + target + "_e, " + target + "s : i64"
+	product = "    " + target + "p = arith.muli " + target + "d, " + target + "s : i64"
+	divides = "    " + target + "z = arith.cmpi eq, " + target + "p, " + target + "_e : i64"
+	(known, safe, quotient, product, divides, "    " + target + "a = arith.andi " + target + "w, " + target + "z : i1")
+Integer(name Text, operation Text) Text
+	Single.Integer("n", "arith.addi %a, %b") is "    %x2n = arith.addi %a, %b : i64"
+	exact.Integer(name, operation)
+Temp(suffix Text) Text
+	Single.Temp("n") is "%x2n"
+	exact.Temp(suffix)

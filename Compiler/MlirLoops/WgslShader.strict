@@ -1,11 +1,11 @@
-has function MlirFunction
+has function EmitFunction
 has position Number
 constant Lines = ("has scale Number with value.Bits is 32", "Scaled(count Number) Numbers", "\tfor count", "\t\tindex * scale")
 constant Scaling = TypeCodegen("Strict/Scaling", Lines, ValueCodegen.NoTypes, List(Text)).Entry
-constant Scaled = WgslShader(MlirFunction(List(TypeEntry) + Scaling, Scaling, Scaling.methods.First), 2)
-constant Doubling = WgslShader(MlirSteps.Doubling, 2)
+constant Scaled = WgslShader(EmitFunction(List(TypeEntry) + Scaling, Scaling, Scaling.methods.First), 2)
+constant Doubling = WgslShader(StepFacts.Doubling, 2)
 constant Halving = TypeCodegen("Strict/Halving", ("has numbers Numbers", "Halved BFloat16s", "\tfor numbers", "\t\tvalue / 2"), ValueCodegen.NoTypes, List(Text)).Entry
-constant Halved = WgslShader(MlirFunction(List(TypeEntry) + Halving, Halving, Halving.methods.First), 2)
+constant Halved = WgslShader(EmitFunction(List(TypeEntry) + Halving, Halving, Halving.methods.First), 2)
 constant Marker = "// web shaders"
 constant FloatBindings = ("@group(0) @binding(0) var<storage, read_write> output: array<f32>;", "@group(0) @binding(1) var<storage, read> numbers: array<f32>;")
 constant UnsignedBindings = ("@group(0) @binding(2) var<storage, read> places: array<u32>;", "@group(0) @binding(3) var<storage, read_write> failed: array<u32>;")
@@ -48,18 +48,18 @@ Source Text
 IsShaded Boolean
 	Scaled.IsShaded
 	Doubling.IsShaded
-	WgslShader(MlirSteps.Timing, 2).IsShaded is false
+	WgslShader(StepFacts.Timing, 2).IsShaded is false
 	Halved.IsShaded
-	WgslShader(MlirDeviceRows.Picking, 2).IsShaded
-	collection = MlirInstruction(function, position).Collection
-	isFloats = MlirDoubles(function, position).Format is in (0, 7, 9, MlirNumberFormats.BFloat16Format, Number.SingleBits)
-	isKernel = MlirWholeKernel(function, position).IsKernel
-	collection is in ("", "List(Number)") and isFloats and isKernel is false and MlirGpuCheck(function, position).IsGpu
+	WgslShader(DeviceRows.Picking, 2).IsShaded
+	collection = StepEntry(function, position).Collection
+	isFloats = FloatValues(function, position).Format is in (0, 7, 9, NumberFormats.BFloat16Format, Number.SingleBits)
+	isKernel = WholeKernel(function, position).IsKernel
+	collection is in ("", "List(Number)") and isFloats and isKernel is false and GpuCheck(function, position).IsGpu
 Functions Texts
 	Doubling.Functions.First is "fn s_Rows_Twice_1(instance: num, p0: num) -> num {"
 	mutable symbols = List(Text)
 	mutable lines = List(Text)
-	for MlirDeviceCallees(function).Devices(position + 1, function.method.LoopEndOf(position), 0)
+	for DeviceCallees(function).Devices(position + 1, function.method.LoopEndOf(position), 0)
 		if value.Symbol is not in symbols and value.method.Name is not in ("Floor", "Length")
 			symbols = symbols + value.Symbol
 			lines = lines + WgslFunction(value).Lines
@@ -68,63 +68,63 @@ Main Texts
 	Scaled.Main.First is "@compute @workgroup_size(64)"
 	"if (at >= places[4]) { return; }" is in Scaled.Main
 	"output[at] = r3.f;" is in Scaled.Main
-	count = "if (at >= places[" + (MlirGpuCheck(function, position).Free.Length + 1) * 2 + "]) { return; }"
+	count = "if (at >= places[" + (GpuCheck(function, position).Free.Length + 1) * 2 + "]) { return; }"
 	tail = Loaded + Started + WgslFunction(function).Statements(position + 1, function.method.LoopEndOf(position))
 	(Entry + count + WgslFunction(function).Declarations(tail) + tail) + "}"
 Loaded Texts
 	Scaled.Loaded is ("m_scale = numbers[places[0]];", "v_scale = n_of(m_scale);")
 	mutable lines = List(Text)
-	for MlirGpuCheck(function, position).Free
+	for GpuCheck(function, position).Free
 		place = "places[" + index * 2 + "]"
 		pair = "l = vec2<u32>(" + place + ", places[" + (index * 2 + 1) + "]);"
-		suffix = MlirKernelChoice(function, position).IsDeviceList(value) then "l" else ""
+		suffix = KernelChoice(function, position).IsDeviceList(value) then "l" else ""
 		loaded = "m_" + value + (suffix is "l" then pair else " = numbers[" + place + "];")
 		converted = suffix is "l" then "m_" + value + "l" else "n_of(m_" + value + ")"
 		lines = lines + loaded + ("v_" + value + suffix + " = " + converted + ";")
 	lines
 Globals Texts
-	WgslShader(MlirGpuCheck.Heading.function, 2).Globals.Last is "var<private> m_weightsl: vec2<u32>;"
+	WgslShader(GpuCheck.Heading.function, 2).Globals.Last is "var<private> m_weightsl: vec2<u32>;"
 	mutable lines = List(Text)
-	for MlirGpuCheck(function, position).Free
+	for GpuCheck(function, position).Free
 		lines = lines + ("var<private> m_" + value + ": f32;") + ("var<private> m_" + value + "l: vec2<u32>;")
 	lines
 Started Texts
 	Scaled.Started is ("v_index = n_int(i32(at));", "v_value = n_int(i32(at));")
 	Doubling.Started.Last is "v_value = n_of(n_item(places[0], at));"
-	WgslShader(MlirSteps.Ranging, 3).Started.Last is "v_value = n_add(n_of(numbers[places[0]]), n_int(i32(at)));"
-	source = "places[" + MlirGpuCheck(function, position).Free.Length * 2 + "]"
-	collection = MlirInstruction(function, position).Collection
+	WgslShader(StepFacts.Ranging, 3).Started.Last is "v_value = n_add(n_of(numbers[places[0]]), n_int(i32(at)));"
+	source = "places[" + GpuCheck(function, position).Free.Length * 2 + "]"
+	collection = StepEntry(function, position).Collection
 	isCounted = collection is ""
 	isRanged = function.method.instructions(position).payload(1) is 1
-	isRows = MlirKernelChoice(function, position).IsRows(collection)
+	isRows = KernelChoice(function, position).IsRows(collection)
 	counter = isRanged then "n_add(n_of(numbers[" + source + "]), n_int(i32(at)))" else "n_int(i32(at))"
 	rowItem = "v_valuel = vec2<u32>(n_word(" + source + ", at * 2u), n_word(" + source + ", at * 2u + 1u));"
 	plainItem = "v_value = " + (isCounted then counter else "n_of(n_item(" + source + ", at))") + ";"
 	("v_index = " + counter + ";", isRows then rowItem else plainItem)
-Scripts(functions List(MlirFunction)) Text
-	WgslShader.Scripts(List(MlirFunction) + Scaled.function).StartsWith(Marker + "\n;(Module[\"strictShaders\"] ||= {})")
-	WgslShader.Scripts(List(MlirFunction) + Doubling.function).IndexOf("Rows_Doubled_1_gpu2s") > 0
-	WgslShader.Scripts(List(MlirFunction) + MlirSteps.Timing) is ""
-	WgslShader.Scripts(List(MlirFunction) + Halved.function).IndexOf("Halving_Halved_") > 0
+Scripts(functions List(EmitFunction)) Text
+	WgslShader.Scripts(List(EmitFunction) + Scaled.function).StartsWith(Marker + "\n;(Module[\"strictShaders\"] ||= {})")
+	WgslShader.Scripts(List(EmitFunction) + Doubling.function).IndexOf("Rows_Doubled_1_gpu2s") > 0
+	WgslShader.Scripts(List(EmitFunction) + StepFacts.Timing) is ""
+	WgslShader.Scripts(List(EmitFunction) + Halved.function).IndexOf("Halving_Halved_") > 0
 	mutable lines = List(Text)
 	for functions
 		lines = lines + EmitShader(value)
 	lines = lines - ""
 	lines.Length is 0 then "" else Marker + "\n" + Text.Combine(lines, "\n")
-EmitShader(inspected MlirFunction) Texts
+EmitShader(inspected EmitFunction) Texts
 	WgslShader.EmitShader(Scaled.function).First.IndexOf("[\"Scaling_Scaled_1_gpu2s\"] = \"@group(0)") > 0
 	WgslShader.EmitShader(Scaled.function).First.EndsWith("strictSingles\"] ||= {})[\"Scaling_Scaled_1_gpu2s\"] = [0];")
 	for inspected.method.instructions
 		if value.kind is InstructionType.LoopBegin
 			shader = WgslShader(inspected, index)
 			source = shader.Source.Replace("\n", "\\n")
-			name = "[\"" + MlirKernelName(inspected, index).Name + "s\"] = "
+			name = "[\"" + KernelName(inspected, index).Name + "s\"] = "
 			singles = " (Module[\"strictSingles\"] ||= {})" + name + shader.Singles + ";"
 			source is "" then "" else ";(Module[\"strictShaders\"] ||= {})" + name + "\"" + source + "\";" + singles
 Singles Text
 	Scaled.Singles is "[0]"
 	Doubling.Singles is "[]"
-	free = MlirGpuCheck(function, position).Free
+	free = GpuCheck(function, position).Free
 	mutable singles = List(Text)
 	for function.type.members
 		if value.Bits is Number.SingleBits and value.Name is in free

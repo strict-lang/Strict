@@ -1,0 +1,20 @@
+has function EmitFunction
+constant Graded = KindLearning(KindFacts.Graded.function)
+Indexed EmitFunction
+	Graded.Indexed.kindTable.kinds(1) is "Text"
+	Graded.Indexed.kindTable.kinds(0) is ""
+	Graded.Indexed.kindTable.Kind(Graded.Indexed, 1) is "Text"
+	mutable learned = List(Mutable(Text))
+	for function.method.instructions
+		learned.Add(Learn(learned, index))
+	EmitFunction(function, kindTable = KindTable(function.method.instructions, learned))
+Learn(known Texts, at Number) Text
+	Graded.Learn(List(Text), 1) is "Text"
+	Graded.Learn(List(Text), 0) is ""
+	step = function.method.instructions(at)
+	isStore = step.kind is InstructionType.StoreRegisterToVariable or step.kind is InstructionType.StoreConstantToVariable
+	if isStore is false
+		return ""
+	name = step.kind is InstructionType.StoreRegisterToVariable then step.texts(0) else step.texts.Last
+	partial = EmitFunction(function, kindTable = KindTable(function.method.instructions, known))
+	KindFacts(partial).VariableKind(at + 1, name)

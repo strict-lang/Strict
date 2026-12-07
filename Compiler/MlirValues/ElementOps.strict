@@ -1,0 +1,60 @@
+has function EmitFunction
+has position Number
+constant Items = MemberEntry("items", "Strict/List(Strict/Math/Tripling)", List(InstructionEntry), false)
+constant Remaking = InstructionEntry.Invoke(2, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), 1)
+constant Reading = InstructionEntry(InstructionType.IndexCall, "items", (1, 0))
+constant Moving = (InstructionEntry.LoadNumber(0, 0), Reading, Remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
+constant KeptRead = (InstructionEntry.LoadNumber(0, 0), Reading, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept"))
+constant Keeping = KeptRead + (Remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
+constant Returning = Moving.Slice(0, 4) + Reading + InstructionEntry.Return(1)
+constant Later = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Later", List(MemberEntry) + Items, "None", Returning)), 2)
+constant Moved = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Moved", List(MemberEntry) + Items, "None", Moving)), 2)
+constant Kept = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Kept", List(MemberEntry) + Items, "None", Keeping)), 3)
+Destine(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
+	Text.Combine(Moved.Destine(Remaking, Moving(3), List(Text) + "call")).IndexOf("destine_list_element(") > 0
+	Kept.Destine(Remaking, Keeping(4), List(Text) + "call") is ("call")
+	Moved.Destine(Remaking, Moving(4), List(Text) + "call") is ("call")
+	returned = FlatResult
+	if (returned is "" then false else Structs(function, position).IsTarget(entry, next, returned)) is false
+		return compiled
+	parts = PayloadDecoder(next).ElementParts
+	if IsKept(parts(0)) is false
+		return compiled
+	temp = "%t" + position + "x"
+	destined = "    func.call @strict_flat_destine_list_element(" + temp + "l, " + temp + "i) : (f64, f64) -> ()"
+	(function.Load(temp + "l", "%v_" + parts(0)), Index(parts(1), temp + "i"), destined) + compiled
+IsKept(list Text) Boolean
+	Moved.IsKept("items")
+	Kept.IsKept("items") is false
+	Later.IsKept("items")
+	steps = function.method.instructions
+	for steps
+		isRead = value.kind is InstructionType.IndexCall then value.texts(0) is list else false
+		isConsumed = isRead then KindShapes(function).IsConsumed(steps, index, value.payload(0)) else true
+		isLater = isRead and index > position then IsStored(index, value.payload(0)) is false else false
+		if (isConsumed or isLater or MemberSlot(function, position).Reader(index, value.payload(0)) is position) is false
+			return false
+	true
+Index(text Text, temp Text) Text
+	Moved.Index("0", "%i") is "    %i = arith.constant 0.0 : f64"
+	Moved.Index("at", "%i") is "    %i = llvm.load %v_at : !llvm.ptr -> f64"
+	isNumber = "0123456789".IndexOf(text(0)) is not -1
+	isNumber then "    " + temp + " = arith.constant " + text + ".0 : f64" else function.Load(temp, "%v_" + text)
+FlatResult Text
+	Moved.FlatResult is "Tripling"
+	ElementOps(Moved.function, 0).FlatResult is ""
+	callees = CalleeGraph(function.types).Call(function, position)
+	isFlat = callees.Length > 0 then Destined(callees.First, 0).IsDestined else false
+	isFlat then TypeEntry.ShortName(callees.First.method.returnType) else ""
+IsStored(at Number, register Number) Boolean
+	Kept.IsStored(1, 1)
+	Later.IsStored(4, 1) is false
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	for Range(at + 1, steps.Length)
+		isKeeping = steps(value).kind is in (Inliner.Store, InstructionType.InvokeWriteToList)
+		if isKeeping and register is in reuse.Reads(steps(value))
+			return true
+		if reuse.Write(steps(value)) is register
+			return false
+	false

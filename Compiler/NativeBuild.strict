@@ -10,7 +10,7 @@ has isFast Boolean = false
 has isEdited Boolean = false
 has gated List(TypeEntry) = List(TypeEntry)
 mutable cached EmissionMemory = EmissionMemory.Empty
-mutable module MlirModule = MlirModule.Counters
+mutable module EmitModule = EmitModule.Counters
 mutable delivered Text = ""
 constant Logged = List(TypeEntry) + TypeEntry.HelloLogger
 constant Uncrossed = "only a Windows build also builds Linux (WSL)"
@@ -39,7 +39,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	beside = Path(base).PathOnly.text + "/obj/" + Path(base).FileName.text
 	objects = base.IndexOf("/obj/") >= 0 then base else beside
 	compiled = Folder.Module(path, root, isCounting, isProgram, Target, sources)
-	module = MlirModule(compiled, Cached = objects + ".emitted", memory = cache)
+	module = EmitModule(compiled, Cached = objects + ".emitted", memory = cache)
 	if module.types.Length is 0
 		return Error("NoTypesCompiled")
 	program = Emit(base, root)
@@ -61,16 +61,16 @@ TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = Emi
 	RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
 Device(program Text, base Text, root Text) Text
 	NativeBuild.Device("module {\n}", "A", ".") is "module {\n" + PtxCache.Empty
-	NativeBuild(isWeb = true).Device("module {\n" + MlirGpu.Marker + "\n  x\n}", "Web", ".").Length > 0
+	NativeBuild(isWeb = true).Device("module {\n" + GpuEmit.Marker + "\n  x\n}", "Web", ".").Length > 0
 	failure = Failure(program)
 	if failure is not ""
 		return Check("Native compilation failed, " + failure + Command.AdviseBootstrap(base))
-	marker = program.IndexOf("\n" + MlirGpu.Marker)
+	marker = program.IndexOf("\n" + GpuEmit.Marker)
 	device = marker < 0 then "" else program.Substring(marker + 1, program.Length - marker - 1)
 	if marker < 0 or isFast or DeviceParts.IsLaunched(program, device) is false
 		return PtxCache(base).Unship(program)
 	gpu = DeviceBuild(Toolchain(Platform.Current, root))
-	ptx = Target is Platform.Current then gpu.Build(base, device, MlirTensors.Attending.Used(program)) else List(Text)
+	ptx = Target is Platform.Current then gpu.Build(base, device, Tensors.Attending.Used(program)) else List(Text)
 	Check(gpu.Emb(program.Substring(0, marker), ptx, base))
 Check(built Text) Text
 	NativeBuild.Check("module") is "module"

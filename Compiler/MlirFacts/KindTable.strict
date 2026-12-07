@@ -1,0 +1,7 @@
+has instructions List(InstructionEntry)
+has kinds Texts
+constant Empty = KindTable(List(InstructionEntry), List(Text))
+Kind(function EmitFunction, store Number) Text
+	Empty.Kind(EmitFunction.Counter, 1) is ""
+	KindTable(EmitFunction.Counter.method.instructions, ("", "Text")).Kind(EmitFunction.Counter, 1) is "Text"
+	(store < kinds.Length then instructions is function.method.instructions else false) then kinds(store) else ""

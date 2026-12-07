@@ -1,0 +1,166 @@
+has entry EmitFunction
+has others List(EmitFunction) = List(EmitFunction)
+has symbol Text = "main"
+constant Counted = Entry(EmitFunction.CountingRun)
+constant Frames = MemberEntry("frames", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
+constant Loud = MemberEntry("loud", "Strict/Boolean", List(InstructionEntry), false)
+constant Valued = MemberEntry("values", "Strict/Numbers", Frames.initial, false)
+constant Mixed = Entry(EmitFunction(Framed.entry, method = MethodEntry("Run", (Loud, Valued), "Strict/Number", List(InstructionEntry))))
+constant Both = Entry(Counted.entry, List(EmitFunction) + Counted.entry)
+constant Framed = Entry(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
+constant Testing = EmitFunction(Framed.entry, method = MethodEntry(Framed.entry.method, Name = TestCodegen.Runner))
+constant Folders = TypeCodegen("Strict/Folders", ("Run(folder = \"Content\") Number", "\t0"), ValueCodegen.NoTypes, List(Text)).Entry
+constant FolderGlobal = " @dp" + FieldDefault.Hash("Content") + " "
+constant Foldered = Entry(EmitFunction(List(TypeEntry) + Folders, Folders, Folders.methods.First))
+constant Start = MethodEntry(DefaultInstance.Starter, List(MemberEntry), "Strict/Shape", List(InstructionEntry) + InstructionEntry.Return(0))
+constant Starting = Entry(EmitFunction(List(TypeEntry), TypeEntry(EmitFunction.Shape, methods = List(MethodEntry) + Start), MethodEntry.CountingLoop))
+constant Unhandled = ("    %unhandled = func.call @strict_unhandled(%result) : (f64) -> i1", "    %failing = arith.constant 1 : i32")
+constant Finished = "    func.call @strict_rc_finished() : () -> ()"
+constant Exit = "    %exit = arith.select %unhandled, %failing, %code : i32"
+constant CollectorStart = ("    %stackBase = llvm.call_intrinsic \"llvm.addressofreturnaddress.p0\"() : () -> !llvm.ptr", "    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()", "    func.call @strict_rc_counted() : () -> ()")
+constant Poisoning = "    func.call @strict_gc_poison_on() : () -> ()"
+constant Linked = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
+constant Unoptimized = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"optnone\", \"noinline\"]} {"
+Main Texts
+	Counted.Main.Length is 20
+	Counted.Main.Index("    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()") is 2
+	Counted.Main(1).IndexOf("llvm.addressofreturnaddress.p0") > 0
+	Starting.Main.Index("    %started = func.call @Shape_$Start_0(%fresh) : (f64) -> f64") > 0
+	Both.Main.Index("    %total1 = func.call @strict_failures(%result, %result1) : (f64, f64) -> f64") > 0
+	"  ^usage:" is in Mixed.Main
+	constant self = "    %self = llvm.load %selfslot : !llvm.ptr -> f64"
+	prepared = Header + Instance(entry, "") + Arguments + Rejected
+	printed = entry.IsCounted then List(Text) + EmitLines.Print else List(Text)
+	called = prepared + (self, EntryCall) + Others + Code
+	called + Finished + Unhandled + Exit + printed + ("    return %exit : i32", "  }")
+Rejected Texts
+	Counted.Rejected.Length is 0
+	Mixed.Rejected(1) is "    %argfailed0 = func.call @strict_unhandled(%arg0) : (f64) -> i1"
+	Mixed.Rejected.Last is "  ^arguments:"
+	mutable lines = List(Mutable(Text))
+	mutable failed = "%argsnone"
+	for entry.method.parameters
+		lines.Add("    %argfailed" + index + " = func.call @strict_unhandled(%arg" + index + ") : (f64) -> i1")
+		lines.Add("    %argsfailed" + index + " = arith.ori " + failed + ", %argfailed" + index + " : i1")
+		failed = "%argsfailed" + index
+	usage = ("    cf.cond_br " + failed + ", ^usage, ^arguments", "  ^usage:", "    %usage = arith.constant 2 : i32")
+	ended = usage + ("    return %usage : i32", "  ^arguments:")
+	lines.Length is 0 then lines else List(Text) + "    %argsnone = arith.constant false" + lines + ended
+Header Texts
+	Entry(Counted, symbol = "strict_main").Header.First.StartsWith("  func.func @strict_main(")
+	Counted.Header.Length is 7
+	Entry(Testing).Header(1) is Poisoning and Counted.Header(1) is not Poisoning
+	Counted.Main(10) is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
+	EmitLines.Print is in Entry(EmitFunction(Counted.entry, lineSlots = (1))).Main
+	Framed.Main(23) is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
+	constant slot = "    %selfslot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	constant constants = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", slot)
+	declaration = "  func.func @" + symbol + "(%argc: i32, %argv: !llvm.ptr) -> i32 {"
+	poisoned = entry.method.Name is TestCodegen.Runner then List(Text) + Poisoning else List(Text)
+	(List(Text) + declaration) + poisoned + CollectorStart + constants
+Code Text
+	Counted.Code is "    %code = arith.constant 0 : i32"
+	Framed.Code is "    %code = arith.fptosi %result : f64 to i32"
+	Entry(Framed.entry, List(EmitFunction) + Framed.entry).Code is "    %code = arith.fptosi %total1 : f64 to i32"
+	Entry(Testing).Code is "    %code = func.call @strict_test_code(%result) : (f64) -> i32"
+	Framed.Arguments(0) is "    %argindex0 = arith.constant 1 : i32"
+	Framed.Arguments(1).StartsWith("    %arg0giventext = func.call @strict_argument(%argc, %argv, %argindex0)")
+	total = others.Length is 0 then "%result" else "%total" + others.Length
+	returned = TypeEntry.ShortName(entry.method.returnType) is "Number"
+	if entry.method.Name is TestCodegen.Runner
+		return "    %code = func.call @strict_test_code(" + total + ") : (f64) -> i32"
+	returned then "    %code = arith.fptosi " + total + " : f64 to i32" else "    %code = arith.constant 0 : i32"
+Others Texts
+	Counted.Others.Length is 0
+	Both.Other(Counted.entry, 1)(0) is "    %selfslot1 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	Both.Other(Counted.entry, 1)(1) is "    %t0e1_oz = arith.constant 8 : i64"
+	Both.Other(Counted.entry, 1)(5) is "    %self1 = llvm.load %selfslot1 : !llvm.ptr -> f64"
+	mutable lines = List(Mutable(Text))
+	for others
+		lines = lines + Other(value, index + 1)
+	lines
+EntryCall Text
+	Counted.EntryCall is "    %result = func.call @Counter_Run_0(%self) : (f64) -> f64"
+	Framed.EntryCall is "    %result = func.call @Shape_Run_1(%self, %arg0) : (f64, f64) -> f64"
+	count = entry.method.parameters.Length
+	operands = Text.Combine(List(Text) + "%self" + Temps(0).ArgumentNames(count), ", ").Replace("%t0a", "%arg")
+	signature = Text.Combine(Temps(0).ArgumentTypes(count + 1), ", ")
+	"    %result = func.call @" + entry.Symbol + "(" + operands + ") : (" + signature + ") -> f64"
+Arguments Texts
+	Counted.Arguments.Length is 0
+	Framed.Arguments.Last is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
+	Foldered.Arguments.Last is "    %arg0 = arith.select %arg0has, %arg0given, %arg0default : f64"
+	Mixed.Arguments.Length is 4
+	mutable lines = List(Mutable(Text))
+	for entry.method.parameters
+		kind = TypeEntry.ShortName(value.typeName)
+		isDefaulted = value.initial.Length > 0 and kind is in ("Number", "Boolean", "Text")
+		name = "%arg" + index + (isDefaulted then "given" else "")
+		lines = lines + Argument(kind, index, name) + (isDefaulted then Default(value, index) else List(Text))
+	lines
+Default(parameter MemberEntry, index Number) Texts
+	Framed.Default(Frames, 0).First is "    %arg0slot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	Text.Combine(Foldered.Default(Folders.methods.First.parameters.First, 0)).IndexOf(FolderGlobal) > 0
+	slot = "%arg" + index + "slot"
+	initial = Natives(entry.types).Initial(parameter)
+	named = initial.kind is "Text" then FieldDefault(entry).ParameterName(initial.text) else ""
+	stored = LiteralPool(entry, 0, named).Literal(initial, slot, "d" + index)
+	given = "    %arg" + index + "has = arith.cmpi sgt, %argc, %argindex" + index + " : i32"
+	operands = "%arg" + index + "has, %arg" + index + "given, %arg" + index + "default : f64"
+	allocated = "    " + slot + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	chosen = "    %arg" + index + " = arith.select " + operands
+	List(Text) + allocated + stored + given + entry.Load("%arg" + index + "default", slot) + chosen
+Argument(kind Text, index Number, name Text) Texts
+	Counted.Argument("Text", 0, "%arg0").Last.StartsWith("    %arg0 = func.call @strict_argument(%argc, %argv")
+	Counted.Argument("List(Number)", 1, "%arg1").Length is 1
+	Counted.Argument("Boolean", 0, "%a")(2) is "    %a = func.call @strict_text_boolean(%atext) : (f64) -> f64"
+	if kind.StartsWith("List(") or kind is in ("Numbers", "Texts")
+		return List(Text) + AllArguments(kind, name)
+	parser = kind is "Number" then "strict_text_number" else (kind is "Boolean" then "strict_text_boolean" else "")
+	read = parser is "" then name else name + "text"
+	position = "    %argindex" + index + " = arith.constant " + (index + 1) + " : i32"
+	constant signature = ") : (i32, !llvm.ptr, i32) -> f64"
+	argument = "    " + read + " = func.call @strict_argument(%argc, %argv, %argindex" + index + signature
+	parsed = "    " + name + " = func.call @" + parser + "(" + read + ") : (f64) -> f64"
+	parser is "" then (position, argument) else (position, argument, parsed)
+AllArguments(kind Text, name Text) Text
+	Counted.AllArguments("Texts", "%arg0").IndexOf("@strict_argument_texts(") > 0
+	Counted.AllArguments("Numbers", "%a") is Counted.AllArguments("Texts", "%a").Replace("texts", "numbers")
+	Counted.AllArguments("Texts", "%a").StartsWith("    %a = func.call @strict_argument_texts(")
+	Counted.Argument("Numbers", 0, "%arg0") is (Counted.AllArguments("Numbers", "%arg0"))
+	Counted.Argument("Number", 0, "%arg0")(0) is "    %argindex0 = arith.constant 1 : i32"
+	Counted.Argument("Number", 0, "%a")(2) is "    %a = func.call @strict_text_number(%atext) : (f64) -> f64"
+	elements = kind is in ("Texts", "List(Text)") then "texts" else "numbers"
+	"    " + name + " = func.call @strict_argument_" + elements + "(%argc, %argv) : (i32, !llvm.ptr) -> f64"
+Other(function EmitFunction, number Number) Texts
+	Both.Other(Counted.entry, 1).Index("    %result1 = func.call @Counter_Run_0(%self1) : (f64) -> f64") > 0
+	Both.Other(Counted.entry, 2).Last is "    %total2 = func.call @strict_failures(%total1, %result2) : (f64, f64) -> f64"
+	Both.Other(Starting.entry, 1).Index("    %started1 = func.call @Shape_$Start_0(%fresh1) : (f64) -> f64") > 0
+	slot = "%selfslot" + number
+	self = "%self" + number
+	previous = number is 1 then "%result" else "%total" + (number - 1)
+	call = "    %result" + number + " = func.call @" + function.Symbol + "(" + self + ") : (f64) -> f64"
+	operands = "(" + previous + ", %result" + number + ") : (f64, f64) -> f64"
+	sum = "    %total" + number + " = func.call @strict_failures" + operands
+	loaded = "    " + self + " = llvm.load " + slot + " : !llvm.ptr -> f64"
+	allocated = "    " + slot + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	List(Text) + allocated + Instance(function, number to Text) + (loaded, call, sum)
+Instance(function EmitFunction, suffix Text) Texts
+	Counted.Instance(Counted.entry, "").Last is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
+	Starting.Instance(Starting.entry, "").Last is "    llvm.store %started, %selfslot : f64, !llvm.ptr"
+	Starting.Instance(Starting.entry, "1").Index("    %fresh1 = llvm.load %selfslot1 : !llvm.ptr -> f64") > 0
+	slot = "%selfslot" + suffix
+	fresh = Instances(function, 0).Fresh(function.type, slot, suffix is "" then "" else "e" + suffix + "_")
+	start = DefaultInstance.Start(function.type)
+	if start.instructions.Length is 0
+		return fresh
+	callee = EmitFunction(function, method = start).Symbol
+	called = "    %started" + suffix + " = func.call @" + callee + "(%fresh" + suffix + ") : (f64) -> f64"
+	fresh + (function.Load("%fresh" + suffix, slot), called, function.Store("%started" + suffix, slot))
+Optimize(method MethodEntry, emitted Text) Text
+	Entry.Optimize(MethodEntry(MethodEntry.CountingLoop, Name = TestCodegen.Runner), Linked) is Unoptimized
+	Entry.Optimize(MethodEntry.CountingLoop, Linked) is Linked
+	Framed.Arguments(4) is "    %t0d0c = arith.constant 0x401C000000000000 : f64"
+	Framed.Arguments(6) is "    %arg0has = arith.cmpi sgt, %argc, %argindex0 : i32"
+	Framed.Arguments(7) is "    %arg0default = llvm.load %arg0slot : !llvm.ptr -> f64"
+	method.Name is TestCodegen.Runner then emitted.Replace(Linked, Unoptimized) else emitted

@@ -1,7 +1,0 @@
-has instructions List(InstructionEntry)
-has kinds Texts
-constant Empty = MlirKindTable(List(InstructionEntry), List(Text))
-Kind(function MlirFunction, store Number) Text
-	Empty.Kind(MlirFunction.Counter, 1) is ""
-	MlirKindTable(MlirFunction.Counter.method.instructions, ("", "Text")).Kind(MlirFunction.Counter, 1) is "Text"
-	(store < kinds.Length then instructions is function.method.instructions else false) then kinds(store) else ""

@@ -1,31 +1,31 @@
 constant KernelEnd = "\n// device callees\n"
 constant Separator = "\n// device callee\n"
 constant Header = "module attributes {llvm.target_triple = \"nvptx64-nvidia-cuda\"} {"
-constant Doubled = DeviceParts.Part(MlirSteps.Doubling)
+constant Doubled = DeviceParts.Part(StepFacts.Doubling)
 constant Worth = "// worth the GPU"
 constant IsEveryLoop = Process.Variable("STRICT_GPU") is "all"
-Part(function MlirFunction) Text
-	Doubled.StartsWith(MlirDevice.DoublingHeader)
-	DeviceParts.Part(MlirSteps.Timing) is ""
-	DeviceParts.Part(MlirDeviceRows.Picking).IndexOf(Worth) > 0 and Doubled.IndexOf(Worth) is -1
-	kernels = MlirGpu.Kernels(function)
-	callees = MlirGpu.Callees(function)
+Part(function EmitFunction) Text
+	Doubled.StartsWith(DeviceEmit.DoublingHeader)
+	DeviceParts.Part(StepFacts.Timing) is ""
+	DeviceParts.Part(DeviceRows.Picking).IndexOf(Worth) > 0 and Doubled.IndexOf(Worth) is -1
+	kernels = GpuEmit.Kernels(function)
+	callees = GpuEmit.Callees(function)
 	if kernels.Length is 0 and callees.Length is 0
 		return ""
 	mutable devices = List(Mutable(Text))
 	for callees
-		devices.Add(Text.Combine(MlirGpu.Functions(List(MlirFunction) + value), "\n"))
+		devices.Add(Text.Combine(GpuEmit.Functions(List(EmitFunction) + value), "\n"))
 	worth = IsWorth(function) then "\n" + Worth else ""
 	Text.Combine(kernels, "\n") + worth + KernelEnd + Text.Combine(devices, Separator)
-Parts(functions List(MlirFunction)) Texts
-	DeviceParts.Parts(List(MlirFunction) + MlirSteps.Doubling) is (Doubled)
+Parts(functions List(EmitFunction)) Texts
+	DeviceParts.Parts(List(EmitFunction) + StepFacts.Doubling) is (Doubled)
 	for functions
 		Part(value)
 Assemble(parts Texts) Text
 	DeviceParts.Assemble(List(Text) + "") is ""
-	DeviceParts.Assemble(List(Text) + Doubled).StartsWith(MlirGpu.Marker + "\n" + Header + "\n")
+	DeviceParts.Assemble(List(Text) + Doubled).StartsWith(GpuEmit.Marker + "\n" + Header + "\n")
 	kernels = Kernels(parts)
-	kernels.Length is 0 then "" else Text.Combine((MlirGpu.Marker, Header) + kernels + Devices(parts) + "}", "\n")
+	kernels.Length is 0 then "" else Text.Combine((GpuEmit.Marker, Header) + kernels + Devices(parts) + "}", "\n")
 Kernels(parts Texts) Texts
 	DeviceParts.Kernels(("a" + KernelEnd + "b", "", KernelEnd)) is ("a")
 	for parts
@@ -38,25 +38,25 @@ Devices(parts Texts) Texts
 		if value is not ""
 			callees.Add(value.Split(KernelEnd).Last)
 	Text.Combine(callees, Separator).Split(Separator).Unique - ""
-IsWorth(function MlirFunction) Boolean
-	DeviceParts.IsWorth(MlirDeviceRows.Picking)
-	DeviceParts.IsWorth(MlirSteps.Doubling) is false
+IsWorth(function EmitFunction) Boolean
+	DeviceParts.IsWorth(DeviceRows.Picking)
+	DeviceParts.IsWorth(StepFacts.Doubling) is false
 	for function.method.instructions
-		if value.kind is InstructionType.LoopBegin and MlirGpuCheck(function, index).IsGpu
+		if value.kind is InstructionType.LoopBegin and GpuCheck(function, index).IsGpu
 			if IsHeavy(function, index)
 				return true
 	false
-IsHeavy(function MlirFunction, position Number) Boolean
-	DeviceParts.IsHeavy(MlirDeviceRows.Picking, 2)
-	DeviceParts.IsHeavy(MlirSteps.Doubling, 2) is false
-	DeviceParts.IsHeavy(MlirGroups.Norming.function, 2)
-	DeviceParts.IsHeavy(MlirGpuContract.Running.function, 2)
-	isRead = MlirGpu(function, position).Rows(MlirGpuCheck(function, position).Free) > 0
-	isProduct = MlirTokens(function, position).Call >= 0 or MlirTokenLaunch(function, position).Sourced.Last is "2"
-	isGrouped = MlirGroups(function, position).Call >= 0
-	isWorked = isRead or isGrouped or MlirCost(function, position).Shift >= 4
-	isMeant = MlirGpuContract(function, position).HasContract
-	MlirWholeKernel(function, position).IsKernel or isProduct or isWorked or isMeant
+IsHeavy(function EmitFunction, position Number) Boolean
+	DeviceParts.IsHeavy(DeviceRows.Picking, 2)
+	DeviceParts.IsHeavy(StepFacts.Doubling, 2) is false
+	DeviceParts.IsHeavy(Groups.Norming.function, 2)
+	DeviceParts.IsHeavy(GpuContract.Running.function, 2)
+	isRead = GpuEmit(function, position).Rows(GpuCheck(function, position).Free) > 0
+	isProduct = TokenRows(function, position).Call >= 0 or TokenLaunch(function, position).Sourced.Last is "2"
+	isGrouped = Groups(function, position).Call >= 0
+	isWorked = isRead or isGrouped or Cost(function, position).Shift >= 4
+	isMeant = GpuContract(function, position).HasContract
+	WholeKernel(function, position).IsKernel or isProduct or isWorked or isMeant
 IsLaunched(program Text, device Text) Boolean
 	DeviceParts.IsLaunched("", "module {\n" + Worth + "\n}")
 	DeviceParts.IsLaunched("x = func.call @strict_gpu_products(y", "module {\n}")
@@ -66,7 +66,7 @@ IsLaunched(program Text, device Text) Boolean
 IsNativeCalled(program Text) Boolean
 	DeviceParts.IsNativeCalled("x = func.call @strict_gpu_attention(y")
 	DeviceParts.IsNativeCalled("func.func private @strict_gpu_attention(") is false
-	for MlirTensors.Kinds
-		if program.IndexOf("call " + MlirTensors.Attending.Marker(value)) >= 0
+	for Tensors.Kinds
+		if program.IndexOf("call " + Tensors.Attending.Marker(value)) >= 0
 			return true
 	false

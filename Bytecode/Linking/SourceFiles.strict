@@ -63,10 +63,11 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
 	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
 	grown = unmatched.Length is 0 then known else Add(known, TypeChoice(known).Unique(indexed.Files(unmatched)))
+	isShared = isSingle and Mentions.Names(grown).Unique.Length < grown.Length
 	baseRoot = root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root
-	base = isSingle then Directory.Files(baseRoot, "*.strict") else List(Text)
-	mutable next = isSingle then List(Mutable(Text)) else Matching(mentioned + Heads(frontier), grown)
-	for isSingle then frontier else List(Text)
+	base = isShared then Directory.Files(baseRoot, "*.strict") else List(Text)
+	mutable next = isShared then List(Mutable(Text)) else Matching(mentioned + Heads(frontier), grown)
+	for isShared then frontier else List(Text)
 		matches = Matching(Mention(value) + Heads(List(Text) + value), grown)
 		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
 	visited = Add(reached, frontier)

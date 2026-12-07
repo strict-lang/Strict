@@ -1,0 +1,45 @@
+has function EmitFunction
+constant Scalars = ("Number", "Boolean", "None", "Text")
+constant Checking = InstructionEntry.Invoke(3, ("Strict/Outer", "Validated", "Strict/Outer", "outer"), 2, 2)
+IsCall(at Number, depth Number) Boolean
+	BodyWiring.FreshChecked.IsCall(3, 0) is false
+	entry = function.method.instructions(at)
+	arguments = PayloadDecoder(entry).Arguments
+	if entry.texts(1) is "from"
+		isBuilt = arguments.Length > 0 and Ownership(function).IsFresh(function, at, arguments.First, depth)
+		return Layout(function).IsStruct(entry.texts(0)) or isBuilt
+	if Helpers(function, at).Helper(entry.texts(0), entry.texts(1), arguments.Length) is in Helpers.Destining
+		return true
+	callees = CalleeGraph(function.types).Call(function, at)
+	depth < 4 and callees.Length > 0 and FreshSlots(callees.First).IsMethod(depth + 1, IsOwn(at, depth))
+IsOwn(at Number, depth Number) Boolean
+	BodyWiring.FreshChecked.IsOwn(3, 0)
+	FreshSlots(Ownership.RebuiltFunction).IsCall(2, 0)
+	instance = PayloadDecoder(function.method.instructions(at)).Instance
+	instance >= 0 then Ownership(function).IsFresh(function, at, instance, depth) else false
+IsMethod(depth Number, isOwn Boolean) Boolean
+	FreshSlots(Ownership.Moving).IsMethod(0, false) is false
+	FreshSlots(Ownership.Returning).IsMethod(0, false)
+	for function.method.instructions
+		if value.kind is InstructionType.Return and IsReturn(index, depth, isOwn) is false
+			return false
+	true
+IsReturn(at Number, depth Number, isOwn Boolean) Boolean
+	BodyWiring.FreshItself.IsMethod(0, true)
+	BodyWiring.FreshItself.IsMethod(0, false) is false
+	steps = function.method.instructions
+	register = steps(at).payload(0)
+	writer = KindFacts(function).Writer(at, register)
+	isChecked = writer + 2 is at and steps(at - 1).kind is InstructionType.CheckError
+	loaded = writer + 1 is at or isChecked then steps(writer) else steps(at)
+	if loaded.kind is InstructionType.LoadVariableToRegister and IsLocal(loaded.texts(0), at, depth, isOwn)
+		return true
+	kind = Layout(function).Represent(KindFacts(function).KindOf(at, register))
+	kind is in Scalars or Ownership(function).IsFresh(function, at, register, depth)
+IsLocal(name Text, at Number, depth Number, isOwn Boolean) Boolean
+	BodyWiring.FreshItself.IsLocal("value", 1, 0, true)
+	BodyWiring.FreshItself.IsLocal("value", 1, 0, false) is false
+	if depth >= 4
+		return false
+	isSelf = name is "value" and WholeFunction(function).IsInsideLoop(at) is false
+	isSelf and "value" is in Carry(function).Typed then isOwn else Ownership(function).IsOwned(name, depth + 1)

@@ -1,0 +1,106 @@
+has function EmitFunction
+constant Line = MemberEntry("line", "Strict/Text", List(InstructionEntry), false)
+constant At = List(MemberEntry) + MemberEntry("at", "Strict/Number", List(InstructionEntry), false)
+constant Aliased = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "line"), InstructionEntry(InstructionType.FieldLoad, ("characters", "Text"), (1, 0, -1, -2)))
+constant Kept = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "letters"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "at"))
+constant Picked = (InstructionEntry(InstructionType.IndexCall, "letters", (3, 2, -1)), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3))
+constant Numbered = (InstructionEntry(InstructionType.FieldLoad, ("number", "Character"), (4, 3, -1, -2)), InstructionEntry.Return(4))
+constant Coding = MethodEntry("Code", At, "Strict/Number", Aliased + Kept + Picked + Numbered)
+constant Measured = InstructionEntry.Invoke(1, ("Strict/Text", "Length", "Strict/Number"), List(Number), 0)
+constant Sizing = MethodEntry("Size", List(MemberEntry), "Strict/Number", (Aliased(0), Measured, InstructionEntry.Return(1)))
+constant Doubling = MethodEntry("Twice", At, "Strict/Number", (Kept(1), InstructionEntry.Return(2)))
+constant Lined = TypeEntry("Strict/Lined", List(MemberEntry) + Line, (Coding, Sizing, Doubling))
+constant Types = List(TypeEntry) + Lined
+constant Sample = WholeText(EmitFunction(Types, Lined, Coding))
+constant Sized = WholeText(EmitFunction(Types, Lined, Sizing))
+constant Plain = WholeText(EmitFunction(Types, Lined, Doubling))
+constant Reading = WholeStatements(Sample.function, 4, WholeTypes(Sample.function).Part(0), WholeTypes(Sample.function).Part(1), WholeTypes(Sample.function).Part(2))
+constant Inverted = InstructionEntry.Invoke(1, ("Strict/Boolean", "not", "Strict/Boolean"), List(Number), 0)
+constant Owning = InstructionEntry.Invoke(1, ("Strict/Lined", "Size", "Strict/Number"), List(Number), -1)
+constant Passing = InstructionEntry.Invoke(1, ("Strict/Lined", "Twice", "Strict/Number", "at"), 0, -1)
+constant Same = (Aliased(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "line"), InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2)), InstructionEntry.Return(2))
+constant Compared = WholeText(EmitFunction(Types, Lined, MethodEntry("Same", List(MemberEntry), "Strict/Boolean", Same)))
+constant Wide = WholeText(EmitFunction(Types, Lined, MethodEntry("Wide", At + At + At + At, "Strict/Number", Coding.instructions)))
+constant SampleKinds = WholeKinds(Sample.function)
+Read(statements WholeStatements, entry InstructionEntry) Texts
+	Sample.Read(Reading, Picked(0)).First is "    %t4p = llvm.load %v_letters : !llvm.ptr -> !llvm.ptr"
+	Sample.Read(Reading, Picked(0))(6) is "    %t4e = arith.cmpi uge, %t4i, %t4m : i64"
+	Sample.Read(Reading, Picked(0)).Last is "    llvm.store %t4c, %r3 : i64, !llvm.ptr"
+	bounds = Sizes(statements) + statements.Operation("e", "arith.cmpi uge,", "i", "m")
+	pointer = WholeValues(statements.position).Load(statements.Temp("p"), "%v_" + entry.texts(0), "t", "t")
+	read = pointer + statements.Load("i", entry.payload(1), "i") + bounds + Byte(statements)
+	read + WholeDivision(statements, entry).Flagged + statements.Store("c", "i", entry.payload(0))
+Byte(statements WholeStatements) Texts
+	Sample.Byte(Reading).First is "    %t4z = arith.constant 0 : i64"
+	Sample.Byte(Reading)(1) is "    %t4k = arith.select %t4e, %t4z, %t4i : i64"
+	Sample.Byte(Reading)(2) is "    %t4s = llvm.getelementptr %t4d[%t4k] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+	Sample.Byte(Reading)(3) is "    %t4b = llvm.load %t4s : !llvm.ptr -> i8"
+	Sample.Byte(Reading).Last is "    %t4c = arith.extui %t4b : i8 to i64"
+	values = WholeValues(statements.position)
+	picked = statements.Temp("e") + ", " + statements.Temp("z") + ", " + statements.Temp("i")
+	safe = (values.Line("z", "arith.constant 0 : i64"), values.Line("k", "arith.select " + picked + " : i64"))
+	place = statements.Temp("d") + "[" + statements.Temp("k") + "]"
+	slot = values.Line("s", "llvm.getelementptr " + place + " : (!llvm.ptr, i64) -> !llvm.ptr, i8")
+	byte = values.Line("b", "llvm.load " + statements.Temp("s") + " : !llvm.ptr -> i8")
+	safe + slot + byte + values.Line("c", "arith.extui " + statements.Temp("b") + " : i8 to i64")
+Sizes(statements WholeStatements) Texts
+	SampleKinds.Kind(InstructionEntry.Invoke(1, ("Strict/Text", "Trim", "Strict/Text"), List(Number), 0)) is ""
+	Sample.Sizes(Reading).First is "    %t4q = llvm.getelementptr %t4p[1] : (!llvm.ptr) -> !llvm.ptr, i64"
+	Sample.Sizes(Reading).Last is "    %t4d = llvm.inttoptr %t4a : i64 to !llvm.ptr"
+	values = WholeValues(statements.position)
+	size = values.Line("q", "llvm.getelementptr " + statements.Temp("p") + "[1] : (!llvm.ptr) -> !llvm.ptr, i64")
+	length = values.Line("m", "llvm.load " + statements.Temp("q") + " : !llvm.ptr -> i64")
+	address = values.Line("a", "llvm.load " + statements.Temp("p") + " : !llvm.ptr -> i64")
+	(size, length, address, values.Line("d", "llvm.inttoptr " + statements.Temp("a") + " : i64 to !llvm.ptr"))
+Call(statements WholeStatements, entry InstructionEntry) Texts
+	Sized.Call(Reading, Measured).First is "    %t4p = llvm.load %r0p : !llvm.ptr -> !llvm.ptr"
+	Sized.Call(Reading, Measured).Length is 4
+	Sized.Call(Reading, Measured).Last is "    llvm.store %t4m, %r1 : i64, !llvm.ptr"
+	Sized.Call(Reading, Inverted)(2) is "    %t4c = arith.xori %t4a, %t4o : i64"
+	instance = PayloadDecoder(entry).Instance
+	sized = statements.Load("p", instance, "t") + Sizes(statements).Slice(0, 2)
+	if PayloadDecoder(entry).Text(2) is "Length"
+		return sized + statements.Store("m", "i", entry.payload(0))
+	one = WholeValues(statements.position).Line("o", "arith.constant 1 : i64")
+	inverted = statements.Operation("c", "arith.xori", "a", "o")
+	statements.Load("a", instance, "i") + one + inverted + statements.Store("c", "i", entry.payload(0))
+Copy(statements WholeStatements, entry InstructionEntry) Texts
+	Sample.Copy(Reading, Aliased(1)).First is "    %t4a = llvm.load %r0p : !llvm.ptr -> !llvm.ptr"
+	Sample.Copy(Reading, Numbered(0)).Last is "    llvm.store %t4a, %r4 : i64, !llvm.ptr"
+	kind = WholeKinds(function).Kind(entry)
+	statements.Load("a", entry.payload(1), kind) + statements.Store("a", kind, entry.payload(0))
+Access(statements WholeStatements, entry InstructionEntry) Texts
+	WholeFunction(Compared.function).IsWhole is false
+	Sample.Access(Reading, Picked(0)) is Sample.Read(Reading, Picked(0))
+	Sample.Access(Reading, Numbered(0)) is Sample.Copy(Reading, Numbered(0))
+	if WholeKinds(function).Kind(entry) is not ""
+		return Copy(statements, entry)
+	if entry.kind is InstructionType.FieldLoad
+		return WholeNative(statements).Read(entry)
+	statements.Variable(entry.texts(0)) is "t" then Read(statements, entry) else statements.Read(entry)
+Native(statements WholeStatements, entry InstructionEntry) Texts
+	Sized.Native(Reading, Measured) is Sized.Call(Reading, Measured)
+	Sample.Native(Reading, WholeTypes.Halves(3)) is WholeNative(Reading).Emit(WholeTypes.Halves(3))
+	WholeKinds(function).Kind(entry) is "" then WholeNative(statements).Emit(entry) else Call(statements, entry)
+Own(statements WholeStatements, kinds Number, reads Number) Texts
+	Sample.Own(Reading, 1, 1).Length is 0
+	Sample.Own(Reading, 0, 1).Length is 0
+	Sample.Own(Reading, 1, 0) is ("    %t4a0 = llvm.load %v_line : !llvm.ptr -> !llvm.ptr")
+	if kinds <= reads
+		return List(Text)
+	member = "%v_" + WholeKinds(function).Member
+	WholeValues(statements.position).Load(statements.Temp("a" + (kinds - 1)), member, "t", "t")
+Prologue Texts
+	Sample.Prologue is ("    llvm.store %p1, %v_line : !llvm.ptr, !llvm.ptr")
+	Plain.Prologue.Length is 0
+	last = WholeFunction(function).Kinds.Length - 1
+	stored = "    llvm.store %p" + last + ", %v_" + WholeKinds(function).Member + " : !llvm.ptr, !llvm.ptr"
+	WholeKinds(function).Self is "" then List(Text) else List(Text) + stored
+Guard(entry InstructionEntry, kinds Number, at Number) Texts
+	Sample.Guard(Owning, 1, 4).First is "    %t4wl0 = llvm.load %instance : !llvm.ptr -> f64"
+	Sample.Guard(Owning, 1, 4).Last is "    %t4wh0o = arith.cmpi eq, %t4wt0c, %t4wt0n : i64"
+	Sample.Guard(Passing, 1, 4).Length is 0
+	if WholeKinds(function).Extra(entry, WholeFunction(function).Callee(entry)) is 0
+		return List(Text)
+	loaded = "%t" + at + "wl" + (kinds - 1)
+	(List(Text) + function.Load(loaded, "%instance")) + WholeDescribed(at, kinds - 1).Lines(loaded)

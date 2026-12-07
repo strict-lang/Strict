@@ -67,9 +67,9 @@ BuiltPoolMlir(folder Text) slow
 	rt = PatchedRuntime
 	if rt is Error
 		return rt
-	dec = MlirConst("Compiler/MlirValues/MlirTexts.strict", "Declarations")
-	chk = MlirConst("Compiler/MlirBase/MlirCached.strict", "Checked")
-	sto = MlirConst("Compiler/MlirBase/MlirCached.strict", "Stored")
+	dec = MlirConst("Compiler/MlirValues/TextOps.strict", "Declarations")
+	chk = MlirConst("Compiler/MlirBase/Cached.strict", "Checked")
+	sto = MlirConst("Compiler/MlirBase/Cached.strict", "Stored")
 	c1 = CachedFn("test_cached", "test_compute", chk, sto) + CachedFn("test_first", "test_first_compute", chk, sto)
 	caches = c1 + CachedFn("test_second", "test_second_compute", chk, sto)
 	windows = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")

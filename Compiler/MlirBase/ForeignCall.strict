@@ -1,0 +1,102 @@
+has function EmitFunction
+constant Add = ForeignMethod.Add
+constant Adder = EmitFunction(List(TypeEntry), TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Add), Add)
+constant Adding = "%p0: f64, %p1: f64, %p2: f64"
+constant Doubles = MethodEntry("Doubled", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false), "Strict/List(Number)", List(InstructionEntry))
+constant Names = MethodEntry("Named", List(MemberEntry) + MemberEntry("name", "Strict/Text", List(InstructionEntry), false), "Strict/Number", List(InstructionEntry))
+constant Namer = EmitFunction(List(TypeEntry), TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Names), Names)
+constant Doubler = EmitFunction(List(TypeEntry), TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Doubles), Doubles)
+constant Next = ForeignMethod.Next
+constant Counter = ForeignMethod.Counter
+constant Counting = EmitFunction(List(TypeEntry), Counter, Next)
+constant Splits = MethodEntry("Split", Doubles.parameters, "Strict/List(Numbers)", List(InstructionEntry))
+constant Splitter = EmitFunction(List(TypeEntry), Doubler.type, Splits)
+constant Started = ForeignMethod.Started
+constant Closed = MethodEntry("Close", List(MemberEntry), "None", List(InstructionEntry))
+constant Closing = EmitFunction(List(TypeEntry), Adder.type, Closed)
+constant Guard = ("    %empty = arith.cmpf oeq, %p0, %zero : f64", "    cf.cond_br %empty, ^none, ^load", "  ^load:")
+constant Address = "    %address = func.call @strict_ptr(%p0) : (f64) -> !llvm.ptr"
+constant Loaded = "    %kind = llvm.load %address : !llvm.ptr -> f64"
+constant Unloaded = ("    return %zero : f64", "  ^none:")
+constant Zero = "    %zero = arith.constant 0.0 : f64"
+constant Ending = ("    return %zero : f64", "  }")
+constant Compared = "    %is0 = arith.cmpf oeq, %p0, %k0 : f64"
+constant StoredAsking = EmitFunction(Traits.Stored, Traits.Checker, Traits.Checking)
+constant MockChecking = EmitFunction(Traits.Both, Traits.Mock, Traits.Mock.methods.First)
+Declaration Texts
+	ForeignCall(Adder).Declaration.First is "  func.func private @Adder_Add(f64, f64, f64) -> f64"
+	ForeignCall(Adder).Declaration.Index("  func.func private @Adder_Add_foreign(" + Adding + ") -> f64 {") is 1
+	ForeignCall(Doubler).Declaration.Length is 7
+	if Traits(function.types, function.typeIndex).Implementers(function).Length > 0
+		return Dispatch
+	types = Text.Combine(Temps(0).ArgumentTypes(function.Parameters.Length), ", ")
+	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
+	call = "    %result = func.call @" + function.ForeignName + "(" + Arguments + ") : (" + types + ") -> f64"
+	declaration = "  func.func private @" + function.ForeignName + "(" + types + ") -> f64"
+	(List(Text) + declaration + header) + Converted + call + Returned + "  }"
+Parameters Text
+	ForeignCall(Adder).Parameters is Adding
+	mutable parameters = List(Mutable(Text))
+	for function.Parameters
+		parameters.Add("%p" + index + ": f64")
+	Text.Combine(parameters, ", ")
+Converted Texts
+	ForeignCall(Doubler).Converted is List(Text) + "    %c1 = func.call @strict_list_ready(%p1) : (f64) -> f64"
+	ForeignCall(Namer).Converted is List(Text) + "    %c1 = func.call @strict_text_flat(%p1) : (f64) -> f64"
+	mutable lines = List(Mutable(Text))
+	for function.method.parameters
+		call = " = func.call @" + Converter(value.typeName) + "(%p" + (index + 1) + ") : (f64) -> f64"
+		if Converter(value.typeName) is not ""
+			lines.Add("    %c" + (index + 1) + call)
+	lines
+Converter(typeName Text) Text
+	ForeignCall(Adder).Converter("Strict/Text") is "strict_text_flat"
+	ForeignCall(Adder).Converter("Strict/Number") is ""
+	ForeignCall(Adder).Converter("Strict/Numbers") is "strict_list_ready"
+	if ForeignMethod.IsNumbers(typeName)
+		return "strict_list_ready"
+	typeName.EndsWith("/Text") then "strict_text_flat" else ""
+Arguments Text
+	ForeignCall(Adder).Arguments is "%p0, %p1, %p2"
+	ForeignCall(Doubler).Arguments is "%p0, %c1"
+	mutable arguments = List(Text) + "%p0"
+	for function.method.parameters
+		arguments = arguments + ((Converter(value.typeName) is "" then "%p" else "%c") + (index + 1))
+	Text.Combine(arguments, ", ")
+Returned Texts
+	ForeignCall(Adder).Returned.First is "    %converted = func.call @strict_foreign_number(%result) : (f64) -> f64"
+	ForeignCall(Doubler).Returned.First.IndexOf("@strict_foreign_numbers(") > 0
+	ForeignCall(Splitter).Returned.First.IndexOf("@strict_foreign_rows(") > 0
+	ForeignCall(Closing).Returned.First.IndexOf("@strict_foreign_none(") > 0
+	returned = function.method.returnType
+	single = returned is "None" then "none" else (returned.EndsWith("Text") then "text" else "number")
+	kind = ForeignMethod.IsNumbers(returned) then "numbers" else ForeignMethod.IsRows(returned) then "rows" else single
+	("    %converted = func.call @strict_foreign_" + kind + "(%result) : (f64) -> f64", "    return %converted : f64")
+Dispatch Texts
+	Text.Combine(ForeignCall(Traits.Asking).Dispatch).IndexOf("@MockCheck_IsChecked") > 0
+	ForeignCall(Traits.Asking).Dispatch.First is "  func.func private @Checker_IsChecked_foreign(%p0: f64) -> f64 {"
+	ForeignCall(Traits.Asking).Dispatch.Last is "  }"
+	Text.Combine(ForeignCall(StoredAsking).Dispatch).IndexOf("^none") > 0
+	Text.Combine(ForeignCall(Traits.Asking).Dispatch).IndexOf(Address) < 0
+	header = "  func.func private @" + function.Symbol + "(" + Parameters + ") -> f64 {"
+	targets = Traits(function.types, function.typeIndex).Implementers(function)
+	structs = Cases(targets, true)
+	loaded = structs.Length is 0 then List(Text) else Guard + Address + Loaded + structs + Unloaded
+	((List(Text) + header + Zero) + Cases(targets, false)) + loaded + Ending
+Cases(targets List(EmitFunction), isStruct Boolean) Texts
+	ForeignCall(Traits.Asking).Cases(Traits(Traits.Both).Implementers(Traits.Asking), false).Length is 14
+	raw = Traits(function.types).Raw(function)
+	mutable lines = List(Mutable(Text))
+	for targets
+		if Layout(function).IsStruct(value.type.Name) is isStruct
+			lines = lines + Case(value, isStruct then "%kind" else "%p0", index, raw)
+	lines
+Case(target EmitFunction, compared Text, position Number, arguments Text) Texts
+	ForeignCall(Traits.Asking).Case(MockChecking, "%p0", 0, "%p0")(1) is Compared
+	kind = "    %k" + position + " = arith.constant " + Traits(function.types).Id(target.type.Name) + ".0 : f64"
+	compare = "    %is" + position + " = arith.cmpf oeq, " + compared + ", %k" + position + " : f64"
+	branch = "    cf.cond_br %is" + position + ", ^call" + position + ", ^next" + position
+	signature = Text.Combine(Temps(0).ArgumentTypes(target.Parameters.Length), ", ")
+	called = " = func.call @" + target.Symbol + "(" + arguments + ") : (" + signature + ") -> f64"
+	returned = "    return %r" + position + " : f64"
+	(kind, compare, branch, "  ^call" + position + ":", "    %r" + position + called, returned, "  ^next" + position + ":")

@@ -1,0 +1,65 @@
+has function EmitFunction
+has position Number
+Kind(written Text) Text
+	PackedKinds(PackValues.Listing.function, 0).Kind("Pairing") is "List(Number)"
+	PackedKinds(PackValues.Listing.function, 0).Kind("Number") is "Number"
+	reuse = LoadReuse(function.method.instructions)
+	register = reuse.Write(function.method.instructions(position))
+	if register < 0 or written is not in ("List(Number)", "Numbers") and IsPacked(written) is false
+		return written
+	for Range(position + 1, function.method.instructions.Length)
+		reader = function.method.instructions(value)
+		expected = register is in reuse.Reads(reader) then Expect(reader, register, written) else ""
+		if expected is not "" or reuse.Write(reader) is register
+			return expected is "" then written else expected
+	written
+Expect(reader InstructionEntry, register Number, written Text) Text
+	PackedKinds(PackValues.Listing.function, 0).Expect(InstructionEntry.Return(2), 2, "Pairing") is ""
+	if reader.kind is InstructionType.Invoke
+		return PayloadDecoder(reader).Text(2) is "from" then "" else Argument(PayloadDecoder(reader), register, written)
+	isArithmetic = reader.kind > InstructionType.StoreSeparator and reader.kind < InstructionType.ArithmeticSeparator
+	isListed = isArithmetic or reader.kind is InstructionType.LoopBegin
+	declared = reader.kind is InstructionType.Return then function.method.returnType else "List(Number)"
+	isListed or reader.kind is InstructionType.Return then Convert(written, declared) else ""
+Argument(decoder PayloadDecoder, register Number, written Text) Text
+	PackedKinds(PackValues.Listing.function, 0).Argument(PayloadDecoder(PackValues.Twice), 0, "Pairing") is ""
+	if decoder.Instance is register
+		helper = PairHelper(decoder.entry, written, decoder.Text(2))
+		return helper is "" then Convert(written, decoder.entry.texts.First) else ""
+	parameters = decoder.Callee(function.TypeOf(decoder.Text(1))).parameters
+	for decoder.Arguments
+		if value is register and index < parameters.Length
+			return Convert(written, parameters(index).typeName)
+	""
+Convert(written Text, declared Text) Text
+	PackedKinds(PackValues.Listing.function, 0).Convert("Text", "Strict/List(Number)") is ""
+	target = TypeEntry.ShortName(declared)
+	if IsPacked(written)
+		return Layout(function).Represent(target).StartsWith("List(") then "List(Number)" else ""
+	written is in ("List(Number)", "Numbers") and IsPacked(target) then target else ""
+IsPair(kind Text) Boolean
+	PackedKinds(PackValues.Listing.function, 0).IsPair("Pairing")
+	PackedKinds(PackValues.Listing.function, 0).IsPair("List(Number)") is false
+	Instantiation.IsBaseName(kind) is false and KindShapes(function).IsPairListed(kind)
+IsPacked(kind Text) Boolean
+	PackedKinds(PackValues.Halved.function, 0).IsPacked("Halving")
+	PackedKinds(PackValues.Listing.function, 0).IsPacked("Pairing")
+	PackedKinds(PackValues.Listing.function, 0).IsPacked("List(Number)") is false
+	IsPair(kind) or KindShapes(function).Count(kind) > 0
+PairHelper(entry InstructionEntry, owner Text, name Text) Text
+	PackedKinds(PairSlots.Sample.function, 0).PairHelper(PairSlots.Reading, "Number", "X") is ""
+	if KindShapes(function).IsPaired(owner) is false
+		return FlatHelper(entry, owner, name)
+	if name is "Atan"
+		return "strict_two_atan"
+	isList = entry.texts.First.StartsWith("Strict/List(")
+	if isList and name is in ("Length", "Count")
+		return "strict_two_length"
+	isList and name is in ("X", "Y") then "strict_two_" + name.Lower else ""
+FlatHelper(entry InstructionEntry, owner Text, name Text) Text
+	PackedKinds(FlatSlots.Sample.function, 0).FlatHelper(FlatSlots.Reading, "Tripling", "Z") is "strict_flat_z"
+	if KindShapes(function).Count(owner) is 0 or entry.texts.First.StartsWith("Strict/List(") is false
+		return ""
+	if name is in ("Length", "Count", "Code")
+		return name is "Code" then "strict_flat_text" else "strict_flat_length"
+	name is in ("X", "Y", "Z", "W") then "strict_flat_" + name.Lower else ""

@@ -1,7 +1,7 @@
 has folder Text
 constant Summing = ("Sum(numbers Numbers) Number", "\tmutable total = 0", "\tfor numbers", "\t\ttotal = total + value", "\ttotal")
 constant Wide = TypeCodegen("Strict/Summed", Summing, ValueCodegen.NoTypes, List(Text)).Entry
-constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (numbers)" + MlirNarrowing.Advice
+constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (numbers)" + NarrowLoop.Advice
 constant Glowing = ("Count(embers List(Ember)) Number", "\tmutable total = 0", "\tfor embers", "\t\ttotal = total + 1", "\ttotal")
 constant Loose = "B.strict:line 3: Hint: x"
 constant Kept = "/obj/Strict.hints"
@@ -68,15 +68,15 @@ IsOverInstances(type TypeEntry) Boolean slow
 	LoopHints(".").IsOverInstances(Instanced)
 	LoopHints(".").IsOverInstances(Wide) is false and LoopHints(".").IsOverInstances(TypeEntry.HelloLogger) is false
 	for type.methods
-		if value.Name.StartsWith("$") is false and Iterates(MlirFunction(List(TypeEntry) + type, type, value))
+		if value.Name.StartsWith("$") is false and Iterates(EmitFunction(List(TypeEntry) + type, type, value))
 			return true
 	false
-Iterates(function MlirFunction) Boolean slow
-	LoopHints(".").Iterates(MlirFunction(List(TypeEntry) + Instanced, Instanced, Instanced.methods.First))
-	LoopHints(".").Iterates(MlirFunction(List(TypeEntry) + Wide, Wide, Wide.methods.First)) is false
-	kinds = MlirKinds(function)
+Iterates(function EmitFunction) Boolean slow
+	LoopHints(".").Iterates(EmitFunction(List(TypeEntry) + Instanced, Instanced, Instanced.methods.First))
+	LoopHints(".").Iterates(EmitFunction(List(TypeEntry) + Wide, Wide, Wide.methods.First)) is false
+	kinds = KindFacts(function)
 	for function.method.instructions
-		list = value.kind is InstructionType.LoopBegin then MlirInstruction(function, index).Collection else ""
+		list = value.kind is InstructionType.LoopBegin then StepEntry(function, index).Collection else ""
 		if list is not "" and Instantiation.IsBaseName(TypeEntry.ShortName(kinds.ElementKind(list))) is false
 			return true
 	false
@@ -86,5 +86,5 @@ Among(types List(TypeEntry)) Texts slow
 	mutable hints = List(Mutable(Text))
 	for types.First.methods
 		if value.Name.StartsWith("$") is false
-			hints = hints + MlirNarrowing.Hints(MlirFunction(types, types.First, value))
+			hints = hints + NarrowLoop.Hints(EmitFunction(types, types.First, value))
 	hints

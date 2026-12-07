@@ -1,9 +1,0 @@
-constant Reassociated = " fastmath<reassoc,contract>"
-Predicate(kind Number) Text
-	MlirPredicate.Predicate(InstructionType.NotEqual) is "une"
-	MlirPredicate.Predicate(InstructionType.Equal) is "oeq"
-	MlirPredicate.Predicate(InstructionType.LessThan) is "olt"
-	MlirPredicate.Predicate(InstructionType.GreaterThan) is "ogt"
-	if kind is InstructionType.Equal
-		return "oeq"
-	kind is InstructionType.NotEqual then "une" else kind is InstructionType.LessThan then "olt" else "ogt"

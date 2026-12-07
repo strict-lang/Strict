@@ -1,0 +1,48 @@
+has types List(TypeEntry)
+constant Values = ("Number", "Text", "Character", "Boolean", "Range", "Byte", "Logger")
+constant Collections = ("List", "Dictionary")
+constant Plain = TypeEntry("Strict/Plain", List(MemberEntry) + Reuse.Elements, List(MethodEntry))
+constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("ticker", "Strict/Ticker", List(InstructionEntry), false), List(MethodEntry))
+constant Rows = TypeEntry("Strict/Rows", List(MemberEntry) + MemberEntry("rows", "Strict/List(Strict/Holder)", List(InstructionEntry), false), List(MethodEntry))
+constant Tree = TypeEntry("Strict/Tree", List(MemberEntry) + MemberEntry("parts", "Strict/List(Strict/Tree)", List(InstructionEntry), false), List(MethodEntry))
+constant Trait = TypeEntry("Strict/Trait", List(MemberEntry), List(MethodEntry))
+constant Known = Steady((Trait, Plain, Holder, Rows, Tree, ChangeMap.Ticker))
+IsSteady(typeName Text, seen Texts) Boolean
+	Known.IsSteady("Strict/Plain", List(Text)) and Known.IsSteady("Strict/Tree", List(Text))
+	Known.IsSteady("Strict/Ticker", List(Text)) is false and Known.IsSteady("Strict/Holder", List(Text)) is false
+	Known.IsSteady("Strict/Rows", List(Text)) is false and Known.IsSteady("Strict/Missing", List(Text)) is false
+	Known.IsSteady("Strict/Dictionary(Strict/Text, Strict/Holder)", List(Text)) is false
+	Known.IsSteady("Strict/Dictionary(Strict/Text, Strict/Tree)", List(Text))
+	Known.IsSteady("Strict/List(Strict/Mutable(Strict/Number))", List(Text)) is false
+	Known.IsSteady("Strict/Trait", List(Text)) is false and Known.IsUnchanging(Trait, List(Text))
+	Known.IsSteady("Strict/Logger", List(Text)) and Known.IsSteady("Strict/File", List(Text)) is false
+	open = typeName.IndexOf("(")
+	if open >= 0
+		return AreSteady(typeName.Substring(0, open), typeName.Substring(open + 1, typeName.Length - open - 2), seen)
+	short = TypeEntry.ShortName(typeName)
+	if short is in Values or short is in seen
+		return true
+	for types
+		if TypeEntry.ShortName(value.Name) is short
+			return short is not in Reuse.Changing and value.members.Length > 0 and IsUnchanging(value, seen + short)
+	false
+AreSteady(generic Text, inner Text, seen Texts) Boolean
+	Known.AreSteady("Strict/List", "Strict/List(Strict/Tree)", List(Text))
+	Known.AreSteady("Strict/Mutable", "Strict/Number", List(Text)) is false
+	Known.AreSteady("Strict/Dictionary", "Strict/Text, Strict/List(Strict/Tree)", List(Text)) is false
+	parts = inner.Split(", ")
+	if TypeEntry.ShortName(generic) is not in Collections or parts.Length > 1 and inner.IndexOf("(") >= 0
+		return false
+	for parts
+		if IsSteady(value, seen) is false
+			return false
+	true
+IsUnchanging(type TypeEntry, seen Texts) Boolean
+	Known.IsUnchanging(Plain, List(Text)) and Known.IsUnchanging(ChangeMap.Ticker, List(Text)) is false
+	for type.methods
+		if ChangeMap(EmitFunction(types, type, value), 0).Names(value).Length > 0
+			return false
+	for type.members
+		if value.IsConstant is false and IsSteady(value.typeName, seen) is false
+			return false
+	true

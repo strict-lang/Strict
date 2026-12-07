@@ -1,8 +1,0 @@
-has functions List(MlirFunction)
-has recursive Texts
-Emit(function MlirFunction) Text
-	MlirEmission(MlirModule.NoFunctions, List(Text)).Emit(MlirKernelSamples.Row).IndexOf("alwaysinline") > 0
-	wired = MlirFunction(function, body = MlirBodyEmitter(function.Symbol is in recursive))
-	emitted = MlirEntry.Optimize(function.method, MlirBody(MlirKindLearning(wired).Indexed).Text)
-	whole = MlirWholeBody(MlirFunction(function, body = MlirBodyEmitter(true)), functions).Lines
-	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")

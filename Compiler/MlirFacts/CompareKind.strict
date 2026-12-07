@@ -1,0 +1,9 @@
+constant Reassociated = " fastmath<reassoc,contract>"
+Predicate(kind Number) Text
+	CompareKind.Predicate(InstructionType.NotEqual) is "une"
+	CompareKind.Predicate(InstructionType.Equal) is "oeq"
+	CompareKind.Predicate(InstructionType.LessThan) is "olt"
+	CompareKind.Predicate(InstructionType.GreaterThan) is "ogt"
+	if kind is InstructionType.Equal
+		return "oeq"
+	kind is InstructionType.NotEqual then "une" else kind is InstructionType.LessThan then "olt" else "ogt"

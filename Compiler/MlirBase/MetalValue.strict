@@ -58,8 +58,8 @@ FloatBits Text
 	double = (high / HighMantissaRange).Floor % DoubleExponents
 	if double > 0 and double <= BiasDifference
 		scaled = (SingleMantissaRange + mantissa) / 2 ^ (BiasDifference + 1 - double)
-		return "0x" + MlirNumberFormats.HexDigits(sign + scaled, 8)
-	"0x" + MlirNumberFormats.HexDigits(sign + Exponent(double) * SingleMantissaRange + mantissa, 8)
+		return "0x" + NumberFormats.HexDigits(sign + scaled, 8)
+	"0x" + NumberFormats.HexDigits(sign + Exponent(double) * SingleMantissaRange + mantissa, 8)
 Exponent(double Number) Number
 	MetalValue("").Exponent(1023) is 127
 	MetalValue("").Exponent(2047) is 255
@@ -67,4 +67,4 @@ Exponent(double Number) Number
 Hexadecimal(digits Text) Number
 	MetalValue("").Hexadecimal("3FF00000") is 1072693248
 	for digits
-		MlirNumberFormats.Digits.IndexOf(value to Text) * MlirNumberFormats.HexBase ^ (digits.Length - 1 - index)
+		NumberFormats.Digits.IndexOf(value to Text) * NumberFormats.HexBase ^ (digits.Length - 1 - index)

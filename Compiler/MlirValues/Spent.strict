@@ -1,0 +1,86 @@
+has function EmitFunction
+has position Number
+constant Sizing = InstructionEntry.Invoke(3, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 2, -1)
+constant Erring = Dictionary((Failures.Given + "Item_to_0_Text", 1))
+constant Made = Ownership.OuterMade.Slice(0, 3)
+constant Once = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing)
+constant Passing = Spent(EmitFunction(Ownership.RebuiltFunction, method = Once), 3)
+constant Again = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing + Sizing)
+constant Twice = Spent(EmitFunction(Ownership.RebuiltFunction, method = Again), 3)
+constant LoadNamed = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved")
+constant NamedSizing = InstructionEntry.Invoke(5, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 4, -1)
+constant NamedOnce = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing)
+constant Named = Spent(EmitFunction(Ownership.RebuiltFunction, method = NamedOnce), 5)
+constant NamedAgain = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing + LoadNamed)
+Dead Texts
+	Passing.Dead.First is "    %t3dz0 = arith.constant 0.0 : f64"
+	Passing.Dead.Last is "    func.call @strict_rc_dead(%t3a0, %t3dz0) : (f64, f64) -> ()"
+	Spent(Passing.function, 2).Dead.Length is 0
+	registers = PayloadDecoder(function.method.instructions(position)).Arguments
+	mutable lines = List(Mutable(Text))
+	for registers
+		if registers.Index(value) is index and IsSpent(value) and IsGiven is false
+			zero = "%t" + position + "dz" + index
+			dead = "    func.call @strict_rc_dead(%t" + position + "a" + index + ", " + zero + ") : (f64, f64) -> ()"
+			lines = lines + ("    " + zero + " = arith.constant 0.0 : f64") + dead
+	lines
+IsGiven Boolean
+	Passing.IsGiven is false
+	Spent(EmitFunction(CalleeGraph.Itemed, safeCalls = Erring), 2).IsGiven
+	for CalleeGraph(function.types).Call(function, position)
+		if Failures.Given + value.Symbol is in function.safeCalls
+			return true
+	false
+IsSpent(register Number) Boolean
+	Passing.IsSpent(2)
+	Passing.IsSpent(0) is false
+	Twice.IsSpent(2) is false
+	Named.IsSpent(4)
+	Spent(EmitFunction(Named.function, method = NamedAgain), 5).IsSpent(4) is false
+	writer = KindFacts(function).Writer(position, register)
+	if writer < 0
+		return false
+	isLoad = function.method.instructions(writer).kind is InstructionType.LoadVariableToRegister
+	isLoad then IsSpentLocal(register, writer) else IsSpentResult(register, writer)
+IsSpentResult(register Number, writer Number) Boolean
+	Passing.IsSpentResult(2, 2)
+	Twice.IsSpentResult(2, 2) is false
+	isCall = function.method.instructions(writer).kind is InstructionType.Invoke
+	kind = KindFacts(function).KindOf(position, register)
+	if (isCall and Ownership(function).IsHeap(kind)) is false or Dying(function, position).IsSwept("", kind)
+		return false
+	isKept = Carried(function).IsKeptValue(position, register, List(Text), 0)
+	isNext = StepEntry(function, writer).Reader(register) is position
+	isKept and isNext and Ownership(function).IsLeaked(position, register) is false and IsUnread(register)
+IsSpentLocal(register Number, writer Number) Boolean
+	Named.IsSpentLocal(4, 4)
+	Spent(EmitFunction(Named.function, method = NamedAgain), 5).IsSpentLocal(4, 4) is false
+	name = function.method.instructions(writer).texts(0)
+	isFirst = StepEntry(function, writer).Reader(register) is position
+	isLooped = WholeFunction(function).IsInsideLoop(position)
+	isOwned = Ownership(function).IsOwned(name) and Dying(function, position).IsSwept(name) is false
+	isFirst and isLooped is false and isOwned and IsLastLoad(name)
+IsLastLoad(name Text) Boolean
+	Named.IsLastLoad("moved")
+	Spent(EmitFunction(Named.function, method = NamedAgain), 5).IsLastLoad("moved") is false
+	whole = WholeFunction(function)
+	mutable stores = 0
+	for function.method.instructions
+		isNamed = value.texts.Length > 0 then value.texts(0) is name else false
+		if isNamed and value.kind is InstructionType.LoadVariableToRegister and index > position
+			return false
+		if isNamed and value.kind is InstructionType.StoreRegisterToVariable
+			if whole.IsInsideLoop(index)
+				return false
+			stores = stores + 1
+	stores is 1
+IsUnread(register Number) Boolean
+	Passing.IsUnread(2)
+	Twice.IsUnread(2) is false
+	reuse = LoadReuse(function.method.instructions)
+	for Range(position + 1, reuse.instructions.Length)
+		if register is in reuse.Reads(reuse.instructions(value))
+			return false
+		if reuse.Write(reuse.instructions(value)) is register
+			return true
+	true

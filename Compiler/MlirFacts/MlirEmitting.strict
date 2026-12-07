@@ -1,4 +1,0 @@
-Emit(function MlirFunction, position Number) Texts
-Allocate(function MlirFunction) Texts
-IsRecursive Boolean
-Fast(function MlirFunction, position Number) Texts

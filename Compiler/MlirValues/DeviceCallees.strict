@@ -1,0 +1,14 @@
+has function EmitFunction
+Devices(first Number, limit Number, depth Number) List(EmitFunction)
+	DeviceCallees(StepFacts.Doubling).Devices(0, 7, 0).First.Symbol is "Rows_Twice_1"
+	DeviceCallees(StepFacts.Doubling).Devices(0, 7, 3).Length is 0
+	mutable found = List(Mutable(EmitFunction))
+	for Range(first, limit)
+		callAt = value
+		entry = function.method.instructions(callAt)
+		isRounding = DeviceNatives.IsRounding(entry)
+		if depth < 3 and entry.kind is InstructionType.Invoke and isRounding is false
+			for CalleeGraph(function.types).Call(function, callAt)
+				sub = CalleeGuards(function, callAt).WithWhole(value)
+				found = found + sub + DeviceCallees(sub).Devices(0, sub.method.instructions.Length, depth + 1)
+	found

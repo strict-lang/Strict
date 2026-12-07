@@ -1,0 +1,83 @@
+has function EmitFunction
+constant Packed = PlaceSpans(Layout.Packing.function)
+constant Wrapped = PlaceSpans(Layout.Wrapping.function)
+constant Storing = " : (!llvm.ptr, i64, f32, i64) -> ()"
+constant Logged = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), Instances.Built, Layout.LoggerField)))
+constant ValuesWritten = LoopSamples.ValuesWritten
+constant ResultReturned = LoopSamples.ResultReturned
+constant ListWritten = StepFacts.Looped + ValuesWritten + ResultReturned
+constant EightsInstructions = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Float8s", (0, 6, -1, 0)), "forResult")) + ListWritten
+constant Eights = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Packed", List(MemberEntry) + StepFacts.Items, "Strict/Float8s", EightsInstructions), List(Number), -1, "", "f32")
+constant HalvesInstructions = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/NeuralNetworks/BFloat16s", (0, 6, -1, 0)), "forResult")) + ListWritten
+constant Halves = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Packed", List(MemberEntry) + StepFacts.Items, "Strict/NeuralNetworks/BFloat16s", HalvesInstructions), List(Number), -1, "", "f32")
+constant SinglesInstructions = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Float32)", (0, 6, -1, 0)), "forResult")) + ListWritten
+constant Singles = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Packed", List(MemberEntry) + StepFacts.Items, "Strict/List(Float32)", SinglesInstructions), List(Number), -1, "", "f32")
+constant BytingsInstructions = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/Bytes", (0, 6, -1, 0)), "forResult")) + ListWritten
+constant Bytings = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Packed", List(MemberEntry) + StepFacts.Items, "Strict/Bytes", BytingsInstructions), List(Number), -1, "", "f32")
+EmitReturn(position Number) Texts
+	Packed.EmitReturn(2)(0) is "    %t2nz = arith.constant 8 : i64"
+	Packed.EmitReturn(2)(2) is "    %t2n0 = llvm.getelementptr %t2np[0] : (!llvm.ptr) -> !llvm.ptr, f64"
+	Packed.EmitReturn(2)(3) is "    %t2v0 = llvm.load %v_width : !llvm.ptr -> f64"
+	Packed.EmitReturn(2)(4) is "    llvm.store %t2v0, %t2n0 : f64, !llvm.ptr"
+	Packed.EmitReturn(2)(5) is "    func.call @strict_rc_object(%t2np, %t2nz) : (!llvm.ptr, i64) -> ()"
+	Packed.EmitReturn(2)(6) is "    %t2nf = func.call @strict_bits(%t2np) : (!llvm.ptr) -> f64"
+	Wrapped.EmitReturn(-2) is ("    return %zero : f64")
+	Packed.EmitReturn(2).Last is "    return %t2nf : f64"
+	if Layout(function).IsInitializer is false
+		return List(Text) + "    return %zero : f64"
+	memory = Memory(function, position)
+	mutable lines = memory.Allocate(Embedded(function).Slots(function.type.Name), "n")
+	for Traits(function.types).Order(function.type)
+		slot = memory.Slot(memory.Temp("np"), Embedded(function).Offset(function.type, value.Name), "n" + index)
+		lines = lines + slot + Copy(value, memory.Temp("v" + index), memory.Temp("n" + index))
+	lines = lines + Memory.Counted.Replace("%p", memory.Temp("np")).Replace("%z", memory.Temp("nz"))
+	lines + memory.Bits(memory.Temp("np"), "n") + ("    return " + memory.Temp("nf") + " : f64")
+Copy(member MemberEntry, temp Text, slot Text) Texts
+	Wrapped.Copy(Layout.Red, "%v", "%n")(0) is "    %v = llvm.load %v_red : !llvm.ptr -> f64"
+	Wrapped.Copy(Layout.Red, "%v", "%n").Last is "    llvm.store %vb, %n : f64, !llvm.ptr"
+	Wrapped.Copy(Layout.Byting.members.First, "%v", "%n").Length is 2
+	Wrapped.Copy(Layout.Red, "%v", "%n")(1) is "    %vb = func.call @strict_byte(%v) : (f64) -> f64"
+	loaded = function.Load(temp, "%v_" + member.Name)
+	if Embedded(function).IsInline(function.type, member)
+		return List(Text) + loaded + Embedded(function).Copy(temp, slot, member.typeName)
+	if Layout(function).IsByte(member.typeName) is false
+		return (loaded, function.Store(temp, slot))
+	(loaded, "    " + temp + "b = func.call @strict_byte(" + temp + ") : (f64) -> f64", function.Store(temp + "b", slot))
+Collect(register Text, pointer Text, at Number) Texts
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(0).Length is 77
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(1) is "    %pw = arith.constant 64 : i64"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(2) is "    %pv = arith.cmpi eq, %results, %pw : i64"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(4) is "  ^d5wide:"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(6) is "    cf.br ^d5stored"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(7) is "  ^d5narrow:"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(8) is "    %dn = arith.truncf %d : f64 to f32"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(10) is "    cf.br ^d5stored"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5)(5) is "    llvm.store %d, %p : f64, !llvm.ptr"
+	PlaceSpans(DeviceStatements.Doubled).Collect("%d", "%p", 5).Last is "  ^d5stored:"
+	function.Float is "f64" then Narrow(register, pointer, at) else Store(register, pointer, at)
+Store(register Text, pointer Text, at Number) Texts
+	PlaceSpans(Eights).Store("%d", "%p", 4)(0).Length is 76
+	PlaceSpans(Eights).Store("%d", "%p", 4).Last is "    llvm.store %db, %p : i8, !llvm.ptr"
+	PlaceSpans(Eights).Collect("%d", "%p", 4)(1) is "    %db = func.call @strict_device_float8(%d) : (f32) -> i8"
+	PlaceSpans(Bytings).Store("%d", "%p", 4)(1) is "    %db = func.call @strict_device_byte(%d) : (f32) -> i8"
+	PlaceSpans(Halves).Store("%d", "%p", 4).First.StartsWith("    func.call @strict_device_stored(%result, %at, %d")
+	PlaceSpans(Singles).Store("%d", "%p", 4).First.StartsWith("    func.call @strict_device_stored(%result, %at, %d")
+	PlaceSpans(Guards.Shifted).Store("%d", "%p", 9).First.EndsWith("(%result, %at, %d, %results)" + Storing)
+	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + EmitFunction.ElementAt
+	pack = Layout(function).Pack(function.method.LoopBeginOf(at))
+	if pack is in (0, NumberFormats.BFloat16Format, Number.SingleBits)
+		return List(Text) + ("    func.call @strict_device_stored(%result, %at, " + register + ", %results)" + Storing)
+	encoder = pack is 9 then "@strict_device_byte(" else "@strict_device_float8("
+	encoded = "    " + register + "b = func.call " + encoder + register + ") : (f32) -> i8"
+	(address + "i8", encoded, "    llvm.store " + register + "b, " + pointer + " : i8, !llvm.ptr")
+Narrow(register Text, pointer Text, at Number) Texts
+	PlaceSpans(DeviceStatements.Doubled).Narrow("%d", "%p", 5)(9).EndsWith("%dn, %results)" + Storing)
+	PlaceSpans(DeviceStatements.Doubled).Narrow("%d", "%p", 5)(3) is "    cf.cond_br %pv, ^d5wide, ^d5narrow"
+	address = "    " + pointer + " = llvm.getelementptr %result[%at]" + EmitFunction.ElementAt + "f64"
+	compared = "    " + pointer + "v = arith.cmpi eq, %results, " + pointer + "w : i64"
+	branch = "    cf.cond_br " + pointer + "v, ^d" + at + "wide, ^d" + at + "narrow"
+	wide = (address, TypeOps.Integer.Constant(pointer + "w", "64"), compared, branch, "  ^d" + at + "wide:")
+	truncated = "    " + register + "n = arith.truncf " + register + " : f64 to f32"
+	narrow = ("    cf.br ^d" + at + "stored", "  ^d" + at + "narrow:", truncated)
+	stored = Store(register + "n", pointer + "n", at) + ("    cf.br ^d" + at + "stored", "  ^d" + at + "stored:")
+	(wide + function.Store(register, pointer)) + narrow + stored

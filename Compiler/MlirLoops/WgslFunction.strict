@@ -1,8 +1,8 @@
-has function MlirFunction
-constant Twice = WgslFunction(MlirDeviceStatements.Twice)
-constant Summing = WgslFunction(MlirDeviceStatements.Summed)
+has function EmitFunction
+constant Twice = WgslFunction(DeviceStatements.Twice)
+constant Summing = WgslFunction(DeviceStatements.Summed)
 constant Half = MemberEntry("half", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 0.5, 0)), false)
-constant Halving = WgslFunction(MlirFunction(Twice.function, method = MethodEntry("Run", List(MemberEntry) + Half, "Strict/Number", List(InstructionEntry))))
+constant Halving = WgslFunction(EmitFunction(Twice.function, method = MethodEntry("Run", List(MemberEntry) + Half, "Strict/Number", List(InstructionEntry))))
 Name Text
 	Twice.Name is "s_Rows_Twice_1"
 	"s_" + function.Symbol
@@ -27,10 +27,10 @@ IsList(parameter Number) Boolean
 	Summing.IsList(1)
 	Twice.IsList(0) is false
 	kind = TypeEntry.ShortName(function.method.parameters(parameter).typeName)
-	MlirKernelChoice(function, 0).IsListKind(kind)
+	KernelChoice(function, 0).IsListKind(kind)
 Arguments(entry InstructionEntry) Text
-	Twice.Arguments(MlirDeviceStatements.Call) is ", r1"
-	WgslFunction(MlirDeviceCalls.Filling.callee).Arguments(MlirDeviceCalls.Twicing) is ", r1, n_of(3)"
+	Twice.Arguments(DeviceStatements.Call) is ", r1"
+	WgslFunction(DeviceCalls.Filling.callee).Arguments(DeviceCalls.Twicing) is ", r1, n_of(3)"
 	arguments = PayloadDecoder(entry).Arguments
 	mutable text = ""
 	for arguments
@@ -42,7 +42,7 @@ Defaults(given Number) Text
 	Halving.Defaults(0) is ", n_of(0.5)"
 	mutable text = ""
 	for Range(given, function.method.parameters.Length)
-		text = text + ", n_of(" + MlirDefaults(function).Whole(function.method.parameters(value)) + ")"
+		text = text + ", n_of(" + FieldDefault(function).Whole(function.method.parameters(value)) + ")"
 	text
 Declarations(body Texts) Texts
 	Twice.Declarations(List(Text) + "return r2;") is List(Text) + "var r2: num;"
@@ -64,10 +64,10 @@ Declarations Texts
 		lines = lines + ("var v_" + value + ": num;") + ("var v_" + value + "l: vec2<u32>;")
 	lines
 Members Texts
-	WgslFunction(MlirDeviceMembers.Head).Members is ("v_heads = n_of(m_heads);", "v_weightsl = m_weightsl;")
+	WgslFunction(DeviceMembers.Head).Members is ("v_heads = n_of(m_heads);", "v_weightsl = m_weightsl;")
 	Twice.Members.Length is 0
-	for MlirDeviceMembers(function).Names
-		isList = MlirKernelChoice(function, 0).IsListKind(MlirKinds(function).VariableKind(0, value))
+	for DeviceMembers(function).Names
+		isList = KernelChoice(function, 0).IsListKind(KindFacts(function).VariableKind(0, value))
 		isList then "v_" + value + "l = m_" + value + "l;" else "v_" + value + " = n_of(m_" + value + ");"
 Statements(first Number, limit Number) Texts
 	Twice.Statements(2, 4) is ("r2 = n_mul(r0, r1);", "return r2;")

@@ -1,0 +1,88 @@
+has function EmitFunction
+has at Number
+constant Offset = LoopSamples.Offset
+constant NumbersLoop = LoopSamples.ShiftNumbers
+constant ShiftOffset = LoopSamples.ShiftOffset
+constant ShiftRead = LoopSamples.ShiftRead
+constant ShiftWritten = LoopSamples.ShiftWritten
+constant Shifting = LoopSamples.Shifting
+constant Shifted = LoopSamples.Shifted
+constant Shifts = Guards(Shifted, 2)
+constant ShiftOrigins = OriginTrace(Shifted, 2)
+constant LengthCall = InstructionEntry.Invoke(3, ("Strict/Number", "Length", "Strict/Number"), List(Number), 2)
+constant Reading = Guards(Shifted, 6)
+constant Flooring = InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2)
+constant ExactSlots = "(dense<0> : tensor<9xi64>) : !llvm.array<9 x i64>"
+constant PlainSlots = "(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
+constant SlotsGlobal = "  llvm.mlir.global internal @fShape_Shifted_2_gpu2"
+constant ExactKernel = "  llvm.mlir.global internal constant @kShape_Shifted_2_gpu2(\"Shape_Shifted_2_gpu2\00Shape_Shifted_2_gpu2s\00Shape_Shifted_2_gpu2sx\00Shape_Shifted_2_gpu2sxf0\00Shape_Shifted_2_gpu2sxf1\00\") : !llvm.array<116 x i8>"
+constant ExactNamed = (ExactKernel, SlotsGlobal + ExactSlots)
+constant PlainNamed = ("  llvm.mlir.global internal constant @kShape_Shifted_2_gpu2(\"Shape_Shifted_2_gpu2\00Shape_Shifted_2_gpu2s\00\") : !llvm.array<43 x i8>", SlotsGlobal + PlainSlots)
+constant StepStored = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "offset"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "step"))
+constant StepLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "step"), InstructionEntry.LoadNumber(3, 2), InstructionEntry.LoadNumber(4, 1.5))
+constant StepCompared = (InstructionEntry.Binary(InstructionType.LessThan, (2, 1, 5)), InstructionEntry.Binary(InstructionType.Divide, (2, 1, 6)), InstructionEntry.LoopBegin(2, -1))
+constant StepCalls = (InstructionEntry.Invoke(7, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Invoke(8, ("Strict/Number", "Length", "Strict/Number"), List(Number), 2))
+constant NestedEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 3), InstructionEntry.Jump(InstructionType.LoopEnd, 12))
+constant Nesting = NumbersLoop + StepStored + StepLoads + StepCompared + StepCalls + NestedEnds
+constant Nested = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Nested", (StepFacts.Items, Offset), "Strict/List(Number)", Nesting), Float = "f32", Guarded = 2)
+constant MaximumDivisors = 20
+constant DivisorShift = 32
+IsUseful Boolean
+	ShiftOrigins.Call(5, LengthCall).Length is 0
+	Shifts.IsUseful
+	Guards(EmitFunction(Shifted, Float = "f64"), 2).IsUseful is false
+	Guards(EmitFunction(Groups.Norming.function, Float = "f32", Group = 11), 2).IsUseful
+	Guards(EmitFunction(StepFacts.Collecting, Float = "f32"), 1).IsUseful is false
+	if function.Float is not "f32"
+		return false
+	for Range(at + 1, function.method.LoopEndOf(at))
+		if "?" is not in OriginTrace(function, at).Sit(value)
+			return true
+	false
+Reads Texts
+	Shifts.Mask is 3
+	Guards(EmitFunction(Shifted, Float = "f64"), 2).Named is PlainNamed
+	ShiftOrigins.Call(5, InstructionEntry.Invoke(3, ("Strict/Number", "Round", "Strict/Number"), List(Number), 2)) is ("?")
+	Shifts.Reads is ("numbers")
+	mutable names = List(Mutable(Text))
+	for Range(at + 1, function.method.LoopEndOf(at))
+		if IsSingle(value)
+			names = names + function.method.instructions(value).texts(0)
+	names.Unique
+IsSingle(position Number) Boolean
+	ShiftOrigins.Variable(4, "index").Length is 0 and ShiftOrigins.Variable(7, "value") is ("?")
+	OriginTrace(Nested, 2).Sit(8) is ("offset", "offset")
+	Shifts.IsSingle(6)
+	Shifts.IsSingle(5) is false
+	entry = function.method.instructions(position)
+	if function.Guarded < 0 or entry.kind is not InstructionType.IndexCall
+		return false
+	name = entry.texts(0)
+	isRows = KernelChoice(function, position).IsRows(KindFacts(function).VariableKind(position, name))
+	isRows is false and KindFacts(function).Store(position, name) < function.Guarded
+Mask Number
+	OriginTrace(Nested, 2).Sit(12) is ("?")
+	Shifts.Mask > 0
+	Guards(EmitFunction(Shifted, Float = "f64"), 2).Mask is 0
+	Guards(PassValues.Wrapped, 2).Mask is 2 ^ 32 + 3
+	if IsUseful is false
+		return 0
+	mutable mask = 0
+	divisors = PassValues(EmitFunction(function, Guarded = at), at).Divisors
+	for GpuCheck(function, at).Free
+		mask = value is in CalleeGuards(function, at).Parameters or value is in Reads then mask + 2 ^ index else mask
+		mask = index < MaximumDivisors and value is in divisors then mask + 2 ^ (DivisorShift + index) else mask
+	mask
+Named Texts
+	Shifts.Named is ExactNamed
+	OriginTrace(Nested, 2).Sit(10) is ("offset")
+	Shifts.Named.Last.EndsWith("(dense<0> : tensor<9xi64>) : !llvm.array<9 x i64>")
+	Guards(EmitFunction(Shifted, Float = "f64"), 2).Named.Last.EndsWith("!llvm.array<2 x i64>")
+	name = KernelName(EmitFunction(function, Float = "f64", Guarded = -1), at).Name
+	isExact = Mask > 0
+	formats = Formats(function, at)
+	first = FloatValues(function, at).IsFailing then "" else name
+	names = first + "\00" + name + "s\00" + (isExact then name + "sx\00" + formats.Names(name) else "")
+	size = first.Length + name.Length + 3 + (isExact then name.Length + 3 + formats.Count * (name.Length + 5) else 0)
+	text = "  llvm.mlir.global internal constant @k" + name + "(\"" + names + "\") : !llvm.array<" + size + " x i8>"
+	(text, "  llvm.mlir.global internal @f" + name + (isExact then ExactSlots else PlainSlots))

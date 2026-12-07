@@ -7,7 +7,7 @@ constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
 constant Runless = List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry))
 constant Other = TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry))
 constant Greeting = List(TypeEntry) + TypeEntry.HelloLogger
-Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text)) MlirModule native
+Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text)) EmitModule native
 	NativeFolder.Module("Examples/HelloLogger.strict", ".", false, true).entryName is "Run"
 	NativeFolder.Module("Examples/NativeAdd", ".", false, false).types.First.Name.EndsWith("Adder")
 	started = Process.Elapsed
@@ -18,7 +18,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	symbol = platform is Platform.IOS then "strict_main" else "main"
 	inlined = Order(BuildProfile.Inline(MissingNatives(types, path, root).Stubbed), paths.Length)
 	Phases.Report("Frontend done", started)
-	MlirModule(inlined, isProgram then "Run" else TestCodegen.Runner, counted, paths.Length, symbol, platform)
+	EmitModule(inlined, isProgram then "Run" else TestCodegen.Runner, counted, paths.Length, symbol, platform)
 TestFolder(path Text, root Text, sources Texts) List(TypeEntry)
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)) is Greeting
 	gated.Length > 0 then gated else Execute(selection).Load(path, root, true, sources)
@@ -34,7 +34,7 @@ IsNative(type TypeEntry, types List(TypeEntry)) Boolean
 	NativeFolder.IsNative(Foreign.Adder, List(TypeEntry) + Foreign.Adder)
 	NativeFolder.IsNative(Foreign.Shorter, List(TypeEntry) + Foreign.Shorter) is false
 	for type.methods
-		if MlirFunction(types, type, value).IsForeign
+		if EmitFunction(types, type, value).IsForeign
 			return true
 	false
 CountedFiles(paths Texts, root Text) Texts
@@ -82,7 +82,7 @@ Order(types List(TypeEntry), count Number) List(TypeEntry)
 	if types.Length <= count
 		return types
 	rest = types.Slice(count, types.Length - count)
-	Leading(types, count) + rest.SortedBy(MlirLines.Names(rest))
+	Leading(types, count) + rest.SortedBy(EmitLines.Names(rest))
 CollectAll(paths Texts, root Text, files = List(Text), inference TypeInference = ResolveCheck.Counting) List(TypeEntry) native
 	NativeFolder.CollectAll(Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
 	usedFiles = files.Length > 0 then files else SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)
@@ -123,7 +123,7 @@ Merge(known List(TypeEntry), added List(TypeEntry)) List(TypeEntry)
 	NativeFolder.Merge(List(TypeEntry) + Counting, (Initializing, Counting)).First.methods.Length is 2
 	NativeFolder.Merge(List(TypeEntry) + Counting, List(TypeEntry) + Other).Length is 2
 	mutable merged = List(TypeEntry) + known
-	mutable names = MlirLines.Names(known)
+	mutable names = EmitLines.Names(known)
 	for added
 		at = names.Index(value.Name)
 		if at < 0

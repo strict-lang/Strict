@@ -61,13 +61,13 @@ Favicons(page Text, icon Text) Text
 	linked then page else page.Replace("</head>", "<link rel=\"icon\" href=\"" + icon + "\"></head>")
 Patch(mlir Text) Text
 	WebBuild.Patch("  llvm.func @malloc(i64) -> !llvm.ptr\n  llvm.call @malloc(%b)") is "  llvm.call @strict_c_malloc(%b)"
-	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + MlirParameters.ReadScope) is "  llvm.func @free(!llvm.ptr)"
+	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + ParameterSlots.ReadScope) is "  llvm.func @free(!llvm.ptr)"
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
-	WebBuild.Patch(MlirEntry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
+	WebBuild.Patch(Entry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
 	mutable kept = List(Mutable(Text))
 	for mlir.Lines
 		if Declare(value) is not in Sizes
-			kept.Add(value.Replace(MlirParameters.ReadScope, "").Replace(MlirParameters.WriteScope, ""))
+			kept.Add(value.Replace(ParameterSlots.ReadScope, "").Replace(ParameterSlots.WriteScope, ""))
 	mutable sized = Text.Combine(kept, "\n")
 	for Sizes
 		sized = sized.Replace("@" + value + "(", "@strict_c_" + value + "(")
@@ -75,7 +75,7 @@ Patch(mlir Text) Text
 Declare(line Text) Text
 	WebBuild.Declare("  llvm.func @malloc(i64) -> !llvm.ptr") is "malloc"
 	WebBuild.Declare("    %a = llvm.call @malloc(%b)") is ""
-	constant start = MlirGpu.FunctionStart
+	constant start = GpuEmit.FunctionStart
 	line.StartsWith(start) then line.Substring(start.Length, line.IndexOf("(") - start.Length) else ""
 BuildShaders(program Text, base Text, isWritten Boolean) Text
 	WebBuild.BuildShaders("module {\n}", "Compiler/output/Unshaded", true) is "module {\n}"

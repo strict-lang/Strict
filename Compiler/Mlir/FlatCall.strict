@@ -1,0 +1,54 @@
+has statements WholeStatements
+has entry InstructionEntry
+constant Sized = WholeFlat.Sized.function
+constant Fits = WholeFlat.Fits.function
+constant FitsCall = "@Grid_Fits_1_whole_flat(%failed, %a, %b) : (!llvm.ptr, i64, i64) -> i64"
+constant Calling = FlatCall(WholeStatements(Sized, 5, "iiiii", "o-", "iiiii", true), WholeFlat.Fitting)
+Called Texts
+	Calling.Called.Last is "    llvm.store %t5c, %r4 : i64, !llvm.ptr"
+	Calling.Called(2).EndsWith("@Grid_Fits_1_whole_flat(%failed, %t5a0, %t5a1_width) : (!llvm.ptr, i64, i64) -> i64")
+	native = WholeNative(statements).Emit(entry)
+	if native.Length > 0
+		return native
+	callee = WholeFunction(statements.function).Callee(entry)
+	call = Call(statements.Temp("c"), WholeFlat(callee), Arguments(callee))
+	Load(callee) + call + statements.Store("c", WholeTypes(callee).Returned, entry.payload(0))
+Load(callee EmitFunction) Texts
+	Calling.Load(Fits).Last is "    %t5a1_width = llvm.load %v_grid_width : !llvm.ptr -> i64"
+	kinds = WholeFunction(callee).Kinds
+	mutable lines = List(Mutable(Text))
+	for LoadReuse(statements.function.method.instructions).InvokeReads(entry)
+		register = entry.payload(value)
+		plain = statements.Load("a" + index, register, kinds(index))
+		lines = lines + (kinds(index) is "o" then Expand(register, callee, index) else plain)
+	lines
+Arguments(callee EmitFunction) Texts
+	Calling.Arguments(Fits) is ("%t5a0", "%t5a1_width")
+	kinds = WholeFunction(callee).Kinds
+	mutable names = List(Mutable(Text))
+	for LoadReuse(statements.function.method.instructions).InvokeReads(entry)
+		names = names + (kinds(index) is "o" then Temps(callee, index) else List(Text) + statements.Temp("a" + index))
+	names
+Temps(callee EmitFunction, input Number) Texts
+	Calling.Temps(Fits, 1) is List(Text) + "%t5a1_width"
+	for WholeInstance(callee).Members(input)
+		statements.Temp("a" + input + "_" + value)
+Call(result Text, flat WholeFlat, names Texts, failed = "%failed") Text
+	Calling.Call("%r", WholeFlat.Fits, ("%a", "%b"), "%failed").EndsWith(FitsCall)
+	mutable types = List(Mutable(Text)) + "!llvm.ptr"
+	for flat.Kinds
+		types.Add(WholeValues(0).MapType(value))
+	returned = WholeValues(0).MapType(WholeTypes(flat.function).Returned)
+	signature = " : (" + Text.Combine(types, ", ") + ") -> " + returned
+	arguments = Text.Combine((List(Text) + failed) + names, ", ")
+	"    " + result + " = func.call @" + flat.Symbol + "(" + arguments + ")" + signature
+Expand(register Number, callee EmitFunction, input Number) Texts
+	Calling.Expand(2, Fits, 1) is List(Text) + "    %t5a1_width = llvm.load %v_grid_width : !llvm.ptr -> i64"
+	name = WholeKinds(statements.function).Source(register, statements.position)
+	flat = WholeFlat(callee)
+	mutable lines = List(Mutable(Text))
+	for WholeInstance(callee).Members(input)
+		kind = WholeInstance(callee).MemberKind(WholeKinds(flat.function).Owner(input), value)
+		temp = statements.Temp("a" + input + "_" + value)
+		lines = lines + WholeValues(statements.position).Load(temp, "%v_" + name + "_" + value, kind, kind)
+	lines
