@@ -13522,6 +13522,29 @@
     return %list : f64
   ^own:
     %object = llvm.ptrtoint %view : !llvm.ptr to i64
+    %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %topSlot = llvm.mlir.addressof @strict_gc_top : !llvm.ptr
+    %top = llvm.load %topSlot : !llvm.ptr -> i64
+    %aboveBase = arith.cmpi uge, %object, %base : i64
+    %belowTop = arith.cmpi ult, %object, %top : i64
+    %inHeap = arith.andi %aboveBase, %belowTop : i1
+    cf.cond_br %inHeap, ^ownKind, ^done
+  ^ownKind:
+    %shift = arith.constant 16 : i64
+    %kindMask = arith.constant 255 : i64
+    %one = arith.constant 1 : i64
+    %offset = arith.subi %object, %base : i64
+    %index = arith.shrui %offset, %shift : i64
+    %tableSlot = llvm.mlir.addressof @strict_gc_table : !llvm.ptr
+    %table = llvm.load %tableSlot : !llvm.ptr -> i64
+    %tablePointer = llvm.inttoptr %table : i64 to !llvm.ptr
+    %entrySlot = llvm.getelementptr %tablePointer[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %entry = llvm.load %entrySlot : !llvm.ptr -> i64
+    %kind = arith.andi %entry, %kindMask : i64
+    %isSmall = arith.cmpi eq, %kind, %one : i64
+    cf.cond_br %isSmall, ^done, ^ownLocate
+  ^ownLocate:
     %located:5 = func.call @strict_gc_locate(%object) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
     cf.cond_br %located#3, ^unscanned, ^done
   ^unscanned:
@@ -13539,10 +13562,6 @@
     %one = arith.constant 1 : i64
     %two = arith.constant 2 : i64
     %blocks = arith.constant 256 : i64
-    %contextWords = arith.constant 6 : i64
-    %context = llvm.alloca %contextWords x i64 : (i64) -> !llvm.ptr
-    %resultWords = arith.constant 512 : i64
-    %results = llvm.alloca %resultWords x i64 : (i64) -> !llvm.ptr
     %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
     %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
@@ -13567,6 +13586,10 @@
     %serialReferring = arith.ori %escaping, %serial#1 : i1
     return %serial#0, %serialReferring : i64, i1
   ^parallel:
+    %contextWords = arith.constant 6 : i64
+    %context = llvm.alloca %contextWords x i64 : (i64) -> !llvm.ptr
+    %resultWords = arith.constant 512 : i64
+    %results = llvm.alloca %resultWords x i64 : (i64) -> !llvm.ptr
     %rest = arith.subi %blocks, %one : i64
     %padded = arith.addi %count, %rest : i64
     %blockSize = arith.divui %padded, %blocks : i64
