@@ -45,9 +45,9 @@ Tune(model Network, targets Numbers, steps Number, rate Number) Network
 	for steps
 		trained = Descent(trained).Epoch(Xor.Inputs, wrapped, rate)
 	trained
-Fit(sizes Numbers, targets Numbers, steps Number, rate Number, seed Number) Network slow
-	Smallest.IsSeparated(Smallest.Fit((2, 1), (0, 1, 1, 1), Repair, Rate, 1), (0, 1, 1, 1))
-	Smallest.IsSeparated(Smallest.Fit((2, 1), Xor.Targets, Repair, Rate, 1), Xor.Targets) is false
+Fit(sizes Numbers, targets Numbers, steps Number, rate = Rate, seed = 1) Network slow
+	Smallest.IsSeparated(Smallest.Fit((2, 1), (0, 1, 1, 1), Repair), (0, 1, 1, 1))
+	Smallest.IsSeparated(Smallest.Fit((2, 1), Xor.Targets, Repair), Xor.Targets) is false
 	Tune(Draw(PseudoRandom(seed)).Stack(sizes), targets, steps, rate)
 Hits(targets Numbers, width Number, steps Number) Boolean slow
 	Smallest.Hits((0, 1, 1, 1), 0, Repair)

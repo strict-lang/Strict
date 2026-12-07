@@ -9,7 +9,7 @@ Shapes(features Number, classes Number) List(Numbers)
 	Curve.Shapes(4, 3).Last is (4, 8, 3)
 	for Widths
 		(features, value, classes)
-Report(data Dataset, name Text, features Number, classes Number, epochs Number) Text
+Report(data Dataset, name Text, features Number, classes Number, epochs = Passes) Text
 	Curve.Report(Dataset.Pairs, "Pairs", 4, 2, 0).StartsWith("Pairs width 1 test accuracy ")
 	mutable report = ""
 	for Shapes(features, classes)
@@ -29,15 +29,15 @@ IsAligned(data Dataset, features Number) Boolean
 		if value.Length is not features
 			matched = false
 	matched
-Try(data Dataset, name Text, features Number, classes Number, epochs Number) Text
+Try(data Dataset, name Text, features Number, classes Number, epochs = Passes) Text
 	Curve.Try(Dataset.Pairs, "Pairs", 4, 2, 0).StartsWith("Pairs width 1 test accuracy ")
 	Curve.Try(Dataset.Pairs, "Pairs", 3, 2, 0) is "Pairs lengths 4 4"
 	IsAligned(data, features) then Report(data, name, features, classes, epochs) else name + " lengths " + Lengths(data)
 Run
-	logger.Log(Report(Csv(File("NeuralNetworks/iris.csv").ReadLines).Classify(3), "Iris", 4, 3, Passes))
-	logger.Log(Report(Csv(File(Sugar).ReadLines).Classify(2), "Diabetes", Diabetes.Features, 2, Passes))
-	logger.Log(Try(Dataset.Images("NeuralNetworks/images", 2), "Digits", Gray28, 2, Passes))
+	logger.Log(Report(Csv(File("NeuralNetworks/iris.csv").ReadLines).Classify(3), "Iris", 4, 3))
+	logger.Log(Report(Csv(File(Sugar).ReadLines).Classify(2), "Diabetes", Diabetes.Features, 2))
+	logger.Log(Try(Dataset.Images("NeuralNetworks/images", 2), "Digits", Gray28, 2))
 	if Directory.Exists(Mnist) is false
 		return logger.Log("Mnist skipped, " + Mnist + " (its own repository) is missing")
-	logger.Log(Try(Dataset.Images(Mnist + "/mnist", 4), "Mnist16", Gray16, 4, Passes))
-	logger.Log(Try(Dataset.Images(Mnist + "/mnist28", 6), "Mnist28", Gray28, 6, Passes))
+	logger.Log(Try(Dataset.Images(Mnist + "/mnist", 4), "Mnist16", Gray16, 4))
+	logger.Log(Try(Dataset.Images(Mnist + "/mnist28", 6), "Mnist28", Gray28, 6))

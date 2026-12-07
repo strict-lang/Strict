@@ -42,16 +42,19 @@ Predict(coord Number) Numbers
 		return Error("Spectral history is not ready")
 	weights = fit.Weights(coords, coord)
 	if coords.Length <= 4
-		padded = weights + (0, 0, 0, 0)
-		return Combine(features, width, padded(0), padded(1), padded(2), padded(3))
+		return Combine(features, width, weights + (0, 0, 0, 0))
 	data = features
 	for width
 		Softmax.Weight(weights, 0, coords.Length, data, index, width)
-Combine(data Numbers, span Number, first Number, second Number, third Number, fourth Number) Numbers
-	Combine((1, 2, 3, 4, 5, 6), 2, 0.5, 0.5, 1, 0) is (7, 9)
-	Combine((1, 2, 3, 4, 5, 6, 7, 8), 2, 0, 0, 1, 1) is (12, 14) and Combine((1, 2), 2, 3, 0, 0, 0) is (3, 6)
+Combine(data Numbers, span Number, padded Numbers) Numbers
+	Combine((1, 2, 3, 4, 5, 6), 2, (0.5, 0.5, 1, 0)) is (7, 9)
+	Combine((1, 2, 3, 4, 5, 6, 7, 8), 2, (0, 0, 1, 1)) is (12, 14) and Combine((1, 2), 2, (3, 0, 0, 0)) is (3, 6)
 	SpectralHistory((-1, 0), List(Number), 0, SpectralFit(1, 0, 1), 2).Predict(1) is Error
 	SpectralHistory((0, 1, 2, 3, 4), (1, 2, 3, 4, 5), 1, SpectralFit(1, 0, 1), 8).Predict(5) is (6)
+	first = padded(0)
+	second = padded(1)
+	third = padded(2)
+	fourth = padded(3)
 	secondOffset = second is 0 then 0 else span
 	thirdOffset = third is 0 then 0 else span * 2
 	fourthOffset = fourth is 0 then 0 else span * 3

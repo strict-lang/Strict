@@ -13,11 +13,6 @@ NeuralNetworks/Models/Qwen3Benchmark.strict: ParameterCountMustNotExceedFour: Be
 NeuralNetworks/Models/Qwen3Benchmark.strict: ParameterCountMustNotExceedFour: Durations has 5
 NeuralNetworks/Models/Qwen3Block.strict: ParameterCountMustNotExceedFour: Rotate has 5
 NeuralNetworks/Models/QwenVision.strict: ParameterCountMustNotExceedFour: Blend has 7
-NeuralNetworks/Training/Curve.strict: ParameterCountMustNotExceedFour: Report has 5
-NeuralNetworks/Training/Curve.strict: ParameterCountMustNotExceedFour: Try has 5
-NeuralNetworks/Training/Gru.strict: ParameterCountMustNotExceedFour: Updated has 6
-NeuralNetworks/Training/Smallest.strict: ParameterCountMustNotExceedFour: Fit has 5
-NeuralNetworks/Training/SpectralHistory.strict: ParameterCountMustNotExceedFour: Combine has 6
 Binary/BinaryData.strict: TypeNameMustNotStartWithFolderOrRepo: BinaryData starts with Binary: public type used by other repos
 Compiler/Mlir/MlirBody.strict: TypeNameMustNotStartWithFolderOrRepo: MlirBody starts with Mlir
 Compiler/Mlir/MlirBodyEmitter.strict: TypeNameMustNotStartWithFolderOrRepo: MlirBodyEmitter starts with Mlir
