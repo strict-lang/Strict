@@ -8,7 +8,7 @@ constant Counting = TypeCodegen("Strict/Count", ("has number", "constant Started
 constant Unoptimized = ConstantMethods(Growing.inference, false)
 constant Value = SyntaxNode("Number", "1")
 constant Lettered = TypeCodegen("Strict/Count", ("has number", "constant Started", "Twice Count", "mutable Started = Count(1)"), Growing.inference, List(Text))
-constant BuiltKnown = KnownTypes("Built", Scope, Scope("from", "Built"), Scope)
+constant BuiltKnown = KnownTypes("Built", Scope, Scope(("from", "One"), ("Built", "Built")), Scope)
 constant BuiltConstants = ConstantMethods(TypeInference(BuiltKnown, (Scope("One", "Built(\"a\")"), TypeInference.NoShape)))
 constant BuiltLines = ("has text", "constant One = Built(\"a\")", "from(value Text)", "\tmutable local = value", "\ttext = local")
 constant BuiltCode = TypeCodegen("Strict/Built", BuiltLines, BuiltConstants.inference, List(Text))
