@@ -97,7 +97,12 @@ IsSkipped(arguments Texts) Boolean
 	SelfBuild(".", "strict.exe").IsSkipped(("build", "Strict.strict"))
 	SelfBuild(".", "strict.exe").IsSkipped(("build", "."))
 	SelfBuild(".", "strict.exe").IsSkipped(("build", "Examples/Sum.strict")) is false
+	SelfBuild(".", "strict.stage1.exe").IsSkipped(("build", "Examples/Sum.strict"))
+	SelfBuild(".", "strict.alloc.exe").IsSkipped(("test", "List.strict"))
+	SelfBuild(".", "Compiler/output/strict.exe").IsSkipped(("build", "Examples/Sum.strict"))
 	SelfBuild("Compiler/output", "strict.exe").IsSkipped(("test", "a.strict"))
+	if HoldCheck(root).IsInstalled(executable) is false
+		return true
 	isRoot = TypeSource.Absolute(root).Lower is Directory.Current.Replace("\\", "/").Lower
 	if isRoot is false
 		return true
