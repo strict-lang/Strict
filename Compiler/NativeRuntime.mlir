@@ -6366,12 +6366,11 @@
     %base = llvm.load %baseSlot : !llvm.ptr -> i64
     %topSlot = llvm.mlir.addressof @strict_gc_top : !llvm.ptr
     %top = llvm.load %topSlot : !llvm.ptr -> i64
-    %aboveBase = arith.cmpi uge, %word, %base : i64
-    %belowTop = arith.cmpi ult, %word, %top : i64
-    %inHeap = arith.andi %aboveBase, %belowTop : i1
+    %offset = arith.subi %word, %base : i64
+    %heapSize = arith.subi %top, %base : i64
+    %inHeap = arith.cmpi ult, %offset, %heapSize : i64
     cf.cond_br %inHeap, ^page, ^none
   ^page:
-    %offset = arith.subi %word, %base : i64
     %index = arith.shrui %offset, %shift : i64
     %tableSlot = llvm.mlir.addressof @strict_gc_table : !llvm.ptr
     %table = llvm.load %tableSlot : !llvm.ptr -> i64
@@ -6449,6 +6448,10 @@
     cf.cond_br %located#3, ^large, ^small
   ^small:
     %unmarked = arith.constant 0 : i8
+    %mark = llvm.load %located#0 : !llvm.ptr -> i8
+    %isUnmarked = arith.cmpi eq, %mark, %unmarked : i8
+    cf.cond_br %isUnmarked, ^trySmall, ^done(%zero, %zero : i64, i64)
+  ^trySmall:
     %marked = arith.constant 1 : i8
     %smallPair = llvm.cmpxchg %located#0, %unmarked, %marked monotonic monotonic : !llvm.ptr, i8
     %smallWon = llvm.extractvalue %smallPair[1] : !llvm.struct<(i8, i1)>
@@ -6458,6 +6461,10 @@
     cf.br ^counted(%zero, %zero : i64, i64)
   ^large:
     %largeEnd = arith.addi %located#1, %located#2 : i64
+    %largeMark = llvm.load %located#0 : !llvm.ptr -> i64
+    %isLargeUnmarked = arith.cmpi eq, %largeMark, %zero : i64
+    cf.cond_br %isLargeUnmarked, ^tryLarge, ^done(%located#1, %largeEnd : i64, i64)
+  ^tryLarge:
     %one = arith.constant 1 : i64
     %largePair = llvm.cmpxchg %located#0, %zero, %one monotonic monotonic : !llvm.ptr, i64
     %largeWon = llvm.extractvalue %largePair[1] : !llvm.struct<(i64, i1)>
