@@ -76,6 +76,8 @@ IndexFolder(folder Text, known Dictionary(Text, Text)) Dictionary(Text, Text) sl
 		name = FileType(value)
 		if name is not in map
 			map(name) = folder
+		else if map(name).Split("\n").First.Split("/").First is folder.Split("/").First
+			map(name) = map(name) + "\n" + folder
 	map
 Folders(parent Text) Texts slow
 	"./Math" is in None.Folders(".")
@@ -128,8 +130,9 @@ Match(indexed Dictionary(Text, Text), types Texts) Texts
 		mutable name = value
 		for as long as name.EndsWith("s") and name is not in indexed
 			name = name.Substring(0, name.Length - 1)
-		if name is in indexed and indexed(name) is not in matched
-			matched.Add(indexed(name))
+		for name is in indexed then indexed(name).Split("\n") else List(Text)
+			if value is not in matched
+				matched.Add(value)
 	matched
 FileType(path Text) Text
 	TypeFolders.FileType("./Math/Vector2.strict") is "Vector2"

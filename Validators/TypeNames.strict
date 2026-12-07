@@ -1,7 +1,7 @@
 has folder Text
 has reached Texts = List(Text)
 constant Rule = "TypeNamesMustBeUnique"
-constant Twins = ("./A/F.strict", "./B/F.strict")
+constant Twins = ("./A/F.strict", "./A/f.strict")
 Count Number slow
 	TypeNames("Math").Count is 0
 	TypeNames("Math/Vector2.strict").Count is 0
@@ -16,18 +16,26 @@ Issues ValidationIssues slow
 	for Clashes(files, all) + FindShadowed(files, Directory.Files(TypeSource.Root, "*.strict"))
 		ValidationIssue(Rule, value, 1)
 Duplicates(files Texts) Texts slow
-	TypeNames("").Duplicates(("A/F.strict", "B/F.strict")) is ("B/F.strict has the type name of A/F.strict")
+	TypeNames("").Duplicates(("A/F.strict", "B/F.strict")).Length is 0
+	TypeNames("").Duplicates(("A/F.strict", "A/f.strict")) is ("A/f.strict has the type name of A/F.strict")
 	TypeNames("").Duplicates(("A/F.strict", "B/Other.strict")).Length is 0
 	TypeNames("").Duplicates(("Examples/Sum.strict", "B/Sum.strict")).Length is 0
 	mutable seen = Dictionary(Text, Text)
 	mutable found = List(Mutable(Text))
 	for files
-		name = Path(value).FileName.text
-		if name is not in seen
-			seen = seen.set(name, value)
-		else if (IsProgram(value) or IsProgram(seen(name))) is false
-			found.Add(value + " has the type name of " + seen(name))
+		normalized = FileCompiler.Normalize(value)
+		key = Path(normalized).PathOnly.text.Lower + "/" + Path(normalized).FileName.text.Lower
+		if key is not in seen
+			seen = seen.set(key, value)
+		else if IsDuplicate(value, seen(key))
+			found.Add(value + " has the type name of " + seen(key))
 	found
+IsDuplicate(first Text, second Text) Boolean slow
+	TypeNames("").IsDuplicate("./A/F.strict", "A/F.strict") is false
+	TypeNames("").IsDuplicate("A/F.strict", "A/f.strict")
+	if FileCompiler.Normalize(first) is FileCompiler.Normalize(second)
+		return false
+	(IsProgram(first) or IsProgram(second)) is false
 FindShadowed(files Texts, bases Texts) Texts slow
 	TypeNames("").FindShadowed(List(Text) + "./Learning/Library.strict", List(Text) + "./Library.strict").Length is 1
 	TypeNames("").FindShadowed(List(Text) + "./Library.strict", List(Text) + "./Library.strict").Length is 0
@@ -47,8 +55,8 @@ IsProgram(file Text) Boolean slow
 	text = File(file).Exists then "\n" + File(file).ReadText else ""
 	text.IndexOf("\nRun(") >= 0 or text.IndexOf("\nRun\n") >= 0
 Clashes(files Texts, project Texts) Texts slow
-	TypeNames("").Clashes(List(Text) + "./B/F.strict", Twins) is ("./A/F.strict has the type name of ./B/F.strict")
-	TypeNames("").Clashes(List(Text) + "./C/G.strict", ("./A/F.strict", "./B/F.strict", "./C/G.strict")).Length is 0
+	TypeNames("").Clashes(List(Text) + "./A/f.strict", Twins) is ("./A/F.strict has the type name of ./A/f.strict")
+	TypeNames("").Clashes(List(Text) + "./B/F.strict", ("./A/F.strict", "./B/F.strict")).Length is 0
 	for Duplicates(files + (project - files))
 		if IsAbout(value, files)
 			value

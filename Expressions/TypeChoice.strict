@@ -9,6 +9,7 @@ constant Based = TypeChoice(("Loaded Number", "\tLibrary.Load"), List(Text) + ".
 constant Libraries = ("./Learning/Library.strict", "./Library.strict")
 constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
 constant QualifiedKata = TypeChoice(("has kata Ben/Asking/Kata", "Loaded"))
+constant WorldScenes = ("Examples/Worlds/Arena/Scene.strict", "Examples/Worlds/Starfall/Scene.strict")
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
@@ -19,6 +20,7 @@ Chosen(files Texts, source Text) Texts
 	QualifiedKata.Chosen(Siblings, "./Core/Use.strict") is List(Text) + "../Ben/Asking/Kata.strict"
 	Plain.Chosen(("../Ben/Asking/Kata.strict", "../Other/Kata.strict"), "./Core/Use.strict").Length is 2
 	Plain.Chosen(("./LogoApp/Scene.strict", "./LogoApp/Scene.strict"), "./LogoApp/Game.strict").Length is 2
+	TypeChoice("has scene Starfall/Scene").Chosen(WorldScenes, "Examples/Worlds/Catalog.strict") is (WorldScenes.Last)
 	names = Names(files)
 	mutable counts = Dictionary(Text, Number)
 	for names
@@ -115,7 +117,7 @@ Issue(name Text) Text
 	if packages.Length is 1
 		return ""
 	clash = " from " + Text.Combine(packages, " and ") + ", a build keys types by their plain name, rename one"
-	advice = " is defined in several packages here, write package/folder/" + name + " in a declaration"
+	advice = " is defined in several folders here, write folder/" + name + " in a declaration"
 	packages.Length > 1 then "SameNamedTypes: " + name + clash else "AmbiguousType: " + name + advice
 Unique(candidates Texts) Texts
 	TypeChoice(List(Text) + "a/Net.strict").Unique(("b/Net.strict", "b/Lay.strict")) is ("b/Lay.strict")
@@ -145,7 +147,7 @@ PackageAt(tokens Texts, at Number, name Text) Text
 	isTwo = (at < 2 or tokens(at - 1) is not "/") and tokens(at + 1) is "/" and tokens(at + 2) is name
 	isThree then tokens(at) + "/" + tokens(at + 2) else (isTwo then tokens(at) else "")
 UsedLine(name Text) Number
-	Plain.Ambiguous(("Scene", "Scene"), "A").First.EndsWith("write package/folder/Scene in a declaration")
+	Plain.Ambiguous(("Scene", "Scene"), "A").First.EndsWith("write folder/Scene in a declaration")
 	Both.Ambiguous(("Scene", "Scene"), "A")(0).EndsWith(" and WebWars, a build keys types by their plain name, rename one")
 	Plain.UsedLine("Scene") is 2
 	Plain.UsedLine("Unit") is 0

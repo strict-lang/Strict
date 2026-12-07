@@ -138,8 +138,7 @@ Check(folder Text, root Text, mutations Texts) Number native
 	marks = (marked.Collect(reached, InputOutputs.Slowly), marked.Collect(reached, InputOutputs.Natively))
 	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached))
 	found = Issues(files, known, inference, SureMethods.IsBaseFolder(folder, root))
-	duplicates = Duplicates.Of(files + Directory.Files(root, "*.strict"))
-	Report(problems - "") + Counts(files, found, duplicates, inference).Sum
+	Report(problems - "") + Counts(files, found, reached, inference).Sum
 Parse(files Texts, problems Texts) Texts
 	ValidateCheck.Parse(("A.strict", "B.strict"), ("EmptyLineIsNotAllowed", "")) is ("B.strict")
 	for files
@@ -151,6 +150,7 @@ Files(folder Text) Texts slow
 	folder.EndsWith(".strict") then List(Text) + folder else Directory.Files(folder, "*.strict")
 Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) List(List(ValidationIssue)) slow
 	packages = QualifiedTypes.Packages(".")
+	projectNames = QualifiedTypes.ProjectNames(".")
 	for files
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text
@@ -158,13 +158,15 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 		reached = SureChecks(lines, known(2), typeName, inference).Issues + TestFiles(value, lines, known(0)).Issues
 		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
 		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
-		qualified = QualifiedTypes(lines, value, inference.types.names, packages).Issues
+		qualified = QualifiedTypes(lines, value, projectNames, packages).Issues
 		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified
-Counts(files Texts, found List(List(ValidationIssue)), duplicates Duplicates, inference TypeInference) Numbers slow
+Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	exceptions = RuleExceptions.Stored
+	duplicates = Duplicates.Of(files + Directory.Files(TypeSource.Root, "*.strict"))
 	for files
 		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
-		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, inference))
+		current = InferenceDisk(TypeSource.Root).ForFile(value, reached, inference)
+		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, current))
 Report(issues Texts) Number
 	Report(List(Text)) is 0
 	for issues

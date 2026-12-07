@@ -31,20 +31,21 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	Build(path, root, files, inference, withTests).entries
 Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound
 	source = Normalize(path)
-	sourced = BinarySources(files).Stamped(stamped)
+	chosen = InferenceDisk(root).ChosenFiles(source, files)
+	current = chosen is files then inference else InferenceDisk(root).Load(chosen, stamped)
+	sourced = BinarySources(chosen).Stamped(stamped)
 	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
-	missing = isParsed and judged is 0 then Mentions(Fusion.Read(source)).Missing(files) else List(Text)
+	missing = isParsed and judged is 0 then Mentions(Fusion.Read(source)).Missing(chosen) else List(Text)
 	if missing.Length > 0
 		found = Locate(source, missing.First)
-		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, files + found))
-	if isParsed is false or IsResolved(source, inference, files) is false
+		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, chosen + found))
+	if isParsed is false or IsResolved(source, current, chosen) is false
 		return Unlinked
 	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
-	main = TypeCodegen(FullName(source, root), lines, inference, FullNames(files, root), isOptimizing)
-	kept = judged > 0 then FrontProfile.Tests(seeds.First.methods) else List(MethodEntry)
-	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, kept)
+	main = TypeCodegen(FullName(source, root), lines, current, FullNames(chosen, root), isOptimizing)
+	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds))
 	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures, judged > 0)
-	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, inference))).Saved
+	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, current))).Saved
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
 	sources = BinaryFile.Uncheck(Sources(linker, linked, source), linker.Sourced.Indexed)

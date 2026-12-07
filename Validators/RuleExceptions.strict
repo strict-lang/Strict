@@ -9,6 +9,7 @@ constant Letter = "A/Bag.strict: " + NameLimit.Rule + ": n in Go"
 constant Issued = ValidationIssue(ParameterLimit.Rule, "Go has 5", 3)
 constant Grown = ValidationIssue(ParameterLimit.Rule, "Go has 6", 3)
 constant Other = ValidationIssue("UnusedMemberMustBeRemoved", "count", 1)
+constant Prefixed = ValidationIssue(TypePrefixes.Rule, "A2", 1)
 constant Sample = RuleExceptions((Going, Letter, "Cup.strict: " + ParameterLimit.Rule + ": Run has 5"))
 constant None = RuleExceptions(List(Text))
 Open(path Text, issues ValidationIssues) ValidationIssues
@@ -19,9 +20,10 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 	Sample.Open("A/Bag.strict", List(ValidationIssue) + Grown).Length is 3
 	RuleExceptions(List(Text) + Hosted).Open("A/Bag.strict", List(ValidationIssue) + Issued).Length is 0
 	Sample.Open("Dot.strict", List(ValidationIssue)).Length is 0
+	active = FilterPrefixes(path, issues)
 	mutable left = Find(Shorten(path))
 	mutable open = List(Mutable(ValidationIssue))
-	for issues
+	for active
 		at = Match(left, value to Text)
 		if at < 0
 			open.Add(value)
@@ -29,6 +31,27 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 	for left
 		open.Add(ValidationIssue(Unneeded, value, 1))
 	open
+FilterPrefixes(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
+	None.FilterPrefixes("A/Bag.strict", List(ValidationIssue) + Issued) is (Issued)
+	None.FilterPrefixes("A/A2.strict", List(ValidationIssue) + Prefixed, false).Length is 0
+	if HasPrefixes(isStrict)
+		return issues
+	mutable kept = List(Mutable(ValidationIssue))
+	for issues
+		if value.ruleName is TypePrefixes.Rule
+			logger.Log("Warning: " + ResolveCheck.Locate(path, value.Line, value to Text))
+		else
+			kept.Add(value)
+	kept
+HasPrefixes(isStrict Boolean = File("./Any.strict").Exists) Boolean
+	None.HasPrefixes(false) is false and None.HasPrefixes(true)
+	RuleExceptions(List(Text) + ("A/A2.strict: " + TypePrefixes.Rule + ": A2")).HasPrefixes(false)
+	if isStrict
+		return true
+	for lines
+		if value.IndexOf(": " + TypePrefixes.Rule + ": ") > 0
+			return true
+	false
 Shorten(path Text) Text
 	Sample.Shorten("./A/Bag.strict") is "A/Bag.strict" and Sample.Shorten("A/Bag.strict") is "A/Bag.strict"
 	short = FileCompiler.Normalize(path)

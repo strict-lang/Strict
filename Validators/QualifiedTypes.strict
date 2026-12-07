@@ -11,7 +11,7 @@ constant Short = QualifiedTypes(List(Text) + "has kata Asking/Kata", "Core/Use.s
 Issues ValidationIssues slow
 	Sample.Issues.Length is 2 and Sample.Issues.First to Text is Rule + ": Expressions/TypeInference: write TypeInference"
 	Ambiguous.Issues.Length is 0
-	Ghost.Issues.First.ruleName is UnknownRule and Short.Issues.First.ruleName is Rule
+	Ghost.Issues.First.ruleName is UnknownRule and Short.Issues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
 		if value.StartsWith("\t") is false
@@ -37,18 +37,26 @@ CheckThree(package Text, folder Text, name Text, lineNumber Number) ValidationIs
 	full = package + "/" + folder + "/" + name
 	if package is not in packages
 		return ValidationIssue(UnknownRule, "Unknown package " + package + " in " + full, lineNumber)
-	IsUnique(name) then ValidationIssue(Rule, full + ": write " + name, lineNumber) else ValidationIssue("", "", 0)
+	if package is Path(Directory.Current.Replace("\\", "/")).FileName.text and IsUnique(folder, name) is false
+		return ValidationIssue(Rule, full + ": write " + folder + "/" + name, lineNumber)
+	issue = ValidationIssue(Rule, full + ": write " + name, lineNumber)
+	IsUnique(folder, name) then issue else ValidationIssue("", "", 0)
 CheckTwo(folder Text, name Text, lineNumber Number) ValidationIssue slow
-	Ambiguous.CheckTwo("Asking", "Kata", 1).ruleName is Rule
-	full = folder + "/" + name
-	ValidationIssue(Rule, IsUnique(name) then full + ": write " + name else full + ": write package/" + full, lineNumber)
-IsUnique(name Text) Boolean slow
-	Sample.IsUnique("TypeInference") and Ambiguous.IsUnique("Kata") is false
-	isOwn = path is not "" and File(Path(path.Replace("\\", "/")).PathOnly.text + "/" + name + ".strict").Exists
-	isOwn or names.Count(name) <= 1
+	Sample.CheckTwo("GameData", "SheetRow", 1).ruleName is Rule
+	Ambiguous.CheckTwo("Asking", "Kata", 1).ruleName is ""
+	issue = ValidationIssue(Rule, folder + "/" + name + ": write " + name, lineNumber)
+	IsUnique(folder, name) then issue else ValidationIssue("", "", 0)
+IsUnique(folder Text, name Text) Boolean slow
+	Sample.IsUnique("Expressions", "TypeInference") and Ambiguous.IsUnique("Asking", "Kata") is false
+	ownFolder = path is "" then "" else Path(path.Replace("\\", "/")).PathOnly.text
+	hasOwn = ownFolder is not "" and File(ownFolder + "/" + name + ".strict").Exists
+	hasOwn and Path(ownFolder).FileName.text is folder or names.Count(name) <= 1
 IsType(token Text) Boolean
 	Sample.IsType("Kata") and Sample.IsType("1") is false and Sample.IsType("x") is false
 	token.Length > 0 and token(0) is token(0).Upper and token(0) is not token(0).Lower
+ProjectNames(root Text) Texts slow
+	"Vector2" is in QualifiedTypes.ProjectNames(".")
+	ResolveCheck.TypeNames(TypeNames("").Gather(ResolveCheck.Tree(root)))
 Packages(root Text) Texts slow
 	"Strict" is in QualifiedTypes.Packages(".")
 	file = File(root + "/README.md")

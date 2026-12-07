@@ -20,6 +20,7 @@ Find(path Text, lines Texts) Texts
 	Sample.Find("./A/T.strict", List(Text) + "has number").First.EndsWith(NameLimit.Rule + ": T")
 	Sample.Find("./Bag.strict", List(Text) + "has number").Length is 0
 	typeName = Path(path).FileName.RemoveExtension.text
-	for ParameterLimit(lines).Issues + Names(lines, typeName).Issues + NameLimit(lines, typeName).Type
+	found = ParameterLimit(lines).Issues + Names(lines, typeName).Issues + NameLimit(lines, typeName).Type
+	for found + TypePrefixes(path, lines).Issues
 		if value.ruleName is in RuleExceptions.Rules
 			RuleExceptions.None.Shorten(path) + ": " + value

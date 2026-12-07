@@ -31,6 +31,16 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	computed = ResolveCheck.Inference(files)
 	Write(path, files, stamps, computed)
 	computed
+ChosenFiles(file Text, files Texts) Texts slow
+	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
+	if ResolveCheck.TypeNames(files).Unique.Length is files.Length
+		return files
+	base = Directory.Files(root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root, "*.strict")
+	TypeChoice(Fusion.Read(file), base).Chosen(files, file)
+ForFile(file Text, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
+	Sample.ForFile("Logger.strict", FileCompiler.Logging, Logged) is Logged
+	chosen = ChosenFiles(file, files)
+	chosen is files then inference else Load(chosen, stamped)
 IsLeaf(files Texts) Boolean
 	firstFolder = Path(files.First).PathOnly.text
 	firstFolder is not Path(files(1)).PathOnly.text and firstFolder is not TypeSource.Root and firstFolder is not "."

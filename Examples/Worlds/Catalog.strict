@@ -1,0 +1,4 @@
+has scene Starfall/Scene
+Count Number
+	Catalog(Scene).Count is 3
+	scene.Units.Length

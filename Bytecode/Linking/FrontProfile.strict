@@ -9,6 +9,9 @@ Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept
 	entry = withTests then TestCodegen(main, isQuiet, selection, kept).Entry else main.Entry
 	Phases.Report("Frontend / main codegen (" + entry.methods.Length + " methods)", started)
 	entry
+Keep(isJudged Boolean, seeds List(TypeEntry)) List(MethodEntry)
+	FrontProfile.Keep(false, List(TypeEntry)).Length is 0
+	isJudged then Tests(seeds.First.methods) else List(MethodEntry)
 Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(Text), isRepeated = false) LinkRound
 	started = Process.Elapsed
 	seeded = Seed(entry, types, signatures)

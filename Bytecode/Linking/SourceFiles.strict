@@ -14,8 +14,11 @@ Of(path Text, others Texts = List(Text)) Texts slow
 		if File(value).Exists
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
 	base = Directory.Files(root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root, "*.strict")
-	reached = Traverse(Add(IndexPaths(start), base), start, base, List(Text), types)
-	TypeChoice(FileCompiler.Normalize(path) is in start then Fusion.Read(path) else List(Text), base).Chosen(reached, path)
+	reached = Traverse(Add(IndexPaths(start), base), start, base, List(Text), types, others.Length is 0)
+	if others.Length > 0
+		return reached
+	lines = FileCompiler.Normalize(path) is in start then Fusion.Read(path) else List(Text)
+	TypeChoice(lines, base).Chosen(reached, path)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
@@ -48,7 +51,7 @@ WithProject SourceFiles
 	for ResolveCheck.Tree(".")
 		files = files + Directory.Files(value, "*.strict")
 	SourceFiles(root, files, indexed)
-Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), folders = TypeFolders.None) Texts slow
+Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), folders = TypeFolders.None, isSingle = false) Texts slow
 	"./Compression/Inflate.strict" is in Plain.Traverse(Compressed, Imaging, List(Text))
 	if frontier.Length is 0
 		return reached
@@ -56,13 +59,18 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	for frontier
 		names = names + Mention(value)
 	mentioned = names.Unique
-	heads = Heads(frontier)
 	unmatched = Mentions.Unmatch(mentioned, known) - searched
 	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
 	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
 	grown = unmatched.Length is 0 then known else Add(known, TypeChoice(known).Unique(indexed.Files(unmatched)))
+	baseRoot = root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root
+	base = isSingle then Directory.Files(baseRoot, "*.strict") else List(Text)
+	mutable next = isSingle then List(Mutable(Text)) else Matching(mentioned + Heads(frontier), grown)
+	for isSingle then frontier else List(Text)
+		matches = Matching(Mention(value) + Heads(List(Text) + value), grown)
+		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
 	visited = Add(reached, frontier)
-	Traverse(grown, Matching(mentioned + heads, grown) - visited, visited, searched + unmatched, indexed)
+	Traverse(grown, next - visited, visited, searched + unmatched, indexed, isSingle)
 Matching(names Texts, files Texts) Texts
 	SourceFiles(".").Traverse(Imaging, List(Text), Imaging) is Imaging
 	SourceFiles(".").Matching(("Vector2s", "Missing"), Imaging + "./Math/Vector2.strict") is ("./Math/Vector2.strict")
