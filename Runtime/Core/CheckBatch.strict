@@ -1,0 +1,66 @@
+constant Root = "obj/TestBatch"
+constant SlowFile = Root + "/SlowBatch.strict"
+constant MixedFile = Root + "/MixedBatch.strict"
+constant BinaryPath = Root + "/obj/MixedBatch.strictbinary"
+constant ChurnCount = 6
+constant SlowBudget = 1.8
+constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=checkbatch&& ", "env -u STRICT_SERVER STRICT_SLOT=checkbatch ")
+constant SpinLines = ("Spin Number", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 0.25", "		count = count + 1", "	count > 0 then 1 else 0")
+constant SlowHead = ("Slow0(first Number) Number", "	Slow0(1) is 1", "	Slow0(2) is 2", "	Slow0(3) is 3", "	Slow0(4) is 4", "	Slow0(5) is 5")
+constant SlowMore = ("	Slow0(6) is 6", "	Slow0(7) is 7", "	Slow0(8) is 8", "	Slow0(9) is 9", "	Slow0(10) is 10", "	Spin + first - 1")
+constant FastTail = ("Fast1(first Number, second Number) Number", "	Fast1(2, 3) is 5", "	first + second")
+constant MixedHead = ("A0(first Number, second Number) Number", "	A0(2, 3) is 5", "	first + second", "A1(first Number) Number", "	A1(1) is 2", "	first +", "A2(first Number) Number", "	A2(1) is 1", "	UnknownBatchType + first")
+constant MixedMid = ("A3(first Number) Number", "	A3(1) is 1", "	missingBatchName + first", "A4(first Number) Number", "	A4(1) is 1", "	first + 2", "	first")
+constant MixedTail = ("A5(first Number, second Number) Number", "	A5(2, 3) is 5", "	first + second + 1", "A6(first Number) Number", "	A6(4) is 8", "	first * 2", "A7(first Number) Number", "	A7(1) is 1", "	A0(1, 2)", "	first")
+constant ExpectedErrors = (":line 6: ParsingFailed: first +", ":line 9: TypeNotFound: UnknownBatchType", ":line 12: NameNotFound: missingBatchName", ":line 15: UnusedValueMustBeRemoved: first + 2", ":line 25: ResultMustBeUsed: A0(1, 2)")
+constant ExpectedTests = ("Test passed: A0(2, 3) is 5 in A0 at ", ":line 2 ", "Test failed: A5(2, 3) is 5 in A5 at ", ":line 18 ", "Test passed: A6(4) is 8 in A6 at ", ":line 21 ")
+Run Number
+	CheckAll
+	0
+CheckAll slow
+	if Directory.Exists(Root)
+		Directory.Delete(Root)
+	Directory.Create(Root)
+	ChurnWarmServer
+	CheckSlowStop
+	CheckMixedBatch
+	Directory.Delete(Root)
+ChurnWarmServer slow
+	for Range(0, ChurnCount)
+		trial = Root + "/Trial" + value + ".strict"
+		File(trial).Write(("Go(first Number) Number", "	Go(2) is 3", "	first + 1"))
+		CheckTests.CheckPass(CheckTests.RunTests("test " + trial + " unit", Served), "All tests passed", "Churn" + value)
+		File(trial).Delete
+CheckSlowStop slow
+	File(SlowFile).Write(SlowHead + SlowMore + SpinLines + FastTail)
+	VerifySlow(CheckTests.Alone, "SlowAlone")
+	VerifySlow(Served, "SlowServed")
+	CheckTests.CheckFail(CheckTests.RunTests("test " + SlowFile + " unit native", CheckTests.Alone), "Slow0(1)", "SlowNat")
+VerifySlow(env Texts, tag Text) slow
+	started = Process.Elapsed
+	result = CheckTests.RunTests("test " + SlowFile + " unit", env)
+	elapsed = Process.Elapsed - started
+	VerifySlowOutput(result, tag)
+	if elapsed > SlowBudget
+		return Error(tag + "TooSlow: " + elapsed.Round(3) + "s\n" + result.Output)
+VerifySlowOutput(result ProcessResult, tag Text) slow
+	CheckTests.CheckFail(result, "Test too slow: Slow0(1) is 1 in Slow0 at ", tag + "First")
+	CheckTests.CheckFail(result, "0 tests failed, 1 too slow, 0 not judged in ", tag + "Summary")
+	CheckTests.CheckFail(result, "Test passed: Fast1(2, 3) is 5 in Fast1 at ", tag + "Sibling")
+	if "Slow0(2)" is in (result.Output + result.error)
+		return Error(tag + "RanRemainingSlowTests:\n" + result.Output)
+CheckMixedBatch slow
+	File(MixedFile).Write(MixedHead + MixedMid + MixedTail)
+	VerifyMixed(CheckTests.RunTests("test " + MixedFile + " unit", CheckTests.Alone), "MixedAlone")
+	VerifyMixed(CheckTests.RunTests("test " + MixedFile + " unit", Served), "MixedServed")
+	VerifyMixed(CheckTests.RunTests("test " + MixedFile + " unit native", CheckTests.Alone), "MixedNative")
+VerifyMixed(result ProcessResult, tag Text) slow
+	combined = result.Output + result.error
+	if result.exitCode is 0 or File(BinaryPath).Exists
+		return Error(tag + "ShouldFailUncached: exit=" + result.exitCode + "\n" + combined)
+	for ExpectedErrors
+		if combined.Split(value).Length is not 2
+			return Error(tag + "MissingOrDuplicateError " + value + ":\n" + combined)
+	for ExpectedTests
+		if value is not in combined
+			return Error(tag + "MissingTestVerdict " + value + ":\n" + combined)

@@ -84,7 +84,7 @@ CheckLazy(folder Text) slow
 		return Error("FixtureInitializedTooEarly: " + lazy.Output)
 	File(folder + "/SetupBudget.strict").Write(SetupBudgetCode)
 	setup = RunTests("test " + folder + "/SetupBudget.strict unit", Pooled)
-	CheckFail(setup, "0 tests failed, 3 too slow, 0 not judged in ", "SetupBudget")
+	CheckFail(setup, "0 tests failed, 1 too slow, 0 not judged in ", "SetupBudget")
 	CheckFail(setup, "Test passed: SetupBudget.Next is 4", "AfterSetup")
 	CheckHangs(folder)
 CheckHangs(folder Text) slow

@@ -10,6 +10,7 @@ Run Number
 	for Orders
 		Check(value)
 	Directory.Delete(Folder)
+	CheckBatch.CheckAll
 	logger.Log("Every candidate is judged in every order of building and other ones")
 	0
 Check(order Text) slow

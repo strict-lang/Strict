@@ -80,14 +80,18 @@ Method(start Number, block CodeBlock) CodeBlock slow
 	Even.Method(0, Counter).instructions.Index(EvenPassed) > 0
 	TestCodegen(Even.types, true).Method(0, Counter).instructions.Index(EvenPassed) is -1
 	Even.Method(0, Counter).instructions.Last.line is 2
+	Even.Method(0, Counter).instructions.Last.payload is (0)
 	TestCodegen(Even.types, false, "Missing").Tests.First.instructions.Length is 3
 	header = HeaderTokens(Tokenizer(types.lines(start)).Tokens)
 	name = header.tokens(0)
 	kind = header.ReturnsSlow then "Budgeted" else TypeSource.IsSlow(types.fullName, header) then "Slow" else ""
-	mutable result = block.Declare(" slow test", kind).Declare(CodeBlock.ErrorMarker, name).Declare(" setup", "")
+	scoped = block.WithNextId.Declare(" slow test", kind).Declare(CodeBlock.ErrorMarker, name)
+	mutable result = scoped.Declare(" setup", "").Declare(" slow end", block.nextId to Text)
 	for TestLines(types.Generator).Tests(BodyParser(types.lines).Method(start + 1), block)
 		result = MethodCodegen(types.Generator).Line(Line(value, name, result.At(0)), result.instructions.Length, value.line)
-	result
+	end = InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId)
+	isEmpty = result.instructions.Length is block.instructions.Length
+	isEmpty then block else result.Add(InstructionEntry(end, line = result.instructions.Last.line))
 Line(line Node, method Text, code CodeBlock) CodeBlock slow
 	Even.Line(OneIsOne, "IsEven", Counter).instructions.Length > 4
 	Even.Line(Declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable
@@ -118,8 +122,9 @@ Report(finished CodeBlock, place Text, isDeclared Boolean) CodeBlock slow
 	timed = TestReports.Judge(finished, IsBudgeted(finished))
 	late = timed.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, timed.nextId)).WithNextId
 	counted = TestReports.Count(TimeTest(late, "Test too slow: " + place), SlowStep)
-	slow = isDeclared then Start(counted.Declare(" setup", "stopped"), place) else counted
-	skip = slow.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, slow.nextId)).WithNextId
+	end = counted.scope.TypeOf(" slow end")
+	target = end is "" then counted.nextId else end to Number
+	skip = counted.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, target)).WithNextId
 	quick = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
 	error = InstructionEntry.Print("Test error: " + place)
 	printed = Get(isDeclared then quick.Add(error) else TimeTest(quick, "Test failed: " + place))

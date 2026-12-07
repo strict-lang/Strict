@@ -1,0 +1,211 @@
+has compiler FileCompiler
+has path Text
+has root Text = "."
+has already Texts = List(Text)
+has chosen Texts = List(Text)
+constant Prefix = "SkippedStub"
+constant LineTag = ":line "
+constant MaxRounds = 8
+constant ZeroCode = 48
+constant NineDigit = 9
+constant DecimalBase = 10
+constant Sample = BrokenMethods(FileCompiler(true), "A.strict")
+constant SampleLines = ("A0 Number", "	A0 is 1", "	1", "A1 Number", "	1 +", "A2 Number", "	A2 is 2", "	2")
+constant StubbedSample = ("A0 Number", "	A0 is 1", "	1", "SkippedStub3 Number", "	0", "A2 Number", "	A2 is 2", "	2")
+constant MemberLines = ("has count Number", "A0 Number", "	count", "A1 Number", "	missing")
+constant UnusedError = "ResultMustBeUsed: 1 + 2 in A.strict:line 2, use"
+Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound slow
+	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
+	source = FileCompiler.Normalize(path)
+	raw = Fusion.Read(source)
+	if File(source).Exists is false or Text.Combine(raw, "").Trim is "" or FileCompiler.IsMarked(File(source).ReadBytes)
+		return FileCompiler.Unlinked
+	if isTested is false
+		if problem is not ""
+			logger.Log(BrokenMethods(compiler, source, root).CodegenIssue(raw, 0, problem))
+		return FileCompiler.Unlinked
+	allFiles = files.Length > 0 then files else SourceFiles(root).Of(source)
+	selected = InferenceDisk(root).ChosenFiles(source, allFiles)
+	current = selected is files and inference.types.names.Length > 0 then inference else InferenceDisk(root).Load(selected)
+	logged = BrokenMethods(compiler, source, root).AlreadyLogged(raw, selected, current, problem)
+	BrokenMethods(compiler, source, root, logged, selected).CompileClean(raw, known)
+AlreadyLogged(raw Texts, selected Texts, current TypeInference, problem Text) Texts slow
+	Sample.AlreadyLogged(SampleLines, List(Text), InferenceDisk.Empty, "x").Length is 0
+	if problem is not ""
+		return List(Text)
+	first = compiler.Problems(List(Text) + path).First
+	if first is not ""
+		return List(Text) + first
+	missing = compiler.judged is 0 then Mentions(raw).Missing(selected) else List(Text)
+	resolved = missing.Length > 0 then List(Text) else ResolveCheck.Resolve(path, current, compiler.judged)
+	missing.Length > 0 then List(Text) + ("missing:" + missing.First) else resolved
+CompileClean(raw Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
+	syntaxClean = CleanSyntax(raw)
+	if syntaxClean.Length is 0
+		return FileCompiler.Unlinked
+	wasMemory = File(path).Exists and File(path).Modified is 0
+	saved = wasMemory then File(path).ReadText else ""
+	stubbed = CleanTyped(CleanMissing(syntaxClean))
+	round = HasHealthy(stubbed) then LinkStubbed(stubbed, known) else FileCompiler.Unlinked
+	File(path).InMemory(wasMemory then saved else "")
+	round
+LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
+	File(path).InMemory(Text.Combine(stubbed, "\n"))
+	inferred = InferenceDisk(root).Load(chosen)
+	fused = Fusion(stubbed, Path(path).PathOnly.text).Fused
+	fullName = FileCompiler.FullName(path, root)
+	main = TypeCodegen(fullName, fused, inferred, FileCompiler.FullNames(chosen, root), compiler.isOptimizing)
+	entry = FrontProfile.Entry(main, true, compiler.isQuiet, compiler.selection)
+	if entry is Error
+		logger.Log(CodegenIssue(stubbed, 0, entry.Name))
+		return FileCompiler.Unlinked
+	linked = FrontProfile.Link(Linker(root, main, known, BinarySources(chosen).Stamped), entry)
+	checked = linked is Error then List(TypeEntry) else compiler.Check(linked.linker, linked.entries, path, inferred)
+	linked is Error then FileCompiler.Unlinked else LinkHomes(linked.With(checked)).Saved
+HasHealthy(lines Texts) Boolean
+	Sample.HasHealthy(SampleLines)
+	Sample.HasHealthy(List(Text) + "SkippedStub0 = 0") is false
+	for lines
+		if TypeShape(lines).IsMethodHeader(value) and value.StartsWith(Prefix) is false
+			return true
+	false
+DropIssues(lines Texts, issues Texts, skipFirst = false) Texts slow
+	Sample.DropIssues(SampleLines, List(Text) + "A.strict:line 5: ParsingFailed: 1 +", true)(3) is "SkippedStub3 Number"
+	mutable current = lines
+	for issues
+		if (skipFirst and index is 0) is false and value is not in already
+			logger.Log(value)
+		method = current.Length is 0 then Number.NotFound else MethodAt(current, LineFrom(value) - 1)
+		current = method < 0 then List(Text) else Stub(current, method)
+	current
+CleanSyntax(lines Texts) Texts slow
+	mutable current = lines
+	for Range(0, lines.Length + 1)
+		ascii = Ascii.Issue(path, current)
+		broken = FileCompiler.Unparsable(current)
+		issue = broken < 0 then ascii else ResolveCheck.Locate(path, broken + 1, FileCheck.Problem(current, broken))
+		if issue is "" or current.Length is 0
+			return current
+		current = DropIssues(current, List(Text) + issue)
+	List(Text)
+CleanMissing(lines Texts) Texts slow
+	mutable current = lines
+	for Range(0, lines.Length + 1)
+		missing = current.Length > 0 and compiler.judged is 0 then Mentions(current).Missing(chosen) else List(Text)
+		if missing.Length is 0
+			return current
+		isFirst = index is 0 and "missing:" + missing.First is in already
+		current = DropIssues(current, List(Text) + MissingIssue(current, missing.First), isFirst)
+	List(Text)
+MissingIssue(lines Texts, type Text) Text slow
+	Sample.MissingIssue(("Run Number", "	Numbr"), "Numbr").StartsWith("A.strict:line 2: TypeNotFound: Numbr")
+	hidden = Mentions(lines).Hidden(path, type)
+	if hidden is not ""
+		return hidden
+	mutable line = 0
+	for lines
+		if line is 0 and type is in Tokenizer(value).Tokens
+			line = index + 1
+	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
+	projectNote = "TypeNotFound: " + type + " used in " + path + " is in " + above + FileCompiler.Project
+	detail = above is "" then "TypeNotFound: " + type + FileCompiler.Tips else projectNote
+	ResolveCheck.Locate(path, line > 0 then line else FileCompiler.LineOf(lines, type), detail)
+CleanTyped(lines Texts) Texts slow
+	mutable current = lines
+	for Range(0, MaxRounds)
+		File(path).InMemory(current.Length > 0 then Text.Combine(current, "\n") else Prefix + "0 = 0")
+		inferred = current.Length > 0 then InferenceDisk(root).Load(chosen) else InferenceDisk.Empty
+		issues = current.Length > 0 then ResolveCheck.Resolve(path, inferred, 0) else List(Text)
+		next = issues.Length > 0 then DropIssues(current, issues) else CleanCodegen(current, inferred)
+		if next is current or HasHealthy(next) is false
+			return next
+		current = next
+	List(Text)
+CleanCodegen(lines Texts, inferred TypeInference) Texts slow
+	fused = Fusion(lines, Path(path).PathOnly.text).Fused
+	fullName = FileCompiler.FullName(path, root)
+	main = TypeCodegen(fullName, fused, inferred, FileCompiler.FullNames(chosen, root), compiler.isOptimizing)
+	tester = TestCodegen(main, compiler.isQuiet, compiler.selection)
+	baseScope = main.Generator.target.shape.MemberScope.With("failed", "Number")
+	block = CodeBlock(List(InstructionEntry), 0, 0, baseScope.With("started", "Number").With("elapsed", "Number"))
+	mutable current = lines
+	for lines
+		if TypeShape(lines).IsMethodHeader(value) and value.StartsWith(Prefix) is false
+			problem = MethodProblem(main, tester, block, index)
+			current = problem is "" then current else DropIssues(current, List(Text) + CodegenIssue(current, index, problem))
+	current
+MethodProblem(main TypeCodegen, tester TestCodegen, block CodeBlock, start Number) Text slow
+	compiled = main.Method(start)
+	if compiled is Error
+		return compiled.Name
+	if tester.IsIncluded(main.lines(start)) is false
+		return ""
+	tested = tester.Method(start, block)
+	tested is Error then tested.Name else ""
+CodegenIssue(lines Texts, header Number, problem Text) Text
+	Sample.CodegenIssue(("Run", "	1 + 2", "	3"), 0, UnusedError) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
+	Sample.CodegenIssue(("Run", "	for 3"), 0, "LoopBodyMissing: body") is "A.strict:line 2: LoopBodyMissing: body"
+	inPos = problem.IndexOf(" in ")
+	linePos = problem.IndexOf(LineTag)
+	if inPos < 0 or linePos <= inPos
+		return ResolveCheck.Locate(path, SnippetLine(lines, header, problem), problem)
+	after = problem.Substring(linePos + LineTag.Length)
+	comma = after.IndexOf(",")
+	line = LineFrom(problem)
+	tail = comma < 0 then "" else after.Substring(comma)
+	ResolveCheck.Locate(path, line > 0 then line else header + 1, problem.Substring(0, inPos) + tail)
+SnippetLine(lines Texts, header Number, problem Text) Number
+	Sample.SnippetLine(("Run", "	let x = 1", "	for 3"), 0, "LoopBodyMissing: body") is 3
+	Sample.SnippetLine(("Run", "	items.Add(1)", "	0"), 0, "IgnoredCallMustNotChange: items.Add(1), use it") is 2
+	colon = problem.IndexOf(": ")
+	comma = problem.IndexOf(",")
+	extracted = colon > 0 and comma > colon then problem.Substring(colon + 2, comma - colon - 2) else ""
+	target = problem.StartsWith("LoopBodyMissing:") then "for" else extracted
+	for Range(header + 1, MethodEnd(lines, header) + 1)
+		if target is not "" and lines(value).IndexOf(target) >= 0
+			return value + 1
+	header + 1
+LineFrom(text Text) Number
+	Sample.LineFrom("Batch.strict:line 14: NameNotFound: x") is 14
+	Sample.LineFrom("ResultMustBeUsed: x in A.strict:line 9, assign") is 9
+	Sample.LineFrom("unlocated") is 0
+	at = text.IndexOf(LineTag)
+	mutable result = 0
+	for at < 0 then "" else text.Substring(at + LineTag.Length)
+		digit = value.number - ZeroCode
+		if digit < 0 or digit > NineDigit
+			return result
+		result = result * DecimalBase + digit
+	result
+MethodAt(lines Texts, position Number) Number
+	Sample.MethodAt(SampleLines, 4) is 3 and Sample.MethodAt(MemberLines, 0) is -1
+	if position < 0 or position >= lines.Length
+		return Number.NotFound
+	for Range(0, position + 1)
+		candidate = position - value
+		if TypeShape(lines).IsMethodHeader(lines(candidate))
+			return candidate
+		if TypeShape(lines).IsMemberLine(lines(candidate))
+			return Number.NotFound
+	Number.NotFound
+MethodEnd(lines Texts, header Number) Number
+	Sample.MethodEnd(SampleLines, 0) is 2 and Sample.MethodEnd(SampleLines, 3) is 4
+	Sample.MethodEnd(("A0 Number", "A1 Number", "	1"), 0) is 0
+	Sample.MethodEnd(("A0 Number", "	1", ""), 0) is 1
+	mutable last = header
+	for Range(header + 1, lines.Length)
+		if TypeShape(lines).IsMethodHeader(lines(value)) or TypeShape(lines).IsMemberLine(lines(value))
+			return last
+		last = lines(value).Trim is "" then last else value
+	last
+Stub(lines Texts, header Number) Texts
+	Sample.Stub(SampleLines, 3) is StubbedSample
+	Sample.Stub(("A0 Number", "A1 Number", "	1"), 0) is ("SkippedStub0 = 0", "A1 Number", "	1")
+	end = MethodEnd(lines, header)
+	for lines
+		if index < header or index > end
+			value
+		else if index is header
+			end is header then Prefix + header + " = 0" else Prefix + header + " Number"
+		else
+			index is end then "	0" else "	let skip" + index + " = 0"

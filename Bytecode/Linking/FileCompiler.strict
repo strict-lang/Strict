@@ -76,16 +76,18 @@ Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	paths
 Locate(path Text, type Text) Texts
 	normalized = Normalize(path)
-	hidden = Mentions(File(normalized).ReadLines).Hidden(path, type)
+	lines = File(normalized).ReadLines
+	hidden = Mentions(lines).Hidden(path, type)
 	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
 	if hidden is not "" or above is not ""
-		logger.Log(hidden is "" then "TypeNotFound: " + type + " used in " + path + " is in " + above + Project else hidden)
+		found = "TypeNotFound: " + type + " used in " + path + " is in " + above + Project
+		logger.Log(hidden is "" then ResolveCheck.Locate(path, LineOf(lines, type), found) else hidden)
 		return List(Text)
 	if normalized.StartsWith("./") and normalized.IndexOf("/../") < 0
 		found = Repositories(".").Download(type)
 		if found is not ""
 			return SourceFiles(".").Folder(found)
-	logger.Log(ResolveCheck.Locate(path, LineOf(File(path).ReadLines, type), "TypeNotFound: " + type + Tips))
+	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), "TypeNotFound: " + type + Tips))
 	List(Text)
 Problems(files Texts) Texts slow
 	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")

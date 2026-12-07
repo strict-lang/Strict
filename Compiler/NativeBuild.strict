@@ -57,8 +57,17 @@ Emit(base Text, root Text) Text
 	cached = module.memory
 	ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
-	Compile(path, root, true, isCounting, sources, emission)
-	RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	built = Compile(path, root, true, isCounting, sources, emission)
+	if built is not Error
+		return RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	broken = BrokenMethods(FileCompiler(false, selection), path, root)
+	recovered = Directory.Exists(path) then List(TypeEntry) else broken.Recover("", sources).entries
+	if recovered.Length is 0
+		return built
+	NativeBuild(value, gated = recovered).Compile(path, root, true, isCounting, sources, emission)
+	code = RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	File(Output(path, false) + ".mlir").Delete
+	1 + code
 Device(program Text, base Text, root Text) Text
 	NativeBuild.Device("module {\n}", "A", ".") is "module {\n" + PtxCache.Empty
 	NativeBuild(isWeb = true).Device("module {\n" + GpuEmit.Marker + "\n  x\n}", "Web", ".").Length > 0
