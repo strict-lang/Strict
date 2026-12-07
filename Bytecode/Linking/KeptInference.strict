@@ -79,7 +79,8 @@ Replaced(files Texts, at Number) KeptInference
 	Writing.Replaced(Pair, 1).joined is ResolveCheck.Inference(Pair)
 	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
 	shapes = base.shapes.Slice(0, at) + shape + base.shapes.Slice(at + 1, base.shapes.Length - at - 1)
-	indexed = TypeInference(KnownTypes(raw.types, positions = ResolveCheck.Positions(raw.types.names)), raw.constants)
+	positions = FolderTypes(files, shapes).Positions(raw.types.names)
+	indexed = TypeInference(KnownTypes(raw.types, positions = positions), raw.constants)
 	typed = Inferring(files, shapes, base.templates).InferScope(indexed, at)
 	methods = refined.types.methods.Slice(0, at) + typed + refined.types.methods.Slice(at + 1, files.Length - at - 1)
 	KeptInference(value, joined = TypeInference(KnownTypes(refined.types, methods = methods), refined.constants))
@@ -133,7 +134,7 @@ Whole(kept TypeInference, leaf TypeInference, at Number, files Texts) TypeInfere
 	members = Among(kept.types.members, at, leaf.types.members)
 	methods = Among(kept.types.methods, at, leaf.types.methods)
 	parameters = Among(kept.types.parameters, at, leaf.types.parameters)
-	types = KnownTypes(names, members, methods, parameters, ResolveCheck.Positions(names))
+	types = KnownTypes(names, members, methods, parameters, FolderTypes(files).Positions(names))
 	TypeInference(types, Among(kept.constants, at, leaf.constants))
 Among(scopes Scopes, at Number, added Scopes) Scopes
 	Empty.Among(KnownTypes.NoMemberPair, 1, List(Scope) + KnownTypes.CountMembers)(1) is KnownTypes.CountMembers

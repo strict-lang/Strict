@@ -83,7 +83,7 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 		return declared
 	known = types.MembersOf(type)
 	for FromNames(type)
-		(type is TypeName and known.names.Length is 0 then shape.MemberScope else known).TypeOf(value)
+		(type is TypeName and known.names is not shape.MemberScope.names then shape.MemberScope else known).TypeOf(value)
 FromNames(type Text, argumentTypes Texts = List(Text)) Texts
 	Plain.FromNames("Greeter") is ("text")
 	Ranges.FromNames("Range") is ("Start", "ExclusiveEnd")
@@ -183,7 +183,8 @@ IsMember(type Text, name Text) Boolean
 	CallTarget(KnownTypes.Sample, TypeShape("has Twice Count"), "Strict/C", List(Text)).IsMember("C", "Twice")
 	CallTarget(NoTypes, TypeShape("has x x"), "Strict/C", List(Text)).IsMember("C", "x")
 	known = types.MembersOf(type)
-	member = (type is TypeName and known.names.Length is 0 then shape.MemberScope else known).TypeOf(name)
+	own = shape.MemberScope
+	member = (type is TypeName and known.names is not own.names then own else known).TypeOf(name)
 	member is not "" and (member is not name or types.MethodsOf(member).TypeOf(name) is "")
 Holding(type Text, name Text) Text
 	CallTarget(NoTypes, TypeShape("has a A"), "Strict/C", List(Text)).Holding("C", "x") is "a"
@@ -201,7 +202,7 @@ Holder(type Text, name Text) Text
 	Reading.Holder("Disk", "ReadBytes") is ""
 	Treed.Holder("Tree", "First") is "children"
 	known = types.MembersOf(type)
-	members = type is TypeName and known.names.Length is 0 then shape.MemberScope else known
+	members = type is TypeName and known.names is not shape.MemberScope.names then shape.MemberScope else known
 	for members.names
 		fields = types.MembersOf(members.types(index))
 		provides = types.MethodsOf(members.types(index)).TypeOf(name) is not "" or fields.TypeOf(name) is not ""
