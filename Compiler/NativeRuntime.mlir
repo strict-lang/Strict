@@ -1,6 +1,7 @@
   llvm.func @llvm.eh.unwind.init()
   llvm.func @exit(i32)
   llvm.func @memset(!llvm.ptr, i32, i64) -> !llvm.ptr
+  llvm.func @memcmp(!llvm.ptr, !llvm.ptr, i64) -> i32
   llvm.func @sin(f64) -> f64
   llvm.func @cos(f64) -> f64
   llvm.func @tan(f64) -> f64
@@ -15752,7 +15753,7 @@
     cf.cond_br %identical, ^done(%identical : i1), ^compare(%a, %b, %size : !llvm.ptr, !llvm.ptr, i64)
   ^compare(%leftPtr: !llvm.ptr, %rightPtr: !llvm.ptr, %cmpSize: i64):
     %zero = arith.constant 0 : i32
-    %compared = llvm.call @strncmp(%leftPtr, %rightPtr, %cmpSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%leftPtr, %rightPtr, %cmpSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %same = arith.cmpi eq, %compared, %zero : i32
     cf.br ^done(%same : i1)
   ^done(%isEqual: i1):
@@ -17820,7 +17821,7 @@
     cf.cond_br %isEmpty, ^found, ^plain_cmp
   ^plain_cmp:
     %izero = arith.constant 0 : i32
-    %compared = llvm.call @strncmp(%valuePtr, %itemPtr, %itemSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %compared = llvm.call @memcmp(%valuePtr, %itemPtr, %itemSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
     %same = arith.cmpi eq, %compared, %izero : i32
     cf.cond_br %same, ^found, ^plain_loop(%next : i64)
   ^span_compare(%valBits: i64, %nextIndex: i64):
