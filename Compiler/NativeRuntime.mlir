@@ -4531,12 +4531,7 @@
     %located:5 = func.call @strict_gc_locate(%target) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
     %unset = llvm.mlir.zero : !llvm.ptr
     %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
-    %end = arith.addi %located#1, %located#2 : i64
-    %inside = func.call @strict_gc_within(%holder, %located#1, %end) : (i64, i64, i64) -> i1
-    %no = arith.constant false
-    %outside = arith.cmpi eq, %inside, %no : i1
-    %pinning = arith.andi %found, %outside : i1
-    cf.cond_br %pinning, ^check, ^done
+    cf.cond_br %found, ^check, ^done
   ^check:
     %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %flagByte = llvm.load %flags atomic monotonic {alignment = 2 : i64} : !llvm.ptr -> i16
@@ -4544,7 +4539,14 @@
     %pinned = arith.andi %flagByte, %pinnedFlag : i16
     %noFlags = arith.constant 0 : i16
     %isPinned = arith.cmpi ne, %pinned, %noFlags : i16
-    cf.cond_br %isPinned, ^done, ^pin
+    cf.cond_br %isPinned, ^done, ^outsideCheck
+  ^outsideCheck:
+    %noHolder = arith.cmpi eq, %holder, %zero : i64
+    cf.cond_br %noHolder, ^pin, ^withinCheck
+  ^withinCheck:
+    %end = arith.addi %located#1, %located#2 : i64
+    %inside = func.call @strict_gc_within(%holder, %located#1, %end) : (i64, i64, i64) -> i1
+    cf.cond_br %inside, ^done, ^pin
   ^pin:
     %old = llvm.atomicrmw _or %flags, %pinnedFlag monotonic : !llvm.ptr, i16
     cf.br ^done
@@ -6972,7 +6974,6 @@
   ^card:
     %nine = arith.constant 9 : i64
     %index = arith.shrui %offset, %nine : i64
-    func.call @strict_gc_unscanned(%index) : (i64) -> ()
     %cardsSlot = llvm.mlir.addressof @strict_gc_cards : !llvm.ptr
     %cardsBits = llvm.load %cardsSlot : !llvm.ptr -> i64
     %cards = llvm.inttoptr %cardsBits : i64 to !llvm.ptr
@@ -6982,6 +6983,7 @@
     %isClean = arith.cmpi eq, %state, %clean : i8
     cf.cond_br %isClean, ^aged, ^done
   ^aged:
+    func.call @strict_gc_unscanned(%index) : (i64) -> ()
     // 1 marks a card of a page holding old objects, 2 one of a page of young objects only: later writes see it set,
     // the next collection clears both before it marks anything and scans only the first; filling a young object made
     // in a free slot of an old page leaves the card clean (a mutation run listed 600 000 such cards per collection)
@@ -13844,19 +13846,25 @@
   func.func private @strict_gc_filling_done(%list: f64) {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
+    %mask = arith.constant 63 : i64
     %entries = arith.constant 64 : i64
     %bits = arith.bitcast %list : f64 to i64
     %ring = llvm.mlir.addressof @strict_gc_filling : !llvm.ptr
-    cf.br ^loop(%zero : i64)
-  ^loop(%index: i64):
-    %more = arith.cmpi ult, %index, %entries : i64
+    %nextSlot = llvm.mlir.addressof @strict_gc_filling_next : !llvm.ptr
+    %next = llvm.load %nextSlot : !llvm.ptr -> i64
+    %last = arith.subi %next, %one : i64
+    cf.br ^loop(%zero, %last : i64, i64)
+  ^loop(%checked: i64, %cursor: i64):
+    %more = arith.cmpi ult, %checked, %entries : i64
     cf.cond_br %more, ^entry, ^done
   ^entry:
+    %index = arith.andi %cursor, %mask : i64
     %slot = llvm.getelementptr %ring[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x i64>
     %entry = llvm.load %slot : !llvm.ptr -> i64
-    %next = arith.addi %index, %one : i64
+    %nextChecked = arith.addi %checked, %one : i64
+    %prevCursor = arith.subi %cursor, %one : i64
     %isList = arith.cmpi eq, %entry, %bits : i64
-    cf.cond_br %isList, ^clear, ^loop(%next : i64)
+    cf.cond_br %isList, ^clear, ^loop(%nextChecked, %prevCursor : i64, i64)
   ^clear:
     llvm.store %zero, %slot : i64, !llvm.ptr
     cf.br ^done
