@@ -25,13 +25,6 @@ NeuralNetworks/Training/Curve.strict: ParameterCountMustNotExceedFour: Try has 5
 NeuralNetworks/Training/Gru.strict: ParameterCountMustNotExceedFour: Updated has 6
 NeuralNetworks/Training/Smallest.strict: ParameterCountMustNotExceedFour: Fit has 5
 NeuralNetworks/Training/SpectralHistory.strict: ParameterCountMustNotExceedFour: Combine has 6
-Runtime/Execute.strict: ParameterCountMustNotExceedFour: Verify has 5
-Runtime/Execute.strict: ParameterCountMustNotExceedFour: Mutate has 6
-Runtime/Machine.strict: ParameterCountMustNotExceedFour: Bound has 5
-Runtime/Machine.strict: ParameterCountMustNotExceedFour: Member has 5
-Runtime/MutantRound.strict: ParameterCountMustNotExceedFour: Of has 5
-Runtime/Mutants.strict: ParameterCountMustNotExceedFour: Rounds has 6
-Runtime/Rounding.strict: ParameterCountMustNotExceedFour: Build has 5
 Binary/BinaryData.strict: TypeNameMustNotStartWithFolderOrRepo: BinaryData starts with Binary: public type used by other repos
 Compiler/Mlir/MlirBody.strict: TypeNameMustNotStartWithFolderOrRepo: MlirBody starts with Mlir
 Compiler/Mlir/MlirBodyEmitter.strict: TypeNameMustNotStartWithFolderOrRepo: MlirBodyEmitter starts with Mlir

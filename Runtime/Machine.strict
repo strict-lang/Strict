@@ -74,7 +74,7 @@ Prepared Machine
 		placed(value.Name) = index
 	prepared = Machine(types, ConstantCache(created), folder, isTracing, located, isSampling = isSampling)
 	Constants(Machine(prepared, places = placed)).Computed
-Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmValue), prototype VmValue) List(VmValue)
+Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmValue), prototype = VmValue.None) List(VmValue)
 	Hello.Bound(Doubler, VmValue.OfNumber(2), Doubler.methods.First, List(VmValue), VmValue.None).First.number is 2
 	Hello.Bound(Doubler, VmValue.None, Defaulted, List(VmValue), VmValue.None).Last.number is 7
 	Frame.Doubling.Bound(Doubler, VmValue.None, Frame.Twice.method, List(VmValue), VmValue.None).Length is 9
@@ -87,7 +87,7 @@ Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmVal
 		head = index < 2 then instance else index is Index and end > start then CallIndex(method, arguments) else empty
 		arg = index >= start then (index < end then Argument(method, arguments, index - start) else empty) else empty
 		index < Frame.MembersSlot then head else index < start then Member(type, instance, index, mode, prototype) else arg
-Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype VmValue) VmValue
+Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype = VmValue.None) VmValue
 	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is "Strict/Error"
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, VmValue.None).number is 7
 	Hello.Member(Wrapper, VmValue.OfError("a"), 7, 0, Natives(List(TypeEntry)).Fresh(Wrapper)).number is 7

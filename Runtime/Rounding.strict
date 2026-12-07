@@ -61,7 +61,7 @@ IsPlainStruct(member MemberEntry, raw VmValue) Boolean
 	if member.Bits > 0 or raw.kind is "List" or raw.items.Length > 1
 		return member.Bits is 0 and (raw.kind is "List" or raw.items.Length > 1)
 	raw.items.Length is 1 then raw.items.First.kind is in ("Text", "Boolean", "None", "List") else false
-Build(type TypeEntry, call Invocation, natives Natives, isStruct Boolean, prototype VmValue) VmValue
+Build(type TypeEntry, call Invocation, natives Natives, isStruct Boolean, prototype = VmValue.None) VmValue
 	Single.Build(Natives.Single, Natives.NewSingle, Natives.Shapes, false, VmValue.None).number is 0.10000000149011612
 	Single.Build(Natives.Shape, Natives.NewShape, Natives.Shapes, true, VmValue.None).kind is "Strict/Shape"
 	Single.Build(Natives.Shape, Natives.NewShape, Natives.Shapes, false, VmValue.None).number is 3

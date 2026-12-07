@@ -1,4 +1,8 @@
 has mutants Mutants
+has types List(TypeEntry) = List(TypeEntry)
+has ready List(TypeEntry) = List(TypeEntry)
+has methods List(MethodEntry) = List(MethodEntry)
+has budgets Numbers = List(Number)
 constant Sample = MutantRound(Mutants.Sample)
 constant Placed = Resolver(Mutants.Doubled).Resolved
 constant Broken = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = Invocation.Failing.methods.First.instructions)
@@ -18,22 +22,25 @@ constant Unaligned = Resolver(Misaligned).Resolved
 constant Texted = (InstructionEntry.LoadText(0, "a"), InstructionEntry.LoadText(1, "a"))
 constant Lettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(1))
 constant Relettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(0))
-Of(types List(TypeEntry), ready List(TypeEntry), methods List(MethodEntry), budgets Numbers, round Number) Texts
-	Sample.Of(Mutants.Doubled, Mutants.Doubled, List(MethodEntry), List(Number), 0).Length is 0
-	Sample.Of(Specialized, Ready, List(MethodEntry) + Mutants.Twice, List(Number) + 10, 0) is (MutationReport.Killed)
+constant KilledRound = MutantRound(Mutants.Sample, Specialized, Ready, List(MethodEntry) + Mutants.Twice, 10)
+constant PlacedRound = MutantRound(Mutants.Sample, Mutants.Doubled, Placed)
+constant ShiftedRound = MutantRound(Mutants.Sample, Misaligned, Unaligned)
+Of(round Number) Texts
+	PlacedRound.Of(0).Length is 0
+	KilledRound.Of(0) is (MutationReport.Killed)
 	mutable results = List(Mutable(Text))
 	for methods
 		candidates = Mutation(value).Candidates
 		if candidates.Length > round
-			alone = Alone(types, ready, value, candidates(round))
+			alone = Alone(value, candidates(round))
 			own = Judge(alone, TestCodegen.Runner + index, budgets(index))
 			whole = TestCodegen.Runner + methods.Length
 			verdict = own is "" then Judge(alone, whole, mutants.seconds) else own
 			results.Add(verdict is "" then Survivor(value, candidates(round)) else verdict)
 	results
-Alone(types List(TypeEntry), ready List(TypeEntry), method MethodEntry, code Number) Machine
-	Sample.Alone(Mutants.Doubled, Placed, Mutants.Twice, 13).types.First.methods.First is Mutants.Started13
-	Sample.Alone(Misaligned, Unaligned, Mutants.Twice, 13).types.Last.methods is Unaligned.Last.methods
+Alone(method MethodEntry, code Number) Machine
+	PlacedRound.Alone(Mutants.Twice, 13).types.First.methods.First is Mutants.Started13
+	ShiftedRound.Alone(Mutants.Twice, 13).types.Last.methods is Unaligned.Last.methods
 	copies = Instanced(types)
 	mutable changed = ready
 	for copies.Owned
@@ -59,13 +66,13 @@ Matching(method MethodEntry, line Number, description Text) Numbers
 	for mutation.Candidates
 		if mutation.Line(value) is line and mutation.Describe(value) is description
 			value
-Place(ready List(TypeEntry), position Number, at Number, mutant MethodEntry) TypeEntry
+Place(resolved List(TypeEntry), position Number, at Number, mutant MethodEntry) TypeEntry
 	Sample.Place(Placed, 0, 0, Mutation.Twice.Mutant(13)).methods.First is Mutants.Started13
-	own = ready(position)
-	looped = TailCalls(ready).Loop(own, mutant)
-	mutable methods = own.methods
-	methods(at) = Resolver(ready).Methods(TypeEntry(own, methods = List(MethodEntry) + looped)).First
-	TypeEntry(own, methods = methods)
+	own = resolved(position)
+	looped = TailCalls(resolved).Loop(own, mutant)
+	mutable updated = own.methods
+	updated(at) = Resolver(resolved).Methods(TypeEntry(own, methods = List(MethodEntry) + looped)).First
+	TypeEntry(own, methods = updated)
 Judge(started Machine, runner Text, budget Number, isRetried = false) Text
 	Sample.Judge(Machine.Hello, TestCodegen.Runner, 1) is ""
 	Sample.Judge(Machine.Defaulting, TestCodegen.Runner, 10) is MutationReport.Killed

@@ -75,15 +75,14 @@ Lines(types List(TypeEntry)) Texts
 	rounds = Mutation.Pick(part, Mutation.Rounds(methods), isWhole)
 	waves = Range(0, (rounds.Length / Wave).Ceiling)
 	mutable results = List(Text)
-	for wave, found, result in waves, Rounds(tested, ready, methods, budgets, rounds, wave), found
+	for wave, found, result in waves, Rounds(MutantRound(value, tested, ready, methods, budgets), rounds, wave), found
 		results = results + result
 	MutationReport(path, kept, results, isWhole).Lines
-Rounds(types List(TypeEntry), ready List(TypeEntry), methods List(MethodEntry), budgets Numbers, rounds Numbers, wave Number) List(Texts)
-	Sample.Rounds(Doubled, Doubled, List(MethodEntry), List(Number), (0, 1), 0).Length is 2
-	Sample.Rounds(Doubled, Doubled, List(MethodEntry), List(Number), Mutation.Pick("", Wave + 6, true), 1).Length is 6
-	round = MutantRound(value)
+Rounds(round MutantRound, rounds Numbers, wave Number) List(Texts)
+	Sample.Rounds(MutantRound(Sample, Doubled, Doubled), (0, 1), 0).Length is 2
+	Sample.Rounds(MutantRound(Sample, Doubled, Doubled), Mutation.Pick("", Wave + 6, true), 1).Length is 6
 	for rounds.Slice(wave * Wave, (rounds.Length - wave * Wave).Clamp(0, Wave))
-		round.Of(types, ready, methods, budgets, value)
+		round.Of(value)
 Show(survivor Text) Text
 	Sample.Show(Sample.path + ": MutationTestingFailed") is Sample.path + ": MutationTestingFailed"
 	Sample.Show(Sample.path + ":line 3: MutationSurvived").Lines.Length > 2
@@ -166,7 +165,7 @@ RunOn(folder Text, depLines Texts, mainLines Texts, name Text) Number slow
 	File(main).Write(Text.Combine(mainLines, "\n"))
 	File(BinaryFile(FileCompiler.Normalize(main)).Path.Replace(".strictbinary", ".mutations")).Delete
 	files = Execute.Source(List(Text) + main, ".", List(Text))
-	Execute(isMutating = true).Verify(main, ".", true, files, ResolveCheck.Inference(files)).code
+	Execute(isMutating = true).Verify(main, ".", files, ResolveCheck.Inference(files), true).code
 Quick(linked LinkRound) LinkRound
 	Sample.Quick(FileCompiler.Unlinked) is FileCompiler.Unlinked
 	prefix = linked.linker.main.fullName + "("
