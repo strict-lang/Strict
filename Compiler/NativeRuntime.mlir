@@ -14976,10 +14976,24 @@
     %unset = arith.cmpf oeq, %key, %zero : f64
     cf.cond_br %unset, ^done(%start : i64), ^text
   ^text:
-    %pointer = func.call @strict_text_data(%key) : (f64) -> !llvm.ptr
-    %size = func.call @strict_text_size(%key) : (f64) -> i64
-    cf.br ^loop(%start, %start : i64, i64)
-  ^loop(%at: i64, %hash: i64):
+    %keyBits = arith.bitcast %key : f64 to i64
+    %shift = arith.constant 48 : i64
+    %spanTag = arith.constant 32765 : i64
+    %keyTag = arith.shrui %keyBits, %shift : i64
+    %isSpan = arith.cmpi eq, %keyTag, %spanTag : i64
+    cf.cond_br %isSpan, ^span_text, ^plain_text
+  ^plain_text:
+    %address = arith.constant 281474976710655 : i64
+    %keyAddr = arith.andi %keyBits, %address : i64
+    %plainPtr = llvm.inttoptr %keyAddr : i64 to !llvm.ptr
+    %sizeSlot = llvm.getelementptr %plainPtr[-16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %plainSize = llvm.load %sizeSlot {alignment = 1 : i64} : !llvm.ptr -> i64
+    cf.br ^loop(%plainPtr, %plainSize, %start, %start : !llvm.ptr, i64, i64, i64)
+  ^span_text:
+    %spanPtr = func.call @strict_text_data(%key) : (f64) -> !llvm.ptr
+    %spanSize = func.call @strict_text_size(%key) : (f64) -> i64
+    cf.br ^loop(%spanPtr, %spanSize, %start, %start : !llvm.ptr, i64, i64, i64)
+  ^loop(%pointer: !llvm.ptr, %size: i64, %at: i64, %hash: i64):
     %more = arith.cmpi ult, %at, %size : i64
     cf.cond_br %more, ^next, ^done(%hash : i64)
   ^next:
@@ -14990,7 +15004,7 @@
     %scaled = arith.muli %hash, %thirtyOne : i64
     %added = arith.addi %scaled, %code : i64
     %following = arith.addi %at, %one : i64
-    cf.br ^loop(%following, %added : i64, i64)
+    cf.br ^loop(%pointer, %size, %following, %added : !llvm.ptr, i64, i64, i64)
   ^done(%value: i64):
     %result = func.call @strict_hash_mixed(%value) : (i64) -> i64
     return %result : i64
@@ -15000,7 +15014,7 @@
     %result = func.call @strict_hash_mixed(%bits) : (i64) -> i64
     return %result : i64
   }
-  func.func private @strict_hash_mixed(%value: i64) -> i64 {
+  func.func private @strict_hash_mixed(%value: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %shift = arith.constant 33 : i64
     %first = arith.constant -49064778989728563 : i64
     %second = arith.constant -4265267296055464877 : i64
@@ -15146,7 +15160,7 @@
     llvm.store %used, %countTarget atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     return %table : !llvm.ptr
   }
-  func.func private @strict_dictionary_find(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> i64 {
+  func.func private @strict_dictionary_locate(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> (i64, f64) {
     %none = arith.constant -1 : i64
     %empty = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -15160,6 +15174,7 @@
     %table = func.call @strict_dictionary_index(%dictionary, %hash) : (f64, (f64) -> i64) -> !llvm.ptr
     %items = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
     %keyHash = func.call_indirect %hash(%key) : (f64) -> i64
+    %keyBits = arith.bitcast %key : f64 to i64
     %size = llvm.load %table : !llvm.ptr -> i64
     %mask = arith.subi %size, %one : i64
     %first = arith.andi %keyHash, %mask : i64
@@ -15180,13 +15195,21 @@
     %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %pairSlot : !llvm.ptr -> f64
     %pairKey = func.call @strict_list_get(%pair, %zero) : (f64, f64) -> f64
+    %pairKeyBits = arith.bitcast %pairKey : f64 to i64
+    %sameBits = arith.cmpi eq, %pairKeyBits, %keyBits : i64
+    cf.cond_br %sameBits, ^found, ^check_equal
+  ^check_equal:
     %same = func.call_indirect %equal(%pairKey, %key) : (f64, f64) -> f64
     %matched = arith.cmpf one, %same, %zero : f64
     cf.cond_br %matched, ^found, ^probe(%wrapped : i64)
   ^found:
-    return %position : i64
+    return %position, %pair : i64, f64
   ^missing:
-    return %none : i64
+    return %none, %zero : i64, f64
+  }
+  func.func private @strict_dictionary_find(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> i64 {
+    %located:2 = func.call @strict_dictionary_locate(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> (i64, f64)
+    return %located#0 : i64
   }
   func.func private @strict_dictionary_has(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
     %none = arith.constant -1 : i64
@@ -15198,14 +15221,11 @@
   func.func private @strict_dictionary_get(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
     %none = arith.constant -1 : i64
     %one = arith.constant 1.0 : f64
-    %position = func.call @strict_dictionary_find(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
-    %found = arith.cmpi ne, %position, %none : i64
+    %located:2 = func.call @strict_dictionary_locate(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> (i64, f64)
+    %found = arith.cmpi ne, %located#0, %none : i64
     cf.cond_br %found, ^value, ^missing
   ^value:
-    %items = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
-    %slot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
-    %pair = llvm.load %slot : !llvm.ptr -> f64
-    %value = func.call @strict_list_get(%pair, %one) : (f64, f64) -> f64
+    %value = func.call @strict_list_get(%located#1, %one) : (f64, f64) -> f64
     return %value : f64
   ^missing:
     %nameLengths = llvm.mlir.addressof @strict_key_not_found : !llvm.ptr
