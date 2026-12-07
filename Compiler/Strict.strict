@@ -65,11 +65,12 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 	Socket.Output(socket)
 	isCode = Scripted.IsRun(arguments)
 	needsKnown = isCode is false and arguments.Length > 0 and arguments(0) is in ("build", "test")
-	answer = Log(CommandLimit(arguments).Armed, needsKnown then last.Keep(folder) else last)
+	kept = needsKnown then last.Keep(folder) else last
+	answer = Log(CommandLimit(arguments).Armed, kept)
 	TestBudget.Limit(0, "")
 	File(Scripted.Path).InMemory("")
 	Socket.Output(0)
-	carried = isCode then answer else Answer(answer, folder = folder).Carried(last)
+	carried = isCode then answer else Answer(answer, folder = folder).Carried(kept)
 	stamped = started > 0 then carried.Stamped(started) else carried
 	if isMoved
 		Directory.Change(home)

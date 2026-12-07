@@ -1,6 +1,8 @@
 has root Text
 constant Version = 3
 constant MinimumFiles = 10
+constant MaxLeaves = 16
+constant SampleInferring = Inferring(FileCompiler.Logging, Phases.Shapes(FileCompiler.Logging), List(Text))
 constant Sample = InferenceDisk(".")
 constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), List(Scope)), List(Scope))
 constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
@@ -26,8 +28,9 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 		cached = Read(path, files, stamps)
 		if cached.types.names.Length > 0
 			return cached
-	if IsLeaf(files)
-		return Leaf(files, stamps)
+	leaves = LeafCount(files)
+	if leaves > 0
+		return Leaf(files, stamps, leaves)
 	computed = ResolveCheck.Inference(files)
 	Write(path, files, stamps, computed)
 	computed
@@ -44,38 +47,62 @@ ForFile(file Text, files Texts, inference TypeInference, stamped = Dictionary(Te
 	Sample.ForFile("Logger.strict", FileCompiler.Logging, Logged) is Logged
 	chosen = ChosenFiles(file, files)
 	chosen is files then inference else Load(chosen, stamped)
-IsLeaf(files Texts) Boolean
+LeafCount(files Texts) Number
+	Sample.LeafCount(("./Sub/A.strict", "./Sub/B.strict") + TenFiles) is 2
+	Sample.LeafCount(TenFiles) is 0
 	if ResolveCheck.TypeNames(files).Unique.Length < files.Length
-		return false
+		return 0
 	firstFolder = Path(files.First).PathOnly.text
-	firstFolder is not Path(files(1)).PathOnly.text and firstFolder is not TypeSource.Root and firstFolder is not "."
-Leaf(files Texts, stamps Numbers) TypeInference slow
-	rest = files.Slice(1, files.Length - 1)
-	restStamps = stamps.Slice(1, stamps.Length - 1)
+	if firstFolder is TypeSource.Root or firstFolder is "."
+		return 0
+	for files
+		if Path(value).PathOnly.text is not firstFolder
+			return index <= MaxLeaves and files.Length - index >= MinimumFiles then index else 0
+	0
+Leaf(files Texts, stamps Numbers, count = 1) TypeInference slow
+	Sample.Leaf(("./Math/Size.strict") + TenFiles, (1) + BinarySources(TenFiles).Stamped.stamps).types.names(0) is "Size"
+	rest = files.Slice(count, files.Length - count)
+	restStamps = stamps.Slice(count, stamps.Length - count)
 	restPath = CachePath(rest)
 	cached = File(restPath).Exists then Read(restPath, rest, restStamps) else Empty
 	base = cached.types.names.Length > 0 then cached else ResolveCheck.Inference(rest)
 	if cached.types.names.Length is 0
 		Write(restPath, rest, restStamps, base)
 	shapes = Phases.Shapes(files)
-	inferring = Inferring(files, shapes, ResolveCheck.Generics(files, shapes))
-	Prepend(inferring, base, files.First)
-Prepend(inferring Inferring, base TypeInference, path Text) TypeInference
-	shape = inferring.shapes.First
-	name = ResolveCheck.TypeName(path)
-	names = (List(Text) + name) + base.types.names
-	member = inferring.TypeMembers(shape, names).Indexed.Owned(name)
-	param = inferring.Parameters(shape, shape.MethodScope, member, names)
-	rawTypes = Combine(inferring.files, names, (member, shape.MethodScope, param), base.types)
-	raw = TypeInference(rawTypes, (List(Scope) + shape.ConstantScope) + base.constants)
-	refinedMethod = inferring.InferScope(raw, 0)
-	refinedParam = ResolveCheck.OverloadedMembers(rawTypes, inferring.shapes, member.types, param)
-	heads = (rawTypes.members.First, refinedMethod, refinedParam)
-	TypeInference(Combine(inferring.files, names, heads, base.types), raw.constants)
-Combine(files Texts, names Texts, head Scopes, types KnownTypes) KnownTypes
-	members = (List(Scope) + head(0)) + types.members
-	methods = (List(Scope) + head(1)) + types.methods
-	KnownTypes(names, members, methods, (List(Scope) + head(2)) + types.parameters, FolderTypes(files).Positions(names))
+	Prepend(Inferring(files, shapes, ResolveCheck.Generics(files, shapes)), base, count)
+Prepend(inferring Inferring, base TypeInference, count = 1) TypeInference
+	Sample.Prepend(SampleInferring, Empty, 1).types.names.First is "Logger"
+	raw = RawHead(inferring, base, count)
+	mutable methods = List(Mutable(Scope))
+	mutable params = List(Mutable(Scope))
+	for Range(0, count)
+		methods.Add(inferring.InferScope(raw, value))
+		memberTypes = raw.types.members(value).types
+		params.Add(ResolveCheck.OverloadedMembers(raw.types, inferring.shapes, memberTypes, raw.types.parameters(value)))
+	combined = Combine(inferring.files, raw.types.names, (raw.types.members.Slice(0, count), methods, params), base.types)
+	TypeInference(combined, raw.constants)
+RawHead(inferring Inferring, base TypeInference, count Number) TypeInference
+	Sample.RawHead(SampleInferring, Empty, 1).constants.Length is 1
+	names = ResolveCheck.TypeNames(inferring.files.Slice(0, count)) + base.types.names
+	mutable members = List(Mutable(Scope))
+	mutable methods = List(Mutable(Scope))
+	mutable params = List(Mutable(Scope))
+	for Range(0, count)
+		shape = inferring.shapes(value)
+		members.Add(inferring.TypeMembers(shape, names).Indexed.Owned(names(value)))
+		methods.Add(shape.MethodScope)
+		params.Add(inferring.Parameters(shape, shape.MethodScope, members.Last, names))
+	settled = CrossChanges(names.Slice(0, count), inferring.shapes.Slice(0, count)).Settle(params)
+	scopes = Combine(inferring.files, names, (members, methods, settled), base.types)
+	TypeInference(scopes, HeadConstants(inferring, count) + base.constants)
+HeadConstants(inferring Inferring, count Number) Scopes
+	Sample.HeadConstants(SampleInferring, 1).Length is 1
+	for Range(0, count)
+		inferring.shapes(value).ConstantScope
+Combine(files Texts, names Texts, head List(Scopes), types KnownTypes) KnownTypes
+	Sample.Combine(List(Text), List(Text), (List(Scope), List(Scope), List(Scope)), Empty.types).names.Length is 0
+	positions = FolderTypes(files).Positions(names)
+	KnownTypes(names, head(0) + types.members, head(1) + types.methods, head(2) + types.parameters, positions)
 CachePath(files Texts) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Inference_3_")
 	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + ".inference"

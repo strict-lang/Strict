@@ -148,3 +148,9 @@ Extended Dictionary(Text, Text)
 		if value.Key is not in map
 			map(value.Key) = value.Value
 	map
+FilesOf(paths Texts) Texts slow
+	"./Math/Vector2.strict" is in TypeFolders.FilesOf(List(Text) + "./Math")
+	mutable files = List(Mutable(Text))
+	for paths
+		files = files + Directory.Files(value, "*.strict")
+	files

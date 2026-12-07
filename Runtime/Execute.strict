@@ -120,16 +120,20 @@ Keep(path Text, root Text) Number
 Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	Execute.Serve("Missing.strict", ".").code is 1
 	Execute.Serve("Missing.strict", ".", true).Types.Length is 0
-	isFile = File(path).Exists and Directory.Exists(path) is false
-	if isFile then Stale(path).Length is 0 else true
-		kept = List(Text)
-		return Answer(isFile then Failures(path, kept, root, isQuiet) else Test(path, root, isQuiet, sources), known)
+	if Directory.Exists(path)
+		return FolderServe(value).Serve(path, root, isQuiet, sources)
+	if File(path).Exists is false or Stale(path).Length is 0
+		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet) else 1, known)
+	if Process.Variable("STRICT_SERVER") is "0"
+		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
 	files = Source(path, root, sources)
+	checked = BinarySources(files).Stamped(sourceStamps)
+	seeded = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
 	joined = inferred.Of(files, FileCompiler.Normalize(path))
-	answer = Verify(path, root, files, joined.Result.joined, isQuiet)
+	answer = seeded.Verify(path, root, files, joined.Result.joined, isQuiet, true, checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
-	Answer(answer, inferred = joined)
+	Answer(answer, code = LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), inferred = joined)
 Verify(path Text, root Text, files Texts, inference TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
 	begun = Process.Elapsed
 	if isTested and isMutating is false and IsEdited(path) is false and AnswerCache.Has(seedTypes, known, path, selection)

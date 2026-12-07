@@ -1,0 +1,39 @@
+has execute Execute
+constant Sample = FolderServe(Execute)
+Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer slow
+	Sample.Serve("Missing", ".").code is 1
+	files = Folders.Gather(folder, execute.isRecursive, execute.listed)
+	if files.Length is 0
+		return Answer(execute.Test(folder, root, isQuiet, sources), execute.known)
+	pending = Folders.Pending(files, execute.isMutating, execute.isFull)
+	if pending.Length is 0
+		return Answer(Folders.Replay(files, execute.isMutating, execute.isFull), execute.known)
+	if IsSingleBatch(pending, root) is false
+		return Answer(execute.Test(folder, root, isQuiet, sources), execute.known)
+	ran = RunBatch(pending, root, isQuiet, sources)
+	Answer(ran, code = ran.code + Folders.Replay(files - pending, false, false))
+IsSingleBatch(pending Texts, root Text) Boolean slow
+	Sample.IsSingleBatch(List(Text) + "Math/Size.strict", ".")
+	Sample.IsSingleBatch(("Math/Size.strict", "Examples/Sum.strict"), ".") is false
+	if execute.isMutating or execute.isFull or Folders.Directories(pending).Length > 1
+		return false
+	lines = execute.listed is "" then Folders.Lines(pending) else List(Number)
+	TestChunks(pending, lines).Commands(Process.Executed(0), root).Length < 2
+RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
+	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
+	discovered = execute.Source(pending, root, sources)
+	checked = BinarySources(discovered).Stamped(execute.sourceStamps)
+	seeded = LinkCache(root).At(discovered, checked.stamps, execute.known)
+	mutable host = Execute(execute, known = seeded, sourceStamps = checked.Indexed)
+	types = InferenceDisk(root).Load(discovered, host.sourceStamps)
+	mutable failed = 0
+	for pending
+		ignore(TestBudget.Rest(index - pending.Length))
+		got = host.Verify(value, root, discovered, types, isQuiet, true, checked.times)
+		host = Execute(host, known = got.known)
+		if got.code is 0 and isQuiet is false and execute.quietUntil is 0
+			logger.Log(Execute.Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
+		failed = failed + got.code
+	saved = LinkCache(root).Save(checked, host.known, pending, failed)
+	stable = discovered - Folders.Normalize(pending)
+	Answer(saved, Answer(saved, host.known).Forget(ResolveCheck.TypeNames(pending)), files = stable)

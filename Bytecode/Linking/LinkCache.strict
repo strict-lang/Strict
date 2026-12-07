@@ -46,9 +46,29 @@ Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, fa
 	if baseFiles.Length < InferenceDisk.MinimumFiles or baseFiles.Length is files.Length or known.Length is 0
 		return failed
 	baseStamps = BaseStamps(files, sourced.stamps)
-	if Read(CachePath(baseFiles), baseFiles, baseStamps).Length is 0
-		Write(baseFiles, baseStamps, known, ResolveCheck.TypeNames(exclude))
+	excluded = ResolveCheck.TypeNames(exclude)
+	if StoredCount(CachePath(baseFiles), baseFiles, baseStamps) < KeptCount(known, excluded)
+		Write(baseFiles, baseStamps, known, excluded)
 	failed
+StoredCount(path Text, files Texts, stamps Numbers) Number slow
+	Sample.StoredCount("./obj/Missing.links", FileCompiler.Logging, (1, 2, 3)) is 0
+	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
+	headerLength = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
+	if headerLength <= 0 or 4 + headerLength > bytes.Length
+		return 0
+	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
+	pos = 1 + decoder.stream(0)
+	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
+	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length + meta(3)
+		return 0
+	decoder.names.Slice(0, files.Length) is files and meta.Slice(4, files.Length) is stamps then meta(3) else 0
+KeptCount(known Dictionary(Text, TypeEntry), exclude Texts) Number
+	Sample.KeptCount(SampleKnown, List(Text) + "Skip") is 1
+	mutable count = 0
+	for known
+		count = TypeEntry.ShortName(value.Value.Name) is not in exclude then count + 1 else count
+	count
 Base(files Texts) Texts
 	Sample.Base(FileCompiler.Logging + "App/Main.strict").Length is 3
 	for files

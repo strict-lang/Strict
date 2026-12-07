@@ -48,7 +48,15 @@ Keep(current Text) Answer
 	fresh = current is not folder then Dictionary(Text, TypeEntry) else Forget(gone)
 	same = current is folder and fresh.Length is known.Length and IsReused(gone)
 	kept = same then Types else List(TypeEntry)
-	Answer(value, known = fresh, Types = kept, signatures = same then signatures else List(Text))
+	cleaned = current is folder and changed.Length > 0 then DropStamps(changed) else stamps
+	Answer(value, known = fresh, stamps = cleaned, Types = kept, signatures = same then signatures else List(Text))
+DropStamps(changed Texts) Dictionary(Text, Number)
+	Character.Stamped(0).DropStamps(List(Text) + "Character").Length is 1
+	mutable kept = Dictionary(Text, Number)
+	for stamps
+		if Path(value.Key).FileName.text.Replace(".strict", "") is not in changed
+			kept(value.Key) = value.Value
+	kept
 IsReused(names Texts) Boolean
 	Character.IsReused(List(Text) + "Number")
 	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false
