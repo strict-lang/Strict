@@ -34,8 +34,8 @@ Reset slow
 CheckSameNamedFolders slow
 	SeedRepo(RepoOne, "OnlyOne", "OnlyTwo", FirstAmount)
 	SeedRepo(RepoTwo, "OnlyTwo", "OnlyOne", SecondAmount)
-	CheckRefusal.CopyTime(RepoOne + "/Core/Shared.strict", RepoTwo + "/Core/Shared.strict")
-	CheckRefusal.CopyTime(RepoOne + "/Core", RepoTwo + "/Core")
+	CheckCache.CopyTime(RepoOne + "/Core/Shared.strict", RepoTwo + "/Core/Shared.strict")
+	CheckCache.CopyTime(RepoOne + "/Core", RepoTwo + "/Core")
 	CheckTests.CheckPass(InRepo(RepoOne, "test App/Client.strict unit"), "All tests passed", "RepoOneFirst")
 	CheckTests.CheckPass(InRepo(RepoTwo, "test App/Client.strict unit"), "All tests passed", "RepoTwoFirst")
 	CheckTests.CheckFail(InRepo(RepoOne, "test App/Wrong.strict unit"), "OnlyTwo", "RepoOneRefusesTwo")
@@ -92,7 +92,7 @@ ReplaceRunning(sourceExe Text) slow
 	if File(BinExe).Rename(BinOld) is Error
 		return Error("RunningExeNotRenamed")
 	CopyBinary(sourceExe, BinExe, NewStamp)
-	CheckRefusal.CopyTime(BinOld, BinExe)
+	CheckCache.CopyTime(BinOld, BinExe)
 	File(BinSources).Write((NewStamp to Text) + "\n" + File(BinExe).Modified)
 CopyBinary(sourceExe Text, targetExe Text, stamp Number) slow
 	command = "Copy-Item -LiteralPath '" + sourceExe + "' -Destination '" + targetExe + "' -Force"

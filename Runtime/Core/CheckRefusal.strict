@@ -30,11 +30,11 @@ Reset slow
 CheckSameSecond slow
 	File(SameFile).Write(("has number", "Go Number", "	Same(1).Go is 1", "	number"))
 	Backdate(SameFile)
-	CopyTime(SameFile, Kept)
+	CheckCache.CopyTime(SameFile, Kept)
 	stamped = File(SameFile).Modified
 	PassBoth("Same/Same.strict")
 	File(SameFile).Write(("has number", "Go Number", "	Same(1).Go is 2", "	number"))
-	CopyTime(Kept, SameFile)
+	CheckCache.CopyTime(Kept, SameFile)
 	if File(SameFile).Modified is not stamped
 		return Error("SameSecondTimestampChanged")
 	FailBoth("Same/Same.strict", "1 tests failed", "SameSecondSource")
@@ -53,11 +53,11 @@ CheckCrossDependency slow
 	File(SupplyFile).Write(("has number", "Give Number", "	Supply(0).Give is 5", "	DeepSupply(number).Deep"))
 	File(ConsumerFile).Write(("has number", "Take Number", "	Consumer(0).Take is 5", "	Supply(number).Give"))
 	Backdate(DeepFile)
-	CopyTime(DeepFile, Kept)
+	CheckCache.CopyTime(DeepFile, Kept)
 	PassBoth("OtherB/Consumer.strict")
 	CheckTests.CheckPass(RunServed("OtherB"), "All tests passed", "WarmOtherFolder")
 	File(DeepFile).Write(("has number", "Deep Number", "	DeepSupply(0).Deep is 7", "	number + 7"))
-	CopyTime(Kept, DeepFile)
+	CheckCache.CopyTime(Kept, DeepFile)
 	FailBoth("OtherB/Consumer.strict", "1 tests failed", "CrossFolderEdited")
 	CheckTests.CheckFail(RunServed("OtherB"), "1 tests failed", "CrossFolderServed")
 CheckRenamedType slow
@@ -92,9 +92,3 @@ Backdate(target Text) slow
 	command = "(Get-Item '" + target + "').LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-5)"
 	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
 		return Error("TimeNotBackdated")
-CopyTime(source Text, target Text) slow
-	if File(target).Exists is false
-		File(target).Write("kept")
-	command = "(Get-Item '" + target + "').LastWriteTimeUtc = (Get-Item '" + source + "').LastWriteTimeUtc"
-	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
-		return Error("TimeNotCopied")
