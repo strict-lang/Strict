@@ -146,7 +146,7 @@ IsCall(node Node) Boolean
 	Counting.IsCall(Node("Member", "1", MissingCall.statement.children)) is false
 	isNamed = node.text.Length > 0 and node.text(0).Upper is not node.text(0).Lower
 	isMember = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
-	isMember and isNamed and node.text is not in ("value", "index")
+	isMember and isNamed and node.text is not in ("value", "index") and DefaultInstance.IsTypeConstructor(node) is false
 IsMissing(instance Text, name Text) Boolean
 	Counting.IsMissing("Generics", "number") is false
 	Counting.IsMissing("Xyz", "number") is false

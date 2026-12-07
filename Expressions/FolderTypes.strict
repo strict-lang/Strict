@@ -1,0 +1,136 @@
+has files Texts
+has shapes List(TypeShape) = List(TypeShape)
+has base Texts = List(Text)
+constant Accounts = ("./Ui/Account.strict", "./Frameworks/GoogleLogin.strict", "./Frameworks/Account.strict")
+constant AccountPairs = ("./Ui/Account.strict", "./Frameworks/Account.strict")
+constant Katas = ("./Asking/Kata.strict", "../Ben/Asking/Kata.strict")
+constant LoginShape = TypeShape("Identity Account", "\tAccount.Empty")
+constant UiShape = TypeShape("Path(login GoogleLogin) Text", "\tlogin.Identity.SavePath")
+constant AccountShape = TypeShape("has id Text", "constant Empty = Account(\"\")", "SavePath Text", "\tid")
+constant Sample = FolderTypes(Accounts, (UiShape, LoginShape, AccountShape))
+constant Scenes = ("./Catalog.strict", "./Arena/Scene.strict", "./Starfall/Scene.strict")
+constant ScenePairs = ("./Arena/Scene.strict", "./Starfall/Scene.strict")
+constant BothCatalog = TypeShape("has arena Arena/Scene", "has star Starfall/Scene")
+constant Dual = FolderTypes(Scenes, (BothCatalog, TypeShape("has units Number"), TypeShape("has waves Number")))
+Names(source Text = "") Texts
+	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
+	Dual.Names("./Catalog.strict") is ("Catalog", "Arena/Scene", "Starfall/Scene")
+	FolderTypes(("./A.strict", "./B.strict")).Names is ("A", "B")
+	shorts = ResolveCheck.TypeNames(files)
+	if shorts.Unique.Length is files.Length
+		return shorts
+	target = source is "" then files.First else source
+	choice = TypeChoice(LinesOf(target), base)
+	for files
+		same = choice.FindSameName(files, shorts, shorts(index))
+		picked = same.Length is 1 then value else Primary(choice, same, target, shorts(index))
+		isBareClash = picked is "" and choice.Packages(shorts(index)).Length is 0 and HasBare(choice.lines, shorts(index))
+		picked is value or isBareClash then shorts(index) else Qualify(value, same)
+Primary(choice TypeChoice, same Texts, source Text, short Text) Text
+	Sample.Primary(TypeChoice(UiShape.lines), AccountPairs, "./Ui/Account.strict", "Account") is AccountPairs.First
+	Dual.Primary(TypeChoice(BothCatalog.lines), ScenePairs, "./Catalog.strict", "Scene") is ""
+	own = choice.InFolder(same, Path(source.Replace("\\", "/")).PathOnly.text, false)
+	if own.Length > 0
+		return own.Length is 1 then own.First else ""
+	packages = choice.Packages(short)
+	if packages.Length > 1
+		return ""
+	if packages.Length is 1 and HasBare(choice.lines, short) is false
+		qualified = choice.Qualifying(same)
+		return qualified.Length is 1 then qualified.First else ""
+	TypeChoice(List(Text), base).Best(same, source)
+HasBare(lines Texts, short Text) Boolean
+	FolderTypes.HasBare(List(Text) + "has scene Starfall/Scene", "Scene") is false
+	FolderTypes.HasBare(("has scene Starfall/Scene", "\tScene.Empty"), "Scene")
+	FolderTypes.HasBare(("Audio Number", "\tStarted.Locked.Audio"), "Audio") is false
+	mentioned = Mentions(lines).Types
+	if short is not in mentioned and short + "s" is not in mentioned
+		return false
+	for lines
+		tokens = List(Text) + "" + Tokenizer(value).Tokens
+		for Range(1, tokens.Length)
+			if tokens(value) is in (short, short + "s") and tokens(value - 1) is not in ("/", ".")
+				return true
+	false
+Qualify(path Text, same Texts) Text
+	FolderTypes.Qualify(AccountPairs.Last, AccountPairs) is "Frameworks/Account"
+	FolderTypes.Qualify(Katas.Last, Katas) is "Ben/Asking/Kata"
+	keys = PathKeys(path)
+	CountEnding(same, "/" + keys.First + ".strict") > 1 then keys.Last else keys.First
+PathKeys(path Text) Texts
+	FolderTypes.PathKeys("../Ben/Asking/Kata.strict") is ("Asking/Kata", "Ben/Asking/Kata")
+	FolderTypes.PathKeys("./Logger.strict") is ("Strict/Logger")
+	parts = path.Replace("\\", "/").Split("/")
+	short = parts.Last.Replace(".strict", "")
+	rootName = Path(Directory.Current.Replace("\\", "/")).FileName.text
+	folder = parts.Length > 1 and parts(parts.Length - 2) is not in (".", "..") then parts(parts.Length - 2) else rootName
+	two = folder + "/" + short
+	hasTop = parts.Length > 2 and parts(parts.Length - 3) is not in (".", "..")
+	hasTop then (two, parts(parts.Length - 3) + "/" + two) else List(Text) + two
+CountEnding(paths Texts, suffix Text) Number
+	FolderTypes.CountEnding(Katas, "/Asking/Kata.strict") is 2
+	mutable count = 0
+	for paths
+		if value.Replace("\\", "/").EndsWith(suffix)
+			count = count + 1
+	count
+LinesOf(path Text) Texts
+	Sample.LinesOf("./Frameworks/GoogleLogin.strict") is LoginShape.lines
+	Sample.LinesOf("./Missing.strict").Length is 0
+	at = files.Index(path)
+	at >= 0 and at < shapes.Length then shapes(at).lines else (File(path).Exists then Fusion.Read(path) else List(Text))
+Positions(names Texts) Dictionary(Text, Number)
+	Sample.Positions(Sample.Names("./Ui/Account.strict"))("Ui/Account") is 0
+	Sample.Positions(Sample.Names("./Ui/Account.strict"))("Frameworks/Account") is 2
+	mutable map = ResolveCheck.Positions(names)
+	for file, key in files, PathKeys(file)
+		if key is not in map
+			map(key) = files.Index(file)
+	map
+RewriteScope(scope Scope, at Number, names Texts) Scope
+	Sample.RewriteScope(LoginShape.MethodScope, 1, Sample.Names(Accounts.First)).TypeOf("Identity") is "Frameworks/Account"
+	Dual.RewriteScope(BothCatalog.MemberScope, 0, Dual.Names(Scenes.First)).types is ("Arena/Scene", "Starfall/Scene")
+	if ResolveCheck.TypeNames(files).Unique.Length is files.Length or at >= shapes.Length
+		return scope
+	mutable rewritten = List(Mutable(Text))
+	for scope.types
+		line = DeclarationLine(shapes(at), scope.names(index), index, scope)
+		rewritten.Add(RewriteType(value, line, files(at), names))
+	Scope(scope.names, rewritten, owner = scope.owner)
+DeclarationLine(shape TypeShape, name Text, slot Number, scope Scope) Text
+	Sample.DeclarationLine(LoginShape, "Identity", 0, LoginShape.MethodScope) is "Identity Account"
+	Dual.DeclarationLine(BothCatalog, "star", 1, BothCatalog.MemberScope) is "has star Starfall/Scene"
+	clean = name.EndsWith(" types") then name.Substring(0, name.Length - 6) else name
+	ordinal = scope.Position(name, 0) < slot then 1 else 0
+	mutable seen = 0
+	for shape.lines
+		tokens = Tokenizer(value).Tokens
+		isMember = shape.IsMemberLine(value) and HeaderTokens(tokens).MemberName is clean
+		isMethod = shape.IsMethodHeader(value) and tokens.First is clean
+		if isMember or isMethod
+			if seen is ordinal
+				return value
+			seen = seen + 1
+	""
+RewriteType(type Text, line Text, source Text, names Texts) Text
+	Sample.RewriteType("Account", "Identity Account", Accounts(1), Sample.Names) is "Frameworks/Account"
+	Dual.RewriteType("Scenes", "has all List(Starfall/Scene)", Scenes.First, Dual.Names) is "Starfall/Scenes"
+	if type.IndexOf(",") > 0 and type.IndexOf("(") < 0
+		return RewriteJoined(type, line, source, names)
+	shorts = ResolveCheck.TypeNames(files)
+	singular = type.Length > 1 and type.EndsWith("s") then type.Substring(0, type.Length - 1) else ""
+	isPlural = singular is not "" and type is not in shorts and singular is in shorts
+	core = isPlural then singular else type
+	if shorts.Count(core) <= 1
+		return type
+	same = TypeChoice(List(Text), base).FindSameName(files, shorts, core)
+	qualified = TypeChoice(line is "" then LinesOf(source) else List(Text) + line, base).Qualifying(same)
+	picked = qualified.Length is 1 then qualified.First else TypeChoice(LinesOf(source), base).Best(same, source)
+	at = picked is "" then -1 else files.Index(picked)
+	at < 0 then type else names(at) + (isPlural then "s" else "")
+RewriteJoined(joined Text, line Text, source Text, names Texts) Text
+	Sample.RewriteJoined("Account,Text", "Go(a Account, t Text)", Accounts(1), Sample.Names) is "Frameworks/Account,Text"
+	mutable parts = List(Mutable(Text))
+	for joined.Split(",")
+		parts.Add(RewriteType(value, line, source, names))
+	Text.Combine(parts, ",")

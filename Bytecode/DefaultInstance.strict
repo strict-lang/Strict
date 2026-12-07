@@ -17,12 +17,17 @@ Call(node Node, block CodeBlock) CodeBlock
 		return Construct(node, block)
 	instanced = Instance(node, block)
 	arranged = NamedArguments(values).Arrange(node, block)
-	instanced is node then values.Replacing(arranged, block) else values.InstanceCall(instanced, block)
+	if instanced is not node
+		return values.InstanceCall(instanced, block)
+	if node.Kind is in ("Member", "MethodCall") and values.IsTypeName(node.children(0), block)
+		return ErrorCodegen(values).Validate(node, block, values.Invoke(arranged, block, -1, values.TypeOf(arranged, block)))
+	values.Replacing(arranged, block)
 IsTypeConstructor(node Node) Boolean
 	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag")))
+	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "A/Bag")))
 	DefaultInstance.IsTypeConstructor(Counting) is false
 	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
-	isTyped and node.children(0).text is node.text
+	isTyped and TypeEntry.ShortName(node.children(0).text) is node.text
 Construct(node Node, block CodeBlock) CodeBlock
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Bag"), Node("Text", "\"a\""))), CodeBlock.Empty).Result is 1
 	plain = Node("Call", node.text, node.children.Slice(1, node.children.Length - 1), node.line)

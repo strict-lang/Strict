@@ -52,15 +52,16 @@ Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInferenc
 	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
 		return List(TypeEntry)
 	mutable failures = 0
-	for sources.Length > 0 then FrontProfile.Issues(value, sources, inference) else List(Texts)
+	for sources.Length > 0 then FrontProfile.Issues(value, sources, inference, linker) else List(Texts)
 		failures = failures + value.Length
 		for value
 			logger.Log(value)
 	failures is 0 then linked else List(TypeEntry)
-Issues(sources Texts, inference TypeInference) List(Texts)
+Issues(sources Texts, inference TypeInference, root = ".", files = List(Text)) List(Texts)
 	FileCompiler.Issues(List(Text), ResolveCheck.Counting).Length is 0
 	for sources
-		ResolveCheck.Resolve(value, inference)
+		current = files.Length is 0 then inference else InferenceDisk(root).ForFile(value, files, inference)
+		ResolveCheck.Resolve(value, current)
 Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	FileCompiler.Sources(Linker.Sample, Logged, "./Examples/A.strict") is List(Text) + "./Examples/HelloLogger.strict"
 	FileCompiler.Sources(Linker.Knowing, Logged, "./Examples/A.strict").Length is 0

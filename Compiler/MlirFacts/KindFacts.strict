@@ -48,7 +48,7 @@ WrittenKind(writer Number) Text
 		variable = VariableKind(writer, entry.texts(0))
 		return entry.kind is InstructionType.IndexCall then ElementKind(variable) else variable
 	if entry.kind is InstructionType.Invoke
-		return TypeEntry.ShortName(PayloadDecoder(entry).ReturnType)
+		return Helpers(function, 0).KindName(PayloadDecoder(entry).ReturnType)
 	entry.kind is InstructionType.FieldLoad then FieldKind(writer, entry) else Calculate(writer, entry)
 Calculate(writer Number, entry InstructionEntry) Text
 	Graded.Calculate(4, InstructionEntry.Binary(InstructionType.Add, (1, 0, 3))) is "Text"

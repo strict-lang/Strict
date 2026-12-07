@@ -2,6 +2,7 @@ has folder Text
 has reached Texts = List(Text)
 constant Rule = "TypeNamesMustBeUnique"
 constant Twins = ("./A/F.strict", "./A/f.strict")
+constant Reserved = ("Any", "Boolean", "Byte", "Character", "Dictionary", "Error", "ErrorWithValue", "Generic", "Iterator", "List", "Logger", "Mutable", "None", "Number", "Stacktrace", "Text", "Type")
 Count Number slow
 	TypeNames("Math").Count is 0
 	TypeNames("Math/Vector2.strict").Count is 0
@@ -37,13 +38,14 @@ IsDuplicate(first Text, second Text) Boolean slow
 		return false
 	(IsProgram(first) or IsProgram(second)) is false
 FindShadowed(files Texts, bases Texts) Texts slow
-	TypeNames("").FindShadowed(List(Text) + "./Learning/Library.strict", List(Text) + "./Library.strict").Length is 1
-	TypeNames("").FindShadowed(List(Text) + "./Library.strict", List(Text) + "./Library.strict").Length is 0
-	TypeNames("").FindShadowed(List(Text) + "./Learning/Trainer.strict", List(Text) + "./Library.strict").Length is 0
-	names = Names(bases)
+	TypeNames("").FindShadowed(List(Text) + "./Learning/Number.strict", List(Text) + "./Number.strict").Length is 1
+	TypeNames("").FindShadowed(List(Text) + "./Learning/Trial.strict", List(Text) + "./Trial.strict").Length is 0
+	TypeNames("").FindShadowed(List(Text) + "./WebWars/Range.strict", List(Text) + "./Range.strict").Length is 0
+	TypeNames("").FindShadowed(List(Text) + "./Number.strict", List(Text) + "./Number.strict").Length is 0
 	for files
-		if value is not in bases and Path(value).FileName.text is in names and IsProgram(value) is false
-			value + " has the name of the base type " + Path(value).FileName.RemoveExtension.text + ", rename it"
+		short = Path(value).FileName.RemoveExtension.text
+		if value is not in bases and short is in Reserved and IsProgram(value) is false
+			value + " has the name of the base type " + short + ", rename it"
 Names(files Texts) Texts
 	TypeNames("").Names(List(Text) + "./Library.strict") is ("Library.strict")
 	for files

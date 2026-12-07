@@ -1,5 +1,5 @@
 has root Text
-constant Version = 2
+constant Version = 3
 constant MinimumFiles = 10
 constant Sample = InferenceDisk(".")
 constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), List(Scope)), List(Scope))
@@ -35,13 +35,18 @@ ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
 	if ResolveCheck.TypeNames(files).Unique.Length is files.Length
 		return files
-	base = Directory.Files(root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root, "*.strict")
-	TypeChoice(Fusion.Read(file), base).Chosen(files, file)
+	normalized = FileCompiler.Normalize(file)
+	if normalized is not in files
+		return files
+	own = TypeChoice.Plain.InFolder(files - normalized, Path(normalized).PathOnly.text, false)
+	List(Text) + normalized + own + (files - normalized - own)
 ForFile(file Text, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.ForFile("Logger.strict", FileCompiler.Logging, Logged) is Logged
 	chosen = ChosenFiles(file, files)
 	chosen is files then inference else Load(chosen, stamped)
 IsLeaf(files Texts) Boolean
+	if ResolveCheck.TypeNames(files).Unique.Length < files.Length
+		return false
 	firstFolder = Path(files.First).PathOnly.text
 	firstFolder is not Path(files(1)).PathOnly.text and firstFolder is not TypeSource.Root and firstFolder is not "."
 Leaf(files Texts, stamps Numbers) TypeInference slow
@@ -60,17 +65,17 @@ Prepend(inferring Inferring, base TypeInference, path Text) TypeInference
 	name = ResolveCheck.TypeName(path)
 	names = (List(Text) + name) + base.types.names
 	member = inferring.TypeMembers(shape, names).Indexed.Owned(name)
-	method = shape.MethodScope
-	param = inferring.Parameters(shape, method, member, names)
-	rawTypes = Combine(names, (member, method, param), base.types)
+	param = inferring.Parameters(shape, shape.MethodScope, member, names)
+	rawTypes = Combine(inferring.files, names, (member, shape.MethodScope, param), base.types)
 	raw = TypeInference(rawTypes, (List(Scope) + shape.ConstantScope) + base.constants)
 	refinedMethod = inferring.InferScope(raw, 0)
 	refinedParam = ResolveCheck.OverloadedMembers(rawTypes, inferring.shapes, member.types, param)
-	TypeInference(Combine(names, (rawTypes.members.First, refinedMethod, refinedParam), base.types), raw.constants)
-Combine(names Texts, head Scopes, types KnownTypes) KnownTypes
+	heads = (rawTypes.members.First, refinedMethod, refinedParam)
+	TypeInference(Combine(inferring.files, names, heads, base.types), raw.constants)
+Combine(files Texts, names Texts, head Scopes, types KnownTypes) KnownTypes
 	members = (List(Scope) + head(0)) + types.members
 	methods = (List(Scope) + head(1)) + types.methods
-	KnownTypes(names, members, methods, (List(Scope) + head(2)) + types.parameters, ResolveCheck.Positions(names))
+	KnownTypes(names, members, methods, (List(Scope) + head(2)) + types.parameters, FolderTypes(files).Positions(names))
 CachePath(files Texts) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Inference_3_")
 	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + ".inference"
@@ -108,10 +113,10 @@ Build(texts Texts, counts Numbers, fileCount Number, typeCount Number) TypeInfer
 		built = Scope(texts.Slice(offset, nameCount), texts.Slice(offset + nameCount, typeLength), owner = scopeOwner)
 		scopes.Add(value < typeCount * 2 then built.Indexed else built)
 		offset = offset + nameCount + typeLength + 1
-	TypeInference(Known(names, scopes, typeCount), scopes.Slice(typeCount * 3, typeCount))
-Known(names Texts, scopes Scopes, count Number) KnownTypes
-	Sample.Known(List(Text), List(Scope), 0).names.Length is 0
-	positions = ResolveCheck.Positions(names)
+	TypeInference(Known(texts.Slice(0, fileCount), names, scopes, typeCount), scopes.Slice(typeCount * 3, typeCount))
+Known(files Texts, names Texts, scopes Scopes, count Number) KnownTypes
+	Sample.Known(List(Text), List(Text), List(Scope), 0).names.Length is 0
+	positions = FolderTypes(files).Positions(names)
 	KnownTypes(names, scopes.Slice(0, count), scopes.Slice(count, count), scopes.Slice(count * 2, count), positions)
 Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Sample.Write(SampleFile, FileCompiler.Logging, (1, 2, 3), Logged) is not Error

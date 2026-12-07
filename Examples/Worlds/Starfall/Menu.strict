@@ -1,0 +1,6 @@
+Shown Text
+	Menu.Shown is "ready"
+	"ready"
+Accepted Text
+	Menu.Accepted is "ready!"
+	Shown + "!"

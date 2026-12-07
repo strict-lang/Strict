@@ -77,12 +77,24 @@ FolderEdges(source Text, owners Dictionary(Text, Text)) Texts slow
 EdgeKeys(source Text, file Text, owners Dictionary(Text, Text)) Texts slow
 	AcyclicDependencies(".").EdgeKeys("Math", "Math/Vector2.strict", Dictionary(("Number", "."))).First is "Math->."
 	mutable result = List(Mutable(Text))
+	lines = File(file).Exists then File(file).ReadLines else List(Text)
 	for Used(file)
 		if value is in owners
-			target = owners(value)
-			if target is not source
-				result.Add(source + "->" + target)
+			targets = owners(value).Split("\n")
+			for ResolveTargets(source, value, targets, lines)
+				result.Add(source + "->" + value)
 	result
+ResolveTargets(source Text, name Text, targets Texts, lines Texts) Texts
+	AcyclicDependencies(".").ResolveTargets("Auth", "Account", ("Auth", "Ui"), List(Text)).Length is 0
+	AcyclicDependencies(".").ResolveTargets("Ui", "Login", List(Text) + "Auth", List(Text)) is ("Auth")
+	if targets.Length is 1
+		return targets.First is source then List(Text) else targets
+	packages = TypeChoice(lines).Packages(name)
+	if packages.Length is 0 and source is in targets
+		return List(Text)
+	for targets
+		if value is not source and (packages.Length is 0 or Path(value.Replace("\\", "/")).FileName.text is in packages)
+			value
 Used(file Text) Texts slow
 	"Degrees" is in AcyclicDependencies(".").Used("Math/Vector2.strict")
 	constant kind = "productionTypes"
@@ -97,7 +109,8 @@ Owners(folders Texts) Dictionary(Text, Text) slow
 	for folders
 		folder = value
 		for Directory.Files(folder, "*.strict")
-			owners(Path(value).FileName.RemoveExtension.text) = folder
+			short = Path(value).FileName.RemoveExtension.text
+			owners(short) = short is in owners then owners(short) + "\n" + folder else folder
 	owners
 ProductionTypes(lines Texts) Texts
 	AcyclicDependencies(".").ProductionTypes(("Run Number", "\t1 is 1", "\tVector2(1, 2).X")) is ("Number", "Vector2")

@@ -1,0 +1,5 @@
+has score Number
+IsPassed Boolean
+	Trial(12).IsPassed
+	Trial(5).IsPassed is false
+	score >= 10

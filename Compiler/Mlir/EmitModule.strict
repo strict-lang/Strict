@@ -22,7 +22,6 @@ constant FloorCall = InstructionEntry.Invoke(0, ("Strict/Degrees", "Floor", "Str
 constant Caller = TypeEntry("Strict/Caller", List(MemberEntry), MethodEntry("Run", List(MemberEntry), "None", FloorCall))
 constant Floored = EmitModule((Caller, Layout.Degrees, TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry) + Floor)), "Run")
 constant NoRun = EmitModule(List(TypeEntry) + TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry)), "Tests")
-constant Keyed = ", a native build keys types by their plain name, rename one"
 constant Twins = EmitModule((TypeEntry("Strict/Left/Point", List(MemberEntry), List(MethodEntry)), TypeEntry("Right/Point", List(MemberEntry), List(MethodEntry))), "Run")
 constant Prefixed = EmitModule((TypeEntry("Text", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))), "Run")
 Text Text slow
@@ -46,14 +45,7 @@ Problem(functions List(EmitFunction)) Text slow
 	clash = Clash
 	clash is "" then NarrowLoop.Problem(functions) else clash
 Clash Text
-	Counters.Clash is "" and Prefixed.Clash is ""
-	Twins.Clash.StartsWith("unsupported: SameNamedTypes: Point in Left/Point and Right/Point, ")
-	mutable seen = Dictionary(Text, Text)
-	for types
-		full = value.Name.StartsWith("Strict/") then value.Name.Substring(7) else value.Name
-		if full.IndexOf("(") < 0 and value.JustName is in seen and seen(value.JustName) is not full
-			return "unsupported: SameNamedTypes: " + value.JustName + " in " + seen(value.JustName) + " and " + full + Keyed
-		seen(value.JustName) = full
+	Counters.Clash is "" and Prefixed.Clash is "" and Twins.Clash is ""
 	""
 Safe(reachable List(EmitFunction), edges List(Numbers)) List(EmitFunction)
 	Counters.Safe(Counters.Functions, List(Numbers) + List(Number)).Length is 1
@@ -131,10 +123,11 @@ Entries List(EmitFunction) slow
 TypeIndex Dictionary(Text, Number) slow
 	Counters.TypeIndex("Counter") is 0
 	Counters.TypeIndex("Strict/Counter") is 0
+	Twins.TypeIndex("Left/Point") is 0 and Twins.TypeIndex("Right/Point") is 1
 	mutable indexed = Dictionary(Text, Number)
-	for types
-		if value.Name is not in indexed
-			indexed(value.Name) = index
+	for entry, key in types, FolderTypes.PathKeys(entry.Name + ".strict") + entry.Name
+		if key is not in indexed
+			indexed(key) = types.Index(entry)
 	for types
 		short = Path(value.Name).FileName.text
 		if short is not in indexed

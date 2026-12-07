@@ -1,0 +1,5 @@
+has speed Number
+constant Idle = Body(5)
+Twice Number
+	Idle.Twice is 10
+	speed * 2

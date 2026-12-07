@@ -29,10 +29,13 @@ Read(paths Texts) List(Texts) slow
 Parse(paths Texts, contents List(Texts)) List(Texts)
 	Reading.Parse(List(Text) + "Demo/Reader.strict", List(Texts) + Loading).First is Reading.Records("Reader", Loading)
 	Reading.Parse(List(Text) + "Demo/TextReader.strict", List(Texts) + Loading).First.First.StartsWith("File.Loaded")
+	Reading.Parse(("A/Menu.strict", "B/Menu.strict"), (Loading, Loading)).First.First.StartsWith("A/Menu.")
 	"Reader.Loaded" is in Reading.Used(Flagging, Flagging.Statements, Flags, 0)
+	shorts = ResolveCheck.TypeNames(paths)
 	for paths
-		name = Path(value).FileName.RemoveExtension.text
-		Records(name is in Traits then "File" else name, contents(index))
+		name = shorts(index)
+		key = name is in Traits then "File" else (shorts.Count(name) > 1 then FolderTypes.Qualify(value, paths) else name)
+		Records(key, contents(index))
 Records(type Text, lines Texts) Texts
 	Reading.Records("Reader", Loading) is ("Reader.Loaded||File.ReadLines", "Reader.Run||Reader.Loaded")
 	InputOutputs.Records("File", ("Name Text", "Exists Boolean slow")) is ("File.Name|native|", "File.Exists|slow|")
@@ -112,10 +115,12 @@ Issues(path Text, lines Texts, reaching Texts) List(ValidationIssue)
 	InputOutputs.Issues("Demo/Reader.strict", "has logger", "Reader.has").Length is 0
 	isInternal = TypeSource.IsInternalPath(path)
 	type = Path(path).FileName.RemoveExtension.text
+	qualified = FolderTypes.PathKeys(path).First
 	shape = TypeShape(lines)
 	for lines
-		if isInternal is false and shape.IsMethodHeader(value) and IsUnmarked(type, value, reaching)
-			ValidationIssue("InputOutputMustBeSlow", type + "." + Tokenizer(value).Tokens.First + Hint, index + 1)
+		if isInternal is false and shape.IsMethodHeader(value)
+			if IsUnmarked(type, value, reaching) or IsUnmarked(qualified, value, reaching)
+				ValidationIssue("InputOutputMustBeSlow", type + "." + Tokenizer(value).Tokens.First + Hint, index + 1)
 IsUnmarked(type Text, line Text, reaching Texts) Boolean
 	InputOutputs.IsUnmarked("Reader", "Loaded Texts", "Reader.Loaded")
 	InputOutputs.IsUnmarked("Reader", "Loaded Texts slow", "Reader.Loaded") is false

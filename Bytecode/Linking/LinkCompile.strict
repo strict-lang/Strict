@@ -24,7 +24,7 @@ Own(type Text) TypeEntry
 Absent(type Text, methods Texts) Texts
 	Sample.Absent("Strict/Logger", List(Text)).Length is 0
 	Sample.Absent("Strict/Logger", List(Text) + "Log") is ("Log")
-	BinaryLinks.User.Compilable(Own(type), methods, linker.main.inference.types.MethodsOf(TypeEntry.ShortName(type)))
+	BinaryLinks.User.Compilable(Own(type), methods, InferenceOf(type).types.MethodsOf(TypeEntry.ShortName(type)))
 IsCompiled(type Text, methods Texts) Boolean
 	Sample.IsCompiled("Strict/Logger", List(Text) + "from")
 	Housed.IsCompiled("Strict/Logger", List(Text))
@@ -79,9 +79,10 @@ Prepare(type Text, methods Texts) Texts slow
 		return Error(problem)
 	folder = Path(linker.SourcePath(type)).PathOnly.text
 	source = Fusion(Fusion.Read(linker.SourcePath(type)), folder).Fused
-	generator = Automatic(source, TypeEntry.ShortName(type), Instantiation(linker.main.inference.types))
+	current = InferenceOf(type)
+	generator = Automatic(source, TypeEntry.ShortName(type), Instantiation(current.types))
 	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
-	MemberAverage(type, linker.main.inference.types).Replace(automatic)
+	MemberAverage(type, current.types).Replace(automatic)
 Problem(path Text) Text slow
 	Sample.Problem("./Any.strict") is "" and Sample.Problem("./Any.strict") is ""
 	constant kind = "problem"
@@ -93,5 +94,11 @@ IsOptimized(type Text) Boolean
 	linker.main.isOptimizing or type.StartsWith(linker.main.fullName + "(") is false
 Generate(type Text, lines Texts, methods Texts) TypeEntry
 	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text)).Name is "Strict/Logger"
-	generator = TypeCodegen(type, lines, linker.main.inference, linker.main.typeNames, IsOptimized(type))
+	generator = TypeCodegen(type, lines, InferenceOf(type), linker.main.typeNames, IsOptimized(type))
 	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
+InferenceOf(type Text) TypeInference slow
+	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference
+	files = linker.Sourced.sources
+	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
+		return linker.main.inference
+	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference)

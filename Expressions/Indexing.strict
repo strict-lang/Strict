@@ -14,7 +14,7 @@ IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	Triggers.IsIndexed("Trigger", "Position", 2) is false and Measuring.IsIndexed("Length", "Length", 1) is false
 	Indexing(KnownTypes.Sample).IsIndexed("Count", "Twice", 1) is false
 	Trees.IsIndexed("Saved", "Decoded", 1) and Trees.IsIndexed("Saved", "Decoded", 2) is false
-	if types.MembersOf(typeName).TypeOf(name) is not ""
+	if types.MembersOf(typeName).TypeOf(name) is not "" and types.MethodsOf(typeName).TypeOf(name) is ""
 		return true
 	returned = types.MethodsOf(typeName).TypeOf(name)
 	isList = returned is not "" and types.ElementType(returned) is not returned

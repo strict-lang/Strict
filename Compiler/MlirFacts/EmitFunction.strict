@@ -31,7 +31,10 @@ Symbol Text
 	EmitFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "<")).Symbol is "Shape_Less_0"
 	if IsForeign
 		return ForeignName + "_foreign"
-	name = Escape(type.JustName)
+	first = types.Length > 0 and types.First.JustName is type.JustName then types.First.Name else type.Name
+	primary = type.JustName is in typeIndex then types(typeIndex(type.JustName)).Name else first
+	clean = type.Name.StartsWith("Strict/") then type.Name.Substring(7) else type.Name
+	name = Escape(primary is type.Name then type.JustName else clean)
 	conversion = method.Name is "to" then "_" + Escape(TypeEntry.ShortName(method.returnType)) else ""
 	plain = Escape(method.Name)
 	spelled = method.Name is in OperatorNames then OperatorWords(OperatorNames.Index(method.Name)) else plain
@@ -47,7 +50,8 @@ ForeignName Text
 Escape(name Text) Text
 	Counter.Escape("Iterator(Number)") is "Iterator_Number_"
 	Counter.Escape("List(Text, Shape)") is "List_Text_Shape_"
-	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_")
+	Counter.Escape("Frameworks/Account") is "Frameworks_Account"
+	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_").Replace("/", "_")
 Variant Text
 	Counter.Variant is ""
 	EmitFunction(Counter, Whole = ("tokens", "heads")).Variant is "x_heads_tokens"

@@ -45,7 +45,18 @@ Write(held Node, name Text, owner Text, target CallTarget) Text
 	Sample.Write(FileCheck.Parse("area.Size"), "Height", "Box", Boxing) is "area.Size.Height, write area.Height"
 	Sample.Write(FileCheck.Parse("Size"), "Area", "Box", Boxing) is "Size.Area, write Area"
 	Areas.Write(FileCheck.Parse("Area"), "Width", "Box", Area) is ""
-	if inference.types.MembersOf(owner).TypeOf(held.text) is not held.text
+	if inference.types.MembersOf(owner).TypeOf(held.text) is not held.text or IsStaticCall(held, name, target)
 		return ""
 	direct = held.Kind is "Member" then held.children(0) to Text + "." + name else name
 	target.Holding(owner, name) is held.text then held to Text + "." + name + ", write " + direct else ""
+IsStaticCall(held Node, name Text, target CallTarget) Boolean
+	Sample.IsStaticCall(FileCheck.Parse("Size"), "Area", Boxing) is false
+	Sample.IsStaticCall(Node("Type", "Size"), "Area", Boxing)
+	if held.Kind is "Type"
+		return true
+	if held.Kind is not "Identifier"
+		return false
+	if inference.ConstantOf(held.text, name) is not ""
+		return true
+	params = inference.types.ParameterScope(held.text)
+	params.names.Length > 0 and target.IsMember(held.text, name) is false and params.TypeOf(name + " reads") is ""

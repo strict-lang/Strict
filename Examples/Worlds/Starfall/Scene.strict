@@ -1,3 +1,7 @@
+has seed Number = 1
+Make(step Number) Scene
+	Scene.Make(2).Units is (2, 3, 4)
+	Scene(step)
 Units Numbers
 	Scene.Units is (1, 2, 3)
-	(1, 2, 3)
+	(seed, seed + 1, seed + 2)

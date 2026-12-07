@@ -136,7 +136,7 @@ Check(folder Text, root Text, mutations Texts) Number native
 	inference = InferenceDisk(root).Load(reached)
 	marked = InputOutputs(inference)
 	marks = (marked.Collect(reached, InputOutputs.Slowly), marked.Collect(reached, InputOutputs.Natively))
-	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached))
+	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached)) + reached
 	found = Issues(files, known, inference, SureMethods.IsBaseFolder(folder, root))
 	Report(problems - "") + Counts(files, found, reached, inference).Sum
 Parse(files Texts, problems Texts) Texts
@@ -150,7 +150,7 @@ Files(folder Text) Texts slow
 	folder.EndsWith(".strict") then List(Text) + folder else Directory.Files(folder, "*.strict")
 Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) List(List(ValidationIssue)) slow
 	packages = QualifiedTypes.Packages(".")
-	projectNames = QualifiedTypes.ProjectNames(".")
+	projectNames = QualifiedTypes.ProjectNames(".", known.Length > 4 then known(4) else List(Text))
 	for files
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text

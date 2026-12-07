@@ -96,14 +96,18 @@ Issue(call Node, scope Scope, current Scope) Text
 	Sizing.Issue(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).StartsWith("CopyWithoutChanges")
 	Sizing.Issue(NamedParameters.Misnamed, Counted, Counted) is "ParameterNotFound: Count.Spread has no parameter sise"
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size = size)").Tokens).Parse, Counted, Counted) is ""
-	isConstructor = ConstantCalls(inference).IsConstructor(call, scope, current)
-	isCall = call.Kind is "MethodCall" and call.children.Length > 1
+	isTyped = DefaultInstance.IsTypeConstructor(call)
+	isConstructor = isTyped or ConstantCalls(inference).IsConstructor(call, scope, current)
+	isCall = call.Kind is "MethodCall" and call.children.Length > 1 and isTyped is false
 	if (isCall or isConstructor) is false
 		return ""
-	instance = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
-	compared = Compare(call, instance, isCall then call.text else "from", Arguments(call, scope, current))
-	owner = isCall then Owner(instance, call.text) else instance
-	named = NamedParameters.Issue(call, instance, inference.types.ParametersOf(owner, call.text, call.children.Length - 1))
+	target = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
+	instance = isTyped then call.children(0).text else target
+	method = isCall then call.text else "from"
+	compared = Compare(call, instance, method, Arguments(call, scope, current))
+	count = call.children.Length - (call.Kind is "MethodCall" then 1 else 0)
+	params = inference.types.ParametersOf(isCall then Owner(instance, call.text) else instance, method, count)
+	named = NamedParameters.Issue(call, instance, params)
 	named is not "" then named else compared is "" and isConstructor then Copy(call, scope, current) else compared
 OwnCall(call Node, scope Scope, current Scope) Text
 	Sizing.OwnCall(OwnGrown, Owned, Methods(0)).EndsWith("Count.Grow got a Count for a Area")
@@ -131,18 +135,19 @@ Copy(call Node, scope Scope, current Scope) Text
 	Sizing.Copy(Parser(Tokenizer("Area(Areas)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(Parser(Tokenizer("Area(Area)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(Copies(4), Counted, Counted).EndsWith("Area(area, size) copies area, name every change like size = size")
-	first = call.children.Length > 0 then call.children(0) else call
+	start = call.Kind is "MethodCall" then 1 else 0
+	first = call.children.Length > start then call.children(start) else call
 	isValue = first is not call and Instantiation(inference.types).IsTypeName(first, scope) is false
 	isCopy = isValue and inference.types.BaseName(inference.TypeOf(first, scope, current)) is call.text
 	named = call.Kinds.Count("Reassignment")
-	if isCopy and named < call.children.Length - 1
+	if isCopy and named < call.children.Length - start - 1
 		members = inference.types.MembersOf(call.text)
-		matched = members.types.Index(inference.TypeOf(call.children(1), scope, current))
+		matched = members.types.Index(inference.TypeOf(call.children(start + 1), scope, current))
 		slot = (matched >= 0 then matched else 1).Minimum(members.names.Length - 1)
-		guess = members.names(slot) + " = " + call.children(1)
+		guess = members.names(slot) + " = " + call.children(start + 1)
 		change = named > 0 then call.children(call.Kinds.Index("Reassignment")) to Text else guess
 		return "CopyChangesMustBeNamed: " + call + " copies " + first + ", name every change like " + change
-	if isCopy is false or call.children.Length > 1 or inference.types.MembersOf(call.text).names.Length < 2
+	if isCopy is false or call.children.Length - start > 1 or inference.types.MembersOf(call.text).names.Length < 2
 		return ""
 	"CopyWithoutChanges: " + call + " copies " + first + " without naming a changed member, use " + first + " itself"
 Compare(call Node, instance Text, method Text, arguments Texts) Text

@@ -1,4 +1,11 @@
 has scene Starfall/Scene
 Count Number
-	Catalog(Scene).Count is 3
+	Catalog(Starfall/Scene).Count is 3
 	scene.Units.Length
+Total Number
+	Catalog(Starfall/Scene).Total is 21
+	mutable sum = 0
+	for Range(0, 3)
+		sum = sum + value
+	bodies = 2 * Arena/Body(3, 4).Scaled + Arena/Body.Start.Scaled
+	sum + Arena/Scene.Units.Length + Starfall/Scene.Make(2).Units.First + bodies

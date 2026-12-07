@@ -54,9 +54,10 @@ IsUnique(folder Text, name Text) Boolean slow
 IsType(token Text) Boolean
 	Sample.IsType("Kata") and Sample.IsType("1") is false and Sample.IsType("x") is false
 	token.Length > 0 and token(0) is token(0).Upper and token(0) is not token(0).Lower
-ProjectNames(root Text) Texts slow
+ProjectNames(root Text, extra Texts = List(Text)) Texts slow
 	"Vector2" is in QualifiedTypes.ProjectNames(".")
-	ResolveCheck.TypeNames(TypeNames("").Gather(ResolveCheck.Tree(root)))
+	base = Directory.Files(TypeSource.Root, "*.strict")
+	ResolveCheck.TypeNames(SourceFiles.Add(SourceFiles.Add(TypeNames("").Gather(ResolveCheck.Tree(root)), extra), base))
 Packages(root Text) Texts slow
 	"Strict" is in QualifiedTypes.Packages(".")
 	file = File(root + "/README.md")

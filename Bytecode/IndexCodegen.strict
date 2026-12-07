@@ -41,7 +41,8 @@ IsOwnedList(node Node, block CodeBlock) Boolean
 	Positioning.IsOwnedList(Indexing.Positioned, CodeBlock.Empty.Declare("t", "Trigger"))
 	type = values.TypeOf(node.children(0), block)
 	isMethod = Indexing(values.inference.types).IsIndexed(type, node.text, node.children.Length - 1)
-	values.target.IsMember(type, node.text) or isMethod
+	hasOwnMethod = values.inference.types.MethodsOf(type).TypeOf(node.text) is not ""
+	hasOwnMethod is false and values.target.IsMember(type, node.text) or isMethod
 IsConstantList(node Node) Boolean
 	Plain.IsIndexing(Node("Number", "1"), CodeBlock.Empty) is false
 	Plain.IsIndexing(Node("MethodCall", "value", (NoNode, One)), CodeBlock.Empty)

@@ -27,7 +27,7 @@ Chosen(files Texts, source Text) Texts
 		counts(value) = (value is in counts then counts(value) else 0) + 1
 	for files
 		best = counts(names(index)) > 1 then Best(FindSameName(files, names, names(index)), source) else value
-		if best is "" or best is value
+		if best is "" or best is value or IsQualified(value)
 			value
 Names(files Texts) Texts
 	Plain.Names("x\\Scene.strict") is ("Scene.strict")
@@ -47,12 +47,16 @@ Best(candidates Texts, source Text) Text
 	Qualified.Best(Scenes, "./Content/Catalog.strict") is "./WebWars/Scene.strict"
 	Plain.Best(Scenes, "./Content/Catalog.strict") is ""
 	Both.Best(Scenes, "./Content/Catalog.strict") is ""
+	Plain.Best(List(Text), "./Content/Catalog.strict") is ""
+	if candidates.Length <= 1
+		return candidates.Length is 1 then candidates.First else ""
+	short = Path(candidates.First.Replace("\\", "/")).FileName.RemoveExtension.text
+	same = InFolder(candidates, Path(source.Replace("\\", "/")).PathOnly.text, false)
+	if same.Length > 0 and (Packages(short).Length is 0 or FolderTypes.HasBare(lines, short))
+		return same.Length is 1 then same.First else ""
 	qualified = Qualifying(candidates)
 	if candidates.Length is 1 or qualified.Length > 0
 		return candidates.Length is 1 then candidates.First else (qualified.Length is 1 then qualified.First else "")
-	same = InFolder(candidates, Path(source.Replace("\\", "/")).PathOnly.text, false)
-	if same.Length > 0
-		return same.Length is 1 then same.First else ""
 	local = IsSibling(source) then List(Text) else Own(candidates)
 	local.Length is 1 then local.First else Root(local.Length > 1 then local else candidates)
 InFolder(candidates Texts, folder Text, isOutside Boolean) Texts
@@ -63,8 +67,9 @@ InFolder(candidates Texts, folder Text, isOutside Boolean) Texts
 			value
 IsSibling(path Text) Boolean
 	Plain.IsSibling("../Ben/Kata.strict") and Plain.IsSibling("./Core/Kata.strict") is false
+	Plain.IsSibling("C:/Strict/Trial.strict")
 	slashed = path.Replace("\\", "/")
-	slashed.StartsWith("../") or slashed.StartsWith("./..")
+	slashed.StartsWith("../") or slashed.StartsWith("./..") or slashed.IndexOf(":") is 1 or slashed.StartsWith("/")
 Own(candidates Texts) Texts
 	Plain.Own(Siblings) is List(Text) + "./Core/Kata.strict"
 	for candidates
@@ -151,7 +156,14 @@ UsedLine(name Text) Number
 	Both.Ambiguous(("Scene", "Scene"), "A")(0).EndsWith(" and WebWars, a build keys types by their plain name, rename one")
 	Plain.UsedLine("Scene") is 2
 	Plain.UsedLine("Unit") is 0
+	TypeChoice(("Audio Number", "\tStarted.Locked.Audio")).UsedLine("Audio") is 0
+	TypeChoice(("constant Body = 1", "Run", "\tBody + 1")).UsedLine("Body") is 0
+	mentioned = Mentions(lines).Types
+	if name is not in mentioned and name + "s" is not in mentioned
+		return 0
 	for lines
-		if name is in Tokenizer(value).Tokens
+		found = Tokenizer(value.Trim).Names
+		isHeader = value.StartsWith(name + " ") or value.StartsWith(name + "(")
+		if (name is in found or name + "s" is in found or value.IndexOf("/" + name) > 0) and isHeader is false
 			return index + 1
-	0
+	1

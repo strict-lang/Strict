@@ -155,3 +155,9 @@ NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
 	Helpers(Calls.Unvalidated, 2).NativeHelper(Calls.Validating, PayloadDecoder(Calls.Validating)) is ""
 	helper = Candidate(entry, decoder)
 	helper is "strict_validated" and Validated(function, position).IsKnown is false then "" else helper
+KindName(fullName Text) Text
+	Listing.KindName("Strict/Text") is "Text"
+	short = TypeEntry.ShortName(fullName)
+	isOther = short is in function.typeIndex and function.types(function.typeIndex(short)).Name is not fullName
+	clean = fullName.StartsWith("Strict/") then fullName.Substring(7) else fullName
+	isOther and fullName is in function.typeIndex then clean else short

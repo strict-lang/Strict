@@ -65,11 +65,10 @@ Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(HeaderTokens("has", "numbers", "with", "Length", "is", "3"), 0, Unscoped).Count is 3
 	isConstant = header.tokens(0) is "constant"
 	typed = header.DeclaredType(1)
-	isDefaulted = "=" is in header.tokens
-	own = isDefaulted then methods.TypeOf(typed) else ""
+	own = "=" is in header.tokens then methods.TypeOf(typed) else ""
 	target = Generator.target.TypeName
 	known = isConstant then inference.types.MethodsOf(target) else inference.types.MembersOf(target)
-	inferred = own is "" and isDefaulted then known.TypeOf(header.MemberName) else own
+	inferred = own is "" then known.TypeOf(header.MemberName) else own
 	declared = Scope(List(Text) + header.MemberName, List(Text) + (inferred is "" then typed else inferred))
 	type = Generator.target.FullName(Concrete(Instantiation(inference.types).Members(target, declared).types.First))
 	MemberEntry(header.MemberName, type, InitialOf(header, position), isConstant).Limited(Text.Combine(header.tokens, " "))
@@ -83,7 +82,9 @@ InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
 		return List(InstructionEntry)
 	constraints = header.tokens.Index("with")
 	end = constraints is -1 then header.tokens.Length else constraints
-	Initial(Parser(header.tokens).ParseRange(equals + 1, end))
+	raw = Parser(header.tokens).ParseRange(equals + 1, end)
+	ownScope = Unscoped.With("self type", Generator.target.TypeName)
+	Initial(ConstantCalls(inference).Unshadow(raw, ownScope, Generator.methods))
 Initial(node Node) List(InstructionEntry)
 	Hello.Initial(Node("Text", "\"a\"")).First.payload is (4, -1, 0)
 	Hello.Initial(Node("Call", "Range")).Length is 0
@@ -129,7 +130,9 @@ Method(start Number) MethodEntry slow
 	constant generator = Generator
 	scope = MethodScope(header, generator.target)
 	returnType = Declare(header)
-	body = TestLines(generator).Guard(BodyParser(lines).Method(start + 1), header, start + 1, scope)
+	rawBody = BodyParser(lines).Method(start + 1)
+	unshadowed = ConstantCalls(inference).UnshadowBody(rawBody, scope, generator.methods)
+	body = TestLines(generator).Guard(unshadowed, header, start + 1, scope)
 	code = MethodCodegen(generator).Generate(body, scope, BodyType(header))
 	optimized = LoadReuse(ChangedInstance(generator, header.tokens(0)).Keep(code).instructions).Optimized
 	MethodEntry(header.tokens(0), Parameters(header), returnType, optimized)
@@ -143,7 +146,9 @@ Declare(header HeaderTokens) Text
 MethodScope(header HeaderTokens, target CallTarget) Scope
 	Hello.MethodScope(HeaderTokens("Run"), Hello.Generator.target).TypeOf(CodeBlock.ErrorMarker) is "Run"
 	TypeCodegen("S/C", Guarded, NoTypes, List(Text)).Method(0).instructions.First.line is 1
-	declared = Instantiation(inference.types).Members(target.TypeName, target.shape.MemberScope)
+	known = inference.types.MembersOf(target.TypeName)
+	raw = known.names.Length > 0 then known else target.shape.MemberScope
+	declared = Instantiation(inference.types).Members(target.TypeName, raw)
 	members = MethodBodies(target.TypeName, target.shape, inference).HeaderScope(header, declared)
 	members.With(CodeBlock.ErrorMarker, header.tokens(0))
 BodyType(header HeaderTokens) Text
@@ -163,8 +168,9 @@ FindReturn(header HeaderTokens) Text
 	TypeCodegen("S/A", List(Text), NoTypes, List(Text)).FindReturn(HeaderTokens("x", "=")) is "y"
 	returned = header.ReturnType
 	name = Generator.target.TypeName
+	resolved = inference.types.MethodsOf(name).TypeOf(header.tokens(0))
 	isTemplate = returned is inference.types.BaseName(name) and name.IndexOf("(") > 0
-	returned is "=" or isTemplate then inference.types.MethodsOf(name).TypeOf(header.tokens(0)) else returned
+	returned is "=" or isTemplate or resolved.EndsWith("/" + returned) then resolved else returned
 Parameters(header HeaderTokens) List(MemberEntry)
 	Hello.Parameters(HeaderTokens("Add", "(", "first", "Number", ")")).Length is 1
 	Hello.Parameters(HeaderTokens("Add", "(", "x", "=", "1", ")")).First.initial.Length is 1

@@ -1,0 +1,4 @@
+has radius Number
+Span Number
+	Range(6).Span is 12
+	radius * 2

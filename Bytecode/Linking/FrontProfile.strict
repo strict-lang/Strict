@@ -27,9 +27,9 @@ IsParsed(compiler FileCompiler, sources Texts) Boolean
 	if problems.Length > 0
 		logger.Log(problems.First)
 	problems.Length is 0
-Issues(compiler FileCompiler, sources Texts, inference TypeInference) List(Texts)
+Issues(compiler FileCompiler, sources Texts, inference TypeInference, linker = Linker.Sample) List(Texts)
 	started = Process.Elapsed
-	issues = compiler.Issues(sources, inference)
+	issues = compiler.Issues(sources, inference, linker.root, linker.Sourced.sources)
 	Phases.Report("Frontend / name validation (" + sources.Length + " files)", started)
 	issues
 Seed(entry TypeEntry, types List(TypeEntry), signatures Texts) List(TypeEntry)

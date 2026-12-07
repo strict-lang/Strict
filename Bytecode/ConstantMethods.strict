@@ -21,7 +21,10 @@ Definition(owner Text, name Text) Node
 	Growing.Methods(Lettered, List(Text)).Length is 0 and Lettered.fullName is "Strict/Count"
 	tokens = Tokenizer(inference.ConstantOf(owner, name)).Tokens
 	folding = ConstantFolding(owner, inference)
-	folding.Unhidden(folding.Qualify(folding.Outer(Parser(tokens).ParseRange(0, tokens.Length))))
+	outered = folding.Outer(Parser(tokens).ParseRange(0, tokens.Length))
+	ownMethods = inference.types.MethodsOf(owner).Owned(owner)
+	ownScope = Scope(("self type", CodeBlock.ErrorMarker), (owner, name))
+	folding.Qualify(ConstantCalls(inference).Unshadow(outered, ownScope, ownMethods))
 IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	Growing.HasCall(Node("MethodCall", "Plain", Node("Type", "Count")))
 	Growing.HasCall(Node("Binary", "+", (Value, Node("Member", "Started", Node("Type", "Count")))))
@@ -93,7 +96,7 @@ IsCall(node Node, first Node, owner Text = "") Boolean
 	Growing.IsCall(Node("MethodCall", "Count", Value), Value)
 	Growing.IsCall(Parser(Tokenizer("Count(1).Twice(2)").Tokens).Parse, Node("Call", "Count"))
 	Growing.IsCall(Node("MethodCall", "Count", Node("Type", "Count")), Node("Type", "Count")) is false
-	isConstructor = first.Kind is "Type" and first.text is node.text
+	isConstructor = first.Kind is "Type" and TypeEntry.ShortName(first.text) is node.text
 	method = inference.types.MethodsOf(owner).TypeOf(node.text)
 	implicit = node.Kind is "Identifier" and method is not "" and inference.ConstantOf(owner, node.text) is ""
 	implicit or node.Kind is "Member" or node.Kind is "MethodCall" and isConstructor is false

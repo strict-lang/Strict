@@ -29,9 +29,8 @@ FunctionsOf(chosen List(TypeEntry)) Texts
 	mutable lines = List(Mutable(Text))
 	mutable symbols = List(Mutable(Text))
 	for chosen
-		kind = TypeEntry.ShortName(value.Name)
-		symbol = function.Escape(kind)
-		if Equality(function, 0).IsKnown(kind) and symbol is not in symbols
+		symbol = function.Escape(Helpers(function, 0).KindName(value.Name))
+		if Equality(function, 0).IsKnown(TypeEntry.ShortName(value.Name)) and symbol is not in symbols
 			symbols.Add(symbol)
 			lines = lines + Function(value) + Collection(symbol) + Collection("list_" + symbol) + Hash(symbol)
 	lines
@@ -51,7 +50,7 @@ Hash(symbol Text) Texts
 Function(type TypeEntry) Texts
 	Shaped.Length is 24 and Shaped.First is "  func.func private @strict_automatic_Shape(%value: f64) -> f64 {"
 	Text.Combine(Sample.Function(Stating)).IndexOf("@skip") is -1
-	name = function.Escape(TypeEntry.ShortName(type.Name))
+	name = function.Escape(Helpers(function, 0).KindName(type.Name))
 	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + "(%value: f64) -> f64 {") + Prologue
 	mutable count = 0
 	for Traits(function.types).Order(type)

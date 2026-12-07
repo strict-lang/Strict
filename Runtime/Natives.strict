@@ -209,7 +209,8 @@ TypeOf(name Text) TypeEntry
 	Shapes.TypeOf("Strict/Other").members.Length is 0
 	Shapes.TypeOf("Shape").Name is "Strict/Shape"
 	for types
-		if value.Name is name
+		isSubpath = name.IndexOf("/") > 0 and value.Name.EndsWith("/" + name)
+		if value.Name is name or value.Name is "Strict/" + name or isSubpath
 			return value
 	short = name.Substring(name.LastIndexOf("/") + 1, name.Length - name.LastIndexOf("/") - 1)
 	qualified = "/" + short

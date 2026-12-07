@@ -36,7 +36,7 @@ CollectTypes(shape TypeShape) Texts
 			types = types + HeaderTokens(Tokenizer(value).Tokens).ParameterTypes
 		if value.IndexOf("outer.") >= 0
 			types = types + Outer(Tokenizer(value.Trim).Tokens)
-	CollectedNames(types)
+	CollectedNames(types + (CollectReturns(shape) - "None")).Unique
 Outer(tokens Texts) Texts
 	Mentions.Outer(("outer", ".", "Key", ".", "F")) is ("Key")
 	Mentions.Outer(("outer", "x", "A", "inner", ".", "B", "Key", "outer", ".")).Length is 0

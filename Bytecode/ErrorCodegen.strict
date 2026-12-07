@@ -53,7 +53,7 @@ Dispatch(node Node, block CodeBlock) CodeBlock
 	Plain.Dispatch(IsOne, CodeBlock.Empty) is OperatorCodegen(Plain.values).Operation(IsOne, CodeBlock.Empty)
 	if IsLog(node, block)
 		return MethodCodegen(values).Log(node.children(1), block)
-	if node.Kind is in ("Number", "Text", "Boolean", "List", "Identifier")
+	if node.Kind is in ("Number", "Text", "Boolean", "List", "Identifier", "Type")
 		return values.Leaf(node, block)
 	if node.Kind is in ("Call", "Member", "MethodCall", "Not", "Index") or node.text is "to"
 		return values.Call(node, block)

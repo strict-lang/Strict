@@ -1,0 +1,3 @@
+Shown Text slow
+	Menu.Shown is "ok"
+	File("Any.strict").Exists then "ok" else ""

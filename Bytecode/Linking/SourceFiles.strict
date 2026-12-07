@@ -14,11 +14,7 @@ Of(path Text, others Texts = List(Text)) Texts slow
 		if File(value).Exists
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
 	base = Directory.Files(root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root, "*.strict")
-	reached = Traverse(Add(IndexPaths(start), base), start, base, List(Text), types, others.Length is 0)
-	if others.Length > 0
-		return reached
-	lines = FileCompiler.Normalize(path) is in start then Fusion.Read(path) else List(Text)
-	TypeChoice(lines, base).Chosen(reached, path)
+	Traverse(Add(IndexPaths(start), base), start, base, List(Text), types, others.Length is 0)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
@@ -62,8 +58,8 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	unmatched = Mentions.Unmatch(mentioned, known) - searched
 	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
 	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
-	grown = unmatched.Length is 0 then known else Add(known, TypeChoice(known).Unique(indexed.Files(unmatched)))
-	isShared = isSingle and Mentions.Names(grown).Unique.Length < grown.Length
+	grown = unmatched.Length is 0 then known else Add(known, indexed.Files(unmatched))
+	isShared = Mentions.Names(grown).Unique.Length < grown.Length
 	baseRoot = root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root
 	base = isShared then Directory.Files(baseRoot, "*.strict") else List(Text)
 	mutable next = isShared then List(Mutable(Text)) else Matching(mentioned + Heads(frontier), grown)

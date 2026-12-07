@@ -66,13 +66,16 @@ TypeValue(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(Node("Boolean", "false"), CodeBlock.Empty).instructions(0).payload is (0, 5, 0)
 	if inference.types.IsPlural(node.text)
 		return Elements.Empty(node.text, block)
+	if node.Kind is "Type"
+		typed = Node("MethodCall", TypeEntry.ShortName(node.text), List(Node) + node, node.line)
+		return DefaultInstance(value).Construct(typed, block)
 	Call(Node("Call", node.text, List(Node), node.line), block)
 Leaf(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(Node("Number", "7"), CodeBlock.Empty).instructions(0).payload is (0, 1, 7)
 	Plain.Leaf(Node("Text", "\"a\""), CodeBlock.Empty).instructions(0).texts is ("a")
 	Plain.Leaf(Node("Boolean", "true"), CodeBlock.Empty).instructions(0).payload is (0, 5, 1)
-	if node.Kind is "Identifier"
-		return Variable(node, block)
+	if node.Kind is in ("Identifier", "Type")
+		return node.Kind is "Type" then TypeValue(node, block) else Variable(node, block)
 	if node.Kind is "List"
 		return Elements.Of(node, block)
 	if node.Kind is "Number"

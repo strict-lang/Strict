@@ -147,9 +147,9 @@ FunctionsOf(chosen List(TypeEntry)) Texts
 	mutable lines = List(Mutable(Text))
 	mutable symbols = List(Mutable(Text))
 	for chosen
-		kind = TypeEntry.ShortName(value.Name)
-		if IsKnown(kind) and function.Escape(kind) is not in symbols
-			symbols.Add(function.Escape(kind))
+		symbol = function.Escape(Helpers(function, 0).KindName(value.Name))
+		if IsKnown(TypeEntry.ShortName(value.Name)) and symbol is not in symbols
+			symbols.Add(symbol)
 			lines = lines + Function(value)
 	lines
 Function(type TypeEntry) Texts
@@ -162,7 +162,7 @@ Function(type TypeEntry) Texts
 	Equality(Same, 0).Function(Same.type)(24) is "  ^m1:"
 	Equality(Same, 0).Member(EmitFunction.Shape, EmitFunction.Shape.members.First, 0) is Checked
 	stored = Traits(function.types).Order(type)
-	name = function.Escape(TypeEntry.ShortName(type.Name))
+	name = function.Escape(Helpers(function, 0).KindName(type.Name))
 	header = "  func.func private @strict_equal_" + name + "(%a: f64, %b: f64) -> f64 {"
 	mutable lines = List(Text) + header + Prologue
 	for stored

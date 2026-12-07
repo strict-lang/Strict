@@ -25,11 +25,12 @@ Raw TypeInference
 	mutable methods = List(Mutable(Scope))
 	mutable parameters = List(Mutable(Scope))
 	mutable constants = List(Mutable(Scope))
-	names = ResolveCheck.TypeNames(files)
+	folders = FolderTypes(files, shapes)
+	names = folders.Names
 	for shapes
-		members.Add(TypeMembers(value, names).Indexed.Owned(ResolveCheck.TypeName(files(index))))
-		methods.Add(value.MethodScope)
-		parameters.Add(Parameters(value, methods.Last, members.Last, names))
+		members.Add(folders.RewriteScope(TypeMembers(value, names), index, names).Indexed.Owned(names(index)))
+		methods.Add(folders.RewriteScope(value.MethodScope, index, names))
+		parameters.Add(folders.RewriteScope(Parameters(value, methods.Last, members.Last, names), index, names))
 		constants.Add(value.ConstantScope)
 	TypeInference(KnownTypes(names, members, methods, CrossChanges(names, shapes).Settle(parameters)), constants)
 TypeMembers(shape TypeShape, names Texts) Scope
@@ -85,7 +86,7 @@ Refine(inference TypeInference) TypeInference
 	None.Refine(ResolveCheck.Counting).types.methods.Length is 0
 	Writing.Refine(Writing.Raw).types.ParameterScope("File").Count("Write") is 3
 	Aliased.Refine(Aliased.Raw).types.ShapeScope("User").TypeOf("Items") is "Items"
-	types = KnownTypes(inference.types, positions = ResolveCheck.Positions(inference.types.names))
+	types = KnownTypes(inference.types, positions = FolderTypes(files, shapes).Positions(inference.types.names))
 	indexed = TypeInference(types, inference.constants)
 	mutable methods = List(Mutable(Scope))
 	mutable parameters = List(Mutable(Scope))
