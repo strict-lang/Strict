@@ -22,7 +22,8 @@ RunTool(name Text, arguments Text, seconds = ToolSeconds) ProcessResult slow
 RunTools(name Text, arguments Texts, seconds = ToolSeconds, labels = List(Text)) List(ProcessResult) slow
 	Process.RunTools("missingStrictTool", ("a", "b")).Length is 2
 	Process.RunTools("missingStrictTool", ("a", "b")).Last.exitCode is 127
-	Error("Process.RunTools needs the native runtime: " + name + " " + arguments.Length + " times, " + seconds + " s, " + labels.Length + " labels")
+	details = name + " " + arguments.Length + " times, " + seconds + " s, " + labels.Length + " labels"
+	Error("Process.RunTools needs the native runtime: " + details)
 OperatingSystem Text
 	Process.OperatingSystem is in ("Windows", "Linux", "MacOS")
 	"Unknown"

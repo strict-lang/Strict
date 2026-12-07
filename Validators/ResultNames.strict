@@ -25,13 +25,14 @@ Diagnose(header Text) Text
 	Hosting.Diagnose("Completed(a Text)").EndsWith(": Complete") and Hosting.Diagnose("Typed(a Text)").EndsWith(": Type")
 	Hosting.Diagnose("Embed(a Text) Numbers") is "" and Hosting.Diagnose("ReadModified(a Text) Number") is ""
 	Hosting.Diagnose("Hosted(a Text) Boolean") is "" and Hosting.Diagnose("Hosted(a Text) Strict") is ""
+	Hosting.Diagnose("Parsed(arguments Texts) Any") is ""
 	Hosting.Diagnose("Shortened(a Text) Text").StartsWith("Shortened is called with arguments and returns Text")
 	Hosting.Diagnose("Build(a Text) Text") is "" and Hosting.Diagnose("Count(a Text) Text") is ""
 	tokens = HeaderTokens(Tokenizer(header).Tokens)
 	name = Tokenizer(header).Tokens.First
 	verb = IsVerbFirst(name) then "" else Verb(name)
 	returned = tokens.ReturnType
-	if verb is "" or returned is "Boolean" or TypeEntry.ShortName(returned) is TypeEntry.ShortName(typeName)
+	if verb is "" or returned is in ("Boolean", "Any") or TypeEntry.ShortName(returned) is TypeEntry.ShortName(typeName)
 		return ""
 	if returned is "None"
 		return name + " returns nothing, an action is named with its verb: " + verb
