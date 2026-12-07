@@ -27,8 +27,7 @@ Folder(path Text, isRecursive = true) Texts
 	files
 IndexPaths(paths Texts, base Texts = List(Text)) Texts
 	"./Math/Size.strict" is in SourceFiles(".").IndexPaths(List(Text) + "./Math/Vector2.strict")
-	if projectFiles.Length > 0
-		return projectFiles
+	"./Math/Vector2.strict" is in SourceFiles(".", Imaging).IndexPaths(List(Text) + "./Math/Vector2.strict")
 	mutable local = List(Mutable(Text))
 	mutable mentioned = List(Mutable(Text))
 	for paths
@@ -39,7 +38,8 @@ IndexPaths(paths Texts, base Texts = List(Text)) Texts
 	near = TypeFolders.FilesOf(scoped)
 	onlyReserved = Mentions.Unmatch(mentioned.Unique, Mentions.Reserved).Length is 0
 	isReserved = base.Length > 0 and scoped.Length is local.Length and onlyReserved
-	isStrict or isReserved then near else near + TypeFolders.FilesOf(ResolveCheck.Tree(".") - scoped)
+	rest = projectFiles.Length > 0 then projectFiles else TypeFolders.FilesOf(ResolveCheck.Tree(".") - scoped)
+	isStrict or isReserved then near else Add(near, rest)
 WithProject SourceFiles
 	SourceFiles(".").WithProject.projectFiles.Length is 0
 	"Vector2" is in SourceFiles(".").WithProject.types.locals

@@ -10,9 +10,13 @@ constant NewPart = Root + "/RenA/NewPart.strict"
 constant AssemblyFile = Root + "/RenB/Assembly.strict"
 constant ClashMain = Root + "/ClashApp/Main.strict"
 constant FastFile = Root + "/obj/Trials/Fast/Fast.strict"
+constant BatchDir = Root + "/obj/Memory/skills-batch"
 constant TrialFolders = 200
+constant BatchSize = 24
 constant RepeatLimit = 1.5
-constant Folders = ("/.git", "/Same", "/Pkg", "/OtherA", "/OtherB", "/OtherC", "/RenA", "/RenB", "/ClashA", "/ClashB", "/ClashApp", "/obj/Trials/Fast")
+constant BatchCheckLimit = 5
+constant BinarySkill = ("has first Number", "Go Number", "	BinaryAddition(2).Go is 3", "	first + 1")
+constant Folders = ("/.git", "/Same", "/Pkg", "/OtherA", "/OtherB", "/OtherC", "/RenA", "/RenB", "/ClashA", "/ClashB", "/ClashApp", "/obj/Trials/Fast", "/obj/Memory/skills-batch")
 constant AloneEnv = " && set STRICT_SERVER=0&& \""
 constant ServedEnv = " && set STRICT_SERVER=&& set STRICT_SLOT=refusal&& \""
 Run Number
@@ -26,6 +30,7 @@ CheckAll slow
 	CheckRenamedType
 	CheckCrossClash
 	CheckRepeatedFast
+	CheckBatchFolderFast
 	Directory.Delete(Root)
 Reset slow
 	if Directory.Exists(Root)
@@ -86,23 +91,33 @@ CheckRepeatedFast slow
 	PassBoth("obj/Trials/Fast/Fast.strict")
 	started = Process.Elapsed
 	CheckTests.CheckPass(RunServed("obj/Trials/Fast/Fast.strict"), ", stored", "RepeatedServed")
-	CheckTests.CheckPass(RunInRoot(AloneEnv, "obj/Trials/Fast/Fast.strict unit"), ", stored", "RepeatedCold")
+	CheckTests.CheckPass(RunInRoot(AloneEnv, "test obj/Trials/Fast/Fast.strict unit"), ", stored", "RepeatedCold")
 	if Process.Elapsed - started > RepeatLimit
 		return Error("RepeatedHitTooSlow: " + (Process.Elapsed - started).Round(3))
+CheckBatchFolderFast slow
+	File(BatchDir + "/BinaryAddition.strict").Write(BinarySkill)
+	for Range(1, BatchSize)
+		name = "SkillItem" + value
+		lines = ("has first Number", "Go Number", "	" + name + "(2).Go is 3", "	first + 1")
+		File(BatchDir + "/" + name + ".strict").Write(lines)
+	started = Process.Elapsed
+	CheckTests.CheckPass(RunInRoot(ServedEnv, "check obj/Memory/skills-batch"), "Validation issues: 0", "BatchCheck")
+	if Process.Elapsed - started > BatchCheckLimit
+		return Error("BatchFolderCheckTooSlow: " + (Process.Elapsed - started).Round(3))
 PassBoth(target Text) slow
-	CheckTests.CheckPass(RunInRoot(AloneEnv, target + " unit"), "All tests passed", "VmCold:" + target)
+	CheckTests.CheckPass(RunInRoot(AloneEnv, "test " + target + " unit"), "All tests passed", "VmCold:" + target)
 	CheckTests.CheckPass(RunServed(target), "All tests passed", "VmServed:" + target)
-	CheckTests.CheckPass(RunInRoot(AloneEnv, target + " unit native"), "", "Native:" + target)
+	CheckTests.CheckPass(RunInRoot(AloneEnv, "test " + target + " unit native"), "", "Native:" + target)
 FailBoth(target Text, expected Text, tag Text) slow
-	CheckTests.CheckFail(RunInRoot(AloneEnv, target + " unit"), expected, tag + "VmCold")
+	CheckTests.CheckFail(RunInRoot(AloneEnv, "test " + target + " unit"), expected, tag + "VmCold")
 	CheckTests.CheckFail(RunServed(target), expected, tag + "VmServed")
-	CheckTests.CheckFail(RunInRoot(AloneEnv, target + " unit native"), expected, tag + "Native")
+	CheckTests.CheckFail(RunInRoot(AloneEnv, "test " + target + " unit native"), expected, tag + "Native")
 RunServed(target Text) ProcessResult slow
-	RunInRoot(ServedEnv, target + " unit")
+	RunInRoot(ServedEnv, "test " + target + " unit")
 RunInRoot(env Text, arguments Text) ProcessResult slow
 	tool = TypeSource.Absolute(Process.Find(CheckTests.Tool).executable).Replace("/", "\\")
 	folder = TypeSource.Absolute(Root).Replace("/", "\\")
-	Process.RunTool(Process.Variable("ComSpec"), "/c cd /d \"" + folder + "\"" + env + tool + "\" test " + arguments)
+	Process.RunTool(Process.Variable("ComSpec"), "/c cd /d \"" + folder + "\"" + env + tool + "\" " + arguments)
 Backdate(target Text) slow
 	command = "(Get-Item '" + target + "').LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-5)"
 	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
