@@ -228,6 +228,18 @@
   llvm.mlir.global internal @strict_listing_entries(0.0 : f64) : f64
   llvm.mlir.global internal constant @strict_listing_separator("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00|\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_listing_folders("\08\00\00\00\00\00\00\00\08\00\00\00\00\00\00\00|folders\00") : !llvm.array<25 x i8>
+  func.func private @strict_listing_key(%path: f64, %suffix: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %separatorTextLengths = llvm.mlir.addressof @strict_listing_separator : !llvm.ptr
+    %separatorText = llvm.getelementptr %separatorTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %separator = func.call @strict_bits(%separatorText) : (!llvm.ptr) -> f64
+    %current = func.call @strict_directory_current(%zero) : (f64) -> f64
+    %rooted = func.call @strict_text_concat(%current, %separator) : (f64, f64) -> f64
+    %placed = func.call @strict_text_concat(%rooted, %path) : (f64, f64) -> f64
+    %separated = func.call @strict_text_concat(%placed, %separator) : (f64, f64) -> f64
+    %key = func.call @strict_text_concat(%separated, %suffix) : (f64, f64) -> f64
+    return %key : f64
+  }
   func.func private @strict_directory_files(%self: f64, %path: f64, %pattern: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %separatorTextLengths = llvm.mlir.addressof @strict_listing_separator : !llvm.ptr
@@ -235,8 +247,7 @@
     %separator = func.call @strict_bits(%separatorText) : (!llvm.ptr) -> f64
     %isUnset = arith.cmpf oeq, %pattern, %zero : f64
     %safe = arith.select %isUnset, %separator, %pattern : f64
-    %joined = func.call @strict_text_concat(%path, %separator) : (f64, f64) -> f64
-    %key = func.call @strict_text_concat(%joined, %safe) : (f64, f64) -> f64
+    %key = func.call @strict_listing_key(%path, %safe) : (f64, f64) -> f64
     %stamp = func.call @strict_listing_stamp(%path) : (f64) -> f64
     %cached = func.call @strict_listed(%key, %stamp) : (f64, f64) -> f64
     %isCached = arith.cmpf one, %cached, %zero : f64
@@ -253,7 +264,7 @@
     %foldersTextLengths = llvm.mlir.addressof @strict_listing_folders : !llvm.ptr
     %foldersText = llvm.getelementptr %foldersTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %folders = func.call @strict_bits(%foldersText) : (!llvm.ptr) -> f64
-    %key = func.call @strict_text_concat(%path, %folders) : (f64, f64) -> f64
+    %key = func.call @strict_listing_key(%path, %folders) : (f64, f64) -> f64
     %stamp = func.call @strict_listing_stamp(%path) : (f64) -> f64
     %cached = func.call @strict_listed(%key, %stamp) : (f64, f64) -> f64
     %isCached = arith.cmpf one, %cached, %zero : f64
@@ -267,11 +278,7 @@
   }
   // Memo of the resident strict server: texts kept for a kind of file while the file is unchanged, see Memo.strict
   func.func private @strict_memo_key(%file: f64, %kind: f64) -> f64 {
-    %separatorTextLengths = llvm.mlir.addressof @strict_listing_separator : !llvm.ptr
-    %separatorText = llvm.getelementptr %separatorTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %separator = func.call @strict_bits(%separatorText) : (!llvm.ptr) -> f64
-    %joined = func.call @strict_text_concat(%file, %separator) : (f64, f64) -> f64
-    %key = func.call @strict_text_concat(%joined, %kind) : (f64, f64) -> f64
+    %key = func.call @strict_listing_key(%file, %kind) : (f64, f64) -> f64
     return %key : f64
   }
   func.func private @strict_memo_has(%self: f64, %file: f64, %kind: f64) -> f64 {
@@ -322,7 +329,7 @@
   func.func private @strict_listing_stamp(%path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %settle = arith.constant 2.0 : f64
-    %modified = func.call @strict_file_modified(%path) : (f64) -> f64
+    %modified = func.call @strict_file_changed(%path) : (f64) -> f64
     %now = func.call @strict_time_now(%zero) : (f64) -> f64
     %age = arith.subf %now, %modified : f64
     %isSettled = arith.cmpf ogt, %age, %settle : f64

@@ -14,6 +14,7 @@ constant BadStamps = (BadHeader.Length, 0, 0, 0) + BadHeader + Text.Combine(File
 constant TenFiles = Directory.Files(".", "*.strict").Slice(0, 10)
 constant V1Meta = (1, BinarySources.CompilerStamp, 10, 0) + BinarySources(TenFiles).Stamped.stamps
 constant V1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + V1Meta).bytes
+constant SharedPair = ("./A/Body.strict", "./B/Body.strict")
 Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
 	File(Sample.CachePath(TenFiles)).Write(V1Bytes) is not Error
@@ -36,13 +37,40 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	computed
 ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
-	if ResolveCheck.TypeNames(files).Unique.Length is files.Length
+	Sample.ChosenFiles("./B/Only.strict", SharedPair + "./B/Only.strict").First is "./B/Body.strict"
+	Sample.ChosenFiles("./C/Only.strict", SharedPair + "./C/Only.strict").First is "./A/Body.strict"
+	names = ResolveCheck.TypeNames(files)
+	if names.Unique.Length is files.Length
 		return files
 	normalized = FileCompiler.Normalize(file)
 	if normalized is not in files
 		return files
-	own = TypeChoice.Plain.InFolder(files - normalized, Path(normalized).PathOnly.text, false)
-	List(Text) + normalized + own + (files - normalized - own)
+	shared = FindShared(names)
+	preferred = InFolder(files, names, Path(normalized).PathOnly.text, shared)
+	isQualified = preferred.Length is 0 or SourceFiles(".").Packages(normalized).Length > 0
+	needsOwn = isQualified and MentionsShared(normalized, shared)
+	head = needsOwn then List(Text) + normalized + (preferred - normalized) else preferred
+	head.Length is 0 or files.Slice(0, head.Length) is head then files else head + (files - head)
+FindShared(names Texts) Dictionary(Text, Boolean)
+	"Body" is in Sample.FindShared(("Body", "Body")) and "Only" is not in Sample.FindShared(("Body", "Only"))
+	mutable counts = Dictionary(Text, Number)
+	mutable shared = Dictionary(Text, Boolean)
+	for names
+		counts(value) = (value is in counts then counts(value) else 0) + 1
+		if counts(value) > 1
+			shared(value) = true
+	shared
+InFolder(files Texts, names Texts, folder Text, shared Dictionary(Text, Boolean)) Texts
+	Sample.InFolder(SharedPair, ("Body", "Body"), "./B", Mentions.MarkNames(List(Text) + "Body")) is ("./B/Body.strict")
+	for files
+		if Path(value).PathOnly.text is folder and names(index) is in shared
+			value
+MentionsShared(file Text, shared Dictionary(Text, Boolean)) Boolean slow
+	Sample.MentionsShared("./Any.strict", Dictionary(Text, Boolean)) is false
+	for SourceFiles(".").Mention(file)
+		if Mentions.IsKnown(value, shared)
+			return true
+	false
 ForFile(file Text, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.ForFile("Logger.strict", FileCompiler.Logging, Logged) is Logged
 	chosen = ChosenFiles(file, files)

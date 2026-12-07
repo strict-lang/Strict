@@ -29,10 +29,11 @@ Host(command Text, arguments Texts, resident Resident) slow
 	rest = arguments.Slice(1, arguments.Length - 1)
 	NativeChunks(rest(2)).Save(rest(0), rest(1), rest.Slice(3, rest.Length - 3))
 Serve(resident Resident) slow
+	Directory.Change(resident.root)
 	server = resident.Opened
 	if server is Error
 		return server
-	built = File(Process.Current.executable).Modified
+	built = BinarySources.Identify(Resident.OwnExecutable) + File(Resident.OwnExecutable).Modified
 	mutable socket = resident.Accept(server, built)
 	mutable cache = AnswerCache
 	for as long as socket is not Error
@@ -54,7 +55,7 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
 	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
 	resident.End(socket, code)
-	cache.Keep(resident.Folder(request), stamped, isStopping)
+	cache.Keep(resident.Folder(request), stamped, isStopping or isAnswered is false)
 GenerateAnswer(resident Resident, request Text, socket Number, last Answer, started = 0) Answer slow
 	arguments = resident.Arguments(request)
 	home = Directory.Current

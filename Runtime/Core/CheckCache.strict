@@ -79,6 +79,7 @@ CheckDeleted slow
 CheckNames slow
 	CheckNamed
 	CheckDependency
+	CheckRefusal.CheckAll
 CheckNamed slow
 	File(Folder + "/Chooser.strict").Write(Chooser)
 	CheckTests.CheckPass(Test(Folder + "/Chooser.strict unit"), "All tests passed", "NamedMethod")

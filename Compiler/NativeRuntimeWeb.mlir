@@ -641,6 +641,10 @@
   ^done(%result: f64):
     return %result : f64
   }
+  func.func private @strict_file_changed(%path: f64) -> f64 {
+    %modified = func.call @strict_file_modified(%path) : (f64) -> f64
+    return %modified : f64
+  }
   func.func private @strict_process_built(%self: f64) -> f64 {
     %size = arith.constant 256 : i64
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr

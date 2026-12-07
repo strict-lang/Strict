@@ -86,6 +86,7 @@
   llvm.func @DeleteFileA(!llvm.ptr) -> i32
   llvm.func @GetModuleFileNameA(!llvm.ptr, !llvm.ptr, i32) -> i32
   llvm.func @GetFileAttributesExA(!llvm.ptr, i32, !llvm.ptr) -> i32
+  llvm.func @GetFileInformationByHandleEx(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
   llvm.func @_localtime64(!llvm.ptr) -> !llvm.ptr
   llvm.mlir.global internal constant @strict_separator_path("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00/\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_any_file("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00*\00") : !llvm.array<18 x i8>
@@ -772,6 +773,51 @@
     cf.br ^done(%seconds : f64)
   ^done(%result: f64):
     return %result : f64
+  }
+  func.func private @strict_file_changed(%path: f64) -> f64 {
+    %overriddenText = func.call @strict_overridden(%path) : (f64) -> f64
+    %zero = arith.constant 0.0 : f64
+    %isOverridden = arith.cmpf one, %overriddenText, %zero : f64
+    cf.cond_br %isOverridden, ^overridden, ^open
+  ^overridden:
+    return %zero : f64
+  ^open:
+    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %noAccess = arith.constant 0 : i32
+    %allShare = arith.constant 7 : i32
+    %openExisting = arith.constant 3 : i32
+    %backupFlag = arith.constant 33554432 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    %handle = llvm.call @CreateFileA(%name, %noAccess, %allShare, %null, %openExisting, %backupFlag, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %handleBits = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %invalid = arith.constant -1 : i64
+    %isInvalid = arith.cmpi eq, %handleBits, %invalid : i64
+    cf.cond_br %isInvalid, ^fallback, ^query
+  ^query:
+    %five = arith.constant 5 : i64
+    %basic = llvm.alloca %five x i64 : (i64) -> !llvm.ptr
+    %basicClass = arith.constant 0 : i32
+    %basicSize = arith.constant 40 : i32
+    %queried = llvm.call @GetFileInformationByHandleEx(%handle, %basicClass, %basic, %basicSize) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
+    %ok = arith.cmpi ne, %queried, %noAccess : i32
+    cf.cond_br %ok, ^time, ^fallback
+  ^time:
+    %writeSlot = llvm.getelementptr %basic[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %writeTime = llvm.load %writeSlot : !llvm.ptr -> i64
+    %changeSlot = llvm.getelementptr %basic[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %changeTime = llvm.load %changeSlot : !llvm.ptr -> i64
+    %isNewer = arith.cmpi sgt, %changeTime, %writeTime : i64
+    %latest = arith.select %isNewer, %changeTime, %writeTime : i64
+    %epoch = arith.constant 116444736000000000 : i64
+    %since = arith.subi %latest, %epoch : i64
+    %ticks = arith.sitofp %since : i64 to f64
+    %perSecond = arith.constant 1.0e7 : f64
+    %seconds = arith.divf %ticks, %perSecond : f64
+    return %seconds : f64
+  ^fallback:
+    %modified = func.call @strict_file_modified(%path) : (f64) -> f64
+    return %modified : f64
   }
   func.func private @strict_process_built(%self: f64) -> f64 {
     %one = arith.constant 1 : i64

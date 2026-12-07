@@ -18,6 +18,8 @@ constant Sample = Resident("Compiler/output")
 constant Unaccepted = Error("NoConnection")
 constant Refused = -1
 constant Unrequested = ""
+constant OwnExecutable = Process.Current.executable
+constant OwnBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified
 Request(folder Text, arguments Texts, variables = "", claim = "") Text
 	Resident.Request("C:/a", ("test", "a.strict"), "1", "7") is "strict 4\nC:/a\ntest\ta.strict\n1\n7" + Closing
 	Version + "\n" + folder + "\n" + Text.Combine(arguments, "\t") + "\n" + variables + "\n" + claim + Closing
@@ -89,19 +91,20 @@ Opened Number slow
 	server
 Accept(server Number, built Number, limit = IdleSeconds) Number slow
 	Sample.Accept(0, -1) is Unaccepted
-	Sample.Accept(Socket.Local(0), File(Process.Current.executable).Modified, 0) is Unaccepted
-	Sample.Accept(Socket.Local(0), File(Process.Current.executable).Modified, WakeSeconds) is Unaccepted
+	Sample.Accept(Socket.Local(0), OwnBuilt, 0) is Unaccepted
+	Sample.Accept(Socket.Local(0), OwnBuilt, WakeSeconds) is Unaccepted
 	mutable idle = 0
-	own = File(Process.Current.executable)
-	for as long as idle < limit and own.Modified is built and Socket.Port(server) to Text is in Fusion.Read(Stamped)
+	mutable isBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
+	for as long as idle < limit and isBuilt and Socket.Port(server) to Text is in Fusion.Read(Stamped)
 		waited = Socket.Waiting(server, WakeSeconds)
 		if waited is not 0
 			return waited is Error then Unaccepted else Take(server, built)
 		idle = idle + WakeSeconds
+		isBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
 	Unaccepted
 Take(server Number, built Number) Number slow
 	socket = Socket.Accept(server)
-	if File(Process.Current.executable).Modified is built
+	if BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
 		return socket
 	End(socket, Refused)
 	Unaccepted
@@ -117,6 +120,9 @@ Finish(socket Number, code Number) slow
 	Socket.Close(socket)
 End(socket Number, code Number) slow
 	Sample.End(0, 1) is not Error
+	if code is Refused
+		File(Stamped).Delete
+		File(Freed).Delete
 	if Finish(socket, code) is Error
 		Socket.Close(socket)
 Close(server Number) slow

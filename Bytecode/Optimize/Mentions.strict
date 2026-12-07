@@ -4,6 +4,7 @@ constant Hiding = Mentions(("has prefix Text", "Kata(skills Texts) Kata", "	Kata
 constant HiddenType = "MethodHidesTypeUseDifferentName: "
 constant Headed = Mentions(("has number", "Choice Number", "	1", "Pick Number", "	Choice.Floor + Pick + Other.Floor"))
 constant Units = Mentions(("has units List(Unit)", "has logger", "Scored(model Shape, count = 2) Number", "\tCounted(model).Area"))
+constant Reserved = ("Any", "Boolean", "Byte", "Character", "Dictionary", "Error", "ErrorWithValue", "Generic", "Iterator", "List", "Logger", "Mutable", "None", "Number", "Stacktrace", "Text", "Type")
 Types Texts
 	Units.Types is ("List", "Unit", "Shape", "Number", "Counted", "Units", "Logger")
 	Mentions(("has Instruction", "has Registers")).Types is ("Instruction", "Registers")

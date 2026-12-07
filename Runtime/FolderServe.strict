@@ -35,5 +35,4 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 			logger.Log(Execute.Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
 		failed = failed + got.code
 	saved = LinkCache(root).Save(checked, host.known, pending, failed)
-	stable = discovered - Folders.Normalize(pending)
-	Answer(saved, Answer(saved, host.known).Forget(ResolveCheck.TypeNames(pending)), files = stable)
+	Answer(saved, host.known, files = discovered)

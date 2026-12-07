@@ -3,7 +3,10 @@ constant Version = 1
 constant Sample = LinkCache(".")
 constant SampleFile = "./obj/Test.links"
 constant OldFile = "./obj/OldCompiler.links"
-constant SampleKnown = Dictionary(("Strict/Logger:", TypeEntry.HelloLogger), ("Strict/Skip:", TypeEntry.CharacterEntry))
+constant StrictPrefix = "Strict/"
+constant SampleLogger = TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
+constant SampleKnown = Dictionary(("Strict/Logger:", SampleLogger), ("Strict/Skip:", TypeEntry(TypeEntry.CharacterEntry, Name = "Strict/Skip")))
+constant SubEntry = TypeEntry(TypeEntry.CharacterEntry, Name = "App/Other/Supply")
 constant Meta = (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)
 constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + Meta).bytes
 Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
@@ -47,7 +50,7 @@ Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, fa
 		return failed
 	baseStamps = BaseStamps(files, sourced.stamps)
 	excluded = ResolveCheck.TypeNames(exclude)
-	if StoredCount(CachePath(baseFiles), baseFiles, baseStamps) < KeptCount(known, excluded)
+	if StoredCount(CachePath(baseFiles), baseFiles, baseStamps) < KeptCount(known, baseFiles, excluded)
 		Write(baseFiles, baseStamps, known, excluded)
 	failed
 StoredCount(path Text, files Texts, stamps Numbers) Number slow
@@ -63,12 +66,25 @@ StoredCount(path Text, files Texts, stamps Numbers) Number slow
 	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length + meta(3)
 		return 0
 	decoder.names.Slice(0, files.Length) is files and meta.Slice(4, files.Length) is stamps then meta(3) else 0
-KeptCount(known Dictionary(Text, TypeEntry), exclude Texts) Number
-	Sample.KeptCount(SampleKnown, List(Text) + "Skip") is 1
+KeptCount(known Dictionary(Text, TypeEntry), files Texts, exclude Texts) Number
+	Sample.KeptCount(SampleKnown, FileCompiler.Logging, List(Text) + "Skip") is 1
+	Sample.KeptCount(Dictionary(("App/Other/Supply:", SubEntry)), FileCompiler.Logging, List(Text)) is 0
+	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(files) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(files) - exclude)
 	mutable count = 0
 	for known
-		count = TypeEntry.ShortName(value.Value.Name) is not in exclude then count + 1 else count
+		if TypeEntry.ShortName(value.Value.Name) is in owned and IsBaseEntry(value.Value, allowed)
+			count = count + 1
 	count
+IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean)) Boolean
+	Sample.IsBaseEntry(SampleLogger, Mentions.MarkNames(("Logger", "TextWriter", "Text", "None")))
+	Sample.IsBaseEntry(SubEntry, Mentions.MarkNames(("Supply", "Number"))) is false
+	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
+		trimmed = part.Trim
+		isStrictRoot = trimmed.StartsWith(StrictPrefix) and trimmed.Substring(StrictPrefix.Length).IndexOf("/") < 0
+		if (trimmed.IndexOf("/") < 0 or isStrictRoot) is false or TypeEntry.ShortName(trimmed) is not in allowed
+			return false
+	true
 Base(files Texts) Texts
 	Sample.Base(FileCompiler.Logging + "App/Main.strict").Length is 3
 	for files
@@ -83,18 +99,20 @@ BaseStamps(files Texts, stamps Numbers) Numbers
 		if IsBase(value)
 			stamps(index)
 Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Texts) slow
-	Sample.Write(FileCompiler.Logging, (1, 2, 3), SampleKnown, List(Text) + "Character") is not Error
+	Sample.Write(FileCompiler.Logging, (1, 2, 3), SampleKnown, List(Text) + "Skip") is not Error
 	Sample.Read(Sample.CachePath(FileCompiler.Logging), FileCompiler.Logging, (1, 2, 3)).Length is 1
 	Sample.Read(Sample.CachePath(FileCompiler.Logging), FileCompiler.Logging, (1, 2, 4)).Length is 0
 	Sample.Read(Sample.CachePath(FileCompiler.Logging), ("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).Length is 0
 	File(OldFile).Write((OldBytes.Length, 0, 0, 0) + OldBytes) is not Error
 	Sample.Read(OldFile, FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Directory.Create(root + "/obj")
+	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(files) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(files) - exclude)
 	mutable texts = files
 	mutable lengths = List(Mutable(Number))
 	mutable payload = List(Number)
 	for known
-		if TypeEntry.ShortName(value.Value.Name) is not in exclude
+		if TypeEntry.ShortName(value.Value.Name) is in owned and IsBaseEntry(value.Value, allowed)
 			texts = texts + value.Key
 			encoded = value.Value.Bytes
 			lengths.Add(encoded.Length)

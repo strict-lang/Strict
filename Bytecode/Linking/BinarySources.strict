@@ -21,7 +21,7 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 		isKnown = value is in known
 		modified = isKnown then 0 else File(value).Modified
 		isStrict = isKnown is false and value.EndsWith(".strict")
-		content = isStrict and modified > 0 and Time.Now - modified < 2 then Hash(value).Absolute else 0
+		content = isStrict and modified > 0 then Hash(value).Absolute else 0
 		marks.Add(isKnown then known(value) else Mark((modified * 1000).Floor + content, File(value).Length))
 		modifieds.Add((modified * 1000).Floor)
 	BinarySources(sources, marks, times = modifieds)
@@ -39,8 +39,9 @@ Stamp(path Text) Number
 	BinarySources.Stamp("Compiler/Stamped.txt") is 0
 	BinarySources.Stamp("./Any.strict") % LengthWrap is File("./Any.strict").Length
 	MidFirst > 0 and File(MidPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(MidPath) is not MidFirst
+	BinarySources.Track(MidPath) is BinarySources.Stamp(MidPath)
 	modified = File(path).Modified
-	content = modified > 0 and Time.Now - modified < 2 and path.EndsWith(".strict") then Hash(path).Absolute else 0
+	content = modified > 0 and path.EndsWith(".strict") then Hash(path).Absolute else 0
 	Mark((modified * 1000).Floor + content, File(path).Length)
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
@@ -88,7 +89,11 @@ Seal(source Text) Numbers
 Hash(path Text) Number
 	BinarySources.Hash("./Missing.strict") is 0
 	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
-	File(path).Exists then HashCode(File(path).ReadText).number else 0
+	if File(path).Exists is false
+		return 0
+	kept = Memo.Texts(path, "hash")
+	fresh = kept.Length > 0 then List(Text) else List(Text) + (HashCode(File(path).ReadText).number to Text)
+	(kept.Length > 0 then kept else Memo.Keep(path, "hash", fresh)).First to Number
 IsListed(source Text) Boolean slow
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false
@@ -103,12 +108,10 @@ IsListed(source Text) Boolean slow
 IsUnchanged(checkedFiles = List(Text), checkedTimes = List(Number)) Boolean
 	BinarySources(List(Text) + "./Any.strict").Stamped.IsUnchanged
 	BinarySources(List(Text) + "./Any.strict", List(Number) + 1).IsUnchanged is false
+	ignore(checkedFiles)
+	ignore(checkedTimes)
 	for sources
-		at = checkedFiles.Index(value)
-		hasTime = at >= 0 and at < checkedTimes.Length
-		isTime = hasTime and (File(value).Modified * 1000).Floor is checkedTimes(at)
-		isSized = isTime and File(value).Length % LengthWrap is stamps(index) % LengthWrap
-		if isSized is false and Stamp(value) is not stamps(index)
+		if Stamp(value) is not stamps(index)
 			return false
 	true
 Identify(executable Text) Number
@@ -124,8 +127,9 @@ Identify(executable Text) Number
 	recorded is "" then BinarySources(List(Text) + executable).Stamped.stamps.First else recorded to Number
 Track(path Text) Number
 	BinarySources.Track(Compiled) is BinarySources.Identify(Compiled)
-	BinarySources.Track("./Any.strict") is File("./Any.strict").Modified
-	Path(path).FileName.RemoveExtension.text is "strict" then Identify(path) else File(path).Modified
+	BinarySources.Track("./Any.strict") is BinarySources.Stamp("./Any.strict")
+	isCompiler = Path(path).FileName.RemoveExtension.text is "strict"
+	isCompiler then Identify(path) else (path.EndsWith(".strict") then Stamp(path) else File(path).Modified)
 Recall(stampFile Text, executable Text) Text
 	BinarySources.Recall("Compiler/output/Missing/obj/Strict.sources", "strict.exe") is ""
 	stamp = File(stampFile)

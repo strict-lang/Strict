@@ -35,7 +35,8 @@ Slot(arguments Texts, slot Number) Number
 	answer = isFree then ForwardAnswer(server, port, arguments) else Unserved
 	if answer is not Unserved
 		return answer
-	(isFree then false else port is NoPort or IsDead(port)) then Start(server, arguments) else Slot(arguments, slot + 1)
+	isMissing = Port(server) is NoPort or isFree is false and IsDead(port)
+	isMissing then Start(server, arguments) else Slot(arguments, slot + 1)
 Port(server Resident) Number
 	Missing.Port(Resident("Compiler/output/Missing")) is 0
 	stamp = File(server.Stamped)
@@ -59,7 +60,10 @@ ForwardAnswer(server Resident, port Number, arguments Texts) Number
 	code = claim is not NoClaim and IsGreeted(socket) then Request(socket, request) else Unserved
 	Socket.Close(socket)
 	if code is Unserved and claim is not NoClaim
-		File(server.Freed + "." + claim).Rename(server.Freed)
+		if Port(server) is port
+			File(server.Freed + "." + claim).Rename(server.Freed)
+		else
+			File(server.Freed + "." + claim).Delete
 	code is Dropped then Interrupt(server, port) else code
 Request(socket Number, request Text) Number
 	Sample.Request(0, "") is Unserved
@@ -108,8 +112,9 @@ Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
 	isWindows = Process.OperatingSystem is "Windows"
 	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot)
-	command = "/c \"\"" + executable + "\"" + served + "\""
-	nohup = "-c \"nohup '" + executable + "'" + served + " &\""
+	home = TypeSource.Absolute(root)
+	command = "/c \"cd /d \"" + home.Replace("/", "\\") + "\" && \"" + executable + "\"" + served + "\""
+	nohup = "-c \"cd '" + home + "' && nohup '" + executable + "'" + served + " &\""
 	if isWindows then Process.Find("cmd").Launch(command) is Error else Process.RunTool("sh", nohup).exitCode is not 0
 		logger.Log("strict server " + server.slot + " did not start: " + executable + served)
 		return Unserved

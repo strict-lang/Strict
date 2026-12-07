@@ -35,9 +35,11 @@ IndexPaths(paths Texts, base Texts = List(Text)) Texts
 		local = Add(local, List(Text) + Path(value).PathOnly.text)
 		mentioned = mentioned + (base.Length > 0 then Mention(value) else List(Text))
 	isStrict = File("./Any.strict").Exists
-	near = TypeFolders.FilesOf(isStrict then Folders(local, 3) else local)
-	isCovered = isStrict or base.Length > 0 and Mentions.Unmatch(mentioned.Unique, near + base).Length is 0
-	isCovered then near else near + TypeFolders.FilesOf(ResolveCheck.Tree(".") - local)
+	scoped = Folders(local, isStrict then 3 else 1)
+	near = TypeFolders.FilesOf(scoped)
+	onlyReserved = Mentions.Unmatch(mentioned.Unique, Mentions.Reserved).Length is 0
+	isReserved = base.Length > 0 and scoped.Length is local.Length and onlyReserved
+	isStrict or isReserved then near else near + TypeFolders.FilesOf(ResolveCheck.Tree(".") - scoped)
 WithProject SourceFiles
 	SourceFiles(".").WithProject.projectFiles.Length is 0
 	"Vector2" is in SourceFiles(".").WithProject.types.locals

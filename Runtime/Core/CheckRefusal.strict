@@ -1,0 +1,100 @@
+constant Root = "obj/TestRefusal"
+constant Kept = Root + "/kept.txt"
+constant SameFile = Root + "/Same/Same.strict"
+constant PkgFolder = Root + "/Pkg"
+constant DeepFile = Root + "/OtherC/DeepSupply.strict"
+constant SupplyFile = Root + "/OtherA/Supply.strict"
+constant ConsumerFile = Root + "/OtherB/Consumer.strict"
+constant OldPart = Root + "/RenA/OldPart.strict"
+constant NewPart = Root + "/RenA/NewPart.strict"
+constant AssemblyFile = Root + "/RenB/Assembly.strict"
+constant ClashMain = Root + "/ClashApp/Main.strict"
+constant AloneEnv = " && set STRICT_SERVER=0&& \""
+constant ServedEnv = " && set STRICT_SERVER=&& set STRICT_SLOT=refusal&& \""
+Run Number
+	CheckAll
+	0
+CheckAll slow
+	Reset
+	CheckSameSecond
+	CheckFolderChanges
+	CheckCrossDependency
+	CheckRenamedType
+	CheckCrossClash
+	Directory.Delete(Root)
+Reset slow
+	if Directory.Exists(Root)
+		Directory.Delete(Root)
+	for ("/.git", "/Same", "/Pkg", "/OtherA", "/OtherB", "/OtherC", "/RenA", "/RenB", "/ClashA", "/ClashB", "/ClashApp")
+		Directory.Create(Root + value)
+CheckSameSecond slow
+	File(SameFile).Write(("has number", "Go Number", "	Same(1).Go is 1", "	number"))
+	Backdate(SameFile)
+	CopyTime(SameFile, Kept)
+	stamped = File(SameFile).Modified
+	PassBoth("Same/Same.strict")
+	File(SameFile).Write(("has number", "Go Number", "	Same(1).Go is 2", "	number"))
+	CopyTime(Kept, SameFile)
+	if File(SameFile).Modified is not stamped
+		return Error("SameSecondTimestampChanged")
+	FailBoth("Same/Same.strict", "1 tests failed", "SameSecondSource")
+CheckFolderChanges slow
+	File(PkgFolder + "/Helper.strict").Write(("has number", "Give Number", "	Helper(1).Give is 6", "	number + 5"))
+	File(PkgFolder + "/Entry.strict").Write(("has number", "Take Number", "	Entry(1).Take is 6", "	Helper(number).Give"))
+	PassBoth("Pkg")
+	File(PkgFolder + "/Added.strict").Write(("has number", "Bad Number", "	Added(1).Bad is 9", "	number"))
+	FailBoth("Pkg", "1 tests failed", "AddedInFolder")
+	File(PkgFolder + "/Added.strict").Delete
+	PassBoth("Pkg")
+	File(PkgFolder + "/Helper.strict").Delete
+	FailBoth("Pkg", "Helper", "RemovedFromFolder")
+CheckCrossDependency slow
+	File(DeepFile).Write(("has number", "Deep Number", "	DeepSupply(0).Deep is 5", "	number + 5"))
+	File(SupplyFile).Write(("has number", "Give Number", "	Supply(0).Give is 5", "	DeepSupply(number).Deep"))
+	File(ConsumerFile).Write(("has number", "Take Number", "	Consumer(0).Take is 5", "	Supply(number).Give"))
+	Backdate(DeepFile)
+	CopyTime(DeepFile, Kept)
+	PassBoth("OtherB/Consumer.strict")
+	CheckTests.CheckPass(RunServed("OtherB"), "All tests passed", "WarmOtherFolder")
+	File(DeepFile).Write(("has number", "Deep Number", "	DeepSupply(0).Deep is 7", "	number + 7"))
+	CopyTime(Kept, DeepFile)
+	FailBoth("OtherB/Consumer.strict", "1 tests failed", "CrossFolderEdited")
+	CheckTests.CheckFail(RunServed("OtherB"), "1 tests failed", "CrossFolderServed")
+CheckRenamedType slow
+	File(OldPart).Write(("has number", "Val Number", "	OldPart(1).Val is 4", "	number + 3"))
+	File(AssemblyFile).Write(("has number", "Build Number", "	Assembly(1).Build is 4", "	OldPart(number).Val"))
+	PassBoth("RenB/Assembly.strict")
+	File(OldPart).Rename(NewPart)
+	File(NewPart).Write(("has number", "Val Number", "	NewPart(1).Val is 4", "	number + 3"))
+	FailBoth("RenB/Assembly.strict", "OldPart", "TypeRenamed")
+CheckCrossClash slow
+	File(Root + "/ClashA/SharedDep.strict").Write(("has number", "Val Number", "	SharedDep(1).Val is 2", "	number + 1"))
+	File(ClashMain).Write(("has number", "Use Number", "	Main(1).Use is 2", "	SharedDep(number).Val"))
+	PassBoth("ClashApp/Main.strict")
+	File(Root + "/ClashB/SharedDep.strict").Write(("has number", "Val Number", "	SharedDep(1).Val is 3", "	number + 2"))
+	Backdate(Root + "/ClashB/SharedDep.strict")
+	FailBoth("ClashApp/Main.strict", "AmbiguousType", "CrossFolderClash")
+PassBoth(target Text) slow
+	CheckTests.CheckPass(RunInRoot(AloneEnv, target + " unit"), "All tests passed", "VmCold:" + target)
+	CheckTests.CheckPass(RunServed(target), "All tests passed", "VmServed:" + target)
+	CheckTests.CheckPass(RunInRoot(AloneEnv, target + " unit native"), "", "Native:" + target)
+FailBoth(target Text, expected Text, tag Text) slow
+	CheckTests.CheckFail(RunInRoot(AloneEnv, target + " unit"), expected, tag + "VmCold")
+	CheckTests.CheckFail(RunServed(target), expected, tag + "VmServed")
+	CheckTests.CheckFail(RunInRoot(AloneEnv, target + " unit native"), expected, tag + "Native")
+RunServed(target Text) ProcessResult slow
+	RunInRoot(ServedEnv, target + " unit")
+RunInRoot(env Text, arguments Text) ProcessResult slow
+	tool = TypeSource.Absolute(Process.Find(CheckTests.Tool).executable).Replace("/", "\\")
+	folder = TypeSource.Absolute(Root).Replace("/", "\\")
+	Process.RunTool(Process.Variable("ComSpec"), "/c cd /d \"" + folder + "\"" + env + tool + "\" test " + arguments)
+Backdate(target Text) slow
+	command = "(Get-Item '" + target + "').LastWriteTimeUtc = [DateTime]::UtcNow.AddSeconds(-5)"
+	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
+		return Error("TimeNotBackdated")
+CopyTime(source Text, target Text) slow
+	if File(target).Exists is false
+		File(target).Write("kept")
+	command = "(Get-Item '" + target + "').LastWriteTimeUtc = (Get-Item '" + source + "').LastWriteTimeUtc"
+	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
+		return Error("TimeNotCopied")

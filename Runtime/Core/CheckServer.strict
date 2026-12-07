@@ -46,6 +46,7 @@ CheckRenamed slow
 	Write("Topmost", Top(6))
 	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "RenamedWithCaller")
 	CheckMentioned
+	CheckTwoRepos.CheckAll
 CheckMentioned slow
 	Write("Duration", Name("Number", "number + first"))
 	CheckTests.CheckPass(Test("Duration"), "All tests passed", "WarmMentioned")

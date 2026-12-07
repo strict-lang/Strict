@@ -128,7 +128,12 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
 	files = Source(path, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
-	seeded = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
+	isSameSet = inferred.entries.Length is 0 or inferred.Fitting(files, FileCompiler.Normalize(path)).folder is not ""
+	reused = isSameSet then LinkCache(root).At(files, checked.stamps, known) else Dictionary(Text, TypeEntry)
+	keptSeeds = isSameSet then seedTypes else List(TypeEntry)
+	keptSigns = isSameSet then seedSignatures else List(Text)
+	indexed = checked.Indexed
+	seeded = Execute(value, known = reused, sourceStamps = indexed, seedTypes = keptSeeds, seedSignatures = keptSigns)
 	joined = inferred.Of(files, FileCompiler.Normalize(path))
 	answer = seeded.Verify(path, root, files, joined.Result.joined, isQuiet, true, checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
@@ -206,7 +211,7 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text)) List(Ty
 	started = Process.Elapsed
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	entries = cache.Unpack(File(cache.Path).ReadBytes)
-	isReady = withTests and selection is "" and IsEdited(path) is false and BinaryLinks(cache).IsTested(entries)
+	isReady = withTests and selection is "" and IsEdited(path) is false and NamedFiles.None.IsPassed(path)
 	types = isReady then cache.Current(entries) else List(TypeEntry)
 	Phases.Report("Bytecode cache " + (types.Length > 0 then "hit" else "miss"), started)
 	types.Length > 0 then types else FileCompiler(false, selection).Compile(path, root, withTests, sources)

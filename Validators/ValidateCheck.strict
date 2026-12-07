@@ -118,7 +118,7 @@ Stamp(paths Texts, rules Texts) Text slow
 	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
 	File(RefuseAdded).Write("has c") is not Error
 	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
-	compiler = "strict.exe|" + File(Process.Current.executable).Modified
+	compiler = "strict.exe|" + BinarySources.CompilerStamp + "|" + File(Process.Current.executable).Modified
 	mutable lines = List(Mutable(Text)) + compiler
 	for paths
 		lines.Add(value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value)))
@@ -163,9 +163,9 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	exceptions = RuleExceptions.Stored
 	duplicates = Duplicates.Of(files + Directory.Files(TypeSource.Root, "*.strict"))
+	current = files.Length is 0 then inference else InferenceDisk(TypeSource.Root).ForFile(files.First, reached, inference)
 	for files
 		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
-		current = InferenceDisk(TypeSource.Root).ForFile(value, reached, inference)
 		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, current))
 Report(issues Texts) Number
 	Report(List(Text)) is 0

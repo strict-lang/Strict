@@ -2,7 +2,7 @@ has folder Text
 has reached Texts = List(Text)
 constant Rule = "TypeNamesMustBeUnique"
 constant Twins = ("./A/F.strict", "./A/f.strict")
-constant Reserved = ("Any", "Boolean", "Byte", "Character", "Dictionary", "Error", "ErrorWithValue", "Generic", "Iterator", "List", "Logger", "Mutable", "None", "Number", "Stacktrace", "Text", "Type")
+constant Reserved = Mentions.Reserved
 Count Number slow
 	TypeNames("Math").Count is 0
 	TypeNames("Math/Vector2.strict").Count is 0

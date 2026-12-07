@@ -60,10 +60,11 @@ DropStamps(changed Texts) Dictionary(Text, Number)
 IsReused(names Texts) Boolean
 	Character.IsReused(List(Text) + "Number")
 	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false
-	if names.Length is 0 or Types.Length <= 1
+	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).IsReused(List(Text) + "Logger") is false
+	if names.Length is 0 or Types.Length is 0
 		return true
-	for Range(1, Types.Length)
-		if IsUsing(Types(value), names)
+	for Types
+		if IsUsing(value, names)
 			return false
 	true
 Forget(names Texts) Dictionary(Text, TypeEntry)
@@ -169,6 +170,7 @@ Carried(last Answer) Answer
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
 	earlier = folder is last.folder then last.stamps else Dictionary(Text, Number)
 	noted = folder is last.folder then last.mentions else Dictionary(Text, Texts)
+	keptSigns = folder is last.folder and signs.Length is 0 then last.signs else signs
 	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
 	keptSignatures = signatures.Length is 0 and Types.Length > 0 then last.signatures else signatures
-	Answer(carried, mentions = noted, signatures = keptSignatures)
+	Answer(carried, mentions = noted, signatures = keptSignatures, signs = keptSigns)

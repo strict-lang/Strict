@@ -1,43 +1,90 @@
 has known Dictionary(Text, Boolean)
 has stamps Dictionary(Text, Number) = Dictionary(Text, Number)
+has files Texts = List(Text)
 constant Probing = BinaryFile("./Compiler/output/NamedProbing.strict")
+constant OutputPrefix = "./Compiler/output/"
+constant ObjPrefix = "./obj/"
 constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
 constant UsingProject = BinaryFile("./Compiler/output/UsingProject.strict")
 constant IsChoice = File("./Compiler/output/Choice.strict").Write("has n") is not Error
 constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	Choice.Floor")) is not Error
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
+constant TwinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
+constant TwinProbing = BinaryFile("./Compiler/output/TwinMain.strict")
+constant IsTwin = File(TwinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
-Of(files Texts) NamedFiles
+constant TwinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./Compiler/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
+Of(paths Texts) NamedFiles
 	"Choice" is in Clashing.known and Clashing.known.Length is 2
 	mutable marked = Dictionary(Text, Boolean)
-	for files
+	mutable normalized = List(Mutable(Text))
+	for paths
 		marked(TypeFolders.FileType(value)) = true
-	NamedFiles(marked)
+		normalized.Add(FileCompiler.Normalize(value))
+	NamedFiles(marked, files = normalized)
 Project(paths Texts) NamedFiles slow
 	NamedFiles.Project(List(Text)).known.Length is 0
 	"Folders" is in NamedFiles.Project(List(Text) + "Runtime/Execute.strict").known
 	mutable folders = File("./Any.strict").Exists then List(Text) else ResolveCheck.Tree(".")
 	for paths
 		folder = Path(FileCompiler.Normalize(value)).PathOnly.text
-		folders = folder is in folders then folders else folders + folder
-	mutable files = List(Mutable(Text))
+		for TestRoot(folder)
+			folders = value is in folders then folders else folders + value
+	mutable listed = List(Mutable(Text))
 	for folders
-		files = files + Directory.Files(value, "*.strict")
-	Of(files)
+		listed = listed + Directory.Files(value, "*.strict")
+	Of(listed)
+TestRoot(folder Text) Texts slow
+	NamedFiles.TestRoot("./Runtime") is ("./Runtime")
+	if folder.StartsWith(ObjPrefix) and folder.Substring(ObjPrefix.Length).IndexOf("/") > 0
+		return ResolveCheck.Tree(ObjPrefix + folder.Substring(ObjPrefix.Length).Split("/").First)
+	if folder.StartsWith(OutputPrefix) and folder.Substring(OutputPrefix.Length).IndexOf("/") > 0
+		return ResolveCheck.Tree(OutputPrefix + folder.Substring(OutputPrefix.Length).Split("/").First)
+	List(Text) + folder
 IsListed(cache BinaryFile, entries List(ZipEntry)) Boolean
 	IsWritten and Clashing.IsListed(Probing, Headed) is false
+	IsTwin and TwinClash.IsListed(TwinProbing, TwinHeaded) is false
 	IsUsing and NamedFiles.None.IsListed(UsingProject, Headed) is false
 	NamedFiles.None.IsListed(BinaryFile.Probe, BinaryFile.Packing)
 	Clashing.IsListed(Probing, List(ZipEntry))
 	if entries.Length is 0 or File(cache.source).Exists is false
 		return true
-	names = Unlist(cache.source, EntryDecoder.Of(entries.First.content).names)
-	files = names.Length is 0 or known.Length > 0 then value else Project(List(Text) + cache.source)
+	recorded = cache.Root(EntryDecoder.Of(entries.First.content).names)
+	names = Unlist(cache.source, recorded)
+	project = known.Length > 0 then value else Project(List(Text) + cache.source)
 	for names
-		if value is in files.known
+		if value is in project.known
 			return false
-	true
+	project.HasClash(cache, recorded) is false
+HasClash(cache BinaryFile, recorded Texts) Boolean slow
+	Clashing.HasClash(BinaryFile("./B/Main.strict"), List(Text) + "./B/Main.strict") is false
+	listed = Of(recorded).known
+	ownFolder = Path(cache.source).PathOnly.text
+	used = Mentions.MarkNames(SourceFiles(".").Mention(cache.source))
+	packages = SourceFiles(".").Packages(cache.source)
+	for files
+		short = TypeFolders.FileType(value)
+		isClashing = Mentions.IsKnown(short, used) and IsExternal(short, ownFolder, packages, recorded)
+		if short is in listed and value is not in recorded
+			if IsShadowing(value, short, cache, recorded) or isClashing
+				return true
+	false
+IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
+	None.IsShadowing("./App/Helper.strict", "Helper", BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
+	ownFolder = Path(cache.source).PathOnly.text
+	built = File(cache.Path).Exists then File(cache.Path).Modified else 0
+	isOwn = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
+	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
+	isOwn or TypeSource.Root + "/" + short + ".strict" is in recorded or isRoot
+IsExternal(short Text, ownFolder Text, packages Texts, recorded Texts) Boolean
+	None.IsExternal("Helper", "./App", List(Text), List(Text) + "./Sub/Helper.strict")
+	None.IsExternal("Helper", "./App", List(Text) + "./Sub", List(Text) + "./Sub/Helper.strict") is false
+	for recorded
+		folder = Path(value).PathOnly.text
+		if TypeFolders.FileType(value) is short and folder is not ownFolder and folder is not TypeSource.Root
+			return folder is not in packages
+	false
 Unlist(source Text, paths Texts) Texts
 	IsWritten and Clashing.Unlist(Probing.source, List(Text) + "./Number.strict") is ("Choice")
 	listed = Of(paths)

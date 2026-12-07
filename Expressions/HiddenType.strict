@@ -43,7 +43,7 @@ Ambiguous(call Node, scope Scope, current Scope) Text
 	isMember = call.Kind is in ("Member", "MethodCall") then call.children(0).Kind is "Identifier" else false
 	first = isMember then call.children(0).text else ""
 	calls = ConstantCalls(inference)
-	isTyped = isMember and (calls.IsTypeReceiver(call, scope, current) or calls.HasStatic(first, call.text) is false)
+	isTyped = isMember and (calls.IsTypeReceiver(call, scope, current) or calls.HasAccess(first, call.text) is false)
 	if isMember is false or isTyped or IsMethod(first, scope, current) is false
 		return ""
 	tip = ", use outer." + first + " for the type or value." + first + " for the method"

@@ -628,6 +628,46 @@
   ^done(%result: f64):
     return %result : f64
   }
+  func.func private @strict_file_changed(%path: f64) -> f64 {
+    %overriddenText = func.call @strict_overridden(%path) : (f64) -> f64
+    %unsetText = arith.constant 0.0 : f64
+    %isOverridden = arith.cmpf one, %overriddenText, %unsetText : f64
+    cf.cond_br %isOverridden, ^overridden, ^disk
+  ^overridden:
+    return %unsetText : f64
+  ^disk:
+    %size = arith.constant 256 : i64
+    %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %status = llvm.call @stat(%name, %buffer) : (!llvm.ptr, !llvm.ptr) -> i32
+    %none = arith.constant 0 : i32
+    %failed = arith.cmpi ne, %status, %none : i32
+    %zero = arith.constant 0.0 : f64
+    cf.cond_br %failed, ^done(%zero : f64), ^time
+  ^time:
+    %writeSecondsSlot = llvm.getelementptr %buffer[88] : (!llvm.ptr) -> !llvm.ptr, i8
+    %writeSeconds = llvm.load %writeSecondsSlot : !llvm.ptr -> i64
+    %writeNanoSlot = llvm.getelementptr %buffer[96] : (!llvm.ptr) -> !llvm.ptr, i8
+    %writeNano = llvm.load %writeNanoSlot : !llvm.ptr -> i64
+    %changeSecondsSlot = llvm.getelementptr %buffer[104] : (!llvm.ptr) -> !llvm.ptr, i8
+    %changeSeconds = llvm.load %changeSecondsSlot : !llvm.ptr -> i64
+    %changeNanoSlot = llvm.getelementptr %buffer[112] : (!llvm.ptr) -> !llvm.ptr, i8
+    %changeNano = llvm.load %changeNanoSlot : !llvm.ptr -> i64
+    %billion = arith.constant 1.0e9 : f64
+    %writeWhole = arith.sitofp %writeSeconds : i64 to f64
+    %writePart = arith.sitofp %writeNano : i64 to f64
+    %writeFraction = arith.divf %writePart, %billion : f64
+    %writeTime = arith.addf %writeWhole, %writeFraction : f64
+    %changeWhole = arith.sitofp %changeSeconds : i64 to f64
+    %changePart = arith.sitofp %changeNano : i64 to f64
+    %changeFraction = arith.divf %changePart, %billion : f64
+    %changeTime = arith.addf %changeWhole, %changeFraction : f64
+    %isNewer = arith.cmpf ogt, %changeTime, %writeTime : f64
+    %latest = arith.select %isNewer, %changeTime, %writeTime : f64
+    cf.br ^done(%latest : f64)
+  ^done(%result: f64):
+    return %result : f64
+  }
   func.func private @strict_process_built(%self: f64) -> f64 {
     %size = arith.constant 256 : i64
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
