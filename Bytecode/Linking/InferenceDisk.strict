@@ -15,6 +15,7 @@ constant TenFiles = Directory.Files(".", "*.strict").Slice(0, 10)
 constant V1Meta = (1, BinarySources.CompilerStamp, 10, 0) + BinarySources(TenFiles).Stamped.stamps
 constant V1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + V1Meta).bytes
 constant SharedPair = ("./A/Body.strict", "./B/Body.strict")
+constant Sized = List(Text) + "./Math/Size.strict"
 Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
 	File(Sample.CachePath(TenFiles)).Write(V1Bytes) is not Error
@@ -29,8 +30,8 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 		cached = Read(path, files, stamps)
 		if cached.types.names.Length > 0
 			return cached
-	leaves = LeafCount(files)
-	if leaves > 0
+	leaves = Leaves(files)
+	if leaves.Length > 0
 		return Leaf(files, stamps, leaves)
 	computed = ResolveCheck.Inference(files)
 	Write(path, files, stamps, computed)
@@ -75,29 +76,33 @@ ForFile(file Text, files Texts, inference TypeInference, stamped = Dictionary(Te
 	Sample.ForFile("Logger.strict", FileCompiler.Logging, Logged) is Logged
 	chosen = ChosenFiles(file, files)
 	chosen is files then inference else Load(chosen, stamped)
-LeafCount(files Texts) Number
-	Sample.LeafCount(("./Sub/A.strict", "./Sub/B.strict") + TenFiles) is 2
-	Sample.LeafCount(TenFiles) is 0
+Leaves(files Texts, baseRoot Text = TypeSource.Root) Texts
+	Sample.Leaves(("./Sub/A.strict", "./Sub/B.strict") + TenFiles) is ("./Sub/A.strict", "./Sub/B.strict")
+	Sample.Leaves(TenFiles).Length is 0
+	Sample.Leaves(TenFiles.Slice(0, 5) + Sized + TenFiles.Slice(5, 5)) is Sized
 	if ResolveCheck.TypeNames(files).Unique.Length < files.Length
-		return 0
-	firstFolder = Path(files.First).PathOnly.text
-	if firstFolder is TypeSource.Root or firstFolder is "."
-		return 0
+		return List(Text)
+	mutable found = List(Mutable(Text))
 	for files
-		if Path(value).PathOnly.text is not firstFolder
-			return index <= MaxLeaves and files.Length - index >= MinimumFiles then index else 0
-	0
-Leaf(files Texts, stamps Numbers, count = 1) TypeInference slow
-	Sample.Leaf(("./Math/Size.strict") + TenFiles, (1) + BinarySources(TenFiles).Stamped.stamps).types.names(0) is "Size"
-	rest = files.Slice(count, files.Length - count)
-	restStamps = stamps.Slice(count, stamps.Length - count)
+		if Path(value).PathOnly.text is not baseRoot
+			found.Add(value)
+	isValid = found.Length > 0 and found.Length <= MaxLeaves and files.Length - found.Length >= MinimumFiles
+	isValid then found else List(Text)
+Leaf(files Texts, stamps Numbers, leaves Texts = Sized) TypeInference slow
+	Sample.Leaf(Sized + TenFiles, (1) + BinarySources(TenFiles).Stamped.stamps).types.names(0) is "Size"
+	rest = files - leaves
+	mutable restStamps = List(Mutable(Number))
+	for files
+		if value is not in leaves
+			restStamps.Add(stamps(index))
 	restPath = CachePath(rest)
 	cached = File(restPath).Exists then Read(restPath, rest, restStamps) else Empty
 	base = cached.types.names.Length > 0 then cached else ResolveCheck.Inference(rest)
 	if cached.types.names.Length is 0
 		Write(restPath, rest, restStamps, base)
-	shapes = Phases.Shapes(files)
-	Prepend(Inferring(files, shapes, ResolveCheck.Generics(files, shapes)), base, count)
+	ordered = leaves + rest
+	shapes = Phases.Shapes(ordered)
+	Prepend(Inferring(ordered, shapes, ResolveCheck.Generics(ordered, shapes)), base, leaves.Length)
 Prepend(inferring Inferring, base TypeInference, count = 1) TypeInference
 	Sample.Prepend(SampleInferring, Empty, 1).types.names.First is "Logger"
 	raw = RawHead(inferring, base, count)

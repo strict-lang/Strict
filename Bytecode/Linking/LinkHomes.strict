@@ -24,10 +24,14 @@ Unhome(signed Texts) Texts
 	mutable missing = List(Mutable(Text))
 	for signed
 		type = Signature(value).Type
-		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and fresh.Covering(value) is ""
-			if type is not in missing
+		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and IsExternalBase(type) is false
+			if fresh.Covering(value) is "" and type is not in missing
 				missing.Add(type)
 	missing
+IsExternalBase(type Text, baseRoot Text = TypeSource.Root) Boolean
+	Single.IsExternalBase("Strict/Logger", ".") is false
+	LinkHomes(LinkRound(Linker(Linker.Sample, Sourced = Linker.Placed))).IsExternalBase("Strict/Tripling", "/elsewhere")
+	baseRoot is not "." and round.linker.SourcePath(type).StartsWith(baseRoot + "/")
 Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
 	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Unknown
 	Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Homed

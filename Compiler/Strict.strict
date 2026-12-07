@@ -152,7 +152,7 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in ("values", "trace", "profile", "sampled")
 		return Answer(Trace(request, rest), last.known)
-	execute = request.Executing(last.known, last.inferred, last.Types, last.signatures)
+	execute = Execute(request.Executing(last.known, last.inferred, last.Types, last.signatures), trial = last.trial)
 	if request.Option is in ("lines", "native")
 		return NativeAnswer("test", rest, last.known, last.emission)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)

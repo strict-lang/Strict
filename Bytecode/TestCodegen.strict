@@ -30,7 +30,7 @@ Tests List(MethodEntry) slow
 	start = CodeBlock(List(InstructionEntry), 0, 0, scope.With("elapsed", "Number"))
 	mutable block = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "failed"))
 	for types.lines
-		if TypeShape(types.lines).IsMethodHeader(value) and IsIncluded(value)
+		if types.Generator.target.shape.IsMethodHeader(value) and IsIncluded(value)
 			block = Method(index, block)
 	failed = block.At(0).Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "failed"))
 	returned = failed.Add(InstructionEntry.Return(0))
@@ -86,12 +86,17 @@ Method(start Number, block CodeBlock) CodeBlock slow
 	name = header.tokens(0)
 	kind = header.ReturnsSlow then "Budgeted" else TypeSource.IsSlow(types.fullName, header) then "Slow" else ""
 	scoped = block.WithNextId.Declare(" slow test", kind).Declare(CodeBlock.ErrorMarker, name)
-	mutable result = scoped.Declare(" setup", "").Declare(" slow end", block.nextId to Text)
+	mutable current = scoped.Declare(" setup", "").Declare(" slow end", block.nextId to Text)
+	mutable added = List(Mutable(InstructionEntry))
+	methods = MethodCodegen(types.Generator)
 	for TestLines(types.Generator).Tests(BodyParser(types.lines).Method(start + 1), block)
-		result = MethodCodegen(types.Generator).Line(Line(value, name, result.At(0)), result.instructions.Length, value.line)
-	end = InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId)
-	isEmpty = result.instructions.Length is block.instructions.Length
-	isEmpty then block else result.Add(InstructionEntry(end, line = result.instructions.Last.line))
+		step = Line(value, name, CodeBlock(List(InstructionEntry), 0, current.nextId, current.scope))
+		added = added + methods.Line(step, 0, value.line).instructions
+		current = CodeBlock(List(InstructionEntry), 0, step.nextId, step.scope)
+	if added.Length is 0
+		return block
+	tail = InstructionEntry(InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId), line = added.Last.line)
+	CodeBlock(block.instructions + added + tail, current.register, current.nextId, current.scope)
 Line(line Node, method Text, code CodeBlock) CodeBlock slow
 	Even.Line(OneIsOne, "IsEven", Counter).instructions.Length > 4
 	Even.Line(Declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable

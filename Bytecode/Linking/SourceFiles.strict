@@ -31,7 +31,7 @@ IndexPaths(paths Texts, base Texts = List(Text)) Texts
 	mutable local = List(Mutable(Text))
 	mutable mentioned = List(Mutable(Text))
 	for paths
-		local = Add(local, List(Text) + Path(value).PathOnly.text)
+		local = Add(Add(local, List(Text) + Path(value).PathOnly.text), Packages(value))
 		mentioned = mentioned + (base.Length > 0 then Mention(value) else List(Text))
 	isStrict = File("./Any.strict").Exists
 	scoped = Folders(local, isStrict then 3 else 1)
@@ -111,8 +111,10 @@ Seen(texts Texts) Dictionary(Text, Boolean)
 	seen
 Reference(folder Text) Texts
 	SourceFiles(".").Reference("./Missing").Length is 0
+	SourceFiles(".").Reference("./obj/Generated").Length is 0
+	isGenerated = folder.StartsWith("./obj/") or folder.IndexOf("/obj/") >= 0
 	mutable result = List(Mutable(Text))
-	for Directory.Files(folder, "*.strict")
+	for isGenerated then List(Text) else Directory.Files(folder, "*.strict")
 		result = Add(result, Packages(value))
 	result
 Packages(file Text) Texts

@@ -15,16 +15,33 @@ Prepared(types List(TypeEntry), path Text) TrialMachine slow
 	mutable kept = Dictionary(Text, TypeEntry)
 	for types.Slice(1, types.Length - 1)
 		kept(value.Name) = value
-	TrialMachine(Inliner(types).Rewritten, outer.Execute.Start(types, path), kept)
-Covers(types List(TypeEntry)) Boolean slow
+	started = Process.Elapsed
+	inlined = Inliner(types).Rewritten
+	Phases.Report("Machine inlining (" + types.Length + " types)", started)
+	before = Process.Elapsed
+	prepared = Machine(Resolver(inlined).Resolved, ConstantCache(List(VmValue)), Path(path).PathOnly.text).Prepared
+	Phases.Report("Machine resolving and preparing", before)
+	TrialMachine(inlined, prepared, kept)
+Covers(types List(TypeEntry), path Text = "") Boolean slow
 	Counted.Covers(Adding) and Counted.Covers(Counting)
 	Added.Covers(Counting) is false and None.Covers(Adding) is false
 	if rewritten.Length is 0 or IsReused is false
 		return false
+	sameFolder = path is "" or Path(path).PathOnly.text is machine.folder
 	for types.Slice(1, types.Length - 1)
-		if value.Name is not in inputs or IsLacking(value)
+		if value.Name is not in inputs or sameFolder is false and value.Name.IndexOf("/") < 0 or IsLacking(value)
 			return false
 	true
+Next(types List(TypeEntry), path Text) TrialMachine slow
+	Counted.Next(Adding, "./Examples/PureAdder.strict") is Counted
+	None.Next(List(TypeEntry), "").rewritten.Length is 0
+	if Covers(types, path)
+		return value
+	IsReused then Prepared(types, path) else TrialMachine(List(TypeEntry), outer.Execute.Start(types, path), inputs)
+MachineFor(types List(TypeEntry), path Text, wasCovered Boolean) Machine slow
+	Counted.MachineFor(Adding, "./Examples/PureAdder.strict", true).types.First.Name is Adding.First.Name
+	Counted.MachineFor(Counting, "./Examples/Collections/FindNumberCount.strict", false) is Counted.machine
+	wasCovered then Prepare(types, path) else machine
 IsLacking(entry TypeEntry) Boolean slow
 	Counted.IsLacking(Counting(1)) is false
 	Counted.IsLacking(TypeEntry(Counting(1), methods = Counting(1).methods + MethodEntry.GoRun))

@@ -41,8 +41,21 @@ Decode(keys Texts, lengths Numbers, bytes Numbers, start Number) Dictionary(Text
 		result(value) = EntryDecoder.Of(bytes.Slice(offset, length)).Type
 		offset = offset + length
 	result
-At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry) slow
-	current.Length > 0 then current else Load(files, stamps)
+At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet = true) Dictionary(Text, TypeEntry) slow
+	Sample.At(FileCompiler.Logging + "App/Skip.strict", (1, 2, 3, 4), SampleKnown, false).Length is 1
+	kept = isSameSet then current else KeepBase(files, current)
+	kept.Length > 0 then kept else Load(files, stamps)
+KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry) slow
+	Sample.KeepBase(FileCompiler.Logging + "App/Skip.strict", SampleKnown).Length is 1
+	baseFiles = Base(files)
+	exclude = ResolveCheck.TypeNames(files - baseFiles)
+	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(baseFiles) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(baseFiles) - exclude)
+	mutable kept = Dictionary(Text, TypeEntry)
+	for current
+		if TypeEntry.ShortName(value.Value.Name) is in owned and IsBaseEntry(value.Value, allowed)
+			kept(value.Key) = value.Value
+	kept
 Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, failed Number) Number slow
 	files = sourced.sources
 	baseFiles = Base(files)
@@ -76,13 +89,14 @@ KeptCount(known Dictionary(Text, TypeEntry), files Texts, exclude Texts) Number
 		if TypeEntry.ShortName(value.Value.Name) is in owned and IsBaseEntry(value.Value, allowed)
 			count = count + 1
 	count
-IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean)) Boolean
+IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = TypeSource.Root) Boolean
 	Sample.IsBaseEntry(SampleLogger, Mentions.MarkNames(("Logger", "TextWriter", "Text", "None")))
 	Sample.IsBaseEntry(SubEntry, Mentions.MarkNames(("Supply", "Number"))) is false
 	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
 		trimmed = part.Trim
-		isStrictRoot = trimmed.StartsWith(StrictPrefix) and trimmed.Substring(StrictPrefix.Length).IndexOf("/") < 0
-		if (trimmed.IndexOf("/") < 0 or isStrictRoot) is false or TypeEntry.ShortName(trimmed) is not in allowed
+		isRoot = baseRoot is not "." or trimmed.LastIndexOf("/") < StrictPrefix.Length
+		isStrict = trimmed.StartsWith(StrictPrefix) and isRoot
+		if (trimmed.IndexOf("/") < 0 or isStrict) is false or TypeEntry.ShortName(trimmed) is not in allowed
 			return false
 	true
 Base(files Texts) Texts
@@ -90,9 +104,11 @@ Base(files Texts) Texts
 	for files
 		if IsBase(value)
 			value
-IsBase(file Text) Boolean
+IsBase(file Text, baseRoot Text = TypeSource.Root) Boolean
 	Sample.IsBase("./Logger.strict") and LinkCache("App").IsBase("App/Main.strict")
-	Path(file).PathOnly.text is TypeSource.Root or Path(file).PathOnly.text is root
+	Sample.IsBase("C:/Strict/Runtime/Core/TestBudget.strict", "C:/Strict")
+	folder = Path(file).PathOnly.text
+	folder is baseRoot or folder is root or baseRoot is not "." and folder.StartsWith(baseRoot + "/")
 BaseStamps(files Texts, stamps Numbers) Numbers
 	Sample.BaseStamps(FileCompiler.Logging + "App/Main.strict", (1, 2, 3, 4)).Length is 3
 	for files

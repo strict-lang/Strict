@@ -126,40 +126,40 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet) else 1, known)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
+	normalized = FileCompiler.Normalize(path)
 	files = Source(path, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
-	isSameSet = inferred.entries.Length is 0 or inferred.Fitting(files, FileCompiler.Normalize(path)).folder is not ""
-	reused = isSameSet then LinkCache(root).At(files, checked.stamps, known) else Dictionary(Text, TypeEntry)
-	keptSeeds = isSameSet then seedTypes else List(TypeEntry)
-	keptSigns = isSameSet then seedSignatures else List(Text)
+	isSameSet = inferred.entries.Length is 0 or inferred.Fitting(files, normalized).folder is not ""
 	indexed = checked.Indexed
-	seeded = Execute(value, known = reused, sourceStamps = indexed, seedTypes = keptSeeds, seedSignatures = keptSigns)
-	joined = inferred.Of(files, FileCompiler.Normalize(path))
-	answer = seeded.Verify(path, root, files, joined.Result.joined, isQuiet, true, checked.times)
+	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	seeded = Execute(base, known = LinkCache(root).At(files, checked.stamps, known, isSameSet), sourceStamps = indexed)
+	joined = isSameSet then inferred.Of(files, normalized) else inferred
+	current = isSameSet then joined.Result.joined else InferenceDisk(root).Load(files, indexed)
+	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
 	Answer(answer, code = LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), inferred = joined)
-Verify(path Text, root Text, files Texts, inference TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
+Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
 	begun = Process.Elapsed
 	if isTested and isMutating is false and IsEdited(path) is false and AnswerCache.Has(seedTypes, known, path, selection)
-		return Answer(TestTypes(seedTypes, path, isQuiet).code, known, files = files, Types = seedTypes)
+		return Answer(TestTypes(seedTypes, path, isQuiet), files = files, Types = seedTypes)
 	compiler = FileCompiler(isQuiet, selection, true, judged)
-	linked = compiler.Build(path, root, files, inference, true, known, sourceStamps, seedTypes, seedSignatures)
+	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0
 		problem = linked is Error then linked.Name else ""
-		partial = BrokenMethods(compiler, path, root).Recover(problem, files, inference, known, isTested)
-		return Answer(1 + (partial.entries.Length > 0 then TestTypes(partial.entries, path, isQuiet).code else 0), known)
+		clean = BrokenMethods(compiler, path, root, stamped = sourceStamps).Recover(problem, files, types, known, isTested)
+		return Answer(1 + (clean.entries.Length > 0 then TestTypes(clean.entries, path, isQuiet).code else 0), known)
 	started = Process.Elapsed
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
 	if tested.code is 0 and IsEdited(path) is false
 		Record(path, isTested then SlowTests.Unit(path) else "", linked, checkedTimes)
 	mutants = Mutants(path, Baseline.Budget(started), part, selection is "*")
-	survived = tested.code is 0 and isTested then Mutate(mutants, linked, files, inference) else 0
+	survived = tested.code is 0 and isTested then Mutate(mutants, linked, files, types) else 0
 	Phases.Report("Verified " + path, begun)
-	answer = Answer(tested.code + survived, linked.Known(known), files = files, Types = linked.entries)
+	answer = Answer(tested, code = tested.code + survived, known = linked.Known(known), files = files)
 	isJudged = IsEdited(path) is false or seedSignatures.Length > 0 and linked.signatures is seedSignatures
 	own = isJudged then List(Text) else answer.Spread(List(Text) + ResolveCheck.TypeName(path))
-	Answer(answer, known = answer.Forget(own), constants = tested.constants, signatures = linked.signatures)
+	Answer(answer, known = answer.Forget(own), Types = linked.entries, signatures = linked.signatures)
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
 	started = Process.Elapsed
@@ -189,7 +189,9 @@ Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = 
 TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	started = Process.Elapsed
 	home = Directory.Current
-	machine = Constants(trial.Covers(types) then trial.Prepare(types, path) else Start(types, path)).SeedMachine(cached)
+	isCovered = trial.Covers(types, path)
+	warm = trial.Next(types, path)
+	machine = Constants(warm.MachineFor(types, path, isCovered)).SeedMachine(cached)
 	ignore(TestBudget.Rest(SlowTests.Count(types.First)))
 	counted = Machine(machine, isQuiet = isQuiet or quietUntil > 0, quietUntil = quietUntil).RunTests(types.First.Name)
 	failed = SlowTests.Total(counted)
@@ -197,7 +199,7 @@ TestTypes(types List(TypeEntry), path Text, isQuiet = false) Answer
 	if failed > 0
 		logger.Log(Summary(failed, path, false, SlowTests.Slow(counted)))
 	Phases.Report("Verify / test execution " + path, started)
-	Answer(failed, known, constants = Constants(machine).Record(cached))
+	Answer(failed, known, constants = Constants(machine).Record(cached), trial = warm)
 Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) Number
 	home = Directory.Current
 	ok = isMutating and selection is in ("", "*")

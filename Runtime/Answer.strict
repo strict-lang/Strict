@@ -11,6 +11,7 @@ has emission EmissionMemory = EmissionMemory.Empty
 has signatures Texts = List(Text)
 has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
 has signs Dictionary(Text, Text) = Dictionary(Text, Text)
+has trial TrialMachine = TrialMachine.None
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Pair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
@@ -24,16 +25,27 @@ constant LoggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
-	mutable stamped = stamps
-	mutable noted = mentions
-	mutable signed = signs
+	pruned = DropStamps(UnusedGenerated)
+	mutable stamped = pruned.stamps
+	mutable noted = pruned.mentions
+	mutable signed = pruned.signs
 	for files
 		stamp = File(value).Modified < started then BinarySources.Stamp(value) else -1
-		if value is in stamps then stamps(value) is not stamp or stamp < 0 else true
+		if value is in stamped then stamped(value) is not stamp or stamp < 0 else true
 			stamped(value) = stamp
 			noted(value) = SourceFiles(".").Mention(value)
 			signed(value) = Sign(value)
-	Answer(value, stamps = stamped, mentions = noted, signs = signed)
+	Answer(pruned, stamps = stamped, mentions = noted, signs = signed)
+UnusedGenerated Texts
+	Answer(Character, stamps = Dictionary(("./obj/Old.strict", 1))).UnusedGenerated is ("Old")
+	Answer(Character, stamps = Dictionary(("./obj/Character.strict", 1))).UnusedGenerated.Length is 0
+	mutable stale = List(Mutable(Text))
+	for stamps
+		isObj = value.Key.StartsWith("./obj/") or value.Key.IndexOf("/obj/") >= 0
+		short = Path(value.Key).FileName.text.Replace(".strict", "")
+		if isObj and value.Key is not in files and Forget(List(Text) + short).Length is known.Length
+			stale.Add(short)
+	stale
 Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh("elsewhere").Length is 0
 	Character.Fresh(".").Length is 1
@@ -49,7 +61,8 @@ Keep(current Text) Answer
 	same = current is folder and fresh.Length is known.Length and IsReused(gone)
 	kept = same then Types else List(TypeEntry)
 	base = current is folder and changed.Length > 0 then DropStamps(changed) else value
-	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text))
+	keptTrial = current is folder and changed.Length is 0 then trial else TrialMachine.None
+	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text), trial = keptTrial)
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
 	mutable keptStamps = Dictionary(Text, Number)
@@ -177,4 +190,5 @@ Carried(last Answer) Answer
 	keptSigns = folder is last.folder and signs.Length is 0 then last.signs else signs
 	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
 	keptSignatures = signatures.Length is 0 and Types.Length > 0 then last.signatures else signatures
-	Answer(carried, mentions = noted, signatures = keptSignatures, signs = keptSigns)
+	keptTrial = trial.rewritten.Length > 0 then trial else last.trial
+	Answer(carried, mentions = noted, signatures = keptSignatures, signs = keptSigns, trial = keptTrial)
