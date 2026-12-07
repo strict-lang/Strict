@@ -5,14 +5,14 @@ constant PainterMethods = (Scope(List(Text) + "Next", List(Text) + "Number"), Sc
 constant PainterParameters = (Scope(("Next", "Next changes"), ("", "changes")), Scope(("Paint", "Paint types"), ("count,ticker", "Number,Ticker")))
 constant Painters = KnownTypes(("Ticker", "Painter"), (Scope(List(Text) + "count", List(Text) + "Number"), KnownTypes.NoMembers), PainterMethods, PainterParameters)
 constant Painting = ChangedArguments(ValueCodegen(TypeInference(Painters, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain), "Paint")
-constant Paint = SyntaxNode("Member", "Paint", (SyntaxNode("Identifier", "painter"), ValueCodegen.One, SyntaxNode("Identifier", "ticker")))
+constant Paint = Node("Member", "Paint", (Node("Identifier", "painter"), ValueCodegen.One, Node("Identifier", "ticker")))
 constant Holding = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker").Declare("ticker mutable", "mutable")
 constant Immutable = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker")
-constant Constructing = SyntaxNode("Call", "Painter", (ValueCodegen.One, SyntaxNode("Identifier", "ticker")))
-constant PaintText = SyntaxNode("Member", "Paint", (SyntaxNode("Identifier", "painter"), ValueCodegen.One, SyntaxNode("Text", "ticker")))
-constant Short = SyntaxNode("Member", "Paint", (SyntaxNode("Identifier", "painter"), ValueCodegen.One))
-constant PaintCall = SyntaxNode("Call", "Paint", SyntaxNode("Identifier", "ticker"))
-constant Repaint = SyntaxNode("Member", "Painter", Paint.children)
+constant Constructing = Node("Call", "Painter", (ValueCodegen.One, Node("Identifier", "ticker")))
+constant PaintText = Node("Member", "Paint", (Node("Identifier", "painter"), ValueCodegen.One, Node("Text", "ticker")))
+constant Short = Node("Member", "Paint", (Node("Identifier", "painter"), ValueCodegen.One))
+constant PaintCall = Node("Call", "Paint", Node("Identifier", "ticker"))
+constant Repaint = Node("Member", "Painter", Paint.children)
 Positions(type Text, name Text) Numbers
 	Painting.Positions("Painter", "Paint") is (1)
 	Painting.Positions("Ticker", "Next").Length is 0
@@ -22,7 +22,7 @@ Positions(type Text, name Text) Numbers
 	for values.inference.types.ParameterNames(values.inference.types.ParameterScope(type).TypeOf(name + " types"))
 		if value is not "" and Changes.HasChanges(values.inference.types.ParameterScope(value.Trim))
 			index
-Owner(call SyntaxNode, block CodeBlock) Text
+Owner(call Node, block CodeBlock) Text
 	Painting.Owner(Paint, Holding) is "Painter"
 	Painting.Owner(Constructing, Holding) is "Painter"
 	Painting.Owner(PaintCall, Holding) is not "Paint"
@@ -46,7 +46,7 @@ StoreAll(block CodeBlock) CodeBlock
 		loaded = stored.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, stored.register, value))
 		stored = loaded.Stored("changed_" + header.ParameterNames.Index(value))
 	stored
-StoredBack(call SyntaxNode, invoked CodeBlock, block CodeBlock) CodeBlock
+StoredBack(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
 	Painting.StoredBack(Paint, Holding.At(1), Holding).instructions.First.payload is (3, -1)
 	Painting.StoredBack(Paint, Holding.At(1), CodeBlock.Empty.Declare("ticker", "Ticker")).instructions.Length is 0
 	start = values.ArgumentStart(call)

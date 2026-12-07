@@ -8,63 +8,63 @@ constant Shadowing = BodyParser("Run", "\tfor 3", "\t\tlet bag = bags", "\t\tbag
 constant Scaling = BodyParser("Run", "\tfor 3", "\t\tindex * (1000 / steps)", "\t\tindex + values(0) * steps").Block(1, 1)
 constant Rows = BodyParser("Run", "\tfor 3", "\t\tlet row = index", "\t\tfor 2", "\t\t\trow * steps + index").Block(1, 1)
 constant Scaled = Hoisting.Invariant(Scaling.children(0), CodeBlock.Empty)
-constant Repeated = SyntaxNode("Body", "Run", List(SyntaxNode) + Looping.children(0) + Looping.children(0), 1)
+constant Repeated = Node("Body", "Run", List(Node) + Looping.children(0) + Looping.children(0), 1)
 constant Counting = BodyParser("Run", "	for 3", "		index * (bags.count / 2)").Block(1, 1)
 constant Read = Hoisting.Reads(Looping, Bag)
 constant Valued = CodeBlock.Empty.Declare("value", "Bag").Declare("index", "Bag")
-Hoist(body SyntaxNode, block CodeBlock) SyntaxNode
+Hoist(body Node, block CodeBlock) Node
 	Hoisting.Hoist(Looping, Bag).children(0) to Text is "let bagValues = bag.values"
 	Hoisting.Hoist(Looping, Bag).children(1).children.Last.children(0) to Text is "bagValues(index) * bagValues(0)"
 	Hoisting.Hoist(Looping, CodeBlock.Empty).children.Length is 1
 	Hoisting.Hoist(Twice, Bag).children.Length is 3
 	Hoisting.Hoist(Shadowing, Bag).children(0) to Text is "let bagsValues = bags.values"
 	Hoisting.Hoist(Shadowing, Bag).children.Length is 2
-	mutable statements = List(Mutable(SyntaxNode))
-	for child, lifted in body.children, (child.Kind is "For" then Lift(child, block) else List(SyntaxNode) + child)
+	mutable statements = List(Mutable(Node))
+	for child, lifted in body.children, (child.Kind is "For" then Lift(child, block) else List(Node) + child)
 		if lifted.Kind is not "Declaration" or lifted is not in statements
 			statements.Add(lifted)
-	SyntaxNode("Body", body.text, statements, body.line)
-Lift(loop SyntaxNode, block CodeBlock) SyntaxNodes
+	Node("Body", body.text, statements, body.line)
+Lift(loop Node, block CodeBlock) Nodes
 	Hoisting.Lift(Looping.children(0), Bag).Length is 2
 	declared = Declare(loop)
-	mutable reads = List(Mutable(SyntaxNode))
+	mutable reads = List(Mutable(Node))
 	for Reads(loop, block)
 		if value.children(0).text is not in declared and value is not in reads
 			reads.Add(value)
 	if reads.Length is 0
 		return Invariant(loop, block)
-	mutable lifted = List(Mutable(SyntaxNode))
+	mutable lifted = List(Mutable(Node))
 	for reads
-		lifted.Add(SyntaxNode("Declaration", "let " + Name(value), List(SyntaxNode) + value))
+		lifted.Add(Node("Declaration", "let " + Name(value), List(Node) + value))
 	lifted + Invariant(Replace(loop, reads), block)
-Invariant(loop SyntaxNode, block CodeBlock) SyntaxNodes
+Invariant(loop Node, block CodeBlock) Nodes
 	Scaled.Length is 2
 	Scaled(0) to Text is "let invariant2x0 = 1000 / steps"
 	Scaled(1).children.Last.Lines("") is ("index * invariant2x0", "index + values(0) * steps")
 	Hoisting.Invariant(Rows.children(0), Bag).Last.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
 	found = Find(loop.children.Last, LoopNames.Of(loop, Prefix("constant "), Prefix("mutable ")))
 	body = Hoist(Substitute(loop.children.Last, found, loop.line), block)
-	nested = SyntaxNode("For", loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
-	mutable declared = List(Mutable(SyntaxNode))
+	nested = Node("For", loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
+	mutable declared = List(Mutable(Node))
 	for found
-		declared.Add(SyntaxNode("Declaration", "let " + Invariable(loop.line, index), List(SyntaxNode) + value))
+		declared.Add(Node("Declaration", "let " + Invariable(loop.line, index), List(Node) + value))
 	declared + nested
-Find(node SyntaxNode, names LoopNames) SyntaxNodes
+Find(node Node, names LoopNames) Nodes
 	Hoisting.Find(StatementParser(Tokenizer("1000 - steps").Tokens).ParseStatement, LoopNames.Steps).Length is 1
 	Hoisting.Find(StatementParser(Tokenizer("-steps").Tokens).ParseStatement, LoopNames.Steps).Length is 0
 	Hoisting.Find(StatementParser(Tokenizer("steps * outer").Tokens).ParseStatement, LoopNames.Steps).Length is 0
 	Hoisting.Find(Scaling.children(0).children.Last, LoopNames.Steps).Length is 1
 	isArithmetic = node.Kind is "Binary" and node.text is in ("+", "-", "*", "/", "%", "^")
 	if isArithmetic and names.IsInvariant(node) and LoopNames.HasName(node) and IsSafe(node)
-		return List(SyntaxNode) + node
-	mutable found = List(Mutable(SyntaxNode))
+		return List(Node) + node
+	mutable found = List(Mutable(Node))
 	for child, hoisted in node.children, Find(child, names)
 		if hoisted is not in found
 			found.Add(hoisted)
 	found
-IsSafe(node SyntaxNode) Boolean
-	Hoisting.IsSafe(SyntaxNode("Call", "values")) is false
-	Hoisting.IsSafe(SyntaxNode("Identifier", "outer")) is false
+IsSafe(node Node) Boolean
+	Hoisting.IsSafe(Node("Call", "values")) is false
+	Hoisting.IsSafe(Node("Identifier", "outer")) is false
 	if node.Kind is in ("Number", "Text", "Boolean", "Identifier")
 		return node.text is not "outer"
 	if node.Kind is "Member"
@@ -75,15 +75,15 @@ IsSafe(node SyntaxNode) Boolean
 		if IsSafe(value) is false
 			return false
 	true
-Substitute(node SyntaxNode, found SyntaxNodes, line Number) SyntaxNode
-	Hoisting.Substitute(MethodCodegen.One, List(SyntaxNode) + MethodCodegen.One, 2) to Text is "invariant2x0"
+Substitute(node Node, found Nodes, line Number) Node
+	Hoisting.Substitute(MethodCodegen.One, List(Node) + MethodCodegen.One, 2) to Text is "invariant2x0"
 	at = found.Index(node)
 	if at >= 0
-		return SyntaxNode("Identifier", Invariable(line, at))
-	mutable children = List(Mutable(SyntaxNode))
+		return Node("Identifier", Invariable(line, at))
+	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(Substitute(value, found, line))
-	SyntaxNode(node.Kind, node.text, children, node.line)
+	Node(node.Kind, node.text, children, node.line)
 Invariable(line Number, position Number) Text
 	Hoisting.Find(StatementParser(Tokenizer("2 * 3").Tokens).ParseStatement, LoopNames.Steps).Length is 0
 	Hoisting.Find(StatementParser(Tokenizer("index * 2").Tokens).ParseStatement, LoopNames.Steps).Length is 0
@@ -101,15 +101,15 @@ Prefix(prefix Text) Texts
 	for values.target.shape.lines
 		if value.StartsWith(prefix)
 			value.Split(" ")(1)
-Reads(node SyntaxNode, block CodeBlock) SyntaxNodes
+Reads(node Node, block CodeBlock) Nodes
 	Hoisting.Reads(Looping.children(0), Bag).Length is 2
-	mutable found = List(Mutable(SyntaxNode))
+	mutable found = List(Mutable(Node))
 	if IsHoistable(node, block)
 		found.Add(Member(node))
 	for node.children
 		found = found + Reads(value, block)
 	found
-IsHoistable(node SyntaxNode, block CodeBlock) Boolean
+IsHoistable(node Node, block CodeBlock) Boolean
 	Hoisting.IsHoistable(Looping.children(0).children(1).children(0).children(0), Bag)
 	Hoisting.IsHoistable(Looping.children(0).children(1).children(0).children(0), CodeBlock.Empty) is false
 	if node.Kind is not "MethodCall" or node.children.Length is not 2 or node.children(0).Kind is not "Identifier"
@@ -118,28 +118,28 @@ IsHoistable(node SyntaxNode, block CodeBlock) Boolean
 	own = values.target.shape.MemberScope.TypeOf(root)
 	type = block.scope.TypeOf(root) is "" then own else block.scope.TypeOf(root)
 	root is not in ("value", "index", "outer") and type is not "" and values.target.IsMember(type, node.text)
-Replace(node SyntaxNode, reads SyntaxNodes) SyntaxNode
+Replace(node Node, reads Nodes) Node
 	Hoisting.Replace(Looping.children(0), Hoisting.Reads(Looping, Bag)) to Text is "for 3"
 	member = node.children.Length is 2 then Member(node) else node
 	if node.Kind is "MethodCall" and member is in reads
-		return SyntaxNode("Call", Name(member), List(SyntaxNode) + Replace(node.children(1), reads))
-	mutable children = List(Mutable(SyntaxNode))
+		return Node("Call", Name(member), List(Node) + Replace(node.children(1), reads))
+	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(Replace(value, reads))
-	SyntaxNode(node.Kind, node.text, children, node.line)
-Member(call SyntaxNode) SyntaxNode
+	Node(node.Kind, node.text, children, node.line)
+Member(call Node) Node
 	Valued.scope.TypeOf("value") is "Bag" and Valued.scope.TypeOf("index") is "Bag"
 	Hoisting.Invariant(Counting.children(0), Bag)(0) to Text is "let invariant2x0 = bags.count / 2"
 	Hoisting.Hoist(Looping, Bag).Kind is "Body"
 	Scaled(1).Kind is "For"
-	Hoisting.Substitute(MethodCodegen.One, List(SyntaxNode) + MethodCodegen.One, 2).Kind is "Identifier"
+	Hoisting.Substitute(MethodCodegen.One, List(Node) + MethodCodegen.One, 2).Kind is "Identifier"
 	Hoisting.Prefix("mutable ").Length is 0
 	Hoisting.Hoist(Repeated, Bag).children.Length is 3 and Repeated.Kind is "Body"
 	Hoisting.Replace(StatementParser(Tokenizer("bag.values(1, 2)").Tokens).ParseStatement, Read).Kind is "MethodCall"
 	Hoisting.Replace(StatementParser(Tokenizer("bag.values").Tokens).ParseStatement, Read).Kind is "Member"
 	Hoisting.Member(Looping.children(0).children(1).children(0).children(0)) to Text is "bag.values"
-	SyntaxNode("Member", call.text, List(SyntaxNode) + call.children(0))
-Name(member SyntaxNode) Text
+	Node("Member", call.text, List(Node) + call.children(0))
+Name(member Node) Text
 	Hoisting.IsHoistable(StatementParser(Tokenizer("values(bags, 1)").Tokens).ParseStatement, Bag) is false
 	Hoisting.IsHoistable(StatementParser(Tokenizer("bags(0).values(1)").Tokens).ParseStatement, Bag) is false
 	Hoisting.IsHoistable(StatementParser(Tokenizer("bags.values").Tokens).ParseStatement, CodeBlock.Empty) is false
@@ -147,10 +147,10 @@ Name(member SyntaxNode) Text
 	Hoisting.IsHoistable(StatementParser(Tokenizer("index.values(0)").Tokens).ParseStatement, Valued) is false
 	Hoisting.IsHoistable(StatementParser(Tokenizer("bags.values(0)").Tokens).ParseStatement, CodeBlock.Empty)
 	Hoisting.IsHoistable(StatementParser(Tokenizer("bags.values(0, 1)").Tokens).ParseStatement, Bag) is false
-	Hoisting.Name(SyntaxNode("Member", "values", List(SyntaxNode) + SyntaxNode("Identifier", "bag"))) is "bagValues"
+	Hoisting.Name(Node("Member", "values", List(Node) + Node("Identifier", "bag"))) is "bagValues"
 	rest = member.text.Substring(1, member.text.Length - 1)
 	member.children(0).text + member.text(0).Upper + rest
-Declare(node SyntaxNode) Texts
+Declare(node Node) Texts
 	Hoisting.Declare(Shadowing.children(0)) is ("bag")
 	mutable names = List(Mutable(Text))
 	if node.Kind is "Declaration"

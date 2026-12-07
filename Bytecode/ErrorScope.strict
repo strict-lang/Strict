@@ -10,38 +10,38 @@ constant Mutated = CodeBlock.Empty.Declare("a", "Count").Declare("a" + MutableMa
 constant Counting = ErrorScope(ValueCodegen(TypeInference(KnownTypes.Sample, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
 constant Reassigning = BodyParser("Run", "\tmutable a = 1", "\ta = Greet").Method(1)
 constant Adding = BodyParser("Run", "\tmutable a = 1", "\ta = a + 1").Method(1)
-constant Increment = SyntaxNode("Member", "Increment", SyntaxNode("Identifier", "a"))
+constant Increment = Node("Member", "Increment", Node("Identifier", "a"))
 constant Numbered = CodeBlock.Empty.Declare("a", "Numbers")
 constant Scalar = CodeBlock.Empty.Declare("a", "Number")
-constant Remaining = SyntaxParser(Tokenizer("7 % a").Tokens).Parse
+constant Remaining = Parser(Tokenizer("7 % a").Tokens).Parse
 constant Called = FileCheck.Parse("Next(7 % a)")
 constant Arithmetic = ("+", "-", "*", "/", "%", "^")
 constant Lists = KnownTypes("List", KnownTypes.NoMembers, KnownTypes.NoMembers, Scope(("Add mutable", "Remove mutable", "Increment mutable"), ("Mutable", "Mutable", "Mutable")))
 constant Listing = ErrorScope(ValueCodegen(TypeInference(Lists, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
-constant Growing = SyntaxNode("Member", "Add", Increment.children)
+constant Growing = Node("Member", "Add", Increment.children)
 constant Tickers = KnownTypes("Ticker", KnownTypes.NoMembers, KnownTypes.NoMembers, Changes.Ticking.Add(KnownTypes.NoMembers))
 constant Ticked = ErrorScope(ValueCodegen(TypeInference(Tickers, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
 constant Ticker = CodeBlock.Empty.Declare("a", "Ticker").Declare("a" + MutableMarker, "mutable")
 constant OwnTicked = ErrorScope(ValueCodegen(Ticked.values, target = CallTarget(Ticked.values.inference.types, CallTarget.Greeter, "Strict/Ticker", List(Text))))
-constant Nexted = SyntaxNode("Member", "Next", Increment.children)
-constant Sized = SyntaxNode("Member", "Size", Increment.children)
-constant OwnNext = SyntaxNode("Call", "Next")
-constant OwnSize = SyntaxNode("Call", "Size")
+constant Nexted = Node("Member", "Next", Increment.children)
+constant Sized = Node("Member", "Size", Increment.children)
+constant OwnNext = Node("Call", "Next")
+constant OwnSize = Node("Call", "Size")
 constant ListMutated = CodeBlock.Empty.Declare("a", "List").Declare("a" + MutableMarker, "mutable")
 constant Listed = CodeBlock.Empty.Declare("a", "Counts").Declare("a" + MutableMarker, "mutable").Declare("Counts" + MutableMarker, "mutable")
-Prepare(body SyntaxNode, block CodeBlock) CodeBlock
+Prepare(body Node, block CodeBlock) CodeBlock
 	Plain.Prepare(Reassigning, CodeBlock.Empty).scope.TypeOf("a fallible") is "fallible"
 	Plain.Prepare(Adding, CodeBlock.Empty).scope.names.Length is 0
 	Plain.Prepare(BodyParser("Run", "\ttext = Greet").Block(1, 1), CodeBlock.Empty).scope.names.Length is 0
-	Plain.Reassign(SyntaxNode("Binary", "+", (Increment.children(0), Increment))).Length is 0
-	Plain.Reassign(SyntaxNode("Reassignment", "", (Increment, Increment))).Length is 0
-	Plain.Reassign(SyntaxNode("Reassignment", "", (Increment.children(0), ValueCodegen.One))).Length is 0
+	Plain.Reassign(Node("Binary", "+", (Increment.children(0), Increment))).Length is 0
+	Plain.Reassign(Node("Reassignment", "", (Increment, Increment))).Length is 0
+	Plain.Reassign(Node("Reassignment", "", (Increment.children(0), ValueCodegen.One))).Length is 0
 	mutable prepared = block
 	for Reassign(body)
 		if values.target.IsMember(values.target.TypeName, value) is false
 			prepared = Fallible(value, prepared)
 	prepared
-Reassign(node SyntaxNode) Texts
+Reassign(node Node) Texts
 	Plain.Reassign(BodyParser("Run", "\tmutable a = 1", "\tfor 2", "\t\ta = Greet").Method(1)) is ("a")
 	constant safe = ("Number", "Text", "Boolean", "Not", "Negate")
 	if node.Kind is "Reassignment" and node.children(0).Kind is "Identifier"
@@ -52,11 +52,11 @@ Reassign(node SyntaxNode) Texts
 	for node.children
 		names = names + Reassign(value)
 	names
-Drop(node SyntaxNode, block CodeBlock) SyntaxNode
+Drop(node Node, block CodeBlock) Node
 	Counting.Drop(Increment, CodeBlock.Empty.Declare("a", "Count")) to Text is "a.Increment"
 	Counting.Drop(Increment, Mutated) to Text is "a = a.Increment"
-	Listing.Drop(SyntaxNode("Member", "Add", Increment.children), ListMutated) to Text is "a = a.Add"
-	Counting.Drop(SyntaxNode("Ignore", "ignore", Increment), Mutated) is Error
+	Listing.Drop(Node("Member", "Add", Increment.children), ListMutated) to Text is "a = a.Add"
+	Counting.Drop(Node("Ignore", "ignore", Increment), Mutated) is Error
 	if node.Kind is "Ignore"
 		return IsMutating(node.children(0), block) then Error("IgnoredCallMustNotChange: " + node + Ignoring) else node
 	if IsMutating(node, block) is false
@@ -64,19 +64,19 @@ Drop(node SyntaxNode, block CodeBlock) SyntaxNode
 	target = node.children(0)
 	isInPlace = node.text is in ("Add", "Remove") and values.inference.types.IsPlural(values.TypeOf(target, block))
 	isMutable = block.scope.TypeOf(target.text + MutableMarker) is not ""
-	isMutable and isInPlace is false then SyntaxNode("Reassignment", "", (target, node), node.line) else node
-IsMutating(node SyntaxNode, block CodeBlock) Boolean
+	isMutable and isInPlace is false then Node("Reassignment", "", (target, node), node.line) else node
+IsMutating(node Node, block CodeBlock) Boolean
 	Counting.IsMutating(Increment, Mutated)
-	Counting.IsMutating(SyntaxNode("Member", "Twice", Increment.children), Mutated) is false
+	Counting.IsMutating(Node("Member", "Twice", Increment.children), Mutated) is false
 	if node.Kind is not in ("MethodCall", "Member") or node.children(0).Kind is not "Identifier"
 		return false
 	type = values.TypeOf(node.children(0), block)
 	values.inference.types.ParameterScope(type).TypeOf(node.text + MutableMarker) is not ""
-IsRemainder(node SyntaxNode) Boolean
+IsRemainder(node Node) Boolean
 	Plain.IsRemainder(Remaining) and Plain.IsRemainder(FileCheck.Parse("7 % a + 1"))
 	Plain.IsRemainder(FileCheck.Parse("1 + 7 % a")) and Plain.IsRemainder(FileCheck.Parse("-(7 % a)"))
 	Plain.IsRemainder(FileCheck.Parse("7 % 0")) and Plain.IsRemainder(FileCheck.Parse("7 % 2")) is false
-	Plain.IsRemainder(FileCheck.Parse("7 + a")) is false and Plain.IsRemainder(SyntaxNode("Text", "%")) is false
+	Plain.IsRemainder(FileCheck.Parse("7 + a")) is false and Plain.IsRemainder(Node("Text", "%")) is false
 	Plain.IsRemainder(Called) is false and Plain.IsRemainder(FileCheck.Parse("7 % a is 2")) is false
 	if node.Kind is "Negate"
 		return IsRemainder(node.children(0))
@@ -85,25 +85,25 @@ IsRemainder(node SyntaxNode) Boolean
 	divisor = node.children(1)
 	isUnsure = node.text is "%" and (divisor.Kind is not "Number" or divisor.text to Number is 0)
 	isUnsure or IsRemainder(node.children(0)) or IsRemainder(divisor)
-Used(node SyntaxNode, block CodeBlock) SyntaxNode
-	Plain.Used(SyntaxParser(Tokenizer("1 is 2").Tokens).Parse, CodeBlock.Empty) is Error
-	Plain.Used(SyntaxParser(Tokenizer("1 + 2").Tokens).Parse, CodeBlock.Empty) is Error
+Used(node Node, block CodeBlock) Node
+	Plain.Used(Parser(Tokenizer("1 is 2").Tokens).Parse, CodeBlock.Empty) is Error
+	Plain.Used(Parser(Tokenizer("1 + 2").Tokens).Parse, CodeBlock.Empty) is Error
 	Plain.Used(ValueCodegen.One, Mutated) is Error("ResultMustBeUsed: 1 in Examples/Greeter.strict:line 0" + Unused)
 	Counting.Used(Increment, Mutated) is Increment and Plain.Used(Growing, Mutated).Kind is "Member"
-	Ticked.Used(SyntaxNode("Member", "Next", Increment.children), Ticker).Kind is "Member"
-	Plain.Used(SyntaxNode("Identifier", "a"), CodeBlock.Empty.Declare("a", "None")).Kind is "Identifier"
+	Ticked.Used(Node("Member", "Next", Increment.children), Ticker).Kind is "Member"
+	Plain.Used(Node("Identifier", "a"), CodeBlock.Empty.Declare("a", "None")).Kind is "Identifier"
 	Plain.Used(BodyParser("Run", "\tif 1 is 2", "\t\t3").Block(1, 1).children(0), CodeBlock.Empty).Kind is "If"
-	Plain.Used(SyntaxNode("Member", "Greet", ValueCodegen.NewGreeter), CodeBlock.Empty) is Error
+	Plain.Used(Node("Member", "Greet", ValueCodegen.NewGreeter), CodeBlock.Empty) is Error
 	if node.Kind is in Statements or values.TypeOf(node, block) is in Unvalued or IsChanging(node, block)
 		return node
 	file = TypeEntry(values.target.fullName, List(MemberEntry), List(MethodEntry)).Source
 	Error("ResultMustBeUsed: " + (node to Text) + " in " + file + ":line " + node.line + Unused)
-IsChanging(node SyntaxNode, block CodeBlock) Boolean
+IsChanging(node Node, block CodeBlock) Boolean
 	Ticked.IsChanging(Nexted, Ticker) and Ticked.IsChanging(Sized, Ticker) is false
 	Counting.IsChanging(Increment, Mutated) and Plain.IsChanging(Growing, Mutated)
 	Plain.IsChanging(ValueCodegen.One, CodeBlock.Empty) is false
 	OwnTicked.IsChanging(OwnNext, Ticker) and OwnTicked.IsChanging(OwnSize, Ticker) is false
-	Plain.Used(SyntaxNode("Call", "Error", ValueCodegen.Hi), CodeBlock.Empty).Kind is "Call"
+	Plain.Used(Node("Call", "Error", ValueCodegen.Hi), CodeBlock.Empty).Kind is "Call"
 	if IsMutating(node, block) or IsGrowing(node, block)
 		return true
 	if node.Kind is not in ("MethodCall", "Member", "Call")
@@ -111,15 +111,15 @@ IsChanging(node SyntaxNode, block CodeBlock) Boolean
 	own = TypeEntry.ShortName(values.target.TypeName)
 	type = node.Kind is "Call" then own else values.TypeOf(node.children(0), block)
 	values.inference.types.ParameterScope(type).TypeOf(node.text + " changes") is not ""
-IsGrowing(node SyntaxNode, block CodeBlock) Boolean
+IsGrowing(node Node, block CodeBlock) Boolean
 	Plain.IsGrowing(Growing, Mutated)
 	Plain.IsGrowing(Growing, CodeBlock.Empty.Declare("a", "Count")) is false
 	Plain.IsGrowing(Increment, Mutated) is false
-	Plain.IsGrowing(SyntaxNode("Identifier", "Add"), Mutated) is false
+	Plain.IsGrowing(Node("Identifier", "Add"), Mutated) is false
 	if node.Kind is not in ("MethodCall", "Member") or node.text is not in ("Add", "Remove")
 		return false
 	block.scope.TypeOf(node.children(0).text + MutableMarker) is not ""
-Declare(name Text, assigned SyntaxNode, isMutable Boolean, block CodeBlock) CodeBlock
+Declare(name Text, assigned Node, isMutable Boolean, block CodeBlock) CodeBlock
 	Plain.Declare("a", ErrorCodegen.Greeting, false, CodeBlock.Empty).scope.TypeOf("a" + FallibleMarker) is "fallible"
 	Plain.Declare("a", ValueCodegen.One, true, CodeBlock.Empty).scope.TypeOf("a" + MutableMarker) is "mutable"
 	Plain.Declare("a", ValueCodegen.One, false, CodeBlock.Empty).scope.names.Length is 0
@@ -130,21 +130,21 @@ Declare(name Text, assigned SyntaxNode, isMutable Boolean, block CodeBlock) Code
 	errors.CanFail(folded, block) or IsRemainder(folded) then Fallible(name, marked) else marked
 Fallible(name Text, block CodeBlock) CodeBlock
 	Plain.Fallible("a", CodeBlock.Empty).scope.TypeOf("a" + FallibleMarker) is "fallible"
-	Plain.Reassign(SyntaxNode("Reassignment", "", (Increment.children(0), ValueCodegen.ToText))) is ("a")
-	Plain.Reassign(SyntaxNode("Reassignment", "", (Increment.children(0), Increment))) is ("a")
+	Plain.Reassign(Node("Reassignment", "", (Increment.children(0), ValueCodegen.ToText))) is ("a")
+	Plain.Reassign(Node("Reassignment", "", (Increment.children(0), Increment))) is ("a")
 	Counting.Drop(Increment.children(0), Mutated) is Increment.children(0)
-	Counting.Drop(SyntaxNode("MethodCall", "Increment", Increment.children), Mutated).Kind is "Reassignment"
-	Counting.Drop(SyntaxNode("Member", "Twice", Increment.children), Mutated).Kind is "Member"
+	Counting.Drop(Node("MethodCall", "Increment", Increment.children), Mutated).Kind is "Reassignment"
+	Counting.Drop(Node("Member", "Twice", Increment.children), Mutated).Kind is "Member"
 	block.Declare(name + FallibleMarker, "fallible")
 IsFallible(name Text, block CodeBlock) Boolean
 	Plain.IsFallible("a", Plain.Fallible("a", CodeBlock.Empty))
 	Plain.IsFallible("a", CodeBlock.Empty) is false
 	Listing.Drop(Increment, Listed).Kind is "Reassignment"
-	Listing.Drop(SyntaxNode("Member", "Add", Increment.children), Listed).Kind is "Member"
-	Listing.Drop(SyntaxNode("Member", "Remove", Increment.children), Listed).Kind is "Member"
-	Listing.Drop(SyntaxNode("Member", "Increment", SyntaxNode("Call", "Counts")), Listed).Kind is "Member"
+	Listing.Drop(Node("Member", "Add", Increment.children), Listed).Kind is "Member"
+	Listing.Drop(Node("Member", "Remove", Increment.children), Listed).Kind is "Member"
+	Listing.Drop(Node("Member", "Increment", Node("Call", "Counts")), Listed).Kind is "Member"
 	block.scope.TypeOf(name + FallibleMarker) is not ""
 Guard(name Text, block CodeBlock) CodeBlock
 	Plain.Guard("a", Plain.Fallible("a", Numbered)).instructions.Last.kind is InstructionType.CheckError
 	Plain.Guard("a", Numbered).instructions.Length is 0
-	IsFallible(name, block) then values.Expression(SyntaxNode("Identifier", name), block).At(block.register) else block
+	IsFallible(name, block) then values.Expression(Node("Identifier", name), block).At(block.register) else block

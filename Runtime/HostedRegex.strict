@@ -12,7 +12,7 @@ constant Texting = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "Find",
 constant Constructing = InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "from", "Strict/Regex/Regex", "text"), 0, 0)
 constant Building = Invocation(Constructing, List(VmValue) + VmValue.OfText("ab+c"), VmValue.None)
 constant Built = HostedRegex(Building).Result
-constant Stepped = HostedRegex(Building).Step(RegexStep.NotNewLine)
+constant Stepped = HostedRegex(Building).Step(MatchStep.NotNewLine)
 constant Machining = Invocation(Matching, entry = InstructionEntry(Matching.entry, texts = ("Strict/Regex/Regex", "Machine")))
 Create(pattern Text) VmValue
 	Built.kind is "Strict/Regex/Regex" and Built.Member(0).text is "ab+c" and Built.Member(2).text is "ab"
@@ -28,13 +28,13 @@ Create(pattern Text) VmValue
 		steps.Add(Step(value))
 	found = VmValue.OfNumber(regex.firstStep)
 	VmValue(Type, 0, "", (VmValue.OfText(pattern), VmValue.OfList(steps), VmValue.OfText(regex.prefix), found))
-Step(step RegexStep) VmValue
-	Stepped.kind is "Strict/Regex/RegexStep" and Stepped.Member(0).number is RegexStep.Consume
+Step(step MatchStep) VmValue
+	Stepped.kind is "Strict/Regex/MatchStep" and Stepped.Member(0).number is MatchStep.Consume
 	Stepped.Member(1).items.Length is 2 and Stepped.Member(1).items.First.number is 10 and Stepped.Member(2).IsTrue
-	HostedRegex(Building).Step(RegexStep(RegexStep.Split, List(Number), false, 3, 5)).Member(4).number is 5
+	HostedRegex(Building).Step(MatchStep(MatchStep.Split, List(Number), false, 3, 5)).Member(4).number is 5
 	consumed = (VmValue.OfNumber(step.Kind), Foreign(call, List(TypeEntry)).Elements(step.ranges))
 	jumps = (VmValue.OfBoolean(step.isNegated), VmValue.OfNumber(step.First), VmValue.OfNumber(step.Second))
-	VmValue(Type + "Step", 0, "", consumed + jumps)
+	VmValue("Strict/Regex/MatchStep", 0, "", consumed + jumps)
 IsHosted Boolean
 	HostedRegex(Building).IsHosted and HostedRegex(Invocation(Constructing, List(VmValue), VmValue.None)).IsHosted
 	HostedRegex(Matching).IsHosted and HostedRegex(Replacing).IsHosted

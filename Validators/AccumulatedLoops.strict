@@ -54,10 +54,10 @@ IsJoined(at Number) Boolean
 			type = own is "" then inferred else own
 			return type is "" then false else type.StartsWith("List(") or inference.types.IsPlural(type)
 	false
-OwnType(node SyntaxNode) Text
-	OwnJoined.OwnType(SyntaxNode("Identifier", "Pair")) is "Texts"
-	OwnJoined.OwnType(SyntaxNode("Identifier", "Missing")) is ""
-	AccumulatedLoops(("", "Pair Texts")).OwnType(SyntaxNode("Identifier", "Pair")) is "Texts"
+OwnType(node Node) Text
+	OwnJoined.OwnType(Node("Identifier", "Pair")) is "Texts"
+	OwnJoined.OwnType(Node("Identifier", "Missing")) is ""
+	AccumulatedLoops(("", "Pair Texts")).OwnType(Node("Identifier", "Pair")) is "Texts"
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is node.text

@@ -9,16 +9,16 @@ constant Typing = BodyParser("Run", "\tfor type, method in types, type.methods",
 constant Cubing = BodyParser("Run", "\tfor z, y, x in depth, height, width", "\t\tz + y + x").Block(1, 1)
 constant Branching = BodyParser("Run", "\tif a", "\t\tfor y, x in height, width", "\t\t\tx").Block(1, 1).children(0)
 constant Inner = BodyParser("Run", "\tfor 4", "\t\tx + y").Block(1, 1).children(0)
-constant Counts = (SyntaxNode("Number", "2"), SyntaxNode("Number", "3"))
+constant Counts = (Node("Number", "2"), Node("Number", "3"))
 constant Eighths = BodyParser("Run", "\tfor y, x in 8, 8", "\t\tDot(values, y * 8, 1, x)").Block(1, 1).children(0)
 constant Counting = BodyParser("Run", "\tfor y, x in height, width", "\t\tmutable count = 0", "\t\tfor as long as count < x", "\t\t\tcount = count + 1", "\t\tcount").Block(1, 1)
 constant Captured = "outerValue"
-constant Outside = SyntaxNode("Identifier", "outer")
+constant Outside = Node("Identifier", "outer")
 constant CapturedIndex = "outerIndex"
-constant OutsideIndex = SyntaxParser(Tokenizer("outer.index").Tokens).Parse
+constant OutsideIndex = Parser(Tokenizer("outer.index").Tokens).Parse
 constant Outered = BodyParser("Run", "\tfor y, x in height, width", "\t\touter + y + x").Block(1, 1)
 constant HidingBody = BodyParser("Run", "\tlet x = 5").Block(1, 1)
-Unroll(body SyntaxNode) SyntaxNode
+Unroll(body Node) Node
 	NamedIterators.Unroll(Pairing).Lines("\t") is ("\tfor height", "\t\tfor width", "\t\t\touter * width + value")
 	NamedIterators.Unroll(Typing).Lines("\t")(1) is "\t\tlet type = value"
 	NamedIterators.Unroll(Typing).Lines("\t")(2) is "\t\tfor value.methods"
@@ -29,34 +29,34 @@ Unroll(body SyntaxNode) SyntaxNode
 	NamedIterators.Unroll(Counting).Lines("\t")(4) is "\t\t\tfor as long as count < x"
 	NamedIterators.Unroll(Outered).Lines("\t")(1) is "\t\tlet outerValue = outer"
 	NamedIterators.Unroll(Outered).Lines("\t").Last is "\t\t\touterValue + outer + value"
-	IsUnrolled(body) then body else SyntaxNode(body.Kind, body.text, Statements(body), body.line)
-IsUnrolled(body SyntaxNode) Boolean
+	IsUnrolled(body) then body else Node(body.Kind, body.text, Statements(body), body.line)
+IsUnrolled(body Node) Boolean
 	NamedIterators.IsUnrolled(Pairing) is false
 	NamedIterators.IsUnrolled(BodyParser("Run", "\tfor 2", "\t\tvalue").Block(1, 1))
 	for body.Statements
 		if IsNamed(value)
 			return false
 	true
-IsNamed(statement SyntaxNode) Boolean
-	NamedIterators.IsNamed(SyntaxNode("If", "y in", (SyntaxNode("Number", "2"), SyntaxNode("Body", "")))) is false
-	NamedIterators.IsNamed(SyntaxNode("For", "y", (SyntaxNode("Number", "2"), SyntaxNode("Body", "")))) is false
-	NamedIterators.IsNamed(SyntaxNode("For", "y in", List(SyntaxNode) + SyntaxNode("Number", "2"))) is false
+IsNamed(statement Node) Boolean
+	NamedIterators.IsNamed(Node("If", "y in", (Node("Number", "2"), Node("Body", "")))) is false
+	NamedIterators.IsNamed(Node("For", "y", (Node("Number", "2"), Node("Body", "")))) is false
+	NamedIterators.IsNamed(Node("For", "y in", List(Node) + Node("Number", "2"))) is false
 	NamedIterators.IsNamed(Pairing.children(0))
-	NamedIterators.IsNamed(SyntaxNode("For", "", List(SyntaxNode) + SyntaxNode("Number", "2"))) is false
+	NamedIterators.IsNamed(Node("For", "", List(Node) + Node("Number", "2"))) is false
 	statement.Kind is "For" and statement.text.EndsWith(" in") and statement.HasBody
-Statements(body SyntaxNode) SyntaxNodes
+Statements(body Node) Nodes
 	NamedIterators.Statements(HidingBody).First to Text is "let x = 5"
 	NamedIterators.Expand(Sizing).Kind is "For" and NamedIterators.Expand(Sizing).children.Last.Kind is "Body"
 	NamedIterators.Expand(Sizing).children.Last.Lines("\t")(1) is "\tlet width = value(1)"
 	NamedIterators.Statements(Pairing).First.children(0) to Text is "height"
 	for body.children
-		nested = SyntaxNode(value.Kind, value.text, Children(value), value.line)
+		nested = Node(value.Kind, value.text, Children(value), value.line)
 		IsNamed(nested) then Expand(nested) else nested
-Children(statement SyntaxNode) SyntaxNodes
+Children(statement Node) Nodes
 	NamedIterators.Children(Branching).Last.Lines("\t") is ("\tfor height", "\t\tfor width", "\t\t\tvalue")
 	for statement.children
 		value.Kind is "Body" then Unroll(value) else value
-Expand(loop SyntaxNode) SyntaxNode
+Expand(loop Node) Node
 	NamedIterators.Expand(Pairing.children(0)).children(0) to Text is "height"
 	NamedIterators.Expand(Sizing).children(0) to Text is "((1, 2), (3, 4))"
 	NamedIterators.Expand(Eighths).children(0) to Text is "64"
@@ -68,65 +68,64 @@ Expand(loop SyntaxNode) SyntaxNode
 		return CountedIterators(iterating.names, loop.line).Flatten(iterables, loop.children.Last)
 	renamed = iterating.Iterables(iterables)
 	body = iterating.Rename(loop.children.Last, iterables.Length)
-	iterating.Loop(renamed, body, iterating.Mentions(SyntaxNode(loop.Kind, "", renamed + body)), 0)
-Destructure(iterable SyntaxNode, body SyntaxNode) SyntaxNode
+	iterating.Loop(renamed, body, iterating.Mentions(Node(loop.Kind, "", renamed + body)), 0)
+Destructure(iterable Node, body Node) Node
 	Sizes.Destructure(Sizing.children(0), Sizing.children.Last).children(0) to Text is "((1, 2), (3, 4))"
 	Sizes.Destructure(Sizing.children(0), Sizing.children.Last).children.Last.Lines("\t")(1) is "\tlet width = value(1)"
 	Pairs.Destructure(Sizing.children(0), HidingBody).children.Last.children(0).Kind is "Invalid"
 	checked = Rename(body, 0)
-	declarations = Declarations(Mentions(checked))
-	SyntaxNode("For", "", (iterable, SyntaxNode("Body", "", declarations + checked.children, body.line)), line)
-Declarations(mentioned Texts) SyntaxNodes
+	Node("For", "", (iterable, Node("Body", "", Declarations(Mentions(checked)) + checked.children, body.line)), line)
+Declarations(mentioned Texts) Nodes
 	Sizes.Declarations(List(Text) + "width").First to Text is "let width = value(1)"
 	Sizes.Declarations(List(Text)).Length is 0
 	for names
 		if value is in mentioned
-			Declare(value, SyntaxNode("Call", "value", List(SyntaxNode) + SyntaxNode("Number", index to Text)))
-Declare(name Text, expression SyntaxNode) SyntaxNode
+			Declare(value, Node("Call", "value", List(Node) + Node("Number", index to Text)))
+Declare(name Text, expression Node) Node
 	Sizes.Declarations(List(Text) + "width").First.children(0).children(0).Kind is "Number"
 	Pairs.Loop(Counts, Pairing, List(Text) + "y", 0).children.Last.children(0).children(0).Kind is "Identifier"
-	Pairs.Rename(SyntaxParser(Tokenizer("y + x").Tokens).Parse, 2) to Text is "outer + value"
-	Pairs.Rename(SyntaxParser(Tokenizer("a.F(y)").Tokens).Parse, 2) to Text is "a.F(outer)"
-	Pairs.IsTarget(SyntaxParser(Tokenizer("x.y = 1").Tokens).Parse, 0) is false
-	Pairs.Declare("y", SyntaxNode("Identifier", "value")) to Text is "let y = value"
-	SyntaxNode("Declaration", "let " + name, List(SyntaxNode) + expression, line)
-Loop(iterables SyntaxNodes, body SyntaxNode, bound Texts, position Number) SyntaxNode
+	Pairs.Rename(Parser(Tokenizer("y + x").Tokens).Parse, 2) to Text is "outer + value"
+	Pairs.Rename(Parser(Tokenizer("a.F(y)").Tokens).Parse, 2) to Text is "a.F(outer)"
+	Pairs.IsTarget(Parser(Tokenizer("x.y = 1").Tokens).Parse, 0) is false
+	Pairs.Declare("y", Node("Identifier", "value")) to Text is "let y = value"
+	Node("Declaration", "let " + name, List(Node) + expression, line)
+Loop(iterables Nodes, body Node, bound Texts, position Number) Node
 	Pairs.Loop(Counts, Pairing, List(Text) + "y", 0).children.Last.Lines("\t")(0) is "\tlet y = value"
 	Pairs.Loop(Counts, Pairing, List(Text) + "y", 0).children.Last.Lines("\t")(2) is "\t\tfor y, x in height, width"
 	Pairs.Loop(Counts, Pairing, List(Text), 1).children.Last.Lines("\t")(0) is "\tfor y, x in height, width"
 	isLast = position + 1 is iterables.Length
-	inner = isLast then body.children else List(SyntaxNode) + Loop(iterables, body, bound, position + 1)
-	element = Declare(names(position), SyntaxNode("Identifier", "value"))
-	declared = names(position) is in bound then List(SyntaxNode) + element else List(SyntaxNode)
-	held = position is 0 and Captured is in bound then List(SyntaxNode) + Declare(Captured, Outside) else List(SyntaxNode)
+	inner = isLast then body.children else List(Node) + Loop(iterables, body, bound, position + 1)
+	element = Declare(names(position), Node("Identifier", "value"))
+	declared = names(position) is in bound then List(Node) + element else List(Node)
+	held = position is 0 and Captured is in bound then List(Node) + Declare(Captured, Outside) else List(Node)
 	captured = position is 0 and CapturedIndex is in bound then held + Declare(CapturedIndex, OutsideIndex) else held
-	SyntaxNode("For", "", (iterables(position), SyntaxNode("Body", "", captured + declared + inner)), line)
-Iterables(iterables SyntaxNodes) SyntaxNodes
+	Node("For", "", (iterables(position), Node("Body", "", captured + declared + inner)), line)
+Iterables(iterables Nodes) Nodes
 	Pairs.Rename(BodyParser("Run", "\tif x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tif value", "\t\tvalue")
 	Pairs.Rename(BodyParser("Run", "\tfor x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tfor value", "\t\touter")
 	Pairs.Rename(BodyParser("Run", "\tfor as long as x", "\t\tx").Block(1, 1), 2).Lines("\t")(1) is "\t\touter"
-	Pairs.Iterables((SyntaxNode("Identifier", "y"), SyntaxNode("Identifier", "y"))).Last to Text is "value"
-	Pairs.Iterables((SyntaxNode("Identifier", "y"), SyntaxNode("Identifier", "y"))).First to Text is "y"
+	Pairs.Iterables((Node("Identifier", "y"), Node("Identifier", "y"))).Last to Text is "value"
+	Pairs.Iterables((Node("Identifier", "y"), Node("Identifier", "y"))).First to Text is "y"
 	for iterables
 		Rename(value, index)
-Rename(node SyntaxNode, level Number) SyntaxNode
-	Pairs.Rename(SyntaxNode("Identifier", "x"), 2) to Text is "value"
-	Pairs.Rename(SyntaxNode("Identifier", "y"), 2) to Text is "outer"
-	Pairs.Rename(SyntaxParser(Tokenizer("Vector2(x = y)").Tokens).Parse, 2) to Text is "Vector2(x = outer)"
-	Pairs.Rename(SyntaxParser(Tokenizer("y.Length + x.Length").Tokens).Parse, 2) to Text is "y.Length + value.Length"
-	Cubes.Rename(SyntaxNode("Identifier", "z"), 3) to Text is "z"
+Rename(node Node, level Number) Node
+	Pairs.Rename(Node("Identifier", "x"), 2) to Text is "value"
+	Pairs.Rename(Node("Identifier", "y"), 2) to Text is "outer"
+	Pairs.Rename(Parser(Tokenizer("Vector2(x = y)").Tokens).Parse, 2) to Text is "Vector2(x = outer)"
+	Pairs.Rename(Parser(Tokenizer("y.Length + x.Length").Tokens).Parse, 2) to Text is "y.Length + value.Length"
+	Cubes.Rename(Node("Identifier", "z"), 3) to Text is "z"
 	Pairs.Rename(HidingBody.children(0), 2) to Text is "VariableHidesIteratorUseDifferentName: x"
-	Pairs.Rename(SyntaxParser(Tokenizer("outer.index + x").Tokens).Parse, 2) to Text is "outerIndex + value"
+	Pairs.Rename(Parser(Tokenizer("outer.index + x").Tokens).Parse, 2) to Text is "outerIndex + value"
 	declared = node.Kind is "Declaration" then Tokenizer(node.text).Tokens.Last else ""
 	if declared is in names
-		return SyntaxNode("Invalid", "VariableHidesIteratorUseDifferentName: " + declared, List(SyntaxNode), node.line)
+		return Node("Invalid", "VariableHidesIteratorUseDifferentName: " + declared, List(Node), node.line)
 	if level is names.Length and node.Kind is "Member" and node to Text is "outer.index"
-		return SyntaxNode("Identifier", CapturedIndex, List(SyntaxNode), node.line)
+		return Node("Identifier", CapturedIndex, List(Node), node.line)
 	distance = Distance(node, level)
 	isOuter = node.Kind is "Identifier" and node.text is "outer" and level is names.Length
 	text = isOuter then Captured else (distance is 0 then "value" else (distance is 1 then "outer" else node.text))
-	SyntaxNode(node.Kind, text, RenamedChildren(node, level), node.line)
-RenamedChildren(node SyntaxNode, level Number) SyntaxNodes
+	Node(node.Kind, text, RenamedChildren(node, level), node.line)
+RenamedChildren(node Node, level Number) Nodes
 	Pairs.RenamedChildren(Inner, 2).Last.Lines("\t") is ("\touter + y")
 	Pairs.RenamedChildren(Inner, 2).First to Text is "4"
 	Pairs.RenamedChildren(Inner, 0).Last.Lines("\t") is ("\tx + y")
@@ -135,20 +134,20 @@ RenamedChildren(node SyntaxNode, level Number) SyntaxNodes
 		isCondition = node.text is "for as long as" and index is 0
 		deeper = level > 0 and node.Kind is "For" and value.Kind is "Body" then level + 1 else level
 		IsTarget(node, index) or isMember or isCondition then value else Rename(value, deeper)
-Distance(node SyntaxNode, level Number) Number
-	Pairs.Distance(SyntaxNode("Identifier", "y"), 2) is 1
-	Pairs.Distance(SyntaxNode("Call", "x", List(SyntaxNode) + SyntaxNode("Number", "0")), 2) is 0
-	Pairs.Distance(SyntaxNode("Number", "2"), 2) is -1
+Distance(node Node, level Number) Number
+	Pairs.Distance(Node("Identifier", "y"), 2) is 1
+	Pairs.Distance(Node("Call", "x", List(Node) + Node("Number", "0")), 2) is 0
+	Pairs.Distance(Node("Number", "2"), 2) is -1
 	position = node.Kind is in ("Identifier", "Call") then names.Index(node.text) else -1
 	position < 0 then Number.NotFound else level - 1 - position
-IsTarget(node SyntaxNode, position Number) Boolean
-	Pairs.IsTarget(SyntaxNode("Reassignment", "", (SyntaxNode("Number", "5"), SyntaxNode("Number", "1"))), 0) is false
-	Pairs.IsTarget(SyntaxParser(Tokenizer("x = 1").Tokens).Parse, 0)
-	Pairs.IsTarget(SyntaxParser(Tokenizer("x = 1").Tokens).Parse, 1) is false
+IsTarget(node Node, position Number) Boolean
+	Pairs.IsTarget(Node("Reassignment", "", (Node("Number", "5"), Node("Number", "1"))), 0) is false
+	Pairs.IsTarget(Parser(Tokenizer("x = 1").Tokens).Parse, 0)
+	Pairs.IsTarget(Parser(Tokenizer("x = 1").Tokens).Parse, 1) is false
 	node.Kind is "Reassignment" and position is 0 and node.children(0).Kind is "Identifier"
-Mentions(node SyntaxNode) Texts
-	Cubes.Mentions(SyntaxParser(Tokenizer("z + f(x = 1)").Tokens).Parse) is ("z")
-	Cubes.Mentions(SyntaxParser(Tokenizer("a.y").Tokens).Parse).Length is 0
+Mentions(node Node) Texts
+	Cubes.Mentions(Parser(Tokenizer("z + f(x = 1)").Tokens).Parse) is ("z")
+	Cubes.Mentions(Parser(Tokenizer("a.y").Tokens).Parse).Length is 0
 	isCaptured = node.Kind is "Identifier" and node.text is in (Captured, CapturedIndex)
 	mutable found = Distance(node, names.Length) >= 0 or isCaptured then List(Text) + node.text else List(Text)
 	for node.children

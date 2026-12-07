@@ -1,6 +1,6 @@
 has lines Texts
 constant FileName = "RuleExceptions.txt"
-constant Rules = (ParameterLimit.Rule, NameLimit.Rule)
+constant Rules = (ParameterLimit.Rule, NameLimit.Rule, TypePrefixes.Rule)
 constant Unneeded = "RuleExceptionNotNeeded"
 constant Invalid = "RuleExceptionNotValid"
 constant Going = "A/Bag.strict: " + ParameterLimit.Rule + ": Go has 5"

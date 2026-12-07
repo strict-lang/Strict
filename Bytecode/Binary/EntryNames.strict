@@ -1,0 +1,15 @@
+has names Texts
+constant Empty = EntryNames(List(Text))
+With(name Text) EntryNames
+	EntryNames("a", "b").With("b").names.Length is 2
+	name is in names then EntryNames(names) else EntryNames(names + name)
+Index(name Text) Number
+	EntryNames("a", "b").Index("b") is 1
+	names.Index(name)
+Integers Numbers
+	EntryNames("a", "bc").Integers is (6, 2, 1, 97, 2, 98, 99)
+	mutable integers = List(Number) + names.Length
+	for names
+		bytes = ByteEncoder.Empty.UnicodeBytes(value)
+		integers = integers + bytes.Length + bytes
+	List(Number) + integers.Length + integers

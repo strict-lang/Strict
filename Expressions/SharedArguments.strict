@@ -27,7 +27,7 @@ constant ShapeParameters = (Scope((" trait", "Move types"), ("true", "")), Scope
 constant ShapeTypes = KnownTypes(("Shape", "Square"), ShapeMembers, (Scope(("Move", "Area"), ("Number", "Number")), Scope(("Move", "Area"), ("Number", "Number"))), ShapeParameters)
 constant ShapeLocals = Scope(("self type", "shape", "square", "square mutable"), ("Square", "Shape", "Square", "mutable"))
 constant Shaped = SharedArguments(TypeInference(ShapeTypes, List(Scope) + ShapeTypes.members), ShapeLocals, KnownTypes.NoMembers)
-Issue(statement SyntaxNode) Text
+Issue(statement Node) Text
 	Showing.Of("Show(tal, tal.Note(5))") is "ArgumentMustNotBeChangedInItsCall: Show(tal, tal.Note(5))" + Message
 	Showing.Of("Show(tal.Note(5), tal)") is not "" and Showing.Of("tal.Copy(tal.Note(5))") is not ""
 	Showing.Of("Show(other, tal.Note(5))") + Showing.Of("Show(fixed, tal.Note(5))") is ""
@@ -38,10 +38,10 @@ Issue(statement SyntaxNode) Text
 	trait = TraitCall(statement)
 	clash = Change(statement).Length is 0 then "" else Find(statement)
 	trait is "" then clash else trait
-TraitCall(node SyntaxNode) Text
+TraitCall(node Node) Text
 	Shaped.Of("shape.Move(5)") is "ChangingCallNeedsConcreteType: shape.Move(5)" + Lost
 	Shaped.Of("1 + shape.Move(5)") is not "" and Shaped.Of("shape.Area") + Shaped.Of("square.Move(5)") is ""
-	Shaped.TraitCall(SyntaxNode("Body", "", Parse("shape.Move(5)"))) + Shaped.Of("shape.side") is ""
+	Shaped.TraitCall(Node("Body", "", Parse("shape.Move(5)"))) + Shaped.Of("shape.side") is ""
 	if node.Kind is "Body"
 		return ""
 	if IsTraitCall(node)
@@ -52,19 +52,19 @@ TraitCall(node SyntaxNode) Text
 		if found is not ""
 			return found
 	""
-IsTraitCall(node SyntaxNode) Boolean
+IsTraitCall(node Node) Boolean
 	Shaped.IsTraitCall(Parse("shape.Move(5)")) and Shaped.IsTraitCall(Parse("square.Move(5)")) is false
-	Shaped.IsTraitCall(SyntaxNode("Member", "Move")) is false and Shaped.IsTraitCall(Parse("Move(shape)")) is false
+	Shaped.IsTraitCall(Node("Member", "Move")) is false and Shaped.IsTraitCall(Parse("Move(shape)")) is false
 	isCall = node.Kind is in ("MethodCall", "Member") and node.children.Length > 0
 	isCall then ProvenChanges(inference.types).IsTraitChange(TypeOf(node.children(0)), node.text) else false
 Of(text Text) Text
 	Showing.Of("tal.Note(5)") is ""
 	Issue(Parse(text))
-Parse(text Text) SyntaxNode
-	Parse("a") is SyntaxNode("Identifier", "a")
+Parse(text Text) Node
+	Parse("a") is Node("Identifier", "a")
 	StatementParser(Tokenizer(text).Tokens).ParseStatement
-Find(node SyntaxNode) Text
-	Showing.Find(SyntaxNode("Body", "", SyntaxNode.one)) is ""
+Find(node Node) Text
+	Showing.Find(Node("Body", "", Node.one)) is ""
 	if node.Kind is "Body"
 		return ""
 	clash = Clash(node)
@@ -75,7 +75,7 @@ Find(node SyntaxNode) Text
 		if found is not ""
 			return found
 	""
-Clash(node SyntaxNode) Text
+Clash(node Node) Text
 	Showing.Of("1 + Show(1, Show(tal, tal.Note(5)))") is not ""
 	Showing.Of("fixed.Size > 1 then tal else tal.Same") is ""
 	Showing.Of("tal.Note(1) > 2 then tal else tal.Same") is ""
@@ -86,8 +86,8 @@ Clash(node SyntaxNode) Text
 		if clash is not ""
 			return clash
 	""
-ClashOf(node SyntaxNode, at Number, changed Texts) Text
-	Showing.ClashOf(SyntaxNode.sum, 0, List(Text) + "tal") is ""
+ClashOf(node Node, at Number, changed Texts) Text
+	Showing.ClashOf(Node.sum, 0, List(Text) + "tal") is ""
 	for node.children
 		names = index is at then List(Text) else Pass(value)
 		for names
@@ -96,31 +96,31 @@ ClashOf(node SyntaxNode, at Number, changed Texts) Text
 				named = value + ", call " + change + " first and keep its result in a variable"
 				return "ArgumentMustNotBeChangedInItsCall: " + node + " passes " + value + " and " + change + " changes " + named
 	""
-Change(node SyntaxNode) Texts
-	Showing.Change(SyntaxNode("Identifier", "tal")).Length is 0
+Change(node Node) Texts
+	Showing.Change(Node("Identifier", "tal")).Length is 0
 	if node.Kind is "Body"
 		return List(Text)
 	mutable changed = Direct(node) + Hand(node)
 	for node.children
 		changed = changed + Change(value)
 	changed
-Direct(node SyntaxNode) Texts
-	Showing.Direct(SyntaxNode("Member", "Note")).Length + Showing.Direct(Parse("Note(tal)")).Length is 0
-	Owning.Direct(SyntaxNode("Text", "Note")).Length is 0
+Direct(node Node) Texts
+	Showing.Direct(Node("Member", "Note")).Length + Showing.Direct(Parse("Note(tal)")).Length is 0
+	Owning.Direct(Node("Text", "Note")).Length is 0
 	SharedArguments(Owning, scope = Owning.scope.With("Note", "Number")).Direct(Parse("Note")).Length is 0
 	Showing.Direct(MutatingCheck.Ticking).Length is 0
-	Owning.Direct(SyntaxNode("Identifier", "Text")).Length is 0
-	Owning.Direct(SyntaxNode("Identifier", "Note")) is ("note", "value") and Owning.Direct(Parse("Size")).Length is 0
+	Owning.Direct(Node("Identifier", "Text")).Length is 0
+	Owning.Direct(Node("Identifier", "Note")) is ("note", "value") and Owning.Direct(Parse("Size")).Length is 0
 	if node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
 		return DirectOf(node.children(0), node.text)
 	isName = node.Kind is in ("Identifier", "Call") and scope.TypeOf(node.text) is ""
 	isOwn = isName and inference.types.IsKnown(node.text) is false
 	altered = isOwn then ProvenChanges(inference.types).Alter(scope.TypeOf("self type"), node.text) else List(Text)
 	altered.Length > 0 then altered + "value" else altered
-DirectOf(target SyntaxNode, method Text) Texts
+DirectOf(target Node, method Text) Texts
 	Showing.DirectOf(Parse("tals(0)"), "Note").Length + Showing.DirectOf(Parse("fixed"), "Note").Length is 0
-	Showing.DirectOf(SyntaxNode("Identifier", "tal"), "Note") is ("tal", "value")
-	Showing.DirectOf(SyntaxNode("Identifier", "tal"), "Size").Length is 0
+	Showing.DirectOf(Node("Identifier", "tal"), "Note") is ("tal", "value")
+	Showing.DirectOf(Node("Identifier", "tal"), "Size").Length is 0
 	isVariable = target.Kind is "Identifier" and scope.TypeOf(target.text + " mutable") is not ""
 	(isVariable then IsChanging(TypeOf(target), method) else false) then Name(target.text) else List(Text)
 IsChanging(type Text, method Text) Boolean
@@ -130,7 +130,7 @@ IsChanging(type Text, method Text) Boolean
 Name(name Text) Texts
 	Showing.Name("tal") is ("tal", "value") and Showing.Name("other") is ("other")
 	name is in inference.types.MembersOf(scope.TypeOf("self type")).names then (name, "value") else List(Text) + name
-Hand(node SyntaxNode) Texts
+Hand(node Node) Texts
 	Showing.Hand(Parse("shower.Pass(tal)")) is ("tal", "value") and Showing.Hand(Parse("Shower(tal)")) is ("tal", "value")
 	Showing.Hand(Parse("Pass(tals(0))")).Length + Showing.Hand(Parse("Pass(fixed)")).Length is 0
 	Showing.Hand(Parse("shower.Text(tal)")).Length + Showing.Hand(Parse("text.Pass(tal)")).Length is 0
@@ -148,19 +148,19 @@ Hand(node SyntaxNode) Texts
 		if isVariable then IsTouched(owner, isBuilt then "from" else node.text, index - start, value) else false
 			changed = changed + Name(value.text)
 	changed
-IsTouched(owner Text, method Text, at Number, argument SyntaxNode) Boolean
+IsTouched(owner Text, method Text, at Number, argument Node) Boolean
 	Showing.IsTouched("Shape", "Any", 0, Parse("tal")) and Showing.IsTouched("Shower", "Pass", 0, Parse("tal"))
 	Showing.IsTouched("Shower", "Hand", 1, Parse("tal")) is false
 	Showing.IsTouched("Shower", "Pass", 0, Parse("text")) is false
 	type = TypeOf(argument)
 	isReference = Changes.HasChanges(inference.types.ParameterScope(type))
 	isReference then ProvenChanges(inference.types).IsTouched(owner, method, at, type) else false
-Pass(node SyntaxNode) Texts
-	Showing.Pass(Parse("fixed.tal")).Length is 0 and Showing.Pass(SyntaxNode("Identifier", "value")) is ("value")
-	Showing.Pass(SyntaxNode("Identifier", "tal")) is ("tal")
-	Showing.Pass(SyntaxNode("Identifier", "fixed")).Length is 0
-	Showing.Pass(SyntaxParser(Tokenizer("tals(0)").Tokens).Parse) is ("tals")
-	Showing.Pass(SyntaxParser(Tokenizer("tal.note").Tokens).Parse).Length is 0
+Pass(node Node) Texts
+	Showing.Pass(Parse("fixed.tal")).Length is 0 and Showing.Pass(Node("Identifier", "value")) is ("value")
+	Showing.Pass(Node("Identifier", "tal")) is ("tal")
+	Showing.Pass(Node("Identifier", "fixed")).Length is 0
+	Showing.Pass(Parser(Tokenizer("tals(0)").Tokens).Parse) is ("tals")
+	Showing.Pass(Parser(Tokenizer("tal.note").Tokens).Parse).Length is 0
 	if IsObject(TypeOf(node)) is false
 		return List(Text)
 	isNamed = node.Kind is in ("Identifier", "Call")
@@ -180,6 +180,6 @@ IsObject(type Text) Boolean
 	isList = inference.types.BaseName(type) is in Lists
 	isOpen = type is in ("Unknown", "Generic", "Any", "") or parameters.TypeOf(" trait") is not ""
 	isList or isOpen or Changes.HasChanges(parameters)
-TypeOf(node SyntaxNode) Text
-	Showing.TypeOf(SyntaxNode("Identifier", "tal")) is "Tal"
+TypeOf(node Node) Text
+	Showing.TypeOf(Node("Identifier", "tal")) is "Tal"
 	inference.TypeOf(node, scope, current)

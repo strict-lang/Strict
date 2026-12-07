@@ -159,5 +159,5 @@ IsInnerRedundant(after Text, inner Number, left Number, isListed Boolean) Boolea
 	left is in BooleanPrecedences or right is in BooleanPrecedences or left is 0 and right is 0
 Precedence(operator Text) Number
 	Sample.Precedence("and") is 6 and Sample.Precedence("x") is 0
-	at = SyntaxNode.operators.Index(operator)
-	at < 0 then 0 else SyntaxNode.precedences(at)
+	at = Node.operators.Index(operator)
+	at < 0 then 0 else Node.precedences(at)

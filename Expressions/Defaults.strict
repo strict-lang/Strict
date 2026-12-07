@@ -110,6 +110,6 @@ NextEnum(line Text, current Number) Number
 		return current + 1
 	tokens = Tokenizer(line).Tokens
 	if tokens.Length > 3
-		if SyntaxParser(tokens).Leaf(tokens(3)).Kind is "Number"
+		if Parser(tokens).Leaf(tokens(3)).Kind is "Number"
 			return tokens(3) to Number + 1
 	current

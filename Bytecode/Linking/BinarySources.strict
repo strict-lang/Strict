@@ -80,7 +80,7 @@ Names(types List(TypeEntry)) Texts
 Header Numbers
 	Mixed.Header.Last is 0 and BinarySources(Mixed, hash = 7).Header.Last is 7
 	BinarySources(List(Text)).Header is (1, 0, 8, CompilerStamp, 0)
-	BinaryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps + hash
+	EntryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps + hash
 Seal(source Text) Numbers
 	BinarySources(List(Text)).Seal("./Missing.strict").Last is 0
 	BinarySources(List(Text)).Seal("./Any.strict").Last is Hash("./Any.strict")

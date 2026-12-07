@@ -9,19 +9,19 @@ constant BoxMethods = (Scope(("Swap", "Sizes"), ("Box(second, size, first)", "Li
 constant Boxed = KnownTypes(("Box", "Meter", "Number", "Any"), BoxMembers, BoxMethods, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Inferring = TypeInference(Couples, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Swapping = TypeShape("has first Generic", "has second Generic", "Swapped Couple", "\tCouple(second, first)")
-constant Mixed = SyntaxParser(Tokenizer("Couple(\"a\", 2)").Tokens).Parse
-constant Mocked = SyntaxParser(Tokenizer("Mock(\"a\")").Tokens).Parse
+constant Mixed = Parser(Tokenizer("Couple(\"a\", 2)").Tokens).Parse
+constant Mocked = Parser(Tokenizer("Mock(\"a\")").Tokens).Parse
 constant MockTyped = TypeInference(Mocks, KnownTypes.NoMemberPair)
-constant Boxing = SyntaxParser(Tokenizer("Box(\"a\", 1, 2)").Tokens).Parse
-constant Copying = SyntaxParser(Tokenizer("Couple(pair, second = 2)").Tokens).Parse
+constant Boxing = Parser(Tokenizer("Box(\"a\", 1, 2)").Tokens).Parse
+constant Copying = Parser(Tokenizer("Couple(pair, second = 2)").Tokens).Parse
 constant Typing = Instantiation(KnownTypes(Couples.names, (Couples.members(0), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope(("from", "from types"), ("first,second", "Text,Generic")), KnownTypes.NoMembers)))
 constant Renamed = Instantiation(KnownTypes(Couples.names, (Couples.members(0), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "left,right"), KnownTypes.NoMembers)))
-constant Nesting = SyntaxParser(Tokenizer("Couple(pair, 2)").Tokens).Parse
+constant Nesting = Parser(Tokenizer("Couple(pair, 2)").Tokens).Parse
 constant Paired = Scope("pair", "Couple(Text, Text)")
-Name(node SyntaxNode, inference TypeInference, scope Scope, current Scope) Text
+Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
-	Pairing.Name(SyntaxNode("Call", "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
-	Pairing.Name(SyntaxNode("Call", "Couple"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Pairing.Name(Node("Call", "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Pairing.Name(Node("Call", "Couple"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Implicit.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, Scope("Couple", "Text")) is ""
 	Pairing.Name(Copying, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Text, Number)"
@@ -36,7 +36,7 @@ Name(node SyntaxNode, inference TypeInference, scope Scope, current Scope) Text
 		if IsGeneric(value) and index < node.children.Length
 			arguments.Add(inference.TypeOf(node.children(index), scope, current))
 	arguments.Length is 0 then "" else node.text + "(" + Text.Combine(arguments, ", ") + ")"
-ConstructorTypes(node SyntaxNode) Texts
+ConstructorTypes(node Node) Texts
 	Pairing.Argument("Couple(Text, Number)", "missing") is "Unknown"
 	Pairing.Name(Mixed, Inferring, Scope("Couple", "Text"), KnownTypes.NoMembers) is ""
 	Pairing.Position("Couple(Text, Number)", "first") is 0
@@ -81,7 +81,7 @@ Arguments(instanceType Text) Texts
 	Instantiation(Boxed).Name(Boxing, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Box(Text, Number)"
 	if instanceType.IndexOf("(") < 0
 		return List(Text)
-	for SyntaxParser(Tokenizer(instanceType).Tokens).Parse.children
+	for Parser(Tokenizer(instanceType).Tokens).Parse.children
 		value to Text
 Members(typeName Text, members Scope) Scope
 	Pairing.Members("Couple(Text, Number)", Couples.members(0)).TypeOf("second") is "Number"
@@ -103,16 +103,16 @@ IsGeneric(type Text) Boolean
 	Pairing.Fill("Strict/List(Number)", "Couple(Text, Generic, Number)") is "Couple(Text, Number, Number)"
 	Pairing.Fill("Strict/Number", "List(Generic)") is "List(Generic)"
 	type is in ("Generic", "Generics") or types.ParameterScope(type).TypeOf(" trait") is "true"
-IsTypeName(node SyntaxNode, scope Scope) Boolean
-	Pairing.IsTypeName(SyntaxNode("Identifier", "Couple"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(SyntaxNode("Identifier", "Couples"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(SyntaxNode("Identifier", "Couple"), Scope("Couple", "Text")) is false
-	Pairing.IsTypeName(SyntaxNode("Identifier", "pair"), KnownTypes.NoMembers) is false
-	Pairing.IsTypeName(SyntaxParser(Tokenizer("Couple(Texts)").Tokens).Parse, KnownTypes.NoMembers)
+IsTypeName(node Node, scope Scope) Boolean
+	Pairing.IsTypeName(Node("Identifier", "Couple"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(Node("Identifier", "Couples"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(Node("Identifier", "Couple"), Scope("Couple", "Text")) is false
+	Pairing.IsTypeName(Node("Identifier", "pair"), KnownTypes.NoMembers) is false
+	Pairing.IsTypeName(Parser(Tokenizer("Couple(Texts)").Tokens).Parse, KnownTypes.NoMembers)
 	Pairing.IsTypeName(Mixed, KnownTypes.NoMembers) is false
-	Instantiation(KnownTypes.Options).IsTypeName(SyntaxNode("Identifier", "Settings"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(SyntaxNode("Call", "Couple"), KnownTypes.NoMembers) is false
-	Pairing.IsTypeName(SyntaxParser(Tokenizer("Missing(Text)").Tokens).Parse, KnownTypes.NoMembers) is false
+	Instantiation(KnownTypes.Options).IsTypeName(Node("Identifier", "Settings"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(Node("Call", "Couple"), KnownTypes.NoMembers) is false
+	Pairing.IsTypeName(Parser(Tokenizer("Missing(Text)").Tokens).Parse, KnownTypes.NoMembers) is false
 	isFree = scope.TypeOf(node.text) is ""
 	single = node.text.EndsWith("s") then node.text.Substring(0, node.text.Length - 1) else node.text
 	isKnown = isFree and (types.IsKnown(node.text) or types.IsKnown(single))
@@ -124,19 +124,19 @@ IsTypeName(node SyntaxNode, scope Scope) Boolean
 		if IsTypeName(value, scope) is false
 			return false
 	true
-Copy(call SyntaxNode, names Texts) SyntaxNode
+Copy(call Node, names Texts) Node
 	Pairing.Copy(Copying, ("first", "second")) to Text is "Couple(pair.first, 2)"
-	mutable arguments = List(Mutable(SyntaxNode))
+	mutable arguments = List(Mutable(Node))
 	for names
 		arguments.Add(Change(call, value))
-	SyntaxNode("Call", call.text, arguments, call.line)
-Change(call SyntaxNode, name Text) SyntaxNode
+	Node("Call", call.text, arguments, call.line)
+Change(call Node, name Text) Node
 	Pairing.Change(Copying, "second") to Text is "2"
 	Pairing.Change(Copying, "first") to Text is "pair.first"
 	for call.children
 		if value.Kind is "Reassignment" and value.children(0).text is name
 			return value.children(1)
-	SyntaxNode("Member", name, call.children(0))
+	Node("Member", name, call.children(0))
 Plural(element Text) Text
 	Instantiation(Boxed).Position("Box(Text, Number)", "second") is 1
 	Instantiation(Boxed).Position("Box(Text, Number)", "size") is -1

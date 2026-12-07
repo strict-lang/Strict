@@ -56,7 +56,7 @@ CheckUnlisted slow
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
 	stamp = BinarySources.Stamp("./Any.strict")
-	stamped = BinaryNames(List(Text) + "./Any.strict").Integers + header.stream(start) + header.stream(start + 1) + stamp
+	stamped = EntryNames(List(Text) + "./Any.strict").Integers + header.stream(start) + header.stream(start + 1) + stamp
 	home.Save(home.Pack(stamped, home.Types(entries), List(Text)))
 	File(Single).Write(Bad)
 	CheckTests.CheckFail(Test(Single + " unit"), "1 tests failed", "UnlistedSource")

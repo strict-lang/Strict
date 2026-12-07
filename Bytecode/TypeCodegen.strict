@@ -24,7 +24,7 @@ constant HolderItems = HeaderTokens(Tokenizer("constant Items = Holder.Items").T
 constant Flats = (Scope(("from", "from types", "items default"), ("items", "Texts", "Plain.Flat")), KnownTypes.NoMembers)
 constant Filling = TypeInference(KnownTypes(DefaultInstance.Bags, parameters = Flats), DefaultInstance.Computing.constants)
 constant Defaulted = TypeCodegen("Strict/Bag", ("has items Texts = Plain.Flat", "Count Number", "\titems.Length"), Filling, List(Text))
-constant Rebuilt = SyntaxParser(Tokenizer("Greeter(Greeter(\"a\"), text = \"b\")").Tokens).Parse
+constant Rebuilt = Parser(Tokenizer("Greeter(Greeter(\"a\"), text = \"b\")").Tokens).Parse
 Entry TypeEntry slow
 	Texted.Methods("to").Length is 1
 	Hello.Entry is TypeEntry(TypeEntry.HelloLogger, methods = MethodEntry(MethodEntry.HelloRun, instructions = Greeted))
@@ -83,12 +83,12 @@ InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
 		return List(InstructionEntry)
 	constraints = header.tokens.Index("with")
 	end = constraints is -1 then header.tokens.Length else constraints
-	Initial(SyntaxParser(header.tokens).ParseRange(equals + 1, end))
-Initial(node SyntaxNode) List(InstructionEntry)
-	Hello.Initial(SyntaxNode("Text", "\"a\"")).First.payload is (4, -1, 0)
-	Hello.Initial(SyntaxNode("Call", "Range")).Length is 0
-	Vectors.Initial(SyntaxParser(Tokenizer("Vector2(1, 2)").Tokens).Parse).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
-	Hello.Initial(SyntaxParser("(", "1", ",", "2", ")").ParseRange(0, 5)).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
+	Initial(Parser(header.tokens).ParseRange(equals + 1, end))
+Initial(node Node) List(InstructionEntry)
+	Hello.Initial(Node("Text", "\"a\"")).First.payload is (4, -1, 0)
+	Hello.Initial(Node("Call", "Range")).Length is 0
+	Vectors.Initial(Parser(Tokenizer("Vector2(1, 2)").Tokens).Parse).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
+	Hello.Initial(Parser("(", "1", ",", "2", ")").ParseRange(0, 5)).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
 	literal = ConstantFolding(Generator.target.TypeName, inference, isOptimizing).Unwrap(node)
 	if literal.IsLiteral is false
 		return List(InstructionEntry)
@@ -118,7 +118,7 @@ Starts(names Texts) List(MethodEntry)
 	if (isAsked and DefaultInstance(generator).HasComputed(type)) is false
 		return List(MethodEntry)
 	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
-	code = generator.Expression(SyntaxNode("Call", type), CodeBlock(List(InstructionEntry), 0, 0, scope))
+	code = generator.Expression(Node("Call", type), CodeBlock(List(InstructionEntry), 0, 0, scope))
 	List(MethodEntry) + MethodEntry(DefaultInstance.Starter, List(MemberEntry), fullName, code.Ended(type).instructions)
 Method(start Number) MethodEntry slow
 	(Hello.Method(1).returnType, Created.Method(1).returnType) is ("None", "Strict/C")
@@ -192,7 +192,7 @@ Default(header HeaderTokens, position Number) List(InstructionEntry)
 		if end is -1 and depth is 0 and token is in (",", ")", "with")
 			end = value
 		depth = token is "(" then depth + 1 else token is ")" then depth - 1 else depth
-	Initial(SyntaxParser(header.tokens).ParseRange(equals + 1, end))
+	Initial(Parser(header.tokens).ParseRange(equals + 1, end))
 Concrete(type Text) Text
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "Numbers"
 	TypeCodegen("Strict/List(Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Texts"

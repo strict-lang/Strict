@@ -5,15 +5,15 @@ has line Number = 0
 has Target Number = -1
 constant ReturnLined = InstructionEntry(InstructionType.Return, List(Text), List(Number) + 3, 7)
 constant HolderFrom = InstructionEntry.Invoke(1, ("Strict/Holder", "from", "Strict/Holder", "counter"), 0, -1)
-Names(names BinaryNames) BinaryNames
-	InstructionEntry(InstructionType.Print, "Hi", (-1, 0)).Names(BinaryNames("a", "b")).names.Length is 3
+Names(names EntryNames) EntryNames
+	InstructionEntry(InstructionType.Print, "Hi", (-1, 0)).Names(EntryNames("a", "b")).names.Length is 3
 	mutable result = names
 	for texts
 		result = result.With(value)
 	result
-Integers(names BinaryNames) Numbers
-	InstructionEntry.Print("b").Integers(BinaryNames("a", "b")) is (45, 1, 1, 2, 1, 0)
-	ReturnLined.Integers(BinaryNames("a")) is (160, 0, 1, 6, 7)
+Integers(names EntryNames) Numbers
+	InstructionEntry.Print("b").Integers(EntryNames("a", "b")) is (45, 1, 1, 2, 1, 0)
+	ReturnLined.Integers(EntryNames("a")) is (160, 0, 1, 6, 7)
 	mutable integers = List(Number) + (line > 0 then kind + InstructionType.IncludesSourceLine else kind) + texts.Length
 	for texts
 		integers = integers + names.Index(value)

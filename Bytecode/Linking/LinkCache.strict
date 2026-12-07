@@ -5,7 +5,7 @@ constant SampleFile = "./obj/Test.links"
 constant OldFile = "./obj/OldCompiler.links"
 constant SampleKnown = Dictionary(("Strict/Logger:", TypeEntry.HelloLogger), ("Strict/Skip:", TypeEntry.CharacterEntry))
 constant Meta = (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)
-constant OldBytes = ByteEncoder.Empty.SevenBits(BinaryNames(FileCompiler.Logging).Integers + Meta).bytes
+constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + Meta).bytes
 Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
 	Sample.Load(FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Sample.Save(BinarySources(FileCompiler.Logging, (1, 2, 3)), SampleKnown, List(Text) + "Skip.strict", 0) is 0
@@ -83,7 +83,7 @@ Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Te
 Header(texts Texts, stamps Numbers, lengths Numbers) Numbers
 	filesCount = texts.Length - lengths.Length
 	counts = (Version, BinarySources.CompilerStamp, filesCount, lengths.Length) + stamps + lengths
-	header = ByteEncoder.Empty.SevenBits(BinaryNames(texts).Integers + counts).bytes
+	header = ByteEncoder.Empty.SevenBits(EntryNames(texts).Integers + counts).bytes
 	size = header.Length
 	(size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256) + header
 CachePath(files Texts) Text

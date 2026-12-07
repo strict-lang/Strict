@@ -31,9 +31,9 @@ Places(isDirect Boolean) List(ScopedName)
 			if owner.IsReached(element, value) and (isHeld or owner.IsDirect(element, value) is isDirect)
 				places.Add(ScopedName(value, outer.line, element))
 	places
-Names(node SyntaxNode, own Texts) Texts
-	Counting.Names(SyntaxParser(Tokenizer("Twice + other.Twice").Tokens).Parse, List(Text) + "Twice") is ("Twice")
-	Counting.Names(SyntaxParser(Tokenizer("other + Twice(1)").Tokens).Parse, List(Text) + "Twice").Length is 0
+Names(node Node, own Texts) Texts
+	Counting.Names(Parser(Tokenizer("Twice + other.Twice").Tokens).Parse, List(Text) + "Twice") is ("Twice")
+	Counting.Names(Parser(Tokenizer("other + Twice(1)").Tokens).Parse, List(Text) + "Twice").Length is 0
 	Counting.Names(FileCheck.Parse("Go(Twice = other)"), List(Text) + "Twice").Length is 0
 	Counting.Names(FileCheck.Parse("Go(other = Twice)"), List(Text) + "Twice").Length is 1
 	mutable names = List(Text)

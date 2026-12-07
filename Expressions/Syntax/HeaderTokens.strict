@@ -32,14 +32,13 @@ ValueType(start Number) Text
 	HeaderTokens("constant", "a", "=", "(", "1", ",", "2", ")").ValueType(3) is "Numbers"
 	HeaderTokens("constant", "a", "=", "-", "1").ValueType(3) is "Number"
 	HeaderTokens(Tokenizer("constant a = IsWindows then \"x\" else \"\"").Tokens).ValueType(3) is "Text"
-	isWhole = tokens(0) is in ("constant", "has")
-	lowest = isWhole then SyntaxParser(tokens).LowestOperatorIndex(start, tokens.Length) else -1
+	lowest = tokens(0) is in ("constant", "has") then Parser(tokens).LowestOperatorIndex(start, tokens.Length) else -1
 	if lowest > 0 and tokens(lowest) is "else"
 		return ValueType(lowest + 1)
 	first = tokens(start)
 	if first is "("
 		return ValueType(start + 1) + "s"
-	kind = first is "-" then "Number" else SyntaxParser(tokens).Leaf(first).Kind
+	kind = first is "-" then "Number" else Parser(tokens).Leaf(first).Kind
 	kind is "Identifier" then (first is in ("List", "Dictionary") then TypeName(start) else first) else kind
 MemberName Text
 	HeaderTokens("has", "x", "/").MemberName is "x"
@@ -86,7 +85,7 @@ Arguments(start Number, inner Text) Text
 Further(start Number) Text
 	HeaderTokens(Tokenizer("Box(List(Text), Number, Map(Text, Size)) a").Tokens).Further(0) is ", Number, Map(Text, Size)"
 	HeaderTokens(Tokenizer("Iterator(Vector2) Couple(Text, Number)").Tokens).Further(0) is ""
-	brackets = SyntaxParser(tokens)
+	brackets = Parser(tokens)
 	mutable depth = 0
 	mutable further = ""
 	for Range(start + 1, tokens.Length)
@@ -113,7 +112,7 @@ ParametersEnd Number
 	HeaderTokens("Add", "(", "x", "Iterator", "(", "Text", ")", ")").ParametersEnd is 7
 	if tokens.Length < 2 or tokens(1) is not "("
 		return 0
-	brackets = SyntaxParser(tokens)
+	brackets = Parser(tokens)
 	mutable depth = 0
 	mutable end = 0
 	for tokens
@@ -138,7 +137,7 @@ ParameterPosition(name Text) Number
 	Number.NotFound
 Depth(position Number) Number
 	HeaderTokens(Tokenizer("Link(entries List(Entry), depth Number)").Tokens).Depth(5) is 2
-	brackets = SyntaxParser(tokens)
+	brackets = Parser(tokens)
 	mutable depth = 0
 	for position
 		depth = depth + brackets.BracketDelta(tokens(index))

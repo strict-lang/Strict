@@ -45,7 +45,7 @@ MethodIssue(header Number) Text
 	if IsPlainBody(header + 1, last) is false
 		return ""
 	line = lines(last).Trim
-	IsSelfCall(SyntaxParser(Tokenizer(line).Tokens).Parse, target, HeaderTokens(tokens).ParameterNames) then line else ""
+	IsSelfCall(Parser(Tokenizer(line).Tokens).Parse, target, HeaderTokens(tokens).ParameterNames) then line else ""
 IsPlainBody(first Number, last Number) Boolean
 	Sample.IsPlainBody(2, 3)
 	Sample.IsPlainBody(4, 3) is false
@@ -58,10 +58,10 @@ IsPlainBody(first Number, last Number) Boolean
 		if line.StartsWith("		") or " = " is in line or isFlow
 			return false
 	true
-IsSelfCall(node SyntaxNode, target Text, names Texts) Boolean
-	Sample.IsSelfCall(SyntaxParser(Tokenizer("Go").Tokens).Parse, "Go", List(Text))
-	Sample.IsSelfCall(SyntaxParser(Tokenizer("Go(x)").Tokens).Parse, "Go", List(Text) + "x")
-	Sample.IsSelfCall(SyntaxParser(Tokenizer("Go(x + 1)").Tokens).Parse, "Go", List(Text) + "x") is false
+IsSelfCall(node Node, target Text, names Texts) Boolean
+	Sample.IsSelfCall(Parser(Tokenizer("Go").Tokens).Parse, "Go", List(Text))
+	Sample.IsSelfCall(Parser(Tokenizer("Go(x)").Tokens).Parse, "Go", List(Text) + "x")
+	Sample.IsSelfCall(Parser(Tokenizer("Go(x + 1)").Tokens).Parse, "Go", List(Text) + "x") is false
 	if names.Length is 0
 		isZero = node.Kind is "Identifier" or node.Kind is "Call" and node.children.Length is 0
 		return isZero and node.text is target

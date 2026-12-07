@@ -114,7 +114,7 @@ WriteInference(chunks List(Texts), root Text, path Text) native
 	for inf.types.members + inf.types.methods + inf.types.parameters + inf.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
-	File(path).Write(ByteEncoder.Empty.SevenBits(BinaryNames(texts).Integers + counts).bytes)
+	File(path).Write(ByteEncoder.Empty.SevenBits(EntryNames(texts).Integers + counts).bytes)
 IsKept(output Text, paths Texts, root Text, stamp = FrontendStamp(root)) Boolean
 	NativeChunks.IsKept(Unsaved, NativeFolder.Hellos, ".") is false
 	NativeChunks("*").Save(Stamping, ".", NativeFolder.Hellos) is not Error

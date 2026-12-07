@@ -8,7 +8,7 @@ constant NoNode = ValueCodegen.NoNode
 constant Hi = ValueCodegen.Hi
 constant Failed = CodeBlock.Empty.Declare("failed", "Error")
 constant Primed = IndexCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, (Scope(List(Text) + "Primes", List(Text) + "(2, 3, 5)"), TypeInference.NoShape)), Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain))
-constant PrimeCall = SyntaxNode("MethodCall", "Primes", (SyntaxNode("Identifier", "Count"), ValueCodegen.One))
+constant PrimeCall = Node("MethodCall", "Primes", (Node("Identifier", "Count"), ValueCodegen.One))
 constant Looped = BodyParser("Run", "\tfor 3", "\t\tvalues(index + 1) = 5").Block(1, 1)
 constant Computed = BodyParser("Run", "\tvalues(index + 1) = 5").Block(1, 1)
 constant Named = CodeBlock.Empty.Declare("named", "Dictionary(Text, Number)")
@@ -16,13 +16,13 @@ constant Counter = CallTarget(CallTarget.NoTypes, CallTarget.Greeter, "Strict/Co
 constant Limited = IndexCodegen(ValueCodegen(ConstantFolding.Counts, MethodCodegen.NoScope, Counter))
 constant LimitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
 constant KeyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
-constant Chained = SyntaxNode("Index", "", (SyntaxNode("Index", "", (ValueCodegen.Ones, One)), One))
-IsIndexing(node SyntaxNode, block CodeBlock) Boolean
-	Plain.IsIndexing(SyntaxNode("Call", "text", One), CodeBlock.Empty)
-	Plain.IsIndexing(SyntaxNode("Call", "Greet"), CodeBlock.Empty) is false
-	OwnA.IsIndexing(SyntaxNode("Call", "limits", One), CodeBlock.Empty)
-	Plain.IsIndexing(SyntaxNode("Call", "text", (One, One)), CodeBlock.Empty)
-	Plain.IsIndexing(SyntaxNode("MethodCall", "text", (ValueCodegen.NewGreeter, One, One)), CodeBlock.Empty)
+constant Chained = Node("Index", "", (Node("Index", "", (ValueCodegen.Ones, One)), One))
+IsIndexing(node Node, block CodeBlock) Boolean
+	Plain.IsIndexing(Node("Call", "text", One), CodeBlock.Empty)
+	Plain.IsIndexing(Node("Call", "Greet"), CodeBlock.Empty) is false
+	OwnA.IsIndexing(Node("Call", "limits", One), CodeBlock.Empty)
+	Plain.IsIndexing(Node("Call", "text", (One, One)), CodeBlock.Empty)
+	Plain.IsIndexing(Node("MethodCall", "text", (ValueCodegen.NewGreeter, One, One)), CodeBlock.Empty)
 	Primed.IsIndexing(PrimeCall, CodeBlock.Empty)
 	if node.Kind is "Call"
 		return IsIndexedCall(node, block)
@@ -30,36 +30,36 @@ IsIndexing(node SyntaxNode, block CodeBlock) Boolean
 	isConstant = isMember and IsConstantList(node)
 	isOwned = isMember and IsOwnedList(node, block)
 	isMember and node.text is "value" or isConstant or isOwned or node.Kind is "Index"
-IsOwnedList(node SyntaxNode, block CodeBlock) Boolean
-	Plain.IsIndexedCall(SyntaxNode("Call", "failed", One), Failed)
-	Plain.IsIndexedCall(SyntaxNode("Call", "unknown", One), CodeBlock.Empty) is false
-	Plain.IsIndexedCall(SyntaxNode("Call", "failed", (One, One)), Failed) is false
-	Plain.IsIndexedCall(SyntaxNode("Call", "failed"), Failed) is false
-	Plain.IsIndexedCall(SyntaxNode("Call", "Greet", One), CodeBlock.Empty) is false
-	Plain.IsIndexedCall(SyntaxNode("Call", "text", (One, One)), CodeBlock.Empty)
+IsOwnedList(node Node, block CodeBlock) Boolean
+	Plain.IsIndexedCall(Node("Call", "failed", One), Failed)
+	Plain.IsIndexedCall(Node("Call", "unknown", One), CodeBlock.Empty) is false
+	Plain.IsIndexedCall(Node("Call", "failed", (One, One)), Failed) is false
+	Plain.IsIndexedCall(Node("Call", "failed"), Failed) is false
+	Plain.IsIndexedCall(Node("Call", "Greet", One), CodeBlock.Empty) is false
+	Plain.IsIndexedCall(Node("Call", "text", (One, One)), CodeBlock.Empty)
 	MemberA.values.methods is MethodCodegen.NoScope and MemberA.values.inference is ValueCodegen.NoTypes
 	Positioning.IsOwnedList(Indexing.Positioned, CodeBlock.Empty.Declare("t", "Trigger"))
 	type = values.TypeOf(node.children(0), block)
 	isMethod = Indexing(values.inference.types).IsIndexed(type, node.text, node.children.Length - 1)
 	values.target.IsMember(type, node.text) or isMethod
-IsConstantList(node SyntaxNode) Boolean
-	Plain.IsIndexing(SyntaxNode("Number", "1"), CodeBlock.Empty) is false
-	Plain.IsIndexing(SyntaxNode("MethodCall", "value", (NoNode, One)), CodeBlock.Empty)
-	Plain.IsIndexing(SyntaxNode("Member", "value", (NoNode, One)), CodeBlock.Empty) is false
-	Plain.IsIndexing(SyntaxNode("MethodCall", "other", (NoNode, One)), CodeBlock.Empty) is false
-	Plain.IsIndexing(SyntaxNode("Index", "", (ValueCodegen.Ones, One)), CodeBlock.Empty)
-	Plain.IsIndexing(SyntaxNode("MethodCall", "value", NoNode), CodeBlock.Empty) is false
-	Plain.IsIndexing(SyntaxNode("MethodCall", "value", (NoNode, One, One, One)), CodeBlock.Empty) is false
+IsConstantList(node Node) Boolean
+	Plain.IsIndexing(Node("Number", "1"), CodeBlock.Empty) is false
+	Plain.IsIndexing(Node("MethodCall", "value", (NoNode, One)), CodeBlock.Empty)
+	Plain.IsIndexing(Node("Member", "value", (NoNode, One)), CodeBlock.Empty) is false
+	Plain.IsIndexing(Node("MethodCall", "other", (NoNode, One)), CodeBlock.Empty) is false
+	Plain.IsIndexing(Node("Index", "", (ValueCodegen.Ones, One)), CodeBlock.Empty)
+	Plain.IsIndexing(Node("MethodCall", "value", NoNode), CodeBlock.Empty) is false
+	Plain.IsIndexing(Node("MethodCall", "value", (NoNode, One, One, One)), CodeBlock.Empty) is false
 	Positioning.values is ValueCodegen(Indexing.Inferring, MethodCodegen.NoScope, CallTarget.Plain)
 	MemberA.values.target is CallTarget(CallTarget.NoTypes, TypeShape("has A Text"), "Strict/C", List(Text))
 	Primed.IsConstantList(PrimeCall)
-	member = SyntaxNode("Member", node.text, node.children(0))
+	member = Node("Member", node.text, node.children(0))
 	ConstantFolding(values.target.TypeName, values.inference).Fold(member).Kind is "List"
-IsIndexedCall(node SyntaxNode, block CodeBlock) Boolean
-	OwnA.IsIndexedCall(SyntaxNode("Call", "limits", One), CodeBlock.Empty)
-	OwnA.IsIndexedCall(SyntaxNode("Call", "A", One), CodeBlock.Empty)
-	MemberA.IsIndexedCall(SyntaxNode("Call", "A", One), CodeBlock.Empty) is false
-	Plain.IsIndexedCall(SyntaxNode("Call", "text"), CodeBlock.Empty) is false
+IsIndexedCall(node Node, block CodeBlock) Boolean
+	OwnA.IsIndexedCall(Node("Call", "limits", One), CodeBlock.Empty)
+	OwnA.IsIndexedCall(Node("Call", "A", One), CodeBlock.Empty)
+	MemberA.IsIndexedCall(Node("Call", "A", One), CodeBlock.Empty) is false
+	Plain.IsIndexedCall(Node("Call", "text"), CodeBlock.Empty) is false
 	isOwnMember = values.target.IsMember(values.target.TypeName, node.text)
 	isConstant = values.methods.TypeOf(node.text) is not "" and values.target.Header(node.text).tokens.Length is 0
 	isMethod = values.target.Header(node.text).tokens.Length > 0
@@ -67,81 +67,81 @@ IsIndexedCall(node SyntaxNode, block CodeBlock) Boolean
 	isNamed = block.scope.TypeOf(node.text) is not "" or isOwnMember or isConstant or isOwnList
 	isIndexed = node.children.Length is 1 and isNamed or node.children.Length is 2 and isOwnMember
 	isIndexed and (isConstant or isOwnList or values.inference.types.IsKnown(node.text) is false)
-EmitIndex(node SyntaxNode, block CodeBlock) CodeBlock
-	Plain.EmitIndex(SyntaxNode("Call", "text", One), CodeBlock.Empty).instructions.Last.kind is InstructionType.IndexCall
-	Plain.EmitIndex(SyntaxNode("Call", "failed", One), Failed).instructions.Last.kind is InstructionType.Invoke
-	Plain.EmitIndex(SyntaxNode("Call", "named", One), Named).instructions.Last.kind is InstructionType.Invoke
+EmitIndex(node Node, block CodeBlock) CodeBlock
+	Plain.EmitIndex(Node("Call", "text", One), CodeBlock.Empty).instructions.Last.kind is InstructionType.IndexCall
+	Plain.EmitIndex(Node("Call", "failed", One), Failed).instructions.Last.kind is InstructionType.Invoke
+	Plain.EmitIndex(Node("Call", "named", One), Named).instructions.Last.kind is InstructionType.Invoke
 	isCall = node.Kind is "Call"
 	named = Source(node)
 	type = values.TypeOf(named, block)
 	if type.StartsWith("Dictionary(") or values.inference.types.MethodsOf(type).TypeOf("get") is not ""
-		return ErrorCodegen(values).Handle(SyntaxNode("MethodCall", "get", (named, node.children.Last)), block)
-	folded = ConstantFolding(values.target.TypeName, values.inference).Fold(SyntaxNode("Identifier", node.text))
+		return ErrorCodegen(values).Handle(Node("MethodCall", "get", (named, node.children.Last)), block)
+	folded = ConstantFolding(values.target.TypeName, values.inference).Fold(Node("Identifier", node.text))
 	isConstant = folded.Kind is "Call" and folded.text is "Error"
 	isError = isCall and (block.scope.TypeOf(node.text) is "Error" or isConstant)
 	isError then WithValue(node, block) else Element(node, block)
-Key(statement SyntaxNode, block CodeBlock) SyntaxNode
+Key(statement Node, block CodeBlock) Node
 	Plain.Key(One, Named) is One
-	Plain.Key(SyntaxNode("Reassignment", "", (SyntaxNode("Index", "named", One), One)), Named).children(1) is One
-	Plain.Key(SyntaxNode("Reassignment", "", (SyntaxNode("Call", "failed", One), One)), Failed).children(1) is One
+	Plain.Key(Node("Reassignment", "", (Node("Index", "named", One), One)), Named).children(1) is One
+	Plain.Key(Node("Reassignment", "", (Node("Call", "failed", One), One)), Failed).children(1) is One
 	Plain.Key(KeyedWrite, Named) to Text is "named = named.set(\"a\", 1)"
 	Plain.Key(Computed.children(0), Named) is Computed.children(0)
 	target = statement.Kind is "Reassignment" then statement.children(0) else One
-	named = SyntaxNode("Identifier", target.text)
+	named = Node("Identifier", target.text)
 	if target.Kind is not "Call" or values.TypeOf(named, block).StartsWith("Dictionary(") is false
 		return statement
-	set = SyntaxNode("MethodCall", "set", (named, target.children.Last, statement.children(1)))
-	SyntaxNode("Reassignment", statement.text, (named, set), statement.line)
-WithValue(node SyntaxNode, block CodeBlock) CodeBlock
-	Plain.WithValue(SyntaxNode("Call", "failed", One), Failed).instructions.Last.payload.Length is 11
-	Plain.EmitIndex(SyntaxNode("Index", "failed", (Hi, One)), Failed).instructions.Last.kind is InstructionType.IndexCall
-	Plain.EmitIndex(SyntaxNode("Call", "named", One), Named).instructions.Last.texts(1) is "get"
-	Plain.EmitIndex(SyntaxNode("Call", "named", One), Named).instructions.Length is 3
-	Plain.WithValue(SyntaxNode("Call", "failed", One), Failed).instructions(0).texts is ("failed")
-	Plain.WithValue(SyntaxNode("Call", "failed", One), Failed).instructions.Last.texts.Last is "Value"
-	error = values.Expression(SyntaxNode("Identifier", node.text), block)
+	set = Node("MethodCall", "set", (named, target.children.Last, statement.children(1)))
+	Node("Reassignment", statement.text, (named, set), statement.line)
+WithValue(node Node, block CodeBlock) CodeBlock
+	Plain.WithValue(Node("Call", "failed", One), Failed).instructions.Last.payload.Length is 11
+	Plain.EmitIndex(Node("Index", "failed", (Hi, One)), Failed).instructions.Last.kind is InstructionType.IndexCall
+	Plain.EmitIndex(Node("Call", "named", One), Named).instructions.Last.texts(1) is "get"
+	Plain.EmitIndex(Node("Call", "named", One), Named).instructions.Length is 3
+	Plain.WithValue(Node("Call", "failed", One), Failed).instructions(0).texts is ("failed")
+	Plain.WithValue(Node("Call", "failed", One), Failed).instructions.Last.texts.Last is "Value"
+	error = values.Expression(Node("Identifier", node.text), block)
 	wrapped = values.Expression(node.children(0), error)
 	constant signature = ("Strict/ErrorWithValue", "from", "Strict/ErrorWithValue", "Error", "Value")
 	wrapped.Load(InstructionEntry.Invoke(wrapped.register, signature, (error.Result, wrapped.Result), -1))
-Element(node SyntaxNode, block CodeBlock) CodeBlock
-	Plain.Element(SyntaxNode("Call", "text", One), CodeBlock.Empty).instructions.Last.payload is (1, 0, -1)
-	Plain.Element(SyntaxNode("MethodCall", "text", (ValueCodegen.NewGreeter, One)), CodeBlock.Empty).nextId is 1
-	named = ConstantFolding(values.target.TypeName, values.inference).Fold(SyntaxNode("Identifier", node.text))
+Element(node Node, block CodeBlock) CodeBlock
+	Plain.Element(Node("Call", "text", One), CodeBlock.Empty).instructions.Last.payload is (1, 0, -1)
+	Plain.Element(Node("MethodCall", "text", (ValueCodegen.NewGreeter, One)), CodeBlock.Empty).nextId is 1
+	named = ConstantFolding(values.target.TypeName, values.inference).Fold(Node("Identifier", node.text))
 	isComputed = named.Kind is not "Identifier" and named.IsLiteral is false
 	isMethod = values.target.Header(node.text).tokens.Length > 0
 	isNamed = node.Kind is "Call" and isComputed is false and isMethod is false
-	source = node.Kind is "Call" then (isMethod then SyntaxNode("Call", node.text) else named) else Source(node)
+	source = node.Kind is "Call" then (isMethod then Node("Call", node.text) else named) else Source(node)
 	list = isNamed then ErrorScope(values).Guard(node.text, block) else values.Expression(source, block)
 	name = isNamed then node.text else "list" + list.nextId
 	stored = isNamed then list else list.Stored(name).WithNextId
 	index = values.Expression(GridIndex(node), stored)
 	index.Load(InstructionEntry(InstructionType.IndexCall, List(Text) + name, (index.register, index.Result, -1)))
-Source(node SyntaxNode) SyntaxNode
-	Plain.Source(SyntaxNode("MethodCall", "text", (ValueCodegen.NewGreeter, One))) is ValueCodegen.GreeterText
-	Plain.Element(SyntaxNode("Call", "text", One), CodeBlock.Empty).instructions.Last.texts is ("text")
-	Plain.Element(SyntaxNode("Index", "", (ValueCodegen.Ones, One)), CodeBlock.Empty).instructions.Last.texts is ("list0")
-	Plain.Element(SyntaxNode("Index", "", (Hi, One)), CodeBlock.Empty).instructions.Last.payload is (2, 1, -1)
-	Plain.Element(SyntaxNode("Call", "Greet", One), CodeBlock.Empty).instructions(0).texts(1) is "Greet"
-	Plain.Source(SyntaxNode("Index", "", (ValueCodegen.Ones, One))) is ValueCodegen.Ones
-	Plain.Source(SyntaxNode("Call", "text", One)).Kind is "Identifier"
-	Plain.Element(SyntaxNode("Call", "text", One), CodeBlock.Empty).nextId is 0
+Source(node Node) Node
+	Plain.Source(Node("MethodCall", "text", (ValueCodegen.NewGreeter, One))) is ValueCodegen.GreeterText
+	Plain.Element(Node("Call", "text", One), CodeBlock.Empty).instructions.Last.texts is ("text")
+	Plain.Element(Node("Index", "", (ValueCodegen.Ones, One)), CodeBlock.Empty).instructions.Last.texts is ("list0")
+	Plain.Element(Node("Index", "", (Hi, One)), CodeBlock.Empty).instructions.Last.payload is (2, 1, -1)
+	Plain.Element(Node("Call", "Greet", One), CodeBlock.Empty).instructions(0).texts(1) is "Greet"
+	Plain.Source(Node("Index", "", (ValueCodegen.Ones, One))) is ValueCodegen.Ones
+	Plain.Source(Node("Call", "text", One)).Kind is "Identifier"
+	Plain.Element(Node("Call", "text", One), CodeBlock.Empty).nextId is 0
 	Plain.Element(Chained, CodeBlock.Empty).instructions.Last.texts is ("list1")
 	if node.Kind is "Index"
 		return node.children(0)
-	node.Kind is "Call" then SyntaxNode("Identifier", node.text) else SyntaxNode("Member", node.text, node.children(0))
-GridIndex(node SyntaxNode) SyntaxNode
-	Plain.GridIndex(SyntaxNode("Call", "a", (One, NoNode))).children.Last.children(0).children(0).Kind is "Identifier"
-	Plain.GridIndex(SyntaxNode("MethodCall", "a", (NoNode, One))).text is "1"
-	Plain.GridIndex(SyntaxNode("MethodCall", "a", (NoNode, One, Hi))) to Text is "1 + x.Size.Width * \"Hi\""
-	Plain.GridIndex(SyntaxNode("Call", "a", (One, NoNode))) to Text is "1 + Size.Width * x"
-	Plain.Element(SyntaxNode("Call", "Greet", One), CodeBlock.Empty).instructions(0).kind is InstructionType.Invoke
+	node.Kind is "Call" then Node("Identifier", node.text) else Node("Member", node.text, node.children(0))
+GridIndex(node Node) Node
+	Plain.GridIndex(Node("Call", "a", (One, NoNode))).children.Last.children(0).children(0).Kind is "Identifier"
+	Plain.GridIndex(Node("MethodCall", "a", (NoNode, One))).text is "1"
+	Plain.GridIndex(Node("MethodCall", "a", (NoNode, One, Hi))) to Text is "1 + x.Size.Width * \"Hi\""
+	Plain.GridIndex(Node("Call", "a", (One, NoNode))) to Text is "1 + Size.Width * x"
+	Plain.Element(Node("Call", "Greet", One), CodeBlock.Empty).instructions(0).kind is InstructionType.Invoke
 	first = node.Kind is "Call" then 0 else 1
 	if node.children.Length - first < 2
 		return node.children.Last
-	size = first is 0 then SyntaxNode("Identifier", "Size") else SyntaxNode("Member", "Size", node.children(0))
-	width = SyntaxNode("Member", "Width", size)
-	SyntaxNode("Binary", "+", (node.children(first), SyntaxNode("Binary", "*", (width, node.children(first + 1)))))
-Unnest(body SyntaxNode) SyntaxNode
+	size = first is 0 then Node("Identifier", "Size") else Node("Member", "Size", node.children(0))
+	width = Node("Member", "Width", size)
+	Node("Binary", "+", (node.children(first), Node("Binary", "*", (width, node.children(first + 1)))))
+Unnest(body Node) Node
 	Plain.Unnest(Computed).Kind is "Body"
 	Plain.Unnest(Computed).children.Last.children.Last.Kind is "Number"
 	Plain.Unnest(Looped).children(0).children.Last.children.Length is 2
@@ -149,35 +149,35 @@ Unnest(body SyntaxNode) SyntaxNode
 	Plain.Unnest(Computed).children.Last to Text is "values(elementIndex2) = 5"
 	Plain.Split(BodyParser("Run", "	x.v(1, 2) = 5").Block(1, 1).children(0)).Last to Text is "x.v(elementIndex2) = 5"
 	Plain.Unnest(Computed).children.Last.children(0).children.Last.Kind is "Identifier"
-	mutable statements = List(Mutable(SyntaxNode))
+	mutable statements = List(Mutable(Node))
 	for body.children
 		statements = statements + Split(value.HasBody then Nest(value) else value)
-	SyntaxNode("Body", body.text, statements, body.line)
-Nest(statement SyntaxNode) SyntaxNode
+	Node("Body", body.text, statements, body.line)
+Nest(statement Node) Node
 	Plain.Nest(Looped.children(0)).children(0).Kind is "Number"
-	Plain.Split(SyntaxNode("Reassignment", "", (ValueCodegen.NewGreeter, One))).Length is 1
-	Plain.Split(SyntaxNode("Reassignment", "", (ValueCodegen.GreeterText, One))).Length is 1
-	Plain.Split(SyntaxNode("Reassignment", "", (SyntaxNode("Call", "a", NoNode), One))).Length is 1
-	Plain.Split(SyntaxNode("Reassignment", "", (SyntaxNode("Call", "a", One), One))).Length is 1
+	Plain.Split(Node("Reassignment", "", (ValueCodegen.NewGreeter, One))).Length is 1
+	Plain.Split(Node("Reassignment", "", (ValueCodegen.GreeterText, One))).Length is 1
+	Plain.Split(Node("Reassignment", "", (Node("Call", "a", NoNode), One))).Length is 1
+	Plain.Split(Node("Reassignment", "", (Node("Call", "a", One), One))).Length is 1
 	Plain.Nest(Looped.children(0)).children.Last.children.Length is 2
-	mutable children = List(Mutable(SyntaxNode))
+	mutable children = List(Mutable(Node))
 	for statement.children
 		children.Add(index is statement.children.Length - 1 then Unnest(value) else value)
-	SyntaxNode(statement.Kind, statement.text, children, statement.line)
-Split(statement SyntaxNode) SyntaxNodes
+	Node(statement.Kind, statement.text, children, statement.line)
+Split(statement Node) Nodes
 	Plain.Split(Computed.children(0)).First to Text is "let elementIndex2 = index + 1"
-	Plain.Split(SyntaxNode("Number", "1")).Length is 1
+	Plain.Split(Node("Number", "1")).Length is 1
 	Limited.Split(LimitWrite).First to Text is "let elementIndex2 = Limit"
 	target = statement.Kind is "Reassignment" then statement.children(0) else One
 	if IsKept(target)
-		return List(SyntaxNode) + statement
+		return List(Node) + statement
 	name = "elementIndex" + statement.line
-	declaration = SyntaxNode("Declaration", "let " + name, GridIndex(target), statement.line)
-	instance = target.Kind is "MethodCall" then List(SyntaxNode) + target.children(0) else List(SyntaxNode)
-	element = SyntaxNode(target.Kind, target.text, instance + SyntaxNode("Identifier", name))
-	(declaration, SyntaxNode("Reassignment", statement.text, (element, statement.children(1)), statement.line))
-IsKept(target SyntaxNode) Boolean
-	Plain.IsKept(SyntaxNode("Call", "a", One))
+	declaration = Node("Declaration", "let " + name, GridIndex(target), statement.line)
+	instance = target.Kind is "MethodCall" then List(Node) + target.children(0) else List(Node)
+	element = Node(target.Kind, target.text, instance + Node("Identifier", name))
+	(declaration, Node("Reassignment", statement.text, (element, statement.children(1)), statement.line))
+IsKept(target Node) Boolean
+	Plain.IsKept(Node("Call", "a", One))
 	Plain.IsKept(One)
 	Limited.IsKept(LimitWrite.children(0)) is false
 	if (target.Kind is in ("Call", "MethodCall")) is false or target.children.Length is 0

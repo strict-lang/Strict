@@ -3,7 +3,7 @@ constant Probe = BinaryFile("./Bytecode/Probe.strict")
 constant Greeting = Probe.Pack(BinarySources(List(Text)).Header, List(TypeEntry) + TypeEntry.HelloLogger, List(Text))
 constant Recorded = ("./Any.strict", "./Bytecode/Probe.strict")
 constant Packing = Probe.Unpack(Greeting)
-constant Outdated = Probe.Unpack(Probe.Pack(BinaryNames(List(Text) + "./Any.strict").Integers + TypeEntry.FormatVersion + BinarySources.CompilerStamp + 5 + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text)))
+constant Outdated = Probe.Unpack(Probe.Pack(EntryNames(List(Text) + "./Any.strict").Integers + TypeEntry.FormatVersion + BinarySources.CompilerStamp + 5 + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text)))
 Path Text
 	Probe.Path is "./Bytecode/obj/Probe.strictbinary"
 	intermediate = BuildOutput.Intermediate(source)

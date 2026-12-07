@@ -30,8 +30,8 @@ Prepare(candidates Texts) List(TypeEntry) slow
 Compile(body Text, index Number) MethodEntry
 	generator = main.Generator
 	scope = main.MethodScope(header, generator.target)
-	expression = SyntaxParser(Tokenizer(body).Tokens).Parse
-	code = MethodCodegen(generator).Generate(SyntaxNode("Body", "", expression), scope, main.BodyType(header))
+	expression = Parser(Tokenizer(body).Tokens).Parse
+	code = MethodCodegen(generator).Generate(Node("Body", "", expression), scope, main.BodyType(header))
 	optimized = LoadReuse(code.instructions).Optimized
 	MethodEntry("$Suggestion" + index, main.Parameters(header), main.Declare(header), optimized)
 Change(types List(TypeEntry), candidate Number) List(TypeEntry)

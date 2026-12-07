@@ -19,12 +19,12 @@ constant Typing = MethodBodies("Outer", TypeShape(("has box", "Count Number", "	
 constant Plain = MethodBodies("Plainer", TypeShape(Bodied), FileCheck.Counting.inference)
 constant Hint = " is a member, a test reads it from an instance"
 constant MethodHint = " reads a member, a test calls it on an instance"
-Names(node SyntaxNode) Texts
-	BareCalls.Names(SyntaxParser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
-	BareCalls.Names(SyntaxParser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
-	BareCalls.Names(SyntaxParser(Tokenizer("Value(key) to Number").Tokens).Parse) is ("key")
-	BareCalls.Names(SyntaxParser(Tokenizer("parts.Add(Point(p, Y = q))").Tokens).Parse) is ("parts", "p", "q")
-	BareCalls.Names(SyntaxNode("Call", "to", SyntaxParser(Tokenizer("f(p, q)").Tokens).Parse.children)) is ("p", "q")
+Names(node Node) Texts
+	BareCalls.Names(Parser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
+	BareCalls.Names(Parser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
+	BareCalls.Names(Parser(Tokenizer("Value(key) to Number").Tokens).Parse) is ("key")
+	BareCalls.Names(Parser(Tokenizer("parts.Add(Point(p, Y = q))").Tokens).Parse) is ("parts", "p", "q")
+	BareCalls.Names(Node("Call", "to", Parser(Tokenizer("f(p, q)").Tokens).Parse.children)) is ("p", "q")
 	if node.Kind is in ("Body", "Identifier")
 		return node.Kind is "Body" then List(Text) else Tokenizer(node.text).Tokens
 	isCast = node.Kind is "Binary" and node.text is "to"
@@ -54,7 +54,7 @@ Issue(name Text, scope Scope, current Scope) Text
 	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
 IsType(name Text) Boolean
 	Requiring.IsType("Count") and Requiring.IsType("Counts") and Requiring.IsType("Twice") is false
-	Instantiation(inference.types).IsTypeName(SyntaxNode("Identifier", name), KnownTypes.NoMembers)
+	Instantiation(inference.types).IsTypeName(Node("Identifier", name), KnownTypes.NoMembers)
 Instance(owner Text, name Text) Text
 	Requiring.Instance("Count", "Twice") is "Count"
 	Requiring.Instance("Count", "Missing") is ""
@@ -136,11 +136,11 @@ Reach(bodies MethodBodies, statements ScopedStatements, header Number) Texts
 		read = read + (isOwn and isOpen and isTesting is false then Sure(value.statement) else List(Text))
 		isOpen = isOpen and (isOwn and isTesting is false and value.statement.Kind is in ("If", "Return")) is false
 	read.Unique
-Sure(node SyntaxNode) Texts
-	BareCalls.Sure(SyntaxParser(Tokenizer("a > 0 then b else c").Tokens).Parse) is ("a")
-	BareCalls.Sure(SyntaxParser(Tokenizer("a and b").Tokens).Parse) is ("a")
-	BareCalls.Sure(SyntaxParser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
-	BareCalls.Sure(SyntaxParser(Tokenizer("1 + Go(a then b else c)").Tokens).Parse) is ("Go", "a")
+Sure(node Node) Texts
+	BareCalls.Sure(Parser(Tokenizer("a > 0 then b else c").Tokens).Parse) is ("a")
+	BareCalls.Sure(Parser(Tokenizer("a and b").Tokens).Parse) is ("a")
+	BareCalls.Sure(Parser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
+	BareCalls.Sure(Parser(Tokenizer("1 + Go(a then b else c)").Tokens).Parse) is ("Go", "a")
 	isChoice = node.Kind is "Binary" and node.text is in ("then", "else", "and", "or")
 	if node.children.Length > 0 and (isChoice or node.Kind is in ("If", "For"))
 		return Sure(node.children.First)

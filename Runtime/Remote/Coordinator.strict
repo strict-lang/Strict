@@ -66,7 +66,7 @@ Chosen(words Texts) Text
 	if words.Length > 0 and words(0) is "need"
 		return Admit(Need.Parsed(words), Seen)
 	busy = "busy\t" + busyJob + "\t" + (busyJob is "" then "" else busyLabel)
-	words.Length > 0 and words(0) is "status" then busy else RemoteRun.AnswerWords(words, Seen)
+	words.Length > 0 and words(0) is "status" then busy else PeerRun.AnswerWords(words, Seen)
 Finish(word Text) Text
 	Coordinator(busyJob = "video", busyLabel = "H3Image").Finish("done") is "ok"
 	wantsFree = word is not "done"

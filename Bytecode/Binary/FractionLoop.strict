@@ -1,10 +1,10 @@
 constant Sample = BodyParser("Run", "\tmutable pi = 0", "\tfor Range(1, rounds + 1)", "\t\tpi = pi + (1 - 2 * (value % 2)) / (2 * value + 1)").Method(1).children(1)
-constant Odd = SyntaxParser(Tokenizer("2 * value + 1").Tokens).Parse
-constant Doubled = SyntaxParser(Tokenizer("2 * value").Tokens).Parse
-constant Next = SyntaxParser(Tokenizer("value + 1").Tokens).Parse
-constant One = SyntaxNode("Number", "1")
+constant Odd = Parser(Tokenizer("2 * value + 1").Tokens).Parse
+constant Doubled = Parser(Tokenizer("2 * value").Tokens).Parse
+constant Next = Parser(Tokenizer("value + 1").Tokens).Parse
+constant One = Node("Number", "1")
 constant PlainSum = BodyParser("Run", "\tmutable sum = 0", "\tfor Range(0, rounds)", "\t\tsum = sum + value").Method(1).children(1)
-Merge(loop SyntaxNode) SyntaxNode
+Merge(loop Node) Node
 	FractionLoop.Merge(PlainSum).Kind is "For"
 	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf("2500") > 0
 	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf("sum = sum + -2") > 0
@@ -13,7 +13,7 @@ Merge(loop SyntaxNode) SyntaxNode
 		return loop
 	parts = (term.children(0) to Text) is "1 - 2 * (value % 2)" then Linear(term.children(1), "value") else ""
 	parts is "" or Bound(loop).Kind is not "Number" then loop else Build(loop, parts)
-Term(loop SyntaxNode) SyntaxNode
+Term(loop Node) Node
 	FractionLoop.Term(Sample) to Text is "(1 - 2 * (value % 2)) / (2 * value + 1)"
 	FractionLoop.Term(PlainSum) to Text is "value"
 	body = loop.Kind is "For" then loop.children.Last else loop
@@ -24,11 +24,11 @@ Term(loop SyntaxNode) SyntaxNode
 	if sum.Kind is not "Binary" or sum.text is not "+" or sum.children(0).text is not statement.children(0).text
 		return statement
 	sum.children(1)
-Bound(loop SyntaxNode) SyntaxNode
+Bound(loop Node) Node
 	FractionLoop.Bound(Sample) to Text is "1" and FractionLoop.Bound(Odd).Kind is "Binary"
 	count = loop.Kind is "For" then loop.children(0) else loop
 	count.Kind is "Call" and count.text is "Range" and count.children.Length is 2 then count.children(0) else loop
-Linear(node SyntaxNode, name Text) Text
+Linear(node Node, name Text) Text
 	FractionLoop.Linear(Odd, "value") is "2*1" and FractionLoop.Linear(Doubled, "value") is "2*0"
 	FractionLoop.Linear(Next, "value") is "" and FractionLoop.Linear(One, "value") is ""
 	if node.Kind is "Binary" and node.text is "*"
@@ -41,86 +41,83 @@ Linear(node SyntaxNode, name Text) Text
 	product = left.Kind is "Binary" then Product(left, name) else right.Kind is "Binary" then Product(right, name) else ""
 	offset = left.Kind is "Number" then left.text else (right.Kind is "Number" then right.text else "")
 	product is "" or offset is "" then "" else product + "*" + offset
-Product(node SyntaxNode, name Text) Text
+Product(node Node, name Text) Text
 	FractionLoop.Product(Doubled, "value") is "2" and FractionLoop.Product(Doubled, "x") is ""
 	left = node.children(0)
 	right = node.children(1)
 	if left.Kind is "Number" and right.Kind is "Identifier" and right.text is name
 		return left.text
 	right.Kind is "Number" and left.Kind is "Identifier" and left.text is name then right.text else ""
-Build(loop SyntaxNode, parts Text) SyntaxNode
+Build(loop Node, parts Text) Node
 	FractionLoop.Build(Sample, "2*1").children.Length is 6
 	coefficient = parts.Split("*")(0)
 	offset = parts.Split("*")(1)
 	start = loop.children(0).children(0)
 	tail = start.text.EndsWith("0") or start.text.EndsWith("2") or start.text.EndsWith("4")
 	factor = tail or start.text.EndsWith("6") or start.text.EndsWith("8") then coefficient else "-" + coefficient
-	name = SyntaxNode("Identifier", loop.children.Last.children(0).children(0).text)
-	summed = SyntaxNode("MethodCall", "Sum", List(SyntaxNode) + SyntaxNode("Identifier", "forResult"))
-	total = SyntaxNode("Reassignment", "", (name, Bin("+", name, summed)))
-	setup = Blocks(loop).children + (List(SyntaxNode) + Group(loop, Inner(start, coefficient, offset, factor)))
-	SyntaxNode("Body", "", setup + (List(SyntaxNode) + Rest(loop, start)) + (List(SyntaxNode) + total))
-Blocks(loop SyntaxNode) SyntaxNode
+	name = Node("Identifier", loop.children.Last.children(0).children(0).text)
+	summed = Node("MethodCall", "Sum", List(Node) + Node("Identifier", "forResult"))
+	total = Node("Reassignment", "", (name, Bin("+", name, summed)))
+	setup = Blocks(loop).children + (List(Node) + Group(loop, Inner(start, coefficient, offset, factor)))
+	Node("Body", "", setup + (List(Node) + Rest(loop, start)) + (List(Node) + total))
+Blocks(loop Node) Node
 	FractionLoop.Blocks(Sample).children(0) to Text is "let blocks = ((rounds + 1 - 1) / 4).Floor()"
 	start = loop.children(0).children(0)
 	end = loop.children(0).children(1)
-	quarter = Bin("/", start.text is "0" then end else Bin("-", end, start), SyntaxNode("Number", "4"))
-	blocks = SyntaxNode("MethodCall", "Floor", List(SyntaxNode) + quarter)
-	divided = Bin("/", SyntaxNode("Identifier", "blocks"), SyntaxNode("Number", "2500"))
-	width = SyntaxNode("MethodCall", "Floor", List(SyntaxNode) + divided)
-	times = Bin("*", SyntaxNode("Identifier", "width"), SyntaxNode("Number", "2500"))
-	extra = Bin("-", SyntaxNode("Identifier", "blocks"), times)
-	one = SyntaxNode("Declaration", "let blocks", List(SyntaxNode) + blocks)
-	two = SyntaxNode("Declaration", "let width", List(SyntaxNode) + width)
-	SyntaxNode("Body", "", (one, two, SyntaxNode("Declaration", "let extra", List(SyntaxNode) + extra)))
-Group(loop SyntaxNode, added SyntaxNode) SyntaxNode
+	quarter = Bin("/", start.text is "0" then end else Bin("-", end, start), Node("Number", "4"))
+	blocks = Node("MethodCall", "Floor", List(Node) + quarter)
+	divided = Bin("/", Node("Identifier", "blocks"), Node("Number", "2500"))
+	width = Node("MethodCall", "Floor", List(Node) + divided)
+	times = Bin("*", Node("Identifier", "width"), Node("Number", "2500"))
+	extra = Bin("-", Node("Identifier", "blocks"), times)
+	one = Node("Declaration", "let blocks", List(Node) + blocks)
+	two = Node("Declaration", "let width", List(Node) + width)
+	Node("Body", "", (one, two, Node("Declaration", "let extra", List(Node) + extra)))
+Group(loop Node, added Node) Node
 	FractionLoop.Group(Sample, FractionLoop.Inner(One, "2", "1", "-2")).text is "slices"
 	parsed = BodyParser("Run", "\tvalue is 0 then extra else 0").Block(1, 1).children(0)
-	count = Bin("+", SyntaxNode("Identifier", "width"), parsed)
+	count = Bin("+", Node("Identifier", "width"), parsed)
 	chosen = BodyParser("Run", "\tvalue is 0 then blocks - count else (2499 - value) * width").Block(1, 1)
 	high = BodyParser("Run", "\tlow + count - 1").Block(1, 1).children(0)
-	range = SyntaxNode("Call", "Range", (high, Bin("-", SyntaxNode("Identifier", "low"), SyntaxNode("Number", "1"))))
-	inner = SyntaxNode("For", loop.text, (range, added), loop.line)
-	opening = SyntaxNode("Declaration", "let count", List(SyntaxNode) + count)
-	placed = SyntaxNode("Declaration", "let low", List(SyntaxNode) + chosen.children(0))
-	zero = SyntaxNode("Declaration", "mutable sum", List(SyntaxNode) + SyntaxNode("Number", "0"))
-	body = SyntaxNode("Body", "", (opening, placed, zero, inner, SyntaxNode("Identifier", "sum")))
-	SyntaxNode("For", "slices", (SyntaxNode("Number", "2500"), body))
-Rest(loop SyntaxNode, start SyntaxNode) SyntaxNode
+	range = Node("Call", "Range", (high, Bin("-", Node("Identifier", "low"), Node("Number", "1"))))
+	inner = Node("For", loop.text, (range, added), loop.line)
+	opening = Node("Declaration", "let count", List(Node) + count)
+	placed = Node("Declaration", "let low", List(Node) + chosen.children(0))
+	zero = Node("Declaration", "mutable sum", List(Node) + Node("Number", "0"))
+	body = Node("Body", "", (opening, placed, zero, inner, Node("Identifier", "sum")))
+	Node("For", "slices", (Node("Number", "2500"), body))
+Rest(loop Node, start Node) Node
 	end = loop.children(0).children(1)
-	range = SyntaxNode("Call", "Range", (Shift(start, "blocks"), end))
-	SyntaxNode("For", loop.text, (range, loop.children.Last), loop.line)
-Inner(start SyntaxNode, coefficient Text, offset Text, factor Text) SyntaxNode
-	origin = SyntaxNode("Declaration", "let origin", List(SyntaxNode) + Shift(start, "value"))
-	first = SyntaxNode("Declaration", "let first", List(SyntaxNode) + Widen(coefficient, offset))
-	step = Bin("+", SyntaxNode("Identifier", "first"), SyntaxNode("Number", coefficient))
-	left = SyntaxNode("Declaration", "let left", List(SyntaxNode) + Bin("*", SyntaxNode("Identifier", "first"), step))
-	right = SyntaxNode("Declaration", "let right", List(SyntaxNode) + Sides(coefficient))
-	added = Bin("+", SyntaxNode("Identifier", "sum"), Ratio(factor))
-	update = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "sum"), added))
-	SyntaxNode("Body", "", (origin, first, left, right, update))
-Widen(coefficient Text, offset Text) SyntaxNode
-	scaled = Bin("*", SyntaxNode("Number", coefficient), SyntaxNode("Identifier", "origin"))
-	Bin("+", scaled, SyntaxNode("Number", offset))
-Sides(coefficient Text) SyntaxNode
-	near = Bin("+", SyntaxNode("Identifier", "first"), Scale("2", coefficient))
-	Bin("*", near, Bin("+", SyntaxNode("Identifier", "first"), Scale("3", coefficient)))
-Ratio(factor Text) SyntaxNode
-	sum = Bin("+", SyntaxNode("Identifier", "left"), SyntaxNode("Identifier", "right"))
-	prod = Bin("*", SyntaxNode("Identifier", "left"), SyntaxNode("Identifier", "right"))
-	Bin("/", Bin("*", SyntaxNode("Number", factor), sum), prod)
-Shift(start SyntaxNode, name Text) SyntaxNode
-	FractionLoop.Shift(SyntaxNode("Number", "0"), "v") to Text is "4 * v"
+	Node("For", loop.text, (Node("Call", "Range", (Shift(start, "blocks"), end)), loop.children.Last), loop.line)
+Inner(start Node, coefficient Text, offset Text, factor Text) Node
+	origin = Node("Declaration", "let origin", List(Node) + Shift(start, "value"))
+	first = Node("Declaration", "let first", List(Node) + Widen(coefficient, offset))
+	step = Bin("+", Node("Identifier", "first"), Node("Number", coefficient))
+	left = Node("Declaration", "let left", List(Node) + Bin("*", Node("Identifier", "first"), step))
+	right = Node("Declaration", "let right", List(Node) + Sides(coefficient))
+	added = Bin("+", Node("Identifier", "sum"), Ratio(factor))
+	Node("Body", "", (origin, first, left, right, Node("Reassignment", "", (Node("Identifier", "sum"), added))))
+Widen(coefficient Text, offset Text) Node
+	Bin("+", Bin("*", Node("Number", coefficient), Node("Identifier", "origin")), Node("Number", offset))
+Sides(coefficient Text) Node
+	near = Bin("+", Node("Identifier", "first"), Scale("2", coefficient))
+	Bin("*", near, Bin("+", Node("Identifier", "first"), Scale("3", coefficient)))
+Ratio(factor Text) Node
+	sum = Bin("+", Node("Identifier", "left"), Node("Identifier", "right"))
+	prod = Bin("*", Node("Identifier", "left"), Node("Identifier", "right"))
+	Bin("/", Bin("*", Node("Number", factor), sum), prod)
+Shift(start Node, name Text) Node
+	FractionLoop.Shift(Node("Number", "0"), "v") to Text is "4 * v"
 	FractionLoop.Shift(One, "v") to Text is "1 + 4 * v"
-	span = Bin("*", SyntaxNode("Number", "4"), SyntaxNode("Identifier", name))
+	span = Bin("*", Node("Number", "4"), Node("Identifier", name))
 	start.text is "0" then span else Bin("+", start, span)
-Scale(times Text, coefficient Text) SyntaxNode
+Scale(times Text, coefficient Text) Node
 	FractionLoop.Scale("2", "2").text is "4" and FractionLoop.Scale("3", "2").text is "6"
 	FractionLoop.Scale("2", "3") to Text is "2 * 3"
 	if coefficient is "2" and times is "2"
-		return SyntaxNode("Number", "4")
+		return Node("Number", "4")
 	if coefficient is "2" and times is "3"
-		return SyntaxNode("Number", "6")
-	Bin("*", SyntaxNode("Number", times), SyntaxNode("Number", coefficient))
-Bin(op Text, left SyntaxNode, right SyntaxNode) SyntaxNode
-	SyntaxNode("Binary", op, (left, right))
+		return Node("Number", "6")
+	Bin("*", Node("Number", times), Node("Number", coefficient))
+Bin(op Text, left Node, right Node) Node
+	Node("Binary", op, (left, right))

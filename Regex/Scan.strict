@@ -1,18 +1,18 @@
-has steps List(RegexStep)
+has steps List(MatchStep)
 has text Text
-constant Plus = RegexScan(RegexParser("a+b").Parsed, "xaab")
-constant Pair = RegexScan(RegexParser("(\w+)=(\w*)").Parsed, "say a, b=c")
+constant Plus = Scan(PatternParser("a+b").Parsed, "xaab")
+constant Pair = Scan(PatternParser("(\w+)=(\w*)").Parsed, "say a, b=c")
 Start(origin Number) Number
 	Plus.Start(0) is 1 and Plus.Start(2) is 2 and Plus.Start(3) is Number.NotFound
-	Pair.Start(0) is 7 and RegexScan(RegexParser("a+b").Parsed, "xxxxxaab").Start(0) is 5
-	RegexScan(RegexParser("^b").Parsed, "ab").Start(0) is Number.NotFound
-	RegexScan(RegexParser("b$").Parsed, "abb").Start(0) is 2
-	RegexScan(RegexParser("").Parsed, "x").Start(1) is 1
-	RegexScan(RegexParser("ab|b").Parsed, "cab").Start(0) is 1
-	RegexScan(RegexParser("a|bc").Parsed, "abc").Start(0) is 0
-	RegexScan(RegexParser("xab|a").Parsed, "xab").Start(0) is 0
-	RegexScan(RegexParser("xay|a").Parsed, "xaz").Start(0) is 1
-	RegexScan(RegexParser("^a").Parsed, "ab").Start(0) is 0 and RegexScan(RegexParser("^a").Parsed, "aa").Start(1) is -1
+	Pair.Start(0) is 7 and Scan(PatternParser("a+b").Parsed, "xxxxxaab").Start(0) is 5
+	Scan(PatternParser("^b").Parsed, "ab").Start(0) is Number.NotFound
+	Scan(PatternParser("b$").Parsed, "abb").Start(0) is 2
+	Scan(PatternParser("").Parsed, "x").Start(1) is 1
+	Scan(PatternParser("ab|b").Parsed, "cab").Start(0) is 1
+	Scan(PatternParser("a|bc").Parsed, "abc").Start(0) is 0
+	Scan(PatternParser("xab|a").Parsed, "xab").Start(0) is 0
+	Scan(PatternParser("xay|a").Parsed, "xaz").Start(0) is 1
+	Scan(PatternParser("^a").Parsed, "ab").Start(0) is 0 and Scan(PatternParser("^a").Parsed, "aa").Start(1) is -1
 	mutable threads = List(Number)
 	mutable found = Number.NotFound
 	for Range(origin, text.Length + 1)
@@ -27,7 +27,7 @@ MatchAt(pairs Numbers) Number
 	Plus.MatchAt((0, 1, 2, 5)) is 2
 	Plus.MatchAt((0, 1)) is 2
 	for pairs
-		if index % 2 is 1 and steps(value).Kind is RegexStep.Match
+		if index % 2 is 1 and steps(value).Kind is MatchStep.Match
 			return index - 1
 	pairs.Length
 Step(pairs Numbers, at Number) Numbers
@@ -48,16 +48,16 @@ Join(pairs Numbers, step Number, origin Number, at Number) Numbers
 	Has(pairs, step) then pairs else Trace(pairs + origin + step, step, origin, at)
 Trace(pairs Numbers, step Number, origin Number, at Number) Numbers
 	Plus.Trace((1, 2), 2, 1, 2) is (1, 2, 1, 1, 1, 3)
-	RegexScan(RegexParser("^a").Parsed, "ba").Trace((1, 1), 1, 1, 1) is (1, 1)
+	Scan(PatternParser("^a").Parsed, "ba").Trace((1, 1), 1, 1, 1) is (1, 1)
 	kind = steps(step)
-	if kind.Kind is RegexStep.Split
+	if kind.Kind is MatchStep.Split
 		return Join(Join(pairs, step + kind.First, origin, at), step + kind.Second, origin, at)
-	if kind.Kind is RegexStep.Save
+	if kind.Kind is MatchStep.Save
 		return Join(pairs, step + 1, origin, at)
-	isBegun = kind.Kind is RegexStep.Begin and at is 0
-	isEnded = kind.Kind is RegexStep.End and at is text.Length
-	target = kind.Kind is RegexStep.Jump then step + kind.First else step + 1
-	kind.Kind is RegexStep.Jump or isBegun or isEnded then Join(pairs, target, origin, at) else pairs
+	isBegun = kind.Kind is MatchStep.Begin and at is 0
+	isEnded = kind.Kind is MatchStep.End and at is text.Length
+	target = kind.Kind is MatchStep.Jump then step + kind.First else step + 1
+	kind.Kind is MatchStep.Jump or isBegun or isEnded then Join(pairs, target, origin, at) else pairs
 Has(pairs Numbers, step Number) Boolean
 	Plus.Has((2, 1), 1) and Plus.Has((2, 1), 2) is false
 	Plus.Has((2, 1, 4, 3), 3)

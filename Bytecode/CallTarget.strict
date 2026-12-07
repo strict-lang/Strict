@@ -11,7 +11,7 @@ constant Ranges = CallTarget(KnownTypes(List(Text) + "Range", NoScopes, NoScopes
 constant Overloaded = CallTarget(NoTypes, TypeShape("Members Number", "\tMembers(1)", "Members(lines Number) Number", "\tlines"), "Strict/C", List(Text))
 constant Hiding = CallTarget(NoTypes, TypeShape("C(first Number) Number", "	first"), "Strict/C", List(Text))
 constant Worded = CallTarget(NoTypes, TypeShape("has counts Numbers", "from(words Texts)", "	(words.Length)"), "Strict/C/Worded", List(Text))
-constant BareError = SyntaxNode("Identifier", "Error")
+constant BareError = Node("Identifier", "Error")
 constant Plain = CallTarget(NoTypes, Greeter, "Strict/Examples/Greeter", ("Strict/Logger", "Strict/Examples/Helper"))
 constant Counting = CallTarget(KnownTypes.Sample, Greeter, "Strict/C", List(Text))
 constant Optioned = CallTarget(KnownTypes.Options, Greeter, "Strict/C", List(Text))
@@ -135,16 +135,16 @@ Header(name Text) HeaderTokens
 		if value.StartsWith(name) and shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name
 			return HeaderTokens(Tokenizer(value).Tokens)
 	HeaderTokens(List(Text))
-WithErrorArguments(node SyntaxNode, scope Scope) SyntaxNode
+WithErrorArguments(node Node, scope Scope) Node
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope) to Text is "Error(\"Run\", List(Stacktrace))"
-	Plain.WithErrorArguments(SyntaxNode("Identifier", "x"), MethodCodegen.InRun.scope) to Text is "x"
-	Plain.WithErrorArguments(SyntaxNode("Call", "Error", BareError), MethodCodegen.InRun.scope).children.Length is 1
+	Plain.WithErrorArguments(Node("Identifier", "x"), MethodCodegen.InRun.scope) to Text is "x"
+	Plain.WithErrorArguments(Node("Call", "Error", BareError), MethodCodegen.InRun.scope).children.Length is 1
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children(0).Kind is "Text"
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children(1).children(0).Kind is "Identifier"
 	if node.text is not "Error" or node.children.Length > 0
 		return node
-	constant stacktraces = SyntaxNode("Call", "List", SyntaxNode("Identifier", "Stacktrace"))
-	SyntaxNode("Call", "Error", (SyntaxNode("Text", "\"" + scope.TypeOf(CodeBlock.ErrorMarker) + "\""), stacktraces))
+	constant stacktraces = Node("Call", "List", Node("Identifier", "Stacktrace"))
+	Node("Call", "Error", (Node("Text", "\"" + scope.TypeOf(CodeBlock.ErrorMarker) + "\""), stacktraces))
 ImplicitOwner(name Text, scope Scope) Text
 	Plain.ImplicitOwner("x", Scope(("value", "outer"), ("A", "A"))) is "value"
 	Plain.ImplicitOwner("x", Scope(List(Text) + "value", List(Text) + "A")) is ""

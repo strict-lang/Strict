@@ -6,7 +6,7 @@ constant MaxCharacters = 120
 constant MaxMethods = 18
 constant MaxMembers = 15
 constant MaxConstants = 40
-constant MinusPrecedence = SyntaxNode("Binary", "-").Precedence
+constant MinusPrecedence = Node("Binary", "-").Precedence
 constant ConstantsAToH = ("constant A", "constant B", "constant C", "constant D", "constant E", "constant F", "constant G", "constant H")
 constant ConstantsIToP = ("constant I", "constant J", "constant K", "constant L", "constant M", "constant N", "constant O", "constant P")
 constant OnlyConstants = Limits(ConstantsAToH + ConstantsIToP, false)
@@ -116,7 +116,7 @@ IsZeroMinus(tokens Texts, index Number) Boolean
 	Sample.IsZeroMinus(("=", "0", "+", "b"), 1) is false
 	Sample.IsZeroMinus(("return", "0", "-", "b"), 1)
 	before = index is 0 then "(" else tokens(index - 1)
-	precedence = SyntaxNode("Binary", before).Precedence
+	precedence = Node("Binary", before).Precedence
 	opening = before is in ("(", ",", "=", "not", "return", "if") or precedence > 0 and precedence < MinusPrecedence
 	tokens(index) is "0" and tokens(index + 1) is "-" and opening
 Operand(tokens Texts, start Number) Text

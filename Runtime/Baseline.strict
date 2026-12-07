@@ -139,7 +139,7 @@ IsBase Boolean
 	File((folder is "" then "." else folder) + "/Any.strict").Exists
 IsExcluded Boolean
 	Baseline(Mutants("Compiler/NativeBuild.strict")).IsExcluded
-	Baseline(Mutants(".\\Bytecode\\BinaryNames.strict")).IsExcluded
+	Baseline(Mutants(".\\Bytecode\\EntryNames.strict")).IsExcluded
 	Baseline(Mutants("Expressions/Syntax/Tokenizer.strict")).IsExcluded is false
 	Baseline(Mutants("Math/MlirLike.strict")).IsExcluded is false
 	Baseline(Mutants("Probe/MatrixSpeed.strict")).IsExcluded

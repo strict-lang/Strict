@@ -1,7 +1,7 @@
 has inference TypeInference
 constant Sizing = TextJoins(ArgumentTypes.Sizing.inference)
 constant Named = Scope(("name", "names"), ("Text", "Texts"))
-constant Listed = SyntaxParser(Tokenizer("\"a\" + names").Tokens).Parse
+constant Listed = Parser(Tokenizer("\"a\" + names").Tokens).Parse
 constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)", "isOpen >= 0")
 constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
@@ -21,11 +21,11 @@ constant Refused = "OperatorNeedsOneMember: letter is a Letter of number, name" 
 constant Joined = "ListToTextMustBeExplicit: \"a\" + names converts the list names implicitly, write names to Text"
 constant Issues = (Sizing.Issue(Parse(0), Named, Named), Sizing.Issue(Parse(1), Named, Named))
 constant Passes = (Sizing.Issue(Parse(2), Named, Named), Sizing.Issue(Parse(3), Named, Named), Sizing.Issue(Parse(4), Named, Named), Sizing.Issue(Parse(5), Named, Named), Sizing.Issue(Parse(6), Named, Named))
-Issue(node SyntaxNode, scope Scope, current Scope) Text
+Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(Listed, Named, Named).EndsWith(": \"a\" + names converts the list names implicitly, write names to Text")
 	Issues(0).StartsWith("ListToTextMustBeExplicit") and Issues(1).StartsWith("ListToTextMustBeExplicit")
 	Passes is ("", "", "", "", "")
-	Sizing.Issue(SyntaxNode("Call", "+"), Named, Named) is ""
+	Sizing.Issue(Node("Call", "+"), Named, Named) is ""
 	Operating.Issue(Parse(7), None, None) is "ArgumentTypeMismatch: Number.- got a Text for a Number"
 	Operating.Issue(Parse(8), None, None) is "MethodNotFound: Text.-"
 	Operating.Issue(Parse(9), None, None) is "" and Operating.Issue(Parse(10), None, None) is ""
@@ -33,9 +33,9 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	joined = Join(node, scope, current)
 	several = joined is "" then Several(node, scope, current) else joined
 	several is "" then Operator(node, scope, current) else several
-Join(node SyntaxNode, scope Scope, current Scope) Text
+Join(node Node, scope Scope, current Scope) Text
 	Sizing.Join(Listed, Named, Named) is Joined
-	Sizing.Join(SyntaxParser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
+	Sizing.Join(Parser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
 	Sizing.Join(Parse(6), Named, Named) is ""
 	if node.Kind is not "Binary" or node.text is not "+"
 		return ""
@@ -44,7 +44,7 @@ Join(node SyntaxNode, scope Scope, current Scope) Text
 	right = node.children.Last
 	advice = " implicitly, write " + right + " to Text"
 	isList then "ListToTextMustBeExplicit: " + node + " converts the list " + right + advice else ""
-Operator(node SyntaxNode, scope Scope, current Scope) Text
+Operator(node Node, scope Scope, current Scope) Text
 	Operating.Operator(Parse(9), None, None) is ""
 	if node.Kind is not "Binary" or node.text is not in Operators or node.children.Length is not 2
 		return ""
@@ -57,12 +57,12 @@ Operator(node SyntaxNode, scope Scope, current Scope) Text
 		return ""
 	refused = Refuse(node, left, right)
 	refused is "" then Compare(node, left, right) else refused
-Refuse(node SyntaxNode, left Text, right Text) Text
-	Operating.Refuse(SyntaxParser(Tokenizer("c * 2").Tokens).Parse, "Character", "Number") is Arithmetic
-	Operating.Refuse(SyntaxParser(Tokenizer("1 + c").Tokens).Parse, "Number", "Character") is Coded
-	Operating.Refuse(SyntaxParser(Tokenizer("c > 2").Tokens).Parse, "Character", "Number") is ""
-	Operating.Refuse(SyntaxParser(Tokenizer("c + \"a\"").Tokens).Parse, "Character", "Text") is ""
-	Operating.Refuse(SyntaxParser(Tokenizer("Length - 1").Tokens).Parse, "Character", "Number") is ""
+Refuse(node Node, left Text, right Text) Text
+	Operating.Refuse(Parser(Tokenizer("c * 2").Tokens).Parse, "Character", "Number") is Arithmetic
+	Operating.Refuse(Parser(Tokenizer("1 + c").Tokens).Parse, "Number", "Character") is Coded
+	Operating.Refuse(Parser(Tokenizer("c > 2").Tokens).Parse, "Character", "Number") is ""
+	Operating.Refuse(Parser(Tokenizer("c + \"a\"").Tokens).Parse, "Character", "Text") is ""
+	Operating.Refuse(Parser(Tokenizer("Length - 1").Tokens).Parse, "Character", "Number") is ""
 	first = node.children(0)
 	if first.Kind is "Identifier" and first.text(0).Lower is not first.text(0)
 		return ""
@@ -72,7 +72,7 @@ Refuse(node SyntaxNode, left Text, right Text) Text
 	isCoded = left is "Number" and right is "Character" and node.text is in ("+", "-", "*", "/", "%", "^")
 	coded = "ArgumentTypeMismatch: Number." + node.text + " got a Character, write " + (node.children(1) to Text)
 	isCoded then coded + ".number" else ""
-Compare(node SyntaxNode, left Text, right Text) Text
+Compare(node Node, left Text, right Text) Text
 	Operating.Compare(Parse(9), "Number", "Text").StartsWith("ArgumentTypeMismatch: Number.-")
 	Operating.Compare(Parse(9), "Number", "Number") is ""
 	Operating.Compare(Parse(9), "Missing", "Number") is ""
@@ -93,7 +93,7 @@ Compare(node SyntaxNode, left Text, right Text) Text
 	if parameter is "" or checker.IsMismatch(right, parameter) is false
 		return ""
 	"ArgumentTypeMismatch: " + left + "." + node.text + " got a " + right + " for a " + parameter
-Several(node SyntaxNode, scope Scope, current Scope) Text
+Several(node Node, scope Scope, current Scope) Text
 	Split.Several(Use(0), Lettered, None) is Refused
 	Split.Several(Use(1), Lettered, None) is Refused and Split.Several(Use(2), Lettered, None) is Refused
 	Split.Several(Use(3), Lettered, None) is "" and Split.Several(Use(4), Lettered, None) is ""
@@ -101,8 +101,8 @@ Several(node SyntaxNode, scope Scope, current Scope) Text
 	Split.Several(Use(7), Lettered, None) is Refused and Split.Several(Use(8), Lettered, None) is ""
 	Split.Several(Use(9), Lettered, None) is "" and Split.Several(Use(10), Lettered, None) is ""
 	Split.Several(Use(11), Lettered, None) is "" and Split.Several(Use(12), Lettered, None) is ""
-	Split.Several(SyntaxNode("MethodCall", "+", Use(0).children), Lettered, None) is ""
-	Split.Several(SyntaxNode("Binary", "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
+	Split.Several(Node("MethodCall", "+", Use(0).children), Lettered, None) is ""
+	Split.Several(Node("Binary", "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
 	if node.Kind is not "Binary" or node.text is not in Operators + "is" or node.children.Length is not 2
 		return ""
 	for node.children
@@ -126,9 +126,9 @@ IsBorrowed(type Text, operator Text, position Number) Boolean
 	if isSeveral is false or type is "Error" or Instantiation.IsBaseName(type)
 		return false
 	position > 0 or operator is "is" or ArgumentTypes(inference).Owner(type, operator) is not type
-Use(at Number) SyntaxNode
+Use(at Number) Node
 	Use(0) to Text is "letter + 1"
-	SyntaxParser(Tokenizer(Uses(at)).Tokens).Parse
-Parse(at Number) SyntaxNode
+	Parser(Tokenizer(Uses(at)).Tokens).Parse
+Parse(at Number) Node
 	Parse(4) to Text is "name + name"
-	SyntaxParser(Tokenizer(Joins(at)).Tokens).Parse
+	Parser(Tokenizer(Joins(at)).Tokens).Parse

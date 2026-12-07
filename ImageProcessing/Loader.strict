@@ -1,0 +1,25 @@
+has path Text
+constant Strips = "Compiler/output/LoaderStrips.jpg"
+constant Short = "Compiler/output/LoaderShort.jpg"
+Loaded Image slow
+	Loader("ImageProcessing/4x4.png").Loaded.Size is Size(4, 4)
+	Loader("ImageProcessing/Digit.jpg").Loaded.Size is Size(28, 28)
+	Loader("ImageProcessing/Progressive.jpg").Loaded.Size is Size(48, 16)
+	Image(Size(ImageCodec.Width(path), ImageCodec.Height(path)), Colors(ImageCodec.Pixels(path, 4)))
+Colors(bytes Numbers) List(ColorValue)
+	Loader("").Colors((51, 102, 153, 204)) is List(ColorValue) + ColorValue(0.2, 0.4, 0.6, 0.8)
+	Loader("").Colors((0, 0, 0, 255, 255, 255, 255, 0)).Last is ColorValue(1, 1, 1, 0)
+	for bytes.Length / 4
+		Color(bytes, index * 4)
+Color(bytes Numbers, at Number) ColorValue
+	Loader("").Color((1, 51, 102, 153, 204), 1) is ColorValue(0.2, 0.4, 0.6, 0.8)
+	ColorValue(bytes(at) / Byte.Max, bytes(at + 1) / Byte.Max, bytes(at + 2) / Byte.Max, bytes(at + 3) / Byte.Max)
+Grays Numbers slow
+	Loader("ImageProcessing/Digit.jpg").Grays.Length is 784
+	ImageCodec.SaveJpeg(Strips, ImageCodec.Pixels("ImageProcessing/Digit.jpg", 3) / Byte.Max, 7, 100) is not Error
+	ImageCodec.Width(Strips) is 7
+	ImageCodec.Height(Strips) is 112
+	ImageCodec.SaveJpeg(Short, ImageCodec.Pixels("ImageProcessing/Progressive.jpg", 3) / Byte.Max, 48, 90) is not Error
+	Loader(Strips).Grays.Sum.IsNearlyEqual(Loader("ImageProcessing/Digit.jpg").Grays.Sum, 1)
+	for ImageCodec.Pixels(path, 1)
+		value / Byte.Max

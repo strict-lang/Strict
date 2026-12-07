@@ -5,18 +5,18 @@ constant Boxes = KnownTypes(("Wrapped", "Halver", "Using"), BoxMembers, (KnownTy
 constant Using = ("has logger", "Through(wrapped Wrapped) Number", "\t1")
 constant Plain = Specialization(ValueCodegen(TypeInference(Boxes, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)), Scope(List(Text), List(Text)), CallTarget(Boxes, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
 constant Wrapping = CodeBlock.Empty.Declare("w", "Wrapped(Halver)")
-constant Passing = SyntaxParser(Tokenizer("Through(w)").Tokens).Parse
+constant Passing = Parser(Tokenizer("Through(w)").Tokens).Parse
 constant Coding = TypeCodegen("Strict/Boxes/Using", Using, TypeInference(Boxes, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)), List(Text))
 constant Unused = TypeEntry("Strict/Boxes/Using", List(MemberEntry), List(MethodEntry))
 constant Halving = "Through(Wrapped(Halver))"
 constant TraitMembers = (Scope("length", "Number"), Scope("elements", "Generics"), Scope("counter", "Counter"))
 constant Traits = KnownTypes(("Counter", "Many", "Tally"), TraitMembers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Traited = Specialization(ValueCodegen(TypeInference(Traits, (KnownTypes.NoMembers, KnownTypes.NoMembers)), Scope(List(Text), List(Text)), CallTarget(Traits, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
-constant Wrap = SyntaxParser(Tokenizer("Wrapped(w)").Tokens).Parse
+constant Wrap = Parser(Tokenizer("Wrapped(w)").Tokens).Parse
 constant Doubled = KnownTypes("Using", KnownTypes.NoMembers, Scope(("Through", "Through"), ("Number", "Number")), Scope(("Through", "Through types", "Through", "Through types"), ("wrapped", "Wrapped", "other", "Number")))
 constant Overloaded = Specialization(ValueCodegen(TypeInference(Doubled, List(Scope) + KnownTypes.NoMembers), Scope(List(Text), List(Text)), CallTarget(Doubled, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
 constant Targets = List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver), Number)"
-Sign(node SyntaxNode, owner Text, returnType Text, block CodeBlock) Texts
+Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Passing, "Using", "Number", Wrapping)(1) is Halving
 	Plain.Sign(Passing, "Using", "Number", CodeBlock.Empty.Declare("w", "Wrapped"))(1) is "Through"
 	Plain.Sign(Passing, "Using", "Number", Wrapping) is ("Strict/Boxes/Using", Halving, "Strict/Number", "wrapped")
@@ -26,7 +26,7 @@ Sign(node SyntaxNode, owner Text, returnType Text, block CodeBlock) Texts
 	parameters = values.target.ParameterTypes(node.text, owner, argumentTypes)
 	named = signature(1) is "from" then node.text else Name(node, parameters, owner, block)
 	named is node.text then signature else signature.Slice(0, 1) + named + signature.Slice(2, signature.Length - 2)
-Name(node SyntaxNode, parameters Texts, owner Text, block CodeBlock) Text
+Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"
 	Plain.Name(Passing, List(Text) + "Generic", "Using", CodeBlock.Empty.Declare("w", "Halver")) is "Through(Halver)"
@@ -39,7 +39,7 @@ Name(node SyntaxNode, parameters Texts, owner Text, block CodeBlock) Text
 		if actual.StartsWith(value + "(") or (value is "Generic" or trait) and actual is not in ("", "Generic", value)
 			actuals = actuals + actual
 	actuals.Length is 0 then node.text else node.text + "(" + Text.Combine(arguments) + ")"
-Arguments(node SyntaxNode, block CodeBlock) Texts
+Arguments(node Node, block CodeBlock) Texts
 	Plain.Start(("Through(wrapped Wrapped) Number", "	1", "Through(other Number) Number", "	2"), "Through(Number)") is 0
 	Plain.Specialize(Coding, 1, Halving).instructions.Length is 2
 	Plain.Complete(Coding, Unused, ("Strict/Boxes/Using." + Halving, "Strict/Boxes/Using." + Halving)).methods.Length is 1

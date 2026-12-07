@@ -46,12 +46,12 @@ Closed Texts
 	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", "other", instance)
 		closed = closed + ("\t" + value)
 	closed + "\ttestEqual0"
-Validations SyntaxNodes
+Validations Nodes
 	Sized.Validations.First to Text is "if Width is not Error and Width > 0 is false"
 	Sized.Validations.First.line is 1
 	Automatic(List(Text) + "has price Number with Step 0.01", "P", Instantiation.Pairing).Validations.Length is 0
 	Bitted.Validations.First to Text is "if x is not Error and x > 0 is false"
-	mutable result = List(Mutable(SyntaxNode))
+	mutable result = List(Mutable(Node))
 	for Stored
 		constraint = Constraint.Of(value)
 		if constraint is not ""

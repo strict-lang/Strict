@@ -5,9 +5,9 @@ constant Striped = "Compiler/output/ImageSaverStriped.png"
 Save(image Image) slow
 	Directory.Create("Compiler/output") is not Error
 	ImageSaver(Saved).Save(Corner) is not Error
-	ImageLoader(Saved).Loaded.Colors is Corner.Colors
+	Loader(Saved).Loaded.Colors is Corner.Colors
 	ImageSaver(Striped).Save(Image(Size(4, 64), ImageSaver("").Ramp(256))) is not Error
-	ImageLoader(Striped).Loaded.Colors is ImageSaver("").Ramp(256)
+	Loader(Striped).Loaded.Colors is ImageSaver("").Ramp(256)
 	ImageCodec.SavePng(path, Flat(image), image.Width)
 Ramp(count Number) List(ColorValue)
 	ImageSaver("").Ramp(2)(1) is ColorValue(1 / Byte.Max, (Byte.Max - 1) / Byte.Max, 1 / Byte.Max)

@@ -4,20 +4,20 @@ constant Numbered = Scope(("low", "elements"), ("Number", "Numbers"))
 constant Counts = KnownTypes(List(Text) + "Count", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Limit", "Increment"), ("Number", "Count")), List(Scope) + KnownTypes.NoMembers)
 constant Limited = SureCalls(TypeInference(Counts, List(Scope) + Scope(List(Text) + "Limit", List(Text) + "3")))
 constant Fielded = SureCalls(TypeInference(KnownTypes(List(Text) + "Count", List(Scope) + Scope("low", "Number"), List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers), List(Scope) + KnownTypes.NoMembers))
-constant Ranged = SyntaxParser(Tokenizer("Range(0, 1)").Tokens).Parse
+constant Ranged = Parser(Tokenizer("Range(0, 1)").Tokens).Parse
 constant Remainder = FileCheck.Parse("low % Limit")
-Calls(type Text, node SyntaxNode, scope Scope) Texts
+Calls(type Text, node Node, scope Scope) Texts
 	SureCalls.Calls("Demo", FileCheck.Parse("low * (low + 1)"), Numbered) is ("Number.*", "Number.+")
 	SureCalls.Calls("Demo", FileCheck.Parse("elements(0).Floor"), Numbered) is ("Number.Floor", "Index")
 	mutable keys = Direct(type, node, scope)
 	for node.children
 		keys = keys + Calls(type, value, scope)
 	keys
-Direct(type Text, node SyntaxNode, scope Scope) Texts
+Direct(type Text, node Node, scope Scope) Texts
 	SureCalls.Direct("Demo", FileCheck.Parse("low is 1"), Numbered).Length is 0
-	SureCalls.Direct("Demo", SyntaxNode("Text", "+"), Numbered).Length is 0
+	SureCalls.Direct("Demo", Node("Text", "+"), Numbered).Length is 0
 	SureCalls.Direct("Demo", Ranged, Numbered).Length is 0
-	Limited.Direct("Count", SyntaxNode("Identifier", "Increment"), Numbered) is ("Count.Increment")
+	Limited.Direct("Count", Node("Identifier", "Increment"), Numbered) is ("Count.Increment")
 	Limited.Direct("Count", Remainder, Numbered).Length is 0
 	if IsSafeDivision(type, node)
 		return List(Text)
@@ -26,34 +26,34 @@ Direct(type Text, node SyntaxNode, scope Scope) Texts
 	if node.Kind is "Call" and scope.TypeOf(node.text) is not ""
 		return List(Text) + "Index"
 	IsOwn(type, node, scope) then List(Text) + (type + "." + node.text) else List(Text)
-IsSafeDivision(type Text, node SyntaxNode) Boolean
+IsSafeDivision(type Text, node Node) Boolean
 	Limited.IsSafeDivision("Count", Remainder) and Limited.IsSafeDivision("Count", FileCheck.Parse("low / 2"))
 	Limited.IsSafeDivision("Other", FileCheck.Parse("low % Count.Limit"))
 	Limited.IsSafeDivision("Count", FileCheck.Parse("low / 0")) is false
 	Limited.IsSafeDivision("Count", FileCheck.Parse("low % high")) is false
 	Limited.IsSafeDivision("Count", FileCheck.Parse("low % Increment")) is false
 	Limited.IsSafeDivision("A", FileCheck.Parse("low + 2")) is false
-	Limited.IsSafeDivision("A", SyntaxNode("Text", "/")) is false
+	Limited.IsSafeDivision("A", Node("Text", "/")) is false
 	if node.Kind is not "Binary" or node.text is not in ("/", "%")
 		return false
 	divisor = node.children(1)
 	owner = divisor.Kind is "Member" then divisor.children(0).text else type
 	divisor.Kind is "Number" then divisor.text is not "0" else inference.ConstantOf(owner, divisor.text) is not ""
-IsOwn(type Text, node SyntaxNode, scope Scope) Boolean
-	Limited.IsOwn("Count", SyntaxNode("Identifier", "Increment"), Numbered)
-	Limited.IsOwn("Count", SyntaxNode("Identifier", "Increment"), Scope("Increment", "Number")) is false
-	Limited.IsOwn("Count", SyntaxNode("Text", "Increment"), Numbered) is false
+IsOwn(type Text, node Node, scope Scope) Boolean
+	Limited.IsOwn("Count", Node("Identifier", "Increment"), Numbered)
+	Limited.IsOwn("Count", Node("Identifier", "Increment"), Scope("Increment", "Number")) is false
+	Limited.IsOwn("Count", Node("Text", "Increment"), Numbered) is false
 	node.Kind is in ("Identifier", "Call") and scope.TypeOf(node.text) is "" and IsMethod(type, node.text)
 IsMethod(type Text, name Text) Boolean
 	Limited.IsMethod("Count", "Increment")
 	Limited.IsMethod("Count", "Limit") is false and Limited.IsMethod("Count", "Missing") is false
 	inference.types.MethodsOf(type).TypeOf(name) is not "" and inference.ConstantOf(type, name) is ""
-Key(receiver SyntaxNode, name Text, scope Scope, methods Scope) Texts
-	SureCalls.Key(SyntaxNode("Identifier", "elements"), "First", Numbered, Numbered) is ("List.First")
-	Limited.Key(SyntaxNode("Type", "Count"), "Limit", Numbered, Numbered).Length is 0
-	Limited.Key(SyntaxNode("Type", "Count"), "Increment", Numbered, Numbered) is ("Count.Increment")
-	Fielded.Key(SyntaxNode("Type", "Count"), "low", Numbered, Numbered).Length is 0
-	Fielded.Key(SyntaxNode("Type", "Count"), "ReadLines", Numbered, Numbered) is ("Count.ReadLines")
+Key(receiver Node, name Text, scope Scope, methods Scope) Texts
+	SureCalls.Key(Node("Identifier", "elements"), "First", Numbered, Numbered) is ("List.First")
+	Limited.Key(Node("Type", "Count"), "Limit", Numbered, Numbered).Length is 0
+	Limited.Key(Node("Type", "Count"), "Increment", Numbered, Numbered) is ("Count.Increment")
+	Fielded.Key(Node("Type", "Count"), "low", Numbered, Numbered).Length is 0
+	Fielded.Key(Node("Type", "Count"), "ReadLines", Numbered, Numbered) is ("Count.ReadLines")
 	base = inference.types.BaseName(inference.TypeOf(receiver, scope, methods))
 	isField = inference.types.MembersOf(base).TypeOf(name) is not "" or inference.ConstantOf(base, name) is not ""
 	isField then List(Text) else List(Text) + (base + "." + name)

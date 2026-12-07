@@ -2,21 +2,21 @@ has values ValueCodegen
 constant BagParameters = (Scope(("items default", "Count reads"), ("(\"a\")", "reads")), KnownTypes.NoMembers)
 constant Bags = KnownTypes(("Bag", "Plain"), (Scope(List(Text) + "items", List(Text) + "Texts"), KnownTypes.NoMembers), (Scope(List(Text) + "Count", List(Text) + "Number"), KnownTypes.NoMembers), BagParameters)
 constant Bagged = DefaultInstance(ValueCodegen(TypeInference(Bags, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain))
-constant Counting = SyntaxNode("Member", "Count", SyntaxNode("Identifier", "Bag"))
-constant Plainly = SyntaxNode("Member", "Count", SyntaxNode("Identifier", "Plain"))
+constant Counting = Node("Member", "Count", Node("Identifier", "Bag"))
+constant Plainly = Node("Member", "Count", Node("Identifier", "Plain"))
 constant Owned = DefaultInstance(ValueCodegen(Bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
 constant Flats = (Scope(("items default", "Count reads"), ("Plain.Flat", "reads")), KnownTypes.NoMembers)
 constant Computing = TypeInference(KnownTypes(Bags, parameters = Flats), Bagged.values.inference.constants)
 constant Computed = DefaultInstance(ValueCodegen(Owned.values, inference = Computing))
 constant Starter = "$Start"
 constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.HelloRun, Name = Starter))
-Call(node SyntaxNode, block CodeBlock) CodeBlock
+Call(node Node, block CodeBlock) CodeBlock
 	Bagged.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	Owned.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "Count"
 	instanced = Instance(node, block)
 	arranged = NamedArguments(values).Arrange(node, block)
 	instanced is node then values.Replacing(arranged, block) else values.InstanceCall(instanced, block)
-Instance(node SyntaxNode, block CodeBlock) SyntaxNode
+Instance(node Node, block CodeBlock) Node
 	Bagged.Instance(Counting, CodeBlock.Empty).children(0).Kind is "Call"
 	Bagged.Instance(Plainly, CodeBlock.Empty).children(0).Kind is "Identifier"
 	Bagged.Instance(Counting, CodeBlock.Empty.Declare("Bag", "Number")) is Counting
@@ -27,8 +27,8 @@ Instance(node SyntaxNode, block CodeBlock) SyntaxNode
 	if IsSelf(type) or values.IsTypeName(node.children(0), block) is false or IsReading(type, node.text) is false
 		return node
 	mutable children = node.children
-	children(0) = SyntaxNode("Call", type, List(SyntaxNode), node.line)
-	SyntaxNode(node.Kind, node.text, children, node.line)
+	children(0) = Node("Call", type, List(Node), node.line)
+	Node(node.Kind, node.text, children, node.line)
 IsSelf(type Text) Boolean
 	Bagged.IsSelf("Bag") is false
 	Owned.IsSelf("Bag")

@@ -7,18 +7,18 @@ constant Showing = " shown"
 constant Nearing = " near"
 constant Expected = "testExpected"
 constant ErrorShown = "tested is Error then (tested to Text).Replace((tested to Text).Lines.First, tested.Code) else "
-constant Shown = SyntaxParser(Tokenizer(ErrorShown + "tested.Code").Tokens).Parse
-constant Duration = SyntaxParser(Tokenizer("(elapsed < 0 then 0 - elapsed else elapsed).Round(2) + \" ms)\"").Tokens).Parse
-constant Elapsed = SyntaxParser(Tokenizer("Process.Elapsed").Tokens).Parse
+constant Shown = Parser(Tokenizer(ErrorShown + "tested.Code").Tokens).Parse
+constant Duration = Parser(Tokenizer("(elapsed < 0 then 0 - elapsed else elapsed).Round(2) + \" ms)\"").Tokens).Parse
+constant Elapsed = Parser(Tokenizer("Process.Elapsed").Tokens).Parse
 constant Even = TestReports(TestCodegen.Even.types)
 constant Erring = TestReports(TypeCodegen("Strict/Erring", ("Error(number Number) Number", "\tError(2) is 2", "\tnumber"), TypeCodegen.NoTypes, List(Text)))
 constant ProcessMethods = (Scope(List(Text) + "Elapsed", List(Text) + "Number"), Scope(List(Text) + "Process", List(Text) + "Image"))
 constant ProcessTypes = KnownTypes(("Process", "Image"), KnownTypes.NoMemberPair, ProcessMethods, KnownTypes.NoMemberPair)
 constant Processing = TestReports(TypeCodegen("Strict/Image", ("Process(number Number) Image", "	Process(1) is Image", "	Image"), TypeInference(ProcessTypes, KnownTypes.NoMemberPair), List(Text)))
 constant GotNumber = TestCodegen.Even.Get(TestCodegen.TestedNumber).scope
-constant Plainly = SyntaxParser(Tokenizer(ErrorShown + "tested to Text").Tokens).Parse
+constant Plainly = Parser(Tokenizer(ErrorShown + "tested to Text").Tokens).Parse
 constant Either = TestCodegen.Counter.Declare(Showing, "Boolean or Text")
-constant Nothing = SyntaxParser(Tokenizer(ErrorShown + "\"None\"").Tokens).Parse
+constant Nothing = Parser(Tokenizer(ErrorShown + "\"None\"").Tokens).Parse
 constant NearNumbers = Even.Near("Numbers", 0)
 constant NearText = NearNumbers.instructions to Text
 constant ElapsedParameter = MemberEntry("elapsed", "Strict/Number", List(InstructionEntry), false)
@@ -47,7 +47,7 @@ Helpers(scope Scope) List(MethodEntry) slow
 	for MarkAll(scope, Nearing)
 		helpers.Add(Near(value, index))
 	helpers
-Helper(name Text, parameter Text, type Text, expression SyntaxNode) MethodEntry slow
+Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 	Even.Helper("Got1", ErrorCodegen.Tested, "Number", Shown).Name is "$TestsGot1"
 	Even.Helper("Took", "elapsed", "Number", Duration).returnType is "Strict/Text"
 	Even.Helper("Took", "elapsed", "Number", Duration).parameters is (ElapsedParameter)

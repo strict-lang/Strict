@@ -6,33 +6,33 @@ constant ConstantValues = ("Count(1).Twice", "Count.Started", "Count(1)", "(1, 2
 constant Growing = ConstantMethods(TypeInference(Known, (Scope(ConstantNames, ConstantValues), TypeInference.NoShape)))
 constant Counting = TypeCodegen("Strict/Count", ("has number", "constant Started = Count(1).Twice", "Twice Count", "\tCount(number * 2)"), Growing.inference, List(Text))
 constant Unoptimized = ConstantMethods(Growing.inference, false)
-constant Value = SyntaxNode("Number", "1")
+constant Value = Node("Number", "1")
 constant Lettered = TypeCodegen("Strict/Count", ("has number", "constant Started", "Twice Count", "mutable Started = Count(1)"), Growing.inference, List(Text))
 constant BuiltKnown = KnownTypes("Built", Scope, Scope(("from", "One"), ("Built", "Built")), Scope)
 constant BuiltConstants = ConstantMethods(TypeInference(BuiltKnown, (Scope("One", "Built(\"a\")"), TypeInference.NoShape)))
 constant BuiltLines = ("has text", "constant One = Built(\"a\")", "from(value Text)", "\tmutable local = value", "\ttext = local")
 constant BuiltCode = TypeCodegen("Strict/Built", BuiltLines, BuiltConstants.inference, List(Text))
-Definition(owner Text, name Text) SyntaxNode
+Definition(owner Text, name Text) Node
 	Unoptimized.IsCached("Count", "Plain")
 	Growing.Definition("Count", "Plain").Kind is "Call"
 	Growing.Definition("Count", "Alias").children(0).Kind is "Identifier"
-	Growing.IsCall(SyntaxNode("MethodCall", "Count", SyntaxNode("Identifier", "Count")), SyntaxNode("Identifier", "Count"))
-	Growing.IsCall(SyntaxNode("Identifier", "Unknown"), SyntaxNode("Identifier", "Unknown"), "Count") is false
+	Growing.IsCall(Node("MethodCall", "Count", Node("Identifier", "Count")), Node("Identifier", "Count"))
+	Growing.IsCall(Node("Identifier", "Unknown"), Node("Identifier", "Unknown"), "Count") is false
 	Growing.Methods(Lettered, List(Text)).Length is 0 and Lettered.fullName is "Strict/Count"
 	tokens = Tokenizer(inference.ConstantOf(owner, name)).Tokens
 	folding = ConstantFolding(owner, inference)
-	folding.Unhidden(folding.Qualify(folding.Outer(SyntaxParser(tokens).ParseRange(0, tokens.Length))))
+	folding.Unhidden(folding.Qualify(folding.Outer(Parser(tokens).ParseRange(0, tokens.Length))))
 IsCached(owner Text, name Text, trail = List(Text)) Boolean
-	Growing.HasCall(SyntaxNode("MethodCall", "Plain", SyntaxNode("Type", "Count")))
-	Growing.HasCall(SyntaxNode("Binary", "+", (Value, SyntaxNode("Member", "Started", SyntaxNode("Type", "Count")))))
+	Growing.HasCall(Node("MethodCall", "Plain", Node("Type", "Count")))
+	Growing.HasCall(Node("Binary", "+", (Value, Node("Member", "Started", Node("Type", "Count")))))
 	Growing.IsCached("Count", "Started")
 	Growing.IsCached("Count", "Alias") is false
 	Growing.IsCached("Count", "Plain") is false and Growing.IsCached("Count", "Missing") is false
 	(Growing.IsCached("Count", "Self") or Growing.IsCached("Count", "Ring")) is false
 	Growing.IsCached("Count", "Named") and Growing.IsCached("Count", "Paired") is false
 	BuiltConstants.IsCached("Built", "One")
-	Growing.HasCall(SyntaxNode("Member", "Twice", SyntaxNode("Type", "Count")))
-	Growing.HasCall(SyntaxNode("Member", "Plain", SyntaxNode("Identifier", "Count"))) is false
+	Growing.HasCall(Node("Member", "Twice", Node("Type", "Count")))
+	Growing.HasCall(Node("Member", "Plain", Node("Identifier", "Count"))) is false
 	definition = Definition(owner, name)
 	isOther = definition.Kind is "Member" and definition.children(0).Kind is in ("Identifier", "Type")
 	isAlias = isOther and inference.ConstantOf(definition.children(0).text, definition.text) is not ""
@@ -40,7 +40,7 @@ IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	isNested = isFrom or definition.Kind is "Call" and "Call" is in definition.Kinds and IsNumeric(definition) is false
 	isBuilt = isNested or HasCall(definition, owner, trail + (owner + "." + name))
 	isOptimizing is false and definition.text is not "Error" or isAlias is false and isBuilt
-IsNumeric(node SyntaxNode) Boolean
+IsNumeric(node Node) Boolean
 	Growing.IsNumeric(Growing.Definition("Count", "Paired"))
 	Growing.IsNumeric(Growing.Definition("Count", "Named")) is false
 	if node.Kind is not in ("Call", "Negate", "Number")
@@ -49,9 +49,9 @@ IsNumeric(node SyntaxNode) Boolean
 		if IsNumeric(value) is false
 			return false
 	true
-HasCall(node SyntaxNode, owner Text = "", trail = List(Text)) Boolean
-	Growing.HasCall(SyntaxNode("Member", "Started", SyntaxNode("Type", "Count")))
-	Growing.HasCall(SyntaxNode("Member", "Plain", SyntaxNode("Type", "Count"))) is false
+HasCall(node Node, owner Text = "", trail = List(Text)) Boolean
+	Growing.HasCall(Node("Member", "Started", Node("Type", "Count")))
+	Growing.HasCall(Node("Member", "Plain", Node("Type", "Count"))) is false
 	first = node.children.Length > 0 then node.children(0) else node
 	isOwned = node.Kind is "Member" and first.Kind is in ("Identifier", "Type")
 	if isOwned and inference.ConstantOf(first.text, node.text) is not ""
@@ -62,20 +62,20 @@ HasCall(node SyntaxNode, owner Text = "", trail = List(Text)) Boolean
 		if HasCall(value, owner, trail)
 			return true
 	false
-IsListBuilt(node SyntaxNode, owner Text, trail = List(Text)) Boolean
+IsListBuilt(node Node, owner Text, trail = List(Text)) Boolean
 	Growing.IsListBuilt(Growing.Definition("Count", "Rows"), "Count")
 	Growing.IsListBuilt(Growing.Definition("Count", "Tally"), "Count") is false
-	Growing.IsListBuilt(SyntaxNode("Number", "1"), "Count") is false
+	Growing.IsListBuilt(Node("Number", "1"), "Count") is false
 	Growing.IsCached("Count", "Rows")
 	Growing.IsCached("Count", "Tally") is false
 	Growing.IsCached("Count", "Both")
 	Growing.IsCached("Count", "Sum") is false
 	node.Kind is "Binary" and (IsList(node.children(0), owner, trail) or IsList(node.children(1), owner, trail))
-IsList(node SyntaxNode, owner Text, trail = List(Text)) Boolean
+IsList(node Node, owner Text, trail = List(Text)) Boolean
 	Growing.IsList(Growing.Definition("Count", "Row"), "Count")
-	Growing.IsList(SyntaxNode("Member", "Row", SyntaxNode("Type", "Count")), "Count")
-	Growing.IsList(SyntaxNode("Member", "Tally", SyntaxNode("Type", "Count")), "Count") is false
-	Growing.IsList(SyntaxNode("Number", "1"), "Count") is false
+	Growing.IsList(Node("Member", "Row", Node("Type", "Count")), "Count")
+	Growing.IsList(Node("Member", "Tally", Node("Type", "Count")), "Count") is false
+	Growing.IsList(Node("Number", "1"), "Count") is false
 	if node.Kind is "Member" and inference.ConstantOf(node.children(0).text, node.text) is not ""
 		named = node.children(0).text
 		key = named + "." + node.text
@@ -84,15 +84,15 @@ IsList(node SyntaxNode, owner Text, trail = List(Text)) Boolean
 		return IsListBuilt(node, owner, trail)
 	type = inference.TypeOf(node, TypeInference.NoShape, inference.types.ShapeScope(owner))
 	type.StartsWith("List(") or inference.types.IsPlural(type)
-IsCall(node SyntaxNode, first SyntaxNode, owner Text = "") Boolean
-	Growing.IsCall(SyntaxNode("Identifier", "Twice"), SyntaxNode("Identifier", "Twice"), "Count")
-	Growing.IsCall(SyntaxNode("Identifier", "Started"), SyntaxNode("Identifier", "Started"), "Count") is false
-	Growing.IsCall(SyntaxNode("Text", "Twice"), SyntaxNode("Text", "Twice"), "Count") is false
-	Growing.IsCall(SyntaxNode("Member", "Twice"), SyntaxNode("Call", "Count"))
-	Growing.IsCall(SyntaxNode("MethodCall", "Twice", SyntaxNode("Type", "Count")), SyntaxNode("Type", "Count"))
-	Growing.IsCall(SyntaxNode("MethodCall", "Count", Value), Value)
-	Growing.IsCall(SyntaxParser(Tokenizer("Count(1).Twice(2)").Tokens).Parse, SyntaxNode("Call", "Count"))
-	Growing.IsCall(SyntaxNode("MethodCall", "Count", SyntaxNode("Type", "Count")), SyntaxNode("Type", "Count")) is false
+IsCall(node Node, first Node, owner Text = "") Boolean
+	Growing.IsCall(Node("Identifier", "Twice"), Node("Identifier", "Twice"), "Count")
+	Growing.IsCall(Node("Identifier", "Started"), Node("Identifier", "Started"), "Count") is false
+	Growing.IsCall(Node("Text", "Twice"), Node("Text", "Twice"), "Count") is false
+	Growing.IsCall(Node("Member", "Twice"), Node("Call", "Count"))
+	Growing.IsCall(Node("MethodCall", "Twice", Node("Type", "Count")), Node("Type", "Count"))
+	Growing.IsCall(Node("MethodCall", "Count", Value), Value)
+	Growing.IsCall(Parser(Tokenizer("Count(1).Twice(2)").Tokens).Parse, Node("Call", "Count"))
+	Growing.IsCall(Node("MethodCall", "Count", Node("Type", "Count")), Node("Type", "Count")) is false
 	isConstructor = first.Kind is "Type" and first.text is node.text
 	method = inference.types.MethodsOf(owner).TypeOf(node.text)
 	implicit = node.Kind is "Identifier" and method is not "" and inference.ConstantOf(owner, node.text) is ""

@@ -1,7 +1,7 @@
 has types KnownTypes
 constant Triggers = Indexing(KnownTypes(List(Text) + "Trigger", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Position", "Moved"), ("Numbers", "Numbers")), List(Scope) + Scope(("Position", "Moved"), ("", "by"))))
 constant Inferring = TypeInference(Triggers.types, List(Scope) + KnownTypes.NoMembers)
-constant Positioned = SyntaxParser(Tokenizer("t.Position(0)").Tokens).Parse
+constant Positioned = Parser(Tokenizer("t.Position(0)").Tokens).Parse
 constant Located = Scope(List(Text) + "t", List(Text) + "Trigger")
 constant Getting = (Scope("Decoded", "Tree"), Scope("get", "Tree"))
 constant Trees = Indexing(KnownTypes(("Saved", "Tree"), KnownTypes.NoMemberPair, Getting, (KnownTypes.NoMembers, Scope("get", "name"))))

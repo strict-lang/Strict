@@ -10,16 +10,16 @@ constant Save = 3
 constant Match = 4
 constant Begin = 5
 constant End = 6
-constant Letters = RegexStep(Consume, (97, 99))
-constant NotNewLine = RegexStep(Consume, (10, 10), true)
+constant Letters = MatchStep(Consume, (97, 99))
+constant NotNewLine = MatchStep(Consume, (10, 10), true)
 Accepts(code Number) Boolean
 	Letters.Accepts(98)
 	Letters.Accepts(100) is false
 	Letters.Accepts(96) is false
 	NotNewLine.Accepts(97)
 	NotNewLine.Accepts(10) is false
-	RegexStep(Consume, (97, 97, 100, 102)).Accepts(101)
-	RegexStep(Consume, (97, 97, 100, 102)).Accepts(98) is false
+	MatchStep(Consume, (97, 97, 100, 102)).Accepts(101)
+	MatchStep(Consume, (97, 97, 100, 102)).Accepts(98) is false
 	if ranges.Length is 2
 		inside = code >= ranges(0) and code <= ranges(1)
 		return isNegated then not inside else inside
@@ -28,29 +28,29 @@ Accepts(code Number) Boolean
 			return isNegated is false
 	isNegated
 CanCross(at Number, length Number) Boolean
-	RegexStep(Jump).CanCross(0, 1) and RegexStep(Begin).CanCross(0, 1)
-	RegexStep(Begin).CanCross(1, 1) is false and RegexStep(End).CanCross(1, 1)
+	MatchStep(Jump).CanCross(0, 1) and MatchStep(Begin).CanCross(0, 1)
+	MatchStep(Begin).CanCross(1, 1) is false and MatchStep(End).CanCross(1, 1)
 	Kind is Jump or Kind is Save or Kind is Begin and at is 0 or Kind is End and at is length
-Literal(code Number) RegexStep
-	RegexStep.Literal(97).Accepts(97)
-	RegexStep.Literal(97).Accepts(98) is false
-	RegexStep(Consume, (code, code))
+Literal(code Number) MatchStep
+	MatchStep.Literal(97).Accepts(97)
+	MatchStep.Literal(97).Accepts(98) is false
+	MatchStep(Consume, (code, code))
 IsLiteral Boolean
-	RegexStep.Literal(97).IsLiteral
+	MatchStep.Literal(97).IsLiteral
 	Letters.IsLiteral is false
-	RegexStep(Save).IsLiteral is false
-	NotNewLine.IsLiteral is false and RegexStep(Save, (97, 97)).IsLiteral is false
-	RegexStep(Consume, (97, 97, 100, 102)).IsLiteral is false
+	MatchStep(Save).IsLiteral is false
+	NotNewLine.IsLiteral is false and MatchStep(Save, (97, 97)).IsLiteral is false
+	MatchStep(Consume, (97, 97, 100, 102)).IsLiteral is false
 	Kind is Consume and isNegated is false and ranges.Length is 2 then ranges(0) is ranges(1) else false
-Anchor(parsed List(RegexStep)) Text
-	RegexStep.Anchor(RegexParser("([A-Za-z_]+)\\.append\\(([^()]*)\\)").Parsed) is ".append("
-	RegexStep.Anchor(RegexParser("a|b").Parsed) is ""
-	RegexStep.Anchor(RegexParser("ab?cd").Parsed) is "cd"
-	RegexStep.Anchor(RegexParser("(a|b)cd").Parsed) is "cd"
-	RegexStep.Anchor(RegexParser("(xy)*ab(zw)+").Parsed) is "abzw"
-	RegexStep.Anchor(RegexParser("(xy)*ab(zw)*").Parsed) is "ab"
-	RegexStep.Anchor(RegexParser("^ab$").Parsed) is "ab"
-	RegexStep.Anchor(RegexParser("^ab|cd$").Parsed) is ""
+Anchor(parsed List(MatchStep)) Text
+	MatchStep.Anchor(PatternParser("([A-Za-z_]+)\\.append\\(([^()]*)\\)").Parsed) is ".append("
+	MatchStep.Anchor(PatternParser("a|b").Parsed) is ""
+	MatchStep.Anchor(PatternParser("ab?cd").Parsed) is "cd"
+	MatchStep.Anchor(PatternParser("(a|b)cd").Parsed) is "cd"
+	MatchStep.Anchor(PatternParser("(xy)*ab(zw)+").Parsed) is "abzw"
+	MatchStep.Anchor(PatternParser("(xy)*ab(zw)*").Parsed) is "ab"
+	MatchStep.Anchor(PatternParser("^ab$").Parsed) is "ab"
+	MatchStep.Anchor(PatternParser("^ab|cd$").Parsed) is ""
 	mutable best = ""
 	mutable current = ""
 	mutable position = 0
@@ -61,15 +61,15 @@ Anchor(parsed List(RegexStep)) Text
 		best = current.Length > best.Length then current else best
 		position = Skip(parsed, position)
 	best
-Skip(parsed List(RegexStep), at Number) Number
-	RegexStep.Skip(RegexParser("a|b").Parsed, 1) is 5
-	RegexStep.Skip(RegexParser("a*").Parsed, 1) is 4
-	RegexStep.Skip(RegexParser("ab").Parsed, 1) is 2
+Skip(parsed List(MatchStep), at Number) Number
+	MatchStep.Skip(PatternParser("a|b").Parsed, 1) is 5
+	MatchStep.Skip(PatternParser("a*").Parsed, 1) is 4
+	MatchStep.Skip(PatternParser("ab").Parsed, 1) is 2
 	step = parsed(at)
 	if step.Kind is Jump and step.First > 0
 		return at + step.First
 	if step.Kind is not Split or step.First <= 0 or step.Second <= 0
 		return at + 1
 	target = at + step.First.Maximum(step.Second)
-	end = target > at and target - 1 < parsed.Length then parsed(target - 1) else RegexStep(Consume)
+	end = target > at and target - 1 < parsed.Length then parsed(target - 1) else MatchStep(Consume)
 	end.Kind is Jump and end.First > 0 then target - 1 + end.First else target

@@ -14,8 +14,8 @@ constant SlowStep = 65536
 constant Quiet = TestCodegen(Even.types, true)
 constant TestedNumber = Counter.Declare(ErrorCodegen.Tested, "Number")
 constant Reported = Quiet.Report(TestedNumber, "x", false).instructions
-constant OneIsOne = SyntaxNode("Binary", "is", (MethodCodegen.One, MethodCodegen.One))
-constant Declaring = SyntaxNode("Declaration", "let a", MethodCodegen.One)
+constant OneIsOne = Node("Binary", "is", (MethodCodegen.One, MethodCodegen.One))
+constant Declaring = Node("Declaration", "let a", MethodCodegen.One)
 constant EvenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
 constant EvenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
 constant Runner = "$Tests"
@@ -88,7 +88,7 @@ Method(start Number, block CodeBlock) CodeBlock slow
 	for TestLines(types.Generator).Tests(BodyParser(types.lines).Method(start + 1), block)
 		result = MethodCodegen(types.Generator).Line(Line(value, name, result.At(0)), result.instructions.Length, value.line)
 	result
-Line(line SyntaxNode, method Text, code CodeBlock) CodeBlock slow
+Line(line Node, method Text, code CodeBlock) CodeBlock slow
 	Even.Line(OneIsOne, "IsEven", Counter).instructions.Length > 4
 	Even.Line(Declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable
 	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(ErrorCodegen.Tested) is "Error"
@@ -101,8 +101,8 @@ Line(line SyntaxNode, method Text, code CodeBlock) CodeBlock slow
 	error = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, code.nextId)).Declare(ErrorCodegen.Tested, "Error")
 	reported = Report(Finish(error), Place(line, method), true)
 	reported.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1)).Declare(" setup", "1")
-Check(test SyntaxNode, method Text, block CodeBlock) CodeBlock slow
-	Even.Check(SyntaxNode("Boolean", "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
+Check(test Node, method Text, block CodeBlock) CodeBlock slow
+	Even.Check(Node("Boolean", "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
 	failure = block.nextId
 	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), Place(test, method))
 	compared = Compare(StepRounding(types.Generator).Round(test, timed), timed).Declare(ErrorCodegen.FailureMarker, "")
@@ -128,19 +128,19 @@ IsBudgeted(block CodeBlock) Boolean
 	Even.IsBudgeted(Counter) is false and Even.IsBudgeted(Budgeted)
 	TestCodegen(Even.types, false, Everything).IsBudgeted(Budgeted) is false
 	block.scope.TypeOf(" slow test") is "Budgeted" and selection.StartsWith(Everything) is false
-Compare(test SyntaxNode, block CodeBlock) CodeBlock slow
+Compare(test Node, block CodeBlock) CodeBlock slow
 	Even.Compare(OneIsOne, Counter).instructions.Last.kind is InstructionType.Equal
 	Even.Compare(OneIsOne, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
 	isComparison = test.Kind is "Binary" and test.text is in ("is", "is not")
 	left = isComparison then test.children(0) else test
 	stored = TestComparison(types.Generator).Store(test, left, block)
 	declared = stored.Declare(ErrorCodegen.Tested, types.Generator.TypeOf(left, block))
-	right = isComparison then test.children(1) else SyntaxNode("Boolean", "true")
+	right = isComparison then test.children(1) else Node("Boolean", "true")
 	generated = TestComparison(types.Generator).Check(test, left, right, declared)
 	finished = Finish(generated)
 	truth = finished.Load(InstructionEntry.LoadBoolean(finished.register, true))
 	truth.Add(InstructionEntry.Binary(InstructionType.Equal, (generated.Result, truth.Result)))
-Place(test SyntaxNode, method Text) Text
+Place(test Node, method Text) Text
 	Even.Place(OneIsOne, "IsEven") is "1 is 1 in IsEven at Even.strict:line 0"
 	file = TypeEntry(types.fullName, List(MemberEntry), List(MethodEntry)).Source
 	test to Text + " in " + method + " at " + file + ":line " + test.line

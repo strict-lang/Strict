@@ -6,15 +6,15 @@ constant Parts = NamedArguments(ValueCodegen(TypeInference(Types, CallTarget.NoS
 constant Curving = Scope(("from", "from types", "light default", "mask default"), ("buffer,light,mask", "Number,Number,Curve", "0", "Curve.Flat"))
 constant CurveTypes = KnownTypes(("Part", "Curve"), (PartMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Curving, KnownTypes.NoMembers))
 constant Curved = NamedArguments(ValueCodegen(TypeInference(CurveTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
-constant Named = SyntaxParser(Tokenizer("Part(buffer = 1, mask = 3)").Tokens).Parse
-constant Masked = SyntaxParser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
+constant Named = Parser(Tokenizer("Part(buffer = 1, mask = 3)").Tokens).Parse
+constant Masked = Parser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
 constant Shining = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "Curve.Flat"))
 constant ShineTypes = KnownTypes(Types.names, Types.members, Types.methods, (Shining, KnownTypes.NoMembers))
 constant Shined = NamedArguments(ValueCodegen(TypeInference(ShineTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
 constant Echoing = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "light"))
 constant Echoed = NamedArguments(ValueCodegen(TypeInference(KnownTypes(Types.names, Types.members, Types.methods, (Echoing, KnownTypes.NoMembers)), CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
 constant Light = List(Text) + "light"
-constant Five = List(SyntaxNode) + SyntaxNode("Number", "5")
+constant Five = List(Node) + Node("Number", "5")
 constant Lights = (Scope(List(Text) + "Light", List(Text) + "1"), KnownTypes.NoMembers)
 constant Lit = NamedArguments(ValueCodegen(Shined.values, inference = TypeInference(ShineTypes, Lights)))
 constant Boxing = NamedArguments(ValueCodegen.Boxing)
@@ -26,12 +26,12 @@ constant FontParameters = Scope(("from", "from types"), ("atlas,volume", "Size,N
 constant AtlasTypes = KnownTypes(("Font", "Size"), (FontMembers, SizeMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (FontParameters, SizeParameters))
 constant GenericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
 constant Atlased = NamedArguments(ValueCodegen(TypeInference(AtlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(AtlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
-Arrange(call SyntaxNode, block CodeBlock) SyntaxNode slow
+Arrange(call Node, block CodeBlock) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
-	Parts.Arrange(SyntaxParser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
+	Parts.Arrange(Parser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
 	Parts.Arrange(Named, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
-	Curved.Arrange(SyntaxParser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
-	Curved.Arrange(SyntaxParser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Identifier"
+	Curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
+	Curved.Arrange(Parser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Identifier"
 	positional = Positional(call)
 	isType = IsConstructor(call)
 	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""
@@ -40,24 +40,24 @@ Arrange(call SyntaxNode, block CodeBlock) SyntaxNode slow
 		return call
 	names = values.target.FromNames(call.text)
 	Last(call, names) < positional then call else Fill(call, names, positional, block.scope)
-IsConstructor(call SyntaxNode) Boolean
+IsConstructor(call Node) Boolean
 	Parts.IsConstructor(Parts.Parse("Part")) is false
 	Parts.Arrange(Parts.Parse("Part(Part(1), mask = 3)"), CodeBlock.Empty) to Text is "Part(Part(1), mask = 3)"
 	Parts.Arrange(Parts.Parse("Missing(1)"), CodeBlock.Empty) to Text is "Missing(1)"
 	Parts.Arrange(Parts.Parse("Part(part, mask = 3)"), GenericPart) to Text is "Part(part, mask = 3)"
 	Parts.IsConstructor(Masked)
-	Parts.IsConstructor(SyntaxParser(Tokenizer("Missing(1)").Tokens).Parse) is false
+	Parts.IsConstructor(Parser(Tokenizer("Missing(1)").Tokens).Parse) is false
 	isOwnMethod = values.target.Header(call.text).tokens.Length > 0
 	call.Kind is "Call" and values.inference.types.IsKnown(call.text) and isOwnMethod is false
-Fill(call SyntaxNode, names Texts, positional Number, scope Scope) SyntaxNode
+Fill(call Node, names Texts, positional Number, scope Scope) Node
 	Parts.Fill(Masked, ("buffer", "light", "mask"), 1, CallTarget.NoScope) to Text is "Part(1, 0, 3)"
-	mutable arguments = List(Mutable(SyntaxNode))
+	mutable arguments = List(Mutable(Node))
 	for Range(0, Last(call, names) + 1)
 		arguments.Add(value < positional then call.children(value) else Argument(call, call.text, names(value), scope))
-	SyntaxNode("Call", call.text, arguments, call.line)
-Positional(call SyntaxNode) Number
-	Parts.Last(SyntaxNode("Call", "Part"), ("light", "mask")) is 1
-	Parts.Last(SyntaxNode("Call", "Part"), ("light", "buffer", "mask")) is 0
+	Node("Call", call.text, arguments, call.line)
+Positional(call Node) Number
+	Parts.Last(Node("Call", "Part"), ("light", "mask")) is 1
+	Parts.Last(Node("Call", "Part"), ("light", "buffer", "mask")) is 0
 	Parts.Last(Parts.Parse("Part(mask = 3)"), ("light", "buffer")) is -1
 	Parts.Last(Parts.Parse("Part(1, )"), ("buffer", "light", "mask")) is 0
 	Parts.Positional(Masked) is 1
@@ -65,9 +65,9 @@ Positional(call SyntaxNode) Number
 		if value.Kind is in ("Reassignment", "Missing")
 			return index
 	call.children.Length
-Last(call SyntaxNode, names Texts) Number
+Last(call Node, names Texts) Number
 	Parts.Last(Masked, ("buffer", "light", "mask")) is 2
-	Curved.Last(SyntaxParser(Tokenizer("Part(1)").Tokens).Parse, ("buffer", "light", "mask")) is 2
+	Curved.Last(Parser(Tokenizer("Part(1)").Tokens).Parse, ("buffer", "light", "mask")) is 2
 	mutable last = -1
 	for names
 		isDefaulted = call.children.Length is 0 and last is index - 1 and Fallback(call.text, value) is not ""
@@ -83,18 +83,18 @@ IsComputed(owner Text, key Text) Boolean
 	Shined.IsComputed("Part", "Shine mask")
 	fallback = Fallback(owner, key)
 	fallback is not "" and ConstantFolding(owner, values.inference).Unwrap(Parse(fallback)).IsLiteral is false
-Argument(call SyntaxNode, owner Text, key Text, scope Scope) SyntaxNode
-	OwnDefaults.Argument(SyntaxNode("Call", "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
+Argument(call Node, owner Text, key Text, scope Scope) Node
+	OwnDefaults.Argument(Node("Call", "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
 	Parts.Argument(Masked, "Part", "light", CallTarget.NoScope).text is "0"
 	Parts.Argument(Masked, "Part", "mask", CallTarget.NoScope).text is "3"
-	Shined.Argument(SyntaxNode("Call", "Shine"), "Part", "Shine mask", CallTarget.NoScope).Kind is "Member"
+	Shined.Argument(Node("Call", "Shine"), "Part", "Shine mask", CallTarget.NoScope).Kind is "Member"
 	name = key.Split(" ").Last
 	for call.children
 		if value.Kind is "Reassignment" and value.children(0).text is name
 			return value.children(1)
 	fallback = Fallback(owner, key)
 	fallback is "" then Capture(owner, key, scope) else Qualify(owner, fallback)
-Capture(owner Text, key Text, scope Scope) SyntaxNode
+Capture(owner Text, key Text, scope Scope) Node
 	Parts.Capture("Part", "buffer", CallTarget.NoScope).Kind is "Identifier"
 	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
 	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + "Number")).Kind is "Identifier"
@@ -107,7 +107,7 @@ Capture(owner Text, key Text, scope Scope) SyntaxNode
 	expected = ParameterType(owner, key)
 	overloads = Overloads(values.inference.types)
 	mismatches = found is not "" and expected is not "" and overloads.IsAssignable(found, expected, false) is false
-	isHeld then SyntaxNode("Number", "0") else mismatches then DefaultNode(expected, 0) else SyntaxNode("Identifier", name)
+	isHeld then Node("Number", "0") else mismatches then DefaultNode(expected, 0) else Node("Identifier", name)
 ParameterType(owner Text, key Text) Text
 	Atlased.ParameterType("Font", "atlas") is "Size"
 	Atlased.ParameterType("Font", "volume") is "Number"
@@ -120,7 +120,7 @@ ParameterType(owner Text, key Text) Text
 	position = parameters.TypeOf(method).Split(",").Index(words.Last)
 	types = known.ParameterNames(parameters.TypeOf(method + " types"))
 	position >= 0 and position < types.Length then types(position) else known.MembersOf(owner).TypeOf(words.Last)
-DefaultNode(type Text, depth Number) SyntaxNode
+DefaultNode(type Text, depth Number) Node
 	Atlased.DefaultNode("Number", 0) to Text is "0"
 	Atlased.DefaultNode("Boolean", 0) to Text is "false"
 	Atlased.DefaultNode("Text", 0) to Text is "\"\""
@@ -128,29 +128,29 @@ DefaultNode(type Text, depth Number) SyntaxNode
 	Atlased.DefaultNode("Size", 0) to Text is "Size(0, 0)"
 	Atlased.DefaultNode("Size", 8) to Text is "0"
 	if depth > 6 or type is "" or type is in ("None", "Generic", "Number", "Byte", "Character")
-		return SyntaxNode("Number", "0")
+		return Node("Number", "0")
 	if type is in ("Boolean", "Text", "Name")
-		return type is "Boolean" then SyntaxNode("Boolean", "false") else SyntaxNode("Text", "\"\"")
+		return type is "Boolean" then Node("Boolean", "false") else Node("Text", "\"\"")
 	elements = ListFits(values.inference.types).Elements(type)
 	if elements.Length is 1
-		return SyntaxNode("Call", "List", List(SyntaxNode) + SyntaxNode("Identifier", elements(0)))
+		return Node("Call", "List", List(Node) + Node("Identifier", elements(0)))
 	if elements.Length > 0 or type.StartsWith("List(") or type.StartsWith("Dictionary(")
-		return SyntaxNode("Call", type.StartsWith("Dictionary(") then "Dictionary" else "List")
+		return Node("Call", type.StartsWith("Dictionary(") then "Dictionary" else "List")
 	RecordNode(type, depth)
-RecordNode(type Text, depth Number) SyntaxNode
+RecordNode(type Text, depth Number) Node
 	Atlased.RecordNode("Size", 0) to Text is "Size(0, 0)"
 	named = values.target.FromNames(type)
 	fields = named.Length > 0 then named else values.inference.types.MembersOf(type).names
 	members = values.inference.types.MembersOf(type)
-	mutable arguments = List(Mutable(SyntaxNode))
+	mutable arguments = List(Mutable(Node))
 	for fields
 		fieldType = members.TypeOf(value)
 		if value is not "iterator" and fieldType is not "" and fieldType is not "Iterator"
 			arguments.Add(DefaultNode(fieldType, depth + 1))
 	if arguments.Length is 0
-		return values.inference.types.IsKnown(type) then SyntaxNode("Call", type) else SyntaxNode("Number", "0")
-	SyntaxNode("Call", type, arguments)
-Default(call SyntaxNode, owner Text, start Number, scope Scope) SyntaxNode
+		return values.inference.types.IsKnown(type) then Node("Call", type) else Node("Number", "0")
+	Node("Call", type, arguments)
+Default(call Node, owner Text, start Number, scope Scope) Node
 	Shined.Default(Parts.Parse("Shine(1)"), "Part", 1, CallTarget.NoScope) to Text is "Shine(1, 0, Curve.Flat)"
 	Shined.Default(Parts.Parse("Shine(1)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(1, Curve.Flat)"
 	Parts.Default(Masked, "Part", 0, CallTarget.NoScope) to Text is "Part(1, mask = 3)"
@@ -162,23 +162,23 @@ Default(call SyntaxNode, owner Text, start Number, scope Scope) SyntaxNode
 	mutable children = call.children.Slice(0, Positional(call))
 	for Range(given, last + 1)
 		children = children + Bound(Argument(call, owner, call.text + " " + names(value), scope), names, children, start)
-	last < given then call else SyntaxNode(call.Kind, call.text, children, call.line)
-Bound(node SyntaxNode, names Texts, given SyntaxNodes, start Number) SyntaxNode
-	Parts.Bound(SyntaxNode("Identifier", "light"), Light, Five, 0) to Text is "5"
-	Parts.Bound(SyntaxNode("Identifier", "mask"), Light, Five, 0).text is "mask"
+	last < given then call else Node(call.Kind, call.text, children, call.line)
+Bound(node Node, names Texts, given Nodes, start Number) Node
+	Parts.Bound(Node("Identifier", "light"), Light, Five, 0) to Text is "5"
+	Parts.Bound(Node("Identifier", "mask"), Light, Five, 0).text is "mask"
 	at = node.Kind is "Identifier" then names.Index(node.text) + start else -1
 	if at >= start and at < given.Length
 		return given(at)
-	SyntaxNode(node.Kind, node.text, Rebound(node, names, given, start), node.line)
-Rebound(node SyntaxNode, names Texts, given SyntaxNodes, start Number) SyntaxNodes
+	Node(node.Kind, node.text, Rebound(node, names, given, start), node.line)
+Rebound(node Node, names Texts, given Nodes, start Number) Nodes
 	Parts.Rebound(Parts.Parse("Part(light)"), Light, Five, 0).First.text is "5"
 	for node.children
 		Bound(value, names, given, start)
-Compute(call SyntaxNode, owner Text, names Texts, given Number) Number
-	Shined.Compute(SyntaxNode("Call", "Shine"), "Part", ("light", "mask"), 2) is 1
+Compute(call Node, owner Text, names Texts, given Number) Number
+	Shined.Compute(Node("Call", "Shine"), "Part", ("light", "mask"), 2) is 1
 	Shined.Compute(Parts.Parse("Shine(light = 1)"), "Part", ("mask", "light"), 0) is 1
-	Shined.Compute(SyntaxNode("Call", "Shine"), "Part", ("light", "mask"), 0) is 1
-	Shined.Compute(SyntaxNode("Call", "Shine"), "Part", List(Text) + "light", 0) is -1
+	Shined.Compute(Node("Call", "Shine"), "Part", ("light", "mask"), 0) is 1
+	Shined.Compute(Node("Call", "Shine"), "Part", List(Text) + "light", 0) is -1
 	mutable last = given - 1
 	for names
 		if index >= given and IsComputed(owner, call.text + " " + value)
@@ -191,7 +191,7 @@ Fallback(owner Text, key Text) Text
 	Shined.Fallback("Part", "Shine mask") is "Curve.Flat"
 	Parts.Fallback("Part", "light") is "0"
 	values.inference.types.ParameterScope(owner).TypeOf(key + " default")
-Qualify(owner Text, fallback Text) SyntaxNode
+Qualify(owner Text, fallback Text) Node
 	Lit.Qualify("Part", "Light(1)") to Text is "Light(1)"
 	Shined.Qualify("Part", "Curve.Flat").Kind is "Member"
 	Lit.Qualify("Part", "Light") to Text is "Part.Light"
@@ -199,6 +199,6 @@ Qualify(owner Text, fallback Text) SyntaxNode
 	node = Parse(fallback)
 	isOwn = node.Kind is "Identifier" and values.inference.ConstantOf(owner, node.text) is not ""
 	isOwn then Parse(TypeEntry.ShortName(owner) + "." + fallback) else node
-Parse(text Text) SyntaxNode
+Parse(text Text) Node
 	Parts.Parse("Curve.Flat").Kind is "Member"
-	SyntaxParser(Tokenizer(text).Tokens).Parse
+	Parser(Tokenizer(text).Tokens).Parse

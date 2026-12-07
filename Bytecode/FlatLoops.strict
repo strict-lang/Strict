@@ -7,18 +7,18 @@ constant Cube = BodyParser("Run", "\tfor z, y, x in 2, height, width", "\t\tz + 
 constant Stepped = BodyParser("Run", "\tfor y, x in height, y + 1", "\t\ty + x").Method(1).children(0)
 constant Indexed = BodyParser("Run", "\tfor height", "\t\tfor width", "\t\t\touter.index + index").Method(1).children(0)
 constant Logged = BodyParser("Run", "\tfor height", "\t\tlogger.Log(1)", "\t\tfor width", "\t\t\t1").Method(1).children(0)
-constant Mixing = SyntaxParser(Tokenizer("outer + value * index").Tokens).Parse
+constant Mixing = Parser(Tokenizer("outer + value * index").Tokens).Parse
 constant Placed = BodyParser("Run", "\tfor y, x in height, width", "\t\tVector2(x, y)").Method(1).children(0)
 constant Deeper = BodyParser("Run", "\tfor 3", "\t\touter + value").Block(1, 1)
 constant Flat = ("\tlet flat2w = width.Floor.Maximum(0)", "\tfor height.Floor * flat2w", "\t\tlet flat2y = (index / flat2w).Floor", "\t\tlet flat2x = index % flat2w", "\t\tflat2y * width + flat2x")
-Flatten(loop SyntaxNode, block CodeBlock) SyntaxNode
+Flatten(loop Node, block CodeBlock) Node
 	Plain.Flatten(Grid, Sized).Lines("\t") is Flat
 	Plain.Flatten(Grid, Listed) is Grid
 	Plain.Flatten(Stepped, Sized) is Stepped
 	Plain.Flatten(Indexed, Sized) is Indexed
 	Plain.Flatten(Cube, Sized).children(1).children.Last.children.Last.Kind is "For"
 	IsNest(loop, block) then Collapse(loop) else loop
-IsNest(loop SyntaxNode, block CodeBlock) Boolean
+IsNest(loop Node, block CodeBlock) Boolean
 	Plain.IsNest(Grid, Sized) and Plain.IsNest(Grid.children.Last.children(0), Sized) is false
 	Plain.IsNest(Logged, Sized) is false
 	Plain.IsNest(Placed, Sized) is false
@@ -30,11 +30,11 @@ IsNest(loop SyntaxNode, block CodeBlock) Boolean
 			return false
 	inner = body.children.Last.children.Last
 	AreNumbers(loop, body.children.Last, block) and IsPlain(inner, block) and IsRead(inner, block, true)
-IsCount(loop SyntaxNode) Boolean
-	FlatLoops.IsCount(Grid) and FlatLoops.IsCount(SyntaxNode("Number", "3")) is false
+IsCount(loop Node) Boolean
+	FlatLoops.IsCount(Grid) and FlatLoops.IsCount(Node("Number", "3")) is false
 	FlatLoops.IsCount(BodyParser("Run", "\tfor as long as a", "\t\t1").Method(1).children(0)) is false
 	loop.Kind is "For" and loop.text is "" and loop.HasValue and loop.HasBody and loop.children.Last.children.Length > 0
-AreNumbers(loop SyntaxNode, inner SyntaxNode, block CodeBlock) Boolean
+AreNumbers(loop Node, inner Node, block CodeBlock) Boolean
 	Plain.AreNumbers(Grid, Grid.children.Last.children(0), Sized)
 	Plain.AreNumbers(Grid, Grid.children.Last.children(0), Listed) is false
 	hoisting = LoopHoisting(values)
@@ -42,12 +42,12 @@ AreNumbers(loop SyntaxNode, inner SyntaxNode, block CodeBlock) Boolean
 	count = inner.children(0)
 	isFixed = names.IsInvariant(count) and IsRead(count, block)
 	isFixed and values.TypeOf(loop.children(0), block) is "Number" and values.TypeOf(count, block) is "Number"
-IsRead(node SyntaxNode, block CodeBlock, isInside = false) Boolean
-	Plain.IsRead(SyntaxNode("Identifier", "width"), Sized)
-	Plain.IsRead(SyntaxNode("Identifier", "outer"), Sized) is false
-	Plain.IsRead(SyntaxParser(Tokenizer("width * 2").Tokens).Parse, Sized)
-	Plain.IsRead(SyntaxParser(Tokenizer("width.Next").Tokens).Parse, Sized) is false
-	Plain.IsRead(SyntaxParser(Tokenizer("Take(width)").Tokens).Parse, Sized) is false
+IsRead(node Node, block CodeBlock, isInside = false) Boolean
+	Plain.IsRead(Node("Identifier", "width"), Sized)
+	Plain.IsRead(Node("Identifier", "outer"), Sized) is false
+	Plain.IsRead(Parser(Tokenizer("width * 2").Tokens).Parse, Sized)
+	Plain.IsRead(Parser(Tokenizer("width.Next").Tokens).Parse, Sized) is false
+	Plain.IsRead(Parser(Tokenizer("Take(width)").Tokens).Parse, Sized) is false
 	Plain.IsRead(Mixing, Sized, true) and Plain.IsRead(Placed.children.Last, Sized, true) is false
 	if node.Kind is "Member"
 		return IsStored(node, block) and IsRead(node.children(0), block, isInside)
@@ -58,12 +58,12 @@ IsRead(node SyntaxNode, block CodeBlock, isInside = false) Boolean
 		if IsRead(value, block, isInside) is false
 			return false
 	true
-IsStored(node SyntaxNode, block CodeBlock) Boolean
-	Plain.IsStored(SyntaxParser(Tokenizer("width.Length").Tokens).Parse, Sized)
-	Plain.IsStored(SyntaxParser(Tokenizer("width.Next").Tokens).Parse, Sized) is false
+IsStored(node Node, block CodeBlock) Boolean
+	Plain.IsStored(Parser(Tokenizer("width.Length").Tokens).Parse, Sized)
+	Plain.IsStored(Parser(Tokenizer("width.Next").Tokens).Parse, Sized) is false
 	owner = values.TypeOf(node.children(0), block)
 	node.text is "Length" or values.inference.types.MembersOf(owner).TypeOf(node.text) is not ""
-IsPlain(body SyntaxNode, block CodeBlock) Boolean
+IsPlain(body Node, block CodeBlock) Boolean
 	Plain.IsPlain(Grid.children.Last.children(0).children.Last, Sized)
 	Plain.IsPlain(Indexed.children.Last.children(0).children.Last, Sized) is false
 	scope = block.scope.With("outer", "Number").With("value", "Number")
@@ -71,43 +71,43 @@ IsPlain(body SyntaxNode, block CodeBlock) Boolean
 		if name is not in ("value", "outer", "index") and values.target.ImplicitOwner(name, scope) is "value"
 			return false
 	Text.Combine(body.Lines(""), "\n").IndexOf(".index") < 0
-Collapse(loop SyntaxNode) SyntaxNode
+Collapse(loop Node) Node
 	Plain.Collapse(Grid).children(0) to Text is "let flat2w = width.Floor.Maximum(0)"
 	Plain.Collapse(Grid).children(1).children(0) to Text is "height.Floor * flat2w"
 	inner = loop.children.Last.children.Last
 	width = "flat" + loop.line + "w"
-	count = SyntaxParser(Tokenizer(Whole(loop.children(0)) + " * " + width).Tokens).Parse
+	count = Parser(Tokenizer(Whole(loop.children(0)) + " * " + width).Tokens).Parse
 	first = Declare("flat" + loop.line + "y", "(index / " + width + ").Floor", loop.line)
 	second = Declare("flat" + loop.line + "x", "index % " + width, loop.line)
 	kept = Rename(inner.children.Last, 0, loop.line).children
-	body = SyntaxNode("Body", "", (List(SyntaxNode) + first + second) + Move(loop) + kept, inner.children.Last.line)
+	body = Node("Body", "", (List(Node) + first + second) + Move(loop) + kept, inner.children.Last.line)
 	sized = Declare(width, Whole(inner.children(0)) + ".Maximum(0)", loop.line)
-	SyntaxNode("Body", "", (sized, SyntaxNode("For", "", (count, body), loop.line)), loop.line)
-Whole(count SyntaxNode) Text
-	FlatLoops.Whole(SyntaxNode("Identifier", "width")) is "width.Floor"
-	FlatLoops.Whole(SyntaxParser(Tokenizer("width * 2").Tokens).Parse) is "(width * 2).Floor"
+	Node("Body", "", (sized, Node("For", "", (count, body), loop.line)), loop.line)
+Whole(count Node) Text
+	FlatLoops.Whole(Node("Identifier", "width")) is "width.Floor"
+	FlatLoops.Whole(Parser(Tokenizer("width * 2").Tokens).Parse) is "(width * 2).Floor"
 	(count.Kind is "Binary" then "(" + count to Text + ")" else count to Text) + ".Floor"
-Move(loop SyntaxNode) SyntaxNodes
+Move(loop Node) Nodes
 	Plain.Move(Grid).Length is 0
 	Plain.Move(Cube).First to Text is "let z = flat2y"
 	body = loop.children.Last
 	for body.children.Slice(0, body.children.Length - 1)
 		Rename(value, -1, loop.line)
-Declare(name Text, expression Text, line Number) SyntaxNode
+Declare(name Text, expression Text, line Number) Node
 	FlatLoops.Declare("a", "index % b", 3) to Text is "let a = index % b"
 	FlatLoops.Declare("a", "index % b", 3).line is 3
-	SyntaxNode("Declaration", "let " + name, List(SyntaxNode) + SyntaxParser(Tokenizer(expression).Tokens).Parse, line)
-Rename(node SyntaxNode, depth Number, line Number) SyntaxNode
+	Node("Declaration", "let " + name, List(Node) + Parser(Tokenizer(expression).Tokens).Parse, line)
+Rename(node Node, depth Number, line Number) Node
 	Plain.Rename(Mixing, 0, 2) to Text is "flat2y + flat2x * flat2x"
-	Plain.Rename(SyntaxParser(Tokenizer("Point(value = outer)").Tokens).Parse, 0, 2) to Text is "Point(value = flat2y)"
+	Plain.Rename(Parser(Tokenizer("Point(value = outer)").Tokens).Parse, 0, 2) to Text is "Point(value = flat2y)"
 	Plain.Rename(Deeper, 0, 2).Lines("") is ("for 3", "\tflat2x + value")
 	isBound = node.Kind is in ("Identifier", "Call")
-	mutable children = List(Mutable(SyntaxNode))
+	mutable children = List(Mutable(Node))
 	for node.children
 		deeper = node.Kind is "For" and value.Kind is "Body" then depth + 1 else depth
 		isTarget = node.Kind is "Reassignment" and index is 0 and value.Kind is "Identifier"
 		children.Add(isTarget then value else Rename(value, deeper, line))
-	SyntaxNode(node.Kind, isBound then Bound(node.text, depth, line) else node.text, children, node.line)
+	Node(node.Kind, isBound then Bound(node.text, depth, line) else node.text, children, node.line)
 Bound(name Text, depth Number, line Number) Text
 	FlatLoops.Bound("value", 0, 2) is "flat2x" and FlatLoops.Bound("outer", 1, 2) is "flat2x"
 	FlatLoops.Bound("outer", 0, 2) is "flat2y" and FlatLoops.Bound("index", -1, 2) is "flat2y"

@@ -66,7 +66,7 @@ Merge(at Number, names Texts, iterables Texts) Text
 Rewritten(iterable Text, names Texts) Text
 	Nested.Rewritten("value + 1", List(Text) + "first") is "first + 1"
 	Nested.Rewritten("value + 1", List(Text)) is "value + 1"
-	names.Length is 0 then iterable else SyntaxParser(Rename(Tokenizer(iterable).Tokens, names.Last)).Parse to Text
+	names.Length is 0 then iterable else Parser(Rename(Tokenizer(iterable).Tokens, names.Last)).Parse to Text
 Gather(at Number) Texts
 	Named.Gather(1) is ("first", "second")
 	Nested.Gather(1).Length is 0

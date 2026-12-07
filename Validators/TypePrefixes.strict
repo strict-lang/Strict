@@ -1,0 +1,62 @@
+has path Text
+has lines Texts = List(Text)
+has repo Text = ""
+constant Rule = "TypeNameMustNotStartWithFolderOrRepo"
+constant Program = ("Run", "\t0")
+constant Delta = "DeltaEngine"
+constant Art = "StarfallDefense/StarfallArt.strict"
+Issues ValidationIssues
+	TypePrefixes(Art, repo = Delta).Issues.First.target is "StarfallArt starts with Starfall"
+	TypePrefixes("StarfallDefense/StarfallTower.strict", repo = Delta).Issues.Length is 1
+	TypePrefixes("WebWars/WebWarsGround.strict", repo = Delta).Issues.First.target is "WebWarsGround starts with WebWars"
+	TypePrefixes("Graphics3D/DeltaLevel.strict", repo = Delta).Issues.First.target is "DeltaLevel starts with Delta"
+	TypePrefixes("Compiler/StrictHelper.strict", repo = "Strict").Issues.First.target is "StrictHelper starts with Strict"
+	TypePrefixes("StarfallDefense/StarfallDefense.strict", repo = Delta).Issues.Length is 0
+	TypePrefixes("WebWars/WebWars.strict", repo = Delta).Issues.Length is 0
+	TypePrefixes("StarfallDefense/Tower.strict", repo = Delta).Issues.Length is 0
+	TypePrefixes("Runs/Bench.strict", repo = "Ben").Issues.Length is 0
+	TypePrefixes("Compiler/Strict.strict", Program, "Strict").Issues.Length is 0
+	matched = MatchedPrefix
+	issue = ValidationIssue(Rule, TypeName + " starts with " + matched, 1)
+	matched is "" then List(ValidationIssue) else List(ValidationIssue) + issue
+MatchedPrefix Text
+	TypePrefixes("WebWars/WebGround.strict", repo = Delta).MatchedPrefix is "Web"
+	typeName = TypeName
+	activeRepo = repo is "" then RepoName else repo
+	folder = FolderName(activeRepo)
+	if typeName is folder or typeName is activeRepo and "Run" is in TypeShape(lines).MethodScope.names
+		return ""
+	mutable best = ""
+	for (activeRepo, FirstWord(activeRepo), folder, FirstWord(folder))
+		if value.Length > best.Length and HasPrefix(typeName, value)
+			best = value
+	best
+TypeName Text
+	TypePrefixes("Games/WebWars/WebWarsGround.strict").TypeName is "WebWarsGround"
+	Path(path.Replace("\\", "/")).FileName.RemoveExtension.text
+RepoName Text
+	TypePrefixes("A.strict").RepoName.Length > 0
+	Path(Directory.Current.Replace("\\", "/")).FileName.text
+FolderName(fallback Text) Text
+	TypePrefixes("./Games/StarfallDefense/Tower.strict").FolderName(Delta) is "StarfallDefense"
+	TypePrefixes("./Tower.strict").FolderName(Delta) is Delta
+	TypePrefixes("Tower.strict").FolderName(Delta) is Delta
+	directory = Path(FileCompiler.Normalize(path)).PathOnly.text
+	directory is "" or directory is "." then fallback else Path(directory).FileName.text
+FirstWord(name Text) Text
+	TypePrefixes.FirstWord("StarfallDefense") is "Starfall" and TypePrefixes.FirstWord(Delta) is "Delta"
+	TypePrefixes.FirstWord("WebWars") is "Web" and TypePrefixes.FirstWord("Strict") is "Strict"
+	for Range(1, name.Length)
+		letter = name(value)
+		if letter.Upper is letter and (letter.Lower is not letter or letter >= Character("0") and letter <= Character("9"))
+			return name.Substring(0, value)
+	name
+HasPrefix(typeName Text, prefix Text) Boolean
+	TypePrefixes.HasPrefix("StarfallTower", "Starfall") and TypePrefixes.HasPrefix("Bench", "Ben") is false
+	TypePrefixes.HasPrefix("H3Audio", "H3") and TypePrefixes.HasPrefix("A", "A") is false
+	if prefix.Length < 2 or typeName.StartsWith(prefix) is false
+		return false
+	if typeName.Length is prefix.Length
+		return true
+	next = typeName(prefix.Length)
+	next.Upper is next and (next.Lower is not next or next >= Character("0") and next <= Character("9"))

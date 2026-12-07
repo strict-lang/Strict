@@ -141,11 +141,11 @@ IsParsed(line Text) Boolean
 	isLet = statement.text.StartsWith("let ") and expected.Length > 0 and expected(0) is not "let"
 	regenerated = statement.Kind is "Declaration" and isLet then printed.Slice(1, printed.Length - 1) else printed
 	IsComplete(isReduce then statement.children.Last else statement) and regenerated is expected
-IsComplete(node SyntaxNode) Boolean
-	FileCompiler.IsComplete(SyntaxParser(Tokenizer("a + b * c").Tokens).Parse)
-	FileCompiler.IsComplete(SyntaxParser(Tokenizer("a + + b").Tokens).Parse) is false
+IsComplete(node Node) Boolean
+	FileCompiler.IsComplete(Parser(Tokenizer("a + b * c").Tokens).Parse)
+	FileCompiler.IsComplete(Parser(Tokenizer("a + + b").Tokens).Parse) is false
 	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
-	FileCompiler.IsComplete(SyntaxParser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
+	FileCompiler.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
 	if node.Kind is "Binary" and node.text is "else" and node.children.First.text is not "then"
 		return false
 	for node.children
@@ -154,13 +154,13 @@ IsComplete(node SyntaxNode) Boolean
 		if IsComplete(value) is false
 			return false
 	true
-IsOperand(node SyntaxNode, position Number) Boolean
-	FileCompiler.IsOperand(SyntaxNode("Binary", "+", (SyntaxNode("Missing", ""), SyntaxNode("Missing", ""))), 1)
-	FileCompiler.IsOperand(SyntaxNode("Binary", "is", (SyntaxNode("Missing", ""), SyntaxNode("Missing", ""))), 1) is false
-	FileCompiler.IsOperand(SyntaxParser(Tokenizer("(a,)").Tokens).Parse, 1)
-	FileCompiler.IsOperand(SyntaxNode("Binary", "is", (SyntaxNode("Missing", ""), SyntaxNode("Missing", ""))), 0)
-	FileCompiler.IsOperand(SyntaxNode("Member", "a", SyntaxNode("Missing", "")), 0) is false
-	FileCompiler.IsOperand(SyntaxNode("Not", "not", SyntaxNode("Missing", "")), 0)
+IsOperand(node Node, position Number) Boolean
+	FileCompiler.IsOperand(Node("Binary", "+", (Node("Missing", ""), Node("Missing", ""))), 1)
+	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 1) is false
+	FileCompiler.IsOperand(Parser(Tokenizer("(a,)").Tokens).Parse, 1)
+	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 0)
+	FileCompiler.IsOperand(Node("Member", "a", Node("Missing", "")), 0) is false
+	FileCompiler.IsOperand(Node("Not", "not", Node("Missing", "")), 0)
 	isBinary = node.Kind is "Binary" and (position is 0 or node.text is not "is")
 	node.Kind is in ("Not", "Negate", "List") or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow

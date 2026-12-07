@@ -18,9 +18,9 @@ constant Lighting = MemberEntry("Light", "Strict/Number", List(InstructionEntry)
 constant ToNumber = MethodEntry("to", List(MemberEntry), "Strict/Number", List(InstructionEntry))
 constant Converting = TypeEntry("Strict/Digit", List(MemberEntry), (ToNumber, MethodEntry("to", List(MemberEntry) + MemberEntry.SevenMember, "Strict/Text", List(InstructionEntry))))
 constant Shown = MemberEntry("Shown", "Strict/Holder", List(InstructionEntry), true)
-Names BinaryNames
+Names EntryNames
 	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", "None", "Hi")
-	mutable result = BinaryNames.Empty.With(Name)
+	mutable result = EntryNames.Empty.With(Name)
 	for members
 		result = value.Names(result)
 	for methods

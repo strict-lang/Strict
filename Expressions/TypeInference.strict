@@ -10,19 +10,19 @@ constant InCharacters = Scope(("value", "outer"), ("Character", "Text"))
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoShapes, NoShapes, NoShapes), NoShapes)
 constant Limits = (Scope(List(Text) + "Limit", List(Text) + "3"), NoShape)
 constant Sampled = TypeInference(KnownTypes.Sample, Limits)
-constant NoNode = SyntaxNode("Identifier", "x")
-constant ToText = SyntaxNode("Binary", "to", (NoNode, SyntaxNode("Identifier", "Text")))
-constant Pairs = SyntaxParser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
-constant Typed = SyntaxParser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse
+constant NoNode = Node("Identifier", "x")
+constant ToText = Node("Binary", "to", (NoNode, Node("Identifier", "Text")))
+constant Pairs = Parser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
+constant Typed = Parser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse
 constant Hashing = TypeInference(KnownTypes(("Hash", "B"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(("from", "from types"), ("generic", "Generic")), KnownTypes.NoMembers)), NoShapes)
 constant PairScaling = Scope(("Scaled", "Scaled types", "Scaled", "Scaled types", "Scaled", "Scaled types", "Scaled", "Scaled types"), ("factor", "Number", "other", "Other", "factor,offset", "Number,Number", "other,offset", "Other,Number"))
 constant Scaling = TypeInference(KnownTypes(List(Text) + "Pair", List(Scope) + NoShape, List(Scope) + Scope(("Scaled", "Scaled", "Scaled", "Scaled"), ("Pair", "Number", "Pair", "Number")), List(Scope) + PairScaling), List(Scope) + NoShape)
 constant Paired = Scope(List(Text) + "p", List(Text) + "Pair")
 constant Counts = TypeInference(KnownTypes.Sample, Limits)
 constant Labeling = Overloads.LabelInference
-constant Labels = SyntaxNode("Call", "Labels")
+constant Labels = Node("Call", "Labels")
 constant LabelMethods = Overloads.Labeler.methods(0)
-constant Twicing = SyntaxParser(Tokenizer("count.Twice(2)").Tokens).Parse
+constant Twicing = Parser(Tokenizer("count.Twice(2)").Tokens).Parse
 constant CountScope = Scope(List(Text) + "count", List(Text) + "Count")
 constant ColorTexts = TypeInference(KnownTypes(("Color", "Text"), KnownTypes.NoMemberPair, KnownTypes.NoMemberPair, (KnownTypes.NoMembers, Scope(("from", "from types"), ("color", "Color")))), NoShapes)
 constant PairedNumber = Scope(List(Text) + "p", List(Text) + "Pair(Number)")
@@ -32,7 +32,7 @@ constant ColorFrom = (Scope(("from", "from types"), ("current", "ColorValue")), 
 constant Measuring = TypeInference(KnownTypes.Measured, NoShapes)
 constant RowParameters = Scope(("+", "+ types", "+", "+ types"), ("other", "Other", "number", "Number"))
 constant Rows = TypeInference(KnownTypes("Row", NoShape, Scope(("+", "+"), ("List", "Number")), RowParameters), NoShapes)
-constant RowSum = SyntaxParser(Tokenizer("r + r").Tokens).Parse
+constant RowSum = Parser(Tokenizer("r + r").Tokens).Parse
 constant Colors = TypeInference(KnownTypes(("Color", "ColorValue"), (Scope(List(Text) + "Red", List(Text) + "Byte"), KnownTypes.NoMembers), (Scope(List(Text) + "to", List(Text) + "ColorValue"), KnownTypes.NoMembers), ColorFrom), NoShapes)
 constant KeyTypes = KnownTypes(("Holder", "Pair"), (Scope("Key", "Numbers"), Scope("first", "Number")), (Scope("Key", "Numbers"), Scope("Key", "Number")), (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Keys = TypeInference(KeyTypes, (Scope("Key", "(1, 2)"), KnownTypes.NoMembers))
@@ -40,23 +40,23 @@ constant InPairs = Scope(("value", "outer"), ("Pair", "Holder"))
 ConstantOf(typeName Text, name Text) Text
 	NoInference.CallType("A", Scope("A", "Texts"), NoShape) is "A"
 	NoInference.CallType("q", Scope("q", "Bs"), NoShape) is "B"
-	NoInference.TypeOf(SyntaxParser(Tokenizer("List(Text)").Tokens).Parse, NoShape, NoShape) is "Texts"
-	NoInference.TypeOf(SyntaxNode("Call", "Mutable", SyntaxNode("Number", "5")), NoShape, NoShape) is "Number"
-	Scaling.TypeOf(SyntaxParser(Tokenizer("p.Scaled(3)").Tokens).Parse, Paired, NoShape) is "Pair"
+	NoInference.TypeOf(Parser(Tokenizer("List(Text)").Tokens).Parse, NoShape, NoShape) is "Texts"
+	NoInference.TypeOf(Node("Call", "Mutable", Node("Number", "5")), NoShape, NoShape) is "Number"
+	Scaling.TypeOf(Parser(Tokenizer("p.Scaled(3)").Tokens).Parse, Paired, NoShape) is "Pair"
 	TypeInference(KnownTypes.Sample, Limits).ConstantOf("Missing", "x") is ""
 	NoInference.TypeOf(ToText, NoShape, NoShape) is "Text"
-	NoInference.TypeOf(SyntaxNode("Binary", "else", (SyntaxNode("Type", "Error"), NoNode)), NoShape, NoShape) is "y"
+	NoInference.TypeOf(Node("Binary", "else", (Node("Type", "Error"), NoNode)), NoShape, NoShape) is "y"
 	Counts.ConstantOf("Count", "Limit") is "3" and Counts.ConstantOf("Count(Number)", "Limit") is "3"
 	NoInference.ConstantOf("A", "Missing") is "" and ColorTexts.Converter("Color", "Text") is ""
 	base = types.BaseName(typeName)
 	index = types.Index(base is not in ("List", "Dictionary") then base else typeName)
 	index is -1 then "" else constants(index).TypeOf(name)
-TypeOf(node SyntaxNode, scope Scope, own Scope) Text
+TypeOf(node Node, scope Scope, own Scope) Text
 	TypeInference(KnownTypes(("List", "B"), NoShapes, NoShapes, NoShapes), Limits).ConstantOf("List(B)", "Limit") is ""
-	Scaling.TypeOf(SyntaxParser(Tokenizer("p.x").Tokens).Parse, Paired, NoShape) is "y"
-	NoInference.TypeOf(SyntaxNode("Number", "1"), NoShape, NoShape) is "Number"
-	NoInference.TypeOf(SyntaxNode("Type", "A"), NoShape, NoShape) is "A"
-	NoInference.TypeOf(SyntaxParser(Tokenizer("(\"a\", \"b\", \"c\")(1)").Tokens).Parse, NoShape, NoShape) is "Text"
+	Scaling.TypeOf(Parser(Tokenizer("p.x").Tokens).Parse, Paired, NoShape) is "y"
+	NoInference.TypeOf(Node("Number", "1"), NoShape, NoShape) is "Number"
+	NoInference.TypeOf(Node("Type", "A"), NoShape, NoShape) is "A"
+	NoInference.TypeOf(Parser(Tokenizer("(\"a\", \"b\", \"c\")(1)").Tokens).Parse, NoShape, NoShape) is "Text"
 	if node.Kind is in ("Number", "Text", "Boolean", "Type")
 		return node.Kind is "Type" then node.text else node.Kind
 	if node.Kind is "Identifier"
@@ -66,16 +66,16 @@ TypeOf(node SyntaxNode, scope Scope, own Scope) Text
 	if node.Kind is "Index"
 		return types.ElementType(TypeOf(node.children(0), scope, own))
 	node.Kind is in ("Member", "MethodCall") then MemberCallType(node, scope, own) else OperatorType(node, scope, own)
-ConstructedType(node SyntaxNode) Text
+ConstructedType(node Node) Text
 	TypeInference(KnownTypes.Nested, NoShapes).CallType("f", Scope("value", "G"), NoShape) is "F"
-	Scaling.MemberCallType(SyntaxParser(Tokenizer("p.x(1)").Tokens).Parse, Paired, NoShape) is "Unknown"
-	NoInference.ConstructedType(SyntaxNode("Identifier", "Mutable", NoNode)) is "Mutable"
+	Scaling.MemberCallType(Parser(Tokenizer("p.x(1)").Tokens).Parse, Paired, NoShape) is "Unknown"
+	NoInference.ConstructedType(Node("Identifier", "Mutable", NoNode)) is "Mutable"
 	TypeInference(KnownTypes.Sample, Limits).IsIndexed("Other", KnownTypes.CountMethods.Owned("Count")) is false
 	TypeInference(KnownTypes.Sample, Limits(0)).IsIndexed("Limit", KnownTypes.CountMethods.Owned("Text")) is false
-	NoInference.ConstructedType(SyntaxNode("Call", "List", NoNode)) is "List"
-	NoInference.ConstructedType(SyntaxNode("Call", "Mutable", (SyntaxNode("Identifier", "Text"), NoNode))) is "Text"
-	Sampled.TypeOf(SyntaxParser(Tokenizer("List(List(Count))").Tokens).Parse, NoShape, NoShape) is "Countss"
-	Sampled.ConstructedType(SyntaxParser(Tokenizer("List(Counts)").Tokens).Parse) is "Countss"
+	NoInference.ConstructedType(Node("Call", "List", NoNode)) is "List"
+	NoInference.ConstructedType(Node("Call", "Mutable", (Node("Identifier", "Text"), NoNode))) is "Text"
+	Sampled.TypeOf(Parser(Tokenizer("List(List(Count))").Tokens).Parse, NoShape, NoShape) is "Countss"
+	Sampled.ConstructedType(Parser(Tokenizer("List(Counts)").Tokens).Parse) is "Countss"
 	if node.Kind is not "Call" or node.text is not in ("Mutable", "List")
 		return node.text
 	inner = ConstructedType(node.children(0))
@@ -83,9 +83,9 @@ ConstructedType(node SyntaxNode) Text
 		return inner
 	node.children(0).Kind is "Call" or types.IsPlural(inner) or types.IsKnown(inner) then inner + "s" else node.text
 IdentifierType(name Text, scope Scope, current Scope) Text
-	NoInference.MemberCallType(SyntaxNode("Member", "+", (ToText, ToText)), NoShape, NoShape) is "Unknown"
-	NoInference.MemberCallType(SyntaxParser(Tokenizer("t.value(1)").Tokens).Parse, Scope("t", "Bs"), NoShape) is "B"
-	NoInference.Call(SyntaxNode("Call", "Mutable", (ToText, NoNode)), NoShape, NoShape) is "Mutable"
+	NoInference.MemberCallType(Node("Member", "+", (ToText, ToText)), NoShape, NoShape) is "Unknown"
+	NoInference.MemberCallType(Parser(Tokenizer("t.value(1)").Tokens).Parse, Scope("t", "Bs"), NoShape) is "B"
+	NoInference.Call(Node("Call", "Mutable", (ToText, NoNode)), NoShape, NoShape) is "Mutable"
 	NoInference.IdentifierType("q", NoShape, Scope("q", "Number")) is "Number"
 	NoInference.IdentifierType("logger", NoShape, NoShape) is "Logger"
 	Keys.IdentifierType("Key", InPairs, Keys.types.MethodsOf("Holder").Owned("Holder")) is "Numbers"
@@ -104,11 +104,11 @@ IdentifierType(name Text, scope Scope, current Scope) Text
 	if found is not ""
 		return found
 	name is "logger" then "Logger" else name(0).Upper is name(0) or name is "outer" then name else "Unknown"
-Call(node SyntaxNode, scope Scope, current Scope) Text
-	NoInference.Call(SyntaxNode("Call", "Mutable", SyntaxNode("Number", "5")), NoShape, NoShape) is "Number"
+Call(node Node, scope Scope, current Scope) Text
+	NoInference.Call(Node("Call", "Mutable", Node("Number", "5")), NoShape, NoShape) is "Number"
 	NoInference.Call(Pairs, NoShape, NoShape) is "Dictionary(Number, Text)"
 	NoInference.Call(Typed, NoShape, NoShape) is "Dictionary(Text, Number)"
-	Hashing.Call(SyntaxNode("Call", "Hash", SyntaxNode("Number", "5")), NoShape, NoShape) is "Hash(Number)"
+	Hashing.Call(Node("Call", "Hash", Node("Number", "5")), NoShape, NoShape) is "Hash(Number)"
 	if node.text is "Dictionary" and node.children.Length > 0
 		pair = node.children(0).Kind is "List" then node.children(0).children else node.children
 		return "Dictionary(" + TypeOf(pair(0), scope, current) + ", " + TypeOf(pair.Last, scope, current) + ")"
@@ -122,7 +122,7 @@ CallType(name Text, scope Scope, current Scope) Text
 	NoInference.CallType("x", NoShape, Scope(("x", "y"), ("Texts", "Y"))) is "Text"
 	NoInference.CallType("failed", Scope("failed", "Error"), NoShape) is "ErrorWithValue"
 	NoInference.IdentifierType("other", NoShape, NoShape) is "Unknown"
-	NoInference.TypeOf(SyntaxParser(Tokenizer("outer.A").Tokens).Parse, NoShape, NoShape) is "A"
+	NoInference.TypeOf(Parser(Tokenizer("outer.A").Tokens).Parse, NoShape, NoShape) is "A"
 	if current.TypeOf(name) is not ""
 		return IsIndexed(name, current) then types.ElementType(current.TypeOf(name)) else current.TypeOf(name)
 	if types.IsKnown(name)
@@ -131,9 +131,9 @@ CallType(name Text, scope Scope, current Scope) Text
 		return scope.TypeOf(name) is "Error" then "ErrorWithValue" else types.ElementType(scope.TypeOf(name))
 	ImplicitValueType(name, scope) is "" then name else ImplicitValueType(name, scope)
 IsIndexed(name Text, current Scope) Boolean
-	NoInference.TypeOf(SyntaxParser(Tokenizer("2 - \"a\"").Tokens).Parse, NoShape, NoShape) is "Number"
-	NoInference.TypeOf(SyntaxParser(Tokenizer("\"a\" + (3)").Tokens).Parse, NoShape, NoShape) is "Text"
-	NoInference.TypeOf(SyntaxParser(Tokenizer("2 * (3)").Tokens).Parse, NoShape, NoShape) is "Number"
+	NoInference.TypeOf(Parser(Tokenizer("2 - \"a\"").Tokens).Parse, NoShape, NoShape) is "Number"
+	NoInference.TypeOf(Parser(Tokenizer("\"a\" + (3)").Tokens).Parse, NoShape, NoShape) is "Text"
+	NoInference.TypeOf(Parser(Tokenizer("2 * (3)").Tokens).Parse, NoShape, NoShape) is "Number"
 	TypeInference(KnownTypes.Sample, (NoShape, Limits(0))).IsIndexed("Limit", NoShape) is false
 	TypeInference(KnownTypes.Sample, Limits(0)).IsIndexed("Limit", KnownTypes.NoMembers) is false
 	TypeInference(KnownTypes.Sample, Limits).IsIndexed("Other", KnownTypes.CountMethods) is false
@@ -143,16 +143,16 @@ IsIndexed(name Text, current Scope) Boolean
 	owner = types.Index(current.owner)
 	isConstant = owner >= 0 and owner < constants.Length then constants(owner).TypeOf(name) is not "" else false
 	isConstant or name(0).Lower is name(0)
-MemberCallType(node SyntaxNode, scope Scope, current Scope) Text
-	NoInference.MemberCallType(SyntaxNode("Member", "Length", (ToText, NoNode)), NoShape, NoShape) is "Unknown"
-	Scaling.MemberCallType(SyntaxParser(Tokenizer("p.Scaled(3)").Tokens).Parse, Paired, NoShape) is "Pair"
-	Scaling.MemberCallType(SyntaxParser(Tokenizer("p.Scaled(p)").Tokens).Parse, Paired, NoShape) is "Number"
-	Scaling.MemberCallType(SyntaxParser(Tokenizer("p.Scaled(3, 1)").Tokens).Parse, Paired, NoShape) is "Pair"
+MemberCallType(node Node, scope Scope, current Scope) Text
+	NoInference.MemberCallType(Node("Member", "Length", (ToText, NoNode)), NoShape, NoShape) is "Unknown"
+	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(3)").Tokens).Parse, Paired, NoShape) is "Pair"
+	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(p)").Tokens).Parse, Paired, NoShape) is "Number"
+	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(3, 1)").Tokens).Parse, Paired, NoShape) is "Pair"
 	Overloads.LabelInference.MemberCallType(Overloads.LabelerLabels, NoShape, NoShape) is "Numbers"
 	instanceType = TypeOf(node.children(0), scope, current)
-	precedence = node.Kind is "MethodCall" then SyntaxNode("Binary", node.text).Precedence else 0
+	precedence = node.Kind is "MethodCall" then Node("Binary", node.text).Precedence else 0
 	methods = types.MethodsOf(instanceType)
-	if precedence is in SyntaxNode.ArithmeticPrecedences or methods.Count(node.text) > 1
+	if precedence is in Node.ArithmeticPrecedences or methods.Count(node.text) > 1
 		return ArithmeticType(node, scope, current)
 	isGeneric = node.children.Length > 1 and methods.TypeOf(node.text) is in ("Generic", "Generics")
 	arguments = isGeneric then Overloads(types).Arguments(node, value, scope, current) else List(Text)
@@ -160,11 +160,11 @@ MemberCallType(node SyntaxNode, scope Scope, current Scope) Text
 	isMember = node.text is "value" or Indexing(types).IsIndexed(instanceType, node.text, node.children.Length - 1)
 	node.Kind is "MethodCall" and isMember then types.ElementType(type) else type
 ImplicitValueType(name Text, scope Scope) Text
-	NoInference.TypeOf(SyntaxParser(Tokenizer("(1, 2) + 3").Tokens).Parse, NoShape, NoShape) is "Numbers"
+	NoInference.TypeOf(Parser(Tokenizer("(1, 2) + 3").Tokens).Parse, NoShape, NoShape) is "Numbers"
 	TypeInference(KnownTypes.Nested, NoShapes).ImplicitValueType("f", Scope(("value", "outer"), ("G", "G"))) is "F"
-	NoInference.Call(SyntaxNode("Call", "Dictionary"), NoShape, NoShape) is "Dictionary"
-	NoInference.Call(SyntaxNode("Call", "Vector2"), NoShape, NoShape) is "Vector2"
-	NoInference.MemberCallType(SyntaxNode("MethodCall", "+", (ToText, ToText)), NoShape, NoShape) is "Text"
+	NoInference.Call(Node("Call", "Dictionary"), NoShape, NoShape) is "Dictionary"
+	NoInference.Call(Node("Call", "Vector2"), NoShape, NoShape) is "Vector2"
+	NoInference.MemberCallType(Node("MethodCall", "+", (ToText, ToText)), NoShape, NoShape) is "Text"
 	NoInference.ImplicitValueType("Length", NoShape) is ""
 	TypeInference(KnownTypes.Nested, NoShapes).ImplicitValueType("Length", Scope("value", "G")) is ""
 	MemberConstants.Sample.inference.ImplicitValueType("Wave", Scope("value", "User")) is ""
@@ -173,11 +173,11 @@ ImplicitValueType(name Text, scope Scope) Text
 		return ""
 	type = scope.TypeOf("outer") is "" then types.ResolvedType(instance, name, 1) else types.MemberType(instance, name)
 	type is "Unknown" then "" else type
-OperatorType(node SyntaxNode, scope Scope, current Scope) Text
-	NoInference.OperatorType(SyntaxNode("Negate", "", (SyntaxNode("Number", "1"), NoNode)), NoShape, NoShape) is "Number"
-	NoInference.OperatorType(SyntaxNode("Missing", "", NoNode), NoShape, NoShape) is "Unknown"
-	NoInference.OperatorType(SyntaxParser(Tokenizer("(1, 2, 3)").Tokens).Parse, NoShape, NoShape) is "Numbers"
-	NoInference.OperatorType(SyntaxNode("Not", ""), NoShape, NoShape) is "Boolean"
+OperatorType(node Node, scope Scope, current Scope) Text
+	NoInference.OperatorType(Node("Negate", "", (Node("Number", "1"), NoNode)), NoShape, NoShape) is "Number"
+	NoInference.OperatorType(Node("Missing", "", NoNode), NoShape, NoShape) is "Unknown"
+	NoInference.OperatorType(Parser(Tokenizer("(1, 2, 3)").Tokens).Parse, NoShape, NoShape) is "Numbers"
+	NoInference.OperatorType(Node("Not", ""), NoShape, NoShape) is "Boolean"
 	NoInference.OperatorType(Pairs.children(0), NoShape, NoShape) is "List(Number, Text)"
 	TypeInference(KnownTypes.Sample, (NoShape, Limits(0))).IsIndexed("Limit", KnownTypes.CountMethods.Owned("Text"))
 	if node.Kind is "Not"
@@ -189,10 +189,10 @@ OperatorType(node SyntaxNode, scope Scope, current Scope) Text
 	if node.Kind is "List"
 		return TypeOf(node.children(0), scope, current) + "s"
 	node.Kind is "Negate" then TypeOf(node.children(0), scope, current) else "Unknown"
-BinaryType(node SyntaxNode, scope Scope, current Scope) Text
+BinaryType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(ToText, NoShape, NoShape) is "Text"
-	NoInference.BinaryType(SyntaxParser(Tokenizer("3 + (4)").Tokens).Parse, NoShape, NoShape) is "Numbers"
-	NoInference.BinaryType(SyntaxParser(Tokenizer("12 xor 10").Tokens).Parse, NoShape, NoShape) is "Number"
+	NoInference.BinaryType(Parser(Tokenizer("3 + (4)").Tokens).Parse, NoShape, NoShape) is "Numbers"
+	NoInference.BinaryType(Parser(Tokenizer("12 xor 10").Tokens).Parse, NoShape, NoShape) is "Number"
 	if node.text is "to"
 		return ConstructedType(node.children(1))
 	if node.text is in ("then", "else")
@@ -201,10 +201,10 @@ BinaryType(node SyntaxNode, scope Scope, current Scope) Text
 		return TypeOf(node.children(1), scope, current)
 	if node.text is in ("and", "or", "xor") and TypeOf(node.children(0), scope, current) is "Number"
 		return "Number"
-	node.Precedence < SyntaxNode.AdditivePrecedence then "Boolean" else ArithmeticType(node, scope, current)
-ArithmeticType(node SyntaxNode, scope Scope, current Scope) Text
-	NoInference.ArithmeticType(SyntaxParser(Tokenizer("2 * 3").Tokens).Parse, NoShape, NoShape) is "Number"
-	NoInference.ArithmeticType(SyntaxParser(Tokenizer("2 + \"a\"").Tokens).Parse, NoShape, NoShape) is "Text"
+	node.Precedence < Node.AdditivePrecedence then "Boolean" else ArithmeticType(node, scope, current)
+ArithmeticType(node Node, scope Scope, current Scope) Text
+	NoInference.ArithmeticType(Parser(Tokenizer("2 * 3").Tokens).Parse, NoShape, NoShape) is "Number"
+	NoInference.ArithmeticType(Parser(Tokenizer("2 + \"a\"").Tokens).Parse, NoShape, NoShape) is "Text"
 	left = TypeOf(node.children(0), scope, current)
 	mutable arguments = List(Mutable(Text))
 	for Range(1, node.children.Length)
@@ -215,15 +215,15 @@ ArithmeticType(node SyntaxNode, scope Scope, current Scope) Text
 	overloaded = declared is in ("List", types.BaseName(left)) then left else declared
 	operatorType = ordinal < 0 then types.MemberType(left, node.text) else overloaded
 	isJoined then arguments(0) else (operatorType is "Unknown" then left else operatorType)
-ConditionalType(node SyntaxNode, scope Scope, current Scope) Text
-	NoInference.TypeOf(SyntaxNode("Binary", "then", (NoNode, SyntaxNode("Number", "1"))), NoShape, NoShape) is "Number"
-	NoInference.TypeOf(SyntaxNode("Binary", "else", (SyntaxNode("Number", "1"), NoNode)), NoShape, NoShape) is "Number"
-	NoInference.BinaryType(SyntaxParser(Tokenizer("1 < 2").Tokens).Parse, NoShape, NoShape) is "Boolean"
-	NoInference.BinaryType(SyntaxParser(Tokenizer("true or false").Tokens).Parse, NoShape, NoShape) is "Boolean"
-	NoInference.BinaryType(SyntaxParser(Tokenizer("12 and 10").Tokens).Parse, NoShape, NoShape) is "Number"
-	NoInference.BinaryType(SyntaxNode("Binary", "<", (SyntaxNode("Missing", ""), ToText)), NoShape, NoShape) is "Text"
-	NoInference.ConditionalType(SyntaxNode("Binary", "then", (NoNode, NoNode)), NoShape, NoShape) is "y"
-	NoInference.TypeOf(SyntaxParser(Tokenizer("true then other else 1").Tokens).Parse, NoShape, NoShape) is "Number"
+ConditionalType(node Node, scope Scope, current Scope) Text
+	NoInference.TypeOf(Node("Binary", "then", (NoNode, Node("Number", "1"))), NoShape, NoShape) is "Number"
+	NoInference.TypeOf(Node("Binary", "else", (Node("Number", "1"), NoNode)), NoShape, NoShape) is "Number"
+	NoInference.BinaryType(Parser(Tokenizer("1 < 2").Tokens).Parse, NoShape, NoShape) is "Boolean"
+	NoInference.BinaryType(Parser(Tokenizer("true or false").Tokens).Parse, NoShape, NoShape) is "Boolean"
+	NoInference.BinaryType(Parser(Tokenizer("12 and 10").Tokens).Parse, NoShape, NoShape) is "Number"
+	NoInference.BinaryType(Node("Binary", "<", (Node("Missing", ""), ToText)), NoShape, NoShape) is "Text"
+	NoInference.ConditionalType(Node("Binary", "then", (NoNode, NoNode)), NoShape, NoShape) is "y"
+	NoInference.TypeOf(Parser(Tokenizer("true then other else 1").Tokens).Parse, NoShape, NoShape) is "Number"
 	if node.text is "then"
 		return TypeOf(node.children(1), scope, current)
 	thenType = TypeOf(node.children(0), scope, current)
@@ -274,8 +274,8 @@ Origin(name Text, scope Scope) Text
 	Measuring.Origin("Length", Scope(("value", "outer"), ("F", "F"))) is "method Length"
 	NoInference.Origin("A", NoShape) is "method A" and Rows.ArithmeticType(RowSum, Scope("r", "Row"), NoShape) is "Row"
 	Indexing.Inferring.MemberCallType(Indexing.Positioned, Indexing.Located, NoShape) is "Number"
-	NoInference.ArithmeticType(SyntaxParser(Tokenizer("2 + a").Tokens).Parse, Scope("a", "B"), NoShape) is "Number"
-	Scaling.MemberCallType(SyntaxParser(Tokenizer("p.Scaled(3)").Tokens).Parse, PairedNumber, NoShape) is "Pair(Number)"
+	NoInference.ArithmeticType(Parser(Tokenizer("2 + a").Tokens).Parse, Scope("a", "B"), NoShape) is "Number"
+	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(3)").Tokens).Parse, PairedNumber, NoShape) is "Pair(Number)"
 	if scope.TypeOf(name) is not ""
 		return (types.MembersOf(scope.TypeOf("self type")).TypeOf(name) is "" then "local " else "member ") + name
 	holder = scope.TypeOf("outer") is "" then types.Holder(scope.TypeOf("value"), name, 1) else ""

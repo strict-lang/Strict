@@ -3,9 +3,9 @@ constant Version = 1
 constant Sample = ScriptDisk(".")
 constant EmptyRound = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant OldFile = "./obj/OldScriptBase.strictbinary"
-constant OldBytes = BinaryFile.Probe.Pack(BinaryNames(List(Text)).Integers + Version + (BinarySources.CompilerStamp + 1) + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
+constant OldBytes = BinaryFile.Probe.Pack(EntryNames(List(Text)).Integers + Version + (BinarySources.CompilerStamp + 1) + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
 constant HelloPair = (List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
-constant EmptyHeader = EntryDecoder.Of(ByteEncoder.Empty.SevenBits(BinaryNames(List(Text)).Integers + Version + BinarySources.CompilerStamp + 0).bytes)
+constant EmptyHeader = EntryDecoder.Of(ByteEncoder.Empty.SevenBits(EntryNames(List(Text)).Integers + Version + BinarySources.CompilerStamp + 0).bytes)
 CachePath(files Texts) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/ScriptBase_3_")
 	root + "/obj/ScriptBase_" + files.Length + "_" + HashCode(Text.Combine(files, "\n")).number + ".strictbinary"
@@ -43,5 +43,5 @@ Write(files Texts, stamps Numbers, types List(TypeEntry), signatures Texts) slow
 	File(OldFile).Write(OldBytes) is not Error
 	Sample.Unpack(File(OldFile).ReadBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
 	Directory.Create(root + "/obj")
-	header = BinaryNames(files).Integers + Version + BinarySources.CompilerStamp + files.Length + stamps
+	header = EntryNames(files).Integers + Version + BinarySources.CompilerStamp + files.Length + stamps
 	File(CachePath(files)).Write(BinaryFile.Probe.Pack(header, types, signatures))

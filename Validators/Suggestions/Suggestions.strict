@@ -44,8 +44,8 @@ Search(header HeaderTokens) SuggestionCalls
 	SuggestionCalls(Path(path).FileName.RemoveExtension.text, header, values, inference.types)
 Tests(header Number) Texts
 	code = TypeCodegen(FileCompiler.FullName(path, root), lines, inference, List(Text))
-	extended = SyntaxNode("Body", "", BodyParser(lines).Method(header + 1).children + MethodCodegen.One)
-	SyntaxNode("Body", "", TestLines(code.Generator).Tests(extended, CodeBlock.Empty)).Lines("\t")
+	extended = Node("Body", "", BodyParser(lines).Method(header + 1).children + MethodCodegen.One)
+	Node("Body", "", TestLines(code.Generator).Tests(extended, CodeBlock.Empty)).Lines("\t")
 WithBody(header Number) Texts
 	Doubling.WithBody(1)(3) is "\t0" and Doubling.WithBody(1).Length is 7
 	mutable changed = List(Mutable(Text))

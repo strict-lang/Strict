@@ -8,15 +8,15 @@ constant SingleHint = ", a single iterator is value: for list instead of for x i
 constant MatchHint = ", name each iterator once: for y, x in Height, Width or for width, height in sizes"
 constant Mismatched = StatementParser(Tokenizer("for a, b, c in x, y").Tokens)
 constant Unlisted = StatementParser(Tokenizer("for a, b in").Tokens)
-Syntax SyntaxParser
+Syntax Parser
 	StatementParser("a", "b").Syntax.tokens.Length is 2
 	StatementParser(Tokenizer("for list").Tokens).Keyword("for") to Text is "for list"
 	StatementParser(Tokenizer("if as long as a").Tokens).Keyword("if").Kind is "If"
 	StatementParser(Tokenizer("for as long x a").Tokens).Keyword("for").text is not "for as long as"
 	StatementParser(Tokenizer("for x long as a").Tokens).Keyword("for").text is not "for as long as"
 	StatementParser(Tokenizer("for as x as a").Tokens).Keyword("for").text is not "for as long as"
-	SyntaxParser(tokens)
-ParseStatement SyntaxNode
+	Parser(tokens)
+ParseStatement Node
 	StatementParser(Tokenizer("let a = b + 1").Tokens).ParseStatement to Text is "let a = b + 1"
 	StatementParser(Tokenizer("x.y = 2").Tokens).ParseStatement to Text is "x.y = 2"
 	StatementParser(Tokenizer("return a then b else c").Tokens).ParseStatement to Text is "return a then b else c"
@@ -25,11 +25,10 @@ ParseStatement SyntaxNode
 	StatementParser(Tokenizer("let a = for b").Tokens).ParseStatement.Kind is "Invalid"
 	first = tokens(0)
 	if first is in ("let", "constant", "mutable")
-		declared = SyntaxNode("Declaration", first + " " + tokens(1), Rest(3))
-		isLooped = tokens.Length > 3 and tokens(3) is "for"
-		return isLooped then SyntaxNode("Invalid", ForProblem + declared + ForHint) else declared
+		declared = Node("Declaration", first + " " + tokens(1), Rest(3))
+		return tokens.Length > 3 and tokens(3) is "for" then Node("Invalid", ForProblem + declared + ForHint) else declared
 	first is "ignore" then Ignored else first is in Starters then Keyword(first) else ParseAssignmentOrExpression
-Ignored SyntaxNode
+Ignored Node
 	StatementParser(Tokenizer("ignore(File.Delete(name))").Tokens).ParseStatement to Text is "ignore(File.Delete(name))"
 	StatementParser(Tokenizer("ignore(Run)").Tokens).ParseStatement.Kind is "Ignore"
 	StatementParser(Tokenizer("ignore Run").Tokens).Ignored to Text is IgnoreProblem + "ignore Run" + IgnoreHint
@@ -39,8 +38,8 @@ Ignored SyntaxNode
 	call = Syntax.ParseRange(0, tokens.Length)
 	isWrapped = call.text is "ignore" and call.children.Length is 1 and call.children(0).Kind is not "Missing"
 	problem = IgnoreProblem + Text.Combine(tokens, " ") + IgnoreHint
-	isWrapped then SyntaxNode("Ignore", "ignore", call.children) else SyntaxNode("Invalid", problem)
-Keyword(first Text) SyntaxNode
+	isWrapped then Node("Ignore", "ignore", call.children) else Node("Invalid", problem)
+Keyword(first Text) Node
 	StatementParser(Tokenizer("for as long as a").Tokens).Keyword("for").text is "for as long as"
 	StatementParser("return").Keyword("return").Kind is "Return"
 	StatementParser(Tokenizer("for y, x in Range(0, 2), 3").Tokens).Keyword("for") to Text is "for y, x in Range(0, 2), 3"
@@ -49,10 +48,10 @@ Keyword(first Text) SyntaxNode
 	if first is "else"
 		return ParseElse
 	if tokens.Length is 1
-		return SyntaxNode(first.Capitalize, first)
+		return Node(first.Capitalize, first)
 	if first is "for" and tokens.Length > 4 and tokens(1) is "as" and tokens(3) is "as" and tokens(2) is "long"
-		return SyntaxNode("For", "for as long as", Rest(4))
-	IsNamed then Named else SyntaxNode(first.Capitalize, "", Rest(1))
+		return Node("For", "for as long as", Rest(4))
+	IsNamed then Named else Node(first.Capitalize, "", Rest(1))
 IsNamed Boolean
 	StatementParser(Tokenizer("for y, x in 2, 3").Tokens).IsNamed
 	StatementParser(Tokenizer("for x in list").Tokens).IsNamed
@@ -64,7 +63,7 @@ IsNamed Boolean
 	StatementParser(Tokenizer("for x is in list").Tokens).IsNamed is false
 	StatementParser(Tokenizer("for x in").Tokens).IsNamed is false
 	tokens.Length > 3 and tokens(0) is "for" and tokens(2) is in (",", "in") and "in" is in tokens
-Named SyntaxNode
+Named Node
 	StatementParser(Tokenizer("for y, x in Range(0, 2), 3").Tokens).Named.children.Length is 2
 	StatementParser(Tokenizer("for a, b in ((1, 2), (3, 4))").Tokens).Named.children.Length is 1
 	StatementParser(Tokenizer("for x in list").Tokens).Named to Text is "SingleIteratorMustNotBeNamed: x" + SingleHint
@@ -72,8 +71,8 @@ Named SyntaxNode
 	iterables = Syntax.Parts(tokens.Index("in") + 1, tokens.Length)
 	problem = NamedProblem(iterables.Length)
 	if problem is not ""
-		return SyntaxNode("Invalid", problem)
-	SyntaxNode("For", "for " + Text.Combine(IteratorNames) + " in", iterables)
+		return Node("Invalid", problem)
+	Node("For", "for " + Text.Combine(IteratorNames) + " in", iterables)
 NamedProblem(count Number) Text
 	Mismatched.NamedProblem(2) is "IteratorNamesMustMatchIterators: a, b, c" + MatchHint
 	Unlisted.NamedProblem(0) is "IteratorNamesMustMatchIterators: a, b" + MatchHint
@@ -98,18 +97,18 @@ IteratorNames Texts
 	StatementParser(Tokenizer("for y, x in 2, 3").Tokens).IteratorNames is ("y", "x")
 	StatementParser(Tokenizer("for y, x in").Tokens).IteratorNames is ("y", "x")
 	tokens.Slice(1, tokens.Index("in") - 1) - ","
-Rest(start Number) SyntaxNodes
+Rest(start Number) Nodes
 	StatementParser("return", "1").Rest(1).Length is 1
 	Syntax.Single(Syntax.ParseRange(start, tokens.Length))
-ParseElse SyntaxNode
+ParseElse Node
 	StatementParser(Tokenizer("else").Tokens).ParseElse.Kind is "Else"
 	StatementParser("else", "if", "a").ParseElse.Kind is "ElseIf"
 	StatementParser("else", "0").ParseElse.Kind is "ElseValue"
 	StatementParser(Tokenizer("else").Tokens).ParseElse.text is "else"
 	if tokens.Length is 1
-		return SyntaxNode("Else", "else")
-	tokens(1) is "if" then SyntaxNode("ElseIf", "", Rest(2)) else SyntaxNode("ElseValue", "", Rest(1))
-ParseAssignmentOrExpression SyntaxNode
+		return Node("Else", "else")
+	tokens(1) is "if" then Node("ElseIf", "", Rest(2)) else Node("ElseValue", "", Rest(1))
+ParseAssignmentOrExpression Node
 	StatementParser("a", "=", "1").ParseAssignmentOrExpression.Kind is "Declaration"
 	StatementParser("a", "=", "1").ParseAssignmentOrExpression.text is "let a"
 	StatementParser(Tokenizer("a").Tokens).ParseAssignmentOrExpression.Kind is "Identifier"
@@ -125,16 +124,16 @@ ParseAssignmentOrExpression SyntaxNode
 		return Syntax.Parse
 	assigned = Syntax.ParseRange(assignment + 1, tokens.Length)
 	if tokens.Index("=") < assignment
-		return SyntaxNode("Computed", tokens(0), (Signature(assignment), assigned))
+		return Node("Computed", tokens(0), (Signature(assignment), assigned))
 	left = Syntax.ParseRange(0, assignment)
 	if left.Kind is "Identifier" and assignment + 1 < tokens.Length and tokens(assignment + 1) is "for"
-		return SyntaxNode("Invalid", ForProblem + left.text + " = for()" + ForHint)
+		return Node("Invalid", ForProblem + left.text + " = for()" + ForHint)
 	if left.Kind is "Identifier"
-		return SyntaxNode("Declaration", "let " + left.text, List(SyntaxNode) + assigned)
-	SyntaxNode("Reassignment", "", (left, assigned))
-Signature(assignment Number) SyntaxNode
+		return Node("Declaration", "let " + left.text, List(Node) + assigned)
+	Node("Reassignment", "", (left, assigned))
+Signature(assignment Number) Node
 	StatementParser(Tokenizer("f(a, b = (1, 2)) = a").Tokens).Signature(12) to Text is "f(a, b = (1, 2))"
-	SyntaxNode("Call", tokens(0), Syntax.Parts(2, assignment - 1))
+	Node("Call", tokens(0), Syntax.Parts(2, assignment - 1))
 AssignmentIndex Number
 	StatementParser("a", "=", "1").AssignmentIndex is 1
 	StatementParser("f", "(", "a", ")").AssignmentIndex is -1

@@ -3,20 +3,20 @@ constant Plain = ListJoins(ValueCodegen.Plain)
 constant Split = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))").Block(1, 1)
 constant Reused = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))", "	part").Block(1, 1)
 constant Looped = BodyParser("Run", "	part = (1, a)", "	for 3", "		F(part + (3, 4))").Block(1, 1)
-constant Joining = SyntaxParser(Tokenizer("(1, 2) + (3, 4)").Tokens).Parse
-constant Converting = SyntaxParser(Tokenizer("(\"a\", \"b\") + (1, 2)").Tokens).Parse
-Join(body SyntaxNode) SyntaxNode
+constant Joining = Parser(Tokenizer("(1, 2) + (3, 4)").Tokens).Parse
+constant Converting = Parser(Tokenizer("(\"a\", \"b\") + (1, 2)").Tokens).Parse
+Join(body Node) Node
 	Plain.Join(Split).children.Length is 1
 	Plain.Join(Split).children.First to Text is "F((1, a) + (3, 4))"
 	Plain.Join(Reused).children.Length is 3
-	mutable statements = List(Mutable(SyntaxNode))
+	mutable statements = List(Mutable(Node))
 	for body.children
 		previous = index > 0 then body.children(index - 1) else value
 		isTaken = index > 0 then IsTaken(body, index - 1) else false
 		if IsTaken(body, index) is false
 			statements.Add(isTaken then Substitute(value, Name(previous), previous.children.First) else value)
-	SyntaxNode(body.Kind, body.text, statements, body.line)
-IsTaken(body SyntaxNode, at Number) Boolean
+	Node(body.Kind, body.text, statements, body.line)
+IsTaken(body Node, at Number) Boolean
 	Plain.IsTaken(Split, 0) and Plain.IsTaken(Reused, 0) is false and Plain.IsTaken(Split, 1) is false
 	Plain.IsTaken(Looped, 0) is false
 	name = Name(body.children(at))
@@ -27,12 +27,12 @@ IsTaken(body SyntaxNode, at Number) Boolean
 		later = later + Uses(body.children(value), name)
 	next = body.children(at + 1)
 	later is 0 and next.HasBody is false and Uses(next, name) is 1 and IsJoinedUse(next, name)
-Name(statement SyntaxNode) Text
+Name(statement Node) Text
 	Plain.Name(Split.children.First) is "part" and Plain.Name(Split.children.Last) is ""
 	if statement.Kind is not "Declaration" or statement.text.StartsWith("let ") is false
 		return ""
 	statement.children.First.Kind is "List" then statement.text.Substring(4, statement.text.Length - 4) else ""
-IsJoinedUse(node SyntaxNode, name Text) Boolean
+IsJoinedUse(node Node, name Text) Boolean
 	Plain.IsJoinedUse(Split.children.Last, "part") and Plain.IsJoinedUse(Split.children.Last, "a") is false
 	if node.Kind is "Binary" and node.text is "+"
 		left = node.children(0)
@@ -43,18 +43,18 @@ IsJoinedUse(node SyntaxNode, name Text) Boolean
 		if IsJoinedUse(value, name)
 			return true
 	false
-IsName(node SyntaxNode, name Text) Boolean
-	Plain.IsName(SyntaxNode("Identifier", "part"), "part") and Plain.IsName(SyntaxNode("Text", "part"), "part") is false
+IsName(node Node, name Text) Boolean
+	Plain.IsName(Node("Identifier", "part"), "part") and Plain.IsName(Node("Text", "part"), "part") is false
 	node.Kind is "Identifier" and node.text is name
-Substitute(node SyntaxNode, name Text, literal SyntaxNode) SyntaxNode
-	Plain.Substitute(SyntaxNode("Identifier", "part"), "part", Joining) is Joining
+Substitute(node Node, name Text, literal Node) Node
+	Plain.Substitute(Node("Identifier", "part"), "part", Joining) is Joining
 	if IsName(node, name)
 		return literal
-	mutable children = List(Mutable(SyntaxNode))
+	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(Substitute(value, name, literal))
-	SyntaxNode(node.Kind, node.text, children, node.line)
-Merge(node SyntaxNode, block CodeBlock) SyntaxNode
+	Node(node.Kind, node.text, children, node.line)
+Merge(node Node, block CodeBlock) Node
 	Plain.Merge(Joining, CodeBlock.Empty) to Text is "(1, 2, 3, 4)"
 	Plain.Merge(Converting, CodeBlock.Empty) is Converting
 	if node.Kind is not "Binary" or node.text is not "+" or node.children.Length is not 2
@@ -64,8 +64,8 @@ Merge(node SyntaxNode, block CodeBlock) SyntaxNode
 	if left.Kind is not "List" or right.Kind is not "List"
 		return node
 	isSame = values.TypeOf(left, block) is values.TypeOf(right, block)
-	isSame then SyntaxNode("List", "", left.children + right.children, node.line) else node
-Uses(node SyntaxNode, name Text) Number
+	isSame then Node("List", "", left.children + right.children, node.line) else node
+Uses(node Node, name Text) Number
 	Plain.Uses(Reused.children(1), "part") is 1
 	Plain.Uses(Reused.children(1), "other") is 0
 	mutable count = IsName(node, name) then 1 else 0

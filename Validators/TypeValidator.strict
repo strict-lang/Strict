@@ -91,13 +91,13 @@ IsComputedMember(line Text) Boolean
 	equals = tokens.Index("=")
 	if not shape.IsMemberLine(line) or line.StartsWith("constant ")
 		return false
-	initial = SyntaxParser(tokens).ParseRange(equals + 1, tokens.Length)
+	initial = Parser(tokens).ParseRange(equals + 1, tokens.Length)
 	initial.Kind is "Binary" and IsConstantNode(initial)
-IsConstantNode(node SyntaxNode) Boolean
-	Sample.IsConstantNode(SyntaxNode("Number", "1"))
-	Sample.IsConstantNode(SyntaxParser(Tokenizer("3 + 2").Tokens).Parse)
-	Sample.IsConstantNode(SyntaxParser(Tokenizer("3 + x").Tokens).Parse) is false
-	Sample.IsConstantNode(SyntaxParser(Tokenizer("x + 3").Tokens).Parse) is false
+IsConstantNode(node Node) Boolean
+	Sample.IsConstantNode(Node("Number", "1"))
+	Sample.IsConstantNode(Parser(Tokenizer("3 + 2").Tokens).Parse)
+	Sample.IsConstantNode(Parser(Tokenizer("3 + x").Tokens).Parse) is false
+	Sample.IsConstantNode(Parser(Tokenizer("x + 3").Tokens).Parse) is false
 	if node.Kind is in ("Number", "Text", "Boolean")
 		return true
 	node.Kind is "Binary" and IsConstantNode(node.children(0)) and IsConstantNode(node.children(1))
@@ -108,21 +108,21 @@ Copied Texts
 		if shape.IsMethodHeader(value)
 			copied = copied + FindUnset(BodyParser(shape.lines).Method(index + 1))
 	copied
-FindUnset(node SyntaxNode) Texts
-	Replacing.FindUnset(SyntaxParser(Tokenizer("C(value, a = 1)").Tokens).Parse) is ("b")
-	Replacing.FindUnset(SyntaxParser(Tokenizer("D(value, a = 1)").Tokens).Parse).Length is 0
-	Replacing.FindUnset(SyntaxParser(Tokenizer("C(value)").Tokens).Parse).Length is 0
-	Replacing.FindUnset(SyntaxParser(Tokenizer("C(value, 3)").Tokens).Parse).Length is 0
-	Replacing.FindUnset(SyntaxParser(Tokenizer("D(C(value, a = 1), 2)").Tokens).Parse) is ("b")
-	Replacing.FindUnset(SyntaxNode("Body", "C", SyntaxParser(Tokenizer("C(b, a = 1)").Tokens).Parse.children)).Length is 0
+FindUnset(node Node) Texts
+	Replacing.FindUnset(Parser(Tokenizer("C(value, a = 1)").Tokens).Parse) is ("b")
+	Replacing.FindUnset(Parser(Tokenizer("D(value, a = 1)").Tokens).Parse).Length is 0
+	Replacing.FindUnset(Parser(Tokenizer("C(value)").Tokens).Parse).Length is 0
+	Replacing.FindUnset(Parser(Tokenizer("C(value, 3)").Tokens).Parse).Length is 0
+	Replacing.FindUnset(Parser(Tokenizer("D(C(value, a = 1), 2)").Tokens).Parse) is ("b")
+	Replacing.FindUnset(Node("Body", "C", Parser(Tokenizer("C(b, a = 1)").Tokens).Parse.children)).Length is 0
 	mutable unnamed = List(Mutable(Text))
 	for node.children
 		unnamed = unnamed + FindUnset(value)
 	if node.Kind is not "Call" or node.text is not typeName or node.children.Length < 2
 		return unnamed
 	node.children(1).Kind is "Reassignment" then unnamed + Unread(node) else unnamed
-Unread(call SyntaxNode) Texts
-	Replacing.Unread(SyntaxParser(Tokenizer("C(value, b = 1)").Tokens).Parse) is ("a")
+Unread(call Node) Texts
+	Replacing.Unread(Parser(Tokenizer("C(value, b = 1)").Tokens).Parse) is ("a")
 	mutable named = List(Mutable(Text))
 	for call.children
 		if value.Kind is "Reassignment"

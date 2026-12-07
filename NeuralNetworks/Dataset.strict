@@ -22,7 +22,7 @@ Images(folder Text, classes Number) Dataset slow
 Pictures(files Texts) List(Numbers)
 	Pairs.Pictures(List(Text)).Length is 0
 	for files
-		ImageLoader(value).Grays
+		Loader(value).Grays
 Labels(label Numbers, count Number) List(Numbers)
 	Pairs.Labels((1, 0), 2) is ((1, 0), (1, 0))
 	for count

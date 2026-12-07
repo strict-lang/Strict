@@ -9,7 +9,7 @@ constant RefuseAdded = RefuseDir + "/Added.strict"
 constant RefuseStamp = RefuseDir + "/Sub/obj/Reached.strict.validated"
 constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
 constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
-constant Found = ValidateCheck.CheckFile("A.strict", Faulty, List(Text), false) to Text
+constant Found = ValidateCheck.CheckFile("Web/WebA.strict", Faulty, List(Text), false) to Text
 Run(folder Text, root Text) Number
 	parts = Parts(folder)
 	isSingle = folder.EndsWith(".strict") or parts.Length is 1 and Files(parts.First).Length <= 1
@@ -179,7 +179,7 @@ CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(Validati
 	Found.IndexOf("StatusNumberMust") >= 0 and Found.IndexOf("SingleElement") >= 0 and Found.IndexOf("NumberMustBe") >= 0
 	Found.IndexOf("BranchesMust") >= 0 and Found.IndexOf("ErrorMustNotBe") >= 0 and Found.IndexOf("BracketsMust") >= 0
 	Found.IndexOf("WidthAndHeightMustBeSize") >= 0 and Found.IndexOf("ErrorMustIncludeValue") >= 0
-	Found.IndexOf(ParameterLimit.Rule) >= 0 and Found.IndexOf(NameLimit.Rule) >= 0
+	Found.IndexOf(ParameterLimit.Rule) >= 0 and Found.IndexOf(NameLimit.Rule) >= 0 and Found.IndexOf("FolderOrRepo") >= 0
 	CheckFile("T.strict", List(Text) + "has number", List(Text), false).Last to Text is NameLimit.Rule + ": T"
 	typeName = Path(path).FileName.RemoveExtension.text
 	limits = Limits(lines, isBase, Limits.Scale(path), typeName).Issues + SubstringLengths(lines).Issues
@@ -191,7 +191,7 @@ CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(Validati
 	extra = LoopBodies(lines).Issues + MagicNumbers(lines).Issues + Branches(lines).Issues + ErrorDrops(lines).Issues
 	repeated = RepeatedCalls(lines).Issues + Brackets(lines).Issues + ParameterLimit(lines).Issues
 	whole = GeometryTypes(lines, typeName).Issues + ErrorValues(lines).Issues + NameLimit(lines, typeName).Type
-	rules + shaped + extra + repeated + whole
+	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues
 Log(path Text, found List(ValidationIssue)) Number
 	Log("A.strict", List(ValidationIssue)) is 0
 	for found

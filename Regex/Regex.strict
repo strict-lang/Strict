@@ -1,5 +1,5 @@
 has pattern Text
-has steps List(RegexStep)
+has steps List(MatchStep)
 has prefix Text
 has anchor Text
 has firstStep Number
@@ -15,27 +15,27 @@ from(text Text)
 	Regex("^ab").prefix is ""
 	Regex("ab").steps.Length is 5
 	pattern = text
-	steps = RegexParser(text).Parsed
+	steps = PatternParser(text).Parsed
 	prefix = Prefix(steps)
-	anchor = RegexStep.Anchor(steps)
+	anchor = MatchStep.Anchor(steps)
 	firstStep = FirstStep(steps)
-FirstStep(parsed List(RegexStep)) Number
+FirstStep(parsed List(MatchStep)) Number
 	Regex("(\\w+)=").firstStep is 2
 	Regex("a|b").firstStep is Number.NotFound
 	mutable position = 0
 	for parsed.Length
 		instruction = parsed(position)
-		if instruction.Kind is RegexStep.Consume
+		if instruction.Kind is MatchStep.Consume
 			return position
-		if instruction.Kind is not RegexStep.Save and instruction.Kind is not RegexStep.Jump
+		if instruction.Kind is not MatchStep.Save and instruction.Kind is not MatchStep.Jump
 			return Number.NotFound
-		position = instruction.Kind is RegexStep.Jump then position + instruction.First else position + 1
+		position = instruction.Kind is MatchStep.Jump then position + instruction.First else position + 1
 	Number.NotFound
-Prefix(parsed List(RegexStep)) Text
-	Regex.Prefix(RegexParser("(ab)c*").Parsed) is "ab"
+Prefix(parsed List(MatchStep)) Text
+	Regex.Prefix(PatternParser("(ab)c*").Parsed) is "ab"
 	mutable literal = ""
 	for parsed
-		if value.Kind is not RegexStep.Save
+		if value.Kind is not MatchStep.Save
 			if value.IsLiteral is false
 				return literal
 			literal = literal + (Character(value.ranges.First) to Text)
@@ -124,14 +124,14 @@ Spans(text Text, withGroups = true) List(Numbers)
 		after = found(1) > found(0) then found(1) else found(1) + 1
 		found = found(1) < text.Length then Next(machine, after, withGroups) else List(Number)
 	spans
-Machine(text Text) RegexMachine
+Machine(text Text) Matcher
 	Regex("a").Machine("b").text is "b"
-	RegexMachine(steps, text, firstStep)
-Next(machine RegexMachine, start Number, withGroups = true) Numbers
-	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abcbc"), 2) is (3, 5)
-	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
-	Pair.Next(RegexMachine(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
-	Pair.Next(RegexMachine(Pair.steps, "x, a"), 0).Length is 0
+	Matcher(steps, text, firstStep)
+Next(machine Matcher, start Number, withGroups = true) Numbers
+	Regex("bc").Next(Matcher(Regex("bc").steps, "abcbc"), 2) is (3, 5)
+	Regex("bc").Next(Matcher(Regex("bc").steps, "abc"), 2).Length is 0
+	Pair.Next(Matcher(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
+	Pair.Next(Matcher(Pair.steps, "x, a"), 0).Length is 0
 	Regex("[^0-9]ab").Find("xab") is "xab" and Regex("^ab|cd$").Find("cd") is "cd"
 	Regex("^a|b$").Find("b") is "b" and Regex("a|b|cd").Find("cd") is "cd"
 	if anchor is not "" and machine.text.IndexOf(anchor, start) < 0
@@ -144,7 +144,7 @@ Begin(text Text, start Number) Number
 	Regex("bc").Begin("abcbc", 2) is 3 and Regex("bc").Begin("abc", 2) is Number.NotFound
 	Regex("ab+c").Begin("abd abbc", 0) is 0
 	Pair.Begin("x, a=b", 0) is 3 and Pair.Begin("x, a", 0) is Number.NotFound
-	prefix is "" then RegexScan(steps, text).Start(start) else text.IndexOf(prefix, start)
+	prefix is "" then Scan(steps, text).Start(start) else text.IndexOf(prefix, start)
 Repeat(chunk Text, count Number) Text
 	Regex.Repeat("a", 3) is "aaa"
 	mutable repeated = ""
