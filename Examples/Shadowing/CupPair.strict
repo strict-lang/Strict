@@ -1,0 +1,9 @@
+has first Number
+has second Number = 0
+CupPair(step Number) CupPair
+	CupPair(1).first is 1
+	CupPair(1).second is 2
+	outer.CupPair(step, 2)
+Direct(step Number) CupPair
+	Direct(3) is CupPair(3, 2)
+	CupPair(step, 2)

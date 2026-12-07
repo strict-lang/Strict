@@ -149,7 +149,7 @@ MemberCallType(node Node, scope Scope, current Scope) Text
 	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(p)").Tokens).Parse, Paired, NoShape) is "Number"
 	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(3, 1)").Tokens).Parse, Paired, NoShape) is "Pair"
 	Overloads.LabelInference.MemberCallType(Overloads.LabelerLabels, NoShape, NoShape) is "Numbers"
-	instanceType = TypeOf(node.children(0), scope, current)
+	instanceType = ConstantCalls(value).Receiver(node, scope, current)
 	precedence = node.Kind is "MethodCall" then Node("Binary", node.text).Precedence else 0
 	methods = types.MethodsOf(instanceType)
 	if precedence is in Node.ArithmeticPrecedences or methods.Count(node.text) > 1

@@ -20,15 +20,16 @@ constant Sized = Parser(Tokenizer("g.Size").Tokens).Parse
 constant Lengthed = Parser(Tokenizer("g.Length").Tokens).Parse
 constant Held = Scope(List(Text) + "g", List(Text) + "G")
 Issue(call Node, scope Scope, current Scope) Text
-	Counting.Issue(Created, Valued, Owning).EndsWith("use outer.Count")
+	Counting.Issue(Created, Valued, Owning) is ""
 	Counting.Issue(Created, Valued, FileCheck.Counted) is ""
 	Constants.Issue(Created, Valued, Owning) is ""
-	Counting.Issue(Created, Valued, Owning).StartsWith("MethodNotFound: Count.Count with 1 arguments, method Count hides")
+	Counting.Issue(ConstantCalls.ThreeArgs, Valued, Owning).StartsWith("MethodNotFound: Count.Count")
 	Counting.Issue(OuterCount, Valued, Owning) is ""
 	owner = scope.TypeOf("self type")
 	count = call.children.Length
 	isHiding = call.Kind is "Call" and IsMethod(call.text, scope, current)
-	if isHiding is false or inference.types.ParametersOf(owner, call.text, count).Length >= count
+	isMatched = isHiding and inference.types.ParametersOf(owner, call.text, count).Length >= count
+	if isHiding is false or isMatched or ConstantCalls(inference).IsConstructor(call, scope, current)
 		return ""
 	method = (owner is "" then "" else owner + ".") + call.text
 	"MethodNotFound: " + method + " with " + count + " arguments" + Hint(inference.Origin(call.text, scope), call.text)
@@ -40,9 +41,10 @@ Ambiguous(call Node, scope Scope, current Scope) Text
 	if outside is not ""
 		return "AmbiguousName: outer." + outside + " inside a loop is the value outside the loop, not the type"
 	isMember = call.Kind is in ("Member", "MethodCall") then call.children(0).Kind is "Identifier" else false
-	if isMember then IsMethod(call.children(0).text, scope, current) is false else true
+	first = isMember then call.children(0).text else ""
+	isTyped = isMember and ConstantCalls(inference).IsTypeReceiver(call, scope)
+	if isMember is false or isTyped or IsMethod(first, scope, current) is false
 		return ""
-	first = call.children(0).text
 	tip = ", use outer." + first + " for the type or value." + first + " for the method"
 	"AmbiguousName: " + first + " is a method and a type" + tip
 FindForwarded(call Node, scope Scope, current Scope) Text

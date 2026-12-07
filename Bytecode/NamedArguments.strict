@@ -26,14 +26,14 @@ constant FontParameters = Scope(("from", "from types"), ("atlas,volume", "Size,N
 constant AtlasTypes = KnownTypes(("Font", "Size"), (FontMembers, SizeMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (FontParameters, SizeParameters))
 constant GenericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
 constant Atlased = NamedArguments(ValueCodegen(TypeInference(AtlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(AtlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
-Arrange(call Node, block CodeBlock) Node slow
+Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	Parts.Arrange(Parser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
 	Parts.Arrange(Named, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	Curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
 	Curved.Arrange(Parser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Identifier"
 	positional = Positional(call)
-	isType = IsConstructor(call)
+	isType = isForced or IsConstructor(call)
 	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""
 	isReplacing = isType and values.inference.types.BaseName(copied) is call.text
 	if isType is false or isReplacing
@@ -156,6 +156,8 @@ Default(call Node, owner Text, start Number, scope Scope) Node
 	Parts.Default(Masked, "Part", 0, CallTarget.NoScope) to Text is "Part(1, mask = 3)"
 	Shined.Default(Parts.Parse("Shine(mask = 3)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(0, 3)"
 	Echoed.Default(Parts.Parse("Shine(5)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(5, 5)"
+	if DefaultInstance.IsTypeConstructor(call)
+		return call
 	given = Positional(call) - start
 	names = values.inference.types.ParametersOf(owner, call.text, call.children.Length - start)
 	last = Compute(call, owner, names, given)

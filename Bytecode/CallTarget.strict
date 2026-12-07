@@ -71,12 +71,12 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	Counting.ParameterTypes("IsNearlyEqual", "Count", List(Text) + "Count") is ("Count")
 	declared = Declare(type, name is type then "from" else name, argumentTypes, " types")
 	isUndeclared = type is TypeName then Header(name).tokens.Length is 0 else declared.Length is 0
-	if name is not type and isUndeclared and types.Inherit(type, name) is not ""
+	if name is not in (type, "from") and isUndeclared and types.Inherit(type, name) is not ""
 		isParsable = name is in ("Parsed", "Usage") and types.MethodsOf("Parsable").TypeOf(name) is not ""
 		return Declare(isParsable then "Parsable" else "Any", name, argumentTypes, " types")
-	if type is TypeName and (name is not type or Header(name).tokens.Length > 0)
+	if type is TypeName and Header(name).tokens.Length > 0
 		return HeaderEntries(Chosen(name, argumentTypes), types.MethodsOf(type)).ParameterTypes
-	if name is not type or declared.Length > 0
+	if name is not in (type, "from") or declared.Length > 0
 		return declared
 	for FromNames(type)
 		(type is TypeName then shape.MemberScope else types.MembersOf(type)).TypeOf(value)

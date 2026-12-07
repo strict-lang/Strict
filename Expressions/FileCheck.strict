@@ -112,7 +112,7 @@ CallIssue(call Node, scope Scope, current Scope) Text
 	Requiring.CallIssue(TwiceCall.statement, Counted, KnownTypes.NoMembers) is "ArgumentMissing: Count.Twice got 0 of 1"
 	Counting.CallIssue(HiddenCall, Counted, Scope(List(Text) + "Count", List(Text) + "Text")).EndsWith("use outer.Count")
 	Limiting.CallIssue(Counting.Parse("count.Limit(1)"), Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Limit"
-	instance = inference.TypeOf(call.children(0), scope, current)
+	instance = ConstantCalls(inference).Receiver(call, scope, current)
 	hidden = call.children(0).text
 	isHidden = call.children(0).Kind is "Identifier" and inference.types.IsKnown(hidden) and instance is not hidden
 	hint = isHidden then HiddenType.Hint(inference.Origin(hidden, scope), hidden) else ""

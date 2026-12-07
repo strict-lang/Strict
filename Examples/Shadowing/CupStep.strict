@@ -1,0 +1,3 @@
+Cup(step Number) Number
+	Cup(1) is 2
+	outer.Cup(step).Next

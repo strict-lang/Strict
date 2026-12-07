@@ -13,9 +13,34 @@ constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.He
 Call(node Node, block CodeBlock) CodeBlock
 	Bagged.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	Owned.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "Count"
+	if IsTypeConstructor(node)
+		return Construct(node, block)
 	instanced = Instance(node, block)
 	arranged = NamedArguments(values).Arrange(node, block)
 	instanced is node then values.Replacing(arranged, block) else values.InstanceCall(instanced, block)
+IsTypeConstructor(node Node) Boolean
+	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag")))
+	DefaultInstance.IsTypeConstructor(Counting) is false
+	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
+	isTyped and node.children(0).text is node.text
+Construct(node Node, block CodeBlock) CodeBlock
+	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Bag"), Node("Text", "\"a\""))), CodeBlock.Empty).Result is 1
+	plain = Node("Call", node.text, node.children.Slice(1, node.children.Length - 1), node.line)
+	arranged = NamedArguments(values).Arrange(plain, block, true)
+	replaced = ConversionCodegen(values).Replace(arranged)
+	if replaced is not arranged and arranged.children(0).Kind is not "Identifier"
+		return Copy(node, arranged, block)
+	typed = Node("MethodCall", node.text, List(Node) + node.children(0) + replaced.children, node.line)
+	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
+Copy(node Node, arranged Node, block CodeBlock) CodeBlock
+	Owned.Copy(Node("MethodCall", "Bag", Node("Type", "Bag")), Node("Call", "Bag", Counting), CodeBlock.Empty).Result > 0
+	first = arranged.children(0)
+	name = "replaced" + block.nextId
+	stored = values.Expression(first, block).Stored(name).At(block.register).Declare(name, values.TypeOf(first, block))
+	rest = arranged.children.Slice(1, arranged.children.Length - 1)
+	renamed = ConversionCodegen(values).Replace(Node("Call", node.text, List(Node) + Node("Identifier", name) + rest))
+	typed = Node("MethodCall", node.text, List(Node) + node.children(0) + renamed.children, node.line)
+	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, stored.WithNextId, -1, values.TypeOf(typed, stored)))
 Instance(node Node, block CodeBlock) Node
 	Bagged.Instance(Counting, CodeBlock.Empty).children(0).Kind is "Call"
 	Bagged.Instance(Plainly, CodeBlock.Empty).children(0).Kind is "Identifier"

@@ -1,0 +1,9 @@
+has Cup Number
+constant Sample = CupMember(1)
+Next Number
+	Sample.Next is 1
+	Sample.Direct is 1
+	Cup * outer.Cup.Zero.Next
+Direct Number
+	Sample.Direct is 1
+	Cup * Cup.Zero.Next

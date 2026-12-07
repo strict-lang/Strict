@@ -1,0 +1,5 @@
+has amount Number
+constant Zero = Cup(0)
+Next Number
+	Zero.Next is 1
+	amount + 1

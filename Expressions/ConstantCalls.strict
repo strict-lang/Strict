@@ -1,8 +1,79 @@
 has inference TypeInference
+constant Counting = ConstantCalls(FileCheck.Counting.inference)
+constant Limiting = ConstantCalls(FileCheck.Limiting.inference)
+constant Owning = FileCheck.Counted.With("Count", "Count")
+constant SelfCount = FileCheck.Counted.With("self type", "Count")
+constant Replaced = Parser(Tokenizer("Count(count, number = 2)").Tokens).Parse
+constant OneArg = Parser(Tokenizer("Count(1)").Tokens).Parse
+constant ThreeArgs = Parser(Tokenizer("Count(1, 2, 3)").Tokens).Parse
+constant LimitNode = Parser(Tokenizer("Count.Limit").Tokens).Parse
 IsScalar(instance Text, name Text) Boolean
-	ConstantCalls(FileCheck.Limiting.inference).IsScalar("Count", "Limit")
-	ConstantCalls(FileCheck.Limiting.inference).IsScalar("Count", "number") is false
+	Limiting.IsScalar("Count", "Limit")
+	Limiting.IsScalar("Count", "number") is false
 	ConstantCalls(MemberConstants.Sample.inference).IsScalar("Holder", "Wave") is false
 	owner = ArgumentTypes(inference).Owner(instance, name)
 	type = inference.types.DeclaredType(owner, name, 0)
 	inference.ConstantOf(owner, name) is not "" and type is in ("Number", "Boolean")
+Receiver(node Node, scope Scope, current Scope) Text
+	Limiting.Receiver(LimitNode, Scope("Count", "Number"), Owning) is "Count"
+	Counting.Receiver(Parser(Tokenizer("count.Twice").Tokens).Parse, SelfCount, Owning) is "Count"
+	IsTypeReceiver(node, scope) then node.children(0).text else inference.TypeOf(node.children(0), scope, current)
+IsTypeReceiver(node Node, scope Scope) Boolean
+	Limiting.IsTypeReceiver(LimitNode, Scope("Count", "Number"))
+	Counting.IsTypeReceiver(Parser(Tokenizer("Count.Twice").Tokens).Parse, SelfCount) is false
+	isAccess = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
+	if isAccess is false or node.children(0).Kind is not "Identifier"
+		return false
+	first = node.children(0).text
+	if node.Kind is "Member" and inference.ConstantOf(first, node.text) is not ""
+		return true
+	fewest = BareCalls(inference).Fewest(scope.TypeOf("self type"), first)
+	fewest > 0 and scope.TypeOf(first) is "" and inference.types.IsKnown(first)
+IsConstructor(call Node, scope Scope, current Scope) Boolean
+	Counting.IsConstructor(OneArg, SelfCount, Owning)
+	Counting.IsConstructor(ThreeArgs, SelfCount, Owning) is false
+	Counting.IsConstructor(Replaced, SelfCount, Owning)
+	Counting.IsConstructor(OneArg, SelfCount.With("Count", "Numbers"), Owning) is false
+	if call.Kind is not "Call" or inference.types.IsKnown(call.text) is false
+		return false
+	owner = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
+	if IsReplacing(call, owner)
+		return true
+	if scope.TypeOf(call.text) is not "" or owner is not "" and inference.ConstantOf(owner, call.text) is not ""
+		return false
+	current.TypeOf(call.text) is "" or FitsConstructorOnly(call, owner)
+IsReplacing(call Node, owner Text) Boolean
+	Counting.IsReplacing(Replaced, "Count")
+	Counting.IsReplacing(OneArg, "Count") is false
+	members = inference.types.MembersOf(call.text).names
+	parameters = owner is "" then List(Text) else inference.types.ParametersOf(owner, call.text, call.children.Length)
+	for call.children
+		if value.Kind is "Reassignment" and value.children(0).text is in members
+			if value.children(0).text is not in parameters
+				return true
+	false
+FitsConstructorOnly(call Node, owner Text) Boolean
+	Counting.FitsConstructorOnly(OneArg, "Count")
+	Counting.FitsConstructorOnly(ThreeArgs, "Count") is false
+	if owner is "" or inference.types.ParameterScope(owner).Count(call.text) > 1
+		return false
+	count = call.children.Length
+	fewest = BareCalls(inference).Fewest(owner, call.text)
+	most = inference.types.ParametersOf(owner, call.text, count).Length
+	if count >= fewest and count <= most
+		return false
+	declared = inference.types.ParametersOf(call.text, "from", count).Length
+	count > 0 and count <= declared.Maximum(inference.types.MembersOf(call.text).names.Length)
+Unshadow(node Node, scope Scope, current Scope) Node
+	Counting.Unshadow(Replaced, SelfCount, Owning).Kind is "MethodCall"
+	Limiting.Unshadow(LimitNode, Scope("Count", "Number"), Owning).children(0).Kind is "Type"
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Unshadow(value, scope, current))
+	rebuilt = Node(node.Kind, node.text, children, node.line)
+	if node.Kind is "Call" and current.TypeOf(node.text) is not "" and IsConstructor(rebuilt, scope, current)
+		return Node("MethodCall", node.text, List(Node) + Node("Type", node.text) + children, node.line)
+	if IsTypeReceiver(rebuilt, scope) and inference.TypeOf(children(0), scope, current) is not children(0).text
+		rest = children.Slice(1, children.Length - 1)
+		return Node(node.Kind, node.text, List(Node) + Node("Type", children(0).text) + rest, node.line)
+	rebuilt

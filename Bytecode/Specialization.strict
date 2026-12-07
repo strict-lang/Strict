@@ -22,10 +22,16 @@ Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Passing, "Using", "Number", Wrapping) is ("Strict/Boxes/Using", Halving, "Strict/Number", "wrapped")
 	Plain.Sign(Wrap, "Wrapped", "Wrapped", Wrapping) is ("Strict/Wrapped", "from", "Wrapped")
 	argumentTypes = ConversionCodegen(values).ArgumentTypes(node, owner, block)
-	signature = values.target.Signature(node.text, owner, returnType, argumentTypes)
-	parameters = values.target.ParameterTypes(node.text, owner, argumentTypes)
+	signature = RawSignature(node, owner, returnType, argumentTypes)
+	methodName = DefaultInstance.IsTypeConstructor(node) then "from" else node.text
+	parameters = values.target.ParameterTypes(methodName, owner, argumentTypes)
 	named = signature(1) is "from" then node.text else Name(node, parameters, owner, block)
 	named is node.text then signature else signature.Slice(0, 1) + named + signature.Slice(2, signature.Length - 2)
+RawSignature(node Node, owner Text, returnType Text, argumentTypes Texts) Texts
+	Plain.RawSignature(Wrap, "Wrapped", "Wrapped", List(Text) + "Wrapped(Halver)")(1) is "from"
+	if DefaultInstance.IsTypeConstructor(node)
+		return values.target.OtherSignature(node.text, owner, returnType, argumentTypes)
+	values.target.Signature(node.text, owner, returnType, argumentTypes)
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"

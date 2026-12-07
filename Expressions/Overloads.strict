@@ -134,6 +134,8 @@ CheckReturn(node Node, inference TypeInference, scope Scope, current Scope) Text
 	Scaling.CheckReturn(Node("Call", "Scaled"), LabelInference, KnownTypes.NoMembers, Scaler.methods(0)) is ""
 	Labeling.CheckReturn(LabelsCall, LabelInference, KnownTypes.NoMembers, Relabeled) is ""
 	Presetting.CheckReturn(PresetRead, LabelInference, KnownTypes.NoMembers, Presets.methods(0)) is "Number"
+	if ConstantCalls(inference).IsConstructor(node, scope, current) and current.TypeOf(node.text) is not ""
+		return node.text
 	position = types.Index(current.owner)
 	if position < 0 or current.Count(node.text) < 2
 		return CheckIndex(node, current)
@@ -181,7 +183,8 @@ Infer(node Node, instanceType Text, arguments Texts) Text
 	Picking.Infer(Mixing, "Picker", List(Text) + "Numbers") is "Numbers"
 	Picking.Infer(Choosing, "Picker", List(Text) + "Texts") is "Text"
 	Labeling.Infer(LabelerLabels, "Labeler", List(Text)) is "List(Numbers)"
-	if node.text is "value"
+	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
+	if node.text is "value" or isTyped and instanceType is node.text
 		return instanceType
 	position = types.Index(instanceType)
 	declared = position < 0 then "" else types.methods(position).TypeOf(node.text)

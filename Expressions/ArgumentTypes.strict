@@ -65,7 +65,10 @@ ConstantAccess(node Node, scope Scope, current Scope) Text
 	Sizing.ConstantAccess(Node("Member", "Limit", Node("Type", "Count")), Scope("Count", "A"), Counted) is ""
 	isMember = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
 	first = isMember then node.children(0) else node
-	declared = scope.TypeOf(first.text)
+	hasOuter = first.Kind is "Member" and first.children.Length > 0 and first.children(0).text is "outer"
+	isOuter = hasOuter and scope.TypeOf("outer") is ""
+	isDirect = first.Kind is "Identifier" and inference.ConstantOf(first.text, node.text) is not ""
+	declared = isOuter or isDirect then "" else scope.TypeOf(first.text)
 	isTypeName = first.Kind is "Type" or (declared is "" or declared is first.text) and inference.types.IsKnown(first.text)
 	owner = isMember and isTypeName is false then inference.TypeOf(first, scope, current) else ""
 	if inference.ConstantOf(owner, node.text) is ""
@@ -93,7 +96,7 @@ Issue(call Node, scope Scope, current Scope) Text
 	Sizing.Issue(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).StartsWith("CopyWithoutChanges")
 	Sizing.Issue(NamedParameters.Misnamed, Counted, Counted) is "ParameterNotFound: Count.Spread has no parameter sise"
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size = size)").Tokens).Parse, Counted, Counted) is ""
-	isConstructor = call.Kind is "Call" and inference.types.IsKnown(call.text) and current.TypeOf(call.text) is ""
+	isConstructor = ConstantCalls(inference).IsConstructor(call, scope, current)
 	isCall = call.Kind is "MethodCall" and call.children.Length > 1
 	if (isCall or isConstructor) is false
 		return ""
@@ -113,7 +116,8 @@ OwnCall(call Node, scope Scope, current Scope) Text
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("count.Grow(area, area)").Tokens).Parse, Counted, Counted).StartsWith("TooMany")
 	self = scope.TypeOf("self type")
-	isOwn = call.Kind is "Call" and current.TypeOf(call.text) is not ""
+	isConstructor = ConstantCalls(inference).IsConstructor(call, scope, current)
+	isOwn = call.Kind is "Call" and current.TypeOf(call.text) is not "" and isConstructor is false
 	isHeld = call.Kind is "Call" and isOwn is false and inference.types.IsKnown(call.text) is false
 	holder = isHeld then inference.types.Holder(self, call.text, 3) else ""
 	if holder is not ""

@@ -29,7 +29,9 @@ Fold(node Node, block CodeBlock) Node
 	Plain.Fold(ValueCodegen.One, CodeBlock.Empty).text is "1"
 	Plain.Fold(Parser(Tokenizer("outer.B.Greet").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Type"
 	folding = ConstantFolding(values.target.TypeName, values.inference, values.isOptimizing)
-	typed = block.scope.TypeOf("outer") is "" then folding.Outer(node) else node
+	scope = block.scope.With("self type", values.target.TypeName)
+	unshadowed = ConstantCalls(values.inference).Unshadow(node, scope, values.methods)
+	typed = block.scope.TypeOf("outer") is "" then folding.Outer(unshadowed) else unshadowed
 	ConversionCodegen(values).Retype(ListJoins(values).Merge(folding.Fold(typed), block), block)
 Handle(node Node, block CodeBlock) CodeBlock
 	Plain.Handle(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke

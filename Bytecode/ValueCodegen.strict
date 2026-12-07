@@ -188,7 +188,8 @@ Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 	filled = NamedArguments(value).Default(node, owner, ArgumentStart(node), block.scope)
 	signature = Specialization(value).Sign(filled, owner, returnType, block)
 	call = Elements.Group(target.WithErrorArguments(filled, block.scope), ArgumentStart(node), signature.Length - 3)
-	parameters = target.ParameterTypes(node.text, owner, ConversionCodegen(value).ArgumentTypes(filled, owner, block))
+	types = ConversionCodegen(value).ArgumentTypes(filled, owner, block)
+	parameters = target.ParameterTypes(DefaultInstance.IsTypeConstructor(filled) then "from" else node.text, owner, types)
 	mutable result = block
 	mutable arguments = List(Mutable(Number))
 	for Range(ArgumentStart(node), call.children.Length)
