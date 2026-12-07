@@ -74,8 +74,9 @@ Lines(types List(TypeEntry)) Texts
 	budgets = Baseline(value).Budgets(kept)
 	rounds = Mutation.Pick(part, Mutation.Rounds(methods), isWhole)
 	waves = Range(0, (rounds.Length / Wave).Ceiling)
+	round = MutantRound(value, tested, ready, methods, budgets)
 	mutable results = List(Text)
-	for wave, found, result in waves, Rounds(MutantRound(value, tested, ready, methods, budgets), rounds, wave), found
+	for wave, found, result in waves, Rounds(round, rounds, wave), found
 		results = results + result
 	MutationReport(path, kept, results, isWhole).Lines
 Rounds(round MutantRound, rounds Numbers, wave Number) List(Texts)
