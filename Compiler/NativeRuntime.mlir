@@ -3458,12 +3458,17 @@
   // next strict_gc_large_alloc of this thread takes the flag (small blocks come cleared from their spans)
   llvm.mlir.global internal thread_local @strict_gc_filled(0 : i64) : i64
   func.func private @strict_alloc_text_filled(%size: i64) -> !llvm.ptr {
-    %zero = arith.constant 0 : i64
     %maxSmall = arith.constant 16384 : i64
     %isLarge = arith.cmpi ugt, %size, %maxSmall : i64
-    %flag = arith.extui %isLarge : i1 to i64
+    cf.cond_br %isLarge, ^large, ^small
+  ^small:
+    %smallObject = func.call @strict_alloc_text_dirty(%size) : (i64) -> !llvm.ptr
+    return %smallObject : !llvm.ptr
+  ^large:
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
     %filledSlot = llvm.mlir.addressof @strict_gc_filled : !llvm.ptr
-    llvm.store %flag, %filledSlot : i64, !llvm.ptr
+    llvm.store %one, %filledSlot : i64, !llvm.ptr
     %object = func.call @strict_alloc_text_dirty(%size) : (i64) -> !llvm.ptr
     llvm.store %zero, %filledSlot : i64, !llvm.ptr
     return %object : !llvm.ptr
@@ -17856,22 +17861,45 @@
     %result = func.call @strict_boolean(%different) : (i1) -> f64
     return %result : f64
   }
+  func.func private @strict_text_parts(%text: f64) -> (!llvm.ptr, i64, i64) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %bits = arith.bitcast %text : f64 to i64
+    %isSpan = func.call @strict_span_is(%bits) : (i64) -> i1
+    cf.cond_br %isSpan, ^span, ^plain
+  ^span:
+    %spanParts:2 = func.call @strict_span_parts(%bits) : (i64) -> (i64, i64)
+    %spanPtr = llvm.inttoptr %spanParts#0 : i64 to !llvm.ptr
+    return %spanPtr, %spanParts#1, %spanParts#1 : !llvm.ptr, i64, i64
+  ^plain:
+    %address = arith.constant 281474976710655 : i64
+    %untagged = arith.andi %bits, %address : i64
+    %plainPtr = llvm.inttoptr %untagged : i64 to !llvm.ptr
+    %bytes = func.call @strict_text_bytes(%plainPtr) : (!llvm.ptr) -> i64
+    %chars = func.call @strict_text_characters(%plainPtr) : (!llvm.ptr) -> i64
+    return %plainPtr, %bytes, %chars : !llvm.ptr, i64, i64
+  }
   func.func private @strict_text_concat(%left: f64, %right: f64) -> f64 {
+    %zero = arith.constant 0 : i64
     %terminator = arith.constant 0 : i8
-    %a = func.call @strict_text_data(%left) : (f64) -> !llvm.ptr
-    %b = func.call @strict_text_data(%right) : (f64) -> !llvm.ptr
-    %leftLength = func.call @strict_text_size(%left) : (f64) -> i64
-    %rightLength = func.call @strict_text_size(%right) : (f64) -> i64
-    %total = arith.addi %leftLength, %rightLength : i64
+    %leftParts:3 = func.call @strict_text_parts(%left) : (f64) -> (!llvm.ptr, i64, i64)
+    %leftEmpty = arith.cmpi eq, %leftParts#1, %zero : i64
+    cf.cond_br %leftEmpty, ^return_right, ^check_right
+  ^return_right:
+    return %right : f64
+  ^check_right:
+    %rightParts:3 = func.call @strict_text_parts(%right) : (f64) -> (!llvm.ptr, i64, i64)
+    %rightEmpty = arith.cmpi eq, %rightParts#1, %zero : i64
+    cf.cond_br %rightEmpty, ^return_left, ^join
+  ^return_left:
+    return %left : f64
+  ^join:
+    %total = arith.addi %leftParts#1, %rightParts#1 : i64
     %buffer = func.call @strict_text_room_filled(%total) : (i64) -> !llvm.ptr
-    %first = llvm.call @memcpy(%buffer, %a, %leftLength) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    %end = llvm.getelementptr %buffer[%leftLength] : (!llvm.ptr, i64) -> !llvm.ptr, i8
-    %second = llvm.call @memcpy(%end, %b, %rightLength) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %first = llvm.call @memcpy(%buffer, %leftParts#0, %leftParts#1) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %end = llvm.getelementptr %buffer[%leftParts#1] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %second = llvm.call @memcpy(%end, %rightParts#0, %rightParts#1) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     %last = llvm.getelementptr %buffer[%total] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     llvm.store %terminator, %last : i8, !llvm.ptr
-    %leftCharacters = func.call @strict_text_count(%left) : (f64) -> i64
-    %rightCharacters = func.call @strict_text_count(%right) : (f64) -> i64
-    %characters = arith.addi %leftCharacters, %rightCharacters : i64
+    %characters = arith.addi %leftParts#2, %rightParts#2 : i64
     func.call @strict_text_sized(%buffer, %total, %characters) : (!llvm.ptr, i64, i64) -> ()
     %result = func.call @strict_bits(%buffer) : (!llvm.ptr) -> f64
     return %result : f64
