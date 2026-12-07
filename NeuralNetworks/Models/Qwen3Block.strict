@@ -56,9 +56,9 @@ Cached(input Numbers, rotation Numbers, bits Number, sequences = 1) Qwen3Block
 	combined = experts.basis.Sums(attention.weights, attention.biases, Normalize(input, 0, input.Length, attentionNorm))
 	size = queryNorm.Length
 	tokens = input.Length / attention.weights.First.Length
-	queried = Rotate(combined, 0, tokens * heads * size, queryNorm, rotation)
+	queried = Rotate(combined, tokens * heads * size, queryNorm, rotation)
 	width = groups * size
-	keyed = Sequence(Rotate(combined, heads * size, tokens * width, keyNorm, rotation), sequences, tokens, width)
+	keyed = Sequence(Rotate(combined, tokens * width, keyNorm, rotation, heads * size), sequences, tokens, width)
 	columns = Batch.Columns(combined, combined.Length / tokens, (heads + groups) * size, width)
 	valued = Sequence(columns, sequences, tokens, width)
 	block = Qwen3Block(value, queries = queried, hybrid = hybrid.Opened(combined, tokens, (heads + 2 * groups) * size))
@@ -92,8 +92,8 @@ Interleave(cache Numbers, count Number) Numbers
 	block = count * stride
 	for cache.Length * count
 		cache((index / block).Floor * stride + index % stride)
-Rotate(input Numbers, start Number, count Number, weights Numbers, rotation Numbers) Numbers
-	Tiny.Rotate((3, 4, 0, 1), 0, 4, (1, 2), (1, 1, -1, 1)).First.IsNearlyEqual(-1.41421351)
+Rotate(input Numbers, count Number, weights Numbers, rotation Numbers, start = 0) Numbers
+	Tiny.Rotate((3, 4, 0, 1), 4, (1, 2), (1, 1, -1, 1)).First.IsNearlyEqual(-1.41421351)
 	size = weights.Length
 	scales = RmsNorm(input).HeadScales(start, count, size, rotation.Length)
 	for count

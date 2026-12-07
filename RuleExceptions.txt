@@ -3,16 +3,6 @@ Examples/NativeAdd/Adder.strict: ParameterCountMustNotExceedFour: Sum has 6: sig
 Networking/Http.strict: ParameterCountMustNotExceedFour: Request has 6: signature of the hosted native
 NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: HostedPart has 5: signature of the hosted native
 NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: Fours has 7: signature of the hosted native
-NeuralNetworks/Models/DeltaBlock.strict: ParameterCountMustNotExceedFour: Tap has 6
-NeuralNetworks/Models/DeltaBlock.strict: ParameterCountMustNotExceedFour: TapChannel has 5
-NeuralNetworks/Models/Gemma4Benchmark.strict: ParameterCountMustNotExceedFour: Durations has 5
-NeuralNetworks/Models/Hybrid.strict: ParameterCountMustNotExceedFour: Loaded has 5
-NeuralNetworks/Models/Qwen3.strict: ParameterCountMustNotExceedFour: Forwarded has 5
-NeuralNetworks/Models/Qwen3.strict: ParameterCountMustNotExceedFour: Place has 5
-NeuralNetworks/Models/Qwen3Benchmark.strict: ParameterCountMustNotExceedFour: Benchmark has 7
-NeuralNetworks/Models/Qwen3Benchmark.strict: ParameterCountMustNotExceedFour: Durations has 5
-NeuralNetworks/Models/Qwen3Block.strict: ParameterCountMustNotExceedFour: Rotate has 5
-NeuralNetworks/Models/QwenVision.strict: ParameterCountMustNotExceedFour: Blend has 7
 Binary/BinaryData.strict: TypeNameMustNotStartWithFolderOrRepo: BinaryData starts with Binary: public type used by other repos
 Compiler/Mlir/MlirBody.strict: TypeNameMustNotStartWithFolderOrRepo: MlirBody starts with Mlir
 Compiler/Mlir/MlirBodyEmitter.strict: TypeNameMustNotStartWithFolderOrRepo: MlirBodyEmitter starts with Mlir

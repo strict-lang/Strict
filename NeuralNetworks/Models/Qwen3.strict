@@ -112,9 +112,9 @@ RunBatch(prompts List(Numbers), length Number, start Number) Numbers
 Steps(chosen Numbers, positions Numbers, sequences Number) Qwen3
 	Tiny.Steps(List(Number) + 1, List(Number) + 0, 1).hidden.Length is 8
 	Prompted.Copies(2).Steps((3, 4), (2, 2), 2).hidden.Length is 16
-	Forwarded(basis.Restore(Embed(chosen), norm.Length), Rotations(positions), sequences, List(Numbers), List(Number))
-Forwarded(input Numbers, rotation Numbers, sequences Number, deepstack List(Numbers), rows Numbers) Qwen3
-	Tiny.Forwarded(Tiny.Embed((1, 2)), Tiny.Rotations((0, 1)), 1, List(Numbers), List(Number)).hidden is Prompted.hidden
+	Forwarded(basis.Restore(Embed(chosen), norm.Length), Rotations(positions), sequences)
+Forwarded(input Numbers, rotation Numbers, sequences Number, deepstack = List(Numbers), rows = List(Number)) Qwen3
+	Tiny.Forwarded(Tiny.Embed((1, 2)), Tiny.Rotations((0, 1)), 1).hidden is Prompted.hidden
 	mutable current = input
 	mutable updated = List(Mutable(Qwen3Block))
 	completion = Completion(progress, blocks.Length, Process.Elapsed)
@@ -132,9 +132,9 @@ Stack(numbers Numbers, features Numbers, rows Numbers) Numbers
 	for numbers
 		row = rows((index / width).Floor)
 		row < 0 then value else value + features(row * width + index % width)
-Place(pair Number, row Number, positions Numbers, heights Numbers, widths Numbers) Number
+Place(pair Number, row Number, positions Numbers, heights = List(Number), widths = List(Number)) Number
 	(Tiny.Place(1, 0, 5, 6, 7), Tiny.Place(2, 0, 5, 6, 7), Tiny.Place(3, 0, 5, 6, 7)) is (6, 7, 5)
-	(Tiny.Place(1, 0, 5, List(Number), List(Number)), Tiny.Place(61, 0, 5, 6, 7)) is (5, 5)
+	(Tiny.Place(1, 0, 5), Tiny.Place(61, 0, 5, 6, 7)) is (5, 5)
 	axis = heights.Length is 0 or pair >= Interleaved then 0 else pair % 3
 	axis is 0 then positions(row) else (axis is 1 then heights(row) else widths(row))
 Scored Numbers

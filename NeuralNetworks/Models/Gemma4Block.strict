@@ -59,12 +59,12 @@ Cached(input Numbers, rotation Numbers) Gemma4Block slow
 	combined = Sums(1, input)
 	keyed = Batch.Columns(combined, 2 * stride, 0, stride)
 	valued = Batch.Columns(combined, 2 * stride, stride, stride)
-	turned = Qwen3Block.Rotate(keyed, 0, keyed.Length, norms(2), rotation)
+	turned = Qwen3Block.Rotate(keyed, keyed.Length, norms(2), rotation)
 	Gemma4Block(value, keys = keys + turned, values = values + Qwen3Block.Normalize(valued, 0, valued.Length, Ones))
 Queries(input Numbers, rotation Numbers) Numbers slow
 	Tiny.Queries(Probe, Turns).Length is 32
 	combined = Sums(0, input)
-	Qwen3Block.Rotate(combined, 0, combined.Length, norms(1), rotation)
+	Qwen3Block.Rotate(combined, combined.Length, norms(1), rotation)
 Attend(queries Numbers, cache Gemma4Block, sequences Number) Numbers slow
 	Tiny.Attend(Tiny.Queries(Probe, Turns), Kept, 1).Length is 32
 	Gemma4Block(Tiny, window = 1).Attend(Tiny.Queries(Probe, Turns), Kept, 1).Length is 32

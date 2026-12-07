@@ -24,7 +24,7 @@ Fastest(model Gemma4, prompt Numbers) Number native
 		milliseconds = (Process.Elapsed - before) * 1000 / prompt.Length
 		fastest = first >= 0 and milliseconds < fastest then milliseconds else fastest
 	fastest
-Durations(model Gemma4, token Number, start Number, count Number, batch Number) Numbers native
+Durations(model Gemma4, token Number, start Number, count Number, batch = 1) Numbers native
 	Gemma4Benchmark.Durations(Gemma4.Tiny.Prefilled(Gemma4.Prompt, 0).Copies(2), 9, 3, 2, 2).Length is 2
 	mutable current = model
 	mutable chosen = Qwen3Benchmark.Repeat(List(Number) + token, batch)

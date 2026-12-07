@@ -5,7 +5,7 @@ constant TailShare = 0.95
 Run(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0)
 	if MachineUse.Weights("Qwen3Benchmark", path).IsAdmitted
 		Benchmark(path, bits, count, repeats, batch, cacheBits, temperature)
-Benchmark(path Text, bits Number, count Number, repeats Number, batch Number, cacheBits Number, temperature Number) slow
+Benchmark(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0) slow
 	tokenizer = Gpt2Tokens.Loaded(Gguf(path))
 	started = Process.Elapsed
 	model = Qwen3(Qwen3.Loaded(path, bits), cacheBits = cacheBits)
@@ -37,8 +37,8 @@ Repeat(tokens Numbers, repeats Number) Numbers
 	Qwen3Benchmark.Repeat((1, 2), 2) is (1, 2, 1, 2)
 	for tokens.Length * repeats
 		tokens(index % tokens.Length)
-Durations(model Qwen3, token Number, start Number, count Number, batch Number) Numbers slow
-	Qwen3Benchmark.Durations(Qwen3.Tiny.Step(1, 0), 0, 1, 2, 1).Length is 2
+Durations(model Qwen3, token Number, start Number, count Number, batch = 1) Numbers slow
+	Qwen3Benchmark.Durations(Qwen3.Tiny.Step(1, 0), 0, 1, 2).Length is 2
 	Qwen3Benchmark.Durations(Qwen3.Tiny.Step(1, 0), 0, 1, 2, 2).Length is 2
 	mutable current = batch is 1 then model else model.Copies(batch)
 	mutable chosen = Repeat(List(Number) + token, batch)

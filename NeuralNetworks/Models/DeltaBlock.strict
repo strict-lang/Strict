@@ -81,18 +81,19 @@ Convolve(combined Numbers, tokens Number) Numbers
 	width = combined.Length / tokens
 	for tokens * channels
 		token = (index / channels).Floor
-		channel = index % channels
-		old = Tap(combined, width, token - 3, channel, channels, 0) + Tap(combined, width, token - 2, channel, channels, 1)
-		sum = old + Tap(combined, width, token - 1, channel, channels, 2)
-		all = sum + Tap(combined, width, token, channel, channels, 3)
+		tap = 4 * (index % channels)
+		old = Tap(combined, width, token - 3, tap) + Tap(combined, width, token - 2, tap + 1)
+		sum = old + Tap(combined, width, token - 1, tap + 2)
+		all = sum + Tap(combined, width, token, tap + 3)
 		all / (1 + (-all).Exponential)
-Tap(combined Numbers, width Number, token Number, channel Number, channels Number, weight Number) Number
-	Tiny.Tap((1, 2, 3, 4), 2, 1, 0, 1, 3) is 3 * Tiny.convolution(3)
-	TapChannel(combined, width, token, channel, channels) * convolution(4 * channel + weight)
-TapChannel(combined Numbers, width Number, token Number, channel Number, channels Number) Number
-	Tiny.TapChannel((1, 2, 3, 4), 2, 1, 0, 1) is 3
-	Tiny.TapChannel((1, 2, 3, 4), 2, -1, 0, 1) is 0
-	Tiny.TapChannel((1, 2, 3, 4), 2, -9, 0, 1) is 0
+Tap(combined Numbers, width Number, token Number, slot Number) Number
+	Tiny.Tap((1, 2, 3, 4), 2, 1, 3) is 3 * Tiny.convolution(3)
+	TapChannel(combined, width, token, (slot / 4).Floor) * convolution(slot)
+TapChannel(combined Numbers, width Number, token Number, channel Number) Number
+	Tiny.TapChannel((1, 2, 3, 4), 2, 1, 0) is 3
+	Tiny.TapChannel((1, 2, 3, 4), 2, -1, 0) is 0
+	Tiny.TapChannel((1, 2, 3, 4), 2, -9, 0) is 0
+	channels = convolution.Length / 4
 	token < -3 then 0 else (token < 0 then window((3 + token) * channels + channel) else combined(token * width + channel))
 Shift(combined Numbers, tokens Number) Numbers
 	Hybrid.Single.Prepared(Drafter.Rows(2)).entered(0).IsNearlyEqual(1.773538, 0.00001)
@@ -100,7 +101,7 @@ Shift(combined Numbers, tokens Number) Numbers
 	channels = convolution.Length / 4
 	width = combined.Length / tokens
 	for 3 * channels
-		TapChannel(combined, width, tokens - 3 + (index / channels).Floor, index % channels, channels)
+		TapChannel(combined, width, tokens - 3 + (index / channels).Floor, index % channels)
 Key(mixed Numbers) Numbers
 	Tiny.Key((3, 4, 0, 1, 6, 8, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0))(3).IsNearlyEqual(0.7071064)
 	Tiny.Key((3, 4, 0, 1, 6, 8, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0))(5).IsNearlyEqual(0.8)
