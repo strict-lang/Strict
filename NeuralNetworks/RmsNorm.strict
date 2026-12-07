@@ -1,3 +1,4 @@
+has numbers Numbers = List(Number)
 constant Epsilon = 0.000001
 Scales(input Numbers, size Number, epsilon Number) Float32s
 	RmsNorm.Scales((3, 4, 0, 1), 2, Epsilon)(1).IsNearlyEqual(1.41421215)
@@ -6,12 +7,12 @@ Scales(input Numbers, size Number, epsilon Number) Float32s
 		return Normalization.Chunk(input, size, epsilon, WebParts)
 	for input.Length / size
 		Normalization.Scale(Normalization.Square(input, index * size, size), size, epsilon)
-HeadScales(input Numbers, start Number, count Number, size Number, rotations Number) Float32s
-	RmsNorm.HeadScales((3, 4, 0, 1), 0, 4, 2, 4)(1).IsNearlyEqual(1.41421215)
+HeadScales(start Number, count Number, size Number, rotations Number) Float32s
+	RmsNorm((3, 4, 0, 1)).HeadScales(0, 4, 2, 4)(1).IsNearlyEqual(1.41421215)
 	perRotation = count / rotations
 	for count / size
-		first = (index / perRotation / 2).Floor * Gap(input, count, size, rotations) + start + index * size
-		Normalization.Scale(Normalization.Square(input, first, size), size, Epsilon)
+		first = (index / perRotation / 2).Floor * Gap(numbers, count, size, rotations) + start + index * size
+		Normalization.Scale(Normalization.Square(numbers, first, size), size, Epsilon)
 Gap(input Numbers, count Number, size Number, rotations Number) Number
 	RmsNorm.Gap((1, 2, 3, 4, 5, 6), 2, 2, 4) is 4
 	(input.Length - count) / rotations * size * 2

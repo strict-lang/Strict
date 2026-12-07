@@ -1,9 +1,6 @@
 List.strict: ParameterCountMustNotExceedFour: IsLeftNext has 5
 Examples/NativeAdd/Adder.strict: ParameterCountMustNotExceedFour: Sum has 6: signature of native/Adder.c, the example of it
 Networking/Http.strict: ParameterCountMustNotExceedFour: Request has 6: signature of the hosted native
-NeuralNetworks/MachineUse.strict: ParameterCountMustNotExceedFour: Models has 5
-NeuralNetworks/RmsNorm.strict: ParameterCountMustNotExceedFour: HeadScales has 5
-NeuralNetworks/Softmax.strict: ParameterCountMustNotExceedFour: Weight has 6
 NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: HostedPart has 5: signature of the hosted native
 NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: Fours has 7: signature of the hosted native
 NeuralNetworks/Kernels/AttentionGradients.strict: ParameterCountMustNotExceedFour: Stride has 7

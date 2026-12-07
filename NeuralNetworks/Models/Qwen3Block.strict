@@ -95,7 +95,7 @@ Interleave(cache Numbers, count Number) Numbers
 Rotate(input Numbers, start Number, count Number, weights Numbers, rotation Numbers) Numbers
 	Tiny.Rotate((3, 4, 0, 1), 0, 4, (1, 2), (1, 1, -1, 1)).First.IsNearlyEqual(-1.41421351)
 	size = weights.Length
-	scales = RmsNorm.HeadScales(input, start, count, size, rotation.Length)
+	scales = RmsNorm(input).HeadScales(start, count, size, rotation.Length)
 	for count
 		head = (index / size).Floor
 		token = (head * rotation.Length / count / 2).Floor
