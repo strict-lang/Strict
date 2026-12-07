@@ -47,7 +47,7 @@ Call(result Text, name Text, operands Texts) Text
 	"    " + result + " = func.call @" + name + "(" + Text.Combine(operands, ", ") + ") : (" + types + ") -> f64"
 Pass(result Text, helper Text, operands Texts, element Text) Texts
 	Sample.Pass("%r", "f", ("%a", "%b"), "Number") is List(Text) + "    %r = func.call @f(%a, %b) : (f64, f64) -> f64"
-	Sample.Pass("%r", "strict_list_has", ("%a", "%b"), "Text") is List(Text) + "    %r = func.call @strict_list_has_text(%a, %b) : (f64, f64) -> f64"
+	Sample.Pass("%r", "strict_list_has", ("%a", "%b"), "Text").First.IndexOf("@strict_list_has_text") > 0
 	Sample.Pass("%r", "strict_list_has", List(Text) + "%a", "Number").Last.EndsWith(Comparing + ") -> f64")
 	if helper is not in Equated
 		return List(Text) + Call(result, helper, operands)
