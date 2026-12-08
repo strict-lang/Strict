@@ -4,7 +4,6 @@ constant Plain = " \"a b.o\" -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib -o \"
 constant Probed = " \"C:\\\\L\\\\lld-link\" \"-out:x.exe\" \"-defaultlib:libcmt\" \"-libpath:C:\\\\K\\\\x64\" \"C:\\\\s\\\\strict.exe\""
 constant Host = LldLink(Toolchain(Platform.Current, "."))
 constant Driven = Host.Driver
-constant IsSymbols = Process.Variable("STRICT_SYMBOLS") is "1"
 constant Symbolic = " -Wl,/DEBUG -Wl,/OPT:REF -Wl,/OPT:ICF"
 Tokens(arguments Text) Texts
 	Host.Tokens(" \"a b.o\" -O3 -o \"x\"") is ("\"a b.o\"", "-O3", "-o", "\"x\"")
@@ -49,6 +48,9 @@ Driver Texts slow
 		if value.IndexOf("lld-link") > 0 and value.Trim.StartsWith("\"")
 			return Separate(value)
 	List(Text)
+IsSymbols Boolean
+	Host.IsSymbols is (Process.Variable("STRICT_SYMBOLS") is "1")
+	Process.Variable("STRICT_SYMBOLS") is "1"
 IsUnnamed(base Text) Boolean
 	Host.IsUnnamed("Compiler/output/missing") is IsSymbols
 	IsSymbols and File(base + ".pdb").Exists is false and File(base + ".new.pdb").Exists is false
