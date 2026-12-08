@@ -1,6 +1,6 @@
 has entries List(Answer) = List(Answer)
 has IsDone Boolean = false
-constant Limit = 4
+constant Limit = 8
 constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")
 constant Third = Answer(0, Answer.Known, "C")
@@ -37,8 +37,46 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	AnswerCache.Has(Unchanged.Types, Unchanged.known, "Character.strict", "shown")
 	AnswerCache.Has(StaleFile.Types, StaleFile.known, "Character.strict", "shown") is false
 	AnswerCache.Has(StaleDep.Types, StaleDep.known, "Logger.strict", "shown") is false
-	if selection is not in ("", "unit", "shown") or types.Length is 0
+	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", TestCodegen.Unmarked)
+	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", TestCodegen.Fast)
+	if selection is not in ("", "*", TestCodegen.Unmarked, TestCodegen.Fast, "unit", "shown") or types.Length is 0
 		return false
 	entry = types.First.Name
 	full = Path(Directory.Current).FileName.text + "/" + entry + ":"
 	TypeEntry.ShortName(entry) is ResolveCheck.TypeName(path) and (entry + ":" is in known or full is in known)
+IsWarm(execute Execute, path Text) Boolean
+	AnswerCache.IsWarm(Execute, "./Any.strict") is false
+	if execute.isMutating or execute.IsEdited(path) or IsCurrent(execute.sourceStamps) is false
+		return false
+	Has(execute.seedTypes, execute.known, FileCompiler.Normalize(path), execute.selection)
+IsCurrent(stamps Dictionary(Text, Number)) Boolean
+	AnswerCache.IsCurrent(Dictionary(Text, Number)) is false
+	AnswerCache.IsCurrent(Dictionary(("./Missing.strict", 1))) is false
+	if stamps.Length is 0
+		return false
+	for stamps
+		if BinarySources.Stamp(value.Key) is not value.Value
+			return false
+	true
+Wrap(tested Answer, execute Execute) Answer
+	AnswerCache.Wrap(Answer.Character, Execute).Types.Length is 0
+	Answer(tested, Types = execute.seedTypes, signatures = execute.seedSignatures, stamps = execute.sourceStamps)
+Seed(execute Execute, isSameSet Boolean, known Dictionary(Text, TypeEntry), stamps Dictionary(Text, Number)) Execute
+	AnswerCache.Seed(Execute, true, Dictionary(Text, TypeEntry), Dictionary(Text, Number)).seedTypes.Length is 0
+	base = isSameSet then execute else Execute(execute, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	Execute(base, known = known, sourceStamps = stamps)
+Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred InferenceCache) Answer
+	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
+	Answer(answer, code = code, stamps = stamps, inferred = inferred)
+Key(folder Text, arguments Texts) Text
+	AnswerCache.Key(".", List(Text) + "build") is "."
+	AnswerCache.Key(".", ("test", "A.strict", "unit")) is ".|./A.strict|*unmarked"
+	if arguments.Length < 2 or arguments(0) is not "test" or arguments(1).EndsWith(".strict") is false
+		return folder
+	selection = TestRequest(arguments.Slice(1, arguments.Length - 1)).Selection
+	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + selection
+Last(folder Text, arguments Texts) Answer
+	AnswerCache.Last(".", List(Text) + "build").folder is ""
+	key = Key(folder, arguments)
+	found = For(key)
+	found.folder is "" and key is not folder then For(folder) else found

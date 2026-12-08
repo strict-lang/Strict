@@ -41,7 +41,8 @@ Next(types List(TypeEntry), path Text) TrialMachine slow
 MachineFor(types List(TypeEntry), path Text, wasCovered Boolean) Machine slow
 	Counted.MachineFor(Adding, "./Examples/PureAdder.strict", true).types.First.Name is Adding.First.Name
 	Counted.MachineFor(Counting, "./Examples/Collections/FindNumberCount.strict", false) is Counted.machine
-	wasCovered then Prepare(types, path) else machine
+	isSame = wasCovered and types.First is rewritten.First and Path(path).PathOnly.text is machine.folder
+	isSame then machine else (wasCovered then Prepare(types, path) else machine)
 IsLacking(entry TypeEntry) Boolean slow
 	Counted.IsLacking(Counting(1)) is false
 	Counted.IsLacking(TypeEntry(Counting(1), methods = Counting(1).methods + MethodEntry.GoRun))

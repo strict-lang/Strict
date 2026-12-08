@@ -12,6 +12,24 @@ Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answe
 		return Answer(execute.Test(folder, root, isQuiet, sources), execute.known)
 	ran = RunBatch(pending, root, isQuiet, sources)
 	Answer(ran, code = ran.code + Folders.Replay(files - pending, false, false))
+ServeFile(path Text, root Text, isQuiet Boolean, sources Texts) Answer
+	Sample.ServeFile("Missing.strict", ".", false, List(Text)).code is 1
+	files = execute.Source(path, root, sources)
+	checked = BinarySources(files).Stamped(execute.sourceStamps)
+	normalized = FileCompiler.Normalize(path)
+	isSameSet = execute.inferred.entries.Length is 0 or execute.inferred.Fitting(files, normalized).folder is not ""
+	indexed = checked.Indexed
+	seeded = Seed(files, checked, root, isSameSet)
+	joined = isSameSet then execute.inferred.Of(files, normalized) else execute.inferred
+	current = isSameSet then joined.Result.joined else InferenceDisk(root).Load(files, indexed)
+	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
+	if answer.code is 0 and isQuiet is false and execute.quietUntil is 0
+		logger.Log(execute.Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
+	AnswerCache.Save(answer, LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), indexed, joined)
+Seed(files Texts, checked BinarySources, root Text, isSameSet Boolean) Execute
+	Sample.Seed(List(Text), BinarySources(List(Text)), ".", true).seedTypes.Length is 0
+	keptKnown = LinkCache(root).At(files, checked.stamps, execute.known, isSameSet)
+	AnswerCache.Seed(execute, isSameSet, keptKnown, checked.Indexed)
 IsSingleBatch(pending Texts, root Text) Boolean slow
 	Sample.IsSingleBatch(List(Text) + "Math/Size.strict", ".")
 	Sample.IsSingleBatch(("Math/Size.strict", "Examples/Sum.strict"), ".") is false

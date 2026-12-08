@@ -46,7 +46,8 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 	isStopping = arguments is (Resident.Stopping)
 	isAnswered = isStopping is false and resident.IsCurrent(request, Resident.Variables)
 	started = isAnswered and Scripted.IsRun(arguments) is false then Time.Now else 0
-	last = cache.For(resident.Folder(request))
+	key = cache.Key(resident.Folder(request), arguments)
+	last = cache.Last(resident.Folder(request), arguments)
 	stamped = isAnswered then GenerateAnswer(resident, request, socket, last, started) else last
 	resident.FreePort(request)
 	if stamped is Error
@@ -55,7 +56,7 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 	code = isAnswered then stamped.code else (isStopping then 0 else Resident.Refused)
 	logger.Log(Time(Time.Now).Iso8601 + " " + Text.Combine(arguments, " ") + " exit " + code)
 	resident.End(socket, code)
-	cache.Keep(resident.Folder(request), stamped, isStopping or isAnswered is false)
+	cache.Keep(key, Answer(stamped, folder = key), isStopping or isAnswered is false)
 GenerateAnswer(resident Resident, request Text, socket Number, last Answer, started = 0) Answer slow
 	arguments = resident.Arguments(request)
 	home = Directory.Current
@@ -152,7 +153,8 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
 	if request.Option is in ("values", "trace", "profile", "sampled")
 		return Answer(Trace(request, rest), last.known)
-	execute = Execute(request.Executing(last.known, last.inferred, last.Types, last.signatures), trial = last.trial)
+	base = request.Executing(last.known, last.inferred, last.Types, last.signatures)
+	execute = Execute(base, sourceStamps = last.stamps, trial = last.trial)
 	if request.Option is in ("lines", "native")
 		return NativeAnswer("test", rest, last.known, last.emission)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)
