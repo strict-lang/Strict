@@ -39,9 +39,9 @@ IsList(typeName Text) Boolean
 ReplaceGeneric(instance Text, found Texts) Texts
 	Scaling.ReplaceGeneric("List(Mutable(Number))", List(Text) + "Generic") is ("Number")
 	Scaling.ReplaceGeneric("Dictionary(Text, Number)", ("Generic", "Generic")) is ("Generic", "Generic")
-	if "Generic" is not in found or types.IsPlural(instance) is false or instance.IndexOf(",") >= 0
+	if "Generic" is not in found or IsList(instance) is false or instance.IndexOf(",") >= 0
 		return found
-	raw = types.ElementType(instance)
+	raw = instance.StartsWith("List(") then instance.Substring(5, instance.Length - 6) else types.ElementType(instance)
 	element = raw.StartsWith("Mutable(") and raw.EndsWith(")") then raw.Substring(8, raw.Length - 9) else raw
 	if element is in ("", "Unknown", "Generic", "Generics")
 		return found
