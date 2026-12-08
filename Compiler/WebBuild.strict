@@ -10,7 +10,7 @@ constant Target = " -target wasm32-unknown-emscripten -fignore-exceptions -Wno-o
 constant Lowering = " -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr"
 constant LinkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-mllvm,-enable-emscripten-sjlj -Wl,-mllvm,-disable-lsr"
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + LinkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
-constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
+constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
 Link(base Text, executable Text) Text
 	Missing.Link("Compiler/output/missing", "missing.html").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
@@ -61,6 +61,7 @@ Favicons(page Text, icon Text) Text
 	linked then page else page.Replace("</head>", "<link rel=\"icon\" href=\"" + icon + "\"></head>")
 Patch(mlir Text) Text
 	WebBuild.Patch("  llvm.func @malloc(i64) -> !llvm.ptr\n  llvm.call @malloc(%b)") is "  llvm.call @strict_c_malloc(%b)"
+	WebBuild.Patch("  llvm.func @memcmp(i64)\n  llvm.call @memcmp(%a)") is "  llvm.call @strict_c_memcmp(%a)"
 	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + ParameterSlots.ReadScope) is "  llvm.func @free(!llvm.ptr)"
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
 	WebBuild.Patch(Entry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0

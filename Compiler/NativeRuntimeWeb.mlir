@@ -52,6 +52,7 @@
   llvm.func @memset(!llvm.ptr, i32, i32) -> !llvm.ptr
   llvm.func @strlen(!llvm.ptr) -> i32
   llvm.func @strncmp(!llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.func @memcmp(!llvm.ptr, !llvm.ptr, i32) -> i32
   llvm.func @strftime(!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @fread(!llvm.ptr, i32, i32, !llvm.ptr) -> i32
   llvm.func @fwrite(!llvm.ptr, i32, i32, !llvm.ptr) -> i32
@@ -93,6 +94,11 @@
   llvm.func @strict_c_strncmp(%left: !llvm.ptr, %right: !llvm.ptr, %size: i64) -> i32 attributes {passthrough = ["alwaysinline"]} {
     %narrow = llvm.trunc %size : i64 to i32
     %result = llvm.call @strncmp(%left, %right, %narrow) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    llvm.return %result : i32
+  }
+  llvm.func @strict_c_memcmp(%left: !llvm.ptr, %right: !llvm.ptr, %size: i64) -> i32 attributes {passthrough = ["alwaysinline"]} {
+    %narrow = llvm.trunc %size : i64 to i32
+    %result = llvm.call @memcmp(%left, %right, %narrow) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     llvm.return %result : i32
   }
   llvm.func @strict_c_strftime(%text: !llvm.ptr, %size: i64, %format: !llvm.ptr, %time: !llvm.ptr) -> i64 {
