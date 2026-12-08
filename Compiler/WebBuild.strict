@@ -19,8 +19,10 @@ Link(base Text, executable Text) Text
 	folder = Release(base).Parent
 	sources = NativeSources(tools.natives).Objects(Platform.Web, tools.root)
 	page = " --shell-file " + tools.Quote(Shell(base))
-	Release(base).Creat(Path(executable).PathOnly.text)
-	inputs = tools.PartObjects(base + ".web") + sources + Preload(folder, base) + Script(base) + page + Runtime
+	built = Path(executable).PathOnly.text
+	Release(base).Creat(built)
+	content = built is not "" and Directory.Exists(built + "/Content") then built else folder
+	inputs = tools.PartObjects(base + ".web") + sources + Preload(content, base) + Script(base) + page + Runtime
 	output = " -o " + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Optimize(executable)
@@ -103,6 +105,10 @@ Script(base Text) Text
 	File(base + ".shaders.js").Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
 Preload(folder Text, base Text) Text
 	Missing.Preload("Compiler/output/missing", "Compiler/output/missing") is ""
+	Directory.Create("Compiler/output/WebPreload/Content") is not Error
+	File("Compiler/output/WebPreload/Content/a.txt").Write("x") is not Error
+	Missing.Preload("Compiler/output/WebPreload", "Compiler/output/WebPreload/App").EndsWith("WebPreload/App.pre.js\"")
+	File("Compiler/output/WebPreload/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/a.txt\"];"
 	files = ContentFiles(folder + "/Content", "Content")
 	if files.Length is 0
 		return ""
