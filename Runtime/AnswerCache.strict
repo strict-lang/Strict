@@ -37,9 +37,7 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	AnswerCache.Has(Unchanged.Types, Unchanged.known, "Character.strict", "shown")
 	AnswerCache.Has(StaleFile.Types, StaleFile.known, "Character.strict", "shown") is false
 	AnswerCache.Has(StaleDep.Types, StaleDep.known, "Logger.strict", "shown") is false
-	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", TestCodegen.Unmarked)
-	AnswerCache.Has(List(TypeEntry) + TypeEntry.CharacterEntry, Answer.Known, "Character.strict", TestCodegen.Fast)
-	if selection is not in ("", "*", TestCodegen.Unmarked, TestCodegen.Fast, "unit", "shown") or types.Length is 0
+	if selection is not in ("", "unit", "shown") or types.Length is 0
 		return false
 	entry = types.First.Name
 	full = Path(Directory.Current).FileName.text + "/" + entry + ":"
