@@ -30,11 +30,17 @@ Tests List(MethodEntry) slow
 	generator = types.Generator
 	scope = generator.target.shape.MemberScope.With("failed", "Number").With("started", "Number")
 	start = CodeBlock(List(InstructionEntry), 0, 0, scope.With("elapsed", "Number"))
-	mutable block = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "failed"))
+	first = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "failed"))
+	mutable instructions = List(Mutable(InstructionEntry)) + first.instructions
+	mutable block = CodeBlock(List(InstructionEntry), first.register, first.nextId, first.scope)
 	for types.lines
 		if generator.target.shape.IsMethodHeader(value) and IsIncluded(value)
-			block = Method(index, block, generator)
-	failed = block.At(0).Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "failed"))
+			next = Method(index, block, generator)
+			for next.instructions
+				instructions.Add(value)
+			block = CodeBlock(List(InstructionEntry), next.register, next.nextId, next.scope)
+	combined = CodeBlock(instructions, block.register, block.nextId, block.scope)
+	failed = combined.At(0).Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "failed"))
 	returned = failed.Add(InstructionEntry.Return(0))
 	runner = MethodEntry(Runner, List(MemberEntry), "Strict/Number", returned.instructions)
 	List(MethodEntry) + runner + TestReports(types, isQuiet).Helpers(block.scope)

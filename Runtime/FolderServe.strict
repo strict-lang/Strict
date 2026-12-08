@@ -1,5 +1,10 @@
 has execute Execute
 constant Sample = FolderServe(Execute)
+constant RefuseDir = "obj/FolderRefuse"
+constant RefuseFile = RefuseDir + "/Go.strict"
+constant RefuseReady = Directory.Create(RefuseDir) is not Error and File(RefuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber") is not Error
+constant RefuseFirst = RefuseReady then Sample.RunBatch(List(Text) + RefuseFile, ".", true, List(Text)) else Answer(1, Dictionary(Text, TypeEntry))
+constant RefuseRun = Execute(known = RefuseFirst.known, inferred = RefuseFirst.inferred, sourceStamps = RefuseFirst.stamps)
 Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer slow
 	Sample.Serve("Missing", ".").code is 1
 	files = Folders.Gather(folder, execute.isRecursive, execute.listed)
@@ -21,11 +26,16 @@ IsSingleBatch(pending Texts, root Text) Boolean slow
 	TestChunks(pending, lines).Commands(Process.Executed(0), root).Length < 2
 RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
+	RefuseFirst.code is 0 and File(RefuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber + 1") is not Error
+	FolderServe(RefuseRun).RunBatch(List(Text) + RefuseFile, ".", true, List(Text)).code is 1
 	discovered = execute.Source(pending, root, sources)
 	checked = BinarySources(discovered).Stamped(execute.sourceStamps)
-	seeded = LinkCache(root).At(discovered, checked.stamps, execute.known)
+	cached = LinkCache(root).At(discovered, checked.stamps, execute.known)
+	seeded = Answer(0, cached).Forget(ResolveCheck.TypeNames(pending))
 	mutable host = Execute(execute, known = seeded, sourceStamps = checked.Indexed)
-	types = InferenceDisk(root).Load(discovered, host.sourceStamps)
+	isSingle = pending.Length is 1
+	joined = isSingle then execute.inferred.Of(discovered, FileCompiler.Normalize(pending.First)) else execute.inferred
+	types = isSingle then joined.Result.joined else InferenceDisk(root).Load(discovered, host.sourceStamps)
 	mutable failed = 0
 	for pending
 		ignore(TestBudget.Rest(index - pending.Length))
@@ -35,4 +45,4 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 			logger.Log(Execute.Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
 		failed = failed + got.code
 	saved = LinkCache(root).Save(checked, host.known, pending, failed)
-	Answer(saved, host.known, files = discovered)
+	Answer(saved, host.known, files = discovered, inferred = joined, stamps = checked.Indexed)
