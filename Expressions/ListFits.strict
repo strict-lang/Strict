@@ -36,3 +36,14 @@ IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList("List")
 	types.IsPlural(typeName) or typeName.StartsWith("List(") or typeName is "List"
+ReplaceGeneric(instance Text, found Texts) Texts
+	Scaling.ReplaceGeneric("List(Mutable(Number))", List(Text) + "Generic") is ("Number")
+	Scaling.ReplaceGeneric("Dictionary(Text, Number)", ("Generic", "Generic")) is ("Generic", "Generic")
+	if "Generic" is not in found or types.IsPlural(instance) is false or instance.IndexOf(",") >= 0
+		return found
+	raw = types.ElementType(instance)
+	element = raw.StartsWith("Mutable(") and raw.EndsWith(")") then raw.Substring(8, raw.Length - 9) else raw
+	if element is in ("", "Unknown", "Generic", "Generics")
+		return found
+	for found
+		value is "Generic" then element else value

@@ -216,6 +216,7 @@ Declare(instance Text, method Text) Texts
 	Sizing.Declare("Size", "Missing") is ("") and Couples.Declare("Couple", "Missing") is ("")
 	ArgumentTypes(FileCheck.Counting.inference).Declare("Count", "Increment") is ("")
 	ArgumentTypes(TypeInference(Overloads.Presets, Shapes)).Declare("Presets", "Preset") is ("Number")
+	Listing.Declare("List(Mutable(Number))", "Add") is ("Number")
 	TextJoins.Checking.Compare(TextJoins.Parse(12), "Mutable", "from", ("Number", "Number")).StartsWith("TooManyArguments")
 	parameters = inference.types.ParameterScope(Owner(instance, method))
 	if method is "from" and "Generic" is in inference.types.MembersOf(instance).types
@@ -226,7 +227,8 @@ Declare(instance Text, method Text) Texts
 		return List(Text) + instance
 	none = IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3)) then ("Number") else ("")
 	if declared is not "" or method is not "from"
-		return isNone then none else declared is "" then declared.Split(",") else inference.types.ParameterNames(declared)
+		found = isNone then none else declared is "" then declared.Split(",") else inference.types.ParameterNames(declared)
+		return ListFits(inference.types).ReplaceGeneric(instance, found)
 	for parameters.TypeOf("from").Split(",")
 		inference.types.MembersOf(instance).TypeOf(value)
 Match(arguments Texts, types Texts, instance Text, method Text) Number
@@ -239,6 +241,7 @@ Match(arguments Texts, types Texts, instance Text, method Text) Number
 	Odd.IsMismatch("Word", "Empty") is false and Odd.IsBaseMismatch("Text", "Empty") is false
 	Couples.IsMismatch("Text", "Texts") is false and Couples.IsBaseMismatch("Text", "Texts") is false
 	Sizing.IsMismatch("Count", "Character") is false
+	Listing.Match(List(Text) + "Character", List(Text) + "Number", "List(Mutable(Number))", "Add") is 0
 	members = inference.types.MembersOf(instance).types
 	isMemberCall = (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
 	method is "from" and isMemberCall then Number.NotFound else Mismatch(arguments, types)
@@ -309,12 +312,14 @@ IsBaseMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsBaseMismatch("Text", "Number") and Sizing.IsBaseMismatch("Number", "Text")
 	Sizing.IsBaseMismatch("Boolean", "Number") and Sizing.IsBaseMismatch("Numbers", "Number")
 	Logged.IsBaseMismatch("Number", "Logger")
+	Listing.IsBaseMismatch("Character", "Number") and Listing.IsBaseMismatch("Character", "Text") is false
 	types = inference.types
 	hasMembers = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
 	isComposite = hasMembers and Instantiation.IsBaseName(parameter) is false
 	isScalar = IsScalar(parameter) and argument is not parameter and (IsScalar(argument) or types.IsPlural(argument))
+	isChar = argument is "Character" and parameter is in ("Boolean", "Number")
 	isUnnumbered = argument is "Number" and "Number" is not in types.MembersOf(parameter).types
-	isScalar or isComposite and (argument is "Text" and types.ValueOf(parameter) is not "Text" or isUnnumbered)
+	isScalar or isChar or isComposite and (argument is "Text" and types.ValueOf(parameter) is not "Text" or isUnnumbered)
 IsListed(types Texts) Boolean
 	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + "Generic")
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false
