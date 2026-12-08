@@ -62,7 +62,7 @@ Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = L
 	LinkCache(LinkRoot).Load(LinkFiles + LinkGood, BinarySources(LinkFiles + LinkGood).Stamped.stamps).Length is 0
 	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood) is 0
 	files = Source(stale, root, sources)
-	checked = BinarySources(files).Stamped(sourceStamps)
+	checked = BinarySources(files).Stamped
 	mutable host = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
 	types = InferenceDisk(root).Load(files, host.sourceStamps)
 	mutable failed = 0
@@ -128,8 +128,8 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
 	normalized = FileCompiler.Normalize(path)
 	files = Source(path, root, sources)
-	checked = BinarySources(files).Stamped(sourceStamps)
-	isSameSet = inferred.entries.Length is 0 or inferred.Fitting(files, normalized).folder is not ""
+	checked = BinarySources(files).Stamped
+	isSameSet = AnswerCache.IsSameSet(value, files, normalized)
 	indexed = checked.Indexed
 	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
 	seeded = Execute(base, known = LinkCache(root).At(files, checked.stamps, known, isSameSet), sourceStamps = indexed)
@@ -138,17 +138,17 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
-	Answer(answer, code = LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), inferred = joined)
+	AnswerCache.Save(answer, LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), indexed, joined)
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
 	begun = Process.Elapsed
-	if isTested and isMutating is false and IsEdited(path) is false and AnswerCache.Has(seedTypes, known, path, selection)
-		return Answer(TestTypes(seedTypes, path, isQuiet), files = files, Types = seedTypes)
+	if isTested and AnswerCache.CanWarm(value, path)
+		return AnswerCache.RunWarm(value, files, path, isQuiet)
 	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0
 		problem = linked is Error then linked.Name else ""
 		clean = BrokenMethods(compiler, path, root, stamped = sourceStamps).Recover(problem, files, types, known, isTested)
-		return Answer(1 + (clean.entries.Length > 0 then TestTypes(clean.entries, path, isQuiet).code else 0), known)
+		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)
 	if tested.code is 0 and IsEdited(path) is false

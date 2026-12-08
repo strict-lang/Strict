@@ -42,3 +42,52 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	entry = types.First.Name
 	full = Path(Directory.Current).FileName.text + "/" + entry + ":"
 	TypeEntry.ShortName(entry) is ResolveCheck.TypeName(path) and (entry + ":" is in known or full is in known)
+Key(folder Text, arguments Texts) Text
+	AnswerCache.Key(".", List(Text) + "build") is "."
+	AnswerCache.Key(".", ("test", "A.strict", ".", "unit")) is ".|./A.strict|"
+	if arguments.Length < 2 or arguments(0) is not "test" or arguments(1).EndsWith(".strict") is false
+		return folder
+	selection = TestRequest(arguments.Slice(1, arguments.Length - 1)).Selection
+	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + selection
+Last(folder Text, arguments Texts) Answer
+	AnswerCache.Last(".", List(Text) + "build").folder is ""
+	key = Key(folder, arguments)
+	found = For(key)
+	found.folder is "" and key is not folder then For(folder) else found
+AreFresh(stamps Dictionary(Text, Number)) Boolean
+	AnswerCache.AreFresh(Dictionary(Text, Number)) is false
+	AnswerCache.AreFresh(Dictionary(("./Missing.strict", 1))) is false
+	if stamps.Length is 0
+		return false
+	for stamps
+		if BinarySources.Stamp(value.Key) is not value.Value
+			return false
+	true
+IsSameSet(execute Execute, files Texts, path Text) Boolean
+	AnswerCache.IsSameSet(Execute, List(Text), "./Any.strict")
+	if execute.sourceStamps.Length > 0 and execute.sourceStamps.Length is not files.Length
+		return false
+	if execute.sourceStamps.Length > 0 and AreFresh(execute.sourceStamps) is false
+		return false
+	execute.inferred.entries.Length is 0 or execute.inferred.Fitting(files, path).folder is not ""
+Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred InferenceCache) Answer
+	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
+	Answer(answer, code = code, stamps = stamps, inferred = inferred)
+CanWarm(execute Execute, path Text) Boolean
+	AnswerCache.CanWarm(Execute, "./Any.strict") is false
+	if execute.isMutating or execute.IsEdited(path) or execute.seedTypes.Length is 0
+		return false
+	if AreFresh(execute.sourceStamps) is false
+		return false
+	"$Broken" is in execute.seedSignatures or Has(execute.seedTypes, execute.known, path, execute.selection)
+RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean) Answer
+	AnswerCache.RunWarm(Execute, List(Text), "./Any.strict", false).code is 0
+	tested = execute.TestTypes(execute.seedTypes, path, isQuiet)
+	code = "$Broken" is in execute.seedSignatures then 1 + tested.code else tested.code
+	Answer(tested, code = code, files = files, Types = execute.seedTypes, signatures = execute.seedSignatures)
+Recover(execute Execute, clean LinkRound, files Texts, path Text) Answer
+	AnswerCache.Recover(Execute, LinkRound.Greeting, List(Text), "./Any.strict").code is 1
+	if clean.entries.Length is 0
+		return Answer(1, execute.known)
+	tested = execute.TestTypes(clean.entries, path, IsDone)
+	Answer(tested, code = 1 + tested.code, files = files, Types = clean.entries, signatures = List(Text) + "$Broken")
