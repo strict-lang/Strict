@@ -42,18 +42,3 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	entry = types.First.Name
 	full = Path(Directory.Current).FileName.text + "/" + entry + ":"
 	TypeEntry.ShortName(entry) is ResolveCheck.TypeName(path) and (entry + ":" is in known or full is in known)
-Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred InferenceCache) Answer
-	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
-	Answer(answer, code = code, stamps = stamps, inferred = inferred)
-Key(folder Text, arguments Texts) Text
-	AnswerCache.Key(".", List(Text) + "build") is "."
-	AnswerCache.Key(".", ("test", "A.strict", ".", "unit")) is ".|./A.strict|"
-	if arguments.Length < 2 or arguments(0) is not "test" or arguments(1).EndsWith(".strict") is false
-		return folder
-	selection = TestRequest(arguments.Slice(1, arguments.Length - 1)).Selection
-	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + selection
-Last(folder Text, arguments Texts) Answer
-	AnswerCache.Last(".", List(Text) + "build").folder is ""
-	key = Key(folder, arguments)
-	found = For(key)
-	found.folder is "" and key is not folder then For(folder) else found

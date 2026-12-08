@@ -138,11 +138,11 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
-	AnswerCache.Save(answer, LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), indexed, joined)
+	Answer(answer, code = LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), inferred = joined)
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
 	begun = Process.Elapsed
 	if isTested and isMutating is false and IsEdited(path) is false and AnswerCache.Has(seedTypes, known, path, selection)
-		return Answer(TestTypes(seedTypes, path, isQuiet), files = files, Types = seedTypes, signatures = seedSignatures)
+		return Answer(TestTypes(seedTypes, path, isQuiet), files = files, Types = seedTypes)
 	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0

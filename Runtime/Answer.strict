@@ -55,14 +55,13 @@ Keep(current Text) Answer
 	Character.Keep("elsewhere").Types.Length is 0
 	Answer(Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 0
 	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
-	isSameFolder = folder is current or folder.StartsWith(folder.Length > current.Length then current + "|" else current)
-	changed = isSameFolder then Changed else List(Text)
+	changed = current is folder then Changed else List(Text)
 	gone = (changed + Spread(Head(changed))).Unique
-	fresh = isSameFolder is false then Dictionary(Text, TypeEntry) else Forget(gone)
-	same = isSameFolder and fresh.Length is known.Length and IsReused(gone)
+	fresh = current is not folder then Dictionary(Text, TypeEntry) else Forget(gone)
+	same = current is folder and fresh.Length is known.Length and IsReused(gone)
 	kept = same then Types else List(TypeEntry)
-	base = isSameFolder and changed.Length > 0 then DropStamps(changed) else value
-	keptTrial = isSameFolder and changed.Length is 0 then trial else TrialMachine.None
+	base = current is folder and changed.Length > 0 then DropStamps(changed) else value
+	keptTrial = current is folder and changed.Length is 0 then trial else TrialMachine.None
 	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text), trial = keptTrial)
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
@@ -186,10 +185,9 @@ Carried(last Answer) Answer
 	kept = script.files.Length > 0 then script else last.script
 	inference = inferred.entries.Length is 0 then last.inferred else inferred
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
-	isSame = folder is last.folder or last.folder.StartsWith(folder + "|")
-	earlier = stamps.Length > 0 then stamps else (isSame then last.stamps else Dictionary(Text, Number))
-	noted = isSame then last.mentions else Dictionary(Text, Texts)
-	keptSigns = isSame and signs.Length is 0 then last.signs else signs
+	earlier = folder is last.folder then last.stamps else Dictionary(Text, Number)
+	noted = folder is last.folder then last.mentions else Dictionary(Text, Texts)
+	keptSigns = folder is last.folder and signs.Length is 0 then last.signs else signs
 	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
 	keptSignatures = signatures.Length is 0 and Types.Length > 0 then last.signatures else signatures
 	keptTrial = trial.rewritten.Length > 0 then trial else last.trial
