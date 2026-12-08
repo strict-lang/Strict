@@ -1,6 +1,6 @@
 has entries List(Answer) = List(Answer)
 has IsDone Boolean = false
-constant Limit = 8
+constant Limit = 4
 constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")
 constant Third = Answer(0, Answer.Known, "C")
@@ -70,7 +70,7 @@ Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred Infer
 	Answer(answer, code = code, stamps = stamps, inferred = inferred)
 Key(folder Text, arguments Texts) Text
 	AnswerCache.Key(".", List(Text) + "build") is "."
-	AnswerCache.Key(".", ("test", "A.strict", "unit")) is ".|./A.strict|*unmarked"
+	AnswerCache.Key(".", ("test", "A.strict", ".", "unit")) is ".|./A.strict|"
 	if arguments.Length < 2 or arguments(0) is not "test" or arguments(1).EndsWith(".strict") is false
 		return folder
 	selection = TestRequest(arguments.Slice(1, arguments.Length - 1)).Selection
