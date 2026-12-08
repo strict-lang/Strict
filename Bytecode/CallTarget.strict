@@ -2,6 +2,7 @@ has types KnownTypes
 has shape TypeShape
 has fullName Text
 has typeNames Texts
+has headerLines Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant NoScope = Scope(("x", "z"), ("y", "w"))
 constant Greeter = TypeShape("has text", "Greet Text", "\t\"Hi \" + text", "Run", "\tGreeter(\"a\").Greet")
 constant NoScopes = (NoScope, NoScope)
@@ -108,7 +109,7 @@ Chosen(name Text, argumentTypes Texts) HeaderTokens
 	Plain.Chosen("Gree", List(Text)).tokens.Length is 0 and Plain.Chosen("has", List(Text)).tokens.Length is 0
 	ordinal = Overloads(types).Chosen(TypeName, name, argumentTypes)
 	mutable seen = -1
-	for shape.lines
+	for MethodHeaders(shape.lines).Lines(headerLines, name, shape.lines)
 		if value.StartsWith(name) and shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name
 			seen = seen + 1
 			header = HeaderTokens(Tokenizer(value).Tokens)
@@ -135,7 +136,7 @@ Header(name Text) HeaderTokens
 	Plain.Header("Gree").tokens.Length is 0
 	Plain.Header("has").tokens.Length is 0
 	Hiding.ParameterTypes("C", "C", "Number") is ("Number")
-	for shape.lines
+	for MethodHeaders(shape.lines).Lines(headerLines, name, shape.lines)
 		if value.StartsWith(name) and shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name
 			return HeaderTokens(Tokenizer(value).Tokens)
 	HeaderTokens(List(Text))

@@ -32,6 +32,14 @@ Mark(block CodeBlock, marker Text, key Text) CodeBlock
 	TestReports.Mark(TestCodegen.Counter, Showing, "Number").scope.TypeOf(Showing) is "Number"
 	TestReports.Mark(TestReports.Mark(TestCodegen.Counter, Nearing, "A"), Nearing, "A").scope.Count(Nearing) is 1
 	key is in MarkAll(block.scope, marker) then block else block.Declare(marker, key)
+Carry(base Scope, current Scope) Scope
+	TestReports.Carry(TestCodegen.Counter.scope, GotNumber).Count(Showing) is 1
+	TestReports.Carry(GotNumber, GotNumber).names.Length is GotNumber.names.Length
+	mutable result = base
+	for current.names
+		if value is in (Showing, Nearing) and current.types(index) is not in MarkAll(result, value)
+			result = result.With(value, current.types(index))
+	result
 Helpers(scope Scope) List(MethodEntry) slow
 	Even.Helpers(GotNumber).First.Name is "$TestsGot0" and Even.Helpers(GotNumber).First.instructions.Length is 30
 	Even.Helpers(GotNumber.With(Nearing, "Number")).Last.Name is "$TestsNear0"

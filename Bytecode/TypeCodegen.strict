@@ -25,6 +25,7 @@ constant Flats = (Scope(("from", "from types", "items default"), ("items", "Text
 constant Filling = TypeInference(KnownTypes(DefaultInstance.Bags, parameters = Flats), DefaultInstance.Computing.constants)
 constant Defaulted = TypeCodegen("Strict/Bag", ("has items Texts = Plain.Flat", "Count Number", "\titems.Length"), Filling, List(Text))
 constant Rebuilt = Parser(Tokenizer("Greeter(Greeter(\"a\"), text = \"b\")").Tokens).Parse
+constant PlainGenerator = ValueCodegen(NoTypes, Unscoped, CallTarget(NoTypes, TypeShape(List(Text)), "", List(Text)))
 Entry TypeEntry slow
 	Texted.Methods("to").Length is 1
 	Hello.Entry is TypeEntry(TypeEntry.HelloLogger, methods = MethodEntry(MethodEntry.HelloRun, instructions = Greeted))
@@ -45,15 +46,16 @@ Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
 	Leveled.Member(HeaderTokens("has", "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
-	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames)
+	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, MethodHeaders(lines).Index)
 	ValueCodegen(inference, inference.types.MethodsOf(target.TypeName), target, isOptimizing)
 Members List(MemberEntry) slow
 	Limit.Members.First.initial.First.payload is (1, 10, 0)
 	Leveled.Members.First.typeName is "Strict/Text"
 	mutable members = List(Mutable(MemberEntry))
-	methods = TypeShape(lines).MethodScope
+	shape = TypeShape(lines)
+	methods = shape.MethodScope
 	for lines
-		if TypeShape(lines).IsMemberLine(value)
+		if shape.IsMemberLine(value)
 			members.Add(Member(HeaderTokens(Tokenizer(value).Tokens), index, methods))
 	members
 Member(header HeaderTokens, position Number, methods Scope) MemberEntry
@@ -100,14 +102,16 @@ Methods(names Texts) List(MethodEntry)
 	Limit.Methods(List(Text)).First.Name is "Run" and Texted.Methods("to Text").Length is 1
 	Defaulted.Methods(List(Text)).Last.Name is DefaultInstance.Starter and Defaulted.Methods("Count").Length is 1
 	mutable methods = List(Mutable(MethodEntry))
+	shape = TypeShape(lines)
+	generator = Generator
 	for lines
-		if TypeShape(lines).IsMethodHeader(value)
+		if shape.IsMethodHeader(value)
 			tokens = Tokenizer(value).Tokens
 			converted = tokens.First is "to" then "to " + HeaderTokens(tokens).ReturnType else tokens.First
 			if names.Length is 0 or tokens.First is in names or converted is in names
-				methods.Add(Method(index))
+				methods.Add(Method(index, generator))
 	constants = ConstantMethods(inference, isOptimizing).Methods(value, names)
-	methods + constants + Specialization(Generator).Methods(value, names) + Starts(names)
+	methods + constants + Specialization(generator).Methods(value, names) + Starts(names)
 Starts(names Texts) List(MethodEntry)
 	Limit.Starts(List(Text)).Length is 0
 	Defaulted.Starts("Count").Length is 0 and Defaulted.Starts(DefaultInstance.Starter).Length is 1
@@ -121,20 +125,20 @@ Starts(names Texts) List(MethodEntry)
 	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
 	code = generator.Expression(Node("Call", type), CodeBlock(List(InstructionEntry), 0, 0, scope))
 	List(MethodEntry) + MethodEntry(DefaultInstance.Starter, List(MemberEntry), fullName, code.Ended(type).instructions)
-Method(start Number) MethodEntry slow
+Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) MethodEntry slow
 	(Hello.Method(1).returnType, Created.Method(1).returnType) is ("None", "Strict/C")
 	Iterating.Method(1).instructions(0).texts.First is "Strict/List(Number)"
 	Iterating.Method(1).returnType is "Strict/Iterator(Number)"
 	(Grid.Method(2).instructions(5).texts, Grid.Method(2).instructions(6).texts) is (("index"), ("outer.index"))
 	header = HeaderTokens(Tokenizer(lines(start)).Tokens)
-	constant generator = Generator
-	scope = MethodScope(header, generator.target)
+	chosen = generator.target.fullName is "" then Generator else generator
+	scope = MethodScope(header, chosen.target)
 	returnType = Declare(header)
 	rawBody = BodyParser(lines).Method(start + 1)
-	unshadowed = ConstantCalls(inference).UnshadowBody(rawBody, scope, generator.methods)
-	body = TestLines(generator).Guard(unshadowed, header, start + 1, scope)
-	code = MethodCodegen(generator).Generate(body, scope, BodyType(header))
-	optimized = LoadReuse(ChangedInstance(generator, header.tokens(0)).Keep(code).instructions).Optimized
+	unshadowed = ConstantCalls(inference).UnshadowBody(rawBody, scope, chosen.methods)
+	body = TestLines(chosen).Guard(unshadowed, header, start + 1, scope)
+	code = MethodCodegen(chosen).Generate(body, scope, BodyType(header))
+	optimized = LoadReuse(ChangedInstance(chosen, header.tokens(0)).Keep(code).instructions).Optimized
 	MethodEntry(header.tokens(0), Parameters(header), returnType, optimized)
 Declare(header HeaderTokens) Text
 	Hello.Declare(HeaderTokens(Tokenizer("Run Number slow").Tokens)) is "Slow(Strict/Number)"

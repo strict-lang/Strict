@@ -1,0 +1,14 @@
+has lines Texts
+Index Dictionary(Text, Texts)
+	MethodHeaders(("has a", "Run", "\t1")).Index("Run") is ("Run")
+	mutable headers = Dictionary(Text, Texts)
+	shape = TypeShape(lines)
+	for lines
+		if shape.IsMethodHeader(value)
+			first = Tokenizer(value).Tokens.First
+			headers(first) = first is in headers then headers(first) + value else List(Text) + value
+	headers
+Lines(headerLines Dictionary(Text, Texts), name Text, fallback Texts) Texts
+	MethodHeaders(List(Text)).Lines(Dictionary(("Run", List(Text) + "Run")), "Run", List(Text)) is ("Run")
+	MethodHeaders(List(Text)).Lines(Dictionary(Text, Texts), "Run", List(Text) + "a") is ("a")
+	headerLines.Length > 0 then (name is in headerLines then headerLines(name) else List(Text)) else fallback

@@ -26,12 +26,13 @@ constant GotCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsGot0", "Str
 Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
-	scope = types.Generator.target.shape.MemberScope.With("failed", "Number").With("started", "Number")
+	generator = types.Generator
+	scope = generator.target.shape.MemberScope.With("failed", "Number").With("started", "Number")
 	start = CodeBlock(List(InstructionEntry), 0, 0, scope.With("elapsed", "Number"))
 	mutable block = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "failed"))
 	for types.lines
-		if types.Generator.target.shape.IsMethodHeader(value) and IsIncluded(value)
-			block = Method(index, block)
+		if generator.target.shape.IsMethodHeader(value) and IsIncluded(value)
+			block = Method(index, block, generator)
 	failed = block.At(0).Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "failed"))
 	returned = failed.Add(InstructionEntry.Return(0))
 	runner = MethodEntry(Runner, List(MemberEntry), "Strict/Number", returned.instructions)
@@ -75,7 +76,7 @@ IsIncluded(line Text) Boolean
 	isAllowed = header.tokens.Last is not "native" or selection.StartsWith(Everything)
 	isSlow = selection is Unmarked then header.ReturnsSlow else TypeSource.IsSlow(types.fullName, header)
 	matched and isAllowed and (selection is in ("", Unmarked) and isSlow) is false
-Method(start Number, block CodeBlock) CodeBlock slow
+Method(start Number, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Method(0, Counter).instructions.Index(EvenFailed) > 0
 	Even.Method(0, Counter).instructions.Index(EvenPassed) > 0
 	TestCodegen(Even.types, true).Method(0, Counter).instructions.Index(EvenPassed) is -1
@@ -88,35 +89,39 @@ Method(start Number, block CodeBlock) CodeBlock slow
 	scoped = block.WithNextId.Declare(" slow test", kind).Declare(CodeBlock.ErrorMarker, name)
 	mutable current = scoped.Declare(" setup", "").Declare(" slow end", block.nextId to Text)
 	mutable added = List(Mutable(InstructionEntry))
-	methods = MethodCodegen(types.Generator)
-	for TestLines(types.Generator).Tests(BodyParser(types.lines).Method(start + 1), block)
-		step = Line(value, name, CodeBlock(List(InstructionEntry), 0, current.nextId, current.scope))
-		added = added + methods.Line(step, 0, value.line).instructions
+	chosen = generator.target.fullName is "" then types.Generator else generator
+	for TestLines(chosen).Tests(BodyParser(types.lines).Method(start + 1), block)
+		step = Line(value, name, CodeBlock(List(InstructionEntry), 0, current.nextId, current.scope), chosen)
+		added = added + MethodCodegen(chosen).Line(step, 0, value.line).instructions
 		current = CodeBlock(List(InstructionEntry), 0, step.nextId, step.scope)
 	if added.Length is 0
 		return block
 	tail = InstructionEntry(InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId), line = added.Last.line)
-	CodeBlock(block.instructions + added + tail, current.register, current.nextId, current.scope)
-Line(line Node, method Text, code CodeBlock) CodeBlock slow
+	carried = TestReports.Carry(block.scope, current.scope)
+	CodeBlock(block.instructions + added + tail, current.register, current.nextId, carried)
+Line(line Node, method Text, code CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Line(OneIsOne, "IsEven", Counter).instructions.Length > 4
 	Even.Line(Declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable
 	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(ErrorCodegen.Tested) is "Error"
 	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(" setup") is "1"
+	chosen = generator.target.fullName is "" then types.Generator else generator
 	if line.Kind is not "Declaration"
-		return Check(line, method, code)
-	marked = Start(code, Place(line, method)).WithNextId.Declare(ErrorCodegen.FailureMarker, code.nextId to Text)
-	declared = MethodCodegen(types.Generator).Statement(line, marked, false).Declare(ErrorCodegen.FailureMarker, "")
+		return Check(line, method, code, chosen)
+	place = Place(line, method)
+	marked = Start(code, place).WithNextId.Declare(ErrorCodegen.FailureMarker, code.nextId to Text)
+	declared = MethodCodegen(chosen).Statement(line, marked, false).Declare(ErrorCodegen.FailureMarker, "")
 	skip = declared.Flagged.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, declared.nextId)).WithNextId
 	error = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, code.nextId)).Declare(ErrorCodegen.Tested, "Error")
-	reported = Report(Finish(error), Place(line, method), true)
+	reported = Report(Finish(error), place, true)
 	reported.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1)).Declare(" setup", "1")
-Check(test Node, method Text, block CodeBlock) CodeBlock slow
+Check(test Node, method Text, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Check(Node("Boolean", "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
 	failure = block.nextId
-	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), Place(test, method))
-	compared = Compare(StepRounding(types.Generator).Round(test, timed), timed).Declare(ErrorCodegen.FailureMarker, "")
 	place = Place(test, method)
-	reported = Pass(compared, place, failure)
+	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), place)
+	chosen = generator.target.fullName is "" then types.Generator else generator
+	compared = Compare(StepRounding(chosen).Round(test, timed), timed, chosen)
+	reported = Pass(compared.Declare(ErrorCodegen.FailureMarker, ""), place, failure)
 	jumped = reported.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, reported.nextId)).WithNextId
 	failed = jumped.Add(InstructionEntry.Jump(InstructionType.JumpEnd, failure))
 	Report(Finish(failed), place, false).Add(InstructionEntry.Jump(InstructionType.JumpEnd, jumped.nextId - 1))
@@ -138,15 +143,16 @@ IsBudgeted(block CodeBlock) Boolean
 	Even.IsBudgeted(Counter) is false and Even.IsBudgeted(Budgeted)
 	TestCodegen(Even.types, false, Everything).IsBudgeted(Budgeted) is false
 	block.scope.TypeOf(" slow test") is "Budgeted" and selection.StartsWith(Everything) is false
-Compare(test Node, block CodeBlock) CodeBlock slow
+Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Compare(OneIsOne, Counter).instructions.Last.kind is InstructionType.Equal
 	Even.Compare(OneIsOne, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
 	isComparison = test.Kind is "Binary" and test.text is in ("is", "is not")
 	left = isComparison then test.children(0) else test
-	stored = TestComparison(types.Generator).Store(test, left, block)
-	declared = stored.Declare(ErrorCodegen.Tested, types.Generator.TypeOf(left, block))
+	chosen = generator.target.fullName is "" then types.Generator else generator
+	stored = TestComparison(chosen).Store(test, left, block)
+	declared = stored.Declare(ErrorCodegen.Tested, chosen.TypeOf(left, block))
 	right = isComparison then test.children(1) else Node("Boolean", "true")
-	generated = TestComparison(types.Generator).Check(test, left, right, declared)
+	generated = TestComparison(chosen).Check(test, left, right, declared)
 	finished = Finish(generated)
 	truth = finished.Load(InstructionEntry.LoadBoolean(finished.register, true))
 	truth.Add(InstructionEntry.Binary(InstructionType.Equal, (generated.Result, truth.Result)))
