@@ -400,6 +400,146 @@
   ^done:
     return
   }
+  // 8-entry ring of (Json text, Dictionary(Text, Text)) for ObjectIndex: repeated Json.get on a large object is O(1)
+  llvm.mlir.global internal @strict_objectindex_ring(0.0 : f64) : f64
+  llvm.mlir.global internal @strict_objectindex_next(0 : i64) : i64
+  llvm.mlir.global internal @strict_objectindex_busy(0 : i64) : i64
+  llvm.mlir.global internal constant @strict_objectindex_uncached("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00}\00") : !llvm.array<18 x i8>
+  func.func private @strict_objectindex_acquire() {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %slot = llvm.mlir.addressof @strict_objectindex_busy : !llvm.ptr
+    cf.br ^spin
+  ^spin:
+    %tried = llvm.cmpxchg %slot, %zero, %one acq_rel acquire : !llvm.ptr, i64
+    %taken = llvm.extractvalue %tried[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %taken, ^done, ^spin
+  ^done:
+    return
+  }
+  func.func private @strict_objectindex_release() {
+    %zero = arith.constant 0 : i64
+    %slot = llvm.mlir.addressof @strict_objectindex_busy : !llvm.ptr
+    llvm.store %zero, %slot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return
+  }
+  func.func private @strict_objectindex_publish(%first: f64, %second: f64) {
+    %firstWord = arith.bitcast %first : f64 to i64
+    %secondWord = arith.bitcast %second : f64 to i64
+    %publishing = arith.constant true
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^locked, ^alone
+  ^alone:
+    func.call @strict_gc_publish(%firstWord) : (i64) -> ()
+    func.call @strict_gc_publish(%secondWord) : (i64) -> ()
+    func.call @strict_gc_drain(%publishing) : (i1) -> ()
+    return
+  ^locked:
+    llvm.call @strict_gc_lock() : () -> ()
+    func.call @strict_gc_publish(%firstWord) : (i64) -> ()
+    func.call @strict_gc_publish(%secondWord) : (i64) -> ()
+    func.call @strict_gc_drain(%publishing) : (i1) -> ()
+    llvm.call @strict_gc_unlock() : () -> ()
+    return
+  }
+  func.func private @strict_objectindex_value(%entries: f64, %key: f64) -> f64 {
+    %none = arith.constant -1 : i64
+    %hash = func.constant @strict_hash_text : (f64) -> i64
+    %equal = func.constant @strict_text_equal : (f64, f64) -> f64
+    %position = func.call @strict_dictionary_find(%entries, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
+    %found = arith.cmpi ne, %position, %none : i64
+    cf.cond_br %found, ^hit, ^empty
+  ^hit:
+    %value = func.call @strict_dictionary_get(%entries, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64
+    return %value : f64
+  ^empty:
+    %emptyLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %emptyPtr = llvm.getelementptr %emptyLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %empty = func.call @strict_bits(%emptyPtr) : (!llvm.ptr) -> f64
+    return %empty : f64
+  }
+  func.func private @strict_objectindex_recall(%self: f64, %key: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %start = arith.constant 0 : i64
+    %step = arith.constant 2 : i64
+    %limit = arith.constant 16 : i64
+    %one = arith.constant 1.0 : f64
+    func.call @strict_objectindex_acquire() : () -> ()
+    %ringSlot = llvm.mlir.addressof @strict_objectindex_ring : !llvm.ptr
+    %ring = llvm.load %ringSlot : !llvm.ptr -> f64
+    %hasRing = arith.cmpf one, %ring, %zero : f64
+    cf.cond_br %hasRing, ^loop(%start : i64), ^miss
+  ^loop(%at: i64):
+    %more = arith.cmpi slt, %at, %limit : i64
+    cf.cond_br %more, ^check, ^miss
+  ^check:
+    %pos = arith.sitofp %at : i64 to f64
+    %keptText = func.call @strict_list_get(%ring, %pos) : (f64, f64) -> f64
+    %next = arith.addi %at, %step : i64
+    %hasEntry = arith.cmpf one, %keptText, %zero : f64
+    cf.cond_br %hasEntry, ^compare(%pos, %keptText, %next : f64, f64, i64), ^loop(%next : i64)
+  ^compare(%foundPos: f64, %candidate: f64, %following: i64):
+    %same = func.call @strict_text_equal(%candidate, %self) : (f64, f64) -> f64
+    %matched = arith.cmpf one, %same, %zero : f64
+    cf.cond_br %matched, ^hit(%foundPos : f64), ^loop(%following : i64)
+  ^hit(%hitPos: f64):
+    %dictPos = arith.addf %hitPos, %one : f64
+    %dict = func.call @strict_list_get(%ring, %dictPos) : (f64, f64) -> f64
+    %answer = func.call @strict_objectindex_value(%dict, %key) : (f64, f64) -> f64
+    func.call @strict_objectindex_release() : () -> ()
+    return %answer : f64
+  ^miss:
+    func.call @strict_objectindex_release() : () -> ()
+    %missLengths = llvm.mlir.addressof @strict_objectindex_uncached : !llvm.ptr
+    %missPtr = llvm.getelementptr %missLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %miss = func.call @strict_bits(%missPtr) : (!llvm.ptr) -> f64
+    return %miss : f64
+  }
+  func.func private @strict_objectindex_remember(%self: f64, %entries: f64, %key: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
+    %sixteen = arith.constant 16.0 : f64
+    %oneStep = arith.constant 1 : i64
+    %twoStep = arith.constant 2 : i64
+    %mask = arith.constant 7 : i64
+    %copy = func.call @strict_list_copy(%entries, %zero) : (f64, f64) -> f64
+    %hash = func.constant @strict_hash_text : (f64) -> i64
+    %count = func.call @strict_list_length(%copy) : (f64) -> f64
+    %nonEmpty = arith.cmpf ogt, %count, %zero : f64
+    cf.cond_br %nonEmpty, ^index, ^ready
+  ^index:
+    %table = func.call @strict_dictionary_index(%copy, %hash) : (f64, (f64) -> i64) -> !llvm.ptr
+    cf.br ^ready
+  ^ready:
+    func.call @strict_objectindex_publish(%self, %copy) : (f64, f64) -> ()
+    %ringSlot = llvm.mlir.addressof @strict_objectindex_ring : !llvm.ptr
+    %existing = llvm.load %ringSlot : !llvm.ptr -> f64
+    %hasExisting = arith.cmpf one, %existing, %zero : f64
+    cf.cond_br %hasExisting, ^store(%zero : f64), ^alloc
+  ^alloc:
+    %fresh = func.call @strict_list_new(%sixteen, %sixteen) : (f64, f64) -> f64
+    func.call @strict_pin(%fresh) : (f64) -> ()
+    cf.br ^store(%fresh : f64)
+  ^store(%prepared: f64):
+    func.call @strict_objectindex_acquire() : () -> ()
+    %current = llvm.load %ringSlot : !llvm.ptr -> f64
+    %isSet = arith.cmpf one, %current, %zero : f64
+    %ring = arith.select %isSet, %current, %prepared : f64
+    llvm.store %ring, %ringSlot : f64, !llvm.ptr
+    %nextSlot = llvm.mlir.addressof @strict_objectindex_next : !llvm.ptr
+    %slotIndex = llvm.load %nextSlot : !llvm.ptr -> i64
+    %advanced = arith.addi %slotIndex, %oneStep : i64
+    %wrapped = arith.andi %advanced, %mask : i64
+    llvm.store %wrapped, %nextSlot : i64, !llvm.ptr
+    %pairAt = arith.muli %slotIndex, %twoStep : i64
+    %textPos = arith.sitofp %pairAt : i64 to f64
+    %dictPos = arith.addf %textPos, %one : f64
+    %setFirst = func.call @strict_list_set(%ring, %textPos, %self) : (f64, f64, f64) -> f64
+    %setSecond = func.call @strict_list_set(%ring, %dictPos, %copy) : (f64, f64, f64) -> f64
+    %answer = func.call @strict_objectindex_value(%copy, %key) : (f64, f64) -> f64
+    func.call @strict_objectindex_release() : () -> ()
+    return %answer : f64
+  }
   // removes before unlocking: a held file is removed when the handle closes on Windows, and no other process
   // can lock the path between the close and the remove
   func.func private @strict_file_delete(%path: f64) -> f64 {

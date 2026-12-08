@@ -113,11 +113,13 @@ TypeHelper(kind Text, name Text) Text
 	Helpers(Texts, 1).TypeHelper("Process", "RunTool") is "strict_process_runtool"
 	Helpers(Texts, 1).TypeHelper("Degrees", "Sin") is "strict_degrees_sin"
 	Helpers(Texts, 1).TypeHelper("Memo", "Keep") is "strict_memo_keep"
+	Helpers(Texts, 1).TypeHelper("ObjectIndex", "Recall") is "strict_objectindex_recall"
 	Helpers(Texts, 1).TypeHelper("Strict", "Test") is ""
 	if kind is "ConstantCache" and name is in ("At", "Store")
 		return name is "At" then "strict_list_get" else "strict_list_set"
+	isIndexed = kind is "ObjectIndex" and name is in ("Recall", "Remember")
 	isHosted = kind is in Hosted.Kinds and kind is not "Strict" and kind + "." + name is in HostedMethods.Methods
-	if isHosted is false and (kind is not "Memo" or name.StartsWith(TestCodegen.Runner))
+	if isHosted is false and isIndexed is false and (kind is not "Memo" or name.StartsWith(TestCodegen.Runner))
 		return kind is "GpuMemory" or kind is "Gpu" and name is "Require" then GpuHelper(name) else Validate(name)
 	"strict_" + kind.Lower + "_" + (name is "ReadLines" then "read_lines" else name.Lower)
 GpuHelper(name Text) Text

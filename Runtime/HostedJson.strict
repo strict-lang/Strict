@@ -36,3 +36,14 @@ Texts(elements Jsons) Texts
 	HostedJson(Getting).Texts(Json("[1, [2]]").Elements) is ("1", "[2]")
 	for elements
 		value.text
+RepeatedCount(count Number) Number
+	HostedJson(Getting).RepeatedCount(200) is 200
+	mutable parts = List(Mutable(Text))
+	for Range(0, count)
+		parts.Add("\"key" + value + "\": \"val_" + value + "_0123456789abcdef\"")
+	large = VmValue.OfText("{" + Text.Combine(parts, ", ") + "}")
+	mutable matched = 0
+	for Range(0, count)
+		lookup = Invocation(Getting.entry, List(VmValue) + VmValue.OfText("key" + value), large)
+		matched = matched + (HostedJson(lookup).Result.text is "\"val_" + value + "_0123456789abcdef\"" then 1 else 0)
+	matched

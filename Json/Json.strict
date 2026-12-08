@@ -28,12 +28,7 @@ get(key Text) Json
 	Bones("missing") to Text is ""
 	Json("[\"a\", 1]").get("a") to Text is ""
 	Json("{\"a\": 1, \"b\": [{\"c\": [{\"d\": [1")("b") to Text is "[{\"c\": [{\"d\": [1"
-	open = Skip(0)
-	parts = Parts(open)
-	for Range(0, text.StartsWith("{", open) then (parts.Length - 1) / 2 else 0)
-		if Unquote(parts(value * 2)) is key
-			return Slice(MemberValue(parts(value * 2)), parts(value * 2 + 1))
-	Json("")
+	ObjectIndex(text).Get(key)
 Keys Texts
 	Bones.Keys is ("bones", "loop")
 	Bones("bones").Keys.Length is 0
