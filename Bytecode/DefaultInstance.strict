@@ -30,7 +30,8 @@ IsTypeConstructor(node Node) Boolean
 	isTyped and TypeEntry.ShortName(node.children(0).text) is node.text
 Construct(node Node, block CodeBlock) CodeBlock
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Bag"), Node("Text", "\"a\""))), CodeBlock.Empty).Result is 1
-	plain = Node("Call", node.text, node.children.Slice(1, node.children.Length - 1), node.line)
+	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Sub/Bag"), Node("Text", "1"))), CodeBlock.Empty).Result is 1
+	plain = Node("Call", node.children(0).text, node.children.Slice(1, node.children.Length - 1), node.line)
 	arranged = NamedArguments(values).Arrange(plain, block, true)
 	replaced = ConversionCodegen(values).Replace(arranged)
 	if replaced is not arranged and arranged.children(0).Kind is not "Identifier"
@@ -43,7 +44,8 @@ Copy(node Node, arranged Node, block CodeBlock) CodeBlock
 	name = "replaced" + block.nextId
 	stored = values.Expression(first, block).Stored(name).At(block.register).Declare(name, values.TypeOf(first, block))
 	rest = arranged.children.Slice(1, arranged.children.Length - 1)
-	renamed = ConversionCodegen(values).Replace(Node("Call", node.text, List(Node) + Node("Identifier", name) + rest))
+	call = Node("Call", node.children(0).text, List(Node) + Node("Identifier", name) + rest)
+	renamed = ConversionCodegen(values).Replace(call)
 	typed = Node("MethodCall", node.text, List(Node) + node.children(0) + renamed.children, node.line)
 	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, stored.WithNextId, -1, values.TypeOf(typed, stored)))
 Instance(node Node, block CodeBlock) Node
