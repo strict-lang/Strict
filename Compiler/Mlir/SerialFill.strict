@@ -12,7 +12,7 @@ IsFilling Boolean
 	choice = KernelChoice(function, position)
 	isPlain = GivenSlot(function, position).Member is "" and SymbolNames(function, position).IsSpelling is false
 	isFilled = ItemSpans(function, position).Filler is "strict_list_filled" and choice.IsFiltering is false
-	isPlain and isFilled and choice.IsParallel and IsStepped
+	isPlain and isFilled and choice.IsParallel and choice.ReductionName is "" and IsStepped
 IsStepped Boolean
 	Texting.IsStepped
 	end = function.method.LoopEndOf(position)

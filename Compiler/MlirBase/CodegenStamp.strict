@@ -54,7 +54,9 @@ Sources Texts slow
 IsCodegen(path Text, name Text) Boolean
 	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/Equality.strict", "Equality.strict")
 	CodegenStamp(".").IsCodegen("./Compiler/SelfBuild.strict", "SelfBuild.strict") is false
-	if name.StartsWith("Check") or name.EndsWith("Check.strict") or name is "CodegenStamp.strict"
+	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/GpuCheck.strict", "GpuCheck.strict")
+	isCheck = name.StartsWith("Check") or name.EndsWith("Check.strict")
+	if name is "CodegenStamp.strict" or path.IndexOf("/Compiler/Mlir") < 0 and isCheck
 		return false
 	path.IndexOf("/Compiler/") < 0 or path.IndexOf("/Compiler/Mlir") >= 0
 Pending(path Text) slow

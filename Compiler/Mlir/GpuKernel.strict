@@ -73,7 +73,7 @@ Versioned Texts
 	Text.Combine(BodyWiring.Kernel(Doubling).Versioned).IndexOf("cf.cond_br %f2fast, ^floop2packed, ^loop2generic") > 0
 	BodyWiring.Kernel(Doubling).Versioned.Last is "  ^loop2generic:"
 	Calling.Versioned.Length is 0
-	Text.Combine(BodyWiring.Kernel(Summing).Versioned).IndexOf("cf.cond_br %f1ok1, ^floop1packed, ^loop1generic") > 0
+	Text.Combine(BodyWiring.Kernel(Summing).Versioned).IndexOf("cf.cond_br %f1fast, ^floop1packed, ^loop1generic") > 0
 	if KernelShape(function, position).IsSimple is false
 		return List(Text)
 	loop = FastLoopEmit(function.Isolate(position), position)

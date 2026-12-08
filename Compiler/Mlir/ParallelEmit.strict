@@ -18,7 +18,7 @@ constant LoggingChoice = KernelChoice(Logging.function, Logging.position)
 constant RandomizingChoice = KernelChoice(Randomizing.function, Randomizing.position)
 constant TimingChoice = KernelChoice(Timing.function, Timing.position)
 Snapshot Texts
-	DoublingChoice.IsParallel and LoggingChoice.IsParallel and RandomizingChoice.IsParallel
+	DoublingChoice.IsParallel and LoggingChoice.IsParallel is false and RandomizingChoice.IsParallel is false
 	TimingChoice.IsParallel is false
 	Text.Combine(Doubling.Snapshot, " ") is "%p0 %p1 %r0 %r1 %r2 %r3 %r4 %v_index %v_value %v_numbers %v_forResult"
 	mutable names = List(Mutable(Text))
@@ -43,18 +43,23 @@ Forked Texts
 	threshold = "    " + Temp("pt") + " = arith.constant " + Cost(function, position).Threshold + " : i64"
 	label = "^loop" + position
 	branch = "    cf.cond_br " + Temp("pb") + ", " + label + "parallel, " + label + "serial"
-	packed = ByteSpans(function, position).Creat(Temp("pk")) + FilterEmit(function, position).Holed
+	reduce = ParallelReduce(function, position)
+	spans = ByteSpans(function, position).Creat(Temp("pk")) + FilterEmit(function, position).Holed
 	checked = (List(Text) + count + threshold) + Enough + branch
+	head = checked + ("  " + label + "parallel:") + (reduce.IsActive then reduce.Setup else spans) + Context + Joined
+	head + ("  " + label + "serial:") + (reduce.IsActive then List(Text) else SerialCode)
+SerialCode Texts
+	Timing.SerialCode.Length is 0
 	given = GivenSlot(function, position)
-	serial = given.Member is "" then SerialFill(function, position).Setup else given.Serial
-	checked + ("  " + label + "parallel:") + packed + Context + Joined + ("  " + label + "serial:") + serial
+	given.Member is "" then SerialFill(function, position).Setup else given.Serial
 Enough Texts
 	Doubling.Enough(2) is "    %t2pww = func.call @strict_parallel_worth(%t2pwf, %t2pn) : (" + Shape + ", i64) -> i1"
 	Doubling.Enough.Last is "    %t2pb = arith.andi %t2pwc, %t2pww : i1"
 	Held.Enough(1) is "    %t2pwr = func.call @strict_parallel_forkable() : () -> i1"
 	Text.Combine(Held.Forked).IndexOf("forkable") > 0 and Text.Combine(Doubling.Forked).IndexOf("forkable") < 0
 	Text.Combine(Compiling.Forked).IndexOf("forkable") < 0
-	compared = "    " + Temp("pwc") + " = arith.cmpi sge, " + Temp("pn") + ", " + Temp("pt") + " : i64"
+	args = "(" + Temp("pn") + ", " + Temp("pt") + ")"
+	compared = "    " + Temp("pwc") + " = func.call @strict_parallel_enough" + args + " : (i64, i64) -> i1"
 	isGpu = KernelChoice(function, position).IsCompiler then false else Cost(function, position).IsReachingGpu
 	flag = Temp(isGpu then "pwr" else "pww")
 	body = "    " + Temp("pwf") + " = func.constant @" + Symbol + " : " + Shape
@@ -69,7 +74,9 @@ Symbol Text
 Context Texts
 	Doubling.Context.Last is "    func.call @strict_rc_object(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
 	names = Snapshot
-	size = "    " + Temp("ps") + " = arith.constant " + names.Length * 8 + " : i64"
+	reduce = ParallelReduce(function, position)
+	slots = names.Length + (reduce.IsActive then 1 else 0)
+	size = "    " + Temp("ps") + " = arith.constant " + slots * 8 + " : i64"
 	mutable lines = (size, "    " + Temp("pc") + " = func.call @strict_alloc(" + Temp("ps") + ") : (i64) -> !llvm.ptr")
 	for names
 		address = "    " + Temp("pa" + index) + " = llvm.getelementptr " + Temp("pc") + "[" + index + "]"
@@ -77,18 +84,25 @@ Context Texts
 		loaded = value.StartsWith("%p") then List(Text) else List(Text) + function.Load(stored, value)
 		store = "    llvm.store " + stored + ", " + Temp("pa" + index) + " : f64, !llvm.ptr"
 		lines = lines + loaded + (address + Slot) + store
-	lines + Memory.Counted.Replace("%p", Temp("pc")).Replace("%z", Temp("ps"))
+	extra = reduce.IsActive then reduce.StoreContext(names.Length) else List(Text)
+	lines + extra + Memory.Counted.Replace("%p", Temp("pc")).Replace("%z", Temp("ps"))
 Joined Texts
 	Doubling.Joined.Slice(Doubling.Joined.Length - 2, 2) is (Doubling.Released, "    cf.br ^loop2exit")
 	body = "    " + Temp("pf") + " = func.constant @" + Symbol + " : " + Shape
 	operands = "(" + Temp("pf") + ", " + Temp("pc") + ", " + Temp("pn") + ") : (" + Shape + ", !llvm.ptr, i64) -> f64"
-	failed = "    " + Temp("pe") + " = func.call @strict_is_failure(" + Temp("pr") + ") : (f64) -> i1"
 	branch = "    cf.cond_br " + Temp("pe") + ", ^loop" + position + "failed, ^loop" + position + "filled"
-	label = "  ^loop" + position
-	returned = (label + "failed:", "    return " + Temp("pr") + " : f64", label + "filled:")
-	called = (List(Text) + body) + KernelLaunch(function, position).EmitLaunch(operands) + (failed, branch)
-	filled = FilterEmit(function, position).Fill(ItemSpans(function, position).Filler) + Released
-	called + returned + function.Load(Temp("pl"), "%v_forResult") + filled + ("    cf.br ^loop" + position + "exit")
+	returned = ("  ^loop" + position + "failed:", "    return " + Temp("pr") + " : f64", "  ^loop" + position + "filled:")
+	reduce = ParallelReduce(function, position)
+	failed = "    " + Temp("pe") + " = func.call @strict_is_failure(" + Temp("pr") + ") : (f64) -> i1"
+	filler = FilterEmit(function, position).Fill(ItemSpans(function, position).Filler)
+	filled = (reduce.IsActive then reduce.Merge else filler) + Released
+	rest = reduce.IsActive then filled else List(Text) + function.Load(Temp("pl"), "%v_forResult") + filled
+	called = (List(Text) + body) + Launch(reduce, operands) + (failed, branch)
+	called + returned + rest + ("    cf.br ^loop" + position + "exit")
+Launch(reduce ParallelReduce, operands Text) Texts
+	Doubling.Launch(ParallelReduce(Doubling.function, 2), "()").First.IndexOf("@strict_parallel()") > 0
+	ordered = List(Text) + ("    " + Temp("pr") + " = func.call @strict_parallel_ordered" + operands)
+	reduce.IsActive then ordered else KernelLaunch(function, position).EmitLaunch(operands)
 Released Text
 	Doubling.Released is "    func.call @strict_rc_unobject(%t2pc, %t2ps) : (!llvm.ptr, i64) -> ()"
 	Memory.Counted.Replace("_object(%p, %z)", "_unobject(" + Temp("pc") + ", " + Temp("ps") + ")")
@@ -127,10 +141,11 @@ Iterated Texts
 	frame = LoopFrame(loops.function, loops.position)
 	entry = function.method.instructions(position)
 	bounds = entry.payload(1) is 1 then frame.RangeBounds(entry) else loops.CountBounds(entry)
+	reduce = ParallelReduce(function, position)
 	itemizer = ItemSpans(function, position).Itemizer
 	items = "    " + Temp("ri") + " = func.call " + itemizer + "(" + Temp("rv") + ") : (f64) -> !llvm.ptr"
-	started = (function.Load(Temp("rv"), "%v_forResult"), items, "    cf.br ^loop" + position + "child(%from : i64)")
-	prefix = bounds + loops.Items + started + Checked + loops.Current
+	collectStart = (function.Load(Temp("rv"), "%v_forResult"), items, "    cf.br ^loop" + position + "child(%from : i64)")
+	prefix = bounds + loops.Items + (reduce.IsActive then reduce.ChildStart else collectStart) + Checked + loops.Current
 	Deferred(function, position).Pack(Deferred(function, position).Version(prefix, prefix + Body + Next))
 Checked Texts
 	Doubling.Checked.First is "  ^loop2child(%t2ki: i64):"
@@ -143,7 +158,9 @@ Next Texts
 	Doubling.Next.Last is "    return %zero : f64"
 	label = "^loop" + position + "child"
 	next = "    " + Temp("kn") + " = arith.addi " + Temp("ki") + ", %one : i64"
-	(next, "    cf.br " + label + "(" + Temp("kn") + " : i64)", "  " + label + "exit:", "    return %zero : f64")
+	reduce = ParallelReduce(function, position)
+	tail = List(Text) + ("  " + label + "exit:") + (reduce.IsActive then reduce.ChildExit(Snapshot.Length) else List(Text))
+	(List(Text) + next + ("    cf.br " + label + "(" + Temp("kn") + " : i64)")) + tail + ("    return %zero : f64")
 Body Texts
 	Text.Combine(ParallelEmit(BodyWiring.Given, 2).Body).IndexOf("@strict_item_holed(%t2ri, %t2ki, %t2hg)") > 0
 	BodyWiring.Parallel(Doubling).Body.Last.StartsWith("    llvm.store %t5e, %t5p")

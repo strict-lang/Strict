@@ -9,7 +9,7 @@ constant Summing = PackedLoop(LoopSamples.Summing, 1)
 constant Doubling = PackedLoop(GpuKernel.Doubling.function, 2)
 constant SecondCases = ("1024: ^ffloop1fast", "2048: ^fgloop1fast", "512: ^fhloop1fast", "384: ^filoop1fast", "256: ^fjloop1fast")
 Branch Texts
-	Summing.Branch is ("    cf.cond_br %f1ok1, ^floop1packed, ^loop1generic")
+	Summing.Branch.Last is "    cf.cond_br %f1fast, ^floop1packed, ^loop1generic"
 	Doubling.Branch.Last is "    cf.cond_br %f2fast, ^floop2packed, ^loop2generic"
 	kind = Packable.Length > 0 then "packed, ^loop" else "fast, ^loop"
 	flag = "%f" + position + "ok" + KernelShape(function, position).Sources.Length

@@ -42,7 +42,10 @@ Version(prefix Texts, original Texts) Texts
 	label = "^loop" + position
 	entered = "    cf.cond_br " + Temp("rr") + ", ^fdloop" + position + "deferred, " + label + "retry"
 	checked = (Checking, "    cf.cond_br %failedNow, " + label + "retry, " + label + "done")
-	finished = ("  " + label + "done:", "    return %zero : f64", "  " + label + "retry:")
+	reduce = ParallelReduce(function, position)
+	slots = ParallelEmit(function, position).Snapshot.Length
+	exit = reduce.IsActive then Rename(reduce.ChildExit(slots), "d") else List(Text)
+	finished = (List(Text) + ("  " + label + "done:")) + exit + ("    return %zero : f64", "  " + label + "retry:")
 	(Failing + Ready + entered) + Copy(prefix) + checked + finished + original
 Pack(original Texts) Texts
 	BodyWiring.Defer(Doubling).Pack(Original).Last is "  original"

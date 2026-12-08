@@ -45,7 +45,8 @@ IsPure Boolean
 	GpuCheck(GpuKernel.Doubler, 2).IsPure
 	Timing.IsPure is false
 	isSimple = KernelShape(function, position).IsSimple and StepEntry(function, position).IsCollecting
-	isSimple or KernelChoice(function, position).IsParallel
+	choice = KernelChoice(function, position)
+	isSimple or choice.IsParallel and choice.ReductionName is ""
 IsDeviceBody Boolean
 	Doubling.IsDeviceBody
 	Timing.IsDeviceBody is false
