@@ -54,7 +54,7 @@ IsSafe(inspected EmitFunction, at Number, depth Number) Boolean
 		return IsPureCall(inspected, at, depth)
 	if entry.kind is in Writes
 		return depth > 0 then IsOwned(inspected, entry) else IsWritable(entry.texts(0))
-	isLeaving = depth is 0 and (entry.kind is InstructionType.Return or entry.kind is in Branches)
+	isLeaving = depth is 0 and (entry.kind is in Branches or isParallel is false and entry.kind is InstructionType.Return)
 	isLeaving is false and IsPlain(inspected, at, depth) and (depth > 0 or IsLocal(entry))
 IsCollected(at Number) Boolean
 	Clamping.IsCollected(17)

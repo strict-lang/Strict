@@ -2,7 +2,7 @@ has function EmitFunction
 has position Number
 constant TextType = TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))
 constant DefaultedLast = ("strict_text_index", "strict_text_starts", "strict_directory_files", "strict_text_combine")
-constant DefaultedThird = ("strict_process_runtool")
+constant DefaultedThird = ("strict_process_runtool", "strict_process_runtoolbatch")
 constant DefaultedBoth = "strict_process_runtools"
 constant Getting = InstructionEntry.Invoke(2, ("Strict/Dictionary(Text, Number)", "get", "Strict/Number", "key"), 1, -1)
 constant Counted = TypeEntry("Strict/Dictionary(Text, Number)", List(MemberEntry), List(MethodEntry))

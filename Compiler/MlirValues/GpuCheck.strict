@@ -46,7 +46,7 @@ IsPure Boolean
 	Timing.IsPure is false
 	isSimple = KernelShape(function, position).IsSimple and StepEntry(function, position).IsCollecting
 	choice = KernelChoice(function, position)
-	isSimple or choice.IsParallel and choice.ReductionName is ""
+	isSimple or choice.IsParallel and choice.ReductionName is "" and choice.HasReturn is false
 IsDeviceBody Boolean
 	Doubling.IsDeviceBody
 	Timing.IsDeviceBody is false

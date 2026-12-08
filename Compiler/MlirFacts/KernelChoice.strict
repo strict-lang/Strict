@@ -2,9 +2,7 @@ has function EmitFunction
 has position Number
 constant RealField = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))
 constant Device = 4096
-constant Load = InstructionType.LoadVariableToRegister
-constant Store = InstructionType.StoreRegisterToVariable
-constant RegWrites = (Load, InstructionType.LoadConstantToRegister, InstructionType.Invoke, InstructionType.IndexCall, InstructionType.FieldLoad)
+constant ValueKinds = ("Number", "Strict/Number", "Boolean", "Strict/Boolean")
 constant SumBody = LoopSamples.Summing.method.instructions
 constant Clobbered = MethodEntry(LoopSamples.Summing.method, instructions = SumBody.Slice(0, 5) + InstructionEntry.LoadNumber(3, 5) + SumBody.Slice(5, SumBody.Length - 5))
 IsFiltering Boolean
@@ -32,16 +30,27 @@ IsParallel Boolean
 	KernelChoice(ParallelEmit.Logging.function, 2).IsParallel is false
 	KernelChoice(ParallelEmit.Randomizing.function, 2).IsParallel is false
 	KernelChoice(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading), 2).IsParallel
+	KernelChoice(EmitLoops.Repeated, 0).IsParallel is false
 	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
-	isSpecial = function.IsCounted or Layout(function).IsInitializer
+	end = isBegin then function.method.LoopEndOf(position) else 0
+	isWhile = isBegin and end < function.method.instructions.Length and -1 is in function.method.instructions(end).payload
+	isSpecial = function.IsCounted or Layout(function).IsInitializer or isWhile
 	reduction = ReductionName
-	if isBegin is false or isSpecial or StepEntry(function, position).IsCollecting is false and reduction is ""
+	isLoop = isBegin and isSpecial is false
+	if isLoop is false or StepEntry(function, position).IsCollecting is false and reduction is "" and HasReturn is false
 		return false
 	purity = Purity(function, position, true, reduction)
-	for Range(position + 1, function.method.LoopEndOf(position))
+	for Range(position + 1, end)
 		if purity.IsSafe(function, value, 0) is false
 			return false
 	IsFilteringValues is false
+HasReturn Boolean
+	KernelChoice(LoopSamples.Returned, 0).HasReturn
+	KernelChoice(StepFacts.Doubling, 2).HasReturn is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if function.method.instructions(value).kind is InstructionType.Return
+			return true
+	false
 ReductionName Text
 	KernelChoice(SingleEmit.Summing.function, 2).ReductionName is "sum"
 	KernelChoice(StepFacts.Doubling, 2).ReductionName is ""
@@ -49,49 +58,13 @@ ReductionName Text
 	if StepEntry(function, position).IsCollecting or carried.Length is not 1
 		return ""
 	name = carried.First
-	isValue = KindFacts(function).VariableKind(position, name) is in ("Number", "Strict/Number")
+	isValue = KindFacts(function).VariableKind(position, name) is in ValueKinds
 	isValue and name is not in ("value", "index", "forResult") and ReductionOp(name) is not "" then name else ""
 ReductionOp(name Text) Text
 	KernelChoice(SingleEmit.Summing.function, 2).ReductionOp("sum") is "add"
 	KernelChoice(StepFacts.Doubling, 2).ReductionOp("forResult") is ""
 	KernelChoice(EmitFunction(LoopSamples.Summing, method = Clobbered), 1).ReductionOp("sum") is ""
-	mutable loaded = Number.NotFound
-	mutable found = ""
-	for Range(position + 1, function.method.LoopEndOf(position))
-		entry = function.method.instructions(value)
-		if entry.kind is Store and entry.texts(0) is name
-			found = found is "" or found is StepOp(value, loaded) then StepOp(value, loaded) else "bad"
-			loaded = Number.NotFound
-		else
-			loaded = entry.kind is Load and entry.texts(0) is name then entry.payload(0) else Clear(entry, loaded)
-	Loads(name) is 1 and found is in ("add", "mul") then found else ""
-Clear(entry InstructionEntry, loaded Number) Number
-	KernelChoice(SingleEmit.Summing.function, 2).Clear(InstructionEntry.LoadNumber(1, 5), 1) is Number.NotFound
-	KernelChoice(SingleEmit.Summing.function, 2).Clear(InstructionEntry.LoadNumber(2, 5), 1) is 1
-	if loaded is Number.NotFound
-		return Number.NotFound
-	if entry.kind < InstructionType.BinaryOperatorsSeparator and entry.payload.Length > 3 and entry.payload(3) is loaded
-		return Number.NotFound
-	if entry.kind is in RegWrites and entry.payload.Length > 0 and entry.payload(0) is loaded
-		return Number.NotFound
-	isJump = entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd)
-	isJump then Number.NotFound else loaded
-Loads(name Text) Number
-	KernelChoice(SingleEmit.Summing.function, 2).Loads("sum") is 1
-	mutable balance = 0
-	for Range(position + 1, function.method.LoopEndOf(position))
-		entry = function.method.instructions(value)
-		balance = balance + (entry.kind is Load and entry.texts(0) is name then 1 else 0)
-		balance = balance - (entry.kind is Store and entry.texts(0) is name then 1 else 0)
-	balance is 0 then 1 else 0
-StepOp(at Number, loaded Number) Text
-	KernelChoice(SingleEmit.Summing.function, 2).StepOp(10, 1) is "add"
-	KernelChoice(SingleEmit.Summing.function, 2).StepOp(10, 99) is "bad"
-	prev = function.method.instructions(at - 1)
-	isOp = loaded >= 0 and prev.kind is in (InstructionType.Add, InstructionType.Multiply)
-	isSelf = isOp and prev.payload(1) is loaded and prev.payload(2) is not loaded
-	isOut = isSelf and prev.payload(3) is function.method.instructions(at).payload(0)
-	isOut then (prev.kind is InstructionType.Add then "add" else "mul") else "bad"
+	ReductionChoice(function, position).Op(name)
 IsCollected Boolean
 	KernelChoice(ByteSpans.Collecting.function, ByteSpans.Collecting.position).IsCollected
 	KernelChoice(ByteSpans.Laning.function, ByteSpans.Laning.position).IsCollected

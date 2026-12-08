@@ -13,10 +13,16 @@ Name Text
 	KernelChoice(function, position).ReductionName
 Identity Text
 	Summing.Identity is "0.0"
-	KernelChoice(function, position).ReductionOp(Name) is "mul" then "1.0" else "0.0"
+	op = KernelChoice(function, position).ReductionOp(Name)
+	if op is "mul" or op is "and"
+		return "1.0"
+	op is "min" then "0x7FF0000000000000" else op is "max" then "0xFFF0000000000000" else "0.0"
 ArithOp Text
 	Summing.ArithOp is "arith.addf"
-	KernelChoice(function, position).ReductionOp(Name) is "mul" then "arith.mulf" else "arith.addf"
+	op = KernelChoice(function, position).ReductionOp(Name)
+	if op is "min" or op is "and"
+		return "arith.minimumf"
+	op is "max" or op is "or" then "arith.maximumf" else op is "mul" then "arith.mulf" else "arith.addf"
 Temp(suffix Text) Text
 	Summing.Temp("rb") is "%t2rb"
 	"%t" + position + suffix

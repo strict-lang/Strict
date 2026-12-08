@@ -731,7 +731,7 @@
     %none = arith.constant 0 : i64
     return %none : i64
   }
-  llvm.func @strict_pool_sleep(%seen: i64) {
+  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64) {
     llvm.return
   }
   llvm.func @strict_pool_wake(%helpers: i64) {

@@ -1440,10 +1440,11 @@
   ^done:
     return %workers : i64
   }
-  llvm.func @strict_pool_sleep(%seen: i64) {
+  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
     %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %job1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
     %sleepersSlot = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
     %one = llvm.mlir.constant(1 : i64) : i64
     %forever = llvm.mlir.constant(-1 : i32) : i32
@@ -1458,7 +1459,10 @@
     %draining = llvm.load %drainSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %noDrain = llvm.mlir.constant(0 : i64) : i64
     %isQuiet = llvm.icmp "eq" %draining, %noDrain : i64
-    %isSleeping = llvm.and %same, %isQuiet : i1
+    %current1 = llvm.load %job1Slot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
+    %same1 = llvm.icmp "eq" %current1, %seen1 : i64
+    %still = llvm.and %same, %isQuiet : i1
+    %isSleeping = llvm.and %still, %same1 : i1
     llvm.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
     %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %shared) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32

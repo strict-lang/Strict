@@ -1,6 +1,7 @@
 has function EmitFunction
 has position Number
 constant External = ("File", "Directory", "Process")
+constant Primitives = ("Number", "Boolean", "Character", "Degrees", "Ratio", "Vector2")
 constant Outside = 20000
 constant Native = 8
 constant Repeats = 15
@@ -83,3 +84,26 @@ IsReachingGpu Boolean
 		if symbol is in function.safeCalls and function.safeCalls(symbol) is 2
 			return true
 	IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
+IsUncertain Boolean
+	Devices.IsUncertain
+	Doubling.IsUncertain is false
+	IsBlind(function, position + 1, function.method.LoopEndOf(position), 0)
+IsBlind(inspected EmitFunction, first Number, last Number, depth Number) Boolean
+	Devices.IsBlind(Devices.function, 3, 6, 0)
+	Doubling.IsBlind(Doubling.function, 3, 6, 0) is false
+	for Range(first, last)
+		entry = inspected.method.instructions(value)
+		if entry.kind is InstructionType.LoopBegin
+			return true
+		if entry.kind is InstructionType.Invoke and IsBlindCall(inspected, value, depth)
+			return true
+	false
+IsBlindCall(inspected EmitFunction, at Number, depth Number) Boolean
+	Doubling.IsBlindCall(Doubling.function, 4, 0) is false
+	Doubling.IsBlindCall(Doubling.function, 4, 4)
+	if depth >= 4
+		return true
+	callees = CalleeGraph(inspected.types).Call(inspected, at)
+	if callees.Length is 0
+		return TypeEntry.ShortName(PayloadDecoder(inspected.method.instructions(at)).Text(1)) is not in Primitives
+	IsBlind(callees.First, 0, callees.First.method.instructions.Length, depth + 1)

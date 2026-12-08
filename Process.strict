@@ -24,6 +24,11 @@ RunTools(name Text, arguments Texts, seconds = ToolSeconds, labels = List(Text))
 	Process.RunTools("missingStrictTool", ("a", "b")).Last.exitCode is 127
 	details = name + " " + arguments.Length + " times, " + seconds + " s, " + labels.Length + " labels"
 	Error("Process.RunTools needs the native runtime: " + details)
+RunToolBatch(name Text, arguments Texts, options = ToolOptions) List(ProcessResult) slow
+	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(limit = 1)).Length is 2
+	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(limit = 1)).Last.exitCode is 127
+	details = name + " " + arguments.Length + " times, " + options.seconds + " s, " + options.limit + " limit"
+	Error("Process.RunToolBatch needs the native runtime: " + details)
 OperatingSystem Text
 	Process.OperatingSystem is in ("Windows", "Linux", "MacOS")
 	"Unknown"

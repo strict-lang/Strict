@@ -3793,12 +3793,30 @@
   llvm.mlir.global internal @strict_pool_failure(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_failure_start(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_failure_lock(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_early_flag(0 : i64) : i64
+  llvm.mlir.global internal thread_local @strict_pool_early_has(0 : i64) : i64
+  llvm.mlir.global internal thread_local @strict_pool_early_result(0 : i64) : i64
   llvm.mlir.global internal @strict_parallel_test_checked(0 : i64) : i64
   llvm.mlir.global internal @strict_parallel_test_forced(0 : i64) : i64
   llvm.mlir.global internal constant @strict_parallel_test_name("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00STRICT_PARALLEL_TEST\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal @strict_pool_sleepers(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_cheap(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_small(dense<0> : tensor<8192xi64>) : !llvm.array<8192 x i64>
+  llvm.mlir.global internal @strict_pool_heavy(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  llvm.mlir.global internal @strict_pool1_busy(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_job(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_body(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_context(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_count(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_chunk(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_first(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_pieces(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_claims(dense<0> : tensor<32768xi64>) {alignment = 64 : i64} : !llvm.array<32768 x i64>
+  llvm.mlir.global internal @strict_pool1_done(dense<0> : tensor<8xi64>) {alignment = 64 : i64} : !llvm.array<8 x i64>
+  llvm.mlir.global internal @strict_pool1_failure(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_failure_start(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_failure_lock(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool1_early_flag(0 : i64) : i64
   llvm.mlir.global internal @strict_gc_mutex(dense<0> : tensor<8xi64>) {alignment = 64 : i64} : !llvm.array<8 x i64>
   llvm.mlir.global internal constant @strict_build_profile_name("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00STRICT_BUILD_PROFILE\00") : !llvm.array<37 x i8>
   func.func private @strict_buildprofile_isdetailed(%self: f64) -> f64 {
@@ -3859,6 +3877,155 @@
     %result = func.call @strict_parallel_forked(%body, %context, %zero, %count, %true) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
     return %result : f64
   }
+  func.func private @strict_parallel_probe(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %count: i64) -> f64 {
+    %false = arith.constant false
+    %result = func.call @strict_parallel_uncertain(%body, %context, %count, %false) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_parallel_probe_ordered(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %count: i64) -> f64 {
+    %true = arith.constant true
+    %result = func.call @strict_parallel_uncertain(%body, %context, %count, %true) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_parallel_uncertain(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %count: i64, %ordered: i1) -> f64 {
+    %function = builtin.unrealized_conversion_cast %body : (!llvm.ptr, i64, i64) -> f64 to !llvm.ptr
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %tooFew = arith.cmpi slt, %count, %two : i64
+    cf.cond_br %tooFew, ^serialAll, ^checkForced
+  ^serialAll:
+    %resAll = llvm.call %function(%context, %zero, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
+    return %resAll : f64
+  ^checkForced:
+    %forced = func.call @strict_parallel_forced() : () -> i1
+    cf.cond_br %forced, ^forkAll, ^checkTables
+  ^forkAll:
+    %resForced = func.call @strict_parallel_forked(%body, %context, %zero, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    return %resForced : f64
+  ^checkTables:
+    %bodyKey = llvm.ptrtoint %function : !llvm.ptr to i64
+    %keyShift = arith.constant 4 : i64
+    %keyHigh = arith.shrui %bodyKey, %keyShift : i64
+    %keyMask = arith.constant 4095 : i64
+    %keyIndex = arith.andi %keyHigh, %keyMask : i64
+    %keyAt = arith.shli %keyIndex, %one : i64
+    %countAt = arith.addi %keyAt, %one : i64
+    %smallTable = llvm.mlir.addressof @strict_pool_small : !llvm.ptr
+    %smallKeySlot = llvm.getelementptr %smallTable[0, %keyAt] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8192 x i64>
+    %smallCountSlot = llvm.getelementptr %smallTable[0, %countAt] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<8192 x i64>
+    %remSmall = llvm.load %smallKeySlot : !llvm.ptr -> i64
+    %smallLim = llvm.load %smallCountSlot : !llvm.ptr -> i64
+    %isSmallKey = arith.cmpi eq, %remSmall, %bodyKey : i64
+    %fitsSmall = arith.cmpi sle, %count, %smallLim : i64
+    %isKnownSmall = arith.andi %isSmallKey, %fitsSmall : i1
+    cf.cond_br %isKnownSmall, ^serialAll, ^checkHeavy
+  ^checkHeavy:
+    %heavyTable = llvm.mlir.addressof @strict_pool_heavy : !llvm.ptr
+    %heavySlot = llvm.getelementptr %heavyTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %remHeavy = llvm.load %heavySlot : !llvm.ptr -> i64
+    %isHeavy = arith.cmpi eq, %remHeavy, %bodyKey : i64
+    cf.cond_br %isHeavy, ^forkAll, ^measure
+  ^measure:
+    %t0 = func.call @strict_clock() : () -> f64
+    cf.cond_br %ordered, ^measureOrdered, ^probeStep(%zero, %one : i64, i64)
+  ^measureOrdered:
+    %rOrd = llvm.call %function(%context, %zero, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
+    %rOrdBits = arith.bitcast %rOrd : f64 to i64
+    %rOrdStop = arith.cmpi ne, %rOrdBits, %zero : i64
+    cf.cond_br %rOrdStop, ^probeStopped(%rOrd, %rOrdBits : f64, i64), ^checkOrderedTime
+  ^checkOrderedTime:
+    %tOrd = func.call @strict_clock() : () -> f64
+    %dtOrd = arith.subf %tOrd, %t0 : f64
+    %minWorthOrd = arith.constant 2.0e-4 : f64
+    %ordCheap = arith.cmpf olt, %dtOrd, %minWorthOrd : f64
+    cf.cond_br %ordCheap, ^markSmallAll(%dtOrd : f64), ^markHeavyOrd
+  ^markHeavyOrd:
+    llvm.store %bodyKey, %heavySlot : i64, !llvm.ptr
+    cf.br ^probeDoneZero
+  ^probeStep(%at: i64, %size: i64):
+    %left = arith.subi %count, %at : i64
+    %taken = arith.minsi %size, %left : i64
+    %end = arith.addi %at, %taken : i64
+    %r0 = llvm.call %function(%context, %at, %end) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
+    %r0Bits = arith.bitcast %r0 : f64 to i64
+    %r0Stop = arith.cmpi ne, %r0Bits, %zero : i64
+    cf.cond_br %r0Stop, ^probeStopped(%r0, %r0Bits : f64, i64), ^probeCheck(%end, %size : i64, i64)
+  ^probeStopped(%stopVal: f64, %stopBits: i64):
+    %shift = arith.constant 48 : i64
+    %tag = arith.shrui %stopBits, %shift : i64
+    %earlyTag = arith.constant 32764 : i64
+    %wasEarly = arith.cmpi eq, %tag, %earlyTag : i64
+    %zeroF = arith.constant 0.0 : f64
+    %retStop = arith.select %wasEarly, %zeroF, %stopVal : f64
+    return %retStop : f64
+  ^probeCheck(%next: i64, %lastSize: i64):
+    %complete = arith.cmpi sge, %next, %count : i64
+    cf.cond_br %complete, ^probeFinished, ^probeTimed(%next, %lastSize : i64, i64)
+  ^probeFinished:
+    %tDone = func.call @strict_clock() : () -> f64
+    %dtDone = arith.subf %tDone, %t0 : f64
+    %minWorth = arith.constant 2.0e-4 : f64
+    %allCheap = arith.cmpf olt, %dtDone, %minWorth : f64
+    cf.cond_br %allCheap, ^markSmallAll(%dtDone : f64), ^probeDoneZero
+  ^markSmallAll(%dtAll: f64):
+    %minWorthSmall = arith.constant 2.0e-4 : f64
+    %tinyTime = arith.constant 1.0e-9 : f64
+    %safeDtAll = arith.maxnumf %dtAll, %tinyTime : f64
+    %countFAll = arith.sitofp %count : i64 to f64
+    %worthAll = arith.mulf %minWorthSmall, %countFAll : f64
+    %estAllF = arith.divf %worthAll, %safeDtAll : f64
+    %estAllCap = arith.constant 10000.0 : f64
+    %estAllClamped = arith.minnumf %estAllF, %estAllCap : f64
+    %estAllI = arith.fptosi %estAllClamped : f64 to i64
+    %safeLimAll = arith.maxsi %estAllI, %count : i64
+    llvm.store %safeLimAll, %smallCountSlot : i64, !llvm.ptr
+    llvm.store %bodyKey, %smallKeySlot : i64, !llvm.ptr
+    cf.br ^probeDoneZero
+  ^probeDoneZero:
+    %zeroDone = arith.constant 0.0 : f64
+    return %zeroDone : f64
+  ^probeTimed(%nextT: i64, %lastT: i64):
+    %t1 = func.call @strict_clock() : () -> f64
+    %dt = arith.subf %t1, %t0 : f64
+    %budget = arith.constant 2.0e-5 : f64
+    %overBudget = arith.cmpf ogt, %dt, %budget : f64
+    %grown = arith.addi %lastT, %lastT : i64
+    cf.cond_br %overBudget, ^checkTime(%nextT, %dt : i64, f64), ^probeStep(%nextT, %grown : i64, i64)
+  ^checkTime(%atDone: i64, %dtMeasured: f64):
+    %doneF = arith.sitofp %atDone : i64 to f64
+    %restCount = arith.subi %count, %atDone : i64
+    %restF = arith.sitofp %restCount : i64 to f64
+    %perIter = arith.divf %dtMeasured, %doneF : f64
+    %remTime = arith.mulf %perIter, %restF : f64
+    %minWorth2 = arith.constant 2.0e-4 : f64
+    %isCheap = arith.cmpf olt, %remTime, %minWorth2 : f64
+    cf.cond_br %isCheap, ^keepSerial(%atDone, %perIter : i64, f64), ^forkRest(%atDone : i64)
+  ^keepSerial(%atSerial: i64, %perIterSerial: f64):
+    %tinyIter = arith.constant 1.0e-9 : f64
+    %safeIter = arith.maxnumf %perIterSerial, %tinyIter : f64
+    %minWorth3 = arith.constant 2.0e-4 : f64
+    %estSerF = arith.divf %minWorth3, %safeIter : f64
+    %estSerCap = arith.constant 10000.0 : f64
+    %estSerClamped = arith.minnumf %estSerF, %estSerCap : f64
+    %estSerI = arith.fptosi %estSerClamped : f64 to i64
+    %safeLimSer = arith.maxsi %estSerI, %count : i64
+    llvm.store %safeLimSer, %smallCountSlot : i64, !llvm.ptr
+    llvm.store %bodyKey, %smallKeySlot : i64, !llvm.ptr
+    %resRest = llvm.call %function(%context, %atSerial, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
+    return %resRest : f64
+  ^forkRest(%atFork: i64):
+    %resFork = func.call @strict_parallel_forked(%body, %context, %atFork, %count, %ordered) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64, i64, i1) -> f64
+    %forkEarlySlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
+    %forkWasEarly = llvm.load %forkEarlySlot : !llvm.ptr -> i64
+    %noEarly = arith.cmpi eq, %forkWasEarly, %zero : i64
+    cf.cond_br %noEarly, ^markHeavy, ^doneFork
+  ^markHeavy:
+    llvm.store %bodyKey, %heavySlot : i64, !llvm.ptr
+    cf.br ^doneFork
+  ^doneFork:
+    return %resFork : f64
+  }
   func.func private @strict_parallel_forced() -> i1 {
     %checkedSlot = llvm.mlir.addressof @strict_parallel_test_checked : !llvm.ptr
     %checked = llvm.load %checkedSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
@@ -3904,21 +4071,145 @@
   }
   func.func private @strict_parallel_chunk_slot(%context: !llvm.ptr, %from: i64) -> i64 {
     %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
-    %poolContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
-    %poolContext = llvm.load %poolContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
-    %isPool = arith.cmpi eq, %contextBits, %poolContext : i64
-    cf.cond_br %isPool, ^pool, ^single
-  ^pool:
-    %firstSlot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+    %pool0ContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %pool0Context = llvm.load %pool0ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool0 = arith.cmpi eq, %contextBits, %pool0Context : i64
+    cf.cond_br %isPool0, ^pool0, ^checkPool1
+  ^pool0:
+    %first0Slot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+    %chunk0Slot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
+    cf.br ^compute(%first0Slot, %chunk0Slot : !llvm.ptr, !llvm.ptr)
+  ^checkPool1:
+    %pool1ContextSlot = llvm.mlir.addressof @strict_pool1_context : !llvm.ptr
+    %pool1Context = llvm.load %pool1ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool1 = arith.cmpi eq, %contextBits, %pool1Context : i64
+    cf.cond_br %isPool1, ^pool1, ^single
+  ^pool1:
+    %first1Slot = llvm.mlir.addressof @strict_pool1_first : !llvm.ptr
+    %chunk1Slot = llvm.mlir.addressof @strict_pool1_chunk : !llvm.ptr
+    cf.br ^compute(%first1Slot, %chunk1Slot : !llvm.ptr, !llvm.ptr)
+  ^compute(%firstSlot: !llvm.ptr, %chunkSlot: !llvm.ptr):
     %first = llvm.load %firstSlot : !llvm.ptr -> i64
-    %chunkSlot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
     %chunk = llvm.load %chunkSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %offset = arith.subi %from, %first : i64
-    %slot = arith.divsi %offset, %chunk : i64
-    return %slot : i64
+    %base = arith.divsi %offset, %chunk : i64
+    %zero0 = arith.constant 0 : i64
+    %one0 = arith.constant 1 : i64
+    %shifted = arith.cmpi sgt, %first, %zero0 : i64
+    %slot = arith.select %shifted, %one0, %zero0 : i64
+    %res = arith.addi %base, %slot : i64
+    return %res : i64
   ^single:
     %zero = arith.constant 0 : i64
-    return %zero : i64
+    %one = arith.constant 1 : i64
+    %nonZero = arith.cmpi ne, %from, %zero : i64
+    %singleSlot = arith.select %nonZero, %one, %zero : i64
+    return %singleSlot : i64
+  }
+  func.func private @strict_parallel_return(%context: !llvm.ptr, %index: i64, %value: f64) -> f64 {
+    %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
+    %pool0ContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %pool0Context = llvm.load %pool0ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool0 = arith.cmpi eq, %contextBits, %pool0Context : i64
+    %pool1ContextSlot = llvm.mlir.addressof @strict_pool1_context : !llvm.ptr
+    %pool1Context = llvm.load %pool1ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool1 = arith.cmpi eq, %contextBits, %pool1Context : i64
+    %isAnyPool = arith.ori %isPool0, %isPool1 : i1
+    %valBits = arith.bitcast %value : f64 to i64
+    %sentinelBits = arith.constant 9222246136947933184 : i64
+    %sentinel = arith.bitcast %sentinelBits : i64 to f64
+    cf.cond_br %isAnyPool, ^pool, ^solo
+  ^pool:
+    %failLock0 = llvm.mlir.addressof @strict_pool_failure_lock : !llvm.ptr
+    %failLock1 = llvm.mlir.addressof @strict_pool1_failure_lock : !llvm.ptr
+    %failLockSlot = arith.select %isPool0, %failLock0, %failLock1 : !llvm.ptr
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    cf.br ^spin
+  ^spin:
+    %lockPair = llvm.cmpxchg %failLockSlot, %zero, %one acq_rel monotonic : !llvm.ptr, i64
+    %locked = llvm.extractvalue %lockPair[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %locked, ^check, ^spin
+  ^check:
+    %fail0 = llvm.mlir.addressof @strict_pool_failure : !llvm.ptr
+    %fail1 = llvm.mlir.addressof @strict_pool1_failure : !llvm.ptr
+    %failureSlot = arith.select %isPool0, %fail0, %fail1 : !llvm.ptr
+    %fStart0 = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fStart1 = llvm.mlir.addressof @strict_pool1_failure_start : !llvm.ptr
+    %failStartSlot = arith.select %isPool0, %fStart0, %fStart1 : !llvm.ptr
+    %early0 = llvm.mlir.addressof @strict_pool_early_flag : !llvm.ptr
+    %early1 = llvm.mlir.addressof @strict_pool1_early_flag : !llvm.ptr
+    %earlyFlagSlot = arith.select %isPool0, %early0, %early1 : !llvm.ptr
+    %curFail = llvm.load %failureSlot : !llvm.ptr -> i64
+    %curStart = llvm.load %failStartSlot : !llvm.ptr -> i64
+    %curEarly = llvm.load %earlyFlagSlot : !llvm.ptr -> i64
+    %hasAny = arith.cmpi ne, %curFail, %zero : i64
+    %hasEarly = arith.cmpi ne, %curEarly, %zero : i64
+    %isActive = arith.ori %hasAny, %hasEarly : i1
+    %true = arith.constant true
+    %notActive = arith.xori %isActive, %true : i1
+    %isEarlier = arith.cmpi slt, %index, %curStart : i64
+    %keep = arith.ori %notActive, %isEarlier : i1
+    cf.cond_br %keep, ^store, ^unlock
+  ^store:
+    llvm.store %index, %failStartSlot : i64, !llvm.ptr
+    llvm.store %one, %earlyFlagSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %valBits, %failureSlot : i64, !llvm.ptr
+    func.call @strict_pin(%value) : (f64) -> ()
+    cf.br ^unlock
+  ^unlock:
+    llvm.store %zero, %failLockSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return %sentinel : f64
+  ^solo:
+    %hasSlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
+    %resSlot = llvm.mlir.addressof @strict_pool_early_result : !llvm.ptr
+    %oneSolo = arith.constant 1 : i64
+    llvm.store %valBits, %resSlot : i64, !llvm.ptr
+    llvm.store %oneSolo, %hasSlot : i64, !llvm.ptr
+    return %sentinel : f64
+  }
+  func.func private @strict_parallel_active(%context: !llvm.ptr, %index: i64) -> i1 {
+    %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
+    %pool0ContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %pool0Context = llvm.load %pool0ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool0 = arith.cmpi eq, %contextBits, %pool0Context : i64
+    %pool1ContextSlot = llvm.mlir.addressof @strict_pool1_context : !llvm.ptr
+    %pool1Context = llvm.load %pool1ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool1 = arith.cmpi eq, %contextBits, %pool1Context : i64
+    %isAnyPool = arith.ori %isPool0, %isPool1 : i1
+    cf.cond_br %isAnyPool, ^pool, ^go
+  ^pool:
+    %early0 = llvm.mlir.addressof @strict_pool_early_flag : !llvm.ptr
+    %early1 = llvm.mlir.addressof @strict_pool1_early_flag : !llvm.ptr
+    %earlyFlagSlot = arith.select %isPool0, %early0, %early1 : !llvm.ptr
+    %earlyFlag = llvm.load %earlyFlagSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %zero = arith.constant 0 : i64
+    %stopped = arith.cmpi ne, %earlyFlag, %zero : i64
+    cf.cond_br %stopped, ^checkIndex, ^go
+  ^checkIndex:
+    %fStart0 = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fStart1 = llvm.mlir.addressof @strict_pool1_failure_start : !llvm.ptr
+    %failStartSlot = arith.select %isPool0, %fStart0, %fStart1 : !llvm.ptr
+    %failStart = llvm.load %failStartSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %keep = arith.cmpi sle, %index, %failStart : i64
+    return %keep : i1
+  ^go:
+    %true = arith.constant true
+    return %true : i1
+  }
+  func.func private @strict_parallel_returned() -> i1 {
+    %hasSlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
+    %has = llvm.load %hasSlot : !llvm.ptr -> i64
+    %zero = arith.constant 0 : i64
+    llvm.store %zero, %hasSlot : i64, !llvm.ptr
+    %ret = arith.cmpi ne, %has, %zero : i64
+    return %ret : i1
+  }
+  func.func private @strict_parallel_return_value() -> f64 {
+    %resSlot = llvm.mlir.addressof @strict_pool_early_result : !llvm.ptr
+    %bits = llvm.load %resSlot : !llvm.ptr -> i64
+    %val = arith.bitcast %bits : i64 to f64
+    return %val : f64
   }
   // a loop forked from a thread outside the pool is counted for Process.Executed, nested ones run inside a counted one
   func.func private @strict_parallel_from(%body: (!llvm.ptr, i64, i64) -> f64, %context: !llvm.ptr, %from: i64, %count: i64) -> f64 {
@@ -3972,8 +4263,13 @@
     %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
     %claim = llvm.cmpxchg %busySlot, %zero, %one acq_rel monotonic : !llvm.ptr, i64
     %claimed = llvm.extractvalue %claim[1] : !llvm.struct<(i64, i1)>
-    cf.cond_br %claimed, ^pool, ^serial
-  ^pool:
+    cf.cond_br %claimed, ^pool(%zero, %busySlot : i64, !llvm.ptr), ^tryLevel1
+  ^tryLevel1:
+    %busy1Slot = llvm.mlir.addressof @strict_pool1_busy : !llvm.ptr
+    %claim1 = llvm.cmpxchg %busy1Slot, %zero, %one acq_rel monotonic : !llvm.ptr, i64
+    %claimed1 = llvm.extractvalue %claim1[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %claimed1, ^pool(%one, %busy1Slot : i64, !llvm.ptr), ^serial
+  ^pool(%level: i64, %heldBusySlot: !llvm.ptr):
     %workers = func.call @strict_pool_started() : () -> i64
     %alone = arith.cmpi eq, %workers, %zero : i64
     cf.cond_br %alone, ^solo, ^choose
@@ -3992,7 +4288,7 @@
     llvm.store %soloJob, %soloInsideSlot : i64, !llvm.ptr
     %soloResult = llvm.call %function(%context, %from, %count) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
     llvm.store %soloWasInside, %soloInsideSlot : i64, !llvm.ptr
-    llvm.store %zero, %busySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     return %soloResult : f64
   ^choose:
     // a loop whose forked run took under a millisecond (keyed by its body) is probed on this thread from then on
@@ -4014,7 +4310,10 @@
     cf.cond_br %doProbe, ^probe, ^shared(%from, %workers : i64, i64)
   ^probe:
     // the caller runs growing chunks itself for 10 microseconds first: a cheap loop never wakes the pool
-    %probeJobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %probeIsLevel0 = arith.cmpi eq, %level, %zero : i64
+    %probeJob0Slot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %probeJob1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
+    %probeJobSlot = arith.select %probeIsLevel0, %probeJob0Slot, %probeJob1Slot : !llvm.ptr
     %probeLast = llvm.load %probeJobSlot : !llvm.ptr -> i64
     %probeJob = arith.addi %probeLast, %one : i64
     llvm.store %probeJob, %probeJobSlot : i64, !llvm.ptr
@@ -4055,7 +4354,7 @@
     cf.cond_br %shouldHandoff, ^handoff(%next, %wanted : i64, i64), ^step(%next, %grown : i64, i64)
   ^probed(%probeResult: f64):
     llvm.store %probeWasInside, %probeInsideSlot : i64, !llvm.ptr
-    llvm.store %zero, %busySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %probeBits = arith.bitcast %probeResult : f64 to i64
     %probeSucceeded = arith.cmpi eq, %probeBits, %zero : i64
     %probedElements = arith.subi %count, %from : i64
@@ -4094,27 +4393,41 @@
     %folderOwner = llvm.load %folderOwnerSlot : !llvm.ptr -> i64
     %folderPooledSlot = llvm.mlir.addressof @strict_folder_pooled : !llvm.ptr
     llvm.store %folderOwner, %folderPooledSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %isLevel0 = arith.cmpi eq, %level, %zero : i64
+    %job0Slot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %job1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
+    %jobSlot = arith.select %isLevel0, %job0Slot, %job1Slot : !llvm.ptr
     %previous = llvm.load %jobSlot : !llvm.ptr -> i64
     %job = arith.addi %previous, %one : i64
     %mask = arith.constant 4294967295 : i64
     %tag = arith.andi %job, %mask : i64
-    %firstSlot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+    %first0Slot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+    %first1Slot = llvm.mlir.addressof @strict_pool1_first : !llvm.ptr
+    %firstSlot = arith.select %isLevel0, %first0Slot, %first1Slot : !llvm.ptr
     llvm.store %start, %firstSlot : i64, !llvm.ptr
     %bodyBits = llvm.ptrtoint %function : !llvm.ptr to i64
-    %bodySlot = llvm.mlir.addressof @strict_pool_body : !llvm.ptr
+    %body0Slot = llvm.mlir.addressof @strict_pool_body : !llvm.ptr
+    %body1Slot = llvm.mlir.addressof @strict_pool1_body : !llvm.ptr
+    %bodySlot = arith.select %isLevel0, %body0Slot, %body1Slot : !llvm.ptr
     llvm.store %bodyBits, %bodySlot : i64, !llvm.ptr
     %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
-    %contextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %ctx0Slot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %ctx1Slot = llvm.mlir.addressof @strict_pool1_context : !llvm.ptr
+    %contextSlot = arith.select %isLevel0, %ctx0Slot, %ctx1Slot : !llvm.ptr
     llvm.store %contextBits, %contextSlot : i64, !llvm.ptr
-    %countSlot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+    %cnt0Slot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+    %cnt1Slot = llvm.mlir.addressof @strict_pool1_count : !llvm.ptr
+    %countSlot = arith.select %isLevel0, %cnt0Slot, %cnt1Slot : !llvm.ptr
     llvm.store %count, %countSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
     // pieces only for the threads that will run them: the rest of a probed loop that gets few helpers is not cut for every worker
     %engaged = arith.minsi %workers, %helperLimit : i64
     %threads = arith.addi %engaged, %one : i64
     %four = arith.constant 4 : i64
     %workerPieces = arith.muli %threads, %four : i64
-    %orderedPieces = arith.constant 256 : i64
+    %startedLater = arith.cmpi sgt, %start, %zero : i64
+    %p255 = arith.constant 255 : i64
+    %p256 = arith.constant 256 : i64
+    %orderedPieces = arith.select %startedLater, %p255, %p256 : i64
     %pieces = arith.select %ordered, %orderedPieces, %workerPieces : i64
     %remaining = arith.subi %count, %start : i64
     %piecesLessOne = arith.subi %pieces, %one : i64
@@ -4128,15 +4441,21 @@
     %fewest = arith.addi %remaining, %limitPart : i64
     %smallest = arith.divsi %fewest, %claimLimit : i64
     %chunk = arith.maxsi %enough, %smallest : i64
-    %chunkSlot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
+    %chk0Slot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
+    %chk1Slot = llvm.mlir.addressof @strict_pool1_chunk : !llvm.ptr
+    %chunkSlot = arith.select %isLevel0, %chk0Slot, %chk1Slot : !llvm.ptr
     llvm.store %chunk, %chunkSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
     %chunkRest = arith.subi %chunk, %one : i64
     %piecesRounded = arith.addi %remaining, %chunkRest : i64
     %pieceCount = arith.divsi %piecesRounded, %chunk : i64
-    %piecesSlot = llvm.mlir.addressof @strict_pool_pieces : !llvm.ptr
+    %pcs0Slot = llvm.mlir.addressof @strict_pool_pieces : !llvm.ptr
+    %pcs1Slot = llvm.mlir.addressof @strict_pool1_pieces : !llvm.ptr
+    %piecesSlot = arith.select %isLevel0, %pcs0Slot, %pcs1Slot : !llvm.ptr
     llvm.store %pieceCount, %piecesSlot : i64, !llvm.ptr
     %openTag = arith.shli %tag, %one : i64
-    %claims = llvm.mlir.addressof @strict_pool_claims : !llvm.ptr
+    %claims0 = llvm.mlir.addressof @strict_pool_claims : !llvm.ptr
+    %claims1 = llvm.mlir.addressof @strict_pool1_claims : !llvm.ptr
+    %claims = arith.select %isLevel0, %claims0, %claims1 : !llvm.ptr
     cf.br ^open(%zero : i64)
   ^open(%piece: i64):
     %moreOpen = arith.cmpi slt, %piece, %pieceCount : i64
@@ -4149,13 +4468,23 @@
     %nextPiece = arith.addi %piece, %one : i64
     cf.br ^open(%nextPiece : i64)
   ^allOpen:
-    %doneSlot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
+    %done0Slot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
+    %done1Slot = llvm.mlir.addressof @strict_pool1_done : !llvm.ptr
+    %doneSlot = arith.select %isLevel0, %done0Slot, %done1Slot : !llvm.ptr
     llvm.store %start, %doneSlot : i64, !llvm.ptr
-    %failureSlot = llvm.mlir.addressof @strict_pool_failure : !llvm.ptr
+    %fail0Slot = llvm.mlir.addressof @strict_pool_failure : !llvm.ptr
+    %fail1Slot = llvm.mlir.addressof @strict_pool1_failure : !llvm.ptr
+    %failureSlot = arith.select %isLevel0, %fail0Slot, %fail1Slot : !llvm.ptr
     llvm.store %zero, %failureSlot : i64, !llvm.ptr
-    %failStartSlot = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fStart0Slot = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fStart1Slot = llvm.mlir.addressof @strict_pool1_failure_start : !llvm.ptr
+    %failStartSlot = arith.select %isLevel0, %fStart0Slot, %fStart1Slot : !llvm.ptr
     %maxStart = arith.constant 9223372036854775807 : i64
     llvm.store %maxStart, %failStartSlot : i64, !llvm.ptr
+    %early0Slot = llvm.mlir.addressof @strict_pool_early_flag : !llvm.ptr
+    %early1Slot = llvm.mlir.addressof @strict_pool1_early_flag : !llvm.ptr
+    %earlyFlagSlot = arith.select %isLevel0, %early0Slot, %early1Slot : !llvm.ptr
+    llvm.store %zero, %earlyFlagSlot : i64, !llvm.ptr
     func.call @strict_gc_lane_carried() : () -> ()
     llvm.store %job, %jobSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
     %lastPart = arith.subi %chunk, %one : i64
@@ -4165,12 +4494,18 @@
     %possible = arith.minsi %others, %workers : i64
     %helpers = arith.minsi %possible, %helperLimit : i64
     llvm.call @strict_pool_wake(%helpers) : (i64) -> ()
+    cf.cond_br %isLevel0, ^runLevel0, ^runLevel1
+  ^runLevel0:
     llvm.call @strict_pool_run(%job) : (i64) -> ()
     func.call @strict_pool_parked_wait(%count) : (i64) -> ()
     cf.br ^finish
+  ^runLevel1:
+    llvm.call @strict_pool_run_at(%job, %one) : (i64, i64) -> ()
+    func.call @strict_pool1_await(%count) : (i64) -> ()
+    cf.br ^finish
   ^finish:
     llvm.store %zero, %contextSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
-    llvm.store %zero, %busySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    llvm.store %zero, %heldBusySlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %forkEnded = func.call @strict_clock() : () -> f64
     %forkSpent = arith.subf %forkEnded, %forkStarted : f64
     %forkLimit = arith.constant 1.0e-3 : f64
@@ -4180,6 +4515,18 @@
     %marked = arith.select %markCheap, %bodyKey, %zero : i64
     llvm.store %marked, %cheapSlot : i64, !llvm.ptr
     %failureBits = llvm.load %failureSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %earlyFinished = llvm.load %earlyFlagSlot : !llvm.ptr -> i64
+    %wasEarly = arith.cmpi ne, %earlyFinished, %zero : i64
+    cf.cond_br %wasEarly, ^earlyFinish, ^errorFinish
+  ^earlyFinish:
+    llvm.store %zero, %earlyFlagSlot : i64, !llvm.ptr
+    %hasSlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
+    %resSlot = llvm.mlir.addressof @strict_pool_early_result : !llvm.ptr
+    llvm.store %failureBits, %resSlot : i64, !llvm.ptr
+    llvm.store %one, %hasSlot : i64, !llvm.ptr
+    %zeroFloat = arith.constant 0.0 : f64
+    return %zeroFloat : f64
+  ^errorFinish:
     %failure = arith.bitcast %failureBits : i64 to f64
     return %failure : f64
   }
@@ -4202,14 +4549,24 @@
   }
   llvm.func @strict_pool_run(%job: i64) {
     %zero = llvm.mlir.constant(0 : i64) : i64
+    llvm.call @strict_pool_run_at(%job, %zero) : (i64, i64) -> ()
+    llvm.return
+  }
+  llvm.func @strict_pool_run_at(%job: i64, %level: i64) {
+    %zero = llvm.mlir.constant(0 : i64) : i64
     %one = llvm.mlir.constant(1 : i64) : i64
     %eight = llvm.mlir.constant(8 : i64) : i64
     %mask = llvm.mlir.constant(4294967295 : i64) : i64
     %tag = llvm.and %job, %mask : i64
     %open = llvm.shl %tag, %one : i64
     %taken = llvm.or %open, %one : i64
-    %claims = llvm.mlir.addressof @strict_pool_claims : !llvm.ptr
-    %piecesSlot = llvm.mlir.addressof @strict_pool_pieces : !llvm.ptr
+    %isLevel0 = llvm.icmp "eq" %level, %zero : i64
+    %claims0 = llvm.mlir.addressof @strict_pool_claims : !llvm.ptr
+    %claims1 = llvm.mlir.addressof @strict_pool1_claims : !llvm.ptr
+    %claims = arith.select %isLevel0, %claims0, %claims1 : !llvm.ptr
+    %pcs0Slot = llvm.mlir.addressof @strict_pool_pieces : !llvm.ptr
+    %pcs1Slot = llvm.mlir.addressof @strict_pool1_pieces : !llvm.ptr
+    %piecesSlot = arith.select %isLevel0, %pcs0Slot, %pcs1Slot : !llvm.ptr
     %pieces = llvm.load %piecesSlot : !llvm.ptr -> i64
     %workersSlot = llvm.mlir.addressof @strict_pool_workers : !llvm.ptr
     %workers = llvm.load %workersSlot : !llvm.ptr -> i64
@@ -4236,22 +4593,39 @@
     %won = llvm.extractvalue %pair[1] : !llvm.struct<(i64, i1)>
     llvm.cond_br %won, ^work, ^scan(%following : i64)
   ^work:
-    %range = llvm.call @strict_pool_piece(%piece) : (i64) -> !llvm.struct<(i64, i64)>
+    %range = llvm.call @strict_pool_piece_at(%piece, %level) : (i64, i64) -> !llvm.struct<(i64, i64)>
     %start = llvm.extractvalue %range[0] : !llvm.struct<(i64, i64)>
     %end = llvm.extractvalue %range[1] : !llvm.struct<(i64, i64)>
+    %size = llvm.sub %end, %start : i64
+    %early0Slot = llvm.mlir.addressof @strict_pool_early_flag : !llvm.ptr
+    %early1Slot = llvm.mlir.addressof @strict_pool1_early_flag : !llvm.ptr
+    %earlyWorkSlot = arith.select %isLevel0, %early0Slot, %early1Slot : !llvm.ptr
+    %earlyWork = llvm.load %earlyWorkSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hasEarly = llvm.icmp "ne" %earlyWork, %zero : i64
+    llvm.cond_br %hasEarly, ^checkEarlyWork, ^runWork
+  ^checkEarlyWork:
+    %fStart0Slot = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fStart1Slot = llvm.mlir.addressof @strict_pool1_failure_start : !llvm.ptr
+    %failStartWorkSlot = arith.select %isLevel0, %fStart0Slot, %fStart1Slot : !llvm.ptr
+    %failStartWork = llvm.load %failStartWorkSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %pastEarly = llvm.icmp "sgt" %start, %failStartWork : i64
+    llvm.cond_br %pastEarly, ^skipWork, ^runWork
+  ^skipWork:
+    llvm.call @strict_pool_counted_at(%size, %level) : (i64, i64) -> ()
+    llvm.br ^scan(%following : i64)
+  ^runWork:
     func.call @strict_gc_joined(%job) : (i64) -> ()
     %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
     %wasInside = llvm.load %insideSlot : !llvm.ptr -> i64
     llvm.store %job, %insideSlot : i64, !llvm.ptr
-    %result = llvm.call @strict_pool_chunk_run(%start, %end) : (i64, i64) -> i1
+    %result = llvm.call @strict_pool_chunk_run_at(%start, %end, %level) : (i64, i64, i64) -> i1
     llvm.store %wasInside, %insideSlot : i64, !llvm.ptr
-    %size = llvm.sub %end, %start : i64
-    llvm.call @strict_pool_counted(%size) : (i64) -> ()
+    llvm.call @strict_pool_counted_at(%size, %level) : (i64, i64) -> ()
     %nextPiece = llvm.add %piece, %one : i64
     llvm.cond_br %result, ^close(%nextPiece : i64), ^scan(%following : i64)
   ^close(%index: i64):
     %closing = llvm.icmp "slt" %index, %pieces : i64
-    llvm.cond_br %closing, ^closeOne, ^leave
+    llvm.cond_br %closing, ^closeOne, ^scan(%following : i64)
   ^closeOne:
     %closeIndex = llvm.mul %index, %eight : i64
     %closeSlot = llvm.getelementptr %claims[%closeIndex] : (!llvm.ptr, i64) -> !llvm.ptr, i64
@@ -4260,22 +4634,30 @@
     %nextIndex = llvm.add %index, %one : i64
     llvm.cond_br %closed, ^skipped, ^close(%nextIndex : i64)
   ^skipped:
-    %skippedRange = llvm.call @strict_pool_piece(%index) : (i64) -> !llvm.struct<(i64, i64)>
+    %skippedRange = llvm.call @strict_pool_piece_at(%index, %level) : (i64, i64) -> !llvm.struct<(i64, i64)>
     %skippedStart = llvm.extractvalue %skippedRange[0] : !llvm.struct<(i64, i64)>
     %skippedEnd = llvm.extractvalue %skippedRange[1] : !llvm.struct<(i64, i64)>
     %skippedSize = llvm.sub %skippedEnd, %skippedStart : i64
-    llvm.call @strict_pool_counted(%skippedSize) : (i64) -> ()
+    llvm.call @strict_pool_counted_at(%skippedSize, %level) : (i64, i64) -> ()
     llvm.br ^close(%nextIndex : i64)
   ^leave:
     llvm.return
   }
   // the items [start, end) of a piece of the current job
-  llvm.func @strict_pool_piece(%piece: i64) -> !llvm.struct<(i64, i64)> {
-    %firstSlot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+  llvm.func @strict_pool_piece_at(%piece: i64, %level: i64) -> !llvm.struct<(i64, i64)> {
+    %zero = llvm.mlir.constant(0 : i64) : i64
+    %isLevel0 = llvm.icmp "eq" %level, %zero : i64
+    %first0Slot = llvm.mlir.addressof @strict_pool_first : !llvm.ptr
+    %first1Slot = llvm.mlir.addressof @strict_pool1_first : !llvm.ptr
+    %firstSlot = arith.select %isLevel0, %first0Slot, %first1Slot : !llvm.ptr
     %first = llvm.load %firstSlot : !llvm.ptr -> i64
-    %chunkSlot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
+    %chk0Slot = llvm.mlir.addressof @strict_pool_chunk : !llvm.ptr
+    %chk1Slot = llvm.mlir.addressof @strict_pool1_chunk : !llvm.ptr
+    %chunkSlot = arith.select %isLevel0, %chk0Slot, %chk1Slot : !llvm.ptr
     %chunk = llvm.load %chunkSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
-    %countSlot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+    %cnt0Slot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+    %cnt1Slot = llvm.mlir.addressof @strict_pool1_count : !llvm.ptr
+    %countSlot = arith.select %isLevel0, %cnt0Slot, %cnt1Slot : !llvm.ptr
     %count = llvm.load %countSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %offset = llvm.mul %piece, %chunk : i64
     %start = llvm.add %first, %offset : i64
@@ -4288,25 +4670,74 @@
     llvm.return %range : !llvm.struct<(i64, i64)>
   }
   // size more items of the current job are done, the last ones wake its caller
-  llvm.func @strict_pool_counted(%size: i64) {
-    %doneSlot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
-    %countSlot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+  llvm.func @strict_pool_counted_at(%size: i64, %level: i64) {
+    %zero = llvm.mlir.constant(0 : i64) : i64
+    %isLevel0 = llvm.icmp "eq" %level, %zero : i64
+    %done0Slot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
+    %done1Slot = llvm.mlir.addressof @strict_pool1_done : !llvm.ptr
+    %doneSlot = arith.select %isLevel0, %done0Slot, %done1Slot : !llvm.ptr
+    %cnt0Slot = llvm.mlir.addressof @strict_pool_count : !llvm.ptr
+    %cnt1Slot = llvm.mlir.addressof @strict_pool1_count : !llvm.ptr
+    %countSlot = arith.select %isLevel0, %cnt0Slot, %cnt1Slot : !llvm.ptr
     %count = llvm.load %countSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %finished = llvm.atomicrmw add %doneSlot, %size seq_cst : !llvm.ptr, i64
     %reached = llvm.add %finished, %size : i64
     %isLast = llvm.icmp "sge" %reached, %count : i64
-    llvm.cond_br %isLast, ^last, ^done
+    %wake = llvm.and %isLast, %isLevel0 : i1
+    llvm.cond_br %wake, ^last, ^done
   ^last:
     llvm.call @strict_pool_finished() : () -> ()
     llvm.br ^done
   ^done:
     llvm.return
   }
+  func.func private @strict_pool1_await(%count: i64) attributes {llvm.passthrough = ["noinline", ["disable-tail-calls", "true"]]} {
+    llvm.call @llvm.eh.unwind.init() : () -> ()
+    %stackPointer = llvm.call_intrinsic "llvm.stacksave.p0"() : () -> !llvm.ptr
+    %low = llvm.ptrtoint %stackPointer : !llvm.ptr to i64
+    %entry = func.call @strict_gc_own_entry() : () -> !llvm.ptr
+    func.call @strict_gc_parked(%entry, %low) : (!llvm.ptr, i64) -> ()
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %doneSlot = llvm.mlir.addressof @strict_pool1_done : !llvm.ptr
+    cf.br ^wait(%zero : i64)
+  ^wait(%spins: i64):
+    %done = llvm.load %doneSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %finished = arith.cmpi sge, %done, %count : i64
+    cf.cond_br %finished, ^done, ^spin
+  ^spin:
+    %patience = arith.constant 2000 : i64
+    %tired = arith.cmpi sge, %spins, %patience : i64
+    cf.cond_br %tired, ^sleep, ^pause
+  ^pause:
+    llvm.call @strict_pause() : () -> ()
+    %counted = arith.addi %spins, %one : i64
+    cf.br ^wait(%counted : i64)
+  ^sleep:
+    %zeroF = arith.constant 0.0 : f64
+    %ms = arith.constant 0.001 : f64
+    %waited = func.call @strict_process_wait(%zeroF, %ms) : (f64, f64) -> f64
+    cf.br ^wait(%spins : i64)
+  ^done:
+    func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
+    return
+  }
   llvm.func @strict_pool_chunk_run(%start: i64, %end: i64) -> i1 {
-    %bodySlot = llvm.mlir.addressof @strict_pool_body : !llvm.ptr
+    %zero = llvm.mlir.constant(0 : i64) : i64
+    %res = llvm.call @strict_pool_chunk_run_at(%start, %end, %zero) : (i64, i64, i64) -> i1
+    llvm.return %res : i1
+  }
+  llvm.func @strict_pool_chunk_run_at(%start: i64, %end: i64, %level: i64) -> i1 {
+    %zero = llvm.mlir.constant(0 : i64) : i64
+    %isLevel0 = llvm.icmp "eq" %level, %zero : i64
+    %body0Slot = llvm.mlir.addressof @strict_pool_body : !llvm.ptr
+    %body1Slot = llvm.mlir.addressof @strict_pool1_body : !llvm.ptr
+    %bodySlot = arith.select %isLevel0, %body0Slot, %body1Slot : !llvm.ptr
     %bodyBits = llvm.load %bodySlot : !llvm.ptr -> i64
     %function = llvm.inttoptr %bodyBits : i64 to !llvm.ptr
-    %contextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %ctx0Slot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %ctx1Slot = llvm.mlir.addressof @strict_pool1_context : !llvm.ptr
+    %contextSlot = arith.select %isLevel0, %ctx0Slot, %ctx1Slot : !llvm.ptr
     %contextBits = llvm.load %contextSlot : !llvm.ptr -> i64
     %context = llvm.inttoptr %contextBits : i64 to !llvm.ptr
     %result = llvm.call %function(%context, %start, %end) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
@@ -4314,13 +4745,22 @@
     %shift = llvm.mlir.constant(48 : i64) : i64
     %errorTag = llvm.mlir.constant(32762 : i64) : i64
     %valueTag = llvm.mlir.constant(32763 : i64) : i64
+    %earlyTag = llvm.mlir.constant(32764 : i64) : i64
     %tag = llvm.lshr %bits, %shift : i64
     %isError = llvm.icmp "eq" %tag, %errorTag : i64
     %isValue = llvm.icmp "eq" %tag, %valueTag : i64
+    %isEarly = llvm.icmp "eq" %tag, %earlyTag : i64
     %failed = llvm.or %isError, %isValue : i1
-    llvm.cond_br %failed, ^failed, ^passed
+    llvm.cond_br %failed, ^failed, ^checkEarly
+  ^checkEarly:
+    llvm.cond_br %isEarly, ^earlyStop, ^passed
+  ^earlyStop:
+    %trueEarly = llvm.mlir.constant(true) : i1
+    llvm.return %trueEarly : i1
   ^failed:
-    %failLockSlot = llvm.mlir.addressof @strict_pool_failure_lock : !llvm.ptr
+    %failLock0 = llvm.mlir.addressof @strict_pool_failure_lock : !llvm.ptr
+    %failLock1 = llvm.mlir.addressof @strict_pool1_failure_lock : !llvm.ptr
+    %failLockSlot = arith.select %isLevel0, %failLock0, %failLock1 : !llvm.ptr
     %zeroLock = llvm.mlir.constant(0 : i64) : i64
     %oneLock = llvm.mlir.constant(1 : i64) : i64
     llvm.br ^spinFail
@@ -4329,8 +4769,12 @@
     %locked = llvm.extractvalue %lockPair[1] : !llvm.struct<(i64, i1)>
     llvm.cond_br %locked, ^checkFail, ^spinFail
   ^checkFail:
-    %failureSlot = llvm.mlir.addressof @strict_pool_failure : !llvm.ptr
-    %failStartSlot = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fail0 = llvm.mlir.addressof @strict_pool_failure : !llvm.ptr
+    %fail1 = llvm.mlir.addressof @strict_pool1_failure : !llvm.ptr
+    %failureSlot = arith.select %isLevel0, %fail0, %fail1 : !llvm.ptr
+    %fStart0 = llvm.mlir.addressof @strict_pool_failure_start : !llvm.ptr
+    %fStart1 = llvm.mlir.addressof @strict_pool1_failure_start : !llvm.ptr
+    %failStartSlot = arith.select %isLevel0, %fStart0, %fStart1 : !llvm.ptr
     %curFail = llvm.load %failureSlot : !llvm.ptr -> i64
     %curStart = llvm.load %failStartSlot : !llvm.ptr -> i64
     %isEmpty = llvm.icmp "eq" %curFail, %zeroLock : i64
@@ -4339,6 +4783,10 @@
     llvm.cond_br %shouldKeep, ^kept, ^unlockFail
   ^kept:
     // only this slot holds the lowest-index Error until the caller of the job reads it
+    %early0 = llvm.mlir.addressof @strict_pool_early_flag : !llvm.ptr
+    %early1 = llvm.mlir.addressof @strict_pool1_early_flag : !llvm.ptr
+    %earlyResetSlot = arith.select %isLevel0, %early0, %early1 : !llvm.ptr
+    llvm.store %zeroLock, %earlyResetSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     llvm.store %start, %failStartSlot : i64, !llvm.ptr
     llvm.store %bits, %failureSlot : i64, !llvm.ptr
     func.call @strict_pin(%result) : (f64) -> ()
@@ -4360,12 +4808,17 @@
     func.call @strict_gc_register(%stackTop, %idle) : (i64, i64) -> ()
     %entry = func.call @strict_gc_own_entry() : () -> !llvm.ptr
     %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %job1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
     %zero = llvm.mlir.constant(0 : i64) : i64
     %one = llvm.mlir.constant(1 : i64) : i64
     // about 0.01 ms of spinning before sleeping: spinning workers slow down the threads sharing their cores
     %limit = llvm.mlir.constant(200 : i64) : i64
-    llvm.br ^wait(%zero, %zero : i64, i64)
-  ^wait(%seen: i64, %spins: i64):
+    llvm.br ^wait(%zero, %zero, %zero : i64, i64, i64)
+  ^wait(%seen: i64, %seen1: i64, %spins: i64):
+    %current1 = llvm.load %job1Slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %changed1 = llvm.icmp "ne" %current1, %seen1 : i64
+    llvm.cond_br %changed1, ^work1(%current1 : i64), ^check0
+  ^check0:
     %current = llvm.load %jobSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %changed = llvm.icmp "ne" %current, %seen : i64
     llvm.cond_br %changed, ^work(%current : i64), ^idle
@@ -4376,15 +4829,20 @@
     func.call @strict_gc_help() : () -> ()
     llvm.call @strict_pause() : () -> ()
     %counted = llvm.add %spins, %one : i64
-    llvm.br ^wait(%seen, %counted : i64, i64)
+    llvm.br ^wait(%seen, %seen1, %counted : i64, i64, i64)
   ^sleep:
-    llvm.call @strict_pool_sleep(%seen) : (i64) -> ()
-    llvm.br ^wait(%seen, %zero : i64, i64)
+    llvm.call @strict_pool_sleep(%seen, %seen1) : (i64, i64) -> ()
+    llvm.br ^wait(%seen, %seen1, %zero : i64, i64, i64)
+  ^work1(%job1: i64):
+    func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
+    llvm.call @strict_pool_run_at(%job1, %one) : (i64, i64) -> ()
+    func.call @strict_gc_idle(%entry) : (!llvm.ptr) -> ()
+    llvm.br ^wait(%seen, %job1, %zero : i64, i64, i64)
   ^work(%job: i64):
     func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
     llvm.call @strict_pool_run(%job) : (i64) -> ()
     func.call @strict_gc_idle(%entry) : (!llvm.ptr) -> ()
-    llvm.br ^wait(%job, %zero : i64, i64)
+    llvm.br ^wait(%job, %seen1, %zero : i64, i64, i64)
   }
   // threads running Strict code (the main thread first, then pool workers), 8 words each: parked (1) or running (0),
   // the lowest stack address a parked thread holds references above, the highest, its thread local roots (words 3-6)
@@ -20252,10 +20710,35 @@
   // Process.RunTools: the pool runs the tool for every argument line at the same time, the results keep their order,
   // a run with a label logs "05.2s: label" (its own time) the moment it ends
   llvm.mlir.global internal constant @strict_tool_label("\0D\00\00\00\00\00\00\00\0D\00\00\00\00\00\00\00%04.1fs: %%s\0A\00") : !llvm.array<30 x i8>
+  func.func private @strict_process_runtoolbatch(%self: f64, %name: f64, %arguments: f64, %options: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %isZero = arith.cmpf oeq, %options, %zero : f64
+    cf.cond_br %isZero, ^defaults, ^fields
+  ^defaults:
+    %defSec = arith.constant 600.0 : f64
+    %defZero = arith.constant 0 : i64
+    %defRes = func.call @strict_process_runtools_limited(%self, %name, %arguments, %defSec, %zero, %defZero) : (f64, f64, f64, f64, f64, i64) -> f64
+    return %defRes : f64
+  ^fields:
+    %ptr = func.call @strict_ptr(%options) : (f64) -> !llvm.ptr
+    %sec = llvm.load %ptr : !llvm.ptr -> f64
+    %lblPtr = llvm.getelementptr %ptr[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %lbl = llvm.load %lblPtr : !llvm.ptr -> f64
+    %limPtr = llvm.getelementptr %ptr[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %limF = llvm.load %limPtr : !llvm.ptr -> f64
+    %lim = arith.fptosi %limF : f64 to i64
+    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %sec, %lbl, %lim) : (f64, f64, f64, f64, f64, i64) -> f64
+    return %res : f64
+  }
   func.func private @strict_process_runtools(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64) -> f64 {
+    %noLimit = arith.constant 0 : i64
+    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %seconds, %labels, %noLimit) : (f64, f64, f64, f64, f64, i64) -> f64
+    return %res : f64
+  }
+  func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64) -> f64 {
     func.call @strict_gc_release() : () -> ()
     %zero = arith.constant 0.0 : f64
-    %size = arith.constant 56 : i64
+    %size = arith.constant 72 : i64
     %count = func.call @strict_list_length(%arguments) : (f64) -> f64
     %results = func.call @strict_list_new(%count, %zero) : (f64, f64) -> f64
     %items = func.call @strict_list_items(%results) : (f64) -> !llvm.ptr
@@ -20276,6 +20759,11 @@
     llvm.store %seconds, %secondsSlot : f64, !llvm.ptr
     %labelsSlot = llvm.getelementptr %context[6] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %labels, %labelsSlot : f64, !llvm.ptr
+    %limitSlot = llvm.getelementptr %context[7] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %limit, %limitSlot : i64, !llvm.ptr
+    %activeSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %zeroActive = arith.constant 0 : i64
+    llvm.store %zeroActive, %activeSlot : i64, !llvm.ptr
     %ran = func.call @strict_parallel(%body, %context, %lines) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
     llvm.call @free(%context) : (!llvm.ptr) -> ()
     %filled = func.call @strict_list_filled(%results, %count) : (f64, f64) -> f64
@@ -20296,6 +20784,11 @@
     %seconds = llvm.load %secondsSlot : !llvm.ptr -> f64
     %labelsSlot = llvm.getelementptr %context[6] : (!llvm.ptr) -> !llvm.ptr, f64
     %labels = llvm.load %labelsSlot : !llvm.ptr -> f64
+    %limitSlot = llvm.getelementptr %context[7] : (!llvm.ptr) -> !llvm.ptr, i64
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %activeSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %zeroLim = arith.constant 0 : i64
+    %hasLimit = arith.cmpi sgt, %limit, %zeroLim : i64
     %labelCount = func.call @strict_list_length(%labels) : (f64) -> f64
     %formatLengths = llvm.mlir.addressof @strict_tool_label : !llvm.ptr
     %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -20309,10 +20802,31 @@
     %more = arith.cmpi slt, %index, %end : i64
     cf.cond_br %more, ^run, ^done
   ^run:
+    cf.cond_br %hasLimit, ^acquire, ^exec
+  ^acquire:
+    %curActive = llvm.load %activeSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %canStart = arith.cmpi slt, %curActive, %limit : i64
+    cf.cond_br %canStart, ^tryAcquire(%curActive : i64), ^pauseAcquire
+  ^tryAcquire(%expected: i64):
+    %nextActive = arith.addi %expected, %one : i64
+    %acqPair = llvm.cmpxchg %activeSlot, %expected, %nextActive acq_rel monotonic : !llvm.ptr, i64
+    %acqWon = llvm.extractvalue %acqPair[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %acqWon, ^exec, ^acquire
+  ^pauseAcquire:
+    %zeroWait = arith.constant 0.0 : f64
+    %pauseMs = arith.constant 0.001 : f64
+    %waited = func.call @strict_process_wait(%zeroWait, %pauseMs) : (f64, f64) -> f64
+    cf.br ^acquire
+  ^exec:
     %at = arith.sitofp %index : i64 to f64
     %line = func.call @strict_list_get(%arguments, %at) : (f64, f64) -> f64
     %begun = func.call @strict_clock() : () -> f64
     %result = func.call @strict_process_runtool(%self, %name, %line, %seconds) : (f64, f64, f64, f64) -> f64
+    cf.cond_br %hasLimit, ^release, ^storeRes
+  ^release:
+    %oldActive = llvm.atomicrmw sub %activeSlot, %one acq_rel : !llvm.ptr, i64
+    cf.br ^storeRes
+  ^storeRes:
     %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%slot, %result) : (!llvm.ptr, f64) -> ()
     %isLabeled = arith.cmpf olt, %at, %labelCount : f64
