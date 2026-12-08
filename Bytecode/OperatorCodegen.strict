@@ -149,14 +149,15 @@ Choice(node Node, block CodeBlock) CodeBlock
 	Plain.Choice(Choose, CodeBlock.Empty).instructions(12).payload is (1)
 	Plain.Choice(Narrowing, CodeBlock.Empty.Declare("x", "Number")).instructions(5).texts.First is "Strict/Error"
 	decision = node.children(0)
-	condition = Condition(decision.children(0), block)
-	name = "conditional" + (condition.nextId - 1)
-	narrowed = ErrorCodegen(values).Narrow(decision.children(0), condition)
-	chosen = ErrorCodegen(values).Handle(decision.children(1), narrowed).Chosen(name, condition.nextId - 1)
-	isNarrowed = narrowed.scope.names.Length > condition.scope.names.Length
+	checked = Condition(decision.children(0), block)
+	name = "conditional" + (checked.nextId - 1)
+	type = values.TypeOf(node, block)
+	narrowed = ErrorCodegen(values).Narrow(decision.children(0), checked)
+	chosen = ConversionCodegen(values).ChoiceBranch(decision.children(1), type, narrowed).Chosen(name, checked.nextId - 1)
+	isNarrowed = narrowed.scope.names.Length > checked.scope.names.Length
 	target = isNarrowed then decision.children(0).children(0).text else ""
-	restored = isNarrowed then chosen.Declare(target, condition.scope.TypeOf(target)) else chosen
-	ErrorCodegen(values).Handle(node.children(1), restored).Joined(name, chosen.nextId - 1)
+	restored = isNarrowed then chosen.Declare(target, checked.scope.TypeOf(target)) else chosen
+	ConversionCodegen(values).ChoiceBranch(node.children(1), type, restored).Joined(name, chosen.nextId - 1)
 Logical(node Node, block CodeBlock) CodeBlock
 	Plain.Logical(Node("", "and", (One, One)), CodeBlock.Empty).instructions(4).kind < InstructionType.JumpToIdIfTrue
 	Plain.Logical(Node("", "or", (One, One)), CodeBlock.Empty).instructions(4).kind is InstructionType.JumpToIdIfTrue

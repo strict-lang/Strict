@@ -224,10 +224,14 @@ ConditionalType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(Node("Binary", "<", (Node("Missing", ""), ToText)), NoShape, NoShape) is "Text"
 	NoInference.ConditionalType(Node("Binary", "then", (NoNode, NoNode)), NoShape, NoShape) is "y"
 	NoInference.TypeOf(Parser(Tokenizer("true then other else 1").Tokens).Parse, NoShape, NoShape) is "Number"
+	NoInference.TypeOf(Parser(Tokenizer("true then Range(3) else Numbers").Tokens).Parse, NoShape, NoShape) is "Numbers"
 	if node.text is "then"
 		return TypeOf(node.children(1), scope, current)
 	thenType = TypeOf(node.children(0), scope, current)
-	thenType is in ("Error", "Unknown") then TypeOf(node.children(1), scope, current) else thenType
+	if thenType is in ("Error", "Unknown")
+		return TypeOf(node.children(1), scope, current)
+	elseType = thenType is "Range" then TypeOf(node.children(1), scope, current) else ""
+	types.IsPlural(elseType) then elseType else thenType
 Converter(source Text, type Text) Text
 	Colors.Converter("Text", "Text") is "" and Colors.Converter("Number", "Text") is ""
 	Colors.Converter("Text", "Number") is "" and Colors.Converter("Hash", "Color") is ""

@@ -216,3 +216,10 @@ Replace(call Node) Node
 	if call.children.Length < 2 or call.children(1).Kind is not "Reassignment" or names.Length is 0
 		return call
 	Instantiation(values.inference.types).Copy(call, names)
+ChoiceBranch(branch Node, type Text, block CodeBlock) CodeBlock
+	Plain.ChoiceBranch(Ranged, "Numbers", CodeBlock.Empty).instructions.Last.kind is InstructionType.LoadVariableToRegister
+	Plain.ChoiceBranch(ValueCodegen.One, "Number", CodeBlock.Empty).instructions.Length is 1
+	(1 is 1 then Range(0, 3) else List(Number)).Length is 3 and (1 is 2 then Range(0, 3) else (4, 5)).Sum is 9
+	(1 is 2 then List(Number) else Range(2, 5)).Sum is 9
+	isRanged = values.inference.types.IsPlural(type) and values.TypeOf(branch, block) is "Range"
+	ErrorCodegen(values).Handle(isRanged then Elements(branch, type, block) else branch, block)
