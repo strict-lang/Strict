@@ -16,10 +16,11 @@ Link(base Text, executable Text) Text
 	compiled = Compile(base)
 	if compiled is not ""
 		return compiled
+	folder = Release(base).Parent
 	sources = NativeSources(tools.natives).Objects(Platform.Web, tools.root)
 	page = " --shell-file " + tools.Quote(Shell(base))
 	Release(base).Creat(Path(executable).PathOnly.text)
-	inputs = tools.PartObjects(base + ".web") + sources + Script(base) + page + Runtime
+	inputs = tools.PartObjects(base + ".web") + sources + Preload(folder, base) + Script(base) + page + Runtime
 	output = " -o " + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Optimize(executable)
@@ -100,6 +101,23 @@ Runtime Text
 Script(base Text) Text
 	Missing.Script("Compiler/output/missing") is ""
 	File(base + ".shaders.js").Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
+Preload(folder Text, base Text) Text
+	Missing.Preload("Compiler/output/missing", "Compiler/output/missing") is ""
+	files = ContentFiles(folder + "/Content", "Content")
+	if files.Length is 0
+		return ""
+	File(base + ".pre.js").Write("Module['strictContentFiles'] = [" + Text.Combine(files, ",") + "];")
+	" --pre-js " + tools.Quote(base + ".pre.js")
+ContentFiles(folder Text, prefix Text) Texts
+	Missing.ContentFiles("Compiler/output/missing", "Content").Length is 0
+	if Directory.Exists(folder) is false
+		return List(Text)
+	mutable found = List(Mutable(Text))
+	for Directory.Files(folder)
+		found.Add("\"" + prefix + "/" + Path(value).FileName.text + "\"")
+	for Directory.Directories(folder)
+		found = found + ContentFiles(value, prefix + "/" + Path(value).FileName.text)
+	found
 InstallLines Texts
 	Missing.InstallLines.First is "git clone --depth 1 https://github.com/emscripten-core/emsdk.git C:/s/Tools/emsdk"
 	Missing.InstallLines(1) is "C:/s/Tools/emsdk/emsdk install latest"
