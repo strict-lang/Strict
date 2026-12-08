@@ -82,6 +82,8 @@ CanWarm(execute Execute, path Text) Boolean
 	"$Broken" is in execute.seedSignatures or Has(execute.seedTypes, execute.known, path, execute.selection)
 RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean) Answer
 	AnswerCache.RunWarm(Execute, List(Text), "./Any.strict", false).code is 0
+	if execute.seedTypes.Length is 0
+		return Answer(0, execute.known)
 	tested = execute.TestTypes(execute.seedTypes, path, isQuiet)
 	code = "$Broken" is in execute.seedSignatures then 1 + tested.code else tested.code
 	Answer(tested, code = code, files = files, Types = execute.seedTypes, signatures = execute.seedSignatures)
