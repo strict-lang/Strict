@@ -23,10 +23,15 @@ Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text
 	Absent.Test(List(Text) + "1", 1, Execute, Head, List(Text) + "./Any.strict").files is ("./Any.strict")
 	if at >= tails.Length
 		return Answer(0, execute.known, files = files, inferred = InferenceCache(execute.inferred, isVerified = false))
-	File(FileCompiler.Normalize(request.rest(0))).InMemory(Source(head, tails(at)))
+	path = FileCompiler.Normalize(request.rest(0))
+	File(path).InMemory(Source(head, tails(at)))
 	logger.Log("Candidate " + (at + 1))
 	reused = Reuse(files, names)
 	isRepeated = reused.Length > 0 and IsRepeated(execute, last, tails(at), head)
+	warm = WarmCandidate(execute, path, request.rest(1), files, names)
+	if isRepeated and warm.CanRun
+		rest = Test(tails, at + 1, execute, head, files, names, last)
+		return Answer(rest, code = rest.code + warm.Run(head, tails(at), Judge(head, tails(at))).code.Minimum(1))
 	tried = Execute(execute, judged = isRepeated then Judge(head, tails(at)) else 0)
 	answer = tried.Serve(request.rest(0), request.rest(1), false, reused)
 	isBuilt = answer.files.Length > 0

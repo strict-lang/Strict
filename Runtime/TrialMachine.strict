@@ -75,3 +75,19 @@ Stage(trial TypeEntry, folder Text) Machine slow
 	mutable places = machine.places
 	places(trial.Name) = 0
 	Machine(machine, types = types, prototypes = ConstantCache(fresh), folder = folder, sources = sources, places = places)
+WithMethod(method MethodEntry) Machine slow
+	Counted.WithMethod(Counting.First.methods.First).types.First.Name is Counting.First.Name
+	trial = rewritten.First
+	inlined = MethodEntry(method, instructions = Inliner(rewritten).Expand(trial, method.instructions, 3))
+	tailed = TailCalls(rewritten).Loop(trial, inlined)
+	resolved = Resolver(rewritten).Methods(TypeEntry(trial, methods = List(MethodEntry) + tailed)).First
+	seeded = TypeEntry(trial, methods = List(MethodEntry) + resolved)
+	loads = ConstantLoads(List(TypeEntry) + seeded, machine.prototypes.entries.Length)
+	updated = Replace(machine.types.First.methods, loads.Rewritten.First.methods.First)
+	first = TypeEntry(machine.types.First, methods = updated)
+	types = (List(TypeEntry) + first) + machine.types.Slice(1, machine.types.Length - 1)
+	Machine(machine, types = types, prototypes = ConstantCache(machine.prototypes.entries + loads.Decoded))
+Replace(methods List(MethodEntry), replacement MethodEntry) List(MethodEntry)
+	Counted.Replace(Counting.First.methods, Counting.First.methods.First) is Counting.First.methods
+	for methods
+		value.Name is replacement.Name and value.parameters is replacement.parameters then replacement else value

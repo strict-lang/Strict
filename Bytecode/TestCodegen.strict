@@ -4,6 +4,7 @@ has selection Text = ""
 has kept List(MethodEntry) = List(MethodEntry)
 constant Everything = "**"
 constant Unmarked = "*unit"
+constant Fast = "*fast"
 constant Overran = ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place")
 constant Even = TestCodegen(TypeCodegen("Strict/Even", ("IsEven(number Number) Boolean", "\tIsEven(2) is true", "\tnumber % 2 is 0"), TypeCodegen.NoTypes, List(Text)))
 constant Inner = TypeCodegen(Even.types, fullName = "Strict/Compiler/Even")
@@ -72,10 +73,10 @@ IsIncluded(line Text) Boolean
 	Inward.IsIncluded("IsEven Boolean") and Inward.IsIncluded("Loaded Numbers slow") is false
 	TestCodegen(Inner).IsIncluded("IsEven Boolean") is false
 	header = HeaderTokens(Tokenizer(line).Tokens)
-	matched = selection is in ("", "*", Unmarked, Everything, header.tokens(0), Everything + header.tokens(0))
+	matched = selection is in ("", "*", Unmarked, Everything, Fast, header.tokens(0), Everything + header.tokens(0))
 	isAllowed = header.tokens.Last is not "native" or selection.StartsWith(Everything)
 	isSlow = selection is Unmarked then header.ReturnsSlow else TypeSource.IsSlow(types.fullName, header)
-	matched and isAllowed and (selection is in ("", Unmarked) and isSlow) is false
+	matched and isAllowed and (selection is in ("", Unmarked, Fast) and isSlow) is false
 Method(start Number, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Method(0, Counter).instructions.Index(EvenFailed) > 0
 	Even.Method(0, Counter).instructions.Index(EvenPassed) > 0
@@ -120,7 +121,8 @@ Check(test Node, method Text, block CodeBlock, generator ValueCodegen = TypeCode
 	place = Place(test, method)
 	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), place)
 	chosen = generator.target.fullName is "" then types.Generator else generator
-	compared = Compare(StepRounding(chosen).Round(test, timed), timed, chosen)
+	rounding = StepRounding(chosen)
+	compared = Compare(rounding.HasStep then rounding.Round(test, timed) else test, timed, chosen)
 	reported = Pass(compared.Declare(ErrorCodegen.FailureMarker, ""), place, failure)
 	jumped = reported.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, reported.nextId)).WithNextId
 	failed = jumped.Add(InstructionEntry.Jump(InstructionType.JumpEnd, failure))
@@ -136,9 +138,12 @@ Report(finished CodeBlock, place Text, isDeclared Boolean) CodeBlock slow
 	target = end is "" then counted.nextId else end to Number
 	skip = counted.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, target)).WithNextId
 	quick = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
-	error = InstructionEntry.Print("Test error: " + place)
-	printed = Get(isDeclared then quick.Add(error) else TimeTest(quick, "Test failed: " + place))
-	TestReports.Count(printed, 1).Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1))
+	fail = isDeclared then quick.Add(InstructionEntry.Print("Test error: " + place)) else quick
+	after = TestReports.Count(Get(isDeclared then fail else TimeTest(fail, "Test failed: " + place)), 1)
+	if selection is Fast
+		fast = after.Load(InstructionEntry.LoadBoolean(after.register, true))
+		return fast.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, target))
+	after.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1))
 IsBudgeted(block CodeBlock) Boolean
 	Even.IsBudgeted(Counter) is false and Even.IsBudgeted(Budgeted)
 	TestCodegen(Even.types, false, Everything).IsBudgeted(Budgeted) is false
@@ -181,7 +186,7 @@ TimeTest(block CodeBlock, message Text) CodeBlock slow
 	Even.TimeTest(Counter, "x").instructions(0).texts is ("elapsed")
 	Even.TimeTest(Counter, "x").instructions(1) is TookCall
 	TestCodegen(Even.types, true).TimeTest(Counter, "x").instructions.Last.texts is ("x")
-	if isQuiet
+	if isQuiet or selection is Fast
 		return block.Add(InstructionEntry.Print(message))
 	elapsed = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "elapsed"))
 	signature = (types.fullName, Runner + "Took", "Strict/Text", "elapsed")

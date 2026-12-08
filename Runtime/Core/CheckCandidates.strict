@@ -1,23 +1,24 @@
 has logger
 constant Folder = "obj/TestCandidates"
 constant Head = ("has number", "Go(first Number) Number", "	Candidated(1).Go(1) is 2")
-constant Kinds = ("	first + 1", "	first.Foo", "	first + 2", "	first +")
-constant Codes = ("G", "B", "W", "P")
-constant Orders = ("GBG", "GPG", "BGG", "GGB", "GBBG", "GWG", "WBG", "BBB", "PGPG", "GBPWG", "G")
+constant Kinds = ("	first + 1", "	first.Foo", "	first + 2", "	first +", "	first + 1\n\n	first + 1", "	Color(1, 0, 0).Red > 0 then 2 else 1")
+constant Codes = ("G", "B", "W", "P", "E", "M")
+constant Orders = ("GBG", "GPG", "BGG", "GGB", "GBBG", "GWG", "WBG", "BBB", "PGPG", "GBPWG", "G", "GEG", "GMG")
 Run Number
 	Directory.Create(Folder)
 	File(Folder + "/Candidated.strict").Write(Head)
 	for Orders
 		Check(value)
+	Check("GWG", " fail-fast")
 	Directory.Delete(Folder)
 	CheckBatch.CheckAll
 	logger.Log("Every candidate is judged in every order of building and other ones")
 	0
-Check(order Text) slow
+Check(order Text, extra = "") slow
 	File(Folder + "/Bodies.txt").Write(Text.Combine(Bodies(order), "\n---\n"))
-	call = "test " + Folder + "/Candidated.strict candidates:" + Folder + "/Bodies.txt"
+	call = "test " + Folder + "/Candidated.strict candidates:" + Folder + "/Bodies.txt" + extra
 	result = CheckTests.RunTests(call, CheckTests.Alone)
-	good = order.Split("G").Length - 1
+	good = order.Split("G").Length - 1 + (order.Split("M").Length - 1)
 	isJudged = Count(result.Output, "Candidate ") is order.Length and result.exitCode is order.Length - good
 	if isJudged is false or Count(result.Output, "All tests passed in ") is not good
 		return Error("CandidatesNotJudged: " + order + " exit " + result.exitCode + "\n" + result.Output + result.error)

@@ -25,6 +25,19 @@ Round(node Node, block CodeBlock) Node
 		return Read(rebuilt, block)
 	isComparison = node.Kind is "Binary" and node.text is in ("<", ">", "<=", ">=", "is", "is not")
 	isComparison then Compare(rebuilt, block) else rebuilt
+HasStep Boolean
+	Plain.HasStep is false and Stepping.HasStep
+	for values.inference.types.parameters
+		if HasStepInNames(value.names)
+			return true
+	false
+HasStepInNames(names Texts) Boolean
+	HasStepInNames(List(Text) + "x") is false
+	HasStepInNames(List(Text) + "x step")
+	for names
+		if value.EndsWith(" step")
+			return true
+	false
 Read(node Node, block CodeBlock) Node
 	Plain.Read(Price, CodeBlock.Empty) is Price
 	Stepping.Read(Price, Empty) is Plain.Wrap(Price, "0.01")

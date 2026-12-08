@@ -1,7 +1,7 @@
 has rest Texts
 constant Seeded = TestRequest(("Compiler/Seed.strict", ".", "unit"))
 constant Shown = TestRequest(("a.strict", ".", "shown"))
-constant Flags = ("native", "lines", "values", "trace", "profile", "sampled", "--no-recursive", "mutations", "full", "shown")
+constant Flags = ("native", "lines", "values", "trace", "profile", "sampled", "--no-recursive", "mutations", "full", "shown", "fail-fast")
 Options Texts
 	TestRequest(("A.strict", ".")).Options.Length is 0 and TestRequest(("A.strict", ".", "unit")).Options is ("unit")
 	rest.Length > 2 then rest.Slice(2, rest.Length - 2) else List(Text)
@@ -15,11 +15,14 @@ Option Text
 Selection Text
 	TestRequest((".", ".", "native", "--no-recursive")).Selection is "*"
 	TestRequest(("a.strict", ".", "unit")).Selection is ""
+	TestRequest(("a.strict", ".", "unit", "fail-fast")).Selection is TestCodegen.Fast
 	TestRequest(("a.strict", ".", "mutations")).Selection is "*"
 	TestRequest(("a.strict", ".", "Merged")).Selection is "Merged"
 	TestRequest(("a.strict", ".", "shown")).Selection is "*"
 	TestRequest(("a.strict", ".", "candidates:b.txt")).Selection is "*"
 	TestRequest(("Math", ".", "native")).Selection is "*"
+	if "fail-fast" is in Options
+		return TestCodegen.Fast
 	if Directory.Exists(rest(0)) and "native" is not in Options or IsWhole
 		return IsWhole and IsInternal then TestCodegen.Unmarked else ""
 	for Options
@@ -68,8 +71,10 @@ IsMutating Boolean
 	TestRequest(("a.strict", ".", "unit")).IsMutating is false
 	TestRequest(("a.strict", ".", "shown")).IsMutating is false
 	TestRequest(("a.strict", ".", "candidates:b.txt")).IsMutating is false
+	TestRequest(("a.strict", ".", "fail-fast")).IsMutating is false
 	TestRequest(("a.strict", ".", "unit", "mutations")).IsMutating
-	"mutations" is in Options or "unit" is not in Options and "shown" is not in Options and Candidates is ""
+	isFlagged = "shown" is not in Options and "fail-fast" is not in Options and Candidates is ""
+	"mutations" is in Options or "unit" is not in Options and isFlagged
 IsWhole Boolean
 	TestRequest(("a.strict", ".", "mutations")).IsWhole is false
 	TestRequest(("a.strict", ".", "unit")).IsWhole

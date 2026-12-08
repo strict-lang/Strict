@@ -1,0 +1,53 @@
+has execute Execute
+has path Text
+has root Text
+has files Texts
+has names Texts
+CanRun Boolean
+	not WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).CanRun
+	execute.trial.rewritten.Length > 0 and execute.seedTypes.Length > 0 and not execute.isMutating and IsFastSelection
+IsFastSelection Boolean
+	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).IsFastSelection
+	execute.selection is "" or execute.selection is "*" or execute.selection is TestCodegen.Fast
+Run(head Text, tail Text, judged Number) Answer slow
+	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).Run("", "", 0).code is 1
+	lines = CandidateBatch.Source(head, tail).Split("\n")
+	syntax = SyntaxIssue(lines)
+	if syntax.Length > 0
+		return Fail(syntax)
+	inference = execute.inferred.Of(files, path).Result.joined
+	issues = ResolveCheck.Resolve(path, inference, judged)
+	issues.Length > 0 then Fail(issues(0)) else CompileAndTest(lines, inference)
+SyntaxIssue(lines Texts) Text
+	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).SyntaxIssue("") is ""
+	ascii = Ascii.Issue(path, lines)
+	if ascii.Length > 0
+		return ascii
+	badLine = FileCompiler.Unparsable(lines)
+	badLine >= 0 then ResolveCheck.Locate(path, badLine + 1, FileCheck.Problem(lines, badLine)) else ""
+CompileAndTest(lines Texts, inference TypeInference) Answer slow
+	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).CompileAndTest(List(Text), TypeInference).code is 1
+	header = ResolveCheck.LastHeader(TypeShape(lines))
+	if header < 0
+		return Answer(1, execute.known)
+	fullName = FileCompiler.FullNames(List(Text) + path, root)(0)
+	method = TypeCodegen(fullName, lines, inference, names, false).Method(header)
+	if method is Error
+		problem = BrokenMethods(FileCompiler(false, execute.selection), path, root).CodegenIssue(lines, header, method.Name)
+		return Fail(problem)
+	RunMachine(execute.trial.WithMethod(method))
+RunMachine(machine Machine) Answer slow
+	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).RunMachine(Machine).code is 0
+	if machine.types.Length is 0
+		return Answer(0, execute.known)
+	home = Directory.Current
+	counted = Machine(machine, isQuiet = false, quietUntil = 0).RunTests(machine.types.First.Name)
+	failed = SlowTests.Total(counted)
+	Directory.Change(home)
+	all = SlowTests.CountFirst(execute.seedTypes)
+	logger.Log(Execute.Summary(failed, path, false, SlowTests.Slow(counted), 0, SlowTests.Total(all)))
+	Answer(failed, execute.known)
+Fail(issue Text) Answer
+	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).Fail("").code is 1
+	logger.Log(issue)
+	Answer(1, execute.known)
