@@ -27,6 +27,8 @@ SyntaxIssue(lines Texts) Text
 	badLine >= 0 then ResolveCheck.Locate(path, badLine + 1, FileCheck.Problem(lines, badLine)) else ""
 CompileAndTest(lines Texts, inference TypeInference) Answer slow
 	WarmCandidate(Execute, "./Any.strict", ".", List(Text), List(Text)).CompileAndTest(List(Text), TypeInference).code is 1
+	if lines.Length is 0
+		return Answer(1, execute.known)
 	header = ResolveCheck.LastHeader(TypeShape(lines))
 	if header < 0
 		return Answer(1, execute.known)
