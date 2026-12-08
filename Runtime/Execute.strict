@@ -126,13 +126,23 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet) else 1, known)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
-	if AnswerCache.IsWarm(value, path)
-		return AnswerCache.Wrap(TestTypes(seedTypes, FileCompiler.Normalize(path), isQuiet), value)
-	FolderServe(value).ServeFile(path, root, isQuiet, sources)
+	normalized = FileCompiler.Normalize(path)
+	files = Source(path, root, sources)
+	checked = BinarySources(files).Stamped(sourceStamps)
+	isSameSet = inferred.entries.Length is 0 or inferred.Fitting(files, normalized).folder is not ""
+	indexed = checked.Indexed
+	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	seeded = Execute(base, known = LinkCache(root).At(files, checked.stamps, known, isSameSet), sourceStamps = indexed)
+	joined = isSameSet then inferred.Of(files, normalized) else inferred
+	current = isSameSet then joined.Result.joined else InferenceDisk(root).Load(files, indexed)
+	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
+	if answer.code is 0 and isQuiet is false and quietUntil is 0
+		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
+	AnswerCache.Save(answer, LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), indexed, joined)
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
 	begun = Process.Elapsed
 	if isTested and isMutating is false and IsEdited(path) is false and AnswerCache.Has(seedTypes, known, path, selection)
-		return Answer(TestTypes(seedTypes, path, isQuiet), files = files, Types = seedTypes)
+		return Answer(TestTypes(seedTypes, path, isQuiet), files = files, Types = seedTypes, signatures = seedSignatures)
 	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0

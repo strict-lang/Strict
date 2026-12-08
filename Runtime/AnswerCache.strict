@@ -44,27 +44,6 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	entry = types.First.Name
 	full = Path(Directory.Current).FileName.text + "/" + entry + ":"
 	TypeEntry.ShortName(entry) is ResolveCheck.TypeName(path) and (entry + ":" is in known or full is in known)
-IsWarm(execute Execute, path Text) Boolean
-	AnswerCache.IsWarm(Execute, "./Any.strict") is false
-	if execute.isMutating or execute.IsEdited(path) or IsCurrent(execute.sourceStamps) is false
-		return false
-	Has(execute.seedTypes, execute.known, FileCompiler.Normalize(path), execute.selection)
-IsCurrent(stamps Dictionary(Text, Number)) Boolean
-	AnswerCache.IsCurrent(Dictionary(Text, Number)) is false
-	AnswerCache.IsCurrent(Dictionary(("./Missing.strict", 1))) is false
-	if stamps.Length is 0
-		return false
-	for stamps
-		if BinarySources.Stamp(value.Key) is not value.Value
-			return false
-	true
-Wrap(tested Answer, execute Execute) Answer
-	AnswerCache.Wrap(Answer.Character, Execute).Types.Length is 0
-	Answer(tested, Types = execute.seedTypes, signatures = execute.seedSignatures, stamps = execute.sourceStamps)
-Seed(execute Execute, isSameSet Boolean, known Dictionary(Text, TypeEntry), stamps Dictionary(Text, Number)) Execute
-	AnswerCache.Seed(Execute, true, Dictionary(Text, TypeEntry), Dictionary(Text, Number)).seedTypes.Length is 0
-	base = isSameSet then execute else Execute(execute, seedTypes = List(TypeEntry), seedSignatures = List(Text))
-	Execute(base, known = known, sourceStamps = stamps)
 Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred InferenceCache) Answer
 	AnswerCache.Save(Answer.Character, 0, Dictionary(Text, Number), InferenceCache.None).code is 0
 	Answer(answer, code = code, stamps = stamps, inferred = inferred)
