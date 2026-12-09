@@ -163,7 +163,7 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
 	started = Process.Elapsed
-	if selection is ""
+	if selection is "" and Baseline(Mutants(path)).IsPure(linked.entries)
 		Store(BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes)
 	if selection is "*"
 		SlowTests.Pass(path, unit)

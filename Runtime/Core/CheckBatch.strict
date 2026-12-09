@@ -16,6 +16,9 @@ constant MixedMid = ("A3(first Number) Number", "	A3(1) is 1", "	missingBatchNam
 constant MixedTail = ("A5(first Number, second Number) Number", "	A5(2, 3) is 5", "	first + second + 1", "A6(first Number) Number", "	A6(4) is 8", "	first * 2", "A7(first Number) Number", "	A7(1) is 1", "	A0(1, 2)", "	first")
 constant ExpectedErrors = (":line 6: ParsingFailed: first +", ":line 9: TypeNotFound: UnknownBatchType", ":line 12: NameNotFound: missingBatchName", ":line 15: UnusedValueMustBeRemoved: first + 2", ":line 25: ResultMustBeUsed: A0(1, 2)")
 constant ExpectedTests = ("Test passed: A0(2, 3) is 5 in A0 at ", ":line 2 ", "Test failed: A5(2, 3) is 5 in A5 at ", ":line 18 ", "Test passed: A6(4) is 8 in A6 at ", ":line 21 ")
+constant MutateReadLine = "	before = File(\"obj/TestBatch/shared.txt\").ReadText"
+constant MutateWriteLine = "	ignore(File(\"obj/TestBatch/shared.txt\").Write(\"mutated\"))"
+constant BaseWriteLine = "	ignore(File(\"obj/TestBatch/BaseHelper.strict\").Write(\"Helper Number\\n\\t30\"))"
 Run Number
 	CheckAll
 	0
@@ -26,7 +29,7 @@ CheckAll slow
 	ChurnWarmServer
 	CheckSlowStop
 	CheckFailStop
-	CheckWarmBatch
+	CheckRefusals
 	CheckMixedBatch
 	Directory.Delete(Root)
 ChurnWarmServer slow
@@ -77,6 +80,38 @@ CheckWarmBatch slow
 	File(helper).Write(("Helper Number", "	20"))
 	File(three).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
 	CheckTests.CheckFail(CheckTests.RunTests("test " + three + " unit", Served), "1 tests failed", "WarmRefuse")
+CheckRefusals slow
+	CheckWarmBatch
+	CheckImpureRefuse
+	CheckSharedMutation
+CheckImpureRefuse slow
+	state = Root + "/state.txt"
+	impure = Root + "/BatchImpure.strict"
+	randFile = Root + "/BatchRandom.strict"
+	File(state).Write("10")
+	File(impure).Write(("ReadState Text", "	ReadState is \"10\"", "	File(\"obj/TestBatch/state.txt\").ReadText"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + impure + " unit", Served), "Test passed:", "Impure1")
+	File(state).Write("20")
+	CheckTests.CheckFail(CheckTests.RunTests("test " + impure + " unit", Served), "1 tests failed", "ImpureRefuse")
+	File(randFile).Write(("Roll Number", "	Roll < 100", "	100.Random"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + randFile + " unit", Served), "Test passed:", "Rand1")
+	CheckTests.CheckPass(CheckTests.RunTests("test " + randFile + " unit", Served), "Test passed:", "Rand2")
+CheckSharedMutation slow
+	shared = Root + "/shared.txt"
+	mutator = Root + "/BatchMutate.strict"
+	reader = Root + "/BatchRead.strict"
+	File(shared).Write("initial")
+	File(mutator).Write(("Step Text", "	Step is \"initial\"", MutateReadLine, MutateWriteLine, "	before"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + mutator + " unit", Served), "Test passed:", "Mutate1")
+	File(reader).Write(("ReadShared Text", "	ReadShared is \"mutated\"", "	File(\"obj/TestBatch/shared.txt\").ReadText"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + reader + " unit", Served), "Test passed:", "MutateRead")
+	CheckTests.CheckFail(CheckTests.RunTests("test " + mutator + " unit", Served), "1 tests failed", "MutateRefuse")
+	mutBase = Root + "/BatchMutateBase.strict"
+	readBase = Root + "/BatchReadBase.strict"
+	File(mutBase).Write(("UpdateBase Number", "	UpdateBase is 1", BaseWriteLine, "	1"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + mutBase + " unit", Served), "Test passed:", "MutBase")
+	File(readBase).Write(("CheckBase Number", "	CheckBase is 30", "	BaseHelper.Helper"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + readBase + " unit", Served), "Test passed:", "ReadBase")
 CheckMixedBatch slow
 	File(MixedFile).Write(MixedHead + MixedMid + MixedTail)
 	VerifyMixed(CheckTests.RunTests("test " + MixedFile + " unit", CheckTests.Alone), "MixedAlone")

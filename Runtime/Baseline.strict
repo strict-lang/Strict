@@ -126,6 +126,13 @@ IsReaching(method MethodEntry, reaching Texts) Boolean
 			if mutants.IsInputCall(value) or value.texts(1) is "Random" or name is in reaching
 				return true
 	false
+IsPure(types List(TypeEntry)) Boolean
+	Sampled.IsPure(List(TypeEntry) + Rolling) is false
+	Sampled.IsPure(Used) and Sampled.IsPure(Specialized)
+	if types.Length is 0
+		return true
+	runner = mutants.Runner(types.First)
+	runner.Name is "" or IsReaching(runner, Reaching(types)) is false
 Pick(methods List(MethodEntry)) List(MethodEntry)
 	Sampled.Pick((Reader, Calling, Reader, Calling)).Length is 3
 	Baseline(Mutants("a.strict", isWhole = true)).Pick((Reader, Calling, Reader, Calling)).Length is 4
