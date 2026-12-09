@@ -24,7 +24,7 @@ Run(folder Text, root Text) Number
 	before = Process.Elapsed
 	cycles = isSingle then 0 else Log(folder, AcyclicDependencies(root).Issues(parts))
 	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder, reached).Count
-	issues = issues + cycles + ProjectRules(root).Check(folder) + excused
+	issues = issues + cycles + ProjectRules(root).Check(folder) + excused + Log(folder, FolderReadme(folder).Issues)
 	Phases.Report("Check dependency cycles and project rules", before)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed

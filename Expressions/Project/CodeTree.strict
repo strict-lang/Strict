@@ -12,15 +12,23 @@ Folders Texts slow
 	Directory.Create("Compiler/output/Targeted/Code") is not Error
 	File("Compiler/output/Targeted/Code/Kept.strict").Write("has number") is not Error
 	CodeTree("Compiler/output/Targeted").Folders is List(Text) + "Compiler/output/Targeted/Code"
+	Collect(SeenList)
+SeenList Texts slow
+	Outside.SeenList is ("+.")
 	rules = Rules
 	stamp = rules + " " + File(rules).Modified
 	kept = Recall(stamp)
 	seen = rules is "" then List(Text) + "-." else Seen(List(Text) + ".", kept)
 	if Tracking.Unknown is in seen or "-." is in seen
-		return Collect(Seen(List(Text) + ".", List(Text), true))
+		return Seen(List(Text) + ".", List(Text), true)
 	if seen is not kept
 		Remember(stamp, seen)
-	Collect(seen)
+	seen
+SeenFolders Texts slow
+	"." is in CodeTree(".").SeenFolders
+	for SeenList
+		if value.StartsWith("+")
+			Full(value.Substring(1))
 Rules Text slow
 	CodeTree("./Math").Rules is "./Math/../.gitignore" and CodeTree(".").Rules is "./.gitignore"
 	CodeTree(Directory.Temporary).Rules is ""
