@@ -5,6 +5,9 @@ has owners Numbers = List(Number)
 has shared Texts = List(Text)
 has placed Numbers = List(Number)
 has ends Numbers = List(Number)
+has nowhere Texts = List(Text)
+has sharedMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has declMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Sample = MlirParts(MlirSplit.Sample).Laid
 constant Swapped = MlirParts(Sample, owners = (1, 0))
 constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Sample.split.Own(Sample.starts, (1, 0), 1))
@@ -28,8 +31,11 @@ Laid MlirParts
 	common = scan.shared
 	lines = Reachable(scan.starts, common)
 	keptEnds = scan.SelectEnds(lines)
-	laid = MlirParts(split, lines, split.Declarations(lines), Owners(lines, keptEnds))
-	MlirParts(laid, shared = common, placed = split.Place(common), ends = keptEnds)
+	decls = split.Declarations(lines)
+	placing = split.Place(common)
+	laid = MlirParts(split, lines, decls, Owners(lines, keptEnds), common, placing, keptEnds)
+	indexed = scan.IndexNames(common)
+	MlirParts(laid, nowhere = scan.Nowhere(common, placing), sharedMap = indexed, declMap = scan.IndexNames(decls))
 Reachable(entries Numbers, common Texts) Numbers
 	Sample.Reachable(Sample.starts, Sample.shared) is Sample.starts
 	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared).Length is 3
@@ -68,7 +74,7 @@ Follow(name Text, callers Dictionary(Text, Text), depth Number) Text
 	Helped.Follow("Ab_Help_0", Dictionary(("Ab_Help_0", "Ab_Go_0")), 0) is "Ab_Go_0"
 	Helped.Follow("Ab_Help_0", Dictionary(("Ab_Help_0", Many)), 0) is "Ab_Help_0"
 	depth > 8 or name is not in callers or callers(name) is Many then name else Follow(callers(name), callers, depth + 1)
-Part(index Number, data Texts, owned Texts) Text
+Part(part Number, data Texts, owned Texts) Text
 	Second.IndexOf("  func.func private @B(f64) -> f64\n") > 0
 	Second.IndexOf("  func.func @A() -> f64 {\n") > 0
 	Second.IndexOf("  llvm.func @printf(!llvm.ptr, ...) -> i32\n") > 0
@@ -76,8 +82,15 @@ Part(index Number, data Texts, owned Texts) Text
 	Second.EndsWith("\n}")
 	Second.IndexOf("module {\n" + MlirSplit.Tricky + "\n") is 0
 	used = Used(data + owned)
-	declared = split.Externals(index, shared, placed, used) + split.Others(declarations, owners, index, used)
-	Text.Combine((List(Text) + "module {") + data + declared + owned + "}", "\n")
+	if sharedMap.Length is 0 and declMap.Length is 0
+		declared = split.Externals(part, shared, placed, used) + split.Others(declarations, owners, part, used)
+		return Text.Combine((List(Text) + "module {") + data + declared + owned + "}", "\n")
+	fast = nowhere + MlirScan(split, shared = shared).Externals(part, used, placed, sharedMap)
+	mutable others = List(Mutable(Text))
+	for used
+		if value.Key is in declMap and owners(declMap(value.Key)) is not part
+			others.Add(declarations(declMap(value.Key)))
+	Text.Combine((List(Text) + "module {") + data + fast + others + owned + "}", "\n")
 Used(texts Texts) Dictionary(Text, Number)
 	"x_1" is in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  call @x_1(%a)"))
 	"x_1" is not in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  }"))

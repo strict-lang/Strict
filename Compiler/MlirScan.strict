@@ -87,3 +87,22 @@ ScanCallers(callers MlirCallers, keptStarts Numbers, keptEnds Numbers) Dictionar
 			if value.IndexOf("func.call @") > 0
 				found = callers.Note(found, caller, split.Name(value))
 	found
+IndexNames(items Texts) Dictionary(Text, Number)
+	Sample.IndexNames(Sample.shared)("t") is 1
+	mutable map = Dictionary(Text, Number)
+	for items
+		if value.IndexOf("@") > 0
+			map(split.Name(value)) = index
+	map
+Nowhere(items Texts, placed Numbers) Texts
+	Sample.Nowhere(Sample.shared, MlirSplit.Placing).Length is 1
+	for items
+		if placed(index) is MlirSplit.Nowhere
+			value
+Externals(part Number, used Dictionary(Text, Number), placed Numbers, sharedMap Dictionary(Text, Number)) Texts
+	Sample.Externals(1, MlirSplit.Using, MlirSplit.Placing, Sample.IndexNames(Sample.shared)).Length is 1
+	for used
+		if value.Key is in sharedMap
+			at = sharedMap(value.Key)
+			if placed(at) is not part and shared(at).StartsWith(MlirSplit.Visible)
+				split.Global(shared(at), false)

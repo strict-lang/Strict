@@ -53,12 +53,18 @@ IsValue(name Text, scope Scope, current Scope) Boolean
 	Sample.IsValue("Length", Scope("Length", "Number"), None)
 	Sample.IsValue("A", None, None) is false
 	Sample.IsValue("Scaled", Scope("self type", "Item"), SampleMethods(0).Owned("Item"))
-	if scope.TypeOf(name) is not "" or inference.ImplicitValueType(name, scope) is not ""
+	Sample.IsValue("Combat", Scope("self type", "Item"), Scope("Combat", "Item").Owned("Item")) is false
+	Sample.IsValue("Scaled", Scope("value", "Item"), None)
+	Sample.IsValue("Zero", Scope("value", "Item"), None) is false
+	if scope.TypeOf(name) is not ""
 		return true
 	owner = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
 	if owner is not "" and inference.ConstantOf(owner, name) is not ""
 		return true
-	current.TypeOf(name) is not "" and BareCalls(inference).Fewest(owner, name) is 0
+	implicit = inference.ImplicitValueType(name, scope)
+	kind = implicit is not "" then implicit else current.TypeOf(name)
+	divisible = kind is "Number" or inference.types.MethodsOf(kind).TypeOf("/") is not ""
+	kind is not "" and divisible and (implicit is not "" or BareCalls(inference).Fewest(owner, name) is 0)
 HeadName(node Node) Text
 	TypePaths.HeadName(Parser(Tokenizer("Item(1).Scaled").Tokens).Parse) is "Item"
 	TypePaths.HeadName(Parser(Tokenizer("Item.Zero").Tokens).Parse) is "Item"
