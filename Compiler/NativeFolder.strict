@@ -122,24 +122,23 @@ LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Di
 Merge(known List(TypeEntry), added List(TypeEntry)) List(TypeEntry)
 	NativeFolder.Merge(List(TypeEntry) + Counting, (Initializing, Counting)).First.methods.Length is 2
 	NativeFolder.Merge(List(TypeEntry) + Counting, List(TypeEntry) + Other).Length is 2
-	mutable merged = List(TypeEntry) + known
-	mutable names = EmitLines.Names(known)
-	for added
-		at = names.Index(value.Name)
-		if at < 0
-			merged = merged + value
-			names = names + value.Name
+	mutable merged = List(Mutable(TypeEntry))
+	mutable positions = Dictionary(Text, Number)
+	for known + added
+		if value.Name is in positions
+			merged(positions(value.Name)) = Join(merged(positions(value.Name)), value)
 		else
-			merged(at) = Join(merged(at), value)
+			positions(value.Name) = merged.Length
+			merged.Add(value)
 	merged
 Join(type TypeEntry, other TypeEntry) TypeEntry
 	NativeFolder.Join(Counting, Counting).methods.Length is 1
 	known = Signatures(type.methods)
 	added = Signatures(other.methods)
-	mutable methods = type.methods
+	mutable methods = List(Mutable(MethodEntry)) + type.methods
 	for other.methods
 		if added(index) is not in known
-			methods = methods + value
+			methods.Add(value)
 	TypeEntry(type.Name, type.members, methods)
 Signatures(methods List(MethodEntry)) Texts
 	NativeFolder.Signatures(Counting.methods) is ("Run(None)")
