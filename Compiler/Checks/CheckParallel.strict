@@ -176,7 +176,7 @@ DriverTail Text
 	out = out + "snprintf(sl[i],512,\"/c ping -n 2 127.0.0.1 >nul & (echo %%STRICT_THREADS%%)> %s/slow%d.txt\",v[2],i);}"
 	out = out + "for(int i=0;i<2;i++){ql[i]=malloc(512);"
 	out = out + "snprintf(ql[i],512,\"/c (echo %%STRICT_THREADS%%)> %s/quick%d.txt\",v[2],i);}"
-	out = out + "pub_e=CreateEventA(0,1,1,0);int idle=0;test_parallel(batches,&idle,3);return 0;}"
+	out = out + "pub_e=CreateEventA(0,1,1,0);ret_e=pub_e;int idle=0;test_parallel(batches,&idle,3);return 0;}"
 	out = out + "if(c>1&&v[1][0]=='g')return test_pool_gpu()!=-1;"
 	out = out + ("if(c>1&&v[1][0]=='s')return test_scan_invalidation(&c)!=0;\n" + DriverMid)
 	Text.Combine(out, "\n")

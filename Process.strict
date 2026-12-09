@@ -62,6 +62,17 @@ Input Text slow
 	""
 InputLine Text slow
 	""
+InputLines Texts slow
+	SplitLines(Input)
+SplitLines(raw Text) Texts
+	Process.SplitLines("") is List(Text)
+	Process.SplitLines("a\nb\n") is ("a", "b")
+	Process.SplitLines("a\r\nb") is ("a", "b")
+	Process.SplitLines("a\n\nb\n") is ("a", "", "b")
+	if raw is ""
+		return List(Text)
+	normalized = raw.Replace("\r\n", "\n")
+	(normalized.EndsWith("\n") then normalized.Substring(0, normalized.Length - 1) else normalized).Split("\n")
 Built Text
 	Process.Current.Built.Length is 19
 	""

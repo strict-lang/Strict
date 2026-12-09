@@ -15,6 +15,9 @@ LineIssues(tokens Texts, line Number) List(ValidationIssue)
 	Sample.LineIssues(("f", "(", "(", "1", ")", ")"), 2).First.target is "( 1 )" + Hint
 	Sample.LineIssues(("f", "(", "(", "1", ",", "2", ")", ")"), 2).Length is 0
 	Sample.LineIssues(("h", "(", "f", "(", "a", "+", "b", ")", ",", "2", ")"), 2).Length is 0
+	Sample.LineIssues(List(Text) + "(", 2).Length is 0
+	if tokens.Length < 3
+		return List(ValidationIssue)
 	brackets = Brackets(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for Range(1, tokens.Length - 2)

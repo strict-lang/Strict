@@ -138,7 +138,7 @@ IsRefreshed(part Text, flags Text, key Text, index Number, root Text = "", stamp
 	File("Compiler/output/Refreshed.mlir").ReadLines.Length > 4
 	if IsWritten(part, flags, key, root, stamp, index) is false
 		return false
-	File(part + ".mlir").Write(Piece(index))
+	File(part + ".mlir").Write(Part(index, List(Text), key.Split("\n")))
 	true
 IsCurrent(part Text, key Text) Boolean slow
 	PtxCache("Compiler/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error
