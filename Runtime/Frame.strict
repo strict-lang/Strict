@@ -36,7 +36,7 @@ Close(slots List(VmValue)) List(VmValue)
 	Twice.Close(Listed)(0).text is "ab"
 	Twice.Trace(Twice.Trace(VmValue.OfError("a"), 0, Listed), 0, Listed).items(1).items.Length is 1
 	Frame(Machine(Doubling, deadline = 0.001), Twice.method, "D").Close(Listed)(ResultSlot).items.First.text is "Timeout"
-	stopped = machine.deadline > 0 or depth is 0 then MutationCache.Stop(machine.deadline) else 0
+	stopped = machine.deadline > 0 then MutationCache.Stop(machine.deadline) else 0
 	stopped is 0 then Looping.ReturnSlots(slots) else MutationCache.Exhaust(slots, machine.deadline)
 IsLate(step Number, position Number) Boolean
 	Twice.IsLate(End, 0) is false
@@ -134,8 +134,11 @@ Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	count = 5 + entry.payload(3)
 	flag = count + 1 + entry.payload(count)
 	instance = entry.payload(flag) is 1 then slots(entry.payload(flag + 1)) else slots(ThisSlot)
+	argCount = entry.payload(count)
+	if argCount is 0
+		return Invocation(entry, List(VmValue), instance, depth + 1, flag + 1 + entry.payload(flag))
 	mutable arguments = List(Mutable(VmValue))
-	for entry.payload(count)
+	for argCount
 		arguments.Add(slots(entry.payload(count + 1 + index)))
 	Invocation(entry, arguments, instance, depth + 1, flag + 1 + entry.payload(flag))
 Trace(error VmValue, position Number, slots List(VmValue)) VmValue

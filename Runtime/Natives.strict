@@ -208,14 +208,16 @@ TypeOf(name Text) TypeEntry
 	Shapes.TypeOf("Strict/Shape").members.Length is 2
 	Shapes.TypeOf("Strict/Other").members.Length is 0
 	Shapes.TypeOf("Shape").Name is "Strict/Shape"
+	if name is "" or name is "None"
+		return TypeEntry(name, List(MemberEntry), List(MethodEntry))
+	slashName = name.IndexOf("/") > 0 then "/" + name else ""
+	strictName = "Strict/" + name
 	for types
-		isSubpath = name.IndexOf("/") > 0 and value.Name.EndsWith("/" + name)
-		if value.Name is name or value.Name is "Strict/" + name or isSubpath
+		if value.Name is name or value.Name is strictName or slashName is not "" and value.Name.EndsWith(slashName)
 			return value
 	short = name.Substring(name.LastIndexOf("/") + 1, name.Length - name.LastIndexOf("/") - 1)
-	qualified = "/" + short
 	for types
-		if IsNamed(value, name, short, qualified)
+		if IsNamed(value, name, short, "/" + short)
 			return value
 	TypeEntry(name, List(MemberEntry), List(MethodEntry))
 IsNamed(type TypeEntry, name Text, short Text, qualified Text) Boolean

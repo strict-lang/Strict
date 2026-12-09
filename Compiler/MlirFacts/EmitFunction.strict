@@ -87,6 +87,8 @@ TypeOf(name Text, isKind = false) TypeEntry
 	FlatSlots.Looked.function.TypeOf("Strict/Text", true).Name is "Text"
 	FlatSlots.Looked.function.TypeOf("Other/Tripling").Name is "Strict/Math/Tripling"
 	FlatSlots.Sample.function.TypeOf("Tripling", true).Name is "Strict/Math/Tripling"
+	if name is "" or name is "None"
+		return TypeEntry(name, List(MemberEntry), List(MethodEntry))
 	short = isKind and name is not in typeIndex then TypeEntry.ShortName(name) else name
 	if short is in typeIndex
 		return types(typeIndex(short))

@@ -86,7 +86,7 @@ Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmVal
 	indexed = end > start then CallIndex(method, arguments) else empty
 	for end.Maximum(method.Slots)
 		head = index < 2 then instance else index is Index then indexed else empty
-		arg = index >= start then (index < end then Argument(method, arguments, index - start) else empty) else empty
+		arg = index >= start and index < end then Argument(method, arguments, index - start) else empty
 		index < Frame.MembersSlot then head else index < start then Member(type, instance, index, mode, prototype) else arg
 Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype = VmValue.None) VmValue
 	Hello.Member(Wrapper, VmValue.OfError("a"), 6, 0, VmValue.None).kind is "Strict/Error"
@@ -159,7 +159,7 @@ Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	Machine(Frame.Doubling, isQuiet = true, isSampling = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
 	if depth > Invocation.MaxDepth
 		return VmValue.OfError("StackOverflow")
-	stopped = MutationCache.Stop(deadline)
+	stopped = deadline > 0 then MutationCache.Stop(deadline) else 0
 	if stopped is not 0
 		return VmValue.OfError(stopped is 1 then "Timeout" else TestBudget.Expired)
 	frame = Frame(value, method, owner, depth)
@@ -193,7 +193,8 @@ Dispatch(route Number, method MethodEntry, call Invocation) VmValue
 	Hello.Ownership(TypeEntry.Numbers, VmValue.Numbered.kind) is 1
 	Hello.Ownership(TypeEntry("Strict/List", List(MemberEntry), List(MethodEntry)), "Strict/List") is 1
 	type = types(route)
-	prototype = route < prototypes.entries.Length then prototypes.At(route) else Natives(types).Fresh(type)
+	cached = route < prototypes.entries.Length then prototypes.At(route) else VmValue.None
+	prototype = cached.kind is "None" and type.members.Length > 0 then Natives(types).Fresh(type) else cached
 	if (method.Name is "from" then type.IsStruct and method.IsInitializer(type.Changing) else false) is false
 		return Execute(method, Bound(type, call.Instance, method, call.Arguments, prototype), type.Name, call.Depth)
 	frame = Frame(value, method, type.Name, call.Depth)
