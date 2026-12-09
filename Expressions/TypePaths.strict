@@ -63,7 +63,7 @@ IsValue(name Text, scope Scope, current Scope) Boolean
 		return true
 	implicit = inference.ImplicitValueType(name, scope)
 	kind = implicit is not "" then implicit else current.TypeOf(name)
-	divisible = kind is "Number" or inference.types.MethodsOf(kind).TypeOf("/") is not ""
+	divisible = kind is "Number" or kind is not "" and inference.types.MethodsOf(kind).TypeOf("/") is not ""
 	kind is not "" and divisible and (implicit is not "" or BareCalls(inference).Fewest(owner, name) is 0)
 HeadName(node Node) Text
 	TypePaths.HeadName(Parser(Tokenizer("Item(1).Scaled").Tokens).Parse) is "Item"

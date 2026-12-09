@@ -11,3 +11,7 @@ IsReady(seconds Number) Boolean
 			return true
 		Process.Wait(0.01)
 	false
+Drop
+	Missing.Drop is not Error
+	File(server.Stamped).Delete
+	File(server.Freed).Delete

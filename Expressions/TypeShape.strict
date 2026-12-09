@@ -53,6 +53,7 @@ MemberScope Scope
 	TypeShape("has count Number", "", "Run").MemberScope.names.Length is 1
 	TypeShape("constant Max = 5", "has limit = Max").MemberScope.TypeOf("limit") is "Number"
 	TypeShape("has position Number", "constant Number = TypeEntry").MemberScope.TypeOf("position") is "Number"
+	TypeShape("has bar Sidebar = Sidebar.Sample", "constant Sidebar = Sample").MemberScope.TypeOf("bar") is "Sidebar"
 	mutable names = List(Mutable(Text))
 	mutable types = List(Mutable(Text))
 	for lines.Slice(0, MembersEnd)
@@ -60,7 +61,7 @@ MemberScope Scope
 			header = HeaderTokens(Tokenizer(value).Tokens)
 			names.Add(header.MemberName)
 			declared = header.DeclaredType(1)
-			own = value.IndexOf(" = ") >= 0 then Defaults(lines).ConstantType(declared) else ""
+			own = header.tokens.Length > 2 and header.tokens(2) is "=" then Defaults(lines).ConstantType(declared) else ""
 			types.Add(own is "" then declared else own)
 	Scope(names, types)
 MembersEnd Number

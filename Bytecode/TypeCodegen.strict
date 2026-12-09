@@ -65,9 +65,10 @@ Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(Alpha, 0, Unscoped).initial.First.payload is (1, 1, 0)
 	Hello.Member(HeaderTokens("has", "x", "Number", "with", "value", ".", "Bits", "is", "32"), 0, Unscoped).Bits is 32
 	Hello.Member(HeaderTokens("has", "numbers", "with", "Length", "is", "3"), 0, Unscoped).Count is 3
+	Hello.Member(HeaderTokens("has", "bar", "S", "=", "a"), 0, Scope("S", "Sample")).typeName is "Strict/S"
 	isConstant = header.tokens(0) is "constant"
 	typed = header.DeclaredType(1)
-	own = "=" is in header.tokens then methods.TypeOf(typed) else ""
+	own = header.tokens.Length > 2 and header.tokens(2) is "=" then methods.TypeOf(typed) else ""
 	target = Generator.target.TypeName
 	known = isConstant then inference.types.MethodsOf(target) else inference.types.MembersOf(target)
 	inferred = own is "" then known.TypeOf(header.MemberName) else own

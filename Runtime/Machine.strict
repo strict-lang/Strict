@@ -83,8 +83,9 @@ Bound(type TypeEntry, instance VmValue, method MethodEntry, arguments List(VmVal
 	end = start + method.parameters.Length
 	mode = type.members.Length is 0 then 0 else Ownership(type, instance.kind)
 	empty = VmValue.None
+	indexed = end > start then CallIndex(method, arguments) else empty
 	for end.Maximum(method.Slots)
-		head = index < 2 then instance else index is Index and end > start then CallIndex(method, arguments) else empty
+		head = index < 2 then instance else index is Index then indexed else empty
 		arg = index >= start then (index < end then Argument(method, arguments, index - start) else empty) else empty
 		index < Frame.MembersSlot then head else index < start then Member(type, instance, index, mode, prototype) else arg
 Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototype = VmValue.None) VmValue
@@ -143,6 +144,8 @@ Ownership(type TypeEntry, kind Text) Number
 	Hello.Ownership(TypeEntry(Doubler, Name = "Doubler"), "Strict/Doubler") is 2
 	if kind is "None"
 		return 0
+	if kind is type.Name and kind.IndexOf("List") < 0
+		return 2
 	long = kind.Length > type.Name.Length then kind else type.Name
 	short = kind.Length > type.Name.Length then type.Name else kind
 	if long is short or long.Length is short.Length + 7 and long.StartsWith("Strict/") and long.EndsWith(short)

@@ -32,12 +32,13 @@ Keep(folder Text, answer Answer, isStopping = false) AnswerCache
 	AnswerCache.Keep("A", First).Keep("B", Second).For("A").folder is "A"
 	Five.For("B").folder is ""
 	Five.For("A").folder is "A"
+	AnswerCache.Keep("A", Answer.Warm).Keep("B", Second).For("A").emission is EmissionMemory.Empty
 	if folder is ""
 		return AnswerCache(entries, isStopping)
 	mutable kept = List(Mutable(Answer))
 	for entries
 		if value.folder is not folder
-			kept.Add(value)
+			kept.Add(Answer(value, emission = EmissionMemory.Empty))
 	kept.Add(answer)
 	AnswerCache(kept.Length > Limit then kept.Slice(kept.Length - Limit, Limit) else kept, isStopping)
 Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selection Text) Boolean

@@ -10,12 +10,17 @@ constant ErrorKinds = ("Strict/Error", "Strict/ErrorWithValue")
 constant Failed = VmValue("Strict/Error", 0, "", (OfText("x"), OfList(List(VmValue) + VmValue("Strict/Stacktrace", 0, "", (OfText("B.C"), OfText("B.strict"), OfNumber(7))))))
 constant AnyError = VmValue("Strict/Error", 0, "", (OfText(""), OfList(List(VmValue))))
 constant Numbered = VmValue("Strict/List(Number)", 0, "", (OfNumber(5), OfNumber(6)))
-constant SmallNumbers = Integers
+constant SmallNumbers = Integers(0, 1024)
+constant NegativeNumbers = Integers(-128, 128)
 OfNumber(amount Number) VmValue
 	OfNumber(3).number is 3
+	OfNumber(-3).number is -3
 	OfNumber(2.5).number is 2.5
 	Allocations.OfNumber(1023) < Allocations.OfNumber(1024)
-	IsSmall(amount) then SmallNumbers(amount) else VmValue("Number", amount, "", List(VmValue))
+	if IsSmall(amount)
+		return SmallNumbers(amount)
+	isNegative = amount < 0 and amount >= -128 and amount % 1 is 0
+	isNegative then NegativeNumbers(amount + 128) else VmValue("Number", amount, "", List(VmValue))
 IsSmall(amount Number) Boolean
 	IsSmall(0) and IsSmall(1023)
 	IsSmall(1024) is false
@@ -23,10 +28,11 @@ IsSmall(amount Number) Boolean
 	IsSmall(-3) is false
 	IsSmall(2.5) is false
 	amount < 1024 and amount >= 0 and amount % 1 is 0
-Integers List(VmValue)
-	VmValue.Integers(1023).number is 1023
-	for 1024
-		VmValue("Number", index, "", List(VmValue))
+Integers(start Number, count Number) List(VmValue)
+	VmValue.Integers(0, 1024)(1023).number is 1023
+	VmValue.Integers(-128, 128)(125).number is -3
+	for count
+		VmValue("Number", start + index, "", List(VmValue))
 OfText(content Text) VmValue
 	OfText("a").text is "a"
 	VmValue("Text", 0, content, List(VmValue))

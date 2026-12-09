@@ -1,5 +1,6 @@
 has root Text
 has coordinator = ""
+constant Dead = "Compiler/output/Dead"
 constant Nowhere = "Compiler/output/MissingCoordinator"
 constant Sample = Forwarding("Compiler/output", Nowhere)
 constant Server = Resident("Compiler/output")
@@ -35,8 +36,13 @@ Slot(arguments Texts, slot Number) Number
 	answer = isFree then ForwardAnswer(server, port, arguments) else Unserved
 	if answer is not Unserved
 		return answer
-	isMissing = Port(server) is NoPort or isFree is false and IsDead(port)
-	isMissing then Start(server, arguments) else Slot(arguments, slot + 1)
+	next = Resident(root, ServerFamily(Resident.Variables).Name + (slot + 1))
+	if isFree and Port(server) is NoPort and slot + 1 < Resident.Servers and ServerStart(next).IsReady(0)
+		return Slot(arguments, slot + 1)
+	if Port(server) is NoPort or isFree is false and IsDead(port)
+		started = Start(server, arguments)
+		return started is Unserved then Slot(arguments, slot + 1) else started
+	Slot(arguments, slot + 1)
 Port(server Resident) Number
 	Missing.Port(Resident("Compiler/output/Missing")) is 0
 	stamp = File(server.Stamped)
@@ -49,11 +55,15 @@ IsDead(port Number) Boolean
 		return true
 	Socket.Close(socket)
 	false
-ForwardAnswer(server Resident, port Number, arguments Texts) Number
+ForwardAnswer(server Resident, port Number, arguments Texts) Number slow
 	Sample.ForwardAnswer(Server, 0, List(Text) + "test") is Unserved
+	Directory.Create(Dead + "/obj") is not Error and File(Dead + "/obj/strict.server").Write("59999") is not Error
+	File(Dead + "/obj/strict.free").Write("59999") is not Error
+	Forwarding(Dead, Nowhere).ForwardAnswer(Resident(Dead), 59999, List(Text) + "test") is Unserved
+	File(Dead + "/obj/strict.server").Exists is false and File(Dead + "/obj/strict.free").Exists is false
 	socket = Socket.Connect("127.0.0.1", port)
 	if socket is Error
-		File(server.Stamped).Delete
+		ServerStart(server).Drop
 		return Unserved
 	claim = Claim(server, socket)
 	request = Resident.Request(Directory.Current, arguments, Resident.Variables, claim)
