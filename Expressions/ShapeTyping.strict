@@ -4,6 +4,7 @@ constant NoScopes = (NoScope, NoScope)
 constant Aliasing = "constant a = "
 constant Samples = (Scope(List(Text) + "Sample", List(Text) + "Box(3).Inner"), NoScope)
 constant Chained = ShapeTyping(TypeInference(KnownTypes(("Box", "Item"), NoScopes, (Scope(List(Text) + "Inner", List(Text) + "Item"), Scope(List(Text) + "Weight", List(Text) + "Number")), NoScopes), Samples))
+constant Pathed = ShapeTyping(TypePaths.Sample.inference)
 constant Counting = ShapeTyping(ResolveCheck.Counting)
 constant Twice = TypeShape("Twice = number * 2")
 constant Next = Tokenizer("Next(add = 1) = number + add").Tokens
@@ -87,9 +88,11 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 	Counting.ChainType(Tokenizer("constant b = a.Twice(2)").Tokens, "C", NoScope.With("a", "Count")) is "Count"
 	Swapped.ChainType(Tokenizer("constant a = Couple(\"a\", 2)").Tokens, "U", NoScope) is "Couple(Text, Number)"
 	Chained.ChainType(Tokenizer("constant Box = Box.Sample").Tokens, "Box", NoScope, List(Text) + "Box.Box") is "Item"
+	Pathed.ChainType(Tokenizer("constant a = B/Item(1)").Tokens, "User", NoScope) is "B/Item"
 	if tokens.Length < 4 or tokens(2) is not "="
 		return ""
-	node = Parser(tokens).ParseRange(3, tokens.Length)
+	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
+	node = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(3, tokens.Length), NoScope, current)
 	own = node.Kind is in ("Call", "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
 	node.Kind is in ("MethodCall", "Member", "Binary", "List", "Call") then Infer(node, typeName, known, visited) else own
 Infer(node Node, typeName Text, known Scope, visited Texts = List(Text)) Text
@@ -129,6 +132,7 @@ ComputedType(tokens Texts, typeName Text, methods Scope) Text
 	Counting.ChainType(Tokenizer("constant a = Twice").Tokens, "Count", KnownTypes.NoMembers) is "Count"
 	Counting.ChainType(Tokenizer("constant b = a.Twice(2)").Tokens, "Count", NoScope.With("a", "Text")) is not "Count"
 	header = HeaderTokens(tokens)
-	node = Parser(tokens).ParseRange(header.ParametersEnd + 2, tokens.Length)
 	current = inference.types.ShapeScope(typeName).WithAll(methods.names, methods.types)
+	parsed = Parser(tokens).ParseRange(header.ParametersEnd + 2, tokens.Length)
+	node = TypePaths(inference).Rewrite(parsed, NoScope, current)
 	inference.TypeOf(node, Scope(header.ParameterNames, header.ParameterTypes), current)

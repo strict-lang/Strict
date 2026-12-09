@@ -39,7 +39,7 @@ HeaderScope(header HeaderTokens, members Scope) Scope
 	open = typeName.IndexOf("(")
 	argument = open < 0 then "Generic" else typeName.Substring(open + 1, typeName.Length - open - 2)
 	mutable types = List(Mutable(Text))
-	for HeaderEntries(header, Methods).ParameterTypes
+	for HeaderEntries(header, Methods).ResolvedTypes(inference.types.ParameterScope(typeName))
 		types.Add(value is "Other" then typeName else (value is "Generic" then argument else value))
 	concrete = Instantiation(inference.types).Members(typeName, members)
 	mutable scope = concrete.With("value", InstanceType).With("self type", typeName).WithAll(header.ParameterNames, types)

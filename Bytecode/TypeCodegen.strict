@@ -185,7 +185,8 @@ Parameters(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator)
 	Hello.Parameters(HeaderTokens(Tokenizer("D(a Numbers with value.Bits is 32, b Numbers)").Tokens)).First.Bits is 32
 	Hello.Parameters(HeaderTokens(Tokenizer("D(a Numbers with value.Bits is 32, b Numbers)").Tokens)).Last.Bits is 0
 	chosen = given.target.fullName is "" then Generator else given
-	types = HeaderEntries(header, inference.types.MethodsOf(chosen.target.TypeName)).ParameterTypes
+	owner = chosen.target.TypeName
+	types = HeaderEntries(header, inference.types.MethodsOf(owner)).ResolvedTypes(inference.types.ParameterScope(owner))
 	mutable parameters = List(Mutable(MemberEntry))
 	for header.ParameterNames
 		type = chosen.target.FullName(Concrete(types(index)))

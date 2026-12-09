@@ -145,11 +145,14 @@ IsIndexed(name Text, current Scope) Boolean
 	isConstant or name(0).Lower is name(0)
 MemberCallType(node Node, scope Scope, current Scope) Text
 	NoInference.MemberCallType(Node("Member", "Length", (ToText, NoNode)), NoShape, NoShape) is "Unknown"
+	NoInference.MemberCallType(Node("MethodCall", "Item", (Node("Type", "B/Item"), NoNode)), NoShape, NoShape) is "B/Item"
 	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(3)").Tokens).Parse, Paired, NoShape) is "Pair"
 	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(p)").Tokens).Parse, Paired, NoShape) is "Number"
 	Scaling.MemberCallType(Parser(Tokenizer("p.Scaled(3, 1)").Tokens).Parse, Paired, NoShape) is "Pair"
 	Overloads.LabelInference.MemberCallType(Overloads.LabelerLabels, NoShape, NoShape) is "Numbers"
 	instanceType = ConstantCalls(value).Receiver(node, scope, current)
+	if node.Kind is "MethodCall" and node.children(0).Kind is "Type" and instanceType.Split("/").Last is node.text
+		return instanceType
 	precedence = node.Kind is "MethodCall" then Node("Binary", node.text).Precedence else 0
 	methods = types.MethodsOf(instanceType)
 	if precedence is in Node.ArithmeticPrecedences or methods.Count(node.text) > 1
