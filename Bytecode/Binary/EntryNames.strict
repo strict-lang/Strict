@@ -13,3 +13,16 @@ Integers Numbers
 		bytes = ByteEncoder.Empty.UnicodeBytes(value)
 		integers = integers + bytes.Length + bytes
 	List(Number) + integers.Length + integers
+HasAny(text Text, targets Dictionary(Text, Boolean)) Boolean
+	EntryNames.HasAny("number + Deeper.Base", Dictionary(("Deeper", true)))
+	EntryNames.HasAny("number + 1", Dictionary(("Deeper", true))) is false
+	for targets
+		if text.IndexOf(value.Key) >= 0
+			return true
+	false
+ByType(files Texts) Dictionary(Text, Text)
+	EntryNames.ByType(("a/Dep.strict", "Supply.strict"))("Dep") is "a/Dep.strict"
+	mutable map = Dictionary(Text, Text)
+	for files
+		map(ResolveCheck.TypeName(value)) = value
+	map

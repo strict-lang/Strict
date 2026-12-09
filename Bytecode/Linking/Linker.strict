@@ -5,6 +5,7 @@ has Sourced BinarySources = Unsourced
 has Homes Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
 has Places Dictionary(Text, Text) = Dictionary(Text, Text)
 has isFast Boolean = false
+has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
 constant CountCall = InstructionEntry.Invoke(0, ("Strict/Range", "Count", "Strict/Number"), List(Number), -1)
@@ -29,6 +30,8 @@ Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
 	Linker(Sample, isFast = true).Link(Go, List(Text)).linker.Homes.Length is 0
 	mutable round = LinkRound(value, entries, signatures)
+	if covered.Length is 0 and Known.Length > 0
+		round = LinkRound(Linker(value, covered = LinkFresh.CoveredByType(Known)), entries, signatures)
 	for as long as true
 		started = Process.Elapsed
 		next = Next(round)

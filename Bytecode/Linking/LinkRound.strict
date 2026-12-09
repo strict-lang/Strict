@@ -27,7 +27,7 @@ Entries(signed Texts) List(TypeEntry) slow
 	Moved.Entries(List(Text) + "Strict/Logger:").First.Name is "Strict/Logger"
 	Twice.Entries(Twice.signatures).First is Linker.Go
 	positions = ResolveCheck.Positions(signatures)
-	fresh = LinkFresh(value, ResolveCheck.Positions(Types))
+	fresh = LinkFresh(value, ResolveCheck.Positions(Types), linker.covered)
 	compiled = fresh.Precompile(signed, positions)
 	for signed
 		fresh.Entry(value, positions, compiled)

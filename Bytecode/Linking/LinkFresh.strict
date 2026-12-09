@@ -1,5 +1,6 @@
 has round LinkRound
 has earliest Dictionary(Text, Number)
+has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Nothing = Dictionary(Text, TypeEntry)
 constant Unplaced = Dictionary(Text, Number)
 constant Earliest = Dictionary(("Strict/Logger", 0))
@@ -8,7 +9,8 @@ constant Single = LinkFresh(LinkRound.Single, Unplaced)
 constant Twice = LinkFresh(LinkRound.Twice, Earliest)
 constant Logged = LinkFresh(LinkRound(LinkRound.Twice, signatures = List(Text) + "Strict/Logger:Log"), Earliest)
 constant Running = LinkFresh(LinkRound(LinkRound.Twice, signatures = List(Text) + "Strict/Logger:Log;Run"), Earliest)
-constant Covered = LinkFresh(LinkRound(LinkRound.Single, linker = Linker(Linker.Hello, Known = Dictionary(("Strict/B:Add;Go", Linker.Go)))), Unplaced)
+constant KnownB = LinkRound(LinkRound.Single, linker = Linker(Linker.Hello, Known = Dictionary(("Strict/B:Add;Go", Linker.Go))))
+constant Covered = LinkFresh(KnownB, Unplaced, Dictionary(("Strict/B", List(Text) + "Strict/B:Add;Go")))
 constant GoLogger = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
 constant Homing = LinkFresh(LinkRound(LinkRound.Single, linker = Linker.Housed), Unplaced)
 Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Text, TypeEntry)) TypeEntry slow
@@ -121,9 +123,22 @@ Covering(signature Text) Text
 	Covered.Covering("Strict/B:Run") is "" and Covered.Covering("Strict/C:Go") is ""
 	if signature is in round.linker.Known
 		return signature
-	prefix = Signature(signature).Type + ":"
+	type = Signature(signature).Type
+	if type is not in covered
+		return ""
 	wanted = Signature(signature).Names
-	for round.linker.Known.keysAndValues
-		if value.Key.StartsWith(prefix) and (wanted - Signature(value.Key).Names).Length is 0
-			return value.Key
+	for covered(type)
+		if (wanted - Signature(value).Names).Length is 0
+			return value
 	""
+CoveredByType(known Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
+	Covered.CoveredByType(Dictionary(Text, TypeEntry)).Length is 0
+	constant two = Dictionary(("Strict/B:Go", Linker.Go), ("Strict/B:Run", Linker.Go))
+	Covered.CoveredByType(two)("Strict/B").Length is 2
+	mutable result = Dictionary(Text, Texts)
+	for known.keysAndValues
+		type = Signature(value.Key).Type
+		if type is not in result
+			result(type) = List(Text)
+		result(type) = result(type) + value.Key
+	result

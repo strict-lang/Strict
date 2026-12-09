@@ -25,8 +25,10 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	Release("Missing/App.test").Package is not Error
 	Release("Compiler/output/Windowed/App").Package is not Error
 	Directory.Exists("Compiler/output/Windowed/Release") is false
+	File("Compiler/output/Console.shell.html").Write("<html/>") is not Error
 	Release("Compiler/output/Console").Package(isReleased = true) is not Error
 	Directory.Exists("Compiler/output/Release/" + Platform.NameOf(Platform.Current))
+	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").Exists is false
 	if platform is in (Platform.Android, Platform.IOS, Platform.IOSSimulator)
 		return MobilePackage(platform)
 	if base.EndsWith(".test")
@@ -40,11 +42,11 @@ NativePackage(isCrossing Boolean)
 		Content(Parent + "/Release/Content")
 	ending = Platform.Current is Platform.Windows then ".exe" else ""
 	if IsDemo
-		return Refresh(Parent + "/Release", "", BuildOutput.Deliver(base), (ending, ".shell.html"))
+		return Refresh(Parent + "/Release", "", BuildOutput.Deliver(base), List(Text) + ending)
 	if Platform.Current is Platform.MacOS
 		return MacOSBundle(base).Ship
 	folder = Parent + "/Release/" + Platform.NameOf(Platform.Current)
-	Refresh(folder, folder + "/Content", BuildOutput.Deliver(base), (ending, ".shell.html"))
+	Refresh(folder, folder + "/Content", BuildOutput.Deliver(base), List(Text) + ending)
 	linux = Parent + "/Release/Linux"
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
 		Refresh(linux, linux + "/Content", base, List(Text))
@@ -98,7 +100,7 @@ Sidecar(release Text)
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Sided") is not Error
 	File("Compiler/output/Release/Sided/ptx/Sided.ptx").Exists
 	Release("Compiler/output/obj/A").Package(isReleased = true) is not Error
-	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists
+	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists is false
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + "/Strict.ico" and IsPlaced(Icon, release + "/favicon.ico") is false
 		logger.Log("Release could not place " + release + "/favicon.ico")

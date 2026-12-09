@@ -20,7 +20,7 @@ Homing(signed Texts) LinkRound
 	LinkRound(round, linker = Linker(round.linker, Homes = homes, Places = places))
 Unhome(signed Texts) Texts
 	Single.Unhome(List(Text) + "Strict/Logger:") is ("Strict/Logger")
-	fresh = LinkFresh(round, LinkFresh.Unplaced)
+	fresh = LinkFresh(round, LinkFresh.Unplaced, round.linker.covered)
 	mutable missing = List(Mutable(Text))
 	for signed
 		type = Signature(value).Type

@@ -28,7 +28,13 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	before = Process.Elapsed
 	inference = InferenceDisk(root).Load(files)
 	Phases.Report("Frontend / type inference", before)
-	Build(path, root, files, inference, withTests).entries
+	checked = BinarySources(files).Stamped
+	knownTypes = LinkCache(root).At(files, checked.stamps, Dictionary(Text, TypeEntry), false)
+	linked = Build(path, root, files, inference, withTests, knownTypes, checked.Indexed)
+	if linked.entries.Length > 0
+		if LinkCache(root).Save(checked, linked.Known(knownTypes), List(Text) + path, 0) > 0
+			return linked.entries
+	linked.entries
 Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound
 	source = Normalize(path)
 	chosen = InferenceDisk(root).ChosenFiles(source, files)
