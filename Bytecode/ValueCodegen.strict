@@ -20,7 +20,7 @@ constant WriterMembers = (Scope("textWriter", "TextWriter"), KnownTypes.NoMember
 constant Writers = KnownTypes(("A", "B", "Logger", "TextWriter"), CallTarget.NoScopes + WriterMembers, CallTarget.NoScopes + WriterResults, CallTarget.NoScopes + WriterParameters)
 constant Logging = TypeInference(Writers, CallTarget.NoScopes + KnownTypes.NoMemberPair)
 constant OwnA = ValueCodegen(NoTypes, Scope(("A", "limits"), ("Text", "Numbers")), CallTarget.Plain)
-constant OwnB = ValueCodegen(NoTypes, Scope, CallTarget(NoTypes, TypeShape("B", "\t1"), "S/C", List(Text)))
+constant OwnB = ValueCodegen(NoTypes, Scope("B", "Number"), CallTarget(NoTypes, TypeShape("B", "\t1"), "S/C", List(Text)))
 constant TextMethods = (Scope(List(Text) + "Upper", List(Text) + "Text"), Scope(List(Text) + "Reverse", List(Text) + "List"))
 constant TextMembers = (Scope(List(Text) + "characters", List(Text) + "Characters"), KnownTypes.NoMembers)
 constant TextTypes = KnownTypes(("Text", "List"), TextMembers, TextMethods, (KnownTypes.NoMembers, KnownTypes.NoMembers))
@@ -88,7 +88,7 @@ Call(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node("Call", "Greeter", Node("Text", "\"a\"")), CodeBlock.Empty).Result is 1
 	Plain.Call(Node("Call", "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
-	OwnB.Call(Node("Member", "x", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
+	OwnB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
 	if node.Kind is "Call" and node.text is in ("List", "Dictionary", "Mutable")
 		return Construct(node, block)
 	if IndexCodegen(value).IsIndexing(node, block)

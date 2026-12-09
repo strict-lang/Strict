@@ -146,7 +146,7 @@ Report(finished CodeBlock, place Text, isDeclared Boolean) CodeBlock slow
 	quick = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
 	fail = isDeclared then quick.Add(InstructionEntry.Print("Test error: " + place)) else quick
 	after = TestReports.Count(Get(isDeclared then fail else TimeTest(fail, "Test failed: " + place)), 1)
-	if selection is Fast
+	if selection is Fast or end is not ""
 		fast = after.Load(InstructionEntry.LoadBoolean(after.register, true))
 		return fast.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, target))
 	after.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1))

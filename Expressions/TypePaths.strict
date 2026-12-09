@@ -24,12 +24,14 @@ Slash(node Node, scope Scope, current Scope) Node
 	Sample.Slash(Parser(Tokenizer("A/Item.Zero").Tokens).Parse, None, None).Kind is "Member"
 	Sample.Slash(Parser(Tokenizer("Ben/A/Item(1)").Tokens).Parse, None, None).Kind is "MethodCall"
 	Sample.Slash(Parser(Tokenizer("Length / Width").Tokens).Parse, Scope("Length", "Number"), None).Kind is "Binary"
+	Sample.Slash(Node("Binary", "/", (Node("Identifier", "B"), Node("Call", "Item")), 29), None, None).line is 29
 	left = node.children(0)
 	right = node.children(1)
 	prefix = Prefix(left)
 	target = prefix is "" or IsValue(prefix.Split("/").First, scope, current) then "" else Resolve(prefix, HeadName(right))
 	if target is not ""
-		return Attach(right, target)
+		attached = Attach(right, target)
+		return attached.line > 0 then attached else Node(attached.Kind, attached.text, attached.children, node.line)
 	if left.Kind is "Binary" and left.Precedence is node.Precedence
 		nested = Prefix(left.children(1))
 		inner = nested is "" or IsValue(nested.Split("/").First, scope, current) then "" else Resolve(nested, HeadName(right))

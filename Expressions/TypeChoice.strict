@@ -114,7 +114,10 @@ Ambiguous(names Texts, path Text) Texts
 				ResolveCheck.Locate(path, UsedLine(value), issue)
 IsOwn(name Text, path Text) Boolean
 	Plain.IsOwn("Machine", "./Runtime/Answer.strict") and Plain.IsOwn("Scene", "./Runtime/Answer.strict") is false
-	File(Path(path.Replace("\\", "/")).PathOnly.text + "/" + name + ".strict").Exists
+	TypeChoice(("Run", "\tNames.Check")).IsOwn("Name", "./Validators/Check.strict")
+	folder = Path(path.Replace("\\", "/")).PathOnly.text + "/"
+	isPluralOwn = name is not in Mentions(lines).Types and File(folder + name + "s.strict").Exists
+	File(folder + name + ".strict").Exists or isPluralOwn
 Issue(name Text) Text
 	Plain.Issue("Scene").StartsWith("AmbiguousType: Scene") and Qualified.Issue("Scene") is ""
 	Both.Issue("Scene").StartsWith("SameNamedTypes: Scene")

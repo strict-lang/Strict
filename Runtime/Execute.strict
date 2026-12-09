@@ -126,15 +126,15 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet) else 1, known)
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
-	normalized = FileCompiler.Normalize(path)
 	files = Source(path, root, sources)
 	checked = BinarySources(files).Stamped
-	isSameSet = AnswerCache.IsSameSet(value, files, normalized)
+	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path))
 	indexed = checked.Indexed
 	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
 	seeded = Execute(base, known = LinkCache(root).At(files, checked.stamps, known, isSameSet), sourceStamps = indexed)
-	joined = isSameSet then inferred.Of(files, normalized) else inferred
-	current = isSameSet then joined.Result.joined else InferenceDisk(root).Load(files, indexed)
+	canInfer = isSameSet or inferred.Fitting(files, FileCompiler.Normalize(path)).folder is not ""
+	joined = canInfer then inferred.Of(files, FileCompiler.Normalize(path)) else inferred
+	current = canInfer then joined.Result.joined else InferenceDisk(root).Load(files, indexed)
 	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))

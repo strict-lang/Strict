@@ -49,8 +49,13 @@ ResolvedTypes(parameters Scope) Texts
 	for parameters.names
 		isMatch = value is name and parameters.types(index) is joined
 		if isMatch and index + 1 < parameters.names.Length and parameters.names(index + 1) is name + " types"
-			return SplitTypes(parameters.types(index + 1))
+			return Prefer(raw, SplitTypes(parameters.types(index + 1)))
 	raw
+Prefer(raw Texts, resolved Texts) Texts
+	Adding.Prefer(List(Text) + "Wrapped(Halver)", List(Text) + "Wrapped") is ("Wrapped(Halver)")
+	Adding.Prefer(List(Text) + "A", List(Text) + "Combat/A") is ("Combat/A")
+	for raw
+		value.StartsWith(resolved(index) + "(") then value else resolved(index)
 SplitTypes(text Text) Texts
 	Adding.SplitTypes("Text,Dictionary(Text, TypeEntry)") is ("Text", "Dictionary(Text, TypeEntry)")
 	Adding.SplitTypes("Combat/Match,Profile") is ("Combat/Match", "Profile")

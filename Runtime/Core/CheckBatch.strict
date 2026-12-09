@@ -1,5 +1,6 @@
 constant Root = "obj/TestBatch"
 constant SlowFile = Root + "/SlowBatch.strict"
+constant FailFile = Root + "/FailBatch.strict"
 constant MixedFile = Root + "/MixedBatch.strict"
 constant BinaryPath = Root + "/obj/MixedBatch.strictbinary"
 constant ChurnCount = 6
@@ -8,6 +9,7 @@ constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=checkbatch&& ", "env -u
 constant SpinLines = ("Spin Number", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 0.25", "		count = count + 1", "	count > 0 then 1 else 0")
 constant SlowHead = ("Slow0(first Number) Number", "	Slow0(1) is 1", "	Slow0(2) is 2", "	Slow0(3) is 3", "	Slow0(4) is 4", "	Slow0(5) is 5")
 constant SlowMore = ("	Slow0(6) is 6", "	Slow0(7) is 7", "	Slow0(8) is 8", "	Slow0(9) is 9", "	Slow0(10) is 10", "	Spin + first - 1")
+constant FailLines = ("Fail0(first Number) Number", "	Fail0(1) is 2", "	Fail0(2) is 3", "	first")
 constant FastTail = ("Fast1(first Number, second Number) Number", "	Fast1(2, 3) is 5", "	first + second")
 constant MixedHead = ("A0(first Number, second Number) Number", "	A0(2, 3) is 5", "	first + second", "A1(first Number) Number", "	A1(1) is 2", "	first +", "A2(first Number) Number", "	A2(1) is 1", "	UnknownBatchType + first")
 constant MixedMid = ("A3(first Number) Number", "	A3(1) is 1", "	missingBatchName + first", "A4(first Number) Number", "	A4(1) is 1", "	first + 2", "	first")
@@ -23,6 +25,8 @@ CheckAll slow
 	Directory.Create(Root)
 	ChurnWarmServer
 	CheckSlowStop
+	CheckFailStop
+	CheckWarmBatch
 	CheckMixedBatch
 	Directory.Delete(Root)
 ChurnWarmServer slow
@@ -49,6 +53,30 @@ VerifySlowOutput(result ProcessResult, tag Text) slow
 	CheckTests.CheckFail(result, "Test passed: Fast1(2, 3) is 5 in Fast1 at ", tag + "Sibling")
 	if "Slow0(2)" is in (result.Output + result.error)
 		return Error(tag + "RanRemainingSlowTests:\n" + result.Output)
+CheckFailStop slow
+	File(FailFile).Write(FailLines + FastTail)
+	VerifyFailStop(CheckTests.RunTests("test " + FailFile + " unit", CheckTests.Alone), "FailAlone")
+	VerifyFailStop(CheckTests.RunTests("test " + FailFile + " unit", Served), "FailServed")
+VerifyFailStop(result ProcessResult, tag Text) slow
+	CheckTests.CheckFail(result, "Test failed: Fail0(1) is 2 in Fail0 at ", tag + "First")
+	CheckTests.CheckFail(result, "1 tests failed in ", tag + "Summary")
+	CheckTests.CheckFail(result, "Test passed: Fast1(2, 3) is 5 in Fast1 at ", tag + "Sibling")
+	if "Fail0(2)" is in (result.Output + result.error)
+		return Error(tag + "RanRemainingFailTests:\n" + result.Output)
+CheckWarmBatch slow
+	helper = Root + "/BaseHelper.strict"
+	one = Root + "/BatchOne.strict"
+	two = Root + "/BatchTwo.strict"
+	three = Root + "/BatchThree.strict"
+	File(helper).Write(("Helper Number", "	10"))
+	File(one).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + one + " unit", Served), "All tests passed", "WarmOne")
+	File(one).Delete
+	File(two).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
+	CheckTests.CheckPass(CheckTests.RunTests("test " + two + " unit", Served), "All tests passed", "WarmTwo")
+	File(helper).Write(("Helper Number", "	20"))
+	File(three).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
+	CheckTests.CheckFail(CheckTests.RunTests("test " + three + " unit", Served), "1 tests failed", "WarmRefuse")
 CheckMixedBatch slow
 	File(MixedFile).Write(MixedHead + MixedMid + MixedTail)
 	VerifyMixed(CheckTests.RunTests("test " + MixedFile + " unit", CheckTests.Alone), "MixedAlone")

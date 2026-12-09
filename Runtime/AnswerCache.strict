@@ -6,6 +6,8 @@ constant Second = Answer(0, Answer.Known, "B")
 constant Third = Answer(0, Answer.Known, "C")
 constant Fourth = Answer(0, Answer.Known, "D")
 constant Fifth = Answer(0, Answer.Known, "E")
+constant KeptA = Answer(First, folder = ".|./A.strict|")
+constant KeptX = Answer(Second, folder = "A|./X.strict|")
 constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Third).Keep("D", Fourth).Keep("A", First).Keep("E", Fifth)
 constant Unchanged = Answer(Answer.Character, Types = List(TypeEntry) + TypeEntry.CharacterEntry).Keep(".")
 constant StaleFile = Answer(Answer.Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.CharacterEntry).Keep(".")
@@ -18,6 +20,14 @@ For(folder Text) Answer
 		if value.folder is folder
 			return value
 	Answer(0, Dictionary(Text, TypeEntry))
+ForFolder(folder Text) Answer
+	AnswerCache(List(Answer) + First).Keep("A|./X.strict|", KeptX).ForFolder("A").folder is "A|./X.strict|"
+	AnswerCache(List(Answer) + First).Keep("A|./X.strict|", KeptX).ForFolder("B").folder is ""
+	mutable found = Answer(0, Dictionary(Text, TypeEntry))
+	for entries
+		if value.folder is folder or value.folder.StartsWith(folder + "|")
+			found = value
+	found
 Keep(folder Text, answer Answer, isStopping = false) AnswerCache
 	AnswerCache.Keep("A", First).Keep("B", Second).For("A").folder is "A"
 	Five.For("B").folder is ""
@@ -51,9 +61,10 @@ Key(folder Text, arguments Texts) Text
 	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + selection
 Last(folder Text, arguments Texts) Answer
 	AnswerCache.Last(".", List(Text) + "build").folder is ""
+	AnswerCache.Keep(".|./A.strict|", KeptA).Last(".", ("test", "B.strict", ".", "unit")).folder is ".|./A.strict|"
 	key = Key(folder, arguments)
 	found = For(key)
-	found.folder is "" and key is not folder then For(folder) else found
+	found.folder is "" and key is not folder then ForFolder(folder) else found
 AreFresh(stamps Dictionary(Text, Number)) Boolean
 	AnswerCache.AreFresh(Dictionary(Text, Number)) is false
 	AnswerCache.AreFresh(Dictionary(("./Missing.strict", 1))) is false

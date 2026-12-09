@@ -21,13 +21,14 @@ Statements ScopedStatements
 	MethodBodies("Demo", Sample, NoInference).Statements.Length is 2
 	MethodBodies("Demo", Sample, NoInference).Statements.Last.line is 3
 	MethodBodies("Demo", TypeShape("has a Number", "constant Twice = a * 2"), NoInference).Statements.Last.line is 1
+	MethodBodies("Demo", TypeShape("constant A = 1", "Go Number", "\t1"), NoInference).Statements.Last.line is 2
 	resolved = inference.types.MembersOf(typeName)
 	members = (resolved.names.Length > 0 then resolved else shape.MemberScope).With("self type", typeName)
 	mutable statements = List(Mutable(ScopedStatement))
 	for shape.lines
 		if shape.IsMethodHeader(value)
 			parameters = HeaderScope(HeaderTokens(Tokenizer(value).Tokens), members)
-			statements = statements + Flatten(BodyParser(shape.lines).Method(index + 1), parameters)
+			statements = statements + Flatten(BodyParser(shape.lines).Method(index + 1), parameters, index + 1)
 		if value.StartsWith("constant ") and value.IndexOf(" = ") > 0
 			scoped = members.With(" error", Tokenizer(value).Tokens(1))
 			parsed = ConstantCalls(inference).Unshadow(BodyParser(shape.lines).Statement(index, 0), scoped, Methods)
