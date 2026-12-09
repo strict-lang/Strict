@@ -26,6 +26,7 @@ constant TextMembers = (Scope(List(Text) + "characters", List(Text) + "Character
 constant TextTypes = KnownTypes(("Text", "List"), TextMembers, TextMethods, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Texted = ValueCodegen(TypeInference(TextTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain)
 constant Plain = ValueCodegen(NoTypes, Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain)
+constant TypedB = Node("MethodCall", "B", List(Node) + Node("Type", "B"))
 Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("value", "A").Declare("outer", "A")).instructions(1).texts(0) is "x"
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("x", "A").Declare("value", "A").Declare("outer", "A")).Result is 0
@@ -89,12 +90,13 @@ Call(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node("Call", "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	OwnB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
+	OwnB.Call(TypedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	if node.Kind is "Call" and node.text is in ("List", "Dictionary", "Mutable")
 		return Construct(node, block)
 	if IndexCodegen(value).IsIndexing(node, block)
 		return IndexCodegen(value).EmitIndex(node, block)
 	receiver = node.children.Length > 0 then node.children(0) else NoNode
-	isOwn = target.Header(receiver.text).tokens.Length > 0
+	isOwn = receiver.Kind is not "Type" and target.Header(receiver.text).tokens.Length > 0
 	isType = IsTypeName(receiver, block) and (not isOwn or ConstantCalls(inference).HasStatic(receiver.text, node.text))
 	if node.Kind is "Call" or isType
 		return DefaultInstance(value).Call(node, block)
