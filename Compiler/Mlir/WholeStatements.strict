@@ -74,7 +74,7 @@ Operation(kind Number, isWhole Boolean, divisor Text) Text
 	generic = TypeOps.Double.Operation(kind)
 	divided = kind is InstructionType.Divide then "floordivsi" else generic.Substring(0, 3) + "i"
 	whole = kind is InstructionType.Modulo then "remsi" else divided
-	isSum = isWhole is false and kind is in (InstructionType.Add, InstructionType.Subtract)
+	isSum = not function.method.IsExact and isWhole is false and kind is in (InstructionType.Add, InstructionType.Subtract)
 	typed = (isSum then CompareKind.Reassociated else "") + " : " + (isWhole then "i64" else "f64")
 	"    " + Temp("c") + " = arith." + (isWhole then whole else generic) + " " + operands + typed
 Compare(entry InstructionEntry) Texts

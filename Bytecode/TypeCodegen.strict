@@ -143,12 +143,14 @@ Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) Method
 	MethodEntry(header.tokens(0), Parameters(header, chosen), returnType, optimized)
 Declare(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Hello.Declare(HeaderTokens(Tokenizer("Run Number slow").Tokens)) is "Slow(Strict/Number)"
+	Hello.Declare(HeaderTokens(Tokenizer("Step Number exact").Tokens)) is "Exact(Strict/Number)"
 	Created.Declare(HeaderTokens(Tokenizer("from(b Number)").Tokens)) is "Strict/C"
 	Hello.Member(HeaderTokens("constant", "Add"), 0, Unscoped).IsConstant
 	chosen = given.target.fullName is "" then Generator else given
 	result = header.tokens(0) is "from" then chosen.target.TypeName else Concrete(FindReturn(header, chosen))
 	full = chosen.target.FullName(result)
-	header.ReturnsSlow then "Slow(" + full + ")" else full
+	slowed = header.ReturnsSlow then "Slow(" + full + ")" else full
+	header.tokens.Last is "exact" then "Exact(" + slowed + ")" else slowed
 MethodScope(header HeaderTokens, target CallTarget) Scope
 	Hello.MethodScope(HeaderTokens("Run"), Hello.Generator.target).TypeOf(CodeBlock.ErrorMarker) is "Run"
 	TypeCodegen("S/C", Guarded, NoTypes, List(Text)).Method(0).instructions.First.line is 1

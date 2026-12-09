@@ -23,7 +23,12 @@ returnType Text
 	Converting.Name + CountingLoop.Name + Branching.Name is "RunRunRun"
 	Converting.returnType + GoRun.returnType + CountingLoop.returnType + Branching.returnType is "NoneNoneNoneNone"
 	Initializing.returnType is "Strict/A"
-	IsSlow then declaredType.Substring(5, declaredType.Length - 6) else declaredType
+	MethodEntry("Step", List(MemberEntry), "Exact(Number)", List(InstructionEntry)).returnType is "Number"
+	stripped = IsExact then declaredType.Substring(6, declaredType.Length - 7) else declaredType
+	IsSlow then stripped.Substring(5, stripped.Length - 6) else stripped
+IsExact Boolean
+	MethodEntry("Step", List(MemberEntry), "Exact(Number)", List(InstructionEntry)).IsExact
+	declaredType.StartsWith("Exact(")
 IsSlow Boolean
 	MethodEntry("At", MemberEntry.SevenMember, "None", List(InstructionEntry)).Fit("At", 0, "", List(Text)) is 1
 	Indexing.Fit("At", 0, "", List(Text)) is 0
@@ -31,7 +36,7 @@ IsSlow Boolean
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "", List(Text)) is 3
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "None", List(Text)) is 3
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "Number", List(Text)) is 0
-	declaredType.StartsWith("Slow(")
+	declaredType.StartsWith("Slow(") or declaredType.StartsWith("Exact(Slow(")
 Names(names EntryNames) EntryNames
 	MethodEntry("Run", List(MemberEntry), "Slow(Number)", List(InstructionEntry)).returnType is "Number"
 	HelloRun.Names(EntryNames("a", "b")).names.Length is 5

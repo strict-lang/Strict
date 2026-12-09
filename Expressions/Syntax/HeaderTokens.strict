@@ -1,5 +1,5 @@
 has tokens Texts
-constant Trailing = ("slow", "native")
+constant Trailing = ("slow", "native", "exact")
 constant Loading = HeaderTokens(Tokenizer("Loaded(path Text) Image slow").Tokens)
 constant Deleting = HeaderTokens(Tokenizer("Deleted(path Text) slow").Tokens)
 constant Made = HeaderTokens(Tokenizer("Made(pair Couple(Text, Number), count Number) Couple(Number, Text)").Tokens)
@@ -175,7 +175,8 @@ ReturnsSlow Boolean
 	Loading.ReturnsSlow and Deleting.ReturnsSlow
 	HeaderTokens("Run", "Number").ReturnsSlow is false
 	HeaderTokens(Tokenizer("Generated Numbers native").Tokens).ReturnsSlow
-	tokens.Last is in Trailing
+	slowed = tokens.Length > 2 and tokens(tokens.Length - 2) is in ("slow", "native")
+	tokens.Last is in ("slow", "native") or tokens.Last is "exact" and slowed
 MutableParameters Texts
 	HeaderTokens(Tokenizer("Add(x, mutable list) Mutable(List)").Tokens).MutableParameters is ("list")
 	for ParametersEnd

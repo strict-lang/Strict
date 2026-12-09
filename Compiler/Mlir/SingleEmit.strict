@@ -119,7 +119,7 @@ Calculate(entry InstructionEntry, at Number) Texts
 	target = sums.AddedTo(at)
 	if target is not "" and sums.IsSummed(target)
 		return sums.Add(entry, at, left, right)
-	flags = target is "" then " fastmath<contract>" else CompareKind.Reassociated
+	flags = function.method.IsExact then "" else target is "" then " fastmath<contract>" else CompareKind.Reassociated
 	operation = "    %t" + at + "s = arith." + TypeOps.Double.Operation(entry.kind) + " "
 	List(Text) + (operation + left + ", " + right + flags + " : f32")
 Register(register Number, at Number) Text

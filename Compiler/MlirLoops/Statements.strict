@@ -16,6 +16,8 @@ constant Operands = ("    %t0a = llvm.load %r0 : !llvm.ptr -> f64", "    %t0b = 
 constant Added = Operands + ("    %t0c = arith.addf %t0a, %t0b : f64", "    llvm.store %t0c, %r2 : f64, !llvm.ptr")
 constant Equaled = Operands + ("    %t0c = arith.cmpf oeq, %t0a, %t0b : f64", "    llvm.store %t0c, %flag : i1, !llvm.ptr", "    %t0d = arith.uitofp %t0c : i1 to f64", "    llvm.store %t0d, %r2 : f64, !llvm.ptr")
 constant SingledExact = ExactMath(Singled.function, Singled.position)
+constant ExactMethod = MethodEntry(Summing.function.method, declaredType = "Exact(Number)")
+constant ExactSummed = Statements(EmitFunction(Summing.function, method = ExactMethod), 5)
 Emitted Texts
 	Copy.Emitted.Last is "    llvm.store %t0c, %r0 : f64, !llvm.ptr"
 	Text.Combine(Unsetting.Emitted).IndexOf("@strict_member_unset()") > 0
@@ -92,14 +94,16 @@ Operate(kind Number, left Text, right Text) Text
 	Copy.Operate(InstructionType.Add, "%a", "%b") is "    %t0c = arith.addf %a, %b : f64"
 	Summing.Operate(InstructionType.Add, "%a", "%b") is "    %t5c = arith.addf %a, %b fastmath<reassoc,contract> : f64"
 	Statements(LoopSamples.FastDoubling, 6).Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
+	ExactSummed.Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
 	Copy.Operate(InstructionType.Power, "%a", "%b").IndexOf("@strict_power(%a, %b)") > 0
 	Statements(LoopSamples.FastDoubling, 6).Operate(InstructionType.Power, "%a", "%b").IndexOf("intr.pow(") > 0
 	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
 	result = "    " + Temp("c") + " = "
 	if kind is in (InstructionType.Power, InstructionType.Modulo)
 		return result + Call(kind) + "(" + left + ", " + right + ") : (f64, f64) -> f64"
-	isSum = LoopFrame(function, function.FastLoop).IsAccumulated(position)
-	ranged = LoopFrame(function, position).IsRanged then LoopFrame.Flags else ""
+	exact = function.method.IsExact
+	isSum = not exact and LoopFrame(function, function.FastLoop).IsAccumulated(position)
+	ranged = not exact and LoopFrame(function, position).IsRanged then LoopFrame.Flags else ""
 	flags = isSum then CompareKind.Reassociated else ranged
 	result + "arith." + TypeOps.Double.Operation(kind) + " " + left + ", " + right + flags + " : f64"
 Call(kind Number) Text

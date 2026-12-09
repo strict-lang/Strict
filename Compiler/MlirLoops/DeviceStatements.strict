@@ -13,6 +13,8 @@ constant Reading = DeviceStatements(Summed, 6)
 constant Lookup = Summed.method.instructions(6)
 constant Absolute = DeviceStatements(GpuCheck.Absolute, 2)
 constant Passing = DeviceStatements(Layered, 5)
+constant ExactMethod = MethodEntry(Summed.method, declaredType = "Exact(Number)")
+constant ExactSummed = DeviceStatements(EmitFunction(Summed, method = ExactMethod), 9)
 Emitted Texts
 	DeviceStatements(Absolute.function, 7).Emitted(0) is "    %d7 = llvm.load %r4 : !llvm.ptr -> f64"
 	DeviceStatements(Summed, 0).Emitted(0) is "    %d0 = arith.constant 0x0000000000000000 : f64"
@@ -121,10 +123,11 @@ IsContracted(entry InstructionEntry) Boolean
 	Absolute.IsContracted(Absolute.function.method.instructions(6)) is false
 	DeviceStatements(Summed, 9).IsContracted(Summed.method.instructions(9))
 	Multiplying.IsContracted(Twice.method.instructions(2)) is false
+	ExactSummed.IsContracted(Summed.method.instructions(9)) is false
 	begin = function.method.LoopBeginOf(at)
 	isLooped = begin < at and function.method.instructions(begin).kind is InstructionType.LoopBegin
 	isCalculation = entry.kind is in (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply)
-	isCalculation and isLooped and DeviceSums(function, begin).IsSum
+	not function.method.IsExact and isCalculation and isLooped and DeviceSums(function, begin).IsSum
 EmitCall(entry InstructionEntry) Texts
 	Text.Combine(Calling.EmitCall(Call)).IndexOf("@Rows_Twice_1_device(%failed, %lane, %lanes, %d4i, %d4p0)") > 0
 	Text.Combine(Passing.EmitCall(Layered.method.instructions(5))).IndexOf("%d5p0_d, %d5p0_n, %d5p0_b") > 0
