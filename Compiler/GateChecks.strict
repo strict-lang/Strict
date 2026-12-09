@@ -1,4 +1,7 @@
 has target Text
+has previous Text = ""
+constant Siblings = ("Ben", "BenServer", "DeltaEngine", "DeltaEngineServer", "Solver", "StrictComfy")
+constant SiblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckServer", "Runtime/Core/CheckMutants")
 constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
 constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
@@ -15,7 +18,44 @@ Refusal Text slow
 	for ToolRunner(Intermediates.Shell).Waves(Commands, Intermediates.CommandBytes, Programs)
 		if value.exitCode is not 0
 			return Stop(Report(index, value.Output + value.error))
-	Stop("")
+	Stop(SiblingRefusal)
+SiblingRefusal Text slow
+	Missing.SiblingRefusal is ""
+	repos = ExistingSiblings
+	if repos.Length is 0 or target is "no.exe"
+		return ""
+	for ToolRunner(Intermediates.Shell).Waves(SiblingCommands(repos, target), Intermediates.CommandBytes, repos)
+		if value.exitCode is not 0 and IsNewFailure(repos(index), value.Output + value.error)
+			return SiblingReport(repos(index), value.Output + value.error)
+	""
+ExistingSiblings Texts
+	"Missing" is not in Missing.ExistingSiblings
+	for Siblings
+		if Directory.Exists("../" + value)
+			value
+SiblingCommands(repos Texts, runner Text) Texts
+	Missing.SiblingCommands(List(Text) + "Ben", "no.exe").Length is 1
+	for repos
+		SiblingCommand(value, runner)
+SiblingCommand(repo Text, runner Text) Text
+	Missing.SiblingCommand("Ben", "no.exe").IndexOf("cd /d \"..\\Ben\"&& set STRICT_GPU=0&&") > 0
+	"/c cd /d \"..\\" + repo + "\"&& " + SiblingEnv + "\"" + TypeSource.Absolute(runner) + "\" check ."
+IsNewFailure(repo Text, output Text) Boolean slow
+	Missing.IsNewFailure("Ben", "fail")
+	if previous is "" or File(previous).Exists is false
+		return true
+	prior = Process.RunTool(Intermediates.Shell, SiblingCommand(repo, previous))
+	prior.exitCode is 0 or IssuesOf(output) is not IssuesOf(prior.Output + prior.error)
+IssuesOf(output Text) Texts
+	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
+	for output.Lines
+		isTrace = value.IndexOf(":line ") >= 0 or value.StartsWith("Test failed:")
+		isFail = value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
+		if isTrace or isFail
+			value
+SiblingReport(repo Text, output Text) Text
+	Missing.SiblingReport("Ben", "a\nb\n") is "sibling check Ben: a b"
+	"sibling check " + repo + ": " + Text.Combine(output.Trim.Lines, " ")
 Commands Texts
 	Missing.Commands.Length is Programs.Length
 	for Programs

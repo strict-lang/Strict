@@ -22,7 +22,7 @@ Refusal(stage Text) Text slow
 	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
 Prove(refused Text) Text slow
 	Sample.Prove("refused") is "refused"
-	failed = refused is "" then GateChecks(target).Refusal else ""
+	failed = refused is "" then GateChecks(target, executable).Refusal else ""
 	failed is "" then refused else target + " fails " + failed + ", " + executable + " stays"
 Settle Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
