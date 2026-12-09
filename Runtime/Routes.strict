@@ -130,6 +130,9 @@ Native(call Invocation, machine Machine) VmValue
 	native = call.Native(Natives(types, machine.folder))
 	found = Implementer(call, native)
 	found.Length is 0 then native else machine.Dispatch(found.First, types(found.First).methods(found.Last), call)
+Build(built Number, call Invocation, isMember Boolean, prototypes ConstantCache) VmValue
+	Doubling.Build(0, Invocation.AddCall, false, ConstantCache(List(VmValue))).kind is "Number"
+	Rounding.Single.Build(types(built), call, Natives(types), isMember, prototypes.OrNone(built))
 Implementer(call Invocation, result VmValue) Numbers
 	Doubling.Implementer(Resolver.Twice, VmValue.OfNumber(1)).Length is 0
 	Doubling.Implementer(Invocation(Resolver.Twice.entry, List(VmValue), Doubled), Untraited) is (0, 0)

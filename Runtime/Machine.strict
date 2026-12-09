@@ -132,6 +132,9 @@ MemberValue(owner TypeEntry, instance VmValue, index Number) VmValue
 	member = owner.members(index)
 	if member.IsConstant
 		return Constants(value).Member(owner, index)
+	if instance.kind is owner.Name and index < instance.items.Length and not owner.Name.StartsWith("Strict/List")
+		if owner.Name is not "List"
+			return instance.items(index)
 	mode = Ownership(owner, instance.kind)
 	if mode is 2 and index < instance.items.Length
 		return instance.items(index)
@@ -144,8 +147,8 @@ Ownership(type TypeEntry, kind Text) Number
 	Hello.Ownership(TypeEntry(Doubler, Name = "Doubler"), "Strict/Doubler") is 2
 	if kind is "None"
 		return 0
-	if kind is type.Name and kind.IndexOf("List") < 0
-		return 2
+	if kind is type.Name
+		return kind is "List" or kind.StartsWith("Strict/List") or kind.StartsWith("List(") then 1 else 2
 	long = kind.Length > type.Name.Length then kind else type.Name
 	short = kind.Length > type.Name.Length then type.Name else kind
 	if long is short or long.Length is short.Length + 7 and long.StartsWith("Strict/") and long.EndsWith(short)
@@ -178,16 +181,15 @@ Route(call Invocation) VmValue
 	at = call.Resolution
 	entry = call.entry.payload.Length > at then call.entry else Resolver(types).Target(call.entry)
 	route = entry.payload(at)
+	if route >= 0 and (entry.payload(at + 2) is 0 or not call.IsMemberValue(types(route)))
+		return Dispatch(route, types(route).methods(entry.payload(at + 1)), call)
 	if route is Resolver.Hosting or route is Resolver.Computing
 		return route is Resolver.Hosting then Hosted(call).Contained else HostedMath(call).Computed
 	if route is Resolver.Searching
 		return Natives(types).Search(call.MethodName, call.Instance.text, call.Arguments)
 	if route is Resolver.Native and entry.payload(at + 1) > 0
-		built = entry.payload(at + 1) - 1
-		prototype = built < prototypes.entries.Length then prototypes.At(built) else VmValue.None
-		return Rounding.Single.Build(types(built), call, Natives(types), entry.payload(at + 2) is 1, prototype)
-	skip = route < 0 or (entry.payload(at + 2) is 1 then call.IsMemberValue(types(route)) else false)
-	skip then Routes(types).Native(call, value) else Dispatch(route, types(route).methods(entry.payload(at + 1)), call)
+		return Routes(types).Build(entry.payload(at + 1) - 1, call, entry.payload(at + 2) is 1, prototypes)
+	Routes(types).Native(call, value)
 Dispatch(route Number, method MethodEntry, call Invocation) VmValue
 	Pairing.Dispatch(0, Resolver.Doubling.Methods(Paired).First, Invocation.AddCall).items.First.number is 7
 	Hello.Ownership(TypeEntry.Numbers, VmValue.Numbered.kind) is 1

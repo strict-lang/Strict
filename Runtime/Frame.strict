@@ -125,7 +125,7 @@ Invoke(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	call = Call(entry, slots)
 	accessed = entry.payload.Length > call.Resolution + 3 then Accessor(machine).Access(call) else VmValue.None
 	result = accessed.kind is "None" then machine.Call(call) else accessed
-	result.kind is in VmValue.ErrorKinds then Trace(result, position, slots) else result
+	result.kind is "Strict/Error" or result.kind is "Strict/ErrorWithValue" then Trace(result, position, slots) else result
 Call(entry InstructionEntry, slots List(VmValue)) Invocation
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Instance.number is 4
 	Twice.Call(Invocation.AddCall.entry, (VmValue.OfNumber(3), VmValue.OfNumber(4))).Arguments.First.number is 3

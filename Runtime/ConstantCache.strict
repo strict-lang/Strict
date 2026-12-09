@@ -5,6 +5,10 @@ constant StoreCall = InstructionEntry.Invoke(2, ("Strict/Runtime/ConstantCache",
 constant Storing = Invocation(StoreCall, (VmValue.OfNumber(0), VmValue.OfNumber(6)), Holding)
 At(index Number) VmValue
 	entries(index)
+OrNone(index Number) VmValue
+	ConstantCache(List(VmValue) + VmValue.OfNumber(5)).OrNone(0).number is 5
+	ConstantCache(List(VmValue)).OrNone(0).kind is "None"
+	index < entries.Length then entries(index) else VmValue.None
 Store(index Number, element VmValue)
 	Error("ConstantCache writes require the native runtime: " + index + " " + element.kind)
 Host(call Invocation) VmValue
