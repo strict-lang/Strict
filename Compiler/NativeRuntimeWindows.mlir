@@ -1120,6 +1120,16 @@
   // Process.RunTools starts several at once: a child must not inherit the output files of another one, an SRW lock lets
   // the threads waiting for it sleep while CreateProcessA takes milliseconds (spinning cost a core per waiting thread)
   llvm.mlir.global internal @strict_process_lock(0 : i64) : i64
+  func.func private @strict_process_wait_handle(%process: !llvm.ptr, %timeout: i32) -> i32 attributes {llvm.passthrough = ["noinline", ["disable-tail-calls", "true"]]} {
+    llvm.call @llvm.eh.unwind.init() : () -> ()
+    %stackPointer = llvm.call_intrinsic "llvm.stacksave.p0"() : () -> !llvm.ptr
+    %low = llvm.ptrtoint %stackPointer : !llvm.ptr to i64
+    %entry = func.call @strict_gc_own_entry() : () -> !llvm.ptr
+    func.call @strict_gc_parked(%entry, %low) : (!llvm.ptr, i64) -> ()
+    %waited = llvm.call @WaitForSingleObject(%process, %timeout) : (!llvm.ptr, i32) -> i32
+    func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
+    return %waited : i32
+  }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %count = arith.constant 1 : i64
     %startupSize = arith.constant 104 : i64
@@ -1203,13 +1213,13 @@
     %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
     %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
-    %waited = llvm.call @WaitForSingleObject(%process, %timeout) : (!llvm.ptr, i32) -> i32
+    %waited = func.call @strict_process_wait_handle(%process, %timeout) : (!llvm.ptr, i32) -> i32
     %timedOut = arith.cmpi ne, %waited, %noFlags : i32
     cf.cond_br %timedOut, ^kill, ^exited
   ^kill:
     %killed = llvm.call @TerminateProcess(%process, %inherit) : (!llvm.ptr, i32) -> i32
     %drain = arith.constant 2000 : i32
-    %ended = llvm.call @WaitForSingleObject(%process, %drain) : (!llvm.ptr, i32) -> i32
+    %ended = func.call @strict_process_wait_handle(%process, %drain) : (!llvm.ptr, i32) -> i32
     %timeoutCode = arith.constant 124.0 : f64
     cf.br ^collect(%timeoutCode : f64)
   ^exited:

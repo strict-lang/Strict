@@ -89,7 +89,9 @@ IsShared(index Number, owned Text, folder Text) Boolean
 	index < MlirSplit.RuntimeParts then true else IsBase(owned, folder)
 IsBase(owned Text, folder Text) Boolean
 	PartCache(".").IsBase("  func.func @List_First() {\n", ".")
+	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n", ".")
 	PartCache(".").IsBase("  func.func @Sum_Run() {\n", ".") is false
+	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n  func.func @Sum_Run() {\n", ".") is false
 	names = FindNames(folder)
 	for owned.Split("\n")
 		if IsDeclared(value)

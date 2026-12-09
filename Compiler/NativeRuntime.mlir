@@ -20813,6 +20813,7 @@
     %acqWon = llvm.extractvalue %acqPair[1] : !llvm.struct<(i64, i1)>
     cf.cond_br %acqWon, ^exec, ^acquire
   ^pauseAcquire:
+    func.call @strict_gc_poll() : () -> ()
     %zeroWait = arith.constant 0.0 : f64
     %pauseMs = arith.constant 0.001 : f64
     %waited = func.call @strict_process_wait(%zeroWait, %pauseMs) : (f64, f64) -> f64

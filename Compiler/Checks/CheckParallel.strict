@@ -158,6 +158,11 @@ CheckedPoolFailure(folder Text) slow
 		res = Process.RunTool(folder + "/PoolFailure.exe", "", ShortSeconds)
 		if not res.Output.StartsWith("Error: IndexOutOfRange")
 			return Error("NestedParallelErrorLost: " + res.Output + res.error)
+	batchArgs = ("/c echo a," + "/c echo b," + "/c echo c," + "/c echo d").Split(",")
+	batchOpts = ToolOptions(seconds = ShortSeconds, limit = 2)
+	for WakeThreads + FailAttempts
+		if Process.RunToolBatch("cmd", batchArgs + batchArgs, batchOpts).Length is not BatchSlowCount + BatchSlowCount
+			return Error("LimitedBatchLength")
 DriverSrc Text
 	head = D01 + "\n" + D02 + "\n" + D03 + "\n" + D04 + "\n" + D05 + "\n" + D06 + "\n" + D07 + "\n" + D08 + "\n" + D09
 	mid = D10 + "\n" + D11 + "\n" + D12 + "\n" + D13 + "\n" + D14 + "\n" + D15 + "\n" + D16 + "\n" + D17 + "\n" + D18

@@ -16,6 +16,8 @@ constant Ends = (" ", "(", ")", ",", ":", "\"", "\\", ">", "]", "}")
 constant UsedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
 constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
 constant Pruned = MlirSplit((List(Text) + "module {") + UsedPair + Unused)
+constant CacheDir = "Compiler/output"
+constant Zero = CacheDir + "/Cached-0"
 Laid MlirParts
 	Sample.starts is (3, 7)
 	Sample.declarations.Length is 2
@@ -133,15 +135,15 @@ IsCurrent(part Text, key Text) Boolean slow
 	File(part + ".o").Exists and File(part + ".owned").Exists and PtxCache(part).Read(".owned") is key
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
 	PtxCache("Compiler/output/Keyed").Save(".o", "compiled") is not Error
-	Sample.IsWritten("Compiler/output/Keyed", "f", "") is false
-	File("Compiler/output/Keyed.o").Exists is false
-	Sample.IsWritten("Compiler/output/Keyed", "f", "a")
-	PartCache("Compiler/output").Open("parts") is not Error
-	File("Compiler/output/Cached-0.o").Write("ab".Bytes) is not Error
-	PartCache("Compiler/output").Keep("Compiler/output/Cached-0", "parts", "fa") is not Error
-	File("Compiler/output/Cached-0.o").Delete is not Error
-	Sample.IsWritten("Compiler/output/Cached-0", "f", "a", "Compiler/output", "parts", 0) is false
-	File("Compiler/output/Cached-0.o").ReadBytes is "ab".Bytes
+	Sample.IsWritten("Compiler/output/Keyed", "f", "") is false and File("Compiler/output/Keyed.o").Exists is false
+	Sample.IsWritten("Compiler/output/Keyed", "f", "a") and PartCache(CacheDir).Open("parts") is not Error
+	File(Zero + ".o").Write("ab".Bytes) is not Error
+	PartCache(CacheDir).Keep(Zero, "parts", "fa") is not Error
+	File(Zero + ".o").Delete is not Error
+	Sample.IsWritten(Zero, "f", "a", CacheDir, "parts", 0) is false
+	File(Zero + ".o").ReadBytes is "ab".Bytes
+	Sample.IsWritten(Zero, "g", "a", CacheDir, "parts", 0)
+	Sample.IsWritten(Zero, "f", "b", CacheDir, "parts", 0) and Sample.IsWritten(Zero, "f", "a", CacheDir, "other", 0)
 	key = flags + owned
 	if owned is ""
 		File(part + ".o").Delete
