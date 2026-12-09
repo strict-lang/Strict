@@ -5,6 +5,7 @@ constant Bagged = DefaultInstance(ValueCodegen(TypeInference(Bags, (KnownTypes.N
 constant Counting = Node("Member", "Count", Node("Identifier", "Bag"))
 constant Plainly = Node("Member", "Count", Node("Identifier", "Plain"))
 constant Owned = DefaultInstance(ValueCodegen(Bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
+constant Shadowed = DefaultInstance(ValueCodegen(Bagged.values, methods = Scope("Plain", "Bag")))
 constant Flats = (Scope(("items default", "Count reads"), ("Plain.Flat", "reads")), KnownTypes.NoMembers)
 constant Computing = TypeInference(KnownTypes(Bags, parameters = Flats), Bagged.values.inference.constants)
 constant Computed = DefaultInstance(ValueCodegen(Owned.values, inference = Computing))
@@ -13,6 +14,7 @@ constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.He
 Call(node Node, block CodeBlock) CodeBlock
 	Bagged.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	Owned.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "Count"
+	Shadowed.Call(Plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
 	if IsTypeConstructor(node)
 		return Construct(node, block)
 	instanced = Instance(node, block)
@@ -20,7 +22,8 @@ Call(node Node, block CodeBlock) CodeBlock
 	if instanced is not node
 		return values.InstanceCall(instanced, block)
 	if node.Kind is in ("Member", "MethodCall") and values.IsTypeName(node.children(0), block)
-		return ErrorCodegen(values).Validate(node, block, values.Invoke(arranged, block, -1, values.TypeOf(arranged, block)))
+		typed = TypedReceiver(arranged)
+		return ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
 	values.Replacing(arranged, block)
 IsTypeConstructor(node Node) Boolean
 	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag")))
@@ -81,3 +84,10 @@ IsReading(type Text, method Text) Boolean
 	Bagged.IsReading("Bag", "Count")
 	Bagged.IsReading("Plain", "Count") is false
 	values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
+TypedReceiver(node Node) Node
+	DefaultInstance.TypedReceiver(Counting).children(0).Kind is "Type"
+	if node.children(0).Kind is "Type"
+		return node
+	mutable children = node.children
+	children(0) = Node("Type", children(0).text, List(Node), children(0).line)
+	Node(node.Kind, node.text, children, node.line)

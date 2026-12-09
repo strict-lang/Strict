@@ -24,6 +24,8 @@ constant Running = TestCodegen(TypeCodegen("Strict/Running", ("Run Number", "\t3
 constant Halving = TestCodegen(TypeCodegen("Strict/Halving", ("Half(number Number) Number", "\t3 / 2 is 1.5", "\tnumber / 2"), TypeCodegen.NoTypes, List(Text)))
 constant TookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "elapsed"), List(Number) + 0, -1)
 constant GotCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsGot0", "Strict/Text", "tested"), List(Number) + 0, -1)
+constant Pathed = TestCodegen(TypeCodegen("Strict/Testing", ("Run Number", "\t1"), TypePaths.Sample.inference, List(Text)))
+constant PathedZero = Parser(Tokenizer("B/Item(1).Scaled is 0").Tokens).Parse
 Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
@@ -157,13 +159,15 @@ IsBudgeted(block CodeBlock) Boolean
 Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Compare(OneIsOne, Counter).instructions.Last.kind is InstructionType.Equal
 	Even.Compare(OneIsOne, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
-	isComparison = test.Kind is "Binary" and test.text is in ("is", "is not")
-	left = isComparison then test.children(0) else test
+	Pathed.Compare(PathedZero, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
 	chosen = generator.target.fullName is "" then types.Generator else generator
-	stored = TestComparison(chosen).Store(test, left, block)
+	pathed = TypePaths(chosen.inference).Rewrite(test, block.scope, chosen.methods)
+	isComparison = pathed.Kind is "Binary" and pathed.text is in ("is", "is not")
+	left = isComparison then pathed.children(0) else pathed
+	stored = TestComparison(chosen).Store(pathed, left, block)
 	declared = stored.Declare(ErrorCodegen.Tested, chosen.TypeOf(left, block))
-	right = isComparison then test.children(1) else Node("Boolean", "true")
-	generated = TestComparison(chosen).Check(test, left, right, declared)
+	right = isComparison then pathed.children(1) else Node("Boolean", "true")
+	generated = TestComparison(chosen).Check(pathed, left, right, declared)
 	finished = Finish(generated)
 	truth = finished.Load(InstructionEntry.LoadBoolean(finished.register, true))
 	truth.Add(InstructionEntry.Binary(InstructionType.Equal, (generated.Result, truth.Result)))
