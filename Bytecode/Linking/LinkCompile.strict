@@ -101,4 +101,4 @@ InferenceOf(type Text) TypeInference slow
 	files = linker.Sourced.sources
 	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
 		return linker.main.inference
-	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference)
+	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference, linker.Sourced.Indexed)

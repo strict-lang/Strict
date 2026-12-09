@@ -1,0 +1,38 @@
+has linker Linker
+constant Sample = LinkSeed(Linker(Linker.Knowing, covered = LinkFresh.CoveredByType(Linker.Knowing.Known)))
+constant HelloLog = InstructionEntry.Invoke(0, ("Strict/Bytecode/HelloLogger", "Log", "None"), List(Number), -1)
+constant Called = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", HelloLog))
+Seed(entries List(TypeEntry), signatures Texts) LinkRound
+	LinkSeed(Linker.Sample).Seed(Linker.Go, List(Text)).entries.Length is 1
+	LinkSeed(Linker.Knowing).Seed(Called, List(Text)).entries.Length is 2
+	hasKnown = linker.covered.Length is 0 and linker.Known.Length > 0
+	seeded = hasKnown then Linker(linker, covered = LinkFresh.CoveredByType(linker.Known)) else linker
+	isSingle = seeded.Known.Length > 0 and entries.Length is 1 and signatures.Length is 0
+	isSingle then LinkSeed(seeded).Round(entries.First) else LinkRound(seeded, entries, signatures)
+Round(entry TypeEntry) LinkRound
+	Sample.Round(Linker.Go).entries.Length is 1
+	Sample.Round(Called).entries.Length is 2
+	Sample.Round(Called).signatures is ("Strict/Bytecode/HelloLogger:")
+	mutable signed = List(Mutable(Text))
+	mutable seen = Dictionary(Text, Boolean)
+	for Range(0, linker.Known.Length + 1)
+		if value > signed.Length
+			return LinkRound(linker, (List(TypeEntry) + entry) + Entries(signed), signed)
+		current = value is 0 then entry else linker.Known(signed(value - 1))
+		for Unseen(Targets(current), seen)
+			seen(value) = true
+			signed.Add(linker.covered(value).First)
+	LinkRound(linker, (List(TypeEntry) + entry) + Entries(signed), signed)
+Entries(signed Texts) List(TypeEntry)
+	Sample.Entries(List(Text) + "Strict/Bytecode/HelloLogger:").First.Name is "HelloLogger"
+	for signed
+		TypeEntry(linker.Known(value), Name = linker.main.Local(Signature(value).Type))
+Unseen(targets Texts, seen Dictionary(Text, Boolean)) Texts
+	Sample.Unseen(List(Text) + "Strict/Bytecode/HelloLogger", Dictionary(Text, Boolean)) is ("Strict/Bytecode/HelloLogger")
+	for targets
+		if value is not in seen and value is in linker.covered
+			value
+Targets(current TypeEntry) Texts
+	Sample.Targets(Called) is ("Strict/Bytecode/HelloLogger")
+	name = current.Name.IndexOf("/") < 0 then linker.main.fullName else current.Name
+	linker.BaseTypes(linker.Elements(current.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/"))), current.Invoked)

@@ -48,7 +48,7 @@ Saved LinkRound
 		type = Signature(value).Type
 		if type is in round.linker.Places
 			Grew(BinaryLinks(BinaryFile(round.linker.Places(type))), round.linker.Homes(type), round.entries(index + 1))
-	isStale then Rehome.Link(round.entries.First, List(Text)) else round
+	isStale then Rehome.Link(round.entries, round.signatures) else round
 Rehome Linker
 	LinkHomes(LinkRound.Forgotten).Rehome.Homes("Strict/Logger").Name is "HelloLogger"
 	mutable homes = round.linker.Homes

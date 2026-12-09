@@ -29,9 +29,7 @@ constant Natives = ("to", "not", "and", "or", "xor", "Exists", "ReadLines")
 Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
 	Linker(Sample, isFast = true).Link(Go, List(Text)).linker.Homes.Length is 0
-	mutable round = LinkRound(value, entries, signatures)
-	if covered.Length is 0 and Known.Length > 0
-		round = LinkRound(Linker(value, covered = LinkFresh.CoveredByType(Known)), entries, signatures)
+	mutable round = LinkSeed(value).Seed(entries, signatures)
 	for as long as true
 		started = Process.Elapsed
 		next = Next(round)
@@ -167,7 +165,8 @@ UsedTypes(entries List(TypeEntry)) Texts
 	mutable types = List(Mutable(Text))
 	for entries
 		name = value.Name.IndexOf("/") < 0 then main.fullName else value.Name
-		types = types + Elements(value.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/")))
+		for Elements(value.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/")))
+			types.Add(value)
 	types
 Elements(types Texts, package Text) Texts
 	Sample.Elements(List(Text) + "Strict/Pair(Byte)", "Strict") is ("Strict/Pair(Byte)")
@@ -205,10 +204,8 @@ Targets(entries List(TypeEntry)) Texts
 	Sample.Targets(Counted) is ("Strict/Range.Count")
 	Sample.Targets((Go, Counted)) is ("Strict/B.Go", "Strict/Range.Count")
 	Sample.Targets(TypeEntry("A", List(MemberEntry), List(MethodEntry) + DictionaryCode)).Last is "Strict/Text.Code"
-	mutable targets = List(Mutable(Text))
-	for entries
-		targets = targets + value.Invoked
-	targets
+	for first, second in entries, first.Invoked
+		second
 KnownNames Texts
 	Knowing.KnownNames is ("HelloLogger")
 	Sample.KnownNames.Length is 0

@@ -154,19 +154,15 @@ Targets Texts
 	LinkRound(Twice, targeted = (List(Text) + "Strict/X.Y", List(Text))).Targets is ("Strict/X.Y")
 	if targeted.Length is not entries.Length
 		return linker.Targets(entries)
-	mutable targets = List(Mutable(Text))
-	for targeted
-		targets = targets + value
-	targets
+	for first, second in targeted, first
+		second
 UsedTypes Texts
 	LinkRound(Single, entries = List(TypeEntry) + Linker.Reading).UsedTypes is ("Strict/List(Byte)", "Strict/Byte")
 	LinkRound(Twice, used = (List(Text) + "Strict/X", List(Text))).UsedTypes is ("Strict/X")
 	if used.Length is not entries.Length
 		return linker.UsedTypes(entries)
-	mutable types = List(Mutable(Text))
-	for used
-		types = types + value
-	types
+	for first, second in used, first
+		second
 Advanced(advanced List(TypeEntry), signed Texts) LinkRound
 	Twice.Advanced(Twice.entries, Twice.signatures).targeted is (List(Text) + "Strict/B.Go", List(Text) + "Strict/B.Go")
 	Twice.Advanced(Twice.entries, Twice.signatures).used.Length is 2
