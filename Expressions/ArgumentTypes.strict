@@ -276,18 +276,22 @@ Mismatch(arguments Texts, types Texts) Number
 			return index
 	Number.NotFound
 IsWrongElement(argument Text, parameter Text) Boolean
-	Sizing.IsWrongElement("Text", "Pair(Size)") is false
-	Sizing.IsWrongElement("Text", "List(Size)")
+	Sizing.IsWrongElement("Text", "Pair(Size)") is false and Sizing.IsWrongElement("Text", "List(Size)")
 	Sizing.IsWrongElement("Text", "Sizes")
 	Sizing.IsWrongElement("Number", "Sizes") is false
 	Sizing.IsWrongElement("Text", "Texts") is false
 	Sizing.IsWrongElement("Sizes", "Sizes") is false
 	Sizing.IsWrongElement("Texts", "Numbers") and Sizing.IsWrongElement("Numbers", "Texts") is false
 	Sizing.IsWrongElement("Numbers", "Sizes") is false and Sizing.IsWrongElement("List(Texts)", "Numbers") is false
+	Sizing.IsWrongElement("Dictionary(Text, Text)", "Texts") and Sizing.IsWrongElement("Dictionary(Text, Text)", "Sizes")
+	Sizing.IsWrongElement("Dictionary(Text, Text)", "Generics") is false
+	Sizing.IsWrongElement("Dictionary(Text, Text)", "List(Dictionary(Text, Text))") is false
 	elements = ListFits(inference.types).Elements(parameter)
 	listed = ListFits(inference.types).Elements(argument)
 	compared = listed.Length is not 1 or "Text" is in elements then argument else listed(0)
-	IsScalar(compared) and elements.Length is 1 and IsMismatch(compared, elements(0))
+	isMap = argument.StartsWith("Dictionary(") and elements.Length is 1
+	isKept = isMap and (elements(0) is "Generic" or elements(0).StartsWith("Dictionary("))
+	isMap and isKept is false or IsScalar(compared) and elements.Length is 1 and IsMismatch(compared, elements(0))
 IsMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsMismatch("Count", "Area") and Sizing.IsMismatch("Text", "Size")
 	Sizing.IsMismatch("Area", "Size") is false and Sizing.IsMismatch("Number", "Area") is false
