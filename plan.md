@@ -1,3 +1,10 @@
+# Batch evaluation for Ben (from Ben Plan.md)
+Design only (not yet implemented): evaluate candidate `EvaluatorNode` expression banks across CEGIS example rows in one Strict-side native/GPU pass.
+- **Flat representation**: `Ben` serializes pure `EvaluatorNode` trees (`SlotKind`, `LiteralKind`, `PrimitiveKind`, `BranchKind`, and bounded `LoopKind` without `LearnedKind` recursion) into a post-order integer array `(kind, codedOp, index, constSlot)` plus flattened `Numbers` input rows.
+- **Native/GPU batch kernel**: Strict executes the flat stack machine over `(candidate x row)` in parallel (CPU threads under `STRICT_GPU=0`, GPU kernel later), writing per-candidate mismatch masks / first-failing row indices with early exit per candidate.
+- **Refusal and fallback**: Unsupported ops, `LearnedKind`, or dynamic errors mark that candidate as `NotSupported` so `Ben` evaluates it via `Evaluator.Evaluate`; equivalence-class tie-breaking remains unchanged.
+- **Checks before enabling**: 1:1 output parity against `Evaluator.Evaluate` across `Ben`'s CEGIS suite and measured candidates/s A-B-B-A on `Ben` `Search`.
+
 # State (2026-12-02 night, paused)
 Paused with a clean tree, `strict.exe` the staged self-build of cc8fb8a4, nothing pushed. Done tonight: reuse misses read the cycle counter only while learning (cc720910), methods reaching themselves through their own type are reused (b32f5e77), reuse takes purity and sealing from the whole module so Ben's `Evaluator.Evaluate` qualifies (cc8fb8a4, strict.exe 40 -> 209 reused methods at equal emission time; Ben's agent measures practice), regex threads keep captures apart (fa81fcbd) and a capture-free start scan (348246f0), regex FindAll over 48 KB natively 820 -> about 260 ms; scratch-run timings against `python -c` are in performance.md. Left: the root-type methods `Text.Repeat`, `Byte.Hex`, `Byte.from(hex)`, `Number.Bytes` wait for the owner; the 32-bit member layout (memory model step 3) waits until the GPU is free, its GPU paths cannot be checked before; plain lists as reuse keys wait for a workload. Bugs from other repos come through the coordinator.
 

@@ -1,5 +1,5 @@
 has root Text
-constant Version = 3
+constant Version = 4
 constant MinimumFiles = 10
 constant MaxLeaves = 16
 constant SampleInferring = Inferring(FileCompiler.Logging, Phases.Shapes(FileCompiler.Logging), List(Text))
@@ -153,14 +153,14 @@ Unpack(bytes Numbers, size Number, files Texts, stamps Numbers) TypeInference
 	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	meta = ByteEncoder(bytes.Slice(4, size)).Integers
 	isHead = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
-	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) + meta(3) * 8
+	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
 		return Empty
 	if meta.Slice(4, meta(2)) is not stamps
 		return Empty
 	texts = Text.Utf8(bytes.Slice(4 + size, bytes.Length - 4 - size)).Split("\n")
 	if texts.Length < meta(2) + meta(3) or texts.Slice(0, meta(2)) is not files
 		return Empty
-	Build(texts, meta.Slice(4 + meta(2), meta.Length - 4 - meta(2)), meta(2), meta(3))
+	Build(texts, meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2), meta(2), meta(3))
 Build(texts Texts, counts Numbers, fileCount Number, typeCount Number) TypeInference
 	Sample.Build(List(Text), List(Number), 0, 0).types.names.Length is 0
 	names = texts.Slice(fileCount, typeCount)
@@ -187,7 +187,8 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Sample.Read(OldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Directory.Create(root + "/obj")
 	mutable texts = files + inference.types.names
-	mutable counts = (Version, BinarySources.CompilerStamp, files.Length, inference.types.names.Length) + stamps
+	base = (Version, BinarySources.CompilerStamp, files.Length, inference.types.names.Length)
+	mutable counts = base + stamps + LinkSignature(files).Sigs
 	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
