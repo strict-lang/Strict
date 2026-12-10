@@ -124,7 +124,7 @@ Stamp(paths Texts, rules Texts) Text slow
 	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
 	File(RefuseAdded).Write("has c") is not Error
 	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
-	compiler = "strict.exe|" + BinarySources.CompilerStamp + "|" + File(Process.Current.executable).Modified
+	compiler = "validators|" + ValidatorStamp.Current
 	mutable lines = List(Mutable(Text)) + compiler
 	for paths
 		lines.Add(value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value)))

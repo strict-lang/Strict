@@ -1,0 +1,35 @@
+has root Text
+constant Current = ValidatorStamp(TypeSource.Root).Value
+constant FixtureDir = "Compiler/output/ValidatorStamp"
+constant FixtureValidator = FixtureDir + "/Validators/Rule.strict"
+constant FixtureCompiler = FixtureDir + "/Compiler/Build.strict"
+constant InitialStamp = InitFixture
+InitFixture Text slow
+	ignore(Directory.Create(FixtureDir + "/Validators"))
+	ignore(Directory.Create(FixtureDir + "/Expressions"))
+	ignore(Directory.Create(FixtureDir + "/Compiler"))
+	ignore(File(FixtureValidator).Write("has rule Number"))
+	ignore(File(FixtureCompiler).Write("has step Number"))
+	ValidatorStamp(FixtureDir).Value
+Value Text slow
+	InitialStamp is not ""
+	File(FixtureCompiler).Write("has step Number\nRun\n\t1") is not Error
+	ValidatorStamp(FixtureDir).Value is InitialStamp
+	File(FixtureValidator).Write("has rule Number\nRun\n\t2") is not Error
+	ValidatorStamp(FixtureDir).Value is not InitialStamp
+	ValidatorStamp("Compiler/output/MissingRoot").Value.StartsWith((BinarySources.CompilerStamp to Text) + "|")
+	if Directory.Exists(root + "/Validators") is false
+		return (BinarySources.CompilerStamp to Text) + "|" + File(Process.Current.executable).Modified
+	HashCode(Text.Combine(Stamps(Files(root + "/Validators") + Files(root + "/Expressions")), "\n")).Absolute to Text
+Files(folder Text) Texts slow
+	ValidatorStamp(FixtureDir).Files(FixtureDir + "/Validators").Length is 1
+	if Directory.Exists(folder) is false
+		return List(Text)
+	mutable found = Directory.Files(folder, "*.strict")
+	for Directory.Directories(folder)
+		found = found + Files(value)
+	found
+Stamps(files Texts) Texts slow
+	ValidatorStamp(FixtureDir).Stamps(List(Text) + FixtureValidator).Length is 1
+	for files
+		value + "|" + BinarySources.Stamp(value)
