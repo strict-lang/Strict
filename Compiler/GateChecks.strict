@@ -22,12 +22,12 @@ Refusal Text slow
 	Stop(SiblingRefusal)
 SiblingRefusal Text slow
 	Missing.SiblingRefusal is ""
-	repos = ExistingSiblings
-	if repos.Length is 0 or target is "no.exe"
-		return ""
-	for Process.RunTools(Intermediates.Shell, SiblingCommands(repos, target), SiblingSeconds, repos)
-		if value.exitCode is not 0 and IsNewFailure(repos(index), value.Output + value.error)
-			return SiblingReport(repos(index), value.Output + value.error)
+	for ExistingSiblings
+		if target is not "no.exe"
+			cmd = List(Text) + SiblingCommand(value, target)
+			result = Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, List(Text) + value).First
+			if result.exitCode is not 0 and IsNewFailure(value, result.Output + result.error)
+				return SiblingReport(value, result.Output + result.error)
 	""
 ExistingSiblings Texts
 	"Missing" is not in Missing.ExistingSiblings
@@ -45,7 +45,8 @@ IsNewFailure(repo Text, output Text) Boolean slow
 	Missing.IsNewFailure("Ben", "fail")
 	if previous is "" or File(previous).Exists is false
 		return true
-	prior = Process.RunTool(Intermediates.Shell, SiblingCommand(repo, previous))
+	cmd = List(Text) + SiblingCommand(repo, previous)
+	prior = Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, List(Text) + repo).First
 	prior.exitCode is 0 or IssuesOf(output) is not IssuesOf(prior.Output + prior.error)
 IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
