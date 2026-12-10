@@ -70,7 +70,7 @@ Note(stage Number) slow
 	File(Sample.Module + ".was").Exists and File(Sample.Earlier(1)).Exists is false
 	difference = Differing(stage)
 	File(Module + ".differs").Write(difference)
-	logger.Log(difference)
+	logger.Log("Emitted code changed, building stage " + (stage + 2) + " to confirm (" + Module + ".differs)")
 	File(Module + ".was").Delete
 	File(Earlier(stage)).Rename(Module + ".was")
 Differing(stage Number) Text slow

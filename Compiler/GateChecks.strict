@@ -8,14 +8,14 @@ constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtim
 constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
 constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
 constant Missing = GateChecks("no.exe")
-constant Slow = "Skipped the slow native tests and check programs on this machine ("
+constant Slow = "Skipped checking the new strict on this machine ("
 constant SlowBytes = 2e10
-constant Rerun = "); STRICT_FULL_GATE=1 runs them"
+constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant CoreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), CoreCount, GpuMemory.HostTotal)
 Refusal Text slow
-	Missing.Refusal.StartsWith("CheckTests (1 of 10 run)") or Intermediates.IsWindows is false or IsSlowMachine
-	if Intermediates.IsWindows is false or IsSlowMachine
+	Missing.Refusal.StartsWith("CheckTests (1 of 10 run)") or Intermediates.IsWindows is false
+	if Intermediates.IsWindows is false
 		return ""
 	for ToolRunner(Intermediates.Shell).Waves(Commands, Intermediates.CommandBytes, Programs)
 		if value.exitCode is not 0
@@ -63,12 +63,14 @@ Commands Texts
 	Missing.Commands.Length is Programs.Length
 	for Programs
 		Command(value)
-Gate(checks Texts) Texts
-	Missing.Gate(Intermediates.Natively).Length is (IsSlowMachine then 0 else 5)
-	if IsSlowMachine is false
-		return checks
+Skips(executable Text) Boolean
+	Missing.Skips("game.exe") is false
+	Missing.Skips("strict.exe") is IsSlowMachine
+	GateChecks("no.exe", "", true).Skips("strict.exe") is false
+	if isFull or IsSlowMachine is false or Path(executable).FileName.RemoveExtension.text is not "strict"
+		return false
 	logger.Log(Skipping(CoreCount, GpuMemory.HostTotal))
-	checks - Intermediates.Natively
+	true
 Cores(executed Number, processors Text) Number
 	Missing.Cores(8, "128") is 128 and Missing.Cores(8, "") is 8 and Missing.Cores(16, "bad") is 16
 	parsed = processors is "" then 0 else processors to Number

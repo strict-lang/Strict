@@ -80,7 +80,9 @@ Replace(executable Text, target Text, isFull = false) Text
 Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	unrunnable = Unrunnable(executable, target)
-	refused = unrunnable is "" then Uncheck(executable, target) else unrunnable
+	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
+		return unrunnable
+	refused = Uncheck(executable, target)
 	refused is "" then Fixpoint(executable, target, isFull).Refusal(Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
@@ -99,7 +101,7 @@ Uncheck(executable Text, target Text) Text slow
 	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
 	if changed.Length is 0
 		return ""
-	checks = GateChecks.Gate(Checks(changed))
+	checks = Checks(changed)
 	logger.Log(Checking(checks))
 	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes, checks)
 		if value.exitCode is not 0
