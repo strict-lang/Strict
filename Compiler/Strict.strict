@@ -17,7 +17,8 @@ Run(arguments Texts) Number
 		return rebuilt
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
 	forwarded = Forwarding(resident.root).Forward(passed)
-	forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
+	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
+	SelfTarget(SelfBuild(resident.root, Process.Current.executable)).Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is "coordinator"
 		mutable coordinator = Coordinator

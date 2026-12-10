@@ -43,7 +43,8 @@ Compile(base Text) Text
 	lowered is not "" then lowered else tools.PartsCompiled(base + ".web") then "" else "clang failed for " + base
 Optimize(executable Text) Text
 	Missing.Optimize("Compiler/output/missing.html").StartsWith("wasm-opt failed")
-	Editing.Optimize("Compiler/output/missing.html").StartsWith("wasm-opt") is false
+	File("Compiler/output/Edited.html").Write("<head></head>") is not Error
+	Editing.Optimize("Compiler/output/Edited.html") is "Built Compiler/output/Edited.html"
 	if tools.isEdited
 		return Icone(executable)
 	wasm = tools.Quote(executable.Replace(".html", ".wasm"))

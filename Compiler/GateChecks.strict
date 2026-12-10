@@ -32,7 +32,7 @@ SiblingRefusal Text slow
 ExistingSiblings Texts
 	"Missing" is not in Missing.ExistingSiblings
 	for Siblings
-		if Directory.Exists("../" + value)
+		if Directory.Exists("../" + value) and Directory.Files("../" + value, "*.strict").Length > 0
 			value
 SiblingCommands(repos Texts, runner Text) Texts
 	Missing.SiblingCommands(List(Text) + "Ben", "no.exe").Length is 1

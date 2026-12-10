@@ -1,0 +1,28 @@
+has build SelfBuild
+constant Here = SelfTarget(SelfBuild(".", "strict.exe"))
+constant Elsewhere = SelfTarget(SelfBuild("Compiler/output", "strict.exe"))
+IsRoot Boolean
+	Here.IsRoot
+	Elsewhere.IsRoot is false
+	TypeSource.Absolute(build.root).Lower is Directory.Current.Replace("\\", "/").Lower
+IsSelfBuild(arguments Texts) Boolean
+	Here.IsSelfBuild(("build", "Strict.strict"))
+	Here.IsSelfBuild(List(Text) + "build")
+	Here.IsSelfBuild(("build", "Examples/Sum.strict")) is false
+	Here.IsSelfBuild(("test", "Strict.strict")) is false
+	Elsewhere.IsSelfBuild(("build", ".")) is false
+	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
+	isBuild = arguments.Length > 0 and arguments(0) is "build"
+	IsRoot and isBuild and (second is in SelfBuild.BuildOptions or second.EndsWith("strict.strict") or second is ".")
+Seed(arguments Texts, code Number) Number slow
+	Here.Seed(("build", "Examples/Sum.strict"), 1) is 1
+	Here.Seed(("build", "Strict.strict"), 0) is 0
+	SelfTarget(SelfBuild("Compiler/output/Missing", "strict.exe")).Seed(("build", "Strict.strict"), 1) is 1
+	isOlder = File(build.root + "/Compiler/Bootstrap.mlir").Modified > File(build.TargetExecutable).Modified
+	if code is 0 or IsSelfBuild(arguments) is false or isOlder is false
+		return code
+	logger.Log(build.Shown + " is older than Compiler/Bootstrap.mlir, building strict from that seed (about 8 minutes)")
+	isWindows = Process.OperatingSystem is "Windows"
+	script = TypeSource.Absolute(build.root) + (isWindows then "/Compiler/Bootstrap.cmd" else "/Compiler/bootstrap.sh")
+	shell = isWindows then Process.Variable("ComSpec") else "sh"
+	Process.Find(shell).Start(isWindows then "/c \"\"" + script.Replace("/", "\\") + "\"\"" else "\"" + script + "\"")

@@ -1,0 +1,1 @@
+- Self-build install gate 2026-12-10 (bootstrap with every cache invalid, 1200 s): sibling `check .` of Ben and DeltaEngine take 356 s inside the gate against 33 s for `check Asking` alone, new executable checks 205 s (`check Compiler` and `test Compiler native` are the long pole), seed build 90 s.
