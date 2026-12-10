@@ -1154,7 +1154,10 @@ addToLibrary({
 	strict_webfile_rows: (url, offset, rows, rowBytes, codesBytes, stride, columns, scales) => Asyncify.handleSleep((wakeUp) => {
 		const path = UTF8ToString(url), copied = HEAPF32.slice(scales >>> 2, (scales >>> 2) + rows);
 		(async () => {
-			strictWebGpuPrecompile(strictWebGpu.device ||= await strictWebGpuDevice());
+			const device = strictWebGpu.device ||= await strictWebGpuDevice();
+			if (!device)
+				return -1;
+			strictWebGpuPrecompile(device);
 			const handle = strictWebGpu.next++, codes = rows * rowBytes, file = { path, offset, rowBytes, scales: copied };
 			const fill = async (buffer) => {
 				await strictWebGpuFilled(buffer, 0, path, offset, codes);
@@ -1167,7 +1170,9 @@ addToLibrary({
 			return handle;
 		})().then(wakeUp, (error) => {
 			console.error('Reading the rows of ' + path + ' failed: ' + error);
-			wakeUp(0);
+			if (strictWebGpuOutOfMemory(error))
+				return wakeUp(-2);
+			wakeUp(strictWebGpu.failed || !strictWebGpu.device ? -1 : 0);
 		});
 	}),
 	// bytes of the file at path from offset into buffer at, written from the read blocks without a copy when aligned

@@ -3,6 +3,7 @@ has ram Number
 has vram Number
 has isForced = false
 has coordinator = ""
+has minimumVram = 0
 constant Gigabyte = 1073741824
 constant Mebibyte = 1048576
 constant VideoShare = 4
@@ -11,23 +12,23 @@ constant Force = "--force"
 constant Local = "--local"
 constant Programs = ("H3Video", "H3Image", "MossImage", "strict", "Ben")
 constant Query = "--query-gpu=memory.total,memory.free,utilization.gpu --format=csv,noheader,nounits"
-constant VideoUse = "$g = @{}; Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory | ForEach-Object { $id = [int]$_.Name.Split('_')[1]; $g[$id] = [long]$g[$id] + [long]$_.DedicatedUsage }; "
-constant HostUse = "Get-CimInstance Win32_Process | ForEach-Object { $v = [long]$g[[int]$_.ProcessId]; $r = [long]$_.PrivatePageCount; if ($r -gt 1GB -or $v -gt 512MB) { "
+constant VideoUse = "$g = @{}; Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory | ForEach-Object { $id = [int]$_.Name.Split('_')[1]; $u = [long]$_.DedicatedUsage; $c = [long]$_.TotalCommitted; if ($c -gt 0 -and $u -gt $c) { $u = $c }; $g[$id] = [long]$g[$id] + $u }; "
+constant HostUse = "Get-CimInstance Win32_Process | ForEach-Object { $v = [long]$g[[int]$_.ProcessId]; $r = [long]$_.PrivatePageCount; if ($r -gt 2GB -or $v -gt 1GB) { "
 constant Line = "[string]$_.ProcessId + '|' + $_.Name + '|' + $r + '|' + $v + '|' + ($_.CommandLine -like '* serve*') } }"
 constant Listing = "-NoProfile -Command " + VideoUse + HostUse + Line
 constant BusyPercent = 50
-constant Slower = " the model takes, the rest stays in RAM and runs slower"
+constant Slower = ": streaming the blocks, expect about "
 constant Stopping = "  MossImage backend (pid 12): 24 GB RAM, 7 GB VRAM, type 'MossImage stop' to free them"
 constant Advice = "Close them or wait until they finish, then run "
 constant TooSmall = "Add --force (STRICT_FORCE=1) to run anyway, much slower because the model does not fit"
 constant Forcing = ", or add --force (STRICT_FORCE=1) to run anyway, very slow while they hold the memory"
 constant Nowhere = "NeuralNetworks/MissingCoordinator"
 constant Sample = MachineUse("H3Video", 25 * Gigabyte, 22 * Gigabyte)
-Models(name Text, model Number, encoder Number, growth Number, forced Boolean) MachineUse
+Models(name Text, model Number, encoder Number, growth Number, forced Boolean, minVram = 0) MachineUse
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, false).ram is 16 * Gigabyte
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, true).vram is 6 * Gigabyte
 	Gpu.Require(name)
-	MachineUse(name, (encoder * growth).Maximum(model), model + Gigabyte, forced)
+	MachineUse(name, (encoder * growth).Maximum(model), model + Gigabyte, forced, minimumVram = minVram)
 Weights(name Text, path Text) MachineUse slow
 	MachineUse.Weights("Qwen3Text", "NeuralNetworks/missing.gguf").ram is 0
 	parts = path.Split("-00001-of-")
@@ -48,8 +49,10 @@ IsChecked(arguments Texts, root Text) Boolean slow
 	(Local is in arguments is false and File(root + Resident.Stamp).Exists or arguments is (Resident.Stopping)) is false
 Needed Text
 	MachineUse("H3Video", 4, 2).Needed.StartsWith("need\tH3Video\tH3Video\t4\t4\t2\t2\t0\t")
+	MachineUse("H3Video", 4, 20, minimumVram = 5).Needed.StartsWith("need\tH3Video\tH3Video\t4\t4\t5\t20\t0\t")
 	mode = isForced then "force" else "wait"
-	"need\t" + program + "\t" + program + "\t" + ram + "\t" + ram + "\t" + vram + "\t" + vram + "\t0\t" + mode
+	minVram = minimumVram > 0 then minimumVram else vram
+	"need\t" + program + "\t" + program + "\t" + ram + "\t" + ram + "\t" + minVram + "\t" + vram + "\t0\t" + mode
 IsAdmitted Boolean slow
 	MachineUse("H3Video", 0, 0, true, Nowhere).IsAdmitted
 	Gpu.Require(program)
@@ -60,7 +63,9 @@ IsAdmitted Boolean slow
 	reply is "" then HasRoom else true
 HasRoom Boolean slow
 	device = Device
-	problem = Problem(GpuMemory.HostAvailable, GpuMemory.HostTotal, device(1), device(0))
+	streamed = minimumVram > 0 and device(0) > 0 and (device(0) < vram or device(1) < vram)
+	effective = streamed then MachineUse(value, vram = minimumVram) else value
+	problem = effective.Problem(GpuMemory.HostAvailable, GpuMemory.HostTotal, device(1), device(0))
 	if problem is not "" and isForced
 		logger.Log(problem)
 		logger.Log("Running anyway (--force), this can be very slow while other programs hold the memory")
@@ -71,13 +76,15 @@ HasRoom Boolean slow
 	false
 Explain(reply = "") slow
 	device = Device
+	users = Users(device(0))
 	parts = reply.Split("\t")
 	given = parts.Length > 2 then "Not enough memory for " + program + ": " + parts(2) else ""
-	local = Problem(GpuMemory.HostAvailable, GpuMemory.HostTotal, device(1), device(0), true)
-	problem = given is "" then local else given
-	logger.Log(problem + (device(2) > BusyPercent then ", the GPU is " + device(2) + " % busy" else ""))
-	logger.Log("Programs using them:")
-	for Users
+	effective = minimumVram > 0 and device(0) > 0 and device(0) < vram then MachineUse(value, vram = minimumVram) else value
+	local = effective.Problem(GpuMemory.HostAvailable, GpuMemory.HostTotal, device(1), device(0), true)
+	logger.Log((given is "" then local else given) + (device(2) > BusyPercent then ", the GPU is " + device(2) + " % busy" else ""))
+	if users.Length > 0
+		logger.Log("Programs using them:")
+	for users
 		logger.Log(value)
 	logger.Log(given.IndexOf("this machine has") >= 0 then TooSmall else Advice + program + " again" + Forcing)
 Problem(hostFree Number, hostTotal Number, deviceFree Number, deviceTotal Number, isShown = false) Text
@@ -108,7 +115,8 @@ Usable(needed Number, total Number, share Number) Number
 Note(deviceTotal Number)
 	Sample.Note(0) is not Error
 	if deviceTotal > 0 and deviceTotal < vram
-		logger.Log("The GPU has " + Show(deviceTotal) + " of VRAM, less than the " + Show(vram) + Slower)
+		factor = (vram / deviceTotal).Maximum(1.5).Round
+		logger.Log(Show(deviceTotal) + " VRAM" + Slower + factor + "x slower")
 Show(bytes Number) Text
 	Sample.Show(24 * Gigabyte) is "24 GB"
 	Sample.Show(Gigabyte * 2.5) is "2.5 GB"
@@ -121,25 +129,29 @@ Device Numbers slow
 Measure(parts Texts) Numbers
 	Sample.Measure(("24564", " 24049", " 3")) is (24564 * Mebibyte, 24049 * Mebibyte, 3)
 	(parts(0).Trim to Number * Mebibyte, parts(1).Trim to Number * Mebibyte, parts(2).Trim to Number)
-Users Texts slow
+Users(totalVram = 0) Texts slow
 	if Process.OperatingSystem is not "Windows"
 		return List(Text) + "  (see the task manager or nvidia-smi)"
-	users = Collect(Process.RunTool("powershell", Listing).Output.Split("\n")) - ""
-	users.Length is 0 then List(Text) + "  (none found, see the task manager)" else users
-Collect(lines Texts) Texts
+	Collect(Process.RunTool("powershell", Listing).Output.Split("\n"), totalVram) - ""
+Collect(lines Texts, totalVram = 0) Texts
 	Sample.Collect(("", "5|python.exe|32212254720|0|False")).Last is "  python (pid 5): 30 GB RAM, 0 GB VRAM"
 	for lines
-		User(value)
-User(line Text) Text
+		User(value, totalVram)
+User(line Text, totalVram = 0) Text
 	Sample.User("12|MossImage.exe|25769803776|7516192768|True") is Stopping
 	Sample.User("5|python.exe|32212254720|12884901888|False") is "  python (pid 5): 30 GB RAM, 12 GB VRAM"
-	Sample.User("3|Ben.exe|1073741824|0|True").IndexOf("backend") > 0
+	Sample.User("5|dwm.exe|1073741824|199298396160|False", 10 * Gigabyte) is "  dwm (pid 5): 1 GB RAM, 10 GB VRAM"
+	Sample.User("3|Ben.exe|3221225472|0|True").IndexOf("backend") > 0
+	Sample.User("5|dwm.exe|1073741824|0|False") is ""
 	Sample.User("") is ""
 	parts = line.Trim.Split("|")
 	if parts.Length < 5
 		return ""
 	name = parts(1).Replace(".exe", "")
+	usedVram = totalVram > 0 then (parts(3) to Number).Clamp(0, totalVram) else parts(3) to Number
+	if usedVram < Gigabyte and (parts(2) to Number) < 2 * Gigabyte
+		return ""
 	isBackend = name is in Programs and parts(4) is "True"
-	usage = ": " + Show(parts(2) to Number) + " RAM, " + Show(parts(3) to Number) + " VRAM"
+	usage = ": " + Show(parts(2) to Number) + " RAM, " + Show(usedVram) + " VRAM"
 	stop = isBackend then ", type '" + name + " stop' to free them" else ""
 	"  " + name + (isBackend then " backend" else "") + " (pid " + parts(0) + ")" + usage + stop

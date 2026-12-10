@@ -896,8 +896,9 @@ static double QuantizedRows(double path, double entry, double scales, double bit
 		int handle = strict_webfile_rows(strict_text(path), (double)(DataStart(strict_text(path)) + tensor->start),
 			(double)tensor->height, (double)tensor->width, (double)codes, (double)codes, (double)columns, factors);
 		free(factors);
-		return handle ? strict_rows_web(tensor->height, columns, bits, handle, tensor->isNibbles) :
-			strict_fail("TensorFileDataTruncated");
+		if (handle > 0)
+			return strict_rows_web(tensor->height, columns, bits, handle, tensor->isNibbles);
+		return strict_fail(handle == -1 ? "WebGpuUnavailable" : handle == -2 ? "WebGpuOutOfMemory" : "TensorFileDataTruncated");
 	}
 #endif
 	Tensor part = *tensor;
