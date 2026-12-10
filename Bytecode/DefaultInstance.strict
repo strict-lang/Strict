@@ -3,6 +3,12 @@ constant BagParameters = (Scope(("items default", "Count reads"), ("(\"a\")", "r
 constant Bags = KnownTypes(("Bag", "Plain"), (Scope(List(Text) + "items", List(Text) + "Texts"), KnownTypes.NoMembers), (Scope(List(Text) + "Count", List(Text) + "Number"), KnownTypes.NoMembers), BagParameters)
 constant Bagged = DefaultInstance(ValueCodegen(TypeInference(Bags, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain))
 constant Counting = Node("Member", "Count", Node("Identifier", "Bag"))
+constant Naming = Node("MethodCall", "Bag", Node("Identifier", "Bag"))
+constant NamesakeParameters = (Scope(("Bag", "Bag types"), ("step", "Number")), KnownTypes.NoMembers)
+constant NamesakeMethods = (Scope(List(Text) + "Bag", List(Text) + "Number"), KnownTypes.NoMembers)
+constant Namesakes = KnownTypes(("Bag", "Plain"), (Scope(List(Text) + "items", List(Text) + "Texts"), KnownTypes.NoMembers), NamesakeMethods, NamesakeParameters)
+constant NamesakeValues = ValueCodegen(TypeInference(Namesakes, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget(Namesakes, CallTarget.Greeter, "Strict/Plain", List(Text)))
+constant Stepping = Node("MethodCall", "Bag", (Node("Identifier", "Bag"), Node("Number", "1")))
 constant Plainly = Node("Member", "Count", Node("Identifier", "Plain"))
 constant Owned = DefaultInstance(ValueCodegen(Bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
 constant Shadowed = DefaultInstance(ValueCodegen(Bagged.values, methods = Scope("Plain", "Bag")))
@@ -15,7 +21,9 @@ Call(node Node, block CodeBlock) CodeBlock
 	Bagged.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	Owned.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "Count"
 	Shadowed.Call(Plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
-	if IsTypeConstructor(node)
+	DefaultInstance(NamesakeValues).Call(Stepping, CodeBlock.Empty).instructions.Last.texts(1) is "Bag"
+	calls = ConstantCalls(values.inference)
+	if IsTypeConstructor(node) and calls.IsNamesake(node, block.scope, KnownTypes.NoMembers) is false
 		return Construct(node, block)
 	instanced = Instance(node, block)
 	arranged = NamedArguments(values).Arrange(node, block)
@@ -29,8 +37,15 @@ IsTypeConstructor(node Node) Boolean
 	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag")))
 	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "A/Bag")))
 	DefaultInstance.IsTypeConstructor(Counting) is false
+	DefaultInstance.IsTypeConstructor(DefaultInstance.TypedReceiver(Naming)) is false
 	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
-	isTyped and TypeEntry.ShortName(node.children(0).text) is node.text
+	isTyped and node.children(0).children.Length is 0 and TypeEntry.ShortName(node.children(0).text) is node.text
+IsMarked(node Node) Boolean
+	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(Naming))
+	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(Counting)) is false
+	DefaultInstance.IsMarked(Naming) is false
+	receiver = node.children.Length > 0 then node.children(0) else node
+	receiver.Kind is "Type" and receiver.children.Length > 0
 Construct(node Node, block CodeBlock) CodeBlock
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Bag"), Node("Text", "\"a\""))), CodeBlock.Empty).Result is 1
 	Owned.Construct(Node("MethodCall", "Bag", (Node("Type", "Sub/Bag"), Node("Text", "1"))), CodeBlock.Empty).Result is 1
@@ -86,8 +101,10 @@ IsReading(type Text, method Text) Boolean
 	values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
 TypedReceiver(node Node) Node
 	DefaultInstance.TypedReceiver(Counting).children(0).Kind is "Type"
-	if node.children(0).Kind is "Type"
+	isNamesake = TypeEntry.ShortName(node.children(0).text) is node.text
+	if node.children(0).Kind is "Type" and isNamesake is false
 		return node
 	mutable children = node.children
-	children(0) = Node("Type", children(0).text, List(Node), children(0).line)
+	mark = isNamesake then List(Node) + Node("Identifier", "method") else List(Node)
+	children(0) = Node("Type", children(0).text, mark, children(0).line)
 	Node(node.Kind, node.text, children, node.line)

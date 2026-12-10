@@ -9,6 +9,24 @@ constant ThreeArgs = Parser(Tokenizer("Count(1, 2, 3)").Tokens).Parse
 constant LimitNode = Parser(Tokenizer("Count.Limit").Tokens).Parse
 constant TwiceNode = Parser(Tokenizer("Count.Twice").Tokens).Parse
 constant ErrorMarker = " error"
+constant Twin = Scope(("Area", "Area types"), ("size", "Size"))
+constant TwinParameters = (Twin, Twin, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant TwinMethods = (ArgumentTypes.Methods(0), Scope("Area", "Area"), KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant TwinTypes = KnownTypes(("Count", "Area", "Size", "Letter"), ArgumentTypes.Scopes, TwinMethods, TwinParameters)
+constant Sized = Parser(Tokenizer("Area(size)").Tokens).Parse
+constant Twinned = ConstantCalls(TypeInference(TwinTypes, ArgumentTypes.Shapes))
+constant Namesake = Node("MethodCall", "Area", (Node("Type", "Area"), Node("Identifier", "size")))
+constant Made = Node("MethodCall", "Area", Namesake.children + Node("Number", "2"))
+IsNamesake(call Node, scope Scope, current Scope) Boolean
+	Twinned.IsNamesake(Namesake, ArgumentTypes.Counted, KnownTypes.NoMembers)
+	Twinned.IsNamesake(Made, ArgumentTypes.Counted, KnownTypes.NoMembers) is false
+	Counting.IsNamesake(Node("MethodCall", "Count", Node("Type", "Count")), SelfCount, Owning) is false
+	Twinned.IsNamesake(Sized, ArgumentTypes.Counted, KnownTypes.NoMembers) is false
+	owner = DefaultInstance.IsTypeConstructor(call) then call.children(0).text else ""
+	if owner is "" or inference.types.MethodsOf(owner).TypeOf(call.text) is ""
+		return false
+	plain = Node("Call", call.text, call.children.Slice(1, call.children.Length - 1), call.line)
+	FitsConstructorOnly(plain, owner, scope, current) is false
 IsScalar(instance Text, name Text) Boolean
 	Limiting.IsScalar("Count", "Limit")
 	Limiting.IsScalar("Count", "number") is false

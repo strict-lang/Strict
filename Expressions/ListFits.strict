@@ -1,5 +1,7 @@
 has types KnownTypes
 constant Scaling = ListFits(Overloads.Scaler)
+constant IteratedMembers = (Scope("iterator", "Count"), Scope("number", "Number"))
+constant Iterating = KnownTypes(("List", "Count"), IteratedMembers, KnownTypes.NoMemberPair, KnownTypes.NoMemberPair)
 constant Sorter = KnownTypes("Sorter", KnownTypes.NoMembers, Scope(("Sorted", "Sorted"), ("Numbers", "Numbers")).Owned("Sorter"), Scope(("Sorted", "Sorted types", "Sorted", "Sorted types"), ("", "", "numbers", "Numbers")))
 constant Sorts = Overloads(Sorter)
 constant GetParameters = Scope(("Get", "Get types", "Get", "Get types"), ("", "", "count", "Number"))
@@ -32,6 +34,18 @@ Elements(type Text) Texts
 	if type.StartsWith("List(")
 		return Instantiation(types).Arguments(type)
 	types.IsPlural(type) then List(Text) + types.ElementType(type) else List(Text)
+IsHeld(argument Text, owner Text) Boolean
+	ListFits(DefaultInstance.Bags).IsHeld("Texts", "Bag") and ListFits(DefaultInstance.Bags).IsHeld("List(Text)", "Bag")
+	ListFits(DefaultInstance.Bags).IsHeld("Numbers", "Bag") is false
+	ListFits(Iterating).IsHeld("Counts", "Count") and ListFits(Iterating).IsHeld("Numbers", "List")
+	iterated = types.MembersOf("List").types
+	if owner is in iterated
+		return true
+	for types.MembersOf(owner).types
+		isSame = Elements(value) is Elements(argument) or "Generic" is in Elements(value)
+		if value is in iterated or IsList(value) and (isSame or IsWidened(argument, value))
+			return true
+	false
 IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList("List")

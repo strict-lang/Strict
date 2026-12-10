@@ -16,6 +16,8 @@ constant Wrap = Parser(Tokenizer("Wrapped(w)").Tokens).Parse
 constant Doubled = KnownTypes("Using", KnownTypes.NoMembers, Scope(("Through", "Through"), ("Number", "Number")), Scope(("Through", "Through types", "Through", "Through types"), ("wrapped", "Wrapped", "other", "Number")))
 constant Overloaded = Specialization(ValueCodegen(TypeInference(Doubled, List(Scope) + KnownTypes.NoMembers), Scope(List(Text), List(Text)), CallTarget(Doubled, TypeShape(Using), "Strict/Boxes/Using", List(Text))))
 constant Targets = List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver), Number)"
+constant Marked = DefaultInstance.TypedReceiver(DefaultInstance.Stepping)
+constant Namesakes = Specialization(DefaultInstance.NamesakeValues)
 Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Passing, "Using", "Number", Wrapping)(1) is Halving
 	Plain.Sign(Passing, "Using", "Number", CodeBlock.Empty.Declare("w", "Wrapped"))(1) is "Through"
@@ -23,15 +25,24 @@ Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Wrap, "Wrapped", "Wrapped", Wrapping) is ("Strict/Wrapped", "from", "Wrapped")
 	argumentTypes = ConversionCodegen(values).ArgumentTypes(node, owner, block)
 	signature = RawSignature(node, owner, returnType, argumentTypes)
-	methodName = DefaultInstance.IsTypeConstructor(node) then "from" else node.text
-	parameters = values.target.ParameterTypes(methodName, owner, argumentTypes)
-	named = signature(1) is "from" then node.text else Name(node, parameters, owner, block)
+	named = signature(1) is "from" then node.text else Name(node, Parameters(node, owner, argumentTypes), owner, block)
 	named is node.text then signature else signature.Slice(0, 1) + named + signature.Slice(2, signature.Length - 2)
 RawSignature(node Node, owner Text, returnType Text, argumentTypes Texts) Texts
 	Plain.RawSignature(Wrap, "Wrapped", "Wrapped", List(Text) + "Wrapped(Halver)")(1) is "from"
+	Namesakes.RawSignature(Marked, "Bag", "Number", List(Text) + "Number").Slice(1, 3) is ("Bag", "Strict/Number", "step")
+	if DefaultInstance.IsMarked(node)
+		declared = values.target.Declare(owner, node.text, argumentTypes, "")
+		return (values.target.FullName(owner), node.text, values.target.FullName(returnType)) + declared
 	if DefaultInstance.IsTypeConstructor(node)
 		return values.target.OtherSignature(node.text, owner, returnType, argumentTypes)
 	values.target.Signature(node.text, owner, returnType, argumentTypes)
+Parameters(node Node, owner Text, argumentTypes Texts) Texts
+	Namesakes.Parameters(Marked, "Bag", List(Text) + "Number") is ("Number")
+	Plain.Parameters(Passing, "Using", List(Text) + "Wrapped") is ("Wrapped")
+	if DefaultInstance.IsMarked(node)
+		return values.target.Declare(owner, node.text, argumentTypes, " types")
+	methodName = DefaultInstance.IsTypeConstructor(node) then "from" else node.text
+	values.target.ParameterTypes(methodName, owner, argumentTypes)
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"
