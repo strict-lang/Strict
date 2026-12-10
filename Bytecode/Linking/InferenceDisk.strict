@@ -33,7 +33,7 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	leaves = Leaves(files)
 	if leaves.Length > 0
 		return Leaf(files, stamps, leaves)
-	computed = ResolveCheck.Inference(files)
+	computed = InferenceUpdate(path, files, stamps).Compute
 	Write(path, files, stamps, computed)
 	computed
 ChosenFiles(file Text, files Texts) Texts slow
