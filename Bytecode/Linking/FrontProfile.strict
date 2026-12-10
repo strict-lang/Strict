@@ -29,7 +29,7 @@ IsParsed(compiler FileCompiler, sources Texts) Boolean
 	problems.Length is 0
 Issues(compiler FileCompiler, sources Texts, inference TypeInference, linker = Linker.Sample) List(Texts)
 	started = Process.Elapsed
-	issues = compiler.Issues(sources, inference, linker.root, linker.Sourced.sources)
+	issues = compiler.Issues(sources, inference, linker.root, linker.Sourced.sources, linker.Sourced.Indexed)
 	Phases.Report("Frontend / name validation (" + sources.Length + " files)", started)
 	issues
 Seed(entry TypeEntry, types List(TypeEntry), signatures Texts) List(TypeEntry)

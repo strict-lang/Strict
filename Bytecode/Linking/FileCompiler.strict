@@ -63,11 +63,17 @@ Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInferenc
 		for value
 			logger.Log(value)
 	failures is 0 then linked else List(TypeEntry)
-Issues(sources Texts, inference TypeInference, root = ".", files = List(Text)) List(Texts)
+Issues(sources Texts, inference TypeInference, root = ".", files = List(Text), stamped = Dictionary(Text, Number)) List(Texts)
 	FileCompiler.Issues(List(Text), ResolveCheck.Counting).Length is 0
+	disk = InferenceDisk(root)
+	stamps = stamped.Length > 0 or files.Length is 0 then stamped else BinarySources(files).Stamped.Indexed
+	mutable byKey = Dictionary(Text, TypeInference)
 	for sources
-		current = files.Length is 0 then inference else InferenceDisk(root).ForFile(value, files, inference)
-		ResolveCheck.Resolve(value, current)
+		chosen = files.Length is 0 then files else disk.ChosenFiles(value, files)
+		key = chosen is files then "" else disk.CachePath(chosen)
+		if key is not "" and key is not in byKey
+			byKey(key) = disk.Load(chosen, stamps)
+		ResolveCheck.Resolve(value, key is "" then inference else byKey(key))
 Sources(linker Linker, linked List(TypeEntry), source Text) Texts
 	FileCompiler.Sources(Linker.Sample, Logged, "./Examples/A.strict") is List(Text) + "./Examples/HelloLogger.strict"
 	FileCompiler.Sources(Linker.Knowing, Logged, "./Examples/A.strict").Length is 0

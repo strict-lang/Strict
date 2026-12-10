@@ -26,7 +26,7 @@ Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Te
 Precompile(signed Texts, positions Dictionary(Text, Number)) Dictionary(Text, TypeEntry) slow
 	Single.Precompile(Logging, Unplaced)("Strict/Logger:").Name is "Strict/Logger"
 	fresh = Probe(signed, positions).Unique
-	compile = LinkCompile(round.linker)
+	compile = LinkCompile(round.linker).WithInferences(fresh)
 	absents = Absents(compile, fresh)
 	generated = Generate(compile, fresh, absents, ReadPrepared(compile, fresh, absents))
 	mutable compiled = Dictionary(Text, TypeEntry)

@@ -1,0 +1,20 @@
+has files Texts
+constant Sample = LinkSignature(("Dep.strict", "Supply.strict"))
+constant SigPath = "Compiler/output/SigSupply.strict"
+SigHash(path Text) Number slow
+	Sample.SigHash("./Missing.strict") is 0
+	File(path).Exists then HashCode(KeptInference.Empty.Signature(Fusion.Read(path))).Absolute else 0
+HasSigChange(path Text, storedSigs Numbers, index Number) Boolean slow
+	Sample.HasSigChange("./Missing.strict", List(Number), 0)
+	index >= storedSigs.Length or storedSigs(index) is 0 or SigHash(path) is not storedSigs(index)
+ChangedNames(stored Numbers, current Numbers) Dictionary(Text, Boolean)
+	Sample.ChangedNames((1, 2), (1, 9)) is Dictionary(("Supply", true))
+	mutable changed = Dictionary(Text, Boolean)
+	for files
+		if stored(index) is not current(index)
+			changed(ResolveCheck.TypeName(value)) = true
+	changed
+Sigs Numbers slow
+	LinkSignature(List(Text) + "./Missing.strict").Sigs is (0)
+	for files
+		SigHash(value)

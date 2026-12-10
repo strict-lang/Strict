@@ -1,4 +1,5 @@
 has linker Linker
+has inferences Dictionary(Text, TypeInference) = Dictionary(Text, TypeInference)
 constant Sample = LinkCompile(Linker.Sample)
 constant Housed = LinkCompile(Linker.Housed)
 constant Adding = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)
@@ -98,7 +99,33 @@ Generate(type Text, lines Texts, methods Texts) TypeEntry
 	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
 InferenceOf(type Text) TypeInference slow
 	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference
+	if type is in inferences
+		return inferences(type)
 	files = linker.Sourced.sources
 	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
 		return linker.main.inference
 	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference, linker.Sourced.Indexed)
+WithInferences(fresh Texts) LinkCompile slow
+	Sample.WithInferences(List(Text) + "Strict/Logger:").inferences.Length is 0
+	files = linker.Sourced.sources
+	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
+		return value
+	CollectInferences(fresh, files)
+CollectInferences(fresh Texts, files Texts) LinkCompile slow
+	Sample.CollectInferences(List(Text) + "Strict/Logger:", FileCompiler.Logging).inferences.Length is 0
+	disk = InferenceDisk(linker.root)
+	mutable byKey = Dictionary(Text, TypeInference)
+	mutable byType = Dictionary(Text, TypeInference)
+	for FreshTypes(fresh)
+		chosen = disk.ChosenFiles(linker.SourcePath(value), files)
+		key = chosen is files then "" else disk.CachePath(chosen)
+		if key is not "" and key is not in byKey
+			byKey(key) = disk.Load(chosen, linker.Sourced.Indexed)
+		byType(value) = key is "" then linker.main.inference else byKey(key)
+	LinkCompile(linker, byType)
+FreshTypes(fresh Texts) Texts
+	Sample.FreshTypes(("Strict/Logger:Log", "Strict/Logger:Run")) is ("Strict/Logger")
+	mutable types = List(Mutable(Text))
+	for fresh
+		types.Add(Signature(value).Type)
+	types.Unique
