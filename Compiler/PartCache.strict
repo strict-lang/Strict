@@ -107,13 +107,16 @@ FindNames(folder Text) Texts
 	"List" is in PartCache(".").FindNames(".")
 	"TypeCodegen" is in PartCache(".").FindNames(".")
 	"Sum" is not in PartCache(".").FindNames(".")
+	cached = Memo.Texts(folder, "baseNames")
+	if cached.Length > 0
+		return cached
 	mutable found = List(Mutable(Text))
 	for ("", "/Runtime", "/Expressions", "/Bytecode", "/Validators", "/Compiler")
 		sub = folder + value
 		if Directory.Exists(sub)
 			for Directory.Files(sub, "*.strict")
 				found.Add(Path(value).FileName.text.Replace(".strict", ""))
-	found
+	found.Length is 0 then found else Memo.Keep(folder, "baseNames", found)
 IsDeclared(line Text) Boolean
 	PartCache(".").IsDeclared("  func.func @A() {")
 	PartCache(".").IsDeclared("  llvm.func @strict_new() {")
