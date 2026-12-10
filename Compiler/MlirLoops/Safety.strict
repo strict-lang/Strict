@@ -8,6 +8,14 @@ constant Rowed = Safety(Rows, CallCycles(Rows, 1).Edges)
 constant Chain = Safety(List(EmitFunction), ((1), List(Number)))
 constant Tensored = Safety(List(EmitFunction) + Tensors.Attending.function, List(Numbers) + List(Number))
 constant Dispatching = Safety(List(EmitFunction) + Traits.Asking, List(Numbers) + List(Number))
+constant Logging = EmitFunction(List(TypeEntry) + StepFacts.Rows + Purity.Hosting, StepFacts.Rows, StepFacts.Logged)
+constant Logged = Safety(List(EmitFunction) + Logging, List(Numbers) + List(Number))
+constant Randomized = EmitFunction(Rows.First, method = MethodEntry(StepFacts.Twice, Name = "Randomized", instructions = List(InstructionEntry) + InstructionEntry.Invoke(2, ("Strict/Number", "Random", "Strict/Number"), List(Number), 1)))
+constant Cycle = ((1), (0))
+constant PureCycle = Safety((Rows.First, Rows(1)), Cycle)
+constant RandomCycle = Safety((Rows.First, Randomized), Cycle)
+constant SetCycle = Safety((Rows.First, Purity.Setting), Cycle)
+constant WriteCycle = Safety((Rows.First, Purity.Writing), Cycle)
 constant Gated = Safety(List(EmitFunction) + EmitFunction(List(TypeEntry) + Purity.Hosting, Purity.Hosting, Purity.Hosting.methods.First), List(Numbers) + List(Number))
 Applied Safety
 	marked = Marked
@@ -44,13 +52,21 @@ Purities(table Dictionary(Text, Number), depth Number) Booleans
 Calls Dictionary(Text, Number)
 	Rowed.Calls("Rows_Doubled_1") is 1
 	Rowed.Calls("Rows_Timed_1") is 0
+	Rowed.Calls(Purity.Pooled + "Rows_Doubled_1") is 1 and Rowed.Calls(Purity.Pooled + "Rows_Timed_1") is 0
+	Gated.Calls(Purity.Pooled + "Hosted_Result_0") is 0
+	Rowed.Calls(Cost.Reaching + "Rows_Doubled_1") is 1 and Rowed.Calls(Cost.Reaching + "Rows_Twice_1") is 0
+	Logged.Calls(Logging.Symbol) is 1 and Logged.Calls(Purity.Pooled + Logging.Symbol) is 0
 	Gated.Calls("Hosted_Result_0") is 1
 	Tensored.Calls(Tensors.Attending.function.Symbol) is 2
 	flags = Spread(Direct)
 	heavy = Spread(Heavy)
+	pooled = Spread(Flag(false))
+	devices = Spread(Flag(true))
 	mutable calls = Dictionary(Text, Number)
 	for functions
 		calls(value.Symbol) = flags(index) is 1 then 0 else (heavy(index) is 1 then 2 else 1)
+		calls(Purity.Pooled + value.Symbol) = 1 - pooled(index)
+		calls(Cost.Reaching + value.Symbol) = devices(index)
 	ErringMap(functions).Mark(calls)
 Direct Numbers
 	Rowed.Direct is (0, 0, 1)
@@ -63,45 +79,58 @@ Heavy Numbers
 	Tensored.Heavy is (1)
 	for functions
 		IsHeavy(value) then 1 else 0
-IsHeavy(function EmitFunction) Boolean
+IsHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.IsHeavy(TokenRows.Summing.function)
 	Rowed.IsHeavy(Rowed.functions.First) is false
-	key = SafetyKey(function)
+	key = SafetyKey(function) + (isDevice then Cost.Reaching else "")
 	cached = memory.Flag("heavy", key)
 	if cached is not Number.NotFound
 		return cached is 1
-	found = WasHeavy(function)
+	found = WasHeavy(function, isDevice)
 	memory = memory.SetFlag("heavy", key, found then 1 else 0)
 	found
-WasHeavy(function EmitFunction) Boolean
+WasHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.WasHeavy(TokenRows.Summing.function)
 	Rowed.WasHeavy(Rowed.functions.First) is false
-	if Tensors(function).Kind is not ""
+	if isDevice is false and Tensors(function).Kind is not ""
 		return true
 	for function.method.instructions
-		if value.kind is InstructionType.LoopBegin and TokenRows(function, index).Call >= 0
+		isLoop = value.kind is InstructionType.LoopBegin
+		if isLoop and (isDevice then GpuCheck(function, index).IsGpu else TokenRows(function, index).Call >= 0)
 			return true
 	false
-IsDirect(function EmitFunction) Boolean
+Flag(isDevice Boolean) Numbers
+	Rowed.Flag(false) is (0, 0, 1)
+	Gated.Flag(false) is (1)
+	Rowed.Flag(true).First is 1 and Rowed.Flag(true)(1) is 0
+	PureCycle.Spread(PureCycle.Flag(false)) is (0, 0)
+	RandomCycle.Spread(RandomCycle.Flag(false)) is (1, 1)
+	SetCycle.Spread(SetCycle.Flag(false)) is (1, 1)
+	WriteCycle.Spread(WriteCycle.Flag(false)) is (1, 1)
+	for functions
+		(isDevice then IsHeavy(value, true) else IsDirect(value, true)) then 1 else 0
+IsDirect(function EmitFunction, isPooled = false) Boolean
 	Rowed.IsDirect(Rowed.functions.Last)
 	Rowed.IsDirect(Rowed.functions.First) is false
-	key = SafetyKey(function)
+	Rowed.IsDirect(Numeric.Named, true) and Rowed.IsDirect(Numeric.Named) is false
+	key = SafetyKey(function) + (isPooled then Purity.Pooled else "")
 	cached = memory.Flag("direct", key)
 	if cached is not Number.NotFound
 		return cached is 1
-	found = WasDirect(function)
+	found = isPooled and Numeric(function).IsWhole is false or WasDirect(function, isPooled)
 	memory = memory.SetFlag("direct", key, found then 1 else 0)
 	found
-WasDirect(function EmitFunction) Boolean
+WasDirect(function EmitFunction, isPooled = false) Boolean
 	Rowed.WasDirect(Rowed.functions.Last)
 	Rowed.WasDirect(Rowed.functions.First) is false
 	if function.IsForeign
 		return Traits(function.types, function.typeIndex).Implementers(function).Length is 0
-	purity = Purity(function, 0)
+	purity = Purity(function, 0, isPooled)
 	for function.method.instructions
 		isCall = value.kind is InstructionType.Invoke
 		callees = isCall then CalleeGraph(function.types).Call(function, index) else List(EmitFunction)
-		if (isCall then purity.IsAllowed(function, index, callees) else purity.IsSafe(function, index, 1)) is false
+		isBlind = isPooled and isCall and callees.Length is 0 and purity.IsIntrinsic(function, index) is false
+		if isBlind or (isCall then purity.IsAllowed(function, index, callees) else purity.IsSafe(function, index, 1)) is false
 			return true
 	false
 SafetyKey(function EmitFunction) Text

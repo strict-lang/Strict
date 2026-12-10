@@ -31,6 +31,10 @@ constant Setting = EmitFunction(Doubling.function, method = MethodEntry(Checking
 constant Gate = TypeEntry("Strict/Runtime/Foreign", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Called"))
 constant ProcessReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected")
 constant Key = "pure|"
+constant Pooled = "pooled|"
+constant PooledHost = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Hosted_Result_0", 1)))
+constant Unpooled = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Rows_Twice_1", 0)))
+constant Forking = Purity(Doubling.function, 2, true)
 constant FileReads = ("from", "Exists", "Modified", "Length", "ReadLines", "ReadBytes", "ReadText")
 constant DirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadModified", "Newest")
 constant LoggedHost = EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First)
@@ -132,6 +136,7 @@ IsPureCall(inspected EmitFunction, at Number, depth Number) Boolean
 	callees.Length is 0 then IsIntrinsic(inspected, at) else AreKnown(callees, inspected, depth)
 AreKnown(callees List(EmitFunction), inspected EmitFunction, depth Number) Boolean
 	Doubling.AreKnown(Dispatched, Doubling.function, 0)
+	Purity(Doubling.function, 2, true).AreKnown(List(EmitFunction) + LoggedHost, PooledHost, 0)
 	Doubling.AreKnown((List(EmitFunction) + Making) + Timing.function, Doubling.function, 0) is false
 	for callees
 		if IsKnown(value, inspected, depth) is false
@@ -189,9 +194,11 @@ IsKnown(callee EmitFunction, inspected EmitFunction, depth Number) Boolean
 	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + ForeignCall.Adder) is false
 	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + Making)
 	Doubling.IsExternalSafe("Number", "Logarithm") and Doubling.IsExternalSafe("Time", "Now") is false
-	Purity(Doubling.function, 2, true).IsKnown(LoggedHost, SafeHost, 0) is false
-	if isParallel is false and callee.Symbol is in inspected.safeCalls
-		return inspected.safeCalls(callee.Symbol) is not 0
+	Forking.IsKnown(LoggedHost, SafeHost, 0) is false and Forking.IsKnown(StepFacts.Twicing, Unpooled, 0)
+	key = (isParallel then Pooled else "") + callee.Symbol
+	isListed = key is in inspected.safeCalls
+	if isListed and (isParallel is false or inspected.safeCalls(key) is 1)
+		return inspected.safeCalls(key) is not 0
 	Purity(callee, 0, isParallel).IsGateway or depth < (isParallel then 8 else 3) and IsPure(callee, inspected, depth + 1)
 IsPure(callee EmitFunction, inspected EmitFunction, depth Number) Boolean
 	Doubling.IsPure(Making, Doubling.function, 1) is Doubling.IsPureMethod(Making, 1)

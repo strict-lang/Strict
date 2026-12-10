@@ -6,6 +6,7 @@ constant Outside = 20000
 constant Native = 8
 constant Repeats = 15
 constant Work = 50000
+constant Reaching = "device|"
 constant Doubling = Cost(StepFacts.Doubling, 2)
 constant Filtering = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2)
 constant RowsMember = MemberEntry("rows", "Strict/List(List(Number))", List(InstructionEntry), false)
@@ -77,11 +78,14 @@ IsReachingGpu Boolean
 	Cost(Purity.Doubling.function, Purity.Doubling.position).IsReachingGpu is false
 	Cost(Devices.function, 2).IsReachingGpu
 	Cost(Untimed, 2).IsReachingGpu is false
+	Cost(EmitFunction(Untimed, safeCalls = Dictionary((Reaching + "Rows_Twice_1", 1))), 2).IsReachingGpu
 	for Range(position + 1, function.method.LoopEndOf(position))
 		isCall = function.method.instructions(value).kind is InstructionType.Invoke
 		callees = isCall then CalleeGraph(function.types).Call(function, value) else List(EmitFunction)
 		symbol = callees.Length > 0 then callees.First.Symbol else ""
-		if symbol is in function.safeCalls and function.safeCalls(symbol) is 2
+		isHeavy = symbol is in function.safeCalls and function.safeCalls(symbol) is 2
+		isReached = Reaching + symbol is in function.safeCalls and function.safeCalls(Reaching + symbol) is 1
+		if isHeavy or isReached
 			return true
 	IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
 IsUncertain Boolean

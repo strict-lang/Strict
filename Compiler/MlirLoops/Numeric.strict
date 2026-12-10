@@ -1,0 +1,32 @@
+has function EmitFunction
+constant Rows = Numeric(StepFacts.Doubling)
+constant Naming = List(MemberEntry) + MemberEntry("name", "Strict/Text", List(InstructionEntry), false)
+constant Named = EmitFunction(StepFacts.Twicing, method = MethodEntry(StepFacts.Twice, parameters = Naming))
+constant Texting = EmitFunction(StepFacts.Twicing, method = MethodEntry(StepFacts.Twice, declaredType = "Strict/Text"))
+constant Label = TypeEntry("Strict/Label", Naming, List(MethodEntry) + StepFacts.Twice)
+constant Labelled = EmitFunction(List(TypeEntry) + Label, Label, StepFacts.Twice)
+constant Listed = EmitFunction(List(TypeEntry) + TypeEntry.Numbers, TypeEntry.Numbers, StepFacts.Twice)
+IsWhole Boolean
+	Rows.IsWhole and Numeric(StepFacts.Twicing).IsWhole and Numeric(StepFacts.Checker).IsWhole
+	Numeric(Named).IsWhole is false and Numeric(Texting).IsWhole is false
+	Numeric(Labelled).IsWhole is false and Numeric(Listed).IsWhole
+	own = IsFlat(function.type.Name, 0) then List(MemberEntry) else Traits(function.types).Order(function.type)
+	for function.method.parameters + own
+		if IsFlat(value.typeName, 0) is false
+			return false
+	IsFlat(function.method.declaredType, 0)
+IsFlat(typeName Text, depth Number) Boolean
+	Rows.IsFlat("Strict/List(List(Number))", 0) and Rows.IsFlat("Strict/Boolean", 0)
+	Rows.IsFlat("Strict/Dictionary(Text, Number)", 0) is false
+	Rows.IsFlat("Strict/Texts", 0) is false and Rows.IsFlat("Strict/Other", 0) is false
+	Numeric(StepFacts.Checker).IsFlat("Strict/Shape", 0) and Numeric(StepFacts.Checker).IsFlat("Strict/Shape", 4) is false
+	kind = Layout(function).Represent(TypeEntry.ShortName(typeName))
+	if kind is in Layout.Plain + "Flat" + "Pair"
+		return kind is not "Text" and kind is not "Character"
+	if kind.StartsWith("List(")
+		return IsFlat(kind.Substring(5, kind.Length - 6), depth + 1)
+	members = depth < 4 then Traits(function.types).Order(function.TypeOf(kind, true)) else List(MemberEntry)
+	for members
+		if IsFlat(value.typeName, depth + 1) is false
+			return false
+	members.Length > 0

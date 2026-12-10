@@ -2,17 +2,23 @@ has functions List(EmitFunction)
 constant Passed = Dictionary(("Counter_Run_0", 1), (Failures.Given + "Counter_Run_0", 1))
 constant Given = EmitFunction(EmissionCache.SafeCounter, safeCalls = Passed)
 constant None = SafeMarks(List(EmitFunction))
+constant Pooling = EmitFunction(Given, safeCalls = Dictionary(("Counter_Run_0", 1), (Purity.Pooled + "Counter_Run_0", 1)))
+constant Reaching = EmitFunction(Given, safeCalls = Dictionary(("Counter_Run_0", 1), (Cost.Reaching + "Counter_Run_0", 1)))
 Marks Dictionary(Text, Number)
 	SafeMarks(List(EmitFunction) + EmissionCache.SafeCounter).Marks.Length is 1
 	SafeMarks(EmitModule.Counters.Functions).Marks.Length is 0
 	SafeMarks(List(EmitFunction) + Given).Marks is not SafeMarks(List(EmitFunction) + EmissionCache.SafeCounter).Marks
+	SafeMarks(List(EmitFunction) + Pooling).Marks is not SafeMarks(List(EmitFunction) + EmissionCache.SafeCounter).Marks
+	SafeMarks(List(EmitFunction) + Reaching).Marks is not SafeMarks(List(EmitFunction) + EmissionCache.SafeCounter).Marks
 	safe = functions.Length > 0 then functions.First.safeCalls else Dictionary(Text, Number)
 	mutable marks = Dictionary(Text, Number)
 	for functions
 		if value.Symbol is in safe
 			own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 			given = Failures.Given + value.Symbol is in safe then Failures.Given else ""
-			marks = Mark(marks, own, given + value.Symbol + "=" + safe(value.Symbol))
+			pooled = Purity.Pooled + value.Symbol is in safe then safe(Purity.Pooled + value.Symbol) else 0
+			reach = Cost.Reaching + value.Symbol is in safe then safe(Cost.Reaching + value.Symbol) else 0
+			marks = Mark(marks, own, given + value.Symbol + "=" + safe(value.Symbol) + pooled + reach)
 	marks
 Mark(marks Dictionary(Text, Number), key Text, mark Text) Dictionary(Text, Number)
 	None.Mark(Dictionary(Text, Number), "A.Run", "x")("A.Run") is HashCode("x").number % Closures.Limit
