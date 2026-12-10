@@ -1,0 +1,185 @@
+has batch FormulaBatch
+has sorts Numbers
+has start Number
+constant Sample = FormulaTyping(FormulaBatch.Sample, (3, 1), 0)
+constant Pool = (2, 0, 1, 1, 2, 3)
+constant Lone = FormulaBatch(FormulaBatch.Sample, constants = Pool, ends = 1)
+constant Two = (1, 0, 0, 0, 1, 0, 1, 0)
+constant Flags = (1, 0, 2, 1, 1, 0, 2, 1)
+constant Series = (1, 3, 3, 2, 1, 3, 3, 2)
+constant Element = (0, 0, -1, -1)
+constant Total = (0, 0, -2, -1)
+constant Position = (0, 0, -3, -1)
+constant Numbers = (0, 0, 0, -1)
+constant Limit = (0, 0, 1, -1)
+constant Yes = (1, 0, 2, 1)
+constant Refused = 0
+Kind(position Number, loop Number, total Number) Number
+	Sample.Kind(7, 0, 0) is 1 and Sample.Kind(6, 0, 0) is 3 and Sample.Kind(5, 1, 0) is 2
+	Sample.Kind(10, 0, 0) is 1 and Sample.Kind(12, 0, 0) is 0
+	FormulaTyping(FormulaBatch.Sample, (3, 1), 8).Kind(7, 0, 0) is 0
+	FormulaTyping.Of((2, 1, 2, 0)).Kind(0, 0, 0) is 0
+	FormulaTyping.Of((6, 0, 0, 1)).Kind(0, 0, 0) is 0
+	if position < start or batch.Size(position) < 1
+		return Refused
+	if batch.Kind(position) is
+		0 then Slot(position, loop, total)
+		1 then Literal(position)
+		2 then Primitive(position, loop, total)
+		4 then Loop(position, loop, total)
+		5 then Branch(position, loop, total)
+		else 0
+Of(nodes Numbers) FormulaTyping
+	FormulaTyping.Of(Two).batch.nodes.Length is 8
+	FormulaTyping.Of(Two).sorts is (3, 1)
+	FormulaTyping(FormulaBatch(Lone, nodes = nodes), (3, 1), 0)
+Slot(position Number, loop Number, total Number) Number
+	FormulaTyping.Of(Numbers).Slot(0, 0, 0) is 3 and FormulaTyping.Of(Limit).Slot(0, 0, 0) is 1
+	FormulaTyping.Of((0, 0, 2, -1)).Slot(0, 0, 0) is 0
+	FormulaTyping.Of(Element).Slot(0, 1, 0) is 1 and FormulaTyping.Of(Element).Slot(0, 0, 0) is 0
+	FormulaTyping.Of((0, 0, -1, 0)).Slot(0, 0, 0) is 3 and FormulaTyping.Of((0, 0, -1, 0)).Slot(0, 1, 0) is 0
+	FormulaTyping.Of(Total).Slot(0, 1, 2) is 2 and FormulaTyping.Of(Total).Slot(0, 1, 0) is 0
+	FormulaTyping.Of((0, 0, -2, 1)).Slot(0, 0, 0) is 1 and FormulaTyping.Of((0, 0, -2, 1)).Slot(0, 0, 1) is 0
+	FormulaTyping.Of(Position).Slot(0, 1, 0) is 1 and FormulaTyping.Of(Position).Slot(0, 2, 0) is 0
+	FormulaTyping.Of(Position).Slot(0, 0, 0) is 0 and FormulaTyping.Of((0, 0, -3, 1)).Slot(0, 0, 0) is 1
+	FormulaTyping.Of((0, 0, -3, 1)).Slot(0, 2, 0) is 0
+	FormulaTyping.Of((0, 0, -4, 1)).Slot(0, 1, 1) is 0
+	slot = batch.Place(position)
+	bound = slot is -2 then total else loop
+	if slot >= 0 or slot < -3
+		return slot < -3 then 0 else Column(slot)
+	if bound is 0 or batch.Extra(position) >= 0
+		return bound is 0 then Column(batch.Extra(position)) else 0
+	slot is -3 and loop is 2 then 0 else slot is -2 then total else 1
+Column(column Number) Number
+	Sample.Column(0) is 3 and Sample.Column(1) is 1
+	Sample.Column(-1) is 0 and Sample.Column(2) is 0
+	FormulaTyping(FormulaBatch.Sample, (4, 0), 0).Column(0) is 0
+	FormulaTyping(FormulaBatch.Sample, (2, 0), 0).Column(0) is 2
+	column >= 0 and column < sorts.Length and sorts(column) < 4 then sorts(column) else 0
+Literal(position Number) Number
+	FormulaTyping.Of(Two).Literal(0) is 1 and FormulaTyping.Of(Yes).Literal(0) is 2
+	FormulaTyping.Of(Series).Literal(0) is 3
+	FormulaTyping.Of((1, 0, 6, 0)).Literal(0) is 0 and FormulaTyping.Of((1, 0, -1, 0)).Literal(0) is 0
+	FormulaTyping.Of((1, 2, 5, 2)).Literal(0) is 0 and FormulaTyping.Of((1, -1, 5, 2)).Literal(0) is 0
+	FormulaTyping.Of((1, 0, 0, 3)).Literal(0) is 0 and FormulaTyping.Of((1, 0, 0, -1)).Literal(0) is 0
+	FormulaTyping.Of((1, 0, 0, 1)).Literal(0) is 0 and FormulaTyping.Of((1, 0, 1, 1)).Literal(0) is 2
+	at = batch.Place(position)
+	sort = batch.Extra(position)
+	length = sort is 2 then batch.Code(position) else 1
+	isInside = at >= 0 and length >= 0 and at + length <= batch.constants.Length and sort >= 0 and sort <= 2
+	isInside is false or sort is 1 and batch.constants(at) is not in (0, 1) then 0 else sort + 1
+Primitive(position Number, loop Number, total Number) Number
+	FormulaTyping.Of(Two + (2, 1, 2, 3)).Primitive(2, 0, 0) is 1
+	FormulaTyping.Of(Two + (2, 14, 1, 2)).Primitive(2, 0, 0) is 1
+	FormulaTyping.Of(Two + (2, 1, 0, 3)).Primitive(2, 0, 0) is 0
+	FormulaTyping.Of(Two + (2, 1, 3, 3)).Primitive(2, 0, 0) is 0
+	FormulaTyping.Of(Two + (3, 0, 0, 1, 2, 1, 2, 4)).Primitive(3, 0, 0) is 0
+	FormulaTyping.Of((3, 0, 0, 1, 1, 0, 0, 0, 2, 1, 2, 3)).Primitive(2, 0, 0) is 0
+	FormulaTyping.Of(Two + (1, 0, 0, 0, 2, 35, 3, 4)).Primitive(3, 0, 0) is 1
+	FormulaTyping.Of(Flags + (1, 0, 0, 0, 2, 35, 3, 4)).Primitive(3, 0, 0) is 0
+	FormulaTyping.Of(Yes + Two + (2, 35, 3, 4)).Primitive(3, 0, 0) is 0
+	FormulaTyping.Of(Two + (1, 0, 0, 0, 2, 1, 3, 4)).Primitive(3, 0, 0) is 0
+	last = position - 1
+	count = batch.Place(position)
+	second = Kind(last, loop, total)
+	if second is 0 or count is 1
+		return second is 0 then 0 else Single(batch.Code(position), second)
+	first = Kind(batch.Before(last), loop, total)
+	if first is 0 or count is 2
+		return first is 0 then 0 else Double(batch.Code(position), first, second)
+	isClamp = count is 3 and batch.Code(position) is FormulaOperation.Clamping and first is 1 and second is 1
+	isClamp and Kind(batch.Before(batch.Before(last)), loop, total) is 1 then 1 else 0
+Single(code Number, kind Number) Number
+	Sample.Single(13, 2) is 2 and Sample.Single(13, 1) is 0
+	Sample.Single(14, 1) is 1 and Sample.Single(21, 1) is 1 and Sample.Single(14, 2) is 0
+	Sample.Single(22, 1) is 0
+	Sample.Single(23, 3) is 1 and Sample.Single(29, 3) is 1 and Sample.Single(23, 1) is 0
+	Sample.Single(30, 3) is 0 and Sample.Single(12, 2) is 0
+	isOpposite = code is FormulaOperation.Opposite and kind is 2
+	isNumeric = code >= FormulaOperation.Negating and code < FormulaOperation.Raising and kind is 1
+	isReduced = code >= FormulaOperation.Summing and code < FormulaOperation.Picking and kind is 3
+	isOpposite then 2 else isNumeric or isReduced then 1 else 0
+Double(code Number, first Number, second Number) Number
+	Sample.Double(1, 1, 1) is 1 and Sample.Double(6, 1, 1) is 2
+	Sample.Double(30, 3, 1) is 1 and Sample.Double(39, 3, 1) is 3
+	Sample.Double(6, 3, 3) is 2 and Sample.Double(43, 3, 3) is 3 and Sample.Double(1, 3, 3) is 0
+	Sample.Double(11, 2, 2) is 2 and Sample.Double(12, 2, 2) is 2 and Sample.Double(6, 2, 2) is 0
+	Sample.Double(31, 1, 3) is 2 and Sample.Double(30, 1, 3) is 0 and Sample.Double(31, 2, 3) is 0
+	Sample.Double(1, 1, 2) is 0 and Sample.Double(1, 2, 1) is 0 and Sample.Double(31, 1, 2) is 0
+	if first is 1 and second is 1
+		return Numeric(code)
+	if first is 3 and second is 1
+		return Sequence(code)
+	if first is 3 and second is 3
+		return code is 6 then 2 else code is FormulaOperation.Joining then 3 else 0
+	if first is 2 and second is 2
+		return code is FormulaOperation.Both or code is FormulaOperation.Either then 2 else 0
+	code is FormulaOperation.Picking + 1 and first is 1 and second is 3 then 2 else 0
+Numeric(code Number) Number
+	Sample.Numeric(1) is 1 and Sample.Numeric(5) is 1
+	Sample.Numeric(6) is 2 and Sample.Numeric(10) is 2
+	Sample.Numeric(22) is 1 and Sample.Numeric(34) is 3 and Sample.Numeric(44) is 3
+	Sample.Numeric(0) is 0 and Sample.Numeric(11) is 0 and Sample.Numeric(30) is 0 and Sample.Numeric(45) is 0
+	if code < 1 or code > FormulaOperation.Pairing
+		return 0
+	if code <= FormulaOperation.LessOrEqual
+		return code <= FormulaOperation.Remainder then 1 else 2
+	isListed = code is FormulaOperation.Counting or code is FormulaOperation.Pairing
+	isListed then 3 else code is FormulaOperation.Raising then 1 else 0
+Sequence(code Number) Number
+	Sample.Sequence(30) is 1 and Sample.Sequence(32) is 1 and Sample.Sequence(33) is 1
+	Sample.Sequence(39) is 3 and Sample.Sequence(41) is 3 and Sample.Sequence(42) is 3
+	Sample.Sequence(31) is 0 and Sample.Sequence(40) is 0 and Sample.Sequence(43) is 0 and Sample.Sequence(1) is 0
+	offset = code - FormulaOperation.Picking
+	change = code - FormulaOperation.Taking
+	offset is 0 or offset is 2 or offset is 3 then 1 else change is 0 or change is 2 or change is 3 then 3 else 0
+Branch(position Number, loop Number, total Number) Number
+	FormulaTyping.Of(Yes + Two + (5, 0, 0, 4)).Branch(3, 0, 0) is 1
+	FormulaTyping.Of(Yes + Series + (5, 0, 0, 4)).Branch(3, 0, 0) is 3
+	FormulaTyping.Of(Yes + Flags + (5, 0, 0, 4)).Branch(3, 0, 0) is 2
+	FormulaTyping.Of(Two + (1, 0, 0, 0, 5, 0, 0, 4)).Branch(3, 0, 0) is 0
+	FormulaTyping.Of(Yes + Yes + Limit + (5, 0, 0, 4)).Branch(3, 0, 0) is 0
+	FormulaTyping.Of(Yes + (3, 0, 0, 1, 3, 0, 0, 1, 5, 0, 0, 4)).Branch(3, 0, 0) is 0
+	other = position - 1
+	chosen = batch.Before(other)
+	kind = Kind(other, loop, total)
+	if kind is 0 or Kind(chosen, loop, total) is not kind
+		return 0
+	Kind(batch.Before(chosen), loop, total) is 2 then kind else 0
+Loop(position Number, loop Number, total Number) Number
+	FormulaTyping.Of(Numbers + Yes + (4, 1, 0, 3)).Loop(2, 0, 0) is 3
+	FormulaTyping.Of(Numbers + Element + (4, 1, 0, 3)).Loop(2, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Element + (4, 2, 0, 3)).Loop(2, 0, 0) is 3
+	FormulaTyping.Of(Numbers + Yes + (4, 3, 0, 3)).Loop(2, 0, 0) is 3
+	FormulaTyping.Of(Numbers + Numbers + (4, 2, 0, 3)).Loop(2, 0, 0) is 0
+	FormulaTyping.Of(Limit + Element + (4, 2, 0, 3)).Loop(2, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Element + (4, 0, 0, 3)).Loop(2, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Position + (4, 2, 0, 3)).Loop(2, 2, 0) is 3
+	FormulaTyping.Of(Numbers + Total + (4, 2, 0, 3)).Loop(2, 0, 1) is 3
+	FormulaTyping.Of(Numbers + Total + (4, 2, 0, 3)).Loop(2, 0, 0) is 0
+	body = position - 1
+	code = batch.Code(position)
+	if code > 3 or code < 1
+		return code < 1 then 0 else Fold(position, loop, total)
+	inner = Kind(body, 1, total)
+	(inner is 2 or inner is 1 and code > 1) and Kind(batch.Before(body), loop, total) is 3 then 3 else 0
+Fold(position Number, loop Number, total Number) Number
+	FormulaTyping.Of(Numbers + Limit + Total + (4, 4, 0, 4)).Fold(3, 0, 0) is 1
+	FormulaTyping.Of(Numbers + Yes + Total + (4, 4, 0, 4)).Fold(3, 0, 0) is 2
+	FormulaTyping.Of(Numbers + Limit + Yes + (4, 4, 0, 4)).Fold(3, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Numbers + Total + (4, 4, 0, 4)).Fold(3, 0, 0) is 0
+	FormulaTyping.Of(Limit + Limit + Total + (4, 4, 0, 4)).Fold(3, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Limit + Total + (4, 5, 0, 4)).Fold(3, 0, 0) is 3
+	FormulaTyping.Of(Numbers + Yes + Total + (4, 5, 0, 4)).Fold(3, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Limit + Position + (4, 5, 0, 4)).Fold(3, 0, 0) is 0
+	FormulaTyping.Of(Numbers + Limit + Position + (4, 4, 0, 4)).Fold(3, 0, 0) is 1
+	FormulaTyping.Of(Numbers + Limit + Total + (4, 6, 0, 4)).Fold(3, 0, 0) is 0
+	body = position - 1
+	initial = batch.Before(body)
+	kind = Kind(initial, loop, total)
+	isScan = batch.Code(position) is 5
+	isSound = batch.Code(position) is 4 and kind is in (1, 2) or isScan and kind is 1
+	if isSound is false or Kind(batch.Before(initial), loop, total) is not 3
+		return 0
+	Kind(body, isScan then 2 else 1, kind) is not kind then 0 else isScan then 3 else kind

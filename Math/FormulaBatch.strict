@@ -1,0 +1,126 @@
+has nodes Numbers
+has ends Numbers
+has constants Numbers
+has cells Numbers
+has data Numbers
+has parameters Number
+constant EvenSum = (0, 0, 0, -1, 0, 0, -1, -1, 1, 0, 0, 0, 2, 5, 2, 3, 1, 0, 1, 0, 2, 6, 2, 5, 4, 1, 0, 7, 2, 23, 1, 8)
+constant Others = (0, 0, 1, -1, 1, 0, 2, 0, 2, 1, 2, 3, 0, 0, 1, -1, 3, 0, 0, 1)
+constant Rows = (3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 2, 1, 5, 0, 1, 2, 0)
+constant Sample = FormulaBatch(EvenSum + Others, (8, 11, 12, 13), (2, 0, 4), Rows, (1, 2, 3, 4, 5, 2), 2)
+constant Worded = FormulaBatch(Sample, cells = (3, 0, 4, 4, 0, 0, 1, 6, 0, 3, 4, 2, 4, 0, 0, 1, 2, 0))
+constant Uneven = FormulaBatch(Sample, cells = (3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 2, 2, 1, 0, 1, 2, 0))
+constant Outside = FormulaBatch(Sample, cells = (3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 3, 1, 5, 0, 1, 2, 0))
+constant Listing = FormulaBatch(Sample, cells = (3, 0, 4, 1, 2, 0, 3, 0, 4, 3, 4, 2, 1, 5, 0, 3, 0, 2))
+Failures Numbers
+	Sample.Failures is (2, 1, 0, -1)
+	Worded.Failures is (2, -1, -1, -1)
+	Uneven.Failures is (2, -1, -1, -1)
+	Outside.Failures is (-1, 1, 0, -1)
+	FormulaBatch(Listing, nodes = (0, 0, 0, -1), ends = 1).Failures.First is 1
+	FormulaBatch(Sample, ends = (8, 14)).Failures is (2, -1)
+	FormulaBatch(Sample, ends = (8, 7)).Failures is (2, -1)
+	FormulaBatch(Sample, cells = List(Number)).Failures is (-1, -1, -1, -1)
+	sorts = Sorts
+	for ends
+		First(index, sorts)
+First(candidate Number, sorts Numbers) Number
+	Sample.First(0, Sample.Sorts) is 2
+	Sample.First(1, Sample.Sorts) is 1
+	Sample.First(3, Sample.Sorts) is Number.NotFound
+	Sample.First(1, (3, 0)) is Number.NotFound
+	FormulaBatch(Sample, ends = (-1, 0)).First(0, Sample.Sorts) is Number.NotFound
+	start = candidate is 0 then 0 else ends(candidate - 1)
+	root = ends(candidate) - 1
+	isInside = start >= 0 and root >= start and ends(candidate) * 4 <= nodes.Length
+	kind = isInside then FormulaTyping(value, sorts, start).Kind(root, 0, 0) else 0
+	if kind is 0
+		return Number.NotFound
+	for Count
+		if Matches(FormulaRun(outer, index), root, kind) is false
+			return index
+	Count
+Matches(run FormulaRun, root Number, kind Number) Boolean
+	Sample.Matches(FormulaRun(Sample, 0), 7, 1)
+	Sample.Matches(FormulaRun(Sample, 1), 10, 1) is false
+	Sample.Matches(FormulaRun(Sample, 0), 7, 2) is false
+	Listing.Matches(FormulaRun(Listing, 0), 0, 3)
+	Listing.Matches(FormulaRun(Listing, 1), 0, 3) is false
+	cell = Cell(run.row, parameters)
+	if cells(cell) is not kind or IsInside(cell) is false
+		return false
+	if kind is 3
+		return IsAlike(run.Collect(root, 0, 0, 0), Slice(run.row, parameters))
+	result = run.Scalar(root, 0, 0, 0)
+	result.IsFinite and result.IsNearlyEqual(cells(cell + 1))
+IsAlike(numbers Numbers, expected Numbers) Boolean
+	Sample.IsAlike((1, 2), (1, 2.000000001))
+	Sample.IsAlike((1, 2), (1, 2, 3)) is false
+	Sample.IsAlike((1, 5), (1, 2)) is false
+	Sample.IsAlike(List(Number), List(Number))
+	Sample.IsAlike(FormulaOperation.Lost, FormulaOperation.Lost) is false
+	if FormulaOperation.IsLost(numbers) or numbers.Length is not expected.Length
+		return false
+	for numbers
+		if value.IsNearlyEqual(expected(index)) is false
+			return false
+	true
+Sorts Numbers
+	Sample.Sorts is (3, 1)
+	Worded.Sorts is (3, 4)
+	Uneven.Sorts is (3, 0)
+	Outside.Sorts is (0, 1)
+	FormulaBatch(Sample, cells = List(Number)).Sorts is (0, 0)
+	for parameters
+		Sort(index)
+Sort(column Number) Number
+	Sample.Sort(0) is 3 and Sample.Sort(1) is 1
+	Uneven.Sort(1) is 0
+	Outside.Sort(0) is 0
+	first = Count > 0 then cells(Cell(0, column)) else 0
+	for Count
+		if cells(Cell(index, column)) is not first or IsInside(Cell(index, column)) is false
+			return 0
+	first
+IsInside(cell Number) Boolean
+	Sample.IsInside(0) and Sample.IsInside(3) and Sample.IsInside(9)
+	Outside.IsInside(9) is false
+	FormulaBatch(Sample, cells = (3, -1, 2)).IsInside(0) is false
+	FormulaBatch(Sample, cells = (3, 1, -1)).IsInside(0) is false
+	end = cells(cell + 1) + cells(cell + 2)
+	cells(cell) is not 3 or cells(cell + 1) >= 0 and cells(cell + 2) >= 0 and end <= data.Length
+Count Number
+	Sample.Count is 2
+	FormulaBatch(Sample, cells = List(Number)).Count is 0
+	(cells.Length / (3 * (parameters + 1))).Floor
+Cell(row Number, column Number) Number
+	Sample.Cell(0, 0) is 0 and Sample.Cell(0, 2) is 6 and Sample.Cell(1, 1) is 12
+	(row * (parameters + 1) + column) * 3
+Scalar(row Number, column Number) Number
+	Sample.Scalar(0, 1) is 2 and Sample.Scalar(1, 1) is 5 and Sample.Scalar(1, 2) is 2
+	cells(Cell(row, column) + 1)
+Slice(row Number, column Number) Numbers
+	Sample.Slice(0, 0) is (1, 2, 3, 4)
+	Sample.Slice(1, 0) is (5, 2)
+	cell = Cell(row, column)
+	data.Slice(cells(cell + 1), cells(cell + 2))
+Kind(position Number) Number
+	Sample.Kind(0) is 0 and Sample.Kind(2) is 1 and Sample.Kind(6) is 4
+	nodes(position * 4)
+Code(position Number) Number
+	Sample.Code(3) is 5 and Sample.Code(7) is 23
+	nodes(position * 4 + 1)
+Place(position Number) Number
+	Sample.Place(1) is -1 and Sample.Place(4) is 1
+	nodes(position * 4 + 2)
+Extra(position Number) Number
+	Sample.Extra(0) is -1 and Sample.Extra(7) is 8
+	nodes(position * 4 + 3)
+Size(position Number) Number
+	Sample.Size(0) is 1 and Sample.Size(2) is 1 and Sample.Size(5) is 5 and Sample.Size(7) is 8
+	Kind(position) < 2 then 1 else Extra(position)
+Before(position Number) Number
+	Sample.Before(4) is 3 and Sample.Before(3) is 0 and Sample.Before(6) is -1
+	FormulaBatch(Sample, nodes = (2, 0, 0, 0)).Before(0) is -1
+	FormulaBatch(Sample, nodes = (2, 0, 0, -5)).Before(0) is -1
+	position - Size(position).Maximum(1)

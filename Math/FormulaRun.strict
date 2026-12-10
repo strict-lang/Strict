@@ -1,0 +1,238 @@
+has batch FormulaBatch
+has row Number
+constant Sample = FormulaRun(FormulaBatch.Sample, 0)
+constant Later = FormulaRun(FormulaBatch.Sample, 1)
+constant Two = FormulaTyping.Two
+constant Yes = FormulaTyping.Yes
+constant No = (1, 0, 1, 1)
+constant Series = FormulaTyping.Series
+constant Numbers = FormulaTyping.Numbers
+constant Limit = FormulaTyping.Limit
+constant Element = FormulaTyping.Element
+constant Total = FormulaTyping.Total
+constant Position = FormulaTyping.Position
+constant Lost = (1, 0, 0, 0, 1, 0, 1, 0, 2, 4, 2, 3)
+constant Gone = Numbers + Lost + (2, 41, 2, 5)
+Of(nodes Numbers) FormulaRun
+	FormulaRun.Of(Two).batch.nodes.Length is 8
+	FormulaRun.Of(Two).row is 0
+	FormulaRun(FormulaBatch(FormulaTyping.Lone, nodes = nodes), 0)
+Scalar(position Number, element Number, total Number, place Number) Number
+	Sample.Scalar(7, 0, 0, 0) is 6 and Later.Scalar(7, 0, 0, 0) is 2
+	Sample.Scalar(10, 0, 0, 0) is 6 and Later.Scalar(10, 0, 0, 0) is 9
+	Sample.Scalar(2, 0, 0, 0) is 2
+	FormulaRun.Of(Yes + Two + (5, 0, 0, 4)).Scalar(3, 0, 0, 0) is 2
+	FormulaRun.Of(No + Two + (5, 0, 0, 4)).Scalar(3, 0, 0, 0) is 0
+	FormulaRun.Of(Lost + Two + (5, 0, 0, 6)).Scalar(5, 0, 0, 0).IsFinite is false
+	FormulaRun.Of(Numbers + Limit + Total + Element + (2, 1, 2, 3, 4, 4, 0, 6)).Scalar(5, 0, 0, 0) is 12
+	if position < 0
+		return FormulaOperation.Failed
+	if batch.Kind(position) is
+		0 then Slot(position, element, total, place)
+		1 then batch.constants(batch.Place(position))
+		2 then Primitive(position, element, total, place)
+		4 then Fold(position, element, total, place)
+		else Scalar(Chosen(position, element, total, place), element, total, place)
+Slot(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Limit).Slot(0, 7, 8, 9) is 2 and Later.Slot(8, 7, 8, 9) is 5
+	FormulaRun.Of(Element).Slot(0, 7, 8, 9) is 7
+	FormulaRun.Of(Total).Slot(0, 7, 8, 9) is 8
+	FormulaRun.Of(Position).Slot(0, 7, 8, 9) is 9
+	FormulaRun.Of((0, 0, -1, 1)).Slot(0, 7, 8, 9) is 2
+	column = Column(position)
+	slot = batch.Place(position)
+	column >= 0 then batch.Scalar(row, column) else slot is -1 then element else slot is -2 then total else place
+Column(position Number) Number
+	FormulaRun.Of(Limit).Column(0) is 1 and FormulaRun.Of(Element).Column(0) is -1
+	FormulaRun.Of((0, 0, -2, 0)).Column(0) is 0
+	slot = batch.Place(position)
+	slot >= 0 then slot else batch.Extra(position)
+Primitive(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Two + (2, 2, 2, 3)).Primitive(2, 0, 0, 0) is 2
+	FormulaRun.Of(Two + (2, 7, 2, 3)).Primitive(2, 0, 0, 0) is 1
+	FormulaRun.Of(Yes + No + (2, 11, 2, 3)).Primitive(2, 0, 0, 0) is 0
+	FormulaRun.Of(Two + (2, 14, 1, 2)).Primitive(2, 0, 0, 0) is 0
+	FormulaRun.Of(Numbers + (2, 25, 1, 2)).Primitive(1, 0, 0, 0) is 4
+	FormulaRun.Of(Numbers + Limit + (2, 30, 2, 3)).Primitive(2, 0, 0, 0) is 3
+	FormulaRun.Of(Limit + Numbers + (2, 31, 2, 3)).Primitive(2, 0, 0, 0) is 1
+	FormulaRun.Of(Element + Limit + Total + (2, 35, 3, 4)).Primitive(3, 9, 4, 0) is 4
+	FormulaRun.Of(Series + (2, 6, 2, 3)).Primitive(2, 0, 0, 0) is 1
+	FormulaRun.Of(Numbers + (1, 3, 3, 2, 2, 6, 2, 3)).Primitive(2, 0, 0, 0) is 0
+	code = batch.Code(position)
+	count = batch.Place(position)
+	last = position - 1
+	first = batch.Before(last)
+	if count is not 2
+		return count is 1 then Single(position, element, total, place) else Clamp(position, element, total, place)
+	if code >= FormulaOperation.Picking and code < FormulaOperation.Counting or code is 6 and IsListed(last)
+		return Search(position, element, total, place)
+	FormulaOperation.Binary(code, Scalar(first, element, total, place), Scalar(last, element, total, place))
+Single(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Yes + (2, 13, 1, 2)).Single(1, 0, 0, 0) is 0
+	FormulaRun.Of(Element + (2, 15, 1, 2)).Single(1, -4, 0, 0) is 4
+	FormulaRun.Of(Numbers + (2, 23, 1, 2)).Single(1, 0, 0, 0) is 10
+	FormulaRun.Of(Numbers + (2, 29, 1, 2)).Single(1, 0, 0, 0) is 2.5
+	FormulaRun.Of(Gone + (2, 24, 1, 6)).Single(5, 0, 0, 0).IsFinite is false
+	code = batch.Code(position)
+	if code < FormulaOperation.Raising
+		return FormulaOperation.Unary(code, Scalar(position - 1, element, total, place))
+	FormulaOperation.Aggregate(code, Collect(position - 1, element, total, place))
+Search(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Numbers + Limit + (2, 32, 2, 3)).Search(2, 0, 0, 0) is 1
+	FormulaRun.Of(Numbers + Limit + (2, 33, 2, 3)).Search(2, 0, 0, 0) is 1
+	FormulaRun.Of(Element + Numbers + (2, 31, 2, 3)).Search(2, 7, 0, 0) is 0
+	FormulaRun.Of(Numbers + Numbers + (2, 6, 2, 3)).Search(2, 0, 0, 0) is 1
+	FormulaRun.Of(Numbers + Gone + (2, 6, 2, 7)).Search(6, 0, 0, 0).IsFinite is false
+	FormulaRun.Of(Gone + Numbers + (2, 6, 2, 7)).Search(6, 0, 0, 0).IsFinite is false
+	code = batch.Code(position)
+	last = position - 1
+	first = batch.Before(last)
+	isReversed = code is FormulaOperation.Picking + 1
+	numbers = Collect(isReversed then last else first, element, total, place)
+	if code is 6
+		return FormulaOperation.Match(numbers, Collect(last, element, total, place))
+	FormulaOperation.Search(code, numbers, Scalar(isReversed then first else last, element, total, place))
+Clamp(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Element + Limit + Total + (2, 35, 3, 4)).Clamp(3, 9, 4, 0) is 4
+	FormulaRun.Of(Element + Limit + Total + (2, 35, 3, 4)).Clamp(3, 3, 4, 0) is 3
+	FormulaRun.Of(Element + Limit + Total + (2, 35, 3, 4)).Clamp(3, 1, 4, 0) is 2
+	FormulaRun.Of(Lost + Limit + Total + (2, 35, 3, 6)).Clamp(5, 0, 4, 0).IsFinite is false
+	FormulaRun.Of(Limit + Lost + Total + (2, 35, 3, 6)).Clamp(5, 0, 4, 0).IsFinite is false
+	FormulaRun.Of(Limit + Total + Lost + (2, 35, 3, 6)).Clamp(5, 0, 4, 0).IsFinite is false
+	high = Scalar(position - 1, element, total, place)
+	low = Scalar(batch.Before(position - 1), element, total, place)
+	number = Scalar(batch.Before(batch.Before(position - 1)), element, total, place)
+	isWhole = number.IsFinite and low.IsFinite and high.IsFinite
+	isWhole then number.Maximum(low).Minimum(high) else FormulaOperation.Failed
+Chosen(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Yes + Two + (5, 0, 0, 4)).Chosen(3, 0, 0, 0) is 1
+	FormulaRun.Of(No + Two + (5, 0, 0, 4)).Chosen(3, 0, 0, 0) is 2
+	FormulaRun.Of(Lost + Two + (5, 0, 0, 6)).Chosen(5, 0, 0, 0) is Number.NotFound
+	other = position - 1
+	chosen = batch.Before(other)
+	guard = Scalar(batch.Before(chosen), element, total, place)
+	guard.IsFinite is false then Number.NotFound else guard is 1 then chosen else other
+Fold(position Number, element Number, total Number, place Number) Number
+	FormulaRun.Of(Numbers + Limit + Total + Element + (2, 1, 2, 3, 4, 4, 0, 6)).Fold(5, 0, 0, 0) is 12
+	FormulaRun.Of(Numbers + Limit + Position + (4, 4, 0, 4)).Fold(3, 0, 0, 0) is 3
+	FormulaRun.Of((1, 0, 0, 2) + Limit + Element + (4, 4, 0, 4)).Fold(3, 0, 0, 0) is 2
+	FormulaRun.Of(Gone + Limit + Element + (4, 4, 0, 8)).Fold(7, 0, 0, 0).IsFinite is false
+	FormulaRun.Of(Numbers + Lost + Element + (4, 4, 0, 6)).Fold(5, 0, 0, 0) is 4
+	FormulaRun.Of(Numbers + Element + Total + (4, 4, 0, 4)).Fold(3, 5, 0, 0) is 5
+	body = position - 1
+	initial = batch.Before(body)
+	numbers = Collect(batch.Before(initial), element, total, place)
+	if FormulaOperation.IsLost(numbers)
+		return FormulaOperation.Failed
+	mutable sum = Scalar(initial, element, total, place)
+	for numbers
+		sum = Scalar(body, value, sum, index)
+	sum
+IsListed(position Number) Boolean
+	FormulaRun.Of(Numbers).IsListed(0) and FormulaRun.Of(Limit).IsListed(0) is false
+	FormulaRun.Of(Element).IsListed(0) is false and FormulaRun.Of((0, 0, -1, 0)).IsListed(0)
+	FormulaRun.Of(Series).IsListed(0) and FormulaRun.Of(Two).IsListed(0) is false
+	FormulaRun.Of(Two + (2, 34, 2, 3)).IsListed(2) and FormulaRun.Of(Two + (2, 1, 2, 3)).IsListed(2) is false
+	FormulaRun.Of(Two + (2, 44, 2, 3)).IsListed(2) and FormulaRun.Of(Two + (2, 45, 2, 3)).IsListed(2) is false
+	FormulaRun.Of(Two + (2, 39, 2, 3)).IsListed(2) and FormulaRun.Of(Two + (2, 35, 2, 3)).IsListed(2) is false
+	FormulaRun.Of(Numbers + Yes + (4, 1, 0, 3)).IsListed(2)
+	FormulaRun.Of(Numbers + Limit + Total + (4, 4, 0, 4)).IsListed(3) is false
+	FormulaRun.Of(Yes + Series + (5, 0, 0, 4)).IsListed(3) and FormulaRun.Of(Yes + Two + (5, 0, 0, 4)).IsListed(3) is false
+	FormulaRun.Of((3, 0, 0, 1)).IsListed(0) is false
+	kind = batch.Kind(position)
+	code = batch.Code(position)
+	column = Column(position)
+	isColumn = kind is 0 and column >= 0 and batch.cells(batch.Cell(row, column)) is 3
+	isMade = code is FormulaOperation.Counting or code >= FormulaOperation.Taking and code <= FormulaOperation.Pairing
+	isLooped = kind is 4 and code is not 4
+	isLiteral = kind is 1 and batch.Extra(position) is 2
+	isColumn or kind is 2 and isMade or isLooped or isLiteral or kind is 5 and IsListed(position - 1)
+Collect(position Number, element Number, total Number, place Number) Numbers
+	FormulaRun.Of(Numbers).Collect(0, 0, 0, 0) is (1, 2, 3, 4)
+	FormulaRun.Of((0, 0, -1, 0)).Collect(0, 0, 0, 0) is (1, 2, 3, 4)
+	FormulaRun.Of(Series).Collect(1, 0, 0, 0) is (1, 2, 3)
+	FormulaRun.Of(Numbers + Limit + (2, 41, 2, 3)).Collect(2, 0, 0, 0) is (1, 2, 3, 4, 2)
+	FormulaRun.Of(Numbers + Element + (4, 2, 0, 3)).Collect(2, 0, 0, 0) is (1, 2, 3, 4)
+	FormulaRun.Of(Yes + Series + (5, 0, 0, 4)).Collect(3, 0, 0, 0) is (1, 2, 3)
+	FormulaRun.Of(Lost + Series + (5, 0, 0, 6)).Collect(5, 0, 0, 0) is FormulaOperation.Lost
+	if position < 0
+		return FormulaOperation.Lost
+	if batch.Kind(position) is
+		0 then batch.Slice(row, Column(position))
+		1 then batch.constants.Slice(batch.Place(position), batch.Code(position))
+		2 then Build(position, element, total, place)
+		4 then Iterate(position, element, total, place)
+		else Collect(Chosen(position, element, total, place), element, total, place)
+Build(position Number, element Number, total Number, place Number) Numbers
+	FormulaRun.Of(Numbers + Numbers + (2, 43, 2, 3)).Build(2, 0, 0, 0).Length is 8
+	FormulaRun.Of(Limit + Element + (2, 34, 2, 3)).Build(2, 4, 0, 0) is (2, 3, 4)
+	FormulaRun.Of(Limit + Element + (2, 44, 2, 3)).Build(2, 4, 0, 0) is (2, 4)
+	FormulaRun.Of(Numbers + Limit + (2, 39, 2, 3)).Build(2, 0, 0, 0) is (1, 2)
+	FormulaRun.Of(Numbers + Limit + (2, 42, 2, 3)).Build(2, 0, 0, 0) is (1, 3, 4)
+	code = batch.Code(position)
+	last = position - 1
+	first = batch.Before(last)
+	if code is FormulaOperation.Joining
+		return FormulaOperation.Join(Collect(first, element, total, place), Collect(last, element, total, place))
+	if code is FormulaOperation.Counting or code is FormulaOperation.Pairing
+		return Spread(position, element, total, place)
+	FormulaOperation.Adjust(code, Collect(first, element, total, place), Scalar(last, element, total, place))
+Spread(position Number, element Number, total Number, place Number) Numbers
+	FormulaRun.Of(Limit + Element + (2, 34, 2, 3)).Spread(2, 4, 0, 0) is (2, 3, 4)
+	FormulaRun.Of(Limit + Element + (2, 44, 2, 3)).Spread(2, 4, 0, 0) is (2, 4)
+	FormulaRun.Of(Total + Element + (2, 44, 2, 3)).Spread(2, 4, 7, 0) is (7, 4)
+	left = Scalar(batch.Before(position - 1), element, total, place)
+	right = Scalar(position - 1, element, total, place)
+	isCount = batch.Code(position) is FormulaOperation.Counting
+	isCount then FormulaOperation.Through(left, right) else FormulaOperation.Pair(left, right)
+Iterate(position Number, element Number, total Number, place Number) Numbers
+	Sample.Iterate(6, 0, 0, 0) is (2, 4)
+	FormulaRun.Of(Numbers + Element + Limit + (2, 1, 2, 3, 4, 2, 0, 5)).Iterate(4, 0, 0, 0) is (3, 4, 5, 6)
+	FormulaRun.Of(Numbers + Position + (4, 3, 0, 3)).Iterate(2, 0, 0, 0) is (0, 1, 2, 3)
+	FormulaRun.Of(Numbers + Total + (4, 2, 0, 3)).Iterate(2, 0, 7, 0) is (7, 7, 7, 7)
+	FormulaRun.Of(Gone + Element + (4, 2, 0, 7)).Iterate(6, 0, 0, 0) is FormulaOperation.Lost
+	FormulaRun.Of(Numbers + Lost + (4, 2, 0, 5)).Iterate(4, 0, 0, 0) is FormulaOperation.Lost
+	FormulaRun.Of(Numbers + Lost + (4, 1, 0, 5)).Iterate(4, 0, 0, 0) is FormulaOperation.Lost
+	FormulaRun.Of(Numbers + No + (4, 1, 0, 3)).Iterate(2, 0, 0, 0).Length is 0
+	FormulaRun.Of(Numbers + Limit + Total + Element + (2, 1, 2, 3, 4, 5, 0, 6)).Iterate(5, 0, 0, 0) is (3, 5, 8, 12)
+	code = batch.Code(position)
+	body = position - 1
+	if code is 5
+		return Scan(position, element, total, place)
+	numbers = Collect(batch.Before(body), element, total, place)
+	results = FormulaOperation.IsLost(numbers) then FormulaOperation.Lost else Sound(Map(body, numbers, total))
+	if code is not 1 or FormulaOperation.IsLost(results)
+		return results
+	for numbers
+		if results(index) is 1
+			value
+Map(body Number, numbers Numbers, total Number) Numbers
+	FormulaRun.Of(Element).Map(0, (5, 6), 0) is (5, 6)
+	FormulaRun.Of(Total).Map(0, (5, 6), 3) is (3, 3)
+	FormulaRun.Of(Position).Map(0, (5, 6), 3) is (0, 1)
+	for numbers
+		Scalar(body, value, total, index)
+Scan(position Number, element Number, total Number, place Number) Numbers
+	FormulaRun.Of(Numbers + Limit + Total + Element + (2, 1, 2, 3, 4, 5, 0, 6)).Scan(5, 0, 0, 0) is (3, 5, 8, 12)
+	FormulaRun.Of(Gone + Limit + Element + (4, 5, 0, 8)).Scan(7, 0, 0, 0) is FormulaOperation.Lost
+	FormulaRun.Of(Numbers + Limit + Lost + (4, 5, 0, 6)).Scan(5, 0, 0, 0) is FormulaOperation.Lost
+	FormulaRun.Of((1, 0, 0, 2) + Limit + Element + (4, 5, 0, 4)).Scan(3, 0, 0, 0).Length is 0
+	body = position - 1
+	initial = batch.Before(body)
+	numbers = Collect(batch.Before(initial), element, total, place)
+	if FormulaOperation.IsLost(numbers)
+		return FormulaOperation.Lost
+	mutable sum = Scalar(initial, element, total, place)
+	mutable states = List(Mutable(Number))
+	for numbers
+		sum = Scalar(body, value, sum, index)
+		states.Add(sum)
+	Sound(states)
+Sound(numbers Numbers) Numbers
+	Sample.Sound((1, 2)) is (1, 2)
+	Sample.Sound((1, 0 / 0, 2)) is FormulaOperation.Lost
+	Sample.Sound(List(Number)).Length is 0
+	for numbers
+		if value.IsFinite is false
+			return FormulaOperation.Lost
+	numbers
