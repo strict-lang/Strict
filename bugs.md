@@ -1,2 +1,4 @@
 # Bugs
 - `strict check Compiler` reports FolderMustNotExceedFiftyFiles: Compiler/MlirFacts has 51 .strict files since b3fbe0b1 (ReductionChoice.strict)
+- A Dictionary passed for a `Texts` parameter compiles: `Text.Combine(Dictionary(("t1", "new")), ",")` in a Run program has 0 check issues and ends natively with OutOfMemory (one allocation over 1 TB); it must be a type error at compile time (Solver, 2026-12-10, repro in 3 lines: `has logger Logger`, `Run`, `logger.Log(Text.Combine(Dictionary(("t1", "new")), ","))`)
+- Native release builds fail with `MemberNeedsInstance` when a `constant` calls a type method that calls another type's `From`/`Read` method without an instance (`HopRun.Cleared = HopRun(Play("E#|##"), mode = 3, bank = 5)` -> `Scan.Read("E#|##")` -> `Grid.From("E#|##")` in `Games/Quillhop/Scan.strict:17`, which also caused release `Quillhop.exe 3` to hang instead of quitting)

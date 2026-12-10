@@ -16371,7 +16371,12 @@
     %one = arith.constant 1.0 : f64
     %length = func.call @strict_text_length(%text) : (f64) -> f64
     %long = arith.cmpf ogt, %length, %one : f64
-    cf.cond_br %long, ^invalid, ^first
+    cf.cond_br %long, ^invalid, ^short
+  ^short:
+    %empty = arith.cmpf oeq, %length, %zero : f64
+    cf.cond_br %empty, ^none, ^first
+  ^none:
+    return %zero : f64
   ^invalid:
     %nameLengths = llvm.mlir.addressof @strict_invalid_character : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -16496,7 +16501,10 @@
     %size = func.call @strict_text_size(%text) : (f64) -> i64
     %length = func.call @strict_text_size(%prefix) : (f64) -> i64
     %end = arith.addi %offset, %length : i64
-    %fits = arith.cmpi sle, %end, %size : i64
+    %inside = arith.cmpi sle, %end, %size : i64
+    %none = arith.constant 0 : i64
+    %after = arith.cmpi sge, %offset, %none : i64
+    %fits = arith.andi %inside, %after : i1
     cf.cond_br %fits, ^compare, ^done(%no : i1)
   ^compare:
     %whole = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
@@ -16523,6 +16531,9 @@
     %spanData = func.call @strict_text_data(%text) : (f64) -> !llvm.ptr
     %spanFrom = llvm.getelementptr %spanData[%spanOffset] : (!llvm.ptr, i64) -> !llvm.ptr, i8
     %spanCount = arith.subi %spanSize, %spanOffset : i64
+    %spanShort = arith.cmpi slt, %spanCount, %noBytes : i64
+    cf.cond_br %spanShort, ^missing, ^spanSearch
+  ^spanSearch:
     %needle = func.call @strict_text_data(%search) : (f64) -> !llvm.ptr
     %needleSize = func.call @strict_text_size(%search) : (f64) -> i64
     %position = func.call @strict_bytes_find(%spanFrom, %spanCount, %needle, %needleSize) : (!llvm.ptr, i64, !llvm.ptr, i64) -> i64
