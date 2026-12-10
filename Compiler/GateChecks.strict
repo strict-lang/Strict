@@ -2,6 +2,7 @@ has target Text
 has previous Text = ""
 constant Siblings = ("Ben", "BenServer", "DeltaEngine", "DeltaEngineServer", "Solver", "StrictComfy")
 constant SiblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
+constant SiblingSeconds = 1800
 constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckServer", "Runtime/Core/CheckMutants")
 constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
 constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
@@ -24,7 +25,7 @@ SiblingRefusal Text slow
 	repos = ExistingSiblings
 	if repos.Length is 0 or target is "no.exe"
 		return ""
-	for ToolRunner(Intermediates.Shell).Waves(SiblingCommands(repos, target), Intermediates.CommandBytes, repos)
+	for Process.RunTools(Intermediates.Shell, SiblingCommands(repos, target), SiblingSeconds, repos)
 		if value.exitCode is not 0 and IsNewFailure(repos(index), value.Output + value.error)
 			return SiblingReport(repos(index), value.Output + value.error)
 	""
