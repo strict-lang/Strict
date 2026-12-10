@@ -1,8 +1,8 @@
 Run
 	constant nasm = Process.Find("nasm")
 	logger.Log(nasm)
-	logger.Log(nasm.IsAvailable to Text)
+	logger.Log(nasm.IsAvailable)
 	constant where = Process.RunTool("where", "cmd")
-	logger.Log(where.exitCode to Text)
-	logger.Log(where.HasSucceeded to Text)
-	logger.Log(Directory.Exists(".") to Text)
+	logger.Log(where.exitCode)
+	logger.Log(where.HasSucceeded)
+	logger.Log(Directory.Exists("."))

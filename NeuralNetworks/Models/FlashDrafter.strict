@@ -20,7 +20,7 @@ Loaded(head Gguf) FlashDrafter slow
 	normed = (head.Values(prefix + "enorm.weight"), head.Values(prefix + "hnorm.weight"))
 	drafting = FlashLayer.Loaded(head, layer)
 	FlashDrafter(drafting, normed(0), normed(1), projected, HyperStreams.Loaded(head, prefix + "hc_head"))
-Join(embedded Numbers, hidden Numbers) Numbers slow
+Join(embedded Numbers, hidden Numbers) Numbers native
 	Joining.Length is 1024
 	Joining(128) is Joining(0)
 	Joining(192) is not Joining(64)
@@ -31,7 +31,7 @@ Join(embedded Numbers, hidden Numbers) Numbers slow
 		row = (index / (2 * width)).Floor
 		at = index % (2 * width)
 		at < width then entered((row / HyperStreams.Count).Floor * width + at) else grouped(row * width + at - width)
-Extended(model FlashNext, hidden Numbers, tokens Numbers, start Number) FlashDrafter slow
+Extended(model FlashNext, hidden Numbers, tokens Numbers, start Number) FlashDrafter native
 	Prepared.streams.Length is 512
 	Halves.streams(44).IsNearlyEqual(Prepared.streams(300), 0.000001)
 	embedded = model.source.Pick("token_embd.weight", tokens)
@@ -52,7 +52,7 @@ Last Numbers slow
 Next(model FlashNext) Number slow
 	Prepared.Next(Model) >= 0
 	Greedy.Largest(Batch(model.outputs, List(Number) + 0).Sums(mixer.Mix(Last)))
-Drafts(model FlashNext, position Number, count Number) Numbers slow
+Drafts(model FlashNext, position Number, count Number) Numbers native
 	Prepared.Drafts(Model, 2, 3).Length is 3
 	Prepared.Drafts(Model, 2, 1).First is Prepared.Drafts(Model, 2, 3).First
 	mutable current = value

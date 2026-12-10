@@ -1,0 +1,180 @@
+has inference TypeInference
+constant Requiring = BareCalls(FileCheck.Requiring.inference)
+constant Counted = FileCheck.Counted
+constant Owning = Counted.Owned("Count")
+constant Missing = "ArgumentMissing: Count.Twice got 0 of 1"
+constant None = KnownTypes.NoMembers
+constant Required = Scope(("Twice", "Twice required", "twice", "twice required"), ("number", "1", "number", "1"))
+constant BoxTypes = KnownTypes(("Box", "Count", "Twice"), (Scope("count", "Count"), None, None), (None, Scope(("Twice", "twice"), ("Count", "Count")), None), (None, Required, None))
+constant Boxed = BareCalls(TypeInference(BoxTypes, (None, None, None)))
+constant Unmade = ("has numbers Numbers", "has count = 2", "Size(list Numbers) Number", "	Size((1, 2)) is count", "	Size(numbers) is 2", "	list.Length", "All Number", "	All is 0", "	numbers.Length")
+constant Unbuilt = MethodBodies("Plainer", TypeShape(Unmade), FileCheck.Counting.inference)
+constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count")
+constant Nested = ("has box", "has count Number", "Size Number", "	Size is 0", "	box.Twice", "Around Number", "	Around is 0", "	Size + 1", "Maybe Number", "	Maybe is 0", "	count > 0 then box.Twice else 0") + Later
+constant Nesting = MethodBodies("Outer", TypeShape(Nested), Boxed.inference)
+constant Bodied = ("has numbers Numbers", "Size Number", "	2 is 2", "	constant list = numbers", "	if list.Length is 0", "		return 1", "	list.Length")
+constant Typed = MethodBodies("Outer", TypeShape(("has Count", "Go Number", "	Count.Twice is 2", "	1")), Boxed.inference)
+constant Computing = MethodBodies("Plainer", TypeShape(("has numbers Numbers", "IsOne = numbers.Length is 1")), FileCheck.Counting.inference)
+constant Typing = MethodBodies("Outer", TypeShape(("has box", "Count Number", "	List(Count).Length is 0", "	box.Twice")), Boxed.inference)
+constant Plain = MethodBodies("Plainer", TypeShape(Bodied), FileCheck.Counting.inference)
+constant Hint = " is a member, a test reads it from an instance"
+constant MethodHint = " reads a member, a test calls it on an instance"
+Names(node Node) Texts
+	BareCalls.Names(Parser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
+	BareCalls.Names(Parser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
+	BareCalls.Names(Parser(Tokenizer("Value(key) to Number").Tokens).Parse) is ("key")
+	BareCalls.Names(Parser(Tokenizer("parts.Add(Point(p, Y = q))").Tokens).Parse) is ("parts", "p", "q")
+	BareCalls.Names(Node("Call", "to", Parser(Tokenizer("f(p, q)").Tokens).Parse.children)) is ("p", "q")
+	if node.Kind is in ("Body", "Identifier")
+		return node.Kind is "Body" then List(Text) else Tokenizer(node.text).Tokens
+	isCast = node.Kind is "Binary" and node.text is "to"
+	if node.Kind is "Reassignment" or isCast
+		return Names(isCast then node.children.First else node.children.Last)
+	mutable names = List(Mutable(Text))
+	for node.children
+		names = names + Names(value)
+	names
+First(names Texts, scope Scope, current Scope) Text
+	Requiring.First(("count", "Twice"), Counted, Owning) is Missing
+	Requiring.First(List(Text) + "count", Counted, Owning) is ""
+	for names
+		if Issue(value, scope, current) is not ""
+			return Issue(value, scope, current)
+	""
+Issue(name Text, scope Scope, current Scope) Text
+	Requiring.Issue("Twice", Counted, Owning) is Missing
+	Requiring.Issue("count", Counted, Owning) is ""
+	Requiring.Issue("Twice", Counted, Counted) is ""
+	Requiring.Issue("Count", Counted, Owning) is "" and Requiring.Issue("Counts", Counted, Owning) is ""
+	Boxed.Issue("Twice", Counted, Owning) is "" and Boxed.Issue("twice", Counted, Owning) is ""
+	Requiring.Issue("Twice", Counted.With("Twice", "Number"), Owning) is ""
+	isName = name(0).Upper is name(0) and IsType(name) is false and scope.TypeOf(name) is ""
+	instance = isName then Instance(current.owner, name) else ""
+	fewest = instance is "" then 0 else Fewest(instance, name)
+	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
+IsType(name Text) Boolean
+	Requiring.IsType("Count") and Requiring.IsType("Counts") and Requiring.IsType("Twice") is false
+	Instantiation(inference.types).IsTypeName(Node("Identifier", name), KnownTypes.NoMembers)
+Instance(owner Text, name Text) Text
+	Requiring.Instance("Count", "Twice") is "Count"
+	Requiring.Instance("Count", "Missing") is ""
+	Boxed.Instance("Box", "Twice") is "Count"
+	if inference.ConstantOf(owner, name) is not ""
+		return ""
+	if inference.types.MethodsOf(owner).TypeOf(name) is not ""
+		return owner
+	member = inference.types.Holder(owner, name, 3)
+	member is "" then "" else inference.types.BaseName(inference.types.MembersOf(owner).TypeOf(member))
+Fewest(instance Text, name Text) Number
+	Requiring.Fewest("Count", "Twice") is 1
+	BareCalls(FileCheck.Counting.inference).Fewest("Count", "Twice") is 0
+	BareCalls(TypeInference(FileCheck.RequiredThrice, FileCheck.NoScopes)).Fewest("Count", "Twice") is 1
+	scope = inference.types.ParameterScope(instance)
+	mutable fewest = -1
+	for scope.names
+		if value is name + " required"
+			required = scope.types(index) to Number
+			fewest = fewest < 0 or required < fewest then required else fewest
+	fewest.Maximum(0)
+Instances(bodies MethodBodies, path Text) Texts
+	BareCalls.Instances(Unbuilt, "A.strict").Length is 1
+	BareCalls.Instances(Plain, "A").Length is 0
+	BareCalls.Instances(Typed, "A").Length is 0
+	BareCalls.Instances(Computing, "A").Length is 0 and BareCalls.Instances(Typing, "A").Length is 0
+	BareCalls.Instances(Nesting, "A").Length is 2
+	BareCalls.Instances(Nesting, "A").Last is "A:line 7: MemberNeedsInstance: Around" + MethodHint
+	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: numbers" + Hint
+	names = Unset(bodies.shape.lines) - bodies.inference.types.names
+	statements = names.Length is 0 then List(ScopedStatement) else bodies.Statements
+	readers = Readers(bodies, statements, Select(bodies, names))
+	for statements
+		read = Share(names, Names(value.statement)) + Share(readers, Sure(value.statement))
+		if read.Length > 0 and IsTesting(bodies, statements, index)
+			hint = read.First is in names then Hint else MethodHint
+			ResolveCheck.Locate(path, value.line + 1, "MemberNeedsInstance: " + read.First + hint)
+Share(names Texts, others Texts) Texts
+	BareCalls.Share(("a", "b"), ("b", "c")) is ("b")
+	for names
+		if value is in others
+			value
+Select(bodies MethodBodies, names Texts) Texts
+	BareCalls.Select(Nesting, ("box", "count")) is ("box")
+	scope = bodies.shape.MemberScope
+	types = bodies.inference.types
+	for names
+		type = scope.TypeOf(value)
+		if Instantiation.IsBaseName(type) is false and types.IsKnown(type) and types.MembersOf(type).names.Length > 0
+			value
+Readers(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
+	BareCalls.Readers(Nesting, Nesting.Statements, List(Text) + "box") is ("Size", "Around")
+	BareCalls.Readers(Nesting, Nesting.Statements, List(Text)).Length is 0
+	mutable readers = List(Text)
+	mutable count = names.Length > 0 then -1 else 0
+	for as long as count < readers.Length
+		count = readers.Length
+		readers = (readers + Reading(bodies, statements, names + readers)).Unique
+	readers
+Reading(bodies MethodBodies, statements ScopedStatements, names Texts) Texts
+	BareCalls.Reading(Nesting, Nesting.Statements, List(Text) + "box") is ("Size")
+	lines = bodies.shape.lines
+	headers = bodies.shape.MethodScope.names
+	for lines
+		name = bodies.shape.IsMethodHeader(value) then Tokenizer(value).Tokens.First else ""
+		isOnly = headers.Count(name) is 1 and bodies.inference.types.IsKnown(name) is false
+		if Share(names, isOnly then Reach(bodies, statements, index) else List(Text)).Length > 0
+			name
+Reach(bodies MethodBodies, statements ScopedStatements, header Number) Texts
+	BareCalls.Reach(Nesting, Nesting.Statements, 2) is ("box")
+	BareCalls.Reach(Nesting, Nesting.Statements, 8) is ("count")
+	last = FileCheck.LastLine(bodies.shape.lines, header)
+	mutable isTesting = true
+	mutable isOpen = true
+	mutable read = List(Text)
+	for statements
+		isOwn = value.line > header and value.line <= last and bodies.shape.lines(value.line).StartsWith("		") is false
+		isTesting = isTesting and (isOwn is false or IsLeading(bodies, statements, index, last))
+		read = read + (isOwn and isOpen and isTesting is false then Sure(value.statement) else List(Text))
+		isOpen = isOpen and (isOwn and isTesting is false and value.statement.Kind is in ("If", "Return")) is false
+	read.Unique
+Sure(node Node) Texts
+	BareCalls.Sure(Parser(Tokenizer("a > 0 then b else c").Tokens).Parse) is ("a")
+	BareCalls.Sure(Parser(Tokenizer("a and b").Tokens).Parse) is ("a")
+	BareCalls.Sure(Parser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
+	BareCalls.Sure(Parser(Tokenizer("1 + Go(a then b else c)").Tokens).Parse) is ("Go", "a")
+	isChoice = node.Kind is "Binary" and node.text is in ("then", "else", "and", "or")
+	if node.children.Length > 0 and (isChoice or node.Kind is in ("If", "For"))
+		return Sure(node.children.First)
+	if node.Kind is "Reassignment" or node.children.Length is 0
+		return node.children.Length is 0 then node.HeadNames else Sure(node.children.Last)
+	mutable names = node.Kind is "Call" then List(Text) + node.text else List(Text)
+	for node.children
+		names = names + Sure(value)
+	names
+Unset(lines Texts) Texts
+	BareCalls.Unset(Unmade) is ("numbers") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
+	for lines
+		isMember = value.StartsWith("has ") or value.StartsWith("mutable ")
+		if isMember and value.IndexOf(" = ") < 0 and value is not "has logger"
+			HeaderTokens(Tokenizer(value).Tokens).MemberName
+IsTesting(bodies MethodBodies, statements ScopedStatements, at Number) Boolean
+	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 1)
+	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 2) is false
+	lines = bodies.shape.lines
+	mutable header = statements(at).line
+	for as long as lines(header).StartsWith("\t")
+		header = header - 1
+	last = FileCheck.LastLine(lines, header)
+	for statements
+		if value.line >= header and index <= at and IsLeading(bodies, statements, index, last) is false
+			return false
+	true
+IsLeading(bodies MethodBodies, statements ScopedStatements, at Number, last Number) Boolean
+	BareCalls.IsLeading(Plain, Plain.Statements, 0, 6) and BareCalls.IsLeading(Plain, Plain.Statements, 1, 6) is false
+	if at >= statements.Length or statements(at).line >= last or IsTest(bodies, statements(at)) is false
+		return false
+	statements(at).statement.Kind is not "Declaration" or IsLeading(bodies, statements, at + 1, last)
+IsTest(bodies MethodBodies, scoped ScopedStatement) Boolean
+	BareCalls.IsTest(Unbuilt, Unbuilt.Statements.First) and BareCalls.IsTest(Unbuilt, Unbuilt.Statements(2)) is false
+	isConstant = scoped.statement.text.StartsWith("constant ")
+	isPlain = scoped.statement.HasBody is false and scoped.statement.Kind is not "Declaration"
+	(isPlain or isConstant) and (isConstant or bodies.StatementType(scoped) is "Boolean")

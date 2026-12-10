@@ -1,0 +1,35 @@
+Make Tally
+	Giving.Make.items is (1, 2)
+	Tally(List(Number) + 1 + 2, Pot.Make, 3, "a")
+Returned Text
+	Giving.Returned is "1 5 1"
+	first = Make
+	mutable second = first
+	second.Return(5).items(0) + " " + second.items(0) + " " + first.items(0)
+Numbered Text
+	Giving.Numbered is "3 5 3"
+	first = Make
+	mutable second = first
+	second.ReturnAll(5).count + " " + second.count + " " + first.count
+Labeled Text
+	Giving.Labeled is "a a! a"
+	first = Make
+	mutable second = first
+	second.ReturnAll(5).label + " " + second.label + " " + first.label
+Nested Text
+	Giving.Nested is "1 5 1"
+	first = Make
+	mutable second = first
+	second.ReturnPot(5).pot.items(0) + " " + second.pot.items(0) + " " + first.pot.items(0)
+Looped Text
+	Giving.Looped is "1 5 6 7 "
+	mutable tally = Make
+	mutable log = ""
+	for 4
+		log = log + tally.Return(5 + index).items(0) + " "
+	log
+Passed Text
+	Giving.Passed is "1 1"
+	first = Make
+	mutable second = first
+	second.Pass(5) + " " + first.items(0)

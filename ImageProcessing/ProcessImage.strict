@@ -1,5 +1,5 @@
 Run(path)
-	image = ImageLoader(path).Loaded
+	image = Loader(path).Loaded
 	adjusted = AdjustBrightness(AdjustBrightness.Increase).Process(image)
 	outputPath = path.RemoveExtension.text + "_output.png"
 	ImageSaver(outputPath).Save(adjusted)

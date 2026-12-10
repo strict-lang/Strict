@@ -30,7 +30,7 @@ Merged Numbers slow
 	for queries.Length
 		row = (index / size).Floor
 		Softmax.Weight(shares, row * positions, Last(row, positions, rows) + 1, values, ValueStart(index), Stride)
-Stride Number slow
+Stride Number native
 	Attention(Prompted, values = Prompt, valueOffset = 7168, valueStride = 128).Merged(4095).IsNearlyEqual(0.061657, 0.005)
 	Attention(Prompt, Prompt, Prompt, 1, 1, 128, 1, false, 0, 0, true).Merged(10239).IsNearlyEqual(-0.24048, 0.01)
 	Attention(Prompt, Prompt, Prompt, 1, 1, 128, 1, false, 0, 0, true, 1).Merged(10239).IsNearlyEqual(-0.24048, 0.01)
@@ -40,7 +40,7 @@ ValueStart(at Number) Number
 	row = (at / size).Floor
 	sequence = (at / (queries.Length / sequences)).Floor
 	valueOffset + (sequence * groups + ((row % heads) * groups / heads).Floor) * size + at % size
-Scores(positions Number) Numbers slow
+Scores(positions Number) Numbers native
 	Single.Scores(2).First.IsNearlyEqual(0.7071067811865476)
 	Single.Scores(2).Last is 0
 	Prompted.Scores(24)(1000).IsNearlyEqual(-0.1641102558437736, 0.0001)
@@ -56,7 +56,7 @@ Unfitting(tokens Number, positions Number) Error
 	sizes = tokens + " tokens, " + positions + " positions and " + heads + " heads"
 	needed = " did not fit into the free GPU memory, on the CPU their scores need " + gigabytes + " GB. "
 	Error("AttentionNeedsGpu: " + sizes + needed + FitHint)
-Tile(positions Number, tokens Number) Numbers slow
+Tile(positions Number, tokens Number) Numbers native
 	Prompted.Tile(24, 16)(1000).IsNearlyEqual(-0.1641102558437736, 0.0001)
 	Prompted.Tile(24, 16)(23) is -125000000
 	shared = heads / groups
@@ -98,7 +98,7 @@ Direct(positions Number, tokens Number) Numbers
 		for (sum is 0 then size else 0)
 			sum = sum + queries(queryStart + index) * keys(keyStart + index)
 		sum / size.SquareRoot
-Last(row Number, positions Number, tokens Number) Number slow
+Last(row Number, positions Number, tokens Number) Number native
 	Attention(Prompt.Slice(0, 4000), Prompt, Prompt, 2, 1, 40).Merged(5).IsNearlyEqual(0.064627, 0.002)
 	Attention(Prompt.Slice(0, 4000), Prompt, Prompt, 2, 1, 40, 1, false).Merged(5).IsNearlyEqual(0.081243, 0.002)
 	Single.Last(3, 5, 2) is 4
@@ -110,7 +110,7 @@ Last(row Number, positions Number, tokens Number) Number slow
 	Attention.Paired((3, 4, 7, 8, 5, 6, 9, 10), true).Merged.First is 5
 	Attention.Paired((3, 4, 7, 8, 5, 6, 9, 10), false).Merged(3).IsNearlyEqual(7.3395231)
 	causal then positions - tokens + (row / heads).Floor % tokens else positions - 1
-Visible(score Number, position Number, limit Number) Number slow
+Visible(score Number, position Number, limit Number) Number native
 	Attention(Prompt, Prompt, Prompt, 1, 1, 128, 1, false).Merged(10239).IsNearlyEqual(-0.24048, 0.002)
 	Attention(Prompt, Prompt, Prompt, 1, 1, 128).Merged(100).IsNearlyEqual(0.196385, 0.002)
 	Single.Visible(2, 1, 1) is 2

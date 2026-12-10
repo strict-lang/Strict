@@ -1,0 +1,57 @@
+has function EmitFunction
+constant Rebuilt = Alone(Ownership.RebuiltFunction)
+constant Moving = Alone(EmitFunction((EmitFunction.Shape, Ownership.Outer), Ownership.Outer, MethodEntry("Run", List(MemberEntry), "None", Ownership.Rebuilding.Slice(4, 7))))
+constant Checking = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "moved"), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0))
+constant Checked = Alone(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Checking)))
+constant Aliasing = (Checking(0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline1_self"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "inline1_self"), InstructionEntry.Return(1))
+constant Aliased = Alone(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Aliasing)))
+constant Named = KindFacts.NameSteps
+constant Reading = (InstructionType.FieldLoad, InstructionType.CheckError, InstructionType.Return)
+IsAlone(name Text) Boolean
+	Moving.IsAlone("moved")
+	Rebuilt.IsAlone("moved") is false
+	Alone(Ownership.Copying).IsAlone("moved") is false
+	if Ownership(function).IsOwned(name) is false
+		return false
+	for function.method.instructions
+		if value.kind is in Named and value.texts(0) is name and IsKept(value, index) is false
+			return false
+	true
+IsKept(entry InstructionEntry, at Number) Boolean
+	Moving.IsKept(Ownership.Rebuilding(8), 4)
+	Rebuilt.IsKept(Ownership.Rebuilding(3), 3) is false
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return IsRead(at, entry.payload(0))
+	writer = KindFacts(function).Writer(at, entry.payload(0))
+	source = writer >= 0 then function.method.instructions(writer) else entry
+	isBuilt = source.kind is InstructionType.Invoke then source.texts(1) is "from" else false
+	isBuilt then ConstantPool(function, writer).IsConstant is false else false
+IsRead(at Number, register Number) Boolean
+	Moving.IsRead(0, 3)
+	Moving.IsRead(5, 7)
+	Alone(Ownership.Copying).IsRead(3, 1) is false
+	Checked.IsRead(0, 0)
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	for Range(at + 1, steps.Length)
+		if register is in reuse.Reads(steps(value)) and IsPlain(steps(value)) is false
+			return false
+		if reuse.Write(steps(value)) is register
+			return true
+	true
+IsPlain(entry InstructionEntry) Boolean
+	Moving.IsPlain(InstructionEntry.Invoke(1, ("Strict/Outer", "Size", "Strict/Number"), List(Number), 0))
+	Moving.IsPlain(InstructionEntry.Invoke(1, ("Strict/Outer", "Moved", "Strict/Outer"), List(Number), 0)) is false
+	Aliased.IsPlain(Aliased.function.method.instructions(1))
+	if entry.kind is Inliner.Store
+		return entry.texts(0).StartsWith("inline") then IsAlias(entry.texts(0)) else false
+	if entry.kind is not InstructionType.Invoke
+		return entry.kind is in Reading
+	Layout(function).Represent(TypeEntry.ShortName(entry.texts(2))) is in ("Number", "Boolean", "None", "Text")
+IsAlias(name Text) Boolean
+	Aliased.IsAlias("inline1_self")
+	for function.method.instructions
+		isLoad = value.kind is InstructionType.LoadVariableToRegister then value.texts(0) is name else false
+		if isLoad and IsRead(index, value.payload(0)) is false
+			return false
+	true

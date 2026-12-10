@@ -1,0 +1,66 @@
+has logger
+constant RuntoolsDef = "  func.func private @strict_process_runtools(%a: f64, %b: f64, %c: f64, %d: f64, %e: f64) -> f64 {"
+constant WorthDef = "  func.func private @strict_parallel_worth(%f: (!llvm.ptr, i64, i64) -> f64, %count: i64) -> i1 {"
+constant RuntimeLines = (RuntoolsDef, WorthDef)
+constant GoodCallOne = "    %1 = call @strict_process_runtools(%a, %b, %c, %d, %e) : (f64, f64, f64, f64, f64) -> f64"
+constant GoodCallTwo = "    %2 = call @strict_parallel_worth(%f, %n) : ((!llvm.ptr, i64, i64) -> f64, i64) -> i1"
+constant GoodCalls = (GoodCallOne, GoodCallTwo)
+constant BadCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f64, f64, f64, f64) -> f64"
+constant BadCalls = List(Text) + BadCall
+constant StringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"
+constant CallPrefixes = ("%", "call ", "func.call ", "llvm.call ")
+Run Number
+	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
+	arities = RuntimeArities(runtime)
+	problem = Mismatch(File("Compiler/Bootstrap.mlir").ReadLines, arities)
+	if problem is not ""
+		return Error(problem)
+	logger.Log("CheckBootstrap passed: " + arities.Length + " runtime natives match Compiler/Bootstrap.mlir")
+	0
+RuntimeArities(lines Texts) Dictionary(Text, Number)
+	CheckBootstrap.RuntimeArities(RuntimeLines)("strict_process_runtools") is 5
+	CheckBootstrap.RuntimeArities(RuntimeLines)("strict_parallel_worth") is 2
+	mutable arities = Dictionary(Text, Number)
+	for lines
+		trimmed = value.Trim
+		if trimmed.StartsWith("func.func ") or trimmed.StartsWith("llvm.func ")
+			at = trimmed.IndexOf("@strict_")
+			open = at < 0 then Number.NotFound else trimmed.IndexOf("(", at)
+			count = open > at then TopArgumentCount(trimmed, open + 1) else Number.NotFound
+			if count >= 0
+				arities = arities.Add(trimmed.Substring(at + 1, open - at - 1), count)
+	arities
+Mismatch(lines Texts, arities Dictionary(Text, Number)) Text
+	CheckBootstrap.Mismatch(GoodCalls + StringGlobal, CheckBootstrap.RuntimeArities(RuntimeLines)) is ""
+	CheckBootstrap.Mismatch(BadCalls, RuntimeArities(RuntimeLines)).StartsWith("BootstrapSignatureMismatch:")
+	for lines
+		trimmed = value.Trim
+		callAt = IsCallLine(trimmed) then trimmed.IndexOf("call @strict_") else Number.NotFound
+		open = callAt < 0 then Number.NotFound else trimmed.IndexOf("(", callAt + 5)
+		if open > callAt + 5
+			name = trimmed.Substring(callAt + 6, open - callAt - 6)
+			count = TopArgumentCount(trimmed, open + 1)
+			if count >= 0 and name is in arities and arities(name) is not count
+				return "BootstrapSignatureMismatch: " + name + " called with " + count + ", defined with " + arities(name)
+	""
+IsCallLine(trimmed Text) Boolean
+	CheckBootstrap.IsCallLine("%1 = call @strict_a()") and CheckBootstrap.IsCallLine("call @strict_a()")
+	CheckBootstrap.IsCallLine("llvm.mlir.global internal constant @x(\"call @strict_a()\")") is false
+	for CallPrefixes
+		if trimmed.StartsWith(value)
+			return true
+	false
+TopArgumentCount(line Text, start Number) Number
+	CheckBootstrap.TopArgumentCount("a()", 2) is 0
+	CheckBootstrap.TopArgumentCount("a(x, y)", 2) is 2
+	CheckBootstrap.TopArgumentCount("a((x, y) -> z, w)", 2) is 2
+	mutable depth = 0
+	mutable commas = 0
+	mutable hasContent = false
+	for Range(start, line.Length)
+		if line(value) is ")" and depth is 0
+			return hasContent then commas + 1 else 0
+		depth = depth + (line(value) is "(" then 1 else (line(value) is ")" then -1 else 0))
+		commas = commas + (depth is 0 and line(value) is "," then 1 else 0)
+		hasContent = hasContent or line(value) is not " " and line(value) is not "\t"
+	Number.NotFound

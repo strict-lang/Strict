@@ -1,0 +1,18 @@
+has inference TypeInference
+constant UserMembers = (Scope("holder", "Holder"), KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant UserMethods = (KnownTypes.NoMembers, Scope(("Wave", "Size"), ("Holder", "Number")), Scope("Rise", "Number"))
+constant UserTypes = KnownTypes(("User", "Holder", "Wave", "Size"), UserMembers + KnownTypes.NoMembers, UserMethods + KnownTypes.NoMembers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers))
+constant UserConstants = (KnownTypes.NoMembers, Scope("Wave", "Holder(3)"), KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant Sample = MemberConstants(TypeInference(UserTypes, UserConstants))
+constant LimitMethods = (KnownTypes.NoMembers, Scope("Limit", "Number"))
+constant LimitTypes = KnownTypes(("User", "Holder"), (Scope("holder", "Holder"), KnownTypes.NoMembers), LimitMethods, KnownTypes.NoMemberPair)
+constant Limited = MemberConstants(TypeInference(LimitTypes, (KnownTypes.NoMembers, Scope("Limit", "3"))))
+IsHidden(instance Text, name Text) Boolean
+	Sample.IsHidden("User", "Wave")
+	Sample.IsHidden("User", "Size") is false
+	Sample.IsHidden("User", "Rise") is false
+	Limited.IsHidden("User", "Limit") is false
+	holder = inference.types.Holder(instance, name, 1)
+	if holder is "" or inference.types.IsKnown(name) is false
+		return false
+	inference.ConstantOf(inference.types.MembersOf(instance).TypeOf(holder), name) is not ""

@@ -1,0 +1,43 @@
+has text
+constant Names = ("Utf8", "Split", "Replace")
+Apply(name Text, arguments List(VmValue)) VmValue
+	TextEdits("a;b").Apply("Split", List(VmValue) + VmValue.OfText(";")).items.First.text is "a"
+	TextEdits("aa").Apply("Replace", (VmValue.OfText("a"), VmValue.OfText("bc"))).text is "bcbc"
+	TextEdits("ab").Apply("Upper", List(VmValue)).text is "AB"
+	if name is "Split"
+		return Values(text.Split(arguments.First.text))
+	if name is "Replace"
+		return VmValue.OfText(text.Replace(arguments.First.text, arguments(1).text))
+	name is in ("Bytes", "Utf8") then ByteTexts(name, arguments) else Edit(name)
+ByteTexts(name Text, arguments List(VmValue)) VmValue
+	TextEdits("ab").ByteTexts("Bytes", List(VmValue)).items.Last.number is 98
+	TextEdits("").ByteTexts("Bytes", List(VmValue)).items.Length is 0
+	TextEdits("").ByteTexts("Utf8", List(VmValue) + TextEdits("ab").ByteTexts("Bytes", List(VmValue))).text is "ab"
+	mutable numbers = List(VmValue)
+	for text.Bytes
+		numbers = numbers + VmValue.OfNumber(value)
+	if name is "Bytes"
+		return VmValue.OfList(numbers)
+	mutable bytes = List(Number)
+	for arguments.First.items
+		bytes = bytes + value.number
+	VmValue.OfText(Text.Utf8(bytes))
+Edit(name Text) VmValue
+	TextEdits("ab").Edit("Capitalize").text is "Ab" and TextEdits(" a ").Edit("Trim").text is "a"
+	TextEdits(" a ").Edit("TrimEnd").text is " a" and TextEdits(" a ").Edit("TrimStart").text is "a "
+	TextEdits("ab").Edit("Upper").text is "AB" and TextEdits("AB").Edit("Lower").text is "ab"
+	if name is "Upper"
+		return VmValue.OfText(text.Upper)
+	if name is "Lower"
+		return VmValue.OfText(text.Lower)
+	if name is "Capitalize"
+		return VmValue.OfText(text.Capitalize)
+	if name is "Trim"
+		return VmValue.OfText(text.Trim)
+	VmValue.OfText(name is "TrimStart" then text.TrimStart else text.TrimEnd)
+Values(texts Texts) VmValue
+	TextEdits.Values(("a", "b")).items.Last.text is "b"
+	mutable values = List(Mutable(VmValue))
+	for texts
+		values.Add(VmValue.OfText(value))
+	VmValue.OfList(values)

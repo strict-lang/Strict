@@ -24,6 +24,7 @@
     return %top : i64
   }
   // snprintf with one or two numbers, its size is 32 bits in wasm32, newer Windows SDKs only have it inline in stdio.h
+  // the GNU path drops this line: MinGW libucrt already defines snprintf, and ld.lld would seek liblegacy_stdio_definitions.a
   llvm.linker_options ["/DEFAULTLIB:legacy_stdio_definitions.lib"]
   llvm.func @strict_print_precise(%buffer: !llvm.ptr, %size: i64, %format: !llvm.ptr, %precision: i32, %number: f64) -> i32 {
     %written = llvm.call @snprintf(%buffer, %size, %format, %precision, %number) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, i32, f64) -> i32
@@ -85,6 +86,7 @@
   llvm.func @DeleteFileA(!llvm.ptr) -> i32
   llvm.func @GetModuleFileNameA(!llvm.ptr, !llvm.ptr, i32) -> i32
   llvm.func @GetFileAttributesExA(!llvm.ptr, i32, !llvm.ptr) -> i32
+  llvm.func @GetFileInformationByHandleEx(!llvm.ptr, i32, !llvm.ptr, i32) -> i32
   llvm.func @_localtime64(!llvm.ptr) -> !llvm.ptr
   llvm.mlir.global internal constant @strict_separator_path("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00/\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_any_file("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00*\00") : !llvm.array<18 x i8>
@@ -239,6 +241,50 @@
   ^done(%result: f64):
     return %result : f64
   }
+  // newest write time of the files in a folder matching a pattern, read from the listing (not its subfolders), 0 for none
+  func.func private @strict_directory_newest(%self: f64, %path: f64, %pattern: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %size = arith.constant 320 : i64
+    %invalidHandle = arith.constant -1 : i64
+    %directoryFlag = arith.constant 16 : i32
+    %none = arith.constant 0 : i32
+    %epoch = arith.constant 116444736000000000 : i64
+    %perSecond = arith.constant 1.0e7 : f64
+    %anyTextLengths = llvm.mlir.addressof @strict_any_file : !llvm.ptr
+    %anyText = llvm.getelementptr %anyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %any = func.call @strict_bits(%anyText) : (!llvm.ptr) -> f64
+    %isUnset = arith.cmpf oeq, %pattern, %zero : f64
+    %safePattern = arith.select %isUnset, %any, %pattern : f64
+    %patternLength = func.call @strict_text_long(%safePattern) : (f64) -> f64
+    %isEmpty = arith.cmpf oeq, %patternLength, %zero : f64
+    %chosen = arith.select %isEmpty, %any, %safePattern : f64
+    %search = func.call @strict_path_join(%path, %chosen) : (f64, f64) -> f64
+    %searchText = func.call @strict_named(%search) : (f64) -> !llvm.ptr
+    %data = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %handle = llvm.call @FindFirstFileA(%searchText, %data) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %handleValue = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %failed = arith.cmpi eq, %handleValue, %invalidHandle : i64
+    cf.cond_br %failed, ^done(%zero : f64), ^entry(%zero : f64)
+  ^entry(%newest: f64):
+    %attributes = llvm.load %data : !llvm.ptr -> i32
+    %masked = arith.andi %attributes, %directoryFlag : i32
+    %isFile = arith.cmpi eq, %masked, %none : i32
+    %writeSlot = llvm.getelementptr %data[20] : (!llvm.ptr) -> !llvm.ptr, i8
+    %fileTime = llvm.load %writeSlot {alignment = 4 : i64} : !llvm.ptr -> i64
+    %since = arith.subi %fileTime, %epoch : i64
+    %ticks = arith.sitofp %since : i64 to f64
+    %seconds = arith.divf %ticks, %perSecond : f64
+    %own = arith.select %isFile, %seconds, %zero : f64
+    %later = arith.maximumf %newest, %own : f64
+    %more = llvm.call @FindNextFileA(%handle, %data) : (!llvm.ptr, !llvm.ptr) -> i32
+    %hasMore = arith.cmpi ne, %more, %none : i32
+    cf.cond_br %hasMore, ^entry(%later : f64), ^close(%later : f64)
+  ^close(%all: f64):
+    %closed = llvm.call @FindClose(%handle) : (!llvm.ptr) -> i32
+    cf.br ^done(%all : f64)
+  ^done(%result: f64):
+    return %result : f64
+  }
   // newest write time of the folder, its subfolders and files: one listing per folder, no call per file
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
@@ -353,7 +399,7 @@
   llvm.mlir.global internal constant @strict_quote_space("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00\22 \00") : !llvm.array<19 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
-  llvm.mlir.global internal constant @strict_timed_out("\1A\00\00\00\00\00\00\00\1A\00\00\00\00\00\00\00timed out after 10 minutes\00") : !llvm.array<43 x i8>
+  llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
   func.func private @strict_process_operatingsystem(%self: f64) -> f64 {
     %nameLengths = llvm.mlir.addressof @strict_windows : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -451,6 +497,18 @@
     %ticksFloat = arith.sitofp %ticks : i64 to f64
     %perSecondFloat = arith.sitofp %perSecond : i64 to f64
     %seconds = arith.divf %ticksFloat, %perSecondFloat : f64
+    return %seconds : f64
+  }
+  llvm.func @QueryUnbiasedInterruptTime(!llvm.ptr) -> i32
+  // the time the machine was awake (interrupt time without sleep and hibernation, 100 ns ticks), for the command limit
+  func.func private @strict_awake_clock() -> f64 {
+    %one = arith.constant 1 : i64
+    %slot = llvm.alloca %one x i64 : (i64) -> !llvm.ptr
+    %read = llvm.call @QueryUnbiasedInterruptTime(%slot) : (!llvm.ptr) -> i32
+    %ticks = llvm.load %slot : !llvm.ptr -> i64
+    %ticksFloat = arith.uitofp %ticks : i64 to f64
+    %perSecond = arith.constant 1.0e7 : f64
+    %seconds = arith.divf %ticksFloat, %perSecond : f64
     return %seconds : f64
   }
   llvm.func @GetSystemTimePreciseAsFileTime(!llvm.ptr)
@@ -716,6 +774,51 @@
   ^done(%result: f64):
     return %result : f64
   }
+  func.func private @strict_file_changed(%path: f64) -> f64 {
+    %overriddenText = func.call @strict_overridden(%path) : (f64) -> f64
+    %zero = arith.constant 0.0 : f64
+    %isOverridden = arith.cmpf one, %overriddenText, %zero : f64
+    cf.cond_br %isOverridden, ^overridden, ^open
+  ^overridden:
+    return %zero : f64
+  ^open:
+    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %noAccess = arith.constant 0 : i32
+    %allShare = arith.constant 7 : i32
+    %openExisting = arith.constant 3 : i32
+    %backupFlag = arith.constant 33554432 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    %handle = llvm.call @CreateFileA(%name, %noAccess, %allShare, %null, %openExisting, %backupFlag, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %handleBits = llvm.ptrtoint %handle : !llvm.ptr to i64
+    %invalid = arith.constant -1 : i64
+    %isInvalid = arith.cmpi eq, %handleBits, %invalid : i64
+    cf.cond_br %isInvalid, ^fallback, ^query
+  ^query:
+    %five = arith.constant 5 : i64
+    %basic = llvm.alloca %five x i64 : (i64) -> !llvm.ptr
+    %basicClass = arith.constant 0 : i32
+    %basicSize = arith.constant 40 : i32
+    %queried = llvm.call @GetFileInformationByHandleEx(%handle, %basicClass, %basic, %basicSize) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %closed = llvm.call @CloseHandle(%handle) : (!llvm.ptr) -> i32
+    %ok = arith.cmpi ne, %queried, %noAccess : i32
+    cf.cond_br %ok, ^time, ^fallback
+  ^time:
+    %writeSlot = llvm.getelementptr %basic[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %writeTime = llvm.load %writeSlot : !llvm.ptr -> i64
+    %changeSlot = llvm.getelementptr %basic[3] : (!llvm.ptr) -> !llvm.ptr, i64
+    %changeTime = llvm.load %changeSlot : !llvm.ptr -> i64
+    %isNewer = arith.cmpi sgt, %changeTime, %writeTime : i64
+    %latest = arith.select %isNewer, %changeTime, %writeTime : i64
+    %epoch = arith.constant 116444736000000000 : i64
+    %since = arith.subi %latest, %epoch : i64
+    %ticks = arith.sitofp %since : i64 to f64
+    %perSecond = arith.constant 1.0e7 : f64
+    %seconds = arith.divf %ticks, %perSecond : f64
+    return %seconds : f64
+  ^fallback:
+    %modified = func.call @strict_file_modified(%path) : (f64) -> f64
+    return %modified : f64
+  }
   func.func private @strict_process_built(%self: f64) -> f64 {
     %one = arith.constant 1 : i64
     %dataSize = arith.constant 40 : i64
@@ -843,7 +946,8 @@
   }
   func.func private @strict_removed_file(%path: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %text = func.call @strict_file_text(%path) : (f64) -> f64
+    %read = func.call @strict_file_text(%path) : (f64) -> f64
+    %text = func.call @strict_file_or_empty(%read) : (f64) -> f64
     %deleted = llvm.call @DeleteFileA(%name) : (!llvm.ptr) -> i32
     return %text : f64
   }
@@ -985,8 +1089,9 @@
     %failed = arith.cmpi eq, %started, %noInherit : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
-    %none = arith.constant 0.0 : f64
-    return %none : f64
+    %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr
+    %notStarted = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %notStarted : f64
   ^running:
     %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1015,6 +1120,16 @@
   // Process.RunTools starts several at once: a child must not inherit the output files of another one, an SRW lock lets
   // the threads waiting for it sleep while CreateProcessA takes milliseconds (spinning cost a core per waiting thread)
   llvm.mlir.global internal @strict_process_lock(0 : i64) : i64
+  func.func private @strict_process_wait_handle(%process: !llvm.ptr, %timeout: i32) -> i32 attributes {llvm.passthrough = ["noinline", ["disable-tail-calls", "true"]]} {
+    llvm.call @llvm.eh.unwind.init() : () -> ()
+    %stackPointer = llvm.call_intrinsic "llvm.stacksave.p0"() : () -> !llvm.ptr
+    %low = llvm.ptrtoint %stackPointer : !llvm.ptr to i64
+    %entry = func.call @strict_gc_own_entry() : () -> !llvm.ptr
+    func.call @strict_gc_parked(%entry, %low) : (!llvm.ptr, i64) -> ()
+    %waited = llvm.call @WaitForSingleObject(%process, %timeout) : (!llvm.ptr, i32) -> i32
+    func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
+    return %waited : i32
+  }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %count = arith.constant 1 : i64
     %startupSize = arith.constant 104 : i64
@@ -1098,13 +1213,13 @@
     %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
     %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
-    %waited = llvm.call @WaitForSingleObject(%process, %timeout) : (!llvm.ptr, i32) -> i32
+    %waited = func.call @strict_process_wait_handle(%process, %timeout) : (!llvm.ptr, i32) -> i32
     %timedOut = arith.cmpi ne, %waited, %noFlags : i32
     cf.cond_br %timedOut, ^kill, ^exited
   ^kill:
     %killed = llvm.call @TerminateProcess(%process, %inherit) : (!llvm.ptr, i32) -> i32
     %drain = arith.constant 2000 : i32
-    %ended = llvm.call @WaitForSingleObject(%process, %drain) : (!llvm.ptr, i32) -> i32
+    %ended = func.call @strict_process_wait_handle(%process, %drain) : (!llvm.ptr, i32) -> i32
     %timeoutCode = arith.constant 124.0 : f64
     cf.br ^collect(%timeoutCode : f64)
   ^exited:
@@ -1180,10 +1295,13 @@
   llvm.func @CreateThread(!llvm.ptr, i64, !llvm.ptr, !llvm.ptr, i32, !llvm.ptr) -> !llvm.ptr
   llvm.func @AcquireSRWLockExclusive(!llvm.ptr)
   llvm.func @ReleaseSRWLockExclusive(!llvm.ptr)
+  llvm.func @AcquireSRWLockShared(!llvm.ptr)
+  llvm.func @ReleaseSRWLockShared(!llvm.ptr)
   llvm.func @SleepConditionVariableSRW(!llvm.ptr, !llvm.ptr, i32, i32) -> i32
   llvm.func @WakeAllConditionVariable(!llvm.ptr)
   llvm.func @WakeConditionVariable(!llvm.ptr)
   llvm.mlir.global internal @strict_pool_lock(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_await_lock(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_signal(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_finish(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_awaiting(0 : i64) : i64
@@ -1312,7 +1430,7 @@
     %triple = arith.muli %wide, %three : i64
     %threeQuarters = arith.divsi %triple, %four : i64
     %standard = arith.maxsi %threeQuarters, %two : i64
-    %threads = func.call @strict_pool_size(%standard) : (i64) -> i64
+    %threads = func.call @strict_pool_size(%standard, %wide) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
     %null = llvm.mlir.zero : !llvm.ptr
     %procedure = llvm.mlir.addressof @strict_pool_thread : !llvm.ptr
@@ -1332,15 +1450,16 @@
   ^done:
     return %workers : i64
   }
-  llvm.func @strict_pool_sleep(%seen: i64) {
+  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
     %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %job1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
     %sleepersSlot = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
     %one = llvm.mlir.constant(1 : i64) : i64
     %forever = llvm.mlir.constant(-1 : i32) : i32
-    %exclusive = llvm.mlir.constant(0 : i32) : i32
-    llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
+    %shared = llvm.mlir.constant(1 : i32) : i32
+    llvm.call @AcquireSRWLockShared(%lock) : (!llvm.ptr) -> ()
     %sleeping = llvm.atomicrmw add %sleepersSlot, %one seq_cst : !llvm.ptr, i64
     llvm.br ^check
   ^check:
@@ -1350,14 +1469,17 @@
     %draining = llvm.load %drainSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %noDrain = llvm.mlir.constant(0 : i64) : i64
     %isQuiet = llvm.icmp "eq" %draining, %noDrain : i64
-    %isSleeping = llvm.and %same, %isQuiet : i1
+    %current1 = llvm.load %job1Slot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
+    %same1 = llvm.icmp "eq" %current1, %seen1 : i64
+    %still = llvm.and %same, %isQuiet : i1
+    %isSleeping = llvm.and %still, %same1 : i1
     llvm.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
-    %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %exclusive) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32
+    %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %shared) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32
     llvm.br ^check
   ^leave:
     %awake = llvm.atomicrmw sub %sleepersSlot, %one seq_cst : !llvm.ptr, i64
-    llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
+    llvm.call @ReleaseSRWLockShared(%lock) : (!llvm.ptr) -> ()
     llvm.return
   }
   // wakes as many sleeping workers as the job has chunks for besides the caller's: waking all 95 for a job of 4 items
@@ -1394,7 +1516,7 @@
   // the caller of a job sleeps here until its last chunk is done instead of spinning through a slow chunk
   // (a folder test's caller spun a core for the slowest child), strict_pool_finished of that chunk wakes it
   llvm.func @strict_pool_await(%count: i64) {
-    %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
+    %lock = llvm.mlir.addressof @strict_pool_await_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_finish : !llvm.ptr
     %doneSlot = llvm.mlir.addressof @strict_pool_done : !llvm.ptr
     %awaitingSlot = llvm.mlir.addressof @strict_pool_awaiting : !llvm.ptr
@@ -1418,7 +1540,7 @@
     llvm.return
   }
   llvm.func @strict_pool_finished() {
-    %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
+    %lock = llvm.mlir.addressof @strict_pool_await_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_finish : !llvm.ptr
     %awaitingSlot = llvm.mlir.addressof @strict_pool_awaiting : !llvm.ptr
     %zero = llvm.mlir.constant(0 : i64) : i64

@@ -1,0 +1,140 @@
+has file BinaryFile
+constant User = LinkedHomes(BinaryFile("./Examples/Linking.strict"))
+constant Homing = BinaryLinks.Linking.Split("\t")
+constant NoStamps = Dictionary(Text, Number)
+constant Tab = "\t"
+constant Kind = "linked home"
+constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
+constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
+constant MissingOwn = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing"))
+Open(parts Texts) List(ZipEntry)
+	BinaryLinks.Written and User.Open(Homing).Length is 2
+	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
+	User.Open(List(Text) + "a").Length is 0 and User.Open(("", "A", "Run")).Length is 0
+	path = Location(parts)
+	path is not "" and File(path).Exists then file.Head(File(path).ReadBytes) else List(ZipEntry)
+OpenAll(lines Texts) List(List(ZipEntry))
+	BinaryLinks.Written and User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).First.Length is 2
+	User.OpenAll((BinaryLinks.Linking, "\tA\tRun")).Last.Length is 0
+	for lines
+		Open(value.Split("\t"))
+Stamp(heads List(List(ZipEntry)), lines Texts) Dictionary(Text, Number)
+	User.Stamp((BinaryFile.Outdated, BinaryFile.Outdated), (BinaryLinks.Linking, BinaryLinks.Linking)).Length is 1
+	User.Stamp(List(List(ZipEntry)) + BinaryFile.Packing, List(Text) + BinaryLinks.Linking).Length is 0
+	StampNames(NamesOf(heads, lines))
+NamesOf(heads List(List(ZipEntry)), lines Texts) List(Texts)
+	User.NamesOf((BinaryFile.Outdated, BinaryFile.Outdated), (BinaryLinks.Linking, BinaryLinks.Linking)).First.Length is 1
+	for lines
+		LinkedHomes(HomeFile(value.Split(Tab))).Sources(heads(index))
+StampNames(lists List(Texts), known = Dictionary(Text, Number)) Dictionary(Text, Number)
+	User.StampNames((List(Text) + "./Any.strict", List(Text) + "./Any.strict")).Length is 1
+	mutable stamps = Dictionary(Text, Number)
+	for names, name in lists, names
+		if name is not in stamps
+			stamps(name) = name is in known then known(name) else BinarySources.Stamp(name)
+	stamps
+Sources(entries List(ZipEntry)) Texts
+	LinkedHomes(BinaryFile.Probe).Sources(BinaryFile.Outdated) is ("./Any.strict")
+	User.Sources(List(ZipEntry)).Length is 0
+	isHeaded = entries.Length > 0 then entries.First.Name is "sources" else false
+	isHeaded then file.Root(EntryDecoder.Of(entries.First.content).names) else List(Text)
+Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
+	BinaryLinks.Written and User.Link(Homing, User.Open(Homing), NoStamps) is BinaryLinks.Needed
+	User.Link(List(Text) + "a", List(ZipEntry), NoStamps) is BinaryLinks.Unknown
+	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(".bytecode")
+	if isCoded is false or HomeFile(parts).IsCurrent(entries, stamps) is false
+		return BinaryLinks.Unknown
+	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
+	selected = EntryDecoder.Of(entries(1).content).Select(parts(1), asked)
+	selected.Name is "" then BinaryLinks.Unknown else selected
+Location(parts Texts) Text
+	User.Location(Homing).EndsWith("Bytecode/obj/Homed.strictbinary")
+	User.Location(List(Text) + "a") is "" and User.Location(("", "A", "Run")) is ""
+	if parts.Length is not 3 or parts(0) is ""
+		return ""
+	folder = TypeSource.Absolute(parts(0)) is parts(0) then "" else Path(file.Path).PathOnly.text + "/"
+	folder + parts(0) + BinaryLinks.Extension
+Summary(parts Texts) Texts
+	BinaryLinks.Written and User.Summary(Homing).First is "1"
+	User.Summary(List(Text) + "a") is ("0")
+	path = Location(parts)
+	if path is "" or File(path).Exists is false
+		return List(Text) + "0"
+	home = HomeFile(parts)
+	Memo.Has(path, Kind) then Memo.Texts(path, Kind) else Memo.Keep(path, Kind, Summarize(Open(parts), home))
+HomeFile(parts Texts) BinaryFile
+	User.HomeFile(("C:/s/obj/Length", "Strict/Length", "")).source is "C:/s/Length.strict"
+	User.HomeFile(Homing).source.EndsWith("Bytecode/Homed.strict")
+	path = Location(parts)
+	at = path.LastIndexOf("/obj/")
+	name = at < 0 then path else path.Substring(at + 5, path.Length - at - 5).Replace(BinaryLinks.Extension, ".strict")
+	BinaryFile(at < 0 then path else path.Substring(0, at) + "/" + name)
+Summarize(entries List(ZipEntry), home BinaryFile) Texts
+	User.Summarize(BinaryFile.Outdated, BinaryFile("C:/s/Any.strict"))(2) is "C:/s/Any.strict"
+	BinaryLinks.Written and User.Summarize(User.Open(Homing), User.HomeFile(Homing)).First is "1"
+	"Run" is in User.Summarize(User.Open(Homing), User.HomeFile(Homing))
+	User.Summarize(List(ZipEntry), User.file) is ("0")
+	if entries.Length < 2 or entries.First.Name is not "sources" or entries(1).Name.EndsWith(".bytecode") is false
+		return List(Text) + "0"
+	header = EntryDecoder.Of(entries.First.content)
+	start = 1 + header.stream(0)
+	isComplete = header.stream.Length is start + 2 + header.names.Length + 1
+	isCurrent = isComplete and header.stream(start + 1) is BinarySources.CompilerStamp
+	isOwn = isCurrent and BinarySources(home.Root(header.names)).IsListed(home.source)
+	isValid = isOwn and header.stream(start) is TypeEntry.FormatVersion
+	recorded = isComplete then Record(header.stream, start + 2, header.names.Length) else List(Text)
+	counted = List(Text) + (isValid then "1" else "0") + (header.names.Length to Text)
+	counted + home.Root(header.names) + recorded + EntryDecoder.Of(entries(1).content).Offered
+Record(stream Numbers, start Number, count Number) Texts
+	User.Record((5, 6, 7), 1, 2) is ("6", "7")
+	for Range(start, start + count)
+		stream(value) to Text
+Root(summary Texts) Texts
+	User.Root(("1", "1", "./Any.strict", "5")) is ("./Any.strict") and User.Root(List(Text) + "0").Length is 0
+	summary.Slice(2, summary.Length > 1 then summary(1) to Number else 0)
+StampAll(summaries List(Texts), known = Dictionary(Text, Number)) Dictionary(Text, Number)
+	User.StampAll(List(Texts) + ("1", "1", "./Any.strict", "5")).Length is 1
+	StampNames(Roots(summaries), known)
+Roots(summaries List(Texts)) List(Texts)
+	User.Roots(List(Texts) + ("1", "1", "./Any.strict", "5")).First is ("./Any.strict")
+	for summaries
+		Root(value)
+Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
+	BinaryLinks.Written and User.Fits(Homing, User.Summary(Homing), User.StampAll(List(Texts) + User.Summary(Homing)))
+	User.Fits(Homing, List(Text) + "base", NoStamps)
+	User.Fits(Missed, List(Text) + "0", NoStamps) is false
+	User.Fits(List(Text) + "a", List(Text) + "0", NoStamps) is false
+	if parts.Length is not 3 or parts(1) is "" or summary.First is not in ("1", "base")
+		return false
+	names = Root(summary)
+	for names
+		if (stamps(value) to Text) is not summary(2 + names.Length + index)
+			return false
+	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
+	start = 2 + 2 * names.Length
+	summary.First is "base" or (asked - summary.Slice(start, summary.Length - start)).Length is 0
+AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number), built = 0) Boolean
+	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello)
+	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
+	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello) is false
+	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
+	mutable summaries = List(Mutable(Texts))
+	for lines
+		summaries.Add(IsBaseFresh(value.Split(Tab), built) then List(Text) + "base" else Summary(value.Split(Tab)))
+	stamps = StampAll(summaries, known)
+	for lines
+		parts = value.Split(Tab)
+		isOwn = parts.Length is 3 and parts(0) is ""
+		asked = isOwn and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
+		if isOwn then parts(1) is "" or (asked - own.Offered).Length > 0 else Fits(parts, summaries(index), stamps) is false
+			return false
+	true
+IsBaseFresh(parts Texts, built Number) Boolean
+	User.IsBaseFresh(Homing, 0) is false
+	User.IsBaseFresh(List(Text) + "a", Time.Now) is false
+	base = built > 0 and TypeSource.Root is not "." then TypeSource.Absolute(TypeSource.Root).Lower + "/" else ""
+	if base is "" or parts.Length is not 3 or parts(0) is "" or parts(1) is ""
+		return false
+	path = Location(parts)
+	isRoot = path is not "" and TypeSource.Absolute(path).Lower.StartsWith(base)
+	isRoot and File(path).Exists and File(path).Modified <= built

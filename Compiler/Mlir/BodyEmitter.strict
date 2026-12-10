@@ -1,0 +1,14 @@
+has Emitting
+has isRecursive Boolean
+Emit(function EmitFunction, position Number) Texts
+	BodyEmitter(true).Emit(EmitFunction.Counter, 1) is EmitBody(EmitFunction.Counter).Emit(1)
+	EmitBody(function).Emit(position)
+Allocate(function EmitFunction) Texts
+	BodyEmitter(true).Allocate(EmitFunction.Counter) is EmitBody(EmitFunction.Counter).Slots
+	EmitBody(function).Slots
+Fast(function EmitFunction, position Number) Texts
+	BodyEmitter(true).Fast(LoopSamples.FastDoubling, 2) is FastLoopEmit.Doubling.Emit(2)
+	FastLoopEmit(function, function.FastLoop).Emit(position)
+IsRecursive Boolean
+	BodyEmitter(false).IsRecursive is false
+	isRecursive

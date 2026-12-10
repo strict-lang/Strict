@@ -1,0 +1,190 @@
+has function EmitFunction
+has position Number
+has registers Text
+has variables Text
+has naturals Text
+has isFlat Boolean = false
+constant Row = WholeStatements(KernelSamples.Row, 0, WholeTypes.Row.Part(0), WholeTypes.Row.Part(1), WholeTypes.Row.Part(2))
+constant Halving = WholeStatements(WholeTypes.Halving.function, 0, WholeTypes.Halving.Part(0), WholeTypes.Halving.Part(1), WholeTypes.Halving.Part(2))
+constant Mixed = WholeStatements(WholeTypes.Reused.function, 3, WholeTypes.Reused.Part(0), WholeTypes.Reused.Part(1), WholeTypes.Reused.Part(2))
+constant RemainingTypes = WholeTypes(WholeFunction.Remaining.function)
+constant Remaining = WholeStatements(RemainingTypes.function, 2, RemainingTypes.Part(0), RemainingTypes.Part(1), RemainingTypes.Part(2))
+constant FloatRemaining = WholeStatements(RemainingTypes.function, 2, "fff", RemainingTypes.Part(1), "fff")
+constant Copies = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
+constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 2))
+constant Bytes = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+constant Lanes = WholeStatements(WholeFunction.Painted, 0, "ii", "iidiii", "i")
+constant Reading = InstructionEntry(InstructionType.IndexCall, "colors", (1, 0, -1))
+constant Narrowing = WholeStatements(WholeNarrow.Summing, 6, "iiiiii", "ii", "iiiiiii")
+constant Reassociating = "    %t0c = arith.addf %t0a, %t0b" + CompareKind.Reassociated + " : f64"
+constant Remainder = "    %t0c = func.call @strict_remainder(%t0a, %t0b) : (f64, f64) -> f64"
+Emitted Texts
+	Row.At(13).Emitted.Last is "    llvm.store %t13c, %r11 : i64, !llvm.ptr"
+	Row.At(16).Emitted is ("    cf.br ^bb17")
+	entry = function.method.instructions(position)
+	if entry.kind is in Copies
+		return Move(entry)
+	if entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.BinaryOperatorsSeparator
+		return entry.kind > InstructionType.ArithmeticSeparator then Compare(entry) else Calculate(entry)
+	if entry.kind is InstructionType.Invoke
+		return isFlat then FlatCall(At(position), entry).Called else Call(entry)
+	if entry.kind is in (InstructionType.IndexCall, InstructionType.FieldLoad)
+		return WholeText(function).Access(At(position), entry)
+	entry.kind is InstructionType.Return then EmitReturn(entry) else WholeCounted(At(position)).Emit(entry)
+Move(entry InstructionEntry) Texts
+	Row.At(0).Move(KernelSamples.Rows(0)).Last is "    llvm.store %t0k, %v_sum : i64, !llvm.ptr"
+	Row.At(8).Move(KernelSamples.Rows(8)).Last is "    llvm.store %t8, %r6 : i64, !llvm.ptr"
+	values = WholeValues(position)
+	name = entry.texts.Length is 0 then "" else entry.texts.Last
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return WholeNative(At(position)).Constant(entry)
+	if entry.kind is InstructionType.StoreConstantToVariable
+		return values.Constant(PayloadDecoder(entry).Value(0), "%v_" + name, Variable(name))
+	if entry.kind is InstructionType.LoadVariableToRegister
+		target = Variable(name) is "-" then "i" else Variable(name)
+		return values.Load(Temp(""), "%v_" + name, Variable(name), target) + Store("", target, entry.payload(0))
+	Load("", entry.payload(0), Variable(name)) + values.Store(Temp(""), Variable(name), "%v_" + name, Variable(name))
+Calculate(entry InstructionEntry) Texts
+	Narrowing.Calculate(WholeNarrow.Lanes(6)).Last is "    llvm.store %t6c, %r4 : i64, !llvm.ptr"
+	Mixed.At(4).Emitted(1) is "    %t4a = arith.sitofp %t4al : i64 to f64"
+	Mixed.At(4).Emitted(3) is "    %t4b = arith.sitofp %t4bl : i64 to f64"
+	Mixed.At(4).Emitted(4) is "    %t4c = arith.divf %t4a, %t4b : f64"
+	Halving.At(2).Calculate(WholeTypes.Halves(2))(2) is "    %t2c = arith.floordivsi %t2a, %t2b : i64"
+	Remaining.Calculate(WholeFunction.Remainder(2))(10) is "    %t2c = arith.remsi %t2a, %t2s : i64"
+	isWhole = naturals(position) is "i"
+	type = isWhole then "i" else "f"
+	loads = Load("a", entry.payload(1), type) + Load("b", entry.payload(2), type)
+	if isWhole and WholeNarrow(function, position).IsNarrow
+		return loads + WholeNarrow(function, position).Emitted + Store("c", type, entry.payload(3))
+	loads + Guard(entry) + Operation(entry.kind, isWhole, Divisor(entry)) + Store("c", type, entry.payload(3))
+Divisor(entry InstructionEntry) Text
+	Remaining.Divisor(WholeFunction.Remainder(2)) is "%t2s"
+	Halving.At(2).Divisor(WholeTypes.Halves(2)) is "%t2b"
+	Guard(entry).Length is 0 then Temp("b") else Temp("s")
+Guard(entry InstructionEntry) Texts
+	Remaining.Guard(WholeFunction.Remainder(2)).Length is 8
+	WholeDivision(At(position), entry).Lines
+Operation(kind Number, isWhole Boolean, divisor Text) Text
+	Row.Operation(InstructionType.Add, false, "%t0b") is Reassociating
+	Row.Operation(InstructionType.Modulo, true, "%t0b") is "    %t0c = arith.remsi %t0a, %t0b : i64"
+	Row.Operation(InstructionType.Modulo, false, "%t0b") is Remainder
+	operands = Temp("a") + ", " + divisor
+	if kind is InstructionType.Modulo and isWhole is false
+		return "    " + Temp("c") + " = func.call @strict_remainder(" + operands + ") : (f64, f64) -> f64"
+	generic = TypeOps.Double.Operation(kind)
+	divided = kind is InstructionType.Divide then "floordivsi" else generic.Substring(0, 3) + "i"
+	whole = kind is InstructionType.Modulo then "remsi" else divided
+	isSum = not function.method.IsExact and isWhole is false and kind is in (InstructionType.Add, InstructionType.Subtract)
+	typed = (isSum then CompareKind.Reassociated else "") + " : " + (isWhole then "i64" else "f64")
+	"    " + Temp("c") + " = arith." + (isWhole then whole else generic) + " " + operands + typed
+Compare(entry InstructionEntry) Texts
+	Row.At(6).Compare(Less)(2) is "    %t6c = arith.cmpi slt, %t6a, %t6b : i64"
+	type = WholeTypes(function).Operands(entry, position, registers, naturals)
+	predicate = CompareKind.Predicate(entry.kind)
+	whole = RationalMath.Single.Predicate(entry.kind)
+	operands = (type is "i" then "i " + whole else "f " + predicate) + ", " + Temp("a") + ", " + Temp("b")
+	compare = "    " + Temp("c") + " = arith.cmp" + operands + " : " + WholeValues(position).MapType(type)
+	loads = Load("a", entry.payload(1), type) + Load("b", entry.payload(2), type)
+	flagged = loads + compare + ("    llvm.store " + Temp("c") + ", %flag : i1, !llvm.ptr")
+	if entry.payload(0) is not 3
+		return flagged
+	flagged + ("    " + Temp("d") + " = arith.extui " + Temp("c") + " : i1 to i64") + Store("d", "i", entry.payload(3))
+Call(entry InstructionEntry) Texts
+	Halving.At(3).Emitted(0) is "    %t3a = llvm.load %r2 : !llvm.ptr -> i64"
+	Mixed.Emitted(1) is "    %t3c = func.call @Halves_Halved_1_whole(%failed, %t3a0) : (!llvm.ptr, i64) -> i64"
+	Mixed.Emitted(2) is "    llvm.store %t3c, %r3 : i64, !llvm.ptr"
+	Halving.At(3).Call(WholeTypes.Halves(3)).Last is "    llvm.store %t3a, %r3 : i64, !llvm.ptr"
+	native = WholeText(function).Native(At(position), entry)
+	if native.Length > 0
+		return native
+	callee = WholeFunction(function).Callee(entry)
+	kinds = WholeFunction(callee).Kinds
+	returned = WholeTypes(callee).Returned
+	values = WholeValues(position)
+	call = values.Line("c", values.Call(WholeFunction(callee).Symbol, Temp("a"), kinds, returned))
+	Arguments(entry, kinds) + call + Store("c", returned, entry.payload(0))
+Arguments(entry InstructionEntry, kinds Texts) Texts
+	Halving.At(3).Arguments(WholeTypes.Halves(3), "i") is ("    %t3a0 = llvm.load %r2 : !llvm.ptr -> i64")
+	mutable lines = List(Mutable(Text))
+	reads = LoadReuse(function.method.instructions).InvokeReads(entry)
+	for reads
+		lines = lines + Load("a" + index, entry.payload(value), kinds(index))
+	lines + WholeText(function).Own(At(position), kinds.Length, reads.Length)
+Read(entry InstructionEntry) Texts
+	Row.At(15).Emitted(2) is "    %t15s = llvm.getelementptr %t15p[%t15i] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+	Row.At(15).Emitted(5) is "    llvm.store %t15c, %r13 : i64, !llvm.ptr"
+	Row.At(15).Read(KernelSamples.Rows(15))(2).EndsWith("[%t15i]" + Bytes)
+	Lanes.Read(Reading)(4) is "    %t0c = arith.extui %t0b : i32 to i64"
+	kind = Variable(entry.texts(0))
+	pointer = WholeValues(position).Load(Temp("p"), "%v_" + entry.texts(0), kind, kind)
+	element = kind is "d" then "i32" else "i8"
+	indexed = Temp("p") + "[" + Temp("i") + "]"
+	slot = "    " + Temp("s") + " = llvm.getelementptr " + indexed + Bytes.Replace("i8", element)
+	read = "    " + Temp("b") + " = llvm.load " + Temp("s") + " : !llvm.ptr -> " + element
+	widened = "    " + Temp("c") + " = arith.extui " + Temp("b") + " : " + element + " to i64"
+	pointer + Load("i", entry.payload(1), "i") + slot + read + widened + Store("c", "i", entry.payload(0))
+EmitReturn(entry InstructionEntry) Texts
+	Halving.At(4).Emitted(1) is "    return %t4 : i64"
+	Halving.At(4).EmitReturn(WholeTypes.Halves(4)).Last is "    return %t4 : i64"
+	returned = WholeTypes(function).Returned
+	Load("", entry.payload(0), returned) + ("    return " + Temp("") + " : " + WholeValues(position).MapType(returned))
+Load(suffix Text, register Number, wanted Text) Texts
+	Mixed.Load("a", 2, "f")(0) is "    %t3al = llvm.load %r2i : !llvm.ptr -> i64"
+	Mixed.At(5).Load("a", 2, "f") is ("    %t5a = llvm.load %r2 : !llvm.ptr -> f64")
+	Halving.At(2).Load("a", 2, "f").Last is "    %t2a = arith.sitofp %t2al : i64 to f64"
+	Halving.At(2).Load("a", 2, "o") is ("    %t2a = llvm.load %r2p : !llvm.ptr -> !llvm.ptr")
+	Mixed.Load("a", 2, "i") is ("    %t3a = llvm.load %r2i : !llvm.ptr -> i64")
+	if WholeValues(position).IsPointer(wanted)
+		return WholeValues(position).Load(Temp(suffix), "%r" + register + "p", wanted, wanted)
+	reaching = WholeTypes(function).Reaching(register, position, registers, naturals)
+	if Register(register) is "f" and reaching is "i"
+		return WholeValues(position).Load(Temp(suffix), "%r" + register + "i", "i", wanted)
+	WholeValues(position).Load(Temp(suffix), "%r" + register, Register(register), wanted)
+Store(suffix Text, given Text, register Number) Texts
+	Mixed.At(2).Emitted(3) is "    llvm.store %t2c, %r2i : i64, !llvm.ptr"
+	Mixed.Store("c", "i", 0) is ("    llvm.store %t3c, %r0 : i64, !llvm.ptr")
+	Mixed.Store("c", "f", 2) is ("    llvm.store %t3c, %r2 : f64, !llvm.ptr")
+	Halving.At(2).Store("c", "f", 2).First is "    %t2cs = arith.fptosi %t2c : f64 to i64"
+	Halving.At(2).Store("c", "d", 2) is ("    llvm.store %t2c, %r2p : !llvm.ptr, !llvm.ptr")
+	Mixed.Store("c", "i", 2).First is "    llvm.store %t3c, %r2i : i64, !llvm.ptr"
+	if WholeValues(position).IsPointer(given)
+		return WholeValues(position).Store(Temp(suffix), given, "%r" + register + "p", given)
+	stored = WholeValues(position).Store(Temp(suffix), given, "%r" + register, Register(register))
+	if Register(register) is "f" and given is "i"
+		return WholeValues(position).Store(Temp(suffix), "i", "%r" + register + "i", "i") + stored
+	stored
+Register(register Number) Text
+	Mixed.At(2).Emitted(4) is "    %t2cs = arith.sitofp %t2c : i64 to f64"
+	Halving.Register(2) is "i"
+	registers(register) to Text
+Variable(name Text) Text
+	Lanes.Read(Reading)(2).EndsWith("[%t0i]" + Bytes.Replace("i8", "i32"))
+	Row.Variable("pixels") is "p"
+	variables(function.VariableNames.Index(name)) to Text
+At(at Number) WholeStatements
+	Row.At(8).Emitted(0) is "    %t8 = llvm.load %v_middle : !llvm.ptr -> i64"
+	Row.At(11).Emitted(2) is "    %t11c = arith.subi %t11a, %t11b : i64"
+	Row.At(12).Emitted(0) is "    %t12c = arith.constant 0x4010000000000000 : f64"
+	Row.At(15).Emitted(0) is "    %t15p = llvm.load %v_pixels : !llvm.ptr -> !llvm.ptr"
+	Row.At(15).Emitted(1) is "    %t15i = llvm.load %r12 : !llvm.ptr -> i64"
+	Row.At(15).Emitted(3) is "    %t15b = llvm.load %t15s : !llvm.ptr -> i8"
+	Row.At(18).Emitted(0) is "    %t18 = llvm.load %r14 : !llvm.ptr -> i64"
+	Row.At(18).Emitted(1) is "    llvm.store %t18, %v_sum : i64, !llvm.ptr"
+	Halving.At(0).Emitted(1) is "    llvm.store %t0, %r0 : i64, !llvm.ptr"
+	Row.At(5).position is 5
+	WholeStatements(function, at, registers, variables, naturals, isFlat)
+Operation(suffix Text, operation Text, left Text, right Text) Text
+	constant Floating = WholeStatements(KernelSamples.Row, 6, "fff", "", "fffffff")
+	Floating.Compare(Less)(2) is "    %t6c = arith.cmpf olt, %t6a, %t6b : f64"
+	Floating.Compare(Less)(5) is "    llvm.store %t6d, %r2i : i64, !llvm.ptr"
+	Row.At(6).Compare(Less)(0) is "    %t6a = llvm.load %r0 : !llvm.ptr -> i64"
+	Row.At(6).Compare(Less)(1) is "    %t6b = llvm.load %r1 : !llvm.ptr -> i64"
+	Row.At(6).Compare(Less)(3) is "    llvm.store %t6c, %flag : i1, !llvm.ptr"
+	Row.At(6).Compare(Less)(4) is "    %t6d = arith.extui %t6c : i1 to i64"
+	Row.At(6).Compare(Less)(5) is "    llvm.store %t6d, %r2 : i64, !llvm.ptr"
+	Row.At(6).Compare(InstructionEntry.Binary(InstructionType.LessThan, (0, 1))).Length is 4
+	Row.At(6).Operation("u", "arith.subi", "e", "b") is "    %t6u = arith.subi %t6e, %t6b : i64"
+	WholeValues(position).Line(suffix, operation + " " + Temp(left) + ", " + Temp(right) + " : i64")
+Temp(suffix Text) Text
+	Row.Temp("c") is "%t0c"
+	"%t" + position + suffix

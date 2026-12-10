@@ -1,0 +1,108 @@
+has split MlirSplit
+has starts Numbers = List(Number)
+has ends Numbers = List(Number)
+has shared Texts = List(Text)
+constant Delimiters = " (),:\"\\>]}"
+constant Sample = MlirScan(MlirSplit.Sample).Run
+constant Helped = MlirScan(MlirParts.Helped.split)
+Run MlirScan
+	Sample.starts is (3, 7) and Sample.ends is (6, 9) and Sample.shared.Length is 2
+	mutable bounds = List(Mutable(Number))
+	mutable common = List(Mutable(Text))
+	for split.lines
+		if bounds.Length % 2 is 1 and value is "  }"
+			bounds.Add(index)
+		else if bounds.Length % 2 is 0 and IsStart(value)
+			bounds.Add(index)
+		else if bounds.Length % 2 is 0 and IsShared(value)
+			common.Add(value)
+	MlirScan(split, Evens(bounds, 0), Evens(bounds, 1), common)
+Evens(bounds Numbers, offset Number) Numbers
+	Sample.Evens((3, 6, 7, 9), 0) is (3, 7) and Sample.Evens((3, 6, 7, 9), 1) is (6, 9)
+	for Range(0, (bounds.Length / 2).Floor)
+		bounds(value * 2 + offset)
+IsStart(line Text) Boolean
+	Sample.IsStart("  func.func @A() {") and Sample.IsStart("  llvm.func @a() {")
+	Sample.IsStart("  func.func @A()") is false and Sample.IsStart("  }") is false
+	line.EndsWith("{") and (line.StartsWith("  func.func ") or line.StartsWith("  llvm.func "))
+IsShared(line Text) Boolean
+	Sample.IsShared("  llvm.mlir.global @t(0) : f64") and Sample.IsShared("  llvm.func @p()")
+	Sample.IsShared("  func.func @A() {") is false
+	if line.StartsWith(MlirSplit.Visible) or line.StartsWith(MlirSplit.LinkerOptions)
+		return true
+	(line.StartsWith("  llvm.func ") or line.StartsWith("  func.func ")) and line.EndsWith("{") is false
+EndMap Dictionary(Number, Number)
+	Sample.EndMap(3) is 6 and Sample.EndMap(7) is 9
+	mutable map = Dictionary(Number, Number)
+	for starts
+		map(value) = ends(index)
+	map
+SelectEnds(keptStarts Numbers) Numbers
+	Sample.SelectEnds((3, 7)) is (6, 9)
+	map = EndMap
+	for keptStarts
+		map(value)
+Buckets(placed Numbers, keptStarts Numbers, keptEnds Numbers, owners Numbers) Texts
+	Sample.Buckets(MlirSplit.Placing, Sample.starts, Sample.ends, (0, 1)).First.IndexOf("@A()") > 0
+	mutable data = BucketList
+	mutable owned = BucketList
+	for shared
+		if placed(index) >= 0
+			part = placed(index)
+			data(part) = data(part) + split.Global(value, true)
+	for keptStarts
+		part = owners(index)
+		owned(part) = (owned(part) + split.Public(split.lines(value))) + split.lines.Slice(value + 1, keptEnds(index) - value)
+	CombineBuckets(data, owned)
+CombineBuckets(data List(Mutable(Texts)), owned List(Mutable(Texts))) Texts
+	Sample.CombineBuckets(Sample.BucketList, Sample.BucketList).Length is Toolchain.Parts
+	for Range(0, Toolchain.Parts)
+		Text.Combine(data(value) + owned(value), "\n")
+BucketList List(Mutable(Texts))
+	Sample.BucketList.Length is Toolchain.Parts
+	for Range(0, Toolchain.Parts)
+		List(Text)
+Symbols(line Text) Texts
+	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols("  }").Length is 0
+	mutable at = line.IndexOf("@")
+	if at < 0
+		return List(Text)
+	mutable symbols = List(Mutable(Text))
+	for as long as at >= 0
+		symbols.Add(Token(line, at + 1))
+		at = line.IndexOf("@", at + 1)
+	symbols
+Token(line Text, start Number) Text
+	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1" and Sample.Token("d", 0) is "d"
+	for Range(start, line.Length)
+		if Delimiters.IndexOf(line(value)) >= 0
+			return line.Substring(start, value - start)
+	line.Substring(start)
+ScanCallers(callers MlirCallers, keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Text)
+	Helped.ScanCallers(MlirCallers.Helped, MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is "Ab_Go_0"
+	mutable found = Dictionary(Text, Text)
+	for keptStarts
+		caller = split.Name(split.lines(value))
+		for split.lines.Slice(value + 1, keptEnds(index) - value)
+			if value.IndexOf("func.call @") > 0
+				found = callers.Note(found, caller, split.Name(value))
+	found
+IndexNames(items Texts) Dictionary(Text, Number)
+	Sample.IndexNames(Sample.shared)("t") is 1
+	mutable map = Dictionary(Text, Number)
+	for items
+		if value.IndexOf("@") > 0
+			map(split.Name(value)) = index
+	map
+Nowhere(items Texts, placed Numbers) Texts
+	Sample.Nowhere(Sample.shared, MlirSplit.Placing).Length is 1
+	for items
+		if placed(index) is MlirSplit.Nowhere
+			value
+Externals(part Number, used Dictionary(Text, Number), placed Numbers, sharedMap Dictionary(Text, Number)) Texts
+	Sample.Externals(1, MlirSplit.Using, MlirSplit.Placing, Sample.IndexNames(Sample.shared)).Length is 1
+	for used
+		if value.Key is in sharedMap
+			at = sharedMap(value.Key)
+			if placed(at) is not part and shared(at).StartsWith(MlirSplit.Visible)
+				split.Global(shared(at), false)

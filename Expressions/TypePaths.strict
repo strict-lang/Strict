@@ -1,0 +1,94 @@
+has inference TypeInference
+constant SamplePositions = Dictionary(("Item", 0), ("A/Item", 0), ("B/Item", 1), ("Ben/A/Item", 0), ("Number", 2))
+constant SampleScopes = (Scope("amount", "Number"), Scope("amount", "Number"), KnownTypes.NoMembers)
+constant SampleMethods = (Scope("Scaled", "Number"), Scope("Scaled", "Number"), KnownTypes.NoMembers)
+constant SampleParams = (Scope(("from", "from types"), ("amount", "Number")), Scope(("from", "from types"), ("amount", "Number")), KnownTypes.NoMembers)
+constant SampleTypes = KnownTypes(("Item", "B/Item", "Number"), SampleScopes, SampleMethods, SampleParams, SamplePositions)
+constant SampleConstants = (Scope("Zero", "Item(0)"), Scope("Zero", "Item(0)"), KnownTypes.NoMembers)
+constant Sample = TypePaths(TypeInference(SampleTypes, SampleConstants))
+constant None = KnownTypes.NoMembers
+constant ScaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
+constant ScaledB = Parser(Tokenizer("B/Item(1).Scaled").Tokens).Parse
+constant ScaledTimes = Parser(Tokenizer("2 * A/Item(1).Scaled").Tokens).Parse
+Rewrite(node Node, scope Scope, current Scope) Node
+	Sample.Rewrite(ScaledA, None, None) to Text is "Item.Item(1).Scaled"
+	Sample.Rewrite(ScaledB, None, None) to Text is "B/Item.Item(1).Scaled"
+	Sample.Rewrite(ScaledTimes, None, None).text is "*"
+	Sample.Rewrite(Parser(Tokenizer("A / 2").Tokens).Parse, Scope("A", "Number"), None).text is "/"
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(value.Kind is "Body" then value else Rewrite(value, scope, current))
+	rebuilt = Node(node.Kind, node.text, children, node.line)
+	rebuilt.Kind is "Binary" and rebuilt.text is "/" then Slash(rebuilt, scope, current) else rebuilt
+Slash(node Node, scope Scope, current Scope) Node
+	Sample.Slash(Parser(Tokenizer("A/Item.Zero").Tokens).Parse, None, None).Kind is "Member"
+	Sample.Slash(Parser(Tokenizer("Ben/A/Item(1)").Tokens).Parse, None, None).Kind is "MethodCall"
+	Sample.Slash(Parser(Tokenizer("Length / Width").Tokens).Parse, Scope("Length", "Number"), None).Kind is "Binary"
+	Sample.Slash(Node("Binary", "/", (Node("Identifier", "B"), Node("Call", "Item")), 29), None, None).line is 29
+	left = node.children(0)
+	right = node.children(1)
+	prefix = Prefix(left)
+	target = prefix is "" or IsValue(prefix.Split("/").First, scope, current) then "" else Resolve(prefix, HeadName(right))
+	if target is not ""
+		attached = Attach(right, target)
+		return attached.line > 0 then attached else Node(attached.Kind, attached.text, attached.children, node.line)
+	if left.Kind is "Binary" and left.Precedence is node.Precedence
+		nested = Prefix(left.children(1))
+		inner = nested is "" or IsValue(nested.Split("/").First, scope, current) then "" else Resolve(nested, HeadName(right))
+		if inner is not ""
+			return Node("Binary", left.text, (left.children(0), Attach(right, inner)), node.line)
+	node
+Prefix(node Node) Text
+	TypePaths.Prefix(Node("Identifier", "Arena")) is "Arena"
+	TypePaths.Prefix(Parser(Tokenizer("Ben/Asking").Tokens).Parse) is "Ben/Asking"
+	TypePaths.Prefix(Node("Number", "2")) is ""
+	if node.Kind is "Identifier"
+		return node.text.Length > 0 and node.text(0) is not node.text(0).Lower then node.text else ""
+	if node.Kind is "Binary" and node.text is "/" and node.children(1).Kind is "Identifier"
+		first = Prefix(node.children(0))
+		second = Prefix(node.children(1))
+		return first is not "" and second is not "" then first + "/" + second else ""
+	""
+IsValue(name Text, scope Scope, current Scope) Boolean
+	Sample.IsValue("Length", Scope("Length", "Number"), None)
+	Sample.IsValue("A", None, None) is false
+	Sample.IsValue("Scaled", Scope("self type", "Item"), SampleMethods(0).Owned("Item"))
+	Sample.IsValue("Combat", Scope("self type", "Item"), Scope("Combat", "Item").Owned("Item")) is false
+	Sample.IsValue("Scaled", Scope("value", "Item"), None)
+	Sample.IsValue("Zero", Scope("value", "Item"), None) is false
+	if scope.TypeOf(name) is not ""
+		return true
+	owner = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
+	if owner is not "" and inference.ConstantOf(owner, name) is not ""
+		return true
+	implicit = inference.ImplicitValueType(name, scope)
+	kind = implicit is not "" then implicit else current.TypeOf(name)
+	divisible = kind is "Number" or kind is not "" and inference.types.MethodsOf(kind).TypeOf("/") is not ""
+	kind is not "" and divisible and (implicit is not "" or BareCalls(inference).Fewest(owner, name) is 0)
+HeadName(node Node) Text
+	TypePaths.HeadName(Parser(Tokenizer("Item(1).Scaled").Tokens).Parse) is "Item"
+	TypePaths.HeadName(Parser(Tokenizer("Item.Zero").Tokens).Parse) is "Item"
+	TypePaths.HeadName(Node("Number", "2")) is ""
+	if node.Kind is in ("Identifier", "Call")
+		return node.text
+	node.Kind is in ("Member", "MethodCall", "Index") and node.children.Length > 0 then HeadName(node.children(0)) else ""
+Resolve(prefix Text, head Text) Text
+	Sample.Resolve("A", "Item") is "Item"
+	Sample.Resolve("B", "Item") is "B/Item"
+	Sample.Resolve("Ben/A", "Item") is "Item"
+	Sample.Resolve("Ghost", "Item") is ""
+	if head is ""
+		return ""
+	at = inference.types.Index(prefix + "/" + head)
+	at >= 0 then inference.types.names(at) else ""
+Attach(node Node, target Text) Node
+	Sample.Attach(Node("Identifier", "Item"), "B/Item") is Node("Type", "B/Item")
+	Sample.Attach(Parser(Tokenizer("Item(1)").Tokens).Parse, "B/Item").Kind is "MethodCall"
+	Sample.Attach(Parser(Tokenizer("Item(1).Scaled").Tokens).Parse, "B/Item").children(0).Kind is "MethodCall"
+	if node.Kind is "Identifier"
+		return Node("Type", target, List(Node), node.line)
+	if node.Kind is "Call"
+		typed = List(Node) + Node("Type", target, List(Node), node.line) + node.children
+		return Node("MethodCall", node.text, typed, node.line)
+	rest = node.children.Slice(1, node.children.Length - 1)
+	Node(node.Kind, node.text, List(Node) + Attach(node.children(0), target) + rest, node.line)

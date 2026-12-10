@@ -17,7 +17,7 @@ Stubbed List(TypeEntry) slow
 IsUnsourced(type TypeEntry) Boolean slow
 	Builders.IsUnsourced(Builder) and Builders.IsUnsourced(Foreign.Adder) is false
 	MissingNatives((Builder, Library), "Runtime/Foreign.strict", ".").IsUnsourced(Builder) is false
-	if NativeFolder.IsNative(type, types) is false or MlirTraits(types).Candidates(type).Length > 0
+	if NativeFolder.IsNative(type, types) is false or Traits(types).Candidates(type).Length > 0
 		return false
 	Directory.Exists(TypeSource(type).NativeFolder(path, root)) is false
 Stub(type TypeEntry) TypeEntry

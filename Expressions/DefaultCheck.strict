@@ -1,4 +1,5 @@
 has inference TypeInference
+constant Traiting = DefaultCheck(TypeInference(KnownTypes.Traits, List(Scope)))
 constant Counting = DefaultCheck(TypeInference(KnownTypes.Sample, (Scope(("Limit", "Started"), ("3", "Count(1, 2)")), KnownTypes.NoMembers)))
 constant Keywords = ("has", "constant", "mutable", "if", "else", "for", "with", "return", "is", "in", "to", "and", "or", "xor", "not", "from", "then", "ignore")
 constant LoopVariables = ("value", "index", "outer")
@@ -21,6 +22,7 @@ constant Unstepped = "A:line 1: StepMustBeOnNumber: Numbers, only a Number is ro
 constant Paired = "A:line 1: GenericMemberTypeMustBeNamed: pair, name the type of each Generic member of Couple like has pair Couple(Number, Number)"
 constant Recoupled = Paired.Replace("pair", "couple").Replace("line 1", "line 2")
 constant Unlocated = Paired.Replace("A:line 1: ", "")
+constant Mistyped = "DefaultTypeMismatch: c Checker got a Plain, which has no Checker"
 constant Named = ("has pair Couple(Text, Number)", "has name Text", "has first Generic", "has items Generics", "has other Couple(first, Generic)")
 constant Typed = Named + ("constant Pair = Couple", "Swapped Couple", "\tCouple(1, 2)")
 CheckSupport(path Text, lines Texts) Texts
@@ -32,7 +34,7 @@ CheckSupport(path Text, lines Texts) Texts
 	Counting.CheckSupport("A", List(Text) + "has value Number").Length is 1
 	Counting.CheckSupport("A", List(Text) + "L(prices Numbers with Step 0.5) Number").First is Unstepped
 	named = LoopNames(path, lines) + LoopParameters(path, lines) + Members(path, lines)
-	Defaults(path, lines) + Keyword(path, lines) + named + Steps(List(Text)).CheckNumbering(path, lines)
+	CheckDefaults(path, lines) + Keyword(path, lines) + named + Steps(List(Text)).CheckNumbering(path, lines)
 Members(path Text, lines Texts) Texts
 	Coupled.Members("A", ("has value Number", "has pair Couple")).Length is 2
 	ValueMembers(path, lines) + OpenMembers(path, lines)
@@ -81,20 +83,19 @@ LoopNames(path Text, lines Texts) Texts
 	Counting.LoopNames("A.strict", ("Run", "\tlet outer = 1")).First is "A.strict:line 2: LoopNameMustNotBeDeclared: outer"
 	Counting.LoopNames("A.strict", Declared).Length is 2
 	Counting.LoopNames("A.strict", Declared).Last is "A.strict:line 3: LoopNameMustNotBeDeclared: outer"
+	Counting.LoopNames("A", ("Run", "\touter = 1")) is List(Text) + "A:line 2: LoopNameMustNotBeDeclared: outer"
 	for lines
 		tokens = Tokenizer(value.Trim).Tokens
-		mutable declared = ""
-		if tokens.Length > 1 and tokens(0) is in ("let", "mutable", "constant")
-			declared = tokens(1)
-		else if tokens.Length > 1
-			declared = tokens(0)
-		if declared is not "" and IsDeclared(value) and IsLoopName(declared, lines, index)
-			ResolveCheck.Locate(path, index + 1, "LoopNameMustNotBeDeclared: " + declared)
+		if IsDeclared(value)
+			declared = tokens(0) is in ("let", "mutable", "constant") then tokens(1) else tokens(0)
+			if IsLoopName(declared, lines, index)
+				ResolveCheck.Locate(path, index + 1, "LoopNameMustNotBeDeclared: " + declared)
 IsDeclared(line Text) Boolean
 	DefaultCheck.IsDeclared("\tmutable outer = 1")
 	(DefaultCheck.IsDeclared("constant outer = 1") or DefaultCheck.IsDeclared("\tlet")) is false
-	Counting.IsConstant(SyntaxNode("Index", "List")) is false
-	Counting.IsConstant(SyntaxParser(Tokenizer("Number(1)").Tokens).Parse)
+	DefaultCheck.IsDeclared("\touter = 1") and DefaultCheck.IsDeclared("\touter + 1") is false
+	Counting.IsConstant(Node("Index", "List")) is false
+	Counting.IsConstant(Parser(Tokenizer("Number(1)").Tokens).Parse)
 	tokens = Tokenizer(line.Trim).Tokens
 	line.StartsWith("\t") and tokens.Length > 1 and (tokens(0) is in ("let", "mutable", "constant") or tokens(1) is "=")
 IsLoopName(name Text, lines Texts, position Number) Boolean
@@ -142,16 +143,16 @@ LoopParameters(path Text, lines Texts) Texts
 				if value is in LoopVariables
 					issues.Add(ResolveCheck.Locate(path, line, "LoopNameMustNotBeDeclared: " + value))
 	issues
-Defaults(path Text, lines Texts) Texts
+CheckDefaults(path Text, lines Texts) Texts
 	Counting.CheckSupport("A.strict", Sized).First.StartsWith("A.strict:line 1: UnsupportedDefault: size, ")
 	Counting.CheckSupport("A.strict", ("has a Number = 5", "has c Numbers = List(Number)")).Length is 0
 	Counting.CheckSupport("A.strict", List(Text) + "has b Text = Text(other)").Length is 1
-	Counting.Defaults("A.strict", Defaulted).Length is 0
+	Counting.CheckDefaults("A.strict", Defaulted).Length is 0
 	shape = TypeShape(lines)
 	for lines
 		tokens = Tokenizer(value).Tokens
 		isDefault = shape.IsMemberLine(value) and value.StartsWith("constant ") is false and tokens.Index("=") > 0
-		issue = isDefault then Issue(tokens) else ""
+		issue = isDefault then Issue(tokens) + Defaults(lines).CheckTyped(tokens) else ""
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
 Issue(tokens Texts) Text
@@ -159,26 +160,34 @@ Issue(tokens Texts) Text
 	Counting.Issue(Tokenizer("has size Count = Count.Limit").Tokens) is ""
 	Counting.Issue(Tokenizer("has size Count = Count.Started").Tokens) is ""
 	Counting.Issue(Tokenizer("has a Number = 5 with value > 0").Tokens) is ""
+	Traiting.Issue(Tokenizer("has c Checker = Plain").Tokens) is Mistyped
+	Keeping.Issue(Tokenizer("has pair Couple(Number, Number) = Valued").Tokens) is ""
+	Traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
+	Traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
 	end = tokens.Index("with") > 0 then tokens.Index("with") else tokens.Length
-	node = SyntaxParser(tokens).ParseRange(tokens.Index("=") + 1, end)
+	node = Parser(tokens).ParseRange(tokens.Index("=") + 1, end)
 	if node.Kind is not "Member" and IsConstant(node) is false
 		return "UnsupportedDefault: " + tokens(1) + hint + ", pass it to the constructor"
+	declared = tokens.Index("=") is 3 then tokens(2) else ""
+	valued = declared is "" then "" else inference.TypeOf(node, KnownTypes.NoMembers, KnownTypes.NoMembers)
+	if inference.types.IsKnown(valued) and ArgumentTypes(inference).IsMismatch(valued, declared)
+		return "DefaultTypeMismatch: " + tokens(1) + " " + declared + " got a " + valued + ", which has no " + declared
 	Missing(node)
-Missing(node SyntaxNode) Text
-	Counting.Missing(SyntaxParser(Tokenizer("Count.Missing").Tokens).Parse) is "ConstantNotFound: Count.Missing"
-	Counting.Missing(SyntaxParser(Tokenizer("Count.Limit").Tokens).Parse) is ""
-	Counting.Missing(SyntaxParser(Tokenizer("Count.number").Tokens).Parse) is ""
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Number(Count(1, 2))").Tokens).Parse) is false
+Missing(node Node) Text
+	Counting.Missing(Parser(Tokenizer("Count.Missing").Tokens).Parse) is "ConstantNotFound: Count.Missing"
+	Counting.Missing(Parser(Tokenizer("Count.Limit").Tokens).Parse) is ""
+	Counting.Missing(Parser(Tokenizer("Count.number").Tokens).Parse) is ""
+	Counting.IsWrapper(Parser(Tokenizer("Number(Count(1, 2))").Tokens).Parse) is false
 	owner = node.Kind is "Member" then node.children(0).text else ""
 	isUnknown = inference.types.IsKnown(owner) and inference.ConstantOf(owner, node.text) is ""
 	isMissing = isUnknown and inference.types.MemberType(owner, node.text) is "Unknown"
 	isMissing then "ConstantNotFound: " + owner + "." + node.text else ""
-IsConstant(node SyntaxNode) Boolean
-	Counting.IsConstant(SyntaxParser(Tokenizer("Count.Limit").Tokens).Parse)
-	Counting.IsConstant(SyntaxParser(Tokenizer("-1 + 2").Tokens).Parse)
-	Counting.IsConstant(SyntaxParser(Tokenizer("Count(1, 2)").Tokens).Parse) is false
-	Counting.IsConstant(SyntaxParser(Tokenizer("Count.Started").Tokens).Parse) is false
+IsConstant(node Node) Boolean
+	Counting.IsConstant(Parser(Tokenizer("Count.Limit").Tokens).Parse)
+	Counting.IsConstant(Parser(Tokenizer("-1 + 2").Tokens).Parse)
+	Counting.IsConstant(Parser(Tokenizer("Count(1, 2)").Tokens).Parse) is false
+	Counting.IsConstant(Parser(Tokenizer("Count.Started").Tokens).Parse) is false
 	if node.Kind is "Member"
 		return IsConstantMember(node)
 	if node.IsLiteral or node.Kind is "Identifier"
@@ -186,24 +195,24 @@ IsConstant(node SyntaxNode) Boolean
 	if node.Kind is in ("Binary", "Negate")
 		return IsConstant(node.children(0)) and IsConstant(node.children.Last)
 	node.Kind is "Call" and (node.text is in ("List", "Dictionary") or IsWrapper(node))
-IsConstantMember(member SyntaxNode) Boolean
-	Counting.IsConstantMember(SyntaxParser(Tokenizer("Count.Missing").Tokens).Parse)
-	Counting.IsConstant(SyntaxParser(Tokenizer("other").Tokens).Parse)
-	Counting.IsConstant(SyntaxParser(Tokenizer("1 + Count(1, 2)").Tokens).Parse) is false
-	Counting.IsConstant(SyntaxParser(Tokenizer("Count(1, 2) + 1").Tokens).Parse) is false
-	Counting.IsConstant(SyntaxParser(Tokenizer("-Count(1, 2)").Tokens).Parse) is false
-	Counting.IsConstant(SyntaxParser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse)
+IsConstantMember(member Node) Boolean
+	Counting.IsConstantMember(Parser(Tokenizer("Count.Missing").Tokens).Parse)
+	Counting.IsConstant(Parser(Tokenizer("other").Tokens).Parse)
+	Counting.IsConstant(Parser(Tokenizer("1 + Count(1, 2)").Tokens).Parse) is false
+	Counting.IsConstant(Parser(Tokenizer("Count(1, 2) + 1").Tokens).Parse) is false
+	Counting.IsConstant(Parser(Tokenizer("-Count(1, 2)").Tokens).Parse) is false
+	Counting.IsConstant(Parser(Tokenizer("Dictionary(Text, Number)").Tokens).Parse)
 	expression = inference.ConstantOf(member.children(0).text, member.text)
-	expression is "" then true else IsConstant(SyntaxParser(Tokenizer(expression).Tokens).Parse)
-IsWrapper(call SyntaxNode) Boolean
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Number(1)").Tokens).Parse)
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Count(1, 2)").Tokens).Parse) is false
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Number(List(Number))").Tokens).Parse)
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Count(1)").Tokens).Parse) is false
-	Measuring.IsWrapper(SyntaxParser(Tokenizer("F(1)").Tokens).Parse)
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Number(List(Number), 1)").Tokens).Parse) is false
-	Counting.IsWrapper(SyntaxParser(Tokenizer("Text(other)").Tokens).Parse) is false
+	expression is "" then true else IsConstant(Parser(Tokenizer(expression).Tokens).Parse)
+IsWrapper(call Node) Boolean
+	Counting.IsWrapper(Parser(Tokenizer("Number(1)").Tokens).Parse)
+	Counting.IsWrapper(Parser(Tokenizer("Count(1, 2)").Tokens).Parse) is false
+	Counting.IsWrapper(Parser(Tokenizer("Number(List(Number))").Tokens).Parse)
+	Counting.IsWrapper(Parser(Tokenizer("Count(1)").Tokens).Parse) is false
+	Measuring.IsWrapper(Parser(Tokenizer("F(1)").Tokens).Parse)
+	Counting.IsWrapper(Parser(Tokenizer("Number(List(Number), 1)").Tokens).Parse) is false
+	Counting.IsWrapper(Parser(Tokenizer("Text(other)").Tokens).Parse) is false
 	isBase = call.text is in ("Number", "Text", "Boolean")
 	isNested = call.children.Length is 1 and call.children(0).Kind is "Call" and IsConstant(call.children(0))
-	isConstant = SyntaxNode("List", "", call.children).IsLiteral or isNested
+	isConstant = Node("List", "", call.children).IsLiteral or isNested
 	(isBase or inference.types.MembersOf(call.text).names.Length is 1) and isConstant

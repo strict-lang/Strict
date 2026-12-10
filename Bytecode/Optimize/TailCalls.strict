@@ -31,15 +31,17 @@ Methods(type TypeEntry) List(MethodEntry)
 	Sample.IsTail(TypeEntry("Strict/Other", List(MemberEntry), Counting), Counting, 1) is false
 	Sample.IsTail(TypeEntry("Strict/Counting", List(MemberEntry), List(MethodEntry)), Counting, 1) is false
 	for type.methods
-		Loop(type, value)
+		value.Name.StartsWith(TestCodegen.Runner) then value else Loop(type, value)
 Loop(type TypeEntry, method MethodEntry) MethodEntry
 	Sample.Loop(Counter, Counting).instructions.First is Start
 	Sample.Loop(Counter, MethodEntry.CountingLoop) is MethodEntry.CountingLoop
 	TailCalls(List(TypeEntry) + Constant).Loop(Constant, Itself) is Itself
 	mutable instructions = List(Mutable(InstructionEntry))
 	for method.instructions
-		replaced = IsTail(type, method, index) then Jump(method, value) else List(InstructionEntry) + value
-		instructions = instructions + replaced
+		if IsTail(type, method, index)
+			instructions = instructions + Jump(method, value)
+		else
+			instructions.Add(value)
 	if instructions.Length is method.instructions.Length
 		return method
 	MethodEntry(method.Name, method.parameters, method.declaredType, Start + instructions, method.Slots)

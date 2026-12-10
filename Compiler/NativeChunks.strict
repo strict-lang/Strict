@@ -1,14 +1,19 @@
 has selection Text = ""
-constant Size = 4
+constant Size = 8
 constant Saving = "Compiler/output/Hellos.strictbinary"
 constant Unsaved = "Compiler/output/Unsaved.strictbinary"
+constant Pended = "Compiler/output/Pended"
+constant CachedInf = "Compiler/output/Infer.inference"
 constant Stamping = "Compiler/output/Stamping.strictbinary"
+constant HashStep = 31
+constant Unrecorded = NativeChunks.StampFor(TypeEntry.FormatVersion, (BinarySources.CompilerStamp, NativeChunks.Settings))
+constant HashModulus = 9007199254740991
 constant Single = NativeChunks.Of(List(Text) + "Missing.strict", true)
 constant Clashing = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
 Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
 	NativeChunks.Of(List(Text) + "Math", false).Length is 1
-	NativeChunks.Of(List(Text) + "Math", true).First.Length is 4
+	NativeChunks.Of(List(Text) + "Math", true).First.Length is Size
 	mutable chunks = List(Mutable(Texts))
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
@@ -23,7 +28,7 @@ Compile(chunks List(Texts), root Text, base Text) List(List(TypeEntry))
 	if clash is not ""
 		logger.Log(clash)
 		return (List(TypeEntry), List(TypeEntry))
-	loaded = Load(Prepare(chunks, root, base), chunks)
+	loaded = Decodings(Prepare(chunks, root, base), chunks)
 	for chunks
 		loaded(index).Length > 0 then loaded(index) else NativeFolder(selection, false).CollectAll(value, root)
 Clash(chunks List(Texts)) Text
@@ -46,47 +51,122 @@ Prepare(chunks List(Texts), root Text, base Text) Texts
 	NativeChunks.Prepare(Single, ".", "Compiler/output/Prepared") is ("")
 	if chunks.Length is 1
 		return List(Text) + ""
-	mutable commands = List(Mutable(Text))
+	stamp = FrontendStamp(root)
+	jobs = Pending(chunks, root, base, stamp)
+	strict = NativeCompiler.Executable(root, Process.Current.executable)
+	infPath = base + ".inference"
+	if jobs.Length > 1
+		WriteInference(chunks, root, infPath)
+	finished = ToolRunner(strict).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)")
+	if jobs.Length > 1
+		File(infPath).Delete
 	for chunks
-		commands.Add(NativeCompiler.Arguments("linked", (Chunk(base, index), root, selection) + value))
-	for ToolRunner(NativeCompiler.Executable(root)).ExecuteAll(commands, "Frontend / chunks (" + chunks.Length + " jobs)")
-		Chunk(base, index)
+		finished.Length is jobs.Length and IsKept(Chunk(base, index), value, root, stamp) then Chunk(base, index) else ""
+Pending(chunks List(Texts), root Text, base Text, stamp = FrontendStamp(root)) Texts
+	NativeChunks("*").Save(Chunk(Pended, 0), ".", NativeFolder.Hellos) is not Error
+	NativeChunks("*").Pending((NativeFolder.Hellos, NativeFolder.Hellos), ".", Pended).Length is 1
+	for chunks
+		if IsKept(Chunk(base, index), value, root, stamp) is false
+			NativeCompiler.Arguments("linked", (Chunk(base, index), root, selection) + value)
 Save(output Text, root Text, paths Texts)
 	NativeChunks("*").Save(Unsaved, ".", List(Text) + "Missing.strict") is Error("ChunkNotCompiled")
-	if IsKept(output, paths, root)
+	stamp = FrontendStamp(root)
+	if IsKept(output, paths, root, stamp)
 		return
 	File(output).Delete
-	counted = NativeFolder(selection, false).CollectAll(paths, root)
+	dash = output.LastIndexOf("-")
+	infPath = dash > 0 and output.EndsWith(".strictbinary") then output.Substring(0, dash) + ".inference" else ""
+	folder = NativeFolder(selection, false)
+	hasInf = infPath is not "" and File(infPath).Exists
+	counted = hasInf then CollectCached(infPath, paths, root) else folder.CollectAll(paths, root)
 	if counted.Length < paths.Length
 		return Error("ChunkNotCompiled")
 	File(output).Write(BinaryFile(output).Pack(List(Number), counted, List(Text)))
-	Stamp(output, paths, root, counted)
-IsKept(output Text, paths Texts, root Text) Boolean
+	Stamp(output, paths, root, counted, stamp)
+CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
+	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", CachedInf) is not Error
+	NativeChunks("*").CollectCached(CachedInf, NativeFolder.Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
+	dec = EntryDecoder.Of(File(infPath).ReadBytes)
+	texts = dec.names
+	pos = 1 + dec.stream(0)
+	counts = dec.stream.Slice(pos, dec.stream.Length - pos)
+	files = texts.Slice(0, counts(0))
+	names = texts.Slice(counts(0), counts(1))
+	mutable offset = counts(0) + counts(1)
+	mutable scopes = List(Mutable(Scope))
+	for Range(0, 4 * counts(1))
+		nLen = counts(2 + value * 2)
+		tLen = counts(3 + value * 2)
+		scopes.Add(Scope(texts.Slice(offset, nLen), texts.Slice(offset + nLen, tLen), owner = texts(offset + nLen + tLen)))
+		offset = offset + nLen + tLen + 1
+	count = counts(1)
+	known = KnownTypes(names, scopes.Slice(0, count), scopes.Slice(count, count), scopes.Slice(2 * count, count))
+	NativeFolder(selection, false).CollectAll(paths, root, files, TypeInference(known, scopes.Slice(3 * count, count)))
+WriteInference(chunks List(Texts), root Text, path Text) native
+	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", CachedInf) is not Error
+	mutable all = List(Mutable(Text))
+	for chunk, file in chunks, chunk
+		all.Add(file)
+	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
+	inf = ResolveCheck.Inference(files)
+	mutable texts = files + inf.types.names
+	mutable counts = (files.Length, inf.types.names.Length)
+	for inf.types.members + inf.types.methods + inf.types.parameters + inf.constants
+		counts = counts + (value.names.Length, value.types.Length)
+		texts = texts + value.names + value.types + value.owner
+	File(path).Write(ByteEncoder.Empty.SevenBits(EntryNames(texts).Integers + counts).bytes)
+IsKept(output Text, paths Texts, root Text, stamp = FrontendStamp(root)) Boolean
 	NativeChunks.IsKept(Unsaved, NativeFolder.Hellos, ".") is false
 	NativeChunks("*").Save(Stamping, ".", NativeFolder.Hellos) is not Error
 	NativeChunks("*").IsKept(Stamping, NativeFolder.Hellos, ".")
 	NativeChunks.IsKept(Stamping, NativeFolder.Hellos, ".") is false
-	stamp = File(output + ".stamp")
-	if File(output).Exists is false or stamp.Exists is false
+	NativeChunks("*").IsKept(Stamping, NativeFolder.Hellos, ".", 1) is false
+	file = File(output + ".stamp")
+	if File(output).Exists is false or file.Exists is false
 		return false
-	lines = stamp.ReadLines
-	lines.First is Key(paths, root) and NativeCache.Adding.Matches(lines.Slice(1, lines.Length - 1))
-Key(paths Texts, root Text) Text
-	NativeChunks("*").Key(List(Text) + "A.strict", ".") is ".\t*\tA.strict"
-	Text.Combine((root, selection) + paths, "\t")
-Stamp(output Text, paths Texts, root Text, types List(TypeEntry))
+	lines = file.ReadLines
+	lines.First is Key(paths, root, stamp) and NativeCache.Adding.Matches(lines.Slice(1, lines.Length - 1))
+Key(paths Texts, root Text, stamp = FrontendStamp(root)) Text
+	NativeChunks("*").Key(List(Text) + "A.strict", ".", 7) is "7\t.\t*\tA.strict"
+	NativeChunks("*").Key(List(Text) + "A.strict", ".", 7) is not NativeChunks("*").Key(List(Text) + "A.strict", ".", 8)
+	Text.Combine((stamp to Text, root, selection) + paths, "\t")
+FrontendStamp(root Text) Number
+	NativeChunks.FrontendStamp(".") > 0
+	NativeChunks.FrontendStamp("Compiler/output/Missing") is Unrecorded
+	recorded = BinarySources.Recall(root + "/obj/Strict.frontend", Process.Current.executable)
+	identity = recorded is "" then BinarySources.CompilerStamp else recorded to Number
+	StampFor(TypeEntry.FormatVersion, (identity, Settings))
+FrontendList(root Text) Texts
+	"./Bytecode/Linking/BinaryFile.strict" is in NativeChunks.FrontendList(".")
+	"./Expressions/BodyParser.strict" is in NativeChunks.FrontendList(".")
+	"./Validators/AccumulatedLoops.strict" is in NativeChunks.FrontendList(".")
+	"./Compiler/NativeChunks.strict" is in NativeChunks.FrontendList(".")
+	("./Compiler/MlirParts.strict" is in NativeChunks.FrontendList(".")) is false
+	"./Number.strict" is in NativeChunks.FrontendList(".") and "./Text.strict" is in NativeChunks.FrontendList(".")
+	"./Runtime/Core/TestBudget.strict" is in NativeChunks.FrontendList(".")
+	"./Regex/Regex.strict" is in NativeChunks.FrontendList(".")
+	CodegenStamp(root).FrontendSources
+Settings Number
+	NativeChunks.Settings >= 0 and NativeChunks.Settings < 4
+	(Linker.IsChecking then 1 else 0) + (Process.Variable("STRICT_LANES_CHECK") is "1" then 2 else 0)
+StampFor(version Number, stamps Numbers) Number
+	NativeChunks.StampFor(1, (2, 3)) is not NativeChunks.StampFor(2, (2, 3))
+	NativeChunks.StampFor(1, (2, 3)) is not NativeChunks.StampFor(1, (2, 4))
+	mutable total = version
+	for stamps
+		total = (total * HashStep + value) % HashModulus
+	total
+Stamp(output Text, paths Texts, root Text, types List(TypeEntry), stamp = FrontendStamp(root))
 	NativeChunks.Stamp(Unsaved, List(Text) + "Examples/Sum.strict", ".", List(TypeEntry)) is not Error
-	mutable inputs = List(Text) + Process.Current.executable
+	mutable inputs = List(Text)
 	for paths
 		inputs = inputs + (Path(value).PathOnly.text + "/*")
 	for types
 		inputs = inputs + TypeSource(value).Locate(Path(paths.First).PathOnly.text)
-	lines = (List(Text) + Key(paths, root)) + NativeCache.Adding.Snapshot(inputs.Unique)
+	lines = (List(Text) + Key(paths, root, stamp)) + NativeCache.Adding.Snapshot(inputs.Unique)
 	File(output + ".stamp").Write(Text.Combine(lines, "\n"))
-Load(outputs Texts, chunks List(Texts)) List(List(TypeEntry))
-	NativeChunks.Load(List(Text) + Unsaved, Single).First.Length is 0
-	Decodings(outputs, chunks)
 Decodings(outputs Texts, chunks List(Texts)) List(List(TypeEntry))
+	NativeChunks.Decodings(List(Text) + Unsaved, Single).First.Length is 0
 	NativeChunks.Decodings(List(Text) + "", Single).Length is 1
 	for outputs
 		Decode(value, chunks(index).Length)

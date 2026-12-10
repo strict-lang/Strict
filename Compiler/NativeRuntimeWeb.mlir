@@ -52,6 +52,7 @@
   llvm.func @memset(!llvm.ptr, i32, i32) -> !llvm.ptr
   llvm.func @strlen(!llvm.ptr) -> i32
   llvm.func @strncmp(!llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.func @memcmp(!llvm.ptr, !llvm.ptr, i32) -> i32
   llvm.func @strftime(!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @fread(!llvm.ptr, i32, i32, !llvm.ptr) -> i32
   llvm.func @fwrite(!llvm.ptr, i32, i32, !llvm.ptr) -> i32
@@ -93,6 +94,11 @@
   llvm.func @strict_c_strncmp(%left: !llvm.ptr, %right: !llvm.ptr, %size: i64) -> i32 attributes {passthrough = ["alwaysinline"]} {
     %narrow = llvm.trunc %size : i64 to i32
     %result = llvm.call @strncmp(%left, %right, %narrow) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    llvm.return %result : i32
+  }
+  llvm.func @strict_c_memcmp(%left: !llvm.ptr, %right: !llvm.ptr, %size: i64) -> i32 attributes {passthrough = ["alwaysinline"]} {
+    %narrow = llvm.trunc %size : i64 to i32
+    %result = llvm.call @memcmp(%left, %right, %narrow) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     llvm.return %result : i32
   }
   llvm.func @strict_c_strftime(%text: !llvm.ptr, %size: i64, %format: !llvm.ptr, %time: !llvm.ptr) -> i64 {
@@ -452,7 +458,15 @@
     return %unknown : i64
   }
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
-    %newest = func.call @strict_directory_newest(%path) : (f64) -> f64
+    %newest = func.call @strict_directory_newest_tree(%path) : (f64) -> f64
+    return %newest : f64
+  }
+  // newest modification time of the files in a folder matching a pattern (not its subfolders), 0 for none
+  func.func private @strict_directory_newest(%self: f64, %path: f64, %pattern: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %isFile = arith.constant false
+    %files = func.call @strict_directory_files(%self, %path, %pattern) : (f64, f64, f64) -> f64
+    %newest = func.call @strict_newest_in(%files, %zero, %isFile) : (f64, f64, i1) -> f64
     return %newest : f64
   }
   func.func private @strict_directory_directories_listed(%self: f64, %path: f64) -> f64 {
@@ -518,6 +532,11 @@
   func.func private @strict_clock() -> f64 {
     %monotonic = arith.constant 1 : i32
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64
+    return %seconds : f64
+  }
+  // a page has no sleep of its own, the command limit uses the same clock
+  func.func private @strict_awake_clock() -> f64 {
+    %seconds = func.call @strict_clock() : () -> f64
     return %seconds : f64
   }
   func.func private @strict_time_now(%self: f64) -> f64 {
@@ -628,6 +647,10 @@
   ^done(%result: f64):
     return %result : f64
   }
+  func.func private @strict_file_changed(%path: f64) -> f64 {
+    %modified = func.call @strict_file_modified(%path) : (f64) -> f64
+    return %modified : f64
+  }
   func.func private @strict_process_built(%self: f64) -> f64 {
     %size = arith.constant 256 : i64
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
@@ -656,8 +679,9 @@
     return %bits : f64
   }
   func.func private @strict_process_launch(%path: f64, %arguments: f64) -> f64 {
-    %none = arith.constant 0.0 : f64
-    return %none : f64
+    %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr
+    %notStarted = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %notStarted : f64
   }
   func.func private @strict_process_start(%path: f64, %arguments: f64) -> f64 {
     %missing = arith.constant 127.0 : f64
@@ -707,7 +731,7 @@
     %none = arith.constant 0 : i64
     return %none : i64
   }
-  llvm.func @strict_pool_sleep(%seen: i64) {
+  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64) {
     llvm.return
   }
   llvm.func @strict_pool_wake(%helpers: i64) {

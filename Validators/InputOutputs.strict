@@ -1,4 +1,4 @@
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Slowly = List(Text) + "slow"
 constant Natively = ("slow", "native")
 constant Kinds = ("File", "Directory", "Process", "Socket", "Http")
@@ -14,6 +14,7 @@ constant Flags = ("Checked Boolean", "\tLoaded(\"a\").Length is 0", "\tlet isLoa
 constant Flagging = MethodBodies("Reader", TypeShape(Flags), Reading.inference)
 constant Constants = BodyParser(("Run", "\tconstant a = true", "\tconstant b = 1"))
 constant Reversed = ("Reader.Shown||Reader.Loaded", "Reader.Loaded||File.ReadLines", "File.ReadLines|slow|")
+constant Diamond = ("A.One||B.Read", "A.Two||B.Read", "A.Top||A.One,A.Two")
 constant Reached = ("File.ReadLines|slow|", "Reader.Loaded||File.ReadLines", "Reader.Shown||Reader.Loaded", "Reader.Twice||Number.+")
 Collect(paths Texts, markers Texts) Texts slow
 	InputOutputs.Collect(List(Text), Slowly).Length is 0
@@ -28,10 +29,13 @@ Read(paths Texts) List(Texts) slow
 Parse(paths Texts, contents List(Texts)) List(Texts)
 	Reading.Parse(List(Text) + "Demo/Reader.strict", List(Texts) + Loading).First is Reading.Records("Reader", Loading)
 	Reading.Parse(List(Text) + "Demo/TextReader.strict", List(Texts) + Loading).First.First.StartsWith("File.Loaded")
+	Reading.Parse(("A/Menu.strict", "B/Menu.strict"), (Loading, Loading)).First.First.StartsWith("A/Menu.")
 	"Reader.Loaded" is in Reading.Used(Flagging, Flagging.Statements, Flags, 0)
+	shorts = ResolveCheck.TypeNames(paths)
 	for paths
-		name = Path(value).FileName.RemoveExtension.text
-		Records(name is in Traits then "File" else name, contents(index))
+		name = shorts(index)
+		key = name is in Traits then "File" else (shorts.Count(name) > 1 then FolderTypes.Qualify(value, paths) else name)
+		Records(key, contents(index))
 Records(type Text, lines Texts) Texts
 	Reading.Records("Reader", Loading) is ("Reader.Loaded||File.ReadLines", "Reader.Run||Reader.Loaded")
 	InputOutputs.Records("File", ("Name Text", "Exists Boolean slow")) is ("File.Name|native|", "File.Exists|slow|")
@@ -76,6 +80,7 @@ Settle(records Texts, markers Texts) Texts
 Callers(records Texts) Dictionary(Text, Texts)
 	InputOutputs.Callers(Reached)("Reader.Loaded") is ("Reader.Shown")
 	"Reader.Twice" is not in InputOutputs.Callers(Reached)
+	InputOutputs.Callers(Diamond)("B.Read") is ("A.One", "A.Two")
 	mutable callers = Dictionary(Text, Texts)
 	for records
 		caller = SureMethods.Key(value)
@@ -84,6 +89,7 @@ Callers(records Texts) Dictionary(Text, Texts)
 	callers
 Spread(callers Dictionary(Text, Texts), seeds Texts) Texts
 	InputOutputs.Spread(InputOutputs.Callers(Reversed), List(Text) + "File.ReadLines").Length is 3
+	InputOutputs.Spread(InputOutputs.Callers(Diamond), List(Text) + "B.Read") is ("B.Read", "A.One", "A.Two", "A.Top")
 	mutable reaching = seeds
 	mutable seen = SourceFiles.Seen(seeds)
 	mutable position = 0
@@ -105,13 +111,16 @@ Issues(path Text, lines Texts, reaching Texts) List(ValidationIssue)
 	InputOutputs.Issues("Demo/Reader.strict", Loading, "Reader.Loaded").First.Line is 1
 	InputOutputs.Issues("Demo/Reader.strict", Loading, "Reader.Loaded").Length is 1
 	InputOutputs.Issues("Compiler/Reader.strict", Loading, "Reader.Loaded").Length is 0
+	InputOutputs.Issues("Bytecode/Binary/Reader.strict", Loading, "Reader.Loaded").Length is 0
 	InputOutputs.Issues("Demo/Reader.strict", "has logger", "Reader.has").Length is 0
-	isInternal = Path(Path(path).PathOnly.text).FileName.text is in TypeSource.InternalPackages
+	isInternal = TypeSource.IsInternalPath(path)
 	type = Path(path).FileName.RemoveExtension.text
+	qualified = FolderTypes.PathKeys(path).First
 	shape = TypeShape(lines)
 	for lines
-		if isInternal is false and shape.IsMethodHeader(value) and IsUnmarked(type, value, reaching)
-			ValidationIssue("InputOutputMustBeSlow", type + "." + Tokenizer(value).Tokens.First + Hint, index + 1)
+		if isInternal is false and shape.IsMethodHeader(value)
+			if IsUnmarked(type, value, reaching) or IsUnmarked(qualified, value, reaching)
+				ValidationIssue("InputOutputMustBeSlow", type + "." + Tokenizer(value).Tokens.First + Hint, index + 1)
 IsUnmarked(type Text, line Text, reaching Texts) Boolean
 	InputOutputs.IsUnmarked("Reader", "Loaded Texts", "Reader.Loaded")
 	InputOutputs.IsUnmarked("Reader", "Loaded Texts slow", "Reader.Loaded") is false

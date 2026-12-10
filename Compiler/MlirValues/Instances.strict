@@ -1,0 +1,233 @@
+has function EmitFunction
+has position Number
+has creating Texts = List(Text)
+constant Unfilled = InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character"), List(Number), -1)
+constant Built = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
+constant Width = InstructionEntry(InstructionType.FieldLoad, "width", (2, 1, -1))
+constant Loggers = (MemberEntry.LoggerMember, MemberEntry("plain", "Logger", List(InstructionEntry), false), MemberEntry("count", "Number", List(InstructionEntry), false))
+constant Shapes = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), Built, Width)))
+constant MemberBase = 100000
+constant Counted = MemberEntry("count", "Strict/Number", List(InstructionEntry), false)
+constant Ordered = TypeEntry(Traits.Mock, Name = "Strict/A/Ordered", members = List(MemberEntry) + Counted + Traits.Held.First)
+constant Mocking = EmitFunction((Traits.Checker, Traits.Mock), Traits.Mock, MethodEntry.CountingLoop)
+constant Prefixed = TypeEntry(Traits.Mock, members = Traits.Held + MemberEntry("Prefix", "Strict/Text", List(InstructionEntry), true))
+constant Prefixing = EmitFunction((Traits.Checker, Prefixed), Prefixed, MethodEntry.CountingLoop)
+constant Mocked = InstructionEntry.Invoke(1, ("Strict/A/MockCheck", "from", "Strict/A/MockCheck"), List(Number), -1)
+constant Ordering = EmitFunction((Traits.Checker, Ordered), Ordered, MethodEntry.CountingLoop)
+constant Looping = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry.CountingLoop)
+constant Outer = Ownership.Outer
+constant Widened = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("width", "Strict/Number", List(InstructionEntry), false), "None", List(InstructionEntry)))
+constant Sizing = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Outer, Outer, MethodEntry("Run", List(MemberEntry) + MemberEntry("size", "Strict/Number", List(InstructionEntry), false), "None", List(InstructionEntry)))
+constant SelfGuard = ("    %hasSelf = arith.cmpf une, %self, %zero : f64", "    cf.cond_br %hasSelf, ^unpack, ^unpacked", "  ^unpack:")
+constant Named = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (2, 1, -1))
+constant Nesting = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Outer, Outer, MethodEntry.CountingLoop)
+constant Spelled = TypeEntry("Strict/Spelled", List(MemberEntry) + MemberEntry("characters", "Strict/List(Character)", List(InstructionEntry), false), List(MethodEntry))
+constant Spelling = InstructionEntry.Invoke(2, ("Strict/Spelled", "from", "Strict/Spelled", "characters"), 1, -1)
+constant Spelling2 = (InstructionEntry.LoadText(0, "ab"), InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), Spelling)
+constant Spellings = EmitFunction(List(TypeEntry) + Spelled, Spelled, MethodEntry("Run", List(MemberEntry), "None", Spelling2))
+constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
+constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
+IsSeed(name Text) Boolean
+	Traits(Shapes.types).Order(TypeEntry("Strict/Logged", Loggers, List(MethodEntry))).Length is 1
+	Instances(Shapes, 0).IsSeed("width")
+	Instances(Shapes, 0).IsSeed("value") is false
+	name is in function.method.ParameterNames or name is in Traits(function.types).StoredNames(function.type)
+Construct(entry InstructionEntry, typeName Text) Texts
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(0) is "    %t1oz = arith.constant 8 : i64"
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(1).IndexOf("%t1op = func.call @strict_alloc(%t1oz)") is 4
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(2).IndexOf("%t1s0 = llvm.getelementptr %t1op[0]") is 4
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(3) is "    %t1a0 = llvm.load %r0 : !llvm.ptr -> f64"
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(4) is "    llvm.store %t1a0, %t1s0 : f64, !llvm.ptr"
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(5) is Counting.Replace("%s", "%t1s0")
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(6).IndexOf("%t1of = func.call @strict_bits(%t1op)") is 4
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape").Last is "    llvm.store %t1of, %r1 : f64, !llvm.ptr"
+	Instances(Shapes, 1).Construct(Built, "Strict/Character").Length is 2
+	Text.Combine(Instances(Shapes, 1).Construct(Built, "Strict/Error")).IndexOf("@strict_error_bits(") > 0
+	if TypeEntry.ShortName(typeName) is "File" or Layout(function).IsStruct(typeName) is false
+		return Wrap(entry)
+	owner = function.TypeOf(typeName)
+	memory = Memory(function, position)
+	mutable lines = memory.Allocate(Embedded(function).Slots(typeName), "o")
+	for Traits(function.types).Order(owner)
+		lines = lines + MemberValue(entry, owner, value, index)
+	built = lines + memory.EmitBox(Temp("op"), "o", typeName) + function.Store(Temp("of"), "%r" + entry.payload(0))
+	Structs(function, position).Construct(entry, owner, built)
+Wrap(entry InstructionEntry) Texts
+	Instances(Shapes, 1).Wrap(Built).Length > 0
+	Instances(Shapes, 1).Wrap(Unfilled).Length is 2
+	Instances(Mocking, 1).Wrap(Mocked).First.EndsWith("2.0 : f64")
+	Instances(Prefixing, 1).Wrap(Mocked).First.EndsWith("2.0 : f64")
+	Text.Combine(Instances(Spellings, 2).Wrap(Spelling)).IndexOf("@strict_text_list(%t2o)") > 0
+	arguments = PayloadDecoder(entry).Arguments
+	owner = function.TypeOf(PayloadDecoder(entry).Text(1))
+	if arguments.Length > 0
+		return Spread(arguments.First, owner, entry.payload(0))
+	zero = Temp("o")
+	stored = Traits(function.types).Order(owner)
+	isKind = stored.Length is 1 then Traits(function.types).IsSlot(owner, stored.First) else false
+	value = isKind then Traits(function.types).Id(owner.Name) + ".0" else "0.0"
+	("    " + zero + " = arith.constant " + value + " : " + function.Float, function.Store(zero, "%r" + entry.payload(0)))
+Spread(argument Number, owner TypeEntry, target Number) Texts
+	Text.Combine(Instances(Spellings, 2).Spread(1, Spelled, 2)).IndexOf("@strict_text_list(%t2o)") > 0
+	Instances(Shapes, 1).Spread(0, EmitFunction.Shape, 1).Length is 2
+	copied = function.Copy("%r" + argument, "%r" + target, Temp("o"))
+	stored = Traits(function.types).Order(owner)
+	kind = KindFacts(function).KindOf(position, argument)
+	if (stored.Length is 1 and owner.Name is not "Strict/Text" and Helpers.IsTexted(stored.First.typeName, kind)) is false
+		return copied
+	converted = "    " + Temp("x") + " = func.call @strict_text_list(" + Temp("o") + ") : (f64) -> f64"
+	(function.Load(Temp("o"), "%r" + argument), converted, function.Store(Temp("x"), "%r" + target))
+MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Number) Texts
+	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 5)(1).IndexOf(" %r0 ") > 0
+	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Length is 4
+	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(2).EndsWith("%t1d1c, %t1s1 : f64, !llvm.ptr")
+	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1).Last is Written.Replace("%s", "%t1s1")
+	Instances(Nesting, 1).MemberValue(Built, Outer, Outer.members(1), 1)(0).IndexOf("%t1op[1]") > 0
+	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 0).Length is 4
+	arguments = PayloadDecoder(entry).Arguments
+	isKind = Traits(function.types).IsSlot(owner, member)
+	chosen = isKind then -1 else Ownership(function).Argument(entry, member, slot)
+	offset = Embedded(function).Offset(owner, member.Name)
+	target = Memory(function, position).Slot(Temp("op"), offset, "s" + slot)
+	if chosen >= 0
+		source = PairCouples(function, position).Round(member, arguments(chosen), Temp("a" + slot))
+		placed = Embedded(function).Place(owner, member, Temp("a" + slot), Temp("s" + slot))
+		return ((List(Text) + target) + source) + placed
+	written = TypeOps.Pointer.Write(Temp("s" + slot))
+	List(Text) + target + Default(owner, member, Temp("s" + slot), "d" + slot) + written
+Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
+	Instances(Shapes, 1).Default(EmitFunction.Shape, EmitFunction.Shape.members.First, "%s", "d0").Length is 2
+	Instances(Ordering, 1).Default(Ordered, Ordered.members(1), "%s", "d0").First.EndsWith("2.0 : f64")
+	if Traits(function.types).IsSlot(owner, member)
+		return Traits(function.types).Kind(owner, slot, Temp(suffix))
+	named = FieldDefault(function).Name(owner, member)
+	initial = Natives(function.types).Initial(member)
+	if KindShapes(function).FlatKind(member.typeName) is not ""
+		return FlatSlots(function, position).Default(member.typeName, initial, slot, suffix)
+	written = LiteralPool(function, position, named).Literal(initial, slot, suffix)
+	if Embedded(function).IsInline(owner, member) is false
+		return written
+	loaded = function.Load(Temp(suffix + "v"), slot)
+	written + loaded + Embedded(function).Copy(Temp(suffix + "v"), slot, member.typeName)
+Fresh(type TypeEntry, target Text, prefix Text) Texts
+	Instances(Shapes, 0).Fresh(EmitFunction.Shape, "%self", "").Length is 8
+	Instances(Layout.Wrapping.function, 0).Fresh(Layout.Degrees, "%self", "").Length is 2
+	stored = Traits(function.types).Order(type)
+	unset = List(Text) + function.Store("%zero", target)
+	if Layout(function).IsStruct(type.Name) is false
+		return stored.Length is 0 then unset else Default(type, stored.First, target, prefix + "d")
+	memory = Memory(function, position)
+	allocated = memory.Allocate(Embedded(function).Slots(type.Name), prefix + "o")
+	lines = allocated + Embedded(function, position).Inline(type, Temp(prefix + "op"), prefix, creating)
+	lines + memory.Bits(Temp(prefix + "op"), prefix + "o") + function.Store(Temp(prefix + "of"), target)
+Initialize(owner TypeEntry, member MemberEntry, slot Text, prefix Text) Texts
+	Instances(Nesting, 0).Initialize(Outer, Outer.members.First, "%s", "0").Length < 5
+	Instances(Nesting, 0, "Strict/Shape").Initialize(Outer, Outer.members.First, "%s", "0").Last is Written
+	memberType = function.TypeOf(member.typeName)
+	isNested = Layout(function).IsStruct(member.typeName) and memberType.members.Length > 0
+	isFresh = isNested and member.initial.Length is 0 and memberType.Name is not in creating
+	if isFresh and Embedded(function).IsInline(owner, member)
+		return Embedded(function, position).Inline(memberType, slot, prefix + "_", creating)
+	fresh = isFresh then Fresh(memberType, slot, prefix + "_") else List(Text)
+	(isFresh then fresh else Default(owner, member, slot, prefix + "d")) + TypeOps.Pointer.Write(slot)
+Field(entry InstructionEntry) Texts
+	Instances(Shapes, 2).Field(Width).Length is 5
+	if entry.texts is ("Name", "Error")
+		return ErrorName(entry)
+	kind = KindFacts(function).KindOf(position, entry.payload(1))
+	if Layout(function).IsAliased(entry, position)
+		return ByteLanes(function, position).Aliase(entry, kind)
+	slot = Traits(function.types).StoredNames(function.TypeOf(kind)).Index(entry.texts(0))
+	if slot < 0
+		return List(Text) + function.Unsupport("member " + kind + "." + entry.texts(0))
+	memory = Memory(function, position)
+	loaded = List(Text) + function.Load(Temp("i"), "%r" + entry.payload(1)) + memory.Pointer(Temp("i"), "i")
+	loaded + Member(memory, function.TypeOf(kind), slot) + function.Store(Temp("mv"), "%r" + entry.payload(0))
+Member(memory Memory, owner TypeEntry, slot Number) Texts
+	Instances(Shapes, 2).Field(Width)(0) is "    %t2i = llvm.load %r1 : !llvm.ptr -> f64"
+	Instances(Shapes, 2).Field(Width)(1) is "    %t2ip = func.call @strict_ptr(%t2i) : (f64) -> !llvm.ptr"
+	Instances(Shapes, 2).Field(Width)(2) is "    %t2m = llvm.getelementptr %t2ip[0] : (!llvm.ptr) -> !llvm.ptr, f64"
+	Instances(Shapes, 2).Field(Width)(3) is "    %t2mv = llvm.load %t2m : !llvm.ptr -> f64"
+	Instances(Shapes, 2).Field(Width)(4) is "    llvm.store %t2mv, %r2 : f64, !llvm.ptr"
+	Instances(Shapes, 2).Field(Named) is Instances(Shapes, 2).ErrorName(Named)
+	Instances(Shapes, 2).Field(InstructionEntry(Width.kind, "h", (2, 1, -1)))(0).IndexOf("member Shape.h") > 0
+	Text.Combine(Instances(Embedded.Boxer, 4).Field(Embedded.Boxing.instructions(4))).IndexOf("%t4ip[2]") > 0
+	Text.Combine(Instances(Embedded.Boxer, 5).Field(Embedded.Reading)).IndexOf("@strict_bits(%t5m)") > 0
+	Embedded(function, memory.position).Read(owner, Traits(function.types).Order(owner)(slot), Temp("ip"), "m")
+Unpacked Texts
+	Instances(Looping, 0).Unpacked.Length is 10
+	Instances(Looping, 0).Unpacked.Last is "  ^unpacked:"
+	Instances(Sizing, 0).Unpacked.Length < Instances(Nesting, 0).Unpacked.Length
+	if Layout(function).IsStruct(function.type.Name) is false or Traits(function.types).Order(function.type).Length is 0
+		return Aliased
+	memory = Memory(function, -1)
+	mutable lines = List(Text) + function.Load("%self", "%instance") + SelfGuard + memory.Pointer("%self", "self")
+	for Traits(function.types).Order(function.type)
+		if value.Name is not in function.method.ParameterNames
+			loaded = Embedded(function, -1).Read(function.type, value, memory.Temp("selfp"), "u" + index)
+			lines = lines + loaded + function.Store(memory.Temp("u" + index + "v"), "%v_" + value.Name)
+	lines + ("    cf.br ^unpacked", "  ^unpacked:")
+ErrorName(entry InstructionEntry) Texts
+	Instances(Shapes, 2).ErrorName(Named)(0) is "    %t2e = llvm.load %r1 : !llvm.ptr -> f64"
+	Instances(Shapes, 2).ErrorName(Named)(2) is "    llvm.store %t2n, %r2 : f64, !llvm.ptr"
+	Instances(Looping, 0).Unpacked(0) is "    %self = llvm.load %instance : !llvm.ptr -> f64"
+	Instances(Looping, 0).Unpacked(4) is "    %t-1selfp = func.call @strict_ptr(%self) : (f64) -> !llvm.ptr"
+	Instances(Looping, 0).Unpacked(5) is "    %t-1u0 = llvm.getelementptr %t-1selfp[0] : (!llvm.ptr) -> !llvm.ptr, f64"
+	Instances(Looping, 0).Unpacked(6) is "    %t-1u0v = llvm.load %t-1u0 : !llvm.ptr -> f64"
+	Instances(Looping, 0).Unpacked(7) is "    llvm.store %t-1u0v, %v_width : f64, !llvm.ptr"
+	Instances(Shapes, 2).ErrorName(Named).Index("    %t2n = func.call @strict_error_name(%t2e) : (f64) -> f64") is 1
+	named = "    " + Temp("n") + " = func.call @strict_error_name(" + Temp("e") + ") : (f64) -> f64"
+	(function.Load(Temp("e"), "%r" + entry.payload(1)), named, function.Store(Temp("n"), "%r" + entry.payload(0)))
+Aliased Texts
+	Instances(Layout.Wrapping.function, 0).Aliased.Length is 2
+	Instances(Layout.Wrapping.function, 0).Aliased.First is "    %talias0 = llvm.load %instance : !llvm.ptr -> f64"
+	Instances(Widened, 0).Aliased.Length is 0
+	Instances(PairCouples.Own.function, 0).Aliased.Length is 5
+	if KindShapes(function).IsCoupled(function.type.Name) or KindShapes(function).IsPacked(function.type.Name)
+		return ByteLanes(function, 0).Unpacked
+	mutable lines = List(Mutable(Text))
+	for Traits(function.types).Order(function.type)
+		if value.Name is not in function.method.ParameterNames
+			lines = lines + function.Copy("%instance", "%v_" + value.Name, "%talias" + index)
+	lines
+ReferencedConstants List(MemberEntry)
+	Instances(Checks.FlatRead.function, 2).ReferencedConstants.Length is 0
+	Instances(Widened, 0).Unpacked(5) is "    cf.br ^unpacked"
+	Instances(Layout.Wrapping.function, 0).Unpacked is Instances(Layout.Wrapping.function, 0).Aliased
+	Instances(Layout.Wrapping.function, 0).Aliased(1) is "    llvm.store %talias0, %v_number : f64, !llvm.ptr"
+	Instances(Shapes, 1).Construct(Built, "Strict/Character")(0) is "    %t1o = llvm.load %r0 : !llvm.ptr -> f64"
+	Instances(Shapes, 1).Construct(Built, "Strict/Character").Last is "    llvm.store %t1o, %r1 : f64, !llvm.ptr"
+	Instances(Shapes, 0).ReferencedConstants.Length is 0
+	for function.type.members
+		if value.IsConstant and IsReferenced(value.Name)
+			value
+IsReferenced(name Text) Boolean
+	Instances(ElementOps.Later.function, 2).IsReferenced("items")
+	Instances(ElementOps.Later.function, 2).IsReferenced("items(0)") is false
+	Instances(ByteLanes.Collecting, 0).IsReferenced("colors")
+	Instances(Shapes, 0).IsReferenced("width") is false
+	for function.method.instructions
+		if value.kind is in (InstructionType.IndexCall, InstructionType.LoadVariableToRegister) and value.texts(0) is name
+			return true
+	false
+Constants Texts
+	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(6).IndexOf("@strict_bits(%t0op)") > 0
+	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(2).IndexOf("%t0s0 = llvm.getelementptr %t0op") is 4
+	Instances(Layout.Wrapping.function, 0).Fresh(Layout.Degrees, "%s", "")(0).IndexOf("%t0dc") is 4
+	Instances(Nesting, 0).Initialize(Outer, Outer.members(0), "%s", "0")(1).IndexOf("%t00_0dc") is 4
+	Instances(Nesting, 0, "Strict/Shape").Initialize(Outer, Outer.members(0), "%s", "0")(0).IndexOf("%t00dc") is 4
+	Instances(Shapes, 0).Constants.Length is 0
+	mutable lines = List(Mutable(Text))
+	for ReferencedConstants
+		initial = Natives(function.types).Initial(value)
+		lines = lines + LiteralPool(function, MemberBase + index).Literal(initial, "%v_" + value.Name, "")
+	lines
+Temp(suffix Text) Text
+	Instances(Nesting, 1).Default(Outer, Outer.members(1), "%s", "")(1) is "    llvm.store %t1c, %s : f64, !llvm.ptr"
+	Instances(Nesting, 1).Default(Outer, Outer.members(0), "%s", "")(2) is "    %t1v = llvm.load %s : !llvm.ptr -> f64"
+	Instances(Nesting, 1).Default(Outer, Outer.members(0), "%s", "")(4) is "    %t1vn = arith.constant 8 : i64"
+	Instances(Shapes, 0).Fresh(GpuNumberSamples.Numbered, "%s", "").Last.IndexOf("%zero, %s :") is 15
+	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "")(0) is "    %t0oz = arith.constant 8 : i64"
+	Instances(Shapes, 0).Fresh(Shapes.type, "%s", "").Last is "    llvm.store %t0of, %s : f64, !llvm.ptr"
+	Instances(Shapes, 1).Temp("o") is "%t1o"
+	"%t" + position + suffix

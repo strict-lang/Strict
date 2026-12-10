@@ -19,8 +19,12 @@ CacheFile Text
 	NativeCache("test", ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
 	NativeCache("build", ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
 	NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))) + ".nativecache"
-Key Text
-	"3\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
+Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS")) Text
+	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
+	Adding.Key("0") is not Adding.Key("all")
+	Adding.Key("0", "") is not Adding.Key("0", "1")
+	settings = BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols
+	"4\t" + settings + "\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache("build", ("Examples/Sum.strict", ".", "web")).Output is "./Examples/Release/Web/Sum.html"
 	program = command is "build" and NativeBuild.IsProgram(rest(0))
@@ -42,7 +46,9 @@ Message Text
 	prefix = command is "test" then "Tests up to date: " else "Up to date: "
 	prefix + source + changed + " < " + Path(executable).FileName.text + built
 IsCurrent Boolean
-	if IsEnabled is false or File(CacheFile).Exists is false or File(Output).Exists is false
+	if Intermediates.Stage(Process.Variable("STRICT_STAGE")) is not "" or IsEnabled is false
+		return false
+	if File(CacheFile).Exists is false or File(Output).Exists is false
 		return false
 	lines = File(CacheFile).ReadLines
 	lines.Length > 1 and lines.Length % 2 is 1 and lines.First is Key and Matches(lines.Slice(1, lines.Length - 1))
@@ -54,7 +60,7 @@ Matches(lines Texts) Boolean
 			return false
 	true
 Save(inputs Texts)
-	if IsEnabled and Matches(inputs)
+	if IsEnabled and Intermediates.Stage(Process.Variable("STRICT_STAGE")) is "" and Matches(inputs)
 		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache("test", ("Math", ".", "native")).Inputs(List(Text))
@@ -66,7 +72,7 @@ Inputs(sources Texts) Texts
 	shell = web.Shell(NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))))
 	extra = shell.EndsWith(".shell.html") then List(Text) + shell else List(Text)
 	webInputs = "web" is in NativeCompiler.Options(rest) then (rest(1) + Wgsl, rest(1) + Script, shell) else extra
-	inputs = sources + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
+	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
 	command is "test" then inputs else inputs + (Path(source).PathOnly.text + "/Content/**")
 Files Texts slow
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
@@ -98,12 +104,12 @@ Snapshot(paths Texts) Texts
 Value(path Text) Text
 	NativeCache("build", ("Math/Vector3.strict", ".")).Value("Math/**") is "" + Directory.ReadModified("Math")
 	NativeCache("build", ("Math/Vector3.strict", ".")).Value("Math/") is ""
-	if path.EndsWith("/**")
-		return "" + Directory.ReadModified(path.Substring(0, path.Length - 3))
-	if path.EndsWith("/")
-		return Text.Combine(BuildOutput.Packages(path), "\t")
+	listed = path is "*.strict" then NamedFiles.Project(List(Text) + rest(0)).files.Sorted else BuildOutput.Packages(path)
+	if path is "*.strict" or path.EndsWith("/")
+		return Text.Combine(listed, "\t")
 	if path.EndsWith("/*") is false
-		return "" + File(path).Modified
+		target = path.EndsWith("/**") then path.Replace("/**", "") else path
+		return "" + (target is path then BinarySources.Track(target) else Directory.ReadModified(target))
 	folder = path.Substring(0, path.Length - 2)
 	mutable files = List(Text)
 	for ("*.strict", "*.c", "*.h", "*.m", "*.flags", "*.ico")

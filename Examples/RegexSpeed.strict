@@ -29,6 +29,7 @@ Keep(lines Texts, regex Regex) Number
 			1
 Find(lines Texts) Number
 	RegexSpeed.Find(("constant Wait = 1", "x")) is 1
+	RegexSpeed.Find((" constant Wait = 1", "x", "y")) is 1
 	for lines
 		if value.IndexOf("constant ") >= 0
 			1

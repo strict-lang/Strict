@@ -2,12 +2,27 @@ has entry TypeEntry
 constant Sizing = TypeSource(TypeEntry("Strict/Math/Size", List(MemberEntry), List(MethodEntry)))
 constant Projected = "Compiler/output/Projected"
 constant InternalPackages = ("Compiler", "Runtime", "Bytecode", "Expressions")
+IsInternalPath(path Text) Boolean
+	TypeSource.IsInternalPath("Compiler/Reader.strict")
+	TypeSource.IsInternalPath("./Bytecode/Binary/Platform.strict")
+	TypeSource.IsInternalPath("Demo/Reader.strict") is false
+	for Path(path).PathOnly.text.Split("/")
+		if value is in InternalPackages
+			return true
+	false
 Root Text slow
 	TypeSource.Root is "."
 	if File("Any.strict").Exists
 		return "."
 	folder = Path(Process.Current.executable.Replace("\\", "/")).PathOnly.text
 	File(folder + "/Any.strict").Exists then folder else Path(folder).PathOnly.text
+Spell(root Text) Text slow
+	TypeSource.Spell(".") is "." and TypeSource.Spell(Directory.Current + "/") is "."
+	TypeSource.Spell("C:\x\Strict\\") is "C:/x/Strict"
+	TypeSource.Spell("./Math") is TypeSource.Absolute("Math")
+	slashed = TypeSource.Absolute(root)
+	whole = slashed.EndsWith("/") then slashed.Substring(0, slashed.Length - 1) else slashed
+	whole.Lower is TypeSource.Absolute(TypeSource.Root).Lower then TypeSource.Root else whole
 Locate(folder Text) Text slow
 	Sizing.Locate("./Fonts") is "Math/Size.strict"
 	TypeSource(TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))).Locate("") is "List.strict"
@@ -38,12 +53,27 @@ Absolute(path Text) Text
 	Sizing.Absolute("C:/a/b.strict") is "C:/a/b.strict"
 	Sizing.Absolute("./a.strict") is Directory.Current.Replace("\\", "/") + "/a.strict"
 	Sizing.Absolute(".") is Directory.Current.Replace("\\", "/")
+	Sizing.Absolute("C:/a/x/../b.strict") is "C:/a/b.strict"
+	Sizing.Absolute("Math/../a.strict") is Directory.Current.Replace("\\", "/") + "/a.strict"
 	slashed = path.Replace("\\", "/")
 	if slashed.IndexOf(":") is 1 or slashed.StartsWith("/")
-		return slashed
+		return Collapse(slashed)
 	inside = slashed.StartsWith("./") then slashed.Substring(2) else slashed
 	current = Directory.Current.Replace("\\", "/")
-	inside is "." then current else current + "/" + inside
+	inside is "." then current else Collapse(current + "/" + inside)
+Collapse(path Text) Text
+	Sizing.Collapse("C:/a/b/../c/./d.strict") is "C:/a/c/d.strict"
+	Sizing.Collapse("C:/a/../../b") is "C:/b" and Sizing.Collapse("/home/a/../b") is "/home/b"
+	Sizing.Collapse("C:/a/b.strict") is "C:/a/b.strict" and Sizing.Collapse("C:/a/.git/b") is "C:/a/.git/b"
+	if path.IndexOf("/.") < 0
+		return path
+	mutable kept = List(Mutable(Text))
+	for path.Split("/")
+		if value is ".." and kept.Length > 1
+			kept = kept.Slice(0, kept.Length - 1)
+		else if value is not in (".", "..")
+			kept.Add(value)
+	Text.Combine(kept, "/")
 Case(path Text) Text slow
 	Sizing.Case("number") is "Number.strict" and Sizing.Case("Examples/sum.STRICT") is "Examples/Sum.strict"
 	Sizing.Case("Missing") is "Missing" and Sizing.Case("Examples") is "Examples"

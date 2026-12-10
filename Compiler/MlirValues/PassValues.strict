@@ -1,0 +1,144 @@
+has function EmitFunction
+has position Number
+constant IndexLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"))
+constant WrappedIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"), InstructionEntry.Binary(InstructionType.Modulo, (1, 2, 3)))
+constant DividedRead = (InstructionEntry(InstructionType.IndexCall, "numbers", (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"), InstructionEntry.Binary(InstructionType.Divide, (4, 2, 6)))
+constant DividedWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
+constant Wrapping = IndexLoop + WrappedIndex + DividedRead + DividedWritten
+constant Wrapped = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Wrapped", (StepFacts.Items, LoopSamples.Offset), "Strict/List(Number)", Wrapping), Float = "f32", Guarded = 2)
+constant Wraps = PassValues(Wrapped, 5)
+constant Doubled = PassValues(EmitFunction(Wrapped, Float = "f64"), 2)
+constant DivisorChecks = ("    %qe = llvm.load %v_offset_e : !llvm.ptr -> i64", "    %qm = arith.cmpi eq, %b, %qe : i64", "    %qk = arith.constant 4294967296 : i64", "    %ql = arith.cmpi ult, %a, %qk : i64")
+constant FastCondition = ("    %qp = arith.cmpi ne, %m_offset, %inexact : i64", "    %qa = arith.andi %qm, %ql : i1", "    %qb = arith.andi %qa, %qp : i1", "    cf.cond_br %qb, ^qfast, ^qslow")
+constant FastMultiply = ("  ^qfast:", "    %qx = arith.trunci %a : i64 to i32", "    %qw = arith.trunci %m_offset : i64 to i32", "    %qt:2 = arith.mului_extended %qx, %qw : i32", "    %qr = arith.subi %qx, %qt#1 : i32")
+constant ShiftLoaded = ("    %qo = arith.constant 32 : i64", "    %qn = arith.constant 40 : i64", "    %qf = arith.shrui %m_offset, %qo : i64", "    %qc = arith.trunci %qf : i64 to i8", "    %qy = arith.extui %qc : i8 to i32")
+constant ShiftsApplied = ("    %qu = arith.shrui %m_offset, %qn : i64", "    %qv = arith.trunci %qu : i64 to i32", "    %qg = arith.shrui %qr, %qy : i32", "    %qh = arith.addi %qt#1, %qg : i32", "    %qz = arith.shrui %qh, %qv : i32")
+constant FastDivided = ("    %qq = arith.extui %qz : i32 to i64", "    cf.br ^qdivided(%qq : i64)")
+constant SlowDivided = ("  ^qslow:", "    %qs = arith.divsi %a, %b : i64", "    cf.br ^qdivided(%qs : i64)", "  ^qdivided(%q: i64):")
+constant Branched = DivisorChecks + FastCondition + FastMultiply + ShiftLoaded + ShiftsApplied + FastDivided + SlowDivided
+constant OffsetPositive = ("    %e_offset_a = arith.cmpi sge, %e_offset, %one : i64", "    llvm.intr.assume %e_offset_a : i1")
+constant OffsetLimited = ("    %e_offset_l = arith.constant 2147483648 : i64", "    %e_offset_b = arith.cmpi sle, %e_offset, %e_offset_l : i64", "    llvm.intr.assume %e_offset_b : i1")
+constant MultiplierExact = ("    %m_offset_a = arith.cmpi ne, %m_offset, %inexact : i64", "    llvm.intr.assume %m_offset_a : i1")
+constant Bounds = OffsetPositive + OffsetLimited + MultiplierExact
+constant FlagComputed = ("    %e_offset_s = arith.constant -9223372036854775808 : i64", "    %e_offset_w = arith.cmpi ne, %e_offset, %e_offset_s : i64", "    %e_offset_q = arith.extui %e_offset_w : i1 to i64")
+constant FlagStored = ("    llvm.store %e_offset, %v_offset_e : i64, !llvm.ptr", "    llvm.store %e_offset_q, %v_offset_q : i64, !llvm.ptr")
+constant Flagged = FlagComputed + FlagStored
+Header Text
+	PassValues(Wrapped, 2).Header is ", %results: i64, %e_offset: i64, %m_offset: i64) attributes {nvvm.kernel} {"
+	Doubled.Header is ", %results: i64) attributes {nvvm.kernel} {"
+	mutable text = ", %results: i64"
+	for GpuCheck(function, position).Free
+		if function.Float is "f32" and KernelChoice(function, position).IsDeviceList(value) is false
+			text = text + ", %e_" + value + ": i64, %m_" + value + ": i64"
+	text + ") attributes {nvvm.kernel} {"
+Given(name Text, slot Text) Texts
+	Wraps.Given("offset", "%v_offset")(1) is "    %e_offset_w = arith.cmpi ne, %e_offset, %e_offset_s : i64"
+	Doubled.Given("offset", "%v_offset").Length is 0
+	Wraps.Given("offset", "%v_offset") is Flagged
+	if function.Float is not "f32"
+		return List(Text)
+	exact = "%e_" + name
+	sentinel = TypeOps.Integer.Constant(exact + "_s", "-9223372036854775808")
+	whole = "    " + exact + "_w = arith.cmpi ne, " + exact + ", " + exact + "_s : i64"
+	known = "    " + exact + "_q = arith.extui " + exact + "_w : i1 to i64"
+	(sentinel, whole, known) + ExactMath(function, position).Set(exact, exact + "_q", slot)
+Candidate(slot Text) Text
+	Wraps.Candidate("%r2") is "offset"
+	PassValues(Wrapped, 9).Candidate("%r6") is "offset"
+	PassValues(EmitFunction(Wrapped, Guarded = -1), 5).Candidate("%r2") is ""
+	if function.Guarded < 0 or slot.StartsWith("%r") is false
+		return ""
+	register = slot.Substring(2) to Number
+	writer = KindFacts(function).Writer(position, register)
+	isDivided = writer > function.Guarded and function.method.instructions(writer).kind is InstructionType.Divide
+	source = isDivided then function.method.instructions(writer).payload(2) else register
+	origins = OriginTrace(function, function.Guarded).Origins(isDivided then writer else position, source)
+	free = GpuCheck(function, function.Guarded).Free
+	origins.Length is 1 and origins(0) is in free then origins(0) else ""
+Divide(numerator Text, divisor Text, slot Text, quotient Text) Texts
+	PassValues(Wrapped, 3).Divide("%a", "%b", "%r2", "%q") is ("    %q = arith.divsi %a, %b : i64")
+	Wraps.Divide("%a", "%b", "%r2", "%q").Last is "  ^qdivided(%q: i64):"
+	Wraps.Divide("%a", "%b", "%r2", "%q")(8) is "  ^qfast:"
+	Wraps.Divide("%a", "%b", "%r2", "%q") is Branched
+	name = Candidate(slot)
+	divided = " = arith.divsi " + numerator + ", " + divisor + " : i64"
+	if name is ""
+		return List(Text) + ("    " + quotient + divided)
+	slow = ("  " + Label(quotient) + "slow:", "    " + quotient + "s" + divided, Join(quotient, quotient + "s"))
+	chosen = Chosen(numerator, divisor, name, quotient) + Magic(numerator, name, quotient)
+	(chosen + slow) + ("  " + Label(quotient) + "divided(" + quotient + ": i64):")
+Chosen(numerator Text, divisor Text, name Text, quotient Text) Texts
+	Wraps.Chosen("%a", "%b", "offset", "%q").Last is "    cf.cond_br %qb, ^qfast, ^qslow"
+	exact = TypeOps.Integer.Load(quotient + "e", "%v_" + name + "_e")
+	same = Line(quotient, "m", "cmpi eq, " + divisor + ", " + quotient + "e : i64")
+	limit = TypeOps.Integer.Constant(quotient + "k", "4294967296")
+	fits = Line(quotient, "l", "cmpi ult, " + numerator + ", " + quotient + "k : i64")
+	known = Line(quotient, "p", "cmpi ne, %m_" + name + ", %inexact : i64")
+	both = Line(quotient, "a", "andi " + quotient + "m, " + quotient + "l : i1")
+	all = Line(quotient, "b", "andi " + quotient + "a, " + quotient + "p : i1")
+	branch = "    cf.cond_br " + quotient + "b, " + Label(quotient) + "fast, " + Label(quotient) + "slow"
+	(exact, same, limit, fits, known, both, all, branch)
+Magic(numerator Text, name Text, temp Text) Texts
+	Wraps.Magic("%a", "offset", "%q").Last is "    cf.br ^qdivided(%qq : i64)"
+	Wraps.Magic("%a", "offset", "%q")(3) is "    %qt:2 = arith.mului_extended %qx, %qw : i32"
+	magic = "%m_" + name
+	narrowed = Line(temp, "x", "trunci " + numerator + " : i64 to i32")
+	multiplier = Line(temp, "w", "trunci " + magic + " : i64 to i32")
+	high = "    " + temp + "t:2 = arith.mului_extended " + temp + "x, " + temp + "w : i32"
+	rest = Line(temp, "r", "subi " + temp + "x, " + temp + "t#1 : i32")
+	(("  " + Label(temp) + "fast:", narrowed, multiplier, high, rest) + Shift(magic, temp)) + Join(temp, temp + "q")
+Shift(magic Text, temp Text) Texts
+	Wraps.Shift("%m", "%q")(3) is "    %qc = arith.trunci %qf : i64 to i8"
+	constants = (TypeOps.Integer.Constant(temp + "o", "32"), TypeOps.Integer.Constant(temp + "n", "40"))
+	first = Line(temp, "f", "shrui " + magic + ", " + temp + "o : i64")
+	narrowed = Line(temp, "c", "trunci " + temp + "f : i64 to i8")
+	widened = Line(temp, "y", "extui " + temp + "c : i8 to i32")
+	second = Line(temp, "u", "shrui " + magic + ", " + temp + "n : i64")
+	last = Line(temp, "v", "trunci " + temp + "u : i64 to i32")
+	halved = Line(temp, "g", "shrui " + temp + "r, " + temp + "y : i32")
+	added = Line(temp, "h", "addi " + temp + "t#1, " + temp + "g : i32")
+	shifted = Line(temp, "z", "shrui " + temp + "h, " + temp + "v : i32")
+	quotient = Line(temp, "q", "extui " + temp + "z : i32 to i64")
+	constants + (first, narrowed, widened, second, last, halved, added, shifted, quotient)
+Line(quotient Text, suffix Text, operation Text) Text
+	Wraps.Line("%q", "m", "cmpi eq, %a, %b : i64") is "    %qm = arith.cmpi eq, %a, %b : i64"
+	"    " + quotient + suffix + " = arith." + operation
+Label(temp Text) Text
+	Wraps.Label("%q") is "^q"
+	Wraps.Candidate("%r0") is ""
+	Wraps.Candidate("%r1") is ""
+	"^" + temp.Substring(1)
+Join(temp Text, result Text) Text
+	Wraps.Join("%q", "%qs") is "    cf.br ^qdivided(%qs : i64)"
+	Wraps.Candidate("%v2") is ""
+	"    cf.br " + Label(temp) + "divided(" + result + " : i64)"
+Divisors Texts
+	PassValues(Wrapped, 2).Divisors is ("offset")
+	PassValues(EmitFunction(Wrapped, Guarded = -1), 2).Divisors.Length is 0
+	mutable names = List(Mutable(Text))
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		isDivision = entry.kind is in (InstructionType.Divide, InstructionType.Modulo)
+		divisor = isDivision then PassValues(function, value).Candidate("%r" + entry.payload(2)) else ""
+		names = divisor is "" then names else names + divisor
+	names.Unique
+Assumed Texts
+	PassValues(Wrapped, 2).Assumed.First is "    %e_offset_a = arith.cmpi sge, %e_offset, %one : i64"
+	PassValues(Wrapped, 2).Assumed(1) is "    llvm.intr.assume %e_offset_a : i1"
+	PassValues(Wrapped, 2).Assumed.Last is "    llvm.intr.assume %m_offset_a : i1"
+	mutable lines = List(Mutable(Text))
+	for Divisors
+		lines = lines + Bound(value)
+	lines
+Bound(name Text) Texts
+	PassValues(Wrapped, 2).Bound("offset")(3) is "    %e_offset_b = arith.cmpi sle, %e_offset, %e_offset_l : i64"
+	PassValues(Wrapped, 2).Assumed is Bounds
+	exact = "%e_" + name
+	magic = "%m_" + name
+	positive = (Line(exact, "_a", "cmpi sge, " + exact + ", %one : i64"), Assumption(exact + "_a"))
+	limit = TypeOps.Integer.Constant(exact + "_l", "2147483648")
+	below = (limit, Line(exact, "_b", "cmpi sle, " + exact + ", " + exact + "_l : i64"), Assumption(exact + "_b"))
+	positive + below + (Line(magic, "_a", "cmpi ne, " + magic + ", %inexact : i64"), Assumption(magic + "_a"))
+Assumption(condition Text) Text
+	Wraps.Assumption("%c") is "    llvm.intr.assume %c : i1"
+	"    llvm.intr.assume " + condition + " : i1"

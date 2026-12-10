@@ -1,0 +1,8 @@
+has keeper Keeper
+constant Sample = Closet(Drawer(2))
+Store(text Text) Number
+	Sample.Store("a") is 3
+	keeper.Put(text)
+StoreAll(lines Texts) Number
+	Sample.StoreAll(("a", "b", "c")) is 5
+	keeper.Put(lines)

@@ -6,6 +6,8 @@ constant Detailed = VmValue("Strict/ErrorWithValue", 0, "", (DimensionError, One
 constant Wrapped = VmValue.OfList(List(VmValue) + Letter)
 constant EmptyTextList = VmValue.OfList(List(VmValue) + VmValue.OfText(""))
 constant Undefined = VmValue.OfNumber(0 / 0)
+constant Lazy = ("$Constant", "$Computing")
+constant Unset = VmValue("Strict/Cat", 0, "", OneTwo.items + VmValue(Lazy.First, 0, "0", List(VmValue)))
 Result(kind Number, left VmValue, right VmValue) VmValue
 	Result(InstructionType.Add, VmValue.OfNumber(3), VmValue.OfNumber(4)).number is 7
 	Result(InstructionType.LessThan, VmValue.OfNumber(3), VmValue.OfNumber(4)).IsTrue
@@ -42,11 +44,11 @@ IsOrdered(isLess Boolean, left VmValue, right VmValue) Boolean
 	IsOrdered(true, VmValue.OfNumber(10), Letter)
 	IsOrdered(true, VmValue.OfNumber(2), VmValue.OfNumber(1)) is false
 	IsOrdered(false, VmValue.OfNumber(1), VmValue.OfNumber(2)) is false
+	IsOrdered(true, VmValue.EmptyList, VmValue.OfNumber(1)) is false
+	IsOrdered(true, OneTwo, VmValue.OfNumber(1)) is false and IsOrdered(true, VmValue.None, VmValue.OfNumber(1)) is false
 	if left.kind is "Text"
 		return isLess then left.text < right.text else right.text < left.text
-	leftNumber = left.items.Length is 0 then left.number else Comparable(left).number
-	rightNumber = right.items.Length is 0 then right.number else Comparable(right).number
-	isLess then leftNumber < rightNumber else leftNumber > rightNumber
+	isLess then left.Amount < right.Amount else left.Amount > right.Amount
 KindName(kind Text) Text
 	KindName("Strict/List(Number)") is "List" and KindName("Number") is "Number"
 	KindName("Strict/Examples/Pair") is "Pair"
@@ -59,6 +61,9 @@ IsSame(left VmValue, right VmValue) Boolean
 	IsSame(EmptyTextList, DimensionError) is false and IsSame(DimensionError, EmptyTextList) is false
 	IsSame(VmValue("Strict/Content/Cat", 0, "", OneTwo.items), VmValue("Strict/Cat", 0, "", OneTwo.items))
 	IsSame(VmValue("Strict/Dog", 0, "", OneTwo.items), VmValue("Strict/Cat", 0, "", OneTwo.items)) is false
+	IsSame(Undefined, Undefined) is false
+	if left is right
+		return left.kind is not "Number" or left.number is left.number
 	if left.kind is right.kind and left.kind is in ("Number", "Text", "Boolean", "None")
 		return left.kind is "Text" then left.text is right.text else left.number is right.number
 	compared = Comparable(left)
@@ -70,13 +75,16 @@ IsSame(left VmValue, right VmValue) Boolean
 IsAlike(left VmValue, right VmValue) Boolean
 	IsAlike(OneTwo, OneTwo) and IsAlike(OneTwo, VmValue.OfList(List(VmValue))) is false
 	IsAlike(VmValue("Strict/A/Cat", 0, "", List(VmValue)), VmValue("Strict/Cat", 0, "", List(VmValue)))
+	IsAlike(Unset, VmValue("Strict/Cat", 0, "", OneTwo.items + Letter))
+	IsAlike(VmValue(Unset, items = OneTwo.items + Letter), Unset)
+	IsAlike(Unset, VmValue("Strict/Cat", 0, "", Wrapped.items + OneTwo.items)) is false
 	if left is right
 		return true
 	isShaped = left.number is right.number and left.text is right.text and left.items.Length is right.items.Length
 	if isShaped is false or TypeEntry.ShortName(left.kind) is not TypeEntry.ShortName(right.kind)
 		return false
 	for left.items
-		if IsSame(value, right.items(index)) is false
+		if IsSame(value, right.items(index)) is false and value.kind is not in Lazy and right.items(index).kind is not in Lazy
 			return false
 	true
 Comparable(operand VmValue) VmValue
@@ -117,7 +125,7 @@ Mix(kind Number, left VmValue, right VmValue) VmValue
 	Mix(InstructionType.Subtract, VmValue.OfNumber(3), VmValue.OfList(List(VmValue) + VmValue.OfNumber(1))).number is 2
 	Mix(InstructionType.Multiply, VmValue.OfNumber(3), VmValue.OfList(List(VmValue) + VmValue.OfNumber(2))).number is 6
 	Mix(InstructionType.Subtract, VmValue.OfNumber(3), OneTwo) is DimensionError
-	Mix(InstructionType.Subtract, VmValue.OfText("ab"), OneTwo).number is 0
+	Mix(InstructionType.Subtract, VmValue.None, VmValue.OfNumber(0)).number is not 0
 	isValue = left.kind is not in ("Text", "List") and right.kind is not in ("Text", "List")
 	if isValue and (left.kind is "Strict/Error" or right.kind is "Strict/Error")
 		return left.kind is "Strict/Error" then left else right
@@ -127,7 +135,7 @@ Mix(kind Number, left VmValue, right VmValue) VmValue
 		return kind is InstructionType.Subtract then Remove(left, right) else Zip(kind, left, right)
 	if left.kind is "Number" and right.kind is "List"
 		return right.items.Length is 1 then Calculate(kind, left, right.items.First) else DimensionError
-	Compute(kind, left.number, right.number)
+	Compute(kind, left.Amount, right.Amount)
 Compute(kind Number, left Number, right Number) VmValue
 	Compute(InstructionType.Divide, 6, 4).number is 1.5
 	number = Numeric(kind, left, right)
@@ -157,14 +165,15 @@ Add(left VmValue, right VmValue) VmValue
 		return VmValue.OfList(List(VmValue) + left + right.items)
 	if left.kind is "Text" or right.kind is "Text"
 		return VmValue.OfText(left to Text + right to Text)
-	VmValue.OfNumber(left.number + right.number)
+	VmValue.OfNumber(left.Amount + right.Amount)
 Remove(elements VmValue, element VmValue) VmValue
 	Remove(OneTwo, VmValue.OfNumber(1)).items.First.number is 2
 	Remove(OneTwo, OneTwo).Length is 0
+	Remove(VmValue.OfList(List(VmValue) + Unset), VmValue(Unset, items = OneTwo.items + Letter)).Length is 0
 	unwanted = element.kind is "List" then element.items else List(VmValue) + element
 	mutable remaining = List(Mutable(VmValue))
 	for elements.items
-		if value is not in unwanted
+		if ValueSearch(unwanted).Index(value) < 0
 			remaining.Add(value)
 	VmValue.OfList(remaining)
 Concatenate(left VmValue, others List(VmValue)) VmValue
@@ -195,7 +204,7 @@ Zip(kind Number, left VmValue, right VmValue) VmValue
 	length = left.items.Length is 0 or left.items.Length > others.Length then left.items.Length else others.Length
 	mutable results = List(Mutable(VmValue))
 	for length
-		results.Add(Compute(kind, Element(left.items, index).number, Element(others, index).number))
+		results.Add(Compute(kind, Element(left.items, index).Amount, Element(others, index).Amount))
 	VmValue.OfList(results)
 Element(items List(VmValue), position Number) VmValue
 	Element(OneTwo.items, 1).number is 2

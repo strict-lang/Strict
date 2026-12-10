@@ -1,0 +1,8 @@
+has seconds = 600
+has labels = List(Text)
+has limit = 0
+IsValid Boolean
+	ToolOptions(600).seconds is 600 and ToolOptions(600).limit is 0
+	ToolOptions(limit = 2).limit is 2 and ToolOptions(seconds = 10).seconds is 10
+	ToolOptions(limit = 2).IsValid
+	seconds > 0 and labels.Length >= 0 and limit >= 0

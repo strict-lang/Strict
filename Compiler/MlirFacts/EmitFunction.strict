@@ -1,0 +1,163 @@
+has types List(TypeEntry)
+has type TypeEntry
+has method MethodEntry
+has lineSlots Numbers = List(Number)
+has FastLoop Number = -1
+has Packing Text = ""
+has Float Text = "f64"
+has Group Number = -1
+has Guarded Number = -1
+has typeIndex Dictionary(Text, Number) = Dictionary(Text, Number)
+has safeCalls Dictionary(Text, Number) = Dictionary(Text, Number)
+has IsDeferred Boolean = false
+has Whole Texts = List(Text)
+has kindTable KindTable = KindTable.Empty
+has body Emitting = UnwiredBody
+constant Iterated = "for"
+constant ElementAt = " : (!llvm.ptr, i64) -> !llvm.ptr, "
+constant OperatorNames = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
+constant WholeFailure = "    %wfailed = llvm.alloca %one x !llvm.array<9 x i64> : (i64) -> !llvm.ptr"
+constant OperatorWords = ("Plus", "Minus", "Times", "Divide", "Modulo", "Power", "Less", "More", "AtMost", "AtLeast")
+constant Counter = EmitFunction(List(TypeEntry), TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry)), MethodEntry.CountingLoop)
+constant CounterTypes = List(TypeEntry) + TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
+constant CountingRun = EmitFunction(CounterTypes, CounterTypes.First, MethodEntry.CountingLoop)
+constant Shape = TypeEntry("Strict/Shape", (MemberEntry("width", "Strict/Number", List(InstructionEntry), false), MemberEntry.LoggerMember), List(MethodEntry))
+constant Prologue = ("    %one = arith.constant 1 : i64", "    %zero = arith.constant 0.0 : f64", "    %end = arith.constant -1.0 : f64")
+IsCounted = lineSlots.Length > 0
+Symbol Text
+	ForeignCall.Adder.Symbol is "Adder_Add_foreign"
+	Counter.Symbol is "Counter_Run_0"
+	EmitFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "+")).Symbol is "Shape_Plus_0"
+	EmitFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "<")).Symbol is "Shape_Less_0"
+	if IsForeign
+		return ForeignName + "_foreign"
+	first = types.Length > 0 and types.First.JustName is type.JustName then types.First.Name else type.Name
+	primary = type.JustName is in typeIndex then types(typeIndex(type.JustName)).Name else first
+	clean = type.Name.StartsWith("Strict/") then type.Name.Substring(7) else type.Name
+	name = Escape(primary is type.Name then type.JustName else clean)
+	conversion = method.Name is "to" then "_" + Escape(TypeEntry.ShortName(method.returnType)) else ""
+	plain = Escape(method.Name)
+	spelled = method.Name is in OperatorNames then OperatorWords(OperatorNames.Index(method.Name)) else plain
+	name + "_" + spelled + "_" + method.parameters.Length + conversion + type.OverloadSuffix(method)
+IsForeign Boolean
+	ForeignCall.Adder.IsForeign and ForeignCall.Counting.IsForeign
+	ForeignCall.Adder.IsForeign and Counter.IsForeign is false
+	ForeignMethod(type, method).IsForeign
+ForeignName Text
+	ForeignCall.Adder.ForeignName is "Adder_Add"
+	ForeignCall.Adder.ForeignName is "Adder_Add"
+	type.JustName + "_" + method.Name
+Escape(name Text) Text
+	Counter.Escape("Iterator(Number)") is "Iterator_Number_"
+	Counter.Escape("List(Text, Shape)") is "List_Text_Shape_"
+	Counter.Escape("Frameworks/Account") is "Frameworks_Account"
+	name.Replace("(", "_").Replace(")", "_").Replace(", ", "_").Replace("/", "_")
+Variant Text
+	Counter.Variant is ""
+	EmitFunction(Counter, Whole = ("tokens", "heads")).Variant is "x_heads_tokens"
+	EmitFunction(Counter, Whole = ("heads", "tokens")).Variant is "x_heads_tokens"
+	Whole.Length is 0 then "" else "x_" + outer.Text.Combine(Whole.Sorted, "_")
+Parameters Texts
+	ForeignCall.Adder.Symbol is "Adder_Add_foreign"
+	EmitFunction(Counter, method = MethodEntry(ForeignCall.Add, Name = "to")).Symbol is "Counter_to_2_Number"
+	Counter.Parameters is ("value")
+	EmitFunction(Counter, method = MethodEntry(Counter.method, Name = "to", declaredType = "B(A)")).Symbol.EndsWith("B_A_")
+	mutable names = List(Mutable(Text))
+	names.Add("value")
+	for method.parameters
+		names.Add(value.Name)
+	names
+VariableNames Texts
+	Counter.VariableNames is ("index", "value")
+	((((("index", "value") + Parameters) + Traits(types).StoredNames(type)) + Named).Unique - "#this") - ""
+Named Texts
+	"    %q_input = llvm.load %v_input : !llvm.ptr -> f64" is in EmitBody(Groups.Norming.function).Entry
+	"  ^stackChecked:" is not in EmitBody(EmitFunction(Groups.Norming.function, body = BodyEmitter(false))).Entry
+	EmitFunction(Counter.types, Counter.type, StepFacts.Doubled).Named(1) is "numbers"
+	EmitFunction(Counter.types, Counter.type, StepFacts.Doubled).Named(2) is ""
+	constant loaded = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
+	constant written = (InstructionType.InvokeWriteToList, InstructionType.IndexCall)
+	for method.instructions
+		isNamed = (value.kind is in loaded or value.kind is in written) and value.texts(0).IndexOf("(") < 0
+		value.kind is InstructionType.StoreConstantToVariable then value.texts.Last else (isNamed then value.texts(0) else "")
+TypeOf(name Text, isKind = false) TypeEntry
+	Counter.TypeOf("Strict/Other").members.Length is 0
+	FlatSlots.Looked.function.TypeOf("Strict/Mutable(Strict/Math/Tripling)", true).Name is "Strict/Math/Tripling"
+	FlatSlots.Looked.function.TypeOf("Strict/Mutable(Strict/Math/Tripling)").Name is "Strict/Mutable(Strict/Math/Tripling)"
+	FlatSlots.Looked.function.TypeOf("Strict/Text", true).Name is "Text"
+	FlatSlots.Looked.function.TypeOf("Other/Tripling").Name is "Strict/Math/Tripling"
+	FlatSlots.Sample.function.TypeOf("Tripling", true).Name is "Strict/Math/Tripling"
+	if name is "" or name is "None"
+		return TypeEntry(name, List(MemberEntry), List(MethodEntry))
+	short = isKind and name is not in typeIndex then TypeEntry.ShortName(name) else name
+	if short is in typeIndex
+		return types(typeIndex(short))
+	isUnknown = isKind and typeIndex.Length > 0
+	isUnknown then TypeEntry(short, List(MemberEntry), List(MethodEntry)) else Natives(types).TypeOf(short)
+Isolate(position Number, packing = "") EmitFunction
+	Counter.Isolate(2).FastLoop is 2
+	Counter.Isolate(2, "numbers 16").Packing is "numbers 16"
+	EmitFunction(types, type, method, lineSlots, position, packing, body = body)
+FirstLine Number
+	EmitFunction(Calls.Shapes, method = Globals.Lined).FirstLine is 5
+	Calls.Shapes.FirstLine is 0
+	for method.instructions
+		if value.line > 0
+			return value.line
+	0
+Load(target Text, slot Text) Text
+	EmitFunction(Counter, method = StepFacts.Doubled).Named(4) is ""
+	EmitFunction(Counter, method = StepFacts.Doubled).Named(5) is "forResult"
+	EmitFunction(Counter, method = FilterEmit.Kept).Named(0) is "forResult"
+	ForeignCall.Adder.Parameters is ("value", "left", "right")
+	EmitFunction(Counter, method = StepFacts.Doubled).VariableNames is ("index", "value", "numbers", "forResult")
+	Instances.Looping.VariableNames is ("index", "value", "width")
+	Counter.Load("%a", "%r0") is "    %a = llvm.load %r0 : !llvm.ptr -> f64"
+	EmitFunction(Counter, Float = "f32").Load("%a", "%r0") is "    %a = llvm.load %r0 : !llvm.ptr -> f32"
+	"    " + target + " = llvm.load " + slot + " : !llvm.ptr -> " + Float
+Store(stored Text, slot Text) Text
+	EmitBody(Counter).Entry(3) is "    llvm.store %p0, %v_value : f64, !llvm.ptr"
+	EmitFunction(Counter, Float = "f32").Store("%a", "%b") is "    llvm.store %a, %b : f32, !llvm.ptr"
+	EmitFunction(Counter, Float = "f32").Store("%a", "%v_b").StartsWith("    llvm.store %a, %v_b : f32, !llvm.ptr\n    %a")
+	Counter.Store("%a", "%r0") is "    llvm.store %a, %r0 : f64, !llvm.ptr"
+	EmitFunction(Counter, Float = "f32").Store("%a", "%r0").EndsWith("llvm.store %a_r0_q, %r0_q : i64, !llvm.ptr")
+	line = "    llvm.store " + stored + ", " + slot + " : " + Float + ", !llvm.ptr"
+	isNumber = slot.StartsWith("%r") or slot.StartsWith("%v_")
+	exact = ExactMath(value, 0).Convert(stored, Float, slot)
+	isNumber and exact.Length > 0 then outer.Text.Combine((List(Text) + line) + exact, "\n") else line
+Copy(source Text, destination Text, temp Text) Texts
+	FilterEmit.Filtering.function.Label(8) is ("    cf.br ^bb8", "  ^bb8:")
+	FilterEmit.Filtering.function.Label(7) is ("  ^bb7:")
+	FilterEmit.Filtering.function.Label(9) is List(Text)
+	GpuLayerSamples.Checking.Label(6) is ("  ^bb6:")
+	EmitLines.Lined.Label(0) is List(Text)
+	Counter.Copy("%r0", "%v_a", "%t1").Length is 2
+	(Load(temp, source), Store(temp, destination))
+Slot(name Text) Texts
+	Counter.Slot("%r0")(1) is "    llvm.store %zero, %r0 : f64, !llvm.ptr"
+	EmitBody(Counter).Slots(5) is "    %r0 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	EmitBody(Counter).Slots(7) is "    %v_index = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	EmitBody(Counter).Slots(11) is "    %loop0 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	"    %linecount = arith.constant 5 : i64" is in EmitBody(EmitLines.Lined).Slots
+	EmitBody(EmitLines.Lined).Body(0) is "    %line0 = arith.constant 4 : i64"
+	EmitBody(EmitLines.Lined).Body.Last is "    return %t2 : f64"
+	"  ^bb2:" is in EmitBody(EmitLines.Jumped).Body
+	EmitBody(EmitFunction(Counter, method = ForeignCall.Doubles)).Body is ("    return %zero : f64")
+	Counter.Slot("%r0").Length is 2
+	("    " + name + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", Store("%zero", name))
+Label(position Number) Texts
+	Counter.Label(0).Length is 0
+	EmitLoops.Returned.Label(2).Length is 0
+	constant terminators = (InstructionType.Return, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+	if position is 0
+		return List(Text)
+	previous = method.instructions(position - 1).kind
+	afterTerminator = previous is in terminators or previous is InstructionType.CheckError
+	isJumped = method.instructions(position).kind is InstructionType.JumpEnd
+	if isJumped is false and (afterTerminator is false or previous is InstructionType.Return)
+		return List(Text)
+	label = "  ^bb" + position + ":"
+	afterTerminator then List(Text) + label else ("    cf.br ^bb" + position, label)
+Unsupport(what Text) Text
+	Counter.Unsupport("List") is "unsupported: List in Counter_Run_0"
+	"unsupported: " + what + " in " + Symbol

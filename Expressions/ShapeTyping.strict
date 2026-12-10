@@ -4,6 +4,7 @@ constant NoScopes = (NoScope, NoScope)
 constant Aliasing = "constant a = "
 constant Samples = (Scope(List(Text) + "Sample", List(Text) + "Box(3).Inner"), NoScope)
 constant Chained = ShapeTyping(TypeInference(KnownTypes(("Box", "Item"), NoScopes, (Scope(List(Text) + "Inner", List(Text) + "Item"), Scope(List(Text) + "Weight", List(Text) + "Number")), NoScopes), Samples))
+constant Pathed = ShapeTyping(TypePaths.Sample.inference)
 constant Counting = ShapeTyping(ResolveCheck.Counting)
 constant Twice = TypeShape("Twice = number * 2")
 constant Next = Tokenizer("Next(add = 1) = number + add").Tokens
@@ -27,7 +28,7 @@ TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
 	line = shape.lines(position)
 	if line.StartsWith("constant ")
 		tokens = Tokenizer(line).Tokens
-		return Refine(scope, tokens(1), 0, ChainType(tokens, typeName, scope))
+		return Refine(scope, tokens(1), 0, ChainType(tokens, typeName, scope, List(Text) + (typeName + "." + tokens(1))))
 	if shape.IsComputed(line)
 		tokens = Tokenizer(line).Tokens
 		return scope.With(tokens(0), ComputedType(tokens, typeName, scope))
@@ -79,46 +80,59 @@ Known(scope Scope, name Text, type Text) Scope
 	Counting.Known(KnownTypes.NoMembers, "a", "").names.Length is 0
 	Counting.Known(KnownTypes.NoMembers, "a", "Number").TypeOf("a") is "Number"
 	type is "" then scope else scope.With(name, type)
-ChainType(tokens Texts, typeName Text, known Scope) Text
+ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) Text
 	Counting.ChainType(Tokenizer("constant a = Count(1).Twice(2)").Tokens, "Count", KnownTypes.NoMembers) is "Count"
 	Counting.ChainType(Tokenizer("constant a = 1").Tokens, "Count", KnownTypes.NoMembers) is ""
 	Counting.ChainType(Tokenizer("constant a = Twice(2)").Tokens, "Count", KnownTypes.NoMembers) is "Count"
 	Counting.ChainType(Tokenizer("constant a = List(Number) + 3").Tokens, "Count", KnownTypes.NoMembers) is "Numbers"
 	Counting.ChainType(Tokenizer("constant b = a.Twice(2)").Tokens, "C", NoScope.With("a", "Count")) is "Count"
 	Swapped.ChainType(Tokenizer("constant a = Couple(\"a\", 2)").Tokens, "U", NoScope) is "Couple(Text, Number)"
+	Chained.ChainType(Tokenizer("constant Box = Box.Sample").Tokens, "Box", NoScope, List(Text) + "Box.Box") is "Item"
+	Pathed.ChainType(Tokenizer("constant a = B/Item(1)").Tokens, "User", NoScope) is "B/Item"
 	if tokens.Length < 4 or tokens(2) is not "="
 		return ""
-	node = SyntaxParser(tokens).ParseRange(3, tokens.Length)
-	own = node.Kind is in ("Call", "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
-	node.Kind is in ("MethodCall", "Member", "Binary", "List", "Call") then Infer(node, typeName, known) else own
-Infer(node SyntaxNode, typeName Text, known Scope) Text
-	Chained.Infer(SyntaxParser(Tokenizer("Box(3).Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
-	Chained.Expand(SyntaxNode("Identifier", "x")) is SyntaxNode("Identifier", "x")
-	Boxed.Infer(SyntaxParser(Tokenizer("Box.Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
-	Chained.Infer(SyntaxParser(Tokenizer("Box.Sample.Weight").Tokens).Parse, "User", KnownTypes.NoMembers) is "Number"
-	alias = node.Kind is "Member" then inference.ConstantOf(node.children(0).text, node.text) else ""
-	chained = alias is "" then "" else ChainType(Tokenizer(Aliasing + alias).Tokens, node.children(0).text, NoScope)
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
-	chained is "" then inference.TypeOf(Expand(node), NoScope, current) else chained
-Expand(node SyntaxNode) SyntaxNode
-	Chained.Expand(SyntaxParser(Tokenizer("Box.Sample").Tokens).Parse) is SyntaxNode("Type", "Item")
-	owner = node.Kind is "Member" and node.children(0).Kind is "Identifier" then node.children(0).text else ""
-	definition = inference.types.IsKnown(owner) then inference.ConstantOf(owner, node.text) else ""
-	typed = definition is "" then "" else ChainType(Tokenizer("constant a = " + definition).Tokens, owner, NoScope)
+	node = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(3, tokens.Length), NoScope, current)
+	own = node.Kind is in ("Call", "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
+	node.Kind is in ("MethodCall", "Member", "Binary", "List", "Call") then Infer(node, typeName, known, visited) else own
+Infer(node Node, typeName Text, known Scope, visited Texts = List(Text)) Text
+	Chained.Infer(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
+	Chained.Expand(Node("Identifier", "x"), "User") is Node("Identifier", "x")
+	Boxed.Infer(Parser(Tokenizer("Box.Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
+	Chained.Infer(Parser(Tokenizer("Box.Sample.Weight").Tokens).Parse, "User", KnownTypes.NoMembers) is "Number"
+	alias = node.Kind is "Member" then inference.ConstantOf(node.children(0).text, node.text) else ""
+	key = node.Kind is "Member" then node.children(0).text + "." + node.text else ""
+	isSeen = alias is "" or key is in visited
+	next = visited + key
+	chained = isSeen then "" else ChainType(Tokenizer(Aliasing + alias).Tokens, node.children(0).text, NoScope, next)
+	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
+	chained is "" then inference.TypeOf(Expand(node, typeName, visited), NoScope, current) else chained
+Expand(node Node, typeName Text, visited Texts = List(Text)) Node
+	Chained.Expand(Parser(Tokenizer("Box.Sample").Tokens).Parse, "User") is Node("Type", "Item")
+	Chained.Expand(Node("Identifier", "Sample"), "Box") is Node("Type", "Item")
+	Chained.Expand(Node("Text", "Sample"), "Box") is Node("Text", "Sample")
+	isMember = node.Kind is "Member" and node.children(0).Kind is "Identifier"
+	owner = isMember then node.children(0).text else node.Kind is "Identifier" then typeName else ""
+	key = owner + "." + node.text
+	isAllowed = inference.types.IsKnown(owner) and key is not in visited
+	definition = isAllowed then inference.ConstantOf(owner, node.text) else ""
+	typed = definition is "" then "" else ChainType(Tokenizer(Aliasing + definition).Tokens, owner, NoScope, visited + key)
 	if typed is not ""
-		return SyntaxNode("Type", typed)
-	mutable children = List(Mutable(SyntaxNode))
+		return Node("Type", typed)
+	isTyped = ConstantCalls(inference).IsTypeReceiver(node, NoScope, inference.types.ShapeScope(typeName))
+	mutable children = List(Mutable(Node))
 	for node.children
-		children.Add(Expand(value))
-	SyntaxNode(node.Kind, node.text, children, node.line)
+		children.Add(index is 0 and isTyped then Node("Type", value.text) else Expand(value, typeName, visited))
+	Node(node.Kind, node.text, children, node.line)
 ComputedType(tokens Texts, typeName Text, methods Scope) Text
 	Counting.ChainType(Tokenizer("constant a + Twice(2)").Tokens, "Count", KnownTypes.NoMembers) is ""
 	Counting.ChainType(("constant", "a", "="), "Count", KnownTypes.NoMembers) is ""
 	Counting.ComputedType(Next, "Count", KnownTypes.NoMembers) is "Number"
-	Chained.Expand(SyntaxParser(Tokenizer("Box(3).Sample").Tokens).Parse).Kind is "Member"
+	Chained.Expand(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User").Kind is "Member"
 	Counting.ChainType(Tokenizer("constant a = Twice").Tokens, "Count", KnownTypes.NoMembers) is "Count"
 	Counting.ChainType(Tokenizer("constant b = a.Twice(2)").Tokens, "Count", NoScope.With("a", "Text")) is not "Count"
 	header = HeaderTokens(tokens)
-	node = SyntaxParser(tokens).ParseRange(header.ParametersEnd + 2, tokens.Length)
 	current = inference.types.ShapeScope(typeName).WithAll(methods.names, methods.types)
+	parsed = Parser(tokens).ParseRange(header.ParametersEnd + 2, tokens.Length)
+	node = TypePaths(inference).Rewrite(parsed, NoScope, current)
 	inference.TypeOf(node, Scope(header.ParameterNames, header.ParameterTypes), current)

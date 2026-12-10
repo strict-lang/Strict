@@ -1,0 +1,165 @@
+has function EmitFunction
+has position Number
+constant LengthCall = InstructionEntry.Invoke(1, ("Strict/Text", "Length", "Strict/Number"), List(Number), 0)
+constant Search = InstructionEntry.Invoke(2, ("Strict/Text", "IndexOf", "Strict/Number", "text"), 1, 0)
+constant TextNames = ("StartsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Combine", "Bytes", "Utf8")
+constant TextSearchHelpers = ("strict_text_starts", "strict_text_index", "strict_text_last_index", "strict_text_substring")
+constant TextChangeHelpers = ("strict_text_upper", "strict_text_lower", "strict_text_capitalize", "strict_text_trim", "strict_text_trim_start", "strict_text_trim_end", "strict_text_combine", "strict_text_as_bytes", "strict_text_utf8")
+constant TextHelpers = TextSearchHelpers + TextChangeHelpers
+constant Named = TypeEntry("Strict/Named", (MemberEntry("name", "Strict/Text", List(InstructionEntry), false), MemberEntry.LoggerMember), List(MethodEntry))
+constant Texts = EmitFunction(List(TypeEntry), Named, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "ab"), LengthCall, Search)))
+constant Listing = Helpers(Texts, 1)
+constant Destining = List(Text) + "strict_list_swap_removed"
+Candidate(entry InstructionEntry, decoder PayloadDecoder) Text
+	Listing.Candidate(LengthCall, PayloadDecoder(LengthCall)) is "strict_text_length"
+	if IsPairCode(entry)
+		return "strict_pairs_text"
+	type = function.TypeOf(decoder.Text(1))
+	count = PayloadDecoder(entry).ArgumentCount
+	isWrite = decoder.Text(2) is "Write" and decoder.Names.Length is 1
+	name = isWrite then "Write" + decoder.Names.First.Capitalize else decoder.Text(2)
+	declared = Helper(type.Name, name, count)
+	owner = Owner(entry, type)
+	owned = Helper(owner, name, count)
+	paired = PackedKinds(function, position).PairHelper(entry, owner, name)
+	fallback = TypeEntry.ShortName(type.Name).StartsWith("Dictionary") or owned is "" then declared else owned
+	helper = ReadText(function, position).Helper(paired is "" then fallback else paired)
+	helper.StartsWith("strict_list_") and IsTexted(type.Name, owner) then "" else helper
+Owner(entry InstructionEntry, type TypeEntry) Text
+	Helpers(Calls.Shapes, 2).Owner(Calls.Area, Calls.AreaShape) is "Shape"
+	instance = PayloadDecoder(entry).Instance
+	instance >= 0 then KindFacts(function).KindOf(position, instance) else type.Name
+IsPairCode(entry InstructionEntry) Boolean
+	Helpers(Codes.Pricing, 1).IsPairCode(Codes.Pricing.method.instructions(1))
+	Helpers(TextOps.Joined, 7).IsPairCode(TextOps.Joined.method.instructions(7)) is false
+	hasInstance = PayloadDecoder(entry).Instance >= 0
+	if PayloadDecoder(entry).Text(2) is not "Code" or hasInstance is false
+		return false
+	Layout(function).Pair(TypeEntry.ShortName(PayloadDecoder(entry).Text(1))).Length > 0
+IsTextListCall(entry InstructionEntry, type TypeEntry) Boolean
+	Helpers(Calls.Shapes, 2).IsTextListCall(Calls.Area, Calls.AreaShape) is false
+	IsTexted(type.Name, Owner(entry, type))
+IsTexted(callee Text, owner Text) Boolean
+	Helpers.IsTexted("Strict/List(Character)", "Strict/Text")
+	Helpers.IsTexted("Strict/List(Number)", "Strict/Text") is false
+	Helpers.IsTexted("Strict/List(Character)", "Strict/List(Character)") is false
+	TypeEntry.ShortName(callee) is "List(Character)" and TypeEntry.ShortName(owner) is "Text"
+Helper(typeName Text, name Text, count Number) Text
+	Helpers(Texts, 1).Helper("Strict/Text", "Length", 0) is "strict_text_length"
+	Helpers(Texts, 1).Helper("Strict/List(Number)", "Count", 0) is "strict_list_length"
+	Helpers(Texts, 1).Helper("Strict/Dictionary(Text, Number)", "Length", 0) is "strict_list_length"
+	Helpers(Texts, 1).Helper("Strict/Number", "Floor", 0) is "strict_floor"
+	Helpers(Texts, 1).Helper("Strict/Other", "Floor", 0) is ""
+	Helpers(Texts, 1).Helper("Strict/Directory", "Directories", 1) is "strict_directory_directories"
+	Helpers(Texts, 1).Helper("Strict/Expressions/Phases", "IsDetailed", 0) is "strict_phases_isdetailed"
+	kind = TypeEntry.ShortName(typeName)
+	isList = kind.StartsWith("List(") or kind.StartsWith("Dictionary(")
+	if name is in ("Length", "Count") and count is 0 and (kind is "Text" or isList)
+		return kind is "Text" then "strict_text_length" else "strict_list_length"
+	isList then CollectionHelper(kind, name, count) else ValueHelper(kind, name, count)
+ValueHelper(kind Text, name Text, count Number) Text
+	Helpers(Texts, 1).ValueHelper("Boolean", "not", 0) is "strict_not"
+	Helpers(Texts, 1).ValueHelper("Number", "Increment", 0) is "strict_increment_one"
+	Helpers(Texts, 1).ValueHelper("Number", "Decrement", 1) is "strict_decrement"
+	Helpers(Texts, 1).ValueHelper("Number", "xor", 1) is "strict_number_xor"
+	Helpers(Texts, 1).ValueHelper("Number", "Logarithm", 0) is "strict_number_logarithm"
+	Helpers(Texts, 1).ValueHelper("Number", "Rounded", 1) is "strict_number_rounded"
+	Helpers(Texts, 1).ValueHelper("Boolean", "Floor", 0) is ""
+	Helpers(Texts, 1).ValueHelper("Boolean", "Increment", 0) is ""
+	Helpers(Texts, 1).ValueHelper("Text", "Upper", 0) is "strict_text_upper"
+	if kind is "Number" and name is "Floor"
+		return "strict_floor"
+	if kind is "Number" and name is "Rounded"
+		return "strict_number_rounded"
+	if kind is "Number" and name is in ("Increment", "Decrement")
+		return "strict_" + name.Lower + (count is 0 then "_one" else "")
+	if kind is in ("Boolean", "Number") and name is in ("not", "and", "or", "xor")
+		return "strict_" + (kind is "Number" then "number_" else "") + name
+	kind is "Text" then TextHelper(name) else TypeHelper(kind, name)
+CollectionHelper(kind Text, name Text, count Number) Text
+	Helpers(Texts, 1).CollectionHelper("List(Text)", "in", 1) is "strict_list_has"
+	Helpers(Texts, 1).CollectionHelper("List(Text)", "Remove", 1) is ""
+	Helpers(Texts, 1).CollectionHelper("List(Number)", "Count", 1) is "strict_list_count"
+	Helpers(Texts, 1).CollectionHelper("List(Range)", "Index", 1) is "strict_list_find"
+	Helpers(Texts, 1).CollectionHelper("Dictionary(Text, Number)", "Add", 2) is "strict_dictionary_add"
+	Helpers(Texts, 1).CollectionHelper("List(Number)", "SwapRemoved", 1) is "strict_list_swap_removed"
+	Helpers(Texts, 1).CollectionHelper("List(Number)", "Count", 2) is ""
+	Helpers(Texts, 1).CollectionHelper("List(Text)", "Upper", 1) is ""
+	if kind.StartsWith("Dictionary(")
+		return DictionaryHelper(name)
+	if name is not in ("in", "Index", "Count", "SwapRemoved") or count is not 1
+		return Sorting(kind, name, count)
+	operation = name is "in" then "has" else (name is "SwapRemoved" then "swap_removed" else name.Lower)
+	"strict_list_" + (operation is "index" then "find" else operation)
+Sorting(kind Text, name Text, count Number) Text
+	Listing.CollectionHelper("List(Number)", "Sorted", 0) is "strict_list_sorted"
+	Listing.Sorting("List(Text)", "Sorted", 0) is "" and Listing.Sorting("List(Number)", "Sorted", 1) is ""
+	Listing.Sorting("List(Number)", "Reverse", 0) is ""
+	name is "Sorted" and count is 0 and kind is "List(Number)" then "strict_list_sorted" else ""
+DictionaryHelper(name Text) Text
+	Helpers(Texts, 1).Helper("Strict/Text", "Upper", 0) is "strict_text_upper"
+	Helpers(Texts, 1).Helper("Strict/List(Text)", "in", 1) is "strict_list_has"
+	Helpers(Texts, 1).Helper("Strict/Text", "Count", 0) is "strict_text_length"
+	Helpers(Texts, 1).Helper("Strict/Text", "Length", 1) is ""
+	Helpers(Texts, 1).DictionaryHelper("in") is "strict_dictionary_has"
+	Helpers(Texts, 1).DictionaryHelper("to") is ""
+	Helpers(Texts, 1).DictionaryHelper("set") is "strict_dictionary_set"
+	isKeyed = name is in ("in", "get", "set", "Add", "Remove")
+	isKeyed then "strict_dictionary_" + (name is "in" then "has" else name.Lower) else ""
+TypeHelper(kind Text, name Text) Text
+	Helpers(Texts, 1).TypeHelper("File", "ReadLines") is "strict_file_read_lines"
+	Helpers(Texts, 1).TypeHelper("Directory", "Files") is "strict_directory_files"
+	Helpers(Texts, 1).TypeHelper("File", "Rename") is "strict_file_rename"
+	Helpers(Texts, 1).TypeHelper("Process", "RunTool") is "strict_process_runtool"
+	Helpers(Texts, 1).TypeHelper("Degrees", "Sin") is "strict_degrees_sin"
+	Helpers(Texts, 1).TypeHelper("Memo", "Keep") is "strict_memo_keep"
+	Helpers(Texts, 1).TypeHelper("ObjectIndex", "Recall") is "strict_objectindex_recall"
+	Helpers(Texts, 1).TypeHelper("Strict", "Test") is ""
+	if kind is "ConstantCache" and name is in ("At", "Store")
+		return name is "At" then "strict_list_get" else "strict_list_set"
+	isIndexed = kind is "ObjectIndex" and name is in ("Recall", "Remember")
+	isHosted = kind is in Hosted.Kinds and kind is not "Strict" and kind + "." + name is in HostedMethods.Methods
+	if isHosted is false and isIndexed is false and (kind is not "Memo" or name.StartsWith(TestCodegen.Runner))
+		return kind is "GpuMemory" or kind is "Gpu" and name is "Require" then GpuHelper(name) else Validate(name)
+	"strict_" + kind.Lower + "_" + (name is "ReadLines" then "read_lines" else name.Lower)
+GpuHelper(name Text) Text
+	Helpers(Texts, 1).TypeHelper("File", "ReadBytes") is "strict_file_readbytes"
+	Helpers(Texts, 1).TypeHelper("ConstantCache", "At") is "strict_list_get"
+	Helpers(Texts, 1).TypeHelper("ConstantCache", "Store") is "strict_list_set"
+	Helpers(Texts, 1).TypeHelper("Degrees", "At") is ""
+	Helpers(Texts, 1).TypeHelper("ConstantCache", "Other") is ""
+	Helpers(Texts, 1).TypeHelper("Memo", "$TestsTook") is ""
+	Helpers(Texts, 1).TypeHelper("GpuMemory", "$TestsGot0") is ""
+	Helpers(Texts, 1).GpuHelper("Tune") is "strict_gpu_tune"
+	Helpers(Texts, 1).TypeHelper("Gpu", "Require") is "strict_gpu_require"
+	if name.StartsWith(TestCodegen.Runner)
+		return ""
+	"strict_gpu_" + (name is "Trim" then "trim_unused" else (name is "Evict" then "evict_all" else name.Lower))
+Validate(name Text) Text
+	Listing.Validate("Validated") is "strict_validated"
+	Listing.Validate("Floor") is ""
+	name is "Validated" then "strict_validated" else ""
+TextHelper(name Text) Text
+	Helpers(Texts, 1).TypeHelper("File", "WriteLines") is "strict_file_writelines"
+	Helpers(Texts, 1).TypeHelper("File", "Modified") is "strict_file_modified"
+	Helpers(Texts, 1).TypeHelper("GpuMemory", "Trim") is "strict_gpu_trim_unused"
+	Helpers(Texts, 1).TypeHelper("GpuMemory", "Evict") is "strict_gpu_evict_all"
+	Helpers(Texts, 1).TypeHelper("Process", "Collect") is "strict_process_collect"
+	Helpers(Texts, 1).Helper("Strict/File", "Length", 0) is "strict_file_length"
+	Helpers(Texts, 1).TextHelper("Upper") is "strict_text_upper"
+	Helpers(Texts, 1).TextHelper("Split") is ""
+	Helpers(Texts, 1).TextHelper("Combine") is "strict_text_combine"
+	Helpers(Texts, 1).TextHelper("Bytes") is "strict_text_as_bytes"
+	found = TextNames.Index(name)
+	found < 0 then "" else TextHelpers(found)
+NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
+	Helpers(Calls.Shapes, 2).NativeHelper(Calls.Area, PayloadDecoder(Calls.Area)) is ""
+	Helpers(Calls.Unvalidated, 2).NativeHelper(Calls.Validating, PayloadDecoder(Calls.Validating)) is ""
+	helper = Candidate(entry, decoder)
+	helper is "strict_validated" and Validated(function, position).IsKnown is false then "" else helper
+KindName(fullName Text) Text
+	Listing.KindName("Strict/Text") is "Text"
+	short = TypeEntry.ShortName(fullName)
+	isOther = short is in function.typeIndex and function.types(function.typeIndex(short)).Name is not fullName
+	clean = fullName.StartsWith("Strict/") then fullName.Substring(7) else fullName
+	isOther and fullName is in function.typeIndex then clean else short

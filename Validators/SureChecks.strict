@@ -1,19 +1,21 @@
 has lines Texts
 has sure Texts
 has typeName = "Sample"
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Random = Scope("random", "PseudoRandom")
 constant NextCheck = BodyParser("Run", "\tif random.Next is Error").Block(1, 1).children(0)
-constant PlainCall = SyntaxParser(Tokenizer("Get(1) is Error").Tokens).Parse
-constant Firsts = SyntaxParser(Tokenizer("numbers.First is Error").Tokens).Parse
+constant PlainCall = Parser(Tokenizer("Get(1) is Error").Tokens).Parse
+constant Firsts = Parser(Tokenizer("numbers.First is Error").Tokens).Parse
 constant Checked = SureChecks(("has random PseudoRandom", "Run", "	if random.Next is Error", "		0"), "PseudoRandom.Next")
 constant Kept = SureChecks(("Run", "	Get(1) is Error(\"Bad\")"), "PseudoRandom.Next")
 constant Tested = SureChecks(("has random PseudoRandom", "Run", "	random.Next is Error", "	1"), "PseudoRandom.Next")
 constant Unsure = SureChecks(Checked.lines, "PseudoRandom.Get")
 constant Drawing = SureChecks(("has renderer Renderer", "Drawn(screen Number) Boolean", "	let world = renderer.World(screen)", "	world is Error then false else true", "Run", "	if Drawn(1) is Error", "		0"), List(Text))
 constant Booleans = ("true", "false")
-constant Either = SyntaxParser(Tokenizer("random.Next is Error or done").Tokens).Parse
-constant Ordered = SyntaxParser(Tokenizer("done and random.Next is Error").Tokens).Parse
+constant Answer = "\tfound is Error then false else true"
+constant Converting = SureChecks(("Checked Boolean", "\tfound = Get to Boolean", Answer), List(Text))
+constant Either = Parser(Tokenizer("random.Next is Error or done").Tokens).Parse
+constant Ordered = Parser(Tokenizer("done and random.Next is Error").Tokens).Parse
 Issues List(ValidationIssue)
 	Checked.Issues.Length is 1
 	Checked.Issues.First to Text is "ErrorCheckCannotFail: PseudoRandom.Next never returns Error"
@@ -29,7 +31,7 @@ Issues List(ValidationIssue)
 		if Duplicates.IsTest(lines(value.line).Trim) is false and key is in unfailing
 			found = found + ValidationIssue("ErrorCheckCannotFail", key + " never returns Error", value.line + 1)
 	found
-Key(node SyntaxNode, scope Scope) Text
+Key(node Node, scope Scope) Text
 	SureChecks.Key(NextCheck, Random) is "PseudoRandom.Next"
 	SureChecks.Key(PlainCall, Random) is "Sample.Get"
 	SureChecks.Key(Firsts, Scope("numbers", "Numbers")) is "List.First"
@@ -43,7 +45,7 @@ Key(node SyntaxNode, scope Scope) Text
 		return ""
 	inference.types.BaseName(inference.TypeOf(call.children(0), scope, scope)) + "." + call.text
 Locals Texts
-	Drawing.Locals is ("Sample.Drawn") and Checked.Locals.Length is 0
+	Drawing.Locals is ("Sample.Drawn") and Checked.Locals.Length is 0 and Converting.Locals is ("Sample.Checked")
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMethodHeader(value) and IsUnfailing(index)
@@ -51,14 +53,18 @@ Locals Texts
 IsUnfailing(header Number) Boolean
 	Drawing.IsUnfailing(1) and Drawing.IsUnfailing(4) is false
 	SureChecks(("Drawn Boolean", "Run", "	1"), List(Text)).IsUnfailing(0) is false
+	SureChecks(("Drawn Boolean", "\tfound = Error(\"Bad\")", Answer), List(Text)).IsUnfailing(0) is false
+	SureChecks(("Drawn Number", "\tfound = Get", Answer), List(Text)).IsUnfailing(0) is false
+	SureChecks(("Drawn Boolean", "\tfor 2", "\t\tLog(1)", Answer), List(Text)).IsUnfailing(0) is false
+	SureChecks(("Drawn Boolean", "\tfound = Get", "\tfound"), List(Text)).IsUnfailing(0) is false
 	code = ErrorDrops(lines).Code(header)
 	if code.Length is 0
 		return false
-	isPlain = Text.Combine(code, " ").IndexOf("Error(") < 0 and Tokenizer(lines(header)).Tokens.Last is "Boolean"
+	isPlain = Text.Combine(code).IndexOf("Error(") < 0 and Tokenizer(lines(header)).Tokens.Last is "Boolean"
 	isPlain and IsAnswer(Tokenizer(code.Last).Tokens) and AreLets(code.Slice(0, code.Length - 1))
 AreLets(code Texts) Boolean
 	Drawing.AreLets(("let a = 1", "let b = 2")) and Drawing.AreLets(("a = 1", "b = 2"))
-	Drawing.AreLets(("let a = 1", "Log(a)")) is false
+	Drawing.AreLets(("let a = 1", "Log(a)")) is false and Drawing.AreLets(List(Text) + "done") is false
 	for code
 		tokens = Tokenizer(value.Trim).Tokens
 		if value.StartsWith("let ") is false and (tokens.Length > 1 and tokens(1) is "=") is false
@@ -68,27 +74,33 @@ IsAnswer(tokens Texts) Boolean
 	Drawing.IsAnswer(("a", "is", "Error", "then", "false", "else", "true"))
 	Drawing.IsAnswer(("a", "is", "not", "Error", "then", "true", "else", "false"))
 	Drawing.IsAnswer(("a", "is", "Error", "then", "false", "else", "b")) is false
+	Drawing.IsAnswer(("a", "is", "in", "b", "then", "true", "else", "false")) is false
+	Drawing.IsAnswer(("a", "is", "b", "then", "false", "else", "true")) is false
+	Drawing.IsAnswer(("a", "is", "Error", "or", "false", "else", "true")) is false
+	Drawing.IsAnswer(("a", "is", "Error", "then", "false", "or", "true")) is false
+	Drawing.IsAnswer(("a", "is", "Error", "then", "b", "else", "true")) is false
+	Drawing.IsAnswer(("a", "is", "not", "Error", "then", "true", "else", "b")) is false
 	offset = tokens.Length - 7
 	negated = offset is 1 then tokens.Slice(1, 3) is ("is", "not", "Error") else false
 	isCheck = offset is 0 then tokens.Slice(1, 2) is ("is", "Error") else negated
 	isBranching = isCheck then tokens(3 + offset) is "then" and tokens(5 + offset) is "else" else false
 	isBranching then tokens(4 + offset) is in Booleans and tokens(6 + offset) is in Booleans else false
-Compare(node SyntaxNode) SyntaxNode
+Compare(node Node) Node
 	SureChecks.Compare(NextCheck).text is "is"
 	SureChecks.Compare(PlainCall).text is "is"
 	SureChecks.Compare(Either).children(1).text is "Error"
 	SureChecks.Compare(Ordered).children(1).text is "Error"
-	SureChecks.Compare(SyntaxNode("Identifier", "and")).text is "and"
+	SureChecks.Compare(Node("Identifier", "and")).text is "and"
 	if node.Kind is in ("If", "ElseIf")
 		return Compare(node.children(0))
 	if node.Kind is "Binary" and node.text is in ("and", "or")
 		right = Compare(node.children(1))
 		return right.text is "is" then right else Compare(node.children(0))
 	node
-IsReported(node SyntaxNode) Boolean
-	SureChecks.IsReported(SyntaxNode("Identifier", "Error"))
-	SureChecks.IsReported(SyntaxNode("Call", "Error"))
-	SureChecks.IsReported(SyntaxNode("Number", "1")) is false
-	SureChecks.IsReported(SyntaxNode("Text", "Error")) is false
-	SureChecks.IsReported(SyntaxNode("Identifier", "done")) is false
+IsReported(node Node) Boolean
+	SureChecks.IsReported(Node("Identifier", "Error"))
+	SureChecks.IsReported(Node("Call", "Error"))
+	SureChecks.IsReported(Node("Number", "1")) is false
+	SureChecks.IsReported(Node("Text", "Error")) is false
+	SureChecks.IsReported(Node("Identifier", "done")) is false
 	(node.Kind is "Identifier" or node.Kind is "Call") and node.text is "Error"

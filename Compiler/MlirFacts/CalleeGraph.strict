@@ -1,0 +1,45 @@
+has types List(TypeEntry)
+constant Texting = MethodEntry("to", List(MemberEntry), "Strict/Text", List(InstructionEntry) + InstructionEntry.Return(0))
+constant Texted = TypeEntry(TypeEntry.CharacterEntry, methods = List(MethodEntry) + Texting)
+constant Shown = EmitFunction(List(TypeEntry) + Texted, Texted, Failures.Showing.method)
+constant Item = TypeEntry("Strict/Item", TypeEntry.CharacterEntry.members, List(MethodEntry) + Texting)
+constant ItemShown = (InstructionEntry.LoadNumber(0, 5), InstructionEntry.Invoke(1, ("Strict/Item", "from", "Strict/Item", "number"), 0, -1), InstructionEntry.Invoke(2, ("Strict/Item", "to", "Strict/Text"), List(Number), 1))
+constant Itemed = EmitFunction(List(TypeEntry) + Item, Item, MethodEntry("Run", List(MemberEntry), "Strict/Text", ItemShown))
+constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
+Call(function EmitFunction, position Number) List(EmitFunction)
+	CalleeGraph(EmitModule.Counters.types).Call(EmitModule.Counters.Functions.First, 0).Length is 0
+	CalleeGraph(List(TypeEntry) + TextOps.Joined.type).Call(TextOps.Joined, 2).Length is 0
+	CalleeGraph(Validated.Kept.function.types).Call(Validated.Kept.function, 2).Length is 0
+	CalleeGraph(Shown.types).Call(Shown, 2).Length is 0
+	CalleeGraph(Itemed.types).Call(Itemed, 2).Length is 1
+	entry = function.method.instructions(position)
+	if entry.kind is not InstructionType.Invoke
+		return TextConversions(function, position).Conversions
+	decoder = PayloadDecoder(entry)
+	if Helpers(function, position).NativeHelper(entry, decoder) is not "" or IsBodiless(function, position)
+		return List(EmitFunction)
+	type = Layout(function).Owner(function.TypeOf(decoder.Text(1)), decoder.Text(2))
+	traits = Traits(types, function.typeIndex)
+	owner = traits.Owner(type, decoder.Callee(type))
+	callee = decoder.Callee(owner)
+	called = EmitFunction(types, owner, callee, typeIndex = function.typeIndex)
+	none = List(EmitFunction)
+	callee.instructions.Length > 0 or called.IsForeign then none + called + traits.Implementers(called) else none
+IsBodiless(function EmitFunction, position Number) Boolean
+	CalleeGraph(Shown.types).IsBodiless(Shown, 2) and CalleeGraph(Itemed.types).IsBodiless(Itemed, 2) is false
+	CalleeGraph(Itemed.types).IsBodiless(Itemed, 1) is false
+	isText = PayloadDecoder(function.method.instructions(position)).ReturnType is "Strict/Text"
+	isNative = isText is false or Failures(function, position).IsNativeText(function, position)
+	StepEntry(function, position).IsConversion and isNative
+Callees(function EmitFunction) List(EmitFunction)
+	CalleeGraph(EmitModule.Counters.types).Callees(EmitModule.Counters.Functions.First).Length is 0
+	mutable callees = List(Mutable(EmitFunction))
+	for function.method.instructions
+		callees = callees + Call(function, index)
+	callees
+Key(function EmitFunction, memory EmissionMemory) Text
+	CalleeGraph(List(TypeEntry)).Key(EmitFunction.Counter, EmissionMemory.Empty).StartsWith("Counter_Run_0|")
+	CalleeGraph(List(TypeEntry)).Key(EmitFunction.Counter, Noted) is "Counter_Run_0|7"
+	symbol = function.Symbol
+	noted = memory.HashOf(symbol)
+	symbol + "|" + (noted is 0 then HashCode(function.method.instructions).number else noted)

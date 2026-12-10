@@ -6,13 +6,13 @@ has drafts = 2
 has steps = 0
 constant Prompted = FlashNext.Tiny.Steps((1, 2, 3), 0)
 constant Drafting = FlashSpeculation(Prompted, (1, 2, 3), Greedy.Largest(Prompted.Scored), FlashDrafter.Tiny)
-Generate(count Number) Numbers slow
+Generate(count Number) Numbers native
 	Drafting.Generate(6) is Generation(FlashNext.Tiny).Generate((1, 2, 3), 6)
 	mutable current = value
 	for as long as current.context.Length < context.Length + count
 		current = current.Advanced
 	Safetensors.Part(current.context, context.Length, count, 1)
-Advanced FlashSpeculation slow
+Advanced FlashSpeculation native
 	Drafting.Advanced.steps is 1
 	Drafting.Advanced.context.Length > 3
 	primed = drafter.Primed(model, context + next)
@@ -25,7 +25,7 @@ Advanced FlashSpeculation slow
 	truncated = accepted is draft.Length then verified else verified.Truncated(model, kept)
 	remembered = Remember(primed, truncated, kept, predictions(accepted))
 	FlashSpeculation(truncated, context + kept, predictions(accepted), remembered, drafts, steps + 1)
-Remember(primed FlashDrafter, verified FlashNext, kept Numbers, following Number) FlashDrafter slow
+Remember(primed FlashDrafter, verified FlashNext, kept Numbers, following Number) FlashDrafter native
 	Drafting.Advanced.drafter.block.attention.First.keys.Length is Drafting.Advanced.context.Length * 32
 	tokens = Safetensors.Part(kept, 1, kept.Length - 1, 1) + following
 	primed.Extended(model, verified.streams, tokens, context.Length + 1)

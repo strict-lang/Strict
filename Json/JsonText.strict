@@ -7,8 +7,10 @@ constant SurrogateValues = 1024
 constant SupplementaryStart = 65536
 constant Controls = ("\n", "\t", "\r", Character(8) to Text, Character(12) to Text)
 Unescaped Text
-	JsonText("plain").Unescaped is "plain"
+	JsonText("plain").Unescaped is "plain" and JsonText("a\\nb").Unescaped is "a\nb"
 	Escaped.Unescaped.Bytes is (97, 34, 98, 65, 195, 169, 240, 159, 152, 128, 10)
+	if raw.IndexOf("\\") < 0
+		return raw
 	mutable result = ""
 	mutable at = 0
 	for as long as at < raw.Length

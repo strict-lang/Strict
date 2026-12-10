@@ -1,0 +1,99 @@
+has target Text
+has previous Text = ""
+constant Siblings = ("Ben", "BenServer", "DeltaEngine", "DeltaEngineServer", "Solver", "StrictComfy")
+constant SiblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
+constant SiblingSeconds = 1800
+constant Cached = ("Runtime/Core/CheckCache", "Runtime/Core/CheckHomes", "Runtime/Core/CheckServer", "Runtime/Core/CheckMutants")
+constant Tested = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel")
+constant Programs = Tested + Cached + ("Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
+constant Missing = GateChecks("no.exe")
+constant Slow = "Skipped the slow native tests and check programs on this machine ("
+constant SlowBytes = 2e10
+constant Rerun = "); STRICT_FULL_GATE=1 runs them"
+constant CoreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
+constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), CoreCount, GpuMemory.HostTotal)
+Refusal Text slow
+	Missing.Refusal.StartsWith("CheckTests (1 of 10 run)") or Intermediates.IsWindows is false or IsSlowMachine
+	if Intermediates.IsWindows is false or IsSlowMachine
+		return ""
+	for ToolRunner(Intermediates.Shell).Waves(Commands, Intermediates.CommandBytes, Programs)
+		if value.exitCode is not 0
+			return Stop(Report(index, value.Output + value.error))
+	Stop(SiblingRefusal)
+SiblingRefusal Text slow
+	Missing.SiblingRefusal is ""
+	for ExistingSiblings
+		if target is not "no.exe"
+			cmd = List(Text) + SiblingCommand(value, target)
+			result = Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, List(Text) + value).First
+			if result.exitCode is not 0 and IsNewFailure(value, result.Output + result.error)
+				return SiblingReport(value, result.Output + result.error)
+	""
+ExistingSiblings Texts
+	"Missing" is not in Missing.ExistingSiblings
+	for Siblings
+		if Directory.Exists("../" + value)
+			value
+SiblingCommands(repos Texts, runner Text) Texts
+	Missing.SiblingCommands(List(Text) + "Ben", "no.exe").Length is 1
+	for repos
+		SiblingCommand(value, runner)
+SiblingCommand(repo Text, runner Text) Text
+	Missing.SiblingCommand("Ben", "no.exe").IndexOf("cd /d \"..\\Ben\"&& set STRICT_GPU=0&&") > 0
+	"/c cd /d \"..\\" + repo + "\"&& " + SiblingEnv + "\"" + TypeSource.Absolute(runner) + "\" check ."
+IsNewFailure(repo Text, output Text) Boolean slow
+	Missing.IsNewFailure("Ben", "fail")
+	if previous is "" or File(previous).Exists is false
+		return true
+	cmd = List(Text) + SiblingCommand(repo, previous)
+	prior = Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, List(Text) + repo).First
+	prior.exitCode is 0 or IssuesOf(output) is not IssuesOf(prior.Output + prior.error)
+IssuesOf(output Text) Texts
+	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
+	for output.Lines
+		isTrace = value.IndexOf(":line ") >= 0 or value.StartsWith("Test failed:")
+		isFail = value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
+		if isTrace or isFail
+			value
+SiblingReport(repo Text, output Text) Text
+	Missing.SiblingReport("Ben", "a\nb\n") is "sibling check Ben: a b"
+	"sibling check " + repo + ": " + Text.Combine(output.Trim.Lines, " ")
+Commands Texts
+	Missing.Commands.Length is Programs.Length
+	for Programs
+		Command(value)
+Gate(checks Texts) Texts
+	Missing.Gate(Intermediates.Natively).Length is (IsSlowMachine then 0 else 5)
+	if IsSlowMachine is false
+		return checks
+	logger.Log(Skipping(CoreCount, GpuMemory.HostTotal))
+	checks - Intermediates.Natively
+Cores(executed Number, processors Text) Number
+	Missing.Cores(8, "128") is 128 and Missing.Cores(8, "") is 8 and Missing.Cores(16, "bad") is 16
+	parsed = processors is "" then 0 else processors to Number
+	parsed is Error then executed else executed.Maximum(parsed)
+IsSlow(bootstrap Text, full Text, cores Number, bytes Number) Boolean
+	GateChecks.IsSlow("1", "", 128, 2e11) and GateChecks.IsSlow("", "", 8, 2e11) and GateChecks.IsSlow("", "", 16, 1.7e10)
+	GateChecks.IsSlow("", "", 128, 2e11) is false and GateChecks.IsSlow("", "", 16, 0) is false
+	GateChecks.IsSlow("1", "1", 8, 1e10) is false
+	full is not "1" and (bootstrap is "1" or cores <= 8 or bytes > 0 and bytes < SlowBytes)
+Skipping(cores Number, bytes Number) Text
+	GateChecks.Skipping(8, 17179869184) is Slow + "8 cores, 16 GB" + Rerun
+	Slow + cores + " cores, " + (bytes / 1073741824).Round + " GB" + Rerun
+Command(program Text) Text
+	Missing.Command("A/B").StartsWith("/c set STRICT_CHECKED=no.exe&& set STRICT_THREADS=")
+	Missing.Command("A/B").IndexOf("&& set STRICT_SERVER=&& \"no.exe\" \"A/B.strict\"") > 0
+	threads = "&& set STRICT_THREADS=" + Threads(CoreCount)
+	"/c set STRICT_CHECKED=" + target + threads + "&& set STRICT_SERVER=&& \"" + target + "\" \"" + program + ".strict\""
+Threads(processors Number) Number
+	Missing.Threads(4) is 4 and Missing.Threads(128) is 16 and Missing.Threads(1) is 1
+	processors.Clamp(1, 16)
+Report(position Number, output Text) Text
+	Missing.Report(0, "a\nb\n") is "CheckTests (1 of 10 run): a b"
+	Missing.Report(9, "x") is "CheckBootstrap (10 of 10 run): x"
+	run = " (" + (position + 1) + " of " + Programs.Length + " run): "
+	Programs(position).Split("/").Last + run + Text.Combine(output.Trim.Lines, " ")
+Stop(result Text) Text slow
+	Missing.Stop("a") is "a"
+	ignore(Process.RunTool(target, "stop"))
+	result

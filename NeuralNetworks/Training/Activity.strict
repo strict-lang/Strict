@@ -17,7 +17,7 @@ Continued(tokens Numbers) Activity slow
 	current
 Step(token Number, position Number) Activity slow
 	Activity(Gpt2.Tiny, Activity(Gpt2.Tiny).Zeros).Step(1, 0).sums.Length is 1
-	mutable state = Gpt2Block.Add(model.tokens(token), model.positions(position))
+	mutable state = Normalization.Add(model.tokens(token), model.positions(position))
 	mutable updated = List(Mutable(Gpt2Block))
 	mutable activations = List(Mutable(Numbers))
 	for model.blocks

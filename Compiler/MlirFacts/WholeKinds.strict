@@ -1,0 +1,92 @@
+has function EmitFunction
+constant Natives = ("Strict/Text.Length", "Strict/Boolean.not")
+constant Slots = 4
+Member Text
+	WholeKinds(WholeText.Sample.function).Member is "line"
+	WholeKinds(WholeTypes.Halving.function).Member is ""
+	stored = Traits(function.types).Order(function.type)
+	isText = Layout(function).Represent(TypeEntry.ShortName(function.type.Name)) is "Text"
+	(isText and stored.Length is 1 then stored.First.typeName is "Strict/Text" else false) then stored.First.Name else ""
+Self Text
+	WholeKinds(WholeText.Sample.function).Self is "t"
+	WholeKinds(WholeText.Plain.function).Self is ""
+	WholeKinds(WholeTypes.Halving.function).Self is ""
+	member = Member
+	for function.method.instructions
+		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is member
+			return "t"
+	""
+IsText(name Text) Boolean
+	WholeKinds(WholeText.Sample.function).IsText("line")
+	WholeKinds(WholeText.Sample.function).IsText("letters")
+	WholeKinds(WholeText.Sample.function).IsText("at") is false
+	WholeKinds(WholeTypes.Halving.function).IsText("") is false
+	if name is not "" and name is Member
+		return true
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+			writer = KindFacts(function).Writer(index, value.payload(0))
+			if writer >= 0 then Kind(function.method.instructions(writer)) is "t" else false
+				return true
+	false
+Kind(entry InstructionEntry) Text
+	WholeKinds(WholeText.Sample.function).Kind(WholeText.Aliased(1)) is "t"
+	WholeKinds(WholeText.Sample.function).Kind(WholeText.Numbered(0)) is "i"
+	WholeKinds(WholeText.Sample.function).Kind(WholeText.Measured) is "i"
+	WholeKinds(WholeText.Sample.function).Kind(WholeText.Inverted) is "i"
+	WholeKinds(WholeText.Sample.function).Kind(WholeText.Picked(0)) is ""
+	field = entry.kind is InstructionType.FieldLoad then entry.texts(0) + " " + entry.texts(1) else ""
+	if entry.kind is not InstructionType.Invoke
+		return field is "characters Text" then "t" else field is "number Character" then "i" else ""
+	PayloadDecoder(entry).Text(1) + "." + PayloadDecoder(entry).Text(2) is in Natives then "i" else ""
+IsNumber(at Number) Boolean
+	WholeKinds(WholeText.Sample.function).IsNumber(1)
+	WholeKinds(WholeText.Compared.function).IsNumber(2) is false
+	entry = function.method.instructions(at)
+	if entry.kind is not in WholeFunction.Arithmetic + WholeFunction.Comparisons
+		return true
+	(KindFacts(function).IsText(at, entry.payload(0)) or KindFacts(function).IsText(at, entry.payload(1))) is false
+Extra(entry InstructionEntry, callee EmitFunction) Number
+	WholeKinds(WholeText.Sample.function).Extra(WholeText.Owning, WholeText.Sized.function) is 1
+	WholeKinds(WholeText.Sample.function).Extra(WholeText.Passing, WholeText.Plain.function) is 0
+	WholeKinds(WholeText.Sample.function).Extra(WholeText.Measured, WholeText.Sized.function) is 0
+	isOwn = PayloadDecoder(entry).Instance < 0 and callee.type.Name is function.type.Name
+	isOwn and WholeKinds(callee).Self is "t" and Member is not "" then 1 else 0
+Reads(entry InstructionEntry, callee EmitFunction) Number
+	WholeKinds(WholeText.Sample.function).Reads(WholeText.Owning, WholeText.Sized.function) is 1
+	WholeKinds(WholeText.Sample.function).Reads(WholeText.Passing, WholeText.Plain.function) is 1
+	LoadReuse(function.method.instructions).InvokeReads(entry).Length + Extra(entry, callee)
+Fits Boolean
+	WholeKinds(WholeText.Sample.function).Fits
+	WholeKinds(WholeText.Wide.function).Fits is false
+	WholeKinds(WholeTypes.Halving.function).Fits
+	kinds = WholeFunction(function).Kinds
+	"t" is not in kinds or kinds.Length <= Slots
+Source(register Number, at Number) Text
+	WholeKinds(WholeFlat.Sized.function).Source(2, 5) is "grid"
+	writer = KindFacts(function).Writer(at, register)
+	loaded = function.method.instructions(writer < 0 then at else writer)
+	isLoaded = loaded.kind is InstructionType.LoadVariableToRegister
+	isLoaded and loaded.texts(0) is in function.method.ParameterNames then loaded.texts(0) else ""
+IsFlat Boolean
+	WholeKinds(WholeFlat.Sized.function).IsFlat
+	for function.method.instructions
+		if value.kind is InstructionType.Invoke and IsFlatCall(value, index) is false
+			return false
+	true
+IsFlatCall(entry InstructionEntry, at Number) Boolean
+	WholeKinds(WholeFlat.Sized.function).IsFlatCall(WholeFlat.Fitting, 5)
+	helper = Helpers(function, at).NativeHelper(entry, PayloadDecoder(entry))
+	isNative = PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
+	if WholeFunction(function).IsBuilt(entry) or isNative
+		return true
+	callee = WholeFunction(function).Callee(entry)
+	kinds = WholeFunction(callee).Kinds
+	for LoadReuse(function.method.instructions).InvokeReads(entry)
+		if kinds(index) is "o" and Source(entry.payload(value), at) is ""
+			return false
+	WholeKinds(callee).IsFlat
+Owner(input Number) Text
+	WholeKinds(WholeFlat.Sized.function).Owner(0) is "Strict/Grid"
+	WholeKinds(WholeFlat.Fits.function).Owner(1) is "Strict/Grid"
+	input >= function.method.parameters.Length then function.type.Name else function.method.parameters(input).typeName

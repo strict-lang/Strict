@@ -1,0 +1,36 @@
+has function EmitFunction
+has position Number
+IsLetter Boolean
+	SymbolNames(EmitLoops.Spelling.function, 7).IsLetter
+	SymbolNames(EmitLoops.Spelling.function, 4).IsLetter is false
+	SymbolNames(TextOps.Joined, 2).IsLetter is false
+	steps = function.method.instructions
+	entry = steps(position)
+	if entry.kind is not InstructionType.Add or position + 1 >= steps.Length
+		return false
+	loaded = steps(position - 1)
+	stored = steps(position + 1)
+	isLoaded = Text.Combine(loaded.texts) is "forResult" and loaded.payload(0) is entry.payload(1)
+	isStored = stored.kind is InstructionType.StoreRegisterToVariable and Text.Combine(stored.texts) is "forResult"
+	isLoaded and isStored and KindFacts(function).KindOf(position, entry.payload(2)) is "Character"
+IsMisspelled(begin Number) Boolean
+	SymbolNames(EmitLoops.Spelling.function, 8).IsMisspelled(3) is false
+	SymbolNames(EmitLoops.Spelling.function, 8).IsMisspelled(0)
+	SymbolNames(EmitLoops.Spelling.function, 7).IsMisspelled(0) is false
+	entry = function.method.instructions(position)
+	if entry.kind is not InstructionType.StoreRegisterToVariable or Text.Combine(entry.texts) is not "forResult"
+		return false
+	function.method.LoopBeginOf(position) is not begin or SymbolNames(function, position - 1).IsLetter is false
+IsSpelling Boolean
+	SymbolNames(EmitLoops.Spelling.function, EmitLoops.Spelling.position).IsSpelling
+	method = function.method
+	stored = KindFacts(function).Store(position, "forResult")
+	start = stored > 0 then method.instructions(stored - 1) else method.instructions(position)
+	isEmptied = start.kind is InstructionType.LoadConstantToRegister and Text.Combine(start.texts) is ""
+	isText = isEmptied and KindFacts(function).VariableKind(position, "forResult") is "Text"
+	if isText is false or method.LoopBeginOf(stored) is not method.LoopBeginOf(position)
+		return false
+	for Range(position + 1, method.LoopEndOf(position))
+		if SymbolNames(function, value).IsMisspelled(position)
+			return false
+	-1 is not in method.instructions(method.LoopEndOf(position)).payload

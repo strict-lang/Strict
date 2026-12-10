@@ -1,0 +1,2 @@
+KnownTypes.DeclaredType: replaced - with +: the depth only bounds cycles, one level more finds the same type
+MemberOrder.Issues: replaced the condition with true: Hide finds no parameter on a line that is no method header, the test only saves the call

@@ -4,9 +4,7 @@ constant Current = Error("Current")
 constant CheckedFile = "/obj/Strict.checked"
 constant BuildLock = "/obj/Strict.selfbuild.lock"
 constant HoldFile = "/obj/Strict.hold"
-constant CompilerPackages = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
-constant CorePackages = CompilerPackages + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax", "Runtime", "Runtime/Core", "Validators")
-constant ExtraPackages = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
+constant Unchanged = "Compiler/output/Unchanged"
 constant DaemonCommands = ("coordinator", "serve", "linked", "status", "stop")
 constant InfoCommands = ("help", "--help", "version", "--version")
 constant BuildOptions = ("", "windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full", "strict")
@@ -15,8 +13,9 @@ Rebuilt(arguments Texts) Number slow
 	SelfBuild(".", "strict.exe").Rebuilt(List(Text) + "stop") is Current
 	if IsStale(arguments) is false
 		return Current
-	if File(root + HoldFile).Exists
-		logger.Log(Shown + " is older than Strict sources, not rebuilt while obj/Strict.hold exists")
+	if HoldCheck(root).IsHeld
+		if IsTold(arguments)
+			logger.Log(Shown + " is older than Strict sources, not rebuilt while obj/Strict.hold exists")
 		return Current
 	IsBuilt(arguments) then Process(TargetExecutable).Start(Quote(arguments)) else Current
 TargetExecutable Text
@@ -28,14 +27,25 @@ Shown Text
 IsBuilt(arguments Texts) Boolean slow
 	exeBefore = File(TargetExecutable).Modified
 	if IsLocked is false
+		logger.Log(Shown + " is rebuilt by another strict right now, this command runs with the current one")
 		return false
 	home = Directory.Current
 	Directory.Change(root)
-	current = IsStale(arguments) is false or NativeCache("build", (Command.Entry, ".")).IsCurrent
+	current = IsStale(arguments) is false or IsUnchanged(".") or NativeCache("build", (Command.Entry, ".")).IsCurrent
 	built = current then File(TargetExecutable).Modified > exeBefore else IsCoreRebuilt
 	Mark
 	Directory.Change(home)
 	IsUnlocked and built
+IsUnchanged(inputs Text) Boolean slow
+	SelfBuild("Compiler/output/Missing", "strict.exe").IsUnchanged(".") is false
+	Directory.Create(Unchanged) is not Error
+	Directory.Create(Unchanged + "/obj") is not Error
+	File(Unchanged + "/strict.exe").Write("x") is not Error
+	File(Unchanged + "/obj/Strict.inputs").Write("0\n" + File(Unchanged + "/strict.exe").Modified) is not Error
+	SelfBuild(Unchanged, "strict.exe").IsUnchanged(Unchanged)
+	recorded = BinarySources.Recall(root + "/obj/Strict.inputs", TargetExecutable)
+	stamp = CodegenStamp(inputs)
+	recorded is not "" and recorded is stamp.Sum(stamp.Inputs, 0)
 IsCoreRebuilt Boolean slow
 	logger.Log(Shown + " is older than Strict sources, rebuilding")
 	IsRebuilt(Process(TargetExecutable).Start("build " + Command.Entry + " ."))
@@ -47,17 +57,11 @@ IsRebuilt(code Number) Boolean
 	logger.Log(Shown + " could not be rebuilt (exit code " + code + "), it stays in use until the sources change")
 	false
 IsLocked Boolean slow
+	SelfBuild("Compiler/output", "s").IsLocked and SelfBuild("Compiler/output", "s").IsLocked is false
+	SelfBuild("Compiler/output", "s").IsUnlocked
 	if Directory.Exists(root + "/obj") is false
 		Directory.Create(root + "/obj")
-	lock = File(root + BuildLock)
-	if lock.IsLocked
-		return true
-	started = Process.Elapsed
-	for as long as Process.Elapsed - started < Strict.BuildWait
-		Process.Wait(0.1)
-		if lock.IsLocked
-			return true
-	false
+	File(root + BuildLock).IsLocked
 IsUnlocked Boolean
 	SelfBuild("Compiler/output", "s").IsLocked and SelfBuild("Compiler/output", "s").IsUnlocked
 	File(root + BuildLock).Delete
@@ -65,6 +69,11 @@ IsUnlocked Boolean
 Mark
 	Directory.Create(root + "/obj")
 	File(root + CheckedFile).Write("checked")
+IsTold(arguments Texts) Boolean
+	SelfBuild(".", "strict.exe").IsTold(("build", "Strict.strict"))
+	SelfBuild(".", "strict.exe").IsTold(("run", "a.strict")) is false
+	SelfBuild(".", "strict.exe").IsTold(List(Text)) is false
+	arguments.Length > 0 and arguments.First is in ("build", "test", "check")
 IsStale(arguments Texts) Boolean
 	SelfBuild("Compiler/output/Missing", "strict.exe").IsStale(List(Text) + "test") is false
 	if File(root + "/" + Command.Entry).Exists is false or IsSkipped(arguments)
@@ -88,16 +97,24 @@ IsSkipped(arguments Texts) Boolean
 	SelfBuild(".", "strict.exe").IsSkipped(("build", "Strict.strict"))
 	SelfBuild(".", "strict.exe").IsSkipped(("build", "."))
 	SelfBuild(".", "strict.exe").IsSkipped(("build", "Examples/Sum.strict")) is false
+	SelfBuild(".", "strict.stage1.exe").IsSkipped(("build", "Examples/Sum.strict"))
+	SelfBuild(".", "strict.alloc.exe").IsSkipped(("test", "List.strict"))
+	SelfBuild(".", "Compiler/output/strict.exe").IsSkipped(("build", "Examples/Sum.strict"))
+	SelfBuild("Compiler/output", "strict.exe").IsSkipped(("test", "a.strict"))
+	if HoldCheck(root).IsInstalled(executable) is false
+		return true
+	isRoot = TypeSource.Absolute(root).Lower is Directory.Current.Replace("\\", "/").Lower
+	if isRoot is false
+		return true
 	command = arguments.Length > 0 then arguments(0) else ""
 	if command is in DaemonCommands or command is in InfoCommands
 		return true
 	if command is not "build"
 		return false
 	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
-	isRoot = TypeSource.Absolute(root).Lower is Directory.Current.Replace("\\", "/").Lower
 	second is in BuildOptions or second.EndsWith("strict.strict") or second is "." and isRoot
 IsSourceScanNeeded(arguments Texts) Boolean
-	SelfBuild(".", "strict.exe").IsSourceScanNeeded(("test", "Bytecode/SourceFiles.strict")) is false
+	SelfBuild(".", "strict.exe").IsSourceScanNeeded(("test", "Bytecode/Linking/SourceFiles.strict")) is false
 	SelfBuild(".", "strict.exe").IsSourceScanNeeded(List(Text) + "Examples/Sum.strict")
 	if root is not "." and Directory.Current.Replace("\\", "/").Lower is not root.Replace("\\", "/").Lower
 		return true
@@ -108,29 +125,21 @@ IsSourceScanNeeded(arguments Texts) Boolean
 		return true
 	IsCoreTarget(arguments.Length > 1 then arguments(1).Replace("\\", "/") else "") is false
 IsCoreTarget(target Text) Boolean
-	SelfBuild(".", "strict.exe").IsCoreTarget("Bytecode/SourceFiles.strict")
+	SelfBuild(".", "strict.exe").IsCoreTarget("Bytecode/Linking/SourceFiles.strict")
 	SelfBuild(".", "strict.exe").IsCoreTarget("Examples/Sum.strict") is false
 	if target is "" or target.EndsWith(".strict") and target.IndexOf("/") < 0
 		return true
-	for CorePackages + ExtraPackages
+	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
 		if target is value or target.StartsWith(value + "/")
 			return true
 	false
 NewestSource Number
 	SelfBuild("Compiler/output/Missing", "strict.exe").NewestSource is 0
-	mutable newest = File(root + "/" + Command.Entry).Modified
-	newest = MaxModify(Directory.Files(root, "*.strict"), newest)
-	newest = MaxModify(Directory.Files(root + "/Compiler", "*.mlir"), newest)
-	for CorePackages + ExtraPackages
-		newest = MaxModify(Directory.Files(root + "/" + value, "*.strict"), newest)
-	newest
-MaxModify(paths Texts, current Number) Number
-	SelfBuild(".", "strict.exe").MaxModify(List(Text) + "Missing.strict", 5) is 5
-	mutable newest = current
-	for paths
-		modified = File(value).Modified
-		if modified > newest
-			newest = modified
+	SelfBuild(".", "strict.exe").NewestSource >= File("Compiler/SelfBuild.strict").Modified
+	mutable newest = File(root + "/" + Command.Entry).Modified.Maximum(Directory.Newest(root, "*.strict"))
+	newest = newest.Maximum(Directory.Newest(root + "/Compiler", "*.mlir"))
+	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
+		newest = newest.Maximum(Directory.Newest(root + "/" + value, "*.strict"))
 	newest
 Quote(arguments Texts) Text
 	SelfBuild(".", "strict.exe").Quote(("a b", "c\"d")) is "\"a b\" \"c\\\"d\""

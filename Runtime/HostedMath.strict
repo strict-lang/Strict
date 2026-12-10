@@ -4,15 +4,16 @@ constant Sine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Degrees", "S
 constant Cosine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Degrees", "Cos", "Strict/Math/Ratio"), List(Number), 0), List(VmValue), VmValue.OfNumber(0))
 constant Arcsine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Ratio", "Asin", "Strict/Math/Degrees"), List(Number), 0), List(VmValue), VmValue.OfNumber(1))
 constant Arccosine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Ratio", "Acos", "Strict/Math/Degrees"), List(Number), 0), List(VmValue), VmValue.OfNumber(1))
-constant NumberMethods = ("Floor", "Ceiling", "Absolute", "Sign", "Truncated", "Maximum", "Minimum")
+constant NumberMethods = ("Floor", "Ceiling", "Absolute", "Sign", "Truncated", "Maximum", "Minimum", "Round")
 constant Flooring = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(-2.5))
+constant Rounding = Invocation(Flooring, entry = InstructionEntry(Flooring.entry, texts = ("Strict/Number", "Round", "Strict/Number")))
 constant Signing = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Sign", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(-2.5))
 constant Larger = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Maximum", "Strict/Number", "other"), 0, 0), List(VmValue) + VmValue.OfNumber(7), VmValue.OfNumber(3))
 Measured VmValue
 	HostedMath(Sine).Measured.number is 1
 	HostedMath(Logging).Measured.number is 0
 	type = TypeEntry.ShortName(call.TypeName)
-	number = call.Instance.number
+	number = call.Instance.Amount
 	if type is in ("Number", "Time")
 		return VmValue.OfNumber(type is "Time" then Time.Now else Calculate(number))
 	if type is "Degrees"
@@ -22,10 +23,15 @@ Computed VmValue
 	HostedMath(Flooring).Computed.number is -3
 	HostedMath(Larger).Computed.number is 7
 	HostedMath(Signing).Computed.number is -1
-	number = call.Instance.number
+	HostedMath(Invocation(Flooring, Instance = VmValue.EmptyList)).Computed.number < 1 / 0 is false
+	HostedMath(Invocation(Larger, Arguments = List(VmValue) + VmValue.EmptyList)).Computed.number < 1 / 0 is false
+	HostedMath(Rounding).Computed.number is -2
+	number = call.Instance.Amount
 	name = call.MethodName
+	if name is "Round"
+		return VmValue.OfNumber(number.Round(call.Arguments.Length > 0 then call.Arguments.First.Amount else 0))
 	if call.Arguments.Length > 0
-		other = call.Arguments.First.number
+		other = call.Arguments.First.Amount
 		return VmValue.OfNumber(name is "Maximum" then number.Maximum(other) else number.Minimum(other))
 	if name is "Floor" or name is "Ceiling"
 		return VmValue.OfNumber(name is "Floor" then number.Floor else number.Ceiling)
@@ -33,11 +39,11 @@ Computed VmValue
 Calculate(number Number) Number
 	HostedMath(Logging).Calculate(1) is 0
 	call.MethodName is "Logarithm" then number.Logarithm else number.Random
-Turn(angle Math/Degrees) Math/Ratio
+Turn(angle Degrees) Ratio
 	HostedMath(Sine).Turn(Degrees(90)).number is 1
 	HostedMath(Cosine).Turn(Degrees(0)).number is 1 and HostedMath(Logging).Turn(Degrees(0)).number is 0
 	call.MethodName is "Sin" then angle.Sin else call.MethodName is "Cos" then angle.Cos else angle.Tan
-Invert(ratio Math/Ratio) Math/Degrees
+Invert(ratio Ratio) Degrees
 	HostedMath(Sine).Invert(Ratio(1)).number is 45
 	HostedMath(Arcsine).Invert(Ratio(1)).number is 90 and HostedMath(Arccosine).Invert(Ratio(1)).number is 0
 	call.MethodName is "Asin" then ratio.Asin else call.MethodName is "Acos" then ratio.Acos else ratio.Atan

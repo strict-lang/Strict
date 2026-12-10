@@ -10,6 +10,7 @@ Issues List(ValidationIssue)
 	ResultNames(("Sorted(key Number) Sizes", "\tvalues"), "Sizes").Issues.Length is 0
 	ResultNames(("Sorted Numbers", "\tvalues")).Issues.Length is 0
 	ResultNames(("IsDone Boolean", "\ttrue")).Issues.Length is 0
+	ResultNames(("IsDone Boolean", "\ttrue", "")).Issues.Length is 0
 	ResultNames(("Hosted(command Text)", "\tLog(command)"), "Number").Issues.Length is 0
 	if typeName is in Assertions.Plain
 		return List(ValidationIssue)
@@ -23,11 +24,15 @@ Diagnose(header Text) Text
 	Hosting.Diagnose("Cached(a Text)").EndsWith(": Cache") and Hosting.Diagnose("Routed(a Text)").EndsWith(": Route")
 	Hosting.Diagnose("Completed(a Text)").EndsWith(": Complete") and Hosting.Diagnose("Typed(a Text)").EndsWith(": Type")
 	Hosting.Diagnose("Embed(a Text) Numbers") is "" and Hosting.Diagnose("ReadModified(a Text) Number") is ""
+	Hosting.Diagnose("Hosted(a Text) Boolean") is "" and Hosting.Diagnose("Hosted(a Text) Strict") is ""
+	Hosting.Diagnose("Parsed(arguments Texts) Any") is ""
+	Hosting.Diagnose("Shortened(a Text) Text").StartsWith("Shortened is called with arguments and returns Text")
+	Hosting.Diagnose("Build(a Text) Text") is "" and Hosting.Diagnose("Count(a Text) Text") is ""
 	tokens = HeaderTokens(Tokenizer(header).Tokens)
 	name = Tokenizer(header).Tokens.First
 	verb = IsVerbFirst(name) then "" else Verb(name)
 	returned = tokens.ReturnType
-	if verb is "" or returned is "Boolean" or TypeEntry.ShortName(returned) is TypeEntry.ShortName(typeName)
+	if verb is "" or returned is in ("Boolean", "Any") or TypeEntry.ShortName(returned) is TypeEntry.ShortName(typeName)
 		return ""
 	if returned is "None"
 		return name + " returns nothing, an action is named with its verb: " + verb
@@ -45,7 +50,7 @@ Verb(name Text) Text
 	Hosting.Verb("Doubled") is "Double" and Hosting.Verb("Nudged") is "Nudge" and Hosting.Verb("Called") is "Call"
 	Hosting.Verb("Merged") is "Merge" and Hosting.Verb("Changed") is "Change" and Hosting.Verb("Belonged") is "Belong"
 	at = Irregular.Index(name)
-	if at >= 0 and at % 2 is 0
+	if at % 2 is 0
 		return Irregular(at + 1)
 	if name.Length < 5 or name.EndsWith("ed") is false or name.EndsWith("eed")
 		return ""
@@ -55,6 +60,9 @@ Verb(name Text) Text
 	Stem(stem, stem(stem.Length - 1) to Text)
 Stem(stem Text, last Text) Text
 	Hosting.Stem("Stopp", "p") is "Stop" and Hosting.Stem("Add", "d") is "Add" and Hosting.Stem("Trac", "c") is "Trace"
+	Hosting.Stem("Settl", "l") is "Settle" and Hosting.Stem("Arrang", "g") is "Arrange"
+	Hosting.Stem("Sneez", "z") is "Sneeze" and Hosting.Stem("Merg", "g") is "Merge"
+	Hosting.Stem("Challeng", "g") is "Challenge" and Hosting.Stem("Plung", "g") is "Plunge"
 	if last is stem(stem.Length - 2) to Text and "bgmnprt".IndexOf(last) >= 0
 		return stem.Substring(0, stem.Length - 1)
 	isSibilant = last is "s" and stem.EndsWith("ss") is false
@@ -68,14 +76,16 @@ IsVerbFirst(name Text) Boolean
 	Hosting.IsVerbFirst("LoadedNames") is false
 	for name
 		letter = value to Text
-		if index > 0 and letter.Upper is letter and letter.Lower is not letter
+		if index > 0 and letter.Lower is not letter
 			return name.Substring(0, index).EndsWith("ed") is false
 	false
 IsSingleVowel(stem Text) Boolean
 	Hosting.IsSingleVowel("Stor") and Hosting.IsSingleVowel("Examin")
 	Hosting.IsSingleVowel("Join") is false and Hosting.IsSingleVowel("Edit") is false
+	Hosting.IsSingleVowel("Quot") and Hosting.IsSingleVowel("Qaot") is false
+	Hosting.IsSingleVowel("Ruin") is false and Hosting.IsSingleVowel("Show") is false
 	vowel = stem(stem.Length - 2) to Text
-	before = stem.Length > 2 then stem(stem.Length - 3) to Text else "a"
+	before = stem(stem.Length - 3) to Text
 	last = stem(stem.Length - 1) to Text
 	isQu = stem.Length > 3 then before is "u" and (stem(stem.Length - 4) to Text).Lower is "q" else false
 	isLone = "aeiou".IndexOf(before) < 0 then true else isQu

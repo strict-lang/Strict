@@ -1,4 +1,5 @@
 has lines Texts
+constant Sizing = ("constant Size = \"ab\".Length", "has size = Size")
 constant Paired = Scope(("a", "b"), ("N", "M"))
 constant Custom = Scope(List(Text) + "from", List(Text) + "c")
 constant Pairs = Scope(List(Text) + "from", List(Text) + "x,y")
@@ -45,7 +46,8 @@ Parameters(methods Scope, isContract Boolean) Scope
 		if shape.IsMethodHeader(value)
 			entries = HeaderEntries(HeaderTokens(Tokenizer(value).Tokens), methods).Parameters
 			scope = scope.WithAll(entries.names, entries.types)
-	added = Changes(lines).Add(Changes(lines, true).Add(Steps(List(Text)).Members(lines)))
+	touched = ChangedParameters(lines).Add(Steps(List(Text)).Members(lines))
+	added = Changes(lines).Add(Changes(lines, true).Add(touched))
 	scope.WithAll(added.names, added.types)
 Of(methods Scope, members Scope, names Texts) Scope
 	Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").TypeOf("from") is "x"
@@ -56,6 +58,24 @@ Of(methods Scope, members Scope, names Texts) Scope
 	parameters = Add(Parameters(methods, TypeShape(lines).IsContract))
 	kind = Constraint.Kind(lines)
 	Constructors(kind is "" then parameters else parameters.With(TypeShape.Constrained, kind), names, members)
+ConstantType(name Text) Text
+	Defaults(("has a = B", "constant B = 3")).ConstantType("B") is "Number"
+	Defaults(List(Text)).ConstantType("B") is ""
+	Defaults(Sizing).ConstantType("Size") is ""
+	for lines
+		if value.StartsWith("constant " + name + " ")
+			tokens = Tokenizer(value).Tokens
+			return "." is in tokens then "" else HeaderTokens(tokens).DeclaredType(1)
+	""
+CheckTyped(tokens Texts) Text
+	Defaults(Sizing).CheckTyped(Tokenizer("has size = Size").Tokens).StartsWith("MemberTypeNeeded: size = Size")
+	Defaults(("constant Max = 5", "has limit = Max")).CheckTyped(Tokenizer("has limit = Max").Tokens) is ""
+	if tokens.Length is not 4 or tokens(2) is not "=" or ConstantType(tokens(3)) is not ""
+		return ""
+	for lines
+		if value.StartsWith("constant " + tokens(3) + " ")
+			return "MemberTypeNeeded: " + tokens(1) + " = " + tokens(3) + ", the type its call returns is not known, write it"
+	""
 ConstantScope(end Number) Scope
 	Defaults(("constant A", "constant B = 10", "constant C")).ConstantScope(3).TypeOf("C") is "11"
 	mutable names = List(Mutable(Text))
@@ -90,6 +110,6 @@ NextEnum(line Text, current Number) Number
 		return current + 1
 	tokens = Tokenizer(line).Tokens
 	if tokens.Length > 3
-		if SyntaxParser(tokens).Leaf(tokens(3)).Kind is "Number"
+		if Parser(tokens).Leaf(tokens(3)).Kind is "Number"
 			return tokens(3) to Number + 1
 	current

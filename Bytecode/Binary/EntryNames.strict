@@ -1,0 +1,28 @@
+has names Texts
+constant Empty = EntryNames(List(Text))
+With(name Text) EntryNames
+	EntryNames("a", "b").With("b").names.Length is 2
+	name is in names then EntryNames(names) else EntryNames(names + name)
+Index(name Text) Number
+	EntryNames("a", "b").Index("b") is 1
+	names.Index(name)
+Integers Numbers
+	EntryNames("a", "bc").Integers is (6, 2, 1, 97, 2, 98, 99)
+	mutable integers = List(Number) + names.Length
+	for names
+		bytes = ByteEncoder.Empty.UnicodeBytes(value)
+		integers = integers + bytes.Length + bytes
+	List(Number) + integers.Length + integers
+HasAny(text Text, targets Dictionary(Text, Boolean)) Boolean
+	EntryNames.HasAny("number + Deeper.Base", Dictionary(("Deeper", true)))
+	EntryNames.HasAny("number + 1", Dictionary(("Deeper", true))) is false
+	for targets
+		if text.IndexOf(value.Key) >= 0
+			return true
+	false
+ByType(files Texts) Dictionary(Text, Text)
+	EntryNames.ByType(("a/Dep.strict", "Supply.strict"))("Dep") is "a/Dep.strict"
+	mutable map = Dictionary(Text, Text)
+	for files
+		map(ResolveCheck.TypeName(value)) = value
+	map

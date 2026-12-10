@@ -1,0 +1,47 @@
+mutable items Numbers
+mutable names Texts = List(Text)
+mutable rows Dictionary(Text, Number) = Dictionary(Text, Number)
+mutable nested List(Numbers) = List(Numbers)
+mutable label Text = ""
+Make Tray
+	Tray.Make.items.Length is 2
+	mutable made = Dictionary(Text, Number)
+	made("z") = 1
+	Tray(List(Number) + 1 + 2, List(Text) + "a", made, List(Numbers) + (List(Number) + 3), "m")
+Fill(amount Number) Number
+	Tray((1, 2)).Fill(5) is 5
+	items(0) = amount
+	items(0)
+FillAll(amount Number) Number
+	Tray((1, 2)).FillAll(5) is 5
+	for items.Length
+		items(index) = amount
+	items(0)
+Put(amount Number) Number
+	Tray((1, 2)).Put(5) is 3
+	items.Add(amount)
+	items.Length
+Plus(amount Number) Number
+	Tray((1, 2)).Plus(5) is 3
+	items = items + amount
+	items.Length
+Drop(amount Number) Number
+	Tray((1, 2)).Drop(1) is 1
+	items.Remove(amount)
+	items.Length
+Name(text Text) Text
+	Tray.Make.Name("b") is "b"
+	names(0) = text
+	names(0)
+Row(key Text, amount Number) Number
+	Tray.Make.Row("k", 4) is 4
+	rows(key) = amount
+	rows(key)
+Nest(amount Number) Number
+	Tray.Make.Nest(6) is 6
+	nested(0) = List(Number) + amount
+	nested(0)(0)
+Mark(text Text) Text
+	Tray.Make.Mark("!") is "m!"
+	label = label + text
+	label

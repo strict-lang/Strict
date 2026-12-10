@@ -1,0 +1,97 @@
+has root Text
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/EmitLoops", "Compiler/MlirValues")
+constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
+constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Suggestions")
+constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
+constant Range = 1000000007
+constant Output = CodegenStamp("Compiler/output")
+constant Waiting = CodegenStamp("Compiler/output/Waiting")
+constant Promoting = CodegenStamp("Compiler/output/Promoting")
+Built Text slow
+	Output.Built is Output.Built
+	Output.Built is not Output.Hashed
+	Sum(Inputs, HashCode(Current(Process.Current.executable)).number % Range)
+Inputs Texts slow
+	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Inputs
+	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
+	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
+	"./Compiler/MlirBase/CallGraph.strict" is in CodegenStamp(".").Inputs
+	mutable files = Directory.Files(root, "*.strict") + Directory.Files(root + "/Compiler", "*.mlir")
+	for CoreFolders + ExtraFolders
+		native = root + "/" + value + "/native"
+		files = files + Directory.Files(root + "/" + value, "*.strict") + Directory.Files(native, "*.c")
+		files = files + Directory.Files(native, "*.h")
+	files
+Sum(files Texts, start Number) Text slow
+	Output.Sum(List(Text), 5) is "5"
+	mutable sum = start
+	for files
+		sum = (sum + HashCode(value + "|" + File(value).ReadText).number % Range) % Range
+	sum to Text
+FrontendSources Texts slow
+	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
+	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
+	for Inputs
+		isFrontend = value.IndexOf("/Compiler/") < 0 or IsCodegen(value, Path(value).FileName.text) is false
+		if value.EndsWith(".strict") and isFrontend
+			value
+Hashed Text slow
+	Output.Hashed is Output.Hashed
+	Output.Hashed is not Waiting.Hashed
+	Sum(Sources, 0)
+Sources Texts slow
+	"./Compiler/MlirValues/Equality.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirFacts/Traits.strict" is in CodegenStamp(".").Sources
+	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
+	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
+	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
+	mutable files = Directory.Files(root, "*.strict")
+	for Folders
+		files = Directory.Exists(root + "/" + value) then files + Directory.Files(root + "/" + value, "*.strict") else files
+	for files
+		if IsCodegen(value, Path(value).FileName.text)
+			value
+IsCodegen(path Text, name Text) Boolean
+	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/Equality.strict", "Equality.strict")
+	CodegenStamp(".").IsCodegen("./Compiler/SelfBuild.strict", "SelfBuild.strict") is false
+	CodegenStamp(".").IsCodegen("./Compiler/MlirValues/GpuCheck.strict", "GpuCheck.strict")
+	isCheck = name.StartsWith("Check") or name.EndsWith("Check.strict")
+	if name is "CodegenStamp.strict" or path.IndexOf("/Compiler/Mlir") < 0 and isCheck
+		return false
+	path.IndexOf("/Compiler/") < 0 or path.IndexOf("/Compiler/Mlir") >= 0
+Pending(path Text) slow
+	Directory.Create("Compiler/output/Waiting") is not Error
+	Directory.Create("Compiler/output/Waiting/obj") is not Error
+	File("Compiler/output/Waiting/obj/Strict.codegen.pending").Write("old") is not Error
+	Waiting.Pending("Examples/Sum.strict") is not Error
+	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is "old"
+	Waiting.Pending("Strict.strict") is not Error
+	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
+	File("Compiler/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
+	File("Compiler/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
+	if Path(path).FileName.text is "Strict.strict"
+		Directory.Create(root + "/obj")
+		File(root + "/obj/Strict.codegen.pending").Write(Hashed)
+		File(root + "/obj/Strict.sources.pending").Write(Built)
+		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0))
+		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources, 0))
+Promote(executable Text) slow
+	Directory.Create("Compiler/output/Promoting") is not Error
+	Promoting.Pending("Strict.strict") is not Error
+	Promoting.Promote(Process.Current.executable) is not Error
+	Promoting.Pending("Strict.strict") is not Error
+	Promoting.Promote(Process.Current.executable) is not Error
+	File("Compiler/output/Promoting/obj/Strict.codegen.pending").Exists is false
+	BinarySources.Recall("Compiler/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
+	for ("/obj/Strict.codegen", "/obj/Strict.sources", "/obj/Strict.inputs", "/obj/Strict.frontend")
+		pending = File(root + value + ".pending")
+		if pending.Exists
+			File(root + value).Write(pending.ReadText + "\n" + File(executable).Modified)
+			pending.Delete
+Current(executable Text) Text slow
+	Output.Pending("Strict.strict") is not Error
+	Output.Promote(Process.Current.executable) is not Error
+	Output.Current(Process.Current.executable) is "codegen " + Output.Hashed
+	Output.Current("Compiler/output/missing.exe").StartsWith("Compiler/output/missing.exe|")
+	recorded = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
+	recorded is "" then executable + "|" + File(executable).Modified else "codegen " + recorded

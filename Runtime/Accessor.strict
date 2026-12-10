@@ -9,6 +9,7 @@ constant HeadMethod = MethodEntry("Head", List(MemberEntry), "Strict/Number", (I
 constant Outer = TypeEntry("Strict/Outer", List(MemberEntry) + MemberEntry("holder", "Strict/Holder", List(InstructionEntry), false), List(MethodEntry) + HeadMethod)
 constant OddMethods = (MethodEntry(NumbersMethod, parameters = Listed), MethodEntry(FirstMethod, instructions = InstructionEntry.Return(0)), MethodEntry(FirstMethod, instructions = FirstMethod.instructions + InstructionEntry.Return(1)))
 constant Odd = TypeEntry(Holder.Name, Holder.members + MemberEntry.SevenMember, OddMethods)
+constant Unset = VmValue.OfError("MemberNeedsInstance")
 constant Loading = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "holder")
 constant Getting = Accessor(Machine((Holder, Outer, Odd)))
 constant FirstResolved = Resolver(Getting.machine.types).Target(FirstCall)
@@ -127,3 +128,10 @@ Item(collection VmValue, position Number) VmValue
 	Getting.Item(VmValue.OfText("ab"), 1).text is "b"
 	Getting.Item(Held.items(1), 0).number is 3
 	collection.kind is "Text" then VmValue.OfText(collection.text(position) to Text) else collection.items(position)
+Convert(instance VmValue, member MemberEntry) VmValue
+	Getting.Convert(VmValue.None, Listed) is Unset
+	Getting.Convert(VmValue.None, MemberEntry.SevenMember).kind is "None"
+	Getting.Convert(VmValue.OfNumber(3), Listed).number is 3
+	isNone = instance.kind is "None" and member.initial.Length is 0
+	isLong = member.typeName.StartsWith("Strict/List(") or member.typeName.StartsWith("Strict/Dictionary(")
+	isNone and (isLong or member.typeName is "Strict/Text") then Unset else instance.As(member.typeName)

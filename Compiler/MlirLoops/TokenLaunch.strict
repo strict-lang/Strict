@@ -1,0 +1,56 @@
+has function EmitFunction
+has position Number
+constant Summing = TokenLaunch(TokenRows.Summing.function, 2)
+constant Grouped = TokenLaunch(TokenRows.Grouped.function, 2)
+constant Signature = " : (!llvm.ptr, i64, f64, f64, f64, f64, f64, f64, f64) -> f64"
+Sourced Texts
+	TokenLaunch(StepFacts.Doubling, 2).Sourced is ("%t2v", "1")
+	Summing.Sourced is ("%t2gb", "1")
+	TokenLaunch(WholeKernel.Kernel.function, 5).Sourced is ("%t5v", "1")
+	temps = Temps(position)
+	if TokenRows(function, position).Call >= 0
+		return (temps.Temp("gb"), "1")
+	collection = StepEntry(function, position).Collection
+	isPlain = collection is "List(Number)" or ItemSpans(function, position).Iterated is NumberFormats.LanesFormat
+	(temps.Temp(collection is "" then "b" else "v"), (collection is "" then "0" else isPlain then "1" else "2"))
+Launched Texts
+	Summing.Launched.Last is "  ^loop2kernel:"
+	Text.Combine(TokenLaunch(GatedRows.Gating.function, 2).Launched).IndexOf("%t2ggated = arith.constant 1.0") > 0
+	tokens = TokenRows(function, position)
+	if tokens.Call < 0
+		return List(Text)
+	temps = Temps(position)
+	biased = BiasedDot(function, position)
+	mutable lines = List(Mutable(Text))
+	for tokens.Names(tokens.Call)
+		lines = lines + function.Load(temps.Temp("gh" + index), "%v_" + value)
+	call = "    " + temps.Temp("gb") + " = func.call @strict_gpu_tokens(" + Operands + ")"
+	(lines + biased.Loaded + GatedRows(function, position).Loaded + (call + Signature) + Checked) + biased.Fused
+Operands Text
+	Summing.Operands is "%t2gp, %t2gc, %t2gh0, %t2gh1, %t2gh2, %t2gh3, %zero, %zero, %zero"
+	Grouped.Operands is "%t2gp, %t2gc, %t2gh0, %t2gh1, %t2gh2, %t2gh3, %t2gh4, %zero, %zero"
+	TokenLaunch(GatedRows.Gating.function, 2).Operands.EndsWith("%t2gh3, %zero, %zero, %t2ggated")
+	tokens = TokenRows(function, position)
+	temps = Temps(position)
+	names = tokens.Names(tokens.Call)
+	mutable operands = temps.Temp("gp") + ", " + temps.Temp("gc")
+	for names
+		operands = operands + ", " + temps.Temp("gh" + index)
+	biased = (names.Length is 4 then ", %zero, " else ", ") + BiasedDot(function, position).Operand
+	operands + biased + ", " + GatedRows(function, position).Operand
+Checked Texts
+	Summing.Checked.First is "    %t2gn = arith.cmpf une, %t2gb, %zero : f64"
+	temps = Temps(position)
+	check = "    " + temps.Temp("gn") + " = arith.cmpf une, " + temps.Temp("gb") + ", %zero : f64"
+	branch = "    cf.cond_br " + temps.Temp("gn") + ", ^loop" + position + "tokens, ^loop" + position + "host"
+	(check, branch, "  ^loop" + position + "tokens:")
+Devices(end Number) List(EmitFunction)
+	Summing.Devices(17).Length is 0
+	call = TokenRows(function, position).Call
+	before = DeviceCallees(function).Devices(position + 1, call < 0 then end else call, 0)
+	call < 0 then before else before + DeviceCallees(function).Devices(call + 1, end, 0)
+Read(at Number) Texts
+	Summing.Read(15).First is TokenRows.Marker
+	Summing.Read(15)(1).StartsWith("    %d15t = func.call @strict_device_element(%source, %bits, %at, %count)")
+	read = TypeOps(function.Float).Read("%d" + at + "t", "(%source, %bits, %at, %count)")
+	(TokenRows.Marker, read, function.Store("%d" + at + "t", "%r" + function.method.instructions(at).payload(0)))

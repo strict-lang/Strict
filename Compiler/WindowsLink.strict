@@ -1,0 +1,101 @@
+constant Folder = "/obj"
+constant Name = "/windows-link"
+constant Gnu = "gnu"
+constant Msvc = "msvc"
+constant LlvmClang = "C:/Program Files/LLVM/bin/clang.exe"
+constant MsysClang = "C:/msys64/ucrt64/bin/clang.exe"
+constant Pacman = "C:/msys64/usr/bin/pacman.exe"
+constant ProbeName = "/windows-sdk-probe"
+constant ProbeSeconds = 120
+constant InstallSeconds = 600
+constant Including = "#include <stdio.h>\n#include <winsock2.h>\n#include <windows.h>\nint main(void) { return 0; }\n"
+constant Missing = ("file not found", "could not open")
+constant MsvcLink = " -Wl,-Brepro -Wl,/STACK:67108864"
+constant GnuTarget = " --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64"
+constant GnuLink = " -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc -Wl,-Bstatic -lpthread -Wl,-Bdynamic"
+constant GnuDirect = " -fuse-ld=lld"
+constant GnuThin = " -x none -flto=thin -Wl,--thinlto-jobs=all -Wl,-mllvm=-mcpu=native"
+constant GnuNoImports = " -Wl,-mllvm=-import-instr-limit=0"
+constant GnuEdited = " -Wl,-mllvm=-import-instr-limit=25"
+constant GnuCache = "--thinlto-cache-dir="
+constant GnuPolicy = " -Wl,--thinlto-cache-policy="
+constant IsGnu = WindowsLink.IsMsvcMissing
+IsMsvcMissing Boolean slow
+	Platform.Current is Platform.Windows or WindowsLink.IsMsvcMissing is false
+	if Platform.Current is not Platform.Windows or File(LlvmClang).Exists is false
+		return false
+	kept = Keep(TypeSource.Root + Folder + Name)
+	(kept is "" then Probe(TypeSource.Root + Folder) else kept) is Gnu
+Keep(path Text) Text slow
+	WindowsLink.Keep("Compiler/output/missing-link") is ""
+	File("Compiler/output/gnu-link").Write("gnu\n") is not Error and WindowsLink.Keep("Compiler/output/gnu-link") is Gnu
+	File("Compiler/output/empty-link").Write("") is not Error and WindowsLink.Keep("Compiler/output/empty-link") is ""
+	File("Compiler/output/other-link").Write("other") is not Error and WindowsLink.Keep("Compiler/output/other-link") is ""
+	text = File(path).Exists then File(path).ReadText.Trim else ""
+	text is in (Gnu, Msvc) then text else ""
+Judge(hasLinked Boolean, output Text) Text
+	WindowsLink.Judge(true, "") is Msvc
+	WindowsLink.Judge(false, "p.c:2:10: fatal error: 'winsock2.h' file not found") is Gnu
+	WindowsLink.Judge(false, "lld-link: error: could not open 'libcmt.lib': no such file or directory") is Gnu
+	WindowsLink.Judge(false, "") is ""
+	WindowsLink.Judge(false, "lld-link: error: failed to write output: Access is denied") is ""
+	WindowsLink.Judge(false, "strict stopped clang after 120 s") is ""
+	for Missing
+		if hasLinked is false and value is in output
+			return Gnu
+	hasLinked then Msvc else ""
+Link(base Text) Text
+	WindowsLink.Link("a/p") is "\"a/p.c\" -o \"a/p.exe\" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864"
+	"\"" + base + ".c\" -o \"" + base + ".exe\" -lws2_32" + MsvcLink
+Probe(folder Text) Text native
+	Platform.Current is not Platform.Windows or WindowsLink.Probe("Compiler/output") is in (Msvc, Gnu, "")
+	Directory.Create(folder)
+	base = folder + ProbeName + Process.Current.Id
+	File(base + ".c").Write(Including)
+	ran = Process.RunTool(LlvmClang, Link(base), ProbeSeconds)
+	judged = Judge(ran.HasSucceeded, ran.Output + ran.error)
+	for (base + ".c", base + ".exe")
+		if File(value).Exists
+			File(value).Delete
+	if judged is not ""
+		File(folder + Name).Write(judged)
+	judged
+Ensure Text
+	WindowsLink.Ensure is ""
+	if Platform.Current is not Platform.Windows or IsGnu is false or File(MsysClang).Exists
+		return ""
+	if File(Pacman).Exists is false
+		return "clang failed: msys2 is missing, so the ucrt64 clang cannot be installed"
+	ran = Process.RunTool(Pacman, "-U --noconfirm --needed" + WindowsTools.ClangArguments, InstallSeconds)
+	ran.HasSucceeded then "" else "clang failed: " + ran.Output + ran.error
+Target Text
+	WindowsLink.Target is (WindowsLink.IsGnu then GnuTarget else "")
+	IsGnu then GnuTarget else ""
+System(isWeb Boolean) Text
+	WindowsLink.System(true) is MsvcLink
+	WindowsLink.System(false) is (WindowsLink.IsGnu then GnuTarget + GnuLink else MsvcLink)
+	isWeb or IsGnu is false then MsvcLink else GnuTarget + GnuLink
+Direct(isWeb Boolean) Text
+	WindowsLink.Direct(true) is Toolchain.Direct
+	WindowsLink.Direct(false) is (WindowsLink.IsGnu then GnuDirect else Toolchain.Direct)
+	isWeb or IsGnu is false then Toolchain.Direct else GnuDirect
+Thin(isWeb Boolean) Text
+	WindowsLink.Thin(true) is Toolchain.Thin
+	WindowsLink.Thin(false) is (WindowsLink.IsGnu then GnuThin + GnuDirect else Toolchain.Thin)
+	isWeb or IsGnu is false then Toolchain.Thin else GnuThin + GnuDirect
+CachePrefix(isWeb Boolean) Text
+	WindowsLink.CachePrefix(true) is "/lldltocache:"
+	WindowsLink.CachePrefix(false) is (WindowsLink.IsGnu then GnuCache else "/lldltocache:")
+	isWeb or IsGnu is false then "/lldltocache:" else GnuCache
+Policy(isWeb Boolean) Text
+	WindowsLink.Policy(true) is " -Wl,/lldltocachepolicy:"
+	WindowsLink.Policy(false) is (WindowsLink.IsGnu then GnuPolicy else " -Wl,/lldltocachepolicy:")
+	isWeb or IsGnu is false then " -Wl,/lldltocachepolicy:" else GnuPolicy
+WithoutLinkerOptions(text Text) Text
+	WindowsLink.WithoutLinkerOptions("  llvm.linker_options [\"a\"]\n  kept") is "  kept"
+	WindowsLink.WithoutLinkerOptions("  kept\n  llvm.linker_options [\"b\"]") is "  kept"
+	mutable kept = List(Mutable(Text))
+	for text.Lines
+		if value.StartsWith("  llvm.linker_options") is false
+			kept.Add(value)
+	Text.Combine(kept, "\n")

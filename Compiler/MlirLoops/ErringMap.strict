@@ -1,0 +1,77 @@
+has functions List(EmitFunction)
+constant AnyError = 7
+constant Made = InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1)
+constant Failing = MethodEntry("Fail", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "a"), Made, StepFacts.TwiceCall))
+constant Bare = MethodEntry(Failing, instructions = (InstructionEntry.LoadAnyError(1), StepFacts.TwiceCall))
+constant Passing = MethodEntry(Failing, instructions = (InstructionEntry.LoadNumber(1, 5), StepFacts.TwiceCall))
+constant Stored = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "failed")
+constant Loaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "failed")
+constant Named = MethodEntry(Failing, instructions = (InstructionEntry.LoadAnyError(1), Stored, Loaded, StepFacts.TwiceCall))
+constant Given = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "number")
+constant Forwarding = MethodEntry(StepFacts.Twice, Name = "Forward", instructions = (Given, StepFacts.TwiceCall))
+constant Failed = EmitFunction(StepFacts.Doubling, method = Failing)
+constant Forwarded = EmitFunction(StepFacts.Doubling, method = Forwarding)
+constant Erring = ErringMap(List(EmitFunction) + Failed)
+Mark(calls Dictionary(Text, Number)) Dictionary(Text, Number)
+	Failures.Given + "Rows_Twice_1" is in Erring.Mark(Dictionary(Text, Number))
+	Erring.Mark(Dictionary(("a", 2)))("a") is 2
+	ErringMap(Safety.Rows).Mark(Dictionary(Text, Number)).Length is 0
+	ErringMap(List(EmitFunction) + Forwarded).Mark(Dictionary(Text, Number)).Length is 0
+	ErringMap(List(EmitFunction) + Forwarded).Mark(Dictionary(("error Rows_Forward_1", 1))).Length is 2
+	mutable marked = calls
+	mutable count = -1
+	for as long as count < marked.Length
+		count = marked.Length
+		marked = Spread(marked)
+	marked
+Spread(marked Dictionary(Text, Number)) Dictionary(Text, Number)
+	Erring.Spread(Dictionary(Text, Number)).Length is 1
+	mutable next = marked
+	for functions
+		isGiven = Failures.Given + value.Symbol is in marked
+		for isGiven or IsMaking(value.method) then Give(value, isGiven) else List(Text)
+			next(Failures.Given + value) = 1
+	next
+Give(function EmitFunction, isGiven = false) Texts
+	Erring.Give(Failed) is ("Rows_Twice_1")
+	Erring.Give(EmitFunction(Failed, method = Bare)) is ("Rows_Twice_1")
+	Erring.Give(EmitFunction(Failed, method = Named)) is ("Rows_Twice_1")
+	Erring.Give(EmitFunction(Failed, method = Passing)).Length is 0
+	Erring.Give(Forwarded).Length is 0 and Erring.Give(Forwarded, true) is ("Rows_Twice_1")
+	mutable symbols = List(Mutable(Text))
+	for function.method.instructions
+		if value.kind is InstructionType.Invoke and IsPassed(function, index, isGiven)
+			for CalleeGraph(function.types).Call(function, index)
+				symbols.Add(value.Symbol)
+	symbols
+IsMaking(method MethodEntry) Boolean
+	Erring.IsMaking(Failing) and Erring.IsMaking(Bare) and Erring.IsMaking(Passing) is false
+	for method.instructions
+		if IsError(value)
+			return true
+	false
+IsPassed(function EmitFunction, position Number, isGiven = false) Boolean
+	Erring.IsPassed(Failed, 2) and Erring.IsPassed(Failed, 1) is false
+	Erring.IsPassed(Forwarded, 1, true) and Erring.IsPassed(Forwarded, 1) is false
+	for PayloadDecoder(function.method.instructions(position)).Arguments
+		writer = KindFacts(function).Writer(position, value)
+		if writer >= 0 and IsErring(function, writer, isGiven)
+			return true
+	false
+IsErring(function EmitFunction, writer Number, isGiven Boolean) Boolean
+	Erring.IsErring(Failed, 1, false) and Erring.IsErring(Failed, 0, false) is false
+	Erring.IsErring(Forwarded, 0, true) and Erring.IsErring(Forwarded, 0, false) is false
+	entry = function.method.instructions(writer)
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return IsError(entry)
+	name = entry.texts(0)
+	stored = KindFacts(function).Store(writer, name)
+	source = stored < 0 then -1 else KindFacts(function).Writer(stored, function.method.instructions(stored).payload(0))
+	isMade = source >= 0 and IsError(function.method.instructions(source))
+	isMade or isGiven and name is in function.method.ParameterNames
+IsError(entry InstructionEntry) Boolean
+	Erring.IsError(Made) and Erring.IsError(InstructionEntry.LoadAnyError(1))
+	Erring.IsError(StepFacts.TwiceCall) is false and Erring.IsError(InstructionEntry.LoadText(0, "a")) is false
+	if entry.kind is InstructionType.Invoke
+		return entry.texts(0) is "Strict/Error" and entry.texts(1) is "from"
+	entry.kind is InstructionType.LoadConstantToRegister and entry.payload(1) is AnyError

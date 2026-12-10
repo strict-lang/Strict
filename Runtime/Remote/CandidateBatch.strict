@@ -1,0 +1,121 @@
+has request TestRequest
+constant Absent = CandidateBatch(TestRequest(("Missing.strict", ".", "candidates:Missing.txt")))
+constant Present = CandidateBatch(TestRequest(("Math/Vector2.strict", ".", "candidates:Missing.txt")))
+constant Head = "has a Number\nB Number\n\tS(5).B is 25"
+constant Changing = "mutable a Number\nB Number\n\tS(5).B is 25"
+constant Tried = Execute(seedTypes = List(TypeEntry) + TypeEntry.HelloLogger)
+Source(head Text, tail Text) Text
+	Absent.Source(Head, "\ta\nconstant C = 1") is "has a Number\nconstant C = 1\nB Number\n\tS(5).B is 25\n\ta"
+	lines = head.Lines
+	end = TypeShape(lines).MembersEnd
+	constants = Constants(tail.Lines)
+	Text.Combine(lines.Slice(0, end) + constants + lines.Slice(end, lines.Length - end) + (tail.Lines - constants), "\n")
+Serve(execute Execute) Answer slow
+	Absent.Serve(Execute) is Error("FileNotFound: Missing.txt")
+	Count(File(request.Candidates).ReadText, execute)
+Count(tails Text, execute Execute) Answer slow
+	Absent.Count("\tinput\n---\n\tinput * input", Execute) is Error("FileNotFound: Missing.strict")
+	answer = Test(tails.Split("\n---\n"), 0, execute, File(request.rest(0)).ReadText)
+	File(FileCompiler.Normalize(request.rest(0))).InMemory("")
+	answer
+Test(tails Texts, at Number, execute Execute, head Text, files Texts = List(Text), names Texts = List(Text), last = "") Answer slow
+	Absent.Test(("\t1", "\t2"), 2, Execute, Head).code is 0
+	Absent.Test(List(Text) + "1", 1, Execute, Head, List(Text) + "./Any.strict").files is ("./Any.strict")
+	if at >= tails.Length
+		return Answer(0, execute.known, files = files, inferred = InferenceCache(execute.inferred, isVerified = false))
+	path = FileCompiler.Normalize(request.rest(0))
+	File(path).InMemory(Source(head, tails(at)))
+	logger.Log("Candidate " + (at + 1))
+	reused = Reuse(files, names)
+	isRepeated = reused.Length > 0 and IsRepeated(execute, last, tails(at), head)
+	warm = WarmCandidate(execute, path, request.rest(1), files, names)
+	if isRepeated and warm.CanRun
+		rest = Test(tails, at + 1, execute, head, files, names, last)
+		return Answer(rest, code = rest.code + warm.Run(head, tails(at), Judge(head, tails(at))).code.Minimum(1))
+	tried = Execute(execute, judged = isRepeated then Judge(head, tails(at)) else 0)
+	answer = tried.Serve(request.rest(0), request.rest(1), false, reused)
+	isBuilt = answer.files.Length > 0
+	found = isBuilt then (files + answer.files).Unique else files
+	built = isBuilt then (found.Length is answer.files.Length then tails(at) else "") else last
+	rest = Test(tails, at + 1, Warm(execute, answer), head, found, isBuilt then Collect(names) else names, built)
+	Answer(rest, code = rest.code + answer.code.Minimum(1))
+IsRepeated(execute Execute, last Text, tail Text, head Text) Boolean
+	Absent.IsRepeated(Tried, "\ta", "\tb", Head) and Absent.IsRepeated(Execute, "\ta", "\tb", Head) is false
+	Absent.IsRepeated(Tried, "", "\tb", Head) is false and Absent.IsRepeated(Tried, "\ta", "\tb is 1\n\tb", Head) is false
+	Absent.IsRepeated(Tried, "\ta is 1\n\ta", "\tb", Head) is false
+	Absent.IsRepeated(Tried, "\t1", "\ta = a + 1\n\ta", Changing) is false
+	isPlain = execute.seedTypes.Length > 0 and IsPlain(last) and IsPlain(tail)
+	isPlain and Sign(head, last) is Sign(head, tail)
+Judge(head Text, tail Text) Number
+	Absent.Judge(Head, "\ta") is 3 and Absent.Judge(Head, "\t\ta\n\tb") is 1 and Absent.Judge(Head, "\telse a") is 1
+	isInside = tail.StartsWith("\t\t") or tail.StartsWith("\telse")
+	isInside then ResolveCheck.LastHeader(TypeShape(head.Lines)) else head.Lines.Length
+Sign(head Text, tail Text) Text
+	Absent.Sign(Head, "\t1") is Absent.Sign(Head, "\t2")
+	Absent.Sign(Changing, "\t1") is not Absent.Sign(Changing, "\ta = 1")
+	KeptInference.Empty.Signature(Source(head, tail).Lines)
+IsPlain(tail Text) Boolean
+	Absent.IsPlain("\ta + 1") and Absent.IsPlain("\tif a\n\t\treturn 1\n\t2") and Absent.IsPlain("\tb = a\n\tb")
+	Absent.IsPlain("\ta is b\n\ta + 1") is false and Absent.IsPlain("\tconstant b = a\n\tb") is false
+	Absent.IsPlain("\ta\nHelper Number\n\t1") is false and Absent.IsPlain("") is false
+	lines = tail.Lines
+	if lines.Length is 0
+		return false
+	for lines
+		if value.StartsWith("\t") is false
+			return false
+	tokens = Tokenizer(lines.First.Trim).Tokens
+	isAssigned = tokens.Length > 1 then tokens(1) is "=" else false
+	lines.Length is 1 or isAssigned or tokens.First is in ("if", "for", "mutable", "return")
+Reuse(files Texts, names Texts) Texts
+	Absent.Reuse(List(Text), "Number").Length is 0
+	fresh = SourceFiles(".").Mention(FileCompiler.Normalize(request.rest(0)))
+	files.Length > 0 and IsCovered(fresh, names) then files else List(Text)
+Collect(names Texts) Texts
+	"Number" is in Present.Collect("Text") and "Text" is in Present.Collect("Text")
+	names + SourceFiles(".").Mention(FileCompiler.Normalize(request.rest(0)))
+IsCovered(fresh Texts, names Texts) Boolean
+	Absent.IsCovered("Number", ("Number", "Text"))
+	Absent.IsCovered(("Foo", "Number"), "Number") is false
+	Absent.IsCovered(List(Text), "Number")
+	for fresh
+		if value is not in names
+			return false
+	true
+Constants(lines Texts) Texts
+	Absent.Constants(("\t1", "constant A = 1")) is ("constant A = 1")
+	for lines
+		if value.StartsWith("constant ")
+			value
+Trial(execute Execute, answer Answer) TrialMachine slow
+	Absent.Trial(Execute, Answer(0, Dictionary(Text, TypeEntry))) is TrialMachine.None
+	Absent.Trial(Execute, Answer(0, Dictionary(Text, TypeEntry), Types = TrialMachine.Adding)).rewritten.Length > 0
+	if execute.trial.Covers(answer.Types)
+		return execute.trial
+	TrialMachine.Prepared(answer.Types, FileCompiler.Normalize(request.rest(0)))
+Stamps(execute Execute, answer Answer) Dictionary(Text, Number) slow
+	Absent.Stamps(Execute, Answer(0, Dictionary(Text, TypeEntry), files = List(Text) + "./Any.strict")).Length is 1
+	Absent.Stamps(Execute, Answer(0, Dictionary(Text, TypeEntry), files = List(Text) + "./Missing.strict")).Length is 0
+	Absent.Stamps(Execute(sourceStamps = Dictionary(("a", 1))), Answer(0, Dictionary(Text, TypeEntry)))("a") is 1
+	others = answer.files - FileCompiler.Normalize(request.rest(0))
+	execute.sourceStamps.Length > 0 then execute.sourceStamps else BinarySources(others).Stamped.Indexed
+Warm(execute Execute, answer Answer) Execute slow
+	Absent.Warm(Execute, Answer(0, Dictionary(Text, TypeEntry))).trial is TrialMachine.None
+	Absent.Warm(Execute(trial = TrialMachine.Added), Answer(1, Dictionary(Text, TypeEntry))).trial is TrialMachine.Added
+	if answer.Types.Length is 0
+		return execute
+	stamps = Stamps(execute, answer)
+	inferred = InferenceCache(answer.inferred, isVerified = true)
+	warmed = Execute(execute, known = answer.known, sourceStamps = stamps, inferred = inferred)
+	isJudged = execute.seedSignatures.Length > 0 and answer.signatures is execute.seedSignatures
+	if isJudged is false and IsOwn(answer.Types, answer.Spread(List(Text) + ResolveCheck.TypeName(request.rest(0))))
+		return Execute(warmed, trial = TrialMachine.None, seedTypes = List(TypeEntry), seedSignatures = List(Text))
+	Execute(warmed, trial = Trial(execute, answer), seedTypes = answer.Types, seedSignatures = answer.signatures)
+IsOwn(types List(TypeEntry), names Texts) Boolean
+	Absent.IsOwn((TypeEntry.HelloLogger, Answer.Boxed), List(Text) + "Own")
+	Absent.IsOwn((TypeEntry.HelloLogger, Answer.Boxed), List(Text) + "Other") is false
+	Absent.IsOwn(List(TypeEntry) + Answer.Boxed, List(Text) + "Own") is false
+	for types
+		if index > 0 and Answer.IsUsing(value, names)
+			return true
+	false

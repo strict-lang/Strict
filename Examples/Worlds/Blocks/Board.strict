@@ -1,0 +1,9 @@
+has offset Number
+constant Body = 7
+Scene Number
+	Board(5).Scene is 12
+	offset + Body
+Total Number
+	Board(3).Total is 20
+	begun = Scene
+	begun + begun

@@ -5,6 +5,8 @@ has parameters Scopes
 has positions Dictionary(Text, Number) = Dictionary(Text, Number)
 constant NoMembers = Scope(List(Text), List(Text))
 constant NoMemberPair = (NoMembers, NoMembers)
+constant Checks = Scope(List(Text) + "IsChecked", List(Text) + "Boolean")
+constant Traits = KnownTypes(("Checker", "Plain", "Mock"), (NoMembers, NoMembers, Scope(List(Text) + "checker", List(Text) + "Checker")), (Checks, Checks, NoMembers), (NoMembers, NoMembers, NoMembers))
 constant CountMembers = Scope(("number", "unused"), ("Number", "Unused"))
 constant CountMethods = Scope(("Increment", "Twice"), ("Count", "Count"))
 constant Lengths = (Scope("Length", "Length"), NoMembers)
@@ -14,6 +16,8 @@ constant Shadowed = KnownTypes(("G", "F"), (Scope("f", "F"), NoMembers), Sizes, 
 constant Nested = KnownTypes(("G", "F", "Length"), (Scope("f", "F"), Lengths(0), NoMembers), (NoMembers, NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers))
 constant Measuring = (NoMembers, NoMembers, NoMembers, Scope("Length", "Number"))
 constant Near = KnownTypes(("H", "G", "F", "Length"), (Scope(("g", "length"), ("G", "Length")), Scope("f", "F"), Lengths(0), NoMembers), Measuring, (NoMembers, NoMembers, NoMembers, NoMembers))
+constant LetterMembers = (Scope("number", "Number"), Scope("iterator", "Iterator"), Scope("length", "Length"), NoMembers)
+constant Lettered = KnownTypes(("Character", "Number", "Iterator", "Length"), LetterMembers, (NoMembers, Scope("Floor", "Number"), NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers, NoMembers))
 constant Cycled = KnownTypes(("A", "B", "F"), (Scope("b", "B"), Scope(("a", "f"), ("A", "F")), NoMembers), (NoMembers, NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers))
 constant CountParameters = Scope(("Increment", "Increment mutable", "Twice", "Twice", "Twice types"), ("", "Mutable", "times,offset", "times", "Number"))
 constant SampleParameters = (CountParameters, NoMembers)
@@ -132,6 +136,7 @@ ElementType(typeName Text) Text
 	Sample.ElementType("Dictionary(Text, Couple(Text, Number))") is "Couple(Text, Number)"
 	Sample.ElementType("Dictionary(Couple(Text, Number), Number)") is "Number"
 	Sample.ElementType("List(Number or Text)") is "Number or Text"
+	Sample.ElementType("List(Text, Number)") is "Unknown"
 	if typeName is in ("Number", "Range", "Text", "List")
 		return typeName is "Text" then "Character" else typeName is "List" then "Generics" else "Number"
 	isListed = typeName.StartsWith("List(") then Instantiation(value).Arguments(typeName).Length is 1 else false
@@ -163,7 +168,7 @@ ResolvedType(instanceType Text, name Text, depth Number) Text
 	if type.IndexOf("(") > 0 and BaseName(type) is BaseName(instanceType)
 		return Instantiation(value).Substitute(instanceType, type)
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
-	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and MethodsOf("Any").TypeOf(name) is "Any"
+	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is "Any"
 	isOwn or isInherited and type is ValueOf(instanceType) then instanceType else type
 ValueOf(typeName Text) Text
 	Sample.ValueOf("Text") is ""
@@ -187,11 +192,17 @@ Inherit(typeName Text, name Text) Text
 	Options.Inherit("Settings", "Usage") is "Text"
 	Options.Inherit("Text", "Usage") is ""
 	Options.Inherit("Text", "to") is "Text"
+	Options.Inherit("Settings", "IsNearlyEqual") is "Boolean"
+	Options.Inherit("Text", "IsNearlyEqual") is ""
+	if name is "IsNearlyEqual" and MethodsOf("Any").TypeOf(name) is ""
+		return BaseName(typeName) is not in ("Text", "List") and MembersOf(typeName).names.Length > 0 then "Boolean" else ""
 	if name is not in ("Parsed", "Usage")
-		return MethodsOf("Any").TypeOf(name)
+		trait = name is "Code" then "Codeable" else (name is "Members" then "Reflection" else "Any")
+		return MethodsOf(trait).TypeOf(name) is "" then MethodsOf("Any").TypeOf(name) else MethodsOf(trait).TypeOf(name)
 	for MembersOf(typeName).names
 		if ParameterScope(typeName).TypeOf(value + " default") is not ""
-			return MethodsOf("Any").TypeOf(name)
+			inherited = MethodsOf("Parsable").TypeOf(name)
+			return inherited is "" then MethodsOf("Any").TypeOf(name) else inherited
 	""
 Holder(typeName Text, name Text, depth Number) Text
 	Measured.Holder("F", "Length", 1) is "Length"
@@ -199,13 +210,15 @@ Holder(typeName Text, name Text, depth Number) Text
 	Cycled.Holder("B", "Length", 3) is "f"
 	Near.Holder("H", "Length", 3) is "length"
 	Sample.Holder("Count", "Twice", 1) is ""
+	Lettered.Holder("Character", "Floor", 3) is "number"
+	Lettered.Holder("Character", "Length", 3) is ""
 	Shadowed.Holder("G", "Size", 1) is ""
 	Layered.DeclaredType("A", "Weight", 2) is "Number"
 	if MethodsOf(typeName).TypeOf(name) is not ""
 		return ""
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
 	for level, memberType in Range(0, depth), typeMembers.types
-		if MemberMethodType(memberType, name, level) is not ""
+		if MemberMethodType(memberType, name, memberType is "Number" then 0 else level) is not ""
 			return typeMembers.names(typeMembers.types.Index(memberType))
 	""
 MemberMethodType(memberType Text, name Text, depth Number) Text

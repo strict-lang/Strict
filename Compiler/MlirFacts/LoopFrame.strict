@@ -1,0 +1,88 @@
+has function EmitFunction
+has position Number
+constant Flags = " fastmath<reassoc,nsz,contract>"
+RangeBounds(entry InstructionEntry) Texts
+	prefix = Temps(position).Temp("")
+	start = function.Load(prefix + "b", "%r" + entry.payload(0))
+	end = function.Load(prefix + "e", "%r" + entry.payload(2))
+	constant isDown = "    " + prefix + "d = arith.cmpf olt, " + prefix + "e, " + prefix + "b : f64"
+	constant up = "    " + prefix + "u = arith.subf " + prefix + "e, " + prefix + "b : f64"
+	constant down = "    " + prefix + "w = arith.subf " + prefix + "b, " + prefix + "e : f64"
+	constant count = "    " + prefix + "n = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
+	constant one = "    " + prefix + "p = arith.constant 1.0 : f64"
+	constant minusOne = "    " + prefix + "q = arith.constant -1.0 : f64"
+	constant step = "    " + prefix + "s = arith.select " + prefix + "d, " + prefix + "q, " + prefix + "p : f64"
+	(start, end, isDown, up, down, count, one, minusOne, step)
+Outered Texts
+	LoopFrame(EmitLoops.Counting.function, EmitLoops.Counting.position).Outered.Length is 0
+	temps = Temps(position)
+	names = function.Named
+	mutable lines = List(Mutable(Text))
+	if "outer" is in names
+		lines = lines + function.Load(temps.Temp("z"), "%v_outer") + function.Store(temps.Temp("y"), "%v_outer")
+	if "outer.index" is in names
+		lines = lines + function.Load(temps.Temp("j"), "%v_outer.index") + function.Store(temps.Temp("x"), "%v_outer.index")
+	lines
+Restore(begin Number) Texts
+	LoopFrame(EmitLoops.Nested.function, 2).Restore(0) is List(Text) + "    llvm.store %t0z, %v_outer : f64, !llvm.ptr"
+	names = function.Named
+	mutable lines = List(Mutable(Text))
+	if "outer" is in names
+		lines = lines + function.Store("%t" + begin + "z", "%v_outer")
+	if "outer.index" is in names
+		lines = lines + function.Store("%t" + begin + "j", "%v_outer.index")
+	lines
+IsPresized Boolean
+	LoopFrame(StepFacts.Collecting, 1).IsPresized
+	LoopFrame(StepFacts.Counting, 0).IsPresized is false
+	LoopFrame(EmitLoops.Spelling.function, EmitLoops.Spelling.position).IsPresized
+	LoopFrame(ParallelEmit.Byting.function, 2).IsPresized is false
+	isForked = KernelChoice(function, position).IsCollected and KernelChoice(function, position).IsParallel
+	(StepEntry(function, position).IsCollecting or SymbolNames(function, position).IsSpelling) and isForked is false
+Step(steps Texts, begin Number) Texts
+	LoopFrame(LoopSamples.Returned, 2).Step(List(Text) + "a", 0).Length is 0
+	LoopFrame(StepFacts.Counting, 1).Step(List(Text) + "a", 0) is ("a", "    cf.br ^loop0")
+	function.method.instructions(position - 1).kind is InstructionType.Return then List(Text) else steps + Back(begin)
+Back(begin Number) Texts
+	LoopFrame(StepFacts.Counting, 1).Back(0).Length is 1
+	LoopFrame(EmitLoops.Repeated, 1).Back(0).Last is "    cf.cond_br %t1f, ^loop0, ^loop0exit"
+	if -1 is not in function.method.instructions(position).payload
+		return List(Text) + ("    cf.br ^loop" + begin)
+	flag = Temps(position).Temp("f")
+	branch = "    cf.cond_br " + flag + ", ^loop" + begin + ", ^loop" + begin + "exit"
+	("    " + flag + " = llvm.load %flag : !llvm.ptr -> i1", branch)
+IsAccumulated(at Number) Boolean
+	LoopFrame(LoopSamples.FastSumming, 1).IsAccumulated(5)
+	LoopFrame(LoopSamples.FastDoubling, 2).IsAccumulated(6) is false
+	entry = function.method.instructions(at)
+	next = function.method.instructions(at + 1)
+	isSum = entry.kind is InstructionType.Add or entry.kind is InstructionType.Subtract
+	if function.FastLoop < 0 or isSum is false or next.kind is not InstructionType.StoreRegisterToVariable
+		return false
+	writer = Writer(entry.payload(1), at)
+	isLoaded = writer.kind is InstructionType.LoadVariableToRegister and next.texts(0) is in writer.texts
+	isLoaded and next.payload(0) is entry.payload(3)
+Writer(register Number, at Number) InstructionEntry
+	LoopFrame(LoopSamples.FastSumming, 1).Writer(3, 5).texts.First is "sum"
+	LoopFrame(LoopSamples.FastSumming, 1).Writer(0, 5).kind is InstructionType.Add
+	writer = LoadReuse(function.method.instructions).Writer(register, at, function.FastLoop)
+	function.method.instructions(writer < 0 then at else writer)
+IsRanged Boolean
+	LoopFrame(Statements.Copy.function, 0).IsRanged is false
+	LoopFrame(RangeLoop.Ranging.function, 4).IsRanged
+	begin = function.method.LoopBeginOf(position)
+	opened = function.method.instructions(begin)
+	covers = function.method.LoopEndOf(begin) >= position
+	opened.kind is InstructionType.LoopBegin and covers and opened.payload(1) is 1
+IsNested Boolean
+	LoopFrame(Deferred.Nesting.function, Deferred.Nesting.position).IsNested
+	LoopFrame(Deferred.Doubling.function, Deferred.Doubling.position).IsNested is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if function.method.instructions(value).kind is InstructionType.LoopBegin
+			return true
+	false
+IsItemized(isChunk Boolean) Boolean
+	LoopFrame(Deferred.Doubling.function, Deferred.Doubling.position).IsItemized(true)
+	LoopFrame(Deferred.Doubling.function, Deferred.Doubling.position).IsItemized(false) is false
+	LoopFrame(Deferred.Looping, 1).IsItemized(true) is false
+	isChunk and IsNested is false

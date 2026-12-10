@@ -1,0 +1,43 @@
+has lines Texts
+constant Ticked = SharedLines(("Run", "\tmutable ticker = Ticker(0)", "\tshown = ticker.Next", "\tShow(ticker, shown)", "mutable count Number"))
+constant Show = ("Show", "(", "ticker", ")")
+IsShared(inlined Text, next Texts, at Number) Boolean
+	Ticked.IsShared("ticker.Next", Show, 2) and Inlines(Ticked.lines).IsInlinable(2) is false
+	Ticked.IsShared("Wrap(ticker)", Show, 2) and Ticked.IsShared("Next", ("Show", "(", "count", ")"), 2)
+	Ticked.IsShared("ticker.Next", ("Show", "(", "other", ")"), 2) is false
+	Ticked.IsShared("ticker.count", ("Show", "(", "ticker", ")"), 2) is false
+	Ticked.IsShared("fixed.Next", ("Show", "(", "fixed", ")"), 2) is false
+	Ticked.IsShared("1 + Next", ("Show", "(", "count", ")"), 2) and Ticked.IsShared("1 + a.Next", Show, 2) is false
+	Ticked.IsShared("Next", ("Show", "(", "value", ")"), 2) and Ticked.IsShared("Next", Show, 2) is false
+	Ticked.IsShared("a", ("Show", "(", "count", ")"), 2) is false
+	Ticked.IsShared("a.Next", ("Show", "(", "count", ")"), 2) is false
+	tokens = Tokenizer(inlined).Tokens
+	isOwn = "value" is in next or HasMember(next)
+	for tokens
+		if value is in next and IsKept(tokens, index) and IsMutable(value, at)
+			return true
+		if isOwn and value.Lower is not value and (index is 0 or tokens(index - 1) is not ".")
+			return true
+	false
+IsKept(tokens Texts, at Number) Boolean
+	Ticked.IsKept(("ticker", ".", "Next"), 0) and Ticked.IsKept(("Wrap", "(", "ticker", ")"), 2)
+	Ticked.IsKept(("ticker", ".", "count"), 0) is false and Ticked.IsKept(List(Text) + "ticker", 0) is false
+	Ticked.IsKept(("ticker", "+", "Next"), 0) is false and Ticked.IsKept(("ticker", "."), 0) is false
+	Ticked.IsKept(("a", "ticker"), 1) is false and Ticked.IsKept(("ticker", ","), 0) is false
+	called = at + 2 < tokens.Length and tokens(at + 1) is "." then tokens(at + 2) else ""
+	called.Lower is not called or (at > 0 then tokens(at - 1) else "") is in ("(", ",")
+IsMutable(name Text, at Number) Boolean
+	Ticked.IsMutable("ticker", 2) and Ticked.IsMutable("count", 2) and Ticked.IsMutable("fixed", 2) is false
+	SharedLines(("Run(ticker Ticker)", "	a", "	ticker")).IsMutable("ticker", 2)
+	for Range(0, at).Reverse
+		if lines(value).StartsWith("\tmutable " + name + " ")
+			return true
+		if lines(value).StartsWith("\t") is false
+			return name is in HeaderTokens(Tokenizer(lines(value)).Tokens).ParameterNames or HasMember(List(Text) + name)
+	false
+HasMember(names Texts) Boolean
+	Ticked.HasMember(("a", "count")) and Ticked.HasMember(List(Text) + "a") is false
+	for lines
+		if value.StartsWith("mutable ") and Tokenizer(value).Tokens(1) is in names
+			return true
+	false

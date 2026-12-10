@@ -1,0 +1,148 @@
+has own Text
+has header HeaderTokens
+has values Scope
+has known KnownTypes
+constant Operators = ("+", "-", "*", "/", "%", "and", "or", "xor", "is")
+constant Counting = SuggestionCalls("Count", HeaderTokens(Tokenizer("Doubled(times Number) Count").Tokens), Scope(("times", "start"), ("Number", "Count")), KnownTypes.Sample)
+constant Naming = SuggestionCalls("Count", HeaderTokens(Tokenizer("Named(first Text) Text").Tokens), Scope(("first", "last"), ("Text", "Text")), KnownTypes.Sample)
+constant Checking = SuggestionCalls("Count", HeaderTokens(Tokenizer("IsBig(size Number) Boolean").Tokens), Scope("size", "Number"), KnownTypes.Sample)
+constant Plus = KnownTypes(List(Text) + "Number", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope("+", "Number"), List(Scope) + Scope(("+", "+ types"), ("other", "Number")))
+constant Adding = SuggestionCalls("A", HeaderTokens(Tokenizer("Add(a Number, b Number) Number").Tokens), Scope(("a", "b"), ("Number", "Number")), Plus)
+constant Mixing = SuggestionCalls("Count", Naming.header, Scope(("first", "count"), ("Text", "Number")), KnownTypes.Sample)
+constant Sizing = SuggestionCalls("Count", HeaderTokens(Tokenizer("Size(first Text) Number").Tokens), Naming.values, KnownTypes.Sample)
+constant Flagging = SuggestionCalls("Count", Checking.header, Mixing.values, KnownTypes.Sample)
+constant Texting = SuggestionCalls("A", HeaderTokens(Tokenizer("Add(a Number) Text").Tokens), Adding.values, Plus)
+constant Many = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70".Split(" ")
+constant None = KnownTypes.NoMembers
+constant BoxMethods = Scope(("Grow", "Merge", "Shift", "Slide", "Plain", "+", "-"), ("Box", "Box", "Box", "Box", "Box", "Box", "Box"))
+constant CallNames = ("Grow", "Grow types", "Grow required", "Merge", "Merge types", "Merge required", "Shift", "Shift types", "Shift required", "Slide", "Slide types", "Slide required", "+", "+ types", "-", "- types")
+constant CallTypes = ("by", "Number", "1", "other", "Box", "1", "by,extra", "Number,Text", "1", "by,extra", "Number,Text", "0", "other", "Number", "first,second", "Number,Number")
+constant Boxes = KnownTypes(("Box", "Text", "List"), (Scope("size", "Number"), None, None), (BoxMethods, None, Scope("Length", "Number")), (Scope(CallNames, CallTypes), None, Scope("Length", "")))
+constant Grows = HeaderTokens(Tokenizer("Grow(count Number) Box").Tokens)
+constant Stored = Scope(("count", "box"), ("Number", "Box"))
+constant Boxing = SuggestionCalls("Other", HeaderTokens(Tokenizer("Made(count Number) Box").Tokens), Stored, Boxes)
+constant Sized = SuggestionCalls("Other", HeaderTokens(Tokenizer("Size(name Text) Number").Tokens), Scope("name", "Text"), Boxes)
+Candidates Texts
+	Counting.Candidates is ("start", "Increment", "Twice(times)")
+	Adding.Candidates is ("a", "b", "a + a", "a + b", "b + a", "b + b")
+	Checking.Candidates is ("size % 2 is 0", "size is 0", "size > 0")
+	mutable found = Calls(true)
+	for values.names
+		if values.types(index) is header.ReturnType
+			found = found + value
+	Unique(found + Binary + Calls(false) + Compared)
+Binary Texts
+	Adding.Binary is ("a + a", "a + b", "b + a", "b + b") and Counting.Binary.Length is 0
+	Naming.Binary is ("first + first", "first + last", "last + first", "last + last")
+	mutable found = List(Mutable(Text))
+	for values.names
+		found = found + Operations(value, values.types(index)) + Join(value, values.types(index))
+	found
+Join(left Text, type Text) Texts
+	Naming.Join("first", "Text") is ("first + first", "first + last")
+	Counting.Join("times", "Number").Length is 0
+	Sizing.Join("first", "Text").Length is 0 and Mixing.Join("first", "Text") is ("first + first")
+	if type is not "Text" or header.ReturnType is not "Text"
+		return List(Text)
+	for values.names
+		if values.types(index) is "Text"
+			left + " + " + value
+Compared Texts
+	Checking.Compared is ("size % 2 is 0", "size is 0", "size > 0") and Counting.Compared.Length is 0
+	Flagging.Compared is ("count % 2 is 0", "count is 0", "count > 0")
+	if header.ReturnType is not "Boolean"
+		return List(Text)
+	mutable found = List(Mutable(Text))
+	for values.names
+		if values.types(index) is "Number"
+			found = found + (value + " % 2 is 0", value + " is 0", value + " > 0")
+	found
+Operations(left Text, type Text) Texts
+	Adding.Operations("a", "Number") is ("a + a", "a + b") and Counting.Operations("times", "Number").Length is 0
+	Texting.Operations("a", "Number").Length is 0
+	SuggestionCalls("A", Adding.header, Scope(("a", "b"), ("Number", "Text")), Plus).Operations("a", "Number") is ("a + a")
+	Boxing.Operations("box", "Box") is ("box + count")
+	mutable found = List(Mutable(Text))
+	methods = known.MethodsOf(type)
+	for methods.names
+		operator = value
+		parameters = known.ParameterNames(known.ParameterScope(type).TypeOf(operator + " types"))
+		if operator is in Operators and methods.TypeOf(operator) is header.ReturnType and parameters.Length is 1
+			for values.names
+				if values.types(index) is (parameters.First is "Other" then type else parameters.First)
+					found = found + (left + " " + operator + " " + value)
+	found
+Receivers Texts
+	Counting.Receivers is ("start", "times", "Count")
+	mutable receivers = List(Mutable(Text))
+	for Range(header.ParameterNames.Length, values.names.Length)
+		receivers.Add(values.names(value))
+	receivers + header.ParameterNames + own
+Calls(sameName Boolean) Texts
+	Counting.Calls(false) is ("Increment", "Twice(times)", "Increment", "Twice(times)")
+	Counting.Calls(true).Length is 0
+	Sized.Calls(false) is ("name.Length")
+	mutable calls = List(Mutable(Text))
+	for Receivers
+		declared = values.TypeOf(value)
+		listed = declared is "Text" then Receiver(value, "List", sameName) else List(Text)
+		calls = calls + Receiver(value, declared is "" then value else declared, sameName) + listed
+	calls
+Receiver(receiver Text, type Text, sameName Boolean) Texts
+	Counting.Receiver("start", "Count", false) is ("Increment", "Twice(times)")
+	Counting.Receiver("start", "Count", true).Length is 0
+	Boxing.Receiver("box", "Box", false) is ("box.Grow(count)", "box.Shift(count)", "box.Slide(count)")
+	SuggestionCalls("Box", Grows, Stored, Boxes).Receiver("box", "Box", true).Length is 0
+	SuggestionCalls("Other", Grows, Stored, Boxes).Receiver("box", "Box", true) is ("box.Grow(count)")
+	mutable calls = List(Mutable(Text))
+	for known.MethodsOf(type).names
+		recursive = type is own and value is header.tokens.First
+		if IsNamed(value) and recursive is false and Stem(value) is Stem(header.tokens.First) is sameName
+			if known.MemberType(type, value) is header.ReturnType and value is in known.ParameterScope(type).names
+				call = Call(type is own then value else receiver + "." + value, type, value, receiver)
+				if call is not ""
+					calls.Add(call)
+	calls
+IsNamed(name Text) Boolean
+	Counting.IsNamed("Twice") and Counting.IsNamed("+") is false and Counting.IsNamed("2nd") is false
+	Counting.IsNamed("is") is false and Counting.IsNamed("Run") is false
+	first = name(0)
+	named = Tokenizer.IsWordCharacter(first) and Tokenizer.IsDigit(first) is false
+	named and name is not in DefaultCheck.Keywords and name is not "Run"
+Call(prefix Text, type Text, name Text, receiver Text) Text
+	Counting.Call("start.Twice", "Count", "Twice", "start") is "start.Twice(times)"
+	Counting.Call("Increment", "Count", "Increment", "start") is "Increment"
+	Boxing.Call("box.Merge", "Box", "Merge", "box") is ""
+	Boxing.Call("box.Shift", "Box", "Shift", "box") is "box.Shift(count)"
+	scope = known.ParameterScope(type)
+	parameters = known.ParameterNames(scope.TypeOf(name + " types"))
+	required = scope.TypeOf(name + " required") to Number
+	mutable arguments = List(Mutable(Text))
+	for parameters
+		matched = Argument(value, arguments + receiver)
+		if matched is ""
+			return index >= required then FormatCall(prefix, arguments) else ""
+		arguments.Add(matched)
+	FormatCall(prefix, arguments)
+Argument(type Text, used Texts) Text
+	Counting.Argument("Number", List(Text)) is "times" and Counting.Argument("Number", "times") is ""
+	for values.names
+		if values.types(index) is type and value is not in used
+			return value
+	""
+FormatCall(prefix Text, arguments Texts) Text
+	Counting.FormatCall("a", List(Text)) is "a" and Counting.FormatCall("a", ("b", "c")) is "a(b, c)"
+	arguments.Length is 0 then prefix else prefix + "(" + Text.Combine(arguments, ", ") + ")"
+Stem(name Text) Text
+	Counting.Stem("Doubled") is "doubl" and Counting.Stem("Run") is "run"
+	lower = name.Lower
+	lower.EndsWith("ed") then lower.Substring(0, lower.Length - 2) else lower
+Unique(candidates Texts) Texts
+	Counting.Unique(("a", "b", "a")) is ("a", "b")
+	Counting.Unique(Many).Length is 64
+	constant MaxSuggestions = 64
+	mutable found = List(Mutable(Text))
+	for candidates
+		if value is not in found and found.Length < MaxSuggestions
+			found.Add(value)
+	found

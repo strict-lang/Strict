@@ -15,6 +15,7 @@ constant Keys = ("Substring", "Floor", ") *", "Round(0)", "^ 0.5", " or ", "then
 Issues List(ValidationIssue)
 	Larger.Issues.First to Text is Suggestion
 	Larger.Issues.First.Line is 3 and BaseCalls(("A", "	A is 1", "	b + c")).Issues.Length is 0
+	Larger.Issues.Length is 1
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
@@ -24,6 +25,8 @@ Issues List(ValidationIssue)
 Body(header Number) List(ValidationIssue)
 	Larger.Body(0).Length is 1
 	BaseCalls(("Lerp(other Number) Number", "	1.Lerp(3) is 2", "	value + (other - value) * 0.5")).Body(0).Length is 0
+	BaseCalls(("Max(a Number, b Number) Number", "	a > b then a else b")).Body(0).Length is 1
+	BaseCalls(("Set(flags Number, bit Number) Boolean", "	(flags / 2 ^ bit).Floor % 2 is 1")).Body(0).Length is 1
 	code = ErrorDrops(lines).Code(header)
 	start = FileCheck.LastLine(lines, header) - code.Length + 2
 	own = "." + Tokenizer(lines(header)).Tokens.First + "("
@@ -55,6 +58,8 @@ Match(tokens Texts, start Number, pattern Texts) Dictionary(Text, Text)
 	Larger.Match(("a", ">", "b"), 0, ("$a", ">", "$b"))("$b") is "b"
 	Larger.Match(("a", ">", "b"), 0, ("$a", "<", "$b")).Length is 0
 	Larger.Match(("a", ">", "b"), 1, ("$a", ">", "$b")).Length is 0
+	Larger.Match(("a", "x", "b"), 0, ("$a", "then", "$b")).Length is 0
+	Larger.Match(("(", ">", "b"), 0, ("$a", ">", "$b")).Length is 0
 	if IsFree(tokens, start, pattern.Length) is false
 		return Dictionary(Text, Text)
 	mutable bindings = Dictionary(Text, Text)
@@ -68,11 +73,13 @@ Match(tokens Texts, start Number, pattern Texts) Dictionary(Text, Text)
 IsFree(tokens Texts, start Number, length Number) Boolean
 	Larger.IsFree(("a", "b"), 0, 2) and Larger.IsFree(("a", "b"), 1, 2) is false
 	Larger.IsFree(("*", "b"), 1, 1) is false and Larger.IsFree(("a", "b", "+"), 0, 2) is false
+	Larger.IsFree(("a", "b", "then"), 0, 2)
 	isEnded = start + length >= tokens.Length then true else tokens(start + length) is not in Continuing
 	start + length <= tokens.Length and (start is 0 then true else tokens(start - 1) is not in Stronger) and isEnded
 IsOperand(token Text) Boolean
 	Larger.IsOperand("width") and Larger.IsOperand("2")
 	Larger.IsOperand("(") is false and Larger.IsOperand(">") is false
+	Larger.IsOperand("\"a\"")
 	token(0).Lower is not token(0).Upper or Tokenizer.IsDigit(token(0)) or token(0) is "\""
 Fill(template Text, bindings Dictionary(Text, Text)) Text
 	Larger.Fill("($a, $b).Maximum", Dictionary(("$a", "x"), ("$b", "y"))) is "(x, y).Maximum"

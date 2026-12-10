@@ -18,11 +18,17 @@ Run Number
 	0
 Churn(folder Text) Text slow
 	source = CheckMemory.FilledSrc + ChurnSource
-	output = CheckMemory.RunBuilt(folder, "GpuChurning", source, "", ChurnEnvironment, "last 245", "")
+	output = CheckMemory.RunBuilt(folder + "/GpuChurning", source, ChurnEnvironment, "last 245")
 	if output is Error
 		return output
 	heap = CheckMemory.CheckedMaxHeap(Regex("(\\d+) MB heap").FindAll(output), HeapLimit)
 	heap is Error then heap else output
 Spill(folder Text) Text slow
 	source = CheckMemory.FilledSrc + KeptSource + KeptLog
-	CheckMemory.RunBuilt(folder, "GpuKept", source, "", SpillEnvironment, "kept 24 first 5 last 28", "")
+	CheckMemory.RunBuilt(folder + "/GpuKept", source, SpillEnvironment, "kept 24 first 5 last 28")
+RunEveryLoop(arguments Text) ProcessResult slow
+	CheckGpuMemory.RunEveryLoop("version").exitCode is 0
+	win = Process.OperatingSystem is "Windows"
+	strict = "\"" + Process.Find("strict").executable + "\" " + arguments
+	shell = win then "/c set STRICT_GPU=all&& " + strict else "-c 'STRICT_GPU=all " + strict + "'"
+	Process.RunTool(win then "cmd" else "sh", shell, CheckMemory.ToolSeconds)

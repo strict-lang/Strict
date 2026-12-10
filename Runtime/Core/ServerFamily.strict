@@ -3,3 +3,8 @@ Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
 	variables.Replace("	", "") is "" then "" else "e" + HashCode(variables).number.Absolute
+Owner(executable Text) Text
+	ServerFamily.Owner("C:/s/strict.exe") is "" and ServerFamily.Owner("C:/s/strict.stage1.exe") is "strict.stage1"
+	ServerFamily.Owner("/s/strict") is ""
+	name = Path(TypeFolders.FileType(executable)).RemoveExtension.text
+	name is "strict" then "" else name

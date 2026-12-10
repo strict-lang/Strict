@@ -1,21 +1,24 @@
 has types TypeCodegen
 has isQuiet Boolean = false
+constant SlowLimit = 1000
+constant StoppedSetup = 3
+constant InTime = InstructionEntry.Binary(InstructionType.GreaterThan, (0, 1))
 constant Showing = " shown"
 constant Nearing = " near"
 constant Expected = "testExpected"
 constant ErrorShown = "tested is Error then (tested to Text).Replace((tested to Text).Lines.First, tested.Code) else "
-constant Shown = SyntaxParser(Tokenizer(ErrorShown + "tested.Code").Tokens).Parse
-constant Duration = SyntaxParser(Tokenizer("elapsed.Round(2) + \" ms)\"").Tokens).Parse
-constant Elapsed = SyntaxParser(Tokenizer("Process.Elapsed").Tokens).Parse
+constant Shown = Parser(Tokenizer(ErrorShown + "tested.Code").Tokens).Parse
+constant Duration = Parser(Tokenizer("(elapsed < 0 then 0 - elapsed else elapsed).Round(2) + \" ms)\"").Tokens).Parse
+constant Elapsed = Parser(Tokenizer("Process.Elapsed").Tokens).Parse
 constant Even = TestReports(TestCodegen.Even.types)
 constant Erring = TestReports(TypeCodegen("Strict/Erring", ("Error(number Number) Number", "\tError(2) is 2", "\tnumber"), TypeCodegen.NoTypes, List(Text)))
 constant ProcessMethods = (Scope(List(Text) + "Elapsed", List(Text) + "Number"), Scope(List(Text) + "Process", List(Text) + "Image"))
 constant ProcessTypes = KnownTypes(("Process", "Image"), KnownTypes.NoMemberPair, ProcessMethods, KnownTypes.NoMemberPair)
 constant Processing = TestReports(TypeCodegen("Strict/Image", ("Process(number Number) Image", "	Process(1) is Image", "	Image"), TypeInference(ProcessTypes, KnownTypes.NoMemberPair), List(Text)))
 constant GotNumber = TestCodegen.Even.Get(TestCodegen.TestedNumber).scope
-constant Plainly = SyntaxParser(Tokenizer(ErrorShown + "tested to Text").Tokens).Parse
+constant Plainly = Parser(Tokenizer(ErrorShown + "tested to Text").Tokens).Parse
 constant Either = TestCodegen.Counter.Declare(Showing, "Boolean or Text")
-constant Nothing = SyntaxParser(Tokenizer(ErrorShown + "\"None\"").Tokens).Parse
+constant Nothing = Parser(Tokenizer(ErrorShown + "\"None\"").Tokens).Parse
 constant NearNumbers = Even.Near("Numbers", 0)
 constant NearText = NearNumbers.instructions to Text
 constant ElapsedParameter = MemberEntry("elapsed", "Strict/Number", List(InstructionEntry), false)
@@ -29,6 +32,14 @@ Mark(block CodeBlock, marker Text, key Text) CodeBlock
 	TestReports.Mark(TestCodegen.Counter, Showing, "Number").scope.TypeOf(Showing) is "Number"
 	TestReports.Mark(TestReports.Mark(TestCodegen.Counter, Nearing, "A"), Nearing, "A").scope.Count(Nearing) is 1
 	key is in MarkAll(block.scope, marker) then block else block.Declare(marker, key)
+Carry(base Scope, current Scope) Scope
+	TestReports.Carry(TestCodegen.Counter.scope, GotNumber).Count(Showing) is 1
+	TestReports.Carry(GotNumber, GotNumber).names.Length is GotNumber.names.Length
+	mutable result = base
+	for current.names
+		if value is in (Showing, Nearing) and current.types(index) is not in MarkAll(result, value)
+			result = result.With(value, current.types(index))
+	result
 Helpers(scope Scope) List(MethodEntry) slow
 	Even.Helpers(GotNumber).First.Name is "$TestsGot0" and Even.Helpers(GotNumber).First.instructions.Length is 30
 	Even.Helpers(GotNumber.With(Nearing, "Number")).Last.Name is "$TestsNear0"
@@ -44,7 +55,7 @@ Helpers(scope Scope) List(MethodEntry) slow
 	for MarkAll(scope, Nearing)
 		helpers.Add(Near(value, index))
 	helpers
-Helper(name Text, parameter Text, type Text, expression SyntaxNode) MethodEntry slow
+Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 	Even.Helper("Got1", ErrorCodegen.Tested, "Number", Shown).Name is "$TestsGot1"
 	Even.Helper("Took", "elapsed", "Number", Duration).returnType is "Strict/Text"
 	Even.Helper("Took", "elapsed", "Number", Duration).parameters is (ElapsedParameter)
@@ -59,16 +70,40 @@ Helper(name Text, parameter Text, type Text, expression SyntaxNode) MethodEntry 
 Near(kind Text, ordinal Number) MethodEntry slow
 	NearNumbers.Name is "$TestsNear0" and NearNumbers.returnType is "Strict/Boolean"
 	NearNumbers.parameters.Last.Name is Expected and NearText.IndexOf("Strict/Unknown, ") is -1
-	Erring.Near("Number", 0).instructions(5).payload is InstructionEntry.LoadAnyError(1).payload
+	Erring.Near("Number", 0).instructions(12).payload is InstructionEntry.LoadAnyError(5).payload
 	values = Neutral
 	tested = ErrorCodegen.Tested
 	declared = CodeBlock.Empty.Declare(tested, kind).Declare(Expected, kind)
-	lines = Closeness(values.inference.types).Lines(tested, Expected, (kind, kind), "1", false, List(Text))
+	lines = Closeness(values.inference.types, "1").Lines(tested, Expected, (kind, kind), false)
 	body = MethodCodegen(values).Body(BodyParser(TestComparison(values).Shortcut(tested, lines)).Block(1, 1), declared)
 	parameter = MemberEntry(tested, values.target.FullName(kind), List(InstructionEntry), false)
 	returned = body.Add(InstructionEntry.Return(body.Result))
 	parameters = (parameter, MemberEntry(parameter, Name = Expected))
 	MethodEntry(TestCodegen.Runner + "Near" + ordinal, parameters, "Strict/Boolean", returned.instructions)
+Kind(scope) Number
+	TestReports.Kind(TestCodegen.Counter.scope) is 0 and TestReports.Kind(TestCodegen.Budgeted.scope) is 1
+	TestReports.Kind(TestCodegen.Counter.scope.With(" setup", "1")) is 2
+	TestReports.Kind(TestCodegen.Budgeted.scope.With(" setup", "stopped")) is 3
+	setup = scope.TypeOf(" setup")
+	other = scope.TypeOf(" slow test") is not "" then 1 else (setup is "" then 0 else 2)
+	setup is "stopped" then StoppedSetup else other
+Judge(finished CodeBlock, isBudgeted Boolean) CodeBlock
+	TestReports.Judge(TestCodegen.Counter, false).instructions(1) is InstructionEntry.LoadNumber(1, -1)
+	TestReports.Judge(TestCodegen.Counter, true).instructions(1) is InstructionEntry.LoadNumber(1, SlowLimit)
+	TestReports.Judge(TestCodegen.Counter, false).instructions.Last is InTime
+	elapsed = finished.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, finished.register, "elapsed"))
+	limit = elapsed.Load(InstructionEntry.LoadNumber(elapsed.register, isBudgeted then SlowLimit else -1))
+	isInTime = isBudgeted then (limit.Result, elapsed.Result) else (elapsed.Result, limit.Result)
+	limit.Add(InstructionEntry.Binary(InstructionType.GreaterThan, isInTime))
+Count(block CodeBlock, step Number) CodeBlock
+	TestReports.Count(TestCodegen.Counter, 1).instructions.Last.texts is ("failed")
+	TestReports.Count(TestCodegen.Counter, 1).instructions.First.texts is ("failed")
+	TestReports.Count(TestCodegen.Counter, 7).instructions(1) is InstructionEntry.LoadNumber(1, 7)
+	TestReports.Count(TestCodegen.Counter, 1).instructions(2) is InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+	TestReports.Count(TestCodegen.Counter, 1).instructions.Last.payload is (2, -1)
+	failed = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "failed"))
+	one = failed.Load(InstructionEntry.LoadNumber(failed.register, step))
+	one.Load(InstructionEntry.Binary(InstructionType.Add, (failed.Result, one.Result, one.register))).Stored("failed")
 Neutral ValueCodegen slow
 	Processing.Neutral.Expression(Elapsed, TestCodegen.Counter).instructions.First.texts.First is "Strict/Process"
 	TestReports(TypeCodegen("P/H", List(Text), Even.types.inference, "P/S")).Neutral.target.FullName("S") is "P/S"

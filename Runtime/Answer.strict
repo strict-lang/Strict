@@ -8,29 +8,91 @@ has script ScriptCache = ScriptCache.Empty
 has constants Dictionary(Text, VmValue) = Dictionary(Text, VmValue)
 has inferred InferenceCache = InferenceCache.None
 has emission EmissionMemory = EmissionMemory.Empty
+has signatures Texts = List(Text)
+has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
+has signs Dictionary(Text, Text) = Dictionary(Text, Text)
+has trial TrialMachine = TrialMachine.None
 constant Sources = ("./Character.strict", "./Number.strict")
+constant Pair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)
 constant Known = Dictionary(("Strict/Character:", TypeEntry.CharacterEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry))
+constant Boxed = TypeEntry("Strict/obj/Own(Passing)", List(MemberEntry), List(MethodEntry))
 constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Kept = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v")))
 constant Warm = Answer(0, Known, emission = Kept)
+constant Logging = Answer(Character, inferred = InferenceCache.Logged)
+constant LoggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write(message to Text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
-	mutable stamped = Dictionary(Text, Number)
+	pruned = DropStamps(UnusedGenerated)
+	mutable stamped = pruned.stamps
+	mutable noted = pruned.mentions
+	mutable signed = pruned.signs
 	for files
-		modified = File(value).Modified
-		stamped(value) = modified < started then BinarySources.Stamp(value) else -1
-	Answer(value, stamps = stamped)
+		stamp = File(value).Modified < started then BinarySources.Stamp(value) else -1
+		if value is in stamped then stamped(value) is not stamp or stamp < 0 else true
+			stamped(value) = stamp
+			noted(value) = SourceFiles(".").Mention(value)
+			signed(value) = Sign(value)
+	Answer(pruned, stamps = stamped, mentions = noted, signs = signed)
+UnusedGenerated Texts
+	Answer(Character, stamps = Dictionary(("./obj/Old.strict", 1))).UnusedGenerated is ("Old")
+	Answer(Character, stamps = Dictionary(("./obj/Character.strict", 1))).UnusedGenerated.Length is 0
+	mutable stale = List(Mutable(Text))
+	for stamps
+		isObj = value.Key.StartsWith("./obj/") or value.Key.IndexOf("/obj/") >= 0
+		short = Path(value.Key).FileName.text.Replace(".strict", "")
+		if isObj and value.Key is not in files and Forget(List(Text) + short).Length is known.Length
+			stale.Add(short)
+	stale
 Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh("elsewhere").Length is 0
 	Character.Fresh(".").Length is 1
-	if current is not folder
-		return Dictionary(Text, TypeEntry)
 	changed = Changed
+	current is not folder then Dictionary(Text, TypeEntry) else Forget((changed + Spread(Head(changed))).Unique)
+Keep(current Text) Answer
+	Character.Keep("elsewhere").Types.Length is 0
+	Answer(Character.Stamped(0), Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 0
+	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).Keep(".").Types.Length is 1
+	isSameFolder = folder is current or folder.StartsWith(folder.Length > current.Length then current + "|" else current)
+	changed = isSameFolder then Changed else List(Text)
+	gone = (changed + Spread(Head(changed))).Unique
+	fresh = isSameFolder is false then Dictionary(Text, TypeEntry) else Forget(gone)
+	same = isSameFolder and fresh.Length is known.Length and IsReused(gone)
+	kept = same then Types else List(TypeEntry)
+	base = isSameFolder and changed.Length > 0 then DropStamps(changed) else value
+	keptTrial = isSameFolder and changed.Length is 0 then trial else TrialMachine.None
+	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text), trial = keptTrial)
+DropStamps(changed Texts) Answer
+	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
+	mutable keptStamps = Dictionary(Text, Number)
+	mutable keptMentions = Dictionary(Text, Texts)
+	mutable keptSigns = Dictionary(Text, Text)
+	for stamps
+		if Path(value.Key).FileName.text.Replace(".strict", "") is not in changed
+			keptStamps(value.Key) = value.Value
+			keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
+			keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
+	Answer(value, stamps = keptStamps, mentions = keptMentions, signs = keptSigns)
+IsReused(names Texts) Boolean
+	Character.IsReused(List(Text) + "Number")
+	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false
+	Answer(Character, Types = List(TypeEntry) + TypeEntry.HelloLogger).IsReused(List(Text) + "Logger") is false
+	if names.Length is 0 or Types.Length is 0
+		return true
+	for Types
+		if IsUsing(value, names)
+			return false
+	true
+Forget(names Texts) Dictionary(Text, TypeEntry)
+	Character.Forget(List(Text) + "Missing").Length is 1 and Character.Forget(List(Text) + "Character").Length is 0
+	Answer(0, Dictionary(("Strict/Holder:", Boxed))).Forget(List(Text) + "Own").Length is 0
+	if names.Length is 0
+		return known
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
-		if IsUsing(value.Value, changed) is false
+		if IsUsing(value.Value, names) is false
 			kept(value.Key) = value.Value
 	kept
 Changed Texts
@@ -38,18 +100,85 @@ Changed Texts
 	for stamps
 		if BinarySources.Stamp(value.Key) is not value.Value
 			Path(value.Key).FileName.text.Replace(".strict", "")
+Head(changed Texts) Texts slow
+	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
+	Answer(Character, signs = Dictionary((Sources.Last, "other"))).Head(List(Text) + "Number") is ("Number")
+	for stamps.Length > 0 then Paths else files
+		name = Path(value).FileName.text.Replace(".strict", "")
+		sign = value is in signs then signs(value) else ""
+		if name is in changed and (sign is "" or Sign(value) is not sign)
+			name
+Sign(path Text) Text slow
+	Character.Sign("./Missing.strict") is "" and Character.Sign("./Number.strict") is ""
+	if File(path).Exists is false
+		return ""
+	lines = File(path).ReadLines
+	IsDeclared(path, lines) then KeptInference.Empty.Signature(lines) else ""
+IsDeclared(path Text, lines Texts) Boolean
+	Character.IsDeclared("./Number.strict", "Go Number") is false
+	Logging.IsDeclared("./Logger.strict", LoggerLines)
+	Logging.IsDeclared("./Logger.strict", LoggerLines.Slice(0, 3) + "Capture(isCapturing Boolean) Number slow") is false
+	types = inferred.Result.joined.types
+	shape = TypeShape(lines)
+	found = types.MethodsOf(ResolveCheck.TypeName(path))
+	if found.names is not shape.MethodScope.names
+		return false
+	for shape.MethodScope.types
+		isGeneric = types.IsPlural(value) is false and "Generic" is in types.MembersOf(value).types
+		if found.names(index) is not in shape.ConstantScope.names and (isGeneric or found.types(index) is not value)
+			return false
+	true
+Spread(changed Texts) Texts slow
+	Character.Stamped(Time.Now).Spread(List(Text)).Length is 0
+	"Character" is in Character.Stamped(Time.Now).Spread(List(Text) + "Number")
+	"Vector2" is in Answer(Character, files = Sources + "./Math/Vector2.strict").Spread(List(Text) + "Number")
+	mutable spread = changed
+	mutable count = 0
+	for as long as count < spread.Length
+		count = spread.Length
+		spread = (spread + Mentioning(spread)).Unique
+	spread
+Mentioning(names Texts) Texts slow
+	Character.Stamped(Time.Now).Mentioning(List(Text) + "Number") is ("Character")
+	for Paths
+		name = Path(value).FileName.text.Replace(".strict", "")
+		mentioned = value is in mentions then mentions(value) else SourceFiles(".").Mention(value)
+		if name is not in names and IsAny(mentioned, names)
+			name
+Paths Texts
+	Character.Stamped(Time.Now).Paths is Sources and Character.Paths.Length is 0
+	Answer(Character, files = Sources + "./Math/Vector2.strict").Paths is ("./Math/Vector2.strict")
+	if stamps.Length is 0
+		return Outside
+	for stamps
+		value.Key
+Outside Texts
+	Answer(Character, files = ("./Math/Vector2.strict", "./Number.strict")).Outside is ("./Math/Vector2.strict")
+	mutable base = ""
+	for files
+		base = value.EndsWith("/Number.strict") then value.Substring(0, value.LastIndexOf("/")) else base
+	for files
+		if Path(value).PathOnly.text is not base
+			value
+IsAny(mentioned Texts, names Texts) Boolean
+	Answer.IsAny(("a", "b"), ("c", "b")) and Answer.IsAny(List(Text), ("c", "b")) is false
+	for mentioned
+		if value is in names
+			return true
+	false
 IsUsing(entry TypeEntry, names Texts) Boolean
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Character")
 	Character.IsUsing(TypeEntry.CharacterEntry, List(Text) + "Missing") is false
 	Character.IsUsing(Holder, List(Text) + "List")
 	Character.IsUsing(Holder, List(Text) + "AList") is false
-	for entry.UsedTypes + entry.Name
-		open = value.IndexOf("(")
-		if Path(open > 0 then value.Substring(0, open) else value).FileName.text is in names
+	Character.IsUsing(Boxed, List(Text) + "Own") and Character.IsUsing(Boxed, List(Text) + "Passing")
+	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
+		if Path(part.Trim).FileName.text is in names
 			return true
 	false
 Carried(last Answer) Answer
-	Answer(0, Known).Carried(Character).files is Sources
+	Answer(0, Known, ".").Carried(Character.Stamped(0)).stamps.Length is 2
+	Answer(0, Known, "other").Carried(Character.Stamped(0)).stamps.Length is 0
 	Character.Carried(Answer(0, Known)).files is Sources
 	Answer(0, Known, script = ScriptCache.Sample).Carried(Character).script.IsFresh(".", ".")
 	Warm.Carried(Character).emission.files.Table("k") is "v"
@@ -57,7 +186,11 @@ Carried(last Answer) Answer
 	kept = script.files.Length > 0 then script else last.script
 	inference = inferred.entries.Length is 0 then last.inferred else inferred
 	keptEmission = emission.notes.compiler is "" and emission.files.path is "" then last.emission else emission
-	if files.Length > 0
-		return Answer(value, script = kept, inferred = inference, emission = keptEmission)
-	copied = Answer(value, folder = last.folder, stamps = last.stamps, files = last.files, script = kept)
-	Answer(copied, inferred = inference, emission = keptEmission)
+	isSame = folder is last.folder or last.folder.StartsWith(folder + "|")
+	earlier = stamps.Length > 0 then stamps else (isSame then last.stamps else Dictionary(Text, Number))
+	noted = isSame then last.mentions else Dictionary(Text, Texts)
+	keptSigns = isSame and signs.Length is 0 then last.signs else signs
+	carried = Answer(value, stamps = earlier, script = kept, inferred = inference, emission = keptEmission)
+	keptSignatures = signatures.Length is 0 and Types.Length > 0 then last.signatures else signatures
+	keptTrial = trial.rewritten.Length > 0 then trial else last.trial
+	Answer(carried, mentions = noted, signatures = keptSignatures, signs = keptSigns, trial = keptTrial)

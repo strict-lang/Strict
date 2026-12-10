@@ -1,0 +1,74 @@
+has values ValueCodegen
+constant Plain = ListJoins(ValueCodegen.Plain)
+constant Split = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))").Block(1, 1)
+constant Reused = BodyParser("Run", "	part = (1, a)", "	F(part + (3, 4))", "	part").Block(1, 1)
+constant Looped = BodyParser("Run", "	part = (1, a)", "	for 3", "		F(part + (3, 4))").Block(1, 1)
+constant Joining = Parser(Tokenizer("(1, 2) + (3, 4)").Tokens).Parse
+constant Converting = Parser(Tokenizer("(\"a\", \"b\") + (1, 2)").Tokens).Parse
+Join(body Node) Node
+	Plain.Join(Split).children.Length is 1
+	Plain.Join(Split).children.First to Text is "F((1, a) + (3, 4))"
+	Plain.Join(Reused).children.Length is 3
+	mutable statements = List(Mutable(Node))
+	for body.children
+		previous = index > 0 then body.children(index - 1) else value
+		isTaken = index > 0 then IsTaken(body, index - 1) else false
+		if IsTaken(body, index) is false
+			statements.Add(isTaken then Substitute(value, Name(previous), previous.children.First) else value)
+	Node(body.Kind, body.text, statements, body.line)
+IsTaken(body Node, at Number) Boolean
+	Plain.IsTaken(Split, 0) and Plain.IsTaken(Reused, 0) is false and Plain.IsTaken(Split, 1) is false
+	Plain.IsTaken(Looped, 0) is false
+	name = Name(body.children(at))
+	if name is "" or at + 1 >= body.children.Length
+		return false
+	mutable later = 0
+	for Range(at + 2, body.children.Length)
+		later = later + Uses(body.children(value), name)
+	next = body.children(at + 1)
+	later is 0 and next.HasBody is false and Uses(next, name) is 1 and IsJoinedUse(next, name)
+Name(statement Node) Text
+	Plain.Name(Split.children.First) is "part" and Plain.Name(Split.children.Last) is ""
+	if statement.Kind is not "Declaration" or statement.text.StartsWith("let ") is false
+		return ""
+	statement.children.First.Kind is "List" then statement.text.Substring(4, statement.text.Length - 4) else ""
+IsJoinedUse(node Node, name Text) Boolean
+	Plain.IsJoinedUse(Split.children.Last, "part") and Plain.IsJoinedUse(Split.children.Last, "a") is false
+	if node.Kind is "Binary" and node.text is "+"
+		left = node.children(0)
+		right = node.children(1)
+		if IsName(left, name) and right.Kind is "List" or left.Kind is "List" and IsName(right, name)
+			return true
+	for node.children
+		if IsJoinedUse(value, name)
+			return true
+	false
+IsName(node Node, name Text) Boolean
+	Plain.IsName(Node("Identifier", "part"), "part") and Plain.IsName(Node("Text", "part"), "part") is false
+	node.Kind is "Identifier" and node.text is name
+Substitute(node Node, name Text, literal Node) Node
+	Plain.Substitute(Node("Identifier", "part"), "part", Joining) is Joining
+	if IsName(node, name)
+		return literal
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Substitute(value, name, literal))
+	Node(node.Kind, node.text, children, node.line)
+Merge(node Node, block CodeBlock) Node
+	Plain.Merge(Joining, CodeBlock.Empty) to Text is "(1, 2, 3, 4)"
+	Plain.Merge(Converting, CodeBlock.Empty) is Converting
+	if node.Kind is not "Binary" or node.text is not "+" or node.children.Length is not 2
+		return node
+	left = node.children(0)
+	right = node.children(1)
+	if left.Kind is not "List" or right.Kind is not "List"
+		return node
+	isSame = values.TypeOf(left, block) is values.TypeOf(right, block)
+	isSame then Node("List", "", left.children + right.children, node.line) else node
+Uses(node Node, name Text) Number
+	Plain.Uses(Reused.children(1), "part") is 1
+	Plain.Uses(Reused.children(1), "other") is 0
+	mutable count = IsName(node, name) then 1 else 0
+	for node.children
+		count = count + Uses(value, name)
+	count

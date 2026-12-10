@@ -1,0 +1,93 @@
+has types KnownTypes
+has slot = "0"
+has expanded Texts = List(Text)
+constant Scalars = ("Text", "Boolean", "Error", "ErrorWithValue", "Dictionary")
+constant Plain = Closeness(ValueCodegen.Plain.inference.types)
+constant Deep = "Numberssssssssss"
+constant NearNumbers = "a is b or (a % 1 is not 0 or b % 1 is not 0) and a.IsNearlyEqual(b)"
+constant NumberElements = Plain.Elements("a", "b", "Numbers")
+constant NumberX = Scope(List(Text) + "x", List(Text) + "Number")
+constant NumberLength = Scope(List(Text) + "length", List(Text) + "Number")
+constant Listed = Closeness(KnownTypes(("List", "Text"), (NumberX, NumberX), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant NestedParameters = (KnownTypes.NoMembers, Scope(List(Text) + "x step", List(Text) + "1"), Scope(List(Text) + " trait", List(Text) + "true"), Scope(("in", "in types"), ("element", "Generic")))
+constant NestedMethods = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant Nested = Closeness(KnownTypes(("Outer", "Inner", "Counter", "Walker"), (Scope(List(Text) + "inner", List(Text) + "Inner"), NumberX, NumberLength, NumberLength), NestedMethods, NestedParameters))
+constant Opened = Closeness(Nested.types, "0", List(Text) + "Outer")
+Lines(left Text, right Text, kinds Texts, exact Boolean) Texts
+	Plain.Lines("left", "right", ("Number", "Number"), true).Last is "let testEqual0 = left is right"
+	Opened.Lines("a", "b", ("Inner", "Inner"), false) is ("let testEqual0 = a.IsNearlyEqual(b)")
+	Plain.Lines("a", "b", ("Number", "Number"), false).First is "let testEqual0 = " + NearNumbers
+	same = List(Text) + ("let testEqual" + slot + " = " + left + " is " + right)
+	if exact or kinds.First is not kinds.Last
+		return same
+	if kinds.First is "Number"
+		return List(Text) + ("let testEqual" + slot + " = " + Compare(left, right))
+	if IsCalled(kinds.First)
+		return Repeat(left, right, kinds.First)
+	nested = Closeness(types, slot, expanded + kinds.First)
+	if types.BaseName(kinds.First) is "List"
+		return nested.Elements(left, right, kinds.First)
+	IsRecord(kinds.First) then nested.Fields(left, right, kinds.First) else same
+Compare(left Text, right Text) Text
+	Plain.Compare("a", "b") is NearNumbers
+	hasFraction = left + " % 1 is not 0 or " + right + " % 1 is not 0"
+	left + " is " + right + " or (" + hasFraction + ") and " + left + ".IsNearlyEqual(" + right + ")"
+IsCalled(kind Text) Boolean
+	Opened.IsCalled("Inner")
+	Opened.IsCalled("Inner(Number)") is false
+	Nested.IsCalled("Inner") is false and Opened.IsCalled("Walker") is false
+	Nested.Fields("a", "b", "Inner")(0) is "mutable testEqual0 = true"
+	Nested.Fields("a", "b", "Inner")(1) is "let testEqual0x0 = a.x is b.x"
+	Opened.Fields("", "b", "Outer")(1) is "let testEqual0x0 = inner.IsNearlyEqual(b.inner)"
+	Closeness(Nested.types, "0", List(Text) + "Number").IsCalled("Number")
+	Nested.Lines("a", "b", ("Inners", "Inners"), false).Length is 7
+	Nested.Lines("a", "b", ("Outer", "Outer"), false).Length is 3
+	isGeneric = kind.IndexOf("(") >= 0 or "Generic" is in types.ParameterScope(kind).types
+	kind is in expanded or expanded.Length > 0 and IsRecord(kind) and isGeneric is false
+Repeat(left Text, right Text, kind Text) Texts
+	Plain.Repeat("left", "right", "Number") is ("let testEqual0 = left is right")
+	NumberElements.Length is 7 and NumberElements(0) is "mutable testEqual0 = a.Length is b.Length"
+	NumberElements(1) is "if testEqual0" and NumberElements(2) is "\tfor a.Length"
+	NumberElements(3) is "\t\tlet testLeft0x = a(index)" and NumberElements(4) is "\t\tlet testRight0x = b(index)"
+	NumberElements(5) is "\t\tlet testEqual0x = " + Plain.Compare("testLeft0x", "testRight0x")
+	NumberElements(6) is "\t\ttestEqual0 = testEqual0 and testEqual0x"
+	Plain.Lines("a", "b", ("Number", "Text"), false) is ("let testEqual0 = a is b")
+	Plain.Lines("a", "b", ("Number", "Number"), false).First is "let testEqual0 = " + NearNumbers
+	Plain.Lines("a", "b", ("Text", "Text"), false) is ("let testEqual0 = a is b")
+	compared = IsRecord(kind) then left + ".IsNearlyEqual(" + right + ")" else left + " is " + right
+	List(Text) + ("let testEqual" + slot + " = " + compared)
+IsRecord(kind Text) Boolean
+	Plain.IsRecord("Number") is false
+	Nested.IsRecord("Inner")
+	Nested.IsRecord("Counter") is false
+	Nested.Fields("a", "b", "Inner").Last is "testEqual0 = testEqual0 and testEqual0x0"
+	Listed.IsRecord("List") is false and Listed.IsRecord("Text") is false
+	Nested.IsRecord("Walker")
+	base = types.BaseName(kind)
+	isTrait = types.ParameterScope(base).TypeOf(" trait") is "true"
+	types.MembersOf(kind).names.Length > 0 and base is not in Scalars and base is not "List" and isTrait is false
+Elements(left Text, right Text, kind Text) Texts
+	Text.Combine(Plain.Elements("left", "right", Deep)).IndexOf("IsNearlyEqual") > 0
+	same = "testEqual" + slot
+	child = slot + "x"
+	item = types.ElementType(kind)
+	head = "mutable " + same + " = " + left + ".Length is " + right + ".Length"
+	mutable lines = (head, "if " + same, "\tfor " + left + ".Length")
+	first = "testLeft" + child
+	second = "testRight" + child
+	lines = lines + ("\t\tlet " + first + " = " + left + "(index)", "\t\tlet " + second + " = " + right + "(index)")
+	for Closeness(types, child, expanded).Lines(first, second, (item, item), false)
+		lines = lines + ("\t\t" + value)
+	lines + ("\t\t" + same + " = " + same + " and testEqual" + child)
+Fields(left Text, right Text, kind Text) Texts
+	Plain.Fields("", "other", "Greet").Length is 1
+	members = types.MembersOf(kind)
+	mutable lines = List(Text) + ("mutable testEqual" + slot + " = true")
+	for members.names
+		child = slot + "x" + index
+		type = members.types(index)
+		step = types.ParameterScope(kind).TypeOf(value + " step")
+		own = left is "" then value else left + "." + value
+		nested = Closeness(types, child, expanded).Lines(own, right + "." + value, (type, type), step is not "")
+		lines = lines + nested + ("testEqual" + slot + " = testEqual" + slot + " and testEqual" + child)
+	lines

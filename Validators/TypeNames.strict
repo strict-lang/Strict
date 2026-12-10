@@ -1,32 +1,80 @@
 has folder Text
+has reached Texts = List(Text)
 constant Rule = "TypeNamesMustBeUnique"
+constant Twins = ("./A/F.strict", "./A/f.strict")
+constant Reserved = Mentions.Reserved
 Count Number slow
 	TypeNames("Math").Count is 0
 	TypeNames("Math/Vector2.strict").Count is 0
-	folder.EndsWith(".strict") then 0 else ValidateCheck.Log(folder, Issues)
+	ValidateCheck.Log(folder, Issues)
 Issues ValidationIssues slow
 	TypeNames("./Math").Issues.Length is 0
-	mutable files = List(Mutable(Text))
-	for ValidateCheck.Parts(folder)
-		files = files + Directory.Files(value, "*.strict")
-	for Duplicates(files)
+	TypeNames("./Math/Vector2.strict").Issues.Length is 0
+	isFile = folder.EndsWith(".strict")
+	files = isFile then List(Text) + FileCompiler.Normalize(folder) else Gather(ValidateCheck.Parts(folder))
+	fallback = files.Length is 1 then SourceFiles(".").Of(files.First) else Gather(ResolveCheck.Tree("."))
+	all = reached.Length > 0 then reached else fallback
+	for Clashes(files, all) + FindShadowed(files, Directory.Files(TypeSource.Root, "*.strict"))
 		ValidationIssue(Rule, value, 1)
 Duplicates(files Texts) Texts slow
-	TypeNames("").Duplicates(("A/F.strict", "B/F.strict")) is ("B/F.strict has the type name of A/F.strict")
+	TypeNames("").Duplicates(("A/F.strict", "B/F.strict")).Length is 0
+	TypeNames("").Duplicates(("A/F.strict", "A/f.strict")) is ("A/f.strict has the type name of A/F.strict")
 	TypeNames("").Duplicates(("A/F.strict", "B/Other.strict")).Length is 0
 	TypeNames("").Duplicates(("Examples/Sum.strict", "B/Sum.strict")).Length is 0
 	mutable seen = Dictionary(Text, Text)
 	mutable found = List(Mutable(Text))
 	for files
-		name = Path(value).FileName.text
-		if name is not in seen
-			seen = seen.set(name, value)
-		else if (IsProgram(value) or IsProgram(seen(name))) is false
-			found.Add(value + " has the type name of " + seen(name))
+		normalized = FileCompiler.Normalize(value)
+		key = Path(normalized).PathOnly.text.Lower + "/" + Path(normalized).FileName.text.Lower
+		if key is not in seen
+			seen = seen.set(key, value)
+		else if IsDuplicate(value, seen(key))
+			found.Add(value + " has the type name of " + seen(key))
 	found
+IsDuplicate(first Text, second Text) Boolean slow
+	TypeNames("").IsDuplicate("./A/F.strict", "A/F.strict") is false
+	TypeNames("").IsDuplicate("A/F.strict", "A/f.strict")
+	if FileCompiler.Normalize(first) is FileCompiler.Normalize(second)
+		return false
+	(IsProgram(first) or IsProgram(second)) is false
+FindShadowed(files Texts, bases Texts) Texts slow
+	TypeNames("").FindShadowed(List(Text) + "./Learning/Number.strict", List(Text) + "./Number.strict").Length is 1
+	TypeNames("").FindShadowed(List(Text) + "./Learning/Trial.strict", List(Text) + "./Trial.strict").Length is 0
+	TypeNames("").FindShadowed(List(Text) + "./WebWars/Range.strict", List(Text) + "./Range.strict").Length is 0
+	TypeNames("").FindShadowed(List(Text) + "./Number.strict", List(Text) + "./Number.strict").Length is 0
+	for files
+		short = Path(value).FileName.RemoveExtension.text
+		if value is not in bases and short is in Reserved and IsProgram(value) is false
+			value + " has the name of the base type " + short + ", rename it"
+Names(files Texts) Texts
+	TypeNames("").Names(List(Text) + "./Library.strict") is ("Library.strict")
+	for files
+		Path(value).FileName.text
 IsProgram(file Text) Boolean slow
 	TypeNames("").IsProgram("Examples/Sum.strict")
 	TypeNames("").IsProgram("Validators/TypeNames.strict") is false
 	TypeNames("").IsProgram("B/Missing.strict") is false
 	text = File(file).Exists then "\n" + File(file).ReadText else ""
 	text.IndexOf("\nRun(") >= 0 or text.IndexOf("\nRun\n") >= 0
+Clashes(files Texts, project Texts) Texts slow
+	TypeNames("").Clashes(List(Text) + "./A/f.strict", Twins) is ("./A/F.strict has the type name of ./A/f.strict")
+	TypeNames("").Clashes(List(Text) + "./B/F.strict", ("./A/F.strict", "./B/F.strict")).Length is 0
+	for Duplicates(files + (project - files))
+		if IsAbout(value, files)
+			value
+IsAbout(duplicate Text, files Texts) Boolean
+	TypeNames("").IsAbout("./A/F.strict has the type name of ./B/F.strict", List(Text) + "./B/F.strict")
+	TypeNames("").IsAbout("./A/F.strict has the type name of ./B/F.strict", List(Text) + "./F.strict") is false
+	TypeNames("").IsAbout("./A/F.strict has the type name of ./B/F.strict", List(Text) + "F.strict") is false
+	TypeNames("").IsAbout("./A/F.strict has the type name of ./B/F.strict", List(Text) + "./A/F") is false
+	for files
+		if duplicate.StartsWith(value + " ") or duplicate.EndsWith(" " + value)
+			return true
+	false
+Gather(folders Texts) Texts slow
+	"./Math/Vector2.strict" is in TypeNames("").Gather(List(Text) + "Math")
+	mutable files = List(Mutable(Text))
+	for folders
+		files = files + Directory.Files(value, "*.strict")
+	for files
+		FileCompiler.Normalize(value)

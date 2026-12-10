@@ -5,6 +5,7 @@ Exists(path) Boolean slow
 Current Text
 Files(path, pattern = "") Texts slow
 ReadModified(path) Number slow
+Newest(path, pattern Text) Number slow
 Create(path) slow
 Change(path) slow
 Delete(path Text) slow

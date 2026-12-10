@@ -1,0 +1,96 @@
+has function EmitFunction
+has position Number
+constant TextType = TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))
+constant DefaultedLast = ("strict_text_index", "strict_text_starts", "strict_directory_files", "strict_text_combine")
+constant DefaultedThird = ("strict_process_runtool", "strict_process_runtoolbatch")
+constant DefaultedBoth = "strict_process_runtools"
+constant Getting = InstructionEntry.Invoke(2, ("Strict/Dictionary(Text, Number)", "get", "Strict/Number", "key"), 1, -1)
+constant Counted = TypeEntry("Strict/Dictionary(Text, Number)", List(MemberEntry), List(MethodEntry))
+constant ArgumentLoad = "    %t2a0 = llvm.load %r1 : !llvm.ptr -> f64"
+constant ResultStore = "    llvm.store %t2r, %r2 : f64, !llvm.ptr"
+constant SearchLines = ("    %t2m = llvm.load %r0 : !llvm.ptr -> f64", ArgumentLoad, "    %t2r = func.call @strict_text_index(%t2m, %t2a0, %zero) : (f64, f64, f64) -> f64", ResultStore)
+constant KeyFunctions = ("    %t2m = arith.constant 0.0 : f64", ArgumentLoad, "    %t2h = func.constant @strict_hash_text : (f64) -> i64", "    %t2e = func.constant @strict_text_equal : (f64, f64) -> f64")
+constant DictionaryGet = "    %t2k = func.call @strict_dictionary_get(%t2m, %t2a0, %t2h, %t2e) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64"
+constant ValueTraced = ("    %t2tw = llvm.mlir.addressof @wNamed_Run_0 : !llvm.ptr", "    %t2twl = arith.constant 0 : i64", "    %t2r = func.call @strict_trace(%t2k, %t2tw, %t2twl) : (f64, !llvm.ptr, i64) -> f64", ResultStore)
+constant GettingLines = KeyFunctions + DictionaryGet + ValueTraced
+constant Listing = NativeCalls(Texts, 1)
+constant Texts = Helpers.Texts
+constant Search = Helpers.Search
+constant LengthCall = Helpers.LengthCall
+EmitKeys(kind Text) Texts
+	NativeCalls(Texts, 1).EmitKeys("Strict/Dictionary(Text, Number)") is ("strict_hash_text", "strict_text_equal")
+	NativeCalls(Texts, 1).EmitKeys("Dictionary(Text, Text)") is ("strict_hash_text", "strict_text_equal")
+	NativeCalls(Equality.Same, 0).EmitKeys("Dictionary(Shape, Text)") is ("strict_hash_Shape", "strict_equal_Shape")
+	key = Key(kind)
+	if key is "Text"
+		return ("strict_hash_text", "strict_text_equal")
+	equality = Equality(function, position)
+	if equality.IsKnown(key) is false
+		return ("strict_hash_number", "strict_equal_number")
+	("strict_hash_" + function.Escape(key), equality.Helper(key))
+Key(kind Text) Text
+	NativeCalls(Texts, 1).Key("List(List(Number))") is "Number"
+	NativeCalls(Texts, 1).Key("List(List(Text, Number))") is "Text"
+	NativeCalls(Texts, 1).Key("Dictionary(Number, Number)") is "Number"
+	short = TypeEntry.ShortName(kind)
+	pair = Layout(function).Pair(short)
+	kinds = KindFacts(function)
+	Layout(function).Represent(pair.Length > 0 then pair(0) else kinds.ElementKind(kinds.ElementKind(short)))
+Keying(helper Text, operands Texts, kind Text) Texts
+	NativeCalls(Texts, 2).Keying("f", ("%m", "%k"), "Dictionary(Text, Text)").Last.IndexOf("trace(%t2k") > 0
+	memory = Memory(function, position)
+	functions = EmitKeys(kind)
+	hash = memory.Constant(memory.Temp("h"), functions(0), "(f64) -> i64")
+	equal = memory.Constant(memory.Temp("e"), functions(1), "(f64, f64) -> f64")
+	arguments = Text.Combine(operands + memory.Temp("h") + memory.Temp("e"), ", ")
+	types = Text.Combine(Temps(position).ArgumentTypes(operands.Length), ", ")
+	call = "    " + memory.Temp("k") + " = func.call @" + helper + "(" + arguments + ") : (" + types
+	traced = memory.Trace(memory.Temp("k"), memory.Temp("r"), "strict_trace")
+	(hash, equal, call + ", (f64) -> i64, (f64, f64) -> f64) -> f64") + traced
+Element(kind Text) Text
+	NativeCalls(Texts, 2).Emit(Search, TextType, "strict_text_index") is SearchLines
+	NativeCalls(Texts, 2).Emit(Getting, Counted, "strict_dictionary_get") is GettingLines
+	NativeCalls(Texts, 2).Emit(Search, TextType, "strict_text_last_index")(2).EndsWith("%t2a0) : (f64, f64) -> f64")
+	NativeCalls(Texts, 1).Emit(LengthCall, TextType, "strict_text_index")(1).EndsWith("(%t1m) : (f64) -> f64")
+	NativeCalls(Texts, 1).Element("List(Text)") is "Text"
+	NativeCalls(Texts, 1).Element("Strict/List(Text)") is "Text"
+	Layout(function).Represent(KindFacts(function).ElementKind(TypeEntry.ShortName(kind)))
+Emit(entry InstructionEntry, type TypeEntry, helper Text) Texts
+	NativeCalls(Texts, 2).Emit(Search, TextType, "strict_text_index").Length is 4
+	temps = Temps(position)
+	count = PayloadDecoder(entry).ArgumentCount
+	owner = Helpers(function, position).Owner(entry, type)
+	textual = Textual(entry, Element(owner), count)
+	arguments = textual.Length > 0 then List(Text) + temps.Temp("ct") else temps.ArgumentNames(count)
+	completed = Complete(helper, count, List(Text) + temps.Temp("m") + arguments)
+	plain = Memory(function, position).Pass(temps.Temp("r"), helper, completed, Element(owner))
+	call = helper.StartsWith("strict_dictionary_") then Keying(helper, completed, owner) else plain
+	loaded = CallLoads(function, position).Loads(entry, type) + textual
+	lines = loaded + call + function.Store(temps.Temp("r"), "%r" + entry.payload(0))
+	helper is "strict_floor" then NameCounter(function, position).Floor(entry, lines) else lines
+Complete(helper Text, count Number, operands Texts) Texts
+	NativeCalls.Complete("strict_text_substring", 1, ("%m", "%a")) is ("%m", "%a", "%end")
+	NativeCalls.Complete("strict_text_index", 1, ("%m", "%a")) is ("%m", "%a", "%zero")
+	NativeCalls.Complete("strict_text_substring", 2, ("%m", "%a", "%b")) is ("%m", "%a", "%b")
+	NativeCalls.Complete("strict_process_runtools", 2, ("%m", "%a", "%b")) is ("%m", "%a", "%b", "%zero", "%zero")
+	NativeCalls.Complete("strict_process_runtools", 3, ("%m", "%a", "%b", "%c")) is ("%m", "%a", "%b", "%c", "%zero")
+	isEnded = helper is "strict_text_substring" and count is 1
+	missing = helper is DefaultedBoth then 4 - count else IsShort(helper, count) then 1 else 0
+	padded = missing > 1 then operands + "%zero" else operands
+	missing > 0 then padded + "%zero" else isEnded then operands + "%end" else operands
+IsShort(helper Text, count Number) Boolean
+	NativeCalls.IsShort("strict_text_index", 1) and NativeCalls.IsShort("strict_process_runtool", 2)
+	NativeCalls.IsShort("strict_text_index", 2) is false and NativeCalls.IsShort("strict_process_runtool", 3) is false
+	helper is in DefaultedLast and count is 1 or helper is in DefaultedThird and count is 2
+Textual(entry InstructionEntry, element Text, count Number) Texts
+	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, "Text", 1)(0).IndexOf("ct = func.call @strict_char") > 0
+	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, "Number", 1).Length is 0
+	NativeCalls(KindFacts.Lettered.function, 2).Textual(Search, "Text", 2).Length is 0
+	NativeCalls(Texts, 2).Textual(Search, "Text", 1).Length is 0
+	temps = Temps(position)
+	if element is not "Text" or count is not 1
+		return List(Text)
+	register = PayloadDecoder(entry).Arguments.First
+	if Layout(function).Represent(KindFacts(function).KindOf(position, register)) is not "Character"
+		return List(Text)
+	List(Text) + Memory(function, position).Call(temps.Temp("ct"), "strict_character_text", temps.ArgumentNames(1))

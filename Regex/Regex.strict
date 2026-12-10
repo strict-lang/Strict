@@ -1,8 +1,12 @@
 has pattern Text
-has steps List(RegexStep)
+has steps List(MatchStep)
 has prefix Text
+has anchor Text
+has firstStep Number
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
+constant ZeroCode = 48
+constant ManyA = Repeat("aaaaaaaaaa", 10)
 from(text Text)
 	Regex("strict_\\w+").prefix is "strict_"
 	Regex("ab+c").prefix is "ab"
@@ -11,13 +15,27 @@ from(text Text)
 	Regex("^ab").prefix is ""
 	Regex("ab").steps.Length is 5
 	pattern = text
-	steps = RegexParser(text).Parsed
+	steps = PatternParser(text).Parsed
 	prefix = Prefix(steps)
-Prefix(parsed List(RegexStep)) Text
-	Regex.Prefix(RegexParser("(ab)c*").Parsed) is "ab"
+	anchor = MatchStep.Anchor(steps)
+	firstStep = FirstStep(steps)
+FirstStep(parsed List(MatchStep)) Number
+	Regex("(\\w+)=").firstStep is 2
+	Regex("a|b").firstStep is Number.NotFound
+	mutable position = 0
+	for parsed.Length
+		instruction = parsed(position)
+		if instruction.Kind is MatchStep.Consume
+			return position
+		if instruction.Kind is not MatchStep.Save and instruction.Kind is not MatchStep.Jump
+			return Number.NotFound
+		position = instruction.Kind is MatchStep.Jump then position + instruction.First else position + 1
+	Number.NotFound
+Prefix(parsed List(MatchStep)) Text
+	Regex.Prefix(PatternParser("(ab)c*").Parsed) is "ab"
 	mutable literal = ""
 	for parsed
-		if value.Kind is not RegexStep.Save
+		if value.Kind is not MatchStep.Save
 			if value.IsLiteral is false
 				return literal
 			literal = literal + (Character(value.ranges.First) to Text)
@@ -25,29 +43,45 @@ Prefix(parsed List(RegexStep)) Text
 IsMatch(text Text) Boolean
 	Decimal.IsMatch("x = 3.5;")
 	Decimal.IsMatch("x = y") is false
-	Regex("^b").IsMatch("ab") is false
-	Regex("b$").IsMatch("ab")
+	Regex("^b").IsMatch("ab") is false and Regex("b$").IsMatch("ab")
 	Regex("(").IsMatch("a") is Error
 	Regex("(a*)*b").IsMatch("aaaaaaaaaaaaaaaaaaaa") is false
-	Next(Machine(text), 0).Length > 0
+	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false
+	Regex("^$").IsMatch("") and Regex("(a+)+b").IsMatch("aaaaaaaaaa") is false
+	Regex("[A-Z]+").IsMatch("abcXYZ") and Regex("[a-z]+").IsMatch("ABC") is false
+	Regex("a+b").IsMatch(ManyA) is false and Regex("\\w+x").IsMatch(ManyA) is false
+	Regex("(a+)+b").IsMatch(ManyA) is false and Regex("a(a|b)*c").IsMatch(ManyA) is false
+	Next(Machine(text), 0, false).Length > 0
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
 	Regex("a+?").Find("aaa") is "a"
+	Regex("a{1,3}?").Find("aaa") is "a" and Regex("a{2,}?").Find("aaaa") is "aa" and Regex("a{2}?").Find("aaa") is "aa"
 	Regex("").Find("x") is ""
 	Regex("colou?r").Find("no match") is ""
-	found = Next(Machine(text), 0)
+	Regex("\\w+").Find((Character(228) to Text) + "abc") is "abc"
+	Regex(".").Find(Character(945) to Text) is (Character(945) to Text)
+	Regex("(a|b)cd").Find("xacd") is "acd" and Regex("(ab|cd)ef").Find("cdef") is "cdef"
+	Regex("(xy)?ab(zw)*").Find("ab") is "ab" and Regex("a{0,2}bc").Find("bc") is "bc"
+	Regex("[a-z]+\\.append\\([0-9]+\\)").Find("x.append(1)") is "x.append(1)"
+	found = Next(Machine(text), 0, false)
 	found.Length is 0 then "" else Capture(text, found, 0)
 FindAll(text Text) Texts
 	Decimal.FindAll("1, 22 and 3.5") is ("1", "22", "3.5")
 	Regex("x*").FindAll("ab").Length is 3
 	Regex("a").FindAll("aa") is ("a", "a")
 	Regex("a*").FindAll("baaa") is ("", "aaa")
-	for Spans(text)
+	Regex("aba").FindAll("ababa") is ("aba")
+	Regex("").FindAll("ab") is ("", "", "")
+	for Spans(text, false)
 		Capture(text, value, 0)
 Groups(text Text) Texts
 	Pair.Groups("set name=Strict") is ("name", "Strict")
 	Regex("(a)|(b)").Groups("b") is ("", "b")
 	Pair.Groups("nothing").Length is 0
+	Regex("(a)?b").Groups("b") is ("")
+	Regex("(a)|()").Groups("") is ("", "")
+	Regex("(b){0}\S").Groups("bA") is ("")
+	Regex("((a+)?b)*|(a|)+").Groups(ManyA + "b") is (ManyA + "b", ManyA, "")
 	found = Next(Machine(text), 0)
 	if found.Length is 0
 		return List(Text)
@@ -57,49 +91,82 @@ Replace(text Text, replacement Text) Text
 	Decimal.Replace("a1b22", "#") is "a#b#"
 	Pair.Replace("a=1, b=2", "$2=$1") is "1=a, 2=b"
 	Regex("x").Replace("abc", "y") is "abc"
-	mutable replaced = ""
+	Regex("(a)(b)?(c)").Replace("ac", "$1-$2-$3") is "a--c"
+	Regex("(b){0}\S").Replace("bA", "<$1>") is "<><>"
+	Pair.Replace("a=1", "$1=$1") is "a=a"
+	hasGroup = "$" is in replacement
+	mutable pieces = List(Mutable(Text))
 	mutable last = 0
-	for Spans(text)
-		replaced = replaced + text.Substring(last, value(0) - last) + Expand(replacement, text, value)
+	for Spans(text, hasGroup)
+		pieces.Add(text.Substring(last, value(0) - last))
+		pieces.Add(hasGroup then Expand(replacement, text, value) else replacement)
 		last = value(1)
-	replaced + text.Substring(last)
+	pieces.Add(text.Substring(last))
+	"".Combine(pieces, "")
 Split(text Text) Texts
 	Regex(",\\s*").Split("a, b,c") is ("a", "b", "c")
 	Regex(",").Split("a,") is ("a", "")
 	Regex(",").Split("abc") is ("abc")
 	mutable pieces = List(Text)
 	mutable last = 0
-	for Spans(text)
+	for Spans(text, false)
 		pieces = pieces + text.Substring(last, value(0) - last)
 		last = value(1)
 	pieces + text.Substring(last)
-Spans(text Text) List(Numbers)
+Spans(text Text, withGroups = true) List(Numbers)
 	Decimal.Spans("1 22").Length is 2
 	Decimal.Spans("1 22")(1) is (2, 4, -1, -1)
 	machine = Machine(text)
 	mutable spans = List(Numbers)
-	mutable found = Next(machine, 0)
+	mutable found = Next(machine, 0, withGroups)
 	for as long as found.Length > 0
 		spans = spans + found
 		after = found(1) > found(0) then found(1) else found(1) + 1
-		found = found(1) < text.Length then Next(machine, after) else List(Number)
+		found = found(1) < text.Length then Next(machine, after, withGroups) else List(Number)
 	spans
-Machine(text Text) RegexMachine
+Machine(text Text) Matcher
 	Regex("a").Machine("b").text is "b"
-	RegexMachine(steps, text)
-Next(machine RegexMachine, start Number) Numbers
-	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abcbc"), 2) is (3, 5)
-	Regex("bc").Next(RegexMachine(Regex("bc").steps, "abc"), 2).Length is 0
-	at = machine.text.IndexOf(prefix, start)
-	at >= 0 then machine.Find(at) else List(Number)
+	Matcher(steps, text, firstStep)
+Next(machine Matcher, start Number, withGroups = true) Numbers
+	Regex("bc").Next(Matcher(Regex("bc").steps, "abcbc"), 2) is (3, 5)
+	Regex("bc").Next(Matcher(Regex("bc").steps, "abc"), 2).Length is 0
+	Pair.Next(Matcher(Pair.steps, "x, a=b"), 0) is (3, 6, 3, 4, 5, 6)
+	Pair.Next(Matcher(Pair.steps, "x, a"), 0).Length is 0
+	Regex("[^0-9]ab").Find("xab") is "xab" and Regex("^ab|cd$").Find("cd") is "cd"
+	Regex("^a|b$").Find("b") is "b" and Regex("a|b|cd").Find("cd") is "cd"
+	if anchor is not "" and machine.text.IndexOf(anchor, start) < 0
+		return List(Number)
+	if prefix is ""
+		return machine.Find(start, withGroups)
+	begun = machine.text.IndexOf(prefix, start)
+	begun >= 0 then machine.Find(begun, withGroups) else List(Number)
+Begin(text Text, start Number) Number
+	Regex("bc").Begin("abcbc", 2) is 3 and Regex("bc").Begin("abc", 2) is Number.NotFound
+	Regex("ab+c").Begin("abd abbc", 0) is 0
+	Pair.Begin("x, a=b", 0) is 3 and Pair.Begin("x, a", 0) is Number.NotFound
+	prefix is "" then Scan(steps, text).Start(start) else text.IndexOf(prefix, start)
+Repeat(chunk Text, count Number) Text
+	Regex.Repeat("a", 3) is "aaa"
+	mutable repeated = ""
+	for count
+		repeated = repeated + chunk
+	repeated
 Capture(text Text, found Numbers, group Number) Text
 	Pair.Capture("a=b", (0, 3, 0, 1, 2, 3), 2) is "b"
 	Pair.Capture("a=b", (0, 3, -1, -1), 1) is ""
-	text.Substring(found(group * 2), found(group * 2 + 1) - found(group * 2))
+	Pair.Capture("", (0, 0, -1, -1), 1) is ""
+	start = found(group * 2)
+	start < 0 then "" else text.Substring(start, found(group * 2 + 1) - start)
 Expand(replacement Text, text Text, found Numbers) Text
 	Pair.Expand("[$1]", "a=b", (0, 3, 0, 1, 2, 3)) is "[a]"
 	Pair.Expand("$0", "a=b", (0, 3, 0, 1, 2, 3)) is "a=b"
-	mutable expanded = replacement
-	for Range(0, found.Length / 2).Reverse
-		expanded = expanded.Replace("$" + value, Capture(text, found, value))
-	expanded
+	mutable pieces = List(Text)
+	mutable cursor = 0
+	mutable dollar = replacement.IndexOf("$")
+	for as long as dollar >= 0 and dollar + 1 < replacement.Length
+		digit = replacement(dollar + 1).number - ZeroCode
+		if digit >= 0 and digit < found.Length / 2
+			pieces = pieces + replacement.Substring(cursor, dollar - cursor) + Capture(text, found, digit)
+			cursor = dollar + 2
+		dollar = replacement.IndexOf("$", dollar + (digit >= 0 and digit < found.Length / 2 then 2 else 1))
+	"".Combine(pieces + replacement.Substring(cursor), "")

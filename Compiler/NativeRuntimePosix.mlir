@@ -346,7 +346,15 @@
     return %unknown : i64
   }
   func.func private @strict_directory_readmodified(%self: f64, %path: f64) -> f64 {
-    %newest = func.call @strict_directory_newest(%path) : (f64) -> f64
+    %newest = func.call @strict_directory_newest_tree(%path) : (f64) -> f64
+    return %newest : f64
+  }
+  // newest modification time of the files in a folder matching a pattern (not its subfolders), 0 for none
+  func.func private @strict_directory_newest(%self: f64, %path: f64, %pattern: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %isFile = arith.constant false
+    %files = func.call @strict_directory_files(%self, %path, %pattern) : (f64, f64, f64) -> f64
+    %newest = func.call @strict_newest_in(%files, %zero, %isFile) : (f64, f64, i1) -> f64
     return %newest : f64
   }
   func.func private @strict_directory_directories_listed(%self: f64, %path: f64) -> f64 {
@@ -403,7 +411,7 @@
   llvm.mlir.global internal constant @strict_error_redirect("\06\00\00\00\00\00\00\00\06\00\00\00\00\00\00\00\22 2> \22\00") : !llvm.array<23 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
-  llvm.mlir.global internal constant @strict_timed_out("\1A\00\00\00\00\00\00\00\1A\00\00\00\00\00\00\00timed out after 10 minutes\00") : !llvm.array<43 x i8>
+  llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
   func.func private @strict_process_operatingsystem(%self: f64) -> f64 {
     %nameLengths = llvm.mlir.addressof @strict_linux : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -432,6 +440,11 @@
   func.func private @strict_clock() -> f64 {
     %monotonic = arith.constant 1 : i32
     %seconds = func.call @strict_clock_read(%monotonic) : (i32) -> f64
+    return %seconds : f64
+  }
+  // CLOCK_MONOTONIC stops while the machine sleeps, the command limit uses the same clock
+  func.func private @strict_awake_clock() -> f64 {
+    %seconds = func.call @strict_clock() : () -> f64
     return %seconds : f64
   }
   func.func private @strict_time_now(%self: f64) -> f64 {
@@ -615,6 +628,46 @@
   ^done(%result: f64):
     return %result : f64
   }
+  func.func private @strict_file_changed(%path: f64) -> f64 {
+    %overriddenText = func.call @strict_overridden(%path) : (f64) -> f64
+    %unsetText = arith.constant 0.0 : f64
+    %isOverridden = arith.cmpf one, %overriddenText, %unsetText : f64
+    cf.cond_br %isOverridden, ^overridden, ^disk
+  ^overridden:
+    return %unsetText : f64
+  ^disk:
+    %size = arith.constant 256 : i64
+    %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
+    %status = llvm.call @stat(%name, %buffer) : (!llvm.ptr, !llvm.ptr) -> i32
+    %none = arith.constant 0 : i32
+    %failed = arith.cmpi ne, %status, %none : i32
+    %zero = arith.constant 0.0 : f64
+    cf.cond_br %failed, ^done(%zero : f64), ^time
+  ^time:
+    %writeSecondsSlot = llvm.getelementptr %buffer[88] : (!llvm.ptr) -> !llvm.ptr, i8
+    %writeSeconds = llvm.load %writeSecondsSlot : !llvm.ptr -> i64
+    %writeNanoSlot = llvm.getelementptr %buffer[96] : (!llvm.ptr) -> !llvm.ptr, i8
+    %writeNano = llvm.load %writeNanoSlot : !llvm.ptr -> i64
+    %changeSecondsSlot = llvm.getelementptr %buffer[104] : (!llvm.ptr) -> !llvm.ptr, i8
+    %changeSeconds = llvm.load %changeSecondsSlot : !llvm.ptr -> i64
+    %changeNanoSlot = llvm.getelementptr %buffer[112] : (!llvm.ptr) -> !llvm.ptr, i8
+    %changeNano = llvm.load %changeNanoSlot : !llvm.ptr -> i64
+    %billion = arith.constant 1.0e9 : f64
+    %writeWhole = arith.sitofp %writeSeconds : i64 to f64
+    %writePart = arith.sitofp %writeNano : i64 to f64
+    %writeFraction = arith.divf %writePart, %billion : f64
+    %writeTime = arith.addf %writeWhole, %writeFraction : f64
+    %changeWhole = arith.sitofp %changeSeconds : i64 to f64
+    %changePart = arith.sitofp %changeNano : i64 to f64
+    %changeFraction = arith.divf %changePart, %billion : f64
+    %changeTime = arith.addf %changeWhole, %changeFraction : f64
+    %isNewer = arith.cmpf ogt, %changeTime, %writeTime : f64
+    %latest = arith.select %isNewer, %changeTime, %writeTime : f64
+    cf.br ^done(%latest : f64)
+  ^done(%result: f64):
+    return %result : f64
+  }
   func.func private @strict_process_built(%self: f64) -> f64 {
     %size = arith.constant 256 : i64
     %buffer = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
@@ -695,7 +748,8 @@
   }
   func.func private @strict_removed_file(%path: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
-    %text = func.call @strict_file_text(%path) : (f64) -> f64
+    %read = func.call @strict_file_text(%path) : (f64) -> f64
+    %text = func.call @strict_file_or_empty(%read) : (f64) -> f64
     %deleted = llvm.call @unlink(%name) : (!llvm.ptr) -> i32
     return %text : f64
   }
@@ -850,7 +904,9 @@
     %id = arith.sitofp %child : i32 to f64
     return %id : f64
   ^failed:
-    return %noProcess : f64
+    %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr
+    %startError = func.call @strict_file_error(%notStartedLengths, %path) : (!llvm.ptr, f64) -> f64
+    return %startError : f64
   }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %none = arith.constant 0 : i32
@@ -1169,7 +1225,7 @@
     %triple = arith.muli %processors, %three : i64
     %threeQuarters = arith.divsi %triple, %four : i64
     %standard = arith.maxsi %threeQuarters, %two : i64
-    %threads = func.call @strict_pool_size(%standard) : (i64) -> i64
+    %threads = func.call @strict_pool_size(%standard, %processors) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
     %null = llvm.mlir.zero : !llvm.ptr
     %procedure = llvm.mlir.addressof @strict_pool_thread : !llvm.ptr
@@ -1190,10 +1246,11 @@
   ^done:
     return %workers : i64
   }
-  llvm.func @strict_pool_sleep(%seen: i64) {
+  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
     %signal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
     %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
+    %job1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
     %sleepersSlot = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
     %one = llvm.mlir.constant(1 : i64) : i64
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
@@ -1206,7 +1263,10 @@
     %draining = llvm.load %drainSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %noDrain = llvm.mlir.constant(0 : i64) : i64
     %isQuiet = llvm.icmp "eq" %draining, %noDrain : i64
-    %isSleeping = llvm.and %same, %isQuiet : i1
+    %current1 = llvm.load %job1Slot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
+    %same1 = llvm.icmp "eq" %current1, %seen1 : i64
+    %still = llvm.and %same, %isQuiet : i1
+    %isSleeping = llvm.and %still, %same1 : i1
     llvm.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
     %waited = llvm.call @pthread_cond_wait(%signal, %lock) : (!llvm.ptr, !llvm.ptr) -> i32

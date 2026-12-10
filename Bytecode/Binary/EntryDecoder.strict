@@ -114,3 +114,13 @@ After(start Number) Number
 	EntryDecoder(List(Number) + 0, List(Text)).After(0) is 1
 	starts = Starts(start)
 	starts.Length is 0 then start + 1 else starts.Last + stream(starts.Last - 1)
+Offered Texts
+	"Run" is in Hello.Offered and "Missing" is not in Hello.Offered
+	"to Text" is in EntryDecoder.Of(TypeEntry.Converting.Bytes).Offered
+	"to Boolean" is not in EntryDecoder.Of(TypeEntry.Converting.Bytes).Offered
+	mutable offered = List(Mutable(Text))
+	for Starts(After(2 + stream(0)))
+		methodName = names(stream(value))
+		converted = methodName is "to" then "to " + TypeEntry.ShortName(names(stream(value + 1))) else methodName
+		offered = offered + methodName + converted
+	offered

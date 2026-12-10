@@ -1,0 +1,37 @@
+has function EmitFunction
+has position Number
+constant Signed = BatchSign(EmitFunction(LoopSamples.Paired, Float = "f32"), 2)
+constant Lengthed = InstructionEntry.Invoke(9, ("Strict/List(Number)", "Length", "Strict/Number"), List(Number), -1)
+constant Going = InstructionEntry.Invoke(9, ("Strict/A", "Go", "Strict/Number"), List(Number), -1)
+IsNonnegative(at Number, register Number) Boolean
+	writer = KindFacts(function).Writer(at, register)
+	writer > position and IsWritten(writer)
+IsWritten(at Number) Boolean
+	Signed.IsWritten(3) and Signed.IsWritten(5) and Signed.IsWritten(6) and Signed.IsWritten(4) is false
+	entry = function.method.instructions(at)
+	if entry.kind is InstructionType.LoadVariableToRegister
+		return IsVariable(at, entry.texts(0))
+	if entry.kind is InstructionType.LoadConstantToRegister
+		number = PayloadDecoder(entry).Value(1)
+		return WholeValues(at).IsWhole(number) and number.number >= 0
+	entry.kind is InstructionType.Invoke then IsCalled(at, entry) else IsCalculated(at, entry)
+IsVariable(at Number, name Text) Boolean
+	Signed.IsVariable(3, "index") and Signed.IsVariable(3, "other") is false
+	stored = KindFacts(function).Store(at, name)
+	if stored > position
+		return IsNonnegative(stored, function.method.instructions(stored).payload(0))
+	name is in ("index", "value") or name is in BatchLinear(function, position).Parameters
+IsCalculated(at Number, entry InstructionEntry) Boolean
+	Signed.IsCalculated(6, Signed.function.method.instructions(6))
+	Signed.IsCalculated(4, Signed.function.method.instructions(4)) is false
+	if entry.kind is not in (InstructionType.Add, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
+		return false
+	left = IsNonnegative(at, entry.payload(1))
+	if entry.kind is in (InstructionType.Divide, InstructionType.Modulo)
+		return left and BatchLinear(function, position).IsDivisor(at, entry.payload(2))
+	left and IsNonnegative(at, entry.payload(2))
+IsCalled(at Number, entry InstructionEntry) Boolean
+	Signed.IsCalled(5, Lengthed) and Signed.IsCalled(5, Going) is false
+	if entry.texts(1) is "Length"
+		return true
+	entry.texts(1) is not "Floor" then false else IsNonnegative(at, PayloadDecoder(entry).Instance)

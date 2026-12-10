@@ -1,0 +1,74 @@
+has tools Toolchain
+constant Unsupported = "?"
+constant Plain = " \"a b.o\" -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib -o \"x.exe\" -march=native -O3 -Wl,-Brepro -lgdi32 -Wno-unused-command-line-argument"
+constant Probed = " \"C:\\\\L\\\\lld-link\" \"-out:x.exe\" \"-defaultlib:libcmt\" \"-libpath:C:\\\\K\\\\x64\" \"C:\\\\s\\\\strict.exe\""
+constant Host = LldLink(Toolchain(Platform.Current, "."))
+constant Driven = Host.Driver
+constant Symbolic = " -Wl,/DEBUG -Wl,/OPT:REF -Wl,/OPT:ICF"
+Tokens(arguments Text) Texts
+	Host.Tokens(" \"a b.o\" -O3 -o \"x\"") is ("\"a b.o\"", "-O3", "-o", "\"x\"")
+	mutable tokens = List(Mutable(Text))
+	for arguments.Split("\"")
+		if index % 2 is 1
+			tokens.Add("\"" + value + "\"")
+		else
+			tokens = tokens + (value.Split(" ") - "")
+	tokens
+Translate(arguments Text) Text
+	Host.Translate(" \"a.o\" -o \"x.exe\"" + Symbolic) is " \"a.o\" -out:\"x.exe\" /DEBUG /OPT:REF /OPT:ICF"
+	Host.Translate(Plain) is " \"a b.o\" clang_rt.builtins-x86_64.lib -out:\"x.exe\" -Brepro gdi32.lib"
+	Host.Translate(" \"a.o\" -x none -flto=thin -o \"x.exe\"") is ""
+	tokens = Tokens(arguments)
+	mutable translated = ""
+	for tokens
+		flag = Flag(value, index > 0 and tokens(index - 1) is "-o")
+		if flag is Unsupported
+			return ""
+		translated = translated + flag
+	translated
+Flag(token Text, isOutput Boolean) Text
+	Host.Flag("\"x.exe\"", true) is " -out:\"x.exe\"" and Host.Flag("-Wl,/STACK:5", false) is " /STACK:5"
+	Host.Flag("-flto=thin", false) is Unsupported and Host.Flag("-O3", false) is ""
+	if isOutput
+		return " -out:" + token
+	if token is in ("-o", "-fuse-ld=lld", "-O3") or token.StartsWith("-march=") or token.StartsWith("-Wno-")
+		return ""
+	if token.StartsWith("\"")
+		return " " + token
+	if token.StartsWith("-Wl,")
+		return " " + token.Substring(4, token.Length - 4).Replace(",", " ")
+	token.StartsWith("-l") then " " + token.Substring(2, token.Length - 2) + ".lib" else Unsupported
+Driver Texts slow
+	Host.Driver.Length is (Platform.Current is Platform.Windows and WindowsLink.IsGnu is false then 2 else 0)
+	clang = tools.Locate("clang")
+	if Platform.Current is not Platform.Windows or WindowsLink.IsGnu or clang is ""
+		return List(Text)
+	probed = ToolRunner(clang).Execute("-### -fuse-ld=lld " + tools.Quote(Process.Current.executable) + " -o x.exe")
+	for (probed.error + "\n" + probed.Output).Lines
+		if value.IndexOf("lld-link") > 0 and value.Trim.StartsWith("\"")
+			return Separate(value)
+	List(Text)
+IsSymbols Boolean
+	Host.IsSymbols is (Process.Variable("STRICT_SYMBOLS") is "1")
+	Process.Variable("STRICT_SYMBOLS") is "1"
+IsUnnamed(base Text) Boolean
+	Host.IsUnnamed("Compiler/output/missing") is IsSymbols
+	IsSymbols and File(base + ".pdb").Exists is false and File(base + ".new.pdb").Exists is false
+Separate(line Text) Texts
+	Host.Separate(Probed) is ("C:\\L\\lld-link", " \"-defaultlib:libcmt\" \"-libpath:C:\\K\\x64\"")
+	tokens = Tokens(line.Replace("\\\\", "\\"))
+	mutable flags = ""
+	for tokens
+		if index > 0 and value.StartsWith("\"-") and value.StartsWith("\"-out:") is false
+			flags = flags + " " + value
+	(tokens.First.Replace("\"", ""), flags)
+Run(arguments Text) ProcessResult slow
+	Host.Run(" \"Compiler/output/none.o\" -o \"Compiler/output/none.exe\"").HasFailed
+	isPlain = tools.platform is Platform.Windows and tools.target is "" and tools.isWeb is false
+	linking = IsSymbols and isPlain and WindowsLink.IsGnu is false then arguments + Symbolic else arguments
+	direct = isPlain and Driven.Length is 2 then Translate(linking) else ""
+	driver = ToolRunner(tools.Locate("clang"))
+	if direct is ""
+		return driver.Execute(linking, "Linking")
+	linked = ToolRunner(Driven.First).Execute(Driven.Last + direct, "Linking")
+	linked.HasFailed then driver.Execute(linking, "Linking") else linked

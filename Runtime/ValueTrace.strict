@@ -13,7 +13,7 @@ Run(path Text, root Text) Number
 	for Plain(lines) + Value(lines, Path(path).PathOnly.text)
 		logger.Log(value)
 	if result.exitCode >= 0 and result.exitCode < Folders.CrashExitCode
-		logger.Log(Execute.Summary(result.exitCode, path))
+		logger.Log(Execute.Summary(result.exitCode, path, false, 0, 0, result.Output.Split("Test passed: ").Length - 1))
 	result.exitCode
 Plain(lines Texts) Texts
 	ValueTrace.Plain(("a", "$Hit A|1")) is ("a")
@@ -25,7 +25,7 @@ Trace(path Text, root Text) Number
 	if File(path).Exists is false
 		return 2
 	types = FileCompiler(true, selection).Compile(path, root, true)
-	types.Length is 0 then 1 else Execute.Start(types, path, true).RunTests(types.First.Name)
+	types.Length is 0 then 1 else SlowTests.Total(Execute.Start(types, path, true).RunTests(types.First.Name))
 Value(lines Texts, folder Text) Texts
 	ValueTrace.Value(Events, "Examples").First.EndsWith("line 1 hit 2 times")
 	ValueTrace.Value(Events, "Examples").Last.EndsWith("line 2 hit 2 times, each: 1, 2")

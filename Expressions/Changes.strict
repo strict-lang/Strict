@@ -95,6 +95,8 @@ IsUsed(tokens Texts, at Number, members Texts, changing Texts) Boolean
 	Reading.IsUsed(List(Text) + "value", 0, List(Text), List(Text))
 	Ticking.IsUsed(List(Text) + "step", 0, List(Text) + "step", List(Text)) is false
 	Reading.IsUsed(List(Text) + "other", 0, List(Text) + "step", List(Text)) is false
+	Ticking.IsUsed(("count", "."), 0, List(Text) + "count", List(Text)) is false
+	Ticking.IsUsed(("count", "+", "Next"), 0, List(Text) + "count", List(Text)) is false
 	token = tokens(at)
 	if at > 0 and tokens(at - 1) is "."
 		return false

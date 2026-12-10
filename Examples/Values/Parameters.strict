@@ -1,0 +1,86 @@
+Added Text
+	Parameters.Added is "3 2"
+	list = List(Number) + 1 + 2
+	Append(list) + " " + list.Length
+Set Text
+	Parameters.Set is "7 1"
+	list = List(Number) + 1 + 2
+	Change(list) + " " + list(0)
+Looped Text
+	Parameters.Looped is "4 1"
+	list = List(Number) + 1 + 2
+	Loop(list) + " " + list(0)
+Literals Text
+	Parameters.Literals is "7 7 8 8"
+	Change((1, 2)) + " " + Change((1, 2)) + " " + Choose((1, 2)) + " " + Choose((1, 2))
+LocalAdded Text
+	Parameters.LocalAdded is "2 3"
+	list = List(Number) + 1 + 2
+	mutable copy = list
+	copy.Add(3)
+	list.Length + " " + copy.Length
+LocalRemoved Text
+	Parameters.LocalRemoved is "2 1"
+	list = List(Number) + 1 + 2
+	mutable copy = list
+	copy.Remove(1)
+	list.Length + " " + copy.Length
+BothGrown Text
+	Parameters.BothGrown is "(1, 2, 3) (1, 2, 9) (1, 2)"
+	list = List(Number) + 1 + 2
+	mutable copy = list
+	mutable other = list
+	copy = copy + 3
+	other = other + 9
+	(copy to Text) + " " + (other to Text) + " " + (list to Text)
+TextGrown Text
+	Parameters.TextGrown is "ab abc abd"
+	text = "a" + "b"
+	mutable copy = text
+	mutable other = text
+	copy = copy + "c"
+	other = other + "d"
+	text + " " + copy + " " + other
+TextLooped Text
+	Parameters.TextLooped is "xy xyzzz xyw"
+	text = "x" + "y"
+	mutable copy = text
+	for 3
+		copy = copy + "z"
+	text + " " + copy + " " + (text + "w")
+Replaced Text
+	Parameters.Replaced is "1 9"
+	grid = List(Numbers) + (List(Number) + 1)
+	mutable row = grid(0)
+	row(0) = 9
+	grid(0)(0) + " " + row(0)
+Chosen(limit Number) Text
+	Parameters.Chosen(1) is "1 5 2"
+	Parameters.Chosen(2) is "1 5 1"
+	list = List(Number) + 1 + 2
+	mutable copy = list.Length > limit then list else List(Number) + 3
+	copy(0) = 5
+	list(0) + " " + copy(0) + " " + copy.Length
+Append(numbers Numbers) Number
+	Parameters.Append((1, 2)) is 3
+	mutable result = numbers
+	result.Add(3)
+	result.Length
+Change(numbers Numbers) Number
+	Parameters.Change((1, 2)) is 7
+	mutable result = numbers
+	result(0) = 7
+	result(0)
+Choose(numbers Numbers) Number
+	Parameters.Choose((1, 2)) is 8
+	Parameters.Choose((3, 2)) is 3
+	mutable result = numbers
+	if result(0) is 1
+		result(0) = 8
+	result(0)
+Loop(numbers Numbers) Number
+	Parameters.Loop((1, 2)) is 4
+	mutable result = numbers
+	for result.Length
+		result(index) = result(index) + index
+	result.Sum

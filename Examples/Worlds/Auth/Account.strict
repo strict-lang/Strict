@@ -1,0 +1,5 @@
+has id Text
+constant Empty = Account("guest")
+SavePath Text
+	Empty.SavePath is "Profiles/guest"
+	"Profiles/" + id

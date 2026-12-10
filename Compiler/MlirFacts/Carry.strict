@@ -1,0 +1,12 @@
+has function EmitFunction
+Typed Texts
+	Carry(Carried.Returning.function).Typed is ("outer")
+	Carry(EmitFunction(Carried.Types, Instances.Outer, Carried.Same)).Typed is ("value", "outer")
+	returned = TypeEntry.ShortName(function.method.returnType)
+	(TypeEntry.ShortName(function.type.Name) is returned then ("value") else List(Text)) + NameCarry(returned)
+NameCarry(returned Text) Texts
+	Carry(Carried.Returning.function).NameCarry("Outer") is ("outer")
+	Carry(Carried.Returning.function).NameCarry("Shape").Length is 0
+	for function.method.parameters
+		if TypeEntry.ShortName(value.typeName) is returned
+			value.Name

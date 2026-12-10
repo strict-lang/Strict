@@ -1,0 +1,100 @@
+has lines Texts
+constant FileName = "RuleExceptions.txt"
+constant Rules = (ParameterLimit.Rule, NameLimit.Rule, TypePrefixes.Rule)
+constant Unneeded = "RuleExceptionNotNeeded"
+constant Invalid = "RuleExceptionNotValid"
+constant Going = "A/Bag.strict: " + ParameterLimit.Rule + ": Go has 5"
+constant Hosted = Going + ": signature of native/Bag.c"
+constant Letter = "A/Bag.strict: " + NameLimit.Rule + ": n in Go"
+constant Issued = ValidationIssue(ParameterLimit.Rule, "Go has 5", 3)
+constant Grown = ValidationIssue(ParameterLimit.Rule, "Go has 6", 3)
+constant Other = ValidationIssue("UnusedMemberMustBeRemoved", "count", 1)
+constant Prefixed = ValidationIssue(TypePrefixes.Rule, "A2", 1)
+constant Sample = RuleExceptions((Going, Letter, "Cup.strict: " + ParameterLimit.Rule + ": Run has 5"))
+constant None = RuleExceptions(List(Text))
+Open(path Text, issues ValidationIssues) ValidationIssues
+	None.Open("A/Bag.strict", (Issued, Other)) is (Issued, Other)
+	Sample.Open("./A/Bag.strict", (Issued, Other)).First is Other
+	Sample.Open("A/Bag.strict", (Issued, Other)).Last to Text is Unneeded + ": " + NameLimit.Rule + ": n in Go"
+	Sample.Open("A/Bag.strict", (Issued, Issued)).First is Issued
+	Sample.Open("A/Bag.strict", List(ValidationIssue) + Grown).Length is 3
+	RuleExceptions(List(Text) + Hosted).Open("A/Bag.strict", List(ValidationIssue) + Issued).Length is 0
+	Sample.Open("Dot.strict", List(ValidationIssue)).Length is 0
+	active = FilterPrefixes(path, issues)
+	mutable left = Find(Shorten(path))
+	mutable open = List(Mutable(ValidationIssue))
+	for active
+		at = Match(left, value to Text)
+		if at < 0
+			open.Add(value)
+		left = at < 0 then left else left.Slice(0, at) + left.Slice(at + 1, left.Length - at - 1)
+	for left
+		open.Add(ValidationIssue(Unneeded, value, 1))
+	open
+FilterPrefixes(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
+	None.FilterPrefixes("A/Bag.strict", List(ValidationIssue) + Issued) is (Issued)
+	None.FilterPrefixes("A/A2.strict", List(ValidationIssue) + Prefixed, false).Length is 0
+	if HasPrefixes(isStrict)
+		return issues
+	mutable kept = List(Mutable(ValidationIssue))
+	for issues
+		if value.ruleName is TypePrefixes.Rule
+			logger.Log("Warning: " + ResolveCheck.Locate(path, value.Line, value to Text))
+		else
+			kept.Add(value)
+	kept
+HasPrefixes(isStrict Boolean = File("./Any.strict").Exists) Boolean
+	None.HasPrefixes(false) is false and None.HasPrefixes(true)
+	RuleExceptions(List(Text) + ("A/A2.strict: " + TypePrefixes.Rule + ": A2")).HasPrefixes(false)
+	if isStrict
+		return true
+	for lines
+		if value.IndexOf(": " + TypePrefixes.Rule + ": ") > 0
+			return true
+	false
+Shorten(path Text) Text
+	Sample.Shorten("./A/Bag.strict") is "A/Bag.strict" and Sample.Shorten("A/Bag.strict") is "A/Bag.strict"
+	short = FileCompiler.Normalize(path)
+	short.StartsWith("./") then short.Substring(2) else short
+Find(path Text) Texts
+	Sample.Find("Cup.strict").First is ParameterLimit.Rule + ": Run has 5" and Sample.Find("B.strict").Length is 0
+	Sample.Find("A/Bag").Length is 0
+	for lines
+		if value.StartsWith(path + ": ")
+			value.Substring(path.Length + 2)
+Match(entries Texts, issue Text) Number
+	Sample.Match(("a: b 1", "a: b"), "a: b") is 1 and Sample.Match(List(Text) + "a: b: why", "a: b") is 0
+	Sample.Match(("a: b 1", "a: bc"), "a: b") is Number.NotFound
+	for entries
+		if value is issue or value.StartsWith(issue + ": ")
+			return index
+	Number.NotFound
+Stored RuleExceptions slow
+	RuleExceptions.Stored.lines.Length >= 0
+	RuleExceptions(File(FileName).Exists then File(FileName).ReadLines - "" else List(Text))
+Check(folder Text) ValidationIssues slow
+	Sample.Check("D").Length is 0 and Sample.Check("A").First to Text is Invalid + ": " + Going
+	RuleExceptions(List(Text) + "Any.strict: Other: x").Check("Any.strict").Length is 1
+	RuleExceptions(List(Text) + ("Any.strict: " + ParameterLimit.Rule + ": x")).Check("Any.strict").Length is 0
+	short = Shorten(folder)
+	for lines
+		parts = value.Split(": ")
+		isInside = short is "." or parts.First is short or parts.First.StartsWith(short + "/")
+		isKnown = parts.Length > 2 and parts(1) is in Rules and File(parts.First).Exists
+		if isInside and isKnown is false
+			ValidationIssue(Invalid, value, 1)
+Log(folder Text) Number slow
+	None.Log("A") is 0
+	ValidateCheck.Log(folder, Check(folder))
+Count(folder Text) Text
+	Sample.Count(".") is "3 excused by RuleExceptions.txt, 0 of them for a reason" and None.Count(".") is ""
+	RuleExceptions((Hosted, Letter)).Count("A") is "2 excused by RuleExceptions.txt, 1 of them for a reason"
+	Sample.Count("D") is ""
+	short = Shorten(folder)
+	mutable count = 0
+	mutable reasoned = 0
+	for lines
+		isInside = short is "." or value.StartsWith(short + ": ") or value.StartsWith(short + "/")
+		count = isInside then count + 1 else count
+		reasoned = isInside and value.Split(": ").Length > 3 then reasoned + 1 else reasoned
+	count is 0 then "" else count + " excused by " + FileName + ", " + reasoned + " of them for a reason"

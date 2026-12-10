@@ -1,0 +1,160 @@
+has values ValueCodegen
+constant Bagged = KnownTypes(("Bag", "B"), (Scope(List(Text) + "values", List(Text) + "Numbers"), CallTarget.NoScope), CallTarget.NoScopes, CallTarget.NoScopes)
+constant Hoisting = LoopHoisting(ValueCodegen(TypeInference(Bagged, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget(Bagged, TypeShape("has bags Bag"), "Strict/C", List(Text))))
+constant Bag = CodeBlock.Empty.Declare("bag", "Bag")
+constant Looping = BodyParser("Run", "\tfor 3", "\t\tbag.values(index) * bag.values(0)").Block(1, 1)
+constant Twice = BodyParser("Run", "\tfor 3", "\t\tbag.values(index)", "\tfor 2", "\t\tbag.values(index)").Block(1, 1)
+constant Shadowing = BodyParser("Run", "\tfor 3", "\t\tlet bag = bags", "\t\tbag.values(0) + bags.values(1)").Block(1, 1)
+constant Scaling = BodyParser("Run", "\tfor 3", "\t\tindex * (1000 / steps)", "\t\tindex + values(0) * steps").Block(1, 1)
+constant Rows = BodyParser("Run", "\tfor 3", "\t\tlet row = index", "\t\tfor 2", "\t\t\trow * steps + index").Block(1, 1)
+constant Scaled = Hoisting.Invariant(Scaling.children(0), CodeBlock.Empty)
+constant Repeated = Node("Body", "Run", List(Node) + Looping.children(0) + Looping.children(0), 1)
+constant Counting = BodyParser("Run", "	for 3", "		index * (bags.count / 2)").Block(1, 1)
+constant Read = Hoisting.Reads(Looping, Bag)
+constant Valued = CodeBlock.Empty.Declare("value", "Bag").Declare("index", "Bag")
+Hoist(body Node, block CodeBlock) Node
+	Hoisting.Hoist(Looping, Bag).children(0) to Text is "let bagValues = bag.values"
+	Hoisting.Hoist(Looping, Bag).children(1).children.Last.children(0) to Text is "bagValues(index) * bagValues(0)"
+	Hoisting.Hoist(Looping, CodeBlock.Empty).children.Length is 1
+	Hoisting.Hoist(Twice, Bag).children.Length is 3
+	Hoisting.Hoist(Shadowing, Bag).children(0) to Text is "let bagsValues = bags.values"
+	Hoisting.Hoist(Shadowing, Bag).children.Length is 2
+	mutable statements = List(Mutable(Node))
+	for child, lifted in body.children, (child.Kind is "For" then Lift(child, block) else List(Node) + child)
+		if lifted.Kind is not "Declaration" or lifted is not in statements
+			statements.Add(lifted)
+	Node("Body", body.text, statements, body.line)
+Lift(loop Node, block CodeBlock) Nodes
+	Hoisting.Lift(Looping.children(0), Bag).Length is 2
+	declared = Declare(loop)
+	mutable reads = List(Mutable(Node))
+	for Reads(loop, block)
+		if value.children(0).text is not in declared and value is not in reads
+			reads.Add(value)
+	if reads.Length is 0
+		return Invariant(loop, block)
+	mutable lifted = List(Mutable(Node))
+	for reads
+		lifted.Add(Node("Declaration", "let " + Name(value), List(Node) + value))
+	lifted + Invariant(Replace(loop, reads), block)
+Invariant(loop Node, block CodeBlock) Nodes
+	Scaled.Length is 2
+	Scaled(0) to Text is "let invariant2x0 = 1000 / steps"
+	Scaled(1).children.Last.Lines("") is ("index * invariant2x0", "index + values(0) * steps")
+	Hoisting.Invariant(Rows.children(0), Bag).Last.children.Last.children(1) to Text is "let invariant4x0 = row * steps"
+	found = Find(loop.children.Last, LoopNames.Of(loop, Prefix("constant "), Prefix("mutable ")))
+	body = Hoist(Substitute(loop.children.Last, found, loop.line), block)
+	nested = Node("For", loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
+	mutable declared = List(Mutable(Node))
+	for found
+		declared.Add(Node("Declaration", "let " + Invariable(loop.line, index), List(Node) + value))
+	declared + nested
+Find(node Node, names LoopNames) Nodes
+	Hoisting.Find(StatementParser(Tokenizer("1000 - steps").Tokens).ParseStatement, LoopNames.Steps).Length is 1
+	Hoisting.Find(StatementParser(Tokenizer("-steps").Tokens).ParseStatement, LoopNames.Steps).Length is 0
+	Hoisting.Find(StatementParser(Tokenizer("steps * outer").Tokens).ParseStatement, LoopNames.Steps).Length is 0
+	Hoisting.Find(Scaling.children(0).children.Last, LoopNames.Steps).Length is 1
+	isArithmetic = node.Kind is "Binary" and node.text is in ("+", "-", "*", "/", "%", "^")
+	if isArithmetic and names.IsInvariant(node) and LoopNames.HasName(node) and IsSafe(node)
+		return List(Node) + node
+	mutable found = List(Mutable(Node))
+	for child, hoisted in node.children, Find(child, names)
+		if hoisted is not in found
+			found.Add(hoisted)
+	found
+IsSafe(node Node) Boolean
+	Hoisting.IsSafe(Node("Call", "values")) is false
+	Hoisting.IsSafe(Node("Identifier", "outer")) is false
+	if node.Kind is in ("Number", "Text", "Boolean", "Identifier")
+		return node.text is not "outer"
+	if node.Kind is "Member"
+		return (node.text is "Length" or LoopNames.IsLower(node.text)) and IsSafe(node.children(0))
+	if node.Kind is not in ("Binary", "Negate")
+		return false
+	for node.children
+		if IsSafe(value) is false
+			return false
+	true
+Substitute(node Node, found Nodes, line Number) Node
+	Hoisting.Substitute(MethodCodegen.One, List(Node) + MethodCodegen.One, 2) to Text is "invariant2x0"
+	at = found.Index(node)
+	if at >= 0
+		return Node("Identifier", Invariable(line, at))
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Substitute(value, found, line))
+	Node(node.Kind, node.text, children, node.line)
+Invariable(line Number, position Number) Text
+	Hoisting.Find(StatementParser(Tokenizer("2 * 3").Tokens).ParseStatement, LoopNames.Steps).Length is 0
+	Hoisting.Find(StatementParser(Tokenizer("index * 2").Tokens).ParseStatement, LoopNames.Steps).Length is 0
+	Hoisting.Find(StatementParser(Tokenizer("row + 2 * a + 2 * a").Tokens).ParseStatement, LoopNames.Steps).Length is 1
+	Hoisting.IsSafe(StatementParser(Tokenizer("steps.Length").Tokens).ParseStatement)
+	Hoisting.IsSafe(StatementParser(Tokenizer("steps.Count").Tokens).ParseStatement) is false
+	Hoisting.IsSafe(StatementParser(Tokenizer("outer.count").Tokens).ParseStatement) is false
+	Hoisting.IsSafe(StatementParser(Tokenizer("steps.count").Tokens).ParseStatement)
+	Hoisting.Invariable(2, 0) is "invariant2x0"
+	"invariant" + line + "x" + position
+Prefix(prefix Text) Texts
+	Hoisting.Find(StatementParser(Tokenizer("steps > 2").Tokens).ParseStatement, LoopNames.Steps).Length is 0
+	Hoisting.Find(StatementParser(Tokenizer("steps + 1").Tokens).ParseStatement, LoopNames.Steps).Length is 1
+	Hoisting.Prefix("has ") is ("bags")
+	for values.target.shape.lines
+		if value.StartsWith(prefix)
+			value.Split(" ")(1)
+Reads(node Node, block CodeBlock) Nodes
+	Hoisting.Reads(Looping.children(0), Bag).Length is 2
+	mutable found = List(Mutable(Node))
+	if IsHoistable(node, block)
+		found.Add(Member(node))
+	for node.children
+		found = found + Reads(value, block)
+	found
+IsHoistable(node Node, block CodeBlock) Boolean
+	Hoisting.IsHoistable(Looping.children(0).children(1).children(0).children(0), Bag)
+	Hoisting.IsHoistable(Looping.children(0).children(1).children(0).children(0), CodeBlock.Empty) is false
+	if node.Kind is not "MethodCall" or node.children.Length is not 2 or node.children(0).Kind is not "Identifier"
+		return false
+	root = node.children(0).text
+	own = values.target.shape.MemberScope.TypeOf(root)
+	type = block.scope.TypeOf(root) is "" then own else block.scope.TypeOf(root)
+	root is not in ("value", "index", "outer") and type is not "" and values.target.IsMember(type, node.text)
+Replace(node Node, reads Nodes) Node
+	Hoisting.Replace(Looping.children(0), Hoisting.Reads(Looping, Bag)) to Text is "for 3"
+	member = node.children.Length is 2 then Member(node) else node
+	if node.Kind is "MethodCall" and member is in reads
+		return Node("Call", Name(member), List(Node) + Replace(node.children(1), reads))
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Replace(value, reads))
+	Node(node.Kind, node.text, children, node.line)
+Member(call Node) Node
+	Valued.scope.TypeOf("value") is "Bag" and Valued.scope.TypeOf("index") is "Bag"
+	Hoisting.Invariant(Counting.children(0), Bag)(0) to Text is "let invariant2x0 = bags.count / 2"
+	Hoisting.Hoist(Looping, Bag).Kind is "Body"
+	Scaled(1).Kind is "For"
+	Hoisting.Substitute(MethodCodegen.One, List(Node) + MethodCodegen.One, 2).Kind is "Identifier"
+	Hoisting.Prefix("mutable ").Length is 0
+	Hoisting.Hoist(Repeated, Bag).children.Length is 3 and Repeated.Kind is "Body"
+	Hoisting.Replace(StatementParser(Tokenizer("bag.values(1, 2)").Tokens).ParseStatement, Read).Kind is "MethodCall"
+	Hoisting.Replace(StatementParser(Tokenizer("bag.values").Tokens).ParseStatement, Read).Kind is "Member"
+	Hoisting.Member(Looping.children(0).children(1).children(0).children(0)) to Text is "bag.values"
+	Node("Member", call.text, List(Node) + call.children(0))
+Name(member Node) Text
+	Hoisting.IsHoistable(StatementParser(Tokenizer("values(bags, 1)").Tokens).ParseStatement, Bag) is false
+	Hoisting.IsHoistable(StatementParser(Tokenizer("bags(0).values(1)").Tokens).ParseStatement, Bag) is false
+	Hoisting.IsHoistable(StatementParser(Tokenizer("bags.values").Tokens).ParseStatement, CodeBlock.Empty) is false
+	Hoisting.IsHoistable(StatementParser(Tokenizer("value.values(0)").Tokens).ParseStatement, Valued) is false
+	Hoisting.IsHoistable(StatementParser(Tokenizer("index.values(0)").Tokens).ParseStatement, Valued) is false
+	Hoisting.IsHoistable(StatementParser(Tokenizer("bags.values(0)").Tokens).ParseStatement, CodeBlock.Empty)
+	Hoisting.IsHoistable(StatementParser(Tokenizer("bags.values(0, 1)").Tokens).ParseStatement, Bag) is false
+	Hoisting.Name(Node("Member", "values", List(Node) + Node("Identifier", "bag"))) is "bagValues"
+	rest = member.text.Substring(1, member.text.Length - 1)
+	member.children(0).text + member.text(0).Upper + rest
+Declare(node Node) Texts
+	Hoisting.Declare(Shadowing.children(0)) is ("bag")
+	mutable names = List(Mutable(Text))
+	if node.Kind is "Declaration"
+		names.Add(node.text.Split(" ").Last)
+	for node.children
+		names = names + Declare(value)
+	names

@@ -9,11 +9,12 @@ Run Number
 	result is Error then result else 0
 Check(folder Text) slow
 	source = folder + "/FrameBudget.strict"
-	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+	isWindows = Process.OperatingSystem is "Windows"
+	extension = isWindows then ".exe" else ""
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	File(source).Write(SourceHead + SourceLoop + SourceCheck + SourceTail)
-	built = Process.RunTool("strict", "build " + source)
+	built = Process.RunTool("strict", "build " + source + (isWindows then " windows" else ""))
 	if built.exitCode is not 0
 		return Error(built.Output + built.error)
 	ran = Process.RunTool(folder + "/FrameBudget" + extension, "")

@@ -1,13 +1,17 @@
 has call Invocation
 constant Overran = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place"), (0, 1), -1), List(VmValue), VmValue.None))
+constant Threaded = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Threads", "Strict/Number", "setting", "processors"), (0, 1), -1), List(VmValue), VmValue.None))
+constant Repaying = HostedBudget(Invocation(InstructionEntry.Invoke(3, ("Strict/Runtime/Core/TestBudget", "Repays", "Strict/Number", "hits", "costs", "computing"), (0, 1, 2), -1), List(VmValue), VmValue.None))
 constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Busy", "Strict/Number", "depth", "step"), (0, 1), -1), List(VmValue), VmValue.None))
-constant Overrun = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Overrun", "Strict/Number", "elapsed"), 0, -1), List(VmValue), VmValue.None))
+constant Rest = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Rest", "Strict/Number", "tests"), 0, -1), List(VmValue), VmValue.None))
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
 Result VmValue
-	TestBudget.Finish(TestBudget.Start("a", false) + TestBudget.Finish(0) * 0) < 9 + TestBudget.Start("", true) * 0
+	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
+	TestBudget.Finish(0) * 0 + TestBudget.Start("", 1) * 0 is 0
+	TestBudget.Finish(1000000000000) is 0
 	arguments = call.Arguments
 	if call.MethodName is in ("Start", "Watch")
-		return VmValue.OfNumber(TestBudget.Watch(arguments(0).text, arguments(1).IsTrue))
+		return VmValue.OfNumber(TestBudget.Watch(arguments(0).text, arguments(1).number))
 	if call.MethodName is "Entered"
 		return VmValue.OfNumber(TestBudget.Entered)
 	if call.MethodName is "Expired"
@@ -18,12 +22,29 @@ Result VmValue
 	Measure(arguments)
 Measure(arguments List(VmValue)) VmValue
 	Overran.Measure((VmValue.OfNumber(5), VmValue.OfText("A"))).text is ""
-	Busy.Measure((VmValue.OfNumber(0), VmValue.OfNumber(1))).number is 0
-	Overrun.Measure(List(VmValue) + VmValue.OfNumber(5)).number is 0
+	Rest.Measure(List(VmValue) + VmValue.OfNumber(-1)).number is 0
 	Finished.Measure(List(VmValue) + VmValue.OfNumber(0)).kind is "Number"
+	Threaded.Measure((VmValue.OfText("128"), VmValue.OfNumber(128))).number is 128
 	if call.MethodName is "Overran"
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
+	if call.MethodName is "IsRedirected"
+		return VmValue.OfBoolean(TestBudget.IsRedirected)
+	if call.MethodName is in ("Rest", "Finish")
+		number = arguments(0).number
+		return VmValue.OfNumber(call.MethodName is "Rest" then TestBudget.Rest(number) else TestBudget.Finish(number))
+	VmValue.OfNumber(Decide(arguments))
+Decide(arguments List(VmValue)) Number
+	Busy.Decide((VmValue.OfNumber(0), VmValue.OfNumber(1))) is 0
+	Threaded.Decide((VmValue.OfText("129"), VmValue.OfNumber(128))) is -1
+	Threaded.Decide((VmValue.OfText("3x"), VmValue.OfNumber(128))) is -1
+	TestBudget.Threads("-1", 128) is -1 and TestBudget.Threads("", 128) is 0 and TestBudget.Threads("0", 128) is 0
+	TestBudget.Threads("16 ", 16) is 16 and TestBudget.Threads("1421", 1420) is -1 and TestBudget.Threads("1", 1) is 1
+	Repaying.Decide((VmValue.OfNumber(40000), VmValue.OfNumber(3000000), VmValue.OfNumber(100000))) is 0
+	TestBudget.Repays(40000, 3000000, 500000) is 1 and TestBudget.Repays(40000, 4000000, 500000) is 0
+	TestBudget.Repays(32768, 1, 0) is 1 and TestBudget.Repays(32767, 1, 0) is 0 and TestBudget.Repays(0, 0, 9) is 0
+	TestBudget.Repays(1, 4, 5) is 1 and TestBudget.Repays(9, 40, 10) is 1 and TestBudget.Repays(9, 45, 10) is 0
+	if call.MethodName is "Threads"
+		return TestBudget.Threads(arguments(0).text, arguments(1).number)
 	if call.MethodName is "Busy"
-		return VmValue.OfNumber(TestBudget.Busy(arguments(0).number, arguments(1).number))
-	elapsed = arguments(0).number
-	VmValue.OfNumber(call.MethodName is "Overrun" then SlowTests.Overrun(elapsed) else TestBudget.Finish(elapsed))
+		return TestBudget.Busy(arguments(0).number, arguments(1).number)
+	TestBudget.Repays(arguments(0).number, arguments(1).number, arguments(2).number)

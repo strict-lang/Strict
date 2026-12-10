@@ -1,0 +1,17 @@
+has step Number
+has slots Numbers
+Move(next Number) Thread
+	Thread(1, (2, 3)).Move(4).step is 4 and Thread(1, (2, 3)).Move(4).slots is (2, 3)
+	Thread(next, slots)
+Store(slot Number, at Number) Thread
+	Thread(1, (-1, -1)).Store(1, 9).slots is (-1, 9)
+	Thread(1, (-1, -1)).Store(1, 9).step is 2
+	Thread(step + 1, Fill(slot, at))
+Fill(slot Number, at Number) Numbers
+	Thread(1, (-1, -1)).Fill(0, 9) is (9, -1)
+	FillAt(slots, slot, at)
+FillAt(list Numbers, slot Number, at Number) Numbers
+	Thread.FillAt((-1, -1), 0, 9) is (9, -1)
+	mutable updated = list
+	updated(slot) = at
+	updated

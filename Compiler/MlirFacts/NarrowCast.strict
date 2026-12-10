@@ -1,0 +1,29 @@
+has function EmitFunction
+has position Number
+Iterated Texts
+	NarrowCast(NarrowLoop.Summing.function, NarrowLoop.Summing.position).Iterated is ("numbers")
+	NarrowCast(NarrowLoop.Few.function, NarrowLoop.Few.position).Iterated.Length is 0
+	writer = KindFacts(function).Writer(position, function.method.instructions(position).payload(0))
+	if writer < 0 or StepEntry(function, position).Collection is ""
+		return List(Text)
+	entry = function.method.instructions(writer)
+	entry.kind is InstructionType.LoadVariableToRegister then List(Text) + entry.texts(0) else List(Text)
+IsForced Boolean
+	NarrowCast(NarrowLoop.Forced.function, NarrowLoop.Forced.position).IsForced
+	NarrowCast(NarrowLoop.Summing.function, NarrowLoop.Summing.position).IsForced is false
+	mutable names = Iterated
+	for Range(position + 1, function.method.LoopEndOf(position))
+		texts = function.method.instructions(value).texts
+		names = texts.Length > 0 then names + texts(0) else names
+	for names
+		if Bits(value) is Number.DoubleBits
+			return true
+	false
+Bits(name Text) Number
+	NarrowCast(NarrowLoop.Forced.function, NarrowLoop.Forced.position).Bits("numbers") is 64
+	NarrowCast(NarrowLoop.Marked.function, NarrowLoop.Marked.position).Bits("numbers") is 32
+	NarrowCast(NarrowLoop.Summing.function, NarrowLoop.Summing.position).Bits("numbers") is 0
+	for function.type.members + function.method.parameters
+		if value.Name is name
+			return value.Bits
+	0

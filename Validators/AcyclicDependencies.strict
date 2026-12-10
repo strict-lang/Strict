@@ -1,8 +1,13 @@
 has root Text
 constant Rule = "PackageDependenciesMustNotCycle"
+constant Tested = ("Run Number", "\tVector2(1, 2).X is 1", "\tColor(1).Red is 1", "\tSize(1, 2).Width")
+constant Assigned = ("Run Number", "\tsize = Size(1, 2)", "\tVector2(1, 2).X is 1", "\tsize.Width")
 Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text) + "Math").Length is 0
 	File("Math/obj/Cycles.stamp").Exists
+	AcyclicDependencies(".").Issues(List(Text)).Length is 0
+	if folders.Length is 0
+		return List(ValidationIssue)
 	key = Key(folders) + "\n#"
 	stamp = File(folders.First + "/obj/Cycles.stamp")
 	text = stamp.Exists then stamp.ReadText else ""
@@ -72,12 +77,24 @@ FolderEdges(source Text, owners Dictionary(Text, Text)) Texts slow
 EdgeKeys(source Text, file Text, owners Dictionary(Text, Text)) Texts slow
 	AcyclicDependencies(".").EdgeKeys("Math", "Math/Vector2.strict", Dictionary(("Number", "."))).First is "Math->."
 	mutable result = List(Mutable(Text))
+	lines = File(file).Exists then File(file).ReadLines else List(Text)
 	for Used(file)
 		if value is in owners
-			target = owners(value)
-			if target is not source
-				result.Add(source + "->" + target)
+			targets = owners(value).Split("\n")
+			for ResolveTargets(source, value, targets, lines)
+				result.Add(source + "->" + value)
 	result
+ResolveTargets(source Text, name Text, targets Texts, lines Texts) Texts
+	AcyclicDependencies(".").ResolveTargets("Auth", "Account", ("Auth", "Ui"), List(Text)).Length is 0
+	AcyclicDependencies(".").ResolveTargets("Ui", "Login", List(Text) + "Auth", List(Text)) is ("Auth")
+	if targets.Length is 1
+		return targets.First is source then List(Text) else targets
+	packages = TypeChoice(lines).Packages(name)
+	if packages.Length is 0 and source is in targets
+		return List(Text)
+	for targets
+		if value is not source and (packages.Length is 0 or Path(value.Replace("\\", "/")).FileName.text is in packages)
+			value
 Used(file Text) Texts slow
 	"Degrees" is in AcyclicDependencies(".").Used("Math/Vector2.strict")
 	constant kind = "productionTypes"
@@ -92,10 +109,15 @@ Owners(folders Texts) Dictionary(Text, Text) slow
 	for folders
 		folder = value
 		for Directory.Files(folder, "*.strict")
-			owners(Path(value).FileName.RemoveExtension.text) = folder
+			short = Path(value).FileName.RemoveExtension.text
+			owners(short) = short is in owners then owners(short) + "\n" + folder else folder
 	owners
 ProductionTypes(lines Texts) Texts
 	AcyclicDependencies(".").ProductionTypes(("Run Number", "\t1 is 1", "\tVector2(1, 2).X")) is ("Number", "Vector2")
+	AcyclicDependencies(".").ProductionTypes(("constant Batch = 2", "Run(width = Batch) Number", "\twidth")) is ("Number")
+	AcyclicDependencies(".").ProductionTypes(Tested) is ("Number", "Size")
+	AcyclicDependencies(".").ProductionTypes(Assigned) is ("Number", "Size", "Vector2")
+	AcyclicDependencies(".").ProductionTypes(("Check", "Run(size Size) Number", "\t1")) is ("Size", "Number")
 	shape = TypeShape(lines)
 	mutable kept = List(Mutable(Text))
 	mutable isTest = false
@@ -104,8 +126,10 @@ ProductionTypes(lines Texts) Texts
 		isTest = value.StartsWith("\t") is false then shape.IsMethodHeader(value) else keep is false
 		if keep
 			kept.Add(value)
-	Mentions(kept).Types
+	Mentions(kept).Types - shape.ConstantScope.names
 IsLeadingTest(lines Texts, index Number) Boolean
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "\t2"), 1)
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), 1) is false
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\tx = 1", "\t2"), 1) is false
+	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "Other"), 1) is false
 	index + 1 < lines.Length and lines(index + 1).StartsWith("\t") and Duplicates.IsTest(lines(index).Trim)

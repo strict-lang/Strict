@@ -224,6 +224,16 @@ Logarithm Number
 Bits Number
 	5.Bits is 64
 	DoubleBits
+Bytes(count Number) Numbers
+	258.Bytes(2) is (2, 1)
+	255.Bytes(1) is (255) and 0.Bytes(2) is (0, 0)
+	256.Bytes(1) is Error("NumberDoesNotFitBytes: 256")
+	-1.Bytes(1) is Error("NumberDoesNotFitBytes: -1")
+	1.5.Bytes(1) is Error("NumberDoesNotFitBytes: 1.5")
+	if value < 0 or value.Floor is not value or value >= Byte.Values ^ count
+		return Error("NumberDoesNotFitBytes: " + value)
+	for count
+		(outer / Byte.Values ^ value).Floor % Byte.Values
 IsBitSet(position Number) Boolean
 	5.IsBitSet(0) and 5.IsBitSet(2) and 8.IsBitSet(3)
 	5.IsBitSet(1) is false and 8.IsBitSet(0) is false and 1.IsBitSet(10) is false

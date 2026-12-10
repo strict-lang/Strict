@@ -4,45 +4,66 @@ constant MaxChildren = 8
 constant PendingPath = "./Compiler/output/Pending/Go.strict"
 constant PendingFile = BinaryFile(PendingPath)
 constant PendingSource = File(PendingPath).ReadText is "from" then true else File(PendingPath).Write("from") is not Error
-constant PendingHeader = PendingSource then BinarySources(List(Text) + PendingPath).Stamped.Header else List(Number)
+constant PendingHeader = PendingSource then BinarySources(List(Text) + PendingPath).Stamped.Seal(PendingPath) else List(Number)
 constant PendingBytes = PendingFile.Pack(PendingHeader, List(TypeEntry) + BinaryLinks.Tested, List(Text))
 TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFull = false, listed = "") Number
-	Folders.TestFolder("Missing", ".") is 0
+	Folders.TestFolder("Missing", ".") is 1
 	files = Gather(folder, isRecursive, listed)
-	pending = Pending(files, isMutating)
+	if files.Length is 0
+		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
+	pending = Pending(files, isMutating, isFull)
+	mutable failed = files.Length is 0 then 1 else 0
+	if pending.Length > 1 and (isMutating or isFull)
+		failed = RunFolders(Commands("test", pending, root, isMutating, isFull))
+	else if pending.Length > 0
+		single = Execute(isFull then "*" else "", isMutating = isMutating)
+		isOne = isMutating or isFull
+		failed = isOne then single.Failures(pending, pending, root, false) else Verify(pending, root, listed is "")
+	failed + Replay(files - pending, isMutating, isFull)
+Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
+	logger.Capture(true) is ""
+	Folders.Replay(List(Text) + "Examples/Sum.strict", false) is 0
+	logger.Capture(false).IndexOf("All tests passed in Examples/Sum.strict") >= 0
+	counts = SlowTests.CountAll(cached)
 	mutable failed = 0
-	if pending.Length > 0
-		if isMutating is false and isFull is false
-			failed = Verify(pending, root, listed is "")
-		else
-			failed = RunFolders(Commands("test", pending, root, isMutating, isFull))
-	for files - pending
-		failed = failed + Execute(isMutating = isMutating).Cache(value)
+	for cached
+		survivors = Execute(isFull then "*" else "", isMutating = isMutating).Cache(value)
+		if survivors is 0
+			logger.Log(Execute.Summary(0, value, false, 0, 0, counts(index), true))
+		failed = failed + survivors
 	failed
 Gather(folder Text, isRecursive Boolean, listed Text) Texts slow
 	Directory.Create("Compiler/output/Listed") is not Error and Directory.Create("Compiler/output/Listed/obj") is not Error
 	File("Compiler/output/Listed/obj/Tests.part0.txt").Write("Math/Size.strict") is not Error
 	Folders.Gather("Math", false, "Compiler/output/Listed/obj/Tests.part0.txt") is ("Math/Size.strict")
 	Folders.Gather("Math", false, "").Length > 10
+	Folders.Gather("Math/Size.strict", false, "") is ("Math/Size.strict")
+	if listed is "" and folder.EndsWith(".strict")
+		return List(Text) + folder
 	listed is "" then SourceFiles.Plain.Folder(folder, isRecursive) else File(listed).ReadLines
-Pending(files Texts, isMutating Boolean) Texts slow
+Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	Folders.Pending(List(Text) + "Missing.strict", false) is ("Missing.strict")
 	PendingFile.Save(PendingBytes) is not Error
 	Folders.Pending(List(Text) + PendingPath, false).Length is 0
-	known = BinarySources(Normalize(files)).Stamped.Indexed
+	Folders.Pending(List(Text) + PendingPath, true).Length is 1
+	NamedFiles.IsUsing and BinaryFile(NamedFiles.UsingProject.source).Save(PendingBytes) is not Error
+	Folders.Pending((PendingPath, NamedFiles.UsingProject.source), false) is (NamedFiles.UsingProject.source)
+	listed = files.Length <= 1 then NamedFiles.None else NamedFiles.Project(files)
+	named = files.Length is 1 then NamedFiles.None else listed.Stamped(files)
 	for files
-		if IsChanged(value, known) or isMutating and MutationCache(value).IsCurrent is false
+		if IsChanged(value, named) or isMutating and MutationCache(value, isFull).IsCurrent is false
 			value
 Normalize(files Texts) Texts
 	Folders.Normalize(("Math/Size.strict", "./A.strict")) is ("./Math/Size.strict", "./A.strict")
 	for files
 		FileCompiler.Normalize(value)
-IsChanged(path Text, known = Dictionary(Text, Number)) Boolean slow
+IsChanged(path Text, named = NamedFiles.None) Boolean slow
 	Folders.IsChanged("Missing.strict")
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	entries = cache.Head(File(cache.Path).ReadBytes)
-	isTested = cache.IsCurrent(entries, known) and BinaryLinks(cache).IsTested(entries)
-	Execute.IsEdited(path) or isTested is false
+	isTested = cache.IsCurrent(entries, named.stamps) and BinaryLinks(cache).IsTested(entries)
+	isListed = named.IsListed(cache, entries)
+	Execute.IsEdited(path) or isTested is false or isListed is false
 Nightly(folder Text, root Text) Number slow
 	Folders.Nightly("Missing", ".") is 0
 	RunFolders(Commands("test", Execute("*").Stale(SourceFiles.Plain.Folder(folder)), root, false, false, true))
@@ -62,10 +83,13 @@ Clean(folder Text) Number
 	Directory.Exists("Compiler/output/Clean/obj")
 	Folders.Clean("Compiler/output/Clean") is 0
 	Directory.Exists("Compiler/output/Clean/obj") is false
+	Directory.Create("Compiler/output/Clean/Data") is not Error
+	Directory.Create("Compiler/output/Clean/Data/obj") is not Error
+	Folders.Clean("Compiler/output/Clean") is 0 and Directory.Exists("Compiler/output/Clean/Data/obj")
 	mutable removed = 0
-	for Directory.Directories(folder)
-		name = Path(value).FileName.text
-		removed = removed + (name is "obj" then Remove(value) else (name is in (".git", "Tools") then 0 else Clean(value)))
+	for (List(Text) + folder) + ResolveCheck.Tree(folder)
+		if Directory.Exists(value + "/obj")
+			removed = removed + Remove(value + "/obj")
 	removed
 IsKept(file Text) Boolean
 	Folders.IsKept("./obj/strict.ptx")
@@ -92,7 +116,7 @@ RunFolders(arguments Texts, width = Batch) Number
 	for Range(0, ((arguments.Length + width - 1) / width).Floor)
 		start = value * width
 		count = arguments.Length - start < width then arguments.Length - start else width
-		for Process.RunTools(Process.Current.executable, arguments.Slice(start, count))
+		for Process.RunTools(Process.Current.executable, arguments.Slice(start, count), Process.ToolSeconds, List(Text))
 			logger.Log((value.Output + value.error).Replace("\r", "").Trim)
 			if value.exitCode is not 0
 				logger.Log("strict " + arguments(start + index) + " exited with " + value.exitCode)

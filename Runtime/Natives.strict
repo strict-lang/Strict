@@ -2,6 +2,8 @@ has types List(TypeEntry)
 has folder Text = ""
 constant Width = MemberEntry("width", "Strict/Number", List(InstructionEntry), false)
 constant Shape = TypeEntry("Strict/Shape", (Width, MemberEntry.LoggerMember), List(MethodEntry))
+constant WordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
+constant Worded = TypeEntry("Strict/Worded", List(MemberEntry) + MemberEntry("counts", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry) + WordsFrom)
 constant Shapes = Natives(List(TypeEntry) + Shape)
 constant NewShape = Invocation(InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), List(VmValue) + VmValue.OfNumber(3), VmValue.None)
 constant Degree = TypeEntry("Strict/Degree", List(MemberEntry) + Width, List(MethodEntry))
@@ -14,8 +16,10 @@ constant NewSingle = Invocation(InstructionEntry.Invoke(1, ("Strict/Single", "fr
 constant Pairs = VmValue.OfList(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(3)), VmValue.OfList(VmValue.OfNumber(2), VmValue.OfNumber(4)))
 constant BcTwo = (VmValue.OfText("bc"), VmValue.OfNumber(2))
 constant Either = MethodEntry("from", List(MemberEntry) + MemberEntry("input", "Strict/Number or Text", List(InstructionEntry), false), "Strict/Character", List(InstructionEntry))
+constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), List(MethodEntry))
+constant Holders = Natives((Shape, Holder))
 constant Cut = VmValue.OfError("SubstringOutOfRange")
-constant TextMethods = ("StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Bytes", "Utf8")
+constant TextMethods = ("StartsWith", "EndsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Bytes", "Utf8", "Split", "Replace")
 Result(call Invocation) VmValue
 	Shapes.Result(NewShape).items.First.number is 3 and Shapes.Result(Invocation.Parsing).number is 5
 	name = call.MethodName
@@ -27,7 +31,7 @@ Result(call Invocation) VmValue
 	if name is in ("to", "Code")
 		return name is "to" then Convert(call.Instance, call.ReturnType) else VmValue.OfText(ValueCode(call.Instance).Code)
 	if name is in ("Length", "Count")
-		return VmValue.OfNumber(call.Instance.CountMatches(call.Arguments))
+		return call.Length
 	name is in ("not", "and", "or", "xor") then Logical(name, call.Instance, call) else Query(name, call.Instance, call)
 Key(name Text, pairs VmValue, arguments List(VmValue)) VmValue
 	Shapes.Key("get", Pairs, List(VmValue) + VmValue.OfNumber(2)).number is 4
@@ -116,8 +120,10 @@ Search(name Text, text Text, arguments List(VmValue)) VmValue
 	Shapes.Search("StartsWith", "abbc", BcTwo).IsTrue and Shapes.Search("IndexOf", "bcbcbc", BcTwo).number is 2
 	Shapes.Search("Substring", "abc", BcTwo).text is "ab" and Shapes.Search("Substring", "a", BcTwo) is Cut
 	Shapes.Search("Substring", "abc", List(VmValue) + VmValue.OfNumber(1)).text is "bc"
-	if arguments.Length is 0 or name is "Utf8"
-		return name is in ("Bytes", "Utf8") then ByteTexts(name, text, arguments) else Edit(name, text)
+	Shapes.Search("Split", "a,,b", List(VmValue) + VmValue.OfText(",")).items.Length is 3
+	Shapes.Search("Replace", "a,b", (VmValue.OfText(","), VmValue.OfText(";"))).text is "a;b"
+	if arguments.Length is 0 or name is in TextEdits.Names
+		return TextEdits(text).Apply(name, arguments)
 	first = arguments.First
 	second = arguments.Length > 1 then arguments(1).number else name is "Substring" then Text.End else 0
 	if name is "Substring"
@@ -126,32 +132,6 @@ Search(name Text, text Text, arguments List(VmValue)) VmValue
 	if name is in ("StartsWith", "EndsWith")
 		return VmValue.OfBoolean(name is "EndsWith" then text.EndsWith(first.text) else text.StartsWith(first.text, second))
 	VmValue.OfNumber(name is "IndexOf" then text.IndexOf(first.text, second) else text.LastIndexOf(first.text))
-ByteTexts(name Text, text Text, arguments List(VmValue)) VmValue
-	Shapes.ByteTexts("Bytes", "ab", List(VmValue)).items.Last.number is 98
-	Shapes.ByteTexts("Bytes", "", List(VmValue)).items.Length is 0
-	Shapes.ByteTexts("Utf8", "", List(VmValue) + Shapes.ByteTexts("Bytes", "ab", List(VmValue))).text is "ab"
-	mutable numbers = List(VmValue)
-	for text.Bytes
-		numbers = numbers + VmValue.OfNumber(value)
-	if name is "Bytes"
-		return VmValue.OfList(numbers)
-	mutable bytes = List(Number)
-	for arguments.First.items
-		bytes = bytes + value.number
-	VmValue.OfText(Text.Utf8(bytes))
-Edit(name Text, text Text) VmValue
-	Shapes.Edit("Capitalize", "ab").text is "Ab" and Shapes.Edit("Trim", " a ").text is "a"
-	Shapes.Edit("TrimEnd", " a ").text is " a" and Shapes.Edit("TrimStart", " a ").text is "a "
-	Shapes.Edit("Upper", "ab").text is "AB" and Shapes.Edit("Lower", "AB").text is "ab"
-	if name is "Upper"
-		return VmValue.OfText(text.Upper)
-	if name is "Lower"
-		return VmValue.OfText(text.Lower)
-	if name is "Capitalize"
-		return VmValue.OfText(text.Capitalize)
-	if name is "Trim"
-		return VmValue.OfText(text.Trim)
-	VmValue.OfText(name is "TrimStart" then text.TrimStart else text.TrimEnd)
 Construct(call Invocation) VmValue
 	Shapes.Initial(MemberEntry("list", "Strict/List(Number)", List(InstructionEntry), false)).kind is "List"
 	Shapes.Construct(Shape, Frame.Listed).items.Last is Frame.Listed(7)
@@ -162,17 +142,24 @@ Construct(call Invocation) VmValue
 	Natives((Byted, Pixel)).Construct(NewPixel).items.First.number is 127
 	type = TypeOf(call.TypeName)
 	Rounding.Single.Build(type, call, value, type.IsStruct, VmValue.None)
-Fresh(type TypeEntry) VmValue
+Fresh(type TypeEntry, creating = List(Text)) VmValue
 	Shapes.Key("in", Pairs, List(VmValue) + VmValue.OfNumber(2)) is VmValue.TrueValue
 	Shapes.Key("in", Pairs, List(VmValue) + VmValue.OfNumber(7)) is VmValue.FalseValue
 	Shapes.Key("get", Pairs, List(VmValue) + VmValue.OfNumber(7)) is VmValue.OfError("KeyNotFound")
 	Shapes.Key("Remove", Pairs, List(VmValue) + VmValue.OfNumber(7)) is Pairs
 	Shapes.Key("Add", Pairs, (VmValue.OfNumber(7), VmValue.OfNumber(8))).items.Last.items.Last.number is 8
 	Shapes.Fresh(Shape).items.First.number is 0
+	Holders.Fresh(Holder).items.First is VmValue.None
+	Holders.Fresh(Holder, "Strict/Logger").items.First.items.First.number is 0
+	Holders.Fresh(Holder, "Strict/Shape").items.First is VmValue.None
 	mutable values = List(Mutable(VmValue))
 	for type.members
-		values.Add(Initial(value))
-	VmValue(type.Name, 0, "", values)
+		initial = Initial(value)
+		isUnset = initial.kind is "None" and value.IsConstant is false
+		held = isUnset and creating.Length > 0 then TypeOf(value.typeName) else type
+		isFresh = held.Name is not in creating + type.Name and held.IsStruct and held.members.Length > 0
+		values.Add(isFresh then Fresh(held, creating + type.Name) else initial)
+	VmValue(type.Name, 0, Rounding.Single.Mask(type), values)
 Construct(type TypeEntry, finished List(VmValue)) VmValue
 	Shapes.Construct(Shape, Frame.Listed).items.First.number is 1
 	Shapes.Construct(Shape, (VmValue.None, VmValue.None, VmValue.OfError("a"))).kind is "Strict/Error"
@@ -183,7 +170,7 @@ Construct(type TypeEntry, finished List(VmValue)) VmValue
 	mutable values = List(Mutable(VmValue))
 	for type.members
 		values.Add(Rounding.Single.RoundedValue(value, finished(Frame.MembersSlot + index), natives))
-	built = VmValue(type.Name, 0, "", values)
+	built = VmValue(type.Name, 0, finished(Frame.ThisSlot).text, values)
 	changed = result.kind is "Changing" then result.items.Slice(1, result.items.Length - 1) else List(VmValue)
 	changed.Length is 0 then built else VmValue(result, items = (List(VmValue) + built) + changed)
 Initial(member MemberEntry) VmValue
@@ -209,22 +196,28 @@ IsMemberCall(call Invocation, type TypeEntry, chosen MethodEntry) Boolean
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.Rounded, TypeEntry.Rounded.methods.First) is false
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.CharacterEntry, TypeEntry.ToNumber)
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.CharacterEntry, Either) is false
+	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, Worded, WordsFrom) is false
 	declared = chosen.parameters.Length is 1 then chosen.parameters.First.typeName else ""
 	parameter = TypeOf(declared)
 	kind = parameter.Wrapped is "" then TypeEntry.ShortName(parameter.Name) else parameter.Wrapped
 	isEither = declared.IndexOf(" or ") > 0
-	call.IsWrapping(type) and kind is not TypeEntry.ShortName(type.Changing.First.typeName) and isEither is false
+	member = type.Changing.Length is 1 then TypeEntry.ShortName(type.Changing.First.typeName) else ""
+	isLists = TypeEntry.ShortName(declared).StartsWith("List(") and member.StartsWith("List(")
+	call.IsWrapping(type) and kind is not member and isEither is false and isLists is false
 TypeOf(name Text) TypeEntry
 	Shapes.TypeOf("Strict/Shape").members.Length is 2
 	Shapes.TypeOf("Strict/Other").members.Length is 0
 	Shapes.TypeOf("Shape").Name is "Strict/Shape"
+	if name is "" or name is "None"
+		return TypeEntry(name, List(MemberEntry), List(MethodEntry))
+	slashName = name.IndexOf("/") > 0 then "/" + name else ""
+	strictName = "Strict/" + name
 	for types
-		if value.Name is name
+		if value.Name is name or value.Name is strictName or slashName is not "" and value.Name.EndsWith(slashName)
 			return value
 	short = name.Substring(name.LastIndexOf("/") + 1, name.Length - name.LastIndexOf("/") - 1)
-	qualified = "/" + short
 	for types
-		if IsNamed(value, name, short, qualified)
+		if IsNamed(value, name, short, "/" + short)
 			return value
 	TypeEntry(name, List(MemberEntry), List(MethodEntry))
 IsNamed(type TypeEntry, name Text, short Text, qualified Text) Boolean

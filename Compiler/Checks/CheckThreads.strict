@@ -1,0 +1,30 @@
+has logger
+constant Folder = "Compiler/output/ThreadsCheck"
+constant Program = ("has logger", "Run", "	logger.Log(Process.Executed.First + \" threads \" + Double(200000).Sum)", "Double(count Number) Numbers", "	for count", "		value * 2")
+constant Refused = "StrictThreadsMustBeOneToProcessors"
+constant BuildSeconds = 60
+constant RefusedCode = 2
+Run Number
+	Directory.Create(Folder)
+	File(Folder + "/Threaded.strict").Write(Program)
+	built = Process.RunTool(CheckTests.Tool, "build " + Folder + "/Threaded.strict", BuildSeconds)
+	if built.exitCode is not 0
+		return Error("ThreadedNotBuilt: " + built.Output + built.error)
+	CheckRefused("3x")
+	CheckTaken("2")
+	CheckTaken("3")
+	logger.Log("A STRICT_THREADS that is no number ends the program before a thread starts")
+	0
+CheckRefused(setting Text) slow
+	result = Start(setting)
+	if result.exitCode is not RefusedCode or Refused is not in result.Output
+		return Error("ThreadsTaken: " + setting + " exit " + result.exitCode + " " + result.Output)
+CheckTaken(setting Text) slow
+	result = Start(setting)
+	if result.Output.StartsWith(setting + " threads ") is false
+		return Error("ThreadsNotTaken: " + setting + " exit " + result.exitCode + " " + result.Output)
+Start(setting Text) ProcessResult slow
+	if Process.OperatingSystem is not "Windows"
+		return Process.RunTool("sh", "-c 'STRICT_THREADS=" + setting + " " + Folder + "/Threaded'", BuildSeconds)
+	command = "/c set STRICT_THREADS=" + setting + "&& " + Folder.Replace("/", "\\") + "\\Threaded.exe"
+	Process.RunTool("cmd", command, BuildSeconds)

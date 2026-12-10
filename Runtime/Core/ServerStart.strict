@@ -1,0 +1,17 @@
+has server Resident
+constant Missing = ServerStart(Resident("Compiler/output/Missing"))
+constant Written = Resident("Compiler/output/Started")
+constant IsWritten = Directory.Create("Compiler/output/Started/obj") is not Error and File(Written.Stamped).Write("7") is not Error
+IsReady(seconds Number) Boolean
+	Missing.IsReady(0) is false
+	IsWritten and File(Written.Freed).Write("7") is not Error and ServerStart(Written).IsReady(1)
+	deadline = Process.Elapsed + seconds
+	for as long as Process.Elapsed < deadline
+		if File(server.Stamped).Exists and File(server.Freed).Exists
+			return true
+		Process.Wait(0.01)
+	false
+Drop
+	Missing.Drop is not Error
+	File(server.Stamped).Delete
+	File(server.Freed).Delete

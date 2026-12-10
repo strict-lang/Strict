@@ -1,4 +1,9 @@
 has lines Texts
+constant Rule = "ParameterHidesMemberUseDifferentName: "
+constant Shadowed = MemberOrder(("has number", "Twice(number Number) Number", "\tnumber * 2"))
+constant Looped = MemberOrder(("has number", "Twice(index Number) Number", "\tfor 2", "\t\tindex", "\tindex"))
+constant Valued = MemberOrder(("Twice(value Number) Number", "\tvalue * 2"))
+constant Constructed = MemberOrder(("has number", "from(number Number)", "\tnumber * 2"))
 Misplaced Numbers
 	MemberOrder(("Run", "\t1", "has a")).Misplaced is (2)
 	MemberOrder(("has a", "Run", "\t1")).Misplaced.Length is 0
@@ -6,3 +11,40 @@ Misplaced Numbers
 	for Range(shape.MembersEnd, lines.Length)
 		if shape.IsMemberLine(lines(value))
 			value
+Issues(path Text) Texts
+	MemberOrder(("Run", "\t1", "constant B = 1")).Issues("A.strict") is List(Text) + ResolveCheck.Stray
+	Shadowed.Issues("A") is List(Text) + ("A:line 2: " + Rule + "number")
+	Looped.Issues("A") is List(Text) + ("A:line 2: " + Rule + "index")
+	MemberOrder(("has number", "Twice(amount Number) Number", "\tamount * 2")).Issues("A").Length is 0
+	shape = TypeShape(lines)
+	mutable issues = List(Mutable(Text))
+	for Misplaced
+		issues.Add(ResolveCheck.Locate(path, value + 1, "MembersMustComeBeforeMethods: " + lines(value)))
+	for lines
+		if shape.IsMethodHeader(value)
+			issues = issues + Hide(path, index, shape.MemberScope.names)
+	issues
+Hide(path Text, at Number, members Texts) Texts
+	Shadowed.Hide("A", 1, "number") is List(Text) + ("A:line 2: " + Rule + "number")
+	Shadowed.Hide("A", 1, "amount").Length is 0
+	Valued.Hide("A", 0, List(Text)) is List(Text) + ("A:line 1: " + Rule + "value")
+	MemberOrder(("Twice(outer Number) Number", "\touter")).Hide("A", 0, List(Text)).Length is 0
+	MemberOrder(("has number", "Twice(number Number) Number")).Hide("A", 1, "number").Length is 0
+	Constructed.Hide("A", 1, "number").Length is 0 and Constructed.Issues("A").Length is 0
+	MemberOrder(("from(value Number)", "\tvalue * 2")).Hide("A", 0, List(Text)).Length is 1
+	MemberOrder(("has number", "Twice(number Number) Number", "Other")).Hide("A", 1, "number").Length is 0
+	MemberOrder(("Twice(amount Number) Number", "\tfor 2", "\t\tamount")).Hide("A", 0, List(Text)).Length is 0
+	hasBody = at + 1 < lines.Length and lines(at + 1).StartsWith("\t")
+	isMethod = lines(at).StartsWith("from(") is false
+	for hasBody then HeaderTokens(Tokenizer(lines(at)).Tokens).ParameterNames else List(Text)
+		if isMethod and value is in members or value is "value" or value is in ("index", "outer") and IsLooping(at)
+			ResolveCheck.Locate(path, at + 1, Rule + value)
+IsLooping(at Number) Boolean
+	Looped.IsLooping(1) and Shadowed.IsLooping(1) is false
+	MemberOrder(("A", "\t1", "B", "\tfor 2", "\t\t1")).IsLooping(0) is false
+	for Range(at + 1, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return false
+		if lines(value).Trim.StartsWith("for ")
+			return true
+	false

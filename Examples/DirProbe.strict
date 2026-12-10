@@ -1,2 +1,2 @@
 Run
-	logger.Log(Directory.Exists(".") to Text)
+	logger.Log(Directory.Exists("."))

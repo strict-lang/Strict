@@ -1,7 +1,6 @@
 has code Text
 constant Path = "./Scratch.strict"
 constant Loop = Scripted("for Range(17, 32)\n  logger.Log(value)")
-constant Looped = "has logger\nRun\n\tfor Range(17, 32)\n\t\tlogger.Log(value)"
 constant Doubling = Scripted("has number\nlet twice = Twice(number)\nlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2")
 constant Doubled = "has number\nhas logger\nRun\n\tlet twice = Twice(number)\n\tlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2"
 constant Given = ("value", "index", "outer", "arguments", "logger")
@@ -123,39 +122,19 @@ LinesOf(members Texts, lines = List(Text)) Texts
 	run = Pick("run", items)
 	header = "arguments" is in code then "Run(arguments Texts)" else "Run"
 	result + (run.Length > 0 then List(Text) + header + run else run) + Pick("method", items)
-Source(members Texts) Text
-	Loop.Source(List(Text) + "logger") is Looped
-	Doubling.Source(List(Text) + "logger") is Doubled
-	Scripted("Run\n\t1").Source(List(Text)) is "Run\n\t1"
-	Text.Combine(LinesOf(members), "\n")
-Store(source Text) Texts slow
-	Loop.Store("a\nb") is ("a", "b")
-	File(Path).InMemory(source)
-	File(Path).ReadLines
 Members(root Text, lines = List(Text)) Texts slow
 	for Want(lines)
 		if File(root + "/" + value.Capitalize + ".strict").Exists or File(value.Capitalize + ".strict").Exists
 			value
-Load(root Text) List(TypeEntry) slow
-	if Store(Source(Members(root))).Length is 0
-		return List(TypeEntry)
-	types = Execute.Load(Path, root, false)
-	File(Path).InMemory("")
-	types
-HasRun(arguments Texts, root Text) Boolean slow
-	mutable texts = List(Mutable(VmValue))
-	for Range(3, arguments.Length)
-		texts.Add(VmValue.OfText(arguments(value)))
-	types = Load(root)
-	types.Length > 0 then Execute.Start(types, Path).IsCompleted(types.First.Name, texts) else false
 RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
+	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).mentions.Length is 2
 	raw = Lines
 	lines = LinesOf(Members(root, raw), raw)
 	if lines.Length is 0
-		return Answer(1, cache.known, cache.folder, cache.stamps, cache.files, cache.Types, cache.script)
+		return Answer(cache, code = 1)
 	mutable texts = List(Mutable(VmValue))
 	for Range(IsCode(arguments) then 3 else 2, arguments.Length)
 		texts.Add(VmValue.OfText(arguments(value)))
 	next = cache.script.RanLines(lines, texts, root, logger, path)
 	clean = next.code is 0 then next else ScriptCache(next, code = 0)
-	Answer(next.code, next.known, cache.folder, cache.stamps, next.files, next.resolvedTypes, clean)
+	Answer(cache, code = next.code, Types = next.resolvedTypes, script = clean)

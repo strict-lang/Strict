@@ -1,0 +1,18 @@
+has function EmitFunction
+has position Number
+Next(entry InstructionEntry) InstructionEntry
+	Following(Destined.Caller.function, 5).Next(Destined.Calling(5)) is Destined.Calling(5)
+	Following(Checks.Returning.function, 0).Next(Destined.Calling(0)) is InstructionEntry.Return(0)
+	steps = function.method.instructions
+	following = position + 1 < steps.Length then steps(position + 1) else entry
+	following.kind is InstructionType.CheckError and position + 2 < steps.Length then steps(position + 2) else following
+CheckedAt Number
+	Following(ListDestined.Checked.function, 9).CheckedAt is 10
+	Following(ListDestined.Lined.function, 9).CheckedAt is 9
+	Following(StepFacts.Checker, 1).CheckedAt is 2
+	steps = function.method.instructions
+	next = Next(steps(position))
+	isValidated = next.kind is InstructionType.Invoke then next.texts(1) is "Validated" else false
+	if isValidated is false or next.payload.Last is not steps(position).payload(0)
+		return position
+	steps(position + 1) is next then position + 1 else position + 2

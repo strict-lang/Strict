@@ -1,38 +1,44 @@
 has path Text
 has isWhole Boolean = false
 constant Steps = 100000
-constant Version = 25
+constant Version = 30
 constant MaxRuns = 26
 constant RunWait = 90
 constant MaxItems = 1048576
+constant Unspent = VmValue("$Budget", 0, "", List(VmValue))
 constant Accepting = Invocation(InstructionEntry.Invoke(0, ("Strict/Networking/Socket", "Accept", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
 constant Sample = MutationCache("Compiler/output/Cached.strict")
 constant Survived = List(Text) + "line 1: MutationSurvived"
 Stamp Text
 	Sample.Stamp.StartsWith("unit ")
-	Sample.Stamp.EndsWith(" " + Version)
+	Sample.Stamp.EndsWith(" " + Version + " " + BinarySources.CompilerStamp)
 	MutationCache("Compiler/output/Cached.strict", true).Stamp.StartsWith("whole ")
 	source = File(path).Exists then Text.Combine(File(path).ReadLines, "\n") else ""
-	(isWhole then "whole " else "unit ") + HashCode(source).number + " " + Version
+	(isWhole then "whole " else "unit ") + HashCode(source).number + " " + Version + " " + BinarySources.CompilerStamp
 Location Text
 	Sample.Location.EndsWith("Cached.mutations")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".mutations")
 IsCurrent Boolean
-	Sample.Save(Survived) is not Error and Sample.IsCurrent
+	Sample.Save(Survived, MutationSources.Base) is not Error and Sample.IsCurrent
+	Sample.Save(Survived, MutationSources(List(Text))) is not Error and Sample.IsCurrent is false
+	Sample.Save(Survived, MutationSources.Base) is not Error
 	MutationCache("Compiler/output/Cached.strict", true).IsCurrent is false
 	lines = File(Location).Exists then File(Location).ReadLines else List(Text)
 	whole = "whole " + Stamp.Substring(Stamp.IndexOf(" ") + 1, Stamp.Length - Stamp.IndexOf(" ") - 1)
-	lines.Length > 0 and (lines.First is Stamp or lines.First is whole)
-Survivors Texts
-	Sample.Save(Survived) is not Error and Sample.Survivors is Survived
+	isStamped = lines.Length > 1 and (lines.First is Stamp or lines.First is whole)
+	isStamped then MutationSources.IsCurrent(lines(1)) else false
+Lines Texts
+	Sample.Save(Survived, MutationSources.Base) is not Error and Sample.Lines is Survived
 	lines = File(Location).ReadLines
-	lines.Slice(1, lines.Length - 1)
-Save(survivors Texts)
-	Sample.Save(List(Text)) is not Error and File(Sample.Location).ReadLines is (List(Text) + Sample.Stamp)
-	File(Location).Write(Text.Combine(List(Text) + Stamp + survivors, "\n"))
+	lines.Slice(2, lines.Length - 2)
+Save(lines Texts, sourced MutationSources)
+	Sample.Save(List(Text), MutationSources.Base) is not Error
+	File(Sample.Location).ReadLines is (Sample.Stamp, MutationSources.Base.Line)
+	File(Location).Write(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
 Hold(slots Text) Texts
 	MutationCache("Compiler/output/Missing/Waiting.strict", true).Hold("Compiler/output/Missing/Deeper").Length is 0
-	Sample.Save(List(Text)) is not Error and Sample.Hold("Compiler/output/Missing/Deeper").Length is 0
+	Sample.Save(List(Text), MutationSources.Base) is not Error
+	Sample.Hold("Compiler/output/Missing/Deeper").Length is 0
 	whole = isWhole and IsCurrent is false then Claim(List(Text) + Lock) else List(Text)
 	IsCurrent then (IsReleased(whole) then List(Text) else whole) else whole + Claim(Slot(slots))
 Lock Text
@@ -67,27 +73,46 @@ Slot(folder Text) Texts
 Exhaust(slots List(VmValue), deadline = 0) List(VmValue)
 	MutationCache.Exhaust(Frame.Listed)(Frame.ResultSlot).kind is "Strict/Error"
 	MutationCache.Exhaust(Frame.Listed, 0.001)(Frame.ResultSlot).items.First.text is "Timeout"
-	stopped = Stop(deadline)
+	reason = Stop(deadline) is 2 then TestBudget.Expired else "Timeout"
 	mutable exhausted = slots
-	exhausted(Frame.ResultSlot) = VmValue.OfError(stopped is "" then "Timeout" else stopped)
+	exhausted(Frame.ResultSlot) = VmValue.OfError(reason)
 	exhausted
+Mark(machine Machine) Machine
+	MutationCache.Mark(Machine.Hello).prototypes.entries.Last.kind is Unspent.kind
+	Machine(machine, prototypes = ConstantCache(machine.prototypes.entries + Unspent))
+Place(machine Machine) Number
+	MutationCache.Place(MutationCache.Mark(Machine.Hello)) is 0
+	MutationCache.Place(Machine.Hello) is Number.NotFound
+	MutationCache.Place(Machine.Hello.Prepared) is Number.NotFound
+	entries = machine.prototypes.entries
+	entries.Length > 0 and entries.Last.kind is Unspent.kind then entries.Length - 1 else Number.NotFound
+IsSpent(machine Machine) Boolean
+	MutationCache.IsSpent(Machine.Hello) is false
+	MutationCache.IsSpent(MutationCache.Mark(Machine.Hello)) is false
+	place = Place(machine)
+	place < 0 then false else machine.prototypes.At(place).number is 1
 IsOversized(result VmValue, limit = MaxItems) Boolean
 	MutationCache.IsOversized(Operations.OneTwo, 1)
 	MutationCache.IsOversized(Operations.OneTwo, 2) is false
 	MutationCache.IsOversized(VmValue.OfText("abc"), 2)
 	MutationCache.IsOversized(VmValue.OfNumber(5), 0) is false
 	(result.kind is "List" then result.items.Length else result.text.Length) > limit
-Budget(result VmValue, limit = MaxItems) VmValue
-	MutationCache.Budget(Operations.OneTwo, 1).items(0).text is "MemoryBudget"
-	MutationCache.Budget(Operations.OneTwo, 2) is Operations.OneTwo
-	IsOversized(result, limit) then VmValue.OfError("MemoryBudget") else result
+Budget(result VmValue, machine Machine, limit = MaxItems) VmValue
+	MutationCache.Budget(Operations.OneTwo, Machine.Hello, 1).items(0).text is "MemoryBudget"
+	MutationCache.Budget(Operations.OneTwo, Machine.Hello, 2) is Operations.OneTwo
+	if IsOversized(result, limit) is false
+		return result
+	place = Place(machine)
+	if place >= 0
+		machine.prototypes.Store(place, VmValue(Unspent, number = 1))
+	VmValue.OfError("MemoryBudget")
 IsLate(machine Machine) Boolean
 	MutationCache.IsLate(Machine(Machine.Hello, deadline = 0.001)) and MutationCache.IsLate(Machine.Hello) is false
-	Stop(machine.deadline) is not ""
-Stop(deadline Number, step = 1) Text
-	MutationCache.Stop(0) is ""
-	MutationCache.Stop(0.001) is "Timeout"
-	MutationCache.Stop(0.001, 2) is ""
+	Stop(machine.deadline) is not 0
+Stop(deadline Number, step = 1) Number
+	MutationCache.Stop(0) is 0
+	MutationCache.Stop(0.001) is 1
+	MutationCache.Stop(0.001, 2) is 0
 	if step % Frame.CheckSteps is not 1
-		return ""
-	(deadline > 0 then Process.Elapsed > deadline else false) then "Timeout" else TestBudget.Expired
+		return 0
+	deadline > 0 and Process.Elapsed > deadline then 1 else TestBudget.Expired is "" then 0 else 2

@@ -140,6 +140,13 @@ Replace(searchFor Text, replaceWith Text) Text
 	"a,b,c".Replace(",", ";") is "a;b;c"
 	"abc".Replace(",", ";") is "abc"
 	IndexOf(searchFor) < 0 then value else Combine(Split(searchFor), replaceWith)
+Repeat(times Number) Text
+	"ab".Repeat(3) is "ababab"
+	"ab".Repeat(0) is ""
+	mutable repeated = ""
+	for times
+		repeated = repeated + outer
+	repeated
 Upper Text
 	"HeLlo".Upper is "HELLO"
 	for

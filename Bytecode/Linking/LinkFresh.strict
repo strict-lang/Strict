@@ -1,0 +1,144 @@
+has round LinkRound
+has earliest Dictionary(Text, Number)
+has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
+constant Nothing = Dictionary(Text, TypeEntry)
+constant Unplaced = Dictionary(Text, Number)
+constant Earliest = Dictionary(("Strict/Logger", 0))
+constant Logging = List(Text) + "Strict/Logger:"
+constant Single = LinkFresh(LinkRound.Single, Unplaced)
+constant Twice = LinkFresh(LinkRound.Twice, Earliest)
+constant Logged = LinkFresh(LinkRound(LinkRound.Twice, signatures = List(Text) + "Strict/Logger:Log"), Earliest)
+constant Running = LinkFresh(LinkRound(LinkRound.Twice, signatures = List(Text) + "Strict/Logger:Log;Run"), Earliest)
+constant KnownB = LinkRound(LinkRound.Single, linker = Linker(Linker.Hello, Known = Dictionary(("Strict/B:Add;Go", Linker.Go))))
+constant Covered = LinkFresh(KnownB, Unplaced, Dictionary(("Strict/B", List(Text) + "Strict/B:Add;Go")))
+constant GoLogger = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.GoRun)
+constant Homing = LinkFresh(LinkRound(LinkRound.Single, linker = Linker.Housed), Unplaced)
+Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Text, TypeEntry)) TypeEntry slow
+	Twice.Entry("Strict/Logger:", ResolveCheck.Positions(LinkRound.Twice.signatures), Nothing) is Linker.Go
+	LinkFresh(LinkRound.Cached, Unplaced).Entry("Strict/Logger:", Unplaced, Nothing) is LinkRound.Rooted("Strict/Logger:")
+	Single.Entry("Strict/Logger:", Unplaced, Single.Precompile(Logging, Unplaced)).Name is "Strict/Logger"
+	if signature is in positions
+		return round.entries(positions(signature) + 1)
+	known = Covering(signature)
+	if known is not ""
+		return TypeEntry(round.linker.Known(known), Name = round.linker.main.Local(Signature(signature).Type))
+	Fresh(signature, compiled(signature))
+Precompile(signed Texts, positions Dictionary(Text, Number)) Dictionary(Text, TypeEntry) slow
+	Single.Precompile(Logging, Unplaced)("Strict/Logger:").Name is "Strict/Logger"
+	fresh = Probe(signed, positions).Unique
+	compile = LinkCompile(round.linker)
+	absents = Absents(compile, fresh)
+	generated = Generate(compile, fresh, absents, ReadPrepared(compile, fresh, absents))
+	mutable compiled = Dictionary(Text, TypeEntry)
+	for fresh
+		compiled.Add(value, generated(index))
+	compiled
+Absents(compile LinkCompile, fresh Texts) List(Texts)
+	Single.Absents(LinkCompile(Single.round.linker), Logging).Length is 1
+	Homing.Absents(LinkCompile(Homing.round.linker), List(Text) + "Strict/Logger:Run").Length is 1
+	for fresh
+		wanted = Want(value)
+		wanted.Length is 0 then List(Text) else compile.Absent(Signature(value).Type, wanted)
+ReadPrepared(compile LinkCompile, fresh Texts, absents List(Texts)) List(Texts) slow
+	for fresh
+		IsReady(compile, value, absents(index)) then compile.Prepare(Signature(value).Type, absents(index)) else List(Text)
+Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)) List(TypeEntry)
+	constant empty = List(Texts) + List(Text)
+	Single.Generate(LinkCompile(Single.round.linker), List(Text), empty, empty).Length is 0
+	Single.Generate(LinkCompile(Single.round.linker), Logging, empty, empty).First.Name is "Strict/Logger"
+	Homing.Generate(Homing.Compile, List(Text) + "Strict/Logger:Run", empty, empty).First is BinaryLinks.Unknown
+	for fresh
+		type = Signature(value).Type
+		absent = absents(index)
+		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
+Compile LinkCompile
+	LinkCompile(round.linker)
+IsReady(compile LinkCompile, signature Text, absent Texts) Boolean
+	Single.IsReady(Single.Compile, "Strict/Logger:", List(Text))
+	Single.IsReady(Single.Compile, "Strict/Logger:from", List(Text))
+	Homing.IsReady(Homing.Compile, "Strict/Logger:Run", List(Text)) is false
+	Homing.IsReady(Homing.Compile, "Strict/Logger:Log", List(Text) + "Log")
+	Want(signature).Length is 0 or absent.Length > 0 or compile.Own(Signature(signature).Type).Name is ""
+Probe(signed Texts, positions Dictionary(Text, Number)) Texts
+	Twice.Probe(("Strict/Logger:", "Strict/B:Go"), ResolveCheck.Positions(LinkRound.Twice.signatures)) is ("Strict/B:Go")
+	LinkFresh(LinkRound.Cached, Unplaced).Probe(Logging, Unplaced).Length is 0
+	for signed
+		if value is not in positions and Covering(value) is ""
+			value
+Read(fresh Texts) List(Texts) slow
+	Single.Read(Logging).First.Length > 0
+	Twice.Read(List(Text) + "Strict/Logger:Log").Length is 1
+	compile = LinkCompile(round.linker)
+	mutable read = List(Mutable(Texts))
+	for fresh
+		type = Signature(value).Type
+		wanted = Want(value)
+		read.Add(compile.IsCompiled(type, wanted) then compile.Prepare(type, compile.Absent(type, wanted)) else List(Text))
+	read
+Generating(fresh Texts, read List(Texts)) List(TypeEntry)
+	Single.Generating(Logging, List(Texts) + List(Text)).First.Name is "Strict/Logger"
+	Homing.Generating(List(Text) + "Strict/Logger:Run", List(Texts) + List(Text)).First is BinaryLinks.Unknown
+	compile = LinkCompile(round.linker)
+	for fresh
+		type = Signature(value).Type
+		wanted = Want(value)
+		absent = compile.Absent(type, wanted)
+		compile.IsCompiled(type, wanted) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
+Compile(signature Text) TypeEntry slow
+	Twice.Compile("Strict/Logger:Log").methods.Length is 1
+	LinkCompile(round.linker).Compiling(Signature(signature).Type, Want(signature))
+IsWhole(signature Text) Boolean
+	Single.IsWhole("Strict/Logger:")
+	Twice.IsWhole("Strict/Logger:Log") is false
+	Logged.IsWhole("Strict/Logger:Reset")
+	LinkFresh(LinkRound.Twice, Unplaced).IsWhole("Strict/Logger:Log")
+	Earlier(signature) < 0 or (Older(signature) - Signature(signature).Names).Length > 0
+Older(signature Text) Texts
+	Twice.Older("Strict/Logger:Log").Length is 0
+	Single.Older("Strict/Logger:").Length is 0
+	Logged.Older("Strict/Logger:Log;Reset") is ("Log")
+	earlier = Earlier(signature)
+	earlier < 0 then List(Text) else Signature(round.signatures(earlier)).Names
+Earlier(signature Text) Number
+	Twice.Earlier("Strict/Logger:Log") is 0
+	Single.Earlier("Strict/Logger:Log") is -1
+	type = Signature(signature).Type
+	type is in earliest then earliest(type) else Number.NotFound
+Want(signature Text) Texts
+	Twice.Want("Strict/Logger:Log") is ("Log")
+	Logged.Want("Strict/Logger:Log;Reset") is ("Reset")
+	Running.Want("Strict/Logger:Log;Reset") is ("Log", "Reset")
+	IsWhole(signature) then Signature(signature).Names else Signature(signature).Names - Older(signature)
+Fresh(signature Text, compiled TypeEntry) TypeEntry slow
+	Single.Fresh("Strict/Logger:", Single.Compile("Strict/Logger:")).Name is "Strict/Logger"
+	Twice.Fresh("Strict/Logger:Log", Twice.Compile("Strict/Logger:Log")).methods.Length is 2
+	Twice.Fresh("Strict/Logger:Run", GoLogger).methods.Length is 1
+	linked = LinkCompile(round.linker).LinkedType(Signature(signature).Type, Want(signature), compiled)
+	if IsWhole(signature)
+		return linked
+	entry = round.entries(Earlier(signature) + 1)
+	TypeEntry(entry.Name, entry.members, entry.methods + LinkCompile(round.linker).Keep(linked, entry))
+Covering(signature Text) Text
+	Covered.Covering("Strict/B:Go") is "Strict/B:Add;Go" and Covered.Covering("Strict/B:Add;Go") is "Strict/B:Add;Go"
+	Covered.Covering("Strict/B:Run") is "" and Covered.Covering("Strict/C:Go") is ""
+	if signature is in round.linker.Known
+		return signature
+	type = Signature(signature).Type
+	if type is not in covered
+		return ""
+	wanted = Signature(signature).Names
+	for covered(type)
+		if (wanted - Signature(value).Names).Length is 0
+			return value
+	""
+CoveredByType(known Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
+	Covered.CoveredByType(Dictionary(Text, TypeEntry)).Length is 0
+	constant two = Dictionary(("Strict/B:Go", Linker.Go), ("Strict/B:Run", Linker.Go))
+	Covered.CoveredByType(two)("Strict/B").Length is 2
+	mutable result = Dictionary(Text, Texts)
+	for known.keysAndValues
+		type = Signature(value.Key).Type
+		if type is not in result
+			result(type) = List(Text)
+		result(type) = result(type) + value.Key
+	result

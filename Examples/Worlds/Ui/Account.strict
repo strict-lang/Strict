@@ -1,0 +1,4 @@
+Path(login Login) Text
+	Account.Path(Login(true)) is "Profiles/ada"
+	Account.Path(Login(false)) is "Profiles/guest"
+	login.Identity.SavePath

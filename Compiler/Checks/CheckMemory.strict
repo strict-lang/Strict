@@ -44,10 +44,10 @@ Run Number
 	folder = "Examples/MemoryCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	CheckJobAndPressure(folder)
-	CheckUncollect(folder)
-	CheckCollections(folder)
+	result = CheckJobAndPressure(folder)
 	Directory.Delete(folder)
+	if result is Error
+		return result
 	logger.Log("CheckMemory passed")
 	0
 CheckJobAndPressure(folder Text) slow
@@ -66,7 +66,7 @@ CheckJobAndPressure(folder Text) slow
 		return Error("JobOomFailed: " + r1.Output)
 	CheckHeaps(folder)
 CheckHeaps(folder Text) slow
-	p1 = RunBuilt(folder, "MemoryPressure", FilledSrc + KeptSrc + PresSrc, "", "STRICT_HEAP=1024", "total 3720", "")
+	p1 = RunBuilt(folder + "/MemoryPressure", FilledSrc + KeptSrc + PresSrc, "STRICT_HEAP=1024", "total 3720")
 	if p1 is Error
 		return p1
 	webJs = Build(folder, "WebPressure", FilledSrc + KeptSrc + WebA + WebB, "web")
@@ -75,30 +75,32 @@ CheckHeaps(folder Text) slow
 	web = Process.RunTool(Directory.Directories("Tools/emsdk/node").First + "/node.exe", webJs, RunSeconds)
 	if web.exitCode is not 0 or "total 1924" is not in web.Output
 		return Error("WebPressureFailed: " + web.Output + web.error)
-	ran = RunBuilt(folder, "SmallPressure", FilledSrc + SmallA + SmallB1 + SmallB2, "", SmallEnv, "total 1757700", "")
+	ran = RunBuilt(folder + "/SmallPressure", FilledSrc + SmallA + SmallB1 + SmallB2, SmallEnv, "total 1757700")
 	if ran is Error
 		return ran
+	CheckUncollect(folder)
 CheckUncollect(folder Text) slow
 	grown = (FilledSrc + (GrowA + GrowB)).Replace("Name", "GrownLists") + GrownRun
-	u1 = RunBuilt(folder, "GrownLists", grown, "", LogEnv, "total 8062000", "Collection: ")
+	u1 = RunBuilt(folder + "/GrownLists", grown, LogEnv, "total 8062000", "Collection: ")
 	if u1 is Error
 		return u1
 	g2 = (FilledSrc + (GrowA + GrowB)).Replace("Name", "GrownPassed") + GrownPassA + GrownPassB
-	u2 = RunBuilt(folder, "GrownPassed", g2, "", LogEnv, "total 8062000", "Collection: ")
+	u2 = RunBuilt(folder + "/GrownPassed", g2, LogEnv, "total 8062000", "Collection: ")
 	pSrc = FilledSrc + PassedSrc
 	if u2 is Error
 		return u2
-	large = RunBuilt(folder, "PassedLarge", pSrc, "", LogEnv, "total 2291430000", "Collection: ")
+	large = RunBuilt(folder + "/PassedLarge", pSrc, LogEnv, "total 2291430000", "Collection: ")
 	if large is Error
 		return large
+	CheckCollections(folder)
 CheckCollections(folder Text) slow
-	trimOut = RunBuilt(folder, "TrimmedPool", FilledSrc + TrimA + TrimB, "", LogEnv, "total 192", "")
+	trimOut = RunBuilt(folder + "/TrimmedPool", FilledSrc + TrimA + TrimB, LogEnv, "total 192")
 	if trimOut is Error
 		return trimOut
 	parts = trimOut.Split("collected")
 	if parts(0).Split("Collection: full").Length < 4 or "Collection: " is in parts(1)
 		return Error("TrimmedPoolWrong: " + trimOut)
-	handed = RunBuilt(folder, "HandedBack", HandA + HandB1 + HandB2, "", "STRICT_GPU=0", "total 1010000", "")
+	handed = RunBuilt(folder + "/HandedBack", HandA + HandB1 + HandB2, "STRICT_GPU=0", "total 1010000")
 	if handed is Error
 		return handed
 	CheckChurnAndProducts(folder)
@@ -107,10 +109,10 @@ CheckChurnAndProducts(folder Text) slow
 	cmd = "/c set " + ChurnEnv + "&& \"" + churnExe + "\""
 	churn = churnExe is Error then churnExe to Text else Process.RunTool("cmd", cmd, RunSeconds).Output
 	grp = Regex(ChurnPattern).Groups(churn)
-	badC = "GarbageCollectionExceedsLimit" is not in churn or grp.Length < 4
+	badC = "GarbageCollectionExceedsLimit" is not in churn or grp.Length < 4 or "Churning.Filled <- " is not in churn
 	if badC or grp(0) to Number + (grp(1) to Number) <= 0 or grp(2) is not "0"
 		return Error("ChurnWrong: " + churn)
-	prodOut = RunBuilt(folder, "Products", ProdSrc, "", LogEnv, "done", "")
+	prodOut = RunBuilt(folder + "/Products", ProdSrc, LogEnv, "done")
 	if prodOut is Error
 		return prodOut
 	CheckedMaxHeap(Regex("(\\d+) MB heap").FindAll(prodOut), MaxHeap)
@@ -125,19 +127,22 @@ CheckedMaxHeap(matches Texts, limit Number)
 		if mb >= limit
 			return Error("HeapExceededLimit: " + mb)
 CheckTickersAndFiles(folder Text) slow
-	f = FrameTicker(folder, "FrameTicker", "Numbers", "index + seed", "(1, 2)", "5000000", "10")
-	if f is Error or not HasFramesEnded(f, true)
-		return Error("FrameTickerWrong: " + (f to Text))
-	w = FrameTicker(folder, "WordTicker", "Texts", "\"w\" + (index + seed)", "(\"w1\", \"w2\")", "100000", "40")
-	if w is Error or not HasWordsEnded(w)
-		return Error("WordTickerWrong: " + (w to Text))
+	ticker = TickerA + TickerB
+	counted = ticker.Replace("TWO", "(1, 2)").Replace("ITEM", "index + seed").Replace("SIZE", "5000000")
+	frames = FrameTicker(folder + "/FrameTicker", "Numbers", counted, "10")
+	if frames is Error or not HasFramesEnded(frames, true)
+		return Error("FrameTickerWrong: " + (frames to Text))
+	spelled = ticker.Replace("TWO", "(\"w1\", \"w2\")").Replace("ITEM", "\"w\" + (index + seed)")
+	words = FrameTicker(folder + "/WordTicker", "Texts", spelled.Replace("SIZE", "100000"), "40")
+	if words is Error or not HasWordsEnded(words)
+		return Error("WordTickerWrong: " + (words to Text))
 	CheckLongLines(folder)
-FrameTicker(folder Text, name Text, itemType Text, item Text, two Text, size Text, frames Text) Texts slow
+FrameTicker(path Text, itemType Text, source Text, frames Text) Texts slow
 	elem = itemType.Substring(0, itemType.Length - 1)
 	hdr = "has size Number\nhas frame Number = 0\nhas kept " + itemType + " = List(" + elem + ")\n"
-	base = (hdr + TickerA + TickerB).Replace("NAME", name).Replace("TYPE", itemType).Replace("TWO", two)
-	code = base.Replace("ITEM", item).Replace("SIZE", size).Replace("FRAMES", frames)
-	out = RunBuilt(folder, name, code, "", LogEnv, "frames " + frames, "")
+	name = Path(path).FileName.text
+	code = (hdr + source).Replace("NAME", name).Replace("TYPE", itemType).Replace("FRAMES", frames)
+	out = RunBuilt(path, code, LogEnv, "frames " + frames)
 	if out is Error
 		return out
 	for out.Lines
@@ -170,7 +175,7 @@ CheckLongLines(folder Text) slow
 	File(folder + "/long.txt").Write(RepeatedLine(word.Substring(0, LineWidth), LineCount))
 	l1 = "has logger\nRun\n\tlet started = Process.Elapsed\n\tlet lines = File(\"" + folder + "/long.txt\").ReadLines"
 	longSrc = l1 + "\n\tlogger.Log(\"lines \" + lines.Length + \" slow \" + (Process.Elapsed - started > 3))"
-	longOut = RunBuilt(folder, "LongLines", longSrc, "", "STRICT_GPU=0", "lines 1000 slow false", "")
+	longOut = RunBuilt(folder + "/LongLines", longSrc, "STRICT_GPU=0", "lines 1000 slow false")
 	if longOut is Error
 		return longOut
 	File(folder + "/tool.txt").Write(List(Text) + word.Substring(0, ToolWidth))
@@ -181,23 +186,25 @@ CheckTools(folder Text) slow
 	code = code + "\tfor count\n\t\t\"/c type " + typed + "\"\nRun\n\tmutable total = 0\n"
 	code = code + "\tfor Process.RunTools(\"cmd\", Lines(128))\n\t\ttotal = total + value.Output.Length\n"
 	code = code + "\tlogger.Log(\"total \" + total)"
-	ran = RunBuilt(folder, "ToolOutputs", code, "", "STRICT_GPU=0", "total 384000", "")
+	ran = RunBuilt(folder + "/ToolOutputs", code, "STRICT_GPU=0", "total 384000")
 	if ran is Error
 		return ran
 RepeatedLine(line Text, count Number) Texts
 	RepeatedLine("a", 2) is ("a", "a")
 	for count
 		line
-Build(folder Text, name Text, code Text, platform Text) Text slow
+Build(folder Text, name Text, code Text, platform Text, everyLoop = false) Text slow
 	src = folder + "/" + name + ".strict"
 	File(src).Write(code.Split("\n"))
 	arg = "build " + src + (platform is "" then "" else " " + platform)
-	built = Process.RunTool(Process.Find("strict").executable, arg, ToolSeconds)
+	strict = Process.Find(CheckTests.Tool).executable
+	built = everyLoop then CheckGpuMemory.RunEveryLoop(arg) else Process.RunTool(strict, arg, ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed " + name + ": " + built.Output + built.error)
 	platform is "" then folder + "/" + name + ".exe" else folder + "/Release/Web/" + name + ".js"
-RunBuilt(folder Text, name Text, code Text, platform Text, env Text, want Text, ban Text) Text slow
-	exe = Build(folder, name, code, platform)
+RunBuilt(path Text, code Text, env Text, want Text, ban = "") Text slow
+	name = Path(path).FileName.text
+	exe = Build(Path(path).PathOnly.text, name, code, "", env.IndexOf("STRICT_GPU=all") >= 0)
 	if exe is Error
 		return exe
 	res = Process.RunTool("cmd", "/c " + (env is "" then "" else "set " + env + "&& ") + "\"" + exe + "\"", RunSeconds)

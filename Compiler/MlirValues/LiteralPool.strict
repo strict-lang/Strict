@@ -1,0 +1,21 @@
+has function EmitFunction
+has position Number
+has named Text = ""
+constant Copy = KernelSamples.Copying
+constant AnyError = " = func.call @strict_any_error() : () -> f64"
+Temp(suffix Text) Text
+	LiteralPool(Copy, 0).Temp("c") is "%t0c"
+	Temps(position).Temp(suffix)
+Literal(literal VmValue, slot Text, suffix Text) Texts
+	LiteralPool(Copy, 0).Literal(VmValue.OfNumber(1), "%r", "")(0) is "    %t0c = arith.constant 0x3FF0000000000000 : f64"
+	LiteralPool(Copy, 0, "@dA_b").Literal(VmValue.OfText("b"), "%s", "")(0).IndexOf(" @dA_b ") > 0
+	LiteralPool(Copy, 0).Literal(VmValue.AnyError, "%r", "")(0) is "    %t0c = func.call @strict_any_error() : () -> f64"
+	if literal.kind is "Text"
+		return ConstantPool(function, position, named).Literal(literal.text, slot, suffix)
+	if literal.kind is "List"
+		return ItemLists(function, position, named).Literal(literal, slot, suffix)
+	if literal.kind is not in ("Number", "Boolean", "None", "Strict/Error")
+		return List(Text) + function.Unsupport(literal.kind + " constant")
+	constantText = " = arith.constant " + NumberFormats.Hex(literal.number) + " : f64"
+	loaded = literal.kind is "Strict/Error" then AnyError else constantText
+	("    " + Temp(suffix + "c") + loaded, function.Store(Temp(suffix + "c"), slot))

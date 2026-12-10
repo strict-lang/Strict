@@ -45,7 +45,7 @@ Controls(model Gguf, names Texts) Dictionary(Text, Number)
 			found(names(index)) = index
 	found
 Folder(folder Text) Gpt2Tokens slow
-	Gpt2Tokens.Folder("NeuralNetworks/missing").tokens.Length is 0
+	Gpt2Tokens.Folder("NeuralNetworks/missing") is Error("FileNotFound: NeuralNetworks/missing/vocab.json")
 	Gpt2Tokens.Folder("NeuralNetworks/tinytokens").tokens is ("a", "b", " ", "ab", " ab")
 	Gpt2Tokens.Folder("NeuralNetworks/tinytokens").Encode("<s>ab ab") is (5, 3, 4)
 	Gpt2Tokens.Folder("NeuralNetworks/tinytokens").isQwen

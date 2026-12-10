@@ -1,0 +1,75 @@
+has Kind Number
+has ranges Numbers = List(Number)
+has isNegated Boolean = false
+has First Number = 0
+has Second Number = 0
+constant Consume = 0
+constant Split = 1
+constant Jump = 2
+constant Save = 3
+constant Match = 4
+constant Begin = 5
+constant End = 6
+constant Letters = MatchStep(Consume, (97, 99))
+constant NotNewLine = MatchStep(Consume, (10, 10), true)
+Accepts(code Number) Boolean
+	Letters.Accepts(98)
+	Letters.Accepts(100) is false
+	Letters.Accepts(96) is false
+	NotNewLine.Accepts(97)
+	NotNewLine.Accepts(10) is false
+	MatchStep(Consume, (97, 97, 100, 102)).Accepts(101)
+	MatchStep(Consume, (97, 97, 100, 102)).Accepts(98) is false
+	if ranges.Length is 2
+		inside = code >= ranges(0) and code <= ranges(1)
+		return isNegated then not inside else inside
+	for Range(0, ranges.Length / 2)
+		if code >= ranges(value * 2) and code <= ranges(value * 2 + 1)
+			return isNegated is false
+	isNegated
+CanCross(at Number, length Number) Boolean
+	MatchStep(Jump).CanCross(0, 1) and MatchStep(Begin).CanCross(0, 1)
+	MatchStep(Begin).CanCross(1, 1) is false and MatchStep(End).CanCross(1, 1)
+	Kind is Jump or Kind is Save or Kind is Begin and at is 0 or Kind is End and at is length
+Literal(code Number) MatchStep
+	MatchStep.Literal(97).Accepts(97)
+	MatchStep.Literal(97).Accepts(98) is false
+	MatchStep(Consume, (code, code))
+IsLiteral Boolean
+	MatchStep.Literal(97).IsLiteral
+	Letters.IsLiteral is false
+	MatchStep(Save).IsLiteral is false
+	NotNewLine.IsLiteral is false and MatchStep(Save, (97, 97)).IsLiteral is false
+	MatchStep(Consume, (97, 97, 100, 102)).IsLiteral is false
+	Kind is Consume and isNegated is false and ranges.Length is 2 then ranges(0) is ranges(1) else false
+Anchor(parsed List(MatchStep)) Text
+	MatchStep.Anchor(PatternParser("([A-Za-z_]+)\\.append\\(([^()]*)\\)").Parsed) is ".append("
+	MatchStep.Anchor(PatternParser("a|b").Parsed) is ""
+	MatchStep.Anchor(PatternParser("ab?cd").Parsed) is "cd"
+	MatchStep.Anchor(PatternParser("(a|b)cd").Parsed) is "cd"
+	MatchStep.Anchor(PatternParser("(xy)*ab(zw)+").Parsed) is "abzw"
+	MatchStep.Anchor(PatternParser("(xy)*ab(zw)*").Parsed) is "ab"
+	MatchStep.Anchor(PatternParser("^ab$").Parsed) is "ab"
+	MatchStep.Anchor(PatternParser("^ab|cd$").Parsed) is ""
+	mutable best = ""
+	mutable current = ""
+	mutable position = 0
+	for as long as position < parsed.Length
+		step = parsed(position)
+		kept = step.Kind is Save then current else ""
+		current = step.IsLiteral then current + Character(step.ranges.First) to Text else kept
+		best = current.Length > best.Length then current else best
+		position = Skip(parsed, position)
+	best
+Skip(parsed List(MatchStep), at Number) Number
+	MatchStep.Skip(PatternParser("a|b").Parsed, 1) is 5
+	MatchStep.Skip(PatternParser("a*").Parsed, 1) is 4
+	MatchStep.Skip(PatternParser("ab").Parsed, 1) is 2
+	step = parsed(at)
+	if step.Kind is Jump and step.First > 0
+		return at + step.First
+	if step.Kind is not Split or step.First <= 0 or step.Second <= 0
+		return at + 1
+	target = at + step.First.Maximum(step.Second)
+	end = target > at and target - 1 < parsed.Length then parsed(target - 1) else MatchStep(Consume)
+	end.Kind is Jump and end.First > 0 then target - 1 + end.First else target

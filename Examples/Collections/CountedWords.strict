@@ -1,0 +1,4 @@
+has counts Numbers
+from(words Texts)
+	CountedWords(("a", "b")) is (2)
+	(words.Length)

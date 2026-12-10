@@ -1,0 +1,143 @@
+has sources Texts
+has stamps Numbers = List(Number)
+has hash Number = 0
+has times Numbers = List(Number)
+constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))
+constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
+constant TimeWrap = 8589934592
+constant LengthWrap = 1048576
+constant SourcesFixture = "Compiler/output/Compiled/obj/Strict.sources"
+constant Compiled = "Compiler/output/Compiled/strict.exe"
+constant MidPath = "Compiler/output/MidStamp.strict"
+constant MidFirst = File(MidPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(MidPath) else 0
+constant CompilerStamp = Identify(Process.Current.executable)
+Stamped(known = Dictionary(Text, Number)) BinarySources
+	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
+	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
+	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
+	mutable marks = List(Mutable(Number))
+	mutable modifieds = List(Mutable(Number))
+	for sources
+		modified = value is in known then 0 else File(value).Modified
+		marks.Add(value is in known then known(value) else Stamp(value))
+		modifieds.Add((modified * 1000).Floor)
+	BinarySources(sources, marks, times = modifieds)
+Read(known Dictionary(Text, Number)) Numbers
+	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
+	for sources
+		value is in known then known(value) else Stamp(value)
+Mark(milliseconds Number, length Number) Number
+	BinarySources.Mark(5, 1) is 5242881 and BinarySources.Mark(5, 2) is 5242882
+	BinarySources.Mark(6, 0) is 6291456 and BinarySources.Mark(TimeWrap + 6, LengthWrap + 1) is 6291457
+	BinarySources.Mark(0, 0) is 0
+	milliseconds % TimeWrap * LengthWrap + length % LengthWrap
+Stamp(path Text) Number
+	BinarySources.Stamp("./Missing.strict") is 0
+	BinarySources.Stamp("Compiler/Stamped.txt") is 0
+	BinarySources.Stamp("./Any.strict") % LengthWrap is File("./Any.strict").Length
+	MidFirst > 0 and File(MidPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(MidPath) is not MidFirst
+	BinarySources.Track(MidPath) is BinarySources.Stamp(MidPath)
+	modified = File(path).Modified
+	prefix = TypeSource.Root is "." then "" else TypeSource.Root.Lower + "/"
+	isProject = prefix is "" or path.Replace("\\", "/").Lower.StartsWith(prefix) is false
+	content = modified > 0 and isProject and path.EndsWith(".strict") then Hash(path).Absolute else 0
+	Mark((modified * 1000).Floor + content, File(path).Length)
+Indexed Dictionary(Text, Number)
+	Mixed.Indexed("./Examples/List.strict") is 3
+	mutable indexed = Dictionary(Text, Number)
+	for sources
+		indexed(value) = stamps(index)
+	indexed
+Kept(types List(TypeEntry)) BinarySources
+	Mixed.Kept(List(TypeEntry) + Listing).sources is ("./Examples/data.csv", "./Examples/List.strict")
+	Mixed.Kept(List(TypeEntry) + Listing).stamps is (2, 3)
+	Named(Names(types))
+Named(names Texts) BinarySources
+	Mixed.Named(List(Text) + "Lists").sources is ("./Examples/data.csv", "./Examples/List.strict")
+	mutable kept = List(Text)
+	mutable marks = List(Number)
+	for sources
+		name = Path(value).FileName.RemoveExtension.text
+		if value.EndsWith(".strict") is false or name is in names or name + "s" is in names
+			kept = kept + value
+			marks = marks + stamps(index)
+	BinarySources(kept, marks)
+Typed(types List(TypeEntry), folder Text) BinarySources
+	Mixed.Typed(List(TypeEntry) + TypeSource.Sizing.entry, ".").sources.Last is "./Math/Size.strict"
+	Mixed.Typed(List(TypeEntry) + Listing, ".").sources.Length is 4
+	mutable added = List(Text)
+	for types
+		file = FileCompiler.Normalize(TypeSource(value).Locate(folder))
+		if File(file).Exists and file is not in sources and file is not in added
+			added = added + file
+	found = BinarySources(added).Stamped
+	BinarySources(sources + found.sources, stamps + found.stamps)
+Names(types List(TypeEntry)) Texts
+	Mixed.Names(List(TypeEntry) + Listing) is ("List")
+	for types
+		short = TypeEntry.ShortName(value.Name)
+		short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("("))
+Header Numbers
+	Mixed.Header.Last is 0 and BinarySources(Mixed, hash = 7).Header.Last is 7
+	BinarySources(List(Text)).Header is (1, 0, 8, CompilerStamp, 0)
+	EntryNames(sources).Integers + TypeEntry.FormatVersion + CompilerStamp + stamps + hash
+Seal(source Text) Numbers
+	BinarySources(List(Text)).Seal("./Missing.strict").Last is 0
+	BinarySources(List(Text)).Seal("./Any.strict").Last is Hash("./Any.strict")
+	BinarySources(sources, stamps, Hash(source)).Header
+Hash(path Text) Number
+	BinarySources.Hash("./Missing.strict") is 0
+	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
+	if File(path).Exists is false
+		return 0
+	kept = Memo.Texts(path, "hash")
+	fresh = kept.Length > 0 then List(Text) else List(Text) + (HashCode(File(path).ReadText).number to Text)
+	(kept.Length > 0 then kept else Memo.Keep(path, "hash", fresh)).First to Number
+IsListed(source Text) Boolean slow
+	BinarySources(List(Text)).IsListed("./Missing.strict")
+	BinarySources(List(Text)).IsListed("./Any.strict") is false
+	BinarySources(List(Text) + TypeSource.Absolute("Any.strict")).IsListed("./Any.strict")
+	if source is in sources or File(source).Exists is false
+		return true
+	own = TypeSource.Absolute(source).Lower
+	for sources
+		if TypeSource.Absolute(value).Lower is own
+			return true
+	false
+IsUnchanged(checkedFiles = List(Text), checkedTimes = List(Number)) Boolean
+	BinarySources(List(Text) + "./Any.strict").Stamped.IsUnchanged
+	BinarySources(List(Text) + "./Any.strict", List(Number) + 1).IsUnchanged is false
+	ignore(checkedFiles)
+	ignore(checkedTimes)
+	for sources
+		if Stamp(value) is not stamps(index)
+			return false
+	true
+Identify(executable Text) Number
+	BinarySources.Identify("Compiler/output/Missing/strict.exe") is 0
+	Directory.Create("Compiler/output/Compiled/obj") is not Error
+	File(Compiled).Write("built") is not Error
+	File(SourcesFixture).Write("42\n" + File(Compiled).Modified) is not Error
+	BinarySources.Identify(Compiled) is 42
+	File(SourcesFixture).Write("42\n1") is not Error
+	BinarySources.Identify(Compiled) is not 42
+	folder = Path(executable).PathOnly.text
+	recorded = Recall((folder is "" then "." else folder) + "/obj/Strict.sources", executable)
+	recorded is "" then BinarySources(List(Text) + executable).Stamped.stamps.First else recorded to Number
+Track(path Text) Number
+	BinarySources.Track(Compiled) is BinarySources.Identify(Compiled)
+	BinarySources.Track("./Any.strict") is BinarySources.Stamp("./Any.strict")
+	isCompiler = Path(path).FileName.RemoveExtension.text is "strict"
+	isCompiler then Identify(path) else (path.EndsWith(".strict") then Stamp(path) else File(path).Modified)
+Recall(stampFile Text, executable Text) Text
+	BinarySources.Recall("Compiler/output/Missing/obj/Strict.sources", "strict.exe") is ""
+	stamp = File(stampFile)
+	lines = stamp.Exists then stamp.ReadLines else List(Text)
+	(lines.Length is 2 then lines(1) is File(executable).Modified to Text else false) then lines(0) else ""
+Matches(stream Numbers, start Number) Boolean
+	Mixed.Matches((0, 1, 2, 3), 1)
+	Mixed.Matches((0, 1, 2, 4), 1) is false
+	for stamps
+		if value is not stream(start + index)
+			return false
+	true

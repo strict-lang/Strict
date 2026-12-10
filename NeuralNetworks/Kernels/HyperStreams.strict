@@ -33,7 +33,7 @@ Normalize(streams Numbers) Numbers
 	Tiny.Normalize(Streams)(6).IsNearlyEqual(1.414213)
 	Tiny.Normalize(Streams + Streams)(14).IsNearlyEqual(1.414213)
 	width = norm.Length / Count
-	scales = Qwen3Block.Scales(streams, width, Qwen3Block.Epsilon)
+	scales = RmsNorm.Scales(streams, width, RmsNorm.Epsilon)
 	for streams
 		value * norm(index % norm.Length) * scales((index / width).Floor)
 Mix(streams Numbers) Numbers

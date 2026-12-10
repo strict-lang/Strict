@@ -13,18 +13,19 @@ Of(files Texts) Duplicates slow
 	mutable implementations = List(Mutable(Text))
 	for files
 		lines = File(value).ReadLines
-		typeName = Path(value).FileName.RemoveExtension.text
+		shape = TypeShape(lines)
 		for lines
-			if TypeShape(lines).IsMethodHeader(value)
-				named.Add(typeName + "." + Tokenizer(value).Tokens.First)
+			if shape.IsMethodHeader(value)
+				named.Add(Path(files(outer.index)).FileName.RemoveExtension.text + "." + Tokenizer(value).Tokens.First)
 				implementations.Add(Implementation(lines, index))
 	Duplicates(named, implementations)
 Issues(path Text, lines Texts) List(ValidationIssue)
 	Copies.Issues("B.strict", Copy).First to Text is "MethodAlreadyExists: A.Halve"
 	Copies.Issues("A.strict", Copy).Length is 0
 	typeName = Path(path).FileName.RemoveExtension.text
+	shape = TypeShape(lines)
 	for lines
-		if TypeShape(lines).IsMethodHeader(value)
+		if shape.IsMethodHeader(value)
 			other = Other(typeName, lines, index)
 			if other is not ""
 				ValidationIssue("MethodAlreadyExists", other, index + 1)

@@ -1,4 +1,4 @@
 has Checker
 IsChecked(text Text) Boolean
-	RealCheck.IsChecked("real")
+	RealCheck.IsChecked("real") and RealCheck.IsChecked("ok") is false
 	text is "real"

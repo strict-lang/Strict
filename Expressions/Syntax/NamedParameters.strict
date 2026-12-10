@@ -1,0 +1,13 @@
+constant Moved = Parser(Tokenizer("a.Go(1, y = 2)").Tokens).Parse
+constant Misnamed = Parser(Tokenizer("count.Spread(area, sise = size)").Tokens).Parse
+Issue(call Node, owner Text, parameters Texts) Text
+	NamedParameters.Issue(Moved, "A", ("x", "y")) is ""
+	NamedParameters.Issue(Moved, "A", ("x", "z")) is "ParameterNotFound: A.Go has no parameter y"
+	NamedParameters.Issue(Moved, "A", List(Text)) is ""
+	NamedParameters.Issue(Parser(Tokenizer("A(1, y = 2)").Tokens).Parse, "A", List(Text) + "x") is ""
+	if parameters.Length is 0 or call.Kind is not "MethodCall"
+		return ""
+	for call.children
+		if value.Kind is "Reassignment" and value.children(0).text is not in parameters
+			return "ParameterNotFound: " + owner + "." + call.text + " has no parameter " + value.children(0).text
+	""

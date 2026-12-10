@@ -4,6 +4,10 @@ constant Adding = NativeLibrary(NativeSources.Adding)
 constant Failing = "clang failed for Compiler/output/Cut.o: no"
 constant NoObject = "clang failed for Compiler/output/No" + Platform.ObjectExtension(Platform.Current)
 constant RandomSuffixRange = 999999
+constant HasEmcc = Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc") is not ""
+constant Unwebbed = "a web object needs emcc (Tools/emsdk)"
+constant Webbed = Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "")
+constant WebObject = "Examples/NativeAdd/native/Adder.web.o"
 constant AdderObject = "Examples/NativeAdd/native/Adder" + Platform.ObjectExtension(Platform.Current)
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
@@ -36,13 +40,14 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 		built.StartsWith("Built ") then built.Substring(6) else built
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Compile(List(Text) + "Compiler/output/No.c", Platform.Current, ".", "").First.StartsWith(NoObject)
-	Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "").First.EndsWith("/Adder.web.o")
-	File("Examples/NativeAdd/native/Adder.web.o").ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
+	HasEmcc is false and Skipped.IsLogged(Unwebbed) or Webbed.First.EndsWith("/Adder.web.o")
+	HasEmcc is false and Skipped.IsLogged(Unwebbed) or File(WebObject).ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
 	if files.Length is 0
 		return List(Text)
 	suffix = "." + RandomSuffixRange.Random.Floor + ".o"
 	isWeb = platform is Platform.Web
-	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Toolchain.Optimized) + options
+	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
+	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Toolchain.Optimized + host) + options
 	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
 	for ToolRunner(tools.Locate(isWeb then "emcc" else "clang")).ExecuteAll(Commands(files, suffix, flags))
 		Finish(value, Path(files(index)).RemoveExtension.text + suffix, Object(files(index), platform), options)
@@ -59,7 +64,7 @@ Wait(target Text, inputs Texts, options Text) Text slow
 	for as long as Process.Elapsed - started < Strict.BuildWait
 		if sources.IsCompiled(target, inputs, options)
 			return "Built " + target
-		recorded = Text.Combine(File(target + ".built.nativecache").ReadLines, "\n")
+		recorded = Text.Combine(Fusion.Read(target + ".built.nativecache"), "\n")
 		if recorded.StartsWith("clang failed") and sources.IsCurrent(target + ".built.nativecache", inputs)
 			return Locate(target, recorded)
 		if File(target + ".lock").IsLocked

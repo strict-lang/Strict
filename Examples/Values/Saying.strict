@@ -1,0 +1,5 @@
+Say(text Text) Text
+	Saying.Say("hi") is "hi"
+	begun = logger.Capture(true)
+	logger.Log(text)
+	begun + logger.Capture(false).Trim

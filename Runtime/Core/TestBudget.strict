@@ -1,5 +1,5 @@
-Start(place Text, isSlow Boolean) Number
-	isSlow is false and place.Length is 0 then Error("Unit test must have a description") else Process.Elapsed
+Start(place Text, kind Number) Number
+	kind is 0 and place.Length is 0 then Error("Unit test must have a description") else Process.Elapsed
 Finish(started Number) Number
 	(Process.Elapsed - started) * 1000
 Entered Number
@@ -8,7 +8,13 @@ Left(entered Number)
 Expired Text
 	""
 Overran(elapsed Number, place Text) Text
-Overrun(elapsed Number) Number
-Watch(place Text, isSlow Boolean) Number
+IsRedirected Boolean
+	false
+Rest(tests Number) Number
+	tests * 0
+Watch(place Text, kind Number) Number
 Busy(depth Number, step Number) Number
 Limit(seconds Number, message Text)
+Threads(setting Text, processors Number) Number
+	setting.Length * 0 + processors
+Repays(hits Number, costs Number, computing Number) Number

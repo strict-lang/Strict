@@ -1,0 +1,224 @@
+has isQuiet Boolean = false
+has selection Text = ""
+has isOptimizing Boolean = true
+has judged Number = 0
+constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
+constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
+constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
+constant Counted = LoopPeeling.Counted
+constant Logged = (Linker.Go, TypeEntry.HelloLogger)
+constant ByteOrderMark = (239, 187, 191)
+constant Helped = ("has width = 1", "constant Help = (\"first", "- second\")")
+constant Unspaced = List(Text) + "has width Number =5"
+constant Opened = List(Text) + "has name Text = \"open"
+constant Trailing = ("constant One = 1", "constant Pair = (\"a\",) + \"b\"")
+constant Spaced = ("has a", "Run", "	1", "", "Next", "	2")
+constant Ending = ("Run", "	1", "", "")
+constant Tabbed = ("Run", "	1", "	")
+constant Marked = "ByteOrderMarkIsNotAllowed: save the file as UTF-8 without BOM"
+constant Emptied = "SourceIsEmpty: the file has no code, is it being written?"
+constant Project = ", run strict in the project folder"
+constant LoggerFiles = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
+constant Tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
+Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry)
+	started = Process.Elapsed
+	files = known.Length > 0 then known else SourceFiles(root).Of(Normalize(path))
+	if known.Length is 0
+		Phases.Report("Frontend / source discovery (" + files.Length + " files)", started)
+	before = Process.Elapsed
+	inference = InferenceDisk(root).Load(files)
+	Phases.Report("Frontend / type inference", before)
+	checked = BinarySources(files).Stamped
+	knownTypes = LinkCache(root).At(files, checked.stamps, Dictionary(Text, TypeEntry), false)
+	linked = Build(path, root, files, inference, withTests, knownTypes, checked.Indexed)
+	if linked.entries.Length > 0
+		if LinkCache(root).Save(checked, linked.Known(knownTypes), List(Text) + path, 0) > 0
+			return linked.entries
+	linked.entries
+Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound
+	source = Normalize(path)
+	chosen = InferenceDisk(root).ChosenFiles(source, files)
+	current = chosen is files then inference else InferenceDisk(root).Load(chosen, stamped)
+	sourced = BinarySources(chosen).Stamped(stamped)
+	isParsed = FrontProfile.IsParsed(value, List(Text) + source)
+	missing = isParsed and judged is 0 then Mentions(Fusion.Read(source)).Missing(chosen) else List(Text)
+	if missing.Length > 0
+		found = Locate(source, missing.First)
+		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, chosen + found))
+	if isParsed is false or IsResolved(source, current, chosen) is false
+		return Unlinked
+	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
+	main = TypeCodegen(FullName(source, root), lines, current, FullNames(chosen, root), isOptimizing)
+	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds))
+	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures, judged > 0)
+	LinkHomes(linked.With(Check(linked.linker, linked.entries, source, current))).Saved
+Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
+	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
+	sources = BinaryFile.Uncheck(Sources(linker, linked, source), linker.Sourced.Indexed)
+	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
+		return List(TypeEntry)
+	mutable failures = 0
+	for sources.Length > 0 then FrontProfile.Issues(value, sources, inference, linker) else List(Texts)
+		failures = failures + value.Length
+		for value
+			logger.Log(value)
+	failures is 0 then linked else List(TypeEntry)
+Issues(sources Texts, inference TypeInference, root = ".", files = List(Text)) List(Texts)
+	FileCompiler.Issues(List(Text), ResolveCheck.Counting).Length is 0
+	for sources
+		current = files.Length is 0 then inference else InferenceDisk(root).ForFile(value, files, inference)
+		ResolveCheck.Resolve(value, current)
+Sources(linker Linker, linked List(TypeEntry), source Text) Texts
+	FileCompiler.Sources(Linker.Sample, Logged, "./Examples/A.strict") is List(Text) + "./Examples/HelloLogger.strict"
+	FileCompiler.Sources(Linker.Knowing, Logged, "./Examples/A.strict").Length is 0
+	checked = linker.KnownNames
+	mutable paths = List(Mutable(Text))
+	for linked
+		if value.Name is not in checked
+			local = Path(source).PathOnly.text + "/" + value.Name + ".strict"
+			path = value.Name.IndexOf("/") < 0 then local else linker.SourcePath(value.Name)
+			isBase = TypeSource.Root is not "." and path.StartsWith(TypeSource.Root + "/")
+			if isBase is false and path is not source and path is not in paths and File(path).Exists
+				paths.Add(path)
+	paths
+Locate(path Text, type Text) Texts
+	normalized = Normalize(path)
+	lines = File(normalized).ReadLines
+	hidden = Mentions(lines).Hidden(path, type)
+	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
+	if hidden is not "" or above is not ""
+		found = "TypeNotFound: " + type + " used in " + path + " is in " + above + Project
+		logger.Log(hidden is "" then ResolveCheck.Locate(path, LineOf(lines, type), found) else hidden)
+		return List(Text)
+	if normalized.StartsWith("./") and normalized.IndexOf("/../") < 0
+		found = Repositories(".").Download(type)
+		if found is not ""
+			return SourceFiles(".").Folder(found)
+	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), "TypeNotFound: " + type + Tips))
+	List(Text)
+Problems(files Texts) Texts slow
+	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")
+	File("Compiler/output/Emptied.strict").Write("") is not Error
+	FileCompiler.Problems(List(Text) + "Compiler/output/Emptied.strict").First.EndsWith(Emptied)
+	FileCompiler.Problems(List(Text) + "Compiler/output/Vanished.strict").First.EndsWith(Emptied)
+	File("Compiler/output/Unicode.strict").Write(("Run", "\t\"" + Character(228) + "\"")) is not Error
+	FileCompiler.Problems(List(Text) + "Compiler/output/Unicode.strict").First.EndsWith("SourceMustBeAscii: column 3")
+	for files
+		lines = Fusion.Read(value)
+		ascii = Ascii.Issue(value, lines)
+		broken = Unparsable(lines)
+		issue = broken < 0 then ascii else ResolveCheck.Locate(value, broken + 1, FileCheck.Problem(lines, broken))
+		marked = IsMarked(File(value).ReadBytes) then ResolveCheck.Locate(value, 1, Marked) else issue
+		Text.Combine(lines, "").Trim is "" then ResolveCheck.Locate(value, 1, Emptied) else marked
+IsMarked(bytes Bytes) Boolean
+	FileCompiler.IsMarked((239, 187, 191, 104))
+	FileCompiler.IsMarked((239, 187)) is false and FileCompiler.IsMarked((239, 187, 104)) is false
+	bytes.Length > 2 and bytes.Slice(0, 3) is ByteOrderMark
+Unparsable(lines Texts) Number
+	FileCompiler.Unparsable(("Add(other Number) Number", "	number + + other")) is 1 and Unparsable(Spaced) is 3
+	Unparsable(("Run", "	logger.Log(1 + 2)")) is -1 and Unparsable(Ending) is -1 and Unparsable(Tabbed) is 2
+	FileCompiler.Unparsable(("Run", "\t", "\t1")) is 1 and FileCompiler.Unparsable(("Run", "", "\t1")) is 1
+	FileCompiler.Unparsable(("Run", "\t1 is 1", "", "\t1")) is 2 and FileCompiler.Unparsable(("\t1", "")) is -1
+	FileCompiler.Unparsable(("Run", "\tif a", "\t\t1", "\telse")) is 3 and Unparsable(MethodEnd.Falling.lines) is -1
+	Unparsable(Helped) is 1 and Unparsable(Trailing) is 1 and Unparsable(Unspaced) is 0 and Unparsable(Opened) is 0
+	for lines
+		next = index + 1 < lines.Length then lines(index + 1) else ""
+		isEmpty = value.Trim is "" and next.Trim is not ""
+		isBroken = value.StartsWith("	") then IsParsed(value.Trim) is false else Declaration.IsUnspaced(value)
+		if isEmpty or isBroken or FileCheck.IsBare(lines, index) or IsBrokenConstant(value) or Tokenizer(value).HasOpenText
+			return index
+	Number.NotFound
+IsBrokenConstant(line Text) Boolean
+	FileCompiler.IsBrokenConstant(Trailing.Last)
+	FileCompiler.IsBrokenConstant("constant LoadConstantToRegister") is false
+	FileCompiler.IsBrokenConstant(Trailing.First) is false
+	FileCompiler.IsBrokenConstant("constant None = Style()") is false and IsBrokenConstant("has pair = (1,)") is false
+	if line.StartsWith("constant ") is false
+		return false
+	IsComplete(StatementParser(Tokenizer(line).Tokens).ParseStatement) is false
+IsParsed(line Text) Boolean
+	FileCompiler.IsParsed("let a = b + c") and FileCompiler.IsParsed("a = b + c")
+	FileCompiler.IsParsed("(number + other") is false and FileCompiler.IsParsed("a + b)") is false
+	FileCompiler.IsParsed("if generic is") and FileCompiler.IsParsed("not") is false
+	FileCompiler.IsParsed("* value") and FileCompiler.IsParsed("a + + b + c") is false
+	FileCompiler.IsParsed("number + other other") is false and FileCompiler.IsParsed("(, a)") is false
+	tokens = Tokenizer(line).Tokens
+	statement = StatementParser(tokens).ParseStatement
+	if statement is Error or Tokenizer.IsGrouped(tokens) is false
+		return false
+	isReduce = statement.Kind is "Binary" and statement.children.First.Kind is "Missing"
+	printed = Tokenizer(statement to Text).Tokens - "(" - ")"
+	expected = tokens - "(" - ")"
+	isLet = statement.text.StartsWith("let ") and expected.Length > 0 and expected(0) is not "let"
+	regenerated = statement.Kind is "Declaration" and isLet then printed.Slice(1, printed.Length - 1) else printed
+	IsComplete(isReduce then statement.children.Last else statement) and regenerated is expected
+IsComplete(node Node) Boolean
+	FileCompiler.IsComplete(Parser(Tokenizer("a + b * c").Tokens).Parse)
+	FileCompiler.IsComplete(Parser(Tokenizer("a + + b").Tokens).Parse) is false
+	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
+	FileCompiler.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
+	if node.Kind is "Binary" and node.text is "else" and node.children.First.text is not "then"
+		return false
+	for node.children
+		if value.Kind is "Missing" and IsOperand(node, index)
+			return false
+		if IsComplete(value) is false
+			return false
+	true
+IsOperand(node Node, position Number) Boolean
+	FileCompiler.IsOperand(Node("Binary", "+", (Node("Missing", ""), Node("Missing", ""))), 1)
+	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 1) is false
+	FileCompiler.IsOperand(Parser(Tokenizer("(a,)").Tokens).Parse, 1)
+	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 0)
+	FileCompiler.IsOperand(Node("Member", "a", Node("Missing", "")), 0) is false
+	FileCompiler.IsOperand(Node("Not", "not", Node("Missing", "")), 0)
+	isBinary = node.Kind is "Binary" and (position is 0 or node.text is not "is")
+	node.Kind is in ("Not", "Negate", "List") or isBinary
+IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
+	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
+	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)
+	checker = DefaultCheck(inference)
+	for judged > 0 then List(Text) else files
+		if value is not source and checker.HasCheckedMembers(ResolveCheck.TypeName(value))
+			unresolved = unresolved + checker.Members(value, Fusion.Read(value))
+	for unresolved
+		logger.Log(value)
+	unresolved.Length is 0
+LineOf(lines Texts, name Text) Number
+	FileCompiler.LineOf(("has logger", "has numbr"), "Numbr") is 2
+	for lines
+		if value.Lower.IndexOf(name.Lower) >= 0
+			return index + 1
+	1
+Normalize(path Text) Text
+	Normalize("Bytecode\\A.strict") is "./Bytecode/A.strict"
+	Normalize("./A.strict") is "./A.strict"
+	Normalize("C:/s/A.strict") is "C:/s/A.strict"
+	Normalize("C:/s/./A.strict") is "C:/s/A.strict"
+	Normalize("C:\\s\\A.strict") is "C:/s/A.strict"
+	Normalize("A.strict") is "./A.strict"
+	Normalize("../DeltaEngine/A.strict") is "./../DeltaEngine/A.strict"
+	Normalize(Directory.Current + "/Sub/A.strict") is "./Sub/A.strict"
+	slashed = TypeSource.Relative(path).Replace("\\", "/").Replace("/./", "/")
+	isRelative = slashed.StartsWith("/") is false and slashed.IndexOf(":") < 0
+	isRelative and slashed.StartsWith("./") is false then "./" + slashed else slashed
+FullName(path Text, root Text) Text
+	FullName("C:/s/Bytecode\\A.strict", "C:/s") is "Strict/Bytecode/A"
+	FullName("./Sub/Game.strict", "C:/s") is "Strict/Sub/Game"
+	FullName("D:/project/Helper.strict", "C:/s") is "Strict/Helper"
+	FullName("/x/Helper.strict", "C:/s") is "Strict/Helper"
+	FullName("C:/sx/A.strict", "C:/s") is "Strict/A"
+	FullName("C:/s/Json/Json.strict", "C:\s") is "Strict/Json/Json"
+	FullName("C:\s/Json/Json.strict", "C:\s\\") is "Strict/Json/Json"
+	FullName("sx/A.strict", "s") is "Strict/sx/A"
+	slashed = path.Replace("\\", "/")
+	base = root.EndsWith("/") or root.EndsWith("\\") then root.Replace("\\", "/") else root.Replace("\\", "/") + "/"
+	if slashed.StartsWith(base) is false and (slashed.IndexOf(":") is 1 or slashed.StartsWith("/"))
+		return "Strict/" + Path(slashed).FileName.RemoveExtension.text
+	start = slashed.StartsWith(base) then base.Length else (slashed.StartsWith("./") then 2 else 0)
+	"Strict/" + slashed.Substring(start, slashed.Length - start - 7)
+FullNames(files Texts, root Text) Texts
+	Unoptimized.Loop(LoopPeeling.Summing, Counted, "") is LoopCodegen.Plain.Unpeel(LoopPeeling.Summing, Counted, "")
+	FullNames(("C:/s/A.strict", "C:/s/B/C.strict"), "C:/s") is ("Strict/A", "Strict/B/C")
+	for files
+		FullName(value, root)

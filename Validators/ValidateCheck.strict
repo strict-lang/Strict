@@ -1,75 +1,150 @@
+has cached Dictionary(Text, Number) = Dictionary(Text, Number)
 constant EmptyPart = "Compiler/output/EmptyPart"
-Run(folder Text, root Text) Number
-	started = Process.Elapsed
-	mutations = Mutations(ResolveCheck.AllFiles(root))
-	sources = SourceFiles(root).WithProject
+constant StampDir = "Compiler/output/StampFolder"
+constant SmellyFile = "obj/CheckAndTest/Smelly.strict"
+constant SmellyBin = "obj/CheckAndTest/obj/Smelly.strictbinary"
+constant RefuseDir = "Compiler/output/KeyRefuse"
+constant RefuseEmpty = RefuseDir + "/Empty"
+constant RefuseReached = RefuseDir + "/Sub/Reached.strict"
+constant RefuseUnreached = RefuseDir + "/Unreached.strict"
+constant RefuseAdded = RefuseDir + "/Added.strict"
+constant RefuseStamp = RefuseDir + "/Sub/obj/Reached.strict.validated"
+constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
+constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
+constant Found = ValidateCheck.CheckFile("Web/WebA.strict", Faulty, List(Text), false) to Text
+Run(folder Text, root Text) Number slow
+	Directory.Create("obj/CheckAndTest") is not Error
+	File(SmellyBin).Exists is false or File(SmellyBin).Delete is not Error
+	File(SmellyFile).Write("Add(x Number) Number\n\tSmelly.Add(2) is 18\n\tx + 15") is not Error
+	ValidateCheck.Run("obj/CheckAndTest", ".") is 2
+	parts = Parts(folder)
+	isSingle = folder.EndsWith(".strict") or parts.Length is 1 and Files(parts.First).Length <= 1
+	sources = SourceFiles(root)
+	single = isSingle and parts.Length is 1 then Files(parts.First) else List(Text)
+	reached = single.Length is 1 then sources.Of(single.First, single) else List(Text)
 	mutable issues = 0
-	for Parts(folder)
-		issues = issues + Validate(value, root, mutations, sources)
-	Phases.Report("Check validation", started)
+	for parts
+		started = Process.Elapsed
+		issues = issues + Validate(value, root, List(Text), sources, reached)
+		Phases.Report("Validated " + value, started)
 	before = Process.Elapsed
-	cycles = folder.EndsWith(".strict") then 0 else Log(folder, AcyclicDependencies(root).Issues(Parts(folder)))
-	Phases.Report("Check dependency cycles", before)
-	issues = issues + (cycles < 0 then 0 else ProjectRules(root).Check(folder)) + TypeNames(folder).Count
-	Phases.Report("Check project rules", before)
-	logger.Log("Validation issues: " + issues)
+	cycles = isSingle then 0 else Log(folder, AcyclicDependencies(root).Issues(parts))
+	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder, reached).Count
+	issues = issues + cycles + ProjectRules(root).Check(folder) + excused + Log(folder, FolderReadme(folder).Issues)
+	Phases.Report("Check dependency cycles and project rules", before)
+	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
-	failed = issues is 0 then Folders.TestFolder(folder, root) else 0
+	failed = Folders.TestFolder(folder, root)
 	Phases.Report("Check tests", tested)
 	issues + failed
-Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Number slow
+Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Number slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Validate(EmptyPart, ".", List(Text)) is 0
 	File(EmptyPart + "/obj/Validated.stamp").Exists
-	if folder.EndsWith(".strict")
-		return Check(folder, root, mutations)
-	key = Key(folder, root, mutations, sources)
-	stamp = File(folder + "/obj/Validated.stamp")
-	stamp.Exists and stamp.ReadText is key then 0 else Fresh(folder, root, mutations, key)
-Fresh(folder Text, root Text, mutations Texts, key Text) Number slow
+	File("Compiler/output/StampSingle/Good.strict").Write("Run\n\t1") is not Error
+	ValidateCheck.Validate("Compiler/output/StampSingle/Good.strict", ".", List(Text)) is 0
+	File("Compiler/output/StampSingle/obj/Good.strict.validated").Exists
+	File("Compiler/output/StampSingle/obj/Good.strict.validated").Write("stale") is not Error
+	ValidateCheck.Validate("Compiler/output/StampSingle/Good.strict", ".", List(Text)) is 0
+	File("Compiler/output/StampSingle/obj/Good.strict.validated").ReadText is not "stale"
+	Directory.Create(StampDir) is not Error and File(StampDir + "/First.strict").Write("Run\n\t1") is not Error
+	File(StampDir + "/Second.strict").Write("has number\nGo Number\n\t1") is not Error
+	isFile = folder.EndsWith(".strict")
+	key = Key(folder, root, mutations, sources, found)
+	stamp = File(isFile then BuildOutput.Intermediate(folder) + ".validated" else folder + "/obj/Validated.stamp")
+	limit = isFile or Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderFileLimit(folder).Issues)
+	if stamp.Exists and stamp.ReadText is key
+		return limit
+	mutable map = cached
+	for isFile or map.Length > 0 then List(Text) else key.Split("\n")
+		map(value.Split("|").First) = value.IndexOf(".strict|") > 0 then value.Split("|").Last to Number else 0
+	limit + ValidateCheck(map).Fresh(folder, root, mutations, key)
+Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Fresh(EmptyPart, ".", List(Text), "key") is 0
-	Change(folder, key)
-	limit = Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderFileLimit(folder).Issues)
-	issues = Check(folder, root, mutations) + limit
-	if issues is 0
-		Directory.Create(folder + "/obj")
-		File(folder + "/obj/Validated.stamp").Write(key)
-	issues
-Change(folder Text, key Text) slow
-	ValidateCheck.Change(EmptyPart, "key") is not Error
-	stamp = File(folder + "/obj/Validated.stamp")
-	if Phases.IsDetailed and stamp.Exists
-		differing = key.Split("\n") - stamp.ReadLines
-		first = differing.Length > 0 then differing.First else "a removed line"
-		logger.Log("Validation of " + folder + " is stale, first changed: " + first)
-Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root)) Text slow
+	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0 and File(StampDir + "/obj/First.strict.validated").Exists
+	File(StampDir + "/obj/Validated.stamp").Delete is not Error
+	File(StampDir + "/obj/First.strict.validated").Write("stale") is not Error
+	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0
+	File(StampDir + "/obj/First.strict.validated").ReadText is not "stale"
+	files = at.EndsWith(".strict") then List(Text) else Files(at)
+	mutable stale = files.Length > 1 then Stale(at, files, key) else List(Text)
+	for stale.Length > 0 then List(Text) else files
+		stamp = File(BuildOutput.Intermediate(value) + ".validated")
+		if stamp.Exists is false or stamp.ReadText is not Key(value, root, rules, SourceFiles(root))
+			stale.Add(value)
+	found = files.Length < 1 or stale.Length > 0 then Check(stale.Length is 1 then stale.First else at, root, rules) else 0
+	for found is 0 then (files.Length is 0 then List(Text) + at else stale + at) else List(Text)
+		WriteStamp(value, value is at then key else Key(value, root, rules, SourceFiles(root)))
+	found
+Stale(at Text, files Texts, key Text) Texts slow
+	ValidateCheck.Stale(StampDir, Files(StampDir), "strict.exe|0").Length is 0
+	ValidateCheck.Stale(StampDir, Files(StampDir), StampDir + "/First.strict|999").Length is 1
+	prev = File(at + "/obj/Validated.stamp")
+	diff = prev.Exists then key.Split("\n") - prev.ReadLines else List(Text)
+	mutable names = List(Mutable(Text))
+	for diff
+		if value.Split("|").First is not in files
+			return List(Text)
+		names.Add(ResolveCheck.TypeName(value.Split("|").First))
+	for diff.Length is 0 then List(Text) else files
+		if ResolveCheck.TypeName(value) is in names or (names - SourceFiles(".").Mention(value)).Length < names.Length
+			value
+WriteStamp(path Text, key Text) slow
+	Directory.Create(EmptyPart) is not Error and ValidateCheck.WriteStamp(EmptyPart, "key") is not Error
+	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
+	File(RefuseUnreached).Exists is false or File(RefuseUnreached).Delete is not Error
+	File(RefuseAdded).Write("has c") is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
+	File(RefuseAdded).Rename(RefuseUnreached) is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	File(RefuseUnreached).Delete is not Error
+	stamp = path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ".validated" else path + "/obj/Validated.stamp"
+	Directory.Create(Path(stamp).PathOnly.text)
+	File(stamp).Write(key)
+Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Text slow
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
+	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
+	File(RefuseUnreached).Write("has a") is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
+	File(RefuseUnreached).Write("has b") is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is File(RefuseStamp).ReadText
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text) + "Rule") is not File(RefuseStamp).ReadText
+	File(RefuseUnreached).Delete is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
 	files = Files(folder)
-	reached = files.Length is 0 then files else sources.Of(files.First, files)
-	Stamp(reached + Directory.Files(root, "*.strict"), mutations)
-Stamp(paths Texts, mutations Texts) Text slow
+	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files))
+	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, "*.strict") - reached) + mutations)
+Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
-	compiler = "strict.exe|" + File(Process.Current.executable).Modified
-	Text.Combine((List(Text) + compiler) + Stamps(paths) + mutations, "\n")
-Stamps(paths Texts) Texts slow
-	ValidateCheck.Stamps(List(Text) + "Missing.strict") is ("Missing.strict|0")
+	Directory.Create(RefuseDir + "/Sub/obj") is not Error and File(RefuseReached).Write("Run\n\t2") is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseReached, RefuseDir, List(Text))) is not Error
+	File(RefuseReached).Write("Run\n\t3") is not Error
+	ValidateCheck.Key(RefuseReached, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	Directory.Create(RefuseEmpty) is not Error
+	File(RefuseAdded).Exists is false or File(RefuseAdded).Delete is not Error
+	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
+	File(RefuseAdded).Write("has c") is not Error
+	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	compiler = "strict.exe|" + BinarySources.CompilerStamp + "|" + File(Process.Current.executable).Modified
+	mutable lines = List(Mutable(Text)) + compiler
 	for paths
-		value + "|" + BinarySources.Stamp(value)
+		lines.Add(value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value)))
+	Text.Combine(lines + rules, "\n")
 Parts(path Text) Texts slow
 	ValidateCheck.Parts("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	ValidateCheck.Parts("./Math") is ResolveCheck.Tree("./Math")
 	path.EndsWith(".strict") then List(Text) + path else ResolveCheck.Tree(path)
-Check(folder Text, root Text, known Texts) Number slow
+Check(folder Text, root Text, mutations Texts) Number native
+	ValidateCheck.Check("Examples/MutatingNeighbor/Placer.strict", ".", List(Text)) is 0
+	ValidateCheck.Mutations(SourceFiles(".").Of("Examples/MutatingNeighbor/Placer.strict")).Length > 0
 	problems = FileCompiler.Problems(Files(folder))
 	files = Parse(Files(folder), problems)
-	mutations = known + Mutations(files)
-	isBase = SureMethods.IsBaseFolder(folder, root)
-	duplicates = Duplicates.Of(files + Directory.Files(root, "*.strict"))
 	reached = files.Length is 0 then files else SourceFiles(root).Of(files.First, files)
-	inference = ResolveCheck.Inference(reached)
-	sure = SureMethods(inference).Collect(reached)
-	reaching = InputOutputs(inference).Collect(reached, InputOutputs.Slowly)
-	branching = InputOutputs(inference).Collect(reached, InputOutputs.Natively)
-	Report(problems - "") + Counts(files, mutations, isBase, duplicates, inference, (sure, reaching, branching)).Sum
+	inference = InferenceDisk(root).Load(reached)
+	marked = InputOutputs(inference)
+	marks = (marked.Collect(reached, InputOutputs.Slowly), marked.Collect(reached, InputOutputs.Natively))
+	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached)) + reached
+	found = Issues(files, known, inference, SureMethods.IsBaseFolder(folder, root))
+	Report(problems - "") + Counts(files, found, reached, inference).Sum
 Parse(files Texts, problems Texts) Texts
 	ValidateCheck.Parse(("A.strict", "B.strict"), ("EmptyLineIsNotAllowed", "")) is ("B.strict")
 	for files
@@ -79,35 +154,52 @@ Files(folder Text) Texts slow
 	ValidateCheck.Files("Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
 	ValidateCheck.Files("Validators").Length > 1
 	folder.EndsWith(".strict") then List(Text) + folder else Directory.Files(folder, "*.strict")
-Counts(files Texts, mutations Texts, isBase Boolean, duplicates Duplicates, inference Expressions/TypeInference, known List(Texts)) Numbers slow
+Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) List(List(ValidationIssue)) slow
+	packages = QualifiedTypes.Packages(".")
+	projectNames = QualifiedTypes.ProjectNames(".", known.Length > 4 then known(4) else List(Text))
 	for files
 		lines = File(value).ReadLines
 		typeName = Path(value).FileName.RemoveExtension.text
-		found = CheckFile(value, lines, typeName, mutations, isBase) + duplicates.Issues(value, lines)
-		reached = SureChecks(lines, known(0), typeName, inference).Issues + InputOutputs.Issues(value, lines, known(1))
-		tested = TestChecks(lines, known(2), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
-		looped = AccumulatedLoops(lines, typeName, inference).Issues + TestFiles(value, lines, known(1)).Issues
-		Log(value, found + reached + tested + looped) + Resolve(value, inference)
-Resolve(path Text, inference Expressions/TypeInference) Number slow
-	Report(ResolveCheck.Resolve(path, inference))
+		found = CheckFile(value, lines, known(3), isBase) + InputOutputs.Issues(value, lines, known(0))
+		reached = SureChecks(lines, known(2), typeName, inference).Issues + TestFiles(value, lines, known(0)).Issues
+		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
+		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
+		qualified = QualifiedTypes(lines, value, projectNames, packages).Issues
+		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified
+Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
+	exceptions = RuleExceptions.Stored
+	duplicates = Duplicates.Of(files + Directory.Files(TypeSource.Root, "*.strict"))
+	current = files.Length is 0 then inference else InferenceDisk(TypeSource.Root).ForFile(files.First, reached, inference)
+	for files
+		issues = found(index) + duplicates.Issues(value, File(value).ReadLines)
+		Log(value, exceptions.Open(value, issues)) + Report(ResolveCheck.Resolve(value, current))
 Report(issues Texts) Number
 	Report(List(Text)) is 0
 	for issues
 		logger.Log(value)
 	issues.Length
-CheckFile(path Text, lines Texts, typeName Text, mutations Texts, isBase Boolean) List(ValidationIssue)
-	(CheckFile("A.strict", Assertions.Completing.lines, "A", List(Text), false) to Text).IndexOf(Assertions.Rule) >= 0
-	(CheckFile("A.strict", ResultNames.Hosting.lines, "A", List(Text), false) to Text).IndexOf(ResultNames.Rule) >= 0
-	(CheckFile("A.strict", RepeatedCalls.Filed.lines, "A", List(Text), false) to Text).IndexOf("SameCallTwice") >= 0
+CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(ValidationIssue)
+	(CheckFile("A.strict", Assertions.Completing.lines, List(Text), false) to Text).IndexOf(Assertions.Rule) >= 0
+	(CheckFile("A.strict", ResultNames.Hosting.lines, List(Text), false) to Text).IndexOf(ResultNames.Rule) >= 0
+	(CheckFile("A.strict", RepeatedCalls.Filed.lines, List(Text), false) to Text).IndexOf("SameCallTwice") >= 0
+	Found.IndexOf("SubstringLength") >= 0 and Found.IndexOf("OnlyLineCalls") >= 0 and Found.IndexOf("SingleUseLet") >= 0
+	Found.IndexOf("BaseMethodMust") >= 0 and Found.IndexOf("NotFoundMust") >= 0 and Found.IndexOf("WriteMust") >= 0
+	Found.IndexOf("StatusNumberMust") >= 0 and Found.IndexOf("SingleElement") >= 0 and Found.IndexOf("NumberMustBe") >= 0
+	Found.IndexOf("BranchesMust") >= 0 and Found.IndexOf("ErrorMustNotBe") >= 0 and Found.IndexOf("BracketsMust") >= 0
+	Found.IndexOf("WidthAndHeightMustBeSize") >= 0 and Found.IndexOf("ErrorMustIncludeValue") >= 0
+	Found.IndexOf(ParameterLimit.Rule) >= 0 and Found.IndexOf(NameLimit.Rule) >= 0 and Found.IndexOf("FolderOrRepo") >= 0
+	CheckFile("T.strict", List(Text) + "has number", List(Text), false).Last to Text is NameLimit.Rule + ": T"
+	typeName = Path(path).FileName.RemoveExtension.text
 	limits = Limits(lines, isBase, Limits.Scale(path), typeName).Issues + SubstringLengths(lines).Issues
 	rules = TypeValidator(TypeShape(lines), mutations, typeName).Validate + limits
-	named = Names(lines).Issues + Recursions(lines, typeName).Issues + Assertions(lines, typeName).Issues
+	named = Names(lines, typeName).Issues + Recursions(lines, typeName).Issues + Assertions(lines, typeName).Issues
 	names = named + Inlines(lines).Issues + ResultNames(lines, typeName).Issues
 	based = (isBase then List(ValidationIssue) else BaseCalls(lines).Issues) + NotFoundResults(lines).Issues
 	shaped = names + Writes(lines, typeName).Issues + StatusCodes(lines).Issues + based + SingleLists(lines).Issues
 	extra = LoopBodies(lines).Issues + MagicNumbers(lines).Issues + Branches(lines).Issues + ErrorDrops(lines).Issues
-	repeated = RepeatedCalls(lines).Issues + Brackets(lines).Issues
-	rules + shaped + extra + repeated + GeometryTypes(lines, typeName).Issues + ErrorValues(lines).Issues
+	repeated = RepeatedCalls(lines).Issues + Brackets(lines).Issues + ParameterLimit(lines).Issues
+	whole = GeometryTypes(lines, typeName).Issues + ErrorValues(lines).Issues + NameLimit(lines, typeName).Type
+	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues
 Log(path Text, found List(ValidationIssue)) Number
 	Log("A.strict", List(ValidationIssue)) is 0
 	for found
@@ -118,7 +210,7 @@ Mutations(files Texts) Texts slow
 	for files
 		mutations = mutations + FileMutations(TypeShape(File(value).ReadLines), ResolveCheck.TypeName(value))
 	mutations
-FileMutations(shape Expressions/TypeShape, typeName Text = "") Texts
+FileMutations(shape TypeShape, typeName Text = "") Texts
 	FileMutations(TypeShape("Add(element Number) Mutable(List)", "\telement")) is ("Add")
 	FileMutations(TypeShape("mutable count Number", "Next Number", "\tcount = count + 1")) is ("Next")
 	FileMutations(TypeShape("mutable count Number", "Next Number", "\tcount = count + 1"), "Ticker") is ("Next", "Ticker")

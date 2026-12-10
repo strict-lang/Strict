@@ -12,7 +12,8 @@ Directories(path) Texts slow
 	Directory.Directories(path)
 Create(path) slow
 	Create(".") is not Error
-	Create("Missing/Nested/Created") is Error
+	Create("Examples/BaseTypesTest/obj/Nested/Created") is not Error
+	Create("Examples/BaseTypesTest/DirectoryTests.strict/Created") is Error
 	Directory.Create(path)
 Change(path) slow
 	Change("Missing/Changed") is Error

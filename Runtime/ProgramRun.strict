@@ -6,3 +6,10 @@ Result(typeName Text, arguments List(VmValue)) VmValue
 	run = exact.instructions.Length > 0 then exact else main.Callee("Run", 1, "None", List(Text))
 	instance = machine.Start(main)
 	machine.Execute(run, machine.Bound(main, instance, run, machine.Cast(run.parameters, arguments), instance), main.Name)
+Test(typeName Text, runner Text) VmValue
+	ProgramRun(Machine.Hello).Test("HelloLogger", TestCodegen.Runner).number is 0
+	ProgramRun(Machine(Machine.Hello, deadline = 0.001)).Test("HelloLogger", TestCodegen.Runner).kind is "Strict/Error"
+	main = Natives(machine.types).TypeOf(typeName)
+	tests = main.Callee(runner, 0, "None", List(Text))
+	instance = machine.Start(main)
+	machine.Execute(tests, machine.Bound(main, instance, tests, List(VmValue), instance), main.Name)

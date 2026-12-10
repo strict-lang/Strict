@@ -15,6 +15,7 @@ Number Number
 	MersenneTwister(List(Number)).Temper(words(MersenneTwister.StateSize + at))
 Next Twister
 	Twister.Seeded(5489).Next.at is 1
+	Twister.Seeded(5489).Skipped(227).Number is 2397746050
 	Twister(Grown(at + 1), at + 1)
 Skipped(count Number) Twister
 	Twister.Seeded(5489).Skipped(2).Number is 3890346734
@@ -27,4 +28,5 @@ Whole(low Number, high Number) Number
 	low + Number % (high - low + 1)
 Choice(texts Texts) Text
 	Twister.Seeded(5489).Choice(("red", "blue")) is "red"
+	Twister.Seeded(5489).Choice(("red", "blue", "green")) is "green"
 	texts(Number % texts.Length)

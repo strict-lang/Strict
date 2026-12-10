@@ -1,0 +1,109 @@
+has function EmitFunction
+has position Number
+constant External = ("File", "Directory", "Process")
+constant Primitives = ("Number", "Boolean", "Character", "Degrees", "Ratio", "Vector2")
+constant Outside = 20000
+constant Native = 8
+constant Repeats = 15
+constant Work = 50000
+constant Doubling = Cost(StepFacts.Doubling, 2)
+constant Filtering = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2)
+constant RowsMember = MemberEntry("rows", "Strict/List(List(Number))", List(InstructionEntry), false)
+constant RowsLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "rows"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"))
+constant DoubledRow = (InstructionEntry.Invoke(2, ("Strict/Rows", "Doubled", "Strict/List(Number)", "numbers"), List(Number) + 1, -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
+constant Doubler = MethodEntry("Doubler", List(MemberEntry) + RowsMember, "Strict/List(List(Number))", RowsLoop + DoubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 4))
+constant Untimed = EmitFunction(Purity.Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 1)))
+constant Devices = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, Doubler), 2)
+constant Reader = RowsLoop + StepFacts.FileExists + DoubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
+constant SlowLoop = Cost(EmitFunction(Doubling.function, method = MethodEntry(Doubling.function.method, declaredType = "Slow(Numbers)")), 2)
+constant Normed = Groups.Norming.function
+constant Norming = Cost(Normed, 2)
+Threshold Number
+	SlowLoop.Threshold is Doubling.Threshold
+	Doubling.Threshold is 6250
+	Filtering.Threshold is 8334
+	Devices.Threshold is KernelChoice.Device
+	Cost(EmitFunction(Devices.function, method = MethodEntry(Doubler, instructions = Reader)), 2).Threshold is 3
+	count = (Work / Iteration).Ceiling
+	isDevice = Iteration < Outside and IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
+	count.Maximum(isDevice then KernelChoice.Device else 2)
+IsDevice(inspected EmitFunction, first Number, last Number, depth Number) Boolean
+	Devices.IsDevice(Devices.function, 3, 6, 0)
+	Doubling.IsDevice(Doubling.function, 3, 6, 0) is false
+	for Range(first, last)
+		if inspected.method.instructions(value).kind is InstructionType.LoopBegin and GpuCheck(inspected, value).IsGpu
+			return true
+		callees = depth < 8 then CalleeGraph(inspected.types).Call(inspected, value) else List(EmitFunction)
+		if callees.Length > 0 and IsDevice(callees.First, 0, callees.First.method.instructions.Length, depth + 1)
+			return true
+	false
+Iteration Number
+	Doubling.Iteration is 8
+	Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading), 2).Iteration is 20002
+	Norming.Iteration < Norming.Sum(Normed, 3, Normed.method.LoopEndOf(2), 0)
+	total = Sum(function, position + 1, function.method.LoopEndOf(position), 0)
+	kept = Groups(function, position).Call
+	kept < 0 then total else total - Call(function, kept, 0) + Native
+Sum(inspected EmitFunction, first Number, last Number, depth Number) Number
+	Doubling.Sum(Doubling.function, 3, 6, 0) is 8
+	mutable total = 0
+	for Range(first, last)
+		total = total + Instruction(inspected, value, depth)
+	total
+Instruction(inspected EmitFunction, at Number, depth Number) Number
+	Doubling.Instruction(Doubling.function, 3, 0) is 1
+	Doubling.Instruction(Doubling.function, 4, 0) is 6
+	entry = inspected.method.instructions(at)
+	if entry.kind is InstructionType.LoopBegin
+		return 1 + Repeats * Sum(inspected, at + 1, inspected.method.LoopEndOf(at), depth)
+	entry.kind is InstructionType.Invoke then Call(inspected, at, depth) else 1
+Call(inspected EmitFunction, at Number, depth Number) Number
+	Doubling.Call(Doubling.function, 4, 0) is 6
+	Doubling.Call(Doubling.function, 4, 4) is Native
+	if TypeEntry.ShortName(PayloadDecoder(inspected.method.instructions(at)).Text(1)) is in External
+		return Outside
+	callees = CalleeGraph(inspected.types).Call(inspected, at)
+	if callees.Length is 0
+		return Native
+	depth >= 4 then Native else 2 + Sum(callees.First, 0, callees.First.method.instructions.Length, depth + 1)
+Shift Number
+	Doubling.Shift is 0
+	Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading), 2).Shift is 11
+	constant maximumShift = 16
+	relative = Iteration / Doubling.Iteration
+	(relative < 2 then 0 else (relative.Logarithm / 2.Logarithm).Floor).Minimum(maximumShift)
+IsReachingGpu Boolean
+	Cost(ParallelEmit.Held.function, 2).IsReachingGpu
+	Cost(Purity.Doubling.function, Purity.Doubling.position).IsReachingGpu is false
+	Cost(Devices.function, 2).IsReachingGpu
+	Cost(Untimed, 2).IsReachingGpu is false
+	for Range(position + 1, function.method.LoopEndOf(position))
+		isCall = function.method.instructions(value).kind is InstructionType.Invoke
+		callees = isCall then CalleeGraph(function.types).Call(function, value) else List(EmitFunction)
+		symbol = callees.Length > 0 then callees.First.Symbol else ""
+		if symbol is in function.safeCalls and function.safeCalls(symbol) is 2
+			return true
+	IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
+IsUncertain Boolean
+	Devices.IsUncertain
+	Doubling.IsUncertain is false
+	IsBlind(function, position + 1, function.method.LoopEndOf(position), 0)
+IsBlind(inspected EmitFunction, first Number, last Number, depth Number) Boolean
+	Devices.IsBlind(Devices.function, 3, 6, 0)
+	Doubling.IsBlind(Doubling.function, 3, 6, 0) is false
+	for Range(first, last)
+		entry = inspected.method.instructions(value)
+		if entry.kind is InstructionType.LoopBegin
+			return true
+		if entry.kind is InstructionType.Invoke and IsBlindCall(inspected, value, depth)
+			return true
+	false
+IsBlindCall(inspected EmitFunction, at Number, depth Number) Boolean
+	Doubling.IsBlindCall(Doubling.function, 4, 0) is false
+	Doubling.IsBlindCall(Doubling.function, 4, 4)
+	if depth >= 4
+		return true
+	callees = CalleeGraph(inspected.types).Call(inspected, at)
+	if callees.Length is 0
+		return TypeEntry.ShortName(PayloadDecoder(inspected.method.instructions(at)).Text(1)) is not in Primitives
+	IsBlind(callees.First, 0, callees.First.method.instructions.Length, depth + 1)

@@ -1,0 +1,15 @@
+Column(line Text) Number
+	Ascii.Column("\tlet a = \"b\"") is 0
+	Ascii.Column("\t\"" + Character(228) + "\"") is 3
+	for line.Bytes
+		if value > Character.Delete
+			return index + 1
+	0
+Issue(path Text, lines Texts) Text
+	Ascii.Issue("A.strict", ("Run", "\t1")) is ""
+	Ascii.Issue("A.strict", ("Run", "\t\"" + Character(228) + "\"")) is "A.strict:line 2: SourceMustBeAscii: column 3"
+	for lines
+		column = Column(value)
+		if column > 0
+			return ResolveCheck.Locate(path, index + 1, "SourceMustBeAscii: column " + column)
+	""

@@ -1,4 +1,6 @@
 constant ToolSeconds = 120
+constant Downloads = "STRICT_GPU_DOWNLOADS=1"
+constant Unset = List(Text) + "STRICT_GPU="
 constant ByteCount = 20000
 constant ByteMod = 200
 constant ResWantsA = ("folded 4096 2.5", "summed 2048 5", "mixed 4000 2.5", "read 1000 1.375", "joined 3073 8", "averaged 4194304 2", "packed 2536 2, written 20000", "swapped 8 1.625 1")
@@ -29,8 +31,10 @@ Run Number
 	folder = "Compiler/output/ResidencyCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	Check(folder)
+	result = Check(folder)
 	Directory.Delete(folder)
+	if result is Error
+		return result
 	logger.Log("A list computed on the GPU from numbers alone stays there until the CPU reads it")
 	0
 Check(folder Text) slow
@@ -39,7 +43,7 @@ Check(folder Text) slow
 	CheckSimpleAndOrbit(folder)
 	CheckViewingAndPending(folder)
 CheckPrimary(folder Text) slow
-	out = BuiltAndRan(folder, "GpuResidency", PrimaryCode, true, true)
+	out = BuiltAndRan(folder, "GpuResidency", PrimaryCode, ("STRICT_GPU=all", Downloads))
 	if out is Error
 		return out
 	CheckedStrings(out, ResWantsA + ResWantsB, ResBansA + ResBansB)
@@ -47,8 +51,8 @@ CheckPrimary(folder Text) slow
 		return Error("Averaged download count wrong")
 	CheckedBytes(File(folder + "/codes.bin").ReadBytes)
 PrimaryCode Text
-	a = ResA1 + "\n" + ResA2 + "\n" + ResB1 + ResB2 + "\n" + ResC1 + "\n" + ResC2 + "\n" + ResD1
-	a + "\n" + ResD2 + "\n" + PrimaryTail
+	text = ResA1 + "\n" + ResA2 + "\n" + ResB1 + ResB2 + "\n" + ResC1 + "\n" + ResC2 + "\n" + ResD1
+	text + "\n" + ResD2 + "\n" + PrimaryTail
 PrimaryTail Text
 	ResE1 + "\n" + ResE2 + "\n" + ResF1 + "\n" + ResF2 + "\n" + ResG1 + "\n" + ResG2
 CheckedBytes(bytes Bytes)
@@ -60,15 +64,15 @@ CheckedBytes(bytes Bytes)
 			return Error("codes.bin byte mismatch at " + index)
 CheckPair(folder Text) slow
 	File(folder + "/Pair.strict").Write((PairA + "\n" + PairB).Split("\n"))
-	pair = BuiltAndRan(folder, "PairEscape", EscapeSrc, false, false)
+	pair = BuiltAndRan(folder, "PairEscape", EscapeSrc, Unset)
 	if pair is Error or "gpu kernels 1, 64 3" is not in pair
 		return Error("PairEscape failed: " + (pair to Text))
 CheckSimpleAndOrbit(folder Text) slow
-	simple = BuiltAndRan(folder, "SimpleRead", SimpleA + "\n" + SimpleB, false, false)
+	simple = BuiltAndRan(folder, "SimpleRead", SimpleA + "\n" + SimpleB, Unset)
 	if simple is Error or "read 0 1.998" is not in simple
 		return Error("SimpleRead failed: " + (simple to Text))
 	File(folder + "/Orbiting.strict").Write(OrbitingSrc.Split("\n"))
-	orbit = BuiltAndRan(folder, "OrbitGpu", OrbitGpuSrc, false, false)
+	orbit = BuiltAndRan(folder, "OrbitGpu", OrbitGpuSrc, Unset)
 	if orbit is Error or "gpu kernels 1, 3 6 32" is not in orbit
 		return Error("OrbitGpu failed: " + (orbit to Text))
 CheckViewingAndPending(folder Text) slow
@@ -81,21 +85,19 @@ CheckViewingAndPending(folder Text) slow
 	tested = Process.RunTool(folder + "/obj/Viewing.test" + ext, "", ToolSeconds)
 	if tested.exitCode is not 0
 		return Error("Viewing native test failed: " + tested.Output + tested.error)
-	pend = BuiltAndRan(folder, "PendingRead", PendingSrc, false, true)
+	pend = BuiltAndRan(folder, "PendingRead", PendingSrc, ("STRICT_GPU=", Downloads))
 	out = pend is Error then pend to Text else pend
 	CheckedStrings(out, List(Text) + "halved 128 ", List(Text) + "Strict GPU download of 256 numbers")
 UpdatedPair Text
 	(PairA + "\n" + PairB).Replace("has imaginary Number\n", "has imaginary Number\nconstant Zero = Pair(0, 0)\n")
-BuiltAndRan(folder Text, name Text, code Text, allGpu Boolean, downloads Boolean) Text slow
-	File(folder + "/" + name + ".strict").Write(code.Split("\n"))
-	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/" + name + ".strict", ToolSeconds)
-	if built.exitCode is not 0
-		return Error("BuildFailed " + name + ": " + built.Output + built.error)
+BuiltAndRan(folder Text, name Text, code Text, settings Texts) Text slow
+	built = CheckMemory.Build(folder, name, code, "", true)
+	if built is Error
+		return built
 	win = Process.OperatingSystem is "Windows"
-	dl = downloads then (win then "set STRICT_GPU_DOWNLOADS=1&& " else "STRICT_GPU_DOWNLOADS=1 ") else ""
-	gStr = (win then "set STRICT_GPU=" + (allGpu then "all" else "") + "&& " else "STRICT_GPU= ") + dl
+	set = win then "set " + Text.Combine(settings, "&& set ") + "&& " else Text.Combine(settings, " ") + " "
 	target = win then "\".\\" + name + ".exe\"" else "./" + name
-	c1 = "cd " + (win then "/d " else "") + "\"" + folder + "\" && " + gStr + target
+	c1 = "cd " + (win then "/d " else "") + "\"" + folder + "\" && " + set + target
 	ran = Process.RunTool(win then "cmd" else "sh", win then "/c " + c1 else "-c \"" + c1 + "\"", ToolSeconds)
 	logger.Log(ran.Output.Trim)
 	ran.exitCode is not 0 then Error("RunFailed " + name + ": " + ran.Output + ran.error) else ran.Output

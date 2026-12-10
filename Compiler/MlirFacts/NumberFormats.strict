@@ -1,0 +1,24 @@
+constant Float32Format = 32
+constant BFloat16Format = 17
+constant LanesFormat = 33
+constant PackedNames = ("Float32s", "BFloat16s", "Float8s", "Bytes")
+constant Formats = (Float32Format, BFloat16Format, 7, 9)
+constant Digits = "0123456789ABCDEF"
+constant HexBase = 16
+Format(kind Text) Number
+	NumberFormats.Format("List(Float32)") is 32
+	NumberFormats.Format("Bytes") is 9
+	NumberFormats.Format("List(Number)") is 0
+	plural = kind.StartsWith("List(") then kind.Substring(5, kind.Length - 6) + "s" else kind
+	plural is in PackedNames then Formats(PackedNames.Index(plural)) else 0
+Hex(number Number) Text
+	NumberFormats.Hex(-2) is "0xC000000000000000"
+	bytes = ByteEncoder.Empty.Double(number).bytes
+	mutable result = "0x"
+	for 8
+		result = result + HexDigits(bytes(7 - index), 2)
+	result
+HexDigits(number Number, count Number) Text
+	NumberFormats.HexDigits(3212836864, 8) is "BF800000"
+	NumberFormats.HexDigits(10, 2) is "0A"
+	count is 0 then "" else HexDigits((number / HexBase).Floor, count - 1) + Digits(number % HexBase)

@@ -5,6 +5,7 @@ constant Signing = NotFoundResults(("Sign Number", "	Sign is 1", "	value > 0 the
 Issues List(ValidationIssue)
 	Searching.Issues.First to Text is "NotFoundMustBeNamed: Find returns -1, use Number.NotFound"
 	Searching.Issues.First.Line is 3 and Returning.Issues.First.Line is 4 and Signing.Issues.Length is 0
+	Returning.Issues.Length is 1 and Searching.Issues.Length is 1
 	codes = StatusCodes(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines

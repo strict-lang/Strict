@@ -1,0 +1,4 @@
+Repeat(line Text, count Number) Texts
+	SameTexts.Repeat("a", 3) is ("a", "a", "a")
+	for count
+		line

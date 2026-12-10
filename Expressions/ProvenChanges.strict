@@ -1,0 +1,96 @@
+has types KnownTypes
+has seen Texts = List(Text)
+constant Steps = 12
+constant TickerMembers = Scope(("count", "queue", "other", "Shape"), ("Number", "List(Task)", "Tal", "Shape"))
+constant TickerAlters = ("count:=", "queue:Length", "Read() Next()", "queue:!Add", "other:Note", "Loop()", "changes", "count:=")
+constant TickerParameters = Scope(("Next alters", "Read alters", "Both alters", "Fill alters", "Deep alters", "Loop alters", "Next changes", "Move alters"), TickerAlters)
+constant TalParameters = Scope(("Note alters", "Note changes", "Size types"), ("note:=", "changes", ""))
+constant ListParameters = Scope(("Add mutable", "Length types"), ("Mutable", ""))
+constant ShowParameters = Scope(("Pass touches 0", "Read touches 0", "On touches 0", "Any touches 0", "from touches 1", "Again touches 0"), ("Next", "Length", "Pass@0", ".Pass@0", "=", "Again@0"))
+constant Trait = Scope((" trait", "Move types"), ("true", "Ticker"))
+constant Names = ("Ticker", "Tal", "List", "Show", "Shape")
+constant AllMembers = (TickerMembers, Scope("note", "Number"), KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant AllParameters = (TickerParameters, TalParameters, ListParameters, ShowParameters, Trait)
+constant Sample = ProvenChanges(KnownTypes(Names, AllMembers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers), AllParameters))
+constant Full = ProvenChanges(Sample.types, ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"))
+Alter(type Text, method Text) Texts
+	Sample.Alter("Ticker", "Next") is ("count") and Sample.Alter("Ticker", "Read").Length is 0
+	Sample.Alter("Ticker", "Both") is ("count") and Sample.Alter("Ticker", "Fill") is ("queue")
+	Sample.Alter("Ticker", "Deep") is ("other") and Sample.Alter("Ticker", "Loop").Length is 0
+	Full.Alter("Ticker", "Next").Length is 0 and Full.IsTouched("Show", "from", 1, "Ticker") is false
+	key = type + method
+	if key is in seen or seen.Length > Steps
+		return List(Text)
+	deeper = ProvenChanges(types, seen + key)
+	mutable altered = List(Mutable(Text))
+	for Entries(type, method + ChangedParameters.Suffix)
+		altered = altered + deeper.Of(type, value)
+	altered
+Entries(type Text, name Text) Texts
+	Sample.Entries("Ticker", "Both alters") is ("Read()", "Next()") and Sample.Entries("Ticker", "Other").Length is 0
+	listed = types.ParameterScope(type).TypeOf(name)
+	listed is "" then List(Text) else listed.Split(" ")
+Of(type Text, entry Text) Texts
+	Sample.Of("Ticker", "count:=") is ("count") and Sample.Of("Ticker", "queue:Length").Length is 0
+	Sample.Of("Ticker", "Next()") is ("count")
+	if entry.EndsWith("()")
+		return Alter(type, entry.Substring(0, entry.Length - 2))
+	name = entry.Substring(0, entry.IndexOf(":"))
+	isUsed = IsUse(types.MembersOf(type).TypeOf(name), entry.Substring(name.Length + 1), type)
+	isUsed then List(Text) + name else List(Text)
+IsUse(kind Text, use Text, owner Text) Boolean
+	Sample.IsUse("Number", "=", "Show") and Sample.IsUse("Ticker", "Next", "Show")
+	Sample.IsUse("Ticker", "Pass@0", "Show") and Sample.IsUse("Ticker", "Read@0", "Show") is false
+	Sample.IsUse("Ticker", "Read", "Show") is false
+	isCall = use.IndexOf("@") > 0
+	use is "=" or (isCall then IsHanded(kind, use, owner) else IsChanged(kind, use))
+IsChanged(type Text, method Text) Boolean
+	Sample.IsChanged("List(Task)", "!Add") and Sample.IsChanged("List(Task)", "Add") is false
+	Sample.IsChanged("Tasks", "!Length") is false
+	Sample.IsChanged("Tal", "!Note") and Sample.IsChanged("Tal", "Note")
+	Sample.IsChanged("Unknown", "Any") and Sample.IsChanged("Generic", "Any") and Sample.IsChanged("", "Any")
+	Sample.IsChanged("Any", "Any") and Sample.IsChanged("Shape", "Move") is false
+	Sample.IsChanged("Tal", "Size") is false
+	if type is in ("Unknown", "Generic", "Any", "")
+		return true
+	name = method.Replace(TokenUses.Statement, "")
+	isMutable = types.ParameterScope(types.BaseName(type)).TypeOf(name + " mutable") is not ""
+	isMutable and name is not method or Alter(type, name).Length > 0
+IsTraitChange(type Text, method Text) Boolean
+	Sample.IsTraitChange("Shape", "Move") and Sample.IsTraitChange("Shape", "Area") is false
+	Sample.IsTraitChange("Ticker", "Next") is false and Sample.IsTraitChange("Shape", "Note") is false
+	if types.ParameterScope(type).TypeOf(" trait") is ""
+		return false
+	for types.names
+		if types.MembersOf(value).TypeOf(type) is type and Alter(value, method).Length > 0
+			return true
+	false
+IsHanded(kind Text, use Text, owner Text) Boolean
+	Sample.IsHanded("Ticker", "On@0", "Show") and Sample.IsHanded("Ticker", ".Any@0", "Tal")
+	Sample.IsHanded("Ticker", "Show@1", "Tal") and Sample.IsHanded("Ticker", "Show@0", "Tal") is false
+	Sample.IsHanded("Number", "Pass@0", "Show") is false and Sample.IsHanded("Ticker", ".Move@0", "Tal")
+	Sample.IsHanded("Ticker", ".Read@0", "Tal") is false
+	if Changes.HasChanges(types.ParameterScope(kind)) is false
+		return false
+	callee = use.Split("@").First
+	at = use.Split("@").Last to Number
+	if callee.StartsWith(".") is false
+		return types.IsKnown(callee) then IsTouched(callee, "from", at, kind) else IsTouched(owner, callee, at, kind)
+	for types.names
+		if IsTouched(value, callee.Substring(1), at, kind)
+			return true
+	false
+IsTouched(owner Text, method Text, at Number, kind Text) Boolean
+	Sample.IsTouched("Show", "Pass", 0, "Ticker") and Sample.IsTouched("Show", "Pass", 1, "Ticker") is false
+	Sample.IsTouched("Show", "Again", 0, "Ticker") is false and Sample.IsTouched("Shape", "Move", 0, "Ticker")
+	Sample.IsTouched("Shape", "Other", 0, "Ticker") is false
+	Sample.IsTouched("Tal", "Size", 0, "Ticker") is false
+	key = owner + method + at
+	if key is in seen or seen.Length > Steps
+		return false
+	deeper = ProvenChanges(types, seen + key)
+	for Entries(owner, method + ChangedParameters.Marker + at)
+		if deeper.IsUse(kind, value, owner)
+			return true
+	parameters = types.ParameterScope(owner)
+	parameters.TypeOf(" trait") is not "" and method + " types" is in parameters.names

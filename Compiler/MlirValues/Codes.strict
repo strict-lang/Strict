@@ -1,0 +1,14 @@
+has function EmitFunction
+has position Number
+constant PricesCode = InstructionEntry.Invoke(1, ("Strict/Dictionary(Text, Number)", "Code", "Strict/Text"), List(Number), 0)
+constant Prices = MemberEntry("prices", "Strict/Dictionary(Text, Number)", List(InstructionEntry), false)
+constant Pricing = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Prices, "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "prices"), PricesCode)))
+EmitCode(instance Number, result Text) Texts
+	Text.Combine(Codes(Pricing, 1).EmitCode(0, "%r1")).IndexOf("@Text_Code_0 :") > 0
+	texts = TextOps(function, position)
+	kind = TypeEntry.ShortName(PayloadDecoder(function.method.instructions(position)).Text(1))
+	loaded = function.Load(texts.Temp("c"), "%r" + instance)
+	mutable pairs = List(Mutable(Text))
+	for AutoMethods(function).Pairs(texts.Temp("cx"), kind, texts.Temp("c"))
+		pairs.Add(value.Replace("@strict_text_itself :", "@Text_Code_0 :"))
+	List(Text) + loaded + pairs + function.Store(texts.Temp("cx"), result)

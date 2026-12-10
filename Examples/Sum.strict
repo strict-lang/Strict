@@ -1,2 +1,2 @@
 Run(numbers)
-	logger.Log(numbers.Sum to Text)
+	logger.Log(numbers.Sum)

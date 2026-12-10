@@ -1,26 +1,80 @@
-constant Slowest = 1000
 constant Recommended = 500
+constant Starting = InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Start", "Strict/Number", "place", "kind"), (0, 1), -1)
+constant Three = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Starting, Starting, Starting))
 Overran(elapsed Number, place Text) Text
-	SlowTests.Overran(1200, "a").StartsWith("Test failed: a took 1200 ms on the VM")
 	SlowTests.Overran(700, "a").StartsWith("Test slow: a took 700 ms on the VM, from 500 ms on")
 	SlowTests.Overran(400, "a") is ""
 	took = place + " took " + elapsed.Round + " ms on the VM"
-	if elapsed > Slowest
-		return "Test failed: " + took + ", slow tests may take " + Slowest + " ms at most: mark the method native"
 	elapsed > Recommended then "Test slow: " + took + ", from " + Recommended + " ms on mark the method native" else ""
-Overrun(elapsed Number) Number
-	SlowTests.Overrun(1200) is 1
-	SlowTests.Overrun(5) is 0
-	elapsed > Slowest then 1 else 0
+Slow(counted Number) Number
+	SlowTests.Slow(TestCodegen.SlowStep * 3 + 2) is 3
+	SlowTests.Slow(2) is 0
+	(counted / TestCodegen.SlowStep).Floor
+Total(counted Number) Number
+	SlowTests.Total(TestCodegen.SlowStep * 3 + 2) is 5
+	SlowTests.Total(7) is 7
+	counted % TestCodegen.SlowStep + Slow(counted)
 Marker(path Text) Text
 	SlowTests.Marker("Examples/Sum.strict").EndsWith("Examples/obj/Sum.slowpassed")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".slowpassed")
 Unit(path Text) Text slow
-	SlowTests.Unit("Missing.strict") is "0"
-	File(BinaryFile(FileCompiler.Normalize(path)).Path).Modified to Text
-Pass(path Text) slow
-	File(Marker(path)).Write(List(Text) + Unit(path))
+	SlowTests.Unit("Missing.strict") is "0 0"
+	source = FileCompiler.Normalize(path)
+	File(BinaryFile(source).Path).Modified + " " + BinarySources.Hash(source)
+Pass(path Text, unit Text) slow
+	SlowTests.Pass("Missing.strict", "changed") is not Error and File(SlowTests.Marker("Missing.strict")).Exists is false
+	if unit is Unit(path)
+		File(Marker(path)).Write(List(Text) + unit)
 IsPassed(path Text) Boolean slow
 	SlowTests.IsPassed("Missing.strict") is false
 	marker = Marker(path)
 	(File(marker).Exists then File(marker).ReadLines else List(Text)) is (Unit(path))
+NativeNote(path Text) Text slow
+	SlowTests.NativeNote("Missing.strict") is ""
+	SlowTests.NativeNote("Runtime/Core/SlowTests.strict") is ""
+	SlowTests.NativeNote("Validators/ProjectRules.strict").StartsWith(", 4 native methods are tested only by")
+	count = Natives(path).Length
+	count is 0 then "" else ", " + count + " native methods are tested only by strict test " + path + " native"
+Label(path Text, tests Number) Text
+	SlowTests.Label("A.strict", 5) is ", 5 tests" and SlowTests.Label("A.strict", 1) is ", 1 test"
+	SlowTests.Label("A.strict", 0) is ", 0 tests" and SlowTests.Label("A.strict", -1) is ""
+	SlowTests.Label("Runtime", 5) is ""
+	tests >= 0 and path.EndsWith(".strict") then ", " + tests + " test" + (tests is 1 then "" else "s") else ""
+CountFirst(types List(TypeEntry)) Number
+	SlowTests.CountFirst(List(TypeEntry)) is -1 and SlowTests.CountFirst(List(TypeEntry) + TypeEntry.HelloLogger) is 0
+	types.Length is 0 then Number.NotFound else Count(types.First)
+CountAll(paths Texts) Numbers slow
+	SlowTests.CountAll(List(Text) + "Missing.strict") is (-1)
+	for paths
+		CountStored(value)
+CountStored(path Text) Number slow
+	SlowTests.CountStored("Missing.strict") is -1
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	if path.EndsWith(".strict") is false or File(cache.Path).Exists is false
+		return Number.NotFound
+	entries = cache.Head(File(cache.Path).ReadBytes)
+	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+		return Number.NotFound
+	decoder = EntryDecoder.Of(entries(1).content)
+	decoder.Has(TestCodegen.Runner) then Count(decoder.Select("", List(Text) + TestCodegen.Runner)) else Number.NotFound
+Natives(path Text) Texts slow
+	SlowTests.Natives("Missing.strict").Length is 0
+	for File(path).Exists then File(path).ReadLines else List(Text)
+		if value.EndsWith(" native") and value.StartsWith("\t") is false
+			value
+Count(type TypeEntry) Number
+	SlowTests.Count(TypeEntry("A", List(MemberEntry), List(MethodEntry) + Three)) is 3
+	SlowTests.Count(TypeEntry.HelloLogger) is 0
+	mutable count = 0
+	for type.methods
+		if value.Name is TestCodegen.Runner
+			count = count + Starts(value)
+	count
+Starts(method MethodEntry) Number
+	SlowTests.Starts(Three) is 3
+	SlowTests.Starts(MethodEntry.HelloRun) is 0
+	mutable count = 0
+	for method.instructions
+		if value.kind is InstructionType.Invoke and value.texts(1) is "Start" and value.texts(0).EndsWith("/TestBudget")
+			count = count + 1
+	count

@@ -1,0 +1,73 @@
+has lines Texts
+has typeName Text
+has knownNames Texts
+constant Rule = "EndlessRecursion: "
+constant OppLines = ("has number", "from(number Number)", "	OppositeNumber0(1) is -1", "	OppositeNumber0(number)")
+constant Sample = EndlessRecursion(OppLines, "OppositeNumber0", List(Text))
+constant Direct = EndlessRecursion(("Go(x Number) Number", "	Go(x)"), "Demo", List(Text))
+constant Mutated = EndlessRecursion(("Go(x Number) Number", "	x = x + 1", "	Go(x)"), "Demo", List(Text))
+constant Constructed = EndlessRecursion(("Demo(x Number) Demo", "	Demo(x)"), "Demo", List(Text) + "Demo")
+Issues(path Text) Texts
+	Sample.Issues("Opp.strict") is List(Text) + ("Opp.strict:line 4: " + Rule + "OppositeNumber0(number)")
+	Direct.Issues("A.strict") is List(Text) + ("A.strict:line 2: " + Rule + "Go(x)")
+	Mutated.Issues("A.strict").Length is 0
+	Constructed.Issues("A.strict").Length is 0
+	mutable issues = List(Mutable(Text))
+	for lines
+		if IsHeader(value)
+			issue = MethodIssue(index)
+			if issue is not ""
+				issues.Add(path + ":line " + (LastLine(index) + 1) + ": " + Rule + issue)
+	issues
+IsHeader(line Text) Boolean
+	Sample.IsHeader("from(number Number)") and Sample.IsHeader("has number") is false
+	if line.Length is 0 or line.StartsWith("	") or line.StartsWith("has ") or line.StartsWith("constant ")
+		return false
+	line.StartsWith("from(") or line is "from" or line(0) is line(0).Upper and line(0) is not line(0).Lower
+LastLine(header Number) Number
+	Sample.LastLine(1) is 3
+	mutable last = header
+	for Range(header + 1, lines.Length)
+		if lines(value).StartsWith("	") is false
+			return last
+		last = value
+	last
+MethodIssue(header Number) Text
+	Sample.MethodIssue(1) is "OppositeNumber0(number)"
+	Constructed.MethodIssue(0) is ""
+	Mutated.MethodIssue(0) is ""
+	tokens = Tokenizer(lines(header)).Tokens
+	method = tokens.First
+	target = method is "from" then typeName else method
+	if method is not "from" and method is in knownNames
+		return ""
+	last = LastLine(header)
+	if IsPlainBody(header + 1, last) is false
+		return ""
+	line = lines(last).Trim
+	IsSelfCall(Parser(Tokenizer(line).Tokens).Parse, target, HeaderTokens(tokens).ParameterNames) then line else ""
+IsPlainBody(first Number, last Number) Boolean
+	Sample.IsPlainBody(2, 3)
+	Sample.IsPlainBody(4, 3) is false
+	Mutated.IsPlainBody(1, 2) is false
+	if last < first
+		return false
+	for Range(first, last)
+		line = lines(value)
+		isFlow = line.StartsWith("	if ") or line is "	for" or line.StartsWith("	for ") or line.StartsWith("	return ")
+		if line.StartsWith("		") or " = " is in line or isFlow
+			return false
+	true
+IsSelfCall(node Node, target Text, names Texts) Boolean
+	Sample.IsSelfCall(Parser(Tokenizer("Go").Tokens).Parse, "Go", List(Text))
+	Sample.IsSelfCall(Parser(Tokenizer("Go(x)").Tokens).Parse, "Go", List(Text) + "x")
+	Sample.IsSelfCall(Parser(Tokenizer("Go(x + 1)").Tokens).Parse, "Go", List(Text) + "x") is false
+	if names.Length is 0
+		isZero = node.Kind is "Identifier" or node.Kind is "Call" and node.children.Length is 0
+		return isZero and node.text is target
+	if node.Kind is not "Call" or node.text is not target or node.children.Length is not names.Length
+		return false
+	for names
+		if node.children(index).Kind is not "Identifier" or node.children(index).text is not value
+			return false
+	true

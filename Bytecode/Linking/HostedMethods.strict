@@ -1,0 +1,13 @@
+constant TextMethods = ("File.ReadText", "File.WriteText", "File.Append")
+constant FileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.InMemory")
+constant DirectoryMethods = ("Directory.Files", "Directory.Directories", "Directory.ReadModified", "Directory.Newest","Directory.Exists", "Directory.Create", "Directory.Change", "Directory.Current")
+constant ProcessMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead")
+constant ToolMethods = ("Process.Find", "Process.RunTool", "Process.RunTools", "Process.RunToolBatch", "Process.Start", "Process.Launch", "Process.Executed", "Process.Wait", "Process.Collect")
+constant MathMethods = ("Number.Logarithm", "Number.Random", "Degrees.Sin", "Degrees.Cos", "Degrees.Tan", "Ratio.Asin", "Ratio.Acos", "Ratio.Atan")
+constant LibraryMethods = ("Library.Call", "Library.TextSlot", "Library.NumbersSlot", "Library.TextResult", "Library.NumbersResult", "Library.Failure")
+constant Budgeted = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Entered", "TestBudget.Left", "TestBudget.Expired", "TestBudget.IsRedirected")
+constant RuntimeMethods = ("Time.Now", "Socket.Output", "Phases.IsDetailed", "ConstantCache.At", "ConstantCache.Store") + Budgeted
+constant GpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "GpuMemory.Finish", "GpuMemory.Freed")
+constant MemoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "Logger.Capture", "Strict.Test")
+constant BudgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads", "TestBudget.Repays")
+constant Methods = FileMethods + TextMethods + DirectoryMethods + ProcessMethods + ToolMethods + MathMethods + LibraryMethods + RuntimeMethods + BudgetMethods + GpuMethods + MemoMethods

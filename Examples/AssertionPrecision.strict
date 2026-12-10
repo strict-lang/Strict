@@ -12,6 +12,16 @@ IsComposite Boolean
 	Vector2(-1.033333420753479, 0.574999988079071) is Vector2(-15.5 * (128 / 1920), 11.5 * (96 / 1920))
 	(0.2, 0.06) is (0.20000000298023224, 0.05999999865889549) and (0.8888888955116272 is 8 / 9 or false)
 	true
+IsWhole Boolean
+	99999 is not 100000 and -99999 is not -100000
+	3628800 is not 3628836 and 1 is not 0 and 0 is 0
+	2000000000 is not 2000000001 and 2000000000 is not 1999999999
+	(99999, 1) is not (100000, 1) and (1, 3628800) is (1, 3628800)
+	Vector2(99999, 0) is not Vector2(100000, 0)
+	Dictionary(("a", 99999)) is not Dictionary(("a", 100000))
+	99999.5 is 100000 and 100000 is 99999.5
+	9007199254740992 is 9007199254740993 and 9007199254740992 is not 9007199254740994
+	true
 IsStepped Boolean
 	AssertionPrecision(0.00000001).Amount is not AssertionPrecision(0.00000002).Amount
 	AssertionPrecision(0.00000001) is not AssertionPrecision(0.00000002)

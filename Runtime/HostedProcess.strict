@@ -1,6 +1,7 @@
 has call Invocation
 constant RunToolsCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunTools", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
 constant Running = Invocation(RunToolsCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))), VmValue.None)
+constant Labeled = Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2) + VmValue.OfList(List(VmValue) + VmValue.OfText("A")), VmValue.None)
 constant Directed = ("TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "Capture", "Strict/Text", "isCapturing"), 0, -1), VmValue.OfBoolean(false), VmValue("Strict/Logger", 0, "", VmValue.OfText("")))
 constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "Start", "Strict/Number", "arguments"), 0, -1), VmValue.OfText(""), VmValue("Strict/Process", 0, "", VmValue.OfText("")))
@@ -12,10 +13,16 @@ Seconds Number
 	Process.RunTool("strict", "-c Process.Wait(3)", 1).exitCode is Process.TimedOutExitCode
 	HostedProcess(Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2), VmValue.None)).Seconds is 2
 	call.Arguments.Length > 2 then call.Arguments(2).number else Process.ToolSeconds
+Labels Texts
+	HostedProcess(Running).Labels.Length is 0
+	HostedProcess(Labeled).Labels is ("A")
+	call.Arguments.Length > 3 then Hosted(call).TextsOf(call.Arguments(3)) else List(Text)
 Result VmValue
 	HostedProcess(Hosted.SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	HostedProcess(Running).Result.items.Last.items.First.number is 127
 	Process.Find("strict").Launch("version") > 0
+	Process.Find("strict").Launch("-c Process.Wait(1)") > 0
+	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
 	if TypeEntry.ShortName(call.TypeName) is in Directed
 		return Direct
 	if call.MethodName is in ("Start", "Launch")
@@ -23,13 +30,17 @@ Result VmValue
 	if call.MethodName is in ("Wait", "Collect")
 		return Paused
 	if call.MethodName is "RunTools"
-		return WrapResults(Process.RunTools(call.Arguments.First.text, Hosted(call).TextsOf(call.Arguments(1)), Seconds))
+		lines = Hosted(call).TextsOf(call.Arguments(1))
+		return WrapResults(Process.RunTools(call.Arguments.First.text, lines, Seconds, Labels))
 	Hosted(call).Processed
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	process = Process(call.Instance.Member(0).text)
 	arguments = call.Arguments.First.text
-	VmValue.OfNumber(call.MethodName is "Start" then process.Start(arguments) else process.Launch(arguments))
+	if call.MethodName is "Start"
+		return VmValue.OfNumber(process.Start(arguments))
+	launched = process.Launch(arguments)
+	launched is Error then VmValue.OfError(launched.Name.text) else VmValue.OfNumber(launched)
 Direct VmValue
 	HostedProcess(Sampling).Direct.kind is not "None" and HostedProcess(Sampling).Direct.IsTrue is false
 	HostedProcess(Rooting).Direct is Frame.Listed(7)
@@ -44,10 +55,9 @@ Direct VmValue
 	call.MethodName is in ("At", "Store") then ConstantCache.Host(call) else HostedBudget(call).Result
 Captured VmValue
 	HostedProcess(Uncaptured).Captured.text is ""
-	logger.Capture(true) is ""
-	logger.Capture(true) is ""
-	logger.Capture(false).StartsWith("Test passed: logger.Capture(true)")
-	logger.Capture(false).StartsWith("Test passed: logger.Capture(true)")
+	logger.Capture(true) is "" and logger.Capture(true) is "" and Machine.Hello.Log("inner") is not Error
+	"inner" is in logger.Capture(false) and Machine.Hello.Log("outer") is not Error
+	"outer" is in logger.Capture(false)
 	isLogger = TypeEntry.ShortName(call.TypeName) is "Logger"
 	given = call.Arguments.First
 	VmValue.OfText(isLogger then logger.Capture(given.IsTrue) else TrialRun(Trial(given.text)).Tested)
@@ -60,10 +70,10 @@ Memoized VmValue
 	if call.MethodName is "Has"
 		return VmValue.OfBoolean(Memo.Has(file, kind))
 	if call.MethodName is "Texts"
-		return Hosted(call).Values(Memo.Texts(file, kind))
+		return TextEdits.Values(Memo.Texts(file, kind))
 	if kind.Length is 0
 		return VmValue.OfError("Memo needs a kind for " + file)
-	Hosted(call).Values(Memo.Keep(file, kind, Hosted(call).TextsOf(call.Arguments(2))))
+	TextEdits.Values(Memo.Keep(file, kind, Hosted(call).TextsOf(call.Arguments(2))))
 Paused VmValue
 	HostedProcess(Collecting).Paused.kind is "None"
 	if call.MethodName is "Wait"

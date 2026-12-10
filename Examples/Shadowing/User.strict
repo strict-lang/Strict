@@ -1,0 +1,4 @@
+has holder Holder
+Height Number
+	User(Holder(1)).Height is 4
+	Wave.Rise + holder.Doubled

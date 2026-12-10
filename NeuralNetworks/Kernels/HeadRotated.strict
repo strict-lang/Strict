@@ -8,7 +8,7 @@ Rotated BFloat16s
 	HeadRotated((3, 4, 0, 1, 0, 0), 0, 2, (1, 2), (1, 1, -1, 1), 0.000001).Rotated.First.IsNearlyEqual(-1.414214)
 	size = weights.Length
 	heads = width / size
-	scales = Qwen3Block.HeadScales(combined, start, combined.Length / 3, size, rotation.Length)
+	scales = RmsNorm(combined).HeadScales(start, combined.Length / 3, size, rotation.Length)
 	for combined.Length / 3
 		token = ((index / size).Floor / heads).Floor
 		within = index % size

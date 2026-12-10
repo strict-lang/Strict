@@ -1,0 +1,43 @@
+has root Text
+constant FileName = "/obj/Strict.hold"
+IsHeld Boolean slow
+	SelfBuild("Compiler/output/Missing", "s").Rebuilt(List(Text) + "test") is SelfBuild.Current
+	HoldCheck("Compiler/output/Missing").IsHeld is false
+	HoldCheck("Compiler/output/Held").IsHolding("editing")
+	HoldCheck("Compiler/output/Held").IsHeld
+	File("Compiler/output/Held/obj/Strict.hold").Write("99999999 0\nstale") is not Error
+	HoldCheck("Compiler/output/Held").IsHeld is false
+	File("Compiler/output/Held/obj/Strict.hold").Exists is false
+	if File(root + FileName).Exists is false
+		return false
+	lines = File(root + FileName).ReadLines
+	first = lines.Length > 0 then lines.First.Trim else ""
+	space = first.IndexOf(" ")
+	pid = space > 0 then first.Substring(0, space) to Number else 0
+	recorded = space > 0 then first.Substring(space + 1).Trim else ""
+	if pid is not Error and pid > 0 and recorded is not "" and ProcessStart(pid) is recorded
+		return true
+	ignore(File(root + FileName).Delete)
+	false
+IsHolding(reason = "") Boolean slow
+	HoldCheck("Compiler/output/Held").IsHolding("editing")
+	ignore(Directory.Create(root + "/obj"))
+	started = ProcessStart(Process.Id)
+	text = Process.Id + " " + started + (reason is "" then "" else "\n" + reason)
+	started is not "" and File(root + FileName).Write(text) is not Error
+ProcessStart(id Number) Text slow
+	HoldCheck(".").ProcessStart(Process.Id) is not ""
+	HoldCheck(".").ProcessStart(99999999) is ""
+	if id <= 0
+		return ""
+	script = "$p=Get-Process -Id " + id + " -EA SilentlyContinue;if($p){$p.StartTime.ToUniversalTime().ToString('o')}"
+	win = Process.RunTool("powershell", "-NoProfile -Command \"" + script + "\"")
+	(Process.OperatingSystem is "Windows" then win else Process.RunTool("ps", "-p " + id + " -o lstart=")).Output.Trim
+IsInstalled(executable Text) Boolean
+	HoldCheck(".").IsInstalled("strict.exe")
+	HoldCheck(".").IsInstalled("strict.stage1.exe") is false
+	HoldCheck(".").IsInstalled("Compiler/output/strict.exe") is false
+	file = Path(executable).FileName.text.Lower
+	folder = Path(executable).PathOnly.text
+	sameFolder = folder is "" or TypeSource.Absolute(folder).Lower is TypeSource.Absolute(root).Lower
+	(file is "strict" or file is "strict.exe") and sameFolder

@@ -1,5 +1,6 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable delivered Text = ""
+mutable tested Number = 0
 constant Swapped = PtxCache("Compiler/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
@@ -8,7 +9,6 @@ constant Summing = List(Text) + "Examples/Sum.strict"
 constant Learning = ("Examples/Sum.strict", "NeuralNetworks/Batch.strict")
 constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOptions")
 constant Whole = "fast builds single programs, build a complete game with its Content without fast: "
-constant WebOnly = " is a Web app, build it with web"
 constant Tested = NativeCompiler
 constant Web = "MossWeb.strict"
 RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
@@ -61,7 +61,7 @@ IsUnlocked(target Text) Boolean
 	File(Lock(target)).Exists is false
 Lock(target Text) Text
 	NativeCompiler.Lock("Examples/Sum.strict") is "./Examples/obj/Sum.strict.lock"
-	path = BuildOutput.Intermediate(target) + ".lock"
+	path = BuildOutput.Intermediate(target) + Intermediates.Stage(Process.Variable("STRICT_STAGE")) + ".lock"
 	Directory.Create(Path(path).PathOnly.text)
 	path
 Compile(command Text, rest Texts, sources Texts = List(Text), emission = EmissionMemory.Empty) Number
@@ -84,7 +84,7 @@ Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	gate = Execute.Serve(rest(0), rest(1), true, sources)
 	if gate.code is 0
 		Build(rest, sources, gate.Types, emission)
-	gate.code
+	gate.code is 0 then tested else gate.code
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty)
 	cached = emission
 	options = Options(rest)
@@ -98,6 +98,9 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	outcome = build.Compile(rest(0), rest(1), sources = sources, emission = emission)
 	cached = build.cached
 	delivered = build.delivered
+	isTested = outcome is not Error and NativeBuild.IsProgram(rest(0)) is false and build.Target is Platform.Current
+	output = NativeBuild.Output(rest(0), false)
+	tested = isTested then build.RunBuilt(output, Toolchain(Platform.Current, rest(1)), rest(0), false) else 0
 	outcome
 Problem(path Text, options Texts, sources Texts) Text
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + "fast", Summing) is ""
@@ -105,25 +108,20 @@ Problem(path Text, options Texts, sources Texts) Text
 	NativeCompiler.Problem("Examples/Sum.strict", ("fast", "linux"), Summing) is Alone
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + "fast", Learning) is "Examples/Sum.strict" + Model
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text), Learning) is ""
-	Tested.Problem(Web, List(Text), Summing) is Web + WebOnly and Tested.Problem(Web, List(Text) + "web", Summing) is ""
-	if IsWebOnly(path, options)
-		return path + WebOnly
+	Tested.Problem(Web, List(Text), Summing) is ""
+	Tested.Problem("WebWars.strict", List(Text) + "windows", Summing) is ""
 	isFast = "fast" is in options
 	if IsMixed(options) or isFast and options.Length > 1
 		return isFast then Alone else Mixed
 	isFast and IsGame(path) then Whole + path else isFast and IsLearning(sources) then path + Model else ""
-IsWebOnly(path Text, options Texts) Boolean
-	NativeCompiler.IsWebOnly(Web, List(Text)) and NativeCompiler.IsWebOnly(Web, List(Text) + "linux")
-	NativeCompiler.IsWebOnly(Web, List(Text) + "web") is false
-	NativeCompiler.IsWebOnly("Sum.strict", List(Text)) is false
-	Path(path).FileName.text.IndexOf("Web") >= 0 and "web" is not in options
 IsGame(path Text) Boolean
 	NativeCompiler.IsGame("Missing/App/App.strict") is false
 	Release("Compiler/output/Game/obj/Demo").Creat("Compiler/output/Game/Content") is not Error
 	NativeCompiler.IsGame("Compiler/output/Game/Game.strict")
 	NativeCompiler.IsGame("Compiler/output/Game/Demo.strict") is false
+	ContentBuilder.HasPacked and NativeCompiler.IsGame(ContentBuilder.Packed + "/Packed.strict")
 	folder = Path(path).PathOnly.text
-	content = Directory.Exists(folder + "/Content") or File(folder + "/ContentBuild.strict").Exists
+	content = Directory.Exists(folder + "/Content") or ContentBuilder(folder).Source is not ""
 	Path(path).FileName.text is Path(folder).FileName.text + ".strict" and content
 IsLearning(sources Texts) Boolean
 	NativeCompiler.IsLearning(Learning)
@@ -157,9 +155,11 @@ Configure(options Texts, path = "") NativeBuild
 Options(rest Texts) Texts
 	NativeCompiler.Options(("a.strict", ".", "linux")) is ("linux")
 	rest.Length > 2 then rest.Slice(2, rest.Length - 2) else List(Text)
-Executable(root Text) Text
-	NativeCompiler.Executable(".") is "./strict" + Toolchain(Platform.Current, ".").Extension
-	root + "/strict" + Toolchain(Platform.Current, root).Extension
+Executable(root Text, current Text) Text
+	NativeCompiler.Executable(".", "obj/Tests.test.exe") is "./strict" + Toolchain(Platform.Current, ".").Extension
+	NativeCompiler.Executable(".", "C:\\Strict\\strict.stage2.exe") is "C:\\Strict\\strict.stage2.exe"
+	isStrict = Path(current.Replace("\\", "/")).FileName.text.StartsWith("strict")
+	isStrict then current else root + "/strict" + Toolchain(Platform.Current, root).Extension
 Arguments(command Text, rest Texts) Text
 	NativeCompiler.Arguments("build", ("a b.strict", ".")) is "build \"a b.strict\" \".\""
 	mutable text = command

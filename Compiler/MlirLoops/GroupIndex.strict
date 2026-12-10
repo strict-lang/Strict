@@ -1,0 +1,40 @@
+has function EmitFunction
+has position Number
+constant Norming = GroupIndex(EmitFunction(Groups.Norming.function, Float = "f32", Guarded = 2, Group = 11), 7)
+constant Aligning = GroupIndex(EmitFunction(Groups.Aligning.function, Float = "f32", Guarded = 2, Group = 11), 6)
+Floored Texts
+	Norming.Floored.First is "    llvm.store %groupIndex, %r5_e : i64, !llvm.ptr"
+	Norming.Floored.Last is "    llvm.store %one, %r5_q : i64, !llvm.ptr"
+	GroupIndex(EmitFunction(Norming.function, Group = -1), 7).Floored.Length is 0
+	entry = function.method.instructions(position)
+	if entry.kind is not InstructionType.Invoke or entry.texts(1) is not "Floor"
+		return List(Text)
+	source = PayloadDecoder(entry).Instance
+	writer = KindFacts(function).Writer(position, source)
+	if writer < 0 or Matches(writer, InstructionType.Divide) is false
+		return List(Text)
+	ExactMath(function, position).Set("%groupIndex", "%one", "%r" + entry.payload(0))
+Matches(at Number, kind Number) Boolean
+	GroupIndex(EmitFunction(Norming.function, Guarded = -1), 7).Floored.Length is 0
+	GroupIndex(EmitFunction(Norming.function, Float = "f64"), 7).Floored.Length is 0
+	if function.Group < 0 or function.Guarded < 0 or function.Float is not "f32"
+		return false
+	entry = function.method.instructions(at)
+	if entry.kind is not kind
+		return false
+	groups = Groups(function, function.Guarded)
+	writer = groups.Writer(entry.payload(2), at)
+	divisor = function.method.instructions(writer)
+	named = writer >= 0 and divisor.kind is InstructionType.LoadVariableToRegister
+	named and IsDivisor(divisor.texts(0), at) and groups.IsIndex(entry.payload(1), at)
+IsDivisor(name Text, at Number) Boolean
+	size = Groups(function, function.Guarded).Size(function.Group)
+	name is size and KindFacts(function).Store(at, name) <= function.Guarded
+Remainder Texts
+	Aligning.Remainder.First is "    %groupRemainder6 = arith.subi %at, %groupStart : i64"
+	if Matches(position, InstructionType.Modulo) is false
+		return List(Text)
+	temp = "%groupRemainder" + position
+	computed = "    " + temp + " = arith.subi %at, %groupStart : i64"
+	target = "%r" + function.method.instructions(position).payload(3)
+	(List(Text) + computed) + ExactMath(function, position).Set(temp, "%one", target)

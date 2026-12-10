@@ -6,6 +6,8 @@ constant Regexed = TestFiles("Demo/Part.strict", ("constant Letter = Part(1)", "
 constant Listing = TestFiles("Demo/Replays.strict", ("constant Loaded = Replays(Directory.Files(\"Replays\", \"*.replay\"))", "Count Number", "	Count is 1", "	1"))
 constant Marked = TestFiles("Demo/Arena.strict", ("Saved Number slow", "	ArenaProfile.Empty.Saved is not Error", "	1"))
 constant Inside = TestFiles("Compiler/Arena.strict", Saving.lines)
+constant Deeper = TestFiles("Bytecode/Linking/Arena.strict", Saving.lines, Saving.reaching)
+constant Doubled = TestFiles(Saving.path, ("Count Number", Saving.lines(1), Saving.lines(1), "\t1"), Saving.reaching)
 constant Writing = ("Write", "Delete", "Rename", "Saved", "Save")
 constant Listed = ("Files", "Directories", "Create", "Delete")
 constant Hint = ", mark the method slow or keep the data in memory"
@@ -13,7 +15,10 @@ Issues List(ValidationIssue)
 	Saving.Issues.First to Text is "TestMustNotTouchFiles: ArenaProfile.Empty.Saved is not Error" + Hint
 	Saving.Issues.First.Line is 2 and Listing.Issues.First.Line is 1
 	Marked.Issues.Length is 0 and Inside.Issues.Length is 0
-	if Path(Path(path).PathOnly.text).FileName.text is in TypeSource.InternalPackages
+	Deeper.Issues.Length is 0
+	Saving.Issues.Length is 1 and Listing.Issues.First.ruleName is "TestMustNotTouchFiles" and Doubled.Issues.Length is 2
+	TestFiles(Marked.path, Marked.lines, Saving.reaching).Issues.Length is 0
+	if TypeSource.IsInternalPath(path)
 		return List(ValidationIssue)
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))
@@ -36,6 +41,8 @@ Owner(tokens Texts, dot Number) Text
 	Saving.Owner(("ArenaProfile", ".", "Empty", ".", "Saved"), 3) is "ArenaProfile"
 	Saving.Owner(("ImageSaver", "(", "a", ")", ".", "Save"), 4) is "ImageSaver"
 	Saving.Owner(("x", ".", "Saved"), 1) is "Arena"
+	Saving.Owner(("a", "+", "ImageSaver", ".", "Save"), 3) is "ImageSaver"
+	Saving.Owner(("(", "a", ")", ".", "Save"), 3) is "Arena"
 	own = Path(path).FileName.RemoveExtension.text
 	open = tokens(dot - 1) is ")" then Opening(tokens, dot - 1) else -1
 	mutable start = dot - 1
@@ -62,6 +69,8 @@ Touches(code Text) Boolean
 	Saving.Touches("File(path).Write(lines) is not Error") and Saving.Touches("Directory.Files(\"A\").Length > 0")
 	Saving.Touches("File(path).Exists is false") is false and Saving.Touches("Character.Delete is 1") is false
 	Regexed.Issues.Length is 0 and Saving.Touches("ImageSaver(a).Save(b)") is false
+	Saving.Touches("ArenaProfile.Mode is Saved") is false and Saving.Touches("Directory.Exists(\"A\")") is false
+	Saving.Touches("File(path).") is false
 	tokens = Tokenizer(code).Tokens
 	for tokens
 		name = value is "." and index + 1 < tokens.Length then tokens(index + 1) else ""

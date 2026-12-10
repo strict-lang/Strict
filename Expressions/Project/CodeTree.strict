@@ -1,0 +1,115 @@
+has folder Text
+constant Kept = "/obj/Strict.folders"
+constant Depth = 8
+constant Outside = CodeTree("Compiler/output/Missing")
+constant Ignored = "Examples/ProjectRule/Debug"
+Folders Texts slow
+	CodeTree("./Math").Folders is List(Text) + "./Math"
+	"./Examples/NativeAdd" is in CodeTree("./Examples").Folders and "." is in CodeTree(".").Folders
+	Directory.Create(Ignored) is not Error and File(Ignored + "/Kept.strict").Write("has number") is not Error
+	CodeTree("./Examples/ProjectRule").Folders is ("./Examples/ProjectRule", "./Examples/ProjectRule/Validators")
+	Directory.Create("Compiler/output/Targeted") is not Error
+	Directory.Create("Compiler/output/Targeted/Code") is not Error
+	File("Compiler/output/Targeted/Code/Kept.strict").Write("has number") is not Error
+	CodeTree("Compiler/output/Targeted").Folders is List(Text) + "Compiler/output/Targeted/Code"
+	Collect(SeenList)
+SeenList Texts slow
+	Outside.SeenList is ("+.")
+	rules = Rules
+	stamp = rules + " " + File(rules).Modified
+	kept = Recall(stamp)
+	seen = rules is "" then List(Text) + "-." else Seen(List(Text) + ".", kept)
+	if Tracking.Unknown is in seen or "-." is in seen
+		return Seen(List(Text) + ".", List(Text), true)
+	if seen is not kept
+		Remember(stamp, seen)
+	seen
+SeenFolders Texts slow
+	"." is in CodeTree(".").SeenFolders
+	for SeenList
+		if value.StartsWith("+")
+			Full(value.Substring(1))
+Rules Text slow
+	CodeTree("./Math").Rules is "./Math/../.gitignore" and CodeTree(".").Rules is "./.gitignore"
+	CodeTree(Directory.Temporary).Rules is ""
+	mutable root = folder
+	for Depth
+		if Directory.Exists(root + "/.git") or File(root + "/.git").Exists
+			return root + "/.gitignore"
+		root = root + "/.."
+	""
+Recall(stamp Text) Texts slow
+	Outside.Recall("a 1").Length is 0
+	CodeTree("Compiler/output").Remember("a 1", ("+.", "-B")) is not Error
+	CodeTree("Compiler/output").Recall("a 1") is ("+.", "-B")
+	CodeTree("Compiler/output").Recall("a 2").Length is 0
+	lines = File(folder + Kept).Exists then File(folder + Kept).ReadLines else List(Text)
+	lines.Length > 0 and lines.First is stamp then lines.Slice(1, lines.Length - 1) else List(Text)
+Remember(stamp Text, seen Texts) slow
+	CodeTree("Compiler/output").Remember("a 1", ("+.", "-B")) is not Error
+	if Directory.Exists(folder + "/obj") is false
+		Directory.Create(folder + "/obj")
+	File(folder + Kept).Write(List(Text) + stamp + seen)
+Seen(candidates Texts, known Texts, isPlain = false) Texts slow
+	Outside.Seen(List(Text), List(Text)).Length is 0
+	Outside.Seen(List(Text) + "A", List(Text) + "-A") is ("-A")
+	Outside.Seen(List(Text) + "A", List(Text)) is (Tracking.Unknown)
+	CodeTree("./Math").Seen(List(Text) + ".", List(Text), true) is ("+.")
+	if candidates.Length is 0
+		return List(Text)
+	verdicts = Judge(candidates, known, isPlain)
+	verdicts + Seen(Children(verdicts), known, isPlain)
+Judge(candidates Texts, known Texts, isPlain = false) Texts slow
+	Outside.Judge(("A", "B"), ("+A", "-B")) is ("+A", "-B")
+	Outside.Judge(("A", "B"), List(Text), true) is ("+A", "+B")
+	Outside.Judge(List(Text) + "A", List(Text)) is (Tracking.Unknown)
+	CodeTree(".").Judge(("Math", "obj"), List(Text)) is ("+Math", "-obj")
+	asked = isPlain then List(Text) else Fresh(candidates, known)
+	ignored = asked.Length is 0 then List(Text) else Ask(asked)
+	if Tracking.Unknown is in ignored
+		return List(Text) + Tracking.Unknown
+	for candidates
+		"-" + value is in known or value is in ignored then "-" + value else "+" + value
+Fresh(candidates Texts, known Texts) Texts
+	Outside.Fresh(("A", "B", "C"), ("+A", "-B")) is ("C")
+	for candidates
+		if "+" + value is not in known and "-" + value is not in known
+			value
+Ask(places Texts) Texts slow
+	CodeTree(".").Ask(("Math", "obj", Ignored)) is ("obj", Ignored)
+	CodeTree(".").Ask(List(Text) + "Math").Length is 0
+	Outside.Ask(List(Text) + "A") is (Tracking.Unknown)
+	paths = "\"" + Text.Combine(places, "\" \"") + "\""
+	asked = Process.RunTool("git", "-C \"" + folder + "\" -c core.quotePath=false check-ignore -- " + paths)
+	asked.exitCode is 0 or asked.exitCode is 1 then asked.Output.Lines else List(Text) + Tracking.Unknown
+Children(verdicts Texts) Texts slow
+	CodeTree("./Examples").Children(("-.", "-NativeAdd")).Length is 0
+	"NativeAdd" is in CodeTree("./Examples").Children(List(Text) + "+.")
+	CodeTree(".").Children(List(Text) + "+Content").Length is 0
+	mutable found = List(Mutable(Text))
+	for verdicts
+		place = value.Substring(1)
+		if value.StartsWith("+") and Tracking.IsData(place.Split("/").Last, Full(place)) is false
+			found = found + Inside(place)
+	found
+Inside(place Text) Texts slow
+	"NativeAdd" is in CodeTree("./Examples").Inside(".")
+	"Compiler/MlirBase" is in CodeTree(".").Inside("Compiler")
+	"Compiler/obj" is not in CodeTree(".").Inside("Compiler")
+	for Directory.Directories(Full(place))
+		name = Path(value.Replace("\\", "/")).FileName.text
+		if Tracking.IsNamed(name)
+			place is "." then name else place + "/" + name
+Full(place Text) Text
+	CodeTree("./A").Full(".") is "./A" and CodeTree("./A").Full("B/C") is "./A/B/C"
+	place is "." then folder else folder + "/" + place
+Collect(seen Texts) Texts slow
+	CodeTree(".").Collect(("+Math", "-Examples", "+.", "+Compiler/obj")) is (".", "./Math")
+	CodeTree(".").Collect(("+Compiler/Mlir", "+Math", "+Compiler")) is ("./Compiler", "./Compiler/Mlir", "./Math")
+	mutable keys = List(Mutable(Text))
+	for seen
+		if value.StartsWith("+")
+			keys.Add(value.Substring(1) + "/")
+	for keys.Sorted
+		if Directory.Files(Full(value.Substring(0, value.Length - 1)), "*.strict").Length > 0
+			Full(value.Substring(0, value.Length - 1))

@@ -1,0 +1,6 @@
+mutable marks Numbers
+Mark(at Number, amount Number) Number
+	Marks((0, 0)).Mark(1, 5) is 5
+	for Range(at, at + 1)
+		marks(value) = amount
+	marks(at)

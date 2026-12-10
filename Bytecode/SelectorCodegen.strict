@@ -1,13 +1,13 @@
 has values ValueCodegen
 constant Plain = SelectorCodegen(ValueCodegen.Plain)
-constant One = SyntaxNode("Number", "1")
-constant IsOne = SyntaxNode("Binary", "is", (One, One))
-constant Typed = SyntaxNode("Binary", "is", List(SyntaxNode) + SyntaxNode("Identifier", "x"))
-constant Taken = SyntaxNode("Binary", "then", (One, One), 3)
+constant One = Node("Number", "1")
+constant IsOne = Node("Binary", "is", (One, One))
+constant Typed = Node("Binary", "is", List(Node) + Node("Identifier", "x"))
+constant Taken = Node("Binary", "then", (One, One), 3)
 constant Cased = Plain.Case(IsOne, Taken, CodeBlock.Empty)
-constant ACase = SyntaxNode("Binary", "then", (SyntaxNode("Identifier", "A"), One))
+constant ACase = Node("Binary", "then", (Node("Identifier", "A"), One))
 constant Picked = BodyParser("Pick Number", "\tif 2 is", "\t\t1 then 10", "\t\t2 then 20").Block(1, 1).children(0)
-Select(node SyntaxNode, block CodeBlock) CodeBlock
+Select(node Node, block CodeBlock) CodeBlock
 	Plain.Select(Picked, CodeBlock.Empty).instructions.Length is 14
 	Plain.Case(Typed, ACase, CodeBlock.Empty.Declare("x", "B")).instructions.Length is 0
 	mutable result = block
@@ -17,23 +17,23 @@ Select(node SyntaxNode, block CodeBlock) CodeBlock
 			result = Case(node.children(0), value, result.At(block.register))
 			isDecided = TypeCase(node.children(0), value, block) is "true"
 	result
-Case(selector SyntaxNode, line SyntaxNode, block CodeBlock) CodeBlock
-	Plain.Case(IsOne, SyntaxNode("ElseValue", "", One), CodeBlock.Empty).instructions.Length is 2
+Case(selector Node, line Node, block CodeBlock) CodeBlock
+	Plain.Case(IsOne, Node("ElseValue", "", One), CodeBlock.Empty).instructions.Length is 2
 	(Cased.instructions.Length, Cased.instructions(5).line) is (7, 3)
 	typed = TypeCase(selector, line, block)
 	if typed is "false"
 		return block
 	isElse = line.Kind is "ElseValue" or typed is "true"
-	comparison = SyntaxNode("Binary", selector.text, (selector.children(0), line.children(0)))
+	comparison = Node("Binary", selector.text, (selector.children(0), line.children(0)))
 	condition = isElse then block else OperatorCodegen(values).Condition(comparison, block)
 	generated = ErrorCodegen(values).Handle(line.children.Last, condition)
 	added = generated.Add(InstructionEntry.Return(generated.Result))
 	returned = MethodCodegen(values).Line(added, condition.instructions.Length, line.line)
 	isElse then returned else returned.Add(InstructionEntry.Jump(InstructionType.JumpEnd, condition.nextId - 1))
-TypeCase(selector SyntaxNode, line SyntaxNode, block CodeBlock) Text
+TypeCase(selector Node, line Node, block CodeBlock) Text
 	Plain.TypeCase(Typed, ACase, CodeBlock.Empty.Declare("x", "A")) is "true"
 	Plain.TypeCase(Typed, ACase, CodeBlock.Empty.Declare("x", "B")) is "false"
-	Plain.TypeCase(IsOne, SyntaxNode("Binary", "then", (One, One)), CodeBlock.Empty) is ""
-	Plain.TypeCase(Typed, SyntaxNode("ElseValue", "", ACase.children), CodeBlock.Empty.Declare("x", "B")) is ""
-	comparison = SyntaxNode("Binary", selector.text, (selector.children(0), line.children(0)))
+	Plain.TypeCase(IsOne, Node("Binary", "then", (One, One)), CodeBlock.Empty) is ""
+	Plain.TypeCase(Typed, Node("ElseValue", "", ACase.children), CodeBlock.Empty.Declare("x", "B")) is ""
+	comparison = Node("Binary", selector.text, (selector.children(0), line.children(0)))
 	line.Kind is "ElseValue" then "" else OperatorCodegen(values).Decide(comparison, block)

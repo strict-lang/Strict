@@ -1,6 +1,6 @@
 has lines Texts
 has typeName = "Sample"
-has inference Expressions/TypeInference = TypeInference.NoInference
+has inference TypeInference = TypeInference.NoInference
 constant Mapped = AccumulatedLoops(("Doubled(numbers Numbers) Numbers", "	Doubled((1, 2)) is (2, 4)", "	mutable doubled = List(Mutable(Number))", "	for numbers", "		doubled.Add(value * 2)", "	doubled"))
 constant Filtered = AccumulatedLoops(("Evens(numbers Numbers) Numbers", "	Evens((1, 2)) is (2)", "	mutable evens = List(Number)", "	for numbers", "		if value % 2 is 0", "			evens = evens + value", "	evens"))
 constant Unique = AccumulatedLoops(("Kept(numbers Numbers) Numbers", "	Kept((1, 1)) is (1)", "	mutable kept = List(Number)", "	for numbers", "		if value is not in kept", "			kept = kept + value", "	kept"))
@@ -8,7 +8,13 @@ constant Joining = ("Joined(texts Texts) Texts", "	Joined((\"a\")) is (\"a\")", 
 constant Joined = AccumulatedLoops(Joining)
 constant OwnJoined = AccumulatedLoops(("All Texts", "	mutable all = List(Text)", "	for 2", "		all = all + Pair", "	all", "Pair Texts", "	(\"a\", \"b\")"))
 constant Summed = AccumulatedLoops(("Running(numbers Numbers) Numbers", "	Running((1, 2)) is (1, 3)", "	mutable sums = List(Number)", "	for numbers", "		sums = sums + (sums.Last + value)", "	sums"))
+constant Start = ("A Numbers", "\tmutable all = List(Number)")
+constant Adding = Start + ("\tfor 2", "\t\tall.Add(1)")
+constant Texted = ("J(texts Texts) Texts", "\tmutable all = List(Text)", "\tfor texts")
+constant Both = ("B(texts Texts) Texts", "\tmutable first = List(Text)", "\tfirst = first + texts") + Texted.Slice(1, 2)
 Issues List(ValidationIssue)
+	AccumulatedLoops(("A Numbers", "\tmutable all = start", "\tfor 2", "\t\tall.Add(1)", "\tall")).Issues.Length is 0
+	AccumulatedLoops(("A Numbers", "\tlet all = List(Number)", "\tfor 2", "\t\tall.Add(1)", "\tall")).Issues.Length is 0
 	Mapped.Issues.First to Text is "AccumulatingLoopMustBeForExpression: " + Mapped.Loop(2)
 	Mapped.Issues.First.Line is 3 and Filtered.Issues.First.Line is 3 and Summed.Issues.Length is 0
 	Unique.Issues.Length is 0 and Joined.Issues.Length is 0
@@ -21,8 +27,13 @@ Issues List(ValidationIssue)
 			ValidationIssue("AccumulatingLoopMustBeForExpression", found, index + 1)
 Loop(at Number) Text
 	Mapped.Loop(2) is "doubled, write for numbers with value * 2 as its body" and Summed.Loop(2) is ""
+	AccumulatedLoops(Adding + "\tall").Loop(1) is "all, write for 2 with 1 as its body"
+	AccumulatedLoops(Start).Loop(1) is "" and AccumulatedLoops(Adding).Loop(1) is ""
+	AccumulatedLoops(Start + ("\tif ready", "\t\tall.Add(1)", "\tall")).Loop(1) is ""
+	AccumulatedLoops(Adding + "\tall.Length").Loop(1) is ""
+	AccumulatedLoops(Adding + ("\tall", "\tLog(1)")).Loop(1) is ""
 	name = Tokenizer(lines(at).Trim).Tokens(1)
-	isFiltered = at + 4 < lines.Length then lines(at + 2).StartsWith("		if ") else false
+	isFiltered =at + 4 < lines.Length then lines(at + 2).StartsWith("		if ") else false
 	body = isFiltered then 3 else 2
 	isShaped = at + body + 1 < lines.Length and lines(at + 1).StartsWith("	for ")
 	isEnded = isShaped then lines(at + body + 1) is "	" + name and IsLast(at + body + 1) else false
@@ -32,6 +43,9 @@ Loop(at Number) Text
 	element is "" then "" else name + ", write " + lines(at + 1).Trim + " with " + element + " as its body"
 IsJoined(at Number) Boolean
 	Joined.IsJoined(4) and Mapped.IsJoined(4) is false
+	AccumulatedLoops(Both + ("\t\tall = all + value", "\tall")).IsJoined(5) is false
+	AccumulatedLoops(Texted + ("\t\tall.Add(value + texts)", "\tall")).IsJoined(3) is false
+	AccumulatedLoops(List(Text) + "has kept List(Text)" + Texted + ("\t\tall = all + kept", "\tall")).IsJoined(4)
 	for MethodBodies(typeName, TypeShape(lines), inference).Statements
 		if value.line is at and value.statement.Kind is "Reassignment"
 			added = value.statement.children(1)
@@ -40,16 +54,17 @@ IsJoined(at Number) Boolean
 			type = own is "" then inferred else own
 			return type is "" then false else type.StartsWith("List(") or inference.types.IsPlural(type)
 	false
-OwnType(node SyntaxNode) Text
-	OwnJoined.OwnType(SyntaxNode("Identifier", "Pair")) is "Texts"
-	OwnJoined.OwnType(SyntaxNode("Identifier", "Missing")) is ""
+OwnType(node Node) Text
+	OwnJoined.OwnType(Node("Identifier", "Pair")) is "Texts"
+	OwnJoined.OwnType(Node("Identifier", "Missing")) is ""
+	AccumulatedLoops(("", "Pair Texts")).OwnType(Node("Identifier", "Pair")) is "Texts"
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is node.text
 			return HeaderTokens(Tokenizer(value).Tokens).ReturnType
 	""
 IsLast(at Number) Boolean
-	Mapped.IsLast(5) and Mapped.IsLast(3) is false
+	Mapped.IsLast(5) and Mapped.IsLast(3) is false and OwnJoined.IsLast(4)
 	at + 1 is lines.Length then true else lines(at + 1).StartsWith("	") is false
 Element(line Text, name Text, depth Number) Text
 	Mapped.Element("		doubled.Add(value * 2)", "doubled", 2) is "value * 2"
@@ -57,9 +72,12 @@ Element(line Text, name Text, depth Number) Text
 	Mapped.Element("		all = all + (a) + (b)", "all", 2) is ""
 	Mapped.Element("		all = all + a + B(a)", "all", 2) is "" and Mapped.Element("		all.Add(a + 1)", "all", 2) is "a + 1"
 	Mapped.Element("		sums = sums + (sums.Last + value)", "sums", 2) is ""
+	Mapped.Element("\t\tall.Add(value).Length", "all", 2) is "" and Mapped.Element("\t\t\tall.Add(value)", "all", 2) is ""
+	Mapped.Element("\t\tall = all + B(a)", "all", 2) is "B(a)" and Mapped.Element("\t\tall.Add((a, b))", "all", 2) is ""
+	Mapped.Element("\t\tOther.Add(value)", "all", 2) is "" and Mapped.Element("\t\tall = all + all.Last", "all", 2) is ""
 	indent = BodyParser.Indent(line)
 	code = line.Trim
-	isAdded = code.StartsWith(name + ".Add(") and code.EndsWith(")")
+	isAdded =code.StartsWith(name + ".Add(") and code.EndsWith(")")
 	added = isAdded then code.Substring(name.Length + 5, code.Length - name.Length - 6) else ""
 	joined = code.StartsWith(name + " = " + name + " + ") then code.Substring(name.Length * 2 + 6) else ""
 	element = added is "" then joined else added
@@ -67,6 +85,7 @@ Element(line Text, name Text, depth Number) Text
 	indent is depth and isListed is false and name is not in Tokenizer(element).Tokens then element else ""
 IsSeveral(joined Text) Boolean
 	Mapped.IsSeveral("a + B(a)") and Mapped.IsSeveral("B(a + 1)") is false and Mapped.IsSeveral("") is false
+	Mapped.IsSeveral("B(a) + c")
 	mutable depth = 0
 	for Tokenizer(joined).Tokens
 		depth = value is "(" then depth + 1 else value is ")" then depth - 1 else depth

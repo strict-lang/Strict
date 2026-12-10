@@ -3,4 +3,5 @@ has vault Vault
 constant Test = Service(MockCheck, MemoryVault)
 IsStored(name Text) Boolean
 	Test.IsStored("ok")
+	Test.IsStored("real") is false and Service(MockCheck, RealVault("x")).IsStored("ok") is false
 	checker.IsChecked(name) and vault.IsBound(name)

@@ -13,7 +13,7 @@ has queries Numbers = List(Number)
 has hybrid Hybrid = Hybrid.None
 has starts Numbers = List(Number)
 has inputs Numbers = List(Number)
-constant Epsilon = 0.000001
+constant Epsilon = RmsNorm.Epsilon
 constant Tiny = Qwen3Block.Loaded(Gguf("NeuralNetworks/tinyqwen3.gguf"), "blk.0.", 2, Basis.None)
 Loaded(model Gguf, prefix Text, queryHeads Number, basis Basis) Qwen3Block
 	Tiny.attention.weights.Length is 16
@@ -56,9 +56,9 @@ Cached(input Numbers, rotation Numbers, bits Number, sequences = 1) Qwen3Block
 	combined = experts.basis.Sums(attention.weights, attention.biases, Normalize(input, 0, input.Length, attentionNorm))
 	size = queryNorm.Length
 	tokens = input.Length / attention.weights.First.Length
-	queried = Rotate(combined, 0, tokens * heads * size, queryNorm, rotation)
+	queried = Rotate(combined, tokens * heads * size, queryNorm, rotation)
 	width = groups * size
-	keyed = Sequence(Rotate(combined, heads * size, tokens * width, keyNorm, rotation), sequences, tokens, width)
+	keyed = Sequence(Rotate(combined, tokens * width, keyNorm, rotation, heads * size), sequences, tokens, width)
 	columns = Batch.Columns(combined, combined.Length / tokens, (heads + groups) * size, width)
 	valued = Sequence(columns, sequences, tokens, width)
 	block = Qwen3Block(value, queries = queried, hybrid = hybrid.Opened(combined, tokens, (heads + 2 * groups) * size))
@@ -92,46 +92,18 @@ Interleave(cache Numbers, count Number) Numbers
 	block = count * stride
 	for cache.Length * count
 		cache((index / block).Floor * stride + index % stride)
-Rotate(input Numbers, start Number, count Number, weights Numbers, rotation Numbers) Numbers
-	Tiny.Rotate((3, 4, 0, 1), 0, 4, (1, 2), (1, 1, -1, 1)).First.IsNearlyEqual(-1.41421351)
+Rotate(input Numbers, count Number, weights Numbers, rotation Numbers, start = 0) Numbers
+	Tiny.Rotate((3, 4, 0, 1), 4, (1, 2), (1, 1, -1, 1)).First.IsNearlyEqual(-1.41421351)
 	size = weights.Length
-	scales = HeadScales(input, start, count, size, rotation.Length)
+	scales = RmsNorm(input).HeadScales(start, count, size, rotation.Length)
 	for count
 		head = (index / size).Floor
 		token = (head * rotation.Length / count / 2).Floor
 		within = index % size
-		first = token * Gap(input, count, size, rotation.Length) + start + head * size
+		first = token * RmsNorm.Gap(input, count, size, rotation.Length) + start + head * size
 		partner = (within + size / 2) % size
 		own = input(first + within) * weights(within) * rotation(token * 2 * size + within)
 		(own + (input(first + partner) * weights(partner) * rotation((token * 2 + 1) * size + within))) * scales(head)
-HeadScales(input Numbers, start Number, count Number, size Number, rotations Number) Float32s
-	Tiny.HeadScales((3, 4, 0, 1), 0, 4, 2, 4)(1).IsNearlyEqual(1.41421215)
-	perRotation = count / rotations
-	for count / size
-		first = (index / perRotation / 2).Floor * Gap(input, count, size, rotations) + start + index * size
-		Normalization.Scale(Normalization.Square(input, first, size), size, Epsilon)
-Gap(input Numbers, count Number, size Number, rotations Number) Number
-	Tiny.Gap((1, 2, 3, 4, 5, 6), 2, 2, 4) is 4
-	(input.Length - count) / rotations * size * 2
-Normalize(input Numbers, start Number, count Number, weights Numbers) Numbers
-	Tiny.Normalize((3, 4), 0, 2, (1, 2)).First.IsNearlyEqual(0.848528)
-	Tiny.Normalize((3, 4, 0, 1), 0, 4, (1, 2)).Last.IsNearlyEqual(2.828424)
-	Tiny.Normalize((3, 4, 0, 1), 2, 2, (1, 2)).Last.IsNearlyEqual(2.828424)
-	Tiny.Normalize((3, 4, 0, 1), 2, 2, List(Number)) is (0, 1)
-	size = weights.Length
-	part = start is 0 and count is input.Length then input else Safetensors.Part(input, start, count, 1)
-	if size is 0
-		return part
-	for count
-		squares = Normalization.Square(part, (index / size).Floor * size, size)
-		part(index) * weights(index % size) * Normalization.Scale(squares, size, Epsilon)
-Scales(input Numbers, size Number, epsilon Number) Float32s
-	Tiny.Scales((3, 4, 0, 1), 2, Epsilon)(1).IsNearlyEqual(1.41421215)
-	constant WebParts = 32
-	if Process.OperatingSystem is "Web" and size % WebParts is 0
-		return Normalization.Chunk(input, size, epsilon, WebParts)
-	for input.Length / size
-		Normalization.Scale(Normalization.Square(input, index * size, size), size, epsilon)
 Output(input Numbers, sequences Number) Numbers
 	Tiny.Cached(Tiny.mlpNorm, Tiny.mlpNorm, 32).Output(Tiny.attentionNorm, 1).Length is 8
 	attended = experts.basis.Sums(projection.weights, input, Scale(Merge(sequences)))
@@ -148,3 +120,9 @@ Scale(merged Numbers) Numbers
 	width = inputs.Length
 	for merged
 		value * inputs(index % width)
+Normalize(input Numbers, start Number, count Number, weights Numbers) Numbers
+	Qwen3Block.Normalize((3, 4, 0, 1), 2, 2, List(Number)) is (0, 1)
+	RmsNorm.Normalize(input, start, count, weights)
+Scales(input Numbers, size Number, epsilon Number) Float32s
+	Qwen3Block.Scales((3, 4, 0, 1), 2, Epsilon) is RmsNorm.Scales((3, 4, 0, 1), 2, Epsilon)
+	RmsNorm.Scales(input, size, epsilon)

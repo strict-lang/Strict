@@ -1,0 +1,44 @@
+has function EmitFunction
+constant Number = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number")
+constant Pinged = InstructionEntry.Invoke(1, ("Strict/Counting", "Twice", "Strict/Number", "number"), List(Number) + 0, -1)
+constant Counting = MethodEntry("Count", List(MemberEntry) + TailCalls.Counted, "Strict/Number", (Number, Pinged, InstructionEntry.Return(1)))
+constant Twice = MethodEntry("Twice", List(MemberEntry) + TailCalls.Counted, "Strict/Number", (Number, TailCalls.Again, InstructionEntry.Return(1)))
+constant Pair = TypeEntry("Strict/Counting", List(MemberEntry), (Counting, Twice))
+constant Mutual = EmitFunction(List(TypeEntry) + Pair, Pair, Counting)
+constant Cycle = ReuseCycle(Mutual)
+constant Sealed = "sealed|"
+constant Recalling = MethodEntry(TailCalls.Counting, instructions = (Reuse.Elapsed, TailCalls.Again, InstructionEntry.Return(1)))
+Reaching(inspected EmitFunction, depth Number) List(EmitFunction)
+	Cycle.Reaching(Mutual, 0).Length is 2 and Cycle.Reaching(Mutual, 2).Length is 0
+	ReuseCycle(Reuse.Counting).Reaching(Reuse.Counting, 0).Length is 1
+	ReuseCycle(Reuse.Counting).Reaching(EmitFunction(Reuse.Counting, method = Reuse.Plain), 0).Length is 0
+	own = TypeEntry.ShortName(function.type.Name)
+	mutable found = List(Mutable(EmitFunction))
+	for inspected.method.instructions
+		if value.kind is InstructionType.Invoke and value.texts.Length > 1 and TypeEntry.ShortName(value.texts(0)) is own
+			found = found + Path(inspected, index, depth)
+	found
+Path(inspected EmitFunction, at Number, depth Number) List(EmitFunction)
+	Cycle.Path(Mutual, 1, 0).Length is 2 and Cycle.Path(Mutual, 1, 2).Length is 0
+	Cycle.Path(EmitFunction(Mutual, method = Twice), 1, 1).Length is 1
+	if Reuse(function).IsItself(inspected.method.instructions(at))
+		return List(EmitFunction) + inspected
+	callees = depth < 2 then CalleeGraph(inspected.types).Call(inspected, at) else List(EmitFunction)
+	path = callees.Length > 0 then Reaching(callees.First, depth + 1) else List(EmitFunction)
+	path.Length > 0 then path + inspected else path
+IsPure(cycle List(EmitFunction)) Boolean
+	Cycle.IsPure(Cycle.Reaching(Mutual, 0)) and ReuseCycle(Reuse.Counting).IsPure(List(EmitFunction))
+	Cycle.IsPure(List(EmitFunction) + Purity.Writing) is false
+	members = cycle.Length > 0 then cycle else List(EmitFunction) + function
+	safe = Safe(members)
+	for members
+		checked = EmitFunction(value, safeCalls = safe)
+		if Purity(checked, 0).IsPureMethod(checked, 1) is false
+			return false
+	true
+Safe(members List(EmitFunction)) Dictionary(Text, Number)
+	Cycle.Safe(Cycle.Reaching(Mutual, 0)).Length is 2
+	mutable safe = Dictionary(Text, Number)
+	for members
+		safe(value.Symbol) = 1
+	safe

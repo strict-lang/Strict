@@ -1,0 +1,40 @@
+has output Text
+has exitCode Number
+has types List(TypeEntry)
+constant Line = "Test too slow: A(1) is 1 in Run at A.strict:line 2"
+constant Stopped = " (stopped, "
+constant Runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
+constant Late = TestCounts("Test passed: a\nTest failed: b\n" + Line + " (300 ms)", 2, Runners)
+constant Ended = TestCounts("Test failed: b\n" + Line + Stopped + "the rest", 1, Runners)
+Count(start Text) Number
+	Late.Count("Test passed: ") is 1 and Late.Count("Test") is 3
+	Late.Count("Other") is 0
+	mutable count = 0
+	for output.Lines
+		if value.StartsWith(start)
+			count = count + 1
+	count
+IsStopped Boolean
+	Ended.IsStopped
+	Late.IsStopped is false
+	TestCounts(Stopped, 0, Runners).IsStopped is false
+	for output.Lines
+		if value.StartsWith("Test too slow: ") and value.IndexOf(Stopped) > 0
+			return true
+	false
+Started Number
+	Late.Started is 3
+	TestCounts("", 0, List(TypeEntry) + TypeEntry.HelloLogger).Started is 0
+	mutable count = 0
+	for types
+		count = count + SlowTests.Count(value)
+	count
+Summary(path Text) Text
+	Late.Summary("A.strict") is "1 tests failed, 1 too slow, 0 not judged in A.strict"
+	Ended.Summary("A.strict") is "1 tests failed, 1 too slow, 1 not judged in A.strict"
+	TestCounts("Test failed: b", 1, Runners).Summary("A.strict") is "1 tests failed in A.strict"
+	slow = Count("Test too slow: ")
+	if slow is 0
+		return Execute.Summary(exitCode, path, true, 0, 0, Started)
+	failed = IsStopped then Count("Test failed: ") + Count("Test error: ") + slow else exitCode
+	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)

@@ -1,0 +1,10 @@
+has gate Gate
+Confirm(payload Text) Text
+	Lobby(MockGate).Confirm("x") is "mock x"
+	Lobby(RealGate("s")).Confirm("x") is "real s x"
+	Lobby(Picker("a").Gates(false)).Confirm("x") is "real a x"
+	gate.Confirm(payload)
+Start(name Text) Text
+	Lobby(RealGate("s")).Start("a") is "real start s a"
+	Lobby(MockGate).Start("a") is "mock start a"
+	gate.Start(name)

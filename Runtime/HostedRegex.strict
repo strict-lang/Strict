@@ -1,4 +1,5 @@
 has call Invocation
+constant Type = "Strict/Regex/Regex"
 constant Names = ("IsMatch", "Find", "FindAll", "Groups", "Replace", "Split")
 constant Digits = VmValue.OfText("-?\\d+")
 constant Matching = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "IsMatch", "Strict/Boolean", "text"), 0, 0), List(VmValue) + VmValue.OfText("x = 35"), Digits)
@@ -8,25 +9,53 @@ constant Splitting = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex"
 constant Replacing = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Replace", "Strict/Text", "text", "replacement"), (0, 1), 0), (VmValue.OfText("a1b22"), VmValue.OfText("#")), Digits)
 constant Searching = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Find", "Strict/Text", "text"), 0, 0), List(VmValue) + VmValue.OfText("x -7 y"), Digits)
 constant Texting = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "Find", "Strict/Text", "text"), 0, 0), List(VmValue) + VmValue.OfText("x"), Digits)
+constant Constructing = InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "from", "Strict/Regex/Regex", "text"), 0, 0)
+constant Building = Invocation(Constructing, List(VmValue) + VmValue.OfText("ab+c"), VmValue.None)
+constant Built = HostedRegex(Building).Result
+constant Stepped = HostedRegex(Building).Step(MatchStep.NotNewLine)
 constant Machining = Invocation(Matching, entry = InstructionEntry(Matching.entry, texts = ("Strict/Regex/Regex", "Machine")))
+Create(pattern Text) VmValue
+	Built.kind is "Strict/Regex/Regex" and Built.Member(0).text is "ab+c" and Built.Member(2).text is "ab"
+	Built.Member(1).items.Length is Regex("ab+c").steps.Length
+	HostedRegex(Invocation(Matching.entry, List(VmValue) + VmValue.OfText("xabbc"), Built)).Result.IsTrue
+	HostedRegex(Building).Create("(").kind is "Strict/Error"
+	HostedRegex(Building).Create("(\\w+)=").Member(3).number is Regex("(\\w+)=").firstStep
+	regex = Regex(pattern)
+	if regex is Error
+		return VmValue.OfError("InvalidPattern")
+	mutable steps = List(Mutable(VmValue))
+	for regex.steps
+		steps.Add(Step(value))
+	found = VmValue.OfNumber(regex.firstStep)
+	VmValue(Type, 0, "", (VmValue.OfText(pattern), VmValue.OfList(steps), VmValue.OfText(regex.prefix), found))
+Step(step MatchStep) VmValue
+	Stepped.kind is "Strict/Regex/MatchStep" and Stepped.Member(0).number is MatchStep.Consume
+	Stepped.Member(1).items.Length is 2 and Stepped.Member(1).items.First.number is 10 and Stepped.Member(2).IsTrue
+	HostedRegex(Building).Step(MatchStep(MatchStep.Split, List(Number), false, 3, 5)).Member(4).number is 5
+	consumed = (VmValue.OfNumber(step.Kind), Foreign(call, List(TypeEntry)).Elements(step.ranges))
+	jumps = (VmValue.OfBoolean(step.isNegated), VmValue.OfNumber(step.First), VmValue.OfNumber(step.Second))
+	VmValue("Strict/Regex/MatchStep", 0, "", consumed + jumps)
 IsHosted Boolean
+	HostedRegex(Building).IsHosted and HostedRegex(Invocation(Constructing, List(VmValue), VmValue.None)).IsHosted
 	HostedRegex(Matching).IsHosted and HostedRegex(Replacing).IsHosted
 	HostedRegex(Texting).IsHosted is false
 	HostedRegex(Machining).IsHosted is false
-	call.TypeName is "Strict/Regex/Regex" and call.MethodName is in Names
+	call.TypeName is Type and (call.MethodName is in Names or call.MethodName is "from" and call.Count is 1)
 Result VmValue
 	HostedRegex(Matching).Result.IsTrue and HostedRegex(Searching).Result.text is "-7"
 	HostedRegex(Finding).Result.items.Last.text is "-22" and HostedRegex(Replacing).Result.text is "a#b#"
 	HostedRegex(Grouping).Result.items.Last.text is "b" and HostedRegex(Splitting).Result.items.Last.text is "b"
-	regex = Regex(call.Instance.Member(0).text)
 	text = call.Arguments.First.text
+	if call.MethodName is "from"
+		return Create(text)
+	regex = Regex(call.Instance.Member(0).text)
 	if call.MethodName is "IsMatch"
 		return VmValue.OfBoolean(regex.IsMatch(text))
 	if call.MethodName is "Find"
 		return VmValue.OfText(regex.Find(text))
 	if call.MethodName is "Replace"
 		return VmValue.OfText(regex.Replace(text, call.Arguments.Last.text))
-	Hosted(call).Values(call.MethodName is "FindAll" then regex.FindAll(text) else SplitText(regex, text))
+	TextEdits.Values(call.MethodName is "FindAll" then regex.FindAll(text) else SplitText(regex, text))
 SplitText(regex Regex, text Text) Texts
 	HostedRegex(Splitting).SplitText(Regex("\\d"), "a1b") is ("a", "b")
 	call.MethodName is "Groups" then regex.Groups(text) else regex.Split(text)

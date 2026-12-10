@@ -4,17 +4,19 @@ constant MaxMs = 400
 constant ConvA = ("has logger", "Filled(count Number) Numbers", "	GpuConvolution(Logger).Filled(2) is (-0.5, -0.375)", "	for count", "		(index % 8) / 8 - 0.5")
 constant ConvB = ("Checked(name Text, convolved Convolved) Number", "	GpuConvolution(Logger).Checked(\"tiny\", Convolved((1, 2, 3, 4), (1, 0), (0, 0, 0, 0, 1, 0, 0, 0, 0), (2, 2, 1, 1, 0, 1))) is 0", "	let warm = convolved.Summed(0)")
 constant ConvC = ("	let before = Process.Elapsed", "	let summed = convolved.Summed", "	let last = summed(summed.Length - 1)", "	let milliseconds = ((Process.Elapsed - before) * 1000).Round(1)")
-constant ConvD = ("	let pixel = convolved.shape(0) * convolved.shape(1) - 1", "	let expected = convolved.Tapped(pixel, convolved.shape(3) - 1)", "	let difference = (last - expected).Absolute.Round(4)")
+constant ConvD = ("	let pixel = convolved.shape(0) * convolved.shape(1) - 1", "	let expected = convolved.Tap(pixel, convolved.shape(3) - 1)", "	let difference = (last - expected).Absolute.Round(4)")
 constant ConvE = ("	logger.Log(name + \" \" + milliseconds + \" ms, difference \" + difference + \" of \" + expected.Absolute.Round(4))", "	0")
-constant ConvF = ("Run Number", "	let few = Convolved(Filled(3 * 256 * 256), Filled(6), Filled(27 * 128), (256, 256, 3, 128, 1, 1))")
-constant ConvG = ("	let wide = Convolved(Filled(1024 * 32 * 32), Filled(2048), Filled(9216 * 1024), (32, 32, 1024, 1024, 1, 1))")
-constant ConvH = ("	let middle = Convolved(Filled(512 * 32 * 32), Filled(1024), Filled(4608 * 512), (32, 32, 512, 512, 1, 1))", "	Checked(\"few\", few) + Checked(\"wide\", wide) + Checked(\"middle\", middle)")
+constant ConvF = ("Run Number", "	let few = Convolved(Filled(3 * 256 * 256), Filled(6), Filled(27 * 128), (256, 256, 3, 128, 5, 1))")
+constant ConvG = ("	let wide = Convolved(Filled(1024 * 32 * 32), Filled(2048), Filled(9216 * 1024), (32, 32, 1024, 1024, 5, 1))")
+constant ConvH = ("	let middle = Convolved(Filled(512 * 32 * 32), Filled(1024), Filled(4608 * 512), (32, 32, 512, 512, 5, 1))", "	Checked(\"few\", few) + Checked(\"wide\", wide) + Checked(\"middle\", middle)")
 Run Number
-	folder = "Compiler/output/Convolution" + 1000000.Random.Floor
+	folder = "Compiler/output/ConvolutionCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	Check(folder)
+	result = Check(folder)
 	Directory.Delete(folder)
+	if result is Error
+		return result
 	logger.Log("Convolutions of 3 and 1024 channels run on the tensor cores like 512 channels")
 	0
 Check(folder Text) slow
@@ -35,9 +37,9 @@ VerifiedOutput(output Text)
 	VerifiedOutput("") is Error
 	for ("few", "wide", "middle")
 		found = Regex(value + " ([\\d.]+) ms, difference ([\\d.]+) of ([\\d.]+)").Groups(output)
-		if found.Length < 4
+		if found.Length < 3
 			return Error("Convolution did not report: " + value)
-		Measure(value, found(1) to Number, found(2) to Number, found(3) to Number)
+		Measure(value, found(0) to Number, found(1) to Number, found(2) to Number)
 Measure(name Text, time Number, difference Number, size Number)
 	CheckGpuConvolution.Measure("few", 1, 0.003, 2) is not Error
 	if difference > MaxRatio * (size > 1 then size else 1)

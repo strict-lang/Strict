@@ -1,0 +1,70 @@
+has lines Texts
+constant Marker = " touches "
+constant Suffix = " alters"
+constant Owned = ("mutable count Number", "has size Number", "mutable queue List(Task)", "mutable ticker Ticker")
+constant Paint = ("Paint(ticker Ticker, count Number) Number", "\tPaint(a, 1) is 1", "\tticker.Next + count.Floor", "Pass(ticker Ticker) Number", "\tPaint(1, ticker)")
+constant Keep = ("Copy(ticker Ticker) Number", "\tmutable own = ticker", "\town.Next", "Set(ticker Ticker)", "\tticker = other.ticker")
+constant Read = ("Status Text", "\tStatus is \"0\"", "\tqueue.Length + size.Floor", "Fill", "\tcount = 1", "\tqueue(0) = Task", "Both", "\tFill + Show(ticker)")
+constant Tested = ChangedParameters(("Is Boolean", "	a is 1", "Next", "	b = 1", "	b is 1", "	2", "Last Boolean", "	b is 1"))
+constant Painting = ChangedParameters(Paint + Keep)
+constant Painted = Painting.Add(KnownTypes.NoMembers)
+constant Reading = ChangedParameters(Owned + Read)
+constant Altered = Reading.Add(KnownTypes.NoMembers)
+Add(scope Scope) Scope
+	Painted.TypeOf("Paint touches 0") is "!Next" and Painted.TypeOf("Paint touches 1") is "Floor"
+	Painted.TypeOf("Pass touches 0") is "Paint@1" and Painted.TypeOf("Copy touches 0") is ""
+	Altered.TypeOf("Status alters") is "queue:!Length" and Altered.TypeOf("Fill alters") is "count:= Task() queue:="
+	Altered.names is ("Status alters", "Fill alters", "Both alters")
+	mutable added = scope
+	for Headers
+		header = HeaderTokens(Tokenizer(lines(value)).Tokens)
+		added = AddNamed(AddTouches(added, header, value), header.tokens(0) + Suffix, Alter(value))
+	added
+AddNamed(scope Scope, name Text, entries Texts) Scope
+	Painting.AddNamed(KnownTypes.NoMembers, "a", List(Text)).names.Length is 0
+	Painting.AddNamed(KnownTypes.NoMembers, "a", ("b", "c")).TypeOf("a") is "b c"
+	entries.Length is 0 then scope else scope.With(name, Text.Combine(entries, " "))
+Headers Numbers
+	Painting.Headers is (0, 3, 5, 8)
+	shape = TypeShape(lines)
+	for lines
+		if shape.IsMethodHeader(value)
+			index
+AddTouches(scope Scope, header HeaderTokens, at Number) Scope
+	Painting.AddTouches(KnownTypes.NoMembers, HeaderTokens(Tokenizer("Run").Tokens), 0).names.Length is 0
+	mutable added = scope
+	for header.ParameterNames
+		added = AddNamed(added, header.tokens(0) + Marker + index, Touch(value, at))
+	added
+Touch(name Text, at Number) Texts
+	Painting.Touch("ticker", 0) is ("!Next") and Painting.Touch("ticker", 8) is ("=")
+	Painting.Touch("other", 8).Length is 0
+	mutable touched = List(Mutable(Text))
+	for Body(at)
+		touched = touched + TokenUses(Tokenizer(value.TrimStart).Tokens).Of(name)
+	touched.Unique
+Alter(at Number) Texts
+	Reading.Alter(4) is ("queue:!Length") and Reading.Alter(10) is ("Fill()", "Show()", "ticker:Show@0")
+	names = Mutables
+	mutable altered = List(Mutable(Text))
+	for names.Length is 0 then List(Text) else Body(at)
+		uses = TokenUses(Tokenizer(value.TrimStart).Tokens)
+		altered = altered + uses.Called + uses.Name(names)
+	altered.Unique
+Mutables Texts
+	Reading.Mutables is ("count", "queue", "ticker")
+	for lines
+		if value.StartsWith("mutable ")
+			Tokenizer(value).Tokens(1)
+Body(at Number) Texts
+	Painting.Body(0) is ("\tticker.Next + count.Floor") and Painting.Body(5).Length is 2
+	Painting.Body(8) is ("\tticker = other.ticker")
+	Tested.Body(0) is ("\ta is 1") and Tested.Body(2).Length is 3 and Tested.Body(6) is ("\tb is 1")
+	mutable body = List(Mutable(Text))
+	for Range(at + 1, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return body
+		isLast = value + 1 < lines.Length then lines(value + 1).StartsWith("\t") is false else true
+		if isLast or body.Length > 0 or TokenUses(Tokenizer(lines(value).TrimStart).Tokens).IsTest is false
+			body.Add(lines(value))
+	body

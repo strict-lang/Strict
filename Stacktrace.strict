@@ -1,7 +1,9 @@
-has Method
+has Method Text
 has FilePath Text
 has Line Number
 to Text
 	(Error("A").Stacktraces(0) to Text).StartsWith("	at ")
 	Stacktrace(Error("A").Stacktraces(0).Method, "", 3) to Text is "	... (skipped 3 lines)"
+	Stacktrace("Run", "A.strict", 5) to Text is "	at Run in A.strict:line 5"
+	(Error("A").Stacktraces(0) to Text).EndsWith("Stacktrace.strict:line 8")
 	FilePath is "" then "	... (skipped " + Line + " lines)" else "	at " + Method + " in " + FilePath + ":line " + Line

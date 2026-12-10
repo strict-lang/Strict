@@ -6,7 +6,7 @@ constant Lent = ValueCodegen(ValueCodegen.NoTypes, Scope(List(Text), List(Text))
 constant Lending = Borrowing(Lent, List(Text))
 constant Owned = CodeBlock.Empty.Sharing("values", false)
 constant Reading = BodyParser("Run", "\tRead(values)").Block(1, 1).children(0)
-IsBorrowed(call SyntaxNode, position Number, block CodeBlock) Boolean
+IsBorrowed(call Node, position Number, block CodeBlock) Boolean
 	Lending.IsBorrowed(Reading, 0, Owned)
 	Lending.IsBorrowed(BodyParser("Run", "\tKeep(values)").Block(1, 1).children(0), 0, Owned) is false
 	Lending.IsBorrowed(BodyParser("Run", "\tPass(values)").Block(1, 1).children(0), 0, Owned)
@@ -36,8 +36,8 @@ Header(name Text, count Number) Number
 	Lending.Header("Keep", 1) is 2
 	Lending.Header("Twice", 1) is -1
 	Lending.Header("Missing", 0) is -1
-	Lending.IsBorrowed(SyntaxNode("Member", "Read", SyntaxNode("Identifier", "values")), 0, Owned) is false
-	Lending.IsBorrowed(SyntaxNode("Call", "Read", SyntaxNode("Text", "values")), 0, Owned) is false
+	Lending.IsBorrowed(Node("Member", "Read", Node("Identifier", "values")), 0, Owned) is false
+	Lending.IsBorrowed(Node("Call", "Read", Node("Text", "values")), 0, Owned) is false
 	mutable found = -1
 	for values.target.shape.lines
 		if values.target.shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name

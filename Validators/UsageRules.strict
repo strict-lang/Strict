@@ -1,18 +1,17 @@
-has header Expressions/Syntax/HeaderTokens
-has statements Expressions/SyntaxNodes
+has header HeaderTokens
+has statements Nodes
 has memberNames Texts
 has mutations Texts
 has line Number = 0
 constant Shadowing = UsageRules(HeaderTokens(Tokenizer("Run(value Number)").Tokens), BodyParser("Run(value Number)", "\tlet value = Count(1)", "\tvalue").Block(1, 1).Statements, List(Text), List(Text))
-constant Looping = UsageRules(HeaderTokens(Tokenizer("Run(index Number)").Tokens), BodyParser("Run(index Number)", "\tfor 3", "\t\tindex", "\t1").Block(1, 1).Statements, List(Text), List(Text))
 constant ElementStore = BodyParser("Run", "	list(index) = 5").Block(1, 1).children(0)
 constant Lending = UsageRules(HeaderTokens(Tokenizer("Run").Tokens), BodyParser("Run", "	mutable ticker = Ticker(0)", "	Twice(ticker)").Block(1, 1).Statements, List(Text), List(Text) + "Ticker")
 constant TickingBody = BodyParser("Run(outer Number, spare Number)", "\tmutable total = Ticker(2)", "\tfor 3", "\t\ttotal = total + outer", "\tPrint(Count(outer))", "\tPrint(total.Increase(outer))", "\ttotal")
 constant Ticking = UsageRules(HeaderTokens(Tokenizer("Run(outer Number, spare Number)").Tokens), TickingBody.Method(1).Statements, List(Text), ("Ticker", "Increase"))
-constant Plain = UsageRules(HeaderTokens(Tokenizer("Run(outer Number)").Tokens), BodyParser("Run(outer Number)", "\touter").Block(1, 1).Statements, List(Text), List(Text))
 constant From = UsageRules(HeaderTokens(Tokenizer("from(spare Number)").Tokens), BodyParser("from(spare Number)", "\t5").Block(1, 1).Statements, List(Text), List(Text))
 constant Assigning = UsageRules(HeaderTokens(Tokenizer("Run").Tokens), BodyParser("Run", "\tfor 3", "\t\tvalue = value + 1", "\t\tvalue").Method(1).Statements, List(Text), List(Text))
 constant LoopValues = ("value", "index", "outer")
+constant Counted = BodyParser("Run", "\tmutable index = 0", "\tindex = index + 1", "\tindex").Method(1)
 constant Branching = BodyParser("Run", "\tif 1 > 2", "\t\tvalue = 1").Block(1, 1).children(0)
 Sample UsageRules
 	Sample.statements.Length is 4
@@ -20,9 +19,9 @@ Sample UsageRules
 	constant runHeader = HeaderTokens(Tokenizer(lines(0)).Tokens)
 	UsageRules(runHeader, BodyParser(lines).Block(1, 1).Statements, ("count", "x"), "Add", 1)
 Issues ValidationIssues
-	Sample.Issues.Length is 5
-	UsageRules(Ticking.header, List(SyntaxNode), List(Text), List(Text)).Issues.Length is 0
-	UsageRules(From.header, From.statements, "spare", List(Text)).Issues.Length is 2
+	Sample.Issues.Length is 4
+	UsageRules(Ticking.header, List(Node), List(Text), List(Text)).Issues.Length is 0
+	UsageRules(From.header, From.statements, "spare", List(Text)).Issues.Length is 1
 	Assigning.Issues.Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
 	for statements
@@ -30,10 +29,11 @@ Issues ValidationIssues
 		if value.Kind is "Declaration"
 			issues = issues + DeclarationIssues(value)
 	ParameterIssues + issues
-LoopValueIssues(node SyntaxNode, isLooped Boolean) ValidationIssues
+LoopValueIssues(node Node, isLooped Boolean) ValidationIssues
 	Assigning.LoopValueIssues(Assigning.statements(0), false).First to Text is "LoopValueMustNotBeAssigned: value"
 	Assigning.LoopValueIssues(Assigning.statements(0).children.Last.children(0), false).Length is 0
 	Sample.LoopValueIssues(Branching, false).Length is 0
+	Sample.LoopValueIssues(Counted, false).Length is 0
 	isAssigned = isLooped and node.Kind is "Reassignment" and node.children(0) to Text is in LoopValues
 	mutable issues = List(Mutable(ValidationIssue))
 	if isAssigned
@@ -41,7 +41,7 @@ LoopValueIssues(node SyntaxNode, isLooped Boolean) ValidationIssues
 	for node.children
 		issues = issues + LoopValueIssues(value, isLooped or node.Kind is "For")
 	issues
-DeclarationIssues(declaration SyntaxNode) ValidationIssues
+DeclarationIssues(declaration Node) ValidationIssues
 	Sample.DeclarationIssues(Sample.statements(1)).Length is 1
 	Sample.DeclarationIssues(Sample.statements(0)).Length is 2
 	Sample.DeclarationIssues(Sample.statements(0)).First.Line is 2
@@ -52,7 +52,7 @@ DeclarationIssues(declaration SyntaxNode) ValidationIssues
 	if not IsUsed(name)
 		issues.Add(ValidationIssue("UnusedMethodVariableMustBeRemoved", name, declaration.line))
 	issues
-HidingIssues(declaration SyntaxNode, name Text) ValidationIssues
+HidingIssues(declaration Node, name Text) ValidationIssues
 	Sample.HidingIssues(Sample.statements(0), "x").First.ruleName is "VariableHidesMemberUseDifferentName"
 	Sample.HidingIssues(Sample.statements(0), "value").First.ruleName is "VariableHidesMemberUseDifferentName"
 	Sample.HidingIssues(Sample.statements(0), "aa").Length is 0
@@ -60,7 +60,7 @@ HidingIssues(declaration SyntaxNode, name Text) ValidationIssues
 	if name is in memberNames or name is "value"
 		issues.Add(ValidationIssue("VariableHidesMemberUseDifferentName", name, declaration.line))
 	issues
-KindIssues(declaration SyntaxNode, name Text) ValidationIssues
+KindIssues(declaration Node, name Text) ValidationIssues
 	Sample.KindIssues(Sample.statements(0), "aa").First.ruleName is "UseConstantHere"
 	Lending.KindIssues(Lending.statements(0), "ticker").Length is 0
 	Sample.KindIssues(Sample.statements(1), "bb").First.ruleName is "VariableDeclaredAsMutableButValueNeverChanged"
@@ -71,7 +71,7 @@ KindIssues(declaration SyntaxNode, name Text) ValidationIssues
 	if declaration.text.StartsWith("let ") and declaration.children(0).IsLiteral
 		issues.Add(ValidationIssue("UseConstantHere", name, declaration.line))
 	issues
-IsLent(declaration SyntaxNode, name Text) Boolean
+IsLent(declaration Node, name Text) Boolean
 	Lending.IsLent(Lending.statements(0), "ticker")
 	Sample.IsLent(Sample.statements(1), "bb") is false
 	Ticking.IsLent(Ticking.statements(0), "total") is false
@@ -84,13 +84,13 @@ IsLent(declaration SyntaxNode, name Text) Boolean
 		if Passes(value, name)
 			return true
 	false
-Passes(node SyntaxNode, name Text) Boolean
+Passes(node Node, name Text) Boolean
 	Lending.Passes(Lending.statements(1), "ticker")
 	Lending.Passes(Lending.statements(0), "ticker") is false
 	Ticking.Passes(Ticking.statements(4), "total") is false and Ticking.Passes(Ticking.statements(4), "outer")
 	Ticking.Passes(Ticking.statements(2), "outer") is false
 	(Ticking.Passes(Ticking.statements(3), "Count") or Ticking.Passes(Ticking.statements(3), "total")) is false
-	Lending.Passes(SyntaxParser(Tokenizer("Add(1, ticker)").Tokens).Parse, "ticker")
+	Lending.Passes(Parser(Tokenizer("Add(1, ticker)").Tokens).Parse, "ticker")
 	first = node.Kind is "Call" then 0 else 1
 	for node.children
 		isArgument = node.Kind is in ("Call", "MethodCall") and index >= first
@@ -98,15 +98,13 @@ Passes(node SyntaxNode, name Text) Boolean
 			return true
 	false
 ParameterIssues ValidationIssues
-	Sample.ParameterIssues.Length is 2 and Ticking.ParameterIssues(1).ruleName is "UnusedMethodParameterMustBeRemoved"
-	Shadowing.ParameterIssues.First.ruleName is "ParameterHidesMemberUseDifferentName" and From.Issues.Length is 1
-	Looping.ParameterIssues.First.ruleName is "ParameterHidesMemberUseDifferentName" and Ticking.Issues.Length is 2
+	Sample.ParameterIssues.Length is 1 and Ticking.ParameterIssues(0).ruleName is "UnusedMethodParameterMustBeRemoved"
+	Shadowing.ParameterIssues.Length is 0 and From.Issues.Length is 1
+	Ticking.Issues.Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
 	if statements.Length is 0
 		return issues
 	for header.ParameterNames
-		if value is in memberNames or value is "value" or value is in ("index", "outer") and IsLooping
-			issues.Add(ValidationIssue("ParameterHidesMemberUseDifferentName", value, line))
 		if not IsUsed(value)
 			issues.Add(ValidationIssue("UnusedMethodParameterMustBeRemoved", value, line))
 	issues + MutableParameterIssues
@@ -116,15 +114,6 @@ MutableParameterIssues ValidationIssues
 	Sample.MutableParameterIssues.First.ruleName is "ParameterMustNotBeMutableReturnTheChangedValue"
 	for header.MutableParameters
 		ValidationIssue("ParameterMustNotBeMutableReturnTheChangedValue", value, line)
-IsLooping Boolean
-	Looping.IsLooping
-	Sample.IsLooping is false
-	Plain.IsLooping is false and Plain.ParameterIssues.Length is 0
-	UsageRules(Plain.header, Looping.statements, List(Text), List(Text)).ParameterIssues.Length is 2
-	for statements
-		if value.Kind is "For"
-			return true
-	false
 IsUsed(name Text) Boolean
 	Sample.IsUsed("count")
 	Sample.IsUsed("aa") is false
@@ -132,7 +121,7 @@ IsUsed(name Text) Boolean
 		if name is in UsedNames(value)
 			return true
 	false
-UsedNames(statement SyntaxNode) Texts
+UsedNames(statement Node) Texts
 	Sample.UsedNames(Sample.statements(3)).Length is 2
 	Sample.UsedNames(ElementStore) is ("list", "index")
 	Ticking.UsedNames(Ticking.statements(2)) is ("total", "outer")
@@ -148,7 +137,7 @@ IsChanged(name Text) Boolean
 		if Changes(value, name)
 			return true
 	false
-Changes(node SyntaxNode, name Text) Boolean
+Changes(node Node, name Text) Boolean
 	Sample.Changes(Sample.statements(2), "list")
 	Ticking.Changes(Ticking.statements(2), "total") and Ticking.Changes(Ticking.statements(2), "outer") is false
 	Sample.Changes(Sample.statements(3), "count") is false
@@ -161,17 +150,17 @@ Changes(node SyntaxNode, name Text) Boolean
 		if value.Kind is not "Body" and Changes(value, name)
 			return true
 	false
-IsMutatingCall(call SyntaxNode, name Text) Boolean
+IsMutatingCall(call Node, name Text) Boolean
 	Sample.IsMutatingCall(Sample.statements(2), "list")
-	Ticking.IsMutatingCall(SyntaxNode("Member", "Increase", List(SyntaxNode) + SyntaxNode("Identifier", "total")), "total")
+	Ticking.IsMutatingCall(Node("Member", "Increase", List(Node) + Node("Identifier", "total")), "total")
 	Ticking.IsMutatingCall(Ticking.statements(4).children(0), "total")
-	Ticking.IsMutatingCall(SyntaxNode("Call", "Increase", Ticking.statements(4).children(0).children), "total") is false
+	Ticking.IsMutatingCall(Node("Call", "Increase", Ticking.statements(4).children(0).children), "total") is false
 	Ticking.IsMutatingCall(Ticking.statements(0).children(0), "Ticker") is false
 	Ticking.IsMutatingCall(Sample.statements(2), "list") is false
 	Sample.IsMutatingCall(Sample.statements(2), "count") is false
 	call.Kind is in ("MethodCall", "Member") and call.text is in mutations and RootName(call.children(0)) is name
-RootName(node SyntaxNode) Text
+RootName(node Node) Text
 	Sample.RootName(Sample.statements(3)) is "count"
-	Sample.RootName(SyntaxNode("Number", "3")) is ""
+	Sample.RootName(Node("Number", "3")) is ""
 	names = node.HeadNames
 	names.Length is 0 then "" else names(0)

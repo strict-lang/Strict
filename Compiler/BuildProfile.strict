@@ -30,12 +30,12 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 		Phases.Report("Build stamp write", before)
 	result
 Announce(delivered Text, elapsed Number) Text
-	BuildProfile.Announce("Built ./strict.exe", 36.784) is "strict.exe built in 36.78s"
-	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1) is "A.exe built in 1s"
+	BuildProfile.Announce("Built ./strict.exe", 562.31) is "Total: 562.3s, strict.exe built"
+	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1) is "Total: 01.0s, A.exe built"
 	BuildProfile.Announce("", 1) is ""
 	if delivered is ""
 		return ""
-	Path(delivered.Substring(6).Split(", ").First).FileName.text + " built in " + elapsed.Round(2) + "s"
+	"Total: " + Phases.Seconds(elapsed) + "s, " + Path(delivered.Substring(6).Split(", ").First).FileName.text + " built"
 Runtime(build NativeBuild, program Text, root Text) Text
 	started = Process.Elapsed
 	text = build.Mlir(program, root, build.Target)
@@ -49,11 +49,11 @@ Inline(types List(TypeEntry)) List(TypeEntry)
 	split = StructLanes(inlined).Split
 	Phases.Report("Frontend / struct lanes", before)
 	split
-Package(build NativeBuild, base Text, program Text, tools Toolchain)
+Package(build NativeBuild, base Text, tools Toolchain)
 	if build.isFast
 		return
 	started = Process.Elapsed
-	Release(base).Package(program, tools.isWeb, build.isCrossing, build.Target, build.isReleased)
+	Release(base).Package(tools.isWeb, build.isCrossing, build.Target, build.isReleased)
 	Phases.Report("Packaging", started)
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed

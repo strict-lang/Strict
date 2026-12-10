@@ -1,0 +1,16 @@
+Read(movable Movable) Number
+	Moving.Read(Plot(3, "a")) is 9
+	movable.Area
+Moved Number
+	Moving.Moved is 25
+	mutable plot = Plot(1, "")
+	slid = plot.Slide(5)
+	slid > 0 then plot.Area else 0
+Joined Text
+	Moving.Joined is "5 25"
+	mutable plot = Plot(1, "")
+	plot.Slide(5) + " " + plot.Area
+Renamed Text
+	Moving.Renamed is "b1 b 1"
+	mutable plot = Plot(1, "")
+	plot.Rename("b") + " " + plot.label + " " + plot.side

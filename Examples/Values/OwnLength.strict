@@ -1,0 +1,7 @@
+has characters
+Rest Number
+	OwnLength(" ab".characters).Rest is 2
+	for characters
+		if value is not " "
+			return characters.Length - 1
+	0

@@ -1,0 +1,77 @@
+has types List(TypeEntry)
+has functions List(EmitFunction)
+constant Inner = TypeEntry("Strict/Inner", List(MemberEntry), List(MethodEntry))
+constant Spare = TypeEntry("Strict/Spare", List(MemberEntry), List(MethodEntry))
+constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("inner", "Strict/Inner", List(InstructionEntry), false), List(MethodEntry))
+constant Holding = EmitFunction((Holder, Inner, Spare), Holder, MethodEntry.CountingLoop)
+constant Coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
+constant CoupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", "is", "Strict/Boolean"), List(Number), -1)
+constant Coupling = EmitFunction(Holding, types = List(TypeEntry) + Coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + CoupleCall))
+constant Probe = UsedTypes(Holding.types, List(EmitFunction))
+constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
+Used List(TypeEntry)
+	UsedTypes(Holding.types, List(EmitFunction) + Holding).Used is (Holder, Inner)
+	UsedTypes(Holding.types, List(EmitFunction) + Making).Used is Holding.types
+	UsedTypes(Holding.types, List(EmitFunction)).Used.Length is 0
+	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction) + Making).Used.Length is 0
+	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction) + Coupling).Used is (Coupled)
+	named = Close(Gather(Mentioned))
+	for Shorts
+		if value is in named
+			types(index)
+Mentioned Texts
+	UsedTypes(Holding.types, List(EmitFunction) + Making).Mentioned.Last is "Strict/Spare"
+	mutable texts = Signed
+	for function, entry in functions, function.method.instructions
+		if entry.kind is InstructionType.Invoke
+			texts.Add(entry.texts(0))
+			texts.Add(entry.texts(2))
+	texts
+Signed Texts
+	UsedTypes(Holding.types, List(EmitFunction) + Holding).Signed is ("Strict/Holder", "None")
+	mutable texts = List(Mutable(Text))
+	for functions
+		texts.Add(value.type.Name)
+		texts.Add(value.method.returnType)
+	for function, parameter in functions, function.method.parameters
+		texts.Add(parameter.typeName)
+	texts
+Gather(texts Texts) Dictionary(Text, Number)
+	"Inner" is in Probe.Gather(List(Text) + "Strict/List(Inner)") and "value" is not in Probe.Gather(List(Text) + "value")
+	mutable named = Dictionary(Text, Number)
+	for text, token in texts.Unique, Tokens(text)
+		if text.IndexOf("/") >= 0
+			named(token) = 0
+	named
+Tokens(text Text) Texts
+	Probe.Tokens("Strict/List(Inner, Text)") is ("Strict", "List", "Inner", "Text", "")
+	text.Replace("(", "/").Replace(")", "/").Replace(",", "/").Replace(" ", "").Split("/")
+Close(named Dictionary(Text, Number)) Dictionary(Text, Number)
+	"Inner" is in Probe.Close(Dictionary(("Holder", 0)))
+	"Spare" is not in Probe.Close(Dictionary(("Holder", 0)))
+	shorts = Shorts
+	members = MemberTokens
+	mutable closed = named
+	mutable count = -1
+	for as long as closed.Length > count
+		count = closed.Length
+		for shorts
+			if value is in closed
+				for members(index)
+					closed(value) = 0
+	closed
+Shorts Texts
+	Probe.Shorts is ("Holder", "Inner", "Spare")
+	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction)).Shorts is ("Couple")
+	for types
+		Tokens(TypeEntry.ShortName(value.Name)).First
+MemberTokens List(Texts)
+	Probe.MemberTokens.First is ("Strict", "Inner")
+	for types
+		MemberTokensOf(value)
+MemberTokensOf(type TypeEntry) Texts
+	Probe.MemberTokensOf(Inner).Length is 0
+	mutable tokens = List(Mutable(Text))
+	for type.members
+		tokens = tokens + Tokens(value.typeName)
+	tokens

@@ -1,0 +1,82 @@
+Nested Text
+	Copying.Nested is "6 3"
+	first = Tray.Make
+	mutable second = first
+	second.Nest(6) + " " + first.nested(0)(0)
+Filled Text
+	Copying.Filled is "5 1 5"
+	first = Tray.Make
+	mutable second = first
+	second.Fill(5) + " " + first.items(0) + " " + second.items(0)
+FilledAll Text
+	Copying.FilledAll is "5 1 5"
+	first = Tray.Make
+	mutable second = first
+	second.FillAll(5) + " " + first.items(0) + " " + second.items(0)
+Added Text
+	Copying.Added is "3 4 2 4"
+	first = Tray.Make
+	mutable second = first
+	second.Put(9) + " " + second.Plus(8) + " " + first.items.Length + " " + second.items.Length
+Dropped Text
+	Copying.Dropped is "1 2 1"
+	first = Tray.Make
+	mutable second = first
+	second.Drop(1) + " " + first.items.Length + " " + first.items(0)
+Rowed Text
+	Copying.Rowed is "5 1 5"
+	first = Tray.Make
+	mutable second = first
+	second.Row("k", 5) + " " + first.rows.Length + " " + second.rows("k")
+RowSet Text
+	Copying.RowSet is "8 1 8"
+	first = Tray.Make
+	mutable second = first
+	second.Row("z", 8) + " " + first.rows("z") + " " + second.rows("z")
+Labeled Text
+	Copying.Labeled is "m! m"
+	first = Tray.Make
+	mutable second = first
+	second.Mark("!") + " " + first.label
+Direct Text
+	Copying.Direct is "1 9"
+	first = Tray.Make
+	mutable second = first
+	second.items(0) = 9
+	first.items(0) + " " + second.items(0)
+Taken Text
+	Copying.Taken is "6 1"
+	mutable tray = Tray.Make
+	taken = tray.items
+	tray.Fill(6) + " " + taken(0)
+Given Text
+	Copying.Given is "7 1"
+	list = List(Number) + 1 + 2
+	mutable tray = Tray(list)
+	tray.Fill(7) + " " + list(0)
+Inside Text
+	Copying.Inside is "8 1"
+	tray = Tray.Make
+	mutable box = Box(tray)
+	box.Fill(8) + " " + tray.items(0)
+Passed Text
+	Copying.Passed is "4 1"
+	tray = Tray.Make
+	FillOwn(tray) + " " + tray.items(0)
+Record Text
+	Copying.Record is "9 1 2"
+	trays = List(Tray) + Tray.Make + Tray.Make
+	mutable tray = trays(0)
+	tray.Fill(9) + " " + trays(0).items(0) + " " + trays.Length
+Looped Text
+	Copying.Looped is "10 1 1"
+	trays = List(Tray) + Tray.Make + Tray.Make
+	mutable sum = 0
+	for trays
+		mutable tray = value
+		sum = sum + tray.Fill(5)
+	sum + " " + trays(0).items(0) + " " + trays(1).items(0)
+FillOwn(tray Tray) Number
+	Copying.FillOwn(Tray.Make) is 4
+	mutable own = tray
+	own.Fill(4)

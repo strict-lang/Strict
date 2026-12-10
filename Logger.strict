@@ -1,4 +1,4 @@
 has textWriter
-Log(text)
-	textWriter.Write(text)
+Log(message Any)
+	textWriter.Write(message to Text)
 Capture(isCapturing Boolean) Text slow

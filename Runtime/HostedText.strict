@@ -1,6 +1,5 @@
 has call Invocation
 constant Reading = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "ReadText", "Strict/Text"), List(Number), 0), List(VmValue), Hosted.AnyFile)
-constant Methods = ("File.ReadText", "File.WriteText", "File.Append")
 IsText Boolean
 	HostedText(Reading).IsText
 	HostedText(Hosted.Reading).IsText is false

@@ -45,9 +45,9 @@ Tune(model Network, targets Numbers, steps Number, rate Number) Network
 	for steps
 		trained = Descent(trained).Epoch(Xor.Inputs, wrapped, rate)
 	trained
-Fit(sizes Numbers, targets Numbers, steps Number, rate Number, seed Number) Network slow
-	Smallest.IsSeparated(Smallest.Fit((2, 1), (0, 1, 1, 1), Repair, Rate, 1), (0, 1, 1, 1))
-	Smallest.IsSeparated(Smallest.Fit((2, 1), Xor.Targets, Repair, Rate, 1), Xor.Targets) is false
+Fit(sizes Numbers, targets Numbers, steps Number, rate = Rate, seed = 1) Network slow
+	Smallest.IsSeparated(Smallest.Fit((2, 1), (0, 1, 1, 1), Repair), (0, 1, 1, 1))
+	Smallest.IsSeparated(Smallest.Fit((2, 1), Xor.Targets, Repair), Xor.Targets) is false
 	Tune(Draw(PseudoRandom(seed)).Stack(sizes), targets, steps, rate)
 Hits(targets Numbers, width Number, steps Number) Boolean slow
 	Smallest.Hits((0, 1, 1, 1), 0, Repair)
@@ -57,7 +57,7 @@ Hits(targets Numbers, width Number, steps Number) Boolean slow
 		if IsSeparated(Fit(sizes, targets, steps, Rate, index), targets)
 			return true
 	false
-Find(targets Numbers, steps Number) Number slow
+Find(targets Numbers, steps Number) Number native
 	Smallest.Find((0, 1, 1, 1), Repair) is 0
 	Smallest.Find(Xor.Targets, Budget) is 3
 	Smallest.Find(Xor.Targets, Long) is 2
@@ -67,7 +67,7 @@ Find(targets Numbers, steps Number) Number slow
 		if Hits(targets, index, steps)
 			return index
 	Number.NotFound
-Sought(targets Numbers) Numbers slow
+Sought(targets Numbers) Numbers native
 	Smallest.Sought((0, 1, 1, 1)) is (0, 0)
 	Smallest.Sought(Xor.Targets) is (2, 3)
 	(IsHalfPlane(targets) then 0 else 2, Find(targets, Budget))
@@ -107,7 +107,7 @@ Cut(model Network, targets Numbers, width Number) Number
 		current = Tune(Narrow(current, 0), targets, Repair, Rate)
 		working = IsSeparated(current, targets) then hidden else working
 	working
-Shrunk(targets Numbers) Number slow
+Shrunk(targets Numbers) Number native
 	Smallest.Shrunk((0, 1, 1, 1)) is 0
 	Smallest.Shrunk(Xor.Targets) is 2
 	Cut(Tune(Draw(PseudoRandom(1)).Stack((2, 6, 1)), targets, Budget, Rate), targets, 6)

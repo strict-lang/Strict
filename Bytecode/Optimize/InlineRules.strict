@@ -1,6 +1,7 @@
 has callee MethodEntry
 has types List(TypeEntry) = List(TypeEntry)
 constant Accessors = ("X", "Y", "Z", "W")
+constant ValueTypes = ("Strict/Number", "Strict/Text", "Strict/Boolean", "Strict/Character", "Strict/Range")
 constant InlinedInstructionLimit = 320
 constant Listing = InlineRules(Inliner.First)
 constant Placeholder = MethodEntry("Cos", List(MemberEntry), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value"), InstructionEntry.Return(0)))
@@ -18,18 +19,29 @@ constant Recursing = MethodEntry(Adding, instructions = Inliner.Again.instructio
 constant Valued = MethodEntry(Adding, instructions = List(InstructionEntry) + Placeholder.instructions.First + Adding.instructions)
 constant Reloaded = MethodEntry(Adding, instructions = List(InstructionEntry) + Adding.instructions.First + Placeholder.instructions)
 constant Twice = MethodEntry(Adding, instructions = Adding.instructions + Adding.instructions)
+constant Written = MethodEntry(Inliner.Plain, instructions = Storing.instructions)
+constant RandomCall = InstructionEntry.Invoke(0, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
+constant Randoming = MethodEntry(Inliner.Plain, instructions = (RandomCall, InstructionEntry.Return(0)))
+constant Erring = MethodEntry(Inliner.Plain, instructions = (Inliner.MadeError, InstructionEntry.Return(0)))
 constant Boxing = InlineRules(Adding, (StructLanes.Sized, Inliner.Boxed))
 Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Inliner.Listed, Inliner.Calling.instructions(1))
 	Listing.Fits(Inliner.Caller, Inliner.Caller, Inliner.Calling.instructions(1)) is false
 	Listing.Fits(Inliner.Caller, Cached, Inliner.Calling.instructions(1)) is false
 	Boxing.Fits(Inliner.Caller, Inliner.Boxed, Inliner.BoxedCall) is false
+	InlineRules(Inliner.Plain).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY)
+	InlineRules(Inliner.Again).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	InlineRules(Inliner.First).Fits(Inliner.Caller, Inliner.Listed, Inliner.CallingY) is false
+	InlineRules(Written).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	InlineRules(Randoming).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	InlineRules(Erring).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
 	isOwn = IsOwn(call)
 	own = isOwn and type.Name is owner.Name and IsContained(MemberNames(owner))
 	member = isOwn or StructLanes(types).Members(type).Length > 0 then "" else Wrap(type)
 	wrapped = member is not "" and HasOwnCall is false and IsContained((member, "value"))
-	isCached = type.ConstantSlot(callee) >= 0
-	(own or wrapped) and isCached is false and IsSmall and IsComputed and IsReplaceable(type) and IsReturningComputed
+	pure = IsPure and callee.Name is not "" and callee.Name is not "from" and IsContained(List(Text))
+	inlined = (own or wrapped or pure) and type.ConstantSlot(callee) < 0
+	inlined and IsSmall and IsComputed and IsReplaceable(type) and IsReturningComputed
 IsOwn(call InstructionEntry) Boolean
 	Listing.IsOwn(Inliner.Calling.instructions(1)) is false
 	Listing.IsOwn(Inliner.Again.instructions.First)
@@ -117,6 +129,7 @@ IsComputed Boolean
 	false
 IsReplaceable(type TypeEntry) Boolean
 	Listing.IsReplaceable(TypeEntry("Strict/Examples/A", List(MemberEntry), List(MethodEntry)))
+	Listing.IsReplaceable(TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry)))
 	Listing.IsReplaceable(Inliner.Listed)
 	Listing.IsReplaceable(TypeEntry("Strict/Process", List(MemberEntry), List(MethodEntry))) is false
 	Listing.IsReplaceable(Inliner.Caller) is false
@@ -124,7 +137,8 @@ IsReplaceable(type TypeEntry) Boolean
 	InlineRules(MethodEntry(Early, instructions = (StructLanes.Calling(6), Early.instructions.First))).IsSmall is false
 	InlineRules(MethodEntry(Early, instructions = (MethodEntry.PrintHi, Early.instructions(1)))).IsStraight(true) is false
 	InlineRules(MethodEntry(Early, instructions = (TailCalls.Start, Early.instructions.First))).IsStraight(false)
-	type.Name.StartsWith("Strict/List(") then callee.Name is in Accessors else type.Name.LastIndexOf("/") is not 6
+	isValue = type.Name is in ValueTypes or type.Name.LastIndexOf("/") is not 6
+	type.Name.StartsWith("Strict/List(") then callee.Name is in Accessors else isValue
 IsReturningComputed Boolean
 	Listing.IsReturningComputed
 	InlineRules(Placeholder).IsReturningComputed is false
@@ -173,6 +187,13 @@ IsOwnCall(entry InstructionEntry) Boolean
 	Listing.IsOwnCall(StructLanes.Constructed) is false
 	Listing.IsOwnCall(Inliner.Scaled) is false
 	entry.kind is InstructionType.Invoke and IsOwn(entry) and entry.texts(1) is not "from"
+IsPure Boolean
+	InlineRules(Inliner.Plain).IsPure and InlineRules(Storing).IsPure is false
+	InlineRules(Inliner.Calling).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	for callee.instructions
+		if value.kind is in (Inliner.Store, InstructionType.Invoke, InstructionType.CheckError)
+			return false
+	true
 IsPlain Boolean
 	InlineRules(Inliner.Plain).IsPlain and Listing.IsPlain is false and InlineRules(Inliner.Again).IsPlain is false
 	for callee.instructions

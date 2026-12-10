@@ -3,8 +3,10 @@ constant NumberMethods = Scope(("Floor", "digits", "Rounded"), ("Number", "Numbe
 constant NumberParameters = Scope(("Floor", "Floor types", "digits", "digits types", "Rounded", "Rounded types", "Shift", "Shift"), ("", "", "", "", "bits", "Number", "steps", ""))
 constant Typed = IndexedValues(TypeInference(KnownTypes("Number", KnownTypes.NoMembers, NumberMethods, NumberParameters), KnownTypes.NoMembers))
 constant Named = Scope(("other", "others", "name", "done", "thing", "self type"), ("Number", "Numbers", "Text", "Boolean", "Xyz", "Number"))
-constant Indexes = ("other(0)", "other.Floor(1)", "done(0)", "Floor(1)", "others(0)", "name(0)", "other.digits(1)", "thing(0)", "Rounded(1)", "count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)")
-Issue(node SyntaxNode, scope Scope, current Scope) Text
+constant Leading = ("other(0)", "other.Floor(1)", "done(0)", "Floor(1)", "others(0)", "name(0)", "other.digits(1)", "thing(0)", "Rounded(1)")
+constant Later = ("count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)", "other.digits(name)", "others(name, 1)", "other.digits(1, 2)")
+constant Indexes = Leading + Later
+Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
 	Typed.Issue(Parse(1), Named, NumberMethods) is "IndexedValueMustHaveElements: other.Floor(1) indexes a Number"
 	Typed.Issue(Parse(2), Named, NumberMethods).EndsWith("indexes a Boolean")
@@ -18,20 +20,26 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	type = IndexedType(node, scope, current)
 	isScalar = type is in ("Number", "Boolean")
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
-Index(node SyntaxNode, type Text, scope Scope, current Scope) Text
+Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(12), "Numbers", Named, NumberMethods).EndsWith("with a Text")
 	Typed.Index(Parse(12), "Number", Named, NumberMethods) is ""
+	Typed.Index(Parse(14), "Numbers", Named, NumberMethods).EndsWith("other.digits(name) indexes Numbers with a Text")
+	Typed.Index(Parse(15), "Numbers", Named, NumberMethods).EndsWith(": others(name, 1) indexes Numbers with 2 arguments")
+	Typed.Index(Parse(16), "Numbers", Named, NumberMethods).EndsWith("with 2 arguments")
 	first = node.Kind is "MethodCall" then 1 else 0
-	if (type is "Text" or ListFits(inference.types).IsList(type)) is false or node.children.Length is not first + 1
+	count = node.children.Length - first
+	if (type is "Text" or ListFits(inference.types).IsList(type)) is false
 		return ""
+	if count > 1
+		return "IndexMustBeNumber: " + node + " indexes " + type + " with " + count + " arguments"
 	argument = inference.TypeOf(node.children(first), scope, current)
 	isIndex = argument is in ("Number", "Byte", "Range", "Unknown", "")
 	isIndex then "" else "IndexMustBeNumber: " + node + " indexes " + type + " with a " + argument
-IndexedType(node SyntaxNode, scope Scope, current Scope) Text
+IndexedType(node Node, scope Scope, current Scope) Text
 	Typed.IndexedType(Parse(0), Named, NumberMethods) is "Number"
 	Typed.IndexedType(Parse(9), Named, Scope(List(Text) + "count", List(Text) + "Number")) is "Number"
-	Typed.IndexedType(SyntaxNode("Call", "other"), Named, NumberMethods) is ""
-	Typed.IndexedType(SyntaxNode("Identifier", "other", List(SyntaxNode) + SyntaxNode("Number", "0")), Named, Named) is ""
+	Typed.IndexedType(Node("Call", "other"), Named, NumberMethods) is ""
+	Typed.IndexedType(Node("Identifier", "other", List(Node) + Node("Number", "0")), Named, Named) is ""
 	isCall = node.Kind is "Call" and node.children.Length > 0
 	if isCall and scope.TypeOf(node.text) is not ""
 		return scope.TypeOf(node.text)
@@ -46,6 +54,6 @@ HasNoParameters(type Text, method Text) Boolean
 	Typed.HasNoParameters("Number", "Shift") is false
 	parameters = inference.types.ParameterScope(type)
 	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""
-Parse(at Number) SyntaxNode
+Parse(at Number) Node
 	Parse(1) to Text is "other.Floor(1)"
-	SyntaxParser(Tokenizer(Indexes(at)).Tokens).Parse
+	Parser(Tokenizer(Indexes(at)).Tokens).Parse

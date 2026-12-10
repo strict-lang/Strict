@@ -1,0 +1,115 @@
+has function EmitFunction
+has position Number
+constant SeedMoves = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "start"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
+constant Seeding = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("start", "Strict/List(Number)", List(InstructionEntry), false), "None", SeedMoves + Ownership.Built))
+constant Dropping = Dying(Ownership.RebuiltFunction, 10)
+constant Dropped = InstructionEntry.Return(4)
+constant Numbered = Dying(EmitFunction(Dropping.function, method = MethodEntry(Dropping.function.method, declaredType = "Strict/Number")), 10)
+constant Tripled = FlatSlots.Making.instructions.Slice(0, 9) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "moved") + InstructionEntry.Return(0)
+constant Sweeping = EmitFunction(FlatSlots.Made.function, method = MethodEntry("Run", List(MemberEntry), "Strict/Number", Tripled))
+constant Given = MethodEntry(ChangeMap.Next, declaredType = "Strict/Ticker")
+constant Ticker = TypeEntry("Strict/Ticker", Instances.Outer.members, List(MethodEntry) + Given)
+constant Ticking = (InstructionEntry.Invoke(0, ("Strict/Ticker", "Next", "Strict/Ticker"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ticker"))
+constant Reading = MethodEntry("Run", List(MemberEntry), "None", Ticking + InstructionEntry(InstructionType.FieldLoad, "count", (2, 0, -1)))
+constant Lending = Dying(EmitFunction((Ticker, ChangeMap.Caller), ChangeMap.Caller, Reading), 1)
+constant Guarding = ("a", "b %t#same, x", "c", "d")
+constant Guard = "    %t#sv = llvm.load %v_start : !llvm.ptr -> f64"
+constant Unset = ("    %t#sz = arith.cmpf oeq, %t#o, %zero : f64", "    %t#sa = arith.ori %t#same, %t#ss : i1")
+constant Kept = (List(Text) + "    %t#ss = arith.cmpf oeq, %t#o, %t#sv : f64") + Unset + "    %t#sk = arith.ori %t#sa, %t#sz : i1"
+Seed(name Text) Text
+	Dying(Seeding, 0).Seed("moved") is "start"
+	Dying(Ownership.Moving, 0).Seed("moved") is ""
+	Dying(Seeding, 0).Seed("other") is ""
+	Dying(Seeding, 0).Seed("start") is ""
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is name
+			loaded = Ownership(function).Load(index, value.payload(0))
+			if Instances(function, 0).IsSeed(loaded)
+				return loaded
+	""
+EmitGuard(lines Texts, seed Text) Texts
+	Text.Combine(OwnedSlot(Seeding, 4).Store(Seeding.method.instructions(4))).IndexOf("%t4sv = llvm.load %v_start") > 0
+	Dying(Seeding, 4).EmitGuard(OwnedSlot.Fresh, "") is OwnedSlot.Fresh
+	Dying(Seeding, 4).EmitGuard(Guarding, "start") is ((List(Text) + "a" + Guard) + Kept) + ("b %t#sk, x", "c", "d")
+	"    %t#sz = arith.cmpf oeq, %t#o, %zero : f64" is in Dying(Seeding, 4).EmitGuard(Guarding, "start")
+	if seed is ""
+		return lines
+	skipped = lines(1).Replace("%t#same,", "%t#sk,")
+	((List(Text) + lines(0) + function.Load("%t#sv", "%v_" + seed)) + Kept + skipped) + lines.Slice(2, lines.Length - 2)
+IsSwept(name Text, kind = "") Boolean
+	Dying(Sweeping, 9).IsSwept("moved")
+	Dropping.IsSwept("moved") is false
+	Dropping.IsSwept("", "Tripling") is false
+	known = kind is "" then KindFacts(function).VariableKind(function.method.instructions.Length, name) else kind
+	KindShapes(function).FlatKind(known) is "Flat"
+IsReleased(name Text, seed Text) Boolean
+	Dropping.IsReleased("moved", "")
+	Dying(Sweeping, 9).IsReleased("moved", "") is false
+	OwnedSlot(Sweeping, 9).Store(Tripled(9)).Length is 2
+	isKept = IsSwept(name) or IsLent
+	isKept is false and (Ownership(function).IsOwned(name, 0, seed) or Carried(function).IsCarried(name))
+IsLent Boolean
+	Lending.IsLent
+	Dying(ChangeMap.Taking.function, 1).IsLent is false
+	Dropping.IsLent is false
+	steps = function.method.instructions
+	if steps(position).kind is not InstructionType.StoreRegisterToVariable
+		return false
+	stored = steps(position).payload(0)
+	writer = KindFacts(function).Writer(position, stored)
+	if writer >= 0 then steps(writer).payload(0) is stored else true
+		return false
+	for at, register in Range(position + 1, steps.Length), LoadReuse(steps).Reads(steps(at))
+		if register is not stored and IsOlder(register, at)
+			return true
+	false
+IsOlder(register Number, at Number) Boolean
+	Lending.IsOlder(0, 2)
+	Lending.IsOlder(5, 2) is false
+	Lending.IsOlder(0, 0) is false
+	writer = KindFacts(function).Writer(at, register)
+	isOlder = writer >= 0 and writer < position
+	isOlder then Ownership(function).IsHeap(KindFacts(function).KindOf(at, register)) else false
+Mutated Texts
+	Dropping.Mutated is ("moved")
+	Dying(Seeding, 4).Mutated.Length is 0
+	Dying(Ownership.Moving, 0).Mutated.Length is 0
+	Dying(Ownership.Copying, 0).Mutated.Length is 0
+	mutable stored = List(Text)
+	for function.method.instructions
+		if value.kind is InstructionType.StoreRegisterToVariable
+			stored = stored + value.texts(0)
+	for stored
+		if stored.Index(value) is index and stored.Count(value) > 1 and Ownership(function).IsOwned(value)
+			value
+EmitReturn(entry InstructionEntry) Texts
+	Dropping.EmitReturn(Dropped).First is "    %t10d0 = llvm.load %v_moved : !llvm.ptr -> f64"
+	Dropping.EmitReturn(Dropped).Last is "    func.call @strict_rc_dead(%t10d0, %t10) : (f64, f64) -> ()"
+	Dropping.EmitReturn(InstructionEntry.Return(7)).Length is 0
+	returned = "%t" + position
+	kept = Ownership(function).Load(position, entry.payload(0))
+	mutable lines = List(Text)
+	for Mutated
+		if value is not kept and IsSwept(value) is false
+			old = returned + "d" + index
+			dead = "    func.call @strict_rc_dead(" + old + ", " + Survivor + ") : (f64, f64) -> ()"
+			lines = lines + function.Load(old, "%v_" + value) + dead
+	lines
+Survivor Text
+	Dropping.Survivor is "%t10"
+	Numbered.Survivor is "%zero"
+	kind = Layout(function).Represent(TypeEntry.ShortName(function.method.returnType))
+	kind is in ("Number", "Boolean", "Character") then "%zero" else "%t" + position
+Adder(name Text) Text
+	Dying(Ownership.Moving, 0).Adder("moved") is "strict_list_add_owned"
+	Dying(Carried.Carrying.function, 0).Adder("kept") is "strict_list_add_owned"
+	Dying(Seeding, 0).Adder("moved") is "strict_list_add"
+	Dying(Ownership.Copying, 0).Adder("moved") is "strict_list_add"
+	Dying(Seeding, 0).Adder("forResult") is "strict_list_push"
+	Dying(Seeding, 0).Adder("listResult3") is "strict_list_push"
+	Dying(Appended.Pushed.function, 3).Adder("text") is "strict_list_push"
+	isOwned = Ownership(function).IsOwned(name) or Carried(function).IsCarried(name)
+	isFilled = isOwned then Appended(function, position).IsFilled(name) else false
+	if name is "forResult" or name.StartsWith("listResult") or isFilled
+		return "strict_list_push"
+	isOwned then "strict_list_add_owned" else "strict_list_add"

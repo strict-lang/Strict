@@ -1,0 +1,55 @@
+has lines Texts
+has typeName = "Sample"
+has inference TypeInference = TypeInference.NoInference
+constant Rule = "LoopMethodMustBeUnambiguous"
+constant Hint = " is a method of this type and of the loop element, write value. or outer. before it"
+constant Looping = ("has number", "constant Increment = 2", "Twice Count", "	Count(1).Twice", "Run(counts Counts)", "	for counts", "		Twice", "Other(counts Counts)", "	for counts", "		value.Twice")
+constant Source = Looping + ("Lone Number", "	1", "Last(counts Counts)", "	for counts", "		Lone", "	for counts", "		if true", "			Twice + Lone + Increment")
+constant Answered = " is answered by the member Length and by the loop element, write value.Length or Length.Length"
+constant Measuring = TypeInference(KnownTypes.Measured, TypeInference.Limits)
+constant Held = LoopMethods(("has Length", "Run(fs Fs)", "	for fs", "		Length"), "F", Measuring)
+constant Counting = LoopMethods(Source, "User", TypeInference(KnownTypes.Sample, TypeInference.Limits))
+Issues List(ValidationIssue)
+	Counting.Issues.Length is 2 and Counting.Issues.First.Line is 7
+	Counting.Issues.First to Text is Rule + ": Twice" + Hint
+	LoopMethods(List(Text) + "Run").Issues.Length is 0
+	Held.Issues.Length is 1 and Held.Issues.First.Line is 4
+	Held.Issues.First to Text is Rule + ": Length" + Answered
+	for Places(true)
+		ValidationIssue(Rule, value.name + Explain(value.name), value.line + 1)
+Places(isDirect Boolean) List(ScopedName)
+	Counting.Places(true).First.name is "Twice" and Counting.Places(true).Length is 2
+	Counting.Places(true).First.element is "Count" and Counting.Places(false).Length is 0
+	shape = TypeShape(lines)
+	own = shape.MethodScope.names - shape.ConstantScope.names
+	mutable places = List(Mutable(ScopedName))
+	for MethodBodies(typeName, shape, inference).Statements
+		element = value.scope.TypeOf("outer") is "" then "" else value.scope.TypeOf("value")
+		for element is "" then List(Text) else Names(value.statement, own)
+			owner = LoopOwner(inference.types)
+			isHeld = value is not in own and isDirect
+			if owner.IsReached(element, value) and (isHeld or owner.IsDirect(element, value) is isDirect)
+				places.Add(ScopedName(value, outer.line, element))
+	places
+Names(node Node, own Texts) Texts
+	Counting.Names(Parser(Tokenizer("Twice + other.Twice").Tokens).Parse, List(Text) + "Twice") is ("Twice")
+	Counting.Names(Parser(Tokenizer("other + Twice(1)").Tokens).Parse, List(Text) + "Twice").Length is 0
+	Counting.Names(FileCheck.Parse("Go(Twice = other)"), List(Text) + "Twice").Length is 0
+	Counting.Names(FileCheck.Parse("Go(other = Twice)"), List(Text) + "Twice").Length is 1
+	mutable names = List(Text)
+	if node.Kind is "Identifier" and (node.text is in own or IsHeld(node.text))
+		names = names + node.text
+	for node.children
+		isNamed = node.Kind is "Reassignment" and index is 0
+		if value.Kind is not "Body" and isNamed is false
+			names = names + Names(value, own)
+	names
+Explain(name Text) Text
+	Held.Explain("Length") is Answered
+	Counting.Explain("Twice") is Hint
+	holder = IsHeld(name) then inference.types.Holder(typeName, name, 1) else ""
+	answer = " is answered by the member " + holder + " and by the loop element, write value."
+	holder is "" then Hint else answer + name + " or " + holder + "." + name
+IsHeld(name Text) Boolean
+	Held.IsHeld("Length") and Held.IsHeld("length") is false and Counting.IsHeld("Twice") is false
+	name.Length > 0 and name(0).Lower is not name(0) and inference.types.Holder(typeName, name, 1) is not ""

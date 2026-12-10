@@ -1,0 +1,7 @@
+constant Scene = Scene.Make(1)
+constant Body = 2
+constant Built = Body(Body + 1)
+Detail(detail Body, step Number) Body
+	Flight.Detail(Body.Idle, 4).Twice is 8
+	Flight.Scene.Units.First is 1 and Built.Twice is 6
+	Body(detail, speed = step)

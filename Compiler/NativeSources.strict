@@ -135,6 +135,8 @@ Reuse(resource Text, icon Text) Text
 	IsCurrent(resource, List(Text) + icon) then " \"" + resource + "\"" else ""
 LinuxLink(base Text, program Text, root Text) Text
 	Adding.LinuxLink("Compiler/output/missing", "missing", ".").StartsWith("Linux build failed")
+	if File(base + ".linux.o").Exists is false
+		return "Linux build failed: missing " + base + ".linux.o"
 	tools = Toolchain(Platform.Windows, root)
 	mutable sources = folders.Length is 0 then "" else " -I" + tools.Quote(LinuxBuild.WslPath(root + "/Compiler"))
 	for Files

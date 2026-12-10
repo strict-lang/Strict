@@ -15,6 +15,7 @@ constant Twice = Invocation(InstructionEntry.Invoke(0, ("Strict/Doubler", "Twice
 constant ListWrites = (InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove)
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
 constant ElementStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a(1)")
+constant NoEnds = Dictionary(Text, Number)
 constant StoringSeven = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"))
 constant Sample = MethodEntry("Run", List(MemberEntry), "None", StoringSeven + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "list")))
 Resolved List(TypeEntry)
@@ -48,10 +49,20 @@ Instructions(method MethodEntry, names Texts, scratch Number) List(InstructionEn
 	Doubling.Instructions(MethodEntry.GoRun, Specials, 7).First.payload.Length is 10
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials, 8).Last.Target is Frame.ResultSlot
 	changed = Change(method, names)
+	ends = JumpEnds(method)
 	for method.instructions
 		resolved = value.kind is InstructionType.Invoke then Target(value) else Allot(value, names)
-		placed = Field(Place(LoadReuse(List(InstructionEntry)).Rebase(resolved, names.Length), method, index, scratch))
+		placed = Field(Place(LoadReuse(List(InstructionEntry)).Rebase(resolved, names.Length), method, index, scratch, ends))
 		value.kind is InstructionType.Return then InstructionEntry(placed, payload = placed.payload + changed) else placed
+JumpEnds(method MethodEntry) Dictionary(Text, Number)
+	Doubling.JumpEnds(MethodEntry.Branching)("0") is 2
+	mutable ends = Dictionary(Text, Number)
+	for method.instructions
+		if value.kind is InstructionType.JumpEnd
+			key = Text.Combine(value.payload, ",")
+			if key is not in ends
+				ends(key) = index
+	ends
 Field(entry InstructionEntry) InstructionEntry
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, ("b", "Pair"), (4, 3, -1, -2))).payload is (4, 3, 0, 1)
 	Pairs.Field(InstructionEntry(InstructionType.FieldLoad, ("x", "Pair"), (4, 3, -1, -2))).payload is (4, 3, -1, -2)
@@ -147,7 +158,7 @@ Decode(entry InstructionEntry) InstructionEntry
 	at = entry.kind is InstructionType.LoadConstantToRegister then 1 else 0
 	if (at is 1 or entry.kind is InstructionType.StoreConstantToVariable) is false or entry.payload(at) is not 3
 		return entry
-	number = PayloadDecoder(entry).Double(at + 1)
+	number = PayloadNumber(entry).Double(at + 1)
 	mutable payload = at is 1 then (entry.payload(0), 1, number) else (1, number)
 	for Range(at + 9, entry.payload.Length)
 		payload = payload + entry.payload(value)
@@ -177,7 +188,7 @@ Slot(name Text, names Texts) Number
 		if names(value) is name
 			return value
 	Number.NotFound
-Place(entry InstructionEntry, method MethodEntry, position Number, scratch Number) InstructionEntry
+Place(entry InstructionEntry, method MethodEntry, at Number, scratch Number, ends = NoEnds) InstructionEntry
 	Doubling.Place(InstructionEntry(InstructionType.CheckError, "e", (5, 0)), MethodEntry.Branching, 0, 9).payload(2) is 2
 	Doubling.Place(Sample.instructions(0), Sample, 0, 9).payload is Sample.instructions(0).payload
 	Doubling.Place(MethodEntry.Branching.instructions(0), MethodEntry.Branching, 0, 9).payload is (0, 2)
@@ -186,8 +197,11 @@ Place(entry InstructionEntry, method MethodEntry, position Number, scratch Numbe
 	isJump = entry.kind is InstructionType.JumpToIdIfFalse or entry.kind is InstructionType.JumpToIdIfTrue
 	isFailing = entry.kind is InstructionType.CheckError and entry.texts.Length > 0
 	ended = isFailing then InstructionEntry.Jump(InstructionType.JumpEnd, PayloadDecoder(entry).SevenBit(1)) else entry
-	jumped = isJump or isFailing then entry.payload + method.JumpEndOf(ended) else entry.payload
-	looped = entry.kind is InstructionType.LoopEnd then jumped + method.LoopBeginOf(position) else jumped
+	hasEnd = isJump or isFailing
+	key = hasEnd then Text.Combine(ended.payload, ",") else ""
+	miss = hasEnd is false or ends.Length > 0 then method.instructions.Length else method.JumpEndOf(ended)
+	jumped = hasEnd then entry.payload + (key is in ends then ends(key) else miss) else entry.payload
+	looped = entry.kind is InstructionType.LoopEnd then jumped + method.LoopBeginOf(at) else jumped
 	InstructionEntry(entry.kind, entry.texts, looped, entry.line, Destination(entry, scratch))
 Destination(entry InstructionEntry, scratch Number) Number
 	Doubling.Destination(InstructionEntry.Binary(InstructionType.Equal, (6, 7)), 9) is Frame.FlagSlot

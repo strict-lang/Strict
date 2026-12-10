@@ -1,0 +1,41 @@
+has folder Text
+constant MissingCode = "ReadmeWithoutStrictFiles"
+constant EmptyRoot = "FolderMustContainStrictFiles"
+constant Sample = "Compiler/output/FolderReadme"
+Issues ValidationIssues slow
+	FolderReadme("Math").Issues.Length is 0
+	Clean(Sample) is not Error
+	FolderReadme(Sample).Issues.Length is 2
+	(FolderReadme(Sample).Issues.First to Text).StartsWith(EmptyRoot)
+	(FolderReadme(Sample).Issues.Last to Text).StartsWith(MissingCode)
+	File(Sample + "/Root.strict").Write("Run\n\t1") is not Error
+	FolderReadme(Sample).Issues.Length is 1
+	File(Sample + "/Sub/Code.strict").Write("Run\n\t1") is not Error
+	FolderReadme(Sample).Issues.Length is 0
+	mutable issues = List(Mutable(ValidationIssue))
+	if Directory.Exists(folder) is false
+		return issues
+	if Directory.Files(folder, "*.strict").Length is 0
+		issues.Add(ValidationIssue(EmptyRoot, EmptyMessage, 1))
+	for CodeTree(folder).SeenFolders
+		if value is not folder and File(value + "/README.md").Exists and Directory.Files(value, "*.strict").Length is 0
+			issues.Add(ValidationIssue(MissingCode, ReadmeMessage(value), 1))
+	issues
+Clean(base Text) slow
+	FolderReadme("A").Clean(Sample + "/Empty") is not Error
+	Directory.Create(base + "/Sub")
+	Directory.Create(base + "/Ignored")
+	Directory.Create(base + "/obj")
+	if File(base + "/Root.strict").Exists
+		File(base + "/Root.strict").Delete
+	if File(base + "/Sub/Code.strict").Exists
+		File(base + "/Sub/Code.strict").Delete
+	File(base + "/README.md").Write("x")
+	File(base + "/Sub/README.md").Write("x")
+	File(base + "/obj/README.md").Write("x")
+EmptyMessage Text
+	FolderReadme("A").EmptyMessage.IndexOf("no .strict files") > 0
+	folder + " has no .strict files; run strict check on a folder with .strict files or add a .strict file"
+ReadmeMessage(at Text) Text
+	FolderReadme("A").ReadmeMessage("A/B").IndexOf("move README.md") > 0
+	at + "/README.md is in a folder with no .strict files; move README.md next to the code or delete the folder"

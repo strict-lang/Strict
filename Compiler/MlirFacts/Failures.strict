@@ -1,0 +1,116 @@
+has function EmitFunction
+has position Number
+constant Given = "error "
+constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/Text"), List(Number), 1)
+constant Chained = TypeEntry("Strict/Chain", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)), List(MethodEntry))
+constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Return(0))
+constant Unsettable = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
+constant ValueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
+constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
+constant Reloaded = (Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
+constant Listed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Listed", List(MemberEntry), "Strict/Chain", Reloaded))
+constant Writers = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.Invoke)
+constant Passed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
+constant Showing = EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", KindFacts.LetterText + Shown))
+IsSafeRead Boolean
+	Failures(Checks.FlatRead.function, Checks.FlatRead.position).IsSafeRead
+	Failures(Checks.Returning.function, Checks.Returning.position).IsSafeRead is false
+	Failures(Checks.Knowing.function, Checks.Knowing.position).IsSafeRead
+	previous = function.method.instructions(position - 1)
+	register = function.method.instructions(position).payload(0)
+	isRead = previous.kind is InstructionType.IndexCall and previous.payload(0) is register
+	isRead then StepEntry(function, position - 1).IsFlatRead(previous) or IsInside(previous) else false
+IsInside(read InstructionEntry) Boolean
+	Failures(Checks.Knowing.function, Checks.Knowing.position).IsInside(Checks.KnownRead(3))
+	index = KindFacts(function).Writer(position - 1, read.payload(1))
+	loaded = index >= 0 then function.method.instructions(index) else read
+	number = loaded.kind is InstructionType.LoadConstantToRegister then PayloadDecoder(loaded).Value(1).number else -1
+	number >= 0 and number is number.Floor and number < KnownLength(read.texts(0), position - 1)
+KnownLength(name Text, at Number) Number
+	Failures(Checks.Knowing.function, Checks.Knowing.position).KnownLength("counted", 3) is 16
+	Failures(Checks.Knowing.function, Checks.Knowing.position).KnownLength("other", 3) is 0
+	mutable stores = 0
+	for function.method.instructions
+		if value.kind is in Layout.Writers and name is in value.texts
+			stores = stores + 1
+	stored = stores is 1 then KindFacts(function).Store(at, name) else -1
+	entry = stored >= 0 then function.method.instructions(stored) else function.method.instructions(at)
+	isStore = entry.kind is InstructionType.StoreRegisterToVariable
+	call = isStore then KindFacts(function).Writer(stored, entry.payload(0)) else -1
+	length = call >= 0 then Validated(function, call).Seek(function.method.instructions(call)) else 0
+	length > 0 and IsFailing(function, call, 0) is false then length else 0
+IsInfallible Boolean
+	Failures(Checks.Doubling.function, Checks.Doubling.position).IsInfallible
+	Failures(Checks.Guarding.function, Checks.Guarding.position).IsInfallible is false
+	Failures(Checks.Returning.function, Checks.Returning.position).IsInfallible is false
+	Failures(Checks.Measuring.function, Checks.Measuring.position).IsInfallible
+	StepEntry(function, position).IsCallCheck and IsFailing(function, position - 1, 0) is false
+IsCalleeInfallible(callee EmitFunction, depth Number) Boolean
+	Failures(Checks.Doubling.function, 0).IsCalleeInfallible(Checks.FirstNumbering, 0) is false
+	returned = callee.method.declaredType
+	if returned.EndsWith("Error") or returned.EndsWith("ErrorWithValue") or callee.IsForeign
+		return false
+	for callee.method.instructions
+		if IsFailing(callee, index, depth)
+			return false
+	true
+IsFailing(callee EmitFunction, at Number, depth Number) Boolean
+	Failures(Checks.Doubling.function, Checks.Doubling.position).IsFailing(Checks.Guarding.function, 2, 0)
+	Failures(Showing, 3).IsFailing(Showing, 2, 0) is false
+	Failures(Showing, 3).IsFailing(Unsettable, 0, 0)
+	entry = callee.method.instructions(at)
+	if entry.kind is InstructionType.CheckError
+		isChecked = StepEntry(callee, at).IsCallCheck or Failures(callee, at).IsSafeRead
+		return isChecked is false or IsFailing(callee, at - 1, depth)
+	if entry.kind is InstructionType.IndexCall
+		return Failures(callee, at + 1).IsSafeRead is false
+	if entry.kind is not InstructionType.Invoke or IsNativeText(callee, at)
+		return Failures(callee, at).IsUnsettable(entry)
+	nested =CalleeGraph(callee.types).Call(callee, at)
+	if nested.Length is 0
+		return IsNativeFailing(callee, at)
+	isGiven = Given + nested.First.Symbol is in function.safeCalls
+	depth >= 3 or isGiven or IsCalleeInfallible(nested.First, depth + 1) is false
+IsUnsettable(entry InstructionEntry) Boolean
+	Failures(Unsettable, 0).IsUnsettable(Chaining.First)
+	Failures(Unsettable, 0).IsUnsettable(Chaining.Last) is false
+	Failures(Showing, 3).IsUnsettable(ValueLoad) is false
+	Failures(Passed, 0).IsUnsettable(Passing.First) is false
+	if entry.kind is not InstructionType.LoadVariableToRegister
+		return false
+	for function.type.members
+		if value.Name is entry.texts(0)
+			isInstance = Layout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).members.Length > 0
+			return value.initial.Length is 0 and isInstance and IsCreating(entry.payload(0)) is false
+	false
+IsCreating(register Number) Boolean
+	Failures(Passed, 0).IsCreating(0)
+	Failures(Unsettable, 0).IsCreating(0) is false
+	Failures(Listed, 0).IsCreating(0) is false
+	length = function.method.instructions.Length
+	for Range((position + 1).Minimum(length), length)
+		later = function.method.instructions(value)
+		if later.kind is InstructionType.Invoke and register is in PayloadDecoder(later).Arguments
+			return later.texts.Length > 1 and later.texts(1) is "from"
+		if later.kind is in Writers and later.payload(0) is register
+			return false
+	false
+IsNativeText(callee EmitFunction, at Number) Boolean
+	Failures(Showing, 3).IsNativeText(Showing, 2)
+	Failures(Showing, 3).IsNativeText(Showing, 1) is false
+	Failures(Showing, 3).IsNativeText(TextConversions.Narrowed, 1)
+	decoder = PayloadDecoder(callee.method.instructions(at))
+	isShown = decoder.Instance >= 0 and decoder.Text(2) is "to" and decoder.Text(3) is "Strict/Text"
+	conversions = TextConversions(callee, at)
+	isShown and conversions.Helper(conversions.KindAt(decoder.Instance)) is not ""
+IsNativeFailing(callee EmitFunction, at Number) Boolean
+	PayloadDecoder(callee.method.instructions(at)).Text(1) is not "Strict/Number" and IsUnfailing(callee, at) is false
+IsUnfailing(callee EmitFunction, at Number) Boolean
+	Failures(Checks.Doubling.function, Checks.Doubling.position).IsUnfailing(Checks.Measuring.function, 1)
+	Failures(Checks.Doubling.function, Checks.Doubling.position).IsUnfailing(Checks.Measuring.function, 0)
+	entry = callee.method.instructions(at)
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return true
+	if entry.kind is not InstructionType.Invoke
+		return false
+	Helpers(callee, at).NativeHelper(entry, PayloadDecoder(entry)) is in ("strict_text_length", "strict_list_length")

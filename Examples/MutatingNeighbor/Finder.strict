@@ -1,0 +1,8 @@
+has limit Number
+mutable solutions = List(Number)
+Solution Number
+	Finder(3).Solution is 0 and Finder(3, (4, 5)).Solution is 4
+	solutions.Length is 0 then 0 else solutions.First
+Search(goal Number) Finder
+	Finder(3).Search(2).limit is 5
+	Finder(limit + goal)

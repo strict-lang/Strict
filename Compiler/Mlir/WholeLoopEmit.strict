@@ -1,0 +1,127 @@
+has function EmitFunction
+has position Number
+constant Row = WholeLoopEmit(KernelSamples.Row, 6)
+constant Entering = "cf.cond_br %t6whok, ^loop6whole(%t6whz, %t6wh2 : i64, i64), ^loop6generic"
+constant LoopCompared = ("    %t6whn = arith.fptosi %t6n : f64 to i64", "    " + Entering, "  ^loop6whole(%t6ki: i64, %t6u0: i64):", "    %t6whm = arith.cmpi slt, %t6ki, %t6whn : i64")
+constant BodyStarted = ("    cf.cond_br %t6whm, ^loop6wholebody, ^loop6wholeexit", "  ^loop6wholebody:", "    %t6whone = arith.constant 1 : i64", "    %t6gs = arith.addi %t6ki, %t6whz : i64", "    %t6cs = arith.addi %t6ki, %t6whz : i64")
+constant Started = LoopCompared + BodyStarted
+constant RowOffsets = ("    %t8s = arith.addi %t6wh0, %t6whz : i64", "    %t10s = arith.addi %t6wh1, %t6whz : i64", "    %t11s = arith.subi %t6gs, %t10s : i64")
+constant IndexScaled = ("    %t12s = arith.constant 4 : i64", "    %t13s = arith.muli %t11s, %t12s : i64", "    %t14s = arith.addi %t8s, %t13s : i64")
+constant Computed = RowOffsets + IndexScaled
+constant Checking = ("    %t15whl = arith.fptosi %n_pixels : f64 to i64", "    %t15whi = arith.cmpi ult, %t14s, %t15whl : i64", "    cf.cond_br %t15whi, ^bb15whole, ^bb15wholefailed", "  ^bb15wholefailed:")
+constant FailedIndex = ("    %t15whf = arith.sitofp %t14s : i64 to f64", "    llvm.store %t15whf, %r12 : f64, !llvm.ptr", "    %fw15l = llvm.load %v_pixels : !llvm.ptr -> f64", "    %fw15i = llvm.load %r12 : !llvm.ptr -> f64")
+constant ShapeBits = ("    %fw15n = llvm.mlir.addressof @sShape_Row_3_15 : !llvm.ptr", "    %fw15nb = func.call @strict_bits(%fw15n) : (!llvm.ptr) -> f64")
+constant HoistedRead = ("    %fw15x = func.call @strict_hoisted_byte_read(%b_pixels, %h_pixels, %n_pixels, %fw15i, %fw15nb, %k_pixels, %fw15l) : (!llvm.ptr, !llvm.ptr, f64, f64, f64, i64, f64) -> f64")
+constant FailureChecked = ("    llvm.store %fw15x, %r13 : f64, !llvm.ptr", "    %fw16v = llvm.load %r13 : !llvm.ptr -> f64", "    %fw16k = func.call @strict_is_failure(%fw16v) : (f64) -> i1", "    cf.cond_br %fw16k, ^fwbb16e, ^fwbb17")
+constant TraceTarget = ("  ^fwbb16e:", "    %fw16tw = llvm.mlir.addressof @wShape_Row_3 : !llvm.ptr", "    %fw16twl = arith.constant 0 : i64")
+constant Valued = "    %fw16tr = func.call @strict_traced_checked(%fw16v, %fw16tw, %fw16twl, %p1, %p2, %p3, %zero)"
+constant Traced = (Valued + " : (f64, !llvm.ptr, i64, f64, f64, f64, f64) -> f64", "    return %fw16tr : f64", "  ^fwbb17:", "    llvm.unreachable")
+constant Failing = FailedIndex + ShapeBits + HoistedRead + FailureChecked + TraceTarget + Traced
+constant Reading = ("  ^bb15whole:", "    %t15whp = llvm.getelementptr %b_pixels[%t14s] : (!llvm.ptr, i64) -> !llvm.ptr, i8", "    %t15whb = llvm.load %t15whp : !llvm.ptr -> i8", "    %t15s = arith.extui %t15whb : i8 to i64")
+constant Stepped = ("    %t17s = arith.addi %t6u0, %t15s : i64", "    %t6whnext = arith.addi %t6ki, %t6whone : i64", "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)")
+Versioned Texts
+	Text.Combine(BodyWiring.WholeLoop(Row).Versioned).IndexOf(Entering) > 0
+	BodyWiring.WholeLoop(Row).Versioned.Last is "  ^loop6generic:"
+	WholeLoopEmit(StepFacts.Counting, 0).Versioned.Length is 0
+	Text.Combine(EmitLoops(BodyWiring.Wire(KernelSamples.Row), 6).Begin).IndexOf("  ^loop6generic:") > 0
+	if WholeEmit(function, position).IsWhole is false
+		return List(Text)
+	WholeGuard(function, position).Guarded + Counted + Looped + Exited + ("  ^loop" + position + "generic:")
+Counted Texts
+	Row.Counted is Started
+	Row.Counted.Last is "    %t6cs = arith.addi %t6ki, %t6whz : i64"
+	guard = WholeGuard(function, position)
+	label = "^loop" + position + "whole"
+	header = "  " + label + "(" + Temp("ki") + ": i64" + SingleEmit(function, position).Repeat("u", ": i64") + "):"
+	check = guard.Line("whm", "arith.cmpi slt, " + Temp("ki") + ", " + Temp("whn") + " : i64")
+	started = (guard.Line("whn", "arith.fptosi " + Temp("n") + " : f64 to i64"), Entered, header, check)
+	counter = "arith.addi " + Temp("ki") + ", " + Temp("whz") + " : i64"
+	body = ("    cf.cond_br " + Temp("whm") + ", " + label + "body, " + label + "exit", "  " + label + "body:")
+	started + body + (guard.Line("whone", "arith.constant 1 : i64"), guard.Line("gs", counter), guard.Line("cs", counter))
+Entered Text
+	Row.Entered is "    " + Entering
+	single = SingleEmit(function, position)
+	first = WholeEmit(function, position).Inputs.Length
+	mutable initial = ""
+	for StepEntry(single.function, single.position).Carried
+		initial = initial + ", " + Temp("wh" + (first + index))
+	arguments = "(" + Temp("whz") + initial + " : i64" + single.Repeat("", "i64") + ")"
+	"    cf.cond_br " + Temp("whok") + ", ^loop" + position + "whole" + arguments + ", ^loop" + position + "generic"
+Looped Texts
+	BodyWiring.WholeLoop(Row).Looped.Last is "    cf.br ^loop6whole(%t6whnext, %t17s : i64, i64)"
+	single = SingleEmit(function, position)
+	end = function.method.LoopEndOf(position)
+	mutable lines = List(Mutable(Text))
+	for Range(position + 1, end)
+		lines = lines + Statement(value)
+	mutable carried = ""
+	for StepEntry(single.function, single.position).Carried
+		carried = carried + ", " + single.Variable(value, end)
+	next = "    " + Temp("whnext") + " = arith.addi " + Temp("ki") + ", " + Temp("whone") + " : i64"
+	types = " : i64" + single.Repeat("", "i64") + ")"
+	lines + next + ("    cf.br ^loop" + position + "whole(" + Temp("whnext") + carried + types)
+Statement(at Number) Texts
+	Row.Statement(12) is ("    %t12s = arith.constant 4 : i64")
+	Row.Statement(13) is ("    %t13s = arith.muli %t11s, %t12s : i64")
+	entry = function.method.instructions(at)
+	if entry.kind is InstructionType.IndexCall
+		return Read(at)
+	isLoad = entry.kind is in (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister)
+	isLoad then Load(entry, at) else Operate(entry, at)
+Load(entry InstructionEntry, at Number) Texts
+	Row.Load(KernelSamples.Rows(8), 8) is ("    %t8s = arith.addi %t6wh0, %t6whz : i64")
+	Row.Load(KernelSamples.Rows(9), 9).Length is 0
+	result = "%t" + at + "s"
+	if entry.kind is InstructionType.LoadConstantToRegister
+		return List(Text) + ("    " + result + " = arith.constant " + PayloadDecoder(entry).Value(1).number + " : i64")
+	if SingleEmit(function, position).Variable(entry.texts(0), at) is not result
+		return List(Text)
+	input = Temp("wh" + WholeEmit(function, position).Inputs.Index(entry.texts(0)))
+	List(Text) + ("    " + result + " = arith.addi " + input + ", " + Temp("whz") + " : i64")
+Operate(entry InstructionEntry, at Number) Texts
+	Row.Operate(KernelSamples.Rows(13), 13) is ("    %t13s = arith.muli %t11s, %t12s : i64")
+	Row.Operate(KernelSamples.Rows(11), 11) is ("    %t11s = arith.subi %t6gs, %t10s : i64")
+	Row.Operate(KernelSamples.Rows(18), 18).Length is 0
+	if (entry.kind is in (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply)) is false
+		return List(Text)
+	single = SingleEmit(function, position)
+	operands = single.Register(entry.payload(1), at) + ", " + single.Register(entry.payload(2), at)
+	subtracted = entry.kind is InstructionType.Subtract then "subi" else "muli"
+	operation = entry.kind is InstructionType.Add then "addi" else subtracted
+	List(Text) + ("    %t" + at + "s = arith." + operation + " " + operands + " : i64")
+Read(at Number) Texts
+	BodyWiring.WholeLoop(Row).Read(15).Last is "    %t15s = arith.extui %t15whb : i8 to i64"
+	entry = function.method.instructions(at)
+	offset = SingleEmit(function, position).Register(entry.payload(1), at)
+	name = entry.texts(0)
+	read = "    %t" + at + "wh"
+	inside = read + "i = arith.cmpi ult, " + offset + ", %t" + at + "whl : i64"
+	branch = "    cf.cond_br %t" + at + "whi, ^bb" + at + "whole, ^bb" + at + "wholefailed"
+	slot = read + "p = llvm.getelementptr %b_" + name + "[" + offset + "] : (!llvm.ptr, i64) -> !llvm.ptr, i8"
+	widened = "    %t" + at + "s = arith.extui %t" + at + "whb : i8 to i64"
+	byte = (read + "b = llvm.load %t" + at + "whp : !llvm.ptr -> i8", widened)
+	checked = (read + "l = arith.fptosi %n_" + name + " : f64 to i64", inside, branch, "  ^bb" + at + "wholefailed:")
+	checked + Fail(at, offset) + ("  ^bb" + at + "whole:", slot) + byte
+Fail(at Number, offset Text) Texts
+	BodyWiring.WholeLoop(Row).Fail(15, "%t14s").Last is "    llvm.unreachable"
+	converted = "    %t" + at + "whf = arith.sitofp " + offset + " : i64 to f64"
+	stored = function.Store("%t" + at + "whf", "%r" + function.method.instructions(at).payload(1))
+	nested = function.body.Emit(function, at) + function.body.Emit(function, at + 1)
+	generic = GpuKernel(function, position).Rename(nested, "w")
+	(converted, stored) + generic + ("  ^fwbb" + (at + 2) + ":", "    llvm.unreachable")
+Exited Texts
+	BodyWiring.WholeLoop(Row).Looped is Computed + Checking + Failing + Reading + Stepped
+	Row.Exited(0) is "  ^loop6wholeexit:"
+	Row.Exited.Last is "    cf.br ^loop6exit"
+	Row.Exited(2) is "    llvm.store %t6whw0, %v_sum : f64, !llvm.ptr"
+	(List(Text) + ("  ^loop" + position + "wholeexit:")) + Widen(Temp("whw")) + ("    cf.br ^loop" + position + "exit")
+Widen(prefix Text) Texts
+	Row.Widen("%w").First is "    %w0 = arith.sitofp %t6u0 : i64 to f64"
+	mutable lines = List(Mutable(Text))
+	for StepEntry(function, position).Carried
+		lines = lines + ("    " + prefix + index + " = arith.sitofp " + Temp("u" + index) + " : i64 to f64")
+		lines = lines + function.Store(prefix + index, "%v_" + value)
+	lines
+Temp(suffix Text) Text
+	Row.Temp("whz") is "%t6whz"
+	"%t" + position + suffix

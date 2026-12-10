@@ -1,0 +1,90 @@
+has folder Text
+constant Summing = ("Sum(numbers Numbers) Number", "\tmutable total = 0", "\tfor numbers", "\t\ttotal = total + value", "\ttotal")
+constant Wide = TypeCodegen("Strict/Summed", Summing, ValueCodegen.NoTypes, List(Text)).Entry
+constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (numbers)" + NarrowLoop.Advice
+constant Glowing = ("Count(embers List(Ember)) Number", "\tmutable total = 0", "\tfor embers", "\t\ttotal = total + 1", "\ttotal")
+constant Loose = "B.strict:line 3: Hint: x"
+constant Kept = "/obj/Strict.hints"
+constant Hinting = "Compiler/output/Hinting"
+constant Here = LoopHints(".")
+constant Home = BinaryFile("./Compiler/output/Hinted.strict")
+constant Instanced = TypeCodegen("Strict/Glowed", Glowing, ValueCodegen.NoTypes, List(Text)).Entry
+Report(issues Number) Number slow
+	LoopHints("Compiler/output/Missing").Report(3) is 3
+	started = Process.Elapsed
+	hints = issues is 0 then Found else List(Text)
+	if hints.Length > 0
+		Logger.Log(Text.Combine(hints, "\n"))
+	Phases.Report("Check speed hints", started)
+	issues
+Found Texts slow
+	LoopHints("Compiler/output/Missing").Found.Length is 0
+	if folder.EndsWith(".strict")
+		return Read(folder)
+	mutable hints = List(Mutable(Text))
+	for ResolveCheck.Tree(folder)
+		hints = hints + Recall(value)
+	hints
+Recall(directory Text) Texts slow
+	Here.Recall("Compiler/output/Missing").Length is 0 and File("Compiler/output/Missing" + Kept).Exists is false
+	Directory.Create(Hinting) is not Error and Directory.Create(Hinting + "/obj") is not Error
+	File(Hinting + "/obj/A.strictbinary").Write("x") is not Error
+	File(Hinting + Kept).Write(List(Text) + Here.Stamp(Hinting) + "kept hint") is not Error
+	Here.Recall(Hinting) is List(Text) + "kept hint"
+	File(Hinting + Kept).Write(List(Text) + "0" + "old hint") is not Error
+	Here.Recall(Hinting).Length is 0 and File(Hinting + Kept).ReadLines is List(Text) + Here.Stamp(Hinting)
+	stamp = Stamp(directory)
+	kept = File(directory + Kept).Exists then File(directory + Kept).ReadLines else List(Text)
+	if stamp is "0" or kept.Length > 0 and kept.First is stamp
+		return kept.Slice(1, (kept.Length - 1).Maximum(0))
+	fresh = Scan(directory)
+	File(directory + Kept).Write(List(Text) + stamp + fresh)
+	fresh
+Stamp(directory Text) Text slow
+	Here.Stamp("Compiler/output/Missing") is "0"
+	Directory.Newest(directory + "/obj", "*.strictbinary") to Text
+Scan(directory Text) Texts slow
+	LoopHints(".").Scan("Compiler/output/Missing").Length is 0
+	mutable hints = List(Mutable(Text))
+	for Directory.Files(directory, "*.strict")
+		hints = hints + Read(value)
+	hints
+Read(path Text) Texts slow
+	LoopHints(".").Read("Compiler/output/Missing/A.strict").Length is 0
+	file = BinaryFile(FileCompiler.Normalize(path))
+	File(file.Path).Exists then Place(path, Among(Load(file, File(file.Path).ReadBytes))) else List(Text)
+Load(file BinaryFile, bytes Bytes) List(TypeEntry) slow
+	LoopHints(".").Load(Home, Home.Pack(BinaryLinks.Empty, List(TypeEntry) + Wide, List(Text))) is List(TypeEntry) + Wide
+	LoopHints(".").Load(Home, Home.Pack(BinaryLinks.Empty, List(TypeEntry) + Instanced, List(Text))).First is Instanced
+	own = BinaryLinks(file).Own(file.Head(bytes))
+	isLinked = IsOverInstances(own) or Among(List(TypeEntry) + own).Length > 0
+	isLinked then file.Types(file.Unpack(bytes)) else List(TypeEntry) + own
+Place(path Text, hints Texts) Texts
+	LoopHints(".").Place("a/B.strict", List(Text) + Loose) is List(Text) + ("a/" + Loose)
+	LoopHints(".").Place("a/B.strict", List(Text)).Length is 0
+	for hints
+		path + value.Substring(value.IndexOf(":line "))
+IsOverInstances(type TypeEntry) Boolean slow
+	LoopHints(".").IsOverInstances(Instanced)
+	LoopHints(".").IsOverInstances(Wide) is false and LoopHints(".").IsOverInstances(TypeEntry.HelloLogger) is false
+	for type.methods
+		if value.Name.StartsWith("$") is false and Iterates(EmitFunction(List(TypeEntry) + type, type, value))
+			return true
+	false
+Iterates(function EmitFunction) Boolean slow
+	LoopHints(".").Iterates(EmitFunction(List(TypeEntry) + Instanced, Instanced, Instanced.methods.First))
+	LoopHints(".").Iterates(EmitFunction(List(TypeEntry) + Wide, Wide, Wide.methods.First)) is false
+	kinds = KindFacts(function)
+	for function.method.instructions
+		list = value.kind is InstructionType.LoopBegin then StepEntry(function, index).Collection else ""
+		if list is not "" and Instantiation.IsBaseName(TypeEntry.ShortName(kinds.ElementKind(list))) is false
+			return true
+	false
+Among(types List(TypeEntry)) Texts slow
+	LoopHints(".").Among(List(TypeEntry) + Wide) is List(Text) + Hinted
+	LoopHints(".").Among(List(TypeEntry) + TypeEntry.HelloLogger).Length is 0
+	mutable hints = List(Mutable(Text))
+	for types.First.methods
+		if value.Name.StartsWith("$") is false
+			hints = hints + NarrowLoop.Hints(EmitFunction(types, types.First, value))
+	hints

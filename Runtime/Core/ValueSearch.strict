@@ -1,20 +1,34 @@
 has items List(VmValue)
 constant Pairs = (VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(3)), VmValue.Numbered)
+constant Filled = VmValue(Operations.Unset, items = Operations.OneTwo.items + Operations.Letter)
 Index(element VmValue) Number
 	ValueSearch((VmValue.OfText("a"), VmValue.OfText("b"))).Index(VmValue.OfText("b")) is 1
 	ValueSearch(List(VmValue) + VmValue.OfText("a")).Index(VmValue.OfText("c")) is -1
+	ValueSearch((VmValue.OfNumber(1), Operations.Unset)).Index(Filled) is 1
+	ValueSearch(List(VmValue) + Filled).Index(Operations.Unset) is 0
+	ValueSearch(List(VmValue) + Operations.Unset).Index(VmValue(Filled, items = Operations.OneTwo.items.Reverse)) is -1
 	for items
 		if Matches(value, element)
+			return index
+	element.items.Length > 0 then Alike(element, false) else Number.NotFound
+Alike(element VmValue, isKeyed Boolean) Number
+	ValueSearch(List(VmValue) + Operations.Unset).Alike(Filled, false) is 0
+	ValueSearch(List(VmValue) + Operations.OneTwo).Alike(Filled, false) is -1
+	ValueSearch(List(VmValue) + Operations.Unset).Alike(Filled, true) is -1
+	for items
+		other = isKeyed then (value.items.Length is 2 then value.items.First else VmValue.None) else value
+		if other.kind is element.kind and Operations.IsAlike(other, element)
 			return index
 	Number.NotFound
 Key(key VmValue) Number
 	ValueSearch(Pairs).Key(VmValue.OfNumber(5)) is 1
 	ValueSearch(List(VmValue) + Pairs.First).Key(VmValue.OfNumber(5)) is -1
 	ValueSearch((VmValue.EmptyList, Pairs.Last)).Key(VmValue.OfNumber(5)) is 1
+	ValueSearch(List(VmValue) + VmValue.OfList(Operations.Unset, VmValue.OfNumber(5))).Key(Filled) is 0
 	for items
 		if value.items.Length is 2 then Matches(value.items.First, key) else false
 			return index
-	Number.NotFound
+	key.items.Length > 0 then Alike(key, true) else Number.NotFound
 Matches(left VmValue, right VmValue) Boolean
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("a"))
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("b")) is false

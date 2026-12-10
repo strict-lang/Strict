@@ -1,0 +1,103 @@
+has function EmitFunction
+constant Labeled = TypeCodegen("Strict/Labeled", ("has label Text = \"Names\"", "has names Texts = (\"a\", \"b\")"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Labeling = FieldDefault(EmitFunction(List(TypeEntry) + Labeled, Labeled, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
+constant Label = Labeled.members.First
+constant Greeting = TypeCodegen("Strict/Greeting", ("Greeted(name = \"Hi\") Text", "\tname"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Greets = FieldDefault(EmitFunction(List(TypeEntry) + Greeting, Greeting, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
+constant JoinTexts = MemberEntry("texts", "Strict/List(Text)", Labeled.members.Last.initial, false)
+constant Joining = TypeEntry("Strict/Joining", List(MemberEntry), List(MethodEntry) + MethodEntry("Join", List(MemberEntry) + JoinTexts, "Strict/Text", List(InstructionEntry)))
+constant Joins = FieldDefault(EmitFunction(List(TypeEntry) + Joining, Joining, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
+constant Pair = VmValue.OfList(VmValue.OfText("a"), VmValue.OfText("b"))
+constant LargestWhole = 1000000
+constant Split = 1000000000
+constant Mixed = TypeCodegen("Strict/Mixed", ("has empty Text = \"\"", "has count = 3", "Run(name = \"Hi\", other = \"\", again = \"Hi\", count = 3) Text", "\tname"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Mixing = FieldDefault(EmitFunction(List(TypeEntry) + Mixed, Mixed, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
+constant LabelGlobal = "  llvm.mlir.global internal constant @dLabeled_label(\"\\05\\00\\00\\00\\00\\00\\00\\00\\05\\00\\00\\00\\00\\00\\00\\00Names\\00\") : !llvm.array<22 x i8>"
+constant HiGlobal = "  llvm.mlir.global internal constant @dp" + FieldDefault.Hash("Hi") + "(\"\\02\\00\\00\\00\\00\\00\\00\\00\\02\\00\\00\\00\\00\\00\\00\\00Hi\\00\") : !llvm.array<19 x i8>"
+Name(owner TypeEntry, member MemberEntry) Text
+	Labeling.Name(Labeled, Label) is "@dLabeled_label"
+	Text.Combine(Instances(Labeling.function, 0).Default(Labeled, Label, "%s", "d")).IndexOf(" @dLabeled_label ") > 0
+	"@d" + function.Escape(owner.JustName) + "_" + member.Name
+ParameterName(text Text) Text
+	Greets.ParameterName("Hi") is "@dp" + FieldDefault.Hash("Hi")
+	Greets.ParameterName("") is ""
+	Greets.ParameterName("LaserFighter").IndexOf("+") is -1 and Greets.ParameterName("LaserFighter").IndexOf(".") is -1
+	text is "" then "" else "@dp" + FieldDefault.Hash(text)
+Hash(text Text) Text
+	FieldDefault.Hash("LaserFighter") is "1717849_684475690"
+	FieldDefault.Hash("Hi") is not FieldDefault.Hash("Ho")
+	wide = Closures.Wide(text)
+	(wide / Split).Floor + "_" + wide % Split
+NameParameter(initial VmValue) Text
+	Greets.NameParameter(VmValue.OfText("Hi")) is Greets.ParameterName("Hi")
+	Greets.NameParameter(VmValue.OfNumber(1)) is ""
+	Greets.NameParameter(VmValue.OfText("LaserFighter")) is Greets.ParameterName("LaserFighter")
+	Joins.NameParameter(Pair) is "@dl" + FieldDefault.Hash(Pair to Text)
+	if initial.kind is "Text"
+		return ParameterName(initial.text)
+	at = initial.kind is "List" then ParameterLists.Index(initial) else -1
+	at < 0 then "" else "@dl" + FieldDefault.Hash(initial to Text)
+ParameterLists List(VmValue)
+	Joins.ParameterLists is (Pair)
+	Greets.ParameterLists.Length is 0
+	ParameterListsOf(Methods(function.types))
+ParameterListsOf(methods List(MethodEntry)) List(VmValue)
+	Joins.ParameterListsOf(List(MethodEntry)).Length is 0
+	mutable lists = List(Mutable(VmValue))
+	for method, parameter in methods, method.parameters
+		initial = Natives(function.types).Initial(parameter)
+		if initial.kind is "List" and initial is not in lists and TextElements(initial).Length > 0
+			lists.Add(initial)
+	lists
+ParameterTexts Texts
+	Greets.ParameterTexts is ("Hi")
+	ParameterTextsOf(Methods(function.types))
+ParameterTextsOf(methods List(MethodEntry)) Texts
+	Greets.ParameterTextsOf(List(MethodEntry)).Length is 0
+	mutable texts = List(Mutable(Text))
+	for methods
+		texts = Add(texts, value.parameters)
+	texts
+Methods(types List(TypeEntry)) List(MethodEntry)
+	Greets.Methods(Greets.function.types).Length is 1
+	for type, method in types, type.methods
+		method
+Add(texts Texts, parameters List(MemberEntry)) Texts
+	Greets.Add(List(Text), Greeting.methods.First.parameters) is ("Hi")
+	Mixing.Add(List(Text), Mixed.methods.First.parameters) is ("Hi")
+	mutable added = texts
+	for parameters
+		initial = Natives(function.types).Initial(value)
+		if initial.text is not "" and initial.text is not in added
+			added = added + initial.text
+	added
+IsFilled(callee EmitFunction, entry InstructionEntry) Boolean
+	FieldDefault(StepFacts.Doubling).IsFilled(StepFacts.Twicing, DeviceCalls.Twicing)
+	FieldDefault(StepFacts.Doubling).IsFilled(DeviceCalls.Filling.callee, DeviceCalls.Twicing)
+	FieldDefault(StepFacts.Doubling).IsFilled(DeviceCalls.Required.callee, DeviceCalls.Twicing) is false
+	given = PayloadDecoder(entry).ArgumentCount
+	parameters = callee.method.parameters
+	for Range(given, parameters.Length)
+		if IsWhole(parameters(value)) is false
+			return false
+	given <= parameters.Length
+IsWhole(parameter MemberEntry) Boolean
+	FieldDefault(DeviceCalls.Twice.function).IsWhole(DeviceCalls.Decimals)
+	FieldDefault(DeviceCalls.Twice.function).IsWhole(DeviceCalls.Spaced) is false
+	FieldDefault(DeviceCalls.Twice.function).IsWhole(DeviceCalls.Half) is false
+	FieldDefault(DeviceCalls.Twice.function).IsWhole(DeviceCalls.Tiny) is false
+	FieldDefault(DeviceCalls.Twice.function).IsWhole(DeviceCalls.Large) is false
+	FieldDefault(DeviceCalls.Twice.function).IsWhole(DeviceCalls.Twice.callee.method.parameters.First) is false
+	Greets.IsWhole(Greeting.methods.First.parameters.First) is false
+	initial = Natives(function.types).Initial(parameter)
+	isFraction = (initial.number - initial.number.Floor) > 0
+	isNumber = parameter.initial.Length > 0 and initial.kind is "Number"
+	isNumber and isFraction is false and initial.number.Absolute < LargestWhole
+Whole(parameter MemberEntry) Number
+	FieldDefault(DeviceCalls.Twice.function).Whole(DeviceCalls.Decimals) is 3
+	Natives(function.types).Initial(parameter).number
+TextElements(literal VmValue) Numbers
+	FieldDefault(TextOps.Joined).TextElements(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfText("a"))) is (1)
+	for literal.items
+		if value.kind is "Text"
+			index

@@ -1,0 +1,64 @@
+has function EmitFunction
+has at Number
+constant Picking = EmitFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, GpuLayerSamples.Picked)
+constant Lookup = Picking.method.instructions(4)
+constant Types = " : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)"
+constant NestedLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "biases"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"))
+constant NestedRow = (InstructionEntry(InstructionType.IndexCall, "weights", (2, 1, -1)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "list0"))
+constant NestedRead = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "index"), InstructionEntry(InstructionType.IndexCall, "list0", (4, 3, -1)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult"))
+constant NestedInstructions = NestedLoop + NestedRow + NestedRead + (InstructionEntry.Jump(InstructionType.LoopEnd, 7), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult"), InstructionEntry.Return(0))
+constant Nesting = EmitFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, MethodEntry("Nested", List(MemberEntry), "Strict/List(Number)", NestedInstructions))
+constant Lengthy = InstructionEntry.Invoke(1, ("Strict/List(Number)", "Length", "Strict/Number", "x"), 5, 0)
+constant Biased = InstructionEntry(InstructionType.IndexCall, "biases", (2, 1, -1))
+constant Measuring = EmitFunction(List(TypeEntry) + GpuLayerSamples.Layered, GpuLayerSamples.Layered, GpuLayerSamples.Measured)
+constant Exactly = EmitFunction(Measuring, Float = "f32")
+constant RowedLoad = ("    %d4kf = llvm.load %r1 : !llvm.ptr -> f64", "    %d4k = arith.fptosi %d4kf : f64 to i64", "    %d4d = llvm.load %v_weights_d : !llvm.ptr -> !llvm.ptr")
+constant RowedCall = ("    %d4w:3 = func.call @strict_device_row(%d4d, %d4k) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)", "    %d4z = arith.constant 0 : i64")
+constant RowedBounds = ("    %d4l = arith.cmpi sge, %d4k, %d4z : i64", "    %d4h = arith.cmpi slt, %d4k, %d4w#2 : i64", "    %d4o = arith.andi %d4l, %d4h : i1")
+constant RowedRead = ("    llvm.store %d4w#0, %r2_d : !llvm.ptr, !llvm.ptr", "    llvm.store %d4w#1, %r2_b : i64, !llvm.ptr", "    %d4n = llvm.load %v_weights_n : !llvm.ptr -> i64")
+constant RowedCount = ("    %d4c = arith.select %d4o, %d4n, %d4z : i64", "    llvm.store %d4c, %r2_n : i64, !llvm.ptr", "    cf.cond_br %d4o, ^d4done, ^d4fail")
+constant Rowed = RowedLoad + RowedCall + RowedBounds + RowedRead + RowedCount + DeviceRecords.IndexedFailure + "  ^d4done:"
+constant CountLoad = ("    %d1n = llvm.load %r0_n : !llvm.ptr -> i64", "    %d1 = arith.sitofp %d1n : i64 to f32")
+constant Counting = CountLoad + ("    llvm.store %d1, %r1 : f32, !llvm.ptr", "    llvm.store %d1n, %r1_e : i64, !llvm.ptr", "    llvm.store %one, %r1_q : i64, !llvm.ptr")
+Emit(entry InstructionEntry) Texts
+	Text.Combine(DeviceRows(Picking, 4).Emit(Lookup)).IndexOf("@strict_device_row(%d4d, %d4k)") > 0
+	DeviceRows(Picking, 4).Emit(Lookup).Last is "  ^d4done:"
+	DeviceRows(Picking, 4).Emit(Lookup) is Rowed
+	if KernelChoice(function, at).IsRows(KindFacts(function).VariableKind(at, entry.texts(0))) is false
+		return DeviceRecords(function, at).EmitIndex(entry)
+	list = "%v_" + entry.texts(0)
+	position = SlotPosition(ExactMath(function, at)).Position("%r" + entry.payload(1), Temp("k"))
+	called = " = func.call @strict_device_row(" + Temp("d") + ", " + Temp("k") + ")" + Types
+	row = (TypeOps.Pointer.Load(Temp("d"), list + "_d"), "    " + Temp("w") + ":3" + called)
+	failed = DeviceStatements(function, at).Failed + ("  ^d" + at + "done:")
+	position + row + Bounded + View(list, "%r" + entry.payload(0)) + failed
+Bounded Texts
+	DeviceRows(Picking, 4).Bounded.Last is "    %d4o = arith.andi %d4l, %d4h : i1"
+	DeviceRows(Picking, 4).Emit(Biased)(4) is "    %d4n = llvm.load %v_biases_n : !llvm.ptr -> i64"
+	low = "    " + Temp("l") + " = arith.cmpi sge, " + Temp("k") + ", " + Temp("z") + " : i64"
+	high = "    " + Temp("h") + " = arith.cmpi slt, " + Temp("k") + ", " + Temp("w") + "#2 : i64"
+	inside = "    " + Temp("o") + " = arith.andi " + Temp("l") + ", " + Temp("h") + " : i1"
+	(TypeOps.Integer.Constant(Temp("z"), "0"), low, high, inside)
+View(list Text, target Text) Texts
+	Text.Combine(DeviceStatements(Picking, 4).Emitted).IndexOf("@strict_device_row(") > 0
+	DeviceRows(Picking, 4).View("%v_weights", "%r2")(0) is "    llvm.store %d4w#0, %r2_d : !llvm.ptr, !llvm.ptr"
+	pointer = TypeOps.Pointer.Store(Temp("w") + "#0", target + "_d")
+	bits = TypeOps.Integer.Store(Temp("w") + "#1", target + "_b")
+	counted = "    " + Temp("c") + " = arith.select " + Temp("o") + ", " + Temp("n") + ", " + Temp("z") + " : i64"
+	loaded = TypeOps.Integer.Load(Temp("n"), list + "_n")
+	branch = "    cf.cond_br " + Temp("o") + ", ^d" + at + "done, ^d" + at + "fail"
+	(pointer, bits, loaded, counted, TypeOps.Integer.Store(Temp("c"), target + "_n"), branch)
+Call(entry InstructionEntry) Texts
+	DeviceRows(Measuring, 1).Call(Measuring.method.instructions(1))(1) is "    %d1 = arith.sitofp %d1n : i64 to f64"
+	DeviceRows(Exactly, 1).Call(Lengthy) is Counting
+	DeviceRows(Picking, 7).Call(Picking.method.instructions(7)).Last is "    llvm.store %d7, %r4 : f64, !llvm.ptr"
+	if entry.texts(1) is not "Length"
+		return DeviceStatements(function, at).EmitCall(entry)
+	instance = PayloadDecoder(entry).Instance
+	count = DeviceRecords(function, at).EmitCount("%r" + instance + "_n", KindFacts(function).KindOf(at, instance))
+	converted = "    " + Temp("") + " = arith.sitofp " + Temp("n") + " : i64 to " + function.Float
+	exact = ExactMath(function, at).Set(Temp("n"), "%one", "%r" + entry.payload(0))
+	(count + converted + TypeOps(function.Float).Store(Temp(""), "%r" + entry.payload(0))) + exact
+Temp(suffix Text) Text
+	DeviceRows(Picking, 4).Temp("w") is "%d4w"
+	"%d" + at + suffix

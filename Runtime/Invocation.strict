@@ -9,6 +9,7 @@ constant FirstTraces = 40
 constant LastTraces = 10
 constant Traces = VmValue.SmallNumbers.Slice(0, 50)
 constant AddCall = Invocation(InstructionEntry.Invoke(2, ("T", "Add", "Strict/Number", "x"), 0, 1), List(VmValue) + VmValue.OfNumber(3), VmValue.OfNumber(4))
+constant Lengthless = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Length", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(5))
 constant Parsing = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "to", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfText("5"))
 constant Uppered = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "Upper", "Strict/Text"), List(Number), 0), List(VmValue), VmValue.OfText("ab"))
 constant Emptied = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "to", "Strict/Character"), List(Number), 0), List(VmValue), VmValue.OfText(""))
@@ -96,6 +97,15 @@ Keep(traces List(VmValue), trace VmValue) List(VmValue)
 	skipped = traces.Length > FirstTraces + LastTraces then traces(FirstTraces).items(2).number + 1 else 1
 	gap = VmValue("Strict/Stacktrace", 0, "", (VmValue.OfText("..."), VmValue.OfText(""), VmValue.OfNumber(skipped)))
 	traces.Slice(0, FirstTraces) + gap + traces.Slice(traces.Length - last, last) + trace
+Length VmValue
+	Lengthless.Length is VmValue.OfError("MethodNotFound: Number.Length")
+	Invocation(Lengthless, Instance = VmValue.OfText("ab")).Length.number is 2
+	Invocation(Lengthless, Instance = VmValue.Failed).Length is VmValue.Failed
+	Invocation(Lengthless, Instance = VmValue.None).Length is VmValue.OfError("MethodNotFound: None.Length")
+	Invocation(Lengthless, Instance = VmValue.TrueValue).Length is VmValue.OfError("MethodNotFound: Boolean.Length")
+	if Instance.kind is in ("Number", "Boolean", "None")
+		return VmValue.OfError("MethodNotFound: " + Instance.kind + "." + MethodName)
+	Instance.kind is "Strict/Error" then Instance else VmValue.OfNumber(Instance.CountMatches(Arguments))
 Native(natives Natives) VmValue
 	Emptied.Native(Natives.Shapes).text is ""
 	Parsing.Native(Natives.Shapes).number is 5

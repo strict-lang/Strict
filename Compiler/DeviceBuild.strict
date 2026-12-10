@@ -10,7 +10,7 @@ constant Local = DeviceBuild(Toolchain(Platform.Current, "."))
 constant Attending = List(Text) + "Attention"
 constant Without = List(Text)
 constant Doubled = "Compiler/output/Doubled"
-constant Doubling = MlirGpu.Module(List(MlirFunction) + MlirGpu.Doubling.function)
+constant Doubling = GpuEmit.Module(List(EmitFunction) + StepFacts.Doubling)
 Ptx(base Text, isTiling = false, kept = "") Texts
 	Missing.Ptx("Compiler/output/missing").First.StartsWith("mlir-opt failed")
 	DeviceBuild(Toolchain(Platform.MacOS, ".")).Ptx("Compiler/output/missing").First.StartsWith("mlir-opt failed")
@@ -35,16 +35,16 @@ Compile(base Text, targets Texts) Texts
 Combine(device Text, runtimes Texts, target = "Nvidia") Text
 	Local.Combine("module {\n}", Without).IndexOf("@strict_device_element(") > 0
 	Local.Combine("module {\n}", Without).IndexOf("@strict_device_tokens(") is -1
-	Local.Combine("module {\n" + MlirTokens.Marker + "\n}", Without).IndexOf("@strict_device_tokens(") > 0
+	Local.Combine("module {\n" + TokenRows.Marker + "\n}", Without).IndexOf("@strict_device_tokens(") > 0
 	Local.Combine("module {\n}", Attending).IndexOf("@strict_device_attention(") > 0
 	Local.Combine("module {\n}", Attending).IndexOf("@strict_gpu_run(") is -1
 	Local.Combine("module {\n}", Without).IndexOf("%widthRow = arith.minui %at, %count : i64") > 0
-	batched = device.IndexOf(MlirTokens.Marker) >= 0 then List(Text) + "Tokens" else List(Text)
+	batched = device.IndexOf(TokenRows.Marker) >= 0 then List(Text) + "Tokens" else List(Text)
 	device.Substring(0, device.Length - 1) + (Runtime(("Device", target) + batched + runtimes) + "\n}")
 Amd(device Text, runtimes Texts) Text
 	Local.Amd("module {\n}", Without).IndexOf("llvm.amdgcn.workitem.id.x") > 0
 	Local.Amd("module {\n}", Without).IndexOf("nvvm.kernel") is -1
-	Local.Amd("module {\n" + MlirTokens.Marker + "\n}", Attending).IndexOf("{rocdl.kernel, nvvm.maxntid") > 0
+	Local.Amd("module {\n" + TokenRows.Marker + "\n}", Attending).IndexOf("{rocdl.kernel, nvvm.maxntid") > 0
 	Local.Amd("module {\n}", Attending).IndexOf("llvm.nvvm.") is -1
 	combined = Combine(device, runtimes, "Amd")
 	combined.Replace("{nvvm.kernel", "{rocdl.kernel").Replace("nvptx64-nvidia-cuda", "amdgcn-amd-amdhsa")
@@ -54,8 +54,8 @@ Build(base Text, device Text, runtimes Texts) Texts
 	amd = Hsaco(base, device, runtimes)
 	if amd is not ""
 		return List(Text) + amd
-	isTiling = device.IndexOf(MlirTokens.Marker) >= 0 or "Attention" is in runtimes
-	kept = tools.platform is Platform.MacOS then "" else Text.Combine(MlirGpu.Export(device), ",")
+	isTiling = device.IndexOf(TokenRows.Marker) >= 0 or "Attention" is in runtimes
+	kept = tools.platform is Platform.MacOS then "" else Text.Combine(GpuEmit.Export(device), ",")
 	program = PtxCache(base).Build(Combine(device, runtimes), isTiling, DeviceBuild(tools), kept)
 	if kept is "" or program.First.StartsWith("//") is false
 		return program
@@ -64,7 +64,7 @@ Build(base Text, device Text, runtimes Texts) Texts
 Share(base Text, device Text, runtimes Texts, isTiling Boolean) Texts
 	Local.Share(Doubled, Doubling, Without, false).First.IndexOf(" .entry strict_device_quantize(") > 0
 	Local.Share(Doubled, Doubling, Without, false).First.IndexOf("Rows_Doubled") is -1
-	header = device.Substring(0, device.IndexOf("\n  ") + 1) + (isTiling then MlirTokens.Marker + "\n}" else "}")
+	header = device.Substring(0, device.IndexOf("\n  ") + 1) + (isTiling then TokenRows.Marker + "\n}" else "}")
 	PtxCache(base + ".runtime").Share(Combine(header, runtimes), isTiling, DeviceBuild(tools, isShipped))
 Hsaco(base Text, device Text, runtimes Texts) Text
 	DeviceBuild(Toolchain(Platform.MacOS, ".")).Hsaco(Kernels, "module {\n}", List(Text)) is ""
@@ -132,9 +132,12 @@ BundleTargets(targets Texts, prefix Text, suffix Text) Texts
 		prefix + value + suffix
 Runtime(names Texts) Text
 	Local.Runtime(List(Text) + "Tokens").IndexOf("@strict_device_tokens(") > 0
+	Local.Runtime(List(Text) + "Absent") is ""
 	mutable combined = ""
 	for names
-		combined = combined + "\n" + File(tools.root + "/Compiler/NativeRuntime" + value + ".mlir").ReadText
+		piece = File(tools.root + "/Compiler/NativeRuntime" + value + ".mlir")
+		if piece.Exists
+			combined = combined + "\n" + piece.ReadText
 	combined
 Emb(host Text, ptx Texts, base Text) Text
 	Missing.Emb("module {\n}", List(Text) + "// a", Kernels).EndsWith("s\\001446433\\00\") : !llvm.array<21 x i8>\n}")

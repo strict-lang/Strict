@@ -40,6 +40,7 @@ ServerLines Texts
 	ServerHead + ServerBody + PatchedReply(ReplyBytes)
 PatchedReply(reply Text) Texts
 	PatchedReply("x").Length is ServerReply.Length
+	"7, 8" is in Text.Combine(PatchedReply("7, 8"), "") and "ReplyBytes" is not in Text.Combine(PatchedReply("7"), "")
 	for ServerReply
 		value.Replace("ReplyBytes", reply)
 ReplyBytes Text
@@ -50,6 +51,9 @@ ReplyByteTexts Texts
 		value to Number to Text
 ClientLines Texts
 	ClientLines.Length > 0
-	runs = ClientBuildA + ClientBuildB + ClientRunA + ClientRunB + ClientCheckA + ClientCheckB + ClientHelper
+	Text.Combine(ClientLines, "").IndexOf("URL") < 0 and Text.Combine(ClientLines, "").IndexOf("SRC") < 0
+	Text.Combine(ClientLines, "").IndexOf("DATA") < 0 and Text.Combine(ClientLines, "").IndexOf(OriginalUrl) > 0
+	SourcePath is in Text.Combine(ClientLines, "") and OriginalData is in Text.Combine(ClientLines, "")
+	runs =ClientBuildA + ClientBuildB + ClientRunA + ClientRunB + ClientCheckA + ClientCheckB + ClientHelper
 	for ClientHead + ClientPatch + ClientWrite + ClientSave + runs
 		value.Replace("SRC", SourcePath).Replace("URL", OriginalUrl).Replace("DATA", OriginalData)

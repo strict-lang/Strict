@@ -11,57 +11,58 @@ constant WriterParameters = Scope(("Write", "Write", "Read", "Seek", "Seek", Typ
 constant Writers = KnownTypes(("W", "V"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (WriterParameters, Scope(("Go", "Go"), ("a", "b"))))
 constant OverloadShapes = (TypeShape("Write(lines Texts)"), TypeShape("Go Number", "\t1"))
 constant Writing = TypeShape("has W", "has V")
-constant DataNames = ("Content", "Tools")
-Resolve(path Text, inference TypeInference) Texts
-	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict"))).Length is 0
+Resolve(path Text, inference TypeInference, judged = 0) Texts
+	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict", "Text.strict"))).Length is 0
 	lines = File(path).ReadLines
 	bodies = MethodBodies(TypeName(path), TypeShape(lines), inference)
 	known = inference.types.names + ("value", "index", "outer") + inference.types.ShapeScope(TypeName(path)).names
 	check = FileCheck(inference, known)
 	issues = check.CheckImplementation(path, lines) + DefaultCheck(inference).CheckSupport(path, lines)
-	ambiguous = TypeChoice(lines).Ambiguous(inference.types.names, path)
+	member = BareCalls.Instances(bodies, path) + TypeChoice(lines).Ambiguous(inference.types.names, path)
 	overloaded = Overloads(inference.types).Ambiguities(path, lines)
-	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines)
-	placed + ambiguous + overloaded + Find(check, bodies, lines, path)
+	endless = EndlessRecursion(lines, TypeName(path), inference.types.names).Issues(path)
+	placed = issues + Misplace(path, lines) + Constraint.Where(path, lines) + member + overloaded + endless
+	placed + Find(check, bodies, path, judged)
 Misplace(path Text, lines Texts) Texts
 	ResolveCheck.Misplace("A.strict", ("Run", "\t1", "constant B = 1")) is (Stray)
 	ResolveCheck.Misplace("A.strict", ("constant B = 1", "Run", "\t1")).Length is 0
-	for MemberOrder(lines).Misplaced
-		Locate(path, value + 1, "MembersMustComeBeforeMethods: " + lines(value))
-Find(check FileCheck, bodies MethodBodies, lines Texts, path Text) Texts
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Joining, Joined, "A.strict").First.StartsWith("A.strict:line 2: ")
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, Missing, "A").First is "A:line 2: NameNotFound: missing"
-	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, Missing, "A").Length is 1
-	ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, Drawn, "A").First is "A:line 3: " + ReturnTypes.Unvalued
+	ResolveCheck.Misplace("A", MemberOrder.Shadowed.lines).First.EndsWith(MemberOrder.Rule + "number")
+	MemberOrder(lines).Issues(path)
+Find(check FileCheck, bodies MethodBodies, path Text, first = 0) Texts
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Joining, "A.strict").First.StartsWith("A.strict:line 2: ")
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").First is "A:line 2: NameNotFound: missing"
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A").Length is 1
+	ResolveCheck.Find(FileCheck(Counting, List(Text)), Missed, "A", 2).Length is 0
+	ResolveCheck.Find(FileCheck(Counting, "Drawn"), Drawing, "A").First is "A:line 3: " + ReturnTypes.Unvalued
 	for bodies.Statements
-		found = check.Unknown(value, bodies.Methods)
-		returns = ReturnTypes(check.inference)
-		returned = found is "" then returns.Issue(value, bodies.Methods, lines) else found
-		unknown = returned is "" then returns.CheckResult(value, bodies.Methods, lines) else returned
+		unknown = value.line < first then "" else Issue(check, bodies, value)
 		if unknown is not ""
 			Locate(path, value.line + 1, unknown)
+Issue(check FileCheck, bodies MethodBodies, statement ScopedStatement) Text
+	ResolveCheck.Issue(FileCheck(Counting, List(Text)), Missed, Missed.Statements.First) is "NameNotFound: missing"
+	found = check.Unknown(statement, bodies.Methods)
+	returns = ReturnTypes(check.inference)
+	returned = found is "" then returns.Issue(statement, bodies.Methods, bodies.shape.lines) else found
+	returned is "" then returns.CheckResult(statement, bodies.Methods, bodies.shape.lines) else returned
+LastHeader(shape TypeShape) Number
+	ResolveCheck.LastHeader(TypeShape("has a", "Run", "\t1", "Go Number", "\t2")) is 3
+	ResolveCheck.LastHeader(TypeShape("has a")) is 0
+	mutable last = 0
+	for shape.lines
+		last = shape.IsMethodHeader(value) then index else last
+	last
 Locate(path Text, line Number, issue Text) Text
 	ResolveCheck.Locate("A.strict", 2, "NameNotFound: b") is "A.strict:line 2: NameNotFound: b"
 	path + ":line " + line + ": " + issue
 Tree(folder Text) Texts
 	ResolveCheck.Tree("./Math") is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in ResolveCheck.Tree("./Examples")
-	ResolveCheck.Tree("./Tools").Length is 0
-	mutable folders = List(Mutable(Text))
-	if Directory.Files(folder, "*.strict").Length > 0
-		folders.Add(folder)
-	for Directory.Directories(folder)
-		name = Path(value.Replace("\\", "/")).FileName.text
-		if IsCode(name, folder + "/" + name)
-			folders = folders + Tree(folder + "/" + name)
-	folders
+	CodeTree(folder).Folders
 IsCode(name Text, path Text) Boolean
 	ResolveCheck.IsCode("Math", "./Math") and ResolveCheck.IsCode("Content", "./Math")
 	(ResolveCheck.IsCode("Release", "./Math") or ResolveCheck.IsCode("Tools", "./Tools")) is false
 	(ResolveCheck.IsCode("obj", "./obj") or ResolveCheck.IsCode(".git", "./.git")) is false
-	first = name(0)
-	isData = name is "Release" or name is in DataNames and Directory.Files(path, "*.strict").Length is 0
-	first is first.Upper and first is not first.Lower and isData is false
+	Tracking.IsNamed(name) and Tracking.IsData(name, path) is false
 AllFiles(root Text) Texts
 	mutable files = Directory.Files(root, "*.strict")
 	for Directory.Directories(root)
@@ -101,7 +102,7 @@ Inference(files Texts) TypeInference
 	inferring.Refine(inferring.Raw)
 Shapes(files Texts) List(TypeShape)
 	for files
-		TypeShape(Fusion(File(value).ReadLines, Path(value).PathOnly.text).Fused)
+		TypeShape(Fusion(Fusion.Read(value), Path(value).PathOnly.text).Fused)
 Generics(files Texts, shapes List(TypeShape)) Texts
 	ResolveCheck.Generics(("A.strict", "B.strict"), Itemed) is ("B")
 	for shapes

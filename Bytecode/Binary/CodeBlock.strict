@@ -1,0 +1,92 @@
+has instructions List(InstructionEntry)
+has register Number
+has nextId Number
+has scope Scope
+constant Empty = CodeBlock(List(InstructionEntry), 0, 0, Scope(List(Text), List(Text)))
+constant SharedMarker = " shares"
+constant ErrorMarker = " error"
+constant ReturnMarker = " returns"
+constant ElementMarker = " element"
+constant Falsity = Empty.Load(InstructionEntry.LoadBoolean(0, false)).Load(InstructionEntry.LoadBoolean(1, false))
+Add(entry InstructionEntry) CodeBlock
+	CodeBlock.Empty.Add(InstructionEntry.Return(0)).instructions.Length is 1
+	CodeBlock(instructions + entry, register, nextId, scope)
+Load(entry InstructionEntry) CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 5)).register is 1
+	CodeBlock(instructions + entry, register + 1, nextId, scope)
+Result Number
+	CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 5)).Result is 0
+	register - 1
+Nothing CodeBlock
+	CodeBlock.Empty.At(2).Nothing.instructions is (InstructionEntry.LoadNumber(2, 0), InstructionEntry.Return(2))
+	Load(InstructionEntry.LoadNumber(register, 0)).Add(InstructionEntry.Return(register))
+Ended(returned Text) CodeBlock
+	CodeBlock.Empty.At(2).Ended("Number").instructions.Last.payload is (1)
+	CodeBlock.Empty.Ended("Number").instructions.Last.payload is (0)
+	CodeBlock.Empty.At(2).Ended("None") is CodeBlock.Empty.At(2).Nothing
+	CodeBlock.Empty.At(2).Declare(ErrorMarker, "from").Ended("None").instructions.Last.payload is (1)
+	isNothing = returned is "None" and scope.TypeOf(ErrorMarker) is not "from"
+	isNothing then Nothing else Add(InstructionEntry.Return(register is 0 then 0 else Result))
+At(start Number) CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 5)).At(0).register is 0
+	CodeBlock(instructions, start, nextId, scope)
+Declare(name Text, type Text) CodeBlock
+	CodeBlock.Empty.Declare("a", "Number").scope.TypeOf("a") is "Number"
+	CodeBlock(instructions, register, nextId, scope.With(name, type))
+Sharing(name Text, shares Boolean) CodeBlock
+	CodeBlock.Empty.Sharing("a", true).Owns("a") is false
+	CodeBlock(instructions, register, nextId, scope.With(name + SharedMarker, shares then "shared" else "owned"))
+Owns(name Text) Boolean
+	CodeBlock.Empty.Sharing("a", false).Owns("a")
+	CodeBlock.Empty.Sharing("a", true).Owns("a.b") is false
+	CodeBlock.Empty.Sharing("", true).Stored("a").instructions(0).payload is (-1, -1)
+	CodeBlock.Empty.Owns("a") is false and CodeBlock.Empty.Owns("a.b") is false
+	marker = scope.TypeOf(name + SharedMarker)
+	dot = name.IndexOf(".")
+	marker is "" and dot > 0 then Owns(name.Substring(0, dot)) else marker is "owned"
+Disowned(name Text) CodeBlock
+	CodeBlock.Empty.Sharing("a", false).Disowned("a").Owns("a") is false
+	CodeBlock.Empty.Disowned("a").scope.names.Length is 0
+	if scope.TypeOf(name + SharedMarker) is "owned"
+		return Sharing(name, true)
+	CodeBlock(instructions, register, nextId, scope)
+Stored(name Text) CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 1)).Stored("a").instructions(1).payload is (0, -1)
+	CodeBlock.Empty.Sharing("a", true).Stored("a(0)").instructions(0).payload is (-1, -1, 1)
+	CodeBlock.Empty.Sharing("a", true).Stored("a.b(0)").instructions(0).kind is InstructionType.CopyList
+	bracket = name.IndexOf("(")
+	list = bracket > 0 then name.Substring(0, bracket) else ""
+	isShared = list is not "" and Owns(list) is false
+	if isShared and list.IndexOf(".") > 0
+		return Add(InstructionEntry(InstructionType.CopyList, list, -1)).Sharing(list, false).Stored(name)
+	Add(InstructionEntry(InstructionType.StoreRegisterToVariable, name, isShared then (Result, -1, 1) else (Result, -1)))
+Skipping(name Text, jump Number) CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadBoolean(0, true)).Skipping("a", InstructionType.JumpToIdIfFalse).nextId is 1
+	stored = Stored(name)
+	truth = stored.Load(InstructionEntry.LoadBoolean(stored.register, true))
+	compared = truth.Add(InstructionEntry.Binary(InstructionType.Equal, (Result, truth.Result)))
+	compared.Add(InstructionEntry.Jump(jump, nextId)).WithNextId
+Joined(name Text, id Number) CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadBoolean(0, true)).Joined("a", 0).instructions.Length is 4
+	ended = Stored(name).Add(InstructionEntry.Jump(InstructionType.JumpEnd, id))
+	ended.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, ended.register, name))
+Chosen(name Text, id Number) CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadNumber(0, 1)).Chosen("a", 0).instructions.Length is 6
+	ended = Stored(name).Flagged.Add(InstructionEntry.Jump(InstructionType.JumpEnd, id))
+	ended.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, ended.nextId)).WithNextId
+Flagged CodeBlock
+	CodeBlock.Empty.Flagged.instructions(1).payload is (2, 0, 0)
+	truth = Load(InstructionEntry.LoadBoolean(register, true))
+	truth.Add(InstructionEntry.Binary(InstructionType.Equal, (truth.Result, truth.Result)))
+Negated CodeBlock
+	CodeBlock.Empty.Load(InstructionEntry.LoadBoolean(0, true)).Negated.Result is 2
+	falsity = Load(InstructionEntry.LoadBoolean(register, false))
+	falsity.Load(InstructionEntry.Binary(InstructionType.Equal, (Result, falsity.Result, falsity.register)))
+OrEqual(left Number, right Number) CodeBlock
+	Falsity.OrEqual(0, 0).instructions.Last.kind is InstructionType.NotEqual
+	Falsity.OrEqual(0, 0).instructions.Last.payload(1) is 1
+	equal = Load(InstructionEntry.Binary(InstructionType.Equal, (left, right, register)))
+	equal.Load(InstructionEntry.Binary(InstructionType.NotEqual, (Result, equal.Result, equal.register)))
+WithNextId CodeBlock
+	CodeBlock.Empty.WithNextId.nextId is 1
+	CodeBlock(instructions, register, nextId + 1, scope)

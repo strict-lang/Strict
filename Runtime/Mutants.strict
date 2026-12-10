@@ -3,44 +3,70 @@ has seconds Number = 0.2
 has part Text = ""
 has isWhole Boolean = false
 constant Starting = ("Strict/Runtime/Core/TestBudget", "Start")
-constant Budget = InstructionEntry.Invoke(2, Starting + ("Strict/Number", "place", "isSlow"), (0, 1), -1)
-constant Budgeted = (InstructionEntry.LoadBoolean(1, false), Budget)
+constant Budget = InstructionEntry.Invoke(2, Starting + ("Strict/Number", "place", "kind"), (0, 1), -1)
+constant Budgeted = (InstructionEntry.LoadNumber(1, 0), Budget)
 constant Unbudgeted = (Budgeted.First, InstructionEntry.Invoke(2, ("A", "Start", "N", "x"), (0, 1), -1))
 constant Twice = Machine.Doubler.methods.First
 constant Doubled = List(TypeEntry) + Machine.Doubler
-constant Started13 = Resolver(Sample.Replace(Doubled, Twice, Mutation.Twice.Mutant(13))).Resolved.First.methods.First
+constant Started13 = Resolver(Instanced(Doubled).Replace(Twice, Mutation.Twice.Mutant(13))).Resolved.First.methods.First
 constant Sample = Mutants("Examples/Algorithms/Fibonacci.strict")
 constant Lined = MethodEntry(Twice, instructions = List(InstructionEntry) + InstructionEntry(InstructionEntry.Return(0), line = 2))
-constant Valued = TypeEntry(Machine.Doubler, members = List(MemberEntry) + MemberEntry("Twice", "Strict/Number", List(InstructionEntry), true), methods = List(MethodEntry) + Lined)
 constant Inputs = ("/File", "/Memo", "/Directory", "/Process", "/Logger", "/TextWriter", "/Time", "/Library", "/Http", "/Socket", "/Random", "/GpuMemory")
+constant Uncompiled = ": MutationTestingFailed: the file does not compile without optimizations, nothing was mutated"
+constant Lineless = "it has no line of its own here"
 constant Hint = " kept passing all tests, improve the tests!"
 constant Wave = 8
-Survivors(types List(TypeEntry)) Texts
+constant Excused = "Compiler/output/Excused.strict"
+constant Going = Excused + ":line 1: MutationSurvived: Go: replaced + with -" + Hint
+constant IsListed = File("Compiler/output/EquivalentMutants.txt").Write("Excused.Go: replaced + with -: both add nothing") is not Error
+constant IsExcusing = IsListed and MutationCache(Excused, true).Save(List(Text) + Going, MutationSources.Base) is not Error
+Survivors(types List(TypeEntry), sourced = MutationSources(List(Text))) Texts
 	Sample.Survivors(Doubled).Length is 0
+	Sample.Survivors(List(TypeEntry)).First is Sample.path + Uncompiled
 	Mutants("Compiler/output/Cached.strict", 0).Survivors(Doubled).Length is 0
+	IsExcusing and Mutants(Excused, 0, "", true).Survivors(Doubled).Length is 0
 	cache = MutationCache(path, isWhole)
 	isCached = part is "" and cache.IsCurrent
 	if isCached is false and seconds is 0
 		return List(Text)
-	survivors = isCached then cache.Survivors else Lines(types)
-	for survivors
+	stamp = cache.Stamp + sourced.Line
+	lines = isCached then cache.Lines else Lines(types)
+	if isWhole and part is "" and isCached is false and types.Length > 0 and stamp is cache.Stamp + sourced.Line
+		cache.Save(lines, sourced)
+	open = Open(lines)
+	found = MutationReport(path, List(KeptMethod), lines).Survivors
+	for found - open
+		logger.Log("Excused by EquivalentMutants.txt: " + value)
+	for lines - found + open
 		logger.Log(Show(value))
-	if isWhole and part is "" and isCached is false
-		cache.Save(survivors)
-	survivors
-RunMutants(types List(TypeEntry), root Text, files Texts, inference TypeInference) Number
+	open
+Open(lines Texts) Texts
+	Sample.Open(List(Text) + "a: 1 mutants").Length is 0
+	Sample.Open(List(Text) + ("a" + Uncompiled)).Length is 1
+	failed = lines.Length > 0 and lines.Last.EndsWith(Uncompiled)
+	found = MutationReport(path, List(KeptMethod), lines).Survivors
+	failed then lines else Equivalence(path, Hint).Excuse(found, isWhole and part is "")
+RunMutants(types List(TypeEntry), root Text, files Texts, inf TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), prebuilt LinkRound = FileCompiler.Unlinked) Number slow
+	Sample.RunDep is 0 and Sample.RunSelf is 1
 	cache = MutationCache(path, isWhole)
 	held = part is "" then cache.Hold(TypeSource.Root + "/obj") else List(Text)
 	isFresh = part is not "" or cache.IsCurrent is false
 	unoptimized = FileCompiler(true, isWhole then "*" else "", false)
-	survivors = Survivors(isFresh then unoptimized.Build(path, root, true, files, inference).entries else types)
+	isQuick = isFresh and prebuilt.entries.Length > 0
+	isBuild = isFresh and isQuick is false
+	rebuilt = isBuild then unoptimized.Build(path, root, files, inf, true, known, stamped) else FileCompiler.Unlinked
+	survivors = isFresh then Test(isQuick then prebuilt else rebuilt) else Survivors(types)
 	if cache.IsReleased(held) is false
 		logger.Log("Could not release the mutation locks: " + Text.Combine(held, ", "))
 	survivors.Length
+Test(linked LinkRound) Texts slow
+	Sample.Test(FileCompiler.Unlinked).Length is 1
+	Survivors(linked.entries, MutationSources.Of(linked, path))
 Lines(types List(TypeEntry)) Texts
-	Sample.Lines(Doubled).Length is 0 and Sample.Lines(List(TypeEntry)).Length is 0
+	Sample.Lines(Doubled).First.StartsWith(Sample.path + ": 0 mutants in 0 methods")
+	Sample.Lines(List(TypeEntry)).Length is 1
 	if types.Length is 0
-		return List(Text)
+		return List(Text) + (path + Uncompiled)
 	kept = Baseline(value).Keep(types)
 	methods = Baseline(value).Methods(kept)
 	tested = AddRunners(types, Runner(types.First), methods)
@@ -48,13 +74,16 @@ Lines(types List(TypeEntry)) Texts
 	budgets = Baseline(value).Budgets(kept)
 	rounds = Mutation.Pick(part, Mutation.Rounds(methods), isWhole)
 	waves = Range(0, (rounds.Length / Wave).Ceiling)
-	for wave, found, survivor in waves, Rounds(tested, ready, methods, budgets, rounds, wave), found
-		survivor
-Rounds(types List(TypeEntry), ready List(TypeEntry), methods List(MethodEntry), budgets Numbers, rounds Numbers, wave Number) List(Texts)
-	Sample.Rounds(Doubled, Doubled, List(MethodEntry), List(Number), (0, 1), 0).Length is 2
-	Sample.Rounds(Doubled, Doubled, List(MethodEntry), List(Number), Mutation.Pick("", Wave + 6, true), 1).Length is 6
+	round = MutantRound(value, tested, ready, methods, budgets)
+	mutable results = List(Text)
+	for wave, found, result in waves, Rounds(round, rounds, wave), found
+		results = results + result
+	MutationReport(path, kept, results, isWhole).Lines
+Rounds(round MutantRound, rounds Numbers, wave Number) List(Texts)
+	Sample.Rounds(MutantRound(Sample, Doubled, Doubled), (0, 1), 0).Length is 2
+	Sample.Rounds(MutantRound(Sample, Doubled, Doubled), Mutation.Pick("", Wave + 6, true), 1).Length is 6
 	for rounds.Slice(wave * Wave, (rounds.Length - wave * Wave).Clamp(0, Wave))
-		Round(types, ready, methods, budgets, value)
+		round.Of(value)
 Show(survivor Text) Text
 	Sample.Show(Sample.path + ": MutationTestingFailed") is Sample.path + ": MutationTestingFailed"
 	Sample.Show(Sample.path + ":line 3: MutationSurvived").Lines.Length > 2
@@ -66,13 +95,6 @@ Show(survivor Text) Text
 		return survivor
 	line = survivor.Substring(start + 6, end - start - 6) to Number
 	survivor + "\n" + Text.Combine(Mutation.Source(File(path).ReadLines, line), "\n")
-Mutate(type TypeEntry) List(MethodEntry)
-	Sample.Mutate(Machine.Doubler).Length is 0
-	Sample.Mutate(TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Lined)).Length is 1
-	Sample.Mutate(Valued).Length is 0
-	for type.methods
-		if IsMutated(value) and type.ConstantSlot(value) < 0
-			value
 Runner(type TypeEntry) MethodEntry
 	Sample.Runner(Machine.Doubler) is Twice
 	Sample.Runner(TypeEntry(Machine.Doubler, methods = (Twice, MethodEntry(Twice, Name = "$Tests")))).Name is "$Tests"
@@ -80,36 +102,6 @@ Runner(type TypeEntry) MethodEntry
 		if value.Name is TestCodegen.Runner
 			return value
 	type.methods.First
-Round(types List(TypeEntry), ready List(TypeEntry), methods List(MethodEntry), budgets Numbers, round Number) Texts
-	mutable survivors = List(Mutable(Text))
-	for methods
-		candidates = Mutation(value).Candidates
-		if candidates.Length > round
-			alone = Alone(ready, types.First.methods.Index(value), Mutation(value).Mutant(candidates(round)))
-			isPassing = Passes(alone, TestCodegen.Runner + index, budgets(index))
-			if isPassing and Passes(alone, TestCodegen.Runner + methods.Length, seconds)
-				if MutationFlow(value).IsKept(candidates(round), File(path).ReadLines, Mutation(value).Line(candidates(round)))
-					survivors.Add(Survivor(value, candidates(round)))
-	survivors
-Alone(ready List(TypeEntry), position Number, mutant MethodEntry) Machine
-	Sample.Alone(Resolver(Doubled).Resolved, 0, Mutation.Twice.Mutant(13)).types.First.methods.First is Started13
-	first = ready.First
-	looped = TailCalls(ready).Loop(first, mutant)
-	placed = Resolver(ready).Methods(TypeEntry(first, methods = List(MethodEntry) + looped)).First
-	changed = Replace(ready, List(MethodEntry) + first.methods(position), List(MethodEntry) + placed)
-	Machine(changed, ConstantCache(List(VmValue)), Path(path).PathOnly.text).Prepared
-Passes(started Machine, runner Text, budget Number, isRetried = false) Boolean
-	Sample.Passes(Machine.Hello, TestCodegen.Runner, 1)
-	Mutants("A.strict", 0).Passes(Frame.Doubling, "Missing", 0) is false
-	begun = Process.Elapsed
-	failed = Machine(started, deadline = begun + budget).RunTests(started.types.First.Name, runner)
-	if failed is not 0 and isRetried is false and Baseline.IsExpired(begun, budget)
-		return Passes(started, runner, budget, true)
-	failed is not Error and failed is 0
-Survivor(method MethodEntry, code Number) Text
-	Sample.Survivor(Twice, 13) is Sample.path + ":line 0: MutationSurvived: Twice: replaced + with -" + Hint
-	mutation = Mutation(method)
-	path + ":line " + mutation.Line(code) + ": MutationSurvived: " + method.Name + ": " + mutation.Describe(code) + Hint
 AddRunners(types List(TypeEntry), runner MethodEntry, methods List(MethodEntry)) List(TypeEntry)
 	Sample.AddRunners(List(TypeEntry) + Machine.Doubler, Twice, List(MethodEntry) + Twice).First.methods.Length is 3
 	mutable runners = List(Mutable(MethodEntry))
@@ -123,17 +115,18 @@ AddRunners(types List(TypeEntry), runner MethodEntry, methods List(MethodEntry))
 	mutable changed = types
 	changed(0) = TypeEntry(types.First, methods = types.First.methods + runners)
 	changed
-IsMutated(method MethodEntry) Boolean
-	Sample.IsMutated(Twice) is false
-	Sample.IsMutated(MethodEntry(Twice, Name = TestCodegen.Runner)) is false
+Skip(method MethodEntry) Text
+	Sample.Skip(Twice) is Lineless and Sample.Skip(Lined) is ""
 	last = Mutation(method).Lines
-	isSkipped = method.IsSlow and isWhole is false
-	if method.Name.StartsWith(TestCodegen.Runner) or isSkipped or last is 0 or last > File(path).ReadLines.Length
-		return false
-	for method.instructions
-		if value.kind is InstructionType.Invoke and value.texts.Length > 1 and IsInput(value.texts(0))
-			return false
-	true
+	if method.IsSlow and isWhole is false
+		return "it is slow, only a whole run mutates it"
+	last is 0 or last > File(path).ReadLines.Length then Lineless else ""
+IsInputCall(call InstructionEntry) Boolean
+	Sample.IsInputCall(Baseline.Asked) is false and Sample.IsInputCall(Baseline.Rolled) is false
+	Sample.IsInputCall(Baseline.Reader.instructions.First)
+	isCall = call.kind is InstructionType.Invoke and call.texts.Length > 1
+	isFixed = isCall and call.texts(0).EndsWith("/Process") and call.texts(1) is "OperatingSystem"
+	isCall and isFixed is false and IsInput(call.texts(0))
 IsInput(type Text) Boolean
 	Sample.IsInput("Strict/File")
 	Sample.IsInput("Strict/Number") is false
@@ -141,22 +134,13 @@ IsInput(type Text) Boolean
 		if type.EndsWith(value) or type.IndexOf(value + "/") >= 0
 			return true
 	false
-Replace(types List(TypeEntry), methods List(MethodEntry), replacements List(MethodEntry)) List(TypeEntry)
-	Sample.Replace(Doubled, Twice, Mutation.Twice.Mutant(13)).First.methods.First is Mutation.Twice.Mutant(13)
-	mutable changed = types
-	mutable replaced = List(Mutable(MethodEntry))
-	for types.First.methods
-		at = methods.Index(value)
-		replaced.Add(at >= 0 then replacements(at) else value)
-	changed(0) = TypeEntry(types.First, methods = replaced)
-	changed
 Silent(instructions List(InstructionEntry)) List(InstructionEntry)
-	Mutants.Silent(Budgeted).First is InstructionEntry.LoadBoolean(1, true)
+	Mutants.Silent(Budgeted).First is InstructionEntry.LoadNumber(1, 1)
 	Mutants.Silent(List(InstructionEntry) + InstructionEntry.Print("x")).Length is 0
 	Mutants.Silent(Unbudgeted).First is Unbudgeted.First
 	for instructions
 		if value.kind is not InstructionType.Print
-			IsBudgetFlag(instructions, index) then InstructionEntry.LoadBoolean(value.payload(0), true) else value
+			IsBudgetFlag(instructions, index) then InstructionEntry.LoadNumber(value.payload(0), 1) else value
 IsBudgetFlag(instructions List(InstructionEntry), position Number) Boolean
 	Mutants.IsBudgetFlag(Budgeted, 0)
 	Mutants.IsBudgetFlag(Budgeted.Reverse, 0) is false
@@ -166,3 +150,33 @@ IsBudgetFlag(instructions List(InstructionEntry), position Number) Boolean
 	next = position + 1 < instructions.Length then instructions(position + 1) else instructions(position)
 	isStarted = next.texts.Length > 2 then next.texts.Slice(0, 2) is Starting else false
 	next.kind is InstructionType.Invoke and isStarted
+RunDep Number slow
+	constant dep = ("has count Number", "Get Number", "\tcount")
+	constant main = ("has helper Tag", "constant Base = 1", "Path Number", "\tBase + helper.Get", "Run Number")
+	constant calls = ("\tShelfy(Tag(2)).Run is 3", "\tShelfy(Tag(2)).Path")
+	RunOn("obj/MutDep", dep, main + calls, "Shelfy")
+RunSelf Number slow
+	RunOn("obj/MutSelf", List(Text), ("Go(number Number) Number", "\tSelf.Go(2) > 0", "\tnumber + 1"), "Self")
+RunOn(folder Text, depLines Texts, mainLines Texts, name Text) Number slow
+	Directory.Create(folder)
+	dep = folder + "/Tag.strict"
+	main = folder + "/" + name + ".strict"
+	if depLines.Length > 0
+		File(dep).Write(Text.Combine(depLines, "\n"))
+	File(main).Write(Text.Combine(mainLines, "\n"))
+	File(BinaryFile(FileCompiler.Normalize(main)).Path.Replace(".strictbinary", ".mutations")).Delete
+	files = Execute.Source(List(Text) + main, ".", List(Text))
+	Execute(isMutating = true).Verify(main, ".", files, ResolveCheck.Inference(files), true).code
+Quick(linked LinkRound) LinkRound
+	Sample.Quick(FileCompiler.Unlinked) is FileCompiler.Unlinked
+	prefix = linked.linker.main.fullName + "("
+	for linked.signatures
+		if value.StartsWith(prefix)
+			return FileCompiler.Unlinked
+	if linked.entries.Length is 0
+		return FileCompiler.Unlinked
+	codegen = TypeCodegen(linked.linker.main, isOptimizing = false)
+	entry = FrontProfile.Entry(codegen, true, true, isWhole then "*" else "", List(MethodEntry))
+	rest = linked.entries.Slice(1, linked.entries.Length - 1)
+	candidate = LinkRound(linked.linker, (List(TypeEntry) + entry) + rest, linked.signatures)
+	candidate.Unresolved.Length is 0 then candidate else FileCompiler.Unlinked

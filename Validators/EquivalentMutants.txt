@@ -1,0 +1,7 @@
+AccumulatedLoops.IsJoined: replaced the or with its right side: member, parameter and result types arrive as plural names, a type that starts with List( is never asked
+Names.DeclaredNames: replaced the and with its right side: a line whose second token is = gives its first name with and without a leading tab
+SureMethods.Unfailing: replaced the comparison > with true: a file without Error then has no such locals, the test only saves the search
+Suggestions.Tests: replaced text "Body" with empty text "": the kind of the wrapping node is not read, Lines writes its children
+TestChecks.Tests: replaced - with +: a second constant in a row ends the tests seen from either of the two, no test lies between them
+TestFiles.Owner: replaced - with +: a start one name later only adds a round of the loop that steps back to dot - 1
+ParameterLimit.Issues: replaced the condition with true: a line that is no method header has no parameters, the condition only saves reading its tokens

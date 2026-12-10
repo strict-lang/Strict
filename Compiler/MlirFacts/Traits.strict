@@ -1,0 +1,172 @@
+has types List(TypeEntry)
+has known Dictionary(Text, Number) = Unindexed
+constant Key = " trait "
+constant Unindexed = Dictionary(Text, Number)
+constant Checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean", List(InstructionEntry))
+constant Readying = MethodEntry(Checking, Name = "IsReady")
+constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (Checking, Readying))
+constant Bodies = List(InstructionEntry) + InstructionEntry.Return(0)
+constant Held = List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false)
+constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, instructions = Bodies), MethodEntry(Readying, instructions = Bodies)))
+constant Half = TypeEntry("Strict/A/Half", Held, List(MethodEntry) + MethodEntry(Checking, instructions = Bodies))
+constant Kinded = "    llvm.store %k, %s : f64, !llvm.ptr"
+constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
+constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
+constant Request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
+constant Holding = TypeEntry("Strict/A/Held", List(MemberEntry) + MemberEntry("request", "Strict/A/Request", List(InstructionEntry), false), List(MethodEntry))
+constant Changing = TypeEntry("Strict/A/Changing", List(MemberEntry) + MemberEntry("checker", "Strict/Mutable(Strict/A/Checker)", List(InstructionEntry), false), List(MethodEntry))
+constant Ready = MethodEntry(Readying, instructions = Bodies)
+constant Asking = EmitFunction(Both, Checker, Checking)
+constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
+constant Indexed = Dictionary((Key + "Strict/A/Checker", 1), (Key + "Strict/A/Checker|0", 1))
+constant Making = InstructionEntry.Invoke(1, ("Strict/A/RealCheck", "from", "Strict/A/RealCheck"), List(Number), -1)
+constant Builder = TypeEntry("Strict/A/Builder", List(MemberEntry), List(MethodEntry) + MethodEntry(Checking, instructions = List(InstructionEntry) + Making))
+Owner(type TypeEntry, callee MethodEntry) TypeEntry
+	Traits((Checker, Mock)).Owner(Checker, Checking).Name is "Strict/A/MockCheck"
+	Traits((Checker, Mock)).Owner(Mock, Mock.methods.First).Name is "Strict/A/MockCheck"
+	Traits((Checker, Mock, Real)).Owner(Checker, Checking).Name is "Strict/A/Checker"
+	Traits((Checker, Mock, Half)).Owner(Checker, Checking).Name is "Strict/A/MockCheck"
+	Traits((Checker, Mock, Real, Builder)).Owner(Checker, Checking).Name is "Strict/A/RealCheck"
+	if callee.instructions.Length > 0
+		return type
+	candidates = Candidates(type)
+	candidates.Length is 1 then candidates.First else type
+Candidates(trait TypeEntry) List(TypeEntry)
+	Traits((Checker, Mock, Real, Builder)).Candidates(Checker) is (Real)
+	Traits((Checker, Mock, Real)).Candidates(Checker).Length is 2 and Traits(Both).Candidates(Mock).Length is 0
+	Traits(Both, Indexed).Candidates(Checker) is (Mock)
+	if IsTrait(trait) is false
+		return List(TypeEntry)
+	if Key + trait.Name is in known
+		return Recall(trait)
+	mutable found = List(Mutable(TypeEntry))
+	for types
+		if IsImplementing(value, trait)
+			found.Add(value)
+	built = Pick(found)
+	built.Length > 0 then built else found
+Recall(trait TypeEntry) List(TypeEntry)
+	Traits(Both, Indexed).Recall(Checker) is (Mock)
+	for Range(0, known(Key + trait.Name))
+		types(known(Key + trait.Name + "|" + value))
+Pick(found List(TypeEntry)) List(TypeEntry)
+	Traits((Checker, Mock, Real, Builder)).Pick((Mock, Real)) is (Real)
+	Traits(Both).Pick(List(TypeEntry) + Mock).Length is 0
+	for found
+		if IsBuilt(value.Name)
+			value
+IsBuilt(name Text) Boolean
+	Traits(List(TypeEntry) + Builder).IsBuilt("Strict/A/RealCheck")
+	Traits(List(TypeEntry) + Builder).IsBuilt("Strict/A/MockCheck") is false
+	Traits((Builder, TypeEntry(Real, Name = "RealCheck"))).IsBuilt("RealCheck")
+	qualified = "/" + TypeEntry.ShortName(name)
+	for owner, method, entry in types, owner.methods, method.instructions
+		isMade = entry.kind is InstructionType.Invoke and entry.texts.Length > 1
+		if isMade then entry.texts(1) is "from" and IsNamed(entry.texts(0), name, qualified) else false
+			return true
+	false
+IsNamed(made Text, name Text, qualified Text) Boolean
+	Traits(List(TypeEntry) + Real).IsNamed("Strict/A/MockCheck", "Strict/A/RealCheck", "/RealCheck") is false
+	Traits(List(TypeEntry) + Real).IsNamed(Real.Name, Real.Name, "/RealCheck")
+	made is name or made.EndsWith(qualified) and Natives(types).TypeOf(made).Name is name
+IsImplementing(candidate TypeEntry, trait TypeEntry) Boolean
+	Traits(List(TypeEntry)).IsImplementing(Mock, Checker)
+	Traits(List(TypeEntry)).IsImplementing(Checker, Checker) is false
+	Traits(List(TypeEntry)).IsImplementing(Half, Checker) is false
+	Traits(List(TypeEntry)).IsImplementing(Holding, Request) is false
+	if IsTrait(trait) is false or IsHolding(candidate, trait) is false
+		return false
+	for trait.methods
+		if value.instructions.Length is 0 and HasBody(candidate, value.Name) is false
+			return false
+	true
+HasBody(candidate TypeEntry, name Text) Boolean
+	Traits(List(TypeEntry)).HasBody(Half, "IsChecked")
+	Traits(List(TypeEntry)).HasBody(Half, "IsReady") is false
+	for candidate.methods
+		if value.Name is name and value.instructions.Length > 0
+			return true
+	false
+IsHolding(candidate TypeEntry, trait TypeEntry) Boolean
+	Traits(List(TypeEntry)).IsHolding(Mock, Checker)
+	Traits(List(TypeEntry)).IsHolding(Checker, Checker) is false
+	Traits(List(TypeEntry)).IsHolding(Changing, Checker)
+	Traits(List(TypeEntry)).IsHolding(Changing, Request) is false
+	short = TypeEntry.ShortName(trait.Name)
+	for candidate.members
+		isNear = value.typeName.EndsWith(short) or value.typeName.IndexOf("Mutable(") >= 0
+		if isNear and TypeEntry.ShortName(value.typeName) is short
+			return true
+	false
+IsSlot(owner TypeEntry, member MemberEntry) Boolean
+	Traits((Checker, Mock)).IsSlot(Mock, Mock.members.First)
+	Traits((Checker, Half)).IsSlot(Half, Half.members.First) is false
+	Traits(List(TypeEntry) + Mock).IsSlot(Mock, Mock.members.First) is false
+	Traits((Checker, Mock)).IsSlot(Mock, MemberEntry(Mock.members.First, Name = "Checker"))
+	Traits((TypeEntry(Checker, Name = "Checker"), Mock)).IsSlot(Mock, Mock.members.First)
+	if member.typeName.LastIndexOf("/") is "Strict/".Length - 1
+		return false
+	short = TypeEntry.ShortName(member.typeName)
+	if member.Name.Length is not short.Length then true else member.Name.Lower is not short.Lower
+		return false
+	IsImplementing(owner, Natives(types).TypeOf(member.typeName))
+Id(typeName Text) Number
+	Traits((Checker, Mock)).Id("Strict/A/MockCheck") is 2
+	Traits((Checker, Mock)).Id("Strict/A/Missing") is 0
+	for types
+		if value.Name is typeName
+			return index + 1
+	0
+Kind(owner TypeEntry, slot Text, temp Text) Texts
+	Traits((Checker, Mock)).Kind(Mock, "%s", "%k") is ("    %k = arith.constant 2.0 : f64", Kinded)
+	line = "    " + temp + " = arith.constant " + Id(owner.Name) + ".0 : f64"
+	(line, "    llvm.store " + temp + ", " + slot + " : f64, !llvm.ptr")
+Implementers(called EmitFunction) List(EmitFunction)
+	Traits(Both).Implementers(Asking).Length is 2
+	Traits(Both).Implementers(EmitFunction(Both, Mock, Mock.methods.First)).Length is 0
+	if called.method.instructions.Length > 0
+		return List(EmitFunction)
+	candidates = Candidates(called.type)
+	if candidates.Length < 2
+		return List(EmitFunction)
+	for candidates
+		EmitFunction(types, value, Implementation(value, called.method), typeIndex = called.typeIndex)
+Implementation(owner TypeEntry, method MethodEntry) MethodEntry
+	Traits(Both).Implementation(Mock, Checking).instructions.Length is 1
+	for owner.methods
+		if value.Name is method.Name and value.parameters.Length is method.parameters.Length
+			return value
+	method
+Raw(function EmitFunction) Text
+	Traits(Both).Raw(EmitFunction(Both, Mock, MethodEntry(Checking, parameters = Held))) is "%p0, %p1"
+	mutable names = List(Mutable(Text))
+	for function.Parameters
+		names.Add("%p" + index)
+	Text.Combine(names, ", ")
+Order(owner TypeEntry) List(MemberEntry)
+	Traits(Instances.Shapes.types).Order(EmitFunction.Shape).Length is 1
+	Traits(Instances.Ordering.types).Order(Instances.Ordered).First.Name is "checker"
+	Traits((Checker, Mock)).Order(Mock).First.Name is "checker"
+	mutable first = List(Mutable(MemberEntry))
+	mutable rest = List(Mutable(MemberEntry))
+	for owner.members
+		if value.IsStored and IsSlot(owner, value)
+			first.Add(value)
+		else if value.IsStored
+			rest.Add(value)
+	first + rest
+StoredNames(owner TypeEntry) Texts
+	Traits(Instances.Shapes.types).StoredNames(Layout.Byting) is ("number")
+	Traits(Instances.Shapes.types).StoredNames(EmitFunction.Shape) is ("width")
+	Traits((Checker, Mock)).StoredNames(Mock) is ("checker")
+	for Order(owner)
+		value.Name
+IsTrait(type TypeEntry) Boolean
+	Traits(List(TypeEntry)).IsTrait(Checker) and Traits(List(TypeEntry)).IsTrait(Request) is false
+	Traits(List(TypeEntry)).IsTrait(TypeEntry(Checker, methods = (Checking, Ready)))
+	if type.Name.LastIndexOf("/") is "Strict/".Length - 1
+		return false
+	for type.methods
+		if value.instructions.Length is 0
+			return true
+	false

@@ -1,0 +1,2075 @@
+== Case00control kept
+-- Case00control.strict
+has logger
+Run
+	ignore(M(9))
+	ignore(M(9))
+	ignore(M(9))
+	logger.Log((M(9)) to Text)
+	logger.Log((M(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count * 2
+	total
+== Case00from kept
+-- Case00from.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Plain0(count).number
+	total
+-- Plain0.strict
+has number
+has other Number = 2
+from(count Number)
+	number = count + 1
+== Case00hold kept
+-- Case00hold.strict
+has logger
+Run
+	ignore(M(Hold0((1, 2)), 3))
+	ignore(M(Hold0((1, 2)), 3))
+	ignore(M(Hold0((1, 2)), 3))
+	logger.Log((M(Hold0((1, 2)), 3)) to Text)
+M(hold Hold0, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Length
+	total
+-- Hold0.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case00own refused
+-- Case00own.strict
+has logger
+Run
+	box = Box0(4)
+	logger.Log((box.Go(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Box0.strict
+has size Number
+has other Number = 1
+Go(amount Number) Number
+	mutable sum = 0
+	for amount
+		sum = sum + size
+	sum
+== Case00ownrec kept
+-- Case00ownrec.strict
+has logger
+Run
+	box = Box0c(4)
+	logger.Log((box.Go(9)) to Text)
+	logger.Log((box.Go(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Box0c.strict
+has size Number
+has other Number = 1
+Go(amount Number) Number
+	amount < 2 then size else Go(amount - 1) + Go(amount - 2)
+== Case00result kept
+-- Case00result.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3).items.Sum) to Text)
+M(count Number) Hold0r
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Hold0r(list)
+-- Hold0r.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case00text kept
+-- Case00text.strict
+has logger
+Run
+	ignore(M("ab", 3))
+	ignore(M("ab", 3))
+	ignore(M("ab", 3))
+	logger.Log((M("ab", 3)) to Text)
+	logger.Log((M("ab", 3)) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + path.Length
+	total
+== Case00to kept
+-- Case00to.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + (Plain0b(count) to Number)
+	total
+-- Plain0b.strict
+has size Number
+has other Number = 1
+to Number
+	size + other
+== Case01random refused
+-- Case01random.strict
+has logger
+Run
+	ignore(M(9))
+	ignore(M(9))
+	ignore(M(9))
+	logger.Log((M(9) is M(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + 1000000.Random
+	total
+== Case01ring refused
+-- Case01ring.strict
+has logger
+Run
+	ignore(M(4))
+	ignore(M(4))
+	ignore(M(4))
+	logger.Log((M(4) is M(4)) to Text)
+M(count Number) Number
+	count is 0 then 1000000.Random else Other(count - 1)
+Other(count Number) Number
+	count is 0 then 1000000.Random else M(count - 1)
+== Case02pick refused
+-- Case02pick.strict
+has logger
+Run
+	mutable random = PseudoRandom(7)
+	ignore(M(9, random))
+	ignore(M(9, random))
+	ignore(M(9, random))
+	logger.Log((M(9, random) is M(9, random)) to Text)
+M(count Number, random PseudoRandom) Number
+	mutable total = 0
+	for count
+		total = total + (1, 2, 3, 4, 5, 6, 7, 8, 9).Pick(random)
+	total
+== Case02shuffled refused
+-- Case02shuffled.strict
+has logger
+Run
+	mutable random = PseudoRandom(3)
+	ignore(M(random, 5))
+	ignore(M(random, 5))
+	ignore(M(random, 5))
+	logger.Log((M(random, 5) is M(random, 5)) to Text)
+M(random PseudoRandom, count Number) Number
+	mutable total = 0
+	for count
+		total = total + (1, 2, 3, 4, 5, 6).Shuffled(random).First
+	total
+== Case03callee refused
+-- Case03callee.strict
+has logger
+Run
+	path = "Compiler/output/ReuseCase3.txt"
+	File(path).Write("1")
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	before = M(path, 3)
+	File(path).Write("12345")
+	logger.Log((M(path, 3) is before * 5) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + Read(path)
+	total
+Read(path Text) Number
+	File(path).ReadText.Length
+== Case03file refused
+-- Case03file.strict
+has logger
+Run
+	path = "Compiler/output/ReuseCase.txt"
+	File(path).Write("1")
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	before = M(path, 3)
+	File(path).Write("12345")
+	logger.Log((M(path, 3) is before * 5) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + File(path).ReadText.Length
+	total
+== Case03length refused
+-- Case03length.strict
+has logger
+Run
+	path = "Compiler/output/ReuseCase.txt"
+	File(path).Write("1")
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	before = M(path, 3)
+	File(path).Write("12345")
+	logger.Log((M(path, 3) is before * 5) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + File(path).Length
+	total
+== Case03rename refused
+-- Case03rename.strict
+has logger
+Run
+	path = "Compiler/output/ReuseCase2.txt"
+	File(path).Write("1")
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	before = M(path, 3)
+	File(path).Write("12345")
+	logger.Log((M(path, 3) is before * 5) to Text)
+	logger.Log((before) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + File(path).ReadBytes.Length
+	total
+== Case04directory refused
+-- Case04directory.strict
+has logger
+Run
+	path = "Compiler/output/ReuseFolder" + (1000000.Random.Floor to Text)
+	Directory.Create(path)
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	before = M(path, 3)
+	File(path + "/a.txt").Write("a")
+	logger.Log((M(path, 3) is before + 3) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + Directory.Files(path, "*.txt").Length
+	total
+== Case04elapsed refused
+-- Case04elapsed.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	before = M(3)
+	logger.Log((M(3) > before) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Process.Elapsed
+	total
+== Case04memory refused
+-- Case04memory.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	before = M(3)
+	kept = Grow(3000000)
+	logger.Log((M(3) is not before) to Text)
+	logger.Log((kept.Length) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Process.MemoryUsed
+	total
+Grow(size Number) Numbers
+	for size
+		value * 3
+== Case04now refused
+-- Case04now.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	before = M(3)
+	Process.Wait(0.05)
+	logger.Log((M(3) > before) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Time.Now
+	total
+== Case05current refused
+-- Case05current.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	before = M(3)
+	Directory.Change("Compiler/Checks")
+	logger.Log((M(3) is not before) to Text)
+	Directory.Change("../..")
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Directory.Current.Length
+	total
+== Case05socket refused
+-- Case05socket.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	before = M(3)
+	logger.Log((M(3) is before) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Socket.Port(Socket.Local(0))
+	total
+== Case05variable refused
+-- Case05variable.strict
+has logger
+Run
+	ignore(M("PATH", 2))
+	ignore(M("PATH", 2))
+	ignore(M("PATH", 2))
+	logger.Log((M("PATH", 2) > 0) to Text)
+M(name Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + Process.Variable(name).Length
+	total
+== Case06executed refused
+-- Case06executed.strict
+has logger
+Run
+	ignore(M(2))
+	ignore(M(2))
+	ignore(M(2))
+	before = M(2)
+	logger.Log((before >= 0) to Text)
+	logger.Log((M(2) >= 0) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Process.Executed.Length
+	total
+== Case06memo refused
+-- Case06memo.strict
+has logger
+Run
+	ignore(Memo.Keep("Any.strict", "reusecase", List(Text) + "a"))
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	before = M(3)
+	ignore(Memo.Keep("Any.strict", "reusecase", ("a", "b", "c")))
+	logger.Log((M(3) is before * 3) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Memo.Texts("Any.strict", "reusecase").Length
+	total
+== Case07c refused
+-- Case07c.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3)) to Text)
+	logger.Log((M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Counted7.Next
+	total
+-- Counted7.strict
+Next Number
+Reset Number
+-- native/Counted7.c
+#include "strict.h"
+static double counted = 0;
+STRICT_EXPORT double Counted7_Next(double self)
+{
+	return counted++;
+}
+STRICT_EXPORT double Counted7_Reset(double self)
+{
+	return counted = 0;
+}
+== Case07loop refused
+-- Case07loop.strict
+has logger
+Run
+	mutable sum = 0
+	for 20
+		sum = sum * 3 % 1000003 + M(3)
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Counted7.Next
+	total
+-- Counted7.strict
+Next Number
+Reset Number
+-- native/Counted7.c
+#include "strict.h"
+static double counted = 0;
+STRICT_EXPORT double Counted7_Next(double self)
+{
+	return counted++;
+}
+STRICT_EXPORT double Counted7_Reset(double self)
+{
+	return counted = 0;
+}
+== Case07rec refused
+-- Case07rec.strict
+has logger
+Run
+	mutable sum = 0
+	for 20
+		sum = sum * 3 % 1000003 + M(3)
+	logger.Log((sum) to Text)
+M(depth Number) Number
+	depth < 2 then Counted7.Next else M(depth - 1) + M(depth - 2)
+-- Counted7.strict
+Next Number
+Reset Number
+-- native/Counted7.c
+#include "strict.h"
+static double counted = 0;
+STRICT_EXPORT double Counted7_Next(double self)
+{
+	return counted++;
+}
+STRICT_EXPORT double Counted7_Reset(double self)
+{
+	return counted = 0;
+}
+== Case08from refused
+-- Case08from.strict
+has logger
+Run
+	ignore(M(9))
+	ignore(M(9))
+	ignore(M(9))
+	logger.Log((M(9) is M(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Rolled8(count).number
+	total
+-- Rolled8.strict
+has number
+from(count Number)
+	number = count + 1000000.Random
+== Case08fromfile refused
+-- Case08fromfile.strict
+has logger
+Run
+	path = "Compiler/output/ReuseCase.txt"
+	File(path).Write("1")
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	ignore(M(path, 3))
+	before = M(path, 3)
+	File(path).Write("12345")
+	logger.Log((M(path, 3) is before * 5) to Text)
+M(path Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + Sized8(path).number
+	total
+-- Sized8.strict
+has number
+from(path Text)
+	number = File(path).ReadText.Length
+== Case09to refused
+-- Case09to.strict
+has logger
+Run
+	ignore(M(9))
+	ignore(M(9))
+	ignore(M(9))
+	logger.Log((M(9) is M(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + (Conv9(count) to Number)
+	total
+-- Conv9.strict
+has size Number
+has other Number = 1
+to Number
+	size + other + 1000000.Random
+== Case09totext refused
+-- Case09totext.strict
+has logger
+Run
+	ignore(M(9))
+	ignore(M(9))
+	ignore(M(9))
+	logger.Log((M(9) is M(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + (Conv9b(count) to Text).Length * 0 + ((Conv9b(count) to Text) to Number)
+	total
+-- Conv9b.strict
+has size Number
+has other Number = 1
+to Text
+	(size + other + 1000000.Random.Floor) to Text
+== Case10fresh refused
+-- Case10fresh.strict
+has logger
+Run
+	mutable sum = 0
+	for 60
+		mutable drain = Drain10f(100)
+		ignore(drain.Step(3))
+		sum = sum + drain.left
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Drain10f.strict
+mutable left Number
+Step(depth Number) Number
+	left = left - 1
+	depth < 2 then left else Step(depth - 1) + Step(depth - 2)
+== Case10freshlist refused
+-- Case10freshlist.strict
+has logger
+Run
+	mutable sum = 0
+	for 60
+		mutable shelf = Shelf10h((1, 2, 3))
+		ignore(shelf.Fill(3))
+		sum = sum + shelf.items.Sum
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Shelf10h.strict
+mutable items Numbers
+Fill(depth Number) Number
+	items(0) = items(0) + depth
+	depth < 2 then items(0) else Fill(depth - 1) + Fill(depth - 2)
+== Case10freshloop refused
+-- Case10freshloop.strict
+has logger
+Run
+	mutable sum = 0
+	for 60
+		mutable drain = Drain10g(100)
+		ignore(drain.Step(3))
+		sum = sum + drain.left
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Drain10g.strict
+mutable left Number
+Step(amount Number) Number
+	for amount
+		left = left - 1
+	left
+== Case10own refused
+-- Case10own.strict
+has logger
+Run
+	mutable drain = Drain10(100)
+	first = drain.Step(3)
+	logger.Log((first) to Text)
+	logger.Log((drain.Step(3)) to Text)
+	logger.Log((drain.left) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + value
+	total
+-- Drain10.strict
+mutable left Number
+Step(count Number) Number
+	for count
+		left = left - 1
+	left
+== Case10rec refused
+-- Case10rec.strict
+has logger
+Run
+	mutable drain = Drain10r(100)
+	logger.Log((drain.Step(3)) to Text)
+	logger.Log((drain.Step(3)) to Text)
+	logger.Log((drain.left) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Drain10r.strict
+mutable left Number
+Step(depth Number) Number
+	left = left - 1
+	depth < 2 then left else Step(depth - 1) + Step(depth - 2)
+== Case11dictionary refused
+-- Case11dictionary.strict
+has logger
+Run
+	mutable box = Box11d(Tick11d(0))
+	logger.Log((box.Go(5)) to Text)
+	logger.Log((box.Go(5)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Tick11d.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+-- Box11d.strict
+mutable tick11d Tick11d
+has table Dictionary(Text, Number) = Dictionary(Text, Number)
+Go(depth Number) Number
+	depth < 2 then tick11d.Next else Go(depth - 1) + Go(depth - 2)
+== Case11fresh refused
+-- Case11fresh.strict
+has logger
+Run
+	mutable sum = 0
+	for 60
+		mutable tick = Tick11f(0)
+		sum = sum + M(tick, 3) + tick.count
+	logger.Log((sum) to Text)
+M(mutable tick Tick11f, amount Number) Number
+	mutable total = 0
+	for amount
+		total = total + tick.Next
+	total
+-- Tick11f.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+== Case11freshbox refused
+-- Case11freshbox.strict
+has logger
+Run
+	mutable sum = 0
+	for 60
+		mutable box = Box11f(Tick11g(0))
+		ignore(box.Go(4))
+		sum = sum + box.tick11g.count
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Tick11g.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+-- Box11f.strict
+mutable tick11g Tick11g
+Go(depth Number) Number
+	depth < 2 then tick11g.Next else Go(depth - 1) + Go(depth - 2)
+== Case11list refused
+-- Case11list.strict
+has logger
+Run
+	mutable box = Box11l(List(Tick11l) + Tick11l(0))
+	logger.Log((box.Go(5)) to Text)
+	logger.Log((box.Go(5)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Tick11l.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+-- Box11l.strict
+has ticks List(Tick11l)
+Go(depth Number) Number
+	mutable first = ticks(0)
+	depth < 2 then first.Next else Go(depth - 1) + Go(depth - 2)
+== Case11loop refused
+-- Case11loop.strict
+has logger
+Run
+	mutable box = Box11z(Tick11z(0))
+	mutable sum = 0
+	for 30
+		sum = sum * 3 % 1000003 + box.Go(5)
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Tick11z.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+-- Box11z.strict
+mutable tick11z Tick11z
+Go(depth Number) Number
+	depth < 2 then tick11z.Next else Go(depth - 1) + Go(depth - 2)
+== Case11member refused
+-- Case11member.strict
+has logger
+Run
+	mutable box = Box11(Tick11(0))
+	logger.Log((box.Go(3)) to Text)
+	logger.Log((box.Go(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + value
+	total
+-- Tick11.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+-- Box11.strict
+mutable tick11 Tick11
+Go(amount Number) Number
+	mutable sum = 0
+	for amount
+		sum = sum + tick11.Next
+	sum
+== Case11rec refused
+-- Case11rec.strict
+has logger
+Run
+	mutable box = Box11r(Tick11r(0))
+	logger.Log((box.Go(5)) to Text)
+	logger.Log((box.Go(5)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Tick11r.strict
+mutable count Number
+Next Number
+	count = count + 1
+	count
+-- Box11r.strict
+mutable tick11r Tick11r
+Go(depth Number) Number
+	depth < 2 then tick11r.Next else Go(depth - 1) + Go(depth - 2)
+== Case12calleelist refused
+-- Case12calleelist.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	ignore(M(Hold12c(list), 2))
+	ignore(M(Hold12c(list), 2))
+	ignore(M(Hold12c(list), 2))
+	before = M(Hold12c(list), 2)
+	list(0) = 50
+	again = M(Hold12c(list), 2)
+	logger.Log((before) to Text)
+	logger.Log((again) to Text)
+M(hold Hold12c, count Number) Number
+	mutable total = 0
+	for count
+		total = total + Deep(hold)
+	total
+Deep(hold Hold12c) Number
+	hold.items.Sum
+-- Hold12c.strict
+mutable items Numbers
+Set(amount Number) Number
+	items(0) = amount
+	items(0)
+== Case12changedhold refused
+-- Case12changedhold.strict
+has logger
+Run
+	mutable hold = Hold12d((1, 2, 3))
+	ignore(M(hold, 2))
+	ignore(M(hold, 2))
+	ignore(M(hold, 2))
+	before = M(hold, 2)
+	hold.Set(50)
+	logger.Log((before) to Text)
+	logger.Log((M(hold, 2)) to Text)
+M(hold Hold12d, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Hold12d.strict
+mutable items Numbers
+Set(amount Number) Number
+	items(0) = amount
+	items(0)
+== Case12dictionary refused
+-- Case12dictionary.strict
+has logger
+Run
+	mutable table = Dictionary(("a", 1))
+	ignore(M(table, 2))
+	ignore(M(table, 2))
+	ignore(M(table, 2))
+	before = M(table, 2)
+	table("a") = 40
+	logger.Log((before) to Text)
+	logger.Log((M(table, 2)) to Text)
+M(table Dictionary(Text, Number), count Number) Number
+	mutable total = 0
+	for count
+		total = total + table("a")
+	total
+== Case12innerchanged refused
+-- Case12innerchanged.strict
+has logger
+Run
+	mutable hold = Outer12e(Hold12e((1, 2, 3)))
+	ignore(M(hold, 2))
+	ignore(M(hold, 2))
+	ignore(M(hold, 2))
+	before = M(hold, 2)
+	hold.Put(50)
+	logger.Log((before) to Text)
+	logger.Log((M(hold, 2)) to Text)
+M(held Outer12e, count Number) Number
+	mutable total = 0
+	for count
+		total = total + held.hold12e.items.Sum
+	total
+-- Hold12e.strict
+mutable items Numbers
+Set(amount Number) Number
+	items(0) = amount
+	items(0)
+-- Outer12e.strict
+mutable hold12e Hold12e
+Put(amount Number) Number
+	hold12e.Set(amount)
+== Case12list refused
+-- Case12list.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	ignore(M(list, 2))
+	ignore(M(list, 2))
+	ignore(M(list, 2))
+	before = M(list, 2)
+	list(0) = 50
+	logger.Log((before) to Text)
+	logger.Log((M(list, 2)) to Text)
+M(list Numbers, count Number) Number
+	mutable total = 0
+	for count
+		total = total + list.Sum
+	total
+== Case12loopchanged refused
+-- Case12loopchanged.strict
+has logger
+Run
+	mutable hold = Hold12g((1, 2, 3))
+	mutable sum = 0
+	for 100
+		sum = sum * 3 % 1000003 + M(hold, 2)
+		hold.Set(index)
+	logger.Log((sum) to Text)
+M(hold Hold12g, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Hold12g.strict
+mutable items Numbers
+Set(amount Number) Number
+	items(0) = amount
+	items(0)
+== Case12loopgrow kept
+-- Case12loopgrow.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	mutable sum = 0
+	for 400
+		list(0) = index * 7 % 5
+		sum = sum * 3 % 1000003 + M(Holdl1(list), 2)
+	logger.Log((sum) to Text)
+M(hold Holdl1, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Holdl1.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case12loopinner refused
+-- Case12loopinner.strict
+has logger
+Run
+	mutable held = Outer12h(Hold12h((1, 2, 3)))
+	mutable sum = 0
+	for 100
+		sum = sum * 3 % 1000003 + M(held, 2)
+		held.Put(index)
+	logger.Log((sum) to Text)
+M(held Outer12h, count Number) Number
+	mutable total = 0
+	for count
+		total = total + held.hold12h.items.Sum
+	total
+-- Hold12h.strict
+mutable items Numbers
+Set(amount Number) Number
+	items(0) = amount
+	items(0)
+-- Outer12h.strict
+mutable hold12h Hold12h
+Put(amount Number) Number
+	hold12h.Set(amount)
+== Case12loopkept kept
+-- Case12loopkept.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	mutable hold = Holdl2(list)
+	mutable sum = 0
+	for 400
+		list(0) = index % 5
+		hold = Holdl2(list)
+		sum = sum * 3 % 1000003 + M(hold, 2) + M(hold, 2)
+	logger.Log((sum) to Text)
+M(hold Holdl2, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Holdl2.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case12looplist2 refused
+-- Case12looplist2.strict
+has logger
+Run
+	mutable rows = List(Numbers) + (1, 2)
+	mutable sum = 0
+	for 300
+		rows(0) = (index % 5, 1)
+		sum = sum * 3 % 1000003 + M(Rowsl4(rows), 2)
+	logger.Log((sum) to Text)
+M(grid Rowsl4, count Number) Number
+	mutable total = 0
+	for count
+		total = total + grid.rows(0).Sum
+	total
+-- Rowsl4.strict
+has rows List(Numbers)
+Total Number
+	rows(0).Sum
+== Case12looplist3 refused
+-- Case12looplist3.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	mutable sum = 0
+	for 200
+		sum = sum * 3 % 1000003 + M(list, 2)
+		list(0) = index % 7
+	logger.Log((sum) to Text)
+M(list Numbers, count Number) Number
+	mutable total = 0
+	for count
+		total = total + list.Sum
+	total
+== Case12loopnested kept
+-- Case12loopnested.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	mutable sum = 0
+	for 300
+		list(1) = index % 4
+		sum = sum * 3 % 1000003 + M(Outl3(Holdl3(list), index % 2), 2)
+	logger.Log((sum) to Text)
+M(outer3 Outl3, count Number) Number
+	mutable total = 0
+	for count
+		total = total + outer3.holdl3.items.Sum + outer3.kind
+	total
+-- Holdl3.strict
+has items Numbers
+Total Number
+	items.Sum
+-- Outl3.strict
+has holdl3 Holdl3
+has kind Number
+Total Number
+	holdl3.Total + kind
+== Case12looptable kept
+-- Case12looptable.strict
+has logger
+Run
+	mutable sum = 0
+	mutable table = Dictionary((1, 1))
+	for 200
+		table(index % 3) = index % 7
+		sum = sum * 3 % 1000003 + M(Tabl5(table), 2)
+	logger.Log((sum) to Text)
+M(tabl Tabl5, count Number) Number
+	mutable total = 0
+	for count
+		total = total + tabl.table.Length
+	total
+-- Tabl5.strict
+has table Dictionary(Number, Number)
+Total Number
+	table.Length
+== Case12looptext kept
+-- Case12looptext.strict
+has logger
+Run
+	mutable text = ""
+	mutable sum = 0
+	for 300
+		text = index % 40 is 0 then "a" else text + (index % 3)
+		sum = sum * 3 % 1000003 + M(text, 2)
+	logger.Log((sum) to Text)
+M(text Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + text.Length + text.IndexOf("2")
+	total
+== Case12member refused
+-- Case12member.strict
+has logger
+Run
+	mutable shelf = Shelf12((1, 2, 3))
+	ignore(M(shelf, 2))
+	ignore(M(shelf, 2))
+	ignore(M(shelf, 2))
+	before = M(shelf, 2)
+	shelf.Fill(50)
+	logger.Log((before) to Text)
+	logger.Log((M(shelf, 2)) to Text)
+M(shelf Shelf12, count Number) Number
+	mutable total = 0
+	for count
+		total = total + shelf.items.Sum
+	total
+-- Shelf12.strict
+mutable items Numbers
+Fill(amount Number) Number
+	items(0) = amount
+	items(0)
+== Case12memberlist kept
+-- Case12memberlist.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	ignore(M(Hold12(list), 2))
+	ignore(M(Hold12(list), 2))
+	ignore(M(Hold12(list), 2))
+	before = M(Hold12(list), 2)
+	list(0) = 50
+	logger.Log((before) to Text)
+	logger.Log((M(Hold12(list), 2)) to Text)
+M(hold Hold12, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Hold12.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case12nested refused
+-- Case12nested.strict
+has logger
+Run
+	mutable row = (1, 2, 3)
+	mutable rows = List(Numbers) + row
+	ignore(M(rows, 2))
+	ignore(M(rows, 2))
+	ignore(M(rows, 2))
+	before = M(rows, 2)
+	rows(0) = (7, 8, 9)
+	logger.Log((before) to Text)
+	logger.Log((M(rows, 2)) to Text)
+M(rows List(Numbers), count Number) Number
+	mutable total = 0
+	for count
+		total = total + rows(0).Sum
+	total
+== Case12ownlist refused
+-- Case12ownlist.strict
+has logger
+Run
+	mutable box = Box12o((1, 2, 3))
+	before = box.Go(5)
+	box.Set(50)
+	logger.Log((before) to Text)
+	logger.Log((box.Go(5)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Box12o.strict
+mutable items Numbers
+Set(amount Number) Number
+	items(0) = amount
+	items(0)
+Go(depth Number) Number
+	depth < 2 then items(0) else Go(depth - 1) + Go(depth - 2)
+== Case12samehold kept
+-- Case12samehold.strict
+has logger
+Run
+	mutable list = (1, 2, 3)
+	hold = Hold12b(list)
+	ignore(M(hold, 2))
+	ignore(M(hold, 2))
+	ignore(M(hold, 2))
+	before = M(hold, 2)
+	list(0) = 50
+	logger.Log((before) to Text)
+	logger.Log((M(hold, 2)) to Text)
+	logger.Log((hold.items.Sum) to Text)
+	logger.Log((list.Sum) to Text)
+M(hold Hold12b, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Hold12b.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case12text kept
+-- Case12text.strict
+has logger
+Run
+	mutable text = "ab"
+	ignore(M(text, 2))
+	ignore(M(text, 2))
+	ignore(M(text, 2))
+	before = M(text, 2)
+	text = text + "cd"
+	logger.Log((before) to Text)
+	logger.Log((M(text, 2)) to Text)
+M(text Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + text.Length
+	total
+== Case13grown kept
+-- Case13grown.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	first = M(3).items
+	second = first + 7
+	logger.Log((M(3).items.Length) to Text)
+	logger.Log((second.Length) to Text)
+	logger.Log((first.Length) to Text)
+M(count Number) Hold13g
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Hold13g(list)
+-- Hold13g.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case13holder kept
+-- Case13holder.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	mutable first = M(3).items
+	first(0) = 90
+	logger.Log((M(3).items(0)) to Text)
+	logger.Log((first(0)) to Text)
+M(count Number) Hold13
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Hold13(list)
+-- Hold13.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case13list refused
+-- Case13list.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	mutable first = M(3)
+	first(0) = 90
+	logger.Log((M(3)(0)) to Text)
+M(count Number) Numbers
+	for count
+		value * 2
+== Case13loopappend kept
+-- Case13loopappend.strict
+has logger
+Run
+	mutable sum = 0
+	mutable kept = M(3).items
+	for 200
+		kept = kept + index
+		sum = sum * 3 % 1000003 + kept.Length + M(3).items.Length
+	logger.Log((sum) to Text)
+M(count Number) Holdl9
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Holdl9(list)
+-- Holdl9.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case13loopcopy kept
+-- Case13loopcopy.strict
+has logger
+Run
+	mutable sum = 0
+	for 300
+		copied = Holdl7(M(index % 5 + 1), items = M(index % 5 + 1).items + index)
+		sum = sum * 3 % 1000003 + copied.items.Sum + M(index % 5 + 1).items.Length
+	logger.Log((sum) to Text)
+M(count Number) Holdl7
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Holdl7(list)
+-- Holdl7.strict
+has items Numbers
+has other Number = 2
+Total Number
+	items.Sum
+== Case13loopnested kept
+-- Case13loopnested.strict
+has logger
+Run
+	mutable sum = 0
+	for 300
+		mutable inner = M(index % 4 + 1).holdl8.items
+		inner(0) = index
+		sum = sum * 3 % 1000003 + inner.Sum + M(index % 4 + 1).holdl8.items.Sum
+	logger.Log((sum) to Text)
+M(count Number) Outl8
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Outl8(Holdl8(list), count)
+-- Holdl8.strict
+has items Numbers
+Total Number
+	items.Sum
+-- Outl8.strict
+has holdl8 Holdl8
+has kind Number
+Total Number
+	kind
+== Case13loopresult kept
+-- Case13loopresult.strict
+has logger
+Run
+	mutable sum = 0
+	for 300
+		mutable items = M(index % 5 + 1).items
+		items(0) = index
+		sum = sum * 3 % 1000003 + items.Sum + M(index % 5 + 1).items.Sum
+	logger.Log((sum) to Text)
+M(count Number) Holdl6
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Holdl6(list)
+-- Holdl6.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case13looptext kept
+-- Case13looptext.strict
+has logger
+Run
+	mutable sum = 0
+	for 200
+		mutable text = M(index % 3 + 1)
+		text = text + index
+		sum = sum * 3 % 1000003 + text.Length + M(index % 3 + 1).Length
+	logger.Log((sum) to Text)
+M(count Number) Text
+	mutable text = ""
+	for count
+		text = text + count
+	text
+== Case13owner kept
+-- Case13owner.strict
+has logger
+Run
+	mutable box = Boxl10(M(3).items)
+	box.Fill(90)
+	logger.Log((box.items(0)) to Text)
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3).items(0)) to Text)
+	logger.Log((M(3).items.Sum) to Text)
+M(count Number) Holdl10
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Holdl10(list)
+-- Holdl10.strict
+has items Numbers
+Total Number
+	items.Sum
+-- Boxl10.strict
+mutable items Numbers
+Fill(amount Number) Number
+	items(0) = amount
+	items(0)
+== Case13text refused
+-- Case13text.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	mutable first = M(3)
+	first = first + "x"
+	logger.Log((M(3)) to Text)
+	logger.Log((first) to Text)
+M(count Number) Text
+	mutable text = ""
+	for count
+		text = text + value
+	text
+== Case14loopfree kept
+-- Case14loopfree.strict
+has logger
+Run
+	mutable sum = 0
+	for 3000
+		sum = (sum * 3 + M(Holdl11((index % 9, index % 5, 1)), 2)) % 1000003
+	logger.Log((sum) to Text)
+M(hold Holdl11, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum * 10 + hold.items(0)
+	total
+-- Holdl11.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case14pressure kept
+-- Case14pressure.strict
+has logger
+Run
+	mutable sum = 0
+	for 300
+		sum = sum + M(value % 7 + 1).items.Sum + (List(Number) + value + 1).Sum + Text.Combine(("a", value to Text), ",").Length
+	logger.Log((sum) to Text)
+M(count Number) Hold14
+	mutable list = List(Number)
+	for count
+		list = list + count
+	Hold14(list)
+-- Hold14.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case14rooted kept
+-- Case14rooted.strict
+has logger
+Run
+	mutable kept = M(4)
+	mutable sum = 0
+	for 20000
+		other = (index, index + 1, index + 2).Sum + Text.Combine(("a", index to Text), ",").Length
+		sum = (sum + other + M(index % 3 + 4).items.Sum) % 1000003
+	logger.Log((sum) to Text)
+	logger.Log((kept.items.Sum) to Text)
+	logger.Log((M(4).items.Sum) to Text)
+	logger.Log((M(5).items.Sum) to Text)
+M(count Number) Hold14r
+	mutable list = List(Number)
+	for count
+		list = list + count * 2
+	Hold14r(list)
+-- Hold14r.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case15deepcallee refused
+-- Case15deepcallee.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3) is M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + First(count)
+	total
+First(count Number) Number
+	Second(count) + 1
+Second(count Number) Number
+	count + 1000000.Random
+== Case15loopversions kept
+-- Case15loopversions.strict
+has logger
+Run
+	mutable base = (1, 2)
+	mutable sum = 0
+	for 200
+		longer = base + index % 6
+		sum = (sum * 3 + M(Holdl12(longer), 2) + M(Holdl12(base), 2)) % 1000003
+		base = base.Length > 20 then (1, 2) else longer
+	logger.Log((sum) to Text)
+M(hold Holdl12, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Holdl12.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case15versions kept
+-- Case15versions.strict
+has logger
+Run
+	base = (1, 2, 3)
+	next = base + 4
+	ignore(M(Hold15(base), 2))
+	ignore(M(Hold15(base), 2))
+	ignore(M(Hold15(base), 2))
+	before = M(Hold15(base), 2)
+	logger.Log((before) to Text)
+	logger.Log((M(Hold15(next), 2)) to Text)
+	logger.Log((M(Hold15(base), 2)) to Text)
+	logger.Log((M(Hold15(base + 9), 2)) to Text)
+M(hold Hold15, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+-- Hold15.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case16loop refused
+-- Case16loop.strict
+has logger
+Run
+	mutable given = Give16l((1, 2))
+	mutable sum = 0
+	for 100
+		sum = sum * 3 % 1000003 + given.Kept(4)
+		given.Raise
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Give16l.strict
+mutable items Numbers
+Raise Number
+	items(0) = items(0) + 5
+	items(0)
+Kept(depth Number) Number
+	depth < 2 then items(0) else Kept(depth - 1) + Kept(depth - 2)
+== Case16rec refused
+-- Case16rec.strict
+has logger
+Run
+	mutable given = Give16r(1)
+	logger.Log((given.Kept(5)) to Text)
+	logger.Log((given.Raise) to Text)
+	logger.Log((given.Kept(5)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Give16r.strict
+mutable count Number
+Raise Number
+	count = count + 5
+	count
+Kept(depth Number) Number
+	depth < 2 then count else Kept(depth - 1) + Kept(depth - 2)
+== Case16toggle refused
+-- Case16toggle.strict
+has logger
+Run
+	mutable given = Give16t(0)
+	mutable sum = 0
+	for 60
+		sum = sum * 3 % 1000003 + given.Kept(4) * 100 + given.count
+	logger.Log((sum) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Give16t.strict
+mutable count Number
+Kept(depth Number) Number
+	count = (count + 1) % 2
+	depth < 2 then count else Kept(depth - 1) + Kept(depth - 2)
+== Case16value refused
+-- Case16value.strict
+has logger
+Run
+	mutable given = Give16(1)
+	logger.Log((given.Kept(3)) to Text)
+	logger.Log((given.Raise) to Text)
+	logger.Log((given.Kept(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + value
+	total
+-- Give16.strict
+mutable count Number
+Raise Number
+	count = count + 5
+	count
+Kept(amount Number) Number
+	mutable sum = 0
+	for amount
+		sum = sum + count
+	sum
+== Case17loop refused
+-- Case17loop.strict
+has logger
+Run
+	mutable sum = 0
+	for 200
+		sum = sum * 3 % 1000003 + M(ShapeA17l(index % 4), 3) + M(ShapeB17l(index % 4), 3)
+	logger.Log((sum) to Text)
+M(shape Shape17l, count Number) Number
+	mutable total = 0
+	for count
+		total = total + shape.Area17l
+	total
+-- Shape17l.strict
+Area17l Number
+-- ShapeA17l.strict
+has Shape17l
+has number
+Area17l Number
+	number * 2
+-- ShapeB17l.strict
+has Shape17l
+has number
+Area17l Number
+	number * 30
+== Case17rec refused
+-- Case17rec.strict
+has logger
+Run
+	first = Walk17(ShapeA17r(2))
+	second = Walk17(ShapeB17r(2))
+	logger.Log((first.Go(5)) to Text)
+	logger.Log((second.Go(5)) to Text)
+	logger.Log((first.Go(5)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Shape17r.strict
+Area17r Number
+-- ShapeA17r.strict
+has Shape17r
+has number
+Area17r Number
+	number * 2
+-- ShapeB17r.strict
+has Shape17r
+has number
+Area17r Number
+	number * 30
+-- Walk17.strict
+has shape17r Shape17r
+has other Number = 1
+Go(depth Number) Number
+	depth < 2 then shape17r.Area17r else Go(depth - 1) + Go(depth - 2)
+== Case17trait refused
+-- Case17trait.strict
+has logger
+Run
+	ignore(M(ShapeA17(2), 3))
+	ignore(M(ShapeA17(2), 3))
+	ignore(M(ShapeA17(2), 3))
+	logger.Log((M(ShapeA17(2), 3)) to Text)
+	logger.Log((M(ShapeB17(2), 3)) to Text)
+	logger.Log((M(ShapeA17(2), 3)) to Text)
+M(shape Shape17, count Number) Number
+	mutable total = 0
+	for count
+		total = total + shape.Area17
+	total
+-- Shape17.strict
+Area17 Number
+-- ShapeA17.strict
+has Shape17
+has number
+Area17 Number
+	number * 2
+-- ShapeB17.strict
+has Shape17
+has number
+Area17 Number
+	number * 30
+== Case18boolean kept
+-- Case18boolean.strict
+has logger
+Run
+	ignore(M(true))
+	ignore(M(true))
+	ignore(M(true))
+	logger.Log((M(true)) to Text)
+	logger.Log((M(false)) to Text)
+	logger.Log((M(1 > 0)) to Text)
+M(isSet Boolean) Number
+	mutable total = 0
+	for 3
+		total = total + (isSet then 1 else 5)
+	total
+== Case18nan kept
+-- Case18nan.strict
+has logger
+Run
+	nan = 0 / 0
+	ignore(M(nan))
+	ignore(M(nan))
+	ignore(M(nan))
+	logger.Log((M(nan) is M(nan)) to Text)
+	logger.Log((M(0 / 0)) to Text)
+M(number Number) Number
+	mutable total = 0
+	for 3
+		total = total + number
+	total
+== Case18zero kept
+-- Case18zero.strict
+has logger
+Run
+	ignore(M(0))
+	ignore(M(0))
+	ignore(M(0))
+	logger.Log((M(0)) to Text)
+	logger.Log((M(0 - 0)) to Text)
+	logger.Log((M(0 * -1)) to Text)
+	logger.Log((M(-1 * 0)) to Text)
+M(number Number) Number
+	mutable total = 0
+	for 3
+		total = total + 1 / number
+	total
+== Case19many kept
+-- Case19many.strict
+has logger
+Run
+	mutable sum = 0
+	for 3
+		for 5000
+			sum = sum + M(value % 4000)
+	logger.Log((sum) to Text)
+M(number Number) Number
+	mutable total = 0
+	for 3
+		total = total + number * number
+	total
+== Case20parallel kept
+-- Case20parallel.strict
+has logger
+Run
+	logger.Log((Total(40000)) to Text)
+M(number Number) Number
+	mutable total = 0
+	for 5
+		total = total + number * number
+	total
+Total(count Number) Number
+	mutable sum = 0
+	for count
+		sum = sum + M(value % 900)
+	sum
+== Case20parallelhold kept
+-- Case20parallelhold.strict
+has logger
+Run
+	logger.Log((Total(20000)) to Text)
+M(hold Holdl13, count Number) Number
+	mutable total = 0
+	for count
+		total = total + hold.items.Sum
+	total
+Total(count Number) Number
+	mutable sum = 0
+	for count
+		sum = sum + M(Holdl13((value % 50, 1)), 3)
+	sum
+-- Holdl13.strict
+has items Numbers
+Total Number
+	items.Sum
+== Case21deep kept
+-- Case21deep.strict
+has logger
+Run
+	ignore(M(3000))
+	ignore(M(3000))
+	ignore(M(3000))
+	logger.Log((M(3000)) to Text)
+	logger.Log((M(3000)) to Text)
+M(number Number) Number
+	number is 0 then 0 else 1 + M(number - 1)
+== Case21error refused
+-- Case21error.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	first = M(3)
+	second = M(3)
+	logger.Log((first is Error) to Text)
+	logger.Log((second is Error) to Text)
+	logger.Log((M(9)) to Text)
+M(number Number) Number
+	mutable total = 0
+	for 3
+		total = total + value
+	number < 5 then Error("Small") else total
+== Case21errorrec kept
+-- Case21errorrec.strict
+has logger
+Run
+	ignore(M(10))
+	ignore(M(10))
+	ignore(M(10))
+	first = M(10)
+	logger.Log((first is Error) to Text)
+	logger.Log((M(8)) to Text)
+	logger.Log((M(9) is Error) to Text)
+	logger.Log((M(8)) to Text)
+M(number Number) Number
+	if number > 8
+		return Error("Big")
+	number < 2 then number else M(number - 1) + M(number - 2)
+== Case21fib kept
+-- Case21fib.strict
+has logger
+Run
+	ignore(M(40))
+	ignore(M(40))
+	ignore(M(40))
+	logger.Log((M(40)) to Text)
+	logger.Log((M(40)) to Text)
+M(number Number) Number
+	number < 2 then number else M(number - 1) + M(number - 2)
+== Case21mixed kept
+-- Case21mixed.strict
+has logger
+Run
+	ignore(M(25, 1))
+	ignore(M(25, 1))
+	ignore(M(25, 1))
+	logger.Log((M(25, 1)) to Text)
+	logger.Log((M(25, 2)) to Text)
+	logger.Log((M(25, 1)) to Text)
+M(number Number, scale Number) Number
+	number < 2 then number * scale else M(number - 1, scale) + M(number - 2, scale)
+== Case23callee refused
+-- Case23callee.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Shown(count)
+	total
+Shown(count Number) Number
+	logger.Log("in")
+	count
+== Case23log refused
+-- Case23log.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+M(count Number) Number
+	mutable total = 0
+	for count
+		logger.Log("in")
+		total = total + value
+	total
+== Case23logrec refused
+-- Case23logrec.strict
+has logger
+Run
+	for 4
+		ignore(M(3))
+M(depth Number) Number
+	logger.Log("in")
+	depth < 2 then depth else M(depth - 1) + M(depth - 2)
+== Case24constant refused
+-- Case24constant.strict
+has logger
+constant Rolled = 1000000.Random
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3) is M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Rolled
+	total
+== Case24constantfile refused
+-- Case24constantfile.strict
+has logger
+constant Big = File("Any.strict").Length
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3) is M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + Big
+	total
+== Case24member kept
+-- Case24member.strict
+has logger
+Run
+	box = Box24(2)
+	logger.Log((box.Go(9)) to Text)
+	logger.Log((Box24(3).Go(9)) to Text)
+	logger.Log((box.Go(9)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + count
+	total
+-- Box24.strict
+has size Number
+constant Base = 4
+has other = Base
+Go(depth Number) Number
+	depth < 2 then size + other else Go(depth - 1) + Go(depth - 2)
+== Case25defaults kept
+-- Case25defaults.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3)) to Text)
+	logger.Log((M(3, 2)) to Text)
+	logger.Log((M(3, 5)) to Text)
+	logger.Log((M(3)) to Text)
+M(count Number, scale = 1) Number
+	mutable total = 0
+	for count
+		total = total + count * scale
+	total
+== Case25generictwo kept
+-- Case25generictwo.strict
+has logger
+Run
+	ignore(M(3, 1))
+	ignore(M(3, 1))
+	ignore(M(3, 1))
+	logger.Log((M(3, 1)) to Text)
+	logger.Log((Show("a", 3)) to Text)
+	logger.Log((M(3, 1)) to Text)
+M(count Number, number Number) Number
+	mutable total = 0
+	for count
+		total = total + number
+	total
+Show(name Text, count Number) Number
+	mutable total = 0
+	for count
+		total = total + name.Length * 9
+	total
+== Case25overload kept
+-- Case25overload.strict
+has logger
+Run
+	ignore(M(3))
+	ignore(M(3))
+	ignore(M(3))
+	logger.Log((M(3)) to Text)
+	logger.Log((M(true)) to Text)
+	logger.Log((M(3)) to Text)
+M(count Number) Number
+	mutable total = 0
+	for count
+		total = total + value
+	total
+M(isSet Boolean) Number
+	mutable total = 0
+	for 4
+		total = total + (isSet then 10 else 20)
+	total
+== Case26lists refused
+-- Case26lists.strict
+has logger
+Run
+	mutable rows = M(2)
+	rows(0) = (9, 9)
+	ignore(M(2))
+	ignore(M(2))
+	ignore(M(2))
+	logger.Log((M(2)(0).Sum) to Text)
+	logger.Log((rows(0).Sum) to Text)
+M(count Number) List(Numbers)
+	mutable all = List(List(Number))
+	for count
+		all = all + (count, 1)
+	all
+== Case26loopinner refused
+-- Case26loopinner.strict
+has logger
+Run
+	mutable sum = 0
+	for 200
+		mutable row = M(index % 3 + 1).rows(0)
+		row(0) = index
+		sum = sum * 3 % 1000003 + row.Sum + M(index % 3 + 1).rows(0).Sum
+	logger.Log((sum) to Text)
+M(count Number) Rows26i
+	mutable all = List(List(Number))
+	for count
+		all = all + (count, 1)
+	Rows26i(all)
+-- Rows26i.strict
+has rows List(Numbers)
+Total Number
+	rows(0).Sum
+== Case26looprows refused
+-- Case26looprows.strict
+has logger
+Run
+	mutable sum = 0
+	for 200
+		mutable rows = M(index % 3 + 1)
+		rows(0) = (index, 2)
+		sum = sum * 3 % 1000003 + rows(0).Sum + M(index % 3 + 1)(0).Sum
+	logger.Log((sum) to Text)
+M(count Number) List(Numbers)
+	mutable all = List(List(Number))
+	for count
+		all = all + (count, 1)
+	all
+== Case26rowsinstance refused
+-- Case26rowsinstance.strict
+has logger
+Run
+	ignore(M(2))
+	ignore(M(2))
+	ignore(M(2))
+	mutable first = M(2).rows
+	first(0) = (9, 9)
+	logger.Log((M(2).rows(0).Sum) to Text)
+	logger.Log((first(0).Sum) to Text)
+M(count Number) Rows26
+	mutable all = List(List(Number))
+	for count
+		all = all + (count, 1)
+	Rows26(all)
+-- Rows26.strict
+has rows List(Numbers)
+Total Number
+	rows(0).Sum
+== Case27packed kept
+-- Case27packed.strict
+has logger
+Run
+	mutable packed = Pack27((1, 2, 3))
+	ignore(M(packed, 2))
+	ignore(M(packed, 2))
+	ignore(M(packed, 2))
+	before = M(packed, 2)
+	logger.Log((before) to Text)
+	logger.Log((M(Pack27((4, 5, 6)), 2)) to Text)
+	logger.Log((M(packed, 2)) to Text)
+M(pack Pack27, count Number) Number
+	mutable total = 0
+	for count
+		total = total + pack.items.Sum
+	total
+-- Pack27.strict
+has items Numbers with value.Bits is 32
+Total Number
+	items.Sum

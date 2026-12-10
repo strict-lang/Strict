@@ -1,4 +1,8 @@
 has given Texts
+constant Pages = "Compiler/output/Pages/"
+constant Plain = ("has logger", "Run", "\tlogger.Log(\"page\")")
+constant Serving = ("Run", "\tSocket.Close(0)")
+constant Paged = (Pages + "MossWeb.strict", Pages + "WebWars.strict")
 constant Options = ("windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full")
 IsBare Boolean
 	FolderBuild(List(Text) + "build").IsBare and FolderBuild(("build", ".", "windows")).IsBare
@@ -40,12 +44,28 @@ BuildAll(programs Texts, options Texts) Texts slow
 		if Command.Native("build", (List(Text) + value + TypeSource.Root) + options) is not 0
 			failing = failing + value
 	failing
-Buildable(programs Texts, options Texts) Texts
-	FolderBuild(List(Text)).Buildable(("./A.strict", "./MossWeb.strict"), List(Text)) is List(Text) + "./A.strict"
-	FolderBuild(List(Text)).Buildable(("./A.strict", "./MossWeb.strict"), List(Text) + "web").Length is 2
+Buildable(programs Texts, options Texts) Texts slow
+	FolderBuild(List(Text)).Write("MossWeb", Plain) is Paged.First
+	FolderBuild(List(Text)).Buildable(Paged, List(Text)) is List(Text) + Paged.Last
+	FolderBuild(List(Text)).Buildable(Paged, List(Text) + "web").Length is 2
 	for programs
-		if NativeCompiler.IsWebOnly(value, options) is false
+		if "web" is in options or IsPage(value) is false
 			value
+IsPage(program Text) Boolean slow
+	FolderBuild(List(Text)).IsPage(FolderBuild(List(Text)).Write("MossWeb", Plain))
+	FolderBuild(List(Text)).IsPage(FolderBuild(List(Text)).Write("StrictGen", Serving)) is false
+	FolderBuild(List(Text)).IsPage(Paged.Last) is false
+	if File(Path(program).RemoveExtension.text + ".shell.html").Exists is false
+		return false
+	for SourceFiles(TypeSource.Root).Of(program)
+		if TypeFolders.FileType(value) is in ("Socket", "Http")
+			return false
+	true
+Write(name Text, lines Texts) Text slow
+	FolderBuild(List(Text)).Write("Paging", Plain) is Pages + "Paging.strict"
+	File(Pages + name + ".shell.html").Write("<html></html>")
+	File(Pages + name + ".strict").Write(lines)
+	Pages + name + ".strict"
 Summary(built Texts, failing Texts) Text
 	FolderBuild(List(Text)).Summary(("./A.strict", "./B.strict"), List(Text)) is "Built 2 programs: A, B"
 	FolderBuild(List(Text)).Summary(("A", "B"), List(Text) + "B") is "Built 1 of 2 programs: A, failed: B"

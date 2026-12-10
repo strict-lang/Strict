@@ -6,6 +6,8 @@ constant Listing = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "D
 constant AnyFile = VmValue("Strict/File", 0, "", List(VmValue) + VmValue.OfText("Any.strict"))
 constant Reading = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "ReadBytes", "Strict/List(Byte)"), List(Number), 0), List(VmValue), AnyFile)
 constant Newest = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "ReadModified", "Strict/Number", "path"), 0, -1), Current, VmValue.None)
+constant Latest = Invocation(InstructionEntry.Invoke(2, ("Strict/Directory", "Newest", "Strict/Number", "path", "pattern"), (0, 1), -1), Current + VmValue.OfText("*.strict"), VmValue.None)
+constant Absent = Invocation(Latest.entry, Current + VmValue.OfText("*.missing"), VmValue.None)
 constant Dating = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Modified", "Strict/Number"), List(Number), 0), List(VmValue), AnyFile)
 constant Probing = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Exists", "Strict/Boolean"), List(Number), 0), List(VmValue), VmValue.OfText("."))
 constant Timing = Invocation(InstructionEntry.Invoke(0, ("Strict/Process", "Elapsed", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
@@ -13,20 +15,8 @@ constant Deleting = Invocation(InstructionEntry.Invoke(1, ("Strict/File", "Delet
 constant Changing = Invocation(InstructionEntry.Invoke(1, ("Strict/Directory", "Change", "None", "path"), 0, -1), Current, VmValue.None)
 constant Releasing = Invocation(InstructionEntry.Invoke(0, ("Strict/GpuMemory", "Trim", "None"), List(Number), -1), List(VmValue), VmValue.None)
 constant Unsent = VmValue.OfError("OutputNotChanged")
-constant FileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.InMemory")
-constant DirectoryMethods = ("Directory.Files", "Directory.Directories", "Directory.ReadModified", "Directory.Exists", "Directory.Create", "Directory.Change", "Directory.Current")
-constant ProcessMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead")
-constant ToolMethods = ("Process.Find", "Process.RunTool", "Process.RunTools", "Process.Start", "Process.Launch", "Process.Executed", "Process.Wait", "Process.Collect")
-constant MathMethods = ("Number.Logarithm", "Number.Random", "Degrees.Sin", "Degrees.Cos", "Degrees.Tan", "Ratio.Asin", "Ratio.Acos", "Ratio.Atan")
-constant LibraryMethods = ("Library.Call", "Library.TextSlot", "Library.NumbersSlot", "Library.TextResult", "Library.NumbersResult", "Library.Failure")
-constant Budgeted = ("TestBudget.Start", "TestBudget.Finish", "TestBudget.Entered", "TestBudget.Left", "TestBudget.Expired")
-constant RuntimeMethods = ("Time.Now", "Socket.Output", "Phases.IsDetailed", "ConstantCache.At", "ConstantCache.Store") + Budgeted
-constant GpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "GpuMemory.Finish", "GpuMemory.Freed")
-constant MemoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "Logger.Capture", "Strict.Test")
 constant ProcessKinds = ("Process", "Library", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Listings = ("ReadLines", "ReadBytes", "Files", "Directories")
-constant BudgetMethods = ("TestBudget.Overran", "TestBudget.Overrun", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit")
-constant Methods = FileMethods + HostedText.Methods + DirectoryMethods + ProcessMethods + ToolMethods + MathMethods + LibraryMethods + RuntimeMethods + BudgetMethods + GpuMethods + MemoMethods
 constant Kinds = ("File", "Directory", "Process", "Logger", "Strict", "Number", "Degrees", "Ratio", "Vector2", "Library", "Time", "Socket", "Phases", "TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots")
 constant FileEffects = ("File.Write", "File.Append", "File.Delete", "File.Rename", "File.WriteLines", "File.WriteBytes", "File.WriteText")
 constant LocalEffects = FileEffects + ("Directory.Create", "Directory.Change", "Process.RunTool", "Process.RunTools", "Process.Start", "Library.Call")
@@ -41,13 +31,14 @@ IsChanging Boolean
 IsHosted Boolean
 	Hosted(SystemCall).IsHosted
 	Hosted(Invocation.AddCall).IsHosted is false
-	"Process.InputLine" is in Hosted.Methods
-	"Process.Collect" is in Hosted.Methods
+	"Process.InputLine" is in HostedMethods.Methods
+	"Process.Collect" is in HostedMethods.Methods
 	Hosted(Releasing).IsHosted
 	Hosted(HostedJson.Getting).IsHosted
 	Hosted(HostedRegex.Matching).IsHosted and Hosted(HostedTokenizer.Tokening).IsHosted
 	name = TypeEntry.ShortName(call.TypeName) + "." + call.MethodName
-	name is in Methods or HostedJson(call).IsHosted or HostedRegex(call).IsHosted or HostedTokenizer(call).IsHosted
+	isLibrary = HostedJson(call).IsHosted or HostedRegex(call).IsHosted or HostedTokenizer(call).IsHosted
+	name is in HostedMethods.Methods or isLibrary
 Result VmValue
 	Hosted(SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	Hosted(Existing).Result.IsTrue and Hosted(Timing).Result.number > 0 and Hosted(Releasing).Result.kind is "None"
@@ -92,6 +83,8 @@ Processed VmValue
 	HostedProcess(call).WrapResult(Process.RunTool(first, call.Arguments(1).text, HostedProcess(call).Seconds))
 Stored VmValue
 	Hosted(Existing).Stored.IsTrue
+	Directory.Delete("Compiler/output/Nested") is not Error
+	Directory.Create("Compiler/output/Nested/a/b") is not Error and Directory.Exists("Compiler/output/Nested/a/b")
 	if call.MethodName is "Write"
 		if "bytes" is in call.ParameterNames
 			File(Location).Write(BytesOf(call.Arguments.First))
@@ -126,7 +119,7 @@ AnswerPath(path Text) VmValue
 	MutationCache.IsReleased(("Runtime/Answered.lock", "Runtime/Held.lock"))
 	if call.MethodName is "IsLocked"
 		return VmValue.OfBoolean(File(path).IsLocked)
-	if call.MethodName is in ("Modified", "ReadModified", "Length")
+	if call.MethodName is in ("Modified", "ReadModified", "Newest", "Length")
 		return VmValue.OfNumber(call.MethodName is "Length" then File(path).Length else Date(path))
 	exists = call.TypeName is "Strict/Directory" then Directory.Exists(path) else File(path).Exists
 	call.MethodName is "Exists" then VmValue.OfBoolean(exists) else VmValue.None
@@ -134,34 +127,33 @@ Date(path Text) Number
 	Hosted(Dating).Date("Any.strict") is File("Any.strict").Modified
 	Hosted(Newest).Date("Math") >= File("Math/Vector3.strict").Modified
 	Hosted(Newest).Date("Missing") is 0
+	Hosted(Latest).Date("Math") >= File("Math/Vector3.strict").Modified
+	Hosted(Absent).Date("Math") is 0
+	Hosted(Latest).Date("Missing") is 0
+	if call.MethodName is "Newest"
+		return Directory.Newest(path, call.Arguments(1).text)
 	call.TypeName is "Strict/Directory" then Directory.ReadModified(path) else File(path).Modified
 Entries VmValue slow
 	Hosted(Listing).Entries.Length > 0
 	Hosted(Reading).Entries.items.First.number is 102
 	path = Location
 	if call.MethodName is "ReadLines"
-		return Values(File(path).ReadLines)
+		return TextEdits.Values(File(path).ReadLines)
 	if call.MethodName is "ReadBytes"
 		return ByteValues(File(path).ReadBytes)
 	pattern = call.Arguments.Length > 1 then call.Arguments.Last.text else ""
-	Values(call.MethodName is "Files" then Directory.Files(path, pattern) else Directory.Directories(path))
+	TextEdits.Values(call.MethodName is "Files" then Directory.Files(path, pattern) else Directory.Directories(path))
 Report(name Text) VmValue
 	Hosted(SystemCall).Report("Executed").items(5).number > 0
 	Hosted(SystemCall).Report("MemoryUsed").number > 1000000
 	Hosted(SystemCall).Report("Id").number > 0
 	if name is "FilesRead"
-		return Values(Process.FilesRead)
+		return TextEdits.Values(Process.FilesRead)
 	if name is in ("MemoryUsed", "Id")
 		return VmValue.OfNumber(name is "Id" then Process.Id else Process.MemoryUsed)
 	mutable values = List(Mutable(VmValue))
 	for Process.Executed
 		values.Add(VmValue.OfNumber(value))
-	VmValue.OfList(values)
-Values(texts Texts) VmValue
-	Hosted(Listing).Values(("a", "b")).Length is 2
-	mutable values = List(Mutable(VmValue))
-	for texts
-		values.Add(VmValue.OfText(value))
 	VmValue.OfList(values)
 ByteValues(bytes Bytes) VmValue
 	Hosted(Listing).ByteValues(List(Byte) + Byte(7)).items.First.number is 7

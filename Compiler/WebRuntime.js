@@ -1,7 +1,7 @@
 // emscripten_scan_registers continues in a setTimeout, the browser then shows a half drawn frame (black blinks on every
 // collection). This scans right after Asyncify unwound the stack and rewinds in the same task.
 addToLibrary({
-	strict_scan_registers__deps: ['$Asyncify'],
+	strict_scan_registers__deps: ['$Asyncify', 'strict_webcontent_load'],
 	strict_scan_registers__async: true,
 	strict_scan_registers: (func) => Asyncify.handleSleep((wakeUp) => {
 		const stopUnwind = Asyncify.maybeStopUnwind;
@@ -362,6 +362,9 @@ addToLibrary({
 			FS.mkdirTree(folder);
 		FS.writeFile(path, new Uint8Array(buffer));
 	},
+	strict_webcontent_load__deps: ['$FS'],
+	strict_webcontent_load__postset: "(Module['preRun'] ||= []).push(() => { const files = Module['strictContentFiles'] || []; if (typeof fetch === 'undefined' || !files.length) return; addRunDependency('strict-content'); Promise.all(files.map((path) => fetch(encodeURI(path)).then((r) => r.ok ? r.arrayBuffer() : null).then((buf) => { if (!buf) return; const slash = path.lastIndexOf('/'); if (slash > 0) FS.mkdirTree(path.substring(0, slash)); FS.writeFile(path, new Uint8Array(buf)); }))).finally(() => removeRunDependency('strict-content')); });",
+	strict_webcontent_load: () => {},
 	strict_webgpu_ready__deps: ['$strictWebGpu', '$UTF8ToString', '$strictWebGpuRelease'],
 	strict_webgpu_ready: (name) => {
 		const shaders = Module['strictShaders'], key = UTF8ToString(name);

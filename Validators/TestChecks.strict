@@ -24,16 +24,19 @@ Place(header Number) List(ValidationIssue)
 	Parked.Place(0).Length is 0 and Parked.Place(4).Length is 0 and Locking.Place(1).Length is 0
 	Branched.Place(0).First to Text is "MethodWithBranchMustHaveTestOrBeIO: Sign, write a test line for each branch"
 	Reading.Place(0).Length is 0 and TestChecks(("Loaded Number slow", "	if a", "		1", "	2")).Place(0).Length is 0
+	TestChecks(("Sign Number", "\tSign is 1", "\tif done", "\t\treturn -1", "\t1")).Place(0).Length is 0
 	name = Tokenizer(lines(header)).Tokens.First
-	isUntested = Tests(header).Length is 0 and IsInputOutput(header, name) is false and IsBranching(header)
+	isUntested =Tests(header).Length is 0 and IsInputOutput(header, name) is false and IsBranching(header)
 	untested = ValidationIssue("MethodWithBranchMustHaveTestOrBeIO", name + Branches, header + 1)
 	isUntested then List(ValidationIssue) + untested else List(ValidationIssue)
 IsInputOutput(header Number, name Text) Boolean
 	Hosting.IsInputOutput(0, "Start")
 	Reading.IsInputOutput(0, "Sign") and Branched.IsInputOutput(0, "Sign") is false and Branched.IsInputOutput(0, "Run")
+	TestChecks(List(Text) + "Loaded Number slow").IsInputOutput(0, "Loaded")
+	TestChecks(List(Text) + "Loaded Number native").IsInputOutput(0, "Loaded")
 	marker = Tokenizer(lines(header)).Tokens.Last
-	isMarked = name is "Run" or marker is "slow" or marker is "native"
-	isMarked or typeName + "." + name is in reaching or typeName + "." + name is in Hosted.Methods
+	isMarked =name is "Run" or marker is "slow" or marker is "native"
+	isMarked or typeName + "." + name is in reaching or typeName + "." + name is in HostedMethods.Methods
 Tests(header Number) Texts
 	Parked.Tests(0) is ("Half(4) is 2", "Twice(4) is 8") and Branched.Tests(0).Length is 0
 	TestChecks(("A Number", "	constant B = 1", "	A is B", "	2")).Tests(0) is ("A is B")
@@ -50,6 +53,7 @@ Tests(header Number) Texts
 	tests
 IsBranching(header Number) Boolean
 	Branched.IsBranching(0) and Parked.IsBranching(4) is false
+	Hosting.IsBranching(0) and TestChecks(("Sum Number", "\tfor 3", "\t\tvalue")).IsBranching(0)
 	for Range(header + 1, FileCheck.LastLine(lines, header) + 1)
 		code = lines(value).Trim
 		if code.StartsWith("if ") or code.StartsWith("for ") or code.IndexOf(" then ") > 0

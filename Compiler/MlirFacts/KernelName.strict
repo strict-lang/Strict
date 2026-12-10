@@ -1,0 +1,10 @@
+has function EmitFunction
+has position Number
+has Format Number = -1
+constant Fixed = "%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64"
+Name Text
+	KernelName(StepFacts.Doubling, 2).Name is "Rows_Doubled_1_gpu2"
+	KernelName(EmitFunction(StepFacts.Doubling, Float = "f32"), 2).Name is "Rows_Doubled_1_gpu2s"
+	KernelName(StepFacts.Doubling, 2, 0).Name is "Rows_Doubled_1_gpu2f0"
+	suffix = TypeOps(function.Float).Suffix + (function.Guarded is position then "x" else "")
+	function.Symbol + "_gpu" + position + suffix + (Format >= 0 then "f" + Format else "")

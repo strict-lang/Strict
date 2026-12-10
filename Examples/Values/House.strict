@@ -1,0 +1,4 @@
+has closet Closet
+Tidy(lines Texts) Number
+	House(Closet.Sample).Tidy(("a", "b")) is 4
+	closet.StoreAll(lines)

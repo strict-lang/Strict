@@ -1,0 +1,43 @@
+mutable items Numbers
+Make Pot
+	Pot.Make.items.Length is 2
+	Pot(List(Number) + 1 + 2)
+GrowFill(amount Number) Number
+	Pot((1, 2)).GrowFill(5) is 8
+	items = items + amount
+	items(0) = amount
+	items(0) + items.Length
+AddFill(amount Number) Number
+	Pot((1, 2)).AddFill(5) is 5
+	items.Add(amount)
+	items(0) = amount
+	items(0)
+Replace(amount Number) Number
+	Pot((1, 2)).Replace(5) is 3
+	before = items
+	items(0) = amount
+	items(1) = amount
+	before(0) + before(1)
+Swap(first Number, second Number) Number
+	Pot((1, 2)).Swap(0, 1) is 2
+	kept = items(first)
+	items(first) = items(second)
+	items(second) = kept
+	items(first)
+Branch(amount Number) Number
+	Pot((1, 2)).Branch(6) is 8
+	Pot((1, 2)).Branch(4) is 5
+	if amount > 5
+		items(0) = amount
+	else
+		items(1) = amount
+	items(0) + items(1)
+Take(numbers Numbers) Number
+	Pot((1, 2)).Take((3, 4)) is 9
+	items = numbers
+	items(0) = 9
+	items(0)
+Hand(amount Number) Numbers
+	Pot((1, 2)).Hand(5) is (5, 2)
+	items(0) = amount
+	items

@@ -1,0 +1,31 @@
+constant Size = 50
+Iterated Number
+	Lending.Iterated is 1717
+	mutable tally = Tally(Fill(Size), Pot.Make, 3, "")
+	mutable sum = 0
+	for tally.items
+		sum = sum + value + tally.Pass(9) + Fill(Size).Length - Size
+	sum
+Fill(count Number) Numbers
+	Lending.Fill(2) is (1, 2)
+	for count
+		index + 1
+Built Text
+	Lending.Built is "1 1 1 "
+	mutable log = ""
+	for 3
+		log = log + Giving.Make.Return(index).items(0) + " "
+	log
+Ended Tally
+	Lending.Ended.items is (1, 2)
+	Lending.Ended.count is 3
+	mutable tally = Giving.Make
+	tally.Return(5)
+Remembered Text
+	Lending.Remembered is "12 52 62 "
+	mutable tally = Giving.Make
+	mutable log = ""
+	for 3
+		before = tally.Return(5 + index)
+		log = log + before.items(0) + "" + before.items(1) + " "
+	log

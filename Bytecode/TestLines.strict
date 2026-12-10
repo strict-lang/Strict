@@ -6,37 +6,37 @@ constant FramedHeader = HeaderTokens(Tokenizer("Run(frames = 0 with value >= 0) 
 constant Declared = BodyParser("Run", "\tconstant a = 1", "\ta is 1", "\t2").Block(1, 1)
 constant Consecutive = BodyParser("Run", "\tconstant a = 1", "\tconstant b = 2", "\ta is 1", "\tb is 2", "\ta").Block(1, 1)
 constant Assigned = BodyParser("Run", "\t3 is 3", "\tconstant a = 1", "\ta is 1", "\tresult = a", "\tresult").Block(1, 1)
-constant Undeclared = SyntaxNode("Body", "", (SyntaxNode("Type", "constant a"), Declared.children(1), One))
+constant Undeclared = Node("Body", "", (Node("Type", "constant a"), Declared.children(1), One))
 constant Sizing = TestLines(ValueCodegen(ValueCodegen.NoTypes, MethodCodegen.NoScope, CallTarget(CallTarget.NoTypes, TypeShape("has Height Number", "has Width Number with value > 0"), "Strict/Size", List(Text))))
 constant Validating = HeaderTokens(Tokenizer("Validated Size").Tokens)
 constant Done = TestLines(ValueCodegen(ValueCodegen.NoTypes, Scope(List(Text) + "IsDone", List(Text) + "Boolean or Text"), CallTarget(CallTarget.NoTypes, TypeShape("IsDone Boolean or Text", "	true"), "Strict/C", List(Text))))
 constant Even = TestLines(ValueCodegen(ValueCodegen.NoTypes, Scope(List(Text) + "IsEven", List(Text) + "Boolean"), CallTarget(CallTarget.NoTypes, TypeShape("IsEven(number Number) Boolean", "\tnumber % 2 is 0"), "Strict/C", List(Text))))
 constant Attacking = KnownTypes(List(Text) + "C", List(Scope) + Scope(List(Text) + "attack", List(Text) + "Boolean"), List(Scope) + Scope(List(Text) + "Read", List(Text) + "C"), List(Scope) + KnownTypes.NoMembers)
 constant Reading = TestLines(ValueCodegen(TypeInference(Attacking, CallTarget.NoScopes), Scope(List(Text) + "Read", List(Text) + "C"), CallTarget(Attacking, TypeShape("has attack Boolean", "Read C", "\tC(true)"), "Strict/C", List(Text))))
-Without(body SyntaxNode, block CodeBlock) SyntaxNode
+Without(body Node, block CodeBlock) Node
 	Plain.Without(Declared, CodeBlock.Empty).Kind is "Body"
 	Plain.Without(BodyParser("Run", "	1 is 1", "	2 is not 3", "	2").Block(1, 1), CodeBlock.Empty).children.Length is 1
 	Plain.Without(BodyParser("Run", "\t2 is in (1, 2)", "\t2").Block(1, 1), CodeBlock.Empty).children.Length is 1
 	Plain.Without(BodyParser("Run Boolean", "\t3 > 1", "\ttrue").Block(1, 1), CodeBlock.Empty).children.Length is 1
 	Plain.Without(Declared, CodeBlock.Empty).children.Length is 1
 	end = LeadingEnd(body, block)
-	mutable code = List(Mutable(SyntaxNode))
+	mutable code = List(Mutable(Node))
 	for body.children
 		if index >= end
 			code.Add(value)
-	SyntaxNode("Body", "", UsedConstants(body, code, block) + code)
-UsedConstants(body SyntaxNode, code SyntaxNodes, block CodeBlock) SyntaxNodes
-	Plain.UsedConstants(Declared, List(SyntaxNode), CodeBlock.Empty).Length is 0
-	Plain.UsedConstants(SyntaxNode("Body", "", (One) + Declared.children), Declared.children, CodeBlock.Empty).Length is 0
+	Node("Body", "", UsedConstants(body, code, block) + code)
+UsedConstants(body Node, code Nodes, block CodeBlock) Nodes
+	Plain.UsedConstants(Declared, List(Node), CodeBlock.Empty).Length is 0
+	Plain.UsedConstants(Node("Body", "", (One) + Declared.children), Declared.children, CodeBlock.Empty).Length is 0
 	Plain.UsedConstants(Declared, Declared.children, CodeBlock.Empty).Length is 1
 	mutable names = List(Mutable(Text))
-	for SyntaxNode("Body", "", code).Statements
+	for Node("Body", "", code).Statements
 		names = names + value.HeadNames
 	end = LeadingEnd(body, block)
 	for body.children
 		if index < end and IsTestConstant(body, index, block) and Tokenizer(value.text).Tokens.Last is in names
 			value
-Tests(body SyntaxNode, block CodeBlock) SyntaxNodes
+Tests(body Node, block CodeBlock) Nodes
 	Plain.Tests(BodyParser("Run", "\t1 is 1", "\t2 is not 3", "\t2").Block(1, 1), CodeBlock.Empty).Length is 2
 	Plain.Tests(BodyParser("Run", "\tlet a = 1", "\ta is 1", "\ta").Block(1, 1), CodeBlock.Empty).Length is 0
 	Plain.Tests(BodyParser("Run", "\tconstant a = 1", "\ta is 1", "\ta").Block(1, 1), CodeBlock.Empty).Length is 2
@@ -49,7 +49,7 @@ Tests(body SyntaxNode, block CodeBlock) SyntaxNodes
 	for body.children
 		if index < end
 			value
-LeadingEnd(body SyntaxNode, block CodeBlock) Number
+LeadingEnd(body Node, block CodeBlock) Number
 	Plain.LeadingEnd(BodyParser("Run Boolean", "\t1 is 1", "\t2 is 2").Block(1, 1), CodeBlock.Empty) is 1
 	Reading.Without(BodyParser("Run", "\tRead.attack", "\tattack").Block(1, 1), CodeBlock.Empty).children.Length is 1
 	Plain.LeadingEnd(Declared, CodeBlock.Empty) is 2
@@ -57,7 +57,7 @@ LeadingEnd(body SyntaxNode, block CodeBlock) Number
 		if index is body.children.Length - 1 or (IsTest(value, true, block) or IsTestConstant(body, index, block)) is false
 			return index
 	body.children.Length
-IsTestConstant(body SyntaxNode, position Number, block CodeBlock) Boolean
+IsTestConstant(body Node, position Number, block CodeBlock) Boolean
 	Plain.IsTestConstant(BodyParser("Run", "\tconstant a = 1", "\ta is 1").Block(1, 1), 0, CodeBlock.Empty) is false
 	Plain.IsTestConstant(BodyParser("Run", "\tconstant a = 1", "\ta", "\ta").Block(1, 1), 0, CodeBlock.Empty) is false
 	Plain.IsTestConstant(Undeclared, 0, CodeBlock.Empty) is false
@@ -65,53 +65,53 @@ IsTestConstant(body SyntaxNode, position Number, block CodeBlock) Boolean
 	line = body.children(position)
 	isNext = line.Kind is "Declaration" and line.text.StartsWith("constant ") and position + 2 < body.children.Length
 	isNext and (IsTest(body.children(position + 1), true, block) or IsTestConstant(body, position + 1, block))
-IsTest(line SyntaxNode, isLeading Boolean, block CodeBlock) Boolean
-	Plain.IsTest(SyntaxNode("Binary", ">", (One, One)), false, CodeBlock.Empty) is false
-	Plain.IsTest(SyntaxNode("Not", "", SyntaxNode("Binary", "is", (One, One))), false, CodeBlock.Empty)
-	Plain.IsTest(SyntaxNode("Binary", "+", (One, One)), true, CodeBlock.Empty) is false
-	Plain.IsTest(SyntaxNode("Declaration", "let a", SyntaxParser("1", "is", "1").Parse), false, CodeBlock.Empty) is false
-	Even.IsTest(SyntaxNode("Call", "IsEven", One), true, CodeBlock.Empty)
-	Done.IsTest(SyntaxNode("Call", "IsDone"), true, CodeBlock.Empty)
-	Reading.IsTest(SyntaxNode("Call", "C", SyntaxNode("Boolean", "true")), true, CodeBlock.Empty)
-	Plain.IsTest(SyntaxNode("Not", "", SyntaxNode("Boolean", "false")), true, CodeBlock.Empty)
+IsTest(line Node, isLeading Boolean, block CodeBlock) Boolean
+	Plain.IsTest(Node("Binary", ">", (One, One)), false, CodeBlock.Empty) is false
+	Plain.IsTest(Node("Not", "", Node("Binary", "is", (One, One))), false, CodeBlock.Empty)
+	Plain.IsTest(Node("Binary", "+", (One, One)), true, CodeBlock.Empty) is false
+	Plain.IsTest(Node("Declaration", "let a", Parser("1", "is", "1").Parse), false, CodeBlock.Empty) is false
+	Even.IsTest(Node("Call", "IsEven", One), true, CodeBlock.Empty)
+	Done.IsTest(Node("Call", "IsDone"), true, CodeBlock.Empty)
+	Reading.IsTest(Node("Call", "C", Node("Boolean", "true")), true, CodeBlock.Empty)
+	Plain.IsTest(Node("Not", "", Node("Boolean", "false")), true, CodeBlock.Empty)
 	if line.Kind is in ("If", "ElseIf", "Else", "Declaration", "Reassignment")
 		return false
 	if isLeading and (IsCalling(line, block) or line.Kind is "Not") or (line to Text).IndexOf(" is ") >= 0
 		type = values.TypeOf(line, block)
 		return "Boolean" is in type.Split(" or ") or values.inference.types.ValueOf(type) is "Boolean"
 	false
-IsCalling(line SyntaxNode, block CodeBlock) Boolean
-	Reading.IsCalling(SyntaxNode("Member", "Read", SyntaxNode("Identifier", "attack")), CodeBlock.Empty)
-	Even.IsTest(SyntaxNode("Call", "IsEven", One), false, CodeBlock.Empty) is false
-	Plain.IsTest(SyntaxNode("Boolean", "true"), true, CodeBlock.Empty) is false
-	Reading.IsCalling(SyntaxNode("Member", "attack", SyntaxNode("Identifier", "Read")), CodeBlock.Empty)
-	Reading.IsCalling(SyntaxNode("Identifier", "attack"), CodeBlock.Empty) is false
+IsCalling(line Node, block CodeBlock) Boolean
+	Reading.IsCalling(Node("Member", "Read", Node("Identifier", "attack")), CodeBlock.Empty)
+	Even.IsTest(Node("Call", "IsEven", One), false, CodeBlock.Empty) is false
+	Plain.IsTest(Node("Boolean", "true"), true, CodeBlock.Empty) is false
+	Reading.IsCalling(Node("Member", "attack", Node("Identifier", "Read")), CodeBlock.Empty)
+	Reading.IsCalling(Node("Identifier", "attack"), CodeBlock.Empty) is false
 	if line.Kind is "Member"
 		return values.IsMethodCall(line, block) or IsCalling(line.children(0), block)
 	values.IsMethodCall(line, block)
-Guard(body SyntaxNode, header HeaderTokens, line Number, scope Scope) SyntaxNode
+Guard(body Node, header HeaderTokens, line Number, scope Scope) Node
 	Plain.Guard(Framed, FramedHeader, 1, MethodCodegen.NoScope).Kind is "Body"
 	Plain.Guard(Framed, FramedHeader, 1, MethodCodegen.NoScope).children(1).Kind is "If"
 	Plain.Guard(Framed, FramedHeader, 1, MethodCodegen.NoScope).children.Length is 3
 	end = LeadingEnd(body, CodeBlock(List(InstructionEntry), 0, 0, scope))
 	checks = Validations(header) + Checks(header, line)
-	mutable statements = List(Mutable(SyntaxNode))
+	mutable statements = List(Mutable(Node))
 	for body.children
 		statements = index is end then statements + checks + value else statements + value
-	SyntaxNode("Body", "", statements)
-Validations(header HeaderTokens) SyntaxNodes
+	Node("Body", "", statements)
+Validations(header HeaderTokens) Nodes
 	Sizing.Validations(Validating).Length is 1
 	Sizing.Validations(Validating).First.line is 2
 	Sizing.Validations(FramedHeader).Length is 0
 	if header.tokens(0) is not "Validated"
-		return List(SyntaxNode)
+		return List(Node)
 	Automatic(values.target.shape.lines, "", Instantiation(values.inference.types)).Validations
-Checks(header HeaderTokens, line Number) SyntaxNodes
+Checks(header HeaderTokens, line Number) Nodes
 	Plain.Checks(HeaderTokens(Tokenizer("Run(frames Number) Number").Tokens), 1).Length is 0
 	Plain.Checks(FramedHeader, 1).First.line is 1
 	Plain.Checks(HeaderTokens(Tokenizer("D(a Numbers with value.Bits is 32)").Tokens), 1).Length is 0
 	parameterTypes = header.ParameterTypes
-	mutable checks = List(Mutable(SyntaxNode))
+	mutable checks = List(Mutable(Node))
 	for header.ParameterNames
 		constraint = Constraint.Checking(Constraint.Parameter(header, value))
 		if constraint is not ""

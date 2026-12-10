@@ -1,0 +1,5 @@
+has signedIn Boolean
+Identity Account
+	Login(true).Identity.id is "ada"
+	Login(false).Identity is Account.Empty
+	signedIn then Account("ada") else Account.Empty

@@ -1,0 +1,45 @@
+has function EmitFunction
+has position Number
+constant CounterType = TypeEntry(ForeignCall.Counter.Name, ForeignCall.Counter.members, List(MethodEntry) + ForeignCall.Started)
+constant NewCounter = InstructionEntry.Invoke(2, (CounterType.Name, "from", CounterType.Name, "left", "right"), (0, 1), -1)
+constant Counting = EmitFunction(List(TypeEntry) + CounterType, CounterType, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 10), InstructionEntry.LoadNumber(1, 5), NewCounter)))
+constant Counted = CallLoads(Counting, 2)
+Loads(entry InstructionEntry, type TypeEntry) Texts
+	CallLoads(Calls.Shapes, 2).Loads(Calls.Area, Calls.AreaShape).Length is 1
+	temps = Temps(position)
+	instance = PayloadDecoder(entry).Instance
+	isOwn = type.Name is function.type.Name
+	owned = instance >= 0 then "%r" + instance else isOwn then "%instance" else ""
+	self = entry.texts(1) is "from" then "%r" + entry.payload(0) else owned
+	constant none = "    " + temps.Temp("m") + " = arith.constant 0.0 : f64"
+	first = self is "" then none else function.Load(temps.Temp("m"), self)
+	List(Text) + first + ArgumentLoads(entry, type)
+ArgumentLoads(entry InstructionEntry, type TypeEntry) Texts
+	Counted.ArgumentLoads(NewCounter, CounterType).First is "    %t2a0 = llvm.load %r0 : !llvm.ptr -> f64"
+	CallLoads(Calls.Shapes, 2).ArgumentLoads(Calls.Area, Calls.AreaShape).Length is 0
+	for PayloadDecoder(entry).ArgumentCount
+		Argument(entry, type, index)
+Argument(entry InstructionEntry, type TypeEntry, number Number) Text
+	Counted.Argument(NewCounter, CounterType, 1) is "    %t2a1 = llvm.load %r1 : !llvm.ptr -> f64"
+	register = PayloadDecoder(entry).Arguments(number)
+	layout = Layout(function)
+	kind = layout.Represent(KindFacts(function).KindOf(position, register))
+	parameters = PayloadDecoder(entry).Callee(type).parameters
+	wanted = number < parameters.Length then TypeEntry.ShortName(parameters(number).typeName) else ""
+	helper = Helper(kind, wanted, layout.Represent(wanted), TypeEntry.ShortName(type.Name))
+	if helper is ""
+		return function.Load(Temps(position).Temp("a" + number), "%r" + register)
+	raw = Temps(position).Temp("an" + number)
+	converted = Memory(function, position).Call(Temps(position).Temp("a" + number), helper, List(Text) + raw)
+	function.Load(raw, "%r" + register) + Character.NewLine + converted
+Helper(kind Text, wanted Text, represented Text, owner Text) Text
+	Counted.Helper("Text", "Character", "Character", "List(Character)") is "strict_text_character"
+	Counted.Helper("Text", "List(Character)", "List(Character)", "Spelled") is "strict_text_list"
+	Counted.Helper("Text", "List(Character)", "List(Character)", "Text") is ""
+	Counted.Helper("List(Number)", "Texts", "List(Text)", "Any") is "strict_list_texts"
+	Counted.Helper("Number", "Number", "Number", "Any") is ""
+	if kind is "Text" and owner is "List(Character)" and wanted is in ("Character", "Generic")
+		return "strict_text_character"
+	if kind is "Text" and wanted is "List(Character)" and owner is not "Text"
+		return "strict_text_list"
+	kind is "List(Number)" and represented is "List(Text)" then "strict_list_texts" else ""

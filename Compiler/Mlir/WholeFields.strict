@@ -1,0 +1,52 @@
+has function EmitFunction
+constant Fits = WholeFields(WholeInstance.Fits.function)
+constant Sized = WholeFields(WholeInstance.Sized.function)
+Prologue Texts
+	Fits.Prologue.Last is "    llvm.store %selfwidthi, %v_width : i64, !llvm.ptr"
+	Sized.Prologue.Last is "    llvm.store %gridwidthi, %v_grid_width : i64, !llvm.ptr"
+	mutable lines = List(Mutable(Text))
+	for WholeFunction(function).Kinds
+		if value is "o"
+			lines = lines + Fields(index)
+	lines + WholeText(function).Prologue
+Fields(input Number) Texts
+	Fits.Fields(1).First is "    %selfwidth = llvm.getelementptr %p1[0] : (!llvm.ptr) -> !llvm.ptr, f64"
+	Sized.Fields(0).First is "    %v_grid_cells = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr"
+	isSelf = input >= function.method.parameters.Length
+	owner = isSelf then function.type.Name else function.method.parameters(input).typeName
+	prefix = isSelf then "self" else function.method.parameters(input).Name
+	mutable lines = List(Mutable(Text))
+	for WholeInstance(function).Members(input)
+		kind = WholeInstance(function).MemberKind(owner, value)
+		name = isSelf then value else prefix + "_" + value
+		read = Field("%p" + input, SlotOf(owner, value), "%" + prefix + value, kind)
+		lines = lines + Slot(name, kind, isSelf) + read + Store("%" + prefix + value + kind, kind, name)
+	lines
+SlotOf(owner Text, member Text) Number
+	Sized.SlotOf("Strict/Grid", "cells") is 1
+	WholeFields(Embedded.Boxer).SlotOf("Strict/Boxed", "weight") is 2
+	Embedded(function).Offset(function.TypeOf(owner, true), member)
+Slot(name Text, kind Text, isSelf Boolean) Texts
+	Fits.Slot("width", "i", true).Length is 0
+	Sized.Slot("grid_cells", "d", false).First.StartsWith("    %v_grid_cells = llvm.alloca %one x !llvm.ptr")
+	slot = "    %v_" + name + " = llvm.alloca %one x " + WholeValues(0).MapType(kind) + " : (i64) -> !llvm.ptr"
+	isSelf then List(Text) else List(Text) + slot
+Field(instance Text, slot Number, target Text, kind Text) Texts
+	Fits.Field("%p1", 0, "%a", "i").Last is "    %ai = arith.fptosi %av : f64 to i64"
+	Read(instance, slot, target) + Convert(target + "v", kind, target + kind)
+Read(instance Text, slot Number, target Text) Texts
+	Fits.Read("%p1", 0, "%a").Last is "    %av = llvm.load %a : !llvm.ptr -> f64"
+	address = "    " + target + " = llvm.getelementptr " + instance + "[" + slot + "] : (!llvm.ptr) -> !llvm.ptr, f64"
+	(address, "    " + target + "v = llvm.load " + target + " : !llvm.ptr -> f64")
+Store(source Text, kind Text, name Text) Text
+	Fits.Store("%a", "i", "width") is "    llvm.store %a, %v_width : i64, !llvm.ptr"
+	"    llvm.store " + source + ", %v_" + name + " : " + WholeValues(0).MapType(kind) + ", !llvm.ptr"
+Convert(source Text, kind Text, target Text) Texts
+	Sized.Convert("%v", "i", "%w") is ("    %w = arith.fptosi %v : f64 to i64")
+	Sized.Convert("%v", "d", "%w") is ("    %w = func.call @strict_list_lanes(%v) : (f64) -> !llvm.ptr")
+	Sized.Convert("%v", "c", "%w") is ("    %w = arith.bitcast %v : f64 to i64")
+	if kind is in ("i", "c")
+		operation = kind is "i" then " = arith.fptosi " else " = arith.bitcast "
+		return List(Text) + ("    " + target + operation + source + " : f64 to i64")
+	helper = kind is "d" then "strict_list_lanes" else "strict_list_bytes"
+	List(Text) + ("    " + target + " = func.call @" + helper + "(" + source + ") : (f64) -> !llvm.ptr")

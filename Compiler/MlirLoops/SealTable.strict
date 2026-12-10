@@ -1,0 +1,15 @@
+has functions List(EmitFunction)
+has edges List(Numbers)
+constant Rowed = SealTable(Safety.Rows, CallCycles(Safety.Rows, 1).Edges)
+Sealing(table Dictionary(Text, Number)) Dictionary(Text, Number)
+	Rowed.Sealing(Dictionary(Text, Number))(ReuseCycle.Sealed + "Rows_Doubled_1") is 1
+	Rowed.Sealing(Dictionary(Text, Number))(ReuseCycle.Sealed + "Rows_Timed_1") is 0
+	flags = Safety(functions, edges).Spread(Changes)
+	mutable sealed = table
+	for functions
+		sealed(ReuseCycle.Sealed + value.Symbol) = flags(index) is 0 then 1 else 0
+	sealed
+Changes Numbers
+	Rowed.Changes is (0, 0, 1)
+	for functions
+		Repeatable(value).IsChanging then 1 else 0

@@ -1,6 +1,6 @@
 Run
-	logger.Log(Append(List(Numbers) + (1, 2), Float32s + Float32(3) + Float32(4)) to Text)
-	logger.Log(Convert((5, 6)) to Text)
+	logger.Log(Append(List(Numbers) + (1, 2), Float32s + Float32(3) + Float32(4)))
+	logger.Log(Convert((5, 6)))
 Append(rows List(Numbers), floats Float32s) List(Numbers)
 	NumbersPlusFloats.Append(List(Numbers) + (1, 2), Float32s + Float32(3)).Length is 2
 	NumbersPlusFloats.Append(List(Numbers) + (1, 2), Float32s + Float32(3)).Last is (3)

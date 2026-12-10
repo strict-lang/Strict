@@ -10,9 +10,13 @@ has isFast Boolean = false
 has isEdited Boolean = false
 has gated List(TypeEntry) = List(TypeEntry)
 mutable cached EmissionMemory = EmissionMemory.Empty
-mutable module MlirModule = MlirModule.Counters
+mutable module EmitModule = EmitModule.Counters
 mutable delivered Text = ""
 constant Logged = List(TypeEntry) + TypeEntry.HelloLogger
+constant Uncrossed = "only a Windows build also builds Linux (WSL)"
+constant Crossed = "Compiler/output/Crossed/Strict"
+constant Windowed = Toolchain(Platform.Windows, ".")
+constant Elsewhere = Platform.Current is not Platform.Windows
 constant Broken = "module {\n  func.func private @A() -> f64 {\n    return %missing : f64\n  }\n}"
 constant Unbuilt = NativeBuild(false, isReleased = true)
 constant CpuNotice = "llvm.mlir.global internal @strict_gpu_cpu_notice(1 : i64)"
@@ -35,7 +39,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	beside = Path(base).PathOnly.text + "/obj/" + Path(base).FileName.text
 	objects = base.IndexOf("/obj/") >= 0 then base else beside
 	compiled = Folder.Module(path, root, isCounting, isProgram, Target, sources)
-	module = MlirModule(compiled, Cached = objects + ".emitted", memory = cache)
+	module = EmitModule(compiled, Cached = objects + ".emitted", memory = cache)
 	if module.types.Length is 0
 		return Error("NoTypesCompiled")
 	program = Emit(base, root)
@@ -53,20 +57,29 @@ Emit(base Text, root Text) Text
 	cached = module.memory
 	ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
-	Compile(path, root, true, isCounting, sources, emission)
-	RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	built = Compile(path, root, true, isCounting, sources, emission)
+	if built is not Error
+		return RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	broken = BrokenMethods(FileCompiler(false, selection), path, root)
+	recovered = Directory.Exists(path) then List(TypeEntry) else broken.Recover("", sources).entries
+	if recovered.Length is 0
+		return built
+	NativeBuild(value, gated = recovered).Compile(path, root, true, isCounting, sources, emission)
+	code = RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	File(Output(path, false) + ".mlir").Delete
+	1 + code
 Device(program Text, base Text, root Text) Text
 	NativeBuild.Device("module {\n}", "A", ".") is "module {\n" + PtxCache.Empty
-	NativeBuild(isWeb = true).Device("module {\n" + MlirGpu.Marker + "\n  x\n}", "Web", ".").Length > 0
+	NativeBuild(isWeb = true).Device("module {\n" + GpuEmit.Marker + "\n  x\n}", "Web", ".").Length > 0
 	failure = Failure(program)
 	if failure is not ""
 		return Check("Native compilation failed, " + failure + Command.AdviseBootstrap(base))
-	marker = program.IndexOf("\n" + MlirGpu.Marker)
-	if marker < 0 or isFast
-		return PtxCache(base).Unlaunch(program)
+	marker = program.IndexOf("\n" + GpuEmit.Marker)
+	device = marker < 0 then "" else program.Substring(marker + 1, program.Length - marker - 1)
+	if marker < 0 or isFast or DeviceParts.IsLaunched(program, device) is false
+		return PtxCache(base).Unship(program)
 	gpu = DeviceBuild(Toolchain(Platform.Current, root))
-	device = program.Substring(marker + 1, program.Length - marker - 1)
-	ptx = Target is Platform.Current then gpu.Build(base, device, MlirTensors.Attending.Used(program)) else List(Text)
+	ptx = Target is Platform.Current then gpu.Build(base, device, Tensors.Attending.Used(program)) else List(Text)
 	Check(gpu.Emb(program.Substring(0, marker), ptx, base))
 Check(built Text) Text
 	NativeBuild.Check("module") is "module"
@@ -88,9 +101,9 @@ Natives(path Text, root Text, types List(TypeEntry)) Texts
 				folders.Add(folder)
 	folders
 Build(base Text, program Text, tools Toolchain, isCounting = false)
-	Unbuilt.Build("Compiler/output/Unbuilt/App", Broken, Toolchain.OnWindows) is Error("NotBuilt")
+	Unbuilt.Build("Compiler/output/Unbuilt/App", Broken, Windowed) is Error("NotBuilt")
 	Directory.Exists("Compiler/output/Unbuilt/Release") is false
-	NativeBuild.Build("Compiler/output/Crossed/Strict", Broken, Toolchain.OnWindows) is Error("CrossBuildFailed")
+	Elsewhere and Skipped.IsLogged(Uncrossed) or NativeBuild.Build(Crossed, Broken, Windowed) is Error("CrossBuildFailed")
 	File("Compiler/output/Crossed/Strict.exe").Exists is false
 	if isCrossing and Target is Platform.Windows and Path(base).FileName.text is "Strict"
 		return CrossBuild(base, program, tools, isCounting)
@@ -101,7 +114,7 @@ Build(base Text, program Text, tools Toolchain, isCounting = false)
 	delivered = built
 	CrossBuild(base, program, tools, isCounting)
 	Intermediates.Remove(base)
-	BuildProfile.Package(value, base, program, tools)
+	BuildProfile.Package(value, base, tools)
 Target Number
 	NativeBuild(isIOS = true).Target is Platform.IOS
 	NativeBuild(isIOS = true, isSimulator = true).Target is Platform.IOSSimulator
@@ -114,7 +127,7 @@ IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
 	inputs = (base + ".mlir", Process.Current.executable, Release(base).Icon) + sources.Files + headers
 	previous = File(base + ".mlir")
-	isCross = isAndroid or isIOS or tools.isWeb or tools.cpu is not "native"
+	isCross = isAndroid or isIOS or tools.isWeb or tools.cpu is not "native" or LldLink.IsUnnamed(base)
 	if isCross or previous.Exists is false or sources.IsCurrent(tools.Executable(base), inputs) is false
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
@@ -135,7 +148,7 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	result = ToolRunner(executable).Clean(Process.RunTool(executable, ""))
 	logger.Log(result.Output.Trim)
 	if ToolRunner.IsCrash(result.exitCode) is false
-		logger.Log(Execute.Summary(result.exitCode, path))
+		logger.Log(TestCounts(result.Output, result.exitCode, module.types).Summary(path))
 	if isCounting
 		File(executable).Delete
 		File(base + ".mlir").Delete
@@ -144,12 +157,14 @@ Link(base Text, tools Toolchain) Text slow
 	NativeBuild.Link("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
 	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
-	target = isSwapped then executable.Replace(".exe", ".new.exe") else executable
+	stage = Intermediates.Stage(Process.Variable("STRICT_STAGE"))
+	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
-	problem = isSwapped and built.StartsWith("Built ") then Intermediates.Replace(executable, target) else ""
+	isReplaced = stage is "" and isSwapped and built.StartsWith("Built ")
+	problem = isReplaced then Intermediates.Replace(executable, target) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else "Could not replace ") + executable + ", " + problem + kept
-	problem is "" then built.Replace(target, executable) else failed
+	problem is "" then built.Replace(target, stage is "" then executable else target) else failed
 CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	NativeBuild.CrossBuild("Compiler/output/missing", "module {}", Toolchain.OnWindows, true) is not Error
 	NativeBuild(false).CrossBuild("Compiler/output/missing", "module {}", Toolchain.OnWindows, false) is not Error
@@ -168,7 +183,7 @@ Output(path Text, isProgram Boolean) Text
 		return FileCompiler.Normalize(path) + "/obj/Tests.test"
 	intermediate = BuildOutput.Intermediate(path)
 	intermediate.Substring(0, intermediate.Length - 7) + (isProgram then "" else ".test")
-Mlir(program Text, root Text, platform Number) Text slow
+Mlir(program Text, root Text, platform Number) Text native
 	NativeBuild.Mlir("module {\n}", ".", Platform.Linux).Length > 100000
 	NativeBuild.Mlir("module {\n}", ".", Platform.MacOS).IndexOf("llvm.func @strict_opendir(") > 0
 	NativeBuild.Mlir("module {\n}", ".", Platform.Web).IndexOf("@strict_web(") > 0
@@ -177,7 +192,9 @@ Mlir(program Text, root Text, platform Number) Text slow
 	NativeBuild(isWeb = true).Mlir("module {\n}", ".", Platform.Linux).IndexOf("(0 : i64)") > 0
 	read = Text.Combine(File(root + "/Compiler/NativeRuntime.mlir").ReadLines, "\n")
 	runtime = isWeb then read.Replace(CpuNotice, CpuNotice.Replace("(1 : i64)", "(0 : i64)")) else read
-	system = Text.Combine(Platform.Runtime(platform, root), "\n")
+	mutable system = Text.Combine(Platform.Runtime(platform, root), "\n")
+	if platform is Platform.Windows and WindowsLink.IsGnu
+		system = WindowsLink.WithoutLinkerOptions(system)
 	body = program.Substring(0, program.Length - 1)
 	if platform is Platform.Web
 		return WebBuild.Patch(body + runtime) + "\n" + system + "\n}"

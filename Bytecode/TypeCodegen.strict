@@ -1,6 +1,6 @@
 has fullName Text
 has lines Texts
-has inference Expressions/TypeInference
+has inference TypeInference
 has typeNames Texts
 has isOptimizing Boolean = true
 constant NoTypes = ValueCodegen.NoTypes
@@ -19,10 +19,13 @@ constant VectorTypes = KnownTypes(List(Text) + "Vector2", List(Scope) + Scope(Li
 constant Vectors = TypeCodegen("Strict/C", List(Text), TypeInference(VectorTypes, List(Scope) + KnownTypes.NoMembers), List(Text))
 constant Texted = TypeCodegen("Strict/Digit", ("has a Number", "to Text", "\t\"c\""), NoTypes, List(Text))
 constant Leveled = TypeCodegen("Strict/L", ("has level = Fast", "constant Fast = \"a\""), NoTypes, List(Text))
+constant Users = TypeCodegen("Strict/User", Inferring.Aliased.shapes(2).lines, Inferring.Aliased.Refine(Inferring.Aliased.Raw), List(Text))
+constant HolderItems = HeaderTokens(Tokenizer("constant Items = Holder.Items").Tokens)
 constant Flats = (Scope(("from", "from types", "items default"), ("items", "Texts", "Plain.Flat")), KnownTypes.NoMembers)
 constant Filling = TypeInference(KnownTypes(DefaultInstance.Bags, parameters = Flats), DefaultInstance.Computing.constants)
 constant Defaulted = TypeCodegen("Strict/Bag", ("has items Texts = Plain.Flat", "Count Number", "\titems.Length"), Filling, List(Text))
-constant Rebuilt = SyntaxParser(Tokenizer("Greeter(Greeter(\"a\"), text = \"b\")").Tokens).Parse
+constant Rebuilt = Parser(Tokenizer("Greeter(Greeter(\"a\"), text = \"b\")").Tokens).Parse
+constant PlainGenerator = ValueCodegen(NoTypes, Unscoped, CallTarget(NoTypes, TypeShape(List(Text)), "", List(Text)))
 Entry TypeEntry slow
 	Texted.Methods("to").Length is 1
 	Hello.Entry is TypeEntry(TypeEntry.HelloLogger, methods = MethodEntry(MethodEntry.HelloRun, instructions = Greeted))
@@ -43,29 +46,34 @@ Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
 	Leveled.Member(HeaderTokens("has", "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
-	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames)
+	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, MethodHeaders(lines).Index)
 	ValueCodegen(inference, inference.types.MethodsOf(target.TypeName), target, isOptimizing)
 Members List(MemberEntry) slow
 	Limit.Members.First.initial.First.payload is (1, 10, 0)
 	Leveled.Members.First.typeName is "Strict/Text"
 	mutable members = List(Mutable(MemberEntry))
-	methods = TypeShape(lines).MethodScope
+	shape = TypeShape(lines)
+	methods = shape.MethodScope
 	for lines
-		if TypeShape(lines).IsMemberLine(value)
+		if shape.IsMemberLine(value)
 			members.Add(Member(HeaderTokens(Tokenizer(value).Tokens), index, methods))
 	members
 Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(Logging, 0, Unscoped).typeName is "Strict/Logger" and Aliased.typeName is "Strict/Text"
+	Users.Member(HolderItems, 0, Unscoped).typeName is "Strict/List(Item)"
 	Hello.Member(HeaderTokens("constant", "Add"), 0, Unscoped).initial.First.payload is (1, 0, 0)
 	Hello.Member(Alpha, 0, Unscoped).initial.First.payload is (1, 1, 0)
 	Hello.Member(HeaderTokens("has", "x", "Number", "with", "value", ".", "Bits", "is", "32"), 0, Unscoped).Bits is 32
 	Hello.Member(HeaderTokens("has", "numbers", "with", "Length", "is", "3"), 0, Unscoped).Count is 3
+	Hello.Member(HeaderTokens("has", "bar", "S", "=", "a"), 0, Scope("S", "Sample")).typeName is "Strict/S"
 	isConstant = header.tokens(0) is "constant"
 	typed = header.DeclaredType(1)
-	own = "=" is not in header.tokens then "" else methods.TypeOf(typed)
-	declared = Scope(List(Text) + header.MemberName, List(Text) + (own is "" then typed else own))
-	member = Instantiation(inference.types).Members(Generator.target.TypeName, declared)
-	type = Generator.target.FullName(Concrete(member.types.First))
+	own = header.tokens.Length > 2 and header.tokens(2) is "=" then methods.TypeOf(typed) else ""
+	target = Generator.target.TypeName
+	known = isConstant then inference.types.MethodsOf(target) else inference.types.MembersOf(target)
+	inferred = own is "" then known.TypeOf(header.MemberName) else own
+	declared = Scope(List(Text) + header.MemberName, List(Text) + (inferred is "" then typed else inferred))
+	type = Generator.target.FullName(Concrete(Instantiation(inference.types).Members(target, declared).types.First))
 	MemberEntry(header.MemberName, type, InitialOf(header, position), isConstant).Limited(Text.Combine(header.tokens, " "))
 InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
 	Hello.InitialOf(HeaderTokens("has", "count", "Number"), 0).Length is 0
@@ -77,30 +85,35 @@ InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
 		return List(InstructionEntry)
 	constraints = header.tokens.Index("with")
 	end = constraints is -1 then header.tokens.Length else constraints
-	Initial(SyntaxParser(header.tokens).ParseRange(equals + 1, end))
-Initial(node SyntaxNode) List(InstructionEntry)
-	Hello.Initial(SyntaxNode("Text", "\"a\"")).First.payload is (4, -1, 0)
-	Hello.Initial(SyntaxNode("Call", "Range")).Length is 0
-	Vectors.Initial(SyntaxParser(Tokenizer("Vector2(1, 2)").Tokens).Parse).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
-	Hello.Initial(SyntaxParser("(", "1", ",", "2", ")").ParseRange(0, 5)).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
-	literal = ConstantFolding(Generator.target.TypeName, inference, isOptimizing).Unwrap(node)
+	raw = Parser(header.tokens).ParseRange(equals + 1, end)
+	ownScope = Unscoped.With("self type", Generator.target.TypeName)
+	Initial(ConstantCalls(inference).Unshadow(raw, ownScope, Generator.methods))
+Initial(node Node, given ValueCodegen = TypeCodegen.PlainGenerator) List(InstructionEntry)
+	Hello.Initial(Node("Text", "\"a\"")).First.payload is (4, -1, 0)
+	Hello.Initial(Node("Call", "Range")).Length is 0
+	Vectors.Initial(Parser(Tokenizer("Vector2(1, 2)").Tokens).Parse).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
+	Hello.Initial(Parser("(", "1", ",", "2", ")").ParseRange(0, 5)).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
+	chosen = given.target.fullName is "" then Generator else given
+	literal = ConstantFolding(chosen.target.TypeName, inference, isOptimizing).Unwrap(node)
 	if literal.IsLiteral is false
 		return List(InstructionEntry)
-	load = Generator.Expression(literal, CodeBlock.Empty).instructions(0)
+	load = chosen.Expression(literal, CodeBlock.Empty).instructions(0)
 	List(InstructionEntry) + InstructionEntry.Set(load.texts, MethodCodegen.LoadedValue(load))
 Methods(names Texts) List(MethodEntry)
 	Limit.Methods(List(Text)).First.instructions.Length is 2
 	Limit.Methods(List(Text)).First.Name is "Run" and Texted.Methods("to Text").Length is 1
 	Defaulted.Methods(List(Text)).Last.Name is DefaultInstance.Starter and Defaulted.Methods("Count").Length is 1
 	mutable methods = List(Mutable(MethodEntry))
+	generator = Generator
+	shape = generator.target.shape
 	for lines
-		if TypeShape(lines).IsMethodHeader(value)
+		if shape.IsMethodHeader(value)
 			tokens = Tokenizer(value).Tokens
 			converted = tokens.First is "to" then "to " + HeaderTokens(tokens).ReturnType else tokens.First
 			if names.Length is 0 or tokens.First is in names or converted is in names
-				methods.Add(Method(index))
+				methods.Add(Method(index, generator))
 	constants = ConstantMethods(inference, isOptimizing).Methods(value, names)
-	methods + constants + Specialization(Generator).Methods(value, names) + Starts(names)
+	methods + constants + Specialization(generator).Methods(value, names) + Starts(names)
 Starts(names Texts) List(MethodEntry)
 	Limit.Starts(List(Text)).Length is 0
 	Defaulted.Starts("Count").Length is 0 and Defaulted.Starts(DefaultInstance.Starter).Length is 1
@@ -112,66 +125,78 @@ Starts(names Texts) List(MethodEntry)
 	if (isAsked and DefaultInstance(generator).HasComputed(type)) is false
 		return List(MethodEntry)
 	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
-	code = generator.Expression(SyntaxNode("Call", type), CodeBlock(List(InstructionEntry), 0, 0, scope))
+	code = generator.Expression(Node("Call", type), CodeBlock(List(InstructionEntry), 0, 0, scope))
 	List(MethodEntry) + MethodEntry(DefaultInstance.Starter, List(MemberEntry), fullName, code.Ended(type).instructions)
-Method(start Number) MethodEntry slow
+Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) MethodEntry slow
 	(Hello.Method(1).returnType, Created.Method(1).returnType) is ("None", "Strict/C")
 	Iterating.Method(1).instructions(0).texts.First is "Strict/List(Number)"
 	Iterating.Method(1).returnType is "Strict/Iterator(Number)"
 	(Grid.Method(2).instructions(5).texts, Grid.Method(2).instructions(6).texts) is (("index"), ("outer.index"))
 	header = HeaderTokens(Tokenizer(lines(start)).Tokens)
-	constant generator = Generator
-	scope = MethodScope(header, generator.target)
-	returnType = Declare(header)
-	body = TestLines(generator).Guard(BodyParser(lines).Method(start + 1), header, start + 1, scope)
-	code = MethodCodegen(generator).Generate(body, scope, BodyType(header))
-	optimized = LoadReuse(ChangedInstance(generator, header.tokens(0)).Keep(code).instructions).Optimized
-	MethodEntry(header.tokens(0), Parameters(header), returnType, optimized)
-Declare(header HeaderTokens) Text
+	chosen = generator.target.fullName is "" then Generator else generator
+	scope = MethodScope(header, chosen.target)
+	returnType = Declare(header, chosen)
+	rawBody = BodyParser(lines).Method(start + 1)
+	unshadowed = ConstantCalls(inference).UnshadowBody(rawBody, scope, chosen.methods)
+	body = TestLines(chosen).Guard(unshadowed, header, start + 1, scope)
+	code = MethodCodegen(chosen).Generate(body, scope, BodyType(header, chosen))
+	optimized = LoadReuse(ChangedInstance(chosen, header.tokens(0)).Keep(code).instructions).Optimized
+	MethodEntry(header.tokens(0), Parameters(header, chosen), returnType, optimized)
+Declare(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Hello.Declare(HeaderTokens(Tokenizer("Run Number slow").Tokens)) is "Slow(Strict/Number)"
+	Hello.Declare(HeaderTokens(Tokenizer("Step Number exact").Tokens)) is "Exact(Strict/Number)"
 	Created.Declare(HeaderTokens(Tokenizer("from(b Number)").Tokens)) is "Strict/C"
 	Hello.Member(HeaderTokens("constant", "Add"), 0, Unscoped).IsConstant
-	result = header.tokens(0) is "from" then Generator.target.TypeName else Concrete(FindReturn(header))
-	full = Generator.target.FullName(result)
-	header.ReturnsSlow then "Slow(" + full + ")" else full
+	chosen = given.target.fullName is "" then Generator else given
+	result = header.tokens(0) is "from" then chosen.target.TypeName else Concrete(FindReturn(header, chosen))
+	full = chosen.target.FullName(result)
+	slowed = header.ReturnsSlow then "Slow(" + full + ")" else full
+	header.tokens.Last is "exact" then "Exact(" + slowed + ")" else slowed
 MethodScope(header HeaderTokens, target CallTarget) Scope
 	Hello.MethodScope(HeaderTokens("Run"), Hello.Generator.target).TypeOf(CodeBlock.ErrorMarker) is "Run"
 	TypeCodegen("S/C", Guarded, NoTypes, List(Text)).Method(0).instructions.First.line is 1
-	declared = Instantiation(inference.types).Members(target.TypeName, target.shape.MemberScope)
+	known = inference.types.MembersOf(target.TypeName)
+	raw = known.names.Length > 0 then known else target.shape.MemberScope
+	declared = Instantiation(inference.types).Members(target.TypeName, raw)
 	members = MethodBodies(target.TypeName, target.shape, inference).HeaderScope(header, declared)
 	members.With(CodeBlock.ErrorMarker, header.tokens(0))
-BodyType(header HeaderTokens) Text
+BodyType(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Iterating.BodyType(HeaderTokens("for", "Iterator", "(", "Number", ")")) is "Numbers"
 	Hello.BodyType(HeaderTokens("Run", "Number")) is "Number"
 	Created.BodyType(HeaderTokens(Tokenizer("from(b Number)").Tokens)) is "Number"
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generic") is "Number"
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Text") is "Text"
-	members = Generator.target.shape.MemberScope.types
-	returnType = header.tokens(0) is "from" and members.Length is 1 then members.First else FindReturn(header)
+	chosen = given.target.fullName is "" then Generator else given
+	members = chosen.target.shape.MemberScope.types
+	returnType = header.tokens(0) is "from" and members.Length is 1 then members.First else FindReturn(header, chosen)
 	Concrete(returnType.StartsWith("Iterator(") then inference.types.ElementType(returnType) + "s" else returnType)
-FindReturn(header HeaderTokens) Text
+FindReturn(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
 	Hello.FindReturn(HeaderTokens("Run", "Number")) is "Number"
 	TypeCodegen("S/A(B)", List(Text), NoTypes, List(Text)).FindReturn(HeaderTokens("x", "A")) is "y"
 	TypeCodegen("S/A(B)", List(Text), NoTypes, List(Text)).FindReturn(HeaderTokens("x", "B")) is "B"
 	TypeCodegen("S/A", List(Text), NoTypes, List(Text)).FindReturn(HeaderTokens("x", "A")) is "A"
 	TypeCodegen("S/A", List(Text), NoTypes, List(Text)).FindReturn(HeaderTokens("x", "=")) is "y"
+	chosen = given.target.fullName is "" then Generator else given
 	returned = header.ReturnType
-	name = Generator.target.TypeName
+	name = chosen.target.TypeName
+	resolved = inference.types.MethodsOf(name).TypeOf(header.tokens(0))
 	isTemplate = returned is inference.types.BaseName(name) and name.IndexOf("(") > 0
-	returned is "=" or isTemplate then inference.types.MethodsOf(name).TypeOf(header.tokens(0)) else returned
-Parameters(header HeaderTokens) List(MemberEntry)
+	returned is "=" or isTemplate or resolved.EndsWith("/" + returned) then resolved else returned
+Parameters(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) List(MemberEntry)
 	Hello.Parameters(HeaderTokens("Add", "(", "first", "Number", ")")).Length is 1
 	Hello.Parameters(HeaderTokens("Add", "(", "x", "=", "1", ")")).First.initial.Length is 1
 	Hello.Parameters(HeaderTokens(Tokenizer("D(a Numbers with value.Bits is 32, b Numbers)").Tokens)).First.Bits is 32
 	Hello.Parameters(HeaderTokens(Tokenizer("D(a Numbers with value.Bits is 32, b Numbers)").Tokens)).Last.Bits is 0
-	types = HeaderEntries(header, inference.types.MethodsOf(Generator.target.TypeName)).ParameterTypes
+	chosen = given.target.fullName is "" then Generator else given
+	owner = chosen.target.TypeName
+	types = HeaderEntries(header, inference.types.MethodsOf(owner)).ResolvedTypes(inference.types.ParameterScope(owner))
 	mutable parameters = List(Mutable(MemberEntry))
 	for header.ParameterNames
-		type = Generator.target.FullName(Concrete(types(index)))
+		type = chosen.target.FullName(Concrete(types(index)))
 		bits = Constraint.Bits(Constraint.Parameter(header, value))
-		parameters.Add(MemberEntry(value, type, Default(header, header.ParameterPosition(value)), false, bits))
+		parameters.Add(MemberEntry(value, type, Default(header, header.ParameterPosition(value), chosen), false, bits))
 	parameters
-Default(header HeaderTokens, position Number) List(InstructionEntry)
+Default(header HeaderTokens, position Number, given ValueCodegen = TypeCodegen.PlainGenerator) List(InstructionEntry)
 	Hello.Default(HeaderTokens("Add", "(", "x", ")"), 2).Length is 0
 	Hello.Default(HeaderTokens(Tokenizer("Run(frames = 0 with value >= 0)").Tokens), 2).Length is 1
 	Hello.Default(HeaderTokens(Tokenizer("Run(name Text = \"a\")").Tokens), 2).Length is 1
@@ -186,7 +211,7 @@ Default(header HeaderTokens, position Number) List(InstructionEntry)
 		if end is -1 and depth is 0 and token is in (",", ")", "with")
 			end = value
 		depth = token is "(" then depth + 1 else token is ")" then depth - 1 else depth
-	Initial(SyntaxParser(header.tokens).ParseRange(equals + 1, end))
+	Initial(Parser(header.tokens).ParseRange(equals + 1, end), given)
 Concrete(type Text) Text
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generics") is "Numbers"
 	TypeCodegen("Strict/List(Text)", List(Text), NoTypes, List(Text)).Concrete("List") is "Texts"

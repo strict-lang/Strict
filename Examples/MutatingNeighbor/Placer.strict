@@ -1,0 +1,5 @@
+has limit Number
+Place(goal Number) Number
+	Placer(3).Place(2) is 0
+	mutable found = Finder(limit).Search(goal)
+	found.limit is 0 then goal else found.Solution

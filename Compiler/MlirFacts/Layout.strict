@@ -1,0 +1,146 @@
+has function EmitFunction
+constant Degrees = TypeEntry("Strict/Degrees", MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry))
+constant Angle = TypeEntry("Strict/Angle", MemberEntry("degrees", "Strict/Degrees", List(InstructionEntry), false), List(MethodEntry))
+constant Byting = TypeEntry("Strict/Byte", (MemberEntry("number", "Strict/Number", List(InstructionEntry), false, 8), MemberEntry("Max", "Strict/Number", List(InstructionEntry), true)), List(MethodEntry))
+constant Red = MemberEntry("red", "Strict/Byte", List(InstructionEntry), false)
+constant Scaled = TypeEntry("Strict/Scaled", (MemberEntry.LoggerMember, MemberEntry("scale", "Strict/Number", List(InstructionEntry), false, 32)), List(MethodEntry))
+constant Wrapping = Layout(EmitFunction(List(TypeEntry) + EmitFunction.Shape + Degrees + Angle + Byting + Scaled, Degrees, MethodEntry.CountingLoop))
+constant Widened = (InstructionEntry.LoadNumber(0, 2), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "width"), InstructionEntry.Return(0))
+constant Packing = Layout(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("from", List(MemberEntry), "Strict/Shape", Widened)))
+constant LoggerField = InstructionEntry(InstructionType.FieldLoad, "logger", (2, 1, -1))
+constant Keyed = "Dictionary("
+constant Plain = ("Number", "Text", "Boolean", "Character", "None")
+constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.CopyList)
+IsAliased(entry InstructionEntry, position Number) Boolean
+	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "value", (2, 1, -1)), 2)
+	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "width", (2, 0, -1)), 2)
+	Layout(Instances.Shapes).IsAliased(Instances.Width, 2) is false
+	Layout(PlaceSpans.Logged).IsAliased(LoggerField, 2)
+	Layout(KindFacts.Graded.function).IsAliased(KindFacts.Characters, 1)
+	kinds = KindFacts(function)
+	isValue = entry.texts(0) is "value" or IsStruct(kinds.KindOf(position, entry.payload(1))) is false
+	isValue or TypeEntry.ShortName(kinds.WrittenKind(position)) is "Logger"
+IsStruct(typeName Text) Boolean
+	Layout(KernelSamples.Lanes).IsStruct("Rgb") is false
+	Wrapping.IsStruct("Shape")
+	Wrapping.IsStruct("Strict/Degrees") is false
+	Wrapping.IsStruct("List(Number)") is false
+	Wrapping.IsStruct("Scaled") is false
+	isStruct = function.TypeOf(typeName, true).IsStruct
+	shapes = KindShapes(function)
+	isPacked = shapes.IsCoupled(typeName) or shapes.IsSingle(typeName) or shapes.IsPacked(typeName)
+	isStruct and isPacked is false
+Represent(kind Text) Text
+	Wrapping.Represent("Angle") is "Number" and Wrapping.Represent("Shape") is "Shape"
+	Wrapping.Represent("Texts") is "List(Text)" and Wrapping.Represent("Boolean") is "Boolean"
+	Wrapping.Represent("Dictionary(Text, Number)") is "List(List(Text, Number))"
+	if kind is in Plain
+		return kind
+	if kind.StartsWith(Keyed)
+		return "List(" + Represent(MethodBodies.Item(kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1))) + ")"
+	packed = KindShapes(function).IsPacked(kind) then "Number" else KindShapes(function).FlatKind(kind)
+	packed is not "" then packed else Wrap(kind) is "" then Plural(kind) else Represent(Wrap(kind))
+Plural(kind Text) Text
+	Wrapping.Plural("Bytes") is "List(Number)"
+	Wrapping.Plural("List(Byte)") is "List(Number)"
+	Wrapping.Plural("Degrees") is "Degrees"
+	Wrapping.Plural("Numberss") is "List(Numbers)"
+	Layout(KernelSamples.Lanes).Plural("List(Rgb)") is "List(Rgb)"
+	if kind.StartsWith("List(") and kind.EndsWith(")")
+		return IsNumeric(kind.Substring(5, kind.Length - 6)) then "List(Number)" else kind
+	type = function.TypeOf(kind)
+	isUnknown = type.members.Length is 0 and type.methods.Length is 0 and kind.EndsWith("s")
+	isUnknown then Plural("List(" + kind.Substring(0, kind.Length - 1) + ")") else kind
+IsNumeric(kind Text) Boolean
+	Wrapping.IsNumeric("Byte")
+	Layout(KernelSamples.Lanes).IsNumeric("Rgb") is false
+	Represent(kind) is "Number" and KindShapes(function).IsPacked(kind) is false
+Wrap(typeName Text) Text
+	Wrapping.Wrap("Angle") is "Degrees"
+	Wrapping.Wrap("Shape") is ""
+	Wrapping.Wrap("Number") is ""
+	Wrapping.Wrap("Float32") is "Number"
+	(typeName + "s") is in NumberFormats.PackedNames then "Number" else function.TypeOf(typeName, true).Wrapped
+Owner(type TypeEntry, name Text) TypeEntry
+	TypeEntry.ShortName(Wrapping.Owner(Angle, "Floor").Name) is "Number"
+	Wrapping.Owner(EmitFunction.Shape, "Floor").Name is EmitFunction.Shape.Name
+	for type.methods
+		if value.Name is name
+			return type
+	inner = type.Wrapped is "" then type else function.TypeOf(type.Wrapped, true)
+	inner.Name is "" or inner.Name is type.Name then type else Owner(inner, name)
+IsInitializer Boolean
+	Wrapping.IsInitializer is false
+	Packing.IsInitializer
+	IsStruct(function.type.Name) and function.method.IsInitializer(Traits(function.types).Order(function.type))
+IsByte(typeName Text) Boolean
+	Wrapping.IsByte("Byte")
+	Wrapping.IsByte("Number") is false
+	changing = function.TypeOf(typeName, true).Changing
+	changing.Length is 1 and changing.First.Bits is 8
+Pair(kind Text) Texts
+	Wrapping.Pair("List(Text, Number)") is ("Text", "Number")
+	Wrapping.Pair("Dictionary(Text, Shape)") is ("Text", "Shape")
+	Wrapping.Pair("Texts").Length is 0
+	Wrapping.Pair("Dictionary(Number, Number)") is ("Number", "Number")
+	if kind.StartsWith(Keyed)
+		return MethodBodies.Pair("List(" + kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1) + ")")
+	represented = Represent(kind)
+	pair = MethodBodies.Pair(represented)
+	pair.Length > 0 then pair else MethodBodies.Pair(KindFacts(function).ElementKind(represented))
+Pack(position Number) Number
+	Layout(PlaceSpans.Eights).Pack(2) is 7
+	Layout(PlaceSpans.Bytings).Pack(2) is 9
+	Layout(PlaceSpans.Halves).Pack(2) is 17
+	Layout(PlaceSpans.Singles).Pack(2) is 32
+	Wrapping.Pack(0) is 0
+	Layout(ByteLanes.Collecting).Pack(2) is 33
+	kind = KindFacts(function).VariableKind(position, "forResult")
+	isLanes = KindShapes(function).IsPacked(KindFacts(function).ElementKind(kind))
+	isLanes then NumberFormats.LanesFormat else NumberFormats.Format(kind)
+IsFixed(name Text) Boolean
+	Layout(ParameterSlots.Reading.function).IsFixed("numbers")
+	for function.method.instructions
+		if value.kind is in Writers
+			target = value.kind is InstructionType.StoreConstantToVariable then value.texts.Last else value.texts.First
+			if target is name or target.StartsWith(name + "(")
+				return false
+	true
+FixedLists Texts
+	Layout(ParameterSlots.Reading.function).FixedLists is ("numbers")
+	Layout(LoopSamples.Listed).FixedLists.Length is 0
+	Layout(ParameterSlots.Membered.function).FixedLists is ("numbers")
+	for function.method.parameters + Indexed
+		if value.typeName.StartsWith("Strict/List(") and IsFixed(value.Name)
+			value.Name
+IsBytes(name Text) Boolean
+	Layout(ParameterSlots.Bytes.function).IsBytes("pixels")
+	Layout(ParameterSlots.Reading.function).IsBytes("numbers") is false
+	for function.method.parameters
+		if value.Name is name and value.typeName is in ("Strict/List(Byte)", "Strict/Bytes")
+			return true
+	false
+Indexed List(MemberEntry)
+	Layout(ParameterSlots.Membered.function).Indexed.Length is 1
+	Layout(ParameterSlots.Reading.function).Indexed.Length is 0
+	Layout(ParameterSlots.Pairs.function).Indexed.Length is 0
+	layout = Layout(function)
+	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith("List(")
+	if KindShapes(function).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false
+		return List(MemberEntry)
+	for function.type.members
+		kind = layout.Represent(TypeEntry.ShortName(value.typeName))
+		if value.IsConstant is false and kind.StartsWith("List(") and IsLooped(value.Name)
+			value
+IsLooped(name Text) Boolean
+	Layout(ParameterSlots.Membered.function).IsLooped("numbers")
+	Layout(ParameterSlots.Reading.function).IsLooped("numbers") is false
+	if name is in function.method.ParameterNames
+		return false
+	mutable depth = 0
+	for function.method.instructions
+		isEnd = value.kind is InstructionType.LoopEnd
+		depth = depth + (value.kind is InstructionType.LoopBegin then 1 else (isEnd then -1 else 0))
+		if depth > 0 and value.kind is InstructionType.IndexCall and value.texts(0) is name
+			return true
+	false

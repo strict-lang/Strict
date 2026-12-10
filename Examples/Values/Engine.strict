@@ -1,0 +1,6 @@
+has learned Dictionary(Text, Number)
+constant Plain = Engine(Dictionary(Text, Number))
+With(name Text, amount Number) Engine
+	mutable known = learned
+	known(name) = amount
+	Engine(known)

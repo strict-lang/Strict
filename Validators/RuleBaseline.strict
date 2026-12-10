@@ -1,0 +1,26 @@
+has folder Text
+has target Text = RuleExceptions.FileName
+constant Sample = RuleBaseline("Examples/ProjectRule", "Compiler/output/Baseline.txt")
+Write slow
+	File(Sample.target).Delete is not Error and Sample.Write is not Error and File(Sample.target).Exists
+	Sample.Write is Error("BaselineExists: Compiler/output/Baseline.txt, its lines may only shrink")
+	File(Sample.target).Delete is not Error
+	if File(target).Exists
+		return Error("BaselineExists: " + target + ", its lines may only shrink")
+	File(target).Write(Collect)
+Collect Texts slow
+	Sample.Collect.Length is 0
+	mutable found = List(Mutable(Text))
+	for part, file in ValidateCheck.Parts(folder), ValidateCheck.Files(part)
+		found = found + Find(file, File(file).ReadLines)
+	found
+Find(path Text, lines Texts) Texts
+	Sample.Find("./A/Bag.strict", ParameterLimit.Five.lines) is (RuleExceptions.Going)
+	Sample.Find("A/Bag.strict", ("Go Number", "\tn = 5", "\tn")) is (RuleExceptions.Letter)
+	Sample.Find("./A/T.strict", List(Text) + "has number").First.EndsWith(NameLimit.Rule + ": T")
+	Sample.Find("./Bag.strict", List(Text) + "has number").Length is 0
+	typeName = Path(path).FileName.RemoveExtension.text
+	found = ParameterLimit(lines).Issues + Names(lines, typeName).Issues + NameLimit(lines, typeName).Type
+	for found + TypePrefixes(path, lines).Issues
+		if value.ruleName is in RuleExceptions.Rules
+			RuleExceptions.None.Shorten(path) + ": " + value

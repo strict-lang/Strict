@@ -1,0 +1,18 @@
+constant Found = 42
+constant Missing = -1
+LookupAllocatedText Number
+	CheckDictionary.LookupAllocatedText is Found
+	first = "ab" + "cd"
+	second = "a" + "bcd"
+	dict = Dictionary(Text, Number).Add(first, Found)
+	second is in dict then dict(second) else Missing
+IsSeparateCollidingKeys Boolean
+	CheckDictionary.IsSeparateCollidingKeys
+	mutable dict = Dictionary(Text, Number)
+	for 32
+		dict = dict.Add("k" + index, index + 1)
+	dict("k0") is 1 and dict("k15") is 16 and dict("k31") is 32 and "k99" is not in dict
+HasZeroAndNegativeZero Boolean
+	CheckDictionary.HasZeroAndNegativeZero
+	dict = Dictionary(Number, Number).Add(0, Found)
+	0 is in dict and dict(0) is Found and -1 * 0 is not in dict

@@ -1,0 +1,129 @@
+has function EmitFunction
+constant Counting = EmitFunction(List(TypeEntry) + TailCalls.Counter, TailCalls.Counter, TailCalls.Counting)
+constant Logging = MethodEntry(TailCalls.Counting, parameters = List(MemberEntry) + MemberEntry.LoggerMember)
+constant Logged = TypeEntry(TailCalls.Counter.Name, List(MemberEntry) + MemberEntry.LoggerMember, TailCalls.Counter.methods)
+constant WidthLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width")
+constant Width = MethodEntry(TailCalls.Counting, instructions = (WidthLoad, InstructionEntry.Return(0)))
+constant Changing = ("File", "Directory", "Process", "TestBudget", "Time", "Logger", "Socket", "Http", "Library")
+constant Elapsed = InstructionEntry.Invoke(0, ("Strict/Process", "Elapsed", "Strict/Number"), List(Number), -1)
+constant Timed = MethodEntry(TailCalls.Counting, instructions = (Elapsed, InstructionEntry.Return(0)))
+constant Elements = MemberEntry("elements", "Strict/List(Number)", List(InstructionEntry), false)
+constant Listed = TypeEntry("Strict/Listed", List(MemberEntry) + Elements, List(MethodEntry) + Inliner.First)
+constant Items = MemberEntry("items", "Strict/List(Mutable(Number))", List(InstructionEntry), false)
+constant Growing = TypeEntry("Strict/Growing", List(MemberEntry) + Items, List(MethodEntry))
+constant Shaped = EmitFunction(List(TypeEntry) + Listed + Growing, Listed, Inliner.First)
+constant Plainly = ("Strict/Number", "Strict/Boolean")
+constant Listing = EmitFunction(Shaped, method = MethodEntry(TailCalls.Counting, declaredType = "Strict/Listed"))
+constant Widths = MemberEntry("width", "Strict/Number", List(InstructionEntry), false)
+constant Measured = TypeEntry("Strict/Counting", List(MemberEntry) + Widths, List(MethodEntry) + TailCalls.Counting)
+constant Measuring = MethodEntry(TailCalls.Counting, instructions = (WidthLoad, TailCalls.Again, InstructionEntry.Return(1)))
+constant Instanced = EmitFunction(List(TypeEntry) + Measured, Measured, Measuring)
+constant Plain = MethodEntry(TailCalls.Counting, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
+constant Known = EmitFunction(Counting, method = ReuseCycle.Recalling, safeCalls = Dictionary(("Counting_Count_1", 1)), typeIndex = Dictionary((ReuseCycle.Sealed + "Counting_Count_1", 1)))
+IsReused Boolean
+	Reuse(Counting).IsReused
+	Reuse(EmitFunction.Counter).IsReused is false
+	Reuse(Calls.Shapes).IsReused is false
+	Reuse(Instanced).IsReused
+	Reuse(ReuseCycle.Mutual).IsReused
+	Reuse(Known).IsReused
+	Reuse(EmitFunction(Known, safeCalls = Dictionary(("Counting_Count_1", 0)))).IsReused is false
+	Reuse(EmitFunction(Known, typeIndex = Dictionary((ReuseCycle.Sealed + Known.Symbol, 0)))).IsReused is false
+	method = function.method
+	if method.parameters.Length is 0 or IsKeyable(method.declaredType) is false
+		return false
+	cycle = ReuseCycle(function).Reaching(function, 0)
+	isKeyed = IsDetached or IsUnchanging(function.type) and cycle.Length > 0
+	IsNumbered and IsWorth(cycle.Length > 0) and isKeyed and IsClean(cycle)
+IsClean(cycle List(EmitFunction)) Boolean
+	Reuse(Known).IsClean(List(EmitFunction)) and Reuse(Counting).IsClean(List(EmitFunction))
+	Reuse(EmitFunction(Counting, method = Timed)).IsClean(List(EmitFunction)) is false
+	key = ReuseCycle.Sealed + function.Symbol
+	if key is in function.typeIndex and function.Symbol is in function.safeCalls
+		return function.typeIndex(key) is 1 and function.safeCalls(function.Symbol) is not 0
+	IsSealed(function, 0) and ReuseCycle(function).IsPure(cycle)
+IsDetached Boolean
+	Reuse(Counting).IsDetached and Reuse(EmitFunction(Counting, type = Logged)).IsDetached
+	Reuse(EmitFunction(List(TypeEntry), EmitFunction.Shape, Width)).IsDetached is false
+	Reuse(EmitFunction(List(TypeEntry) + Listed, Listed, Inliner.First)).IsDetached is false
+	names = Members
+	own = TypeEntry.ShortName(function.type.Name)
+	for function.method.instructions
+		isOwn = value.kind is InstructionType.Invoke and value.texts.Length > 1
+		isRead = IsNaming(value, names)
+		isCalled = isOwn then TypeEntry.ShortName(value.texts(0)) is own and IsItself(value) is false else false
+		if isRead or isCalled
+			return false
+	true
+IsNaming(entry InstructionEntry, names Texts) Boolean
+	Reuse(Counting).IsNaming(WidthLoad, List(Text) + "width")
+	Reuse(Counting).IsNaming(WidthLoad, List(Text) + "height") is false
+	for entry.texts
+		if value is in names
+			return true
+	false
+Members Texts
+	Reuse(EmitFunction(Counting, type = Logged)).Members is ("logger", "value")
+	mutable names = List(Mutable(Text))
+	for function.type.members
+		names.Add(value.Name)
+	names + "value"
+IsSealed(inspected EmitFunction, depth Number) Boolean
+	Reuse(Counting).IsSealed(Counting, 0)
+	Reuse(Counting).IsSealed(EmitFunction(Counting, method = Timed), 0) is false
+	if Repeatable(inspected).IsChanging
+		return false
+	for inspected.method.instructions
+		if value.kind is InstructionType.Invoke and value.texts.Length > 1 and IsItself(value) is false
+			callees = CalleeGraph(inspected.types).Call(inspected, index)
+			if callees.Length > 0 and (depth >= 3 or IsSealed(callees.First, depth + 1) is false)
+				return false
+	true
+IsKeyable(typeName Text) Boolean
+	Reuse(Counting).IsKeyable("Strict/Number") and Reuse(Counting).IsKeyable("Strict/Boolean")
+	Reuse(Shaped).IsKeyable("Strict/Listed")
+	Reuse(Shaped).IsKeyable("Strict/Growing") is false
+	Reuse(Counting).IsKeyable("Strict/List(Number)") is false
+	Reuse(Counting).IsKeyable("Strict/Logger") is false
+	Reuse(Counting).IsKeyable("Strict/Missing") is false
+	if typeName is in Plainly
+		return true
+	short = TypeEntry.ShortName(typeName)
+	if short is in Changing or typeName.IndexOf("(") >= 0
+		return false
+	for function.types
+		if TypeEntry.ShortName(value.Name) is short
+			return IsUnchanging(value)
+	false
+IsUnchanging(type TypeEntry) Boolean
+	Reuse(Shaped).IsUnchanging(Listed) and Reuse(Shaped).IsUnchanging(Growing) is false
+	Steady(function.types).IsUnchanging(type, List(Text) + TypeEntry.ShortName(type.Name))
+IsCounted Boolean
+	Reuse(Counting).IsCounted is false and Reuse(Instanced).IsCounted
+	Reuse(EmitFunction(Shaped, method = MethodEntry(TailCalls.Counting, declaredType = "Strict/Listed"))).IsCounted
+	if IsDetached is false or function.method.declaredType is not in Plainly
+		return true
+	for function.method.parameters
+		if value.typeName is not in Plainly
+			return true
+	false
+IsNumbered Boolean
+	Reuse(Counting).IsNumbered
+	Reuse(EmitFunction(Counting, method = Logging)).IsNumbered is false
+	for function.method.parameters
+		if IsKeyable(value.typeName) is false
+			return false
+	true
+IsWorth(isRecursive Boolean) Boolean
+	Reuse(Counting).IsWorth(true)
+	Reuse(EmitFunction(Counting, method = Plain)).IsWorth(false) is false
+	for function.method.instructions
+		if value.kind is InstructionType.LoopBegin
+			return true
+	isRecursive
+IsItself(entry InstructionEntry) Boolean
+	Reuse(Counting).IsItself(TailCalls.Again)
+	Reuse(Counting).IsItself(Calls.Area) is false
+	Reuse(Counting).IsItself(InstructionEntry.Invoke(1, ("Counting", "Count", "Strict/Number"), List(Number), -1))
+	isNamed = entry.texts.Length > 1 then entry.texts(1) is function.method.Name else false
+	isNamed then TypeEntry.ShortName(entry.texts(0)) is TypeEntry.ShortName(function.type.Name) else false

@@ -12,12 +12,23 @@ constant CountingLoop = MethodEntry("Run", List(MemberEntry), "None", (Instructi
 constant Logged = MethodEntry("Add", MemberEntry.LoggerMember, "Strict/Number", List(InstructionEntry))
 constant Initializing = MethodEntry("from", List(MemberEntry), "Strict/A", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "logger")))
 constant Branching = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Return(1)))
+constant LoopEntry = InstructionEntry.LoopBegin(0, -1)
+constant ResultWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "forResult")
+constant ResultStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult")
+constant OtherWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "x")
+constant Collected = MethodEntry("Run", List(MemberEntry), "Strict/List(Number)", (InstructionEntry.LoadNumber(0, 3), LoopEntry, ResultWrite, InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
+constant Nested = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 2), LoopEntry, LoopEntry, PrintHi, InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 constant HelloRun = MethodEntry("Run", List(MemberEntry), "None", (PrintHi, InstructionEntry.Return(0)))
 returnType Text
 	Converting.Name + CountingLoop.Name + Branching.Name is "RunRunRun"
 	Converting.returnType + GoRun.returnType + CountingLoop.returnType + Branching.returnType is "NoneNoneNoneNone"
 	Initializing.returnType is "Strict/A"
-	IsSlow then declaredType.Substring(5, declaredType.Length - 6) else declaredType
+	MethodEntry("Step", List(MemberEntry), "Exact(Number)", List(InstructionEntry)).returnType is "Number"
+	stripped = IsExact then declaredType.Substring(6, declaredType.Length - 7) else declaredType
+	IsSlow then stripped.Substring(5, stripped.Length - 6) else stripped
+IsExact Boolean
+	MethodEntry("Step", List(MemberEntry), "Exact(Number)", List(InstructionEntry)).IsExact
+	declaredType.StartsWith("Exact(")
 IsSlow Boolean
 	MethodEntry("At", MemberEntry.SevenMember, "None", List(InstructionEntry)).Fit("At", 0, "", List(Text)) is 1
 	Indexing.Fit("At", 0, "", List(Text)) is 0
@@ -25,11 +36,11 @@ IsSlow Boolean
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "", List(Text)) is 3
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "None", List(Text)) is 3
 	MethodEntry(Converting, Name = "to").Fit("to", 0, "Number", List(Text)) is 0
-	declaredType.StartsWith("Slow(")
-Names(names BinaryNames) BinaryNames
+	declaredType.StartsWith("Slow(") or declaredType.StartsWith("Exact(Slow(")
+Names(names EntryNames) EntryNames
 	MethodEntry("Run", List(MemberEntry), "Slow(Number)", List(InstructionEntry)).returnType is "Number"
-	HelloRun.Names(BinaryNames("a", "b")).names.Length is 5
-	MethodEntry("Add", MemberEntry.LoggerMember, "None", List(InstructionEntry)).Names(BinaryNames("a")).names.Length is 5
+	HelloRun.Names(EntryNames("a", "b")).names.Length is 5
+	MethodEntry("Add", MemberEntry.LoggerMember, "None", List(InstructionEntry)).Names(EntryNames("a")).names.Length is 5
 	mutable result = names.With(Name)
 	for parameters
 		result = value.Names(result)
@@ -37,9 +48,9 @@ Names(names BinaryNames) BinaryNames
 	for instructions
 		result = value.Names(result)
 	result
-Integers(names BinaryNames) Numbers
-	Logged.Integers(BinaryNames("Add", "Strict/Number", "logger", "Strict/Logger")) is (0, 1, 1, 4, 2, 3, 0, 0, 0)
-	HelloRun.Integers(BinaryNames("Run", "None", "Hi")) is (0, 1, 0, 2, 7, 173, 1, 2, 2, 1, 0, 3, 4, 32, 0, 1, 0)
+Integers(names EntryNames) Numbers
+	Logged.Integers(EntryNames("Add", "Strict/Number", "logger", "Strict/Logger")) is (0, 1, 1, 4, 2, 3, 0, 0, 0)
+	HelloRun.Integers(EntryNames("Run", "None", "Hi")) is (0, 1, 0, 2, 7, 173, 1, 2, 2, 1, 0, 3, 4, 32, 0, 1, 0)
 	mutable integers = List(Number) + names.Index(Name) + names.Index(declaredType) + parameters.Length
 	for parameters
 		member = value.Integers(names)
@@ -115,8 +126,8 @@ Imply(entry InstructionEntry) Texts
 	isCode = entry.texts(0).StartsWith("Strict/Dictionary(") and entry.texts(1) is "Code"
 	isCode then List(Text) + "Strict/Text.Code" else List(Text)
 LoopBeginOf(position Number) Number
-	MlirKinds.Paired.function.method.LoopBeginOf(5) is 1
-	MlirLoops.Collecting.function.method.LoopBeginOf(3) is 1
+	Nested.LoopBeginOf(5) is 1
+	Collected.LoopBeginOf(3) is 1
 	CountingLoop.LoopBeginOf(1) is 0
 	mutable depth = 0
 	for position
@@ -127,11 +138,11 @@ LoopBeginOf(position Number) Number
 		depth = depth + (kind is InstructionType.LoopEnd then 1 else kind is InstructionType.LoopBegin then -1 else 0)
 	0
 JumpEndOf(jump InstructionEntry) Number
-	GpuLayerSamples.Trailing.IsWritingResult(2)
-	MlirLoops.Collecting.function.method.IsWritingResult(0) is false
+	Collected.IsWritingResult(1)
+	Nested.IsWritingResult(2) is false
 	CountingLoop.IsWritingResult(1) is false
-	MethodEntry(GoRun, instructions = (CountingLoop.instructions.First, MlirLoops.Emptied)).IsWritingResult(0) is false
-	MethodEntry(GoRun, instructions = InstructionEntry(MlirLists.Pushing, texts = ("x"))).IsWritingResult(-1) is false
+	MethodEntry(GoRun, instructions = (LoopEntry, ResultStore)).IsWritingResult(0) is false
+	MethodEntry(GoRun, instructions = OtherWrite).IsWritingResult(-1) is false
 	Branching.JumpEndOf(Branching.instructions(0)) is 2
 	Branching.JumpEndOf(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 5)) is 4
 	for instructions
@@ -139,8 +150,9 @@ JumpEndOf(jump InstructionEntry) Number
 			return index
 	instructions.Length
 LoopEndOf(position Number) Number
-	MlirKinds.Paired.function.method.LoopEndOf(1) is 5
-	MlirLoops.Collecting.function.method.LoopEndOf(1) is 3
+	Nested.LoopEndOf(1) is 5
+	Nested.LoopEndOf(2) is 4
+	Collected.LoopEndOf(1) is 3
 	CountingLoop.LoopEndOf(0) is 1
 	mutable depth = 0
 	for Range(position + 1, instructions.Length)
@@ -150,7 +162,7 @@ LoopEndOf(position Number) Number
 		depth = depth + (kind is InstructionType.LoopBegin then 1 else kind is InstructionType.LoopEnd then -1 else 0)
 	instructions.Length
 IsWritingResult(position Number) Boolean
-	MlirLoops.Collecting.function.method.IsWritingResult(1)
+	Collected.IsWritingResult(1)
 	CountingLoop.IsWritingResult(0) is false
 	mutable at = position + 1
 	end = LoopEndOf(position)

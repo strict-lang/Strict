@@ -1,0 +1,193 @@
+has root Text
+constant Version = 1
+constant Sample = LinkCache(".")
+constant SampleFile = "./obj/Test.links"
+constant OldFile = "./obj/OldCompiler.links"
+constant StrictPrefix = "Strict/"
+constant SampleLogger = TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
+constant SampleKnown = Dictionary(("Strict/Logger:", SampleLogger), ("Strict/Skip:", TypeEntry(TypeEntry.CharacterEntry, Name = "Strict/Skip")))
+constant SubEntry = TypeEntry(TypeEntry.CharacterEntry, Name = "App/Other/Supply")
+constant Meta = (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)
+constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + Meta).bytes
+Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
+	Sample.Load(FileCompiler.Logging, (1, 2, 3)).Length is 0
+	Sample.Save(BinarySources(FileCompiler.Logging, (1, 2, 3)), SampleKnown, List(Text) + "Skip.strict", 0) is 0
+	baseFiles = Base(files)
+	if baseFiles.Length < InferenceDisk.MinimumFiles or baseFiles.Length is files.Length
+		return Dictionary(Text, TypeEntry)
+	Read(CachePath(baseFiles), baseFiles, BaseStamps(files, stamps))
+Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, TypeEntry) slow
+	Sample.Read("./obj/Missing.links", FileCompiler.Logging, (1, 2, 3)).Length is 0
+	Sample.Read(OldFile, FileCompiler.Logging, (1, 2, 3)).Length is 0
+	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
+	headerLength = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
+	if headerLength <= 0 or 4 + headerLength > bytes.Length
+		return Dictionary(Text, TypeEntry)
+	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
+	pos = 1 + decoder.stream(0)
+	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
+	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length + meta(3)
+		return Dictionary(Text, TypeEntry)
+	if decoder.names.Slice(0, files.Length) is not files or isExact and meta.Slice(4, files.Length) is not stamps
+		return Dictionary(Text, TypeEntry)
+	stampsEnd = 4 + files.Length
+	decoded = Decode(decoder.names.Slice(files.Length, meta(3)), meta.Slice(stampsEnd, meta(3)), bytes, 4 + headerLength)
+	if isExact or meta.Slice(4, files.Length) is stamps
+		return decoded
+	Filter(decoded, files, meta.Slice(4, files.Length), stamps)
+Decode(keys Texts, lengths Numbers, bytes Numbers, start Number) Dictionary(Text, TypeEntry)
+	Sample.Decode(List(Text), List(Number), List(Number), 0).Length is 0
+	mutable result = Dictionary(Text, TypeEntry)
+	mutable offset = start
+	for keys
+		length = lengths(index)
+		result(value) = EntryDecoder.Of(bytes.Slice(offset, length)).Type
+		offset = offset + length
+	result
+At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet = true) Dictionary(Text, TypeEntry) slow
+	Sample.At(FileCompiler.Logging + "App/Skip.strict", (1, 2, 3, 4), SampleKnown, false).Length is 1
+	kept = isSameSet then current else KeepBase(files, current)
+	if kept.Length > 0
+		return kept
+	if files.Length >= InferenceDisk.MinimumFiles
+		project = Read(CachePath(files, true), files, stamps, false)
+		if project.Length > 0
+			return project
+	Load(files, stamps)
+KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry) slow
+	Sample.KeepBase(FileCompiler.Logging + "App/Skip.strict", SampleKnown).Length is 1
+	baseFiles = Base(files)
+	exclude = ResolveCheck.TypeNames(files - baseFiles)
+	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(baseFiles) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(baseFiles) - exclude)
+	mutable kept = Dictionary(Text, TypeEntry)
+	for current
+		if TypeEntry.ShortName(value.Value.Name) is in owned and IsBaseEntry(value.Value, allowed)
+			kept(value.Key) = value.Value
+	kept
+Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, failed Number) Number slow
+	files = sourced.sources
+	if known.Length is 0
+		return failed
+	excluded = ResolveCheck.TypeNames(exclude)
+	if failed is 0 and files.Length >= InferenceDisk.MinimumFiles
+		Write(files, sourced.stamps, known, excluded, true)
+	baseFiles = Base(files)
+	if baseFiles.Length < InferenceDisk.MinimumFiles or baseFiles.Length is files.Length
+		return failed
+	baseStamps = BaseStamps(files, sourced.stamps)
+	if StoredCount(CachePath(baseFiles), baseFiles, baseStamps) < KeptCount(known, baseFiles, excluded)
+		Write(baseFiles, baseStamps, known, excluded)
+	failed
+StoredCount(path Text, files Texts, stamps Numbers) Number slow
+	Sample.StoredCount("./obj/Missing.links", FileCompiler.Logging, (1, 2, 3)) is 0
+	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
+	headerLength = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
+	if headerLength <= 0 or 4 + headerLength > bytes.Length
+		return 0
+	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
+	pos = 1 + decoder.stream(0)
+	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
+	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length + meta(3)
+		return 0
+	decoder.names.Slice(0, files.Length) is files and meta.Slice(4, files.Length) is stamps then meta(3) else 0
+KeptCount(known Dictionary(Text, TypeEntry), files Texts, exclude Texts) Number
+	Sample.KeptCount(SampleKnown, FileCompiler.Logging, List(Text) + "Skip") is 1
+	Sample.KeptCount(Dictionary(("App/Other/Supply:", SubEntry)), FileCompiler.Logging, List(Text)) is 0
+	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(files) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(files) - exclude)
+	mutable count = 0
+	for known
+		if TypeEntry.ShortName(value.Value.Name) is in owned and IsBaseEntry(value.Value, allowed)
+			count = count + 1
+	count
+IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = TypeSource.Root) Boolean
+	Sample.IsBaseEntry(SampleLogger, Mentions.MarkNames(("Logger", "TextWriter", "Text", "None")))
+	Sample.IsBaseEntry(SubEntry, Mentions.MarkNames(("Supply", "Number"))) is false
+	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
+		trimmed = part.Trim
+		isRoot = baseRoot is not "." or trimmed.LastIndexOf("/") < StrictPrefix.Length
+		isStrict = trimmed.StartsWith(StrictPrefix) and isRoot
+		if (trimmed.IndexOf("/") < 0 or isStrict) is false or TypeEntry.ShortName(trimmed) is not in allowed
+			return false
+	true
+Base(files Texts) Texts
+	Sample.Base(FileCompiler.Logging + "App/Main.strict").Length is 3
+	for files
+		if IsBase(value)
+			value
+IsBase(file Text, baseRoot Text = TypeSource.Root) Boolean
+	Sample.IsBase("./Logger.strict") and LinkCache("App").IsBase("App/Main.strict")
+	Sample.IsBase("C:/Strict/Runtime/Core/TestBudget.strict", "C:/Strict")
+	folder = Path(file).PathOnly.text
+	folder is baseRoot or folder is root or baseRoot is not "." and folder.StartsWith(baseRoot + "/")
+BaseStamps(files Texts, stamps Numbers) Numbers
+	Sample.BaseStamps(FileCompiler.Logging + "App/Main.strict", (1, 2, 3, 4)).Length is 3
+	for files
+		if IsBase(value)
+			stamps(index)
+Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Texts, isProject = false) slow
+	Sample.Write(FileCompiler.Logging, (1, 2, 3), SampleKnown, List(Text) + "Skip") is not Error
+	Sample.Read(Sample.CachePath(FileCompiler.Logging), FileCompiler.Logging, (1, 2, 3)).Length is 1
+	Sample.Read(Sample.CachePath(FileCompiler.Logging), FileCompiler.Logging, (1, 2, 4)).Length is 0
+	Sample.Read(Sample.CachePath(FileCompiler.Logging), ("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).Length is 0
+	File(OldFile).Write((OldBytes.Length, 0, 0, 0) + OldBytes) is not Error
+	Sample.Read(OldFile, FileCompiler.Logging, (1, 2, 3)).Length is 0
+	Sample.Write(FileCompiler.Logging, (1, 2, 3), SampleKnown, List(Text) + "Skip", true) is not Error
+	Sample.Read(Sample.CachePath(FileCompiler.Logging, true), FileCompiler.Logging, (1, 2, 3), false).Length is 1
+	Sample.Read(Sample.CachePath(FileCompiler.Logging, true), FileCompiler.Logging, (9, 2, 3), false).Length is 0
+	Directory.Create(root + "/obj")
+	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(files) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(files) - exclude)
+	mutable texts = files
+	mutable lengths = List(Mutable(Number))
+	mutable payload = List(Number)
+	for known
+		if TypeEntry.ShortName(value.Value.Name) is in owned and (isProject or IsBaseEntry(value.Value, allowed))
+			texts = texts + value.Key
+			encoded = value.Value.Bytes
+			lengths.Add(encoded.Length)
+			payload = payload + encoded
+	File(CachePath(files, isProject)).Write(Header(texts, stamps, lengths) + payload)
+Filter(entries Dictionary(Text, TypeEntry), files Texts, stored Numbers, current Numbers) Dictionary(Text, TypeEntry) slow
+	Sample.Filter(Dictionary(("Strict/Dep:", SubEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 9)).Length is 0
+	Sample.Filter(Dictionary(("Strict/Dep:", SubEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 2)).Length is 1
+	mutable invalid = Dictionary(Text, Boolean)
+	for files
+		if stored(index) is not current(index)
+			invalid(ResolveCheck.TypeName(value)) = true
+	paths = EntryNames.ByType(files)
+	for pass, item in 8, entries
+		if IsInvalidated(item.Value, invalid, pass is 0 then paths else Dictionary(Text, Text))
+			invalid(TypeEntry.ShortName(item.Value.Name)) = true
+	KeepValid(entries, invalid)
+IsInvalidated(entry TypeEntry, invalid Dictionary(Text, Boolean), paths = Dictionary(Text, Text)) Boolean slow
+	Sample.IsInvalidated(SubEntry, Dictionary(("Number", true)))
+	Sample.IsInvalidated(SubEntry, Dictionary(("Other", true))) is false
+	short = TypeEntry.ShortName(entry.Name)
+	if short is in invalid
+		return false
+	for used, part in entry.UsedTypes + entry.Invoked, used.Replace("(", ",").Replace(")", "").Split(",")
+		if TypeEntry.ShortName(part.Trim.Split(".").First) is in invalid
+			return true
+	short is in paths and File(paths(short)).Exists and EntryNames.HasAny(File(paths(short)).ReadText, invalid)
+KeepValid(entries Dictionary(Text, TypeEntry), invalid Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry)
+	Sample.KeepValid(Dictionary(("Strict/Dep:", SubEntry)), Dictionary(("Supply", true))).Length is 0
+	Sample.KeepValid(Dictionary(("Strict/Dep:", SubEntry)), Dictionary(("Other", true))).Length is 1
+	mutable result = Dictionary(Text, TypeEntry)
+	for entries
+		if TypeEntry.ShortName(value.Value.Name) is not in invalid
+			result(value.Key) = value.Value
+	result
+Header(texts Texts, stamps Numbers, lengths Numbers) Numbers
+	filesCount = texts.Length - lengths.Length
+	counts = (Version, BinarySources.CompilerStamp, filesCount, lengths.Length) + stamps + lengths
+	header = ByteEncoder.Empty.SevenBits(EntryNames(texts).Integers + counts).bytes
+	size = header.Length
+	(size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256) + header
+CachePath(files Texts, isProject = false) Text
+	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Links_3_")
+	Sample.CachePath(FileCompiler.Logging, true).StartsWith("./obj/Project_3_")
+	root + (isProject then "/obj/Project_" else "/obj/Links_") + files.Length + "_" + HashCode(files).number + ".links"

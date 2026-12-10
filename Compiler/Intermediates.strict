@@ -4,29 +4,48 @@ constant RuntimeEndings = (".runtime.gpu.mlir", ".runtime.gpu.kept.mlir", ".runt
 constant Endings = CrossEndings + LinuxEndings + RuntimeEndings
 constant Swapped = PtxCache("Compiler/output/Swapped")
 constant Held = PtxCache("./Compiler/output/Held")
-constant Renewing = Held.base + ".new.exe"
+constant HeldFile = Held.base + ".exe"
+constant Busy = " is in use by another program"
+constant Stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
 constant Rooted = "Compiler/output/Rooted"
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Gpu", "Compiler/Mlir", "Compiler/MlirValues", "Compiler/MlirStructs", "Compiler/MlirLoops", "Compiler/MlirDevice")
-constant SourceFolders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Optimize", "Expressions", "Expressions/Syntax", "Runtime", "Runtime/Core", "")
-constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build NeuralNetworks/GpuMemory.strict")
+constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "Runtime/Remote", "")
+constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
+constant Natively = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native")
+constant Staging = "build Compiler/Strict.strict"
+constant Proving = "test Json unit"
+constant Shell = IsWindows then "cmd" else "sh"
 constant MaxFileChecks = 8
+constant CommandBytes = 2e9
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant Kept = "Compiler\\output\\Held.old.exe"
 constant Holding = "/c copy /y %SystemRoot%\\System32\\PING.EXE " + Kept + " >nul & start \"\" /b " + Kept + " -n 3 127.0.0.1 >nul"
 Remove(base Text)
 	Intermediates.Remove("Compiler/output/missing") is not Error
-	mutable files = Directory.Files(Path(base).PathOnly.text, Path(base).FileName.text + ".ios-*.o")
+	folder = Path(base).PathOnly.text
+	name = Path(base).FileName.text
+	mutable files = Directory.Files(folder, name + ".ios-*.o")
 	for Endings
 		files = files + (base + value)
-	for Toolchain.Parts
-		files = files + Part(base + "-" + value) + Part(base + ".linux-" + value) + Part(base + ".web-" + value)
+	listed = Directory.Files(folder, name + "-*") + Directory.Files(folder, name + ".linux-*")
+	for listed + Directory.Files(folder, name + ".web-*")
+		if IsPart(value)
+			files = files + value
 	for files
 		if Delet(value) is Error
 			logger.Log("Could not remove build intermediate: " + value + " (another program still held it after 5 s)")
 			return Error("IntermediateNotRemoved")
-Part(name Text) Texts
-	Intermediates.Part("a") is ("a", "a.mlir", "a.llvm.mlir")
-	(name, name + ".mlir", name + ".llvm.mlir")
+IsPart(file Text) Boolean
+	Intermediates.IsPart("o/A-3") and Intermediates.IsPart("o/A-3.mlir") and Intermediates.IsPart("o/A.linux-12.llvm.mlir")
+	Intermediates.IsPart("o/A-3.o") is false and Intermediates.IsPart("o/A-3.owned") is false
+	Intermediates.IsPart("o/A-x.mlir") is false and Intermediates.IsPart("o/A.mlir") is false
+	stem = file.Replace(".llvm.mlir", "").Replace(".mlir", "")
+	dash = stem.LastIndexOf("-")
+	if dash < 0 or dash is stem.Length - 1
+		return false
+	for stem.Substring(dash + 1, stem.Length - dash - 1)
+		if value is not in "0123456789"
+			return false
+	true
 Delet(path Text)
 	Intermediates.Delet("Compiler/output/missing") is not Error
 	started = Process.Elapsed
@@ -40,6 +59,14 @@ Replace(executable Text, target Text) Text
 	Swapped.Save((".exe", ".old.exe", ".new.exe"), ("a", "b", "built")) is not Error
 	Intermediates.Replace("Compiler/output/Swapped.exe", "Compiler/output/Swapped.new.exe") is ""
 	Swapped.Read(".exe") is "built"
+	Directory.Create("Compiler/output/Promoted") is not Error
+	Directory.Create("Compiler/output/Promoted/obj") is not Error
+	File("Compiler/output/Promoted/strict.new.exe").Write("new") is not Error
+	File("Compiler/output/Promoted/obj/Strict.sources.pending").Write("7") is not Error
+	Intermediates.Replace("Compiler/output/Promoted/strict.exe", "Compiler/output/Promoted/strict.new.exe").Length > 0
+	BinarySources.Recall("Compiler/output/Promoted/obj/Strict.sources", "Compiler/output/Promoted/strict.new.exe") is "7"
+	if Path(executable).FileName.RemoveExtension.text is "strict"
+		CodegenStamp(Path(executable).PathOnly.text).Promote(target)
 	refused = Refuse(executable, target)
 	if refused is not ""
 		return refused
@@ -49,16 +76,12 @@ Replace(executable Text, target Text) Text
 	if File(target).Exists
 		File(old).Rename(executable)
 	File(old).Delete
-	if File(target).Exists is false and Path(executable).FileName.RemoveExtension.text is "strict"
-		CodegenStamp(Path(executable).PathOnly.text).Promote(executable)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text) Text
 	Intermediates.Refuse("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
-	started = Process.Elapsed
 	unrunnable = Unrunnable(executable, target)
 	refused = unrunnable is "" then Uncheck(executable, target) else unrunnable
-	Phases.Report("New executable checks", started)
-	refused
+	refused is "" then Fixpoint(executable, target).Refusal(Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	Intermediates.Unrunnable("Compiler/output/strict.exe", "Compiler/output/missing.new.exe").Length > 0
@@ -76,31 +99,56 @@ Uncheck(executable Text, target Text) Text slow
 	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
 	if changed.Length is 0
 		return ""
-	checks = Checks(changed)
-	for Process.RunTools(IsWindows then "cmd" else "sh", Commands(target, checks))
+	checks = GateChecks.Gate(Checks(changed))
+	logger.Log(Checking(checks))
+	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes, checks)
 		if value.exitCode is not 0
-			return target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), " + executable + " stays"
+			failed = target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), "
+			return failed + executable + " stays" + Told(value.Output + value.error)
 	""
+Checking(checks Texts) Text
+	Intermediates.Checking(("check A", "test B native")) is "Checking the new executable: check A, test B native"
+	"Checking the new executable: " + Text.Combine(checks, ", ")
+Told(output Text) Text
+	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
+	Intermediates.Told(" \n") is ""
+	Intermediates.Told("clang failed\nError: NotBuilt\n\tat A in B:line 1\n4s: FAILED") is Stackless
+	Intermediates.Told("Test failed: a\nTest passed: b") is ", it ended with: Test failed: a"
+	Intermediates.Told("Test failed: a\nb\nc\nd\ne\nf\ng") is ", it ended with: Test failed: a | b | c | d | e | f | g"
+	if output.Trim is ""
+		return ""
+	mutable failed = List(Mutable(Text))
+	mutable lines = List(Mutable(Text))
+	for output.Trim.Lines
+		if value.StartsWith("Test failed: ")
+			failed.Add(value)
+		else if value.TrimStart.StartsWith("at ") is false and value.StartsWith("Test passed: ") is false
+			lines.Add(value)
+	start = (lines.Length - 6).Clamp(0, lines.Length)
+	", it ended with: " + Text.Combine(failed + lines.Slice(start, lines.Length - start), " | ")
 Checks(changed Texts) Texts
-	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "check Compiler/A.strict"
-	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).First is "check Compiler"
+	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "test Compiler native"
+	"check Compiler/A.strict" is in Intermediates.Checks(List(Text) + "Compiler/A.strict")
+	"test Bytecode native" is in Intermediates.Natively
+	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).Slice(5, 3).Last is "check Runtime"
 	if changed.Length > MaxFileChecks
-		return (List(Text) + "check Compiler") + Guarded
+		return Natively + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
 	mutable checks = List(Text)
 	for changed
 		if value.Replace("\\", "/").IndexOf("Expressions/") < 0
 			checks = checks + ("check " + value)
-	checks + Guarded
+	Natively + checks + Guarded
 Commands(target Text, checks = Guarded) Texts
-	Intermediates.Commands("a.exe").Last.IndexOf("build NeuralNetworks/GpuMemory.strict") > 0
+	Intermediates.Commands("a.exe").Last.IndexOf("build Runtime/Core/GpuMemory.strict") > 0
 	for checks
 		Locally(target, value)
 Locally(target Text, command Text) Text
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("STRICT_SERVER=0") >= 0
 	Intermediates.Locally("a.exe", "check Compiler").IndexOf("a.exe") > 0
 	Intermediates.Locally("a.exe", "build Runtime/Hosted.strict").IndexOf("check") < 0
+	Intermediates.Locally("a.exe", Staging).IndexOf("STRICT_STAGE=2") > 0
 	quoted = "\"" + target + "\" " + command
-	guard = command.StartsWith("check ") then "STRICT_GUARD=1" else ""
+	guard = command.StartsWith("check ") then "STRICT_GUARD=1" else (command is Staging then "STRICT_STAGE=2" else "")
 	if IsWindows
 		return "/c set STRICT_SERVER=0&& " + (guard is "" then "" else "set " + guard + "&& ") + quoted
 	prefix = guard is "" then "STRICT_SERVER=0 " else "STRICT_SERVER=0 " + guard + " "
@@ -124,13 +172,22 @@ Free(executable Text) Text
 	for as long as File(Old(executable, number)).Exists
 		number = number + 1
 	Old(executable, number)
+Stage(named Text) Text
+	Intermediates.Stage("0") is "" and Intermediates.Stage("") is "" and Intermediates.Stage("2") is "2"
+	named is "0" then "" else named
+Target(executable Text, isSwapped Boolean, stage Text) Text
+	Intermediates.Target("a/strict.exe", true, "") is "a/strict.new.exe"
+	Intermediates.Target("a/strict.exe", true, "1") is "a/strict.stage1.exe"
+	Intermediates.Target("a/strict", false, "") is "a/strict"
+	Intermediates.Target("a/strict", false, "2") is "a/strict.stage2"
+	extension = executable.EndsWith(".exe") then ".exe" else ""
+	suffix = stage is "" then ".new" else ".stage" + stage
+	isMoved = isSwapped or stage is not ""
+	isMoved then executable.Substring(0, executable.Length - extension.Length) + suffix + extension else executable
 Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 1) is "a.old.exe"
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"
 	executable.Replace(".exe", number is 1 then ".old.exe" else ".old" + number + ".exe")
-Used(file Text, executable Text) Text slow
-	File("Compiler/output/Held.exe").IsLocked
-	Held.Save(List(Text) + ".new.exe", List(Text) + "built") is not Error
-	Intermediates.Replace(Held.base + ".exe", Renewing) is Held.base + ".exe is in use by another program"
-	File("Compiler/output/Held.exe").Delete
+Used(file Text, executable Text) Text native
+	Intermediates.Used(HeldFile, "Compiler/output/Missing.exe") is HeldFile + Busy
 	file + " is in use by " + Running(executable).Described

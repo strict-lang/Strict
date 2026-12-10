@@ -1,0 +1,140 @@
+has function EmitFunction
+constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual)
+constant MaximumCount = 16
+constant Key = "flat "
+constant Known = EmitFunction(EmitFunction.Counter, typeIndex = Dictionary((Key + "Strict/Math/Tripling", 0)))
+constant Unflat = MemberEntry("", "Strict/Number", List(InstructionEntry), false)
+constant Accessors = ("X", "Y", "Z", "W", "Length", "Count")
+IsCoupled(kind Text) Boolean
+	KindShapes(PairCouples.Sample.function).IsCoupled("Sizing")
+	KindShapes(PairCouples.Sample.function).IsCoupled("Strict/Math/Sizing")
+	KindShapes(PairCouples.Sample.function).IsCoupled("Number") is false
+	mutable halves = 0
+	for function.TypeOf(kind, true).members
+		if IsPart(value)
+			if IsHalf(value) is false
+				return false
+			halves = halves + 1
+	halves is 2
+Halves(type TypeEntry) List(MemberEntry)
+	KindShapes(PairCouples.Sample.function).Halves(KernelSamples.Sizing).Length is 2
+	for type.members
+		if IsPart(value)
+			value
+IsPart(member MemberEntry) Boolean
+	KindShapes(PairCouples.Sample.function).IsPart(KernelSamples.Sizing.members.First)
+	member.IsStored and member.typeName is not "Iterator" and member.typeName.EndsWith("/Iterator") is false
+IsHalf(member MemberEntry) Boolean
+	KindShapes(PairCouples.Sample.function).IsHalf(KernelSamples.Sizing.members.First)
+	KindShapes(PairCouples.Sample.function).IsHalf(KernelSamples.Sizing.members.Last) is false
+	KindShapes(PairCouples.Sample.function).IsHalf(MemberEntry("Width", "Number", List(InstructionEntry), false, 32))
+	member.typeName is in ("Number", "Strict/Number") and member.initial.Length is 0 and member.Bits is Number.SingleBits
+IsSingle(kind Text) Boolean
+	KindShapes(PairCouples.Turns.function).IsSingle("Turning")
+	KindShapes(PairCouples.Sample.function).IsSingle("Sizing") is false
+	halves = Halves(function.TypeOf(kind, true))
+	halves.Length is 1 and (IsHalf(halves.First) or halves.First.Bits is 8)
+Count(kind Text) Number
+	KindShapes(EmitFunction(List(TypeEntry) + FlatSlots.Listed, FlatSlots.Listed, FlatSlots.Zed)).Count("Tripling") is 3
+	KindShapes(FlatSlots.Sample.function).Count("Summing") is 0
+	KindShapes(PackValues.Halved.function).Count("Halving") is 3
+	KindShapes(FlatSlots.Sample.function).Count("Number") is 0
+	KindShapes(FlatSlots.Looked.function).Count("Strict/Math/Tripling") is 3
+	type = function.TypeOf(kind, true)
+	member = Flat(type)
+	isListed = member.typeName.EndsWith("s") or member.typeName.EndsWith(")")
+	if isListed is false or TypeEntry.ShortName(member.typeName) is not in ("List(Number)", "Numbers")
+		return 0
+	count = member.Count
+	count >= 3 and count <= MaximumCount and IsSupported(type, member.Name) then count else 0
+Flat(type TypeEntry) MemberEntry
+	KindShapes(FlatSlots.Sample.function).Flat(FlatSlots.Wide) is KindShapes.Unflat
+	KindShapes(FlatSlots.Sample.function).Flat(FlatSlots.Tripling) is FlatSlots.Numbers
+	mutable only = Unflat
+	for type.members
+		if value.IsConstant is false
+			if only.Name is not ""
+				return Unflat
+			only = value
+	only.Bits is Number.SingleBits then only else Unflat
+IsSupported(type TypeEntry, member Text) Boolean
+	KindShapes(FlatSlots.Sample.function).IsSupported(FlatSlots.Tripling, "numbers")
+	KindShapes(FlatSlots.Sample.function).IsSupported(FlatSlots.Summing, "numbers") is false
+	KindShapes(Known).IsSupported(FlatSlots.Tripling, "numbers") is false
+	key = Key + type.Name
+	key is in function.typeIndex then function.typeIndex(key) is 1 else IsOnlyRead(type, member)
+IsOnlyRead(type TypeEntry, member Text) Boolean
+	KindShapes(FlatSlots.Sample.function).IsOnlyRead(FlatSlots.Tripling, "numbers")
+	KindShapes(FlatSlots.Sample.function).IsOnlyRead(FlatSlots.Summing, "numbers") is false
+	paren = member + "("
+	dot = member + "."
+	for type.methods
+		steps = value.instructions
+		for steps
+			name = value.texts.Length > 0 then value.texts(0) else ""
+			isNamed = name.StartsWith(member) then name is member or name.StartsWith(paren) or name.StartsWith(dot) else false
+			if isNamed then IsKept(steps, index) is false else false
+				return false
+	true
+IsKept(steps List(InstructionEntry), at Number) Boolean
+	KindShapes(FlatSlots.Sample.function).IsKept(FlatSlots.Zed.instructions, 0)
+	step = steps(at)
+	isRead = step.kind is InstructionType.LoadVariableToRegister
+	isRead then IsConsumed(steps, at, step.payload(0)) else step.kind is in KindFacts.Indexing
+IsAccessor(step InstructionEntry, register Number) Boolean
+	KindShapes(FlatSlots.Sample.function).IsAccessor(InstructionEntry.Return(0), 0) is false
+	if step.kind is not InstructionType.Invoke
+		isAlias = Text.Combine(step.texts).StartsWith("inline") and step.payload(0) is register
+		return step.kind is InstructionType.StoreRegisterToVariable and isAlias
+	instance = PayloadDecoder(step).Instance
+	isText = step.texts(1) is "Code" or step.texts(1) is "to" and step.texts(2).EndsWith("Text")
+	instance is register and (step.texts(1) is in Accessors or isText)
+FlatKind(kind Text) Text
+	KindShapes(FlatSlots.Sample.function).FlatKind("Tripling") is "Flat"
+	KindShapes(FlatSlots.Sample.function).FlatKind("Summing") is ""
+	KindShapes(PairSlots.Sample.function).FlatKind("Pairing") is "Pair"
+	IsPaired(kind) then "Pair" else (Count(kind) > 0 then "Flat" else "")
+IsConsumed(steps List(InstructionEntry), at Number, register Number) Boolean
+	KindShapes(FlatSlots.Sample.function).IsConsumed(FlatSlots.Zed.instructions, 0, 0)
+	KindShapes(FlatSlots.Sample.function).IsConsumed(FlatSlots.Halving.methods.Last.instructions, 0, 0)
+	KindShapes(FlatSlots.Sample.function).IsConsumed(Alone.Checking.Slice(0, 2) + FlatSlots.Reading, 0, 0)
+	reuse = LoadReuse(steps)
+	for Range(at + 1, steps.Length)
+		kind = steps(value).kind
+		isArithmetic = kind > InstructionType.StoreSeparator and kind < InstructionType.ArithmeticSeparator
+		if register is in reuse.Reads(steps(value)) and kind is not InstructionType.CheckError
+			return isArithmetic or kind is in Comparisons or IsAccessor(steps(value), register)
+	true
+IsListed(kind Text) Boolean
+	KindShapes(FlatSlots.Sample.function).IsListed("Tripling")
+	KindShapes(PairSlots.Sample.function).IsListed("Pairing")
+	KindShapes(PairCouples.Sample.function).IsListed("Sizing") is false
+	KindShapes(FlatSlots.Sample.function).IsListed("Tripling")
+	KindShapes(PairSlots.Sample.function).IsListed("Pairing")
+	KindShapes(PairCouples.Sample.function).IsListed("Sizing") is false
+	IsPairListed(kind) or Count(kind) > 0
+IsPaired(kind Text) Boolean
+	KindShapes(PairSlots.Sample.function).IsPaired("Pairing")
+	KindShapes(PairCouples.Sample.function).IsPaired("Sizing")
+	IsPairListed(kind) or IsCoupled(kind)
+IsPairListed(kind Text) Boolean
+	KindShapes(PairSlots.Sample.function).IsPairListed("Strict/Math/Pairing")
+	KindShapes(PairSlots.Sample.function).IsPairListed("Number") is false
+	member = Flat(function.TypeOf(kind, true))
+	member.Count is not 2 then false else TypeEntry.ShortName(member.typeName) is in ("List(Number)", "Numbers")
+IsPacked(kind Text) Boolean
+	KindShapes(KernelSamples.Lanes).IsPacked("Rgb")
+	KindShapes(KernelSamples.Lanes).IsPacked("Strict/Rgb")
+	KindShapes(KernelSamples.Lanes).IsPacked("Byte") is false
+	layout = Layout(function)
+	mutable parts = 0
+	for function.TypeOf(kind, true).members
+		if IsPart(value)
+			if layout.IsByte(value.typeName) is false
+				return false
+			parts = parts + 1
+	parts >= 2 and parts <= 6
+LaneNames(kind Text) Texts
+	KindShapes(KernelSamples.Lanes).LaneNames("Rgb") is ("red", "green", "blue")
+	for KindShapes(function).Halves(function.TypeOf(kind, true))
+		value.Name

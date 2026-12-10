@@ -1,0 +1,132 @@
+has function EmitFunction
+has position Number
+constant Lines = ("has scale Number with value.Bits is 32", "Scaled(count Number) Numbers", "\tfor count", "\t\tindex * scale")
+constant Scaling = TypeCodegen("Strict/Scaling", Lines, ValueCodegen.NoTypes, List(Text)).Entry
+constant Scaled = WgslShader(EmitFunction(List(TypeEntry) + Scaling, Scaling, Scaling.methods.First), 2)
+constant Doubling = WgslShader(StepFacts.Doubling, 2)
+constant Halving = TypeCodegen("Strict/Halving", ("has numbers Numbers", "Halved BFloat16s", "\tfor numbers", "\t\tvalue / 2"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Halved = WgslShader(EmitFunction(List(TypeEntry) + Halving, Halving, Halving.methods.First), 2)
+constant Marker = "// web shaders"
+constant FloatBindings = ("@group(0) @binding(0) var<storage, read_write> output: array<f32>;", "@group(0) @binding(1) var<storage, read> numbers: array<f32>;")
+constant UnsignedBindings = ("@group(0) @binding(2) var<storage, read> places: array<u32>;", "@group(0) @binding(3) var<storage, read_write> failed: array<u32>;")
+constant Bindings = FloatBindings + UnsignedBindings
+constant NumberStruct = ("struct num { f: f32, i: i32, w: bool, d: bool }", "fn n_float(f: f32) -> num { return num(f, 0, false, false); }")
+constant WholeConversions = ("fn n_int(i: i32) -> num { return num(f32(i), i, true, true); }", "fn n_of(f: f32) -> num { let w = fract(f) == 0.0 && abs(f) < 2147483392.0; return num(f, i32(f), w, w); }")
+constant Adding = ("fn n_add(a: num, b: num) -> num { let f = a.f + b.f; if (a.w && b.w && abs(f) < 2147483392.0) { return n_int(a.i + b.i); } return n_float(f); }")
+constant Subtracting = ("fn n_sub(a: num, b: num) -> num { let f = a.f - b.f; if (a.w && b.w && abs(f) < 2147483392.0) { return n_int(a.i - b.i); } return n_float(f); }")
+constant Multiplying = ("fn n_mul(a: num, b: num) -> num { let f = a.f * b.f; if (a.w && b.w && abs(f) < 2147483392.0) { return n_int(a.i * b.i); } return n_float(f); }")
+constant Modulo = ("fn n_mod(a: num, b: num) -> num { if (a.w && b.w && b.i != 0) { return n_int(a.i % b.i); } return n_float(a.f % b.f); }")
+constant Divided = ("fn n_div(a: num, b: num) -> num {", "if (!(a.w && b.w && b.i != 0)) { return n_float(a.f / b.f); }", "let q = a.i / b.i;", "let r = a.i % b.i;")
+constant DivisionRounded = ("if (r == 0) { return n_int(q); }", "return num(a.f / b.f, select(q, q - 1, (r < 0) != (b.i < 0)), false, true);", "}")
+constant FloorLogarithm = ("fn n_floor(a: num) -> num { if (a.d) { return n_int(a.i); } return n_of(floor(a.f)); }", "fn n_Logarithm(a: num) -> num { return n_of(log(a.f)); }")
+constant Trigonometry = ("fn n_Sin(a: num) -> num { return n_of(sin(radians(a.f - 360.0 * round(a.f / 360.0)))); }", "fn n_Cos(a: num) -> num { return n_of(cos(radians(a.f - 360.0 * round(a.f / 360.0)))); }")
+constant Indexing = ("fn n_index(a: num) -> u32 { return select(u32(max(a.f, 0.0)), u32(max(a.i, 0)), a.w); }")
+constant Equality = ("fn n_equal(a: num, b: num) -> bool { if (a.w && b.w) { return a.i == b.i; } return a.f == b.f; }", "fn n_unequal(a: num, b: num) -> bool { return !n_equal(a, b); }")
+constant Ordering = ("fn n_less(a: num, b: num) -> bool { if (a.w && b.w) { return a.i < b.i; } return a.f < b.f; }", "fn n_more(a: num, b: num) -> bool { if (a.w && b.w) { return a.i > b.i; } return a.f > b.f; }")
+constant PowerSize = ("fn n_power(base: num, exponent: num) -> num {", "let size = pow(abs(base.f), exponent.f);", "let isOdd = abs(exponent.f % 2.0) == 1.0;")
+constant PowerSign = ("return n_float(select(select(size, -size, base.f < 0.0 && isOdd), 1.0, exponent.f == 0.0));", "}")
+constant Float8Check = ("fn n_float8(a: num) -> num {", "let m = min(abs(a.f), 448.0);", "let sg = select(1.0, -1.0, a.f < 0.0);")
+constant Float8Subnormal = Float8Check + "if (m < 0.015625) { return n_of(sg * round(m * 512.0) / 512.0); }"
+constant Float8Bits = ("let b = bitcast<u32>(m); let f = b & 0x7fffffu;", "let t = f + 0x7ffffu + ((f >> 20u) & 1u);")
+constant Float8Normal = Float8Bits + ("let c = (((b >> 23u) - 120u) << 3u) + (t >> 20u);", "let r = bitcast<f32>((((c >> 3u) + 120u) << 23u) | ((c & 7u) << 20u));", "return n_of(sg * r);", "}")
+constant MathOps = WholeConversions + Adding + Subtracting + Multiplying + Modulo + Divided + DivisionRounded
+constant Numbers = NumberStruct + MathOps + FloorLogarithm + Trigonometry + Indexing + Equality + Ordering + PowerSize + PowerSign + Float8Subnormal + Float8Normal
+constant Entry = ("@compute @workgroup_size(64)", "fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {", "let at = id.x + id.y * groups.x * 64u;")
+Source Text
+	Scaled.Source.StartsWith(Bindings.First)
+	Scaled.Source.IndexOf("struct num {") > 0
+	Scaled.Source.IndexOf("fn n_Cos(a: num) -> num {") > 0
+	Scaled.Source.IndexOf("abs(f) < 2147483392.0) { return n_int(a.i * b.i); }") > 0
+	Doubling.Source.StartsWith(Bindings.First)
+	if IsShaded is false
+		return ""
+	lines = Bindings + Numbers + Globals + Functions + Main
+	for lines
+		if value.StartsWith("unsupported")
+			return ""
+	Text.Combine(lines, "\n")
+IsShaded Boolean
+	Scaled.IsShaded
+	Doubling.IsShaded
+	WgslShader(StepFacts.Timing, 2).IsShaded is false
+	Halved.IsShaded
+	WgslShader(DeviceRows.Picking, 2).IsShaded
+	collection = StepEntry(function, position).Collection
+	isFloats = FloatValues(function, position).Format is in (0, 7, 9, NumberFormats.BFloat16Format, Number.SingleBits)
+	isKernel = WholeKernel(function, position).IsKernel
+	collection is in ("", "List(Number)") and isFloats and isKernel is false and GpuCheck(function, position).IsGpu
+Functions Texts
+	Doubling.Functions.First is "fn s_Rows_Twice_1(instance: num, p0: num) -> num {"
+	mutable symbols = List(Text)
+	mutable lines = List(Text)
+	for DeviceCallees(function).Devices(position + 1, function.method.LoopEndOf(position), 0)
+		if value.Symbol is not in symbols and value.method.Name is not in ("Floor", "Length")
+			symbols = symbols + value.Symbol
+			lines = lines + WgslFunction(value).Lines
+	lines
+Main Texts
+	Scaled.Main.First is "@compute @workgroup_size(64)"
+	"if (at >= places[4]) { return; }" is in Scaled.Main
+	"output[at] = r3.f;" is in Scaled.Main
+	count = "if (at >= places[" + (GpuCheck(function, position).Free.Length + 1) * 2 + "]) { return; }"
+	tail = Loaded + Started + WgslFunction(function).Statements(position + 1, function.method.LoopEndOf(position))
+	(Entry + count + WgslFunction(function).Declarations(tail) + tail) + "}"
+Loaded Texts
+	Scaled.Loaded is ("m_scale = numbers[places[0]];", "v_scale = n_of(m_scale);")
+	mutable lines = List(Text)
+	for GpuCheck(function, position).Free
+		place = "places[" + index * 2 + "]"
+		pair = "l = vec2<u32>(" + place + ", places[" + (index * 2 + 1) + "]);"
+		suffix = KernelChoice(function, position).IsDeviceList(value) then "l" else ""
+		loaded = "m_" + value + (suffix is "l" then pair else " = numbers[" + place + "];")
+		converted = suffix is "l" then "m_" + value + "l" else "n_of(m_" + value + ")"
+		lines = lines + loaded + ("v_" + value + suffix + " = " + converted + ";")
+	lines
+Globals Texts
+	WgslShader(GpuCheck.Heading.function, 2).Globals.Last is "var<private> m_weightsl: vec2<u32>;"
+	mutable lines = List(Text)
+	for GpuCheck(function, position).Free
+		lines = lines + ("var<private> m_" + value + ": f32;") + ("var<private> m_" + value + "l: vec2<u32>;")
+	lines
+Started Texts
+	Scaled.Started is ("v_index = n_int(i32(at));", "v_value = n_int(i32(at));")
+	Doubling.Started.Last is "v_value = n_of(n_item(places[0], at));"
+	WgslShader(StepFacts.Ranging, 3).Started.Last is "v_value = n_add(n_of(numbers[places[0]]), n_int(i32(at)));"
+	source = "places[" + GpuCheck(function, position).Free.Length * 2 + "]"
+	collection = StepEntry(function, position).Collection
+	isCounted = collection is ""
+	isRanged = function.method.instructions(position).payload(1) is 1
+	isRows = KernelChoice(function, position).IsRows(collection)
+	counter = isRanged then "n_add(n_of(numbers[" + source + "]), n_int(i32(at)))" else "n_int(i32(at))"
+	rowItem = "v_valuel = vec2<u32>(n_word(" + source + ", at * 2u), n_word(" + source + ", at * 2u + 1u));"
+	plainItem = "v_value = " + (isCounted then counter else "n_of(n_item(" + source + ", at))") + ";"
+	("v_index = " + counter + ";", isRows then rowItem else plainItem)
+Scripts(functions List(EmitFunction)) Text
+	WgslShader.Scripts(List(EmitFunction) + Scaled.function).StartsWith(Marker + "\n;(Module[\"strictShaders\"] ||= {})")
+	WgslShader.Scripts(List(EmitFunction) + Doubling.function).IndexOf("Rows_Doubled_1_gpu2s") > 0
+	WgslShader.Scripts(List(EmitFunction) + StepFacts.Timing) is ""
+	WgslShader.Scripts(List(EmitFunction) + Halved.function).IndexOf("Halving_Halved_") > 0
+	mutable lines = List(Text)
+	for functions
+		lines = lines + EmitShader(value)
+	lines = lines - ""
+	lines.Length is 0 then "" else Marker + "\n" + Text.Combine(lines, "\n")
+EmitShader(inspected EmitFunction) Texts
+	WgslShader.EmitShader(Scaled.function).First.IndexOf("[\"Scaling_Scaled_1_gpu2s\"] = \"@group(0)") > 0
+	WgslShader.EmitShader(Scaled.function).First.EndsWith("strictSingles\"] ||= {})[\"Scaling_Scaled_1_gpu2s\"] = [0];")
+	for inspected.method.instructions
+		if value.kind is InstructionType.LoopBegin
+			shader = WgslShader(inspected, index)
+			source = shader.Source.Replace("\n", "\\n")
+			name = "[\"" + KernelName(inspected, index).Name + "s\"] = "
+			singles = " (Module[\"strictSingles\"] ||= {})" + name + shader.Singles + ";"
+			source is "" then "" else ";(Module[\"strictShaders\"] ||= {})" + name + "\"" + source + "\";" + singles
+Singles Text
+	Scaled.Singles is "[0]"
+	Doubling.Singles is "[]"
+	free = GpuCheck(function, position).Free
+	mutable singles = List(Text)
+	for function.type.members
+		if value.Bits is Number.SingleBits and value.Name is in free
+			singles = singles + (free.Index(value.Name) to Text)
+	"[" + Text.Combine(singles, ", ") + "]"

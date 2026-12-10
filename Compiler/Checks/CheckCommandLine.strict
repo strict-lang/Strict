@@ -1,0 +1,48 @@
+has logger
+constant NativeOnly = ("IsVm Boolean", "\tNativeOnly.IsVm", "\tProcess.Current.executable.EndsWith(\".test.exe\") is false")
+constant Good = ("has number", "Twice Number", "\tGood(2).Twice is 4", "\tnumber * 2")
+constant Long = "\tnumber * 2 + 0 * 1111111111 + 0 * 2222222222 + 0 * 3333333333 + 0 * 4444444444 + 0 * 5555555555 + 0 * 66"
+constant Bad = ("has number", "Twice Number", "\tBad(2).Twice is 4", Long)
+constant Shadowing = ("has logger", "Run", "\tlogger.Log(1)")
+constant Listing = List(Text) + "logger.Log(Json(\"[1, 2]\").Values to Text)"
+constant SquareSum = ("has number", "Result Number", "\tSquareSum(3).Result is 14", "\tfor Range(1, number + 1)", "\t\tvalue * value")
+constant Squaring = List(Text) + "logger.Log(\"=\" + SquareSum(3).Result)"
+constant BuildSeconds = 120
+Run Number
+	folder = "Examples/CommandLineCheck" + 1000000.Random.Floor
+	outside = Directory.Temporary + "/CommandLineCheck" + 1000000.Random.Floor
+	Prepare(folder, outside)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/NativeOnly.strict", BuildSeconds)
+	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", BuildSeconds)
+	listed = Process.RunTool(CheckTests.Tool, "run " + folder + "/Scripts/Listing.strict", BuildSeconds)
+	squared = Process.RunTool(CheckTests.Tool, "run \"" + outside + "/Squaring.strict\"", BuildSeconds)
+	cleaned = Directory.Delete(folder) is not Error and Directory.Delete(outside) is not Error
+	problem = Problem(built.exitCode, checked.Output, listed.Output + "\n" + squared.Output)
+	if problem is not ""
+		return Error(problem + " with " + CheckTests.Tool)
+	if cleaned is false
+		return Error("FolderNotDeleted: " + folder + " or " + outside)
+	logger.Log("CheckCommandLine passed: build fails on native test failures, check takes every file, run sees its folder")
+	0
+Problem(built Number, checked Text, ran Text) Text
+	CheckCommandLine.Problem(1, "Bad.strict:line 4", "(1, 2)\n=14") is ""
+	CheckCommandLine.Problem(0, "", "").StartsWith("NativeTestFailureBuilt")
+	CheckCommandLine.Problem(1, "Bad.strict:line 4", "=14").StartsWith("ScriptFolderShadowsBaseType")
+	CheckCommandLine.Problem(1, "Bad.strict:line 4", "(1, 2)").StartsWith("OutsideScriptTypeNotLinked")
+	if built is 0
+		return "NativeTestFailureBuilt: a test failing natively did not fail strict build"
+	if "Bad.strict:line" is not in checked
+		return "LaterFileNotChecked: strict check of two files did not check the second"
+	if "(1, 2)" is not in ran
+		return "ScriptFolderShadowsBaseType: a program Numbers beside a script broke Json.Values in strict run"
+	"=14" is in ran then "" else "OutsideScriptTypeNotLinked: strict run of a script outside the folder missed its type"
+Prepare(folder Text, outside Text) slow
+	Directory.Create(folder + "/Scripts")
+	Directory.Create(outside)
+	File(folder + "/NativeOnly.strict").Write(NativeOnly)
+	File(folder + "/Good.strict").Write(Good)
+	File(folder + "/Bad.strict").Write(Bad)
+	File(folder + "/Scripts/Numbers.strict").Write(Shadowing)
+	File(folder + "/Scripts/Listing.strict").Write(Listing)
+	File(outside + "/SquareSum.strict").Write(SquareSum)
+	File(outside + "/Squaring.strict").Write(Squaring)

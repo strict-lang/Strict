@@ -1,0 +1,79 @@
+has tokens Texts
+constant Assigned = "="
+constant Statement = "!"
+constant Statements = ("if", "for", "let", "mutable", "constant", "return", "else")
+constant Showing = TokenUses(("Show", "(", "1", ",", "ticker", ",", "a", ")", "+", "ticker", ".", "Next"))
+constant Handing = TokenUses(("a", ".", "Show", "(", "Pair", "(", "1", ",", "2", ")", ",", "ticker", ")"))
+Of(name Text) Texts
+	Showing.Of("ticker") is ("Show@1", "Next") and Handing.Of("ticker") is (".Show@1")
+	TokenUses("ticker", "=", "a", ".", "ticker").Of("ticker") is ("=")
+	TokenUses("ticker", "(", "0", ")", "=", "1").Of("ticker") is ("=")
+	TokenUses("a", "=", "ticker").Of("ticker").Length is 0
+	TokenUses("a", ".", "ticker", ".", "Next").Of("ticker").Length is 0
+	for tokens
+		use = value is name and Token(index - 1) is not "." then Use(index) else ""
+		if use is not ""
+			use
+Use(at Number) Text
+	Showing.Use(9) is "Next" and Showing.Use(6) is "Show@2" and Showing.Use(8) is ""
+	TokenUses("ticker", ".", "count").Use(0) is "" and TokenUses("ticker", ".").Use(0) is ""
+	TokenUses("x", "is", "1").Use(0) is "" and TokenUses("a", "+", "Next").Use(0) is ""
+	TokenUses("ticker", "+", "x", "=", "1").Use(2) is ""
+	TokenUses("ticker", ".", "Next").Use(0) is "!Next"
+	TokenUses("Show", "(", "ticker", "+", "1", ")").Use(2) is ""
+	TokenUses("Show", "(", "1", "+", "ticker", ")").Use(4) is ""
+	TokenUses("Show", "(", "ticker", ")").Use(2) is "Show@0"
+	if at is 0 and Assigned is in tokens
+		return Assigned
+	called = Token(at + 1) is "." then Token(at + 2) else ""
+	if called.Lower is not called
+		return at is 0 then Statement + called else called
+	isHanded = Token(at - 1) is in ("(", ",") and Token(at + 1) is in (")", ",")
+	isHanded then Hand(at) else ""
+Hand(at Number) Text
+	Showing.Hand(4) is "Show@1" and Handing.Hand(11) is ".Show@1" and Handing.Hand(6) is "Pair@0"
+	TokenUses("(", "a", ",", "b", ")").Hand(3) is "" and TokenUses("a", ",", "b").Hand(2) is ""
+	TokenUses("list", "(", "a", ")").Hand(2) is ""
+	open = Open(at)
+	callee = Token(open - 1)
+	if open < 1 or callee.Lower is callee
+		return ""
+	(Token(open - 2) is "." then "." else "") + callee + "@" + Commas(open, at)
+Open(at Number) Number
+	Showing.Open(6) is 1 and Handing.Open(11) is 3 and Handing.Open(0) is -1
+	mutable depth = 0
+	for at
+		token = tokens(at - 1 - index)
+		if token is "(" and depth < 1
+			return at - 1 - index
+		depth = depth + (token is ")" then 1 else token is "(" then -1 else 0)
+	Number.NotFound
+Commas(open Number, at Number) Number
+	Showing.Commas(1, 6) is 2 and Handing.Commas(3, 11) is 1 and Showing.Commas(1, 2) is 0
+	mutable depth = 0
+	mutable count = 0
+	for Range(open + 1, at)
+		token = tokens(value)
+		count = count + (token is "," and depth < 1 then 1 else 0)
+		depth = depth + (token is "(" then 1 else token is ")" then -1 else 0)
+	count
+Token(at Number) Text
+	Showing.Token(0) is "Show" and Showing.Token(-1) is "" and Showing.Token(12) is ""
+	at >= 0 and at < tokens.Length then tokens(at) else ""
+Called Texts
+	Handing.Called is ("Pair()") and TokenUses("a", "+", "b").Called.Length is 0
+	TokenUses("a", "\"Text\"").Called.Length is 0 and TokenUses("a", ".", "Next").Called.Length is 0
+	for tokens
+		if value.Lower is not value and value.StartsWith("\"") is false and Token(index - 1) is not "."
+			value + "()"
+Name(names Texts) Texts
+	Showing.Name(("a", "ticker")) is ("a:Show@2", "ticker:Show@1", "ticker:Next")
+	for name, use in names, Of(name)
+		name + ":" + use
+IsTest Boolean
+	TokenUses("Twice", "is", "2").IsTest and TokenUses("a", "<", "2").IsTest
+	TokenUses("a", ">", "2").IsTest and TokenUses("a", "<=", "2").IsTest and TokenUses("a", ">=", "2").IsTest
+	TokenUses("a", "=", "b", "is", "2").IsTest is false and TokenUses("if", "a", "is", "2").IsTest is false
+	TokenUses("a", "+", "2").IsTest is false
+	isCompared = "is" is in tokens or "<" is in tokens or ">" is in tokens or "<=" is in tokens or ">=" is in tokens
+	isCompared and tokens.First is not in Statements and Token(1) is not Assigned

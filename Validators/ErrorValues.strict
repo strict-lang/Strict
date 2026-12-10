@@ -23,6 +23,9 @@ Raise(line Text) Text
 	Reading.Raise(Reading.lines(1)) is "FileNotFound" and Seeding.Raise(Seeded(1)) is ""
 	Seeding.Raise(Seeded(3)) is "InvalidSeed" and Detailed.Raise(Detailed.lines(1)) is ""
 	Seeding.Raise("\tError(\"Missing\")") is "Missing" and Seeding.Raise("\tlet x = Error(\"Missing\")") is ""
+	Seeding.Raise("\tseed < 0 then Error(\"InvalidSeed\") else Twister") is "InvalidSeed"
+	Seeding.Raise("\tError(\"Missing\" + path)") is "" and Seeding.Raise("\tError(\"Not found\")") is ""
+	Seeding.Raise("\tError(\"Missing:path\")") is ""
 	at = line.IndexOf("Error(\"")
 	if at < 0
 		return ""
@@ -34,6 +37,7 @@ Raise(line Text) Text
 Condition(at Number) Text
 	Reading.Condition(1) is "\tFile(path).Exists" and Seeding.Condition(3) is "\tif seed < 0"
 	Other.Condition(4) is "" and Seeding.Condition(4) is ""
+	ErrorValues(("Run(seed Number)", "\tif seed < 0", "\t\tx", "\t\treturn Error(\"X\")")).Condition(3) is "\tif seed < 0"
 	split = lines(at).IndexOf(" then ")
 	if split >= 0
 		return lines(at).Substring(0, split)
@@ -57,6 +61,7 @@ SelectValue(header HeaderTokens) Texts
 Known(at Number) Text
 	Reading.Known(1) is "path" and Seeding.Known(3) is "seed" and Seeding.Known(1) is ""
 	Other.Known(2) is "" and Detailed.Known(1) is ""
+	ErrorValues(("Read(path Text) Data", "\tif path is Error", "\t\treturn Error(\"Failed\")")).Known(2) is ""
 	condition = Condition(at).Trim
 	if Raise(lines(at)) is "" or condition.IndexOf(" is Error") >= 0
 		return ""
@@ -70,6 +75,7 @@ IsDirect(used Texts, name Text) Boolean
 	Reading.IsDirect(("File", "(", "path", "+", "x", ")"), "path") is false
 	Reading.IsDirect(("x", "+", "path"), "path") is false and Reading.IsDirect(List(Text) + "path", "path")
 	Reading.IsDirect(("a", "+", "path", "or", "path", "is", "b"), "path")
+	Reading.IsDirect(("path", "x", "+"), "path")
 	for used
 		isJoined = index > 0 and used(index - 1) is "+" or index + 1 < used.Length and used(index + 1) is "+"
 		if value is name and isJoined is false

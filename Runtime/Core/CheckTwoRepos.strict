@@ -1,0 +1,112 @@
+constant Root = "obj/TestTwoRepos"
+constant RepoOne = Root + "/RepoOne"
+constant RepoTwo = Root + "/RepoTwo"
+constant BinDir = Root + "/ServerBin"
+constant BinExe = BinDir + "/strict.exe"
+constant BinOld = BinDir + "/strict.old.exe"
+constant BinSources = BinDir + "/obj/Strict.sources"
+constant SwapTarget = Root + "/SwapTarget/CheckSwap.strict"
+constant GoodSwap = ("has number", "Go Number", "	CheckSwap(1).Go is 1", "	number")
+constant BadSwap = ("has number", "Go Number", "	CheckSwap(1).Go is 2", "	number")
+constant FirstAmount = 11
+constant SecondAmount = 22
+constant EditedAmount = 99
+constant OldStamp = 101
+constant NewStamp = 202
+constant DeleteTries = 30
+constant TwoReposEnv = " && set STRICT_SERVER=&& set STRICT_SLOT=tworepos&& \""
+Run Number
+	CheckAll
+	0
+CheckAll slow
+	Reset
+	CheckSameNamedFolders
+	CheckReplacedExecutable
+	AwaitDeleted(BinOld)
+	Directory.Delete(Root)
+Reset slow
+	if Directory.Exists(Root)
+		Directory.Delete(Root)
+	for (RepoOne + "/.git", RepoTwo + "/.git", BinDir + "/obj", Root + "/SwapTarget/.git")
+		Directory.Create(value)
+	for (RepoOne + "/Core", RepoOne + "/App", RepoTwo + "/Core", RepoTwo + "/App")
+		Directory.Create(value)
+CheckSameNamedFolders slow
+	SeedRepo(RepoOne, "OnlyOne", "OnlyTwo", FirstAmount)
+	SeedRepo(RepoTwo, "OnlyTwo", "OnlyOne", SecondAmount)
+	CheckCache.CopyTime(RepoOne + "/Core/Shared.strict", RepoTwo + "/Core/Shared.strict")
+	CheckCache.CopyTime(RepoOne + "/Core", RepoTwo + "/Core")
+	CheckTests.CheckPass(InRepo(RepoOne, "test App/Client.strict unit"), "All tests passed", "RepoOneFirst")
+	CheckTests.CheckPass(InRepo(RepoTwo, "test App/Client.strict unit"), "All tests passed", "RepoTwoFirst")
+	CheckTests.CheckFail(InRepo(RepoOne, "test App/Wrong.strict unit"), "OnlyTwo", "RepoOneRefusesTwo")
+	CheckTests.CheckFail(InRepo(RepoTwo, "test App/Wrong.strict unit"), "OnlyOne", "RepoTwoRefusesOne")
+	edited = ("has number", "OnlyOne Number", "	Shared(0).OnlyOne is " + EditedAmount, "	" + EditedAmount)
+	File(RepoOne + "/Core/Shared.strict").Write(edited)
+	CheckTests.CheckFail(InRepo(RepoOne, "test App/Client.strict unit"), "1 tests failed", "RepoOneEdited")
+	CheckTests.CheckPass(InRepo(RepoTwo, "test App/Client.strict unit"), "All tests passed", "RepoTwoIsolated")
+SeedRepo(repo Text, own Text, other Text, amount Number) slow
+	shared = repo + "/Core/Shared.strict"
+	File(shared).Write(("has number", own + " Number", "	Shared(0)." + own + " is " + amount, "	number + " + amount))
+	clientLines = ("has number", "Use Number", "	Client(0).Use is " + amount, "	Shared(number)." + own)
+	File(repo + "/App/Client.strict").Write(clientLines)
+	File(repo + "/App/Wrong.strict").Write(("has number", "Use Number", "	Wrong(0).Use is 1", "	Shared(number)." + other))
+	CheckRefusal.Backdate(shared)
+	CheckRefusal.Backdate(repo + "/Core")
+InRepo(repo Text, arguments Text) ProcessResult slow
+	tool = TypeSource.Absolute(Process.Find(CheckTests.Tool).executable).Replace("/", "\\")
+	folder = TypeSource.Absolute(repo).Replace("/", "\\")
+	Process.RunTool(Process.Variable("ComSpec"), "/c cd /d \"" + folder + "\"" + TwoReposEnv + tool + "\" " + arguments)
+CheckReplacedExecutable slow
+	sourceExe = TypeSource.Absolute(Process.Find(CheckTests.Tool).executable)
+	strictRoot = " \"" + TypeSource.Absolute(".") + "\""
+	CopyBinary(sourceExe, BinExe, OldStamp)
+	File(SwapTarget).Write(GoodSwap)
+	CheckTests.CheckPass(RunSwapped("test " + SwapTarget + strictRoot + " unit"), "All tests passed", "BeforeReplaceVm")
+	CheckTests.CheckPass(RunSwapped("test " + SwapTarget + strictRoot + " unit native"), "", "BeforeReplaceNative")
+	portBefore = ServerPort
+	SealForOldStamp
+	ReplaceRunning(sourceExe)
+	VerifyReplaced(portBefore, strictRoot)
+ServerPort Text slow
+	files = Directory.Files(BinDir + "/obj", "strict.server*")
+	files.Length is 0 then "" else File(files.First).ReadText.Trim
+SealForOldStamp slow
+	home = BinaryFile("./" + SwapTarget)
+	entries = home.Unpack(File(home.Path).ReadBytes)
+	names = EntryDecoder.Of(entries.First.content).names
+	File(SwapTarget).Write(BadSwap)
+	stamped = BinarySources(home.Root(names)).Stamped
+	ownHash = BinarySources.Hash(home.source)
+	header = EntryNames(names).Integers + TypeEntry.FormatVersion + OldStamp + stamped.stamps + ownHash
+	home.Save(home.Pack(header, home.Types(entries), List(Text)))
+VerifyReplaced(portBefore Text, strictRoot Text) slow
+	CheckTests.CheckFail(RunSwapped("test " + SwapTarget + strictRoot + " unit"), "1 tests failed", "AfterReplaceVm")
+	portAfter = ServerPort
+	if portBefore is "" or portAfter is "" or portAfter is portBefore
+		return Error("ReplacedServerKeptOldPort: " + portBefore + " -> " + portAfter)
+	failed = RunSwapped("test " + SwapTarget + strictRoot + " unit native")
+	CheckTests.CheckFail(failed, "1 tests failed", "AfterReplaceNative")
+	ignore(RunSwapped("stop"))
+ReplaceRunning(sourceExe Text) slow
+	File(BinOld).Delete
+	if File(BinExe).Rename(BinOld) is Error
+		return Error("RunningExeNotRenamed")
+	CopyBinary(sourceExe, BinExe, NewStamp)
+	CheckCache.CopyTime(BinOld, BinExe)
+	File(BinSources).Write((NewStamp to Text) + "\n" + File(BinExe).Modified)
+CopyBinary(sourceExe Text, targetExe Text, stamp Number) slow
+	command = "Copy-Item -LiteralPath '" + sourceExe + "' -Destination '" + targetExe + "' -Force"
+	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
+		return Error("BinaryCopyFailed")
+	File(BinSources).Write((stamp to Text) + "\n" + File(targetExe).Modified)
+RunSwapped(arguments Text) ProcessResult slow
+	exe = TypeSource.Absolute(BinExe).Replace("/", "\\")
+	line = "/c set STRICT_SERVER=&& set STRICT_SLOT=swap&& \"" + exe + "\" " + arguments
+	Process.RunTool(Process.Variable("ComSpec"), line)
+AwaitDeleted(path Text) slow
+	for Range(0, DeleteTries)
+		if File(path).Exists is false
+			return
+		File(path).Delete
+		if File(path).Exists
+			Process.Wait(0.1)

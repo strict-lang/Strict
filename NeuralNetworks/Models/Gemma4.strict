@@ -28,7 +28,7 @@ Blocks(model Gguf) List(Gemma4Block) slow
 	Tiny.Blocks(Gemma4Block.Model).Last.source is 2
 	for model.Value("gemma4.block_count") to Number
 		Gemma4Block.Loaded(model, index)
-Step(token Number, position Number) Gemma4 slow
+Step(token Number, position Number) Gemma4 native
 	Tiny.Step(0, 0).hidden.Length is 16
 	Tiny.Step(0, 0).Step(4, 1).Step(5, 2).Next is 9
 	Steps(List(Number) + token, List(Number) + position)
@@ -37,7 +37,7 @@ Steps(chosen Numbers, positions Numbers, sequences = 1) Gemma4 native
 	Tiny.Steps(Prompt, (0, 1, 2)).Steps((9, 2, 13, 2), (3, 4, 5, 6)).Next is 1
 	input = Embed(chosen)
 	Forwarded(input, Enter(chosen, input), positions, sequences)
-Prefilled(prompt Numbers, start Number) Gemma4 slow
+Prefilled(prompt Numbers, start Number) Gemma4 native
 	Tiny.Prefilled((0, 4, 5, 9, 2), 0).Next is 13
 	Steps(prompt, Qwen3.Positions(start, prompt.Length))
 Copies(count Number) Gemma4 native
@@ -88,7 +88,7 @@ Embed(chosen Numbers) Numbers
 	width = norm.Length
 	for chosen.Length * width
 		tokens(chosen((index / width).Floor))(index % width) * width.SquareRoot
-Enter(chosen Numbers, input Numbers) Numbers slow
+Enter(chosen Numbers, input Numbers) Numbers native
 	Tiny.Enter(Prompt, Start).Length is 72
 	size = lifted.Length
 	projected = Batch(lifting.weights, Layer.Unbiased).Sums(input)

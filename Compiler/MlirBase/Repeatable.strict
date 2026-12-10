@@ -1,0 +1,42 @@
+has function EmitFunction
+constant Steady = ("Number", "Text", "Character", "Boolean", "List", "Dictionary", "Range", "Byte", "HashCode", "Error", "Any")
+constant Rolled = Repeatable.Calling(("Strict/Number", "Random", "Strict/Number"))
+IsChanging Boolean
+	Repeatable(Reuse.Counting).IsChanging is false and Rolled.IsChanging
+	Repeatable.Calling(("Strict/File", "ReadText", "Strict/Text")).IsChanging
+	Repeatable.Calling(("Strict/Directory", "Files", "Strict/List(Strict/Text)")).IsChanging
+	Repeatable.Calling(("Strict/Process", "Elapsed", "Strict/Number")).IsChanging
+	Repeatable.Calling(("Strict/Time", "Now", "Strict/Number")).IsChanging
+	Repeatable.Calling(("Strict/Networking/Socket", "Receive", "Strict/Text")).IsChanging
+	Repeatable.Calling(("Strict/Runtime/Threads", "Join", "Strict/Number")).IsChanging
+	Repeatable.Calling(("Strict/Text", "Length", "Strict/Number")).IsChanging is false
+	Repeatable(EmitFunction(Reuse.Counting, type = ChangeMap.Ticker, method = ChangeMap.Next)).IsChanging
+	if ChangeMap(function, 0).Names(function.method).Length > 0 or function.IsForeign or Purity(function, 0).IsGateway
+		return true
+	for function.method.instructions
+		if value.kind is InstructionType.Print or value.kind is InstructionType.Invoke and IsCallChanging(index)
+			return true
+	false
+IsCallChanging(at Number) Boolean
+	Rolled.IsCallChanging(0) and Rolled.IsCallChanging(1) is false
+	Repeatable.Calling(("Strict/Unknown", "Go", "Strict/Number")).IsCallChanging(0)
+	Repeatable.Calling(("Strict/List(Strict/Number)", "Random", "Strict/Number")).IsCallChanging(0)
+	Repeatable.Calling(("Strict/List(Strict/Number)", "Sum", "Strict/Number")).IsCallChanging(0) is false
+	texts = function.method.instructions(at).texts
+	short = TypeEntry.ShortName(texts(0)).Split("(").First
+	if texts(1).IndexOf("Random") >= 0 or short is in Reuse.Changing
+		return true
+	isValue = short is in Steady or texts(1) is in ("from", "to")
+	isValue is false and HasBodies(CalleeGraph(function.types).Call(function, at)) is false
+HasBodies(callees List(EmitFunction)) Boolean
+	Rolled.HasBodies(List(EmitFunction)) is false and Rolled.HasBodies(List(EmitFunction) + Rolled.function)
+	Rolled.HasBodies((Rolled.function, ForeignCall.Adder)) is false
+	for callees
+		if value.IsForeign or value.method.instructions.Length is 0
+			return false
+	callees.Length > 0
+Calling(texts Texts) Repeatable
+	Repeatable.Calling(("Strict/Time", "Now", "Strict/Number")).function.method.instructions.Length is 3
+	called = InstructionEntry.Invoke(0, texts, List(Number), -1)
+	method = MethodEntry(TailCalls.Counting, instructions = (called, TailCalls.Again, InstructionEntry.Return(1)))
+	Repeatable(EmitFunction(Reuse.Counting, method = method))

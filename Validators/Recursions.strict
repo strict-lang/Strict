@@ -12,6 +12,8 @@ constant Making = Recursions(("Rest(number) Number", "	number is 0 then 0 else R
 constant ParsedCall = ("Parsed", "(", ")")
 constant Chained = Recursions(("A Number", "\tB", "B Number", "\tlet y = Xx","\ty", "D Number", "\tD"), "T")
 constant Placing = Recursions(("Placed Boolean", "\tRecursions(1).Placed", "Run", "\tPlaced"), "Recursions")
+constant Assigning = ("has number", "constant Sample = Shape(1)", "Area Number", "\tarea = Sample.Area", "\tarea is 1")
+constant Assigned = Recursions(Assigning, "Shape")
 constant Halving = Recursions(("Count(number) Number", "\tCount(5000) is 5000", "\t1 + Count(number - 2)"), "R")
 Issues List(ValidationIssue)
 	Looping.Issues.Length is 1
@@ -23,13 +25,26 @@ Endless List(ValidationIssue)
 	Looping.Endless.Length is 0 and Making.Endless.Length is 0
 	Recursions(("+(other) Path", "\tPath(text + other)"), "Path").Endless.Length is 0
 	Recursions(("Loaded(path Text) Terrain", "\tTerrain(Mesh.Loaded(path))"), "Terrain").Endless.Length is 0
+	Recursions(("Steering(a Number, b Number) Number", "\tSteering(1, 2).Delta(a, b)"), "Rocket").Endless.Length is 0
 	Recursions(("", "\tx"), "R").Endless.Length is 0 and Recursions(("", "\tx"), "R").Deep.Length is 0
 	for lines
 		if TypeShape(lines).IsMethodHeader(value) then FileCheck.LastLine(lines, index) is index + 1 else false
 			method = Tokenizer(value).Tokens.First
 			only = Tokenizer(lines(index + 1).Trim).Tokens
-			if method(0).Lower is not method(0) and method is in Call(only) and "then" is not in only
+			isSelf = method(0).Lower is not method(0) and method is in Call(only) and IsChainedType(method, only) is false
+			if isSelf and "then" is not in only
 				ValidationIssue("OnlyLineCallsItself", method + Hint, index + 2)
+IsChainedType(method Text, only Texts) Boolean
+	Looping.IsChainedType("Steering", Tokenizer("Steering(1, 2).Delta(a)").Tokens)
+	Looping.IsChainedType("Steering", Tokenizer("Steering(1, 2) is 3").Tokens) is false
+	if "is" is in only or only.Length < 5 or only.First is not method or only(1) is not "("
+		return false
+	mutable depth = 0
+	for Range(1, only.Length - 1)
+		depth = only(value) is "(" then depth + 1 else (only(value) is ")" then depth - 1 else depth)
+		if depth is 0
+			return only(value + 1) is "."
+	false
 Deep List(ValidationIssue)
 	Counting.Deep.First to Text is "DeepRecursion: Count nests 5000 calls" + DeepHint
 	Placing.Deep.Length is 0
@@ -98,9 +113,29 @@ Using(name Text, tokens Texts, visited Texts) Text
 		if TypeShape(lines).IsMethodHeader(value) and Tokenizer(value).Tokens.First is in called
 			method = Tokenizer(value).Tokens.First
 			body = Tokenizer(Duplicates.Implementation(lines, index)).Tokens
-			if method is not in visited and (name is in Call(body) or Using(name, body, visited + method) is not "")
-				return method
+			if FitsArity(value, method, tokens) and method is not in visited
+				if name is in Call(body) or Using(name, body, visited + method) is not ""
+					return method
 	""
+FitsArity(header Text, method Text, tokens Texts) Boolean
+	Looping.FitsArity("Parsed(line Text) Splash", "Parsed", Tokenizer("Parsed(\"a\")").Tokens)
+	Looping.FitsArity("Size(ghosts Number) Size", "Size", Tokenizer("Size(1, 2)").Tokens) is false
+	at = tokens.Index(method)
+	limit = HeaderTokens(Tokenizer(header).Tokens).ParameterNames.Length
+	if at < 0 or at + 1 >= tokens.Length or tokens(at + 1) is not "("
+		return limit is 0
+	ArgumentCount(tokens, at + 1) <= limit
+ArgumentCount(tokens Texts, open Number) Number
+	Looping.ArgumentCount(Tokenizer("Size(1, 2)").Tokens, 1) is 2
+	Looping.ArgumentCount(Tokenizer("Size()").Tokens, 1) is 0
+	mutable depth = 0
+	mutable commas = 0
+	for Range(open, tokens.Length)
+		depth = tokens(value) is "(" then depth + 1 else (tokens(value) is ")" then depth - 1 else depth)
+		if depth is 0
+			return value is open + 1 then 0 else commas + 1
+		commas = depth is 1 and tokens(value) is "," then commas + 1 else commas
+	commas + 1
 Call(tokens Texts) Texts
 	"Parsed" is not in Looping.Call(("Other", ".", "Parsed", "Make"))
 	"Blood" is in Looping.Call(("Splash", ".", "Blood"))
@@ -125,7 +160,7 @@ IsOwn(tokens Texts, position Number) Boolean
 	instance is typeName or instance is ")" and tokens.First is typeName
 Lets List(ValidationIssue)
 	Measuring.Lets.First to Text is "LetCallsItself: Area" + LetHint
-	Placing.Lets.Length is 0
+	Placing.Lets.Length is 0 and Assigned.Lets.Length is 1
 	Recursions(("Area Number", "	let area = Other.Area", "	area"), "Shape").Lets.Length is 0
 	Recursions(("constant Sample = Shape(1)", "Area Number", "\tSample.Area is 1", "\t1"), "Shape").Lets.Length is 0
 	mutable method = ""

@@ -1,0 +1,48 @@
+has lines Texts
+constant Rule = "ParameterCountMustNotExceedFour"
+constant Most = 4
+constant CommandLine = ("Text", "Number", "Boolean", "Texts")
+constant Five = ParameterLimit(("Go(one, two, three, four, five) Number", "\tone"))
+constant Nested = ParameterLimit(("Go(one Dictionary(Text, Number), two List(Couple(Number, Text)), three, four)", "\tone"))
+constant Defaulted = ParameterLimit(("Go(one, two, three, four, five = (1, 2), six = \"a, b\")", "\tone"))
+constant Listed = ParameterLimit(("Go(one Numbers with value > 0, two, three, four, five, six = 5)", "\tone"))
+constant Started = ParameterLimit(("Run(one Text, two Number, three Boolean, four Texts, five = 5, six Text)", "\tone"))
+constant Modeled = ParameterLimit(("Run(hidden Numbers, curves Numbers, starts Numbers, first Number, last Number)", "\tfirst"))
+constant Called = ParameterLimit(("has name = \"Go(one, two, three, four, five)\"", "Go(one) Number", "\tGo(1, 2, 3, 4, 5) is 1", "\tone"))
+Issues ValidationIssues
+	Five.Issues.First to Text is Rule + ": Go has 5"
+	ParameterLimit(("has a", "Sum(one, two, three, four, five) Number")).Issues.First.Line is 2
+	Nested.Issues.Length is 0 and Defaulted.Issues.Length is 0 and Called.Issues.Length is 0
+	Listed.Issues.First to Text is Rule + ": Go has 5"
+	Started.Issues.Length is 0 and Modeled.Issues.First to Text is Rule + ": Run has 5"
+	ParameterLimit(("from(one, two, three, four, five, six)", "\tone")).Issues.First to Text is Rule + ": from has 6"
+	ParameterLimit(Five.lines + Five.lines).Issues.Length is 2
+	shape = TypeShape(lines)
+	for lines
+		if shape.IsMethodHeader(value)
+			header = HeaderTokens(Tokenizer(value).Tokens)
+			required = CountRequired(header)
+			if required > Most and IsCommandLine(header) is false
+				ValidationIssue(Rule, header.tokens.First + " has " + required, index + 1)
+CountRequired(header HeaderTokens) Number
+	Five.CountRequired(HeaderTokens(Tokenizer("Go(one, two = 1)").Tokens)) is 1
+	Five.CountRequired(HeaderTokens(Tokenizer("Go").Tokens)) is 0
+	mutable count = 0
+	for header.ParametersEnd
+		if header.IsParameterStart(index) and IsDefaulted(header, index) is false
+			count = count + 1
+	count
+IsDefaulted(header HeaderTokens, start Number) Boolean
+	Five.IsDefaulted(HeaderTokens(Tokenizer("Go(one = 1, two)").Tokens), 2)
+	Five.IsDefaulted(HeaderTokens(Tokenizer("Go(one = 1, two)").Tokens), 6) is false
+	Five.IsDefaulted(HeaderTokens(Tokenizer("Go(one Dictionary(Text, Number) = 1)").Tokens), 2)
+	Five.IsDefaulted(HeaderTokens(Tokenizer("Go(one Number = 1)").Tokens), 2)
+	for Range(start + 1, header.ParametersEnd)
+		if header.tokens(value) is in ("=", ",") and header.Depth(value) is 1
+			return header.tokens(value) is "="
+	false
+IsCommandLine(header HeaderTokens) Boolean
+	Five.IsCommandLine(HeaderTokens(Tokenizer("Run(path Text, count = 5)").Tokens))
+	Five.IsCommandLine(HeaderTokens(Tokenizer("Go(path Text)").Tokens)) is false
+	Five.IsCommandLine(HeaderTokens(Tokenizer("Run(rows Numbers)").Tokens)) is false
+	header.tokens.First is "Run" and (header.ParameterTypes - CommandLine).Length is 0

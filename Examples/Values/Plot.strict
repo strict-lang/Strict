@@ -1,0 +1,14 @@
+has Movable
+mutable side Number
+mutable label Text
+Slide(amount Number) Number
+	Plot(1, "a").Slide(5) is 5
+	side = amount
+	side
+Rename(next Text) Text
+	Plot(1, "a").Rename("b") is "b1"
+	label = next
+	label + side
+Area Number
+	Plot(3, "a").Area is 9
+	side * side

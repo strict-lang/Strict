@@ -10,16 +10,19 @@ constant Target = " -target wasm32-unknown-emscripten -fignore-exceptions -Wno-o
 constant Lowering = " -mllvm -combiner-global-alias-analysis=false -mllvm -enable-emscripten-sjlj -mllvm -disable-lsr"
 constant LinkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-mllvm,-enable-emscripten-sjlj -Wl,-mllvm,-disable-lsr"
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + LinkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
-constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
+constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
 Link(base Text, executable Text) Text
 	Missing.Link("Compiler/output/missing", "missing.html").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
 	if compiled is not ""
 		return compiled
+	folder = Release(base).Parent
 	sources = NativeSources(tools.natives).Objects(Platform.Web, tools.root)
 	page = " --shell-file " + tools.Quote(Shell(base))
-	Release(base).Creat(Path(executable).PathOnly.text)
-	inputs = tools.PartObjects(base + ".web") + sources + Script(base) + page + Runtime
+	built = Path(executable).PathOnly.text
+	Release(base).Creat(built)
+	content = built is not "" and Directory.Exists(built + "/Content") then built else folder
+	inputs = tools.PartObjects(base + ".web") + sources + Preload(content, base) + Script(base) + page + Runtime
 	output = " -o " + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Optimize(executable)
@@ -61,13 +64,14 @@ Favicons(page Text, icon Text) Text
 	linked then page else page.Replace("</head>", "<link rel=\"icon\" href=\"" + icon + "\"></head>")
 Patch(mlir Text) Text
 	WebBuild.Patch("  llvm.func @malloc(i64) -> !llvm.ptr\n  llvm.call @malloc(%b)") is "  llvm.call @strict_c_malloc(%b)"
-	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + MlirParameters.ReadScope) is "  llvm.func @free(!llvm.ptr)"
+	WebBuild.Patch("  llvm.func @memcmp(i64)\n  llvm.call @memcmp(%a)") is "  llvm.call @strict_c_memcmp(%a)"
+	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + ParameterSlots.ReadScope) is "  llvm.func @free(!llvm.ptr)"
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
-	WebBuild.Patch(MlirEntry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
+	WebBuild.Patch(Entry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
 	mutable kept = List(Mutable(Text))
 	for mlir.Lines
 		if Declare(value) is not in Sizes
-			kept.Add(value.Replace(MlirParameters.ReadScope, "").Replace(MlirParameters.WriteScope, ""))
+			kept.Add(value.Replace(ParameterSlots.ReadScope, "").Replace(ParameterSlots.WriteScope, ""))
 	mutable sized = Text.Combine(kept, "\n")
 	for Sizes
 		sized = sized.Replace("@" + value + "(", "@strict_c_" + value + "(")
@@ -75,7 +79,7 @@ Patch(mlir Text) Text
 Declare(line Text) Text
 	WebBuild.Declare("  llvm.func @malloc(i64) -> !llvm.ptr") is "malloc"
 	WebBuild.Declare("    %a = llvm.call @malloc(%b)") is ""
-	constant start = MlirGpu.FunctionStart
+	constant start = GpuEmit.FunctionStart
 	line.StartsWith(start) then line.Substring(start.Length, line.IndexOf("(") - start.Length) else ""
 BuildShaders(program Text, base Text, isWritten Boolean) Text
 	WebBuild.BuildShaders("module {\n}", "Compiler/output/Unshaded", true) is "module {\n}"
@@ -99,6 +103,27 @@ Runtime Text
 Script(base Text) Text
 	Missing.Script("Compiler/output/missing") is ""
 	File(base + ".shaders.js").Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
+Preload(folder Text, base Text) Text
+	Missing.Preload("Compiler/output/missing", "Compiler/output/missing") is ""
+	Directory.Create("Compiler/output/WebPreload/Content") is not Error
+	File("Compiler/output/WebPreload/Content/a.txt").Write("x") is not Error
+	Missing.Preload("Compiler/output/WebPreload", "Compiler/output/WebPreload/App").EndsWith("WebPreload/App.pre.js\"")
+	File("Compiler/output/WebPreload/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/a.txt\"];"
+	files = ContentFiles(folder + "/Content", "Content")
+	if files.Length is 0
+		return ""
+	File(base + ".pre.js").Write("Module['strictContentFiles'] = [" + Text.Combine(files, ",") + "];")
+	" --pre-js " + tools.Quote(base + ".pre.js")
+ContentFiles(folder Text, prefix Text) Texts
+	Missing.ContentFiles("Compiler/output/missing", "Content").Length is 0
+	if Directory.Exists(folder) is false
+		return List(Text)
+	mutable found = List(Mutable(Text))
+	for Directory.Files(folder)
+		found.Add("\"" + prefix + "/" + Path(value).FileName.text + "\"")
+	for Directory.Directories(folder)
+		found = found + ContentFiles(value, prefix + "/" + Path(value).FileName.text)
+	found
 InstallLines Texts
 	Missing.InstallLines.First is "git clone --depth 1 https://github.com/emscripten-core/emsdk.git C:/s/Tools/emsdk"
 	Missing.InstallLines(1) is "C:/s/Tools/emsdk/emsdk install latest"

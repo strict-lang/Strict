@@ -1,5 +1,5 @@
 # Strict.Json
-Json keeps the text of a value (or a whole file, `Json.Read(path)`) and reads it on demand: `json(key)` (its `get(key)`) is the value of an object member (an empty Json when missing), `Keys` the member names, `Elements` the array elements (or the member values of an object), `Values` the elements as numbers, `to Text` a string with its escapes decoded (`\n`, `\"`, `\u00e9` and surrogate pairs like `\ud83d\ude00` as UTF-8 (`JsonText`), other values as written: `true`, `null`, `82`) and `to Number` a number.
+Json keeps the text of a value (or a whole file, `Json.Read(path)`: a missing file is `FileNotFound`, a cut or unbalanced one `Error("JsonNotValid: <path>")`) and reads it on demand: `json(key)` (its `get(key)`) is the value of an object member (an empty Json when missing), `Keys` the member names, `Elements` the array elements (or the member values of an object), `Values` the elements as numbers, `to Text` a string with its escapes decoded (`\n`, `\"`, `\u00e9` and surrogate pairs like `\ud83d\ude00` as UTF-8 (`JsonText`), other values as written: `true`, `null`, `82`) and `to Number` a number.
 
 ```
 skeleton = Json.Read("Json/BatSkeleton.json")

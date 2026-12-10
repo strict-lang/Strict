@@ -1,0 +1,41 @@
+constant Two = (ZipEntry("sources", (1, 2)), ZipEntry("b", 3))
+constant Pair = (1, 2)
+Kept Number
+	ListsOfLists.Kept is 1
+	(List(List(ZipEntry)) + Two).Length
+Numbered Number
+	ListsOfLists.Numbered is 1
+	(List(List(Number)) + Pair).Length
+Wrap(zips List(ZipEntry)) Number
+	ListsOfLists.Wrap(Two) is 1
+	(List(List(ZipEntry)) + zips).Length
+Plural(list Numbers) Number
+	ListsOfLists.Plural((1, 2)) is 1
+	(List(Numbers) + list).Length
+Head(zips List(ZipEntry)) Text
+	ListsOfLists.Head(Two) is "sources"
+	(List(List(ZipEntry)) + zips).First.First.Name
+Grow(zips List(ZipEntry)) Number
+	ListsOfLists.Grow(Two) is 2
+	mutable all = List(List(ZipEntry))
+	all = all + zips
+	all = all + zips
+	all.Length
+Append(lists List(List(ZipEntry)), zips List(ZipEntry)) Number
+	ListsOfLists.Append((Two, Two), Two) is 3
+	(lists + zips).Length
+Join(lists List(List(ZipEntry))) Number
+	ListsOfLists.Join((Two, Two)) is 4
+	(lists + lists).Length
+Rows(rows List(Numbers)) Number
+	ListsOfLists.Rows((Pair, Pair)) is 1
+	(List(List(Numbers)) + rows).Length
+Empty Number
+	ListsOfLists.Empty is 1
+	(List(List(Numbers)) + List(Numbers)).Length
+Words(words List(Texts)) Number
+	ListsOfLists.Words((("a", "b"), ("c", "d"))) is 1
+	(List(List(Texts)) + words).Length
+Deep(zips List(List(ZipEntry))) Number
+	ListsOfLists.Deep((Two, Two)) is 1
+	(List(List(List(ZipEntry))) + zips).Length

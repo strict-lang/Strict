@@ -1,0 +1,4 @@
+mutable tray Tray
+Fill(amount Number) Number
+	Box(Tray.Make).Fill(5) is 5
+	tray.Fill(amount)

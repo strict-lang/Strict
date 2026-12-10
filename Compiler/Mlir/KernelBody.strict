@@ -1,0 +1,129 @@
+has function EmitFunction
+has position Number
+constant Body = KernelBody(WholeKernel.Kernel.function, 5)
+constant Sized = KernelBody(WholeKernel.Measure.function, 5)
+constant Store = "    llvm.store %wn, %wp : i32, !llvm.ptr"
+constant Narrowed = "    %wn = arith.trunci %wr : i64 to i32"
+constant Placed = "    %wp = llvm.getelementptr %result[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i32"
+constant Attributes = ", %results: i64) attributes {nvvm.kernel} {"
+constant ThreadQueries = ("    %thread = func.call @strict_device_thread_index() : () -> i32", "    %block = func.call @strict_device_block_index() : () -> i32", "    %width = func.call @strict_device_block_size() : () -> i32")
+constant ThreadPosition = ("    %start = arith.muli %block, %width : i32", "    %sum = arith.addi %start, %thread : i32", "    %at = arith.extui %sum : i32 to i64")
+constant Threads = ThreadQueries + ThreadPosition
+constant PickedCall = "@Board_Picked_2_whole_flat(%wfailed, %f_board_cells_d, %at) : (!llvm.ptr, !llvm.ptr, i64)"
+constant Cleared = ("    %wfnone = arith.constant 0 : i64", "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr")
+constant Failed = ("    %wfl = llvm.load %wfailed : !llvm.ptr -> i64", "    %wfc = arith.cmpi ne, %wfl, %wfnone : i64", "    cf.cond_br %wfc, ^wfail, ^exit", "  ^wfail:", "    llvm.store %wfl, %failed : i64, !llvm.ptr")
+constant Fixed = KernelName.Fixed
+Lines Texts
+	Body.Lines.First.StartsWith("  llvm.func @Board_Blurred_1_gpu5(" + Fixed + ", %f_board_cells_d: !llvm.ptr")
+	Body.Lines.Last is "  }"
+	Body.Lines(8) is "    %wfailed.private = llvm.alloca %one x i64 : (i64) -> !llvm.ptr<5>"
+	Body.Lines(11) is "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr"
+	Body.Lines(Body.Lines.Length - 5) is "    llvm.store %wfl, %failed : i64, !llvm.ptr"
+	Text.Combine(Body.Lines).IndexOf(PickedCall) > 0
+	header = "  llvm.func @" + KernelName(function, position).Name + "(" + KernelName.Fixed + Freed + Attributes
+	failing = ("    %one = arith.constant 1 : i64") + TypeOps("i64").Private("%wfailed") + Cleared
+	started = (List(Text) + header) + Threads + failing + GroupMemo.Plain + "  ^body:"
+	started + Arguments + Stored + Failed + TypeOps.Ending
+Kernels Texts
+	Body.Kernels.Length is Body.Lines.Length * 2 + Body.Functions.Length
+	Lines + KernelBody(EmitFunction(function, Float = "f32"), position).Lines + Functions
+Freed Text
+	Body.Freed is ", %f_board_cells_d: !llvm.ptr, %f_board_cells_n: i64, %f_board_cells_b: i64"
+	kernel = WholeKernel(function, position)
+	mutable text = ""
+	for kernel.Free
+		parts = ", %f_" + value + "_d: !llvm.ptr, %f_" + value + "_n: i64, %f_" + value + "_b: i64"
+		text = text + (kernel.IsList(value) then parts else ", %f_" + value + ": f64")
+	text
+Arguments Texts
+	Body.Arguments.Length is 0
+	kernel = WholeKernel(function, position)
+	kinds = WholeFunction(kernel.Callee).Kinds
+	mutable lines = List(Mutable(Text))
+	for kernel.Reads
+		name = kernel.Source(value)
+		if kinds(index) is "i" and name is not "index"
+			lines.Add("    %w" + index + " = arith.fptosi %f_" + name + " : f64 to i64")
+		else if kinds(index) is "o"
+			lines = lines + Members(name, index)
+	lines
+Members(name Text, input Number) Texts
+	Body.Members("board", 0).Length is 0
+	Sized.Members("board", 0).Last.EndsWith("arith.bitcast %f_board_Size : f64 to i64")
+	kernel = WholeKernel(function, position)
+	for WholeInstance(kernel.Callee).Members(input)
+		kind = kernel.Kind(name + "_" + value)
+		if kind is in ("i", "c")
+			WholeFields(function).Convert("%f_" + name + "_" + value, kind, "%w" + input + "_" + value).First
+Names Texts
+	Body.Names is ("%f_board_cells_d", "%at")
+	kernel = WholeKernel(function, position)
+	kinds = WholeFunction(kernel.Callee).Kinds
+	mutable names = List(Mutable(Text))
+	for kernel.Reads
+		name = kernel.Source(value)
+		if kinds(index) is "o"
+			names = names + MemberNames(name, index)
+		else
+			names.Add(name is "index" then "%at" else "%w" + index)
+	names
+MemberNames(name Text, input Number) Texts
+	Body.MemberNames("board", 0) is List(Text) + "%f_board_cells_d"
+	kernel = WholeKernel(function, position)
+	for WholeInstance(kernel.Callee).Members(input)
+		kernel.Kind(name + "_" + value) is "d" then "%f_" + name + "_" + value + "_d" else "%w" + input + "_" + value
+Stored Texts
+	Body.Stored.Last is Store
+	kernel = WholeKernel(function, position)
+	calls = FlatCall(WholeStatements(function, kernel.Call, "", "", ""), function.method.instructions(kernel.Call))
+	(calls.Call("%wr", WholeFlat(kernel.Callee), Names, "%wfailed"), Narrowed, Placed, Store)
+Functions Texts
+	Body.Functions.First.StartsWith("  func.func private @Board_Picked_2_whole_flat(")
+	Text.Combine(Body.Functions).IndexOf("llvm.alloca %one x i64 : (i64) -> !llvm.ptr<5>") > 0
+	mutable symbols = List(Mutable(Text))
+	mutable lines = List(Mutable(Text))
+	for Flatten(WholeKernel(function, position).Callee, 0)
+		if value.Symbol is not in symbols
+			symbols.Add(value.Symbol)
+			lines = lines + WholeFlat(value).Lines
+	Privatize(lines)
+Flatten(callee EmitFunction, depth Number) List(EmitFunction)
+	Body.Flatten(WholeKernel.Kernel.Callee, 0).Length is 1
+	mutable found = List(EmitFunction) + callee
+	for callee.method.instructions
+		isCall = value.kind is InstructionType.Invoke and depth < 3
+		if isCall and WholeFunction(callee).IsBuilt(value) is false and IsNative(callee, value, index) is false
+			found = found + Flatten(WholeFunction(callee).Callee(value), depth + 1)
+	found
+IsNative(callee EmitFunction, entry InstructionEntry, at Number) Boolean
+	Body.IsNative(Body.function, WholeKernel.Blurring(8), 8) is false
+	helper = Helpers(callee, at).NativeHelper(entry, PayloadDecoder(entry))
+	PayloadDecoder(entry).Text(2) is in ("Floor", "Length") or helper is not ""
+Privatize(lines Texts) Texts
+	Body.Privatize(List(Text) + "    %r0 = llvm.alloca %one x i64 : (i64) -> !llvm.ptr").Length is 2
+	Body.Privatize(List(Text) + "    %a = x") is List(Text) + "    %a = x"
+	constant alloca = " = llvm.alloca %one x "
+	mutable result = List(Mutable(Text))
+	for lines
+		at = value.IndexOf(alloca)
+		type = at < 0 then "" else value.Substring(at + alloca.Length, value.IndexOf(" : (i64)") - at - alloca.Length)
+		result = at < 0 then result + value else result + TypeOps(type).Private(value.Substring(4, at - 4))
+	result
+Value(at Number, name Text) Texts
+	Body.Value(0, "board_cells").Last is "    llvm.store %t5gv0, %t5gx0 : f64, !llvm.ptr"
+	Body.Value(0, "board_cells")(2).EndsWith("%t5gv0p[1] : (!llvm.ptr) -> !llvm.ptr, f64")
+	temp = "%t" + position + "gv" + at
+	pointer = "    " + temp + "p = func.call @strict_ptr(" + temp + "i) : (f64) -> !llvm.ptr"
+	address = "    " + temp + "s = llvm.getelementptr " + temp + "p[" + Slot(name) + Temps.Indexing
+	slotted = "%t" + position + "gx" + at
+	target = "    " + slotted + " = llvm.getelementptr %t" + position + "ga[" + at + Temps.Indexing
+	loaded = "    " + temp + " = llvm.load " + temp + "s : !llvm.ptr -> f64"
+	instance = function.Load(temp + "i", "%v_" + name.Substring(0, name.IndexOf("_")))
+	(instance, pointer, address, loaded, target, function.Store(temp, slotted))
+Slot(name Text) Number
+	Body.Slot("board_cells") is 1
+	Body.Slot("board_width") is 0
+	variable = name.Substring(0, name.IndexOf("_"))
+	member = name.Substring(name.IndexOf("_") + 1, name.Length - name.IndexOf("_") - 1)
+	type = function.TypeOf(WholeKernel(function, position).TypeName(variable), true)
+	Embedded(function).Offset(type, member)

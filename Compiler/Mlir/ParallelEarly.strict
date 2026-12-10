@@ -1,0 +1,55 @@
+has function EmitFunction
+has position Number
+constant ReturnPrefix = 11
+constant ReturnTrim = 17
+constant Doubling = ParallelEmit.Doubling.function
+Temp(suffix Text) Text
+	ParallelEarly(ParallelEmit.Doubling.function, 2).Temp("ret") is "%t2ret"
+	"%t" + position + suffix
+Join(released Text) Texts
+	ParallelEarly(ParallelEmit.Doubling.function, 2).Join("rel").Length is 0
+	if KernelChoice(function, position).HasReturn is false
+		return List(Text)
+	ret = "    " + Temp("ret") + " = func.call @strict_parallel_returned() : () -> i1"
+	br = "    cf.cond_br " + Temp("ret") + ", ^loop" + position + "early, ^loop" + position + "continue"
+	rv = "    " + Temp("rv") + " = func.call @strict_parallel_return_value() : () -> f64"
+	early = ("  ^loop" + position + "early:", released, rv, "    return " + Temp("rv") + " : f64")
+	(List(Text) + ret + br) + early + ("  ^loop" + position + "continue:")
+Fill(reduce ParallelReduce, released Text, filler Texts) Texts
+	ParallelEarly(Doubling, 2).Fill(ParallelReduce(Doubling, 2), "rel", List(Text)).Last is "rel"
+	isCollect = StepEntry(function, position).IsCollecting
+	filled = (reduce.IsActive then reduce.Merge else isCollect then filler else List(Text)) + released
+	loaded = (List(Text) + function.Load(Temp("pl"), "%v_forResult")) + filled
+	reduce.IsActive or isCollect is false then filled else loaded
+Start(items Text) Texts
+	ParallelEarly(ParallelEmit.Doubling.function, 2).Start("items").Last.StartsWith("    cf.br ")
+	jump = "    cf.br ^loop" + position + "child(%from : i64)"
+	loaded = (function.Load(Temp("rv"), "%v_forResult"), items, jump)
+	StepEntry(function, position).IsCollecting then loaded else List(Text) + jump
+Guard(compared Text) Texts
+	ParallelEarly(ParallelEmit.Doubling.function, 2).Guard("cmp") is List(Text) + "cmp"
+	if KernelChoice(function, position).HasReturn is false
+		return List(Text) + compared
+	active = "    " + Temp("kgo") + " = func.call @strict_parallel_active(%context, " + Temp("ki") + ")"
+	joined = "    " + Temp("kok") + " = arith.andi " + Temp("km") + ", " + Temp("kgo") + " : i1"
+	(compared, active + " : (!llvm.ptr, i64) -> i1", joined)
+Return(at Number) Texts
+	Text.Combine(BodyWiring.Parallel(ParallelEmit(LoopSamples.Returned, 0)).Body).IndexOf("@strict_parallel_return(") > 0
+	emitted = function.body.Emit(function, at)
+	last = emitted.Last
+	val = last.Substring(ReturnPrefix, last.Length - ReturnTrim)
+	emitted.Slice(0, emitted.Length - 1) + ReturnCall(at + "er", val)
+Forward(lines Texts, inner Number) Texts
+	constant Sample = ("    return %t5rv : f64", "  ^x:")
+	ParallelEarly(LoopSamples.Returned, 0).Forward(Sample, 5).First.IndexOf("@strict_parallel_return(") > 0
+	if KernelChoice(function, position).HasReturn is false
+		return lines
+	target = "    return %t" + inner + "rv : f64"
+	mutable result = List(Text)
+	for lines
+		result = result + (value is target then ReturnCall(inner + "er", "%t" + inner + "rv") else List(Text) + value)
+	result
+ReturnCall(tag Text, val Text) Texts
+	ParallelEarly(Doubling, 2).ReturnCall("2er", "%r0").Length is 2
+	call = "    %t" + tag + " = func.call @strict_parallel_return(%context, " + Temp("ki") + ", " + val + ")"
+	(call + " : (!llvm.ptr, i64, f64) -> f64", "    return %t" + tag + " : f64")

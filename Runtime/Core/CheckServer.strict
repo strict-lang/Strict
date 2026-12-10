@@ -1,0 +1,94 @@
+has logger
+constant Folder = "obj/TestServer"
+constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=check&& ", "env -u STRICT_SERVER STRICT_SLOT=check ")
+constant Limited = (Served.First + "set STRICT_DEADLINE=20&& ", Served.Last + "STRICT_DEADLINE=20 ")
+constant MidCode = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Five")
+constant FoldCode = ("has number", "Fold Number", "	Folding(1).Fold > 0", "	number + Deeper.Base")
+constant SmallCode = ("has number", "Small Number", "	Smaller(1).Small is 1", "	number")
+constant RenamedDeep = ("has number", "Six Number", "	Deeper(0).Six is 6", "	number + 6")
+constant RenamedMid = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Six")
+constant Settling = 0.3
+Run Number
+	if Directory.Exists(Folder)
+		Directory.Delete(Folder)
+	Directory.Create(Folder)
+	CheckDependency
+	CheckFolded
+	CheckRenamed
+	CheckRun
+	Directory.Delete(Folder)
+	logger.Log("A served test sees every changed source, its stored verdict too")
+	0
+CheckDependency slow
+	Place
+	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "Warm")
+	CheckTests.CheckPass(Test("Smaller"), "All tests passed", "SmallBetween")
+	Process.Wait(Settling)
+	Write("Deeper", Deep(7))
+	Write("Topmost", Top(7))
+	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "BothChanged")
+	CheckTests.CheckPass(Test("Smaller"), "All tests passed", "SmallAgain")
+	Process.Wait(Settling)
+	Write("Deeper", Deep(8))
+	CheckFailed("Topmost", "DependencyChanged")
+CheckFolded slow
+	Place
+	CheckTests.CheckPass(Test("Using"), "All tests passed", "WarmFolded")
+	Process.Wait(Settling)
+	Write("Deeper", Deep(8))
+	CheckFailed("Using", "FoldedConstant")
+CheckRenamed slow
+	Place
+	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "WarmRenamed")
+	Process.Wait(Settling)
+	Write("Deeper", RenamedDeep)
+	Write("Midway", RenamedMid)
+	Write("Topmost", Top(6))
+	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "RenamedWithCaller")
+	CheckMentioned
+	CheckTwoRepos.CheckAll
+CheckMentioned slow
+	Write("Duration", Name("Number", "number + first"))
+	CheckTests.CheckPass(Test("Duration"), "All tests passed", "WarmMentioned")
+	Process.Wait(Settling)
+	Write("Duration", Name("Number", "first + number"))
+	CheckTests.CheckPass(Test("Duration"), "All tests passed", "MentionedBody")
+	Process.Wait(Settling)
+	Write("Duration", Name("Text", "number + 1"))
+	CheckTests.CheckFail(Test("Duration"), "ArgumentTypeMismatch", "MentionedHead")
+Name(type Text, body Text) Texts
+	Name("Number", "first").Length is 4
+	("has number", "Go(first " + type + ") Number", "	Duration(2).Go(1) is 3", "	" + body)
+CheckRun slow
+	Place
+	Process.Wait(Settling)
+	Write("Smaller", SmallCode + "")
+	Write("Deeper", Deep(9))
+	CheckTests.CheckFail(Test("Topmost"), "1 tests failed", "ServedBeforeRun")
+	Write("Script", ("has logger", "Run", "	logger.Log(\"ran\")"))
+	CheckTests.CheckPass(CheckTests.RunTests("run " + Folder + "/Script.strict", Limited), "ran", "ServedRun")
+	Process.Wait(Settling)
+	Write("Smaller", ("has number", "Small Number", "	Smaller(2).Small is 2", "	number"))
+	smaller = CheckTests.RunTests("test " + Folder + "/Smaller.strict unit", Limited)
+	CheckTests.CheckPass(smaller, "All tests passed", "EditAfterRun")
+CheckFailed(name Text, tag Text) slow
+	CheckTests.CheckFail(Test(name), "1 tests failed", tag)
+	alone = CheckTests.RunTests("test " + Folder + "/" + name + ".strict unit", CheckTests.Alone)
+	CheckTests.CheckFail(alone, "1 tests failed", tag + "Stored")
+Place slow
+	Write("Deeper", Deep(5))
+	Write("Midway", MidCode)
+	Write("Topmost", Top(5))
+	Write("Smaller", SmallCode)
+	Write("Folding", FoldCode)
+	Write("Using", ("has number", "Use Number", "	Using(0).Use is 6", "	number + Folding(1).Fold"))
+Deep(amount Number) Texts
+	Deep(5).Length is 5
+	("has number", "constant Base = " + amount, "Five Number", "	Deeper(0).Five is " + amount, "	number + " + amount)
+Top(amount Number) Texts
+	Top(5).Length is 4
+	("has number", "Top Number", "	Topmost(0).Top is " + amount, "	number + Midway(0).Mid")
+Write(name Text, lines Texts) slow
+	File(Folder + "/" + name + ".strict").Write(lines)
+Test(name Text) ProcessResult slow
+	CheckTests.RunTests("test " + Folder + "/" + name + ".strict unit", Served)

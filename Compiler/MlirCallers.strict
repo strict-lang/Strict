@@ -1,0 +1,51 @@
+has split MlirSplit
+has sizes Dictionary(Text, Number) = Dictionary(Text, Number)
+has kinds Dictionary(Text, Text) = Dictionary(Text, Text)
+has units Dictionary(Text, Number) = Dictionary(Text, Number)
+constant Many = "*"
+constant Small = 150
+constant Helped = MlirCallers(MlirParts.Helped.split).Measure(MlirParts.Helped.starts)
+constant Sized = MlirCallers(MlirParts.Helped.split, Dictionary(("Ab_B_0", 9), ("Cd_B_0", 9), ("Ab_D_0", 900)))
+Measure(lines Numbers) MlirCallers
+	Helped.sizes("Ab_Help_0") is 5 and Helped.kinds("Ab_Help_0") is "Ab"
+	Helped.units("Ab_Go_0") is MlirParts.Helped.split.Owner(MlirParts.Going.First)
+	MlirCallers(MlirSplit(List(Text) + "module {")).Measure(List(Number)).sizes.Length is 0
+	ends = lines.Length is 0 then lines else lines - lines.First + split.lines.Length
+	mutable sized = Dictionary(Text, Number)
+	mutable typed = Dictionary(Text, Text)
+	mutable owned = Dictionary(Text, Number)
+	for lines
+		name = split.Name(split.lines(value))
+		sized(name) = ends(index) - value
+		typed(name) = split.FindType(name)
+		owned(name) = split.Owner(split.lines(value))
+	MlirCallers(split, sized, typed, owned)
+Scan Dictionary(Text, Text)
+	Helped.Scan("Ab_Help_0") is "Ab_Go_0" and Helped.Scan.Length is 1
+	mutable callers = Dictionary(Text, Text)
+	mutable caller = ""
+	for split.lines
+		isStart = value.EndsWith("{") and (value.StartsWith("  func.func ") or value.StartsWith("  llvm.func "))
+		caller = isStart then split.Name(value) else caller
+		callers = value.IndexOf("func.call @") > 0 then Note(callers, caller, split.Name(value)) else callers
+	callers
+Note(callers Dictionary(Text, Text), caller Text, callee Text) Dictionary(Text, Text)
+	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Ab_B_0")("Ab_B_0") is "Ab_A_0"
+	Sized.Note(Dictionary(("Ab_B_0", "Ab_C_0")), "Ab_A_0", "Ab_B_0")("Ab_B_0") is Many
+	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Ab_D_0").Length is 0
+	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Cd_B_0").Length is 0
+	if callee is not in sizes or sizes(callee) > Small or callee is caller
+		return callers
+	if Kind(callee) is not Kind(caller)
+		return callers
+	if callee is not in callers
+		return callers.set(callee, caller)
+	known = callers(callee)
+	callers.set(callee, known is caller or Unit(known) is Unit(caller) then caller else Many)
+Kind(name Text) Text
+	Helped.Kind("Ab_Go_0") is "Ab" and Helped.Kind("Cd_X_0") is "Cd"
+	name is in kinds then kinds(name) else split.FindType(name)
+Unit(name Text) Number
+	Helped.Unit("Ab_Go_0") is Helped.units("Ab_Go_0")
+	Helped.Unit(Many) is MlirParts.Helped.split.Owner("  func.func @*(")
+	name is in units then units(name) else split.Owner("  func.func @" + name + "(")

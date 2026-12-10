@@ -1,0 +1,35 @@
+has path Text
+constant Written = EmissionFile("Compiler/output/Keyed/Saved.emitted")
+constant Pair = EmissionCache.Separator + "a\nx" + EmissionCache.Separator + "b\ny"
+Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
+	File(Written.path).Write(Pair) is not Error
+	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
+	File(Written.path).ReadText.IndexOf(EmissionCache.Separator + "b\ny" + EmissionCache.Separator + "c\nz") >= 0
+	Written.Save(List(Text) + "c", List(Text) + "z", EmissionCache.Counting.Parse(Pair)).Length is 1
+	File(Written.path).ReadText.Trim is (EmissionCache.Separator + "c\nz").Trim
+	mutable missing = 0
+	for keys
+		missing = value is not in stored then missing + 1 else missing
+	isWhole = keys.Length > 0 and stored.Length + missing >= keys.Length * 2
+	isWhole then Whole(keys, emitted) else Append(keys, emitted, stored)
+Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
+	Written.Append(List(Text) + "a", List(Text) + "x", EmissionCache.Counting.Parse(Pair)).Length is 2
+	mutable added = List(Mutable(Text))
+	mutable updated = stored
+	for keys
+		if value is not in updated
+			added.Add(EmissionCache.Separator + value + "\n" + emitted(index))
+			updated = updated.Add(value, emitted(index))
+	if added.Length > 0
+		File(path).Append(Text.Combine(added, ""))
+	updated
+Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
+	Written.Whole(("a", "a"), ("x", "y"))("a") is "x"
+	mutable joined = List(Mutable(Text))
+	mutable current = Dictionary(Text, Text)
+	for keys
+		if value is not in current
+			joined.Add(EmissionCache.Separator + value + "\n" + emitted(index))
+			current = current.Add(value, emitted(index))
+	File(path).Write(Text.Combine(joined, ""))
+	current

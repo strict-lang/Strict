@@ -1,0 +1,19 @@
+has logger
+constant Left = ("has number Number", "Of(right Righty) Number", "	Lefty(1).Of(Righty(2)) is 2", "	right.number")
+constant Right = ("has number Number", "Of(left Lefty) Number", "	Righty(1).Of(Lefty(3)) is 3", "	left.number")
+constant Issue = "PackageDependenciesMustNotCycle"
+Run Number
+	folder = "Examples/CycleCheck" + 1000000.Random.Floor
+	result = Check(folder)
+	Directory.Delete(folder)
+	result is Error then result else 0
+Check(folder Text) slow
+	created = Directory.Create(folder) is not Error
+	if created is false or Directory.Create(folder + "/Left") is Error or Directory.Create(folder + "/Right") is Error
+		return Error("DirectoryNotCreated")
+	File(folder + "/Left/Lefty.strict").Write(Left)
+	File(folder + "/Right/Righty.strict").Write(Right)
+	checked = Process.RunTool("strict", "check " + folder)
+	logger.Log("strict check of a two-package cycle exits with " + checked.exitCode)
+	if checked.exitCode is 0 or Issue is not in checked.Output
+		return Error("CycleCheckPassed: " + checked.Output + checked.error)

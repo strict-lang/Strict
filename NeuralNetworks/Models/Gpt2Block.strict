@@ -64,26 +64,15 @@ Normalize(input Numbers, gain Numbers, bias Numbers, epsilon = 0.00001) Numbers
 	Tiny.Normalize((1, 2, 3), (1, 1, 1), (0, 0, 1)).First.IsNearlyEqual(-1.2247356859083902)
 	Tiny.Normalize((1, 2, 3), (1, 1, 1), (0, 0, 1)).Last.IsNearlyEqual(2.2247356859083902)
 	size = gain.Length
-	centered = Center(input, size)
+	centered = Normalization.Center(input, size)
 	for centered.Length
 		scale = Normalization.Scale(Normalization.Square(centered, (index / size).Floor * size, size), size, epsilon)
 		gain(index % size) * centered(index) * scale + bias(index % size)
-Center(input Numbers, size Number) Numbers
-	Tiny.Center((1, 2, 4, 8), 2) is (-0.5, 0.5, -2, 2)
-	for input.Length
-		input(index) - Mean(input, (index / size).Floor * size, size)
-Mean(input Numbers with value.Bits is 32, first Number, size Number) Number
-	Tiny.Mean((1, 2, 4, 8), 2, 2) is 6
-	mutable sum = 0
-	for size
-		sum = sum + input(first + index)
-	sum / size
 Gelu(input Numbers) Numbers
 	Tiny.Gelu((0, 1)).Last.IsNearlyEqual(0.8411919906082768)
 	for input
 		inner = Activation.GeluScale * (value + Activation.GeluCubic * value * value * value)
 		0.5 * value * (1 + Activation.Tanh.Output(inner))
 Add(left Numbers, right Numbers) Numbers
-	Tiny.Add((1, 2), (3, 4)) is (4, 6)
-	for left
-		value + right(index)
+	Gpt2Block.Add((1, 2), (3, 4)) is (4, 6)
+	Normalization.Add(left, right)

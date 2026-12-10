@@ -1,0 +1,54 @@
+has path Text
+has hint Text
+constant FileName = "EquivalentMutants.txt"
+constant Marker = ": MutationSurvived: "
+constant Sample = Equivalence("a/TestFiles.strict", " kept")
+constant Owned = "a/TestFiles.strict:line 48: MutationSurvived: Owner: replaced - with + kept"
+constant Named = "a/TestFiles.strict:line 9: MutationSurvived: Name: replaced + with - kept"
+constant Reasons = ("TestFiles.Owner: replaced - with +: both give the same owner", "Other.Owner: replaced - with +: other file")
+constant Unreasoned = List(Text) + "TestFiles.Owner: replaced - with +"
+constant Unfound = "a/TestFiles.strict: MutationEquivalentNotFound: TestFiles.Gone: x: old, no surviving mutant matches it, remove it from a/EquivalentMutants.txt"
+Excuse(survivors Texts, isComplete Boolean) Texts slow
+	Equivalence("Compiler/output/Missing/A.strict", " kept").Excuse(List(Text) + Named, true) is List(Text) + Named
+	Equivalence("Validators/TestFiles.strict", " kept").Excuse(List(Text), false).Length is 0
+	Open(survivors, File(Location).Exists then File(Location).ReadLines else List(Text), isComplete)
+Location Text
+	Sample.Location is "a/EquivalentMutants.txt" and Equivalence("A.strict", "").Location is "./EquivalentMutants.txt"
+	folder = Path(path).PathOnly.text
+	(folder is "" then "." else folder) + "/" + FileName
+Key(survivor Text) Text
+	Sample.Key(Owned) is "TestFiles.Owner: replaced - with +"
+	start = survivor.IndexOf(Marker) + Marker.Length
+	Owner + survivor.Substring(start, survivor.Length - start - hint.Length)
+Owner Text
+	Sample.Owner is "TestFiles."
+	Path(path).FileName.RemoveExtension.text + "."
+Entry(key Text, listed Texts) Text
+	Sample.Entry("TestFiles.Owner: replaced - with +", Reasons) is Reasons.First
+	Sample.Entry("TestFiles.Owner: replaced - with +", Unreasoned) is ""
+	Sample.Entry("TestFiles.Name: replaced + with -", Reasons) is ""
+	for listed
+		if value.StartsWith(key + ": ") and value.Length > key.Length + 2
+			return value
+	""
+Open(survivors Texts, listed Texts, isComplete Boolean) Texts
+	Sample.Open((Owned, Named), Reasons, true) is List(Text) + Named
+	Sample.Open((Owned, Owned), Reasons, false) is List(Text) + Owned
+	Sample.Open(List(Text) + Named, Reasons, false) is List(Text) + Named
+	Sample.Open(List(Text), Reasons + "TestFiles.Gone: x: old", true) is (Sample.Stale(Reasons.First), Unfound)
+	Sample.Open(List(Text), Reasons, false).Length is 0
+	mutable open = List(Text)
+	mutable left = listed
+	for survivors
+		entry = Entry(Key(value), left)
+		open = entry is "" then open + value else open
+		left = left - entry
+	isComplete then open + Report(left) else open
+Report(left Texts) Texts
+	Sample.Report(Reasons) is List(Text) + Sample.Stale(Reasons.First)
+	for left
+		if value.StartsWith(Owner)
+			Stale(value)
+Stale(entry Text) Text
+	Sample.Stale("TestFiles.Gone: x: old") is Unfound
+	path + ": MutationEquivalentNotFound: " + entry + ", no surviving mutant matches it, remove it from " + Location

@@ -1,4 +1,5 @@
 has types List(TypeEntry)
+has base = 0
 constant Offset = MemberEntry("offset", "Strict/Pair", List(InstructionEntry), false, 32)
 constant Counted = MemberEntry("count", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
 constant OffsetReal = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "offset"), InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (1, 0, -1, -2)), InstructionEntry.Return(1))
@@ -8,7 +9,7 @@ constant Shift = InstructionEntry.Invoke(5, ("Strict/Drawer", "Shifted", "Strict
 constant Defaulted = InstructionEntry.Invoke(5, ("Strict/Drawer", "Shifted", "Strict/Number", "offset", "count"), List(Number) + 4, 2)
 constant Made = InstructionEntry.Invoke(6, ("Strict/Drawer", "from", "Strict/Drawer", "offset", "count"), (4, 3), -1)
 constant Offsets = InstructionEntry(InstructionType.FieldLoad, ("offset", "Drawer"), (3, 2, -1, -2))
-constant Sample = LaneCalls((StructLanes.Pair, Drawer))
+constant Sample = LaneCalls((StructLanes.Pair, Drawer), 9)
 constant Shifts = List(Text) + "offset Pair"
 constant Sizing = LaneCalls(List(TypeEntry) + StructLanes.Sized)
 constant Sized = MemberEntry("Size", "Strict/Size", List(InstructionEntry), false)
@@ -79,25 +80,25 @@ Width(call InstructionEntry, position Number, signature Texts) Number
 	Sample.Width(Swapped, 1, Shifts) is 2
 	type = LaneFlow(types).FindType(signature, call.texts(3 + position))
 	type is "" then 0 else StructLanes(types).Members(Inliner(types).TypeOf(type)).Length
-Call(call InstructionEntry, laned Texts, base Number, signature Texts) List(InstructionEntry)
-	Sample.Call(Shift, "4 Pair", 9, Shifts).Length is 3
-	Sample.Call(Shift, "4 Pair", 9, Shifts).First.texts is ("lanes4_real")
-	Sample.Call(Shift, List(Text), 9, Shifts).First.texts is ("real", "Pair")
-	Sample.Call(Shift, "4 Pair", 9, Shifts).Last.texts(4) is "offset_imaginary"
-	Sample.Call(Shift, "4 Pair", 9, Shifts).Last.payload is (5, -1, -2, 3, -4, -5, -6, -3, 3, 9, 10, 3, 0)
-	Sample.Call(Defaulted, "4 Pair", 9, Shifts).Last.payload is (5, -1, -2, 3, -4, -5, -6, -3, 2, 9, 10, 1, 2)
+Call(call InstructionEntry, laned Texts, signature Texts) List(InstructionEntry)
+	Sample.Call(Shift, "4 Pair", Shifts).Length is 3
+	Sample.Call(Shift, "4 Pair", Shifts).First.texts is ("lanes4_real")
+	Sample.Call(Shift, List(Text), Shifts).First.texts is ("real", "Pair")
+	Sample.Call(Shift, "4 Pair", Shifts).Last.texts(4) is "offset_imaginary"
+	Sample.Call(Shift, "4 Pair", Shifts).Last.payload is (5, -1, -2, 3, -4, -5, -6, -3, 3, 9, 10, 3, 0)
+	Sample.Call(Defaulted, "4 Pair", Shifts).Last.payload is (5, -1, -2, 3, -4, -5, -6, -3, 2, 9, 10, 1, 2)
 	reads = LoadReuse(List(InstructionEntry)).InvokeReads(call)
 	instance = reads.Length > Given(call) then call.payload(reads.Last) else -1
 	names = (call.texts(0), call.texts(1), call.texts(2)) + Names(call, signature)
-	made = InstructionEntry.Invoke(call.payload(0), names, Registers(call, base, signature), instance)
-	Loads(call, laned, base, signature) + InstructionEntry(made.kind, made.texts, made.payload, call.line)
+	made = InstructionEntry.Invoke(call.payload(0), names, Registers(call, signature), instance)
+	Loads(call, laned, signature) + InstructionEntry(made.kind, made.texts, made.payload, call.line)
 Given(call InstructionEntry) Number
 	Sample.Given(Defaulted) is 1
-	Sample.Spread(StructLanes.Constructed, "Pair", 8).Length is 5
-	Sample.Spread(StructLanes.Constructed, "Pair", 8)(1).texts is ("real", "Pair")
-	Sample.Spread(StructLanes.Constructed, "Pair", 8)(1).payload is (8, 2, -1, -2)
-	Sample.Spread(Offsets, "Pair", 8).First.payload is (8, 2, -1, -2)
-	Sample.Spread(Offsets, "Pair", 8).Length is 4 and Sample.Spread(Offsets, "Pair", 8)(1).texts is ("lanes3_real")
+	Sample.Spread(StructLanes.Constructed, "Pair").Length is 5
+	Sample.Spread(StructLanes.Constructed, "Pair")(1).texts is ("real", "Pair")
+	Sample.Spread(StructLanes.Constructed, "Pair")(1).payload is (9, 2, -1, -2)
+	Sample.Spread(Offsets, "Pair").First.payload is (9, 2, -1, -2)
+	Sample.Spread(Offsets, "Pair").Length is 4 and Sample.Spread(Offsets, "Pair")(1).texts is ("lanes3_real")
 	call.payload(5 + call.payload(3))
 Names(call InstructionEntry, signature Texts) Texts
 	Sample.Names(Made, Shifts) is ("offset_real", "offset_imaginary", "count")
@@ -112,8 +113,8 @@ Prefix(name Text, lanes Texts) Texts
 	Sample.Divide(Drawer.members).Last.Name is "count"
 	for lanes
 		StructLanes.Lane(name, value)
-Registers(call InstructionEntry, base Number, signature Texts) Numbers
-	Sample.Registers(Shift, 9, Shifts) is (9, 10, 3)
+Registers(call InstructionEntry, signature Texts) Numbers
+	Sample.Registers(Shift, Shifts) is (9, 10, 3)
 	reads = LoadReuse(List(InstructionEntry)).InvokeReads(call)
 	mutable registers = List(Number)
 	mutable next = base
@@ -124,47 +125,48 @@ Registers(call InstructionEntry, base Number, signature Texts) Numbers
 	registers
 Sequence(start Number, count Number) Numbers
 	Sample.Sequence(9, 2) is (9, 10)
-	Sample.Registers(Doubled, 9, Shifts) is (9, 10, 11, 12)
-	Sample.Loads(Doubled, List(Text), 9, Shifts).Last.payload is (12, 3, -1, -2)
-	Sample.Loads(Swapped, List(Text), 9, Shifts).Length is 2
+	Sample.Registers(Doubled, Shifts) is (9, 10, 11, 12)
+	Sample.Loads(Doubled, List(Text), Shifts).Last.payload is (12, 3, -1, -2)
+	Sample.Loads(Swapped, List(Text), Shifts).Length is 2
 	for count
 		start + index
-Loads(call InstructionEntry, laned Texts, base Number, signature Texts) List(InstructionEntry)
-	Sample.Loads(Shift, "4 Pair", 9, Shifts)(1).payload is (10, -1)
-	Sample.Loads(Shift, List(Text), 9, Shifts)(1).payload is (10, 4, -1, -2)
+Loads(call InstructionEntry, laned Texts, signature Texts) List(InstructionEntry)
+	Sample.Loads(Shift, "4 Pair", Shifts)(1).payload is (10, -1)
+	Sample.Loads(Shift, List(Text), Shifts)(1).payload is (10, 4, -1, -2)
 	mutable lines = List(InstructionEntry)
 	mutable offset = 0
 	for Given(call)
 		type = LaneFlow(types).FindType(signature, call.texts(3 + value))
 		if type is not ""
 			reg = call.payload(LoadReuse(List(InstructionEntry)).InvokeReads(call)(value))
-			lines = lines + Read(reg, type, LaneFlow(types).FindType(laned, reg to Text) is not "", base + offset, call.line)
+			isLaned = LaneFlow(types).FindType(laned, reg to Text) is not ""
+			lines = lines + LaneCalls(types, base + offset).Read(reg, type, isLaned, call.line)
 			offset = offset + Width(call, value, signature)
 	lines
-Read(register Number, type Text, isLaned Boolean, base Number, line Number) List(InstructionEntry)
-	Sample.Read(4, "Pair", true, 9, 0)(1).texts is ("lanes4_imaginary")
-	Sample.Read(4, "Pair", false, 9, 0)(1).texts is ("imaginary", "Pair")
+Read(register Number, type Text, isLaned Boolean, line Number) List(InstructionEntry)
+	Sample.Read(4, "Pair", true, 0)(1).texts is ("lanes4_imaginary")
+	Sample.Read(4, "Pair", false, 0)(1).texts is ("imaginary", "Pair")
 	mutable lines = List(InstructionEntry)
 	for StructLanes(types).Members(Inliner(types).TypeOf(type))
 		name = StructLanes.Lane("lanes" + register, value)
 		lane = StructLanes.Label(InstructionType.LoadVariableToRegister, base + index, name, line)
-		lines = isLaned then lines + lane else lines + Field(register, type, value, base + index, line)
+		lines = isLaned then lines + lane else lines + LaneCalls(types, base + index).Field(register, type, value, line)
 	lines
-Field(register Number, type Text, name Text, target Number, line Number) List(InstructionEntry)
-	Sample.Field(4, "Pair", "imaginary", 10, 0).First.texts is ("imaginary", "Pair")
+Field(register Number, type Text, name Text, line Number) List(InstructionEntry)
+	Sample.Field(4, "Pair", "imaginary", 0).First.texts is ("imaginary", "Pair")
 	owner = Inliner(types).TypeOf(type)
 	at = name.IndexOf("_")
 	isDivided = types.Length > 0 and StructLanes(types).Members(owner).Length is 0
 	if at < 0 or LaneNesting.Member(owner, name).Name is name or isDivided
-		entry = InstructionEntry(InstructionType.FieldLoad, (name, type), (target, register, -1, -2), line)
+		entry = InstructionEntry(InstructionType.FieldLoad, (name, type), (base, register, -1, -2), line)
 		return List(InstructionEntry) + entry
 	parent = name.Substring(0, at)
 	sub = name.Substring(at + 1, name.Length - at - 1)
 	subType = TypeEntry.ShortName(LaneNesting.Member(owner, parent).typeName)
-	head = InstructionEntry(InstructionType.FieldLoad, (parent, type), (target, register, -1, -2), line)
-	head + Field(target, subType, sub, target, line)
-Spread(entry InstructionEntry, type Text, base Number) List(InstructionEntry)
-	Sample.Spread(Offsets, "Pair", 8).First.texts is ("offset_real", "Drawer")
+	head = InstructionEntry(InstructionType.FieldLoad, (parent, type), (base, register, -1, -2), line)
+	head + Field(base, subType, sub, line)
+Spread(entry InstructionEntry, type Text) List(InstructionEntry)
+	Sample.Spread(Offsets, "Pair").First.texts is ("offset_real", "Drawer")
 	isField = entry.kind is InstructionType.FieldLoad
 	owner = TypeEntry.ShortName(type)
 	sourceType = isField then entry.texts(1) else owner
@@ -174,7 +176,7 @@ Spread(entry InstructionEntry, type Text, base Number) List(InstructionEntry)
 		fieldName = isField then StructLanes.Lane(entry.texts(0), value) else value
 		lane = StructLanes.Lane("lanes" + entry.payload(0), value)
 		stored = StructLanes.Label(InstructionType.StoreRegisterToVariable, base, lane, entry.line)
-		lines = lines + Field(source, sourceType, fieldName, base, entry.line) + stored
+		lines = lines + Field(source, sourceType, fieldName, entry.line) + stored
 	lines
 LeafBits(type TypeEntry) Number
 	Sample.LeafBits(StructLanes.Pair) is 0

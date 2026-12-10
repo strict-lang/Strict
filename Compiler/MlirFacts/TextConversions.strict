@@ -1,0 +1,53 @@
+has function EmitFunction
+has position Number
+constant Texting = MethodEntry("to", List(MemberEntry), "Strict/Text", (InstructionEntry.LoadText(0, "q"), InstructionEntry.Return(0)))
+constant Shown = TypeEntry("Strict/Shown", List(MemberEntry), List(MethodEntry) + Texting)
+constant Narrowing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shown"), InstructionEntry.Invoke(1, ("Strict/Error", "to", "Strict/Text"), List(Number), 0))
+constant Narrowed = EmitFunction(List(TypeEntry) + Shown, Shown, MethodEntry("Run", List(MemberEntry) + MemberEntry("shown", "Strict/Shown", List(InstructionEntry), false), "None", Narrowing))
+IsSum Boolean
+	TextConversions(TextOps.Joined, 2).IsSum
+	TextConversions(TextOps.Joined, 1).IsSum is false
+	entry = function.method.instructions(position)
+	entry.kind is InstructionType.Add and KindFacts(function).IsText(position + 1, entry.payload(3))
+KindAt(instance Number) Text
+	TextConversions(Narrowed, 1).KindAt(0) is "Error"
+	Text.Combine(TextOps(Narrowed, 1).Convert(Narrowing.Last)).IndexOf("@strict_error_report") > 0
+	TextConversions(TextOps.Joined, 7).KindAt(1) is "Number"
+	entry = function.method.instructions(position)
+	isNarrowed = entry.kind is InstructionType.Invoke and entry.texts.Length > 1 and entry.texts(0) is "Strict/Error"
+	isNarrowed then "Error" else KindFacts(function).KindOf(position, instance)
+Printable(kind Text) Text
+	TextConversions(TextOps.Joined, 0).Printable("Number") is "Number"
+	TextConversions(KernelSamples.Lanes, 0).Printable("Rgb") is "Lanes3"
+	TextConversions(TextOps.Joined, 0).Helper("Pair") is "strict_two_text"
+	TextConversions(TextOps.Joined, 0).Helper("Flat") is "strict_flat_text"
+	TextConversions(TextOps.Joined, 0).Helper("Lanes3") is "strict_lanes3_text"
+	own = function.TypeOf(kind).Callee("to", 0, "Text", List(Text))
+	if own.instructions.Length is 0 and KindShapes(function).IsPacked(kind)
+		return "Lanes" + KindShapes(function).LaneNames(kind).Length
+	own.instructions.Length > 0 then kind else Layout(function).Represent(kind)
+Helper(kind Text) Text
+	TextConversions(TextOps.Joined, 0).Helper("Boolean") is "strict_boolean_text"
+	TextConversions(TextOps.Joined, 0).Helper("Error") is "strict_error_report"
+	TextConversions(TextOps.Joined, 0).Helper("List(Text)") is "strict_list_text_text"
+	TextConversions(TextOps.Joined, 0).Helper("Shape") is ""
+	if kind is in ("Number", "Character", "Boolean")
+		return "strict_" + kind.Lower + "_text"
+	if kind is "Error"
+		return "strict_error_report"
+	if kind is in ("Pair", "Flat") or kind.StartsWith("Lanes")
+		return kind is "Pair" then "strict_two_text" else "strict_" + kind.Lower + "_text"
+	suffix = kind.StartsWith("List(") then KindFacts(function).ElementSuffix(kind) else ""
+	suffix is "" then "" else "strict_list_text_" + suffix
+Conversions List(EmitFunction)
+	TextConversions(TextOps.Joined, 2).Conversions.Length is 0
+	texts = TextConversions(function, position)
+	entry = function.method.instructions(position)
+	summed = texts.IsSum then (entry.payload(1), entry.payload(2)) else List(Number)
+	for entry.kind is InstructionType.Print and entry.payload(1) is not 0 then summed + entry.payload(2) else summed
+		kind = texts.Printable(KindFacts(function).KindOf(position, value))
+		if kind is not "Text" and texts.Helper(kind) is ""
+			type = function.TypeOf(kind)
+			method = type.Callee("to", 0, "Text", List(Text))
+			if method.instructions.Length > 0
+				EmitFunction(function.types, type, method, typeIndex = function.typeIndex)

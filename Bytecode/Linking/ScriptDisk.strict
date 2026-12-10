@@ -1,0 +1,47 @@
+has root Text
+constant Version = 1
+constant Sample = ScriptDisk(".")
+constant EmptyRound = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
+constant OldFile = "./obj/OldScriptBase.strictbinary"
+constant OldBytes = BinaryFile.Probe.Pack(EntryNames(List(Text)).Integers + Version + (BinarySources.CompilerStamp + 1) + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
+constant HelloPair = (List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
+constant EmptyHeader = EntryDecoder.Of(ByteEncoder.Empty.SevenBits(EntryNames(List(Text)).Integers + Version + BinarySources.CompilerStamp + 0).bytes)
+CachePath(files Texts) Text
+	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/ScriptBase_3_")
+	root + "/obj/ScriptBase_" + files.Length + "_" + HashCode(Text.Combine(files, "\n")).number + ".strictbinary"
+Read(files Texts, stamps Numbers) LinkRound slow
+	Sample.Read(List(Text) + "./Missing.strict", (1, 2, 3)).entries.Length is 0
+	path = CachePath(files)
+	File(path).Exists then Unpack(File(path).ReadBytes, files, stamps) else EmptyRound
+Unpack(bytes Bytes, files Texts, stamps Numbers) LinkRound
+	Sample.Unpack(OldBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
+	entries = BinaryFile.Probe.Unpack(bytes)
+	if entries.Length < 3 or entries.First.Name is not "sources" or entries.Last.Name is not "links"
+		return EmptyRound
+	Matches(EntryDecoder.Of(entries.First.content), files, stamps) then Decode(entries) else EmptyRound
+Matches(header EntryDecoder, files Texts, stamps Numbers) Boolean
+	Sample.Matches(EmptyHeader, List(Text), List(Number))
+	start = 1 + header.stream(0)
+	if header.stream.Length is not start + 3 + files.Length or header.names is not files
+		return false
+	isCurrent = header.stream(start) is Version and header.stream(start + 1) is BinarySources.CompilerStamp
+	isCurrent and header.stream(start + 2) is files.Length and header.stream.Slice(start + 3, files.Length) is stamps
+Decode(entries List(ZipEntry)) LinkRound
+	Sample.Decode(List(ZipEntry)).entries.Length is 0
+	mutable types = List(Mutable(TypeEntry))
+	for entries
+		if value.Name.EndsWith(".bytecode")
+			types.Add(EntryDecoder.Of(value.content).Type)
+	last = entries.Length > 0 and entries.Last.Name is "links" then entries.Last.content else List(Byte)
+	links = last.Length > 0 then ByteEncoder(last).Spell(0, last.Length).Split("\n") else List(Text)
+	types.Length is links.Length then LinkRound(Linker.Hello, types, links) else EmptyRound
+Write(files Texts, stamps Numbers, types List(TypeEntry), signatures Texts) slow
+	Sample.Write(FileCompiler.Logging, (1, 2, 3), HelloPair.First, HelloPair.Last) is not Error
+	Sample.Read(FileCompiler.Logging, (1, 2, 3)).entries is HelloPair.First
+	Sample.Read(FileCompiler.Logging, (1, 2, 4)).entries.Length is 0
+	Sample.Read(("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).entries.Length is 0
+	File(OldFile).Write(OldBytes) is not Error
+	Sample.Unpack(File(OldFile).ReadBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
+	Directory.Create(root + "/obj")
+	header = EntryNames(files).Integers + Version + BinarySources.CompilerStamp + files.Length + stamps
+	File(CachePath(files)).Write(BinaryFile.Probe.Pack(header, types, signatures))

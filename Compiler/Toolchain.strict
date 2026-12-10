@@ -20,10 +20,13 @@ constant NoImports = " -Wl,/mllvm:-import-instr-limit=0"
 constant Edited = " -Wl,/mllvm:-import-instr-limit=25"
 constant OnWindows = Toolchain(Platform.Windows, "C:/s")
 constant OnLinux = Toolchain(Platform.Linux, "/s")
-Locate(name Text) Text
+Locate(name Text, isCached = true) Text
 	OnWindows.Locate("noSuchStrictTool") is ""
+	Toolchain(Platform.Windows, ".").Locate("clang") is Toolchain(Platform.Windows, ".").Locate("clang", false)
 	Toolchain(Platform.MacOS, "/s").Locate("clang") is ""
 	Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc").StartsWith("./") is false
+	if isCached and platform is Platform.Windows and isWeb is false and name is in ToolPaths.Found
+		return ToolPaths.Found(name)
 	if platform is not Platform.MacOS and Process.Find(name).IsAvailable
 		return name
 	for Folders
@@ -66,7 +69,9 @@ InstallLines(missing Texts) Texts
 	others = missing - "emcc"
 	unixLines = platform is Platform.MacOS then MacOSTools(root).Lines else LinuxLines
 	hostLines = platform is Platform.Windows then WindowsTools.Lines(others) else unixLines
-	host = others.Length is 0 then List(Text) else hostLines
+	gnu = platform is Platform.Windows and isWeb is false and WindowsLink.IsGnu
+	extra = gnu then List(Text) + WindowsTools.GnuLine else List(Text)
+	host = others.Length is 0 then extra else hostLines + extra
 	host + ("emcc" is in missing then WebBuild(value).InstallLines else List(Text))
 LinuxLines Texts
 	OnLinux.LinuxLines.First is "mkdir -p /s/Tools"
@@ -103,38 +108,47 @@ Build(base Text, executable Text) Text
 	lowered = BuildProfile.Lower(value, base)
 	if lowered is not ""
 		return lowered
-	system = platform is Platform.Windows then " -Wl,-Brepro -Wl,/STACK:67108864" else MacOSTools.Link(platform)
+	ready = WindowsLink.Ensure
+	if ready is not ""
+		return ready
+	system = platform is Platform.Windows then WindowsLink.System(isWeb) else MacOSTools.Link(platform)
 	files = NativeSources(natives).Objects(platform, root, cpu)
 	resource = files.StartsWith("clang") then files else NativeSources(natives).Resource(base, platform, root)
 	if resource.StartsWith("llvm-rc failed") or resource.StartsWith("clang failed")
 		return resource
 	linking = Inputs(base) + files + resource + " -o " + Quote(executable) + Optimized.Replace("native", cpu) + system
-	linked = ToolRunner(Locate("clang")).Execute(linking, "Linking")
+	linked = LldLink(value).Run(linking)
 	linked.HasFailed then "clang failed: " + linked.error + linked.Output else "Built " + executable
 Inputs(base Text) Text
 	OnLinux.Inputs("Compiler/output/missing") is "\"Compiler/output/missing.ll\""
 	if (platform is Platform.Windows and File(base + ".ll").Exists is false) is false
-		return Quote(base + ".ll") + (platform is Platform.Windows then Direct else "")
+		return Quote(base + ".ll") + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
 		return Quote(base + ".ll")
 	parts = PartObjects(base)
-	cache = " -Xlinker " + Quote("/lldltocache:" + base + ".lto") + " -Wl,/lldltocachepolicy:" + LtoCachePolicy
-	linked = IsThin then Thin.Replace("native", cpu) + Importing(base) + cache else Direct
-	parts + linked + " -Wno-unused-command-line-argument"
+	prefix = WindowsLink.CachePrefix(isWeb) + base + ".lto"
+	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy
+	cache = " -Xlinker " + Quote(prefix) + policy
+	thin = WindowsLink.Thin(isWeb).Replace("native", cpu) + Importing(base) + cache
+	parts + (IsThin then thin else WindowsLink.Direct(isWeb)) + " -Wno-unused-command-line-argument"
 Importing(base Text) Text
-	OnWindows.Importing("a/obj/Tests.test") is NoImports
-	OnWindows.Importing("a/obj/Sum") is Edited
+	OnWindows.Importing("a/obj/Tests.test") is (WindowsLink.IsGnu then WindowsLink.GnuNoImports else NoImports)
+	OnWindows.Importing("a/obj/Sum") is (WindowsLink.IsGnu then WindowsLink.GnuEdited else Edited)
 	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Sum") is ""
-	base.EndsWith(".test") then NoImports else isReleased then "" else Edited
+	none = isWeb or WindowsLink.IsGnu is false then NoImports else WindowsLink.GnuNoImports
+	edited = isWeb or WindowsLink.IsGnu is false then Edited else WindowsLink.GnuEdited
+	base.EndsWith(".test") then none else isReleased then "" else edited
 Bitcode(part Text) Text
-	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" -march=")
-	Toolchain(OnWindows, isReleased = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\" -march=")
+	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" -march=") or WindowsLink.IsGnu
+	WindowsLink.IsGnu is false or OnWindows.Bitcode("p").IndexOf("--sysroot=C:/msys64/ucrt64") > 0
+	WindowsLink.IsGnu or Toolchain(OnWindows, isReleased = true).Bitcode("p").IndexOf(" -o \"p.o\" -march=") > 0
 	Toolchain(OnLinux, isEdited = true).Bitcode("p").StartsWith("-c -flto=thin -x ir")
 	Toolchain(Platform.Windows, ".", cpu = "skylake").Bitcode("p").IndexOf("-march=skylake") > 0
 	Toolchain(Platform.Windows, ".", target = " --target=x").Bitcode("p").IndexOf(" --target=x -march=") > 0
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\"" + WebBuild.Target)
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
-	native = target + Optimized.Replace("native", cpu)
+	chosen = isWeb or platform is not Platform.Windows or target is not "" then target else WindowsLink.Target
+	native = chosen + Optimized.Replace("native", cpu)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
 	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + " -o " + Quote(part + ".o") + flags
 IsThin Boolean
@@ -153,7 +167,8 @@ PartsCompiled(base Text) Boolean
 		if value.HasFailed
 			Logger.Log("clang failed (exit " + value.exitCode + "): " + value.Output + value.error)
 			return false
-	PartCache(root).HasPublished(base)
+	built = File(Executable(base))
+	PartCache(root).HasPublished(base, value, built.Exists then built.Modified else 0)
 PartObjects(base Text) Text
 	OnWindows.PartObjects("Compiler/output/missing") is ""
 	mutable parts = ""

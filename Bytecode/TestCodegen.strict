@@ -1,42 +1,59 @@
 has types TypeCodegen
 has isQuiet Boolean = false
 has selection Text = ""
+has kept List(MethodEntry) = List(MethodEntry)
 constant Everything = "**"
 constant Unmarked = "*unit"
+constant Fast = "*fast"
 constant Overran = ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", "elapsed", "place")
-constant Overrun = ("Strict/Runtime/Core/TestBudget", "Overrun", "Strict/Number", "elapsed")
 constant Even = TestCodegen(TypeCodegen("Strict/Even", ("IsEven(number Number) Boolean", "\tIsEven(2) is true", "\tnumber % 2 is 0"), TypeCodegen.NoTypes, List(Text)))
 constant Inner = TypeCodegen(Even.types, fullName = "Strict/Compiler/Even")
 constant Inward = TestCodegen(Inner, false, Unmarked)
 constant Counter = CodeBlock.Empty.Declare("failed", "Number").Declare("started", "Number")
+constant Budgeted = Counter.Declare(" slow test", "Budgeted")
+constant SlowStep = 65536
+constant Quiet = TestCodegen(Even.types, true)
 constant TestedNumber = Counter.Declare(ErrorCodegen.Tested, "Number")
-constant OneIsOne = SyntaxNode("Binary", "is", (MethodCodegen.One, MethodCodegen.One))
-constant Declaring = SyntaxNode("Declaration", "let a", MethodCodegen.One)
-constant EvenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 14, 1), 2)
-constant EvenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 10, 1), 2)
+constant Reported = Quiet.Report(TestedNumber, "x", false).instructions
+constant OneIsOne = Node("Binary", "is", (MethodCodegen.One, MethodCodegen.One))
+constant Declaring = Node("Declaration", "let a", MethodCodegen.One)
+constant EvenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
+constant EvenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
 constant Runner = "$Tests"
 constant Running = TestCodegen(TypeCodegen("Strict/Running", ("Run Number", "\t3"), TypeCodegen.NoTypes, List(Text)))
 constant Halving = TestCodegen(TypeCodegen("Strict/Halving", ("Half(number Number) Number", "\t3 / 2 is 1.5", "\tnumber / 2"), TypeCodegen.NoTypes, List(Text)))
 constant TookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "elapsed"), List(Number) + 0, -1)
 constant GotCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsGot0", "Strict/Text", "tested"), List(Number) + 0, -1)
+constant Pathed = TestCodegen(TypeCodegen("Strict/Testing", ("Run Number", "\t1"), TypePaths.Sample.inference, List(Text)))
+constant PathedZero = Parser(Tokenizer("B/Item(1).Scaled is 0").Tokens).Parse
 Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
-	scope = types.Generator.target.shape.MemberScope.With("failed", "Number").With("started", "Number")
+	generator = types.Generator
+	scope = generator.target.shape.MemberScope.With("failed", "Number").With("started", "Number")
 	start = CodeBlock(List(InstructionEntry), 0, 0, scope.With("elapsed", "Number"))
-	mutable block = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "failed"))
+	first = start.Add(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "failed"))
+	mutable instructions = List(Mutable(InstructionEntry)) + first.instructions
+	mutable block = CodeBlock(List(InstructionEntry), first.register, first.nextId, first.scope)
 	for types.lines
-		if TypeShape(types.lines).IsMethodHeader(value) and IsIncluded(value)
-			block = Method(index, block)
-	failed = block.At(0).Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "failed"))
+		if generator.target.shape.IsMethodHeader(value) and IsIncluded(value)
+			next = Method(index, block, generator)
+			for next.instructions
+				instructions.Add(value)
+			block = CodeBlock(List(InstructionEntry), next.register, next.nextId, next.scope)
+	combined = CodeBlock(instructions, block.register, block.nextId, block.scope)
+	failed = combined.At(0).Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "failed"))
 	returned = failed.Add(InstructionEntry.Return(0))
 	runner = MethodEntry(Runner, List(MemberEntry), "Strict/Number", returned.instructions)
 	List(MethodEntry) + runner + TestReports(types, isQuiet).Helpers(block.scope)
 Entry TypeEntry
 	Even.Entry.methods(1).Name is "$TestsGot0"
 	Running.Entry.methods.Last.Name is "Run"
+	TestCodegen(Even.types, false, "", Even.Tests).Entry is Even.Entry
+	TestCodegen(Even.types, false, "", List(MethodEntry) + MethodEntry.HelloRun).Entry.methods.Length is 1
 	entry = types.Entry
-	TypeEntry(entry.Name, entry.members, Reachable(entry.methods, Tests + Runs(entry.methods)))
+	tests = kept.Length > 0 then kept else Tests
+	TypeEntry(entry.Name, entry.members, Reachable(entry.methods, tests + Runs(entry.methods)))
 Runs(methods List(MethodEntry)) List(MethodEntry)
 	Even.Runs(List(MethodEntry) + MethodEntry.HelloRun).Length is 1
 	Even.Runs(List(MethodEntry) + MethodEntry.Logged).Length is 0
@@ -64,85 +81,122 @@ IsIncluded(line Text) Boolean
 	Inward.IsIncluded("IsEven Boolean") and Inward.IsIncluded("Loaded Numbers slow") is false
 	TestCodegen(Inner).IsIncluded("IsEven Boolean") is false
 	header = HeaderTokens(Tokenizer(line).Tokens)
-	matched = selection is in ("", "*", Unmarked, Everything, header.tokens(0), Everything + header.tokens(0))
+	matched = selection is in ("", "*", Unmarked, Everything, Fast, header.tokens(0), Everything + header.tokens(0))
 	isAllowed = header.tokens.Last is not "native" or selection.StartsWith(Everything)
 	isSlow = selection is Unmarked then header.ReturnsSlow else TypeSource.IsSlow(types.fullName, header)
-	matched and isAllowed and (selection is in ("", Unmarked) and isSlow) is false
-Method(start Number, block CodeBlock) CodeBlock slow
+	matched and isAllowed and (selection is in ("", Unmarked, Fast) and isSlow) is false
+Method(start Number, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Method(0, Counter).instructions.Index(EvenFailed) > 0
 	Even.Method(0, Counter).instructions.Index(EvenPassed) > 0
 	TestCodegen(Even.types, true).Method(0, Counter).instructions.Index(EvenPassed) is -1
 	Even.Method(0, Counter).instructions.Last.line is 2
+	Even.Method(0, Counter).instructions.Last.payload is (0)
 	TestCodegen(Even.types, false, "Missing").Tests.First.instructions.Length is 3
 	header = HeaderTokens(Tokenizer(types.lines(start)).Tokens)
 	name = header.tokens(0)
 	kind = header.ReturnsSlow then "Budgeted" else TypeSource.IsSlow(types.fullName, header) then "Slow" else ""
-	mutable result = block.Declare(" slow test", kind).Declare(CodeBlock.ErrorMarker, name)
-	for TestLines(types.Generator).Tests(BodyParser(types.lines).Method(start + 1), block)
-		result = MethodCodegen(types.Generator).Line(Line(value, name, result.At(0)), result.instructions.Length, value.line)
-	result
-Line(line SyntaxNode, method Text, code CodeBlock) CodeBlock slow
+	scoped = block.WithNextId.Declare(" slow test", kind).Declare(CodeBlock.ErrorMarker, name)
+	mutable current = scoped.Declare(" setup", "").Declare(" slow end", block.nextId to Text)
+	mutable added = List(Mutable(InstructionEntry))
+	chosen = generator.target.fullName is "" then types.Generator else generator
+	for TestLines(chosen).Tests(BodyParser(types.lines).Method(start + 1), block)
+		step = Line(value, name, CodeBlock(List(InstructionEntry), 0, current.nextId, current.scope), chosen)
+		added = added + MethodCodegen(chosen).Line(step, 0, value.line).instructions
+		current = CodeBlock(List(InstructionEntry), 0, step.nextId, step.scope)
+	if added.Length is 0
+		return block
+	tail = InstructionEntry(InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId), line = added.Last.line)
+	carried = TestReports.Carry(block.scope, current.scope)
+	CodeBlock(block.instructions + added + tail, current.register, current.nextId, carried)
+Line(line Node, method Text, code CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Line(OneIsOne, "IsEven", Counter).instructions.Length > 4
 	Even.Line(Declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable
 	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(ErrorCodegen.Tested) is "Error"
+	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(" setup") is "1"
+	chosen = generator.target.fullName is "" then types.Generator else generator
 	if line.Kind is not "Declaration"
-		return Check(line, method, code)
-	marked = Start(code, Place(line, method)).WithNextId.Declare(ErrorCodegen.FailureMarker, code.nextId to Text)
-	declared = MethodCodegen(types.Generator).Statement(line, marked, false).Declare(ErrorCodegen.FailureMarker, "")
+		return Check(line, method, code, chosen)
+	place = Place(line, method)
+	marked = Start(code, place).WithNextId.Declare(ErrorCodegen.FailureMarker, code.nextId to Text)
+	declared = MethodCodegen(chosen).Statement(line, marked, false).Declare(ErrorCodegen.FailureMarker, "")
 	skip = declared.Flagged.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, declared.nextId)).WithNextId
 	error = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, code.nextId)).Declare(ErrorCodegen.Tested, "Error")
-	printed = Get(Finish(error).Add(InstructionEntry.Print("Test error: " + Place(line, method))))
-	CountFailure(printed).Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1))
-Check(test SyntaxNode, method Text, block CodeBlock) CodeBlock slow
-	Even.Check(SyntaxNode("Boolean", "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
+	reported = Report(Finish(error), place, true)
+	reported.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1)).Declare(" setup", "1")
+Check(test Node, method Text, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
+	Even.Check(Node("Boolean", "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
 	failure = block.nextId
-	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), Place(test, method))
-	compared = Compare(StepRounding(types.Generator).Round(test, timed), timed).Declare(ErrorCodegen.FailureMarker, "")
 	place = Place(test, method)
-	reported = Pass(compared, place)
+	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), place)
+	chosen = generator.target.fullName is "" then types.Generator else generator
+	rounding = StepRounding(chosen)
+	compared = Compare(rounding.HasStep then rounding.Round(test, timed) else test, timed, chosen)
+	reported = Pass(compared.Declare(ErrorCodegen.FailureMarker, ""), place, failure)
 	jumped = reported.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, reported.nextId)).WithNextId
 	failed = jumped.Add(InstructionEntry.Jump(InstructionType.JumpEnd, failure))
-	printed = Get(TimeTest(Finish(failed), "Test failed: " + place))
-	CountFailure(printed).Add(InstructionEntry.Jump(InstructionType.JumpEnd, jumped.nextId - 1))
-Compare(test SyntaxNode, block CodeBlock) CodeBlock slow
+	Report(Finish(failed), place, false).Add(InstructionEntry.Jump(InstructionType.JumpEnd, jumped.nextId - 1))
+Report(finished CodeBlock, place Text, isDeclared Boolean) CodeBlock slow
+	Reported.Index(InstructionEntry.Print("Test too slow: x")) < Reported.Index(InstructionEntry.Print("Test failed: x"))
+	Quiet.Report(TestedNumber, "x", true).instructions.Index(InstructionEntry.Print("Test error: x")) > 0
+	Reported.Index(InstructionEntry.LoadNumber(3, SlowStep)) > 0
+	timed = TestReports.Judge(finished, IsBudgeted(finished))
+	late = timed.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, timed.nextId)).WithNextId
+	counted = TestReports.Count(TimeTest(late, "Test too slow: " + place), SlowStep)
+	end = counted.scope.TypeOf(" slow end")
+	target = end is "" then counted.nextId else end to Number
+	skip = counted.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, target)).WithNextId
+	quick = skip.Add(InstructionEntry.Jump(InstructionType.JumpEnd, late.nextId - 1))
+	fail = isDeclared then quick.Add(InstructionEntry.Print("Test error: " + place)) else quick
+	after = TestReports.Count(Get(isDeclared then fail else TimeTest(fail, "Test failed: " + place)), 1)
+	if (selection is Fast or end is not "") and Process.Variable("STRICT_ALL_TESTS") is not "1"
+		fast = after.Load(InstructionEntry.LoadBoolean(after.register, true))
+		return fast.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, target))
+	after.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1))
+IsBudgeted(block CodeBlock) Boolean
+	Even.IsBudgeted(Counter) is false and Even.IsBudgeted(Budgeted)
+	TestCodegen(Even.types, false, Everything).IsBudgeted(Budgeted) is false
+	block.scope.TypeOf(" slow test") is "Budgeted" and selection.StartsWith(Everything) is false
+Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
 	Even.Compare(OneIsOne, Counter).instructions.Last.kind is InstructionType.Equal
 	Even.Compare(OneIsOne, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
-	isComparison = test.Kind is "Binary" and test.text is in ("is", "is not")
-	left = isComparison then test.children(0) else test
-	stored = TestComparison(types.Generator).Store(test, left, block)
-	declared = stored.Declare(ErrorCodegen.Tested, types.Generator.TypeOf(left, block))
-	right = isComparison then test.children(1) else SyntaxNode("Boolean", "true")
-	generated = TestComparison(types.Generator).Check(test, left, right, declared)
+	Pathed.Compare(PathedZero, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
+	chosen = generator.target.fullName is "" then types.Generator else generator
+	pathed = TypePaths(chosen.inference).Rewrite(test, block.scope, chosen.methods)
+	isComparison = pathed.Kind is "Binary" and pathed.text is in ("is", "is not")
+	left = isComparison then pathed.children(0) else pathed
+	stored = TestComparison(chosen).Store(pathed, left, block)
+	declared = stored.Declare(ErrorCodegen.Tested, chosen.TypeOf(left, block))
+	right = isComparison then pathed.children(1) else Node("Boolean", "true")
+	generated = TestComparison(chosen).Check(pathed, left, right, declared)
 	finished = Finish(generated)
 	truth = finished.Load(InstructionEntry.LoadBoolean(finished.register, true))
 	truth.Add(InstructionEntry.Binary(InstructionType.Equal, (generated.Result, truth.Result)))
-Place(test SyntaxNode, method Text) Text
+Place(test Node, method Text) Text
 	Even.Place(OneIsOne, "IsEven") is "1 is 1 in IsEven at Even.strict:line 0"
 	file = TypeEntry(types.fullName, List(MemberEntry), List(MethodEntry)).Source
 	test to Text + " in " + method + " at " + file + ":line " + test.line
-Pass(compared CodeBlock, place Text) CodeBlock slow
-	Even.Pass(Counter, "x").instructions.Index(InstructionEntry.Print("Test passed: x")) is -1
+Pass(compared CodeBlock, place Text, failure Number) CodeBlock slow
+	Even.Pass(Counter, "x", 7).instructions.Index(InstructionEntry.Print("Test passed: x")) is -1
+	Even.Pass(Counter, "x", 7).instructions.Index(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 7)) is 4
 	passed = compared.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, compared.nextId)).WithNextId
-	shown = isQuiet then passed else TimeTest(passed, "Test passed: " + place)
+	timed = TestReports.Judge(passed, IsBudgeted(passed))
+	quick = timed.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, failure))
+	shown = isQuiet then quick else TimeTest(quick, "Test passed: " + place)
 	Budget(shown, place).Add(InstructionEntry.Jump(InstructionType.JumpEnd, passed.nextId - 1))
 Budget(block CodeBlock, place Text) CodeBlock
 	Even.Budget(Counter, "x") is Counter
-	if block.scope.TypeOf(" slow test") is not "Budgeted" or selection.StartsWith(Everything)
+	if IsBudgeted(block) is false
 		return block
 	elapsed = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "elapsed"))
 	named = elapsed.Load(InstructionEntry.LoadText(elapsed.register, place))
 	message = named.Load(InstructionEntry.Invoke(named.register, Overran, (elapsed.Result, named.Result), -1))
-	printed = message.Add(InstructionEntry.PrintValue("", message.Result, true))
-	again = printed.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, printed.register, "elapsed"))
-	over = again.Load(InstructionEntry.Invoke(again.register, Overrun, List(Number) + again.Result, -1))
-	sum = over.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, over.register, "failed"))
-	sum.Load(InstructionEntry.Binary(InstructionType.Add, (sum.Result, over.Result, sum.register))).Stored("failed")
+	message.Add(InstructionEntry.PrintValue("", message.Result, true))
 TimeTest(block CodeBlock, message Text) CodeBlock slow
 	Even.TimeTest(Counter, "x").instructions.Last.texts is ("x (")
 	Even.TimeTest(Counter, "x").instructions(0).texts is ("elapsed")
 	Even.TimeTest(Counter, "x").instructions(1) is TookCall
 	TestCodegen(Even.types, true).TimeTest(Counter, "x").instructions.Last.texts is ("x")
-	if isQuiet
+	if isQuiet or selection is Fast
 		return block.Add(InstructionEntry.Print(message))
 	elapsed = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "elapsed"))
 	signature = (types.fullName, Runner + "Took", "Strict/Text", "elapsed")
@@ -161,20 +215,11 @@ Get(block CodeBlock) CodeBlock slow
 	signature = (types.fullName, Runner + "Got" + ordinal, "Strict/Text", ErrorCodegen.Tested)
 	shown = tested.Load(InstructionEntry.Invoke(tested.register, signature, List(Number) + tested.Result, -1))
 	shown.Add(InstructionEntry.PrintValue("  got: ", shown.Result, true))
-CountFailure(block CodeBlock) CodeBlock
-	Even.CountFailure(Counter).instructions.Last.texts is ("failed")
-	Even.CountFailure(Counter).instructions.First.texts is ("failed")
-	Even.CountFailure(Counter).instructions(1) is InstructionEntry.LoadNumber(1, 1)
-	Even.CountFailure(Counter).instructions(2) is InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
-	Even.CountFailure(Counter).instructions.Last.payload is (2, -1)
-	failed = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "failed"))
-	one = failed.Load(InstructionEntry.LoadNumber(failed.register, 1))
-	one.Load(InstructionEntry.Binary(InstructionType.Add, (failed.Result, one.Result, one.register))).Stored("failed")
 Start(block CodeBlock, place Text) CodeBlock
 	named = block.Load(InstructionEntry.LoadText(block.register, place))
-	slow = named.Load(InstructionEntry.LoadBoolean(named.register, block.scope.TypeOf(" slow test") is not ""))
-	constant signature = ("Strict/Runtime/Core/TestBudget", "Start", "Strict/Number", "place", "isSlow")
-	slow.Load(InstructionEntry.Invoke(slow.register, signature, (named.Result, slow.Result), -1)).Stored("started")
+	kind = named.Load(InstructionEntry.LoadNumber(named.register, TestReports.Kind(block.scope)))
+	constant signature = ("Strict/Runtime/Core/TestBudget", "Start", "Strict/Number", "place", "kind")
+	kind.Load(InstructionEntry.Invoke(kind.register, signature, (named.Result, kind.Result), -1)).Stored("started")
 Finish(block CodeBlock) CodeBlock
 	started = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "started"))
 	constant signature = ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started")

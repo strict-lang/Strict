@@ -1,0 +1,106 @@
+has hashes Dictionary(Text, Number)
+has callees Dictionary(Text, Text)
+has callers Dictionary(Text, Text)
+has closures Dictionary(Text, Number)
+constant Invoking = (InstructionEntry.Invoke(0, ("Strict/B", "Go", "Strict/Number"), List(Number), -1), InstructionEntry.Return(0))
+constant Going = MethodEntry("Go", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
+constant Running = MethodEntry("Run", List(MemberEntry), "Strict/Number", Invoking)
+constant Types = (TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + Running), TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry) + Going))
+constant Unmarked = Dictionary(Text, Number)
+constant Graph = CallGraph(Types, Unmarked)
+constant Lined = (Graph.Copy(Invoking(0), 5, -1), Graph.Copy(Invoking(1), 6, -1))
+constant Pinned = (HashCode(Invoking).number * Closures.Shift + HashCode(Invoking.Reverse).number + HashCode(Graph.Header(Running)).number) % Closures.Limit
+constant Returning = (Types.First, TypeEntry(Types.Last, methods = List(MethodEntry) + MethodEntry(Going, declaredType = "Strict/Text")))
+constant Shifted = (TypeEntry(Types.First, methods = List(MethodEntry) + MethodEntry(Running, instructions = Lined)), Types.Last)
+from(types List(TypeEntry), marks Dictionary(Text, Number))
+	Graph.callees("A.Run") is ",B.Go" and Graph.callers("B.Go") is ",A.Run"
+	Graph.closures.Length is 2 and Graph.closures("B.Go") is Graph.hashes("B.Go")
+	(CallGraph(Types, Dictionary(("B.Go", 5))).closures("A.Run") to Text) is not (Graph.closures("A.Run") to Text)
+	hashes = Mark(HashTypes(types), marks)
+	callees = Call(types)
+	callers = Callers(callees)
+	closures = Closures.Close(callees, hashes)
+Key(type TypeEntry, method MethodEntry) Text
+	Graph.Key(Types.First, Running) is "A.Run"
+	TypeEntry.ShortName(type.Name) + "." + method.Name
+Copy(entry InstructionEntry, line Number, target Number) InstructionEntry
+	Copy(Invoking(0), 5, 4).line is 5 and Copy(Invoking(0), 5, 4).Target is 4
+	InstructionEntry(entry.kind, entry.texts, entry.payload, line, target)
+Hashes(instructions List(InstructionEntry)) Numbers
+	Graph.Hashes(Lined) is Graph.Hashes(Invoking)
+	Graph.Hashes(Invoking).First is HashCode(Invoking.First).number
+	for instructions
+		HashCode(InstructionEntry(value.kind, value.texts, value.payload, 0, value.Target)).number
+HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
+	Graph.HashTypes(Types).Length is 2
+	Graph.HashTypes(Types)("A.Run") > 1000000007
+	Graph.HashTypes(Types)("A.Run") is Pinned
+	MethodEntry(Running, instructions = Lined).instructions.First.line is 5
+	Graph.HashTypes(Shifted)("A.Run") is Graph.HashTypes(Types)("A.Run")
+	Graph.HashTypes(Returning)("B.Go") is not Graph.HashTypes(Types)("B.Go")
+	mutable hashed = Dictionary(Text, Number)
+	for type, method in types, type.methods
+		key = Key(type, method)
+		earlier = (key is in hashed then hashed(key) else 0) + HashCode(Header(method)).number
+		summed = Hashes(method.instructions)
+		wide = HashCode(summed).number * Closures.Shift + HashCode(summed.Reverse).number
+		hashed = hashed.set(key, (earlier + wide % Closures.Limit) % Closures.Limit)
+	hashed
+Mark(hashed Dictionary(Text, Number), marks Dictionary(Text, Number)) Dictionary(Text, Number)
+	Graph.Mark(Graph.hashes, Dictionary(("B.Go", 5)))("B.Go") is (Graph.hashes("B.Go") + 5) % Closures.Limit
+	Graph.Mark(Graph.hashes, Dictionary(("C.Do", 5))).Length is 2
+	mutable marked = hashed
+	for marks.keysAndValues
+		if value.Key is in marked
+			marked = marked.set(value.Key, (marked(value.Key) + value.Value) % Closures.Limit)
+	marked
+Header(method MethodEntry) Text
+	Graph.Header(Going).StartsWith("Go(")
+	Graph.Header(Going) is not Graph.Header(MethodEntry(Going, declaredType = "Strict/Text"))
+	method.Name + "(" + (method.parameters to Text) + ")" + method.returnType
+Call(types List(TypeEntry)) Dictionary(Text, Text)
+	Graph.Call(Types)("A.Run") is ",B.Go"
+	mutable called = Dictionary(Text, Text)
+	for type, method in types, type.methods
+		called = Join(Key(type, method), Targets(method), called)
+	called
+Callers(called Dictionary(Text, Text)) Dictionary(Text, Text)
+	Graph.Callers(Graph.callees)("B.Go") is ",A.Run"
+	Graph.Callers(Dictionary(("A.Run", ",B.Go,B.Go")))("B.Go") is ",A.Run,A.Run"
+	mutable calling = Dictionary(Text, Text)
+	for called.keysAndValues
+		calling = Reverse(value.Key, CollectEdges(value.Key, called), calling)
+	calling
+Targets(method MethodEntry) Texts
+	Graph.Targets(Running) is ("B.Go")
+	for method.instructions
+		if value.kind is InstructionType.Invoke and value.texts.Length > 1
+			TypeEntry.ShortName(value.texts(0)) + "." + value.texts(1)
+Join(key Text, targets Texts, edges Dictionary(Text, Text)) Dictionary(Text, Text)
+	Graph.Join("A.Run", ("B.Go", "C.Do"), Dictionary(Text, Text))("A.Run") is ",B.Go,C.Do"
+	edges.set(key, (key is in edges then edges(key) else "") + Text.Combine(Prefix(targets), ""))
+Prefix(targets Texts) Texts
+	Graph.Prefix("B.Go") is (",B.Go")
+	for targets
+		"," + value
+Reverse(caller Text, targets Texts, edges Dictionary(Text, Text)) Dictionary(Text, Text)
+	Graph.Reverse("A.Run", "B.Go", Dictionary(Text, Text)).Length is 1
+	mutable reversed = edges
+	for targets
+		reversed = Join(value, List(Text) + caller, reversed)
+	reversed
+CollectEdges(key Text, edges Dictionary(Text, Text)) Texts
+	Graph.CollectEdges("A.Run", Graph.callees) is ("B.Go") and Graph.CollectEdges("B.Go", Graph.callees).Length is 0
+	key is in edges then edges(key).Split(",") - "" else List(Text)
+Hash(key Text) Number
+	Graph.Hash("A.Run") is Graph.hashes("A.Run") and Graph.Hash("C.Do") is 1
+	key is in hashes then hashes(key) else 1
+Closure(start Text) Text
+	Graph.Closure("A.Run") is not Graph.Closure("B.Go") and Graph.Closure("C.Do") is "1"
+	(start is in closures then closures(start) else Hash(start)) to Text
+Calling(own Text) Text
+	Graph.Calling("B.Go") is Graph.hashes("A.Run") to Text and Graph.Calling("A.Run") is "0"
+	mutable sum = 0
+	for CollectEdges(own, callers)
+		sum = (sum + Hash(value)) % Closures.Limit
+	sum to Text

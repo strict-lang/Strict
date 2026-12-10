@@ -1,6 +1,6 @@
 has lines Texts
 has instance Text
-has instantiation Expressions/Instantiation
+has instantiation Instantiation
 constant Generating = ("Members", "Code", "to HashCode", "Validated", "IsNearlyEqual")
 constant Names = Generating.Slice(0, 4)
 constant Wanted = ("Strict/HelloLogger.Run", "Strict/HelloLogger.Members")
@@ -43,15 +43,15 @@ Closed Texts
 	Outer.Closed(2) is "\tlet testEqual0x0 = inner.IsNearlyEqual(other.inner)"
 	Point.Lines(List(Text) + "IsNearlyEqual").Index("IsNearlyEqual(other Point) Boolean") is 6
 	mutable closed = List(Text) + ("IsNearlyEqual(other " + instance + ") Boolean")
-	for Closeness(instantiation.types).Fields("", "other", instance, "0", List(Text) + instance)
+	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", "other", instance)
 		closed = closed + ("\t" + value)
 	closed + "\ttestEqual0"
-Validations SyntaxNodes
-	Sized.Validations.First to Text is "if Width > 0 is false"
+Validations Nodes
+	Sized.Validations.First to Text is "if Width is not Error and Width > 0 is false"
 	Sized.Validations.First.line is 1
 	Automatic(List(Text) + "has price Number with Step 0.01", "P", Instantiation.Pairing).Validations.Length is 0
-	Bitted.Validations.First to Text is "if x > 0 is false"
-	mutable result = List(Mutable(SyntaxNode))
+	Bitted.Validations.First to Text is "if x is not Error and x > 0 is false"
+	mutable result = List(Mutable(Node))
 	for Stored
 		constraint = Constraint.Of(value)
 		if constraint is not ""
@@ -104,9 +104,12 @@ Coded Text
 	Paired.Coded.StartsWith("\t\"Couple(\" + first.Code")
 	Automatic(("Run", "\t1"), "B", Instantiation.Pairing).Coded is "\t\"B\""
 	Automatic(("has Width Number", "has iterator"), "S", Instantiation.Pairing).Coded is "\t\"S(\" + Width.Code + \")\""
-	name = instance.Split("(").First
+	Automatic(List(Text) + "has number Number", "W", Instantiation.Pairing).Coded is "\tnumber.Code"
+	name =instance.Split("(").First
 	if Stored.Length is 0
 		return "\t\"" + name + "\""
+	if Stored.Length is 1 and MemberType(Stored.First) is not "Iterator"
+		return "\t" + MemberCode(Stored.First)
 	mutable codes = List(Mutable(Text))
 	for Stored
 		if MemberType(value) is not "Iterator"

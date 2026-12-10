@@ -1,0 +1,62 @@
+has text Text
+constant IndexedLength = 2048
+constant Uncached = "}"
+constant Sample = ObjectIndex("{ \"bones\": [1, 2], \"loop\": true, \"escaped\\nkey\": \"ok\" }")
+constant Padding = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".Replace("x", "\"pad\": \"0123456789abcdef0123456789abcdef0123456789abcdef\", ")
+constant Large = ObjectIndex("{\"first\": 11, \"nested\": {\"last\": 99}, " + Padding + "\"last\": 42}")
+Get(key Text) Json
+	Sample.Get("loop") to Text is "true"
+	Sample.Get("escaped\nkey") to Text is "ok"
+	Sample.Get("missing") to Text is ""
+	Large.Get("first") to Number is 11 and Large.Get("last") to Number is 42
+	Large.Get("nested").get("last") to Number is 99 and Large.Get("missing") to Text is ""
+	if text.Length < IndexedLength
+		return Find(key)
+	hit = Recall(key)
+	hit is not Uncached then Json(hit) else Remember(Entries, key)
+Find(key Text) Json
+	ObjectIndex("{\"\\u0061\": 7}").Find("a") to Number is 7
+	ObjectIndex("{\"a\\bb\": 5, \"a\\\\b\": 9}").Find("a\\b") to Number is 9
+	json = Json(text)
+	open = json.Skip(0)
+	mutable at = text.StartsWith("{", open) then json.Skip(open + 1) else text.Length
+	for as long as IsEntry(at)
+		start = json.MemberValue(at)
+		finish = json.ValueEnd(start)
+		if Matches(json, at, key)
+			return json.Slice(start, finish)
+		after = json.Skip(finish)
+		at = text.StartsWith(",", after) then json.Skip(after + 1) else after
+	Json("")
+IsEntry(at Number) Boolean
+	Sample.IsEntry(2) and Sample.IsEntry(Sample.text.Length) is false
+	at < text.Length and text(at).number is not Json.CloseBrace and text(at).number is not Json.CloseBracket
+Matches(json Json, at Number, key Text) Boolean
+	Sample.Matches(Json(Sample.text), 2, "bones")
+	Sample.Matches(Json(Sample.text), 2, "bo") is false
+	end = json.StringEnd(at)
+	rawLength = end - at - 2
+	if rawLength is key.Length and "\\" is not in key
+		return text.StartsWith(key, at + 1)
+	slash = rawLength > key.Length then text.IndexOf("\\", at + 1) else -1
+	slash >= 0 and slash < end - 1 and json.Unquote(at) is key
+Entries Dictionary(Text, Text)
+	Sample.Entries("loop") is "true"
+	Sample.Entries("escaped\nkey") is "\"ok\""
+	json = Json(text)
+	open = json.Skip(0)
+	parts = json.Parts(open)
+	mutable entries = Dictionary(Text, Text)
+	for Range(0, text.StartsWith("{", open) then (parts.Length - 1) / 2 else 0)
+		keyAt = parts(value * 2)
+		name = json.Unquote(keyAt)
+		if name is not in entries
+			entries(name) = json.Slice(json.MemberValue(keyAt), parts(value * 2 + 1)).text
+	entries
+Recall(key Text) Text
+	Sample.Recall("loop").Length > 0
+	key is Uncached then "" else Uncached
+Remember(entries Dictionary(Text, Text), key Text) Json
+	Sample.Remember(Sample.Entries, "loop") to Text is "true"
+	Sample.Remember(Sample.Entries, "missing") to Text is ""
+	Json(key is in entries then entries(key) else "")

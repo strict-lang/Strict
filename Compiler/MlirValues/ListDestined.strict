@@ -1,0 +1,151 @@
+has function EmitFunction
+has position Number
+constant Items = MemberEntry("items", "Strict/List(Number)", List(InstructionEntry), false)
+constant ItemsLooped = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "items"), InstructionEntry.LoopBegin(0, -1))
+constant CopiesReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "forResult"), InstructionEntry.Return(2))
+constant ResultsReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "forResult"), InstructionEntry.Return(3))
+constant Copying = MethodEntry("Copied", List(MemberEntry) + Items, "Strict/List(Number)", ItemsLooped + PlaceSpans.ValuesWritten + CopiesReturned)
+constant Weighing = MethodEntry("Weighed", (Items, MemberEntry("weights", "Strict/List(Text)", List(InstructionEntry), false)), "Strict/List(Number)", Copying.instructions)
+constant FirstWritten = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "items", (2, 1)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
+constant Peeking = MethodEntry("Peeked", List(MemberEntry) + Items, "Strict/List(Number)", ItemsLooped + FirstWritten + InstructionEntry.Jump(InstructionType.LoopEnd, 4) + ResultsReturned)
+constant TriplingItems = MemberEntry("items", "Strict/List(Strict/Math/Tripling)", List(InstructionEntry), false)
+constant TriplingMade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Invoke(2, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), 1))
+constant MadeWritten = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
+constant Remaking = MethodEntry("Remade", List(MemberEntry) + TriplingItems, "Strict/List(Strict/Math/Tripling)", ItemsLooped + TriplingMade + MadeWritten + ResultsReturned)
+constant DestinationLoaded = ("    %listDestinationSlot = llvm.mlir.addressof @strict_list_destination : !llvm.ptr", "    %listDestination = llvm.load %listDestinationSlot : !llvm.ptr -> f64")
+constant DestinationCleared = ("    llvm.store %zero, %listDestinationSlot : f64, !llvm.ptr")
+constant Taking = DestinationLoaded + DestinationCleared
+constant Copied = ListDestined(EmitFunction(List(TypeEntry), EmitFunction.Shape, Copying), 0)
+constant Remade = ListDestined(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, Remaking), 4)
+constant Destining = "destine_element(%t4ev, %listDestination, %t4ei, %t4er) : (f64, f64, f64, f64) -> ()"
+constant DestinationOperands = ("    %t4ev = llvm.load %v_value : !llvm.ptr -> f64", "    %t4ei = llvm.load %v_items : !llvm.ptr -> f64", "    %t4er = llvm.load %v_forResult : !llvm.ptr -> f64")
+constant DestinationCall = ("    func.call @strict_flat_destine_element(%t4ev, %listDestination, %t4ei, %t4er) : (f64, f64, f64, f64) -> ()", "call")
+constant Destinations = DestinationOperands + DestinationCall
+constant TriplingsCreated = List(InstructionEntry) + MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Strict/Math/Tripling)", (0, 6, -1, 0)), "forResult")
+constant LinedInstructions = TriplingsCreated + FlatSlots.Making.instructions.Slice(0, 9) + InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult")
+constant Lined = ListDestined(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, MethodEntry("Lined", List(MemberEntry), "Strict/List(Strict/Math/Tripling)", LinedInstructions)), 1)
+constant Validating = InstructionEntry.Invoke(5, ("Strict/Math/Tripling", "Validated", "Strict/Math/Tripling"), List(Number), 4)
+constant ValidatedInstructions = Lined.function.method.instructions.Slice(0, 10) + Validating + InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "forResult")
+constant Checked = ListDestined(EmitFunction(Lined.function.types, FlatSlots.Tripling, MethodEntry("Lined", List(MemberEntry), "Strict/List(Strict/Math/Tripling)", ValidatedInstructions)), 1)
+constant KeptValue = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "kept"))
+constant KeptInstructions = Remaking.instructions.Slice(0, 4) + KeptValue + Remaking.instructions.Slice(4, 6)
+constant Keeping = ListDestined(EmitFunction(Remade.function.types, Remade.function.type, MethodEntry("Remade", Remaking.parameters, Remaking.returnType, KeptInstructions)), 6)
+Prologue Texts
+	Copied.Prologue.Length is 3
+	ListDestined(Destined.Made.function, 0).Prologue.Length is 0
+	IsDestined then Taking else List(Text)
+IsDestined Boolean
+	Copied.IsDestined
+	ListDestined(EmitFunction(List(TypeEntry), EmitFunction.Shape, Peeking), 0).IsDestined is false
+	ListDestined(Destined.Made.function, 2).IsDestined is false
+	steps = function.method.instructions
+	begin = ResultLoop
+	returned = Layout(function).Represent(TypeEntry.ShortName(function.method.returnType))
+	if begin < 0 or returned.StartsWith("List(") is false
+		return false
+	for Range(begin + 1, steps.Length)
+		if Text.Combine(steps(value).texts.Slice(0, steps(value).texts.Length.Clamp(0, 1))) is in Sources
+			return false
+	true
+ResultLoop Number
+	Copied.ResultLoop is 2
+	ListDestined(Destined.Made.function, 0).ResultLoop is -1
+	steps = function.method.instructions
+	mutable loops = 0
+	mutable begin = -1
+	for steps
+		if value.kind is InstructionType.StoreConstantToVariable and Text.Combine(value.texts).EndsWith("forResult")
+			loops = loops + 1
+		begin = value.kind is InstructionType.LoopBegin and begin < 0 then index else begin
+	writer = begin < 0 then -1 else KindFacts(function).Writer(begin, steps(begin).payload(0))
+	isParameter = writer >= 0 then Text.Combine(steps(writer).texts) is in function.method.ParameterNames else false
+	loops is 1 and isParameter then begin else Number.NotFound
+Sources Texts
+	Copied.Sources is ("items")
+	ListDestined(EmitFunction(List(TypeEntry), EmitFunction.Shape, Weighing), 0).Sources is ("items")
+	for function.method.parameters
+		if value.typeName is function.method.returnType
+			value.Name
+Creat(result Text, capacity Text) Texts
+	ListDestined(Copied.function, 2).Creat("%r", "%a").Last.IndexOf("numbers_into(%listDestination, %a)") > 0
+	Copied.Creat("%r", "%a").Last.IndexOf("@strict_numbers_new(%a) : (f64) -> f64") > 0
+	Lined.Creat("%r", "%a").Last.IndexOf("@strict_list_created(%a, %rc)") > 0
+	Copied.Creat("%r", "%a").First is "    %rc = arith.constant 0.0 : f64"
+	Lined.Creat("%r", "%a").First is "    %rc = arith.constant 3.0 : f64"
+	Lined.Creat("%r", "%a").Last is "    %r = func.call @strict_list_created(%a, %rc) : (f64, f64) -> f64"
+	element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(position, "forResult"))
+	if Embedded(function).IsNumbers(element)
+		return Embedded(function).EmitList(element, result, capacity)
+	counted = "    " + result + "c = arith.constant " + KindShapes(function).Count(element) + ".0 : f64"
+	(counted, "    " + result + " = func.call " + Allocation(result, capacity, element) + " -> f64")
+Allocation(result Text, capacity Text, element Text) Text
+	Copied.Allocation("%r", "%a", "Number") is "@strict_numbers_new(%a) : (f64)"
+	Lined.Allocation("%r", "%a", "Tripling") is "@strict_list_created(%a, %rc) : (f64, f64)"
+	ListDestined(Copied.function, 2).Allocation("%r", "%a", "Tripling").StartsWith("@strict_list_into(")
+	ListDestined(Copied.function, 2).Allocation("%r", "%a", "Tripling").EndsWith("%a, %rc) : (f64, f64, f64)")
+	isNumber = element is "Number"
+	if IsDestined and ResultLoop is position
+		into = "@strict_list_into(%listDestination, " + capacity + ", " + result + "c) : (f64, f64, f64)"
+		return isNumber then "@strict_numbers_into(%listDestination, " + capacity + ") : (f64, f64)" else into
+	numbers = "@strict_numbers_new(" + capacity + ") : (f64)"
+	isNumber then numbers else "@strict_list_created(" + capacity + ", " + result + "c) : (f64, f64)"
+IsElement(entry InstructionEntry) Boolean
+	Remade.IsElement(Remaking.instructions(4))
+	ListDestined(Remade.function, 3).IsElement(Remaking.instructions(4)) is false
+	Keeping.IsElement(Remaking.instructions(4)) is false
+	steps = function.method.instructions
+	reads = LoadReuse(steps).InvokeReads(entry)
+	writer = reads.Length > 0 then KindFacts(function).Writer(position, entry.payload(reads.Last)) else -1
+	isValue = writer >= 0 then Text.Combine(steps(writer).texts) is "value" else false
+	callees = CalleeGraph(function.types).Call(function, position)
+	isFlat = callees.Length > 0 then Destined(callees.First, 0).IsDestined else false
+	isValue and IsDestined and isFlat and IsKept(writer)
+IsKept(at Number) Boolean
+	Remade.IsKept(3)
+	Keeping.IsKept(3) is false
+	steps = function.method.instructions
+	for steps
+		isValue = value.kind is InstructionType.LoadVariableToRegister then value.texts(0) is "value" else false
+		if isValue and index is not at and KindShapes(function).IsConsumed(steps, index, value.payload(0)) is false
+			return false
+	true
+Element(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
+	Remade.Element(Remaking.instructions(4), Remaking.instructions(6), List(Text) + "call")(3).EndsWith(Destining)
+	Remade.Element(Remaking.instructions(4), Remaking.instructions(5), List(Text) + "call") is ("call")
+	Remade.Element(Remaking.instructions(4), Remaking.instructions(6), List(Text) + "call") is Destinations
+	ListDestined(Remade.function, 3).Element(Remaking.instructions(4), Remaking.instructions(6), "call") is ("call")
+	if Text.Combine(next.texts) is not "forResult" or IsElement(entry) is false
+		return compiled
+	temp = "%t" + position + "e"
+	arguments = temp + "v, %listDestination, " + temp + "i, " + temp + "r"
+	destined = "    func.call @strict_flat_destine_element(" + arguments + ") : (f64, f64, f64, f64) -> ()"
+	loads = (function.Load(temp + "v", "%v_value"), function.Load(temp + "i", "%v_" + Iterated))
+	loads + function.Load(temp + "r", "%v_forResult") + destined + compiled
+IsCollected(name Text) Boolean
+	Lined.IsCollected("forResult") is false
+	Remade.IsCollected("value") is false
+	Lined.IsCollected("listResult0")
+	ListDestined(FlatSlots.Made.function, 0).IsCollected("listResult0") is false
+	steps = function.method.instructions
+	for steps
+		isLoaded = value.kind is InstructionType.LoadVariableToRegister then value.texts(0) is name else false
+		built = isLoaded and index + 1 < steps.Length then index + 1 else -1
+		if built > 0 and FlatSlots(function, built).Constructing(steps(built), value.payload(0)) > 0
+			return IsCollectedAt(built)
+	false
+IsCollectedAt(at Number) Boolean
+	Lined.IsCollectedAt(6) is false
+	Lined.IsCollectedAt(9)
+	Checked.IsCollectedAt(9)
+	Lined.IsCollectedAt(8) is false
+	checkedAt = Following(function, at).CheckedAt
+	checked = function.method.instructions(checkedAt)
+	written = Following(function, checkedAt).Next(checked)
+	isWrite = written.kind is InstructionType.InvokeWriteToList
+	isWrite and Text.Combine(written.texts) is "forResult" and written.payload(0) is checked.payload(0)
+Iterated Text
+	Remade.IsElement(InstructionEntry.Invoke(2, ("T", "Made", "T"), List(Number), -1)) is false
+	Remade.IsElement(InstructionEntry.Invoke(2, ("T", "Made", "T"), List(Number), 0)) is false
+	Copied.Iterated is "items"
+	steps = function.method.instructions
+	Text.Combine(steps(KindFacts(function).Writer(ResultLoop, steps(ResultLoop).payload(0))).texts)

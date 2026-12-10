@@ -1,0 +1,46 @@
+has logger
+constant Skills = ("+", "-", "*")
+constant Leaves = (Formula.X, Formula.Leaf("b"), Formula.Leaf("1"), Formula.Leaf("2"))
+constant SampleCount = 64
+constant One = Sample(3, 4)
+Run
+	started = Process.Elapsed
+	samples = Samples
+	level = Combine(Leaves, Leaves)
+	candidates = Combine(level, level)
+	total = Total(candidates, samples)
+	milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
+	logger.Log(candidates.Length + " candidates, total " + total + " in " + milliseconds + " ms")
+Samples List(Sample)
+	Interpreting(Logger).Samples.Length is SampleCount
+	for SampleCount
+		Sample(index, index * 2 + 1)
+Combine(lefts List(Formula), rights List(Formula)) List(Formula)
+	Interpreting(Logger).Combine(Leaves, Leaves).Length is 48
+	for skill, left, right in Skills, lefts, rights
+		Formula.Binary(skill, left, right)
+Total(candidates List(Formula), samples List(Sample)) Number
+	Interpreting(Logger).Total(Leaves, List(Sample) + One) is 10
+	mutable sum = 0
+	for formula, sample in candidates, samples
+		sum = sum + Evaluate(formula, sample)
+	sum
+Evaluate(formula Formula, sample Sample) Number
+	Interpreting(Logger).Evaluate(Formula.Binary("*", Formula.X, Formula.Leaf("b")), One) is 12
+	Interpreting(Logger).Evaluate(Formula.Leaf("2"), One) is 2
+	if formula.arguments.Length is 0
+		return Leaf(formula.skill, sample)
+	values = Arguments(formula, sample)
+	Apply(formula.skill, values(0), values(1))
+Arguments(formula Formula, sample Sample) Numbers
+	Interpreting(Logger).Arguments(Formula.Binary("+", Formula.X, Formula.Leaf("2")), One) is (3, 2)
+	for formula.arguments
+		Evaluate(value, sample)
+Leaf(name Text, sample Sample) Number
+	Interpreting(Logger).Leaf("b", One) is 4
+	Interpreting(Logger).Leaf("1", One) is 1
+	name is "a" then sample.first else name is "b" then sample.second else name to Number
+Apply(skill Text, left Number, right Number) Number
+	Interpreting(Logger).Apply("-", 5, 2) is 3
+	Interpreting(Logger).Apply("*", 5, 2) is 10
+	skill is "+" then left + right else skill is "-" then left - right else left * right

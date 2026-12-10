@@ -58,9 +58,9 @@ Expanding(gradient Numbers, transposed Gpt2Block) List(Numbers) slow
 	normalization = Normalization(middle, block.mlpGain)
 	middleGradient = Gpt2Block.Add(gradient, normalization.Inputs(secondGradient))
 	width = block.mlpGain.Length
-	biases = Gpt2Pass.Sums(expandedGradient, expandedGradient.Length / (input.Length / width))
+	biases = Normalization.Sums(expandedGradient, expandedGradient.Length / (input.Length / width))
 	norms = (normalization.Gains(secondGradient), normalization.Biases(secondGradient))
-	(middleGradient, norms(0), norms(1), biases, Gpt2Pass.Sums(gradient, width))
+	(middleGradient, norms(0), norms(1), biases, Normalization.Sums(gradient, width))
 Attending(gradient Numbers, transposed Gpt2Block) List(Numbers)
 	Tiny.Attending(Gradient, Backwards).Length is 5
 	width = block.attentionGain.Length
@@ -71,9 +71,9 @@ Attending(gradient Numbers, transposed Gpt2Block) List(Numbers)
 	combinedGradient = Combine(attended.Queries(scores), attended.Keys(scores), attended.Values(shares), width)
 	firstGradient = Batch(transposed.attention.weights, Zero).Sums(combinedGradient)
 	normalization = Normalization(input, block.attentionGain)
-	inputGradient = Gpt2Block.Add(gradient, normalization.Inputs(firstGradient))
+	inputs = Gpt2Block.Add(gradient, normalization.Inputs(firstGradient))
 	norms = (normalization.Gains(firstGradient), normalization.Biases(firstGradient))
-	(inputGradient, norms(0), norms(1), Gpt2Pass.Sums(combinedGradient, 3 * width), Gpt2Pass.Sums(gradient, width))
+	(inputs, norms(0), norms(1), Normalization.Sums(combinedGradient, 3 * width), Normalization.Sums(gradient, width))
 Combine(queries Numbers, keys Numbers, values Numbers, width Number) Numbers
 	Tiny.Combine((1, 2), (3, 4), (5, 6), 1) is (1, 3, 5, 2, 4, 6)
 	tripled = 3 * width
@@ -92,13 +92,3 @@ Slope(number Number) Number
 	constant CubicSlope = 0.134145
 	slope = 1 + CubicSlope * number * number
 	0.5 * (1 + tangent) + 0.5 * number * (1 - tangent * tangent) * Activation.GeluScale * slope
-Sums(values Numbers, width Number) Numbers
-	Tiny.Sums((1, 2, 3, 4, 5, 6), 3) is (5, 7, 9)
-	for width
-		Column(values, width, index)
-Column(values Numbers, width Number, column Number) Number
-	Tiny.Column((1, 2, 3, 4, 5, 6), 3, 1) is 7
-	mutable sum = 0
-	for values.Length / width
-		sum = sum + values(index * width + column)
-	sum

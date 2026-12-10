@@ -1,22 +1,27 @@
 constant ToolSeconds = 90
+constant Given = Process.Variable("STRICT_CHECKED")
+constant Tool = Given is "" then "strict" else Given
 constant ProbePath = "Bytecode/PolicyProbe.strict"
-constant DeadlineName = "TestDurationMustNotExceedTwoHundredMilliseconds"
-constant PauseLines = ("constant Seconds = 0.25", "Pause Number", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < Seconds", "		count = count + 1", "	count > 0 then 1 else 0")
+constant DeadlineName = "Test too slow: "
+constant PauseLines = ("constant Seconds = 0.25", "Pause Number slow", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < Seconds", "		count = count + 1", "	count > 0 then 1 else 0")
 constant LazyHead = ("has logger", "constant Shared = Created", "Created Text", "	logger.Log(\"fixture computed\")", "	\"seven\"")
 constant LazyTail = ("Check Text", "	LazyFixture.Check is \"seven\"", "	Shared is \"seven\"", "	Shared + Shared is \"sevenseven\"", "	false then Shared else \"seven\"")
-constant SharedBudgetCode = ("constant Shared = TestWork.Pause", "Check Number", "	SharedBudget.Shared is 1", "	1")
-constant SetupBudgetCode = ("Check Number", "	constant sample = TestWork.Pause", "	sample is 1", "	1")
+constant SharedBudgetCode = ("constant Shared = SlowWork.Pause", "Check Number", "	SharedBudget.Shared is 1", "	1")
+constant SetupBudgetCode = ("Check Number", "	constant sample = SlowWork.Pause", "	sample is 1", "	1 is 1", "	sample is 2", "	1", "Next Number", "	SetupBudget.Next is 4", "	4")
 constant DoubleCode = ("has number", "Doubled Number", "	Doubling(2).Doubled is 4", "	number * 2")
 constant TripleCode = ("has number", "Tripled Number", "	Tripling(0).Tripled is 0", "	number + Doubling(number).Doubled")
 constant SixCode = ("has number", "Sixfolded Number", "	Sixfold(2).Sixfolded is 12", "	Tripling(number).Tripled * 2")
 constant HangLines = ("Spin Number", "	Hangs.Spin is 1", "	mutable count = 0", "	for as long as Process.Elapsed >= 0", "		count = count + 1", "	count")
+constant StuckLines = ("Wait Number", "	Stuck.Wait is 1", "	Process.Wait(40)", "	1", "Next Number", "	Stuck.Next is 4", "	4")
 constant PolicyHead = ("has logger", "constant Fixture = Policy.Value + 1", "Run Number", "	logger.Log(\"application\")", "	0", "Value Number slow", "	Policy.Value is 7", "	let started = Process.Elapsed")
 constant PolicyMid = ("	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	logger.Log(\"manual fixture\")", "	count > 0 then 7 else 0")
 constant PolicyTail = ("Quick Number", "	Policy.Quick is 3", "	3", "FixtureUsed Number slow", "	Policy.Fixture is 8", "	Fixture")
 constant WaitLines = ("Delay Number", "	Waiting.Delay is 1", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 0.04", "		count = count + 1", "	count > 0 then 1 else 0")
 constant LoopLines = ("Spin Number slow", "	Loops.Spin is 1", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 20", "		count = count + 1", "	count > 0 then 1 else 0")
-constant Pooled = ("set STRICT_THREADS=8&& ", "STRICT_THREADS=8 ")
+constant Threads = Process.Executed(0).Clamp(2, 8)
+constant Pooled = ("set STRICT_THREADS=" + Threads + "&& ", "STRICT_THREADS=" + Threads + " ")
 constant NoThreads = ("set STRICT_THREADS=& ", "env -u STRICT_THREADS ")
+constant Alone = ("set STRICT_SERVER=0&& ", "STRICT_SERVER=0 ")
 constant ShortDeadline = ("set STRICT_SERVER=0&& set STRICT_DEADLINE=2&& ", "STRICT_SERVER=0 STRICT_DEADLINE=2 ")
 constant WindowsOrphans = ("logger.Log(Process.RunTool(\"cmd\", \"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\").exitCode to Text)", "logger.Log(Process.Find(\"cmd\").Start(\"/c ping -n 7 127.0.0.1 >nul && echo alive> MARK\") to Text)")
 constant LinuxOrphans = ("logger.Log(Process.RunTool(\"sh\", \"-c 'sleep 6; echo alive > MARK'\").exitCode to Text)", "logger.Log(Process.Find(\"sh\").Start(\"-c 'sleep 6; echo alive > MARK'\") to Text)")
@@ -52,8 +57,8 @@ CheckDeps(folder Text) slow
 	if RunTests("test " + folder + "/Sixfold.strict unit", Pooled).exitCode is 0
 		return Error("StaleCacheSurvivedChange")
 CheckBudget(folder Text) slow
-	File(folder + "/TestWork.strict").Write(PauseLines)
-	File(folder + "/OverBudget.strict").Write(("Delay Number", "	OverBudget.Delay is 1", "	TestWork.Pause"))
+	File(folder + "/SlowWork.strict").Write(PauseLines)
+	File(folder + "/OverBudget.strict").Write(("Delay Number", "	OverBudget.Delay is 1", "	SlowWork.Pause"))
 	overSource = folder + "/OverBudget.strict"
 	CheckFail(RunTests("test " + overSource + " unit", Pooled), DeadlineName, "OverBudgetVm")
 	if File(folder + "/obj/OverBudget.strictbinary").Exists
@@ -66,6 +71,10 @@ CheckSharedBudget(folder Text) slow
 	File(sharedSource).Write(SharedBudgetCode)
 	CheckPass(RunTests("test " + sharedSource + " unit", Pooled), "", "SharedVm")
 	CheckPass(RunTests("test " + sharedSource + " unit native", Pooled), "", "SharedNative")
+	File(folder + "/Stuck.strict").Write(StuckLines)
+	stuck = RunTests("test " + folder + "/Stuck.strict unit", Alone)
+	File(folder + "/Stuck.strict").Delete
+	CheckFail(stuck, "Tests not judged: 1 in this file, files not tested: 0", "Stuck")
 CheckLazy(folder Text) slow
 	File(folder + "/LazyFixture.strict").Write(LazyHead + LazyTail)
 	lazy = RunTests("test " + folder + "/LazyFixture.strict unit", Pooled)
@@ -74,7 +83,9 @@ CheckLazy(folder Text) slow
 	if lazy.Output.IndexOf(PassedLine) >= lazy.Output.IndexOf("fixture computed")
 		return Error("FixtureInitializedTooEarly: " + lazy.Output)
 	File(folder + "/SetupBudget.strict").Write(SetupBudgetCode)
-	CheckFail(RunTests("test " + folder + "/SetupBudget.strict unit", Pooled), DeadlineName, "SetupBudget")
+	setup = RunTests("test " + folder + "/SetupBudget.strict unit", Pooled)
+	CheckFail(setup, "0 tests failed, 1 too slow, 0 not judged in ", "SetupBudget")
+	CheckFail(setup, "Test passed: SetupBudget.Next is 4", "AfterSetup")
 	CheckHangs(folder)
 CheckHangs(folder Text) slow
 	hangs = folder + "/Hangs.strict"
@@ -82,6 +93,10 @@ CheckHangs(folder Text) slow
 	CheckFail(RunTests("test " + hangs + " unit", Pooled), DeadlineName, "HangsVm")
 	CheckFail(RunTests("test " + hangs + " unit native", Pooled), DeadlineName, "HangsNative")
 	CheckFail(RunTests("check " + folder, Pooled), DeadlineName, "HangsCheck")
+	File(folder + "/Zebra.strict").Write(Rename("Zebra", "0.04"))
+	batch = RunTests("test " + folder + " unit", Alone)
+	CheckFail(batch, DeadlineName + "Hangs.Spin", "HangsBatch")
+	CheckFail(batch, "All tests passed in " + folder + "/Zebra.strict", "JudgedAfterHang")
 CheckPolicy(folder Text) slow
 	File(folder + "/Policy.strict").Write(PolicyHead + PolicyMid + PolicyTail)
 	source = folder + "/Policy.strict"
@@ -110,9 +125,9 @@ CheckWaiting(folder Text) slow
 	broken = RunTests("test Runtime/broken unit", Pooled)
 	if "All tests passed in Runtime/broken/Fine.strict" is not in broken.Output
 		return Error("BrokenFileStoppedFolder: " + broken.Output)
-	CheckFail(broken, "LoopBodyMissing", "BrokenFile")
+	CheckFail(broken, "BlockMustHaveLines", "BrokenFile")
 CheckProbe slow
-	File(ProbePath).Write(ProbeLines)
+	File(ProbePath).Write(Rename("PolicyProbe", "0.15"))
 	unitRes = RunTests("test " + ProbePath + " unit", Pooled)
 	natRes = RunTests("test " + ProbePath + " unit native", Pooled)
 	full = RunTests("test " + ProbePath, Pooled)
@@ -122,10 +137,10 @@ CheckProbe slow
 	if badUnit or natRes.exitCode is not 0 or "Test passed" is in natRes.Output
 		return Error("InternalTestedAutomatically")
 	CheckPass(full, "Test passed: PolicyProbe.Delay", "ExplicitInternalProbe")
-ProbeLines Texts
-	ProbeLines.Length is WaitLines.Length
+Rename(name Text, seconds Text) Texts
+	Rename("A", "1").Length is WaitLines.Length
 	for WaitLines
-		value.Replace("Waiting", "PolicyProbe").Replace("0.04", "0.15")
+		value.Replace("Waiting", name).Replace("0.04", seconds)
 CheckShares(folder Text) slow
 	isWin = Process.OperatingSystem is "Windows"
 	tool = isWin then "cmd" else "sh"
@@ -137,7 +152,7 @@ CheckShares(folder Text) slow
 	if shared.exitCode is not 0 or SharedCount(shared.Output) is not 2
 		return Error("ToolSharesWrong: " + shared.Output)
 	kept = RunTests(folder + "/Shares.strict", Pooled)
-	if kept.exitCode is not 0 or kept.Output.Split("threads 8").Length is not 3
+	if kept.exitCode is not 0 or kept.Output.Split("threads " + Threads).Length is not 3
 		return Error("ExplicitThreadsNotKept: " + kept.Output)
 	CheckDeadline(folder)
 CheckDeadline(folder Text) slow
@@ -160,7 +175,7 @@ SharedCount(output Text) Number
 	count
 RunTests(arguments Text, variables Texts) ProcessResult slow
 	win = Process.OperatingSystem is "Windows"
-	exe = "\"" + Process.Find("strict").executable + "\" "
+	exe = "\"" + Process.Find(Tool).executable + "\" "
 	cmd = variables(win then 0 else 1) + exe + arguments
 	Process.RunTool(win then "cmd" else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)
 CheckPass(res ProcessResult, needle Text, tag Text)

@@ -1,0 +1,5 @@
+has base Number
+has Keeper
+Put(lines Texts) Number
+	Drawer(1).Put(("a", "b")) is 3
+	base + lines.Length

@@ -1,0 +1,91 @@
+has tools Toolchain
+constant Source = "/Compiler/NativeLower.cpp"
+constant Msys = "C:/msys64/ucrt64/"
+constant Budget = 40000
+constant Standard = "-shared -s -fuse-ld=lld -O2 -std=c++17 -fno-exceptions"
+constant Flags = Standard + " -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS"
+constant Linked = "-lpsapi -lshell32 -lole32 -luuid -ladvapi32 -lws2_32 -lntdll -lpthread -lz -l:libzstd.a -lxml2"
+constant Host = Lowering(Toolchain(Platform.Windows, "."))
+constant Sourceless = Lowering(Toolchain(Platform.Windows, "Compiler/output/Sourceless"))
+constant Adding = ("  func.func @Lowered(%left: f64, %right: f64) -> f64 {", "    %sum = arith.addf %left, %right : f64")
+constant Tiny = (List(Text) + "module {") + Adding + ("    return %sum : f64", "  }", "}")
+constant Part = "Compiler/output/Lowered-0"
+constant Tooled = "Compiler/output/LoweredByTools"
+constant Optimizing = List(Text) + ("\"" + Part + ".mlir\"" + MlirSplit.Single + Tooled + ".llvm.mlir\"")
+constant Sharing = List(Text) + ("-shared -fuse-ld=lld" + WindowsLink.Target + " " + Part + ".o -o " + Part + ".dll")
+constant Translating = List(Text) + (MlirSplit.Translating + "\"" + Tooled + ".llvm.mlir\" -o \"" + Tooled + "\"")
+constant Parts = MlirParts.Sample
+constant Refused = "lowering Compiler/output/Unlowered-0.mlir failed"
+Shim Text slow
+	Lowering(Toolchain.OnWindows).Shim is "C:/s/Tools/StrictLower.0.dll"
+	Host.Shim.StartsWith("./Tools/StrictLower.") and Host.Shim.EndsWith(".dll")
+	Host.Shim is not "./Tools/StrictLower.0.dll"
+	source = File(tools.root + Source)
+	tools.root + "/Tools/StrictLower." + (source.Exists then HashCode(source.ReadText).number else 0) + ".dll"
+IsUsed(bytes Number) Boolean slow
+	Lowering(Toolchain.OnWindows).IsUsed(1) is false
+	Host.IsUsed(0) is false and Host.IsUsed(Budget + 1) is false
+	Lowering(Toolchain(Platform.Windows, ".", isReleased = true)).IsUsed(1) is false
+	Lowering(Toolchain.OnLinux).IsUsed(1) is false
+	File(Host.Shim).Exists is false or Host.IsUsed(Budget)
+	isHost = tools.platform is Platform.Windows and tools.IsThin is false and tools.target is ""
+	isWanted = bytes > 0 and bytes <= Budget and Process.Variable("STRICT_LOWER") is not "tools"
+	isHost and isWanted and IsBuilt
+Size(base Text, changed Numbers) Number slow
+	File(Part + ".mlir").Write(Tiny) is not Error
+	Host.Size("Compiler/output/Lowered", List(Number) + 0) is File(Part + ".mlir").Length
+	Host.Size("Compiler/output/Lowered", (0, 0, 1)) is 2 * File(Part + ".mlir").Length
+	Host.Size("Compiler/output/Lowered", List(Number)) is 0
+	mutable bytes = 0
+	for changed
+		bytes = bytes + File(base + "-" + value + ".mlir").Length
+	bytes
+IsBuilt Boolean slow
+	Lowering(Toolchain.OnWindows).IsBuilt is false
+	File(Host.Shim).Exists is false or Host.IsBuilt
+	isPossible = File(tools.root + Source).Exists and File(Msys + "bin/g++.exe").Exists
+	File(Shim).Exists or isPossible and File(Shim + ".failed").Exists is false and Build is ""
+Arguments Texts slow
+	Host.Arguments.First is Flags and Host.Arguments.Last is Linked
+	Host.Arguments(1) is "\"./Compiler/NativeLower.cpp\" -o \"" + Host.Shim + "\""
+	Msys + "lib/libLLVM-23.dll.a" is not in Host.Arguments
+	mutable lines = List(Mutable(Text))
+	lines.Add(Flags)
+	lines.Add("\"" + tools.root + Source + "\" -o \"" + Shim + "\"")
+	lines.Add("-static -Wl,--gc-sections -Wl,--start-group")
+	for Directory.Files(Msys + "lib", "libMLIR*.a") + Directory.Files(Msys + "lib", "libLLVM*.a")
+		if value.EndsWith(".dll.a") is false
+			lines.Add(value.Replace("\\", "/"))
+	lines + "-Wl,--end-group" + Linked
+Build Text slow
+	Directory.Create("Compiler/output/Sourceless") is not Error
+	Sourceless.Build.StartsWith("g++ failed")
+	File(Sourceless.Shim + ".failed").Exists and Sourceless.IsBuilt is false
+	listed = tools.root + "/Tools/StrictLower.rsp"
+	Directory.Create(tools.root + "/Tools")
+	File(listed).Write(Arguments)
+	bin = (Msys + "bin").Replace("/", "\\")
+	Logger.Log("Building " + Shim + " for lowering in process, once per machine, about 20 s")
+	command = "/c \"set \"PATH=" + bin + ";%PATH%\" && \"" + bin + "\\g++.exe\" @\"" + listed + "\"\""
+	built = Process.RunTool("cmd", command)
+	if built.HasSucceeded
+		return ""
+	File(Shim + ".failed").Write(built.error + built.Output)
+	"g++ failed, lowering stays with the tools, see " + Shim + ".failed"
+Lower(base Text, changed Numbers) Text slow
+	File(Part + ".mlir").Write(Tiny) is not Error
+	File(Host.Shim).Exists is false or Host.Lower("Compiler/output/Lowered", List(Number) + 0) is ""
+	File(Host.Shim).Exists is false or File(Part + ".o").Exists
+	File(Host.Shim).Exists is false or Parts.RunTool("clang", Sharing, Host.tools) is ""
+	File(Host.Shim).Exists is false or Parts.RunTool("mlir-opt", Optimizing, Host.tools) is ""
+	File(Host.Shim).Exists is false or Parts.RunTool("mlir-translate", Translating, Host.tools) is ""
+	File(Host.Shim).Exists is false or File(Part).ReadText is File(Tooled).ReadText
+	File("Compiler/output/Unlowered-0.mlir").Write("module {") is not Error
+	File(Host.Shim).Exists is false or Host.Lower("Compiler/output/Unlowered", List(Number) + 0).StartsWith(Refused)
+	shim = Library(Shim)
+	triple = shim.TextSlot(WindowsLink.IsGnu then "x86_64-w64-windows-gnu" else "x86_64-pc-windows-msvc")
+	for changed
+		lowered = shim.Call("strict_lower_target", (shim.TextSlot(base), value, shim.TextSlot(tools.cpu), triple))
+		if shim.TextResult(lowered) is not ""
+			return shim.TextResult(lowered)
+	""

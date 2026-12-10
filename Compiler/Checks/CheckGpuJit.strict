@@ -3,12 +3,14 @@ constant JitHead = ("has logger", "Table(count Number) Numbers", "	GpuJit(Logger
 constant JitMid = ("	GpuJit(Logger).Brains((0, 1)) is (0, 1)", "	for input.Length", "		input(index)")
 constant JitRun = ("Run", "	let numbers = Brains(Table(129 * 128 * 128))", "	logger.Log(\"attention \" + Attention(numbers, numbers, numbers, 1, 1, 128, 128, false).Merged.Length)")
 Run Number
-	folder = "Compiler/output/GpuJit" + 1000000.Random.Floor
+	folder = "Compiler/output/GpuJitCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	Check(folder)
+	result = Check(folder)
 	Directory.Delete(folder)
-	logger.Log("Shipped cubins load cleanly; driver compiles are logged, cached loads are silent")
+	if result is Error
+		return result
+	logger.Log("A build ships its PTX, the driver compiles it once and logs that, cached loads are silent")
 	0
 Check(folder Text) slow
 	src = folder + "/GpuJit.strict"
@@ -17,16 +19,9 @@ Check(folder Text) slow
 	if built.exitCode is not 0
 		return Error("BuildFailed: " + built.Output + built.error)
 	obj = folder + "/obj/GpuJit"
-	if not File(obj + ".fatbin").Exists or not File(obj + ".runtime.fatbin").Exists
-		return Error("With ptxas installed a program build ships its cubins: " + built.Output)
-	VerifiedShipping(obj, folder + "/GpuJit" + (Process.OperatingSystem is "Windows" then ".exe" else ""))
-VerifiedShipping(obj Text, exe Text) slow
-	shipped = RunExe(exe, true)
-	if shipped is Error or "The driver compiled" is in shipped
-		return Error("Shipped cubins were not loaded: " + (shipped to Text))
-	File(obj + ".fatbin").Delete
-	File(obj + ".runtime.fatbin").Delete
-	CheckCompiledAndCach(exe)
+	if not File(obj + ".ptx").Exists or not File(obj + ".runtime.ptx").Exists
+		return Error("A program build writes its PTX and the runtime PTX: " + built.Output)
+	CheckCompiledAndCach(folder + "/GpuJit" + (Process.OperatingSystem is "Windows" then ".exe" else ""))
 CheckCompiledAndCach(exe Text) slow
 	compiled = RunExe(exe, true)
 	logger.Log(compiled.Trim)

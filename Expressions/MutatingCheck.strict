@@ -1,54 +1,57 @@
 has inference TypeInference
 constant Counting = MutatingCheck(TypeInference(KnownTypes.Sample, TypeInference.Limits))
 constant Counted = Scope(List(Text) + "a", List(Text) + "Count").With(" dropped", "dropped")
-constant Increment = SyntaxNode("Member", "Increment", SyntaxNode("Identifier", "a"))
-constant Twice = SyntaxNode("Member", "Twice", SyntaxNode("Identifier", "a"))
-constant Added = SyntaxNode("Binary", "+", (SyntaxNode("Identifier", "a"), SyntaxNode("Identifier", "a")))
+constant Increment = Node("Member", "Increment", Node("Identifier", "a"))
+constant Twice = Node("Member", "Twice", Node("Identifier", "a"))
+constant Added = Node("Binary", "+", (Node("Identifier", "a"), Node("Identifier", "a")))
 constant Values = ("Binary", "Number", "Text", "List")
 constant Unchecked = ("None", "Error", "Boolean", "Unknown", "")
 constant Immutable = ScopedStatement(Increment, Counted, 0)
-constant NextChanges = Scope(("Next", "Next changes"), ("", "changes"))
+constant NextChanges = Scope(("Next", "Next changes", "Next alters"), ("", "changes", "count:="))
 constant Tickers = KnownTypes(List(Text) + "Ticker", List(Scope) + Scope(List(Text) + "count", List(Text) + "Number"), List(Scope) + Scope(List(Text) + "Next", List(Text) + "Number"), List(Scope) + NextChanges)
 constant Ticked = MutatingCheck(TypeInference(Tickers, TypeInference.Limits))
-constant Ticking = SyntaxNode("Member", "Next", SyntaxNode("Identifier", "ticker"))
+constant Ticking = Node("Member", "Next", Node("Identifier", "ticker"))
 constant Holding = Scope(List(Text) + "ticker", List(Text) + "Ticker")
-constant Typed = SyntaxNode("Member", "Next", SyntaxNode("Identifier", "Ticker"))
+constant Paired = Node("List", "", (Ticking.children(0), Ticking))
+constant Typed = Node("Member", "Next", Node("Identifier", "Ticker"))
 constant Mutables = Holding.With("ticker mutable", "mutable")
-constant Letting = SyntaxNode("Declaration", "let a", SyntaxNode.one)
+constant Letting = Node("Declaration", "let a", Node.one)
 constant Owned = Scope(("number", "self type"), ("Number", "Count"))
-constant Numbered = SyntaxNode("Declaration", "let number", SyntaxNode.one)
-constant Valued = SyntaxNode("Declaration", "let value", SyntaxNode.one)
+constant Numbered = Node("Declaration", "let number", Node.one)
+constant Valued = Node("Declaration", "let value", Node.one)
 constant Looped = Counted.With("value", "Count")
 constant ValueLet = Looped.With("value let", "let")
-constant Reassigned = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "a"), Added))
-constant Stored = SyntaxNode("Reassignment", "", (SyntaxNode("Call", "a", SyntaxNode.one), SyntaxNode.one))
-constant LoopAssigned = SyntaxNode("Reassignment", "", (SyntaxNode("Identifier", "value"), Added))
+constant Reassigned = Node("Reassignment", "", (Node("Identifier", "a"), Added))
+constant Stored = Node("Reassignment", "", (Node("Call", "a", Node.one), Node.one))
+constant LoopAssigned = Node("Reassignment", "", (Node("Identifier", "value"), Added))
 constant Lets = Counted.With("a let", "let")
 constant Holders = KnownTypes(("Ticker", "Holder"), (Tickers.members(0), Holding), (Tickers.methods(0), KnownTypes.NoMembers), (NextChanges, KnownTypes.NoMembers))
 constant Held = MutatingCheck(TypeInference(Holders, TypeInference.Limits))
 constant Holder = Scope(("holder", "holder mutable", "tickers", "tickers mutable"), ("Holder", "mutable", "Tickers", "mutable"))
-constant HolderNext = SyntaxParser(Tokenizer("holder.ticker.Next").Tokens).Parse
+constant HolderNext = Parser(Tokenizer("holder.ticker.Next").Tokens).Parse
 constant Counts = Scope(("counts", "counts mutable", " dropped"), ("Counts", "mutable", "dropped"))
 constant Lost = " and the change is lost, "
-constant ElementNext = SyntaxParser(Tokenizer("tickers(0).Next").Tokens).Parse
-constant NewNext = SyntaxParser(Tokenizer("Ticker(0).Next").Tokens).Parse
-constant ElementIncrement = ScopedStatement(SyntaxParser(Tokenizer("counts(0).Increment").Tokens).Parse, Counts, 0)
+constant ElementNext = Parser(Tokenizer("tickers(0).Next").Tokens).Parse
+constant NewNext = Parser(Tokenizer("Ticker(0).Next").Tokens).Parse
+constant ElementIncrement = ScopedStatement(Parser(Tokenizer("counts(0).Increment").Tokens).Parse, Counts, 0)
 constant DeclareMutable = ", declare it mutable"
 constant NoEffect = " has no effect, use a mutable variable or assign the result"
 Issue(scoped ScopedStatement, current Scope) Text
 	Counting.Issue(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
 	Counting.Issue(ScopedStatement(Increment, Counted.With("a mutable", "mutable"), 0), Counted) is ""
 	Ticked.Issue(ScopedStatement(Ticking, Holding, 0), Holding).EndsWith("ticker.Next changes ticker, declare it mutable")
-	Ticked.Changing(SyntaxNode("Binary", "+", (Added, Ticking)), Holding, Holding) is not ""
+	Ticked.Changing(Node("Binary", "+", (Added, Ticking)), Holding, Holding) is not ""
 	Counting.Issue(Immutable, Counted).EndsWith(" has no effect, use a mutable variable or assign the result")
 	Counting.Issue(ScopedStatement(Increment.children(0), Counted, 0), Holding).EndsWith("Count, assign or return it")
-	Counting.CheckUse(ScopedStatement(SyntaxNode("Binary", "is", Added.children), Counted, 0), Counted) is ""
-	Ticked.IsChangingCall(SyntaxNode("Binary", "Next", Ticking.children), Holding, Holding) is false
-	Ticked.IsChangingCall(SyntaxNode("Member", "Next", List(SyntaxNode)), Holding, Holding) is false
-	Ticked.IsChangingCall(SyntaxNode("MethodCall", "Next", Ticking.children), Holding, Holding)
+	Counting.CheckUse(ScopedStatement(Node("Binary", "is", Added.children), Counted, 0), Counted) is ""
+	Ticked.IsChangingCall(Node("Binary", "Next", Ticking.children), Holding, Holding) is false
+	Ticked.IsChangingCall(Node("Member", "Next", List(Node)), Holding, Holding) is false
+	Ticked.IsChangingCall(Node("MethodCall", "Next", Ticking.children), Holding, Holding)
 	changing = Changing(scoped.statement, scoped.scope, current)
-	changing is "" then Redeclare(scoped, current) else changing
+	lost = changing is "" then SharedArguments(inference, scoped.scope, current).Issue(scoped.statement) else changing
+	lost is "" then Redeclare(scoped, current) else lost
 Redeclare(scoped ScopedStatement, current Scope) Text
+	Ticked.Issue(ScopedStatement(Paired, Mutables, 0), Holding).StartsWith("ArgumentMustNotBeChangedInItsCall: (ticker, ")
 	Counting.Redeclare(ScopedStatement(Letting, Counted.With("a let", "let"), 0), Counted) is "NameAlreadyDeclared: a"
 	Counting.Redeclare(ScopedStatement(Letting, Counted, 0), Counted) is "VariableHidesParameterUseDifferentName: a"
 	Counting.Redeclare(ScopedStatement(Valued, ValueLet, 0), Counted) is "NameAlreadyDeclared: value"
@@ -83,16 +86,16 @@ Declare(name Text, scope Scope) Text
 	if declared is "" and isMember is false
 		return "parameter " + name + " can not be assigned, copy it into a mutable variable"
 	(declared is "" then "has member" else declared) + " " + name + " can not be assigned, declare it mutable"
-Root(target SyntaxNode) Text
-	Counting.Root(SyntaxNode("Member", "number", Stored.children(0))) is "a"
-	Counting.Root(SyntaxNode("Member", "number")) is "number"
+Root(target Node) Text
+	Counting.Root(Node("Member", "number", Stored.children(0))) is "a"
+	Counting.Root(Node("Member", "number")) is "number"
 	Counting.Assign(ScopedStatement(Reassigned, Owned, 0), Owned) is ""
 	target.Kind is "Member" and target.children.Length > 0 then Root(target.children(0)) else target.text
 Mutate(scoped ScopedStatement, current Scope) Text
 	Counting.Mutate(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
 	Counting.Mutate(ScopedStatement(Increment, Counted.With(" dropped", ""), 0), Counted) is ""
 	Counting.Mutate(ScopedStatement(Added, Counted, 0), Counted).StartsWith("UnusedValueMustBeRemoved")
-	Ticked.Changing(SyntaxNode("Member", "Next", SyntaxNode("Type", "Ticker")), Scope("Ticker", "a"), Holding) is ""
+	Ticked.Changing(Node("Member", "Next", Node("Type", "Ticker")), Scope("Ticker", "a"), Holding) is ""
 	statement = scoped.statement
 	if scoped.scope.TypeOf(" dropped") is "" or IsMutating(statement, scoped.scope, current) is false
 		return CheckUse(scoped, current)
@@ -100,10 +103,10 @@ Mutate(scoped ScopedStatement, current Scope) Text
 	if receiver.Kind is "Identifier" and scoped.scope.TypeOf(receiver.text + " mutable") is not ""
 		return ""
 	"MutatingCallNeedsMutableVariable: " + statement + Effect(receiver, scoped.scope, NoEffect)
-Changing(node SyntaxNode, scope Scope, current Scope) Text
+Changing(node Node, scope Scope, current Scope) Text
 	Ticked.Changing(Ticking, Holding, Holding).StartsWith("ChangingCallNeedsMutableVariable: ticker.Next")
 	Ticked.Changing(Ticking, Mutables, Holding) is ""
-	Ticked.Changing(SyntaxNode("Binary", "+", (Ticking, Ticking)), Holding, Holding) is not ""
+	Ticked.Changing(Node("Binary", "+", (Ticking, Ticking)), Holding, Holding) is not ""
 	Held.Changing(HolderNext, Holder, Holder).EndsWith("member of holder" + Lost + "call it in a method of Holder")
 	if IsChangingCall(node, scope, current)
 		target = node.children(0)
@@ -113,7 +116,7 @@ Changing(node SyntaxNode, scope Scope, current Scope) Text
 		if found is not ""
 			return found
 	""
-IsChangingCall(node SyntaxNode, scope Scope, current Scope) Boolean
+IsChangingCall(node Node, scope Scope, current Scope) Boolean
 	Ticked.IsChangingCall(Ticking, Holding, Holding)
 	Ticked.IsChangingCall(Typed, KnownTypes.NoMembers, Holding) is false
 	Ticked.IsChangingCall(Ticking, KnownTypes.NoMembers, Holding) is false
@@ -128,8 +131,8 @@ CheckUse(scoped ScopedStatement, current Scope) Text
 	Counting.CheckUse(ScopedStatement(Added, Counted, 0), Counted).StartsWith("UnusedValueMustBeRemoved: a + a is")
 	Counting.CheckUse(ScopedStatement(Added, Counted.With(" dropped", ""), 0), Counted) is ""
 	Counting.CheckUse(ScopedStatement(Twice, Counted, 0), Counted) is ""
-	Counting.CheckUse(ScopedStatement(SyntaxNode("Identifier", "Twice"), Counted, 0), KnownTypes.CountMethods) is ""
-	Counting.CheckUse(ScopedStatement(SyntaxNode("Binary", "then", Added.children), Counted, 0), Counted) is ""
+	Counting.CheckUse(ScopedStatement(Node("Identifier", "Twice"), Counted, 0), KnownTypes.CountMethods) is ""
+	Counting.CheckUse(ScopedStatement(Node("Binary", "then", Added.children), Counted, 0), Counted) is ""
 	statement = scoped.statement
 	isVariable = statement.Kind is "Identifier" and current.TypeOf(statement.text) is ""
 	isValue = statement.Kind is in Values and statement.text is not "then"
@@ -137,7 +140,7 @@ CheckUse(scoped ScopedStatement, current Scope) Text
 		return ""
 	type = inference.TypeOf(statement, scoped.scope, current)
 	type is in Unchecked then "" else "UnusedValueMustBeRemoved: " + statement + " is a " + type + ", assign or return it"
-Effect(receiver SyntaxNode, scope Scope, plain Text) Text
+Effect(receiver Node, scope Scope, plain Text) Text
 	Counting.Mutate(ElementIncrement, Counted).EndsWith("counts" + Lost + "assign the changed element to counts(0)")
 	Held.Changing(ElementNext, Holder, Holder).StartsWith("ChangingCallNeedsMutableVariable: tickers(0).Next changes an")
 	Held.Changing(NewNext, Holder, Holder) is ""
@@ -147,19 +150,19 @@ Effect(receiver SyntaxNode, scope Scope, plain Text) Text
 	if receiver.Kind is "Call"
 		return " changes an element of " + root + Lost + "assign the changed element to " + receiver
 	" changes a member of " + root + Lost + "call it in a method of " + scope.TypeOf(root)
-IsTemporary(receiver SyntaxNode, scope Scope) Boolean
+IsTemporary(receiver Node, scope Scope) Boolean
 	Held.IsTemporary(NewNext.children(0), Holder)
 	Held.IsTemporary(HolderNext.children(0), Holder) is false
 	Counting.IsMutating(Increment, KnownTypes.NoMembers, Counted)
-	Counting.Issue(ScopedStatement(SyntaxNode("Declaration", "mutable b", SyntaxNode.one), Counted, 0), Counted) is ""
+	Counting.Issue(ScopedStatement(Node("Declaration", "mutable b", Node.one), Counted, 0), Counted) is ""
 	Counting.Issue(ScopedStatement(Numbered, Owned, 0), Owned) is ""
 	receiver.Kind is "Type" or scope.TypeOf(LoopNames.Root(receiver)) is ""
-IsMutating(statement SyntaxNode, scope Scope, current Scope) Boolean
+IsMutating(statement Node, scope Scope, current Scope) Boolean
 	Counting.IsMutating(Increment, Counted, Counted)
 	Counting.IsMutating(Added, Counted, Counted) is false
 	Counting.IsMutating(Twice, Counted, Counted) is false
-	Counting.IsMutating(SyntaxNode("Member", "Increment", Added), Counted, Counted) is false
-	Counting.IsMutating(SyntaxNode("MethodCall", "Increment", Increment.children), Counted, Counted)
+	Counting.IsMutating(Node("Member", "Increment", Added), Counted, Counted) is false
+	Counting.IsMutating(Node("MethodCall", "Increment", Increment.children), Counted, Counted)
 	Counting.Issue(ScopedStatement(Valued, Looped, 0), Counted) is ""
 	if statement.Kind is not in ("MethodCall", "Member")
 		return false

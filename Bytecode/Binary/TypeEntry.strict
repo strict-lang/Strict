@@ -17,9 +17,10 @@ constant Kept = TypeEntry("A", List(MemberEntry) + MemberEntry("B", "C", List(In
 constant Lighting = MemberEntry("Light", "Strict/Number", List(InstructionEntry), true)
 constant ToNumber = MethodEntry("to", List(MemberEntry), "Strict/Number", List(InstructionEntry))
 constant Converting = TypeEntry("Strict/Digit", List(MemberEntry), (ToNumber, MethodEntry("to", List(MemberEntry) + MemberEntry.SevenMember, "Strict/Text", List(InstructionEntry))))
-Names BinaryNames
+constant Shown = MemberEntry("Shown", "Strict/Holder", List(InstructionEntry), true)
+Names EntryNames
 	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", "None", "Hi")
-	mutable result = BinaryNames.Empty.With(Name)
+	mutable result = EntryNames.Empty.With(Name)
 	for members
 		result = value.Names(result)
 	for methods
@@ -94,7 +95,7 @@ Wrapped Text
 	Converting.Wrapped is "" and CharacterEntry.Wrapped is ""
 	TypeEntry("Strict/Shade", List(MemberEntry) + Lighting, List(MethodEntry)).Wrapped is "Number"
 	short = ShortName(Name)
-	if IsBaseName(short) or short is in ("Logger", "File")
+	if Instantiation.IsBaseName(short) or short is in ("Logger", "File")
 		return ""
 	changing = Changing
 	numbered = members.Length > 0 and members.First.typeName is "Strict/Number" and methods.Length is 0
@@ -108,7 +109,7 @@ IsStruct Boolean
 	Initialized.IsStruct and TypeEntry("Strict/S", List(MemberEntry) + Lighting, MethodEntry.HelloRun).IsStruct
 	TypeEntry("Strict/S", (CharacterEntry.members.First, CharacterEntry.members.First), List(MethodEntry)).IsStruct
 	short = ShortName(Name)
-	if IsBaseName(short) or short is in ("Logger", "File")
+	if Instantiation.IsBaseName(short) or short is in ("Logger", "File")
 		return short is in ("Logger", "File")
 	changing = Changing.Length
 	if members.Length is 0 or methods.Length > 0
@@ -126,11 +127,6 @@ Unconstant List(MemberEntry)
 	for members
 		if value.IsConstant is false
 			value
-IsBaseName(short Text) Boolean
-	HelloLogger.IsBaseName("Character")
-	HelloLogger.IsBaseName("List(Text)")
-	HelloLogger.IsBaseName("Shape") is false
-	short is in ("Number", "Text", "Boolean", "Character", "None") or short.StartsWith("List(")
 JustName Text
 	TypeEntry("Strict/Process", List(MemberEntry), List(MethodEntry)).JustName is "Process"
 	HelloLogger.JustName is "HelloLogger"
@@ -140,9 +136,11 @@ UsedTypes Texts
 	TypeEntry("A", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry)).UsedTypes is ("Strict/Logger")
 	TypeEntry("A", List(MemberEntry), MethodEntry.Logged).UsedTypes is ("Strict/Number", "Strict/Logger")
 	TypeEntry("A", List(MemberEntry), MethodEntry.Converting).UsedTypes is ("Strict/Text")
+	TypeEntry("A", List(MemberEntry) + Shown, List(MethodEntry)).UsedTypes is List(Text)
 	mutable types = List(Mutable(Text))
 	for members
-		types.Add(value.typeName)
+		if value.IsConstant is false
+			types.Add(value.typeName)
 	for methods
 		types = types + value.SignatureTypes + value.InvokedTypes
 	for types

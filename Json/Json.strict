@@ -3,24 +3,32 @@ constant Umlaut = Text.Utf8((195, 188))
 constant Wide = Json("[" + "xxxxxxxxxxxxxxxxxxxx".Replace("x", "{ \"a\": \"" + Umlaut + "\" }, ") + "{ \"a\": \"last\" } ]")
 constant Bones = Json("{ \"bones\": [ { \"name\": \"root\" }, { \"name\": \"Body\", \"y\": 39.54 } ], \"loop\": true }")
 constant Escaped = Json(" \"a\\\"b\\nc\\u0041\" ")
-constant Spaces = (" ", "\t", "\n", "\r")
-constant Ends = (",", "}", "]", " ", "\t", "\n", "\r")
+constant Cut = "Compiler/output/Cut.json"
+constant OpenBrace = 123
+constant OpenBracket = 91
+constant CloseBrace = 125
+constant CloseBracket = 93
+constant CarriageReturn = 13
+constant Comma = 44
 Read(path Text) Json slow
 	Json.Read("Json/BatSkeleton.json").get("skeleton").get("width") to Number is 205.28
 	Json.Read("Json/BatSkeleton.json").get("bones").Elements(2).get("parent") to Text is "Bat_Bone"
-	Json(Text.Combine(File(path).ReadLines, "\n"))
+	File(Cut).Write("{ \"a\": [1") is not Error and Json.Read(Cut) is Error("JsonNotValid: " + Cut)
+	json = Json(File(path).ReadText)
+	json.IsWhole then json else Error("JsonNotValid: " + path)
+IsWhole Boolean
+	Json(" {\"a\": [1, \"b\"]} ").IsWhole and Json("{\"a\": [1").IsWhole is false
+	Json("{\"a\": \"b").IsWhole is false and Json("").IsWhole is false and Json("12").IsWhole
+	Json("{} x").IsWhole is false and Json("[1]\n").IsWhole and Json("[{\"a\": [1}]").IsWhole is false
+	start = Skip(0)
+	start < text.Length and Skip(ValueEnd(start)) is text.Length
 get(key Text) Json
 	Bones("bones").Elements(1).get("y") to Number is 39.54
 	Bones("loop") to Text is "true"
 	Bones("missing") to Text is ""
 	Json("[\"a\", 1]").get("a") to Text is ""
 	Json("{\"a\": 1, \"b\": [{\"c\": [{\"d\": [1")("b") to Text is "[{\"c\": [{\"d\": [1"
-	open = Skip(0)
-	parts = Parts(open)
-	for Range(0, text.StartsWith("{", open) then (parts.Length - 1) / 2 else 0)
-		if Unquote(parts(value * 2)) is key
-			return Slice(MemberValue(parts(value * 2)), parts(value * 2 + 1))
-	Json("")
+	ObjectIndex(text).Get(key)
 Keys Texts
 	Bones.Keys is ("bones", "loop")
 	Bones("bones").Keys.Length is 0
@@ -57,7 +65,7 @@ Parts(open Number) Numbers
 	if isObject is false and text.StartsWith("[", open) is false
 		return parts + open
 	mutable at = Skip(open + 1)
-	for as long as at < text.Length and text(at) is not in ("}", "]")
+	for as long as at < text.Length and text(at).number is not CloseBrace and text(at).number is not CloseBracket
 		finish = ValueEnd(isObject then MemberValue(at) else at)
 		parts = parts + at + finish
 		after = Skip(finish)
@@ -67,14 +75,29 @@ ValueEnd(start Number) Number
 	Json("[1, [2]]").ValueEnd(0) is 8 and Json("\"a,b\" ").ValueEnd(0) is 5
 	Json("12, 3").ValueEnd(0) is 2 and Json("12").ValueEnd(0) is 2
 	Json("").Parts(0) is (0) and Json("[1").Parts(0) is (1, 2, 2) and Json("{\"a\"").Parts(0).Last is 4
-	if text.StartsWith("\"", start)
-		return StringEnd(start)
-	if text.StartsWith("{", start) or text.StartsWith("[", start)
-		return Parts(start).Last + 1
+	if text.StartsWith("\"", start) or text.StartsWith("{", start) or text.StartsWith("[", start)
+		return text.StartsWith("\"", start) then StringEnd(start) else BracketEnd(start)
 	mutable after = start
-	for as long as after < text.Length and text(after) is not in Ends
+	for as long as after < text.Length and IsSpace(text(after)) is false
+		code = text(after).number
+		if code is Comma or code is CloseBrace or code is CloseBracket
+			return after
 		after = after + 1
 	after
+BracketEnd(start Number) Number
+	Json("[1, [2]]").BracketEnd(0) is 8 and Json("[1").BracketEnd(0) is 3
+	Json("{\"a\": \"a]{\", \"b\": [\"x\\\"y\\\\\"]}").BracketEnd(0) is 29
+	Json("{\"a\": \"a]{\", \"b\": [\"x\\\"y\\\\\"").BracketEnd(0) is 28
+	mutable depth = 0
+	mutable at = start
+	for as long as at < text.Length
+		code = text(at).number
+		depth = depth + (code is OpenBrace or code is OpenBracket then 1 else 0)
+		depth = depth - (code is CloseBrace or code is CloseBracket then 1 else 0)
+		if depth is 0 and (code is CloseBrace or code is CloseBracket)
+			return at + 1
+		at = code is Character.Quote then StringEnd(at) else at + 1
+	text.Length + 1
 StringEnd(start Number) Number
 	Escaped.StringEnd(1) is 16 and Json("\"ab").StringEnd(0) is 3
 	Json("\"a\\\\\" ").StringEnd(0) is 5
@@ -98,9 +121,13 @@ Skip(position Number) Number
 	Json(" \t\n1").Skip(0) is 3
 	Json("  ").Skip(0) is 2
 	mutable at = position
-	for as long as at < text.Length and text(at) is in Spaces
+	for as long as at < text.Length and IsSpace(text(at))
 		at = at + 1
 	at
+IsSpace(item Character) Boolean
+	Json.IsSpace(Character(" ")) and Json.IsSpace(Character("a")) is false
+	code = item.number
+	code is Character.Space or code is Character.Tab.number or code is Character.NewLine.number or code is CarriageReturn
 Slice(start Number, finish Number) Json
 	Bones.Slice(11, 65).Elements.Length is 2
 	Json("[1").Slice(0, 3) to Text is "[1"

@@ -10,7 +10,7 @@ constant GeluScale = 0.7978845608028654
 constant GeluCubic = 0.044715
 constant Names = ("Sigmoid", "Tanh", "Relu", "LeakyRelu", "Softplus", "Swish", "Linear")
 Output(sum Number) Number
-	Tanh.Output(1).IsNearlyEqual(0.7615941559557649)
+	Tanh.Output(1).IsNearlyEqual(0.7615941559557649) and Tanh.Output(0.5).IsNearlyEqual(0.46211715726000974)
 	(Relu.Output(-2), LeakyRelu.Output(-2), Linear.Output(-2)) is (0, -0.02, -2)
 	(Sigmoid.Output(0), Softplus.Output(0)) is (0.5, 0.6931471805599453)
 	Swish.Output(1).IsNearlyEqual(0.7310585786300049)

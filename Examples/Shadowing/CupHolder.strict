@@ -1,0 +1,8 @@
+has seed Cup
+Cup(step Number) Number
+	CupHolder(outer.Cup.Zero).Cup(1) is 2
+	CupHolder(Cup.Zero).Replace(1) is 2
+	outer.Cup(seed, amount = step).Next
+Replace(step Number) Number
+	CupHolder(Cup.Zero).Replace(2) is 3
+	Cup(seed, amount = step).Next

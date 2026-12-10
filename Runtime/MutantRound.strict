@@ -1,0 +1,98 @@
+has mutants Mutants
+has types List(TypeEntry) = List(TypeEntry)
+has ready List(TypeEntry) = List(TypeEntry)
+has methods List(MethodEntry) = List(MethodEntry)
+has budgets Numbers = List(Number)
+constant Sample = MutantRound(Mutants.Sample)
+constant Placed = Resolver(Mutants.Doubled).Resolved
+constant Broken = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = Invocation.Failing.methods.First.instructions)
+constant Breaking = List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Broken)
+constant Twofold = InstructionEntry.Binary(InstructionType.Add, (0, 0, 0))
+constant Sixteenfold = (Twofold, Twofold, Twofold, Twofold)
+constant Huge = Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold
+constant Failed = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0))
+constant Growing = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = (List(InstructionEntry) + InstructionEntry.LoadText(0, "a")) + Huge + Failed)
+constant Grown = Machine(Resolver(List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Growing)).Resolved)
+constant Specialized = (TypeEntry(Baseline.Specialized.First, methods = (Mutants.Twice, MethodEntry(Baseline.Checking, Name = TestCodegen.Runner + 0))), Baseline.Instantiated)
+constant Ready = Resolver(Specialized).Resolved
+constant Loaded = (InstructionEntry.LoadNumber(0, 21), InstructionEntry.LoadNumber(1, 42), InstructionEntry.Return(1))
+constant Shifted = TypeEntry(Baseline.Instantiated, methods = List(MethodEntry) + MethodEntry(Mutants.Twice, instructions = Loaded))
+constant Misaligned = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Mutants.Twice), Shifted)
+constant Unaligned = Resolver(Misaligned).Resolved
+constant Texted = (InstructionEntry.LoadText(0, "a"), InstructionEntry.LoadText(1, "a"))
+constant Lettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(1))
+constant Relettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(0))
+constant KilledRound = MutantRound(Mutants.Sample, Specialized, Ready, List(MethodEntry) + Mutants.Twice, 10)
+constant PlacedRound = MutantRound(Mutants.Sample, Mutants.Doubled, Placed)
+constant ShiftedRound = MutantRound(Mutants.Sample, Misaligned, Unaligned)
+Of(round Number) Texts
+	PlacedRound.Of(0).Length is 0
+	KilledRound.Of(0) is (MutationReport.Killed)
+	mutable results = List(Mutable(Text))
+	for methods
+		candidates = Mutation(value).Candidates
+		if candidates.Length > round
+			alone = Alone(value, candidates(round))
+			own = Judge(alone, TestCodegen.Runner + index, budgets(index))
+			whole = TestCodegen.Runner + methods.Length
+			verdict = own is "" then Judge(alone, whole, mutants.seconds) else own
+			results.Add(verdict is "" then Survivor(value, candidates(round)) else verdict)
+	results
+Alone(method MethodEntry, code Number) Machine
+	PlacedRound.Alone(Mutants.Twice, 13).types.First.methods.First is Mutants.Started13
+	ShiftedRound.Alone(Mutants.Twice, 13).types.Last.methods is Unaligned.Last.methods
+	copies = Instanced(types)
+	mutable changed = ready
+	for copies.Owned
+		at = copies.Copy(types(value).methods, method)
+		twin = at < 0 then Number.NotFound else Twin(types(value).methods(at), method, code)
+		if twin >= 0
+			changed(value) = Place(ready, value, at, Mutation(types(value).methods(at)).Mutant(twin))
+	MutationCache.Mark(Machine(changed, ConstantCache(List(VmValue)), Path(mutants.path).PathOnly.text).Prepared)
+Twin(copy MethodEntry, method MethodEntry, code Number) Number
+	Sample.Twin(Baseline.Twin, Mutants.Twice, 13) is 13
+	Sample.Twin(Relettered, Lettered, 14) is 14
+	Sample.Twin(Shifted.methods.First, Mutants.Twice, 13) is Number.NotFound
+	if copy is method
+		return code
+	line = Mutation(method).Line(code)
+	description = Mutation(method).Describe(code)
+	rank = Matching(method, line, description).Index(code)
+	twins = Matching(copy, line, description)
+	rank < twins.Length then twins(rank) else Number.NotFound
+Matching(method MethodEntry, line Number, description Text) Numbers
+	Sample.Matching(Lettered, 0, "replaced text \"a\" with empty text \"\"") is (6, 14)
+	mutation = Mutation(method)
+	for mutation.Candidates
+		if mutation.Line(value) is line and mutation.Describe(value) is description
+			value
+Place(resolved List(TypeEntry), position Number, at Number, mutant MethodEntry) TypeEntry
+	Sample.Place(Placed, 0, 0, Mutation.Twice.Mutant(13)).methods.First is Mutants.Started13
+	own = resolved(position)
+	looped = TailCalls(resolved).Loop(own, mutant)
+	mutable updated = own.methods
+	updated(at) = Resolver(resolved).Methods(TypeEntry(own, methods = List(MethodEntry) + looped)).First
+	TypeEntry(own, methods = updated)
+Judge(started Machine, runner Text, budget Number, isRetried = false) Text
+	Sample.Judge(Machine.Hello, TestCodegen.Runner, 1) is ""
+	Sample.Judge(Machine.Defaulting, TestCodegen.Runner, 10) is MutationReport.Killed
+	Sample.Judge(Frame.Doubling, "Missing", 0) is MutationReport.TimedOut
+	Sample.Judge(Machine(Breaking), TestCodegen.Runner, 10) is MutationReport.Stopped
+	Sample.Judge(MutationCache.Mark(Grown), TestCodegen.Runner, 10) is MutationReport.Stopped
+	begun = Process.Elapsed
+	result = ProgramRun(Machine(started, deadline = begun + budget)).Test(started.types.First.Name, runner)
+	isStopped = result is Error or result.kind is "Strict/Error"
+	if isStopped is false and result.number is 0
+		return ""
+	isLate = Baseline.IsExpired(begun, budget)
+	if isLate and isRetried is false
+		return Judge(started, runner, budget, true)
+	ended = isStopped or MutationCache.IsSpent(started) then MutationReport.Stopped else MutationReport.Killed
+	isLate then MutationReport.TimedOut else ended
+Survivor(method MethodEntry, code Number) Text
+	Sample.Survivor(Mutants.Twice, 13) is MutationReport.Unwritten
+	mutation = Mutation(method)
+	line = mutation.Line(code)
+	if line is 0 or MutationFlow(method).IsKept(code, File(mutants.path).ReadLines, line) is false
+		return MutationReport.Unwritten
+	mutants.path + ":line " + line + Equivalence.Marker + method.Name + ": " + mutation.Describe(code) + Mutants.Hint

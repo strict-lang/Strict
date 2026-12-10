@@ -1,11 +1,11 @@
-has library MlirLibrary
+has library HostLibrary
 has source Texts = List(Text)
 constant Utf8 = "[MarshalAs(UnmanagedType.LPUTF8Str)]"
 constant Thrown = "\t\t\tthrow new InvalidOperationException(Marshal.PtrToStringUTF8(strict_last_error()));"
-constant Policy = CSharpBinding(MlirLibrary.Policy)
-constant Trades = CSharpBinding(MlirLibrary.Trades)
-constant Echo = MethodEntry("Echo", List(MemberEntry) + MlirLibrary.Amount, "Strict/Number", List(InstructionEntry))
-constant Money = CSharpBinding(MlirLibrary(List(TypeEntry) + TypeEntry("Strict/Money", List(MemberEntry), List(MethodEntry) + Echo)), ("Echo(amount Number with Step 0.00000001) Number with Step 0.00000001", "\tEcho(1) is 1", "\tamount"))
+constant Policy = CSharpBinding(HostLibrary.Policy)
+constant Trades = CSharpBinding(HostLibrary.Trades)
+constant Echo = MethodEntry("Echo", List(MemberEntry) + HostLibrary.Amount, "Strict/Number", List(InstructionEntry))
+constant Money = CSharpBinding(HostLibrary(List(TypeEntry) + TypeEntry("Strict/Money", List(MemberEntry), List(MethodEntry) + Echo)), ("Echo(amount Number with Step 0.00000001) Number with Step 0.00000001", "\tEcho(1) is 1", "\tamount"))
 constant Book = CSharpBinding(LibraryLists.Book.library)
 constant Texted = ("\t\tvar text = Marshal.PtrToStringUTF8(result);", "\t\tstrict_release(result);", "\t\treturn text;")
 constant TypeKeywords = ("bool", "byte", "char", "decimal", "double", "float", "int", "long", "object", "sbyte", "short", "string", "uint", "ulong", "ushort", "void")
@@ -54,13 +54,13 @@ TypeNames Texts
 	typeNames
 Struct(typeName Text) Text
 	Trades.Struct("Strict/Trade") is "public struct Trade { public double price; public double amount; }"
-	type = MlirFunction(library.types, library.types.First, MlirLibrary.Total).TypeOf(typeName)
+	type = EmitFunction(library.types, library.types.First, HostLibrary.Total).TypeOf(typeName)
 	mutable fields = ""
-	for MlirInstances(MlirFunction(library.types, type, MlirLibrary.Total), 0).Store(type)
+	for Traits(EmitFunction(library.types, type, HostLibrary.Total).types).Order(type)
 		fields = fields + " public double " + Identifier(value.Name) + ";"
 	"public struct " + TypeEntry.ShortName(typeName) + " {" + fields + " }"
 Import(method MethodEntry) Text
-	Policy.Import(MlirLibrary.Start).EndsWith(" string mode, int enabled, out IntPtr result);")
+	Policy.Import(HostLibrary.Start).EndsWith(" string mode, int enabled, out IntPtr result);")
 	Book.Import(LibraryLists.Valued).EndsWith("(double[] trades, out IntPtr result);")
 	instance = "ref " + TypeEntry.ShortName(library.types.First.Name) + " instance"
 	mutable parameters = library.IsRecord(library.types.First.Name) then List(Text) + instance else List(Text)
@@ -72,8 +72,8 @@ Import(method MethodEntry) Text
 	symbol = TypeEntry.ShortName(library.types.First.Name) + "_" + method.Name
 	"\t[DllImport(Library)] static extern int " + symbol + "(" + Text.Combine(parameters + result, ", ") + ");"
 Method(method MethodEntry) Texts
-	Policy.Method(MlirLibrary.Start).First is "\tpublic static string Start(string mode, bool enabled)"
-	Trades.Method(MlirLibrary.Total).First is "\tpublic static double Total(Trade instance)"
+	Policy.Method(HostLibrary.Start).First is "\tpublic static string Start(string mode, bool enabled)"
+	Trades.Method(HostLibrary.Total).First is "\tpublic static double Total(Trade instance)"
 	Money.Method(Echo).First is "\tpublic static decimal Echo(decimal amount)"
 	Money.Method(Echo)(2).IndexOf("Money_Echo(Stepped(decimal.Round(amount / 0.00000001m, ") > 0
 	Money.Method(Echo)(4) is "\t\treturn Decimal(result, 0.00000001m);"
@@ -84,7 +84,7 @@ Method(method MethodEntry) Texts
 	call = "\t\tif (" + symbol + "(" + Text.Combine(Arguments(method) + "out var result", ", ") + ") != 0)"
 	(header, "\t{", call, Thrown) + EmitReturn(method.returnType, step) + "\t}"
 Parameters(method MethodEntry) Texts
-	Trades.Parameters(MlirLibrary.Total) is ("Trade instance")
+	Trades.Parameters(HostLibrary.Total) is ("Trade instance")
 	instance = TypeEntry.ShortName(library.types.First.Name) + " instance"
 	mutable parameters = library.IsRecord(library.types.First.Name) then List(Text) + instance else List(Text)
 	for method.parameters
@@ -92,7 +92,7 @@ Parameters(method MethodEntry) Texts
 		parameters = parameters + (kind + " " + Identifier(value.Name))
 	parameters
 Arguments(method MethodEntry) Texts
-	Trades.Arguments(MlirLibrary.Total) is ("ref instance")
+	Trades.Arguments(HostLibrary.Total) is ("ref instance")
 	mutable arguments = library.IsRecord(library.types.First.Name) then List(Text) + "ref instance" else List(Text)
 	for method.parameters
 		arguments = arguments + Argument(value.typeName, Identifier(value.Name), Step(method, value.Name))
@@ -125,7 +125,7 @@ Identifier(name Text) Text
 	name is in Generated then name + "Value" else name is in Keywords then "@" + name else name
 Step(method MethodEntry, parameter Text) Text
 	Money.Step(Echo, "amount") is "0.00000001"
-	Policy.Step(MlirLibrary.Start, "mode") is ""
+	Policy.Step(HostLibrary.Start, "mode") is ""
 	if source.Length is 0
 		return ""
 	key = method.Name + (parameter is "" then "" else " " + parameter) + " step"

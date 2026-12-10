@@ -4,16 +4,23 @@ constant Single = PtxCache("Compiler/output/Single")
 constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
 constant Reducing = PtxCache("Compiler/output/Reducing")
 constant Known = PtxCache("Compiler/output/Known")
-constant Doubles = Text.Combine(MlirGpu.Export(DeviceBuild.Doubling), ",")
+constant Unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
 constant Combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
-constant Quoted = "module {\n  \"" + MlirGpu.Marker + "\"\n"
+constant Quoted = "module {\n  \"" + GpuEmit.Marker + "\"\n"
 constant Pruning = " --symbol-dce --mlir-disable-threading -o "
+Unship(program Text) Text slow
+	PtxCache("Compiler/output/Unshipped").HasWritten(List(Text) + "// stale", ".ptx")
+	PtxCache("Compiler/output/Unshipped").Unship("module {\n}") is "module {\n" + Empty
+	File("Compiler/output/Unshipped.ptx").Exists is false
+	for Release.Sidecars
+		File(base + value).Delete
+	Unlaunch(program)
 Unlaunch(program Text) Text
 	Sample.Unlaunch("module {\n}") is "module {\n" + Empty
 	Sample.Unlaunch("module {\n}\n" + DeviceBuild.Doubling) is "module {\n" + Empty
 	Sample.Unlaunch(Quoted + "}\n" + DeviceBuild.Doubling) is Quoted + Empty
-	marker = program.IndexOf("\n" + MlirGpu.Marker)
+	marker = program.IndexOf("\n" + GpuEmit.Marker)
 	host = marker < 0 then program else program.Substring(0, marker)
 	host.Substring(0, host.LastIndexOf("}")) + Empty
 Previous(device Text, isTiling Boolean, ending = ".kernels.mlir") Texts
@@ -23,14 +30,14 @@ Previous(device Text, isTiling Boolean, ending = ".kernels.mlir") Texts
 	Sample.Previous("module {\n\n}", true) is ("// new", "// old")
 	Sample.Previous("module {\n\n}", false) is ("// new")
 	Sample.Previous("module {\n}", true).Length is 0
-	key = File(base + ending)
-	missing = isTiling and File(base + ".older.ptx").Exists is false
-	if (key.Exists and missing is false and File(base + ".ptx").Exists) is false or Read(ending) is not device
+	if Read(ending) is not device
 		return List(Text)
-	isTiling then (Read(".ptx"), Read(".older.ptx")) else List(Text) + Read(".ptx")
+	ptx = isTiling then (Read(".ptx"), Read(".older.ptx")) else List(Text) + Read(".ptx")
+	"" is in ptx then List(Text) else ptx
 Read(ending Text) Text
 	Sample.Read(".ptx") is "// new"
-	Text.Combine(File(base + ending).ReadLines, "\n")
+	PtxCache("Compiler/output/missing").Read(".older.ptx") is ""
+	Text.Combine(Fusion.Read(base + ending), "\n")
 Remember(device Text, ptx Texts) Texts
 	PtxCache("Compiler/output/Failed").Remember("module {\n}", "clang failed: x") is ("clang failed: x")
 	File("Compiler/output/Failed.kernels.mlir").Exists is false
@@ -55,21 +62,9 @@ Build(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Texts
 	isSplit = isCached and kept is not ""
 	built = isSplit then GpuBuilt(base, builder).IndexPtx(device, kept, isTiling) else builder.Ptx(base, isTiling, kept)
 	isCached then Remember(key, built) else built
-Reduce(isTiling Boolean, builder DeviceBuild, kept Text) Texts
-	Reducing.Build(Combining, false, DeviceBuild.Local, Doubles).First.StartsWith("//")
-	Reducing.Save((".ptx", ".gpu.mlir"), ("// reused", Combining + "\n// changed")) is not Error
-	Reducing.Reduce(false, DeviceBuild.Local, Doubles) is ("// reused")
-	key = Keep(builder.tools, kept) is "" then Fingerprint(Read(".gpu.kept.mlir"), isTiling, builder, kept) else ""
-	previous = key is "" then List(Text) else Previous(key, isTiling, ".kept.mlir")
-	if previous.Length > 0
-		return previous
-	File(base + ".kept.mlir").Delete
-	built = builder.Ptx(base, isTiling, kept)
-	if key is not "" and built.First.StartsWith("//") and HasWritten(built, ".ptx")
-		Save(".kept.mlir", key)
-	built
 Keep(tools Toolchain, kept Text) Text
 	PtxCache("Compiler/output/missing").Keep(DeviceBuild.Missing.tools, "A").StartsWith("mlir-opt failed")
+	Reducing.Save(".gpu.mlir", Combining + "\n// changed") is not Error
 	Reducing.Keep(DeviceBuild.Local.tools, "") is ""
 	Reducing.Read(".gpu.kept.mlir").IndexOf("// changed") is -1
 	Reducing.Read(".gpu.kept.mlir").IndexOf("@strict_device_thread_index") > 0
@@ -83,17 +78,12 @@ Fingerprint(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Text
 	PtxCache("Compiler/output/Keyed").Fingerprint("a", false, DeviceBuild.Local, "").IndexOf(PtxLibraries.Layout) > 0
 	tools = builder.tools
 	architectures = Text.Combine(CubinBuild.Architectures, " ") + " " + PtxLibraries.Layout
-	mutable suffix = "\n// " + DeviceBuild.Nvptx + " " + isTiling + " " + kept + " " + architectures
-	for ("clang", "mlir-opt", "mlir-translate")
-		path = Process.Find(tools.Locate(value)).executable
-		suffix = suffix + "\n// " + path + " " + File(path).Modified
-	if tools.platform is Platform.MacOS
-		suffix = suffix + "\n// " + File(Process.Current.executable).Modified
-	device + suffix
+	suffix = "\n// " + DeviceBuild.Nvptx + " " + isTiling + " " + kept + " " + architectures
+	device + suffix + PartCache(tools.root).Stamp(tools)
 Share(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	Known.Save((".ptx", ".shared.mlir"), ("// known", Fingerprint("x", false, DeviceBuild.Missing, ""))) is not Error
 	Known.Share("x", false, DeviceBuild.Missing) is ("// known")
-	Known.Share("y", false, DeviceBuild.Missing) is Error("DirectoryNotCreated")
+	Known.Share("y", false, Unwritable) is Error("DirectoryNotCreated")
 	direct = Fingerprint(device, isTiling, builder, "")
 	isReady = builder.isShipped is false or File(base + ".fatbin").Exists
 	known = isReady then Previous(direct, isTiling, ".shared.mlir") else List(Text)

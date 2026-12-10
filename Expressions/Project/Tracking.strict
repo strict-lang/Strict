@@ -1,0 +1,40 @@
+constant Indexed = "ls-files -- \"*.strict\""
+constant Unknown = "?"
+constant DataNames = ("Content", "Tools")
+Tree(folder Text) Texts slow
+	Tracking.Tree("./Math") is List(Text) + "./Math"
+	"./Examples/NativeAdd" is in Tracking.Tree(".") and "." is in Tracking.Tree(".")
+	Tracking.Tree("./obj").Length is 0 and "./Runtime/broken" is not in Tracking.Tree("./Runtime")
+	Tracking.Tree("Compiler/output/Missing") is List(Text) + Unknown
+	"../Strict/Math" is in Tracking.Tree("../Strict")
+	listed = Process.RunTool("git", "-C \"" + folder + "\" " + Indexed)
+	listed.exitCode is 0 then Places(folder, listed.Output.Lines) else List(Text) + Unknown
+Places(folder Text, files Texts) Texts
+	Tracking.Places(".", ("C/F/G.strict", "B.strict", "C/D.strict", "C/E.strict")) is (".", "./C", "./C/F")
+	Tracking.Places("../A", ("obj/E.strict", "Code/Release/F.strict", "broken/G.strict", "")).Length is 0
+	Tracking.Places(".", ("Cb/A.strict", "C/D/A.strict", "C/A.strict")) is ("./C", "./C/D", "./Cb")
+	mutable keys = List(Mutable(Text))
+	for files
+		slash = value.LastIndexOf("/")
+		key = slash < 0 then "" else value.Substring(0, slash).Replace("/", " ")
+		if value is not "" and key is not in keys and IsCode(key)
+			keys.Add(key)
+	for keys.Sorted
+		value is "" then folder else folder + "/" + value.Replace(" ", "/")
+IsCode(key Text) Boolean
+	Tracking.IsCode("") and Tracking.IsCode("Math") and Tracking.IsCode("Compiler Mlir") and Tracking.IsCode("Tools")
+	(Tracking.IsCode("obj") or Tracking.IsCode("Code Release") or Tracking.IsCode("Compiler output")) is false
+	if key is ""
+		return true
+	for key.Split(" ")
+		if IsNamed(value) is false
+			return false
+	true
+IsNamed(name Text) Boolean
+	Tracking.IsNamed("Math") and Tracking.IsNamed("Content")
+	(Tracking.IsNamed("obj") or Tracking.IsNamed("Release") or Tracking.IsNamed(".git")) is false
+	name is not "Release" and name(0) is name(0).Upper and name(0) is not name(0).Lower
+IsData(name Text, path Text) Boolean slow
+	Tracking.IsData("Content", "./Math") is false and Tracking.IsData("Math", "./Tools") is false
+	Tracking.IsData("Tools", "./Tools") and Tracking.IsData("Content", "Compiler/output/Missing")
+	name is in DataNames and Directory.Files(path, "*.strict").Length is 0

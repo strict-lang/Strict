@@ -38,6 +38,7 @@ IsInlinable(at Number) Boolean
 	Inlines(("Run", "\tprompt = A(1)", "\tstop = 0", "\tF(prompt, prompt.Length)")).IsInlinable(1) is false
 	Inlines(("Run(count Number)", "\tcount = count + 1", "\tcount")).IsInlinable(1) is false
 	Inlines(("mutable reached = 1", "Followed", "\treached = reached + 1", "\tStepped(reached)")).IsInlinable(2) is false
+	Inlines(SharedLines.Ticked.lines).IsInlinable(2) is false
 	inlined = Value(lines(at))
 	if inlined is "" or BodyParser.Indent(Line(at + 1)) is not BodyParser.Indent(lines(at))
 		return false
@@ -48,7 +49,9 @@ IsInlinable(at Number) Boolean
 	length = Line(at + 1).Length + inlined.Length - name.Length
 	fits = length + (inlined.Count(" ") > 0 then 2 else 0) <= Limits.MaxCharacters
 	isOnce = Uses(next, name) is 1 and IsUsedLater(name, at + 2) is false
-	fits and isOnce and IsReordered(inlined, next, name) is false and IsRebound(inlined, next, name) is false
+	isShared = SharedLines(lines).IsShared(inlined, next, at)
+	isMoved = isShared or IsReordered(inlined, next, name) or IsRebound(inlined, next, name)
+	fits and isOnce and isMoved is false
 Declare(line Text) Text
 	Inlines(("Run", "\tlet total = 1")).Declare("\tlet total = 1") is "total"
 	Inlines(("Run", "\ttotal = 1")).Declare("\ttotal = 1") is "total"
@@ -63,6 +66,7 @@ IsKnown(name Text, at Number) Boolean
 	Inlines(("has quoted", "Run", "\tquoted = true", "\tquoted")).IsKnown("quoted", 2)
 	Inlines(("Run", "\tmutable quoted = false", "\tquoted = true")).IsKnown("quoted", 2)
 	Inlines(("Run", "\ttotal = 1", "\tLog(total)")).IsKnown("total", 1) is false
+	Inlines(("Run", "\tother = 1", "\ttotal = 2", "\tLog(total)")).IsKnown("total", 2) is false
 	for Range(0, at).Reverse
 		if lines(value).StartsWith("\t") is false
 			return name is in HeaderTokens(Tokenizer(lines(value)).Tokens).ParameterNames or IsMember(name)
@@ -93,11 +97,11 @@ Value(line Text) Text
 	Inlines(("Run", "\tx", "\tx")).IsInlinable(1) is false
 	Evicted.Value("\tlet evicted = GpuMemory.Evict") is "GpuMemory.Evict"
 	Evicted.Value("\tevicted = GpuMemory.Evict") is "GpuMemory.Evict"
-	Evicted.Value("\tmutable count = 1") is ""
+	Evicted.Value("\tmutable count = 1") is "" and Evicted.Value("\tLog(total)") is ""
 	trimmed = line.Trim
 	tokens = Tokenizer(trimmed).Tokens
 	at = trimmed.IndexOf(" = ") + 3
-	isAssigned = tokens.Length > 1 and tokens(1) is "=" and trimmed.StartsWith("mutable ") is false
+	isAssigned = tokens.Length > 1 and tokens(1) is "="
 	trimmed.StartsWith("let ") or isAssigned then trimmed.Substring(at) else ""
 IsUsedLater(name Text, start Number) Boolean
 	Inlines(("Run", "\tLog(1)", "\t\ttotal")).IsUsedLater("total", 1)

@@ -1,0 +1,12 @@
+has types KnownTypes
+constant Sample = LoopOwner(KnownTypes.Sample)
+IsDirect(element Text, name Text) Boolean
+	Sample.IsDirect("Count", "Twice") and Sample.IsDirect("Count", "Missing") is false
+	Sample.IsDirect("List(Text, Number)", "Key") and Sample.IsDirect("Text", "Key") is false
+	Sample.IsDirect("List(Text, Number)", "Length") is false and Sample.IsDirect("Count", "number")
+	base = types.BaseName(element)
+	isPair = MethodBodies.Pair(element).Length > 0 and name is in ("Key", "Value")
+	isPair or types.MembersOf(base).TypeOf(name) is not "" or types.MethodsOf(base).TypeOf(name) is not ""
+IsReached(element Text, name Text) Boolean
+	Sample.IsReached("Count", "Twice") and Sample.IsReached("Count", "Missing") is false
+	types.MemberType(element, name) is not "Unknown"

@@ -1,0 +1,155 @@
+has logger
+constant Marker = "- nightly "
+constant BugsFile = "bugs.md"
+constant Dated = 12
+constant Average = "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average"
+constant LastHour = 6
+constant RetrySeconds = 900
+constant BusyPercent = 10
+constant CommandSeconds = 3600
+constant RunSeconds = 300
+constant Skipped = ("Release", "Tools", "Content")
+constant Earlier = ("# Bugs", "- nightly 2026-11-27: Math: test exit 1: Test failed: a", "- crash in Foo")
+constant Others = ("- nightly 2026-11-27: ./A: check exit 1", "- nightly 2026-11-27: ./B: test exit 1")
+constant Failing = ProcessResult(1, "Validation issues: 0\nTest failed: Sum is 3\n1 tests failed", "")
+Run(when = "idle", only = "") Number
+	if when is not "now" and IsWaitedIdle is false
+		logger.Log("Nightly: the machine stayed busy until 06:00 UTC, nothing ran")
+		return 0
+	scope = only is "" or only.StartsWith("./") then only else "./" + only
+	problems = Problems(scope)
+	Save(problems, scope)
+	logger.Log("Nightly: " + problems.Length + " problems, written to " + BugsFile)
+	problems.Length
+Save(problems Texts, scope Text) slow
+	existing = File(BugsFile).Exists then File(BugsFile).ReadLines else List(Text)
+	lines = Merge(existing, problems, Time(Time.Now).IsoDate, scope)
+	if lines.Length is 0
+		File(BugsFile).Delete
+	else
+		File(BugsFile).Write(lines)
+IsWaitedIdle Boolean slow
+	for as long as Time(Time.Now).Clock(0) < LastHour
+		if IsIdle
+			return true
+		Process.Wait(RetrySeconds)
+	false
+IsIdle Boolean slow
+	Load < BusyPercent and GpuLoad < BusyPercent
+Load Number native
+	Nightly(Logger).Load >= 0
+	if Process.OperatingSystem is "Windows"
+		return Percent(Process.RunTool("powershell", "-NoProfile -Command \"" + Average + "\"").Output)
+	cores = Percent(Process.RunTool("nproc", "").Output).Maximum(1)
+	Percent(Process.RunTool("cat", "/proc/loadavg").Output.Split(" ").First) * 100 / cores
+GpuLoad Number slow
+	Nightly(Logger).GpuLoad >= 0
+	if Process.Find("nvidia-smi").IsAvailable is false
+		return 0
+	query = Process.RunTool("nvidia-smi", "--query-gpu=utilization.gpu --format=csv,noheader,nounits").Output
+	mutable highest = 0
+	for query.Lines
+		highest = highest.Maximum(Percent(value))
+	highest
+Percent(text Text) Number
+	Nightly(Logger).Percent(" 7\r") is 7 and Nightly(Logger).Percent("busy") is 100
+	trimmed = text.Trim
+	for trimmed
+		if value is not in "0123456789."
+			return 100
+	trimmed.Length is 0 then 100 else trimmed to Number
+Problems(only Text) Texts slow
+	CheckFolders.Sweep("Examples")
+	CheckFolders.Sweep("Compiler/output")
+	strict = Process.Find("strict").executable
+	targets = only is "" then Packages(".") + Directory.Files(".", "*.strict") else List(Text) + only
+	mutable problems = List(Mutable(Text))
+	for targets
+		problems = problems + Check(strict, value)
+	for Programs(targets)
+		problems = problems + Build(strict, value)
+	problems
+Packages(root Text) Texts slow
+	"./Examples" is in Nightly(Logger).Packages(".") and "./Release" is not in Nightly(Logger).Packages(".")
+	for Directory.Directories(root)
+		name = TypeFolders.FileType(value)
+		isPackage = name(0) is name(0).Upper and name(0) is not name(0).Lower and name is not in Skipped
+		if isPackage and HasSources(root + "/" + name)
+			root + "/" + name
+HasSources(folder Text) Boolean slow
+	Nightly(Logger).HasSources("./Examples") and Nightly(Logger).HasSources("./Compiler/obj") is false
+	for (List(Text) + folder) + TypeFolders.None.Folders(folder)
+		if Directory.Files(value, "*.strict").Length > 0
+			return true
+	false
+Check(strict Text, target Text) Texts slow
+	for ("check", "test", "native")
+		arguments = value is "native" then "test " + target + " native" else value + " " + target
+		result = Process.RunTool(strict, arguments, CommandSeconds)
+		if result.exitCode is not 0
+			Line(target, value, result)
+Programs(targets Texts) Texts slow
+	mutable programs = List(Mutable(Text))
+	for targets
+		folders = Directory.Exists(value) then List(Text) + value + TypeFolders.None.Folders(value) else List(Text)
+		for folder, file in folders, Directory.Files(folder, "*.strict")
+			if NativeBuild.IsProgram(file)
+				programs.Add(file)
+	programs
+Build(strict Text, program Text) Texts slow
+	built = Process.RunTool(strict, "build " + program, CommandSeconds)
+	if built.exitCode is not 0
+		return List(Text) + Line(program, "build", built)
+	if IsPlainRun(File(program).ReadLines) is false
+		return List(Text)
+	executable = Process.OperatingSystem is "Windows" then ".exe" else ""
+	ran = Process.RunTool(Path(program).RemoveExtension.text + executable, "", RunSeconds)
+	isTimedOut = ran.exitCode is Process.TimedOutExitCode
+	isFine = ran.exitCode is 0 or isTimedOut is false and Cause(ran.Output + "\n" + ran.error) is ""
+	isFine then List(Text) else List(Text) + Line(program, "run", ran)
+Cause(text Text) Text
+	Nightly(Logger).Cause("Compiling\nTest passed: x Error: y\nTest failed: z") is "Test failed: z"
+	Nightly(Logger).Cause("Validation issues: 0\nall good") is ""
+	Nightly(Logger).Cause(" ./a.strict:line 3: MethodNotFound: b") is "./a.strict:line 3: MethodNotFound: b"
+	Nightly(Logger).Cause("2 tests failed") is "2 tests failed"
+	Nightly(Logger).Cause("Test passed: a is 1 in A at A.strict:line 2") is ""
+	for text.Lines
+		trimmed = value.Trim
+		isNamed = trimmed.IndexOf(".strict:line") >= 0 and trimmed.StartsWith("Test passed") is false
+		if trimmed.StartsWith("Test failed") or trimmed.StartsWith("Test too slow") or trimmed.StartsWith("Error") or isNamed
+			return trimmed
+	for text.Lines
+		if value.IndexOf("failed") >= 0 or value.IndexOf("issues") >= 0 and value.IndexOf("issues: 0") < 0
+			return value.Trim
+	""
+IsPlainRun(lines Texts) Boolean
+	Nightly(Logger).IsPlainRun(("has logger", "Run", "\tlogger.Log(1)"))
+	Nightly(Logger).IsPlainRun(List(Text) + "Run(path Text)") is false
+	"Run" is in lines or "Run Number" is in lines
+Line(target Text, command Text, result ProcessResult) Text
+	Nightly(Logger).Line("Math", "test", Failing) is "Math: test exit 1: Test failed: Sum is 3"
+	Nightly(Logger).Line("Sum", "run", ProcessResult(20, "20", "")) is "Sum: run exit 20"
+	Nightly(Logger).Line("Sum", "run", ProcessResult(Process.TimedOutExitCode, "", "")) is "Sum: run timed out"
+	if result.exitCode is Process.TimedOutExitCode
+		return target + ": " + command + " timed out"
+	cause = Cause(result.Output + "\n" + result.error)
+	target + ": " + command + " exit " + result.exitCode + (cause is "" then "" else ": " + cause)
+Merge(existing Texts, problems Texts, date Text, scope = "") Texts
+	Nightly(Logger).Merge(Earlier, List(Text) + "Math: test exit 1: Test failed: a", "2026-11-28") is Earlier
+	Nightly(Logger).Merge(Earlier, List(Text), "2026-11-28") is ("# Bugs", "- crash in Foo")
+	Nightly(Logger).Merge(List(Text), List(Text) + "A: check exit 1", "D").Last is Marker + "D: A: check exit 1"
+	Nightly(Logger).Merge(Others, List(Text), "D", "./B") is ("- nightly 2026-11-27: ./A: check exit 1")
+	mutable lines = List(Mutable(Text))
+	for existing
+		problem = value.StartsWith(Marker) then value.Substring(Marker.Length + Dated) else ""
+		if problem is "" or problem is in problems or scope is not "" and problem.StartsWith(scope) is false
+			lines.Add(value)
+	for problems
+		if value is not in Extract(lines)
+			lines.Add(Marker + date + ": " + value)
+	lines
+Extract(lines Texts) Texts
+	Nightly(Logger).Extract(Earlier) is ("Math: test exit 1: Test failed: a")
+	for lines
+		if value.StartsWith(Marker)
+			value.Substring(Marker.Length + Dated)

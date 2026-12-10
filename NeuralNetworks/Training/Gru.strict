@@ -48,7 +48,8 @@ Trained(inputs List(Numbers), targets List(Numbers), rate Number) Gru
 	deltas = HiddenDeltas(inputs, states, outputs)
 	mutable trained = value
 	for inputs
-		trained = trained.Updated(value, states(index), deltas(index), outputs(index), states(index + 1), rate)
+		stepped = trained.Updated(value, states(index), deltas(index), rate)
+		trained = Gru(stepped, output = stepped.output.Updated(states(index + 1), outputs(index), rate))
 	trained
 HiddenDeltas(inputs List(Numbers), states List(Numbers), outputs List(Numbers)) List(Numbers)
 	Tiny.HiddenDeltas(List(Numbers) + One, (Zero, One), List(Numbers) + One).First.Length is 5
@@ -107,12 +108,12 @@ Clip(gradient Numbers) Numbers
 	Tiny.Clip((-3, 0.5, 2)) is (-1, 0.5, 1)
 	for gradient
 		value.Clamp(-1, 1)
-Updated(step Numbers, previous Numbers, delta Numbers, outputDelta Numbers, state Numbers, rate Number) Gru
-	Wide.Updated(One, (0, 0), (0, 1, 2, 3, 4, 5, 6, 7, 8, 9), One, (0, 0), 1).candidate.weights.First is (-3, -23, -27)
-	Tiny.Updated(One, Zero, (1, 1, 1, 0, 1), One, One, 1).output.weights is List(Numbers) + Zero
+Updated(step Numbers, previous Numbers, delta Numbers, rate Number) Gru
+	Wide.Updated(One, (0, 0), (0, 1, 2, 3, 4, 5, 6, 7, 8, 9), 1).candidate.weights.First is (-3, -23, -27)
+	Tiny.Updated(One, Zero, (1, 1, 1, 0, 1), 1).update.weights is List(Numbers) + (0, 1)
 	size = previous.Length
 	joined = step + previous
 	updated = update.Updated(joined, delta.Slice(0, size), rate)
 	resetted = reset.Updated(joined, delta.Slice(size, size), rate)
 	candidated = candidate.Updated(step + delta.Slice(3 * size, size), delta.Slice(2 * size, size), rate)
-	Gru(updated, resetted, candidated, output.Updated(state, outputDelta, rate))
+	Gru(updated, resetted, candidated, output)

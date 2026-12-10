@@ -1,0 +1,122 @@
+has logger
+constant Folder = "obj/TestCache"
+constant Single = Folder + "/Single.strict"
+constant Kept = Folder + "/kept.txt"
+constant Good = ("has number", "Go Number", "	Single(1).Go is 1", "	number")
+constant Bad = ("has number", "Go Number", "	Single(1).Go is 2", "	number")
+constant Needed = Folder + "/Needed.strict"
+constant Using = Folder + "/Using.strict"
+constant Uses = ("has number", "Use Number", "	Using(0).Use is 5", "	Needed(number).Give")
+constant Chooser = ("has number", "Choice Number", "	Chooser(1).Choice is 2", "	number + 1", "Pick Number", "	Chooser(1).Pick is 2", "	Choice.Floor")
+constant Member = ("has number", "Any number is wrong")
+constant SlowLines = ("	mutable sum = 0", "	for 150000", "		sum = sum + 1", "	sum > 0 then 1 else 0")
+constant SlowTests = 8
+constant ChangeAfter = 1
+constant FolderWait = 60
+Run Number
+	if Directory.Exists(Folder)
+		Directory.Delete(Folder)
+	Directory.Create(Folder)
+	CheckSingle
+	CheckAdded
+	CheckDeleted
+	CheckNames
+	Directory.Delete(Folder)
+	logger.Log("A changed, restored, unlisted or deleted source or a new type of a used name is no cached pass")
+	0
+CheckSingle slow
+	CheckEmpty
+	CheckRestored
+	CheckUnlisted
+CheckEmpty slow
+	File(Single).Write("")
+	CheckTests.CheckFail(Test(Single + " unit"), "", "EmptySource")
+	File(Single).Write(Good)
+	CheckTests.CheckPass(Test(Single + " unit"), "All tests passed", "WrittenSource")
+CheckRestored slow
+	CheckTests.CheckPass(Test(Single + " unit"), "All tests passed", "CachedSource")
+	copied = File(Single).Modified
+	CopyTime(Single, Kept)
+	File(Single).Write(Bad)
+	CopyTime(Kept, Single)
+	if File(Single).Modified is not copied
+		return Error("TimeNotRestored: the check needs a copy that keeps the time")
+	CheckTests.CheckFail(Test(Single + " unit"), "1 tests failed", "RestoredTime")
+CopyTime(source Text, target Text) slow
+	if File(target).Exists is false
+		File(target).Write("kept")
+	command = "(Get-Item '" + target + "').LastWriteTimeUtc = (Get-Item '" + source + "').LastWriteTimeUtc"
+	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
+		return Error("TimeNotCopied")
+CheckUnlisted slow
+	File(Single).Write(Good)
+	CheckTests.CheckPass(Test(Single + " unit"), "All tests passed", "ListedSource")
+	home = BinaryFile("./" + Single)
+	entries = home.Unpack(File(home.Path).ReadBytes)
+	header = EntryDecoder.Of(entries.First.content)
+	start = 1 + header.stream(0)
+	stamp = BinarySources.Stamp("./Any.strict")
+	stamped = EntryNames(List(Text) + "./Any.strict").Integers + header.stream(start) + header.stream(start + 1) + stamp
+	home.Save(home.Pack(stamped, home.Types(entries), List(Text)))
+	File(Single).Write(Bad)
+	CheckTests.CheckFail(Test(Single + " unit"), "1 tests failed", "UnlistedSource")
+CheckAdded slow
+	Race("Added", Slow("Beta", "1"))
+	File(Folder + "/Added/Alpha.strict").Write(Slow("Alpha", "2"))
+	File(Folder + "/Added/Beta.strict").Write(Slow("Beta", "2"))
+	File(Folder + "/Added/Gamma.strict").Write(Member.First)
+	Await("Added")
+	CheckTests.CheckFail(Test(Folder + "/Added/Alpha.strict unit"), "tests failed", "ChangedAlpha")
+	CheckTests.CheckFail(Test(Folder + "/Added/Beta.strict unit"), "tests failed", "ChangedBeta")
+CheckDeleted slow
+	Race("Deleted", List(Text) + "has number")
+	File(Folder + "/Deleted/Beta.strict").Delete
+	Await("Deleted")
+	File(Folder + "/Deleted/Beta.strict").Write(Slow("Beta", "2"))
+	CheckTests.CheckFail(Test(Folder + "/Deleted/Beta.strict unit"), "tests failed", "DeletedBeta")
+	File(Folder + "/Deleted/Beta.strict").Write(Member)
+	CheckTests.CheckFail(Test(Folder + "/Deleted/Beta.strict unit"), "", "OtherBeta")
+CheckNames slow
+	CheckNamed
+	CheckDependency
+	CheckRefusal.CheckAll
+CheckNamed slow
+	File(Folder + "/Chooser.strict").Write(Chooser)
+	CheckTests.CheckPass(Test(Folder + "/Chooser.strict unit"), "All tests passed", "NamedMethod")
+	File(Folder + "/Choice.strict").Write("has number")
+	CheckTests.CheckFail(Test(Folder + "/Chooser.strict unit"), "AmbiguousName", "AddedType")
+CheckDependency slow
+	File(Needed).Write(Need(5))
+	File(Using).Write(Uses)
+	CheckTests.CheckPass(Test(Using + " unit"), "All tests passed", "ReadDependency")
+	CopyTime(Needed, Kept)
+	File(Needed).Write(Need(7))
+	CopyTime(Kept, Needed)
+	CheckTests.CheckFail(Test(Using + " unit"), "1 tests failed", "RestoredDependency")
+Need(amount Number) Texts
+	("has number", "Give Number", "	number + " + amount)
+Race(name Text, second Texts) slow
+	Directory.Create(Folder + "/" + name)
+	File(Folder + "/" + name + "/Alpha.strict").Write(Slow("Alpha", "1"))
+	File(Folder + "/" + name + "/Beta.strict").Write(second)
+	base = Folder + "/" + name
+	tested = "\"" + Process.Find(CheckTests.Tool).executable + "\" test " + base + " unit > " + base + ".txt 2>&1"
+	File(base + ".cmd").Write(("@set STRICT_SERVER=0", "@" + tested, "@echo done> " + base + ".done"))
+	command = "/c start \"\" /b cmd /c " + base.Replace("/", "\\") + ".cmd"
+	if Process.Find(Process.Variable("ComSpec")).Start(command) is Error
+		return Error("FolderRunNotStarted")
+	Process.Wait(ChangeAfter)
+Await(name Text) slow
+	started = Process.Elapsed
+	for as long as File(Folder + "/" + name + ".done").Exists is false and Process.Elapsed - started < FolderWait
+		Process.Wait(0.1)
+	if File(Folder + "/" + name + ".done").Exists is false
+		return Error("FolderRunNotEnded: " + name)
+Slow(name Text, expected Text) Texts
+	Slow("A", "1").Length is 1 + SlowTests * 6
+	mutable lines = List(Text) + "has number"
+	for SlowTests
+		lines = lines + ("Work" + value + " Number") + ("	" + name + "(1).Work" + value + " is " + expected) + SlowLines
+	lines
+Test(arguments Text) ProcessResult slow
+	CheckTests.RunTests("test " + arguments, CheckTests.Alone)

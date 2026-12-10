@@ -31,12 +31,15 @@ Exceed(header Number, counts Numbers) List(ValidationIssue)
 			ValidationIssue(rules(index), name + " has " + value, header + 1)
 Counts(header Number) Numbers
 	Tested.Counts(0) is (2, 2, 4) and Busy.Counts(0) is (0, 0, 11)
+	MethodBudgets(("has a", "Run", "	x", "	y")).Counts(1) is (0, 0, 2)
 	last = FileCheck.LastLine(lines, header)
 	tests = Tests(header, last)
 	lets = Lets(header, last).Length
 	(tests, lets, last - header - tests - lets)
 Tests(header Number, last Number) Number
 	Tested.Tests(0, 8) is 2 and Busy.Tests(0, 11) is 0
+	MethodBudgets(("Run Boolean", "	Run is false", "	let a = 1", "	a > 0", "	a > 1")).Tests(0, 4) is 1
+	MethodBudgets(("Run Boolean", "	Run is false", "	count > 0")).Tests(0, 2) is 1
 	mutable tests = 0
 	mutable isTesting = true
 	for Range(header + 1, last + 1)
@@ -48,6 +51,7 @@ Tests(header Number, last Number) Number
 Lets(header Number, last Number) Numbers
 	Tested.Lets(0, 8) is (2, 4) and Busy.Lets(0, 11).Length is 0
 	MethodBudgets(("Run", "\tmutable count = 1", "\tcount = count + 1", "\tcount")).Lets(0, 3).Length is 0
+	MethodBudgets(("Run", "	total = 1", "	total")).Lets(0, 2) is (1)
 	for Range(header + 1, last + 1)
 		code = lines(value).Trim
 		tokens = Tokenizer(code).Tokens

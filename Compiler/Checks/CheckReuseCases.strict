@@ -1,0 +1,16 @@
+has logger
+constant Cases = "Compiler/Checks/ReuseCases.txt"
+constant Folder = "Compiler/output/ReuseCases"
+Run(arguments Texts) Number
+	blocks = ReuseCase.Blocks(File(Cases).ReadText)
+	Directory.Create(Folder)
+	mutable failed = 0
+	for blocks
+		issue = ReuseCase(value).Issue(Folder, arguments.Length > 0 then arguments(0) else "")
+		if issue is not ""
+			logger.Log(issue)
+			failed = failed + 1
+	Directory.Delete(Folder)
+	summary = failed + " of " + blocks.Length + " reuse cases differ"
+	logger.Log(summary)
+	failed > 0 then Error(summary) else 0

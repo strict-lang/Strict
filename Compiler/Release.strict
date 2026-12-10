@@ -1,9 +1,8 @@
 has base Text
-constant Opening = "= func.call @" + "Window_Open("
 constant Sidecars = (".ptx", ".older.ptx", ".runtime.ptx", ".runtime.older.ptx", ".hsaco", ".metal")
 AndroidPackage
 	release = Parent + "/Release/Android"
-	if File(Parent + "/ContentBuild.strict").Exists
+	if ContentBuilder(Parent).Source is not ""
 		Content(Parent + "/Release/Content")
 	Directory.Create(Parent + "/Release")
 	Directory.Create(release)
@@ -17,33 +16,37 @@ AndroidPackage
 MobilePackage(platform Number)
 	if platform is Platform.Android
 		return AndroidPackage
-	if File(Parent + "/ContentBuild.strict").Exists
+	if ContentBuilder(Parent).Source is not ""
 		Content(Parent + "/Release/Content")
 	release = Parent + "/Release/iOS"
 	Refresh(release, release + "/Content", base, (".ios.a", ".simulator.a"))
-Package(program Text, isWeb = false, isCrossing = false, platform = -1, isReleased = false)
-	Release("Examples/Sum").Package("module {\n}") is not Error
-	Release("Missing/App.test").Package(Opening) is not Error
-	Release("Compiler/output/Console").Package("module {\n}", false, false, -1, true) is not Error
+Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
+	Release("Examples/Sum").Package is not Error
+	Release("Missing/App.test").Package is not Error
+	Release("Compiler/output/Windowed/App").Package is not Error
+	Directory.Exists("Compiler/output/Windowed/Release") is false
+	File("Compiler/output/Console.shell.html").Write("<html/>") is not Error
+	Release("Compiler/output/Console").Package(isReleased = true) is not Error
 	Directory.Exists("Compiler/output/Release/" + Platform.NameOf(Platform.Current))
+	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").Exists is false
 	if platform is in (Platform.Android, Platform.IOS, Platform.IOSSimulator)
 		return MobilePackage(platform)
 	if base.EndsWith(".test")
 		return
 	if isWeb
 		return Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
-	if program.IndexOf(Opening) >= 0 or isReleased or isCrossing or File(Parent + "/" + Label(base) + ".shell.html").Exists
+	if isReleased or isCrossing
 		NativePackage(isCrossing)
 NativePackage(isCrossing Boolean)
-	if File(Parent + "/ContentBuild.strict").Exists
+	if ContentBuilder(Parent).Source is not ""
 		Content(Parent + "/Release/Content")
 	ending = Platform.Current is Platform.Windows then ".exe" else ""
 	if IsDemo
-		return Refresh(Parent + "/Release", "", BuildOutput.Deliver(base), (ending, ".shell.html"))
+		return Refresh(Parent + "/Release", "", BuildOutput.Deliver(base), List(Text) + ending)
 	if Platform.Current is Platform.MacOS
 		return MacOSBundle(base).Ship
 	folder = Parent + "/Release/" + Platform.NameOf(Platform.Current)
-	Refresh(folder, folder + "/Content", BuildOutput.Deliver(base), (ending, ".shell.html"))
+	Refresh(folder, folder + "/Content", BuildOutput.Deliver(base), List(Text) + ending)
 	linux = Parent + "/Release/Linux"
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
 		Refresh(linux, linux + "/Content", BuildOutput.Deliver(base), List(Text) + ".shell.html")
@@ -96,19 +99,21 @@ Sidecar(release Text)
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Web") is not Error
 	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Sided") is not Error
 	File("Compiler/output/Release/Sided/ptx/Sided.ptx").Exists
-	Release("Compiler/output/obj/A").Package("module {\n}") is not Error
-	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists
+	Release("Compiler/output/obj/A").Package(isReleased = true) is not Error
+	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists is false
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + "/Strict.ico" and IsPlaced(Icon, release + "/favicon.ico") is false
 		logger.Log("Release could not place " + release + "/favicon.ico")
 	for Sidecars
 		if isWeb is false
 			PtxLibraries.Of(base).Place(base, value, release)
+	if isWeb is false
+		PtxPrune(release).Prune(base)
 Mirror(target Text)
 	Release("Compiler/output/A").Mirror("Compiler/output/Release/Web/Content") is not Error
 	if target is ""
 		return
-	if File(Parent + "/ContentBuild.strict").Exists is false
+	if ContentBuilder(Parent).Source is ""
 		return Synce(Parent + "/Content", target)
 	if target.EndsWith("/Web/Content")
 		Content(Parent + "/Release/Content")
@@ -118,9 +123,11 @@ Synce(source Text, target Text)
 	Remove(source, target)
 Content(target Text)
 	Release("Missing/App").Content("Missing/Release/Content") is not Error
+	ContentBuilder.HasDoubled
+	Release(ContentBuilder.Doubled + "/App").Content(ContentBuilder.Doubled + "/Release/Content") is Error
 	source = Parent + "/Content"
-	builder = Parent + "/ContentBuild.strict"
-	if File(builder).Exists is false
+	builder = ContentBuilder(Parent).Source
+	if builder is ""
 		return Synce(source, target)
 	built = BuiltContent(builder, source, target)
 	if built.HasFailed
@@ -133,7 +140,7 @@ BuiltContent(builder Text, source Text, target Text) ProcessResult
 	compiled = isCurrent then ProcessResult(0, "", "") else ToolRunner(exe).Execute("build \"" + builder + "\"")
 	if compiled.HasFailed
 		return compiled
-	ToolRunner(tools.Executable(Parent + "/ContentBuild")).Execute("\"" + source + "\" \"" + target + "\"")
+	ToolRunner(tools.Executable(ContentBuilder(Parent).Program)).Execute("\"" + source + "\" \"" + target + "\"")
 Copy(source Text, target Text)
 	if Directory.Exists(source)
 		Creat(target)

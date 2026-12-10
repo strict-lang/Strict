@@ -1,4 +1,0 @@
-has number
-Next Number
-	Node(3).Next is 4
-	number + 1

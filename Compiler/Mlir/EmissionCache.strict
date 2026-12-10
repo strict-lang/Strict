@@ -1,36 +1,43 @@
-mutable module MlirModule
-has functions List(MlirFunction)
+mutable module EmitModule
+has functions List(EmitFunction)
 has recursive Texts
 mutable kept Texts = List(Text)
 mutable kernel Text = ""
 constant Separator = "\n// strict emission "
-constant Range = 4503599627370496
-constant Counting = EmissionCache(MlirModule.Counters, MlirModule.Counters.Functions, List(Text))
-constant SafeCounter = MlirFunction(MlirModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
-constant Safe = EmissionCache(MlirModule.Counters, List(MlirFunction) + SafeCounter, List(Text))
-Hold(texts List(MlirFunction)) EmissionCache slow
+constant Counting = EmissionCache(EmitModule.Counters, EmitModule.Counters.Functions, List(Text))
+constant SafeCounter = EmitFunction(EmitModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
+constant Safe = EmissionCache(EmitModule.Counters, List(EmitFunction) + SafeCounter, List(Text))
+constant Noted = EmissionCache(EmitModule(EmitModule.Counters, memory = EmissionMemory.Empty.Remember("|keys", "a")), EmitModule.Counters.Functions, List(Text))
+constant Counter = EmitModule.Counters.types.First
+constant Spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModule.Counters.types + UsedTypes.Spare), EmitModule.Counters.Functions, List(Text))
+constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "Compiler/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
+Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
-HoldDevice(all List(MlirFunction)) EmissionCache slow
-	Carry(kept, Device(all))
+HoldDevice(all List(EmitFunction)) EmissionCache slow
+	device = Device(all)
+	Carry(kept, device)
 Carry(lines Texts, text Text) EmissionCache
 	Counting.Carry(List(Text) + "module {", "kernel").kept.First is "module {"
 	Counting.Carry(List(Text), "kernel").kernel is "kernel"
 	EmissionCache(module, functions, recursive, lines, text)
-Emit(texts List(MlirFunction)) Texts slow
-	Counting.Emit(MlirModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
+Emit(texts List(EmitFunction)) Texts slow
+	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
+	Directory.Create("Compiler/output/Keyed") is not Error
+	Filed.Hold(Counting.functions).module.memory.Call("|keys") is Filed.Keys(Counting.functions).First
 	if module.Cached is ""
 		return Fresh(texts)
 	started = Process.Elapsed
 	keys = Keys(texts)
+	module = EmitModule(module, memory = module.memory.Remember("|keys", Text.Combine(keys, "\n")))
 	stored = Load(module.Cached)
-	emitted = Reuse(texts, keys, stored, Process.Variable("STRICT_EMISSION_CHECK") is "1", started)
+	emitted = Reuse(texts, keys, stored, started)
 	Save(keys, emitted, stored, module.Cached)
 	emitted
-Device(all List(MlirFunction)) Text slow
-	Counting.Device(MlirModule.Counters.Functions) is ""
+Device(all List(EmitFunction)) Text slow
+	Counting.Device(EmitModule.Counters.Functions) is ""
 	if module.Cached is ""
 		return DeviceParts.Assemble(DeviceParts.Parts(all))
-	keys = Keys(all)
+	keys = Recall(all)
 	path = module.Cached + ".gpu"
 	stored = Load(path)
 	mutable parts = List(Mutable(Text))
@@ -38,16 +45,21 @@ Device(all List(MlirFunction)) Text slow
 		parts.Add(keys(index) is in stored then stored(keys(index)) else DeviceParts.Part(value))
 	Save(keys, parts, stored, path)
 	DeviceParts.Assemble(parts)
-Fresh(texts List(MlirFunction)) Texts
-	Counting.Fresh(MlirModule.Counters.Functions).Length is 1
+Fresh(texts List(EmitFunction)) Texts
+	Counting.Fresh(EmitModule.Counters.Functions).Length is 1
 	for texts
-		MlirEmission(functions, recursive).Emit(value)
-Reuse(texts List(MlirFunction), keys Texts, stored Dictionary(Text, Text), isChecked Boolean, started Number) Texts slow
+		Emission(functions, recursive).Emit(value)
+Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
+	isChecked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
+	emitter = Emission(functions, recursive)
 	mutable reused = 0
-	for keys
-		reused = value is in stored then reused + 1 else reused
+	mutable emitted = List(Mutable(Text))
+	for texts
+		hit = keys(index) is in stored
+		reused = hit then reused + 1 else reused
+		emitted.Add(hit then Check(value, stored(keys(index)), isChecked) else emitter.Emit(value))
 	Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked), Process.Elapsed - started))
-	Pick(texts, keys, stored, isChecked)
+	emitted
 Report(reused Number, count Number, isChecked Boolean) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, fresh build: nothing cached to reuse"
 	Counting.Report(1, 2, true) is "1 of 2 functions reused from emission cache, each compared with a fresh emission"
@@ -55,16 +67,11 @@ Report(reused Number, count Number, isChecked Boolean) Text
 		return "Emitting all " + count + " functions, fresh build: nothing cached to reuse"
 	checking = isChecked then ", each compared with a fresh emission" else ""
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
-Pick(texts List(MlirFunction), keys Texts, stored Dictionary(Text, Text), isChecked Boolean) Texts slow
-	for texts
-		Chosen(value, keys(index), stored, isChecked)
-Chosen(function MlirFunction, key Text, stored Dictionary(Text, Text), isChecked Boolean) Text slow
-	if key is not in stored
-		return MlirEmission(functions, recursive).Emit(function)
+Check(function EmitFunction, cached Text, isChecked Boolean) Text slow
 	if isChecked is false
-		return stored(key)
-	fresh = MlirEmission(functions, recursive).Emit(function)
-	if stored(key) is not fresh
+		return cached
+	fresh = Emission(functions, recursive).Emit(function)
+	if cached is not fresh
 		Logger.Log("EmissionCacheMismatch: " + function.Symbol + function.Variant)
 	fresh
 Load(path Text) Dictionary(Text, Text) slow
@@ -87,27 +94,24 @@ Parse(text Text) Dictionary(Text, Text)
 			stored = stored.Add(key, value.Substring(end + 1))
 	stored
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text), path Text) slow
-	mutable isNew = keys.Length is not stored.Length
-	mutable joined = List(Mutable(Text))
-	for keys
-		isNew = isNew or value is not in stored
-		joined.Add(Separator + value + "\n" + emitted(index))
-	if isNew
-		File(path).Write(Text.Combine(joined, ""))
-	kept = Process.Variable("STRICT_SERVER") is "0" or isNew is false
-	module.Store(path, kept then stored else Parse(Text.Combine(joined, "")))
-Keys(texts List(MlirFunction)) Texts slow
-	Counting.Keys(MlirModule.Counters.Functions).Length is 1
-	Counting.Keys(MlirModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
-	Counting.Keys(MlirModule.Counters.Functions).First.EndsWith("|")
+	module.Store(path, EmissionFile(path).Save(keys, emitted, stored))
+Recall(all List(EmitFunction)) Texts slow
+	Counting.Recall(EmitModule.Counters.Functions) is Counting.Keys(EmitModule.Counters.Functions)
+	Noted.Recall(EmitModule.Counters.Functions) is ("a") and Noted.Recall(List(EmitFunction)).Length is 0
+	noted = module.memory.Call("|keys").Split("\n")
+	noted.Length is all.Length and noted.First is not "" then noted else Keys(all)
+Keys(texts List(EmitFunction)) Texts slow
+	Counting.Keys(EmitModule.Counters.Functions).Length is 1
+	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
+	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	graph = CallGraph(module.types)
+	graph = CallGraph(module.types, SafeMarks(functions).Marks)
 	for texts
 		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
-		callers = MlirWholeFunction(value).IsWhole then graph.Calling(own) else ""
+		callers = WholeFunction(value).IsWhole then graph.Calling(own) else ""
 		Flags(value) + "|" + shared + "|" + graph.Closure(own) + "|" + callers
-Flags(function MlirFunction) Text
-	Counting.Flags(MlirModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
+Flags(function EmitFunction) Text
+	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
 	loops = function.FastLoop + "|" + function.Group + "|" + function.Guarded
 	slots = loops + "|" + function.Packing + "|" + function.Float
 	calls = (function.lineSlots to Text) + "|" + function.IsDeferred
@@ -115,19 +119,15 @@ Flags(function MlirFunction) Text
 Share(compiler Text) Text
 	Counting.Share("a").Length > 0
 	Counting.Share("a") is not Counting.Share("b")
-	Safe.Share("a") is not Counting.Share("a")
-	safe = functions.Length > 0 then functions.First.safeCalls to Text else ""
-	entry = compiler + "|" + safe + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
-	mutable sum = Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
-	for module.types
-		sum = (sum + Wide(Layout(value))) % Range
+	Safe.Share("a") is Counting.Share("a")
+	Spared.Share("a") is Counting.Share("a")
+	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
+	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
+	mutable sum = Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
+	for UsedTypes(module.types, functions).Used
+		sum = (sum + Closures.Wide(Layout(value))) % Closures.Limit
 	sum to Text
-Wide(text Text) Number
-	Counting.Wide("Strict.Run") > 1000000007 and Counting.Wide("a") is not Counting.Wide("b")
-	(HashCode(text).number * CallGraph.Shift + HashCode(text + "|").number) % Range
 Layout(type TypeEntry) Text
-	Counting.Layout(MlirModule.Counters.types.First).StartsWith("Strict/Counter|")
-	mutable headers = List(Mutable(Text))
-	for type.methods
-		headers.Add(value.Name + "(" + (value.parameters to Text) + ")" + value.returnType)
-	type.Name + "|" + (type.members to Text) + "|" + Text.Combine(headers, ";")
+	Counting.Layout(EmitModule.Counters.types.First).StartsWith("Strict/Counter|")
+	Counting.Layout(TypeEntry(Counter, methods = List(MethodEntry))) is Counting.Layout(Counter)
+	type.Name + "|" + (type.members to Text)

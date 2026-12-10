@@ -42,7 +42,7 @@ Keep(ticks Number) Number
 	Sample.Keep(4) is Count * (Count - 1) / 2 + 100 * 99 / 2 + 100 * 4
 	start = OwnedSwarm(Fill(Count), Limit)
 	Firsts(start.parts).Sum + Firsts(Advance(start, ticks).parts).Sum
-Stress(count Number, ticks Number) Number slow
+Stress(count Number, ticks Number) Number native
 	Sample.Stress(Many, Ticks) is Many * (Many - 1) + Many * Ticks + Left * (Left - 1) / 2 + Left * Ticks
 	start = OwnedSwarm(Fill(count), count / 2)
 	all = Firsts(Advance(OwnedSwarm(Fill(count), count * 2), ticks).parts).Sum

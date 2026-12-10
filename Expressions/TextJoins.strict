@@ -1,15 +1,42 @@
 has inference TypeInference
 constant Sizing = TextJoins(ArgumentTypes.Sizing.inference)
 constant Named = Scope(("name", "names"), ("Text", "Texts"))
-constant Listed = SyntaxParser(Tokenizer("\"a\" + names").Tokens).Parse
-constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names")
+constant Listed = Parser(Tokenizer("\"a\" + names").Tokens).Parse
+constant Joins = ("\"a\" + (1, 2)", "\"a\" + (1, name)", "\"a\" + name", "names + \"a\"", "name + name", "name is names", "names + names", "2 - \"a\"", "\"a\" - 2", "2 - 1", "2 + \"a\"", "\"a\" + 2", "Mutable(1, 2)", "isOpen >= 0")
+constant Operators = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
+constant Operating = TextJoins(ResolveCheck.Inference(("Number.strict", "Text.strict", "List.strict", "Mutable.strict", "Boolean.strict")))
+constant Checking = ArgumentTypes(Operating.inference)
+constant None = KnownTypes.NoMembers
+constant Arithmetic = "MethodNotFound: Character.*, a Character has no arithmetic, write c.number * 2"
+constant Coded = "ArgumentTypeMismatch: Number.+ got a Character, write c.number"
+constant Both = Scope(("iterator", "elements"), ("Iterator", "Generics"))
+constant Holding = (Scope(("number", "name"), ("Number", "Text")), Scope("number", "Number"), None, Scope(("name", "line"), ("Text", "Number")), Scope(("number", "name"), ("Number", "Text")), Both, Both)
+constant Adding = (None, None, Scope("+", "Number"), None, Scope("+", "Money"), None, None)
+constant Added = (None, None, Scope("+", "other"), None, Scope("+", "other"), None, None)
+constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error", "Money", "List", "Text"), Holding, Adding, Added), List(Scope)))
+constant Lettered = Scope(("letter", "count", "error", "number", "money"), ("Letter", "Count", "Error", "Number", "Money"))
+constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter")
+constant Advice = ", read one of them or call a method of it like .Result"
+constant Refused = "OperatorNeedsOneMember: letter is a Letter of number, name" + Advice
+constant Joined = "ListToTextMustBeExplicit: \"a\" + names converts the list names implicitly, write names to Text"
 constant Issues = (Sizing.Issue(Parse(0), Named, Named), Sizing.Issue(Parse(1), Named, Named))
 constant Passes = (Sizing.Issue(Parse(2), Named, Named), Sizing.Issue(Parse(3), Named, Named), Sizing.Issue(Parse(4), Named, Named), Sizing.Issue(Parse(5), Named, Named), Sizing.Issue(Parse(6), Named, Named))
-Issue(node SyntaxNode, scope Scope, current Scope) Text
+Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(Listed, Named, Named).EndsWith(": \"a\" + names converts the list names implicitly, write names to Text")
 	Issues(0).StartsWith("ListToTextMustBeExplicit") and Issues(1).StartsWith("ListToTextMustBeExplicit")
 	Passes is ("", "", "", "", "")
-	Sizing.Issue(SyntaxNode("Call", "+"), Named, Named) is ""
+	Sizing.Issue(Node("Call", "+"), Named, Named) is ""
+	Operating.Issue(Parse(7), None, None) is "ArgumentTypeMismatch: Number.- got a Text for a Number"
+	Operating.Issue(Parse(8), None, None) is "MethodNotFound: Text.-"
+	Operating.Issue(Parse(9), None, None) is "" and Operating.Issue(Parse(10), None, None) is ""
+	Operating.Issue(Parse(11), None, None) is ""
+	joined = Join(node, scope, current)
+	several = joined is "" then Several(node, scope, current) else joined
+	several is "" then Operator(node, scope, current) else several
+Join(node Node, scope Scope, current Scope) Text
+	Sizing.Join(Listed, Named, Named) is Joined
+	Sizing.Join(Parser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
+	Sizing.Join(Parse(6), Named, Named) is ""
 	if node.Kind is not "Binary" or node.text is not "+"
 		return ""
 	isText = inference.TypeOf(node.children(0), scope, current) is "Text"
@@ -17,6 +44,91 @@ Issue(node SyntaxNode, scope Scope, current Scope) Text
 	right = node.children.Last
 	advice = " implicitly, write " + right + " to Text"
 	isList then "ListToTextMustBeExplicit: " + node + " converts the list " + right + advice else ""
-Parse(at Number) SyntaxNode
+Operator(node Node, scope Scope, current Scope) Text
+	Operating.Operator(Parse(9), None, None) is ""
+	if node.Kind is not "Binary" or node.text is not in Operators or node.children.Length is not 2
+		return ""
+	left = inference.TypeOf(node.children(0), scope, current)
+	right = inference.TypeOf(node.children(1), scope, current)
+	joining = right is "Text" or inference.types.IsPlural(right)
+	isJoined = node.text is "+" and (left is "Text" or left is "Number" and joining)
+	isGeneric = left is "Generic" or right is "Generic"
+	if isJoined or isGeneric or inference.types.IsKnown(left) is false or inference.types.IsKnown(right) is false
+		return ""
+	refused = Refuse(node, left, right)
+	refused is "" then Compare(node, left, right) else refused
+Refuse(node Node, left Text, right Text) Text
+	Operating.Refuse(Parser(Tokenizer("c * 2").Tokens).Parse, "Character", "Number") is Arithmetic
+	Operating.Refuse(Parser(Tokenizer("1 + c").Tokens).Parse, "Number", "Character") is Coded
+	Operating.Refuse(Parser(Tokenizer("c > 2").Tokens).Parse, "Character", "Number") is ""
+	Operating.Refuse(Parser(Tokenizer("c + \"a\"").Tokens).Parse, "Character", "Text") is ""
+	Operating.Refuse(Parser(Tokenizer("Length - 1").Tokens).Parse, "Character", "Number") is ""
+	first = node.children(0)
+	if first.Kind is "Identifier" and first.text(0).Lower is not first.text(0)
+		return ""
+	if left is "Character" and node.text is in ("-", "*", "/", "%")
+		written = (node.children(0) to Text) + ".number " + node.text + " " + (node.children(1) to Text)
+		return "MethodNotFound: Character." + node.text + ", a Character has no arithmetic, write " + written
+	isCoded = left is "Number" and right is "Character" and node.text is in ("+", "-", "*", "/", "%", "^")
+	coded = "ArgumentTypeMismatch: Number." + node.text + " got a Character, write " + (node.children(1) to Text)
+	isCoded then coded + ".number" else ""
+Compare(node Node, left Text, right Text) Text
+	Operating.Compare(Parse(9), "Number", "Text").StartsWith("ArgumentTypeMismatch: Number.-")
+	Operating.Compare(Parse(9), "Number", "Number") is ""
+	Operating.Compare(Parse(9), "Missing", "Number") is ""
+	Operating.Compare(Parse(13), "Boolean", "Number") is "MethodNotFound: Boolean.>="
+	checker = ArgumentTypes(inference)
+	owner = checker.Owner(left, node.text)
+	overloads = inference.types.ParameterScope(owner).Count(node.text)
+	isBare = overloads is 0 and owner is left and inference.types.IsKnown(left)
+	isPlural = owner is not left and inference.types.IsPlural(owner)
+	if isPlural or isBare and inference.types.MembersOf(left).names.Length is 0
+		return "MethodNotFound: " + left + "." + node.text
+	if overloads is 0
+		return ""
+	if overloads > 1
+		return Overloads(inference.types).Unfit(node, left, node.text, List(Text) + right)
+	declared = checker.Declare(left, node.text).First
+	parameter = declared is "Other" then left else declared
+	if parameter is "" or checker.IsMismatch(right, parameter) is false
+		return ""
+	"ArgumentTypeMismatch: " + left + "." + node.text + " got a " + right + " for a " + parameter
+Several(node Node, scope Scope, current Scope) Text
+	Split.Several(Use(0), Lettered, None) is Refused
+	Split.Several(Use(1), Lettered, None) is Refused and Split.Several(Use(2), Lettered, None) is Refused
+	Split.Several(Use(3), Lettered, None) is "" and Split.Several(Use(4), Lettered, None) is ""
+	Split.Several(Use(5), Lettered, None) is "" and Split.Several(Use(6), Lettered, None) is ""
+	Split.Several(Use(7), Lettered, None) is Refused and Split.Several(Use(8), Lettered, None) is ""
+	Split.Several(Use(9), Lettered, None) is "" and Split.Several(Use(10), Lettered, None) is ""
+	Split.Several(Use(11), Lettered, None) is "" and Split.Several(Use(12), Lettered, None) is ""
+	Split.Several(Node("MethodCall", "+", Use(0).children), Lettered, None) is ""
+	Split.Several(Node("Binary", "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
+	if node.Kind is not "Binary" or node.text is not in Operators + "is" or node.children.Length is not 2
+		return ""
+	for node.children
+		other = inference.TypeOf(node.children(1 - index), scope, current)
+		type = inference.TypeOf(value, scope, current)
+		isTyped = Instantiation(inference.types).IsTypeName(value, scope)
+		isSame = other is type and index is 0 and node.text is not "is"
+		if (other is "Number" or isSame) and isTyped is false and IsBorrowed(type, node.text, index)
+			return "OperatorNeedsOneMember: " + value + " is a " + type + Members(type) + Advice
+	""
+Members(type Text) Text
+	Split.Members("Letter") is " of number, name"
+	" of " + Text.Combine(inference.types.MembersOf(type).names, ", ")
+IsBorrowed(type Text, operator Text, position Number) Boolean
+	Split.IsBorrowed("Letter", "+", 0) and Split.IsBorrowed("Letter", "is", 1)
+	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", "is", 1) is false
+	Split.IsBorrowed("Money", "+", 1) and Split.IsBorrowed("Money", "+", 0) is false
+	Split.IsBorrowed("Money", "is", 0) and Split.IsBorrowed("Numbers", "+", 1) is false
+	Split.IsBorrowed("List(Text)", "+", 1) is false and Split.IsBorrowed("Text", "+", 1) is false
+	isSeveral = inference.types.IsKnown(type) and inference.types.MembersOf(type).names.Length > 1
+	if isSeveral is false or type is "Error" or Instantiation.IsBaseName(type)
+		return false
+	position > 0 or operator is "is" or ArgumentTypes(inference).Owner(type, operator) is not type
+Use(at Number) Node
+	Use(0) to Text is "letter + 1"
+	Parser(Tokenizer(Uses(at)).Tokens).Parse
+Parse(at Number) Node
 	Parse(4) to Text is "name + name"
-	SyntaxParser(Tokenizer(Joins(at)).Tokens).Parse
+	Parser(Tokenizer(Joins(at)).Tokens).Parse

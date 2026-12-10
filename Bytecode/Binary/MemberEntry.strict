@@ -14,19 +14,22 @@ IsStored Boolean
 	IsConstant is false and typeName is not "Logger" and typeName.EndsWith("/Logger") is false
 Limited(line Text) MemberEntry
 	NumbersMember.Limited("has numbers with Length is 3 and value.Bits is 32").Count is 3
-	MemberEntry(Name, typeName, initial, IsConstant, Constraint.Bits(line), Constraint.Length(line))
-Names(names BinaryNames) BinaryNames
-	LoggerMember.Names(BinaryNames("a", "b")).names.Length is 4
+	NumbersMember.Limited("constant Halving = \"(a Numbers with value.Bits is 32)\"").Bits is 0
+	start = Constraint.WithStart(line)
+	bits = start < 0 then 0 else Constraint.Bits(line.Substring(start, line.Length - start))
+	MemberEntry(Name, typeName, initial, IsConstant, bits, Constraint.Length(line))
+Names(names EntryNames) EntryNames
+	LoggerMember.Names(EntryNames("a", "b")).names.Length is 4
 	mutable result = names.With(Name).With(typeName)
 	for initial
 		result = value.Names(result)
 	result
-Integers(names BinaryNames) Numbers
-	LoggerMember.Integers(BinaryNames("logger", "Strict/Logger")) is (0, 1, 0, 0)
-	SevenMember.Integers(BinaryNames("a", "b")) is (0, 1, 1, 1, 6, 4, 0, 3, 2, 14, 0)
-	MemberEntry("a", "b", List(InstructionEntry), false, 32).Integers(BinaryNames("a", "b")) is (0, 1, 64, 0)
-	MemberEntry("a", "b", List(InstructionEntry), false, 32, 3).Integers(BinaryNames("a", "b")) is (0, 1, 832, 0)
-	MemberEntry("a", "b", List(InstructionEntry), false, 64).Integers(BinaryNames("a", "b")) is (0, 1, 128, 0)
+Integers(names EntryNames) Numbers
+	LoggerMember.Integers(EntryNames("logger", "Strict/Logger")) is (0, 1, 0, 0)
+	SevenMember.Integers(EntryNames("a", "b")) is (0, 1, 1, 1, 6, 4, 0, 3, 2, 14, 0)
+	MemberEntry("a", "b", List(InstructionEntry), false, 32).Integers(EntryNames("a", "b")) is (0, 1, 64, 0)
+	MemberEntry("a", "b", List(InstructionEntry), false, 32, 3).Integers(EntryNames("a", "b")) is (0, 1, 832, 0)
+	MemberEntry("a", "b", List(InstructionEntry), false, 64).Integers(EntryNames("a", "b")) is (0, 1, 128, 0)
 	flag = (IsConstant then 1 else 0) + Bits * 2 + Count * Byte.Values
 	mutable integers = List(Number) + names.Index(Name) + names.Index(typeName) + flag + initial.Length
 	for initial

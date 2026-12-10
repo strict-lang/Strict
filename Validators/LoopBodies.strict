@@ -15,7 +15,7 @@ Issues List(ValidationIssue)
 			for Loops(BodyParser(lines).Block(index + 1, 1), false, constants, isShort)
 				issues = issues + value.Issues
 	issues
-Loops(node SyntaxNode, isNested Boolean, constants Texts, isShort Boolean) List(LoopBody)
+Loops(node Node, isNested Boolean, constants Texts, isShort Boolean) List(LoopBody)
 	Loops(BodyParser(("Run", "\tfor 3", "\t\tfor 2", "\t\t\tvalue")).Block(1, 1), false, List(Text), true).Last.isNested
 	Loops(BodyParser(("Run", "\tfor y, x in 3, 2", "\t\ty + x")).Block(1, 1), false, List(Text), true).First.isNested
 	Loops(BodyParser(("Run", "\tfor 3", "\t\tfor 2", "\t\t\tvalue")).Block(1, 1), false, List(Text), true).Length is 2

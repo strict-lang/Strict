@@ -1,19 +1,23 @@
 has inference TypeInference
-constant Checked = SyntaxParser(Tokenizer("a is Error").Tokens).Parse
-constant Compared = SyntaxParser(Tokenizer("a is 5").Tokens).Parse
-constant Negated = SyntaxParser(Tokenizer("a is not Error").Tokens).Parse
-constant Literal = SyntaxParser(Tokenizer("5 is Error").Tokens).Parse
-constant Called = SyntaxNode("Call", "is", Checked.children)
+constant Checked = Parser(Tokenizer("a is Error").Tokens).Parse
+constant Compared = Parser(Tokenizer("a is 5").Tokens).Parse
+constant Negated = Parser(Tokenizer("a is not Error").Tokens).Parse
+constant Literal = Parser(Tokenizer("5 is Error").Tokens).Parse
+constant Called = Node("Call", "is", Checked.children)
 constant NumberA = Scope(List(Text) + "a", List(Text) + "Number")
 constant MixedA = Scope(List(Text) + "a", List(Text) + "Number or Text")
-constant IsNumber = SyntaxParser(Tokenizer("a is Number").Tokens).Parse
-Narrow(condition SyntaxNode, scope Scope, methods Scope) Scope
+constant IsBoolean = Parser(Tokenizer("a is Boolean").Tokens).Parse
+constant IsNumber = Parser(Tokenizer("a is Number").Tokens).Parse
+Narrow(condition Node, scope Scope, methods Scope) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Checked, NumberA, NumberA).TypeOf("a") is "Error"
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Compared, NumberA, NumberA).TypeOf("a") is "Number"
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Negated, NumberA, NumberA).TypeOf("a") is "Number"
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Literal, NumberA, NumberA) is NumberA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Called, NumberA, NumberA) is NumberA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, MixedA, MixedA).TypeOf("a") is "Number"
+	ErrorNarrowing(MethodBodies.NoInference).Narrow(Node("Identifier", "a"), NumberA, NumberA) is NumberA
+	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsBoolean, MixedA, MixedA) is MixedA
+	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, NumberA, NumberA) is NumberA
 	isChecked = condition.Kind is "Binary" and condition.text is "is" and condition.children(0).Kind is "Identifier"
 	isError = isChecked and inference.TypeOf(condition.children(1), scope, methods) is "Error"
 	tested = isChecked then condition.children(1).text else ""

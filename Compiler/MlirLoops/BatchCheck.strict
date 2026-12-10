@@ -1,0 +1,56 @@
+has function EmitFunction
+has position Number
+constant Checked = BatchCheck(EmitFunction(LoopSamples.Paired, Float = "f32"), 2)
+constant Going = InstructionEntry.Invoke(9, ("Strict/A", "Go", "Strict/Number"), List(Number), -1)
+IsUsed Boolean
+	Checked.IsUsed and BatchCheck(Checked.function, 1).IsUsed is false
+	if IsPlain is false
+		return false
+	if KernelShape(function, position).Reads.Length is 0
+		return false
+	linear = BatchLinear(EmitFunction(function, Float = "f32"), position).IsLinear
+	IsSafe and linear
+IsPlain Boolean
+	Checked.IsPlain and BatchCheck(Checked.function, 1).IsPlain is false
+	if function.method.instructions(position).kind is not InstructionType.LoopBegin
+		return false
+	instruction = StepEntry(function, position)
+	if instruction.Collection is not "" or instruction.IsCollecting is false or function.Group >= 0
+		return false
+	Groups(function, position).Call < 0 and IsFloat
+IsFloat Boolean
+	BatchCheck(PlaceSpans.Singles, 2).IsFloat
+	BatchCheck(PlaceSpans.Eights, 2).IsFloat is false
+	Layout(function).Pack(position) is in (0, NumberFormats.BFloat16Format, Number.SingleBits)
+IsSafe Boolean
+	Checked.IsSafe
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if IsAllowed(value, function.method.instructions(value)) is false
+			return false
+	true
+IsAllowed(at Number, entry InstructionEntry) Boolean
+	Checked.IsAllowed(4, Checked.function.method.instructions(4))
+	Checked.IsAllowed(3, Going) is false and Checked.IsAllowed(3, InstructionEntry.Print("a")) is false
+	if entry.kind is InstructionType.IndexCall
+		return IsRead(at, entry)
+	if entry.kind is InstructionType.Invoke
+		last = KernelShape(function, position).Reads.Last
+		return at is function.Group or at > last or entry.texts(1) is in ("Floor", "Length")
+	moved = entry.kind is in GpuCheck.Moves
+	calculated = entry.kind > InstructionType.StoreSeparator and entry.kind < InstructionType.ArithmeticSeparator
+	moved or calculated or entry.kind is in (InstructionType.CheckError, InstructionType.InvokeWriteToList)
+IsRead(at Number, entry InstructionEntry) Boolean
+	kind = KindFacts(function).VariableKind(at, entry.texts(0))
+	flat = KernelChoice(function, at).IsListKind(kind)
+	free = entry.texts(0) is in GpuCheck(function, position).Free
+	flat and free and FeedLoops(function, at).IsFeeding(at, entry.payload(0)) is false
+IsGrouped Boolean
+	BatchCheck(Groups.BatchSample, 2).IsGrouped
+	BatchCheck(LoopSamples.SinglePaired, 2).IsGrouped is false
+	if function.Group < 0 or function.Guarded is not position or function.Float is not "f32"
+		return false
+	collecting = StepEntry(function, position).IsCollecting and IsFloat
+	target = function.method.instructions(function.Group).payload(0)
+	unchained = FeedLoops(function, function.Group).IsFeeding(function.Group, target) is false
+	reads = KernelShape(function, position).Reads
+	collecting and reads.Length > 0 and reads.First > function.Group and unchained and IsSafe

@@ -14,6 +14,10 @@ Issues List(ValidationIssue)
 LineIssues(tokens Texts, line Number) List(ValidationIssue)
 	Sample.LineIssues(("f", "(", "(", "1", ")", ")"), 2).First.target is "( 1 )" + Hint
 	Sample.LineIssues(("f", "(", "(", "1", ",", "2", ")", ")"), 2).Length is 0
+	Sample.LineIssues(("h", "(", "f", "(", "a", "+", "b", ")", ",", "2", ")"), 2).Length is 0
+	Sample.LineIssues(List(Text) + "(", 2).Length is 0
+	if tokens.Length < 3
+		return List(ValidationIssue)
 	brackets = Brackets(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for Range(1, tokens.Length - 2)
@@ -25,6 +29,9 @@ IsArgument(tokens Texts, open Number, brackets Brackets) Boolean
 	Sample.IsArgument(("f", "(", "(", "1", ")", ")"), 2, Brackets.Sample)
 	Sample.IsArgument(("x", "is", "(", "1", ")"), 2, Brackets.Sample) is false
 	Sample.IsArgument(("f", "(", "(", ")", ")"), 2, Brackets.Sample) is false
+	Sample.IsArgument(("f", "(", "(", "1", ")"), 2, Brackets.Sample) is false
+	Sample.IsArgument(("f", "(", "(", "a", ")", "+", "1", ")"), 2, Brackets.Sample) is false
+	Sample.IsArgument(("f", "(", "g", "(", "1", ")", ",", "2", ")"), 3, Brackets.Sample) is false
 	close = brackets.Closing(tokens, open)
 	if close >= tokens.Length - 1 or close is open + 1 or brackets.HasComma(tokens, open, close)
 		return false
@@ -34,6 +41,7 @@ IsArgument(tokens Texts, open Number, brackets Brackets) Boolean
 Enclosing(tokens Texts, position Number) Number
 	Sample.Enclosing(("f", "(", "a", ",", "(", "b", ")", ")"), 4) is 1
 	Sample.Enclosing(("(", "b", ")"), 0) is -1
+	Sample.Enclosing(("f", "(", "g", "(", "a", ")", ",", "(", "b", ")", ")"), 7) is 1
 	mutable depth = 0
 	for Range(0, position).Reverse
 		depth = depth + (tokens(value) is ")" then 1 else tokens(value) is "(" then -1 else 0)

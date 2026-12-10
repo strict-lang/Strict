@@ -1,32 +1,38 @@
 has inference TypeInference
 constant Sizing = BranchTypes(ArgumentTypes.Sizing.inference)
 constant Counted = ArgumentTypes.Counted
-constant Mixed = SyntaxParser(Tokenizer("count is count then count else area").Tokens).Parse
-constant Same = SyntaxParser(Tokenizer("count is count then count else count").Tokens).Parse
-constant Failing = SyntaxParser(Tokenizer("count is count then count else Error").Tokens).Parse
-constant Handed = SyntaxParser(Tokenizer("count is Error then count else area").Tokens).Parse
-constant Other = SyntaxParser(Tokenizer("count is Error then area else count").Tokens).Parse
-constant Kept = SyntaxParser(Tokenizer("count is not Error then count else area").Tokens).Parse
-constant Sized = SyntaxParser(Tokenizer("count is count then size else area").Tokens).Parse
-constant Areas = SyntaxParser(Tokenizer("count is count then area else size").Tokens).Parse
-constant ElseFailed = SyntaxParser(Tokenizer("count is count then count else failed").Tokens).Parse
-constant ThenFailed = SyntaxParser(Tokenizer("count is count then failed else count").Tokens).Parse
+constant Mixed = Parser(Tokenizer("count is count then count else area").Tokens).Parse
+constant Same = Parser(Tokenizer("count is count then count else count").Tokens).Parse
+constant Failing = Parser(Tokenizer("count is count then count else Error").Tokens).Parse
+constant Handed = Parser(Tokenizer("count is Error then count else area").Tokens).Parse
+constant Other = Parser(Tokenizer("count is Error then area else count").Tokens).Parse
+constant Kept = Parser(Tokenizer("count is not Error then count else area").Tokens).Parse
+constant Sized = Parser(Tokenizer("count is count then size else area").Tokens).Parse
+constant Areas = Parser(Tokenizer("count is count then area else size").Tokens).Parse
+constant ElseFailed = Parser(Tokenizer("count is count then count else failed").Tokens).Parse
+constant ThenFailed = Parser(Tokenizer("count is count then failed else count").Tokens).Parse
 constant Failures = KnownTypes(("Count", "Error"), (Scope(List(Text) + "number", List(Text) + "Number"), ArgumentTypes.ErrorMembers(0)), KnownTypes.NoMemberPair, KnownTypes.NoMemberPair)
 constant Erred = BranchTypes(TypeInference(Failures, KnownTypes.NoMemberPair))
 constant Failed = Scope(("count", "failed"), ("Count", "Error"))
-constant Fallback = SyntaxParser(Tokenizer("count else area").Tokens).Parse
-constant Statement = SyntaxNode("Else", "else")
-constant Compared = SyntaxNode("Binary", "is", Mixed.children)
+constant Fallback = Parser(Tokenizer("count else area").Tokens).Parse
+constant Statement = Node("Else", "else")
+constant Compared = Node("Binary", "is", Mixed.children)
 constant Message = "ConditionalBranchesMustHaveOneType: count is count then count else area gives a Count or a Area"
 constant Coupled = BranchTypes(Instantiation.Inferring)
-constant Paired = SyntaxParser(Tokenizer("1 is 1 then Couple(\"a\", 2) else Couple(1, 2)").Tokens).Parse
+constant Paired = Parser(Tokenizer("1 is 1 then Couple(\"a\", 2) else Couple(1, 2)").Tokens).Parse
 constant Held = Scope("Checker", "Checker")
 constant Checks = Scope("IsChecked", "Boolean")
 constant Checkers = KnownTypes(("Checker", "MockCheck", "RealCheck"), (KnownTypes.NoMembers, Held, Held), (Checks, Checks, Checks), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Picking = BranchTypes(TypeInference(Checkers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
-constant Picked = SyntaxParser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
+constant Limits = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks, Checks)
+constant Limiting = BranchTypes(TypeInference(KnownTypes(Checkers, methods = Limits), (Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant Picked = Parser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
-Issue(node SyntaxNode, scope Scope, current Scope) Text
+constant Numbers = KnownTypes(("Number", "Boolean"), KnownTypes.NoMemberPair, (Scope("%", "Number"), KnownTypes.NoMembers), KnownTypes.NoMemberPair)
+constant Typed = BranchTypes(TypeInference(Numbers, KnownTypes.NoMemberPair))
+constant Flags = Scope(("number", "flag"), ("Number", "Boolean"))
+constant Odd = BranchTypes.Parse("if number % 2")
+Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(Mixed, Counted, Counted) is Message
 	Sizing.Issue(Same, Counted, Counted) is "" and Sizing.Issue(Failing, Counted, Counted) is ""
 	Sizing.Issue(ArgumentTypes.Grown, Counted, Counted) is "" and Sizing.Issue(Statement, Counted, Counted) is ""
@@ -51,7 +57,13 @@ IsShared(first Text, second Text) Boolean
 	false
 IsCovering(type Text, trait Text) Boolean
 	Picking.IsCovering("MockCheck", "Checker")
-	(inference.types.MethodsOf(trait).names - inference.types.MethodsOf(type).names).Length is 0
+	Limiting.IsCovering("MockCheck", "Checker")
+	Picking.IsCovering("Checker", "RealCheck") and Limiting.IsCovering("Missing", "Checker") is false
+	own = inference.types.MethodsOf(type).names
+	for inference.types.MethodsOf(trait).names
+		if value is not in own and inference.ConstantOf(trait, value) is ""
+			return false
+	true
 IsSplit(first Text, second Text) Boolean
 	Coupled.IsSplit("Couple(Text, Number)", "Couple(Number, Number)")
 	(Coupled.IsSplit("Couple(Text)", "Couple") or Coupled.IsSplit("Couple", "Couple(Text)")) is false
@@ -62,14 +74,14 @@ IsSplit(first Text, second Text) Boolean
 	isOpen = "Generic" is in types.MembersOf(types.BaseName(first)).types
 	isArgued = first.IndexOf("(") > 0 and second.IndexOf("(") > 0
 	isOpen and isArgued and first is not second and types.BaseName(first) is types.BaseName(second)
-Then(branch SyntaxNode, scope Scope, current Scope) Text
+Then(branch Node, scope Scope, current Scope) Text
 	Sizing.Then(Handed.children(0), Counted, Counted) is "Error"
 	Sizing.Then(Mixed.children(0), Counted, Counted) is "Count"
 	Sizing.Issue(Sized, Counted, Counted).EndsWith("gives a Size or a Area")
 	Sizing.Issue(Areas, Counted, Counted).EndsWith("gives a Area or a Size")
 	Erred.Issue(ElseFailed, Failed, Failed) is "" and Erred.Issue(ThenFailed, Failed, Failed) is ""
 	IsHanded(branch) then "Error" else inference.TypeOf(branch.children(1), scope, current)
-IsHanded(branch SyntaxNode) Boolean
+IsHanded(branch Node) Boolean
 	Sizing.IsHanded(Handed.children(0))
 	Sizing.IsHanded(Other.children(0)) is false
 	Sizing.IsHanded(Mixed.children(0)) is false
@@ -77,3 +89,23 @@ IsHanded(branch SyntaxNode) Boolean
 	Sizing.Issue(Handed, Counted, Counted) is ""
 	condition = branch.children(0)
 	condition.text is "is" and condition.children.Last.text is "Error" and condition.children(0) is branch.children(1)
+Condition(node Node, scope Scope, current Scope) Text
+	Typed.Condition(Odd, Flags, Counted) is "ConditionMustBeBoolean: number % 2 is a Number"
+	Typed.Condition(Parse("else if number"), Flags, Counted) is "ConditionMustBeBoolean: number is a Number"
+	Typed.Condition(Parse("for as long as number"), Flags, Counted) is "ConditionMustBeBoolean: number is a Number"
+	Typed.Condition(Parse("return number then 1 else 2").children(0), Flags, Counted).EndsWith(" a Number")
+	Typed.Condition(Parse("if number % 2 is 1"), Flags, Counted) is ""
+	Typed.Condition(Parse("if flag"), Flags, Counted) is ""
+	Typed.Condition(Parse("for number"), Flags, Counted) is ""
+	Typed.Condition(Parse("if missing"), Flags, Counted) is ""
+	Typed.Condition(Parse("1 then 2"), Flags, Counted) is ""
+	isStatement = node.Kind is in ("If", "ElseIf") or node.text is "for as long as"
+	isBranch = node.Kind is "Binary" and node.text is "else" and node.children(0).text is "then"
+	if isStatement is false and isBranch is false or node.children.Length is 0
+		return ""
+	condition = isBranch then node.children(0).children(0) else node.children(0)
+	type = inference.TypeOf(condition, scope, current)
+	type is in Unchecked + "Boolean" then "" else "ConditionMustBeBoolean: " + condition + " is a " + type
+Parse(line Text) Node
+	Parse("if flag").Kind is "If"
+	StatementParser(Tokenizer(line).Tokens).ParseStatement

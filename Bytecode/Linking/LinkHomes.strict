@@ -1,0 +1,107 @@
+has round LinkRound
+constant Single = LinkHomes(LinkRound.Single)
+constant Housed = BinaryLinks.Home.Unpack(BinaryLinks.Home.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Homed, List(Text)))
+constant Unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
+Homing(signed Texts) LinkRound
+	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
+	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
+	missing = Unhome(signed)
+	if missing.Length is 0
+		return round
+	stamps = round.linker.Sourced.Indexed
+	named = NamedFiles.Of(round.linker.Sourced.sources)
+	mutable homes = round.linker.Homes
+	mutable places = round.linker.Places
+	for missing
+		file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(value)))
+		homes(value) = Claim(file, named, stamps)
+		if file.source is in stamps and stamps(file.source) > 0
+			places(value) = file.source
+	LinkRound(round, linker = Linker(round.linker, Homes = homes, Places = places))
+Unhome(signed Texts) Texts
+	Single.Unhome(List(Text) + "Strict/Logger:") is ("Strict/Logger")
+	fresh = LinkFresh(round, LinkFresh.Unplaced, round.linker.covered)
+	mutable missing = List(Mutable(Text))
+	for signed
+		type = Signature(value).Type
+		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and IsExternalBase(type) is false
+			if fresh.Covering(value) is "" and type is not in missing
+				missing.Add(type)
+	missing
+IsExternalBase(type Text, baseRoot Text = TypeSource.Root) Boolean
+	Single.IsExternalBase("Strict/Logger", ".") is false
+	LinkHomes(LinkRound(Linker(Linker.Sample, Sourced = Linker.Placed))).IsExternalBase("Strict/Tripling", "/elsewhere")
+	baseRoot is not "." and round.linker.SourcePath(type).StartsWith(baseRoot + "/")
+Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
+	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Unknown
+	Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Homed
+	head = file.Head(File(file.Path).ReadBytes)
+	named.IsListed(file, head) then BinaryLinks(file).Claim(head, stamps) else BinaryLinks.Unknown
+Saved LinkRound
+	Single.Saved is LinkRound.Single
+	Single.Homing(List(Text) + "Strict/List(Text):Length").linker.Homes.Length is 0
+	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Places.Length is 0
+	if round.entries.Length is not round.signatures.Length + 1
+		return round
+	isStale = IsStale
+	for round.signatures
+		type = Signature(value).Type
+		if type is in round.linker.Places
+			Grew(BinaryLinks(BinaryFile(round.linker.Places(type))), round.linker.Homes(type), round.entries(index + 1))
+	isStale then Rehome.Link(round.entries, round.signatures) else round
+Rehome Linker
+	LinkHomes(LinkRound.Forgotten).Rehome.Homes("Strict/Logger").Name is "HelloLogger"
+	mutable homes = round.linker.Homes
+	for round.signatures
+		type = Signature(value).Type
+		if type is in homes
+			entry = round.entries(index + 1)
+			own = homes(type)
+			homes(type) = own.Name is "" then TypeEntry(entry, Name = TypeEntry.ShortName(entry.Name)) else own
+	Unplace(homes, false)
+Unplace(homes Dictionary(Text, TypeEntry), isFast Boolean) Linker
+	Single.Unplace(Unclaimed, true).isFast
+	Linker(round.linker, Homes = homes, Places = Dictionary(Text, Text), isFast = isFast)
+Settle(entries List(TypeEntry), signatures Texts) LinkRound slow
+	Single.Settle(Linker.Go, List(Text)).entries.Length is 0
+	if round.linker.Homes.Length is 0 or round.Unresolved.Length is 0
+		return round.With(round.Checked)
+	alone = Unplace(Dictionary(Text, TypeEntry), true).Link(entries, signatures)
+	alone.Unresolved.Length is 0 then alone else round.With(round.Checked)
+Grew(links BinaryLinks, own TypeEntry, entry TypeEntry)
+	Single.Grew(BinaryLinks.User, TypeEntry.HelloLogger, TypeEntry.HelloLogger) is not Error
+	File(BinaryLinks.User.file.Path).Exists is false
+	if own.Name is "" or links.Add(own, entry).Length > 0
+		links.Grown(own, entry, SourceNames(links.file.source, entry), round.linker.Sourced)
+SourceNames(source Text, entry TypeEntry, packed = List(Text)) Texts
+	"Number" is in Single.SourceNames("./Math/Vector2.strict", TypeEntry.HelloLogger)
+	mutable names = SourceFiles(".").Mention(source)
+	for round.linker.UsedTypes(List(TypeEntry) + entry)
+		short = TypeEntry.ShortName(value)
+		names = names + (short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("(")))
+	FoldedNames(round.linker.Sourced.sources).Of(names, packed)
+Extend(signature Text, head List(ZipEntry)) Text
+	Single.Extend("Strict/A:Go", Housed) is "Strict/A:Go;Run"
+	Single.Extend("Strict/A:Run", Housed) is "Strict/A:Run"
+	Single.Extend("Strict/A:Go", List(ZipEntry)) is "Strict/A:Go"
+	isCoded = head.Length > 1 and head(1).Name.EndsWith(".bytecode")
+	names = Signature(signature).Names
+	added = (isCoded then EntryDecoder.Of(head(1).content).Offered else List(Text)).Unique - names
+	separator = names.Length > 0 then ";" else ""
+	added.Length is 0 then signature else signature + separator + Text.Combine(added, ";")
+Widen(signed Texts, homes Dictionary(Text, TypeEntry)) Texts slow
+	Single.Widen(List(Text) + "Strict/Missing:Go", Unclaimed) is ("Strict/Missing:Go")
+	Single.Widen(List(Text) + "Strict/A:Go", Dictionary(Text, TypeEntry)) is ("Strict/A:Go")
+	for signed
+		type = Signature(value).Type
+		type is in homes and homes(type).Name is "" then Extend(value, Head(type)) else value
+IsStale Boolean slow
+	Single.IsStale is false
+	for round.linker.Homes.keysAndValues
+		if value.Value.Name is "" and Head(value.Key).Length > 0
+			return true
+	false
+Head(type Text) List(ZipEntry) slow
+	Single.Head("Strict/Missing").Length is 0
+	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
+	File(file.Path).Exists then file.Head(File(file.Path).ReadBytes) else List(ZipEntry)

@@ -5,13 +5,13 @@ constant Gradient = (0.1, -0.2, 0.3, 0.5, 0.4, -0.1)
 Normed Numbers
 	Sample.Normed(0).IsNearlyEqual(-1.0690415315)
 	Sample.Normed(4).IsNearlyEqual(-1.2247356859)
-	centered = Gpt2Block.Center(input, gain.Length)
+	centered = Normalization.Center(input, gain.Length)
 	scales = Scales(centered)
 	for centered
 		value * scales((index / gain.Length).Floor)
 Scales(centered Numbers) Numbers
 	Sample.Scales((1, -1, 0, 2, -2, 0)).Last.IsNearlyEqual(0.612371288)
-	Qwen3Block.Scales(centered, gain.Length, 0.00001)
+	RmsNorm.Scales(centered, gain.Length, 0.00001)
 Scale(sum Number, size Number, epsilon Number) Number
 	Sample.Scale(1, 2, 0.000001).IsNearlyEqual(1.41421215)
 	1 / (sum / size + epsilon).SquareRoot
@@ -26,7 +26,7 @@ Chunk(numbers Numbers, size Number, epsilon Number, parts Number) Float32s
 	Sample.Chunk((3, 4, 0, 1), 4, 0.000001, 2)(0).IsNearlyEqual(Sample.Scale(26, 4, 0.000001))
 	partials = Partials(numbers, size / parts)
 	for numbers.Length / size
-		Scale(Gpt2Block.Mean(partials, index * parts, parts) * parts, size, epsilon)
+		Scale(Normalization.Mean(partials, index * parts, parts) * parts, size, epsilon)
 Partials(numbers Numbers, chunk Number) Float32s
 	Sample.Partials((3, 4, 0, 1), 1) is (9, 16, 0, 1)
 	for numbers.Length / chunk
@@ -35,7 +35,7 @@ Inputs(gradient Numbers) Numbers
 	Sample.Inputs(Gradient)(0).IsNearlyEqual(0.17753688616769236)
 	Sample.Inputs(Gradient)(5).IsNearlyEqual(-0.5715433200905821)
 	normed = Normed
-	scales = Scales(Gpt2Block.Center(input, gain.Length))
+	scales = Scales(Normalization.Center(input, gain.Length))
 	scaled = ScaleGradient(gradient)
 	firstMeans = Means(scaled)
 	secondMeans = Means(scaled * normed)
@@ -49,11 +49,35 @@ ScaleGradient(gradient Numbers) Numbers
 Means(values Numbers) Numbers
 	Sample.Means((1, 2, 3, 4, 5, 6)) is (2, 5)
 	for values.Length / gain.Length
-		Gpt2Block.Mean(values, index * gain.Length, gain.Length)
+		Normalization.Mean(values, index * gain.Length, gain.Length)
 Gains(gradient Numbers) Numbers
 	Sample.Gains(Gradient)(1).IsNearlyEqual(-0.43644219779084115)
 	Biases(gradient * Normed)
 Biases(gradient Numbers) Numbers
 	Sample.Biases(Gradient).First.IsNearlyEqual(0.6)
 	Sample.Biases(Gradient).Last.IsNearlyEqual(0.2)
-	Gpt2Pass.Sums(gradient, gain.Length)
+	Normalization.Sums(gradient, gain.Length)
+Center(values Numbers, size Number) Numbers
+	Normalization.Center((1, 2, 4, 8), 2) is (-0.5, 0.5, -2, 2)
+	for values.Length
+		values(index) - Mean(values, (index / size).Floor * size, size)
+Mean(values Numbers with value.Bits is 32, first Number, size Number) Number
+	Normalization.Mean((1, 2, 4, 8), 2, 2) is 6
+	mutable sum = 0
+	for size
+		sum = sum + values(first + index)
+	sum / size
+Add(left Numbers, right Numbers) Numbers
+	Normalization.Add((1, 2), (3, 4)) is (4, 6)
+	for left
+		value + right(index)
+Sums(values Numbers, width Number) Numbers
+	Normalization.Sums((1, 2, 3, 4, 5, 6), 3) is (5, 7, 9)
+	for width
+		Column(values, width, index)
+Column(values Numbers, width Number, column Number) Number
+	Normalization.Column((1, 2, 3, 4, 5, 6), 3, 1) is 7
+	mutable sum = 0
+	for values.Length / width
+		sum = sum + values(index * width + column)
+	sum

@@ -1,0 +1,3 @@
+has statement Node
+has scope
+has line Number

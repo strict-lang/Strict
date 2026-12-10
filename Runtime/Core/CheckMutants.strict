@@ -1,0 +1,33 @@
+has logger
+constant Folder = "obj/TestMutants"
+constant Made = "/Fives.strict: 1 mutants in 1 method: 1 killed, "
+constant FivesCode = ("has number", "Five Number", "	Fives(1).Five is 6", "	number + 5")
+constant FivesChanged = ("has number", "Five Number", "	Fives(1).Five is 17", "	number + 16")
+constant UsesCode = ("has number", "Sum Number", "	Uses(1).Sum is 1 + Fives(0).Five", "	number + Fives(0).Five")
+Run Number
+	if Directory.Exists(Folder)
+		Directory.Delete(Folder)
+	Directory.Create(Folder)
+	File(Folder + "/Fives.strict").Write(FivesCode)
+	File(Folder + "/Uses.strict").Write(UsesCode)
+	CheckKept
+	CheckChanged
+	Directory.Delete(Folder)
+	logger.Log("Counts, kept results, changed dependencies and samples of mutants passed")
+	0
+CheckKept slow
+	CheckTests.CheckPass(Test("Fives.strict"), Made, "MutantCounts")
+	File(Folder + "/obj/Fives.mutations").Delete
+	CheckTests.CheckPass(Test("Fives.strict"), Made, "NoKeptResult")
+	CheckTests.CheckPass(Test("Fives.strict"), Made, "KeptResult")
+	CheckTests.CheckPass(Test("Fives.strict unit mutations"), Made, "SampleReplaysWhole")
+CheckChanged slow
+	CheckTests.CheckPass(Test("Uses.strict"), " 0 survived", "UserMutants")
+	kept = File(Folder + "/obj/Uses.mutations").ReadText
+	File(Folder + "/Fives.strict").Write(FivesChanged)
+	CheckTests.CheckPass(Test("Uses.strict"), " 0 survived", "ChangedUser")
+	if File(Folder + "/obj/Uses.mutations").ReadText is kept
+		return Error("MutationsKeptForChangedDependency")
+	CheckTests.CheckPass(Test("Fives.strict unit mutations"), "(a sample: Five)", "Sample")
+Test(arguments Text) ProcessResult slow
+	CheckTests.RunTests("test " + Folder + "/" + arguments, CheckTests.Alone)

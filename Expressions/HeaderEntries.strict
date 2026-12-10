@@ -38,6 +38,36 @@ ParameterTypes Texts
 		position = header.ParameterPosition(header.ParameterNames(index))
 		inferred = header.tokens(position + 1) is "=" then methods.TypeOf(value) else ""
 		inferred is "" then value else inferred
+ResolvedTypes(parameters Scope) Texts
+	Pair.ResolvedTypes(Scope(("A", "A types"), ("x,y", "Combat/A,Text"))) is ("Combat/A", "Text")
+	Pair.ResolvedTypes(KnownTypes.NoMembers) is ("Number", "Text")
+	raw = ParameterTypes
+	if raw.Length is 0
+		return raw
+	name = header.tokens(0)
+	joined = Text.Combine(header.ParameterNames, ",")
+	for parameters.names
+		isMatch = value is name and parameters.types(index) is joined
+		if isMatch and index + 1 < parameters.names.Length and parameters.names(index + 1) is name + " types"
+			return Prefer(raw, SplitTypes(parameters.types(index + 1)))
+	raw
+Prefer(raw Texts, resolved Texts) Texts
+	Adding.Prefer(List(Text) + "Wrapped(Halver)", List(Text) + "Wrapped") is ("Wrapped(Halver)")
+	Adding.Prefer(List(Text) + "A", List(Text) + "Combat/A") is ("Combat/A")
+	for raw
+		value.StartsWith(resolved(index) + "(") then value else resolved(index)
+SplitTypes(text Text) Texts
+	Adding.SplitTypes("Text,Dictionary(Text, TypeEntry)") is ("Text", "Dictionary(Text, TypeEntry)")
+	Adding.SplitTypes("Combat/Match,Profile") is ("Combat/Match", "Profile")
+	mutable parts = List(Mutable(Text))
+	mutable start = 0
+	mutable depth = 0
+	for text
+		if value is "," and depth is 0
+			parts.Add(text.Substring(start, index - start).Trim)
+			start = index + 1
+		depth = value is "(" then depth + 1 else value is ")" then depth - 1 else depth
+	parts + text.Substring(start, text.Length - start).Trim
 Required Number
 	HeaderEntries(HeaderTokens(Tokenizer("Add(x Number, y = 1, z Number with value > 0)").Tokens)).Required is 2
 	HeaderEntries(HeaderTokens(Tokenizer("Add(x Number, y Text = \"a\")").Tokens)).Required is 1

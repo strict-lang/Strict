@@ -1,0 +1,137 @@
+has function EmitFunction
+has position Number
+has isChunk Boolean = false
+constant Counting = EmitLoops(StepFacts.Counting, 0)
+constant OuterLoop = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer"), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
+constant Nested = EmitLoops(EmitFunction(List(TypeEntry), EmitFunction.Shape, OuterLoop), 0)
+constant Listing = EmitLoops(StepFacts.Listing, 1)
+constant Bytewise = EmitLoops(StepFacts.Bytewise, 1)
+constant Collecting = EmitLoops(StepFacts.Collecting, 1)
+constant Doubling = EmitLoops(GpuKernel.Doubler, 2)
+constant Ranging = EmitLoops(StepFacts.Ranging, 3)
+constant IndexAssigned = (InstructionEntry.LoadNumber(1, 2), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "numbers(index)"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
+constant Assigning = EmitLoops(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", StepFacts.Looped + IndexAssigned)), 1)
+constant Repeated = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoopBegin(0, -1), InstructionEntry(InstructionType.LoopEnd, List(Text), (1, -1)))))
+constant ReturningLoop = LoopSamples.ReturningLoop
+constant Returned = LoopSamples.Returned
+constant TextStarted = (InstructionEntry.LoadText(0, ""), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult"), InstructionEntry.LoadText(0, "ab"))
+constant Lettered = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Invoke(2, ("Strict/Character", "from", "Strict/Character", "text"), 1, -1))
+constant LetterAdded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "forResult"), InstructionEntry.Binary(InstructionType.Add, (3, 2, 4)))
+constant Spelled = TextStarted + InstructionEntry.LoopBegin(0, -1) + Lettered + LetterAdded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "forResult")
+constant TextCreated = ("    %t3a = arith.maximumf %t3n, %zero : f64", "    %t3r = func.call @strict_text_new(%t3a) : (f64) -> f64", "    llvm.store %zero, %spelled3 : f64, !llvm.ptr", "    llvm.store %t3r, %v_forResult : f64, !llvm.ptr")
+constant Spelling = EmitLoops(EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Text", Spelled + InstructionEntry.Jump(InstructionType.LoopEnd, 6))), 3)
+Temp(suffix Text) Text
+	LoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 9
+	Counting.Temp("k") is "%t0k"
+	"%t" + position + suffix
+Begin Texts
+	Counting.Begin.Length is 19
+	BodyWiring.Begin(Doubling).IndexOf("@strict_gpu_run(") < BodyWiring.Begin(Doubling).IndexOf("^floop2fast:")
+	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in EmitLoops(Groups.Norming.function, 2).Begin
+	frame = LoopFrame(function, position)
+	entry = function.method.instructions(position)
+	isRange = entry.payload(1) is 1
+	bounds = Checks(function, position).Counted + (isRange then frame.RangeBounds(entry) else CountBounds(entry))
+	indexes = (function.Load(Temp("x"), "%v_index"), function.Load(Temp("y"), "%v_value"))
+	saved = bounds + GroupMemo(function, position).Unset + indexes + frame.Outered
+	begun = saved + GpuEmit(function, position).Launched + GpuKernel(function, position).Versioned + Presized
+	tail = RangeLoop(function, position).Open("^loop" + position)
+	looped = isRange then RangeLoop(function, position).Value else Current
+	begun + ParallelEmit(function, position).Forked + Items + WholeLoopEmit(function, position).Versioned + tail + looped
+Current Texts
+	Counting.Current.Length is 4
+	Text.Combine(EmitLoops(ByteSpans.Valuing.function, 1).Current).IndexOf("llvm.store %t1g, %v_value") > 0
+	constant offset = "    " + Temp("o") + " = arith.mulf " + Temp("k") + ", " + Temp("s") + " : f64"
+	constant current = "    " + Temp("c") + " = arith.addf " + Temp("b") + ", " + Temp("o") + " : f64"
+	indexed = (offset, current, function.Store(Temp("c"), "%v_index"))
+	constant collection = StepEntry(function, position).Collection
+	if collection is ""
+		return indexed + function.Store(Temp("c"), "%v_value")
+	if ByteSpans(function, position).IsValued is false
+		return indexed
+	character = Memory(function, position).Call(Temp("g"), "strict_text_at", (Temp("v"), Temp("c")))
+	indexed + (collection is "Text" then List(Text) + character else Read) + function.Store(Temp("g"), "%v_value")
+Read Texts
+	Listing.Read.Last is "    %t1g = func.call @strict_steady_item(%t1h, %t1ea, %t1v) : (!llvm.ptr, i64, f64) -> f64"
+	EmitLoops(Listing.function, 1, true).Read.First.IndexOf("%t1h[%t1ki]") > 0
+	EmitLoops(Listing.function, 1, true).Read.Last.IndexOf("%t1ep {alias_scopes") > 0
+	EmitLoops(GpuKernel.Calling.function, 1).Read.Length is 1
+	EmitLoops(EmitFunction(Listing.function, Packing = "for 32"), 1, true).Read.Last.EndsWith("extf %t1gn : f32 to f64")
+	if ByteSpans(function, position).IsIterated or (isChunk or Purity(function, position).IsSteady) is false
+		return List(Text) + Element
+	at = "    " + Temp("ea") + " = arith.fptosi " + Temp("c") + " : f64 to i64"
+	call = "    " + Temp("g") + " = func.call @strict_steady_item(" + Temp("h") + ", " + Temp("ea") + ", " + Temp("v")
+	widths = LaneWidths(function, position, "f64", "ki", ParameterSlots.ReadScope)
+	loaded = widths.Load(Temp("g"), Temp("ep"), Temp("h"), EmitFunction.Iterated)
+	LoopFrame(function, position).IsItemized(isChunk) then loaded else (at, call + ") : (!llvm.ptr, i64, f64) -> f64")
+Element Text
+	Listing.Element.StartsWith("    %t1g = func.call @strict_hoisted_item(%t1h, %t1c, %t1hv, %t1v)")
+	Bytewise.Element.StartsWith("    %t1g = func.call @strict_hoisted_byte_item(%t1hb, %t1h, %t1c, %t1hv, %t1v)")
+	Bytewise.Read.Length is 1
+	constant operands = Temp("h") + ", " + Temp("c") + ", " + Temp("hv") + ", " + Temp("v") + ")"
+	bytes = ByteSpans(function, position)
+	if bytes.IsIterated
+		constant types = " : (!llvm.ptr, !llvm.ptr, f64, i64, f64) -> f64"
+		call = " = func.call @strict_hoisted_" + ItemSpans(bytes.function, bytes.position).Item + "_item(" + Temp("hb") + ", "
+		return "    " + Temp("g") + call + operands + types
+	"    " + Temp("g") + " = func.call @strict_hoisted_item(" + operands + " : (!llvm.ptr, f64, i64, f64) -> f64"
+CountBounds(entry InstructionEntry) Texts
+	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1)).Length is 6
+	Counting.CountBounds(InstructionEntry.LoopBegin(0, -1))(4) is "    %t0n = arith.maximumf %t0ns, %t0b : f64"
+	constant start = "    " + Temp("b") + " = arith.constant 0.0 : f64"
+	constant whole = "    " + Temp("i") + " = arith.fptosi " + Temp("v") + " : f64 to i64"
+	constant signed = "    " + Temp("ns") + " = arith.sitofp " + Temp("i") + " : i64 to f64"
+	constant count = "    " + Temp("n") + " = arith.maximumf " + Temp("ns") + ", " + Temp("b") + " : f64"
+	constant step = "    " + Temp("s") + " = arith.constant 1.0 : f64"
+	loaded = function.Load(Temp("v"), "%r" + entry.payload(0))
+	if StepEntry(function, position).Collection is ""
+		return (start, loaded, whole, signed, count, step)
+	collection = StepEntry(function, position).Collection
+	constant counter = collection is "Text" then "strict_text_length" else "strict_list_length"
+	(start, loaded, Memory(function, position).Call(Temp("n"), counter, List(Text) + Temp("v")), step)
+Items Texts
+	Listing.Items.First.IndexOf("@strict_list_hoisted(%t1v)") > 0
+	EmitLoops(Listing.function, 1, true).Items.First.IndexOf("@strict_list_items(%t1v)") > 0
+	Listing.Items.Last is "    %t1hv = func.call @strict_list_version() : () -> i64"
+	Bytewise.Items.First is "    %t1hb = func.call @strict_list_bytes(%t1v) : (f64) -> !llvm.ptr"
+	Bytewise.Items(1).IndexOf("@strict_list_byte_items(%t1v)") > 0
+	BodyWiring.Begin(Doubling).IndexOf("hoisted(%t2v)") > BodyWiring.Begin(Doubling).IndexOf("^loop2serial:")
+	constant collection = StepEntry(function, position).Collection
+	if collection is "" or collection is "Text"
+		return List(Text)
+	version = "    " + Temp("hv") + " = func.call @strict_list_version() : () -> i64"
+	itemizer = LoopFrame(function, position).IsItemized(isChunk) then "items" else "hoisted"
+	ByteSpans(function, position).Hoist(Temp("h"), Temp("v"), itemizer) + version
+Presized Texts
+	Counting.Presized.Length is 0
+	Text.Combine(EmitLoops(GivenSlot.Given.function, 2).Presized).IndexOf("@strict_record_list_given(%t2a, ") > 0
+	Collecting.Presized.Last is "    llvm.store %t1r, %v_forResult : f64, !llvm.ptr"
+	EmitLoops(ParallelEmit.Byting.function, 2).Presized.Length is 0
+	Spelling.Presized is TextCreated
+	if LoopFrame(function, position).IsPresized is false
+		return List(Text)
+	isSpelling = SymbolNames(function, position).IsSpelling
+	constant capacity = "    " + Temp("a") + " = arith.maximumf " + Temp("n") + ", %zero : f64"
+	reset = function.Store("%zero", "%spelled" + position)
+	text = (Memory(function, position).Call(Temp("r"), "strict_text_new", List(Text) + Temp("a")), reset)
+	given = GivenSlot(function, position)
+	fresh = ListDestined(function, position)
+	listed = given.Member is "" then fresh.Creat(Temp("r"), Temp("a")) else given.Creat(Temp("r"), Temp("a"))
+	(List(Text) + capacity) + (isSpelling then text else listed) + function.Store(Temp("r"), "%v_forResult")
+End Texts
+	LoopFrame(Nested.function, Nested.position).Outered.Last is "    llvm.store %t0y, %v_outer : f64, !llvm.ptr"
+	EmitLoops(Counting.function, 1).End.Length is 8
+	EmitLoops(Returned, 2).End.First is "  ^loop0exit:"
+	"  ^loop2fill:" is in EmitLoops(SerialFill.Texting.function, 5).End
+	begin = function.method.LoopBeginOf(position)
+	if function.method.instructions(begin).payload(1) is 1
+		ranged = RangeLoop(function, position)
+		return ranged.Close(begin) + ranged.Finish(begin)
+	load = "    " + Temp("k") + " = llvm.load %loop" + begin + " : !llvm.ptr -> f64"
+	one = "    " + Temp("u") + " = arith.constant 1.0 : f64"
+	next = "    " + Temp("w") + " = arith.addf " + Temp("k") + ", " + Temp("u") + " : f64"
+	store = "    llvm.store " + Temp("w") + ", %loop" + begin + " : f64, !llvm.ptr"
+	restore = (function.Store("%t" + begin + "x", "%v_index"), function.Store("%t" + begin + "y", "%v_value"))
+	frame = LoopFrame(function, position)
+	stepped = frame.Step((load, one, next, store), begin) + SerialFill(function, begin).Fill
+	stepped + ("  ^loop" + begin + "exit:") + restore + frame.Restore(begin) + GpuKernel(function, begin).Joined

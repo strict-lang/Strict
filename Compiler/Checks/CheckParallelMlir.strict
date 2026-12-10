@@ -41,14 +41,14 @@ constant SurvivedLines = "%by = arith.subi %tp, %bp : i64\n%st = ~lvolatile %k :
 All Text
 	CheckParallelMlir.All.Length > 0
 	raw = FirstPart + CarriedPart + SweptPart + OwnedPart + CopiesPart + CardsPart + ToolsPart + M39
-	s = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @strict_").Replace("~a", "arith.constant ")
-	u = s.Replace("~g", "llvm.getelementptr ").Replace("~l", "llvm.load ").Replace("~s", "llvm.store ")
-	u.Replace("~mad", "llvm.mlir.addressof ")
+	spelled = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @strict_").Replace("~a", "arith.constant ")
+	written = spelled.Replace("~g", "llvm.getelementptr ").Replace("~l", "llvm.load ").Replace("~s", "llvm.store ")
+	written.Replace("~mad", "llvm.mlir.addressof ")
 FirstPart Text
 	CheckParallelMlir.FirstPart.Length > 0
-	a = M01 + M02 + M03 + M04 + M05 + M06 + M07 + M08 + M09 + M10 + M11 + M12 + M13
-	b = M14 + M15 + M16 + M17 + M18 + M19 + M20 + M21 + M22 + M23 + M24 + M25 + M26
-	a + b + M27 + M28 + M29 + M30 + M31 + M32 + M33 + M34 + M35 + M36 + M37 + M38
+	first = M01 + M02 + M03 + M04 + M05 + M06 + M07 + M08 + M09 + M10 + M11 + M12 + M13
+	second = M14 + M15 + M16 + M17 + M18 + M19 + M20 + M21 + M22 + M23 + M24 + M25 + M26
+	first + second + M27 + M28 + M29 + M30 + M31 + M32 + M33 + M34 + M35 + M36 + M37 + M38
 CarriedPart Text
 	CheckParallelMlir.CarriedPart.Length > 0
 	mutable out = List(Text) + "func.func @test_carried(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()"
@@ -227,7 +227,7 @@ ToolsTail Text
 	CheckParallelMlir.ToolsTail.Length > 0
 	mutable out = List(Text)
 	out = out + "%t = ~a30.0 : f64\n%sp = ~ctext_from(%sh) : (~p) -> f64"
-	out = out + "%rs = ~cprocess_runtools(%z, %sp, %ls, %t) : (f64, f64, f64, f64) -> f64"
+	out = out + "%rs = ~cprocess_runtools(%z, %sp, %ls, %t, %z) : (f64, f64, f64, f64, f64) -> f64"
 	out = out + "return %rs : f64\n}"
 	out = out + "func.func @test_parallel(%bd: ~p, %cx: ~p, %cn: i64) -> f64 {"
 	out = out + "%cb = builtin.unrealized_conversion_cast %bd : ~p to (~p, i64, i64) -> f64"

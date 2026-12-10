@@ -1,0 +1,89 @@
+has function EmitFunction
+has at Number
+constant ShiftOrigins = OriginTrace(LoopSamples.Shifted, 2)
+FreeNumbers Texts
+	CalleeGuards(Guards.Shifted, 2).FreeNumbers is ("offset")
+	for GpuCheck(function, at).Free
+		if KindFacts(function).VariableKind(at, value) is "Number"
+			value
+Sites(candidates Texts, depth Number) Texts
+	CalleeGuards(Guards.Shifted, 6).Sites(List(Text), 0).Length is 0
+	if depth > 2 or candidates.Length is 0
+		return List(Text)
+	args = PayloadDecoder(function.method.instructions(at)).Arguments
+	mutable names = List(Text)
+	for CalleeGraph(function.types).Call(function, at)
+		sub = value.type.Name is function.type.Name then EmitFunction(value, Guarded = -1, Whole = candidates) else value
+		names = names + Resolve(value, args, SubSites(sub, candidates, depth))
+	names
+Resolve(sub EmitFunction, args Numbers, used Texts) Texts
+	CalleeGuards(Guards.Shifted, 6).Resolve(Guards.Shifted, List(Number), List(Text)) is List(Text)
+	origins = OriginTrace(function, at)
+	mutable result = List(Text)
+	for used
+		param = sub.method.ParameterNames.Index(value)
+		found = param >= 0 and param < args.Length then origins.Origins(at, args(param)) else List(Text) + value
+		result = result + origins.Whole(found)
+	result
+SubSites(sub EmitFunction, candidates Texts, depth Number) Texts
+	CalleeGuards(Guards.Shifted, 6).SubSites(Guards.Shifted, List(Text), 0) is ("offset")
+	subOrigins = OriginTrace(sub, 0)
+	mutable names = List(Text)
+	for sub.method.instructions
+		origins = subOrigins.Sit(index)
+		if "?" is not in origins
+			names = names + subOrigins.Whole(origins)
+		if value.kind is InstructionType.Invoke
+			names = names + CalleeGuards(sub, index).Sites(PassedNames(sub, index, candidates), depth + 1)
+	names
+PassedNames(caller EmitFunction, callPos Number, candidates Texts) Texts
+	CalleeGuards(Guards.Shifted, 6).PassedNames(DeviceEmit.Doubling.function, 4, List(Text)).Length is 0
+	entry = caller.method.instructions(callPos)
+	if entry.kind is not InstructionType.Invoke
+		return candidates
+	args = PayloadDecoder(entry).Arguments
+	sub = CalleeGraph(caller.types).Call(caller, callPos)
+	members = sub.Length is 0 then candidates else Filter(candidates, sub.First.method.ParameterNames)
+	members + PassedArgs(args, sub, OriginTrace(caller, callPos))
+Filter(candidates Texts, params Texts) Texts
+	CalleeGuards(Guards.Shifted, 6).Filter(("a", "b"), List(Text) + "a") is List(Text) + "b"
+	for candidates
+		if value is not in params
+			value
+PassedArgs(args Numbers, sub List(EmitFunction), origins OriginTrace) Texts
+	CalleeGuards(Guards.Shifted, 6).PassedArgs(List(Number), List(EmitFunction), ShiftOrigins).Length is 0
+	for args
+		if sub.Length > 0 and index < sub.First.method.parameters.Length and origins.IsWhole("%r" + value)
+			sub.First.method.parameters(index).Name
+WithWhole(callee EmitFunction) EmitFunction
+	CalleeGuards(DeviceEmit.Doubling.function, 4).WithWhole(Guards.Shifted).Whole.Length is 0
+	entry = function.method.instructions(at)
+	if entry.kind is not InstructionType.Invoke or function.Guarded < 0 and function.Whole.Length is 0
+		return callee
+	allowed = function.Whole.Length > 0 then function.Whole else CalleeGuards(function, function.Guarded).Parameters
+	owned = callee.type.Name is function.type.Name then WholeMembers(allowed, callee) else List(Text)
+	combined = (owned + WholeArguments(PayloadDecoder(entry).Arguments, callee, OriginTrace(function, at))).Unique
+	combined.Length is 0 then callee else EmitFunction(callee, Whole = combined)
+WholeMembers(allowed Texts, callee EmitFunction) Texts
+	CalleeGuards(Guards.Shifted, 6).WholeMembers(List(Text) + "offset", Guards.Shifted).Length is 0
+	for allowed
+		if value is in DeviceMembers(callee).Names
+			value
+WholeArguments(args Numbers, callee EmitFunction, origins OriginTrace) Texts
+	CalleeGuards(Guards.Shifted, 6).WholeArguments(List(Number), Guards.Shifted, ShiftOrigins).Length is 0
+	for callee.method.parameters
+		if index < args.Length and origins.IsWhole("%r" + args(index))
+			value.Name
+Parameters Texts
+	CalleeGuards(Guards.Shifted, 2).Parameters is ("offset")
+	mutable names = List(Mutable(Text))
+	candidates = FreeNumbers
+	for Range(at + 1, function.method.LoopEndOf(at))
+		origins = OriginTrace(function, at).Sit(value)
+		if "?" is not in origins
+			names = names + OriginTrace(function, at).Whole(origins)
+		if function.method.instructions(value).kind is InstructionType.Invoke
+			names = names + CalleeGuards(function, value).Sites(candidates, 0)
+	for names.Unique
+		if value is in candidates
+			value

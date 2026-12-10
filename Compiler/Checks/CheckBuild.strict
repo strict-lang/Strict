@@ -1,0 +1,266 @@
+constant Tool = Path(Process.Find("strict").executable).PathOnly.text + "/strict.checked.exe"
+constant ToolSeconds = 270
+constant ShortSeconds = 60
+constant TraitExit = 49
+constant ProfCode = "has phases Expressions/Phases\nRun Number\n\tphases.Report(\"Fast phase\", Process.Elapsed)\n\tphases.Report(\"Slow phase\", Process.Elapsed - 3.1)\n\t0"
+constant NamedCode = "has logger\nNext(number Number) Number\n\tnumber + 1\nRun\n\tNext(3)\n\tlogger.Log(\"done\")"
+constant MovedA = "has logger\nhas weights Numbers with value.Bits is 32\nLoop(count Number) Numbers\n\tfor count\n\t\tweights(index % 4) * 3\n"
+constant MovedB = "Run(count Number)\n\tlet results = MovedCheck(logger, (1.1, 2.2, 3.3, 5.5)).Loop(count)\n\tlogger.Log(results(0) to Text)"
+constant NestedA = "has numbers Numbers\nhas logger\nRun Number\n\tlet result = NestedGpu(Counted(256), logger).Totals(8192).Sum\n\tlogger.Log(result to Text)\n\t0\n"
+constant NestedB = "Totals(c Number) Numbers\n\tfor c\n\t\tSquared.Sum + index\nSquared Numbers\n\tfor numbers\n\t\tvalue * value\nCounted(c Number) Numbers\n\tfor c\n\t\tindex"
+constant TraitFilesA = "Service.strict|Result Number\nServiceValue.strict|has Service\\nhas number\\nResult Number\\n\tnumber\nServiceOther.strict|has Service\\nhas number\\nResult Number\\n\tnumber * 2"
+constant TraitFilesB = "ServiceHolder.strict|has service Service\\nResult Number\\n\tservice.Result"
+constant TraitA = "has logger\nRun Number\n\tlet first = ServiceHolder(ServiceValue(7)).Result + Read(ServiceOther(7))\n\tlet second = ServiceHolder(ServiceOther(7)).Result + Read(ServiceValue(7))\n"
+constant TraitB = "\tlet result = first + second + ServiceHolder(ServiceValue(7)).service.Result\n\tlogger.Log(result to Text)\n\tresult\nRead(service Service) Number\n\tservice.Result"
+constant HC01 = "#define _CRT_SECURE_NO_WARNINGS\n#include <windows.h>\n#include <stdint.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n"
+constant HC02 = "static void touch(const char*p,int64_t ns){HANDLE h=CreateFileA(p,FILE_WRITE_ATTRIBUTES,7,0,OPEN_EXISTING,0,0);"
+constant HC03 = "if(h==INVALID_HANDLE_VALUE)return;FILETIME ft;GetFileTime(h,0,0,&ft);ULARGE_INTEGER u={{ft.dwLowDateTime,ft.dwHighDateTime}};"
+constant HC04 = "if(ns==0){SYSTEMTIME s;GetSystemTime(&s);SystemTimeToFileTime(&s,&ft);}else{u.QuadPart+=(uint64_t)(ns/100);\nft.dwLowDateTime=u.LowPart;ft.dwHighDateTime=u.HighPart;}SetFileTime(h,0,0,&ft);CloseHandle(h);}"
+constant HC06 = "static int held_lock(const char*f,const char*c){FILE*fp=fopen(f,\"wb\");int r=system(c);if(fp)fclose(fp);return r;}"
+constant HC07 = "static PROCESS_INFORMATION spawn(const char*c){STARTUPINFOA si={sizeof(si)};PROCESS_INFORMATION pi={0};\nchar*cp=_strdup(c);CreateProcessA(0,cp,0,0,0,0,0,0,&si,&pi);free(cp);return pi;}"
+constant HC09 = "static void killt(DWORD p){char c[64];snprintf(c,64,\"taskkill /T /F /PID %lu >nul 2>nul\",p);system(c);}"
+constant HC10 = "static int chk_held(const char*st,const char*sr,const char*ex){HANDLE ps[2]={0};FILE*f;for(int a=0;a<3;a++){char cd[256];"
+constant HC11 = "snprintf(cd,256,\"Run(seconds Number)\\n\\tlet s = Process.Elapsed\\n\\tfor as long as Process.Elapsed - s < seconds\\n\\t\\tProcess.Wait(0.1%d)\\n\",a);"
+constant HC12 = "f=fopen(sr,\"wb\");fwrite(cd,1,strlen(cd),f);fclose(f);char cm[512];snprintf(cm,512,\"\\\"\\\"%s\\\" build \\\"%s\\\"\\\"\",st,sr);"
+constant HC13 = "if(system(cm)!=0)return 2;if(a<2){char rc[512];snprintf(rc,512,\"\\\"%s\\\" 60\",ex);ps[a]=spawn(rc).hProcess;}}"
+constant HC14 = "char o2[512];snprintf(o2,512,\"%.*s.old2.exe\",(int)(strlen(ex)-4),ex);int ok=GetFileAttributesA(o2)!=INVALID_FILE_ATTRIBUTES;"
+constant HC15 = "for(int i=0;i<2;i++)if(ps[i]){TerminateProcess(ps[i],1);WaitForSingleObject(ps[i],5000);CloseHandle(ps[i]);}return ok?0:3;}"
+constant HC16 = "static int chk_conc(const char*st,const char*sr,const char*lk,const char*ex){char cm[512];"
+constant HC17 = "snprintf(cm,512,\"\\\"%s\\\" build \\\"%s\\\"\",st,sr);PROCESS_INFORMATION p1=spawn(cm);"
+constant HC18 = "for(int i=0;i<3000&&GetFileAttributesA(lk)==INVALID_FILE_ATTRIBUTES;i++)Sleep(20);PROCESS_INFORMATION p2=spawn(cm);"
+constant HC19 = "WaitForSingleObject(p1.hProcess,120000);WaitForSingleObject(p2.hProcess,120000);DWORD e1=1,e2=1;GetExitCodeProcess(p1.hProcess,&e1);"
+constant HC20 = "GetExitCodeProcess(p2.hProcess,&e2);CloseHandle(p1.hProcess);CloseHandle(p2.hProcess);if(e1||e2)return 4;"
+constant HC21 = "DeleteFileA(lk);FILE*f=fopen(sr,\"wb\");const char*s=\"Run Number\\n\\t1 is 1\\n\\t4\\n\";fwrite(s,1,strlen(s),f);fclose(f);"
+constant HC22 = "PROCESS_INFORMATION pk=spawn(cm);for(int i=0;i<3000&&GetFileAttributesA(lk)==INVALID_FILE_ATTRIBUTES;i++)Sleep(20);"
+constant HC23 = "PROCESS_INFORMATION pr=spawn(cm);Sleep(200);killt(pk.dwProcessId);WaitForSingleObject(pk.hProcess,10000);"
+constant HC24 = "WaitForSingleObject(pr.hProcess,120000);DWORD er=1;GetExitCodeProcess(pr.hProcess,&er);CloseHandle(pk.hProcess);"
+constant HC25 = "CloseHandle(pr.hProcess);if(er)return 5;PROCESS_INFORMATION x=spawn(ex);WaitForSingleObject(x.hProcess,10000);"
+constant HC26 = "DWORD exx=0;GetExitCodeProcess(x.hProcess,&exx);CloseHandle(x.hProcess);return exx==4?0:6;}"
+constant HC27 = "system(\"taskkill /F /IM ResidentCheck.exe\");return ok?0:8;}\nint main(int c,char**v){if(!strcmp(v[1],\"touch\")){touch(v[2],strtoll(v[3],0,10));return 0;}\nif(!strcmp(v[1],\"lock\"))return held_lock(v[2],v[3]);"
+constant HC28 = "if(!strcmp(v[1],\"held\"))return chk_held(v[2],v[3],v[4]);if(!strcmp(v[1],\"conc\"))return chk_conc(v[2],v[3],v[4],v[5]);if(!strcmp(v[1],\"res\"))return chk_res(v[2],v[3],v[4]);return 9;}"
+Run Number
+	folder = "Examples/BuildCheck" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	File(Tool).Write(File(Process.Find(CheckTests.Tool).executable).ReadBytes)
+	result = CheckHeadersAndTraits(folder)
+	ignore(Process.RunTool(Tool, "stop", ShortSeconds))
+	File(Tool).Delete
+	deleted = Directory.Delete(folder)
+	if result is Error or deleted is Error
+		return result is Error then result else deleted
+	logger.Log("CheckBuild passed")
+	0
+CompiledHelper(folder Text) Text slow
+	if Process.OperatingSystem is not "Windows"
+		return Error("CheckBuild async helpers currently require Windows")
+	mutable out = List(Text)
+	out = out + (HC01 + HC02 + "\n" + HC03 + "\n" + HC04 + "\n" + HC06 + "\n" + HC07)
+	out = out + (HC09 + "\n" + HC10 + "\n" + HC11 + "\n" + HC12 + "\n" + HC13 + "\n" + HC14 + "\n" + HC15 + "\n" + HC16)
+	out = out + (HC17 + "\n" + HC18 + "\n" + HC19 + "\n" + HC20 + "\n" + HC21 + "\n" + HC22 + "\n" + HC23 + "\n" + HC24)
+	out = out + (HC25 + "\n" + HC26 + "\n" + HelperCMain)
+	File(folder + "/helper.c").Write(Text.Combine(out, "\n").Split("\n"))
+	helper = folder + "/helper"
+	comp = Process.RunTool(CheckAudit.Clang, "-O2 \"" + helper + ".c\" -o \"" + helper + ".exe\"", ShortSeconds)
+	comp.exitCode is not 0 then Error("HelperCompileFailed: " + comp.Output + comp.error) else folder + "/helper.exe"
+CheckHeadersAndTraits(folder Text) slow
+	helper = CompiledHelper(folder)
+	if helper is Error
+		return helper
+	for (TraitFilesA + "\n" + TraitFilesB).Split("\n")
+		File(folder + "/" + value.Split("|")(0)).Write(value.Split("|")(1).Split("\\n"))
+	trait = Build(folder, "TraitCheck", TraitA + TraitB)
+	if trait is Error or Process.RunTool(trait, "", ShortSeconds).exitCode is not TraitExit
+		return Error("TraitCheckFailed")
+	File(folder + "/NativeChange.strict").Write(("has logger", "Run", "\tlogger.Log(Hmac.Sha256(\"key\", \"text\"))"))
+	CheckCleanup(folder, helper)
+CheckCleanup(folder Text, helper Text) slow
+	src = folder + "/CleanupCheck.strict"
+	locked = folder + "/Locked"
+	call = "Intermediates(Logger).Remove(\"" + locked + "\")"
+	File(src).Write(("has build Compiler/NativeBuild", "Run Number", "\t" + call, "\t0"))
+	cmd = "\\\"\\\"" + Tool + "\\\" \\\"" + src + "\\\"\\\""
+	ran = Process.RunTool(helper, "lock \"" + locked + ".ll\" \"" + cmd + "\"", ShortSeconds)
+	if "Could not remove build intermediate: " + locked + ".ll" is not in ran.Output
+		return Error("CleanupLockMessageMissing: " + ran.Output)
+	built = Build(folder, "CleanupCheck", "")
+	Directory.Create(folder + "/Content")
+	File(folder + "/Content/data.txt").Write("initial")
+	if built is Error
+		return built
+	CheckNestedAndCache(folder, helper)
+CheckNestedAndCache(folder Text, helper Text) slow
+	nested = Build(folder, "NestedGpu", NestedA + NestedB, true)
+	if nested is Error
+		return nested
+	mlir = Text.Combine(File(folder + "/obj/NestedGpu.mlir").ReadLines, "\n")
+	if "func.call @strict_parallel(%t" is not in mlir or "func.call @strict_gpu_run(%t" is not in mlir
+		return Error("NestedCpuGpuMissing")
+	ran = Process.RunTool("cmd", "/c set STRICT_THREADS=4&& set STRICT_GPU=all&& \"" + nested + "\"", ShortSeconds)
+	if ran.exitCode is not 0 or "45578448896" is not in ran.Output
+		return Error("NestedGpuLoopNotSerial: " + ran.Output)
+	CheckProfileAndBuildCache(folder, helper)
+CheckProfileAndBuildCache(folder Text, helper Text) slow
+	prof = Build(folder, "ProfileCheck", ProfCode)
+	out = prof is Error then prof to Text else Process.RunTool(prof, "", ShortSeconds).Output
+	if "Fast phase" is in out or "s: Slow phase" is not in out
+		return Error("DefaultProfileThresholdsBroken: " + out)
+	File(folder + "/BuildValue.strict").Write(("Result Number", "\t0"))
+	src = folder + "/BuildCheck.strict"
+	File(src).Write(("Run Number", "\t1 is 2", "\tBuildValue.Result"))
+	if Process.RunTool(Tool, "build " + src, ToolSeconds).exitCode is 0 or File(folder + "/BuildCheck.exe").Exists
+		return Error("FailedUnitBuiltProgram")
+	File(src).Write(("Run Number", "\t1 is 1", "\tBuildValue.Result"))
+	CheckInc(folder, helper, src)
+CheckInc(folder Text, helper Text, src Text) slow
+	exe = Build(folder, "BuildCheck", "")
+	if exe is Error or Process.RunTool(exe, "", ShortSeconds).exitCode is not 0
+		return Error("CleanBuildFailed")
+	stamp = File(exe).Modified
+	File(folder + "/obj/BuildCheck.mlir").Delete
+	cached = Process.RunTool(Tool, "build " + src, ShortSeconds)
+	if "Up to date:" is not in cached.Output or File(exe).Modified is not stamp
+		return Error("CacheHitFailed: " + cached.Output)
+	File(folder + "/BuildValue.strict").Write(("Result Number", "\t1"))
+	dep = Process.RunTool(Tool, "build " + src, ToolSeconds)
+	if dep.exitCode is not 0 or Process.RunTool(exe, "", ShortSeconds).exitCode is not 1
+		return Error("Dep")
+	CheckReleaseAndFiles(folder, helper)
+CheckReleaseAndFiles(folder Text, helper Text) slow
+	base = folder + "/Built"
+	target = folder + "/Release"
+	head = "has release Compiler/Release\nRun Number slow\n\tReleaseCheck(Release(\"" + base + "\")).Retained"
+	middle = " is true\n\t0\nRetained Boolean\n\tFile(\"" + base + ".exe\").Write(\"built\")\n\t"
+	m2 = "release.Refresh(\"" + target + "\", \"\", \"" + base + "\", (\".exe\"))\n\tFile(\"" + base + ".exe\").Exists"
+	File(folder + "/ReleaseCheck.strict").Write((head + middle + m2).Split("\n"))
+	rt = Process.RunTool(Tool, "test " + folder + "/ReleaseCheck.strict native", ToolSeconds)
+	if rt.exitCode is not 0 or Text.Combine(File(target + "/Built.exe").ReadLines, "") is not "built"
+		return Error("ReleaseCheckFailed")
+	CheckNativeTestCache(folder, helper)
+CheckNativeTestCache(folder Text, helper Text) slow
+	src = folder + "/CachedTests.strict"
+	mrk = folder + "/Ran.exe"
+	lines = ("Run Number", "\tTouched is true", "\t0", "Touched Boolean", "\tFile(\"" + mrk + "\").Write(\"t\")", "\ttrue")
+	File(src).Write(lines)
+	if Process.RunTool(Tool, "test " + src + " native unit", ToolSeconds).exitCode is not 0 or not File(mrk).Exists
+		return Error("InitialNativeTestFailed")
+	File(mrk).Delete
+	File(folder + "/obj/CachedTests.test.mlir").Delete
+	t2 = Process.RunTool(Tool, "test " + src + " native unit", ShortSeconds)
+	if t2.exitCode is not 0 or File(mrk).Exists or File(folder + "/obj/CachedTests.test.mlir").Exists
+		return Error("NativeTestCacheMiss")
+	CheckGpuCacheEntry(folder, helper)
+CheckGpuCacheEntry(folder Text, helper Text) slow
+	File(folder + "/OldGpu.kernels.mlir").Write("module {\n}")
+	File(folder + "/OldGpu.ptx").Write("// cached")
+	l1 = "has cache Compiler/PtxCache\nRun Number\n\tGpuCacheCheck(PtxCache(\"" + folder + "/OldGpu\")).Previous is 1"
+	code = (l1, "\t0", "Previous Number", "\tcache.Previous(\"module {\\n}\", false).Length")
+	File(folder + "/GpuCacheCheck.strict").Write(code)
+	tested = Process.RunTool(Tool, "test " + folder + "/GpuCacheCheck.strict", ShortSeconds)
+	if tested.exitCode is not 0
+		return Error("GpuCacheCheckFailed: " + tested.Output)
+	File(folder + "/GpuCacheCheck.strict").Delete
+	CheckReadTextAndLinks(folder, helper)
+CheckReadTextAndLinks(folder Text, helper Text) slow
+	File(folder + "/sample.txt").Write("one\r\ntwo\r".Bytes)
+	rtSrc = folder + "/ReadTextCheck.strict"
+	fnLine = "\tJoined(\"" + folder + "/sample.txt\") is \"one\\ntwo\""
+	File(rtSrc).Write(("Joined(path Text) Text", fnLine, "\tText.Combine(File(path).ReadLines, \"\\n\")"))
+	strict = Tool
+	rt = Process.RunTool(strict, "test " + rtSrc + " native", ToolSeconds)
+	mlir = Text.Combine(File(folder + "/obj/ReadTextCheck.test.mlir").ReadLines, "\n")
+	if rt.exitCode is not 0 or "@strict_file_joined(" is not in mlir
+		return Error("ReadTextFusionFailed: " + rt.Output)
+	cmd = "/c set STRICT_THREADS=1&& \"" + strict + "\" test Examples/LinkChain/LinkChain.strict native"
+	l1 = Process.RunTool("cmd", cmd, ToolSeconds)
+	File(folder + "/NamedCheck.strict").Write(NamedCode.Split("\n"))
+	if l1.exitCode is not 0
+		return Error("LinkChainFailed: " + l1.Output)
+	CheckNamedAndMove(folder, helper)
+CheckNamedAndMove(folder Text, helper Text) slow
+	nr = Process.RunTool(Tool, "build " + folder + "/NamedCheck.strict", ToolSeconds)
+	if nr.exitCode is not 1 or "ResultMustBeUsed: Next(3)" is not in nr.Output
+		return Error("NamedFailureWrong: " + nr.Output)
+	moved = Build(folder, "MovedCheck", MovedA + MovedB)
+	if moved is Error
+		return moved
+	elsewhere = folder + "/elsewhere"
+	Directory.Create(elsewhere)
+	File(elsewhere + "/MovedCheck.exe").Write(File(moved).ReadBytes)
+	mr = Process.RunTool("cmd", "/c set STRICT_GPU=all&& \"" + elsewhere + "/MovedCheck.exe\" 32000", ShortSeconds)
+	if mr.exitCode is not 1 or "is missing or empty" is not in mr.Output
+		return Error("MovedPtx")
+	CheckNativeFolder(folder, helper)
+CheckNativeFolder(folder Text, helper Text) slow
+	cmd = "/c cd /d Examples\\Algorithms && \"" + Tool + "\" test Fibonacci.strict"
+	s1 = Process.RunTool(Tool, "stop", ShortSeconds)
+	if s1.exitCode < 0 or Process.RunTool("cmd", cmd, ToolSeconds).exitCode is not 0
+		return Error("FibonacciFailed")
+	File("NeuralNetworks/obj/Layer.strictbinary").Delete
+	r2 = Process.RunTool(Tool, "test NeuralNetworks/Layer.strict", ToolSeconds)
+	if r2.exitCode is not 0 or "GgufFileNotReadable" is in r2.Output
+		return Error("LayerRelativePathFailed: " + r2.Output)
+	File(folder + "/MovingCheck.strict").Write(("Moved Number", "\tDirectory.Change(\"Math\") is not Error", "\t1"))
+	mv = Process.RunTool(Tool, "build " + folder + "/MovingCheck.strict", ToolSeconds)
+	if Process.RunTool(Tool, "stop", ShortSeconds).exitCode < 0 or mv.exitCode is not 0
+		return Error("MovingCheckFailed: " + mv.Output)
+	CheckEnvAndConcurrency(folder, helper)
+CheckEnvAndConcurrency(folder Text, helper Text) slow
+	src = folder + "/ConcurrentCheck.strict"
+	File(src).Write(("Run Number", "\t1 is 1", "\t3"))
+	aC = "conc \"" + Tool + "\" \"" + src + "\" \"" + folder + "/obj/ConcurrentCheck.strict.lock" + "\" \""
+	if Process.RunTool(helper, aC + folder + "/ConcurrentCheck.exe\"", ToolSeconds).exitCode is not 0
+		return Error("ConcurrentBuildFailed: " + helper)
+	aH = "held \"" + Tool + "\" \"" + folder + "/HeldCheck.strict\" \""
+	if Process.RunTool(helper, aH + folder + "/HeldCheck.exe\"", ToolSeconds).exitCode is not 0
+		return Error("HeldCopyFailed: " + helper)
+	aR = "res \"" + Tool + "\" \"" + folder + "/ResidentCheck.strict\" \""
+	res = Process.RunTool(helper, aR + folder + "/ResidentCheck.exe\"", ToolSeconds)
+	if res.exitCode is not 0
+		return Error("ResidentFail: " + res.Output)
+	CheckCompilerChange(folder, helper)
+CheckCompilerChange(folder Text, helper Text) slow
+	File(folder + "/CompilerUsed.strict").Write(("Doubled(number Number) Number", "\tDoubled(2) is 4", "\tnumber * 2"))
+	src = folder + "/CompilerChange.strict"
+	File(src).Write(("Tripled(number Number) Number", "\tTripled(2) is 6", "\tCompilerUsed.Doubled(number) + number"))
+	usedBin = folder + "/obj/CompilerUsed.strictbinary"
+	if Process.RunTool(Tool, "test " + src + " native", ToolSeconds).exitCode is not 0
+		return Error("CompilerChangeInitFailed")
+	stored = File(usedBin).Modified
+	tc = Process.RunTool(helper, "touch \"" + src + "\" 0", ShortSeconds)
+	t1 = Process.RunTool(Tool, "test " + src + " native", ToolSeconds)
+	if tc.exitCode is not 0 or t1.exitCode is not 0 or File(usedBin).Modified is not stored
+		return Error("UnchangedCompiler")
+	CheckCompilerTouch(folder, helper, stored)
+CheckCompilerTouch(folder Text, helper Text, stored Number) slow
+	src = folder + "/CompilerChange.strict"
+	usedBin = folder + "/obj/CompilerUsed.strictbinary"
+	tA = Process.RunTool(helper, "touch \"" + Tool + "\" 1000000000", ShortSeconds)
+	t2 = Process.RunTool(Tool, "test " + src + " native", ToolSeconds)
+	tB = Process.RunTool(helper, "touch \"" + Tool + "\" -1000000000", ShortSeconds)
+	if tA.exitCode is not 0 or tB.exitCode is not 0 or t2.exitCode is not 0 or File(usedBin).Modified is stored
+		return Error("ChangedCompilerReusedOldBytecode: " + usedBin)
+	if Build(folder, "NativeChange", "") is Error
+		return Error("NativeChangeInitFailed")
+	for ("Networking/native/Hmac.c", "Networking/Hmac.strict")
+		tch = Process.RunTool(helper, "touch \"" + value + "\" 0", ShortSeconds)
+		if tch.exitCode is not 0 or Build(folder, "NativeChange", "") is Error
+			return Error("NativeBuildFailed: " + value)
+Build(folder Text, name Text, code Text, everyLoop = false) Text slow
+	src = folder + "/" + name + ".strict"
+	if code is not ""
+		File(src).Write(code.Split("\n"))
+	command = "build " + src
+	res = everyLoop then CheckGpuMemory.RunEveryLoop(command) else Process.RunTool(Tool, command, ToolSeconds)
+	res.exitCode is not 0 then Error("BuildFail " + name + ": " + res.Output) else folder + "/" + name + ".exe"
+HelperCMain Text
+	mutable out = List(Text)
+	out = out + "static int chk_res(const char*st,const char*sr,const char*ex){HANDLE pr=0;for(int a=0;a<2;a++){\n"
+	out = out + "char cd[512];snprintf(cd,512,\"Run(seconds Number)\\n\\tlet r = Resident(Path(Process.Current."
+	out = out + "executable).PathOnly.text)\\n\\tlet v = r.Opened\\n\\tlet s = Process.Elapsed\\n\\tfor as long "
+	out = out + "as Process.Elapsed - s < seconds\\n\\t\\tProcess.Wait(0.1%d)\\n\\tr.Close(v)\\n\",a);\n"
+	out = out + "FILE*f=fopen(sr,\"wb\");fwrite(cd,1,strlen(cd),f);fclose(f);char cm[512];\n"
+	out = out + "snprintf(cm,512,\"\\\"\\\"%s\\\" build \\\"%s\\\"\\\"\",st,sr);if(system(cm)!=0)return 7;\n"
+	out = out + "if(a==0){char rc[512];snprintf(rc,512,\"\\\"%s\\\" 60\",ex);pr=spawn(rc).hProcess;Sleep(1000);}}\n"
+	out = out + "int ok=WaitForSingleObject(pr,3000)!=WAIT_TIMEOUT;CloseHandle(pr);\n"
+	Text.Combine(out, "") + HC27 + "\n" + HC28

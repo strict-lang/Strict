@@ -1,0 +1,6 @@
+has Start Vector2
+has Count Number
+Shown Text
+	LaneTexts(Vector2(2, 3), 4).Shown is "((2, 3), 4)"
+	Dictionary((1, LaneTexts(Vector2(2, 3), 4))) to Text is "((1, ((2, 3), 4)))"
+	value to Text

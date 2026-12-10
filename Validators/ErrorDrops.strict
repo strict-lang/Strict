@@ -7,6 +7,7 @@ Issues List(ValidationIssue)
 	Zeroed.Issues.First to Text is "ErrorMustNotBecomeAValue: found is Error then 0" + Hint
 	Zeroed.Issues.First.Line is 4 and Sentinel.Issues.First.Line is 5 and Passed.Issues.Length is 0
 	ErrorDrops(("Count Number", "	found is Error then 0 else 1", "	2")).Issues.Length is 0
+	Zeroed.Issues.Length is 1
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
@@ -25,6 +26,8 @@ Body(header Number) List(ValidationIssue)
 	issues
 Code(header Number) Texts
 	Zeroed.Code(0) is ("let found = Find(1)", "found is Error then 0 else found")
+	ErrorDrops(("Count Number", "\tCount is 0", "\tlet found = Find(1)", "\tfound > 0", "\tfound")).Code(0).Length is 3
+	ErrorDrops(("Count Number", "\tCount is 0", "\tfound > 0")).Code(0) is ("found > 0")
 	last = FileCheck.LastLine(lines, header)
 	mutable isTest = true
 	for Range(header + 1, last + 1)
@@ -42,12 +45,13 @@ Drop(tokens Texts, line Number, others Texts) List(ValidationIssue)
 		isNot = index + 4 < tokens.Length then tokens.Slice(index, 3) is ("is", "not", "Error") else false
 		negated = isNot then Branch(tokens, Else(tokens, index + 4) + 1) else ""
 		branch = isChecked then Branch(tokens, index + 3) else negated
-		if branch is not "" and IsLiteral(branch) and IsUnused(tokens(index - 1), others)
+		if IsLiteral(branch) and IsUnused(tokens(index - 1), others)
 			ValidationIssue("ErrorMustNotBecomeAValue", tokens(index - 1) + " is Error then " + branch + Hint, line)
 Branch(tokens Texts, after Number) Text
 	Zeroed.Branch(("a", "then", "-", "1", "else", "b"), 2) is "-1"
 	Zeroed.Branch(("a", "then", "b", ".", "C"), 2) is "b.C"
 	Zeroed.Branch(("a", "is", "b"), 1) is ""
+	Zeroed.Branch(("a", "then", "b"), 4) is ""
 	if after < 1 or after >= tokens.Length or tokens(after - 1) is not "then" and tokens(after - 1) is not "else"
 		return ""
 	mutable branch = ""
@@ -67,6 +71,7 @@ CheckReturn(code Text, next Text, line Number) List(ValidationIssue)
 	Zeroed.CheckReturn("if found is Error", "return 0", 4).First.Line is 4
 	Zeroed.CheckReturn("if found is Error", "return found", 4).Length is 0
 	Zeroed.CheckReturn("if found is 2", "return 0", 4).Length is 0
+	Zeroed.CheckReturn("if found is Error", "return 0", 4).First.ruleName is "ErrorMustNotBecomeAValue"
 	returned = next.StartsWith("return ") then next.Substring(7) else ""
 	if code.StartsWith("if ") is false or code.EndsWith(" is Error") is false or IsLiteral(returned) is false
 		return List(ValidationIssue)
@@ -75,6 +80,7 @@ CheckReturn(code Text, next Text, line Number) List(ValidationIssue)
 IsUnused(name Text, others Texts) Boolean
 	Zeroed.IsUnused("x", ("let x = A", "B(y)")) and Zeroed.IsUnused("x", List(Text) + "B(x)") is false
 	Zeroed.IsUnused("x", ("x = A", "B(y)"))
+	Zeroed.IsUnused("x", List(Text) + "let xy = A(x)") is false and Zeroed.IsUnused("x", List(Text) + "x.Log(1)") is false
 	for others
 		code = value.Trim
 		isDeclared = code.StartsWith("let " + name + " ") or code.StartsWith(name + " = ")
@@ -85,8 +91,9 @@ IsLiteral(text Text) Boolean
 	Zeroed.IsLiteral("0") and Zeroed.IsLiteral("-1") and Zeroed.IsLiteral("2.5") and Zeroed.IsLiteral("\"\"")
 	Zeroed.IsLiteral("value") and Zeroed.IsLiteral("true") is false and Zeroed.IsLiteral("false") is false
 	Zeroed.IsLiteral("found") is false and Zeroed.IsLiteral("") is false and Zeroed.IsLiteral("\"a\" + b") is false
+	Zeroed.IsLiteral(".5") is false and Zeroed.IsLiteral("2x") is false and Zeroed.IsLiteral("x\"") is false
+	Zeroed.IsLiteral("\"a\" + \"b\"") is false and Zeroed.IsLiteral("\"") is false
 	digits = text.StartsWith("-") then text.Substring(1) else text
 	isNumber = digits.Length > 0 and Tokenizer.IsDigit(digits(0)) and digits to Number is not Error
-	isQuoted = text.Length > 1 and text.StartsWith("\"") and text.EndsWith("\"")
-	isText = isQuoted and text.IndexOf("\"", 1) is text.Length - 1
+	isText = text.StartsWith("\"") and text.IndexOf("\"", 1) is text.Length - 1
 	isNumber or isText or text is "value"

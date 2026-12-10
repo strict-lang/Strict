@@ -1,0 +1,71 @@
+has function EmitFunction
+has position Number
+constant Load = InstructionType.LoadVariableToRegister
+constant Store = InstructionType.StoreRegisterToVariable
+constant RegWrites = (Load, InstructionType.LoadConstantToRegister, InstructionType.Invoke, InstructionType.IndexCall, InstructionType.FieldLoad)
+Op(name Text) Text
+	ReductionChoice(SingleEmit.Summing.function, 2).Op("sum") is "add"
+	ReductionChoice(StepFacts.Doubling, 2).Op("forResult") is ""
+	isBool = KindFacts(function).VariableKind(position, name) is in ("Boolean", "Strict/Boolean")
+	isBool and Loads(name) is 0 then BooleanOp(name) else NumberOp(name)
+NumberOp(name Text) Text
+	ReductionChoice(SingleEmit.Summing.function, 2).NumberOp("sum") is "add"
+	mutable loaded = Number.NotFound
+	mutable found = ""
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is Store and entry.texts(0) is name
+			found = found is "" or found is StepOp(value, loaded) then StepOp(value, loaded) else "bad"
+			loaded = Number.NotFound
+		else
+			loaded = entry.kind is Load and entry.texts(0) is name then entry.payload(0) else Clear(entry, loaded)
+	Loads(name) is 1 and found is in ("add", "mul", "min", "max", "and", "or") then found else ""
+BooleanOp(name Text) Text
+	ReductionChoice(SingleEmit.Summing.function, 2).BooleanOp("sum") is ""
+	mutable found = ""
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		if entry.kind is InstructionType.StoreConstantToVariable and entry.texts(0) is name and entry.payload.Length > 1
+			op = entry.payload(1) is 1 then "or" else "and"
+			found = found is "" or found is op then op else "bad"
+		if entry.kind is Store and entry.texts(0) is name
+			op = StoredBool(value, entry.payload(0))
+			found = found is "" or found is op then op else "bad"
+	found is in ("and", "or") then found else ""
+StoredBool(at Number, reg Number) Text
+	ReductionChoice(SingleEmit.Summing.function, 2).StoredBool(1, 0) is "bad"
+	prev = function.method.instructions(at - 1)
+	isConst = prev.kind is InstructionType.LoadConstantToRegister and prev.payload.Length > 2
+	isBool = isConst and prev.payload(0) is reg and prev.payload(1) is 5
+	isBool then (prev.payload(2) is 1 then "or" else "and") else "bad"
+Clear(entry InstructionEntry, loaded Number) Number
+	ReductionChoice(SingleEmit.Summing.function, 2).Clear(InstructionEntry.LoadNumber(1, 5), 1) is Number.NotFound
+	ReductionChoice(SingleEmit.Summing.function, 2).Clear(InstructionEntry.LoadNumber(2, 5), 1) is 1
+	if loaded is Number.NotFound
+		return Number.NotFound
+	if entry.kind < InstructionType.BinaryOperatorsSeparator and entry.payload.Length > 3 and entry.payload(3) is loaded
+		return Number.NotFound
+	if entry.kind is in RegWrites and entry.payload.Length > 0 and entry.payload(0) is loaded
+		return Number.NotFound
+	isJump = entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd)
+	isJump then Number.NotFound else loaded
+Loads(name Text) Number
+	ReductionChoice(SingleEmit.Summing.function, 2).Loads("sum") is 1
+	mutable balance = 0
+	for Range(position + 1, function.method.LoopEndOf(position))
+		entry = function.method.instructions(value)
+		balance = balance + (entry.kind is Load and entry.texts(0) is name then 1 else 0)
+		balance = balance - (entry.kind is Store and entry.texts(0) is name then 1 else 0)
+	balance is 0 then 1 else 0
+StepOp(at Number, loaded Number) Text
+	ReductionChoice(SingleEmit.Summing.function, 2).StepOp(10, 1) is "add"
+	ReductionChoice(SingleEmit.Summing.function, 2).StepOp(10, 99) is "bad"
+	prev = function.method.instructions(at - 1)
+	outReg = function.method.instructions(at).payload(0)
+	if loaded >= 0 and prev.kind is InstructionType.Invoke and prev.texts.Length > 2 and prev.texts(2) is "Strict/Number"
+		isMinMax = prev.texts(1) is in ("Minimum", "Maximum") and prev.payload(0) is outReg and prev.payload.Length > 2
+		isOne = prev.payload(1) is loaded xor prev.payload(2) is loaded
+		return isMinMax and isOne then (prev.texts(1) is "Minimum" then "min" else "max") else "bad"
+	isOp = loaded >= 0 and prev.kind is in (InstructionType.Add, InstructionType.Multiply)
+	isOut = isOp and prev.payload(1) is loaded and prev.payload(2) is not loaded and prev.payload(3) is outReg
+	isOut then (prev.kind is InstructionType.Add then "add" else "mul") else "bad"

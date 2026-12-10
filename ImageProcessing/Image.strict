@@ -1,4 +1,4 @@
-has Math/Size
+has Size
 mutable Colors List(ColorValue) with Length is Size.Length
 Blank(size Size) Image
 	Image.Blank(Size(2, 1)).Colors.Length is 2

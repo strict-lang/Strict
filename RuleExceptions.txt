@@ -1,0 +1,11 @@
+List.strict: ParameterCountMustNotExceedFour: IsLeftNext has 5
+Examples/NativeAdd/Adder.strict: ParameterCountMustNotExceedFour: Sum has 6: signature of native/Adder.c, the example of it
+Networking/Http.strict: ParameterCountMustNotExceedFour: Request has 6: signature of the hosted native
+NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: HostedPart has 5: signature of the hosted native
+NeuralNetworks/TensorFile.strict: ParameterCountMustNotExceedFour: Fours has 7: signature of the hosted native
+Binary/BinaryData.strict: TypeNameMustNotStartWithFolderOrRepo: BinaryData starts with Binary: public type used by other repos
+ImageProcessing/Image.strict: TypeNameMustNotStartWithFolderOrRepo: Image starts with Image: public type used by other repos
+ImageProcessing/ImageCodec.strict: TypeNameMustNotStartWithFolderOrRepo: ImageCodec starts with Image: public type used by other repos
+ImageProcessing/ImageSaver.strict: TypeNameMustNotStartWithFolderOrRepo: ImageSaver starts with Image: public type used by other repos
+Json/JsonText.strict: TypeNameMustNotStartWithFolderOrRepo: JsonText starts with Json: public type used by other repos
+Json/JsonWriter.strict: TypeNameMustNotStartWithFolderOrRepo: JsonWriter starts with Json: public type used by other repos

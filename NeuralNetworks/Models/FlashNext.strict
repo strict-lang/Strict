@@ -38,11 +38,11 @@ Silence(width Number) List(Numbers) slow
 	Tiny.Silence(2) is ((0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0), (0, 0))
 	for 10
 		Layer.Zeros(width)
-Step(token Number, position Number) FlashNext slow
+Step(token Number, position Number) FlashNext native
 	Tiny.Step(1, 0).Scored(0).IsNearlyEqual(-0.699458, 0.02)
 	Tiny.Step(1, 0).Step(2, 1).Scored(0).IsNearlyEqual(-0.842374, 0.02)
 	Steps(List(Number) + token, position)
-Steps(chosen Numbers, start Number) FlashNext slow
+Steps(chosen Numbers, start Number) FlashNext native
 	Tiny.Steps((1, 2), 0).Scored(0).IsNearlyEqual(-0.842374, 0.02)
 	Tiny.Steps((1, 2, 3), 0).Scored(1).IsNearlyEqual(0.874213, 0.02)
 	Tiny.Step(1, 0).Steps((2, 3), 1).Scored(1).IsNearlyEqual(0.874213, 0.02)
@@ -60,7 +60,7 @@ Started(chosen Numbers) FlashNext slow
 	Tiny.Started((1, 2)).streams.Length is 512
 	embedded = source.Pick("token_embd.weight", chosen)
 	FlashNext(value, tokens = tokens + chosen, streams = head.Start(embedded, chosen.Length))
-Remembered(start Number) FlashNext slow
+Remembered(start Number) FlashNext native
 	Tiny.Step(1, 0).Remembered(0).history.Last.Length is 256
 	Tiny.Step(1, 0).Step(2, 1).Step(3, 2).Scored(1).IsNearlyEqual(0.874213, 0.00001)
 	width = head.norm.Length
@@ -72,17 +72,17 @@ Remembered(start Number) FlashNext slow
 		kept = embedding.Shift(kept, gated)
 		combined = combined + embedding.Combine(own, gated, kept)
 	FlashNext(value, history = kept, streams = combined)
-Scored Numbers slow
+Scored Numbers native
 	Tiny.Step(1, 0).Scored.Length is 32
 	Tiny.Step(1, 0).Scored(2).IsNearlyEqual(1.48686, 0.00001)
 	Generation(Tiny).Generate((1, 2), 2) is (19, 13)
 	width = head.norm.Length
 	Batch(outputs, List(Number) + 0).Sums(head.Mix(Safetensors.Part(streams, streams.Length - width, width, 1)))
-Nexts Numbers slow
+Nexts Numbers native
 	Tiny.Steps((1, 2), 0).Nexts.Last is 19
 	Tiny.Steps((1, 2), 0).Nexts.First is Greedy.Largest(Tiny.Step(1, 0).Scored)
 	Greedy.Rows(Batch(outputs, List(Number) + 0).Sums(head.Mix(streams)), outputs.Length)
-Truncated(original FlashNext, kept Numbers) FlashNext slow
+Truncated(original FlashNext, kept Numbers) FlashNext native
 	Rewound.Step(5, 2).Scored(1).IsNearlyEqual(Tiny.Steps((1, 2, 5), 0).Scored(1), 0.02)
 	count = kept.Length
 	mutable truncated = List(Mutable(FlashLayer))
