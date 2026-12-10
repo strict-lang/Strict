@@ -23,8 +23,9 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
 	Adding.Key("0") is not Adding.Key("all")
 	Adding.Key("0", "") is not Adding.Key("0", "1")
+	Adding.Key.IndexOf(Directory.Current) < 0
 	settings = BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols
-	"4\t" + settings + "\t" + Directory.Current + "\t" + command + "\t" + Text.Combine(rest, "\t")
+	"4\t" + settings + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache("build", ("Examples/Sum.strict", ".", "web")).Output is "./Examples/Release/Web/Sum.html"
 	program = command is "build" and NativeBuild.IsProgram(rest(0))

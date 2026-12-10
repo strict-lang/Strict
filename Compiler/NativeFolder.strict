@@ -125,10 +125,11 @@ Merge(known List(TypeEntry), added List(TypeEntry)) List(TypeEntry)
 	mutable merged = List(Mutable(TypeEntry))
 	mutable positions = Dictionary(Text, Number)
 	for known + added
-		if value.Name is in positions
-			merged(positions(value.Name)) = Join(merged(positions(value.Name)), value)
+		at = value.Name is in positions then positions(value.Name) else -1
+		if at >= 0 and index >= known.Length
+			merged(at) = Join(merged(at), value)
 		else
-			positions(value.Name) = merged.Length
+			positions(value.Name) = at < 0 then merged.Length else at
 			merged.Add(value)
 	merged
 Join(type TypeEntry, other TypeEntry) TypeEntry

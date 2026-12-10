@@ -15,19 +15,33 @@ Decide(need Need, seen MachineView) Text
 	Sample.Decide(Need.Small, MachineView.Busy) is "wait"
 	Sample.Decide(Need.Small, MachineView.Room) is "go"
 	Sample.Decide(Need(Need.Tiny, mode = "force"), MachineView.Wide) is "go"
+	Sample.Decide(Need(minimumRam = 10, idealRam = 10, minimumVram = 4, idealVram = 20), MachineView.Wide) is "go"
 	if IsTiny(need, seen) and need.mode is not "force"
 		return "refused"
-	if seen.isBusy and Fits(need, seen.freeRam, seen.freeVram) is false
-		return "wait"
 	if Fits(need, seen.freeRam, seen.freeVram)
 		return "go"
 	if Fits(need, seen.freeRam + seen.idleRam, seen.freeVram + seen.idleVram)
+		return "free"
+	FitsMinimum(need, seen.freeRam, seen.freeVram) then "go" else DecideStream(need, seen)
+DecideStream(need Need, seen MachineView) Text
+	Sample.DecideStream(Need.Small, MachineView.Busy) is "wait"
+	Sample.DecideStream(Need.Small, MachineView.Idle) is "free"
+	Sample.DecideStream(Need.Small, MachineView.Tight) is "refused"
+	if seen.isBusy
+		return "wait"
+	if FitsMinimum(need, seen.freeRam + seen.idleRam, seen.freeVram + seen.idleVram)
 		return "free"
 	need.mode is "force" then "go" else "refused"
 Fits(need Need, ram Number, vram Number) Boolean
 	Sample.Fits(Need.Small, 4, 2)
 	Sample.Fits(Need.Small, 2, 2) is false
 	ram >= need.Ram and vram >= need.Vram
+FitsMinimum(need Need, ram Number, vram Number) Boolean
+	Sample.FitsMinimum(Need(minimumRam = 4, idealRam = 8, minimumVram = 2, idealVram = 10), 4, 2)
+	Sample.FitsMinimum(Need(minimumRam = 4, idealRam = 8, minimumVram = 2, idealVram = 10), 4, 1) is false
+	minRam = need.minimumRam > 0 then need.minimumRam else need.Ram
+	minVram = need.minimumVram > 0 then need.minimumVram else need.Vram
+	ram >= minRam and vram >= minVram
 IsTiny(need Need, seen MachineView) Boolean
 	Sample.IsTiny(Need.Tiny, MachineView.Wide)
 	Sample.IsTiny(Need.Small, MachineView.Wide) is false
@@ -44,7 +58,9 @@ Reason(need Need, seen MachineView) Text
 	Sample.Reason(BigNeed, HeldMachine).EndsWith(", idle backends could free 40 GB RAM and 18 GB VRAM")
 	if IsTiny(need, seen)
 		return Undersize(need, seen)
-	needs = "it needs " + FormatSize(need.Ram) + " RAM and " + FormatSize(need.Vram) + " VRAM, "
+	streamOnly = need.minimumVram > 0 and need.idealVram > 0 and seen.totalVram < need.idealVram
+	vram = streamOnly then need.minimumVram else need.Vram
+	needs = "it needs " + FormatSize(need.Ram) + " RAM and " + FormatSize(vram) + " VRAM, "
 	free = FormatSize(seen.freeRam) + " of " + FormatSize(seen.totalRam) + " RAM and " + FormatSize(seen.freeVram) + " of "
 	idle = ", idle backends could free " + FormatSize(seen.idleRam) + " RAM and " + FormatSize(seen.idleVram) + " VRAM"
 	text = needs + free + FormatSize(seen.totalVram) + " VRAM are free"

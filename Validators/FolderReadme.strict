@@ -22,7 +22,7 @@ Issues ValidationIssues slow
 			issues.Add(ValidationIssue(MissingCode, ReadmeMessage(value), 1))
 	issues
 Clean(base Text) slow
-	FolderReadme("A").Clean(Sample + "/Empty") is not Error
+	FolderReadme("A").Clean(Sample + "Empty") is not Error
 	Directory.Create(base + "/Sub")
 	Directory.Create(base + "/Ignored")
 	Directory.Create(base + "/obj")

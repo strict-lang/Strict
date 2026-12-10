@@ -17,7 +17,8 @@ Run(arguments Texts) Number
 		return rebuilt
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
 	forwarded = Forwarding(resident.root).Forward(passed)
-	forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
+	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
+	SelfTarget(SelfBuild(resident.root, Process.Current.executable)).Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is "coordinator"
 		mutable coordinator = Coordinator
@@ -101,7 +102,7 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 	command = given.Length > 0 then given(0) else "help"
 	if FolderBuild(given).IsBare
 		return Answer(FolderBuild(given).Result, known)
-	rest = Command.Clean(command, Command.Root(command is in Command.Commands then Command.Rest(given) else given))
+	rest = Command.Clean(Command.Root(command is in Command.Commands then Command.Rest(given) else given))
 	message = Command.Message(command, rest)
 	if message is not ""
 		logger.Log(message)

@@ -49,7 +49,7 @@ NativePackage(isCrossing Boolean)
 	Refresh(folder, folder + "/Content", BuildOutput.Deliver(base), List(Text) + ending)
 	linux = Parent + "/Release/Linux"
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
-		Refresh(linux, linux + "/Content", base, List(Text))
+		Refresh(linux, linux + "/Content", BuildOutput.Deliver(base), List(Text) + ".shell.html")
 IsDemo Boolean
 	File("Compiler/output/A.shell.html").Write("<html/>") is not Error
 	Release(TypeSource.Root + "/Examples/NativeAdd/AtlasDemo").IsDemo

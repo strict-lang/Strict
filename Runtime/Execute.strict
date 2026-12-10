@@ -146,8 +146,8 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
 	if linked is Error or linked.entries.Length is 0
-		problem = linked is Error then linked.Name else ""
-		clean = BrokenMethods(compiler, path, root, stamped = sourceStamps).Recover(problem, files, types, known, isTested)
+		broken = BrokenMethods(compiler, path, root, stamped = sourceStamps)
+		clean = broken.Recover(linked is Error then linked.Name else "", files, types, known, isTested and isQuiet is false)
 		return AnswerCache(List(Answer), isQuiet).Recover(value, clean, files, path)
 	started = Process.Elapsed
 	tested = isTested then TestTypes(linked.entries, path, isQuiet) else Answer(0, known, constants = cached)

@@ -34,15 +34,14 @@ Shorten(trace Text) Text
 		return Text.Combine(lines, "\n")
 	gap = "\t... (skipped " + (lines.Length - FirstTraceLines - LastTraceLines) + " lines)"
 	Text.Combine(lines.Slice(0, FirstTraceLines) + gap + lines.Slice(lines.Length - LastTraceLines, LastTraceLines), "\n")
-Clean(command Text, rest Texts) Texts slow
-	Command.Clean("build", ("Compiler/output/Clean/A.strict", ".", "full")).Last is "."
-	Command.Clean("test", ("Compiler/output/Clean", ".", "full")).Last is "full"
+Clean(rest Texts) Texts slow
+	Command.Clean(("Compiler/output/Clean/A.strict", ".", "full")).Last is "full"
 	if "full" is not in rest
 		return rest
 	folder = Directory.Exists(rest(0)) then rest(0) else Path(rest(0)).PathOnly.text
 	target = folder is "" then "." else folder
 	logger.Log("Removed " + Folders.Clean(target) + " files in the obj folders of " + target)
-	command is "build" then rest - "full" else rest
+	rest
 Message(command Text, rest Texts) Text slow
 	Command.Message("version", List(Text)).StartsWith(Version + " 20")
 	Command.Message("help", List(Text)).StartsWith("strict <file or Type> [arguments]  run")

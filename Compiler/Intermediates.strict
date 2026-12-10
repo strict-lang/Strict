@@ -55,7 +55,7 @@ Delet(path Text)
 			Process.Wait(0.1)
 	if File(path).Exists
 		return Error("FileNotDeleted: " + path)
-Replace(executable Text, target Text) Text
+Replace(executable Text, target Text, isFull = false) Text
 	Swapped.Save((".exe", ".old.exe", ".new.exe"), ("a", "b", "built")) is not Error
 	Intermediates.Replace("Compiler/output/Swapped.exe", "Compiler/output/Swapped.new.exe") is ""
 	Swapped.Read(".exe") is "built"
@@ -67,7 +67,7 @@ Replace(executable Text, target Text) Text
 	BinarySources.Recall("Compiler/output/Promoted/obj/Strict.sources", "Compiler/output/Promoted/strict.new.exe") is "7"
 	if Path(executable).FileName.RemoveExtension.text is "strict"
 		CodegenStamp(Path(executable).PathOnly.text).Promote(target)
-	refused = Refuse(executable, target)
+	refused = Refuse(executable, target, isFull)
 	if refused is not ""
 		return refused
 	old = Free(executable)
@@ -77,11 +77,13 @@ Replace(executable Text, target Text) Text
 		File(old).Rename(executable)
 	File(old).Delete
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
-Refuse(executable Text, target Text) Text
+Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	unrunnable = Unrunnable(executable, target)
-	refused = unrunnable is "" then Uncheck(executable, target) else unrunnable
-	refused is "" then Fixpoint(executable, target).Refusal(Process.Variable("STRICT_STAGE")) else refused
+	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
+		return unrunnable
+	refused = Uncheck(executable, target)
+	refused is "" then Fixpoint(executable, target, isFull).Refusal(Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	Intermediates.Unrunnable("Compiler/output/strict.exe", "Compiler/output/missing.new.exe").Length > 0
@@ -99,7 +101,7 @@ Uncheck(executable Text, target Text) Text slow
 	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
 	if changed.Length is 0
 		return ""
-	checks = GateChecks.Gate(Checks(changed))
+	checks = Checks(changed)
 	logger.Log(Checking(checks))
 	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes, checks)
 		if value.exitCode is not 0
