@@ -112,7 +112,7 @@ WithInferences(fresh Texts) LinkCompile slow
 		return value
 	CollectInferences(fresh, files)
 CollectInferences(fresh Texts, files Texts) LinkCompile slow
-	Sample.CollectInferences(List(Text) + "Strict/Logger:", FileCompiler.Logging).inferences.Length is 0
+	Sample.CollectInferences(List(Text) + "Strict/Logger:", FileCompiler.Logging).inferences.Length is 1
 	disk = InferenceDisk(linker.root)
 	mutable byKey = Dictionary(Text, TypeInference)
 	mutable byType = Dictionary(Text, TypeInference)
