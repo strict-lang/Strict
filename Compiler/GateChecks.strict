@@ -25,10 +25,18 @@ SiblingRefusal Text slow
 	for ExistingSiblings
 		if target is not "no.exe"
 			cmd = List(Text) + SiblingCommand(value, target)
-			result = Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, List(Text) + value).First
+			args = List(Text) + value
+			first = Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, args).First
+			isSlow = first.exitCode is not 0 and IsOnlySlow(first.Output + first.error)
+			result = isSlow then Process.RunTools(Intermediates.Shell, cmd, SiblingSeconds, args).First else first
 			if result.exitCode is not 0 and IsNewFailure(value, result.Output + result.error)
 				return SiblingReport(value, result.Output + result.error)
 	""
+IsOnlySlow(output Text) Boolean
+	Missing.IsOnlySlow("0 tests failed, 1 too slow")
+	Missing.IsOnlySlow("Test failed: x\n0 tests failed, 1 too slow") is false
+	Missing.IsOnlySlow("ok") is false
+	IssuesOf(output).Length is 0 and (output.IndexOf("too slow") >= 0 or output.IndexOf("exited with 124") >= 0)
 ExistingSiblings Texts
 	"Missing" is not in Missing.ExistingSiblings
 	for Siblings
