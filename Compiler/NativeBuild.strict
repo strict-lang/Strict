@@ -8,6 +8,7 @@ has isRecursive Boolean = true
 has isReleased Boolean = false
 has isFast Boolean = false
 has isEdited Boolean = false
+has isFull Boolean = false
 has gated List(TypeEntry) = List(TypeEntry)
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable module EmitModule = EmitModule.Counters
@@ -161,7 +162,7 @@ Link(base Text, tools Toolchain) Text slow
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
 	isReplaced = stage is "" and isSwapped and built.StartsWith("Built ")
-	problem = isReplaced then Intermediates.Replace(executable, target) else ""
+	problem = isReplaced then Intermediates.Replace(executable, target, isFull) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else "Could not replace ") + executable + ", " + problem + kept
 	problem is "" then built.Replace(target, stage is "" then executable else target) else failed

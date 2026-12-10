@@ -102,7 +102,7 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 	command = given.Length > 0 then given(0) else "help"
 	if FolderBuild(given).IsBare
 		return Answer(FolderBuild(given).Result, known)
-	rest = Command.Clean(command, Command.Root(command is in Command.Commands then Command.Rest(given) else given))
+	rest = Command.Clean(Command.Root(command is in Command.Commands then Command.Rest(given) else given))
 	message = Command.Message(command, rest)
 	if message is not ""
 		logger.Log(message)
