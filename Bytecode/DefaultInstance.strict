@@ -18,6 +18,9 @@ constant Computed = DefaultInstance(ValueCodegen(Owned.values, inference = Compu
 constant Counts = Scope(List(Text) + "Count", List(Text) + "Number")
 constant Counted = TypeInference(KnownTypes(Bags, methods = (Counts, Counts)), Bagged.values.inference.constants)
 constant Held = DefaultInstance(ValueCodegen(Counted, KnownTypes.NoMembers, CallTarget.Plain))
+constant Listing = TypeInference(KnownTypes(("Bag", "List"), Bags.members, (Counts, Counts), BagParameters), Bagged.values.inference.constants)
+constant Listed = DefaultInstance(ValueCodegen(Listing, KnownTypes.NoMembers, CallTarget.Plain))
+constant Several = Node("Member", "Count", Node("Identifier", "Bags"))
 constant Starter = "$Start"
 constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.HelloRun, Name = Starter))
 Call(node Node, block CodeBlock) CodeBlock
@@ -103,10 +106,12 @@ IsDetached(node Node, block CodeBlock) Boolean
 	Held.IsDetached(Plainly, CodeBlock.Empty) is false
 	Held.IsDetached(Counting, CodeBlock.Empty.Declare("Bag", "Bag")) is false
 	Held.IsDetached(Node("Member", "items", Counting.children), CodeBlock.Empty.Declare("Bag", "Bag")) is false
+	Listed.IsDetached(Several, CodeBlock.Empty.Declare("Bags", "Bags")) is false
 	if node.Kind is not in ("Member", "MethodCall") or node.children(0).Kind is not "Identifier"
 		return false
 	type = node.children(0).text
-	isMethod = values.inference.types.MethodsOf(type).TypeOf(node.text) is not ""
+	types = values.inference.types
+	isMethod = types.IsPlural(type) is false and types.MethodsOf(type).TypeOf(node.text) is not ""
 	isMethod and TypeEntry.ShortName(block.scope.TypeOf(type)) is type and IsReading(type, node.text) is false
 TypedReceiver(node Node) Node
 	DefaultInstance.TypedReceiver(Counting).children(0).Kind is "Type"
