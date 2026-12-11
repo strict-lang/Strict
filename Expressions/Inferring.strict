@@ -119,12 +119,14 @@ Refine(inference TypeInference) TypeInference
 	Aliased.Refine(Aliased.Raw).types.ShapeScope("User").TypeOf("Items") is "Items"
 	types = KnownTypes(inference.types, positions = FolderTypes(files, shapes).Positions(inference.types.names))
 	indexed = TypeInference(types, inference.constants)
-	mutable methods = List(Mutable(Scope))
 	mutable parameters = List(Mutable(Scope))
 	for shapes
-		methods.Add(InferScope(indexed, index))
 		parameters.Add(ResolveCheck.OverloadedMembers(types, shapes, types.members(index).types, types.parameters(index)))
-	TypeInference(KnownTypes(types, methods = methods, parameters = parameters), inference.constants)
+	TypeInference(KnownTypes(types, methods = InferScopes(indexed), parameters = parameters), inference.constants)
+InferScopes(indexed TypeInference) List(Scope)
+	Writing.InferScopes(Writing.Raw)(0).owner is "File"
+	for shapes
+		InferScope(indexed, index)
 InferScope(indexed TypeInference, index Number) Scope
 	Writing.InferScope(Writing.Raw, 0).owner is "File"
 	name = indexed.types.names(index)

@@ -60,11 +60,11 @@ At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet =
 	kept = isSameSet then current else KeepBase(files, current)
 	if kept.Length > 0
 		return kept
-	if files.Length >= InferenceDisk.MinimumFiles
-		project = Read(CachePath(files, true), files, stamps, false)
-		if project.Length > 0
-			return project
-	Load(files, stamps)
+	started = Process.Elapsed
+	project = files.Length >= InferenceDisk.MinimumFiles then Read(CachePath(files, true), files, stamps, false) else kept
+	known = project.Length > 0 then project else Load(files, stamps)
+	Phases.Report("Frontend / link cache read (" + known.Length + " types)", started)
+	known
 KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry) slow
 	Sample.KeepBase(FileCompiler.Logging + "App/Skip.strict", SampleKnown).Length is 1
 	baseFiles = Base(files)

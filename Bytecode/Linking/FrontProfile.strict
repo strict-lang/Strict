@@ -58,3 +58,10 @@ Tests(methods List(MethodEntry)) List(MethodEntry)
 	for methods
 		if value.Name.StartsWith(TestCodegen.Runner)
 			value
+Rewrite(disk InferenceDisk, update InferenceUpdate) TypeInference slow
+	FrontProfile.Rewrite(InferenceDisk.Sample, InferenceUpdate.Sample) is InferenceDisk.Logged
+	started = Process.Elapsed
+	computed = update.Compute
+	disk.Write(update.path, update.files, update.stamps, computed)
+	Phases.Report("Frontend / inference cache rewrite", started)
+	computed

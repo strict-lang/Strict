@@ -34,9 +34,7 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	leaves = Leaves(files)
 	if leaves.Length > 0
 		return Leaf(files, stamps, leaves)
-	computed = InferenceUpdate(path, files, stamps).Compute
-	Write(path, files, stamps, computed)
-	computed
+	FrontProfile.Rewrite(InferenceDisk(root), InferenceUpdate(path, files, stamps))
 ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
 	Sample.ChosenFiles("./B/Only.strict", SharedPair + "./B/Only.strict").First is "./B/Body.strict"
