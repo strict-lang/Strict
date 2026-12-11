@@ -171,10 +171,11 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	true
 Lower(base Text, tools Toolchain) Text slow
 	Sample.Lower("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
-	changed = Change(base, MlirSplit.Single + tools.Bitcode(""), tools.root, PartCache(tools.root).Stamp(tools))
+	parted = PartCache.Prefix(base, tools.cpu)
+	changed = Change(parted, MlirSplit.Single + tools.Bitcode(""), tools.root, PartCache(tools.root).Stamp(tools))
 	File(base + ".ll").Delete
 	shim = Lowering(tools)
-	shim.IsUsed(shim.Size(base, changed)) then shim.Lower(base, changed) else Translate(base, changed, tools)
+	shim.IsUsed(shim.Size(parted, changed)) then shim.Lower(parted, changed) else Translate(parted, changed, tools)
 Translate(base Text, changed Numbers, tools Toolchain) Text slow
 	Sample.Translate("Compiler/output/missing", List(Number), Toolchain.OnWindows) is ""
 	Sample.Translate("Compiler/output/missing", List(Number) + 0, Toolchain.OnWindows).StartsWith("mlir-opt failed")

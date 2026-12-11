@@ -159,8 +159,9 @@ PartsCompiled(base Text) Boolean
 	PtxCache("Compiler/output/Broken-0").Save("", "not llvm") is not Error
 	OnWindows.PartsCompiled("Compiler/output/Broken") is false
 	mutable compiling = List(Mutable(Text))
+	parted = PartCache.Prefix(base, cpu)
 	for Parts
-		part = base + "-" + value
+		part = parted + "-" + value
 		if File(part).Exists and File(part + ".o").Exists is false
 			compiling.Add(Bitcode(part))
 	for ToolRunner(Locate("clang")).ExecuteAll(compiling, "Host clang (" + compiling.Length + " jobs)")
@@ -168,13 +169,16 @@ PartsCompiled(base Text) Boolean
 			Logger.Log("clang failed (exit " + value.exitCode + "): " + value.Output + value.error)
 			return false
 	built = File(Executable(base))
-	PartCache(root).HasPublished(base, value, built.Exists then built.Modified else 0)
+	PartCache(root).HasPublished(parted, value, built.Exists then built.Modified else 0)
 PartObjects(base Text) Text
 	OnWindows.PartObjects("Compiler/output/missing") is ""
+	File("Compiler/output/Cpu.skylake-0.o").Write("o".Bytes) is not Error
+	Toolchain(Platform.Windows, ".", cpu = "skylake").PartObjects("Compiler/output/Cpu").IndexOf("Cpu.skylake-0.o") > 0
 	mutable parts = ""
+	parted = PartCache.Prefix(base, cpu)
 	for Parts
-		if File(base + "-" + value + ".o").Exists
-			parts = parts + " " + Quote(base + "-" + value + ".o")
+		if File(parted + "-" + value + ".o").Exists
+			parts = parts + " " + Quote(parted + "-" + value + ".o")
 	parts
 Lower(base Text, kept = "", parts = 1) Text
 	OnWindows.Lower("Compiler/output/missing").StartsWith("mlir-opt failed")

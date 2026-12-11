@@ -136,6 +136,10 @@ IsFresh(part Text, since Number) Boolean slow
 	PartCache(".").IsFresh(Fresh, File(Fresh + ".o").Modified + 1) is false
 	PartCache(".").IsFresh("Compiler/output/PartFresh/missing-0", 0) is false
 	File(part + ".o").Exists and File(part + ".o").Modified >= since
+Prefix(base Text, cpu Text) Text
+	PartCache.Prefix("obj/Sum", "native") is "obj/Sum"
+	PartCache.Prefix("obj/Sum", "x86-64-v3") is "obj/Sum.x86-64-v3"
+	base + (cpu is "native" then "" else "." + cpu)
 Stamp(tools Toolchain) Text
 	PartCache(".").Stamp(Toolchain.OnWindows).IndexOf("mlir-translate") > 0
 	PartCache(".").Stamp(Toolchain.OnWindows).StartsWith("\n// ")
