@@ -1,4 +1,5 @@
 has inference TypeInference
+has settled Scope = NoScope
 constant NoScope = Scope(List(Text), List(Text))
 constant NoScopes = (NoScope, NoScope)
 constant Aliasing = "constant a = "
@@ -9,6 +10,10 @@ constant Counting = ShapeTyping(ResolveCheck.Counting)
 constant Twice = TypeShape("Twice = number * 2")
 constant Next = Tokenizer("Next(add = 1) = number + add").Tokens
 constant Boxed = ShapeTyping(TypeInference(KnownTypes(("Box", "Item"), NoScopes, (Scope(("Sample", "Inner"), ("Box", "Item")), NoScope), NoScopes), Samples))
+constant Unsettled = "?"
+constant Planted = ShapeTyping(Boxed.inference, Scope("Box.Sample", "Number"))
+constant Emptied = ShapeTyping(Boxed.inference, Scope("Box.Sample", Unsettled))
+constant Seen = List(Text) + "Box.Sample"
 constant Swapped = ShapeTyping(Instantiation.Inferring)
 constant Making = TypeShape("has logger", "Made(name Text) Couple", "\tCouple(name, 2)")
 constant Plain = TypeShape("Made Text", "\t\"a\"")
@@ -20,8 +25,10 @@ InferTypes(shape TypeShape, scope Scope, typeName Text) Scope
 	Counting.InferTypes(TypeShape("constant a = 1"), KnownTypes.NoMembers, "Count").names.Length is 0
 	Counting.InferTypes(Twice, KnownTypes.NoMembers, "Count").TypeOf("Twice") is "Number"
 	mutable result = scope
+	mutable memo = settled
 	for shape.lines
-		result = TypedLine(shape, result, index, typeName)
+		memo = value.StartsWith("constant ") then Settle(memo, typeName, Tokenizer(value).Tokens(1)) else memo
+		result = ShapeTyping(inference, memo).TypedLine(shape, result, index, typeName)
 	result
 TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
 	Counting.TypedLine(Twice, KnownTypes.NoMembers, 0, "Count").TypeOf("Twice") is "Number"
@@ -95,6 +102,29 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 	node = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(3, tokens.Length), NoScope, current)
 	own = node.Kind is in ("Call", "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
 	node.Kind is in ("MethodCall", "Member", "Binary", "List", "Call") then Infer(node, typeName, known, visited) else own
+Recall(definition Text, owner Text, visited Texts) Text
+	Boxed.Recall("Box(3).Inner", "Box", Seen) is "Item"
+	Planted.Recall("Box(3).Inner", "Box", Seen) is "Number" and Emptied.Recall("Box(3).Inner", "Box", Seen) is ""
+	memo = settled.TypeOf(visited.Last)
+	if memo is ""
+		return ChainType(Tokenizer(Aliasing + definition).Tokens, owner, NoScope, visited)
+	memo is Unsettled then "" else memo
+Settle(memo Scope, owner Text, name Text, visited Texts = List(Text)) Scope
+	Boxed.Settle(NoScope, "Box", "Sample").TypeOf("Box.Sample") is "Item"
+	Boxed.Settle(NoScope, "Box", "Missing").names.Length is 0
+	Boxed.Settle(NoScope, "Box", "Sample", Seen).names.Length is 0
+	key = owner + "." + name
+	definition = inference.ConstantOf(owner, name)
+	if definition is "" or key is in visited or memo.TypeOf(key) is not ""
+		return memo
+	tokens = Tokenizer(Aliasing + definition).Tokens
+	mutable known = memo
+	for tokens
+		known = index > 2 and tokens(index - 1) is not "." then Settle(known, owner, value, visited + key) else known
+		if index + 2 < tokens.Length and tokens(index + 1) is "."
+			known = Settle(known, value, tokens(index + 2), visited + key)
+	type = ShapeTyping(inference, known).ChainType(tokens, owner, NoScope, visited + key)
+	known.With(key, type is "" then Unsettled else type)
 Infer(node Node, typeName Text, known Scope, visited Texts = List(Text)) Text
 	Chained.Infer(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
 	Chained.Expand(Node("Identifier", "x"), "User") is Node("Identifier", "x")
@@ -102,9 +132,7 @@ Infer(node Node, typeName Text, known Scope, visited Texts = List(Text)) Text
 	Chained.Infer(Parser(Tokenizer("Box.Sample.Weight").Tokens).Parse, "User", KnownTypes.NoMembers) is "Number"
 	alias = node.Kind is "Member" then inference.ConstantOf(node.children(0).text, node.text) else ""
 	key = node.Kind is "Member" then node.children(0).text + "." + node.text else ""
-	isSeen = alias is "" or key is in visited
-	next = visited + key
-	chained = isSeen then "" else ChainType(Tokenizer(Aliasing + alias).Tokens, node.children(0).text, NoScope, next)
+	chained = alias is "" or key is in visited then "" else Recall(alias, node.children(0).text, visited + key)
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
 	chained is "" then inference.TypeOf(Expand(node, typeName, visited), NoScope, current) else chained
 Expand(node Node, typeName Text, visited Texts = List(Text)) Node
@@ -116,7 +144,7 @@ Expand(node Node, typeName Text, visited Texts = List(Text)) Node
 	key = owner + "." + node.text
 	isAllowed = inference.types.IsKnown(owner) and key is not in visited
 	definition = isAllowed then inference.ConstantOf(owner, node.text) else ""
-	typed = definition is "" then "" else ChainType(Tokenizer(Aliasing + definition).Tokens, owner, NoScope, visited + key)
+	typed = definition is "" then "" else Recall(definition, owner, visited + key)
 	if typed is not ""
 		return Node("Type", typed)
 	isTyped = ConstantCalls(inference).IsTypeReceiver(node, NoScope, inference.types.ShapeScope(typeName))
