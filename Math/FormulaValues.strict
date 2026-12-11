@@ -1,0 +1,94 @@
+has Cells Numbers
+has Data Numbers
+constant Sample = FormulaValues.Of(FormulaBatch.Sample)
+constant Turned = FormulaBatch(FormulaBatch.Listing, nodes = (0, 0, 0, -1, 0, 0, 0, -1, 2, 36, 1, 2), ends = (1, 3))
+constant Broken = FormulaBatch(FormulaBatch.Sample, nodes = FormulaRun.Numbers + FormulaRun.Gone, ends = (1, 6))
+constant Kept = (1, 2, 3, 4, 5, 2)
+Of(batch FormulaBatch) FormulaValues
+	Sample.Cells is (1, 6, 0, 1, 2, 0, 1, 6, 0, 1, 9, 0, 1, 2, 0, 1, 5, 0, -1, 0, 0, -1, 0, 0)
+	Sample.Data.Length is 0
+	FormulaValues.Of(Turned).Cells is (3, 0, 4, 3, 4, 2, 3, 6, 4, 3, 10, 2)
+	FormulaValues.Of(Turned).Data is Kept + (4, 3, 2, 1, 2, 5)
+	FormulaValues.Of(Broken).Cells is (3, 0, 4, 3, 4, 2, 0, 0, 0, 0, 0, 0)
+	FormulaValues.Of(Broken).Data is Kept
+	FormulaValues.Of(FormulaBatch(FormulaBatch.Sample, nodes = FormulaRun.Lost, ends = 3)).Cells is (0, 0, 0, 0, 0, 0)
+	FormulaValues.Of(FormulaBatch(FormulaTyping.Lone, nodes = FormulaTyping.Yes)).Cells is (2, 1, 0, 2, 1, 0)
+	FormulaValues.Of(FormulaBatch(FormulaBatch.Sample, cells = List(Number))).Cells.Length is 0
+	kinds = Kinds(batch)
+	scalars = Scalars(batch, kinds)
+	lists = Lists(batch, kinds)
+	sorts = Sorts(kinds, scalars, lists, batch.Count)
+	lengths = Lengths(lists)
+	FormulaValues(Layout(sorts, Firsts(sorts, scalars, Starts(lengths)), lengths), Pool(lists))
+Kinds(batch FormulaBatch) Numbers
+	FormulaValues.Kinds(FormulaBatch.Sample) is (1, 1, 1, 0)
+	FormulaValues.Kinds(Turned) is (3, 3)
+	sorts = batch.Sorts
+	for batch.ends
+		batch.Outcome(index, sorts)
+Scalars(batch FormulaBatch, kinds Numbers) Numbers
+	FormulaValues.Scalars(FormulaBatch.Sample, (1, 1, 1, 0)) is (6, 2, 6, 9, 2, 5, 0, 0)
+	FormulaValues.Scalars(Turned, (3, 3)) is (0, 0, 0, 0)
+	for kinds.Length * batch.Count
+		Scalar(batch, kinds, index)
+Scalar(batch FormulaBatch, kinds Numbers, cell Number) Number
+	FormulaValues.Scalar(FormulaBatch.Sample, (1, 1, 1, 0), 3) is 9
+	FormulaValues.Scalar(FormulaBatch.Sample, (1, 1, 1, 0), 6) is 0
+	candidate = (cell / batch.Count).Floor
+	isNumber = kinds(candidate) is 1 or kinds(candidate) is 2
+	isNumber then FormulaRun(batch, cell % batch.Count).Scalar(batch.ends(candidate) - 1, 0, 0, 0) else 0
+Lists(batch FormulaBatch, kinds Numbers) List(Numbers)
+	FormulaValues.Lists(Turned, (3, 3)) is ((1, 2, 3, 4), (5, 2), (4, 3, 2, 1), (2, 5))
+	FormulaValues.Lists(FormulaBatch.Sample, (1, 1, 1, 0)).Length is 8
+	FormulaValues.Lists(FormulaBatch.Sample, (1, 1, 1, 0)).First.Length is 0
+	for kinds.Length * batch.Count
+		Find(batch, kinds, index)
+Find(batch FormulaBatch, kinds Numbers, cell Number) Numbers
+	FormulaValues.Find(Turned, (3, 3), 3) is (2, 5)
+	FormulaValues.Find(Turned, (3, 0), 3).Length is 0
+	candidate = (cell / batch.Count).Floor
+	if kinds(candidate) is not 3
+		return List(Number)
+	FormulaRun(batch, cell % batch.Count).Collect(batch.ends(candidate) - 1, 0, 0, 0)
+Sorts(kinds Numbers, scalars Numbers, lists List(Numbers), rows Number) Numbers
+	FormulaValues.Sorts((3, 2), (0, 1), ((4, 5), (6)), 1) is (3, 2)
+	FormulaValues.Sorts(0, (0, 0), ((4, 5), (6)), 2) is (-1, -1)
+	FormulaValues.Sorts(1, (5, FormulaOperation.Failed), ((4, 5), (6)), 2) is (1, 0)
+	for scalars
+		Kind(kinds((index / rows).Floor), value, lists(index))
+Kind(kind Number, number Number, found Numbers) Number
+	FormulaValues.Kind(0, 0, List(Number)) is -1
+	FormulaValues.Kind(1, 5, List(Number)) is 1 and FormulaValues.Kind(2, 0, List(Number)) is 2
+	FormulaValues.Kind(1, FormulaOperation.Failed, List(Number)) is 0
+	FormulaValues.Kind(3, 0, (1, 2)) is 3 and FormulaValues.Kind(3, 0, List(Number)) is 3
+	FormulaValues.Kind(3, 0, FormulaOperation.Lost) is 0
+	isLost = kind is 3 then FormulaOperation.IsLost(found) else number.IsFinite is false
+	kind is 0 then Number.NotFound else isLost then 0 else kind
+Lengths(lists List(Numbers)) Numbers
+	FormulaValues.Lengths(((1, 2), (3), FormulaOperation.Lost, (4, 5))) is (2, 1, 0, 2)
+	for lists
+		FormulaOperation.IsLost(value) then 0 else value.Length
+Starts(lengths Numbers) Numbers
+	FormulaValues.Starts((2, 0, 3, 1)) is (0, 2, 2, 5)
+	FormulaValues.Starts(List(Number)).Length is 0
+	mutable start = 0
+	for lengths
+		start = start + value
+		start - value
+Firsts(sorts Numbers, scalars Numbers, starts Numbers) Numbers
+	FormulaValues.Firsts((3, 2, 0, -1, 1), (0, 1, 7, 0, 5), (0, 2, 2, 2, 2)) is (0, 1, 0, 0, 5)
+	FormulaValues.Firsts((1, 3), (4, 0), (0, 6)) is (4, 6)
+	for sorts
+		value is 3 then starts(index) else value > 0 then scalars(index) else 0
+Layout(sorts Numbers, firsts Numbers, lengths Numbers) Numbers
+	FormulaValues.Layout((3, 2), (0, 1), (2, 0)) is (3, 0, 2, 2, 1, 0)
+	FormulaValues.Layout(List(Number), List(Number), List(Number)).Length is 0
+	for sorts.Length * 3
+		cell = (index / 3).Floor
+		index % 3 is 0 then sorts(cell) else index % 3 is 1 then firsts(cell) else lengths(cell)
+Pool(lists List(Numbers)) Numbers
+	FormulaValues.Pool(((1, 2), (3), (4, 5))) is (1, 2, 3, 4, 5)
+	FormulaValues.Pool(((1, 2), FormulaOperation.Lost, (4, 5))) is (1, 2, 4, 5)
+	for found, number in lists, found
+		if number.IsFinite
+			number
