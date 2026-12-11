@@ -70,7 +70,7 @@ Compile(type Text, methods Texts) TypeEntry slow
 	Sample.Compile("Strict/Bytecode/Binary/Crc", List(Text)).methods.Length is 0
 	Housed.Home("Strict/Logger", ("Run", "from")).methods.Length is 1
 	Housed.Home("Strict/Logger", List(Text) + "from").Name is "Strict/Logger"
-	Generate(type, Prepare(type, methods), methods)
+	Generate(type, Prepare(type, methods), methods, InferenceOf(type))
 Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
 	File("Compiler/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
@@ -93,9 +93,9 @@ IsOptimized(type Text) Boolean
 	Sample.IsOptimized("Strict/Logger") and Unoptimized.IsOptimized("Strict/Logger")
 	Unoptimized.IsOptimized("Strict/Bytecode/FileCompiler(Number)") is false
 	linker.main.isOptimizing or type.StartsWith(linker.main.fullName + "(") is false
-Generate(type Text, lines Texts, methods Texts) TypeEntry
-	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text)).Name is "Strict/Logger"
-	generator = TypeCodegen(type, lines, InferenceOf(type), linker.main.typeNames, IsOptimized(type))
+Generate(type Text, lines Texts, methods Texts, inference TypeInference) TypeEntry
+	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text), Linker.Sample.main.inference).Name is "Strict/Logger"
+	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type))
 	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
 InferenceOf(type Text) TypeInference slow
 	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference

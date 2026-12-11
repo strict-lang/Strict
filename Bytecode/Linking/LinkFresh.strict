@@ -2,6 +2,7 @@ has round LinkRound
 has earliest Dictionary(Text, Number)
 has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Nothing = Dictionary(Text, TypeEntry)
+constant Unknown = BinaryLinks.Unknown
 constant Unplaced = Dictionary(Text, Number)
 constant Earliest = Dictionary(("Strict/Logger", 0))
 constant Logging = List(Text) + "Strict/Logger:"
@@ -50,7 +51,12 @@ Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)
 	for fresh
 		type = Signature(value).Type
 		absent = absents(index)
-		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
+		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent, Infer(compile, type)) else Unknown
+Infer(compile LinkCompile, type Text) TypeInference
+	Single.Infer(LinkCompile.Sample, "Strict/Logger") is Linker.Sample.main.inference
+	constant empty = LinkCompile(Linker.Sample, Dictionary(("Strict/Logger", TypeInference.NoInference)))
+	Single.Infer(empty, "Strict/Logger") is TypeInference.NoInference
+	type is in compile.inferences then compile.inferences(type) else compile.linker.main.inference
 Compile LinkCompile
 	LinkCompile(round.linker)
 IsReady(compile LinkCompile, signature Text, absent Texts) Boolean
@@ -65,25 +71,6 @@ Probe(signed Texts, positions Dictionary(Text, Number)) Texts
 	for signed
 		if value is not in positions and Covering(value) is ""
 			value
-Read(fresh Texts) List(Texts) slow
-	Single.Read(Logging).First.Length > 0
-	Twice.Read(List(Text) + "Strict/Logger:Log").Length is 1
-	compile = LinkCompile(round.linker)
-	mutable read = List(Mutable(Texts))
-	for fresh
-		type = Signature(value).Type
-		wanted = Want(value)
-		read.Add(compile.IsCompiled(type, wanted) then compile.Prepare(type, compile.Absent(type, wanted)) else List(Text))
-	read
-Generating(fresh Texts, read List(Texts)) List(TypeEntry)
-	Single.Generating(Logging, List(Texts) + List(Text)).First.Name is "Strict/Logger"
-	Homing.Generating(List(Text) + "Strict/Logger:Run", List(Texts) + List(Text)).First is BinaryLinks.Unknown
-	compile = LinkCompile(round.linker)
-	for fresh
-		type = Signature(value).Type
-		wanted = Want(value)
-		absent = compile.Absent(type, wanted)
-		compile.IsCompiled(type, wanted) then compile.Generate(type, read(index), absent) else BinaryLinks.Unknown
 Compile(signature Text) TypeEntry slow
 	Twice.Compile("Strict/Logger:Log").methods.Length is 1
 	LinkCompile(round.linker).Compiling(Signature(signature).Type, Want(signature))
