@@ -13,9 +13,10 @@ constant AliasMaker = TypeShape("has number Number", "Make(text Text) Item", "\t
 constant AliasHolder = TypeShape("has number Number", "constant First = Maker.Make(\"a\")", "constant Items = (First, Item(2))")
 constant AliasShapes = (AliasMaker, AliasHolder, TypeShape("has number Number", "constant Items = Holder.Items"))
 constant Aliased = Inferring(("Maker.strict", "Holder.strict", "User.strict"), AliasShapes, List(Text))
-constant Clocked = (TypeShape("mutable count Number", "has deadline = Unlimited", "constant Unlimited = 1000000000000"), TypeShape("has deadline = Clock.Unlimited"))
+constant Clocked = (TypeShape("mutable count Number", "has deadline = Unlimited", "constant Unlimited = 1000000000000", "Now(zone Number) Number", "\tzone"), TypeShape("has deadline = Clock.Unlimited"))
 constant Deadlined = Inferring(("Clock.strict", "Context.strict"), Clocked, List(Text))
 constant Timed = ("Clock", "Context")
+constant Asking = TypeShape("Ask(limit = Clock.Now(1)) Number", "\tlimit")
 constant Waiting = TypeShape("Wait(limit = Clock.Unlimited) Number", "\tlimit")
 Raw TypeInference
 	Deadlined.Raw.types.MembersOf("Clock").TypeOf("deadline") is "Number"
@@ -59,11 +60,22 @@ Resolve(shape TypeShape, default Text, names Texts) Text
 	Deadlined.Resolve(Clocked(0), "Unlimited", Timed) is "Number"
 	Deadlined.Resolve(Clocked(1), "Clock.Unlimited", Timed) is "Number"
 	Deadlined.Resolve(Clocked(1), "Clock.Missing", Timed) is ""
+	Deadlined.Resolve(Clocked(1), "Clock.Now(", Timed) is "Number"
 	Deadlined.Resolve(Clocked(1), "", Timed) is ""
 	dot = default.IndexOf(".")
 	position = dot > 0 then names.Index(default.Substring(0, dot)) else -1
 	named = default.Substring(dot + 1, default.Length - dot - 1)
-	dot < 0 then ConstantType(shape, default) else position < 0 then "" else ConstantType(shapes(position), named)
+	dot < 0 then ConstantType(shape, default) else position < 0 then "" else Find(shapes(position), named)
+Find(shape TypeShape, name Text) Text
+	Deadlined.Find(Clocked(0), "Now(") is "Number" and Deadlined.Find(Clocked(0), "Unlimited") is "Number"
+	Deadlined.Find(Clocked(0), "Missing(") is ""
+	if name.EndsWith("(") is false
+		return ConstantType(shape, name)
+	for shape.lines
+		if value.StartsWith(name) and shape.IsMethodHeader(value)
+			returned = HeaderTokens(Tokenizer(value).Tokens).ReturnType
+			return returned is "None" then "" else returned
+	""
 ConstantType(shape TypeShape, name Text) Text
 	Deadlined.ConstantType(Clocked(0), "Unlimited") is "Number" and Deadlined.ConstantType(Clocked(0), "count") is ""
 	Defaults(shape.lines).ConstantType(name)
@@ -74,13 +86,15 @@ Parameters(shape TypeShape, methods Scope, members Scope, names Texts) Scope
 Extend(shape TypeShape, methods Scope, names Texts) Scope
 	Deadlined.Extend(Waiting, Waiting.MethodScope, Timed).TypeOf("Clock.Unlimited") is "Number"
 	Deadlined.Extend(Clocked(0), Clocked(0).MethodScope, Timed) is Clocked(0).MethodScope
+	Deadlined.Extend(Asking, Asking.MethodScope, Timed).TypeOf("Clock.Now(") is "Number"
 	mutable scope = methods
 	for shape.lines
 		if value.IndexOf(" = ") > 0 and shape.IsMethodHeader(value)
 			tokens = Tokenizer(value).Tokens
 			for tokens
 				if value is "=" and index + 3 < tokens.Length and tokens(index + 2) is "."
-					given = tokens(index + 1) + "." + tokens(index + 3)
+					call = index + 4 < tokens.Length and tokens(index + 4) is "(" then "(" else ""
+					given = tokens(index + 1) + "." + tokens(index + 3) + call
 					scope = scope.With(given, Resolve(shape, given, names))
 	scope
 Skips(shape TypeShape, names Texts) Texts

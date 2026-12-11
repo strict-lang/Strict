@@ -31,16 +31,23 @@ WithModifiers(entries Scope) Scope
 ParameterTypes Texts
 	HeaderEntries(HeaderTokens(Tokenizer("A(x o, y = o)").Tokens), Scope("o", "N")).ParameterTypes is ("o", "N")
 	HeaderEntries(HeaderTokens(Tokenizer("A(y = O.Limit)").Tokens), Scope("O.Limit", "N")).ParameterTypes is ("N")
+	HeaderEntries(HeaderTokens(Tokenizer("A(y = O.Get(1))").Tokens), Scope("O.Get(", "N")).ParameterTypes is ("N")
 	Pair.Parameters.TypeOf("A") is "x,y"
 	Pair.Parameters.TypeOf("A types") is "Number,Text"
 	HeaderEntries(HeaderTokens(Tokenizer("A(x = Range(0, 2))").Tokens)).Default(2) is ("Range", "(", "0", ",", "2", ")")
 	HeaderEntries(HeaderTokens(Tokenizer("A(x B(c = 1) = d)").Tokens)).Default(2) is ("d")
 	for header.ParameterTypes
 		position = header.ParameterPosition(header.ParameterNames(index))
-		given = header.tokens(position + 1) is "=" then Text.Combine(Default(position), "") else ""
+		given = header.tokens(position + 1) is "=" then Key(Default(position)) else ""
 		foreign = methods.TypeOf(given)
 		inferred = foreign is "" and given is not "" then methods.TypeOf(value) else foreign
 		inferred is "" then value else inferred
+Key(tokens Texts) Text
+	Adding.Key(("O", ".", "Get", "(", "1", ")")) is "O.Get(" and Adding.Key(("O", ".", "Limit")) is "O.Limit"
+	Adding.Key(("O", ".", "Get", "(", "1", ")", ".", "Length")) is "O.Get(1).Length"
+	isCall = tokens.Length > 4 and tokens(1) is "." and tokens(3) is "("
+	isWhole = isCall and Monotone.InX.Matching(tokens, 3) is tokens.Length - 1
+	isWhole then tokens(0) + "." + tokens(2) + "(" else Text.Combine(tokens, "")
 ResolvedTypes(parameters Scope) Texts
 	Pair.ResolvedTypes(Scope(("A", "A types"), ("x,y", "Combat/A,Text"))) is ("Combat/A", "Text")
 	Pair.ResolvedTypes(KnownTypes.NoMembers) is ("Number", "Text")
