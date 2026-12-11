@@ -15,6 +15,8 @@ constant AliasShapes = (AliasMaker, AliasHolder, TypeShape("has number Number", 
 constant Aliased = Inferring(("Maker.strict", "Holder.strict", "User.strict"), AliasShapes, List(Text))
 constant Clocked = (TypeShape("mutable count Number", "has deadline = Unlimited", "constant Unlimited = 1000000000000"), TypeShape("has deadline = Clock.Unlimited"))
 constant Deadlined = Inferring(("Clock.strict", "Context.strict"), Clocked, List(Text))
+constant Timed = ("Clock", "Context")
+constant Waiting = TypeShape("Wait(limit = Clock.Unlimited) Number", "\tlimit")
 Raw TypeInference
 	Deadlined.Raw.types.MembersOf("Clock").TypeOf("deadline") is "Number"
 	Deadlined.Raw.types.MembersOf("Context").TypeOf("deadline") is "Number"
@@ -34,8 +36,8 @@ Raw TypeInference
 		constants.Add(value.ConstantScope)
 	TypeInference(KnownTypes(names, members, methods, CrossChanges(names, shapes).Settle(parameters)), constants)
 TypeMembers(shape TypeShape, names Texts) Scope
-	Deadlined.TypeMembers(Clocked(0), ("Clock", "Context")).types is ("Number", "Number")
-	Deadlined.TypeMembers(Clocked(1), ("Clock", "Context")).types is ("Number")
+	Deadlined.TypeMembers(Clocked(0), Timed).types is ("Number", "Number")
+	Deadlined.TypeMembers(Clocked(1), Timed).types is ("Number")
 	scope = shape.MemberScope
 	mutable types = List(Mutable(Text))
 	for scope.types
@@ -54,10 +56,10 @@ DefaultOf(shape TypeShape, member Text) Text
 			return tokens(3) + "." + tokens(5)
 	""
 Resolve(shape TypeShape, default Text, names Texts) Text
-	Deadlined.Resolve(Clocked(0), "Unlimited", ("Clock", "Context")) is "Number"
-	Deadlined.Resolve(Clocked(1), "Clock.Unlimited", ("Clock", "Context")) is "Number"
-	Deadlined.Resolve(Clocked(1), "Clock.Missing", ("Clock", "Context")) is ""
-	Deadlined.Resolve(Clocked(1), "", ("Clock", "Context")) is ""
+	Deadlined.Resolve(Clocked(0), "Unlimited", Timed) is "Number"
+	Deadlined.Resolve(Clocked(1), "Clock.Unlimited", Timed) is "Number"
+	Deadlined.Resolve(Clocked(1), "Clock.Missing", Timed) is ""
+	Deadlined.Resolve(Clocked(1), "", Timed) is ""
 	dot = default.IndexOf(".")
 	position = dot > 0 then names.Index(default.Substring(0, dot)) else -1
 	named = default.Substring(dot + 1, default.Length - dot - 1)
@@ -67,7 +69,20 @@ ConstantType(shape TypeShape, name Text) Text
 	Defaults(shape.lines).ConstantType(name)
 Parameters(shape TypeShape, methods Scope, members Scope, names Texts) Scope
 	Implementing.Parameters(Mocking(1), Mocking(1).MethodScope, Mocking(1).MemberScope, Mocks).TypeOf("from") is "platform"
-	Defaults(shape.lines).Of(methods, members, shape.ConstructorNames(members, Skips(shape, names)))
+	Deadlined.Parameters(Waiting, Waiting.MethodScope, Waiting.MemberScope, Timed).TypeOf("Wait types") is "Number"
+	Defaults(shape.lines).Of(Extend(shape, methods, names), members, shape.ConstructorNames(members, Skips(shape, names)))
+Extend(shape TypeShape, methods Scope, names Texts) Scope
+	Deadlined.Extend(Waiting, Waiting.MethodScope, Timed).TypeOf("Clock.Unlimited") is "Number"
+	Deadlined.Extend(Clocked(0), Clocked(0).MethodScope, Timed) is Clocked(0).MethodScope
+	mutable scope = methods
+	for shape.lines
+		if value.IndexOf(" = ") > 0 and shape.IsMethodHeader(value)
+			tokens = Tokenizer(value).Tokens
+			for tokens
+				if value is "=" and index + 3 < tokens.Length and tokens(index + 2) is "."
+					given = tokens(index + 1) + "." + tokens(index + 3)
+					scope = scope.With(given, Resolve(shape, given, names))
+	scope
 Skips(shape TypeShape, names Texts) Texts
 	Implementing.Skips(Mocking(1), Mocks) is ("Checker")
 	Bounded.Skips(Mocking(1), Mocks) is ("Checker")
