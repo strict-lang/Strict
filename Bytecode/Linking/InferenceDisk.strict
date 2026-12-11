@@ -9,11 +9,11 @@ constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
 constant OldFile = "./obj/OldCompiler.inference"
 constant CutFile = "./obj/Cut.inference"
-constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)).bytes
-constant BadHeader = ByteEncoder.Empty.SevenBits((Version, BinarySources.CompilerStamp, 3, 0, 1, 2, 3)).bytes
+constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3)).bytes
+constant BadHeader = ByteEncoder.Empty.SevenBits((Version, FrontendStamp.Current, 3, 0, 1, 2, 3)).bytes
 constant BadStamps = (BadHeader.Length, 0, 0, 0) + BadHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
 constant TenFiles = Directory.Files(".", "*.strict").Slice(0, 10)
-constant V1Meta = (1, BinarySources.CompilerStamp, 10, 0) + BinarySources(TenFiles).Stamped.stamps
+constant V1Meta = (1, FrontendStamp.Current, 10, 0) + BinarySources(TenFiles).Stamped.stamps
 constant V1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + V1Meta).bytes
 constant SharedPair = ("./A/Body.strict", "./B/Body.strict")
 constant Sized = List(Text) + "./Math/Size.strict"
@@ -136,7 +136,7 @@ Combine(files Texts, names Texts, head List(Scopes), types KnownTypes) KnownType
 	Sample.Combine(List(Text), List(Text), (List(Scope), List(Scope), List(Scope)), Empty.types).names.Length is 0
 	positions = FolderTypes(files).Positions(names)
 	KnownTypes(names, head(0) + types.members, head(1) + types.methods, head(2) + types.parameters, positions)
-CachePath(files Texts, stamp Number = BinarySources.CompilerStamp) Text
+CachePath(files Texts, stamp Number = FrontendStamp.Current) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Inference_3_")
 	Sample.CachePath(FileCompiler.Logging, 1) is not Sample.CachePath(FileCompiler.Logging, 2)
 	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + "_" + stamp + ".inference"
@@ -153,7 +153,7 @@ Unpack(bytes Numbers, size Number, files Texts, stamps Numbers) TypeInference
 	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging.Reverse, (1, 2, 3)).types.names.Length is 0
 	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	meta = ByteEncoder(bytes.Slice(4, size)).Integers
-	isHead = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	isHead = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
 	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
 		return Empty
 	if meta.Slice(4, meta(2)) is not stamps
@@ -191,7 +191,7 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Sample.Read(OldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Directory.Create(root + "/obj")
 	mutable texts = files + inference.types.names
-	base = (Version, BinarySources.CompilerStamp, files.Length, inference.types.names.Length)
+	base = (Version, FrontendStamp.Current, files.Length, inference.types.names.Length)
 	mutable counts = base + stamps + LinkSignature(files).Sigs
 	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
 		counts = counts + (value.names.Length, value.types.Length)

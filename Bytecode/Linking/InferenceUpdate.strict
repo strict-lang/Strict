@@ -2,7 +2,7 @@ has path Text
 has files Texts
 has stamps Numbers
 constant Sample = InferenceUpdate(InferenceDisk.SampleFile, FileCompiler.Logging, (1, 2, 3))
-constant SampleMeta = (4, BinarySources.CompilerStamp, 3, 0, 1, 2, 3, 0, 0, 0)
+constant SampleMeta = (4, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
 constant Zero = List(Number) + 0
 constant SampleHeader = ByteEncoder.Empty.SevenBits(SampleMeta).bytes
 constant SampleBytes = (SampleHeader.Length, 0, 0, 0) + SampleHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
@@ -14,7 +14,7 @@ Compute TypeInference slow
 Unpack(bytes Numbers, size Number) TypeInference
 	Sample.Unpack(SampleBytes, SampleHeader.Length) is InferenceDisk.Logged
 	meta = ByteEncoder(bytes.Slice(4, size)).Integers
-	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is BinarySources.CompilerStamp
+	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
 	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
 		return ResolveCheck.Inference(files)
 	changed = FindChanged(meta.Slice(4, meta(2)))

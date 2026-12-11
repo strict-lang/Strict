@@ -1,0 +1,11 @@
+has executable Text
+constant Current = FrontendStamp(Process.Current.executable).Value
+constant Built = "Compiler/output/Frontend/strict.exe"
+constant Ready = Directory.Create("Compiler/output/Frontend/obj") is not Error and File(Built).Write("built") is not Error
+Value Number
+	FrontendStamp("Compiler/output/Missing/strict.exe").Value is 0
+	Ready and File("Compiler/output/Frontend/obj/Strict.frontend").Write("7\n" + File(Built).Modified) is not Error
+	FrontendStamp(Built).Value is 7
+	folder = Path(executable).PathOnly.text
+	recorded = BinarySources.Recall((folder is "" then "." else folder) + "/obj/Strict.frontend", executable)
+	recorded is "" then BinarySources.Identify(executable) else recorded to Number

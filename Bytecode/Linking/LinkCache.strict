@@ -12,7 +12,7 @@ constant StrictPrefix = "Strict/"
 constant SampleLogger = TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
 constant SampleKnown = Dictionary(("Strict/Logger:", SampleLogger), ("Strict/Skip:", TypeEntry(TypeEntry.CharacterEntry, Name = "Strict/Skip")))
 constant SubEntry = TypeEntry(TypeEntry.CharacterEntry, Name = "App/Other/Supply")
-constant Meta = (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3, 0, 0, 0)
+constant Meta = (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3, 0, 0, 0)
 constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + Meta).bytes
 constant Many = FileCompiler.Logging + InferenceDisk.TenFiles
 constant ManySigned = LinkSignature(Many).Sign(BinarySources(Many).Stamped.stamps, List(Text) + "Text")
@@ -33,7 +33,7 @@ Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, Ty
 	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
 	pos = 1 + decoder.stream(0)
 	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
-	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
 	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length * 2 + meta(3)
 		return Dictionary(Text, TypeEntry)
 	if decoder.names.Slice(0, files.Length) is not files or isExact and meta.Slice(4, files.Length) is not stamps
@@ -103,7 +103,7 @@ StoredCount(path Text, files Texts, stamps Numbers) Number slow
 	decoder = EntryDecoder.Of(bytes.Slice(4, headerLength))
 	pos = 1 + decoder.stream(0)
 	meta = decoder.stream.Slice(pos, decoder.stream.Length - pos)
-	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is BinarySources.CompilerStamp
+	isSame = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
 	if isSame is false or meta(2) is not files.Length or meta.Length < 4 + files.Length * 2 + meta(3)
 		return 0
 	decoder.names.Slice(0, files.Length) is files and meta.Slice(4, files.Length) is stamps then meta(3) else 0
@@ -204,11 +204,11 @@ KeepValid(entries Dictionary(Text, TypeEntry), invalid Dictionary(Text, Boolean)
 	result
 Header(texts Texts, stamps Numbers, lengths Numbers, sigs = List(Number)) Numbers
 	filesCount = texts.Length - lengths.Length
-	counts = (Version, BinarySources.CompilerStamp, filesCount, lengths.Length) + stamps + sigs + lengths
+	counts = (Version, FrontendStamp.Current, filesCount, lengths.Length) + stamps + sigs + lengths
 	header = ByteEncoder.Empty.SevenBits(EntryNames(texts).Integers + counts).bytes
 	size = header.Length
 	(size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256) + header
-CachePath(files Texts, isProject = false, stamp Number = BinarySources.CompilerStamp) Text
+CachePath(files Texts, isProject = false, stamp Number = FrontendStamp.Current) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Links_3_")
 	Sample.CachePath(FileCompiler.Logging, false, 1) is not Sample.CachePath(FileCompiler.Logging, false, 2)
 	Sample.CachePath(FileCompiler.Logging, true).StartsWith("./obj/Project_3_")
