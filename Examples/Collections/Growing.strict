@@ -47,3 +47,12 @@ Walked(names Texts) Texts
 	for names
 		all = all + value.Split("/").Last
 	all
+Kept(count Number) Numbers
+	Growing.Kept(3) is (0, 1, 2, 3, 0, 1, 2)
+	Growing.Kept(40).Length is 81
+	mutable numbers = List(Mutable(Number))
+	for count
+		numbers.Add(index)
+	saved = numbers
+	numbers.Add(count)
+	numbers + saved

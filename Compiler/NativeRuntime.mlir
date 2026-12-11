@@ -14017,7 +14017,7 @@
   }
   // inside a pool job other threads may hold the newest version of a list too: it only grows or changes in place when
   // this thread made its holder in this job
-  func.func private @strict_list_mine(%list: f64, %newest: i1) -> i1 {
+  func.func private @strict_list_mine(%list: f64, %newest: i1) -> i1 attributes {llvm.passthrough = ["alwaysinline"]} {
     %busy = func.call @strict_rc_busy() : () -> i1
     %check = arith.andi %busy, %newest : i1
     cf.cond_br %check, ^owner, ^done(%newest : i1)
@@ -15215,7 +15215,7 @@
     return %added : f64
   }
   // strict_list_push of an element the compiler knows is a number: no reference or span to record
-  func.func private @strict_list_push_number(%list: f64, %element: f64) -> f64 {
+  func.func private @strict_list_push_number(%list: f64, %element: f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
     %unset = arith.cmpf oeq, %list, %zero : f64

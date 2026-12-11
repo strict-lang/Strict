@@ -27,6 +27,7 @@ Measured results of speed work on Strict itself, newest first. Open tasks are in
 - `CachePrune`: `obj` held 13 GB of inference and link caches (2 to 4 GB more a day), the first run cut 32067 inference files to 13861.
 - Install of 2026-12-11 (e6d685c8): first stage 170 s fresh and 20 s with all 6006 functions reused, 11 checks of the new executable 308 s, second stage 106 s, third stage 180 s, 10 gate programs 42 s, cold sibling checks Ben 383 s, BenServer 16 s, DeltaEngine 240 s, DeltaEngineServer 13 s, Solver 70 s, StrictComfy 132 s; 1516 s in all.
 - Parked pool threads give their processor away after 1024 pauses (`strict_yield`, bb501b64): `FormulaBatch.Failures` 137000 to 201000 candidates/s before, 345000 to 415000 after with the default pool of 128 threads, process CPU time 76 to 128 s down to 19 to 22 s; the self-build is unchanged (178.6 and 176.6 s).
+- Appending in a native loop (windows release build, 4.8 million numbers): `numbers.Add(x)` and `numbers = numbers + x` both grow the list in place (also texts and instances, linear: 20000 `Bar` appends 1.2 ms), 12 ns per element; with `strict_list_push_number` and `strict_list_mine` always inlined 51.9-52.5 ms against 58.3-59.8 ms for Add and 49.1-51.3 against 57.8-59.0 ms for + (A B B A twice); the 58 ns per Add below was a plain build with its debug checks.
 - `List.Add` in a native loop (plain build): 480000 adds into a `Mutable(Number)` list take 28 ms, a calculating loop fills the same list in 1 to 2 ms; `FormulaValues` layout of 160000 cells 50 ms with `Add`, 5 ms without.
 
 ## 2026-12-10
