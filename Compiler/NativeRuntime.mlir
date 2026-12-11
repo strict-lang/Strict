@@ -15392,6 +15392,11 @@
     llvm.store %movedbits, %holder : f64, !llvm.ptr
     func.call @strict_gc_written(%holder) : (!llvm.ptr) -> ()
     llvm.store %larger, %capacityslot : f64, !llvm.ptr
+    %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
+    %version = llvm.load %versions : !llvm.ptr -> i64
+    %versionStep = arith.constant 1 : i64
+    %nextVersion = arith.addi %version, %versionStep : i64
+    llvm.store %nextVersion, %versions : i64, !llvm.ptr
     cf.br ^place
   ^place:
     %hasRight = arith.cmpf ogt, %rightLength, %zero : f64

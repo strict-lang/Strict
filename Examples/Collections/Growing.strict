@@ -34,3 +34,16 @@ SumLengths(start Numbers) Number
 Both(start Numbers) Numbers
 	Growing.Both((1, 2, 3)) is (1, 2, 3, 0, 1, 2, 3, 0, 1)
 	Extend(start, 1) + Extend(start, 2)
+Named(count Number) Texts
+	Growing.Named(2) is ("a/0", "a/1")
+	mutable names = List(Mutable(Text))
+	for count
+		names.Add("a/" + index)
+	names
+Walked(names Texts) Texts
+	Growing.Walked(Growing.Named(40)).Length is 80
+	Growing.Walked(Growing.Named(40)).Last is "39"
+	mutable all = names
+	for names
+		all = all + value.Split("/").Last
+	all
