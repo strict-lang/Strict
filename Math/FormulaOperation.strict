@@ -14,6 +14,7 @@ constant Reversing = 36
 constant Taking = 39
 constant Joining = 43
 constant Pairing = 44
+constant Middling = 45
 constant Highest = 30
 constant Longest = 998
 constant Lost = List(Number) + Failed
@@ -128,8 +129,7 @@ IsLost(numbers Numbers) Boolean
 	FormulaOperation.IsLost(List(Number) + 7) is false
 	numbers.Length is 1 and numbers(0).IsFinite is false
 Aggregate(code Number, numbers Numbers) Number
-	FormulaOperation.Aggregate(Summing, (2, 5, 1, 3)) is 11
-	FormulaOperation.Aggregate(Summing, List(Number)) is 0
+	FormulaOperation.Aggregate(Summing, (2, 5, 1, 3)) is 11 and FormulaOperation.Aggregate(Summing, List(Number)) is 0
 	FormulaOperation.Aggregate(Summing + 1, (2, 5, 1, 3)) is 4
 	FormulaOperation.Aggregate(Summing + 1, List(Number)) is 0
 	FormulaOperation.Aggregate(Summing + 1, Lost).IsFinite is false
@@ -138,6 +138,7 @@ Aggregate(code Number, numbers Numbers) Number
 	FormulaOperation.Aggregate(Summing + 3, (2, 5, 1, 3)) is 1
 	FormulaOperation.Aggregate(Summing + 4, (2, 5, 1, 3)) is 2
 	FormulaOperation.Aggregate(Summing + 5, (2, 5, 1, 3)) is 3
+	FormulaOperation.Aggregate(Middling, (6, 1, 3, 2)) is 2.5
 	isEmpty = numbers.Length is 0 and code > Summing + 1
 	IsLost(numbers) or isEmpty then Failed else Finite(Reduce(code, numbers))
 Reduce(code Number, numbers Numbers) Number
@@ -151,7 +152,7 @@ Reduce(code Number, numbers Numbers) Number
 		4 then numbers.First
 		5 then numbers.Last
 		6 then numbers.Average
-		else 0
+		else code is Middling then numbers.Median else 0
 Search(code Number, numbers Numbers, number Number) Number
 	FormulaOperation.Search(Picking, (4, 5), 1) is 5
 	FormulaOperation.Search(Picking, (4, 5), 2).IsFinite is false
@@ -192,8 +193,7 @@ Through(first Number, last Number) Numbers
 	for Range(first, last + 1)
 		value
 Adjust(code Number, numbers Numbers, number Number) Numbers
-	FormulaOperation.Adjust(Taking, (5, 6, 7), 2) is (5, 6)
-	FormulaOperation.Adjust(Taking, (5, 6, 7), 9) is (5, 6, 7)
+	FormulaOperation.Adjust(Taking, (5, 6, 7), 2) is (5, 6) and FormulaOperation.Adjust(Taking, (5, 6, 7), 9) is (5, 6, 7)
 	FormulaOperation.Adjust(Taking, (5, 6, 7), 0).Length is 0
 	FormulaOperation.IsLost(FormulaOperation.Adjust(Taking, (5, 6, 7), -1))
 	FormulaOperation.IsLost(FormulaOperation.Adjust(Taking, (5, 6, 7), 1.5))
@@ -201,12 +201,15 @@ Adjust(code Number, numbers Numbers, number Number) Numbers
 	FormulaOperation.Adjust(Taking + 3, (1, 2, 1), 1) is (2)
 	FormulaOperation.IsLost(FormulaOperation.Adjust(Taking + 2, Lost, 1))
 	FormulaOperation.IsLost(FormulaOperation.Adjust(Taking + 2, (1, 2), Failed))
-	FormulaOperation.IsLost(FormulaOperation.Adjust(Taking + 1, (1, 2), 1))
+	FormulaOperation.IsLost(FormulaOperation.Adjust(Taking + 4, (1, 2), 1))
+	FormulaOperation.Adjust(Taking + 1, (1, 2, 3), 2) is (1, 3)
 	if IsLost(numbers) or number.IsFinite is false
 		return Lost
 	if code is Taking
 		isCount = number >= 0 and number is number.Floor
 		return isCount then numbers.Slice(0, number.Minimum(numbers.Length)) else Lost
+	if code is Taking + 1
+		return FormulaOrder.Stride(numbers, number)
 	code is Taking + 2 then numbers + number else code is Taking + 3 then numbers - number else Lost
 Join(left Numbers, right Numbers) Numbers
 	FormulaOperation.Join((1, 2), 3) is (1, 2, 3)

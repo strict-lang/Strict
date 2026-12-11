@@ -18,6 +18,7 @@ Failures Numbers
 	Uneven.Failures is (2, -1, -1, -1)
 	Outside.Failures is (-1, 1, 0, -1)
 	FormulaBatch(Listing, nodes = (0, 0, 0, -1), ends = 1).Failures.First is 1
+	FormulaBatch(Listing, nodes = (0, 0, 0, -1, 2, 36, 1, 2), ends = 2).Failures.First is 0
 	FormulaBatch(Sample, ends = (8, 14)).Failures is (2, -1)
 	FormulaBatch(Sample, ends = (8, 7)).Failures is (2, -1)
 	FormulaBatch(Sample, cells = List(Number)).Failures is (-1, -1, -1, -1)

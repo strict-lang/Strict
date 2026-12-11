@@ -96,10 +96,14 @@ Single(code Number, kind Number) Number
 	Sample.Single(22, 1) is 0
 	Sample.Single(23, 3) is 1 and Sample.Single(29, 3) is 1 and Sample.Single(23, 1) is 0
 	Sample.Single(30, 3) is 0 and Sample.Single(12, 2) is 0
+	Sample.Single(36, 3) is 3 and Sample.Single(38, 3) is 3 and Sample.Single(37, 1) is 0
+	Sample.Single(45, 3) is 1 and Sample.Single(45, 1) is 0
 	isOpposite = code is FormulaOperation.Opposite and kind is 2
 	isNumeric = code >= FormulaOperation.Negating and code < FormulaOperation.Raising and kind is 1
-	isReduced = code >= FormulaOperation.Summing and code < FormulaOperation.Picking and kind is 3
-	isOpposite then 2 else isNumeric or isReduced then 1 else 0
+	isSummed = code >= FormulaOperation.Summing and code < FormulaOperation.Picking
+	isReduced = (isSummed or code is FormulaOperation.Middling) and kind is 3
+	isOrdered = code >= FormulaOperation.Reversing and code < FormulaOperation.Taking and kind is 3
+	isOpposite then 2 else isOrdered then 3 else isNumeric or isReduced then 1 else 0
 Double(code Number, first Number, second Number) Number
 	Sample.Double(1, 1, 1) is 1 and Sample.Double(6, 1, 1) is 2
 	Sample.Double(30, 3, 1) is 1 and Sample.Double(39, 3, 1) is 3
@@ -130,10 +134,11 @@ Numeric(code Number) Number
 Sequence(code Number) Number
 	Sample.Sequence(30) is 1 and Sample.Sequence(32) is 1 and Sample.Sequence(33) is 1
 	Sample.Sequence(39) is 3 and Sample.Sequence(41) is 3 and Sample.Sequence(42) is 3
-	Sample.Sequence(31) is 0 and Sample.Sequence(40) is 0 and Sample.Sequence(43) is 0 and Sample.Sequence(1) is 0
+	Sample.Sequence(40) is 3
+	Sample.Sequence(31) is 0 and Sample.Sequence(38) is 0 and Sample.Sequence(43) is 0 and Sample.Sequence(1) is 0
 	offset = code - FormulaOperation.Picking
 	change = code - FormulaOperation.Taking
-	offset is 0 or offset is 2 or offset is 3 then 1 else change is 0 or change is 2 or change is 3 then 3 else 0
+	offset is 0 or offset is 2 or offset is 3 then 1 else change >= 0 and change <= 3 then 3 else 0
 Branch(position Number, loop Number, total Number) Number
 	FormulaTyping.Of(Yes + Two + (5, 0, 0, 4)).Branch(3, 0, 0) is 1
 	FormulaTyping.Of(Yes + Series + (5, 0, 0, 4)).Branch(3, 0, 0) is 3
