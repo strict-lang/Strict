@@ -16985,6 +16985,11 @@
     %result = func.call @strict_degrees(%angle) : (f64) -> f64
     return %result : f64
   }
+  func.func private @strict_number_atan(%self: f64) -> f64 {
+    %angle = llvm.call @atan(%self) : (f64) -> f64
+    %result = func.call @strict_degrees(%angle) : (f64) -> f64
+    return %result : f64
+  }
   func.func private @strict_ratio_atan(%wide: f64) -> f64 {
     %ratio = func.call @strict_single(%wide) : (f64) -> f64
     %angle = llvm.call @atan(%ratio) : (f64) -> f64

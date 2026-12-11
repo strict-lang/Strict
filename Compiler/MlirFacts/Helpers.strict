@@ -63,6 +63,7 @@ ValueHelper(kind Text, name Text, count Number) Text
 	Helpers(Texts, 1).ValueHelper("Number", "Decrement", 1) is "strict_decrement"
 	Helpers(Texts, 1).ValueHelper("Number", "xor", 1) is "strict_number_xor"
 	Helpers(Texts, 1).ValueHelper("Number", "Logarithm", 0) is "strict_number_logarithm"
+	Helpers(Texts, 1).ValueHelper("Number", "Atan", 0) is "strict_number_atan"
 	Helpers(Texts, 1).ValueHelper("Number", "Rounded", 1) is "strict_number_rounded"
 	Helpers(Texts, 1).ValueHelper("Boolean", "Floor", 0) is ""
 	Helpers(Texts, 1).ValueHelper("Boolean", "Increment", 0) is ""
