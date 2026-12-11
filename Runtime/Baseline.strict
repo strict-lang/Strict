@@ -7,6 +7,7 @@ constant Keeping = List(TypeEntry) + TypeEntry(Reading.First, members = List(Mem
 constant Used = List(TypeEntry) + TypeEntry("Strict/U", List(MemberEntry), List(MethodEntry) + Calling) + Keeping
 constant Libraries = Baseline(Mutants("Library.strict"))
 constant Sampled = Baseline(Mutants.Sample)
+constant RootedTwice = List(KeptMethod) + KeptMethod(Mutants.Twice, 0, Rooted)
 constant Packaged = "its package is not mutated"
 constant Rooted = "base types are not mutated"
 constant Undrawn = "not drawn for this sample"
@@ -25,14 +26,17 @@ constant Instantiated = TypeEntry("Doubler(Number)", List(MemberEntry), List(Met
 constant Specialized = (TypeEntry(Machine.Doubler, methods = (Machine.TwiceMethod, Checking)), Instantiated)
 constant Unshared = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Checking), Instantiated)
 constant Rolling = TypeEntry(Machine.Doubler, methods = (Mutants.Lined, MethodEntry(Mutants.Lined, Name = TestCodegen.Runner, instructions = Splitting)))
-Keep(types List(TypeEntry)) List(KeptMethod)
-	Baseline(Mutants.Sample).Keep(Mutants.Doubled).First.budget is 0
-	Libraries.Keep(Mutants.Doubled).First.reason is Rooted
-	Baseline(Mutants("Compiler/NativeBuild.strict")).Keep(Mutants.Doubled).First.reason is Packaged
+Keep(types List(TypeEntry)) BaselineRun
+	Baseline(Mutants.Sample).Keep(Mutants.Doubled).kept.First.budget is 0
+	Libraries.Keep(Mutants.Doubled).kept.First.reason is Rooted
+	Baseline(Mutants("Compiler/NativeBuild.strict")).Keep(Mutants.Doubled).kept.First.reason is Packaged
 	known = Judge(types)
 	picked = Pick(Open(known))
 	tested = mutants.AddRunners(types, mutants.Runner(types.First), picked)
 	both = picked.Length is 0 then Runnable(tested, tested) else Runnable.Of(tested)
+	BaselineRun(Draw(known, picked, both), picked, both)
+Draw(known List(KeptMethod), picked List(MethodEntry), both Runnable) List(KeptMethod)
+	Sampled.Draw(RootedTwice, List(MethodEntry), Runnable.Hosting).First.reason is Rooted
 	for known
 		at = picked.Index(value.method)
 		drawn = at < 0 then KeptMethod(value.method, 0, Undrawn) else Check(both, value.method, TestCodegen.Runner + at)
@@ -51,16 +55,6 @@ Check(both Runnable, method MethodEntry, runner Text) KeptMethod
 	budget = Budget(begun)
 	why = reason is "" and IsRun(both, method, runner) is false then Unreached else reason
 	KeptMethod(method, why is "" then budget else 0, why)
-Methods(kept List(KeptMethod)) List(MethodEntry)
-	Sampled.Methods(List(KeptMethod) + KeptMethod(Mutants.Twice, 2)).First is Mutants.Twice
-	for kept
-		if value.budget > 0
-			value.method
-Budgets(kept List(KeptMethod)) Numbers
-	Sampled.Budgets((KeptMethod(Mutants.Twice, 2), KeptMethod(Mutants.Twice, 0))) is (2)
-	for kept
-		if value.budget > 0
-			value.budget
 Budget(started Number) Number
 	Baseline.Budget(Process.Elapsed) is 0.001
 	Baseline.Budget(Process.Elapsed - 1) < 10.1

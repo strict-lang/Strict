@@ -1,0 +1,19 @@
+has kept List(KeptMethod)
+has picked List(MethodEntry)
+has both Runnable
+constant Twice = KeptMethod(Mutants.Twice, 2)
+constant Unready = BaselineRun(List(KeptMethod), List(MethodEntry) + Mutants.Twice, Runnable(Mutants.Doubled, List(TypeEntry)))
+Ready(tested List(TypeEntry), methods List(MethodEntry)) List(TypeEntry)
+	Unready.Ready(Mutants.Doubled, List(MethodEntry) + Mutants.Twice).Length is 0
+	Unready.Ready(Mutants.Doubled, List(MethodEntry)).Length is 1
+	methods is picked then both.ready else Resolver(TailCalls(tested).Rewritten).Resolved
+Methods List(MethodEntry)
+	BaselineRun(List(KeptMethod) + Twice, List(MethodEntry), Runnable.Hosting).Methods.First is Mutants.Twice
+	for kept
+		if value.budget > 0
+			value.method
+Budgets Numbers
+	BaselineRun((Twice, KeptMethod(Mutants.Twice, 0)), List(MethodEntry), Runnable.Hosting).Budgets is (2)
+	for kept
+		if value.budget > 0
+			value.budget

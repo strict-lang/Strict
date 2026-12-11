@@ -67,18 +67,18 @@ Lines(types List(TypeEntry)) Texts
 	Sample.Lines(List(TypeEntry)).Length is 1
 	if types.Length is 0
 		return List(Text) + (path + Uncompiled)
-	kept = Baseline(value).Keep(types)
-	methods = Baseline(value).Methods(kept)
+	run = Baseline(value).Keep(types)
+	methods = run.Methods
 	tested = AddRunners(types, Runner(types.First), methods)
-	ready = Resolver(TailCalls(tested).Rewritten).Resolved
-	budgets = Baseline(value).Budgets(kept)
+	ready = run.Ready(tested, methods)
+	budgets = run.Budgets
 	rounds = Mutation.Pick(part, Mutation.Rounds(methods), isWhole)
 	waves = Range(0, (rounds.Length / Wave).Ceiling)
 	round = MutantRound(value, tested, ready, methods, budgets)
 	mutable results = List(Text)
 	for wave, found, result in waves, Rounds(round, rounds, wave), found
 		results = results + result
-	MutationReport(path, kept, results, isWhole).Lines
+	MutationReport(path, run.kept, results, isWhole).Lines
 Rounds(round MutantRound, rounds Numbers, wave Number) List(Texts)
 	Sample.Rounds(MutantRound(Sample, Doubled, Doubled), (0, 1), 0).Length is 2
 	Sample.Rounds(MutantRound(Sample, Doubled, Doubled), Mutation.Pick("", Wave + 6, true), 1).Length is 6

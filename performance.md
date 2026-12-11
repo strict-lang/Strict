@@ -1,6 +1,6 @@
 # Performance
 Tasks only, one line each: what to do next and why. Measurements go into [benchmarks.md](benchmarks.md).
-- `strict test` of a fresh file with mutants (0.86 s for 134 lines, a candidate search runs it per candidate) compiles the file a second time without optimizations for its mutants (0.12 s), resolves its types in `Baseline.Keep` and again in `Mutants.Lines` (0.07 s each) and validates the names of 2 files in 0.07 s: reuse the first compile and the resolved types.
+- `strict test` of a fresh file with mutants (0.43 s for a 134 line candidate, Ben's candidate search runs it per candidate) compiles the file a second time without optimizations for its mutants (`Mutants.Quick`, 0.047 s) and validates the names of 2 files (0.04 s): find what of the first compile the mutants can reuse.
 - No tool names why a loop stays serial (finding that `LinkFresh.Generate` was serial through `InferenceOf` took a probe build and reading the call chain): print the first unsafe instruction and the callee chain for a named loop.
 - A project with repeated type names infers the same file list once per order of its files (`InferenceDisk.ChosenFiles` puts the compiled folder's types first): derive a reordered inference from the canonical one.
 - Every new strict executable recompiles every file of every project once (the sibling checks of an install are cold, 4 to 6 minutes each for the big ones): narrow the stamp to the sources that can change a result (frontend for inference and bytecode, codegen for emission).
