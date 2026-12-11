@@ -14,6 +14,13 @@ IsSelfBuild(arguments Texts) Boolean
 	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	isBuild = arguments.Length > 0 and arguments(0) is "build"
 	IsRoot and isBuild and (second is in SelfBuild.BuildOptions or second.EndsWith("strict.strict") or second is ".")
+IsUpToDate(arguments Texts) Boolean slow
+	Here.IsUpToDate(("build", "full")) is false
+	Here.IsUpToDate(("build", "Examples/Sum.strict")) is false
+	Elsewhere.IsUpToDate(List(Text) + "build") is false
+	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
+	isInstalled = HoldCheck(build.root).IsInstalled(build.executable)
+	isInstalled and IsSelfBuild(arguments) and "full" is not in arguments and build.IsUnchanged(".")
 Seed(arguments Texts, code Number) Number slow
 	Here.Seed(("build", "Examples/Sum.strict"), 1) is 1
 	Here.Seed(("build", "Strict.strict"), 0) is 0
