@@ -18,3 +18,8 @@ Sigs Numbers slow
 	LinkSignature(List(Text) + "./Missing.strict").Sigs is (0)
 	for files
 		SigHash(value)
+Sign(stamps Numbers, excluded Texts) Numbers slow
+	Sample.Sign((1, 2), List(Text) + "Supply") is (1, 0)
+	LinkSignature(List(Text) + "./Any.strict").Sign(List(Number) + 1, List(Text) + "Any") is (SigHash("./Any.strict"))
+	for files
+		ResolveCheck.TypeName(value) is in excluded then SigHash(value) else stamps(index)
