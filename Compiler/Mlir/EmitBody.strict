@@ -28,7 +28,7 @@ Slots Texts
 	lines + GroupMemo(function, 0).Memos + Handed(function, 0).Slots + EmitLines(function).Allocated + Entry
 LoopSlots(position Number) Texts
 	Counted.LoopSlots(0) is EmitFunction.Counter.Slot("%loop0")
-	RangeLoop(function, position).Slots + NameCounter(function, position).Slot
+	RangeLoop(function, position).Slots + NameCounter(function, position).Slot + SerialCall(function, position).Slot
 Entry Texts
 	Counted.Entry.Length is 4
 	"  ^stackChecked:" is in EmitBody(Groups.Norming.function).Entry
@@ -51,8 +51,10 @@ Body Texts
 	outer.Text.Combine(EmitBody(PackValues.Listing.function).Body).IndexOf("@strict_two_list(") > 0
 	counter = EmitLines(function)
 	mutable lines = List(Mutable(Text))
+	hidden = SerialCall(function, -1).Hidden
 	for function.method.instructions
-		lines = lines + function.Label(index) + counter.At(index, "%line") + Emit(index)
+		if index is not in hidden
+			lines = lines + function.Label(index) + counter.At(index, "%line") + Emit(index)
 	instructions = function.method.instructions
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	isReturning then lines else lines + counter.End + PlaceSpans(function).EmitReturn(-2)

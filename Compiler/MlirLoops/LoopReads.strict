@@ -1,0 +1,34 @@
+has function EmitFunction
+has position Number
+constant Always = ("value", "index", "outer", "forResult")
+constant Doubling = LoopReads(StepFacts.Doubling, 2)
+Keep(names Texts) Texts
+	Doubling.Keep(("%p0", "%r99", "%v_value", "%v_unused")) is ("%p0", "%v_value")
+	Doubling.Keep(Doubling.ReadRegisters).Length is Doubling.ReadRegisters.Length
+	registers = ReadRegisters
+	texts = BodyTexts
+	for names
+		variable = value.StartsWith("%v_") then value.Substring(3) else ""
+		isRead = variable is in Always or variable is not "" and IsMentioned(variable, texts)
+		if value.StartsWith("%p") or value is in registers or isRead
+			value
+ReadRegisters Texts
+	Doubling.ReadRegisters.Length > 0
+	reuse = LoadReuse(function.method.instructions)
+	mutable reads = List(Text)
+	for at, read in Range(position, function.method.LoopEndOf(position)), reuse.Reads(function.method.instructions(at))
+		reads = reads + ("%r" + read)
+	reads
+BodyTexts Texts
+	Doubling.BodyTexts.Length > 0
+	mutable texts = List(Text)
+	for Range(position + 1, function.method.LoopEndOf(position))
+		texts = texts + function.method.instructions(value).texts
+	texts
+IsMentioned(name Text, texts Texts) Boolean
+	Doubling.IsMentioned("numbers", ("a", "numbers(value)"))
+	Doubling.IsMentioned("unused", ("a", "numbers(value)")) is false
+	for texts
+		if value.IndexOf(name) >= 0
+			return true
+	false

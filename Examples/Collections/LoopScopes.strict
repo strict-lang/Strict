@@ -1,0 +1,17 @@
+Width(number Number) Number
+	LoopScopes.Width(42) is 2
+	(number to Text).Length
+Shift(numbers Numbers, step Number) Numbers
+	LoopScopes.Shift((1, 22), 3) is (10, 13)
+	LoopScopes.Shift(Range(0, 100) to Numbers, 1)(99) is 7
+	LoopScopes.Shift(Range(0, 100) to Numbers, 1)(5) is 4
+	offset = step * 2
+	for numbers
+		width = Width(value)
+		width * width + offset + step
+Grid(rows Number) Numbers
+	LoopScopes.Grid(2) is (1, 1, 1, 11, 11, 11)
+	LoopScopes.Grid(100)(299) is 991
+	LoopScopes.Grid(100)(21) is 71
+	for row, column in rows, 3
+		row * 10 + Width(column)

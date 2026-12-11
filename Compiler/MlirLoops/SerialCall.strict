@@ -1,0 +1,46 @@
+has function EmitFunction
+has position Number
+constant Doubling = SerialCall(StepFacts.Doubling, 2)
+constant Launched = List(Text) + "    %t2pr = func.call @strict_parallel(x)"
+constant Wrapped = Doubling.Wrap(Launched, "S", "rel")
+IsDirect Boolean
+	Doubling.IsDirect
+	SerialCall(LoopSamples.Returned, 0).IsDirect is false
+	SerialCall(EmitFunction.Counter, 0).IsDirect is false
+	SerialCall(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsDirect is false
+	SerialCall(ByteLanes.Collecting, 2).IsDirect is false
+	choice = KernelChoice(function, position)
+	isPlain = choice.ReductionName is "" and choice.HasReturn is false and choice.IsFiltering is false
+	isUnpacked = choice.IsCollected is false and WholeKernel(function, position).IsKernel is false
+	isPlain and isUnpacked and choice.IsParallel
+Slot Texts
+	Doubling.Slot.First is "    %direct2 = llvm.alloca %one x !llvm.array<8 x f64> : (i64) -> !llvm.ptr"
+	SerialCall(LoopSamples.Returned, 0).Slot.Length is 0
+	size = ParallelEmit(function, position).Snapshot.Length
+	alloca = "    %direct" + position + " = llvm.alloca %one x !llvm.array<" + size + " x f64> : (i64) -> !llvm.ptr"
+	IsDirect then List(Text) + alloca else List(Text)
+Wrap(launched Texts, symbol Text, released Text) Texts
+	Wrapped.First is "    %t2pq = func.call @strict_parallel(x)"
+	Wrapped(1) is "rel" and Wrapped(3) is "  ^loop2serial:"
+	"    %t2pd = func.call @S(%t2dc, %t2pd0, %t2pn) : " + ParallelEmit.Shape is in Wrapped
+	Wrapped.Last is "  ^loop2ran(%t2pr: f64):"
+	temp = "%t" + position
+	label = "^loop" + position
+	queued = Text.Combine(launched, "\n").Replace(temp + "pr = ", temp + "pq = ").Split("\n")
+	launch = queued + released + ("    cf.br " + label + "ran(" + temp + "pq : f64)", "  " + label + "serial:")
+	operands = "(" + temp + "dc, " + temp + "pd0, " + temp + "pn) : "
+	called = "    " + temp + "pd = func.call @" + symbol + operands + ParallelEmit.Shape
+	direct = ("    " + temp + "pd0 = arith.constant 0 : i64", called, "    cf.br " + label + "ran(" + temp + "pd : f64)")
+	launch + ParallelEmit(function, position).Context("d") + direct + ("  " + label + "ran(" + temp + "pr: f64):")
+Keep(released Text) Text
+	Doubling.Keep("rel") is ""
+	SerialCall(LoopSamples.Returned, 0).Keep("rel") is "rel"
+	IsDirect then "" else released
+Hidden Numbers
+	SerialCall(StepFacts.Doubling, -1).Hidden.First is 3
+	Doubling.Hidden.Length is 0
+	mutable hidden = List(Number)
+	for function.method.instructions
+		if value.kind is InstructionType.LoopBegin and index > position and SerialCall(function, index).IsDirect
+			hidden = hidden + (Range(index + 1, function.method.LoopEndOf(index)) to Numbers)
+	hidden
