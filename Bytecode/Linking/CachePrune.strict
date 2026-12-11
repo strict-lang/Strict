@@ -1,0 +1,22 @@
+has root Text
+constant MaximumAge = 3 * Duration.Day.seconds
+constant Patterns = ("Inference_*.inference", "Project_*.links", "Links_*.links")
+constant Swept = "Compiler/output/Swept"
+constant Old = Swept + "/obj/Inference_1_1.inference"
+constant Marked = Swept + "/obj/Caches.pruned"
+Sweep(now Number) slow
+	Directory.Create(Swept) is not Error and Directory.Create(Swept + "/obj") is not Error
+	File(Old).Write("x") is not Error
+	CachePrune(Swept).Sweep(Time.Now) is not Error and File(Old).Exists
+	CachePrune(Swept).Sweep(Time.Now + MaximumAge + 60) is not Error and File(Old).Exists is false
+	for pattern, path in Patterns, Directory.Files(root + "/obj", pattern)
+		if now - File(path).Modified > MaximumAge
+			File(path).Delete
+Daily slow
+	File(Marked).Delete is not Error
+	CachePrune(Swept).Daily is not Error and File(Marked).Exists
+	marker = File(root + "/obj/Caches.pruned")
+	if marker.Exists and Time.Now - marker.Modified < Duration.Day.seconds
+		return
+	marker.Write("pruned")
+	Sweep(Time.Now)
