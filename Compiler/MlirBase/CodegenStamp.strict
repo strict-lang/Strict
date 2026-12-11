@@ -1,5 +1,5 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/EmitLoops", "Compiler/MlirValues")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
 constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Suggestions")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
@@ -42,6 +42,7 @@ Hashed Text slow
 Sources Texts slow
 	"./Compiler/MlirValues/Equality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/MlirFacts/Traits.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirLoops/SerialCall.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
 	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
 	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
