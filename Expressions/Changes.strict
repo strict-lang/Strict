@@ -24,13 +24,22 @@ Methods Texts
 	Reading.Methods is ("Next", "Twice", "Size")
 	Changes(("has count Number", "Next Number", "\tcount"), true).Methods.Length is 0
 	Changes(("has count Number = 1", "Sum(items Numbers) Number", "\tfor items", "\t\tvalue"), true).Methods.Length is 0
-	members = isReading then (IsDefaulted then Members else List(Text)) else Members
+	isReading and IsDefaulted is false then List(Text) else Touched
+Touched Texts
+	Changes(("has count Number", "Next Number", "\tcount"), true).Touched is ("Next")
+	Reading.Touched is Reading.Methods
+	members = Members
 	mutable changing = List(Text)
 	mutable found = members.Length is 0 then List(Text) else Find(members, changing)
 	for as long as found.Length > changing.Length
 		changing = found
-		found = Find(members, changing)
+		found = Find(List(Text), changing)
 	changing
+Uses Texts
+	Changes(("has count Number", "Next Number", "\tcount"), true).Uses is ("Next")
+	Changes(("has count Number", "Twice = count * 2", "Free = 2"), true).Uses is ("Twice")
+	Reading.Uses.Length is 0 and Ticking.Uses.Length is 0
+	isReading and IsDefaulted is false then Touched else List(Text)
 IsDefaulted Boolean
 	Reading.IsDefaulted
 	Changes(List(Text) + "has count Number").IsDefaulted is false
@@ -41,17 +50,31 @@ IsDefaulted Boolean
 	false
 Find(members Texts, changing Texts) Texts
 	Ticking.Find("count", List(Text)) is ("Next") and Ticking.Find("count", "Next") is ("Next", "Twice")
-	shape = TypeShape(lines)
 	mutable method = ""
 	mutable result = List(Mutable(Text))
 	for lines
-		if value.StartsWith("\t")
-			if method is not in result
-				if IsChanging(Tokens(index), members, changing)
-					result.Add(method)
-		else if shape.IsMethodHeader(value)
-			method = Tokenizer(value).Tokens.First
+		isHeader = value.StartsWith("\t") is false and TypeShape(lines).IsMethodHeader(value)
+		method = isHeader then Tokenizer(value).Tokens.First else method
+		isScanned = method is in changing or isReading and value.IndexOf(" = ") > 0
+		isBody = value.StartsWith("\t") or isHeader and isScanned
+		if isBody and method is not in result and IsTouching(index, members, changing)
+			result.Add(method)
 	result
+IsTouching(at Number, members Texts, changing Texts) Boolean
+	Ticking.IsTouching(3, List(Text) + "count", List(Text))
+	Ticking.IsTouching(6, List(Text) + "count", List(Text)) is false
+	Ticking.IsTouching(6, List(Text) + "count", List(Text) + "Next")
+	Reading.IsTouching(10, Reading.Members, List(Text)) is false
+	line = lines(at)
+	isNamed = Mentions(line, members) or Mentions(line, changing) or isReading and line.IndexOf("value") >= 0
+	isNamed and IsChanging(Tokens(at), members, changing)
+Mentions(line Text, names Texts) Boolean
+	Changes.Mentions("x + Mock.Go", List(Text) + "Mock")
+	Changes.Mentions("x + 1", List(Text) + "Mock") is false
+	for names
+		if line.IndexOf(value) >= 0
+			return true
+	false
 Tokens(at Number) Texts
 	Reading.Tokens(3) is ("count", "=", "count", "+", "step")
 	Changes(("Sum Number", "\tfor 3", "\t\tvalue + 1")).Tokens(2) is ("value", "+", "1")
@@ -60,7 +83,7 @@ Tokens(at Number) Texts
 	Changes(("Sum Number", "\tfor 3", "\t\tvalue + 1"), true).Tokens(2) is ("+", "1")
 	Changes(("Next Number", "\tcount = 1", "has count Number", "\tcount = 2")).Find("count", List(Text)) is ("Next")
 	tokens = Tokenizer(lines(at).TrimStart).Tokens
-	isReading and IsLooped(at) then tokens - "value" else tokens
+	isReading and "value" is in tokens and IsLooped(at) then tokens - "value" else tokens
 IsLooped(at Number) Boolean
 	Changes(("Sum Number", "\tfor 3", "\t\tvalue")).IsLooped(2)
 	Changes(("Sum Number", "\tfor as long as true", "\t\tvalue")).IsLooped(2) is false
@@ -100,10 +123,11 @@ IsUsed(tokens Texts, at Number, members Texts, changing Texts) Boolean
 	token = tokens(at)
 	if at > 0 and tokens(at - 1) is "."
 		return false
+	if token is in changing or isReading and (token is in members or token is "value")
+		return true
 	next = at + 2 < tokens.Length then tokens(at + 2) else ""
 	isMember = token is in members and at + 1 < tokens.Length and tokens(at + 1) is "." and next.Lower is not next
-	isCalled = isMember then IsChangingCall(token, next) else false
-	token is in changing or isCalled or isReading and (token is in members or token is "value")
+	isMember and IsChangingCall(token, next)
 IsChangingCall(member Text, method Text) Boolean
 	Changes(Summing).IsChangingCall("wide", "Effort")
 	Changes(Summing, false, Known).IsChangingCall("wide", "Effort") is false
@@ -112,10 +136,13 @@ IsChangingCall(member Text, method Text) Boolean
 Add(scope Scope) Scope
 	Ticking.Add(KnownTypes.NoMembers).TypeOf("Twice changes") is "changes"
 	Reading.Add(KnownTypes.NoMembers).TypeOf("Size reads") is "reads"
+	Changes(("has count Number", "Next Number", "\tcount"), true).Add(KnownTypes.NoMembers).TypeOf("Next uses") is "uses"
 	suffix = isReading then " reads" else " changes"
 	mutable added = scope
 	for Methods
 		added = added.With(value + suffix, suffix.Trim)
+	for Uses
+		added = added.With(value + " uses", "uses")
 	added
 HasChanges(scope Scope) Boolean
 	Ticking.HasChanges(Ticking.Add(KnownTypes.NoMembers))

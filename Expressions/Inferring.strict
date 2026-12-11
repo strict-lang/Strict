@@ -160,13 +160,6 @@ HasAny(lines Texts, targets Texts) Boolean
 	Implementing.HasAny(List(Text) + "x + Mock.Go", List(Text) + "Mock")
 	Implementing.HasAny(List(Text) + "x + 1", List(Text) + "Mock") is false
 	for lines
-		if HasTarget(value, targets)
-			return true
-	false
-HasTarget(line Text, targets Texts) Boolean
-	Implementing.HasTarget("x + Mock.Go", List(Text) + "Mock")
-	Implementing.HasTarget("x + 1", List(Text) + "Mock") is false
-	for targets
-		if line.IndexOf(value) >= 0
+		if Changes.Mentions(value, targets)
 			return true
 	false

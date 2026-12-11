@@ -10,10 +10,15 @@ Create(path) slow
 Change(path) slow
 Delete(path Text) slow
 	Directory.Delete("Missing/Deleted") is not Error
+	File("obj/Busy/in/a").Write("a") is not Error
+	Process.RunTool("cmd", "/c start /b /d obj\\Busy\\in cmd /c \"ping -n 1 ::1&ping -n 1 ::1\"").exitCode < 1
+	Directory.Delete("obj/Busy") is not Error
 	isWindows = Process.OperatingSystem is "Windows"
 	command = isWindows then "/c rd /s /q \"" + path.Replace("/", "\\") + "\"" else "-rf \"" + path + "\""
-	if Process.RunTool(isWindows then "cmd" else "rm", command).exitCode < 0 or Exists(path)
-		return Error("DirectoryNotDeleted: " + path)
+	deadline = Process.Elapsed + 1
+	for as long as Process.RunTool(isWindows then "cmd" else "rm", command).exitCode < 0 or Exists(path)
+		if Process.Elapsed > deadline
+			return Error("DirectoryNotDeleted: " + path)
 Temporary Text
 	Directory.Exists(Directory.Temporary)
 	Directory.Temporary.EndsWith("/") is false
