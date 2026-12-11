@@ -93,6 +93,6 @@ Current(executable Text) Text slow
 	Output.Pending("Strict.strict") is not Error
 	Output.Promote(Process.Current.executable) is not Error
 	Output.Current(Process.Current.executable) is "codegen " + Output.Hashed
-	Output.Current("Compiler/output/missing.exe").StartsWith("Compiler/output/missing.exe|")
+	Output.Current("Compiler/output/missing.exe") is Output.Current("Compiler/output/renamed.exe")
 	recorded = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
-	recorded is "" then executable + "|" + File(executable).Modified else "codegen " + recorded
+	recorded is "" then "built " + File(executable).Modified else "codegen " + recorded
