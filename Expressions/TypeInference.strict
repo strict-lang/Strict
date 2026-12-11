@@ -94,7 +94,7 @@ IdentifierType(name Text, scope Scope, current Scope) Text
 	TextLengths.IdentifierType("Length", InCharacters, NoShape.Owned("Text")) is "Number"
 	if scope.TypeOf(name) is not ""
 		return scope.TypeOf(name)
-	isDirect = LoopOwner(types).IsDirect(scope.TypeOf("value"), name)
+	isDirect = Indexing(types).IsDirect(scope.TypeOf("value"), name)
 	if scope.TypeOf("outer") is not "" and isDirect is false and types.Holder(current.owner, name, 1) is not ""
 		return types.MemberType(current.owner, name)
 	isHidden = types.MethodsOf(current.owner).TypeOf(name) is not "" and isDirect is false

@@ -1,4 +1,3 @@
 # Bugs
-- `strict check .` reports 8 PackageDependenciesMustNotCycle between Expressions and Bytecode since 2026-12-08: `Expressions/ArgumentTypes.strict` and `FileCheck.strict` use `Bytecode/DefaultInstance`, six Expressions files use `Bytecode/Optimize/Mentions`
 - Native release builds fail with `MemberNeedsInstance` when a `constant` calls a type method that calls another type's `From`/`Read` method without an instance (`HopRun.Cleared = HopRun(Play("E#|##"), mode = 3, bank = 5)` -> `Scan.Read("E#|##")` -> `Grid.From("E#|##")` in `Games/Quillhop/Scan.strict:17`, which also caused release `Quillhop.exe 3` to hang instead of quitting)
 - `strict check NeuralNetworks/MachineUse.strict` reports 6 issues since 4f6cc5d8 (lines 15, 84 and 86 too long, `1.5` in line 120 unnamed, outer brackets in line 154, parameter `minimumVram` of `Models` hides the member), so `strict test NeuralNetworks/MachineUse.strict unit` exits 1 although its tests pass

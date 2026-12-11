@@ -23,7 +23,7 @@ Call(node Node, block CodeBlock) CodeBlock
 	Shadowed.Call(Plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
 	DefaultInstance(NamesakeValues).Call(Stepping, CodeBlock.Empty).instructions.Last.texts(1) is "Bag"
 	calls = ConstantCalls(values.inference)
-	if IsTypeConstructor(node) and calls.IsNamesake(node, block.scope, KnownTypes.NoMembers) is false
+	if calls.IsTypeConstructor(node) and calls.IsNamesake(node, block.scope, KnownTypes.NoMembers) is false
 		return Construct(node, block)
 	instanced = Instance(node, block)
 	arranged = NamedArguments(values).Arrange(node, block)
@@ -33,14 +33,9 @@ Call(node Node, block CodeBlock) CodeBlock
 		typed = TypedReceiver(arranged)
 		return ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
 	values.Replacing(arranged, block)
-IsTypeConstructor(node Node) Boolean
-	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag")))
-	DefaultInstance.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "A/Bag")))
-	DefaultInstance.IsTypeConstructor(Counting) is false
-	DefaultInstance.IsTypeConstructor(DefaultInstance.TypedReceiver(Naming)) is false
-	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
-	isTyped and node.children(0).children.Length is 0 and TypeEntry.ShortName(node.children(0).text) is node.text
 IsMarked(node Node) Boolean
+	ConstantCalls.IsTypeConstructor(DefaultInstance.TypedReceiver(Naming)) is false
+	ConstantCalls.IsTypeConstructor(Counting) is false
 	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(Naming))
 	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(Counting)) is false
 	DefaultInstance.IsMarked(Naming) is false

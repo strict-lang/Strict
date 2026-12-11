@@ -6,6 +6,7 @@ constant Located = Scope(List(Text) + "t", List(Text) + "Trigger")
 constant Getting = (Scope("Decoded", "Tree"), Scope("get", "Tree"))
 constant Trees = Indexing(KnownTypes(("Saved", "Tree"), KnownTypes.NoMemberPair, Getting, (KnownTypes.NoMembers, Scope("get", "name"))))
 constant Measuring = Indexing(KnownTypes.Measured)
+constant Sample = Indexing(KnownTypes.Sample)
 IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	Indexing(KnownTypes.Sample).IsIndexed("Count", "number", 1)
 	Triggers.IsIndexed("Trigger", "Position", 1)
@@ -20,3 +21,13 @@ IsIndexed(typeName Text, name Text, arguments Number) Boolean
 	isList = returned is not "" and types.ElementType(returned) is not returned
 	isGot = types.ParametersOf(returned, "get", 1).Length is 1
 	(isList or isGot) and arguments is 1 and types.ParametersOf(typeName, name, 1).Length is 0
+IsDirect(element Text, name Text) Boolean
+	Sample.IsDirect("Count", "Twice") and Sample.IsDirect("Count", "Missing") is false
+	Sample.IsDirect("List(Text, Number)", "Key") and Sample.IsDirect("Text", "Key") is false
+	Sample.IsDirect("List(Text, Number)", "Length") is false and Sample.IsDirect("Count", "number")
+	base = types.BaseName(element)
+	isPair = MethodBodies.Pair(element).Length > 0 and name is in ("Key", "Value")
+	isPair or types.MembersOf(base).TypeOf(name) is not "" or types.MethodsOf(base).TypeOf(name) is not ""
+IsReached(element Text, name Text) Boolean
+	Sample.IsReached("Count", "Twice") and Sample.IsReached("Count", "Missing") is false
+	types.MemberType(element, name) is not "Unknown"

@@ -22,7 +22,7 @@ IsNamesake(call Node, scope Scope, current Scope) Boolean
 	Twinned.IsNamesake(Made, ArgumentTypes.Counted, KnownTypes.NoMembers) is false
 	Counting.IsNamesake(Node("MethodCall", "Count", Node("Type", "Count")), SelfCount, Owning) is false
 	Twinned.IsNamesake(Sized, ArgumentTypes.Counted, KnownTypes.NoMembers) is false
-	owner = DefaultInstance.IsTypeConstructor(call) then call.children(0).text else ""
+	owner = IsTypeConstructor(call) then call.children(0).text else ""
 	if owner is "" or inference.types.MethodsOf(owner).TypeOf(call.text) is ""
 		return false
 	plain = Node("Call", call.text, call.children.Slice(1, call.children.Length - 1), call.line)
@@ -188,3 +188,11 @@ LoopInner(heads Nodes, scope Scope, current Scope) Scope
 	element = inference.types.ElementType(iterated)
 	item = element is "Unknown" then scope.TypeOf("value") else element
 	scope.With("outer", scope.TypeOf("value")).With("value", item).With("index", "Number")
+IsTypeConstructor(node Node) Boolean
+	ConstantCalls.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag")))
+	ConstantCalls.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "A/Bag")))
+	ConstantCalls.IsTypeConstructor(Node("MethodCall", "Count", Node("Type", "Bag"))) is false
+	ConstantCalls.IsTypeConstructor(Node("MethodCall", "Bag", Node("Type", "Bag", Node("Identifier", "method")))) is false
+	ConstantCalls.IsTypeConstructor(Node("Member", "Bag", Node("Type", "Bag"))) is false
+	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
+	isTyped and node.children(0).children.Length is 0 and node.children(0).text.Split("/").Last is node.text

@@ -156,7 +156,7 @@ Default(call Node, owner Text, start Number, scope Scope) Node
 	Parts.Default(Masked, "Part", 0, CallTarget.NoScope) to Text is "Part(1, mask = 3)"
 	Shined.Default(Parts.Parse("Shine(mask = 3)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(0, 3)"
 	Echoed.Default(Parts.Parse("Shine(5)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(5, 5)"
-	if DefaultInstance.IsTypeConstructor(call)
+	if ConstantCalls.IsTypeConstructor(call)
 		return call
 	given = Positional(call) - start
 	names = values.inference.types.ParametersOf(owner, call.text, call.children.Length - start)

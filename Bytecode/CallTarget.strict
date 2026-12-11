@@ -164,7 +164,7 @@ ImplicitOwner(name Text, scope Scope) Text
 	isOwn = Header(name).tokens.Length > 0
 	held = isOwn then "" else Holding(TypeName, name)
 	isLooped = scope.TypeOf("outer") is not "" and IsLoopMember(element, name)
-	isLooped and (held is "" and isOwn is false or LoopOwner(types).IsDirect(element, name)) then "value" else held
+	isLooped and (held is "" and isOwn is false or Indexing(types).IsDirect(element, name)) then "value" else held
 IsLoopMember(type Text, name Text) Boolean
 	Iterated.IsLoopMember("Number", "Floor")
 	Iterated.IsLoopMember("Number", "Length") is false

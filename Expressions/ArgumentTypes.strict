@@ -96,7 +96,7 @@ Issue(call Node, scope Scope, current Scope) Text
 	Sizing.Issue(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).StartsWith("CopyWithoutChanges")
 	Sizing.Issue(NamedParameters.Misnamed, Counted, Counted) is "ParameterNotFound: Count.Spread has no parameter sise"
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size = size)").Tokens).Parse, Counted, Counted) is ""
-	isTyped = DefaultInstance.IsTypeConstructor(call)
+	isTyped = ConstantCalls.IsTypeConstructor(call)
 	isConstructor = isTyped or ConstantCalls(inference).IsConstructor(call, scope, current)
 	isCall = call.Kind is "MethodCall" and call.children.Length > 1 and isTyped is false
 	if (isCall or isConstructor) is false

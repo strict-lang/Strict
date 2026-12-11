@@ -33,7 +33,7 @@ RawSignature(node Node, owner Text, returnType Text, argumentTypes Texts) Texts
 	if DefaultInstance.IsMarked(node)
 		declared = values.target.Declare(owner, node.text, argumentTypes, "")
 		return (values.target.FullName(owner), node.text, values.target.FullName(returnType)) + declared
-	if DefaultInstance.IsTypeConstructor(node)
+	if ConstantCalls.IsTypeConstructor(node)
 		return values.target.OtherSignature(node.text, owner, returnType, argumentTypes)
 	values.target.Signature(node.text, owner, returnType, argumentTypes)
 Parameters(node Node, owner Text, argumentTypes Texts) Texts
@@ -41,8 +41,7 @@ Parameters(node Node, owner Text, argumentTypes Texts) Texts
 	Plain.Parameters(Passing, "Using", List(Text) + "Wrapped") is ("Wrapped")
 	if DefaultInstance.IsMarked(node)
 		return values.target.Declare(owner, node.text, argumentTypes, " types")
-	methodName = DefaultInstance.IsTypeConstructor(node) then "from" else node.text
-	values.target.ParameterTypes(methodName, owner, argumentTypes)
+	values.target.ParameterTypes(ConstantCalls.IsTypeConstructor(node) then "from" else node.text, owner, argumentTypes)
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"
