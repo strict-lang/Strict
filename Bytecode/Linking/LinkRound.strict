@@ -20,6 +20,7 @@ constant Texting = LinkRound(Linker.Sample, (TypeEntry(Linker.Go, methods = Meth
 constant Writing = LinkRound(Linker.Sample, List(TypeEntry) + TypeEntry(Linker.Go, methods = MethodEntry(Linker.Go.methods.First, instructions = InstructionEntry.Invoke(0, ("Strict/File", "Write", "None"), List(Number), -1))), List(Text))
 constant Rooted = Dictionary(("Strict/Logger:", TypeEntry(Linker.Iterating, Name = "Logger")))
 constant Cached = LinkRound(Single, linker = Linker(Linker.Hello, Known = Rooted))
+constant Advancing = Single.Advanced(Single.entries, List(Text))
 constant Moved = LinkRound(Single, linker = Linker(Linker.Sample, Known = Rooted))
 Entries(signed Texts) List(TypeEntry) slow
 	Single.Entries(List(Text) + "Strict/Logger:").First.Name is "Strict/Logger"
@@ -176,3 +177,17 @@ Advanced(advanced List(TypeEntry), signed Texts) LinkRound
 		targets.Add(known >= 0 then targeted(known + 1) else value.Invoked)
 		types.Add(known >= 0 then used(known + 1) else linker.UsedTypes(List(TypeEntry) + value))
 	LinkRound(linker, advanced, signed, targets, types)
+Repeating(earlier List(LinkRound)) LinkRound
+	Advancing.Repeating((Twice, Texting)).Targets is ("Strict/B.Go")
+	Advancing.Repeating((Advancing, Texting)).Targets is (List(Text) + "Strict/B.Go") + Texting.Targets
+	targets = Targets.Unique
+	mutable isRepeated = false
+	mutable cycle = List(Mutable(Text))
+	for earlier
+		isSame = IsSettled(value) and (value.Targets.Unique - targets).Length is 0
+		isRepeated = isRepeated or isSame and (targets - value.Targets.Unique).Length is 0
+		cycle = isRepeated then cycle + value.Targets else cycle
+	if isRepeated is false or targeted.Length is not entries.Length
+		return LinkRound(linker, entries, signatures, targeted, used)
+	widened = (targeted.First + cycle).Unique
+	LinkRound(linker, entries, signatures, (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1), used)

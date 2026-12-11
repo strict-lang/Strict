@@ -30,12 +30,14 @@ Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
 	Linker(Sample, isFast = true).Link(Go, List(Text)).linker.Homes.Length is 0
 	mutable round = LinkSeed(value).Seed(entries, signatures)
+	mutable earlier = List(Mutable(LinkRound))
 	for as long as true
 		started = Process.Elapsed
 		next = Next(round)
 		if IsSettled(next, round.IsSettled(next), started)
 			return isFast then next else LinkHomes(next).Settle(entries, signatures)
-		round = next
+		earlier.Add(round)
+		round = next.Repeating(earlier)
 	round
 IsSettled(next LinkRound, complete Boolean, started Number) Boolean
 	Phases.Report("Frontend / link pass (" + next.entries.Length + " types, complete " + complete + ")", started)
