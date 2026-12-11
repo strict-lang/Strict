@@ -8,6 +8,7 @@ constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), 
 constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
 constant OldFile = "./obj/OldCompiler.inference"
+constant CutFile = "./obj/Cut.inference"
 constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + (Version, BinarySources.CompilerStamp + 1, 3, 0, 1, 2, 3)).bytes
 constant BadHeader = ByteEncoder.Empty.SevenBits((Version, BinarySources.CompilerStamp, 3, 0, 1, 2, 3)).bytes
 constant BadStamps = (BadHeader.Length, 0, 0, 0) + BadHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
@@ -159,9 +160,10 @@ Unpack(bytes Numbers, size Number, files Texts, stamps Numbers) TypeInference
 	if meta.Slice(4, meta(2)) is not stamps
 		return Empty
 	texts = Text.Utf8(bytes.Slice(4 + size, bytes.Length - 4 - size)).Split("\n")
-	if texts.Length < meta(2) + meta(3) or texts.Slice(0, meta(2)) is not files
+	counts = meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2)
+	if texts.Length < meta(2) + meta(3) * 5 + counts.Slice(0, meta(3) * 8).Sum or texts.Slice(0, meta(2)) is not files
 		return Empty
-	Build(texts, meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2), meta(2), meta(3))
+	Build(texts, counts, meta(2), meta(3))
 Build(texts Texts, counts Numbers, fileCount Number, typeCount Number) TypeInference
 	Sample.Build(List(Text), List(Number), 0, 0).types.names.Length is 0
 	names = texts.Slice(fileCount, typeCount)
@@ -182,6 +184,8 @@ Known(files Texts, names Texts, scopes Scopes, count Number) KnownTypes
 Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Sample.Write(SampleFile, FileCompiler.Logging, (1, 2, 3), Logged) is not Error
 	Sample.Read(SampleFile, FileCompiler.Logging, (1, 2, 3)) is Logged
+	File(CutFile).Write(File(SampleFile).ReadBytes.Slice(0, File(SampleFile).ReadBytes.Length - 40)) is not Error
+	Sample.Read(CutFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Sample.Read(SampleFile, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
 	Sample.Read(SampleFile, ("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).types.names.Length is 0
 	File(OldFile).Write(OldBytes) is not Error

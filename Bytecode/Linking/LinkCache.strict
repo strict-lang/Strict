@@ -44,7 +44,10 @@ Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, Ty
 		return decoded
 	Filter(decoded, files, meta.Slice(4, files.Length), stamps, meta.Slice(4 + files.Length, files.Length))
 Decode(keys Texts, lengths Numbers, bytes Numbers, start Number) Dictionary(Text, TypeEntry)
+	Sample.Decode(List(Text) + "Strict/Logger:", List(Number) + 99, (1, 2, 3), 0).Length is 0
 	Sample.Decode(List(Text), List(Number), List(Number), 0).Length is 0
+	if start + lengths.Sum > bytes.Length
+		return Dictionary(Text, TypeEntry)
 	mutable result = Dictionary(Text, TypeEntry)
 	mutable offset = start
 	for keys
