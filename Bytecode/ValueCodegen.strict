@@ -98,7 +98,7 @@ Call(node Node, block CodeBlock) CodeBlock
 	receiver = node.children.Length > 0 then node.children(0) else NoNode
 	isOwn = receiver.Kind is not "Type" and target.Header(receiver.text).tokens.Length > 0
 	isType = IsTypeName(receiver, block) and (not isOwn or ConstantCalls(inference).HasStatic(receiver.text, node.text))
-	if node.Kind is "Call" or isType
+	if node.Kind is "Call" or isType or DefaultInstance(value).IsDetached(node, block)
 		return DefaultInstance(value).Call(node, block)
 	first = node.children(0)
 	isListVariable = first.Kind is "Identifier" and inference.types.IsPlural(TypeOf(first, block))

@@ -15,6 +15,9 @@ constant Shadowed = DefaultInstance(ValueCodegen(Bagged.values, methods = Scope(
 constant Flats = (Scope(("items default", "Count reads"), ("Plain.Flat", "reads")), KnownTypes.NoMembers)
 constant Computing = TypeInference(KnownTypes(Bags, parameters = Flats), Bagged.values.inference.constants)
 constant Computed = DefaultInstance(ValueCodegen(Owned.values, inference = Computing))
+constant Counts = Scope(List(Text) + "Count", List(Text) + "Number")
+constant Counted = TypeInference(KnownTypes(Bags, methods = (Counts, Counts)), Bagged.values.inference.constants)
+constant Held = DefaultInstance(ValueCodegen(Counted, KnownTypes.NoMembers, CallTarget.Plain))
 constant Starter = "$Start"
 constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.HelloRun, Name = Starter))
 Call(node Node, block CodeBlock) CodeBlock
@@ -22,6 +25,7 @@ Call(node Node, block CodeBlock) CodeBlock
 	Owned.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "Count"
 	Shadowed.Call(Plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
 	DefaultInstance(NamesakeValues).Call(Stepping, CodeBlock.Empty).instructions.Last.texts(1) is "Bag"
+	Held.values.Call(Plainly, CodeBlock.Empty.Declare("Plain", "Plain")).instructions.First.kind is InstructionType.Invoke
 	calls = ConstantCalls(values.inference)
 	if calls.IsTypeConstructor(node) and calls.IsNamesake(node, block.scope, KnownTypes.NoMembers) is false
 		return Construct(node, block)
@@ -94,6 +98,16 @@ IsReading(type Text, method Text) Boolean
 	Bagged.IsReading("Bag", "Count")
 	Bagged.IsReading("Plain", "Count") is false
 	values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
+IsDetached(node Node, block CodeBlock) Boolean
+	Held.IsDetached(Plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
+	Held.IsDetached(Plainly, CodeBlock.Empty) is false
+	Held.IsDetached(Counting, CodeBlock.Empty.Declare("Bag", "Bag")) is false
+	Held.IsDetached(Node("Member", "items", Counting.children), CodeBlock.Empty.Declare("Bag", "Bag")) is false
+	if node.Kind is not in ("Member", "MethodCall") or node.children(0).Kind is not "Identifier"
+		return false
+	type = node.children(0).text
+	isMethod = values.inference.types.MethodsOf(type).TypeOf(node.text) is not ""
+	isMethod and TypeEntry.ShortName(block.scope.TypeOf(type)) is type and IsReading(type, node.text) is false
 TypedReceiver(node Node) Node
 	DefaultInstance.TypedReceiver(Counting).children(0).Kind is "Type"
 	isNamesake = TypeEntry.ShortName(node.children(0).text) is node.text
