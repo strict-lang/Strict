@@ -12,6 +12,8 @@ constant Rooted = "base types are not mutated"
 constant Undrawn = "not drawn for this sample"
 constant Unreached = "its tests pass although it fails"
 constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem", "Strict/Text"), List(Number), -1)
+constant Asking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Asked, InstructionEntry.Return(0)))
+constant Hosting = List(TypeEntry) + TypeEntry(Routes.Leading.types.First, methods = Routes.Leading.types.First.methods + Asking)
 constant Rolled = InstructionEntry.Invoke(1, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
 constant Splitting = (InstructionEntry.LoadNumber(0, 0), Mutation.Marking, Rolled, Mutants.Budget, InstructionEntry.LoadNumber(1, 1), InstructionEntry.Return(0))
 constant Added = InstructionEntry.Binary(InstructionType.Add, (0, 0, 2))
@@ -30,23 +32,24 @@ Keep(types List(TypeEntry)) List(KeptMethod)
 	known = Judge(types)
 	picked = Pick(Open(known))
 	tested = mutants.AddRunners(types, mutants.Runner(types.First), picked)
+	both = picked.Length is 0 then Runnable(tested, tested) else Runnable.Of(tested)
 	for known
 		at = picked.Index(value.method)
-		drawn = at < 0 then KeptMethod(value.method, 0, Undrawn) else Check(tested, value.method, TestCodegen.Runner + at)
+		drawn = at < 0 then KeptMethod(value.method, 0, Undrawn) else Check(both, value.method, TestCodegen.Runner + at)
 		value.reason is "" then drawn else value
 Open(known List(KeptMethod)) List(MethodEntry)
 	Sampled.Open((KeptMethod(Mutants.Twice, 0), KeptMethod(Mutants.Lined, 0, "slow"))) is (Mutants.Twice)
 	for known
 		if value.reason is ""
 			value.method
-Check(tested List(TypeEntry), method MethodEntry, runner Text) KeptMethod
-	Sampled.Check(Mutants.Doubled, Mutants.Twice, "Missing").budget is 0
+Check(both Runnable, method MethodEntry, runner Text) KeptMethod
+	Sampled.Check(Runnable.Of(Mutants.Doubled), Mutants.Twice, "Missing").budget is 0
 	limit = mutants.isWhole then 1 else 0.1
-	started = Execute.Start(tested, mutants.path, false, false)
+	started = Start(both.ready)
 	begun = Process.Elapsed
 	reason = Reason(started, runner, limit)
 	budget = Budget(begun)
-	why = reason is "" and IsRun(tested, method, runner) is false then Unreached else reason
+	why = reason is "" and IsRun(both, method, runner) is false then Unreached else reason
 	KeptMethod(method, why is "" then budget else 0, why)
 Methods(kept List(KeptMethod)) List(MethodEntry)
 	Sampled.Methods(List(KeptMethod) + KeptMethod(Mutants.Twice, 2)).First is Mutants.Twice
@@ -66,15 +69,15 @@ IsExpired(begun Number, budget Number) Boolean
 	Baseline.IsExpired(Process.Elapsed - 1, 0.5)
 	Baseline.IsExpired(Process.Elapsed, 10) is false
 	Process.Elapsed - begun >= budget
-IsRun(tested List(TypeEntry), method MethodEntry, runner Text) Boolean
-	Baseline(Mutants.Sample).IsRun(Mutants.Doubled, Mutants.Twice, TestCodegen.Runner) is false
-	Sampled.IsRun(Specialized, Machine.TwiceMethod, TestCodegen.Runner)
-	copies = Instanced(tested).Copies(method)
-	mutable failing = List(Mutable(MethodEntry))
-	for copies
-		failing.Add(MethodEntry(value, instructions = Invocation.Failing.methods.First.instructions))
-	started = Execute.Start(Instanced(tested).Replace(copies, failing), mutants.path, false, false)
-	Machine(started, deadline = Process.Elapsed + 1).RunTests(tested.First.Name, runner) > 0
+Start(ready List(TypeEntry)) Machine
+	Sampled.Start(MutantRound.Placed).types.First.Name is Mutants.Doubled.First.Name
+	Machine(ready, ConstantCache(List(VmValue)), Path(mutants.path).PathOnly.text).Prepared
+IsRun(both Runnable, method MethodEntry, runner Text) Boolean
+	Baseline(Mutants.Sample).IsRun(Runnable.Of(Mutants.Doubled), Mutants.Twice, TestCodegen.Runner) is false
+	Sampled.IsRun(Runnable.Of(Specialized), Machine.TwiceMethod, TestCodegen.Runner)
+	Sampled.IsRun(Runnable.Hosting, Hosting.First.methods.First, TestCodegen.Runner)
+	failing = Machine(Start(both.Failing(method)), deadline = Process.Elapsed + 1)
+	failing.RunTests(both.ready.First.Name, runner) > 0
 Reaching(types List(TypeEntry)) Texts
 	Baseline(Mutants.Sample).Reaching(Reading) is ("T.Read", "T.Call")
 	Baseline(Mutants.Sample).Reaching(Keeping) is ("T.Read", "T.Call")

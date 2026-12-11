@@ -1,0 +1,30 @@
+has types List(TypeEntry)
+has ready List(TypeEntry)
+constant Broken = Invocation.Failing.methods.First.instructions
+constant Hosting = Runnable.Of(Baseline.Hosting)
+Of(tested List(TypeEntry)) Runnable
+	Runnable.Of(Mutants.Doubled).ready.First.Name is Mutants.Doubled.First.Name
+	Runnable(tested, Resolver(TailCalls(tested).Rewritten).Resolved)
+Failing(method MethodEntry) List(TypeEntry)
+	Hosting.ready.First.methods.Last.instructions.First.payload(-3) is Resolver.Hosting
+	Hosting.Failing(Baseline.Hosting.First.methods.First).First.methods.Last.instructions.First.payload(-3) is 0
+	Runnable.Of(Baseline.Specialized).Failing(Machine.TwiceMethod).Last.methods.First.instructions.Length is Broken.Length
+	Routes(types).IsPlaceholder(method) then Of(Replace(method)).ready else Place(method)
+Replace(method MethodEntry) List(TypeEntry)
+	Hosting.Replace(Baseline.Hosting.First.methods.First).First.methods.First.instructions is Broken
+	copies = Instanced(types).Copies(method)
+	mutable failing = List(Mutable(MethodEntry))
+	for copies
+		failing.Add(MethodEntry(value, instructions = Broken))
+	Instanced(types).Replace(copies, failing)
+Place(method MethodEntry) List(TypeEntry)
+	Runnable.Of(Baseline.Specialized).Place(Machine.TwiceMethod).Length is 2
+	Runnable.Of(Baseline.Specialized).Place(Baseline.Checking).First.methods.Last.instructions.Length is Broken.Length
+	copies = Instanced(ready)
+	mutable failing = ready
+	for copies.Owned
+		own = ready(value).methods
+		at = copies.Copy(own, method)
+		if at >= 0
+			failing(value) = MutantRound.Place(ready, value, at, MethodEntry(own(at), instructions = Broken))
+	failing
