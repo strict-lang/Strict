@@ -1,6 +1,7 @@
 has function EmitFunction
 has position Number
 constant Deep = 16
+constant Asked = Process.Variable("STRICT_SERIAL")
 constant Stored = ("has words Texts", "has logger", "mutable seen Number")
 constant Pure = ("Deep(word Text, left Number) Number", "\tleft is 0 then word.Length else Deep(word, left - 1)", "Depths Numbers", "\tfor words", "\t\tDeep(value, 3)")
 constant Short = ("Measure(word Text) Number", "\tword.Length + 1", "Lengths Numbers", "\tfor words", "\t\tMeasure(value)")
@@ -37,3 +38,34 @@ IsDeep Boolean slow
 		if shallow.IsSafe(function, value, 0) is false
 			return true
 	false
+Reason Text slow
+	ForkCount(Loops(1), 2).Reason is ""
+	ForkCount(Loops(3), 2).Reason.IndexOf("Random") > 0
+	ForkCount(Loops(4), 2).Reason.IndexOf("words") > 0
+	ForkCount(Loops(5), 2).Reason.IndexOf("-> Words_Shout_2 instruction") > 0
+	ForkCount(Loops(6), 2).Reason.IndexOf("joined") > 0
+	Inner(function, position + 1, function.method.LoopEndOf(position), 0)
+Inner(inspected EmitFunction, first Number, last Number, depth Number) Text slow
+	ForkCount(Loops(3), 2).Inner(Loops(3), 3, 3, 0) is ""
+	ForkCount(Loops(3), 2).Inner(Loops(3), 3, Loops(3).method.LoopEndOf(2), 0).IndexOf("Random") > 0
+	purity = Purity(function, position, true, KernelChoice(function, position).ReductionName)
+	for Range(first, last)
+		if purity.IsSafe(inspected, value, depth) is false
+			return Describe(inspected, value, depth)
+	""
+Describe(inspected EmitFunction, at Number, depth Number) Text slow
+	ForkCount(Loops(6), 2).Describe(Loops(6), 12, 0).EndsWith(" joined)")
+	ForkCount(Loops(3), 2).Describe(Loops(3), 5, 0).IndexOf(" -> Words_Noisy_2") > 0
+	entry = inspected.method.instructions(at)
+	named = " (kind " + (entry.kind to Text) + " " + Text.Combine(entry.texts, " ") + ")"
+	here = inspected.Symbol + " instruction " + at + named
+	isCall = entry.kind is InstructionType.Invoke and depth < 8
+	callees = isCall then CalleeGraph(inspected.types).Call(inspected, at) else List(EmitFunction)
+	isOther = callees.Length > 0 and callees.First.Symbol is not inspected.Symbol
+	inner = isOther then Inner(callees.First, 0, callees.First.method.instructions.Length, depth + 1) else ""
+	inner is "" then here else here + " -> " + inner
+Logged Texts
+	ForkCount(Loops(3), 2).Logged.Length is 0
+	if Asked is not "" and function.Symbol.IndexOf(Asked) >= 0
+		Logger.Log("Serial loop " + function.Symbol + " at " + position + ": " + Reason)
+	List(Text)
