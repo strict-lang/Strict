@@ -1,5 +1,17 @@
 has number with value.Bits is 32
 constant DegreesPerRadian = 180 / Number.Pi
+Sin Ratio
+	Radians(0).Sin is 0
+	Radians(Number.Pi / 2).Sin is 1
+	(value to Degrees).Sin
+Cos Ratio
+	Radians(0).Cos is 1
+	Radians(Number.Pi).Cos is -1
+	(value to Degrees).Cos
+Tan Ratio
+	Radians(0).Tan is 0
+	Radians(Number.Pi / 4).Tan.number.IsNearlyEqual(1)
+	(value to Degrees).Tan
 to Degrees
 	Radians(0) to Degrees is 0
 	Radians(0.1).number is 0.10000000149011612
