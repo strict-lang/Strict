@@ -205,7 +205,9 @@ Header(texts Texts, stamps Numbers, lengths Numbers, sigs = List(Number)) Number
 	header = ByteEncoder.Empty.SevenBits(EntryNames(texts).Integers + counts).bytes
 	size = header.Length
 	(size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256) + header
-CachePath(files Texts, isProject = false) Text
+CachePath(files Texts, isProject = false, stamp Number = BinarySources.CompilerStamp) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Links_3_")
+	Sample.CachePath(FileCompiler.Logging, false, 1) is not Sample.CachePath(FileCompiler.Logging, false, 2)
 	Sample.CachePath(FileCompiler.Logging, true).StartsWith("./obj/Project_3_")
-	root + (isProject then "/obj/Project_" else "/obj/Links_") + files.Length + "_" + HashCode(files).number + ".links"
+	kind = isProject then "/obj/Project_" else "/obj/Links_"
+	root + kind + files.Length + "_" + HashCode(files).number + "_" + stamp + ".links"

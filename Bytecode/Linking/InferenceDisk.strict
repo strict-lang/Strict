@@ -136,9 +136,10 @@ Combine(files Texts, names Texts, head List(Scopes), types KnownTypes) KnownType
 	Sample.Combine(List(Text), List(Text), (List(Scope), List(Scope), List(Scope)), Empty.types).names.Length is 0
 	positions = FolderTypes(files).Positions(names)
 	KnownTypes(names, head(0) + types.members, head(1) + types.methods, head(2) + types.parameters, positions)
-CachePath(files Texts) Text
+CachePath(files Texts, stamp Number = BinarySources.CompilerStamp) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/Inference_3_")
-	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + ".inference"
+	Sample.CachePath(FileCompiler.Logging, 1) is not Sample.CachePath(FileCompiler.Logging, 2)
+	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + "_" + stamp + ".inference"
 Read(path Text, files Texts, stamps Numbers) TypeInference slow
 	Sample.Read("./obj/Missing.inference", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	if File(path).Exists is false

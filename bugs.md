@@ -1,0 +1,1 @@
+- A default parameter taken from another type's constant (`Name(stamp = Process.TimedOutExitCode)`) is typed as that type instead of the constant's type: the VM passes `Process(124)`, native code crashes with AccessViolation in `Process.to`. `stamp Number = Process.TimedOutExitCode` works (2026-12-11)
