@@ -5,7 +5,7 @@ constant Square = Bitmap(Size(2, 2), (Color(1, 1, 1), Color(2, 2, 2), Color(3, 3
 Run
 	bitmap = Ppm.Load(Source)
 	if bitmap is Error
-		logger.Log("Missing " + Source + ", see ImageProcessing/Compare/README.md")
+		logger.Log("Missing " + Source + ", see ImageProcessing/README.md")
 	else
 		warmup = Blur(bitmap)
 		started = Process.Elapsed
