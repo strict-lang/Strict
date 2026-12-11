@@ -1,5 +1,6 @@
 has sources NativeSources
 has LibraryBuilder
+has cpu = "native"
 constant Adding = NativeLibrary(NativeSources.Adding)
 constant Failing = "clang failed for Compiler/output/Cut.o: no"
 constant NoObject = "clang failed for Compiler/output/No" + Platform.ObjectExtension(Platform.Current)
@@ -53,7 +54,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 		Finish(value, Path(files(index)).RemoveExtension.text + suffix, Object(files(index), platform), options)
 Object(file Text, platform Number) Text
 	Adding.Object("a/b.c", Platform.Linux) is "a/b.linux.o"
-	Path(file).RemoveExtension.text + Platform.ObjectExtension(platform)
+	Path(file).RemoveExtension.text + (cpu is "native" then "" else "." + cpu) + Platform.ObjectExtension(platform)
 Commands(files Texts, suffix Text, flags Text) Texts
 	Adding.Commands(List(Text) + "a/b.c", ".1.o", " -O2") is ("-c \"a/b.c\" -O2 -o \"a/b.1.o\"")
 	for files
