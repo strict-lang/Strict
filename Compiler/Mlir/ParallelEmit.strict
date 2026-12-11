@@ -150,7 +150,8 @@ Iterated Texts
 	items = "    " + Temp("ri") + " = func.call " + itemizer + "(" + Temp("rv") + ") : (f64) -> !llvm.ptr"
 	start = ParallelEarly(function, position).Start(items)
 	prefix = bounds + loops.Items + (reduce.IsActive then reduce.ChildStart else start) + Checked + loops.Current
-	Deferred(function, position).Pack(Deferred(function, position).Version(prefix, prefix + Body + Next))
+	body = ParallelEarly(function, position).Defer(Body)
+	Deferred(function, position).Pack(Deferred(function, position).Version(prefix, prefix + body + Next))
 Checked Texts
 	Doubling.Checked.First is "  ^loop2child(%t2ki: i64):"
 	label = "^loop" + position + "child"

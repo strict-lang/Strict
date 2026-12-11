@@ -3,6 +3,8 @@ has position Number
 constant ReturnPrefix = 11
 constant ReturnTrim = 17
 constant Doubling = ParallelEmit.Doubling.function
+constant Returning = ParallelEarly(LoopSamples.Returned, 0)
+constant Labeled = ("  ^bb3:", "    %t3 = arith.constant 1.0 : f64") + Returning.ReturnCall("3er", "%t3")
 Temp(suffix Text) Text
 	ParallelEarly(ParallelEmit.Doubling.function, 2).Temp("ret") is "%t2ret"
 	"%t" + position + suffix
@@ -53,3 +55,33 @@ ReturnCall(tag Text, val Text) Texts
 	ParallelEarly(Doubling, 2).ReturnCall("2er", "%r0").Length is 2
 	call = "    %t" + tag + " = func.call @strict_parallel_return(%context, " + Temp("ki") + ", " + val + ")"
 	(call + " : (!llvm.ptr, i64, f64) -> f64", "    return %t" + tag + " : f64")
+Defer(lines Texts) Texts
+	Returning.Defer(List(Text) + "x") is List(Text) + "x"
+	Returning.Defer(Labeled)(1).IndexOf("@strict_parallel_claim(%context, %t0ki)") > 0
+	Returning.Defer(Labeled).Length is Labeled.Length + 6
+	Returning.Defer(Returning.ReturnCall("1er", "%r0")).First.IndexOf("@strict_parallel_claim(") > 0
+	starts = Starts(lines)
+	mutable claimed = List(Mutable(Text))
+	for lines
+		if index is in starts
+			claimed = claimed + Claim(index)
+		claimed.Add(value)
+	claimed
+Starts(lines Texts) Numbers
+	Returning.Starts(Labeled) is (1) and Returning.Starts(List(Text) + "x").Length is 0
+	mutable block = 0
+	mutable starts = List(Mutable(Number))
+	for lines
+		if value.StartsWith("  ^")
+			block = index + 1
+		else if value.IndexOf("@strict_parallel_return(") > 0 and block is not in starts
+			starts.Add(block)
+	starts
+Claim(at Number) Texts
+	Returning.Claim(4)(1) is "    %t0q4c = arith.cmpf oeq, %t0q4, %zero : f64"
+	tag = Temp("q" + at)
+	call = "    " + tag + " = func.call @strict_parallel_claim(%context, " + Temp("ki") + ") : (!llvm.ptr, i64) -> f64"
+	won = "    " + tag + "c = arith.cmpf oeq, " + tag + ", %zero : f64"
+	label = "^loop" + position + "claim" + at
+	branch = "    cf.cond_br " + tag + "c, " + label + "won, " + label + "lost"
+	(call, won, branch, "  " + label + "lost:", "    return " + tag + " : f64", "  " + label + "won:")

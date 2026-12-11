@@ -3803,6 +3803,8 @@
   llvm.mlir.global internal @strict_pool_cheap(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_small(dense<0> : tensor<8192xi64>) : !llvm.array<8192 x i64>
   llvm.mlir.global internal @strict_pool_heavy(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  llvm.mlir.global internal @strict_pool_computed(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  llvm.mlir.global internal thread_local @strict_claim_clock(0.0 : f64) : f64
   llvm.mlir.global internal @strict_pool1_busy(0 : i64) : i64
   llvm.mlir.global internal @strict_pool1_job(0 : i64) : i64
   llvm.mlir.global internal @strict_pool1_body(0 : i64) : i64
@@ -4168,6 +4170,43 @@
     llvm.store %oneSolo, %hasSlot : i64, !llvm.ptr
     return %sentinel : f64
   }
+  // a pool worker that reaches a return only records its index and the caller computes the value of the lowest one,
+  // a body whose rerun spent over 100 microseconds before its claim computes its value on the pool from then on
+  func.func private @strict_parallel_claim(%context: !llvm.ptr, %index: i64) -> f64 {
+    %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
+    %pool0ContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
+    %pool0Context = llvm.load %pool0ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool0 = arith.cmpi eq, %contextBits, %pool0Context : i64
+    %pool1ContextSlot = llvm.mlir.addressof @strict_pool1_context : !llvm.ptr
+    %pool1Context = llvm.load %pool1ContextSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isPool1 = arith.cmpi eq, %contextBits, %pool1Context : i64
+    %isAnyPool = arith.ori %isPool0, %isPool1 : i1
+    %zeroFloat = arith.constant 0.0 : f64
+    cf.cond_br %isAnyPool, ^pool, ^compute
+  ^compute:
+    %claimed = func.call @strict_clock() : () -> f64
+    %claimedSlot = llvm.mlir.addressof @strict_claim_clock : !llvm.ptr
+    llvm.store %claimed, %claimedSlot : f64, !llvm.ptr
+    return %zeroFloat : f64
+  ^pool:
+    %body0Slot = llvm.mlir.addressof @strict_pool_body : !llvm.ptr
+    %body1Slot = llvm.mlir.addressof @strict_pool1_body : !llvm.ptr
+    %bodySlot = arith.select %isPool0, %body0Slot, %body1Slot : !llvm.ptr
+    %body = llvm.load %bodySlot : !llvm.ptr -> i64
+    %keyShift = arith.constant 4 : i64
+    %keyHigh = arith.shrui %body, %keyShift : i64
+    %keyMask = arith.constant 4095 : i64
+    %keyIndex = arith.andi %keyHigh, %keyMask : i64
+    %computedTable = llvm.mlir.addressof @strict_pool_computed : !llvm.ptr
+    %computedSlot = llvm.getelementptr %computedTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %computed = llvm.load %computedSlot : !llvm.ptr -> i64
+    %isComputed = arith.cmpi eq, %computed, %body : i64
+    cf.cond_br %isComputed, ^compute, ^claim
+  ^claim:
+    %sentinel = arith.constant 0x7FFC000000000000 : f64
+    %result = func.call @strict_parallel_return(%context, %index, %sentinel) : (!llvm.ptr, i64, f64) -> f64
+    return %result : f64
+  }
   func.func private @strict_parallel_active(%context: !llvm.ptr, %index: i64) -> i1 {
     %contextBits = llvm.ptrtoint %context : !llvm.ptr to i64
     %pool0ContextSlot = llvm.mlir.addressof @strict_pool_context : !llvm.ptr
@@ -4520,6 +4559,30 @@
     cf.cond_br %wasEarly, ^earlyFinish, ^errorFinish
   ^earlyFinish:
     llvm.store %zero, %earlyFlagSlot : i64, !llvm.ptr
+    %claimedBits = arith.constant 9222246136947933184 : i64
+    %isClaimed = arith.cmpi eq, %failureBits, %claimedBits : i64
+    cf.cond_br %isClaimed, ^rerunClaimed, ^earlyStored
+  ^rerunClaimed:
+    %winner = llvm.load %failStartSlot : !llvm.ptr -> i64
+    %winnerEnd = arith.addi %winner, %one : i64
+    %rerunStart = func.call @strict_clock() : () -> f64
+    %rerun = llvm.call %function(%context, %winner, %winnerEnd) : !llvm.ptr, (!llvm.ptr, i64, i64) -> f64
+    %claimedSlot = llvm.mlir.addressof @strict_claim_clock : !llvm.ptr
+    %claimedAt = llvm.load %claimedSlot : !llvm.ptr -> f64
+    %rerunSpent = arith.subf %claimedAt, %rerunStart : f64
+    %rerunLimit = arith.constant 1.0e-4 : f64
+    %rerunHeavy = arith.cmpf ogt, %rerunSpent, %rerunLimit : f64
+    %computedTable = llvm.mlir.addressof @strict_pool_computed : !llvm.ptr
+    %computedSlot = llvm.getelementptr %computedTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %computedBefore = llvm.load %computedSlot : !llvm.ptr -> i64
+    %computedNext = arith.select %rerunHeavy, %bodyKey, %computedBefore : i64
+    llvm.store %computedNext, %computedSlot : i64, !llvm.ptr
+    %rerunBits = arith.bitcast %rerun : f64 to i64
+    %rerunReturned = arith.cmpi eq, %rerunBits, %claimedBits : i64
+    %zeroRerun = arith.constant 0.0 : f64
+    %rerunResult = arith.select %rerunReturned, %zeroRerun, %rerun : f64
+    return %rerunResult : f64
+  ^earlyStored:
     %hasSlot = llvm.mlir.addressof @strict_pool_early_has : !llvm.ptr
     %resSlot = llvm.mlir.addressof @strict_pool_early_result : !llvm.ptr
     llvm.store %failureBits, %resSlot : i64, !llvm.ptr
