@@ -11,6 +11,7 @@ constant Dispatching = Safety(List(EmitFunction) + Traits.Asking, List(Numbers) 
 constant Logging = EmitFunction(List(TypeEntry) + StepFacts.Rows + Purity.Hosting, StepFacts.Rows, StepFacts.Logged)
 constant Logged = Safety(List(EmitFunction) + Logging, List(Numbers) + List(Number))
 constant Randomized = EmitFunction(Rows.First, method = MethodEntry(StepFacts.Twice, Name = "Randomized", instructions = List(InstructionEntry) + InstructionEntry.Invoke(2, ("Strict/Number", "Random", "Strict/Number"), List(Number), 1)))
+constant Texted = Safety(List(EmitFunction) + Numeric.Named, List(Numbers) + List(Number))
 constant Cycle = ((1), (0))
 constant PureCycle = Safety((Rows.First, Rows(1)), Cycle)
 constant RandomCycle = Safety((Rows.First, Randomized), Cycle)
@@ -58,14 +59,15 @@ Calls Dictionary(Text, Number)
 	Logged.Calls(Logging.Symbol) is 1 and Logged.Calls(Purity.Pooled + Logging.Symbol) is 0
 	Gated.Calls("Hosted_Result_0") is 1
 	Tensored.Calls(Tensors.Attending.function.Symbol) is 2
+	Texted.Calls(Purity.Pooled + Numeric.Named.Symbol) is 2
 	flags = Spread(Direct)
 	heavy = Spread(Heavy)
-	pooled = Spread(Flag(false))
+	pooled = Pooling(functions, edges, Flag(false)).Kinds
 	devices = Spread(Flag(true))
 	mutable calls = Dictionary(Text, Number)
 	for functions
 		calls(value.Symbol) = flags(index) is 1 then 0 else (heavy(index) is 1 then 2 else 1)
-		calls(Purity.Pooled + value.Symbol) = 1 - pooled(index)
+		calls(Purity.Pooled + value.Symbol) = pooled(index)
 		calls(Cost.Reaching + value.Symbol) = devices(index)
 	ErringMap(functions).Mark(calls)
 Direct Numbers
@@ -112,12 +114,12 @@ Flag(isDevice Boolean) Numbers
 IsDirect(function EmitFunction, isPooled = false) Boolean
 	Rowed.IsDirect(Rowed.functions.Last)
 	Rowed.IsDirect(Rowed.functions.First) is false
-	Rowed.IsDirect(Numeric.Named, true) and Rowed.IsDirect(Numeric.Named) is false
+	Rowed.IsDirect(Numeric.Named, true) is false and Rowed.IsDirect(Numeric.Named) is false
 	key = SafetyKey(function) + (isPooled then Purity.Pooled else "")
 	cached = memory.Flag("direct", key)
 	if cached is not Number.NotFound
 		return cached is 1
-	found = isPooled and Numeric(function).IsWhole is false or WasDirect(function, isPooled)
+	found = WasDirect(function, isPooled)
 	memory = memory.SetFlag("direct", key, found then 1 else 0)
 	found
 WasDirect(function EmitFunction, isPooled = false) Boolean

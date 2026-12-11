@@ -1,0 +1,19 @@
+has functions List(EmitFunction)
+has edges List(Numbers)
+has direct Numbers
+constant Texting = Pooling((Safety.Rows.First, Numeric.Named), ((1), List(Number)), (0, 0))
+Kinds Numbers
+	Pooling(Safety.Rows, Safety.Rowed.edges, (0, 0, 1)).Kinds is (1, 1, 0)
+	Texting.Kinds is (2, 2)
+	Pooling(Texting.functions, Texting.edges, (0, 1)).Kinds is (0, 0)
+	Pooling(Texting.functions, (List(Number), List(Number)), (0, 0)).Kinds is (1, 2)
+	spread = Safety(functions, edges)
+	open = spread.Spread(direct)
+	narrow = spread.Spread(Narrow)
+	for functions
+		narrow(index) is 0 then 1 else open(index) is 0 then 2 else 0
+Narrow Numbers
+	Texting.Narrow is (0, 1)
+	Pooling(Texting.functions, Texting.edges, (1, 0)).Narrow is (1, 1)
+	for functions
+		direct(index) is 1 or Numeric(value).IsWhole is false then 1 else 0

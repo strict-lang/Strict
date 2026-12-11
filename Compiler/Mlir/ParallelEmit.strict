@@ -40,8 +40,7 @@ Forked Texts
 	if KernelChoice(function, position).IsParallel is false
 		return List(Text)
 	count = "    " + Temp("pn") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
-	cost = Cost(function, position)
-	threshold = "    " + Temp("pt") + " = arith.constant " + (cost.IsUncertain then 2 else cost.Threshold) + " : i64"
+	threshold = "    " + Temp("pt") + " = arith.constant " + ForkCount(function, position).Count + " : i64"
 	label = "^loop" + position
 	branch = "    cf.cond_br " + Temp("pb") + ", " + label + "parallel, " + label + "serial"
 	reduce = ParallelReduce(function, position)

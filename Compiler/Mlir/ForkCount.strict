@@ -1,0 +1,39 @@
+has function EmitFunction
+has position Number
+constant Deep = 16
+constant Stored = ("has words Texts", "has logger", "mutable seen Number")
+constant Pure = ("Deep(word Text, left Number) Number", "\tleft is 0 then word.Length else Deep(word, left - 1)", "Depths Numbers", "\tfor words", "\t\tDeep(value, 3)")
+constant Short = ("Measure(word Text) Number", "\tword.Length + 1", "Lengths Numbers", "\tfor words", "\t\tMeasure(value)")
+constant Noisy = ("Noisy(word Text, left Number) Number", "\tleft is 0 then word.Length.Random else Noisy(word, left - 1)", "Noises Numbers", "\tfor words", "\t\tNoisy(value, 3)")
+constant Marking = ("Marked(word Text, left Number) Number", "\tseen = seen + 1", "\tleft is 0 then word.Length else Marked(word, left - 1)", "Marks Numbers", "\tfor words", "\t\tMarked(value, 3)")
+constant Shouting = ("Shout(word Text, left Number) Number", "\tleft is 0 and logger.Log(word) is not Error then word.Length else Shout(word, left - 1)", "Shouts Numbers", "\tfor words", "\t\tShout(value, 3)")
+constant Joining = ("Joined Text", "\tmutable joined = \"\"", "\tfor words", "\t\tjoined = joined + value.Substring(0, Deep(value, 3))", "\tjoined")
+constant Running = ("Run Number", "\tDepths.Length + Lengths.Length + Noises.Length + Marks.Length + Shouts.Length + Joined.Length")
+constant Lines = Stored + Pure + Short + Noisy + Marking + Shouting + Joining + Running
+constant Words = EmitModule(List(TypeEntry) + TypeCodegen("Strict/Words", Lines, ValueCodegen.NoTypes, List(Text)).Entry, "Run")
+constant Loops = Words.Safe(Words.Linked.functions, Words.Linked.Edges)
+constant Plain = ("has numbers Numbers", "Count(number Number, left Number) Number", "\tleft is 0 then number else Count(number, left - 1)", "Counts Numbers", "\tfor numbers", "\t\tCount(value, 3)")
+constant Tally = EmitModule(List(TypeEntry) + TypeCodegen("Strict/Tally", Plain, ValueCodegen.NoTypes, List(Text)).Entry, "Counts")
+constant Depths = ForkCount(Loops(1), 2)
+constant Lengths = ForkCount(Loops(2), 2)
+constant Counts = ForkCount(Tally.Safe(Tally.Linked.functions, Tally.Linked.Edges).First, 2)
+Count Number slow
+	Depths.Count is Deep and Counts.Count is 2
+	Lengths.Count is 2 and ForkCount(Cost.Doubling.function, 2).Count is 6250
+	KernelChoice(Loops(1), 2).IsParallel and KernelChoice(Loops(3), 2).IsParallel is false
+	KernelChoice(Loops(4), 2).IsParallel is false and KernelChoice(Loops(5), 2).IsParallel is false
+	KernelChoice(Loops(6), 2).IsParallel is false and Loops(6).Symbol is "Words_Joined_0"
+	cost = Cost(function, position)
+	IsDeep then Deep else cost.IsUncertain then 2 else cost.Threshold
+IsDeep Boolean slow
+	Depths.IsDeep and Counts.IsDeep is false
+	Lengths.IsDeep is false and ForkCount(Cost.Doubling.function, 2).IsDeep is false
+	Loops(1).safeCalls(Purity.Pooled + "Words_Deep_2") is 2 and Loops(1).safeCalls(Purity.Pooled + "Words_Measure_1") is 2
+	Loops(1).safeCalls(Purity.Pooled + "Words_Noisy_2") is 0 and Loops(1).safeCalls(Purity.Pooled + "Words_Noises_0") is 0
+	Loops(1).safeCalls(Purity.Pooled + "Words_Shout_2") is 0
+	Counts.function.safeCalls(Purity.Pooled + "Tally_Count_2") is 1
+	shallow = Purity(function, position, true, KernelChoice(function, position).ReductionName, true)
+	for Range(position + 1, function.method.LoopEndOf(position))
+		if shallow.IsSafe(function, value, 0) is false
+			return true
+	false

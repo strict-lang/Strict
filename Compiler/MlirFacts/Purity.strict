@@ -2,6 +2,7 @@ has function EmitFunction
 has position Number
 has isParallel Boolean = false
 has allowed Text = ""
+has isShallow Boolean = false
 constant Branches = (InstructionType.Jump, InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
 constant Writes = (InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
 constant Doubling = Purity(StepFacts.Doubling, 2)
@@ -38,6 +39,7 @@ constant Forking = Purity(Doubling.function, 2, true)
 constant FileReads = ("from", "Exists", "Modified", "Length", "ReadLines", "ReadBytes", "ReadText")
 constant DirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadModified", "Newest")
 constant LoggedHost = EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First)
+constant Wide = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Degrees_Made_0", 2)))
 constant SafeHost = EmitFunction(Doubling.function, safeCalls = Dictionary(("Hosting_Log_0", 1)))
 IsGateway Boolean
 	Purity(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), 0).IsGateway
@@ -149,6 +151,7 @@ IsAllowed(inspected EmitFunction, at Number, callees List(EmitFunction)) Boolean
 	Reading.IsAllowed(Writing, 0, List(EmitFunction)) is false
 	Doubling.IsAllowed(Doubling.function, 4, Dispatched)
 	Doubling.IsAllowed(Doubling.function, 4, (List(EmitFunction) + Making) + ForeignCall.Adder) is false
+	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + Making)
 	decoder = PayloadDecoder(inspected.method.instructions(at))
 	IsExternalSafe(TypeEntry.ShortName(decoder.Text(1)), decoder.Text(2)) and AreLocal(callees)
 AreLocal(callees List(EmitFunction)) Boolean
@@ -192,13 +195,15 @@ IsKnown(callee EmitFunction, inspected EmitFunction, depth Number) Boolean
 	Doubling.IsKnown(Timing.function, EmitFunction(Making, safeCalls = Dictionary(("Rows_Timed_1", 1))), 0)
 	Doubling.IsKnown(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), Doubling.function, 0)
 	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + ForeignCall.Adder) is false
-	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + Making)
 	Doubling.IsExternalSafe("Number", "Logarithm") and Doubling.IsExternalSafe("Time", "Now") is false
 	Forking.IsKnown(LoggedHost, SafeHost, 0) is false and Forking.IsKnown(StepFacts.Twicing, Unpooled, 0)
+	Forking.IsKnown(Making, Wide, 8) and Purity(Doubling.function, 2, true, "", true).IsKnown(Making, Wide, 8) is false
 	key = (isParallel then Pooled else "") + callee.Symbol
 	isListed = key is in inspected.safeCalls
 	if isListed and (isParallel is false or inspected.safeCalls(key) is 1)
 		return inspected.safeCalls(key) is not 0
+	if isListed and isShallow is false and inspected.safeCalls(key) is 2
+		return true
 	Purity(callee, 0, isParallel).IsGateway or depth < (isParallel then 8 else 3) and IsPure(callee, inspected, depth + 1)
 IsPure(callee EmitFunction, inspected EmitFunction, depth Number) Boolean
 	Doubling.IsPure(Making, Doubling.function, 1) is Doubling.IsPureMethod(Making, 1)
