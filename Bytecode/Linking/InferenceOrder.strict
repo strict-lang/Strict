@@ -1,0 +1,53 @@
+has root Text
+constant Sample = InferenceOrder(".")
+constant Trials = ("./Trial.strict", "./Examples/Worlds/Arena/Trial.strict", "./Examples/Worlds/Arena/Ghost.strict")
+constant Swapped = (Trials(1), Trials(0), Trials(2))
+constant Kept = (Trials(0), Trials(2), Trials(1))
+constant Inferred = ResolveCheck.Inference(Trials)
+Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
+	Sample.Load(Trials, Trials, Inferred) is Inferred
+	Sample.Load(Swapped, Trials, Inferred) is ResolveCheck.Inference(Swapped)
+	if chosen is files
+		return inference
+	isReordered = chosen.Length is files.Length and -1 is not in Positions(chosen, files)
+	if chosen.Length < InferenceDisk.MinimumFiles or isReordered is false
+		return InferenceDisk(root).Load(chosen, stamped)
+	Recall(chosen, files, inference, BinarySources(chosen).Stamped(stamped).stamps)
+Recall(chosen Texts, files Texts, inference TypeInference, stamps Numbers) TypeInference slow
+	Sample.Recall(Swapped, Trials, Inferred, (0, 0, 0)) is ResolveCheck.Inference(Swapped)
+	disk = InferenceDisk(root)
+	path = disk.CachePath(chosen)
+	cached = disk.Read(path, chosen, stamps)
+	if cached.types.names.Length > 0
+		return cached
+	derived = Derive(chosen, files, inference)
+	disk.Write(path, chosen, stamps, derived)
+	derived
+Derive(chosen Texts, files Texts, inference TypeInference) TypeInference slow
+	Sample.Derive(Swapped, Trials, Inferred) is ResolveCheck.Inference(Swapped)
+	Sample.Derive(Kept, Trials, Inferred) is ResolveCheck.Inference(Kept)
+	shapes = Phases.Shapes(chosen)
+	inferring = Inferring(chosen, shapes, ResolveCheck.Generics(chosen, shapes))
+	raw = inferring.Raw
+	positions = Positions(chosen, files)
+	types = inference.types
+	if FindRenamed(types.names, positions, raw.types.names).Length > 0
+		return inferring.Refine(raw)
+	permuted = Permute(types, raw.types.names, positions)
+	inferring.RefineChanged(raw, TypeInference(permuted, Pick(inference.constants, positions)), List(Number))
+Permute(types KnownTypes, names Texts, positions Numbers) KnownTypes
+	Sample.Permute(Inferred.types, Inferred.types.names, (0, 1, 2)).members is Inferred.types.members
+	KnownTypes(names, Pick(types.members, positions), Pick(types.methods, positions), Pick(types.parameters, positions))
+Positions(chosen Texts, files Texts) Numbers
+	Sample.Positions(Swapped, Trials) is (1, 0, 2)
+	for chosen
+		files.Index(value)
+Pick(scopes Scopes, positions Numbers) Scopes
+	Sample.Pick(Inferred.constants, (2, 0)) is (Inferred.constants(2), Inferred.constants(0))
+	for positions
+		scopes(value)
+FindRenamed(names Texts, positions Numbers, renamed Texts) Numbers
+	Sample.FindRenamed(("A", "B"), (1, 0), ("B", "C")) is (1)
+	for positions
+		if names(value) is not renamed(index)
+			index

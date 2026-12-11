@@ -75,8 +75,7 @@ MentionsShared(file Text, shared Dictionary(Text, Boolean)) Boolean slow
 	false
 ForFile(file Text, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.ForFile("Logger.strict", FileCompiler.Logging, Logged) is Logged
-	chosen = ChosenFiles(file, files)
-	chosen is files then inference else Load(chosen, stamped)
+	InferenceOrder(root).Load(ChosenFiles(file, files), files, inference, stamped)
 Leaves(files Texts, baseRoot Text = TypeSource.Root) Texts
 	Sample.Leaves(("./Sub/A.strict", "./Sub/B.strict") + TenFiles) is ("./Sub/A.strict", "./Sub/B.strict")
 	Sample.Leaves(TenFiles).Length is 0

@@ -120,7 +120,7 @@ CollectInferences(fresh Texts, files Texts) LinkCompile slow
 		chosen = disk.ChosenFiles(linker.SourcePath(value), files)
 		key = chosen is files then "" else disk.CachePath(chosen)
 		if key is not "" and key is not in byKey
-			byKey(key) = disk.Load(chosen, linker.Sourced.Indexed)
+			byKey(key) = InferenceOrder(linker.root).Load(chosen, files, linker.main.inference, linker.Sourced.Indexed)
 		byType(value) = key is "" then linker.main.inference else byKey(key)
 	LinkCompile(linker, byType)
 FreshTypes(fresh Texts) Texts
