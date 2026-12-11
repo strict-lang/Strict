@@ -1,17 +1,18 @@
 has files Texts
 has shapes List(TypeShape) = List(TypeShape)
-has base Texts = List(Text)
+has repeated Texts = List(Text)
 constant Accounts = ("./Ui/Account.strict", "./Frameworks/GoogleLogin.strict", "./Frameworks/Account.strict")
 constant AccountPairs = ("./Ui/Account.strict", "./Frameworks/Account.strict")
 constant Katas = ("./Asking/Kata.strict", "../Ben/Asking/Kata.strict")
 constant LoginShape = TypeShape("Identity Account", "\tAccount.Empty")
 constant UiShape = TypeShape("Path(login GoogleLogin) Text", "\tlogin.Identity.SavePath")
 constant AccountShape = TypeShape("has id Text", "constant Empty = Account(\"\")", "SavePath Text", "\tid")
-constant Sample = FolderTypes(Accounts, (UiShape, LoginShape, AccountShape))
+constant Sample = FolderTypes(Accounts, (UiShape, LoginShape, AccountShape)).Repeating
 constant Scenes = ("./Catalog.strict", "./Arena/Scene.strict", "./Starfall/Scene.strict")
 constant ScenePairs = ("./Arena/Scene.strict", "./Starfall/Scene.strict")
 constant BothCatalog = TypeShape("has arena Arena/Scene", "has star Starfall/Scene")
-constant Dual = FolderTypes(Scenes, (BothCatalog, TypeShape("has units Number"), TypeShape("has waves Number")))
+constant Staged = (BothCatalog, TypeShape("has units Number"), TypeShape("has waves Number"))
+constant Dual = FolderTypes(Scenes, Staged).Repeating
 Names(source Text = "") Texts
 	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
 	Dual.Names("./Catalog.strict") is ("Catalog", "Arena/Scene", "Starfall/Scene")
@@ -20,7 +21,7 @@ Names(source Text = "") Texts
 	if shorts.Unique.Length is files.Length
 		return shorts
 	target = source is "" then files.First else source
-	choice = TypeChoice(LinesOf(target), base)
+	choice = TypeChoice(LinesOf(target))
 	for files
 		same = choice.FindSameName(files, shorts, shorts(index))
 		picked = same.Length is 1 then value else Primary(choice, same, target, shorts(index))
@@ -38,7 +39,7 @@ Primary(choice TypeChoice, same Texts, source Text, short Text) Text
 	if packages.Length is 1 and HasBare(choice.lines, short) is false
 		qualified = choice.Qualifying(same)
 		return qualified.Length is 1 then qualified.First else ""
-	TypeChoice(List(Text), base).Best(same, source)
+	TypeChoice(List(Text)).Best(same, source)
 HasBare(lines Texts, short Text) Boolean
 	FolderTypes.HasBare(List(Text) + "has scene Starfall/Scene", "Scene") is false
 	FolderTypes.HasBare(("has scene Starfall/Scene", "\tScene.Empty"), "Scene")
@@ -87,15 +88,33 @@ Positions(names Texts) Dictionary(Text, Number)
 		if key is not in map
 			map(key) = files.Index(file)
 	map
+Repeating FolderTypes
+	Sample.repeated is ("Account") and Dual.repeated is ("Scene")
+	FolderTypes(("./A.strict", "./B.strict")).Repeating.repeated.Length is 0
+	shorts = ResolveCheck.TypeNames(files)
+	mutable twice = List(Mutable(Text))
+	for shorts
+		if value is not in twice and shorts.Count(value) > 1
+			twice.Add(value)
+	FolderTypes(files, shapes, twice)
+Clashes(type Text) Boolean
+	Sample.Clashes("Account") and Sample.Clashes("Text,Accounts")
+	Sample.Clashes("Text") is false and FolderTypes(Accounts).Clashes("Account") is false
+	for type.Split(",")
+		singular = value.EndsWith("s") then value.Substring(0, value.Length - 1) else value
+		if value is in repeated or singular is in repeated
+			return true
+	false
 RewriteScope(scope Scope, at Number, names Texts) Scope
 	Sample.RewriteScope(LoginShape.MethodScope, 1, Sample.Names(Accounts.First)).TypeOf("Identity") is "Frameworks/Account"
 	Dual.RewriteScope(BothCatalog.MemberScope, 0, Dual.Names(Scenes.First)).types is ("Arena/Scene", "Starfall/Scene")
-	if ResolveCheck.TypeNames(files).Unique.Length is files.Length or at >= shapes.Length
+	if repeated.Length is 0 or at >= shapes.Length
 		return scope
 	mutable rewritten = List(Mutable(Text))
 	for scope.types
-		line = DeclarationLine(shapes(at), scope.names(index), index, scope)
-		rewritten.Add(RewriteType(value, line, files(at), names))
+		isClash = Clashes(value)
+		line = isClash then DeclarationLine(shapes(at), scope.names(index), index, scope) else ""
+		rewritten.Add(isClash then RewriteType(value, line, files(at), names) else value)
 	Scope(scope.names, rewritten, owner = scope.owner)
 DeclarationLine(shape TypeShape, name Text, slot Number, scope Scope) Text
 	Sample.DeclarationLine(LoginShape, "Identity", 0, LoginShape.MethodScope) is "Identity Account"
@@ -123,9 +142,9 @@ RewriteType(type Text, line Text, source Text, names Texts) Text
 	core = isPlural then singular else type
 	if shorts.Count(core) <= 1
 		return type
-	same = TypeChoice(List(Text), base).FindSameName(files, shorts, core)
-	qualified = TypeChoice(line is "" then LinesOf(source) else List(Text) + line, base).Qualifying(same)
-	picked = qualified.Length is 1 then qualified.First else TypeChoice(LinesOf(source), base).Best(same, source)
+	same = TypeChoice(List(Text)).FindSameName(files, shorts, core)
+	qualified = TypeChoice(line is "" then LinesOf(source) else List(Text) + line).Qualifying(same)
+	picked = qualified.Length is 1 then qualified.First else TypeChoice(LinesOf(source)).Best(same, source)
 	at = picked is "" then -1 else files.Index(picked)
 	at < 0 then type else names(at) + (isPlural then "s" else "")
 RewriteJoined(joined Text, line Text, source Text, names Texts) Text

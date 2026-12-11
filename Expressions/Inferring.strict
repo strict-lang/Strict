@@ -16,6 +16,7 @@ constant Aliased = Inferring(("Maker.strict", "Holder.strict", "User.strict"), A
 constant Clocked = (TypeShape("mutable count Number", "has deadline = Unlimited", "constant Unlimited = 1000000000000", "Now(zone Number) Number", "\tzone"), TypeShape("has deadline = Clock.Unlimited"))
 constant Deadlined = Inferring(("Clock.strict", "Context.strict"), Clocked, List(Text))
 constant Timed = ("Clock", "Context")
+constant Shared = Inferring(FolderTypes.Accounts, FolderTypes.Sample.shapes, List(Text))
 constant Asking = TypeShape("Ask(limit = Clock.Now(1)) Number", "\tlimit")
 constant Waiting = TypeShape("Wait(limit = Clock.Unlimited) Number", "\tlimit")
 Raw TypeInference
@@ -23,12 +24,13 @@ Raw TypeInference
 	Deadlined.Raw.types.MembersOf("Context").TypeOf("deadline") is "Number"
 	Writing.Raw.types.names is ("File", "TextWriter", "BytesWriter")
 	None.Raw.constants.Length is 0
+	Shared.Raw.types.MethodsOf("GoogleLogin").TypeOf("Identity") is "Frameworks/Account"
 	Implementing.Raw.types.ParameterScope("Mock").TypeOf("from") is "platform"
 	mutable members = List(Mutable(Scope))
 	mutable methods = List(Mutable(Scope))
 	mutable parameters = List(Mutable(Scope))
 	mutable constants = List(Mutable(Scope))
-	folders = FolderTypes(files, shapes)
+	folders = FolderTypes(files, shapes).Repeating
 	names = folders.Names
 	for shapes
 		members.Add(folders.RewriteScope(TypeMembers(value, names), index, names).Indexed.Owned(names(index)))
