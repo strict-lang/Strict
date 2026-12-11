@@ -221,6 +221,11 @@ Logarithm Number
 	1.Logarithm is 0
 	E.Logarithm is 1
 	value
+Atan Number
+	1.Atan is 45
+	-1.Atan is -45
+	0.Atan is 0
+	value
 Bits Number
 	5.Bits is 64
 	DoubleBits

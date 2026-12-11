@@ -1,4 +1,4 @@
-has number with value.Bits is 32
+has number
 constant DegreesPerRadian = 180 / Number.Pi
 Sin Ratio
 	Radians(0).Sin is 0
@@ -10,13 +10,13 @@ Cos Ratio
 	Radians(Number.Pi).Cos is -1
 	Radians(Number.Pi / 3).Cos is Degrees(60).Cos.number
 	(value to Degrees).Cos
-Tan Ratio
+Tan Number
 	Radians(0).Tan is 0
 	Radians(Number.Pi / 4).Tan is 1
 	(value to Degrees).Tan
 to Degrees
 	Radians(0) to Degrees is 0
-	Radians(0.1).number is 0.10000000149011612
+	Radians(0.1) is 0.1
 	(Radians(Number.Pi / 4) to Degrees).number.IsNearlyEqual(45)
 	(Radians(Number.Pi / 2) to Degrees).number.IsNearlyEqual(90)
 	value * DegreesPerRadian

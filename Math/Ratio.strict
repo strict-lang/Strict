@@ -9,8 +9,3 @@ Acos Degrees
 	Ratio(1).Acos is Degrees(0)
 	Degrees(10).Cos.Acos is Ratio(Degrees(10).Cos.number).Acos.number
 	value
-Atan Degrees
-	Ratio(1).Atan is Degrees(45)
-	Ratio(-1).Atan is Degrees(-45)
-	Degrees(10).Tan.Atan is Ratio(Degrees(10).Tan.number).Atan.number
-	value

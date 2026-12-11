@@ -40,7 +40,7 @@ Atan Degrees
 	Vector2(1, 2).Atan is Degrees(26.56505117707799) and Vector2(2, -1).Atan is Degrees(116.56505117707799)
 	half = Y < 0 then (X < 0 then -HalfTurn else HalfTurn) else 0
 	turn = X > 0 then QuarterTurn else -QuarterTurn
-	Degrees(X.Absolute > Y.Absolute then turn - Ratio(Y / X).Atan else Ratio(Y is 0 then 0 else X / Y).Atan + half)
+	Degrees(X.Absolute > Y.Absolute then turn - (Y / X).Atan else (Y is 0 then 0 else X / Y).Atan + half)
 -(other) Vector2
 	Vector2(4, 7) - Vector2(1, 2) is Vector2(3, 5)
 	Vector2(X - other.X, Y - other.Y)

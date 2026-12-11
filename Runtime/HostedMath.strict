@@ -4,6 +4,7 @@ constant Sine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Degrees", "S
 constant Cosine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Degrees", "Cos", "Strict/Math/Ratio"), List(Number), 0), List(VmValue), VmValue.OfNumber(0))
 constant Arcsine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Ratio", "Asin", "Strict/Math/Degrees"), List(Number), 0), List(VmValue), VmValue.OfNumber(1))
 constant Arccosine = Invocation(InstructionEntry.Invoke(1, ("Strict/Math/Ratio", "Acos", "Strict/Math/Degrees"), List(Number), 0), List(VmValue), VmValue.OfNumber(1))
+constant Arctangent = Invocation(Logging, entry = InstructionEntry(Logging.entry, texts = ("Strict/Number", "Atan", "Strict/Number")))
 constant NumberMethods = ("Floor", "Ceiling", "Absolute", "Sign", "Truncated", "Maximum", "Minimum", "Round")
 constant Flooring = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(-2.5))
 constant Rounding = Invocation(Flooring, entry = InstructionEntry(Flooring.entry, texts = ("Strict/Number", "Round", "Strict/Number")))
@@ -16,9 +17,7 @@ Measured VmValue
 	number = call.Instance.Amount
 	if type is in ("Number", "Time")
 		return VmValue.OfNumber(type is "Time" then Time.Now else Calculate(number))
-	if type is "Degrees"
-		return VmValue.OfNumber(Turn(Degrees(number)).number)
-	VmValue.OfNumber(Invert(Ratio(number)).number)
+	VmValue.OfNumber(type is "Degrees" then Turn(Degrees(number)) else Invert(Ratio(number)).number)
 Computed VmValue
 	HostedMath(Flooring).Computed.number is -3
 	HostedMath(Larger).Computed.number is 7
@@ -38,12 +37,12 @@ Computed VmValue
 	VmValue.OfNumber(name is "Absolute" then number.Absolute else name is "Sign" then number.Sign else number.Truncated)
 Calculate(number Number) Number
 	HostedMath(Logging).Calculate(1) is 0
-	call.MethodName is "Logarithm" then number.Logarithm else number.Random
-Turn(angle Degrees) Ratio
-	HostedMath(Sine).Turn(Degrees(90)).number is 1
-	HostedMath(Cosine).Turn(Degrees(0)).number is 1 and HostedMath(Logging).Turn(Degrees(0)).number is 0
-	call.MethodName is "Sin" then angle.Sin else call.MethodName is "Cos" then angle.Cos else angle.Tan
+	HostedMath(Arctangent).Calculate(1) is 45
+	call.MethodName is "Logarithm" then number.Logarithm else call.MethodName is "Atan" then number.Atan else number.Random
+Turn(angle Degrees) Number
+	HostedMath(Sine).Turn(Degrees(90)) is 1
+	HostedMath(Cosine).Turn(Degrees(0)) is 1 and HostedMath(Logging).Turn(Degrees(0)) is 0
+	call.MethodName is "Sin" then angle.Sin.number else call.MethodName is "Cos" then angle.Cos.number else angle.Tan
 Invert(ratio Ratio) Degrees
-	HostedMath(Sine).Invert(Ratio(1)).number is 45
 	HostedMath(Arcsine).Invert(Ratio(1)).number is 90 and HostedMath(Arccosine).Invert(Ratio(1)).number is 0
-	call.MethodName is "Asin" then ratio.Asin else call.MethodName is "Acos" then ratio.Acos else ratio.Atan
+	call.MethodName is "Asin" then ratio.Asin else ratio.Acos
