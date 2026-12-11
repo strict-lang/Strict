@@ -165,10 +165,10 @@ Prepare(rest Texts) Number slow
 	built
 Retest(rest Texts) Number slow
 	quietUntil = Process.Elapsed + QuietSeconds
-	tested = Execute("", quietUntil = quietUntil).Serve(rest(0), rest(1))
-	if tested.code is 0 and Process.Elapsed >= quietUntil
-		logger.Log(Execute.Summary(0, rest(0), false, 0, 0, SlowTests.CountFirst(tested.Types)))
-	tested.code
+	tested = Execute("", quietUntil = quietUntil).Test(rest(0), rest(1))
+	if tested is 0 and Process.Elapsed >= quietUntil
+		logger.Log(Execute.Summary(0, rest(0), false, 0, 0, SlowTests.CountFirst(Execute.Load(rest(0), rest(1)))))
+	tested
 Compile(rest Texts) Number slow
 	NativeCache("build", (rest(0), rest(1))).IsCurrent then 0 else Native("build", (rest(0), rest(1)))
 Rest(arguments Texts) Texts
