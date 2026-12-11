@@ -124,14 +124,8 @@ Target Number
 	isAndroid then Platform.Android else (isWeb then Platform.Web else Platform.Current)
 IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	NativeBuild.IsUnchanged("Compiler/output/missing", "module {\n}", Toolchain.OnWindows) is false
-	sources = NativeSources(tools.natives)
-	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
-	inputs = (base + ".mlir", Process.Current.executable, Release(base).Icon) + sources.Files + headers
-	previous = File(base + ".mlir")
-	isCross = isAndroid or isIOS or tools.isWeb or tools.cpu is not "native" or LldLink.IsUnnamed(base)
-	if isCross or previous.Exists is false or sources.IsCurrent(tools.Executable(base), inputs) is false
-		return false
-	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
+	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
+	isCross is false and LinkStamp(base, tools).IsCurrent(mlir)
 Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	NativeBuild.Rebuilt("Compiler/output/Written", Broken, Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
@@ -140,7 +134,7 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	tuned = Toolchain(tools, cpu = isReleased then "x86-64-v3" else "native", isReleased = isReleased, isEdited = isEdited)
 	if IsUnchanged(base, mlir, tuned)
 		return "Built " + tuned.Executable(base) + ", unchanged"
-	File(base + ".mlir").Write(mlir)
+	LinkStamp(base, tuned).Record(mlir)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
 	isAndroid then AndroidBuild(tuned).Link(base) else Link(base, tuned)

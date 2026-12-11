@@ -1,0 +1,27 @@
+has base Text
+has tools Toolchain
+constant Released = LinkStamp("Compiler/output/Linked", Toolchain(Toolchain.OnWindows, cpu = "x86-64-v3"))
+constant Self = LinkStamp("Compiler/output/Selfed/Strict", Released.tools)
+constant Empty = "module {\n}"
+IsCurrent(mlir Text) Boolean
+	Released.Record(Empty) is not Error
+	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
+	Released.IsCurrent(Empty)
+	Released.IsCurrent("module {\n  }") is false
+	LinkStamp(Released.base, Toolchain.OnWindows).IsCurrent(Empty) is false
+	Directory.Create("Compiler/output/Selfed") is not Error
+	Self.Record(Empty) is not Error
+	File(Self.tools.Executable(Self.base)).Write("exe") is not Error
+	Self.IsCurrent(Empty) is false
+	sources = NativeSources(tools.natives)
+	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
+	inputs = (base + ".mlir", Process.Current.executable, Release(base).Icon) + sources.Files + headers
+	previous = File(base + ".mlir")
+	isOtherCpu = File(base + ".cpu").Exists is false or File(base + ".cpu").ReadText is not tools.cpu
+	isSelf = Path(base).FileName.text is "Strict"
+	if isSelf or isOtherCpu or previous.Exists is false or sources.IsCurrent(tools.Executable(base), inputs) is false
+		return false
+	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
+Record(mlir Text)
+	File(base + ".mlir").Write(mlir)
+	File(base + ".cpu").Write(tools.cpu)

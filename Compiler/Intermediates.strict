@@ -21,13 +21,15 @@ constant Kept = "Compiler\\output\\Held.old.exe"
 constant Holding = "/c copy /y %SystemRoot%\\System32\\PING.EXE " + Kept + " >nul & start \"\" /b " + Kept + " -n 3 127.0.0.1 >nul"
 Remove(base Text)
 	Intermediates.Remove("Compiler/output/missing") is not Error
+	File("Compiler/output/Released.x86-64-v3-1.mlir").Write("module {\n}") is not Error
+	Intermediates.Remove("Compiler/output/Released") is not Error
+	File("Compiler/output/Released.x86-64-v3-1.mlir").Exists is false
 	folder = Path(base).PathOnly.text
 	name = Path(base).FileName.text
 	mutable files = Directory.Files(folder, name + ".ios-*.o")
 	for Endings
 		files = files + (base + value)
-	listed = Directory.Files(folder, name + "-*") + Directory.Files(folder, name + ".linux-*")
-	for listed + Directory.Files(folder, name + ".web-*")
+	for Directory.Files(folder, name + "-*") + Directory.Files(folder, name + ".*-*")
 		if IsPart(value)
 			files = files + value
 	for files
