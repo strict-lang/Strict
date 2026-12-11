@@ -5,6 +5,7 @@ constant Sample = PtxLibraries("Compiler/output/Libraries", "ptx/")
 constant Both = (PtxFunction.Kernel, PtxFunction.Helper)
 constant Endings = (".ptx", ".older.ptx")
 constant Layout = "ptx/<target>/<library>"
+constant Placing = "Compiler/output/Placing"
 Of(base Text) PtxLibraries
 	PtxLibraries.Of("a/obj/B").folder is "a/obj" and PtxLibraries.Of("a/obj/B").prefix is "ptx/"
 	PtxLibraries.Of("a/obj/B.test").prefix is "ptx/test/"
@@ -68,12 +69,12 @@ Bodies(functions List(PtxFunction)) Texts
 	for functions
 		value.Body
 Place(base Text, ending Text, release Text) slow
+	File(Placing + ".ptx").Write("// a") is not Error
+	Sample.Place(Placing, ".ptx", Placing + "/Release") is not Error
+	BuildOutput.IsStocked(Placing + "/Release/ptx", Placing + ".ptx")
 	sidecar = base + ending
 	if File(sidecar).Exists and File(sidecar).Length > 0
-		shipped = BuildOutput.Ship(ending is ".metal" then release else release + "/ptx", sidecar)
-		File(release + "/" + Path(sidecar).FileName.text).Delete
-		File(release + "/" + Path(shipped).FileName.text).Delete
-		File(shipped).Write(File(sidecar).ReadBytes)
+		BuildOutput.Stock(release, ending is ".metal" then release else release + "/ptx", sidecar)
 		if ending is in Endings
 			Copy(Traverse(sidecar, ending), ending, release)
 	if ending is ".ptx"
@@ -82,10 +83,7 @@ Copy(stems Texts, ending Text, release Text) slow
 	Directory.Create(release + "/ptx")
 	for stems
 		Directory.Create(release + "/" + Path(value).PathOnly.text)
-		source = File(folder + "/" + value + ending)
-		target = File(release + "/" + value + ending)
-		if target.Exists is false or target.ReadBytes is not source.ReadBytes
-			target.Write(source.ReadBytes)
+		BuildOutput.Renew(folder + "/" + value + ending, release + "/" + value + ending)
 Traverse(program Text, ending Text) Texts slow
 	mutable stems = Needs(program)
 	mutable at = 0

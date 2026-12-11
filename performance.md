@@ -7,6 +7,5 @@ Tasks only, one line each: what to do next and why. Measurements go into [benchm
 - Pool loops for callees that handle texts and objects (branch `wip-pool-loops`) speed up name validation 3x but fork loops of 2 to 5 short iterations and slow the cold frontend 1.7x: add a count threshold for bodies of unknown cost, or a probe that remembers the time per element.
 - `strict build` of strict with no source change still rebuilds and reinstalls: nothing changed should install nothing. After a bootstrap the compiler stamp changes twice (`CodegenStamp.Built` hashes the builder's codegen stamp), so the first two builds recheck everything cold.
 - Plain and release builds of a program still share the `base-N.o` parts, each switch recompiles them (Host clang 54 to 62 jobs): give them the flags in their name like the native C objects.
-- A release build copies both 16 MB runtime ptx files and compares every kernel library each time (1.1 s of 3.6 s): skip both when their stamps are unchanged.
 - The build profile has no line for reading the project link cache (decoding 221 types) and for the inference cache rewrite on a stamp change: add them, then cut the larger one.
 - `List.Add` in a native loop costs about 58 ns per element against 3 ns for a calculating loop: the in-place append from the ideas.md queue removes it.

@@ -1,4 +1,5 @@
 constant CommandBase = "/Compiler/obj/Strict"
+constant Stocking = "Compiler/output/Stocking"
 Intermediate(path Text) Text
 	BuildOutput.Intermediate("Examples\Sum.strict") is "./Examples/obj/Sum.strict"
 	BuildOutput.Intermediate("C:/s/A") is "C:/s/obj/A"
@@ -37,6 +38,45 @@ Ship(release Text, sidecar Text) Text
 		return release + "/" + name
 	Swept(release, sidecar, ending)
 	shared
+Stock(release Text, folder Text, sidecar Text) slow
+	File(Stocking + ".ptx").Write("// a") is not Error
+	BuildOutput.Stock(Stocking + "/Release", Stocking + "/Release/ptx", Stocking + ".ptx") is not Error
+	BuildOutput.IsStocked(Stocking + "/Release/ptx", Stocking + ".ptx")
+	File(Stocking + ".ptx").Write("// changed") is not Error
+	BuildOutput.IsStocked(Stocking + "/Release/ptx", Stocking + ".ptx") is false
+	BuildOutput.Stock(Stocking + "/Release", Stocking + "/Release/ptx", Stocking + ".ptx") is not Error
+	File(Stocking + "/Release/ptx/Stocking.ptx").ReadLines is ("// changed")
+	if IsStocked(folder, sidecar)
+		return
+	shipped = Ship(folder, sidecar)
+	File(release + "/" + Path(sidecar).FileName.text).Delete
+	File(release + "/" + Path(shipped).FileName.text).Delete
+	if File(shipped).ReadBytes is not File(sidecar).ReadBytes
+		File(shipped).Write(File(sidecar).ReadBytes)
+	File(sidecar + ".shipped").Write(Marks(sidecar, shipped))
+IsStocked(folder Text, sidecar Text) Boolean slow
+	BuildOutput.IsStocked("Compiler/output/Unshipped", "A/obj/B.ptx") is false
+	name = Path(sidecar).FileName.text
+	at = name.IndexOf(".runtime.")
+	shared = folder + "/shared" + (at < 0 then name else name.Substring(at))
+	stamp = File(sidecar + ".shipped")
+	stamp.Exists and stamp.ReadText is in (Marks(sidecar, folder + "/" + name), Marks(sidecar, shared))
+Marks(source Text, copy Text) Text slow
+	BuildOutput.Marks("Missing/a", "Missing/b") is "Missing/a 0 0\nMissing/b 0 0"
+	mark = source + " " + File(source).Modified + " " + File(source).Length
+	mark + "\n" + copy + " " + File(copy).Modified + " " + File(copy).Length
+Renew(source Text, copy Text) slow
+	File(Stocking + ".new").Write("// new") is not Error
+	BuildOutput.Renew(Stocking + ".new", Stocking + ".copy") is not Error
+	File(Stocking + ".copy").Write("// own") is not Error
+	BuildOutput.Renew(Stocking + ".new", Stocking + ".copy") is not Error
+	File(Stocking + ".copy").ReadLines is ("// own")
+	File(Stocking + ".new").Write("// longer") is not Error
+	BuildOutput.Renew(Stocking + ".new", Stocking + ".copy") is not Error
+	File(Stocking + ".copy").ReadLines is ("// longer")
+	isOlder = File(copy).Exists is false or File(source).Modified > File(copy).Modified
+	if isOlder or File(source).Length is not File(copy).Length
+		File(copy).Write(File(source).ReadBytes)
 IsKept(release Text, sidecar Text, program Text, ending Text) Boolean slow
 	BuildOutput.IsKept("Compiler/output/Unshipped", "A/obj/B.runtime.ptx", "B", ".runtime.ptx") is false
 	shared = File(release + "/shared" + ending)
