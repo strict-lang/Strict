@@ -4992,6 +4992,9 @@
     %more = arith.addi %spun, %one : i64
     %isLong = arith.cmpi uge, %more, %patience : i64
     %pauses = arith.select %isLong, %burst, %one : i64
+    cf.cond_br %isLong, ^yield, ^paused(%zero : i64)
+  ^yield:
+    llvm.call @strict_yield() : () -> ()
     cf.br ^paused(%zero : i64)
   ^paused(%paused: i64):
     llvm.call @strict_pause() : () -> ()
@@ -5061,6 +5064,8 @@
     %no = arith.constant false
     %count = func.call @strict_gc_thread_total() : () -> i64
     %alone = arith.cmpi ule, %count, %one : i64
+    // a thread that is not parked after 1024 pauses lost its processor: the collector gives up its own for it
+    %patience = arith.constant 1024 : i64
     cf.cond_br %alone, ^stopped, ^shared
   ^shared:
     %depthSlot = llvm.mlir.addressof @strict_gc_depth : !llvm.ptr
@@ -5083,15 +5088,20 @@
     %self = llvm.load %threadSlot : !llvm.ptr -> i64
     %isSelf = arith.cmpi eq, %index, %self : i64
     %next = arith.addi %index, %one : i64
-    cf.cond_br %isSelf, ^wait(%next : i64), ^state
-  ^state:
+    cf.cond_br %isSelf, ^wait(%next : i64), ^state(%zero : i64)
+  ^state(%spins: i64):
     %entry = func.call @strict_gc_thread_entry(%index) : (i64) -> !llvm.ptr
     %state = llvm.load %entry atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %parked = arith.cmpi ne, %state, %zero : i64
     cf.cond_br %parked, ^wait(%next : i64), ^spin
   ^spin:
     llvm.call @strict_pause() : () -> ()
-    cf.br ^state
+    %spun = arith.addi %spins, %one : i64
+    %isLong = arith.cmpi uge, %spun, %patience : i64
+    cf.cond_br %isLong, ^yield, ^state(%spun : i64)
+  ^yield:
+    llvm.call @strict_yield() : () -> ()
+    cf.br ^state(%spun : i64)
   ^stopped:
     return %yes : i1
   ^refused:

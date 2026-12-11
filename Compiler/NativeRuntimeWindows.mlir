@@ -4,6 +4,12 @@
     llvm.call_intrinsic "llvm.x86.sse2.pause"() : () -> ()
     llvm.return
   }
+  llvm.func @SwitchToThread() -> i32
+  // a thread that waited long gives its processor to a thread that is ready to run on it
+  llvm.func @strict_yield() {
+    %switched = llvm.call @SwitchToThread() : () -> i32
+    llvm.return
+  }
   llvm.func @qsort(!llvm.ptr, i64, i64, !llvm.ptr)
   // all values the collector has to see are on the stack (locals in wasm are not, see NativeRuntimeWeb.mlir)
   // the collector reads possible references 8 bytes at a time (wasm32 keeps pointers in 4 bytes)

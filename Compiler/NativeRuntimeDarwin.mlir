@@ -91,6 +91,12 @@
   llvm.func @wait4(i32, !llvm.ptr, i32, !llvm.ptr) -> i32
   llvm.func @kill(i32, i32) -> i32
   llvm.func @usleep(i32) -> i32
+  llvm.func @sched_yield() -> i32
+  // a thread that waited long gives its processor to a thread that is ready to run
+  llvm.func @strict_yield() {
+    %switched = llvm.call @sched_yield() : () -> i32
+    llvm.return
+  }
   // stat64 has the 64 bit inode layout on Intel and arm64, opendir and readdir differ
   llvm.func @stat64(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @localtime(!llvm.ptr) -> !llvm.ptr

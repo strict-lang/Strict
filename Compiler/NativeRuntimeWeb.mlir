@@ -5,6 +5,9 @@
   llvm.func @strict_pause() attributes {passthrough = ["alwaysinline"]} {
     llvm.return
   }
+  llvm.func @strict_yield() attributes {passthrough = ["alwaysinline"]} {
+    llvm.return
+  }
   // pointers are 4 bytes, locals of 4 and 8 bytes follow each other: the collector reads every 4 bytes as a possible
   // reference (the address of a boxed value is its lower half), locals live in wasm, Asyncify unwinds them into memory
   llvm.mlir.global internal constant @strict_word_bytes(4 : i64) : i64
