@@ -3,14 +3,16 @@ constant DegreesPerRadian = 180 / Number.Pi
 Sin Ratio
 	Radians(0).Sin is 0
 	Radians(Number.Pi / 2).Sin is 1
+	Radians(Number.Pi / 6).Sin is Degrees(30).Sin.number
 	(value to Degrees).Sin
 Cos Ratio
 	Radians(0).Cos is 1
 	Radians(Number.Pi).Cos is -1
+	Radians(Number.Pi / 3).Cos is Degrees(60).Cos.number
 	(value to Degrees).Cos
 Tan Ratio
 	Radians(0).Tan is 0
-	Radians(Number.Pi / 4).Tan.number.IsNearlyEqual(1)
+	Radians(Number.Pi / 4).Tan is 1
 	(value to Degrees).Tan
 to Degrees
 	Radians(0) to Degrees is 0

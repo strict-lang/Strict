@@ -16951,35 +16951,42 @@
     %result = func.call @strict_snapped(%degrees) : (f64) -> f64
     return %result : f64
   }
-  func.func private @strict_degrees_sin(%degrees: f64) -> f64 {
+  // an angle or ratio counts with the 32 bits of its type like on the VM, also when a method returned it wider
+  func.func private @strict_degrees_sin(%angle: f64) -> f64 {
+    %degrees = func.call @strict_single(%angle) : (f64) -> f64
     %radians = func.call @strict_radians(%degrees) : (f64) -> f64
     %sine = llvm.call @sin(%radians) : (f64) -> f64
     %result = func.call @strict_snapped(%sine) : (f64) -> f64
     return %result : f64
   }
-  func.func private @strict_degrees_cos(%degrees: f64) -> f64 {
+  func.func private @strict_degrees_cos(%angle: f64) -> f64 {
+    %degrees = func.call @strict_single(%angle) : (f64) -> f64
     %radians = func.call @strict_radians(%degrees) : (f64) -> f64
     %cosine = llvm.call @cos(%radians) : (f64) -> f64
     %result = func.call @strict_snapped(%cosine) : (f64) -> f64
     return %result : f64
   }
-  func.func private @strict_degrees_tan(%degrees: f64) -> f64 {
+  func.func private @strict_degrees_tan(%angle: f64) -> f64 {
+    %degrees = func.call @strict_single(%angle) : (f64) -> f64
     %radians = func.call @strict_radians(%degrees) : (f64) -> f64
     %tangent = llvm.call @tan(%radians) : (f64) -> f64
     %result = func.call @strict_snapped(%tangent) : (f64) -> f64
     return %result : f64
   }
-  func.func private @strict_ratio_asin(%ratio: f64) -> f64 {
+  func.func private @strict_ratio_asin(%wide: f64) -> f64 {
+    %ratio = func.call @strict_single(%wide) : (f64) -> f64
     %angle = llvm.call @asin(%ratio) : (f64) -> f64
     %result = func.call @strict_degrees(%angle) : (f64) -> f64
     return %result : f64
   }
-  func.func private @strict_ratio_acos(%ratio: f64) -> f64 {
+  func.func private @strict_ratio_acos(%wide: f64) -> f64 {
+    %ratio = func.call @strict_single(%wide) : (f64) -> f64
     %angle = llvm.call @acos(%ratio) : (f64) -> f64
     %result = func.call @strict_degrees(%angle) : (f64) -> f64
     return %result : f64
   }
-  func.func private @strict_ratio_atan(%ratio: f64) -> f64 {
+  func.func private @strict_ratio_atan(%wide: f64) -> f64 {
+    %ratio = func.call @strict_single(%wide) : (f64) -> f64
     %angle = llvm.call @atan(%ratio) : (f64) -> f64
     %result = func.call @strict_degrees(%angle) : (f64) -> f64
     return %result : f64
