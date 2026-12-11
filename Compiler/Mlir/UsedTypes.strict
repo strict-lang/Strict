@@ -4,6 +4,8 @@ constant Inner = TypeEntry("Strict/Inner", List(MemberEntry), List(MethodEntry))
 constant Spare = TypeEntry("Strict/Spare", List(MemberEntry), List(MethodEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("inner", "Strict/Inner", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = EmitFunction((Holder, Inner, Spare), Holder, MethodEntry.CountingLoop)
+constant Bare = TypeEntry("Bare", Holder.members, List(MethodEntry))
+constant Baring = EmitFunction((Bare, Inner, Spare), Bare, MethodEntry.CountingLoop)
 constant Coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
 constant CoupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", "is", "Strict/Boolean"), List(Number), -1)
 constant Coupling = EmitFunction(Holding, types = List(TypeEntry) + Coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + CoupleCall))
@@ -11,13 +13,17 @@ constant Probe = UsedTypes(Holding.types, List(EmitFunction))
 constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
 Used List(TypeEntry)
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Used is (Holder, Inner)
+	UsedTypes(Baring.types, List(EmitFunction) + Baring).Used is (Bare, Inner)
 	UsedTypes(Holding.types, List(EmitFunction) + Making).Used is Holding.types
 	UsedTypes(Holding.types, List(EmitFunction)).Used.Length is 0
 	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction) + Making).Used.Length is 0
 	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction) + Coupling).Used is (Coupled)
-	named = Close(Gather(Mentioned))
+	mutable named = Gather(Mentioned)
+	for functions
+		named(Tokens(TypeEntry.ShortName(value.type.Name)).First) = 0
+	closed = Close(named)
 	for Shorts
-		if value is in named
+		if value is in closed
 			types(index)
 Mentioned Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Making).Mentioned.Last is "Strict/Spare"
