@@ -26,6 +26,7 @@ Temp(suffix Text) Text
 	"%t" + position + suffix
 Begin Texts
 	Counting.Begin.Length is 19
+	"  ^loop2exit:" is in BodyWiring.Begin(EmitLoops(SerialFill.Texting.function, 2))
 	BodyWiring.Begin(Doubling).IndexOf("@strict_gpu_run(") < BodyWiring.Begin(Doubling).IndexOf("^floop2fast:")
 	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in EmitLoops(Groups.Norming.function, 2).Begin
 	frame = LoopFrame(function, position)
@@ -36,7 +37,8 @@ Begin Texts
 	saved = bounds + GroupMemo(function, position).Unset + indexes + frame.Outered
 	begun = saved + GpuEmit(function, position).Launched + GpuKernel(function, position).Versioned + Presized
 	forked = begun + ParallelEmit(function, position).Forked
-	SerialCall(function, position).IsDirect then forked else forked + Open(isRange)
+	finished = forked + RangeLoop(function, position).Finish(position)
+	SerialCall(function, position).IsDirect then finished else forked + Open(isRange)
 Open(isRange Boolean) Texts
 	Counting.Open(true).Length > Counting.Items.Length
 	loop = RangeLoop(function, position)
@@ -126,10 +128,7 @@ End Texts
 	LoopFrame(Nested.function, Nested.position).Outered.Last is "    llvm.store %t0y, %v_outer : f64, !llvm.ptr"
 	EmitLoops(Counting.function, 1).End.Length is 8
 	EmitLoops(Returned, 2).End.First is "  ^loop0exit:"
-	EmitLoops(SerialFill.Texting.function, 5).End.First is "  ^loop2exit:"
 	begin = function.method.LoopBeginOf(position)
-	if SerialCall(function, begin).IsDirect
-		return RangeLoop(function, position).Finish(begin)
 	if function.method.instructions(begin).payload(1) is 1
 		ranged = RangeLoop(function, position)
 		return ranged.Close(begin) + ranged.Finish(begin)

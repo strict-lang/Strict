@@ -42,5 +42,5 @@ Hidden Numbers
 	mutable hidden = List(Number)
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and index > position and SerialCall(function, index).IsDirect
-			hidden = hidden + (Range(index + 1, function.method.LoopEndOf(index)) to Numbers)
+			hidden = hidden + (Range(index + 1, function.method.LoopEndOf(index) + 1) to Numbers)
 	hidden

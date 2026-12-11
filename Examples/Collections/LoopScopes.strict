@@ -15,3 +15,16 @@ Grid(rows Number) Numbers
 	LoopScopes.Grid(100)(21) is 71
 	for row, column in rows, 3
 		row * 10 + Width(column)
+Pick(numbers Numbers, mode Number) Numbers
+	LoopScopes.Pick((1, 22), 0) is (1, 2)
+	LoopScopes.Pick((1, 22), 1) is (2, 4)
+	LoopScopes.Pick((1, 22), 2) is (2, 3)
+	if mode is 0
+		for numbers
+			Width(value)
+	else if mode is 1
+		for numbers
+			Width(value) * 2
+	else
+		for numbers
+			Width(value) + 1
