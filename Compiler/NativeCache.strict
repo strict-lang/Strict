@@ -1,6 +1,7 @@
 has command Text
 has rest Texts
 constant Adding = NativeCache("build", ("Examples/NativeAdd/NativeAdd.strict", "."))
+constant Packing = NativeCache("build", (ContentBuilder.Packed + "/QuillContentBuild.strict", "."))
 constant Wgsl = "/Compiler/NativeRuntimeWgsl.js"
 constant Script = "/Compiler/WebRuntime.js"
 IsEnabled Boolean
@@ -65,6 +66,7 @@ Save(inputs Texts)
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache("test", ("Math", ".", "native")).Inputs(List(Text))
 	"./Examples/Content/**" is in NativeCache("build", ("Examples/Sum.strict", ".")).Inputs(List(Text))
+	"./Compiler/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
 	source = FileCompiler.Normalize(rest(0))
 	runtimes = Directory.Files(rest(1) + "/Compiler", "NativeRuntime*.mlir")
 	tools = List(Text) + (rest(1) + "/strict" + Toolchain(Platform.Current, rest(1)).Extension)
@@ -73,7 +75,8 @@ Inputs(sources Texts) Texts
 	extra = shell.EndsWith(".shell.html") then List(Text) + shell else List(Text)
 	webInputs = "web" is in NativeCompiler.Options(rest) then (rest(1) + Wgsl, rest(1) + Script, shell) else extra
 	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
-	command is "test" then inputs else inputs + (Path(source).PathOnly.text + "/Content/**")
+	isPlain = command is "test" or source.EndsWith(ContentBuilder.Ending)
+	isPlain then inputs else inputs + (Path(source).PathOnly.text + "/Content/**")
 Files Texts slow
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
 	"./Examples/NativeAdd/native/Adder.c" is in Adding.Inputs(Adding.Files)
@@ -116,6 +119,7 @@ Value(path Text) Text
 		files = files + Directory.Files(folder, value)
 	Text.Combine(files.Sorted, "\t")
 Outputs Texts
+	ContentBuilder.HasPacked and Packing.Outputs.Length is 1
 	base = NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0)))
 	release = Release(base)
 	mutable files = List(Text) + Output
@@ -127,7 +131,7 @@ Outputs Texts
 	for Release.Sidecars
 		if File(base + value).Exists
 			files = files + (base + value)
-	files + FindReleases(release.Parent)
+	rest(0).EndsWith(ContentBuilder.Ending) then files else files + FindReleases(release.Parent)
 FindReleases(parent Text) Texts
 	NativeCache("build", ("Examples/Sum.strict", ".")).FindReleases("Compiler/output/Missing").Length is 2
 	NativeCache("build", ("Examples/Sum.strict", ".", "windows")).IsEnabled

@@ -1,6 +1,7 @@
 has folder Text
 constant Packed = "Compiler/output/Packed"
 constant Doubled = "Compiler/output/Doubled"
+constant Ending = "ContentBuild.strict"
 constant Several = "SeveralContentBuilders"
 constant HasPacked = Directory.Create(Packed) is not Error and File(Packed + "/QuillContentBuild.strict").Write("Run") is not Error
 constant First = Directory.Create(Doubled) is not Error and File(Doubled + "/FirstContentBuild.strict").Write("Run") is not Error
@@ -9,7 +10,7 @@ Source Text slow
 	ContentBuilder("Compiler/output/Missing").Source is ""
 	HasPacked and ContentBuilder(Packed).Source is Packed + "/QuillContentBuild.strict"
 	HasDoubled and ContentBuilder(Doubled).Source is Error
-	found = Directory.Files(folder, "*ContentBuild.strict")
+	found = Directory.Files(folder, "*" + Ending)
 	if found.Length > 1
 		return Error(Several + " in " + folder + ": " + Text.Combine(found, ", "))
 	found.Length is 1 then found.First.Replace("\\", "/") else ""
