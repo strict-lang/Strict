@@ -81,10 +81,10 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 	outcome
 Check(rest Texts, sources Texts, emission = EmissionMemory.Empty) Number
 	cached = emission
-	gate = Execute.Serve(rest(0), rest(1), true, sources)
-	if gate.code is 0
-		Build(rest, sources, gate.Types, emission)
-	gate.code is 0 then tested else gate.code
+	gate = Execute.Test(rest(0), rest(1), true, sources)
+	if gate is 0
+		Build(rest, sources, List(TypeEntry), emission)
+	gate is 0 then tested else gate
 Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemory.Empty)
 	cached = emission
 	options = Options(rest)
