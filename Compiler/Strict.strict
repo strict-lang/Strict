@@ -15,10 +15,14 @@ Run(arguments Texts) Number
 	rebuilt = SelfBuild(resident.root, Process.Current.executable).Rebuilt(arguments)
 	if rebuilt is not SelfBuild.Current
 		return rebuilt
+	target = SelfTarget(SelfBuild(resident.root, Process.Current.executable))
+	if target.IsUpToDate(arguments)
+		logger.Log(Process.Current.executable + " is up to date, no source changed since it was built")
+		return 0
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
 	forwarded = Forwarding(resident.root).Forward(passed)
 	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
-	SelfTarget(SelfBuild(resident.root, Process.Current.executable)).Seed(arguments, code)
+	target.Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
 	if command is "coordinator"
 		mutable coordinator = Coordinator

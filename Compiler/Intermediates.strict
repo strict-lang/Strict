@@ -9,8 +9,8 @@ constant Busy = " is in use by another program"
 constant Stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
 constant Rooted = "Compiler/output/Rooted"
 constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "Runtime/Remote", "")
-constant Guarded = ("check Expressions", "build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
-constant Natively = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native")
+constant Guarded = ("build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
+constant Thorough = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native", "check Expressions")
 constant Staging = "build Compiler/Strict.strict"
 constant Proving = "test Json unit"
 constant Shell = IsWindows then "cmd" else "sh"
@@ -82,7 +82,7 @@ Refuse(executable Text, target Text, isFull = false) Text
 	unrunnable = Unrunnable(executable, target)
 	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
 		return unrunnable
-	refused = Uncheck(executable, target)
+	refused = Uncheck(executable, target, isFull)
 	refused is "" then Fixpoint(executable, target, isFull).Refusal(Process.Variable("STRICT_STAGE")) else refused
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
@@ -92,7 +92,7 @@ Unrunnable(executable Text, target Text) Text
 		return ""
 	ran = Process.RunTool(target, "version")
 	ran.exitCode is 0 then "" else target + " does not run (version exit " + ran.exitCode + "), " + executable + " stays"
-Uncheck(executable Text, target Text) Text slow
+Uncheck(executable Text, target Text, isFull = false) Text slow
 	Intermediates.Uncheck("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	Intermediates.Uncheck("Compiler/output/Missing/strict.exe", "Compiler/output/missing.new.exe") is ""
 	Directory.Create(Rooted) is not Error and Directory.Create(Rooted + "/Compiler") is not Error
@@ -101,7 +101,7 @@ Uncheck(executable Text, target Text) Text slow
 	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
 	if changed.Length is 0
 		return ""
-	checks = Checks(changed)
+	checks = Checks(changed, isFull)
 	logger.Log(Checking(checks))
 	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes, checks)
 		if value.exitCode is not 0
@@ -128,18 +128,19 @@ Told(output Text) Text
 			lines.Add(value)
 	start = (lines.Length - 6).Clamp(0, lines.Length)
 	", it ended with: " + Text.Combine(failed + lines.Slice(start, lines.Length - start), " | ")
-Checks(changed Texts) Texts
-	Intermediates.Checks(List(Text) + "Compiler/A.strict").First is "test Compiler native"
-	"check Compiler/A.strict" is in Intermediates.Checks(List(Text) + "Compiler/A.strict")
-	"test Bytecode native" is in Intermediates.Natively
-	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).Slice(5, 3).Last is "check Runtime"
+Checks(changed Texts, isFull = false) Texts
+	Intermediates.Checks(List(Text) + "Expressions/A.strict") is (List(Text) + "check Expressions/A.strict") + Guarded
+	Intermediates.Checks(List(Text) + "Expressions/A.strict", true) is Thorough + Guarded
+	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).First is "check Compiler"
+	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9"), true).Slice(6, 3).Last is "check Runtime"
+	thorough = isFull then Thorough else List(Text)
 	if changed.Length > MaxFileChecks
-		return Natively + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
+		return thorough + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
 	mutable checks = List(Text)
 	for changed
-		if value.Replace("\\", "/").IndexOf("Expressions/") < 0
+		if isFull is false or value.Replace("\\", "/").IndexOf("Expressions/") < 0
 			checks = checks + ("check " + value)
-	Natively + checks + Guarded
+	thorough + checks + Guarded
 Commands(target Text, checks = Guarded) Texts
 	Intermediates.Commands("a.exe").Last.IndexOf("build Runtime/Core/GpuMemory.strict") > 0
 	for checks
