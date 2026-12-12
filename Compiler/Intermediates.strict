@@ -81,11 +81,16 @@ Replace(executable Text, target Text, isFull = false) Text
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
-	unrunnable = Unrunnable(executable, target)
+	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("no") is "no"
+	Intermediates.Refuse(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Length > 0
+	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("") is ""
+	gate = RefusedGate(executable, target)
+	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked)
 	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
 		return unrunnable
 	refused = Uncheck(executable, target, isFull)
-	refused is "" then Fixpoint(executable, target, isFull).Refusal(Process.Variable("STRICT_STAGE")) else refused
+	result = refused is "" then Fixpoint(executable, target, isFull).Refusal(Process.Variable("STRICT_STAGE")) else refused
+	isFull then gate.Keep(result) else result
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
 	Intermediates.Unrunnable("Compiler/output/strict.exe", "Compiler/output/missing.new.exe").Length > 0

@@ -101,11 +101,14 @@ IsKept(file Text) Boolean
 	isDevice and (File(program + ".exe").Exists or File(program).Exists)
 Remove(folder Text) Number
 	Folders.Remove("Missing") is 0
+	Directory.Create("Compiler/output/Uncounted/obj") is not Error
+	File("Compiler/output/Uncounted" + CodeTree.Kept).Write("x") is not Error
+	Folders.Remove("Compiler/output/Uncounted/obj") is 0
 	mutable removed = 0
 	for Directory.Files(folder)
 		if IsKept(value) is false
 			File(value).Delete
-			removed = removed + 1
+			removed = removed + (value.Replace("\\", "/").EndsWith(CodeTree.Kept) then 0 else 1)
 	for Directory.Directories(folder)
 		removed = removed + Remove(value)
 	Directory.Delete(folder)

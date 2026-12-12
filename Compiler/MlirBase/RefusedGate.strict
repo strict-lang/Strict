@@ -1,0 +1,31 @@
+has executable Text
+has target Text
+constant Probe = RefusedGate("Compiler/output/Refusing/strict.exe", "Compiler/output/Refusing/strict.new.exe")
+constant Marker = "/obj/Strict.refused"
+Folder Text
+	Probe.Folder is "Compiler/output/Refusing"
+	RefusedGate("strict.exe", "strict.new.exe").Folder is "."
+	folder = Path(executable).PathOnly.text
+	folder is "" then "." else folder
+Sources Text
+	Directory.Create(Probe.Folder + "/obj") is not Error and File(Probe.target).Write("new") is not Error
+	File(Probe.Folder + "/obj/Strict.sources").Write("7\n" + (File(Probe.target).Modified to Text)) is not Error
+	Probe.Sources is "7"
+	BinarySources.Recall(Folder + "/obj/Strict.sources", target)
+Keep(refusal Text) Text
+	Probe.Keep("refused") is "refused" and File(Probe.Folder + Marker).ReadText is "7"
+	Probe.Blocked.Length > 0
+	Probe.Keep("") is "" and Probe.Blocked is ""
+	marker = File(Folder + Marker)
+	if refusal is ""
+		marker.Delete
+		return refusal
+	marker.Write(Sources)
+	refusal
+Blocked Text
+	RefusedGate("Compiler/output/Missing/strict.exe", "Compiler/output/Missing/strict.new.exe").Blocked is ""
+	marker = File(Folder + Marker)
+	sources = Sources
+	if sources is "" or marker.Exists is false or marker.ReadText is not sources
+		return ""
+	target + " has the sources strict build full refused, " + executable + " stays until strict build full passes"
