@@ -123,9 +123,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	if Directory.Exists(path)
 		return FolderServe(value).Serve(path, root, isQuiet, sources)
 	if File(path).Exists is false or Stale(path).Length is 0
-		return File(path).Exists then Failures(path, List(Text), root, isQuiet) else Answer(1, known)
+		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet).code else 1, known)
 	if Process.Variable("STRICT_SERVER") is "0"
-		return Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources)
+		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources).code, known)
 	files = Source(path, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed
