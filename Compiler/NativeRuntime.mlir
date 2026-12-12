@@ -6118,6 +6118,7 @@
   // returns the bytes of the free spans it added at spanSlot, 0 when the page went to the pool or is full; an unlocked
   // sweep (a pool lane sweeping a page it took off the list) takes the collector lock only for the shared page lists
   func.func private @strict_gc_sweep_page(%page: i64, %class: i64, %spanSlot: !llvm.ptr, %unlocked: i1) -> i64 {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %pendingPage = llvm.inttoptr %page : i64 to !llvm.ptr
     %pendingSlot = llvm.getelementptr %pendingPage[7] : (!llvm.ptr) -> !llvm.ptr, i64
@@ -6541,6 +6542,7 @@
     return %crowding : i1
   }
   func.func private @strict_gc_release_page(%page: i64) {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     func.call @strict_gc_page_kind(%page, %zero) : (i64, i64) -> ()
@@ -8276,8 +8278,41 @@
     return
   }
   // the start of the heap object holding slot (0 outside of the heap), which then holds references
+  // the block of the last rooted container (VM frame slots) and its flags: its next writes skip the locate while the flags
+  // still say rooted, every free, sweep and page release forgets it
+  llvm.mlir.global internal @strict_rc_rooted_start(0 : i64) : i64
+  llvm.mlir.global internal @strict_rc_rooted_end(0 : i64) : i64
+  llvm.mlir.global internal @strict_rc_rooted_flags(0 : i64) : i64
+  func.func private @strict_rc_rooted_forget() attributes {llvm.passthrough = ["alwaysinline"]} {
+    %none = arith.constant 0 : i64
+    %endSlot = llvm.mlir.addressof @strict_rc_rooted_end : !llvm.ptr
+    llvm.store %none, %endSlot : i64, !llvm.ptr
+    return
+  }
   func.func private @strict_rc_container(%slot: !llvm.ptr) -> i64 {
     %address = llvm.ptrtoint %slot : !llvm.ptr to i64
+    %cachedStartSlot = llvm.mlir.addressof @strict_rc_rooted_start : !llvm.ptr
+    %cachedStart = llvm.load %cachedStartSlot : !llvm.ptr -> i64
+    %cachedEndSlot = llvm.mlir.addressof @strict_rc_rooted_end : !llvm.ptr
+    %cachedEnd = llvm.load %cachedEndSlot : !llvm.ptr -> i64
+    %afterStart = arith.cmpi uge, %address, %cachedStart : i64
+    %beforeEnd = arith.cmpi ult, %address, %cachedEnd : i64
+    %inCached = arith.andi %afterStart, %beforeEnd : i1
+    cf.cond_br %inCached, ^cached, ^locate
+  ^cached:
+    %cachedFlagsSlot = llvm.mlir.addressof @strict_rc_rooted_flags : !llvm.ptr
+    %cachedFlagsBits = llvm.load %cachedFlagsSlot : !llvm.ptr -> i64
+    %cachedFlags = llvm.inttoptr %cachedFlagsBits : i64 to !llvm.ptr
+    %cachedBits = llvm.load %cachedFlags : !llvm.ptr -> i16
+    %cachedRootedFlag = arith.constant 256 : i16
+    %cachedRooted = arith.andi %cachedBits, %cachedRootedFlag : i16
+    %noCachedFlags = arith.constant 0 : i16
+    %isCachedRooted = arith.cmpi ne, %cachedRooted, %noCachedFlags : i16
+    %stillRooted = arith.constant -1 : i64
+    cf.cond_br %isCachedRooted, ^still, ^locate
+  ^still:
+    return %stillRooted : i64
+  ^locate:
     %located:5 = func.call @strict_gc_locate(%address) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
     %unset = llvm.mlir.zero : !llvm.ptr
     %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
@@ -8292,6 +8327,12 @@
     cf.cond_br %isRooted, ^rooted, ^holding
   ^rooted:
     %uncounted = arith.constant -1 : i64
+    llvm.store %located#1, %cachedStartSlot : i64, !llvm.ptr
+    %rootedEnd = arith.addi %located#1, %located#2 : i64
+    llvm.store %rootedEnd, %cachedEndSlot : i64, !llvm.ptr
+    %flagsBits = llvm.ptrtoint %flags : !llvm.ptr to i64
+    %rememberedFlagsSlot = llvm.mlir.addressof @strict_rc_rooted_flags : !llvm.ptr
+    llvm.store %flagsBits, %rememberedFlagsSlot : i64, !llvm.ptr
     return %uncounted : i64
   ^holding:
     %holds = arith.constant 4 : i16
@@ -8501,6 +8542,7 @@
   }
   // frees what the table holds with no count and no stack reference, keeps the ones the stack still references
   func.func private @strict_rc_reclaim() {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %busySlot = llvm.mlir.addressof @strict_pool_busy : !llvm.ptr
@@ -9012,6 +9054,7 @@
     return %false : i1
   }
   func.func private @strict_rc_free(%object: i64, %markSlot: !llvm.ptr, %size: i64, %flags: !llvm.ptr, %counter: !llvm.ptr, %page: i64) {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %clear = arith.constant 0 : i32
     %unmarked = arith.constant 0 : i16
@@ -10084,6 +10127,7 @@
     return
   }
   func.func private @strict_gc_free_run(%first: i64, %firstPages: i64) {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %pageSize = arith.constant 65536 : i64
@@ -10324,6 +10368,7 @@
   }
   // the large object at header leaves the list of large objects and gives its pages back now
   func.func private @strict_gc_free_large(%header: i64) {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     %largeSlot = llvm.mlir.addressof @strict_gc_large : !llvm.ptr
     cf.br ^visit(%largeSlot : !llvm.ptr)
@@ -11214,6 +11259,7 @@
     return
   }
   func.func private @strict_gc_run(%requested: i1) {
+    func.call @strict_rc_rooted_forget() : () -> ()
     %zero = arith.constant 0 : i64
     func.call @strict_gc_pool_wanted(%requested) : (i1) -> ()
     %stopped = func.call @strict_gc_stop() : () -> i1
