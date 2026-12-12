@@ -91,7 +91,7 @@ Guarded Texts
 	lines + Collections + joined + ("    cf.cond_br " + guard.Temp("whok") + ", ^wholestart, ^generic")
 Number(name Text, number Number) Texts
 	Brightening.Number("radius", 1).Last is "    llvm.store %wi1, %v_radius : i64, !llvm.ptr"
-	Text.Combine(Brightening.Number("radius", 1)).Length is 349
+	Text.Combine(Brightening.Number("radius", 1)).Length is 554
 	guard = WholeGuard(function, position)
 	converted = WholeValues(position).Convert("%wl" + number, "f", "i", "%wi" + number)
 	checked = guard.Check("%wl" + number, guard.Temp("wh" + number), guard.Temp("whlimit"))

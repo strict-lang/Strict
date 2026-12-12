@@ -20,12 +20,17 @@ Guard(name Text, number Number) Texts
 	converted = Line("wh" + number, "arith.fptosi " + loaded + " : f64 to i64")
 	List(Text) + function.Load(loaded, "%v_" + name) + Check(loaded, Temp("wh" + number), Temp("whlimit")) + converted
 Check(number Text, prefix Text, limit Text) Texts
-	Row.Check("%x", "%p", "%l").Last is "    %po = arith.andi %pe, %ps : i1"
+	Row.Check("%x", "%p", "%l").Last is "    %po = arith.andi %pw, %pn : i1"
+	Row.Check("%x", "%p", "%l")(6) is "    %pn = arith.cmpi ne, %pb, %pg : i64"
 	whole = "    " + prefix + "t = llvm.intr.trunc(" + number + ") : (f64) -> f64"
 	equal = "    " + prefix + "e = arith.cmpf oeq, " + prefix + "t, " + number + " : f64"
 	magnitude = "    " + prefix + "a = llvm.intr.fabs(" + number + ") : (f64) -> f64"
 	small = "    " + prefix + "s = arith.cmpf olt, " + prefix + "a, " + limit + " : f64"
-	(whole, equal, magnitude, small, "    " + prefix + "o = arith.andi " + prefix + "e, " + prefix + "s : i1")
+	bits = "    " + prefix + "b = arith.bitcast " + number + " : f64 to i64"
+	sign = "    " + prefix + "g = arith.constant -9223372036854775808 : i64"
+	signed = "    " + prefix + "n = arith.cmpi ne, " + prefix + "b, " + prefix + "g : i64"
+	smallWhole = "    " + prefix + "w = arith.andi " + prefix + "e, " + prefix + "s : i1"
+	(whole, equal, magnitude, small, bits, sign, signed, smallWhole, "    " + prefix + "o = arith.andi " + prefix + "w, " + prefix + "n : i1")
 Present(pointer Text, number Number) Texts
 	Row.Present("%b_pixels", 3).Last is "    %t6wh3o = arith.cmpi ne, %t6wh3i, %t6whz : i64"
 	address = Line("wh" + number + "i", "llvm.ptrtoint " + pointer + " : !llvm.ptr to i64")

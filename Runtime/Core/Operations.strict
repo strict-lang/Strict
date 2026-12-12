@@ -114,6 +114,7 @@ Calculate(kind Number, left VmValue, right VmValue) VmValue
 	Mix(kind, left, right)
 QuickNumeric(kind Number, left Number, right Number) Number
 	QuickNumeric(InstructionType.Add, 2, 3) is 5
+	1 / QuickNumeric(InstructionType.Add, ("-1" to Number) * 0, ("-1" to Number) * 0) < 0
 	QuickNumeric(InstructionType.Multiply, 2, 3) is 6
 	QuickNumeric(InstructionType.Subtract, 2, 3) is -1
 	kind is InstructionType.Add then left + right else kind is InstructionType.Subtract then left - right else left * right
