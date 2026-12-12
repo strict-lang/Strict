@@ -2,17 +2,22 @@ has function EmitFunction
 has position Number
 constant Flags = " fastmath<reassoc,nsz,contract>"
 RangeBounds(entry InstructionEntry) Texts
+	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 11
 	prefix = Temps(position).Temp("")
 	start = function.Load(prefix + "b", "%r" + entry.payload(0))
 	end = function.Load(prefix + "e", "%r" + entry.payload(2))
 	constant isDown = "    " + prefix + "d = arith.cmpf olt, " + prefix + "e, " + prefix + "b : f64"
 	constant up = "    " + prefix + "u = arith.subf " + prefix + "e, " + prefix + "b : f64"
 	constant down = "    " + prefix + "w = arith.subf " + prefix + "b, " + prefix + "e : f64"
-	constant count = "    " + prefix + "n = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
 	constant one = "    " + prefix + "p = arith.constant 1.0 : f64"
 	constant minusOne = "    " + prefix + "q = arith.constant -1.0 : f64"
 	constant step = "    " + prefix + "s = arith.select " + prefix + "d, " + prefix + "q, " + prefix + "p : f64"
-	(start, end, isDown, up, down, count, one, minusOne, step)
+	(start, end, isDown, up, down) + WholeCount(prefix) + (one, minusOne, step)
+WholeCount(prefix Text) Texts
+	LoopFrame(EmitLoops.Counting.function, 0).WholeCount("%t0").Last is "    %t0n = arith.sitofp %t0nt : i64 to f64"
+	constant raw = "    " + prefix + "nr = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
+	constant whole = "    " + prefix + "nt = arith.fptosi " + prefix + "nr : f64 to i64"
+	(raw, whole, "    " + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
 Outered Texts
 	LoopFrame(EmitLoops.Counting.function, EmitLoops.Counting.position).Outered.Length is 0
 	temps = Temps(position)
