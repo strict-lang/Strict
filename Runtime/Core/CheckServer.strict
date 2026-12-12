@@ -37,6 +37,7 @@ CheckFolded slow
 	Process.Wait(Settling)
 	Write("Deeper", Deep(8))
 	CheckFailed("Using", "FoldedConstant")
+	CheckWarm.CheckAll
 CheckRenamed slow
 	Place
 	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "WarmRenamed")

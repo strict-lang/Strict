@@ -1,0 +1,75 @@
+has logger
+constant Folder = CheckServer.Folder + "/Warm"
+constant ValueOne = ("Value Number", "	1")
+constant ValueTwo = ("Value Number", "	2")
+constant DualLines = ("Good Number", "	Dual.Good is 1", "	1", "Bad Number", "	Dual.Bad is 1", "	2")
+constant PolicyHead = ("has logger", "Fast Number", "	Policy.Fast is 1", "	1")
+constant PolicyTail = ("Manual Number slow", "	Policy.Manual is 1", "	logger.Log(\"slow ran\")", "	1")
+CheckAll slow
+	Directory.Create(Folder + "/SetPkg")
+	CheckShownSource
+	CheckShownSet
+	CheckSelections
+	CheckSameFolders
+CheckShownSource slow
+	Write(Folder + "/Helper.strict", ValueOne)
+	Write(Folder + "/Caller.strict", ("Check Number", "	Caller.Check is 1", "	Helper.Value"))
+	CheckTests.CheckPass(Show(Folder + "/Caller.strict"), "Test passed:", "ShownSourceWarm")
+	Process.Wait(CheckServer.Settling)
+	Write(Folder + "/Caller.strict", ("Check Number", "	Caller.Check is 1", "	2"))
+	CheckTests.CheckFail(Show(Folder + "/Caller.strict"), "1 tests failed", "ShownChangedSource")
+	Write(Folder + "/Caller.strict", ("Check Number", "	Caller.Check is 1", "	Helper.Value"))
+	CheckTests.CheckPass(Show(Folder + "/Caller.strict"), "Test passed:", "ShownSourceRestored")
+	Process.Wait(CheckServer.Settling)
+	Write(Folder + "/Helper.strict", ValueTwo)
+	CheckTests.CheckFail(Show(Folder + "/Caller.strict"), "1 tests failed", "ShownChangedSibling")
+CheckShownSet slow
+	pkg = Folder + "/SetPkg"
+	Write(pkg + "/Shadow.strict", ValueOne)
+	uses = pkg + "/UsesShadow.strict"
+	Write(uses, ("Check Number", "	UsesShadow.Check is 1", "	Shadow.Value"))
+	CheckTests.CheckPass(Show(uses), "Test passed:", "ShownSetWarm")
+	Process.Wait(CheckServer.Settling)
+	Write(pkg + "/Added.strict", ("Check Number", "	Added.Check is 1", "	2"))
+	CheckTests.CheckFail(Show(pkg), "1 tests failed", "ShownNewFile")
+	CheckDeletedFile(pkg, uses)
+CheckDeletedFile(pkg Text, uses Text) slow
+	Process.Wait(CheckServer.Settling)
+	File(pkg + "/Added.strict").Delete
+	CheckTests.CheckPass(Show(pkg), "All tests passed", "ShownDeletedAdded")
+	Process.Wait(CheckServer.Settling)
+	File(pkg + "/Shadow.strict").Delete
+	CheckTests.CheckFail(Show(uses), "", "ShownDeletedFile")
+CheckSelections slow
+	Write(Folder + "/Dual.strict", DualLines)
+	good = CheckTests.RunTests("test " + Folder + "/Dual.strict Good", CheckServer.Served)
+	CheckTests.CheckPass(good, "All tests passed", "SelectGood")
+	CheckTests.CheckFail(Show(Folder + "/Dual.strict"), "1 tests failed", "SelectShownAfterGood")
+	policy = Folder + "/Policy.strict"
+	Write(policy, PolicyHead + PolicyTail)
+	CheckWithoutSlow(CheckTests.RunTests("test " + policy + " unit", CheckServer.Served), "UnitFirst")
+	CheckTests.CheckPass(Show(policy), "slow ran", "ShownAfterUnit")
+	CheckWithoutSlow(CheckTests.RunTests("test " + policy + " unit", CheckServer.Served), "UnitAfterShown")
+CheckWithoutSlow(result ProcessResult, tag Text) slow
+	if result.exitCode is not 0 or "slow ran" is in result.Output or "All tests passed" is not in result.Output
+		return Error(tag + " wrong output: " + result.Output)
+CheckSameFolders slow
+	Directory.Create(Folder + "/One")
+	Directory.Create(Folder + "/Two")
+	Write(Folder + "/One/Target.strict", ("Check Number", "	Target.Check is 1", "	1"))
+	Write(Folder + "/Two/Target.strict", ("Check Number", "	Target.Check is 1", "	2"))
+	CheckTests.CheckPass(Show(Folder + "/One/Target.strict"), "Test passed:", "SameNameOne")
+	CheckTests.CheckFail(Show(Folder + "/Two/Target.strict"), "1 tests failed", "SameNameTwo")
+	CheckDataFile
+CheckDataFile slow
+	dataPath = Folder + "/note.txt"
+	File(dataPath).Write("alpha")
+	body = "	File(\"" + dataPath + "\").ReadText is \"alpha\" then 1 else 2"
+	Write(Folder + "/DataReader.strict", ("has logger", "Check Number slow", "	DataReader.Check is 1", body))
+	CheckTests.CheckPass(Show(Folder + "/DataReader.strict"), "Test passed:", "DataFileWarm")
+	File(dataPath).Write("beta")
+	CheckTests.CheckFail(Show(Folder + "/DataReader.strict"), "1 tests failed", "DataFileChanged")
+Write(path Text, lines Texts) slow
+	File(path).Write(lines)
+Show(path Text) ProcessResult slow
+	CheckTests.RunTests("test " + path + " shown", CheckServer.Served)
