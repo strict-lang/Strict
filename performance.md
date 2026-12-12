@@ -1,6 +1,6 @@
 # Performance
 Tasks only, one line each: what to do next and why. Measurements go into [benchmarks.md](benchmarks.md).
-- Native `numbers.Unique` takes 2.5 us per 10 numbers and `texts.Unique` 2.7 us per 10 texts, against 0.14 us for Sorted and 0.42 us for an Index filter written in Strict (Ben's Core/Repeats.Unique uses that filter until the builtin is fast).
+- Native Dictionary costs about 300 ns per element for `is in` plus `Add` (release, 10 numbers 3.6 us against 34 ns for an Index scan): a 2-element pair list, list add, index extension and write barriers per entry; List.Unique scans below 1024 elements because of it.
 - Native `for numbers` with `if index is 0 or value is not numbers(index - 1)` (Ben Core/Repeats.Collapse) takes 0.9 us per 10 elements, slower than the quadratic `numbers.Count(value) is 1` filter at 0.57 us: indexing the iterated list inside its own loop looks slow.
 - Native 5-node recursion (Ben EvaluatorFrame.Pure) costs about 40 ns a call, and Datum.OfNumber for 8 rows plus the list about 1.2 us.
 - A self-build with one changed source spends about 50 s before the gate (frontend 4-10 s, emission 1-3 s, host lowering 3 s, linking 6 s: ThinLTO recompiles 56 of 64 modules, benchmarks.md 2026-12-12) and the gate about 55 s (stage 2 27 s, Check programs 14 s, file checks 12 s).
