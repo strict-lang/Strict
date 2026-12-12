@@ -982,9 +982,65 @@
   }
   func.func private @strict_frameslots_root(%self: f64, %slots: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
+    %rootedFlag = arith.constant 256 : i16
+    %holdsFlag = arith.constant 4 : i16
+    %clearHolds = arith.constant -5 : i16
+    %noFlags = arith.constant 0 : i16
+    %view = func.call @strict_ptr(%slots) : (f64) -> !llvm.ptr
+    %object = llvm.ptrtoint %view : !llvm.ptr to i64
+    %located:5 = func.call @strict_gc_locate(%object) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
+    %isStart = arith.cmpi eq, %located#1, %object : i64
+    %own = arith.andi %found, %isStart : i1
+    cf.cond_br %own, ^checkFlags, ^done
+  ^checkFlags:
+    %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
+    %old = llvm.load %flags : !llvm.ptr -> i16
+    %rootedBits = arith.andi %old, %rootedFlag : i16
+    %alreadyRooted = arith.cmpi ne, %rootedBits, %noFlags : i16
+    cf.cond_br %alreadyRooted, ^done, ^checkInPlace
+  ^checkInPlace:
+    %unshared = func.call @strict_rc_unshared(%slots) : (f64) -> i1
+    cf.cond_br %unshared, ^checkLayout, ^clone
+  ^checkLayout:
+    %length = llvm.load %view : !llvm.ptr -> f64
+    %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %itemsBits = llvm.load %holder : !llvm.ptr -> f64
+    %items = func.call @strict_ptr(%itemsBits) : (f64) -> !llvm.ptr
+    %embedded = llvm.getelementptr %view[56] : (!llvm.ptr) -> !llvm.ptr, i8
+    %isEmbedded = llvm.icmp "eq" %items, %embedded : !llvm.ptr
+    %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %used = llvm.load %usedSlot : !llvm.ptr -> f64
+    %writesSlot = llvm.getelementptr %holder[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    %writes = llvm.load %writesSlot : !llvm.ptr -> f64
+    %isNewest = arith.cmpf oeq, %length, %used : f64
+    %noWrites = arith.cmpf oeq, %writes, %zero : f64
+    %freshHolder = arith.andi %isEmbedded, %isNewest : i1
+    %canReuse = arith.andi %freshHolder, %noWrites : i1
+    cf.cond_br %canReuse, ^inplace, ^clone
+  ^inplace:
+    %heldBits = arith.andi %old, %holdsFlag : i16
+    %hasHolds = arith.cmpi ne, %heldBits, %noFlags : i16
+    cf.cond_br %hasHolds, ^releaseOld, ^markOnly
+  ^releaseOld:
+    %cleared = arith.andi %old, %clearHolds : i16
+    %rootedNow = arith.ori %cleared, %rootedFlag : i16
+    llvm.store %rootedNow, %flags : i16, !llvm.ptr
+    func.call @strict_rc_release(%located#1, %located#2) : (i64, i64) -> ()
+    return %slots : f64
+  ^markOnly:
+    %new = arith.ori %old, %rootedFlag : i16
+    llvm.store %new, %flags : i16, !llvm.ptr
+    return %slots : f64
+  ^clone:
     %rooted = arith.constant true
     %copy = func.call @strict_list_clone(%slots, %zero, %rooted) : (f64, f64, i1) -> f64
     return %copy : f64
+  ^done:
+    return %slots : f64
   }
   func.func private @strict_rc_rooted(%list: f64) -> i1 {
     %rootedFlag = arith.constant 256 : i16
