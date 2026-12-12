@@ -32,3 +32,13 @@ IsMentioned(name Text, texts Texts) Boolean
 		if value.IndexOf(name) >= 0
 			return true
 	false
+Names Texts
+	Text.Combine(Doubling.Names, " ") is "%p0 %p1 %r0 %r1 %r2 %v_index %v_value %v_forResult"
+	mutable names = List(Mutable(Text))
+	for function.Parameters
+		names.Add("%p" + index)
+	for LoadReuse(function.method.instructions).RegisterCount
+		names.Add("%r" + index)
+	for function.VariableNames
+		names.Add("%v_" + value)
+	Keep(names)
