@@ -25,10 +25,15 @@ Key(key VmValue) Number
 	ValueSearch(List(VmValue) + Pairs.First).Key(VmValue.OfNumber(5)) is -1
 	ValueSearch((VmValue.EmptyList, Pairs.Last)).Key(VmValue.OfNumber(5)) is 1
 	ValueSearch(List(VmValue) + VmValue.OfList(Operations.Unset, VmValue.OfNumber(5))).Key(Filled) is 0
+	ValueSearch(List(VmValue) + VmValue.OfList(VmValue.OfNumber(0), Filled)).Key(VmValue.OfNumber(-1 * 0)) is -1
 	for items
-		if value.items.Length is 2 then Matches(value.items.First, key) else false
+		if value.items.Length is 2 then IsSameKey(value.items.First, key) else false
 			return index
 	key.items.Length > 0 then Alike(key, true) else Number.NotFound
+IsSameKey(left VmValue, right VmValue) Boolean
+	ValueSearch.IsSameKey(VmValue.OfNumber(0), VmValue.OfNumber(-1 * 0)) is false
+	ValueSearch.IsSameKey(VmValue.OfText("a"), VmValue.OfText("a"))
+	Matches(left, right) and (right.number is not 0 or 1 / left.number is 1 / right.number)
 Matches(left VmValue, right VmValue) Boolean
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("a"))
 	ValueSearch.Matches(VmValue.OfText("a"), VmValue.OfText("b")) is false

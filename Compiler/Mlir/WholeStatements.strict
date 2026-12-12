@@ -60,7 +60,7 @@ Calculate(entry InstructionEntry) Texts
 Divisor(entry InstructionEntry) Text
 	Remaining.Divisor(WholeFunction.Remainder(2)) is "%t2s"
 	Halving.At(2).Divisor(WholeTypes.Halves(2)) is "%t2b"
-	Guard(entry).Length is 0 then Temp("b") else Temp("s")
+	entry.kind is InstructionType.Multiply or Guard(entry).Length is 0 then Temp("b") else Temp("s")
 Guard(entry InstructionEntry) Texts
 	Remaining.Guard(WholeFunction.Remainder(2)).Length is 8
 	WholeDivision(At(position), entry).Lines
@@ -141,7 +141,7 @@ Load(suffix Text, register Number, wanted Text) Texts
 		return WholeValues(position).Load(Temp(suffix), "%r" + register + "i", "i", wanted)
 	WholeValues(position).Load(Temp(suffix), "%r" + register, Register(register), wanted)
 Store(suffix Text, given Text, register Number) Texts
-	Mixed.At(2).Emitted(3) is "    llvm.store %t2c, %r2i : i64, !llvm.ptr"
+	Mixed.At(2).Emitted(13) is "    llvm.store %t2c, %r2i : i64, !llvm.ptr"
 	Mixed.Store("c", "i", 0) is ("    llvm.store %t3c, %r0 : i64, !llvm.ptr")
 	Mixed.Store("c", "f", 2) is ("    llvm.store %t3c, %r2 : f64, !llvm.ptr")
 	Halving.At(2).Store("c", "f", 2).First is "    %t2cs = arith.fptosi %t2c : f64 to i64"
@@ -154,7 +154,7 @@ Store(suffix Text, given Text, register Number) Texts
 		return WholeValues(position).Store(Temp(suffix), "i", "%r" + register + "i", "i") + stored
 	stored
 Register(register Number) Text
-	Mixed.At(2).Emitted(4) is "    %t2cs = arith.sitofp %t2c : i64 to f64"
+	Mixed.At(2).Emitted(14) is "    %t2cs = arith.sitofp %t2c : i64 to f64"
 	Halving.Register(2) is "i"
 	registers(register) to Text
 Variable(name Text) Text

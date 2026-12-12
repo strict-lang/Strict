@@ -4,6 +4,7 @@ constant Remaining = WholeDivision(WholeStatements.Remaining, WholeFunction.Rema
 constant Halving = WholeDivision(WholeStatements.Halving.At(2), WholeTypes.Halves(2))
 constant Floating = WholeDivision(WholeStatements.FloatRemaining, WholeFunction.Remainder(2))
 constant Adding = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
+constant Multiplying = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Multiply, (0, 1, 2)))
 constant Checked = ("    %t2z = arith.constant 0 : i64", "    %t2o = arith.constant 1 : i64", "    %t2e = arith.cmpi eq, %t2b, %t2z : i64", "    %t2s = arith.select %t2e, %t2o, %t2b : i64")
 constant Flagging = ("    %t2f = llvm.load %failed : !llvm.ptr -> i64", "    %t2x = arith.extui %t2e : i1 to i64", "    %t2n = arith.ori %t2f, %t2x : i64", "    llvm.store %t2n, %failed : i64, !llvm.ptr")
 Lines Texts
@@ -11,14 +12,27 @@ Lines Texts
 	Floating.Lines.Length is 0
 	Remaining.Lines is Checked + Flagging
 	Adding.Lines.Length is 0
-	isDivided = entry.kind is in (InstructionType.Divide, InstructionType.Modulo)
-	isChecked = isDivided and statements.naturals(statements.position) is "i"
-	if isChecked is false or WholeFunction(statements.function).IsSafeDivisor(entry.payload(2), statements.position)
+	Multiplying.Lines(5) is "    %t2e = arith.andi %t2g, %t2q : i1"
+	isWhole = statements.naturals(statements.position) is "i"
+	if isWhole and entry.kind is InstructionType.Multiply
+		return Signed
+	isDivided = isWhole and entry.kind is in (InstructionType.Divide, InstructionType.Modulo)
+	if isDivided is false or WholeFunction(statements.function).IsSafeDivisor(entry.payload(2), statements.position)
 		return List(Text)
 	values = WholeValues(statements.position)
 	constants = (values.Line("z", "arith.constant 0 : i64"), values.Line("o", "arith.constant 1 : i64"))
 	safe = values.Line("s", "arith.select " + Temp("e") + ", " + Temp("o") + ", " + Temp("b") + " : i64")
 	constants + (statements.Operation("e", "arith.cmpi eq,", "b", "z"), safe) + Flagged
+Signed Texts
+	Multiplying.Signed(2) is "    %t2p = arith.muli %t2a, %t2b : i64"
+	values = WholeValues(statements.position)
+	zero = values.Line("z", "arith.constant 0 : i64")
+	joined = statements.Operation("o", "arith.ori", "a", "b")
+	product = statements.Operation("p", "arith.muli", "a", "b")
+	negative = statements.Operation("g", "arith.cmpi slt,", "o", "z")
+	zeroed = statements.Operation("q", "arith.cmpi eq,", "p", "z")
+	flag = values.Line("e", "arith.andi " + Temp("g") + ", " + Temp("q") + " : i1")
+	(zero, joined, product, negative, zeroed, flag) + Flagged
 Flagged Texts
 	Remaining.Flagged is Flagging
 	values = WholeValues(statements.position)
