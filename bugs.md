@@ -3,4 +3,3 @@
 - `check Expressions` hung twice (2026-12-11) with unit test workers spinning from their start, not reproduced since; the Ben Search hang of the same kind was a link pass cycle (`Linker.Link` never settled, `LinkRound.Repeating` breaks such cycles), if Expressions hangs again sample the worker (`STRICT_BUILD_PROFILE=1` shows endless `link pass` lines in its temp output)
 - A whole-number call path takes a -0 argument as 0: natively `Quick(0, -0, -0)` with `left + right` gives 0 (f64 gives -0), the guard of WholeCall/WholeGuard.Check passes -0 as whole
 - `MissingFiles.Count("Any.strict") > 5` (Examples/Files) fails on the VM and natively: a `for File(path).ReadLines` loop counting into a `mutable` gives 5 or less
-- `strict run App.strict` (VM) traces an Error as `Scratch.Run(arguments ())`, the native run of the same file as `App.Run(arguments )`: the script runner names every file's type Scratch, and the native trace prints an empty list as nothing

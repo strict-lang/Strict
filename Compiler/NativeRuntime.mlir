@@ -12156,11 +12156,43 @@
     %listBits = func.call @strict_bits(%listName) : (!llvm.ptr) -> f64
     return %listBits : f64
   ^short:
+    %none = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
+    %bracketsLengths = llvm.mlir.addressof @strict_trace_empty : !llvm.ptr
+    %brackets = llvm.getelementptr %bracketsLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %emptyBits = func.call @strict_bits(%brackets) : (!llvm.ptr) -> f64
+    %isEmpty = arith.cmpf oeq, %count, %none : f64
     %areTexts = arith.cmpi eq, %kind, %texts : i8
+    cf.cond_br %isEmpty, ^empty, ^filled
+  ^empty:
+    return %emptyBits : f64
+  ^filled:
+    cf.cond_br %areTexts, ^quotedItems, ^plain
+  ^plain:
     %listed = func.call @strict_list_text(%value, %areTexts) : (f64, i1) -> f64
     %shortened = func.call @strict_trace_cut(%listed) : (f64) -> f64
     return %shortened : f64
+  ^quotedItems:
+    %separatorLengths = llvm.mlir.addressof @strict_trace_quoted_comma : !llvm.ptr
+    %separator = llvm.getelementptr %separatorLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %separatorBits = func.call @strict_bits(%separator) : (!llvm.ptr) -> f64
+    %unbracketed = arith.constant false
+    %joined = func.call @strict_join(%value, %areTexts, %separatorBits, %unbracketed) : (f64, i1, f64, i1) -> f64
+    %itemQuoteLengths = llvm.mlir.addressof @strict_quote : !llvm.ptr
+    %itemQuote = llvm.getelementptr %itemQuoteLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %itemQuoteBits = func.call @strict_bits(%itemQuote) : (!llvm.ptr) -> f64
+    %opening = func.call @strict_text_cut(%emptyBits, %none, %one) : (f64, f64, f64) -> f64
+    %closing = func.call @strict_text_cut(%emptyBits, %one, %one) : (f64, f64, f64) -> f64
+    %leading = func.call @strict_text_concat(%opening, %itemQuoteBits) : (f64, f64) -> f64
+    %started = func.call @strict_text_concat(%leading, %joined) : (f64, f64) -> f64
+    %trailing = func.call @strict_text_concat(%started, %itemQuoteBits) : (f64, f64) -> f64
+    %enclosed = func.call @strict_text_concat(%trailing, %closing) : (f64, f64) -> f64
+    %quotedList = func.call @strict_trace_cut(%enclosed) : (f64) -> f64
+    return %quotedList : f64
   }
+  // an empty list is () and texts in a list are quoted in a trace, like the code of the value on the VM
+  llvm.mlir.global internal constant @strict_trace_empty("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00()\00") : !llvm.array<19 x i8>
+  llvm.mlir.global internal constant @strict_trace_quoted_comma("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00\22, \22\00") : !llvm.array<21 x i8>
   func.func private @strict_trace_cut(%text: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %most = arith.constant 40.0 : f64

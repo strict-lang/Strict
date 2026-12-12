@@ -7,3 +7,12 @@ Show(label Text) Text
 	TracedValues(5).Show("7") is ""
 	failed = Parse(label, 2)
 	failed is Error then failed to Text else ""
+Lists(labels Texts) Text
+	TracedValues(5).Lists(("a", "b")).IndexOf("at TracedValues.Count(labels (\"a\", \"b\"), counts ()) in ") > 0
+	TracedValues(5).Lists(List(Text) + "a") is ""
+	failed = Count(labels, List(Number))
+	failed is Error then failed to Text else ""
+Count(labels Texts, counts Numbers) Number
+	TracedValues(5).Count(List(Text) + "a", List(Number)) is 1
+	TracedValues(5).Count(("a", "b"), List(Number)) is Error
+	labels.Length > 1 then Error("TooMany") else labels.Length + counts.Length

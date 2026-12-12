@@ -44,7 +44,7 @@ IsHit(entry TypeEntry) Boolean
 	if resolvedTypes.Length is 0
 		return false
 	for Linker.Sample.Targets(List(TypeEntry) + entry)
-		if value is not in targets and IsBuiltIn(value) is false
+		if value is not in targets and value.StartsWith(entry.Name + ".") is false and IsBuiltIn(value) is false
 			return false
 	for entry.UsedTypes
 		if value is not entry.Name and value.IndexOf("(") < 0 and value is not in typeNames
@@ -67,7 +67,7 @@ GenericsOf(knownTypes KnownTypes) Texts
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	stamped = KeptInference.Empty.Stamps(baseFiles)
 	nextInference = InferenceDisk(currentRoot).Load(baseFiles, BinarySources(baseFiles, stamped).Indexed)
-	names = FileCompiler.FullNames(baseFiles, currentRoot) + "Strict/Scratch"
+	names = FileCompiler.FullNames(baseFiles, currentRoot)
 	loaded = ScriptDisk(currentRoot).Read(baseFiles, stamped)
 	mutable nextKnown = Dictionary(Text, TypeEntry)
 	for loaded.signatures
@@ -96,16 +96,17 @@ BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache 
 	File(scratch).InMemory("")
 	clean = BaseOnly(discovered - scratch, skip)
 	missing.Length > 0 then ScriptCache(value, code = 1) else WithBase(clean, currentRoot, currentFolder)
-MergedInference(lines Texts) TypeInference
+MergedInference(lines Texts, name = "Scratch") TypeInference
 	Sample.MergedInference(("Run", "\t1")).types.IsKnown("Scratch")
+	Sample.MergedInference(("Run", "\t1"), "Probing").types.IsKnown("Probing")
 	shape = TypeShape(lines)
 	types = inference.types
 	mutable positions = types.positions
-	positions("Scratch") = types.names.Length
-	members = types.members + shape.MemberScope.Indexed.Owned("Scratch")
-	typedMethods = ShapeTyping(inference).InferTypes(shape, shape.MethodScope, "Scratch").Indexed.Owned("Scratch")
+	positions(name) = types.names.Length
+	members = types.members + shape.MemberScope.Indexed.Owned(name)
+	typedMethods = ShapeTyping(inference).InferTypes(shape, shape.MethodScope, name).Indexed.Owned(name)
 	params = types.parameters + shape.CallScope(generics)
-	merged = KnownTypes(types.names + "Scratch", members, types.methods + typedMethods, params, positions)
+	merged = KnownTypes(types.names + name, members, types.methods + typedMethods, params, positions)
 	TypeInference(merged, inference.constants + shape.ConstantScope)
 EntryNames(entries List(TypeEntry)) Texts
 	Sample.EntryNames(ScratchRun) is ("Strict/Scratch")
@@ -160,15 +161,15 @@ Ran(entry TypeEntry, main TypeCodegen, arguments List(VmValue)) ScriptCache
 	built = Linked(entry, main)
 	isCompleted = built.machine.IsCompleted(entry.Name, arguments)
 	built.code > 0 then built else ScriptCache(built, code = isCompleted then 0 else 1)
-IsValidated(lines Texts, merged TypeInference, logger Logger) Boolean
+IsValidated(lines Texts, merged TypeInference, logger Logger, name = "Scratch", location = Scripted.Path) Boolean
 	Sample.IsValidated(("Run", "\tmissing"), Sample.MergedInference(("Run", "\tmissing")), Logger) is false
 	broken = FileCompiler.Unparsable(lines)
 	if broken >= 0
-		logger.Log(ResolveCheck.Locate(Scripted.Path, broken + 1, FileCheck.Problem(lines, broken)))
+		logger.Log(ResolveCheck.Locate(location, broken + 1, FileCheck.Problem(lines, broken)))
 		return false
-	knownNames = merged.types.names + ("value", "index", "outer") + merged.types.ShapeScope("Scratch").names
-	bodies = MethodBodies("Scratch", TypeShape(lines), merged)
-	issues = ResolveCheck.Find(FileCheck(merged, knownNames), bodies, Scripted.Path)
+	knownNames = merged.types.names + ("value", "index", "outer") + merged.types.ShapeScope(name).names
+	bodies = MethodBodies(name, TypeShape(lines), merged)
+	issues = ResolveCheck.Find(FileCheck(merged, knownNames), bodies, location)
 	for issues
 		logger.Log(value)
 	issues.Length is 0
@@ -178,8 +179,9 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else FileCompiler.Normalize(path))
 	if base.code > 0
 		return ScriptCache(value, code = 1)
-	merged = base.MergedInference(lines)
-	if IsValidated(lines, merged, logger) is false
+	name = path is "" then "Scratch" else Path(path).FileName.RemoveExtension.text
+	merged = base.MergedInference(lines, name)
+	if IsValidated(lines, merged, logger, name, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	main = TypeCodegen("Strict/Scratch", lines, merged, base.fullNames, false)
+	main = TypeCodegen("Strict/" + name, lines, merged, base.fullNames + ("Strict/" + name), false)
 	base.Ran(main.Entry, main, texts)

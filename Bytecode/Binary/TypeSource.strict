@@ -26,12 +26,13 @@ Spell(root Text) Text slow
 Locate(folder Text) Text slow
 	Sizing.Locate("./Fonts") is "Math/Size.strict"
 	TypeSource(TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))).Locate("") is "List.strict"
+	TypeSource(TypeEntry("Strict/Any", List(MemberEntry), List(MethodEntry))).Locate(".") is "Any.strict"
 	TypeSource(TypeEntry.HelloLogger).Locate("./Examples") is "Examples/HelloLogger.strict"
 	TypeSource(TypeEntry("Strict/Examples/Sum", List(MemberEntry), List(MethodEntry))).Locate("") is "Examples/Sum.strict"
 	open = entry.Source.IndexOf("(")
 	file = open < 0 then entry.Source else entry.Source.Substring(0, open) + ".strict"
 	relative = folder.StartsWith("./") then folder.Substring(2) else folder
-	local = folder is "" then file else relative + "/" + file
+	local = folder is "" or folder is "." then file else relative + "/" + file
 	if File(local).Exists
 		return local
 	root = Root
