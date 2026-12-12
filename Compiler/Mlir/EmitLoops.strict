@@ -26,7 +26,6 @@ Temp(suffix Text) Text
 	"%t" + position + suffix
 Begin Texts
 	Counting.Begin.Length is 19
-	"  ^loop2exit:" is in BodyWiring.Begin(EmitLoops(SerialFill.Texting.function, 2))
 	BodyWiring.Begin(Doubling).IndexOf("@strict_gpu_run(") < BodyWiring.Begin(Doubling).IndexOf("^floop2fast:")
 	"    llvm.store %memo11n, %memo11k : f64, !llvm.ptr" is in EmitLoops(Groups.Norming.function, 2).Begin
 	frame = LoopFrame(function, position)
@@ -36,14 +35,9 @@ Begin Texts
 	indexes = (function.Load(Temp("x"), "%v_index"), function.Load(Temp("y"), "%v_value"))
 	saved = bounds + GroupMemo(function, position).Unset + indexes + frame.Outered
 	begun = saved + GpuEmit(function, position).Launched + GpuKernel(function, position).Versioned + Presized
-	forked = begun + ParallelEmit(function, position).Forked
-	finished = forked + RangeLoop(function, position).Finish(position)
-	SerialCall(function, position).IsDirect then finished else forked + Open(isRange)
-Open(isRange Boolean) Texts
-	Counting.Open(true).Length > Counting.Items.Length
-	loop = RangeLoop(function, position)
-	opened = Items + WholeLoopEmit(function, position).Versioned + loop.Open("^loop" + position)
-	opened + (isRange then loop.Value else Current)
+	tail = RangeLoop(function, position).Open("^loop" + position)
+	looped = isRange then RangeLoop(function, position).Value else Current
+	begun + ParallelEmit(function, position).Forked + Items + WholeLoopEmit(function, position).Versioned + tail + looped
 Current Texts
 	Counting.Current.Length is 4
 	Text.Combine(EmitLoops(ByteSpans.Valuing.function, 1).Current).IndexOf("llvm.store %t1g, %v_value") > 0
@@ -101,7 +95,7 @@ Items Texts
 	Listing.Items.Last is "    %t1hv = func.call @strict_list_version() : () -> i64"
 	Bytewise.Items.First is "    %t1hb = func.call @strict_list_bytes(%t1v) : (f64) -> !llvm.ptr"
 	Bytewise.Items(1).IndexOf("@strict_list_byte_items(%t1v)") > 0
-	BodyWiring.Begin(Doubling).IndexOf("hoisted(%t2v)") < 0
+	BodyWiring.Begin(Doubling).IndexOf("hoisted(%t2v)") > BodyWiring.Begin(Doubling).IndexOf("^loop2serial:")
 	constant collection = StepEntry(function, position).Collection
 	if collection is "" or collection is "Text"
 		return List(Text)
@@ -128,6 +122,7 @@ End Texts
 	LoopFrame(Nested.function, Nested.position).Outered.Last is "    llvm.store %t0y, %v_outer : f64, !llvm.ptr"
 	EmitLoops(Counting.function, 1).End.Length is 8
 	EmitLoops(Returned, 2).End.First is "  ^loop0exit:"
+	"  ^loop2fill:" is in EmitLoops(SerialFill.Texting.function, 5).End
 	begin = function.method.LoopBeginOf(position)
 	if function.method.instructions(begin).payload(1) is 1
 		ranged = RangeLoop(function, position)

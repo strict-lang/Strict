@@ -28,3 +28,16 @@ Pick(numbers Numbers, mode Number) Numbers
 	else
 		for numbers
 			Width(value) + 1
+Spell(numbers Numbers, mode Number) Texts
+	LoopScopes.Spell((1, 22), 0) is ("1", "22")
+	LoopScopes.Spell((1, 22), 1) is ("2", "44")
+	LoopScopes.Spell((1, 22), 2).Last.Length is 2
+	if mode is 0
+		for numbers
+			value to Text
+	else if mode is 1
+		for numbers
+			(value * 2) to Text
+	else
+		for numbers
+			(value + 1) to Text
