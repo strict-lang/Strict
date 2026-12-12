@@ -9,9 +9,11 @@ Types Texts
 	Units.Types is ("List", "Unit", "Shape", "Number", "Counted", "Units", "Logger")
 	Mentions(("has Instruction", "has Registers")).Types is ("Instruction", "Registers")
 	Mentions(("Run", "\tconstant Limit = 3", "\tLimit + Size")).Types is ("Size")
+	"Limit" is not in Typo.Types
 	shape = TypeShape(lines)
-	own = shape.MemberScope.names + shape.MethodScope.names + Constants
-	typed = CollectTypes(shape)
+	constants = Constants
+	own = shape.MemberScope.names + shape.MethodScope.names + constants
+	typed = CollectTypes(shape) - constants
 	Distinct(CollectedNames(lines) + typed, typed, own)
 Distinct(tokens Texts, typed Texts, own Texts) Texts
 	Mentions(List(Text)).Distinct(("a", "a", "b"), List(Text) + "b", List(Text) + "a") is ("b")
