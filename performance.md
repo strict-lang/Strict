@@ -1,4 +1,4 @@
 # Performance
 Tasks only, one line each: what to do next and why. Measurements go into [benchmarks.md](benchmarks.md).
-- A self-build with one changed source spends about 50 s before the gate (frontend 10 s, emission 1-3 s, host lowering 6 s, linking 14 s; next: linking) and the gate about 55 s (stage 2 27 s, Check programs 14 s, file checks 12 s).
+- A self-build with one changed source spends about 50 s before the gate (frontend 4-10 s, emission 1-3 s, host lowering 3 s, linking 6 s: ThinLTO recompiles 56 of 64 modules, benchmarks.md 2026-12-12) and the gate about 55 s (stage 2 27 s, Check programs 14 s, file checks 12 s).
 - Pool loop serial branch calling the outlined body with a stack context (8-12 % faster small loops, benchmarks.md 2026-12-12) was reverted: Ben.exe built with it crashed on 19 train146 tasks (a Datum with a missing text from the yielding loops of Builder.BinaryValues reached Entry.Spell, reproduce with `Ben.exe solve beginner training GradeLetter`). Find why before retrying (obj/trial/pool-direct2.patch, obj/trial/pool-direct-SerialCall.strict).
