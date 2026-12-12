@@ -38,7 +38,7 @@ Construct(entry InstructionEntry, typeName Text) Texts
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(2).IndexOf("%t1s0 = llvm.getelementptr %t1op[0]") is 4
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(3) is "    %t1a0 = llvm.load %r0 : !llvm.ptr -> f64"
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(4) is "    llvm.store %t1a0, %t1s0 : f64, !llvm.ptr"
-	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(5) is Counting.Replace("%s", "%t1s0")
+	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(5).IndexOf("@strict_rc_written_in(%t1s0, %t1op)") is 14
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape")(6).IndexOf("%t1of = func.call @strict_bits(%t1op)") is 4
 	Instances(Shapes, 1).Construct(Built, "Strict/Shape").Last is "    llvm.store %t1of, %r1 : f64, !llvm.ptr"
 	Instances(Shapes, 1).Construct(Built, "Strict/Character").Length is 2
@@ -51,7 +51,7 @@ Construct(entry InstructionEntry, typeName Text) Texts
 	for Traits(function.types).Order(owner)
 		lines = lines + MemberValue(entry, owner, value, index)
 	built = lines + memory.EmitBox(Temp("op"), "o", typeName) + function.Store(Temp("of"), "%r" + entry.payload(0))
-	Structs(function, position).Construct(entry, owner, built)
+	Structs(function, position).Construct(entry, owner, FreshBarriers(built).Rewritten)
 Wrap(entry InstructionEntry) Texts
 	Instances(Shapes, 1).Wrap(Built).Length > 0
 	Instances(Shapes, 1).Wrap(Unfilled).Length is 2
@@ -119,7 +119,8 @@ Fresh(type TypeEntry, target Text, prefix Text) Texts
 	memory = Memory(function, position)
 	allocated = memory.Allocate(Embedded(function).Slots(type.Name), prefix + "o")
 	lines = allocated + Embedded(function, position).Inline(type, Temp(prefix + "op"), prefix, creating)
-	lines + memory.Bits(Temp(prefix + "op"), prefix + "o") + function.Store(Temp(prefix + "of"), target)
+	packed = lines + memory.Bits(Temp(prefix + "op"), prefix + "o") + function.Store(Temp(prefix + "of"), target)
+	FreshBarriers(packed).Rewritten
 Initialize(owner TypeEntry, member MemberEntry, slot Text, prefix Text) Texts
 	Instances(Nesting, 0).Initialize(Outer, Outer.members.First, "%s", "0").Length < 5
 	Instances(Nesting, 0, "Strict/Shape").Initialize(Outer, Outer.members.First, "%s", "0").Last is Written

@@ -8125,12 +8125,29 @@
     func.call @strict_rc_drop(%target, %container) : (i64, i64) -> ()
     return
   ^up:
+    %flags:2 = func.call @strict_rc_count_up(%target, %container, %step) : (i64, i64, i32) -> (i1, i1)
+    cf.cond_br %flags#0, ^enter, ^deviceCheck
+  ^enter:
+    func.call @strict_rc_enter(%container) : (i64) -> ()
+    cf.br ^deviceCheck
+  ^deviceCheck:
+    cf.cond_br %flags#1, ^device, ^done
+  ^device:
+    %deviceFlag = arith.constant 64 : i16
+    func.call @strict_rc_flag(%container, %deviceFlag) : (i64, i16) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_rc_count_up(%target: i64, %container: i64, %step: i32) -> (i1, i1) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %false = arith.constant false
+    %lastSlot = llvm.mlir.addressof @strict_rc_pinned_last : !llvm.ptr
     %located:5 = func.call @strict_gc_locate(%target) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
     %unset = llvm.mlir.zero : !llvm.ptr
     %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
     %other = arith.cmpi ne, %located#1, %container : i64
     %counted = arith.andi %found, %other : i1
-    cf.cond_br %counted, ^count, ^done
+    cf.cond_br %counted, ^count, ^done(%false, %false : i1, i1)
   ^count:
     %freedSize = arith.constant 256 : i64
     %isLarger = arith.cmpi uge, %located#2, %freedSize : i64
@@ -8153,21 +8170,15 @@
     cf.cond_br %skipped, ^pinned, ^counter
   ^pinned:
     llvm.store %target, %lastSlot : i64, !llvm.ptr
-    cf.br ^done
+    cf.br ^done(%false, %false : i1, i1)
   ^counter:
     %counter = func.call @strict_rc_counter(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
     %old = llvm.load %counter : !llvm.ptr -> i32
     %new = arith.addi %old, %step : i32
     llvm.store %new, %counter : i32, !llvm.ptr
-    cf.cond_br %entersContainer, ^enter, ^done
-  ^enter:
-    func.call @strict_rc_enter(%container) : (i64) -> ()
-    cf.cond_br %holdsDevice, ^device, ^done
-  ^device:
-    func.call @strict_rc_flag(%container, %deviceFlag) : (i64, i16) -> ()
-    cf.br ^done
-  ^done:
-    return
+    cf.br ^done(%entersContainer, %holdsDevice : i1, i1)
+  ^done(%enters: i1, %device: i1):
+    return %enters, %device : i1, i1
   }
   // a list holding device memory (flag 64) stays in the table while it lives
   func.func private @strict_rc_device(%list: f64) {
@@ -8389,8 +8400,8 @@
     return
   }
   // a target outside the heap (a literal text, the shared empty list) has no count, its container is not located
-  func.func private @strict_rc_written_now(%slot: !llvm.ptr) attributes {llvm.passthrough = ["alwaysinline"]} {
-    %up = arith.constant 1 : i32
+  func.func private @strict_rc_written_target(%slot: !llvm.ptr) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0 : i64
     %word = llvm.load %slot : !llvm.ptr -> i64
     %target = func.call @strict_rc_target(%word) : (i64) -> i64
     %lastSlot = llvm.mlir.addressof @strict_rc_pinned_last : !llvm.ptr
@@ -8404,6 +8415,150 @@
     %heapSize = arith.subi %top, %base : i64
     %inHeap = arith.cmpi ult, %offset, %heapSize : i64
     %counting = arith.andi %inHeap, %isNew : i1
+    %result = arith.select %counting, %target, %zero : i64
+    return %result : i64
+  }
+  func.func private @strict_rc_container_flags(%container: i64) -> (!llvm.ptr, i1) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %pageMask = arith.constant -65536 : i64
+    %page = arith.andi %container, %pageMask : i64
+    %within = arith.subi %container, %page : i64
+    %largeOffset = arith.constant 64 : i64
+    %isLarge = arith.cmpi eq, %within, %largeOffset : i64
+    cf.cond_br %isLarge, ^large, ^small
+  ^large:
+    %header = llvm.inttoptr %page : i64 to !llvm.ptr
+    %largeFlags = llvm.getelementptr %header[6] : (!llvm.ptr) -> !llvm.ptr, i64
+    %notLittle = arith.constant false
+    return %largeFlags, %notLittle : !llvm.ptr, i1
+  ^small:
+    %pagePointer = llvm.inttoptr %page : i64 to !llvm.ptr
+    %objectSize = llvm.load %pagePointer : !llvm.ptr -> i64
+    %countSlot = llvm.getelementptr %pagePointer[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    %count = llvm.load %countSlot : !llvm.ptr -> i64
+    %firstSlot = llvm.getelementptr %pagePointer[2] : (!llvm.ptr) -> !llvm.ptr, i64
+    %first = llvm.load %firstSlot : !llvm.ptr -> i64
+    %reciprocalSlot = llvm.getelementptr %pagePointer[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    %reciprocal = llvm.load %reciprocalSlot : !llvm.ptr -> i64
+    %offsetSlot = llvm.getelementptr %pagePointer[6] : (!llvm.ptr) -> !llvm.ptr, i64
+    %offset = llvm.load %offsetSlot : !llvm.ptr -> i64
+    %relative = arith.subi %within, %first : i64
+    %product = arith.muli %relative, %reciprocal : i64
+    %thirtyTwo = arith.constant 32 : i64
+    %objectIndex = arith.shrui %product, %thirtyTwo : i64
+    %four = arith.constant 4 : i64
+    %allCounts = arith.muli %count, %four : i64
+    %countsStart = arith.addi %page, %offset : i64
+    %flagsStart = arith.addi %countsStart, %allCounts : i64
+    %flagIndex = arith.addi %objectIndex, %objectIndex : i64
+    %flagsAddress = arith.addi %flagsStart, %flagIndex : i64
+    %flags = llvm.inttoptr %flagsAddress : i64 to !llvm.ptr
+    %freedSize = arith.constant 256 : i64
+    %isLittle = arith.cmpi ult, %objectSize, %freedSize : i64
+    return %flags, %isLittle : !llvm.ptr, i1
+  }
+  func.func private @strict_rc_flags_update(%container: i64, %flags: !llvm.ptr, %isLittle: i1, %enters: i1, %device: i1) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %old = llvm.load %flags : !llvm.ptr -> i16
+    %holds = arith.constant 4 : i16
+    %entered = arith.constant 16 : i16
+    %deviceFlag = arith.constant 64 : i16
+    %none = arith.constant 0 : i16
+    %withHolds = arith.ori %old, %holds : i16
+    %wasEntered = arith.andi %old, %entered : i16
+    %notEntered = arith.cmpi eq, %wasEntered, %none : i16
+    %needEnter = arith.andi %enters, %isLittle : i1
+    %remember = arith.andi %needEnter, %notEntered : i1
+    %enterBit = arith.select %remember, %entered, %none : i16
+    %deviceBit = arith.select %device, %deviceFlag, %none : i16
+    %withEnter = arith.ori %withHolds, %enterBit : i16
+    %next = arith.ori %withEnter, %deviceBit : i16
+    %changed = arith.cmpi ne, %next, %old : i16
+    cf.cond_br %changed, ^store, ^done
+  ^store:
+    llvm.store %next, %flags : i16, !llvm.ptr
+    cf.cond_br %remember, ^remember, ^done
+  ^remember:
+    func.call @strict_rc_remember(%container) : (i64) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
+  func.func private @strict_rc_written_in(%slot: !llvm.ptr, %container: !llvm.ptr) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^pinned, ^counted
+  ^counted:
+    %zero = arith.constant 0 : i64
+    %target = func.call @strict_rc_written_target(%slot) : (!llvm.ptr) -> i64
+    %counting = arith.cmpi ne, %target, %zero : i64
+    cf.cond_br %counting, ^count, ^done
+  ^count:
+    %up = arith.constant 1 : i32
+    %containerAddress = llvm.ptrtoint %container : !llvm.ptr to i64
+    %info:2 = func.call @strict_rc_container_flags(%containerAddress) : (i64) -> (!llvm.ptr, i1)
+    %effects:2 = func.call @strict_rc_count_up(%target, %containerAddress, %up) : (i64, i64, i32) -> (i1, i1)
+    func.call @strict_rc_flags_update(%containerAddress, %info#0, %info#1, %effects#0, %effects#1) : (i64, !llvm.ptr, i1, i1, i1) -> ()
+    return
+  ^pinned:
+    %word = llvm.load %slot : !llvm.ptr -> i64
+    %writtenSlot = llvm.ptrtoint %slot : !llvm.ptr to i64
+    func.call @strict_rc_pin_in(%word, %writtenSlot) : (i64, i64) -> ()
+    return
+  ^done:
+    return
+  }
+  func.func private @strict_gc_written_in(%slot: !llvm.ptr, %container: !llvm.ptr) attributes {llvm.passthrough = ["alwaysinline"]} {
+    func.call @strict_rc_written_in(%slot, %container) : (!llvm.ptr, !llvm.ptr) -> ()
+    func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
+    return
+  }
+  func.func private @strict_rc_filled_in(%start: !llvm.ptr, %bytes: i64) {
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^pinned, ^counted
+  ^pinned:
+    func.call @strict_rc_pins(%start, %bytes) : (!llvm.ptr, i64) -> ()
+    return
+  ^counted:
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %eight = arith.constant 8 : i64
+    %up = arith.constant 1 : i32
+    %words = arith.divui %bytes, %eight : i64
+    %any = func.call @strict_rc_any(%start, %words) : (!llvm.ptr, i64) -> i1
+    cf.cond_br %any, ^fill, ^done
+  ^fill:
+    %containerAddress = llvm.ptrtoint %start : !llvm.ptr to i64
+    %info:2 = func.call @strict_rc_container_flags(%containerAddress) : (i64) -> (!llvm.ptr, i1)
+    %containerEnd = arith.addi %containerAddress, %bytes : i64
+    %false = arith.constant false
+    cf.br ^loop(%zero, %false, %false : i64, i1, i1)
+  ^loop(%index: i64, %entersAll: i1, %deviceAll: i1):
+    %more = arith.cmpi ult, %index, %words : i64
+    cf.cond_br %more, ^word, ^finish
+  ^word:
+    %slot = llvm.getelementptr %start[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %target = func.call @strict_rc_written_target(%slot) : (!llvm.ptr) -> i64
+    %next = arith.addi %index, %one : i64
+    %before = arith.cmpi ult, %target, %containerAddress : i64
+    %after = arith.cmpi uge, %target, %containerEnd : i64
+    %outside = arith.ori %before, %after : i1
+    %inRange = arith.cmpi ne, %target, %zero : i64
+    %counting = arith.andi %inRange, %outside : i1
+    cf.cond_br %counting, ^count, ^loop(%next, %entersAll, %deviceAll : i64, i1, i1)
+  ^count:
+    %effects:2 = func.call @strict_rc_count_up(%target, %containerAddress, %up) : (i64, i64, i32) -> (i1, i1)
+    %nextEnters = arith.ori %entersAll, %effects#0 : i1
+    %nextDevice = arith.ori %deviceAll, %effects#1 : i1
+    cf.br ^loop(%next, %nextEnters, %nextDevice : i64, i1, i1)
+  ^finish:
+    func.call @strict_rc_flags_update(%containerAddress, %info#0, %info#1, %entersAll, %deviceAll) : (i64, !llvm.ptr, i1, i1, i1) -> ()
+    return
+  ^done:
+    return
+  }
+  func.func private @strict_rc_written_now(%slot: !llvm.ptr) attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0 : i64
+    %up = arith.constant 1 : i32
+    %target = func.call @strict_rc_written_target(%slot) : (!llvm.ptr) -> i64
+    %counting = arith.cmpi ne, %target, %zero : i64
     cf.cond_br %counting, ^count, ^done
   ^count:
     %container = func.call @strict_rc_container(%slot) : (!llvm.ptr) -> i64
@@ -13407,7 +13562,7 @@
     %copy = func.call @strict_alloc(%bytes) : (i64) -> !llvm.ptr
     %source = func.call @strict_ptr(%instance) : (f64) -> !llvm.ptr
     %copied = llvm.call @memcpy(%copy, %source, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    func.call @strict_rc_filled(%copy, %bytes) : (!llvm.ptr, i64) -> ()
+    func.call @strict_rc_filled_in(%copy, %bytes) : (!llvm.ptr, i64) -> ()
     %at = arith.fptosi %slot : f64 to i64
     %target = llvm.getelementptr %copy[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%target, %value) : (!llvm.ptr, f64) -> ()
@@ -13476,11 +13631,11 @@
     %usedBytesf = arith.mulf %used, %eight : f64
     %usedBytes = arith.fptosi %usedBytesf : f64 to i64
     %separated = llvm.call @memcpy(%array, %start, %usedBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    func.call @strict_rc_filled(%array, %usedBytes) : (!llvm.ptr, i64) -> ()
+    func.call @strict_rc_filled_in(%array, %usedBytes) : (!llvm.ptr, i64) -> ()
     %separateHolder = llvm.getelementptr %separateBlock[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %arrayBits = func.call @strict_bits(%array) : (!llvm.ptr) -> f64
     llvm.store %arrayBits, %separateHolder : f64, !llvm.ptr
-    func.call @strict_gc_written(%separateHolder) : (!llvm.ptr) -> ()
+    func.call @strict_gc_written_in(%separateHolder, %separateBlock) : (!llvm.ptr, !llvm.ptr) -> ()
     %separateUsed = llvm.getelementptr %separateHolder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %used, %separateUsed : f64, !llvm.ptr
     %separateCapacity = llvm.getelementptr %separateHolder[2] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -13503,7 +13658,7 @@
     %newer = llvm.getelementptr %block[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %itemsBits = llvm.load %holder : !llvm.ptr -> f64
     llvm.store %itemsBits, %newer : f64, !llvm.ptr
-    func.call @strict_rc_written(%newer) : (!llvm.ptr) -> ()
+    func.call @strict_rc_written_in(%newer, %block) : (!llvm.ptr, !llvm.ptr) -> ()
     %newerUsed = llvm.getelementptr %newer[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %used, %newerUsed : f64, !llvm.ptr
     %newerCapacity = llvm.getelementptr %newer[2] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -14295,12 +14450,12 @@
     %usedBytes = arith.mulf %length, %eight : f64
     %used = arith.fptosi %usedBytes : f64 to i64
     %copied = llvm.call @memcpy(%items, %from, %used) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    func.call @strict_rc_filled(%items, %used) : (!llvm.ptr, i64) -> ()
+    func.call @strict_rc_filled_in(%items, %used) : (!llvm.ptr, i64) -> ()
     %view = func.call @strict_ptr(%copy) : (f64) -> !llvm.ptr
     %holder = llvm.getelementptr %view[2] : (!llvm.ptr) -> !llvm.ptr, f64
     %itemsBits = func.call @strict_bits(%items) : (!llvm.ptr) -> f64
     llvm.store %itemsBits, %holder : f64, !llvm.ptr
-    func.call @strict_gc_written(%holder) : (!llvm.ptr) -> ()
+    func.call @strict_gc_written_in(%holder, %view) : (!llvm.ptr, !llvm.ptr) -> ()
     %room = llvm.getelementptr %holder[2] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %capacity, %room : f64, !llvm.ptr
     return %copy : f64
@@ -14402,7 +14557,7 @@
     llvm.store %next, %result : f64, !llvm.ptr
     %resultholder = llvm.getelementptr %result[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %holderbits, %resultholder : f64, !llvm.ptr
-    func.call @strict_rc_written(%resultholder) : (!llvm.ptr) -> ()
+    func.call @strict_rc_written_in(%resultholder, %result) : (!llvm.ptr, !llvm.ptr) -> ()
     %bits = func.call @strict_bits(%result) : (!llvm.ptr) -> f64
     return %bits : f64
   }
@@ -14441,7 +14596,7 @@
     %usedBytesf = arith.mulf %used, %eight : f64
     %usedBytes = arith.fptosi %usedBytesf : f64 to i64
     %grown = llvm.call @memcpy(%moved, %old, %usedBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    func.call @strict_rc_filled(%moved, %usedBytes) : (!llvm.ptr, i64) -> ()
+    func.call @strict_rc_filled_in(%moved, %usedBytes) : (!llvm.ptr, i64) -> ()
     %movedbits = func.call @strict_bits(%moved) : (!llvm.ptr) -> f64
     llvm.store %movedbits, %holder : f64, !llvm.ptr
     func.call @strict_gc_written(%holder) : (!llvm.ptr) -> ()
@@ -14482,16 +14637,32 @@
   // view and the items grow in place, the view takes the new length instead of a new view per Add
   // the first Add to an empty list that cannot grow (the shared empty list) makes a list with room and fills it in
   // place, instead of a copy of nothing and one more view for the added version
+  func.func private @strict_list_store_in(%slot: !llvm.ptr, %element: f64, %container: !llvm.ptr) attributes {llvm.passthrough = ["alwaysinline"]} {
+    llvm.store %element, %slot : f64, !llvm.ptr
+    %elementBits = arith.bitcast %element : f64 to i64
+    %target = func.call @strict_rc_target(%elementBits) : (i64) -> i64
+    %noTarget = arith.constant 0 : i64
+    %isReference = arith.cmpi ne, %target, %noTarget : i64
+    cf.cond_br %isReference, ^written, ^number
+  ^number:
+    %isSpan = func.call @strict_span_is(%elementBits) : (i64) -> i1
+    cf.cond_br %isSpan, ^spanned, ^done
+  ^spanned:
+    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    cf.br ^done
+  ^written:
+    func.call @strict_rc_written_in(%slot, %container) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return
+  }
   func.func private @strict_list_first(%element: f64) -> f64 attributes {llvm.passthrough = ["noinline"]} {
-    %nothing = arith.constant 0.0 : f64
+    %one = arith.constant 1.0 : f64
     %room = arith.constant 8.0 : f64
-    %created = func.call @strict_list_new(%room, %nothing) : (f64, f64) -> f64
+    %created = func.call @strict_list_new(%room, %one) : (f64, f64) -> f64
     %view = func.call @strict_ptr(%created) : (f64) -> !llvm.ptr
-    %viewholder = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
-    %holderbits = llvm.load %viewholder : !llvm.ptr -> f64
-    %holder = func.call @strict_ptr(%holderbits) : (f64) -> !llvm.ptr
-    %next = func.call @strict_list_appended(%holder, %nothing, %element) : (!llvm.ptr, f64, f64) -> f64
-    llvm.store %next, %view : f64, !llvm.ptr
+    %slot = llvm.getelementptr %view[7] : (!llvm.ptr) -> !llvm.ptr, f64
+    func.call @strict_list_store_in(%slot, %element, %view) : (!llvm.ptr, f64, !llvm.ptr) -> ()
     return %created : f64
   }
   func.func private @strict_list_add_owned(%list: f64, %element: f64) -> f64 {
@@ -15716,7 +15887,7 @@
     %usedBytesf = arith.mulf %used, %eight : f64
     %usedBytes = arith.fptosi %usedBytesf : f64 to i64
     %grown = llvm.call @memcpy(%moved, %old, %usedBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    func.call @strict_rc_filled(%moved, %usedBytes) : (!llvm.ptr, i64) -> ()
+    func.call @strict_rc_filled_in(%moved, %usedBytes) : (!llvm.ptr, i64) -> ()
     func.call @strict_rc_outgrown(%old, %usedBytes) : (!llvm.ptr, i64) -> ()
     %movedbits = func.call @strict_bits(%moved) : (!llvm.ptr) -> f64
     llvm.store %movedbits, %holder : f64, !llvm.ptr
@@ -15748,7 +15919,7 @@
     llvm.store %needed, %result : f64, !llvm.ptr
     %resultholder = llvm.getelementptr %result[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %holderbits, %resultholder : f64, !llvm.ptr
-    func.call @strict_rc_written(%resultholder) : (!llvm.ptr) -> ()
+    func.call @strict_rc_written_in(%resultholder, %result) : (!llvm.ptr, !llvm.ptr) -> ()
     %bits = func.call @strict_bits(%result) : (!llvm.ptr) -> f64
     return %bits : f64
   ^copy:
@@ -16082,7 +16253,15 @@
   // one takes the collector lock (the list is restored before, restoring takes its own lock)
   func.func private @strict_dictionary_index(%dictionary: f64, %hash: (f64) -> i64) -> !llvm.ptr {
     %busy = func.call @strict_rc_busy() : () -> i1
-    cf.cond_br %busy, ^shared, ^alone
+    cf.cond_br %busy, ^pool, ^alone
+  ^pool:
+    %view = func.call @strict_ptr(%dictionary) : (f64) -> !llvm.ptr
+    %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %holderAddress = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %mine = func.call @strict_gc_mine(%holderAddress) : (i64) -> i1
+    cf.cond_br %mine, ^alone, ^shared
   ^alone:
     %table = func.call @strict_dictionary_index_now(%dictionary, %hash) : (f64, (f64) -> i64) -> !llvm.ptr
     return %table : !llvm.ptr
@@ -16280,10 +16459,12 @@
   // the key and value list of a new entry, both added in place: nothing else knows the fresh list yet
   func.func private @strict_dictionary_pair(%key: f64, %value: f64) -> f64 {
     %two = arith.constant 2.0 : f64
-    %empty = arith.constant 0.0 : f64
-    %fresh = func.call @strict_list_new(%two, %empty) : (f64, f64) -> f64
-    %single = func.call @strict_list_add_owned(%fresh, %key) : (f64, f64) -> f64
-    %pair = func.call @strict_list_add_owned(%single, %value) : (f64, f64) -> f64
+    %pair = func.call @strict_list_new(%two, %two) : (f64, f64) -> f64
+    %view = func.call @strict_ptr(%pair) : (f64) -> !llvm.ptr
+    %firstSlot = llvm.getelementptr %view[7] : (!llvm.ptr) -> !llvm.ptr, f64
+    %secondSlot = llvm.getelementptr %view[8] : (!llvm.ptr) -> !llvm.ptr, f64
+    func.call @strict_list_store_in(%firstSlot, %key, %view) : (!llvm.ptr, f64, !llvm.ptr) -> ()
+    func.call @strict_list_store_in(%secondSlot, %value, %view) : (!llvm.ptr, f64, !llvm.ptr) -> ()
     return %pair : f64
   }
   func.func private @strict_dictionary_add(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
