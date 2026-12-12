@@ -33,7 +33,10 @@ Fill(count Number) Dictionary(Number, Number)
 	dict
 IsAddedInPlace Boolean
 	CheckDictionary.IsAddedInPlace
-	Grow(3) is Dictionary((0, 1), (1, 2), (2, 3))
+	mutable reread = Grow(4)
+	if reread.Length is 4 and reread(1) is 2
+		reread.Add(9, 9)
+	Grow(3) is Dictionary((0, 1), (1, 2), (2, 3)) and reread.Length is 5 and reread(9) is 9 and reread(1) is 2
 Grow(count Number) Dictionary(Number, Number)
 	CheckDictionary.Grow(1).Length is 1
 	mutable dict = Dictionary(Number, Number)
@@ -48,10 +51,11 @@ IsAliasKept Boolean
 	CheckDictionary.IsAliasKept
 	mutable dict = Dictionary(Number, Number)
 	mutable kept = dict
-	for 3
-		kept = dict
+	for 5
+		if index is 1 or index is 4
+			kept = dict
 		dict.Add(index, index)
-	kept.Length is 2 and dict.Length is 3
+	kept.Length is 4 and dict.Length is 5 and kept.Add(9, 9).Length is 5 and 9 is not in dict and kept(2) is 2
 IsPassedKept Boolean
 	CheckDictionary.IsPassedKept
 	mutable dict = Dictionary(Number, Number).Add(0, 0)
@@ -95,3 +99,13 @@ Sizes(shared Dictionary(Number, Number)) Numbers
 		mutable local = shared
 		local.Add(index, index)
 		local.Length + shared.Length
+IsEscapedValueRefused Boolean
+	CheckDictionary.IsEscapedValueRefused
+	mutable dict = Dictionary(Number, Numbers).Add(0, List(Number) + 1)
+	first = dict(0)
+	dict(0) = List(Number) + 2
+	dict.Add(1, List(Number) + 3)
+	mutable small = Grow(1)
+	copy = small
+	small = small.Add(1, 1).Add(2, 2).Add(3, 3).Add(4, 4)
+	first is (1) and dict(0) is (2) and dict(1) is (3) and copy.Length is 1 and small.Length is 5 and 1 is not in copy

@@ -26,9 +26,21 @@ constant Added = Read + (InstructionEntry.LoadNumber(2, 1), InstructionEntry.Loa
 constant Growth = Started + Added + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "seen")
 constant Growing = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Growth + InstructionEntry.Return(5)))
 constant Shared = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Growth + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "kept")))
+constant LengthCall = InstructionEntry.Invoke(2, (Paired, "Length", "Strict/Number"), List(Number), 1)
+constant ReloadedSeen = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "seen")
+constant NumberSteps = Started + Read(0) + LengthCall + ReloadedSeen + Growth.Slice(2, Growth.Length - 2) + InstructionEntry.Return(5)
+constant NumberMethod = MethodEntry("Run", List(MemberEntry), "None", NumberSteps)
+constant NumberReread = EmitFunction(List(TypeEntry), EmitFunction.Shape, NumberMethod)
+constant HeapCall = InstructionEntry.Invoke(2, (Paired, "get", "Strict/Outer", "key"), List(Number) + 3, 1)
+constant HeapFront = Started + Read(0) + HeapCall + ReloadedSeen
+constant HeapSteps = HeapFront + Growth.Slice(2, Growth.Length - 2) + InstructionEntry.Return(5)
+constant HeapMethod = MethodEntry("Run", List(MemberEntry), "None", HeapSteps)
+constant HeapReread = EmitFunction((EmitFunction.Shape, Outer), EmitFunction.Shape, HeapMethod)
 IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(Growing).IsOwned("seen")
 	Ownership(Shared).IsOwned("seen") is false
+	Ownership(NumberReread).IsOwned("seen")
+	Ownership(HeapReread).IsOwned("seen") is false
 	Ownership(Copying).IsOwned("moved") is false
 	Ownership(OwnedSlot.Delaying.function).IsReread(3, "held")
 	Ownership(OwnedSlot.Rewriting.function).IsSafeRead(3, "moved")
@@ -75,6 +87,8 @@ IsReread(at Number, name Text) Boolean
 	Ownership(OwnedSlot.Holding.function).IsReread(3, "held")
 	Ownership(OwnedSlot.Owner.function).IsReread(3, "moved") is false
 	Ownership(OwnedSlot.Rewriting.function).IsReread(3, "moved") is false
+	Ownership(NumberReread).IsReread(2, "seen") is false
+	Ownership(HeapReread).IsReread(2, "seen")
 	register = function.method.instructions(at).payload(0)
 	reuse = LoadReuse(function.method.instructions)
 	mutable isPassed = false
@@ -82,8 +96,15 @@ IsReread(at Number, name Text) Boolean
 		entry = function.method.instructions(value)
 		if entry.kind is in KindFacts.NameSteps and entry.texts(0) is name
 			return isPassed and entry.kind is InstructionType.LoadVariableToRegister
-		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and register is in reuse.Reads(entry)
+		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and IsValueRead(entry, register, reuse)
 	false
+IsValueRead(entry InstructionEntry, register Number, reuse LoadReuse) Boolean
+	Ownership(OwnedSlot.Holding.function).IsValueRead(OwnedSlot.HeldCall, 1, LoadReuse(OwnedSlot.HeldLoads))
+	Ownership(NumberReread).IsValueRead(LengthCall, 1, LoadReuse(NumberSteps)) is false
+	if entry.kind is not InstructionType.Invoke
+		return register is in reuse.Reads(entry)
+	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
+	returned is not "Number" and register is in reuse.Reads(entry)
 IsSafeRead(at Number, name Text) Boolean
 	Ownership(OwnedSlot.Owner.function).IsSafeRead(3, "moved")
 	Ownership(Copying).IsSafeRead(3, "moved") is false
@@ -136,6 +157,8 @@ Grown(at Number) Text
 Grower(at Number, helper Text) Text
 	Ownership(Growing).Grower(6, "strict_dictionary_add") is "strict_dictionary_add_owned"
 	Ownership(Shared).Grower(6, "strict_dictionary_add") is "strict_dictionary_add"
+	Ownership(NumberReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add_owned"
+	Ownership(HeapReread).Grower(9, "strict_dictionary_add") is "strict_dictionary_add"
 	grown = Grown(at)
 	grown is not "" and IsOwned(grown) then helper + "_owned" else helper
 Load(at Number, register Number) Text
