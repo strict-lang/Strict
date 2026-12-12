@@ -1,6 +1,8 @@
 has server Resident
 constant Missing = ServerStart(Resident("Compiler/output/Missing"))
 constant Written = Resident("Compiler/output/Started")
+constant Deaf = ServerStart(Resident("Compiler/output/Deaf"))
+constant Claimed = "Compiler/output/Deaf/obj/strict.free.7"
 constant IsWritten = Directory.Create("Compiler/output/Started/obj") is not Error and File(Written.Stamped).Write("7") is not Error
 IsReady(seconds Number) Boolean
 	Missing.IsReady(0) is false
@@ -15,3 +17,15 @@ Drop
 	Missing.Drop is not Error
 	File(server.Stamped).Delete
 	File(server.Freed).Delete
+Release(port Number, claim Text, isGreeted Boolean)
+	IsWritten and File(Deaf.server.Stamped).Write("59998") is not Error and File(Claimed).Write("1") is not Error
+	Deaf.Release(59998, "7", true) is not Error and File(Deaf.server.Freed).Exists and File(Deaf.server.Stamped).Exists
+	File(Claimed).Write("1") is not Error and Deaf.Release(59998, "7", false) is not Error
+	File(Deaf.server.Stamped).Exists is false and File(Claimed).Exists is false
+	if isGreeted is false
+		Drop
+	stamp = File(server.Stamped)
+	if stamp.Exists and stamp.ReadLines.First is (port to Text)
+		File(server.Freed + "." + claim).Rename(server.Freed)
+	else
+		File(server.Freed + "." + claim).Delete

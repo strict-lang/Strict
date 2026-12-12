@@ -68,13 +68,11 @@ ForwardAnswer(server Resident, port Number, arguments Texts) Number slow
 		return Unserved
 	claim = Claim(server, socket)
 	request = Resident.Request(Directory.Current, arguments, Resident.Variables, claim)
-	code = claim is not NoClaim and IsGreeted(socket) then Request(socket, request) else Unserved
+	isGreeted = claim is not NoClaim and IsGreeted(socket)
+	code = isGreeted then Request(socket, request) else Unserved
 	Socket.Close(socket)
 	if code is Unserved and claim is not NoClaim
-		if Port(server) is port
-			File(server.Freed + "." + claim).Rename(server.Freed)
-		else
-			File(server.Freed + "." + claim).Delete
+		ServerStart(server).Release(port, claim, isGreeted)
 	code is Dropped then Interrupt(server, port) else code
 Request(socket Number, request Text) Number
 	Sample.Request(0, "") is Unserved
