@@ -10,6 +10,7 @@ constant NoPort = 0
 constant StartSeconds = 3
 constant NoInput = (" <NUL", " </dev/null")
 constant NoClaim = ""
+constant Reading = "Compiler/output/Reading.strict"
 constant Unserved = Error("NotServed")
 constant Ended = Error("RequestEnded")
 constant Output = "/server.log"
@@ -111,8 +112,11 @@ IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(("test", "a.strict", "native")) or Process.Variable("STRICT_SERVER") is "0"
 	Sample.IsForwarded(("test", "a.strict", "lines")) is false
 	Sample.IsForwarded(("run", "-c", "logger.Log(Process.Input)")) is false
+	File(Reading).Write("Run\n\tlogger.Log(Process.Input)") is not Error and Sample.IsForwarded(("run", Reading)) is false
 	command = arguments.Length > 0 then arguments(0) else ""
-	isInput = Scripted.IsCode(arguments) then "Process.Input" is in arguments(2) else false
+	isScript = command is "run" and arguments.Length > 1 and File(arguments(1)).Exists
+	isRead = isScript and File(arguments(1)).ReadText.IndexOf("Process.Input") >= 0
+	isInput = Scripted.IsCode(arguments) then "Process.Input" is in arguments(2) else isRead
 	isLocal = "lines" is in arguments or "-" is in arguments or isInput
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
 	isServed = command is in ("test", "check", "build", "run") and isLocal is false and isOptedOut is false
