@@ -14609,7 +14609,11 @@
     func.call @strict_rc_filled_in(%moved, %usedBytes) : (!llvm.ptr, i64) -> ()
     %movedbits = func.call @strict_bits(%moved) : (!llvm.ptr) -> f64
     llvm.store %movedbits, %holder : f64, !llvm.ptr
-    func.call @strict_gc_written(%holder) : (!llvm.ptr) -> ()
+    %holderAddr = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %viewOffset = arith.constant 16 : i64
+    %viewAddr = arith.subi %holderAddr, %viewOffset : i64
+    %viewPtr = llvm.inttoptr %viewAddr : i64 to !llvm.ptr
+    func.call @strict_gc_written_in(%holder, %viewPtr) : (!llvm.ptr, !llvm.ptr) -> ()
     llvm.store %larger, %capslot : f64, !llvm.ptr
     %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
     %version = llvm.load %versions : !llvm.ptr -> i64
@@ -14636,7 +14640,16 @@
     func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
     cf.br ^counted
   ^written:
-    func.call @strict_gc_written(%slot) : (!llvm.ptr) -> ()
+    %wHolderAddr = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %inlineOffset = arith.constant 40 : i64
+    %wViewOffset = arith.constant 16 : i64
+    %inlineItems = arith.addi %wHolderAddr, %inlineOffset : i64
+    %itemsAddr = llvm.ptrtoint %items : !llvm.ptr to i64
+    %isInline = arith.cmpi eq, %itemsAddr, %inlineItems : i64
+    %inlineView = arith.subi %wHolderAddr, %wViewOffset : i64
+    %containerAddr = arith.select %isInline, %inlineView, %itemsAddr : i64
+    %container = llvm.inttoptr %containerAddr : i64 to !llvm.ptr
+    func.call @strict_gc_written_in(%slot, %container) : (!llvm.ptr, !llvm.ptr) -> ()
     cf.br ^counted
   ^counted:
     %next = arith.addf %used, %one : f64
@@ -14704,6 +14717,44 @@
     %unshared = func.call @strict_rc_unshared(%list) : (f64) -> i1
     cf.cond_br %unshared, ^grow, ^add
   ^grow:
+    %hasRoom = arith.cmpf olt, %used, %capacity : f64
+    cf.cond_br %hasRoom, ^push, ^resize
+  ^push:
+    %one = arith.constant 1.0 : f64
+    %itemsBits = llvm.load %holder : !llvm.ptr -> f64
+    %items = func.call @strict_ptr(%itemsBits) : (f64) -> !llvm.ptr
+    %at = arith.fptosi %used : f64 to i64
+    %slot = llvm.getelementptr %items[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    llvm.store %element, %slot : f64, !llvm.ptr
+    %elementBits = arith.bitcast %element : f64 to i64
+    %target = func.call @strict_rc_target(%elementBits) : (i64) -> i64
+    %noTarget = arith.constant 0 : i64
+    %isReference = arith.cmpi ne, %target, %noTarget : i64
+    cf.cond_br %isReference, ^written, ^number
+  ^number:
+    %isSpan = func.call @strict_span_is(%elementBits) : (i64) -> i1
+    cf.cond_br %isSpan, ^spanned, ^stored
+  ^spanned:
+    func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
+    cf.br ^stored
+  ^written:
+    %holderAddr = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %inlineOffset = arith.constant 40 : i64
+    %viewOffset = arith.constant 16 : i64
+    %inlineItems = arith.addi %holderAddr, %inlineOffset : i64
+    %itemsAddr = llvm.ptrtoint %items : !llvm.ptr to i64
+    %isInline = arith.cmpi eq, %itemsAddr, %inlineItems : i64
+    %inlineView = arith.subi %holderAddr, %viewOffset : i64
+    %containerAddr = arith.select %isInline, %inlineView, %itemsAddr : i64
+    %container = llvm.inttoptr %containerAddr : i64 to !llvm.ptr
+    func.call @strict_gc_written_in(%slot, %container) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^stored
+  ^stored:
+    %pushed = arith.addf %used, %one : f64
+    llvm.store %pushed, %usedslot : f64, !llvm.ptr
+    llvm.store %pushed, %view : f64, !llvm.ptr
+    return %list : f64
+  ^resize:
     %next = func.call @strict_list_appended(%holder, %used, %element) : (!llvm.ptr, f64, f64) -> f64
     llvm.store %next, %view : f64, !llvm.ptr
     return %list : f64
@@ -15714,7 +15765,16 @@
     func.call @strict_span_stored(%slot) : (!llvm.ptr) -> ()
     cf.br ^stored
   ^written:
-    func.call @strict_gc_written(%slot) : (!llvm.ptr) -> ()
+    %holderAddr = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %inlineOffset = arith.constant 40 : i64
+    %viewOffset = arith.constant 16 : i64
+    %inlineItems = arith.addi %holderAddr, %inlineOffset : i64
+    %itemsAddr = llvm.ptrtoint %items : !llvm.ptr to i64
+    %isInline = arith.cmpi eq, %itemsAddr, %inlineItems : i64
+    %inlineView = arith.subi %holderAddr, %viewOffset : i64
+    %containerAddr = arith.select %isInline, %inlineView, %itemsAddr : i64
+    %container = llvm.inttoptr %containerAddr : i64 to !llvm.ptr
+    func.call @strict_gc_written_in(%slot, %container) : (!llvm.ptr, !llvm.ptr) -> ()
     cf.br ^stored
   ^stored:
     %next = arith.addf %used, %one : f64
@@ -15901,7 +15961,11 @@
     func.call @strict_rc_outgrown(%old, %usedBytes) : (!llvm.ptr, i64) -> ()
     %movedbits = func.call @strict_bits(%moved) : (!llvm.ptr) -> f64
     llvm.store %movedbits, %holder : f64, !llvm.ptr
-    func.call @strict_gc_written(%holder) : (!llvm.ptr) -> ()
+    %holderAddr = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %viewOffset = arith.constant 16 : i64
+    %viewAddr = arith.subi %holderAddr, %viewOffset : i64
+    %viewPtr = llvm.inttoptr %viewAddr : i64 to !llvm.ptr
+    func.call @strict_gc_written_in(%holder, %viewPtr) : (!llvm.ptr, !llvm.ptr) -> ()
     llvm.store %larger, %capacityslot : f64, !llvm.ptr
     %versions = llvm.mlir.addressof @strict_versions : !llvm.ptr
     %version = llvm.load %versions : !llvm.ptr -> i64
@@ -16262,6 +16326,13 @@
   // lookups build the hash index on demand: inside a pool job a complete index is only read, building or extending
   // one takes the collector lock (the list is restored before, restoring takes its own lock)
   func.func private @strict_dictionary_index(%dictionary: f64, %hash: (f64) -> i64) -> !llvm.ptr {
+    %ready = func.call @strict_dictionary_ready(%dictionary) : (f64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isReady = llvm.icmp "ne" %ready, %null : !llvm.ptr
+    cf.cond_br %isReady, ^read, ^miss
+  ^read:
+    return %ready : !llvm.ptr
+  ^miss:
     %busy = func.call @strict_rc_busy() : () -> i1
     cf.cond_br %busy, ^pool, ^alone
   ^pool:
@@ -16271,17 +16342,10 @@
     %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
     %holderAddress = llvm.ptrtoint %holder : !llvm.ptr to i64
     %mine = func.call @strict_gc_mine(%holderAddress) : (i64) -> i1
-    cf.cond_br %mine, ^alone, ^shared
+    cf.cond_br %mine, ^alone, ^build
   ^alone:
     %table = func.call @strict_dictionary_index_now(%dictionary, %hash) : (f64, (f64) -> i64) -> !llvm.ptr
     return %table : !llvm.ptr
-  ^shared:
-    %ready = func.call @strict_dictionary_ready(%dictionary) : (f64) -> !llvm.ptr
-    %null = llvm.mlir.zero : !llvm.ptr
-    %isReady = llvm.icmp "ne" %ready, %null : !llvm.ptr
-    cf.cond_br %isReady, ^read, ^build
-  ^read:
-    return %ready : !llvm.ptr
   ^build:
     %restored = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
     llvm.call @strict_gc_lock() : () -> ()
@@ -16290,7 +16354,7 @@
     return %built : !llvm.ptr
   }
   // the index of the newest version of a dictionary when it covers every pair, else null
-  func.func private @strict_dictionary_ready(%dictionary: f64) -> !llvm.ptr {
+  func.func private @strict_dictionary_ready(%dictionary: f64) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0.0 : f64
     %two = arith.constant 2 : i64
     %null = llvm.mlir.zero : !llvm.ptr
@@ -16350,10 +16414,15 @@
     %shrunk = arith.cmpi sgt, %count, %used : i64
     %crowded = arith.cmpi sge, %needed, %slots : i64
     %stale = arith.ori %shrunk, %crowded : i1
-    cf.cond_br %stale, ^build, ^extend(%existing, %count : !llvm.ptr, i64)
+    cf.cond_br %stale, ^build, ^checkComplete
+  ^checkComplete:
+    %complete = arith.cmpi eq, %count, %used : i64
+    cf.cond_br %complete, ^ready, ^prepareExtend(%existing, %count : !llvm.ptr, i64)
+  ^ready:
+    return %existing : !llvm.ptr
   ^build:
-    %sixteen = arith.constant 16 : i64
-    cf.br ^size(%sixteen : i64)
+    %thirtyTwo = arith.constant 32 : i64
+    cf.br ^size(%thirtyTwo : i64)
   ^size(%candidate: i64):
     %small = arith.cmpi sle, %candidate, %needed : i64
     %doubled = arith.muli %candidate, %two : i64
@@ -16367,19 +16436,25 @@
     llvm.store %size, %fresh : i64, !llvm.ptr
     %freshBits = func.call @strict_bits(%fresh) : (!llvm.ptr) -> f64
     llvm.store %freshBits, %indexSlot : f64, !llvm.ptr
-    func.call @strict_gc_written(%indexSlot) : (!llvm.ptr) -> ()
-    cf.br ^extend(%fresh, %none : !llvm.ptr, i64)
-  ^extend(%table: !llvm.ptr, %position: i64):
+    %holderAddr = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %viewOffset = arith.constant 16 : i64
+    %viewAddr = arith.subi %holderAddr, %viewOffset : i64
+    %viewPtr = llvm.inttoptr %viewAddr : i64 to !llvm.ptr
+    func.call @strict_gc_written_in(%indexSlot, %viewPtr) : (!llvm.ptr, !llvm.ptr) -> ()
+    cf.br ^prepareExtend(%fresh, %none : !llvm.ptr, i64)
+  ^prepareExtend(%table: !llvm.ptr, %startPosition: i64):
+    %items = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
+    %tableSize = llvm.load %table : !llvm.ptr -> i64
+    %mask = arith.subi %tableSize, %one : i64
+    cf.br ^extend(%startPosition : i64)
+  ^extend(%position: i64):
     %more = arith.cmpi slt, %position, %used : i64
     cf.cond_br %more, ^insert, ^done
   ^insert:
-    %items = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
     %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %pairSlot : !llvm.ptr -> f64
-    %key = func.call @strict_list_get(%pair, %zero) : (f64, f64) -> f64
+    %key = func.call @strict_list_at(%pair, %none) : (f64, i64) -> f64
     %keyHash = func.call_indirect %hash(%key) : (f64) -> i64
-    %tableSize = llvm.load %table : !llvm.ptr -> i64
-    %mask = arith.subi %tableSize, %one : i64
     %first = arith.andi %keyHash, %mask : i64
     cf.br ^probe(%first : i64)
   ^probe(%slot: i64):
@@ -16393,26 +16468,55 @@
   ^place:
     %stored = arith.addi %position, %one : i64
     llvm.store %stored, %entrySlot : i64, !llvm.ptr
-    cf.br ^extend(%table, %stored : !llvm.ptr, i64)
+    cf.br ^extend(%stored : i64)
   ^done:
     %countTarget = llvm.getelementptr %table[1] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %used, %countTarget atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     return %table : !llvm.ptr
   }
-  func.func private @strict_dictionary_find(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> i64 {
+  func.func private @strict_dictionary_probe(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> i64 {
     %none = arith.constant -1 : i64
+    %minusTwo = arith.constant -2 : i64
     %empty = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %two = arith.constant 2 : i64
+    %three = arith.constant 3 : i64
     %zero = arith.constant 0.0 : f64
     %length = func.call @strict_list_length(%dictionary) : (f64) -> f64
     %count = arith.fptosi %length : f64 to i64
     %isEmpty = arith.cmpi eq, %count, %empty : i64
-    cf.cond_br %isEmpty, ^missing, ^search
+    cf.cond_br %isEmpty, ^missing, ^nonempty
+  ^nonempty:
+    %isSmall = arith.cmpi sle, %count, %three : i64
+    cf.cond_br %isSmall, ^small, ^search
+  ^small:
+    %smallItems = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
+    cf.br ^scan(%empty : i64)
+  ^scan(%at: i64):
+    %more = arith.cmpi slt, %at, %count : i64
+    cf.cond_br %more, ^checkSmall, ^missing
+  ^checkSmall:
+    %smallSlot = llvm.getelementptr %smallItems[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %smallPair = llvm.load %smallSlot : !llvm.ptr -> f64
+    %smallKey = func.call @strict_list_at(%smallPair, %empty) : (f64, i64) -> f64
+    %smallKeyBits = arith.bitcast %smallKey : f64 to i64
+    %keyBits = arith.bitcast %key : f64 to i64
+    %signBit = arith.constant -9223372036854775808 : i64
+    %bothBits = arith.ori %smallKeyBits, %keyBits : i64
+    %zeroSignDiff = arith.cmpi eq, %bothBits, %signBit : i64
+    %exactSmall = arith.cmpi eq, %smallKeyBits, %keyBits : i64
+    %next = arith.addi %at, %one : i64
+    cf.cond_br %exactSmall, ^found(%at : i64), ^checkSmallEqual
+  ^checkSmallEqual:
+    cf.cond_br %zeroSignDiff, ^scan(%next : i64), ^callSmallEqual
+  ^callSmallEqual:
+    %smallSame = func.call_indirect %equal(%smallKey, %key) : (f64, f64) -> f64
+    %smallMatched = arith.cmpf one, %smallSame, %zero : f64
+    cf.cond_br %smallMatched, ^found(%at : i64), ^scan(%next : i64)
   ^search:
     %table = func.call @strict_dictionary_index(%dictionary, %hash) : (f64, (f64) -> i64) -> !llvm.ptr
     %items = func.call @strict_list_items(%dictionary) : (f64) -> !llvm.ptr
     %keyHash = func.call_indirect %hash(%key) : (f64) -> i64
+    %two = arith.constant 2 : i64
     %size = llvm.load %table : !llvm.ptr -> i64
     %mask = arith.subi %size, %one : i64
     %first = arith.andi %keyHash, %mask : i64
@@ -16424,7 +16528,7 @@
     %following = arith.addi %slot, %one : i64
     %wrapped = arith.andi %following, %mask : i64
     %free = arith.cmpi eq, %entry, %empty : i64
-    cf.cond_br %free, ^missing, ^candidate
+    cf.cond_br %free, ^missSlot(%slot : i64), ^candidate
   ^candidate:
     %position = arith.subi %entry, %one : i64
     %visible = arith.cmpi slt, %position, %count : i64
@@ -16432,14 +16536,66 @@
   ^compare:
     %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %pairSlot : !llvm.ptr -> f64
-    %pairKey = func.call @strict_list_get(%pair, %zero) : (f64, f64) -> f64
+    %pairKey = func.call @strict_list_at(%pair, %empty) : (f64, i64) -> f64
     %same = func.call_indirect %equal(%pairKey, %key) : (f64, f64) -> f64
     %matched = arith.cmpf one, %same, %zero : f64
-    cf.cond_br %matched, ^found, ^probe(%wrapped : i64)
-  ^found:
-    return %position : i64
+    cf.cond_br %matched, ^found(%position : i64), ^probe(%wrapped : i64)
+  ^found(%foundPos: i64):
+    return %foundPos : i64
+  ^missSlot(%missAt: i64):
+    %encoded = arith.subi %minusTwo, %missAt : i64
+    return %encoded : i64
   ^missing:
     return %none : i64
+  }
+  func.func private @strict_dictionary_find(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> i64 {
+    %none = arith.constant -1 : i64
+    %zero = arith.constant 0 : i64
+    %probed = func.call @strict_dictionary_probe(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
+    %missing = arith.cmpi slt, %probed, %zero : i64
+    %result = arith.select %missing, %none, %probed : i64
+    return %result : i64
+  }
+  func.func private @strict_dictionary_record(%dictionary: f64, %result: f64, %probed: i64, %owned: i1) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %none = arith.constant -1 : i64
+    %dictBits = arith.bitcast %dictionary : f64 to i64
+    %resultBits = arith.bitcast %result : f64 to i64
+    %sameView = arith.cmpi eq, %dictBits, %resultBits : i64
+    %hasSlot = arith.cmpi slt, %probed, %none : i64
+    %inPlace = arith.andi %owned, %sameView : i1
+    %canInsert = arith.andi %inPlace, %hasSlot : i1
+    cf.cond_br %canInsert, ^checkTable, ^done
+  ^checkTable:
+    %view = func.call @strict_ptr(%result) : (f64) -> !llvm.ptr
+    %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
+    %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
+    %indexSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %indexBits = llvm.load %indexSlot : !llvm.ptr -> f64
+    %zero = arith.constant 0.0 : f64
+    %hasIndex = arith.cmpf one, %indexBits, %zero : f64
+    cf.cond_br %hasIndex, ^checkRoom, ^done
+  ^checkRoom:
+    %table = func.call @strict_ptr(%indexBits) : (f64) -> !llvm.ptr
+    %tableSize = llvm.load %table : !llvm.ptr -> i64
+    %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %usedFloat = llvm.load %usedSlot : !llvm.ptr -> f64
+    %nextUsed = arith.fptosi %usedFloat : f64 to i64
+    %two = arith.constant 2 : i64
+    %needed = arith.muli %nextUsed, %two : i64
+    %roomy = arith.cmpi slt, %needed, %tableSize : i64
+    cf.cond_br %roomy, ^insert, ^done
+  ^insert:
+    %minusTwo = arith.constant -2 : i64
+    %slot = arith.subi %minusTwo, %probed : i64
+    %offset = arith.addi %slot, %two : i64
+    %freeSlot = llvm.getelementptr %table[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    llvm.store %nextUsed, %freeSlot : i64, !llvm.ptr
+    %countSlot = llvm.getelementptr %table[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %nextUsed, %countSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done
+  ^done:
+    return %result : f64
   }
   func.func private @strict_dictionary_has(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
     %none = arith.constant -1 : i64
@@ -16500,16 +16656,16 @@
   func.func private @strict_dictionary_append(%dictionary: f64, %pair: f64, %owned: i1) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
     cf.cond_br %owned, ^grow, ^add
   ^grow:
-    %grown = func.call @strict_list_add_owned(%dictionary, %pair) : (f64, f64) -> f64
+    %grown = func.call @strict_list_push(%dictionary, %pair) : (f64, f64) -> f64
     return %grown : f64
   ^add:
     %added = func.call @strict_list_add(%dictionary, %pair) : (f64, f64) -> f64
     return %added : f64
   }
   func.func private @strict_dictionary_adding(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %owned: i1) -> f64 {
-    %none = arith.constant -1 : i64
-    %position = func.call @strict_dictionary_find(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
-    %found = arith.cmpi ne, %position, %none : i64
+    %zero = arith.constant 0 : i64
+    %probed = func.call @strict_dictionary_probe(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
+    %found = arith.cmpi sge, %probed, %zero : i64
     cf.cond_br %found, ^duplicate, ^append
   ^duplicate:
     %nameLengths = llvm.mlir.addressof @strict_duplicate_key : !llvm.ptr
@@ -16519,14 +16675,15 @@
   ^append:
     %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
     %result = func.call @strict_dictionary_append(%dictionary, %pair, %owned) : (f64, f64, i1) -> f64
-    return %result : f64
+    %recorded = func.call @strict_dictionary_record(%dictionary, %result, %probed, %owned) : (f64, f64, i64, i1) -> f64
+    return %recorded : f64
   }
   func.func private @strict_dictionary_setting(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %owned: i1) -> f64 {
-    %none = arith.constant -1 : i64
+    %zero = arith.constant 0 : i64
     %nothing = arith.constant 0.0 : f64
-    %position = func.call @strict_dictionary_find(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
+    %probed = func.call @strict_dictionary_probe(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
     %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
-    %found = arith.cmpi ne, %position, %none : i64
+    %found = arith.cmpi sge, %probed, %zero : i64
     cf.cond_br %found, ^replace, ^append
   ^replace:
     %view = func.call @strict_ptr(%dictionary) : (f64) -> !llvm.ptr
@@ -16535,7 +16692,7 @@
     %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
     %indexSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %indexBits = llvm.load %indexSlot : !llvm.ptr -> f64
-    %at = arith.sitofp %position : i64 to f64
+    %at = arith.sitofp %probed : i64 to f64
     %written = func.call @strict_list_write(%dictionary, %at, %pair) : (f64, f64, f64) -> f64
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %used = llvm.load %usedSlot : !llvm.ptr -> f64
@@ -16552,7 +16709,8 @@
     cf.br ^done(%written : f64)
   ^append:
     %appended = func.call @strict_dictionary_append(%dictionary, %pair, %owned) : (f64, f64, i1) -> f64
-    cf.br ^done(%appended : f64)
+    %recorded = func.call @strict_dictionary_record(%dictionary, %appended, %probed, %owned) : (f64, f64, i64, i1) -> f64
+    cf.br ^done(%recorded : f64)
   ^done(%result: f64):
     return %result : f64
   }
