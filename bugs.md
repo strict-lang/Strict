@@ -2,3 +2,6 @@
 - `check Expressions` hung twice (2026-12-11) with unit test workers spinning from their start, not reproduced since; the Ben Search hang of the same kind was a link pass cycle (`Linker.Link` never settled, `LinkRound.Repeating` breaks such cycles), if Expressions hangs again sample the worker (`STRICT_BUILD_PROFILE=1` shows endless `link pass` lines in its temp output)
 - A List(Dictionary(Number, Number)) loses its element kind: natively `listed(0).Length` is an unsupported call of Strict/List.Length and `listed(2) to Text` is `()`; on the VM a Dictionary added with `List(Dictionary(Number, Number)).Add(dict)` changes with later `dict.Add` calls
 - VM: `-1 * 0 is not in Dictionary(Number, Number).Add(0, 42)` is false (native true), CheckDictionary.HasZeroAndNegativeZero fails in `strict test`
+- `strict test X lines` emits a line marker after a `return` inside a three-iterator `for` (Ben Search/Balance.strict Find, line 102): mlir-opt `func.return must be the last operation in the parent block`
+- With that loop moved into a helper, `strict test X lines` of a file using Ben fails with `func.constant reference to undefined function NeuralNetworks_Kernels_Routing_Chosen_1` (a plain `strict build Ben.strict` works)
+- VM only (`strict test Runs/Crew.strict` in Ben): `Process.RunToolBatch` with no arguments gives 5 results, Crew.Wave and Crew.Run slow tests fail
