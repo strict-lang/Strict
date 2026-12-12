@@ -2,6 +2,8 @@ has call Invocation
 constant RunToolsCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunTools", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
 constant Running = Invocation(RunToolsCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))), VmValue.None)
 constant Labeled = Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2) + VmValue.OfList(List(VmValue) + VmValue.OfText("A")), VmValue.None)
+constant BatchCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunToolBatch", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
+constant Batching = Invocation(BatchCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList(List(VmValue))), VmValue.None)
 constant Directed = ("TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "Capture", "Strict/Text", "isCapturing"), 0, -1), VmValue.OfBoolean(false), VmValue("Strict/Logger", 0, "", VmValue.OfText("")))
 constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "Start", "Strict/Number", "arguments"), 0, -1), VmValue.OfText(""), VmValue("Strict/Process", 0, "", VmValue.OfText("")))
@@ -20,6 +22,7 @@ Labels Texts
 Result VmValue
 	HostedProcess(Hosted.SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	HostedProcess(Running).Result.items.Last.items.First.number is 127
+	HostedProcess(Batching).Result.items.Length is 0
 	Process.Find("strict").Launch("version") > 0
 	Process.Find("strict").Launch("-c Process.Wait(1)") > 0
 	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
@@ -29,10 +32,19 @@ Result VmValue
 		return Spawned
 	if call.MethodName is in ("Wait", "Collect")
 		return Paused
-	if call.MethodName is "RunTools"
-		lines = Hosted(call).TextsOf(call.Arguments(1))
-		return WrapResults(Process.RunTools(call.Arguments.First.text, lines, Seconds, Labels))
-	Hosted(call).Processed
+	call.MethodName is in ("RunTools", "RunToolBatch") then Ran else Hosted(call).Processed
+Ran VmValue
+	HostedProcess(Batching).Ran.items.Length is 0
+	lines = Hosted(call).TextsOf(call.Arguments(1))
+	name = call.Arguments.First.text
+	isBatch = call.MethodName is "RunToolBatch"
+	WrapResults(isBatch then Process.RunToolBatch(name, lines, Limits) else Process.RunTools(name, lines, Seconds, Labels))
+Limits ToolOptions
+	HostedProcess(Batching).Limits.limit is 0
+	if call.Arguments.Length < 3
+		return ToolOptions
+	given = call.Arguments(2)
+	ToolOptions(given.Member(0).number, Hosted(call).TextsOf(given.Member(1)), given.Member(2).number)
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	process = Process(call.Instance.Member(0).text)

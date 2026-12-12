@@ -7,6 +7,7 @@ constant Twice = MethodEntry("Twice", List(MemberEntry), "Strict/Number", EightR
 constant Lined = EmitFunction(List(TypeEntry), EmitFunction.Shape, Twice, (4, 5))
 constant EightJumped = (SevenLoaded, InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 3), InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number) + 0, 2))
 constant Jumped = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Jump", List(MemberEntry), "None", EightJumped), (0, 1))
+constant AfterReturn = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry(Twice, instructions = EightReturned + SevenLoaded), (4, 5))
 constant Unlined = EmitFunction(List(TypeEntry), EmitFunction.Shape, Twice)
 constant LineTable = ("    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr", "    %linecount = arith.constant 5 : i64")
 constant LineState = ("    %linestate = llvm.alloca %linecount x f64 : (i64) -> !llvm.ptr", "    func.call @strict_line_enter(%linestate) : (!llvm.ptr) -> ()")
@@ -35,11 +36,13 @@ At(position Number, name Text) Texts
 	EmitLines(Lined).At(2, "%line").Length is 3
 	EmitLines(Unlined).At(0, "%line").Length is 0
 	EmitLines(Jumped).At(2, "%line").Length is 0
+	EmitLines(AfterReturn).At(3, "%line").Length is 0
 	if function.IsCounted is false
 		return List(Text)
 	entry = function.method.instructions(position)
-	previous = position > 0 then function.method.instructions(position - 1).line else 0
-	isStart = entry.line > 0 and entry.kind is not InstructionType.JumpEnd and entry.line is not previous
+	before = position > 0 then function.method.instructions(position - 1) else entry
+	isContinued = position > 0 and (before.kind is InstructionType.Return or entry.line is before.line)
+	isStart = entry.line > 0 and entry.kind is not InstructionType.JumpEnd and isContinued is false
 	started = isStart then Start(position, entry.line, name) else List(Text)
 	entry.kind is InstructionType.Return then started + Stop else started
 Start(position Number, line Number, name Text) Texts
