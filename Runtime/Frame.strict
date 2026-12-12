@@ -56,9 +56,11 @@ Value(entry InstructionEntry, position Number, slots List(VmValue)) VmValue
 	if entry.kind < InstructionType.BinaryOperatorsSeparator
 		result = Operations.Result(entry.kind, slots(entry.payload(1)), slots(entry.payload(2)))
 		return machine.deadline > 0 then MutationCache.Budget(result, machine) else result
-	Other(entry, slots, position)
+	entry.kind is InstructionType.LoopEnd then Loop(entry, slots, position) else Other(entry, slots, position)
 Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 	Twice.Next(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7)), 1, Listed) is 7
+	if entry.kind is InstructionType.LoopEnd
+		return Looping.Next(slots(LoopSlot), position, entry.payload.Last)
 	if entry.kind > InstructionType.JumpToIdIfTrue
 		return ErrorCheck(entry).Next(position, slots(entry.payload(0)), method.instructions.Length)
 	if entry.kind is InstructionType.Return
@@ -66,8 +68,6 @@ Next(entry InstructionEntry, position Number, slots List(VmValue)) Number
 	if entry.kind is InstructionType.LoopBegin
 		return Enter(entry, slots, position)
 	linked = entry.payload.Last
-	if entry.kind is InstructionType.LoopEnd
-		return Looping.Next(slots(LoopSlot), position, linked)
 	isTaken = slots(FlagSlot).IsTrue is (entry.kind is InstructionType.JumpToIdIfTrue)
 	entry.kind >= InstructionType.JumpToIdIfFalse and isTaken then linked else position + 1
 Store(entry InstructionEntry, slots List(VmValue), position Number) VmValue
@@ -197,7 +197,7 @@ Other(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	Twice.Other(InstructionEntry.Return(8), Listed, 0).number is 5
 	if entry.kind is InstructionType.Invoke
 		return Invoke(entry, slots, position)
-	if entry.kind is InstructionType.LoopBegin or entry.kind is InstructionType.LoopEnd
+	if entry.kind is InstructionType.LoopBegin
 		return Loop(entry, slots, position)
 	if entry.kind is InstructionType.Return
 		result = slots(entry.payload(0))
