@@ -21,10 +21,10 @@ Describe(iterable VmValue, ending VmValue, begin Number, restore VmValue) VmValu
 	Listed.number is 1 and Texted.number is 2 and Listed.items(5) is Outside
 	start = Start(iterable, ending)
 	end = End(iterable, ending)
-	bounds = (VmValue.OfNumber(start), VmValue.OfNumber(end), VmValue.OfNumber(begin))
+	first = VmValue.OfNumber(start)
 	count = VmValue.OfNumber((end - start).Absolute)
 	code = iterable.kind is "List" then 1 else iterable.kind is "Text" then 2 else 0
-	VmValue(Kind, code, "", List(VmValue) + iterable + bounds + count + restore)
+	VmValue(Kind, code, "", (iterable, first, VmValue.OfNumber(end), VmValue.OfNumber(begin), count, restore))
 EndLoop(loop VmValue, counter VmValue, isStopped Boolean) VmValue
 	EndLoop(Counting, VmValue.OfNumber(0), false).number is 1
 	EndLoop(Counting, VmValue.OfNumber(2), false) is Outside

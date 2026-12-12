@@ -2,6 +2,7 @@
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
 ## 2026-12-12
+- VM loop begin builds its descriptor as one six-item list (the bounds list and three list concatenations were extra allocations): 3-step inner loops of a nest 2464-2483 to 2114-2152 ns per outer step, appending 618-629 vs 556-571 ns, 12M-step `for` loop 345-348 vs 342-345 ns (A B B A, STRICT_SERVER=0).
 - VM loop state without an allocation per step (slot 4 holds the counter, slot 5 a descriptor made once per loop, index reads and `for count` values are the counter itself): 12M-step `for` loop 390-392 ns a step before, 338-339 after; appending 663-698 vs 574-605 ns (A B B A); 3-step inner loops of a nest 2334-2422 vs 2388-2436 ns per outer step (about 2 % slower: a loop begin allocates two small Changing values).
 - VM `LoopEnd` dispatched first in Frame.Value and Frame.Next (not through Other): 12M-step `for` loop 392-397 ns a step before, 382-390 after (A B B A); installed strict.exe 454 ns at the start of the day, 386 now. Ben's 19 tasks unchanged, six siblings without new issues.
 - VM slot writes skip the locate of their rooted frame slots (the block and flags of the last rooted container are kept until a free, sweep or page release): 12M-step `for` loop 408-414 ns a step before, 396-403 after (A B B A), 1M steps 408-411 vs 395-407.
