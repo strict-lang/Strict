@@ -22,6 +22,7 @@ constant SampleTargets = List(Text) + "Strict/B.Go"
 constant SampleNames = ("Strict/Logger", "Strict/Number")
 constant Numbers = List(Text) + "./Number.strict"
 constant SampleBase = ScriptCache(".", ".", Numbers, List(Text), ResolveCheck.Counting, stamps = KeptInference.Empty.Stamps(Numbers))
+constant Beside = "./Examples/Files/MissingFiles.strict"
 constant Sample = ScriptCache(SampleBase, rawTypes = List(TypeEntry) + TypeEntry.HelloLogger, resolvedTypes = ScratchRun, targets = SampleTargets, typeNames = SampleNames)
 IsFresh(currentRoot Text, currentFolder Text) Boolean
 	Empty.IsFresh(".", ".") is false
@@ -77,8 +78,12 @@ WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	ScriptCache(next, rawTypes = raw, signatures = loaded.signatures, fullNames = names, stamps = stamped)
 BaseOnly(discovered Texts, skip = "") Texts
 	Empty.BaseOnly((Scripted.Path, "./A.strict", "./B.strict"), "./A.strict") is (List(Text) + "./B.strict")
+	Empty.BaseOnly(("./B/MissingFiles.strict", Beside), "./Examples/Files/Run.strict") is (List(Text) + Beside)
+	skipFolder = skip is "" then "" else Path(skip).PathOnly.text
+	beside = skipFolder is "" then List(Text) else TypeChoice.Names(Directory.Files(skipFolder, "*.strict"))
 	for discovered
-		if value is not Scripted.Path and value is not skip
+		isShadowed = Path(value).PathOnly.text is not skipFolder and Path(value).FileName.text is in beside
+		if value is not Scripted.Path and value is not skip and isShadowed is false
 			value
 BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache native
 	ScriptCache(Sample, folder = Directory.Current, code = 1).BaseLoaded(("Run", "\t1"), ".", Logger).code is 0
