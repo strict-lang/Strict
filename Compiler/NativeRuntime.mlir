@@ -685,6 +685,7 @@
   llvm.mlir.global internal @strict_gc_spans(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
   // the free spans of the pages each lane swept itself in pool jobs (64 classes per lane), dropped by every collection
   llvm.mlir.global internal @strict_gc_lane_spans(dense<0> : tensor<32768xi64>) : !llvm.array<32768 x i64>
+  llvm.mlir.global internal @strict_gc_lane_pending(dense<0> : tensor<32768xi64>) : !llvm.array<32768 x i64>
   llvm.mlir.global internal @strict_gc_pages(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
   llvm.mlir.global internal @strict_gc_sweeps(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
   llvm.mlir.global internal @strict_gc_fulls(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>
@@ -5112,6 +5113,17 @@
     %due = func.call @strict_gc_young_due() : () -> i1
     cf.cond_br %due, ^collect, ^done
   ^collect:
+    %youngSlot = llvm.mlir.addressof @strict_gc_young : !llvm.ptr
+    %youngBytes = llvm.load %youngSlot : !llvm.ptr -> i64
+    %topSlot = llvm.mlir.addressof @strict_gc_top : !llvm.ptr
+    %top = llvm.load %topSlot : !llvm.ptr -> i64
+    %collectedSlot = llvm.mlir.addressof @strict_gc_collected_top : !llvm.ptr
+    %collectedTop = llvm.load %collectedSlot : !llvm.ptr -> i64
+    %grown = arith.subi %top, %collectedTop : i64
+    %byGrowth = arith.cmpi ugt, %grown, %youngBytes : i64
+    %grew = arith.extui %byGrowth : i1 to i64
+    %grewSlot = llvm.mlir.addressof @strict_gc_grew : !llvm.ptr
+    llvm.store %grew, %grewSlot : i64, !llvm.ptr
     %young = arith.constant false
     func.call @strict_gc_run(%young) : (i1) -> ()
     cf.br ^done
@@ -5678,6 +5690,23 @@
     %isFewer = arith.cmpi ult, %young, %bytes : i64
     %kept = arith.select %isFewer, %zero, %younger : i64
     llvm.store %kept, %youngSlot : i64, !llvm.ptr
+    return
+  }
+  // a page a lane takes in a pool job counts as young once the lane takes its next one: counted when taken, every
+  // worker's first page per size class after a collection (95 workers, 64 KB each) made the next one due at once
+  func.func private @strict_gc_add_used(%entry: i64, %bytes: i64) {
+    %allocatedSlot = llvm.mlir.addressof @strict_gc_allocated : !llvm.ptr
+    %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
+    %counted = arith.addi %allocated, %bytes : i64
+    llvm.store %counted, %allocatedSlot : i64, !llvm.ptr
+    %pending = llvm.mlir.addressof @strict_gc_lane_pending : !llvm.ptr
+    %pendingSlot = llvm.getelementptr %pending[%entry] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %used = llvm.load %pendingSlot : !llvm.ptr -> i64
+    llvm.store %bytes, %pendingSlot : i64, !llvm.ptr
+    %youngSlot = llvm.mlir.addressof @strict_gc_young : !llvm.ptr
+    %young = llvm.load %youngSlot : !llvm.ptr -> i64
+    %grown = arith.addi %young, %used : i64
+    llvm.store %grown, %youngSlot : i64, !llvm.ptr
     return
   }
   func.func private @strict_gc_add(%bytes: i64) {
@@ -6345,7 +6374,7 @@
     %hasFree = arith.cmpi sgt, %swept, %zero : i64
     cf.cond_br %hasFree, ^reuse, ^sweep
   ^reuse:
-    func.call @strict_gc_add(%swept) : (i64) -> ()
+    func.call @strict_gc_add_used(%entry, %swept) : (i64, i64) -> ()
     %countedFree = llvm.load %allocatedSlot : !llvm.ptr -> i64
     %moreFree = arith.addi %countedFree, %swept : i64
     llvm.store %moreFree, %allocatedSlot : i64, !llvm.ptr
@@ -6364,7 +6393,7 @@
     %page = func.call @strict_gc_take_pages(%one) : (i64) -> i64
     %freshSlot = llvm.mlir.addressof @strict_gc_fresh : !llvm.ptr
     %fresh = llvm.load %freshSlot : !llvm.ptr -> i64
-    func.call @strict_gc_add(%bytes) : (i64) -> ()
+    func.call @strict_gc_add_used(%entry, %bytes) : (i64, i64) -> ()
     %counted = llvm.load %allocatedSlot : !llvm.ptr -> i64
     %more = arith.addi %counted, %bytes : i64
     llvm.store %more, %allocatedSlot : i64, !llvm.ptr
@@ -10515,6 +10544,10 @@
   llvm.mlir.global internal constant @strict_gc_log_ending("\0B\00\00\00\00\00\00\00\0B\00\00\00\00\00\00\00, frame end\00") : !llvm.array<28 x i8>
   llvm.mlir.global internal constant @strict_gc_log_within("\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00") : !llvm.array<17 x i8>
   llvm.mlir.global internal constant @strict_gc_log_job("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00, pool job\00") : !llvm.array<27 x i8>
+  // a pool job collection that was due because the heap top grew by more than the young room (pages the workers took)
+  // instead of the young bytes, in the STRICT_GC_LOG line
+  llvm.mlir.global internal constant @strict_gc_log_grown("\16\00\00\00\00\00\00\00\16\00\00\00\00\00\00\00, pool job, heap grown\00") : !llvm.array<39 x i8>
+  llvm.mlir.global internal @strict_gc_grew(0 : i64) : i64
   llvm.mlir.global internal @strict_gc_ending(0 : i64) : i64
   llvm.mlir.global internal @strict_gc_framed(0 : i64) : i64
   llvm.mlir.global internal @strict_frame_collected(0.0 : f64) : f64
@@ -11178,7 +11211,13 @@
     %isBusy = arith.cmpi ne, %busy, %none : i64
     %jobNameLengths = llvm.mlir.addressof @strict_gc_log_job : !llvm.ptr
     %jobName = llvm.getelementptr %jobNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %plainName = llvm.select %isBusy, %jobName, %withinName : i1, !llvm.ptr
+    %grewSlot = llvm.mlir.addressof @strict_gc_grew : !llvm.ptr
+    %grew = llvm.load %grewSlot : !llvm.ptr -> i64
+    %isGrown = arith.cmpi ne, %grew, %none : i64
+    %grownNameLengths = llvm.mlir.addressof @strict_gc_log_grown : !llvm.ptr
+    %grownName = llvm.getelementptr %grownNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %busyName = llvm.select %isGrown, %grownName, %jobName : i1, !llvm.ptr
+    %plainName = llvm.select %isBusy, %busyName, %withinName : i1, !llvm.ptr
     %where = llvm.select %isEnding, %endingName, %plainName : i1, !llvm.ptr
     %formatLengths = llvm.mlir.addressof @strict_gc_log_format : !llvm.ptr
     %format = llvm.getelementptr %formatLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -11317,6 +11356,8 @@
     %laneSpans = llvm.mlir.addressof @strict_gc_lane_spans : !llvm.ptr
     %laneSpansBytes = arith.constant 262144 : i64
     %clearedSpans = llvm.call @memset(%laneSpans, %noByte, %laneSpansBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %lanePending = llvm.mlir.addressof @strict_gc_lane_pending : !llvm.ptr
+    %clearedPending = llvm.call @memset(%lanePending, %noByte, %laneSpansBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     func.call @strict_gc_lanes_carried() : () -> ()
     func.call @strict_rc_collected() : () -> ()
     %markedSlot = llvm.mlir.addressof @strict_gc_marked : !llvm.ptr

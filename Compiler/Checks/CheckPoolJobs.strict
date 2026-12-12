@@ -1,0 +1,14 @@
+has logger
+constant Words = "has logger\nWords(seed Number) Texts\n\tPoolJobs(Logger).Words(1)(0) is \"w1\"\n\tfor 2\n\t\t\"w\" + (seed + index)\n"
+constant Lengths = "Lengths(round Number) Numbers\n\tPoolJobs(Logger).Lengths(0).Length is 500\n\tfor 500\n\t\tWords(round + index).Length\n"
+constant Rounds = "Run\n\tmutable total = 0\n\tfor 400\n\t\ttotal = total + Lengths(index).Sum\n\tlogger.Log(\"total \" + total)"
+Run Number
+	folder = "Examples/PoolJobsCheck" + 1000000.Random.Floor
+	if Directory.Create(folder) is Error
+		return Error("DirectoryNotCreated")
+	output = CheckMemory.RunBuilt(folder + "/PoolJobs", Words + Lengths + Rounds, CheckMemory.LogEnv, "total 400000")
+	Directory.Delete(folder)
+	if output is Error or output.Split("Collection: ").Length > 5
+		return Error("PoolJobsCollectedTooOften: " + output)
+	logger.Log("CheckPoolJobs passed")
+	0
