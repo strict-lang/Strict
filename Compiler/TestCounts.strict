@@ -37,11 +37,11 @@ Summary(path Text) Text
 	slow = Count("Test too slow: ")
 	if slow is 0
 		return Execute.Summary(exitCode, path, true, 0, 0, Started)
-	failed = IsStopped then Failures.Length + Count("Test error: ") + slow else exitCode
+	failed = IsStopped then OuterFailures.Length + Count("Test error: ") + slow else exitCode
 	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)
-Failures Texts
-	TestCounts(Nested, 1, Runners).Failures is ("Test failed: b in B at B.strict:line 2")
-	TestCounts("Test failed: a in A at A.strict:line 1\n1 tests failed in A.strict", 1, Runners).Failures.Length is 1
+OuterFailures Texts
+	TestCounts(Nested, 1, Runners).OuterFailures is ("Test failed: b in B at B.strict:line 2")
+	TestCounts("Test failed: a in A at A.strict:line 1\n1 tests failed in A.strict", 1, Runners).OuterFailures.Length is 1
 	mutable runs = List(Mutable(Text))
 	for output.Lines
 		if value.StartsWith("Test ") is false and value.IndexOf(" tests ") > 0

@@ -122,7 +122,7 @@ Told(output Text) Text
 	Intermediates.Told(TestCounts.Nested).StartsWith(", it ended with: Test failed: b")
 	if output.Trim is ""
 		return ""
-	failed = TestCounts(output, 1, List(TypeEntry)).Failures
+	failed = TestCounts(output, 1, List(TypeEntry)).OuterFailures
 	mutable lines = List(Mutable(Text))
 	for output.Trim.Lines
 		isTest = value.StartsWith("Test failed: ") or value.StartsWith("Test passed: ")
