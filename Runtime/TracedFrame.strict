@@ -15,11 +15,11 @@ constant Checked = InstructionEntry(InstructionType.CheckError, List(Text), (0, 
 constant Branched = InstructionEntry(InstructionType.JumpToIdIfFalse, List(Text), (0, 0), 7, 1)
 constant Ending = TracedFrame(Frame(Frame.Doubling, MethodEntry("Twice", List(MemberEntry), "Strict/Number", (Loading, Repeated, Unlined, Checked, Branched)), "Strict/Doubler"))
 constant Sevens = TracedFrame(Frame(Machine(List(TypeEntry) + TypeEntry("Strict/Seven", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry))), Frame.Twice.method, "Strict/Seven"))
-constant Stopped = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None)
+constant Stopped = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None)
 constant Seven = VmValue.OfNumber(7)
 constant Letters = "abcdefghijklmnopqrstuvwxyz"
-constant Started = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, Looping.Begun(VmValue.None, VmValue.OfNumber(3), VmValue.None, 2))
-constant Counted = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, Looping.Counting)
+constant Started = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(0), Looping.Describe(VmValue.OfNumber(3), VmValue.None, 2, Looping.Outside))
+constant Counted = Looping.CountedFirst
 Finish(arguments List(VmValue)) List(VmValue)
 	TracedFrame(Frame.Twice).Finish(Frame.Listed).Index(VmValue.OfNumber(42)) is Frame.ResultSlot
 	mutable slots = List(VmValue) + arguments
@@ -29,7 +29,7 @@ Finish(arguments List(VmValue)) List(VmValue)
 	for as long as position < frame.method.instructions.Length
 		entry = frame.method.instructions(position)
 		isReporting = IsReporting(entry, isReporting)
-		slots(entry.Target) = (isReporting then untraced else frame).Value(entry, position, slots)
+		slots = Looping.Spread(entry, slots, (isReporting then untraced else frame).Value(entry, position, slots))
 		Log(position, slots)
 		position = entry.kind < InstructionType.Return then position + 1 else frame.Next(entry, position, slots)
 	Looping.ReturnSlots(slots)
@@ -114,10 +114,10 @@ Iteration(position Number, slots List(VmValue)) Texts
 	Ending.Iteration(2, Started).Length is 0 and Lined.Iteration(2, Stopped).Length is 0
 	entry = frame.method.instructions(position)
 	begin = entry.kind is InstructionType.LoopBegin then position else entry.payload.Last
-	state = slots(Frame.LoopSlot)
-	isOwn = entry.line > 0 and state.items.Length > 0 and state.items(0).items(3).number is begin
+	loop = slots(Frame.IndexSlot)
+	isOwn = entry.line > 0 and loop.kind is Looping.Kind and loop.items(3).number is begin
 	place = frame.owner + "|" + entry.line
-	current = isOwn then Show(Looping.Current(state, false, false, VmValue.None)) else ""
+	current = isOwn then Show(Looping.Read(loop, slots(Frame.LoopSlot), false)) else ""
 	isOwn then ("$Hit " + place, "$Set " + place + "|for|" + current) else List(Text)
 Show(result VmValue) Text
 	Lined.Show(VmValue.OfText("ab")) is "\"ab\""

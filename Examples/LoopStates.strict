@@ -1,0 +1,49 @@
+has numbers Numbers
+Grid(size Number) Number
+	LoopStates((1, 2)).Grid(3) is 99
+	mutable total = 0
+	for row, column in size, size
+		total = total + row + column * 10
+	total
+Pairs Numbers
+	LoopStates((1, 2)).Pairs is (11, 21, 12, 22)
+	for first, second in numbers, numbers
+		second * 10 + first
+FirstAbove(limit Number) Number
+	LoopStates((1, 2, 3)).FirstAbove(21) is 231
+	LoopStates((1, 2, 3)).FirstAbove(99) is Number.NotFound
+	for first, second in numbers, numbers
+		if second * 10 + first > limit
+			return second * 10 + first + index * 100
+	Number.NotFound
+Grown Numbers
+	LoopStates((1, 2)).Grown is (1, 2, 2, 4)
+	mutable values = numbers
+	for numbers
+		values = values + value * 2
+	values
+Descending Numbers
+	LoopStates((5, 2)).Descending is (5, 4, 3)
+	for Range(numbers(0), numbers(1))
+		value
+SumRolls(count Number) Number
+	LoopStates((1, 2)).SumRolls(3) is 9
+	mutable random = PseudoRandom(1)
+	mutable total = 0
+	for count
+		total = total + (random.Next + index) % 10
+	total
+Squares Numbers
+	LoopStates((1, 2, 3)).Squares is (1, 5, 11)
+	LoopStates(ParallelSum.Enumerate(1000)).Squares.Sum is 333333000
+	for numbers
+		value * value + index
+Halvings Number
+	LoopStates((8, 5)).Halvings is 5
+	mutable total = 0
+	for numbers
+		mutable size = value
+		for as long as size > 1
+			size = (size / 2).Floor
+			total = total + 1
+	total

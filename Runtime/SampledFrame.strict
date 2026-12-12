@@ -26,8 +26,4 @@ Place(entry InstructionEntry) Text
 Step(entry InstructionEntry, slots List(VmValue)) List(VmValue)
 	Quiet.Step(InstructionEntry.Return(1), Frame.Listed) is Frame.Listed
 	Sample(entry)
-	mutable changed = slots
-	if entry.kind is InstructionType.Invoke then slots(entry.Target).kind is "Changing" else false
-		for slots(entry.Target).items
-			changed(entry.Target + index) = value
-	changed
+	Looping.Spread(entry, slots, slots(entry.Target))

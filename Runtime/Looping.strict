@@ -1,50 +1,50 @@
-constant Counting = Begun(VmValue.None, VmValue.OfNumber(3), VmValue.None, 7)
-constant Ranged = Begun(VmValue.None, VmValue.OfNumber(5), VmValue.OfNumber(2), 7)
-constant Listed = Begun(VmValue.None, VmValue.OfList(VmValue.OfNumber(4), VmValue.OfNumber(6)), VmValue.None, 7)
-Begun(state VmValue, iterable VmValue, ending VmValue, begin Number) VmValue
-	Counting.number is 0 and Counting.items(0).kind is "Loop"
-	Read(Ranged, false).number is 5 and Ranged.items(0).items(4).number is 3
-	Begun(Counting, VmValue.OfNumber(0), VmValue.None, 9) is Counting
-	Listed.items(0).number is 1 and Begun(VmValue.None, VmValue.OfText("ab"), VmValue.None, 7).items(0).number is 2
+constant Kind = "Loop"
+constant Outside = VmValue("Changing", 0, "", (VmValue.None, VmValue.None))
+constant Counting = Describe(VmValue.OfNumber(3), VmValue.None, 7, Outside)
+constant Ranged = Describe(VmValue.OfNumber(5), VmValue.OfNumber(2), 7, Outside)
+constant Listed = Describe(VmValue.OfList(VmValue.OfNumber(4), VmValue.OfNumber(6)), VmValue.None, 7, Outside)
+constant Texted = Describe(VmValue.OfText("ab"), VmValue.None, 7, Outside)
+constant Inner = Describe(VmValue.OfNumber(2), VmValue.None, 9, VmValue("Changing", 0, "", (VmValue.OfNumber(1), Listed)))
+constant CountedFirst = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(0), Counting)
+constant Plain = (VmValue.None, VmValue.OfText("a"), VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(4))
+constant Begin = InstructionEntry(InstructionType.LoopBegin, List(Text), (6, 8), 0, Frame.LoopSlot)
+Begun(restore VmValue, iterable VmValue, ending VmValue, begin Number) VmValue
+	Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7).items(0).number is 0
+	Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7).items(1).items(5) is Outside
+	Begun(Inner.items(5), VmValue.OfNumber(0), VmValue.None, 7).number is 1
+	if IsEmpty(iterable, ending)
+		return restore.items(0)
+	VmValue("Changing", 0, "", (VmValue.OfNumber(0), Describe(iterable, ending, begin, restore)))
+Describe(iterable VmValue, ending VmValue, begin Number, restore VmValue) VmValue
+	Counting.kind is Kind and Counting.number is 0 and Counting.items(4).number is 3
+	Ranged.items(1).number is 5 and Ranged.items(4).number is 3 and Ranged.items(3).number is 7
+	Listed.number is 1 and Texted.number is 2 and Listed.items(5) is Outside
 	start = Start(iterable, ending)
 	end = End(iterable, ending)
-	if start is end
-		return state
 	bounds = (VmValue.OfNumber(start), VmValue.OfNumber(end), VmValue.OfNumber(begin))
 	count = VmValue.OfNumber((end - start).Absolute)
 	code = iterable.kind is "List" then 1 else iterable.kind is "Text" then 2 else 0
-	Iterate(VmValue("Loop", code, "", List(VmValue) + iterable + bounds + count + state), 0)
-Iterate(loop VmValue, iteration Number) VmValue
-	Read(Iterate(Counting.items(0), 2), false).number is 2
-	Read(Iterate(Ranged.items(0), 1), true).number is 4 and Read(Iterate(Listed.items(0), 1), true).number is 1
-	Read(Iterate(VmValue("Loop", 2, "", List(VmValue) + VmValue.OfText("ab")), 1), false).text is "b"
-	VmValue("Iteration", iteration, "", List(VmValue) + loop)
-EndLoop(state VmValue, isStopped Boolean) VmValue
-	EndLoop(Counting, false).number is 1 and EndLoop(Counting, false).items is Counting.items
-	EndLoop(EndLoop(EndLoop(Counting, false), false), false).kind is "None"
-	EndLoop(Counting, true).kind is "None"
-	EndLoop(Iterate(Counting.items(0), 5), false).kind is "None"
-	loop = state.items(0)
-	next = state.number + 1
-	isStopped or next >= loop.items(4).number then loop.items(5) else VmValue(state, number = next)
-Next(state VmValue, position Number, begin Number) Number
+	VmValue(Kind, code, "", List(VmValue) + iterable + bounds + count + restore)
+EndLoop(loop VmValue, counter VmValue, isStopped Boolean) VmValue
+	EndLoop(Counting, VmValue.OfNumber(0), false).number is 1
+	EndLoop(Counting, VmValue.OfNumber(2), false) is Outside
+	EndLoop(Counting, VmValue.OfNumber(0), true) is Outside
+	next = counter.number + 1
+	isStopped or next >= loop.items(4).number then loop.items(5) else VmValue.OfNumber(next)
+Next(loop VmValue, position Number, begin Number) Number
 	Next(Counting, 9, 7) is 8
-	Next(VmValue.None, 9, 7) is 10
-	Next(Counting, 9, 3) is 10
-	state.items.Length > 0 and state.items(0).items(3).number is begin then begin + 1 else position + 1
-Current(state VmValue, isOuter Boolean, isIndex Boolean, fallback VmValue) VmValue
-	Current(Counting, false, true, VmValue.None).number is 0
-	Current(Counting, true, false, VmValue.OfText("a")).text is "a"
-	Current(VmValue.None, false, true, VmValue.OfNumber(4)).number is 4
-	Current(VmValue.None, true, true, VmValue.OfNumber(4)).number is 4
-	Current(Listed, false, false, VmValue.None).number is 4 and Current(Listed, false, true, VmValue.None).number is 0
-	current = isOuter and state.items.Length > 0 then state.items(0).items(5) else state
-	current.items.Length is 0 then fallback else Read(current, isIndex)
-Read(state VmValue, isIndex Boolean) VmValue
-	Read(EndLoop(Listed, false), false).number is 6 and Read(EndLoop(Listed, false), true).number is 1
-	Read(EndLoop(Ranged, false), true).number is 4
-	loop = state.items(0)
-	isIndex and loop.number > 0 then VmValue.OfNumber(state.number) else Element(loop, state.number)
+	Next(VmValue.OfNumber(4), 9, 7) is 10
+	Next(Inner, 12, 7) is 13 and Next(Inner, 12, 9) is 10
+	loop.kind is Kind and loop.items(3).number is begin then begin + 1 else position + 1
+Outer(loop VmValue, isIndex Boolean, fallback VmValue) VmValue
+	Outer(Inner, false, VmValue.None).number is 6 and Outer(Inner, true, VmValue.None).number is 1
+	Outer(Counting, true, VmValue.OfText("a")).kind is "None" and Outer(Counting, false, VmValue.OfText("a")).text is "a"
+	saved = loop.items(5).items(1)
+	saved.kind is Kind then Read(saved, loop.items(5).items(0), isIndex) else isIndex then saved else fallback
+Read(loop VmValue, counter VmValue, isIndex Boolean) VmValue
+	Read(Ranged, VmValue.OfNumber(1), true).number is 4
+	Read(Listed, VmValue.OfNumber(1), true).number is 1 and Read(Texted, VmValue.OfNumber(1), true).number is 1
+	isIndex and loop.number > 0 then counter else Element(loop, counter)
 IsEmpty(iterable VmValue, ending VmValue) Boolean
 	IsEmpty(VmValue.OfNumber(0), VmValue.None)
 	IsEmpty(VmValue.OfText("a"), VmValue.None) is false
@@ -55,18 +55,22 @@ Start(iterable VmValue, ending VmValue) Number
 End(iterable VmValue, ending VmValue) Number
 	End(VmValue.OfText("abc"), VmValue.None) is 3
 	ending.kind is "None" then Count(iterable) else ending.number
-Element(loop VmValue, iteration Number) VmValue
-	Element(Counting.items(0), 2).number is 2
-	Element(Ranged.items(0), 1).number is 4
-	Element(Listed.items(0), 1).number is 6
-	Element(VmValue("Loop", 2, "", List(VmValue) + VmValue.OfText("ab")), 1).text is "b"
+Element(loop VmValue, counter VmValue) VmValue
+	Element(Counting, VmValue.OfNumber(2)).number is 2
+	Element(Ranged, VmValue.OfNumber(1)).number is 4
+	Element(Listed, VmValue.OfNumber(1)).number is 6
+	Element(Texted, VmValue.OfNumber(1)).text is "b"
+	Element(Describe(VmValue.OfNumber(0), VmValue.OfNumber(-3), 7, Outside), VmValue.OfNumber(1)).number is -1
 	iterable = loop.items(0)
 	if loop.number is 1
-		return iterable.items(iteration)
+		return iterable.items(counter.number)
 	if loop.number is 2
-		return VmValue.OfText(iterable.text(iteration) to Text)
+		return VmValue.OfText(iterable.text(counter.number) to Text)
 	start = loop.items(1).number
-	VmValue.OfNumber(loop.items(2).number < start then start - iteration else start + iteration)
+	end = loop.items(2).number
+	if start is 0 and end > 0
+		return counter
+	VmValue.OfNumber(end < start then start - counter.number else start + counter.number)
 Count(iterable VmValue) Number
 	Count(VmValue.OfNumber(2.5)) is 2
 	Count(VmValue.OfText("abc")) is 3
@@ -78,6 +82,20 @@ Fail(iterable VmValue, ending VmValue) VmValue
 	Fail(VmValue.OfNumber(3), VmValue.OfNumber(5)).kind is "None"
 	failing = iterable.kind is in VmValue.ErrorKinds then iterable else ending
 	failing.kind is in VmValue.ErrorKinds then failing else VmValue.None
+IsSpread(kind Number) Boolean
+	IsSpread(InstructionType.LoopEnd) and IsSpread(InstructionType.Invoke)
+	IsSpread(InstructionType.Return) is false
+	kind is InstructionType.Invoke or kind is InstructionType.LoopBegin or kind is InstructionType.LoopEnd
+Spread(entry InstructionEntry, slots List(VmValue), result VmValue) List(VmValue)
+	Spread(Begin, Plain, Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7))(5).kind is Kind
+	Spread(Begin, Plain, Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7))(4).number is 0
+	Spread(InstructionEntry.Return(4), Plain, Plain(5)) is Plain
+	mutable spread = slots
+	spread(entry.Target) = result
+	if IsSpread(entry.kind) and result.kind is "Changing"
+		for result.items
+			spread(entry.Target + index) = value
+	spread
 ReturnSlots(slots List(VmValue)) List(VmValue)
 	ReturnSlots(Frame.Broken)(Frame.ResultSlot).kind is "Strict/Error"
 	ReturnSlots(Frame.Listed) is Frame.Listed
