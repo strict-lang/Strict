@@ -53,6 +53,7 @@ Safe(reachable List(EmitFunction), edges List(Numbers)) List(EmitFunction)
 	safety = Safety(reachable, edges, memory).Applied
 	functions = safety.marked
 	memory = safety.memory
+	ForkCount.Report(functions)
 	Phases.Report("Emission / safety", started)
 	functions
 Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbers)) Texts slow

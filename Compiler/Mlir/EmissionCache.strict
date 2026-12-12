@@ -51,15 +51,17 @@ Fresh(texts List(EmitFunction)) Texts
 		Emission(functions, recursive).Emit(value)
 Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
 	isChecked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
-	emitter = Emission(functions, recursive)
 	mutable reused = 0
-	mutable emitted = List(Mutable(Text))
-	for texts
-		hit = keys(index) is in stored
-		reused = hit then reused + 1 else reused
-		emitted.Add(hit then Check(value, stored(keys(index)), isChecked) else emitter.Emit(value))
+	for keys
+		reused = value is in stored then reused + 1 else reused
+	emitted = isChecked then Check(texts, keys, stored) else Match(texts, keys, stored)
 	Logger.Log(Phases.Line(Report(reused, texts.Length, isChecked), Process.Elapsed - started))
 	emitted
+Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
+	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(("a", "x"))) is List(Text) + "x"
+	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(Text, Text)).First.IndexOf("@Counter_Run_0(") > 0
+	for texts
+		keys(index) is in stored then stored(keys(index)) else Emission(functions, recursive).Emit(value)
 Report(reused Number, count Number, isChecked Boolean) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, fresh build: nothing cached to reuse"
 	Counting.Report(1, 2, true) is "1 of 2 functions reused from emission cache, each compared with a fresh emission"
@@ -67,13 +69,13 @@ Report(reused Number, count Number, isChecked Boolean) Text
 		return "Emitting all " + count + " functions, fresh build: nothing cached to reuse"
 	checking = isChecked then ", each compared with a fresh emission" else ""
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
-Check(function EmitFunction, cached Text, isChecked Boolean) Text slow
-	if isChecked is false
-		return cached
-	fresh = Emission(functions, recursive).Emit(function)
-	if cached is not fresh
-		Logger.Log("EmissionCacheMismatch: " + function.Symbol + function.Variant)
-	fresh
+Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts slow
+	emitter = Emission(functions, recursive)
+	for texts
+		fresh = emitter.Emit(value)
+		if keys(index) is in stored and stored(keys(index)) is not fresh
+			Logger.Log("EmissionCacheMismatch: " + value.Symbol + value.Variant)
+		fresh
 Load(path Text) Dictionary(Text, Text) slow
 	isGpu = path.EndsWith(".gpu")
 	if isGpu and module.memory.HasGpu(path)

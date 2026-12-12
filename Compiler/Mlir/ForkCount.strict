@@ -64,8 +64,16 @@ Describe(inspected EmitFunction, at Number, depth Number) Text slow
 	isOther = callees.Length > 0 and callees.First.Symbol is not inspected.Symbol
 	inner = isOther then Inner(callees.First, 0, callees.First.method.instructions.Length, depth + 1) else ""
 	inner is "" then here else here + " -> " + inner
-Logged Texts
-	ForkCount(Loops(3), 2).Logged.Length is 0
-	if Asked is not "" and function.Symbol.IndexOf(Asked) >= 0
-		Logger.Log("Serial loop " + function.Symbol + " at " + position + ": " + Reason)
-	List(Text)
+Serials Texts
+	ForkCount(Loops(3), 0).Serials is List(Text) + ("Serial loop Words_Noises_0 at 2: " + ForkCount(Loops(3), 2).Reason)
+	ForkCount(Loops(1), 0).Serials.Length is 0
+	mutable found = List(Mutable(Text))
+	for function.method.instructions
+		if value.kind is InstructionType.LoopBegin and KernelChoice(function, index).IsParallel is false
+			found = found + ("Serial loop " + function.Symbol + " at " + index + ": " + ForkCount(function, index).Reason)
+	found
+Report(functions List(EmitFunction)) slow
+	for functions
+		if Asked is not "" and value.Symbol.IndexOf(Asked) >= 0
+			for ForkCount(value, 0).Serials
+				Logger.Log(value)

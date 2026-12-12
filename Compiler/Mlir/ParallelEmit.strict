@@ -31,7 +31,7 @@ Forked Texts
 	Text.Combine(Byting.Forked).IndexOf("@strict_packed_new(%t2pkelements, %t2pkformat)") > 0
 	Text.Combine(ParallelEmit(SerialFill.Texting.function, 2).Forked).IndexOf("(%t2dc, %t2pd0, %t2pn)") > 0
 	if KernelChoice(function, position).IsParallel is false
-		return ForkCount(function, position).Logged
+		return List(Text)
 	count = "    " + Temp("pn") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
 	threshold = "    " + Temp("pt") + " = arith.constant " + ForkCount(function, position).Count + " : i64"
 	label = "^loop" + position
