@@ -21,7 +21,7 @@ Complete(main TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 		return entry
 	names = entry.Chosen("Parsed", -1, "Parsed", List(Text)) < 0 then List(Text) + "Parsed" else List(Text)
 	missing = names + (entry.Chosen("Usage", -1, "Usage", List(Text)) < 0 then List(Text) + "Usage" else List(Text))
-	automatic.Append(main, entry, automatic.lines + Lines(missing))
+	automatic.Append(main, entry, automatic.lines + Lines(missing), missing)
 Parsed Texts
 	Settings.Parsed.First is "Parsed(arguments Texts) Settings"
 	SettingsParsed(1).EndsWith("\"loras\", \"jsonOutput\")).Checked")

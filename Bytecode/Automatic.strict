@@ -20,12 +20,22 @@ Lines(names Texts) Texts
 	Automatic(List(Text) + "Length Number", "Length", Instantiation.Pairing).Lines(Names).Length is 1
 	Automatic(("has a Number", "to HashCode", "\tHashCode(a)"), "A", Instantiation.Pairing).Lines(Names).Length is 7
 	Automatic(("Members List(Number)", "\t(1)"), "B", Instantiation.Pairing).Lines(Names).Length is 6
-	Sized.Lines(List(Text) + "Validated").Index("Validated Size") is 2
+	Sized.Lines(List(Text) + "Validated").Index("Validated Size") is 8
+	Point.Lines(List(Text) + "to HashCode").Index("to HashCode") is Point.Lines(Names).Index("to HashCode")
 	mutable result = lines
+	asked = Reach(names)
 	for Generating
-		if IsWanted(value, names)
+		if index <= asked and IsWanted(value, value is "IsNearlyEqual" then names else Generating)
 			result = result + Generate(value)
 	result
+Reach(names Texts) Number
+	Point.Reach(List(Text) + "Code") is 1
+	Point.Reach(List(Text) + "Area") is -1
+	mutable asked = -1
+	for Generating
+		if value is in names
+			asked = index
+	asked
 Generate(name Text) Texts
 	Point.Generate("to HashCode").First is "to HashCode"
 	Sized.Generate("Validated").Last is "\tvalue"
@@ -41,7 +51,7 @@ Closed Texts
 	Point.Closed(1) is "\tmutable testEqual0 = true"
 	Outer.instantiation is Instantiation(Closeness.Nested.types) and Outer.lines is ("has inner Inner")
 	Outer.Closed(2) is "\tlet testEqual0x0 = inner.IsNearlyEqual(other.inner)"
-	Point.Lines(List(Text) + "IsNearlyEqual").Index("IsNearlyEqual(other Point) Boolean") is 6
+	Point.Lines(List(Text) + "IsNearlyEqual").Index("IsNearlyEqual(other Point) Boolean") is 12
 	mutable closed = List(Text) + ("IsNearlyEqual(other " + instance + ") Boolean")
 	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", "other", instance)
 		closed = closed + ("\t" + value)
@@ -138,15 +148,19 @@ Complete(main TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 	Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, Wanted).methods.Last.Name is "Members"
 	Greeter.instance is "HelloLogger"
 	missing = Missing(entry, targets, main.fullName)
-	missing.Length is 0 then entry else Append(main, entry, Lines(missing))
-Append(main TypeCodegen, entry TypeEntry, all Texts) TypeEntry
-	Greeter.Append(TypeCodegen.Hello, TypeEntry.HelloLogger, Greeter.lines) is TypeEntry.HelloLogger
+	missing.Length is 0 then entry else Append(main, entry, Lines(missing), missing)
+Append(main TypeCodegen, entry TypeEntry, all Texts, wanted Texts) TypeEntry
+	Greeter.Append(TypeCodegen.Hello, TypeEntry.HelloLogger, Greeter.lines, Wanted) is TypeEntry.HelloLogger
 	codegen = TypeCodegen(main, lines = all)
 	mutable methods = entry.methods
 	for Range(lines.Length, all.Length)
-		if TypeShape(all).IsMethodHeader(all(value))
+		if TypeShape(all).IsMethodHeader(all(value)) and all(value).Split("(").First.Split(" ").First is in Wording(wanted)
 			methods = methods + codegen.Method(value)
 	TypeEntry(entry.Name, entry.members, methods)
+Wording(wanted Texts) Texts
+	Point.Wording(("Members", "to HashCode")) is ("Members", "to")
+	for wanted
+		value.Split(" ").First
 Missing(entry TypeEntry, targets Texts, fullName Text) Texts
 	Point.Missing(TypeEntry.HelloLogger, Wanted, "Strict/HelloLogger") is ("Members")
 	Point.Missing(TypeEntry.HelloLogger, Wanted, "Strict/Other").Length is 0
