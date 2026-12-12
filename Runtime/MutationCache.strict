@@ -34,7 +34,7 @@ Lines Texts
 Save(lines Texts, sourced MutationSources)
 	Sample.Save(List(Text), MutationSources.Base) is not Error
 	File(Sample.Location).ReadLines is (Sample.Stamp, MutationSources.Base.Line)
-	File(Location).Write(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
+	WholeFile(Location).Write(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
 Hold(slots Text) Texts
 	MutationCache("Compiler/output/Missing/Waiting.strict", true).Hold("Compiler/output/Missing/Deeper").Length is 0
 	Sample.Save(List(Text), MutationSources.Base) is not Error

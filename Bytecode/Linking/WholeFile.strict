@@ -1,0 +1,41 @@
+has path Text
+constant Sample = WholeFile("Compiler/output/Whole/data/sample.bin")
+constant Reader = "Compiler/output/Whole/Reader"
+constant Reading = ("File(\"READER.ready\").Write(\"1\")", "File(\"READER.count\").Write(Torn to Text)", "File(\"READER.ready\").Delete")
+constant Counting = ("File(\"READER.count\").Rename(\"READER.torn\")", "Torn Number", "\tsmall = File(\"README.md\").ReadText.Length")
+constant Comparing = ("\tmutable torn = 0", "\tfor 100", "\t\tlength = File(\"PATH\").ReadText.Length")
+constant Summing = ("\t\ttorn = torn + (length is small or length is small * 2 then 0 else 1)", "\ttorn")
+Write(bytes Bytes) slow
+	Directory.Create("Compiler/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
+	File(Sample.path).ReadBytes is "ab".Bytes
+	temporary = Temporary
+	File(temporary).Write(bytes)
+	Place(temporary)
+Write(text Text) slow
+	Sample.Write("cd") is not Error and File(Sample.path).ReadText is "cd"
+	temporary = Temporary
+	File(temporary).Write(text)
+	Place(temporary)
+Temporary Text
+	Sample.Temporary.StartsWith(Sample.path + ".") and Sample.Temporary.EndsWith(".tmp")
+	path + "." + 1000000000.Random.Floor + ".tmp"
+Place(temporary Text) slow
+	Sample.Place(Sample.path + ".missing") is not Error
+	File(temporary).Rename(path)
+	File(temporary).Delete
+Torn Number native
+	Sample.Torn is 0
+	small = File("README.md").ReadBytes
+	Write(small)
+	if IsLaunched is false
+		return Error("ReaderNotLaunched")
+	for as long as File(Reader + ".torn").Exists is false
+		if File(Reader + ".ready").Exists
+			Write(2.Random < 1 then small else small + small)
+	File(Reader + ".torn").ReadText to Number
+IsLaunched Boolean slow
+	Sample.IsLaunched
+	File(Reader + ".torn").Delete
+	script = Text.Combine(Reading + Counting + Comparing + Summing, "\n").Replace("PATH", path)
+	File(Reader + ".strict").Write(script.Replace("READER", Reader))
+	Process.Find("strict").Launch("run " + Reader + ".strict") is not Error

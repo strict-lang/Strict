@@ -44,4 +44,4 @@ Write(files Texts, stamps Numbers, types List(TypeEntry), signatures Texts) slow
 	Sample.Unpack(File(OldFile).ReadBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
 	Directory.Create(root + "/obj")
 	header = EntryNames(files).Integers + Version + BinarySources.CompilerStamp + files.Length + stamps
-	File(CachePath(files)).Write(BinaryFile.Probe.Pack(header, types, signatures))
+	WholeFile(CachePath(files)).Write(BinaryFile.Probe.Pack(header, types, signatures))

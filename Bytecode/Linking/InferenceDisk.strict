@@ -197,5 +197,5 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	header = ByteEncoder.Empty.SevenBits(counts).bytes
 	size = header.Length
 	prefix = (size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256)
-	File(path).Write(prefix + header + Text.Combine(texts, "\n").Bytes)
+	WholeFile(path).Write(prefix + header + Text.Combine(texts, "\n").Bytes)
 	CachePrune(root).Daily

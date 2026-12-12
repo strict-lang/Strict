@@ -164,7 +164,7 @@ Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Te
 			encoded = value.Value.Bytes
 			lengths.Add(encoded.Length)
 			payload = payload + encoded
-	File(CachePath(files, isProject)).Write(Header(texts, stamps, lengths, LinkSignature(files).Sigs) + payload)
+	WholeFile(CachePath(files, isProject)).Write(Header(texts, stamps, lengths, LinkSignature(files).Sigs) + payload)
 Filter(entries Dictionary(Text, TypeEntry), files Texts, stored Numbers, current Numbers, storedSigs = List(Number)) Dictionary(Text, TypeEntry) slow
 	Sample.Filter(Dictionary(("Strict/Dep:", SubEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 9)).Length is 0
 	Sample.Filter(Dictionary(("Strict/Dep:", SubEntry)), ("Dep.strict", "Supply.strict"), (1, 2), (1, 2)).Length is 1

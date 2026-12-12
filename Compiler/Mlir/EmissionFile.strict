@@ -31,5 +31,5 @@ Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 		if value is not in current
 			joined.Add(EmissionCache.Separator + value + "\n" + emitted(index))
 			current = current.Add(value, emitted(index))
-	File(path).Write(Text.Combine(joined, ""))
+	WholeFile(path).Write(Text.Combine(joined, ""))
 	current

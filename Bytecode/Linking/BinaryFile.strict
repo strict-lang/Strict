@@ -10,9 +10,7 @@ Path Text
 	intermediate.Substring(0, intermediate.Length - 7) + ".strictbinary"
 Save(bytes Bytes)
 	Probe.Save(Greeting) is not Error and File(Probe.Path).ReadBytes is Greeting
-	temporary = Path + "." + 1000000000.Random.Floor + ".tmp"
-	File(temporary).Write(bytes)
-	File(temporary).Rename(Path)
+	WholeFile(Path).Write(bytes)
 Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
 	Probe.Pack((1, 2), List(TypeEntry), List(Text)).Length > 50
 	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is "links"
