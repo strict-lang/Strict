@@ -1450,6 +1450,14 @@
     return
   }
   // the start addresses of the functions of the stack frames for strict_places_print, none known here yet
+  // a command past its limit shows where it is stuck only on Windows (strict_command_stack there)
+  func.func private @strict_command_thread_keep() {
+    return
+  }
+  func.func private @strict_command_stack(%frames: !llvm.ptr, %limit: i64) -> i64 {
+    %none = arith.constant 0 : i64
+    return %none : i64
+  }
   func.func private @strict_stack_starts(%frames: !llvm.ptr, %limit: i64) -> i64 {
     %none = arith.constant 0 : i64
     return %none : i64

@@ -1509,6 +1509,7 @@
     %copy = func.call @strict_malloc(%bytes) : (i64) -> !llvm.ptr
     %copied = llvm.call @memcpy(%copy, %text, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     %copyBits = llvm.ptrtoint %copy : !llvm.ptr to i64
+    func.call @strict_command_thread_keep() : () -> ()
     %messageSlot = llvm.mlir.addressof @strict_command_message : !llvm.ptr
     llvm.store %copyBits, %messageSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %output = func.call @strict_output_handle() : () -> i64
@@ -1558,6 +1559,10 @@
     %printed = llvm.call @printf(%format, %message) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr) -> i32
     cf.br ^quit
   ^quit:
+    %limit = arith.constant 64 : i64
+    %frames = llvm.alloca %limit x i64 : (i64) -> !llvm.ptr
+    %found = func.call @strict_command_stack(%frames, %limit) : (!llvm.ptr, i64) -> i64
+    func.call @strict_places_listed(%frames, %found) : (!llvm.ptr, i64) -> ()
     %all = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%all) : (!llvm.ptr) -> i32
     func.call @strict_test_quit() : () -> ()
@@ -3566,13 +3571,18 @@
   // where text (Type.Method, file) of every method into strict_places only then, strict_stack_starts gives the frames
   llvm.mlir.global internal constant @strict_place_format("\0D\00\00\00\00\00\00\00\0D\00\00\00\00\00\00\00\09at %s in %s\0A\00") : !llvm.array<30 x i8>
   func.func private @strict_places_print() {
-    %zero = arith.constant 0 : i64
-    %one = arith.constant 1 : i64
     %limit = arith.constant 64 : i64
-    %count = func.call @strict_places_fill() : () -> i64
-    %table = llvm.mlir.addressof @strict_places : !llvm.ptr
     %frames = llvm.alloca %limit x i64 : (i64) -> !llvm.ptr
     %found = func.call @strict_stack_starts(%frames, %limit) : (!llvm.ptr, i64) -> i64
+    func.call @strict_places_listed(%frames, %found) : (!llvm.ptr, i64) -> ()
+    return
+  }
+  // the Strict methods of the function starts in frames (strict_stack_starts or strict_command_stack)
+  func.func private @strict_places_listed(%frames: !llvm.ptr, %found: i64) {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %count = func.call @strict_places_fill() : () -> i64
+    %table = llvm.mlir.addressof @strict_places : !llvm.ptr
     cf.br ^frame(%zero : i64)
   ^frame(%at: i64):
     %more = arith.cmpi slt, %at, %found : i64

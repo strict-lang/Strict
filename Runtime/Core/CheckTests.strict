@@ -165,6 +165,8 @@ CheckDeadline(folder Text) slow
 	Process.Wait(8)
 	if File(folder + "/alive.txt").Exists
 		return Error("ChildOutlivedParent: " + parents)
+	if Process.OperatingSystem is "Windows" and ".strict" is not in looped.Output.Split("ran past its limit").Last
+		return Error("StuckStackNotShown: " + looped.Output)
 	CheckFail(looped, "ran past its limit of 2 s", "LoopingTestWithoutDeadline")
 SharedCount(output Text) Number
 	SharedCount("threads 2\nthreads 1\nx") is 1
