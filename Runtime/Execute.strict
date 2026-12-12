@@ -34,7 +34,7 @@ constant LinkDir = Directory.Create(LinkRoot + "/Sub") is not Error and File(Lin
 constant LinkReady = LinkDir and File(LinkBaseA).Write("Go Number\n\t1") is not Error
 Run(arguments Texts) Number
 	paths = List(Text) + arguments(0)
-	failed = Failures(paths, Stale(paths), arguments(1), true)
+	failed = Failures(paths, Stale(paths), arguments(1), true).code
 	if failed > 0
 		return failed
 	types = Load(arguments(0), arguments(1), false)
@@ -49,31 +49,31 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 	Execute.Test("Missing.strict", ".") is 1
 	isFolder = Directory.Exists(path)
 	if File(path).Exists and isFolder is false
-		return Failures(path, Stale(path), root, isQuiet, sources)
+		return Failures(path, Stale(path), root, isQuiet, sources).code
 	isFolder then Folders.TestFolder(path, root, isRecursive, isMutating, isFull, listed) else 1
-Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Number slow
+Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Answer slow
 	LinkReady and File(LinkGood).Write("Run Number\n\tBaseA.Go is 1\n\tBaseA.Go") is not Error
 	File(LinkBad).Write("Run Number\n\tBaseA.Go + unknownName") is not Error
-	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood) is 0
+	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood).Types.Length > 0
 	LinkCache(LinkRoot).Load(LinkFiles + LinkBad, BinarySources(LinkFiles + LinkBad).Stamped.stamps).Length > 0
-	Execute.Failures(List(Text) + LinkBad, List(Text) + LinkBad, LinkRoot, true, LinkFiles + LinkBad) is 1
+	Execute.Failures(List(Text) + LinkBad, List(Text) + LinkBad, LinkRoot, true, LinkFiles + LinkBad).code is 1
 	File(LinkBaseA).Write("Go Number\n\t3") is not Error
 	File(LinkGood).Write("Run Number\n\tBaseA.Go is 3\n\tBaseA.Go") is not Error
 	LinkCache(LinkRoot).Load(LinkFiles + LinkGood, BinarySources(LinkFiles + LinkGood).Stamped.stamps).Length is 0
-	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood) is 0
+	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood).code is 0
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
 	mutable host = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
 	types = InferenceDisk(root).Load(files, host.sourceStamps)
-	mutable failed = 0
+	mutable failed = Answer(0, known)
 	for paths
 		hit = value is in stale then Answer(TestBudget.Rest(index - paths.Length), known) else Answer(Cache(value), known)
 		got = value is in stale then host.Verify(value, root, files, types, isQuiet, true, checked.times) else hit
 		host = value is in stale then Execute(host, known = got.known) else host
 		if got.code is 0 and isQuiet is false and quietUntil is 0
 			logger.Log(Summary(0, value, false, 0, 0, SlowTests.CountFirst(got.Types)))
-		failed = failed + got.code
-	LinkCache(root).Save(checked, host.known, paths, failed)
+		failed = Answer(got, code = failed.code + got.code)
+	Answer(failed, code = LinkCache(root).Save(checked, host.known, paths, failed.code))
 Cache(path Text) Number
 	Execute.Cache("Missing.strict") is 0
 	Execute(isMutating = true).Cache("Missing.strict") is 0
@@ -123,9 +123,9 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	if Directory.Exists(path)
 		return FolderServe(value).Serve(path, root, isQuiet, sources)
 	if File(path).Exists is false or Stale(path).Length is 0
-		return Answer(File(path).Exists then Failures(path, List(Text), root, isQuiet) else 1, known)
+		return File(path).Exists then Failures(path, List(Text), root, isQuiet) else Answer(1, known)
 	if Process.Variable("STRICT_SERVER") is "0"
-		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
+		return Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources)
 	files = Source(path, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed

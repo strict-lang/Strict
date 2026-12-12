@@ -18,7 +18,7 @@ TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFul
 	else if pending.Length > 0
 		single = Execute(isFull then "*" else "", isMutating = isMutating)
 		isOne = isMutating or isFull
-		failed = isOne then single.Failures(pending, pending, root, false) else Verify(pending, root, listed is "")
+		failed = isOne then single.Failures(pending, pending, root, false).code else Verify(pending, root, listed is "")
 	failed + Replay(files - pending, isMutating, isFull)
 Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	logger.Capture(true) is ""
@@ -139,7 +139,7 @@ Verify(pending Texts, root Text, isSplit = true) Number slow
 	chunks = TestChunks(pending, isSplit then Lines(pending) else List(Number))
 	commands = chunks.Commands(threads, root)
 	if commands.Length < 2
-		return Execute.Failures(pending, pending, root, false)
+		return Execute.Failures(pending, pending, root, false).code
 	failed = RunFolders(commands, commands.Length)
 	chunks.Clear(commands.Length)
 	failed
