@@ -1,4 +1,7 @@
 # Performance
 Tasks only, one line each: what to do next and why. Measurements go into [benchmarks.md](benchmarks.md).
+- Native `numbers.Unique` takes 2.5 us per 10 numbers and `texts.Unique` 2.7 us per 10 texts, against 0.14 us for Sorted and 0.42 us for an Index filter written in Strict (Ben's Core/Repeats.Unique uses that filter until the builtin is fast).
+- Native `for numbers` with `if index is 0 or value is not numbers(index - 1)` (Ben Core/Repeats.Collapse) takes 0.9 us per 10 elements, slower than the quadratic `numbers.Count(value) is 1` filter at 0.57 us: indexing the iterated list inside its own loop looks slow.
+- Native 5-node recursion (Ben EvaluatorFrame.Pure) costs about 40 ns a call, and Datum.OfNumber for 8 rows plus the list about 1.2 us.
 - A self-build with one changed source spends about 50 s before the gate (frontend 4-10 s, emission 1-3 s, host lowering 3 s, linking 6 s: ThinLTO recompiles 56 of 64 modules, benchmarks.md 2026-12-12) and the gate about 55 s (stage 2 27 s, Check programs 14 s, file checks 12 s).
 - Pool loop serial branch calling the outlined body with a stack context (8-12 % faster small loops, benchmarks.md 2026-12-12) was reverted: Ben.exe built with it crashed on 19 train146 tasks (a Datum with a missing text from the yielding loops of Builder.BinaryValues reached Entry.Spell, reproduce with `Ben.exe solve beginner training GradeLetter`). Find why before retrying (obj/trial/pool-direct2.patch, obj/trial/pool-direct-SerialCall.strict).
