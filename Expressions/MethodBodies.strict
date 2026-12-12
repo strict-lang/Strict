@@ -13,6 +13,8 @@ constant Sample = TypeShape("has a Number", "Run", "\tlet b = a", "\tb")
 constant AddOther = HeaderTokens("Add", "(", "other", ")")
 constant Picking = HeaderTokens(Tokenizer("Pick(random Ticker, count Number)").Tokens)
 constant Ticking = TypeInference(MutatingCheck.Tickers, TypeInference.Limits)
+constant Defaulted = HeaderTokens(Tokenizer("Pick(random = Fresh)").Tokens)
+constant Picker = TypeInference(KnownTypes(MutatingCheck.Holders, parameters = (MutatingCheck.NextChanges, Scope(("Pick", "Pick types"), ("random", "Ticker")))), TypeInference.Limits)
 constant Adding = MethodBodies("Demo", Sample, NoInference).HeaderScope(AddOther, NoScope)
 constant Constanted = MethodBodies("Demo", TypeShape("has a Number", "constant Twice = a * 2"), NoInference).Statements.Last
 constant CheckedA = BodyParser("Run", "\tif a is Error", "\t\ta").Block(1, 1).children(0)
@@ -178,7 +180,8 @@ IsSelector(statement Node) Boolean
 RefParameters(header HeaderTokens) Texts
 	MethodBodies("Demo", Sample, Ticking).RefParameters(Picking) is ("random")
 	MethodBodies("Demo", Sample, NoInference).RefParameters(AddOther).Length is 0
-	types = header.ParameterTypes
+	MethodBodies("Holder", Sample, Picker).RefParameters(Defaulted) is ("random")
+	types = HeaderEntries(header, Methods).ResolvedTypes(inference.types.ParameterScope(typeName))
 	for header.ParameterNames
 		if Changes.HasChanges(inference.types.ParameterScope(types(index)))
 			value
