@@ -1,0 +1,13 @@
+constant Folder = "Compiler/output"
+constant Echoing = "Compiler/output/Echoing.strict"
+Reads(code Text, folder Text) Boolean
+	InputReach.Reads("logger.Log(Process.InputLine)", "")
+	File(Echoing).Write("Run\n\tlogger.Log(Process.Input)") is not Error and InputReach.Reads("Echoing.Run", Folder)
+	InputReach.Reads("Missing.Run", Folder) is false
+	"Process.Input" is in code or Readers(code, folder).Length > 0
+Readers(code Text, folder Text) Texts
+	InputReach.Readers("Echoing.Run(Missing)", Folder) is ("Echoing")
+	for Regex("[A-Z]\\w*").FindAll(code)
+		path = (folder is "" then "." else folder) + "/" + value + ".strict"
+		if File(path).Exists and "Process.Input" is in File(path).ReadText
+			value
