@@ -81,8 +81,11 @@ IsComputed(owner Text, key Text) Boolean
 	Curved.IsComputed("Part", "mask")
 	Curved.IsComputed("Part", "light") is false
 	Shined.IsComputed("Part", "Shine mask")
+	OwnDefaults.IsComputed("Part", "mask") is false
+	NamedArguments(ValueCodegen(OwnDefaults.values, isOptimizing = false)).IsComputed("Part", "mask")
 	fallback = Fallback(owner, key)
-	fallback is not "" and ConstantFolding(owner, values.inference).Unwrap(Parse(fallback)).IsLiteral is false
+	folding = ConstantFolding(owner, values.inference, values.isOptimizing)
+	fallback is not "" and folding.Unwrap(Parse(fallback)).IsLiteral is false
 Argument(call Node, owner Text, key Text, scope Scope) Node
 	OwnDefaults.Argument(Node("Call", "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
 	Parts.Argument(Masked, "Part", "light", CallTarget.NoScope).text is "0"
