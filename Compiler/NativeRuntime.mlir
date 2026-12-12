@@ -20676,18 +20676,22 @@
     %file = func.call @strict_file_opened(%path, %mode) : (f64, !llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %failed = llvm.icmp "eq" %file, %null : !llvm.ptr
-    cf.cond_br %failed, ^done, ^write
+    %fine = arith.constant true
+    cf.cond_br %failed, ^unopened, ^write
+  ^unopened:
+    %unwritten = func.call @strict_file_closed(%null, %path, %fine) : (!llvm.ptr, f64, i1) -> f64
+    return %unwritten : f64
   ^write:
     %lengthNumber = func.call @strict_list_length(%lines) : (f64) -> f64
     %count = arith.fptosi %lengthNumber : f64 to i64
     %hasLines = arith.cmpi sgt, %count, %start : i64
-    cf.cond_br %hasLines, ^items, ^close
+    cf.cond_br %hasLines, ^items, ^close(%fine : i1)
   ^items:
     %items = func.call @strict_list_items(%lines) : (f64) -> !llvm.ptr
-    cf.br ^line(%start : i64)
-  ^line(%index: i64):
+    cf.br ^line(%start, %fine : i64, i1)
+  ^line(%index: i64, %complete: i1):
     %more = arith.cmpi slt, %index, %count : i64
-    cf.cond_br %more, ^separate, ^close
+    cf.cond_br %more, ^separate, ^close(%complete : i1)
   ^separate:
     %first = arith.cmpi eq, %index, %start : i64
     cf.cond_br %first, ^text, ^newline
@@ -20714,14 +20718,35 @@
     %stripped = arith.andi %carried, %crlf : i1
     %length = arith.select %stripped, %lastIndex, %fullLength : i64
     %written = llvm.call @fwrite(%content, %step, %length, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %whole = arith.cmpi eq, %written, %length : i64
+    %stillComplete = arith.andi %complete, %whole : i1
     %next = arith.addi %index, %step : i64
-    cf.br ^line(%next : i64)
+    cf.br ^line(%next, %stillComplete : i64, i1)
+  ^close(%allWritten: i1):
+    %result = func.call @strict_file_closed(%file, %path, %allWritten) : (!llvm.ptr, f64, i1) -> f64
+    return %result : f64
+  }
+  // closes a written file, FileNotWritten with the path when it did not open, a write came up short or the close
+  // failed (a full disk), so a cache written next to its target and renamed over it never replaces it half written
+  func.func private @strict_file_closed(%file: !llvm.ptr, %path: f64, %complete: i1) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %succeeded = arith.constant 0 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    %opened = llvm.icmp "ne" %file, %null : !llvm.ptr
+    cf.cond_br %opened, ^close, ^unwritten
   ^close:
     %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
-    cf.br ^done
+    %isClosed = arith.cmpi eq, %closed, %succeeded : i32
+    %stored = arith.andi %complete, %isClosed : i1
+    cf.cond_br %stored, ^done, ^unwritten
+  ^unwritten:
+    %lengths = llvm.mlir.addressof @strict_file_not_written : !llvm.ptr
+    %error = func.call @strict_file_error(%lengths, %path) : (!llvm.ptr, f64) -> f64
+    return %error : f64
   ^done:
     return %zero : f64
   }
+  llvm.mlir.global internal constant @strict_file_not_written("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00FileNotWritten: \00") : !llvm.array<33 x i8>
   // the bytes of a file as Bytes (format 9) in one read, a call per byte into 8 byte numbers took 7 s for 148 MB
   func.func private @strict_file_readbytes(%path: f64) -> f64 {
     %start = arith.constant 0 : i64
@@ -20763,15 +20788,16 @@
     %start = arith.constant 0 : i64
     %step = arith.constant 1 : i64
     %byteFormat = arith.constant 9 : i64
+    %fine = arith.constant true
     %file = func.call @strict_file_create(%path) : (f64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %failed = llvm.icmp "eq" %file, %null : !llvm.ptr
-    cf.cond_br %failed, ^done, ^write
+    cf.cond_br %failed, ^close(%fine : i1), ^write
   ^write:
     %lengthNumber = func.call @strict_list_length(%bytes) : (f64) -> f64
     %count = arith.fptosi %lengthNumber : f64 to i64
     %hasItems = arith.cmpi sgt, %count, %start : i64
-    cf.cond_br %hasItems, ^format, ^close
+    cf.cond_br %hasItems, ^format, ^close(%fine : i1)
   ^format:
     %packed = func.call @strict_list_packed(%bytes) : (f64) -> i64
     %isPacked = arith.cmpi eq, %packed, %byteFormat : i64
@@ -20779,7 +20805,8 @@
   ^packed:
     %data = func.call @strict_list_data(%bytes) : (f64) -> !llvm.ptr
     %stored = llvm.call @fwrite(%data, %step, %count, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
-    cf.br ^close
+    %storedWhole = arith.cmpi eq, %stored, %count : i64
+    cf.br ^close(%storedWhole : i1)
   ^items:
     %items = func.call @strict_list_items(%bytes) : (f64) -> !llvm.ptr
     %buffer = func.call @strict_malloc(%count) : (i64) -> !llvm.ptr
@@ -20798,13 +20825,12 @@
     cf.br ^copy(%next : i64)
   ^flush:
     %written = llvm.call @fwrite(%buffer, %step, %count, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %writtenWhole = arith.cmpi eq, %written, %count : i64
     llvm.call @free(%buffer) : (!llvm.ptr) -> ()
-    cf.br ^close
-  ^close:
-    %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
-    cf.br ^done
-  ^done:
-    return %zero : f64
+    cf.br ^close(%writtenWhole : i1)
+  ^close(%allWritten: i1):
+    %result = func.call @strict_file_closed(%file, %path, %allWritten) : (!llvm.ptr, f64, i1) -> f64
+    return %result : f64
   }
   func.func private @strict_process_result(%code: f64, %output: f64, %error: f64, %seconds: f64, %processor: f64) -> f64 {
     %size = arith.constant 40 : i64

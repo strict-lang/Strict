@@ -14,14 +14,16 @@ Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, 
 	isWhole then Whole(keys, emitted) else Append(keys, emitted, stored)
 Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	Written.Append(List(Text) + "a", List(Text) + "x", EmissionCache.Counting.Parse(Pair)).Length is 2
+	EmissionFile("Any.strict/Inside.emitted").Append(List(Text) + "a", List(Text) + "x", Dictionary(Text, Text)) is Error
 	mutable added = List(Mutable(Text))
 	mutable updated = stored
 	for keys
 		if value is not in updated
 			added.Add(EmissionCache.Separator + value + "\n" + emitted(index))
 			updated = updated.Add(value, emitted(index))
-	if added.Length > 0
-		File(path).Append(Text.Combine(added, ""))
+	if added.Length > 0 and File(path).Append(Text.Combine(added, "")) is Error
+		File(path).Delete
+		return Error("FileNotWritten: " + path)
 	updated
 Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 	Written.Whole(("a", "a"), ("x", "y"))("a") is "x"

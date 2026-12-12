@@ -9,18 +9,20 @@ Write(bytes Bytes) slow
 	Directory.Create("Compiler/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
 	File(Sample.path).ReadBytes is "ab".Bytes
 	temporary = Temporary
-	File(temporary).Write(bytes)
-	Place(temporary)
+	Place(temporary, File(temporary).Write(bytes) is not Error)
 Write(text Text) slow
 	Sample.Write("cd") is not Error and File(Sample.path).ReadText is "cd"
+	WholeFile("Any.strict/Inside.txt").Write("cd") is Error
 	temporary = Temporary
-	File(temporary).Write(text)
-	Place(temporary)
+	Place(temporary, File(temporary).Write(text) is not Error)
 Temporary Text
 	Sample.Temporary.StartsWith(Sample.path + ".") and Sample.Temporary.EndsWith(".tmp")
 	path + "." + 1000000000.Random.Floor + ".tmp"
-Place(temporary Text) slow
-	Sample.Place(Sample.path + ".missing") is not Error
+Place(temporary Text, isWritten Boolean) slow
+	Sample.Place(Sample.path + ".missing", true) is not Error
+	if isWritten is false
+		File(temporary).Delete
+		return Error("FileNotWritten: " + path)
 	File(temporary).Rename(path)
 	File(temporary).Delete
 Torn Number native

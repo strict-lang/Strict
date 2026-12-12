@@ -1,5 +1,7 @@
 constant Missing = "Missing.txt"
 constant Gone = Error("FileNotFound: Missing.txt")
+constant Inside = "Any.strict/Inside.txt"
+constant Unwritten = Error("FileNotWritten: Any.strict/Inside.txt")
 constant Empty = "Compiler/output/Empty.txt"
 constant Held = "Compiler/output/Held.txt"
 constant Unheld = Error("FileNotReadable: Compiler/output/Held.txt")
@@ -10,6 +12,7 @@ Lines Texts slow
 	File(Missing).ReadText is Gone
 	File("Examples").ReadText is Error("FileNotFound: Examples")
 	File(Empty).Write("") is not Error and File(Empty).ReadText is "" and File(Empty).ReadLines is ("")
+	File(Inside).Write("a") is Unwritten and File(Inside).Write("a".Bytes) is Unwritten
 	File(Missing).ReadBytes.Length is 0 and File(Missing).Exists is false and File(Missing).Length is 0
 	File(Missing).ReadLines
 Count(path Text) Number slow
