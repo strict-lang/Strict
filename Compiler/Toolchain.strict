@@ -135,9 +135,10 @@ Importing(base Text) Text
 	OnWindows.Importing("a/obj/Tests.test") is (WindowsLink.IsGnu then WindowsLink.GnuNoImports else NoImports)
 	OnWindows.Importing("a/obj/Sum") is (WindowsLink.IsGnu then WindowsLink.GnuEdited else Edited)
 	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Sum") is ""
+	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Strict") is OnWindows.Importing("a/obj/Sum")
 	none = isWeb or WindowsLink.IsGnu is false then NoImports else WindowsLink.GnuNoImports
 	edited = isWeb or WindowsLink.IsGnu is false then Edited else WindowsLink.GnuEdited
-	base.EndsWith(".test") then none else isReleased then "" else edited
+	base.EndsWith(".test") then none else isReleased and base.EndsWith("/Strict") is false then "" else edited
 Bitcode(part Text) Text
 	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" -march=") or WindowsLink.IsGnu
 	WindowsLink.IsGnu is false or OnWindows.Bitcode("p").IndexOf("--sysroot=C:/msys64/ucrt64") > 0
