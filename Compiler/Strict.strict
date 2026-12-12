@@ -47,6 +47,10 @@ Serve(resident Resident) slow
 		socket = cache.IsDone then Resident.Unaccepted else resident.Accept(server, built)
 	resident.Close(server)
 Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerCache slow
+	Strict.Reply(Resident("Compiler/output/Missing"), Resident.Unrequested, 0, AnswerCache).IsDone is false
+	if request is Resident.Unrequested
+		Socket.Close(socket)
+		return cache
 	arguments = resident.Arguments(request)
 	isStopping = arguments is (Resident.Stopping)
 	isAnswered = isStopping is false and resident.IsCurrent(request, Resident.Variables)
