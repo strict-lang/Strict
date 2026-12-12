@@ -29,8 +29,9 @@ Check(number Text, prefix Text, limit Text) Texts
 	bits = "    " + prefix + "b = arith.bitcast " + number + " : f64 to i64"
 	sign = "    " + prefix + "g = arith.constant -9223372036854775808 : i64"
 	signed = "    " + prefix + "n = arith.cmpi ne, " + prefix + "b, " + prefix + "g : i64"
-	smallWhole = "    " + prefix + "w = arith.andi " + prefix + "e, " + prefix + "s : i1"
-	(whole, equal, magnitude, small, bits, sign, signed, smallWhole, "    " + prefix + "o = arith.andi " + prefix + "w, " + prefix + "n : i1")
+	fits = "    " + prefix + "w = arith.andi " + prefix + "e, " + prefix + "s : i1"
+	checked = "    " + prefix + "o = arith.andi " + prefix + "w, " + prefix + "n : i1"
+	(whole, equal, magnitude, small, bits, sign, signed, fits, checked)
 Present(pointer Text, number Number) Texts
 	Row.Present("%b_pixels", 3).Last is "    %t6wh3o = arith.cmpi ne, %t6wh3i, %t6whz : i64"
 	address = Line("wh" + number + "i", "llvm.ptrtoint " + pointer + " : !llvm.ptr to i64")
