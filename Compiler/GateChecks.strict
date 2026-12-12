@@ -51,10 +51,11 @@ IsNewFailure(repo Text, output Text) Boolean slow
 	prior.exitCode is 0 or IssuesOf(output) is not IssuesOf(prior.Output + prior.error)
 IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
+	Missing.IssuesOf("Test passed: a in Go at A.strict:line 2 (1 ms)\n\tat Go in B.strict:line 3").Length is 0
 	for output.Lines
-		isTrace = value.IndexOf(":line ") >= 0 or value.StartsWith("Test failed:")
-		isFail = value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
-		if isTrace or isFail
+		isPlaced = value.IndexOf(":line ") > 0 and value.Split(":line ").First.IndexOf(" ") < 0
+		isFail = value.StartsWith("Test failed:") or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
+		if isPlaced or isFail
 			value
 SiblingReport(repo Text, output Text) Text
 	Missing.SiblingReport("Ben", "a\nb\n") is "sibling check Ben: a b"
