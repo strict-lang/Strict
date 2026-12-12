@@ -46,3 +46,6 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 		failed = failed + got.code
 	saved = LinkCache(root).Save(checked, host.known, pending, failed)
 	Answer(saved, host.known, files = discovered, inferred = joined, stamps = checked.Indexed)
+Keep(answer Answer, root Text, path Text, checked BinarySources) Number slow
+	FolderServe.Keep(Answer(1, Dictionary(Text, TypeEntry)), ".", "Missing.strict", BinarySources(List(Text))) is 1
+	LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code)

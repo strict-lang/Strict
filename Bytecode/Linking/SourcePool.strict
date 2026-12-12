@@ -1,0 +1,64 @@
+has count Number = 0
+has IsShared Boolean = false
+has known Dictionary(Text, Boolean) = Dictionary(Text, Boolean)
+has grouped Dictionary(Text, Text) = Dictionary(Text, Text)
+constant Empty = SourcePool
+constant SampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
+constant Sample = Empty.For(SampleFiles)
+For(files Texts) SourcePool
+	Empty.For(List(Text)).count is 0
+	Sample.count is 3 and Sample.IsShared is false
+	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).IsShared is false
+	if count is files.Length
+		return value
+	names = Mentions.Names(files)
+	marked = Mentions.MarkNames(names)
+	entries = Build(files, marked)
+	SourcePool(files.Length, names.Unique.Length < files.Length, marked, entries)
+Build(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
+	Empty.Build(SampleFiles, Sample.known)("Vector2") is "./Math/Vector2.strict"
+	Empty.Build(List(Text) + "./Numbers.strict", Dictionary(Text, Boolean)).Length is 0
+	game = files.Length > 0 and files.First.StartsWith("./Games/") then files.First.Split("/")(2) else ""
+	mutable entries = Dictionary(Text, Text)
+	for files
+		name = TypeFolders.FileType(value)
+		if IsIncluded(value, name, marked, game)
+			entries(name) = name is in entries then entries(name) + "\n" + value else value
+	entries
+IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), game Text) Boolean
+	Sample.IsIncluded("./Math/Vector2.strict", "Vector2", Sample.known, "")
+	Sample.IsIncluded("./obj/Numbers.strict", "Numbers", Sample.known, "") is false
+	Sample.IsIncluded("../Strict/Runtime/Core/Peers.strict", "Peers", Dictionary(("Peer", true)), "") is false
+	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
+	place = singular is in marked then FileCompiler.Normalize(path) else "./"
+	other = place.StartsWith("./Games/") and place.Split("/")(2) is not game
+	isBad = Instantiation.IsBaseName(singular) or place.StartsWith("./") is false or place.StartsWith("./..")
+	isBad is false and other is false
+Unmatch(mentioned Texts, searched Texts) Texts
+	Sample.Unmatch(("Vector2", "Missing", "Skipped"), List(Text) + "Skipped") is ("Missing")
+	for mentioned
+		if value is not in searched and Mentions.IsKnown(value, known) is false
+			value
+Matches(names Texts) Texts
+	Sample.Matches(("Vector2s", "Missing")) is ("./Math/Vector2.strict")
+	Empty.For(("./A/Foo.strict", "./B/Foo.strict")).Matches(List(Text) + "Foo").Length is 2
+	mutable matched = List(Text)
+	for names
+		matched = AddUnique(matched, Paths(value))
+	matched
+AddUnique(matched Texts, paths Texts) Texts
+	Sample.AddUnique(List(Text) + "a", ("a", "b")) is ("a", "b")
+	if paths.Length is 0
+		return matched
+	mutable result = matched
+	for paths
+		if value is not in result
+			result = result + value
+	result
+Paths(name Text) Texts
+	Sample.Paths("Vector2") is ("./Math/Vector2.strict")
+	Sample.Paths("Vector2s") is ("./Math/Vector2.strict")
+	direct = name is in grouped then grouped(name).Split("\n") else List(Text)
+	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
+	extra = singular is not "" and singular is in grouped then grouped(singular).Split("\n") else List(Text)
+	extra.Length is 0 then direct else direct + extra

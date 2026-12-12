@@ -127,21 +127,21 @@ Serve(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer
 	if Process.Variable("STRICT_SERVER") is "0"
 		return Answer(Failures(List(Text) + path, List(Text) + path, root, isQuiet, sources), known)
 	files = Source(path, root, sources)
-	checked = BinarySources(files).Stamped
-	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path))
+	checked = BinarySources(files).Stamped(sourceStamps)
 	indexed = checked.Indexed
+	isSameSet = AnswerCache.IsSameSet(value, files, FileCompiler.Normalize(path), indexed)
 	base = isSameSet then value else Execute(value, seedTypes = List(TypeEntry), seedSignatures = List(Text))
 	seeded = Execute(base, known = LinkCache(root).At(files, checked.stamps, known, isSameSet), sourceStamps = indexed)
-	canInfer = isSameSet or inferred.Fitting(files, FileCompiler.Normalize(path)).folder is not ""
-	joined = canInfer then inferred.Of(files, FileCompiler.Normalize(path)) else inferred
-	current = canInfer then joined.Result.joined else InferenceDisk(root).Load(files, indexed)
-	answer = seeded.Verify(path, root, files, current, isQuiet, true, checked.times)
+	isWarm = isSameSet and AnswerCache.CanWarm(seeded, path, true)
+	joined = isWarm then inferred else AnswerCache.Infer(seeded, files, path, isSameSet)
+	current = isWarm then TypeInference.NoInference else AnswerCache.LoadType(joined, files, root, indexed)
+	answer = seeded.Verify(path, root, files, current, isQuiet, true, isWarm then List(Number) else checked.times)
 	if answer.code is 0 and isQuiet is false and quietUntil is 0
 		logger.Log(Summary(0, path, false, 0, 0, SlowTests.CountFirst(answer.Types)))
-	AnswerCache.Save(answer, LinkCache(root).Save(checked, answer.known, List(Text) + path, answer.code), indexed, joined)
+	AnswerCache.Save(answer, isWarm then answer.code else FolderServe.Keep(answer, root, path, checked), indexed, joined)
 Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, isTested = true, checkedTimes = List(Number)) Answer
 	begun = Process.Elapsed
-	if isTested and AnswerCache.CanWarm(value, path)
+	if isTested and AnswerCache.CanWarm(value, path, types.types.names.Length is 0)
 		return AnswerCache.RunWarm(value, files, path, isQuiet)
 	compiler = FileCompiler(isQuiet, selection, true, judged)
 	linked = compiler.Build(path, root, files, types, true, known, sourceStamps, seedTypes, seedSignatures)
