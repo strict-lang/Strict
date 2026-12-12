@@ -22,6 +22,7 @@ constant Restoring = VmValue("Changing", 0, "", (Zero, Looping.Counting))
 constant Stopping = (Listed(3), Listed(0), Listed(0), Listed(2), Listed(4), Listed(5))
 constant Broken = (Listed(3), Listed(0), Listed(0), Listed(2), VmValue.OfError("ModuloByZero"))
 Finish(arguments List(VmValue)) List(VmValue)
+	FrameSlots.Preserve(12000) is 1
 	mutable slots = FrameSlots.Root(arguments)
 	mutable position = 0
 	for machine.deadline > 0 then MutationCache.Steps else Invocation.MaxSteps

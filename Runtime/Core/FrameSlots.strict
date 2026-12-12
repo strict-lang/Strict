@@ -1,3 +1,27 @@
 Root(slots List(VmValue)) List(VmValue)
 	FrameSlots.Root(Frame.Listed) is Frame.Listed
 	slots
+Preserve(rounds Number) Number
+	FrameSlots.Preserve(12000) is 1
+	holder = FrameSlots.Holder
+	ignored = FrameSlots.Overwrite(holder)
+	total = FrameSlots.Trash(rounds) + FrameSlots.Trash(rounds)
+	holder(0).items.First.number + (ignored + total) * 0
+Holder List(VmValue)
+	FrameSlots.Holder.Length is 2
+	(VmValue("Strict/Kept", 0, "", List(VmValue) + VmValue.OfNumber(1)), VmValue.None)
+Overwrite(holder List(VmValue)) Number
+	FrameSlots.Overwrite((VmValue.None, VmValue.None)) is 0
+	mutable slots = FrameSlots.Root(FrameSlots.Many(10))
+	slots(0) = holder(0)
+	0
+Many(size Number) List(VmValue)
+	FrameSlots.Many(2).Length is 2
+	for size
+		VmValue.OfText("slot" + index)
+Trash(rounds Number) Number
+	FrameSlots.Trash(2) is 0
+	mutable last = VmValue.None
+	for rounds
+		last = VmValue("Strict/Trash", index, "", List(VmValue) + VmValue.OfNumber(index))
+	last.number * 0

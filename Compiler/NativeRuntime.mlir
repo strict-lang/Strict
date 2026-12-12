@@ -961,7 +961,7 @@
   }
   // the slots of a VM frame (flag 256 on their block): writes into it are not counted, a copy of it is rooted too, a
   // reclaim treats its items like the stack that holds the frame, so a call no longer counts and drops every slot
-  func.func private @strict_frameslots_root(%self: f64, %slots: f64) -> f64 {
+  func.func private @strict_frameslots_mark(%slots: f64) {
     %rootedFlag = arith.constant 256 : i16
     %view = func.call @strict_ptr(%slots) : (f64) -> !llvm.ptr
     %object = llvm.ptrtoint %view : !llvm.ptr to i64
@@ -978,7 +978,13 @@
     llvm.store %new, %flags : i16, !llvm.ptr
     cf.br ^done
   ^done:
-    return %slots : f64
+    return
+  }
+  func.func private @strict_frameslots_root(%self: f64, %slots: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %rooted = arith.constant true
+    %copy = func.call @strict_list_clone(%slots, %zero, %rooted) : (f64, f64, i1) -> f64
+    return %copy : f64
   }
   func.func private @strict_rc_rooted(%list: f64) -> i1 {
     %rootedFlag = arith.constant 256 : i16
@@ -14182,23 +14188,32 @@
     return %data : !llvm.ptr
   }
   func.func private @strict_list_copy(%list: f64, %extra: f64) -> f64 {
+    %isRooted = func.call @strict_rc_rooted(%list) : (f64) -> i1
+    %copy = func.call @strict_list_clone(%list, %extra, %isRooted) : (f64, f64, i1) -> f64
+    return %copy : f64
+  }
+  func.func private @strict_list_clone(%list: f64, %extra: f64, %markRooted: i1) -> f64 {
     %eight = arith.constant 8.0 : f64
+    %none = arith.constant 0 : i64
     %length = func.call @strict_list_length(%list) : (f64) -> f64
     %capacity = arith.addf %length, %extra : f64
     %copy = func.call @strict_list_new(%capacity, %length) : (f64, f64) -> f64
-    %isRooted = func.call @strict_rc_rooted(%list) : (f64) -> i1
-    cf.cond_br %isRooted, ^rooted, ^filled
+    cf.cond_br %markRooted, ^rooted, ^filled
   ^rooted:
-    %zero = arith.constant 0.0 : f64
-    %rootedCopy = func.call @strict_frameslots_root(%zero, %copy) : (f64, f64) -> f64
+    func.call @strict_frameslots_mark(%copy) : (f64) -> ()
     cf.br ^filled
   ^filled:
-    %from = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
-    %to = func.call @strict_list_items(%copy) : (f64) -> !llvm.ptr
     %bytesf = arith.mulf %length, %eight : f64
     %bytes = arith.fptosi %bytesf : f64 to i64
+    %hasItems = arith.cmpi sgt, %bytes, %none : i64
+    cf.cond_br %hasItems, ^copy, ^done
+  ^copy:
+    %from = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    %to = func.call @strict_list_items(%copy) : (f64) -> !llvm.ptr
     %done = llvm.call @memcpy(%to, %from, %bytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
     func.call @strict_gc_written_range(%to, %bytes) : (!llvm.ptr, i64) -> ()
+    cf.br ^done
+  ^done:
     return %copy : f64
   }
   // a copy to grow: its holder is a small block of its own, its items lie apart with twice the room like those of a
