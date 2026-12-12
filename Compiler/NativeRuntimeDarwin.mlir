@@ -1018,6 +1018,7 @@
   // PTHREAD_MUTEX_INITIALIZER and PTHREAD_COND_INITIALIZER start with their signature on Darwin
   llvm.mlir.global internal @strict_pool_lock(dense<[850045863, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>
   llvm.mlir.global internal @strict_pool_signal(dense<[1018212795, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>
+  llvm.mlir.global internal @strict_pool_late_signal(dense<[1018212795, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>
   llvm.mlir.global internal @strict_pool_finish(dense<[1018212795, 0, 0, 0, 0, 0, 0, 0]> : tensor<8xi64>) : !llvm.array<8 x i64>
   llvm.mlir.global internal @strict_pool_awaiting(0 : i64) : i64
   llvm.func @strict_pool_thread(%argument: !llvm.ptr) -> !llvm.ptr {
@@ -1109,12 +1110,18 @@
   ^done:
     return %workers : i64
   }
-  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64) {
+  llvm.func @strict_pool_sleep(%seen: i64, %seen1: i64, %group: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
-    %signal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
+    %earlySignal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
+    %lateSignal = llvm.mlir.addressof @strict_pool_late_signal : !llvm.ptr
+    %earlyGroup = llvm.mlir.constant(0 : i64) : i64
+    %isLate = llvm.icmp "ne" %group, %earlyGroup : i64
+    %signal = llvm.select %isLate, %lateSignal, %earlySignal : i1, !llvm.ptr
     %jobSlot = llvm.mlir.addressof @strict_pool_job : !llvm.ptr
     %job1Slot = llvm.mlir.addressof @strict_pool1_job : !llvm.ptr
-    %sleepersSlot = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
+    %earlySleepers = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
+    %lateSleepers = llvm.mlir.addressof @strict_pool_late_sleepers : !llvm.ptr
+    %sleepersSlot = llvm.select %isLate, %lateSleepers, %earlySleepers : i1, !llvm.ptr
     %one = llvm.mlir.constant(1 : i64) : i64
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %sleeping = llvm.atomicrmw add %sleepersSlot, %one seq_cst : !llvm.ptr, i64
@@ -1141,10 +1148,16 @@
   }
   // wakes as many sleeping workers as the job has chunks for besides the caller's: waking all 95 for a job of 4 items
   // cost the caller about 0.3 ms, they all took the lock again before the next job could wake anyone
-  llvm.func @strict_pool_wake(%helpers: i64) {
+  llvm.func @strict_pool_wake(%helpers: i64, %group: i64) {
     %lock = llvm.mlir.addressof @strict_pool_lock : !llvm.ptr
-    %signal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
-    %sleepersSlot = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
+    %earlySignal = llvm.mlir.addressof @strict_pool_signal : !llvm.ptr
+    %lateSignal = llvm.mlir.addressof @strict_pool_late_signal : !llvm.ptr
+    %earlyGroup = llvm.mlir.constant(0 : i64) : i64
+    %isLate = llvm.icmp "ne" %group, %earlyGroup : i64
+    %signal = llvm.select %isLate, %lateSignal, %earlySignal : i1, !llvm.ptr
+    %earlySleepers = llvm.mlir.addressof @strict_pool_sleepers : !llvm.ptr
+    %lateSleepers = llvm.mlir.addressof @strict_pool_late_sleepers : !llvm.ptr
+    %sleepersSlot = llvm.select %isLate, %lateSleepers, %earlySleepers : i1, !llvm.ptr
     %zero = llvm.mlir.constant(0 : i64) : i64
     %one = llvm.mlir.constant(1 : i64) : i64
     %sleepers = llvm.load %sleepersSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64

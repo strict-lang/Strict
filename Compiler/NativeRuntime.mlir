@@ -3774,6 +3774,8 @@
     return %result : f64
   }
   llvm.mlir.global internal @strict_pool_busy(0 : i64) : i64
+  // helpers of the running level 0 job left asleep in group 1: they join once a piece shows the job is long (strict_pool_run_at)
+  llvm.mlir.global internal @strict_pool_deferred(0 : i64) : i64
   // the job this thread runs a chunk of (0 outside of pool jobs): allocating and counting ask this instead of the
   // shared busy flag, pages taken inside a job are tagged with it and the lane (strict_gc_mine)
   llvm.mlir.global internal thread_local @strict_pool_inside(0 : i64) : i64
@@ -3801,7 +3803,13 @@
   llvm.mlir.global internal @strict_parallel_test_forced(0 : i64) : i64
   llvm.mlir.global internal constant @strict_parallel_test_name("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00STRICT_PARALLEL_TEST\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal @strict_pool_sleepers(0 : i64) : i64
+  // the first 15 workers to start sleep in group 0 and run every job, the others (group 1) only the long ones: each worker
+  // that ran a piece keeps pages of its own, 95 of them grew the heap of a one-file check from 64 to 117 MB (13 % slower)
+  llvm.mlir.global internal @strict_pool_late_sleepers(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_joined(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_cheap(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  // a loop that woke group 1 (keyed by its body like strict_pool_cheap) wakes it at once until a run takes under 2 ms
+  llvm.mlir.global internal @strict_pool_long(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_small(dense<0> : tensor<8192xi64>) : !llvm.array<8192 x i64>
   llvm.mlir.global internal @strict_pool_heavy(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_computed(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
@@ -4533,7 +4541,27 @@
     %others = arith.subi %chunks, %one : i64
     %possible = arith.minsi %others, %workers : i64
     %helpers = arith.minsi %possible, %helperLimit : i64
-    llvm.call @strict_pool_wake(%helpers) : (i64) -> ()
+    %firstWave = arith.constant 15 : i64
+    %waved = arith.minsi %helpers, %firstWave : i64
+    %deferred = arith.subi %helpers, %waved : i64
+    %heavyTable = llvm.mlir.addressof @strict_pool_long : !llvm.ptr
+    %heavySlot = llvm.getelementptr %heavyTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %heavyKey = llvm.load %heavySlot : !llvm.ptr -> i64
+    %knownHeavy = arith.cmpi eq, %heavyKey, %bodyKey : i64
+    %isLight = arith.xori %knownHeavy, %true : i1
+    %postpone = arith.andi %isLevel0, %isLight : i1
+    %kept = arith.select %postpone, %deferred, %zero : i64
+    %wokenLate = arith.subi %deferred, %kept : i64
+    %deferredSlot = llvm.mlir.addressof @strict_pool_deferred : !llvm.ptr
+    %early = arith.constant 0 : i64
+    %late = arith.constant 1 : i64
+    llvm.call @strict_pool_wake(%waved, %early) : (i64, i64) -> ()
+    llvm.call @strict_pool_wake(%wokenLate, %late) : (i64, i64) -> ()
+    cf.cond_br %isLevel0, ^deferring, ^woken
+  ^deferring:
+    llvm.store %kept, %deferredSlot : i64, !llvm.ptr
+    cf.br ^woken
+  ^woken:
     cf.cond_br %isLevel0, ^runLevel0, ^runLevel1
   ^runLevel0:
     llvm.call @strict_pool_run(%job) : (i64) -> ()
@@ -4554,6 +4582,11 @@
     %markCheap = arith.ori %quick, %probedFirst : i1
     %marked = arith.select %markCheap, %bodyKey, %zero : i64
     llvm.store %marked, %cheapSlot : i64, !llvm.ptr
+    %shortLimit = arith.constant 2.0e-3 : f64
+    %short = arith.cmpf olt, %forkSpent, %shortLimit : f64
+    %lastHeavy = llvm.load %heavySlot : !llvm.ptr -> i64
+    %heavyMarked = arith.select %short, %zero, %lastHeavy : i64
+    llvm.store %heavyMarked, %heavySlot : i64, !llvm.ptr
     %failureBits = llvm.load %failureSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %earlyFinished = llvm.load %earlyFlagSlot : !llvm.ptr -> i64
     %wasEarly = arith.cmpi ne, %earlyFinished, %zero : i64
@@ -4682,7 +4715,40 @@
     %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
     %wasInside = llvm.load %insideSlot : !llvm.ptr -> i64
     llvm.store %job, %insideSlot : i64, !llvm.ptr
-    %result = llvm.call @strict_pool_chunk_run_at(%start, %end, %level) : (i64, i64, i64) -> i1
+    %deferredSlot = llvm.mlir.addressof @strict_pool_deferred : !llvm.ptr
+    %pending = llvm.load %deferredSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hasPending = llvm.icmp "sgt" %pending, %zero : i64
+    %isTimed = llvm.and %hasPending, %isLevel0 : i1
+    llvm.cond_br %isTimed, ^timedRun, ^plainRun
+  ^timedRun:
+    // the rest join when the first wave would still need over 10 ms for all pieces at the pace of this one
+    %chunkStarted = func.call @strict_clock() : () -> f64
+    %timedResult = llvm.call @strict_pool_chunk_run_at(%start, %end, %level) : (i64, i64, i64) -> i1
+    %chunkEnded = func.call @strict_clock() : () -> f64
+    %chunkSpent = arith.subf %chunkEnded, %chunkStarted : f64
+    %pieceCount = arith.sitofp %pieces : i64 to f64
+    %jobSpent = arith.mulf %chunkSpent, %pieceCount : f64
+    %heavyLimit = arith.constant 1.6e-1 : f64
+    %heavy = arith.cmpf ogt, %jobSpent, %heavyLimit : f64
+    llvm.cond_br %heavy, ^wakeRest(%timedResult : i1), ^ran(%timedResult : i1)
+  ^wakeRest(%heavyResult: i1):
+    %rest = llvm.atomicrmw xchg %deferredSlot, %zero acq_rel : !llvm.ptr, i64
+    %bodySlot = llvm.mlir.addressof @strict_pool_body : !llvm.ptr
+    %bodyBits = llvm.load %bodySlot : !llvm.ptr -> i64
+    %keyShift = llvm.mlir.constant(4 : i64) : i64
+    %keyHigh = llvm.lshr %bodyBits, %keyShift : i64
+    %keyMask = llvm.mlir.constant(4095 : i64) : i64
+    %keyIndex = llvm.and %keyHigh, %keyMask : i64
+    %longTable = llvm.mlir.addressof @strict_pool_long : !llvm.ptr
+    %longSlot = llvm.getelementptr %longTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    llvm.store %bodyBits, %longSlot : i64, !llvm.ptr
+    %lateGroup = llvm.mlir.constant(1 : i64) : i64
+    llvm.call @strict_pool_wake(%rest, %lateGroup) : (i64, i64) -> ()
+    llvm.br ^ran(%heavyResult : i1)
+  ^plainRun:
+    %plainResult = llvm.call @strict_pool_chunk_run_at(%start, %end, %level) : (i64, i64, i64) -> i1
+    llvm.br ^ran(%plainResult : i1)
+  ^ran(%result: i1):
     llvm.store %wasInside, %insideSlot : i64, !llvm.ptr
     llvm.call @strict_pool_counted_at(%size, %level) : (i64, i64) -> ()
     %nextPiece = llvm.add %piece, %one : i64
@@ -4877,6 +4943,11 @@
     %one = llvm.mlir.constant(1 : i64) : i64
     // about 0.01 ms of spinning before sleeping: spinning workers slow down the threads sharing their cores
     %limit = llvm.mlir.constant(200 : i64) : i64
+    %joinedSlot = llvm.mlir.addressof @strict_pool_joined : !llvm.ptr
+    %order = llvm.atomicrmw add %joinedSlot, %one seq_cst : !llvm.ptr, i64
+    %firstWave = llvm.mlir.constant(15 : i64) : i64
+    %isLate = llvm.icmp "sge" %order, %firstWave : i64
+    %group = llvm.zext %isLate : i1 to i64
     llvm.br ^wait(%zero, %zero, %zero : i64, i64, i64)
   ^wait(%seen: i64, %seen1: i64, %spins: i64):
     %current1 = llvm.load %job1Slot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
@@ -4895,7 +4966,7 @@
     %counted = llvm.add %spins, %one : i64
     llvm.br ^wait(%seen, %seen1, %counted : i64, i64, i64)
   ^sleep:
-    llvm.call @strict_pool_sleep(%seen, %seen1) : (i64, i64) -> ()
+    llvm.call @strict_pool_sleep(%seen, %seen1, %group) : (i64, i64, i64) -> ()
     llvm.br ^wait(%seen, %seen1, %zero : i64, i64, i64)
   ^work1(%job1: i64):
     func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
@@ -7130,7 +7201,7 @@
     %workersSlot = llvm.mlir.addressof @strict_pool_workers : !llvm.ptr
     %workers = llvm.load %workersSlot : !llvm.ptr -> i64
     %woken = arith.minui %workers, %seats : i64
-    llvm.call @strict_pool_wake(%woken) : (i64) -> ()
+    llvm.call @strict_pool_wake(%woken, %zero) : (i64, i64) -> ()
     func.call @strict_gc_drain_worker() : () -> ()
     llvm.store %zero, %activeSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
     %helpersSlot = llvm.mlir.addressof @strict_gc_drain_helpers : !llvm.ptr
