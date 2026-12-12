@@ -8,6 +8,7 @@ constant Halving = WholeBody(WholeTypes.Halving.function)
 constant Picked = WholeBody(WholeKernel.Measure.Callee)
 constant Halfway = WholeBody(KernelSamples.Called, CallArgs.Halfway.functions)
 constant Constants = WholeBody(KernelSamples.Called, CallArgs.Calling.functions)
+constant HalvingFirst = WholeStatements(WholeTypes.Halving.function, 0, "iiii", "--i-", "iiiii", false)
 Lines Texts
 	Row.Lines.First.EndsWith(Inlined)
 	Row.Lines.First.IndexOf("llvm.passthrough = [\"alwaysinline\"]") > 0
@@ -27,12 +28,12 @@ Whole Texts
 	(List(Text) + Header) + Slots(parts(0), parts(1)) + Body(parts(0), parts(1), parts(2), false) + "  }"
 Body(registers Text, variables Text, naturals Text, isFlat Boolean) Texts
 	Text.Combine(Halving.Body("iiii", "--i-", "iiiii", false)).IndexOf("arith.floordivsi") > 0
-	mutable lines = List(Mutable(Text))
-	for function.method.instructions
-		statements = WholeStatements(function, index, registers, variables, naturals, isFlat)
-		emitted = row < 0 then statements.Emitted else WholeRows(function, row).Emit(statements)
-		lines = lines + function.Label(index) + emitted
-	lines
+	for at, line in function.method.instructions.Length, StepAt(at, (registers, variables, naturals), isFlat)
+		line
+StepAt(position Number, state Texts, isFlat Boolean) Texts
+	Halving.StepAt(0, ("iiii", "--i-", "iiiii"), false).First is "    %t0 = llvm.load %v_number : !llvm.ptr -> i64"
+	statements = WholeStatements(function, position, state(0), state(1), state(2), isFlat)
+	function.Label(position) + (row < 0 then statements.Emitted else WholeRows(function, row).Emit(statements))
 Header Text
 	Halving.Header.StartsWith("  func.func private @Shape_Halved_1_whole(%failed: !llvm.ptr, %p0: i64) -> i64")
 	EmitModule.Halving.Text.IndexOf("@Halves_Halved_1_whole(") > 0
@@ -52,21 +53,25 @@ Slots(registers Text, variables Text) Texts
 Allocate(registers Text, variables Text) Texts
 	"    %v_number = llvm.alloca %one x i64 : (i64) -> !llvm.ptr" is in Halving.Allocate("iifi", "--i-")
 	values = WholeValues(0)
-	mutable lines = ("    %one = arith.constant 1 : i64", Slot("%flag", "i1"))
-	for registers.Length
-		typed = Slot("%r" + index, values.MapType(registers(index)))
-		lines = lines + typed + Slot("%r" + index + "p", "!llvm.ptr") + Slot("%r" + index + "i", "i64")
+	mutable lines = List(Mutable(Text))
+	for at, line in registers.Length, RegisterSlots(at, values.MapType(registers(at)))
+		lines.Add(line)
 	for function.VariableNames
-		lines = lines + Slot("%v_" + value, values.MapType(variables(index)))
+		lines.Add(Slot("%v_" + value, values.MapType(variables(index))))
 	for function.method.instructions
-		lines = value.kind is InstructionType.LoopBegin then lines + Slot("%loop" + index, "i64") else lines
-	lines
+		if value.kind is InstructionType.LoopBegin
+			lines.Add(Slot("%loop" + index, "i64"))
+	("    %one = arith.constant 1 : i64", Slot("%flag", "i1")) + lines
+RegisterSlots(position Number, kind Text) Texts
+	Halving.RegisterSlots(0, "i64").Length is 3
+	(Slot("%r" + position, kind), Slot("%r" + position + "p", "!llvm.ptr"), Slot("%r" + position + "i", "i64"))
 Parameters(variables Text) Texts
 	Halving.Parameters("--i-") is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
-	mutable lines = List(Mutable(Text))
-	for function.method.parameters
-		lines = lines + Parameter(index, WholeValues(0).MapType(variables(function.VariableNames.Index(value.Name))))
-	lines
+	for at, line in function.method.parameters.Length, ParameterAt(function.method.parameters(at), variables, at)
+		line
+ParameterAt(parameter MemberEntry, variables Text, at Number) Texts
+	Halving.ParameterAt(MemberEntry("number", "Strict/Number", List(InstructionEntry), false), "--i-", 0).Length is 1
+	Parameter(at, WholeValues(0).MapType(variables(function.VariableNames.Index(parameter.Name))))
 Slot(name Text, type Text) Text
 	Row.Slot("%r0", "i64") is "    %r0 = llvm.alloca %one x i64 : (i64) -> !llvm.ptr"
 	"    " + name + " = llvm.alloca %one x " + type + " : (i64) -> !llvm.ptr"

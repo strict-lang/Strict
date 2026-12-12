@@ -1,7 +1,8 @@
 constant ToolSeconds = 90
 constant Given = Process.Variable("STRICT_CHECKED")
 constant Tool = Given is "" then "strict" else Given
-constant ProbePath = "Bytecode/PolicyProbe.strict"
+constant ProbeFolder = "Bytecode/output"
+constant ProbePath = ProbeFolder + "/PolicyProbe.strict"
 constant DeadlineName = "Test too slow: "
 constant PauseLines = ("constant Seconds = 1", "Pause Number slow", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < Seconds", "		count = count + 1", "	count > 0 then 1 else 0")
 constant LazyHead = ("has logger", "constant Shared = Created", "Created Text", "	logger.Log(\"fixture computed\")", "	\"seven\"")
@@ -127,12 +128,12 @@ CheckWaiting(folder Text) slow
 		return Error("BrokenFileStoppedFolder: " + broken.Output)
 	CheckFail(broken, "BlockMustHaveLines", "BrokenFile")
 CheckProbe slow
+	Directory.Create(ProbeFolder)
 	File(ProbePath).Write(Rename("PolicyProbe", "0.15"))
 	unitRes = RunTests("test " + ProbePath + " unit", Pooled)
 	natRes = RunTests("test " + ProbePath + " unit native", Pooled)
 	full = RunTests("test " + ProbePath, Pooled)
-	File(ProbePath).Delete
-	File("Bytecode/obj/PolicyProbe.strictbinary").Delete
+	Directory.Delete(ProbeFolder)
 	badUnit = unitRes.exitCode is not 0 or "Test passed" is not in unitRes.Output
 	if badUnit or natRes.exitCode is not 0 or "Test passed" is in natRes.Output
 		return Error("InternalTestedAutomatically")

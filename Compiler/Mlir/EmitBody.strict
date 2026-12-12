@@ -17,15 +17,20 @@ Slots Texts
 	Counted.Slots.Length is 17
 	outer.Text.Combine(EmitBody(Groups.Norming.function).Slots).IndexOf("%memo11 = llvm.alloca") > 0
 	outer.Text.Combine(EmitBody(Calls.Shapes).Slots).IndexOf("%handed1 = llvm.alloca") > 0
-	mutable lines = EmitFunction.Prologue + EmitFunction.WholeFailure
-	lines = lines + "    %flag = llvm.alloca %one x i1 : (i64) -> !llvm.ptr" + Embedded(function).Stacks
-	for LoadReuse(function.method.instructions).RegisterCount
-		lines = lines + function.Slot("%r" + index)
-	for function.VariableNames
-		lines = lines + function.Slot("%v_" + value)
-	for function.method.instructions
-		lines = value.kind is InstructionType.LoopBegin then lines + LoopSlots(index) else lines
+	mutable lines = List(Mutable(Text))
+	prefix = EmitFunction.Prologue + EmitFunction.WholeFailure
+	for prefix + "    %flag = llvm.alloca %one x i1 : (i64) -> !llvm.ptr" + Embedded(function).Stacks
+		lines.Add(value)
+	for registerIndex, line in LoadReuse(function.method.instructions).RegisterCount, function.Slot("%r" + registerIndex)
+		lines.Add(line)
+	for variable, line in function.VariableNames, function.Slot("%v_" + variable)
+		lines.Add(line)
+	for at, line in function.method.instructions.Length, LoopAt(at, function.method.instructions(at))
+		lines.Add(line)
 	lines + GroupMemo(function, 0).Memos + Handed(function, 0).Slots + EmitLines(function).Allocated + Entry
+LoopAt(position Number, step InstructionEntry) Texts
+	Counted.LoopAt(0, InstructionEntry.Return(0)).Length is 0
+	step.kind is InstructionType.LoopBegin then LoopSlots(position) else List(Text)
 LoopSlots(position Number) Texts
 	Counted.LoopSlots(0) is EmitFunction.Counter.Slot("%loop0")
 	RangeLoop(function, position).Slots + NameCounter(function, position).Slot + SerialCall(function, position).Slot
@@ -35,9 +40,11 @@ Entry Texts
 	"  ^tailed:" is in EmitBody(Tails.Sample.function).Entry
 	"    %self = llvm.load %instance : !llvm.ptr -> f64" is in EmitBody(Instances.Looping).Entry
 	"    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64" is in EmitBody(ParameterSlots.Membered.function).Entry
-	mutable lines = function.Slot("%instance") + function.Store("%p0", "%instance") + CallCycles.Guard(function)
+	mutable lines = List(Mutable(Text))
+	for function.Slot("%instance") + function.Store("%p0", "%instance") + CallCycles.Guard(function)
+		lines.Add(value)
 	for function.Parameters
-		lines = lines + function.Store("%p" + index, "%v_" + value)
+		lines.Add(function.Store("%p" + index, "%v_" + value))
 	lists = ParameterSlots(function)
 	hoisted = lists.Hoist(Layout(function).Indexed)
 	unpacked = lists.Hoist(function.method.parameters) + Instances(function, 0).Unpacked + hoisted
@@ -49,15 +56,18 @@ Body Texts
 	Counted.Body.Last is "    return %zero : f64"
 	EmitBody(EmitLines.Lined).Body.Length > EmitBody(EmitLines.Unlined).Body.Length
 	outer.Text.Combine(EmitBody(PackValues.Listing.function).Body).IndexOf("@strict_two_list(") > 0
-	counter = EmitLines(function)
+	BodyLines(SerialCall(function, -1).Hidden, EmitLines(function))
+BodyLines(hidden Numbers, counter EmitLines) Texts
+	Counted.BodyLines(List(Number) + 0, EmitLines(EmitFunction.Counter)).Last is "    return %zero : f64"
 	mutable lines = List(Mutable(Text))
-	hidden = SerialCall(function, -1).Hidden
-	for function.method.instructions
-		if index is not in hidden
-			lines = lines + function.Label(index) + counter.At(index, "%line") + Emit(index)
+	for at, line in function.method.instructions.Length, StepLines(at, hidden, counter)
+		lines.Add(line)
 	instructions = function.method.instructions
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	isReturning then lines else lines + counter.End + PlaceSpans(function).EmitReturn(-2)
+StepLines(position Number, hidden Numbers, counter EmitLines) Texts
+	Counted.StepLines(0, List(Number) + 0, EmitLines(EmitFunction.Counter)).Length is 0
+	position is in hidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position)
 Emit(position Number) Texts
 	Counted.Emit(0).Length is 19
 	EmitBody(FilterEmit.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"

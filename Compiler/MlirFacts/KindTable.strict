@@ -1,7 +1,36 @@
 has instructions List(InstructionEntry)
 has kinds Texts
+has writers List(Numbers) = List(Numbers)
+has stores Dictionary(Text, Numbers) = Dictionary(Text, Numbers)
 constant Empty = KindTable(List(InstructionEntry), List(Text))
+constant CounterCode = EmitFunction.Counter.method.instructions
+constant EmptyStores = Dictionary(("a", List(Number) + 0))
 Kind(function EmitFunction, store Number) Text
 	Empty.Kind(EmitFunction.Counter, 1) is ""
-	KindTable(EmitFunction.Counter.method.instructions, ("", "Text")).Kind(EmitFunction.Counter, 1) is "Text"
+	KindTable(CounterCode, ("", "Text")).Kind(EmitFunction.Counter, 1) is "Text"
 	(store < kinds.Length then instructions is function.method.instructions else false) then kinds(store) else ""
+Writer(function EmitFunction, position Number, register Number) Number
+	Empty.Writer(EmitFunction.Counter, 1, 0) is -2
+	KindTable(CounterCode, List(Text), List(Numbers) + (List(Number) + 0)).Writer(EmitFunction.Counter, 2, 0) is 0
+	if writers.Length is 0 or instructions is not function.method.instructions
+		return -2
+	register >= 0 and register < writers.Length then LastBefore(writers(register), position) else Number.NotFound
+Store(function EmitFunction, position Number, name Text) Number
+	Empty.Store(EmitFunction.Counter, 1, "a") is -2
+	KindTable(CounterCode, List(Text), List(Numbers) + List(Number), EmptyStores).Store(EmitFunction.Counter, 2, "a") is 0
+	if writers.Length is 0 or instructions is not function.method.instructions
+		return -2
+	name is in stores then LastBefore(stores(name), position) else Number.NotFound
+LastBefore(positions Numbers, position Number) Number
+	Empty.LastBefore((1, 4, 7), 4) is 1
+	Empty.LastBefore((1, 4, 7), 1) is -1
+	Empty.LastBefore(List(Number), 5) is -1
+	mutable low = 0
+	mutable high = positions.Length - 1
+	for as long as low <= high
+		middle = ((low + high) / 2).Floor
+		if positions(middle) < position
+			low = middle + 1
+		else
+			high = middle - 1
+	high >= 0 then positions(high) else Number.NotFound

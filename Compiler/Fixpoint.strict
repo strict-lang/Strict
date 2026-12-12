@@ -1,6 +1,7 @@
 has executable Text
 has target Text
 has isFull Boolean = false
+has checkSiblings Boolean = true
 constant Sample = Fixpoint("Compiler/output/Fixed/strict.exe", "Compiler/output/Fixed/strict.new.exe")
 constant Other = Fixpoint("Compiler/output/A.exe", "Compiler/output/A.new.exe")
 constant Shown = 3
@@ -31,7 +32,7 @@ Refusal(stage Text) Text slow
 	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
 Prove(refused Text, results List(ProcessResult)) Text slow
 	Sample.Prove("refused", List(ProcessResult)) is "refused"
-	gate = GateChecks(target, executable, isFull)
+	gate = GateChecks(target, executable, isFull, checkSiblings)
 	failed = refused is "" then gate.Judge(results) else gate.Stop("")
 	failed is "" then refused else target + " fails " + failed + ", " + executable + " stays"
 Settle Text slow

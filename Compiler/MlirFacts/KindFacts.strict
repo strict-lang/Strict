@@ -75,6 +75,9 @@ IsText(position Number, register Number) Boolean
 Writer(position Number, register Number) Number
 	Graded.Writer(5, 1) is 2
 	Graded.Writer(1, 7) is -1
+	indexed = function.kindTable.Writer(function, position, register)
+	if indexed is not -2
+		return indexed
 	reuse = LoadReuse(function.method.instructions)
 	for position
 		at = position - 1 - index
@@ -106,6 +109,9 @@ WrappedKind(kind Text, name Text) Text
 Store(position Number, name Text) Number
 	Graded.Store(2, "letter") is 1
 	Graded.Store(2, "width") is -1
+	indexed = function.kindTable.Store(function, position, name)
+	if indexed is not -2
+		return indexed
 	for position
 		at = position - 1 - index
 		entry = function.method.instructions(at)

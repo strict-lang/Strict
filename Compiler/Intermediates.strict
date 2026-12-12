@@ -85,12 +85,12 @@ Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Length > 0
 	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("") is ""
 	gate = RefusedGate(executable, target)
-	skipped = gate.Forbid(Process.Variable("STRICT_STAGE"), Process.Variable("STRICT_BOOTSTRAP"))
-	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
+	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked)
 	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
 		return unrunnable
 	refused = Uncheck(executable, target, isFull)
-	result = refused is "" then Fixpoint(executable, target, isFull).Refusal(Process.Variable("STRICT_STAGE")) else refused
+	stage = Process.Variable("STRICT_STAGE")
+	result = refused is "" then Fixpoint(executable, target, isFull, isFull is false).Refusal(stage) else refused
 	isFull then gate.Keep(result) else result
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("Compiler/output/A.exe", "Compiler/output/A.new.exe") is ""
@@ -106,16 +106,13 @@ Uncheck(executable Text, target Text, isFull = false) Text slow
 	Directory.Create(Rooted) is not Error and Directory.Create(Rooted + "/Compiler") is not Error
 	File(Rooted + "/Compiler/A.strict").Write("has a Number") is not Error
 	Intermediates.Uncheck(Rooted + "/strict.exe", "Compiler/output/missing.new.exe").Length > 0
-	changed = Path(executable).FileName.RemoveExtension.text is "strict" then Changes(executable) else List(Text)
-	if changed.Length is 0
+	if Path(executable).FileName.RemoveExtension.text is not "strict"
 		return ""
-	checks = Checks(changed, isFull)
-	logger.Log(Checking(checks))
-	for ToolRunner(Shell).Waves(Commands(target, checks), CommandBytes, checks)
-		if value.exitCode is not 0
-			failed = target + " fails strict " + checks(index) + " (exit " + value.exitCode + "), "
-			return failed + executable + " stays" + Told(value.Output + value.error)
-	""
+	changed = Changes(executable)
+	if changed.Length is 0 and isFull is false
+		return ""
+	checks = changed.Length is 0 then List(Text) else Checks(changed, isFull)
+	GateChecks(target, executable, isFull).UncheckChecks(checks)
 Checking(checks Texts) Text
 	Intermediates.Checking(("check A", "test B native")) is "Checking the new executable: check A, test B native"
 	"Checking the new executable: " + Text.Combine(checks, ", ")

@@ -1,14 +1,54 @@
 has function EmitFunction
 constant Graded = KindLearning(KindFacts.Graded.function)
+constant GradedCode = KindFacts.Graded.function.method.instructions
 Indexed EmitFunction
 	Graded.Indexed.kindTable.kinds(1) is "Text"
 	Graded.Indexed.kindTable.kinds(0) is ""
 	Graded.Indexed.kindTable.Kind(Graded.Indexed, 1) is "Text"
+	isLarge = function.method.instructions.Length >= 64
+	writers = isLarge then Writers else List(Numbers)
+	stores = isLarge then Stores else Dictionary(Text, Numbers)
 	mutable learned = List(Mutable(Text))
 	for function.method.instructions
-		learned.Add(Learn(learned, index))
-	EmitFunction(function, kindTable = KindTable(function.method.instructions, learned))
-Learn(known Texts, at Number) Text
+		isStore = value.kind is in (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
+		learned.Add(isStore then Learn(learned, index, writers, stores) else "")
+	EmitFunction(function, kindTable = KindTable(function.method.instructions, learned, writers, stores))
+Writers List(Numbers)
+	Graded.Writers.Length > 0
+	steps = function.method.instructions
+	reuse = LoadReuse(steps)
+	mutable lists = List(Mutable(Numbers))
+	for reuse.RegisterCount
+		lists.Add(List(Number))
+	for at, register in steps.Length, StepWrites(reuse, at, steps(at))
+		if register >= 0 and register < lists.Length
+			lists(register) = lists(register) + at
+	lists
+StepWrites(reuse LoadReuse, at Number, entry InstructionEntry) Numbers
+	Graded.StepWrites(LoadReuse(GradedCode), 0, GradedCode(0)) is (0)
+	written = reuse.Write(entry)
+	(written >= 0 then List(Number) + written else List(Number)) + ChangedRegisters(at, entry)
+ChangedRegisters(at Number, entry InstructionEntry) Numbers
+	Graded.ChangedRegisters(0, InstructionEntry.Return(0)).Length is 0
+	if entry.kind is not InstructionType.Invoke
+		return List(Number)
+	changed = ChangeMap(function, at)
+	limit = changed.Callee.parameters.Length
+	for Range(1, 2 + PayloadDecoder(entry).ArgumentCount)
+		reg = entry.payload(0) + value
+		if (value is 1 or value - 2 < limit) and changed.IsRead(reg)
+			reg
+Stores Dictionary(Text, Numbers)
+	Graded.Stores("letter") is (1)
+	mutable map = Dictionary(Text, Numbers)
+	for function.method.instructions
+		isReg = value.kind is InstructionType.StoreRegisterToVariable
+		isConst = value.kind is InstructionType.StoreConstantToVariable
+		name = isReg then value.texts(0) else (isConst then value.texts.Last else "")
+		if name is not ""
+			map(name) = (name is in map then map(name) else List(Number)) + index
+	map
+Learn(known Texts, at Number, writers = List(Numbers), stores = Dictionary(Text, Numbers)) Text
 	Graded.Learn(List(Text), 1) is "Text"
 	Graded.Learn(List(Text), 0) is ""
 	step = function.method.instructions(at)
@@ -16,5 +56,5 @@ Learn(known Texts, at Number) Text
 	if isStore is false
 		return ""
 	name = step.kind is InstructionType.StoreRegisterToVariable then step.texts(0) else step.texts.Last
-	partial = EmitFunction(function, kindTable = KindTable(function.method.instructions, known))
+	partial = EmitFunction(function, kindTable = KindTable(function.method.instructions, known, writers, stores))
 	KindFacts(partial).VariableKind(at + 1, name)

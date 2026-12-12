@@ -14,8 +14,8 @@ Lines Texts slow
 	outer.Text.Combine(Unlabeled.Lines).IndexOf("@dLabeled") < 0
 	files = Files
 	mutable lines = List(Mutable(Text))
-	for functions
-		lines = lines + Function(value, files(value.type.Name))
+	for item, line in functions, Function(item, files(item.type.Name))
+		lines.Add(line)
 	used = UsedTypes(functions.First.types, functions).Used
 	lines + DefaultGlobals(functions.First).GlobalsOf(used, Methods) + ChangeMap.Declarations(functions) + Places
 Methods List(MethodEntry)
@@ -26,12 +26,14 @@ Places Texts
 	Counted.Places.First is Table + "2xi64>) : !llvm.array<2 x i64>" and Foreign.Places.Length is 6
 	Counted.Places(1) is Filling.First and Counted.Places(3).StartsWith("    %f0 = func.constant @")
 	Counted.Places.Last is "  }" and Counted.Places(Counted.Places.Length - 3).EndsWith(" 1 : i64")
-	mutable fills = List(Mutable(Text))
-	mutable count = 0
+	mutable active = List(Mutable(EmitFunction))
 	for functions
 		if value.IsForeign is false
-			fills = fills + Place(value, count)
-			count = count + 1
+			active.Add(value)
+	mutable fills = List(Mutable(Text))
+	for at, line in active.Length, Place(active(at), at)
+		fills.Add(line)
+	count = active.Length
 	size = (count, 1).Maximum * 2
 	table = Table + size + "xi64>) : !llvm.array<" + size + " x i64>"
 	(List(Text) + table) + Filling + fills + ("    %count = arith.constant " + count + " : i64") + Returning
