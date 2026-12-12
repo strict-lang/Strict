@@ -46,7 +46,11 @@ CheckRenamed slow
 	Write("Topmost", Top(6))
 	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "RenamedWithCaller")
 	CheckMentioned
+	CheckInput
 	CheckTwoRepos.CheckAll
+CheckInput slow
+	Write("Reader", ("has logger", "Run", "\tlogger.Log(\"read \" + Process.Input)"))
+	CheckTests.CheckPass(CheckTests.RunTests("run " + Folder + "/Reader.strict", Limited), "read", "ServedInput")
 CheckMentioned slow
 	Write("Duration", Name("Number", "number + first"))
 	CheckTests.CheckPass(Test("Duration"), "All tests passed", "WarmMentioned")

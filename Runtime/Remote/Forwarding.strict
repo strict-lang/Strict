@@ -8,6 +8,7 @@ constant Missing = Forwarding("Compiler/output/Missing", Nowhere)
 constant Dropped = -3
 constant NoPort = 0
 constant StartSeconds = 3
+constant NoInput = (" <NUL", " </dev/null")
 constant NoClaim = ""
 constant Unserved = Error("NotServed")
 constant Ended = Error("RequestEnded")
@@ -121,7 +122,7 @@ IsForwarded(arguments Texts) Boolean
 Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
 	isWindows = Process.OperatingSystem is "Windows"
-	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot)
+	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot) + NoInput(isWindows then 0 else 1)
 	home = TypeSource.Absolute(root)
 	command = "/c \"cd /d \"" + home.Replace("/", "\\") + "\" && \"" + executable + "\"" + served + "\""
 	nohup = "-c \"cd '" + home + "' && nohup '" + executable + "'" + served + " &\""
