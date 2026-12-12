@@ -6,6 +6,7 @@ constant Stopped = " (stopped, "
 constant Runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
 constant Late = TestCounts("Test passed: a\nTest failed: b\n" + Line + " (300 ms)", 2, Runners)
 constant Ended = TestCounts("Test failed: b\n" + Line + Stopped + "the rest", 1, Runners)
+constant Nested = "Test failed: a in Run at A.strict:line 1\n1 tests failed in A.strict\nTest failed: b in B at B.strict:line 2\n1 tests failed in C"
 Count(start Text) Number
 	Late.Count("Test passed: ") is 1 and Late.Count("Test") is 3
 	Late.Count("Other") is 0
@@ -36,5 +37,16 @@ Summary(path Text) Text
 	slow = Count("Test too slow: ")
 	if slow is 0
 		return Execute.Summary(exitCode, path, true, 0, 0, Started)
-	failed = IsStopped then Count("Test failed: ") + Count("Test error: ") + slow else exitCode
+	failed = IsStopped then Failures.Length + Count("Test error: ") + slow else exitCode
 	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)
+Failures Texts
+	TestCounts(Nested, 1, Runners).Failures is ("Test failed: b in B at B.strict:line 2")
+	TestCounts("Test failed: a in A at A.strict:line 1\n1 tests failed in A.strict", 1, Runners).Failures.Length is 1
+	mutable runs = List(Mutable(Text))
+	for output.Lines
+		if value.StartsWith("Test ") is false and value.IndexOf(" tests ") > 0
+			runs.Add(value.Split(" in ").Last)
+	nested = runs.Slice(0, (runs.Length - 1).Clamp(0, runs.Length))
+	for output.Lines
+		if value.StartsWith("Test failed: ") and value.Split(" at ").Last.Split(":line ").First is not in nested
+			value

@@ -119,14 +119,14 @@ Told(output Text) Text
 	Intermediates.Told("clang failed\nError: NotBuilt\n\tat A in B:line 1\n4s: FAILED") is Stackless
 	Intermediates.Told("Test failed: a\nTest passed: b") is ", it ended with: Test failed: a"
 	Intermediates.Told("Test failed: a\nb\nc\nd\ne\nf\ng") is ", it ended with: Test failed: a | b | c | d | e | f | g"
+	Intermediates.Told(TestCounts.Nested).StartsWith(", it ended with: Test failed: b")
 	if output.Trim is ""
 		return ""
-	mutable failed = List(Mutable(Text))
+	failed = TestCounts(output, 1, List(TypeEntry)).Failures
 	mutable lines = List(Mutable(Text))
 	for output.Trim.Lines
-		if value.StartsWith("Test failed: ")
-			failed.Add(value)
-		else if value.TrimStart.StartsWith("at ") is false and value.StartsWith("Test passed: ") is false
+		isTest = value.StartsWith("Test failed: ") or value.StartsWith("Test passed: ")
+		if isTest is false and value.TrimStart.StartsWith("at ") is false
 			lines.Add(value)
 	start = (lines.Length - 6).Clamp(0, lines.Length)
 	", it ended with: " + Text.Combine(failed + lines.Slice(start, lines.Length - start), " | ")
