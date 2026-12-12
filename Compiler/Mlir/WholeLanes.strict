@@ -41,7 +41,7 @@ Widths Texts
 	width = "    %ww = arith.fptosi " + Width + " : f64 to i64"
 	(width, "    %wwz = arith.constant 0 : i64", "    %wwp = arith.cmpi sgt, %ww, %wwz : i64")
 Input(read Number) Texts
-	Blurring.Input(0).First is "    %t8wl0a = llvm.getelementptr %context[13] : (!llvm.ptr) -> !llvm.ptr, f64"
+	Blurring.Input(0).First is "    %t8wl0a = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, f64"
 	call = WholeCall(function, Kernel.Call)
 	kind = WholeFunction(Kernel.Callee).Kinds(read)
 	name = call.Temp("wl" + read)
