@@ -8224,16 +8224,22 @@
     func.call @strict_gc_card(%slot) : (!llvm.ptr) -> ()
     return
   }
+  // a target outside the heap (a literal text, the shared empty list) has no count, its container is not located
   func.func private @strict_rc_written_now(%slot: !llvm.ptr) attributes {llvm.passthrough = ["alwaysinline"]} {
-    %zero = arith.constant 0 : i64
     %up = arith.constant 1 : i32
     %word = llvm.load %slot : !llvm.ptr -> i64
     %target = func.call @strict_rc_target(%word) : (i64) -> i64
     %lastSlot = llvm.mlir.addressof @strict_rc_pinned_last : !llvm.ptr
     %last = llvm.load %lastSlot : !llvm.ptr -> i64
     %isNew = arith.cmpi ne, %target, %last : i64
-    %isTarget = arith.cmpi ne, %target, %zero : i64
-    %counting = arith.andi %isTarget, %isNew : i1
+    %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %topSlot = llvm.mlir.addressof @strict_gc_top : !llvm.ptr
+    %top = llvm.load %topSlot : !llvm.ptr -> i64
+    %offset = arith.subi %target, %base : i64
+    %heapSize = arith.subi %top, %base : i64
+    %inHeap = arith.cmpi ult, %offset, %heapSize : i64
+    %counting = arith.andi %inHeap, %isNew : i1
     cf.cond_br %counting, ^count, ^done
   ^count:
     %container = func.call @strict_rc_container(%slot) : (!llvm.ptr) -> i64
