@@ -1,5 +1,7 @@
+has Known Dictionary(Number, Number) = Dictionary(Number, Number)
 constant Found = 42
 constant Missing = -1
+constant Sharers = 2000
 LookupAllocatedText Number
 	CheckDictionary.LookupAllocatedText is Found
 	first = "ab" + "cd"
@@ -16,3 +18,72 @@ HasZeroAndNegativeZero Boolean
 	CheckDictionary.HasZeroAndNegativeZero
 	dict = Dictionary(Number, Number).Add(0, Found)
 	0 is in dict and dict(0) is Found and -1 * 0 is not in dict
+IsSetInPlace Boolean
+	CheckDictionary.IsSetInPlace
+	Fill(8) is Dictionary((0, 4), (1, 5), (2, 6), (3, 7))
+Fill(count Number) Dictionary(Number, Number)
+	CheckDictionary.Fill(2).Length is 2
+	mutable dict = Dictionary(Number, Number)
+	for count
+		dict(index % 4) = index
+	dict
+IsAddedInPlace Boolean
+	CheckDictionary.IsAddedInPlace
+	Grow(3) is Dictionary((0, 1), (1, 2), (2, 3))
+Grow(count Number) Dictionary(Number, Number)
+	CheckDictionary.Grow(1).Length is 1
+	mutable dict = Dictionary(Number, Number)
+	for count
+		dict.Add(index, index + 1)
+	dict
+IsAliasKept Boolean
+	CheckDictionary.IsAliasKept
+	mutable dict = Dictionary(Number, Number)
+	mutable kept = dict
+	for 3
+		kept = dict
+		dict.Add(index, index)
+	kept.Length is 2 and dict.Length is 3
+IsPassedKept Boolean
+	CheckDictionary.IsPassedKept
+	mutable dict = Dictionary(Number, Number).Add(0, 0)
+	grown = Grown(dict)
+	dict.Add(1, 1)
+	grown.Length is 2 and 9 is in grown and 1 is not in grown and 9 is not in dict
+Grown(given Dictionary(Number, Number)) Dictionary(Number, Number)
+	CheckDictionary.Grown(Dictionary(Number, Number)).Length is 1
+	given.Add(9, 9)
+IsMemberKept Boolean
+	CheckDictionary.IsMemberKept
+	mutable dict = Dictionary(Number, Number)
+	mutable held = CheckDictionary(dict)
+	for 3
+		held = CheckDictionary(dict)
+		dict.Add(index, index)
+	held.Known.Length is 2 and dict.Length is 3
+IsListedKept Boolean
+	CheckDictionary.IsListedKept
+	mutable dict = Dictionary(Number, Number)
+	mutable listed = List(CheckDictionary)
+	for 3
+		listed = listed + CheckDictionary(dict)
+		dict.Add(index, index)
+	listed(0).Known.Length is 0 and listed(2).Known.Length is 2 and dict.Length is 3
+IsAfterLoopKept Boolean
+	CheckDictionary.IsAfterLoopKept
+	mutable dict = Dictionary(Number, Number)
+	for 4
+		dict.Add(index, index)
+	after = dict
+	dict.Add(9, 9)
+	after.Length is 4 and dict.Length is 5
+IsPoolShared Boolean
+	CheckDictionary.IsPoolShared
+	shared = Dictionary(Number, Number).Add(-1, 0)
+	Sizes(shared).Sum is Sharers * 3 and shared.Length is 1
+Sizes(shared Dictionary(Number, Number)) Numbers
+	CheckDictionary.Sizes(Dictionary(Number, Number)).Length is Sharers
+	for Sharers
+		mutable local = shared
+		local.Add(index, index)
+		local.Length + shared.Length

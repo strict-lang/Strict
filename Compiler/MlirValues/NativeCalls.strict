@@ -14,6 +14,7 @@ constant DictionaryGet = "    %t2k = func.call @strict_dictionary_get(%t2m, %t2a
 constant ValueTraced = ("    %t2tw = llvm.mlir.addressof @wNamed_Run_0 : !llvm.ptr", "    %t2twl = arith.constant 0 : i64", "    %t2r = func.call @strict_trace(%t2k, %t2tw, %t2twl) : (f64, !llvm.ptr, i64) -> f64", ResultStore)
 constant GettingLines = KeyFunctions + DictionaryGet + ValueTraced
 constant Listing = NativeCalls(Texts, 1)
+constant Grew = NativeCalls(Ownership.Growing, 6).Keying("strict_dictionary_add", ("%m", "%k", "%v"), Ownership.Paired)
 constant Texts = Helpers.Texts
 constant Search = Helpers.Search
 constant LengthCall = Helpers.LengthCall
@@ -38,13 +39,15 @@ Key(kind Text) Text
 	Layout(function).Represent(pair.Length > 0 then pair(0) else kinds.ElementKind(kinds.ElementKind(short)))
 Keying(helper Text, operands Texts, kind Text) Texts
 	NativeCalls(Texts, 2).Keying("f", ("%m", "%k"), "Dictionary(Text, Text)").Last.IndexOf("trace(%t2k") > 0
+	Grew(2).IndexOf("@strict_dictionary_add_owned(") > 0
 	memory = Memory(function, position)
 	functions = EmitKeys(kind)
 	hash = memory.Constant(memory.Temp("h"), functions(0), "(f64) -> i64")
 	equal = memory.Constant(memory.Temp("e"), functions(1), "(f64, f64) -> f64")
 	arguments = Text.Combine(operands + memory.Temp("h") + memory.Temp("e"), ", ")
 	types = Text.Combine(Temps(position).ArgumentTypes(operands.Length), ", ")
-	call = "    " + memory.Temp("k") + " = func.call @" + helper + "(" + arguments + ") : (" + types
+	named = Ownership(function).Grower(position, helper)
+	call = "    " + memory.Temp("k") + " = func.call @" + named + "(" + arguments + ") : (" + types
 	traced = memory.Trace(memory.Temp("k"), memory.Temp("r"), "strict_trace")
 	(hash, equal, call + ", (f64) -> i64, (f64, f64) -> f64) -> f64") + traced
 Element(kind Text) Text

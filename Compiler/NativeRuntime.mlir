@@ -16071,7 +16071,36 @@
     %pair = func.call @strict_list_add_owned(%single, %value) : (f64, f64) -> f64
     return %pair : f64
   }
-  func.func private @strict_dictionary_add(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
+  func.func private @strict_dictionary_add(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %shared = arith.constant false
+    %result = func.call @strict_dictionary_adding(%dictionary, %key, %value, %hash, %equal, %shared) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_dictionary_add_owned(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %owned = arith.constant true
+    %result = func.call @strict_dictionary_adding(%dictionary, %key, %value, %hash, %equal, %owned) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_dictionary_set(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %shared = arith.constant false
+    %result = func.call @strict_dictionary_setting(%dictionary, %key, %value, %hash, %equal, %shared) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_dictionary_set_owned(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %owned = arith.constant true
+    %result = func.call @strict_dictionary_setting(%dictionary, %key, %value, %hash, %equal, %owned) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64, i1) -> f64
+    return %result : f64
+  }
+  func.func private @strict_dictionary_append(%dictionary: f64, %pair: f64, %owned: i1) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    cf.cond_br %owned, ^grow, ^add
+  ^grow:
+    %grown = func.call @strict_list_add_owned(%dictionary, %pair) : (f64, f64) -> f64
+    return %grown : f64
+  ^add:
+    %added = func.call @strict_list_add(%dictionary, %pair) : (f64, f64) -> f64
+    return %added : f64
+  }
+  func.func private @strict_dictionary_adding(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %owned: i1) -> f64 {
     %none = arith.constant -1 : i64
     %position = func.call @strict_dictionary_find(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
     %found = arith.cmpi ne, %position, %none : i64
@@ -16083,10 +16112,10 @@
     return %error : f64
   ^append:
     %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
-    %result = func.call @strict_list_add(%dictionary, %pair) : (f64, f64) -> f64
+    %result = func.call @strict_dictionary_append(%dictionary, %pair, %owned) : (f64, f64, i1) -> f64
     return %result : f64
   }
-  func.func private @strict_dictionary_set(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
+  func.func private @strict_dictionary_setting(%dictionary: f64, %key: f64, %value: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64, %owned: i1) -> f64 {
     %none = arith.constant -1 : i64
     %nothing = arith.constant 0.0 : f64
     %position = func.call @strict_dictionary_find(%dictionary, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
@@ -16116,7 +16145,7 @@
     func.call @strict_gc_written(%newIndexSlot) : (!llvm.ptr) -> ()
     cf.br ^done(%written : f64)
   ^append:
-    %appended = func.call @strict_list_add(%dictionary, %pair) : (f64, f64) -> f64
+    %appended = func.call @strict_dictionary_append(%dictionary, %pair, %owned) : (f64, f64, i1) -> f64
     cf.br ^done(%appended : f64)
   ^done(%result: f64):
     return %result : f64

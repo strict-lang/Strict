@@ -17,7 +17,18 @@ constant OuterRemade = (InstructionEntry.Named(InstructionType.LoadVariableToReg
 constant RemadeReturned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "moved"), InstructionEntry.Return(7))
 constant Rebuilding = OuterMade + OuterRemade + RemadeReturned
 constant RebuiltFunction = EmitFunction((EmitFunction.Shape, Outer), Outer, MethodEntry("Run", List(MemberEntry), "None", Rebuilding))
+constant Growers = ("strict_dictionary_add", "strict_dictionary_set")
+constant Paired = "Strict/Dictionary(Number, Number)"
+constant Adding = InstructionEntry.Invoke(4, (Paired, "Add", Paired, "key", "value"), (2, 3), 1)
+constant Started = (InstructionEntry(InstructionType.LoadConstantToRegister, Paired, (0, 6, -1, 0)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "seen"))
+constant Read = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "seen"), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1))
+constant Added = Read + (InstructionEntry.LoadNumber(2, 1), InstructionEntry.LoadNumber(3, 2), Adding, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "seen"))
+constant Growth = Started + Added + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "seen")
+constant Growing = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Growth + InstructionEntry.Return(5)))
+constant Shared = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Growth + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "kept")))
 IsOwned(name Text, depth = 0, seed = "") Boolean
+	Ownership(Growing).IsOwned("seen")
+	Ownership(Shared).IsOwned("seen") is false
 	Ownership(Copying).IsOwned("moved") is false
 	Ownership(OwnedSlot.Delaying.function).IsReread(3, "held")
 	Ownership(OwnedSlot.Rewriting.function).IsSafeRead(3, "moved")
@@ -43,7 +54,8 @@ IsContained(name Text, depth = 0, seed = "") Boolean
 		if value.kind is in KindFacts.NameSteps and value.texts(0) is name
 			isLoad = value.kind is InstructionType.LoadVariableToRegister
 			isSeed = seed is not "" and Load(index, value.payload(0)) is seed
-			if (isLoad then IsSafeRead(index, name) else isSeed or IsFresh(function, index, value.payload(0), depth)) is false
+			isOwn = isSeed or Grown(KindFacts(function).Writer(index, value.payload(0))) is name
+			if (isLoad then IsSafeRead(index, name) else isOwn or IsFresh(function, index, value.payload(0), depth)) is false
 				return false
 	true
 IsFresh(inspected EmitFunction, at Number, register Number, depth Number) Boolean
@@ -106,7 +118,26 @@ IsLeaked(at Number, register Number) Boolean
 		if entry.payload(value) is register
 			isTaken = true
 	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
-	isTaken and returned is not in FreshSlots.Scalars and FreshSlots(function).IsCall(at, 0) is false
+	isGrown = PayloadDecoder(entry).Instance is register and Grown(at) is not ""
+	isTaken and isGrown is false and returned is not in FreshSlots.Scalars and FreshSlots(function).IsCall(at, 0) is false
+Grown(at Number) Text
+	Ownership(Growing).Grown(6) is "seen"
+	Ownership(Growing).Grown(2) is ""
+	steps = function.method.instructions
+	if at < 0 or steps(at).kind is not InstructionType.Invoke
+		return ""
+	entry = steps(at)
+	helper = Helpers(function, at).Helper(entry.texts(0), entry.texts(1), PayloadDecoder(entry).ArgumentCount)
+	after = at + 1 < steps.Length and steps(at + 1).kind is InstructionType.CheckError then at + 2 else at + 1
+	stored = after < steps.Length then steps(after) else entry
+	name = Load(at, PayloadDecoder(entry).Instance)
+	isStored = stored.kind is InstructionType.StoreRegisterToVariable and stored.payload(0) is entry.payload(0)
+	helper is in Growers and isStored and stored.texts(0) is name then name else ""
+Grower(at Number, helper Text) Text
+	Ownership(Growing).Grower(6, "strict_dictionary_add") is "strict_dictionary_add_owned"
+	Ownership(Shared).Grower(6, "strict_dictionary_add") is "strict_dictionary_add"
+	grown = Grown(at)
+	grown is not "" and IsOwned(grown) then helper + "_owned" else helper
 Load(at Number, register Number) Text
 	Ownership(Dying.Seeding).Load(1, 0) is "start"
 	Ownership(Dying.Seeding).Load(4, 0) is "listResult0"
