@@ -16,18 +16,17 @@ UInt(number Number, size Number) ByteEncoder
 	ByteEncoder(result)
 SevenBit(number Number) ByteEncoder
 	ByteEncoder(1, 2).SevenBit(300).bytes is (1, 2, 172, 2)
-	mutable result = bytes
-	mutable rest = number
-	for (rest / SevenBitBase).Floor > 0 then SevenBitLength(rest) else 1
-		result = result + (rest < SevenBitBase then rest else rest % SevenBitBase + SevenBitBase)
-		rest = (rest / SevenBitBase).Floor
-	ByteEncoder(result)
+	SevenBits(List(Number) + number)
 SevenBits(numbers Numbers) ByteEncoder
 	ByteEncoder(List(Number)).SevenBits((1, 300)).bytes is (1, 172, 2)
-	mutable encoder = ByteEncoder(bytes)
+	ByteEncoder(9).SevenBits((127, 128, 16384)).bytes is (9, 127, 128, 1, 128, 128, 1)
+	mutable result = List(Mutable(Number))
 	for numbers
-		encoder = encoder.SevenBit(value)
-	encoder
+		mutable rest = value
+		for SevenBitLength(value)
+			result.Add(rest < SevenBitBase then rest else rest % SevenBitBase + SevenBitBase)
+			rest = (rest / SevenBitBase).Floor
+	ByteEncoder(bytes + result)
 Integers Numbers
 	ByteEncoder(1, 172, 2).Integers is (1, 300)
 	mutable integers = List(Mutable(Number))

@@ -10,7 +10,10 @@ constant Promoting = CodegenStamp("Compiler/output/Promoting")
 Built Text slow
 	Output.Built is Output.Built
 	Output.Built is not Output.Hashed
-	Sum(Inputs, HashCode(Current(Process.Current.executable)).number % Range)
+	Sum(Inputs, ExecutableHash)
+ExecutableHash Number slow
+	Output.ExecutableHash < Range
+	HashCode(Current(Process.Current.executable)).number % Range
 Inputs Texts slow
 	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Inputs
 	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
@@ -22,12 +25,20 @@ Inputs Texts slow
 		files = files + Directory.Files(root + "/" + value, "*.strict") + Directory.Files(native, "*.c")
 		files = files + Directory.Files(native, "*.h")
 	files
-Sum(files Texts, start Number) Text slow
+Sum(files Texts, start Number, hashes = Dictionary(Text, Number)) Text slow
 	Output.Sum(List(Text), 5) is "5"
+	Output.Sum(Output.Inputs, 0, Output.Hashes(Output.Inputs)) is Output.Sum(Output.Inputs, 0)
+	known = hashes.Length is 0 then Hashes(files) else hashes
 	mutable sum = start
 	for files
-		sum = (sum + HashCode(value + "|" + File(value).ReadText).number % Range) % Range
+		sum = (sum + known(value)) % Range
 	sum to Text
+Hashes(files Texts) Dictionary(Text, Number) slow
+	Output.Hashes(List(Text)).Length is 0
+	mutable hashes = Dictionary(Text, Number)
+	for files
+		hashes(value) = HashCode(value + "|" + File(value).ReadText).number % Range
+	hashes
 FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
@@ -42,7 +53,7 @@ Hashed Text slow
 Sources Texts slow
 	"./Compiler/MlirValues/Equality.strict" is in CodegenStamp(".").Sources
 	"./Compiler/MlirFacts/Traits.strict" is in CodegenStamp(".").Sources
-	"./Compiler/MlirLoops/SerialCall.strict" is in CodegenStamp(".").Sources
+	"./Compiler/MlirLoops/Cost.strict" is in CodegenStamp(".").Sources
 	"./Compiler/NativeRuntime.mlir" is not in CodegenStamp(".").Sources
 	"./Compiler/Checks/CheckAudit.strict" is not in CodegenStamp(".").Sources
 	"./Bytecode/FileCheck.strict" is not in CodegenStamp(".").Sources
@@ -72,10 +83,11 @@ Pending(path Text) slow
 	File("Compiler/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
-		File(root + "/obj/Strict.codegen.pending").Write(Hashed)
-		File(root + "/obj/Strict.sources.pending").Write(Built)
-		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0))
-		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources, 0))
+		known = Hashes(Inputs)
+		File(root + "/obj/Strict.codegen.pending").Write(Sum(Sources, 0, known))
+		File(root + "/obj/Strict.sources.pending").Write(Sum(Inputs, ExecutableHash, known))
+		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
+		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources, 0, known))
 Promote(executable Text) slow
 	Directory.Create("Compiler/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
