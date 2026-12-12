@@ -3,6 +3,7 @@ constant Kept = "/obj/Strict.folders"
 constant Depth = 8
 constant Outside = CodeTree("Compiler/output/Missing")
 constant Ignored = "Examples/ProjectRule/Debug"
+constant Shadowed = "Compiler/output/Shadowed"
 Folders Texts slow
 	CodeTree("./Math").Folders is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in CodeTree("./Examples").Folders and "." is in CodeTree(".").Folders
@@ -15,15 +16,17 @@ Folders Texts slow
 	Collect(SeenList)
 SeenList Texts slow
 	Outside.SeenList is ("+.")
+	Directory.Create(Shadowed) is not Error and CodeTree(Shadowed).SeenList is ("+.")
+	File(Shadowed + Kept).ReadLines.Last is "-."
+	CodeTree(Shadowed).Remember("./.gitignore 1", "+.") is not Error and CodeTree(Shadowed).SeenList is ("+.")
+	File(Shadowed + Kept).ReadLines.Last is "-."
 	rules = Rules
 	stamp = rules + " " + File(rules).Modified
 	kept = Recall(stamp)
 	seen = rules is "" then List(Text) + "-." else Seen(List(Text) + ".", kept)
-	if Tracking.Unknown is in seen or "-." is in seen
-		return Seen(List(Text) + ".", List(Text), true)
-	if seen is not kept
+	if rules is not "" and seen is not kept and Tracking.Unknown is not in seen
 		Remember(stamp, seen)
-	seen
+	"-." is in seen or Tracking.Unknown is in seen then Seen(List(Text) + ".", List(Text), true) else seen
 SeenFolders Texts slow
 	"." is in CodeTree(".").SeenFolders
 	for SeenList
