@@ -81,7 +81,7 @@ strict build Examples/Sum.strict android  arm64-v8a shared library and assets in
 strict build Examples/Sum.strict ios      arm64 iOS static archive and assets in Release/iOS (native packages need Xcode)
 strict build Examples/Sum.strict ios simulator  the same for the iOS Simulator of this Mac
 strict build Examples/Sum.strict full     remove all obj/ folders in Examples, then build everything again
-strict build full                         the same for strict, its install also has to pass `check .` of the sibling repositories
+strict build full                         the same for strict, its install also has to pass `check .` of the sibling repositories (issues in files git shows as uncommitted there are listed, not counted)
 strict build Examples/Sum.strict fast     quick build here: GPU loops run on the CPU, no Release (refused for NeuralNetworks and games)
 strict build Policy.strict library        Policy.dll (.so, .dylib) exporting the public methods for C and C#, plus Policy.cs
 strict build Games/App/App.strict         a windowed program goes into Games/App/Release with its Content (macOS: a signed .app)

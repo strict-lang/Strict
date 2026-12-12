@@ -1,0 +1,36 @@
+has folder Text
+has issues Texts
+constant GitDir = "Compiler/output/SiblingGit"
+constant GitReady = Directory.Create(GitDir) is not Error and Process.RunTool("git", "init -q " + GitDir).exitCode is 0
+constant Edited = GitReady and File(GitDir + "/Asking/Edited.strict").Write("Go Number\n\t1") is not Error
+constant EditedIssue = "./Asking/Edited.strict:line 2: CharacterCountMustBeWithinLimit: 186 > 120"
+constant CommittedIssue = "./Search/Kept.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120"
+Pending Texts slow
+	Edited and SiblingIssues(GitDir, (EditedIssue, CommittedIssue)).Pending is (EditedIssue)
+	SiblingIssues("Compiler/output/Missing", List(Text) + CommittedIssue).Pending.Length is 0
+	changed = Uncommitted
+	for issues
+		if Path(value) is in changed
+			value
+IsRefused(exitCode Number) Boolean slow
+	Edited and SiblingIssues(GitDir, List(Text) + EditedIssue).IsRefused(1) is false
+	SiblingIssues(GitDir, (EditedIssue, CommittedIssue)).IsRefused(1)
+	SiblingIssues(GitDir, List(Text)).IsRefused(1)
+	SiblingIssues(GitDir, List(Text) + CommittedIssue).IsRefused(0) is false
+	pending = exitCode is 0 then List(Text) else Pending
+	if pending.Length > 0
+		logger.Log("check " + folder + ", not counted in uncommitted files: " + Text.Combine(pending, " "))
+	exitCode is not 0 and (issues.Length is 0 or (issues - pending).Length > 0)
+Uncommitted Texts slow
+	Edited and "Asking/Edited.strict" is in SiblingIssues(GitDir, List(Text)).Uncommitted
+	status = Process.RunTool("git", "-C \"" + folder + "\" status --porcelain -uall")
+	for status.exitCode is 0 then status.Output.Lines else List(Text)
+		if value.Length > 3
+			value.Substring(3).Split(" -> ").Last
+Path(issue Text) Text
+	SiblingIssues(".", List(Text)).Path(EditedIssue) is "Asking/Edited.strict"
+	SiblingIssues(".", List(Text)).Path("Test failed: Go is 1 in Go at Search/A.strict:line 3 (1 ms)") is "Search/A.strict"
+	SiblingIssues(".", List(Text)).Path("Error: Failed") is ""
+	parts = issue.Split(":line ")
+	file = parts.First.Split(" ").Last
+	parts.Length is 1 then "" else file.StartsWith("./") then file.Substring(2) else file

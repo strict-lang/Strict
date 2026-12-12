@@ -25,8 +25,10 @@ SiblingRefusal Text slow
 		return ""
 	repos = ExistingSiblings
 	for Process.RunTools(Intermediates.Shell, SiblingCommands(repos, target), SiblingSeconds, repos)
-		if value.exitCode is not 0 and IsNewFailure(repos(index), value.Output + value.error)
-			return SiblingReport(repos(index), value.Output + value.error)
+		output = value.Output + value.error
+		issues = SiblingIssues("../" + repos(index), value.exitCode is 0 then List(Text) else IssuesOf(output))
+		if issues.IsRefused(value.exitCode) and IsNewFailure(repos(index), output)
+			return SiblingReport(repos(index), output)
 	""
 ExistingSiblings Texts
 	"Missing" is not in Missing.ExistingSiblings
