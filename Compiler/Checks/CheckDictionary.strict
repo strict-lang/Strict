@@ -18,6 +18,10 @@ HasZeroAndNegativeZero Boolean
 	CheckDictionary.HasZeroAndNegativeZero
 	dict = Dictionary(Number, Number).Add(0, Found)
 	0 is in dict and dict(0) is Found and -1 * 0 is not in dict
+IsNegativeZeroPrintedZero Boolean
+	CheckDictionary.IsNegativeZeroPrintedZero
+	zero = ("-1" to Number) * 0
+	zero is 0 and 1 / zero < 0 and zero to Text is "0"
 IsSetInPlace Boolean
 	CheckDictionary.IsSetInPlace
 	Fill(8) is Dictionary((0, 4), (1, 5), (2, 6), (3, 7))

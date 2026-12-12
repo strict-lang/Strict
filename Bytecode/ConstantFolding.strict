@@ -23,6 +23,7 @@ Fold(node Node) Node
 	Limits.Fold(Limit).text is "3"
 	Limits.Fold(Node("Binary", "*", (Limit, Two))).text is "6"
 	Limits.Fold(Node("Binary", "/", (Limit, Node("Number", "0")))).Kind is "Binary"
+	Limits.Fold(Node("Binary", "*", (Node("Number", "0"), Node("Number", "-1")))).Kind is "Binary"
 	Limits.Fold(Node("Binary", "+", (Node("Identifier", "x"), Two))).Kind is "Binary"
 	negated = Negate(Constant(node))
 	if negated.Kind is not "Binary" or negated.text is not in ("+", "-", "*", "/", "%")
@@ -31,7 +32,8 @@ Fold(node Node) Node
 	right = Fold(negated.children(1))
 	if left.Kind is not "Number" or right.Kind is not "Number" or right.text is in ("0", "-0")
 		return Append(negated, left, right)
-	Node("Number", Calculate(negated.text, left.text to Number, right.text to Number) to Text)
+	folded = Calculate(negated.text, left.text to Number, right.text to Number)
+	folded is 0 and 1 / folded < 0 then Append(negated, left, right) else Node("Number", folded to Text)
 Append(binary Node, list Node, element Node) Node
 	Limits.Fold(Parser(Tokenizer("List(Number) + 0 + 2").Tokens).Parse) to Text is "(0, 2)"
 	Limits.Append(Plus, Parser(Tokenizer("List(Text)").Tokens).Parse, Two).Kind is "Binary"

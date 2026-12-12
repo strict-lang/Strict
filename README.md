@@ -286,6 +286,7 @@ for words
 	counts(value) = (value is in counts then counts(value) else 0) + 1
 ```
 There are no other collections: List and Dictionary pick their internal representation at runtime from how they are used.
+A Number key is found by its exact 64 bits: `-1 * 0` is 0 and prints `0`, but as a key it is not the entry stored under `0`.
 
 ## for as a value
 The last line of a method is its result and a `for` is an expression: the values of its body are collected into a list, which becomes a Text, a Number or a Boolean when the method returns one. Every path gives a value of the declared type: an `if` without `else` or an assignment at the end (`MethodMustHaveAResult`), another type in a `return`, a branch or a `for` (`ReturnTypeMismatch`) and another type given to a mutable (`ReassignmentTypeMismatch`) do not compile.

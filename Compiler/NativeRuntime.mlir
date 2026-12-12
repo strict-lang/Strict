@@ -18452,11 +18452,7 @@
     %isWhole = arith.andi %isInteger, %isExact : i1
     %digitLimit = arith.constant 1.0e15 : f64
     %isShort = arith.cmpf olt, %absolute, %digitLimit : f64
-    %numberBits = arith.bitcast %number : f64 to i64
-    %negativeZeroBits = arith.constant -9223372036854775808 : i64
-    %isSigned = arith.cmpi ne, %numberBits, %negativeZeroBits : i64
-    %isShortWhole = arith.andi %isWhole, %isShort : i1
-    %isDigits = arith.andi %isShortWhole, %isSigned : i1
+    %isDigits = arith.andi %isWhole, %isShort : i1
     cf.cond_br %isDigits, ^whole, ^classify
   // whole numbers below 1e15 print as their digits with %.15g too: written directly, no printf and strtod round trip
   ^whole:
