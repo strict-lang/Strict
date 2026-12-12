@@ -43,7 +43,7 @@ CheckRestored slow
 		return Error("TimeNotRestored: the check needs a copy that keeps the time")
 	CheckTests.CheckFail(Test(Single + " unit"), "1 tests failed", "RestoredTime")
 CopyTime(source Text, target Text) slow
-	if File(target).Exists is false
+	if File(target).Exists is false and Directory.Exists(target) is false
 		File(target).Write("kept")
 	command = "(Get-Item '" + target + "').LastWriteTimeUtc = (Get-Item '" + source + "').LastWriteTimeUtc"
 	if Process.RunTool("powershell", "-NoProfile -Command \"" + command + "\"").exitCode is not 0
