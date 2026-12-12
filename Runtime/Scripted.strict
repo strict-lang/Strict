@@ -2,6 +2,8 @@ has code Text
 constant Path = "./Scratch.strict"
 constant Loop = Scripted("for Range(17, 32)\n  logger.Log(value)")
 constant Doubling = Scripted("has number\nlet twice = Twice(number)\nlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2")
+constant Counting = Scripted("has logger Logger\nmutable count = 0\nRun slow\n\tcount = Next\n\tlogger.Log(count)\nNext Number\n\tcount + 1")
+constant Summing = Scripted("mutable total = 0\ntotal = total + 1")
 constant Doubled = "has number\nhas logger\nRun\n\tlet twice = Twice(number)\n\tlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2"
 constant Given = ("value", "index", "outer", "arguments", "logger")
 constant Declaring = ("let", "mutable", "constant", "has")
@@ -53,13 +55,22 @@ Owner(lines Texts, at Number) Text
 	Doubling.Owner(Doubling.Lines, 2) is "run"
 	Doubling.Owner(Doubling.Lines, 4) is "method"
 	Loop.Owner(Loop.Lines, 1) is "run"
+	Counting.Owner(Counting.Lines, 1) is "member" and Summing.Owner(Summing.Lines, 0) is "run"
 	mutable top = at
 	for at
 		top = lines(top).StartsWith("\t") then top - 1 else top
-	isMember = lines(top).StartsWith("has ") or lines(top).StartsWith("constant ")
+	isField = lines(top).StartsWith("mutable ") and RunHeader(lines) is not ""
+	isMember = lines(top).StartsWith("has ") or lines(top).StartsWith("constant ") or isField
 	isUpper = lines(top).Length > 0 then lines(top)(0) is not lines(top)(0).Lower else false
 	isHeader = top + 1 < lines.Length then isUpper and lines(top + 1).StartsWith("\t") else false
 	isMember then "member" else isHeader then "method" else "run"
+RunHeader(lines Texts) Text
+	Counting.RunHeader(Counting.Lines) is "Run slow" and Summing.RunHeader(Summing.Lines) is ""
+	Scripted("Run(arguments Texts)\n\t1").RunHeader(Scripted("Run(arguments Texts)\n\t1").Lines) is "Run(arguments Texts)"
+	for lines
+		if value is "Run" or value.StartsWith("Run(") or value.StartsWith("Run ")
+			return value
+	""
 Pick(owner Text, lines = List(Text)) Texts
 	Doubling.Pick("member") is ("has number")
 	Doubling.Pick("method") is ("Twice(count Number) Number", "\tcount * 2")
@@ -115,6 +126,7 @@ LinesOf(members Texts, lines = List(Text)) Texts
 	Loop.LinesOf(List(Text) + "logger") is ("has logger", "Run", "\tfor Range(17, 32)", "\t\tlogger.Log(value)")
 	Doubling.LinesOf(List(Text) + "logger") is Doubled.Split("\n")
 	Scripted("Run\n\t1").LinesOf(List(Text)) is ("Run", "\t1")
+	Counting.LinesOf(List(Text)) is Counting.Lines
 	items = lines.Length > 0 then lines else Lines
 	mutable result = Pick("member", items)
 	for members
@@ -126,15 +138,18 @@ Members(root Text, lines = List(Text)) Texts slow
 	for Want(lines)
 		if File(root + "/" + value.Capitalize + ".strict").Exists or File(value.Capitalize + ".strict").Exists
 			value
+Pass(arguments Texts, lines Texts) List(VmValue)
+	Counting.Pass(("run", "a.strict", "x"), Counting.Lines).Length is 0
+	Scripted("").Pass(("run", "a.strict", "x"), ("Run(arguments Texts)", "\t1")).Length is 1
+	start = IsCode(arguments) then 3 else 2
+	for Range(start, RunHeader(lines).StartsWith("Run(") then arguments.Length else start)
+		VmValue.OfText(arguments(value))
 RanWith(arguments Texts, root Text, cache Answer, path = "") Answer slow
 	Scripted("").RanWith(List(Text), ".", Answer.Character.Stamped(Time.Now)).mentions.Length is 2
 	raw = Lines
 	lines = LinesOf(Members(root, raw), raw)
 	if lines.Length is 0
 		return Answer(cache, code = 1)
-	mutable texts = List(Mutable(VmValue))
-	for Range(IsCode(arguments) then 3 else 2, arguments.Length)
-		texts.Add(VmValue.OfText(arguments(value)))
-	next = cache.script.RanLines(lines, texts, root, logger, path)
+	next = cache.script.RanLines(lines, Pass(arguments, lines), root, logger, path)
 	clean = next.code is 0 then next else ScriptCache(next, code = 0)
 	Answer(cache, code = next.code, Types = next.resolvedTypes, script = clean)
