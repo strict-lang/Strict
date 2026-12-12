@@ -17,7 +17,7 @@ Lines Texts slow
 	File(Missing).ReadLines
 Count(path Text) Number slow
 	MissingFiles.Count(Missing) is Gone
-	MissingFiles.Count("Any.strict") > 5
+	MissingFiles.Count("README.md") > 5
 	mutable count = 0
 	for File(path).ReadLines
 		count = count + 1
