@@ -8,55 +8,67 @@ constant Folders = ("Compiler/output/Fixed", "Compiler/output/Fixed/Compiler", "
 constant IsPrepared = Fixpoint.IsMade(Folders)
 Refusal(stage Text) Text slow
 	Other.Refusal("") is "" and Sample.Refusal("0") is ""
-	Sample.Refusal("").IndexOf(Intermediates.Staging) > 0
-	if Path(executable).FileName.RemoveExtension.text is not "strict" or stage is "0"
+	Fixpoint(Sample.executable, Sample.target, true).Refusal("0").Length > 0
+	File(Sample.Module).Write("c") is not Error and Sample.Refusal("").IndexOf(Intermediates.Staging) > 0
+	File(Sample.Proven).Write("a") is not Error and File(Sample.Module).Write("a") is not Error
+	Sample.Refusal("").IndexOf(Intermediates.Staging) < 0
+	if Path(executable).FileName.RemoveExtension.text is not "strict" or stage is "0" and isFull is false
 		return ""
 	started = Process.Elapsed
-	results = Alongside(GateChecks(target, executable, isFull))
+	gate = GateChecks(target, executable, isFull)
+	if IsProven
+		logger.Log("Same module as the last fixpoint (" + Proven + "), no second stage")
+		return Prove("", Alongside(gate, false))
+	results = Alongside(gate, true)
 	built = results.First
 	proving = Intermediates.Locally(Later(2), Intermediates.Proving)
 	ran = built.exitCode is 0 then Process.RunTool(Intermediates.Shell, proving) else built
 	Phases.Report("Second stage built and tested", started)
 	if ran.exitCode is 0
-		return Prove(Settle, results)
+		return Prove(Settle, results.Slice(1, results.Length - 1))
 	logger.Log((ran.Output + ran.error).Trim)
 	step = built.exitCode is 0 then Intermediates.Proving else Intermediates.Staging
 	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
 Prove(refused Text, results List(ProcessResult)) Text slow
 	Sample.Prove("refused", List(ProcessResult)) is "refused"
 	gate = GateChecks(target, executable, isFull)
-	failed = refused is "" then gate.Judge(results.Slice(1, results.Length - 1)) else gate.Stop("")
+	failed = refused is "" then gate.Judge(results) else gate.Stop("")
 	failed is "" then refused else target + " fails " + failed + ", " + executable + " stays"
 Settle Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
 	Sample.Settle is "" and File(Sample.Earlier(1)).Exists is false
 	File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nc") is not Error
 	Sample.Settle.IndexOf("reaches no fixpoint") > 0
-	if IsSame(1)
-		return Clear
+	if IsSame(Earlier(1))
+		return Clear(1)
 	Note(1)
 	started = Process.Elapsed
 	third = Stage(Later(2), 3)
 	Phases.Report("Third stage built", started)
-	if third.exitCode is 0 and IsSame(2)
+	if third.exitCode is 0 and IsSame(Earlier(2))
 		File(target).Delete
 		File(Later(2)).Rename(target)
-		return Clear
+		return Clear(2)
 	logger.Log(third.exitCode is 0 then Differing(2) else (third.Output + third.error).Trim)
 	target + " reaches no fixpoint, stage 3 is not what stage 2 emitted, " + executable + " stays"
-Clear Text slow
+Clear(stage Number) Text slow
 	IsPrepared and File(Sample.Earlier(2)).Write("a") is not Error
-	Sample.Clear is "" and File(Sample.Earlier(2)).Exists is false
+	Sample.Clear(2) is "" and File(Sample.Earlier(2)).Exists is false
+	File(Sample.Proven).ReadText is "a"
+	File(Proven).Delete
+	File(Earlier(stage)).Rename(Proven)
 	for (Earlier(1), Earlier(2), Later(2), Later(3))
 		File(value).Delete
 	""
-Alongside(gate GateChecks) List(ProcessResult) slow
-	IsPrepared and Sample.Alongside(GateChecks("no.exe")).First.exitCode is not 0
-	Sample.Alongside(GateChecks("no.exe")).Length is (Intermediates.IsWindows then 7 else 1)
+Alongside(gate GateChecks, isStaged Boolean) List(ProcessResult) slow
+	IsPrepared and Sample.Alongside(GateChecks("no.exe"), true).First.exitCode is not 0
+	Sample.Alongside(GateChecks("no.exe"), true).Length is (Intermediates.IsWindows then 7 else 1)
+	Sample.Alongside(GateChecks("no.exe"), false).Length is (Intermediates.IsWindows then 6 else 0)
 	checks = Intermediates.IsWindows then gate.Commands else List(Text)
 	labels = Intermediates.IsWindows then gate.Chosen else List(Text)
-	staging = List(Text) + Prepare(target, 2) + checks
-	ToolRunner(Intermediates.Shell).Waves(staging, Intermediates.CommandBytes, List(Text) + "Second stage" + labels)
+	staging = isStaged then List(Text) + Prepare(target, 2) else List(Text)
+	staged = isStaged then List(Text) + "Second stage" else List(Text)
+	ToolRunner(Intermediates.Shell).Waves(staging + checks, Intermediates.CommandBytes, staged + labels)
 Stage(builder Text, stage Number) ProcessResult slow
 	IsPrepared and File(Sample.Module).Write("a") is not Error
 	Sample.Stage("Compiler/output/Fixed/missing.exe", 2).exitCode is not 0
@@ -68,13 +80,26 @@ Prepare(builder Text, stage Number) Text slow
 	if File(Module).Exists
 		File(Module).Rename(Earlier(stage - 1))
 	Intermediates.Locally(builder, Intermediates.Staging).Replace("STRICT_STAGE=2", "STRICT_STAGE=" + stage)
-IsSame(stage Number) Boolean slow
-	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
-	Sample.IsSame(1) and Sample.IsSame(2) is false
-	File(Sample.Module).Write("a\nc") is not Error and Sample.IsSame(1) is false
-	if File(Earlier(stage)).Exists is false or File(Module).Exists is false
+IsProven Boolean slow
+	IsPrepared and File(Sample.Proven).Write("a") is not Error and File(Sample.Module).Write("a") is not Error
+	Sample.IsProven
+	File(Sample.Module).Write("b") is not Error and Sample.IsProven is false
+	File(Sample.Module).Write("a") is not Error and File(Folders(1) + "/NativeRuntime.mlir").Write("x") is not Error
+	Sample.IsProven is false
+	if File(Proven).Exists is false or File(Module).Exists is false
 		return false
-	File(Earlier(stage)).Length is File(Module).Length and File(Earlier(stage)).ReadText is File(Module).ReadText
+	proven = File(Proven).Modified
+	for CodegenStamp(Root).Inputs
+		if value.EndsWith(".strict") is false and File(value).Modified >= proven
+			return false
+	IsSame(Proven)
+IsSame(earlier Text) Boolean slow
+	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
+	Sample.IsSame(Sample.Earlier(1)) and Sample.IsSame(Sample.Earlier(2)) is false
+	File(Sample.Module).Write("a\nc") is not Error and Sample.IsSame(Sample.Earlier(1)) is false
+	if File(earlier).Exists is false or File(Module).Exists is false
+		return false
+	File(earlier).Length is File(Module).Length and File(earlier).ReadText is File(Module).ReadText
 Note(stage Number) slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nc") is not Error
 	Sample.Note(1) is not Error and File(Sample.Module + ".differs").ReadText.StartsWith("stage 2 emits")
@@ -104,8 +129,15 @@ Difference(first Texts, second Texts) Text
 Module Text
 	Sample.Module is "Compiler/output/Fixed/Compiler/obj/Strict.mlir"
 	Fixpoint("strict.exe", "strict.new.exe").Module is "./Compiler/obj/Strict.mlir"
+	Root + "/Compiler/obj/Strict.mlir"
+Root Text
+	Sample.Root is "Compiler/output/Fixed"
+	Fixpoint("strict.exe", "strict.new.exe").Root is "."
 	folder = Path(executable).PathOnly.text
-	(folder is "" then "." else folder) + "/Compiler/obj/Strict.mlir"
+	folder is "" then "." else folder
+Proven Text
+	Sample.Proven is "Compiler/output/Fixed/Compiler/obj/Strict.proven.mlir"
+	Module.Replace(".mlir", ".proven.mlir")
 Earlier(stage Number) Text
 	Sample.Earlier(1) is "Compiler/output/Fixed/Compiler/obj/Strict.stage1.mlir"
 	Module.Replace(".mlir", ".stage" + stage + ".mlir")
