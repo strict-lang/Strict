@@ -868,7 +868,8 @@
     %located = func.call @strict_program_joined(%path) : (f64) -> f64
     %quoted = func.call @strict_text_concat(%prefixed, %located) : (f64, f64) -> f64
     %program = func.call @strict_text_concat(%quoted, %quoteSpaceText) : (f64, f64) -> f64
-    %called = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
+    %listed = func.call @strict_text_concat(%program, %arguments) : (f64, f64) -> f64
+    %called = func.call @strict_input_command(%listed) : (f64) -> f64
     %toOutput = func.call @strict_text_concat(%called, %outputText) : (f64, f64) -> f64
     %withOutput = func.call @strict_text_concat(%toOutput, %outputPath) : (f64, f64) -> f64
     %toError = func.call @strict_text_concat(%withOutput, %errorText) : (f64, f64) -> f64

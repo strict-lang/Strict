@@ -887,10 +887,8 @@
     %result = func.call @strict_text_sealed(%name) : (!llvm.ptr) -> f64
     return %result : f64
   }
-  func.func private @strict_inherited_file(%name: !llvm.ptr) -> !llvm.ptr {
-    %write = arith.constant 1073741824 : i32
+  func.func private @strict_inherited_file(%name: !llvm.ptr, %access: i32, %disposition: i32) -> !llvm.ptr {
     %share = arith.constant 3 : i32
-    %always = arith.constant 2 : i32
     %normal = arith.constant 128 : i32
     %count = arith.constant 1 : i64
     %size = arith.constant 24 : i64
@@ -904,7 +902,7 @@
     %inheritSlot = llvm.getelementptr %attributes[16] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %inherit, %inheritSlot : i32, !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
-    %handle = llvm.call @CreateFileA(%name, %write, %share, %attributes, %always, %normal, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
+    %handle = llvm.call @CreateFileA(%name, %access, %share, %attributes, %disposition, %normal, %null) : (!llvm.ptr, i32, i32, !llvm.ptr, i32, i32, !llvm.ptr) -> !llvm.ptr
     return %handle : !llvm.ptr
   }
   // holds the file exclusively until File.Delete or the end of this process, Windows deletes it then; a file just
@@ -1136,6 +1134,22 @@
     func.call @strict_gc_resume(%entry) : (!llvm.ptr) -> ()
     return %waited : i32
   }
+  // the console input unless a ToolOptions input file waits for this tool (strict_tool_input)
+  func.func private @strict_tool_stdin(%console: !llvm.ptr) -> !llvm.ptr {
+    %none = arith.constant 0 : i64
+    %inputSlot = llvm.mlir.addressof @strict_tool_input : !llvm.ptr
+    %inputBits = llvm.load %inputSlot : !llvm.ptr -> i64
+    %isPiped = arith.cmpi ne, %inputBits, %none : i64
+    cf.cond_br %isPiped, ^open, ^done(%console : !llvm.ptr)
+  ^open:
+    %inputName = llvm.inttoptr %inputBits : i64 to !llvm.ptr
+    %read = arith.constant -2147483648 : i32
+    %existing = arith.constant 3 : i32
+    %file = func.call @strict_inherited_file(%inputName, %read, %existing) : (!llvm.ptr, i32, i32) -> !llvm.ptr
+    cf.br ^done(%file : !llvm.ptr)
+  ^done(%handle: !llvm.ptr):
+    return %handle : !llvm.ptr
+  }
   func.func private @strict_process_execute(%path: f64, %arguments: f64, %seconds: f64) -> f64 {
     %count = arith.constant 1 : i64
     %startupSize = arith.constant 104 : i64
@@ -1170,8 +1184,10 @@
     %startedAt = func.call @strict_clock() : () -> f64
     %lock = llvm.mlir.addressof @strict_process_lock : !llvm.ptr
     llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
-    %output = func.call @strict_inherited_file(%outputName) : (!llvm.ptr) -> !llvm.ptr
-    %error = func.call @strict_inherited_file(%errorName) : (!llvm.ptr) -> !llvm.ptr
+    %write = arith.constant 1073741824 : i32
+    %always = arith.constant 2 : i32
+    %output = func.call @strict_inherited_file(%outputName, %write, %always) : (!llvm.ptr, i32, i32) -> !llvm.ptr
+    %error = func.call @strict_inherited_file(%errorName, %write, %always) : (!llvm.ptr, i32, i32) -> !llvm.ptr
     %startupWords = arith.constant 13 : i64
     %startup = llvm.alloca %startupWords x i64 : (i64) -> !llvm.ptr
     %startupZero = arith.constant 0 : i32
@@ -1179,7 +1195,8 @@
     llvm.store %startupLength, %startup : i32, !llvm.ptr
     %flagsSlot = llvm.getelementptr %startup[60] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %useHandles, %flagsSlot : i32, !llvm.ptr
-    %input = llvm.call @GetStdHandle(%inputHandle) : (i32) -> !llvm.ptr
+    %console = llvm.call @GetStdHandle(%inputHandle) : (i32) -> !llvm.ptr
+    %input = func.call @strict_tool_stdin(%console) : (!llvm.ptr) -> !llvm.ptr
     %inputSlot = llvm.getelementptr %startup[80] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %input, %inputSlot : !llvm.ptr, !llvm.ptr
     %outputSlot = llvm.getelementptr %startup[88] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1195,6 +1212,12 @@
     func.call @strict_tool_environment(%toolShare, %null) : (i64, !llvm.ptr) -> ()
     %closedOutput = llvm.call @CloseHandle(%output) : (!llvm.ptr) -> i32
     %closedError = llvm.call @CloseHandle(%error) : (!llvm.ptr) -> i32
+    %piped = llvm.icmp "ne" %input, %console : !llvm.ptr
+    cf.cond_br %piped, ^closeInput, ^inputClosed
+  ^closeInput:
+    %closedInput = llvm.call @CloseHandle(%input) : (!llvm.ptr) -> i32
+    cf.br ^inputClosed
+  ^inputClosed:
     llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
     %failed = arith.cmpi eq, %started, %noFlags : i32
     cf.cond_br %failed, ^notStarted, ^running

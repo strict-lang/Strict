@@ -44,7 +44,12 @@ Limits ToolOptions
 	if call.Arguments.Length < 3
 		return ToolOptions
 	given = call.Arguments(2)
-	ToolOptions(given.Member(0).number, Hosted(call).TextsOf(given.Member(1)), given.Member(2).number)
+	labels = Hosted(call).TextsOf(given.Member(1))
+	ToolOptions(given.Member(0).number, labels, given.Member(2).number, given.Member(3).text, given.Member(4).text)
+Evaluate(code Text, options ToolOptions) Text
+	HostedProcess(Batching).Evaluate("Directory.Current", ToolOptions(folder = "Runtime")).EndsWith("Runtime")
+	HostedProcess(Batching).Evaluate("Process.Input", ToolOptions(input = "piped")) is "piped"
+	Process.RunToolBatch("strict", List(Text) + ("-c logger.Log(" + code + ")"), options).First.Output.Trim
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	process = Process(call.Instance.Member(0).text)

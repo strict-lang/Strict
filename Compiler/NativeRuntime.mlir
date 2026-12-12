@@ -21127,7 +21127,7 @@
   ^defaults:
     %defSec = arith.constant 600.0 : f64
     %defZero = arith.constant 0 : i64
-    %defRes = func.call @strict_process_runtools_limited(%self, %name, %arguments, %defSec, %zero, %defZero) : (f64, f64, f64, f64, f64, i64) -> f64
+    %defRes = func.call @strict_process_runtools_limited(%self, %name, %arguments, %defSec, %zero, %defZero, %zero, %zero) : (f64, f64, f64, f64, f64, i64, f64, f64) -> f64
     return %defRes : f64
   ^fields:
     %ptr = func.call @strict_ptr(%options) : (f64) -> !llvm.ptr
@@ -21137,18 +21137,23 @@
     %limPtr = llvm.getelementptr %ptr[2] : (!llvm.ptr) -> !llvm.ptr, f64
     %limF = llvm.load %limPtr : !llvm.ptr -> f64
     %lim = arith.fptosi %limF : f64 to i64
-    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %sec, %lbl, %lim) : (f64, f64, f64, f64, f64, i64) -> f64
+    %folderPtr = llvm.getelementptr %ptr[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %folder = llvm.load %folderPtr : !llvm.ptr -> f64
+    %inputPtr = llvm.getelementptr %ptr[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    %input = llvm.load %inputPtr : !llvm.ptr -> f64
+    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %sec, %lbl, %lim, %folder, %input) : (f64, f64, f64, f64, f64, i64, f64, f64) -> f64
     return %res : f64
   }
   func.func private @strict_process_runtools(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64) -> f64 {
     %noLimit = arith.constant 0 : i64
-    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %seconds, %labels, %noLimit) : (f64, f64, f64, f64, f64, i64) -> f64
+    %none = arith.constant 0.0 : f64
+    %res = func.call @strict_process_runtools_limited(%self, %name, %arguments, %seconds, %labels, %noLimit, %none, %none) : (f64, f64, f64, f64, f64, i64, f64, f64) -> f64
     return %res : f64
   }
-  func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64) -> f64 {
+  func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64, %folder: f64, %input: f64) -> f64 {
     func.call @strict_gc_release() : () -> ()
     %zero = arith.constant 0.0 : f64
-    %size = arith.constant 72 : i64
+    %size = arith.constant 88 : i64
     %count = func.call @strict_list_length(%arguments) : (f64) -> f64
     %results = func.call @strict_list_new(%count, %zero) : (f64, f64) -> f64
     %items = func.call @strict_list_items(%results) : (f64) -> !llvm.ptr
@@ -21174,10 +21179,85 @@
     %activeSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
     %zeroActive = arith.constant 0 : i64
     llvm.store %zeroActive, %activeSlot : i64, !llvm.ptr
+    %folderSlot = llvm.getelementptr %context[9] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %folder, %folderSlot : f64, !llvm.ptr
+    %inputSlot = llvm.getelementptr %context[10] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %input, %inputSlot : f64, !llvm.ptr
     %ran = func.call @strict_parallel(%body, %context, %lines) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
     llvm.call @free(%context) : (!llvm.ptr) -> ()
     %filled = func.call @strict_list_filled(%results, %count) : (f64, f64) -> f64
     return %filled : f64
+  }
+  // ToolOptions folder and input: the tool starts in that folder (joined to the one of this thread) and reads the input
+  // text from a temporary file as its standard input (strict_tool_input, opened by each platform's execute)
+  llvm.mlir.global internal thread_local @strict_tool_input(0 : i64) : i64
+  func.func private @strict_process_runtool_in(%self: f64, %name: f64, %line: f64, %seconds: f64, %folder: f64, %input: f64) -> f64 {
+    %none = arith.constant 0 : i64
+    %zero = arith.constant 0.0 : f64
+    %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
+    %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
+    %isFolderSet = arith.cmpf one, %folder, %zero : f64
+    %isInputSet = arith.cmpf one, %input, %zero : f64
+    %folderText = arith.select %isFolderSet, %folder, %empty : f64
+    %inputText = arith.select %isInputSet, %input, %empty : f64
+    %folderLength = func.call @strict_text_long(%folderText) : (f64) -> f64
+    %inputLength = func.call @strict_text_long(%inputText) : (f64) -> f64
+    %hasFolder = arith.cmpf ogt, %folderLength, %zero : f64
+    %hasInput = arith.cmpf ogt, %inputLength, %zero : f64
+    %ownSlot = llvm.mlir.addressof @strict_folder : !llvm.ptr
+    %inputSlot = llvm.mlir.addressof @strict_tool_input : !llvm.ptr
+    %oldFolder = llvm.load %ownSlot : !llvm.ptr -> i64
+    cf.cond_br %hasFolder, ^place, ^given
+  ^place:
+    %joined = func.call @strict_folder_joined(%folder) : (f64) -> f64
+    %joinedName = func.call @strict_text_ptr(%joined) : (f64) -> !llvm.ptr
+    %joinedBits = llvm.ptrtoint %joinedName : !llvm.ptr to i64
+    llvm.store %joinedBits, %ownSlot : i64, !llvm.ptr
+    cf.br ^given
+  ^given:
+    cf.cond_br %hasInput, ^write, ^run(%zero : f64)
+  ^write:
+    %inputPath = func.call @strict_temp_file() : () -> f64
+    %written = func.call @strict_file_writetext(%inputPath, %input) : (f64, f64) -> f64
+    %inputName = func.call @strict_named(%inputPath) : (f64) -> !llvm.ptr
+    %inputBits = llvm.ptrtoint %inputName : !llvm.ptr to i64
+    llvm.store %inputBits, %inputSlot : i64, !llvm.ptr
+    cf.br ^run(%inputPath : f64)
+  ^run(%path: f64):
+    %result = func.call @strict_process_runtool(%self, %name, %line, %seconds) : (f64, f64, f64, f64) -> f64
+    llvm.store %oldFolder, %ownSlot : i64, !llvm.ptr
+    llvm.store %none, %inputSlot : i64, !llvm.ptr
+    cf.cond_br %hasInput, ^remove, ^done
+  ^remove:
+    %removed = func.call @strict_file_delete(%path) : (f64) -> f64
+    cf.br ^done
+  ^done:
+    return %result : f64
+  }
+  llvm.mlir.global internal constant @strict_input_redirect("\04\00\00\00\00\00\00\00\04\00\00\00\00\00\00\00 < \22\00") : !llvm.array<21 x i8>
+  // a shell command reading the ToolOptions input file (Posix processes start through sh)
+  func.func private @strict_input_command(%command: f64) -> f64 {
+    %none = arith.constant 0 : i64
+    %inputSlot = llvm.mlir.addressof @strict_tool_input : !llvm.ptr
+    %inputBits = llvm.load %inputSlot : !llvm.ptr -> i64
+    %isPiped = arith.cmpi ne, %inputBits, %none : i64
+    cf.cond_br %isPiped, ^redirect, ^done(%command : f64)
+  ^redirect:
+    %redirectTextLengths = llvm.mlir.addressof @strict_input_redirect : !llvm.ptr
+    %redirectText = llvm.getelementptr %redirectTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %redirect = func.call @strict_bits(%redirectText) : (!llvm.ptr) -> f64
+    %quoteTextLengths = llvm.mlir.addressof @strict_quote : !llvm.ptr
+    %quoteText = llvm.getelementptr %quoteTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %quote = func.call @strict_bits(%quoteText) : (!llvm.ptr) -> f64
+    %inputName = llvm.inttoptr %inputBits : i64 to !llvm.ptr
+    %inputText = func.call @strict_text_from(%inputName) : (!llvm.ptr) -> f64
+    %redirecting = func.call @strict_text_concat(%command, %redirect) : (f64, f64) -> f64
+    %named = func.call @strict_text_concat(%redirecting, %inputText) : (f64, f64) -> f64
+    %redirected = func.call @strict_text_concat(%named, %quote) : (f64, f64) -> f64
+    cf.br ^done(%redirected : f64)
+  ^done(%result: f64):
+    return %result : f64
   }
   func.func private @strict_process_tools(%context: !llvm.ptr, %start: i64, %end: i64) -> f64 {
     %one = arith.constant 1 : i64
@@ -21197,6 +21277,10 @@
     %limitSlot = llvm.getelementptr %context[7] : (!llvm.ptr) -> !llvm.ptr, i64
     %limit = llvm.load %limitSlot : !llvm.ptr -> i64
     %activeSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %folderSlot = llvm.getelementptr %context[9] : (!llvm.ptr) -> !llvm.ptr, f64
+    %folder = llvm.load %folderSlot : !llvm.ptr -> f64
+    %inputSlot = llvm.getelementptr %context[10] : (!llvm.ptr) -> !llvm.ptr, f64
+    %input = llvm.load %inputSlot : !llvm.ptr -> f64
     %zeroLim = arith.constant 0 : i64
     %hasLimit = arith.cmpi sgt, %limit, %zeroLim : i64
     %labelCount = func.call @strict_list_length(%labels) : (f64) -> f64
@@ -21232,7 +21316,7 @@
     %at = arith.sitofp %index : i64 to f64
     %line = func.call @strict_list_get(%arguments, %at) : (f64, f64) -> f64
     %begun = func.call @strict_clock() : () -> f64
-    %result = func.call @strict_process_runtool(%self, %name, %line, %seconds) : (f64, f64, f64, f64) -> f64
+    %result = func.call @strict_process_runtool_in(%self, %name, %line, %seconds, %folder, %input) : (f64, f64, f64, f64, f64, f64) -> f64
     cf.cond_br %hasLimit, ^release, ^storeRes
   ^release:
     %oldActive = llvm.atomicrmw sub %activeSlot, %one acq_rel : !llvm.ptr, i64
