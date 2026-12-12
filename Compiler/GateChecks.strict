@@ -12,11 +12,10 @@ constant SlowBytes = 2e10
 constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant CoreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant IsSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), CoreCount, GpuMemory.HostTotal)
-Refusal Text slow
-	Missing.Refusal.StartsWith("CheckHomes (1 of 6 run)") or Intermediates.IsWindows is false
-	if Intermediates.IsWindows is false
-		return ""
-	for ToolRunner(Intermediates.Shell).Waves(Commands, Intermediates.CommandBytes, Chosen)
+Judge(results List(ProcessResult)) Text slow
+	Missing.Judge(List(ProcessResult) + ProcessResult(0, "", "")) is ""
+	Missing.Judge((ProcessResult(0, "", ""), ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
+	for results
 		if value.exitCode is not 0
 			return Stop(Report(index, value.Output + value.error))
 	Stop(isFull then SiblingRefusal else "")

@@ -12,18 +12,20 @@ Refusal(stage Text) Text slow
 	if Path(executable).FileName.RemoveExtension.text is not "strict" or stage is "0"
 		return ""
 	started = Process.Elapsed
-	built = Stage(target, 2)
+	results = Alongside(GateChecks(target, executable, isFull))
+	built = results.First
 	proving = Intermediates.Locally(Later(2), Intermediates.Proving)
 	ran = built.exitCode is 0 then Process.RunTool(Intermediates.Shell, proving) else built
 	Phases.Report("Second stage built and tested", started)
 	if ran.exitCode is 0
-		return Prove(Settle)
+		return Prove(Settle, results)
 	logger.Log((ran.Output + ran.error).Trim)
 	step = built.exitCode is 0 then Intermediates.Proving else Intermediates.Staging
 	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
-Prove(refused Text) Text slow
-	Sample.Prove("refused") is "refused"
-	failed = refused is "" then GateChecks(target, executable, isFull).Refusal else ""
+Prove(refused Text, results List(ProcessResult)) Text slow
+	Sample.Prove("refused", List(ProcessResult)) is "refused"
+	gate = GateChecks(target, executable, isFull)
+	failed = refused is "" then gate.Judge(results.Slice(1, results.Length - 1)) else gate.Stop("")
 	failed is "" then refused else target + " fails " + failed + ", " + executable + " stays"
 Settle Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
@@ -48,15 +50,24 @@ Clear Text slow
 	for (Earlier(1), Earlier(2), Later(2), Later(3))
 		File(value).Delete
 	""
+Alongside(gate GateChecks) List(ProcessResult) slow
+	IsPrepared and Sample.Alongside(GateChecks("no.exe")).First.exitCode is not 0
+	Sample.Alongside(GateChecks("no.exe")).Length is (Intermediates.IsWindows then 7 else 1)
+	checks = Intermediates.IsWindows then gate.Commands else List(Text)
+	labels = Intermediates.IsWindows then gate.Chosen else List(Text)
+	staging = List(Text) + Prepare(target, 2) + checks
+	ToolRunner(Intermediates.Shell).Waves(staging, Intermediates.CommandBytes, List(Text) + "Second stage" + labels)
 Stage(builder Text, stage Number) ProcessResult slow
 	IsPrepared and File(Sample.Module).Write("a") is not Error
 	Sample.Stage("Compiler/output/Fixed/missing.exe", 2).exitCode is not 0
 	File(Sample.Earlier(1)).ReadText is "a" and File(Sample.Module).Exists is false
+	Process.RunTool(Intermediates.Shell, Prepare(builder, stage))
+Prepare(builder Text, stage Number) Text slow
+	IsPrepared and Sample.Prepare("a.exe", 3).IndexOf("STRICT_STAGE=3") > 0
 	File(Earlier(stage - 1)).Delete
 	if File(Module).Exists
 		File(Module).Rename(Earlier(stage - 1))
-	command = Intermediates.Locally(builder, Intermediates.Staging).Replace("STRICT_STAGE=2", "STRICT_STAGE=" + stage)
-	Process.RunTool(Intermediates.Shell, command)
+	Intermediates.Locally(builder, Intermediates.Staging).Replace("STRICT_STAGE=2", "STRICT_STAGE=" + stage)
 IsSame(stage Number) Boolean slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
 	Sample.IsSame(1) and Sample.IsSame(2) is false
