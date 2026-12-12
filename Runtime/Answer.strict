@@ -25,14 +25,15 @@ constant LoggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
+	Answer(Character, stamps = Dictionary(("./Number.strict", 5))).Stamped(Time.Now).stamps("./Number.strict") is 5
 	pruned = DropStamps(UnusedGenerated)
 	mutable stamped = pruned.stamps
 	mutable noted = pruned.mentions
 	mutable signed = pruned.signs
 	for files
-		stamp = File(value).Modified < started then BinarySources.Stamp(value) else -1
-		if value is in stamped then stamped(value) is not stamp or stamp < 0 else true
-			stamped(value) = stamp
+		isLate = File(value).Modified >= started
+		if isLate or value is not in stamped
+			stamped(value) = isLate then -1 else BinarySources.Stamp(value)
 			noted(value) = SourceFiles(".").Mention(value)
 			signed(value) = Sign(value)
 	Answer(pruned, stamps = stamped, mentions = noted, signs = signed)
