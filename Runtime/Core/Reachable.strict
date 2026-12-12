@@ -1,0 +1,36 @@
+has types List(TypeEntry)
+constant Reader = MethodEntry("Read", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/File", "ReadLines", "Strict/List(Text)"), List(Number), -1))
+constant Calling = MethodEntry("Call", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/T", "Read", "None"), List(Number), -1))
+constant Reading = List(TypeEntry) + TypeEntry("Strict/T", List(MemberEntry), (Calling, Reader))
+constant Keeping = List(TypeEntry) + TypeEntry(Reading.First, members = List(MemberEntry) + MemberEntry("Read", "Strict/Number", List(InstructionEntry), true))
+constant Used = List(TypeEntry) + TypeEntry("Strict/U", List(MemberEntry), List(MethodEntry) + Calling) + Keeping
+From(start MethodEntry, named Dictionary(Text, List(MethodEntry))) List(MethodEntry)
+	Reachable(Reading).From(Calling, Reachable(Reading).Named) is (Calling, Reader)
+	Reachable(Reading).From(Reader, Reachable(Reading).Named) is (Reader)
+	Reachable(Used).From(Calling, Reachable(Used).Named) is (Calling)
+	mutable seen = Dictionary(Text, Number)
+	mutable queue = List(Mutable(MethodEntry)) + start
+	mutable position = 0
+	for as long as position < queue.Length
+		for Calls(queue(position))
+			if value is not in seen and value is in named
+				seen(value) = 1
+				queue = queue + named(value)
+		position = position + 1
+	queue
+Named Dictionary(Text, List(MethodEntry))
+	Reachable(Reading).Named("T.Read") is (Reader)
+	"T.Read" is not in Reachable(Used).Named
+	mutable named = Dictionary(Text, List(MethodEntry))
+	for type, method in types, type.methods
+		isBorrowed = type.Name is not types.First.Name and type.ConstantSlot(method) >= 0
+		name = TypeEntry.ShortName(type.Name) + "." + method.Name
+		if isBorrowed is false
+			named(name) = name is in named then named(name) + method else List(MethodEntry) + method
+	named
+Calls(method MethodEntry) Texts
+	Reachable(Reading).Calls(Calling) is ("T.Read")
+	Reachable(Reading).Calls(Reader) is ("File.ReadLines")
+	for method.instructions
+		if value.kind is InstructionType.Invoke and value.texts.Length > 1
+			TypeEntry.ShortName(value.texts(0)) + "." + value.texts(1)
