@@ -36,6 +36,10 @@ Grow(count Number) Dictionary(Number, Number)
 	for count
 		dict.Add(index, index + 1)
 	dict
+IsDictionaryListed Boolean
+	CheckDictionary.IsDictionaryListed
+	listed = List(Dictionary(Number, Number)) + Grow(2)
+	listed.Length is 1 and listed(0).Length is 2
 IsAliasKept Boolean
 	CheckDictionary.IsAliasKept
 	mutable dict = Dictionary(Number, Number)

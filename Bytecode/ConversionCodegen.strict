@@ -178,12 +178,14 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	Plain.IsElement("List(List(Number))", Pixels, CodeBlock.Empty.Declare("pixels", "List(Number)"))
 	Plain.IsElement("List(Numbers)", ValueCodegen.One, CodeBlock.Empty) is false
 	Plain.IsElement("List(Numbers)", Pixels, CodeBlock.Empty.Declare("pixels", "List(Number)"))
+	Plain.IsElement("List(Dictionary(Text, Text))", Pixels, CodeBlock.Empty.Declare("pixels", "Dictionary(Text, Text)"))
 	types = values.inference.types
 	isSpelled = collection.StartsWith("List(") and collection.IndexOf(",") < 0
 	element = isSpelled then collection.Substring(5, collection.Length - 6) else types.ElementType(collection)
-	isListElement = ListFits(types).IsList(element) or types.IsPlural(types.ValueOf(element))
+	fits = ListFits(types)
+	isListElement = fits.IsList(element) or element.StartsWith("Dictionary(") or types.IsPlural(types.ValueOf(element))
 	type = values.TypeOf(operand, block)
-	isListElement and (type is element or ListFits(types).IsList(type) and ListFits(types).IsWidened(type, element))
+	isListElement and (type is element or fits.IsList(type) and fits.IsWidened(type, element))
 Textual(node Node, block CodeBlock) Node
 	Kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Kind"))), CodeBlock.Empty).text is "to"
 	Kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, ValueCodegen.One)), CodeBlock.Empty).text is "1"

@@ -10,6 +10,7 @@ constant InCharacters = Scope(("value", "outer"), ("Character", "Text"))
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoShapes, NoShapes, NoShapes), NoShapes)
 constant Limits = (Scope(List(Text) + "Limit", List(Text) + "3"), NoShape)
 constant Sampled = TypeInference(KnownTypes.Sample, Limits)
+constant Keyed = Parser(Tokenizer("List(Dictionary(Number, Count))").Tokens).Parse
 constant NoNode = Node("Identifier", "x")
 constant ToText = Node("Binary", "to", (NoNode, Node("Identifier", "Text")))
 constant Pairs = Parser(Tokenizer("Dictionary((1, \"a\"))").Tokens).Parse
@@ -56,13 +57,14 @@ TypeOf(node Node, scope Scope, own Scope) Text
 	Scaling.TypeOf(Parser(Tokenizer("p.x").Tokens).Parse, Paired, NoShape) is "y"
 	NoInference.TypeOf(Node("Number", "1"), NoShape, NoShape) is "Number"
 	NoInference.TypeOf(Node("Type", "A"), NoShape, NoShape) is "A"
+	Sampled.TypeOf(Keyed, NoShape, NoShape) is "List(Dictionary(Number, Count))"
 	NoInference.TypeOf(Parser(Tokenizer("(\"a\", \"b\", \"c\")(1)").Tokens).Parse, NoShape, NoShape) is "Text"
 	if node.Kind is in ("Number", "Text", "Boolean", "Type")
 		return node.Kind is "Type" then node.text else node.Kind
 	if node.Kind is "Identifier"
 		return IdentifierType(node.text, scope, own)
 	if node.Kind is "Call"
-		return node.text is "List" then ConstructedType(node.children(0)) + "s" else Call(node, scope, own)
+		return Call(node, scope, own)
 	if node.Kind is "Index"
 		return types.ElementType(TypeOf(node.children(0), scope, own))
 	node.Kind is in ("Member", "MethodCall") then MemberCallType(node, scope, own) else OperatorType(node, scope, own)
@@ -76,11 +78,14 @@ ConstructedType(node Node) Text
 	NoInference.ConstructedType(Node("Call", "Mutable", (Node("Identifier", "Text"), NoNode))) is "Text"
 	Sampled.TypeOf(Parser(Tokenizer("List(List(Count))").Tokens).Parse, NoShape, NoShape) is "Countss"
 	Sampled.ConstructedType(Parser(Tokenizer("List(Counts)").Tokens).Parse) is "Countss"
+	Sampled.ConstructedType(Keyed) is "List(Dictionary(Number, Count))"
 	if node.Kind is not "Call" or node.text is not in ("Mutable", "List")
-		return node.text
+		return node.text is "Dictionary" and node.Kind is "Call" then node to Text else node.text
 	inner = ConstructedType(node.children(0))
 	if node.text is "Mutable"
 		return inner
+	if inner.IndexOf("(") > 0
+		return "List(" + inner + ")"
 	node.children(0).Kind is "Call" or types.IsPlural(inner) or types.IsKnown(inner) then inner + "s" else node.text
 IdentifierType(name Text, scope Scope, current Scope) Text
 	NoInference.MemberCallType(Node("Member", "+", (ToText, ToText)), NoShape, NoShape) is "Unknown"
@@ -112,6 +117,8 @@ Call(node Node, scope Scope, current Scope) Text
 	if node.text is "Dictionary" and node.children.Length > 0
 		pair = node.children(0).Kind is "List" then node.children(0).children else node.children
 		return "Dictionary(" + TypeOf(pair(0), scope, current) + ", " + TypeOf(pair.Last, scope, current) + ")"
+	if node.text is "List"
+		return Instantiation(types).Plural(ConstructedType(node.children(0)))
 	if node.text is "Mutable" and node.children.Length is 1
 		return TypeOf(node.children(0), scope, current)
 	instantiated = Instantiation(types).Name(node, value, scope, current)
@@ -190,7 +197,7 @@ OperatorType(node Node, scope Scope, current Scope) Text
 	if node.Kind is "List" and node.children.Length is 2
 		return MethodBodies.Item(TypeOf(node.children(0), scope, current) + ", " + TypeOf(node.children(1), scope, current))
 	if node.Kind is "List"
-		return TypeOf(node.children(0), scope, current) + "s"
+		return Instantiation(types).Plural(TypeOf(node.children(0), scope, current))
 	node.Kind is "Negate" then TypeOf(node.children(0), scope, current) else "Unknown"
 BinaryType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(ToText, NoShape, NoShape) is "Text"
