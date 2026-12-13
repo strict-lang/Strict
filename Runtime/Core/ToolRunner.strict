@@ -35,6 +35,11 @@ Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1
 	IsCrash(result.exitCode) then Clean(Process.RunTool(name, arguments)) else result
+Again(arguments Text, label Text, seconds = Process.ToolSeconds) ProcessResult slow
+	Echo.Again(Echoed + "a", "Echo a").exitCode is 0
+	ToolRunner("noSuchStrictTool").Again("", "x").exitCode is not 0
+	logger.Log("Rerunning " + label + " once alone, it failed beside the other checks")
+	Process.RunTools(name, List(Text) + arguments, seconds, List(Text) + label).First
 Clean(result ProcessResult) ProcessResult
 	Echo.Clean(ProcessResult(0, "a\r\n", "")).Output is "a\n"
 	Echo.Clean(ProcessResult(127, "", "")).error is "Tool " + Echo.name + " exited 127 without output"
