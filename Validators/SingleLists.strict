@@ -27,7 +27,7 @@ LineIssues(tokens Texts, line Number) List(ValidationIssue)
 	issues
 IsArgument(tokens Texts, open Number, brackets Brackets) Boolean
 	Sample.IsArgument(("f", "(", "(", "1", ")", ")"), 2, Brackets.Sample)
-	Sample.IsArgument(("x", "is", "(", "1", ")"), 2, Brackets.Sample) is false
+	Sample.IsArgument(("x", Keyword.Is, "(", "1", ")"), 2, Brackets.Sample) is false
 	Sample.IsArgument(("f", "(", "(", ")", ")"), 2, Brackets.Sample) is false
 	Sample.IsArgument(("f", "(", "(", "1", ")"), 2, Brackets.Sample) is false
 	Sample.IsArgument(("f", "(", "(", "a", ")", "+", "1", ")"), 2, Brackets.Sample) is false

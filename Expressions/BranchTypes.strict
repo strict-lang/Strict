@@ -24,8 +24,8 @@ constant Erred = BranchTypes(
 )
 constant Failed = Scope(("count", "failed"), ("Count", "Error"))
 constant Fallback = Parser(Tokenizer("count else area").Tokens).Parse
-constant Statement = Node(NodeKind.Else, "else")
-constant Compared = Node(NodeKind.Binary, "is", Mixed.children)
+constant Statement = Node(NodeKind.Else, Keyword.Else)
+constant Compared = Node(NodeKind.Binary, Keyword.Is, Mixed.children)
 constant Message = "ConditionalBranchesMustHaveOneType: count is count then count else area gives a Count or a Area"
 constant Coupled = BranchTypes(Instantiation.Inferring)
 constant Paired = Parser(Tokenizer("1 is 1 then Couple(\"a\", 2) else Couple(1, 2)").Tokens).Parse
@@ -60,7 +60,7 @@ Issue(node Node, scope Scope, current Scope) Text
 	Sizing.Issue(ArgumentTypes.Grown, Counted, Counted) is "" and Sizing.Issue(Statement, Counted, Counted) is ""
 	Sizing.Issue(Compared, Counted, Counted) is "" and Sizing.Issue(Fallback, Counted, Counted) is ""
 	Picking.Issue(Picked, Scope("isReal", "Boolean"), KnownTypes.NoMembers) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not "else" or node.children(0).text is not "then"
+	if node.Kind is not NodeKind.Binary or node.text is not Keyword.Else or node.children(0).text is not Keyword.Then
 		return ""
 	thenType = Then(node.children(0), scope, current)
 	elseType = inference.TypeOf(node.children(1), scope, current)
@@ -122,7 +122,7 @@ Condition(node Node, scope Scope, current Scope) Text
 	Typed.Condition(Parse("if missing"), Flags, Counted) is ""
 	Typed.Condition(Parse("1 then 2"), Flags, Counted) is ""
 	isStatement = node.Kind is in (NodeKind.If, NodeKind.ElseIf) or node.text is "for as long as"
-	isBranch = node.Kind is NodeKind.Binary and node.text is "else" and node.children(0).text is "then"
+	isBranch = node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children(0).text is Keyword.Then
 	if isStatement is false and isBranch is false or node.children.Length is 0
 		return ""
 	condition = isBranch then node.children(0).children(0) else node.children(0)

@@ -122,9 +122,9 @@ IsValue(line Node) Boolean
 	Returning.IsValue(Value)
 	Returning.IsValue(Node(NodeKind.Return, "", Value)) is false
 	Returning.IsValue(Node(NodeKind.MethodCall, "Log", (Value, Value))) is false
-	Returning.IsValue(Node(NodeKind.Binary, "then", (Value, Value))) is false
+	Returning.IsValue(Node(NodeKind.Binary, Keyword.Then, (Value, Value))) is false
 	if line.Kind is in ("Declaration", "Reassignment", "Return", "If", "ElseIf", "Else", "For", "ElseValue")
 		return false
-	if line.Kind is NodeKind.Binary and line.text is "then"
+	if line.Kind is NodeKind.Binary and line.text is Keyword.Then
 		return false
 	line.Kind is not NodeKind.MethodCall or line.text is not in ("Log", "Add", "Remove")

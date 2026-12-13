@@ -4,7 +4,7 @@ has typeName Text = ""
 constant Locking = TestChecks(("has over Boolean", "Locked Boolean", "\tStarted.Locked.over is true", "\tLocked is true", "\tover"))
 constant Branches = ", write a test line for each branch"
 constant Hint = ", a passed test line is true already"
-constant Operators = (">", "<", ">=", "<=", "is", "+", "-", "*", "/", "%")
+constant Operators = (">", "<", ">=", "<=", Keyword.Is, "+", "-", "*", "/", "%")
 constant Stops = TestChecks(("Locked Boolean", "\tStarted.Locked.over", "\tLocked is true", "\tLocked is true", "Run", "\tx", "\tLocked is true", "\t1"))
 constant Stopped = ValidationIssue("IsTrueIsNotNeeded", "Locked" + Hint, 3)
 constant Parked = TestChecks(("Half(number Number) Number", "	Half(4) is 2", "	Twice(4) is 8", "	number / 2", "Twice(number Number) Number", "	number * 2"))
@@ -79,7 +79,7 @@ IsCalling(left Text) Boolean
 	false
 IsCallToken(tokens Texts, position Number) Boolean
 	Locking.IsCallToken(("File", "(", "1", ")"), 1)
-	(Locking.IsCallToken(("(", "not", "false", ")"), 0) or Locking.IsCallToken(("+", "("), 1)) is false
+	(Locking.IsCallToken(("(", Keyword.Not, "false", ")"), 0) or Locking.IsCallToken(("+", "("), 1)) is false
 	Locking.IsCallToken(List(Text) + "Locked", 0) and Locking.IsCallToken((".", "A"), 1) is false
 	Locking.IsCallToken(("A", ".", "Locked"), 2) and Locking.IsCallToken(("A", "+"), 1)
 	(Locking.IsCallToken(("(", "A"), 0) or Locking.IsCallToken(("A", "Locked"), 1)) is false
@@ -92,7 +92,7 @@ IsCallToken(tokens Texts, position Number) Boolean
 	isMethod or isCall or token is in Operators or position is 0 and IsOwnMethod(token)
 IsOwnMethod(name Text) Boolean
 	Locking.IsOwnMethod("Locked")
-	(Locking.IsOwnMethod("over") or Locking.IsOwnMethod("has") or Locking.IsOwnMethod("Boolean")) is false
+	(Locking.IsOwnMethod("over") or Locking.IsOwnMethod(Keyword.Has) or Locking.IsOwnMethod("Boolean")) is false
 	for lines
 		if TypeShape(lines).IsMethodHeader(value) and Tokenizer(value).Tokens.First is name
 			return true

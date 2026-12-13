@@ -72,7 +72,7 @@ IsControl(line Text) Boolean
 	FreshBarriers(FreshSample).IsControl("  ^next:")
 	FreshBarriers(FreshSample).IsControl(FreshBlock) is false
 	trimmed = line.Trim
-	trimmed.StartsWith("^") or trimmed.StartsWith("cf.") or trimmed.StartsWith("return")
+	trimmed.StartsWith("^") or trimmed.StartsWith("cf.") or trimmed.StartsWith(Keyword.Return)
 IsBarrier(line Text) Boolean
 	FreshBarriers(FreshSample).IsBarrier(FreshWrite)
 	FreshBarriers(FreshSample).IsBarrier(FreshBlock) is false

@@ -14,7 +14,7 @@ constant Ticking = Node(NodeKind.Member, "Next", Node(NodeKind.Identifier, "tick
 constant Holding = Scope(List(Text) + "ticker", List(Text) + "Ticker")
 constant Paired = Node(NodeKind.List, "", (Ticking.children(0), Ticking))
 constant Typed = Node(NodeKind.Member, "Next", Node(NodeKind.Identifier, "Ticker"))
-constant Mutables = Holding.With("ticker mutable", "mutable")
+constant Mutables = Holding.With("ticker mutable", Keyword.Mutable)
 constant Letting = Node(NodeKind.Declaration, "let a", Node.One)
 constant Owned = Scope(("number", "self type"), ("Number", "Count"))
 constant Numbered = Node(NodeKind.Declaration, "let number", Node.One)
@@ -27,9 +27,9 @@ constant LoopAssigned = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifie
 constant Lets = Counted.With("a let", "let")
 constant Holders = KnownTypes(("Ticker", "Holder"), (Tickers.members(0), Holding), (Tickers.methods(0), KnownTypes.NoMembers), (NextChanges, KnownTypes.NoMembers))
 constant Held = MutatingCheck(TypeInference(Holders, TypeInference.Limits))
-constant Holder = Scope(("holder", "holder mutable", "tickers", "tickers mutable"), ("Holder", "mutable", "Tickers", "mutable"))
+constant Holder = Scope(("holder", "holder mutable", "tickers", "tickers mutable"), ("Holder", Keyword.Mutable, "Tickers", Keyword.Mutable))
 constant HolderNext = Parser(Tokenizer("holder.ticker.Next").Tokens).Parse
-constant Counts = Scope(("counts", "counts mutable", " dropped"), ("Counts", "mutable", "dropped"))
+constant Counts = Scope(("counts", "counts mutable", " dropped"), ("Counts", Keyword.Mutable, "dropped"))
 constant Lost = " and the change is lost, "
 constant ElementNext = Parser(Tokenizer("tickers(0).Next").Tokens).Parse
 constant NewNext = Parser(Tokenizer("Ticker(0).Next").Tokens).Parse
@@ -39,12 +39,12 @@ constant DeclareMutable = ", declare it mutable"
 constant NoEffect = " has no effect, use a mutable variable or assign the result"
 Issue(scoped ScopedStatement, current Scope) Text
 	Counting.Issue(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
-	Counting.Issue(ScopedStatement(Increment, Counted.With("a mutable", "mutable"), 0), Counted) is ""
+	Counting.Issue(ScopedStatement(Increment, Counted.With("a mutable", Keyword.Mutable), 0), Counted) is ""
 	Ticked.Issue(ScopedStatement(Ticking, Holding, 0), Holding).EndsWith("ticker.Next changes ticker, declare it mutable")
 	Ticked.Changing(Node(NodeKind.Binary, "+", (Added, Ticking)), Holding, Holding) is not ""
 	Counting.Issue(Immutable, Counted).EndsWith(" has no effect, use a mutable variable or assign the result")
 	Counting.Issue(ScopedStatement(Increment.children(0), Counted, 0), Holding).EndsWith("Count, assign or return it")
-	Counting.CheckUse(ScopedStatement(Node(NodeKind.Binary, "is", Added.children), Counted, 0), Counted) is ""
+	Counting.CheckUse(ScopedStatement(Node(NodeKind.Binary, Keyword.Is, Added.children), Counted, 0), Counted) is ""
 	Ticked.IsChangingCall(Node(NodeKind.Binary, "Next", Ticking.children), Holding, Holding) is false
 	Ticked.IsChangingCall(Node(NodeKind.Member, "Next", List(Node)), Holding, Holding) is false
 	Ticked.IsChangingCall(Node(NodeKind.MethodCall, "Next", Ticking.children), Holding, Holding)
@@ -68,7 +68,7 @@ Redeclare(scoped ScopedStatement, current Scope) Text
 Assign(scoped ScopedStatement, current Scope) Text
 	Counting.Assign(ScopedStatement(Reassigned, Lets, 0), Counted).StartsWith("AssignmentNeedsMutableVariable: let a ")
 	Counting.Assign(ScopedStatement(Stored, Counted.With("a constant", "constant"), 0), Counted).EndsWith("mutable")
-	Counting.Assign(ScopedStatement(Reassigned, Counted.With("a mutable", "mutable"), 0), Counted) is ""
+	Counting.Assign(ScopedStatement(Reassigned, Counted.With("a mutable", Keyword.Mutable), 0), Counted) is ""
 	Counting.Assign(ScopedStatement(LoopAssigned, Counted.With("value", "Count"), 0), Counted) is ""
 	Counting.Assign(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
 	if scoped.statement.Kind is not NodeKind.Reassignment
@@ -134,10 +134,10 @@ CheckUse(scoped ScopedStatement, current Scope) Text
 	Counting.CheckUse(ScopedStatement(Added, Counted.With(" dropped", ""), 0), Counted) is ""
 	Counting.CheckUse(ScopedStatement(Twice, Counted, 0), Counted) is ""
 	Counting.CheckUse(ScopedStatement(Node(NodeKind.Identifier, "Twice"), Counted, 0), KnownTypes.CountMethods) is ""
-	Counting.CheckUse(ScopedStatement(Node(NodeKind.Binary, "then", Added.children), Counted, 0), Counted) is ""
+	Counting.CheckUse(ScopedStatement(Node(NodeKind.Binary, Keyword.Then, Added.children), Counted, 0), Counted) is ""
 	statement = scoped.statement
 	isVariable = statement.Kind is NodeKind.Identifier and current.TypeOf(statement.text) is ""
-	isValue = statement.Kind is in Values and statement.text is not "then"
+	isValue = statement.Kind is in Values and statement.text is not Keyword.Then
 	if scoped.scope.TypeOf(" dropped") is "" or (isValue or isVariable) is false
 		return ""
 	type = inference.TypeOf(statement, scoped.scope, current)

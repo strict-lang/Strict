@@ -13,7 +13,7 @@ has IsDeferred Boolean = false
 has Whole Texts = List(Text)
 has kindTable KindTable = KindTable.Empty
 has body Emitting = UnwiredBody
-constant Iterated = "for"
+constant Iterated = Keyword.For
 constant ElementAt = " : (!llvm.ptr, i64) -> !llvm.ptr, "
 constant OperatorNames = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant WholeFailure = "    %wfailed = llvm.alloca %one x !llvm.array<9 x i64> : (i64) -> !llvm.ptr"

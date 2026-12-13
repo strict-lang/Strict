@@ -67,9 +67,9 @@ IsTestConstant(body Node, position Number, block CodeBlock) Boolean
 	isNext and (IsTest(body.children(position + 1), true, block) or IsTestConstant(body, position + 1, block))
 IsTest(line Node, isLeading Boolean, block CodeBlock) Boolean
 	Plain.IsTest(Node(NodeKind.Binary, ">", (One, One)), false, CodeBlock.Empty) is false
-	Plain.IsTest(Node(NodeKind.Not, "", Node(NodeKind.Binary, "is", (One, One))), false, CodeBlock.Empty)
+	Plain.IsTest(Node(NodeKind.Not, "", Node(NodeKind.Binary, Keyword.Is, (One, One))), false, CodeBlock.Empty)
 	Plain.IsTest(Node(NodeKind.Binary, "+", (One, One)), true, CodeBlock.Empty) is false
-	Plain.IsTest(Node(NodeKind.Declaration, "let a", Parser("1", "is", "1").Parse), false, CodeBlock.Empty) is false
+	Plain.IsTest(Node(NodeKind.Declaration, "let a", Parser("1", Keyword.Is, "1").Parse), false, CodeBlock.Empty) is false
 	Even.IsTest(Node(NodeKind.Call, "IsEven", One), true, CodeBlock.Empty)
 	Done.IsTest(Node(NodeKind.Call, "IsDone"), true, CodeBlock.Empty)
 	Reading.IsTest(Node(NodeKind.Call, "C", Node(NodeKind.Boolean, "true")), true, CodeBlock.Empty)

@@ -40,7 +40,7 @@ constant Looping = FileCheck(
 		KnownTypes(
 			("Count", "Text"),
 			KnownTypes.NoMemberPair,
-			(Scope(List(Text) + "for", List(Text) + "Numbers"), KnownTypes.NoMembers),
+			(Scope(List(Text) + Keyword.For, List(Text) + "Numbers"), KnownTypes.NoMembers),
 			KnownTypes.NoMemberPair
 		),
 		KnownTypes.NoMemberPair
@@ -125,7 +125,7 @@ IsIterable(type Text) Boolean
 	Counting.NotIterable(TextLoop, Flagged) is ""
 	Counting.NotIterable(CountLoop, Counted) is "NotIterable: count is a Count"
 	element = inference.types.ElementType(type)
-	iterated = inference.types.ElementType(inference.types.MethodsOf(type).TypeOf("for"))
+	iterated = inference.types.ElementType(inference.types.MethodsOf(type).TypeOf(Keyword.For))
 	element is not "Unknown" or iterated is not "Unknown" or inference.Enumerate(type).Length > 0
 UnknownMethods(node Node, scope Scope, current Scope) Texts
 	Counting.UnknownMethods(MissingCall.statement, Counted, KnownTypes.NoMembers) is ("MethodNotFound: Count.Missing")
@@ -133,7 +133,7 @@ UnknownMethods(node Node, scope Scope, current Scope) Texts
 	issue = MethodIssue(node, scope, current)
 	if issue is not ""
 		unknown = unknown + issue
-	narrowed = node.text is "then" then ErrorNarrowing(inference).Narrow(node.children(0), scope, current) else scope
+	narrowed = node.text is Keyword.Then then ErrorNarrowing(inference).Narrow(node.children(0), scope, current) else scope
 	for node.children
 		if value.Kind is not NodeKind.Body
 			unknown = unknown + UnknownMethods(value, narrowed, current)
@@ -292,8 +292,8 @@ IsBare(lines Texts, position Number) Boolean
 	Counting.IsBare(("Run", "\tif a", "\t\t1"), 1) is false and Counting.IsBare(("Run", "\tformat"), 1) is false
 	Counting.IsBare(("Run", "\telse 5"), 1) is false and Counting.IsBare(("if a", "Run"), 0) is false
 	line = lines(position).Trim
-	isLoop = line is "for" or line.StartsWith("for ")
-	isBlock = isLoop or line is "else" or line.StartsWith("if ") or line.StartsWith("else if ")
+	isLoop = line is Keyword.For or line.StartsWith("for ")
+	isBlock = isLoop or line is Keyword.Else or line.StartsWith("if ") or line.StartsWith("else if ")
 	next = position + 1 < lines.Length then lines(position + 1) else ""
 	isBlock and lines(position).StartsWith("\t") and BodyParser.Indent(next) <= BodyParser.Indent(lines(position))
 Parse(code Text) Node

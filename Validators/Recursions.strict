@@ -7,7 +7,7 @@ constant Measuring = Recursions(("has number", "constant Sample = Shape(1)", "Ar
 constant Counting = Recursions(("Count(number) Number", "\tRecursions(1).Count(5000) is 5000", "\tnumber is 0 then 0 else 1 + Count(number - 1)"), "Recursions")
 constant DeepHint = ", more than 1000 nested calls overflow the stack: use a loop or make it the only call of a line"
 constant Tailing = Recursions(("Count(number) Number", "\tRecursions(1).Count(5000) is 5000", "\tnumber is 0 then 0 else Count(number - 1)"), "Recursions")
-constant Operators = ("+", "-", "*", "/", "(", ",", "and", "or")
+constant Operators = ("+", "-", "*", "/", "(", ",", Keyword.And, Keyword.Or)
 constant Making = Recursions(("Rest(number) Number", "	number is 0 then 0 else Rest(number - 1)"), "Splash")
 constant ParsedCall = ("Parsed", "(", ")")
 constant Chained = Recursions(("A Number", "\tB", "B Number", "\tlet y = Xx","\ty", "D Number", "\tD"), "T")
@@ -34,12 +34,12 @@ Endless List(ValidationIssue)
 			method = Tokenizer(value).Tokens.First
 			only = Tokenizer(lines(index + 1).Trim).Tokens
 			isSelf = method(0).Lower is not method(0) and method is in Call(only) and IsChainedType(method, only) is false
-			if isSelf and "then" is not in only
+			if isSelf and Keyword.Then is not in only
 				ValidationIssue("OnlyLineCallsItself", method + Hint, index + 2)
 IsChainedType(method Text, only Texts) Boolean
 	Looping.IsChainedType("Steering", Tokenizer("Steering(1, 2).Delta(a)").Tokens)
 	Looping.IsChainedType("Steering", Tokenizer("Steering(1, 2) is 3").Tokens) is false
-	if "is" is in only or only.Length < 5 or only.First is not method or only(1) is not "("
+	if Keyword.Is is in only or only.Length < 5 or only.First is not method or only(1) is not "("
 		return false
 	mutable depth = 0
 	for Range(1, only.Length - 1)
@@ -61,7 +61,7 @@ Deep List(ValidationIssue)
 				ValidationIssue("DeepRecursion", method + " nests " + depth + " calls" + DeepHint, index + 1)
 Step(method Text, tokens Texts) Number
 	Counting.Step("Count", ("1", "+", "Count", "(", "number", "-", "3", ")", "+", "7")) is 3
-	Counting.Step("Count", ("else", "Count", "(", "number", "-", "1", ")")) is 0
+	Counting.Step("Count", (Keyword.Else, "Count", "(", "number", "-", "1", ")")) is 0
 	Counting.Step("Count", ("1", "+", "Count", "(", "number", "-", "step", ")")) is 0
 	Counting.Step("Count", ("1", "+", "Count", "(", "number", "/", "2", ")")) is 0
 	Counting.Step("C", ("C", "(", "x", "-", "5", "+", "O", "(", "x", "-", "6", "+", "C", "[", "x", "-", "7", "+")) is 0
@@ -143,7 +143,7 @@ Call(tokens Texts) Texts
 	"Blood" is in Looping.Call(("Splash", ".", "Blood"))
 	"Blood" is in Looping.Call(("Blood", "."))
 	Chained.Using("Xx", "A", List(Text)) is "A" and Chained.Using("X", "D", List(Text)) is ""
-	Recursions(("has number", "\tnumber"), "R").Using("number", "has", List(Text)) is ""
+	Recursions(("has number", "\tnumber"), "R").Using("number", Keyword.Has, List(Text)) is ""
 	for tokens
 		if IsOwn(tokens, index)
 			value

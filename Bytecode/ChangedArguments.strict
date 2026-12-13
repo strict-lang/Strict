@@ -21,7 +21,7 @@ constant Painting = ChangedArguments(
 	"Paint"
 )
 constant Paint = Node(NodeKind.Member, "Paint", (Node(NodeKind.Identifier, "painter"), ValueCodegen.One, Node(NodeKind.Identifier, "ticker")))
-constant Holding = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker").Declare("ticker mutable", "mutable")
+constant Holding = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker").Declare("ticker mutable", Keyword.Mutable)
 constant Immutable = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker")
 constant Constructing = Node(NodeKind.Call, "Painter", (ValueCodegen.One, Node(NodeKind.Identifier, "ticker")))
 constant PaintText = Node(NodeKind.Member, "Paint", (Node(NodeKind.Identifier, "painter"), ValueCodegen.One, Node(NodeKind.Text, "ticker")))
@@ -33,7 +33,7 @@ Positions(type Text, name Text) Numbers
 	Painting.Positions("Ticker", "Next").Length is 0
 	Repaint.text is "Painter"
 	Repaint.Kind is NodeKind.Member
-	Painting.StoredBack(Short, Holding.At(1), Holding.Declare("painter mutable", "mutable")).instructions.Length is 0
+	Painting.StoredBack(Short, Holding.At(1), Holding.Declare("painter mutable", Keyword.Mutable)).instructions.Length is 0
 	for values.inference.types.ParameterNames(values.inference.types.ParameterScope(type).TypeOf(name + " types"))
 		if value is not "" and Changes.HasChanges(values.inference.types.ParameterScope(value.Trim))
 			index

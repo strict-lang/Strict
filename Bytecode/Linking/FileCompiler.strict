@@ -142,7 +142,7 @@ IsBrokenConstant(line Text) Boolean
 IsParsed(line Text) Boolean
 	FileCompiler.IsParsed("let a = b + c") and FileCompiler.IsParsed("a = b + c")
 	FileCompiler.IsParsed("(number + other") is false and FileCompiler.IsParsed("a + b)") is false
-	FileCompiler.IsParsed("if generic is") and FileCompiler.IsParsed("not") is false
+	FileCompiler.IsParsed("if generic is") and FileCompiler.IsParsed(Keyword.Not) is false
 	FileCompiler.IsParsed("* value") and FileCompiler.IsParsed("a + + b + c") is false
 	FileCompiler.IsParsed("number + other other") is false and FileCompiler.IsParsed("(, a)") is false
 	tokens = Tokenizer(line).Tokens
@@ -160,7 +160,7 @@ IsComplete(node Node) Boolean
 	FileCompiler.IsComplete(Parser(Tokenizer("a + + b").Tokens).Parse) is false
 	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
 	FileCompiler.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
-	if node.Kind is NodeKind.Binary and node.text is "else" and node.children.First.text is not "then"
+	if node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children.First.text is not Keyword.Then
 		return false
 	for node.children
 		if value.Kind is NodeKind.Missing and IsOperand(node, index)
@@ -170,12 +170,12 @@ IsComplete(node Node) Boolean
 	true
 IsOperand(node Node, position Number) Boolean
 	FileCompiler.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
-	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 1) is false
+	FileCompiler.IsOperand(Node("Binary", Keyword.Is, (Node("Missing", ""), Node("Missing", ""))), 1) is false
 	FileCompiler.IsOperand(Parser(Tokenizer("(a,)").Tokens).Parse, 1)
-	FileCompiler.IsOperand(Node(NodeKind.Binary, "is", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 0)
+	FileCompiler.IsOperand(Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 0)
 	FileCompiler.IsOperand(Node(NodeKind.Member, "a", Node(NodeKind.Missing, "")), 0) is false
-	FileCompiler.IsOperand(Node(NodeKind.Not, "not", Node(NodeKind.Missing, "")), 0)
-	isBinary = node.Kind is NodeKind.Binary and (position is 0 or node.text is not "is")
+	FileCompiler.IsOperand(Node(NodeKind.Not, Keyword.Not, Node(NodeKind.Missing, "")), 0)
+	isBinary = node.Kind is NodeKind.Binary and (position is 0 or node.text is not Keyword.Is)
 	node.Kind is in (NodeKind.Not, NodeKind.Negate, NodeKind.List) or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))

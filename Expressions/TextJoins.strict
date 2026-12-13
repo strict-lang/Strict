@@ -137,13 +137,13 @@ Several(node Node, scope Scope, current Scope) Text
 	Split.Several(Use(11), Lettered, None) is "" and Split.Several(Use(12), Lettered, None) is ""
 	Split.Several(Node(NodeKind.MethodCall, "+", Use(0).children), Lettered, None) is ""
 	Split.Several(Node(NodeKind.Binary, "+", Use(0).children.Slice(0, 1)), Lettered, None) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not in Operators + "is" or node.children.Length is not 2
+	if node.Kind is not NodeKind.Binary or node.text is not in Operators + Keyword.Is or node.children.Length is not 2
 		return ""
 	for node.children
 		other = inference.TypeOf(node.children(1 - index), scope, current)
 		type = inference.TypeOf(value, scope, current)
 		isTyped = Instantiation(inference.types).IsTypeName(value, scope)
-		isSame = other is type and index is 0 and node.text is not "is"
+		isSame = other is type and index is 0 and node.text is not Keyword.Is
 		if (other is "Number" or isSame) and isTyped is false and IsBorrowed(type, node.text, index)
 			return "OperatorNeedsOneMember: " + value + " is a " + type + Members(type) + Advice
 	""
@@ -151,15 +151,15 @@ Members(type Text) Text
 	Split.Members("Letter") is " of number, name"
 	" of " + Text.Combine(inference.types.MembersOf(type).names, ", ")
 IsBorrowed(type Text, operator Text, position Number) Boolean
-	Split.IsBorrowed("Letter", "+", 0) and Split.IsBorrowed("Letter", "is", 1)
-	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", "is", 1) is false
+	Split.IsBorrowed("Letter", "+", 0) and Split.IsBorrowed("Letter", Keyword.Is, 1)
+	Split.IsBorrowed("Count", "+", 0) is false and Split.IsBorrowed("Error", Keyword.Is, 1) is false
 	Split.IsBorrowed("Money", "+", 1) and Split.IsBorrowed("Money", "+", 0) is false
-	Split.IsBorrowed("Money", "is", 0) and Split.IsBorrowed("Numbers", "+", 1) is false
+	Split.IsBorrowed("Money", Keyword.Is, 0) and Split.IsBorrowed("Numbers", "+", 1) is false
 	Split.IsBorrowed("List(Text)", "+", 1) is false and Split.IsBorrowed("Text", "+", 1) is false
 	isSeveral = inference.types.IsKnown(type) and inference.types.MembersOf(type).names.Length > 1
 	if isSeveral is false or type is "Error" or Instantiation.IsBaseName(type)
 		return false
-	position > 0 or operator is "is" or ArgumentTypes(inference).Owner(type, operator) is not type
+	position > 0 or operator is Keyword.Is or ArgumentTypes(inference).Owner(type, operator) is not type
 Use(at Number) Node
 	Use(0) to Text is "letter + 1"
 	Parser(Tokenizer(Uses(at)).Tokens).Parse

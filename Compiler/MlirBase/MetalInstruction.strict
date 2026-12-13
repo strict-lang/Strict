@@ -4,7 +4,7 @@ constant InstructionFlags = ("nuw", "nsw", "exact", "disjoint", "samesign", "nne
 constant AttributeFlags = ("noundef", "readonly", "readnone", "writeonly", "nonnull", "zeroext", "signext", "volatile", "noalias")
 constant Flags = InstructionFlags + AttributeFlags
 constant Wrapped = ("range(", "captures(", "dereferenceable(", "nofpclass(", "align(")
-constant Symbols = ("add", "sub", "mul", "and", "or", "xor", "shl", "sdiv", "srem", "ashr", "fadd", "fsub", "fmul", "fdiv", "udiv", "urem", "lshr")
+constant Symbols = ("add", "sub", "mul", Keyword.And, Keyword.Or, Keyword.Xor, "shl", "sdiv", "srem", "ashr", "fadd", "fsub", "fmul", "fdiv", "udiv", "urem", "lshr")
 constant Operators = ("+", "-", "*", "&", "|", "^", "<<", "/", "%", ">>", "+", "-", "*", "/", "/", "%", ">>")
 constant Integers = ("eq", "ne", "sgt", "sge", "slt", "sle", "ugt", "uge", "ult", "ule")
 constant Comparisons = ("==", "!=", ">", ">=", "<", "<=", ">", ">=", "<", "<=")

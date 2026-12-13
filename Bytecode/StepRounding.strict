@@ -30,7 +30,7 @@ Round(node Node, block CodeBlock) Node
 	rebuilt = Node(node.Kind, node.text, children, node.line)
 	if node.Kind is in (NodeKind.Call, NodeKind.MethodCall, NodeKind.Identifier, NodeKind.Member)
 		return Read(rebuilt, block)
-	isComparison = node.Kind is NodeKind.Binary and node.text is in ("<", ">", "<=", ">=", "is", "is not")
+	isComparison = node.Kind is NodeKind.Binary and node.text is in ("<", ">", "<=", ">=", Keyword.Is, Keyword.IsNot)
 	isComparison then Compare(rebuilt, block) else rebuilt
 HasStep Boolean
 	Plain.HasStep is false and Stepping.HasStep
@@ -77,7 +77,7 @@ Parameters(owner Text, method Text) Texts
 	Stepping.values.inference.types is Types and Stepping.values.methods is ValueCodegen.Plain.methods
 	Plain.Wrap(Node(NodeKind.MethodCall, "Greet"), "1").text is "Stepped"
 	Stepping.Round(Node(NodeKind.Binary, "+", (Price, One)), InGreet).children is (Plain.Wrap(Price, "0.01"), One)
-	Stepping.Round(Node(NodeKind.List, "is", (Price, One)), InGreet).children(1) is One
+	Stepping.Round(Node(NodeKind.List, Keyword.Is, (Price, One)), InGreet).children(1) is One
 	Stepping.Arguments(Node(NodeKind.Call, "Greeter", (Hi, One)), Empty).children(1) is Plain.Wrap(One, "0.01")
 	Stepping.Arguments(Node("MethodCall", "Greet", (NewGreeter, One)), Empty).children(1).Kind is "MethodCall"
 	Stepping.Arguments(Node(NodeKind.MethodCall, "price", (NewGreeter, One)), Empty).children(0) is NewGreeter

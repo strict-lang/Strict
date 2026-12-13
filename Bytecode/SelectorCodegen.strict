@@ -1,10 +1,10 @@
 has values ValueCodegen
 constant Plain = SelectorCodegen(ValueCodegen.Plain)
 constant One = Node(NodeKind.Number, "1")
-constant IsOne = Node(NodeKind.Binary, "is", (One, One))
-constant Typed = Node(NodeKind.Binary, "is", List(Node) + Node(NodeKind.Identifier, "x"))
-constant Cased = Plain.Case(IsOne, Node(NodeKind.Binary, "then", (One, One), 3), CodeBlock.Empty)
-constant ACase = Node(NodeKind.Binary, "then", (Node(NodeKind.Identifier, "A"), One))
+constant IsOne = Node(NodeKind.Binary, Keyword.Is, (One, One))
+constant Typed = Node(NodeKind.Binary, Keyword.Is, List(Node) + Node(NodeKind.Identifier, "x"))
+constant Cased = Plain.Case(IsOne, Node(NodeKind.Binary, Keyword.Then, (One, One), 3), CodeBlock.Empty)
+constant ACase = Node(NodeKind.Binary, Keyword.Then, (Node(NodeKind.Identifier, "A"), One))
 constant Picked = BodyParser("Pick Number", "\tif 2 is", "\t\t1 then 10", "\t\t2 then 20").Block(1, 1).children(0)
 Select(node Node, block CodeBlock) CodeBlock
 	Plain.Select(Picked, CodeBlock.Empty).instructions.Length is 14
@@ -32,7 +32,7 @@ Case(selector Node, line Node, block CodeBlock) CodeBlock
 TypeCase(selector Node, line Node, block CodeBlock) Text
 	Plain.TypeCase(Typed, ACase, CodeBlock.Empty.Declare("x", "A")) is "true"
 	Plain.TypeCase(Typed, ACase, CodeBlock.Empty.Declare("x", "B")) is "false"
-	Plain.TypeCase(IsOne, Node(NodeKind.Binary, "then", (One, One)), CodeBlock.Empty) is ""
+	Plain.TypeCase(IsOne, Node(NodeKind.Binary, Keyword.Then, (One, One)), CodeBlock.Empty) is ""
 	Plain.TypeCase(Typed, Node(NodeKind.ElseValue, "", ACase.children), CodeBlock.Empty.Declare("x", "B")) is ""
 	comparison = Node(NodeKind.Binary, selector.text, (selector.children(0), line.children(0)))
 	line.Kind is NodeKind.ElseValue then "" else OperatorCodegen(values).Decide(comparison, block)

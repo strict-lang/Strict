@@ -1,7 +1,7 @@
 has selection Text = ""
 constant SumEvents = ("$Hit Strict/Examples/Sum|1", "$Use Strict/Examples/Sum|1|b|5", "$Set Strict/Examples/Sum|1|a|7")
 constant Events = SumEvents + SumEvents + ("$Hit Sum|2", "$Result Sum|2|1", "$Hit Sum|2", "$Result Sum|2|2")
-constant Operators = ("+", "-", "*", "/", "%", "^", "is", "not", "and", "or", "xor", "to", "in", "then", "else", "=", ">", "<", ">=", "<=", ",", "(")
+constant Operators = ("+", "-", "*", "/", "%", "^", Keyword.Is, Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor, "to", "in", Keyword.Then, Keyword.Else, "=", ">", "<", ">=", "<=", ",", "(")
 constant Summed = "\nUse|b|5"
 Run(path Text, root Text) Number
 	ValueTrace.Run("Missing.strict", ".") is 2
@@ -135,5 +135,5 @@ Assign(line Text) Texts
 	ValueTrace.Assign("\t\tcount = count + 1") is ("count", "count")
 	ValueTrace.Assign("has number with value >= -1").Length is 0
 	words = line.Trim.Split(" ")
-	at = words.First is in ("let", "mutable") then 1 else 0
+	at = words.First is in ("let", Keyword.Mutable) then 1 else 0
 	words.Length > at + 2 and words(at + 1) is "=" then (words(at), words(at)) else List(Text)

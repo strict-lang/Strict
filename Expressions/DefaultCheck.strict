@@ -66,8 +66,8 @@ OpenMembers(path Text, lines Texts) Texts
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
 CheckName(member HeaderTokens) Text
-	Coupled.CheckName(HeaderTokens("mutable", "pair", "Couple")) is Unlocated.Replace("has", "mutable")
-	Counting.CheckName(HeaderTokens("has", "count")) is ""
+	Coupled.CheckName(HeaderTokens(Keyword.Mutable, "pair", "Couple")) is Unlocated.Replace(Keyword.Has, Keyword.Mutable)
+	Counting.CheckName(HeaderTokens(Keyword.Has, "count")) is ""
 	type = inference.types.BaseName(member.DeclaredType(1))
 	mutable types = List(Mutable(Text))
 	for inference.types.MembersOf(type).types
@@ -96,7 +96,7 @@ LoopNames(path Text, lines Texts) Texts
 	for lines
 		tokens = Tokenizer(value.Trim).Tokens
 		if IsDeclared(value)
-			declared = tokens(0) is in ("let", "mutable", "constant") then tokens(1) else tokens(0)
+			declared = tokens(0) is in ("let", Keyword.Mutable, Keyword.Constant) then tokens(1) else tokens(0)
 			if IsLoopName(declared, lines, index)
 				ResolveCheck.Locate(path, index + 1, "LoopNameMustNotBeDeclared: " + declared)
 IsDeclared(line Text) Boolean
@@ -174,7 +174,7 @@ Issue(tokens Texts) Text
 	Traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
 	Traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
-	end = tokens.Index("with") > 0 then tokens.Index("with") else tokens.Length
+	end = tokens.Index(Keyword.With) > 0 then tokens.Index(Keyword.With) else tokens.Length
 	node = Parser(tokens).ParseRange(tokens.Index("=") + 1, end)
 	if node.Kind is not NodeKind.Member and IsConstant(node) is false
 		return "UnsupportedDefault: " + tokens(1) + hint + ", pass it to the constructor"

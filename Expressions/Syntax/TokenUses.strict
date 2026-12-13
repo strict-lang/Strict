@@ -1,7 +1,7 @@
 has tokens Texts
 constant Assigned = "="
 constant Statement = "!"
-constant Statements = ("if", "for", "let", "mutable", "constant", "return", "else")
+constant Statements = (Keyword.If, Keyword.For, "let", Keyword.Mutable, Keyword.Constant, Keyword.Return, Keyword.Else)
 constant Showing = TokenUses(("Show", "(", "1", ",", "ticker", ",", "a", ")", "+", "ticker", ".", "Next"))
 constant Handing = TokenUses(("a", ".", "Show", "(", "Pair", "(", "1", ",", "2", ")", ",", "ticker", ")"))
 Of(name Text) Texts
@@ -17,7 +17,7 @@ Of(name Text) Texts
 Use(at Number) Text
 	Showing.Use(9) is "Next" and Showing.Use(6) is "Show@2" and Showing.Use(8) is ""
 	TokenUses("ticker", ".", "count").Use(0) is "" and TokenUses("ticker", ".").Use(0) is ""
-	TokenUses("x", "is", "1").Use(0) is "" and TokenUses("a", "+", "Next").Use(0) is ""
+	TokenUses("x", Keyword.Is, "1").Use(0) is "" and TokenUses("a", "+", "Next").Use(0) is ""
 	TokenUses("ticker", "+", "x", "=", "1").Use(2) is ""
 	TokenUses("ticker", ".", "Next").Use(0) is "!Next"
 	TokenUses("Show", "(", "ticker", "+", "1", ")").Use(2) is ""
@@ -71,9 +71,9 @@ Name(names Texts) Texts
 	for name, use in names, Of(name)
 		name + ":" + use
 IsTest Boolean
-	TokenUses("Twice", "is", "2").IsTest and TokenUses("a", "<", "2").IsTest
+	TokenUses("Twice", Keyword.Is, "2").IsTest and TokenUses("a", "<", "2").IsTest
 	TokenUses("a", ">", "2").IsTest and TokenUses("a", "<=", "2").IsTest and TokenUses("a", ">=", "2").IsTest
 	TokenUses("a", "=", "b", "is", "2").IsTest is false and TokenUses("if", "a", "is", "2").IsTest is false
 	TokenUses("a", "+", "2").IsTest is false
-	isCompared = "is" is in tokens or "<" is in tokens or ">" is in tokens or "<=" is in tokens or ">=" is in tokens
+	isCompared = Keyword.Is is in tokens or "<" is in tokens or ">" is in tokens or "<=" is in tokens or ">=" is in tokens
 	isCompared and tokens.First is not in Statements and Token(1) is not Assigned

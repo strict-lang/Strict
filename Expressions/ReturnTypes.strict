@@ -10,7 +10,7 @@ constant Counted = ScopedStatement(Parser(Tokenizer("1").Tokens).Parse, Named, 1
 constant Coupling = ReturnTypes(Instantiation.Inferring)
 constant Early = ScopedStatement(Node(NodeKind.Return, "", List(Node) + BranchTypes.Paired.children(1)), Named, 2)
 constant Making = ("Made(first Boolean) Couple", "\tif first", "\t\treturn Couple(1, 2)", "\tCouple(\"a\", 2)")
-constant Bare = ScopedStatement(Node(NodeKind.Return, "return"), Named, 2)
+constant Bare = ScopedStatement(Node(NodeKind.Return, Keyword.Return), Named, 2)
 constant Unreturned = ScopedStatement(Node(NodeKind.Declaration, "let a", Early.statement.children), Named, 2)
 constant Finals = Scope(List(Text) + "Made", List(Text) + "Couple(Text, Number)")
 constant Lines = ("Names Texts", "\tvalue")
@@ -57,7 +57,7 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Issue(Wrong, Named, (Nested(0), "\tif name is Error", Nested(2))) is ""
 	Naming.Issue(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
 	Naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Chosen).EndsWith("a Text is returned for Number")
-	Naming.Issue(ScopedStatement(Node(NodeKind.Else, "else"), Named, 1), Named, Counting) is ""
+	Naming.Issue(ScopedStatement(Node(NodeKind.Else, Keyword.Else), Named, 1), Named, Counting) is ""
 	node = scoped.statement
 	if node.Kind is in (NodeKind.Reassignment, NodeKind.Return)
 		return node.Kind is NodeKind.Return then Leave(scoped, current, lines) else Reassign(node, scoped.scope, current)
@@ -111,14 +111,14 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	Naming.Mismatch(Branched.statement, Branched, Named, Counting) is ""
 	Naming.Mismatch(Judged.statement, Judged, Named, Counting) is ""
 	Naming.Mismatch(Node(NodeKind.ElseValue, "", Joined.statement), Joined, Named, Counting).EndsWith("for Number")
-	Naming.Mismatch(Node(NodeKind.Binary, "then", Joined.statement.children), Joined, Named, Counting) is not ""
+	Naming.Mismatch(Node(NodeKind.Binary, Keyword.Then, Joined.statement.children), Joined, Named, Counting) is not ""
 	Naming.Mismatch(Compared.statement, Compared, Named, ("Named Boolean", "\tvalue")) is ""
 	Naming.Mismatch(Node(NodeKind.Binary, "then", (Judged.statement, Judged.statement)), Judged, Named, Counting) is ""
 	constant fallback = Parser(Tokenizer("name else 5").Tokens).Parse
 	Naming.Mismatch(fallback, Joined, Named, Counting) is ""
-	if node.Kind is NodeKind.ElseValue or node.text is "then"
+	if node.Kind is NodeKind.ElseValue or node.text is Keyword.Then
 		return Mismatch(node.children.Last, scoped, current, lines)
-	if node.text is "else" and node.children(0).text is "then"
+	if node.text is Keyword.Else and node.children(0).text is Keyword.Then
 		return Branch(node, scoped, current, lines)
 	constant hint = ", brackets around an operator only group, List(Text) + value is a list of one"
 	declared = Declare(lines, scoped.line)

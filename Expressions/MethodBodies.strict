@@ -47,7 +47,7 @@ HeaderScope(header HeaderTokens, members Scope) Scope
 	concrete = Instantiation(inference.types).Members(typeName, members)
 	mutable scope = concrete.With("value", InstanceType).With("self type", typeName).WithAll(header.ParameterNames, types)
 	for header.MutableParameters + Changes(shape.lines).Members + RefParameters(header) + Initialize(header)
-		scope = scope.With(value + " mutable", "mutable")
+		scope = scope.With(value + " mutable", Keyword.Mutable)
 	scope
 InstanceType Text
 	MethodBodies("List", Sample, NoInference).InstanceType is "Generics"
@@ -55,7 +55,7 @@ InstanceType Text
 	Looped(0).scope.TypeOf(" dropped") is "dropped" and Looped(3).scope.TypeOf(" dropped") is ""
 	Looped(2).scope.TypeOf(" dropped") is ""
 	(Looped(0).line, Looped(2).line) is (1, 3)
-	Looped(1).scope.TypeOf("t mutable") is "mutable"
+	Looped(1).scope.TypeOf("t mutable") is Keyword.Mutable
 	Looped(2).scope.TypeOf("value") is "Number" and Looped(2).scope.TypeOf("index") is "Number"
 	Looped(2).scope.TypeOf("outer") is "Demo"
 	Constanted.scope.TypeOf("self type") is "Demo"
@@ -83,9 +83,9 @@ Flatten(body Node, outerScope Scope, start = 0) ScopedStatements
 	found
 Methods Scope
 	MethodBodies("Demo", Sample, NoInference).Methods.names.Length is 0
-	StatementType(ScopedStatement(Node(NodeKind.Return, "return"), NoScope, 0)) is ""
-	StatementType(ScopedStatement(Node(NodeKind.Else, "else"), NoScope, 0)) is ""
-	MethodBodies("Demo", Sample, NoInference).BlockType(Node(NodeKind.For, "for"), NoScope) is "Demo"
+	StatementType(ScopedStatement(Node(NodeKind.Return, Keyword.Return), NoScope, 0)) is ""
+	StatementType(ScopedStatement(Node(NodeKind.Else, Keyword.Else), NoScope, 0)) is ""
+	MethodBodies("Demo", Sample, NoInference).BlockType(Node(NodeKind.For, Keyword.For), NoScope) is "Demo"
 	BlockType(BodyParser("Run", "	if a is", "		1 then 2").Block(1, 1).children(0), NoScope) is "Number"
 	BlockType(BodyParser("Run", "	if a is", "		1 then 2", "		else \"x\"").Block(1, 1).children(0), NoScope) is "Text"
 	IsSelector(BodyParser("Run", "	if a is b", "		1").Block(1, 1).children(0)) is false
@@ -94,7 +94,7 @@ Methods Scope
 LoopScope(statement Node, scope Scope) Scope
 	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.For, "for"), NoScope).TypeOf("value") is "Number"
 	MethodBodies("Range", Sample, NoInference).LoopScope(CheckedA, ErrorNarrowing.NumberA).TypeOf("a") is "Error"
-	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.Else, "else"), NoScope).TypeOf("index") is ""
+	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.Else, Keyword.Else), NoScope).TypeOf("index") is ""
 	if statement.Kind is NodeKind.If
 		return ErrorNarrowing(inference).Narrow(statement.children(0), scope, Methods)
 	if statement.Kind is not NodeKind.For
@@ -158,11 +158,11 @@ Reassign(statement Node, scope Scope) Text
 	Adding.names.Length is 5
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(FromGeneric, NoScope).TypeOf("generic") is "Generic"
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(Picking, NoScope).TypeOf("count") is "Number"
-	MethodBodies("Demo", Sample, Ticking).HeaderScope(Picking, NoScope).TypeOf("random mutable") is "mutable"
+	MethodBodies("Demo", Sample, Ticking).HeaderScope(Picking, NoScope).TypeOf("random mutable") is Keyword.Mutable
 	target = inference.TypeOf(statement.children(0), scope, Methods)
 	inference.Assign(target, inference.TypeOf(statement.children(1), scope, Methods))
 BlockType(statement Node, scope Scope) Text
-	BlockType(Node(NodeKind.For, "for"), NoScope) is ""
+	BlockType(Node(NodeKind.For, Keyword.For), NoScope) is ""
 	if statement.Kind is NodeKind.For
 		return statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else typeName
 	if not IsSelector(statement)
@@ -188,7 +188,7 @@ RefParameters(header HeaderTokens) Texts
 		if Changes.HasChanges(inference.types.ParameterScope(types(index)))
 			value
 Initialize(header HeaderTokens) Texts
-	MethodBodies("Demo", Sample, NoInference).HeaderScope(FromGeneric, NoScope).TypeOf("a mutable") is "mutable"
+	MethodBodies("Demo", Sample, NoInference).HeaderScope(FromGeneric, NoScope).TypeOf("a mutable") is Keyword.Mutable
 	MethodBodies("Demo", Sample, NoInference).Initialize(AddOther).Length is 0
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(FromGeneric, NoScope).TypeOf("generic") is "Generic"
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(NumberHeader, NoScope).TypeOf("number") is "Number"

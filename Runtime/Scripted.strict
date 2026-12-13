@@ -6,7 +6,7 @@ constant Counting = Scripted("has logger Logger\nmutable count = 0\nRun slow\n\t
 constant Summing = Scripted("mutable total = 0\ntotal = total + 1")
 constant Doubled = "has number\nhas logger\nRun\n\tlet twice = Twice(number)\n\tlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2"
 constant Given = ("value", "index", "outer", "arguments", "logger")
-constant Declaring = ("let", "mutable", "constant", "has")
+constant Declaring = ("let", Keyword.Mutable, Keyword.Constant, Keyword.Has)
 constant NewLine = Character(1) to Text
 constant Tab = Character(2) to Text
 IsCode(arguments Texts) Boolean
@@ -81,10 +81,10 @@ Pick(owner Text, lines = List(Text)) Texts
 FindNames(lines Texts, at Number) Texts
 	Doubling.FindNames(Doubling.Lines, 1) is ("twice")
 	Doubling.FindNames(Doubling.Lines, 3) is ("count")
-	Scripted.FindNames(List(Text) + "for row, cell in rows, row", 0) is ("for", "row", "cell")
+	Scripted.FindNames(List(Text) + "for row, cell in rows, row", 0) is (Keyword.For, "row", "cell")
 	tokens = Tokenizer(lines(at).Trim).Tokens
 	isHeader = Owner(lines, at) is "method" and lines(at).StartsWith("\t") is false
-	last = (tokens.Length > 0 then tokens.First is "for" else false) then tokens.Index("in") else 0
+	last = (tokens.Length > 0 then tokens.First is Keyword.For else false) then tokens.Index("in") else 0
 	mutable names = List(Mutable(Text))
 	for tokens
 		isNamed = index > 0 then tokens(index - 1) is in Declaring else false

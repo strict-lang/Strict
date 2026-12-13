@@ -9,7 +9,7 @@ constant Masked = StatusCodes(("HasMask Number", "	HasMask is 6", "	(a then 2 el
 constant Sized = StatusCodes(("Margin Number", "	Margin is 2", "	hasBorder then 2 else 0"))
 constant Native = StatusCodes(("IsDebug Number", "Open Number"))
 constant BooleanHint = ", return a Boolean (or Booleans) instead of numbers for true and false"
-constant Comparisons = ("is", "<", ">", "<=", ">=", "and", "or", "not", "=")
+constant Comparisons = (Keyword.Is, "<", ">", "<=", ">=", Keyword.And, Keyword.Or, Keyword.Not, "=")
 constant Hint = ", return nothing, a Boolean, an Error or an enum instead of a status number"
 Issues ValidationIssues
 	Stopping.Issues.First to Text is "StatusNumberMustNotBeReturned: StopAll returns 0" + Hint
@@ -60,7 +60,7 @@ IsStatement(at Number) Boolean
 	isCall = "(" is in tokens or "." is in tokens
 	isCall and tokens.First is not in Inlines.Keywords and IsComparing(tokens) is false and IsYielded(at) is false
 IsComparing(tokens Texts) Boolean
-	Stopping.IsComparing(("a", "is", "1")) and Stopping.IsComparing(("Log", "(", "a", "is", "1", ")")) is false
+	Stopping.IsComparing(("a", Keyword.Is, "1")) and Stopping.IsComparing(("Log", "(", "a", Keyword.Is, "1", ")")) is false
 	Stopping.IsComparing(("Log", "(", "a", ")", "=", "1"))
 	Stopping.IsComparing(("Sinc", "(", "1", ")", ".", "IsNearlyEqual", "(", "1", ")"))
 	mutable depth = 0
@@ -149,16 +149,16 @@ IsBoolean(result Text) Boolean
 	Flagged.IsBoolean("(a then 3 else 0) + (b then 4 else 0)") is false and Flagged.IsBoolean("c+a then 1 else 0") is false
 	tokens = Tokenizer(result).Tokens
 	tail = tokens.Length > 3 then tokens.Slice(tokens.Length - 4, 4) else ("", "", "", "")
-	isTail = tail(0) is "then" and tail(2) is "else" and tail(1) + " " + tail(3) is in ("1 0", "0 1")
+	isTail = tail(0) is Keyword.Then and tail(2) is Keyword.Else and tail(1) + " " + tail(3) is in ("1 0", "0 1")
 	mutable bits = 0
 	for tokens
-		pair = value is "then" and index + 3 < tokens.Length then tokens(index + 2) is "else" else false
+		pair = value is Keyword.Then and index + 3 < tokens.Length then tokens(index + 2) is Keyword.Else else false
 		isBit = pair then tokens(index + 3) is "0" and IsInteger(tokens(index + 1)) else false
 		bits = bits + (isBit then (MagicNumbers(List(Text)).IsPowerOfTwo(tokens(index + 1) to Number) then 1 else 0) else 0)
 	isTail and IsPlain(tokens) or bits > 1
 IsPlain(tokens Texts) Boolean
-	Flagged.IsPlain(("a", "then", "1")) and Flagged.IsPlain(("c", "+", "(", "a", ")")) is false
-	Flagged.IsPlain(("(", "a", "+", "b", ")", "then", "1")) and Flagged.IsPlain(("a", "-", "1")) is false
+	Flagged.IsPlain(("a", Keyword.Then, "1")) and Flagged.IsPlain(("c", "+", "(", "a", ")")) is false
+	Flagged.IsPlain(("(", "a", "+", "b", ")", Keyword.Then, "1")) and Flagged.IsPlain(("a", "-", "1")) is false
 	Flagged.IsPlain(("(", "a", ")", "+", "1")) is false
 	mutable depth = 0
 	for tokens

@@ -35,23 +35,23 @@ Code(header Number) Texts
 		if isTest is false
 			lines(value).Trim
 Drop(tokens Texts, line Number, others Texts) List(ValidationIssue)
-	Zeroed.Drop(("x", "is", "Error", "then", "-", "1", "else", "x"), 3, List(Text)).First.Line is 3
+	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "-", "1", Keyword.Else, "x"), 3, List(Text)).First.Line is 3
 	Zeroed.Drop(("x", "is", "not", "Error", "then", "x", "else", "\"\""), 3, List(Text)).Length is 1
-	Zeroed.Drop(("x", "is", "Error", "then", "x", "else", "0"), 3, List(Text)).Length is 0
-	Zeroed.Drop(("x", "is", "Error", "then", "Other", "(", ")", "else", "0"), 3, List(Text)).Length is 0
-	Zeroed.Drop(("x", "is", "Error", "then", "1", "else", "0"), 3, List(Text) + "Log(x)").Length is 0
+	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "x", Keyword.Else, "0"), 3, List(Text)).Length is 0
+	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "Other", "(", ")", Keyword.Else, "0"), 3, List(Text)).Length is 0
+	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "1", Keyword.Else, "0"), 3, List(Text) + "Log(x)").Length is 0
 	for tokens
-		isChecked = index + 3 < tokens.Length then tokens.Slice(index, 2) is ("is", "Error") else false
-		isNot = index + 4 < tokens.Length then tokens.Slice(index, 3) is ("is", "not", "Error") else false
+		isChecked = index + 3 < tokens.Length then tokens.Slice(index, 2) is (Keyword.Is, "Error") else false
+		isNot = index + 4 < tokens.Length then tokens.Slice(index, 3) is (Keyword.Is, Keyword.Not, "Error") else false
 		negated = isNot then Branch(tokens, Else(tokens, index + 4) + 1) else ""
 		branch = isChecked then Branch(tokens, index + 3) else negated
 		if IsLiteral(branch) and IsUnused(tokens(index - 1), others)
 			ValidationIssue("ErrorMustNotBecomeAValue", tokens(index - 1) + " is Error then " + branch + Hint, line)
 Branch(tokens Texts, after Number) Text
-	Zeroed.Branch(("a", "then", "-", "1", "else", "b"), 2) is "-1"
-	Zeroed.Branch(("a", "then", "b", ".", "C"), 2) is "b.C"
-	Zeroed.Branch(("a", "is", "b"), 1) is ""
-	Zeroed.Branch(("a", "then", "b"), 4) is ""
+	Zeroed.Branch(("a", Keyword.Then, "-", "1", Keyword.Else, "b"), 2) is "-1"
+	Zeroed.Branch(("a", Keyword.Then, "b", ".", "C"), 2) is "b.C"
+	Zeroed.Branch(("a", Keyword.Is, "b"), 1) is ""
+	Zeroed.Branch(("a", Keyword.Then, "b"), 4) is ""
 	if after < 1 or after >= tokens.Length or tokens(after - 1) is not "then" and tokens(after - 1) is not "else"
 		return ""
 	mutable branch = ""
@@ -59,12 +59,12 @@ Branch(tokens Texts, after Number) Text
 		branch = branch + tokens(value)
 	branch
 Else(tokens Texts, start Number) Number
-	Zeroed.Else(("a", "then", "(", "b", "else", "c", ")", "else", "d"), 2) is 7
-	Zeroed.Else(("a", "then", "b"), 2) is 3
+	Zeroed.Else(("a", Keyword.Then, "(", "b", Keyword.Else, "c", ")", Keyword.Else, "d"), 2) is 7
+	Zeroed.Else(("a", Keyword.Then, "b"), 2) is 3
 	mutable depth = 0
 	for Range(start, tokens.Length)
 		depth = tokens(value) is "(" then depth + 1 else tokens(value) is ")" then depth - 1 else depth
-		if depth is 0 and tokens(value) is "else"
+		if depth is 0 and tokens(value) is Keyword.Else
 			return value
 	tokens.Length
 CheckReturn(code Text, next Text, line Number) List(ValidationIssue)

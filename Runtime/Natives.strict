@@ -83,29 +83,29 @@ Parse(text Text) VmValue
 	number = text to Number
 	number is Error then VmValue.OfError("InvalidNumber: " + TraceEntry.Cut(text)) else VmValue.OfNumber(number)
 Logical(name Text, left VmValue, call Invocation) VmValue
-	Shapes.Logical("not", VmValue.OfBoolean(true), NewShape).IsTrue is false
-	Shapes.Logical("and", VmValue.TrueValue, NewShape).IsTrue is false
-	if name is "not"
+	Shapes.Logical(Keyword.Not, VmValue.OfBoolean(true), NewShape).IsTrue is false
+	Shapes.Logical(Keyword.And, VmValue.TrueValue, NewShape).IsTrue is false
+	if name is Keyword.Not
 		return VmValue.OfBoolean(left.IsTrue is false)
 	right = call.Arguments.First
 	if call.TypeName.EndsWith("Number") then TypeEntry.ShortName(call.TypeName) is "Number" else false
 		return VmValue.OfNumber(Bitwise(name, left.number, right.number))
 	isLeft = left.IsTrue
 	isRight = right.IsTrue
-	if name is "xor"
+	if name is Keyword.Xor
 		return VmValue.OfBoolean(isLeft is not isRight)
-	VmValue.OfBoolean(name is "and" then isLeft and isRight else isLeft or isRight)
+	VmValue.OfBoolean(name is Keyword.And then isLeft and isRight else isLeft or isRight)
 Bitwise(name Text, left Number, right Number) Number
-	Shapes.Logical("not", VmValue.FalseValue, NewShape) is VmValue.TrueValue
-	Shapes.Logical("and", VmValue.TrueValue, Invocation(NewShape.entry, VmValue.TrueValue, Pairs)).IsTrue
-	Shapes.Logical("or", VmValue.FalseValue, Invocation(NewShape.entry, VmValue.TrueValue, Pairs)).IsTrue
+	Shapes.Logical(Keyword.Not, VmValue.FalseValue, NewShape) is VmValue.TrueValue
+	Shapes.Logical(Keyword.And, VmValue.TrueValue, Invocation(NewShape.entry, VmValue.TrueValue, Pairs)).IsTrue
+	Shapes.Logical(Keyword.Or, VmValue.FalseValue, Invocation(NewShape.entry, VmValue.TrueValue, Pairs)).IsTrue
 	Shapes.Logical("or", VmValue.TrueValue, NewShape).IsTrue and Shapes.Logical("xor", VmValue.TrueValue, NewShape).IsTrue
 	Shapes.Logical("xor", VmValue.TrueValue, Invocation(NewShape.entry, VmValue.TrueValue, Pairs)) is VmValue.FalseValue
 	Shapes.Logical("or", VmValue.OfNumber(8), Invocation(HostedMath.Logging.entry, NewShape.Arguments, Pairs)).number is 11
-	Shapes.Bitwise("xor", 12, 10) is 6
-	Shapes.Bitwise("and", 12, 10) is 8
-	Shapes.Bitwise("or", 12, 10) is 14
-	name is "and" then left and right else name is "or" then left or right else left xor right
+	Shapes.Bitwise(Keyword.Xor, 12, 10) is 6
+	Shapes.Bitwise(Keyword.And, 12, 10) is 8
+	Shapes.Bitwise(Keyword.Or, 12, 10) is 14
+	name is Keyword.And then left and right else name is Keyword.Or then left or right else left xor right
 Query(name Text, instance VmValue, call Invocation) VmValue
 	Shapes.Query("in", VmValue.OfList(VmValue.OfNumber(3)), NewShape).IsTrue
 	Shapes.Query("Index", VmValue.Numbered, NewShape).number is -1

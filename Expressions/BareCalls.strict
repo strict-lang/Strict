@@ -162,7 +162,7 @@ Sure(node Node) Texts
 	BareCalls.Sure(Parser(Tokenizer("a and b").Tokens).Parse) is ("a")
 	BareCalls.Sure(Parser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
 	BareCalls.Sure(Parser(Tokenizer("1 + Go(a then b else c)").Tokens).Parse) is ("Go", "a")
-	isChoice = node.Kind is NodeKind.Binary and node.text is in ("then", "else", "and", "or")
+	isChoice = node.Kind is NodeKind.Binary and node.text is in (Keyword.Then, Keyword.Else, Keyword.And, Keyword.Or)
 	if node.children.Length > 0 and (isChoice or node.Kind is in (NodeKind.If, NodeKind.For))
 		return Sure(node.children.First)
 	if node.Kind is NodeKind.Reassignment or node.children.Length is 0

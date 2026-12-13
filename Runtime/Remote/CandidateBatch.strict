@@ -66,7 +66,7 @@ IsPlain(tail Text) Boolean
 			return false
 	tokens = Tokenizer(lines.First.Trim).Tokens
 	isAssigned = tokens.Length > 1 then tokens(1) is "=" else false
-	lines.Length is 1 or isAssigned or tokens.First is in ("if", "for", "mutable", "return")
+	lines.Length is 1 or isAssigned or tokens.First is in (Keyword.If, Keyword.For, Keyword.Mutable, Keyword.Return)
 Reuse(files Texts, names Texts) Texts
 	Absent.Reuse(List(Text), "Number").Length is 0
 	fresh = SourceFiles(".").Mention(FileCompiler.Normalize(request.rest(0)))

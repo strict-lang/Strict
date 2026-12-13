@@ -2,7 +2,7 @@ has own Text
 has header HeaderTokens
 has values Scope
 has known KnownTypes
-constant Operators = ("+", "-", "*", "/", "%", "and", "or", "xor", "is")
+constant Operators = ("+", "-", "*", "/", "%", Keyword.And, Keyword.Or, Keyword.Xor, Keyword.Is)
 constant Counting = SuggestionCalls("Count", HeaderTokens(Tokenizer("Doubled(times Number) Count").Tokens), Scope(("times", "start"), ("Number", "Count")), KnownTypes.Sample)
 constant Naming = SuggestionCalls("Count", HeaderTokens(Tokenizer("Named(first Text) Text").Tokens), Scope(("first", "last"), ("Text", "Text")), KnownTypes.Sample)
 constant Checking = SuggestionCalls("Count", HeaderTokens(Tokenizer("IsBig(size Number) Boolean").Tokens), Scope("size", "Number"), KnownTypes.Sample)
@@ -152,7 +152,7 @@ Receiver(receiver Text, type Text, sameName Boolean) Texts
 	calls
 IsNamed(name Text) Boolean
 	Counting.IsNamed("Twice") and Counting.IsNamed("+") is false and Counting.IsNamed("2nd") is false
-	Counting.IsNamed("is") is false and Counting.IsNamed("Run") is false
+	Counting.IsNamed(Keyword.Is) is false and Counting.IsNamed("Run") is false
 	first = name(0)
 	named = Tokenizer.IsWordCharacter(first) and Tokenizer.IsDigit(first) is false
 	named and name is not in DefaultCheck.Keywords and name is not "Run"

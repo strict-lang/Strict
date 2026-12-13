@@ -139,7 +139,7 @@ OwnFromNames(argumentTypes Texts) Texts
 Chosen(name Text, argumentTypes Texts) HeaderTokens
 	Overloaded.Chosen("Members", List(Text) + "Number").ParameterNames is ("lines")
 	Overloaded.Chosen("Members", List(Text)).ParameterNames.Length is 0
-	Plain.Chosen("Gree", List(Text)).tokens.Length is 0 and Plain.Chosen("has", List(Text)).tokens.Length is 0
+	Plain.Chosen("Gree", List(Text)).tokens.Length is 0 and Plain.Chosen(Keyword.Has, List(Text)).tokens.Length is 0
 	ordinal = Overloads(types).Chosen(TypeName, name, argumentTypes)
 	mutable seen = -1
 	for MethodHeaders(shape.lines).Lines(headerLines, name, shape.lines)
@@ -167,7 +167,7 @@ Header(name Text) HeaderTokens
 	Plain.Header("Greet").ReturnType is "Text"
 	Plain.Header("Missing").tokens.Length is 0
 	Plain.Header("Gree").tokens.Length is 0
-	Plain.Header("has").tokens.Length is 0
+	Plain.Header(Keyword.Has).tokens.Length is 0
 	Hiding.ParameterTypes("C", "C", "Number") is ("Number")
 	for MethodHeaders(shape.lines).Lines(headerLines, name, shape.lines)
 		if value.StartsWith(name) and shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name

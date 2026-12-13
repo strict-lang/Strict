@@ -243,11 +243,11 @@ BinaryType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(Parser(Tokenizer("12 xor 10").Tokens).Parse, NoShape, NoShape) is "Number"
 	if node.text is "to"
 		return ConstructedType(node.children(1))
-	if node.text is in ("then", "else")
+	if node.text is in (Keyword.Then, Keyword.Else)
 		return ConditionalType(node, scope, current)
 	if node.children(0).Kind is NodeKind.Missing
 		return TypeOf(node.children(1), scope, current)
-	if node.text is in ("and", "or", "xor") and TypeOf(node.children(0), scope, current) is "Number"
+	if node.text is in (Keyword.And, Keyword.Or, Keyword.Xor) and TypeOf(node.children(0), scope, current) is "Number"
 		return "Number"
 	node.Precedence < Node.AdditivePrecedence then "Boolean" else ArithmeticType(node, scope, current)
 ArithmeticType(node Node, scope Scope, current Scope) Text
@@ -270,10 +270,10 @@ ConditionalType(node Node, scope Scope, current Scope) Text
 	NoInference.BinaryType(Parser(Tokenizer("true or false").Tokens).Parse, NoShape, NoShape) is "Boolean"
 	NoInference.BinaryType(Parser(Tokenizer("12 and 10").Tokens).Parse, NoShape, NoShape) is "Number"
 	NoInference.BinaryType(Node(NodeKind.Binary, "<", (Node(NodeKind.Missing, ""), ToText)), NoShape, NoShape) is "Text"
-	NoInference.ConditionalType(Node(NodeKind.Binary, "then", (NoNode, NoNode)), NoShape, NoShape) is "y"
+	NoInference.ConditionalType(Node(NodeKind.Binary, Keyword.Then, (NoNode, NoNode)), NoShape, NoShape) is "y"
 	NoInference.TypeOf(Parser(Tokenizer("true then other else 1").Tokens).Parse, NoShape, NoShape) is "Number"
 	NoInference.TypeOf(Parser(Tokenizer("true then Range(3) else Numbers").Tokens).Parse, NoShape, NoShape) is "Numbers"
-	if node.text is "then"
+	if node.text is Keyword.Then
 		return TypeOf(node.children(1), scope, current)
 	thenType = TypeOf(node.children(0), scope, current)
 	if thenType is in ("Error", "Unknown")

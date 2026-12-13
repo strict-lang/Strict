@@ -100,7 +100,7 @@ Check(node Node, scope Scope, current Scope) Text
 	Sizing.Check(Listed, Counted, Counted).StartsWith("LogicalOperandIsAList")
 	Sizing.Check(Limited, Counted, Counted).StartsWith("ConstantNeedsTypeName")
 	Sizing.ConstantAccess(Limited, Methods(0), Counted).StartsWith("ConstantNeedsTypeName")
-	Sizing.Operands(Node(NodeKind.Call, "and", Listed.children)) is ""
+	Sizing.Operands(Node(NodeKind.Call, Keyword.And, Listed.children)) is ""
 	Sizing.Operands(Node(NodeKind.Binary, "+", Listed.children)) is ""
 	Sizing.Check(TextJoins.Listed, TextJoins.Named, TextJoins.Named).StartsWith("ListToTextMustBeExplicit")
 	Indexing.Check(IndexedValues.Parse(0), IndexedValues.Named, Counted).StartsWith("IndexedValueMustHaveElements")
@@ -137,7 +137,7 @@ Operands(node Node) Text
 	Sizing.Operands(Parser(Tokenizer("1 > 0 and count.Limit").Tokens).Parse) is ""
 	Sizing.Operands(Listed).EndsWith("remove the parentheses")
 	Sizing.Operands(Parser(Tokenizer("(1 > 0) and (2 > 1)").Tokens).Parse) is ""
-	if node.Kind is not NodeKind.Binary or node.text is not in ("and", "or", "xor")
+	if node.Kind is not NodeKind.Binary or node.text is not in (Keyword.And, Keyword.Or, Keyword.Xor)
 		return ""
 	for node.children
 		if value.Kind is NodeKind.List and value.children.Length is 1

@@ -7,8 +7,8 @@ constant NoTypes = ValueCodegen.NoTypes
 constant Guarded = ("Run(a = 0 with value > 0) Number", "\ta")
 constant Hello = TypeCodegen("Strict/HelloLogger", ("has logger", "Run", "\tlogger.Log(\"Hi\")"), ValueCodegen.Logging, List(Text))
 constant Greeted = CodeBlock.Empty.Add(MethodEntry.PrintHi).Nothing.instructions
-constant Logging = HeaderTokens("has", "logger")
-constant Alpha = HeaderTokens("has", "alpha", "=", "1", "with", "value", ">", "0")
+constant Logging = HeaderTokens(Keyword.Has, "logger")
+constant Alpha = HeaderTokens(Keyword.Has, "alpha", "=", "1", Keyword.With, "value", ">", "0")
 constant Unscoped = Scope(List(Text), List(Text))
 constant Aliased = TypeCodegen("Strict/F", ("constant Fast = \"f\"", "constant x = Fast"), NoTypes, List(Text)).Member(HeaderTokens("constant", "x", "=", "Fast"), 1, TypeShape(("constant Fast = \"f\"", "constant x = Fast")).MethodScope)
 constant Limit = TypeCodegen("Strict/Limit", ("constant limit = 10", "Run Number", "\tlimit"), NoTypes, List(Text))
@@ -66,7 +66,7 @@ Select(names Texts) TypeEntry slow
 Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
-	Leveled.Member(HeaderTokens("has", "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
+	Leveled.Member(HeaderTokens(Keyword.Has, "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
 	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, MethodHeaders(lines).Index)
 	ValueCodegen(inference, inference.types.MethodsOf(target.TypeName), target, isOptimizing)
 Members List(MemberEntry) slow
@@ -83,12 +83,12 @@ Members List(MemberEntry) slow
 Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(Logging, 0, Unscoped).typeName is "Strict/Logger" and Aliased.typeName is "Strict/Text"
 	Users.Member(HolderItems, 0, Unscoped).typeName is "Strict/List(Item)"
-	Hello.Member(HeaderTokens("constant", "Add"), 0, Unscoped).initial.First.payload is (1, 0, 0)
+	Hello.Member(HeaderTokens(Keyword.Constant, "Add"), 0, Unscoped).initial.First.payload is (1, 0, 0)
 	Hello.Member(Alpha, 0, Unscoped).initial.First.payload is (1, 1, 0)
 	Hello.Member(HeaderTokens("has", "x", "Number", "with", "value", ".", "Bits", "is", "32"), 0, Unscoped).Bits is 32
-	Hello.Member(HeaderTokens("has", "numbers", "with", "Length", "is", "3"), 0, Unscoped).Count is 3
-	Hello.Member(HeaderTokens("has", "bar", "S", "=", "a"), 0, Scope("S", "Sample")).typeName is "Strict/S"
-	isConstant = header.tokens(0) is "constant"
+	Hello.Member(HeaderTokens(Keyword.Has, "numbers", Keyword.With, "Length", Keyword.Is, "3"), 0, Unscoped).Count is 3
+	Hello.Member(HeaderTokens(Keyword.Has, "bar", "S", "=", "a"), 0, Scope("S", "Sample")).typeName is "Strict/S"
+	isConstant = header.tokens(0) is Keyword.Constant
 	typed = header.DeclaredType(1)
 	own = header.tokens.Length > 2 and header.tokens(2) is "=" then methods.TypeOf(typed) else ""
 	target = Generator.target.TypeName
@@ -98,14 +98,14 @@ Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	type = Generator.target.FullName(Concrete(Instantiation(inference.types).Members(target, declared).types.First))
 	MemberEntry(header.MemberName, type, InitialOf(header, position), isConstant).Limited(Text.Combine(header.tokens, " "))
 InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
-	Hello.InitialOf(HeaderTokens("has", "count", "Number"), 0).Length is 0
-	if header.tokens(0) is "constant" and header.tokens.Length is 2
+	Hello.InitialOf(HeaderTokens(Keyword.Has, "count", "Number"), 0).Length is 0
+	if header.tokens(0) is Keyword.Constant and header.tokens.Length is 2
 		number = InstructionEntry.NumberValue(TypeShape(lines).EnumValue(position))
 		return List(InstructionEntry) + InstructionEntry.Set(List(Text), number)
 	equals = header.tokens.Index("=")
 	if equals is -1
 		return List(InstructionEntry)
-	constraints = header.tokens.Index("with")
+	constraints = header.tokens.Index(Keyword.With)
 	end = constraints is -1 then header.tokens.Length else constraints
 	raw = Parser(header.tokens).ParseRange(equals + 1, end)
 	ownScope = Unscoped.With("self type", Generator.target.TypeName)
@@ -168,7 +168,7 @@ Declare(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Te
 	Hello.Declare(HeaderTokens(Tokenizer("Run Number slow").Tokens)) is "Slow(Strict/Number)"
 	Hello.Declare(HeaderTokens(Tokenizer("Step Number exact").Tokens)) is "Exact(Strict/Number)"
 	Created.Declare(HeaderTokens(Tokenizer("from(b Number)").Tokens)) is "Strict/C"
-	Hello.Member(HeaderTokens("constant", "Add"), 0, Unscoped).IsConstant
+	Hello.Member(HeaderTokens(Keyword.Constant, "Add"), 0, Unscoped).IsConstant
 	chosen = given.target.fullName is "" then Generator else given
 	result = header.tokens(0) is "from" then chosen.target.TypeName else Concrete(FindReturn(header, chosen))
 	full = chosen.target.FullName(result)
@@ -183,7 +183,7 @@ MethodScope(header HeaderTokens, target CallTarget) Scope
 	members = MethodBodies(target.TypeName, target.shape, inference).HeaderScope(header, declared)
 	members.With(CodeBlock.ErrorMarker, header.tokens(0))
 BodyType(header HeaderTokens, given ValueCodegen = TypeCodegen.PlainGenerator) Text
-	Iterating.BodyType(HeaderTokens("for", "Iterator", "(", "Number", ")")) is "Numbers"
+	Iterating.BodyType(HeaderTokens(Keyword.For, "Iterator", "(", "Number", ")")) is "Numbers"
 	Hello.BodyType(HeaderTokens("Run", "Number")) is "Number"
 	Created.BodyType(HeaderTokens(Tokenizer("from(b Number)").Tokens)) is "Number"
 	TypeCodegen("Strict/List(Number)", List(Text), NoTypes, List(Text)).Concrete("Generic") is "Number"
@@ -230,7 +230,7 @@ Default(header HeaderTokens, position Number, given ValueCodegen = TypeCodegen.P
 	mutable depth = 0
 	for Range(equals + 1, header.tokens.Length)
 		token = header.tokens(value)
-		if end is -1 and depth is 0 and token is in (",", ")", "with")
+		if end is -1 and depth is 0 and token is in (",", ")", Keyword.With)
 			end = value
 		depth = token is "(" then depth + 1 else token is ")" then depth - 1 else depth
 	Initial(Parser(header.tokens).ParseRange(equals + 1, end), given)

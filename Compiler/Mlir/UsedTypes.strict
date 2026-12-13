@@ -7,7 +7,7 @@ constant Holding = EmitFunction((Holder, Inner, Spare), Holder, MethodEntry.Coun
 constant Bare = TypeEntry("Bare", Holder.members, List(MethodEntry))
 constant Baring = EmitFunction((Bare, Inner, Spare), Bare, MethodEntry.CountingLoop)
 constant Coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
-constant CoupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", "is", "Strict/Boolean"), List(Number), -1)
+constant CoupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", Keyword.Is, "Strict/Boolean"), List(Number), -1)
 constant Coupling = EmitFunction(Holding, types = List(TypeEntry) + Coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + CoupleCall))
 constant Probe = UsedTypes(Holding.types, List(EmitFunction))
 constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))

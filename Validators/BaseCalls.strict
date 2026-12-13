@@ -3,15 +3,15 @@ constant Larger = BaseCalls(("Rest Text", "	Rest is \"b\"", "	text.Substring(sta
 constant Extremes = (("$a", ">", "$b", "then", "$a", "else", "$b"), ("$a", ">", "$b", "then", "$b", "else", "$a"), ("$a", "<", "$b", "then", "$a", "else", "$b"), ("$a", "<", "$b", "then", "$b", "else", "$a"))
 constant Inclusive = (("$a", ">=", "$b", "then", "$a", "else", "$b"), ("$a", ">=", "$b", "then", "$b", "else", "$a"), ("$a", "<=", "$b", "then", "$a", "else", "$b"), ("$a", "<=", "$b", "then", "$b", "else", "$a"))
 constant Rest = List(Texts) + ("$a", ".", "Substring", "(", "$b", ",", "$a", ".", "Length", "-", "$b", ")")
-constant Bit = List(Texts) + ("(", "$a", "/", "2", "^", "$b", ")", ".", "Floor", "%", "2", "is", "1")
-constant Others = (("$a", "+", "(", "$b", "-", "$a", ")", "*", "$c"), ("$a", ".", "Round", "(", "0", ")"), ("$a", "^", "0.5"), ("$a", "<", "$b", "or", "$a", ">", "$b"))
+constant Bit = List(Texts) + ("(", "$a", "/", "2", "^", "$b", ")", ".", "Floor", "%", "2", Keyword.Is, "1")
+constant Others = (("$a", "+", "(", "$b", "-", "$a", ")", "*", "$c"), ("$a", ".", "Round", "(", "0", ")"), ("$a", "^", "0.5"), ("$a", "<", "$b", Keyword.Or, "$a", ">", "$b"))
 constant Patterns = Rest + Bit + Others + Extremes + Inclusive
 constant Extreme = ("$a.Maximum($b)", "$a.Minimum($b)", "$a.Minimum($b)", "$a.Maximum($b)")
 constant Templates = (List(Text) + "$a.Substring($b)" + "$a.IsBitSet($b)" + ("$a.Lerp($b, $c)", "$a.Round", "$a.SquareRoot", "$a is not $b")) + Extreme + Extreme
 constant Suggestion = "BaseMethodMustBeUsed: text . Substring ( start , text . Length - start ), use text.Substring(start)"
-constant Stronger = (".", "*", "/", "%", "^", "-", "(", "and", "or", "not")
+constant Stronger = (".", "*", "/", "%", "^", "-", "(", Keyword.And, Keyword.Or, Keyword.Not)
 constant Continuing = (".", "(", "+", "-", "*", "/", "%", "^")
-constant Keys = ("Substring", "Floor", ") *", "Round(0)", "^ 0.5", " or ", "then", "then", "then", "then", "then", "then", "then", "then")
+constant Keys = ("Substring", "Floor", ") *", "Round(0)", "^ 0.5", " or ", Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then, Keyword.Then)
 Issues List(ValidationIssue)
 	Larger.Issues.First to Text is Suggestion
 	Larger.Issues.First.Line is 3 and BaseCalls(("A", "	A is 1", "	b + c")).Issues.Length is 0
@@ -58,7 +58,7 @@ Match(tokens Texts, start Number, pattern Texts) Dictionary(Text, Text)
 	Larger.Match(("a", ">", "b"), 0, ("$a", ">", "$b"))("$b") is "b"
 	Larger.Match(("a", ">", "b"), 0, ("$a", "<", "$b")).Length is 0
 	Larger.Match(("a", ">", "b"), 1, ("$a", ">", "$b")).Length is 0
-	Larger.Match(("a", "x", "b"), 0, ("$a", "then", "$b")).Length is 0
+	Larger.Match(("a", "x", "b"), 0, ("$a", Keyword.Then, "$b")).Length is 0
 	Larger.Match(("(", ">", "b"), 0, ("$a", ">", "$b")).Length is 0
 	if IsFree(tokens, start, pattern.Length) is false
 		return Dictionary(Text, Text)
@@ -73,7 +73,7 @@ Match(tokens Texts, start Number, pattern Texts) Dictionary(Text, Text)
 IsFree(tokens Texts, start Number, length Number) Boolean
 	Larger.IsFree(("a", "b"), 0, 2) and Larger.IsFree(("a", "b"), 1, 2) is false
 	Larger.IsFree(("*", "b"), 1, 1) is false and Larger.IsFree(("a", "b", "+"), 0, 2) is false
-	Larger.IsFree(("a", "b", "then"), 0, 2)
+	Larger.IsFree(("a", "b", Keyword.Then), 0, 2)
 	isEnded = start + length >= tokens.Length then true else tokens(start + length) is not in Continuing
 	start + length <= tokens.Length and (start is 0 then true else tokens(start - 1) is not in Stronger) and isEnded
 IsOperand(token Text) Boolean

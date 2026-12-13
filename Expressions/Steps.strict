@@ -11,7 +11,7 @@ Of(nameIndex Number) Text
 	for Range(nameIndex + 1, tokens.Length - 2 > nameIndex then tokens.Length - 2 else nameIndex + 1)
 		if tokens(value) is in (",", ")")
 			return ""
-		if tokens(value) is "with" and tokens(value + 1) is "Step"
+		if tokens(value) is Keyword.With and tokens(value + 1) is "Step"
 			isRounding = value + 3 < tokens.Length and tokens(value + 3) is in ("Floor", "Ceiling")
 			return tokens(value + 2) + (isRounding then " " + tokens(value + 3) else "")
 	""
@@ -51,9 +51,9 @@ Unrounded Text
 	Steps(Tokenizer("has a Numbers Step 1").Tokens).Unrounded is ""
 	Steps(Tokenizer("has a Numbers with value > 0").Tokens).Unrounded is ""
 	Steps(Tokenizer("has a Text = \"b with Step 1\"").Tokens).Unrounded is ""
-	Steps(("with", "Step")).Unrounded is ""
+	Steps((Keyword.With, "Step")).Unrounded is ""
 	for tokens
 		if value is "Step" and index > 1
-			if tokens(index - 1) is "with" and tokens(index - 2) is not "Number"
+			if tokens(index - 1) is Keyword.With and tokens(index - 2) is not "Number"
 				return tokens(index - 2)
 	""

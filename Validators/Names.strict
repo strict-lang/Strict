@@ -149,8 +149,8 @@ IsMisnamedConstant(line Text, name Text) Boolean
 IsMethodName(name Text) Boolean
 	Sample.IsMethodName("ListNumbers")
 	Sample.IsMethodName("Number") is false
-	Sample.IsMethodName("has") is false
-	Sample.IsMethodName("constant") is false
+	Sample.IsMethodName(Keyword.Has) is false
+	Sample.IsMethodName(Keyword.Constant) is false
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name
@@ -167,7 +167,7 @@ DeclaredNames(line Text) Texts
 		return StatementParser(tokens).IteratorNames
 	if line.StartsWith("\t") and tokens.Length > 1 and tokens(1) is "="
 		return List(Text) + tokens(0)
-	if tokens.Length > 1 and tokens(0) is in ("let", "constant", "mutable", "has")
+	if tokens.Length > 1 and tokens(0) is in ("let", Keyword.Constant, Keyword.Mutable, Keyword.Has)
 		return List(Text) + (line.StartsWith("\t") then tokens(1) else HeaderTokens(tokens).MemberName)
 	if TypeShape(lines).IsMethodHeader(line) is false
 		return List(Text)

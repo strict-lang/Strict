@@ -58,10 +58,10 @@ Helper(typeName Text, name Text, count Number) Text
 		return kind is "Text" then "strict_text_length" else "strict_list_length"
 	isList then CollectionHelper(kind, name, count) else ValueHelper(kind, name, count)
 ValueHelper(kind Text, name Text, count Number) Text
-	Helpers(Texts, 1).ValueHelper("Boolean", "not", 0) is "strict_not"
+	Helpers(Texts, 1).ValueHelper("Boolean", Keyword.Not, 0) is "strict_not"
 	Helpers(Texts, 1).ValueHelper("Number", "Increment", 0) is "strict_increment_one"
 	Helpers(Texts, 1).ValueHelper("Number", "Decrement", 1) is "strict_decrement"
-	Helpers(Texts, 1).ValueHelper("Number", "xor", 1) is "strict_number_xor"
+	Helpers(Texts, 1).ValueHelper("Number", Keyword.Xor, 1) is "strict_number_xor"
 	Helpers(Texts, 1).ValueHelper("Number", "Logarithm", 0) is "strict_number_logarithm"
 	Helpers(Texts, 1).ValueHelper("Number", "Atan", 0) is "strict_number_atan"
 	Helpers(Texts, 1).ValueHelper("Number", "Rounded", 1) is "strict_number_rounded"
@@ -74,7 +74,7 @@ ValueHelper(kind Text, name Text, count Number) Text
 		return "strict_number_rounded"
 	if kind is "Number" and name is in ("Increment", "Decrement")
 		return "strict_" + name.Lower + (count is 0 then "_one" else "")
-	if kind is in ("Boolean", "Number") and name is in ("not", "and", "or", "xor")
+	if kind is in ("Boolean", "Number") and name is in (Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor)
 		return "strict_" + (kind is "Number" then "number_" else "") + name
 	kind is "Text" then TextHelper(name) else TypeHelper(kind, name)
 CollectionHelper(kind Text, name Text, count Number) Text
@@ -90,7 +90,7 @@ CollectionHelper(kind Text, name Text, count Number) Text
 		return DictionaryHelper(name)
 	if name is not in ("in", "Index", "Count", "SwapRemoved") or count is not 1
 		return Sorting(kind, name, count)
-	operation = name is "in" then "has" else (name is "SwapRemoved" then "swap_removed" else name.Lower)
+	operation = name is "in" then Keyword.Has else (name is "SwapRemoved" then "swap_removed" else name.Lower)
 	"strict_list_" + (operation is "index" then "find" else operation)
 Sorting(kind Text, name Text, count Number) Text
 	Listing.CollectionHelper("List(Number)", "Sorted", 0) is "strict_list_sorted"
@@ -106,7 +106,7 @@ DictionaryHelper(name Text) Text
 	Helpers(Texts, 1).DictionaryHelper("to") is ""
 	Helpers(Texts, 1).DictionaryHelper("set") is "strict_dictionary_set"
 	isKeyed = name is in ("in", "get", "set", "Add", "Remove")
-	isKeyed then "strict_dictionary_" + (name is "in" then "has" else name.Lower) else ""
+	isKeyed then "strict_dictionary_" + (name is "in" then Keyword.Has else name.Lower) else ""
 TypeHelper(kind Text, name Text) Text
 	Helpers(Texts, 1).TypeHelper("File", "ReadLines") is "strict_file_read_lines"
 	Helpers(Texts, 1).TypeHelper("Directory", "Files") is "strict_directory_files"

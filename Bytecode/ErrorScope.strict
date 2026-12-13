@@ -6,7 +6,7 @@ constant Unvalued = ("None", "", "Error")
 constant Plain = ErrorScope(ValueCodegen.Plain)
 constant Unused = ", use the value (condition, comparison, assignment, argument or result) or call a method without one"
 constant Ignoring = ", check the Error to keep the change: if call is Error"
-constant Mutated = CodeBlock.Empty.Declare("a", "Count").Declare("a" + MutableMarker, "mutable")
+constant Mutated = CodeBlock.Empty.Declare("a", "Count").Declare("a" + MutableMarker, Keyword.Mutable)
 constant Counting = ErrorScope(ValueCodegen(TypeInference(KnownTypes.Sample, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
 constant Reassigning = BodyParser("Run", "\tmutable a = 1", "\ta = Greet").Method(1)
 constant Adding = BodyParser("Run", "\tmutable a = 1", "\ta = a + 1").Method(1)
@@ -42,14 +42,14 @@ constant Ticked = ErrorScope(
 		CallTarget.Plain
 	)
 )
-constant Ticker = CodeBlock.Empty.Declare("a", "Ticker").Declare("a" + MutableMarker, "mutable")
+constant Ticker = CodeBlock.Empty.Declare("a", "Ticker").Declare("a" + MutableMarker, Keyword.Mutable)
 constant OwnTicked = ErrorScope(ValueCodegen(Ticked.values, target = CallTarget(Ticked.values.inference.types, CallTarget.Greeter, "Strict/Ticker", List(Text))))
 constant Nexted = Node(NodeKind.Member, "Next", Increment.children)
 constant Sized = Node(NodeKind.Member, "Size", Increment.children)
 constant OwnNext = Node(NodeKind.Call, "Next")
 constant OwnSize = Node(NodeKind.Call, "Size")
-constant ListMutated = CodeBlock.Empty.Declare("a", "List").Declare("a" + MutableMarker, "mutable")
-constant Listed = CodeBlock.Empty.Declare("a", "Counts").Declare("a" + MutableMarker, "mutable").Declare("Counts" + MutableMarker, "mutable")
+constant ListMutated = CodeBlock.Empty.Declare("a", "List").Declare("a" + MutableMarker, Keyword.Mutable)
+constant Listed = CodeBlock.Empty.Declare("a", "Counts").Declare("a" + MutableMarker, Keyword.Mutable).Declare("Counts" + MutableMarker, Keyword.Mutable)
 Prepare(body Node, block CodeBlock) CodeBlock
 	Plain.Prepare(Reassigning, CodeBlock.Empty).scope.TypeOf("a fallible") is "fallible"
 	Plain.Prepare(Adding, CodeBlock.Empty).scope.names.Length is 0
@@ -67,7 +67,7 @@ Reassign(node Node) Texts
 	constant safe = ("Number", "Text", "Boolean", "Not", "Negate")
 	if node.Kind is NodeKind.Reassignment and node.children(0).Kind is NodeKind.Identifier
 		assigned = node.children(1)
-		isOperator = assigned.Kind is NodeKind.Binary and assigned.text is not in ("to", "then", "else")
+		isOperator = assigned.Kind is NodeKind.Binary and assigned.text is not in ("to", Keyword.Then, Keyword.Else)
 		return assigned.Kind is in safe or isOperator then List(Text) else List(Text) + node.children(0).text
 	mutable names = List(Mutable(Text))
 	for node.children
@@ -142,10 +142,10 @@ IsGrowing(node Node, block CodeBlock) Boolean
 	block.scope.TypeOf(node.children(0).text + MutableMarker) is not ""
 Declare(name Text, assigned Node, isMutable Boolean, block CodeBlock) CodeBlock
 	Plain.Declare("a", ErrorCodegen.Greeting, false, CodeBlock.Empty).scope.TypeOf("a" + FallibleMarker) is "fallible"
-	Plain.Declare("a", ValueCodegen.One, true, CodeBlock.Empty).scope.TypeOf("a" + MutableMarker) is "mutable"
+	Plain.Declare("a", ValueCodegen.One, true, CodeBlock.Empty).scope.TypeOf("a" + MutableMarker) is Keyword.Mutable
 	Plain.Declare("a", ValueCodegen.One, false, CodeBlock.Empty).scope.names.Length is 0
 	Plain.Declare("a", Remaining, false, Scalar).scope.TypeOf("a" + FallibleMarker) is "fallible"
-	marked = isMutable then block.Declare(name + MutableMarker, "mutable") else block
+	marked = isMutable then block.Declare(name + MutableMarker, Keyword.Mutable) else block
 	errors = ErrorCodegen(values)
 	folded = errors.Fold(assigned, block)
 	errors.CanFail(folded, block) or IsRemainder(folded) then Fallible(name, marked) else marked

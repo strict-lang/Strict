@@ -48,11 +48,11 @@ Of(node Node, block CodeBlock) CodeBlock
 Literals(node Node) List(Node)
 	Counted.Literals(Limits).First.text is "3"
 	Plain.IsUsed(Node(NodeKind.Else, "", ValueCodegen.Ones.children), 1, false) is false
-	Plain.IsUsed(Node(NodeKind.Binary, "then", ValueCodegen.Ones.children), 1, false) is false
-	Plain.IsUsed(Node(NodeKind.Binary, "else", ValueCodegen.Ones.children), 0, true)
+	Plain.IsUsed(Node(NodeKind.Binary, Keyword.Then, ValueCodegen.Ones.children), 1, false) is false
+	Plain.IsUsed(Node(NodeKind.Binary, Keyword.Else, ValueCodegen.Ones.children), 0, true)
 	Plain.IsUsed(Node(NodeKind.MethodCall, "Remove", ValueCodegen.One), 0, true)
 	Plain.IsUsed(Node(NodeKind.MethodCall, "B", ValueCodegen.One), 0, true) is false
-	Plain.IsUsed(Node(NodeKind.Binary, "is in", ValueCodegen.Ones.children), 1, true) is false
+	Plain.IsUsed(Node(NodeKind.Binary, Keyword.IsIn, ValueCodegen.Ones.children), 1, true) is false
 	Plain.IsUsed(Node(NodeKind.Binary, "+", ValueCodegen.Ones.children), 1, true)
 	for node.children
 		ConstantFolding(values.target.TypeName, values.inference).Fold(value)
@@ -157,7 +157,7 @@ IsNew(node Node) Boolean
 	Plain.IsNew(Node(NodeKind.Call, "B", ValueCodegen.One)) is false
 	Plain.IsNew(Node(NodeKind.Member, "List", ValueCodegen.One)) is false
 	if node.Kind is NodeKind.Binary
-		return node.text is "+" then IsNew(node.children(0)) else node.text is not in ("to", "then", "else")
+		return node.text is "+" then IsNew(node.children(0)) else node.text is not in ("to", Keyword.Then, Keyword.Else)
 	node.Kind is NodeKind.List and node.IsLiteral is false or node.Kind is NodeKind.Call and node.text is "List"
 Disown(node Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.Disown(BodyParser("Run", "\tvalues.Add(1)").Block(1, 1), Owned, false).Owns("values")
@@ -186,12 +186,12 @@ IsUsed(parent Node, position Number, isUsed Boolean) Boolean
 	isLast = position is parent.children.Length - 1
 	if parent.Kind is in (NodeKind.Body, NodeKind.Return)
 		return parent.Kind is NodeKind.Body then isUsed and isLast else isUsed or borrowing.Length > 0
-	isBranch = isLast and (parent.Kind is in ("If", "ElseIf", "Else", "ElseValue", "For") or parent.text is "then")
-	if isBranch or parent.text is "else"
+	isBranch = isLast and (parent.Kind is in ("If", "ElseIf", "Else", "ElseValue", "For") or parent.text is Keyword.Then)
+	if isBranch or parent.text is Keyword.Else
 		return isUsed
 	if parent.Kind is NodeKind.MethodCall and position is 0
 		return isUsed and parent.text is in ("Add", "Remove")
-	instance = parent.text is in ("is in", "is not in") then 1 else 0
+	instance = parent.text is in (Keyword.IsIn, Keyword.IsNotIn) then 1 else 0
 	position is not instance or parent.Kind is not in ("Member", "Binary", "If", "ElseIf", "Reassignment")
 Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBlock
 	ListCodegen(ValueCodegen.Plain, "values").IsUsed(Node(NodeKind.Return, "", ValueCodegen.One), 0, false)

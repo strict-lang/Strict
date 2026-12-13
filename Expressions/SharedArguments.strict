@@ -3,7 +3,7 @@ has scope
 has current Scope
 constant Calls = ("Call", "MethodCall", "Binary", "List", "Index")
 constant Lists = ("List", "Dictionary")
-constant Choices = ("then", "else", "and", "or")
+constant Choices = (Keyword.Then, Keyword.Else, Keyword.And, Keyword.Or)
 constant TalMethods = Scope(("Note", "Size", "Same", "Copy"), ("Number", "Number", "Tal", "Tal"))
 constant TalChanges = Scope(("Note", "Note types", "Note changes", "Size", "Note alters"), ("amount", "Number", "changes", "a", "note:="))
 constant ShowMethods = Scope(("Show", "Pass", "Read", "All"), ("Text", "Number", "Number", "Numbers"))
@@ -16,8 +16,8 @@ constant Plain = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembe
 constant AllMembers = (TalMembers, BoxMembers) + Plain
 constant Opened = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, Trait)
 constant Types = KnownTypes(("Tal", "Shower", "Number", "List", "Text", "Shape"), AllMembers, (TalMethods, ShowMethods) + Plain, (TalChanges, ShowTouches) + Opened)
-constant Variables = Scope(("self type", "tal", "tal mutable", "other", "other mutable", "fixed"), ("Shower", "Tal", "mutable", "Tal", "mutable", "Tal"))
-constant Locals = Variables.WithAll(("tals", "tals mutable", "shower", "text", "value"), ("Tals", "mutable", "Shower", "Text", "Tal"))
+constant Variables = Scope(("self type", "tal", "tal mutable", "other", "other mutable", "fixed"), ("Shower", "Tal", Keyword.Mutable, "Tal", Keyword.Mutable, "Tal"))
+constant Locals = Variables.WithAll(("tals", "tals mutable", "shower", "text", "value"), ("Tals", Keyword.Mutable, "Shower", "Text", "Tal"))
 constant Showing = SharedArguments(TypeInference(Types, List(Scope) + Types.members), Locals, ShowMethods)
 constant OwnTypes = KnownTypes(("Tal", "Text"), (TalMembers, KnownTypes.NoMembers), (TalMethods, KnownTypes.NoMembers), (TalChanges.With("Text alters", "note:="), KnownTypes.NoMembers))
 constant Owning = SharedArguments(TypeInference(OwnTypes, List(Scope) + OwnTypes.members), Scope("self type", "Tal"), TalMethods)
@@ -25,7 +25,7 @@ constant Lost = " changes nothing, Shape is a trait: declare the type that imple
 constant ShapeMembers = (KnownTypes.NoMembers, Scope(("Shape", "side"), ("Shape", "Number")))
 constant ShapeParameters = (Scope((" trait", "Move types"), ("true", "")), Scope(("Move alters", "Move changes"), ("side:=", "changes")))
 constant ShapeTypes = KnownTypes(("Shape", "Square"), ShapeMembers, (Scope(("Move", "Area"), ("Number", "Number")), Scope(("Move", "Area"), ("Number", "Number"))), ShapeParameters)
-constant ShapeLocals = Scope(("self type", "shape", "square", "square mutable"), ("Square", "Shape", "Square", "mutable"))
+constant ShapeLocals = Scope(("self type", "shape", "square", "square mutable"), ("Square", "Shape", "Square", Keyword.Mutable))
 constant Shaped = SharedArguments(TypeInference(ShapeTypes, List(Scope) + ShapeTypes.members), ShapeLocals, KnownTypes.NoMembers)
 Issue(statement Node) Text
 	Showing.Of("Show(tal, tal.Note(5))") is "ArgumentMustNotBeChangedInItsCall: Show(tal, tal.Note(5))" + Message

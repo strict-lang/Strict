@@ -51,6 +51,6 @@ Statements(ending Number) Number
 	for Range(fusion.Header(name) + 1, ending)
 		tokens = Tokenizer(fusion.lines(value).TrimStart).Tokens
 		isAssigned = tokens.Length > 1 and tokens(1) is "="
-		if tokens.First is in ("for", "let", "mutable", "if", "return") or isAssigned
+		if tokens.First is in (Keyword.For, "let", Keyword.Mutable, Keyword.If, Keyword.Return) or isAssigned
 			return value
 	ending

@@ -13,11 +13,11 @@ constant Counted = CodeBlock.Empty.Declare("a", "Count")
 constant Own = Node(NodeKind.Identifier, "a")
 constant Logging = CodeBlock.Empty.Declare("a", "Logger")
 constant LogHi = Node(NodeKind.MethodCall, "Log", (Own, ValueCodegen.Hi))
-constant IsError = Node(NodeKind.Binary, "is", (Own, BareError))
+constant IsError = Node(NodeKind.Binary, Keyword.Is, (Own, BareError))
 constant AnyCall = Node(NodeKind.Call, "Error", Node(NodeKind.Text, "\"\""))
-constant LeftSum = Plain.Compare(Node(NodeKind.Binary, "is", (GreetingPlusOne, BareError)), GreetingPlusOne, CodeBlock.Empty)
+constant LeftSum = Plain.Compare(Node(NodeKind.Binary, Keyword.Is, (GreetingPlusOne, BareError)), GreetingPlusOne, CodeBlock.Empty)
 constant RightSum = Plain.Compare(IsError, GreetingPlusOne, CodeBlock.Empty)
-constant IsOne = Node(NodeKind.Binary, "is", (Own, ValueCodegen.One))
+constant IsOne = Node(NodeKind.Binary, Keyword.Is, (Own, ValueCodegen.One))
 constant TextA = CodeBlock.Empty.Declare("a", "Text")
 constant FallibleA = ErrorScope.Plain.Fallible("a", CodeBlock.Empty.Declare("a", "Number"))
 constant NewSize = Node(NodeKind.Call, "Size", ValueCodegen.One)
@@ -115,46 +115,46 @@ IsFailing(node Node, block CodeBlock) Boolean
 	Plain.IsFailing(Node(NodeKind.Binary, "else", (Node(NodeKind.Binary, "then", (Own, Greeting)), BareError)), Counted)
 	Plain.IsFailing(Node(NodeKind.Binary, "else", (Node(NodeKind.Binary, "then", (Own, BareError)), Greeting)), Counted)
 	Plain.IsFailing(Node(NodeKind.Binary, "-", (Own, Own)), ErrorScope.Numbered)
-	if node.text is "else"
+	if node.text is Keyword.Else
 		return CanFail(node.children(0).children(1), block) or CanFail(node.children(1), block)
-	if node.text is in ("to", "then") or IsOverloaded(node, block)
+	if node.text is in ("to", Keyword.Then) or IsOverloaded(node, block)
 		return true
 	isList = ListFits(values.inference.types).IsList(values.TypeOf(node, block))
 	node.text is in ("+", "-", "*", "/", "%", "^") and isList
 IsOverloaded(node Node, block CodeBlock) Boolean
 	ErrorCodegen(OperatorCodegen.Texts.values).IsOverloaded(Node(NodeKind.Binary, "<", (Own, Own)), TextA)
-	Plain.IsOverloaded(Node(NodeKind.Binary, "xor", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
+	Plain.IsOverloaded(Node(NodeKind.Binary, Keyword.Xor, (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
 	operators = OperatorCodegen(values)
 	operators.IsCustom(node, block) and operators.IsBits(node, block) is false
 Narrow(condition Node, block CodeBlock) CodeBlock
 	Plain.Narrow(IsError, Counted).scope.TypeOf("a") is "Error"
 	Plain.Narrow(IsOne, Counted).scope.TypeOf("a") is "Count"
-	Plain.Narrow(Node(NodeKind.Binary, "is not", IsError.children), Counted) is Counted
-	Plain.Narrow(Node(NodeKind.Binary, "is", (Greeting, BareError)), Counted) is Counted
+	Plain.Narrow(Node(NodeKind.Binary, Keyword.IsNot, IsError.children), Counted) is Counted
+	Plain.Narrow(Node(NodeKind.Binary, Keyword.Is, (Greeting, BareError)), Counted) is Counted
 	if IsErrorComparison(condition, block) is false
 		return block
 	target = condition.children(0)
-	condition.text is "is" and target.Kind is NodeKind.Identifier then block.Declare(target.text, "Error") else block
+	condition.text is Keyword.Is and target.Kind is NodeKind.Identifier then block.Declare(target.text, "Error") else block
 AnyError(node Node, block CodeBlock) Node
 	Plain.AnyError(IsError, CodeBlock.Empty) to Text is "a is Error(\"\")"
 	Plain.AnyError(IsOne, CodeBlock.Empty) to Text is "a is 1"
 	Plain.AnyError(Node(NodeKind.Binary, "is not", IsError.children), CodeBlock.Empty) to Text is "a is not Error(\"\")"
 	Plain.AnyError(Node(NodeKind.Binary, "+", IsError.children), CodeBlock.Empty) to Text is "a + Error"
 	Plain.AnyError(IsError, CodeBlock.Empty.Declare("Error", "Number")) to Text is "a is Error"
-	Plain.AnyError(Node("Binary", "is", (Own, Node("Text", "Error"))), CodeBlock.Empty) to Text is "a is Error"
+	Plain.AnyError(Node("Binary", Keyword.Is, (Own, Node("Text", "Error"))), CodeBlock.Empty) to Text is "a is Error"
 	wanted = node.children.Last
 	isBare = wanted.Kind is NodeKind.Identifier and wanted.text is "Error" and block.scope.TypeOf("Error") is ""
-	if node.text is not in ("is", "is not") or isBare is false
+	if node.text is not in (Keyword.Is, Keyword.IsNot) or isBare is false
 		return node
 	Node(node.Kind, node.text, (node.children(0), AnyCall), node.line)
 IsErrorComparison(node Node, block CodeBlock) Boolean
 	Plain.IsErrorComparison(IsError, CodeBlock.Empty)
 	Plain.IsErrorComparison(IsOne, CodeBlock.Empty) is false
-	Plain.IsErrorComparison(Node(NodeKind.Binary, "is not", IsError.children), CodeBlock.Empty)
-	Plain.IsErrorComparison(Node(NodeKind.Call, "is", IsError.children), CodeBlock.Empty) is false
+	Plain.IsErrorComparison(Node(NodeKind.Binary, Keyword.IsNot, IsError.children), CodeBlock.Empty)
+	Plain.IsErrorComparison(Node(NodeKind.Call, Keyword.Is, IsError.children), CodeBlock.Empty) is false
 	Plain.IsErrorComparison(Node(NodeKind.Binary, "+", IsError.children), CodeBlock.Empty) is false
-	Plain.IsErrorComparison(Node(NodeKind.Binary, "is", (BareError, Own)), CodeBlock.Empty)
-	if node.Kind is not NodeKind.Binary or node.text is not in ("is", "is not")
+	Plain.IsErrorComparison(Node(NodeKind.Binary, Keyword.Is, (BareError, Own)), CodeBlock.Empty)
+	if node.Kind is not NodeKind.Binary or node.text is not in (Keyword.Is, Keyword.IsNot)
 		return false
 	values.TypeOf(node.children(0), block) is in ErrorTypes or values.TypeOf(node.children(1), block) is in ErrorTypes
 Statement(node Node, block CodeBlock) CodeBlock
@@ -162,7 +162,7 @@ Statement(node Node, block CodeBlock) CodeBlock
 	Plain.Statement(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.CheckError
 	Plain.Statement(Ignoring, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Statement(Node(NodeKind.Return, ""), CodeBlock.Empty).instructions.Last.kind is InstructionType.Return
-	Plain.AnyError(Node(NodeKind.Binary, "is", (Own, Own)), CodeBlock.Empty) to Text is "a is a"
+	Plain.AnyError(Node(NodeKind.Binary, Keyword.Is, (Own, Own)), CodeBlock.Empty) to Text is "a is a"
 	Plain.Statement(Node(NodeKind.Return, ""), CodeBlock.Empty.At(2)) is CodeBlock.Empty.At(2).Nothing
 	Plain.Statement(Failing, CodeBlock.Empty).instructions.Last.kind is InstructionType.CheckError
 	if node.Kind is in (NodeKind.Return, NodeKind.Ignore)
@@ -172,9 +172,9 @@ Right(node Node, block CodeBlock, isConverted Boolean) CodeBlock
 	Plain.Right(IsError, CodeBlock.Empty, false).instructions is (InstructionEntry.LoadAnyError(0))
 	Plain.Right(IsError, Counted, true) is Plain.Compare(IsError, AnyCall, Counted)
 	Plain.Right(IsError, Counted, false) is Plain.Compare(IsError, AnyCall, Counted)
-	Plain.IsFailing(Node(NodeKind.Binary, "then", (Own, Own)), CodeBlock.Empty)
+	Plain.IsFailing(Node(NodeKind.Binary, Keyword.Then, (Own, Own)), CodeBlock.Empty)
 	Plain.IsFailing(Node(NodeKind.Binary, "+", (Own, Own)), CodeBlock.Empty.Declare("a", "List(Number)"))
-	Plain.IsFailing(Node(NodeKind.Binary, "is", (Own, Own)), ErrorScope.Numbered) is false
+	Plain.IsFailing(Node(NodeKind.Binary, Keyword.Is, (Own, Own)), ErrorScope.Numbered) is false
 	any = AnyError(node, block)
 	convert = isConverted and IsErrorComparison(node, block) is false
 	Compare(node, convert then ConversionCodegen(values).Operand(any, block) else any.children(1), block)

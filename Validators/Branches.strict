@@ -18,7 +18,7 @@ Issues List(ValidationIssue)
 Blocks(at Number) List(ValidationIssue)
 	Same.Blocks(4).First to Text is "ConditionalBranchesMustDiffer: both branches are Log(0), use it without the condition"
 	Same.Blocks(1).Length is 0 and Chain.Issues.Length is 0
-	if lines(at).Trim is not "else"
+	if lines(at).Trim is not Keyword.Else
 		return List(ValidationIssue)
 	depth = BodyParser.Indent(lines(at))
 	header = Header(at, depth)
@@ -42,13 +42,13 @@ Repeat(at Number) List(ValidationIssue)
 	Branches(List(Text) + "constant One = a then 1 else 1").Issues.Length is 1
 	tokens = Tokenizer(lines(at).Trim).Tokens
 	for tokens
-		if value is "then"
-			chosen = Branch(tokens, index + 1, ("else", ","))
+		if value is Keyword.Then
+			chosen = Branch(tokens, index + 1, (Keyword.Else, ","))
 			next = index + chosen.Length + 1
-			if next < tokens.Length and tokens(next) is "else" and Branch(tokens, next + 1, List(Text) + ",") is chosen
+			if next < tokens.Length and tokens(next) is Keyword.Else and Branch(tokens, next + 1, List(Text) + ",") is chosen
 				Issue(Text.Combine(chosen, " "), at)
 Branch(tokens Texts, start Number, stops Texts) Texts
-	Branches.Branch(("a", "then", "1", "else", "2"), 2, List(Text) + "else") is ("1")
+	Branches.Branch(("a", Keyword.Then, "1", Keyword.Else, "2"), 2, List(Text) + Keyword.Else) is ("1")
 	Branches.Branch(("f", "(", "a", ",", "b", ")", ")"), 0, List(Text) + ",") is ("f", "(", "a", ",", "b", ")")
 	mutable depth = 0
 	mutable branch = List(Mutable(Text))

@@ -71,7 +71,7 @@ Zero Node
 	Texted.block.scope.names is ("texts", "separator") and Texted.block.scope.types is ("Texts", "Text")
 	Listed.block.scope.names.Last is "ones" and Listed.block.scope.types.Last is "List(Number)"
 	Steps.Simplify(StatementParser(Tokenizer("not false").Tokens).ParseStatement) is Node(NodeKind.Boolean, "true")
-	Steps.Fold(Node(NodeKind.Not, "not", List(Node) + Node(NodeKind.Identifier, "x"))).Kind is NodeKind.Not
+	Steps.Fold(Node(NodeKind.Not, Keyword.Not, List(Node) + Node(NodeKind.Identifier, "x"))).Kind is NodeKind.Not
 	Node(NodeKind.Number, "0")
 Substitute(node Node, at Node, edge Node, isEdge Boolean) Node
 	Steps.Substitute(Node(NodeKind.Identifier, "index"), MethodCodegen.One, Sigmas, true) to Text is "1"
@@ -95,17 +95,17 @@ Simplify(node Node) Node
 		children.Add(Simplify(value))
 	Fold(Node(node.Kind, node.text, children, node.line))
 Fold(node Node) Node
-	Steps.Fold(Node(NodeKind.Not, "not", List(Node) + Node(NodeKind.Boolean, "true"))) to Text is "false"
+	Steps.Fold(Node(NodeKind.Not, Keyword.Not, List(Node) + Node(NodeKind.Boolean, "true"))) to Text is "false"
 	first = node.children.Length > 0 then node.children(0) else node
-	if node.text is "else" and first.text is "then" and first.children(0).Kind is NodeKind.Boolean
+	if node.text is Keyword.Else and first.text is Keyword.Then and first.children(0).Kind is NodeKind.Boolean
 		return first.children(0).text is "true" then first.children(1) else node.children(1)
 	if node.Kind is NodeKind.Not and first.Kind is NodeKind.Boolean
 		return Node(NodeKind.Boolean, first.text is "true" then "false" else "true")
 	literal = node.children.Length is 2 then (first.Kind is NodeKind.Boolean then first else node.children(1)) else node
 	other = literal is first then node.children(1) else first
-	if node.text is not in ("and", "or") or literal.Kind is not NodeKind.Boolean
+	if node.text is not in (Keyword.And, Keyword.Or) or literal.Kind is not NodeKind.Boolean
 		return node
-	(literal.text is "true") is (node.text is "and") then other else literal
+	(literal.text is "true") is (node.text is Keyword.And) then other else literal
 Emit(peeled Node, loops LoopCodegen, aggregation Text) CodeBlock
 	Steps.Emit(Summed, LoopCodegen(MethodCodegen.Plain), "").instructions.Last.kind is InstructionType.LoopEnd
 	Summed.children(0).children.Last.children(0).children(1) to Text is "sum + 0"

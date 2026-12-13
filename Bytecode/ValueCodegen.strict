@@ -51,7 +51,7 @@ Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Expression(Node(NodeKind.Binary, "+", (NoNode, NoNode)), CodeBlock.Empty).Result is 2
 	Plain.Expression(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty).instructions(0).payload is (0, 1, 2)
 	Plain.Expression(Node(NodeKind.Binary, ">=", (One, NoNode)), CodeBlock.Empty).instructions.Length is 5
-	Plain.Expression(Node(NodeKind.Binary, "and", (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 9
+	Plain.Expression(Node(NodeKind.Binary, Keyword.And, (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 9
 	Plain.Expression(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	ErrorCodegen(value).Guard(node, block)
 Variable(node Node, block CodeBlock) CodeBlock
@@ -77,7 +77,7 @@ TypeValue(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	Plain.Call(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Number")).instructions.Last.kind is InstructionType.Invoke
-	Plain.InstanceCall(Node(NodeKind.Not, "not", NoNode), CodeBlock.Empty).instructions.Last.texts(1) is "not"
+	Plain.InstanceCall(Node(NodeKind.Not, Keyword.Not, NoNode), CodeBlock.Empty).instructions.Last.texts(1) is Keyword.Not
 	Plain.TypeValue(Node(NodeKind.Identifier, "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.TypeValue(Node(NodeKind.Identifier, "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Leaf(Ones, CodeBlock.Empty) is Plain.Elements.Of(Ones, CodeBlock.Empty)
@@ -159,7 +159,7 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 	instance = Expression(node.children(0), block)
 	if node.Kind is NodeKind.Member and IsMethodCall(node, block) is false
 		return Field(node.text, TypeOf(node.children(0), block), instance, instance.Result)
-	method = node.Kind is NodeKind.Not then "not" else "to"
+	method = node.Kind is NodeKind.Not then Keyword.Not else "to"
 	call = node.Kind is in (NodeKind.Binary, NodeKind.Not) then Node(NodeKind.Member, method, node.children(0)) else node
 	ChangedInstance(value, call.text).Back(call, Invoke(call, instance, instance.Result, TypeOf(node, block)), block)
 Field(member Text, owner Text, block CodeBlock, instance Number) CodeBlock
@@ -181,7 +181,7 @@ IsMethodCall(node Node, block CodeBlock) Boolean
 	Plain.IsMethodCall(Node(NodeKind.Call, "text", One), CodeBlock.Empty) is false
 	Plain.IsMethodCall(ToText, CodeBlock.Empty) is false
 	if node.Kind is NodeKind.Binary
-		return node.text is not in ("to", "then", "else")
+		return node.text is not in ("to", Keyword.Then, Keyword.Else)
 	if node.Kind is NodeKind.Identifier
 		return block.scope.TypeOf(node.text) is "" and target.Header(node.text).tokens.Length > 0
 	if node.Kind is NodeKind.Member

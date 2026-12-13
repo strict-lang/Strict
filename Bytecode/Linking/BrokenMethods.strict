@@ -173,7 +173,7 @@ SnippetLine(lines Texts, header Number, problem Text) Number
 	colon = problem.IndexOf(": ")
 	comma = problem.IndexOf(",")
 	extracted = colon > 0 and comma > colon then problem.Substring(colon + 2, comma - colon - 2) else ""
-	target = problem.StartsWith("LoopBodyMissing:") then "for" else extracted
+	target = problem.StartsWith("LoopBodyMissing:") then Keyword.For else extracted
 	for Range(header + 1, MethodEnd(lines, header) + 1)
 		if target is not "" and lines(value).IndexOf(target) >= 0
 			return value + 1

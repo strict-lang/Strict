@@ -1,5 +1,5 @@
 has names Texts
-constant Operators = ("+", "-", "*", "/", "%", "(", ",", "<", ">", "<=", ">=", "=", "and", "or", "is", "not")
+constant Operators = ("+", "-", "*", "/", "%", "(", ",", "<", ">", "<=", ">=", "=", Keyword.And, Keyword.Or, Keyword.Is, Keyword.Not)
 constant Compares = ("<", ">", "<=", ">=")
 constant InX = Monotone(List(Text) + "x")
 Condition(body Texts) Texts
@@ -12,7 +12,7 @@ Condition(body Texts) Texts
 		line = body(body.Length - 1 - index)
 		if line.StartsWith("\tlet ")
 			tokens = Substitute(tokens, Tokenizer(line.Substring(5, line.Length - 5)).Tokens)
-		else if Tokenizer(line.TrimStart).Tokens.First is in ("for", "mutable", "if", "return")
+		else if Tokenizer(line.TrimStart).Tokens.First is in (Keyword.For, Keyword.Mutable, Keyword.If, Keyword.Return)
 			return List(Text)
 	tokens
 Substitute(tokens Texts, definition Texts) Texts
@@ -32,7 +32,7 @@ IsBounded(tokens Texts) Boolean
 	InX.IsBounded(Tokenizer("x").Tokens) is false
 	InX.IsBounded(Tokenizer("x * 2 < w and x < w").Tokens) is false
 	InX.IsBounded(Tokenizer("x < w and x * 2 < w").Tokens) is false
-	at = Split(tokens, List(Text) + "and")
+	at = Split(tokens, List(Text) + Keyword.And)
 	if at < 0
 		return IsCompared(tokens)
 	IsCompared(tokens.Slice(0, at)) and IsBounded(tokens.Slice(at + 1, tokens.Length - at - 1))
@@ -44,12 +44,12 @@ IsCompared(tokens Texts) Boolean
 	InX.IsCompared(Tokenizer("x < a < 1").Tokens) is false and InX.IsCompared(Tokenizer("x < a or b").Tokens) is false
 	at = Split(tokens, Compares)
 	right = at < 0 then List(Text) else tokens.Slice(at + 1, tokens.Length - at - 1)
-	if at < 1 or Split(right, Compares) >= 0 or Monotone(("or", "is", "not")).Mentions(tokens)
+	if at < 1 or Split(right, Compares) >= 0 or Monotone((Keyword.Or, Keyword.Is, Keyword.Not)).Mentions(tokens)
 		return false
 	IsAdditive(tokens.Slice(0, at)) and IsAdditive(right)
 Split(tokens Texts, operators Texts) Number
-	InX.Split(("(", "a", "and", "b", ")", "and", "c"), List(Text) + "and") is 5
-	InX.Split(("a", "+", "b"), List(Text) + "and") is -1
+	InX.Split(("(", "a", Keyword.And, "b", ")", Keyword.And, "c"), List(Text) + Keyword.And) is 5
+	InX.Split(("a", "+", "b"), List(Text) + Keyword.And) is -1
 	mutable depth = 0
 	for tokens
 		depth = depth + (value is "(" then 1 else (value is ")" then -1 else 0))

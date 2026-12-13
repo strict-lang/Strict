@@ -1,13 +1,13 @@
 has values ValueCodegen
 constant Plain = KindTests(ValueCodegen.Plain)
 constant Mixed = CodeBlock.Empty.Declare("x", "B or Text")
-constant IsB = Node(NodeKind.Binary, "is", (Node(NodeKind.Identifier, "x"), Node(NodeKind.Identifier, "B")))
+constant IsB = Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, "x"), Node(NodeKind.Identifier, "B")))
 IsRuntime(node Node, block CodeBlock) Boolean
 	Plain.IsRuntime(IsB, Mixed) and Plain.IsRuntime(IsB, CodeBlock.Empty.Declare("x", "Generic"))
 	Plain.IsRuntime(IsB, CodeBlock.Empty.Declare("x", "B")) is false
 	Plain.IsRuntime(IsB, CodeBlock.Empty.Declare("x", "Number or Text")) is false
 	Plain.IsRuntime(Node(NodeKind.Binary, "+", IsB.children), Mixed) is false
-	if node.text is not in ("is", "is not")
+	if node.text is not in (Keyword.Is, Keyword.IsNot)
 		return false
 	if OperatorCodegen(values).IsTypeTest(node.children.Last, block) is false
 		return false
@@ -21,10 +21,10 @@ EmitTest(node Node, block CodeBlock) CodeBlock
 	Plain.EmitTest(IsB, Mixed).instructions.Last.kind is InstructionType.OfType
 	Plain.EmitTest(IsB, Mixed).instructions.Last.texts is ("B", "B", "Text")
 	Plain.EmitTest(IsB, Mixed).instructions(1) is InstructionEntry.LoadText(1, "B")
-	Plain.EmitTest(Node(NodeKind.Binary, "is not", IsB.children), Mixed).instructions.Last.texts(1) is "not"
-	if node.text is "is not"
-		tested = Node(NodeKind.Binary, "is", node.children)
-		return values.Expression(Node(NodeKind.Not, "not", List(Node) + tested), block)
+	Plain.EmitTest(Node(NodeKind.Binary, Keyword.IsNot, IsB.children), Mixed).instructions.Last.texts(1) is Keyword.Not
+	if node.text is Keyword.IsNot
+		tested = Node(NodeKind.Binary, Keyword.Is, node.children)
+		return values.Expression(Node(NodeKind.Not, Keyword.Not, List(Node) + tested), block)
 	left = values.Expression(node.children(0), block)
 	name = values.inference.types.BaseName(node.children.Last.text)
 	wanted = left.Load(InstructionEntry.LoadText(left.register, name))

@@ -15,7 +15,7 @@ constant CountRun = MethodEntry(
 	InstructionEntry.Invoke(0, ("Strict/Range", "Count", "Strict/Number"), List(Number), -1)
 )
 constant Counted = TypeEntry("A", List(MemberEntry), List(MethodEntry) + CountRun)
-constant ForNumbers = MethodEntry("for", List(MemberEntry), "Strict/Iterator(Number)", List(InstructionEntry))
+constant ForNumbers = MethodEntry(Keyword.For, List(MemberEntry), "Strict/Iterator(Number)", List(InstructionEntry))
 constant Iterating = TypeEntry("A", List(MemberEntry), List(MethodEntry) + ForNumbers)
 constant Sample = Linker(".", TypeCodegen("Strict/Bytecode/FileCompiler", List(Text), ValueCodegen.Logging, List(Text) + "Strict/Bytecode/Binary/MemberEntry"))
 constant Hello = Linker(".", TypeCodegen.Hello)
@@ -29,7 +29,7 @@ constant IsChecking = Process.Variable("STRICT_LINK_CHECK") is "1"
 constant Placed = BinarySources(List(Text) + "/elsewhere/Tripling.strict")
 constant Valued = "Strict/Dictionary(Number, Byte)"
 constant Collections = ("Strict/List(", "Strict/Dictionary(")
-constant Natives = ("to", "not", "and", "or", "xor", "Exists", "ReadLines")
+constant Natives = ("to", Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor, "Exists", "ReadLines")
 constant EmptyScope = List(Scope) + KnownTypes.NoMembers
 constant TraitMarked = List(Scope) + Scope(" trait", "true")
 constant IteratorTrait = TypeCodegen(

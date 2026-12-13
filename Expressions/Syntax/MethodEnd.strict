@@ -18,7 +18,7 @@ IsWithoutResult(position Number) Boolean
 HasElse(position Number) Boolean
 	Nested.HasElse(1) and Nested.HasElse(4) and Nested.HasElse(2) is false and Nested.HasElse(7) is false
 	next = Next(position)
-	next < lines.Length and Indent(position) is Indent(next) and lines(next).Trim.StartsWith("else")
+	next < lines.Length and Indent(position) is Indent(next) and lines(next).Trim.StartsWith(Keyword.Else)
 IsEnd(position Number, isLooping = false) Boolean
 	Nested.IsEnd(1) and Nested.IsEnd(3) and Nested.IsEnd(8)
 	Looping.IsEnd(1) is false and Looping.IsEnd(3) is false and Looping.IsEnd(4)
@@ -30,7 +30,7 @@ IsEnd(position Number, isLooping = false) Boolean
 		return IsEnd(HasElse(position) then next else owner, isLooping)
 	if next < lines.Length and Indent(next) is Indent(position)
 		return false
-	Indent(position) is 1 or (isLooping or lines(owner).Trim.StartsWith("for") is false) and IsEnd(owner, isLooping)
+	Indent(position) is 1 or (isLooping or lines(owner).Trim.StartsWith(Keyword.For) is false) and IsEnd(owner, isLooping)
 Next(position Number) Number
 	Nested.Next(1) is 4 and Nested.Next(7) is 9 and Falling.Next(1) is 3
 	for Range(position + 1, lines.Length)

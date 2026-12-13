@@ -2,23 +2,24 @@ has Kind Text
 has text
 has children Nodes
 has line Number = 0
-constant Operators = ("then", "else", "is", "is in", "is not", "is not in", "or", "xor", "and", "<", ">", "<=", ">=", "in", "+", "-", "%", "*", "/", "^", "to")
+constant Operators = (Keyword.Then, Keyword.Else, Keyword.Is, Keyword.IsIn, Keyword.IsNot, Keyword.IsNotIn, Keyword.Or, Keyword.Xor, Keyword.And, "<", ">", "<=", ">=", "in", "+", "-", "%", "*", "/", "^", "to")
 constant Precedences = (1, 1, 7, 7, 7, 7, 4, 5, 6, 7, 7, 7, 7, 9, 11, 11, 13, 13, 13, 14, 20)
 constant AdditivePrecedence = 11
 constant ArithmeticPrecedences = Range(AdditivePrecedence, 20)
 constant MemberPrecedence = 21
 constant keywordKinds = ("Return", "If", "For", "ElseIf", "ElseValue")
-constant keywordTexts = ("return", "if", "for", "else if", "else")
+constant keywordTexts = (Keyword.Return, Keyword.If, Keyword.For, Keyword.ElseIf, Keyword.Else)
 constant One = Node(NodeKind.Number, "1")
 constant two = Node(NodeKind.Number, "2")
 constant Sum = Node(NodeKind.Binary, "+", (One, two))
 constant identifier = Node(NodeKind.Identifier, "a")
 constant Missing = Node(NodeKind.Missing, "")
-constant Nested = Node(NodeKind.Body, "", List(Node) + Node(NodeKind.If, "if", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Body, "", List(Node) + Node(NodeKind.Number, "1")))))
+constant Nested = Node(NodeKind.Body, "", List(Node) + Node(NodeKind.If, Keyword.If, (Node(NodeKind.Identifier, "a"), Node(NodeKind.Body, "", List(Node) + Node(NodeKind.Number, "1")))))
 Precedence Number
 	Node(NodeKind.Binary, "+").Precedence is 11
 	Node(NodeKind.Binary, "+").Precedence is 11 and Node(NodeKind.Binary, "+").Kind is NodeKind.Binary
-	Node(NodeKind.Binary, "is not").Precedence is 7
+	Node(NodeKind.Binary, Keyword.IsNot).Precedence is 7
+	Node(NodeKind.Binary, Keyword.IsNot).Precedence is 7 and Keyword.IsNot is Keyword.IsNot
 	Node(NodeKind.Number, "1").Precedence is 0
 	Node(NodeKind.Binary, "x").Precedence is 0
 	Node(NodeKind.Not, "").Precedence is 3 and Node(NodeKind.Number, "+").Precedence is 0
@@ -70,8 +71,8 @@ UnaryText Text
 StatementText Text
 	Node(NodeKind.Return, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "1"))).StatementText is "return 1"
 	Node("Declaration", "let a", (Node("Number", "1"), Node("Number", "1"))).StatementText is "let a = 1"
-	Node(NodeKind.Else, "else").StatementText is "else"
-	Node(NodeKind.For, "for", (Node(NodeKind.Body, ""), Node(NodeKind.Body, ""))).StatementText is "for"
+	Node(NodeKind.Else, Keyword.Else).StatementText is Keyword.Else
+	Node(NodeKind.For, Keyword.For, (Node(NodeKind.Body, ""), Node(NodeKind.Body, ""))).StatementText is Keyword.For
 	Node(NodeKind.For, "for as long as", List(Node) + Node(NodeKind.Number, "1")).StatementText is "for as long as 1"
 	if Kind is NodeKind.Declaration
 		return text + " = " + ChildText(0, 0)

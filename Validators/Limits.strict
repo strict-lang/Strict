@@ -127,9 +127,9 @@ IsZeroMinus(tokens Texts, index Number) Boolean
 	Sample.IsZeroMinus(("10", "-", "b"), 0) is false
 	Sample.IsZeroMinus(("0", "-", "b"), 0)
 	Sample.IsZeroMinus(("b", "0", "-", "c"), 1) is false
-	Sample.IsZeroMinus(("b", "is", "0", "-", "c"), 2)
+	Sample.IsZeroMinus(("b", Keyword.Is, "0", "-", "c"), 2)
 	Sample.IsZeroMinus(("=", "0", "+", "b"), 1) is false
-	Sample.IsZeroMinus(("return", "0", "-", "b"), 1)
+	Sample.IsZeroMinus((Keyword.Return, "0", "-", "b"), 1)
 	before = index is 0 then "(" else tokens(index - 1)
 	precedence = Node(NodeKind.Binary, before).Precedence
 	opening = before is in ("(", ",", "=", "not", "return", "if") or precedence > 0 and precedence < MinusPrecedence

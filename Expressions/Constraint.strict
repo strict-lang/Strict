@@ -127,7 +127,7 @@ Parameter(header HeaderTokens, parameter Text) Text
 		if word is "," and header.Depth(value) is 1
 			return Text.Combine(words, " ").Replace(" . ", ".")
 		words = isConstraint then words + word else words
-		isConstraint = isConstraint or word is "with" and header.tokens(value + 1) is not "Step"
+		isConstraint = isConstraint or word is Keyword.With and header.tokens(value + 1) is not "Step"
 	Text.Combine(words, " ").Replace(" . ", ".")
 Where(path Text, lines Texts) Texts
 	Constraint.Where("A.strict", List(Text) + "has a Number where value > 0").First is Misnamed

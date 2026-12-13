@@ -3,7 +3,7 @@ constant Checked = Parser(Tokenizer("a is Error").Tokens).Parse
 constant Compared = Parser(Tokenizer("a is 5").Tokens).Parse
 constant Negated = Parser(Tokenizer("a is not Error").Tokens).Parse
 constant Literal = Parser(Tokenizer("5 is Error").Tokens).Parse
-constant Called = Node(NodeKind.Call, "is", Checked.children)
+constant Called = Node(NodeKind.Call, Keyword.Is, Checked.children)
 constant NumberA = Scope(List(Text) + "a", List(Text) + "Number")
 constant MixedA = Scope(List(Text) + "a", List(Text) + "Number or Text")
 constant IsBoolean = Parser(Tokenizer("a is Boolean").Tokens).Parse
@@ -18,7 +18,7 @@ Narrow(condition Node, scope Scope, methods Scope) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Node(NodeKind.Identifier, "a"), NumberA, NumberA) is NumberA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsBoolean, MixedA, MixedA) is MixedA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, NumberA, NumberA) is NumberA
-	isChecked = condition.Kind is "Binary" and condition.text is "is" and condition.children(0).Kind is "Identifier"
+	isChecked = condition.Kind is "Binary" and condition.text is Keyword.Is and condition.children(0).Kind is "Identifier"
 	isError = isChecked and inference.TypeOf(condition.children(1), scope, methods) is "Error"
 	tested = isChecked then condition.children(1).text else ""
 	checkedType = isChecked then inference.TypeOf(condition.children(0), scope, methods) else ""

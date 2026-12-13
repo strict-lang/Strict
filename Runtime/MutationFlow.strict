@@ -162,7 +162,7 @@ Force(position Number, kind Number, nth Text) Text
 	if IsLogical(position) is false
 		return nth + MutationKinds(method).Subject(position) + forced
 	isAnd = method.instructions(position + 1).kind is InstructionType.JumpToIdIfFalse
-	(isAnd then "and" else "or") + " with its " + (isAnd is (kind is 1) then "left" else "right") + " side"
+	(isAnd then Keyword.And else Keyword.Or) + " with its " + (isAnd is (kind is 1) then "left" else "right") + " side"
 Order(position Number) Text
 	Lessened.Order(1) is "is of <=" and Above.Order(1) is "is of >=" and Lessened.Order(2) is ""
 	Unjoined.Order(1) is "" and Equals.Order(1) is ""

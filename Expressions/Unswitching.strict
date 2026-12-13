@@ -39,7 +39,7 @@ Hoist(at Number) Texts
 	end = Callees(lines, folder).BlockEnd(at)
 	corners = Text.Combine(Corners(Unswitching(lines, folder), at).Calls, " and ")
 	unchecked = (List(Text) + (tabs + "if " + corners) + ("\t" + lines(at))) + lines.Slice(at + 2, end - at - 2)
-	unchecked + (tabs + "else") + Indent(at, end)
+	unchecked + (tabs + Keyword.Else) + Indent(at, end)
 Indent(start Number, end Number) Texts
 	Blurring.Indent(2, 3) is List(Text) + "\t\tfor y, x in Range(-1, 2), Range(-1, 2)"
 	for Range(start, end)
@@ -76,7 +76,7 @@ IsIndependent(tokens Texts, checked Texts) Boolean
 	Blurring.IsIndependent(Tokenizer("sum").Tokens, ("pixel", "x")) is false
 	Blurring.IsIndependent(Tokenizer("log.Write(sum)").Tokens, ("pixel", "x")) is false
 	Blurring.IsIndependent(Tokenizer("let pixel = 1").Tokens, ("pixel", "x")) is false
-	isDeclared = tokens.First is in ("let", "mutable")
+	isDeclared = tokens.First is in ("let", Keyword.Mutable)
 	isAssigned = isDeclared or tokens.Length > 1 and tokens(1) is "="
 	isAssigned and Monotone(List(Text) + (isDeclared then tokens(1) else tokens.First)).Mentions(checked) is false
 Names(at Number) Texts

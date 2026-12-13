@@ -155,7 +155,7 @@ Expand(node Node, typeName Text, visited Texts = List(Text)) Node
 	Node(node.Kind, node.text, children, node.line)
 ComputedType(tokens Texts, typeName Text, methods Scope) Text
 	Counting.ChainType(Tokenizer("constant a + Twice(2)").Tokens, "Count", KnownTypes.NoMembers) is ""
-	Counting.ChainType(("constant", "a", "="), "Count", KnownTypes.NoMembers) is ""
+	Counting.ChainType((Keyword.Constant, "a", "="), "Count", KnownTypes.NoMembers) is ""
 	Counting.ComputedType(Next, "Count", KnownTypes.NoMembers) is "Number"
 	Chained.Expand(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User").Kind is NodeKind.Member
 	Counting.ChainType(Tokenizer("constant a = Twice").Tokens, "Count", KnownTypes.NoMembers) is "Count"

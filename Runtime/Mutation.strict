@@ -26,7 +26,7 @@ constant Quoting = Mutation(
 constant Lined = Mutation(MethodEntry(Machine.Doubler.methods.First, instructions = (InstructionEntry(MutationKinds.Loaded, line = 3), MutationKinds.Loaded, InstructionEntry(MutationKinds.Loaded, line = 1))))
 constant Targeted = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 5))
 constant Forcing = (InstructionType.Equal, InstructionType.NotEqual)
-constant Operators = ("+", "-", "*", "/", "is", "is not", "<", ">")
+constant Operators = ("+", "-", "*", "/", Keyword.Is, Keyword.IsNot, "<", ">")
 constant Ordinals = ("st", "nd", "rd")
 constant Writes = (InstructionEntry(InstructionType.InvokeWriteToList, "listResult1", (1, 0)), InstructionEntry(InstructionType.InvokeWriteToList, "listResult1", (2, 0)))
 constant Written = Mutation(MethodEntry(Machine.Doubler.methods.First, instructions = Writes + InstructionEntry(InstructionType.InvokeWriteToList, "built", (1, 0))))

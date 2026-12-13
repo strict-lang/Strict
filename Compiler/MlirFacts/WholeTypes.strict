@@ -120,7 +120,7 @@ IsFloored(next InstructionEntry) Boolean
 	Byting.IsFloored(Byted(3))
 	PayloadDecoder(next).Text(1) + "." + PayloadDecoder(next).Text(2) is in ("Strict/Number.Floor", "Strict/Byte.from")
 Operands(entry InstructionEntry, at Number, registers Text, naturals Text) Text
-	Halving.Operands(Halves(2), 2, "iiii", "if") is "f"
+	Halving.Operands(Halves(2), 2, "iiii", Keyword.If) is "f"
 	Shadowed.Operands(KernelSamples.Calls(2), 2, Shadowed.Part(0), Shadowed.Part(2)) is "i"
 	left = Reaching(entry.payload(1), at, registers, naturals)
 	(left + Reaching(entry.payload(2), at, registers, naturals)).IndexOf("f") < 0 then "i" else "f"
@@ -180,7 +180,7 @@ Check(entry InstructionEntry) Numbers
 Reaching(register Number, at Number, registers Text, naturals Text) Text
 	WholeTypes(EmitLines.Jumped).Reaching(0, 3, "f", "i") is "f"
 	WholeTypes(EmitLines.Jumped).Reaching(0, 2, "f", "i") is "i"
-	WholeTypes(EmitLines.Jumped).Reaching(1, 1, "if", "ii") is "f"
+	WholeTypes(EmitLines.Jumped).Reaching(1, 1, Keyword.If, "ii") is "f"
 	writer = LoadReuse(function.method.instructions).Writer(register, at, -1)
 	if writer < 0
 		return registers(register) to Text

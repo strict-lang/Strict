@@ -16,7 +16,7 @@ constant Quiet = TestCodegen(Even.types, true)
 constant TestedNumber = Counter.Declare(ErrorCodegen.Tested, "Number")
 constant Reported = Quiet.Report(TestedNumber, "x", false).instructions
 constant Ending = TestedNumber.Declare(" slow end", "9")
-constant OneIsOne = Node(NodeKind.Binary, "is", (MethodCodegen.One, MethodCodegen.One))
+constant OneIsOne = Node(NodeKind.Binary, Keyword.Is, (MethodCodegen.One, MethodCodegen.One))
 constant Declaring = Node(NodeKind.Declaration, "let a", MethodCodegen.One)
 constant EvenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
 constant EvenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
@@ -165,7 +165,7 @@ Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGe
 	Pathed.Compare(PathedZero, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
 	chosen = generator.target.fullName is "" then types.Generator else generator
 	pathed = TypePaths(chosen.inference).Rewrite(test, block.scope, chosen.methods)
-	isComparison = pathed.Kind is NodeKind.Binary and pathed.text is in ("is", "is not")
+	isComparison = pathed.Kind is NodeKind.Binary and pathed.text is in (Keyword.Is, Keyword.IsNot)
 	left = isComparison then pathed.children(0) else pathed
 	stored = TestComparison(chosen).Store(pathed, left, block)
 	declared = stored.Declare(ErrorCodegen.Tested, chosen.TypeOf(left, block))

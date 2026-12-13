@@ -4,7 +4,7 @@ constant Returned = Inlines(("A Text", "\tif GpuMemory.Evict is Error", "\t\tret
 constant Ordered = Inlines(("A Text", "\tlet answer = Run(1)", "\tGpuMemory.Evict is Error then \"\" else answer"))
 constant Padding = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 constant Nested = "\t\treturn a then 1 else 2"
-constant Keywords = ("let", "mutable", "for", "if", "else", "return", "ignore")
+constant Keywords = ("let", Keyword.Mutable, Keyword.For, Keyword.If, Keyword.Else, Keyword.Return, "ignore")
 constant Totaled = Inlines(("Run", "\ttotal = 1", "\tLog(total)"))
 Issues ValidationIssues
 	Evicted.Issues.First to Text is "SingleUseLetMustBeInlined: evicted, use GpuMemory.Evict in the next line"
@@ -83,16 +83,16 @@ IsMember(name Text) Boolean
 	false
 IsRebound(inlined Text, next Texts, name Text) Boolean
 	Inlines(("Run", "\tfor 2", "\t\tlet chunk = value", "\t\tfor chunk", "\t\t\t1")).IsInlinable(2) is false
-	Evicted.IsRebound("value.numbers", ("for", "x"), "x") and Evicted.IsRebound("index + 1", ("for", "x"), "x")
-	Evicted.IsRebound("value", ("Log", "x"), "x") is false and Evicted.IsRebound("count", ("for", "x"), "x") is false
-	Evicted.IsRebound("Account", ("for", "account", "(", "list", ")"), "account")
+	Evicted.IsRebound("value.numbers", (Keyword.For, "x"), "x") and Evicted.IsRebound("index + 1", (Keyword.For, "x"), "x")
+	Evicted.IsRebound("value", ("Log", "x"), "x") is false and Evicted.IsRebound("count", (Keyword.For, "x"), "x") is false
+	Evicted.IsRebound("Account", (Keyword.For, "account", "(", "list", ")"), "account")
 	Evicted.IsRebound("a", ("Log", "(", "found", ")"), "found") is false
-	Evicted.IsRebound("a", ("for", "as", "x"), "x") and Evicted.IsRebound("a", ("if", "as", "x"), "x") is false
+	Evicted.IsRebound("a", (Keyword.For, "as", "x"), "x") and Evicted.IsRebound("a", (Keyword.If, "as", "x"), "x") is false
 	tokens = Tokenizer(inlined).Tokens
 	after = next.Index(name) + 1
 	isIndexed = after < next.Length then next(after) is "(" else false
-	isRepeated = next.First is "for" and next.Index("as") is 1
-	isIndexed or isRepeated or next.First is "for" and Uses(tokens, "value") + Uses(tokens, "index") > 0
+	isRepeated = next.First is Keyword.For and next.Index("as") is 1
+	isIndexed or isRepeated or next.First is Keyword.For and Uses(tokens, "value") + Uses(tokens, "index") > 0
 Value(line Text) Text
 	Inlines(("Run", "\tx", "\tx")).IsInlinable(1) is false
 	Evicted.Value("\tlet evicted = GpuMemory.Evict") is "GpuMemory.Evict"
@@ -120,16 +120,16 @@ Uses(tokens Texts, name Text) Number
 			count = count + 1
 	count
 IsReordered(inlined Text, next Texts, name Text) Boolean
-	Evicted.IsReordered("Run(1)", ("x", "then", "answer"), "answer")
-	Evicted.IsReordered("a.b", ("x", "and", "answer"), "answer")
-	Evicted.IsReordered("count + 1", ("x", "then", "answer"), "answer") is false
+	Evicted.IsReordered("Run(1)", ("x", Keyword.Then, "answer"), "answer")
+	Evicted.IsReordered("a.b", ("x", Keyword.And, "answer"), "answer")
+	Evicted.IsReordered("count + 1", ("x", Keyword.Then, "answer"), "answer") is false
 	Evicted.IsReordered("Run(1)", ("Log", "(", "answer", ")"), "answer") is false
 	if inlined.Count("(") is 0 and inlined.Count(".") is 0
 		return false
 	for next
 		if value is name
 			return false
-		if value is in ("then", "else", "and", "or", ")")
+		if value is in (Keyword.Then, Keyword.Else, Keyword.And, Keyword.Or, ")")
 			return true
 	false
 ReturnIssues(at Number) ValidationIssues

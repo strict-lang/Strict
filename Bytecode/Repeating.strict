@@ -29,8 +29,8 @@ Rewritten(loop Node) Node
 	Shading.values.inference.types.methods.Length + Shading.values.inference.types.parameters.Length is 2
 	if loop.text is not "for as long as"
 		return Enumerate(loop)
-	endless = Node(NodeKind.Binary, "then", (loop.children(0), Node(NodeKind.Number, "1000000000000000")))
-	Node("For", loop.text, (Node("Binary", "else", (endless, Node("Number", "0"))), loop.children.Last), loop.line)
+	endless = Node(NodeKind.Binary, Keyword.Then, (loop.children(0), Node(NodeKind.Number, "1000000000000000")))
+	Node("For", loop.text, (Node("Binary", Keyword.Else, (endless, Node("Number", "0"))), loop.children.Last), loop.line)
 Enumerate(loop Node) Node
 	Shading.Enumerate(ShadeLoop).children(0).children.Length is 2
 	Plain.Enumerate(Counting) is Counting

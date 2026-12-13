@@ -39,7 +39,7 @@ Raise(line Text) Text
 	before = line.Substring(0, at).Trim
 	rest = line.Substring(at + 7, line.Length - at - 7)
 	name = rest.Substring(0, rest.IndexOf("\""))
-	isRaised = before is "" or before.EndsWith("return") or before.EndsWith(" then") or before.EndsWith(" else")
+	isRaised = before is "" or before.EndsWith(Keyword.Return) or before.EndsWith(" then") or before.EndsWith(" else")
 	isRaised and rest.StartsWith(name + "\")") and name.IndexOf(" ") < 0 and name.IndexOf(":") < 0 then name else ""
 Condition(at Number) Text
 	Reading.Condition(1) is "\tFile(path).Exists" and Seeding.Condition(3) is "\tif seed < 0"
@@ -81,7 +81,7 @@ IsDirect(used Texts, name Text) Boolean
 	Reading.IsDirect(("File", "(", "path", ")"), "path")
 	Reading.IsDirect(("File", "(", "path", "+", "x", ")"), "path") is false
 	Reading.IsDirect(("x", "+", "path"), "path") is false and Reading.IsDirect(List(Text) + "path", "path")
-	Reading.IsDirect(("a", "+", "path", "or", "path", "is", "b"), "path")
+	Reading.IsDirect(("a", "+", "path", Keyword.Or, "path", Keyword.Is, "b"), "path")
 	Reading.IsDirect(("path", "x", "+"), "path")
 	for used
 		isJoined = index > 0 and used(index - 1) is "+" or index + 1 < used.Length and used(index + 1) is "+"

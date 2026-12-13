@@ -39,11 +39,11 @@ Issue(node Node, at Number, names LoopNames) List(ValidationIssue)
 	Hoisting.Issue(Node(NodeKind.Number, "1"), 1, LoopNames.Steps).Length is 0
 	Guarding.Issues.Length is 1 and Clean.Issues.Length is 0
 	Edged.Issue(Node(NodeKind.Binary, "+", Edged.loop.children.Last.children(0).children), 1, LoopNames.Steps).Length is 0
-	Edged.Issue(Node(NodeKind.If, "if", Edged.loop.children.Last.children), 1, LoopNames.Steps).Length is 1
-	Hoisting.Issue(Node(NodeKind.Binary, "else", Hoisting.loop.children), 1, LoopNames.Steps).Length is 0
+	Edged.Issue(Node(NodeKind.If, Keyword.If, Edged.loop.children.Last.children), 1, LoopNames.Steps).Length is 1
+	Hoisting.Issue(Node(NodeKind.Binary, Keyword.Else, Hoisting.loop.children), 1, LoopNames.Steps).Length is 0
 	Edged.Issue(Node(NodeKind.Call, "else", Edged.loop.children.Last.children(0).children), 1, LoopNames.Steps).Length is 0
 	Hoisting.Issue(StatementParser(Tokenizer("x then y else 0").Tokens).ParseStatement, 1, LoopNames.Steps).Length is 1
-	if node.Kind is NodeKind.Binary and node.text is "else" and node.children(0).text is "then"
+	if node.Kind is NodeKind.Binary and node.text is Keyword.Else and node.children(0).text is Keyword.Then
 		return Conditional(node.children(0).children(0), (node.children(0).children(1), node.children(1)), at, names)
 	if node.Kind is NodeKind.If
 		return Conditional(node.children(0), node.children.Last.children, at, names)
