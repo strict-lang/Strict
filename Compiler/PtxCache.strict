@@ -153,14 +153,16 @@ HasWritten(ptx Texts, ending Text) Boolean
 	IsWritten(ptx, ending)
 Save(endings Texts, texts Texts)
 	Sample.Save((".a", ".b"), ("1", "2")) is not Error
+	PtxCache("Compiler/PtxCache.strict/Sub").Save(".a", "x") is Error("CacheNotWritten")
 	for endings
 		Save(value, texts(index))
 Save(ending Text, text Text)
 	path = base + ending
 	temporary = path + "." + 1000000000.Random.Floor + ".tmp"
-	File(temporary).Write(text)
-	if PtxCache(temporary).Read("") is text
-		File(temporary).Rename(path)
+	if File(temporary).Write(text) is Error
+		File(temporary).Delete
+		return Error("CacheNotWritten")
+	File(temporary).Rename(path)
 	isLeft = File(temporary).Exists
 	File(temporary).Delete
 	if isLeft or File(path).Exists is false

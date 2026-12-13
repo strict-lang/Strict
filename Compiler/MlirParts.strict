@@ -15,7 +15,14 @@ constant Going = ("  func.func @Ab_Go_0() -> f64 {", "    %r = func.call @Ab_Hel
 constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constant 0.0 : f64", "    return %z : f64", "  }")
 constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
 constant Many = MlirCallers.Many
-constant Ends = (" ", "(", ")", ",", ":", "\"", "\\", ">", "]", "}")
+constant Delim = (10, 32, 34, 40, 41, 44, 58, 62, 92, 93, 125)
+constant ZeroCode = 48
+constant NineCode = 57
+constant UpperA = 65
+constant UpperZ = 90
+constant Underscore = 95
+constant LowerA = 97
+constant LowerZ = 122
 constant UsedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
 constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
 constant Pruned = MlirSplit((List(Text) + "module {") + UsedPair + Unused)
@@ -29,16 +36,17 @@ Laid MlirParts
 	Sample.placed.Length is 2
 	scan = MlirScan(split).Run
 	common = scan.shared
-	lines = Reachable(scan.starts, common)
+	lines = Reachable(scan.starts, common, scan.ends)
 	keptEnds = scan.SelectEnds(lines)
 	decls = split.Declarations(lines)
 	placing = split.Place(common)
 	laid = MlirParts(split, lines, decls, Owners(lines, keptEnds), common, placing, keptEnds)
 	indexed = scan.IndexNames(common)
 	MlirParts(laid, nowhere = scan.Nowhere(common, placing), sharedMap = indexed, declMap = scan.IndexNames(decls))
-Reachable(entries Numbers, common Texts) Numbers
+Reachable(entries Numbers, common Texts, limits = List(Number)) Numbers
 	Sample.Reachable(Sample.starts, Sample.shared) is Sample.starts
 	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared).Length is 3
+	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared, MlirScan(Pruned).Run.ends).Length is 3
 	mutable seen = Used(common)
 	mutable map = Dictionary(Text, Number)
 	mutable queue = List(Mutable(Number))
@@ -48,16 +56,16 @@ Reachable(entries Numbers, common Texts) Numbers
 		if not name.StartsWith("strict_") or name is in seen or split.Public(split.lines(value)) is split.lines(value)
 			seen(name) = 0
 			queue.Add(index)
-	Visit(map, queue, seen, entries)
-Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary(Text, Number), entries Numbers) Numbers
+	Visit(map, queue, seen, entries, limits)
+Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary(Text, Number), entries Numbers, limits = List(Number)) Numbers
 	Sample.Visit(Dictionary(("A", 0), ("B", 1)), List(Mutable(Number)) + 0, Dictionary(("A", 0)), (3, 7)) is (3, 7)
 	mutable visited = seen
 	mutable head = 0
 	for as long as head < queue.Length
-		for line, symbol in split.Body(entries(queue(head)) + 1), Symbols(line)
-			if symbol is not in visited and symbol is in map
-				visited(symbol) = 0
-				queue.Add(map(symbol))
+		for MlirScan(split).Callees(entries, limits, queue(head))
+			if value is not in visited and value is in map
+				visited(value) = 0
+				queue.Add(map(value))
 		head = head + 1
 	for queue.Sorted
 		entries(value)
@@ -95,19 +103,33 @@ Used(texts Texts) Dictionary(Text, Number)
 	"x_1" is in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  call @x_1(%a)"))
 	"x_1" is not in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  }"))
 	mutable used = Dictionary(Text, Number)
-	for line, symbol in texts, Symbols(line)
-		used(symbol) = 0
+	for texts
+		line = value
+		mutable at = line.IndexOf("@")
+		for as long as at >= 0
+			used(Token(line, at + 1)) = 0
+			at = line.IndexOf("@", at + 1)
 	used
 Symbols(line Text) Texts
 	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols("  }").Length is 0
-	MlirScan(split).Symbols(line)
+	mutable at = line.IndexOf("@")
+	if at < 0
+		return List(Text)
+	mutable symbols = List(Mutable(Text))
+	for as long as at >= 0
+		symbols.Add(Token(line, at + 1))
+		at = line.IndexOf("@", at + 1)
+	symbols
 Token(line Text, start Number) Text
 	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1"
 	Sample.Token("call @B() : () -> f64", 6) is "B"
 	Sample.Token("d", 0) is "d"
+	Sample.Token("a\nb", 0) is "a" and Sample.Token("a-b ", 0) is "a-b"
 	for Range(start, line.Length)
-		if line(value) is in Ends
-			return line.Substring(start, value - start)
+		ch = line(value).number
+		if (ch < LowerA or ch > LowerZ) and ch is not Underscore
+			if (ch < UpperA or ch > UpperZ) and (ch < ZeroCode or ch > NineCode) and ch is in Delim
+				return line.Substring(start, value - start)
 	line.Substring(start)
 Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	PtxCache("Compiler/output/Unsplit-0").Save("", "stale") is not Error
@@ -133,12 +155,20 @@ Pieces Texts
 Piece(index Number) Text
 	Sample.Piece(0).StartsWith("module {\n") and Sample.Piece(0).EndsWith("\n}")
 	Part(index, split.Data(index, shared, placed), split.Own(starts, owners, index))
-IsRefreshed(part Text, flags Text, key Text, index Number, root Text = "", stamp Text = "") Boolean slow
+IsRefreshed(part Text, flags Text, key Text, partIndex Number, root Text = "", stamp Text = "") Boolean slow
 	Sample.IsRefreshed("Compiler/output/Refreshed", "a", Sample.Pieces(Sample.owners.First), Sample.owners.First)
 	File("Compiler/output/Refreshed.mlir").ReadLines.Length > 4
-	if IsWritten(part, flags, key, root, stamp, index) is false
+	Sample.IsRefreshed("Compiler/output/RefreshedEmpty", "a", "", 0) is false
+	File("Compiler/output/RefreshedEmpty.mlir").Exists is false
+	if IsWritten(part, flags, key, root, stamp, partIndex) is false
 		return false
-	File(part + ".mlir").Write(Part(index, List(Text), key.Split("\n")))
+	used = Used(List(Text) + key)
+	fast = nowhere + MlirScan(split, shared = shared).Externals(partIndex, used, placed, sharedMap)
+	mutable others = List(Mutable(Text))
+	for used
+		if value.Key is in declMap and owners(declMap(value.Key)) is not partIndex
+			others.Add(declarations(declMap(value.Key)))
+	File(part + ".mlir").Write(Text.Combine((List(Text) + "module {") + fast + others, "\n") + "\n" + key + "\n}")
 	true
 IsCurrent(part Text, key Text) Boolean slow
 	PtxCache("Compiler/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error

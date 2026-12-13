@@ -74,18 +74,30 @@ Symbols(line Text) Texts
 	symbols
 Token(line Text, start Number) Text
 	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1" and Sample.Token("d", 0) is "d"
-	for Range(start, line.Length)
-		if Delimiters.IndexOf(line(value)) >= 0
-			return line.Substring(start, value - start)
-	line.Substring(start)
+	MlirParts(split).Token(line, start)
+Callees(entries Numbers, limits Numbers, item Number) Texts
+	Sample.Callees(Sample.starts, Sample.ends, 0) is List(Text) + "B"
+	Sample.Callees(Sample.starts, List(Number), 1).Length is 0
+	mutable found = List(Mutable(Text))
+	parts = MlirParts(split)
+	for Range(entries(item) + 1, limits.Length is entries.Length then limits(item) + 1 else split.lines.Length)
+		line = split.lines(value)
+		if line is "  }"
+			return found
+		mutable at = line.IndexOf("@")
+		for as long as at >= 0
+			found.Add(parts.Token(line, at + 1))
+			at = line.IndexOf("@", at + 1)
+	found
 ScanCallers(callers MlirCallers, keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Text)
 	Helped.ScanCallers(MlirCallers.Helped, MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is "Ab_Go_0"
 	mutable found = Dictionary(Text, Text)
 	for keptStarts
 		caller = split.Name(split.lines(value))
-		for split.lines.Slice(value + 1, keptEnds(index) - value)
-			if value.IndexOf("func.call @") > 0
-				found = callers.Note(found, caller, split.Name(value))
+		for Range(value + 1, keptEnds(index) + 1)
+			line = split.lines(value)
+			if line.IndexOf("func.call @") > 0
+				found = callers.Note(found, caller, split.Name(line))
 	found
 IndexNames(items Texts) Dictionary(Text, Number)
 	Sample.IndexNames(Sample.shared)("t") is 1
