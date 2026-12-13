@@ -17,7 +17,8 @@ IsSeparateCollidingKeys Boolean
 HasZeroAndNegativeZero Boolean
 	CheckDictionary.HasZeroAndNegativeZero
 	dict = Dictionary(Number, Number).Add(0, Found)
-	0 is in dict and dict(0) is Found and -1 * 0 is not in dict
+	indexed = dict.Add(1, 1).Add(2, 2).Add(3, 3)
+	0 is in dict and dict(0) is Found and -1 * 0 is not in dict and 0 is in indexed and -1 * 0 is not in indexed
 IsNegativeZeroPrintedZero Boolean
 	CheckDictionary.IsNegativeZeroPrintedZero
 	zero = ("-1" to Number) * 0

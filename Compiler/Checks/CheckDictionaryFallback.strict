@@ -1,0 +1,24 @@
+constant ExpectedText = "((1, 5), (2, 6), (3, 7), (4, 8))"
+IsPairListFallbackKept Boolean
+	CheckDictionaryFallback.IsPairListFallbackKept
+	mutable dict = Dictionary((1, 5), (2, 6))
+	dict.Add(3, 7)
+	dict(1) = 8
+	removed = dict.Remove(2)
+	dict(1) is 8 and dict(3) is 7 and 2 is in dict and removed.Length is 2 and 2 is not in removed
+IsFlatUnpackKept Boolean
+	CheckDictionaryFallback.IsFlatUnpackKept
+	dict = Dictionary(Number, Number).Add(1, 5).Add(2, 6).Add(3, 7).Add(4, 8)
+	mutable copy = dict
+	copy(1) = 9
+	removed = dict.Remove(2)
+	dict(1) is 5 and copy(1) is 9 and dict to Text is ExpectedText and removed.Length is 3
+IsFlatTextSetCloned Boolean
+	CheckDictionaryFallback.IsFlatTextSetCloned
+	dict = Dictionary(Text, Text).Add("a", "1").Add("b", "2").Add("c", "3").Add("d", "4")
+	mutable copy = dict
+	copy("b") = "9"
+	mutable total = 0
+	for dict
+		total = total + value(0).Length + value(1).Length
+	dict("b") is "2" and copy("b") is "9" and total is 8 and dict.Length is 4
