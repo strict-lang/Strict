@@ -32,7 +32,7 @@ Candidates(method HeaderTokens) Texts
 	Building.Candidates(HeaderTokens(Tokenizer(Building.lines(1)).Tokens)) is ("count = number")
 	Paired.Candidates(HeaderTokens(Tokenizer(Paired.lines(2)).Tokens)).Length is 0
 	members = TypeShape(lines).MemberScope
-	if method.tokens.First is not "from" or members.names.Length is not 1
+	if method.tokens.First is not Implicit.From or members.names.Length is not 1
 		return Search(method).Candidates
 	for Search(HeaderTokens(method.tokens + members.types.First)).Candidates
 		members.names.First + " = " + value
@@ -40,7 +40,7 @@ Search(header HeaderTokens) SuggestionCalls
 	Doubling.Search(Doubled).Candidates is ("times", "count")
 	members = TypeShape(lines).MemberScope
 	parameters = Scope(header.ParameterNames, header.ParameterTypes)
-	values = header.tokens.First is "from" then parameters else parameters.WithAll(members.names, members.types)
+	values = header.tokens.First is Implicit.From then parameters else parameters.WithAll(members.names, members.types)
 	SuggestionCalls(Path(path).FileName.RemoveExtension.text, header, values, inference.types)
 Tests(header Number) Texts
 	code = TypeCodegen(FileCompiler.FullName(path, root), lines, inference, List(Text))

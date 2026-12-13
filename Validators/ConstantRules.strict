@@ -5,6 +5,8 @@ constant onceRule = "ConstantUsedOnceMustBeInlined"
 constant limited = TypeInference(KnownTypes.Sample, List(Scope) + Scope("limit", "3"))
 constant outside = ConstantRules(("Run", "\tCount.limit + 1")).CaseIssues("Other", limited)
 constant caseRule = "ConstantUsedOutsideMustBeUpperCase"
+constant constantText = "constant "
+constant equals = " = "
 Issues ValidationIssues
 	once.Issues.First to Text is onceRule + ": pair, write it into total"
 	once.Issues.First.Line is 1
@@ -22,7 +24,7 @@ Issues ValidationIssues
 	issues
 Identify(text Text) Text
 	once.Identify("constant pair = (1, 2)") is "pair" and once.Identify("Run") is ""
-	text.StartsWith("constant ") then Tokenizer(text).Tokens(1) else ""
+	text.StartsWith(constantText) then Tokenizer(text).Tokens(1) else ""
 Starts Numbers
 	once.Starts is (0, 1, 2, 3)
 	ConstantRules(ConstantLines.Called.lines).Starts is (0, 7)
@@ -39,9 +41,9 @@ User(starts Numbers, name Text) Number
 	mutable count = 0
 	for starts
 		text = ConstantLines(lines).Join(value)
-		uses = text.StartsWith("constant " + name + " ") then List(Number) else Uses(Tokenizer(text).Tokens, name)
+		uses = text.StartsWith(constantText + name + " ") then List(Number) else Uses(Tokenizer(text).Tokens, name)
 		count = count + uses.Length
-		if uses.Length is 1 and text.StartsWith("constant ") and IsArgument(Tokenizer(text).Tokens, uses.First)
+		if uses.Length is 1 and text.StartsWith(constantText) and IsArgument(Tokenizer(text).Tokens, uses.First)
 			found = value
 	count is 1 then found else Number.NotFound
 Uses(tokens Texts, name Text) Numbers
@@ -59,7 +61,7 @@ Fits(definition Text, user Text, name Text) Boolean
 	once.Fits("constant pair = (1, 2)", "constant total = Sum(pair)", "pair")
 	once.Fits("constant pair = \"" + "y".Repeat(Limits.MaxCharacters) + "\"", wide, "pair") is false
 	once.Fits("constant pair = A(B(C(D(E(\"" + "y".Repeat(112) + "\")))))", "constant total = Sum(pair)", "pair") is false
-	split = RoundTrip.Split(Inline(user, name, definition.Substring(definition.IndexOf(" = ") + 3)), "", "")
+	split = RoundTrip.Split(Inline(user, name, definition.Substring(definition.IndexOf(equals) + 3)), "", "")
 	Widths(split).Maximum <= Limits.MaxCharacters and Text.Combine(split, "\n").IndexOf("\n\t\t\t\t\t\t") < 0
 Widths(split Texts) Numbers
 	once.Widths(("ab", "c")) is (2, 1)
@@ -72,7 +74,7 @@ Inline(user Text, name Text, expression Text) Text
 	for ("(" + name + ",", "(" + name + ")", ", " + name + ",", ", " + name + ")", "= " + name + ")", "= " + name + ",")
 		if user.IndexOf(value) >= 0
 			return user.Replace(value, value.Replace(name, expression))
-	user.EndsWith(" = " + name) then user.Substring(0, user.Length - name.Length) + expression else user
+	user.EndsWith(equals + name) then user.Substring(0, user.Length - name.Length) + expression else user
 CaseIssues(typeName Text, inference TypeInference) ValidationIssues
 	outside.First to Text is caseRule + ": Count.limit, name it Limit" and outside.First.Line is 2
 	ConstantRules(("Run", "\tCount.limit")).CaseIssues("Count", limited).Length is 0

@@ -69,6 +69,7 @@ constant Grows = HeaderTokens(Tokenizer("Grow(count Number) Box").Tokens)
 constant Stored = Scope(("count", "box"), ("Number", "Box"))
 constant Boxing = SuggestionCalls("Other", HeaderTokens(Tokenizer("Made(count Number) Box").Tokens), Stored, Boxes)
 constant Sized = SuggestionCalls("Other", HeaderTokens(Tokenizer("Size(name Text) Number").Tokens), Scope("name", "Text"), Boxes)
+constant typesText = " types"
 Candidates Texts
 	Counting.Candidates is ("start", "Increment", "Twice(times)")
 	Adding.Candidates is ("a", "b", "a + a", "a + b", "b + a", "b + b")
@@ -86,13 +87,13 @@ Binary Texts
 		found = found + Operations(value, values.types(index)) + Join(value, values.types(index))
 	found
 Join(left Text, type Text) Texts
-	naming.Join("first", "Text") is ("first + first", "first + last")
+	naming.Join("first", TypeName.Text) is ("first + first", "first + last")
 	Counting.Join("times", "Number").Length is 0
-	Sizing.Join("first", "Text").Length is 0 and Mixing.Join("first", "Text") is ("first + first")
-	if type is not "Text" or header.ReturnType is not "Text"
+	Sizing.Join("first", TypeName.Text).Length is 0 and Mixing.Join("first", TypeName.Text) is ("first + first")
+	if type is not TypeName.Text or header.ReturnType is not TypeName.Text
 		return List(Text)
 	for values.names
-		if values.types(index) is "Text"
+		if values.types(index) is TypeName.Text
 			left + " + " + value
 Compared Texts
 	Checking.Compared is ("size % 2 is 0", "size is 0", "size > 0") and Counting.Compared.Length is 0
@@ -113,7 +114,7 @@ Operations(left Text, type Text) Texts
 	methods = known.MethodsOf(type)
 	for methods.names
 		operator = value
-		parameters = known.ParameterNames(known.ParameterScope(type).TypeOf(operator + " types"))
+		parameters = known.ParameterNames(known.ParameterScope(type).TypeOf(operator + typesText))
 		if operator is in Operators and methods.TypeOf(operator) is header.ReturnType and parameters.Length is 1
 			for values.names
 				if values.types(index) is (parameters.First is "Other" then type else parameters.First)
@@ -132,7 +133,7 @@ Calls(sameName Boolean) Texts
 	mutable calls = List(Mutable(Text))
 	for Receivers
 		declared = values.TypeOf(value)
-		listed = declared is "Text" then Receiver(value, "List", sameName) else List(Text)
+		listed = declared is TypeName.Text then Receiver(value, "List", sameName) else List(Text)
 		calls = calls + Receiver(value, declared is "" then value else declared, sameName) + listed
 	calls
 Receiver(receiver Text, type Text, sameName Boolean) Texts
@@ -162,7 +163,7 @@ Call(prefix Text, type Text, name Text, receiver Text) Text
 	Boxing.Call("box.Merge", "Box", "Merge", "box") is ""
 	Boxing.Call("box.Shift", "Box", "Shift", "box") is "box.Shift(count)"
 	scope = known.ParameterScope(type)
-	parameters = known.ParameterNames(scope.TypeOf(name + " types"))
+	parameters = known.ParameterNames(scope.TypeOf(name + typesText))
 	required = scope.TypeOf(name + " required") to Number
 	mutable arguments = List(Mutable(Text))
 	for parameters

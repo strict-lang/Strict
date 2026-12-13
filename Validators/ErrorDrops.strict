@@ -3,6 +3,7 @@ constant Zeroed = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(
 constant sentinel = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(1)", "	if found is Error", "		return -1", "	found"))
 constant Passed = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(1)", "	found is Error then found else found + 1"))
 constant Hint = ", return the Error or leave the check out, check the cause before the call, or ignore(...) a result that is not needed"
+constant errorMustNotBecome = "ErrorMustNotBecomeAValue"
 Issues List(ValidationIssue)
 	Zeroed.Issues.First to Text is "ErrorMustNotBecomeAValue: found is Error then 0" + Hint
 	Zeroed.Issues.First.Line is 4 and sentinel.Issues.First.Line is 5 and Passed.Issues.Length is 0
@@ -36,17 +37,17 @@ Code(header Number) Texts
 			lines(value).Trim
 Drop(tokens Texts, line Number, others Texts) List(ValidationIssue)
 	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "-", "1", Keyword.Else, "x"), 3, List(Text)).First.Line is 3
-	Zeroed.Drop(("x", "is", "not", "Error", "then", "x", "else", "\"\""), 3, List(Text)).Length is 1
-	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "x", Keyword.Else, "0"), 3, List(Text)).Length is 0
+	Zeroed.Drop(("x", "is", "not", TypeName.Error, "then", "x", "else", "\"\""), 3, List(Text)).Length is 1
+	Zeroed.Drop(("x", Keyword.Is, TypeName.Error, Keyword.Then, "x", Keyword.Else, "0"), 3, List(Text)).Length is 0
 	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "Other", "(", ")", Keyword.Else, "0"), 3, List(Text)).Length is 0
 	Zeroed.Drop(("x", Keyword.Is, "Error", Keyword.Then, "1", Keyword.Else, "0"), 3, List(Text) + "Log(x)").Length is 0
 	for tokens
-		isChecked = index + 3 < tokens.Length then tokens.Slice(index, 2) is (Keyword.Is, "Error") else false
-		isNot = index + 4 < tokens.Length then tokens.Slice(index, 3) is (Keyword.Is, Keyword.Not, "Error") else false
+		isChecked = index + 3 < tokens.Length then tokens.Slice(index, 2) is (Keyword.Is, TypeName.Error) else false
+		isNot = index + 4 < tokens.Length then tokens.Slice(index, 3) is (Keyword.Is, Keyword.Not, TypeName.Error) else false
 		negated = isNot then Branch(tokens, Else(tokens, index + 4) + 1) else ""
 		branch = isChecked then Branch(tokens, index + 3) else negated
 		if IsLiteral(branch) and IsUnused(tokens(index - 1), others)
-			ValidationIssue("ErrorMustNotBecomeAValue", tokens(index - 1) + " is Error then " + branch + Hint, line)
+			ValidationIssue(errorMustNotBecome, tokens(index - 1) + " is Error then " + branch + Hint, line)
 Branch(tokens Texts, after Number) Text
 	Zeroed.Branch(("a", Keyword.Then, "-", "1", Keyword.Else, "b"), 2) is "-1"
 	Zeroed.Branch(("a", Keyword.Then, "b", ".", "C"), 2) is "b.C"
@@ -71,12 +72,12 @@ CheckReturn(code Text, next Text, line Number) List(ValidationIssue)
 	Zeroed.CheckReturn("if found is Error", "return 0", 4).First.Line is 4
 	Zeroed.CheckReturn("if found is Error", "return found", 4).Length is 0
 	Zeroed.CheckReturn("if found is 2", "return 0", 4).Length is 0
-	Zeroed.CheckReturn("if found is Error", "return 0", 4).First.ruleName is "ErrorMustNotBecomeAValue"
+	Zeroed.CheckReturn("if found is Error", "return 0", 4).First.ruleName is errorMustNotBecome
 	returned = next.StartsWith("return ") then next.Substring(7) else ""
 	if code.StartsWith("if ") is false or code.EndsWith(" is Error") is false or IsLiteral(returned) is false
 		return List(ValidationIssue)
 	message = code.Substring(3) + " then " + returned + Hint
-	List(ValidationIssue) + ValidationIssue("ErrorMustNotBecomeAValue", message, line)
+	List(ValidationIssue) + ValidationIssue(errorMustNotBecome, message, line)
 IsUnused(name Text, others Texts) Boolean
 	Zeroed.IsUnused("x", ("let x = A", "B(y)")) and Zeroed.IsUnused("x", List(Text) + "B(x)") is false
 	Zeroed.IsUnused("x", ("x = A", "B(y)"))

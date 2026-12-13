@@ -15,6 +15,7 @@ constant scoped = Scope(("Size", "area"), ("Size", "Box"))
 constant Other = ComposedMembers(List(Text) + "Run(area Box)", "Other", Sized)
 constant Areas = ComposedMembers(List(Text) + "has Area Size", "Box", Sized)
 constant Area = CallTarget(Sizes, TypeShape(Areas.lines), "Box", List(Text))
+constant member = "Member"
 Issues List(ValidationIssue)
 	Sample.Issues.Length is 3 and Sample.Issues.First.Line is 2
 	Sample.Issues(1) to Text is Rule + ": area.Size.Width, write area.Width"
@@ -40,7 +41,7 @@ Compose(node Node, scope Scope, target CallTarget) Text
 	Sample.Compose(FileCheck.Parse("Size(1, 2).Width"), scoped, Boxing) is ""
 	Sample.Compose(FileCheck.Parse("Width"), scoped, Boxing) is ""
 	Other.Compose(FileCheck.Parse("area.Size.Width"), scoped, Boxing) is "area.Size.Width, write area.Width"
-	if node.Kind is not in ("Member", "MethodCall") or node.children(0).Kind is not in ("Member", "Identifier")
+	if node.Kind is not in (member, "MethodCall") or node.children(0).Kind is not in (member, "Identifier")
 		return ""
 	held = node.children(0)
 	owner = held.Kind is NodeKind.Member then inference.TypeOf(held.children(0), scope, scope) else typeName

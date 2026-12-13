@@ -6,6 +6,7 @@ constant Padding = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 constant Nested = "\t\treturn a then 1 else 2"
 constant Keywords = ("let", Keyword.Mutable, Keyword.For, Keyword.If, Keyword.Else, Keyword.Return, "ignore")
 constant totaled = Inlines(("Run", "\ttotal = 1", "\tLog(total)"))
+constant thenText = " then "
 Issues ValidationIssues
 	Evicted.Issues.First to Text is "SingleUseLetMustBeInlined: evicted, use GpuMemory.Evict in the next line"
 	Returned.Issues.First to Text is "IfReturnMustBeThenElse: GpuMemory.Evict is Error then \"\" else answer"
@@ -140,7 +141,7 @@ ReturnIssues(at Number) ValidationIssues
 	Inlines(("R Number", "\tif done", "\t\treturn 1", "\tlet x = 2")).ReturnIssues(1).Length is 0
 	Inlines(("R Number", "\tif done", "\t\treturn 1")).ReturnIssues(1).Length is 0
 	merged = Merge(at)
-	if merged is "" or merged.Length + (Line(at + 1).IndexOf(" then ") is -1 then 1 else 3) > Limits.MaxCharacters
+	if merged is "" or merged.Length + (Line(at + 1).IndexOf(thenText) is -1 then 1 else 3) > Limits.MaxCharacters
 		return List(ValidationIssue)
 	if HasOneResult(at) is false
 		return List(ValidationIssue)
@@ -171,4 +172,4 @@ Merge(at Number) Text
 	isBranch = lines(at).StartsWith("\tif ") and returned.StartsWith("return ")
 	if (isBranch and isValue and Line(at + 3).StartsWith("\t") is false) is false
 		return ""
-	lines(at).Substring(4) + " then " + returned.Substring(7) + " else " + last.Trim
+	lines(at).Substring(4) + thenText + returned.Substring(7) + " else " + last.Trim

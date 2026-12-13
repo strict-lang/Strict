@@ -11,6 +11,7 @@ constant Parked = TestChecks(("Half(number Number) Number", "	Half(4) is 2", "	T
 constant Branched = TestChecks(("Sign(number Number) Number", "	if number < 0", "		return -1", "	number"))
 constant Hosting = TestChecks(("Start(place Text) Number", "	place is \"\" then 1 else 0"), List(Text), "TestBudget")
 constant Reading = TestChecks(Branched.lines, List(Text) + "Reader.Sign", "Reader")
+constant constantText = "constant "
 Issues List(ValidationIssue)
 	locking.Issues.First to Text is "IsTrueIsNotNeeded: Started.Locked.over" + Hint
 	locking.Issues.Length is 2
@@ -45,7 +46,7 @@ Tests(header Number) Texts
 	mutable tests = List(Mutable(Text))
 	for Range(header + 1, last > header then last else header + 1)
 		code = lines(value).Trim
-		isConstant = code.StartsWith("constant ") and lines(value - 1).Trim.StartsWith("constant ") is false
+		isConstant = code.StartsWith(constantText) and lines(value - 1).Trim.StartsWith(constantText) is false
 		if isConstant is false and (code is "" or Duplicates.IsTest(code, lines) is false)
 			return tests
 		if isConstant is false

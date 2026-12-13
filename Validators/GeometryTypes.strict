@@ -8,6 +8,10 @@ constant rectangleHint = "Center and Size must use has Rectangle"
 constant Sample = GeometryTypes(("has width Number", "has height Number"), "Box")
 constant helpLines = ("has width = 720", "has height = 1280", "constant Help = (\"w\", \"h\")")
 constant boxLines = ("has Center Vector2", "has Width Number", "has Height Number")
+constant center = "center"
+constant size = "size"
+constant width = "width"
+constant height = "height"
 Issues List(ValidationIssue)
 	Sample.Issues.First to Text is "WidthAndHeightMustBeSize: " + widthHint
 	GeometryTypes(("has Width Number", "has Height Number"), "Size").Issues.Length is 0
@@ -20,13 +24,13 @@ Issues List(ValidationIssue)
 	scope = TypeShape(lines).MemberScope
 	SizeOrRectangleIssues(Lower(scope.names), scope.types) + CoordinateIssues(Lower(scope.names), scope.types)
 SizeOrRectangleIssues(names Texts, types Texts) List(ValidationIssue)
-	Sample.SizeOrRectangleIssues(("center", "size"), ("Vector2", "Size")).Length is 1
-	Sample.SizeOrRectangleIssues(("center", "width"), ("Vector2", "Number")).Length is 0
-	Sample.SizeOrRectangleIssues(List(Text) + "height", List(Text) + "Number").Length is 0
-	hasWidthHeight = IsNumber(names, types, "width") and IsNumber(names, types, "height")
-	if IsTyped(names, types, "center", "Vector2") and (IsTyped(names, types, "size", "Size") or hasWidthHeight)
-		return Issue("CenterAndSizeMustBeRectangle", rectangleHint, ("center", "size", "width"))
-	hasWidthHeight then Issue("WidthAndHeightMustBeSize", widthHint, ("width", "height")) else List(ValidationIssue)
+	Sample.SizeOrRectangleIssues((center, size), ("Vector2", "Size")).Length is 1
+	Sample.SizeOrRectangleIssues((center, width), ("Vector2", "Number")).Length is 0
+	Sample.SizeOrRectangleIssues(List(Text) + height, List(Text) + "Number").Length is 0
+	hasWidthHeight = IsNumber(names, types, width) and IsNumber(names, types, height)
+	if IsTyped(names, types, center, "Vector2") and (IsTyped(names, types, size, "Size") or hasWidthHeight)
+		return Issue("CenterAndSizeMustBeRectangle", rectangleHint, (center, size, width))
+	hasWidthHeight then Issue("WidthAndHeightMustBeSize", widthHint, (width, height)) else List(ValidationIssue)
 CoordinateIssues(names Texts, types Texts) List(ValidationIssue)
 	Sample.CoordinateIssues(("x", "y"), ("Number", "Number")).First to Text is "CoordinatesMustBeVector2: " + vector2Hint
 	Sample.CoordinateIssues(("x", "y", "z"), ("Number", "Number", "Number")).First.target is vector3Hint
@@ -38,7 +42,7 @@ CoordinateIssues(names Texts, types Texts) List(ValidationIssue)
 		return Issue("CoordinatesMustBeVector3", vector3Hint, ("x", "y", "z"))
 	Issue("CoordinatesMustBeVector2", vector2Hint, ("x", "y"))
 Issue(rule Text, detail Text, targets Texts) List(ValidationIssue)
-	Sample.Issue("R", "D", List(Text) + "height").First.Line is 2
+	Sample.Issue("R", "D", List(Text) + height).First.Line is 2
 	List(ValidationIssue) + ValidationIssue(rule, detail, MemberLine(targets))
 IsOptions Boolean
 	GeometryTypes(List(Text) + "constant Help = (\"a\")", "Opt").IsOptions
@@ -48,23 +52,23 @@ IsOptions Boolean
 			return true
 	false
 Lower(names Texts) Texts
-	Sample.Lower(("Width", "Y")) is ("width", "y")
+	Sample.Lower(("Width", "Y")) is (width, "y")
 	for names
 		value.Lower
 IsNumber(names Texts, types Texts, target Text) Boolean
-	Sample.IsNumber(("width", "name"), ("Number", "Text"), "width")
-	Sample.IsNumber(("width", "name"), ("Number", "Text"), "name") is false
+	Sample.IsNumber((width, "name"), ("Number", "Text"), width)
+	Sample.IsNumber((width, "name"), ("Number", "Text"), "name") is false
 	IsTyped(names, types, target, "Number")
 IsTyped(names Texts, types Texts, target Text, expected Text) Boolean
-	Sample.IsTyped("center", List(Text) + "Math/Vector2", "center", "Vector2")
-	Sample.IsTyped("center", List(Text) + "Number", "center", "Vector2") is false
-	Sample.IsTyped("center", List(Text) + "MyVector2", "center", "Vector2") is false
+	Sample.IsTyped(center, List(Text) + "Math/Vector2", center, "Vector2")
+	Sample.IsTyped(center, List(Text) + "Number", center, "Vector2") is false
+	Sample.IsTyped(center, List(Text) + "MyVector2", center, "Vector2") is false
 	at = names.Index(target)
 	at >= 0 and (types(at) is expected or types(at).EndsWith("/" + expected))
 MemberLine(targets Texts) Number
-	Sample.MemberLine(List(Text) + "height") is 2
+	Sample.MemberLine(List(Text) + height) is 2
 	Sample.MemberLine(List(Text) + "missing") is 1
-	GeometryTypes(("Run", "\treturn height", "has height Number"), "Box").MemberLine(List(Text) + "height") is 3
+	GeometryTypes(("Run", "\treturn height", "has height Number"), "Box").MemberLine(List(Text) + height) is 3
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMemberLine(value) and HeaderTokens(Tokenizer(value).Tokens).MemberName.Lower is in targets

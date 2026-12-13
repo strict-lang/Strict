@@ -11,6 +11,8 @@ constant Native = StatusCodes(("IsDebug Number", "Open Number"))
 constant booleanHint = ", return a Boolean (or Booleans) instead of numbers for true and false"
 constant Comparisons = (Keyword.Is, "<", ">", "<=", ">=", Keyword.And, Keyword.Or, Keyword.Not, "=")
 constant Hint = ", return nothing, a Boolean, an Error or an enum instead of a status number"
+constant returns = " returns "
+constant booleanMustNotBe = "BooleanMustNotBeNumber"
 Issues ValidationIssues
 	Stopping.Issues.First to Text is "StatusNumberMustNotBeReturned: StopAll returns 0" + Hint
 	Stopping.Issues.First.Line is 4 and Counting.Issues.Length is 0 and Freeing.Issues.Length is 2
@@ -112,7 +114,7 @@ Issue(name Text, literals Texts, line Number) ValidationIssues
 	Stopping.Issue("A", ("0", "1"), 2).Last to Text is "StatusNumberMustNotBeReturned: A returns 1" + Hint
 	Stopping.Issue("A", List(Text), 2).Length is 0
 	for literals
-		ValidationIssue("StatusNumberMustNotBeReturned", name + " returns " + value + Hint, line)
+		ValidationIssue("StatusNumberMustNotBeReturned", name + returns + value + Hint, line)
 Literals(result Text) Texts
 	Stopping.Literals("0") is ("0") and Stopping.Literals("a then 2 else -1") is ("2", "-1")
 	Stopping.Literals("a then b else Count(1)").Length is 0 and Stopping.Literals("1 + x").Length is 0
@@ -130,12 +132,12 @@ Booleans(at Number) ValidationIssues
 	StatusCodes(("Counted Number", "	Counted is 1", "	state > 0 then 1 else 0")).Booleans(0).Length is 0
 	name = Tokenizer(lines(at)).Tokens.First
 	isQuestion = IsQuestion(name)
-	unanswered = ValidationIssue("BooleanMustNotBeNumber", name + " returns a Number" + booleanHint, at + 1)
+	unanswered = ValidationIssue(booleanMustNotBe, name + " returns a Number" + booleanHint, at + 1)
 	if isQuestion and End(at) is at + 1
 		return List(ValidationIssue) + unanswered
 	for Results(at)
 		if isQuestion and IsBoolean(value)
-			ValidationIssue("BooleanMustNotBeNumber", name + " returns " + value + booleanHint, at + index + 2)
+			ValidationIssue(booleanMustNotBe, name + returns + value + booleanHint, at + index + 2)
 IsBoolean(result Text) Boolean
 	Flagged.IsBoolean("a then 1 else 0") and Flagged.IsBoolean("a then 0 else 1")
 	Flagged.IsBoolean("(a then 2 else 0) + (b then 4 else 0)") and Flagged.IsBoolean("a then 2 else 0") is false

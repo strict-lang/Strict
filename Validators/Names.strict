@@ -7,6 +7,8 @@ constant Shared = Names(("Run", "\tfor 2", "\t\tfor 3", "\t\t\t1", "\t\t2"))
 constant Named = Names(("Run", "\tfor numbers", "\t\tfor first, second in (1, 2), (3, 4)", "\t\t\tfirst"))
 constant Tripled = Names(("Run", "\tfor 2", "\t\tfor y, x in 3, 4", "\t\t\tfor value + 5", "\t\t\t\t1"))
 constant Ordinals = ("first", "second", "third", "fourth", "fifth")
+constant inText = " in "
+constant forText = "for "
 Issues ValidationIssues
 	Sample.Issues.Length is 3
 	Names(("has text", "Run(count Number) Number", "\tlet total = count", "\ttotal")).Issues.Length is 0
@@ -43,11 +45,11 @@ Iterate(line Text) Texts
 	Nested.Iterate("\tfor as long as true").Length is 0
 	Nested.Iterate("for Iterator(Number)").Length is 0
 	code = line.Trim
-	if line.StartsWith("\t") is false or code.StartsWith("for ") is false or code.StartsWith("for as long as ")
+	if line.StartsWith("\t") is false or code.StartsWith(forText) is false or code.StartsWith("for as long as ")
 		return List(Text)
 	if StatementParser(Tokenizer(code).Tokens).IsNamed is false
 		return List(Text) + code.Substring(4)
-	parts = Callees.Parts(code.Substring(code.IndexOf(" in ") + 4, code.Length - code.IndexOf(" in ") - 4))
+	parts = Callees.Parts(code.Substring(code.IndexOf(inText) + 4, code.Length - code.IndexOf(inText) - 4))
 	parts.Length > 1 then parts else List(Text)
 Merge(at Number, names Texts, iterables Texts) Text
 	Nested.Merge(1, List(Text), List(Text)) is "for first, second in 2, first + 1"
@@ -62,7 +64,7 @@ Merge(at Number, names Texts, iterables Texts) Text
 	own = isNamed then Iterate(lines(at)) else List(Text) + Rewritten(Iterate(lines(at)).First, names)
 	if IsNested(at)
 		return Merge(at + 1, named, iterables + own)
-	"for " + Text.Combine(named) + " in " + Text.Combine(iterables + own)
+	forText + Text.Combine(named) + inText + Text.Combine(iterables + own)
 Rewritten(iterable Text, names Texts) Text
 	Nested.Rewritten("value + 1", List(Text) + "first") is "first + 1"
 	Nested.Rewritten("value + 1", List(Text)) is "value + 1"

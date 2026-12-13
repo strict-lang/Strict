@@ -18,6 +18,8 @@ constant wideHalf = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 constant Wide = " x" + wideHalf + wideHalf
 constant Indent = ValidationIssue("ExtraWhitespacesFoundAtBeginningOfLine", "indent with tabs", 5)
 constant Methods = Limits(("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S"), false)
+constant constantText = "constant "
+constant greater = " > "
 Issues ValidationIssues
 	Sample.Issues.Length is 2
 	Limits(("has number", "Run", "\t1"), false).Issues.Length is 0
@@ -85,16 +87,16 @@ LengthIssues(line Text, number Number) ValidationIssues
 	Sample.LengthIssues("constant A = (\"" + wideHalf + "\", \"" + wideHalf + "\", 3)", 0).Length is 0
 	Sample.LengthIssues("constant A = (B(\"" + wideHalf + "\"), \"" + wideHalf + "\")", 0).Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
-	limit = (line.StartsWith("constant ") then 2 else 1) * MaxCharacters * scale
-	length = line.Length to Text + " > " + limit
-	if (line.StartsWith("\t") or line.StartsWith("constant ")) and line.Length > limit and IsFlatList(line) is false
+	limit = (line.StartsWith(constantText) then 2 else 1) * MaxCharacters * scale
+	length = line.Length to Text + greater + limit
+	if (line.StartsWith("\t") or line.StartsWith(constantText)) and line.Length > limit and IsFlatList(line) is false
 		issues.Add(ValidationIssue("CharacterCountMustBeWithinLimit", length, number + 1))
 	issues
 IsFlatList(line Text) Boolean
 	Sample.IsFlatList("constant A = (\"a\", \"b\", 3)") and Sample.IsFlatList("constant A = (B(1), 2)") is false
 	Sample.IsFlatList("\tlet a = (\"a\", \"b\")") is false and Sample.IsFlatList("constant A = (b, c) + d") is false
 	tokens = Tokenizer(line).Tokens
-	if line.StartsWith("constant ") is false or tokens.Length < 6 or tokens(3) is not "(" or tokens.Last is not ")"
+	if line.StartsWith(constantText) is false or tokens.Length < 6 or tokens(3) is not "(" or tokens.Last is not ")"
 		return false
 	for tokens.Slice(4, tokens.Length - 5)
 		if (index % 2 is 1) is not (value is ",") or value is "(" or value is ")"
@@ -160,7 +162,7 @@ CountIssues ValidationIssues
 	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", Count("has "), maxMembers * scale)
 	methodIssues + memberIssues + CheckCount("ConstantCountShouldNotExceedLimit", Count("constant "), maxConstants * scale)
 Count(start Text) Number
-	onlyConstants.Count("constant ") is 16
+	onlyConstants.Count(constantText) is 16
 	Sample.Count("has ") is 1
 	Long.Count("\t1") is 5
 	Crowded.CountIssues.First to Text is "ConstantCountShouldNotExceedLimit: 48 > 40"
@@ -177,7 +179,7 @@ CheckCount(rule Text, count Number, limit Number) ValidationIssues
 	Sample.CheckCount("A", 15, 15).Length is 0
 	if count <= limit
 		return List(ValidationIssue)
-	List(ValidationIssue) + ValidationIssue(rule, count to Text + " > " + limit, 1)
+	List(ValidationIssue) + ValidationIssue(rule, count to Text + greater + limit, 1)
 Scale(path Text) Number
 	Limits.Scale("Games/Generated/Atlas.strict") is 10
 	Limits.Scale("Games\\Atlas.strict") is 1

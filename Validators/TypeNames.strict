@@ -3,6 +3,7 @@ has reached Texts = List(Text)
 constant Rule = "TypeNamesMustBeUnique"
 constant Twins = ("./A/F.strict", "./A/f.strict")
 constant Reserved = Mentions.Reserved
+constant strictFiles = "*.strict"
 Count Number slow
 	TypeNames("Math").Count is 0
 	TypeNames("Math/Vector2.strict").Count is 0
@@ -14,7 +15,7 @@ Issues ValidationIssues slow
 	files = isFile then List(Text) + FileCompiler.Normalize(folder) else Gather(ValidateCheck.Parts(folder))
 	fallback = files.Length is 1 then SourceFiles(".").Of(files.First) else Gather(ResolveCheck.Tree("."))
 	all = reached.Length > 0 then reached else fallback
-	for Clashes(files, all) + FindShadowed(files, Directory.Files(TypeSource.Root, "*.strict"))
+	for Clashes(files, all) + FindShadowed(files, Directory.Files(TypeSource.Root, strictFiles))
 		ValidationIssue(Rule, value, 1)
 Duplicates(files Texts) Texts slow
 	TypeNames("").Duplicates(("A/F.strict", "B/F.strict")).Length is 0
@@ -75,6 +76,6 @@ Gather(folders Texts) Texts slow
 	"./Math/Vector2.strict" is in TypeNames("").Gather(List(Text) + "Math")
 	mutable files = List(Mutable(Text))
 	for folders
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	for files
 		FileCompiler.Normalize(value)

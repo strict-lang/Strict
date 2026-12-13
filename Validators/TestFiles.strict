@@ -11,20 +11,22 @@ constant Doubled = TestFiles(Saving.path, ("Count Number", Saving.lines(1), Savi
 constant Writing = ("Write", "Delete", "Rename", "Saved", "Save")
 constant Listed = ("Files", "Directories", "Create", "Delete")
 constant Hint = ", mark the method slow or keep the data in memory"
+constant testMustNotTouch = "TestMustNotTouchFiles"
+constant constantText = "constant "
 Issues List(ValidationIssue)
 	Saving.Issues.First to Text is "TestMustNotTouchFiles: ArenaProfile.Empty.Saved is not Error" + Hint
 	Saving.Issues.First.Line is 2 and Listing.Issues.First.Line is 1
 	Marked.Issues.Length is 0 and Inside.Issues.Length is 0
 	Deeper.Issues.Length is 0
-	Saving.Issues.Length is 1 and Listing.Issues.First.ruleName is "TestMustNotTouchFiles" and Doubled.Issues.Length is 2
+	Saving.Issues.Length is 1 and Listing.Issues.First.ruleName is testMustNotTouch and Doubled.Issues.Length is 2
 	TestFiles(Marked.path, Marked.lines, Saving.reaching).Issues.Length is 0
 	if TypeSource.IsInternalPath(path)
 		return List(ValidationIssue)
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
-		if value.StartsWith("constant ") and Touches(value)
-			issues.Add(ValidationIssue("TestMustNotTouchFiles", value + Hint, index + 1))
+		if value.StartsWith(constantText) and Touches(value)
+			issues.Add(ValidationIssue(testMustNotTouch, value + Hint, index + 1))
 		if shape.IsMethodHeader(value) and IsUnit(value)
 			issues = issues + FindTouches(index)
 	issues
@@ -35,7 +37,7 @@ FindTouches(header Number) List(ValidationIssue)
 	Saving.FindTouches(0).Length is 1 and Listing.FindTouches(1).Length is 0
 	for TestChecks(lines).Tests(header)
 		if Touches(value)
-			ValidationIssue("TestMustNotTouchFiles", value + Hint, header + index + 2)
+			ValidationIssue(testMustNotTouch, value + Hint, header + index + 2)
 Owner(tokens Texts, dot Number) Text
 	regexed.Owner(("Letter", ".", "Saved"), 1) is "Part"
 	Saving.Owner(("ArenaProfile", ".", "Empty", ".", "Saved"), 3) is "ArenaProfile"
@@ -54,7 +56,7 @@ Owner(tokens Texts, dot Number) Text
 IsDeclared(name Text) Boolean
 	regexed.IsDeclared("Letter") and regexed.IsDeclared("Part") is false
 	for lines
-		if value.StartsWith("constant " + name + " = ")
+		if value.StartsWith(constantText + name + " = ")
 			return true
 	false
 Opening(tokens Texts, close Number) Number

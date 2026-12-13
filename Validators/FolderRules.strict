@@ -7,23 +7,27 @@ constant targetFiles = 24
 constant Marker = ".generated"
 constant Generated = "obj/output/Generated"
 constant LimitRule = "FolderMustNotExceedFiftyFiles"
+constant strictFiles = "*.strict"
+constant rootStrict = "/Root.strict"
+constant subCodeStrict = "/Sub/Code.strict"
+constant readmeMd = "/README.md"
 ReadmeIssues ValidationIssues slow
 	FolderRules("Math").ReadmeIssues.Length is 0
 	Clean(Sample) is not Error
 	FolderRules(Sample).ReadmeIssues.Length is 2
 	(FolderRules(Sample).ReadmeIssues.First to Text).StartsWith(emptyRoot)
 	(FolderRules(Sample).ReadmeIssues.Last to Text).StartsWith(missingCode)
-	File(Sample + "/Root.strict").Write("Run\n\t1") is not Error
+	File(Sample + rootStrict).Write("Run\n\t1") is not Error
 	FolderRules(Sample).ReadmeIssues.Length is 1
-	File(Sample + "/Sub/Code.strict").Write("Run\n\t1") is not Error
+	File(Sample + subCodeStrict).Write("Run\n\t1") is not Error
 	FolderRules(Sample).ReadmeIssues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
 	if Directory.Exists(folder) is false
 		return issues
-	if Directory.Files(folder, "*.strict").Length is 0
+	if Directory.Files(folder, strictFiles).Length is 0
 		issues.Add(ValidationIssue(emptyRoot, EmptyMessage, 1))
 	for CodeTree(folder).SeenFolders
-		if value is not folder and File(value + "/README.md").Exists and Directory.Files(value, "*.strict").Length is 0
+		if value is not folder and File(value + readmeMd).Exists and Directory.Files(value, strictFiles).Length is 0
 			issues.Add(ValidationIssue(missingCode, ReadmeMessage(value), 1))
 	issues
 Clean(base Text) slow
@@ -31,11 +35,11 @@ Clean(base Text) slow
 	Directory.Create(base + "/Sub")
 	Directory.Create(base + "/Ignored")
 	Directory.Create(base + "/obj")
-	if File(base + "/Root.strict").Exists
-		File(base + "/Root.strict").Delete
-	if File(base + "/Sub/Code.strict").Exists
-		File(base + "/Sub/Code.strict").Delete
-	File(base + "/README.md").Write("x")
+	if File(base + rootStrict).Exists
+		File(base + rootStrict).Delete
+	if File(base + subCodeStrict).Exists
+		File(base + subCodeStrict).Delete
+	File(base + readmeMd).Write("x")
 	File(base + "/Sub/README.md").Write("x")
 	File(base + "/obj/README.md").Write("x")
 EmptyMessage Text
@@ -46,7 +50,7 @@ ReadmeMessage(at Text) Text
 	at + "/README.md is in a folder with no .strict files; move README.md next to the code or delete the folder"
 LimitIssues ValidationIssues slow
 	FolderRules("Examples/ProjectRule").LimitIssues.Length is 0
-	IsGenerated then List(ValidationIssue) else Check(Directory.Files(folder, "*.strict").Length)
+	IsGenerated then List(ValidationIssue) else Check(Directory.Files(folder, strictFiles).Length)
 IsGenerated Boolean slow
 	Directory.Create(Generated) is not Error and File(Generated + "/" + Marker).Write("") is not Error
 	FolderRules(Generated).IsGenerated and FolderRules("Examples/ProjectRule").IsGenerated is false

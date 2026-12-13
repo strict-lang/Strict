@@ -2,6 +2,7 @@ has root Text
 constant Rule = "PackageDependenciesMustNotCycle"
 constant Tested = ("Run Number", "\tVector2(1, 2).X is 1", "\tColor(1).Red is 1", "\tSize(1, 2).Width")
 constant Assigned = ("Run Number", "\tsize = Size(1, 2)", "\tVector2(1, 2).X is 1", "\tsize.Width")
+constant strictFiles = "*.strict"
 Issues(folders Texts) ValidationIssues slow
 	AcyclicDependencies(".").Issues(List(Text) + "Math").Length is 0
 	File("Math/obj/Cycles.stamp").Exists
@@ -21,7 +22,7 @@ Key(folders Texts) Text slow
 	AcyclicDependencies(".").Key(List(Text) + "Math").IndexOf("Vector2.strict|") > 0
 	mutable files = List(Mutable(Text))
 	for folders
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	ValidateCheck.Stamp(files, List(Text))
 Load(text Text, key Text) Texts
 	AcyclicDependencies(".").Load("k\n#\nA->B\nB->A", "k\n#") is ("A->B", "B->A")
@@ -71,7 +72,7 @@ Edges(folders Texts) Texts slow
 FolderEdges(source Text, owners Dictionary(Text, Text)) Texts slow
 	AcyclicDependencies(".").FolderEdges("Math", Dictionary(("Number", "."))).Length > 0
 	mutable result = List(Mutable(Text))
-	for Directory.Files(source, "*.strict")
+	for Directory.Files(source, strictFiles)
 		result = result + EdgeKeys(source, value, owners)
 	result
 EdgeKeys(source Text, file Text, owners Dictionary(Text, Text)) Texts slow
@@ -108,7 +109,7 @@ Owners(folders Texts) Dictionary(Text, Text) slow
 	mutable owners = Dictionary(Text, Text)
 	for folders
 		folder = value
-		for Directory.Files(folder, "*.strict")
+		for Directory.Files(folder, strictFiles)
 			short = Path(value).FileName.RemoveExtension.text
 			owners(short) = short is in owners then owners(short) + "\n" + folder else folder
 	owners

@@ -9,6 +9,7 @@ constant maxVmLoop = 12
 constant Tested = MethodBudgets(("Run Number", "	Run is 1", "	constant one = 1", "	Run > 0", "	let a = 1", "	if a > 0", "		let b = 2", "		return b", "	a"))
 constant Looping = ("Finish", "	a", "	b", "	c", "	d", "	e", "	f", "	g", "	h", "	i", "	j", "	k", "	l")
 constant Busy = MethodBudgets(("Run", "	a", "	b", "	c", "	d", "	e", "	f", "	g", "	h", "	i", "	j", "	k"))
+constant constantText = "constant "
 Issues List(ValidationIssue)
 	Busy.Issues.First to Text is "ProductionLinesMustNotExceedTen: Run has 11"
 	Busy.Issues.First.Line is 1 and Tested.Issues.Length is 0 and MethodBudgets(Busy.lines, 2).Issues.Length is 0
@@ -44,7 +45,7 @@ Tests(header Number, last Number) Number
 	mutable isTesting = true
 	for Range(header + 1, last + 1)
 		code = lines(value).Trim
-		isConstant = code.StartsWith("constant ")
+		isConstant = code.StartsWith(constantText)
 		isTesting = isTesting and value < last and (isConstant or Duplicates.IsTest(code, lines))
 		tests = tests + (isTesting and isConstant is false then 1 else 0)
 	tests
@@ -56,7 +57,7 @@ Lets(header Number, last Number) Numbers
 		code = lines(value).Trim
 		tokens = Tokenizer(code).Tokens
 		isLet = tokens.Length > 1 and tokens(1) is "=" and IsMutable(header, tokens(0)) is false or code.StartsWith("let ")
-		if code.StartsWith("constant ") or lines(value).StartsWith("\t\t") is false and isLet
+		if code.StartsWith(constantText) or lines(value).StartsWith("\t\t") is false and isLet
 			value
 IsMutable(header Number, name Text) Boolean
 	Tested.IsMutable(0, "a") is false

@@ -71,25 +71,25 @@ AreLets(code Texts) Boolean
 			return false
 	true
 IsAnswer(tokens Texts) Boolean
-	Drawing.IsAnswer(("a", Keyword.Is, "Error", Keyword.Then, "false", Keyword.Else, "true"))
-	Drawing.IsAnswer(("a", Keyword.Is, Keyword.Not, "Error", Keyword.Then, "true", Keyword.Else, "false"))
-	Drawing.IsAnswer(("a", Keyword.Is, "Error", Keyword.Then, "false", Keyword.Else, "b")) is false
+	Drawing.IsAnswer(("a", Keyword.Is, TypeName.Error, Keyword.Then, "false", Keyword.Else, "true"))
+	Drawing.IsAnswer(("a", Keyword.Is, Keyword.Not, TypeName.Error, Keyword.Then, "true", Keyword.Else, "false"))
+	Drawing.IsAnswer(("a", Keyword.Is, TypeName.Error, Keyword.Then, "false", Keyword.Else, "b")) is false
 	Drawing.IsAnswer(("a", Keyword.Is, "in", "b", Keyword.Then, "true", Keyword.Else, "false")) is false
 	Drawing.IsAnswer(("a", Keyword.Is, "b", Keyword.Then, "false", Keyword.Else, "true")) is false
-	Drawing.IsAnswer(("a", Keyword.Is, "Error", Keyword.Or, "false", Keyword.Else, "true")) is false
-	Drawing.IsAnswer(("a", Keyword.Is, "Error", Keyword.Then, "false", Keyword.Or, "true")) is false
-	Drawing.IsAnswer(("a", Keyword.Is, "Error", Keyword.Then, "b", Keyword.Else, "true")) is false
-	Drawing.IsAnswer(("a", Keyword.Is, Keyword.Not, "Error", Keyword.Then, "true", Keyword.Else, "b")) is false
+	Drawing.IsAnswer(("a", Keyword.Is, TypeName.Error, Keyword.Or, "false", Keyword.Else, "true")) is false
+	Drawing.IsAnswer(("a", Keyword.Is, TypeName.Error, Keyword.Then, "false", Keyword.Or, "true")) is false
+	Drawing.IsAnswer(("a", Keyword.Is, TypeName.Error, Keyword.Then, "b", Keyword.Else, "true")) is false
+	Drawing.IsAnswer(("a", Keyword.Is, Keyword.Not, TypeName.Error, Keyword.Then, "true", Keyword.Else, "b")) is false
 	offset = tokens.Length - 7
-	negated = offset is 1 then tokens.Slice(1, 3) is (Keyword.Is, Keyword.Not, "Error") else false
-	isCheck = offset is 0 then tokens.Slice(1, 2) is (Keyword.Is, "Error") else negated
+	negated = offset is 1 then tokens.Slice(1, 3) is (Keyword.Is, Keyword.Not, TypeName.Error) else false
+	isCheck = offset is 0 then tokens.Slice(1, 2) is (Keyword.Is, TypeName.Error) else negated
 	isBranching = isCheck then tokens(3 + offset) is Keyword.Then and tokens(5 + offset) is Keyword.Else else false
 	isBranching then tokens(4 + offset) is in Booleans and tokens(6 + offset) is in Booleans else false
 Compare(node Node) Node
 	SureChecks.Compare(nextCheck).text is Keyword.Is
 	SureChecks.Compare(plainCall).text is Keyword.Is
-	SureChecks.Compare(Either).children(1).text is "Error"
-	SureChecks.Compare(Ordered).children(1).text is "Error"
+	SureChecks.Compare(Either).children(1).text is TypeName.Error
+	SureChecks.Compare(Ordered).children(1).text is TypeName.Error
 	SureChecks.Compare(Node(NodeKind.Identifier, Keyword.And)).text is Keyword.And
 	if node.Kind is in (NodeKind.If, NodeKind.ElseIf)
 		return Compare(node.children(0))
@@ -98,9 +98,9 @@ Compare(node Node) Node
 		return right.text is Keyword.Is then right else Compare(node.children(0))
 	node
 IsReported(node Node) Boolean
-	SureChecks.IsReported(Node(NodeKind.Identifier, "Error"))
-	SureChecks.IsReported(Node(NodeKind.Call, "Error"))
+	SureChecks.IsReported(Node(NodeKind.Identifier, TypeName.Error))
+	SureChecks.IsReported(Node(NodeKind.Call, TypeName.Error))
 	SureChecks.IsReported(Node(NodeKind.Number, "1")) is false
-	SureChecks.IsReported(Node(NodeKind.Text, "Error")) is false
+	SureChecks.IsReported(Node(NodeKind.Text, TypeName.Error)) is false
 	SureChecks.IsReported(Node(NodeKind.Identifier, "done")) is false
-	(node.Kind is NodeKind.Identifier or node.Kind is NodeKind.Call) and node.text is "Error"
+	(node.Kind is NodeKind.Identifier or node.Kind is NodeKind.Call) and node.text is TypeName.Error

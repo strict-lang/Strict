@@ -12,6 +12,7 @@ constant firstHint = " is only true in the first iteration: handle the first ele
 constant lastHint = " is only true in the last iteration: loop over the other elements and add the last one after the loop"
 constant guardHint = " does not change in the loop: check it once before the loop"
 constant invariantHint = " does not change in the loop: compute it once with a let before the loop"
+constant binary = "Binary"
 Issues List(ValidationIssue)
 	edged.Issues.First to Text is "LoopEdgeMustBeOutsideLoop: index is steps" + lastHint
 	edged.Issues.First.Line is 3
@@ -74,7 +75,7 @@ Conditional(condition Node, branches Nodes, at Number, names LoopNames) List(Val
 	isInvariant and IsGuarding(branches) then List(ValidationIssue) + issue else List(ValidationIssue)
 IsCostly(node Node) Boolean
 	hoisting.IsCostly(Node(NodeKind.Binary, "/"))
-	hoisting.IsCostly(Node("Binary", "-", (Node("Identifier", "steps"), Node("Number", "1")))) is false
+	hoisting.IsCostly(Node(binary, "-", (Node("Identifier", "steps"), Node("Number", "1")))) is false
 	hoisting.IsCostly(Node(NodeKind.Binary, "%")) and hoisting.IsCostly(Node(NodeKind.Binary, "^"))
 	hoisting.IsCostly(Node(NodeKind.Binary, "*"))
 	hoisting.IsCostly(Node(NodeKind.Binary, "+")) is false
@@ -82,7 +83,7 @@ IsCostly(node Node) Boolean
 	hoisting.IsCostly(StatementParser(Tokenizer("2 + (steps - 1)").Tokens).ParseStatement)
 	first = node.children.Length > 0 then node.children.First.Kind else ""
 	last = node.children.Length > 0 then node.children.Last.Kind else ""
-	node.text is in ("*", "/", "%", "^") or first is "Binary" or last is "Binary"
+	node.text is in ("*", "/", "%", "^") or first is binary or last is binary
 IsGuarding(branches Nodes) Boolean
 	hoisting.IsGuarding(List(Node) + Node(NodeKind.Number, "0"))
 	hoisting.IsGuarding(List(Node) + Node(NodeKind.Identifier, "value")) is false

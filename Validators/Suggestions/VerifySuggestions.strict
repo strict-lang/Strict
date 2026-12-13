@@ -14,6 +14,7 @@ constant measuredLines = ("has number", "from(input Text)", "	Measured(\"abc\") 
 constant largerLines = ("has number", "from(first Number, second Number)", "	Larger(2, 5) is 5", "	Larger(7, 3) is 7")
 constant Prefix = "Suggestion: "
 constant ToolSeconds = 30
+constant objFolder = "/obj"
 Run(arguments Texts) Number
 	place = "Examples/SuggestCheck" + 1000000.Random.Floor
 	result = VerifySuggestions(place, arguments.Length > 0 then arguments.First else ".").Verify
@@ -59,22 +60,22 @@ CheckedMissing slow
 	if missing.exitCode is not 2 or "MethodNotFound" is not in missing.Output
 		return Error("UnknownMethodCaseFailed: " + (missing.exitCode to Text) + " " + missing.Output)
 	logger.Log("No tests and unknown method: passed")
-	built = CheckedCase("Built", "from", Built, "number = first + second")
+	built = CheckedCase("Built", Implicit.From, Built, "number = first + second")
 	if built is Error
 		return built
 	logger.Log("from of one member: passed")
 	CheckedCalls
 CheckedCalls slow
-	appended = CheckedCase("Appending", "from", appendingLines, "text = first + second")
+	appended = CheckedCase("Appending", Implicit.From, appendingLines, "text = first + second")
 	if appended is Error
 		return appended
-	even = CheckedCase("Even", "from", evenLines, "boolean = input % 2 is 0")
+	even = CheckedCase("Even", Implicit.From, evenLines, "boolean = input % 2 is 0")
 	if even is Error
 		return even
-	measured = CheckedCase("Measured", "from", measuredLines, "number = input.Length")
+	measured = CheckedCase("Measured", Implicit.From, measuredLines, "number = input.Length")
 	if measured is Error
 		return measured
-	larger = CheckedCase("Larger", "from", largerLines, "number = first.Maximum(second)")
+	larger = CheckedCase("Larger", Implicit.From, largerLines, "number = first.Maximum(second)")
 	if larger is Error
 		return larger
 	logger.Log("One-call from bodies: passed")
@@ -117,7 +118,7 @@ IsOnlyPrefix(output Text) Boolean
 			return false
 	true
 HasBinary Boolean slow
-	Directory.Exists(folder + "/obj") and Directory.Files(folder + "/obj", "*.strictbinary").Length > 0
+	Directory.Exists(folder + objFolder) and Directory.Files(folder + objFolder, "*.strictbinary").Length > 0
 RanSuggest(tail Text, input Texts) Text slow
 	result = RanResult(tail, input)
 	result.exitCode is 0 then result.Output else Error(result.Output + result.error)
