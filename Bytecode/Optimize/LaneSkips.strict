@@ -11,18 +11,20 @@ from(types List(TypeEntry))
 	Paired.lanes is ("Pair")
 	LaneSkips(List(TypeEntry) + StructLanes.Caller).lanes.Length is 0
 	Sizes.structs is ("Size") and Drawn.fields is ("Drawer.offset Pair")
-	found = Lanes(types)
+	resolved = Inliner(types).TypeIndex(types)
+	found = Lanes(types, resolved)
 	lanes = found
 	relevant = Build(found) + Call(types, found)
 	firsts = Firsts(types)
-	structs = Structs(types, firsts)
-	fields = Fields(types, firsts)
-Lanes(types List(TypeEntry)) Texts
+	structs = Structs(types, firsts, resolved)
+	fields = Fields(types, firsts, resolved)
+Lanes(types List(TypeEntry), map = Dictionary(Text, Number)) Texts
 	Paired.Lanes((StructLanes.Pair, StructLanes.Caller)) is ("Pair")
 	Drawn.lanes is ("Pair", "Drawer")
-	calls = LaneCalls(types)
+	calls = LaneCalls(types, typeMap = map)
+	analyzed = StructLanes(types, typeMap = map)
 	for types
-		if StructLanes(types).Members(value).Length > 0 or calls.Lane(value.members).Length > 0
+		if analyzed.Members(value).Length > 0 or calls.Lane(value.members).Length > 0
 			TypeEntry.ShortName(value.Name)
 IsUntouched(type TypeEntry, method MethodEntry) Boolean
 	Paired.IsUntouched(StructLanes.Caller, MethodEntry.CountingLoop)
@@ -38,10 +40,11 @@ Header(type TypeEntry, method MethodEntry) Text
 	(type.members to Text) + (method.parameters to Text) + method.declaredType
 Texts(method MethodEntry) Text
 	Paired.Texts(MethodEntry.CountingLoop) is not Paired.Texts(StructLanes.Caller.methods.First)
-	mutable joined = ""
+	mutable parts = List(Mutable(Text))
 	for method.instructions
-		joined = joined + " " + Text.Combine(value.texts, " ")
-	joined
+		if value.texts.Length > 0
+			parts.Add(Text.Combine(value.texts, " "))
+	parts.Length is 0 then "" else " " + Text.Combine(parts, " ")
 IsMentioned(text Text, names Texts) Boolean
 	Paired.IsMentioned("Strict/Pair", Paired.lanes) and Paired.IsMentioned("Number", Paired.lanes) is false
 	for names
@@ -58,15 +61,15 @@ Firsts(types List(TypeEntry)) List(TypeEntry)
 			seen = seen + short
 			firsts = firsts + value
 	firsts
-Structs(types List(TypeEntry), firsts List(TypeEntry)) Texts
+Structs(types List(TypeEntry), firsts List(TypeEntry), map = Dictionary(Text, Number)) Texts
 	Sizes.Structs(List(TypeEntry) + StructLanes.Sized, List(TypeEntry) + StructLanes.Sized) is ("Size")
-	analysis = StructLanes(types)
+	analysis = StructLanes(types, typeMap = map)
 	for firsts
 		if analysis.Members(value).Length > 0
 			TypeEntry.ShortName(value.Name)
-Fields(types List(TypeEntry), firsts List(TypeEntry)) Texts
+Fields(types List(TypeEntry), firsts List(TypeEntry), map = Dictionary(Text, Number)) Texts
 	Drawn.Fields((StructLanes.Pair, LaneCalls.Drawer), (StructLanes.Pair, LaneCalls.Drawer)) is ("Drawer.offset Pair")
-	for type, field in firsts, LaneCalls(types).Lane(type.members)
+	for type, field in firsts, LaneCalls(types, typeMap = map).Lane(type.members)
 		TypeEntry.ShortName(type.Name) + "." + field
 IsTabled(name Text) Boolean
 	Drawn.IsTabled("Strict/Drawer") and Drawn.IsTabled("Strict/List(Pair)") is false and None.IsTabled("Pair") is false

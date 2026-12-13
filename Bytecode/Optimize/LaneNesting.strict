@@ -1,5 +1,6 @@
 has types List(TypeEntry) = List(TypeEntry)
 has base = 0
+has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Nested = TypeEntry("Strict/Nested", (MemberEntry("left", "Strict/Pair", List(InstructionEntry), false), MemberEntry("right", "Strict/Pair", List(InstructionEntry), false)), List(MethodEntry))
 constant DefaultLow = MemberEntry("low", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 0), false)
 constant DefaultedType = TypeEntry("Strict/Defaulted", (MemberEntry("high", "Strict/Number", List(InstructionEntry), false), DefaultLow), List(MethodEntry))
@@ -7,6 +8,7 @@ constant DefaultedCall = InstructionEntry.Invoke(2, ("Strict/Defaulted", "from",
 constant NestedCall = InstructionEntry.Invoke(2, ("Strict/Nested", "from", "Nested", "left", "right"), (0, 1), -1)
 constant Sample = LaneNesting((StructLanes.Pair, Nested, DefaultedType), 8)
 constant DeepNested = LaneNesting((StructLanes.Pair, Nested))
+constant Drawing = LaneNesting((StructLanes.Pair, LaneCalls.Drawer))
 SubFields(member MemberEntry, bits Number, owner Text) Texts
 	Sample.SubFields(StructLanes.Real, 0, "Strict/Pair") is List(Text) + "real"
 	Sample.SubFields(Nested.members.First, 0, "Strict/Nested") is ("left_real", "left_imaginary")
@@ -14,10 +16,10 @@ SubFields(member MemberEntry, bits Number, owner Text) Texts
 		return member.Bits is bits then List(Text) + member.Name else List(Text)
 	if types.Length is 0 or member.initial.Length > 0 or IsPlainType(member.typeName)
 		return List(Text)
-	sub = Inliner(types).TypeOf(member.typeName)
-	if sub.Name is "" or sub.Name is owner or LaneCalls(types).LeafBits(sub) is not bits
+	sub = Inliner(types, typeMap = typeMap).TypeOf(member.typeName)
+	if sub.Name is "" or sub.Name is owner or LaneCalls(types, typeMap = typeMap).LeafBits(sub) is not bits
 		return List(Text)
-	for StructLanes(types).Members(sub)
+	for StructLanes(types, typeMap = typeMap).Members(sub)
 		StructLanes.Lane(member.Name, value)
 Build(entry InstructionEntry, laned Texts) List(InstructionEntry)
 	Sample.Build(StructLanes.Constructed, List(Text)).Last.texts is ("lanes2_imaginary")
@@ -106,11 +108,12 @@ DirectFields(type TypeEntry) Texts
 					value.Name
 MembersOf(type Text) Texts
 	Sample.MembersOf("Pair") is ("real", "imaginary")
-	StructLanes(types).Members(Inliner(types).TypeOf(type))
+	StructLanes(types, typeMap = typeMap).Members(Inliner(types, typeMap = typeMap).TypeOf(type))
 MethodSignature(type TypeEntry, call InstructionEntry) Texts
 	LaneNesting((StructLanes.Pair, LaneCalls.Stub)).MethodSignature(LaneCalls.Stub, LaneCalls.Shift).Length is 0
-	callee = Inliner(types).Declare(type, call)
-	StructLanes(types).Members(type).Length > 0 or callee.instructions.Length is 0 then List(Text) else Fix(callee)
+	callee = Inliner(types, false, typeMap).Declare(type, call)
+	lanes = StructLanes(types, 0, typeMap)
+	lanes.Members(type).Length > 0 or callee.instructions.Length is 0 then List(Text) else Fix(callee)
 Fix(method MethodEntry) Texts
 	Sample.Fix(LaneCalls.Shifting) is ("offset Pair")
 	Sample.Fix(MethodEntry("F", LaneCalls.Offset, "None", LaneCalls.Changed)).Length is 0
@@ -118,10 +121,15 @@ Fix(method MethodEntry) Texts
 		isChanged = value.kind is InstructionType.StoreRegisterToVariable and value.texts(0).StartsWith("changed_")
 		if isChanged and value.texts(0).Length > 8 and Tokenizer.IsDigit(value.texts(0)(8))
 			return List(Text)
-	LaneCalls(types).Lane(method.parameters)
+	LaneCalls(types, typeMap = typeMap).Lane(method.parameters)
+CollectFixed(type TypeEntry, method MethodEntry) Texts
+	Drawing.CollectFixed(LaneCalls.Drawer, MethodEntry.CountingLoop) is ("offset Pair")
+	lanes = StructLanes(types, 0, typeMap)
+	calls = LaneCalls(types, 0, typeMap)
+	lanes.Members(type).Length > 0 then List(Text) else Fix(method) + calls.Lane(type.members)
 IsPlainType(name Text) Boolean
 	LaneNesting.IsPlainType("Strict/Text") and LaneNesting.IsPlainType("Strict/Pair") is false
 	name is in ("Strict/Text", "Strict/Boolean", "Strict/Error", "Strict/Character", "Strict/None") or "(" is in name
 Type(name Text) TypeEntry
 	Sample.Type("Pair").Name is "Strict/Pair"
-	Inliner(types).TypeOf(name)
+	Inliner(types, typeMap = typeMap).TypeOf(name)

@@ -1,5 +1,6 @@
 has types List(TypeEntry)
 has base = 0
+has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Offset = MemberEntry("offset", "Strict/Pair", List(InstructionEntry), false, 32)
 constant Counted = MemberEntry("count", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
 constant OffsetReal = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "offset"), InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (1, 0, -1, -2)), InstructionEntry.Return(1))
@@ -44,7 +45,7 @@ Lanes(member MemberEntry) Texts
 	isFixed = member.IsConstant or member.initial.Length > 0 or StructLanes.IsLane(member)
 	if isFixed or LaneNesting.IsPlainType(member.typeName)
 		return List(Text)
-	StructLanes(types).Members(Inliner(types).TypeOf(member.typeName))
+	StructLanes(types, typeMap = typeMap).Members(Inliner(types, typeMap = typeMap).TypeOf(member.typeName))
 Divide(members List(MemberEntry)) List(MemberEntry)
 	Sample.Divide(Drawer.members).Length is 3
 	Sample.Divide(Drawer.members)(1).Name is "offset_imaginary"
@@ -70,10 +71,10 @@ Signature(call InstructionEntry) Texts
 	LaneCalls((StructLanes.Pair, Custom)).Signature(BuiltFrom) is ("offset Pair")
 	if call.kind is not InstructionType.Invoke
 		return List(Text)
-	type = Inliner(types).TypeOf(call.texts(0))
-	if call.texts(1) is "from" and Inliner(types).Declare(type, call).instructions.Length is 0
-		return StructLanes(types).Members(type).Length > 0 then List(Text) else Lane(type.members)
-	LaneNesting(types).MethodSignature(type, call)
+	type = Inliner(types, typeMap = typeMap).TypeOf(call.texts(0))
+	if call.texts(1) is "from" and Inliner(types, typeMap = typeMap).Declare(type, call).instructions.Length is 0
+		return StructLanes(types, typeMap = typeMap).Members(type).Length > 0 then List(Text) else Lane(type.members)
+	LaneNesting(types, typeMap = typeMap).MethodSignature(type, call)
 Width(call InstructionEntry, position Number, signature Texts) Number
 	Sample.Width(Shift, 0, Shifts) is 2
 	Sample.Width(Shift, 1, Shifts) is 0
@@ -184,6 +185,6 @@ LeafBits(type TypeEntry) Number
 	if type.members.Length is 0
 		return 0
 	first = type.members.First
-	member = Inliner(types).TypeOf(first.typeName)
+	member = Inliner(types, typeMap = typeMap).TypeOf(first.typeName)
 	isLeaf = first.typeName is "Strict/Number" or member.Name is type.Name or LaneNesting.IsPlainType(first.typeName)
 	first.Bits > 0 or isLeaf then first.Bits else LeafBits(member)

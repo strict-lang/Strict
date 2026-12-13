@@ -1,5 +1,6 @@
 has types List(TypeEntry)
 has isSplitting Boolean = false
+has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant MadeError = InstructionEntry.Invoke(0, ("Strict/Error", "from", "Strict/Error"), List(Number), -1)
 constant AnyError = InstructionEntry.LoadAnyError(0)
 constant ReadTested = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, ErrorCodegen.Tested)
@@ -48,19 +49,29 @@ Inlined List(TypeEntry)
 	Listed.Name is "Strict/List(Number)" and First.instructions.Length is 4
 	Again.Name is "Again" and Again.declaredType is "None"
 	Sample.Inlined.First.methods.First.instructions.Length is 6
-	isSplitting then ExpandedTypes(ExpandedTypes(types)) else ExpandedTypes(types)
+	indexed = typeMap.Length is 0 then TypeIndex(types) else typeMap
+	isSplitting then ExpandedTypes(ExpandedTypes(types, indexed), indexed) else ExpandedTypes(types, indexed)
 Rewritten List(TypeEntry)
 	Sample.Rewritten is TailCalls(Sample.Inlined).Rewritten
 	TailCalls(Inlined).Rewritten
-ExpandedTypes(source List(TypeEntry)) List(TypeEntry)
+ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeEntry)
 	Sample.ExpandedTypes(Sample.types).First.methods.First.instructions.Length is 6
+	resolved = map.Length is 0 then TypeIndex(source) else map
 	mutable updated = List(Mutable(TypeEntry))
 	for source
 		updated.Add(value)
 	for source.Length
 		current = updated(index)
-		updated(index) = TypeEntry(current.Name, current.members, Inliner(updated, isSplitting).Methods(current))
+		updated(index) = TypeEntry(current.Name, current.members, Inliner(updated, isSplitting, resolved).Methods(current))
 	updated
+TypeIndex(listed List(TypeEntry)) Dictionary(Text, Number)
+	Sample.TypeIndex(Unprefixed.types)("Caller") is 0 and Sample.TypeIndex(Unprefixed.types)(Mutated) is 1
+	mutable indexed = Dictionary(Text, Number)
+	for listed
+		key = "Mutable(" is in value.Name then value.Name else TypeEntry.ShortName(value.Name)
+		if key is not in indexed
+			indexed(key) = index
+	indexed
 Methods(type TypeEntry) List(MethodEntry)
 	Sample.Inlinable(Caller, Calling.instructions(1), InstructionEntry(Kinds(15), "x", 1)).Name is ""
 	Sample.Inlinable(Caller, Calling.instructions(1), StructLanes.Calling(5)).Name is ""
@@ -79,15 +90,22 @@ Methods(type TypeEntry) List(MethodEntry)
 Expand(owner TypeEntry, instructions List(InstructionEntry), depth Number) List(InstructionEntry)
 	Sample.Expand(Caller, Calling.instructions, 0) is Calling.instructions
 	Sample.Expand(Caller, Calling.instructions, 1).Length is 6
+	if depth is 0
+		return instructions
+	expanded = Inline(owner, instructions, IsWatching(instructions))
+	expanded.Length is instructions.Length then instructions else Expand(owner, Loop(expanded), depth - 1)
+Inline(owner TypeEntry, instructions List(InstructionEntry), isWatching Boolean) List(InstructionEntry)
+	Sample.Inline(Caller, Calling.instructions, false).Length is 6
 	mutable result = List(Mutable(InstructionEntry))
 	mutable base = LoadReuse(instructions).RegisterCount
-	isWatching = IsWatching(instructions)
 	for instructions
-		next = index + 1 < instructions.Length then instructions(index + 1) else value
-		callee = depth > 0 then Inlinable(owner, value, next, isWatching) else NoMethod
-		result = callee.Name is "" then result + value else result + Splice(owner, callee, value, base).Spliced
+		callee = Inlinable(owner, value, index + 1 < instructions.Length then instructions(index + 1) else value, isWatching)
+		if callee.Name is ""
+			result.Add(value)
+		else
+			result = result + Splice(owner, callee, value, base).Spliced
 		base = base + Reserve(callee, value)
-	result.Length is instructions.Length then instructions else Expand(owner, Loop(result), depth - 1)
+	result
 Reserve(callee MethodEntry, call InstructionEntry) Number
 	Splitting.Reserve(NoMethod, StructLanes.Calling(4)) is 0
 	Inliner((Caller, StructLanes.Pair)).Reserve(First, StructLanes.Calling(4)) is 2
@@ -121,7 +139,7 @@ Inlinable(owner TypeEntry, call InstructionEntry, next InstructionEntry, isWatch
 	type = TypeOf(call.texts(0))
 	callee = type.Name is "" then NoMethod else Callee(type, call)
 	isMatched = IsMatched(call, next)
-	rules = InlineRules(callee, types)
+	rules = InlineRules(callee, types, typeMap)
 	fits = (isMatched or rules.IsPlain) and rules.Fits(owner, type, call)
 	canLane = isSplitting and (isMatched or rules.IsUnchecked or isWatching is false)
 	fits or (canLane then rules.IsLaned(type, call, IsReturning(callee)) else false) then callee else NoMethod
@@ -137,7 +155,12 @@ TypeOf(name Text) TypeEntry
 	Sample.TypeOf("Strict/List(Number)").methods.Length is 1
 	Sample.TypeOf("Strict/Missing").Name is "" and Sample.TypeOf("aller").Name is ""
 	Unprefixed.TypeOf("Strict/Caller").Name is "Caller" and Unprefixed.TypeOf(Mutated).Name is Mutated
+	Inliner(Unprefixed.types, typeMap = TypeIndex(Unprefixed.types)).TypeOf("Strict/Caller").Name is "Caller"
+	Inliner(Unprefixed.types, typeMap = TypeIndex(Unprefixed.types)).TypeOf(Mutated).Name is Mutated
+	Inliner(Unprefixed.types, typeMap = TypeIndex(Unprefixed.types)).TypeOf("Strict/Missing").Name is ""
 	short = TypeEntry.ShortName(name)
+	if typeMap.Length > 0 and "Mutable(" is not in name
+		return short is in typeMap then types(typeMap(short)) else TypeEntry("", List(MemberEntry), List(MethodEntry))
 	qualified = "/" + short
 	for types
 		if value.Name is name or value.Name is short or value.Name.EndsWith(qualified)
@@ -164,12 +187,12 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 	Inliner(StructLanes.Sample.types).Splice(Caller, StructLanes.Squared, StructLanes.Calling(4), 5).fields.Length is 0
 	Sample.Splice(Caller, First, Calling.instructions(1), 2).member is "elements"
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).scratch is 21
-	rules = InlineRules(callee, types)
+	rules = InlineRules(callee, types, typeMap)
 	type = TypeOf(call.texts(0))
 	isLaned = isSplitting and rules.IsLaned(type, call, IsReturning(callee))
 	member = rules.IsOwn(call) or isLaned or rules.IsContained(List(Text)) then "" else rules.Wrap(type)
 	kept = rules.IsOwn(call) then rules.MemberNames(owner) + "value" - callee.ParameterNames else List(Text)
-	fields = isLaned then LaneNesting(types).DirectFields(type) else List(Text)
+	fields = isLaned then LaneNesting(types, typeMap = typeMap).DirectFields(type) else List(Text)
 	InlineSplice(callee, call, base, member, kept, fields, base + LoadReuse(callee.instructions).RegisterCount)
 IsReturning(callee MethodEntry) Boolean
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).fields is ("real", "imaginary")
@@ -178,11 +201,16 @@ IsReturning(callee MethodEntry) Boolean
 	Sample.Splice(Caller, First, Calling.instructions(1), 2).kept.Length is 0
 	Splitting.IsReturning(StructLanes.Squared)
 	Splitting.IsReturning(First) is false
-	StructLanes(types).Members(TypeOf(callee.declaredType)).Length > 0
+	StructLanes(types, typeMap = typeMap).Members(TypeOf(callee.declaredType)).Length > 0
 Loop(instructions List(InstructionEntry)) List(InstructionEntry)
 	Sample.Loop(Calling.instructions + MethodEntry.CountingLoop.instructions).Last.payload is (1)
 	Sample.Loop(Calling.instructions) is Calling.instructions
 	Sample.Loop(MethodEntry.CountingLoop.instructions) is MethodEntry.CountingLoop.instructions
+	mutable hasEnd = false
+	for instructions
+		hasEnd = hasEnd or value.kind is InstructionType.LoopEnd
+	if hasEnd is false
+		return instructions
 	method = MethodEntry("", List(MemberEntry), "None", instructions)
 	for instructions
 		value.kind is InstructionType.LoopEnd then End(value, index - method.LoopBeginOf(index)) else value

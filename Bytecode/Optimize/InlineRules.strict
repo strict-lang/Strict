@@ -1,5 +1,6 @@
 has callee MethodEntry
 has types List(TypeEntry) = List(TypeEntry)
+has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Accessors = ("X", "Y", "Z", "W")
 constant ValueTypes = ("Strict/Number", "Strict/Text", "Strict/Boolean", "Strict/Character", "Strict/Range")
 constant InlinedInstructionLimit = 320
@@ -35,13 +36,14 @@ Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	InlineRules(Written).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
 	InlineRules(Randoming).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
 	InlineRules(Erring).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false
+	if IsSmall is false or IsReplaceable(type) is false
+		return false
 	isOwn = IsOwn(call)
 	own = isOwn and type.Name is owner.Name and IsContained(MemberNames(owner))
-	member = isOwn or StructLanes(types).Members(type).Length > 0 then "" else Wrap(type)
+	member = isOwn or StructLanes(types, typeMap = typeMap).Members(type).Length > 0 then "" else Wrap(type)
 	wrapped = member is not "" and HasOwnCall is false and IsContained((member, "value"))
 	pure = IsPure and callee.Name is not "" and callee.Name is not "from" and IsContained(List(Text))
-	inlined = (own or wrapped or pure) and type.ConstantSlot(callee) < 0
-	inlined and IsSmall and IsComputed and IsReplaceable(type) and IsReturningComputed
+	(own or wrapped or pure) and type.ConstantSlot(callee) < 0 and IsComputed and IsReturningComputed
 IsOwn(call InstructionEntry) Boolean
 	Listing.IsOwn(Inliner.Calling.instructions(1)) is false
 	Listing.IsOwn(Inliner.Again.instructions.First)
@@ -161,9 +163,9 @@ IsLaned(type TypeEntry, call InstructionEntry, isReturning Boolean) Boolean
 		return false
 	if IsOwn(call)
 		return isReturning and IsStraight(false) and IsContained(MemberNames(type) + "value")
-	if StructLanes(types).Members(type).Length is 0
+	if StructLanes(types, typeMap = typeMap).Members(type).Length is 0
 		return false
-	IsStraight(true) and IsContained(LaneNesting(types).DirectFields(type))
+	IsStraight(true) and IsContained(LaneNesting(types, typeMap = typeMap).DirectFields(type))
 IsStraight(isInstance Boolean) Boolean
 	InlineRules(StructLanes.Squared).IsStraight(true)
 	InlineRules(Inliner.Again).IsStraight(true) is false

@@ -1,5 +1,6 @@
 has types List(TypeEntry) = List(TypeEntry)
 has base = 0
+has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Real = MemberEntry("real", "Strict/Number", List(InstructionEntry), false)
 constant Imaginary = MemberEntry("imaginary", "Strict/Number", List(InstructionEntry), false)
 constant Made = InstructionEntry.Invoke(12, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (6, 11), -1)
@@ -45,13 +46,13 @@ Fields(type TypeEntry) Texts
 	StructLanes.Fields(Kept) is ("real")
 	StructLanes.Fields(Labeled) is ("")
 	StructLanes.Members(TypeEntry("Strict/Five", (Real, Real, Real, Real, Real), List(MethodEntry))).Length is 0
-	bits = LaneCalls(types).LeafBits(type)
+	bits = LaneCalls(types, typeMap = typeMap).LeafBits(type)
 	mutable names = List(Text)
 	for type.members
 		if names.Length > 4 or "" is in names
 			return names
 		if value.IsConstant is false and value.typeName is not in DataLess
-			sub = LaneNesting(types).SubFields(value, bits, type.Name)
+			sub = LaneNesting(types, typeMap = typeMap).SubFields(value, bits, type.Name)
 			names = sub.Length is 0 then names + "" else names + sub
 	names
 IsLane(member MemberEntry) Boolean
@@ -65,37 +66,39 @@ Split List(TypeEntry)
 	Sample.Split.First.methods.First.instructions.Length is 11
 	Splitting.Split.First.methods.First.instructions.Length is 20
 	Splitting.Split.First.methods.First.instructions(18).texts is ("lanes3_real")
+	resolved = typeMap.Length is 0 then Inliner(types).TypeIndex(types) else typeMap
 	skips = LaneSkips(LaneSkips(types), isChecked = Process.Variable("STRICT_LANES_CHECK") is "1")
+	calls = LaneCalls(types, typeMap = resolved)
 	for types
-		members = Members(value).Length > 0 then value.members else LaneCalls(types).Divide(value.members)
-		TypeEntry(value.Name, members, Methods(value, skips))
+		members = Members(value).Length > 0 then value.members else calls.Divide(value.members)
+		TypeEntry(value.Name, members, StructLanes(types, typeMap = resolved).Methods(value, skips))
 Methods(type TypeEntry, skips LaneSkips) List(MethodEntry)
 	Sample.Methods(Caller, LaneSkips(Sample.types)).First.instructions(2).texts is ("lanes2_real")
-	nesting = LaneNesting(types)
+	nesting = LaneNesting(types, typeMap = typeMap)
 	for type.methods
 		isSkipped = skips.IsUntouched(type, value)
 		rewritten = isSkipped then Unlane(value) else Rewritten(type, value, skips)
 		skips.Check(type, rewritten, skips.isChecked then Rewritten(type, value, LaneSkips.None) else rewritten)
 		split = isSkipped then false else Members(type).Length is 0 and nesting.Fix(value).Length > 0
-		parameters = split then LaneCalls(types).Divide(value.parameters) else value.parameters
+		parameters = split then LaneCalls(types, typeMap = typeMap).Divide(value.parameters) else value.parameters
 		MethodEntry(value.Name, parameters, value.declaredType, rewritten.instructions, value.Slots)
 Unlane(method MethodEntry) MethodEntry
 	Sample.Unlane(MethodEntry.CountingLoop) is MethodEntry.CountingLoop
-	MethodEntry(method, instructions = Inliner(types).Loop(method.instructions))
+	MethodEntry(method, instructions = Inliner(types, typeMap = typeMap).Loop(method.instructions))
 Rewritten(type TypeEntry, method MethodEntry, skips LaneSkips) MethodEntry
 	Sample.Rewritten(Caller, MethodEntry.CountingLoop, LaneSkips(Sample.types)) is MethodEntry.CountingLoop
-	calls = LaneCalls(types)
-	fixed = Members(type).Length > 0 then List(Text) else LaneNesting(types).Fix(method) + calls.Lane(type.members)
-	flow = LaneFlow(types, LaneFlow(types).Lists(type, method), fixed, skips)
+	fixed = LaneNesting(types, 0, typeMap).CollectFixed(type, method)
+	flow = LaneFlow(types, LaneFlow(types, typeMap = typeMap).Lists(type, method), fixed, skips, typeMap)
 	variables = flow.Variables(method.instructions, List(Text), 4) + fixed
-	lanes = StructLanes(types, LoadReuse(method.instructions).RegisterCount)
+	lanes = StructLanes(types, LoadReuse(method.instructions).RegisterCount, typeMap)
 	mutable laned = List(Text)
 	mutable result = List(InstructionEntry)
 	for method.instructions
 		plain = skips.IsPlainCall(value) then lanes.Materialize(value, laned) + value else List(InstructionEntry)
 		result = result + (plain.Length > 0 then plain else lanes.Replace(value, flow, laned, variables))
 		laned = flow.Track(value, laned, variables)
-	MethodEntry(method.Name, method.parameters, method.declaredType, Inliner(types).Loop(result), method.Slots)
+	looped = Inliner(types, typeMap = typeMap).Loop(result)
+	MethodEntry(method.Name, method.parameters, method.declaredType, looped, method.Slots)
 Replace(entry InstructionEntry, flow LaneFlow, laned Texts, variables Texts) List(InstructionEntry)
 	Sample.Replace(Calling(3), LaneFlow.Sample, "2 Strict/Pair", List(Text)).Length is 0
 	Sample.Replace(Calling(4), LaneFlow.Sample, "2 Strict/Pair", List(Text)).Last is Calling(4)
