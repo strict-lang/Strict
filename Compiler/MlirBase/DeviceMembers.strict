@@ -88,7 +88,7 @@ IsList(name Text) Boolean
 	false
 Arguments(prefix Text, isNamed Boolean) Texts
 	DeviceMembers(Head).Arguments("%m", false) is ("%m0", "%m1_d", "%m1_n", "%m1_b")
-	DeviceMembers(Head).Arguments("%v_", true).Last is "%v_weights_b"
+	DeviceMembers(Head).Arguments(IrText.ValuePrefix, true).Last is "%v_weights_b"
 	mutable names = List(Text)
 	for Names
 		name = prefix + (isNamed then value else index to Text)
@@ -96,22 +96,22 @@ Arguments(prefix Text, isNamed Boolean) Texts
 		names = IsList(value) then names + (name + "_d", name + "_n", name + "_b") else names + plain
 	names
 Types(float Text) Texts
-	DeviceMembers(Head).Types("f32") is ("f32", "!llvm.ptr", "i64", "i64")
+	DeviceMembers(Head).Types("f32") is ("f32", "!llvm.ptr", IrText.I64, IrText.I64)
 	mutable types = List(Text)
 	for Names
-		plain = value is in function.Whole then (float, "i64") else List(Text) + float
+		plain = value is in function.Whole then (float, IrText.I64) else List(Text) + float
 		types = IsList(value) then types + TypeOps.Types else types + plain
 	types
 Loads(prefix Text, float Text) Texts
 	DeviceMembers(Head).Loads("%x", "f64").Last is "    %x1_b = llvm.load %v_weights_b : !llvm.ptr -> i64"
 	types = Types(float)
-	slots = Arguments("%v_", true)
+	slots = Arguments(IrText.ValuePrefix, true)
 	for Arguments(prefix, false)
 		TypeOps(types(index)).Load(value, slots(index))
 Store(float Text) Texts
 	DeviceMembers(Head).Store("f64").First is "    llvm.store %m0, %v_heads : f64, !llvm.ptr"
 	types = Types(float)
-	slots = Arguments("%v_", true)
+	slots = Arguments(IrText.ValuePrefix, true)
 	mutable lines = List(Mutable(Text))
 	for Arguments("%m", false)
 		needsExact = types(index) is float and slots(index) + "_e" is not in slots
@@ -119,7 +119,7 @@ Store(float Text) Texts
 		lines = (lines + TypeOps(types(index)).Store(value, slots(index))) + exact
 	lines
 ExactStore(member Text, type Text, slot Text, needsExact Boolean) Texts
-	WholeHead.ExactStore("%m0_e", "i64", "%v_heads_e", false).First.IndexOf("%v_heads_q") > 0
-	if type is "i64" and slot.EndsWith("_e")
+	WholeHead.ExactStore("%m0_e", IrText.I64, "%v_heads_e", false).First.IndexOf("%v_heads_q") > 0
+	if type is IrText.I64 and slot.EndsWith("_e")
 		return List(Text) + TypeOps.Integer.Store("%one", slot.Substring(0, slot.Length - 2) + "_q")
 	needsExact then ExactMath(function, 0).Convert(member, type, slot) else List(Text)

@@ -37,9 +37,9 @@ IsReturn(at Number, depth Number, isOwn Boolean) Boolean
 	kind = Layout(function).Represent(KindFacts(function).KindOf(at, register))
 	kind is in Scalars or Ownership(function).IsFresh(function, at, register, depth)
 IsLocal(name Text, at Number, depth Number, isOwn Boolean) Boolean
-	BodyWiring.FreshItself.IsLocal("value", 1, 0, true)
-	BodyWiring.FreshItself.IsLocal("value", 1, 0, false) is false
+	BodyWiring.FreshItself.IsLocal(Implicit.Value, 1, 0, true)
+	BodyWiring.FreshItself.IsLocal(Implicit.Value, 1, 0, false) is false
 	if depth >= 4
 		return false
-	isSelf = name is "value" and WholeFunction(function).IsInsideLoop(at) is false
-	isSelf and "value" is in Carry(function).Typed then isOwn else Ownership(function).IsOwned(name, depth + 1)
+	isSelf = name is Implicit.Value and WholeFunction(function).IsInsideLoop(at) is false
+	isSelf and Implicit.Value is in Carry(function).Typed then isOwn else Ownership(function).IsOwned(name, depth + 1)

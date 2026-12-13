@@ -1,0 +1,7 @@
+constant F32 = "f32"
+constant F64 = "f64"
+constant I64 = "i64"
+constant Indent = "    "
+constant OfF64 = " : f64"
+constant OfI64 = " : i64"
+constant ValuePrefix = "%v_"

@@ -13,6 +13,7 @@ constant Many = Valued(
 )
 constant Single = Valued(EmitFunction(Many.function, method = MethodEntry("Sized", Typed, "Strict/Number", List(InstructionEntry))))
 constant None = Valued(EmitFunction.Counter)
+constant number00 = "\\00"
 IsShown Boolean
 	Many.IsShown and Single.IsShown and None.IsShown is false
 	function.method.parameters.Length > 0 and function.IsForeign is false
@@ -36,10 +37,10 @@ Named Text
 	None.Named is ""
 	Single.Named is "Ofont Font\\00\\00"
 	Many.Named is "Nseed\\00BisFirst\\00Tline\\00twords\\00O...\\00\\00"
-	IsShown then Text.Combine(Described, "\\00") + "\\00\\00" else ""
+	IsShown then Text.Combine(Described, number00) + "\\00\\00" else ""
 Size Number
 	None.Size is 0 and Single.Size is 12 and Many.Size is 34
-	Named.Length - Named.Split("\\00").Length * 2 + 2
+	Named.Length - Named.Split(number00).Length * 2 + 2
 Helper(helper Text) Text
 	None.Helper("strict_trace") is "strict_trace"
 	Many.Helper("strict_trace_checked") is "strict_traced_checked"

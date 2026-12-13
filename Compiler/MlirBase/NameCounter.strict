@@ -43,6 +43,23 @@ constant valueWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 
 constant valueLoad = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.LoadNumber(2, 7))
 constant valueRem = (List(InstructionEntry) + StepFacts.Emptied + LoopSamples.NumbersLoop) + valueLoad + Remaining + valueWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
 constant fastRem = NameCounter(EmitFunction(Doubler.types, Doubler.type, MethodEntry("Rem", Doubler.method.parameters, "Strict/List(Number)", valueRem), List(Number), 2), 2)
+constant llvmIntrTrunc = " = llvm.intr.trunc("
+constant f64F64 = ") : (f64) -> f64"
+constant mlt = "mlt"
+constant mll = "mll"
+constant mls = "mls"
+constant mlb = "mlb"
+constant mle = "mle"
+constant ofI1 = " : i1"
+constant arithAndi = " = arith.andi "
+constant mok = "mok"
+constant mpr = "mpr"
+constant mal = "mal"
+constant cfBr = "    cf.br "
+constant llvmPtrI1 = " : !llvm.ptr -> i1"
+constant llvmLoad = " = llvm.load "
+constant llvmStore = "    llvm.store "
+constant i1LlvmPtr = " : i1, !llvm.ptr"
 Remainder(entry InstructionEntry, lines Texts) Texts
 	StepEntry(Quartering.function, 2).Constant(0, -1) is 0
 	Statements(Quartering.function, 5).Calculate(Remaining)(1) is "    %t5i = arith.remsi %t2ki, %t5w : i64"
@@ -75,16 +92,16 @@ Branch(target Text) Text
 	isCounted = StepEntry(function, position).Collection is ""
 	register = function.method.instructions(position).payload(0)
 	count = isCounted then StepEntry(function, position).Constant(register, -1) else 0
-	count > 0 and count <= unrollable then "    llvm.br " + target + unrolled else "    cf.br " + target
+	count > 0 and count <= unrollable then "    llvm.br " + target + unrolled else cfBr + target
 Whole(divisor Number, operation Text, register Number, lines Texts) Texts
 	Quartering.Whole(0, "remsi", 3, "x") is ("x")
 	Quartering.Whole(4, "divsi", 3, List(Text)).First is "    %t5w = arith.constant 4 : i64"
 	Quartering.Whole(4, "divsi", 3, List(Text))(2) is "    %t5c = arith.sitofp %t5i : i64 to f64"
 	if divisor is 0
 		return lines
-	literal = "    " + Temp("w") + " = arith.constant " + divisor + " : i64"
+	literal = IrText.Indent + Temp("w") + " = arith.constant " + divisor + IrText.OfI64
 	whole = "    " + Temp("i") + " = arith." + operation + " %t" + function.FastLoop + "ki, " + Temp("w") + " : i64"
-	number = "    " + Temp("c") + " = arith.sitofp " + Temp("i") + " : i64 to f64"
+	number = IrText.Indent + Temp("c") + " = arith.sitofp " + Temp("i") + " : i64 to f64"
 	(literal, whole, number, function.Store(Temp("c"), "%r" + register))
 Temp(suffix Text) Text
 	Quartering.Temp("w") is "%t5w"
@@ -134,32 +151,32 @@ FastFloating(left Text, right Text) Texts
 	fastRem.At(5).FastFloating("%a", "%b").First is "    %t5mq = arith.divf %a, %b : f64"
 	fastRem.At(5).FastFloating("%a", "%b").Length is 13
 	mutable lines = List(Mutable(Text))
-	lines.Add("    " + Temp("mq") + " = arith.divf " + left + ", " + right + " : f64")
-	lines.Add("    " + Temp("mt") + " = llvm.intr.trunc(" + Temp("mq") + ") : (f64) -> f64")
-	lines.Add("    " + Temp("mp") + " = arith.mulf " + Temp("mt") + ", " + right + " : f64")
-	lines.Add("    " + Temp("c") + " = arith.subf " + left + ", " + Temp("mp") + " : f64")
+	lines.Add(IrText.Indent + Temp("mq") + " = arith.divf " + left + ", " + right + IrText.OfF64)
+	lines.Add(IrText.Indent + Temp("mt") + llvmIntrTrunc + Temp("mq") + f64F64)
+	lines.Add(IrText.Indent + Temp("mp") + " = arith.mulf " + Temp("mt") + ", " + right + IrText.OfF64)
+	lines.Add(IrText.Indent + Temp("c") + " = arith.subf " + left + ", " + Temp("mp") + IrText.OfF64)
 	lines + ExactCheck(left)
 ExactCheck(left Text) Texts
 	fastRem.At(5).ExactCheck("%a").Last is "    llvm.store %t5mal, %mok2 : i1, !llvm.ptr"
 	slot = moduloSlot + function.FastLoop
-	mutable lines = List(Text) + ("    " + Temp("mlt") + " = llvm.intr.trunc(" + left + ") : (f64) -> f64")
-	lines = lines + ("    " + Temp("mle") + " = arith.cmpf oeq, " + Temp("mlt") + ", " + left + " : f64")
-	lines = lines + ("    " + Temp("mls") + " = llvm.intr.fabs(" + left + ") : (f64) -> f64")
-	lines = lines + ("    " + Temp("mll") + " = arith.constant 9007199254740992.0 : f64")
-	lines = lines + ("    " + Temp("mlb") + " = arith.cmpf olt, " + Temp("mls") + ", " + Temp("mll") + " : f64")
-	lines = lines + ("    " + Temp("mok") + " = arith.andi " + Temp("mle") + ", " + Temp("mlb") + " : i1")
-	lines = lines + ("    " + Temp("mpr") + " = llvm.load " + slot + " : !llvm.ptr -> i1")
-	lines = lines + ("    " + Temp("mal") + " = arith.andi " + Temp("mpr") + ", " + Temp("mok") + " : i1")
-	lines + ("    llvm.store " + Temp("mal") + ", " + slot + " : i1, !llvm.ptr")
+	mutable lines = List(Text) + (IrText.Indent + Temp(mlt) + llvmIntrTrunc + left + f64F64)
+	lines = lines + (IrText.Indent + Temp(mle) + " = arith.cmpf oeq, " + Temp(mlt) + ", " + left + IrText.OfF64)
+	lines = lines + (IrText.Indent + Temp(mls) + " = llvm.intr.fabs(" + left + f64F64)
+	lines = lines + (IrText.Indent + Temp(mll) + " = arith.constant 9007199254740992.0 : f64")
+	lines = lines + (IrText.Indent + Temp(mlb) + " = arith.cmpf olt, " + Temp(mls) + ", " + Temp(mll) + IrText.OfF64)
+	lines = lines + (IrText.Indent + Temp(mok) + arithAndi + Temp(mle) + ", " + Temp(mlb) + ofI1)
+	lines = lines + (IrText.Indent + Temp(mpr) + llvmLoad + slot + llvmPtrI1)
+	lines = lines + (IrText.Indent + Temp(mal) + arithAndi + Temp(mpr) + ", " + Temp(mok) + ofI1)
+	lines + (llvmStore + Temp(mal) + ", " + slot + i1LlvmPtr)
 Finish(letter Text) Texts
 	Quartering.At(2).Finish("") is List(Text) + "    cf.br ^loop2joined"
 	fastRem.Finish("").Last is "    cf.cond_br %f2mok, ^loop2joined, ^loop2generic"
 	label = "^loop" + position
 	if HasFastModulo is false
-		return List(Text) + ("    cf.br " + label + "joined")
-	flag = "%f" + letter + position + "mok"
+		return List(Text) + (cfBr + label + "joined")
+	flag = "%f" + letter + position + mok
 	mutable lines = List(Mutable(Text))
-	lines.Add("    " + flag + " = llvm.load " + moduloSlot + position + " : !llvm.ptr -> i1")
+	lines.Add(IrText.Indent + flag + llvmLoad + moduloSlot + position + llvmPtrI1)
 	lines.Add("    cf.cond_br " + flag + ", " + label + "joined, " + label + "generic")
 	lines
 Slot Texts
@@ -167,13 +184,13 @@ Slot Texts
 	fastRem.Slot is List(Text) + "    %mok2 = llvm.alloca %one x i1 : (i64) -> !llvm.ptr"
 	if HasFastModulo is false
 		return List(Text)
-	List(Text) + ("    " + moduloSlot + position + " = llvm.alloca %one x i1 : (i64) -> !llvm.ptr")
+	List(Text) + (IrText.Indent + moduloSlot + position + " = llvm.alloca %one x i1 : (i64) -> !llvm.ptr")
 Started Texts
 	Quartering.At(2).Started.Length is 0
 	fastRem.Started.Last is "    llvm.store %t2mt, %mok2 : i1, !llvm.ptr"
 	if HasFastModulo is false
 		return List(Text)
 	mutable lines = List(Mutable(Text))
-	lines.Add("    " + Temp("mt") + " = arith.constant true")
-	lines.Add("    llvm.store " + Temp("mt") + ", " + moduloSlot + position + " : i1, !llvm.ptr")
+	lines.Add(IrText.Indent + Temp("mt") + " = arith.constant true")
+	lines.Add(llvmStore + Temp("mt") + ", " + moduloSlot + position + i1LlvmPtr)
 	lines

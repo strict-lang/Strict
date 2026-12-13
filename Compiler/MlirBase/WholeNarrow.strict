@@ -128,7 +128,7 @@ Emitted Texts
 	WholeNarrow(Mixing, 0).IsSmall(34) is false and WholeNarrow(Mixing, 0).IsSmall(35) is false
 	WholeNarrow(Mixing, 0).IsSmall(36) is false and WholeNarrow(Mixing, 0).IsSmall(37)
 	temp = "%t" + position
-	left = "    " + temp + "an = arith.trunci " + temp + "a : i64 to i32"
-	right = "    " + temp + "bn = arith.trunci " + temp + "b : i64 to i32"
-	added = "    " + temp + "cn = arith.addi " + temp + "an, " + temp + "bn : i32"
-	(left, right, added, "    " + temp + "c = arith.extui " + temp + "cn : i32 to i64")
+	left = IrText.Indent + temp + "an = arith.trunci " + temp + "a : i64 to i32"
+	right = IrText.Indent + temp + "bn = arith.trunci " + temp + "b : i64 to i32"
+	added = IrText.Indent + temp + "cn = arith.addi " + temp + "an, " + temp + "bn : i32"
+	(left, right, added, IrText.Indent + temp + "c = arith.extui " + temp + "cn : i32 to i64")

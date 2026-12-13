@@ -1,6 +1,7 @@
 has functions List(GpuFunction)
 has owned Texts
 constant Sample = GpuParts(GpuModule.Sample.Functions, List(Text) + "A_B_1_gpu2")
+constant strict = "Strict"
 Types Texts
 	Sample.Types is List(Text) + "A"
 	Kernels.Unique
@@ -60,10 +61,10 @@ Titles(named List(GpuFunction)) Texts
 Helpers Texts
 	Sample.Helpers.Length is 0
 	for functions
-		if value.IsKernel is false and value.Library is "Strict"
+		if value.IsKernel is false and value.Library is strict
 			value.text
 Devices List(GpuFunction)
 	Sample.Devices.Length is 1
 	for functions
-		if value.IsKernel is false and value.Library is not "Strict"
+		if value.IsKernel is false and value.Library is not strict
 			value

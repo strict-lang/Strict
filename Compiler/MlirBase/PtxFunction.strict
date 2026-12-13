@@ -4,6 +4,7 @@ constant kernelLines = (".visible .entry H3Block_Gated_5_gpu7s(", "\t.param .u64
 constant helperLines = (".func  (.param .b32 func_retval0) strict_device_byte_read", "(", "\t.param .b64 a", ")", "{", "\tret;", "}")
 constant Kernel = PtxFunction("H3Block_Gated_5_gpu7s", kernelLines)
 constant Helper = PtxFunction("strict_device_byte_read", helperLines)
+constant callUni = "call.uni "
 IsEntry Boolean
 	Kernel.IsEntry and Helper.IsEntry is false
 	lines.First.StartsWith(".visible .entry")
@@ -41,11 +42,11 @@ Needs Texts
 Calls Texts
 	Kernel.Calls is ("Attention_Last_3_devices", "strict_device_byte_read")
 	for lines
-		if value.IndexOf("call.uni ") >= 0
+		if value.IndexOf(callUni) >= 0
 			Call(value)
 Call(line Text) Text
 	Kernel.Call("\tcall.uni (retval0), A_B_1_devices, (param0);") is "A_B_1_devices"
 	Kernel.Call("\tcall.uni strict_x, (param0);") is "strict_x"
-	rest = line.Substring(line.IndexOf("call.uni ") + 9)
+	rest = line.Substring(line.IndexOf(callUni) + 9)
 	target = rest.Substring(rest.StartsWith("(") then rest.IndexOf("), ") + 3 else 0)
 	target.Substring(0, target.IndexOf(","))

@@ -27,6 +27,7 @@ constant Keep = "    func.call @strict_reuse_keep(%table, %keys, %count, %comput
 constant Counted = "@strict_reuse_keep_counted(%table, %keys, %count, %computed, %registered) : " + pointers + "f64, !llvm.ptr) -> ()"
 constant Allocated = "    %keys = llvm.alloca %count x f64 : (i64) -> !llvm.ptr"
 constant Linkage = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
+constant llvmPtr = " : !llvm.ptr"
 Wrapper Texts
 	Counting.Wrapper(2).StartsWith("  func.func private @Counting_Count_1Reuse(%p0: f64, %p1: f64) -> f64")
 	Text.Combine(Counting.Wrapper).IndexOf("@strict_reuse_found(%table, %keys, %count, %kept, %state)") > 0
@@ -43,7 +44,7 @@ Wrapper Texts
 	symbol = function.Symbol
 	keys = ReuseKeys(function, Reuse(function).IsDetached is false)
 	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + apart
-	table = "    %table = llvm.mlir.addressof @u" + symbol + " : !llvm.ptr"
+	table = "    %table = llvm.mlir.addressof @u" + symbol + llvmPtr
 	found = Globals + keys.Gate + header + keys.Keys + Kept + table + keys.State + Find + Hits
 	call = " = func.call @" + symbol + keys.Called
 	(found + ("    %sampled" + call) + Samples + ("    %computed" + call) + Misses + Registered) + Measures
@@ -62,4 +63,4 @@ Registered Texts
 	Listing.Registered(1) is "    func.call " + Counted
 	if Reuse(function).IsCounted is false
 		return List(Text) + Keep
-	("    %registered = llvm.mlir.addressof @r" + function.Symbol + " : !llvm.ptr", "    func.call " + Counted)
+	("    %registered = llvm.mlir.addressof @r" + function.Symbol + llvmPtr, "    func.call " + Counted)

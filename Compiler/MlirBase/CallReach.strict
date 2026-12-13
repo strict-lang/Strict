@@ -13,6 +13,9 @@ constant Missing = CallReach(
 	EmitFunction.CounterTypes,
 	memory = EmissionMemory.Empty.Remember(counterGraph.Key(EmitFunction.Counter, EmissionMemory.Empty), "Missing_0")
 )
+constant dirty = "|dirty"
+constant closure = "|closure"
+constant edges = "|edges"
 Reachable(known List(EmitFunction), fresh List(EmitFunction), prior List(Numbers)) CallCycles slow
 	Counting.Reachable(EmitModule.Counters.Functions, EmitModule.Counters.Functions, List(Numbers)).functions.Length is 1
 	memory = (prior.Length is 0 then Prepare(known) else value).memory
@@ -95,9 +98,9 @@ Touch(made EmitFunction) CallReach
 	next = HashCode(made.method.instructions).number
 	prior = memory.HashOf(made.Symbol)
 	memory = memory.Note(made.Symbol, next)
-	if prior is not 0 and prior is not next and memory.Call("|dirty") is not "1"
+	if prior is not 0 and prior is not next and memory.Call(dirty) is not "1"
 		if Join(Callees(made)) is not memory.Call(made.Symbol + "|" + prior)
-			memory = memory.Remember("|dirty", "1")
+			memory = memory.Remember(dirty, "1")
 	Seal(recursion)
 Prepare(known List(EmitFunction)) CallReach
 	Counting.Prepare(EmitModule.Counters.Functions).memory.notes.shape.Length > 0
@@ -108,13 +111,13 @@ Prepare(known List(EmitFunction)) CallReach
 	Seal(reached.recursion)
 Apply(roots List(EmitFunction)) CallReach slow
 	mutable prepared = Prepare(roots)
-	saved = prepared.memory.Call("|closure")
-	if saved is "" or prepared.memory.Call("|dirty") is "1"
+	saved = prepared.memory.Call(closure)
+	if saved is "" or prepared.memory.Call(dirty) is "1"
 		found = prepared.Reachable(roots, roots, List(Numbers))
 		return prepared.Store(found)
 	prepared.Replay(saved)
 Store(found CallCycles) CallReach
-	Counting.Store(CallCycles.Idle).memory.Call("|dirty") is ""
+	Counting.Store(CallCycles.Idle).memory.Call(dirty) is ""
 	mutable flat = List(Mutable(Text))
 	mutable row = List(Number)
 	for found.calls
@@ -122,8 +125,8 @@ Store(found CallCycles) CallReach
 		for row
 			flat.Add(value to Text)
 		flat.Add(";")
-	memory = memory.Remember("|closure", Join(found.functions))
-	memory = memory.Remember("|edges", Text.Combine(flat, ",")).Remember("|dirty", "")
+	memory = memory.Remember(closure, Join(found.functions))
+	memory = memory.Remember(edges, Text.Combine(flat, ",")).Remember(dirty, "")
 	Seal(found)
 Replay(saved Text) CallReach
 	Counting.Replay("").recursion.functions.Length is 0
@@ -131,7 +134,7 @@ Replay(saved Text) CallReach
 	for saved.Split("\n")
 		if value is in indexed
 			functions.Add(indexed(value))
-	Seal(CallCycles(functions, entries, Unpack(memory.Call("|edges"))))
+	Seal(CallCycles(functions, entries, Unpack(memory.Call(edges))))
 Unpack(text Text) List(Numbers)
 	Counting.Unpack("0,1,;").First is (0, 1)
 	mutable rows = List(Mutable(Numbers))

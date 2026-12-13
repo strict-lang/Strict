@@ -49,6 +49,11 @@ constant sampleContainers = Dictionary(("%t1op", 1))
 constant memCopy = "    llvm.call @memcpy(%t1op, %r0, %n)"
 constant emptyOwners = Dictionary(Text, Text)
 constant emptyContainers = Dictionary(Text, Number)
+constant equals = " = "
+constant llvmStore = "llvm.store "
+constant funcCall = "func.call "
+constant llvmCall = "llvm.call "
+constant llvmCallMemcpy = "llvm.call @memcpy("
 Rewritten Texts
 	FreshBarriers(freshSample).Rewritten.Last.IndexOf("@strict_rc_written_in(%t1s0, %t1op)") is 14
 	FreshBarriers(agedSample).Rewritten.Last.IndexOf("@strict_gc_written_in(%t1s0, %t1op)") is 14
@@ -82,15 +87,15 @@ NextStep(line Text, step Number) Number
 	FreshBarriers(freshSample).NextStep(freshWrite, 1) is 1
 	if IsControl(line) or IsBarrier(line) or line.IndexOf(bitsCall) > 0
 		return step
-	passive = line.Trim.StartsWith("llvm.store ") or line.IndexOf(gepPrefix) > 0 or line.IndexOf("llvm.call @memcpy(") > 0
-	noCall = line.IndexOf("func.call ") < 0 and line.IndexOf("llvm.call ") < 0
+	passive = line.Trim.StartsWith(llvmStore) or line.IndexOf(gepPrefix) > 0 or line.IndexOf(llvmCallMemcpy) > 0
+	noCall = line.IndexOf(funcCall) < 0 and line.IndexOf(llvmCall) < 0
 	passive or noCall then step else step + 1
 NextOwners(line Text, owners Dictionary(Text, Text)) Dictionary(Text, Text)
 	FreshBarriers(freshSample).NextOwners(freshBlock, Dictionary(Text, Text))("%t1op") is "%t1op"
 	FreshBarriers(freshSample).NextOwners(freshField, sampleOwners)("%t1s0") is "%t1op"
 	if IsControl(line)
 		return Dictionary(Text, Text)
-	lhs = line.Split(" = ").First.Trim
+	lhs = line.Split(equals).First.Trim
 	if line.IndexOf(allocCall) > 0
 		return owners.set(lhs, lhs)
 	if line.IndexOf(gepPrefix) > 0
@@ -106,11 +111,11 @@ NextContainers(line Text, step Number, owners Dictionary(Text, Text), containers
 	if IsControl(line)
 		return Dictionary(Text, Number)
 	if line.IndexOf(allocCall) > 0
-		return containers.set(line.Split(" = ").First.Trim, step)
-	if line.Trim.StartsWith("llvm.store ")
-		stored = line.Split("llvm.store ")(1).Split(",").First
+		return containers.set(line.Split(equals).First.Trim, step)
+	if line.Trim.StartsWith(llvmStore)
+		stored = line.Split(llvmStore)(1).Split(",").First
 		return stored is in owners then containers.set(owners(stored), -1) else containers
-	called = line.IndexOf("func.call ") > 0 or line.IndexOf("llvm.call ") > 0
+	called = line.IndexOf(funcCall) > 0 or line.IndexOf(llvmCall) > 0
 	isCall = IsBarrier(line) is false and line.IndexOf(bitsCall) < 0 and called
 	isCall then EscapedCall(line, owners, containers) else containers
 BarrierLine(line Text, step Number, owners Dictionary(Text, Text), containers Dictionary(Text, Number)) Text
@@ -127,7 +132,7 @@ BarrierLine(line Text, step Number, owners Dictionary(Text, Text), containers Di
 EscapedCall(line Text, owners Dictionary(Text, Text), containers Dictionary(Text, Number)) Dictionary(Text, Number)
 	FreshBarriers(freshSample).EscapedCall(memCopy, sampleOwners, sampleContainers)("%t1op") is 1
 	FreshBarriers(freshSample).EscapedCall("    func.call @Escape(%t1op)", sampleOwners, sampleContainers)("%t1op") is -1
-	isCopy = line.IndexOf("llvm.call @memcpy(") > 0
+	isCopy = line.IndexOf(llvmCallMemcpy) > 0
 	mutable updated = containers
 	for line.Split("(")(1).Split(")").First.Split(", ")
 		if (isCopy is false or index > 0) and value is in owners

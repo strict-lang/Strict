@@ -53,6 +53,7 @@ constant heapReread = EmitFunction(
 		heapFront + growth.Slice(2, growth.Length - 2) + InstructionEntry.Return(5)
 	)
 )
+constant listResult = "listResult"
 IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(Growing).IsOwned("seen")
 	Ownership(Shared).IsOwned("seen") is false
@@ -64,7 +65,7 @@ IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(MemberSlot.Moved.function).IsSafeRead(2, "entity")
 	Ownership(OwnedSlot.Owner.function).IsOwned("listResult0") is false
 	isItem = name.IndexOf("(") > 0
-	isTemporary = isItem or name is in Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
+	isTemporary = isItem or name is in Temporaries or name.StartsWith(listResult) or name.StartsWith("conditional")
 	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
 	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed)
 IsReference(name Text) Boolean
@@ -96,7 +97,7 @@ IsFresh(inspected EmitFunction, at Number, register Number, depth Number) Boolea
 		return false
 	entry = inspected.method.instructions(writer)
 	if entry.kind is InstructionType.LoadVariableToRegister
-		return entry.texts(0) is "forResult" or entry.texts(0).StartsWith("listResult")
+		return entry.texts(0) is "forResult" or entry.texts(0).StartsWith(listResult)
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return true
 	entry.kind is InstructionType.Invoke and FreshSlots(inspected).IsCall(writer, depth)

@@ -9,6 +9,13 @@ constant Branching = MetalBranch(Body, Labels, 1, true, true)
 constant Casting = "%3 = select i1 %2, ptr addrspacecast (ptr addrspace(3) @s to ptr), ptr null"
 constant switching = ("switch", "i64", "%0", "label", "%6", "[")
 constant Branched = "if (v3) { strict_block = 1; continue; } else { v7_in = ((long)2); strict_block = 2; continue; }"
+constant phiText = " = phi "
+constant equals = " = "
+constant inText = "_in"
+constant switch = "switch"
+constant ret = "ret"
+constant closeOpenBrace = ") { "
+constant ifText = "if ("
 Translated Text
 	Branching.Translated is Branched
 	MetalBranch(Body, Labels, 8, true, true).Translated is ";"
@@ -16,9 +23,9 @@ Translated Text
 	line = body(at)
 	if line.EndsWith(":")
 		return Entered
-	if line is "]" or IsCase(line) or line.IndexOf(" = phi ") > 0
+	if line is "]" or IsCase(line) or line.IndexOf(phiText) > 0
 		return ";"
-	isTerminator = MetalInstruction(line, isKernel).Operation is in ("br", "switch", "ret", "unreachable")
+	isTerminator = MetalInstruction(line, isKernel).Operation is in ("br", switch, ret, "unreachable")
 	translated = isTerminator then Terminator else MetalInstruction(line, isKernel).Statement
 	translated.IndexOf("@") >= 0 then "" else translated
 Owner Text
@@ -34,15 +41,15 @@ Entered Text
 	entered = "} case " + labels.Index("%" + body(at).Substring(0, body(at).Length - 1)) + ": {"
 	mutable loads = ""
 	for Phis(at)
-		loads = loads + " " + MetalValue(MetalInstruction(value, isKernel).Result).Operand("") + " = "
-		loads = loads + MetalValue(MetalInstruction(value, isKernel).Result + "_in").Operand("") + ";"
+		loads = loads + " " + MetalValue(MetalInstruction(value, isKernel).Result).Operand("") + equals
+		loads = loads + MetalValue(MetalInstruction(value, isKernel).Result + inText).Operand("") + ";"
 	entered + loads
 Phis(label Number) Texts
 	Branching.Phis(7) is ("%7 = phi i64 [ 1, %4 ], [ 2, %2 ]")
 	mutable phis = List(Mutable(Text))
 	mutable isPhi = true
 	for body.Slice(label + 1, body.Length - label - 1)
-		isPhi = isPhi and value.IndexOf(" = phi ") > 0
+		isPhi = isPhi and value.IndexOf(phiText) > 0
 		if isPhi
 			phis.Add(value)
 	phis
@@ -51,7 +58,7 @@ Jump(target Text) Text
 	mutable copies = ""
 	for Phis(body.Index(target.Substring(1, target.Length - 1) + ":"))
 		phi = MetalInstruction(value, isKernel)
-		copies = copies + MetalValue(phi.Result + "_in").Operand("") + " = " + Incoming(value, phi.Arguments.First) + "; "
+		copies = copies + MetalValue(phi.Result + inText).Operand("") + equals + Incoming(value, phi.Arguments.First) + "; "
 	copies + "strict_block = " + labels.Index(target) + "; continue;"
 Incoming(phi Text, type Text) Text
 	Branching.Incoming("%7 = phi i64 [ 1, %4 ], [ 2, %2 ]", "i64") is "((long)2)"
@@ -65,12 +72,12 @@ Terminator Text
 	MetalBranch(Body, Labels, 9, true, true).Terminator is "return;"
 	MetalBranch(Body, Labels, 4, true, true).Terminator.EndsWith("} v7_in = ((long)1); strict_block = 2; continue;")
 	words = MetalInstruction(body(at), isKernel).Words
-	if words.First is "switch"
+	if words.First is switch
 		return Switch(words)
 	if words.First is "br"
-		condition = words.Length is 3 then "" else "if (" + MetalValue(words(2)).Operand("i1") + ") { "
+		condition = words.Length is 3 then "" else ifText + MetalValue(words(2)).Operand("i1") + closeOpenBrace
 		return words.Length is 3 then Jump(words.Last) else condition + Jump(words(4)) + " } else { " + Jump(words(6)) + " }"
-	if words.First is "ret" and words.Length is 3
+	if words.First is ret and words.Length is 3
 		return "return " + MetalValue(words.Last).Operand(words(1)) + ";"
 	isVoid then "return;" else "return {};"
 Switch(words Texts) Text
@@ -81,7 +88,7 @@ Switch(words Texts) Text
 		if IsCase(value) and next is at + 1 + index
 			parts = MetalInstruction(value, isKernel).Words
 			compared = MetalValue(words(2)).Operand(words(1)) + " == " + MetalValue(parts(1)).Operand(parts.First)
-			cases = cases + "if (" + compared + ") { " + Jump(parts.Last) + " } "
+			cases = cases + ifText + compared + closeOpenBrace + Jump(parts.Last) + " } "
 			next = next + 1
 	cases + Jump(words(4))
 IsCase(line Text) Boolean

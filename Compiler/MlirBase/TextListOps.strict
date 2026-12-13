@@ -3,6 +3,7 @@ has isTexted Boolean
 has declared Text = ""
 constant Plain = TextListOps(2, false)
 constant Texted = TextListOps(2, true, "List")
+constant f64F64 = ") : (f64) -> f64"
 IsListed Boolean
 	Texted.IsListed and Plain.IsListed is false
 	TextListOps(Texted, declared = "List(Character)").IsListed
@@ -16,7 +17,7 @@ Result Text
 Converted Texts
 	Plain.Converted.Length is 0
 	Texted.Converted is List(Text) + "    %t2x = func.call @strict_text_list(%t2m) : (f64) -> f64"
-	line = "    " + Instance + " = func.call @strict_text_list(" + Temps(position).Temp("m") + ") : (f64) -> f64"
+	line = IrText.Indent + Instance + " = func.call @strict_text_list(" + Temps(position).Temp("m") + f64F64
 	isTexted then List(Text) + line else List(Text)
 Call(loads Texts, defaults Texts, call Text) Texts
 	Plain.Call("a", "b", "c") is ("a", "b", "c")
@@ -25,6 +26,6 @@ Call(loads Texts, defaults Texts, call Text) Texts
 Back Texts
 	Plain.Back.Length is 0
 	Texted.Back is List(Text) + "    %t2r = func.call @strict_characters_text(%t2l) : (f64) -> f64"
-	call = " = func.call @strict_characters_text(" + Result + ") : (f64) -> f64"
-	line = "    " + Temps(position).Temp("r") + call
+	call = " = func.call @strict_characters_text(" + Result + f64F64
+	line = IrText.Indent + Temps(position).Temp("r") + call
 	IsListed then List(Text) + line else List(Text)

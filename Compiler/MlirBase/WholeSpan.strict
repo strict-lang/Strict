@@ -36,6 +36,13 @@ constant Bounded = (InstructionType.Add, InstructionType.Subtract, InstructionTy
 constant openers = (InstructionType.LoopBegin, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
 constant closers = (InstructionType.LoopEnd, InstructionType.JumpEnd)
 constant Constants = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
+constant arithAddf = " = arith.addf "
+constant arithCmpfOlt = " = arith.cmpf olt, "
+constant tText = ", %t"
+constant whlimitF64 = "whlimit : f64"
+constant whlimit = "whlimit"
+constant llvmIntrFabs = " = llvm.intr.fabs("
+constant f64F64 = ") : (f64) -> f64"
 Lines Texts
 	Halving.Lines.Length is 0
 	Text.Combine(Quads.Lines).IndexOf("arith.mulf") > 0
@@ -79,17 +86,16 @@ EmitCount(at Number) Texts
 	entry = function.method.instructions(at)
 	start = Source(entry.payload(0), at)
 	if entry.payload(1) is not 1
-		return List(Text) + ("    " + Name("wn", at) + " = llvm.intr.fabs(" + start + ") : (f64) -> f64")
+		return List(Text) + (IrText.Indent + Name("wn", at) + llvmIntrFabs + start + f64F64)
 	end = Source(entry.payload(2), at)
-	List(Text) + ("    " + Name("wn", at) + " = arith.addf " + start + ", " + end + " : f64")
+	List(Text) + (IrText.Indent + Name("wn", at) + arithAddf + start + ", " + end + IrText.OfF64)
 Load(at Number) Texts
 	Quads.Load(2) is ("    %t4wb2 = llvm.intr.fabs(%t4wl0) : (f64) -> f64") and Quads.Load(5).Length is 0
 	entry = function.method.instructions(at)
 	parameter = Parameter(entry.texts(0))
-	if parameter < 0 or entry.texts(0) is in ("value", "index")
+	if parameter < 0 or entry.texts(0) is in (Implicit.Value, Implicit.Index)
 		return List(Text)
-	input = "%t" + position + "wl" + parameter
-	List(Text) + ("    " + Name("wb", at) + " = llvm.intr.fabs(" + input + ") : (f64) -> f64")
+	List(Text) + (IrText.Indent + Name("wb", at) + llvmIntrFabs + "%t" + position + "wl" + parameter + f64F64)
 Combine(at Number) Texts
 	Rescaled.Combine(12).First is "    %t4wb12 = arith.addf %t4whlimit, %t4wb11 : f64"
 	gatedSum.Combine(13).First is "    %t4wb13 = arith.addf %t4whlimit, %t4wn10 : f64"
@@ -99,8 +105,8 @@ Combine(at Number) Texts
 		return Accumulate(at, carried)
 	operation = entry.kind is InstructionType.Multiply then "mulf" else "addf"
 	factors = Source(entry.payload(1), at) + ", " + Source(entry.payload(2), at)
-	math = "    " + Name("wb", at) + " = arith." + operation + " " + factors + " : f64"
-	check = "    " + Name("wk", at) + " = arith.cmpf olt, " + Name("wb", at) + ", %t" + position + "whlimit : f64"
+	math = IrText.Indent + Name("wb", at) + " = arith." + operation + " " + factors + IrText.OfF64
+	check = IrText.Indent + Name("wk", at) + arithCmpfOlt + Name("wb", at) + tText + position + whlimitF64
 	(List(Text) + math) + check
 Accumulate(at Number, carried Number) Texts
 	Pairs.Accumulate(11, 4).First is "    %t4wb11c3 = arith.mulf %t4wn3, %t4wn6 : f64"
@@ -109,8 +115,8 @@ Accumulate(at Number, carried Number) Texts
 	loaded = function.method.instructions(LoadReuse(function.method.instructions).Writer(carried, at, -1))
 	reached = StoreBefore(loaded.texts(0), at)
 	initial = Variable(loaded, reached + 1)
-	summed = "    " + Name("wb", at) + " = arith.addf " + initial + ", " + Name("wb", at) + "g : f64"
-	check = "    " + Name("wk", at) + " = arith.cmpf olt, " + Name("wb", at) + ", %t" + position + "whlimit : f64"
+	summed = IrText.Indent + Name("wb", at) + arithAddf + initial + ", " + Name("wb", at) + "g : f64"
+	check = IrText.Indent + Name("wk", at) + arithCmpfOlt + Name("wb", at) + tText + position + whlimitF64
 	(Product(at, reached, Source(term, at)) + summed) + check
 Product(at Number, reached Number, term Text) Texts
 	Pairs.Product(11, 0, "%x").Last is "    %t4wb11g = arith.mulf %t4wb11c3, %x : f64"
@@ -121,9 +127,9 @@ Product(at Number, reached Number, term Text) Texts
 	for as long as Loop(loop) > reached
 		loop = Loop(loop)
 		name = Name("wb", at) + "c" + loop
-		lines = lines + ("    " + name + " = arith.mulf " + Name("wn", loop) + ", " + counted + " : f64")
+		lines = lines + (IrText.Indent + name + " = arith.mulf " + Name("wn", loop) + ", " + counted + IrText.OfF64)
 		counted = name
-	lines + ("    " + Name("wb", at) + "g = arith.mulf " + counted + ", " + term + " : f64")
+	lines + (IrText.Indent + Name("wb", at) + "g = arith.mulf " + counted + ", " + term + IrText.OfF64)
 Source(register Number, at Number) Text
 	Quads.Source(3, 7) is "%t4wn3"
 	Splits.Source(2, 4) is "%t2whlimit"
@@ -132,22 +138,22 @@ Source(register Number, at Number) Text
 	LoadReuse(Quads.function.method.instructions).Writer(3, 7, -1) is 5
 	writer = LoadReuse(function.method.instructions).Writer(register, at, -1)
 	if writer < 0
-		return "%t" + position + "whlimit"
+		return "%t" + position + whlimit
 	entry = function.method.instructions(writer)
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return Variable(entry, writer)
-	entry.kind is in Bounded or entry.kind is in Constants then Name("wb", writer) else "%t" + position + "whlimit"
+	entry.kind is in Bounded or entry.kind is in Constants then Name("wb", writer) else "%t" + position + whlimit
 Variable(entry InstructionEntry, at Number) Text
 	Quads.Variable(Quads.function.method.instructions(5), 5) is "%t4wn3"
 	Quads.Variable(Quads.function.method.instructions(2), 2) is "%t4wb2"
 	Quads.Variable(Quads.function.method.instructions(4), 4) is "%t4whlimit"
-	if entry.texts(0) is in ("value", "index")
+	if entry.texts(0) is in (Implicit.Value, Implicit.Index)
 		return Name("wn", Loop(at))
 	if Parameter(entry.texts(0)) >= 0
 		return Name("wb", at)
 	store = StoreBefore(entry.texts(0), at)
 	if store < 0 or LastStore(entry.texts(0), at) > at or IsSkipped(store, at)
-		return "%t" + position + "whlimit"
+		return "%t" + position + whlimit
 	stored = function.method.instructions(store)
 	stored.kind is InstructionType.StoreConstantToVariable then Name("wb", store) else Source(stored.payload(0), store)
 Carry(at Number) Number
@@ -200,7 +206,7 @@ StoreBefore(name Text, at Number) Number
 	Number.NotFound
 Parameter(name Text) Number
 	Quads.Parameter("count") is 0
-	Quads.Parameter("value") is -1
+	Quads.Parameter(Implicit.Value) is -1
 	for function.method.parameters
 		if value.Name is name
 			return index

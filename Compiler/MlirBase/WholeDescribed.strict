@@ -1,5 +1,7 @@
 has at Number
 has order Number
+constant llvmStore = "    llvm.store "
+constant f64I64 = ") : (f64) -> i64"
 Measure(text Text) Texts
 	WholeDescribed(4, 1).Measure("%v").First is "    %t4wt1d = func.call @strict_text_data(%v) : (f64) -> !llvm.ptr"
 	WholeDescribed(4, 1).Measure("%v")(1) is "    %t4wt1a = llvm.ptrtoint %t4wt1d : !llvm.ptr to i64"
@@ -8,7 +10,7 @@ Measure(text Text) Texts
 	values = WholeValues(at)
 	data = values.Line(name + "d", "func.call @strict_text_data(" + text + ") : (f64) -> !llvm.ptr")
 	address = values.Line(name + "a", "llvm.ptrtoint %t" + at + name + "d : !llvm.ptr to i64")
-	(data, address, values.Line(name + "n", "func.call @strict_text_size(" + text + ") : (f64) -> i64"))
+	(data, address, values.Line(name + "n", "func.call @strict_text_size(" + text + f64I64))
 Place(name Text, offset Number) Text
 	WholeDescribed(4, 1).Place("wa1", 1).StartsWith("    %t4wa1 = llvm.getelementptr %wfailed[3] :")
 	slot = "llvm.getelementptr %wfailed[" + (order * 2 + offset) + "]"
@@ -20,9 +22,9 @@ Lines(text Text) Texts
 	WholeDescribed(4, 1).Lines("%v")(6) is "    llvm.store %t4wt1n, %t4wt1s : i64, !llvm.ptr"
 	WholeDescribed(4, 1).Lines("%v").Last is "    %t4wh1o = arith.cmpi eq, %t4wt1c, %t4wt1n : i64"
 	prefix = "%t" + at + "wt" + order
-	first = "    llvm.store " + prefix + "a, %t" + at + "wa" + order + " : i64, !llvm.ptr"
-	stores = (first, "    llvm.store " + prefix + "n, " + prefix + "s : i64, !llvm.ptr")
+	first = llvmStore + prefix + "a, %t" + at + "wa" + order + " : i64, !llvm.ptr"
+	stores = (first, llvmStore + prefix + "n, " + prefix + "s : i64, !llvm.ptr")
 	places = (Place("wa" + order, 1), Place("wt" + order + "s", 2))
-	count = WholeValues(at).Line("wt" + order + "c", "func.call @strict_text_count(" + text + ") : (f64) -> i64")
+	count = WholeValues(at).Line("wt" + order + "c", "func.call @strict_text_count(" + text + f64I64)
 	ascii = WholeValues(at).Line("wh" + order + "o", "arith.cmpi eq, " + prefix + "c, " + prefix + "n : i64")
 	Measure(text) + places + stores + count + ascii

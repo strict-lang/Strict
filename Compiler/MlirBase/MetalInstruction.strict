@@ -13,6 +13,19 @@ constant Floating = ("==", ">", ">=", "<", "<=")
 constant unordered = ("une", "ule", "ult", "uge", "ugt")
 constant Adding = MetalInstruction("%12 = add nuw i32 %11, %8", true)
 constant Loading = MetalInstruction("%22 = load float, ptr %21, align 4", true)
+constant select = "select"
+constant float = "float"
+constant getelementptr = "getelementptr"
+constant double = "double"
+constant ord = "ord"
+constant uno = "uno"
+constant ptr = "ptr"
+constant load = "load"
+constant starGreaterOpen = "*>("
+constant reinterpretCastDevice = "*reinterpret_cast<device "
+constant call = "call"
+constant fcmp = "fcmp"
+constant icmp = "icmp"
 Cleaned Text
 	Loading.Cleaned is "%22 = load float, ptr %21"
 	MetalInstruction("%8 = call noundef range(i32 0, 1024) i32 @f()", true).Cleaned is "%8 = call noundef  i32 @f()"
@@ -38,7 +51,7 @@ Unwrap(text Text, word Text) Text
 	Unwrap(text.Substring(0, start) + text.Substring(end + 1, text.Length - end - 1), word)
 Words Texts
 	Adding.Words is ("%12", "=", "add", "i32", "%11", "%8")
-	MetalInstruction("%8 = call noundef range(i32 0, 1024) i32 @f()", true).Words is ("%8", "=", "call", "i32", "@f()")
+	MetalInstruction("%8 = call noundef range(i32 0, 1024) i32 @f()", true).Words is ("%8", "=", call, "i32", "@f()")
 	for Cleaned.Replace(",", "").Split(" ")
 		if value is not "" and value is not in Flags
 			value
@@ -68,15 +81,15 @@ Type Text
 	Adding.Type is "i32"
 	MetalInstruction("%9 = icmp eq i64 %5, 4", true).Type is "i1"
 	operation = Operation
-	if operation is in ("icmp", "fcmp")
+	if operation is in (icmp, fcmp)
 		return "i1"
 	arguments = Arguments
 	if operation is in MetalCast.Operations
 		return arguments.Last
-	if operation is in ("getelementptr", "inttoptr")
-		return "ptr"
-	called = operation is "call" then MetalCall(line, isKernel).Type else arguments(0)
-	operation is "select" then arguments(2) else called
+	if operation is in (getelementptr, "inttoptr")
+		return ptr
+	called = operation is call then MetalCall(line, isKernel).Type else arguments(0)
+	operation is select then arguments(2) else called
 Statement Text
 	Adding.Statement is "v12 = (int)(v11 + v8);"
 	Loading.Statement is "v22 = *reinterpret_cast<device float*>(v21);"
@@ -85,7 +98,7 @@ Statement Text
 	operation = Operation
 	if operation is "store"
 		return Stored
-	if operation is "call"
+	if operation is call
 		return MetalCall(line, isKernel).Statement
 	expression = operation is in MetalCast.Operations then MetalCast(Arguments, operation).Expression else Expression
 	expression is "" then "" else MetalValue(Result).Operand("") + " = " + expression + ";"
@@ -95,21 +108,21 @@ Expression Text
 	operation = Operation
 	if operation is in Symbols
 		return Binary(Symbols.Index(operation))
-	if operation is in ("icmp", "fcmp")
-		return operation is "icmp" then Compared else Ordering
-	if operation is "select"
+	if operation is in (icmp, fcmp)
+		return operation is icmp then Compared else Ordering
+	if operation is select
 		return Operand(1, "i1") + " ? " + Operand(3, Arguments.Slice(2, 1).First) + " : " + Operand(5, Arguments(4))
 	if operation is "fneg"
-		return Arguments.First is "float" then "-" + Operand(1, "float") else ""
-	operation is in ("getelementptr", "load") then Memory else ""
+		return Arguments.First is float then "-" + Operand(1, float) else ""
+	operation is in (getelementptr, load) then Memory else ""
 Operand(at Number, type Text) Text
 	Adding.Operand(1, "i32") is "v11"
 	MetalInstruction("%8 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x()", true).Statement is "v8 = (int)strict_lane.x;"
 	MetalInstruction("%5 = sext i32 %4 to i64", true).Statement is "v5 = (long)v4;"
 	MetalInstruction("%5 = sext i32 %4 to i64", true).Type is "i64"
-	MetalInstruction("%17 = getelementptr half, ptr %3, i64 %13", true).Type is "ptr"
-	MetalInstruction("%4 = select i1 %1, float %2, float %3", true).Type is "float"
-	MetalInstruction("%5 = call fastcc float @f(float %4)", true).Type is "float"
+	MetalInstruction("%17 = getelementptr half, ptr %3, i64 %13", true).Type is ptr
+	MetalInstruction("%4 = select i1 %1, float %2, float %3", true).Type is float
+	MetalInstruction("%5 = call fastcc float @f(float %4)", true).Type is float
 	MetalInstruction("%4 = select i1 %1, float %2, float 2.500000e-01", true).Expression is "v1 ? v2 : 2.500000e-01f"
 	arguments = Arguments
 	MetalValue(arguments(at)).Operand(type)
@@ -121,7 +134,7 @@ Binary(symbol Number) Text
 	constant firstUnsigned = 14
 	llvm = Arguments.First
 	type = MetalValue(llvm)
-	if llvm is "double" or type.Type is ""
+	if llvm is double or type.Type is ""
 		return ""
 	prefix = symbol >= firstUnsigned then "(" + type.UnsignedType + ")" else ""
 	"(" + type.Type + ")(" + (prefix + Operand(1, llvm) + " " + Operators(symbol) + " " + prefix + Operand(2, llvm)) + ")"
@@ -144,30 +157,30 @@ Ordering Text
 	left = Operand(2, arguments(1))
 	right = Operand(3, arguments(1))
 	nan = "isnan(" + left + ") || isnan(" + right + ")"
-	if arguments(1) is "double" or predicate is not in Ordered + unordered + "ord" + "uno"
+	if arguments(1) is double or predicate is not in Ordered + unordered + ord + uno
 		return ""
-	if predicate is in ("ord", "uno")
-		return predicate is "ord" then "!(" + nan + ")" else nan
+	if predicate is in (ord, uno)
+		return predicate is ord then "!(" + nan + ")" else nan
 	symbol = Floating(predicate is in Ordered then Ordered.Index(predicate) else unordered.Index(predicate))
 	predicate is in Ordered then left + " " + symbol + " " + right else "!(" + left + " " + symbol + " " + right + ")"
 Memory Text
 	MetalInstruction("%17 = getelementptr half, ptr %3, i64 %13", true).Memory is "(ulong)((long)v3 + (long)v13 * 2)"
 	arguments = Arguments
 	type = MetalValue(arguments(0))
-	if type.Type is "" or arguments(1) is not "ptr"
+	if type.Type is "" or arguments(1) is not ptr
 		return ""
-	if Operation is "load"
-		return "*reinterpret_cast<device " + type.Type + "*>(" + Operand(2, "ptr") + ")"
+	if Operation is load
+		return reinterpretCastDevice + type.Type + starGreaterOpen + Operand(2, ptr) + ")"
 	if arguments.Length is not 5 or type.Bytes is 0
 		return ""
 	offset = " + (long)" + Operand(4, arguments(3)) + " * " + type.Bytes
-	"(ulong)((long)" + Operand(2, "ptr") + offset + ")"
+	"(ulong)((long)" + Operand(2, ptr) + offset + ")"
 Stored Text
 	MetalInstruction("store float %152, ptr %153", true).Stored is "*reinterpret_cast<device float*>(v153) = v152;"
 	MetalInstruction("store i128 %1, ptr %2", true).Stored is ""
 	MetalInstruction("store float %1, float* %2", true).Stored is ""
 	arguments = Arguments
 	type = MetalValue(arguments(0)).Type
-	if type is "" or arguments(2) is not "ptr"
+	if type is "" or arguments(2) is not ptr
 		return ""
-	"*reinterpret_cast<device " + type + "*>(" + Operand(3, "ptr") + ") = " + Operand(1, arguments(0)) + ";"
+	reinterpretCastDevice + type + starGreaterOpen + Operand(3, ptr) + ") = " + Operand(1, arguments(0)) + ";"

@@ -1,5 +1,7 @@
 has release Text
 constant Pruned = PtxPrune("obj/output/Pruned")
+constant ptxFolder = "/ptx"
+constant ptxFiles = "*.ptx"
 Prune(base Text) slow
 	File("obj/output/Pruned/ptx/Kept.ptx").Write("// strict program 1 needs ptx/sm_75/Used,") is not Error
 	File("obj/output/Pruned/ptx/sm_75/Used.ptx").Write("// strict library ptx/sm_75/Used needs ") is not Error
@@ -14,7 +16,7 @@ Prune(base Text) slow
 		if File(Path(base).PathOnly.text + "/" + name + value).Exists is false
 			File(release + "/ptx/" + name + value).Delete
 	needed = Gather
-	for target, path in Directory.Directories(release + "/ptx"), Directory.Files(target, "*.ptx")
+	for target, path in Directory.Directories(release + ptxFolder), Directory.Files(target, ptxFiles)
 		if Stem(path) is not in needed
 			File(path).Delete
 	Clear
@@ -23,13 +25,13 @@ Clear slow
 	File("obj/output/Cleared/ptx/sm_75/Stale.ptx").Write("// strict library ptx/sm_75/Stale needs ") is not Error
 	PtxPrune("obj/output/Cleared").Clear is not Error and Directory.Exists("obj/output/Cleared/ptx") is false
 	PtxPrune("obj/output/Missing").Clear is not Error
-	shared = Directory.Files(release + "/ptx", "shared.*").Length
-	if Directory.Exists(release + "/ptx") and Directory.Files(release + "/ptx", "*.ptx").Length is shared
-		Directory.Delete(release + "/ptx")
+	shared = Directory.Files(release + ptxFolder, "shared.*").Length
+	if Directory.Exists(release + ptxFolder) and Directory.Files(release + ptxFolder, ptxFiles).Length is shared
+		Directory.Delete(release + ptxFolder)
 Gather Texts slow
 	PtxPrune("obj/output/Missing").Gather.Length is 0
 	mutable stems = List(Mutable(Text))
-	for Directory.Files(release + "/ptx", "*.ptx")
+	for Directory.Files(release + ptxFolder, ptxFiles)
 		stems = stems + PtxLibraries(release, "").Traverse(value, ".ptx")
 	stems
 Stem(path Text) Text

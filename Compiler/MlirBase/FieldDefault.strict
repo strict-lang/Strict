@@ -33,9 +33,9 @@ NameParameter(initial VmValue) Text
 	Greets.NameParameter(VmValue.OfNumber(1)) is ""
 	Greets.NameParameter(VmValue.OfText("LaserFighter")) is Greets.ParameterName("LaserFighter")
 	Joins.NameParameter(Pair) is "@dl" + FieldDefault.Hash(Pair to Text)
-	if initial.kind is "Text"
+	if initial.kind is TypeName.Text
 		return ParameterName(initial.text)
-	at = initial.kind is "List" then ParameterLists.Index(initial) else -1
+	at = initial.kind is TypeName.List then ParameterLists.Index(initial) else -1
 	at < 0 then "" else "@dl" + FieldDefault.Hash(initial to Text)
 ParameterLists List(VmValue)
 	Joins.ParameterLists is (Pair)
@@ -46,7 +46,7 @@ ParameterListsOf(methods List(MethodEntry)) List(VmValue)
 	mutable lists = List(Mutable(VmValue))
 	for method, parameter in methods, method.parameters
 		initial = Natives(function.types).Initial(parameter)
-		if initial.kind is "List" and initial is not in lists and TextElements(initial).Length > 0
+		if initial.kind is TypeName.List and initial is not in lists and TextElements(initial).Length > 0
 			lists.Add(initial)
 	lists
 ParameterTexts Texts
@@ -99,5 +99,5 @@ Whole(parameter MemberEntry) Number
 TextElements(literal VmValue) Numbers
 	FieldDefault(TextOps.Joined).TextElements(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfText("a"))) is (1)
 	for literal.items
-		if value.kind is "Text"
+		if value.kind is TypeName.Text
 			index

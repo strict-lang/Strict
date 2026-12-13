@@ -11,6 +11,9 @@ constant singleMantissaRange = 8388608
 constant doubleInfinity = 2047
 constant singleInfinity = 255
 constant biasDifference = 896
+constant falseText = "false"
+constant trueText = "true"
+constant float = "float"
 Type Text
 	MetalValue("i32").Type is "int"
 	MetalValue("double").Type is "ulong"
@@ -26,27 +29,27 @@ Bytes Number
 	text is in Names then Sizes(Names.Index(text)) else 0
 Operand(type Text) Text
 	MetalValue("%13").Operand("i64") is "v13"
-	MetalValue("%common.ret.op.i").Operand("float") is "vcommon_ret_op_i"
+	MetalValue("%common.ret.op.i").Operand(float) is "vcommon_ret_op_i"
 	MetalValue("poison").Operand("i32") is "0"
 	MetalValue("addrspacecast").Operand("ptr") is "@addrspacecast"
 	if text.StartsWith("%")
 		return "v" + text.Substring(1).Replace(".", "_").Replace("-", "_")
-	if text is in ("true", "false", "poison", "undef", "null", "zeroinitializer")
-		return text is in ("true", "false") then text else "0"
+	if text is in (trueText, falseText, "poison", "undef", "null", "zeroinitializer")
+		return text is in (trueText, falseText) then text else "0"
 	text.StartsWith("0x") then FormatHex(type) else Literal(type)
 Literal(type Text) Text
 	MetalValue("-3").Literal("i64") is "((long)-3)"
-	MetalValue("2.500000e-01").Literal("float") is "2.500000e-01f"
+	MetalValue("2.500000e-01").Literal(float) is "2.500000e-01f"
 	MetalValue("1.500000e+00").Literal("double") is "@1.500000e+00"
 	if text is "" or "0123456789-".IndexOf(text(0)) < 0 or type is "double" or MetalValue(type).Type is ""
 		return "@" + text
-	type is "float" then text + "f" else "((" + MetalValue(type).Type + ")" + text + ")"
+	type is float then text + "f" else "((" + MetalValue(type).Type + ")" + text + ")"
 FormatHex(type Text) Text
 	MetalValue("0xH3C00").FormatHex("half") is "as_type<half>((ushort)0x3C00)"
 	MetalValue("0x3FF0000000000000").FormatHex("double") is "0x3FF0000000000000ul"
 	if text.StartsWith("0xH")
 		return "as_type<half>((ushort)0x" + text.Substring(3) + ")"
-	type is "float" then "as_type<float>(" + FloatBits + "u)" else text + "ul"
+	type is float then "as_type<float>(" + FloatBits + "u)" else text + "ul"
 FloatBits Text
 	MetalValue("0x3FF0000000000000").FloatBits is "0x3F800000"
 	MetalValue("0xC160000000000000").FloatBits is "0xCB000000"
