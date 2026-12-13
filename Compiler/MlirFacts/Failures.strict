@@ -29,10 +29,14 @@ IsInside(read InstructionEntry) Boolean
 KnownLength(name Text, at Number) Number
 	Failures(Checks.Knowing.function, Checks.Knowing.position).KnownLength("counted", 3) is 16
 	Failures(Checks.Knowing.function, Checks.Knowing.position).KnownLength("other", 3) is 0
+	if name is in function.kindTable.stores and function.kindTable.stores(name).Length > 1
+		return 0
 	mutable stores = 0
 	for function.method.instructions
 		if value.kind is in Layout.Writers and name is in value.texts
 			stores = stores + 1
+			if stores > 1
+				return 0
 	stored = stores is 1 then KindFacts(function).Store(at, name) else -1
 	entry = stored >= 0 then function.method.instructions(stored) else function.method.instructions(at)
 	isStore = entry.kind is InstructionType.StoreRegisterToVariable

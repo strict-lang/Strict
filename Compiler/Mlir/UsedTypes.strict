@@ -27,12 +27,23 @@ Used List(TypeEntry)
 			types(index)
 Mentioned Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Making).Mentioned.Last is "Strict/Spare"
+	UsedTypes(List(TypeEntry) + Spare, List(EmitFunction) + Making).Mentioned.Last is "Strict/Spare"
 	mutable texts = Signed
-	for function, entry in functions, function.method.instructions
-		if entry.kind is InstructionType.Invoke
-			texts.Add(entry.texts(0))
-			texts.Add(entry.texts(2))
+	for first, second in FunctionCalls, first
+		texts.Add(second)
 	texts
+FunctionCalls List(Texts)
+	UsedTypes(Holding.types, List(EmitFunction) + Making).FunctionCalls.First.Last is "Strict/Spare"
+	for functions
+		CallsOf(value)
+CallsOf(function EmitFunction) Texts
+	UsedTypes(Holding.types, List(EmitFunction) + Making).CallsOf(Making) is ("Strict/Spare")
+	mutable calls = List(Mutable(Text))
+	for function.method.instructions
+		if value.kind is InstructionType.Invoke
+			calls.Add(value.texts(0))
+			calls.Add(value.texts(2))
+	calls.Unique
 Signed Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Signed is ("Strict/Holder", "None")
 	mutable texts = List(Mutable(Text))

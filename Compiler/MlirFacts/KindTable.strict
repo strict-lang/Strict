@@ -2,9 +2,11 @@ has instructions List(InstructionEntry)
 has kinds Texts
 has writers List(Numbers) = List(Numbers)
 has stores Dictionary(Text, Numbers) = Dictionary(Text, Numbers)
+has hasLoop Boolean = true
 constant Empty = KindTable(List(InstructionEntry), List(Text))
 constant CounterCode = EmitFunction.Counter.method.instructions
 constant EmptyStores = Dictionary(("a", List(Number) + 0))
+constant FlatTable = KindTable(CounterCode, List(Text), List(Numbers), Dictionary(Text, Numbers), false)
 Kind(function EmitFunction, store Number) Text
 	Empty.Kind(EmitFunction.Counter, 1) is ""
 	KindTable(CounterCode, ("", "Text")).Kind(EmitFunction.Counter, 1) is "Text"
@@ -21,6 +23,11 @@ Store(function EmitFunction, position Number, name Text) Number
 	if writers.Length is 0 or instructions is not function.method.instructions
 		return -2
 	name is in stores then LastBefore(stores(name), position) else Number.NotFound
+IsLooped(function EmitFunction) Boolean
+	Empty.IsLooped(EmitFunction.Counter)
+	FlatTable.IsLooped(EmitFunction.Counter) is false
+	FlatTable.IsLooped(StepFacts.Listing)
+	hasLoop or instructions is not function.method.instructions
 LastBefore(positions Numbers, position Number) Number
 	Empty.LastBefore((1, 4, 7), 4) is 1
 	Empty.LastBefore((1, 4, 7), 1) is -1

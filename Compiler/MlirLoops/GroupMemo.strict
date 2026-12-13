@@ -71,6 +71,8 @@ Keep(called Texts, register Number) Texts
 	Calling.Keep(List(Text) + "    call", 9)(5) is "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64"
 	GroupMemo(Groups.Norming.function, 7).Keep(List(Text) + "    call", 5) is ("    call")
 	Outside.Keep(List(Text) + "    call", 0) is ("    call")
+	if function.kindTable.IsLooped(function) is false
+		return called
 	begin = function.method.LoopBeginOf(position)
 	isLooped = function.method.instructions(begin).kind is InstructionType.LoopBegin
 	counted = isLooped then StepEntry(function, begin).Collection is "" else false

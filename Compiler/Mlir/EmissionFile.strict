@@ -19,19 +19,21 @@ Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text
 	mutable updated = stored
 	for keys
 		if value is not in updated
-			added.Add(EmissionCache.Separator + value + "\n" + emitted(index))
-			updated = updated.Add(value, emitted(index))
-	if added.Length > 0 and File(path).Append(Text.Combine(added, "")) is Error
-		File(path).Delete
-		return Error("FileNotWritten: " + path)
-	updated
+			added.Add(EmissionCache.Separator + value + "\n")
+			added.Add(emitted(index))
+			updated(value) = emitted(index)
+	added.Length > 0 and File(path).Append(Text.Combine(added, "")) is Error then Failed else updated
+Failed Error slow
+	File(path).Delete
+	Error("FileNotWritten: " + path)
 Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 	Written.Whole(("a", "a"), ("x", "y"))("a") is "x"
 	mutable joined = List(Mutable(Text))
 	mutable current = Dictionary(Text, Text)
 	for keys
 		if value is not in current
-			joined.Add(EmissionCache.Separator + value + "\n" + emitted(index))
-			current = current.Add(value, emitted(index))
+			joined.Add(EmissionCache.Separator + value + "\n")
+			joined.Add(emitted(index))
+			current(value) = emitted(index)
 	WholeFile(path).Write(Text.Combine(joined, ""))
 	current

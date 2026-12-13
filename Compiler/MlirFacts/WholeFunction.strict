@@ -145,6 +145,8 @@ IsInsideLoop(at Number) Boolean
 	Nested.IsLocal("position", 0)
 	Row.IsInsideLoop(9)
 	Row.IsInsideLoop(20) is false
+	if function.kindTable.IsLooped(function) is false
+		return false
 	for at
 		if function.method.instructions(index).kind is InstructionType.LoopBegin and function.method.LoopEndOf(index) > at
 			return true

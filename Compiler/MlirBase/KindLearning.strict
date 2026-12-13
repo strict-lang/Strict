@@ -8,11 +8,13 @@ Indexed EmitFunction
 	isLarge = function.method.instructions.Length >= 64
 	writers = isLarge then Writers else List(Numbers)
 	stores = isLarge then Stores else Dictionary(Text, Numbers)
+	mutable isLooped = false
 	mutable learned = List(Mutable(Text))
 	for function.method.instructions
 		isStore = value.kind is in (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
+		isLooped = isLooped or value.kind is InstructionType.LoopBegin
 		learned.Add(isStore then Learn(learned, index, writers, stores) else "")
-	EmitFunction(function, kindTable = KindTable(function.method.instructions, learned, writers, stores))
+	EmitFunction(function, kindTable = KindTable(function.method.instructions, learned, writers, stores, isLooped))
 Writers List(Numbers)
 	Graded.Writers.Length > 0
 	steps = function.method.instructions

@@ -23,12 +23,13 @@ Member Text
 	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Borrowed), 3).Member is ""
 	HandGiving(Giving.function, 4).Member is ""
 	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Laned), 7).Member is "shapes"
-	entry = function.method.instructions(position)
-	if entry.kind is not InstructionType.Invoke or WholeFunction(function).IsInsideLoop(position)
+	if function.method.instructions(position).kind is not InstructionType.Invoke
 		return ""
 	callees = CalleeGraph(function.types).Call(function, position)
 	consumed = callees.Length > 0 then GivenSlot(callees.First, 0).Consumed else ""
-	consumed is "" then "" else IsFresh(GivenSlot(function, position).Holder) and IsEnding(consumed) then consumed else ""
+	if consumed is "" or WholeFunction(function).IsInsideLoop(position)
+		return ""
+	IsFresh(GivenSlot(function, position).Holder) and IsEnding(consumed) then consumed else ""
 IsFresh(name Text) Boolean
 	Giving.IsFresh("system")
 	Giving.IsFresh("") is false
@@ -99,11 +100,9 @@ IsRebuilt(at Number, consumed Text) Boolean
 		if (source.texts.Length > 0 then source.texts(0) is consumed else false) and source.kind is not InstructionType.Invoke
 			return false
 	true
-Give Texts
-	Giving.Give.Last is "    func.call @strict_list_give(%t7gh, %t7go, %p0, %t7gs) : (f64, i64, f64, i1) -> ()"
-	Giving.Give(1) is "    %t7go = arith.constant 0 : i64"
-	HandGiving(Giving.function, 4).Give.Length is 0
-	member = Member
+GiveFor(member Text) Texts
+	Giving.GiveFor("shapes") is Giving.Give
+	Giving.GiveFor("").Length is 0
 	if member is ""
 		return List(Text)
 	temp = "%t" + position + "g"
@@ -116,11 +115,20 @@ Give Texts
 	names = (temp + "h", temp + "o", isSelf then "%p0" else "%zero", temp + "s")
 	call = "    func.call @strict_list_give(" + Text.Combine(names, ", ") + ") : (f64, i64, f64, i1) -> ()"
 	(List(Text) + function.Load(temp + "h", "%v_" + GivenSlot(function, position).Holder) + offset) + given + call
+Give Texts
+	Giving.Give.Last is "    func.call @strict_list_give(%t7gh, %t7go, %p0, %t7gs) : (f64, i64, f64, i1) -> ()"
+	Giving.Give(1) is "    %t7go = arith.constant 0 : i64"
+	HandGiving(Giving.function, 4).Give.Length is 0
+	GiveFor(Member)
+TakenFor(member Text) Texts
+	Giving.TakenFor("shapes") is Giving.Taken
+	Giving.TakenFor("").Length is 0
+	taken = "    %t" + position + "gt = func.call @strict_list_taken() : () -> f64"
+	member is "" then List(Text) else List(Text) + taken
 Taken Texts
 	Giving.Taken is List(Text) + "    %t7gt = func.call @strict_list_taken() : () -> f64"
 	HandGiving(Giving.function, 4).Taken.Length is 0
-	taken = "    %t" + position + "gt = func.call @strict_list_taken() : () -> f64"
-	Member is "" then List(Text) else List(Text) + taken
+	TakenFor(Member)
 Site Number
 	HandGiving(Giving.function, 11).Site is 7
 	HandGiving(Giving.function, 5).Site is -1

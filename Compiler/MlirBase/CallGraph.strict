@@ -38,14 +38,7 @@ HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 	MethodEntry(Running, instructions = Lined).instructions.First.line is 5
 	Graph.HashTypes(Shifted)("A.Run") is Graph.HashTypes(Types)("A.Run")
 	Graph.HashTypes(Returning)("B.Go") is not Graph.HashTypes(Types)("B.Go")
-	mutable hashed = Dictionary(Text, Number)
-	for type, method in types, type.methods
-		key = Key(type, method)
-		earlier = (key is in hashed then hashed(key) else 0) + HashCode(Header(method)).number
-		summed = Hashes(method.instructions)
-		wide = HashCode(summed).number * Closures.Shift + HashCode(summed.Reverse).number
-		hashed = hashed.set(key, (earlier + wide % Closures.Limit) % Closures.Limit)
-	hashed
+	CallIndex(types).HashTypes
 Mark(hashed Dictionary(Text, Number), marks Dictionary(Text, Number)) Dictionary(Text, Number)
 	Graph.Mark(Graph.hashes, Dictionary(("B.Go", 5)))("B.Go") is (Graph.hashes("B.Go") + 5) % Closures.Limit
 	Graph.Mark(Graph.hashes, Dictionary(("C.Do", 5))).Length is 2
@@ -60,10 +53,7 @@ Header(method MethodEntry) Text
 	method.Name + "(" + (method.parameters to Text) + ")" + method.returnType
 Call(types List(TypeEntry)) Dictionary(Text, Text)
 	Graph.Call(Types)("A.Run") is ",B.Go"
-	mutable called = Dictionary(Text, Text)
-	for type, method in types, type.methods
-		called = Join(Key(type, method), Targets(method), called)
-	called
+	CallIndex(types).Call
 Callers(called Dictionary(Text, Text)) Dictionary(Text, Text)
 	Graph.Callers(Graph.callees)("B.Go") is ",A.Run"
 	Graph.Callers(Dictionary(("A.Run", ",B.Go,B.Go")))("B.Go") is ",A.Run,A.Run"

@@ -82,7 +82,8 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 		return Destined(function, position).Aim(entry, NativeCalls(function, position).Emit(entry, type, helper))
 	compiled = Destined(function, position).Aim(entry, Compile(entry, decoder, type, count))
 	giving = HandGiving(function, position)
-	giving.Give + GroupMemo(function, position).Keep(compiled, entry.payload(0)) + giving.Taken
+	member = giving.Member
+	giving.GiveFor(member) + GroupMemo(function, position).Keep(compiled, entry.payload(0)) + giving.TakenFor(member)
 Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Number) Texts
 	ShapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), Hash).First.Length is 35
 	Text.Combine(Calls(Shapes, 3).Print(InstructionEntry.Print("Hi"))).Length is 128

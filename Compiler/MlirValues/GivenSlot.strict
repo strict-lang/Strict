@@ -107,6 +107,9 @@ Taken Texts
 Consumed Text
 	Given.Consumed is "shapes"
 	GivenSlot(Structs.Collector.function, 0).Consumed is ""
+	GivenSlot(EmitFunction(Types, StepFacts.Doubling.type, Living), 0).Consumed is ""
+	if function.type.members.Length is 0
+		return ""
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and GivenSlot(function, index).Member is not ""
 			return GivenSlot(function, index).Member
