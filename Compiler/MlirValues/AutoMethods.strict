@@ -25,6 +25,13 @@ constant Lanes = TypeEntry(
 )
 constant laned = AutoMethods(EmitFunction(Sample.function.types + Lanes, Lanes, Sample.function.method))
 constant pairSignature = " : (f64, (f64) -> f64, (f64) -> f64) -> f64"
+constant f64F64F64 = ") : (f64, f64) -> f64"
+constant funcCall = " = func.call @"
+constant strictListText = "strict_list_text_"
+constant skip = "skip"
+constant strictAutomatic = "strict_automatic_"
+constant closeBrace = "  }"
+constant valueF64F64 = "(%value: f64) -> f64 {"
 Functions Texts
 	Sample.Functions.First.StartsWith("  func.func private @strict_automatic_")
 	Text.Combine(Sample.Functions).IndexOf("@strict_automatic_list_list_") > 0
@@ -44,20 +51,20 @@ Collection(symbol Text) Texts
 	Sample.Collection("Shape").Length is 5
 	Sample.Collection("list_Shape").First is "  func.func private @strict_automatic_list_list_Shape(%value: f64) -> f64 {"
 	Sample.Collection("list_Shape")(1) is "    %converter = func.constant @strict_automatic_list_Shape : (f64) -> f64"
-	header = "  func.func private @strict_automatic_list_" + symbol + "(%value: f64) -> f64 {"
-	converter = Memory(function, 0).Constant("%converter", "strict_automatic_" + symbol, Converting)
+	header = "  func.func private @strict_automatic_list_" + symbol + valueF64F64
+	converter = Memory(function, 0).Constant("%converter", strictAutomatic + symbol, Converting)
 	constant call = "    %result = func.call @strict_list_text_mapped(%value, %converter) : (f64, (f64) -> f64) -> f64"
-	(header, converter, call, "    return %result : f64", "  }")
+	(header, converter, call, "    return %result : f64", closeBrace)
 Hash(symbol Text) Texts
 	Sample.Hash("Shape").First is "  func.func private @strict_hash_Shape(%value: f64) -> i64 {"
 	header = "  func.func private @strict_hash_" + symbol + "(%value: f64) -> i64 {"
 	text = "    %text = func.call @strict_automatic_" + symbol + "(%value) : (f64) -> f64"
-	(header, text, "    %hash = func.call @strict_hash_text(%text) : (f64) -> i64", "    return %hash : i64", "  }")
+	(header, text, "    %hash = func.call @strict_hash_text(%text) : (f64) -> i64", "    return %hash : i64", closeBrace)
 Function(type TypeEntry) Texts
 	shaped.Length is 24 and shaped.First is "  func.func private @strict_automatic_Shape(%value: f64) -> f64 {"
 	Text.Combine(Sample.Function(stating)).IndexOf("@skip") is -1
 	name = function.Escape(Helpers(function, 0).KindName(type.Name))
-	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + "(%value: f64) -> f64 {") + Prologue
+	mutable lines = List(Text) + ("  func.func private @strict_automatic_" + name + valueF64F64) + Prologue
 	mutable count = 0
 	for Traits(function.types).Order(type)
 		member = Member(type, value, index, count)
@@ -110,25 +117,25 @@ Wrap(text Text, slot Number, parens Numbers) Texts
 	for parens(0) + parens(1)
 		next = prefix + (index < parens(0) then "o" + index else "c" + (index - parens(0)))
 		pair = index < parens(0) then prefix + "p, " + current else current + ", " + prefix + "q"
-		lines = lines + ("    " + next + " = func.call @strict_text_concat(" + pair + ") : (f64, f64) -> f64")
+		lines = lines + (IrText.Indent + next + " = func.call @strict_text_concat(" + pair + f64F64F64)
 		current = next
 	lines
 Parenthesis(target Text, side Text) Texts
 	Sample.Parenthesis("%w0p", "open").Last is "    %w0p = func.call @strict_text_constant(%w0pc) : (!llvm.ptr) -> f64"
-	address = "    " + target + "c = llvm.mlir.addressof @strict_" + side + "_paren_text : !llvm.ptr"
-	(address, "    " + target + " = func.call @strict_text_constant(" + target + "c) : (!llvm.ptr) -> f64")
+	address = IrText.Indent + target + "c = llvm.mlir.addressof @strict_" + side + "_paren_text : !llvm.ptr"
+	(address, IrText.Indent + target + " = func.call @strict_text_constant(" + target + "c) : (!llvm.ptr) -> f64")
 IsSkipped(kind Text) Boolean
 	Sample.IsSkipped("Logger")
 	Sample.IsSkipped("Dictionary(Number, Missing)")
 	Sample.IsSkipped("Dictionary(Text, Number)") is false
 	pair = Layout(function).Pair(kind)
-	"skip" is in (pair.Length is 0 then List(Text) + Conversion(kind) else (Converter(pair(0)), Converter(pair(1))))
+	skip is in (pair.Length is 0 then List(Text) + Conversion(kind) else (Converter(pair(0)), Converter(pair(1))))
 Add(count Number, text Text, loaded Text, kind Text) Text
 	Sample.Add(0, "%x0", "%v", "Number") is "    %l1 = func.call @strict_list_add(%l0, %x0) : (f64, f64) -> f64"
 	Sample.Add(1, "%x1", "%v", "Shape").IndexOf("@strict_list_add_set(%l1, %x1, %v)") > 0
-	target = "    %l" + (count + 1) + " = func.call @"
+	target = "    %l" + (count + 1) + funcCall
 	if Layout(function).Represent(kind) is in ("Number", "Boolean", "Character")
-		return target + "strict_list_add(%l" + count + ", " + text + ") : (f64, f64) -> f64"
+		return target + "strict_list_add(%l" + count + ", " + text + f64F64F64
 	target + "strict_list_add_set(%l" + count + ", " + text + ", " + loaded + ") : (f64, f64, f64) -> f64"
 Convert(target Text, kind Text, loaded Text) Texts
 	Sample.Convert("%x", "Text", "%v").Length is 0
@@ -145,7 +152,7 @@ Pairs(target Text, kind Text, loaded Text) Texts
 	pair = layout.Pair(kind)
 	memory = Memory(function, 0)
 	runtime = MethodBodies.Pair(layout.Represent(kind)).Length > 0 then "strict_pair_text(" else "strict_pairs_text("
-	call = "    " + target + " = func.call @" + runtime + loaded + ", " + target + "k, " + target + "v)"
+	call = IrText.Indent + target + funcCall + runtime + loaded + ", " + target + "k, " + target + "v)"
 	key = memory.Constant(target + "k", Converter(pair(0)), Converting)
 	(key, memory.Constant(target + "v", Converter(pair(1)), Converting), call + pairSignature)
 Converter(kind Text) Text
@@ -154,22 +161,22 @@ Converter(kind Text) Text
 	conversion = Conversion(kind)
 	conversion is "" then "strict_text_itself" else conversion
 ElementConversion(kind Text) Text
-	Sample.ElementConversion("List(Logger)") is "skip"
+	Sample.ElementConversion("List(Logger)") is skip
 	Sample.ElementConversion("List(Shape)") is "strict_automatic_list_Shape"
 	Sample.ElementConversion("List(List(Text))") is "strict_list_text_lists_text"
 	AutoMethods(PairSlots.Sample.function).ElementConversion("List(Pairing)") is "strict_list_text_two"
 	Sample.ElementConversion("List(Boolean)") is "strict_list_text_boolean"
 	inner = Conversion(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
 	if inner is in ("strict_list_text_text", "strict_list_text_number")
-		return inner.Replace("strict_list_text_", "strict_list_text_lists_")
+		return inner.Replace(strictListText, "strict_list_text_lists_")
 	if inner is in ("strict_two_text", "strict_boolean_text", "strict_character_text")
-		return inner.Replace("_text", "").Replace("strict_", "strict_list_text_")
-	inner.StartsWith("strict_automatic_") then inner.Replace("strict_automatic_", "strict_automatic_list_") else "skip"
+		return inner.Replace("_text", "").Replace("strict_", strictListText)
+	inner.StartsWith(strictAutomatic) then inner.Replace(strictAutomatic, "strict_automatic_list_") else skip
 Conversion(kind Text) Text
 	Sample.Conversion("Text") is ""
 	Sample.Conversion("Number") is "strict_number_text"
 	Sample.Conversion("Shape") is "strict_automatic_Shape"
-	Sample.Conversion("Logger") is "skip"
+	Sample.Conversion("Logger") is skip
 	Sample.Conversion("Float32") is "strict_number_text"
 	represented = Layout(function).Represent(kind)
 	if represented is "Text"
@@ -180,4 +187,4 @@ Conversion(kind Text) Text
 	represented.StartsWith("List(") then ElementConversion(represented) else Structure(represented)
 Structure(kind Text) Text
 	Sample.Structure("Shape") is "strict_automatic_Shape"
-	Equality(function, 0).IsKnown(kind) then "strict_automatic_" + function.Escape(kind) else "skip"
+	Equality(function, 0).IsKnown(kind) then strictAutomatic + function.Escape(kind) else skip

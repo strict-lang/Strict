@@ -54,6 +54,7 @@ constant Looked = FlatSlots(EmitFunction((Tripling, Summing), Tripling, Zed, typ
 constant Wide = TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry(Numbers, Bits = 64), List(MethodEntry))
 constant sampleKinds = PackedKinds(Sample.function, Sample.position)
 constant sampleShapes = KindShapes(Sample.function)
+constant number0F64 = ".0 : f64"
 Constrain(type TypeEntry) Number
 	sampleShapes.Count("Tripling") is 3 and sampleShapes.Count("Strict/Math/Tripling") is 3
 	sampleKinds.FlatHelper(Reading, "Tripling", "Sum") is ""
@@ -108,7 +109,7 @@ Append(entry InstructionEntry, fallback SpanListing) Texts
 		return fallback.Append(entry)
 	written = PairSlots(function, position).Write(entry.texts(0))
 	temp = "%t" + position
-	index = "    " + temp + "k = arith.constant " + written + ".0 : f64"
+	index = IrText.Indent + temp + "k = arith.constant " + written + number0F64
 	set = "    func.call @strict_flat_set(" + temp + "f, " + temp + "k, " + temp + "e) : (f64, f64, f64) -> ()"
 	Start(count, written, "%v_" + entry.texts(0)) + index + function.Load(temp + "e", "%r" + entry.payload(0)) + set
 Start(count Number, written Number, slot Text) Texts
@@ -123,8 +124,8 @@ Start(count Number, written Number, slot Text) Texts
 	temp = "%t" + position
 	if written > 0
 		return List(Text) + function.Load(temp + "f", slot)
-	counted = "    " + temp + "n = arith.constant " + count + ".0 : f64"
-	created = Destined(function, position).Start(temp, slot.Replace("%v_", ""))
+	counted = IrText.Indent + temp + "n = arith.constant " + count + number0F64
+	created = Destined(function, position).Start(temp, slot.Replace(IrText.ValuePrefix, ""))
 	(List(Text) + counted) + created + function.Store(temp + "f", slot)
 Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	sampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline2_elements"), 0)
@@ -143,7 +144,7 @@ Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	if loaded.kind is InstructionType.LoadVariableToRegister and Pack(loaded.texts(0)) > 0
 		return instances.Construct(entry, typeName)
 	temp = "%t" + position
-	converted = "    " + temp + "f = func.call @" + Converter(writer) + "(" + temp + "l) : (f64) -> f64"
+	converted = IrText.Indent + temp + "f = func.call @" + Converter(writer) + "(" + temp + "l) : (f64) -> f64"
 	(function.Load(temp + "l", "%r" + argument), converted, function.Store(temp + "f", "%r" + entry.payload(0)))
 Converter(writer Number) Text
 	sampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "to", "Strict/Text"), List(Number), 0), 0)
@@ -168,7 +169,7 @@ Default(kind Text, initial VmValue, slot Text, suffix Text) Texts
 	if KindShapes(function).FlatKind(kind) is not "Flat"
 		return built
 	temp = "%t" + position + suffix
-	converted = "    " + temp + "f = func.call @strict_flat_from_list(" + temp + "fl) : (f64) -> f64"
+	converted = IrText.Indent + temp + "f = func.call @strict_flat_from_list(" + temp + "fl) : (f64) -> f64"
 	built + function.Load(temp + "fl", slot) + converted + function.Store(temp + "f", slot)
 Fetch(entry InstructionEntry, fallback SpanListing) Texts
 	sampleKinds.FlatHelper(Construction, "Tripling", "Z") is ""
@@ -180,6 +181,7 @@ Fetch(entry InstructionEntry, fallback SpanListing) Texts
 	if StepEntry(function, position).IsFlatRead(entry) is false
 		return fallback.EmitIndex(entry)
 	temp = "%t" + position
-	read = "    " + temp + "x = func.call @strict_flat_at(" + temp + "l, " + temp + "i) : (f64, f64) -> f64"
-	loads = (function.Load(temp + "l", "%v_" + entry.texts(0)), function.Load(temp + "i", "%r" + entry.payload(1)))
+	read = IrText.Indent + temp + "x = func.call @strict_flat_at(" + temp + "l, " + temp + "i) : (f64, f64) -> f64"
+	variable = IrText.ValuePrefix + entry.texts(0)
+	loads = (function.Load(temp + "l", variable), function.Load(temp + "i", "%r" + entry.payload(1)))
 	loads + read + function.Store(temp + "x", "%r" + entry.payload(0))

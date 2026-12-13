@@ -4,6 +4,7 @@ constant CounterType = TypeEntry(ForeignCall.Counter.Name, ForeignCall.Counter.m
 constant NewCounter = InstructionEntry.Invoke(2, (CounterType.Name, "from", CounterType.Name, "left", "right"), (0, 1), -1)
 constant Counting = EmitFunction(List(TypeEntry) + CounterType, CounterType, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 10), InstructionEntry.LoadNumber(1, 5), NewCounter)))
 constant Counted = CallLoads(Counting, 2)
+constant listCharacter = "List(Character)"
 Loads(entry InstructionEntry, type TypeEntry) Texts
 	CallLoads(Calls.Shapes, 2).Loads(Calls.Area, Calls.AreaShape).Length is 1
 	temps = Temps(position)
@@ -33,13 +34,13 @@ Argument(entry InstructionEntry, type TypeEntry, number Number) Text
 	converted = Memory(function, position).Call(Temps(position).Temp("a" + number), helper, List(Text) + raw)
 	function.Load(raw, "%r" + register) + Character.NewLine + converted
 Helper(kind Text, wanted Text, represented Text, owner Text) Text
-	Counted.Helper("Text", "Character", "Character", "List(Character)") is "strict_text_character"
-	Counted.Helper("Text", "List(Character)", "List(Character)", "Spelled") is "strict_text_list"
-	Counted.Helper("Text", "List(Character)", "List(Character)", "Text") is ""
+	Counted.Helper(TypeName.Text, "Character", "Character", listCharacter) is "strict_text_character"
+	Counted.Helper(TypeName.Text, listCharacter, listCharacter, "Spelled") is "strict_text_list"
+	Counted.Helper(TypeName.Text, listCharacter, listCharacter, TypeName.Text) is ""
 	Counted.Helper("List(Number)", "Texts", "List(Text)", "Any") is "strict_list_texts"
 	Counted.Helper("Number", "Number", "Number", "Any") is ""
-	if kind is "Text" and owner is "List(Character)" and wanted is in ("Character", "Generic")
+	if kind is TypeName.Text and owner is listCharacter and wanted is in ("Character", "Generic")
 		return "strict_text_character"
-	if kind is "Text" and wanted is "List(Character)" and owner is not "Text"
+	if kind is TypeName.Text and wanted is listCharacter and owner is not TypeName.Text
 		return "strict_text_list"
 	kind is "List(Number)" and represented is "List(Text)" then "strict_list_texts" else ""

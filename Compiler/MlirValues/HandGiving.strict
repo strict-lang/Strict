@@ -48,7 +48,7 @@ IsMade(at Number, name Text) Boolean
 	if (writer < 0 then false else steps(writer).kind is InstructionType.Invoke) is false
 		return false
 	made = steps(writer)
-	if made.texts(1) is "from"
+	if made.texts(1) is Implicit.From
 		return made.texts(0) is steps(position).texts(0)
 	instance = PayloadDecoder(made).Instance
 	receiver = instance < 0 then Number.NotFound else kinds.Writer(writer, instance)
@@ -90,7 +90,7 @@ IsRebuilt(at Number, consumed Text) Boolean
 	steps = function.method.instructions
 	step = steps(at)
 	built = step.kind is InstructionType.Invoke then step.texts else ("", "")
-	if built(1) is not "from" or built(0) is not steps(position).texts(0)
+	if built(1) is not Implicit.From or built(0) is not steps(position).texts(0)
 		return false
 	kinds = KindFacts(function)
 	for PayloadDecoder(step).Arguments
@@ -106,10 +106,10 @@ GiveFor(member Text) Texts
 		return List(Text)
 	temp = "%t" + position + "g"
 	owner = function.TypeOf(TypeEntry.ShortName(function.method.instructions(position).texts(0)))
-	offset = "    " + temp + "o = arith.constant " + Embedded(function).Offset(owner, member) + " : i64"
+	offset = IrText.Indent + temp + "o = arith.constant " + Embedded(function).Offset(owner, member) + " : i64"
 	isSelf = function.type.Name is owner.Name and Structs(function, 0).Consumes(0)
-	same = "    " + temp + "s = arith.cmpf oeq, " + temp + "d, %p0 : f64"
-	flag = "    " + temp + "s = arith.constant false"
+	same = IrText.Indent + temp + "s = arith.cmpf oeq, " + temp + "d, %p0 : f64"
+	flag = IrText.Indent + temp + "s = arith.constant false"
 	given = isSelf then (function.Load(temp + "d", "%structDestination"), same) else List(Text) + flag
 	names = (temp + "h", temp + "o", isSelf then "%p0" else "%zero", temp + "s")
 	call = "    func.call @strict_list_give(" + Text.Combine(names, ", ") + ") : (f64, i64, f64, i1) -> ()"
@@ -135,7 +135,7 @@ Site Number
 	steps = function.method.instructions
 	for position
 		at = position - 1 - index
-		if steps(at).kind is InstructionType.Invoke then steps(at).texts(1) is not "from" else false
+		if steps(at).kind is InstructionType.Invoke then steps(at).texts(1) is not Implicit.From else false
 			return HandGiving(function, at).Member is "" then Number.NotFound else at
 	Number.NotFound
 Released Texts
@@ -147,4 +147,4 @@ Released Texts
 		return List(Text)
 	old = "%t" + position + "go"
 	dead = "    func.call @strict_rc_dead(" + old + ", " + Dying(function, position).Survivor + ") : (f64, f64) -> ()"
-	(function.Load(old, "%v_" + GivenSlot(function, site).Holder), dead)
+	(function.Load(old, IrText.ValuePrefix + GivenSlot(function, site).Holder), dead)

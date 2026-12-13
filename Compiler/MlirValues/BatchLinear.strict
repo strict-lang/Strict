@@ -14,6 +14,8 @@ constant scaledProduct = (InstructionEntry.Named(InstructionType.LoadVariableToR
 constant scaledFloor = (InstructionEntry.Invoke(7, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 4), InstructionEntry.LoadNumber(2, -4))
 constant Scaling = Indexed + scaledStep + scaledProduct + scaledFloor + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 9))
 constant Scaled = BatchLinear(EmitFunction(Paired.function, method = MethodEntry(Paired.function.method, instructions = Scaling)), 2)
+constant linear = "%linear"
+constant linearBase = "%linearBase"
 IsLinear Boolean
 	BatchLinear(LoopSamples.Paired, 2).IsLinear is false
 	Paired.IsLinear
@@ -43,15 +45,15 @@ Write(at Number) Number
 		return WholeValues(at).IsWhole(PayloadDecoder(entry).Value(1)) then 0 else Number.NotFound
 	entry.kind is InstructionType.Invoke then Floor(at, entry) else Arithmetic(at, entry)
 Variable(at Number, name Text) Number
-	Paired.Variable(3, "index") is 1
-	Paired.Variable(3, "value") is 1
+	Paired.Variable(3, Implicit.Index) is 1
+	Paired.Variable(3, Implicit.Value) is 1
 	Negative.Variable(4, "count") is 0
 	Paired.Variable(3, "other") is -1
 	Scaled.Variable(8, "step") is 0
 	stored = KindFacts(function).Store(at, name)
 	if stored > position
 		return Slope(stored, function.method.instructions(stored).payload(0))
-	name is in ("index", "value") then 1 else name is in GpuCheck(function, position).Free then 0 else -1
+	name is in (Implicit.Index, Implicit.Value) then 1 else name is in GpuCheck(function, position).Free then 0 else -1
 Arithmetic(at Number, entry InstructionEntry) Number
 	Paired.Arithmetic(6, InstructionEntry.Binary(InstructionType.Divide, (3, 3, 4))) is 3
 	Paired.Arithmetic(6, InstructionEntry.Binary(InstructionType.Add, (3, 3, 4))) is 0
@@ -125,15 +127,15 @@ IsAlignedConstant(at Number, entry InstructionEntry) Boolean
 	number = PayloadDecoder(entry).Value(1)
 	WholeValues(at).IsWhole(number) and number.number % 4 is 0
 IsAlignedVariable(at Number, name Text) Boolean
-	Paired.IsAlignedVariable(3, "index")
-	Paired.IsAlignedVariable(3, "value")
+	Paired.IsAlignedVariable(3, Implicit.Index)
+	Paired.IsAlignedVariable(3, Implicit.Value)
 	Negative.IsAlignedVariable(4, "count")
 	Paired.IsAlignedVariable(3, "input") is false
 	Scaled.IsAlignedVariable(8, "step")
 	stored = KindFacts(function).Store(at, name)
 	if stored > position
 		return IsAligned(stored, function.method.instructions(stored).payload(0))
-	name is in ("index", "value") or name is in Parameters
+	name is in (Implicit.Index, Implicit.Value) or name is in Parameters
 IsDivisor(at Number, register Number) Boolean
 	Negative.IsDivisor(6, 3)
 	Paired.IsDivisor(6, 3) is false
@@ -171,15 +173,15 @@ Guard Texts
 	mutable lines = Defaults
 	for Parameters
 		lines = lines + EmitGuard(value, index)
-	ready = Parameters.Length is 0 then "%linearBase" else "%linear" + (Parameters.Length - 1)
+	ready = Parameters.Length is 0 then linearBase else linear + (Parameters.Length - 1)
 	lines + ("    cf.cond_br " + ready + ", ^linearStart, ^scalarLoadStart")
 EmitGuard(name Text, at Number) Texts
 	Negative.EmitGuard("count", 1).First is "    %linear1Rest = arith.andi %e_count, %linearMask : i64"
 	Negative.EmitGuard("count", 0).Last is "    %linear0 = arith.andi %linearBase, %linear0Valid : i1"
-	prefix = "%linear" + at
-	previous = at is 0 then "%linearBase" else "%linear" + (at - 1)
-	rest = "    " + prefix + "Rest = arith.andi %e_" + name + ", %linearMask : i64"
-	aligned = "    " + prefix + "Aligned = arith.cmpi eq, " + prefix + "Rest, %linearZero : i64"
-	positive = "    " + prefix + "Positive = arith.cmpi sgt, %e_" + name + ", %linearZero : i64"
-	valid = "    " + prefix + "Valid = arith.andi " + prefix + "Aligned, " + prefix + "Positive : i1"
-	(rest, aligned, positive, valid, "    " + prefix + " = arith.andi " + previous + ", " + prefix + "Valid : i1")
+	prefix = linear + at
+	previous = at is 0 then linearBase else linear + (at - 1)
+	rest = IrText.Indent + prefix + "Rest = arith.andi %e_" + name + ", %linearMask : i64"
+	aligned = IrText.Indent + prefix + "Aligned = arith.cmpi eq, " + prefix + "Rest, %linearZero : i64"
+	positive = IrText.Indent + prefix + "Positive = arith.cmpi sgt, %e_" + name + ", %linearZero : i64"
+	valid = IrText.Indent + prefix + "Valid = arith.andi " + prefix + "Aligned, " + prefix + "Positive : i1"
+	(rest, aligned, positive, valid, IrText.Indent + prefix + " = arith.andi " + previous + ", " + prefix + "Valid : i1")

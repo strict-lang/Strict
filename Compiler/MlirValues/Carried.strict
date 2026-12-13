@@ -43,6 +43,7 @@ constant selfing = Carried(
 		)
 	)
 )
+constant conditional = "conditional"
 IsCarried(name Text) Boolean
 	Carrying.IsCarried("kept") and leaking.IsCarried("kept") is false and Copied.IsCarried("kept") is false
 	Branching.IsCarried("kept") and Branching.IsCarried("conditional0") is false
@@ -60,7 +61,7 @@ IsPlain(name Text) Boolean
 	Carrying.IsPlain("listResult0") is false and Carrying.IsPlain("index") is false
 	Mixed.IsCarried("kept") and Mixed.IsCarried("count") is false and Reading.IsCarried("kept")
 	escaping.IsCarried("kept") is false and Looping.IsCarried("kept") is false and Summed.IsCarried("kept") is false
-	isTemporary = name is in Ownership.Temporaries or name.StartsWith("listResult") or name.StartsWith("conditional")
+	isTemporary = name is in Ownership.Temporaries or name.StartsWith("listResult") or name.StartsWith(conditional)
 	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
 	(isTemporary or isOuter) is false
 IsKeptRead(at Number, name Text, depth Number) Boolean
@@ -91,7 +92,7 @@ IsBack(target Text, name Text, depth Number) Boolean
 	Branching.IsBack("conditional0", "kept", 0) and Branching.IsBack("kept", "kept", 0)
 	Branching.IsBack("conditional0", "other", 0) is false and Branching.IsBack("other", "kept", 0) is false
 	Reading.IsKeptRead(4, "kept", 0) and Summed.IsKeptValue(4, 5, Kept, 0) is false
-	if target is name or target.StartsWith("conditional") is false
+	if target is name or target.StartsWith(conditional) is false
 		return target is name
 	for function.method.instructions
 		if value.kind is InstructionType.LoadVariableToRegister and value.texts(0) is target
@@ -110,10 +111,10 @@ IsKeptValue(at Number, register Number, allowed Texts, depth Number) Boolean
 	loaded = entry.kind is InstructionType.LoadVariableToRegister then entry.texts(0) else ""
 	if loaded is "" or loaded is in allowed
 		return loaded is not ""
-	(isOwner is false or loaded.StartsWith("conditional")) and IsHeld(loaded, allowed + loaded, depth)
+	(isOwner is false or loaded.StartsWith(conditional)) and IsHeld(loaded, allowed + loaded, depth)
 IsHeld(local Text, allowed Texts, depth Number) Boolean
 	Branching.IsHeld("conditional0", Kept + "conditional0", 0) and leaking.IsHeld("last", Kept, 0) is false
-	if local.StartsWith("conditional") is false and IsPlain(local) is false
+	if local.StartsWith(conditional) is false and IsPlain(local) is false
 		return false
 	for function.method.instructions
 		if value.kind is InstructionType.StoreRegisterToVariable and value.texts(0) is local

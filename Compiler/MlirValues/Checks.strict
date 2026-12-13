@@ -66,6 +66,8 @@ constant FirstNumbering = EmitFunction(List(TypeEntry), EmitFunction.Shape, Flat
 constant givenRows = Checks(EmitFunction(StepFacts.Doubling, safeCalls = Dictionary((Failures.Given + "Rows_Doubled_1", 1))), 2)
 constant doublingFailures = Failures(Doubling.function, Doubling.position)
 constant knowingFailures = Failures(Knowing.function, Knowing.position)
+constant cfBrBb = "    cf.br ^bb"
+constant bbText = "^bb"
 Emitted Texts
 	FlatRead.Emitted is ("    cf.br ^bb3")
 	Returning.Emitted.Index("    cf.cond_br %t1k, ^bb1e, ^bb2") is 2
@@ -76,9 +78,9 @@ Emitted Texts
 	if function.FastLoop >= 0
 		return List(Text)
 	if Failures(function, position).IsSafeRead or Failures(function, position).IsInfallible
-		return List(Text) + ("    cf.br ^bb" + (position + 1))
+		return List(Text) + (cfBrBb + (position + 1))
 	entry = function.method.instructions(position)
-	function.IsDeferred then Defer(entry) else Check(entry, entry.payload(0), "^bb" + (position + 1))
+	function.IsDeferred then Defer(entry) else Check(entry, entry.payload(0), bbText + (position + 1))
 Check(entry InstructionEntry, register Number, continuation Text) Texts
 	Failures(Doubling.function, Doubling.position).IsNativeFailing(Measuring.function, 1) is false
 	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, Guarded), 0) is false
@@ -86,8 +88,8 @@ Check(entry InstructionEntry, register Number, continuation Text) Texts
 	Text.Combine(Returning.Check(Guarded.instructions(1), 0, "^bb2")).IndexOf("@strict_trace_checked(%t1v,") > 0
 	suffix = entry.kind is InstructionType.LoopBegin then "u" else ""
 	checked = "%t" + position + suffix
-	test = "    " + checked + "k = func.call @strict_is_failure(" + checked + "v) : (f64) -> i1"
-	failure = "^bb" + position + suffix + "e"
+	test = IrText.Indent + checked + "k = func.call @strict_is_failure(" + checked + "v) : (f64) -> i1"
+	failure = bbText + position + suffix + "e"
 	branch = "    cf.cond_br " + checked + "k, " + failure + ", " + continuation
 	traced = Memory(function, position).Trace(checked + "v", checked + "tr", "strict_trace_checked")
 	loaded = function.Load(checked + "v", "%r" + register)
@@ -138,9 +140,9 @@ Select(starting Number, ending Number) Texts
 	startLoaded.Select(0, 2).Last is "    llvm.store %t1sf, %r2 : f64, !llvm.ptr"
 	checked = "%t" + position
 	start = function.Load(checked + "sv", "%r" + starting)
-	test = "    " + checked + "sk = func.call @strict_is_failure(" + checked + "sv) : (f64) -> i1"
+	test = IrText.Indent + checked + "sk = func.call @strict_is_failure(" + checked + "sv) : (f64) -> i1"
 	end = function.Load(checked + "fe", "%r" + ending)
-	select = "    " + checked + "sf = arith.select " + checked + "sk, " + checked + "sv, " + checked + "fe : f64"
+	select = IrText.Indent + checked + "sf = arith.select " + checked + "sk, " + checked + "sv, " + checked + "fe : f64"
 	(start, test, end, select, function.Store(checked + "sf", "%r" + ending))
 Left(entry InstructionEntry, traced Text) Texts
 	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, StepFacts.Twice), 0)
@@ -148,7 +150,7 @@ Left(entry InstructionEntry, traced Text) Texts
 	if entry.texts.Length is 0
 		return ChangeMap(function, position).Keep(true) + EmitLines(function).End + ("    return " + traced + " : f64")
 	target = BranchFacts(function, position).JumpEnd(PayloadDecoder(entry).SevenBit(1))
-	(function.Store(traced, "%v_" + entry.texts(0)), "    cf.br ^bb" + target)
+	(function.Store(traced, "%v_" + entry.texts(0)), cfBrBb + target)
 EmitReturn(target EmitFunction, register Number) Texts
 	Failures(Doubling.function, Doubling.position).IsFailing(Doubling.function, 1, 0) is false
 	Text.Combine(Calls(Doubling.function, 1).Emitted).IndexOf("@strict_trace(") < 0
@@ -165,5 +167,5 @@ Defer(entry InstructionEntry) Texts
 	register = "%r" + entry.payload(0)
 	checked = "%t" + position
 	call = " = func.call @strict_deferred_number(" + checked + "v, %failed)" + ParameterSlots.Numbered
-	kept = (function.Load(checked + "v", register), "    " + checked + "k" + call)
-	kept + function.Store(checked + "k", register) + ("    cf.br ^bb" + (position + 1))
+	kept = (function.Load(checked + "v", register), IrText.Indent + checked + "k" + call)
+	kept + function.Store(checked + "k", register) + (cfBrBb + (position + 1))

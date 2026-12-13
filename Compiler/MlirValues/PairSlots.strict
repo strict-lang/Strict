@@ -33,6 +33,7 @@ constant appendLoads = ("    %t3pl = llvm.load %v_listResult0 : !llvm.ptr -> f64
 constant appendPacked = ("    %t3pk = func.call @strict_two_x(%t3pl) : (f64) -> f64", "    %t3pp = func.call @strict_two_packed(%t3pk, %t3pe) : (f64, f64) -> f64", "    llvm.store %t3pp, %v_listResult0 : f64, !llvm.ptr")
 constant Appending = appendLoads + appendPacked
 constant sampleKinds = PackedKinds(Sample.function, Sample.position)
+constant zero = "%zero"
 Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	sampleKinds.PairHelper(Reading, "Pairing", "X") is "strict_two_x"
 	Sample.Construct(Constructing, "Strict/Math/Pairing", Instances).Last is "    llvm.store %t1pp, %r1 : f64, !llvm.ptr"
@@ -85,7 +86,7 @@ Append(entry InstructionEntry, fallback SpanListing) Texts
 	isFirst = Write(entry.texts(0)) is 0
 	kept = "    " + temp + "pk = func.call @strict_two_" + (isFirst then "y" else "x") + "(" + temp + "pl) : (f64) -> f64"
 	parts = isFirst then temp + "pe, " + temp + "pk" else temp + "pk, " + temp + "pe"
-	packed = "    " + temp + "pp = func.call @strict_two_packed(" + parts + ") : (f64, f64) -> f64"
+	packed = IrText.Indent + temp + "pp = func.call @strict_two_packed(" + parts + ") : (f64, f64) -> f64"
 	loads = (function.Load(temp + "pl", slot), function.Load(temp + "pe", "%r" + entry.payload(0)))
 	loads + kept + packed + function.Store(temp + "pp", slot)
 Writes(name Text) Number
@@ -100,7 +101,7 @@ Start(slot Text, suffix Text) Texts
 	PairSlots(FlatSlots.Made.function, 0).Start("%v_listResult0", "").Length is 1
 	name = slot.Substring(3)
 	if IsBuilt(name) or IsPresized(name) or FlatSlots(function, position).Pack(name) > 0
-		return List(Text) + function.Store("%zero", slot)
+		return List(Text) + function.Store(zero, slot)
 	lists = ItemLists(function, position)
 	lists.Creat(Writes(name), suffix) + function.Store(lists.Temp(suffix + "l"), slot)
 IsPresized(name Text) Boolean
@@ -131,9 +132,9 @@ Default(initial VmValue, slot Text, suffix Text) Texts
 	Sample.Default(Twice, "%s", "d3").Length is 4
 	Sample.Default(Twice, "%s", "d3").First.StartsWith("    %t1d3dx")
 	if initial.items.Length is not 2
-		return List(Text) + function.Store("%zero", slot)
+		return List(Text) + function.Store(zero, slot)
 	temp = "%t" + position + suffix
-	first = "    " + temp + "dx = arith.constant " + NumberFormats.Hex(initial.items.First.number) + " : f64"
-	second = "    " + temp + "dy = arith.constant " + NumberFormats.Hex(initial.items.Last.number) + " : f64"
-	packed = "    " + temp + "dp = func.call @strict_two_packed(" + temp + "dx, " + temp + "dy) : (f64, f64) -> f64"
+	first = IrText.Indent + temp + "dx = arith.constant " + NumberFormats.Hex(initial.items.First.number) + IrText.OfF64
+	second = IrText.Indent + temp + "dy = arith.constant " + NumberFormats.Hex(initial.items.Last.number) + IrText.OfF64
+	packed = IrText.Indent + temp + "dp = func.call @strict_two_packed(" + temp + "dx, " + temp + "dy) : (f64, f64) -> f64"
 	(first, second, packed, function.Store(temp + "dp", slot))

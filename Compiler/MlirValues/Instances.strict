@@ -35,6 +35,9 @@ constant Spellings = EmitFunction(
 )
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
 constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
+constant selfText = "%self"
+constant f64F64 = ") : (f64) -> f64"
+constant instance = "%instance"
 IsSeed(name Text) Boolean
 	Traits(Shapes.types).Order(TypeEntry("Strict/Logged", loggers, List(MethodEntry))).Length is 1
 	Instances(Shapes, 0).IsSeed("width")
@@ -83,7 +86,7 @@ Spread(argument Number, owner TypeEntry, target Number) Texts
 	kind = KindFacts(function).KindOf(position, argument)
 	if (stored.Length is 1 and owner.Name is not "Strict/Text" and Helpers.IsTexted(stored.First.typeName, kind)) is false
 		return copied
-	converted = "    " + Temp("x") + " = func.call @strict_text_list(" + Temp("o") + ") : (f64) -> f64"
+	converted = IrText.Indent + Temp("x") + " = func.call @strict_text_list(" + Temp("o") + f64F64
 	(function.Load(Temp("o"), "%r" + argument), converted, function.Store(Temp("x"), "%r" + target))
 MemberValue(entry InstructionEntry, owner TypeEntry, member MemberEntry, slot Number) Texts
 	Instances(Shapes, 1).MemberValue(Built, Shapes.type, Shapes.type.members.First, 5)(1).IndexOf(" %r0 ") > 0
@@ -118,8 +121,8 @@ Default(owner TypeEntry, member MemberEntry, slot Text, suffix Text) Texts
 	loaded = function.Load(Temp(suffix + "v"), slot)
 	written + loaded + Embedded(function).Copy(Temp(suffix + "v"), slot, member.typeName)
 Fresh(type TypeEntry, target Text, prefix Text) Texts
-	Instances(Shapes, 0).Fresh(EmitFunction.Shape, "%self", "").Length is 8
-	Instances(Layout.Wrapping.function, 0).Fresh(Layout.Degrees, "%self", "").Length is 2
+	Instances(Shapes, 0).Fresh(EmitFunction.Shape, selfText, "").Length is 8
+	Instances(Layout.Wrapping.function, 0).Fresh(Layout.Degrees, selfText, "").Length is 2
 	stored = Traits(function.types).Order(type)
 	unset = List(Text) + function.Store("%zero", target)
 	if Layout(function).IsStruct(type.Name) is false
@@ -170,11 +173,11 @@ Unpacked Texts
 	if Layout(function).IsStruct(function.type.Name) is false or Traits(function.types).Order(function.type).Length is 0
 		return Aliased
 	memory = Memory(function, -1)
-	mutable lines = List(Text) + function.Load("%self", "%instance") + selfGuard + memory.Pointer("%self", "self")
+	mutable lines = List(Text) + function.Load(selfText, instance) + selfGuard + memory.Pointer(selfText, "self")
 	for Traits(function.types).Order(function.type)
 		if value.Name is not in function.method.ParameterNames
 			loaded = Embedded(function, -1).Read(function.type, value, memory.Temp("selfp"), "u" + index)
-			lines = lines + loaded + function.Store(memory.Temp("u" + index + "v"), "%v_" + value.Name)
+			lines = lines + loaded + function.Store(memory.Temp("u" + index + "v"), IrText.ValuePrefix + value.Name)
 	lines + ("    cf.br ^unpacked", "  ^unpacked:")
 ErrorName(entry InstructionEntry) Texts
 	Instances(Shapes, 2).ErrorName(Named)(0) is "    %t2e = llvm.load %r1 : !llvm.ptr -> f64"
@@ -185,7 +188,7 @@ ErrorName(entry InstructionEntry) Texts
 	Instances(Looping, 0).Unpacked(6) is "    %t-1u0v = llvm.load %t-1u0 : !llvm.ptr -> f64"
 	Instances(Looping, 0).Unpacked(7) is "    llvm.store %t-1u0v, %v_width : f64, !llvm.ptr"
 	Instances(Shapes, 2).ErrorName(Named).Index("    %t2n = func.call @strict_error_name(%t2e) : (f64) -> f64") is 1
-	named = "    " + Temp("n") + " = func.call @strict_error_name(" + Temp("e") + ") : (f64) -> f64"
+	named = IrText.Indent + Temp("n") + " = func.call @strict_error_name(" + Temp("e") + f64F64
 	(function.Load(Temp("e"), "%r" + entry.payload(1)), named, function.Store(Temp("n"), "%r" + entry.payload(0)))
 Aliased Texts
 	Instances(Layout.Wrapping.function, 0).Aliased.Length is 2
@@ -197,7 +200,7 @@ Aliased Texts
 	mutable lines = List(Mutable(Text))
 	for Traits(function.types).Order(function.type)
 		if value.Name is not in function.method.ParameterNames
-			lines = lines + function.Copy("%instance", "%v_" + value.Name, "%talias" + index)
+			lines = lines + function.Copy(instance, IrText.ValuePrefix + value.Name, "%talias" + index)
 	lines
 ReferencedConstants List(MemberEntry)
 	Instances(Checks.FlatRead.function, 2).ReferencedConstants.Length is 0
@@ -229,7 +232,7 @@ Constants Texts
 	mutable lines = List(Mutable(Text))
 	for ReferencedConstants
 		initial = Natives(function.types).Initial(value)
-		lines = lines + LiteralPool(function, MemberBase + index).Literal(initial, "%v_" + value.Name, "")
+		lines = lines + LiteralPool(function, MemberBase + index).Literal(initial, IrText.ValuePrefix + value.Name, "")
 	lines
 Temp(suffix Text) Text
 	Instances(Nesting, 1).Default(Outer, Outer.members(1), "%s", "")(1) is "    llvm.store %t1c, %s : f64, !llvm.ptr"

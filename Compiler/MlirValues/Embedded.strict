@@ -28,6 +28,7 @@ constant Wrapper = Embedded(
 )
 constant stacking = Structs(Wrapper.function, 1)
 constant Initializing = Layout(EmitFunction(Boxer.types, Boxed, MethodEntry("from", List(MemberEntry), "Strict/Boxed", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "weight")))))
+constant nArithConstant = "n = arith.constant "
 IsNumbers(typeName Text) Boolean
 	Sample.IsNumbers("Strict/Shape")
 	Sample.IsNumbers("Strict/Boxed")
@@ -80,9 +81,9 @@ IsInline(owner TypeEntry, member MemberEntry) Boolean
 EmitList(element Text, result Text, capacity Text) Texts
 	Sample.EmitList("Strict/Boxed", "%r", "%a").Last.StartsWith("    %r = func.call @strict_record_list_new(%a, %rc)")
 	Text.Combine(ListDestined(Structs.Collector.function, 2).Creat("%r", "%a")).IndexOf("_record_list_new(") > 0
-	counted = "    " + result + "c = arith.constant " + Slots(element) + ".0 : f64"
+	counted = IrText.Indent + result + "c = arith.constant " + Slots(element) + ".0 : f64"
 	call = " = func.call @strict_record_list_new(" + capacity + ", " + result + "c) : (f64, f64) -> f64"
-	(counted, "    " + result + call)
+	(counted, IrText.Indent + result + call)
 StackSlots(at Number) Number
 	Wrapper.StackSlots(1) is 1
 	Wrapper.StackSlots(2) is 0
@@ -115,8 +116,8 @@ Stacks Texts
 		slots = StackSlots(index)
 		if slots > 0
 			name = "%stack" + index
-			counted = "    " + name + "n = arith.constant " + slots + " : i64"
-			lines = lines + (counted, "    " + name + " = llvm.alloca " + name + "n x f64 : (i64) -> !llvm.ptr")
+			counted = IrText.Indent + name + nArithConstant + slots + IrText.OfI64
+			lines = lines + (counted, IrText.Indent + name + " = llvm.alloca " + name + "n x f64 : (i64) -> !llvm.ptr")
 	lines
 Stack(at Number, compiled Texts) Texts
 	Wrapper.Stack(1, List(Text) + "call")(1) is stacking.Destine("sd")
@@ -137,10 +138,10 @@ Read(owner TypeEntry, member MemberEntry, base Text, suffix Text) Texts
 Copy(source Text, destination Text, typeName Text) Texts
 	Sample.Copy("%a", "%s", "Strict/Outer")(1) is "    %an = arith.constant 16 : i64"
 	Sample.Copy("%a", "%s", "Strict/Outer").Last.StartsWith("    %am = llvm.call @memcpy(%s, %ap, %an) : (!llvm.ptr")
-	pointer = "    " + source + "p = func.call @strict_ptr(" + source + ") : (f64) -> !llvm.ptr"
-	bytes = "    " + source + "n = arith.constant " + Slots(typeName) * 8 + " : i64"
+	pointer = IrText.Indent + source + "p = func.call @strict_ptr(" + source + ") : (f64) -> !llvm.ptr"
+	bytes = IrText.Indent + source + nArithConstant + Slots(typeName) * 8 + IrText.OfI64
 	copy = " = llvm.call @memcpy(" + destination + ", " + source + "p, " + source + "n)"
-	(pointer, bytes, "    " + source + "m" + copy + " : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr")
+	(pointer, bytes, IrText.Indent + source + "m" + copy + " : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr")
 Place(owner TypeEntry, member MemberEntry, source Text, slot Text) Texts
 	Sample.Place(Boxed, Boxed.members.First, "%a", "%s").Last.IndexOf("@memcpy(%s, %ap, %an)") > 0
 	Sample.Place(Boxed, Boxed.members.Last, "%a", "%s").Last is Instances.Counting.Replace("%s", "%s")

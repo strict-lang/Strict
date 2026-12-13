@@ -31,6 +31,7 @@ constant shaped = TypeEntry("Strict/Shape", List(MemberEntry), (Twice, MethodEnt
 constant Shapes = List(EmitFunction) + Unlined
 constant Printer = ("  func.func private @strict_lines_print() {", "    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr")
 constant Print = "    func.call @strict_lines_print() : () -> ()"
+constant arithConstant = " = arith.constant "
 Numbers Numbers
 	EmitLines(Lined).Numbers is (2, 3)
 	mutable numbers = List(Mutable(Number))
@@ -63,7 +64,7 @@ Start(position Number, line Number, name Text) Texts
 	EmitLines(Lined).Start(2, 3, "%t1line").Last.IndexOf("(%linetable, %t1line2, %linestate)") > 0
 	slot = function.lineSlots(Numbers.Index(line))
 	call = "    func.call @strict_line(%linetable, " + name + position + ", %linestate)" + Signature
-	("    " + name + position + " = arith.constant " + slot + " : i64", call)
+	("    " + name + position + arithConstant + slot + IrText.OfI64, call)
 End Texts
 	EmitLines(Lined).End is List(Text) + Stop
 	Stop.IndexOf("@strict_line_leave(%linetable, %linestate)") > 0
@@ -141,6 +142,6 @@ NamePlace(place Text, index Number) Text
 EmitPrint(index Number) Texts
 	EmitLines(Lined).EmitPrint(3).Last.IndexOf("@strict_line_print(%linetable, %lineindex3, %lineplace3)") > 0
 	place = "    %lineplace" + index + " = llvm.mlir.addressof @strict_line_place" + index + " : !llvm.ptr"
-	position = "    %lineindex" + index + " = arith.constant " + index + " : i64"
+	position = "    %lineindex" + index + arithConstant + index + IrText.OfI64
 	call = "    func.call @strict_line_print(%linetable, %lineindex" + index + ", %lineplace" + index + ")"
 	(place, position, call + Signature)

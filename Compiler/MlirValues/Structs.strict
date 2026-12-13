@@ -55,6 +55,8 @@ constant Fixed = MethodEntry(
 constant unfixed = TypeEntry("Strict/Shape", EmitFunction.Shape.members, List(MethodEntry) + Fixed)
 constant Fixing = TypeEntry("Strict/Shape", EmitFunction.Shape.members + MemberEntry("Fixed", "Strict/Shape", List(InstructionEntry), true), List(MethodEntry) + Fixed)
 constant Taking = destinationRead + "    llvm.store %zero, %structDestinationGlobal : f64, !llvm.ptr" + destinationCopied
+constant structDestination = "%structDestination"
+constant lText = "l, "
 Consumes(depth Number) Boolean
 	Made.Consumes(0)
 	Forwarder.Consumes(0)
@@ -113,15 +115,15 @@ IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
 	local = owner.Name.IndexOf("/") < 0 and TypeEntry.ShortName(entry.texts(0)) is owner.Name
 	isReturned and (exact or local) and ConstantPool(function, position).IsConstant is false
 Construct(entry InstructionEntry, owner TypeEntry, built Texts) Texts
-	Text.Combine(Made.Construct(MakeEntry, Maker, OwnedSlot.Fresh)).IndexOf("%structDestination") > 0
-	Text.Combine(Made.Construct(MakeEntry, localMaker, OwnedSlot.Fresh)).IndexOf("%structDestination") > 0
+	Text.Combine(Made.Construct(MakeEntry, Maker, OwnedSlot.Fresh)).IndexOf(structDestination) > 0
+	Text.Combine(Made.Construct(MakeEntry, localMaker, OwnedSlot.Fresh)).IndexOf(structDestination) > 0
 	Structs(Instances.Shapes, 1).Construct(Instances.Built, Maker, OwnedSlot.Fresh) is OwnedSlot.Fresh
 	owned = OwnedSlot(function, position)
 	if owned.Target(entry, owner) is not "" or IsRebuilt(entry, owner) is false or Consumes(0) is false
 		return owned.Reconstruct(entry, owner, built)
 	old = "%t" + position + "old"
 	compared = "    %t" + position + "re = arith.cmpf une, " + old + ", %zero : f64"
-	opened = (function.Load(old, "%structDestination"), compared) + InPlace(position).Opened
+	opened = (function.Load(old, structDestination), compared) + InPlace(position).Opened
 	reused = owned.Rewritten(entry, owner, "") + function.Store(old, "%r" + entry.payload(0))
 	opened + reused + InPlace(position).Refreshed + built + InPlace(position).Joined
 Aim(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
@@ -136,7 +138,7 @@ Aim(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 	if HandBack(function, position).Local is not ""
 		return HandBack(function, position).Hand + compiled
 	if next.kind is InstructionType.Return and next.payload(0) is entry.payload(0) and Consumes(0)
-		return (function.Load("%t" + position + "sd", "%structDestination"), Destine("sd")) + compiled
+		return (function.Load("%t" + position + "sd", structDestination), Destine("sd")) + compiled
 	Element(entry, next, compiled, TypeEntry.ShortName(callees.First.method.returnType))
 Element(entry InstructionEntry, next InstructionEntry, compiled Texts, returned Text) Texts
 	Made.Element(Calling, StepFacts.Making.instructions(2), List(Text) + "call", "Shape") is ("call")
@@ -145,7 +147,7 @@ Element(entry InstructionEntry, next InstructionEntry, compiled Texts, returned 
 	parts = PayloadDecoder(next).ElementParts
 	temp = "%t" + position + "s"
 	index = ElementOps(function, position).Index(parts(1), temp + "i")
-	destined = "    func.call @strict_struct_destine_element(" + temp + "l, " + temp + "i) : (f64, f64) -> ()"
+	destined = "    func.call @strict_struct_destine_element(" + temp + lText + temp + "i) : (f64, f64) -> ()"
 	(function.Load(temp + "l", "%v_" + parts(0)), index, destined) + compiled
 Collect(entry InstructionEntry, compiled Texts, returned Text) Texts
 	Text.Combine(Collector.Collect(Calling, List(Text) + "call", "Shape")).IndexOf("_block(%t4kl, %t4ki, %t4kn)") > 0
@@ -157,7 +159,7 @@ Collect(entry InstructionEntry, compiled Texts, returned Text) Texts
 		return embedded.Stack(position, compiled)
 	temp = "%t" + position + "k"
 	size = "    " + temp + "n = arith.constant " + embedded.Slots(returned) + ".0 : f64"
-	arguments = temp + "l, " + temp + "i, " + temp + "n) : (f64, f64, f64) -> ()"
+	arguments = temp + lText + temp + "i, " + temp + "n) : (f64, f64, f64) -> ()"
 	destined = "    func.call @strict_struct_destine_block(" + arguments
 	loop = GivenSlot(function, 0).Around(position)
 	isGiven = loop < 0 then false else GivenSlot(function, loop).Builder is position

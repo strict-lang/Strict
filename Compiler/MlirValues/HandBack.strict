@@ -78,19 +78,19 @@ Hand Texts
 	if Local is ""
 		return List(Text)
 	temp = "%t" + position + "h"
-	unshared = "    " + temp + "u = func.call @strict_rc_unshared(" + temp + "o) : (f64) -> i1"
+	unshared = IrText.Indent + temp + "u = func.call @strict_rc_unshared(" + temp + "o) : (f64) -> i1"
 	seeds = Seeds
 	last = seeds.Length is 0 then temp + "u" else temp + "a" + (seeds.Length - 1)
-	chosen = "    " + temp + "c = arith.select " + last + ", " + temp + "o, %zero : f64"
+	chosen = IrText.Indent + temp + "c = arith.select " + last + ", " + temp + "o, %zero : f64"
 	destined = "    func.call @strict_struct_destine(" + temp + "c) : (f64) -> ()"
-	(List(Text) + function.Load(temp + "o", "%v_" + Local) + unshared) + Guards(seeds) + (chosen, destined)
+	(List(Text) + function.Load(temp + "o", IrText.ValuePrefix + Local) + unshared) + Guards(seeds) + (chosen, destined)
 Guards(seeds Texts) Texts
 	handing.Guards(List(Text) + "start").Last is "    %t5ha0 = arith.andi %t5hu, %t5hn0 : i1"
 	temp = "%t" + position + "h"
 	mutable lines = List(Text)
 	for seeds
 		before = index is 0 then temp + "u" else temp + "a" + (index - 1)
-		differs = "    " + temp + "n" + index + " = arith.cmpf une, " + temp + "o, " + temp + "s" + index + " : f64"
-		both = "    " + temp + "a" + index + " = arith.andi " + before + ", " + temp + "n" + index + " : i1"
-		lines = lines + function.Load(temp + "s" + index, "%v_" + value) + differs + both
+		differs = IrText.Indent + temp + "n" + index + " = arith.cmpf une, " + temp + "o, " + temp + "s" + index + " : f64"
+		both = IrText.Indent + temp + "a" + index + " = arith.andi " + before + ", " + temp + "n" + index + " : i1"
+		lines = lines + function.Load(temp + "s" + index, IrText.ValuePrefix + value) + differs + both
 	lines

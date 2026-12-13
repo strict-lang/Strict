@@ -41,6 +41,7 @@ constant Keeping = ListDestined(
 	),
 	6
 )
+constant forResult = "forResult"
 Prologue Texts
 	Copied.Prologue.Length is 3
 	ListDestined(Destined.Made.function, 0).Prologue.Length is 0
@@ -65,7 +66,7 @@ ResultLoop Number
 	mutable loops = 0
 	mutable begin = -1
 	for steps
-		if value.kind is InstructionType.StoreConstantToVariable and Text.Combine(value.texts).EndsWith("forResult")
+		if value.kind is InstructionType.StoreConstantToVariable and Text.Combine(value.texts).EndsWith(forResult)
 			loops = loops + 1
 		begin = value.kind is InstructionType.LoopBegin and begin < 0 then index else begin
 	writer = begin < 0 then -1 else KindFacts(function).Writer(begin, steps(begin).payload(0))
@@ -84,11 +85,11 @@ Creat(result Text, capacity Text) Texts
 	Copied.Creat("%r", "%a").First is "    %rc = arith.constant 0.0 : f64"
 	Lined.Creat("%r", "%a").First is "    %rc = arith.constant 3.0 : f64"
 	Lined.Creat("%r", "%a").Last is "    %r = func.call @strict_list_created(%a, %rc) : (f64, f64) -> f64"
-	element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(position, "forResult"))
+	element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(position, forResult))
 	if Embedded(function).IsNumbers(element)
 		return Embedded(function).EmitList(element, result, capacity)
-	counted = "    " + result + "c = arith.constant " + KindShapes(function).Count(element) + ".0 : f64"
-	(counted, "    " + result + " = func.call " + Allocation(result, capacity, element) + " -> f64")
+	counted = IrText.Indent + result + "c = arith.constant " + KindShapes(function).Count(element) + ".0 : f64"
+	(counted, IrText.Indent + result + " = func.call " + Allocation(result, capacity, element) + " -> f64")
 Allocation(result Text, capacity Text, element Text) Text
 	Copied.Allocation("%r", "%a", "Number") is "@strict_numbers_new(%a) : (f64)"
 	Lined.Allocation("%r", "%a", "Tripling") is "@strict_list_created(%a, %rc) : (f64, f64)"
@@ -107,7 +108,7 @@ IsElement(entry InstructionEntry) Boolean
 	steps = function.method.instructions
 	reads = LoadReuse(steps).InvokeReads(entry)
 	writer = reads.Length > 0 then KindFacts(function).Writer(position, entry.payload(reads.Last)) else -1
-	isValue = writer >= 0 then Text.Combine(steps(writer).texts) is "value" else false
+	isValue = writer >= 0 then Text.Combine(steps(writer).texts) is Implicit.Value else false
 	callees = CalleeGraph(function.types).Call(function, position)
 	isFlat = callees.Length > 0 then Destined(callees.First, 0).IsDestined else false
 	isValue and IsDestined and isFlat and IsKept(writer)
@@ -116,7 +117,7 @@ IsKept(at Number) Boolean
 	Keeping.IsKept(3) is false
 	steps = function.method.instructions
 	for steps
-		isValue = value.kind is InstructionType.LoadVariableToRegister then value.texts(0) is "value" else false
+		isValue = value.kind is InstructionType.LoadVariableToRegister then value.texts(0) is Implicit.Value else false
 		if isValue and index is not at and KindShapes(function).IsConsumed(steps, index, value.payload(0)) is false
 			return false
 	true
@@ -125,7 +126,7 @@ Element(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 	Remade.Element(remaking.instructions(4), remaking.instructions(5), List(Text) + "call") is ("call")
 	Remade.Element(remaking.instructions(4), remaking.instructions(6), List(Text) + "call") is destinations
 	ListDestined(Remade.function, 3).Element(remaking.instructions(4), remaking.instructions(6), "call") is ("call")
-	if Text.Combine(next.texts) is not "forResult" or IsElement(entry) is false
+	if Text.Combine(next.texts) is not forResult or IsElement(entry) is false
 		return compiled
 	temp = "%t" + position + "e"
 	arguments = temp + "v, %listDestination, " + temp + "i, " + temp + "r"
@@ -133,8 +134,8 @@ Element(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 	loads = (function.Load(temp + "v", "%v_value"), function.Load(temp + "i", "%v_" + Iterated))
 	loads + function.Load(temp + "r", "%v_forResult") + destined + compiled
 IsCollected(name Text) Boolean
-	Lined.IsCollected("forResult") is false
-	Remade.IsCollected("value") is false
+	Lined.IsCollected(forResult) is false
+	Remade.IsCollected(Implicit.Value) is false
 	Lined.IsCollected("listResult0")
 	ListDestined(FlatSlots.Made.function, 0).IsCollected("listResult0") is false
 	steps = function.method.instructions
@@ -153,7 +154,7 @@ IsCollectedAt(at Number) Boolean
 	checked = function.method.instructions(checkedAt)
 	written = Following(function, checkedAt).Next(checked)
 	isWrite = written.kind is InstructionType.InvokeWriteToList
-	isWrite and Text.Combine(written.texts) is "forResult" and written.payload(0) is checked.payload(0)
+	isWrite and Text.Combine(written.texts) is forResult and written.payload(0) is checked.payload(0)
 Iterated Text
 	Remade.IsElement(InstructionEntry.Invoke(2, ("T", "Made", "T"), List(Number), -1)) is false
 	Remade.IsElement(InstructionEntry.Invoke(2, ("T", "Made", "T"), List(Number), 0)) is false

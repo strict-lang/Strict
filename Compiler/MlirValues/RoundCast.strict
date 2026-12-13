@@ -62,6 +62,6 @@ Store(entry InstructionEntry) Texts
 	result = "%t" + position + "c"
 	if IsRounded(entry) is false
 		return List(Text) + function.Store(result, "%r" + entry.payload(3))
-	single = "    " + result + "s = arith.truncf " + result + " : f64 to f32"
-	wide = "    " + result + "w = arith.extf " + result + "s : f32 to f64"
+	single = IrText.Indent + result + "s = arith.truncf " + result + " : f64 to f32"
+	wide = IrText.Indent + result + "w = arith.extf " + result + "s : f32 to f64"
 	(single, wide, function.Store(result + "w", "%r" + entry.payload(3)))

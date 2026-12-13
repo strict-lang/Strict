@@ -28,7 +28,7 @@ Destine(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 		return compiled
 	temp = "%t" + position + "x"
 	destined = "    func.call @strict_flat_destine_list_element(" + temp + "l, " + temp + "i) : (f64, f64) -> ()"
-	(function.Load(temp + "l", "%v_" + parts(0)), Index(parts(1), temp + "i"), destined) + compiled
+	(function.Load(temp + "l", IrText.ValuePrefix + parts(0)), Index(parts(1), temp + "i"), destined) + compiled
 IsKept(list Text) Boolean
 	Moved.IsKept("items")
 	Kept.IsKept("items") is false

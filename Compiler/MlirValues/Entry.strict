@@ -32,6 +32,17 @@ constant CollectorStart = ("    %stackBase = llvm.call_intrinsic \"llvm.addresso
 constant poisoning = "    func.call @strict_gc_poison_on() : () -> ()"
 constant Linked = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
 constant Unoptimized = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"optnone\", \"noinline\"]} {"
+constant arg = "%arg"
+constant argText = "    %arg"
+constant ofI32 = " : i32"
+constant texts = "Texts"
+constant selfText = "%self"
+constant result = "%result"
+constant totalText = "%total"
+constant funcCall = " = func.call @"
+constant f64F64 = ") : (f64) -> f64"
+constant llvmAllocaOneX = " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+constant selfslot = "%selfslot"
 Main Texts
 	Counted.Main.Length is 20
 	Counted.Main.Index("    func.call @strict_gc_init(%stackBase) : (!llvm.ptr) -> ()") is 2
@@ -76,8 +87,8 @@ Code Text
 	Entry(Testing).Code is "    %code = func.call @strict_test_code(%result) : (f64) -> i32"
 	Framed.Arguments(0) is "    %argindex0 = arith.constant 1 : i32"
 	Framed.Arguments(1).StartsWith("    %arg0giventext = func.call @strict_argument(%argc, %argv, %argindex0)")
-	total = others.Length is 0 then "%result" else "%total" + others.Length
-	returned = TypeEntry.ShortName(entry.method.returnType) is "Number"
+	total = others.Length is 0 then result else totalText + others.Length
+	returned = TypeEntry.ShortName(entry.method.returnType) is TypeName.Number
 	if entry.method.Name is TestCodegen.Runner
 		return "    %code = func.call @strict_test_code(" + total + ") : (f64) -> i32"
 	returned then "    %code = arith.fptosi " + total + " : f64 to i32" else "    %code = arith.constant 0 : i32"
@@ -94,7 +105,7 @@ EntryCall Text
 	Counted.EntryCall is "    %result = func.call @Counter_Run_0(%self) : (f64) -> f64"
 	Framed.EntryCall is "    %result = func.call @Shape_Run_1(%self, %arg0) : (f64, f64) -> f64"
 	count = entry.method.parameters.Length
-	operands = Text.Combine(List(Text) + "%self" + Temps(0).ArgumentNames(count), ", ").Replace("%t0a", "%arg")
+	operands = Text.Combine(List(Text) + selfText + Temps(0).ArgumentNames(count), ", ").Replace("%t0a", arg)
 	signature = Text.Combine(Temps(0).ArgumentTypes(count + 1), ", ")
 	"    %result = func.call @" + entry.Symbol + "(" + operands + ") : (" + signature + ") -> f64"
 Arguments Texts
@@ -105,68 +116,68 @@ Arguments Texts
 	mutable lines = List(Mutable(Text))
 	for entry.method.parameters
 		kind = TypeEntry.ShortName(value.typeName)
-		isDefaulted = value.initial.Length > 0 and kind is in ("Number", "Boolean", "Text")
-		name = "%arg" + index + (isDefaulted then "given" else "")
+		isDefaulted = value.initial.Length > 0 and kind is in (TypeName.Number, TypeName.Boolean, TypeName.Text)
+		name = arg + index + (isDefaulted then "given" else "")
 		lines = lines + Argument(kind, index, name) + (isDefaulted then Default(value, index) else List(Text))
 	lines
 Default(parameter MemberEntry, index Number) Texts
 	Framed.Default(Frames, 0).First is "    %arg0slot = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	Text.Combine(foldered.Default(Folders.methods.First.parameters.First, 0)).IndexOf(folderGlobal) > 0
-	slot = "%arg" + index + "slot"
+	slot = arg + index + "slot"
 	initial = Natives(entry.types).Initial(parameter)
-	named = initial.kind is "Text" then FieldDefault(entry).ParameterName(initial.text) else ""
+	named = initial.kind is TypeName.Text then FieldDefault(entry).ParameterName(initial.text) else ""
 	stored = LiteralPool(entry, 0, named).Literal(initial, slot, "d" + index)
-	given = "    %arg" + index + "has = arith.cmpi sgt, %argc, %argindex" + index + " : i32"
-	operands = "%arg" + index + "has, %arg" + index + "given, %arg" + index + "default : f64"
-	allocated = "    " + slot + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
-	chosen = "    %arg" + index + " = arith.select " + operands
-	List(Text) + allocated + stored + given + entry.Load("%arg" + index + "default", slot) + chosen
+	given = argText + index + "has = arith.cmpi sgt, %argc, %argindex" + index + ofI32
+	operands = arg + index + "has, %arg" + index + "given, %arg" + index + "default : f64"
+	allocated = IrText.Indent + slot + llvmAllocaOneX
+	chosen = argText + index + " = arith.select " + operands
+	List(Text) + allocated + stored + given + entry.Load(arg + index + "default", slot) + chosen
 Argument(kind Text, index Number, name Text) Texts
-	Counted.Argument("Text", 0, "%arg0").Last.StartsWith("    %arg0 = func.call @strict_argument(%argc, %argv")
+	Counted.Argument(TypeName.Text, 0, "%arg0").Last.StartsWith("    %arg0 = func.call @strict_argument(%argc, %argv")
 	Counted.Argument("List(Number)", 1, "%arg1").Length is 1
-	Counted.Argument("Boolean", 0, "%a")(2) is "    %a = func.call @strict_text_boolean(%atext) : (f64) -> f64"
-	if kind.StartsWith("List(") or kind is in ("Numbers", "Texts")
+	Counted.Argument(TypeName.Boolean, 0, "%a")(2) is "    %a = func.call @strict_text_boolean(%atext) : (f64) -> f64"
+	if kind.StartsWith("List(") or kind is in ("Numbers", texts)
 		return List(Text) + AllArguments(kind, name)
 	parser = kind is "Number" then "strict_text_number" else (kind is "Boolean" then "strict_text_boolean" else "")
 	read = parser is "" then name else name + "text"
-	position = "    %argindex" + index + " = arith.constant " + (index + 1) + " : i32"
+	position = "    %argindex" + index + " = arith.constant " + (index + 1) + ofI32
 	constant signature = ") : (i32, !llvm.ptr, i32) -> f64"
-	argument = "    " + read + " = func.call @strict_argument(%argc, %argv, %argindex" + index + signature
-	parsed = "    " + name + " = func.call @" + parser + "(" + read + ") : (f64) -> f64"
+	argument = IrText.Indent + read + " = func.call @strict_argument(%argc, %argv, %argindex" + index + signature
+	parsed = IrText.Indent + name + funcCall + parser + "(" + read + f64F64
 	parser is "" then (position, argument) else (position, argument, parsed)
 AllArguments(kind Text, name Text) Text
-	Counted.AllArguments("Texts", "%arg0").IndexOf("@strict_argument_texts(") > 0
-	Counted.AllArguments("Numbers", "%a") is Counted.AllArguments("Texts", "%a").Replace("texts", "numbers")
-	Counted.AllArguments("Texts", "%a").StartsWith("    %a = func.call @strict_argument_texts(")
+	Counted.AllArguments(texts, "%arg0").IndexOf("@strict_argument_texts(") > 0
+	Counted.AllArguments("Numbers", "%a") is Counted.AllArguments(texts, "%a").Replace("texts", "numbers")
+	Counted.AllArguments(texts, "%a").StartsWith("    %a = func.call @strict_argument_texts(")
 	Counted.Argument("Numbers", 0, "%arg0") is (Counted.AllArguments("Numbers", "%arg0"))
-	Counted.Argument("Number", 0, "%arg0")(0) is "    %argindex0 = arith.constant 1 : i32"
-	Counted.Argument("Number", 0, "%a")(2) is "    %a = func.call @strict_text_number(%atext) : (f64) -> f64"
-	elements = kind is in ("Texts", "List(Text)") then "texts" else "numbers"
-	"    " + name + " = func.call @strict_argument_" + elements + "(%argc, %argv) : (i32, !llvm.ptr) -> f64"
+	Counted.Argument(TypeName.Number, 0, "%arg0")(0) is "    %argindex0 = arith.constant 1 : i32"
+	Counted.Argument(TypeName.Number, 0, "%a")(2) is "    %a = func.call @strict_text_number(%atext) : (f64) -> f64"
+	elements = kind is in (texts, "List(Text)") then "texts" else "numbers"
+	IrText.Indent + name + " = func.call @strict_argument_" + elements + "(%argc, %argv) : (i32, !llvm.ptr) -> f64"
 Other(function EmitFunction, number Number) Texts
 	Both.Other(Counted.entry, 1).Index("    %result1 = func.call @Counter_Run_0(%self1) : (f64) -> f64") > 0
 	Both.Other(Counted.entry, 2).Last is "    %total2 = func.call @strict_failures(%total1, %result2) : (f64, f64) -> f64"
 	Both.Other(Starting.entry, 1).Index("    %started1 = func.call @Shape_$Start_0(%fresh1) : (f64) -> f64") > 0
-	slot = "%selfslot" + number
-	self = "%self" + number
-	previous = number is 1 then "%result" else "%total" + (number - 1)
-	call = "    %result" + number + " = func.call @" + function.Symbol + "(" + self + ") : (f64) -> f64"
+	slot = selfslot + number
+	self = selfText + number
+	previous = number is 1 then result else totalText + (number - 1)
+	call = "    %result" + number + funcCall + function.Symbol + "(" + self + f64F64
 	operands = "(" + previous + ", %result" + number + ") : (f64, f64) -> f64"
 	sum = "    %total" + number + " = func.call @strict_failures" + operands
-	loaded = "    " + self + " = llvm.load " + slot + " : !llvm.ptr -> f64"
-	allocated = "    " + slot + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
+	loaded = IrText.Indent + self + " = llvm.load " + slot + " : !llvm.ptr -> f64"
+	allocated = IrText.Indent + slot + llvmAllocaOneX
 	List(Text) + allocated + Instance(function, number to Text) + (loaded, call, sum)
 Instance(function EmitFunction, suffix Text) Texts
 	Counted.Instance(Counted.entry, "").Last is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
 	Starting.Instance(Starting.entry, "").Last is "    llvm.store %started, %selfslot : f64, !llvm.ptr"
 	Starting.Instance(Starting.entry, "1").Index("    %fresh1 = llvm.load %selfslot1 : !llvm.ptr -> f64") > 0
-	slot = "%selfslot" + suffix
+	slot = selfslot + suffix
 	fresh = Instances(function, 0).Fresh(function.type, slot, suffix is "" then "" else "e" + suffix + "_")
 	start = DefaultInstance.Start(function.type)
 	if start.instructions.Length is 0
 		return fresh
 	callee = EmitFunction(function, method = start).Symbol
-	called = "    %started" + suffix + " = func.call @" + callee + "(%fresh" + suffix + ") : (f64) -> f64"
+	called = "    %started" + suffix + funcCall + callee + "(%fresh" + suffix + f64F64
 	fresh + (function.Load("%fresh" + suffix, slot), called, function.Store("%started" + suffix, slot))
 Optimize(method MethodEntry, emitted Text) Text
 	Entry.Optimize(MethodEntry(MethodEntry.CountingLoop, Name = TestCodegen.Runner), Linked) is Unoptimized

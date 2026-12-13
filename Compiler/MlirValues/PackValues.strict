@@ -70,6 +70,7 @@ constant Indexing = ("    %t0l = llvm.load %v_numbers : !llvm.ptr -> f64", "    
 constant halvedKinds = PackedKinds(Halved.function, Halved.position)
 constant listingKinds = PackedKinds(Listing.function, Listing.position)
 constant movedKinds = PackedKinds(Packed.function, Packed.position)
+constant bbText = "^bb"
 Repacked Texts
 	listingKinds.Expect(InstructionEntry.Binary(InstructionType.Add, (1, 0, 2)), 0, "Pairing") is "List(Number)"
 	listingKinds.Kind("Pairing") is "List(Number)" and listingKinds.Kind("Number") is "Number"
@@ -87,7 +88,7 @@ Repacked Texts
 		return List(Text)
 	slot = "%r" + register
 	temp = "%t" + position + "c"
-	call = "    " + temp + "l = func.call @" + Helper(written, converted) + "(" + temp + ") : (f64) -> f64"
+	call = IrText.Indent + temp + "l = func.call @" + Helper(written, converted) + "(" + temp + ") : (f64) -> f64"
 	List(Text) + function.Load(temp, slot) + Unfail(temp, (call, function.Store(temp + "l", slot)))
 Unfail(temp Text, converting Texts) Texts
 	PackedKinds(Packed.function, 2).Kind("List(Number)") is "Pairing" and movedKinds.Kind("Numbers") is "Pairing"
@@ -100,9 +101,9 @@ Unfail(temp Text, converting Texts) Texts
 	PackValues(EmitFunction(Projected.function, FastLoop = 0), 0).Repacked.Length is 3
 	if function.FastLoop >= 0 or Failures(function, position).IsFailing(function, position, 0) is false
 		return converting
-	kept = "^bb" + position + "ck"
-	converted = "^bb" + position + "cl"
-	test = "    " + temp + "f = func.call @strict_is_failure(" + temp + ") : (f64) -> i1"
+	kept = bbText + position + "ck"
+	converted = bbText + position + "cl"
+	test = IrText.Indent + temp + "f = func.call @strict_is_failure(" + temp + ") : (f64) -> i1"
 	branch = "    cf.cond_br " + temp + "f, " + kept + ", " + converted
 	(test, branch, "  " + converted + ":") + converting + ("    cf.br " + kept, "  " + kept + ":")
 EmitIndex(entry InstructionEntry, fallback ItemLists) Texts

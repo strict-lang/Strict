@@ -105,7 +105,7 @@ EmitReturn(entry InstructionEntry) Texts
 		if value is not kept and IsSwept(value) is false
 			old = returned + "d" + index
 			dead = "    func.call @strict_rc_dead(" + old + ", " + Survivor + ") : (f64, f64) -> ()"
-			lines = lines + function.Load(old, "%v_" + value) + dead
+			lines = lines + function.Load(old, IrText.ValuePrefix + value) + dead
 	lines
 Survivor Text
 	Dropping.Survivor is "%t10"

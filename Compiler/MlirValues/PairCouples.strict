@@ -17,6 +17,8 @@ constant Celled = PairCouples(EmitFunction((FlatSlots.Tripling, FlatSlots.Summin
 constant Listed = PairCouples(KernelSamples.Pairs, 2)
 constant Own = PairCouples(EmitFunction(List(TypeEntry) + Sizing, Sizing, MethodEntry.CountingLoop), 0)
 constant sampleShapes = KindShapes(Sample.function)
+constant tcouple = "%tcouple"
+constant strictSingle = "@strict_single("
 IsPart(member MemberEntry) Boolean
 	Turns.Round(Turning.members.First, 0, "%a").First is "    %aw = llvm.load %r0 : !llvm.ptr -> f64"
 	FlatSlots(Celled.function, 4).Fetch(Cells(4), ItemLists(Celled.function, 4))(2).IndexOf("flat_at(") > 0
@@ -38,19 +40,19 @@ Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 		return FlatSlots(function, position).Construct(entry, typeName, instances)
 	halves = KindShapes(function).Halves(function.TypeOf(typeName, true))
 	temp = "%t" + position + "c"
-	packed = "    " + temp + "p = func.call @strict_two_packed(" + temp + "x, " + temp + "y) : (f64, f64) -> f64"
+	packed = IrText.Indent + temp + "p = func.call @strict_two_packed(" + temp + "x, " + temp + "y) : (f64, f64) -> f64"
 	first = function.Load(temp + "x", Argument(entry, halves.First.Name, 0))
 	second = function.Load(temp + "y", Argument(entry, halves.Last.Name, 1))
 	(first, second, packed, function.Store(temp + "p", "%r" + entry.payload(0)))
 Single(entry InstructionEntry, kind Text) Texts
-	sampleShapes.IsHalf(MemberEntry("Width", "Number", List(InstructionEntry) + Heights, false, 32)) is false
+	sampleShapes.IsHalf(MemberEntry("Width", TypeName.Number, List(InstructionEntry) + Heights, false, 32)) is false
 	Turns.Single(Turned, "Turning")(1) is "    %t1cr = func.call @strict_single(%t1cx) : (f64) -> f64"
 	Turns.Single(Turned, "Turning").Last is "    llvm.store %t1cr, %r1 : f64, !llvm.ptr"
 	Turns.Single(Turned, "Turning").First is "    %t1cx = llvm.load %r0 : !llvm.ptr -> f64"
 	member = KindShapes(function).Halves(function.TypeOf(kind, true)).First
 	temp = "%t" + position + "c"
-	rounding = member.Bits is 8 then "@strict_byte(" else "@strict_single("
-	rounded = "    " + temp + "r = func.call " + rounding + temp + "x) : (f64) -> f64"
+	rounding = member.Bits is 8 then "@strict_byte(" else strictSingle
+	rounded = IrText.Indent + temp + "r = func.call " + rounding + temp + "x) : (f64) -> f64"
 	loaded = function.Load(temp + "x", Argument(entry, member.Name, 0))
 	(loaded, rounded, function.Store(temp + "r", "%r" + entry.payload(0)))
 Argument(entry InstructionEntry, name Text, fallback Number) Text
@@ -70,17 +72,17 @@ Round(member MemberEntry, register Number, loaded Text) Texts
 	constant singles = MemberEntry("orbit", "Strict/List(Number)", List(InstructionEntry), false, 32)
 	Turns.Round(singles, 0, "%a").Last.IndexOf("@strict_list_single(%aw)") > 0
 	kind = Layout(function).Represent(TypeEntry.ShortName(member.typeName))
-	if member.Bits is not Number.SingleBits or kind is not in ("Number", "List(Number)")
+	if member.Bits is not Number.SingleBits or kind is not in (TypeName.Number, "List(Number)")
 		return List(Text) + function.Load(loaded, "%r" + register)
-	call = " = func.call " + (kind is "Number" then "@strict_single(" else "@strict_list_single(")
-	(function.Load(loaded + "w", "%r" + register), "    " + loaded + call + loaded + "w) : (f64) -> f64")
+	call = " = func.call " + (kind is TypeName.Number then strictSingle else "@strict_list_single(")
+	(function.Load(loaded + "w", "%r" + register), IrText.Indent + loaded + call + loaded + "w) : (f64) -> f64")
 Aliase(entry InstructionEntry, kind Text) Texts
 	constant widths = InstructionEntry(InstructionType.FieldLoad, "Width", (3, 2, -1))
 	Sample.Aliase(widths, "Sizing")(1) is "    %t2hv = func.call @strict_two_x(%t2hp) : (f64) -> f64"
 	Sample.Aliase(Heights, "Sizing").First is "    %t2hp = llvm.load %r2 : !llvm.ptr -> f64"
 	Sample.Aliase(Heights, "Sizing").Last is "    llvm.store %t2hv, %r3 : f64, !llvm.ptr"
-	Sample.Aliase(Heights, "Number").First is "    %t2a = llvm.load %r2 : !llvm.ptr -> f64"
-	Sample.Aliase(Heights, "Number").Last is "    llvm.store %t2a, %r3 : f64, !llvm.ptr"
+	Sample.Aliase(Heights, TypeName.Number).First is "    %t2a = llvm.load %r2 : !llvm.ptr -> f64"
+	Sample.Aliase(Heights, TypeName.Number).Last is "    llvm.store %t2a, %r3 : f64, !llvm.ptr"
 	Celled.Aliase(Listing, "Tripling").Length is 2
 	Sample.Aliase(Heights, "Sizing")(1) is "    %t2hv = func.call @strict_two_y(%t2hp) : (f64) -> f64"
 	Listed.Aliase(Listing, "Pairing")(1) is "    %t2hv = func.call @strict_two_list(%t2hp) : (f64) -> f64"
@@ -92,7 +94,7 @@ Aliase(entry InstructionEntry, kind Text) Texts
 	half = isListed then "list" else (halves.First.Name is entry.texts(0) then "x" else "y")
 	helper = KindShapes(function).Count(kind) > 0 then "flat_list" else "two_" + half
 	temp = "%t" + position + "h"
-	read = "    " + temp + "v = func.call @strict_" + helper + "(" + temp + "p) : (f64) -> f64"
+	read = IrText.Indent + temp + "v = func.call @strict_" + helper + "(" + temp + "p) : (f64) -> f64"
 	(function.Load(temp + "p", "%r" + entry.payload(1)), read, function.Store(temp + "v", "%r" + entry.payload(0)))
 Unpacked Texts
 	Own.Unpacked.Length is 5
@@ -100,12 +102,12 @@ Unpacked Texts
 	Own.Unpacked(0) is "    %tcouple = llvm.load %instance : !llvm.ptr -> f64"
 	Own.Unpacked(1) is "    %tcouple0 = func.call @strict_two_x(%tcouple) : (f64) -> f64"
 	Own.Unpacked(3) is "    %tcouple1 = func.call @strict_two_y(%tcouple) : (f64) -> f64"
-	mutable lines = List(Text) + function.Load("%tcouple", "%instance")
+	mutable lines = List(Text) + function.Load(tcouple, "%instance")
 	for KindShapes(function).Halves(function.type)
 		if value.Name is not in function.method.ParameterNames
 			half = index is 0 then "x" else "y"
 			read = "    %tcouple" + index + " = func.call @strict_two_" + half + "(%tcouple) : (f64) -> f64"
-			lines = lines + read + function.Store("%tcouple" + index, "%v_" + value.Name)
+			lines = lines + read + function.Store(tcouple + index, "%v_" + value.Name)
 	lines
 IsBlock Boolean
 	Celled.IsBlock

@@ -39,6 +39,8 @@ constant Membered = ParameterSlots(EmitFunction(List(TypeEntry) + Holding, Holdi
 constant Texting = TypeEntry("Strict/Text", Holding.members, List(MethodEntry))
 constant Pairs = ParameterSlots(EmitFunction(List(TypeEntry) + PairSlots.Pairing, PairSlots.Pairing, Membered.function.method))
 constant memberedLayout = Layout(Membered.function)
+constant qText = "%q_"
+constant f64LlvmPtr = ") : (f64) -> !llvm.ptr"
 Hoist(entries List(MemberEntry)) Texts
 	Layout(EmitFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
 	Reading.Hoist(Reading.function.method.parameters).Length is 4
@@ -47,23 +49,23 @@ Hoist(entries List(MemberEntry)) Texts
 	mutable lines = List(Mutable(Text))
 	for entries
 		if value.Name is in fixed
-			lines = lines + function.Load("%q_" + value.Name, "%v_" + value.Name) + Start(value.Name, "%q_" + value.Name)
+			lines = lines + function.Load(qText + value.Name, "%v_" + value.Name) + Start(value.Name, qText + value.Name)
 	lines
 Start(name Text, parameter Text) Texts
 	Reading.Start("numbers", "%p1").First is "    %h_numbers = func.call @strict_list_hoisted(%p1) : (f64) -> !llvm.ptr"
 	Reading.Start("numbers", "%p1").Last is "    %k_numbers = func.call @strict_list_version() : () -> i64"
 	Bytes.Start("pixels", "%p1").Last is "    %b_pixels = func.call @strict_list_host_bytes(%p1) : (f64) -> !llvm.ptr"
-	items = "    %h_" + name + " = func.call @strict_list_hoisted(" + parameter + ") : (f64) -> !llvm.ptr"
+	items = "    %h_" + name + " = func.call @strict_list_hoisted(" + parameter + f64LlvmPtr
 	length = "    %n_" + name + " = func.call @strict_list_length(" + parameter + ") : (f64) -> f64"
 	started = (items, length, "    %k_" + name + " = func.call @strict_list_version() : () -> i64")
-	bytes = "    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + ") : (f64) -> !llvm.ptr"
+	bytes = "    %b_" + name + " = func.call @strict_list_host_bytes(" + parameter + f64LlvmPtr
 	Layout(function).IsBytes(name) then started + bytes else started
 Read(name Text, temp Text) Text
 	Reading.Read("a", "%").IndexOf("@strict_hoisted_read(%h_a, %n_a, %i, %nb, %k_a, %l)") > 0
 	Bytes.Read("pixels", "%").IndexOf("@strict_hoisted_byte_read(%b_pixels, %h_pixels") > 0
 	operands = "(%h_" + name + ", %n_" + name + ", " + temp + "i, " + temp + "nb, %k_" + name + ", " + temp + "l)"
 	if Layout(function).IsBytes(name)
-		call = "    " + temp + "x = func.call @strict_hoisted_byte_read(%b_" + name + ", "
+		call = IrText.Indent + temp + "x = func.call @strict_hoisted_byte_read(%b_" + name + ", "
 		return call + operands.Substring(1) + byteReadTypes
 	"    " + temp + "x = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
 Fetch(name Text, temp Text) Texts
@@ -77,8 +79,8 @@ Defer(name Text, position Text, result Text) Texts
 	Reading.Defer("a", "%i", "%x").Last is "    %x = llvm.load %xp" + ReadScope + " : !llvm.ptr -> f64"
 	call = " = func.call @strict_deferred_at(%n_" + name + ", " + position + ", %failed)" + deferredTypes
 	address = " = llvm.getelementptr %h_" + name + "[" + result + "a]" + EmitFunction.ElementAt + "f64"
-	loaded = "    " + result + " = llvm.load " + result + "p" + ReadScope + " : !llvm.ptr -> f64"
-	("    " + result + "a" + call, "    " + result + "p" + address, loaded)
+	loaded = IrText.Indent + result + " = llvm.load " + result + "p" + ReadScope + " : !llvm.ptr -> f64"
+	(IrText.Indent + result + "a" + call, IrText.Indent + result + "p" + address, loaded)
 Fix(name Text) Text
 	Reading.Fix("numbers") is "numbers"
 	Aliasing.Fix("copy") is "numbers"

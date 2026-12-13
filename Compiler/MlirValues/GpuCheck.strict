@@ -123,7 +123,7 @@ IsKnown(inspected EmitFunction, at Number, name Text, depth Number) Boolean
 	Doubling.IsKnown(Doubling.function, 3, "numbers", 0) is false
 	Layering.IsKnown(Summed, 3, "sum", 1)
 	first = depth is 0 then position + 1 else 0
-	given = depth is 0 then ("value", "index") else inspected.Parameters + "index"
+	given = depth is 0 then ("value", Implicit.Index) else inspected.Parameters + Implicit.Index
 	for Range(first, at)
 		earlier = inspected.method.instructions(value)
 		isStore = earlier.kind is in (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)

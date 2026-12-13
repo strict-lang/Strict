@@ -31,6 +31,8 @@ constant Taking = flatDestination + "    llvm.store %zero, %flatDestinationSlot 
 constant Write = InstructionType.InvokeWriteToList
 constant Swapped = Destined(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, Swapping), 0)
 constant Lined = Destined(ListDestined.Lined.function, 1)
+constant strictListDestine = "strict_list_destine"
+constant validated = "Validated"
 IsDestined Boolean
 	Caller.IsKept(InstructionEntry.Invoke(0, ("Strict/Number", "Made", "Strict/Text"), List(Number), -1), 5) is false
 	Caller.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "inlined"), 5)
@@ -68,7 +70,7 @@ IsEnding(start Number) Boolean
 		entry = steps(value)
 		if entry.kind is InstructionType.Return
 			return true
-		isChecked = entry.kind is InstructionType.Invoke then entry.texts(1) is "Validated" else false
+		isChecked = entry.kind is InstructionType.Invoke then entry.texts(1) is validated else false
 		if (isChecked or entry.kind is InstructionType.CheckError) is false
 			return false
 	false
@@ -79,7 +81,7 @@ IsSafe(entry InstructionEntry, at Number, writes Number) Boolean
 	if writes is 0
 		return true
 	if entry.kind is InstructionType.Invoke
-		return entry.texts(1) is in ("from", "Validated")
+		return entry.texts(1) is in ("from", validated)
 	if entry.kind is not InstructionType.IndexCall
 		return true
 	writer = KindFacts(function).Writer(at, entry.payload(1))
@@ -104,10 +106,10 @@ Start(temp Text, name Text) Texts
 	Destined(ListDestined.Lined.function, 1).Start("%t", "listResult0")(1).IndexOf("flat_slot(%tl)") > 0
 	isCollected = IsDestined then false else ListDestined(function, position).IsCollected(name)
 	loaded = function.Load(temp + "l", "%v_forResult")
-	slotted = (loaded, "    " + temp + "s = func.call @strict_flat_slot(" + temp + "l) : (f64) -> f64")
+	slotted = (loaded, IrText.Indent + temp + "s = func.call @strict_flat_slot(" + temp + "l) : (f64) -> f64")
 	into = "@strict_flat_into(" + (IsDestined then "%flatDestination" else temp + "s") + ", " + temp + "n) : (f64, f64)"
 	call = IsDestined or isCollected then into else "@strict_flat_new(" + temp + "n) : (f64)"
-	(isCollected then slotted else List(Text)) + ("    " + temp + "f = func.call " + call + " -> f64")
+	(isCollected then slotted else List(Text)) + (IrText.Indent + temp + "f = func.call " + call + " -> f64")
 Aim(entry InstructionEntry, compiled Texts) Texts
 	Caller.Aim(Calling(2), List(Text) + "call").Length is 3
 	Caller.Aim(Calling(2), List(Text) + "call")(1) is "    func.call @strict_flat_destine(%t2dold) : (f64) -> ()"
@@ -137,25 +139,25 @@ Store(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 	(List(Text) + function.Load(old, "%v_" + next.texts(0)) + destine) + compiled
 Hand(entry InstructionEntry) Text
 	Caller.Hand(Calling(2)) is "strict_flat_destine"
-	Caller.Hand(Removing) is "strict_list_destine"
+	Caller.Hand(Removing) is strictListDestine
 	Text.Combine(Calls(thinning.function, 3).Emitted).IndexOf("@strict_list_destine(") > 0
 	Caller.Store(Calling(2), Calling(3), List(Text) + "call")(0) is "    %t2dold = llvm.load %v_moved : !llvm.ptr -> f64"
 	Destined(Keeping.function, 5).Store(Calling(2), Calling(3), List(Text) + "call") is ("call")
 	count = PayloadDecoder(entry).ArgumentCount
 	if Helpers(function, position).Helper(entry.texts(0), entry.texts(1), count) is in Helpers.Destining
-		return "strict_list_destine"
+		return strictListDestine
 	callees = CalleeGraph(function.types).Call(function, position)
 	callees.Length > 0 then Destine(callees.First) else ""
 Destine(callee EmitFunction) Text
 	Caller.Destine(Made.function) is "strict_flat_destine"
-	Caller.Destine(ListDestined.Copied.function) is "strict_list_destine"
+	Caller.Destine(ListDestined.Copied.function) is strictListDestine
 	Caller.Destine(Swapped.function) is ""
 	Swapped.IsSafe(Calling(0), 0, 0) and Swapped.IsSafe(Calling(0), 0, 1) is false
 	Swapped.IsSafe(InstructionEntry(InstructionType.IndexCall, "numbers", (1, 9)), 2, 1) is false
 	Caller.IsAlone("unknown") is false
 	Caller.IsPure(0, 1)
 	isList = ListDestined(callee, 0).IsDestined
-	Destined(callee, 0).IsDestined then "strict_flat_destine" else (isList then "strict_list_destine" else "")
+	Destined(callee, 0).IsDestined then "strict_flat_destine" else (isList then strictListDestine else "")
 IsAlone(name Text) Boolean
 	Caller.IsAlone("moved")
 	Keeping.IsAlone("moved") is false

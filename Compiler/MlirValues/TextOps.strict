@@ -30,6 +30,7 @@ constant Unquoting = (InstructionEntry.Named(InstructionType.LoadVariableToRegis
 constant spelledLoads = ("    %t7lx = llvm.load %r3 : !llvm.ptr -> f64", "    %t7r = llvm.load %r2 : !llvm.ptr -> f64", "    %t7sa = llvm.load %spelled3 : !llvm.ptr -> f64")
 constant spelledWrites = ("    %t7sn = func.call @strict_text_written(%t7lx, %t7sa, %t7r) : (f64, f64, f64) -> f64", "    llvm.store %t7sn, %spelled3 : f64, !llvm.ptr", "    llvm.store %t7lx, %r4 : f64, !llvm.ptr")
 constant Quoting = EmitFunction(List(TypeEntry) + Quoted, Quoted, MethodEntry("Run", List(MemberEntry) + MemberEntry("quoted", "Strict/Quoted", List(InstructionEntry), false), "None", Unquoting))
+constant numberOrText = (TypeName.Number, TypeName.Text)
 Temp(suffix Text) Text
 	TextOps(Joined, 7).Convert(Joined.method.instructions(7)) is numberText
 	TextOps(Joined, 2).Temp("l") is "%t2l"
@@ -46,22 +47,22 @@ Convert(entry InstructionEntry) Texts
 	target = TypeEntry.ShortName(PayloadDecoder(entry).ReturnType)
 	if PayloadDecoder(entry).Text(2) is "Code"
 		return Codes(function, position).EmitCode(instance, result)
-	if target is "Number"
+	if target is TypeName.Number
 		return EmitNumber(instance, result)
 	if target.StartsWith("List(")
 		return Elements(instance, target, result)
 	copied = function.Copy("%r" + instance, result, Temp("y"))
-	target is in ("Text", "Character") then Textual(instance, target, result) else copied
+	target is in (TypeName.Text, TypeName.Character) then Textual(instance, target, result) else copied
 Textual(instance Number, target Text, result Text) Texts
-	TextOps(Joined, 7).Textual(1, "Text", "%r3").Length is 4
-	Text.Combine(TextOps(Joined, 7).Textual(0, "Text", "%r3")).IndexOf("@strict_converted(%t7v, %t7vxc)") > 0
+	TextOps(Joined, 7).Textual(1, TypeName.Text, "%r3").Length is 4
+	Text.Combine(TextOps(Joined, 7).Textual(0, TypeName.Text, "%r3")).IndexOf("@strict_converted(%t7v, %t7vxc)") > 0
 	TextOps(Joined, 7).Textual(0, "Text", "%r3")(1) is "    %t7vxc = func.constant @strict_text_itself : (f64) -> f64"
-	TextOps(Joined, 7).Textual(0, "Text", "%r3")(0) is "    %t7v = llvm.load %r0 : !llvm.ptr -> f64"
+	TextOps(Joined, 7).Textual(0, TypeName.Text, "%r3")(0) is "    %t7v = llvm.load %r0 : !llvm.ptr -> f64"
 	TextOps(Joined, 7).Textual(1, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_at(%t7vx, %zero)") > 0
 	TextOps(Joined, 7).Textual(0, "Character", "%r3")(3).IndexOf("%t7vc = func.call @strict_text_character(%t7vx)") > 0
-	TextOps(Joined, 7).Textual(1, "Character", "%r3").Last is "    llvm.store %t7vc, %r3 : f64, !llvm.ptr"
+	TextOps(Joined, 7).Textual(1, TypeName.Character, "%r3").Last is "    llvm.store %t7vc, %r3 : f64, !llvm.ptr"
 	conversions = TextConversions(function, position)
-	isText = conversions.Printable(conversions.KindAt(instance)) is "Text"
+	isText = conversions.Printable(conversions.KindAt(instance)) is TypeName.Text
 	loaded = function.Load(Temp("v"), "%r" + instance)
 	checked = Memory(function, position).Converting(Temp("vx"), "strict_text_itself", Temp("v"))
 	text = isText then List(Text) + loaded + checked else TextBits(instance, "v")
@@ -76,9 +77,9 @@ Elements(instance Number, target Text, result Text) Texts
 	source = kinds.ElementKind(kinds.KindOf(position, instance))
 	element = kinds.ElementKind(target)
 	loaded = function.Load(Temp("w"), "%r" + instance)
-	if source is element or element is not in ("Number", "Text") or source is not in ("Number", "Text")
+	if source is element or element is not in numberOrText or source is not in numberOrText
 		return (loaded, function.Store(Temp("w"), result))
-	helper = element is "Number" then "strict_list_numbers" else "strict_list_texts"
+	helper = element is TypeName.Number then "strict_list_numbers" else "strict_list_texts"
 	converted = Memory(function, position).Call(Temp("wc"), helper, List(Text) + Temp("w"))
 	(loaded, converted, function.Store(Temp("wc"), result))
 EmitNumber(instance Number, target Text) Texts
@@ -87,7 +88,7 @@ EmitNumber(instance Number, target Text) Texts
 	TextOps(Joined, 2).EmitNumber(1, "%r2").Length is 2
 	TextOps(KindFacts.Lettered.function, 2).EmitNumber(1, "%r2")(2).IndexOf("@strict_text_number(%t2nt)") > 0
 	loaded = function.Load(Temp("n"), "%r" + instance)
-	isCharacter = KindFacts(function).KindOf(position, instance) is "Character"
+	isCharacter = KindFacts(function).KindOf(position, instance) is TypeName.Character
 	if (KindFacts(function).IsText(position, instance) or isCharacter) is false
 		return (loaded, function.Store(Temp("n"), target))
 	shown = Memory(function, position).Call(Temp("nt"), "strict_character_text", List(Text) + Temp("n"))
@@ -102,7 +103,7 @@ TextBits(register Number, suffix Text) Texts
 	if declared.IndexOf(" or ") > 0
 		return KindChecks(function, position).EmitText(register, suffix, declared)
 	kind = TextConversions(function, position).Printable(declared)
-	if kind is "Text"
+	if kind is TypeName.Text
 		return List(Text) + function.Load(Temp(suffix + "x"), "%r" + register)
 	loaded = function.Load(Temp(suffix), "%r" + register)
 	helper = TextConversions(function, position).Helper(kind)
@@ -114,7 +115,7 @@ Describe(loaded Text, suffix Text, kind Text) Texts
 	TextOps(Joined, 1).Describe("", "d", "Logger").First.StartsWith("unsupported")
 	TextOps(Joined, 1).Describe("", "d", "List(Text, Number)").Last.IndexOf("@strict_pair_text(") > 0
 	type = function.TypeOf(kind)
-	method = type.Callee("to", 0, "Text", List(Text))
+	method = type.Callee("to", 0, TypeName.Text, List(Text))
 	automatic = AutoMethods(function).Conversion(kind)
 	if method.instructions.Length is 0 and Layout(function).Pair(kind).Length > 0
 		return List(Text) + loaded + AutoMethods(function).Pairs(Temp(suffix + "x"), kind, Temp(suffix))

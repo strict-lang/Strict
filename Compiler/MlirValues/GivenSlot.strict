@@ -41,6 +41,10 @@ constant Lived = InstructionEntry.Invoke(1, ("Strict/Swarm", "Living", "Strict/L
 constant HeldAgain = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "system")
 constant Ended = (HeldAgain, SelfSize, Built, InstructionEntry.Return(4))
 constant Advancing = MethodEntry("Advanced", List(MemberEntry), "Strict/Swarm", Copied + Held + Lived + Ended)
+constant forResult = "forResult"
+constant givenList = "%givenList"
+constant closeColon = ") : "
+constant forResultVariable = "%v_forResult"
 Member Text
 	Given.Member is "shapes"
 	GivenSlot(EmitFunction(Types, Swarm, reread), 2).Member is ""
@@ -79,7 +83,7 @@ IsRecorded(name Text) Boolean
 	if IsMember(name) is false
 		return false
 	kinds = KindFacts(function)
-	element = kinds.ElementKind(kinds.VariableKind(position, "forResult"))
+	element = kinds.ElementKind(kinds.VariableKind(position, forResult))
 	element is kinds.ElementKind(kinds.VariableKind(position, name)) and Embedded(function).IsNumbers(element)
 Builder Number
 	Given.Builder is 5
@@ -100,7 +104,7 @@ IsBuilding(at Number) Boolean
 	if entry.kind is not InstructionType.Invoke or Structs(function, at).IsKept(entry) is false
 		return false
 	writer = KindFacts(function).Writer(at, PayloadDecoder(entry).Instance)
-	writer >= 0 then Text.Combine(function.method.instructions(writer).texts) is "value" else false
+	writer >= 0 then Text.Combine(function.method.instructions(writer).texts) is Implicit.Value else false
 Around(at Number) Number
 	Given.Around(5) is 2
 	Given.Around(1) is -1
@@ -117,7 +121,7 @@ Taken Texts
 	if Consumed is ""
 		return List(Text)
 	constant taken = "    %givenValue = func.call @strict_list_taken() : () -> f64"
-	(taken, "    %givenList = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", function.Store("%givenValue", "%givenList"))
+	(taken, "    %givenList = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", function.Store("%givenValue", givenList))
 Consumed Text
 	Given.Consumed is "shapes"
 	GivenSlot(Structs.Collector.function, 0).Consumed is ""
@@ -131,36 +135,36 @@ Consumed Text
 Creat(result Text, capacity Text) Texts
 	Given.Creat("%r", "%a").Last.EndsWith("@strict_record_list_given(%a, %rc, %rs, %rg) : " + Quad)
 	Given.Creat("%r", "%a").First is "    %rc = arith.constant 1.0 : f64"
-	element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(position, "forResult"))
-	counted = "    " + result + "c = arith.constant " + Embedded(function).Slots(element) + ".0 : f64"
-	loads = (function.Load(result + "s", "%v_" + Member), function.Load(result + "g", "%givenList"))
+	element = KindFacts(function).ElementKind(KindFacts(function).VariableKind(position, forResult))
+	counted = IrText.Indent + result + "c = arith.constant " + Embedded(function).Slots(element) + ".0 : f64"
+	loads = (function.Load(result + "s", IrText.ValuePrefix + Member), function.Load(result + "g", givenList))
 	names = (capacity, result + "c", result + "s", result + "g")
-	call = " = func.call @strict_record_list_given(" + Text.Combine(names, ", ") + ") : " + Quad
-	(List(Text) + counted) + loads + ("    " + result + call)
+	call = " = func.call @strict_record_list_given(" + Text.Combine(names, ", ") + closeColon + Quad
+	(List(Text) + counted) + loads + (IrText.Indent + result + call)
 Prefill(list Text, length Text) Texts
 	Given.Prefill("%l", "%n").Last is "    func.call @strict_list_holes_fresh(%l, %ls, %n) : (f64, f64, f64) -> ()"
 	holes = "    func.call @strict_list_holes_fresh(" + list + ", " + list + "s, " + length + ") : (f64, f64, f64) -> ()"
-	(function.Load(list + "s", "%v_" + Member), holes)
+	(function.Load(list + "s", IrText.ValuePrefix + Member), holes)
 Serial Texts
 	Given.Serial.Last is "    llvm.store %t2sr, %v_forResult : f64, !llvm.ptr"
 	Given.Serial(2).EndsWith("@strict_record_list_serial(%t2sl, %t2ss, %t2a, %t2rc) : " + Quad)
 	temp = "%t" + position
-	loads = (function.Load(temp + "sl", "%v_forResult"), function.Load(temp + "ss", "%v_" + Member))
+	loads = (function.Load(temp + "sl", forResultVariable), function.Load(temp + "ss", IrText.ValuePrefix + Member))
 	names = (temp + "sl", temp + "ss", temp + "a", temp + "rc")
 	call = "    " + temp + "sr = func.call @strict_record_list_serial(" + Text.Combine(names, ", ") + ") : " + Quad
-	loads + call + function.Store(temp + "sr", "%v_forResult")
+	loads + call + function.Store(temp + "sr", forResultVariable)
 Holing Texts
 	Given.Holing.Last is "    func.call @strict_item_holed(%t2ri, %t2ki, %t2hg) : (!llvm.ptr, i64, i1) -> ()"
 	Given.Holing(1) is "    %t2hg = arith.cmpf oeq, %t2rv, %t2hs : f64"
 	temp = "%t" + position
-	same = "    " + temp + "hg = arith.cmpf oeq, " + temp + "rv, " + temp + "hs : f64"
+	same = IrText.Indent + temp + "hg = arith.cmpf oeq, " + temp + "rv, " + temp + "hs : f64"
 	holed = "    func.call @strict_item_holed(" + temp + "ri, " + temp + "ki, " + temp + "hg) : (!llvm.ptr, i64, i1) -> ()"
-	(function.Load(temp + "hs", "%v_" + Member), same, holed)
+	(function.Load(temp + "hs", IrText.ValuePrefix + Member), same, holed)
 Destine(temp Text) Texts
 	Given.Destine("%k").Last.EndsWith("@strict_struct_destine_given(%kl, %ki, %kn, %ks, %ke) : " + Five)
 	names = (temp + "l", temp + "i", temp + "n", temp + "s", temp + "e")
-	destined = "    func.call @strict_struct_destine_given(" + Text.Combine(names, ", ") + ") : " + Five
-	(function.Load(temp + "s", "%v_" + Member), function.Load(temp + "e", "%v_value"), destined)
+	destined = "    func.call @strict_struct_destine_given(" + Text.Combine(names, ", ") + closeColon + Five
+	(function.Load(temp + "s", IrText.ValuePrefix + Member), function.Load(temp + "e", "%v_value"), destined)
 Holder Text
 	GivenSlot(HandGiving.Giving.function, HandGiving.Giving.position).Holder is "system"
 	GivenSlot(HandGiving.Giving.function, 4).Holder is ""

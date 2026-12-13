@@ -18,7 +18,7 @@ IsConstant Boolean
 	if kind is not in (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
 		return false
 	constant literal = Constant
-	literal.kind is "Text" or literal.kind is "List" and literal.items.Length > 0
+	literal.kind is TypeName.Text or literal.kind is "List" and literal.items.Length > 0
 Constant VmValue
 	ConstantPool(TextOps.Joined, 0).Constant.text is "a%"
 	if position >= function.method.instructions.Length
@@ -30,7 +30,7 @@ Global Text
 	ConstantPool(TextOps.Joined, 0).Global.EndsWith("a%\\00\") : !llvm.array<19 x i8>")
 	ConstantPool(ItemLists.Literals, 0).Global is "  llvm.mlir.global internal @lShape_Run_0_0(0.0 : f64) : f64"
 	constant literal = Constant
-	if literal.kind is "Text"
+	if literal.kind is TypeName.Text
 		return TextGlobal(literal.text, "")
 	mutable lines = List(Mutable(Text))
 	lines.Add("  llvm.mlir.global internal " + Cache + "(0.0 : f64) : f64")
@@ -107,9 +107,9 @@ Address(text Text, symbol Text, suffix Text) Texts
 	ConstantPool(TextOps.Joined, 0).Address("a", "_2", "e").Last.IndexOf("exf = func.call @strict_text_constant(") > 0
 	memory = Memory(function, position)
 	name = text is "" then "@strict_empty_text" else Base + symbol
-	address = "    " + memory.Temp(suffix + "c") + " = llvm.mlir.addressof " + name + " : !llvm.ptr"
+	address = IrText.Indent + memory.Temp(suffix + "c") + " = llvm.mlir.addressof " + name + " : !llvm.ptr"
 	made = " = func.call @strict_text_constant(" + memory.Temp(suffix + "c") + ") : (!llvm.ptr) -> f64"
-	(address, "    " + memory.Temp(suffix + "xf") + made)
+	(address, IrText.Indent + memory.Temp(suffix + "xf") + made)
 Base Text
 	ConstantPool(TextOps.Joined, 0).Base is "@cShape_Run_0_0"
 	ConstantPool(TextOps.Joined, 0, "@dA_b").Base is "@dA_b"
