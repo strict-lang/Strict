@@ -118,12 +118,13 @@ ConstructorNames(members Scope, generics Texts) Texts
 MethodScope Scope
 	TypeShape("constant Limit = 3", "Add(other Number) Number", "\tother").MethodScope.TypeOf("Add") is "Number"
 	TypeShape("constant Limit = 3", "Add(other Number) Number", "\tother").MethodScope.TypeOf("Limit") is "Number"
+	TypeShape("constant B = (", "\t1,", "\t2", ")", "Run", "\t1").MethodScope.TypeOf("B") is "Numbers"
 	mutable names = List(Mutable(Text))
 	mutable types = List(Mutable(Text))
 	for lines
 		isMethod = IsMethodHeader(value)
 		if isMethod or value.StartsWith("constant ")
-			header = HeaderTokens(Tokenizer(value).Tokens)
+			header = HeaderTokens(Tokenizer(isMethod then value else ConstantLines(lines).Join(index)).Tokens)
 			names.Add(isMethod then header.tokens(0) else header.MemberName)
 			types.Add(isMethod then header.ReturnType else header.DeclaredType(1))
 	Scope(names, types)

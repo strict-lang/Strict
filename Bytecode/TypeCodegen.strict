@@ -51,12 +51,13 @@ Generator ValueCodegen
 Members List(MemberEntry) slow
 	Limit.Members.First.initial.First.payload is (1, 10, 0)
 	Leveled.Members.First.typeName is "Strict/Text"
+	TypeCodegen("Strict/F", ("constant B = (", "\t1,", "\t2", ")"), NoTypes, List(Text)).Members.Length is 1
 	mutable members = List(Mutable(MemberEntry))
 	shape = TypeShape(lines)
 	methods = shape.MethodScope
 	for lines
 		if shape.IsMemberLine(value)
-			members.Add(Member(HeaderTokens(Tokenizer(value).Tokens), index, methods))
+			members.Add(Member(HeaderTokens(Tokenizer(ConstantLines(lines).Join(index)).Tokens), index, methods))
 	members
 Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(Logging, 0, Unscoped).typeName is "Strict/Logger" and Aliased.typeName is "Strict/Text"

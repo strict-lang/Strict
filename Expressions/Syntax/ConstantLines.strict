@@ -24,9 +24,11 @@ IsStart(line Text) Boolean
 TextEnd(start Number) Number
 	Texted.TextEnd(0) is 3 and ConstantLines(List(Text) + "constant A = \"\"\"").TextEnd(0) is 0
 	for Range(start + 1, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return start
 		if lines(value).EndsWith(Quotes) and lines(value).EndsWith(Splice) is false
 			return value
-	lines.Length - 1
+	start
 Depth(line Text) Number
 	Called.Depth("constant Pairing = Purity(") is 1 and Called.Depth("\t),") is -1
 	Called.Depth("\t\"(\" + A(1)") is 0
@@ -38,6 +40,7 @@ Join(start Number) Text
 	Called.Join(0) is "constant Pairing = Purity(Emit(\"Paired\", 2), 3)"
 	Texted.Join(0) is "constant Launch = \"  %a = 1\\n  %b = \" + Running + \"\\n^end:\""
 	Called.Join(7) is "Run"
+	ConstantLines(("constant A = \"\"\"", "Run")).Join(0) is "constant A = \"\"\""
 	end = End(start)
 	if end is start
 		return lines(start)
