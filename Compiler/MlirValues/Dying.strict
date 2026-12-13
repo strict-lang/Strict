@@ -59,7 +59,8 @@ IsLent Boolean
 	writer = KindFacts(function).Writer(position, stored)
 	if writer >= 0 then steps(writer).payload(0) is stored else true
 		return false
-	for at, register in Range(position + 1, steps.Length), LoadReuse(steps).Reads(steps(at))
+	reuse = LoadReuse(steps)
+	for at, register in Range(position + 1, steps.Length), reuse.Reads(steps(at))
 		if register is not stored and IsOlder(register, at)
 			return true
 	false
@@ -75,13 +76,14 @@ Mutated Texts
 	Dying(Seeding, 4).Mutated.Length is 0
 	Dying(Ownership.Moving, 0).Mutated.Length is 0
 	Dying(Ownership.Copying, 0).Mutated.Length is 0
-	mutable stored = List(Text)
+	mutable counts = Dictionary(Text, Number)
 	for function.method.instructions
 		if value.kind is InstructionType.StoreRegisterToVariable
-			stored = stored + value.texts(0)
-	for stored
-		if stored.Index(value) is index and stored.Count(value) > 1 and Ownership(function).IsOwned(value)
-			value
+			name = value.texts(0)
+			counts(name) = name is in counts then counts(name) + 1 else 1
+	for counts
+		if value.Value > 1 and Ownership(function).IsOwned(value.Key)
+			value.Key
 EmitReturn(entry InstructionEntry) Texts
 	Dropping.EmitReturn(Dropped).First is "    %t10d0 = llvm.load %v_moved : !llvm.ptr -> f64"
 	Dropping.EmitReturn(Dropped).Last is "    func.call @strict_rc_dead(%t10d0, %t10) : (f64, f64) -> ()"

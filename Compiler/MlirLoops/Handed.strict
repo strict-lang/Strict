@@ -38,10 +38,11 @@ Wrap(emitted Texts) Texts
 Writers Numbers
 	Area.Writers is (1)
 	steps = function.method.instructions
+	facts = KindFacts(function)
 	mutable writers = List(Mutable(Number))
 	for LoadReuse(steps).Reads(steps(position))
-		writer = KindFacts(function).Writer(position, value)
-		if writer >= 0 and Handed(function, writer).Reader is position
+		writer = facts.Writer(position, value)
+		if writer >= 0 and steps(writer).kind is InstructionType.Invoke and Handed(function, writer).Reader is position
 			writers.Add(writer)
 	writers
 Reload(writer Number) Texts

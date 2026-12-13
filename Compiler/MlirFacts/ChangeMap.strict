@@ -8,7 +8,6 @@ constant Caller = TypeEntry("Strict/User", List(MemberEntry), List(MethodEntry) 
 constant Bumped = MethodEntry("Bump", List(MemberEntry) + MemberEntry("step", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), false), "Strict/Number", Next.instructions)
 constant Bumping = TypeEntry("Strict/Ticker", Ticker.members, (Next, Bumped))
 constant BumpCalls = MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Ticker", "Bump", "Strict/Number"), List(Number), -1))
-constant Untyped = TypeEntry("", List(MemberEntry), List(MethodEntry))
 constant Taking = ChangeMap(EmitFunction((Ticker, Caller), Caller, Calls), 0)
 constant Food = List(MemberEntry) + MemberEntry("food", "Strict/Number", List(InstructionEntry), false)
 constant Fed = MethodEntry("Fed", Food, "Strict/Number", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "changed_0"), InstructionEntry.Return(0)))
@@ -46,9 +45,11 @@ Callee MethodEntry
 	ChangeMap(Taking.function, 1).Callee.Name is ""
 	ChangeMap(EmitFunction((Bumping, Caller), Caller, BumpCalls), 0).Callee.Name is "Bump"
 	entry = function.method.instructions(position)
-	inliner = Inliner(function.types)
-	type = entry.kind is InstructionType.Invoke then inliner.TypeOf(entry.texts(0)) else Untyped
-	type.Name is "" then Inliner.NoMethod else inliner.Declare(type, entry)
+	if entry.kind is not InstructionType.Invoke
+		return Inliner.NoMethod
+	indexed = function.typeIndex.Length > 0
+	type = indexed then function.TypeOf(entry.texts(0), true) else Inliner(function.types).TypeOf(entry.texts(0))
+	type.methods.Length is 0 then Inliner.NoMethod else Inliner(function.types).Declare(type, entry)
 Kind(register Number) Text
 	Taking.Kind(1) is "Ticker"
 	entry = function.method.instructions(position)
@@ -56,7 +57,7 @@ Kind(register Number) Text
 	offset is 1 then TypeEntry.ShortName(entry.texts(0)) else TypeEntry.ShortName(Callee.parameters(offset - 2).typeName)
 With(emitted Texts) Texts
 	Taking.With(List(Text) + "a").Length is 4
-	emitted + Taken
+	function.method.instructions(position).kind is InstructionType.Invoke then emitted + Taken else emitted
 Names(method MethodEntry) Texts
 	Keeping.Names(Next) is (ChangedInstance.Name)
 	Keeping.Names(Calls).Length is 0 and Keeping.Names(Laned).Length is 0
