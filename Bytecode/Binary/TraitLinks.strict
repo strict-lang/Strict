@@ -1,7 +1,7 @@
 has inference TypeInference
 has folder Text
 constant Checking = KnownTypes(("Checker", "MockCheck"), (KnownTypes.NoMembers, Scope("checker", "Checker")), (Scope("IsChecked", "Boolean"), Scope("IsChecked", "Boolean")), (Scope(" trait", "true"), KnownTypes.NoMembers))
-constant MockEntry = TypeEntry("Strict/A/MockCheck", List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false), List(MethodEntry))
+constant mockEntry = TypeEntry("Strict/A/MockCheck", List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false), List(MethodEntry))
 constant Unset = (KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant Partial = TraitLinks(
 	TypeInference(
@@ -13,7 +13,7 @@ constant Partial = TraitLinks(
 	),
 	"Strict/A"
 )
-constant Mocks = List(TypeEntry) + MockEntry
+constant mocks = List(TypeEntry) + mockEntry
 constant Linking = TraitLinks(TypeInference(Checking, Unset), "Strict/A")
 constant Limited = TraitLinks(
 	TypeInference(
@@ -22,10 +22,10 @@ constant Limited = TraitLinks(
 	),
 	"Strict/A"
 )
-constant Local = TraitLinks.Linking.Holders(List(TypeEntry) + TypeEntry("MockCheck", MockEntry.members, List(MethodEntry)))
+constant Local = TraitLinks.Linking.Holders(List(TypeEntry) + TypeEntry("MockCheck", mockEntry.members, List(MethodEntry)))
 Implementers(targets Texts, entries List(TypeEntry)) Texts
-	Linking.Implementers(List(Text) + "Strict/A/Checker.IsChecked", Mocks) is ("Strict/A/MockCheck.IsChecked")
-	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", Mocks).Length is 0
+	Linking.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is ("Strict/A/MockCheck.IsChecked")
+	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", mocks).Length is 0
 	holders = Holders(entries)
 	mutable found = List(Mutable(Text))
 	for targets
@@ -37,9 +37,9 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 				found.Add(value + "." + method)
 	found
 Holders(entries List(TypeEntry)) Dictionary(Text, Texts)
-	Linking.Holders(Mocks)("Strict/A/Checker") is ("Strict/A/MockCheck")
+	Linking.Holders(mocks)("Strict/A/Checker") is ("Strict/A/MockCheck")
 	Linking.Holders(List(TypeEntry) + TypeEntry.HelloLogger).Length is 0
-	Local("Strict/A/Checker") is ("Strict/A/MockCheck") and Partial.Holders(Mocks).Length is 0
+	Local("Strict/A/Checker") is ("Strict/A/MockCheck") and Partial.Holders(mocks).Length is 0
 	mutable holders = Dictionary(Text, Texts)
 	for entries
 		holder = value.Name.IndexOf("/") < 0 then folder + "/" + value.Name else value.Name

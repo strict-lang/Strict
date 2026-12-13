@@ -1,15 +1,15 @@
 has function EmitFunction
 has position Number
-constant SeedMoves = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "start"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
-constant Seeding = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("start", "Strict/List(Number)", List(InstructionEntry), false), "None", SeedMoves + Ownership.Built))
+constant seedMoves = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "start"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
+constant Seeding = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("start", "Strict/List(Number)", List(InstructionEntry), false), "None", seedMoves + Ownership.Built))
 constant Dropping = Dying(Ownership.RebuiltFunction, 10)
 constant Dropped = InstructionEntry.Return(4)
 constant Numbered = Dying(EmitFunction(Dropping.function, method = MethodEntry(Dropping.function.method, declaredType = "Strict/Number")), 10)
 constant Tripled = FlatSlots.Making.instructions.Slice(0, 9) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "moved") + InstructionEntry.Return(0)
-constant Sweeping = EmitFunction(FlatSlots.Made.function, method = MethodEntry("Run", List(MemberEntry), "Strict/Number", Tripled))
+constant sweeping = EmitFunction(FlatSlots.Made.function, method = MethodEntry("Run", List(MemberEntry), "Strict/Number", Tripled))
 constant Given = MethodEntry(ChangeMap.Next, declaredType = "Strict/Ticker")
 constant Ticking = (InstructionEntry.Invoke(0, ("Strict/Ticker", "Next", "Strict/Ticker"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ticker"))
-constant Lending = Dying(
+constant lending = Dying(
 	EmitFunction(
 		(TypeEntry("Strict/Ticker", Instances.Outer.members, List(MethodEntry) + Given), ChangeMap.Caller),
 		ChangeMap.Caller,
@@ -47,19 +47,19 @@ EmitGuard(lines Texts, seed Text) Texts
 	skipped = lines(1).Replace("%t#same,", "%t#sk,")
 	((List(Text) + lines(0) + function.Load("%t#sv", "%v_" + seed)) + Kept + skipped) + lines.Slice(2, lines.Length - 2)
 IsSwept(name Text, kind = "") Boolean
-	Dying(Sweeping, 9).IsSwept("moved")
+	Dying(sweeping, 9).IsSwept("moved")
 	Dropping.IsSwept("moved") is false
 	Dropping.IsSwept("", "Tripling") is false
 	known = kind is "" then KindFacts(function).VariableKind(function.method.instructions.Length, name) else kind
 	KindShapes(function).FlatKind(known) is "Flat"
 IsReleased(name Text, seed Text) Boolean
 	Dropping.IsReleased("moved", "")
-	Dying(Sweeping, 9).IsReleased("moved", "") is false
-	OwnedSlot(Sweeping, 9).Store(Tripled(9)).Length is 2
+	Dying(sweeping, 9).IsReleased("moved", "") is false
+	OwnedSlot(sweeping, 9).Store(Tripled(9)).Length is 2
 	isKept = IsSwept(name) or IsLent
 	isKept is false and (Ownership(function).IsOwned(name, 0, seed) or Carried(function).IsCarried(name))
 IsLent Boolean
-	Lending.IsLent
+	lending.IsLent
 	Dying(ChangeMap.Taking.function, 1).IsLent is false
 	Dropping.IsLent is false
 	steps = function.method.instructions
@@ -75,9 +75,9 @@ IsLent Boolean
 			return true
 	false
 IsOlder(register Number, at Number) Boolean
-	Lending.IsOlder(0, 2)
-	Lending.IsOlder(5, 2) is false
-	Lending.IsOlder(0, 0) is false
+	lending.IsOlder(0, 2)
+	lending.IsOlder(5, 2) is false
+	lending.IsOlder(0, 0) is false
 	writer = KindFacts(function).Writer(at, register)
 	isOlder = writer >= 0 and writer < position
 	isOlder then Ownership(function).IsHeap(KindFacts(function).KindOf(at, register)) else false

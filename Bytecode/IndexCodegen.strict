@@ -1,14 +1,14 @@
 has values ValueCodegen
 constant Plain = IndexCodegen(ValueCodegen.Plain)
-constant OwnA = IndexCodegen(ValueCodegen.OwnA)
-constant Positioning = IndexCodegen(ValueCodegen(Indexing.Inferring, MethodCodegen.NoScope, CallTarget.Plain))
-constant MemberA = IndexCodegen(ValueCodegen(ValueCodegen.NoTypes, MethodCodegen.NoScope, CallTarget(CallTarget.NoTypes, TypeShape("has A Text"), "Strict/C", List(Text))))
+constant ownA = IndexCodegen(ValueCodegen.OwnA)
+constant positioning = IndexCodegen(ValueCodegen(Indexing.Inferring, MethodCodegen.NoScope, CallTarget.Plain))
+constant memberA = IndexCodegen(ValueCodegen(ValueCodegen.NoTypes, MethodCodegen.NoScope, CallTarget(CallTarget.NoTypes, TypeShape("has A Text"), "Strict/C", List(Text))))
 constant One = ValueCodegen.One
 constant NoNode = ValueCodegen.NoNode
 constant Hi = ValueCodegen.Hi
 constant Failed = CodeBlock.Empty.Declare("failed", "Error")
 constant Primed = IndexCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, (Scope(List(Text) + "Primes", List(Text) + "(2, 3, 5)"), TypeInference.NoShape)), Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain))
-constant PrimeCall = Node(NodeKind.MethodCall, "Primes", (Node(NodeKind.Identifier, "Count"), ValueCodegen.One))
+constant primeCall = Node(NodeKind.MethodCall, "Primes", (Node(NodeKind.Identifier, "Count"), ValueCodegen.One))
 constant Looped = BodyParser("Run", "\tfor 3", "\t\tvalues(index + 1) = 5").Block(1, 1)
 constant Computed = BodyParser("Run", "\tvalues(index + 1) = 5").Block(1, 1)
 constant Named = CodeBlock.Empty.Declare("named", "Dictionary(Text, Number)")
@@ -19,16 +19,16 @@ constant Limited = IndexCodegen(
 		CallTarget(CallTarget.NoTypes, CallTarget.Greeter, "Strict/Count", List(Text))
 	)
 )
-constant LimitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
-constant KeyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
+constant limitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
+constant keyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
 constant Chained = Node(NodeKind.Index, "", (Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), One))
 IsIndexing(node Node, block CodeBlock) Boolean
 	Plain.IsIndexing(Node(NodeKind.Call, "text", One), CodeBlock.Empty)
 	Plain.IsIndexing(Node(NodeKind.Call, "Greet"), CodeBlock.Empty) is false
-	OwnA.IsIndexing(Node(NodeKind.Call, "limits", One), CodeBlock.Empty)
+	ownA.IsIndexing(Node(NodeKind.Call, "limits", One), CodeBlock.Empty)
 	Plain.IsIndexing(Node(NodeKind.Call, "text", (One, One)), CodeBlock.Empty)
 	Plain.IsIndexing(Node(NodeKind.MethodCall, "text", (ValueCodegen.NewGreeter, One, One)), CodeBlock.Empty)
-	Primed.IsIndexing(PrimeCall, CodeBlock.Empty)
+	Primed.IsIndexing(primeCall, CodeBlock.Empty)
 	if node.Kind is NodeKind.Call
 		return IsIndexedCall(node, block)
 	isMember = node.Kind is NodeKind.MethodCall and node.children.Length is in (2, 3)
@@ -42,8 +42,8 @@ IsOwnedList(node Node, block CodeBlock) Boolean
 	Plain.IsIndexedCall(Node(NodeKind.Call, "failed"), Failed) is false
 	Plain.IsIndexedCall(Node(NodeKind.Call, "Greet", One), CodeBlock.Empty) is false
 	Plain.IsIndexedCall(Node(NodeKind.Call, "text", (One, One)), CodeBlock.Empty)
-	MemberA.values.methods is MethodCodegen.NoScope and MemberA.values.inference is ValueCodegen.NoTypes
-	Positioning.IsOwnedList(Indexing.Positioned, CodeBlock.Empty.Declare("t", "Trigger"))
+	memberA.values.methods is MethodCodegen.NoScope and memberA.values.inference is ValueCodegen.NoTypes
+	positioning.IsOwnedList(Indexing.Positioned, CodeBlock.Empty.Declare("t", "Trigger"))
 	type = values.TypeOf(node.children(0), block)
 	isMethod = Indexing(values.inference.types).IsIndexed(type, node.text, node.children.Length - 1)
 	hasOwnMethod = values.inference.types.MethodsOf(type).TypeOf(node.text) is not ""
@@ -56,15 +56,15 @@ IsConstantList(node Node) Boolean
 	Plain.IsIndexing(Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), CodeBlock.Empty)
 	Plain.IsIndexing(Node(NodeKind.MethodCall, "value", NoNode), CodeBlock.Empty) is false
 	Plain.IsIndexing(Node(NodeKind.MethodCall, "value", (NoNode, One, One, One)), CodeBlock.Empty) is false
-	Positioning.values is ValueCodegen(Indexing.Inferring, MethodCodegen.NoScope, CallTarget.Plain)
-	MemberA.values.target is CallTarget(CallTarget.NoTypes, TypeShape("has A Text"), "Strict/C", List(Text))
-	Primed.IsConstantList(PrimeCall)
+	positioning.values is ValueCodegen(Indexing.Inferring, MethodCodegen.NoScope, CallTarget.Plain)
+	memberA.values.target is CallTarget(CallTarget.NoTypes, TypeShape("has A Text"), "Strict/C", List(Text))
+	Primed.IsConstantList(primeCall)
 	member = Node(NodeKind.Member, node.text, node.children(0))
 	ConstantFolding(values.target.TypeName, values.inference).Fold(member).Kind is NodeKind.List
 IsIndexedCall(node Node, block CodeBlock) Boolean
-	OwnA.IsIndexedCall(Node(NodeKind.Call, "limits", One), CodeBlock.Empty)
-	OwnA.IsIndexedCall(Node(NodeKind.Call, "A", One), CodeBlock.Empty)
-	MemberA.IsIndexedCall(Node(NodeKind.Call, "A", One), CodeBlock.Empty) is false
+	ownA.IsIndexedCall(Node(NodeKind.Call, "limits", One), CodeBlock.Empty)
+	ownA.IsIndexedCall(Node(NodeKind.Call, "A", One), CodeBlock.Empty)
+	memberA.IsIndexedCall(Node(NodeKind.Call, "A", One), CodeBlock.Empty) is false
 	Plain.IsIndexedCall(Node(NodeKind.Call, "text"), CodeBlock.Empty) is false
 	isOwnMember = values.target.IsMember(values.target.TypeName, node.text)
 	isConstant = values.methods.TypeOf(node.text) is not "" and values.target.Header(node.text).tokens.Length is 0
@@ -90,7 +90,7 @@ Key(statement Node, block CodeBlock) Node
 	Plain.Key(One, Named) is One
 	Plain.Key(Node(NodeKind.Reassignment, "", (Node(NodeKind.Index, "named", One), One)), Named).children(1) is One
 	Plain.Key(Node(NodeKind.Reassignment, "", (Node(NodeKind.Call, "failed", One), One)), Failed).children(1) is One
-	Plain.Key(KeyedWrite, Named) to Text is "named = named.set(\"a\", 1)"
+	Plain.Key(keyedWrite, Named) to Text is "named = named.set(\"a\", 1)"
 	Plain.Key(Computed.children(0), Named) is Computed.children(0)
 	target = statement.Kind is NodeKind.Reassignment then statement.children(0) else One
 	named = Node(NodeKind.Identifier, target.text)
@@ -173,7 +173,7 @@ Nest(statement Node) Node
 Split(statement Node) Nodes
 	Plain.Split(Computed.children(0)).First to Text is "let elementIndex2 = index + 1"
 	Plain.Split(Node(NodeKind.Number, "1")).Length is 1
-	Limited.Split(LimitWrite).First to Text is "let elementIndex2 = Limit"
+	Limited.Split(limitWrite).First to Text is "let elementIndex2 = Limit"
 	target = statement.Kind is NodeKind.Reassignment then statement.children(0) else One
 	if IsKept(target)
 		return List(Node) + statement
@@ -185,7 +185,7 @@ Split(statement Node) Nodes
 IsKept(target Node) Boolean
 	Plain.IsKept(Node(NodeKind.Call, "a", One))
 	Plain.IsKept(One)
-	Limited.IsKept(LimitWrite.children(0)) is false
+	Limited.IsKept(limitWrite.children(0)) is false
 	if (target.Kind is in (NodeKind.Call, NodeKind.MethodCall)) is false or target.children.Length is 0
 		return true
 	index = GridIndex(target)

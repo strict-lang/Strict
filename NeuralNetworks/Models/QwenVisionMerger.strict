@@ -3,12 +3,12 @@ has shift Numbers
 has expansion Batch
 has projection Batch
 constant Tiny = QwenVisionMerger.Loaded(QwenVision.Model, "merger.")
-constant ErfScale = 0.3275911
-constant ErfFirst = 0.254829592
-constant ErfSecond = 0.284496736
-constant ErfThird = 1.421413741
-constant ErfFourth = 1.453152027
-constant ErfFifth = 1.061405429
+constant erfScale = 0.3275911
+constant erfFirst = 0.254829592
+constant erfSecond = 0.284496736
+constant erfThird = 1.421413741
+constant erfFourth = 1.453152027
+constant erfFifth = 1.061405429
 Loaded(file Safetensors, prefix Text) QwenVisionMerger
 	Tiny.norm.Length is 32
 	Tiny.projection.weights.Length is 64
@@ -26,7 +26,7 @@ Gelu(values Numbers) Numbers
 Erf(number Number) Number
 	Tiny.Erf(0).IsNearlyEqual(0, 0.0000002)
 	Tiny.Erf(-0.5).IsNearlyEqual(-0.5204999, 0.0000002)
-	distance = 1 / (1 + ErfScale * number.Absolute)
-	fourth = (ErfFifth * distance - ErfFourth) * distance + ErfThird
-	magnitude = 1 - ((fourth * distance - ErfSecond) * distance + ErfFirst) * distance * (-number * number).Exponential
+	distance = 1 / (1 + erfScale * number.Absolute)
+	fourth = (erfFifth * distance - erfFourth) * distance + erfThird
+	magnitude = 1 - ((fourth * distance - erfSecond) * distance + erfFirst) * distance * (-number * number).Exponential
 	number < 0 then -magnitude else magnitude

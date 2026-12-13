@@ -10,13 +10,13 @@ constant LetterText = (InstructionEntry.LoadText(0, "b"), InstructionEntry.Invok
 constant Lettered = KindFacts(EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "None", LetterText + Coded)))
 constant Indexed = InstructionEntry(InstructionType.IndexCall, "letters", (7, 4, -1))
 constant Looped = (InstructionEntry.LoopBegin(4, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 8, "value"), InstructionEntry(InstructionType.LoopEnd, List(Text), 1))
-constant LetterStored = (InstructionEntry.LoadText(0, "A"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "letter"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "letter"))
-constant GradedInstructions = LetterStored + Passed + InstructionEntry.Binary(InstructionType.Add, (1, 0, 3)) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "width") + NewShape + Width + Indexed + Looped
-constant Graded = KindFacts(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", GradedInstructions)))
+constant letterStored = (InstructionEntry.LoadText(0, "A"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "letter"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "letter"))
+constant gradedInstructions = letterStored + Passed + InstructionEntry.Binary(InstructionType.Add, (1, 0, 3)) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "width") + NewShape + Width + Indexed + Looped
+constant Graded = KindFacts(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", gradedInstructions)))
 constant Shapes = MemberEntry("shapes", "Strict/List(Shape)", List(InstructionEntry), false)
-constant ShapesLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
-constant PairedInstructions = ShapesLoops + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer") + InstructionEntry(InstructionType.LoopEnd, List(Text), 2) + InstructionEntry(InstructionType.LoopEnd, List(Text), 4)
-constant Paired = KindFacts(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Shapes, "None", PairedInstructions)))
+constant shapesLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
+constant pairedInstructions = shapesLoops + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer") + InstructionEntry(InstructionType.LoopEnd, List(Text), 2) + InstructionEntry(InstructionType.LoopEnd, List(Text), 4)
+constant Paired = KindFacts(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Shapes, "None", pairedInstructions)))
 KindOf(position Number, register Number) Text
 	Graded.KindOf(1, 0) is "Text"
 	Graded.KindOf(6, 4) is "Number"

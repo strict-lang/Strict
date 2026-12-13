@@ -6,7 +6,7 @@ constant Square = (1, 2, 3, 4)
 constant Box = (1, 1, 1, 1, 1, 1, 1, 1, 1)
 constant Center = (0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0)
 constant Large = Convolved(Layer.Weights(480), Layer.Weights(64), Layer.Weights(11520), (3, 5, 32, 40, 5, 1))
-constant Rectifying = Convolved(Layer.Weights(480), Layer.Weights(64), Layer.Weights(11520), (3, 5, 32, 40, 2, 1))
+constant rectifying = Convolved(Layer.Weights(480), Layer.Weights(64), Layer.Weights(11520), (3, 5, 32, 40, 2, 1))
 constant Doubling = Convolved(Layer.Weights(480), Layer.Weights(64), Layer.Weights(20480), (6, 10, 32, 40, 6, 2))
 Summed Numbers native
 	Convolved(Square, (1, 0), Box, (2, 2, 1, 1, 6, 1)).Summed is (10, 10, 10, 10)
@@ -14,7 +14,7 @@ Summed Numbers native
 	Convolved(Square, (2, 1), (0, 0, 0, 0, 1, 0, 0, 0, 0), (2, 2, 1, 1, 5, 1)).Summed(1).IsNearlyEqual(4.96653575, 0.01)
 	Convolved((1, 2, 3, 4), (1, 1, 0, 0), Box + Box, (1, 2, 2, 1, 6, 1)).Summed is (10, 10)
 	Convolved(Square, (1, 0), Center, (4, 4, 1, 1, 6, 2)).Summed(6) is 2
-	Rectifying.Summed(599).IsNearlyEqual(Rectifying.Tap(14, 39), 0.0001)
+	rectifying.Summed(599).IsNearlyEqual(rectifying.Tap(14, 39), 0.0001)
 	Large.Summed(599).IsNearlyEqual(Large.Tap(14, 39), 0.0001)
 	Large.Summed(283).IsNearlyEqual(Large.Tap(7, 3), 0.0001)
 	Doubling.Summed(2399).IsNearlyEqual(Doubling.Tap(59, 39), 0.0001)

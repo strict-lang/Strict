@@ -6,23 +6,23 @@ constant ListKinds = (InstructionType.IndexCall, InstructionType.InvokeWriteToLi
 constant Exact = "    %t0c = arith.select %x0v, %x0i, %t0f : i1"
 constant Flagged = ("    %t0d = arith.uitofp %f : i1 to f32", "    llvm.store %t0d, %r2 : f32, !llvm.ptr", "    %t0w = arith.extui %f : i1 to i64") + ExactMath.Single.Set("%t0w", "%one", "%r2")
 constant Singled = Statements(EmitFunction(Copy.function, Float = "f32"), 0)
-constant LoadingBranch = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1))
-constant LoadingEnds = (InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.JumpEnd, 1), InstructionEntry.Return(1))
-constant Loading = Statements(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", LoadingBranch + LoadingEnds)), 0)
-constant Unsetting = Statements(Failures.Unsettable, 0)
+constant loadingBranch = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1))
+constant loadingEnds = (InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.JumpEnd, 1), InstructionEntry.Return(1))
+constant Loading = Statements(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", loadingBranch + loadingEnds)), 0)
+constant unsetting = Statements(Failures.Unsettable, 0)
 constant Branched = ("    %t1 = llvm.load %flag : !llvm.ptr -> i1", "    cf.cond_br %t1, ^bb3, ^bb2")
 constant Returning = ("    %t0 = llvm.load %r1 : !llvm.ptr -> f64", "    return %t0 : f64")
 constant Operands = ("    %t0a = llvm.load %r0 : !llvm.ptr -> f64", "    %t0b = llvm.load %r1 : !llvm.ptr -> f64")
 constant Added = Operands + ("    %t0c = arith.addf %t0a, %t0b : f64", "    llvm.store %t0c, %r2 : f64, !llvm.ptr")
-constant Equaled = Operands + ("    %t0c = arith.cmpf oeq, %t0a, %t0b : f64", "    llvm.store %t0c, %flag : i1, !llvm.ptr", "    %t0d = arith.uitofp %t0c : i1 to f64", "    llvm.store %t0d, %r2 : f64, !llvm.ptr")
-constant SingledExact = ExactMath(Singled.function, Singled.position)
-constant ExactSummed = Statements(
+constant equaled = Operands + ("    %t0c = arith.cmpf oeq, %t0a, %t0b : f64", "    llvm.store %t0c, %flag : i1, !llvm.ptr", "    %t0d = arith.uitofp %t0c : i1 to f64", "    llvm.store %t0d, %r2 : f64, !llvm.ptr")
+constant singledExact = ExactMath(Singled.function, Singled.position)
+constant exactSummed = Statements(
 	EmitFunction(Summing.function, method = MethodEntry(Summing.function.method, declaredType = "Exact(Number)")),
 	5
 )
 Emitted Texts
 	Copy.Emitted.Last is "    llvm.store %t0c, %r0 : f64, !llvm.ptr"
-	Text.Combine(Unsetting.Emitted).IndexOf("@strict_member_unset()") > 0
+	Text.Combine(unsetting.Emitted).IndexOf("@strict_member_unset()") > 0
 	entry = function.method.instructions(position)
 	kind = entry.kind
 	if kind is InstructionType.LoadConstantToRegister
@@ -35,8 +35,8 @@ Emitted Texts
 		return OwnedSlot(function, position).Store(entry)
 	kind is InstructionType.Return then Leave(entry) else Jump(entry)
 Load(entry InstructionEntry) Texts
-	Unsetting.Load(Failures.Chaining.First).Last is "  ^bb0set:"
-	Loading.Load(LoadingBranch.First).Length is 2
+	unsetting.Load(Failures.Chaining.First).Last is "  ^bb0set:"
+	Loading.Load(loadingBranch.First).Length is 2
 	copied = function.Copy("%v_" + entry.texts(0), "%r" + entry.payload(0), Temp(""))
 	if Failures(function, position).IsUnsettable(entry) is false
 		return copied
@@ -48,7 +48,7 @@ Load(entry InstructionEntry) Texts
 	left = Checks(function, position).Left(InstructionEntry.Return(0), Temp("tr"))
 	copied + (compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
 Binary(entry InstructionEntry) Texts
-	SingledExact.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged
+	singledExact.EmitNumber("%f", InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Flagged
 	Copy.Binary(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4
 	if TextConversions(function, position).IsSum
 		return TextOps(function, position).Concatenate(entry)
@@ -78,7 +78,7 @@ Jump(entry InstructionEntry) Texts
 Calculate(entry InstructionEntry) Texts
 	Copy.Calculate(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))).Length is 4
 	Copy.Calculate(InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))) is Added
-	Copy.Calculate(InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is Equaled
+	Copy.Calculate(InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))) is equaled
 	Copy.Calculate(KindChecks.TextTest).Last.EndsWith("%flag : i1, !llvm.ptr")
 	constant left = Temp("a")
 	constant right = Temp("b")
@@ -96,7 +96,7 @@ Operate(kind Number, left Text, right Text) Text
 	Copy.Operate(InstructionType.Add, "%a", "%b") is "    %t0c = arith.addf %a, %b : f64"
 	Summing.Operate(InstructionType.Add, "%a", "%b") is "    %t5c = arith.addf %a, %b fastmath<reassoc,contract> : f64"
 	Statements(LoopSamples.FastDoubling, 6).Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
-	ExactSummed.Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
+	exactSummed.Operate(InstructionType.Add, "%a", "%b").IndexOf("fastmath") is -1
 	Copy.Operate(InstructionType.Power, "%a", "%b").IndexOf("@strict_power(%a, %b)") > 0
 	Statements(LoopSamples.FastDoubling, 6).Operate(InstructionType.Power, "%a", "%b").IndexOf("intr.pow(") > 0
 	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"

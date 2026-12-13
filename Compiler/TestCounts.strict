@@ -3,14 +3,14 @@ has exitCode Number
 has types List(TypeEntry)
 constant Line = "Test too slow: A(1) is 1 in Run at A.strict:line 2"
 constant Stopped = " (stopped, "
-constant Runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
-constant Late = TestCounts("Test passed: a\nTest failed: b\n" + Line + " (300 ms)", 2, Runners)
-constant Ended = TestCounts("Test failed: b\n" + Line + Stopped + "the rest", 1, Runners)
+constant runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(MethodEntry) + SlowTests.Three)
+constant Late = TestCounts("Test passed: a\nTest failed: b\n" + Line + " (300 ms)", 2, runners)
+constant Ended = TestCounts("Test failed: b\n" + Line + Stopped + "the rest", 1, runners)
 constant Nested = "Test failed: a in Run at A.strict:line 1\n1 tests failed in A.strict\nTest failed: b in B at B.strict:line 2\n1 tests failed in C"
 Count(start Text) Number
 	Late.Count("Test passed: ") is 1 and Late.Count("Test") is 3
 	Late.Count("Other") is 0
-	TestCounts("x Test too slow: A", 0, Runners).Count("Test too slow: ") is 0
+	TestCounts("x Test too slow: A", 0, runners).Count("Test too slow: ") is 0
 	if output.IndexOf(start) < 0
 		return 0
 	mutable count = 0
@@ -21,7 +21,7 @@ Count(start Text) Number
 IsStopped Boolean
 	Ended.IsStopped
 	Late.IsStopped is false
-	TestCounts(Stopped, 0, Runners).IsStopped is false
+	TestCounts(Stopped, 0, runners).IsStopped is false
 	for output.Lines
 		if value.StartsWith("Test too slow: ") and value.IndexOf(Stopped) > 0
 			return true
@@ -36,17 +36,17 @@ Started Number
 Summary(path Text) Text
 	Late.Summary("A.strict") is "1 tests failed, 1 too slow, 0 not judged in A.strict"
 	Ended.Summary("A.strict") is "1 tests failed, 1 too slow, 1 not judged in A.strict"
-	TestCounts("Test failed: b", 1, Runners).Summary("A.strict") is "1 tests failed in A.strict"
+	TestCounts("Test failed: b", 1, runners).Summary("A.strict") is "1 tests failed in A.strict"
 	Late.Summary("Folder") is "1 tests failed, 1 too slow, 0 not judged in Folder"
-	TestCounts("Test passed: a", 0, Runners).Summary("Folder") is "All tests passed in Folder"
+	TestCounts("Test passed: a", 0, runners).Summary("Folder") is "All tests passed in Folder"
 	slow = Count("Test too slow: ")
 	if slow is 0
 		return Execute.Summary(exitCode, path, true, 0, 0, path.EndsWith(".strict") then Started else Number.NotFound)
 	failed = IsStopped then OuterFailures.Length + Count("Test error: ") + slow else exitCode
 	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)
 OuterFailures Texts
-	TestCounts(Nested, 1, Runners).OuterFailures is ("Test failed: b in B at B.strict:line 2")
-	TestCounts("Test failed: a in A at A.strict:line 1\n1 tests failed in A.strict", 1, Runners).OuterFailures.Length is 1
+	TestCounts(Nested, 1, runners).OuterFailures is ("Test failed: b in B at B.strict:line 2")
+	TestCounts("Test failed: a in A at A.strict:line 1\n1 tests failed in A.strict", 1, runners).OuterFailures.Length is 1
 	mutable runs = List(Mutable(Text))
 	for output.Lines
 		if value.StartsWith("Test ") is false and value.IndexOf(" tests ") > 0

@@ -2,7 +2,7 @@ has lines Texts
 has typeName Text = ""
 constant Rule = "MethodNameMustFitItsResult"
 constant Strong = ("Ran", "Run", "Built", "Build", "Sent", "Send", "Made", "Make", "Found", "Find", "Kept", "Keep", "Written", "Write", "Shown", "Show", "Taken", "Take", "Held", "Hold", "Got", "Get")
-constant Irregular = Strong + ("Cached", "Cache", "Routed", "Route", "Completed", "Complete", "Embed", "")
+constant irregular = Strong + ("Cached", "Cache", "Routed", "Route", "Completed", "Complete", "Embed", "")
 constant Hosting = ResultNames(("Hosted(command Text)", "\tlogger.Log(command)"), "Strict")
 Issues List(ValidationIssue)
 	Hosting.Issues.First to Text is Rule + ": Hosted returns nothing, an action is named with its verb: Host"
@@ -49,9 +49,9 @@ Verb(name Text) Text
 	Hosting.Verb("Quoted") is "Quote" and Hosting.Verb("Unquoted") is "Unquote" and Hosting.Verb("Red") is ""
 	Hosting.Verb("Doubled") is "Double" and Hosting.Verb("Nudged") is "Nudge" and Hosting.Verb("Called") is "Call"
 	Hosting.Verb("Merged") is "Merge" and Hosting.Verb("Changed") is "Change" and Hosting.Verb("Belonged") is "Belong"
-	at = Irregular.Index(name)
+	at = irregular.Index(name)
 	if at % 2 is 0
-		return Irregular(at + 1)
+		return irregular(at + 1)
 	if name.Length < 5 or name.EndsWith("ed") is false or name.EndsWith("eed")
 		return ""
 	if name.EndsWith("ied")

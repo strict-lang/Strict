@@ -1,11 +1,11 @@
 has rounds Numbers
 constant Count = 10
 constant Doublings = 12
-constant RowLength = 4097
+constant rowLength = 4097
 Grown Number native
 	ParallelGarbage(ParallelGarbage.Enumerate(64)).Grown < 1200000000
 	before = Process.MemoryUsed
-	Lengths(Count).Sum is rounds.Length * Count * 16 * RowLength then Process.MemoryUsed - before else 1000000000000
+	Lengths(Count).Sum is rounds.Length * Count * 16 * rowLength then Process.MemoryUsed - before else 1000000000000
 Lengths(count Number) Numbers
 	ParallelGarbage((1, 2)).Lengths(1) is (16 * 4097, 16 * 4097)
 	for rounds

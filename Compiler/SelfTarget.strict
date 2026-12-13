@@ -1,23 +1,23 @@
 has build SelfBuild
 constant Here = SelfTarget(SelfBuild(".", "strict.exe"))
-constant Elsewhere = SelfTarget(SelfBuild("obj/output", "strict.exe"))
+constant elsewhere = SelfTarget(SelfBuild("obj/output", "strict.exe"))
 IsRoot Boolean
 	Here.IsRoot
-	Elsewhere.IsRoot is false
+	elsewhere.IsRoot is false
 	TypeSource.Absolute(build.root).Lower is Directory.Current.Replace("\\", "/").Lower
 IsSelfBuild(arguments Texts) Boolean
 	Here.IsSelfBuild(("build", "Strict.strict"))
 	Here.IsSelfBuild(List(Text) + "build")
 	Here.IsSelfBuild(("build", "Examples/Sum.strict")) is false
 	Here.IsSelfBuild(("test", "Strict.strict")) is false
-	Elsewhere.IsSelfBuild(("build", ".")) is false
+	elsewhere.IsSelfBuild(("build", ".")) is false
 	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	isBuild = arguments.Length > 0 and arguments(0) is "build"
 	IsRoot and isBuild and (second is in SelfBuild.BuildOptions or second.EndsWith("strict.strict") or second is ".")
 IsUpToDate(arguments Texts) Boolean slow
 	Here.IsUpToDate(("build", "full")) is false
 	Here.IsUpToDate(("build", "Examples/Sum.strict")) is false
-	Elsewhere.IsUpToDate(List(Text) + "build") is false
+	elsewhere.IsUpToDate(List(Text) + "build") is false
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable)
 	isInstalled and IsSelfBuild(arguments) and "full" is not in arguments and build.IsUnchanged(".")

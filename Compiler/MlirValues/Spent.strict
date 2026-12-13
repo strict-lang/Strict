@@ -14,16 +14,16 @@ constant Twice = Spent(
 	),
 	3
 )
-constant LoadNamed = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved")
-constant NamedSizing = InstructionEntry.Invoke(5, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 4, -1)
+constant loadNamed = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved")
+constant namedSizing = InstructionEntry.Invoke(5, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 4, -1)
 constant Named = Spent(
 	EmitFunction(
 		Ownership.RebuiltFunction,
-		method = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing)
+		method = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + loadNamed + namedSizing)
 	),
 	5
 )
-constant NamedAgain = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing + LoadNamed)
+constant namedAgain = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + loadNamed + namedSizing + loadNamed)
 Dead Texts
 	Passing.Dead.First is "    %t3dz0 = arith.constant 0.0 : f64"
 	Passing.Dead.Last is "    func.call @strict_rc_dead(%t3a0, %t3dz0) : (f64, f64) -> ()"
@@ -48,7 +48,7 @@ IsSpent(register Number) Boolean
 	Passing.IsSpent(0) is false
 	Twice.IsSpent(2) is false
 	Named.IsSpent(4)
-	Spent(EmitFunction(Named.function, method = NamedAgain), 5).IsSpent(4) is false
+	Spent(EmitFunction(Named.function, method = namedAgain), 5).IsSpent(4) is false
 	writer = KindFacts(function).Writer(position, register)
 	if writer < 0
 		return false
@@ -66,7 +66,7 @@ IsSpentResult(register Number, writer Number) Boolean
 	isKept and isNext and Ownership(function).IsLeaked(position, register) is false and IsUnread(register)
 IsSpentLocal(register Number, writer Number) Boolean
 	Named.IsSpentLocal(4, 4)
-	Spent(EmitFunction(Named.function, method = NamedAgain), 5).IsSpentLocal(4, 4) is false
+	Spent(EmitFunction(Named.function, method = namedAgain), 5).IsSpentLocal(4, 4) is false
 	name = function.method.instructions(writer).texts(0)
 	isFirst = StepEntry(function, writer).Reader(register) is position
 	isLooped = WholeFunction(function).IsInsideLoop(position)
@@ -74,7 +74,7 @@ IsSpentLocal(register Number, writer Number) Boolean
 	isFirst and isLooped is false and isOwned and IsLastLoad(name)
 IsLastLoad(name Text) Boolean
 	Named.IsLastLoad("moved")
-	Spent(EmitFunction(Named.function, method = NamedAgain), 5).IsLastLoad("moved") is false
+	Spent(EmitFunction(Named.function, method = namedAgain), 5).IsLastLoad("moved") is false
 	whole = WholeFunction(function)
 	mutable stores = 0
 	for function.method.instructions

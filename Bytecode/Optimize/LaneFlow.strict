@@ -8,7 +8,7 @@ constant Kept = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 
 constant Reloaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pair")
 constant Copying = (StructLanes.Constructed, Kept, Reloaded, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "copy"))
 constant Others = ("2 Strict/Other", "3 Pair")
-constant Naming = (InstructionType.StoreConstantToVariable, InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove, InstructionType.CheckError)
+constant naming = (InstructionType.StoreConstantToVariable, InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove, InstructionType.CheckError)
 constant Checked = Copying + InstructionEntry(InstructionType.CheckError, List(Text) + "copy", (0, 5))
 constant Pairs = MemberEntry("pairs", "Strict/List(Pair)", List(InstructionEntry), false)
 constant Picking = InstructionEntry(InstructionType.IndexCall, "pairs", (2, 1, -1))
@@ -17,8 +17,8 @@ constant Mixed = Copying + InstructionEntry.Named(InstructionType.StoreRegisterT
 constant Chained = Copying + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "copy"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "again"))
 constant Changing = InstructionEntry.Invoke(6, ("Strict/Ticker", "Next", "Strict/Number"), List(Number), 3)
 constant Crossed = (StructLanes.Constructed, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "x"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "y"))
-constant Crossing = Crossed + (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "x"), StructLanes.Constructed, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "y"))
-constant Cycle = Crossing + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "x"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "y"))
+constant crossing = Crossed + (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "x"), StructLanes.Constructed, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "y"))
+constant Cycle = crossing + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "x"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "y"))
 constant ElementStore = (StructLanes.Constructed, StructLanes.Label(InstructionType.StoreRegisterToVariable, 2, "pairs(0)", 0))
 Variables(instructions List(InstructionEntry), candidates Texts, rounds Number) Texts
 	Sample.Variables(Copying, List(Text), 4) is ("pair Pair", "copy Pair")
@@ -43,7 +43,7 @@ Stores(instructions List(InstructionEntry), candidates Texts) Texts
 	mutable loaded = List(Text)
 	mutable stores = List(Text)
 	for instructions
-		if value.kind is in Naming and value.texts.Length > 0 or value.kind is InstructionType.StoreRegisterToVariable
+		if value.kind is in naming and value.texts.Length > 0 or value.kind is InstructionType.StoreRegisterToVariable
 			stores = stores + Store(value, laned, loaded)
 		loaded = Load(value, loaded)
 		laned = Track(value, laned, candidates + fixed)

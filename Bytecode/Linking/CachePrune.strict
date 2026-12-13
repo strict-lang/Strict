@@ -1,5 +1,5 @@
 has root Text
-constant MaximumAge = 3 * Duration.Day.seconds
+constant maximumAge = 3 * Duration.Day.seconds
 constant Patterns = ("Inference_*.inference", "Project_*.links", "Links_*.links")
 constant Swept = "obj/output/Swept"
 constant Old = Swept + "/obj/Inference_1_1.inference"
@@ -8,9 +8,9 @@ Sweep(now Number) slow
 	Directory.Create(Swept) is not Error and Directory.Create(Swept + "/obj") is not Error
 	File(Old).Write("x") is not Error
 	CachePrune(Swept).Sweep(Time.Now) is not Error and File(Old).Exists
-	CachePrune(Swept).Sweep(Time.Now + MaximumAge + 60) is not Error and File(Old).Exists is false
+	CachePrune(Swept).Sweep(Time.Now + maximumAge + 60) is not Error and File(Old).Exists is false
 	for pattern, path in Patterns, Directory.Files(root + "/obj", pattern)
-		if now - File(path).Modified > MaximumAge
+		if now - File(path).Modified > maximumAge
 			File(path).Delete
 Daily slow
 	File(Marked).Delete is not Error

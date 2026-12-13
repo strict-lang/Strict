@@ -1,15 +1,15 @@
 has text
-constant Umlaut = Text.Utf8((195, 188))
-constant Wide = Json("[" + "xxxxxxxxxxxxxxxxxxxx".Replace("x", "{ \"a\": \"" + Umlaut + "\" }, ") + "{ \"a\": \"last\" } ]")
+constant umlaut = Text.Utf8((195, 188))
+constant Wide = Json("[" + "xxxxxxxxxxxxxxxxxxxx".Replace("x", "{ \"a\": \"" + umlaut + "\" }, ") + "{ \"a\": \"last\" } ]")
 constant Bones = Json("{ \"bones\": [ { \"name\": \"root\" }, { \"name\": \"Body\", \"y\": 39.54 } ], \"loop\": true }")
 constant Escaped = Json(" \"a\\\"b\\nc\\u0041\" ")
 constant Cut = "obj/output/Cut.json"
-constant OpenBrace = 123
-constant OpenBracket = 91
+constant openBrace = 123
+constant openBracket = 91
 constant CloseBrace = 125
 constant CloseBracket = 93
-constant CarriageReturn = 13
-constant Comma = 44
+constant carriageReturn = 13
+constant comma = 44
 Read(path Text) Json slow
 	Json.Read("Json/BatSkeleton.json").get("skeleton").get("width") to Number is 205.28
 	Json.Read("Json/BatSkeleton.json").get("bones").Elements(2).get("parent") to Text is "Bat_Bone"
@@ -80,7 +80,7 @@ ValueEnd(start Number) Number
 	mutable after = start
 	for as long as after < text.Length and IsSpace(text(after)) is false
 		code = text(after).number
-		if code is Comma or code is CloseBrace or code is CloseBracket
+		if code is comma or code is CloseBrace or code is CloseBracket
 			return after
 		after = after + 1
 	after
@@ -92,7 +92,7 @@ BracketEnd(start Number) Number
 	mutable at = start
 	for as long as at < text.Length
 		code = text(at).number
-		depth = depth + (code is OpenBrace or code is OpenBracket then 1 else 0)
+		depth = depth + (code is openBrace or code is openBracket then 1 else 0)
 		depth = depth - (code is CloseBrace or code is CloseBracket then 1 else 0)
 		if depth is 0 and (code is CloseBrace or code is CloseBracket)
 			return at + 1
@@ -127,7 +127,7 @@ Skip(position Number) Number
 IsSpace(item Character) Boolean
 	Json.IsSpace(Character(" ")) and Json.IsSpace(Character("a")) is false
 	code = item.number
-	code is Character.Space or code is Character.Tab.number or code is Character.NewLine.number or code is CarriageReturn
+	code is Character.Space or code is Character.Tab.number or code is Character.NewLine.number or code is carriageReturn
 Slice(start Number, finish Number) Json
 	Bones.Slice(11, 65).Elements.Length is 2
 	Json("[1").Slice(0, 3) to Text is "[1"

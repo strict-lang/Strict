@@ -8,9 +8,9 @@ constant Branched = (Again, Kept, InstructionEntry(InstructionType.JumpEnd, List
 constant Sample = TailCalls(List(TypeEntry) + Counter)
 constant Itself = MethodEntry("Count", List(MemberEntry), "Strict/Number", (InstructionEntry.Invoke(1, ("Strict/Counting", "Count", "Strict/Number"), List(Number), -1), InstructionEntry.Return(1)))
 constant Constant = TypeEntry("Strict/Counting", List(MemberEntry) + MemberEntry("Count", "Strict/Number", List(InstructionEntry), true), List(MethodEntry) + Itself)
-constant TailId = 1000000
-constant Start = InstructionEntry.Jump(InstructionType.JumpEnd, TailId)
-constant Restart = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, TailId)
+constant tailId = 1000000
+constant Start = InstructionEntry.Jump(InstructionType.JumpEnd, tailId)
+constant Restart = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, tailId)
 constant Varied = TypeEntry("Strict/Counting", List(MemberEntry), MethodEntry("Count", Counted, "Strict/Number", Again))
 Rewritten List(TypeEntry)
 	Sample.Rewritten.First.methods.First.instructions.Length is 7

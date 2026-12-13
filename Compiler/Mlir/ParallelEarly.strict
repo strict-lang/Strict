@@ -1,7 +1,7 @@
 has function EmitFunction
 has position Number
-constant ReturnPrefix = 11
-constant ReturnTrim = 17
+constant returnPrefix = 11
+constant returnTrim = 17
 constant Doubling = ParallelEmit.Doubling.function
 constant Returning = ParallelEarly(LoopSamples.Returned, 0)
 constant Labeled = ("  ^bb3:", "    %t3 = arith.constant 1.0 : f64") + Returning.ReturnCall("3er", "%t3")
@@ -39,7 +39,7 @@ Return(at Number) Texts
 	Text.Combine(BodyWiring.Parallel(ParallelEmit(LoopSamples.Returned, 0)).Body).IndexOf("@strict_parallel_return(") > 0
 	emitted = function.body.Emit(function, at)
 	last = emitted.Last
-	val = last.Substring(ReturnPrefix, last.Length - ReturnTrim)
+	val = last.Substring(returnPrefix, last.Length - returnTrim)
 	emitted.Slice(0, emitted.Length - 1) + ReturnCall(at + "er", val)
 Forward(lines Texts, inner Number) Texts
 	constant Sample = ("    return %t5rv : f64", "  ^x:")

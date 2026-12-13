@@ -1,17 +1,16 @@
 has function EmitFunction
 has position = 0
 constant Boxed = TypeEntry("Strict/Boxed", (MemberEntry("outer", "Strict/Outer", List(InstructionEntry), false), MemberEntry("weight", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
-constant BoxShape = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
-constant BoxOuter = (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Invoke(3, ("Strict/Boxed", "from", "Strict/Boxed", "outer", "weight"), (2, 0), -1))
-constant BoxInstructions = BoxShape + BoxOuter + (InstructionEntry(InstructionType.FieldLoad, "weight", (4, 3, -1)), InstructionEntry(InstructionType.FieldLoad, "outer", (5, 3, -1)))
-constant Boxing = MethodEntry("Run", List(MemberEntry), "None", BoxInstructions)
+constant boxShape = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
+constant boxOuter = (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Invoke(3, ("Strict/Boxed", "from", "Strict/Boxed", "outer", "weight"), (2, 0), -1))
+constant Boxing = MethodEntry("Run", List(MemberEntry), "None", boxShape + boxOuter + (InstructionEntry(InstructionType.FieldLoad, "weight", (4, 3, -1)), InstructionEntry(InstructionType.FieldLoad, "outer", (5, 3, -1))))
 constant Boxer = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Instances.Outer + Boxed, Boxed, Boxing)
 constant Sample = Embedded(Boxer)
 constant Making = Boxing.instructions(3)
 constant Building = Instances(Boxer, 3)
 constant Weight = Boxed.members.Last
 constant Reading = Boxing.instructions(5)
-constant WrapCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size"), Structs.Calling)
+constant wrapCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size"), Structs.Calling)
 constant Wrapper = Embedded(
 	EmitFunction(
 		List(TypeEntry) + StepFacts.Maker + Instances.Outer,
@@ -20,14 +19,14 @@ constant Wrapper = Embedded(
 			"Wrapped",
 			List(MemberEntry) + StepFacts.Sizing,
 			"Strict/Outer",
-			WrapCall + (
+			wrapCall + (
 				InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1),
 				InstructionEntry.Return(2)
 			)
 		)
 	)
 )
-constant Stacking = Structs(Wrapper.function, 1)
+constant stacking = Structs(Wrapper.function, 1)
 constant Initializing = Layout(EmitFunction(Boxer.types, Boxed, MethodEntry("from", List(MemberEntry), "Strict/Boxed", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "weight")))))
 IsNumbers(typeName Text) Boolean
 	Sample.IsNumbers("Strict/Shape")
@@ -120,9 +119,9 @@ Stacks Texts
 			lines = lines + (counted, "    " + name + " = llvm.alloca " + name + "n x f64 : (i64) -> !llvm.ptr")
 	lines
 Stack(at Number, compiled Texts) Texts
-	Wrapper.Stack(1, List(Text) + "call")(1) is Stacking.Destine("sd")
+	Wrapper.Stack(1, List(Text) + "call")(1) is stacking.Destine("sd")
 	Wrapper.Stack(2, List(Text) + "call") is ("call")
-	Text.Combine(Stacking.Collect(Structs.Calling, List(Text) + "call", "Shape")).IndexOf("(%t1sd)") > 0
+	Text.Combine(stacking.Collect(Structs.Calling, List(Text) + "call", "Shape")).IndexOf("(%t1sd)") > 0
 	if StackSlots(at) is 0
 		return compiled
 	bits = "    %t" + at + "sd = func.call @strict_bits(%stack" + at + ") : (!llvm.ptr) -> f64"

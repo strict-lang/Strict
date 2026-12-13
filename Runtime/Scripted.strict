@@ -6,7 +6,7 @@ constant Counting = Scripted("has logger Logger\nmutable count = 0\nRun slow\n\t
 constant Summing = Scripted("mutable total = 0\ntotal = total + 1")
 constant Doubled = "has number\nhas logger\nRun\n\tlet twice = Twice(number)\n\tlogger.Log(twice)\nTwice(count Number) Number\n\tcount * 2"
 constant Given = ("value", "index", "outer", "arguments", "logger")
-constant Declaring = ("let", Keyword.Mutable, Keyword.Constant, Keyword.Has)
+constant declaring = ("let", Keyword.Mutable, Keyword.Constant, Keyword.Has)
 constant NewLine = Character(1) to Text
 constant Tab = Character(2) to Text
 IsCode(arguments Texts) Boolean
@@ -87,7 +87,7 @@ FindNames(lines Texts, at Number) Texts
 	last = (tokens.Length > 0 then tokens.First is Keyword.For else false) then tokens.Index("in") else 0
 	mutable names = List(Mutable(Text))
 	for tokens
-		isNamed = index > 0 then tokens(index - 1) is in Declaring else false
+		isNamed = index > 0 then tokens(index - 1) is in declaring else false
 		isAssigned = index + 1 < tokens.Length and tokens(index + 1) is "="
 		if (isNamed or isAssigned or isHeader or index < last) and value(0) is not value(0).Upper
 			names.Add(value)

@@ -9,9 +9,9 @@ constant Other = Parser(Tokenizer("count is Error then area else count").Tokens)
 constant Kept = Parser(Tokenizer("count is not Error then count else area").Tokens).Parse
 constant Sized = Parser(Tokenizer("count is count then size else area").Tokens).Parse
 constant Areas = Parser(Tokenizer("count is count then area else size").Tokens).Parse
-constant ElseFailed = Parser(Tokenizer("count is count then count else failed").Tokens).Parse
-constant ThenFailed = Parser(Tokenizer("count is count then failed else count").Tokens).Parse
-constant Erred = BranchTypes(
+constant elseFailed = Parser(Tokenizer("count is count then count else failed").Tokens).Parse
+constant thenFailed = Parser(Tokenizer("count is count then failed else count").Tokens).Parse
+constant erred = BranchTypes(
 	TypeInference(
 		KnownTypes(
 			("Count", "Error"),
@@ -27,15 +27,15 @@ constant Fallback = Parser(Tokenizer("count else area").Tokens).Parse
 constant Statement = Node(NodeKind.Else, Keyword.Else)
 constant Compared = Node(NodeKind.Binary, Keyword.Is, Mixed.children)
 constant Message = "ConditionalBranchesMustHaveOneType: count is count then count else area gives a Count or a Area"
-constant Coupled = BranchTypes(Instantiation.Inferring)
+constant coupled = BranchTypes(Instantiation.Inferring)
 constant Paired = Parser(Tokenizer("1 is 1 then Couple(\"a\", 2) else Couple(1, 2)").Tokens).Parse
 constant Held = Scope("Checker", "Checker")
 constant Checks = Scope("IsChecked", "Boolean")
-constant Checkers = KnownTypes(("Checker", "MockCheck", "RealCheck"), (KnownTypes.NoMembers, Held, Held), (Checks, Checks, Checks), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
-constant Picking = BranchTypes(TypeInference(Checkers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant checkers = KnownTypes(("Checker", "MockCheck", "RealCheck"), (KnownTypes.NoMembers, Held, Held), (Checks, Checks, Checks), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
+constant Picking = BranchTypes(TypeInference(checkers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Limiting = BranchTypes(
 	TypeInference(
-		KnownTypes(Checkers, methods = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks, Checks)),
+		KnownTypes(checkers, methods = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks, Checks)),
 		(Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)
 	)
 )
@@ -87,11 +87,11 @@ IsCovering(type Text, trait Text) Boolean
 			return false
 	true
 IsSplit(first Text, second Text) Boolean
-	Coupled.IsSplit("Couple(Text, Number)", "Couple(Number, Number)")
-	(Coupled.IsSplit("Couple(Text)", "Couple") or Coupled.IsSplit("Couple", "Couple(Text)")) is false
-	Coupled.Issue(Paired, Counted, Counted).EndsWith(" gives a Couple(Text, Number) or a Couple(Number, Number)")
-	(Coupled.IsSplit("Pair(Text)", "Pair(Number)") or Coupled.IsSplit("Couple(Text)", "Couple(Text)")) is false
-	Coupled.IsSplit("Couple(Text, Number)", "Pair(Number)") is false
+	coupled.IsSplit("Couple(Text, Number)", "Couple(Number, Number)")
+	(coupled.IsSplit("Couple(Text)", "Couple") or coupled.IsSplit("Couple", "Couple(Text)")) is false
+	coupled.Issue(Paired, Counted, Counted).EndsWith(" gives a Couple(Text, Number) or a Couple(Number, Number)")
+	(coupled.IsSplit("Pair(Text)", "Pair(Number)") or coupled.IsSplit("Couple(Text)", "Couple(Text)")) is false
+	coupled.IsSplit("Couple(Text, Number)", "Pair(Number)") is false
 	types = inference.types
 	isOpen = "Generic" is in types.MembersOf(types.BaseName(first)).types
 	isArgued = first.IndexOf("(") > 0 and second.IndexOf("(") > 0
@@ -101,7 +101,7 @@ Then(branch Node, scope Scope, current Scope) Text
 	Sizing.Then(Mixed.children(0), Counted, Counted) is "Count"
 	Sizing.Issue(Sized, Counted, Counted).EndsWith("gives a Size or a Area")
 	Sizing.Issue(Areas, Counted, Counted).EndsWith("gives a Area or a Size")
-	Erred.Issue(ElseFailed, Failed, Failed) is "" and Erred.Issue(ThenFailed, Failed, Failed) is ""
+	erred.Issue(elseFailed, Failed, Failed) is "" and erred.Issue(thenFailed, Failed, Failed) is ""
 	IsHanded(branch) then "Error" else inference.TypeOf(branch.children(1), scope, current)
 IsHanded(branch Node) Boolean
 	Sizing.IsHanded(Handed.children(0))

@@ -1,6 +1,6 @@
 has function EmitFunction
 constant Counted = EmitBody(EmitFunction.Counter)
-constant Wired = EmitBody(SerialFill.Texting.function)
+constant wired = EmitBody(SerialFill.Texting.function)
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
 	EmitBody(BodyWiring.Wire(Tensors.Attending.function)).Text.IndexOf(Tensors.Attending.Marker("Attention")) > 0
@@ -87,7 +87,7 @@ Emit(position Number) Texts
 	changed = ChangeMap(function, position).With(emitted)
 	Handed(function, position).Wrap(changed + PackValues(function, position).Repacked)
 EmitList(lists ItemLists) Texts
-	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in Wired.EmitList(ItemLists(Wired.function, 4))
+	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in wired.EmitList(ItemLists(wired.function, 4))
 	EmitBody(StepFacts.Doubling).EmitList(ItemLists(StepFacts.Doubling, 5)) is ItemLists(StepFacts.Doubling, 5).Emitted
 	entry = function.method.instructions(lists.position)
 	isResult = entry.kind is InstructionType.InvokeWriteToList and entry.texts(0) is "forResult"

@@ -3,7 +3,7 @@ constant Divisor = 7
 constant Small = 227
 constant Rounds = 100000
 constant Large = 10000000
-constant Nanoseconds = 1000000000
+constant nanoseconds = 1000000000
 constant Seed = 42
 constant Repeats = 3
 constant Kinds = ("offsets", "locals", "remainders", "gathered", "summed", "twisted")
@@ -70,7 +70,7 @@ Once(kind Text, exact Numbers, padded Numbers) Number
 	kind is "summed" then SumUp(exact.Length) else MersenneTwister.Seeded(Seed).Uints(exact.Length).Last
 Spent(started Number, elements Number) Number
 	LoopSpeed.Spent(Process.Elapsed, 1) >= 0
-	((Process.Elapsed - started) * Nanoseconds / elements).Round(1)
+	((Process.Elapsed - started) * nanoseconds / elements).Round(1)
 Measure(kind Text, exact Numbers, padded Numbers, rounds Number) Number
 	LoopSpeed.Measure("summed", LoopSpeed.Enumerate(4), LoopSpeed.Enumerate(4), 0) is 6
 	mutable total = Once(kind, exact, padded)

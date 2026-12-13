@@ -30,9 +30,9 @@ constant Vectors = TypeCodegen(
 	List(Text)
 )
 constant Texted = TypeCodegen("Strict/Digit", ("has a Number", "to Text", "\t\"c\""), NoTypes, List(Text))
-constant Leveled = TypeCodegen("Strict/L", ("has level = Fast", "constant Fast = \"a\""), NoTypes, List(Text))
+constant leveled = TypeCodegen("Strict/L", ("has level = Fast", "constant Fast = \"a\""), NoTypes, List(Text))
 constant Users = TypeCodegen("Strict/User", Inferring.Aliased.shapes(2).lines, Inferring.Aliased.Refine(Inferring.Aliased.Raw), List(Text))
-constant HolderItems = HeaderTokens(Tokenizer("constant Items = Holder.Items").Tokens)
+constant holderItems = HeaderTokens(Tokenizer("constant Items = Holder.Items").Tokens)
 constant Defaulted = TypeCodegen(
 	"Strict/Bag",
 	("has items Texts = Plain.Flat", "Count Number", "\titems.Length"),
@@ -66,12 +66,12 @@ Select(names Texts) TypeEntry slow
 Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
-	Leveled.Member(HeaderTokens(Keyword.Has, "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
+	leveled.Member(HeaderTokens(Keyword.Has, "x", "Fast"), 0, Scope("Fast", "Text")).typeName is "Strict/Fast"
 	target = CallTarget(inference.types, TypeShape(lines), fullName, typeNames, MethodHeaders(lines).Index)
 	ValueCodegen(inference, inference.types.MethodsOf(target.TypeName), target, isOptimizing)
 Members List(MemberEntry) slow
 	Limit.Members.First.initial.First.payload is (1, 10, 0)
-	Leveled.Members.First.typeName is "Strict/Text"
+	leveled.Members.First.typeName is "Strict/Text"
 	TypeCodegen("Strict/F", ("constant B = (", "\t1,", "\t2", ")"), NoTypes, List(Text)).Members.Length is 1
 	mutable members = List(Mutable(MemberEntry))
 	shape = TypeShape(lines)
@@ -82,7 +82,7 @@ Members List(MemberEntry) slow
 	members
 Member(header HeaderTokens, position Number, methods Scope) MemberEntry
 	Hello.Member(Logging, 0, Unscoped).typeName is "Strict/Logger" and Aliased.typeName is "Strict/Text"
-	Users.Member(HolderItems, 0, Unscoped).typeName is "Strict/List(Item)"
+	Users.Member(holderItems, 0, Unscoped).typeName is "Strict/List(Item)"
 	Hello.Member(HeaderTokens(Keyword.Constant, "Add"), 0, Unscoped).initial.First.payload is (1, 0, 0)
 	Hello.Member(Alpha, 0, Unscoped).initial.First.payload is (1, 1, 0)
 	Hello.Member(HeaderTokens("has", "x", "Number", "with", "value", ".", "Bits", "is", "32"), 0, Unscoped).Bits is 32

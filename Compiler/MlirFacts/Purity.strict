@@ -8,12 +8,23 @@ constant Writes = (InstructionType.InvokeWriteToList, InstructionType.InvokeWrit
 constant Doubling = Purity(StepFacts.Doubling, 2)
 constant Dispatched = (List(EmitFunction) + Traits.Asking) + Traits(Traits.Both).Implementers(Traits.Asking)
 constant Timing = Purity(StepFacts.Timing, 2)
-constant ValueKept = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "conditional0"))
+constant valueKept = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "conditional0"))
 constant ElseJumped = (InstructionEntry.LoadBoolean(4, true), InstructionEntry.Binary(InstructionType.Equal, (4, 4)), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1))
-constant ZeroKept = (InstructionEntry.LoadNumber(5, 0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "conditional0"), InstructionEntry.Jump(InstructionType.JumpEnd, 1))
-constant ConditionalWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "conditional0"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 16))
-constant ClampedInstructions = StepFacts.ValueLoop + StepFacts.PositiveCheck + ValueKept + ElseJumped + ZeroKept + ConditionalWritten
-constant Clamping = Purity(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, MethodEntry("Clamped", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", ClampedInstructions)), 2)
+constant zeroKept = (InstructionEntry.LoadNumber(5, 0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "conditional0"), InstructionEntry.Jump(InstructionType.JumpEnd, 1))
+constant conditionalWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "conditional0"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 16))
+constant Clamping = Purity(
+	EmitFunction(
+		List(TypeEntry) + StepFacts.Rows,
+		StepFacts.Rows,
+		MethodEntry(
+			"Clamped",
+			List(MemberEntry) + StepFacts.Items,
+			"Strict/List(Number)",
+			StepFacts.ValueLoop + StepFacts.PositiveCheck + valueKept + ElseJumped + zeroKept + conditionalWritten
+		)
+	),
+	2
+)
 constant Making = EmitFunction(Layout.Wrapping.function.types, Layout.Degrees, MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (InstructionEntry.LoadNumber(0, 1), StepFacts.DegreesMaking, InstructionEntry.Return(1))))
 constant Checking = MethodEntry(
 	"Validated",
@@ -30,7 +41,7 @@ constant Reading = Purity(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFac
 constant Filtering = Purity(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2)
 constant Caching = Purity(EmitFunction(Reading.function, method = MethodEntry("Cached", List(MemberEntry), "Strict/Number", InstructionEntry.Invoke(0, ("Strict/Runtime/ConstantCache", "Store", "None"), (1, 2), 0))), 0)
 constant Writing = EmitFunction(Reading.function, method = MethodEntry("Writing", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/File", "Write", "None", "text"), 1, 0)))
-constant InnerListLoop = (
+constant innerListLoop = (
 	StepFacts.Emptied,
 	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"),
 	InstructionEntry.LoopBegin(0, -1),
@@ -39,24 +50,24 @@ constant InnerListLoop = (
 		"listResult1"
 	)
 )
-constant ValueListed = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult1"))
-constant InnerListWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "listResult1"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 6))
-constant Pairing = Purity(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, MethodEntry("Paired", List(MemberEntry) + StepFacts.Items, "Strict/List(List(Number))", InnerListLoop + ValueListed + InnerListWritten)), 2)
+constant valueListed = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult1"))
+constant innerListWritten = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "listResult1"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 6))
+constant Pairing = Purity(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, MethodEntry("Paired", List(MemberEntry) + StepFacts.Items, "Strict/List(List(Number))", innerListLoop + valueListed + innerListWritten)), 2)
 constant Hosting = TypeEntry("Strict/Runtime/Hosted", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Result"))
 constant Written = MethodEntry(StepFacts.Timed, instructions = StepFacts.Timed.instructions.Slice(0, 4) + StepFacts.Effects + Writing.method.instructions + StepFacts.Timed.instructions.Slice(5, 2))
 constant Setting = EmitFunction(Doubling.function, method = MethodEntry(Checking, instructions = List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7))))
 constant Gate = TypeEntry("Strict/Runtime/Foreign", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Called"))
-constant ProcessReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected")
+constant processReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected")
 constant Key = "pure|"
 constant Pooled = "pooled|"
-constant PooledHost = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Hosted_Result_0", 1)))
-constant Unpooled = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Rows_Twice_1", 0)))
-constant Forking = Purity(Doubling.function, 2, true)
-constant FileReads = ("from", "Exists", "Modified", "Length", "ReadLines", "ReadBytes", "ReadText")
-constant DirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadModified", "Newest")
-constant LoggedHost = EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First)
+constant pooledHost = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Hosted_Result_0", 1)))
+constant unpooled = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Rows_Twice_1", 0)))
+constant forking = Purity(Doubling.function, 2, true)
+constant fileReads = ("from", "Exists", "Modified", "Length", "ReadLines", "ReadBytes", "ReadText")
+constant dirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadModified", "Newest")
+constant loggedHost = EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First)
 constant Wide = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Degrees_Made_0", 2)))
-constant SafeHost = EmitFunction(Doubling.function, safeCalls = Dictionary(("Hosting_Log_0", 1)))
+constant safeHost = EmitFunction(Doubling.function, safeCalls = Dictionary(("Hosting_Log_0", 1)))
 IsGateway Boolean
 	Purity(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), 0).IsGateway
 	Purity(EmitFunction(List(TypeEntry) + Gate, Gate, Gate.methods.First), 0).IsGateway
@@ -154,7 +165,7 @@ IsPureCall(inspected EmitFunction, at Number, depth Number) Boolean
 	callees.Length is 0 then IsIntrinsic(inspected, at) else AreKnown(callees, inspected, depth)
 AreKnown(callees List(EmitFunction), inspected EmitFunction, depth Number) Boolean
 	Doubling.AreKnown(Dispatched, Doubling.function, 0)
-	Purity(Doubling.function, 2, true).AreKnown(List(EmitFunction) + LoggedHost, PooledHost, 0)
+	Purity(Doubling.function, 2, true).AreKnown(List(EmitFunction) + loggedHost, pooledHost, 0)
 	Doubling.AreKnown((List(EmitFunction) + Making) + Timing.function, Doubling.function, 0) is false
 	for callees
 		if IsKnown(value, inspected, depth) is false
@@ -188,9 +199,9 @@ IsExternalSafe(kind Text, method Text) Boolean
 	if method is "Random" or isParallel and kind is in ("Logger", "Socket", "Http")
 		return false
 	if kind is "File" or kind is "Directory"
-		return kind is "File" then method is in FileReads else method is in DirReads
+		return kind is "File" then method is in fileReads else method is in dirReads
 	if kind is in ("Process", "TestBudget")
-		return method is in ProcessReads
+		return method is in processReads
 	if kind is in Hosted.Kinds then kind + "." + method is in HostedMethods.Methods else false
 		return kind is in ("Number", "Degrees", "Ratio", "Vector2", "ConstantCache", "TestBudget", "Memo")
 	kind is not in ("Library", "TextReader", "TextWriter", "BytesReader", "BytesWriter", "GpuMemory")
@@ -213,8 +224,8 @@ IsKnown(callee EmitFunction, inspected EmitFunction, depth Number) Boolean
 	Doubling.IsKnown(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), Doubling.function, 0)
 	Doubling.IsAllowed(Doubling.function, 4, List(EmitFunction) + ForeignCall.Adder) is false
 	Doubling.IsExternalSafe("Number", "Logarithm") and Doubling.IsExternalSafe("Time", "Now") is false
-	Forking.IsKnown(LoggedHost, SafeHost, 0) is false and Forking.IsKnown(StepFacts.Twicing, Unpooled, 0)
-	Forking.IsKnown(Making, Wide, 8) and Purity(Doubling.function, 2, true, "", true).IsKnown(Making, Wide, 8) is false
+	forking.IsKnown(loggedHost, safeHost, 0) is false and forking.IsKnown(StepFacts.Twicing, unpooled, 0)
+	forking.IsKnown(Making, Wide, 8) and Purity(Doubling.function, 2, true, "", true).IsKnown(Making, Wide, 8) is false
 	key = (isParallel then Pooled else "") + callee.Symbol
 	isListed = key is in inspected.safeCalls
 	if isListed and (isParallel is false or inspected.safeCalls(key) is 1)

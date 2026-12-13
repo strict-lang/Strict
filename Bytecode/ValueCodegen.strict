@@ -5,7 +5,7 @@ has isOptimizing Boolean = true
 constant NoNode = Node(NodeKind.Identifier, "x")
 constant NewGreeter = Node(NodeKind.Call, "Greeter")
 constant Boxing = ValueCodegen(TypeInference(CallTarget.Sizes, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget.Boxed)
-constant BoxWidth = Node(NodeKind.Member, "Width", List(Node) + Node(NodeKind.Identifier, "box"))
+constant boxWidth = Node(NodeKind.Member, "Width", List(Node) + Node(NodeKind.Identifier, "box"))
 constant Boxes = CodeBlock.Empty.Declare("box", "Box")
 constant GreeterText = Node(NodeKind.Member, "text", NewGreeter)
 constant One = Node(NodeKind.Number, "1")
@@ -14,20 +14,20 @@ constant Ones = Node(NodeKind.List, "", (One, One))
 constant ToText = Node(NodeKind.Binary, "to", (NoNode, Node(NodeKind.Identifier, "Text")))
 constant Edits = (Node(NodeKind.MethodCall, "Add", (Node(NodeKind.Identifier, "values"), One)), Node(NodeKind.MethodCall, "Remove", (Node(NodeKind.Identifier, "values"), One)))
 constant NoTypes = TypeInference(CallTarget.Plain.types, CallTarget.NoScopes)
-constant WriterResults = (Scope("Log", "None"), Scope("Write", "None"))
-constant WriterParameters = (Scope(("Log", "Log types"), ("text", "Text")), Scope(("Write", "Write types"), ("lines", "Texts")))
-constant WriterMembers = (Scope("textWriter", "TextWriter"), KnownTypes.NoMembers)
+constant writerResults = (Scope("Log", "None"), Scope("Write", "None"))
+constant writerParameters = (Scope(("Log", "Log types"), ("text", "Text")), Scope(("Write", "Write types"), ("lines", "Texts")))
+constant writerMembers = (Scope("textWriter", "TextWriter"), KnownTypes.NoMembers)
 constant Logging = TypeInference(
 	KnownTypes(
 		("A", "B", "Logger", "TextWriter"),
-		CallTarget.NoScopes + WriterMembers,
-		CallTarget.NoScopes + WriterResults,
-		CallTarget.NoScopes + WriterParameters
+		CallTarget.NoScopes + writerMembers,
+		CallTarget.NoScopes + writerResults,
+		CallTarget.NoScopes + writerParameters
 	),
 	CallTarget.NoScopes + KnownTypes.NoMemberPair
 )
 constant OwnA = ValueCodegen(NoTypes, Scope(("A", "limits"), ("Text", "Numbers")), CallTarget.Plain)
-constant OwnB = ValueCodegen(NoTypes, Scope("B", "Number"), CallTarget(NoTypes, TypeShape("B", "\t1"), "S/C", List(Text)))
+constant ownB = ValueCodegen(NoTypes, Scope("B", "Number"), CallTarget(NoTypes, TypeShape("B", "\t1"), "S/C", List(Text)))
 constant Texted = ValueCodegen(
 	TypeInference(
 		KnownTypes(
@@ -42,7 +42,7 @@ constant Texted = ValueCodegen(
 	CallTarget.Plain
 )
 constant Plain = ValueCodegen(NoTypes, Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain)
-constant TypedB = Node(NodeKind.MethodCall, "B", List(Node) + Node(NodeKind.Type, "B"))
+constant typedB = Node(NodeKind.MethodCall, "B", List(Node) + Node(NodeKind.Type, "B"))
 Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("value", "A").Declare("outer", "A")).instructions(1).texts(0) is "x"
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("x", "A").Declare("value", "A").Declare("outer", "A")).Result is 0
@@ -105,8 +105,8 @@ Call(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node(NodeKind.Call, "Greeter", Node(NodeKind.Text, "\"a\"")), CodeBlock.Empty).Result is 1
 	Plain.Call(Node(NodeKind.Call, "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
-	OwnB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
-	OwnB.Call(TypedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
+	ownB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
+	ownB.Call(typedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	if node.Kind is NodeKind.Call and node.text is in ("List", "Dictionary", "Mutable")
 		return Construct(node, block)
 	if IndexCodegen(value).IsIndexing(node, block)
@@ -120,7 +120,7 @@ Call(node Node, block CodeBlock) CodeBlock
 	isListVariable = first.Kind is NodeKind.Identifier and inference.types.IsPlural(TypeOf(first, block))
 	node.text is in ("Add", "Remove") and isListVariable then Elements.Add(node, block) else Hold(node, block)
 Hold(node Node, block CodeBlock) CodeBlock
-	Boxing.Hold(BoxWidth, Boxes).instructions.Last.texts is ("Width", "Size")
+	Boxing.Hold(boxWidth, Boxes).instructions.Last.texts is ("Width", "Size")
 	Plain.Hold(GreeterText, CodeBlock.Empty) is Plain.InstanceCall(GreeterText, CodeBlock.Empty)
 	isComposed = node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 	holder = isComposed then target.Holding(TypeOf(node.children(0), block), node.text) else ""

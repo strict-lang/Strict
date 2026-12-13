@@ -5,10 +5,10 @@ constant Housed = LinkCompile(Linker.Housed)
 constant Adding = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)
 constant Rerun = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry(MethodEntry.HelloRun, instructions = List(InstructionEntry)))
 constant Unoptimized = LinkCompile(Linker(Linker.Sample, main = TypeCodegen(Linker.Sample.main, isOptimizing = false)))
-constant CrcName = "Strict/Bytecode/Binary/Crc"
+constant crcName = "Strict/Bytecode/Binary/Crc"
 LinkedType(type Text, methods Texts, compiled TypeEntry) TypeEntry slow
 	Sample.LinkedType("Strict/Logger", List(Text), Sample.Compiling("Strict/Logger", List(Text))).Name is "Strict/Logger"
-	Sample.LinkedType(CrcName, List(Text), Sample.Compiling(CrcName, List(Text))).Name is CrcName
+	Sample.LinkedType(crcName, List(Text), Sample.Compiling(crcName, List(Text))).Name is crcName
 	Housed.Home("Strict/Logger", List(Text) + "Missing").methods.Length is 0
 	Housed.Home("Strict/Bytecode/Logged", "Run").Name is "Logged"
 	homed = Assemble(type, methods, compiled)
@@ -33,7 +33,7 @@ IsCompiled(type Text, methods Texts) Boolean
 	Housed.IsCompiled("Strict/Logger", List(Text) + "Run") is false
 	methods.Length is 0 or Own(type).Name is "" or Absent(type, methods).Length > 0
 Compiling(type Text, methods Texts) TypeEntry slow
-	Sample.Compiling(CrcName, List(Text)).Name is CrcName
+	Sample.Compiling(crcName, List(Text)).Name is crcName
 	Housed.Compiling("Strict/Logger", List(Text) + "Run") is BinaryLinks.Unknown
 	IsCompiled(type, methods) then Compile(type, Absent(type, methods)) else BinaryLinks.Unknown
 Assemble(type Text, methods Texts, compiled TypeEntry) TypeEntry

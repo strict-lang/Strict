@@ -1,9 +1,8 @@
-constant HostShare = 2
-constant VideoShare = 4
+constant hostShare = 2
 constant Gigabyte = 1073741824
 constant BigNeed = Need(minimumRam = 64 * Gigabyte, idealRam = 70 * Gigabyte, minimumVram = 10 * Gigabyte)
 constant SmallMachine = MachineView(freeRam = 20 * Gigabyte, freeVram = 4 * Gigabyte, totalRam = 32 * Gigabyte, totalVram = 24 * Gigabyte)
-constant HeldMachine = MachineView(SmallMachine, totalRam = 128 * Gigabyte, idleRam = 40 * Gigabyte, idleVram = 18 * Gigabyte)
+constant heldMachine = MachineView(SmallMachine, totalRam = 128 * Gigabyte, idleRam = 40 * Gigabyte, idleVram = 18 * Gigabyte)
 constant Sample = Admission
 Verdict(need Need, seen MachineView) Text
 	Sample.Verdict(Need.Tiny, MachineView.Wide) is "refused"
@@ -49,13 +48,13 @@ IsTiny(need Need, seen MachineView) Boolean
 	vram = seen.totalVram > 0 and seen.totalVram < need.minimumVram
 	ram or vram
 Usable(total Number, share Number) Number
-	Sample.Usable(16, HostShare) is 8
-	Sample.Usable(0, HostShare) is 0
+	Sample.Usable(16, hostShare) is 8
+	Sample.Usable(0, hostShare) is 0
 	total - total / share
 Reason(need Need, seen MachineView) Text
 	Sample.Reason(BigNeed, SmallMachine).StartsWith("this machine has 32 GB RAM and 24 GB VRAM")
-	Sample.Reason(BigNeed, HeldMachine).StartsWith("it needs 70 GB RAM and 10 GB VRAM, 20 GB of 128 GB RAM and 4 GB")
-	Sample.Reason(BigNeed, HeldMachine).EndsWith(", idle backends could free 40 GB RAM and 18 GB VRAM")
+	Sample.Reason(BigNeed, heldMachine).StartsWith("it needs 70 GB RAM and 10 GB VRAM, 20 GB of 128 GB RAM and 4 GB")
+	Sample.Reason(BigNeed, heldMachine).EndsWith(", idle backends could free 40 GB RAM and 18 GB VRAM")
 	if IsTiny(need, seen)
 		return Undersize(need, seen)
 	streamOnly = need.minimumVram > 0 and need.idealVram > 0 and seen.totalVram < need.idealVram

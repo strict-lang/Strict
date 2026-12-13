@@ -2,8 +2,8 @@ has types List(TypeEntry)
 has folder Text = ""
 constant Width = MemberEntry("width", "Strict/Number", List(InstructionEntry), false)
 constant Shape = TypeEntry("Strict/Shape", (Width, MemberEntry.LoggerMember), List(MethodEntry))
-constant WordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
-constant Worded = TypeEntry("Strict/Worded", List(MemberEntry) + MemberEntry("counts", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry) + WordsFrom)
+constant wordsFrom = MethodEntry("from", List(MemberEntry) + MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false), "Strict/Worded", List(InstructionEntry))
+constant Worded = TypeEntry("Strict/Worded", List(MemberEntry) + MemberEntry("counts", "Strict/List(Number)", List(InstructionEntry), false), List(MethodEntry) + wordsFrom)
 constant Shapes = Natives(List(TypeEntry) + Shape)
 constant NewShape = Invocation(InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), List(VmValue) + VmValue.OfNumber(3), VmValue.None)
 constant Degree = TypeEntry("Strict/Degree", List(MemberEntry) + Width, List(MethodEntry))
@@ -11,10 +11,10 @@ constant NewDegree = Invocation(InstructionEntry.Invoke(1, ("Strict/Degree", "fr
 constant Single = TypeEntry("Strict/Single", List(MemberEntry) + MemberEntry("width", "Strict/Number", List(InstructionEntry), false, 32), List(MethodEntry))
 constant Byted = TypeEntry("Strict/Byte", (MemberEntry("number", "Strict/Number", List(InstructionEntry), false, 8), MemberEntry("Max", "Strict/Number", List(InstructionEntry), true)), List(MethodEntry))
 constant Pixel = TypeEntry("Strict/Pixel", (MemberEntry("Red", "Strict/Byte", List(InstructionEntry), false), MemberEntry("Green", "Strict/Byte", List(InstructionEntry), false)), List(MethodEntry))
-constant NewPixel = Invocation(InstructionEntry.Invoke(1, ("Strict/Pixel", "from", "Strict/Pixel", "Red", "Green"), 0, -1), (VmValue.OfNumber(127.5), VmValue.OfNumber(3)), VmValue.None)
+constant newPixel = Invocation(InstructionEntry.Invoke(1, ("Strict/Pixel", "from", "Strict/Pixel", "Red", "Green"), 0, -1), (VmValue.OfNumber(127.5), VmValue.OfNumber(3)), VmValue.None)
 constant NewSingle = Invocation(InstructionEntry.Invoke(1, ("Strict/Single", "from", "Strict/Single", "width"), 0, -1), List(VmValue) + VmValue.OfNumber(0.1), VmValue.None)
 constant Pairs = VmValue.OfList(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(3)), VmValue.OfList(VmValue.OfNumber(2), VmValue.OfNumber(4)))
-constant BcTwo = (VmValue.OfText("bc"), VmValue.OfNumber(2))
+constant bcTwo = (VmValue.OfText("bc"), VmValue.OfNumber(2))
 constant Either = MethodEntry("from", List(MemberEntry) + MemberEntry("input", "Strict/Number or Text", List(InstructionEntry), false), "Strict/Character", List(InstructionEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("shape", "Strict/Shape", List(InstructionEntry), false), List(MethodEntry))
 constant Holders = Natives((Shape, Holder))
@@ -79,7 +79,7 @@ Convert(instance VmValue, target Text) VmValue
 Parse(text Text) VmValue
 	Shapes.Parse("5").number is 5
 	Shapes.Parse("abc").items.First.text is "InvalidNumber: abc"
-	Shapes.Search("EndsWith", "abbc", BcTwo).IsTrue and Shapes.Search("EndsWith", "ab", BcTwo).IsTrue is false
+	Shapes.Search("EndsWith", "abbc", bcTwo).IsTrue and Shapes.Search("EndsWith", "ab", bcTwo).IsTrue is false
 	number = text to Number
 	number is Error then VmValue.OfError("InvalidNumber: " + TraceEntry.Cut(text)) else VmValue.OfNumber(number)
 Logical(name Text, left VmValue, call Invocation) VmValue
@@ -117,8 +117,8 @@ Query(name Text, instance VmValue, call Invocation) VmValue
 		return VmValue.OfBoolean(position >= 0)
 	name is "Index" then VmValue.OfNumber(position) else Foreign(call, types, folder).Called
 Search(name Text, text Text, arguments List(VmValue)) VmValue
-	Shapes.Search("StartsWith", "abbc", BcTwo).IsTrue and Shapes.Search("IndexOf", "bcbcbc", BcTwo).number is 2
-	Shapes.Search("Substring", "abc", BcTwo).text is "ab" and Shapes.Search("Substring", "a", BcTwo) is Cut
+	Shapes.Search("StartsWith", "abbc", bcTwo).IsTrue and Shapes.Search("IndexOf", "bcbcbc", bcTwo).number is 2
+	Shapes.Search("Substring", "abc", bcTwo).text is "ab" and Shapes.Search("Substring", "a", bcTwo) is Cut
 	Shapes.Search("Substring", "abc", List(VmValue) + VmValue.OfNumber(1)).text is "bc"
 	Shapes.Search("Split", "a,,b", List(VmValue) + VmValue.OfText(",")).items.Length is 3
 	Shapes.Search("Replace", "a,b", (VmValue.OfText(","), VmValue.OfText(";"))).text is "a;b"
@@ -139,7 +139,7 @@ Construct(call Invocation) VmValue
 	Shapes.Construct(NewShape).kind is "Strict/Shape"
 	Natives(List(TypeEntry) + Degree).Construct(NewDegree).number is 3
 	Natives(List(TypeEntry) + Single).Construct(NewSingle).number is 0.10000000149011612
-	Natives((Byted, Pixel)).Construct(NewPixel).items.First.number is 127
+	Natives((Byted, Pixel)).Construct(newPixel).items.First.number is 127
 	type = TypeOf(call.TypeName)
 	Rounding.Single.Build(type, call, value, type.IsStruct, VmValue.None)
 Fresh(type TypeEntry, creating = List(Text)) VmValue
@@ -196,7 +196,7 @@ IsMemberCall(call Invocation, type TypeEntry, chosen MethodEntry) Boolean
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.Rounded, TypeEntry.Rounded.methods.First) is false
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.CharacterEntry, TypeEntry.ToNumber)
 	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, TypeEntry.CharacterEntry, Either) is false
-	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, Worded, WordsFrom) is false
+	Natives(TypeEntry.Holding).IsMemberCall(Invocation.Coding, Worded, wordsFrom) is false
 	declared = chosen.parameters.Length is 1 then chosen.parameters.First.typeName else ""
 	parameter = TypeOf(declared)
 	kind = parameter.Wrapped is "" then TypeEntry.ShortName(parameter.Name) else parameter.Wrapped

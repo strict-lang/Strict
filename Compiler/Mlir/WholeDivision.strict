@@ -6,11 +6,11 @@ constant Floating = WholeDivision(WholeStatements.FloatRemaining, WholeFunction.
 constant Adding = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
 constant Multiplying = WholeDivision(WholeStatements.Remaining, InstructionEntry.Binary(InstructionType.Multiply, (0, 1, 2)))
 constant Checked = ("    %t2z = arith.constant 0 : i64", "    %t2o = arith.constant 1 : i64", "    %t2e = arith.cmpi eq, %t2b, %t2z : i64", "    %t2s = arith.select %t2e, %t2o, %t2b : i64")
-constant Flagging = ("    %t2f = llvm.load %failed : !llvm.ptr -> i64", "    %t2x = arith.extui %t2e : i1 to i64", "    %t2n = arith.ori %t2f, %t2x : i64", "    llvm.store %t2n, %failed : i64, !llvm.ptr")
+constant flagging = ("    %t2f = llvm.load %failed : !llvm.ptr -> i64", "    %t2x = arith.extui %t2e : i1 to i64", "    %t2n = arith.ori %t2f, %t2x : i64", "    llvm.store %t2n, %failed : i64, !llvm.ptr")
 Lines Texts
 	Halving.Lines.Length is 0
 	Floating.Lines.Length is 0
-	Remaining.Lines is Checked + Flagging
+	Remaining.Lines is Checked + flagging
 	Adding.Lines.Length is 0
 	Multiplying.Lines(5) is "    %t2e = arith.andi %t2g, %t2q : i1"
 	isWhole = statements.naturals(statements.position) is "i"
@@ -34,7 +34,7 @@ Signed Texts
 	flag = values.Line("e", "arith.andi " + Temp("g") + ", " + Temp("q") + " : i1")
 	(zero, joined, product, negative, zeroed, flag) + Flagged
 Flagged Texts
-	Remaining.Flagged is Flagging
+	Remaining.Flagged is flagging
 	values = WholeValues(statements.position)
 	widened = values.Line("x", "arith.extui " + Temp("e") + " : i1 to i64")
 	loaded = values.Line("f", "llvm.load %failed : !llvm.ptr -> i64")

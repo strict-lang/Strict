@@ -2,17 +2,17 @@ has seconds = 0
 constant Moment = Time(1700000000)
 constant Units = ("year", "month", "day", "hour", "minute", "second")
 constant Sizes = (31536000, 2592000, 86400, 3600, 60, 1)
-constant DaysPerYear = 365
-constant YearsPerEra = 400
-constant DaysPerEra = 146097
-constant DaysBeforeEpoch = 719468
-constant FourYearDays = 1460
-constant CenturyDays = 36524
-constant MarchToJulyDays = 153
-constant ClockLength = 19
+constant daysPerYear = 365
+constant yearsPerEra = 400
+constant daysPerEra = 146097
+constant daysBeforeEpoch = 719468
+constant fourYearDays = 1460
+constant centuryDays = 36524
+constant marchToJulyDays = 153
+constant clockLength = 19
 constant HourStart = 11
 constant MinuteStart = 14
-constant SecondStart = 17
+constant secondStart = 17
 Now Number
 	Time.Now > 1.7e9
 	0
@@ -22,16 +22,16 @@ Day Number
 Date Numbers
 	Moment.Date is (2023, 11, 14)
 	Time(0).Date is (1970, 1, 1) and Time(951782400).Date is (2000, 2, 29)
-	shifted = (seconds / Duration.Day.seconds).Floor + DaysBeforeEpoch
-	era = (shifted / DaysPerEra).Floor
-	dayOfEra = shifted - era * DaysPerEra
-	leapDays = (dayOfEra / FourYearDays).Floor - (dayOfEra / CenturyDays).Floor + (dayOfEra / (DaysPerEra - 1)).Floor
-	yearOfEra = ((dayOfEra - leapDays) / DaysPerYear).Floor
-	dayOfYear = dayOfEra - (DaysPerYear * yearOfEra + (yearOfEra / 4).Floor - (yearOfEra / 100).Floor)
-	monthIndex = ((5 * dayOfYear + 2) / MarchToJulyDays).Floor
+	shifted = (seconds / Duration.Day.seconds).Floor + daysBeforeEpoch
+	era = (shifted / daysPerEra).Floor
+	dayOfEra = shifted - era * daysPerEra
+	leapDays = (dayOfEra / fourYearDays).Floor - (dayOfEra / centuryDays).Floor + (dayOfEra / (daysPerEra - 1)).Floor
+	yearOfEra = ((dayOfEra - leapDays) / daysPerYear).Floor
+	dayOfYear = dayOfEra - (daysPerYear * yearOfEra + (yearOfEra / 4).Floor - (yearOfEra / 100).Floor)
+	monthIndex = ((5 * dayOfYear + 2) / marchToJulyDays).Floor
 	month = monthIndex < 10 then monthIndex + 3 else monthIndex - 9
-	day = dayOfYear - ((MarchToJulyDays * monthIndex + 2) / 5).Floor + 1
-	(yearOfEra + era * YearsPerEra + (month <= 2 then 1 else 0), month, day)
+	day = dayOfYear - ((marchToJulyDays * monthIndex + 2) / 5).Floor + 1
+	(yearOfEra + era * yearsPerEra + (month <= 2 then 1 else 0), month, day)
 Clock Numbers
 	Moment.Clock is (22, 13, 20)
 	day = Duration.Day.seconds
@@ -65,20 +65,20 @@ Parse(text Text) Time
 	if text.Length < 10 or text(4) is not "-" or text(7) is not "-"
 		return Error("InvalidTime: " + text)
 	date = Days(text.Substring(0, 4) to Number, text.Substring(5, 2) to Number, text.Substring(8, 2) to Number)
-	hasClock = text.Length >= ClockLength
+	hasClock = text.Length >= clockLength
 	hours = hasClock then text.Substring(HourStart, 2) to Number else 0
 	minutes = hasClock then text.Substring(MinuteStart, 2) to Number else 0
 	clock = hours * Duration.Hour.seconds + minutes * Duration.Minute.seconds
-	Time(date * Duration.Day.seconds + clock + (hasClock then text.Substring(SecondStart, 2) to Number else 0))
+	Time(date * Duration.Day.seconds + clock + (hasClock then text.Substring(secondStart, 2) to Number else 0))
 Days(year Number, month Number, day Number) Number
 	Moment.Days(2023, 11, 14) is 19675
 	Moment.Days(1970, 1, 1) is 0
 	shiftedYear = month <= 2 then year - 1 else year
-	era = (shiftedYear / YearsPerEra).Floor
-	yearOfEra = shiftedYear - era * YearsPerEra
-	dayOfYear = ((MarchToJulyDays * (month > 2 then month - 3 else month + 9) + 2) / 5).Floor + day - 1
-	dayOfEra = yearOfEra * DaysPerYear + (yearOfEra / 4).Floor - (yearOfEra / 100).Floor + dayOfYear
-	era * DaysPerEra + dayOfEra - DaysBeforeEpoch
+	era = (shiftedYear / yearsPerEra).Floor
+	yearOfEra = shiftedYear - era * yearsPerEra
+	dayOfYear = ((marchToJulyDays * (month > 2 then month - 3 else month + 9) + 2) / 5).Floor + day - 1
+	dayOfEra = yearOfEra * daysPerYear + (yearOfEra / 4).Floor - (yearOfEra / 100).Floor + dayOfYear
+	era * daysPerEra + dayOfEra - daysBeforeEpoch
 RoundUp(step Number) Time
 	Time(61).RoundUp(60) is Time(120)
 	Time(120).RoundUp(60) is Time(120)

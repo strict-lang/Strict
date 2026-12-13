@@ -1,17 +1,16 @@
 has logger
-constant RuntoolsDef = "  func.func private @strict_process_runtools(%a: f64, %b: f64, %c: f64, %d: f64, %e: f64) -> f64 {"
-constant RuntimeLines = (
-	RuntoolsDef,
+constant runtimeLines = (
+	"  func.func private @strict_process_runtools(%a: f64, %b: f64, %c: f64, %d: f64, %e: f64) -> f64 {",
 	"  func.func private @strict_parallel_worth(%f: (!llvm.ptr, i64, i64) -> f64, %count: i64) -> i1 {"
 )
-constant GoodCalls = (
+constant goodCalls = (
 	"    %1 = call @strict_process_runtools(%a, %b, %c, %d, %e) : (f64, f64, f64, f64, f64) -> f64",
 	"    %2 = call @strict_parallel_worth(%f, %n) : ((!llvm.ptr, i64, i64) -> f64, i64) -> i1"
 )
-constant BadCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f64, f64, f64, f64) -> f64"
-constant BadCalls = List(Text) + BadCall
-constant StringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"
-constant CallPrefixes = ("%", "call ", "func.call ", "llvm.call ")
+constant badCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f64, f64, f64, f64) -> f64"
+constant badCalls = List(Text) + badCall
+constant stringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"
+constant callPrefixes = ("%", "call ", "func.call ", "llvm.call ")
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
 	arities = RuntimeArities(runtime)
@@ -21,8 +20,8 @@ Run Number
 	logger.Log("CheckBootstrap passed: " + arities.Length + " runtime natives match Compiler/Bootstrap.mlir")
 	0
 RuntimeArities(lines Texts) Dictionary(Text, Number)
-	CheckBootstrap.RuntimeArities(RuntimeLines)("strict_process_runtools") is 5
-	CheckBootstrap.RuntimeArities(RuntimeLines)("strict_parallel_worth") is 2
+	CheckBootstrap.RuntimeArities(runtimeLines)("strict_process_runtools") is 5
+	CheckBootstrap.RuntimeArities(runtimeLines)("strict_parallel_worth") is 2
 	mutable arities = Dictionary(Text, Number)
 	for lines
 		trimmed = value.Trim
@@ -34,8 +33,8 @@ RuntimeArities(lines Texts) Dictionary(Text, Number)
 				arities = arities.Add(trimmed.Substring(at + 1, open - at - 1), count)
 	arities
 Mismatch(lines Texts, arities Dictionary(Text, Number)) Text
-	CheckBootstrap.Mismatch(GoodCalls + StringGlobal, CheckBootstrap.RuntimeArities(RuntimeLines)) is ""
-	CheckBootstrap.Mismatch(BadCalls, RuntimeArities(RuntimeLines)).StartsWith("BootstrapSignatureMismatch:")
+	CheckBootstrap.Mismatch(goodCalls + stringGlobal, CheckBootstrap.RuntimeArities(runtimeLines)) is ""
+	CheckBootstrap.Mismatch(badCalls, RuntimeArities(runtimeLines)).StartsWith("BootstrapSignatureMismatch:")
 	for lines
 		trimmed = value.Trim
 		callAt = IsCallLine(trimmed) then trimmed.IndexOf("call @strict_") else Number.NotFound
@@ -49,7 +48,7 @@ Mismatch(lines Texts, arities Dictionary(Text, Number)) Text
 IsCallLine(trimmed Text) Boolean
 	CheckBootstrap.IsCallLine("%1 = call @strict_a()") and CheckBootstrap.IsCallLine("call @strict_a()")
 	CheckBootstrap.IsCallLine("llvm.mlir.global internal constant @x(\"call @strict_a()\")") is false
-	for CallPrefixes
+	for callPrefixes
 		if trimmed.StartsWith(value)
 			return true
 	false

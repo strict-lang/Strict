@@ -8,8 +8,8 @@ constant Output = CodegenStamp("obj/output")
 constant Waiting = CodegenStamp("obj/output/Waiting")
 constant Promoting = CodegenStamp("obj/output/Promoting")
 constant Kept = CodegenStamp("obj/output/Kept")
-constant KeptExe = "obj/output/Kept/strict.new.exe"
-constant KeptProven = "obj/output/Kept/Strict.proven.mlir"
+constant keptExe = "obj/output/Kept/strict.new.exe"
+constant keptProven = "obj/output/Kept/Strict.proven.mlir"
 Built Text slow
 	Output.Built is Output.Built
 	Output.Built is not Output.Hashed
@@ -112,22 +112,22 @@ Current(executable Text) Text slow
 	recorded = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
 	recorded is "" then "built " + File(executable).Modified else "codegen " + recorded
 Keep(proven Text, executable Text) slow
-	Directory.Create(Kept.root + "/obj") is not Error and File(KeptExe).Write("new") is not Error
-	File(Kept.root + "/obj/Strict.codegen").Write("11\n" + File(KeptExe).Modified) is not Error
-	File(Kept.root + "/obj/Strict.sources").Write("22\n" + File(KeptExe).Modified) is not Error
-	Kept.Keep(KeptProven, KeptExe) is not Error and File(KeptProven + ".stamps").ReadText is "11\n22"
-	Kept.Keep(KeptProven + "2", Kept.root + "/missing.exe") is not Error
-	File(KeptProven + "2.stamps").ReadText is ""
+	Directory.Create(Kept.root + "/obj") is not Error and File(keptExe).Write("new") is not Error
+	File(Kept.root + "/obj/Strict.codegen").Write("11\n" + File(keptExe).Modified) is not Error
+	File(Kept.root + "/obj/Strict.sources").Write("22\n" + File(keptExe).Modified) is not Error
+	Kept.Keep(keptProven, keptExe) is not Error and File(keptProven + ".stamps").ReadText is "11\n22"
+	Kept.Keep(keptProven + "2", Kept.root + "/missing.exe") is not Error
+	File(keptProven + "2.stamps").ReadText is ""
 	codegen = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
 	sources = BinarySources.Recall(root + "/obj/Strict.sources", executable)
 	File(proven + ".stamps").Write(codegen is "" or sources is "" then "" else codegen + "\n" + sources)
 Adopt(proven Text, executable Text) slow
-	File(Kept.root + "/obj/Strict.codegen").Write("33\n" + File(KeptExe).Modified) is not Error
-	Kept.Adopt(KeptProven + "2", KeptExe) is not Error
-	BinarySources.Recall(Kept.root + "/obj/Strict.codegen", KeptExe) is "33"
-	Kept.Adopt(KeptProven, KeptExe) is not Error
-	BinarySources.Recall(Kept.root + "/obj/Strict.codegen", KeptExe) is "11"
-	BinarySources.Recall(Kept.root + "/obj/Strict.sources", KeptExe) is "22"
+	File(Kept.root + "/obj/Strict.codegen").Write("33\n" + File(keptExe).Modified) is not Error
+	Kept.Adopt(keptProven + "2", keptExe) is not Error
+	BinarySources.Recall(Kept.root + "/obj/Strict.codegen", keptExe) is "33"
+	Kept.Adopt(keptProven, keptExe) is not Error
+	BinarySources.Recall(Kept.root + "/obj/Strict.codegen", keptExe) is "11"
+	BinarySources.Recall(Kept.root + "/obj/Strict.sources", keptExe) is "22"
 	kept = File(proven + ".stamps")
 	stamps = kept.Exists then kept.ReadLines else List(Text)
 	reused = stamps.Length is 2 then ", the caches of its strict stay valid" else ""

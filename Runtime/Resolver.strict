@@ -12,12 +12,12 @@ constant Specials = ("#this", "value", "#result", "#flag", "#loop", "index")
 constant Named = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.IndexCall)
 constant Doubling = Resolver(List(TypeEntry) + Machine.Doubler)
 constant Twice = Invocation(InstructionEntry.Invoke(0, ("Strict/Doubler", "Twice", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
-constant ListWrites = (InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove)
+constant listWrites = (InstructionType.StoreRegisterToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove)
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
 constant ElementStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a(1)")
-constant NoEnds = Dictionary(Text, Number)
-constant StoringSeven = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"))
-constant Sample = MethodEntry("Run", List(MemberEntry), "None", StoringSeven + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "list")))
+constant noEnds = Dictionary(Text, Number)
+constant storingSeven = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"))
+constant Sample = MethodEntry("Run", List(MemberEntry), "None", storingSeven + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "list")))
 Resolved List(TypeEntry)
 	Doubling.Allot(InstructionEntry(InstructionType.IndexCall, "a", (4, 3, 9)), Specials + "a").payload is (4, 3, 6)
 	Doubling.Local(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 7), "a")) is "a"
@@ -188,7 +188,7 @@ Slot(name Text, names Texts) Number
 		if names(value) is name
 			return value
 	Number.NotFound
-Place(entry InstructionEntry, method MethodEntry, at Number, scratch Number, ends = NoEnds) InstructionEntry
+Place(entry InstructionEntry, method MethodEntry, at Number, scratch Number, ends = noEnds) InstructionEntry
 	Doubling.Place(InstructionEntry(InstructionType.CheckError, "e", (5, 0)), MethodEntry.Branching, 0, 9).payload(2) is 2
 	Doubling.Place(Sample.instructions(0), Sample, 0, 9).payload is Sample.instructions(0).payload
 	Doubling.Place(MethodEntry.Branching.instructions(0), MethodEntry.Branching, 0, 9).payload is (0, 2)
@@ -208,7 +208,7 @@ Destination(entry InstructionEntry, scratch Number) Number
 	kind = entry.kind
 	if kind is in (InstructionType.StoreConstantToVariable, InstructionType.CheckError)
 		return entry.payload.Last
-	if kind is in ListWrites
+	if kind is in listWrites
 		return entry.payload(1)
 	if kind is in (InstructionType.Return, InstructionType.LoopBegin, InstructionType.LoopEnd)
 		return kind is InstructionType.Return then Frame.ResultSlot else Frame.LoopSlot

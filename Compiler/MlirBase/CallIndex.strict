@@ -1,6 +1,6 @@
 has types List(TypeEntry)
-constant EmptyTexts = Dictionary(Text, Text)
-constant GoList = List(Text) + ",B.Go"
+constant emptyTexts = Dictionary(Text, Text)
+constant goList = List(Text) + ",B.Go"
 HashTypes Dictionary(Text, Number)
 	CallIndex(CallGraph.Types).HashTypes is CallGraph.Graph.hashes
 	CallIndex(List(TypeEntry)).HashTypes.Length is 0
@@ -20,7 +20,7 @@ FlatNumbers(groups List(Numbers)) Numbers
 	for group, item in groups, group
 		item
 FlatTexts(groups List(Texts)) Texts
-	CallIndex(CallGraph.Types).FlatTexts(List(Texts) + GoList) is GoList
+	CallIndex(CallGraph.Types).FlatTexts(List(Texts) + goList) is goList
 	for group, item in groups, group
 		item
 TypeHashes List(Numbers)
@@ -59,7 +59,7 @@ MethodCalls(type TypeEntry) Texts
 	for type.methods
 		Text.Combine(CallGraph.Prefix(CallGraph.Targets(value)), "")
 MergeCalls(called Dictionary(Text, Text), owner TypeEntry, values Texts) Dictionary(Text, Text)
-	CallIndex(CallGraph.Types).MergeCalls(EmptyTexts, CallGraph.Types.First, GoList)("A.Run") is ",B.Go"
+	CallIndex(CallGraph.Types).MergeCalls(emptyTexts, CallGraph.Types.First, goList)("A.Run") is ",B.Go"
 	mutable result = called
 	for owner.methods
 		key = CallGraph.Key(owner, value)

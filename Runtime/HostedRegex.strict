@@ -3,7 +3,7 @@ constant Type = "Strict/Regex/Regex"
 constant Names = ("IsMatch", "Find", "FindAll", "Groups", "Replace", "Split")
 constant Digits = VmValue.OfText("-?\\d+")
 constant Matching = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "IsMatch", "Strict/Boolean", "text"), 0, 0), List(VmValue) + VmValue.OfText("x = 35"), Digits)
-constant Finding = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "FindAll", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("1, -22"), Digits)
+constant finding = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "FindAll", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("1, -22"), Digits)
 constant Grouping = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Groups", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("a=b"), VmValue.OfText("(\\w)=(\\w)"))
 constant Splitting = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Split", "Strict/List(Text)", "text"), 0, 0), List(VmValue) + VmValue.OfText("a1b"), Digits)
 constant Replacing = Invocation(InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "Replace", "Strict/Text", "text", "replacement"), (0, 1), 0), (VmValue.OfText("a1b22"), VmValue.OfText("#")), Digits)
@@ -13,7 +13,7 @@ constant Constructing = InstructionEntry.Invoke(1, ("Strict/Regex/Regex", "from"
 constant Building = Invocation(Constructing, List(VmValue) + VmValue.OfText("ab+c"), VmValue.None)
 constant Built = HostedRegex(Building).Result
 constant Stepped = HostedRegex(Building).Step(MatchStep.NotNewLine)
-constant Machining = Invocation(Matching, entry = InstructionEntry(Matching.entry, texts = ("Strict/Regex/Regex", "Machine")))
+constant machining = Invocation(Matching, entry = InstructionEntry(Matching.entry, texts = ("Strict/Regex/Regex", "Machine")))
 Create(pattern Text) VmValue
 	Built.kind is "Strict/Regex/Regex" and Built.Member(0).text is "ab+c" and Built.Member(2).text is "ab"
 	Built.Member(1).items.Length is Regex("ab+c").steps.Length
@@ -39,11 +39,11 @@ IsHosted Boolean
 	HostedRegex(Building).IsHosted and HostedRegex(Invocation(Constructing, List(VmValue), VmValue.None)).IsHosted
 	HostedRegex(Matching).IsHosted and HostedRegex(Replacing).IsHosted
 	HostedRegex(Texting).IsHosted is false
-	HostedRegex(Machining).IsHosted is false
+	HostedRegex(machining).IsHosted is false
 	call.TypeName is Type and (call.MethodName is in Names or call.MethodName is "from" and call.Count is 1)
 Result VmValue
 	HostedRegex(Matching).Result.IsTrue and HostedRegex(Searching).Result.text is "-7"
-	HostedRegex(Finding).Result.items.Last.text is "-22" and HostedRegex(Replacing).Result.text is "a#b#"
+	HostedRegex(finding).Result.items.Last.text is "-22" and HostedRegex(Replacing).Result.text is "a#b#"
 	HostedRegex(Grouping).Result.items.Last.text is "b" and HostedRegex(Splitting).Result.items.Last.text is "b"
 	text = call.Arguments.First.text
 	if call.MethodName is "from"

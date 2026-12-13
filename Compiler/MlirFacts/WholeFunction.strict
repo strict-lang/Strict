@@ -6,13 +6,13 @@ constant Operators = KernelSamples.Operators
 constant Row = WholeFunction(KernelSamples.Row)
 constant Halving = WholeFunction(WholeTypes.Halving.function)
 constant Empty = WholeFunction(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Empty", List(MemberEntry), "Strict/Number", List(InstructionEntry))))
-constant OuterLoop = (MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum"), InstructionEntry.LoadNumber(0, 0), InstructionEntry.LoadNumber(1, 3), InstructionEntry.LoopBegin(0, 1))
+constant outerLoop = (MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum"), InstructionEntry.LoadNumber(0, 0), InstructionEntry.LoadNumber(1, 3), InstructionEntry.LoopBegin(0, 1))
 constant InnerLoop = (InstructionEntry.LoadNumber(2, 0), InstructionEntry.LoadNumber(3, 3), InstructionEntry.LoopBegin(2, 3))
-constant SumLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "sum"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"))
+constant sumLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "sum"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"))
 constant Multiplied = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "outer"), InstructionEntry.Binary(InstructionType.Multiply, (5, 6, 7)))
-constant SumStored = (InstructionEntry.Binary(InstructionType.Add, (4, 7, 8)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 8, "sum"))
-constant PairsEnded = (InstructionEntry.Jump(InstructionType.LoopEnd, 7), InstructionEntry.Jump(InstructionType.LoopEnd, 11), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 9, "sum"), InstructionEntry.Return(9))
-constant Pairing = OuterLoop + InnerLoop + SumLoads + Multiplied + SumStored + PairsEnded
+constant sumStored = (InstructionEntry.Binary(InstructionType.Add, (4, 7, 8)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 8, "sum"))
+constant pairsEnded = (InstructionEntry.Jump(InstructionType.LoopEnd, 7), InstructionEntry.Jump(InstructionType.LoopEnd, 11), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 9, "sum"), InstructionEntry.Return(9))
+constant Pairing = outerLoop + InnerLoop + sumLoads + Multiplied + sumStored + pairsEnded
 constant Nesting = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Pairs", List(MemberEntry), "Strict/Number", Pairing))
 constant Painted = EmitFunction(
 	Lanes.types,
@@ -40,12 +40,12 @@ constant Nested = WholeFunction(
 		)
 	)
 )
-constant Accesses = (InstructionType.FieldLoad, InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall)
+constant accesses = (InstructionType.FieldLoad, InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall)
 constant Arithmetic = Operators + InstructionType.Modulo
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
-constant Flow = (InstructionType.Invoke, InstructionType.Return, InstructionType.LoopBegin, InstructionType.LoopEnd)
+constant flow = (InstructionType.Invoke, InstructionType.Return, InstructionType.LoopBegin, InstructionType.LoopEnd)
 constant Jumps = (InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.CheckError)
-constant Allowed = Accesses + Arithmetic + Comparisons + Flow + Jumps
+constant Allowed = accesses + Arithmetic + Comparisons + flow + Jumps
 constant Validating = InstructionEntry.Invoke(3, ("Strict/Byte", "Validated", "Strict/Byte", "number"), List(Number) + 2, -1)
 constant Remainder = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "divisor"), InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)), InstructionEntry.Return(2))
 constant Remaining = WholeFunction(
@@ -60,7 +60,7 @@ constant Remaining = WholeFunction(
 		)
 	)
 )
-constant Sevenths = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 7) + Remainder.Slice(2, 2))))
+constant sevenths = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 7) + Remainder.Slice(2, 2))))
 constant Zeroed = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 0) + Remainder.Slice(2, 2))))
 Symbol Text
 	WholeFunction(Lanes).IsCalled(4, 0)
@@ -77,7 +77,7 @@ IsWhole Boolean
 	WholeFunction(CallArgs.Halfway.functions.First).IsWhole is false
 	WholeFunction(Nesting).IsWhole
 	Remaining.IsWhole
-	Sevenths.IsWhole
+	sevenths.IsWhole
 	WholeFunction(WholeText.Sample.function).IsWhole
 	IsCallable(0) and WholeTypes(function).IsExact
 IsCallable(depth Number) Boolean
@@ -138,7 +138,7 @@ IsAllowed(at Number, depth Number) Boolean
 	whole = WholeKinds(function)
 	entry.kind is InstructionType.LoopBegin then IsCounted(at) else IsPlain(entry) and whole.IsNumber(at)
 IsSafeDivisor(register Number, at Number) Boolean
-	Sevenths.IsSafeDivisor(1, 2)
+	sevenths.IsSafeDivisor(1, 2)
 	Zeroed.IsSafeDivisor(1, 2) is false
 	Remaining.IsSafeDivisor(1, 2) is false
 	WholeFunction(WholeKernel.Measure.Callee).IsSafeDivisor(4, 7) is false

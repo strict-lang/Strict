@@ -1,7 +1,7 @@
 has lines Texts
 constant FileName = "RuleExceptions.txt"
 constant Rules = (ParameterLimit.Rule, NameLimit.Rule, TypePrefixes.Rule)
-constant Unneeded = "RuleExceptionNotNeeded"
+constant unneeded = "RuleExceptionNotNeeded"
 constant Invalid = "RuleExceptionNotValid"
 constant Going = "A/Bag.strict: " + ParameterLimit.Rule + ": Go has 5"
 constant Hosted = Going + ": signature of native/Bag.c"
@@ -15,7 +15,7 @@ constant None = RuleExceptions(List(Text))
 Open(path Text, issues ValidationIssues) ValidationIssues
 	None.Open("A/Bag.strict", (Issued, Other)) is (Issued, Other)
 	Sample.Open("./A/Bag.strict", (Issued, Other)).First is Other
-	Sample.Open("A/Bag.strict", (Issued, Other)).Last to Text is Unneeded + ": " + NameLimit.Rule + ": n in Go"
+	Sample.Open("A/Bag.strict", (Issued, Other)).Last to Text is unneeded + ": " + NameLimit.Rule + ": n in Go"
 	Sample.Open("A/Bag.strict", (Issued, Issued)).First is Issued
 	Sample.Open("A/Bag.strict", List(ValidationIssue) + Grown).Length is 3
 	RuleExceptions(List(Text) + Hosted).Open("A/Bag.strict", List(ValidationIssue) + Issued).Length is 0
@@ -29,7 +29,7 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 			open.Add(value)
 		left = at < 0 then left else left.Slice(0, at) + left.Slice(at + 1, left.Length - at - 1)
 	for left
-		open.Add(ValidationIssue(Unneeded, value, 1))
+		open.Add(ValidationIssue(unneeded, value, 1))
 	open
 FilterPrefixes(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
 	None.FilterPrefixes("A/Bag.strict", List(ValidationIssue) + Issued) is (Issued)

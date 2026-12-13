@@ -1,7 +1,7 @@
 has statements WholeStatements
 has entry InstructionEntry
 constant Fits = WholeFlat.Fits.function
-constant FitsCall = "@Grid_Fits_1_whole_flat(%failed, %a, %b) : (!llvm.ptr, i64, i64) -> i64"
+constant fitsCall = "@Grid_Fits_1_whole_flat(%failed, %a, %b) : (!llvm.ptr, i64, i64) -> i64"
 constant Calling = FlatCall(
 	WholeStatements(WholeFlat.Sized.function, 5, "iiiii", "o-", "iiiii", true),
 	WholeFlat.Fitting
@@ -36,7 +36,7 @@ Temps(callee EmitFunction, input Number) Texts
 	for WholeInstance(callee).Members(input)
 		statements.Temp("a" + input + "_" + value)
 Call(result Text, flat WholeFlat, names Texts, failed = "%failed") Text
-	Calling.Call("%r", WholeFlat.Fits, ("%a", "%b"), "%failed").EndsWith(FitsCall)
+	Calling.Call("%r", WholeFlat.Fits, ("%a", "%b"), "%failed").EndsWith(fitsCall)
 	mutable types = List(Mutable(Text)) + "!llvm.ptr"
 	for flat.Kinds
 		types.Add(WholeValues(0).MapType(value))

@@ -1,17 +1,17 @@
 has functions List(EmitFunction)
 has entries Number
 has calls List(Numbers) = List(Numbers)
-constant AgainCalled = (InstructionEntry.Invoke(0, ("Strict/Looped", "Again", "Strict/Number"), List(Number), -1), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0))
-constant Again = MethodEntry("Again", List(MemberEntry), "Strict/Number", AgainCalled)
-constant Starting = MethodEntry("Run", List(MemberEntry), "Strict/Number", AgainCalled)
-constant StackTested = ("    %stackShort = func.call @strict_stack_short() : () -> i1", "    cf.cond_br %stackShort, ^stackOverflowed, ^stackChecked", "  ^stackOverflowed:")
-constant OverflowReturned = ("    %stackOverflow = func.call @strict_stack_overflowed() : () -> f64", "    return %stackOverflow : f64", "  ^stackChecked:")
-constant StackChecked = StackTested + OverflowReturned
+constant againCalled = (InstructionEntry.Invoke(0, ("Strict/Looped", "Again", "Strict/Number"), List(Number), -1), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0))
+constant Again = MethodEntry("Again", List(MemberEntry), "Strict/Number", againCalled)
+constant Starting = MethodEntry("Run", List(MemberEntry), "Strict/Number", againCalled)
+constant stackTested = ("    %stackShort = func.call @strict_stack_short() : () -> i1", "    cf.cond_br %stackShort, ^stackOverflowed, ^stackChecked", "  ^stackOverflowed:")
+constant overflowReturned = ("    %stackOverflow = func.call @strict_stack_overflowed() : () -> f64", "    return %stackOverflow : f64", "  ^stackChecked:")
+constant stackChecked = stackTested + overflowReturned
 constant Idle = CallCycles(List(EmitFunction), 0)
 Guard(function EmitFunction) Texts
 	CallCycles.Guard(EmitFunction.Counter).Length is 0
-	CallCycles.Guard(EmitFunction(Groups.Norming.function, body = UnwiredBody)) is StackChecked
-	function.body.IsRecursive and function.method.Invoked.Length > 0 then StackChecked else List(Text)
+	CallCycles.Guard(EmitFunction(Groups.Norming.function, body = UnwiredBody)) is stackChecked
+	function.body.IsRecursive and function.method.Invoked.Length > 0 then stackChecked else List(Text)
 Recursive(edges List(Numbers)) Texts
 	EmitModule.Looping.Recursive(EmitModule.Looping.Edges) is ("Looped_Again_0")
 	CallCycles(EmitModule.Counters.Functions, 1).Recursive(List(Numbers) + List(Number)).Length is 0

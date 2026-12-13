@@ -1,6 +1,6 @@
 has function EmitFunction
 has at Number
-constant Calculated = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
+constant calculated = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
 StoredOrigin(stored Number, seen = List(Text)) Texts
 	OriginTrace(Guards.Nested, 2).StoredOrigin(4) is ("offset")
 	entry = function.method.instructions(stored)
@@ -37,7 +37,7 @@ Write(writer Number, seen = List(Text)) Texts
 		return WholeValues(writer).IsWhole(PayloadDecoder(entry).Value(1)) then List(Text) else List(Text) + "?"
 	if entry.kind is InstructionType.Divide
 		return Origins(writer, entry.payload(1), seen) + Origins(writer, entry.payload(2), seen) + "/"
-	if entry.kind is in Calculated
+	if entry.kind is in calculated
 		return Origins(writer, entry.payload(1), seen) + Origins(writer, entry.payload(2), seen)
 	entry.kind is InstructionType.Invoke then Call(writer, entry) else List(Text) + "?"
 Call(writer Number, entry InstructionEntry) Texts

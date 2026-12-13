@@ -6,14 +6,14 @@ has text Text
 has imports Texts
 constant Plain = BinaryFile("./obj/output/NamedPlain.strict")
 constant IsPlain = NamedFiles.IsChoice and File(Plain.source).Write(("Run Number", "	1")) is not Error
-constant Elsewhere = "./A/Choice.strict"
+constant elsewhere = "./A/Choice.strict"
 constant Written = "./obj/output/Choice.strict"
 constant Based = TypeSource.Root + "/Choice.strict"
 constant Later = "./obj/output/obj/Choice.strict"
 constant IsBuilt = IsPlain and NamedFiles.IsUsing and Directory.Create("./obj/output/obj") is not Error
 constant IsStored = IsBuilt and File(Plain.Path).Write("built") is not Error
 constant IsUsed = IsStored and File(NamedFiles.UsingProject.Path).Write("built") is not Error
-constant IsLater = IsUsed and File(Later).Write("has n") is not Error
+constant isLater = IsUsed and File(Later).Write("has n") is not Error
 constant Nested = BinaryFile("./obj/output/NamedNested.strict")
 constant IsNested = File(Nested.source).Write(("has choice A/Choice", "Run Number", "	1")) is not Error
 constant Helped = ClashCheck.Of(BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
@@ -24,7 +24,7 @@ Of(file BinaryFile, sources Texts) ClashCheck
 	found = SourceFiles(".").Packages(file.source)
 	ClashCheck(file, sources, marked, File(file.Path).Modified, source, found)
 With(file BinaryFile, other Text) ClashCheck
-	Helped.With(Plain, Elsewhere).recorded is (Elsewhere, Plain.source)
+	Helped.With(Plain, elsewhere).recorded is (elsewhere, Plain.source)
 	ClashCheck.Of(file, (other, file.source))
 IsClashing(candidate Text, short Text) Boolean slow
 	Helped.IsClashing("./App/Helper.strict", "Helper")
@@ -34,12 +34,12 @@ IsClashing(candidate Text, short Text) Boolean slow
 	isFound and IsExternal(short, imports)
 IsShadowing(candidate Text, short Text) Boolean
 	Helped.IsShadowing("./App/Helper.strict", "Helper")
-	NamedFiles.IsWritten and Helped.With(NamedFiles.Probing, Elsewhere).IsShadowing(Written, "Choice")
-	IsPlain and Helped.With(Plain, Elsewhere).IsShadowing(Written, "Choice") is false
-	IsLater and Helped.With(NamedFiles.UsingProject, Elsewhere).IsShadowing(Later, "Choice")
-	IsLater and Helped.With(Plain, Elsewhere).IsShadowing(Later, "Choice") is false
-	NamedFiles.IsUsing and Helped.With(NamedFiles.UsingProject, Based).IsShadowing(Elsewhere, "Choice")
-	IsPlain and Helped.With(Plain, Based).IsShadowing(Elsewhere, "Choice") is false
+	NamedFiles.IsWritten and Helped.With(NamedFiles.Probing, elsewhere).IsShadowing(Written, "Choice")
+	IsPlain and Helped.With(Plain, elsewhere).IsShadowing(Written, "Choice") is false
+	isLater and Helped.With(NamedFiles.UsingProject, elsewhere).IsShadowing(Later, "Choice")
+	isLater and Helped.With(Plain, elsewhere).IsShadowing(Later, "Choice") is false
+	NamedFiles.IsUsing and Helped.With(NamedFiles.UsingProject, Based).IsShadowing(elsewhere, "Choice")
+	IsPlain and Helped.With(Plain, Based).IsShadowing(elsewhere, "Choice") is false
 	ownFolder = Path(cache.source).PathOnly.text
 	isNear = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
 	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
@@ -56,9 +56,9 @@ IsUnused(short Text) Boolean
 			return false
 	true
 IsQualified(candidate Text, short Text) Boolean
-	IsNested and ClashCheck.Of(Nested, List(Text) + Elsewhere).IsQualified("./B/Choice.strict", "Choice")
-	IsNested and ClashCheck.Of(Nested, List(Text) + Elsewhere).IsQualified("./C/A/Choice.strict", "Choice") is false
-	IsPlain and ClashCheck.Of(Plain, List(Text) + Elsewhere).IsQualified("./B/Choice.strict", "Choice") is false
+	IsNested and ClashCheck.Of(Nested, List(Text) + elsewhere).IsQualified("./B/Choice.strict", "Choice")
+	IsNested and ClashCheck.Of(Nested, List(Text) + elsewhere).IsQualified("./C/A/Choice.strict", "Choice") is false
+	IsPlain and ClashCheck.Of(Plain, List(Text) + elsewhere).IsQualified("./B/Choice.strict", "Choice") is false
 	for recorded
 		folder = Path(value).PathOnly.FileName.text
 		if TypeFolders.FileType(value) is short and text.IndexOf(folder + "/" + short) >= 0

@@ -1,28 +1,27 @@
 has function EmitFunction
 has position Number
 constant Self = GivenSlot.Self
-constant SelfShapes = GivenSlot.SelfShapes
-constant SelfSize = GivenSlot.SelfSize
+constant selfSize = GivenSlot.SelfSize
 constant Built = GivenSlot.Built
 constant Copied = GivenSlot.Copied
 constant Held = GivenSlot.Held
-constant Lived = GivenSlot.Lived
-constant HeldAgain = GivenSlot.HeldAgain
+constant lived = GivenSlot.Lived
+constant heldAgain = GivenSlot.HeldAgain
 constant Ended = GivenSlot.Ended
 constant Advancing = GivenSlot.Advancing
 constant Giving = HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Advancing), 7)
-constant Rereading = MethodEntry(Advancing, instructions = Copied + Held + Lived + (HeldAgain, SelfShapes, SelfSize, Built, InstructionEntry.Return(4)))
-constant Keeping = MethodEntry(Advancing, instructions = Copied + Held + Lived + (HeldAgain, SelfSize, Built, InstructionEntry.Return(2)))
+constant rereading = MethodEntry(Advancing, instructions = Copied + Held + lived + (heldAgain, GivenSlot.SelfShapes, selfSize, Built, InstructionEntry.Return(4)))
+constant Keeping = MethodEntry(Advancing, instructions = Copied + Held + lived + (heldAgain, selfSize, Built, InstructionEntry.Return(2)))
 constant Lane = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "lanes8_size"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "lanes8_size"))
-constant Laned = MethodEntry(Advancing, instructions = Copied + Held + Lived + (HeldAgain, SelfSize) + Lane + (Built, InstructionEntry.Return(4)))
-constant Borrowed = MethodEntry(Advancing, instructions = (Self, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "system")) + Held + Lived + Ended)
+constant laned = MethodEntry(Advancing, instructions = Copied + Held + lived + (heldAgain, selfSize) + Lane + (Built, InstructionEntry.Return(4)))
+constant borrowed = MethodEntry(Advancing, instructions = (Self, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "system")) + Held + lived + Ended)
 Member Text
 	Giving.Member is "shapes"
-	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Rereading), 7).Member is ""
+	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, rereading), 7).Member is ""
 	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Keeping), 7).Member is ""
-	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Borrowed), 3).Member is ""
+	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, borrowed), 3).Member is ""
 	HandGiving(Giving.function, 4).Member is ""
-	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Laned), 7).Member is "shapes"
+	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, laned), 7).Member is "shapes"
 	if function.method.instructions(position).kind is not InstructionType.Invoke
 		return ""
 	callees = CalleeGraph(function.types).Call(function, position)
@@ -33,7 +32,7 @@ Member Text
 IsFresh(name Text) Boolean
 	Giving.IsFresh("system")
 	Giving.IsFresh("") is false
-	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Borrowed), 3).IsFresh("system") is false
+	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, borrowed), 3).IsFresh("system") is false
 	mutable stores = 0
 	for function.method.instructions
 		isStored = value.kind is InstructionType.StoreRegisterToVariable then value.texts(0) is name else false
@@ -79,8 +78,8 @@ IsRead(at Number, consumed Text) Boolean
 	isLoad = isLoaded then step.texts(0) is GivenSlot(function, position).Holder else false
 	isRead or isLoad or step.kind is InstructionType.CheckError or IsNumber(at)
 IsNumber(at Number) Boolean
-	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Laned), 7).IsNumber(10)
-	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, Laned), 7).IsNumber(11)
+	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, laned), 7).IsNumber(10)
+	HandGiving(EmitFunction(GivenSlot.Types, GivenSlot.Swarm, laned), 7).IsNumber(11)
 	Giving.IsNumber(8) is false
 	step = function.method.instructions(at)
 	isNamed = step.kind is in (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)

@@ -2,7 +2,7 @@ has command Text
 has rest Texts
 constant Adding = NativeCache("build", ("Examples/NativeAdd/NativeAdd.strict", "."))
 constant Packing = NativeCache("build", (ContentBuilder.Packed + "/QuillContentBuild.strict", "."))
-constant Wgsl = "/Compiler/NativeRuntimeWgsl.js"
+constant wgsl = "/Compiler/NativeRuntimeWgsl.js"
 constant Script = "/Compiler/WebRuntime.js"
 IsEnabled Boolean
 	NativeCache("test", ("Math", ".", "native")).IsEnabled
@@ -73,7 +73,7 @@ Inputs(sources Texts) Texts
 	web = WebBuild(Toolchain(Platform.Current, rest(1), isWeb = true))
 	shell = web.Shell(NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))))
 	extra = shell.EndsWith(".shell.html") then List(Text) + shell else List(Text)
-	webInputs = "web" is in NativeCompiler.Options(rest) then (rest(1) + Wgsl, rest(1) + Script, shell) else extra
+	webInputs = "web" is in NativeCompiler.Options(rest) then (rest(1) + wgsl, rest(1) + Script, shell) else extra
 	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
 	isPlain = command is "test" or source.EndsWith(ContentBuilder.Ending)
 	isPlain then inputs else inputs + (Path(source).PathOnly.text + "/Content/**")

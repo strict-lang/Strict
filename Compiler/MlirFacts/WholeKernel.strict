@@ -1,24 +1,24 @@
 has function EmitFunction
 has position Number
 constant Cells = MemberEntry("cells", "Strict/List(Rgb)", List(InstructionEntry), false)
-constant BoardCells = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "board"), InstructionEntry(InstructionType.FieldLoad, ("cells", "Board"), (1, 0, -1, -2)))
-constant CellsStored = BoardCells + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "list0")
-constant PixelPicked = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "pixel"), InstructionEntry(InstructionType.IndexCall, "list0", (3, 2, -1)), InstructionEntry.Return(3))
-constant Picking = CellsStored + PixelPicked
+constant boardCells = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "board"), InstructionEntry(InstructionType.FieldLoad, ("cells", "Board"), (1, 0, -1, -2)))
+constant cellsStored = boardCells + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "list0")
+constant pixelPicked = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "pixel"), InstructionEntry(InstructionType.IndexCall, "list0", (3, 2, -1)), InstructionEntry.Return(3))
+constant Picking = cellsStored + pixelPicked
 constant Picked = MethodEntry("Picked", (MemberEntry("board", "Strict/Board", List(InstructionEntry), false), MemberEntry("pixel", "Strict/Number", List(InstructionEntry), false)), "Strict/Rgb", Picking)
-constant ResultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
-constant CellsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "list0"), InstructionEntry.LoopBegin(2, -1))
-constant PickArguments = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "board"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "index"))
-constant PickCollected = (InstructionEntry.Invoke(5, ("Strict/Board", "Picked", "Strict/Rgb", "board", "pixel"), (3, 4), -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "forResult"))
-constant Blurring = ResultCreated + CellsStored + CellsLooped + PickArguments + PickCollected + InstructionEntry.Jump(InstructionType.LoopEnd, 9)
+constant resultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
+constant cellsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "list0"), InstructionEntry.LoopBegin(2, -1))
+constant pickArguments = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "board"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "index"))
+constant pickCollected = (InstructionEntry.Invoke(5, ("Strict/Board", "Picked", "Strict/Rgb", "board", "pixel"), (3, 4), -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "forResult"))
+constant Blurring = resultCreated + cellsStored + cellsLooped + pickArguments + pickCollected + InstructionEntry.Jump(InstructionType.LoopEnd, 9)
 constant Blurred = MethodEntry("Blurred", List(MemberEntry) + MemberEntry("board", "Strict/Board", List(InstructionEntry), false), "Strict/List(Rgb)", Blurring)
 constant Board = TypeEntry("Strict/Board", (MemberEntry("width", "Strict/Number", List(InstructionEntry), false), Cells), (Picked, Blurred))
 constant Kernel = WholeKernel(EmitFunction((Layout.Byting, KernelSamples.Rgb, Board), Board, Blurred), 5)
-constant SecondCells = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "second"), InstructionEntry(InstructionType.FieldLoad, ("cells", "Board"), (5, 4, -1, -2)))
-constant PairArguments = (PickArguments(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "board"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "index"))
-constant PairCollected = (InstructionEntry.Invoke(6, ("Strict/Board", "Paired", "Strict/Rgb", "board", "second", "pixel"), (3, 4, 5), -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"))
-constant PairBlurred = MethodEntry("Blurred", Blurred.parameters, "Strict/List(Rgb)", ResultCreated + CellsStored + CellsLooped + PairArguments + PairCollected + InstructionEntry.Jump(InstructionType.LoopEnd, 10))
-constant PairBoard = TypeEntry(
+constant secondCells = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "second"), InstructionEntry(InstructionType.FieldLoad, ("cells", "Board"), (5, 4, -1, -2)))
+constant pairArguments = (pickArguments(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "board"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "index"))
+constant pairCollected = (InstructionEntry.Invoke(6, ("Strict/Board", "Paired", "Strict/Rgb", "board", "second", "pixel"), (3, 4, 5), -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"))
+constant pairBlurred = MethodEntry("Blurred", Blurred.parameters, "Strict/List(Rgb)", resultCreated + cellsStored + cellsLooped + pairArguments + pairCollected + InstructionEntry.Jump(InstructionType.LoopEnd, 10))
+constant pairBoard = TypeEntry(
 	"Strict/Board",
 	Board.members,
 	(
@@ -26,16 +26,16 @@ constant PairBoard = TypeEntry(
 			"Paired",
 			(Picked.parameters(0), MemberEntry("second", "Strict/Board", List(InstructionEntry), false), Picked.parameters(1)),
 			"Strict/Rgb",
-			SecondCells + Picking
+			secondCells + Picking
 		),
-		PairBlurred
+		pairBlurred
 	)
 )
-constant Pairing = WholeKernel(EmitFunction((Layout.Byting, KernelSamples.Rgb, PairBoard), PairBoard, PairBlurred), 5)
-constant SizeLoaded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "board"), InstructionEntry(InstructionType.FieldLoad, ("Size", "Board"), (3, 2, -1, -2)))
-constant PixelWrapped = (InstructionEntry(InstructionType.FieldLoad, ("Width", "Sizing"), (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pixel"), InstructionEntry.Binary(InstructionType.Modulo, (5, 4, 6)))
-constant WrappedPicked = (InstructionEntry(InstructionType.IndexCall, "list0", (7, 6, -1)), InstructionEntry.Return(7))
-constant Measuring = CellsStored + SizeLoaded + PixelWrapped + WrappedPicked
+constant Pairing = WholeKernel(EmitFunction((Layout.Byting, KernelSamples.Rgb, pairBoard), pairBoard, pairBlurred), 5)
+constant sizeLoaded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "board"), InstructionEntry(InstructionType.FieldLoad, ("Size", "Board"), (3, 2, -1, -2)))
+constant pixelWrapped = (InstructionEntry(InstructionType.FieldLoad, ("Width", "Sizing"), (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pixel"), InstructionEntry.Binary(InstructionType.Modulo, (5, 4, 6)))
+constant wrappedPicked = (InstructionEntry(InstructionType.IndexCall, "list0", (7, 6, -1)), InstructionEntry.Return(7))
+constant Measuring = cellsStored + sizeLoaded + pixelWrapped + wrappedPicked
 constant Measured = TypeEntry("Strict/Board", (MemberEntry("Size", "Strict/Math/Sizing", List(InstructionEntry), false), Cells), (MethodEntry("Picked", Picked.parameters, "Strict/Rgb", Measuring), Blurred))
 constant Measure = WholeKernel(EmitFunction((Layout.Byting, KernelSamples.Rgb, KernelSamples.Sizing, Measured), Measured, Blurred), 5)
 constant Uncollected = WholeKernel(EmitFunction(Kernel.function, method = MethodEntry(Blurred, instructions = Blurring.Slice(0, 9) + InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult") + Blurring(10))), 5)

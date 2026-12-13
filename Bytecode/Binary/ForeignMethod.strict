@@ -7,7 +7,7 @@ constant Next = MethodEntry("Next", List(MemberEntry), "Strict/Number", List(Ins
 constant Counter = TypeEntry("Strict/Examples/NativeAdd/Counter", List(MemberEntry) + Handle, List(MethodEntry) + Next)
 constant Counting = ForeignMethod(Counter, Next)
 constant Started = MethodEntry("from", Add.parameters, "Strict/Examples/NativeAdd/Counter", List(InstructionEntry))
-constant Unimplementing = "TraitHasNoImplementation: Adder.Add has no body and no native/Adder.c, use a Generic member to hold any type with Add"
+constant unimplementing = "TraitHasNoImplementation: Adder.Add has no body and no native/Adder.c, use a Generic member to hold any type with Add"
 IsForeign Boolean
 	Adder.IsForeign and Counting.IsForeign
 	ForeignMethod(TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry)), Next).IsForeign is false
@@ -24,7 +24,7 @@ IsNative(called MethodEntry) Boolean
 	isConstructor = called.Name is "from" and called.parameters.Length > 0 and type.members.Length is 1
 	first.Lower is not first or isConstructor
 Unimplemented Text
-	Adder.Unimplemented is Unimplementing
+	Adder.Unimplemented is unimplementing
 	name = type.JustName
 	missing = name + "." + method.Name + " has no body and no native/" + name + ".c"
 	"TraitHasNoImplementation: " + missing + ", use a Generic member to hold any type with " + method.Name

@@ -5,13 +5,13 @@ constant NoScopes = (NoScope, NoScope)
 constant Aliasing = "constant a = "
 constant Samples = (Scope(List(Text) + "Sample", List(Text) + "Box(3).Inner"), NoScope)
 constant Chained = ShapeTyping(TypeInference(KnownTypes(("Box", "Item"), NoScopes, (Scope(List(Text) + "Inner", List(Text) + "Item"), Scope(List(Text) + "Weight", List(Text) + "Number")), NoScopes), Samples))
-constant Pathed = ShapeTyping(TypePaths.Sample.inference)
+constant pathed = ShapeTyping(TypePaths.Sample.inference)
 constant Counting = ShapeTyping(ResolveCheck.Counting)
 constant Twice = TypeShape("Twice = number * 2")
 constant Next = Tokenizer("Next(add = 1) = number + add").Tokens
 constant Boxed = ShapeTyping(TypeInference(KnownTypes(("Box", "Item"), NoScopes, (Scope(("Sample", "Inner"), ("Box", "Item")), NoScope), NoScopes), Samples))
 constant Unsettled = "?"
-constant Planted = ShapeTyping(Boxed.inference, Scope("Box.Sample", "Number"))
+constant planted = ShapeTyping(Boxed.inference, Scope("Box.Sample", "Number"))
 constant Emptied = ShapeTyping(Boxed.inference, Scope("Box.Sample", Unsettled))
 constant Seen = List(Text) + "Box.Sample"
 constant Swapped = ShapeTyping(Instantiation.Inferring)
@@ -96,7 +96,7 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 	Counting.ChainType(Tokenizer("constant b = a.Twice(2)").Tokens, "C", NoScope.With("a", "Count")) is "Count"
 	Swapped.ChainType(Tokenizer("constant a = Couple(\"a\", 2)").Tokens, "U", NoScope) is "Couple(Text, Number)"
 	Chained.ChainType(Tokenizer("constant Box = Box.Sample").Tokens, "Box", NoScope, List(Text) + "Box.Box") is "Item"
-	Pathed.ChainType(Tokenizer("constant a = B/Item(1)").Tokens, "User", NoScope) is "B/Item"
+	pathed.ChainType(Tokenizer("constant a = B/Item(1)").Tokens, "User", NoScope) is "B/Item"
 	if tokens.Length < 4 or tokens(2) is not "="
 		return ""
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
@@ -105,7 +105,7 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 	node.Kind is in ("MethodCall", "Member", "Binary", "List", "Call") then Infer(node, typeName, known, visited) else own
 Recall(definition Text, owner Text, visited Texts) Text
 	Boxed.Recall("Box(3).Inner", "Box", Seen) is "Item"
-	Planted.Recall("Box(3).Inner", "Box", Seen) is "Number" and Emptied.Recall("Box(3).Inner", "Box", Seen) is ""
+	planted.Recall("Box(3).Inner", "Box", Seen) is "Number" and Emptied.Recall("Box(3).Inner", "Box", Seen) is ""
 	memo = settled.TypeOf(visited.Last)
 	if memo is ""
 		return ChainType(Tokenizer(Aliasing + definition).Tokens, owner, NoScope, visited)

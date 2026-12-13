@@ -1,5 +1,5 @@
-constant CommandBase = "/Compiler/obj/Strict"
-constant Internal = ("Compiler", "Bytecode", "Runtime", "Expressions", "Validators")
+constant commandBase = "/Compiler/obj/Strict"
+constant internal = ("Compiler", "Bytecode", "Runtime", "Expressions", "Validators")
 constant Stocking = "obj/output/Stocking"
 Intermediate(path Text) Text
 	BuildOutput.Intermediate("Examples\Sum.strict") is "./Examples/obj/Sum.strict"
@@ -15,11 +15,11 @@ Deliver(base Text) Text
 	BuildOutput.Deliver("obj/output/Sum") is "obj/output/Sum"
 	BuildOutput.Deliver("./Compiler/Checks/obj/CheckMemo") is "./Compiler/Checks/obj/CheckMemo"
 	BuildOutput.Deliver("Bytecode/obj/FileCompiler") is "Bytecode/obj/FileCompiler"
-	if base.EndsWith(CommandBase)
-		return base.Substring(0, base.Length - CommandBase.Length) + "/Strict"
+	if base.EndsWith(commandBase)
+		return base.Substring(0, base.Length - commandBase.Length) + "/Strict"
 	slash = base.LastIndexOf("/")
 	isObj = base.EndsWith(".test") is false and slash >= 4 and base.Substring(slash - 4, 4) is "/obj"
-	if base.Replace("./", "").Split("/").First is in Internal
+	if base.Replace("./", "").Split("/").First is in internal
 		return base
 	isObj then base.Substring(0, slash - 4) + base.Substring(slash) else base
 ReleasePath(base Text, platformName Text) Text

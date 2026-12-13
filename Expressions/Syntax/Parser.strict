@@ -1,5 +1,5 @@
 has tokens Texts
-constant Openers = ("(", ",", Keyword.Not)
+constant openers = ("(", ",", Keyword.Not)
 Parse Node
 	Parser(Tokenizer("a + b * c").Tokens).Parse to Text is "a + b * c"
 	Parser(Tokenizer("(a + b) * c").Tokens).Parse to Text is "(a + b) * c"
@@ -81,7 +81,7 @@ OperatorPrecedence(position Number, start Number) Number
 	Parser("(", "-", "a").OperatorPrecedence(1, 0) is 0
 	if position is start
 		return LeadingPrecedence(position)
-	Binding(tokens(position - 1)) > 0 or tokens(position - 1) is in Openers then 0 else Binding(OperatorText(position))
+	Binding(tokens(position - 1)) > 0 or tokens(position - 1) is in openers then 0 else Binding(OperatorText(position))
 LeadingPrecedence(position Number) Number
 	Parser("*", "a").LeadingPrecedence(0) is 13
 	Parser("-", "a").LeadingPrecedence(0) is 0

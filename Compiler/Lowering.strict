@@ -1,6 +1,6 @@
 has tools Toolchain
 constant Source = "/Compiler/NativeLower.cpp"
-constant Msys = "C:/msys64/ucrt64/"
+constant msys = "C:/msys64/ucrt64/"
 constant Budget = 40000
 constant Standard = "-shared -s -fuse-ld=lld -O2 -std=c++17 -fno-exceptions"
 constant Flags = Standard + " -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS"
@@ -10,10 +10,10 @@ constant Sourceless = Lowering(Toolchain(Platform.Windows, "obj/output/Sourceles
 constant Adding = ("  func.func @Lowered(%left: f64, %right: f64) -> f64 {", "    %sum = arith.addf %left, %right : f64")
 constant Tiny = (List(Text) + "module {") + Adding + ("    return %sum : f64", "  }", "}")
 constant Part = "obj/output/Lowered-0"
-constant Tooled = "obj/output/LoweredByTools"
-constant Optimizing = List(Text) + ("\"" + Part + ".mlir\"" + MlirSplit.Single + Tooled + ".llvm.mlir\"")
+constant tooled = "obj/output/LoweredByTools"
+constant Optimizing = List(Text) + ("\"" + Part + ".mlir\"" + MlirSplit.Single + tooled + ".llvm.mlir\"")
 constant Sharing = List(Text) + ("-shared -fuse-ld=lld" + WindowsLink.Target + " " + Part + ".o -o " + Part + ".dll")
-constant Translating = List(Text) + (MlirSplit.Translating + "\"" + Tooled + ".llvm.mlir\" -o \"" + Tooled + "\"")
+constant Translating = List(Text) + (MlirSplit.Translating + "\"" + tooled + ".llvm.mlir\" -o \"" + tooled + "\"")
 constant Parts = MlirParts.Sample
 constant Refused = "lowering obj/output/Unlowered-0.mlir failed"
 Shim Text slow
@@ -43,17 +43,17 @@ Size(base Text, changed Numbers) Number slow
 IsBuilt Boolean slow
 	Lowering(Toolchain.OnWindows).IsBuilt is false
 	File(Host.Shim).Exists is false or Host.IsBuilt
-	isPossible = File(tools.root + Source).Exists and File(Msys + "bin/g++.exe").Exists
+	isPossible = File(tools.root + Source).Exists and File(msys + "bin/g++.exe").Exists
 	File(Shim).Exists or isPossible and File(Shim + ".failed").Exists is false and Build is ""
 Arguments Texts slow
 	Host.Arguments.First is Flags and Host.Arguments.Last is Linked
 	Host.Arguments(1) is "\"./Compiler/NativeLower.cpp\" -o \"" + Host.Shim + "\""
-	Msys + "lib/libLLVM-23.dll.a" is not in Host.Arguments
+	msys + "lib/libLLVM-23.dll.a" is not in Host.Arguments
 	mutable lines = List(Mutable(Text))
 	lines.Add(Flags)
 	lines.Add("\"" + tools.root + Source + "\" -o \"" + Shim + "\"")
 	lines.Add("-static -Wl,--gc-sections -Wl,--start-group")
-	for Directory.Files(Msys + "lib", "libMLIR*.a") + Directory.Files(Msys + "lib", "libLLVM*.a")
+	for Directory.Files(msys + "lib", "libMLIR*.a") + Directory.Files(msys + "lib", "libLLVM*.a")
 		if value.EndsWith(".dll.a") is false
 			lines.Add(value.Replace("\\", "/"))
 	lines + "-Wl,--end-group" + Linked
@@ -64,7 +64,7 @@ Build Text slow
 	listed = tools.root + "/Tools/StrictLower.rsp"
 	Directory.Create(tools.root + "/Tools")
 	File(listed).Write(Arguments)
-	bin = (Msys + "bin").Replace("/", "\\")
+	bin = (msys + "bin").Replace("/", "\\")
 	Logger.Log("Building " + Shim + " for lowering in process, once per machine, about 20 s")
 	command = "/c \"set \"PATH=" + bin + ";%PATH%\" && \"" + bin + "\\g++.exe\" @\"" + listed + "\"\""
 	built = Process.RunTool("cmd", command)
@@ -79,7 +79,7 @@ Lower(base Text, changed Numbers) Text slow
 	File(Host.Shim).Exists is false or Parts.RunTool("clang", Sharing, Host.tools) is ""
 	File(Host.Shim).Exists is false or Parts.RunTool("mlir-opt", Optimizing, Host.tools) is ""
 	File(Host.Shim).Exists is false or Parts.RunTool("mlir-translate", Translating, Host.tools) is ""
-	File(Host.Shim).Exists is false or File(Part).ReadText is File(Tooled).ReadText
+	File(Host.Shim).Exists is false or File(Part).ReadText is File(tooled).ReadText
 	File("obj/output/Unlowered-0.mlir").Write("module {") is not Error
 	File(Host.Shim).Exists is false or Host.Lower("obj/output/Unlowered", List(Number) + 0).StartsWith(Refused)
 	shim = Library(Shim)

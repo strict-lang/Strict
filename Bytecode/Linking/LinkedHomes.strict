@@ -6,7 +6,7 @@ constant Tab = "\t"
 constant Kind = "linked home"
 constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
 constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
-constant MissingOwn = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing"))
+constant missingOwn = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing"))
 Open(parts Texts) List(ZipEntry)
 	BinaryLinks.Written and User.Open(Homing).Length is 2
 	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0

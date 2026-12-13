@@ -17,7 +17,7 @@ constant Lined = TracedFrame(
 		"Strict/Doubler"
 	)
 )
-constant Reporting = TracedFrame(Frame(Frame.Doubling, MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry)), "Strict/Doubler"))
+constant reporting = TracedFrame(Frame(Frame.Doubling, MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry)), "Strict/Doubler"))
 constant Pairs = TracedFrame(Frame(Machine.Pairing, Frame.Twice.method, "Strict/Pair"))
 constant Printed = InstructionEntry(InstructionType.Print, "a", List(Number), 4)
 constant Same = TracedFrame(Frame(Frame.Doubling, MethodEntry("Twice", List(MemberEntry), "None", (Printed, Printed, InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number), 3), Printed)), "A"))
@@ -39,7 +39,7 @@ constant Ending = TracedFrame(
 		"Strict/Doubler"
 	)
 )
-constant Sevens = TracedFrame(Frame(Machine(List(TypeEntry) + TypeEntry("Strict/Seven", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry))), Frame.Twice.method, "Strict/Seven"))
+constant sevens = TracedFrame(Frame(Machine(List(TypeEntry) + TypeEntry("Strict/Seven", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry))), Frame.Twice.method, "Strict/Seven"))
 constant Stopped = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None)
 constant Seven = VmValue.OfNumber(7)
 constant Letters = "abcdefghijklmnopqrstuvwxyz"
@@ -59,18 +59,18 @@ Finish(arguments List(VmValue)) List(VmValue)
 		position = entry.kind < InstructionType.Return then position + 1 else frame.Next(entry, position, slots)
 	Looping.ReturnSlots(slots)
 IsReporting(entry InstructionEntry, isReporting Boolean) Boolean
-	Reporting.IsReporting(InstructionEntry.Print("x"), true)
-	Reporting.IsReporting(InstructionEntry.Print("x"), false) is false
+	reporting.IsReporting(InstructionEntry.Print("x"), true)
+	reporting.IsReporting(InstructionEntry.Print("x"), false) is false
 	Lined.IsReporting(InstructionEntry.Print("  got: "), true)
-	Reporting.IsReporting(InstructionEntry(InstructionType.Return, "Test failed: a", (0, 6), 3), false) is false
-	Reporting.IsReporting(InstructionEntry.Print("Test failed: a"), false)
-	Reporting.IsReporting(InstructionEntry.PrintValue("  got: ", 1, true), true) is false
+	reporting.IsReporting(InstructionEntry(InstructionType.Return, "Test failed: a", (0, 6), 3), false) is false
+	reporting.IsReporting(InstructionEntry.Print("Test failed: a"), false)
+	reporting.IsReporting(InstructionEntry.PrintValue("  got: ", 1, true), true) is false
 	Lined.IsReporting(InstructionEntry.Print("Test failed: a"), false) is false
 	if frame.method.Name is not TestCodegen.Runner or entry.kind is not InstructionType.Print
 		return isReporting
 	entry.texts(0).StartsWith("Test failed: ") or isReporting and entry.texts(0) is not "  got: "
 Log(position Number, slots List(VmValue))
-	Reporting.Log(0, List(VmValue)) is not Error
+	reporting.Log(0, List(VmValue)) is not Error
 	for Logs(position, slots)
 		logger.Log(value)
 Logs(position Number, slots List(VmValue)) Texts
@@ -111,7 +111,7 @@ Hit(position Number) Texts
 	hit = "$Hit " + frame.owner + "|" + entry.line
 	isStart and IsLoopLine(entry.line) is false then List(Text) + hit else List(Text)
 IsLoopLine(line Number) Boolean
-	Reporting.Logs(0, Frame.Listed).Length is 0
+	reporting.Logs(0, Frame.Listed).Length is 0
 	Lined.IsLoopLine(4)
 	Lined.IsLoopLine(2) is false
 	for frame.method.instructions
@@ -169,7 +169,7 @@ Members(record VmValue, isChanged Boolean) Texts
 	Pairs.Members(VmValue("Strict/Pair", 0, "", (VmValue.None, VmValue.OfNumber(0))), false) is ("b = 0")
 	Pairs.Members(VmValue("Strict/Pair", 0, "", (VmValue.None, VmValue.OfNumber(0))), true).Length is 0
 	Pairs.Members(VmValue("Strict/Pair", 0, "", (VmValue.None, VmValue.OfNumber(2))), true) is ("b = 2")
-	Sevens.Members(VmValue("Strict/Seven", 0, "", List(VmValue) + VmValue.OfNumber(8)), true).Length is 0
+	sevens.Members(VmValue("Strict/Seven", 0, "", List(VmValue) + VmValue.OfNumber(8)), true).Length is 0
 	natives = Natives(frame.machine.types)
 	for natives.TypeOf(record.kind).members
 		item = index < record.items.Length then record.items(index) else VmValue.None

@@ -1,20 +1,20 @@
 has tools Toolchain
 has isSimulator Boolean = false
-constant Simulator = IOSBuild(Toolchain.OnWindows, true)
+constant simulator = IOSBuild(Toolchain.OnWindows, true)
 Architecture Text
 	IOSBuild(Toolchain.OnWindows).Architecture.StartsWith(" --target=arm64-apple-ios15.0 ")
-	Simulator.Architecture.IndexOf("-apple-ios15.0-simulator ") > 0
-	Platform.Architecture is "Arm64" or Simulator.Architecture.IndexOf(" -march=x86-64-v2") > 0
+	simulator.Architecture.IndexOf("-apple-ios15.0-simulator ") > 0
+	Platform.Architecture is "Arm64" or simulator.Architecture.IndexOf(" -march=x86-64-v2") > 0
 	machine = isSimulator and Platform.Architecture is "X64" then "x86_64" else "arm64"
 	target = machine + "-apple-ios15.0" + (isSimulator then "-simulator" else "")
 	vectors = machine is "x86_64" then " -march=x86-64-v2" else ""
 	" --target=" + target + vectors + " -fPIC -Wno-override-module" + Toolchain.Optimization
 SdkName Text
-	Simulator.SdkName is "iphonesimulator"
+	simulator.SdkName is "iphonesimulator"
 	isSimulator then "iphonesimulator" else "iphoneos"
 Executable(base Text) Text
 	IOSBuild(Toolchain.OnWindows).Executable("Games/App") is "Games/App.ios.a"
-	Simulator.Executable("Games/App") is "Games/App.simulator.a"
+	simulator.Executable("Games/App") is "Games/App.simulator.a"
 	base + (isSimulator then ".simulator.a" else ".ios.a")
 Sdk Text
 	if tools.platform is not Platform.MacOS

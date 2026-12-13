@@ -4,18 +4,17 @@ constant NewShape = KernelSamples.NewShape
 constant Area = KernelSamples.Area
 constant AreaShape = KernelSamples.AreaShape
 constant Shapes = KernelSamples.Shapes
-constant FromText = MethodEntry("from", MemberEntry("text", "Strict/Text", List(InstructionEntry), false), "Strict/Hash", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Return(0)))
-constant Hash = TypeEntry("Strict/Hash", MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + FromText)
-constant Defaulted = MethodEntry("from", MemberEntry("text", "Strict/Text", InstructionEntry.Set(List(Text), InstructionEntry.NumberValue(2)), false), "Strict/Hash", FromText.instructions)
+constant fromText = MethodEntry("from", MemberEntry("text", "Strict/Text", List(InstructionEntry), false), "Strict/Hash", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Return(0)))
+constant Hash = TypeEntry("Strict/Hash", MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + fromText)
+constant Defaulted = MethodEntry("from", MemberEntry("text", "Strict/Text", InstructionEntry.Set(List(Text), InstructionEntry.NumberValue(2)), false), "Strict/Hash", fromText.instructions)
 constant Hashed = InstructionEntry.Invoke(1, ("Strict/Hash", "from", "Strict/Hash", "text"), 0, -1)
 constant Hashes = EmitFunction(List(TypeEntry) + Hash, Hash, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "abc"), Hashed)))
 constant Holding = EmitFunction(TypeEntry.Holding, TypeEntry.Holding(1), MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 5), InstructionEntry.HolderFrom)))
-constant CounterType = CallLoads.CounterType
-constant NewCounter = CallLoads.NewCounter
+constant newCounter = CallLoads.NewCounter
 constant Counters = Calls(CallLoads.Counting, 2)
 constant Unvalidated = Validated.Changed.function
 constant Validating = Unvalidated.method.instructions(2)
-constant ShapesLoads = CallLoads(Shapes, 2)
+constant shapesLoads = CallLoads(Shapes, 2)
 Emitted Texts
 	Calls(Shapes, 3).Print(InstructionEntry.Print("Hi")).Last.IndexOf("@strict_log(%t3a, %t3a)") > 0
 	Calls(Shapes, 1).Emitted.Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
@@ -34,7 +33,7 @@ Creat(entry InstructionEntry, decoder PayloadDecoder) Texts
 	Text.Combine(Calls(Shapes, 1).Share(List(Text), "%r1")).Length is 459
 	Calls(Shapes, 1).Creat(NewShape, PayloadDecoder(NewShape)).Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
 	Text.Combine(Calls(Hashes, 1).Creat(Hashed, PayloadDecoder(Hashed))).IndexOf("@Hash_from_1(%t1m") > 0
-	Text.Combine(Counters.Creat(NewCounter, PayloadDecoder(NewCounter))).IndexOf("@Counter_from_foreign(") > 0
+	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).IndexOf("@Counter_from_foreign(") > 0
 	type = function.TypeOf(decoder.Text(1))
 	count = PayloadDecoder(entry).ArgumentCount
 	custom = decoder.Callee(type)
@@ -56,8 +55,8 @@ Share(constructed Texts, target Text) Texts
 	ItemLists(function, position).Cache(constructed, temps.Temp("of"), pin) + function.Store(temps.Temp("r"), target)
 IsMemberValue(entry InstructionEntry, type TypeEntry, chosen MethodEntry) Boolean
 	Text.Combine(Calls(Shapes, 2).Compile(Area, PayloadDecoder(Area), AreaShape, 0)).Length is 143
-	ShapesLoads.Loads(Area, AreaShape) is ("    %t2m = llvm.load %r1 : !llvm.ptr -> f64")
-	Calls(Hashes, 1).IsMemberValue(Hashed, Hash, FromText) is false
+	shapesLoads.Loads(Area, AreaShape) is ("    %t2m = llvm.load %r1 : !llvm.ptr -> f64")
+	Calls(Hashes, 1).IsMemberValue(Hashed, Hash, fromText) is false
 	Calls(Holding, 1).IsMemberValue(InstructionEntry.HolderFrom, Holding.type, Holding.type.methods.First) is false
 	layout = Layout(function)
 	members = type.Changing
@@ -85,7 +84,7 @@ Invoke(entry InstructionEntry, decoder PayloadDecoder) Texts
 	member = giving.Member
 	giving.GiveFor(member) + GroupMemo(function, position).Keep(compiled, entry.payload(0)) + giving.TakenFor(member)
 Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Number) Texts
-	ShapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), Hash).First.Length is 35
+	shapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), Hash).First.Length is 35
 	Text.Combine(Calls(Shapes, 3).Print(InstructionEntry.Print("Hi"))).Length is 128
 	Calls(Shapes, 2).Compile(Area, PayloadDecoder(Area), AreaShape, 0).Length is 3
 	owner = Traits(function.types, function.typeIndex).Owner(type, decoder.Callee(type))
@@ -101,7 +100,7 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	loads = CallLoads(function, position).Loads(entry, type)
 	WholeCall(function, position).Dispatch(texts.Call(loads, Defaults(callee, count), call) + returned)
 Defaults(callee MethodEntry, count Number) Texts
-	ShapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), AreaShape).First.Length is 49
+	shapesLoads.Loads(InstructionEntry.Invoke(2, ("T", "A", "N"), List(Number), -1), AreaShape).First.Length is 49
 	Text.Combine(Calls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false))).Length is 448
 	Calls(Hashes, 1).Defaults(Defaulted, 0).Last is "    %t1a0 = llvm.load %r1 : !llvm.ptr -> f64"
 	if count > callee.parameters.Length
@@ -117,7 +116,7 @@ Defaults(callee MethodEntry, count Number) Texts
 	lines
 Print(entry InstructionEntry) Texts
 	Text.Combine(Calls(Hashes, 1).Defaults(Defaulted, 0)).Length is 143
-	Text.Combine(Counters.Creat(NewCounter, PayloadDecoder(NewCounter))).Length is 554
+	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).Length is 554
 	Calls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false)).Last.IndexOf("@strict_log(") > 0
 	temps = Temps(position)
 	address = "    " + temps.Temp("a") + " = llvm.mlir.addressof @s" + function.Symbol + "_" + position + " : !llvm.ptr"

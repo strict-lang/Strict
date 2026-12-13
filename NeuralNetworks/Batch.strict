@@ -7,9 +7,9 @@ constant Prompt = Gguf("NeuralNetworks/blocks.gguf", 32).Rows("prompt").First
 constant Long = Gguf("NeuralNetworks/blocks.gguf", 32).Rows("long").First
 constant Wide = Gguf("NeuralNetworks/blocks.gguf", 32).Rows("wider").First
 constant Fours = Batch(Blocks.Rows("four"), Layer.Unbiased)
-constant Sixes = Batch(Blocks.Rows("six"), Layer.Unbiased)
+constant sixes = Batch(Blocks.Rows("six"), Layer.Unbiased)
 constant Eights = Batch(Blocks.Rows("eight"), Layer.Unbiased)
-constant Threes = Batch(Blocks.Rows("two"), Layer.Unbiased)
+constant threes = Batch(Blocks.Rows("two"), Layer.Unbiased)
 constant Gates = Batch(((1, 0), (0, 1), (2, 0), (0, 3)), Layer.Unbiased)
 constant Wholes = Batch(Safetensors.Bytes.Quantize("a"), Layer.Unbiased)
 constant Tile = 64
@@ -18,8 +18,8 @@ Sums(input Numbers) Numbers native
 	Fours.Sums(Tokens)(2).IsNearlyEqual(34.943, 0.5)
 	Eights.Sums(Tokens)(140).IsNearlyEqual(-2.042, 0.05)
 	Fours.Sums(Prompt)(637).IsNearlyEqual(5.001, 0.5)
-	Sixes.Sums(Prompt)(500).IsNearlyEqual(-3.413, 0.2)
-	Threes.Sums(Tokens)(255).IsNearlyEqual(-1.549, 0.2)
+	sixes.Sums(Prompt)(500).IsNearlyEqual(-3.413, 0.2)
+	threes.Sums(Tokens)(255).IsNearlyEqual(-1.549, 0.2)
 	Fours.Sums(Tokens.Slice(0, 256)) is Layer(Fours.weights, Layer.Unbiased).Sums(Tokens.Slice(0, 256))
 	width = weights.First.Length
 	rows = weights.Length
@@ -31,7 +31,7 @@ Group(bases Numbers, count Number, input Numbers) Numbers native
 	Fours.Group(List(Number) + 8, 8, Tokens)(3).IsNearlyEqual(Fours.Sums(Tokens)(11), 0.5)
 	Fours.Group((0, 8), 8, Long)(83).IsNearlyEqual(Fours.Sums(Long)(163), 0.5)
 	Fours.Group((0, 8), 8, Long)(523).IsNearlyEqual(Fours.Sums(Long)(1051), 0.5)
-	Threes.Group((0, 0), 16, Long)(1277).IsNearlyEqual(3.704, 0.2)
+	threes.Group((0, 0), 16, Long)(1277).IsNearlyEqual(3.704, 0.2)
 	Batch(Fours.weights + Eights.weights, Layer.Unbiased).Sums(Long)(2259).IsNearlyEqual(Eights.Sums(Long)(1123), 0.1)
 	Batch(Eights.weights + Fours.weights, Layer.Unbiased).Sums(Long)(2259).IsNearlyEqual(Fours.Sums(Long)(1123), 0.5)
 	width = weights.First.Length
@@ -53,7 +53,7 @@ Gate(input Numbers) Numbers native
 Dot(row Numbers with value.Bits is 32, first Number, input Numbers with value.Bits is 32, start Number) Number native
 	Pair.Dot((1, 2), 0, (5, 1, 3), 1) is 7
 	Fours.Sums(Long)(1277).IsNearlyEqual(5.001, 0.5)
-	Sixes.Sums(Long)(1140).IsNearlyEqual(-3.413, 0.2)
+	sixes.Sums(Long)(1140).IsNearlyEqual(-3.413, 0.2)
 	Batch(Blocks.Rows("four"), Long).Sums(Long)(1277).IsNearlyEqual(4.533, 0.5)
 	Batch(Blocks.Rows("wide"), Layer.Unbiased).Sums(Wide)(1000).IsNearlyEqual(-9.015, 0.5)
 	Eights.Sums(Long)(1277).IsNearlyEqual(-1.514, 0.05)

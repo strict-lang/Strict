@@ -2,10 +2,10 @@ has function EmitFunction
 has position Number
 has named Text = ""
 constant Varying = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value"), Instances.Built)))
-constant PercentSign = 37
+constant percentSign = 37
 constant Framing = 17
-constant LeadByte = 192
-constant EscapedCodes = (Character.Quote, PercentSign, Character.Backslash)
+constant leadByte = 192
+constant escapedCodes = (Character.Quote, percentSign, Character.Backslash)
 IsConstant Boolean
 	ConstantPool(TextOps.Joined, 0).IsConstant
 	ConstantPool(TextOps.Joined, 1).IsConstant is false
@@ -84,7 +84,7 @@ Lengths(bytes Numbers) Text
 	ConstantPool(TextOps.Joined, 0).Lengths((97, 195, 164)) is Word(3) + Word(2)
 	mutable characters = 0
 	for bytes
-		characters = characters + (value < 128 or value >= LeadByte then 1 else 0)
+		characters = characters + (value < 128 or value >= leadByte then 1 else 0)
 	Word(bytes.Length) + Word(characters)
 Word(count Number) Text
 	ConstantPool(TextOps.Joined, 0).Word(258) is "\\02\\01\\00\\00\\00\\00\\00\\00"
@@ -120,12 +120,12 @@ Escape(text Text, isFormat Boolean) Text
 	percent = isFormat then "%%" else "%"
 	mutable pieces = List(Mutable(Text))
 	for ByteEncoder.Empty.UnicodeBytes(text)
-		isPlain = value >= Character.Space and value < Character.Delete and value is not in EscapedCodes
-		escaped = isPlain or value is PercentSign then percent else "\\" + NumberFormats.HexDigits(value, 2)
+		isPlain = value >= Character.Space and value < Character.Delete and value is not in escapedCodes
+		escaped = isPlain or value is percentSign then percent else "\\" + NumberFormats.HexDigits(value, 2)
 		pieces.Add(isPlain then Character(value) to Text else escaped)
 	Text.Combine(pieces, "")
 EscapedLength(text Text, isFormat Boolean) Number
 	ConstantPool(TextOps.Joined, 0).EscapedLength("a%", true) is 3
 	ConstantPool(TextOps.Joined, 0).EscapedLength("a%", false) is 2
 	bytes = ByteEncoder.Empty.UnicodeBytes(text)
-	isFormat then bytes.Length + bytes.Count(PercentSign) else bytes.Length
+	isFormat then bytes.Length + bytes.Count(percentSign) else bytes.Length

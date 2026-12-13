@@ -1,6 +1,6 @@
 has names Texts
 constant Operators = ("+", "-", "*", "/", "%", "(", ",", "<", ">", "<=", ">=", "=", Keyword.And, Keyword.Or, Keyword.Is, Keyword.Not)
-constant Compares = ("<", ">", "<=", ">=")
+constant compares = ("<", ">", "<=", ">=")
 constant InX = Monotone(List(Text) + "x")
 Condition(body Texts) Texts
 	InX.Condition(("\tlet a = x + 1", "\ta > 0")) is ("(", "x", "+", "1", ")", ">", "0")
@@ -42,9 +42,9 @@ IsCompared(tokens Texts) Boolean
 	InX.IsCompared(Tokenizer("(x < 0) < 1").Tokens) is false
 	InX.IsCompared(Tokenizer("x < a + 1").Tokens) and InX.IsCompared(Tokenizer("a < x * 2").Tokens) is false
 	InX.IsCompared(Tokenizer("x < a < 1").Tokens) is false and InX.IsCompared(Tokenizer("x < a or b").Tokens) is false
-	at = Split(tokens, Compares)
+	at = Split(tokens, compares)
 	right = at < 0 then List(Text) else tokens.Slice(at + 1, tokens.Length - at - 1)
-	if at < 1 or Split(right, Compares) >= 0 or Monotone((Keyword.Or, Keyword.Is, Keyword.Not)).Mentions(tokens)
+	if at < 1 or Split(right, compares) >= 0 or Monotone((Keyword.Or, Keyword.Is, Keyword.Not)).Mentions(tokens)
 		return false
 	IsAdditive(tokens.Slice(0, at)) and IsAdditive(right)
 Split(tokens Texts, operators Texts) Number

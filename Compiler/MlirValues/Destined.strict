@@ -1,21 +1,21 @@
 has function EmitFunction
 has position Number
 constant Made = Destined(FlatSlots.Made.function, 2)
-constant MovedForward = (Ownership.Empty, InstructionEntry.LoadNumber(0, 1), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"))
-constant MovedBack = (InstructionEntry.LoadNumber(2, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (3, 2)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "listResult0"))
-constant KeptLast = (InstructionEntry.LoadNumber(4, 2), InstructionEntry(InstructionType.IndexCall, "numbers", (5, 4)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "listResult0"))
+constant movedForward = (Ownership.Empty, InstructionEntry.LoadNumber(0, 1), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"))
+constant movedBack = (InstructionEntry.LoadNumber(2, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (3, 2)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "listResult0"))
+constant keptLast = (InstructionEntry.LoadNumber(4, 2), InstructionEntry(InstructionType.IndexCall, "numbers", (5, 4)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "listResult0"))
 constant Rebuilt = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "listResult0"), InstructionEntry.Invoke(7, ("Strict/Math/Tripling", "from", "Strict/Math/Tripling", "numbers"), List(Number) + 6, -1))
-constant Swapping = MethodEntry("Swapped", List(MemberEntry), "Strict/Math/Tripling", MovedForward + MovedBack + KeptLast + Rebuilt + InstructionEntry.Return(7))
+constant Swapping = MethodEntry("Swapped", List(MemberEntry), "Strict/Math/Tripling", movedForward + movedBack + keptLast + Rebuilt + InstructionEntry.Return(7))
 constant Maker = TypeEntry("Strict/Math/Tripling", List(MemberEntry) + FlatSlots.Numbers, (FlatSlots.Validating, FlatSlots.Making))
-constant MadeMoved = (InstructionEntry.Invoke(0, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
-constant MadeAgain = (InstructionEntry.Invoke(1, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "moved"))
-constant MovedReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "moved"), InstructionEntry.Return(2))
-constant Calling = MadeMoved + MadeAgain + MovedReturned
+constant madeMoved = (InstructionEntry.Invoke(0, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "moved"))
+constant madeAgain = (InstructionEntry.Invoke(1, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "moved"))
+constant movedReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "moved"), InstructionEntry.Return(2))
+constant Calling = madeMoved + madeAgain + movedReturned
 constant Caller = Destined(EmitFunction((Maker, FlatSlots.Summing), Maker, MethodEntry("Run", List(MemberEntry), "None", Calling)), 2)
-constant FirstStored = (InstructionEntry.LoadNumber(4, 0), InstructionEntry(InstructionType.IndexCall, "moved", (5, 4)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "first"))
-constant Keeping = Destined(EmitFunction((Maker, FlatSlots.Summing), Maker, MethodEntry("Run", List(MemberEntry), "None", MadeMoved + FirstStored + MadeAgain + MovedReturned)), 2)
+constant firstStored = (InstructionEntry.LoadNumber(4, 0), InstructionEntry(InstructionType.IndexCall, "moved", (5, 4)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "first"))
+constant Keeping = Destined(EmitFunction((Maker, FlatSlots.Summing), Maker, MethodEntry("Run", List(MemberEntry), "None", madeMoved + firstStored + madeAgain + movedReturned)), 2)
 constant Removing = InstructionEntry.Invoke(1, ("Strict/List(Number)", "SwapRemoved", "Strict/List(Number)", "position"), List(Number) + 0, 2)
-constant SwapRemove = (
+constant swapRemove = (
 	MethodCodegen.StoreConstant(
 		InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)),
 		"moved"
@@ -24,10 +24,10 @@ constant SwapRemove = (
 	InstructionEntry.LoadNumber(2, 0),
 	InstructionEntry.Invoke(3, Removing.texts, List(Number) + 2, 1)
 )
-constant Thinned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved"), InstructionEntry.Return(4))
-constant Thinning = Destined(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", SwapRemove + Thinned)), 3)
-constant FlatDestination = ("    %flatDestinationSlot = llvm.mlir.addressof @strict_flat_destination : !llvm.ptr", "    %flatDestination = llvm.load %flatDestinationSlot : !llvm.ptr -> f64")
-constant Taking = FlatDestination + "    llvm.store %zero, %flatDestinationSlot : f64, !llvm.ptr"
+constant thinned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved"), InstructionEntry.Return(4))
+constant thinning = Destined(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", swapRemove + thinned)), 3)
+constant flatDestination = ("    %flatDestinationSlot = llvm.mlir.addressof @strict_flat_destination : !llvm.ptr", "    %flatDestination = llvm.load %flatDestinationSlot : !llvm.ptr -> f64")
+constant Taking = flatDestination + "    llvm.store %zero, %flatDestinationSlot : f64, !llvm.ptr"
 constant Write = InstructionType.InvokeWriteToList
 constant Swapped = Destined(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, Swapping), 0)
 constant Lined = Destined(ListDestined.Lined.function, 1)
@@ -138,7 +138,7 @@ Store(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
 Hand(entry InstructionEntry) Text
 	Caller.Hand(Calling(2)) is "strict_flat_destine"
 	Caller.Hand(Removing) is "strict_list_destine"
-	Text.Combine(Calls(Thinning.function, 3).Emitted).IndexOf("@strict_list_destine(") > 0
+	Text.Combine(Calls(thinning.function, 3).Emitted).IndexOf("@strict_list_destine(") > 0
 	Caller.Store(Calling(2), Calling(3), List(Text) + "call")(0) is "    %t2dold = llvm.load %v_moved : !llvm.ptr -> f64"
 	Destined(Keeping.function, 5).Store(Calling(2), Calling(3), List(Text) + "call") is ("call")
 	count = PayloadDecoder(entry).ArgumentCount
@@ -159,7 +159,7 @@ Destine(callee EmitFunction) Text
 IsAlone(name Text) Boolean
 	Caller.IsAlone("moved")
 	Keeping.IsAlone("moved") is false
-	Thinning.IsAlone("moved")
+	thinning.IsAlone("moved")
 	if Ownership(function).IsOwned(name) is false
 		return false
 	for function.method.instructions

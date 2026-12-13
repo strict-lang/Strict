@@ -8,11 +8,11 @@ constant IsChoice = File("./obj/output/Choice.strict").Write("has n") is not Err
 constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	Choice.Floor")) is not Error
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
-constant TwinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
-constant TwinProbing = BinaryFile("./obj/output/TwinMain.strict")
-constant IsTwin = File(TwinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
+constant twinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
+constant twinProbing = BinaryFile("./obj/output/TwinMain.strict")
+constant isTwin = File(twinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
-constant TwinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
+constant twinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
 Of(paths Texts) NamedFiles
 	"Choice" is in Clashing.known and Clashing.known.Length is 2
 	mutable marked = Dictionary(Text, Boolean)
@@ -51,7 +51,7 @@ NeedsProject(ownFolder Text, recorded Texts, baseRoot Text = "") Boolean
 	false
 IsListed(cache BinaryFile, entries List(ZipEntry)) Boolean
 	IsWritten and Clashing.IsListed(Probing, Headed) is false
-	IsTwin and TwinClash.IsListed(TwinProbing, TwinHeaded) is false
+	isTwin and twinClash.IsListed(twinProbing, twinHeaded) is false
 	IsUsing and NamedFiles.None.IsListed(UsingProject, Headed) is false
 	NamedFiles.None.IsListed(BinaryFile.Probe, BinaryFile.Packing)
 	Clashing.IsListed(Probing, List(ZipEntry))
@@ -75,7 +75,7 @@ HasClash(cache BinaryFile, recorded Texts) Boolean slow
 			return true
 	false
 Candidates(recorded Texts) Texts
-	TwinClash.Candidates(List(Text) + "./A/Choice.strict") is ("./B/Choice.strict")
+	twinClash.Candidates(List(Text) + "./A/Choice.strict") is ("./B/Choice.strict")
 	Clashing.Candidates(List(Text) + "./B/Main.strict").Length is 0
 	listed = Of(recorded).known
 	for files

@@ -7,16 +7,16 @@ has isFlat Boolean = false
 constant Row = WholeStatements(KernelSamples.Row, 0, WholeTypes.Row.Part(0), WholeTypes.Row.Part(1), WholeTypes.Row.Part(2))
 constant Halving = WholeStatements(WholeTypes.Halving.function, 0, WholeTypes.Halving.Part(0), WholeTypes.Halving.Part(1), WholeTypes.Halving.Part(2))
 constant Mixed = WholeStatements(WholeTypes.Reused.function, 3, WholeTypes.Reused.Part(0), WholeTypes.Reused.Part(1), WholeTypes.Reused.Part(2))
-constant RemainingTypes = WholeTypes(WholeFunction.Remaining.function)
-constant Remaining = WholeStatements(RemainingTypes.function, 2, RemainingTypes.Part(0), RemainingTypes.Part(1), RemainingTypes.Part(2))
-constant FloatRemaining = WholeStatements(RemainingTypes.function, 2, "fff", RemainingTypes.Part(1), "fff")
+constant remainingTypes = WholeTypes(WholeFunction.Remaining.function)
+constant Remaining = WholeStatements(remainingTypes.function, 2, remainingTypes.Part(0), remainingTypes.Part(1), remainingTypes.Part(2))
+constant FloatRemaining = WholeStatements(remainingTypes.function, 2, "fff", remainingTypes.Part(1), "fff")
 constant Copies = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 2))
 constant Bytes = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 constant Lanes = WholeStatements(WholeFunction.Painted, 0, "ii", "iidiii", "i")
 constant Reading = InstructionEntry(InstructionType.IndexCall, "colors", (1, 0, -1))
-constant Narrowing = WholeStatements(WholeNarrow.Summing, 6, "iiiiii", "ii", "iiiiiii")
-constant Reassociating = "    %t0c = arith.addf %t0a, %t0b" + CompareKind.Reassociated + " : f64"
+constant narrowing = WholeStatements(WholeNarrow.Summing, 6, "iiiiii", "ii", "iiiiiii")
+constant reassociating = "    %t0c = arith.addf %t0a, %t0b" + CompareKind.Reassociated + " : f64"
 constant Remainder = "    %t0c = func.call @strict_remainder(%t0a, %t0b) : (f64, f64) -> f64"
 Emitted Texts
 	Row.At(13).Emitted.Last is "    llvm.store %t13c, %r11 : i64, !llvm.ptr"
@@ -45,7 +45,7 @@ Move(entry InstructionEntry) Texts
 		return values.Load(Temp(""), "%v_" + name, Variable(name), target) + Store("", target, entry.payload(0))
 	Load("", entry.payload(0), Variable(name)) + values.Store(Temp(""), Variable(name), "%v_" + name, Variable(name))
 Calculate(entry InstructionEntry) Texts
-	Narrowing.Calculate(WholeNarrow.Lanes(6)).Last is "    llvm.store %t6c, %r4 : i64, !llvm.ptr"
+	narrowing.Calculate(WholeNarrow.Lanes(6)).Last is "    llvm.store %t6c, %r4 : i64, !llvm.ptr"
 	Mixed.At(4).Emitted(1) is "    %t4a = arith.sitofp %t4al : i64 to f64"
 	Mixed.At(4).Emitted(3) is "    %t4b = arith.sitofp %t4bl : i64 to f64"
 	Mixed.At(4).Emitted(4) is "    %t4c = arith.divf %t4a, %t4b : f64"
@@ -65,7 +65,7 @@ Guard(entry InstructionEntry) Texts
 	Remaining.Guard(WholeFunction.Remainder(2)).Length is 8
 	WholeDivision(At(position), entry).Lines
 Operation(kind Number, isWhole Boolean, divisor Text) Text
-	Row.Operation(InstructionType.Add, false, "%t0b") is Reassociating
+	Row.Operation(InstructionType.Add, false, "%t0b") is reassociating
 	Row.Operation(InstructionType.Modulo, true, "%t0b") is "    %t0c = arith.remsi %t0a, %t0b : i64"
 	Row.Operation(InstructionType.Modulo, false, "%t0b") is Remainder
 	operands = Temp("a") + ", " + divisor

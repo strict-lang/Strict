@@ -1,7 +1,7 @@
 has Known Dictionary(Number, Number) = Dictionary(Number, Number)
 constant Found = 42
 constant Missing = -1
-constant Sharers = 2000
+constant sharers = 2000
 LookupAllocatedText Number
 	CheckDictionary.LookupAllocatedText is Found
 	first = "ab" + "cd"
@@ -93,10 +93,10 @@ IsAfterLoopKept Boolean
 IsPoolShared Boolean
 	CheckDictionary.IsPoolShared
 	shared = Dictionary(Number, Number).Add(-1, 0)
-	Sizes(shared).Sum is Sharers * 3 and shared.Length is 1
+	Sizes(shared).Sum is sharers * 3 and shared.Length is 1
 Sizes(shared Dictionary(Number, Number)) Numbers
-	CheckDictionary.Sizes(Dictionary(Number, Number)).Length is Sharers
-	for Sharers
+	CheckDictionary.Sizes(Dictionary(Number, Number)).Length is sharers
+	for sharers
 		mutable local = shared
 		local.Add(index, index)
 		local.Length + shared.Length

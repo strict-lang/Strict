@@ -5,7 +5,7 @@ constant Ordered = Inlines(("A Text", "\tlet answer = Run(1)", "\tGpuMemory.Evic
 constant Padding = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 constant Nested = "\t\treturn a then 1 else 2"
 constant Keywords = ("let", Keyword.Mutable, Keyword.For, Keyword.If, Keyword.Else, Keyword.Return, "ignore")
-constant Totaled = Inlines(("Run", "\ttotal = 1", "\tLog(total)"))
+constant totaled = Inlines(("Run", "\ttotal = 1", "\tLog(total)"))
 Issues ValidationIssues
 	Evicted.Issues.First to Text is "SingleUseLetMustBeInlined: evicted, use GpuMemory.Evict in the next line"
 	Returned.Issues.First to Text is "IfReturnMustBeThenElse: GpuMemory.Evict is Error then \"\" else answer"
@@ -25,7 +25,7 @@ LetIssues(at Number) ValidationIssues
 	Inlines(("Run", "\tlet x = 123456789012345", "\tLog(x)" + Padding)).LetIssues(1).Length is 0
 	Inlines(("Run", "\tlet x = 1 + 34567890", "\tLog(x)" + Padding)).LetIssues(1).Length is 1
 	Inlines(("Run", "\tlet x = 1 + 345678901", "\tLog(x)" + Padding)).LetIssues(1).Length is 0
-	Totaled.LetIssues(1).First to Text is "SingleUseLetMustBeInlined: total, use 1 in the next line"
+	totaled.LetIssues(1).First to Text is "SingleUseLetMustBeInlined: total, use 1 in the next line"
 	Inlines(("Run", "\tmutable quoted = false", "\tquoted = true", "\tquoted")).LetIssues(2).Length is 0
 	if IsInlinable(at) is false
 		return List(ValidationIssue)

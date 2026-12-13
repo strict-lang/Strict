@@ -1,9 +1,9 @@
 has function EmitFunction
 has mainNames Texts = List(Text)
 has mainFiles Texts = List(Text)
-constant SevenLoaded = InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 1, 7), 2)
-constant EightReturned = (SevenLoaded, InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 2), InstructionEntry(InstructionType.Return, List(Text), List(Number) + 0, 3))
-constant Twice = MethodEntry("Twice", List(MemberEntry), "Strict/Number", EightReturned)
+constant sevenLoaded = InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 1, 7), 2)
+constant eightReturned = (sevenLoaded, InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 2), InstructionEntry(InstructionType.Return, List(Text), List(Number) + 0, 3))
+constant Twice = MethodEntry("Twice", List(MemberEntry), "Strict/Number", eightReturned)
 constant Lined = EmitFunction(List(TypeEntry), EmitFunction.Shape, Twice, (4, 5))
 constant Jumped = EmitFunction(
 	List(TypeEntry),
@@ -13,21 +13,21 @@ constant Jumped = EmitFunction(
 		List(MemberEntry),
 		"None",
 		(
-			SevenLoaded,
+			sevenLoaded,
 			InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 3),
 			InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number) + 0, 2)
 		)
 	),
 	(0, 1)
 )
-constant AfterReturn = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry(Twice, instructions = EightReturned + SevenLoaded), (4, 5))
+constant afterReturn = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry(Twice, instructions = eightReturned + sevenLoaded), (4, 5))
 constant Unlined = EmitFunction(List(TypeEntry), EmitFunction.Shape, Twice)
-constant LineTable = ("    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr", "    %linecount = arith.constant 5 : i64")
-constant LineState = ("    %linestate = llvm.alloca %linecount x f64 : (i64) -> !llvm.ptr", "    func.call @strict_line_enter(%linestate) : (!llvm.ptr) -> ()")
-constant State = LineTable + LineState
+constant lineTable = ("    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr", "    %linecount = arith.constant 5 : i64")
+constant lineState = ("    %linestate = llvm.alloca %linecount x f64 : (i64) -> !llvm.ptr", "    func.call @strict_line_enter(%linestate) : (!llvm.ptr) -> ()")
+constant State = lineTable + lineState
 constant Stop = "    func.call @strict_line_leave(%linetable, %linestate) : (!llvm.ptr, !llvm.ptr) -> ()"
 constant Signature = " : (!llvm.ptr, i64, !llvm.ptr) -> ()"
-constant Shaped = TypeEntry("Strict/Shape", List(MemberEntry), (Twice, MethodEntry.CountingLoop))
+constant shaped = TypeEntry("Strict/Shape", List(MemberEntry), (Twice, MethodEntry.CountingLoop))
 constant Shapes = List(EmitFunction) + Unlined
 constant Printer = ("  func.func private @strict_lines_print() {", "    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr")
 constant Print = "    func.call @strict_lines_print() : () -> ()"
@@ -49,7 +49,7 @@ At(position Number, name Text) Texts
 	EmitLines(Lined).At(2, "%line").Length is 3
 	EmitLines(Unlined).At(0, "%line").Length is 0
 	EmitLines(Jumped).At(2, "%line").Length is 0
-	EmitLines(AfterReturn).At(3, "%line").Length is 0
+	EmitLines(afterReturn).At(3, "%line").Length is 0
 	if function.IsCounted is false
 		return List(Text)
 	entry = function.method.instructions(position)
@@ -82,7 +82,7 @@ Placed Texts slow
 	for Numbers
 		file + ":" + value
 File(type TypeEntry) Text slow
-	EmitLines(Lined, ("A", "Strict/Shape"), ("A.strict", "C/B.strict")).File(Shaped) is "C/B.strict"
+	EmitLines(Lined, ("A", "Strict/Shape"), ("A.strict", "C/B.strict")).File(shaped) is "C/B.strict"
 	EmitLines(Lined, "A", "Math/A").File(TypeEntry("Size", List(MemberEntry), List(MethodEntry))) is "Math/Size.strict"
 	EmitLines(Lined).File(TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))) is "List.strict"
 	at = mainNames.Index(type.Name)
@@ -101,8 +101,8 @@ Places(functions List(EmitFunction), names Texts, files Texts) Texts slow
 			places.Add(place)
 	places
 Uncompile(functions List(EmitFunction), mains List(TypeEntry)) List(EmitFunction)
-	EmitLines.Uncompile(List(EmitFunction) + Lined, List(TypeEntry) + Shaped).Length is 1
-	EmitLines.Uncompile(List(EmitFunction) + Lined, (Shaped, Shaped)).Length is 2
+	EmitLines.Uncompile(List(EmitFunction) + Lined, List(TypeEntry) + shaped).Length is 1
+	EmitLines.Uncompile(List(EmitFunction) + Lined, (shaped, shaped)).Length is 2
 	symbols = CallCycles.Symbols(functions)
 	mutable uncompiled = List(Mutable(EmitFunction))
 	for main, method in mains, main.methods

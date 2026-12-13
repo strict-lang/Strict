@@ -1,7 +1,6 @@
 has function EmitFunction
 has position Number
 constant NumbersLoop = GpuNumberSamples.PickLoop
-constant FirstChecked = GpuNumberSamples.PickChecked
 constant ValueAdded = GpuNumberSamples.PickAdded
 constant Picking = GpuNumberSamples.Picking
 constant Reading = Deferred(GpuNumberSamples.PickingRows, 2)
@@ -9,12 +8,12 @@ constant Doubling = Deferred(StepFacts.Doubling, 2)
 constant Original = List(Text) + "  original"
 constant Failing = ("    %failed = llvm.alloca %one x i1 : (i64) -> !llvm.ptr", "    %failedNot = arith.constant false", "    llvm.store %failedNot, %failed : i1, !llvm.ptr")
 constant Checking = "    %failedNow = llvm.load %failed : !llvm.ptr -> i1"
-constant NestedCheck = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1))
-constant NestedEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 3), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
-constant Nesting = Deferred(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, MethodEntry("Run", List(MemberEntry), "None", NestedCheck + NestedEnds)), 0)
-constant NumbersLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
-constant LoopingEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
-constant Looping = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", NumbersLoops + LoopingEnds))
+constant nestedCheck = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1))
+constant nestedEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 3), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
+constant Nesting = Deferred(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, MethodEntry("Run", List(MemberEntry), "None", nestedCheck + nestedEnds)), 0)
+constant numbersLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
+constant loopingEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
+constant Looping = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", numbersLoops + loopingEnds))
 IsDeferring Boolean
 	Reading.IsDeferring
 	Doubling.IsDeferring is false

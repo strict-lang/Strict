@@ -7,11 +7,11 @@ constant Wanted = ("Strict/HelloLogger.Run", "Strict/HelloLogger.Members")
 constant Greeter = Automatic(TypeCodegen.Hello.lines, "HelloLogger", Instantiation.Pairing)
 constant Point = Automatic(("has X Number", "mutable Y Number", "has logger", "constant Limit = 3", "Area Number", "\tX * Y"), "Point", Instantiation.Pairing)
 constant Paired = Automatic(("has first Generic", "has second Generic"), "Couple(Text, Number)", Instantiation.Pairing)
-constant Bitted = Automatic(List(Text) + "has x Number with value > 0 and value.Bits is 32", "P", Instantiation.Pairing)
+constant bitted = Automatic(List(Text) + "has x Number with value > 0 and value.Bits is 32", "P", Instantiation.Pairing)
 constant Sized = Automatic(("has Width Number with value > 0", "has Height Number"), "Size", Instantiation.Pairing)
 constant Outer = Automatic(List(Text) + "has inner Inner", "Outer", Instantiation(Closeness.Nested.types))
 constant Completing = Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, Wanted)
-constant Hashable = Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.to HashCode")
+constant hashable = Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.to HashCode")
 constant Coding = Automatic(("has a Number", "Codes(b Number) Number", "\tb"), "C", Instantiation.Pairing)
 Lines(names Texts) Texts
 	Point.Lines(List(Text)) is Point.lines
@@ -60,7 +60,7 @@ Validations Nodes
 	Sized.Validations.First to Text is "if Width is not Error and Width > 0 is false"
 	Sized.Validations.First.line is 1
 	Automatic(List(Text) + "has price Number with Step 0.01", "P", Instantiation.Pairing).Validations.Length is 0
-	Bitted.Validations.First to Text is "if x is not Error and x > 0 is false"
+	bitted.Validations.First to Text is "if x is not Error and x > 0 is false"
 	mutable result = List(Mutable(Node))
 	for Stored
 		constraint = Constraint.Of(value)
@@ -166,7 +166,7 @@ Missing(entry TypeEntry, targets Texts, fullName Text) Texts
 	Point.Missing(TypeEntry.HelloLogger, Wanted, "Strict/Other").Length is 0
 	Point.Missing(TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Members", "Strict/HelloLogger") is ("Members")
 	Point.Missing(Completing, Wanted, "Strict/HelloLogger").Length is 0
-	Point.Missing(Hashable, List(Text) + "Strict/HelloLogger.to HashCode", "Strict/HelloLogger").Length is 0
+	Point.Missing(hashable, List(Text) + "Strict/HelloLogger.to HashCode", "Strict/HelloLogger").Length is 0
 	for Generating
 		words = value.Split(" ")
 		if (fullName + "." + value) is in targets and entry.Chosen(words.First, -1, words.Last, List(Text)) < 0

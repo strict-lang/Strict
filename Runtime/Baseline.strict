@@ -1,5 +1,5 @@
 has mutants Mutants
-constant ExcludedPackages = ("Compiler", "Bytecode", "Runtime", "Probe", "NeuralNetworks")
+constant excludedPackages = ("Compiler", "Bytecode", "Runtime", "Probe", "NeuralNetworks")
 constant Reader = Reachable.Reader
 constant Calling = Reachable.Calling
 constant Reading = Reachable.Reading
@@ -7,10 +7,10 @@ constant Keeping = Reachable.Keeping
 constant Used = Reachable.Used
 constant Libraries = Baseline(Mutants("Library.strict"))
 constant Sampled = Baseline(Mutants.Sample)
-constant RootedTwice = List(KeptMethod) + KeptMethod(Mutants.Twice, 0, Rooted)
+constant rootedTwice = List(KeptMethod) + KeptMethod(Mutants.Twice, 0, Rooted)
 constant Packaged = "its package is not mutated"
 constant Rooted = "base types are not mutated"
-constant Undrawn = "not drawn for this sample"
+constant undrawn = "not drawn for this sample"
 constant Unreached = "its tests pass although it fails"
 constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem", "Strict/Text"), List(Number), -1)
 constant Asking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Asked, InstructionEntry.Return(0)))
@@ -32,7 +32,7 @@ constant Compared = (
 constant Checking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", Compared + InstructionEntry.Return(2))
 constant Instantiated = TypeEntry("Doubler(Number)", List(MemberEntry), List(MethodEntry) + Twin)
 constant Specialized = (TypeEntry(Machine.Doubler, methods = (Machine.TwiceMethod, Checking)), Instantiated)
-constant Unshared = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Checking), Instantiated)
+constant unshared = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Checking), Instantiated)
 constant Rolling = TypeEntry(
 	Machine.Doubler,
 	methods = (
@@ -61,10 +61,10 @@ Keep(types List(TypeEntry)) BaselineRun
 	both = picked.Length is 0 then Runnable(tested, tested) else Runnable.Of(tested)
 	BaselineRun(Draw(known, picked, both), picked, both)
 Draw(known List(KeptMethod), picked List(MethodEntry), both Runnable) List(KeptMethod)
-	Sampled.Draw(RootedTwice, List(MethodEntry), Runnable.Hosting).First.reason is Rooted
+	Sampled.Draw(rootedTwice, List(MethodEntry), Runnable.Hosting).First.reason is Rooted
 	for known
 		at = picked.Index(value.method)
-		drawn = at < 0 then KeptMethod(value.method, 0, Undrawn) else Check(both, value.method, TestCodegen.Runner + at)
+		drawn = at < 0 then KeptMethod(value.method, 0, undrawn) else Check(both, value.method, TestCodegen.Runner + at)
 		value.reason is "" then drawn else value
 Open(known List(KeptMethod)) List(MethodEntry)
 	Sampled.Open((KeptMethod(Mutants.Twice, 0), KeptMethod(Mutants.Lined, 0, "slow"))) is (Mutants.Twice)
@@ -115,7 +115,7 @@ Judge(types List(TypeEntry)) List(KeptMethod)
 	Baseline(Mutants.Sample).Judge(Mutants.Doubled).First.reason is Mutants.Lineless
 	Sampled.Judge(List(TypeEntry) + TypeEntry(Rolling, methods = List(MethodEntry) + Mutants.Lined)).First.reason is ""
 	Sampled.Judge(List(TypeEntry) + Rolling).First.reason is "its tests use input or Random"
-	Sampled.Judge(Unshared).Length is 1
+	Sampled.Judge(unshared).Length is 1
 	reaching = Reaching(types)
 	runner = mutants.Runner(types.First)
 	short = TypeEntry.ShortName(types.First.Name) + "."
@@ -182,7 +182,7 @@ IsExcluded Boolean
 	Baseline(Mutants("./NeuralNetworks/Kernels/TokenSplitter.strict")).IsExcluded
 	Baseline(Mutants(".\\Compiler\\Mlir\\Calls.strict")).IsExcluded
 	for Path(mutants.path).PathOnly.text.Replace("\\", "/").Split("/")
-		if value is in ExcludedPackages
+		if value is in excludedPackages
 			return true
 	false
 Reason(started Machine, runner Text, limit Number) Text

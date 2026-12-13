@@ -3,7 +3,7 @@ has isSplitting Boolean = false
 has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant MadeError = InstructionEntry.Invoke(0, ("Strict/Error", "from", "Strict/Error"), List(Number), -1)
 constant AnyError = InstructionEntry.LoadAnyError(0)
-constant ReadTested = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, ErrorCodegen.Tested)
+constant readTested = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, ErrorCodegen.Tested)
 constant Renamed = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall)
 constant Arithmetic = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo, InstructionType.Power)
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
@@ -12,21 +12,21 @@ constant Elements = MemberEntry("elements", "Strict/List(Number)", List(Instruct
 constant CheckedReturn = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1), InstructionEntry.Return(1))
 constant First = MethodEntry("X", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "elements", (1, 0, -1))) + CheckedReturn)
 constant Listed = TypeEntry("Strict/List(Number)", List(MemberEntry) + Elements, List(MethodEntry) + First)
-constant Shadowing = MethodEntry("Y", List(MemberEntry) + Elements, "Strict/Number", First.instructions)
+constant shadowing = MethodEntry("Y", List(MemberEntry) + Elements, "Strict/Number", First.instructions)
 constant NumbersMember = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false)
-constant CallingX = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Invoke(1, ("Strict/List(Number)", "X", "Strict/Number"), List(Number), 0)) + CheckedReturn
-constant Calling = MethodEntry("Run", List(MemberEntry) + NumbersMember, "Strict/Number", CallingX)
+constant callingX = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Invoke(1, ("Strict/List(Number)", "X", "Strict/Number"), List(Number), 0)) + CheckedReturn
+constant Calling = MethodEntry("Run", List(MemberEntry) + NumbersMember, "Strict/Number", callingX)
 constant Caller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + Calling)
 constant Sample = Inliner((Caller, Listed))
 constant Mutated = "Strict/List(Mutable(Text))"
-constant Unprefixed = Inliner((TypeEntry("Caller", List(MemberEntry), List(MethodEntry)), TypeEntry(Mutated, List(MemberEntry), List(MethodEntry))))
+constant unprefixed = Inliner((TypeEntry("Caller", List(MemberEntry), List(MethodEntry)), TypeEntry(Mutated, List(MemberEntry), List(MethodEntry))))
 constant Again = MethodEntry("Again", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Caller", "Run", "Strict/Number"), List(Number), -1))
 constant Store = InstructionType.StoreRegisterToVariable
 constant Splitting = Inliner((StructLanes.Caller, StructLanes.Pair), true)
 constant Scaled = InstructionEntry.Invoke(0, ("", "*", "", "scale"), 0, 0)
 constant Shifted = MemberEntry("shift", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 3, 0)), false)
 constant Shifting = MethodEntry("Shift", List(MemberEntry) + Shifted, "Strict/Number", First.instructions)
-constant Unfilled = InstructionEntry.Invoke(1, ("Strict/Shifter", "Shift", "Strict/Number"), List(Number), -1)
+constant unfilled = InstructionEntry.Invoke(1, ("Strict/Shifter", "Shift", "Strict/Number"), List(Number), -1)
 constant Shifter = TypeEntry("Strict/Shifter", List(MemberEntry), List(MethodEntry) + Shifting)
 constant Summing = (InstructionEntry.LoadNumber(0, 2), InstructionEntry.LoadNumber(1, 3), InstructionEntry(InstructionType.Add, List(Text), (3, 0, 1, 2)), InstructionEntry.Return(2))
 constant Plain = MethodEntry("Y", List(MemberEntry), "Strict/Number", Summing)
@@ -38,7 +38,7 @@ constant Failed = Inliner((StructLanes.Caller, TypeEntry(StructLanes.Pair.Name, 
 constant SizeLoad = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "Size"), InstructionEntry(InstructionType.FieldLoad, ("Width", "Size"), (1, 0, -1, -2)), InstructionEntry.Return(1))
 constant Boxed = TypeEntry("Strict/Boxed", List(MemberEntry) + LaneCalls.Sized, List(MethodEntry) + MethodEntry("W", List(MemberEntry), "Strict/Number", SizeLoad))
 constant BoxedCall = InstructionEntry.Invoke(1, ("Strict/Boxed", "W", "Strict/Number"), List(Number), 0)
-constant BoxedSplice = Inliner((StructLanes.Sized, Boxed), true).Splice(Caller, Boxed.methods.First, BoxedCall, 2)
+constant boxedSplice = Inliner((StructLanes.Sized, Boxed), true).Splice(Caller, Boxed.methods.First, BoxedCall, 2)
 Inlined List(TypeEntry)
 	Calling.Name is "Run" and Caller.Name is "Strict/Caller"
 	Calling.parameters is (MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false))
@@ -65,7 +65,7 @@ ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeE
 		updated(index) = TypeEntry(current.Name, current.members, Inliner(updated, isSplitting, resolved).Methods(current))
 	updated
 TypeIndex(listed List(TypeEntry)) Dictionary(Text, Number)
-	Sample.TypeIndex(Unprefixed.types)("Caller") is 0 and Sample.TypeIndex(Unprefixed.types)(Mutated) is 1
+	Sample.TypeIndex(unprefixed.types)("Caller") is 0 and Sample.TypeIndex(unprefixed.types)(Mutated) is 1
 	mutable indexed = Dictionary(Text, Number)
 	for listed
 		key = "Mutable(" is in value.Name then value.Name else TypeEntry.ShortName(value.Name)
@@ -120,7 +120,7 @@ Reserve(callee MethodEntry, call InstructionEntry) Number
 IsWatching(instructions List(InstructionEntry)) Boolean
 	Sample.IsWatching(Calling.instructions) is false
 	Sample.IsWatching(List(InstructionEntry) + MadeError)
-	Sample.IsWatching(List(InstructionEntry) + ReadTested) and Sample.IsWatching(List(InstructionEntry) + AnyError)
+	Sample.IsWatching(List(InstructionEntry) + readTested) and Sample.IsWatching(List(InstructionEntry) + AnyError)
 	Failed.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(6), false).Name is "Squared"
 	for instructions
 		if value.kind is InstructionType.Invoke and TypeEntry.ShortName(value.texts(0)) is "Error"
@@ -147,17 +147,17 @@ IsMatched(call InstructionEntry, next InstructionEntry) Boolean
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(5))
 	Sample.IsMatched(StructLanes.Calling(4), StructLanes.Calling(6)) is false
 	Failed.Inlinable(StructLanes.Caller, StructLanes.Calling(4), StructLanes.Calling(5)).Name is "Squared"
-	Sample.IsMatched(ReadTested, InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1)) is false
-	Sample.IsMatched(ReadTested, InstructionEntry(InstructionType.CheckError, "a", List(Number) + 0)) is false
+	Sample.IsMatched(readTested, InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1)) is false
+	Sample.IsMatched(readTested, InstructionEntry(InstructionType.CheckError, "a", List(Number) + 0)) is false
 	next.kind is InstructionType.CheckError and next.texts.Length is 0 and next.payload(0) is call.payload(0)
 TypeOf(name Text) TypeEntry
 	Sample.TypeOf("List(Number)").Name is "Strict/List(Number)" and Sample.TypeOf("Caller").Name is "Strict/Caller"
 	Sample.TypeOf("Strict/List(Number)").methods.Length is 1
 	Sample.TypeOf("Strict/Missing").Name is "" and Sample.TypeOf("aller").Name is ""
-	Unprefixed.TypeOf("Strict/Caller").Name is "Caller" and Unprefixed.TypeOf(Mutated).Name is Mutated
-	Inliner(Unprefixed.types, typeMap = TypeIndex(Unprefixed.types)).TypeOf("Strict/Caller").Name is "Caller"
-	Inliner(Unprefixed.types, typeMap = TypeIndex(Unprefixed.types)).TypeOf(Mutated).Name is Mutated
-	Inliner(Unprefixed.types, typeMap = TypeIndex(Unprefixed.types)).TypeOf("Strict/Missing").Name is ""
+	unprefixed.TypeOf("Strict/Caller").Name is "Caller" and unprefixed.TypeOf(Mutated).Name is Mutated
+	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf("Strict/Caller").Name is "Caller"
+	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf(Mutated).Name is Mutated
+	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf("Strict/Missing").Name is ""
 	short = TypeEntry.ShortName(name)
 	if typeMap.Length > 0 and "Mutable(" is not in name
 		return short is in typeMap then types(typeMap(short)) else TypeEntry("", List(MemberEntry), List(MethodEntry))
@@ -169,11 +169,11 @@ TypeOf(name Text) TypeEntry
 Callee(type TypeEntry, call InstructionEntry) MethodEntry
 	Sample.Callee(TypeEntry.Scaling, Scaled).parameters(0).Name is "scale"
 	Sample.Callee(Listed, Calling.instructions(1)).Name is "X"
-	Sample.Callee(Shifter, Unfilled).Name is ""
+	Sample.Callee(Shifter, unfilled).Name is ""
 	callee = Declare(type, call)
 	callee.parameters.Length > call.payload(5 + call.payload(3)) then NoMethod else callee
 Declare(type TypeEntry, call InstructionEntry) MethodEntry
-	Sample.Declare(Shifter, Unfilled).Name is "Shift"
+	Sample.Declare(Shifter, unfilled).Name is "Shift"
 	mutable names = List(Text)
 	for call.texts
 		if index > 2
@@ -183,7 +183,7 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 	Sample.Splice(Listed, First, InstructionEntry.Invoke(1, ("List(Number)", "", ""), List(Number), -1), 2).member is ""
 	Sample.Splice(Caller, Calling, Again.instructions.First, 2).kept is ("value")
 	Sample.Splice(Listed, First, Again.instructions.First, 2).kept is ("elements", "value")
-	Sample.Splice(Listed, Shadowing, Again.instructions.First, 2).kept is ("value")
+	Sample.Splice(Listed, shadowing, Again.instructions.First, 2).kept is ("value")
 	Inliner(StructLanes.Sample.types).Splice(Caller, StructLanes.Squared, StructLanes.Calling(4), 5).fields.Length is 0
 	Sample.Splice(Caller, First, Calling.instructions(1), 2).member is "elements"
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).scratch is 21
@@ -197,7 +197,7 @@ Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) 
 IsReturning(callee MethodEntry) Boolean
 	Splitting.Splice(StructLanes.Caller, StructLanes.Squared, StructLanes.Calling(4), 5).fields is ("real", "imaginary")
 	Splitting.Splice(Caller, First, StructLanes.Calling(4), 5).fields.Length is 0
-	BoxedSplice.member is "" and BoxedSplice.fields is List(Text) + "Size"
+	boxedSplice.member is "" and boxedSplice.fields is List(Text) + "Size"
 	Sample.Splice(Caller, First, Calling.instructions(1), 2).kept.Length is 0
 	Splitting.IsReturning(StructLanes.Squared)
 	Splitting.IsReturning(First) is false

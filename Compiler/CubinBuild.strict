@@ -2,7 +2,7 @@ has tools Toolchain
 has isShipped Boolean = true
 constant Local = CubinBuild(Toolchain(Platform.Current, "."))
 constant Cubin = "obj/output/Cubin"
-constant Outdating = "obj/output/Outdated"
+constant outdating = "obj/output/Outdated"
 constant Emptied = "obj/output/Emptied"
 constant Broken = "obj/output/Broken"
 constant Tiny = ".version 7.8\n.target sm_75\n.address_size 64\n.visible .entry tiny()\n{\n\tret;\n}"
@@ -21,9 +21,9 @@ Fatbin(base Text) Text
 	packed = Pack(stem, base)
 	failures.Length > 0 then failures.First else packed
 IsOutdated(base Text) Boolean
-	PtxCache(Outdating).Save((".fatbin", ".ptx"), ("old", "// newer")) is not Error
-	CubinBuild(Local.tools, false).Fatbin(Outdating) is ""
-	File(Outdating + ".fatbin").Exists is false
+	PtxCache(outdating).Save((".fatbin", ".ptx"), ("old", "// newer")) is not Error
+	CubinBuild(Local.tools, false).Fatbin(outdating) is ""
+	File(outdating + ".fatbin").Exists is false
 	ptx = File(base + ".ptx")
 	target = File(base + ".fatbin")
 	if ptx.Exists and target.Exists and target.Modified > ptx.Modified

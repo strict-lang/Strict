@@ -4,29 +4,29 @@ has current Scope
 constant Calls = ("Call", "MethodCall", "Binary", "List", "Index")
 constant Lists = ("List", "Dictionary")
 constant Choices = (Keyword.Then, Keyword.Else, Keyword.And, Keyword.Or)
-constant TalMethods = Scope(("Note", "Size", "Same", "Copy"), ("Number", "Number", "Tal", "Tal"))
-constant TalChanges = Scope(("Note", "Note types", "Note changes", "Size", "Note alters"), ("amount", "Number", "changes", "a", "note:="))
-constant ShowMethods = Scope(("Show", "Pass", "Read", "All"), ("Text", "Number", "Number", "Numbers"))
-constant ShowTouches = Scope(("Pass", "Pass types", "Pass touches 0", "Read touches 0", "Hand touches 0", "from touches 0"), ("tal", "Tal", "Note", "Size", "Pass@0", "="))
-constant TalMembers = Scope(("note", "items", "size"), ("Number", "Numbers", "Number"))
-constant BoxMembers = Scope(("tal", "fixed"), ("Tal", "Tal"))
+constant talMethods = Scope(("Note", "Size", "Same", "Copy"), ("Number", "Number", "Tal", "Tal"))
+constant talChanges = Scope(("Note", "Note types", "Note changes", "Size", "Note alters"), ("amount", "Number", "changes", "a", "note:="))
+constant showMethods = Scope(("Show", "Pass", "Read", "All"), ("Text", "Number", "Number", "Numbers"))
+constant showTouches = Scope(("Pass", "Pass types", "Pass touches 0", "Read touches 0", "Hand touches 0", "from touches 0"), ("tal", "Tal", "Note", "Size", "Pass@0", "="))
+constant talMembers = Scope(("note", "items", "size"), ("Number", "Numbers", "Number"))
 constant Trait = Scope((" trait", "Any types"), ("true", "Tal"))
 constant Message = " passes tal and tal.Note(5) changes tal, call tal.Note(5) first and keep its result in a variable"
 constant Plain = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant AllMembers = (TalMembers, BoxMembers) + Plain
 constant Opened = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, Trait)
-constant Types = KnownTypes(("Tal", "Shower", "Number", "List", "Text", "Shape"), AllMembers, (TalMethods, ShowMethods) + Plain, (TalChanges, ShowTouches) + Opened)
+constant Types = KnownTypes(("Tal", "Shower", "Number", "List", "Text", "Shape"), (talMembers, Scope(("tal", "fixed"), ("Tal", "Tal"))) + Plain, (talMethods, showMethods) + Plain, (talChanges, showTouches) + Opened)
 constant Variables = Scope(("self type", "tal", "tal mutable", "other", "other mutable", "fixed"), ("Shower", "Tal", Keyword.Mutable, "Tal", Keyword.Mutable, "Tal"))
 constant Locals = Variables.WithAll(("tals", "tals mutable", "shower", "text", "value"), ("Tals", Keyword.Mutable, "Shower", "Text", "Tal"))
-constant Showing = SharedArguments(TypeInference(Types, List(Scope) + Types.members), Locals, ShowMethods)
-constant OwnTypes = KnownTypes(("Tal", "Text"), (TalMembers, KnownTypes.NoMembers), (TalMethods, KnownTypes.NoMembers), (TalChanges.With("Text alters", "note:="), KnownTypes.NoMembers))
-constant Owning = SharedArguments(TypeInference(OwnTypes, List(Scope) + OwnTypes.members), Scope("self type", "Tal"), TalMethods)
+constant Showing = SharedArguments(TypeInference(Types, List(Scope) + Types.members), Locals, showMethods)
+constant ownTypes = KnownTypes(("Tal", "Text"), (talMembers, KnownTypes.NoMembers), (talMethods, KnownTypes.NoMembers), (talChanges.With("Text alters", "note:="), KnownTypes.NoMembers))
+constant Owning = SharedArguments(TypeInference(ownTypes, List(Scope) + ownTypes.members), Scope("self type", "Tal"), talMethods)
 constant Lost = " changes nothing, Shape is a trait: declare the type that implements it or return a new instance"
-constant ShapeMembers = (KnownTypes.NoMembers, Scope(("Shape", "side"), ("Shape", "Number")))
-constant ShapeParameters = (Scope((" trait", "Move types"), ("true", "")), Scope(("Move alters", "Move changes"), ("side:=", "changes")))
-constant ShapeTypes = KnownTypes(("Shape", "Square"), ShapeMembers, (Scope(("Move", "Area"), ("Number", "Number")), Scope(("Move", "Area"), ("Number", "Number"))), ShapeParameters)
-constant ShapeLocals = Scope(("self type", "shape", "square", "square mutable"), ("Square", "Shape", "Square", Keyword.Mutable))
-constant Shaped = SharedArguments(TypeInference(ShapeTypes, List(Scope) + ShapeTypes.members), ShapeLocals, KnownTypes.NoMembers)
+constant shapeTypes = KnownTypes(
+	("Shape", "Square"),
+	(KnownTypes.NoMembers, Scope(("Shape", "side"), ("Shape", "Number"))),
+	(Scope(("Move", "Area"), ("Number", "Number")), Scope(("Move", "Area"), ("Number", "Number"))),
+	(Scope((" trait", "Move types"), ("true", "")), Scope(("Move alters", "Move changes"), ("side:=", "changes")))
+)
+constant shaped = SharedArguments(TypeInference(shapeTypes, List(Scope) + shapeTypes.members), Scope(("self type", "shape", "square", "square mutable"), ("Square", "Shape", "Square", Keyword.Mutable)), KnownTypes.NoMembers)
 Issue(statement Node) Text
 	Showing.Of("Show(tal, tal.Note(5))") is "ArgumentMustNotBeChangedInItsCall: Show(tal, tal.Note(5))" + Message
 	Showing.Of("Show(tal.Note(5), tal)") is not "" and Showing.Of("tal.Copy(tal.Note(5))") is not ""
@@ -39,9 +39,9 @@ Issue(statement Node) Text
 	clash = Change(statement).Length is 0 then "" else Find(statement)
 	trait is "" then clash else trait
 TraitCall(node Node) Text
-	Shaped.Of("shape.Move(5)") is "ChangingCallNeedsConcreteType: shape.Move(5)" + Lost
-	Shaped.Of("1 + shape.Move(5)") is not "" and Shaped.Of("shape.Area") + Shaped.Of("square.Move(5)") is ""
-	Shaped.TraitCall(Node(NodeKind.Body, "", Parse("shape.Move(5)"))) + Shaped.Of("shape.side") is ""
+	shaped.Of("shape.Move(5)") is "ChangingCallNeedsConcreteType: shape.Move(5)" + Lost
+	shaped.Of("1 + shape.Move(5)") is not "" and shaped.Of("shape.Area") + shaped.Of("square.Move(5)") is ""
+	shaped.TraitCall(Node(NodeKind.Body, "", Parse("shape.Move(5)"))) + shaped.Of("shape.side") is ""
 	if node.Kind is NodeKind.Body
 		return ""
 	if IsTraitCall(node)
@@ -53,8 +53,8 @@ TraitCall(node Node) Text
 			return found
 	""
 IsTraitCall(node Node) Boolean
-	Shaped.IsTraitCall(Parse("shape.Move(5)")) and Shaped.IsTraitCall(Parse("square.Move(5)")) is false
-	Shaped.IsTraitCall(Node(NodeKind.Member, "Move")) is false and Shaped.IsTraitCall(Parse("Move(shape)")) is false
+	shaped.IsTraitCall(Parse("shape.Move(5)")) and shaped.IsTraitCall(Parse("square.Move(5)")) is false
+	shaped.IsTraitCall(Node(NodeKind.Member, "Move")) is false and shaped.IsTraitCall(Parse("Move(shape)")) is false
 	isCall = node.Kind is in (NodeKind.MethodCall, NodeKind.Member) and node.children.Length > 0
 	isCall then ProvenChanges(inference.types).IsTraitChange(TypeOf(node.children(0)), node.text) else false
 Of(text Text) Text

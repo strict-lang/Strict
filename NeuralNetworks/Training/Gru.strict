@@ -3,7 +3,7 @@ has reset Layer
 has candidate Layer
 has output Layer
 constant Hidden = 16
-constant Remembering = -2
+constant remembering = -2
 constant Zero = List(Number) + 0
 constant One = List(Number) + 1
 constant Pair = List(Numbers) + (1, 1)
@@ -14,10 +14,10 @@ constant Wide = Gru(Layer(Triple, (0, 0)), Layer(Triple, (0, 0)), Layer(Triple, 
 Random(inputs Number, outputs Number) Gru
 	Gru.Random(7, 3).update.weights.First.Length is 7 + Hidden
 	Gru.Random(7, 3).output.weights.Length is 3
-	Gru.Random(7, 3).update.biases.First is Remembering
+	Gru.Random(7, 3).update.biases.First is remembering
 	size = inputs + Hidden
 	tanh = Layer.Random(size, Hidden, Activation.Tanh)
-	keeping = Layer(Layer.Halves.Rows(size, Hidden), Fill(Remembering))
+	keeping = Layer(Layer.Halves.Rows(size, Hidden), Fill(remembering))
 	Gru(keeping, Layer.Random(size, Hidden), tanh, Layer.Random(Hidden, outputs))
 States(inputs List(Numbers)) List(Numbers)
 	Tiny.States(List(Numbers) + One).First is Zero

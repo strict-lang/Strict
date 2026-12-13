@@ -1,6 +1,6 @@
 has function EmitFunction
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual)
-constant MaximumCount = 16
+constant maximumCount = 16
 constant Key = "flat "
 constant Known = EmitFunction(EmitFunction.Counter, typeIndex = Dictionary((Key + "Strict/Math/Tripling", 0)))
 constant Unflat = MemberEntry("", "Strict/Number", List(InstructionEntry), false)
@@ -46,7 +46,7 @@ Count(kind Text) Number
 	if isListed is false or TypeEntry.ShortName(member.typeName) is not in ("List(Number)", "Numbers")
 		return 0
 	count = member.Count
-	count >= 3 and count <= MaximumCount and IsSupported(type, member.Name) then count else 0
+	count >= 3 and count <= maximumCount and IsSupported(type, member.Name) then count else 0
 Flat(type TypeEntry) MemberEntry
 	KindShapes(FlatSlots.Sample.function).Flat(FlatSlots.Wide) is KindShapes.Unflat
 	KindShapes(FlatSlots.Sample.function).Flat(FlatSlots.Tripling) is FlatSlots.Numbers

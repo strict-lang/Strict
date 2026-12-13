@@ -1,30 +1,30 @@
 has function EmitFunction
 has position Number
-constant GateStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 13, "gate"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 14, "gate"), InstructionEntry.LoadNumber(15, 1))
-constant GateNegated = (InstructionEntry.LoadNumber(16, 0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 17, "gate"), InstructionEntry.Binary(InstructionType.Subtract, (16, 17, 18)))
-constant GateExponential = (InstructionEntry.Invoke(19, ("Strict/Number", "Exponential", "Strict/Number"), List(Number), 18), InstructionEntry.Binary(InstructionType.Add, (15, 19, 20)))
-constant GateDivided = (InstructionEntry.Binary(InstructionType.Divide, (14, 20, 21)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 22, "index"))
-constant RowWrapped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 23, "rows"), InstructionEntry.Binary(InstructionType.Modulo, (22, 23, 24)), InstructionEntry.Binary(InstructionType.Add, (24, 23, 25)))
-constant WeightsRow = (InstructionEntry(InstructionType.IndexCall, "weights", (26, 25, -1)), InstructionEntry.LoadNumber(27, 0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 28, "input"))
-constant InputIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 29, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 30, "rows"), InstructionEntry.Binary(InstructionType.Divide, (29, 30, 31)))
-constant InputFloored = (InstructionEntry.Invoke(32, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 31), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 33, "width"))
-constant DotScaled = (InstructionEntry.Binary(InstructionType.Multiply, (32, 33, 34)), InstructionEntry.Invoke(35, ("Strict/Tokens", "Dot", "Strict/Number", "row", "first", "input", "start"), (26, 27, 28, 34), -1))
-constant GateWritten = (InstructionEntry.Binary(InstructionType.Multiply, (21, 35, 36)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 36, "forResult"))
-constant LoopReturn = (InstructionEntry.Jump(InstructionType.LoopEnd, 39), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult"), InstructionEntry.Return(0))
-constant Sigmoid = GateStored + GateNegated + GateExponential + GateDivided
-constant Gated = MethodEntry("Gated", TokenRows.Batched.parameters, "Strict/List(Number)", TokenRows.Batched.instructions.Slice(0, 16) + Sigmoid + RowWrapped + WeightsRow + InputIndex + InputFloored + DotScaled + GateWritten + LoopReturn)
+constant gateStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 13, "gate"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 14, "gate"), InstructionEntry.LoadNumber(15, 1))
+constant gateNegated = (InstructionEntry.LoadNumber(16, 0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 17, "gate"), InstructionEntry.Binary(InstructionType.Subtract, (16, 17, 18)))
+constant gateExponential = (InstructionEntry.Invoke(19, ("Strict/Number", "Exponential", "Strict/Number"), List(Number), 18), InstructionEntry.Binary(InstructionType.Add, (15, 19, 20)))
+constant gateDivided = (InstructionEntry.Binary(InstructionType.Divide, (14, 20, 21)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 22, "index"))
+constant rowWrapped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 23, "rows"), InstructionEntry.Binary(InstructionType.Modulo, (22, 23, 24)), InstructionEntry.Binary(InstructionType.Add, (24, 23, 25)))
+constant weightsRow = (InstructionEntry(InstructionType.IndexCall, "weights", (26, 25, -1)), InstructionEntry.LoadNumber(27, 0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 28, "input"))
+constant inputIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 29, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 30, "rows"), InstructionEntry.Binary(InstructionType.Divide, (29, 30, 31)))
+constant inputFloored = (InstructionEntry.Invoke(32, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 31), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 33, "width"))
+constant dotScaled = (InstructionEntry.Binary(InstructionType.Multiply, (32, 33, 34)), InstructionEntry.Invoke(35, ("Strict/Tokens", "Dot", "Strict/Number", "row", "first", "input", "start"), (26, 27, 28, 34), -1))
+constant gateWritten = (InstructionEntry.Binary(InstructionType.Multiply, (21, 35, 36)), InstructionEntry.Named(InstructionType.InvokeWriteToList, 36, "forResult"))
+constant loopReturn = (InstructionEntry.Jump(InstructionType.LoopEnd, 39), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult"), InstructionEntry.Return(0))
+constant Sigmoid = gateStored + gateNegated + gateExponential + gateDivided
+constant Gated = MethodEntry("Gated", TokenRows.Batched.parameters, "Strict/List(Number)", TokenRows.Batched.instructions.Slice(0, 16) + Sigmoid + rowWrapped + weightsRow + inputIndex + inputFloored + dotScaled + gateWritten + loopReturn)
 constant Gates = TypeEntry("Strict/Tokens", TokenRows.Tokens.members, (Gated, TokenRows.Dotted))
 constant Gating = GatedRows(EmitFunction(List(TypeEntry) + Gates, Gates, Gated), 2)
 constant Summing = GatedRows(TokenRows.Summing.function, 2)
-constant Euler = 2.718281828459045
-constant EulerStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 18, "value"), InstructionEntry.LoadNumber(40, 2.718281828459045))
-constant EulerPower = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 41, "value"), InstructionEntry.Binary(InstructionType.Power, (40, 41, 19)))
-constant InlinedReturn = (InstructionEntry.Jump(InstructionType.LoopEnd, 42), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult"), InstructionEntry.Return(0))
-constant Inlined = MethodEntry("Gated", Gated.parameters, "Strict/List(Number)", Gated.instructions.Slice(0, 22) + EulerStored + EulerPower + Gated.instructions.Slice(23, 18) + InlinedReturn)
-constant Inlining = GatedRows(EmitFunction(List(TypeEntry) + Gates, TypeEntry(Gates.Name, Gates.members, (Inlined, TokenRows.Dotted)), Inlined), 2)
+constant euler = 2.718281828459045
+constant eulerStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 18, "value"), InstructionEntry.LoadNumber(40, 2.718281828459045))
+constant eulerPower = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 41, "value"), InstructionEntry.Binary(InstructionType.Power, (40, 41, 19)))
+constant inlinedReturn = (InstructionEntry.Jump(InstructionType.LoopEnd, 42), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult"), InstructionEntry.Return(0))
+constant Inlined = MethodEntry("Gated", Gated.parameters, "Strict/List(Number)", Gated.instructions.Slice(0, 22) + eulerStored + eulerPower + Gated.instructions.Slice(23, 18) + inlinedReturn)
+constant inlining = GatedRows(EmitFunction(List(TypeEntry) + Gates, TypeEntry(Gates.Name, Gates.members, (Inlined, TokenRows.Dotted)), Inlined), 2)
 IsGated Boolean
 	Gating.IsGated
-	Inlining.IsGated
+	inlining.IsGated
 	Summing.IsGated is false
 	written = BiasedDot(function, position).Written
 	up = Up
@@ -85,14 +85,14 @@ IsDecayed(at Number) Boolean
 	TokenRows(function, position).IsConstant(entry.payload(1), at, 1) and IsExponential(Trace(entry.payload(2), at))
 IsExponential(at Number) Boolean
 	Gating.IsExponential(22)
-	Inlining.IsExponential(25)
+	inlining.IsExponential(25)
 	Gating.IsExponential(21) is false
 	entry = function.method.instructions(at < 0 then position else at)
 	isPower = entry.kind is InstructionType.Power
 	if at < 0 or entry.kind is InstructionType.Invoke is false and isPower is false
 		return false
 	tokens = TokenRows(function, position)
-	isBase = isPower then tokens.IsConstant(entry.payload(1), at, Euler) else entry.texts(1) is "Exponential"
+	isBase = isPower then tokens.IsConstant(entry.payload(1), at, euler) else entry.texts(1) is "Exponential"
 	instance = isPower then entry.payload(2) else PayloadDecoder(entry).Instance
 	isBase and IsNegated(Trace(instance, at))
 IsNegated(at Number) Boolean
@@ -117,7 +117,7 @@ Loaded Texts
 	IsGated then List(Text) + ("    " + Operand + " = arith.constant 1.0 : f64") else List(Text)
 Trace(register Number, before Number) Number
 	Gating.Trace(14, 24) is 15
-	Inlining.Trace(41, 25) is 21
+	inlining.Trace(41, 25) is 21
 	Gating.Trace(15, 23) is 18
 	writer = Groups(function, position).Writer(register, before)
 	entry = function.method.instructions(writer)

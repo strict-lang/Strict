@@ -5,7 +5,7 @@ constant Negated = Parser(Tokenizer("a is not Error").Tokens).Parse
 constant Literal = Parser(Tokenizer("5 is Error").Tokens).Parse
 constant Called = Node(NodeKind.Call, Keyword.Is, Checked.children)
 constant NumberA = Scope(List(Text) + "a", List(Text) + "Number")
-constant MixedA = Scope(List(Text) + "a", List(Text) + "Number or Text")
+constant mixedA = Scope(List(Text) + "a", List(Text) + "Number or Text")
 constant IsBoolean = Parser(Tokenizer("a is Boolean").Tokens).Parse
 constant IsNumber = Parser(Tokenizer("a is Number").Tokens).Parse
 Narrow(condition Node, scope Scope, methods Scope) Scope
@@ -14,9 +14,9 @@ Narrow(condition Node, scope Scope, methods Scope) Scope
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Negated, NumberA, NumberA).TypeOf("a") is "Number"
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Literal, NumberA, NumberA) is NumberA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Called, NumberA, NumberA) is NumberA
-	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, MixedA, MixedA).TypeOf("a") is "Number"
+	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, mixedA, mixedA).TypeOf("a") is "Number"
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(Node(NodeKind.Identifier, "a"), NumberA, NumberA) is NumberA
-	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsBoolean, MixedA, MixedA) is MixedA
+	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsBoolean, mixedA, mixedA) is mixedA
 	ErrorNarrowing(MethodBodies.NoInference).Narrow(IsNumber, NumberA, NumberA) is NumberA
 	isChecked = condition.Kind is "Binary" and condition.text is Keyword.Is and condition.children(0).Kind is "Identifier"
 	isError = isChecked and inference.TypeOf(condition.children(1), scope, methods) is "Error"

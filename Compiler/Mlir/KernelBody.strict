@@ -5,11 +5,11 @@ constant Sized = KernelBody(WholeKernel.Measure.function, 5)
 constant Store = "    llvm.store %wn, %wp : i32, !llvm.ptr"
 constant Narrowed = "    %wn = arith.trunci %wr : i64 to i32"
 constant Placed = "    %wp = llvm.getelementptr %result[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i32"
-constant Attributes = ", %results: i64) attributes {nvvm.kernel} {"
-constant ThreadQueries = ("    %thread = func.call @strict_device_thread_index() : () -> i32", "    %block = func.call @strict_device_block_index() : () -> i32", "    %width = func.call @strict_device_block_size() : () -> i32")
-constant ThreadPosition = ("    %start = arith.muli %block, %width : i32", "    %sum = arith.addi %start, %thread : i32", "    %at = arith.extui %sum : i32 to i64")
-constant Threads = ThreadQueries + ThreadPosition
-constant PickedCall = "@Board_Picked_2_whole_flat(%wfailed, %f_board_cells_d, %at) : (!llvm.ptr, !llvm.ptr, i64)"
+constant attributes = ", %results: i64) attributes {nvvm.kernel} {"
+constant threadQueries = ("    %thread = func.call @strict_device_thread_index() : () -> i32", "    %block = func.call @strict_device_block_index() : () -> i32", "    %width = func.call @strict_device_block_size() : () -> i32")
+constant threadPosition = ("    %start = arith.muli %block, %width : i32", "    %sum = arith.addi %start, %thread : i32", "    %at = arith.extui %sum : i32 to i64")
+constant Threads = threadQueries + threadPosition
+constant pickedCall = "@Board_Picked_2_whole_flat(%wfailed, %f_board_cells_d, %at) : (!llvm.ptr, !llvm.ptr, i64)"
 constant Cleared = ("    %wfnone = arith.constant 0 : i64", "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr")
 constant Failed = ("    %wfl = llvm.load %wfailed : !llvm.ptr -> i64", "    %wfc = arith.cmpi ne, %wfl, %wfnone : i64", "    cf.cond_br %wfc, ^wfail, ^exit", "  ^wfail:", "    llvm.store %wfl, %failed : i64, !llvm.ptr")
 constant Fixed = KernelName.Fixed
@@ -19,8 +19,8 @@ Lines Texts
 	Body.Lines(8) is "    %wfailed.private = llvm.alloca %one x i64 : (i64) -> !llvm.ptr<5>"
 	Body.Lines(11) is "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr"
 	Body.Lines(Body.Lines.Length - 5) is "    llvm.store %wfl, %failed : i64, !llvm.ptr"
-	Text.Combine(Body.Lines).IndexOf(PickedCall) > 0
-	header = "  llvm.func @" + KernelName(function, position).Name + "(" + KernelName.Fixed + Freed + Attributes
+	Text.Combine(Body.Lines).IndexOf(pickedCall) > 0
+	header = "  llvm.func @" + KernelName(function, position).Name + "(" + KernelName.Fixed + Freed + attributes
 	failing = ("    %one = arith.constant 1 : i64") + TypeOps("i64").Private("%wfailed") + Cleared
 	started = (List(Text) + header) + Threads + failing + GroupMemo.Plain + "  ^body:"
 	started + Arguments + Stored + Failed + TypeOps.Ending

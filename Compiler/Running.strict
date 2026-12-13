@@ -7,8 +7,8 @@ constant Older = " -and $_.CreationDate -lt $file.LastWriteTime -and $_.ProcessI
 constant Printed = " | ForEach-Object { '' + $_.ProcessId + [char]9 + ($_.CommandLine -replace '[\\r\\n]+', ' ') } }"
 constant Missing = Running("obj/output/Missing.exe")
 constant Served = Running("C:/s/strict.exe")
-constant Idling = Running("obj/output/strict.exe")
-constant EndedCodes = (0, 128)
+constant idling = Running("obj/output/strict.exe")
+constant endedCodes = (0, 128)
 constant Windowed = "Running lists and ends processes with PowerShell, taskkill and tasklist, only on Windows"
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant Line = "12\t\"C:/s/Sum.exe\" 5"
@@ -34,15 +34,15 @@ IsStopped(line Text) Boolean
 	Missing.IsStopped(Line)
 	Served.IsStopped("12\t\"C:/s/strict.exe\" serve 2") is false
 	File("obj/output/obj/strict.free9").Write("1") is not Error
-	Idling.IsStopped("12\t\"obj/output/strict.exe\"  serve 9  ")
+	idling.IsStopped("12\t\"obj/output/strict.exe\"  serve 9  ")
 	Served.IsStopped("12\t\"C:/s/strict.exe\" build Strict.strict") is false
 	Served.IsStopped((Process.Id to Text) + "\t\"C:/s/strict.exe\" serve 2") is false
 	Id(line) is not Process.Id to Text and (IsStrict is false or IsIdle(line))
 IsIdle(line Text) Boolean
 	File("obj/output/obj/strict.free8").Write("1") is not Error
-	Idling.IsIdle("12\t\"obj/output/strict.exe\" serve 8")
+	idling.IsIdle("12\t\"obj/output/strict.exe\" serve 8")
 	Served.IsIdle("12\t\"C:/s/strict.exe\" serve 2") is false
-	Idling.IsIdle("12\t\"obj/output/strict.exe\" build A.strict") is false
+	idling.IsIdle("12\t\"obj/output/strict.exe\" build A.strict") is false
 	command = Command(line)
 	at = command.IndexOf(" serve")
 	slot = at < 0 then "" else command.Substring(at + 6, command.Length - at - 6).Trim.Split(" ").First

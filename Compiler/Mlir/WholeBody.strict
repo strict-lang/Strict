@@ -2,19 +2,18 @@ has function EmitFunction
 has callers List(EmitFunction) = List(EmitFunction)
 has row Number = -1
 constant Inlined = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"alwaysinline\"]} {"
-constant RowHeader = "_row1(%failed: !llvm.ptr, %p0: !llvm.ptr, %p1: i64, %rx: i64, %ry: i64, %rw: i64)"
+constant rowHeader = "_row1(%failed: !llvm.ptr, %p0: !llvm.ptr, %p1: i64, %rx: i64, %ry: i64, %rw: i64)"
 constant Row = WholeBody(KernelSamples.Row)
 constant Halving = WholeBody(WholeTypes.Halving.function)
 constant Picked = WholeBody(WholeKernel.Measure.Callee)
 constant Halfway = WholeBody(KernelSamples.Called, CallArgs.Halfway.functions)
 constant Constants = WholeBody(KernelSamples.Called, CallArgs.Calling.functions)
-constant HalvingFirst = WholeStatements(WholeTypes.Halving.function, 0, "iiii", "--i-", "iiiii", false)
 Lines Texts
 	Row.Lines.First.EndsWith(Inlined)
 	Row.Lines.First.IndexOf("llvm.passthrough = [\"alwaysinline\"]") > 0
 	Row.Lines.Last is "  }"
 	WholeBody(StepFacts.Counting).Lines.Length is 0
-	Text.Combine(Picked.Lines).IndexOf(RowHeader) > 0
+	Text.Combine(Picked.Lines).IndexOf(rowHeader) > 0
 	if WholeFunction(function).IsWhole is false
 		return List(Text)
 	mutable lines = Whole

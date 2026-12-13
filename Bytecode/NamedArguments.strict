@@ -1,37 +1,50 @@
 has values ValueCodegen
-constant PartMembers = Scope(("buffer", "light", "mask"), ("Number", "Number", "Number"))
+constant partMembers = Scope(("buffer", "light", "mask"), ("Number", "Number", "Number"))
 constant Constructing = Scope(("from", "from types", "light default", "mask default"), ("buffer,light,mask", "Number,Number,Number", "0", "0"))
-constant Types = KnownTypes(("Part", "Number"), (PartMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Constructing, KnownTypes.NoMembers))
+constant Types = KnownTypes(("Part", "Number"), (partMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Constructing, KnownTypes.NoMembers))
 constant Parts = NamedArguments(ValueCodegen(TypeInference(Types, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(Types, CallTarget.Greeter, "Strict/Part", List(Text))))
-constant Curving = Scope(("from", "from types", "light default", "mask default"), ("buffer,light,mask", "Number,Number,Curve", "0", "Curve.Flat"))
-constant CurveTypes = KnownTypes(("Part", "Curve"), (PartMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Curving, KnownTypes.NoMembers))
-constant Curved = NamedArguments(ValueCodegen(TypeInference(CurveTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
+constant curveTypes = KnownTypes(
+	("Part", "Curve"),
+	(partMembers, KnownTypes.NoMembers),
+	(KnownTypes.NoMembers, KnownTypes.NoMembers),
+	(
+		Scope(
+			("from", "from types", "light default", "mask default"),
+			("buffer,light,mask", "Number,Number,Curve", "0", "Curve.Flat")
+		),
+		KnownTypes.NoMembers
+	)
+)
+constant curved = NamedArguments(ValueCodegen(TypeInference(curveTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
 constant Named = Parser(Tokenizer("Part(buffer = 1, mask = 3)").Tokens).Parse
 constant Masked = Parser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
-constant Shining = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "Curve.Flat"))
-constant ShineTypes = KnownTypes(Types.names, Types.members, Types.methods, (Shining, KnownTypes.NoMembers))
-constant Shined = NamedArguments(ValueCodegen(TypeInference(ShineTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
+constant shineTypes = KnownTypes(Types.names, Types.members, Types.methods, (Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "Curve.Flat")), KnownTypes.NoMembers))
+constant shined = NamedArguments(ValueCodegen(TypeInference(shineTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
 constant Echoing = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "light"))
 constant Echoed = NamedArguments(ValueCodegen(TypeInference(KnownTypes(Types.names, Types.members, Types.methods, (Echoing, KnownTypes.NoMembers)), CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
 constant Light = List(Text) + "light"
 constant Five = List(Node) + Node(NodeKind.Number, "5")
 constant Lights = (Scope(List(Text) + "Light", List(Text) + "1"), KnownTypes.NoMembers)
-constant Lit = NamedArguments(ValueCodegen(Shined.values, inference = TypeInference(ShineTypes, Lights)))
+constant Lit = NamedArguments(ValueCodegen(shined.values, inference = TypeInference(shineTypes, Lights)))
 constant Boxing = NamedArguments(ValueCodegen.Boxing)
-constant OwnDefaults = NamedArguments(ValueCodegen(Lit.values, inference = TypeInference(KnownTypes(ShineTypes, parameters = (Constructing.With("mask default", "Light"), KnownTypes.NoMembers)), Lights)))
-constant SizeMembers = Scope(("Width", "Height"), ("Number", "Number"))
-constant SizeParameters = Scope(("from", "from types"), ("Width,Height", "Number,Number"))
-constant FontMembers = Scope(("atlas", "volume"), ("Size", "Number"))
-constant FontParameters = Scope(("from", "from types"), ("atlas,volume", "Size,Number"))
-constant AtlasTypes = KnownTypes(("Font", "Size"), (FontMembers, SizeMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (FontParameters, SizeParameters))
-constant GenericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
-constant Atlased = NamedArguments(ValueCodegen(TypeInference(AtlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(AtlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
+constant ownDefaults = NamedArguments(ValueCodegen(Lit.values, inference = TypeInference(KnownTypes(shineTypes, parameters = (Constructing.With("mask default", "Light"), KnownTypes.NoMembers)), Lights)))
+constant atlasTypes = KnownTypes(
+	("Font", "Size"),
+	(Scope(("atlas", "volume"), ("Size", "Number")), Scope(("Width", "Height"), ("Number", "Number"))),
+	(KnownTypes.NoMembers, KnownTypes.NoMembers),
+	(
+		Scope(("from", "from types"), ("atlas,volume", "Size,Number")),
+		Scope(("from", "from types"), ("Width,Height", "Number,Number"))
+	)
+)
+constant genericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
+constant atlased = NamedArguments(ValueCodegen(TypeInference(atlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(atlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
 Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	Parts.Arrange(Parser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
 	Parts.Arrange(Named, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
-	Curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
-	Curved.Arrange(Parser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
+	curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
+	curved.Arrange(Parser(Tokenizer("Part()").Tokens).Parse, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
 	positional = Positional(call)
 	isType = isForced or IsConstructor(call)
 	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""
@@ -44,7 +57,7 @@ IsConstructor(call Node) Boolean
 	Parts.IsConstructor(Parts.Parse("Part")) is false
 	Parts.Arrange(Parts.Parse("Part(Part(1), mask = 3)"), CodeBlock.Empty) to Text is "Part(Part(1), mask = 3)"
 	Parts.Arrange(Parts.Parse("Missing(1)"), CodeBlock.Empty) to Text is "Missing(1)"
-	Parts.Arrange(Parts.Parse("Part(part, mask = 3)"), GenericPart) to Text is "Part(part, mask = 3)"
+	Parts.Arrange(Parts.Parse("Part(part, mask = 3)"), genericPart) to Text is "Part(part, mask = 3)"
 	Parts.IsConstructor(Masked)
 	Parts.IsConstructor(Parser(Tokenizer("Missing(1)").Tokens).Parse) is false
 	isOwnMethod = values.target.Header(call.text).tokens.Length > 0
@@ -67,7 +80,7 @@ Positional(call Node) Number
 	call.children.Length
 Last(call Node, names Texts) Number
 	Parts.Last(Masked, ("buffer", "light", "mask")) is 2
-	Curved.Last(Parser(Tokenizer("Part(1)").Tokens).Parse, ("buffer", "light", "mask")) is 2
+	curved.Last(Parser(Tokenizer("Part(1)").Tokens).Parse, ("buffer", "light", "mask")) is 2
 	mutable last = -1
 	for names
 		isDefaulted = call.children.Length is 0 and last is index - 1 and Fallback(call.text, value) is not ""
@@ -78,19 +91,19 @@ Last(call Node, names Texts) Number
 		last = (value.Kind is NodeKind.Reassignment then names.Index(value.children(0).text) else given).Maximum(last)
 	last
 IsComputed(owner Text, key Text) Boolean
-	Curved.IsComputed("Part", "mask")
-	Curved.IsComputed("Part", "light") is false
-	Shined.IsComputed("Part", "Shine mask")
-	OwnDefaults.IsComputed("Part", "mask") is false
-	NamedArguments(ValueCodegen(OwnDefaults.values, isOptimizing = false)).IsComputed("Part", "mask")
+	curved.IsComputed("Part", "mask")
+	curved.IsComputed("Part", "light") is false
+	shined.IsComputed("Part", "Shine mask")
+	ownDefaults.IsComputed("Part", "mask") is false
+	NamedArguments(ValueCodegen(ownDefaults.values, isOptimizing = false)).IsComputed("Part", "mask")
 	fallback = Fallback(owner, key)
 	folding = ConstantFolding(owner, values.inference, values.isOptimizing)
 	fallback is not "" and folding.Unwrap(Parse(fallback)).IsLiteral is false
 Argument(call Node, owner Text, key Text, scope Scope) Node
-	OwnDefaults.Argument(Node(NodeKind.Call, "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
+	ownDefaults.Argument(Node(NodeKind.Call, "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
 	Parts.Argument(Masked, "Part", "light", CallTarget.NoScope).text is "0"
 	Parts.Argument(Masked, "Part", "mask", CallTarget.NoScope).text is "3"
-	Shined.Argument(Node(NodeKind.Call, "Shine"), "Part", "Shine mask", CallTarget.NoScope).Kind is NodeKind.Member
+	shined.Argument(Node(NodeKind.Call, "Shine"), "Part", "Shine mask", CallTarget.NoScope).Kind is NodeKind.Member
 	name = key.Split(" ").Last
 	for call.children
 		if value.Kind is NodeKind.Reassignment and value.children(0).text is name
@@ -101,9 +114,9 @@ Capture(owner Text, key Text, scope Scope) Node
 	Parts.Capture("Part", "buffer", CallTarget.NoScope).Kind is NodeKind.Identifier
 	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
 	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + "Number")).Kind is NodeKind.Identifier
-	Atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is NodeKind.Identifier
-	Atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
-	Atlased.Capture("Font", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
+	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is NodeKind.Identifier
+	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
+	atlased.Capture("Font", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
 	name = key.Split(" ").Last
 	found = scope.TypeOf(name)
 	isHeld = found is "" and values.target.Holding(values.target.TypeName, name) is not ""
@@ -112,8 +125,8 @@ Capture(owner Text, key Text, scope Scope) Node
 	mismatches = found is not "" and expected is not "" and overloads.IsAssignable(found, expected, false) is false
 	isHeld then Node("Number", "0") else mismatches then DefaultNode(expected, 0) else Node("Identifier", name)
 ParameterType(owner Text, key Text) Text
-	Atlased.ParameterType("Font", "atlas") is "Size"
-	Atlased.ParameterType("Font", "volume") is "Number"
+	atlased.ParameterType("Font", "atlas") is "Size"
+	atlased.ParameterType("Font", "volume") is "Number"
 	Parts.ParameterType("Part", "mask") is "Number"
 	Boxing.ParameterType("Box", "Width") is ""
 	words = key.Split(" ")
@@ -124,12 +137,12 @@ ParameterType(owner Text, key Text) Text
 	types = known.ParameterNames(parameters.TypeOf(method + " types"))
 	position >= 0 and position < types.Length then types(position) else known.MembersOf(owner).TypeOf(words.Last)
 DefaultNode(type Text, depth Number) Node
-	Atlased.DefaultNode("Number", 0) to Text is "0"
-	Atlased.DefaultNode("Boolean", 0) to Text is "false"
-	Atlased.DefaultNode("Text", 0) to Text is "\"\""
-	Atlased.DefaultNode("Numbers", 0) to Text is "List(Number)"
-	Atlased.DefaultNode("Size", 0) to Text is "Size(0, 0)"
-	Atlased.DefaultNode("Size", 8) to Text is "0"
+	atlased.DefaultNode("Number", 0) to Text is "0"
+	atlased.DefaultNode("Boolean", 0) to Text is "false"
+	atlased.DefaultNode("Text", 0) to Text is "\"\""
+	atlased.DefaultNode("Numbers", 0) to Text is "List(Number)"
+	atlased.DefaultNode("Size", 0) to Text is "Size(0, 0)"
+	atlased.DefaultNode("Size", 8) to Text is "0"
 	if depth > 6 or type is "" or type is in ("None", "Generic", "Number", "Byte", "Character")
 		return Node(NodeKind.Number, "0")
 	if type is in ("Boolean", "Text", "Name")
@@ -141,7 +154,7 @@ DefaultNode(type Text, depth Number) Node
 		return Node(NodeKind.Call, type.StartsWith("Dictionary(") then "Dictionary" else "List")
 	RecordNode(type, depth)
 RecordNode(type Text, depth Number) Node
-	Atlased.RecordNode("Size", 0) to Text is "Size(0, 0)"
+	atlased.RecordNode("Size", 0) to Text is "Size(0, 0)"
 	named = values.target.FromNames(type)
 	fields = named.Length > 0 then named else values.inference.types.MembersOf(type).names
 	members = values.inference.types.MembersOf(type)
@@ -154,10 +167,10 @@ RecordNode(type Text, depth Number) Node
 		return values.inference.types.IsKnown(type) then Node(NodeKind.Call, type) else Node(NodeKind.Number, "0")
 	Node(NodeKind.Call, type, arguments)
 Default(call Node, owner Text, start Number, scope Scope) Node
-	Shined.Default(Parts.Parse("Shine(1)"), "Part", 1, CallTarget.NoScope) to Text is "Shine(1, 0, Curve.Flat)"
-	Shined.Default(Parts.Parse("Shine(1)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(1, Curve.Flat)"
+	shined.Default(Parts.Parse("Shine(1)"), "Part", 1, CallTarget.NoScope) to Text is "Shine(1, 0, Curve.Flat)"
+	shined.Default(Parts.Parse("Shine(1)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(1, Curve.Flat)"
 	Parts.Default(Masked, "Part", 0, CallTarget.NoScope) to Text is "Part(1, mask = 3)"
-	Shined.Default(Parts.Parse("Shine(mask = 3)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(0, 3)"
+	shined.Default(Parts.Parse("Shine(mask = 3)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(0, 3)"
 	Echoed.Default(Parts.Parse("Shine(5)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(5, 5)"
 	if ConstantCalls.IsTypeConstructor(call)
 		return call
@@ -180,10 +193,10 @@ Rebound(node Node, names Texts, given Nodes, start Number) Nodes
 	for node.children
 		Bound(value, names, given, start)
 Compute(call Node, owner Text, names Texts, given Number) Number
-	Shined.Compute(Node(NodeKind.Call, "Shine"), "Part", ("light", "mask"), 2) is 1
-	Shined.Compute(Parts.Parse("Shine(light = 1)"), "Part", ("mask", "light"), 0) is 1
-	Shined.Compute(Node(NodeKind.Call, "Shine"), "Part", ("light", "mask"), 0) is 1
-	Shined.Compute(Node(NodeKind.Call, "Shine"), "Part", List(Text) + "light", 0) is -1
+	shined.Compute(Node(NodeKind.Call, "Shine"), "Part", ("light", "mask"), 2) is 1
+	shined.Compute(Parts.Parse("Shine(light = 1)"), "Part", ("mask", "light"), 0) is 1
+	shined.Compute(Node(NodeKind.Call, "Shine"), "Part", ("light", "mask"), 0) is 1
+	shined.Compute(Node(NodeKind.Call, "Shine"), "Part", List(Text) + "light", 0) is -1
 	mutable last = given - 1
 	for names
 		if index >= given and IsComputed(owner, call.text + " " + value)
@@ -193,12 +206,12 @@ Compute(call Node, owner Text, names Texts, given Number) Number
 	last
 Fallback(owner Text, key Text) Text
 	Parts.IsComputed("Part", "buffer") is false
-	Shined.Fallback("Part", "Shine mask") is "Curve.Flat"
+	shined.Fallback("Part", "Shine mask") is "Curve.Flat"
 	Parts.Fallback("Part", "light") is "0"
 	values.inference.types.ParameterScope(owner).TypeOf(key + " default")
 Qualify(owner Text, fallback Text) Node
 	Lit.Qualify("Part", "Light(1)") to Text is "Light(1)"
-	Shined.Qualify("Part", "Curve.Flat").Kind is NodeKind.Member
+	shined.Qualify("Part", "Curve.Flat").Kind is NodeKind.Member
 	Lit.Qualify("Part", "Light") to Text is "Part.Light"
 	Lit.Qualify("Part", "Dark") to Text is "Dark"
 	node = Parse(fallback)

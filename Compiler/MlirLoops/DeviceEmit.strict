@@ -24,8 +24,8 @@ constant Gated = DeviceEmit(
 )
 constant DoublingHeader = "  llvm.func @Rows_Doubled_1_gpu2(" + KernelName.Fixed + ", %results: i64) attributes {nvvm.kernel} {"
 constant Singled = DeviceEmit(EmitFunction(Twice.function, Float = "f32"), 0)
-constant RowLoad = ("    %rowed:3 = func.call @strict_device_row(%source, %at) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)", "    llvm.store %rowed#0, %v_value_d : !llvm.ptr, !llvm.ptr")
-constant Rows = RowLoad + ("    llvm.store %columns, %v_value_n : i64, !llvm.ptr", "    llvm.store %rowed#1, %v_value_b : i64, !llvm.ptr")
+constant rowLoad = ("    %rowed:3 = func.call @strict_device_row(%source, %at) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)", "    llvm.store %rowed#0, %v_value_d : !llvm.ptr, !llvm.ptr")
+constant Rows = rowLoad + ("    llvm.store %columns, %v_value_n : i64, !llvm.ptr", "    llvm.store %rowed#1, %v_value_b : i64, !llvm.ptr")
 Kernel Texts
 	KernelName(Exact.function, Exact.position).Name.EndsWith("_gpu2sx")
 	Doubling.Kernel(1) is "    %one = arith.constant 1 : i64"

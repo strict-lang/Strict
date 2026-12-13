@@ -2,24 +2,24 @@ has root Text
 constant Version = 4
 constant MinimumFiles = 10
 constant MaxLeaves = 16
-constant SampleInferring = Inferring(FileCompiler.Logging, Phases.Shapes(FileCompiler.Logging), List(Text))
+constant sampleInferring = Inferring(FileCompiler.Logging, Phases.Shapes(FileCompiler.Logging), List(Text))
 constant Sample = InferenceDisk(".")
 constant Empty = TypeInference(KnownTypes(List(Text), List(Scope), List(Scope), List(Scope)), List(Scope))
 constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
-constant OldFile = "./obj/OldCompiler.inference"
-constant CutFile = "./obj/Cut.inference"
-constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3)).bytes
-constant BadHeader = ByteEncoder.Empty.SevenBits((Version, FrontendStamp.Current, 3, 0, 1, 2, 3)).bytes
-constant BadStamps = (BadHeader.Length, 0, 0, 0) + BadHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
+constant oldFile = "./obj/OldCompiler.inference"
+constant cutFile = "./obj/Cut.inference"
+constant oldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3)).bytes
+constant badHeader = ByteEncoder.Empty.SevenBits((Version, FrontendStamp.Current, 3, 0, 1, 2, 3)).bytes
+constant badStamps = (badHeader.Length, 0, 0, 0) + badHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
 constant TenFiles = Directory.Files(".", "*.strict").Slice(0, 10)
-constant V1Meta = (1, FrontendStamp.Current, 10, 0) + BinarySources(TenFiles).Stamped.stamps
-constant V1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + V1Meta).bytes
-constant SharedPair = ("./A/Body.strict", "./B/Body.strict")
+constant v1Meta = (1, FrontendStamp.Current, 10, 0) + BinarySources(TenFiles).Stamped.stamps
+constant v1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + v1Meta).bytes
+constant sharedPair = ("./A/Body.strict", "./B/Body.strict")
 constant Sized = List(Text) + "./Math/Size.strict"
 Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(FileCompiler.Logging) is ResolveCheck.Inference(FileCompiler.Logging)
-	File(Sample.CachePath(TenFiles)).Write(V1Bytes) is not Error
+	File(Sample.CachePath(TenFiles)).Write(v1Bytes) is not Error
 	Sample.Read(Sample.CachePath(TenFiles), TenFiles, BinarySources(TenFiles).Stamped.stamps).types.names.Length is 0
 	Sample.Load(TenFiles).types.names.Length is 10
 	Sample.Read(Sample.CachePath(TenFiles), TenFiles, BinarySources(TenFiles).Stamped.stamps).types.names.Length is 10
@@ -37,8 +37,8 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 	FrontProfile.Rewrite(InferenceDisk(root), InferenceUpdate(path, files, stamps))
 ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
-	Sample.ChosenFiles("./B/Only.strict", SharedPair + "./B/Only.strict").First is "./B/Body.strict"
-	Sample.ChosenFiles("./C/Only.strict", SharedPair + "./C/Only.strict").First is "./A/Body.strict"
+	Sample.ChosenFiles("./B/Only.strict", sharedPair + "./B/Only.strict").First is "./B/Body.strict"
+	Sample.ChosenFiles("./C/Only.strict", sharedPair + "./C/Only.strict").First is "./A/Body.strict"
 	names = ResolveCheck.TypeNames(files)
 	if names.Unique.Length is files.Length
 		return files
@@ -61,7 +61,7 @@ FindShared(names Texts) Dictionary(Text, Boolean)
 			shared(value) = true
 	shared
 InFolder(files Texts, names Texts, folder Text, shared Dictionary(Text, Boolean)) Texts
-	Sample.InFolder(SharedPair, ("Body", "Body"), "./B", Mentions.MarkNames(List(Text) + "Body")) is ("./B/Body.strict")
+	Sample.InFolder(sharedPair, ("Body", "Body"), "./B", Mentions.MarkNames(List(Text) + "Body")) is ("./B/Body.strict")
 	for files
 		if Path(value).PathOnly.text is folder and names(index) is in shared
 			value
@@ -102,7 +102,7 @@ Leaf(files Texts, stamps Numbers, leaves Texts = Sized) TypeInference slow
 	shapes = Phases.Shapes(ordered)
 	Prepend(Inferring(ordered, shapes, ResolveCheck.Generics(ordered, shapes)), base, leaves.Length)
 Prepend(inferring Inferring, base TypeInference, count = 1) TypeInference
-	Sample.Prepend(SampleInferring, Empty, 1).types.names.First is "Logger"
+	Sample.Prepend(sampleInferring, Empty, 1).types.names.First is "Logger"
 	raw = RawHead(inferring, base, count)
 	mutable methods = List(Mutable(Scope))
 	mutable params = List(Mutable(Scope))
@@ -113,7 +113,7 @@ Prepend(inferring Inferring, base TypeInference, count = 1) TypeInference
 	combined = Combine(inferring.files, raw.types.names, (raw.types.members.Slice(0, count), methods, params), base.types)
 	TypeInference(combined, raw.constants)
 RawHead(inferring Inferring, base TypeInference, count Number) TypeInference
-	Sample.RawHead(SampleInferring, Empty, 1).constants.Length is 1
+	Sample.RawHead(sampleInferring, Empty, 1).constants.Length is 1
 	names = ResolveCheck.TypeNames(inferring.files.Slice(0, count)) + base.types.names
 	mutable members = List(Mutable(Scope))
 	mutable methods = List(Mutable(Scope))
@@ -127,7 +127,7 @@ RawHead(inferring Inferring, base TypeInference, count Number) TypeInference
 	scopes = Combine(inferring.files, names, (members, methods, settled), base.types)
 	TypeInference(scopes, HeadConstants(inferring, count) + base.constants)
 HeadConstants(inferring Inferring, count Number) Scopes
-	Sample.HeadConstants(SampleInferring, 1).Length is 1
+	Sample.HeadConstants(sampleInferring, 1).Length is 1
 	for Range(0, count)
 		inferring.shapes(value).ConstantScope
 Combine(files Texts, names Texts, head List(Scopes), types KnownTypes) KnownTypes
@@ -147,9 +147,9 @@ Read(path Text, files Texts, stamps Numbers) TypeInference slow
 	size > 0 and 4 + size <= bytes.Length then Unpack(bytes, size, files, stamps) else Empty
 Unpack(bytes Numbers, size Number, files Texts, stamps Numbers) TypeInference
 	Sample.Unpack((0, 0, 0, 0, 0, 0, 0, 0), 4, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
-	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
-	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging.Reverse, (1, 2, 3)).types.names.Length is 0
-	Sample.Unpack(BadStamps, BadHeader.Length, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	Sample.Unpack(badStamps, badHeader.Length, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
+	Sample.Unpack(badStamps, badHeader.Length, FileCompiler.Logging.Reverse, (1, 2, 3)).types.names.Length is 0
+	Sample.Unpack(badStamps, badHeader.Length, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	meta = ByteEncoder(bytes.Slice(4, size)).Integers
 	isHead = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
 	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
@@ -181,12 +181,12 @@ Known(files Texts, names Texts, scopes Scopes, count Number) KnownTypes
 Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	Sample.Write(SampleFile, FileCompiler.Logging, (1, 2, 3), Logged) is not Error
 	Sample.Read(SampleFile, FileCompiler.Logging, (1, 2, 3)) is Logged
-	File(CutFile).Write(File(SampleFile).ReadBytes.Slice(0, File(SampleFile).ReadBytes.Length - 40)) is not Error
-	Sample.Read(CutFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	File(cutFile).Write(File(SampleFile).ReadBytes.Slice(0, File(SampleFile).ReadBytes.Length - 40)) is not Error
+	Sample.Read(cutFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Sample.Read(SampleFile, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
 	Sample.Read(SampleFile, ("./Logger.strict", "./TextWriter.strict"), (1, 2, 3)).types.names.Length is 0
-	File(OldFile).Write(OldBytes) is not Error
-	Sample.Read(OldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	File(oldFile).Write(oldBytes) is not Error
+	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Directory.Create(root + "/obj")
 	mutable texts = files + inference.types.names
 	base = (Version, FrontendStamp.Current, files.Length, inference.types.names.Length)

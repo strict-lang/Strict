@@ -14,16 +14,16 @@ has code Number = 0
 has fullNames Texts = List(Text)
 has stamps Numbers = List(Number)
 constant Empty = ScriptCache
-constant Columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
+constant columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
 constant Doubled = ("Run Number", "\tColumns(3).Double")
-constant ReturnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
-constant ScratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), ReturnOne)
+constant returnOne = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)))
+constant scratchRun = List(TypeEntry) + TypeEntry("Strict/Scratch", List(MemberEntry), returnOne)
 constant Numbers = List(Text) + "./Number.strict"
 constant Beside = "./Examples/Files/MissingFiles.strict"
 constant Sample = ScriptCache(
 	ScriptCache(".", ".", Numbers, List(Text), ResolveCheck.Counting, stamps = KeptInference.Empty.Stamps(Numbers)),
 	rawTypes = List(TypeEntry) + TypeEntry.HelloLogger,
-	resolvedTypes = ScratchRun,
+	resolvedTypes = scratchRun,
 	targets = List(Text) + "Strict/B.Go",
 	typeNames = ("Strict/Logger", "Strict/Number")
 )
@@ -60,7 +60,7 @@ BaseRaw List(TypeEntry)
 	rawTypes.Length > 1 then rawTypes.Slice(1, rawTypes.Length - 1) else List(TypeEntry)
 BaseResolved List(TypeEntry)
 	Sample.BaseResolved.Length is 0
-	ScriptCache(Sample, resolvedTypes = ScratchRun + ScratchRun).BaseResolved.Length is 1
+	ScriptCache(Sample, resolvedTypes = scratchRun + scratchRun).BaseResolved.Length is 1
 	resolvedTypes.Length > 1 then resolvedTypes.Slice(1, resolvedTypes.Length - 1) else List(TypeEntry)
 GenericsOf(knownTypes KnownTypes) Texts
 	Sample.GenericsOf(KnownTypes.Sample).Length is 0
@@ -90,7 +90,7 @@ BaseOnly(discovered Texts, skip = "") Texts
 			value
 BaseLoaded(lines Texts, currentRoot Text, logger Logger, skip = "") ScriptCache native
 	ScriptCache(Sample, folder = Directory.Current, code = 1).BaseLoaded(("Run", "\t1"), ".", Logger).code is 0
-	File("obj/ScriptTypes/Columns.strict").Write(Columned) is not Error
+	File("obj/ScriptTypes/Columns.strict").Write(columned) is not Error
 	Empty.BaseLoaded(("Run", "\tColumns(3).Double"), ".", Logger, "./obj/ScriptTypes/Scratch.strict").code is 0
 	currentFolder = Directory.Current
 	if IsFresh(currentRoot, currentFolder) and Mentions(lines).Missing(files).Length is 0
@@ -117,12 +117,12 @@ MergedInference(lines Texts, name = "Scratch") TypeInference
 	merged = KnownTypes(types.names + name, members, types.methods + typedMethods, params, positions)
 	TypeInference(merged, inference.constants + shape.ConstantScope)
 EntryNames(entries List(TypeEntry)) Texts
-	Sample.EntryNames(ScratchRun) is ("Strict/Scratch")
+	Sample.EntryNames(scratchRun) is ("Strict/Scratch")
 	for entries
 		value.Name
 MethodTargets(entries List(TypeEntry)) Texts
-	Sample.MethodTargets(ScratchRun + ScratchRun) is ("Strict/Scratch.Run")
-	Sample.MethodTargets(ScratchRun).Length is 0
+	Sample.MethodTargets(scratchRun + scratchRun) is ("Strict/Scratch.Run")
+	Sample.MethodTargets(scratchRun).Length is 0
 	mutable result = List(Mutable(Text))
 	for entries.Slice(1, entries.Length - 1)
 		entryName = value.Name
@@ -151,7 +151,7 @@ Cached(round LinkRound, entry TypeEntry, nextMachine Machine, nextKnown Dictiona
 	wired = ScriptCache(updated, resolvedTypes = nextMachine.types, signatures = round.signatures)
 	ScriptCache(wired, targets = nextTargets, typeNames = nextNames, machine = nextMachine)
 IsExecuted(entry TypeEntry, arguments List(VmValue)) Boolean
-	Sample.IsExecuted(TypeEntry("Strict/Scratch", List(MemberEntry), ReturnOne), List(VmValue))
+	Sample.IsExecuted(TypeEntry("Strict/Scratch", List(MemberEntry), returnOne), List(VmValue))
 	rewritten = TailCalls(List(TypeEntry) + entry).Rewritten.First
 	base = BaseResolved
 	methods = Resolver((List(TypeEntry) + rewritten) + base).Methods(rewritten)
@@ -182,7 +182,7 @@ IsValidated(lines Texts, merged TypeInference, logger Logger, name = "Scratch", 
 		logger.Log(value)
 	issues.Length is 0
 RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path = "") ScriptCache native
-	File(Directory.Temporary + "/ScriptTypes/Columns.strict").Write(Columned) is not Error
+	File(Directory.Temporary + "/ScriptTypes/Columns.strict").Write(columned) is not Error
 	Empty.RanLines(Doubled, List(VmValue), ".", Logger, Directory.Temporary + "/ScriptTypes/Scratch.strict").code is 0
 	base = BaseLoaded(lines, currentRoot, logger, path is "" then "" else FileCompiler.Normalize(path))
 	if base.code > 0

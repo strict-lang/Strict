@@ -7,9 +7,9 @@ has half Number
 has wide Number
 has epsilon Number
 constant Tailed = RopeRotated((1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0), 0, 4, (1, 1, 1, 1), (2, 2, 1, 1, 5, 5, 0, 0), 1, 4, 0.000001)
-constant Padded = RopeRotated((3, 4, 0, 1, 0, 0), 0, 2, (1, 2), (1, 1, -1, 1), 1, 4, 0.000001)
+constant padded = RopeRotated((3, 4, 0, 1, 0, 0), 0, 2, (1, 2), (1, 1, -1, 1), 1, 4, 0.000001)
 Rotated BFloat16s
-	Padded.Rotated.Length is 4 and Padded.Rotated(1).IsNearlyEqual(3.11127) and Padded.Rotated(3) is 0
+	padded.Rotated.Length is 4 and padded.Rotated(1).IsNearlyEqual(3.11127) and padded.Rotated(3) is 0
 	size = weights.Length
 	scales = Scales
 	for combined.Length / 3 / size * wide

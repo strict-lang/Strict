@@ -5,7 +5,7 @@ constant Eights = (Node(NodeKind.Number, "8"), Node(NodeKind.Number, "8"))
 constant Cubed = (Node(NodeKind.Number, "2"), Node(NodeKind.Number, "3"), Node(NodeKind.Number, "4"))
 constant Dotting = BodyParser("Run", "\tfor y, x in 8, 8", "\t\tDot(values, y * 8, 1, x)").Block(1, 1).children(0).children.Last
 constant Indexing = BodyParser("Run", "\tindex").Block(1, 1)
-constant LoopVariables = NamedIterators(("value", "outer", "index"))
+constant loopVariables = NamedIterators(("value", "outer", "index"))
 constant Flat = ("\tlet y = (index / 8).Floor", "\tlet x = index % 8", "\tDot(values, y * 8, 1, x)")
 IsFlat(iterables Nodes, body Node) Boolean
 	CountedIterators.IsFlat(Eights, Dotting)
@@ -16,7 +16,7 @@ IsFlat(iterables Nodes, body Node) Boolean
 	for iterables
 		if value.Kind is not NodeKind.Number or Count(value) < 0
 			return false
-	LoopVariables.Mentions(body).Length is 0
+	loopVariables.Mentions(body).Length is 0
 Count(literal Node) Number
 	CountedIterators.Count(Node(NodeKind.Number, "8")) is 8
 	CountedIterators.Count(Node(NodeKind.Number, "2.5")) is -1

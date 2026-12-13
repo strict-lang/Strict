@@ -5,34 +5,34 @@ constant Adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
 constant Less = InstructionEntry.Binary(InstructionType.LessThan, (0, 1))
 constant Kinds = KernelSamples.Operators + InstructionType.Modulo
 constant Wrapped = RationalMath(ExactMath(PassValues.Wrapped, 5))
-constant FloorLoads = ("    %x2f_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2f_q = llvm.load %r1_q : !llvm.ptr -> i64")
-constant FloorDivided = ("    %x2fv = arith.cmpi ne, %x2f_q, %inexact : i64", "    %x2fs = arith.select %x2fv, %x2f_q, %one : i64", "    %x2ft = arith.divsi %x2f_e, %x2fs : i64")
-constant FloorRemainder = ("    %x2fp = arith.muli %x2ft, %x2fs : i64", "    %x2fr = arith.subi %x2f_e, %x2fp : i64", "    %x2fn = arith.cmpi slt, %x2fr, %inexact : i64")
-constant FloorRounded = ("    %x2fb = arith.subi %x2ft, %one : i64", "    %x2ff = arith.select %x2fn, %x2fb, %x2ft : i64")
-constant FallbackLoads = ("    %x2o_e = llvm.load %r2_e : !llvm.ptr -> i64", "    %x2o_q = llvm.load %r2_q : !llvm.ptr -> i64")
-constant FloorStored = ("    %x2fx = arith.select %x2fv, %x2ff, %x2o_e : i64", "    %x2fy = arith.select %x2fv, %one, %x2o_q : i64", "    llvm.store %x2fx, %r2_e : i64, !llvm.ptr", "    llvm.store %x2fy, %r2_q : i64, !llvm.ptr")
-constant Floors = FloorLoads + FloorDivided + FloorRemainder + FloorRounded + FallbackLoads + FloorStored
-constant LeftLoads = ("    %x2a_e = llvm.load %r0_e : !llvm.ptr -> i64", "    %x2a_q = llvm.load %r0_q : !llvm.ptr -> i64")
-constant RightLoads = ("    %x2b_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2b_q = llvm.load %r1_q : !llvm.ptr -> i64")
-constant CrossMultiplied = ("    %x2l = arith.muli %x2a_e, %x2b_q : i64", "    %x2r = arith.muli %x2b_e, %x2a_q : i64")
-constant BothExact = ("    %x2w = arith.cmpi ne, %x2a_q, %inexact : i64", "    %x2y = arith.cmpi ne, %x2b_q, %inexact : i64", "    %x2v = arith.andi %x2w, %x2y : i1")
-constant LessSelected = ("    %x2i = arith.cmpi slt, %x2l, %x2r : i64", "    %c = arith.select %x2v, %x2i, %f : i1")
-constant Comparisons = LeftLoads + RightLoads + CrossMultiplied + BothExact + LessSelected
-constant WholeBranch = ("    cf.cond_br %kv, ^kwhole(%k_e : i64), ^kreduced", "  ^kreduced:")
-constant ReducedDivided = ("    %kw = arith.cmpi ne, %k_q, %inexact : i64", "    %ks = arith.select %kw, %k_q, %one : i64", "    %kd = arith.divsi %k_e, %ks : i64")
-constant ReducedExact = ("    %kp = arith.muli %kd, %ks : i64", "    %kz = arith.cmpi eq, %kp, %k_e : i64", "    %ka = arith.andi %kw, %kz : i1")
-constant WholeJoined = ("    %kc = arith.select %ka, %kd, %kj : i64", "    cf.br ^kwhole(%kc : i64)", "  ^kwhole(%k: i64):")
-constant Wholes = WholeBranch + ReducedDivided + ReducedExact + WholeJoined
-constant SumStored = ("    %x2n = arith.addi %x2l, %x2r : i64", "    %x2d = arith.muli %x2a_q, %x2b_q : i64", "    llvm.store %x2n, %r2_e : i64, !llvm.ptr", "    llvm.store %x2d, %r2_q : i64, !llvm.ptr")
-constant Sums = LeftLoads + RightLoads + CrossMultiplied + SumStored
-constant ZeroGuarded = ("    %x2z = arith.cmpi eq, %x2r, %inexact : i64", "    %x2s = arith.select %x2z, %one, %x2r : i64")
-constant RemainderDivided = ("    %x2nq = arith.divsi %x2l, %x2s : i64", "    %x2nm = arith.muli %x2nq, %x2s : i64", "    %x2n = arith.subi %x2l, %x2nm : i64")
-constant RemainderDenominator = ("    %x2m = arith.muli %x2a_q, %x2b_q : i64", "    %x2d = arith.select %x2z, %inexact, %x2m : i64")
-constant Remainders = ZeroGuarded + RemainderDivided + RemainderDenominator
-constant SignsFlipped = ("    %x2g = arith.cmpi slt, %x2r, %inexact : i64", "    %x2o = arith.subi %inexact, %x2l : i64", "    %x2u = arith.subi %inexact, %x2r : i64")
-constant SignsSelected = ("    %x2n = arith.select %x2g, %x2o, %x2l : i64", "    %x2p = arith.select %x2g, %x2u, %x2r : i64")
-constant DenominatorSelected = ("    %x2z = arith.cmpi eq, %x2b_q, %inexact : i64", "    %x2d = arith.select %x2z, %inexact, %x2p : i64")
-constant Divisions = SignsFlipped + SignsSelected + DenominatorSelected
+constant floorLoads = ("    %x2f_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2f_q = llvm.load %r1_q : !llvm.ptr -> i64")
+constant floorDivided = ("    %x2fv = arith.cmpi ne, %x2f_q, %inexact : i64", "    %x2fs = arith.select %x2fv, %x2f_q, %one : i64", "    %x2ft = arith.divsi %x2f_e, %x2fs : i64")
+constant floorRemainder = ("    %x2fp = arith.muli %x2ft, %x2fs : i64", "    %x2fr = arith.subi %x2f_e, %x2fp : i64", "    %x2fn = arith.cmpi slt, %x2fr, %inexact : i64")
+constant floorRounded = ("    %x2fb = arith.subi %x2ft, %one : i64", "    %x2ff = arith.select %x2fn, %x2fb, %x2ft : i64")
+constant fallbackLoads = ("    %x2o_e = llvm.load %r2_e : !llvm.ptr -> i64", "    %x2o_q = llvm.load %r2_q : !llvm.ptr -> i64")
+constant floorStored = ("    %x2fx = arith.select %x2fv, %x2ff, %x2o_e : i64", "    %x2fy = arith.select %x2fv, %one, %x2o_q : i64", "    llvm.store %x2fx, %r2_e : i64, !llvm.ptr", "    llvm.store %x2fy, %r2_q : i64, !llvm.ptr")
+constant Floors = floorLoads + floorDivided + floorRemainder + floorRounded + fallbackLoads + floorStored
+constant leftLoads = ("    %x2a_e = llvm.load %r0_e : !llvm.ptr -> i64", "    %x2a_q = llvm.load %r0_q : !llvm.ptr -> i64")
+constant rightLoads = ("    %x2b_e = llvm.load %r1_e : !llvm.ptr -> i64", "    %x2b_q = llvm.load %r1_q : !llvm.ptr -> i64")
+constant crossMultiplied = ("    %x2l = arith.muli %x2a_e, %x2b_q : i64", "    %x2r = arith.muli %x2b_e, %x2a_q : i64")
+constant bothExact = ("    %x2w = arith.cmpi ne, %x2a_q, %inexact : i64", "    %x2y = arith.cmpi ne, %x2b_q, %inexact : i64", "    %x2v = arith.andi %x2w, %x2y : i1")
+constant lessSelected = ("    %x2i = arith.cmpi slt, %x2l, %x2r : i64", "    %c = arith.select %x2v, %x2i, %f : i1")
+constant Comparisons = leftLoads + rightLoads + crossMultiplied + bothExact + lessSelected
+constant wholeBranch = ("    cf.cond_br %kv, ^kwhole(%k_e : i64), ^kreduced", "  ^kreduced:")
+constant reducedDivided = ("    %kw = arith.cmpi ne, %k_q, %inexact : i64", "    %ks = arith.select %kw, %k_q, %one : i64", "    %kd = arith.divsi %k_e, %ks : i64")
+constant reducedExact = ("    %kp = arith.muli %kd, %ks : i64", "    %kz = arith.cmpi eq, %kp, %k_e : i64", "    %ka = arith.andi %kw, %kz : i1")
+constant wholeJoined = ("    %kc = arith.select %ka, %kd, %kj : i64", "    cf.br ^kwhole(%kc : i64)", "  ^kwhole(%k: i64):")
+constant Wholes = wholeBranch + reducedDivided + reducedExact + wholeJoined
+constant sumStored = ("    %x2n = arith.addi %x2l, %x2r : i64", "    %x2d = arith.muli %x2a_q, %x2b_q : i64", "    llvm.store %x2n, %r2_e : i64, !llvm.ptr", "    llvm.store %x2d, %r2_q : i64, !llvm.ptr")
+constant Sums = leftLoads + rightLoads + crossMultiplied + sumStored
+constant zeroGuarded = ("    %x2z = arith.cmpi eq, %x2r, %inexact : i64", "    %x2s = arith.select %x2z, %one, %x2r : i64")
+constant remainderDivided = ("    %x2nq = arith.divsi %x2l, %x2s : i64", "    %x2nm = arith.muli %x2nq, %x2s : i64", "    %x2n = arith.subi %x2l, %x2nm : i64")
+constant remainderDenominator = ("    %x2m = arith.muli %x2a_q, %x2b_q : i64", "    %x2d = arith.select %x2z, %inexact, %x2m : i64")
+constant Remainders = zeroGuarded + remainderDivided + remainderDenominator
+constant signsFlipped = ("    %x2g = arith.cmpi slt, %x2r, %inexact : i64", "    %x2o = arith.subi %inexact, %x2l : i64", "    %x2u = arith.subi %inexact, %x2r : i64")
+constant signsSelected = ("    %x2n = arith.select %x2g, %x2o, %x2l : i64", "    %x2p = arith.select %x2g, %x2u, %x2r : i64")
+constant denominatorSelected = ("    %x2z = arith.cmpi eq, %x2b_q, %inexact : i64", "    %x2d = arith.select %x2z, %inexact, %x2p : i64")
+constant divisions = signsFlipped + signsSelected + denominatorSelected
 Operate(entry InstructionEntry) Texts
 	Single.Operate(Adding).Last is "    llvm.store %x2d, %r2_q : i64, !llvm.ptr"
 	"    llvm.store %x2h, %r2 : f32, !llvm.ptr" is not in Single.Operate(Adding)
@@ -99,7 +99,7 @@ Rational(kind Number) Texts
 	Crossed + (Integer("n", operation + Temp("l") + ", " + Temp("r")), denominator)
 Crossed Texts
 	Single.Crossed is ("    %x2l = arith.muli %x2a_e, %x2b_q : i64", "    %x2r = arith.muli %x2b_e, %x2a_q : i64")
-	Single.Rational(InstructionType.Divide) is Single.Crossed + Divisions
+	Single.Rational(InstructionType.Divide) is Single.Crossed + divisions
 	Single.Rational(InstructionType.Multiply).Last is Sums(7)
 	left = Integer("l", "arith.muli " + Temp("a_e") + ", " + Temp("b_q"))
 	(left, Integer("r", "arith.muli " + Temp("b_e") + ", " + Temp("a_q")))
@@ -117,7 +117,7 @@ Remainder Texts
 Divided Texts
 	Single.Divided.First is "    %x2g = arith.cmpi slt, %x2r, %inexact : i64"
 	Single.Divided.Last is "    %x2d = arith.select %x2z, %inexact, %x2p : i64"
-	Single.Divided is Divisions
+	Single.Divided is divisions
 	Wrapped.Remainder(10) is "  ^x5nqfast:"
 	negative = Integer("g", "arith.cmpi slt, " + Temp("r") + ", %inexact")
 	negated = (Integer("o", "arith.subi %inexact, " + Temp("l")), Integer("u", "arith.subi %inexact, " + Temp("r")))

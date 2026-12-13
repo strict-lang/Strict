@@ -1,6 +1,6 @@
 has logger
 constant ToolSeconds = 200
-constant CellTests = 114
+constant cellTests = 114
 constant Owned = "mutable items Numbers\nmutable pot Inner\nmutable count Number\nconstant Start = Owner(Owner.Fill(40, 1), Inner(Owner.Fill(40, 1)), 0)\n"
 constant Filling = "Fill(length Number, first Number) Numbers\n\tOwner.Fill(2, 7) is (7, 1)\n\tfor length\n\t\tindex is 0 then first else 1\n"
 constant Same = "Same Owner\n\tOwner.Start.Same.items(0) is 1\n\tvalue\nChange(amount Number)\n\tOwner.Start.items(0) is 1\n\titems(0) = amount\n"
@@ -17,7 +17,7 @@ constant Called = ("owner.CALL.READ", "ShowNUM(owner.CALL) + Churn", "owner.CALL
 constant Before = ("\t\tbefore = owner\n\t\tlog = log + owner.CALL.READ + before.READ", "\t\tbox = Box(owner)\n\t\tgot = owner.CALL\n\t\tlog = log + got.READ + box.owner.READ + owner.READ")
 constant After = ("\t\tgot = owner.CALL\n\t\tlog = log + got.READ + owner.READ", "\t\tgot = index % 2 is 0 then owner.CALL else owner.CALL\n\t\tlog = log + got.READ + Churn")
 constant Other = "\t\tmutable other = owner\n\t\tgot = owner.CALL\n\t\tlog = log + other.READ + Churn + got.READ"
-constant CalledResults = ("1 5 6 7 ", "1 5 6 7 ", "1 5 6 7 ", "015 056 067 078 ")
+constant calledResults = ("1 5 6 7 ", "1 5 6 7 ", "1 5 6 7 ", "015 056 067 078 ")
 constant Results = ("11 55 66 77 ", "115 556 667 778 ", "15 56 67 78 ", "1 5 6 7 ", "11 55 66 77 ")
 constant Listing = "\tmutable owner = Make\n\tmutable list = List(Owner)\n\tfor 4\n"
 constant Reading = "\n\tmutable log = Churn\n\tfor list\n\t\tlog = log + value.READ + \" \"\n\tlog\n"
@@ -59,11 +59,11 @@ Single Text
 	show + Last + "PassedNUM(given Owner) Text\n" + Passed + returned + Cell("Looped", "11151617", Looping + Looped)
 Repeat Text
 	Repeat.Split("Text\n").Length is 12
-	mutable text = Cell("Kept", CalledResults(0), Listing + Kept + Reading)
-	text = text + Cell("Stored", CalledResults(0), Listing + Stored + Reading)
+	mutable text = Cell("Kept", calledResults(0), Listing + Kept + Reading)
+	text = text + Cell("Stored", calledResults(0), Listing + Stored + Reading)
 	for Called
 		body = Opening + "		log = log + " + value + " + \" \"" + Closing
-		text = text + Cell("Called" + index + "N", CalledResults(index), body)
+		text = text + Cell("Called" + index + "N", calledResults(index), body)
 	for Before + After + Other
 		text = text + Cell("Body" + index + "N", Results(index), Opening + value + " + \" \"" + Closing)
 	text
@@ -85,5 +85,5 @@ Check(folder Text) slow
 	judged = onVm.Output.Split("Test passed: Cells.").Length - 1
 	natively = native.Output.Split("Test passed: Cells.").Length - 1
 	logger.Log("VM exit " + onVm.exitCode + ", " + judged + " cells, native " + native.exitCode + ", " + natively)
-	if onVm.exitCode + native.exitCode is not 0 or (judged, natively) is not (CellTests, CellTests)
+	if onVm.exitCode + native.exitCode is not 0 or (judged, natively) is not (cellTests, cellTests)
 		return Error("OwnershipCellsDiffer: " + onVm.Output + native.Output)

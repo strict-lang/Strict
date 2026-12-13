@@ -1,6 +1,6 @@
-constant IsRequested = Process.Variable("STRICT_BUILD_PROFILE") is "1"
+constant isRequested = Process.Variable("STRICT_BUILD_PROFILE") is "1"
 IsDetailed Boolean
-	IsRequested
+	isRequested
 Line(phase Text, elapsed Number) Text
 	Phases.Line("MLIR emission", 5.891) is "05.9s: MLIR emission"
 	Seconds(elapsed) + "s: " + phase

@@ -43,34 +43,34 @@ constant Halving = TypeEntry(
 	)
 )
 constant Construction = InstructionEntry.Invoke(4, ("Strict/Math/Tripling", "from", "Strict/Math/Tripling", "numbers"), List(Number) + 3, -1)
-constant FillingStart = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "listResult0"), InstructionEntry.LoadNumber(1, 2))
-constant Filling = FillingStart + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.LoadNumber(2, 3), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "listResult0"))
-constant MadeEnding = List(InstructionEntry) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "listResult0") + Construction + InstructionEntry.Return(4)
-constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", (List(InstructionEntry) + Ownership.Empty) + Filling + MadeEnding)
+constant fillingStart = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "listResult0"), InstructionEntry.LoadNumber(1, 2))
+constant Filling = fillingStart + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.LoadNumber(2, 3), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "listResult0"))
+constant madeEnding = List(InstructionEntry) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "listResult0") + Construction + InstructionEntry.Return(4)
+constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", (List(InstructionEntry) + Ownership.Empty) + Filling + madeEnding)
 constant Made = FlatSlots(EmitFunction((Tripling, Summing), Tripling, Making), 2)
 constant Sample = FlatSlots(EmitFunction((Tripling, Summing), Tripling, Zed), 1)
 constant Listed = TypeEntry(Tripling, members = List(MemberEntry) + MemberEntry(Numbers, typeName = "Strict/Numbers"))
 constant Looked = FlatSlots(EmitFunction((Tripling, Summing), Tripling, Zed, typeIndex = Dictionary(("Strict/Math/Tripling", 0), ("Tripling", 0))), 1)
 constant Wide = TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry(Numbers, Bits = 64), List(MethodEntry))
-constant SampleKinds = PackedKinds(Sample.function, Sample.position)
-constant SampleShapes = KindShapes(Sample.function)
+constant sampleKinds = PackedKinds(Sample.function, Sample.position)
+constant sampleShapes = KindShapes(Sample.function)
 Constrain(type TypeEntry) Number
-	SampleShapes.Count("Tripling") is 3 and SampleShapes.Count("Strict/Math/Tripling") is 3
-	SampleKinds.FlatHelper(Reading, "Tripling", "Sum") is ""
-	SampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Z", "N", "x"), List(Number) + 5, 2), 2)
-	SampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Code", "N"), List(Number), 0), 0)
-	SampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "to", "N"), List(Number), 0), 0) is false
-	SampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Sum", "N"), List(Number), 0), 0) is false
-	SampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline2"), 1) is false
+	sampleShapes.Count("Tripling") is 3 and sampleShapes.Count("Strict/Math/Tripling") is 3
+	sampleKinds.FlatHelper(Reading, "Tripling", "Sum") is ""
+	sampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Z", "N", "x"), List(Number) + 5, 2), 2)
+	sampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Code", "N"), List(Number), 0), 0)
+	sampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "to", "N"), List(Number), 0), 0) is false
+	sampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "Sum", "N"), List(Number), 0), 0) is false
+	sampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline2"), 1) is false
 	KindShapes(PairSlots.Sample.function).Count("Pairing") is 0
 	Sample.Constrain(Tripling) is 3
 	changing = type.Changing
 	changing.Length is 1 then changing.First.Count else 0
 Pack(name Text) Number
-	SampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "value"), 0) is false
-	SampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "inline2"), 0) is false
-	SampleShapes.Flat(TypeEntry("Strict/Two", (Numbers, Numbers), List(MethodEntry))) is KindShapes.Unflat
-	SampleKinds.FlatHelper(Reading, "Tripling", "Z") is "strict_flat_z"
+	sampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "value"), 0) is false
+	sampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "inline2"), 0) is false
+	sampleShapes.Flat(TypeEntry("Strict/Two", (Numbers, Numbers), List(MethodEntry))) is KindShapes.Unflat
+	sampleKinds.FlatHelper(Reading, "Tripling", "Z") is "strict_flat_z"
 	Made.Pack("listResult0") is 3
 	Sample.Pack("listResult0") is 0
 	instructions = function.method.instructions
@@ -84,8 +84,8 @@ Pack(name Text) Number
 			count = Constructing(instructions(index + 1), value.payload(0))
 	writes is count then count else 0
 Constructing(entry InstructionEntry, register Number) Number
-	SampleShapes.Flat(TypeEntry("Strict/Kept", (MemberEntry.SevenMember, Numbers), List(MethodEntry))) is Numbers
-	SampleKinds.FlatHelper(Reading, "Tripling", "Length") is "strict_flat_length"
+	sampleShapes.Flat(TypeEntry("Strict/Kept", (MemberEntry.SevenMember, Numbers), List(MethodEntry))) is Numbers
+	sampleKinds.FlatHelper(Reading, "Tripling", "Length") is "strict_flat_length"
 	Made.Constructing(InstructionEntry.Return(3), 3) is 0
 	Made.Constructing(InstructionEntry.Invoke(4, ("Strict/Math/Tripling", "Of", "T"), List(Number) + 3, -1), 3) is 0
 	Made.Constructing(InstructionEntry.Invoke(4, ("Strict/Math/Tripling", "from", "T"), (3, 3), -1), 3) is 0
@@ -97,8 +97,8 @@ Constructing(entry InstructionEntry, register Number) Number
 	isSingle = entry.texts(1) is "from" and arguments.Length is 1 and arguments.First is register
 	isSingle then KindShapes(function).Count(entry.texts(0)) else 0
 Append(entry InstructionEntry, fallback SpanListing) Texts
-	SampleShapes.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), 0) is false
-	SampleKinds.FlatHelper(Reading, "Summing", "Z") is ""
+	sampleShapes.IsKept(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), 0) is false
+	sampleKinds.FlatHelper(Reading, "Summing", "Z") is ""
 	Made.Append(Making.instructions(2), ItemLists(Made.function, 2)).Length is 6
 	FlatSlots(Made.function, 4).Append(Making.instructions(4), ItemLists(Made.function, 4))(1).EndsWith("t 1.0 : f64")
 	Made.Append(Making.instructions(2), ItemLists(Made.function, 2)).Last.IndexOf("_set(%t2f, %t2k, %t2e)") > 0
@@ -112,8 +112,8 @@ Append(entry InstructionEntry, fallback SpanListing) Texts
 	set = "    func.call @strict_flat_set(" + temp + "f, " + temp + "k, " + temp + "e) : (f64, f64, f64) -> ()"
 	Start(count, written, "%v_" + entry.texts(0)) + index + function.Load(temp + "e", "%r" + entry.payload(0)) + set
 Start(count Number, written Number, slot Text) Texts
-	SampleShapes.IsAccessor(Reading, 0) and SampleShapes.IsAccessor(Reading, 1) is false
-	SampleKinds.FlatHelper(Reading, "Tripling", "Code") is "strict_flat_text"
+	sampleShapes.IsAccessor(Reading, 0) and sampleShapes.IsAccessor(Reading, 1) is false
+	sampleKinds.FlatHelper(Reading, "Tripling", "Code") is "strict_flat_text"
 	Made.Append(Making.instructions(2), ItemLists(Made.function, 2))(0) is "    %t2n = arith.constant 3.0 : f64"
 	Made.Append(Making.instructions(2), ItemLists(Made.function, 2))(3) is "    %t2k = arith.constant 0.0 : f64"
 	Made.Append(Making.instructions(2), ItemLists(Made.function, 2))(4) is "    %t2e = llvm.load %r0 : !llvm.ptr -> f64"
@@ -127,12 +127,12 @@ Start(count Number, written Number, slot Text) Texts
 	created = Destined(function, position).Start(temp, slot.Replace("%v_", ""))
 	(List(Text) + counted) + created + function.Store(temp + "f", slot)
 Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
-	SampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline2_elements"), 0)
+	sampleShapes.IsAccessor(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline2_elements"), 0)
 	Sample.Construct(Construction, "Tripling", Instances(Sample.function, 1))(0).IndexOf("l = llvm.load %r3 ") is 7
 	Sample.Construct(Construction, "Tripling", Instances(Sample.function, 1))(1).IndexOf("(%t1l) :") is 43
 	Sample.Construct(Construction, "Tripling", Instances(Sample.function, 1))(1).IndexOf("1f = func") is 6
 	Sample.Construct(Construction, "Tripling", Instances(Sample.function, 1))(2).IndexOf("%t1f, %r4 :") is 15
-	SampleShapes.IsConsumed((InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)), 0, 0) is false
+	sampleShapes.IsConsumed((InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0)), 0, 0) is false
 	FlatSlots(Made.function, 8).Construct(Construction, "Tripling", Instances(Made.function, 8)).Length is 2
 	Sample.Construct(Construction, "Tripling", Instances(Sample.function, 1))(1).IndexOf("flat_from_list(") > 0
 	if KindShapes(function).Count(typeName) is 0
@@ -146,7 +146,7 @@ Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	converted = "    " + temp + "f = func.call @" + Converter(writer) + "(" + temp + "l) : (f64) -> f64"
 	(function.Load(temp + "l", "%r" + argument), converted, function.Store(temp + "f", "%r" + entry.payload(0)))
 Converter(writer Number) Text
-	SampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "to", "Strict/Text"), List(Number), 0), 0)
+	sampleShapes.IsAccessor(InstructionEntry.Invoke(1, ("Strict/List(Number)", "to", "Strict/Text"), List(Number), 0), 0)
 	FlatSlots(ByteSpans.Flattening.function, 0).Converter(6) is "strict_validated"
 	Sample.Converter(-1) is "strict_flat_from_list"
 	FlatSlots(ByteSpans.Flattening.function, 0).Converter(3) is "strict_flat_from_list"
@@ -154,7 +154,7 @@ Converter(writer Number) Text
 	isLoaded = writer >= 0 and function.method.instructions(writer).kind is InstructionType.LoadVariableToRegister
 	isLoaded and Validated(function, writer).Gathered > 0 then "strict_validated" else "strict_flat_from_list"
 Default(kind Text, initial VmValue, slot Text, suffix Text) Texts
-	SampleShapes.IsConsumed(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x"), -1, 0) is false
+	sampleShapes.IsConsumed(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "x"), -1, 0) is false
 	BodyWiring.Tripled.Last is "    llvm.store %t1d0f, %s : f64, !llvm.ptr"
 	BodyWiring.Tripled(7) is "    %t1d0fl = llvm.load %s : !llvm.ptr -> f64"
 	BodyWiring.Tripled(8).IndexOf("f = func.call @strict_flat_from_list(") is 9
@@ -171,7 +171,7 @@ Default(kind Text, initial VmValue, slot Text, suffix Text) Texts
 	converted = "    " + temp + "f = func.call @strict_flat_from_list(" + temp + "fl) : (f64) -> f64"
 	built + function.Load(temp + "fl", slot) + converted + function.Store(temp + "f", slot)
 Fetch(entry InstructionEntry, fallback SpanListing) Texts
-	SampleKinds.FlatHelper(Construction, "Tripling", "Z") is ""
+	sampleKinds.FlatHelper(Construction, "Tripling", "Z") is ""
 	Reader.Fetch(Tripling.methods(2).instructions(1), ItemLists(Sample.function, 1))(0).IndexOf("l = llvm.load %v_") is 7
 	Reader.Fetch(Tripling.methods(2).instructions(1), ItemLists(Sample.function, 1))(1).IndexOf("i = llvm.load %r0") is 7
 	Reader.Fetch(Tripling.methods(2).instructions(1), ItemLists(Sample.function, 1))(2).IndexOf("at(%t1l, %t1i) :") is 34

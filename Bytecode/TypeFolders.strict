@@ -5,7 +5,7 @@ has others Texts = List(Text)
 constant None = TypeFolders(Dictionary(Text, Text), Dictionary(Text, Text))
 constant Clashing = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Profile", "./Math")), Dictionary(("Profile", "./Runtime"), ("Coordinator", "./Runtime")))
 constant Single = Dictionary(("A", "."))
-constant Mathematics = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Vector2", "./Math"), ("Size", "../Other")))
+constant mathematics = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Vector2", "./Math"), ("Size", "../Other")))
 Local(root Text) TypeFolders slow
 	"Vector2" is in TypeFolders.Local(".").locals
 	TypeFolders.Local(".").folders.Length is 0
@@ -43,10 +43,10 @@ Siblings(parent = "..") Texts slow
 		if isNamed and (Directory.Exists(git) or File(git).Exists)
 			parent + "/" + project
 Unfound(types Texts) Texts
-	Mathematics.Unfound(("Vector2s", "Size")) is ("Size")
+	mathematics.Unfound(("Vector2s", "Size")) is ("Size")
 	FindUnfound(locals, types)
 FindUnfound(indexed Dictionary(Text, Text), types Texts) Texts
-	Mathematics.FindUnfound(Mathematics.folders, ("Sizes", "Missing")) is ("Missing")
+	mathematics.FindUnfound(mathematics.folders, ("Sizes", "Missing")) is ("Missing")
 	for types
 		if Match(indexed, List(Text) + value).Length is 0
 			value
@@ -111,7 +111,7 @@ IsWalked(folder Text) Boolean
 Files(types Texts) Texts slow
 	TypeFolders.Local(".").Widened.Files(List(Text) + "Vector2").Length is Directory.Files("./Math", "*.strict").Length
 	None.Files(List(Text) + "Vector2").Length is 0
-	TypeFolders(Mathematics.locals, Dictionary(Text, Text)).Files(("Vector2", "Vector2s")).Length > 0
+	TypeFolders(mathematics.locals, Dictionary(Text, Text)).Files(("Vector2", "Vector2s")).Length > 0
 	Clashing.Files(List(Text) + "Profile") is Directory.Files("./Math", "*.strict")
 	Clashing.Files(List(Text) + "Coordinator") is Directory.Files("./Runtime", "*.strict")
 	TypeFolders(None, others = List(Text) + ".").Files(List(Text) + "Vector2").Length > 0
@@ -123,8 +123,8 @@ Files(types Texts) Texts slow
 		files = files + Directory.Files(value, "*.strict")
 	files
 Match(indexed Dictionary(Text, Text), types Texts) Texts
-	Mathematics.Match(Mathematics.locals, List(Text) + "Vector2s") is ("./Math")
-	Mathematics.Match(Mathematics.folders, ("Sizes", "Vector2", "Size")) is ("../Other", "./Math")
+	mathematics.Match(mathematics.locals, List(Text) + "Vector2s") is ("./Math")
+	mathematics.Match(mathematics.folders, ("Sizes", "Vector2", "Size")) is ("../Other", "./Math")
 	mutable matched = List(Mutable(Text))
 	for types
 		mutable name = value

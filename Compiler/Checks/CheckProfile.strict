@@ -1,9 +1,9 @@
 constant ToolSeconds = 90
-constant ProbeLines = ("has phases Expressions/Phases", "Run Number", "	phases.Report(\"Fast profile probe\", Process.Elapsed)", "	0")
-constant ProgramLines = ("Run Number", "	0")
-constant StagesA = ("Dependency inventory", "Dependency snapshot", "Frontend / source discovery", "Frontend / shape loading and fusion", "dependency types", "Frontend / syntax validation")
-constant StagesB = ("Emission / reachability", "Emission / safety", "Emission / function bodies", "GPU preparation", "Host runtime assembly")
-constant StagesC = ("mlir-opt", "mlir-translate", "Linking", "Packaging", " built")
+constant probeLines = ("has phases Expressions/Phases", "Run Number", "	phases.Report(\"Fast profile probe\", Process.Elapsed)", "	0")
+constant programLines = ("Run Number", "	0")
+constant stagesA = ("Dependency inventory", "Dependency snapshot", "Frontend / source discovery", "Frontend / shape loading and fusion", "dependency types", "Frontend / syntax validation")
+constant stagesB = ("Emission / reachability", "Emission / safety", "Emission / function bodies", "GPU preparation", "Host runtime assembly")
+constant stagesC = ("mlir-opt", "mlir-translate", "Linking", "Packaging", " built")
 Run Number
 	folder = "obj/output/ProfileCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -16,11 +16,11 @@ Run Number
 	0
 Check(folder Text) slow
 	probe = folder + "/Probe.strict"
-	File(probe).Write(ProbeLines)
+	File(probe).Write(probeLines)
 	ext = Process.OperatingSystem is "Windows" then ".exe" else ""
 	CheckProbeVm(probe, folder + "/Probe" + ext)
 	program = folder + "/Program.strict"
-	File(program).Write(ProgramLines)
+	File(program).Write(programLines)
 	CheckCacheHit(program, folder + "/Program" + ext, RunTool(Process.Find("strict").executable, "build " + program, "1"))
 CheckProbeVm(probe Text, exe Text) slow
 	strict = Process.Find("strict").executable
@@ -53,7 +53,7 @@ CheckHitLoop(program Text, exe Text, stamp Number) slow
 			return Error("CacheProfileFlagOrMtimeWrong: " + (hit to Text))
 CheckStages(buildOut Text)
 	CheckStages("") is Error
-	for StagesA + StagesB + StagesC
+	for stagesA + stagesB + stagesC
 		if value is not in buildOut
 			return Error(value + " missing:\n" + buildOut)
 RunTool(tool Text, args Text, detailed Text) Text slow

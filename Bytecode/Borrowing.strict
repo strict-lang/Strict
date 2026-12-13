@@ -1,17 +1,36 @@
 has values ValueCodegen
 has borrowing Texts
-constant LentReading = ("Read(numbers Numbers) Number", "\tnumbers(0)", "Keep(numbers Numbers) Numbers", "\tnumbers", "Pass(numbers Numbers) Number", "\tRead(numbers)", "Again(numbers Numbers) Number", "\tAgain(numbers)")
-constant LentMethods = LentReading + ("Twice(numbers Numbers) Number", "\t1", "Twice(numbers Numbers, other Number) Number", "\tother", "Early(numbers Numbers) Numbers", "\tif numbers.Length > 1", "\t\treturn numbers", "\tList(Number)")
-constant Lent = ValueCodegen(ValueCodegen.NoTypes, Scope(List(Text), List(Text)), CallTarget(CallTarget.Plain.types, TypeShape(LentMethods), "Strict/Lent", List(Text)))
-constant Lending = Borrowing(Lent, List(Text))
+constant lentReading = ("Read(numbers Numbers) Number", "\tnumbers(0)", "Keep(numbers Numbers) Numbers", "\tnumbers", "Pass(numbers Numbers) Number", "\tRead(numbers)", "Again(numbers Numbers) Number", "\tAgain(numbers)")
+constant Lent = ValueCodegen(
+	ValueCodegen.NoTypes,
+	Scope(List(Text), List(Text)),
+	CallTarget(
+		CallTarget.Plain.types,
+		TypeShape(
+			lentReading + (
+				"Twice(numbers Numbers) Number",
+				"\t1",
+				"Twice(numbers Numbers, other Number) Number",
+				"\tother",
+				"Early(numbers Numbers) Numbers",
+				"\tif numbers.Length > 1",
+				"\t\treturn numbers",
+				"\tList(Number)"
+			)
+		),
+		"Strict/Lent",
+		List(Text)
+	)
+)
+constant lending = Borrowing(Lent, List(Text))
 constant Owned = CodeBlock.Empty.Sharing("values", false)
 constant Reading = BodyParser("Run", "\tRead(values)").Block(1, 1).children(0)
 IsBorrowed(call Node, position Number, block CodeBlock) Boolean
-	Lending.IsBorrowed(Reading, 0, Owned)
-	Lending.IsBorrowed(BodyParser("Run", "\tKeep(values)").Block(1, 1).children(0), 0, Owned) is false
-	Lending.IsBorrowed(BodyParser("Run", "\tPass(values)").Block(1, 1).children(0), 0, Owned)
-	Lending.IsBorrowed(BodyParser("Run", "\tAgain(values)").Block(1, 1).children(0), 0, Owned)
-	Lending.IsBorrowed(Reading, 0, CodeBlock.Empty) is false
+	lending.IsBorrowed(Reading, 0, Owned)
+	lending.IsBorrowed(BodyParser("Run", "\tKeep(values)").Block(1, 1).children(0), 0, Owned) is false
+	lending.IsBorrowed(BodyParser("Run", "\tPass(values)").Block(1, 1).children(0), 0, Owned)
+	lending.IsBorrowed(BodyParser("Run", "\tAgain(values)").Block(1, 1).children(0), 0, Owned)
+	lending.IsBorrowed(Reading, 0, CodeBlock.Empty) is false
 	ListCodegen(Lent).Disown(Reading, Owned, false).Owns("values")
 	if call.Kind is not NodeKind.Call
 		return false
@@ -20,10 +39,10 @@ IsBorrowed(call Node, position Number, block CodeBlock) Boolean
 		return false
 	call.text + "/" + position is in borrowing or Keeps(call.text, call.children.Length, position) is false
 Keeps(name Text, count Number, position Number) Boolean
-	Lending.Keeps("Read", 1, 0) is false
-	Lending.Keeps("Keep", 1, 0)
-	Lending.Keeps("Twice", 1, 0) and Lending.Header("Twice", 2) is -1
-	Lending.Keeps("Early", 1, 0) and Lending.Header("Keep", 2) is -1
+	lending.Keeps("Read", 1, 0) is false
+	lending.Keeps("Keep", 1, 0)
+	lending.Keeps("Twice", 1, 0) and lending.Header("Twice", 2) is -1
+	lending.Keeps("Early", 1, 0) and lending.Header("Keep", 2) is -1
 	start = Header(name, count)
 	if start < 0
 		return true
@@ -33,11 +52,11 @@ Keeps(name Text, count Number, position Number) Boolean
 	owned = CodeBlock.Empty.Sharing(parameters(position), false)
 	checking.Disown(BodyParser(lines).Method(start + 1), owned, true).Owns(parameters(position)) is false
 Header(name Text, count Number) Number
-	Lending.Header("Keep", 1) is 2
-	Lending.Header("Twice", 1) is -1
-	Lending.Header("Missing", 0) is -1
-	Lending.IsBorrowed(Node(NodeKind.Member, "Read", Node(NodeKind.Identifier, "values")), 0, Owned) is false
-	Lending.IsBorrowed(Node(NodeKind.Call, "Read", Node(NodeKind.Text, "values")), 0, Owned) is false
+	lending.Header("Keep", 1) is 2
+	lending.Header("Twice", 1) is -1
+	lending.Header("Missing", 0) is -1
+	lending.IsBorrowed(Node(NodeKind.Member, "Read", Node(NodeKind.Identifier, "values")), 0, Owned) is false
+	lending.IsBorrowed(Node(NodeKind.Call, "Read", Node(NodeKind.Text, "values")), 0, Owned) is false
 	mutable found = -1
 	for values.target.shape.lines
 		if values.target.shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name

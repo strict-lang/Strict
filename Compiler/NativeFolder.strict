@@ -4,7 +4,7 @@ has gated List(TypeEntry) = List(TypeEntry)
 constant Counting = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Initializing = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.Initializing)
 constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
-constant Runless = List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry))
+constant runless = List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry))
 constant Other = TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry))
 constant Greeting = List(TypeEntry) + TypeEntry.HelloLogger
 Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text)) EmitModule native
@@ -48,7 +48,7 @@ CountedFiles(paths Texts, root Text) Texts
 		TypeEntry(FileCompiler.FullName(value, root), List(MemberEntry), List(MethodEntry)).Source
 Program(loaded List(TypeEntry), path Text, root Text, sources Texts) List(TypeEntry)
 	NativeFolder.Program(List(TypeEntry) + TypeEntry.HelloLogger, "Missing.strict", ".", List(Text)).Length is 1
-	Execute.HasRun(NativeFolder.Program(Runless, "Examples/HelloLogger.strict", ".", List(Text)).First)
+	Execute.HasRun(NativeFolder.Program(runless, "Examples/HelloLogger.strict", ".", List(Text)).First)
 	isOld = loaded.Length > 0 then Execute.HasRun(loaded.First) is false else false
 	isOld then Execute(selection).Load(path, root, false, sources) else loaded
 Paths(path Text) Texts

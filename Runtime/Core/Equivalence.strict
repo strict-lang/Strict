@@ -6,7 +6,7 @@ constant Sample = Equivalence("a/TestFiles.strict", " kept")
 constant Owned = "a/TestFiles.strict:line 48: MutationSurvived: Owner: replaced - with + kept"
 constant Named = "a/TestFiles.strict:line 9: MutationSurvived: Name: replaced + with - kept"
 constant Reasons = ("TestFiles.Owner: replaced - with +: both give the same owner", "Other.Owner: replaced - with +: other file")
-constant Unreasoned = List(Text) + "TestFiles.Owner: replaced - with +"
+constant unreasoned = List(Text) + "TestFiles.Owner: replaced - with +"
 constant Unfound = "a/TestFiles.strict: MutationEquivalentNotFound: TestFiles.Gone: x: old, no surviving mutant matches it, remove it from a/EquivalentMutants.txt"
 Excuse(survivors Texts, isComplete Boolean) Texts slow
 	Equivalence("obj/output/Missing/A.strict", " kept").Excuse(List(Text) + Named, true) is List(Text) + Named
@@ -25,7 +25,7 @@ Owner Text
 	Path(path).FileName.RemoveExtension.text + "."
 Entry(key Text, listed Texts) Text
 	Sample.Entry("TestFiles.Owner: replaced - with +", Reasons) is Reasons.First
-	Sample.Entry("TestFiles.Owner: replaced - with +", Unreasoned) is ""
+	Sample.Entry("TestFiles.Owner: replaced - with +", unreasoned) is ""
 	Sample.Entry("TestFiles.Name: replaced + with -", Reasons) is ""
 	for listed
 		if value.StartsWith(key + ": ") and value.Length > key.Length + 2

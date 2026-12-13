@@ -1,44 +1,59 @@
 has types KnownTypes
-constant ScalerParameters = (Scope(("Scaled", "Scaled types", "Scaled", "Scaled types", "*", "* types", "*", "* types"), ("text", "Text", "byte", "Byte", "other", "Other", "factor", "Number")), KnownTypes.NoMembers)
-constant Scaler = KnownTypes(("Scaler", "Byte"), (KnownTypes.NoMembers, Scope("number", "Number")), (Scope(("Scaled", "Scaled", "*", "*"), ("Number", "Number", "Number", "Scaler")), KnownTypes.NoMembers), ScalerParameters)
+constant Scaler = KnownTypes(
+	("Scaler", "Byte"),
+	(KnownTypes.NoMembers, Scope("number", "Number")),
+	(Scope(("Scaled", "Scaled", "*", "*"), ("Number", "Number", "Number", "Scaler")), KnownTypes.NoMembers),
+	(
+		Scope(
+			("Scaled", "Scaled types", "Scaled", "Scaled types", "*", "* types", "*", "* types"),
+			("text", "Text", "byte", "Byte", "other", "Other", "factor", "Number")
+		),
+		KnownTypes.NoMembers
+	)
+)
 constant Scaling = Overloads(Scaler)
-constant LabelsParameters = Scope(("Labels", "Labels types", "Labels", "Labels types"), ("", "", "label,count", "Numbers,Number"))
-constant Labeler = KnownTypes(List(Text) + "Labeler", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Labels", "Labels"), ("Numbers", "List(Numbers)")).Owned("Labeler"), List(Scope) + LabelsParameters)
+constant labelsParameters = Scope(("Labels", "Labels types", "Labels", "Labels types"), ("", "", "label,count", "Numbers,Number"))
+constant Labeler = KnownTypes(List(Text) + "Labeler", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Labels", "Labels"), ("Numbers", "List(Numbers)")).Owned("Labeler"), List(Scope) + labelsParameters)
 constant Labeling = Overloads(Labeler)
 constant LabelInference = TypeInference(Labeler, List(Scope) + KnownTypes.NoMembers)
-constant LabelsCall = Parser(Tokenizer("Labels((1, 0), 2)").Tokens).Parse
+constant labelsCall = Parser(Tokenizer("Labels((1, 0), 2)").Tokens).Parse
 constant LabelerLabels = Node(NodeKind.Member, "Labels", Node(NodeKind.Type, "Labeler"))
 constant Presets = KnownTypes(List(Text) + "Presets", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(List(Text) + "Preset", List(Text) + "Numbers").Owned("Presets"), List(Scope) + KnownTypes.NoMembers)
-constant Presetting = Overloads(Presets)
-constant PresetRead = Parser(Tokenizer("Preset(0)").Tokens).Parse
-constant ScaledRead = Parser(Tokenizer("Scaled(3)").Tokens).Parse
-constant TwinValues = Scope(List(Text) + "Values", List(Text) + "Numbers")
-constant TwinParameters = (KnownTypes.NoMembers, Scope(List(Text) + "Values", List(Text) + "count"))
-constant TwinMethods = (TwinValues.Owned("Plain"), TwinValues.Owned("Counted"))
-constant Twins = Overloads(KnownTypes(("Plain", "Counted"), KnownTypes.NoMemberPair, TwinMethods, TwinParameters))
-constant PickerParameters = ("Mixed", "Mixed types", "Chosen", "Chosen types", "Second", "Second types", "Put", "Put types", "Put", "Put types")
-constant PickerTypes = ("items", "Generics", "items", "Generics", "count,item", "Number,Generic", "item", "Generic", "number", "Number")
-constant Picker = KnownTypes("Picker", KnownTypes.NoMembers, Scope(("Mixed", "Chosen", "Second"), ("Generics", "Generic", "Generic")), Scope(PickerParameters, PickerTypes))
+constant presetting = Overloads(Presets)
+constant presetRead = Parser(Tokenizer("Preset(0)").Tokens).Parse
+constant scaledRead = Parser(Tokenizer("Scaled(3)").Tokens).Parse
+constant twinValues = Scope(List(Text) + "Values", List(Text) + "Numbers")
+constant twinMethods = (twinValues.Owned("Plain"), twinValues.Owned("Counted"))
+constant Twins = Overloads(KnownTypes(("Plain", "Counted"), KnownTypes.NoMemberPair, twinMethods, (KnownTypes.NoMembers, Scope(List(Text) + "Values", List(Text) + "count"))))
+constant Picker = KnownTypes(
+	"Picker",
+	KnownTypes.NoMembers,
+	Scope(("Mixed", "Chosen", "Second"), ("Generics", "Generic", "Generic")),
+	Scope(
+		("Mixed", "Mixed types", "Chosen", "Chosen types", "Second", "Second types", "Put", "Put types", "Put", "Put types"),
+		("items", "Generics", "items", "Generics", "count,item", "Number,Generic", "item", "Generic", "number", "Number")
+	)
+)
 constant Picking = Overloads(Picker)
 constant Mixing = Parser(Tokenizer("p.Mixed((1, 2))").Tokens).Parse
 constant Choosing = Parser(Tokenizer("p.Chosen((\"a\", \"b\"))").Tokens).Parse
-constant LabelsMember = Node(NodeKind.Member, "Labels", LabelsCall)
+constant labelsMember = Node(NodeKind.Member, "Labels", labelsCall)
 constant Limits = ("constant Limit = 3", "has count", "constant Limit = 4")
 constant Valued = ("Value(name Text, default Number) Text", "\tname", "Value(name Text, default Text) Text", "\tname")
 constant Clashing = "A:line 3: OverloadsNeedDifferentParameterNames: Value(name, default) like line 1"
-constant ListToText = KnownTypes(List(Text) + "List", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(List(Text) + "to", List(Text) + "Text"), List(Scope) + KnownTypes.NoMembers)
-constant DefaultNames = ("from", "from types", "from", "from types", "b default", "Get", "Get types", "Get", "Get types", "Get count default")
-constant DefaultTypes = ("text", "Text", "a,b", "Number,Number", "0", "x,b", "Number,Number", "count", "Number", "1")
-constant Defaulted = Overloads(KnownTypes(List(Text) + "D", List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(DefaultNames, DefaultTypes)))
+constant listToText = KnownTypes(List(Text) + "List", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(List(Text) + "to", List(Text) + "Text"), List(Scope) + KnownTypes.NoMembers)
+constant defaultNames = ("from", "from types", "from", "from types", "b default", "Get", "Get types", "Get", "Get types", "Get count default")
+constant defaultTypes = ("text", "Text", "a,b", "Number,Number", "0", "x,b", "Number,Number", "count", "Number", "1")
+constant Defaulted = Overloads(KnownTypes(List(Text) + "D", List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(defaultNames, defaultTypes)))
 constant ScalerInference = TypeInference(Scaler, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Scalers = Scope(List(Text) + "scaler", List(Text) + "Scaler")
-constant Unfitted = "NoOverloadFits: Scaler.Scaled got Scaler"
+constant unfitted = "NoOverloadFits: Scaler.Scaled got Scaler"
 constant Rescaled = Parser(Tokenizer("scaler.Scaled(scaler)").Tokens).Parse
 constant Renamed = Parser(Tokenizer("scaler.Scaled(scaler, factor = 2)").Tokens).Parse
-constant ScaledOnce = Parser(Tokenizer("scaler.Scaled(1)").Tokens).Parse
-constant ScaledTwice = Parser(Tokenizer("scaler.Scaled(1, 2)").Tokens).Parse
-constant Relabeled = Scope(("Labels", "Labels", "X"), ("Numbers", "List(Numbers)", "Number"))
-constant SecondCall = Parser(Tokenizer("q.Second(1, \"a\")").Tokens).Parse
+constant scaledOnce = Parser(Tokenizer("scaler.Scaled(1)").Tokens).Parse
+constant scaledTwice = Parser(Tokenizer("scaler.Scaled(1, 2)").Tokens).Parse
+constant relabeled = Scope(("Labels", "Labels", "X"), ("Numbers", "List(Numbers)", "Number"))
+constant secondCall = Parser(Tokenizer("q.Second(1, \"a\")").Tokens).Parse
 Chosen(owner Text, method Text, argumentTypes Texts) Number
 	Scaling.Chosen("Scaler", "Scaled", List(Text) + "Text") is 0
 	Scaling.Chosen("Scaler", "Scaled", List(Text) + "Number") is 1
@@ -119,21 +134,21 @@ Converts(argument Text, declared Text) Boolean
 	Scaling.Converts("Byte", "Number")
 	Overloads(TypeInference.Colors.types).Converts("ColorValue", "Color")
 	Scaling.Converts("Text", "Number") is false
-	Overloads(ListToText).Converts("Texts", "Text") is false
+	Overloads(listToText).Converts("Texts", "Text") is false
 	Overloads(TypeInference.Colors.types).Converts("Color", "ColorValue")
-	Presetting.CheckIndex(Node(NodeKind.Member, "Preset", PresetRead), Presets.methods(0)) is ""
+	presetting.CheckIndex(Node(NodeKind.Member, "Preset", presetRead), Presets.methods(0)) is ""
 	if declared is "Generic" or types.ValueOf(declared) is argument or types.ValueOf(argument) is declared
 		return true
 	converter = TypeInference(types, List(Scope)).Converter(argument, declared)
 	converter is "from" or converter is "to" and ListFits(types).Elements(argument).Length is 0
 CheckReturn(node Node, inference TypeInference, scope Scope, current Scope) Text
-	Labeling.CheckReturn(LabelsCall, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)) is "List(Numbers)"
+	Labeling.CheckReturn(labelsCall, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)) is "List(Numbers)"
 	Labeling.CheckReturn(TypeInference.Labels, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)) is "Numbers"
-	Scaling.CheckReturn(LabelsCall, LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
-	Labeling.CheckReturn(LabelsMember, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)) is "Numbers"
+	Scaling.CheckReturn(labelsCall, LabelInference, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Labeling.CheckReturn(labelsMember, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)) is "Numbers"
 	Scaling.CheckReturn(Node(NodeKind.Call, "Scaled"), LabelInference, KnownTypes.NoMembers, Scaler.methods(0)) is ""
-	Labeling.CheckReturn(LabelsCall, LabelInference, KnownTypes.NoMembers, Relabeled) is ""
-	Presetting.CheckReturn(PresetRead, LabelInference, KnownTypes.NoMembers, Presets.methods(0)) is "Number"
+	Labeling.CheckReturn(labelsCall, LabelInference, KnownTypes.NoMembers, relabeled) is ""
+	presetting.CheckReturn(presetRead, LabelInference, KnownTypes.NoMembers, Presets.methods(0)) is "Number"
 	if ConstantCalls(inference).IsConstructor(node, scope, current) and current.TypeOf(node.text) is not ""
 		return node.text
 	position = types.Index(current.owner)
@@ -141,13 +156,13 @@ CheckReturn(node Node, inference TypeInference, scope Scope, current Scope) Text
 		return CheckIndex(node, current)
 	current.TypeAt(node.text, Chosen(types.names(position), node.text, Arguments(node, inference, scope, current)))
 CheckIndex(node Node, current Scope) Text
-	Presetting.CheckIndex(PresetRead, Presets.methods(0)) is "Number"
-	Presetting.CheckIndex(Node(NodeKind.Call, "Preset"), Presets.methods(0)) is ""
-	Presetting.CheckIndex(Parser(Tokenizer("Other(0)").Tokens).Parse, Presets.methods(0)) is ""
-	Presetting.CheckIndex(PresetRead, KnownTypes.NoMembers) is ""
-	Labeling.CheckIndex(LabelsCall, Labeler.methods(0)) is ""
-	Labeling.CheckIndex(LabelsMember, Labeler.methods(0)) is ""
-	Scaling.CheckIndex(ScaledRead, Scaler.methods(0)) is ""
+	presetting.CheckIndex(presetRead, Presets.methods(0)) is "Number"
+	presetting.CheckIndex(Node(NodeKind.Call, "Preset"), Presets.methods(0)) is ""
+	presetting.CheckIndex(Parser(Tokenizer("Other(0)").Tokens).Parse, Presets.methods(0)) is ""
+	presetting.CheckIndex(presetRead, KnownTypes.NoMembers) is ""
+	Labeling.CheckIndex(labelsCall, Labeler.methods(0)) is ""
+	Labeling.CheckIndex(labelsMember, Labeler.methods(0)) is ""
+	Scaling.CheckIndex(scaledRead, Scaler.methods(0)) is ""
 	position = types.Index(current.owner)
 	if position < 0 or node.Kind is not NodeKind.Call or node.children.Length is not 1
 		return ""
@@ -155,13 +170,13 @@ CheckIndex(node Node, current Scope) Text
 	isPlain = types.ParameterScope(types.names(position)).TypeOf(node.text) is ""
 	returned is not "" and isPlain then types.ElementType(returned) else ""
 Unfit(call Node, instance Text, method Text, arguments Texts) Text
-	Scaling.Unfit(Rescaled, "Scaler", "Scaled", List(Text) + "Scaler") is Unfitted
-	Scaling.Unfit(ScaledOnce, "Scaler", "Scaled", List(Text) + "Number") is ""
-	Scaling.Unfit(ScaledTwice, "Scaler", "Scaled", ("Number", "Number")).EndsWith("Number, Number")
+	Scaling.Unfit(Rescaled, "Scaler", "Scaled", List(Text) + "Scaler") is unfitted
+	Scaling.Unfit(scaledOnce, "Scaler", "Scaled", List(Text) + "Number") is ""
+	Scaling.Unfit(scaledTwice, "Scaler", "Scaled", ("Number", "Number")).EndsWith("Number, Number")
 	Scaling.Unfit(Rescaled, "Scaler", "Missing", List(Text) + "Scaler") is ""
 	Scaling.Unfit(Renamed, "Scaler", "Scaled", ("Scaler", "Number")) is ""
-	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", List(Text) + "Number").StartsWith("IndexOrList")
-	ListFits.Sorts.Unfit(ScaledRead, "Sorter", "Sorted", List(Text) + "Number").EndsWith(ListFits.Ambiguous)
+	ListFits.Sorts.Unfit(scaledRead, "Sorter", "Sorted", List(Text) + "Number").StartsWith("IndexOrList")
+	ListFits.Sorts.Unfit(scaledRead, "Sorter", "Sorted", List(Text) + "Number").EndsWith(ListFits.Ambiguous)
 	isOverloaded = types.ParameterScope(instance).Count(method) > 1
 	isNamed = call.children.Length > 0 and call.children.Last.Kind is NodeKind.Reassignment
 	if isOverloaded is false or isNamed or Chosen(instance, method, arguments) >= 0
@@ -172,11 +187,11 @@ Unfit(call Node, instance Text, method Text, arguments Texts) Text
 		return "IndexOrListIsAmbiguous: " + target + reason
 	"NoOverloadFits: " + target + " got " + Text.Combine(arguments, ", ")
 Arguments(node Node, inference TypeInference, scope Scope, current Scope) Texts
-	Labeling.Arguments(LabelsMember, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)).Length is 0
+	Labeling.Arguments(labelsMember, LabelInference, KnownTypes.NoMembers, Labeler.methods(0)).Length is 0
 	Picking.Infer(Node(NodeKind.Identifier, "value"), "A", List(Text)) is "A"
 	Picking.Infer(Mixing, "A", List(Text) + "Numbers") is "Unknown"
 	Scaling.Unfit(Node(NodeKind.Call, "Scaled"), "Scaler", "Scaled", List(Text)).StartsWith("No")
-	Picking.Infer(SecondCall, "Picker", ("Number", "Text")) is "Text"
+	Picking.Infer(secondCall, "Picker", ("Number", "Text")) is "Text"
 	for Range(node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then 1 else 0, node.children.Length)
 		inference.TypeOf(node.children(value), scope, current)
 Infer(node Node, instanceType Text, arguments Texts) Text
@@ -209,7 +224,7 @@ Ambiguities(path Text, lines Texts) Texts
 	Scaling.Ambiguities("A", Valued) is (Clashing)
 	Scaling.Ambiguities("A", ("to Text", "\t\"a\"", "to Number", "\t1")).Length is 0
 	Scaling.Ambiguities("A", Limits) is ("A:line 3: NameAlreadyDeclared: Limit like line 1")
-	Twins.CheckIndex(Parser(Tokenizer("Values(2)").Tokens).Parse, TwinMethods(1)) is ""
+	Twins.CheckIndex(Parser(Tokenizer("Values(2)").Tokens).Parse, twinMethods(1)) is ""
 	signatures = Signatures(lines)
 	for signatures
 		if value is not "" and signatures.Index(value) < index

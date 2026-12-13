@@ -1,6 +1,6 @@
 has selection Text = ""
-constant SumEvents = ("$Hit Strict/Examples/Sum|1", "$Use Strict/Examples/Sum|1|b|5", "$Set Strict/Examples/Sum|1|a|7")
-constant Events = SumEvents + SumEvents + ("$Hit Sum|2", "$Result Sum|2|1", "$Hit Sum|2", "$Result Sum|2|2")
+constant sumEvents = ("$Hit Strict/Examples/Sum|1", "$Use Strict/Examples/Sum|1|b|5", "$Set Strict/Examples/Sum|1|a|7")
+constant Events = sumEvents + sumEvents + ("$Hit Sum|2", "$Result Sum|2|1", "$Hit Sum|2", "$Result Sum|2|2")
 constant Operators = ("+", "-", "*", "/", "%", "^", Keyword.Is, Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor, "to", "in", Keyword.Then, Keyword.Else, "=", ">", "<", ">=", "<=", ",", "(")
 constant Summed = "\nUse|b|5"
 Run(path Text, root Text) Number

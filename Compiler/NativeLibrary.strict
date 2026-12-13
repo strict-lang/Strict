@@ -3,12 +3,12 @@ has LibraryBuilder
 has cpu = "native"
 constant Adding = NativeLibrary(NativeSources.Adding)
 constant Failing = "clang failed for obj/output/Cut.o: no"
-constant NoObject = "clang failed for obj/output/No" + Platform.ObjectExtension(Platform.Current)
+constant noObject = "clang failed for obj/output/No" + Platform.ObjectExtension(Platform.Current)
 constant RandomSuffixRange = 999999
-constant HasEmcc = Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc") is not ""
-constant Unwebbed = "a web object needs emcc (Tools/emsdk)"
-constant Webbed = Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "")
-constant WebObject = "Examples/NativeAdd/native/Adder.web.o"
+constant hasEmcc = Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc") is not ""
+constant unwebbed = "a web object needs emcc (Tools/emsdk)"
+constant webbed = Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "")
+constant webObject = "Examples/NativeAdd/native/Adder.web.o"
 constant AdderObject = "Examples/NativeAdd/native/Adder" + Platform.ObjectExtension(Platform.Current)
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
@@ -40,9 +40,9 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 		built = value is "" then compiled(missing.Index(files(index))) else value
 		built.StartsWith("Built ") then built.Substring(6) else built
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
-	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(NoObject)
-	HasEmcc is false and Skipped.IsLogged(Unwebbed) or Webbed.First.EndsWith("/Adder.web.o")
-	HasEmcc is false and Skipped.IsLogged(Unwebbed) or File(WebObject).ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
+	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(noObject)
+	hasEmcc is false and Skipped.IsLogged(unwebbed) or webbed.First.EndsWith("/Adder.web.o")
+	hasEmcc is false and Skipped.IsLogged(unwebbed) or File(webObject).ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
 	if files.Length is 0
 		return List(Text)
 	suffix = "." + RandomSuffixRange.Random.Floor + ".o"

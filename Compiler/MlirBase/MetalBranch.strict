@@ -7,7 +7,7 @@ constant Body = ("%3 = icmp sgt i64 %0, 4", "br i1 %3, label %4, label %6", "4:"
 constant Labels = ("%2", "%4", "%6")
 constant Branching = MetalBranch(Body, Labels, 1, true, true)
 constant Casting = "%3 = select i1 %2, ptr addrspacecast (ptr addrspace(3) @s to ptr), ptr null"
-constant Switching = ("switch", "i64", "%0", "label", "%6", "[")
+constant switching = ("switch", "i64", "%0", "label", "%6", "[")
 constant Branched = "if (v3) { strict_block = 1; continue; } else { v7_in = ((long)2); strict_block = 2; continue; }"
 Translated Text
 	Branching.Translated is Branched
@@ -74,7 +74,7 @@ Terminator Text
 		return "return " + MetalValue(words.Last).Operand(words(1)) + ";"
 	isVoid then "return;" else "return {};"
 Switch(words Texts) Text
-	MetalBranch(Body, Labels, 4, true, true).Switch(Switching).StartsWith("if (v0 == ((long)16))")
+	MetalBranch(Body, Labels, 4, true, true).Switch(switching).StartsWith("if (v0 == ((long)16))")
 	mutable cases = ""
 	mutable next = at + 1
 	for body.Slice(at + 1, body.Length - at - 1)

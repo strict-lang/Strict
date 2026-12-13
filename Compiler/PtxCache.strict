@@ -4,8 +4,8 @@ constant Single = PtxCache("obj/output/Single")
 constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
 constant Reducing = PtxCache("obj/output/Reducing")
 constant Known = PtxCache("obj/output/Known")
-constant Unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
-constant Combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
+constant unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
+constant combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
 constant Quoted = "module {\n  \"" + GpuEmit.Marker + "\"\n"
 constant Pruning = " --symbol-dce --mlir-disable-threading -o "
@@ -64,7 +64,7 @@ Build(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Texts
 	isCached then Remember(key, built) else built
 Keep(tools Toolchain, kept Text) Text
 	PtxCache("obj/output/missing").Keep(DeviceBuild.Missing.tools, "A").StartsWith("mlir-opt failed")
-	Reducing.Save(".gpu.mlir", Combining + "\n// changed") is not Error
+	Reducing.Save(".gpu.mlir", combining + "\n// changed") is not Error
 	Reducing.Keep(DeviceBuild.Local.tools, "") is ""
 	Reducing.Read(".gpu.kept.mlir").IndexOf("// changed") is -1
 	Reducing.Read(".gpu.kept.mlir").IndexOf("@strict_device_thread_index") > 0
@@ -83,7 +83,7 @@ Fingerprint(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Text
 Share(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	Known.Save((".ptx", ".shared.mlir"), ("// known", Fingerprint("x", false, DeviceBuild.Missing, ""))) is not Error
 	Known.Share("x", false, DeviceBuild.Missing) is ("// known")
-	Known.Share("y", false, Unwritable) is Error("DirectoryNotCreated")
+	Known.Share("y", false, unwritable) is Error("DirectoryNotCreated")
 	direct = Fingerprint(device, isTiling, builder, "")
 	isReady = builder.isShipped is false or File(base + ".fatbin").Exists
 	known = isReady then Previous(direct, isTiling, ".shared.mlir") else List(Text)

@@ -4,13 +4,13 @@ has values Scope
 has known KnownTypes
 constant Operators = ("+", "-", "*", "/", "%", Keyword.And, Keyword.Or, Keyword.Xor, Keyword.Is)
 constant Counting = SuggestionCalls("Count", HeaderTokens(Tokenizer("Doubled(times Number) Count").Tokens), Scope(("times", "start"), ("Number", "Count")), KnownTypes.Sample)
-constant Naming = SuggestionCalls("Count", HeaderTokens(Tokenizer("Named(first Text) Text").Tokens), Scope(("first", "last"), ("Text", "Text")), KnownTypes.Sample)
+constant naming = SuggestionCalls("Count", HeaderTokens(Tokenizer("Named(first Text) Text").Tokens), Scope(("first", "last"), ("Text", "Text")), KnownTypes.Sample)
 constant Checking = SuggestionCalls("Count", HeaderTokens(Tokenizer("IsBig(size Number) Boolean").Tokens), Scope("size", "Number"), KnownTypes.Sample)
 constant Plus = KnownTypes(List(Text) + "Number", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope("+", "Number"), List(Scope) + Scope(("+", "+ types"), ("other", "Number")))
 constant Adding = SuggestionCalls("A", HeaderTokens(Tokenizer("Add(a Number, b Number) Number").Tokens), Scope(("a", "b"), ("Number", "Number")), Plus)
-constant Mixing = SuggestionCalls("Count", Naming.header, Scope(("first", "count"), ("Text", "Number")), KnownTypes.Sample)
-constant Sizing = SuggestionCalls("Count", HeaderTokens(Tokenizer("Size(first Text) Number").Tokens), Naming.values, KnownTypes.Sample)
-constant Flagging = SuggestionCalls("Count", Checking.header, Mixing.values, KnownTypes.Sample)
+constant Mixing = SuggestionCalls("Count", naming.header, Scope(("first", "count"), ("Text", "Number")), KnownTypes.Sample)
+constant Sizing = SuggestionCalls("Count", HeaderTokens(Tokenizer("Size(first Text) Number").Tokens), naming.values, KnownTypes.Sample)
+constant flagging = SuggestionCalls("Count", Checking.header, Mixing.values, KnownTypes.Sample)
 constant Texting = SuggestionCalls("A", HeaderTokens(Tokenizer("Add(a Number) Text").Tokens), Adding.values, Plus)
 constant Many = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70".Split(" ")
 constant None = KnownTypes.NoMembers
@@ -80,13 +80,13 @@ Candidates Texts
 	Unique(found + Binary + Calls(false) + Compared)
 Binary Texts
 	Adding.Binary is ("a + a", "a + b", "b + a", "b + b") and Counting.Binary.Length is 0
-	Naming.Binary is ("first + first", "first + last", "last + first", "last + last")
+	naming.Binary is ("first + first", "first + last", "last + first", "last + last")
 	mutable found = List(Mutable(Text))
 	for values.names
 		found = found + Operations(value, values.types(index)) + Join(value, values.types(index))
 	found
 Join(left Text, type Text) Texts
-	Naming.Join("first", "Text") is ("first + first", "first + last")
+	naming.Join("first", "Text") is ("first + first", "first + last")
 	Counting.Join("times", "Number").Length is 0
 	Sizing.Join("first", "Text").Length is 0 and Mixing.Join("first", "Text") is ("first + first")
 	if type is not "Text" or header.ReturnType is not "Text"
@@ -96,7 +96,7 @@ Join(left Text, type Text) Texts
 			left + " + " + value
 Compared Texts
 	Checking.Compared is ("size % 2 is 0", "size is 0", "size > 0") and Counting.Compared.Length is 0
-	Flagging.Compared is ("count % 2 is 0", "count is 0", "count > 0")
+	flagging.Compared is ("count % 2 is 0", "count is 0", "count > 0")
 	if header.ReturnType is not "Boolean"
 		return List(Text)
 	mutable found = List(Mutable(Text))

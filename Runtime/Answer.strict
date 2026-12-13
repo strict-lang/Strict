@@ -20,7 +20,7 @@ constant Boxed = TypeEntry("Strict/obj/Own(Passing)", List(MemberEntry), List(Me
 constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Warm = Answer(0, Known, emission = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v"))))
 constant Logging = Answer(Character, inferred = InferenceCache.Logged)
-constant LoggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write(message to Text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
+constant loggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write(message to Text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
 Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
@@ -116,8 +116,8 @@ Sign(path Text) Text slow
 	IsDeclared(path, lines) then KeptInference.Empty.Signature(lines) else ""
 IsDeclared(path Text, lines Texts) Boolean
 	Character.IsDeclared("./Number.strict", "Go Number") is false
-	Logging.IsDeclared("./Logger.strict", LoggerLines)
-	Logging.IsDeclared("./Logger.strict", LoggerLines.Slice(0, 3) + "Capture(isCapturing Boolean) Number slow") is false
+	Logging.IsDeclared("./Logger.strict", loggerLines)
+	Logging.IsDeclared("./Logger.strict", loggerLines.Slice(0, 3) + "Capture(isCapturing Boolean) Number slow") is false
 	types = inferred.Result.joined.types
 	shape = TypeShape(lines)
 	found = types.MethodsOf(ResolveCheck.TypeName(path))

@@ -10,15 +10,15 @@ constant Ended = (InstructionEntry.Jump(InstructionType.LoopEnd, 4), Instruction
 constant Advancing = MethodEntry("Advance", List(MemberEntry) + Start, "Strict/Swarm", Seeded + Counted + (Current, Advanced, Back) + Ended)
 constant Swarm = TypeEntry("Strict/Swarm", GivenSlot.Swarm.members, (GivenSlot.Living, GivenSlot.Advancing, Advancing))
 constant Types = (StepFacts.Maker, Swarm)
-constant Handing = HandBack(EmitFunction(Types, Swarm, Advancing), 5)
+constant handing = HandBack(EmitFunction(Types, Swarm, Advancing), 5)
 constant Twice = MethodEntry(Advancing, instructions = Seeded + Counted + (Current, Advanced, Back, Current) + Ended)
 constant Fresh = InstructionEntry.Invoke(0, ("Strict/Swarm", "Other", "Strict/Swarm"), List(Number), -1)
-constant Unseeded = MethodEntry(Advancing, instructions = (Fresh, Seeded(1)) + Counted + (Current, Advanced, Back) + Ended)
+constant unseeded = MethodEntry(Advancing, instructions = (Fresh, Seeded(1)) + Counted + (Current, Advanced, Back) + Ended)
 Local Text
-	Handing.Local is "current"
+	handing.Local is "current"
 	HandBack(EmitFunction(Types, Swarm, Twice), 5).Local is ""
-	HandBack(EmitFunction(Types, Swarm, Unseeded), 5).Local is ""
-	HandBack(Handing.function, 4).Local is ""
+	HandBack(EmitFunction(Types, Swarm, unseeded), 5).Local is ""
+	HandBack(handing.function, 4).Local is ""
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke or Loop < 0
 		return ""
@@ -29,15 +29,15 @@ Local Text
 	isBack = isStore then next.texts(0) is name else false
 	isBack and Loads(name) is 1 and IsSeeded(name) and given.HasOwner(position) is false then name else ""
 Loop Number
-	Handing.Loop is 3
-	HandBack(Handing.function, 1).Loop is -1
+	handing.Loop is 3
+	HandBack(handing.function, 1).Loop is -1
 	mutable begin = Number.NotFound
 	for function.method.instructions
 		isLoop = value.kind is InstructionType.LoopBegin and index < position
 		begin = (isLoop then function.method.LoopEndOf(index) > position else false) then index else begin
 	begin
 Loads(name Text) Number
-	Handing.Loads("current") is 1
+	handing.Loads("current") is 1
 	HandBack(EmitFunction(Types, Swarm, Twice), 5).Loads("current") is 2
 	steps = function.method.instructions
 	mutable loads = 0
@@ -46,35 +46,35 @@ Loads(name Text) Number
 		loads = isLoad then loads + 1 else loads
 	loads
 IsSeeded(name Text) Boolean
-	Handing.IsSeeded("current")
-	HandBack(EmitFunction(Types, Swarm, Unseeded), 5).IsSeeded("current") is false
+	handing.IsSeeded("current")
+	HandBack(EmitFunction(Types, Swarm, unseeded), 5).IsSeeded("current") is false
 	for function.method.instructions
 		isStored = value.kind is InstructionType.StoreRegisterToVariable then value.texts(0) is name else false
 		if isStored and Source(index) is not position and Seed(index) is ""
 			return false
 	true
 Source(at Number) Number
-	Handing.Source(6) is 5
-	Handing.Source(1) is 0
+	handing.Source(6) is 5
+	handing.Source(1) is 0
 	KindFacts(function).Writer(at, function.method.instructions(at).payload(0))
 Seed(at Number) Text
-	Handing.Seed(1) is "start"
-	Handing.Seed(6) is ""
+	handing.Seed(1) is "start"
+	handing.Seed(6) is ""
 	writer = Source(at)
 	loaded = writer < 0 then function.method.instructions(at) else function.method.instructions(writer)
 	name = loaded.kind is InstructionType.LoadVariableToRegister then loaded.texts(0) else ""
 	name is in function.method.ParameterNames then name else ""
 Seeds Texts
-	Handing.Seeds is List(Text) + "start"
+	handing.Seeds is List(Text) + "start"
 	for function.method.instructions
 		isStored = value.kind is InstructionType.StoreRegisterToVariable then value.texts(0) is Local else false
 		if isStored and Seed(index) is not ""
 			Seed(index)
 Hand Texts
-	Handing.Hand.Last is "    func.call @strict_struct_destine(%t5hc) : (f64) -> ()"
-	Handing.Hand(1) is "    %t5hu = func.call @strict_rc_unshared(%t5ho) : (f64) -> i1"
-	Handing.Hand(3) is "    %t5hn0 = arith.cmpf une, %t5ho, %t5hs0 : f64"
-	HandBack(Handing.function, 4).Hand.Length is 0
+	handing.Hand.Last is "    func.call @strict_struct_destine(%t5hc) : (f64) -> ()"
+	handing.Hand(1) is "    %t5hu = func.call @strict_rc_unshared(%t5ho) : (f64) -> i1"
+	handing.Hand(3) is "    %t5hn0 = arith.cmpf une, %t5ho, %t5hs0 : f64"
+	HandBack(handing.function, 4).Hand.Length is 0
 	if Local is ""
 		return List(Text)
 	temp = "%t" + position + "h"
@@ -85,7 +85,7 @@ Hand Texts
 	destined = "    func.call @strict_struct_destine(" + temp + "c) : (f64) -> ()"
 	(List(Text) + function.Load(temp + "o", "%v_" + Local) + unshared) + Guards(seeds) + (chosen, destined)
 Guards(seeds Texts) Texts
-	Handing.Guards(List(Text) + "start").Last is "    %t5ha0 = arith.andi %t5hu, %t5hn0 : i1"
+	handing.Guards(List(Text) + "start").Last is "    %t5ha0 = arith.andi %t5hu, %t5hn0 : i1"
 	temp = "%t" + position + "h"
 	mutable lines = List(Text)
 	for seeds

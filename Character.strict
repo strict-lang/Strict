@@ -6,7 +6,7 @@ constant LowercaseA = 97
 constant LowercaseZ = 122
 constant UppercaseA = 65
 constant UppercaseZ = 90
-constant CaseOffset = 32
+constant caseOffset = 32
 constant Space = 32
 constant Quote = 34
 constant Backslash = 92
@@ -38,10 +38,10 @@ Upper Character
 	Character("A").Upper is "A"
 	Character("z").Upper is "Z"
 	Character("{").Upper is "{"
-	number is in Range(LowercaseA, LowercaseZ + 1) then Character(number - CaseOffset) else value
+	number is in Range(LowercaseA, LowercaseZ + 1) then Character(number - caseOffset) else value
 Lower Character
 	Character("A").Lower is "a"
 	Character("a").Lower is "a"
 	Character("Z").Lower is "z"
 	Character("[").Lower is "["
-	number is in Range(UppercaseA, UppercaseZ + 1) then Character(number + CaseOffset) else value
+	number is in Range(UppercaseA, UppercaseZ + 1) then Character(number + caseOffset) else value

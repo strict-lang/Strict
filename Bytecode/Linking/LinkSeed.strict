@@ -1,7 +1,7 @@
 has linker Linker
 constant Sample = LinkSeed(Linker(Linker.Knowing, covered = LinkFresh.CoveredByType(Linker.Knowing.Known)))
-constant HelloLog = InstructionEntry.Invoke(0, ("Strict/Bytecode/HelloLogger", "Log", "None"), List(Number), -1)
-constant Called = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", HelloLog))
+constant helloLog = InstructionEntry.Invoke(0, ("Strict/Bytecode/HelloLogger", "Log", "None"), List(Number), -1)
+constant Called = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", helloLog))
 Seed(entries List(TypeEntry), signatures Texts) LinkRound
 	LinkSeed(Linker.Sample).Seed(Linker.Go, List(Text)).entries.Length is 1
 	LinkSeed(Linker.Knowing).Seed(Called, List(Text)).entries.Length is 2

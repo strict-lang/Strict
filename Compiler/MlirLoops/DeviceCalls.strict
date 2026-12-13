@@ -5,7 +5,7 @@ constant Twice = DeviceCalls(StepFacts.Doubling, 4, StepFacts.Twicing)
 constant Twicing = Twice.function.method.instructions(4)
 constant Flooring = DeviceCalls(GpuCheck.Floored, 1, GpuCheck.Floored)
 constant Rounding = InstructionEntry.Invoke(1, ("Strict/Float8", "from", "Strict/Float8", "number"), List(Number) + 0, -1)
-constant TurnsMade = MethodEntry(
+constant turnsMade = MethodEntry(
 	"from",
 	(
 		MemberEntry("turns", "Strict/Number", List(InstructionEntry), false),
@@ -14,7 +14,7 @@ constant TurnsMade = MethodEntry(
 	"Strict/Angle",
 	(InstructionEntry.LoadNumber(0, 3), InstructionEntry.Return(0))
 )
-constant Angle = TypeEntry("Strict/Angle", List(MemberEntry) + MemberEntry("degrees", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + TurnsMade)
+constant Angle = TypeEntry("Strict/Angle", List(MemberEntry) + MemberEntry("degrees", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + turnsMade)
 constant Turning = InstructionEntry.Invoke(1, ("Strict/Angle", "from", "Strict/Angle", "turns", "extra"), (0, 0), -1)
 constant Turned = DeviceCalls(
 	EmitFunction(

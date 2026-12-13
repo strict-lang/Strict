@@ -36,7 +36,7 @@ constant Compared = WholeText(
 	)
 )
 constant Wide = WholeText(EmitFunction(Types, Lined, MethodEntry("Wide", At + At + At + At, "Strict/Number", Coding.instructions)))
-constant SampleKinds = WholeKinds(Sample.function)
+constant sampleKinds = WholeKinds(Sample.function)
 Read(statements WholeStatements, entry InstructionEntry) Texts
 	Sample.Read(Reading, Picked(0)).First is "    %t4p = llvm.load %v_letters : !llvm.ptr -> !llvm.ptr"
 	Sample.Read(Reading, Picked(0))(6) is "    %t4e = arith.cmpi uge, %t4i, %t4m : i64"
@@ -59,7 +59,7 @@ Byte(statements WholeStatements) Texts
 	byte = values.Line("b", "llvm.load " + statements.Temp("s") + " : !llvm.ptr -> i8")
 	safe + slot + byte + values.Line("c", "arith.extui " + statements.Temp("b") + " : i8 to i64")
 Sizes(statements WholeStatements) Texts
-	SampleKinds.Kind(InstructionEntry.Invoke(1, ("Strict/Text", "Trim", "Strict/Text"), List(Number), 0)) is ""
+	sampleKinds.Kind(InstructionEntry.Invoke(1, ("Strict/Text", "Trim", "Strict/Text"), List(Number), 0)) is ""
 	Sample.Sizes(Reading).First is "    %t4q = llvm.getelementptr %t4p[1] : (!llvm.ptr) -> !llvm.ptr, i64"
 	Sample.Sizes(Reading).Last is "    %t4d = llvm.inttoptr %t4a : i64 to !llvm.ptr"
 	values = WholeValues(statements.position)

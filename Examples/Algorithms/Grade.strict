@@ -1,20 +1,20 @@
 has score Number
-constant MinimumA = 90
-constant MinimumB = 80
-constant MinimumPass = 60
+constant minimumA = 90
+constant minimumB = 80
+constant minimumPass = 60
 Letter Text
 	Grade(95).Letter is "A"
 	Grade(85).Letter is "B"
 	Grade(50).Letter is "F"
-	if score > MinimumA
+	if score > minimumA
 		return "A"
-	else if score > MinimumB
+	else if score > minimumB
 		return "B"
 	"F"
 IsPassed Boolean
 	Grade(95).IsPassed
 	Grade(50).IsPassed is false
-	if score > MinimumPass
+	if score > minimumPass
 		return true
 	else
 		return false

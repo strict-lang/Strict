@@ -9,7 +9,7 @@ constant SafeCounter = EmitFunction(EmitModule.Counters.Functions.First, safeCal
 constant Safe = EmissionCache(EmitModule.Counters, List(EmitFunction) + SafeCounter, List(Text))
 constant Noted = EmissionCache(EmitModule(EmitModule.Counters, memory = EmissionMemory.Empty.Remember("|keys", "a")), EmitModule.Counters.Functions, List(Text))
 constant Counter = EmitModule.Counters.types.First
-constant Spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModule.Counters.types + UsedTypes.Spare), EmitModule.Counters.Functions, List(Text))
+constant spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModule.Counters.types + UsedTypes.Spare), EmitModule.Counters.Functions, List(Text))
 constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
@@ -122,7 +122,7 @@ Share(compiler Text) Text
 	Counting.Share("a").Length > 0
 	Counting.Share("a") is not Counting.Share("b")
 	Safe.Share("a") is Counting.Share("a")
-	Spared.Share("a") is Counting.Share("a")
+	spared.Share("a") is Counting.Share("a")
 	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
 	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
 	mutable sum = Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))

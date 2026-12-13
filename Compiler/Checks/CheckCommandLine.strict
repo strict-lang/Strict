@@ -3,19 +3,19 @@ constant NativeOnly = ("IsVm Boolean", "\tNativeOnly.IsVm", "\tProcess.Current.e
 constant Good = ("has number", "Twice Number", "\tGood(2).Twice is 4", "\tnumber * 2")
 constant Long = "\tnumber * 2 + 0 * 1111111111 + 0 * 2222222222 + 0 * 3333333333 + 0 * 4444444444 + 0 * 5555555555 + 0 * 66"
 constant Bad = ("has number", "Twice Number", "\tBad(2).Twice is 4", Long)
-constant Shadowing = ("has logger", "Run", "\tlogger.Log(1)")
+constant shadowing = ("has logger", "Run", "\tlogger.Log(1)")
 constant Listing = List(Text) + "logger.Log(Json(\"[1, 2]\").Values to Text)"
 constant SquareSum = ("has number", "Result Number", "\tSquareSum(3).Result is 14", "\tfor Range(1, number + 1)", "\t\tvalue * value")
 constant Squaring = List(Text) + "logger.Log(\"=\" + SquareSum(3).Result)"
-constant BuildSeconds = 120
+constant buildSeconds = 120
 Run Number
 	folder = "Examples/CommandLineCheck" + 1000000.Random.Floor
 	outside = Directory.Temporary + "/CommandLineCheck" + 1000000.Random.Floor
 	Prepare(folder, outside)
-	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/NativeOnly.strict", BuildSeconds)
-	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", BuildSeconds)
-	listed = Process.RunTool(CheckTests.Tool, "run " + folder + "/Scripts/Listing.strict", BuildSeconds)
-	squared = Process.RunTool(CheckTests.Tool, "run \"" + outside + "/Squaring.strict\"", BuildSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/NativeOnly.strict", buildSeconds)
+	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", buildSeconds)
+	listed = Process.RunTool(CheckTests.Tool, "run " + folder + "/Scripts/Listing.strict", buildSeconds)
+	squared = Process.RunTool(CheckTests.Tool, "run \"" + outside + "/Squaring.strict\"", buildSeconds)
 	cleaned = Directory.Delete(folder) is not Error and Directory.Delete(outside) is not Error
 	problem = Problem(built.exitCode, checked.Output, listed.Output + "\n" + squared.Output)
 	if problem is not ""
@@ -42,7 +42,7 @@ Prepare(folder Text, outside Text) slow
 	File(folder + "/NativeOnly.strict").Write(NativeOnly)
 	File(folder + "/Good.strict").Write(Good)
 	File(folder + "/Bad.strict").Write(Bad)
-	File(folder + "/Scripts/Numbers.strict").Write(Shadowing)
+	File(folder + "/Scripts/Numbers.strict").Write(shadowing)
 	File(folder + "/Scripts/Listing.strict").Write(Listing)
 	File(outside + "/SquareSum.strict").Write(SquareSum)
 	File(outside + "/Squaring.strict").Write(Squaring)

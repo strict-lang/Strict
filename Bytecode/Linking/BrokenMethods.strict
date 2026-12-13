@@ -5,17 +5,17 @@ has already Texts = List(Text)
 has chosen Texts = List(Text)
 has stamped Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Prefix = "SkippedStub"
-constant LineTag = ":line "
-constant MaxRounds = 8
-constant ZeroCode = 48
-constant NineDigit = 9
-constant DecimalBase = 10
+constant lineTag = ":line "
+constant maxRounds = 8
+constant zeroCode = 48
+constant nineDigit = 9
+constant decimalBase = 10
 constant Sample = BrokenMethods(FileCompiler(true), "A.strict")
-constant SampleLines = ("A0 Number", "	A0 is 1", "	1", "A1 Number", "	1 +", "A2 Number", "	A2 is 2", "	2")
-constant StubbedSample = ("A0 Number", "	A0 is 1", "	1", "SkippedStub3 Number", "	0", "A2 Number", "	A2 is 2", "	2")
-constant MemberLines = ("has count Number", "A0 Number", "	count", "A1 Number", "	missing")
-constant BlankLines = ("A0 Number", "	1", "", "A1 Number", "	2")
-constant UnusedError = "ResultMustBeUsed: 1 + 2 in A.strict:line 2, use"
+constant sampleLines = ("A0 Number", "	A0 is 1", "	1", "A1 Number", "	1 +", "A2 Number", "	A2 is 2", "	2")
+constant stubbedSample = ("A0 Number", "	A0 is 1", "	1", "SkippedStub3 Number", "	0", "A2 Number", "	A2 is 2", "	2")
+constant memberLines = ("has count Number", "A0 Number", "	count", "A1 Number", "	missing")
+constant blankLines = ("A0 Number", "	1", "", "A1 Number", "	2")
+constant unusedError = "ResultMustBeUsed: 1 + 2 in A.strict:line 2, use"
 Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound slow
 	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
 	source = FileCompiler.Normalize(path)
@@ -33,7 +33,7 @@ Recover(problem = "", files = List(Text), inference TypeInference = InferenceDis
 	logged = BrokenMethods(compiler, source, root, stamped = stamped).AlreadyLogged(raw, selected, current, problem)
 	BrokenMethods(compiler, source, root, logged, selected, stamped).CompileClean(raw, known)
 AlreadyLogged(raw Texts, selected Texts, current TypeInference, problem Text) Texts slow
-	Sample.AlreadyLogged(SampleLines, List(Text), InferenceDisk.Empty, "x").Length is 0
+	Sample.AlreadyLogged(sampleLines, List(Text), InferenceDisk.Empty, "x").Length is 0
 	if problem is not ""
 		return List(Text)
 	first = compiler.Problems(List(Text) + path).First
@@ -70,7 +70,7 @@ LinkStubbed(stubbed Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
 	checked = linked is Error then List(TypeEntry) else compiler.Check(linked.linker, linked.entries, path, inferred)
 	linked is Error then FileCompiler.Unlinked else LinkHomes(linked.With(checked)).Saved
 HasHealthy(lines Texts) Boolean
-	Sample.HasHealthy(SampleLines)
+	Sample.HasHealthy(sampleLines)
 	Sample.HasHealthy(List(Text) + "SkippedStub0 = 0") is false
 	shape = TypeShape(lines)
 	for lines
@@ -78,8 +78,8 @@ HasHealthy(lines Texts) Boolean
 			return true
 	false
 DropIssues(lines Texts, issues Texts, skipFirst = false) Texts slow
-	Sample.DropIssues(SampleLines, List(Text) + "A.strict:line 5: ParsingFailed: 1 +", true)(3) is "SkippedStub3 Number"
-	Sample.DropIssues(BlankLines, List(Text) + "A.strict:line 3: EmptyLine", true)(2) is "SkippedStub2 = 0"
+	Sample.DropIssues(sampleLines, List(Text) + "A.strict:line 5: ParsingFailed: 1 +", true)(3) is "SkippedStub3 Number"
+	Sample.DropIssues(blankLines, List(Text) + "A.strict:line 3: EmptyLine", true)(2) is "SkippedStub2 = 0"
 	mutable current = lines
 	for issues
 		if (skipFirst and index is 0) is false and value is not in already
@@ -124,7 +124,7 @@ MissingIssue(lines Texts, type Text) Text slow
 	ResolveCheck.Locate(path, line > 0 then line else FileCompiler.LineOf(lines, type), detail)
 CleanTyped(lines Texts) Texts slow
 	mutable current = lines
-	for Range(0, MaxRounds)
+	for Range(0, maxRounds)
 		hasHealthy = HasHealthy(current)
 		File(path).InMemory(hasHealthy then Text.Combine(current, "\n") else Prefix + "0 = 0")
 		issues = hasHealthy then ResolveCheck.Resolve(path, InferenceDisk(root).Load(chosen, stamped), 0) else List(Text)
@@ -156,13 +156,13 @@ MethodProblem(main TypeCodegen, tester TestCodegen, block CodeBlock, start Numbe
 	tested = tester.Method(start, block)
 	tested is Error then tested.Name else ""
 CodegenIssue(lines Texts, header Number, problem Text) Text
-	Sample.CodegenIssue(("Run", "	1 + 2", "	3"), 0, UnusedError) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
+	Sample.CodegenIssue(("Run", "	1 + 2", "	3"), 0, unusedError) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
 	Sample.CodegenIssue(("Run", "	for 3"), 0, "LoopBodyMissing: body") is "A.strict:line 2: LoopBodyMissing: body"
 	inPos = problem.IndexOf(" in ")
-	linePos = problem.IndexOf(LineTag)
+	linePos = problem.IndexOf(lineTag)
 	if inPos < 0 or linePos <= inPos
 		return ResolveCheck.Locate(path, SnippetLine(lines, header, problem), problem)
-	after = problem.Substring(linePos + LineTag.Length)
+	after = problem.Substring(linePos + lineTag.Length)
 	comma = after.IndexOf(",")
 	line = LineFrom(problem)
 	tail = comma < 0 then "" else after.Substring(comma)
@@ -182,16 +182,16 @@ LineFrom(text Text) Number
 	Sample.LineFrom("Batch.strict:line 14: NameNotFound: x") is 14
 	Sample.LineFrom("ResultMustBeUsed: x in A.strict:line 9, assign") is 9
 	Sample.LineFrom("unlocated") is 0
-	at = text.IndexOf(LineTag)
+	at = text.IndexOf(lineTag)
 	mutable result = 0
-	for at < 0 then "" else text.Substring(at + LineTag.Length)
-		digit = value.number - ZeroCode
-		if digit < 0 or digit > NineDigit
+	for at < 0 then "" else text.Substring(at + lineTag.Length)
+		digit = value.number - zeroCode
+		if digit < 0 or digit > nineDigit
 			return result
-		result = result * DecimalBase + digit
+		result = result * decimalBase + digit
 	result
 MethodAt(lines Texts, position Number) Number
-	Sample.MethodAt(SampleLines, 4) is 3 and Sample.MethodAt(MemberLines, 0) is -1
+	Sample.MethodAt(sampleLines, 4) is 3 and Sample.MethodAt(memberLines, 0) is -1
 	if position < 0 or position >= lines.Length
 		return Number.NotFound
 	shape = TypeShape(lines)
@@ -203,7 +203,7 @@ MethodAt(lines Texts, position Number) Number
 			return Number.NotFound
 	Number.NotFound
 MethodEnd(lines Texts, header Number) Number
-	Sample.MethodEnd(SampleLines, 0) is 2 and Sample.MethodEnd(SampleLines, 3) is 4
+	Sample.MethodEnd(sampleLines, 0) is 2 and Sample.MethodEnd(sampleLines, 3) is 4
 	Sample.MethodEnd(("A0 Number", "A1 Number", "	1"), 0) is 0
 	Sample.MethodEnd(("A0 Number", "	1", ""), 0) is 1
 	shape = TypeShape(lines)
@@ -214,7 +214,7 @@ MethodEnd(lines Texts, header Number) Number
 		last = lines(value).Trim is "" then last else value
 	last
 Stub(lines Texts, header Number) Texts
-	Sample.Stub(SampleLines, 3) is StubbedSample
+	Sample.Stub(sampleLines, 3) is stubbedSample
 	Sample.Stub(("A0 Number", "A1 Number", "	1"), 0) is ("SkippedStub0 = 0", "A1 Number", "	1")
 	end = MethodEnd(lines, header)
 	for lines

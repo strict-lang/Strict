@@ -1,13 +1,13 @@
 has logger
 constant Marker = "- nightly "
-constant BugsFile = "bugs.md"
-constant Dated = 12
+constant bugsFile = "bugs.md"
+constant dated = 12
 constant Average = "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average"
-constant LastHour = 6
-constant RetrySeconds = 900
-constant BusyPercent = 10
-constant CommandSeconds = 3600
-constant RunSeconds = 300
+constant lastHour = 6
+constant retrySeconds = 900
+constant busyPercent = 10
+constant commandSeconds = 3600
+constant runSeconds = 300
 constant Skipped = ("Release", "Tools", "Content")
 constant Earlier = ("# Bugs", "- nightly 2026-11-27: Math: test exit 1: Test failed: a", "- crash in Foo")
 constant Others = ("- nightly 2026-11-27: ./A: check exit 1", "- nightly 2026-11-27: ./B: test exit 1")
@@ -19,23 +19,23 @@ Run(when = "idle", only = "") Number
 	scope = only is "" or only.StartsWith("./") then only else "./" + only
 	problems = Problems(scope)
 	Save(problems, scope)
-	logger.Log("Nightly: " + problems.Length + " problems, written to " + BugsFile)
+	logger.Log("Nightly: " + problems.Length + " problems, written to " + bugsFile)
 	problems.Length
 Save(problems Texts, scope Text) slow
-	existing = File(BugsFile).Exists then File(BugsFile).ReadLines else List(Text)
+	existing = File(bugsFile).Exists then File(bugsFile).ReadLines else List(Text)
 	lines = Merge(existing, problems, Time(Time.Now).IsoDate, scope)
 	if lines.Length is 0
-		File(BugsFile).Delete
+		File(bugsFile).Delete
 	else
-		File(BugsFile).Write(lines)
+		File(bugsFile).Write(lines)
 IsWaitedIdle Boolean slow
-	for as long as Time(Time.Now).Clock(0) < LastHour
+	for as long as Time(Time.Now).Clock(0) < lastHour
 		if IsIdle
 			return true
-		Process.Wait(RetrySeconds)
+		Process.Wait(retrySeconds)
 	false
 IsIdle Boolean slow
-	Load < BusyPercent and GpuLoad < BusyPercent
+	Load < busyPercent and GpuLoad < busyPercent
 Load Number native
 	Nightly(Logger).Load >= 0
 	if Process.OperatingSystem is "Windows"
@@ -85,7 +85,7 @@ HasSources(folder Text) Boolean slow
 Check(strict Text, target Text) Texts slow
 	for ("check", "test", "native")
 		arguments = value is "native" then "test " + target + " native" else value + " " + target
-		result = Process.RunTool(strict, arguments, CommandSeconds)
+		result = Process.RunTool(strict, arguments, commandSeconds)
 		if result.exitCode is not 0
 			Line(target, value, result)
 Programs(targets Texts) Texts slow
@@ -97,13 +97,13 @@ Programs(targets Texts) Texts slow
 				programs.Add(file)
 	programs
 Build(strict Text, program Text) Texts slow
-	built = Process.RunTool(strict, "build " + program, CommandSeconds)
+	built = Process.RunTool(strict, "build " + program, commandSeconds)
 	if built.exitCode is not 0
 		return List(Text) + Line(program, "build", built)
 	if IsPlainRun(File(program).ReadLines) is false
 		return List(Text)
 	executable = Process.OperatingSystem is "Windows" then ".exe" else ""
-	ran = Process.RunTool(Path(program).RemoveExtension.text + executable, "", RunSeconds)
+	ran = Process.RunTool(Path(program).RemoveExtension.text + executable, "", runSeconds)
 	isTimedOut = ran.exitCode is Process.TimedOutExitCode
 	isFine = ran.exitCode is 0 or isTimedOut is false and Cause(ran.Output + "\n" + ran.error) is ""
 	isFine then List(Text) else List(Text) + Line(program, "run", ran)
@@ -141,7 +141,7 @@ Merge(existing Texts, problems Texts, date Text, scope = "") Texts
 	Nightly(Logger).Merge(Others, List(Text), "D", "./B") is ("- nightly 2026-11-27: ./A: check exit 1")
 	mutable lines = List(Mutable(Text))
 	for existing
-		problem = value.StartsWith(Marker) then value.Substring(Marker.Length + Dated) else ""
+		problem = value.StartsWith(Marker) then value.Substring(Marker.Length + dated) else ""
 		if problem is "" or problem is in problems or scope is not "" and problem.StartsWith(scope) is false
 			lines.Add(value)
 	for problems
@@ -152,4 +152,4 @@ Extract(lines Texts) Texts
 	Nightly(Logger).Extract(Earlier) is ("Math: test exit 1: Test failed: a")
 	for lines
 		if value.StartsWith(Marker)
-			value.Substring(Marker.Length + Dated)
+			value.Substring(Marker.Length + dated)

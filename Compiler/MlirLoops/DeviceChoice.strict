@@ -4,12 +4,12 @@ constant Choosing = EmitFunction(List(TypeEntry) + GpuChoiceSamples.Chosen, GpuC
 constant Maximum = DeviceChoice(Choosing, 4)
 constant Owned = DeviceChoice(EmitFunction((GpuChoiceSamples.Maximizing, GpuChoiceSamples.Numbered), GpuChoiceSamples.Maximizing, GpuChoiceSamples.Maximized), 4)
 constant Maximal = EmitFunction(Owned.function.types, GpuChoiceSamples.Numbered, GpuChoiceSamples.Maximum)
-constant Unchosen = EmitFunction(Choosing.types, GpuChoiceSamples.Chosen, GpuChoiceSamples.Largest)
+constant unchosen = EmitFunction(Choosing.types, GpuChoiceSamples.Chosen, GpuChoiceSamples.Largest)
 constant Chooser = EmitFunction(Choosing.types, GpuChoiceSamples.Chosen, GpuChoiceSamples.Larger)
 constant Summing = DeviceChoice(KernelSamples.DeviceSummed, 2)
-constant AllowedMoves = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
-constant AllowedJumps = (InstructionType.Return, InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
-constant Allowed = AllowedMoves + (InstructionType.Equal, InstructionType.LessThan, InstructionType.GreaterThan) + AllowedJumps
+constant allowedMoves = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
+constant allowedJumps = (InstructionType.Return, InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
+constant Allowed = allowedMoves + (InstructionType.Equal, InstructionType.LessThan, InstructionType.GreaterThan) + allowedJumps
 constant Offsets = (16, 8, 4, 2, 1)
 constant Moves = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
 constant Rounded = Maximum.Round(DeviceCalls(Choosing, 10, Chooser), "%d12", 0, 4)
@@ -87,7 +87,7 @@ IsPlain(entry InstructionEntry, sides Texts) Boolean
 	name.StartsWith("conditional") or name is in sides
 IsCompared(callee EmitFunction, sides Texts) Boolean
 	Maximum.IsCompared(Chooser, ("left", "right"))
-	Maximum.IsCompared(Unchosen, ("left", "right")) is false
+	Maximum.IsCompared(unchosen, ("left", "right")) is false
 	mutable compared = List(Mutable(Text))
 	for callee.method.instructions
 		if value.kind is InstructionType.LessThan or value.kind is InstructionType.GreaterThan

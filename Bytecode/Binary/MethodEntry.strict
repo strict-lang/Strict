@@ -12,21 +12,21 @@ constant CountingLoop = MethodEntry("Run", List(MemberEntry), "None", (Instructi
 constant Logged = MethodEntry("Add", MemberEntry.LoggerMember, "Strict/Number", List(InstructionEntry))
 constant Initializing = MethodEntry("from", List(MemberEntry), "Strict/A", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "logger")))
 constant Branching = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Return(1)))
-constant LoopEntry = InstructionEntry.LoopBegin(0, -1)
-constant ResultStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult")
-constant OtherWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "x")
+constant loopEntry = InstructionEntry.LoopBegin(0, -1)
+constant resultStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult")
+constant otherWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "x")
 constant Collected = MethodEntry(
 	"Run",
 	List(MemberEntry),
 	"Strict/List(Number)",
 	(
 		InstructionEntry.LoadNumber(0, 3),
-		LoopEntry,
+		loopEntry,
 		InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "forResult"),
 		InstructionEntry.Jump(InstructionType.LoopEnd, 1)
 	)
 )
-constant Nested = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 2), LoopEntry, LoopEntry, PrintHi, InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
+constant Nested = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 2), loopEntry, loopEntry, PrintHi, InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 constant HelloRun = MethodEntry("Run", List(MemberEntry), "None", (PrintHi, InstructionEntry.Return(0)))
 returnType Text
 	Converting.Name + CountingLoop.Name + Branching.Name is "RunRunRun"
@@ -153,8 +153,8 @@ JumpEndOf(jump InstructionEntry) Number
 	Collected.IsWritingResult(1)
 	Nested.IsWritingResult(2) is false
 	CountingLoop.IsWritingResult(1) is false
-	MethodEntry(GoRun, instructions = (LoopEntry, ResultStore)).IsWritingResult(0) is false
-	MethodEntry(GoRun, instructions = OtherWrite).IsWritingResult(-1) is false
+	MethodEntry(GoRun, instructions = (loopEntry, resultStore)).IsWritingResult(0) is false
+	MethodEntry(GoRun, instructions = otherWrite).IsWritingResult(-1) is false
 	Branching.JumpEndOf(Branching.instructions(0)) is 2
 	Branching.JumpEndOf(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 5)) is 4
 	for instructions

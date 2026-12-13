@@ -55,18 +55,18 @@ constant Created = Parser(Tokenizer("Count(count)").Tokens).Parse
 constant Spread = Parser(Tokenizer("count.Spread(area, size, size)").Tokens).Parse
 constant Counted = Scope(("count", "area", "size"), ("Count", "Area", "Size"))
 constant Owned = Counted.With("self type", "Count")
-constant OwnGrown = Parser(Tokenizer("Grow(count)").Tokens).Parse
-constant DepthCopies = (Parser(Tokenizer("Area(area, size, depth = 2)").Tokens).Parse, Parser(Tokenizer("Area(area, depth = 2)").Tokens).Parse, Parser(Tokenizer("Area(size, size, depth = 2)").Tokens).Parse)
-constant Copies = DepthCopies + (Node(NodeKind.Call, "Area"), Parser(Tokenizer("Area(area, size)").Tokens).Parse, Parser(Tokenizer("Area(size)").Tokens).Parse, Parser(Tokenizer("Number(5)").Tokens).Parse)
+constant ownGrown = Parser(Tokenizer("Grow(count)").Tokens).Parse
+constant depthCopies = (Parser(Tokenizer("Area(area, size, depth = 2)").Tokens).Parse, Parser(Tokenizer("Area(area, depth = 2)").Tokens).Parse, Parser(Tokenizer("Area(size, size, depth = 2)").Tokens).Parse)
+constant Copies = depthCopies + (Node(NodeKind.Call, "Area"), Parser(Tokenizer("Area(area, size)").Tokens).Parse, Parser(Tokenizer("Area(size)").Tokens).Parse, Parser(Tokenizer("Number(5)").Tokens).Parse)
 constant Scaling = ArgumentTypes(Overloads.ScalerInference)
-constant Scalers = Overloads.Scalers
-constant Inheriting = ArgumentTypes(TypeInference(KnownTypes.Options, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant scalers = Overloads.Scalers
+constant inheriting = ArgumentTypes(TypeInference(KnownTypes.Options, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Parsing = Parser(Tokenizer("settings.Parsed(5)").Tokens).Parse
-constant Reparsing = Node(NodeKind.MethodCall, "Parsed", Parsing.children.Slice(0, 1) + Instantiation.Mixed.children)
+constant reparsing = Node(NodeKind.MethodCall, "Parsed", Parsing.children.Slice(0, 1) + Instantiation.Mixed.children)
 constant Indexing = ArgumentTypes(IndexedValues.Typed.inference)
 constant Mixed = "CopyChangesMustBeNamed: Area(area, size, depth = 2) copies area, name every change like depth = 2"
-constant MixedCopy = Parser(Tokenizer("Area(area, depth = 2, size)").Tokens).Parse
-constant TypeLimited = Parser(Tokenizer("Count.Limit").Tokens).Parse
+constant mixedCopy = Parser(Tokenizer("Area(area, depth = 2, size)").Tokens).Parse
+constant typeLimited = Parser(Tokenizer("Count.Limit").Tokens).Parse
 constant NoScopes = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant Odd = ArgumentTypes(
 	TypeInference(
@@ -115,7 +115,7 @@ ConstantAccess(node Node, scope Scope, current Scope) Text
 	Sizing.ConstantAccess(Parser(Tokenizer("count.Grow").Tokens).Parse, Counted, Counted) is ""
 	Sizing.ConstantAccess(Limited, Counted, Counted).EndsWith(": Limit is read from an instance, write Count.Limit")
 	Sizing.ConstantAccess(Limited, Counted, Counted).StartsWith("ConstantNeedsTypeName")
-	Sizing.ConstantAccess(TypeLimited, Counted, Counted) is ""
+	Sizing.ConstantAccess(typeLimited, Counted, Counted) is ""
 	Sizing.ConstantAccess(Parser(Tokenizer("Limit(count)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.ConstantAccess(Parser(Tokenizer("Size.Limit").Tokens).Parse, Scope("Size", "Count"), Counted).Length > 0
 	Sizing.ConstantAccess(Node(NodeKind.Member, "Limit", Node(NodeKind.Type, "Count")), Scope("Count", "A"), Counted) is ""
@@ -166,11 +166,11 @@ Issue(call Node, scope Scope, current Scope) Text
 	named = NamedParameters.Issue(call, instance, params)
 	named is not "" then named else compared is "" and isConstructor then Copy(call, scope, current) else compared
 OwnCall(call Node, scope Scope, current Scope) Text
-	Sizing.OwnCall(OwnGrown, Owned, Methods(0)).EndsWith("Count.Grow got a Count for a Area")
-	Scaling.Issue(Overloads.Rescaled, Scalers, Scalers).StartsWith("NoOverloadFits")
+	Sizing.OwnCall(ownGrown, Owned, Methods(0)).EndsWith("Count.Grow got a Count for a Area")
+	Scaling.Issue(Overloads.Rescaled, scalers, scalers).StartsWith("NoOverloadFits")
 	Sizing.OwnCall(Parser(Tokenizer("Grow(area)").Tokens).Parse, Owned, Methods(0)) is ""
 	Sizing.OwnCall(Grown, Owned, Methods(0)) is ""
-	Sizing.OwnCall(OwnGrown, Owned, Counted) is ""
+	Sizing.OwnCall(ownGrown, Owned, Counted) is ""
 	Sizing.Issue(Node(NodeKind.List, "Count", Created.children), Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("Count(count, size)").Tokens).Parse, Counted, Counted).StartsWith("ArgumentType")
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size)").Tokens).Parse, Counted, Counted) is ""
@@ -186,8 +186,8 @@ OwnCall(call Node, scope Scope, current Scope) Text
 Copy(call Node, scope Scope, current Scope) Text
 	Sizing.Copy(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).EndsWith("use area itself")
 	Sizing.Copy(Copies(0), Counted, Counted) is Mixed
-	Sizing.Copy(MixedCopy, Counted, Counted).EndsWith("change like depth = 2")
-	Sizing.Copy(MixedCopy, Scope("area", "Area(Number)"), Counted).StartsWith("CopyChangesMustBeNamed")
+	Sizing.Copy(mixedCopy, Counted, Counted).EndsWith("change like depth = 2")
+	Sizing.Copy(mixedCopy, Scope("area", "Area(Number)"), Counted).StartsWith("CopyChangesMustBeNamed")
 	Sizing.Copy(Parser(Tokenizer("Area(Areas)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(Parser(Tokenizer("Area(Area)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(Copies(4), Counted, Counted).EndsWith("Area(area, size) copies area, name every change like size = size")
@@ -214,7 +214,7 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	Logged.OwnCall(Logging, Scope("self type", "Wrong"), Scope("Log", "None")).IndexOf("Wrong.Log got a Number") > 0
 	Logged.OwnCall(Made, Scope("self type", "Wrong"), Counted) is ""
 	Sizing.OwnCall(Node(NodeKind.Call, "Grow"), Owned, Methods(0)) is "ArgumentMissing: Count.Grow got 0 of 1"
-	Inheriting.Compare(Reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
+	inheriting.Compare(reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
 	Sizing.Mismatch(("Size", "Text"), ("Sizes", "Text")) is -1
 	if inference.types.ParameterScope(Owner(instance, method)).Count(method) is not 1
 		return Overloads(inference.types).Unfit(call, instance, method, arguments)
@@ -229,7 +229,7 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	"ArgumentTypeMismatch: " + name + " got a " + arguments(at) + " for a " + types(at.Minimum(types.Length - 1))
 CountIssue(call Node, name Text, types Texts, fewest Number) Text
 	Logged.Compare(Made, "Wrong", "from", ("Logger", "Number")) is "TooManyArguments: Wrong got 2 of 1"
-	Sizing.CountIssue(DepthCopies(1), "Area", List(Text) + "Size", 0) is ""
+	Sizing.CountIssue(depthCopies(1), "Area", List(Text) + "Size", 0) is ""
 	Logged.CountIssue(Made, "Wrong", "", 0) is ""
 	Couples.CountIssue(Instantiation.Mixed, "Couple", List(Text), 0) is ""
 	Sizing.CountIssue(Created, "Count", ("Size", "Number"), 0) is ""
@@ -248,15 +248,15 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 		return "ArgumentMissing: " + name + " got " + given + " of " + fewest
 	given <= types.Length then "" else "TooManyArguments: " + name + " got " + given + " of " + types.Length
 Owner(instance Text, method Text, depth = 3) Text
-	Inheriting.Owner("Settings", "Parsed") is "Any"
-	Inheriting.Owner("Text", "Parsed") is "Text"
-	Inheriting.Owner("Settings", "from") is "Settings"
-	Inheriting.Owner("Settings", "to") is "Settings"
-	Inheriting.Compare(Parsing, "Settings", "Parsed", List(Text) + "Number").EndsWith(".Parsed got a Number for a Texts")
+	inheriting.Owner("Settings", "Parsed") is "Any"
+	inheriting.Owner("Text", "Parsed") is "Text"
+	inheriting.Owner("Settings", "from") is "Settings"
+	inheriting.Owner("Settings", "to") is "Settings"
+	inheriting.Compare(Parsing, "Settings", "Parsed", List(Text) + "Number").EndsWith(".Parsed got a Number for a Texts")
 	Sizing.Owner("Count", "Grow") is "Count"
 	ArgumentTypes(TypeInference(KnownTypes.Nested, TypeInference.NoShapes)).Owner("G", "Length") is "Length"
 	ArgumentTypes(TypeInference(KnownTypes.Cycled, TypeInference.NoShapes)).Owner("A", "Length") is "F"
-	Sizing.ConstantAccess(TypeLimited, Scope("Count", "Count"), Counted) is ""
+	Sizing.ConstantAccess(typeLimited, Scope("Count", "Count"), Counted) is ""
 	types = inference.types
 	isOwn = types.ParameterScope(instance).Count(method) > 0 or types.MethodsOf(instance).TypeOf(method) is not ""
 	if isOwn or types.Inherit(instance, method) is not ""
@@ -322,7 +322,7 @@ Mismatch(arguments Texts, types Texts) Number
 	Sizing.Mismatch(("Area", "Count"), List(Text) + "Areas") is 1
 	Sizing.Mismatch(("Area", "Area"), List(Text) + "Areas") is -1
 	Listing.IsMismatch("Count", "Counts") is false and Listing.IsBaseMismatch("Text", "Texts") is false
-	Scaling.Issue(Node(NodeKind.MethodCall, "Scaled", Overloads.Rescaled.children(0)), Scalers, Scalers) is ""
+	Scaling.Issue(Node(NodeKind.MethodCall, "Scaled", Overloads.Rescaled.children(0)), scalers, scalers) is ""
 	Sizing.Mismatch(List(Text) + "Count", List(Text) + "Areas") is -1
 	isSpread = IsListed(types) and arguments.Length > 1
 	elements = isSpread then ListFits(inference.types).Elements(types.First) else List(Text)

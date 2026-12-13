@@ -5,13 +5,13 @@ constant Tiny = Safetensors("NeuralNetworks/tiny.safetensors")
 constant Halves = Safetensors("NeuralNetworks/tinyhalves.safetensors")
 constant Bytes = Safetensors("NeuralNetworks/tinyint8.safetensors")
 constant Fours = Safetensors("NeuralNetworks/tinyfours.safetensors")
-constant Nibbles = Safetensors("NeuralNetworks/tinyint4.safetensors")
+constant nibbles = Safetensors("NeuralNetworks/tinyint4.safetensors")
 constant Vision = "NeuralNetworks/tinyqwenvision.safetensors"
 constant Lifted = Layer.Zeros(63) + 1
-constant FarDowns = Layer.Zeros(32768) + Second
-constant FarUps = Layer.Zeros(512) + 1 + Layer.Zeros(1539)
-constant FarScales = Layer.Zeros(512) + 0.5
-constant Lifting = Safetensors.Nibbles.Tune("b", Safetensors.Lifted, (1, 0, 0, 0), 1)
+constant farDowns = Layer.Zeros(32768) + Second
+constant farUps = Layer.Zeros(512) + 1 + Layer.Zeros(1539)
+constant farScales = Layer.Zeros(512) + 0.5
+constant lifting = Safetensors.nibbles.Tune("b", Safetensors.Lifted, (1, 0, 0, 0), 1)
 constant Single = "\"x\":{\"dtype\":\"F32\",\"shape\":[2],\"data_offsets\":[0,8]}"
 constant Second = Safetensors.Bytes.Part(Safetensors.Bytes.Values("a.weight"), 64, 64, 1)
 constant Exact = Safetensors.Bytes.Quantize("a")
@@ -20,9 +20,9 @@ Entry(name Text) Text slow
 	Tiny.Entry("b") is "\"dtype\":\"F32\",\"shape\":[3],\"data_offsets\":[24,36]"
 	Tiny.Entry("missing") is ""
 	Safetensors("NeuralNetworks/tiny.safetensors", 32, "a").Entry("") is Tiny.Entry("a")
-	Nibbles.Entry("a.weight") is "\"dtype\":\"I4\",\"shape\":[4,64],\"data_offsets\":[0,128]"
-	Nibbles.Quantize("a") is Nibbles.Quantize("b")
-	Nibbles.Tune("a", Lifted, (1, 0, 0, 0), 1)(0)(63).IsNearlyEqual(Lifting(0)(63), 0.05)
+	nibbles.Entry("a.weight") is "\"dtype\":\"I4\",\"shape\":[4,64],\"data_offsets\":[0,128]"
+	nibbles.Quantize("a") is nibbles.Quantize("b")
+	nibbles.Tune("a", Lifted, (1, 0, 0, 0), 1)(0)(63).IsNearlyEqual(lifting(0)(63), 0.05)
 	TensorFile.Entry(path, prefix + name)
 Bracket(entry Text, key Text) Numbers
 	Tiny.Bracket(Tiny.Entry("a"), "shape") is (2, 3)
@@ -98,7 +98,7 @@ Tune(name Text, downs Numbers, ups Numbers, scales Numbers) List(Numbers) slow
 	Bytes.Tune("a", Second, (1, 0, 0, 0), List(Number) + 0.5)(2) is Bytes.Quantize("a")(2)
 	Bytes.Tune("a", Second, (1, 0, 0, 0), List(Number) + 0.5)(0)(5).IsNearlyEqual(Exact(0)(5) + Second(5) / 2, 1)
 	Bytes.Tune("a", Firsts, (0, 1, 0, 0, 0, 0, 0, 1), (0.5, 0.25))(3)(7).IsNearlyEqual(Exact(3)(7) + Second(7) / 4, 1)
-	Bytes.Tune("a", FarDowns, FarUps, FarScales)(0)(5).IsNearlyEqual(Exact(0)(5) + Second(5) / 2, 1)
+	Bytes.Tune("a", farDowns, farUps, farScales)(0)(5).IsNearlyEqual(Exact(0)(5) + Second(5) / 2, 1)
 	Bytes.Tune("a", (1, 2), (1, 0, 0, 0), List(Number) + 1) is Error
 	merged = scales.Length is 0 then Quantize(name) else GpuMemory.Tune(Quantize(name), downs, ups, scales)
 	if merged.Length > 0

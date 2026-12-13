@@ -4,24 +4,24 @@ constant Body = BodyParser(BodyParser.Positions).Block(1, 1)
 constant Next = Body.children(1)
 constant Assigned = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "next"), Node(NodeKind.Number, "5")))
 constant Branch = Node(NodeKind.If, "", (Node(NodeKind.Identifier, "a"), Body))
-constant NextTwo = Node(NodeKind.Call, "next", List(Node) + Node(NodeKind.Number, "2"))
-constant CallsNext = Node(NodeKind.Call, "f", List(Node) + Node(NodeKind.Identifier, "next"))
+constant nextTwo = Node(NodeKind.Call, "next", List(Node) + Node(NodeKind.Number, "2"))
+constant callsNext = Node(NodeKind.Call, "f", List(Node) + Node(NodeKind.Identifier, "next"))
 constant Double = BodyParser(("Run", "\tdouble(x) = x * 2")).Block(1, 1).children(0)
 constant Computed = Node(NodeKind.Computed, "next", Next.children)
-constant Unused = Node(NodeKind.Body, "", (CallsNext, Next, Node(NodeKind.Number, "1")))
+constant Unused = Node(NodeKind.Body, "", (callsNext, Next, Node(NodeKind.Number, "1")))
 constant Member = Node(NodeKind.Reassignment, "", (Node(NodeKind.Member, "b"), Body))
-constant LetNext = Node(NodeKind.Declaration, "let next", List(Node) + Node(NodeKind.Number, "5"))
-constant Redeclared = BodyParser(("Run", "\tlet next = 1", "\tnext = 2")).Block(1, 1)
-constant Changing = Node(NodeKind.Declaration, "mutable next", LetNext.children)
-constant Naming = Node(NodeKind.Reassignment, "", (CallsNext, Body))
+constant letNext = Node(NodeKind.Declaration, "let next", List(Node) + Node(NodeKind.Number, "5"))
+constant redeclared = BodyParser(("Run", "\tlet next = 1", "\tnext = 2")).Block(1, 1)
+constant Changing = Node(NodeKind.Declaration, "mutable next", letNext.children)
+constant naming = Node(NodeKind.Reassignment, "", (callsNext, Body))
 Inline(body Node, start Number) Node
 	Positions.Inline(Body, 1).children.Length is 4
 	Positions.Inline(Body, 1).children.Last to Text is "position + 2"
 	Positions.Define(Next, List(Text), List(Node)).Kind is NodeKind.Computed
 	Positions.Define(Member, List(Text), List(Node)).Kind is NodeKind.Reassignment
 	Positions.Define(Member, List(Text), List(Node) + Node(NodeKind.Computed, "b")).Kind is NodeKind.Reassignment
-	Positions.Expand(Redeclared, List(Text), List(Node)).children.Last.Kind is NodeKind.Reassignment
-	Positions.Define(Node("Reassignment", "", (NextTwo, Body)), List(Text), List(Node)).Kind is "Reassignment"
+	Positions.Expand(redeclared, List(Text), List(Node)).children.Last.Kind is NodeKind.Reassignment
+	Positions.Define(Node("Reassignment", "", (nextTwo, Body)), List(Text), List(Node)).Kind is "Reassignment"
 	Expand(body, Known(start), List(Node))
 Known(start Number) Texts
 	Definitions(("has count Number", "Add(other Number) Number", "\tother")).Known(2) is ("count", "other", "value")
@@ -30,8 +30,8 @@ Known(start Number) Texts
 	TypeShape(lines).MemberScope.names + header + "value"
 Expand(body Node, known Texts, definitions Nodes) Node
 	Positions.Expand(Body, ("value", "position"), List(Node)).children(1) to Text is "position + 1"
-	Positions.Expand(Node(NodeKind.Body, "", (CallsNext, CallsNext)), List(Text), List(Node)).children.Length is 2
-	Positions.Define(Naming, List(Text) + "f", List(Node)).Kind is NodeKind.Reassignment
+	Positions.Expand(Node(NodeKind.Body, "", (callsNext, callsNext)), List(Text), List(Node)).children.Length is 2
+	Positions.Define(naming, List(Text) + "f", List(Node)).Kind is NodeKind.Reassignment
 	mutable names = known
 	mutable computed = definitions
 	mutable statements = List(Mutable(Node))
@@ -44,7 +44,7 @@ Expand(body Node, known Texts, definitions Nodes) Node
 	Node(body.Kind, body.text, statements, body.line)
 Nest(statement Node, known Texts, definitions Nodes) Node
 	Positions.Nest(Branch, List(Text), List(Node)).children.Last.children.Length is 4
-	Positions.Nest(Node(NodeKind.If, "", (CallsNext, Body)), List(Text), List(Node) + Next).children(0) is CallsNext
+	Positions.Nest(Node(NodeKind.If, "", (callsNext, Body)), List(Text), List(Node) + Next).children(0) is callsNext
 	mutable children = List(Mutable(Node))
 	for statement.children
 		children.Add(value.Kind is NodeKind.Body then Expand(value, known, definitions) else value)
@@ -59,7 +59,7 @@ Define(statement Node, known Texts, definitions Nodes) Node
 	Positions.Define(Changing, List(Text) + "next", List(Node)).Kind is NodeKind.Declaration
 	Positions.Define(Node(NodeKind.Text, "let next"), List(Text), List(Node)).Kind is NodeKind.Text
 	Positions.Define(Assigned, List(Text), List(Node)).children.First.text is "5"
-	Positions.Define(Naming, List(Text), List(Node)).Kind is NodeKind.Computed
+	Positions.Define(naming, List(Text), List(Node)).Kind is NodeKind.Computed
 	if statement.Kind is NodeKind.Declaration and statement.text.StartsWith("let ")
 		return Redefine(statement, known, definitions)
 	if statement.Kind is not NodeKind.Reassignment
@@ -72,11 +72,11 @@ Define(statement Node, known Texts, definitions Nodes) Node
 	isNew = target.Kind is NodeKind.Call and target.text is not in known and AreNames(target.children)
 	isNew then Node(NodeKind.Computed, target.text, statement.children, statement.line) else statement
 Redefine(declaration Node, known Texts, definitions Nodes) Node
-	Positions.Redefine(LetNext, List(Text), List(Node)).Kind is NodeKind.Declaration
-	Positions.Redefine(LetNext, List(Text) + "next", List(Node)).Kind is NodeKind.Reassignment
-	Positions.Redefine(LetNext, List(Text), List(Node) + Next).text is "ComputedNameMustNotBeAssigned: next"
-	Positions.Redefine(LetNext, List(Text), List(Node) + Next).Kind is NodeKind.Invalid
-	Positions.Redefine(LetNext, List(Text) + "next", List(Node)).children.First.Kind is NodeKind.Identifier
+	Positions.Redefine(letNext, List(Text), List(Node)).Kind is NodeKind.Declaration
+	Positions.Redefine(letNext, List(Text) + "next", List(Node)).Kind is NodeKind.Reassignment
+	Positions.Redefine(letNext, List(Text), List(Node) + Next).text is "ComputedNameMustNotBeAssigned: next"
+	Positions.Redefine(letNext, List(Text), List(Node) + Next).Kind is NodeKind.Invalid
+	Positions.Redefine(letNext, List(Text) + "next", List(Node)).children.First.Kind is NodeKind.Identifier
 	name = Tokenizer(declaration.text).Tokens.Last
 	if name is in Names(definitions)
 		return Node(NodeKind.Invalid, "ComputedNameMustNotBeAssigned: " + name, List(Node), declaration.line)
@@ -102,7 +102,7 @@ IsUsed(name Text, nodes Nodes) Boolean
 			return true
 	false
 Substitute(node Node, definitions Nodes) Node
-	Positions.Substitute(NextTwo, List(Node) + Next) to Text is "position + 2"
+	Positions.Substitute(nextTwo, List(Node) + Next) to Text is "position + 2"
 	Positions.Substitute(Node(NodeKind.Identifier, "other"), List(Node) + Next) to Text is "other"
 	if node.Kind is in (NodeKind.Reassignment, NodeKind.Computed)
 		return Node(node.Kind, node.text, (node.children(0), Substitute(node.children(1), definitions)), node.line)

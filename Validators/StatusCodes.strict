@@ -2,13 +2,13 @@ has lines Texts
 constant Stopping = StatusCodes(("StopAll Number", "\tEmpty.Stopped(1) is 0", "\tStopped(1)", "\t0"))
 constant Counting = StatusCodes(("Count(list Numbers) Number", "\tif list.Length is 0", "\t\treturn 0", "\tlist.Length"))
 constant Freeing = StatusCodes(("Freed Number", "\tlet told = Sent", "\tReleased(2)", "\ttold is Error then 2 else -1"))
-constant Yielding = StatusCodes(("Numbers Numbers", "\tfor 3", "\t\tLog(value)"))
+constant yielding = StatusCodes(("Numbers Numbers", "\tfor 3", "\t\tLog(value)"))
 constant Waiting = StatusCodes(("Wait Number", "\tfor as long as true", "\t\tLog(1)", "\t0"))
 constant Flagged = StatusCodes(("IsOn Number", "	IsOn is 1", "	state > 0 then 1 else 0"))
 constant Masked = StatusCodes(("HasMask Number", "	HasMask is 6", "	(a then 2 else 0) + (b then 4 else 0)"))
 constant Sized = StatusCodes(("Margin Number", "	Margin is 2", "	hasBorder then 2 else 0"))
 constant Native = StatusCodes(("IsDebug Number", "Open Number"))
-constant BooleanHint = ", return a Boolean (or Booleans) instead of numbers for true and false"
+constant booleanHint = ", return a Boolean (or Booleans) instead of numbers for true and false"
 constant Comparisons = (Keyword.Is, "<", ">", "<=", ">=", Keyword.And, Keyword.Or, Keyword.Not, "=")
 constant Hint = ", return nothing, a Boolean, an Error or an enum instead of a status number"
 Issues ValidationIssues
@@ -51,7 +51,7 @@ IsWriting(at Number) Boolean
 	false
 IsStatement(at Number) Boolean
 	Stopping.IsStatement(2) and Stopping.IsStatement(1) is false and Counting.IsStatement(1) is false
-	Yielding.IsStatement(2) is false and Waiting.IsStatement(2) and Freeing.IsStatement(2)
+	yielding.IsStatement(2) is false and Waiting.IsStatement(2) and Freeing.IsStatement(2)
 	Freeing.IsStatement(1) is false and StatusCodes(("A", "\tx = Log(1)")).IsStatement(1) is false
 	StatusCodes(("A", "\tx.Log")).IsStatement(1) and StatusCodes(("A", "\tx")).IsStatement(1) is false
 	StatusCodes(("A", "\treturn Log(1)")).IsStatement(1) is false
@@ -81,7 +81,7 @@ IsChecking(tokens Texts) Boolean
 		name = depth is 0 and value(0).Lower is not value(0) then value else name
 	IsQuestion(name) or name.EndsWith("With") or name is "Exists"
 IsYielded(at Number) Boolean
-	Yielding.IsYielded(2) and Stopping.IsYielded(2) is false and Waiting.IsYielded(2) is false
+	yielding.IsYielded(2) and Stopping.IsYielded(2) is false and Waiting.IsYielded(2) is false
 	StatusCodes(("A", "\tfor 3", "\t\tif value is 1", "\t\t\tLog(value)")).IsYielded(3)
 	StatusCodes(("A", "\tfor 3", "\t\t1", "\tif x", "\t\tLog(1)")).IsYielded(4) is false
 	mutable indent = BodyParser.Indent(lines(at))
@@ -123,19 +123,19 @@ Literals(result Text) Texts
 		if IsInteger(part)
 			part
 Booleans(at Number) ValidationIssues
-	Flagged.Booleans(0).First to Text is "BooleanMustNotBeNumber: IsOn returns state > 0 then 1 else 0" + BooleanHint
+	Flagged.Booleans(0).First to Text is "BooleanMustNotBeNumber: IsOn returns state > 0 then 1 else 0" + booleanHint
 	Flagged.Booleans(0).First.Line is 3 and Masked.Booleans(0).Length is 1 and Sized.Booleans(0).Length is 0
-	Native.Booleans(0).First to Text is "BooleanMustNotBeNumber: IsDebug returns a Number" + BooleanHint
+	Native.Booleans(0).First to Text is "BooleanMustNotBeNumber: IsDebug returns a Number" + booleanHint
 	Native.Booleans(1).Length is 0
 	StatusCodes(("Counted Number", "	Counted is 1", "	state > 0 then 1 else 0")).Booleans(0).Length is 0
 	name = Tokenizer(lines(at)).Tokens.First
 	isQuestion = IsQuestion(name)
-	unanswered = ValidationIssue("BooleanMustNotBeNumber", name + " returns a Number" + BooleanHint, at + 1)
+	unanswered = ValidationIssue("BooleanMustNotBeNumber", name + " returns a Number" + booleanHint, at + 1)
 	if isQuestion and End(at) is at + 1
 		return List(ValidationIssue) + unanswered
 	for Results(at)
 		if isQuestion and IsBoolean(value)
-			ValidationIssue("BooleanMustNotBeNumber", name + " returns " + value + BooleanHint, at + index + 2)
+			ValidationIssue("BooleanMustNotBeNumber", name + " returns " + value + booleanHint, at + index + 2)
 IsBoolean(result Text) Boolean
 	Flagged.IsBoolean("a then 1 else 0") and Flagged.IsBoolean("a then 0 else 1")
 	Flagged.IsBoolean("(a then 2 else 0) + (b then 4 else 0)") and Flagged.IsBoolean("a then 2 else 0") is false

@@ -4,8 +4,8 @@ constant Written = RepeatedCalls(("Write", "	File(path).Write(\"a\")", "	File(pa
 constant Typed = RepeatedCalls(("Read Texts", "	let empty = List(Text)", "	path is \"\" then List(Text) else empty"))
 constant Fixed = RepeatedCalls(("Fixed Number", "	Fixed is 1", "	mutable text = \"a\"", "	if text.IndexOf(\".\") < 0", "		text = text + \".\"", "	text.IndexOf(\".\")"))
 constant Rounded = RepeatedCalls(("Sum(a Number) Number", "	Sum(1) is 2", "	a.Round(1) + a.Round(1)"))
-constant Recreated = RepeatedCalls(("Make Boolean", "	Make is true", "	if Directory.Exists(folder)", "		return true", "	Directory.Create(folder) is Error then false else Directory.Exists(folder)"))
-constant Rechecked = RepeatedCalls(("Check Number", "\tCheck is 1", "\tsize = File(\"a\").ReadLines.Length", "\tChange", "\tsize + File(\"a\").ReadLines.Length", "Change slow", "\tFile(\"a\").Write(\"b\")"))
+constant recreated = RepeatedCalls(("Make Boolean", "	Make is true", "	if Directory.Exists(folder)", "		return true", "	Directory.Create(folder) is Error then false else Directory.Exists(folder)"))
+constant rechecked = RepeatedCalls(("Check Number", "\tCheck is 1", "\tsize = File(\"a\").ReadLines.Length", "\tChange", "\tsize + File(\"a\").ReadLines.Length", "Change slow", "\tFile(\"a\").Write(\"b\")"))
 constant Reads = ("Exists", "ReadLines", "ReadText", "ReadBytes", "Length", "Modified", "IsLocked", "Files", "Directories", "Find", "Variable")
 Issues List(ValidationIssue)
 	Filed.Issues.First to Text is "SameCallTwiceMustBeLet: File(path).Exists, keep it in a let"
@@ -19,13 +19,13 @@ Issues List(ValidationIssue)
 	issues
 Repeat(header Number) List(ValidationIssue)
 	Filed.Repeat(0).Length is 1 and Typed.Repeat(0).Length is 0 and Fixed.Repeat(0).Length is 0
-	Rounded.Repeat(0).Length is 0 and Written.Repeat(0).Length is 0 and Recreated.Repeat(0).Length is 0
-	Rechecked.Repeat(0).Length is 0
+	Rounded.Repeat(0).Length is 0 and Written.Repeat(0).Length is 0 and recreated.Repeat(0).Length is 0
+	rechecked.Repeat(0).Length is 0
 	code = ErrorDrops(lines).Code(header)
 	Repeats(code, FileCheck.LastLine(lines, header) - code.Length + 2, Changing(code), Acting)
 Repeats(code Texts, start Number, changing Texts, acting Texts) List(ValidationIssue)
-	Recreated.Repeats(("Directory.Exists(a)", "Directory.Exists(a)"), 3, List(Text), List(Text)).First.Line is 4
-	Recreated.Repeats(("File(a).Exists", "File(a).Exists", "File(a).Exists"), 3, List(Text), List(Text)).Length is 1
+	recreated.Repeats(("Directory.Exists(a)", "Directory.Exists(a)"), 3, List(Text), List(Text)).First.Line is 4
+	recreated.Repeats(("File(a).Exists", "File(a).Exists", "File(a).Exists"), 3, List(Text), List(Text)).Length is 1
 	mutable seen = Dictionary(Text, Boolean)
 	mutable issues = List(Mutable(ValidationIssue))
 	for code
@@ -37,7 +37,7 @@ Repeats(code Texts, start Number, changing Texts, acting Texts) List(ValidationI
 			seen(value) = value is not in seen
 	issues
 Acting Texts
-	Rechecked.Acting is ("Change") and RepeatedCalls(("Run slow", "\tspeed is slow")).Acting is ("Run")
+	rechecked.Acting is ("Change") and RepeatedCalls(("Run slow", "\tspeed is slow")).Acting is ("Run")
 	for lines
 		if value.EndsWith(" slow") and value.StartsWith("	") is false
 			Tokenizer(value).Tokens.First

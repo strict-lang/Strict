@@ -2,12 +2,12 @@ has logger
 constant Folder = "obj/output/ThreadsCheck"
 constant Program = ("has logger", "Run", "	logger.Log(Process.Executed.First + \" threads \" + Double(200000).Sum)", "Double(count Number) Numbers", "	for count", "		value * 2")
 constant Refused = "StrictThreadsMustBeOneToProcessors"
-constant BuildSeconds = 60
-constant RefusedCode = 2
+constant buildSeconds = 60
+constant refusedCode = 2
 Run Number
 	Directory.Create(Folder)
 	File(Folder + "/Threaded.strict").Write(Program)
-	built = Process.RunTool(CheckTests.Tool, "build " + Folder + "/Threaded.strict", BuildSeconds)
+	built = Process.RunTool(CheckTests.Tool, "build " + Folder + "/Threaded.strict", buildSeconds)
 	if built.exitCode is not 0
 		return Error("ThreadedNotBuilt: " + built.Output + built.error)
 	CheckRefused("3x")
@@ -17,7 +17,7 @@ Run Number
 	0
 CheckRefused(setting Text) slow
 	result = Start(setting)
-	if result.exitCode is not RefusedCode or Refused is not in result.Output
+	if result.exitCode is not refusedCode or Refused is not in result.Output
 		return Error("ThreadsTaken: " + setting + " exit " + result.exitCode + " " + result.Output)
 CheckTaken(setting Text) slow
 	result = Start(setting)
@@ -25,6 +25,6 @@ CheckTaken(setting Text) slow
 		return Error("ThreadsNotTaken: " + setting + " exit " + result.exitCode + " " + result.Output)
 Start(setting Text) ProcessResult slow
 	if Process.OperatingSystem is not "Windows"
-		return Process.RunTool("sh", "-c 'STRICT_THREADS=" + setting + " " + Folder + "/Threaded'", BuildSeconds)
+		return Process.RunTool("sh", "-c 'STRICT_THREADS=" + setting + " " + Folder + "/Threaded'", buildSeconds)
 	command = "/c set STRICT_THREADS=" + setting + "&& " + Folder.Replace("/", "\\") + "\\Threaded.exe"
-	Process.RunTool("cmd", command, BuildSeconds)
+	Process.RunTool("cmd", command, buildSeconds)

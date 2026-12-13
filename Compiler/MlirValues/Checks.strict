@@ -23,14 +23,25 @@ constant Testing = Checks(
 	1
 )
 constant CheckedReturn = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1), InstructionEntry.Return(1))
-constant FirstRead = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0))) + CheckedReturn
-constant FlatRead = Checks(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, MethodEntry("First", List(MemberEntry), "Strict/Number", FirstRead)), 2)
+constant FlatRead = Checks(
+	EmitFunction(
+		(FlatSlots.Tripling, FlatSlots.Summing),
+		FlatSlots.Tripling,
+		MethodEntry(
+			"First",
+			List(MemberEntry),
+			"Strict/Number",
+			(InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0))) + CheckedReturn
+		)
+	),
+	2
+)
 constant Calls = TypeEntry("Strict/Calls", List(MemberEntry), (StepFacts.Twice, Guarded))
 constant TwiceCall = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Calls", "Twice", "Strict/Number", "number"), List(Number) + 0, -1))
 constant Doubling = Checks(EmitFunction(List(TypeEntry) + Calls, Calls, MethodEntry("Run", List(MemberEntry), "Strict/Number", TwiceCall + CheckedReturn)), 2)
-constant GuardedCall = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Calls", "Guarded", "Strict/Number"), List(Number), -1))
-constant Guarding = Checks(EmitFunction(List(TypeEntry) + Calls, Calls, MethodEntry("Run", List(MemberEntry), "Strict/Number", GuardedCall + CheckedReturn)), 2)
-constant Deferring = Checks(GpuNumberSamples.PickingRows, 5)
+constant guardedCall = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Calls", "Guarded", "Strict/Number"), List(Number), -1))
+constant Guarding = Checks(EmitFunction(List(TypeEntry) + Calls, Calls, MethodEntry("Run", List(MemberEntry), "Strict/Number", guardedCall + CheckedReturn)), 2)
+constant deferring = Checks(GpuNumberSamples.PickingRows, 5)
 constant Measuring = Checks(
 	EmitFunction(
 		List(TypeEntry),
@@ -47,14 +58,14 @@ constant Measuring = Checks(
 constant CountStored = (Validated.CountCall, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "counted"), InstructionEntry.LoadNumber(1, 15))
 constant KnownRead = CountStored + InstructionEntry(InstructionType.IndexCall, "counted", (2, 1, -1)) + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2)
 constant Knowing = Checks(EmitFunction(List(TypeEntry) + Validated.Sized, Validated.Sized, MethodEntry("Known", List(MemberEntry), "Strict/Number", KnownRead)), 4)
-constant WidthLoop = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
-constant CountLoaded = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", WidthLoop)), 1)
-constant WidthRange = (WidthLoop(0), InstructionEntry.LoopBegin(0, 7), WidthLoop(2))
-constant StartLoaded = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", WidthRange)), 1)
+constant widthLoop = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
+constant countLoaded = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", widthLoop)), 1)
+constant widthRange = (widthLoop(0), InstructionEntry.LoopBegin(0, 7), widthLoop(2))
+constant startLoaded = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", widthRange)), 1)
 constant FirstNumbering = EmitFunction(List(TypeEntry), EmitFunction.Shape, FlatSlots.FirstNumber)
-constant GivenRows = Checks(EmitFunction(StepFacts.Doubling, safeCalls = Dictionary((Failures.Given + "Rows_Doubled_1", 1))), 2)
-constant DoublingFailures = Failures(Doubling.function, Doubling.position)
-constant KnowingFailures = Failures(Knowing.function, Knowing.position)
+constant givenRows = Checks(EmitFunction(StepFacts.Doubling, safeCalls = Dictionary((Failures.Given + "Rows_Doubled_1", 1))), 2)
+constant doublingFailures = Failures(Doubling.function, Doubling.position)
+constant knowingFailures = Failures(Knowing.function, Knowing.position)
 Emitted Texts
 	FlatRead.Emitted is ("    cf.br ^bb3")
 	Returning.Emitted.Index("    cf.cond_br %t1k, ^bb1e, ^bb2") is 2
@@ -70,8 +81,8 @@ Emitted Texts
 	function.IsDeferred then Defer(entry) else Check(entry, entry.payload(0), "^bb" + (position + 1))
 Check(entry InstructionEntry, register Number, continuation Text) Texts
 	Failures(Doubling.function, Doubling.position).IsNativeFailing(Measuring.function, 1) is false
-	DoublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, Guarded), 0) is false
-	KnowingFailures.IsInside(InstructionEntry(InstructionType.IndexCall, "other", (2, 1, -1))) is false
+	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, Guarded), 0) is false
+	knowingFailures.IsInside(InstructionEntry(InstructionType.IndexCall, "other", (2, 1, -1))) is false
 	Text.Combine(Returning.Check(Guarded.instructions(1), 0, "^bb2")).IndexOf("@strict_trace_checked(%t1v,") > 0
 	suffix = entry.kind is InstructionType.LoopBegin then "u" else ""
 	checked = "%t" + position + suffix
@@ -82,12 +93,12 @@ Check(entry InstructionEntry, register Number, continuation Text) Texts
 	loaded = function.Load(checked + "v", "%r" + register)
 	(loaded, test, branch, "  " + failure + ":") + traced + Left(entry, checked + "tr")
 Counted Texts
-	CountLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
-	CountLoaded.Counted.Last is "  ^loop1counted:"
+	countLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
+	countLoaded.Counted.Last is "  ^loop1counted:"
 	Checks(StepFacts.Counting, 0).Counted.Length is 0
-	StartLoaded.Counted.First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
-	GivenRows.Counted.Last is "  ^loop2counted:" and Checks(StepFacts.Doubling, 2).Counted.Length is 0
-	StartLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
+	startLoaded.Counted.First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
+	givenRows.Counted.Last is "  ^loop2counted:" and Checks(StepFacts.Doubling, 2).Counted.Length is 0
+	startLoaded.Counted(2) is "    cf.cond_br %t1uk, ^bb1ue, ^loop1counted"
 	entry = function.method.instructions(position)
 	isPlain = function.FastLoop < 0 and function.IsDeferred is false
 	if isPlain is false or StepEntry(function, position).Collection is not "" and IsGiven(entry) is false
@@ -95,7 +106,7 @@ Counted Texts
 	isRange = entry.payload(1) is 1
 	Bound(entry, isRange then entry.payload(0) else -1, isRange then entry.payload(2) else entry.payload(0))
 IsGiven(entry InstructionEntry) Boolean
-	GivenRows.IsGiven(StepFacts.Doubled.instructions(2))
+	givenRows.IsGiven(StepFacts.Doubled.instructions(2))
 	Checks(StepFacts.Doubling, 2).IsGiven(StepFacts.Doubled.instructions(2)) is false
 	if Failures.Given + function.Symbol is not in function.safeCalls
 		return false
@@ -104,8 +115,8 @@ IsGiven(entry InstructionEntry) Boolean
 Bound(entry InstructionEntry, starting Number, ending Number) Texts
 	Failures(Doubling.function, Doubling.position).IsNativeFailing(Guarding.function, 1)
 	Failures(Doubling.function, Doubling.position).IsCalleeInfallible(Measuring.function, 0)
-	StartLoaded.Bound(WidthRange(1), 0, 0)(5) is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
-	StartLoaded.Bound(WidthRange(1), 7, 0).First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
+	startLoaded.Bound(widthRange(1), 0, 0)(5) is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
+	startLoaded.Bound(widthRange(1), 7, 0).First is "    %t1uv = llvm.load %r0 : !llvm.ptr -> f64"
 	isEnding = CanFail(ending)
 	isStarting = CanFail(starting)
 	if (isEnding or isStarting) is false
@@ -114,17 +125,17 @@ Bound(entry InstructionEntry, starting Number, ending Number) Texts
 	register = isEnding then ending else starting
 	selected + Check(entry, register, "^loop" + position + "counted") + ("  ^loop" + position + "counted:")
 CanFail(register Number) Boolean
-	CountLoaded.CanFail(0)
-	CountLoaded.CanFail(7) is false
-	CountLoaded.CanFail(-1) is false
+	countLoaded.CanFail(0)
+	countLoaded.CanFail(7) is false
+	countLoaded.CanFail(-1) is false
 	Measuring.CanFail(1) is false
 	writer = KindFacts(function).Writer(position, register)
 	register >= 0 and writer >= 0 and Failures(function, position).IsUnfailing(function, writer) is false
 Select(starting Number, ending Number) Texts
 	Failures(Doubling.function, Doubling.position).IsUnfailing(Guarding.function, 1) is false
 	Failures(Doubling.function, Doubling.position).IsCalleeInfallible(FlatRead.function, 0)
-	StartLoaded.Select(0, 2)(3) is "    %t1sf = arith.select %t1sk, %t1sv, %t1fe : f64"
-	StartLoaded.Select(0, 2).Last is "    llvm.store %t1sf, %r2 : f64, !llvm.ptr"
+	startLoaded.Select(0, 2)(3) is "    %t1sf = arith.select %t1sk, %t1sv, %t1fe : f64"
+	startLoaded.Select(0, 2).Last is "    llvm.store %t1sf, %r2 : f64, !llvm.ptr"
 	checked = "%t" + position
 	start = function.Load(checked + "sv", "%r" + starting)
 	test = "    " + checked + "sk = func.call @strict_is_failure(" + checked + "sv) : (f64) -> i1"
@@ -132,7 +143,7 @@ Select(starting Number, ending Number) Texts
 	select = "    " + checked + "sf = arith.select " + checked + "sk, " + checked + "sv, " + checked + "fe : f64"
 	(start, test, end, select, function.Store(checked + "sf", "%r" + ending))
 Left(entry InstructionEntry, traced Text) Texts
-	DoublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, StepFacts.Twice), 0)
+	doublingFailures.IsCalleeInfallible(EmitFunction(Doubling.function.types, Calls, StepFacts.Twice), 0)
 	Returning.Left(Returning.function.method.instructions(1), "%t1tr") is ("    return %t1tr : f64")
 	if entry.texts.Length is 0
 		return ChangeMap(function, position).Keep(true) + EmitLines(function).End + ("    return " + traced + " : f64")
@@ -149,8 +160,8 @@ EmitReturn(target EmitFunction, register Number) Texts
 	Memory(function, position).Trace(result, traced, "strict_trace") + function.Store(traced, "%r" + register)
 Defer(entry InstructionEntry) Texts
 	Failures(Doubling.function, Doubling.position).IsFailing(Knowing.function, 3, 0) is false
-	Deferring.Defer(Deferring.function.method.instructions(5)).Last is "    cf.br ^bb6"
-	Deferring.Defer(Deferring.function.method.instructions(5))(1).IndexOf("@strict_deferred_number(%t5v, %failed)") > 0
+	deferring.Defer(deferring.function.method.instructions(5)).Last is "    cf.br ^bb6"
+	deferring.Defer(deferring.function.method.instructions(5))(1).IndexOf("@strict_deferred_number(%t5v, %failed)") > 0
 	register = "%r" + entry.payload(0)
 	checked = "%t" + position
 	call = " = func.call @strict_deferred_number(" + checked + "v, %failed)" + ParameterSlots.Numbered

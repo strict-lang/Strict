@@ -1,7 +1,7 @@
 has lines Texts
 has reaching Texts = List(Text)
 has typeName Text = ""
-constant Locking = TestChecks(("has over Boolean", "Locked Boolean", "\tStarted.Locked.over is true", "\tLocked is true", "\tover"))
+constant locking = TestChecks(("has over Boolean", "Locked Boolean", "\tStarted.Locked.over is true", "\tLocked is true", "\tover"))
 constant Branches = ", write a test line for each branch"
 constant Hint = ", a passed test line is true already"
 constant Operators = (">", "<", ">=", "<=", Keyword.Is, "+", "-", "*", "/", "%")
@@ -12,8 +12,8 @@ constant Branched = TestChecks(("Sign(number Number) Number", "	if number < 0", 
 constant Hosting = TestChecks(("Start(place Text) Number", "	place is \"\" then 1 else 0"), List(Text), "TestBudget")
 constant Reading = TestChecks(Branched.lines, List(Text) + "Reader.Sign", "Reader")
 Issues List(ValidationIssue)
-	Locking.Issues.First to Text is "IsTrueIsNotNeeded: Started.Locked.over" + Hint
-	Locking.Issues.Length is 2
+	locking.Issues.First to Text is "IsTrueIsNotNeeded: Started.Locked.over" + Hint
+	locking.Issues.Length is 2
 	Branched.Issues.Length is 1 and Reading.Issues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
@@ -21,7 +21,7 @@ Issues List(ValidationIssue)
 			issues = issues + Leading(index) + Place(index)
 	issues
 Place(header Number) List(ValidationIssue)
-	Parked.Place(0).Length is 0 and Parked.Place(4).Length is 0 and Locking.Place(1).Length is 0
+	Parked.Place(0).Length is 0 and Parked.Place(4).Length is 0 and locking.Place(1).Length is 0
 	Branched.Place(0).First to Text is "MethodWithBranchMustHaveTestOrBeIO: Sign, write a test line for each branch"
 	Reading.Place(0).Length is 0 and TestChecks(("Loaded Number slow", "	if a", "		1", "	2")).Place(0).Length is 0
 	TestChecks(("Sign Number", "\tSign is 1", "\tif done", "\t\treturn -1", "\t1")).Place(0).Length is 0
@@ -46,7 +46,7 @@ Tests(header Number) Texts
 	for Range(header + 1, last > header then last else header + 1)
 		code = lines(value).Trim
 		isConstant = code.StartsWith("constant ") and lines(value - 1).Trim.StartsWith("constant ") is false
-		if isConstant is false and (code is "" or Duplicates.IsTest(code) is false)
+		if isConstant is false and (code is "" or Duplicates.IsTest(code, lines) is false)
 			return tests
 		if isConstant is false
 			tests.Add(code)
@@ -60,7 +60,7 @@ IsBranching(header Number) Boolean
 			return true
 	false
 Leading(header Number) List(ValidationIssue)
-	Locking.Leading(1).Last.Line is 4 and Stops.Leading(0) is (Stopped) and Stops.Leading(4).Length is 0
+	locking.Leading(1).Last.Line is 4 and Stops.Leading(0) is (Stopped) and Stops.Leading(4).Length is 0
 	(TestChecks(("Run", "\t", "\t1")).Leading(0).Length, TestChecks(List(Text) + "Run").Leading(0).Length) is (0, 0)
 	mutable issues = List(Mutable(ValidationIssue))
 	for Tests(header)
@@ -69,21 +69,21 @@ Leading(header Number) List(ValidationIssue)
 			issues.Add(ValidationIssue("IsTrueIsNotNeeded", left + Hint, header + index + 2))
 	issues
 IsCalling(left Text) Boolean
-	Locking.IsCalling("Started.Locked.over")
-	Locking.IsCalling("Started.over") is false
-	Locking.IsCalling("(false or true)") is false
+	locking.IsCalling("Started.Locked.over")
+	locking.IsCalling("Started.over") is false
+	locking.IsCalling("(false or true)") is false
 	tokens = Tokenizer(left).Tokens
 	for tokens
 		if IsCallToken(tokens, index)
 			return true
 	false
 IsCallToken(tokens Texts, position Number) Boolean
-	Locking.IsCallToken(("File", "(", "1", ")"), 1)
-	(Locking.IsCallToken(("(", Keyword.Not, "false", ")"), 0) or Locking.IsCallToken(("+", "("), 1)) is false
-	Locking.IsCallToken(List(Text) + "Locked", 0) and Locking.IsCallToken((".", "A"), 1) is false
-	Locking.IsCallToken(("A", ".", "Locked"), 2) and Locking.IsCallToken(("A", "+"), 1)
-	(Locking.IsCallToken(("(", "A"), 0) or Locking.IsCallToken(("A", "Locked"), 1)) is false
-	(Locking.IsCallToken(("A", ".", "over"), 2) or Locking.IsCallToken(("A", "+", "Locked", "."), 2)) is false
+	locking.IsCallToken(("File", "(", "1", ")"), 1)
+	(locking.IsCallToken(("(", Keyword.Not, "false", ")"), 0) or locking.IsCallToken(("+", "("), 1)) is false
+	locking.IsCallToken(List(Text) + "Locked", 0) and locking.IsCallToken((".", "A"), 1) is false
+	locking.IsCallToken(("A", ".", "Locked"), 2) and locking.IsCallToken(("A", "+"), 1)
+	(locking.IsCallToken(("(", "A"), 0) or locking.IsCallToken(("A", "Locked"), 1)) is false
+	(locking.IsCallToken(("A", ".", "over"), 2) or locking.IsCallToken(("A", "+", "Locked", "."), 2)) is false
 	token = tokens(position)
 	previous = position > 0 then tokens(position - 1) else " "
 	first = token(0)
@@ -91,8 +91,8 @@ IsCallToken(tokens Texts, position Number) Boolean
 	isCall = token is "(" and previous(0).Lower is not previous(0).Upper
 	isMethod or isCall or token is in Operators or position is 0 and IsOwnMethod(token)
 IsOwnMethod(name Text) Boolean
-	Locking.IsOwnMethod("Locked")
-	(Locking.IsOwnMethod("over") or Locking.IsOwnMethod(Keyword.Has) or Locking.IsOwnMethod("Boolean")) is false
+	locking.IsOwnMethod("Locked")
+	(locking.IsOwnMethod("over") or locking.IsOwnMethod(Keyword.Has) or locking.IsOwnMethod("Boolean")) is false
 	for lines
 		if TypeShape(lines).IsMethodHeader(value) and Tokenizer(value).Tokens.First is name
 			return true

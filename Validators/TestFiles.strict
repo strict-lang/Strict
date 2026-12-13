@@ -2,7 +2,7 @@ has path Text
 has lines Texts
 has reaching Texts = List(Text)
 constant Saving = TestFiles("Demo/Arena.strict", ("Count Number", "	ArenaProfile.Empty.Saved is not Error", "	1"), List(Text) + "ArenaProfile.Saved")
-constant Regexed = TestFiles("Demo/Part.strict", ("constant Letter = Part(1)", "Count Number", "	Letter.Saved(2).First is 2", "	1"), List(Text) + "Arena.Saved")
+constant regexed = TestFiles("Demo/Part.strict", ("constant Letter = Part(1)", "Count Number", "	Letter.Saved(2).First is 2", "	1"), List(Text) + "Arena.Saved")
 constant Listing = TestFiles("Demo/Replays.strict", ("constant Loaded = Replays(Directory.Files(\"Replays\", \"*.replay\"))", "Count Number", "	Count is 1", "	1"))
 constant Marked = TestFiles("Demo/Arena.strict", ("Saved Number slow", "	ArenaProfile.Empty.Saved is not Error", "	1"))
 constant Inside = TestFiles("Compiler/Arena.strict", Saving.lines)
@@ -37,7 +37,7 @@ FindTouches(header Number) List(ValidationIssue)
 		if Touches(value)
 			ValidationIssue("TestMustNotTouchFiles", value + Hint, header + index + 2)
 Owner(tokens Texts, dot Number) Text
-	Regexed.Owner(("Letter", ".", "Saved"), 1) is "Part"
+	regexed.Owner(("Letter", ".", "Saved"), 1) is "Part"
 	Saving.Owner(("ArenaProfile", ".", "Empty", ".", "Saved"), 3) is "ArenaProfile"
 	Saving.Owner(("ImageSaver", "(", "a", ")", ".", "Save"), 4) is "ImageSaver"
 	Saving.Owner(("x", ".", "Saved"), 1) is "Arena"
@@ -52,7 +52,7 @@ Owner(tokens Texts, dot Number) Text
 	isConstant = IsDeclared(first)
 	first(0).Upper is first(0) and isConstant is false and first is not ")" then first else own
 IsDeclared(name Text) Boolean
-	Regexed.IsDeclared("Letter") and Regexed.IsDeclared("Part") is false
+	regexed.IsDeclared("Letter") and regexed.IsDeclared("Part") is false
 	for lines
 		if value.StartsWith("constant " + name + " = ")
 			return true
@@ -68,7 +68,7 @@ Opening(tokens Texts, close Number) Number
 Touches(code Text) Boolean
 	Saving.Touches("File(path).Write(lines) is not Error") and Saving.Touches("Directory.Files(\"A\").Length > 0")
 	Saving.Touches("File(path).Exists is false") is false and Saving.Touches("Character.Delete is 1") is false
-	Regexed.Issues.Length is 0 and Saving.Touches("ImageSaver(a).Save(b)") is false
+	regexed.Issues.Length is 0 and Saving.Touches("ImageSaver(a).Save(b)") is false
 	Saving.Touches("ArenaProfile.Mode is Saved") is false and Saving.Touches("Directory.Exists(\"A\")") is false
 	Saving.Touches("File(path).") is false
 	tokens = Tokenizer(code).Tokens

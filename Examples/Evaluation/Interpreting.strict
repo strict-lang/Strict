@@ -1,7 +1,7 @@
 has logger
 constant Skills = ("+", "-", "*")
 constant Leaves = (Formula.X, Formula.Leaf("b"), Formula.Leaf("1"), Formula.Leaf("2"))
-constant SampleCount = 64
+constant sampleCount = 64
 constant One = Sample(3, 4)
 Run
 	started = Process.Elapsed
@@ -12,8 +12,8 @@ Run
 	milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
 	logger.Log(candidates.Length + " candidates, total " + total + " in " + milliseconds + " ms")
 Samples List(Sample)
-	Interpreting(Logger).Samples.Length is SampleCount
-	for SampleCount
+	Interpreting(Logger).Samples.Length is sampleCount
+	for sampleCount
 		Sample(index, index * 2 + 1)
 Combine(lefts List(Formula), rights List(Formula)) List(Formula)
 	Interpreting(Logger).Combine(Leaves, Leaves).Length is 48

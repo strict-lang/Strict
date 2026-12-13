@@ -1,8 +1,8 @@
 has bytes Numbers
-constant StoredSample = Inflate((1, 2, 0, 253, 255, 104, 105))
-constant FixedSample = Inflate((75, 76, 74, 78, 4, 35, 0))
-constant DynamicSample = Inflate((21, 136, 193, 13, 0, 48, 16, 130, 102, 5, 189, 253, 87, 168, 125, 16, 2, 234, 21, 188, 81, 35, 21, 126, 64, 50, 119, 43, 251, 15))
-constant DynamicText = (98, 98, 98, 101, 100, 97, 97, 98, 101, 97, 97, 98, 100, 98, 99, 98, 97, 100, 98, 97, 97, 101, 97, 97, 98, 97, 97, 99, 99, 101, 97, 97, 100, 99, 98, 97, 99, 98, 99, 98)
+constant storedSample = Inflate((1, 2, 0, 253, 255, 104, 105))
+constant fixedSample = Inflate((75, 76, 74, 78, 4, 35, 0))
+constant dynamicSample = Inflate((21, 136, 193, 13, 0, 48, 16, 130, 102, 5, 189, 253, 87, 168, 125, 16, 2, 234, 21, 188, 81, 35, 21, 126, 64, 50, 119, 43, 251, 15))
+constant dynamicText = (98, 98, 98, 101, 100, 97, 97, 98, 101, 97, 97, 98, 100, 98, 99, 98, 97, 100, 98, 97, 97, 101, 97, 97, 98, 97, 97, 99, 99, 101, 97, 97, 100, 99, 98, 97, 99, 98, 99, 98)
 constant LengthBases = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258)
 constant LengthBits = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0)
 constant DistanceBases = (1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577)
@@ -10,14 +10,14 @@ constant DistanceBits = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8
 constant Order = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15)
 constant Powers = (1, 2, 4, 8, 16, 32, 64, 128)
 constant NineBitLiterals = 144
-constant FixedLiteralCodes = Huffman.From(StoredSample.FixedLengths)
-constant FixedDistanceCodes = Huffman.From(
+constant fixedLiteralCodes = Huffman.From(storedSample.FixedLengths)
+constant fixedDistanceCodes = Huffman.From(
 	(5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5)
 )
 Inflated Numbers
-	StoredSample.Inflated is (104, 105)
-	FixedSample.Inflated is (97, 98, 99, 97, 98, 99, 97, 98, 99)
-	DynamicSample.Inflated is DynamicText
+	storedSample.Inflated is (104, 105)
+	fixedSample.Inflated is (97, 98, 99, 97, 98, 99, 97, 98, 99)
+	dynamicSample.Inflated is dynamicText
 	Inflate((0, 1, 0, 254, 255, 104, 1, 1, 0, 254, 255, 105)).Inflated is (104, 105)
 	mutable state = Inflation(List(Number), 0)
 	for bytes.Length
@@ -27,22 +27,22 @@ Inflated Numbers
 			return state.output
 	state.output
 Block(state Inflation, kind Number) Inflation
-	StoredSample.Block(Inflation(List(Number), 3), 0).output is (104, 105)
+	storedSample.Block(Inflation(List(Number), 3), 0).output is (104, 105)
 	if kind is 0
 		return Store(state)
-	kind is 1 then DecodeBlock(state, FixedLiteralCodes, FixedDistanceCodes) else Dynamic(state)
+	kind is 1 then DecodeBlock(state, fixedLiteralCodes, fixedDistanceCodes) else Dynamic(state)
 Store(state Inflation) Inflation
-	StoredSample.Store(Inflation(List(Number), 3)).position is 56
-	StoredSample.Store(Inflation((1, 2), 3)).output is (1, 2, 104, 105)
-	StoredSample.Store(Inflation((1, 2), 3)).position is 56
+	storedSample.Store(Inflation(List(Number), 3)).position is 56
+	storedSample.Store(Inflation((1, 2), 3)).output is (1, 2, 104, 105)
+	storedSample.Store(Inflation((1, 2), 3)).position is 56
 	start = ((state.position + 7) / 8).Floor
 	mutable output = state.output
 	for bytes(start) + bytes(start + 1) * Byte.Values
 		output = output + bytes(start + 4 + index)
 	Inflation(output, (start + 4 + output.Length - state.output.Length) * 8)
 DecodeBlock(state Inflation, literals Huffman, distances Huffman) Inflation
-	FixedSample.DecodeBlock(Inflation(List(Number), 3), FixedLiteralCodes, FixedDistanceCodes).output.Length is 9
-	FixedSample.DecodeBlock(Inflation(List(Number), 3), FixedLiteralCodes, FixedDistanceCodes).position is 54
+	fixedSample.DecodeBlock(Inflation(List(Number), 3), fixedLiteralCodes, fixedDistanceCodes).output.Length is 9
+	fixedSample.DecodeBlock(Inflation(List(Number), 3), fixedLiteralCodes, fixedDistanceCodes).position is 54
 	stream = value
 	mutable output = state.output
 	mutable position = state.position
@@ -55,8 +55,8 @@ DecodeBlock(state Inflation, literals Huffman, distances Huffman) Inflation
 		position = symbol.number < Symbol.FirstLength then position else After(symbol.number, position, distances)
 	Inflation(output, position)
 Match(output Numbers, symbol Number, position Number, distances Huffman) Numbers
-	Inflate((0, 73)).Match((1, 2, 3, 4, 5, 6, 7), 265, 8, FixedDistanceCodes).Sum is 82
-	Inflate((0, 73)).Match((1, 2), 97, 8, FixedDistanceCodes) is (1, 2, 97)
+	Inflate((0, 73)).Match((1, 2, 3, 4, 5, 6, 7), 265, 8, fixedDistanceCodes).Sum is 82
+	Inflate((0, 73)).Match((1, 2), 97, 8, fixedDistanceCodes) is (1, 2, 97)
 	if symbol < Symbol.EndOfBlock
 		return output + symbol
 	length = LengthBases(symbol - Symbol.FirstLength) + Bits(position, LengthBits(symbol - Symbol.FirstLength))
@@ -64,20 +64,20 @@ Match(output Numbers, symbol Number, position Number, distances Huffman) Numbers
 	code = distances.Decode(value, afterLength)
 	Copy(output, length, DistanceBases(code.number) + Bits(afterLength + code.bits, DistanceBits(code.number)))
 After(symbol Number, position Number, distances Huffman) Number
-	Inflate((0, 73)).After(265, 8, FixedDistanceCodes) is 15
-	Inflate((0, 73)).After(269, 8, FixedDistanceCodes) is 18
+	Inflate((0, 73)).After(265, 8, fixedDistanceCodes) is 15
+	Inflate((0, 73)).After(269, 8, fixedDistanceCodes) is 18
 	afterLength = position + LengthBits(symbol - Symbol.FirstLength)
 	code = distances.Decode(value, afterLength)
 	afterLength + code.bits + DistanceBits(code.number)
 Copy(output Numbers, length Number, distance Number) Numbers
-	StoredSample.Copy((1, 2), 3, 2) is (1, 2, 1, 2, 1)
+	storedSample.Copy((1, 2), 3, 2) is (1, 2, 1, 2, 1)
 	start = output.Length - distance
 	mutable result = output
 	for length
 		result = result + result(start + index)
 	result
 Dynamic(state Inflation) Inflation
-	DynamicSample.Dynamic(Inflation(List(Number), 3)).output is DynamicText
+	dynamicSample.Dynamic(Inflation(List(Number), 3)).output is dynamicText
 	constant HeaderBits = 14
 	literalCount = Bits(state.position, 5) + Symbol.FirstLength
 	distanceCount = Bits(state.position + 5, 5) + 1
@@ -89,16 +89,16 @@ Dynamic(state Inflation) Inflation
 	distances = Huffman.From(Part(lengths.output, literalCount, distanceCount))
 	DecodeBlock(Inflation(state.output, lengths.position), literals, distances)
 CodeLengths(position Number, count Number) Numbers
-	DynamicSample.CodeLengths(17, 4).Length is 19
-	DynamicSample.CodeLengths(17, 4) is (3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 3)
+	dynamicSample.CodeLengths(17, 4).Length is 19
+	dynamicSample.CodeLengths(17, 4) is (3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 3)
 	for Order.Length
 		order = Order.Index(index)
 		order < count then Bits(position + order * 3, 3) else 0
 Lengths(state Inflation, codes Huffman, count Number) Inflation
-	StoredSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 2).output is (1, 2)
-	StoredSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 4).output is (1, 2, 0, 1)
-	StoredSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 4).position is 3
-	StoredSample.Lengths(Inflation((1, 2, 3), 0), Huffman.Sample, 2).output is (1, 2, 3)
+	storedSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 2).output is (1, 2)
+	storedSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 4).output is (1, 2, 0, 1)
+	storedSample.Lengths(Inflation((1, 2), 0), Huffman.Sample, 4).position is 3
+	storedSample.Lengths(Inflation((1, 2, 3), 0), Huffman.Sample, 2).output is (1, 2, 3)
 	mutable current = state
 	for count
 		if current.output.Length >= count
@@ -107,11 +107,11 @@ Lengths(state Inflation, codes Huffman, count Number) Inflation
 		current = Repeat(Inflation(current.output, current.position + symbol.bits), symbol.number)
 	current
 Repeat(state Inflation, symbol Number) Inflation
-	StoredSample.Repeat(Inflation((1, 2), 0), 16).output is (1, 2, 2, 2, 2, 2)
-	StoredSample.Repeat(Inflation((1, 2), 0), 16).position is 2
-	StoredSample.Repeat(Inflation((1, 2), 8), 17).position is 11
-	StoredSample.Repeat(Inflation((1, 2), 8), 18).position is 15
-	StoredSample.Repeat(Inflation((1, 2), 8), 18).output is (1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+	storedSample.Repeat(Inflation((1, 2), 0), 16).output is (1, 2, 2, 2, 2, 2)
+	storedSample.Repeat(Inflation((1, 2), 0), 16).position is 2
+	storedSample.Repeat(Inflation((1, 2), 8), 17).position is 11
+	storedSample.Repeat(Inflation((1, 2), 8), 18).position is 15
+	storedSample.Repeat(Inflation((1, 2), 8), 18).output is (1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 	constant LongZerosMinimum = 11
 	if symbol < Symbol.RepeatPrevious
 		return Inflation(state.output + symbol, state.position)
@@ -120,14 +120,14 @@ Repeat(state Inflation, symbol Number) Inflation
 	previous = symbol is Symbol.RepeatPrevious then state.output.Last else 0
 	Inflation(Fill(state.output, previous, times), state.position + extra)
 Fill(output Numbers, number Number, times Number) Numbers
-	StoredSample.Fill((1, 2), 7, 3) is (1, 2, 7, 7, 7)
+	storedSample.Fill((1, 2), 7, 3) is (1, 2, 7, 7, 7)
 	mutable result = output
 	for times
 		result = result + number
 	result
 Bits(position Number, count Number) Number
-	StoredSample.Bits(0, 3) is 1
-	StoredSample.Bits(8, 2) is 2
+	storedSample.Bits(0, 3) is 1
+	storedSample.Bits(8, 2) is 2
 	Inflate((255, 255, 255)).Bits(7, 13) is 8191
 	Inflate(255).Bits(7, 1) is 1
 	Inflate(255).Bits(8, 0) is 0 and Inflate((0, 0, 255)).Bits(7, 13) is 7680
@@ -138,26 +138,26 @@ Bits(position Number, count Number) Number
 	high = at + 2 < bytes.Length then bytes(at + 2) else 0
 	((bytes(at) + (middle + high * Byte.Values) * Byte.Values) / Powers(position % 8)).Floor % 2 ^ count
 Peek(position Number) Number
-	StoredSample.Peek(0) is 1
-	StoredSample.Peek(8) is 2
-	StoredSample.Peek(3) is 64
-	StoredSample.Peek(53) is 3
+	storedSample.Peek(0) is 1
+	storedSample.Peek(8) is 2
+	storedSample.Peek(3) is 64
+	storedSample.Peek(53) is 3
 	Inflate((255, 255)).Peek(0) is 511
 	Inflate((255, 255)).Peek(15) is 1
 	at = (position / 8).Floor
 	high = at + 1 < bytes.Length then bytes(at + 1) else 0
 	((bytes(at) + high * Byte.Values) / Powers(position % 8)).Floor % 2 ^ Huffman.TableBits
 Bit(position Number) Number
-	StoredSample.Bit(0) is 1
-	StoredSample.Bit(1) is 0
+	storedSample.Bit(0) is 1
+	storedSample.Bit(1) is 0
 	(bytes((position / 8).Floor) and Powers(position % 8)) > 0 then 1 else 0
 FixedLengths Numbers
-	StoredSample.FixedLengths.Count(7) is 24
-	StoredSample.FixedLengths.Count(8) is 152
+	storedSample.FixedLengths.Count(7) is 24
+	storedSample.FixedLengths.Count(8) is 152
 	constant FixedLiteralCount = 288
 	constant EightBitLengths = 280
 	for FixedLiteralCount
 		index < NineBitLiterals then 8 else index < Symbol.EndOfBlock then 9 else index < EightBitLengths then 7 else 8
 Part(numbers Numbers, start Number, count Number) Numbers
-	StoredSample.Part((1, 2, 3, 4), 1, 2) is (2, 3)
+	storedSample.Part((1, 2, 3, 4), 1, 2) is (2, 3)
 	numbers.Slice(start, count)

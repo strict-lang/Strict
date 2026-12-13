@@ -35,16 +35,16 @@ constant Counting = TypeCodegen("Strict/Count", ("has number", "constant Started
 constant Unoptimized = ConstantMethods(Growing.inference, false)
 constant Value = Node(NodeKind.Number, "1")
 constant Lettered = TypeCodegen("Strict/Count", ("has number", "constant Started", "Twice Count", "mutable Started = Count(1)"), Growing.inference, List(Text))
-constant BuiltConstants = ConstantMethods(
+constant builtConstants = ConstantMethods(
 	TypeInference(
 		KnownTypes("Built", Scope, Scope(("from", "One"), ("Built", "Built")), Scope),
 		(Scope("One", "Built(\"a\")"), TypeInference.NoShape)
 	)
 )
-constant BuiltCode = TypeCodegen(
+constant builtCode = TypeCodegen(
 	"Strict/Built",
 	("has text", "constant One = Built(\"a\")", "from(value Text)", "\tmutable local = value", "\ttext = local"),
-	BuiltConstants.inference,
+	builtConstants.inference,
 	List(Text)
 )
 Definition(owner Text, name Text) Node
@@ -68,7 +68,7 @@ IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	Growing.IsCached("Count", "Plain") is false and Growing.IsCached("Count", "Missing") is false
 	(Growing.IsCached("Count", "Self") or Growing.IsCached("Count", "Ring")) is false
 	Growing.IsCached("Count", "Named") and Growing.IsCached("Count", "Paired") is false
-	BuiltConstants.IsCached("Built", "One")
+	builtConstants.IsCached("Built", "One")
 	Growing.HasCall(Node(NodeKind.Member, "Twice", Node(NodeKind.Type, "Count")))
 	Growing.HasCall(Node(NodeKind.Member, "Plain", Node(NodeKind.Identifier, "Count"))) is false
 	definition = Definition(owner, name)
@@ -140,7 +140,7 @@ Methods(types TypeCodegen, names Texts) List(MethodEntry) slow
 	Growing.Methods(Counting, List(Text)).First.instructions.Last.line is 2
 	Growing.Methods(Counting, List(Text)).First.Name is "Started"
 	Growing.Methods(Counting, List(Text) + "Twice").Length is 0 and Unoptimized.Methods(Lettered, List(Text)).Length is 1
-	BuiltConstants.Methods(BuiltCode, List(Text)).Length is 1
+	builtConstants.Methods(builtCode, List(Text)).Length is 1
 	owner = types.Generator.target.TypeName
 	mutable methods = List(Mutable(MethodEntry))
 	for types.lines

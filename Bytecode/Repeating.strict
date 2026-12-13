@@ -2,7 +2,7 @@ has values ValueCodegen
 constant Plain = Repeating(ValueCodegen.Plain)
 constant Countdown = BodyParser("Run", "\tfor as long as x > 0", "\t\tRun").Block(1, 1).children(0)
 constant Counting = MethodCodegen.LoopBody.children(0)
-constant Shading = Repeating(
+constant shading = Repeating(
 	ValueCodegen(
 		TypeInference(
 			KnownTypes(
@@ -17,25 +17,25 @@ constant Shading = Repeating(
 		CallTarget.Plain
 	)
 )
-constant ShadeLoop = BodyParser("Run", "\tfor Shade", "\t\tvalue").Block(1, 1).children(0)
+constant shadeLoop = BodyParser("Run", "\tfor Shade", "\t\tvalue").Block(1, 1).children(0)
 constant Returned = CodeBlock.Empty.Add(InstructionEntry.Return(1))
 Rewritten(loop Node) Node
 	Plain.Rewritten(Countdown).children(0) to Text is "x > 0 then 1000000000000000 else 0"
 	Plain.Rewritten(Counting) is Counting
-	Shading.Rewritten(ShadeLoop).children(0) to Text is "(Shade.Dark, Shade.Light)"
+	shading.Rewritten(shadeLoop).children(0) to Text is "(Shade.Dark, Shade.Light)"
 	Plain.Rewritten(Countdown).Kind is "For" and Plain.Rewritten(Countdown).children(0).children(1).Kind is "Number"
 	Plain.Rewritten(Countdown).children(0).children(0).children(1).Kind is NodeKind.Number
-	Shading.values.inference.types.names is ("Shade") and Shading.values.inference.constants.Length is 1
-	Shading.values.inference.types.methods.Length + Shading.values.inference.types.parameters.Length is 2
+	shading.values.inference.types.names is ("Shade") and shading.values.inference.constants.Length is 1
+	shading.values.inference.types.methods.Length + shading.values.inference.types.parameters.Length is 2
 	if loop.text is not "for as long as"
 		return Enumerate(loop)
 	endless = Node(NodeKind.Binary, Keyword.Then, (loop.children(0), Node(NodeKind.Number, "1000000000000000")))
 	Node("For", loop.text, (Node("Binary", Keyword.Else, (endless, Node("Number", "0"))), loop.children.Last), loop.line)
 Enumerate(loop Node) Node
-	Shading.Enumerate(ShadeLoop).children(0).children.Length is 2
+	shading.Enumerate(shadeLoop).children(0).children.Length is 2
 	Plain.Enumerate(Counting) is Counting
-	Shading.Enumerate(ShadeLoop).Kind is NodeKind.For and Shading.values.inference.types.members.Length is 1
-	Shading.Enumerate(Node(NodeKind.For, "", (Node(NodeKind.Body, "Shade"), Node(NodeKind.Body, "")))).HasValue is false
+	shading.Enumerate(shadeLoop).Kind is NodeKind.For and shading.values.inference.types.members.Length is 1
+	shading.Enumerate(Node(NodeKind.For, "", (Node(NodeKind.Body, "Shade"), Node(NodeKind.Body, "")))).HasValue is false
 	named = loop.HasValue then values.inference.Enumerate(loop.children(0).text) else List(Text)
 	if named.Length is 0
 		return loop

@@ -2,10 +2,10 @@ has automatic Automatic
 has folder Text
 constant Settings = OptionsCodegen(Automatic(("has prompt = \"prompt.txt\"", "has kind = Opcode.Add", "has count = 1", "has loras = List(Text)", "has jsonOutput = false"), "Settings", Instantiation.Pairing), "Examples")
 constant Single = OptionsCodegen(Automatic(List(Text) + "has count = 1", "One", Instantiation.Pairing), "Examples")
-constant Memberless = OptionsCodegen(Automatic(TypeCodegen.Hello.lines, "HelloLogger", Instantiation.Pairing), "Examples")
-constant HelloParsed = List(Text) + "Strict/HelloLogger.Parsed"
+constant memberless = OptionsCodegen(Automatic(TypeCodegen.Hello.lines, "HelloLogger", Instantiation.Pairing), "Examples")
+constant helloParsed = List(Text) + "Strict/HelloLogger.Parsed"
 constant Rendering = OptionsCodegen(Automatic(File("Examples/Rendering.strict").ReadLines, "Rendering", Instantiation.Pairing), "Examples")
-constant SettingsParsed = Settings.Parsed
+constant settingsParsed = Settings.Parsed
 Lines(names Texts) Texts
 	Settings.Lines(List(Text)).Length is 0
 	Settings.Lines(("Parsed", "Usage")).Length is 5
@@ -14,7 +14,7 @@ Lines(names Texts) Texts
 	parsed + (automatic.IsWanted("Usage", names) then Usage else List(Text))
 Complete(main TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 	Settings.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, List(Text)) is TypeEntry.HelloLogger
-	Memberless.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, HelloParsed) is TypeEntry.HelloLogger
+	memberless.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, helloParsed) is TypeEntry.HelloLogger
 	prefix = main.fullName + "."
 	wanted = (prefix + "Parsed") is in targets or prefix + "Usage" is in targets
 	if wanted is false or automatic.instantiation.types.Inherit(automatic.instance, "Parsed") is ""
@@ -24,9 +24,9 @@ Complete(main TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 	automatic.Append(main, entry, automatic.lines + Lines(missing), missing)
 Parsed Texts
 	Settings.Parsed.First is "Parsed(arguments Texts) Settings"
-	SettingsParsed(1).EndsWith("\"loras\", \"jsonOutput\")).Checked")
-	SettingsParsed.Last.StartsWith("\tSettings(line.Option(\"prompt\", \"prompt.txt\"), line.Chosen(\"kind\", ")
-	SettingsParsed.Last.EndsWith("line.Repeat(\"loras\", List(Text)), line.HasFlag(\"jsonOutput\", false))")
+	settingsParsed(1).EndsWith("\"loras\", \"jsonOutput\")).Checked")
+	settingsParsed.Last.StartsWith("\tSettings(line.Option(\"prompt\", \"prompt.txt\"), line.Chosen(\"kind\", ")
+	settingsParsed.Last.EndsWith("line.Repeat(\"loras\", List(Text)), line.HasFlag(\"jsonOutput\", false))")
 	Single.Parsed(1) is "\tlet line = CommandLine(arguments, List(Text) + \"count\").Checked"
 	Rendering.Parsed.Last.StartsWith("\tRendering(Resolution(line.Numeric(\"width\", 720), ")
 	members = Members

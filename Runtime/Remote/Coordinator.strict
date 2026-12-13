@@ -8,12 +8,12 @@ mutable busyLabel Text = ""
 mutable isEnding Boolean = false
 mutable busyVram Number = 0
 constant Waiting = ("need", "job", "label", "4", "8", "2", "4", "0", "wait")
-constant LockNeed = 2147483648
-constant LockHeld = 1073741824
-constant StaleSeconds = 16
+constant lockNeed = 2147483648
+constant lockHeld = 1073741824
+constant staleSeconds = 16
 constant BeatSeconds = 5
-constant NoSocket = 0
-constant NoReply = ""
+constant noSocket = 0
+constant noReply = ""
 constant Sample = Coordinator
 Place Text
 	Coordinator("obj/output/coord").Place is "obj/output/coord"
@@ -55,7 +55,7 @@ HasReplied(socket Number) Boolean
 	answer = words(0) is "exit" then (isEnding then "ok" else "busy") else Chosen(words)
 	if Resident("").Send(socket, answer + "\n") is Error
 		logger.Log("The client left before the result was sent")
-	busyJob is not "" or Process.Elapsed - seenAt < StaleSeconds
+	busyJob is not "" or Process.Elapsed - seenAt < staleSeconds
 Chosen(words Texts) Text
 	Sample.Chosen("status") is "busy\t\t"
 	Coordinator(busyLabel = "H3Image").Chosen("status") is "busy\t\t"
@@ -81,12 +81,12 @@ Launcher(current Text) Text
 	strict.IsAvailable then strict.executable else current
 Hold(words Texts) Text
 	Sample.Grant(("need", "job", "label", "4", "8", "2", "4", "0", "wait"), MachineView.Wide) is "go\tjob\t0"
-	Coordinator(busyJob = "video", busyVram = LockNeed + 1).Hold(("holding", "0", LockHeld to Text)) is "free"
-	Coordinator(busyJob = "video", busyVram = LockNeed).Hold(("holding", "0", LockHeld to Text)) is "ok"
+	Coordinator(busyJob = "video", busyVram = lockNeed + 1).Hold(("holding", "0", lockHeld to Text)) is "free"
+	Coordinator(busyJob = "video", busyVram = lockNeed).Hold(("holding", "0", lockHeld to Text)) is "ok"
 	idleRam = words.Length > 1 then words(1) to Number else 0
 	idleVram = words.Length > 2 then words(2) to Number else 0
 	seenAt = Process.Elapsed
-	isBlocking = busyJob is not "" and busyVram > LockNeed and idleVram >= LockHeld
+	isBlocking = busyJob is not "" and busyVram > lockNeed and idleVram >= lockHeld
 	if (wantsFree or isBlocking) and (busyLabel is "exit" or idleRam > 0 or idleVram > 0)
 		return busyLabel is "exit" then "exit" else "free"
 	"ok"
@@ -100,7 +100,7 @@ Admit(need Need, seen MachineView) Text
 		busyVram = need.Vram
 		wantsFree = false
 		return "go\t" + need.job + "\t" + need.threads
-	wantsFree = verdict is "free" or verdict is "refused" and Process.Elapsed - seenAt < StaleSeconds
+	wantsFree = verdict is "free" or verdict is "refused" and Process.Elapsed - seenAt < staleSeconds
 	busyLabel = verdict is "refused" and wantsFree then "exit" else busyLabel
 	refusal = "refused\t" + need.job + "\t"
 	waiting = "wait\t" + need.job + "\t1\t" + need.label + "\t0\t0"
@@ -113,8 +113,8 @@ Grant(words Texts, seen MachineView) Text
 Seen MachineView slow
 	Sample.Seen.freeRam >= 0
 	video = MachineView.Vram("")
-	idle = Process.Elapsed - seenAt < StaleSeconds then idleRam else 0
-	device = Process.Elapsed - seenAt < StaleSeconds then idleVram else 0
+	idle = Process.Elapsed - seenAt < staleSeconds then idleRam else 0
+	device = Process.Elapsed - seenAt < staleSeconds then idleVram else 0
 	freeRam = MachineView.Force("STRICT_MACHINE_RAM", GpuMemory.HostAvailable)
 	totalRam = MachineView.Force("STRICT_MACHINE_RAM", GpuMemory.HostTotal)
 	MachineView(freeRam, video(1), totalRam, video(0), idle, device, busyJob is not "")
@@ -122,14 +122,14 @@ Send(line Text, isStarting = true) Text
 	Coordinator("obj/output/MissingCoordinator").Send("status") is ""
 	Coordinator("obj/output/MissingCoordinator").Send("exit\tH3Video", false) is ""
 	socket = root is "" and isStarting then Linked else Connected
-	if socket is NoSocket
-		return NoReply
+	if socket is noSocket
+		return noReply
 	if Resident("").Send(socket, line + "\n") is Error
 		Socket.Close(socket)
-		return NoReply
+		return noReply
 	reply = Resident("").Receive(socket, "\n")
 	Socket.Close(socket)
-	reply is Error then NoReply else reply.Trim
+	reply is Error then noReply else reply.Trim
 Resolve(line Text) Text
 	Coordinator("obj/output/MissingCoordinator").Resolve("need") is ""
 	mutable reply = Send(line)
@@ -138,7 +138,7 @@ Resolve(line Text) Text
 	for as long as reply.StartsWith("wait")
 		Process.Wait(1)
 		again = Send(line)
-		reply = again is NoReply then Send(line) else again
+		reply = again is noReply then Send(line) else again
 	reply
 Connected Number
 	Coordinator("obj/output/MissingCoordinator").Connected is 0
@@ -146,27 +146,27 @@ Connected Number
 	Coordinator("obj/output/StaleCoordinator").Connected is 0
 	File("obj/output/StaleCoordinator").Exists is false
 	if File(Place).Exists is false
-		return NoSocket
+		return noSocket
 	port = File(Place).ReadLines.First to Number
 	if port is Error or port is 0
 		File(Place).Delete
-		return NoSocket
+		return noSocket
 	socket = Socket.Try("127.0.0.1", port, 0.1)
 	if socket is Error
 		File(Place).Delete
-		return NoSocket
+		return noSocket
 	socket
 Linked Number
 	Coordinator("obj/output/MissingCoordinator").Connected is 0
 	existing = Connected
-	if existing is not NoSocket
+	if existing is not noSocket
 		return existing
 	for Range(0, Process(Launcher(Process.Current.executable)).Launch("coordinator") is Error then 0 else BeatSeconds)
 		if File(Place).Exists
 			return Connected
 		Process.Wait(1)
-	NoSocket
+	noSocket
 Report
 	Coordinator("obj/output/MissingCoordinator").Report is not Error
 	reply = Send("status")
-	logger.Log(reply is NoReply then "No coordinator" else reply)
+	logger.Log(reply is noReply then "No coordinator" else reply)

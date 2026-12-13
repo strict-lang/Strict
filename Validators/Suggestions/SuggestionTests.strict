@@ -2,9 +2,9 @@ has main TypeCodegen
 has header HeaderTokens
 has root Text
 has path Text
-constant Twiced = MethodEntry("Twice", List(MemberEntry), "Strict/Number", List(InstructionEntry))
-constant Suggested = MethodEntry("$Suggestion0", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 7))
-constant Offered = List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), (Twiced, Suggested))
+constant twiced = MethodEntry("Twice", List(MemberEntry), "Strict/Number", List(InstructionEntry))
+constant suggested = MethodEntry("$Suggestion0", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 7))
+constant Offered = List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), (twiced, suggested))
 constant Changing = SuggestionTests(TypeCodegen("Strict/A", ("Twice Number", "\t2"), ValueCodegen.NoTypes, List(Text)), HeaderTokens(Tokenizer("Twice Number").Tokens), ".", "A.strict")
 Passing(candidates Texts) Texts slow
 	if candidates.Length is 0
@@ -49,8 +49,8 @@ Change(types List(TypeEntry), candidate Number) List(TypeEntry)
 			methods(index) = MethodEntry(replacement, Name = value.Name)
 	List(TypeEntry) + TypeEntry(types.First, methods = methods) + types.Slice(1, types.Length - 1)
 Matches(method MethodEntry, replacement MethodEntry) Boolean
-	Changing.Matches(Twiced, Suggested) and Changing.Matches(Suggested, Suggested) is false
-	Changing.Matches(Twiced, MethodEntry("Twice", List(MemberEntry), "Strict/Text", List(InstructionEntry))) is false
-	Changing.Matches(MethodEntry(MethodEntry.Logged, Name = "Twice"), Twiced) is false
+	Changing.Matches(twiced, suggested) and Changing.Matches(suggested, suggested) is false
+	Changing.Matches(twiced, MethodEntry("Twice", List(MemberEntry), "Strict/Text", List(InstructionEntry))) is false
+	Changing.Matches(MethodEntry(MethodEntry.Logged, Name = "Twice"), twiced) is false
 	same = method.Name is header.tokens.First and method.returnType is replacement.returnType
 	same and method.parameters is replacement.parameters

@@ -20,24 +20,24 @@ constant Written = EmitFunction(
 )
 constant Pair = VmValue.OfList(VmValue.OfNumber(1), VmValue.OfText("a"))
 constant Removal = InstructionEntry.Named(InstructionType.InvokeRemove, 1, "numbers")
-constant Hoisting = ItemLists(ParameterSlots.Reading.function, 1)
-constant MemberCopy = InstructionEntry(InstructionType.CopyList, "numbers.width", -1)
-constant Pushing = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult")
-constant Versioning = InstructionEntry(InstructionType.StoreRegisterToVariable, "numbers(1)", (0, -1, 1))
+constant hoisting = ItemLists(ParameterSlots.Reading.function, 1)
+constant memberCopy = InstructionEntry(InstructionType.CopyList, "numbers.width", -1)
+constant pushing = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult")
+constant versioning = InstructionEntry(InstructionType.StoreRegisterToVariable, "numbers(1)", (0, -1, 1))
 constant Words = KernelSamples.Words
-constant LettersStored = (InstructionEntry.LoadText(0, "ab"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "letters"))
-constant LetterRead = (InstructionEntry.LoadNumber(1, 1), InstructionEntry(InstructionType.IndexCall, "letters", (2, 1, -1)), InstructionEntry.Return(2))
-constant Lettered = ItemLists(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Letter", List(MemberEntry), "Strict/Text", LettersStored + LetterRead)), 3)
-constant LiteralLoad = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 2, 1, 1, 1, 2))
-constant Literals = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + LiteralLoad))
+constant lettersStored = (InstructionEntry.LoadText(0, "ab"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "letters"))
+constant letterRead = (InstructionEntry.LoadNumber(1, 1), InstructionEntry(InstructionType.IndexCall, "letters", (2, 1, -1)), InstructionEntry.Return(2))
+constant Lettered = ItemLists(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Letter", List(MemberEntry), "Strict/Text", lettersStored + letterRead)), 3)
+constant literalLoad = InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 2, 1, 1, 1, 2))
+constant Literals = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + literalLoad))
 Temp(suffix Text) Text
 	ItemLists(Listed, 2).Temp("l") is "%t2l"
 	Text.Combine(ItemLists(Listed, 2).EmitIndex(Steps(2))).Length is 345
-	Text.Combine(Hoisting.EmitIndex(Hoisting.function.method.instructions(1))).Length is 405
+	Text.Combine(hoisting.EmitIndex(hoisting.function.method.instructions(1))).Length is 405
 	Text.Combine(ItemLists(Literals, 0).Cache(List(Text), "%x", "pin")).Length is 400
-	Text.Combine(ItemLists(Written, 1).ElementStore(Versioning)).Length is 266
+	Text.Combine(ItemLists(Written, 1).ElementStore(versioning)).Length is 266
 	Text.Combine(ItemLists(Written, 1).ElementStore(Written.method.instructions(1))).Length is 594
-	Hoisting.ElementStore(InstructionEntry(InstructionType.StoreRegisterToVariable, "x(i)", 0))(1).Length is 44
+	hoisting.ElementStore(InstructionEntry(InstructionType.StoreRegisterToVariable, "x(i)", 0))(1).Length is 44
 	Text.Combine(ItemLists(Listed, 3).Append(Steps(3))).Length is 216
 	ItemLists(Listed, 2).Emitted is ItemLists(Listed, 2).EmitIndex(Steps(2))
 	ItemLists(Written, 2).Emitted.Length is 3
@@ -110,7 +110,7 @@ Creat(count Number, suffix Text) Texts
 Element(item VmValue, index Number, element Text) Texts
 	ItemLists(Listed, 0).Element(VmValue.OfNumber(2), 0, "e0") is ("    %t0e0c = arith.constant 0x4000000000000000 : f64")
 	ItemLists(Listed, 0, "@dA_b").Element(VmValue.OfText("a"), 0, "e0").First.IndexOf(" @dA_b_0 ") > 0
-	Hoisting.Element(VmValue.OfList(List(VmValue)), 0, "e") is ("unsupported: nested List constant in Shape_Run_1")
+	hoisting.Element(VmValue.OfList(List(VmValue)), 0, "e") is ("unsupported: nested List constant in Shape_Run_1")
 	if item.kind is "Text"
 		return ConstantPool(function, position, named).Address(item.text, "_" + index, element)
 	if item.kind is not in ("Number", "Boolean")
@@ -127,7 +127,7 @@ ElementName(item VmValue, element Text) Text
 Append(entry InstructionEntry) Texts
 	ItemLists(Listed, 3).Append(Steps(3)).Last is "    llvm.store %t3n, %v_numbers : f64, !llvm.ptr"
 	Text.Combine(ItemLists(Listed, 3).Append(Removal)).IndexOf("@strict_list_remove(") > 0
-	Text.Combine(ItemLists(Listed, 3).Append(Pushing)).IndexOf("@strict_list_push(") > 0
+	Text.Combine(ItemLists(Listed, 3).Append(pushing)).IndexOf("@strict_list_push(") > 0
 	Text.Combine(ItemLists(Listed, 3).Append(PairSlots.Building.instructions(2))).IndexOf("@strict_list_push(") > 0
 	name = "%v_" + entry.texts(0)
 	kinds = KindFacts(function)
@@ -145,8 +145,8 @@ Pusher(adder Text, name Text) Text
 	adder is "strict_list_push" and isNumbers then "strict_list_push_number" else adder
 EmitIndex(entry InstructionEntry) Texts
 	ItemLists(Listed, 2).EmitIndex(Steps(2)).Last is "    llvm.store %t2x, %r2 : f64, !llvm.ptr"
-	Text.Combine(Hoisting.EmitIndex(Hoisting.function.method.instructions(1))).IndexOf("@strict_hoisted_read(") > 0
-	Text.Combine(Lettered.EmitIndex(LetterRead(1))).IndexOf("text_read(") > 0
+	Text.Combine(hoisting.EmitIndex(hoisting.function.method.instructions(1))).IndexOf("@strict_hoisted_read(") > 0
+	Text.Combine(Lettered.EmitIndex(letterRead(1))).IndexOf("text_read(") > 0
 	isText = Layout(function).Represent(KindFacts(function).VariableKind(position, entry.texts(0))) is "Text"
 	helper = isText then "strict_text_read" else "strict_list_read"
 	access = Memory(function, position).Call(Temp("x"), helper, (Temp("l"), Temp("i"), Temp("nb")))
@@ -175,7 +175,7 @@ IsElementStore Boolean
 	entry.kind is not InstructionType.StoreRegisterToVariable then false else entry.texts(0).IndexOf("(") > 0
 ElementStore(entry InstructionEntry) Texts
 	Text.Combine(ItemLists(Written, 1).ElementStore(Written.method.instructions(1))).IndexOf("strict_is_failure") > 0
-	ItemLists(Written, 1).ElementStore(Versioning).Last is "    llvm.store %t1s, %v_numbers : f64, !llvm.ptr"
+	ItemLists(Written, 1).ElementStore(versioning).Last is "    llvm.store %t1s, %v_numbers : f64, !llvm.ptr"
 	parts = PayloadDecoder(entry).ElementParts
 	indexed = ElementOps(function, position).Index(parts(1), Temp("i"))
 	loads = Target(parts(0)) + indexed + function.Load(Temp("e"), "%r" + entry.payload(0))
@@ -206,8 +206,8 @@ Target(path Text) Texts
 	(List(Text) + owner + memory.Pointer(Temp("o"), "o")) + slot + function.Load(Temp("l"), Temp("ls"))
 Copy(entry InstructionEntry) Texts
 	ItemLists(Written, 2).Copy(Written.method.instructions(2)).Length is 3
-	ItemLists(Written, 2).Copy(MemberCopy).Last is "    llvm.store %t2oc, %v_numbers : f64, !llvm.ptr"
-	Text.Combine(ItemLists(Written, 2).Copy(MemberCopy)).Length is 535
+	ItemLists(Written, 2).Copy(memberCopy).Last is "    llvm.store %t2oc, %v_numbers : f64, !llvm.ptr"
+	Text.Combine(ItemLists(Written, 2).Copy(memberCopy)).Length is 535
 	Text.Combine(ItemLists(Written, 2).Copy(Written.method.instructions(2))).Length is 173
 	path = Memory(function, position).Unwrap(entry.texts(0))
 	copy = Memory(function, position).Call(Temp("c"), "strict_list_copy", (Temp("l"), "%zero"))

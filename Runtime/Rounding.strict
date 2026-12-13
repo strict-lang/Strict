@@ -5,10 +5,10 @@ constant Counter = TypeEntry("Strict/Counter", List(MemberEntry) + MemberEntry("
 constant Empty = TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry))
 constant Bytes = Natives(List(TypeEntry) + Natives.Byted)
 constant Swapped = Invocation(InstructionEntry.Invoke(2, ("Strict/Shape", "from", "Strict/Shape", "logger", "width"), 0, -1), (VmValue.OfNumber(3), VmValue.OfNumber(5)), VmValue.None)
-constant ByteCall = Invocation(Natives.NewShape.entry, (VmValue.OfNumber(3), VmValue.OfNumber(9)), VmValue.None)
+constant byteCall = Invocation(Natives.NewShape.entry, (VmValue.OfNumber(3), VmValue.OfNumber(9)), VmValue.None)
 constant Maximal = VmValue("Strict/Byte", 0, "", (VmValue.None, VmValue.OfNumber(255)))
-constant PlainTypes = ("Strict/Number", "Strict/Text", "Strict/Boolean", "Strict/Logger", "Strict/Texts", "Strict/Numbers", "Strict/Bytes", "Number", "Text", "Boolean")
-constant NoItems = List(VmValue)
+constant plainTypes = ("Strict/Number", "Strict/Text", "Strict/Boolean", "Strict/Logger", "Strict/Texts", "Strict/Numbers", "Strict/Bytes", "Number", "Text", "Boolean")
+constant noItems = List(VmValue)
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry))
 Of(original VmValue) VmValue
 	Single.Of(VmValue.OfNumber(0.1)).number is 0.10000000149011612
@@ -41,7 +41,7 @@ Bits(member MemberEntry, natives Natives) Number
 	Single.Bits(MemberEntry("x", "Strict/Byte", List(InstructionEntry), false, 32), Bytes) is 32
 	if member.Bits > 0
 		return member.Bits
-	if member.typeName is in PlainTypes or member.typeName.StartsWith("Strict/List")
+	if member.typeName is in plainTypes or member.typeName.StartsWith("Strict/List")
 		return Number.DoubleBits
 	if member.typeName.StartsWith("Strict/Dictionary")
 		return Number.DoubleBits
@@ -87,17 +87,17 @@ Wrap(type TypeEntry, call Invocation) VmValue
 	Single.Wrap(Holder, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).kind is "Strict/Degree"
 	if call.Arguments.Length is 0
 		initial = type.members.Length is 0 then VmValue.None else Natives(List(TypeEntry)).Initial(type.members.First)
-		return initial.kind is not "None" or type.members.Length is 0 then initial else VmValue(call.TypeName, 0, "", NoItems)
+		return initial.kind is not "None" or type.members.Length is 0 then initial else VmValue(call.TypeName, 0, "", noItems)
 	memberBits = type.members.Length is 0 then Number.DoubleBits else type.members.First.Bits
 	argument = call.Arguments.First
 	(memberBits is in (0, Number.DoubleBits) then argument else Rounding(memberBits).Of(argument)).As(call.TypeName)
 Members(type TypeEntry, call Invocation, natives Natives, prototype VmValue) List(VmValue)
 	Single.Members(Natives.Shape, Natives.NewShape, Natives.Shapes, VmValue.None).First.number is 3
 	Single.Members(Natives.Shape, Swapped, Natives.Shapes, VmValue.None).First.number is 5
-	Single.Members(Natives.Byted, ByteCall, Bytes, VmValue.None)(1).kind is "None" and Single.bits is 32
-	Single.Members(Natives.Byted, ByteCall, Bytes, VmValue.None).First.number is 3 and Single.bits is 32
-	Single.Members(Natives.Byted, ByteCall, Bytes, Maximal)(1).number is 255
-	Single.Members(Natives.Shape, ByteCall, Natives.Shapes, VmValue.None)(1).number is 9
+	Single.Members(Natives.Byted, byteCall, Bytes, VmValue.None)(1).kind is "None" and Single.bits is 32
+	Single.Members(Natives.Byted, byteCall, Bytes, VmValue.None).First.number is 3 and Single.bits is 32
+	Single.Members(Natives.Byted, byteCall, Bytes, Maximal)(1).number is 255
+	Single.Members(Natives.Shape, byteCall, Natives.Shapes, VmValue.None)(1).number is 9
 	arguments = call.Arguments
 	mutable values = prototype.items.Length is type.members.Length then prototype.items else natives.Fresh(type).items
 	for type.members

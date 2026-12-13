@@ -4,15 +4,15 @@ has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Real = MemberEntry("real", "Strict/Number", List(InstructionEntry), false)
 constant Imaginary = MemberEntry("imaginary", "Strict/Number", List(InstructionEntry), false)
 constant Made = InstructionEntry.Invoke(12, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (6, 11), -1)
-constant SquareLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "real"), InstructionEntry.Binary(InstructionType.Multiply, (0, 0, 2)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "imaginary"))
-constant SquaredDifference = SquareLoads + (InstructionEntry.Binary(InstructionType.Multiply, (3, 3, 5)), InstructionEntry.Binary(InstructionType.Subtract, (2, 5, 6)), InstructionEntry.LoadNumber(7, 2))
-constant SquaredProduct = SquaredDifference + (InstructionEntry.Binary(InstructionType.Multiply, (7, 0, 9)), InstructionEntry.Binary(InstructionType.Multiply, (9, 3, 11)))
-constant Squared = MethodEntry("Squared", List(MemberEntry), "Strict/Pair", SquaredProduct + (Made, InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 12), InstructionEntry.Return(12)))
+constant squareLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "real"), InstructionEntry.Binary(InstructionType.Multiply, (0, 0, 2)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "imaginary"))
+constant squaredDifference = squareLoads + (InstructionEntry.Binary(InstructionType.Multiply, (3, 3, 5)), InstructionEntry.Binary(InstructionType.Subtract, (2, 5, 6)), InstructionEntry.LoadNumber(7, 2))
+constant squaredProduct = squaredDifference + (InstructionEntry.Binary(InstructionType.Multiply, (7, 0, 9)), InstructionEntry.Binary(InstructionType.Multiply, (9, 3, 11)))
+constant Squared = MethodEntry("Squared", List(MemberEntry), "Strict/Pair", squaredProduct + (Made, InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 12), InstructionEntry.Return(12)))
 constant Pair = TypeEntry("Strict/Pair", (Real, Imaginary), List(MethodEntry) + Squared)
 constant Constructed = InstructionEntry.Invoke(2, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (0, 1), -1)
-constant ConstructedPair = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoadNumber(1, 2), Constructed, InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2))
-constant SquaredReal = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3), InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (4, 3, -1, -2)), InstructionEntry.Return(4))
-constant Calling = ConstructedPair + InstructionEntry.Invoke(3, ("Strict/Pair", "Squared", "Strict/Pair"), List(Number), 2) + SquaredReal
+constant constructedPair = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoadNumber(1, 2), Constructed, InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2))
+constant squaredReal = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3), InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (4, 3, -1, -2)), InstructionEntry.Return(4))
+constant Calling = constructedPair + InstructionEntry.Invoke(3, ("Strict/Pair", "Squared", "Strict/Pair"), List(Number), 2) + squaredReal
 constant Caller = TypeEntry("Strict/Caller", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "Strict/Number", Calling))
 constant Sample = StructLanes((Caller, Pair), 8)
 constant Halves = TypeEntry("Strict/Halves", (Real, MemberEntry("half", "Strict/Number", List(InstructionEntry), false, 32)), List(MethodEntry))
@@ -23,7 +23,7 @@ constant Splitting = StructLanes(Inliner((Caller, Pair), true).Inlined)
 constant Validating = MethodEntry("Validated", List(MemberEntry), "Strict/Size", List(InstructionEntry))
 constant Widths = (0, Number.SingleBits, Number.DoubleBits)
 constant DataLess = List(Text) + "Strict/Iterator"
-constant ConstantKinds = (InstructionType.Set, InstructionType.LoadConstantToRegister)
+constant constantKinds = (InstructionType.Set, InstructionType.LoadConstantToRegister)
 constant Sized = TypeEntry(
 	"Strict/Size",
 	(
@@ -65,7 +65,7 @@ IsLane(member MemberEntry) Boolean
 	StructLanes.IsLane(MemberEntry("half", "Strict/Number", List(InstructionEntry), false, 32))
 	StructLanes.IsLane(MemberEntry("named", "Strict/Text", List(InstructionEntry), false)) is false
 	StructLanes.IsLane(MemberEntry("real", "Strict/Number", InstructionEntry.Return(0), false)) is false
-	isConstant = member.initial.Length is 1 and member.initial.First.kind is in ConstantKinds
+	isConstant = member.initial.Length is 1 and member.initial.First.kind is in constantKinds
 	member.typeName is "Strict/Number" and member.Bits is in Widths and (member.initial.Length is 0 or isConstant)
 Split List(TypeEntry)
 	Sample.Split.First.methods.First.instructions.Length is 11

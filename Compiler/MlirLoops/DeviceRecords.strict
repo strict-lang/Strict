@@ -2,23 +2,23 @@ has function EmitFunction
 has at Number
 constant Field = InstructionEntry(InstructionType.FieldLoad, ("imaginary", "Pair"), (3, 2, -1, -2))
 constant Listed = InstructionEntry(InstructionType.IndexCall, "forResult", (2, 1, -1))
-constant RealsBody = FloatValues.CountLoop + LaneFlow.Picking + Field + FloatValues.ResultWrite
-constant Reals = MethodEntry("Reals", List(MemberEntry) + FloatValues.Count, "Strict/List(Number)", RealsBody + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "forResult"), InstructionEntry.Return(4)))
+constant realsBody = FloatValues.CountLoop + LaneFlow.Picking + Field + FloatValues.ResultWrite
+constant Reals = MethodEntry("Reals", List(MemberEntry) + FloatValues.Count, "Strict/List(Number)", realsBody + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "forResult"), InstructionEntry.Return(4)))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + LaneFlow.Pairs, List(MethodEntry) + Reals)
 constant Holding = EmitFunction((StructLanes.Pair, Holder), Holder, Reals)
 constant Sample = DeviceRecords(Holding, 4)
-constant Fielding = DeviceRecords(Holding, 5)
+constant fielding = DeviceRecords(Holding, 5)
 constant Singles = EmitFunction(Holding, Float = "f32")
-constant IndexedOffset = ("    %d4kf = llvm.load %r1 : !llvm.ptr -> f64", "    %d4k = arith.fptosi %d4kf : f64 to i64", "    %d4q = arith.constant 2 : i64", "    %d4s = arith.muli %d4k, %d4q : i64")
-constant IndexedBounds = ("    %d4n = llvm.load %v_pairs_n : !llvm.ptr -> i64", "    %d4o = arith.cmpi ult, %d4s, %d4n : i64", "    cf.cond_br %d4o, ^d4read, ^d4fail")
+constant indexedOffset = ("    %d4kf = llvm.load %r1 : !llvm.ptr -> f64", "    %d4k = arith.fptosi %d4kf : f64 to i64", "    %d4q = arith.constant 2 : i64", "    %d4s = arith.muli %d4k, %d4q : i64")
+constant indexedBounds = ("    %d4n = llvm.load %v_pairs_n : !llvm.ptr -> i64", "    %d4o = arith.cmpi ult, %d4s, %d4n : i64", "    cf.cond_br %d4o, ^d4read, ^d4fail")
 constant IndexedFailure = ("  ^d4fail:", "    %d4f = arith.constant 1 : i64", "    llvm.store %d4f, %failed : i64, !llvm.ptr", "    cf.br ^d4done")
-constant IndexedLines = IndexedOffset + IndexedBounds + IndexedFailure + ("  ^d4read:", "    %d4 = arith.sitofp %d4s : i64 to f64", "    llvm.store %d4, %r2 : f64, !llvm.ptr", "    cf.br ^d4done", "  ^d4done:")
-constant FieldedOffset = ("    %d5v = llvm.load %r2 : !llvm.ptr -> f64", "    %d5p = arith.fptosi %d5v : f64 to i64", "    %d5c = arith.constant 1 : i64", "    %d5k = arith.addi %d5p, %d5c : i64")
-constant FieldedBounds = ("    %d5n = llvm.load %v_pairs_n : !llvm.ptr -> i64", "    %d5o = arith.cmpi ult, %d5k, %d5n : i64", "    cf.cond_br %d5o, ^d5read, ^d5fail")
-constant FieldedFailure = ("  ^d5fail:", "    %d5f = arith.constant 1 : i64", "    llvm.store %d5f, %failed : i64, !llvm.ptr", "    cf.br ^d5done")
-constant FieldedRead = ("  ^d5read:", "    %d5d = llvm.load %v_pairs_d : !llvm.ptr -> !llvm.ptr", "    %d5b = llvm.load %v_pairs_b : !llvm.ptr -> i64")
-constant FieldedElement = ("    %d5 = func.call @strict_device_element(%d5d, %d5b, %d5k, %d5n) : (!llvm.ptr, i64, i64, i64) -> f64", "    llvm.store %d5, %r3 : f64, !llvm.ptr", "    cf.br ^d5done", "  ^d5done:")
-constant FieldedLines = FieldedOffset + FieldedBounds + FieldedFailure + FieldedRead + FieldedElement
+constant indexedLines = indexedOffset + indexedBounds + IndexedFailure + ("  ^d4read:", "    %d4 = arith.sitofp %d4s : i64 to f64", "    llvm.store %d4, %r2 : f64, !llvm.ptr", "    cf.br ^d4done", "  ^d4done:")
+constant fieldedOffset = ("    %d5v = llvm.load %r2 : !llvm.ptr -> f64", "    %d5p = arith.fptosi %d5v : f64 to i64", "    %d5c = arith.constant 1 : i64", "    %d5k = arith.addi %d5p, %d5c : i64")
+constant fieldedBounds = ("    %d5n = llvm.load %v_pairs_n : !llvm.ptr -> i64", "    %d5o = arith.cmpi ult, %d5k, %d5n : i64", "    cf.cond_br %d5o, ^d5read, ^d5fail")
+constant fieldedFailure = ("  ^d5fail:", "    %d5f = arith.constant 1 : i64", "    llvm.store %d5f, %failed : i64, !llvm.ptr", "    cf.br ^d5done")
+constant fieldedRead = ("  ^d5read:", "    %d5d = llvm.load %v_pairs_d : !llvm.ptr -> !llvm.ptr", "    %d5b = llvm.load %v_pairs_b : !llvm.ptr -> i64")
+constant fieldedElement = ("    %d5 = func.call @strict_device_element(%d5d, %d5b, %d5k, %d5n) : (!llvm.ptr, i64, i64, i64) -> f64", "    llvm.store %d5, %r3 : f64, !llvm.ptr", "    cf.br ^d5done", "  ^d5done:")
+constant fieldedLines = fieldedOffset + fieldedBounds + fieldedFailure + fieldedRead + fieldedElement
 EmitIndex(entry InstructionEntry) Texts
 	"    %d4s = arith.muli %d4k, %d4q : i64" is in Sample.EmitIndex(LaneFlow.Picking)
 	Sample.EmitIndex(LaneFlow.Picking).Last is "  ^d4done:"
@@ -38,8 +38,8 @@ Keep(slot Text) Texts
 	done = ("    cf.br ^d" + at + "done", "  ^d" + at + "done:")
 	("  ^d" + at + "read:", float, TypeOps(function.Float).Store(Temp(""), slot)) + done
 EmitField(entry InstructionEntry) Texts
-	"    %d5c = arith.constant 1 : i64" is in Fielding.EmitField(Field)
-	Text.Combine(Fielding.EmitField(Field)).IndexOf("%v_pairs_d") > 0
+	"    %d5c = arith.constant 1 : i64" is in fielding.EmitField(Field)
+	Text.Combine(fielding.EmitField(Field)).IndexOf("%v_pairs_d") > 0
 	"    %d5o = arith.cmpi ult, %d5p, %d5n : i64" is in DeviceRecords(Singles, 5).EmitField(Field)
 	list = "%v_" + function.method.instructions(KindFacts(function).Writer(at, entry.payload(1))).texts(0)
 	member = StructLanes(function.types).Members(function.TypeOf(entry.texts(1))).Index(entry.texts(0))
@@ -50,7 +50,7 @@ EmitField(entry InstructionEntry) Texts
 	bound = ExactMath(function, at).Parts.Length is 0 then Temp("k") else Temp("p")
 	Start("%r" + entry.payload(1)) + (offset, added) + Check(bound, list) + read
 Start(slot Text) Texts
-	Fielding.Start("%r2").Last is "    %d5p = arith.fptosi %d5v : f64 to i64"
+	fielding.Start("%r2").Last is "    %d5p = arith.fptosi %d5v : f64 to i64"
 	DeviceRecords(Singles, 5).Start("%r2") is List(Text) + "    %d5p = llvm.load %r2_e : !llvm.ptr -> i64"
 	if ExactMath(function, at).Parts.Length > 0
 		return List(Text) + TypeOps.Integer.Load(Temp("p"), slot + "_e")
@@ -82,8 +82,8 @@ Flatten(loaded Text, kind Text) Texts
 Line(suffix Text, expression Text) Text
 	Sample.Line("o", "x") is "    %d4o = x"
 	Sample.EmitIndex(Listed)(2) is "    %d4y = arith.constant 0x0 : f64"
-	Sample.EmitIndex(LaneFlow.Picking) is IndexedLines
-	Fielding.EmitField(Field) is FieldedLines
+	Sample.EmitIndex(LaneFlow.Picking) is indexedLines
+	fielding.EmitField(Field) is fieldedLines
 	"    " + Temp(suffix) + " = " + expression
 Temp(suffix Text) Text
 	Sample.Temp("k") is "%d4k"

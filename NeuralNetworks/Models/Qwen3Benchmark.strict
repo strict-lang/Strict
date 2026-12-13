@@ -1,7 +1,7 @@
 constant Prompt = "Alan Turing theorized that computers would one day become"
-constant TopK = 40
-constant TopP = 0.95
-constant TailShare = 0.95
+constant topK = 40
+constant topP = 0.95
+constant tailShare = 0.95
 Run(path Text, bits Number, count Number, repeats = 1, batch = 1, cacheBits = 32, temperature = 0)
 	if MachineUse.Weights("Qwen3Benchmark", path).IsAdmitted
 		Benchmark(path, bits, count, repeats, batch, cacheBits, temperature)
@@ -28,7 +28,7 @@ Fastest(model Qwen3, prompt Numbers) Number slow
 Sample(model Qwen3, position Number, count Number, temperature Number) Numbers slow
 	Qwen3Benchmark.Sample(Qwen3.Tiny.Step(1, 0), 1, 2, 1).Length is 2
 	started = Process.Elapsed
-	tokens = Generation(model, Sampling(temperature, TopK, TopP, PseudoRandom(1))).Continue(position, count)
+	tokens = Generation(model, Sampling(temperature, topK, topP, PseudoRandom(1))).Continue(position, count)
 	milliseconds = ((Process.Elapsed - started) * 1000 / count).Round(2)
 	if temperature > 0
 		logger.Log("sampled " + count + " tokens at temperature " + temperature + " in " + milliseconds + " ms per token")
@@ -58,7 +58,7 @@ Report(prompt Number, prefill Number, durations Numbers, batch Number) Text
 	prefilled = "prefill " + prompt + " tokens " + prefill.Round(2) + " ms (" + (1000 / prefill).Round + " tokens/s), "
 	steps = batch is 1 then durations.Length + " tokens" else durations.Length + " steps of " + batch + " tokens"
 	decoded = "decode " + steps + " median " + median.Round(2) + " ms (" + (batch * 1000 / median).Round
-	late = " ms p95 " + Quantile(durations, TailShare).Round(2) + " ms"
+	late = " ms p95 " + Quantile(durations, tailShare).Round(2) + " ms"
 	prefilled + decoded + " tokens/s) mean " + mean.Round(2) + late
 Quantile(numbers Numbers, share Number) Number
 	Qwen3Benchmark.Quantile((3, 1, 2), 0.5) is 2

@@ -1,18 +1,18 @@
 has functions List(EmitFunction)
 constant Counted = Globals(List(EmitFunction) + EmitFunction.CountingRun)
-constant Unlabeled = Globals(List(EmitFunction) + EmitFunction(EmitFunction.CountingRun, types = EmitFunction.CountingRun.types + FieldDefault.Labeled))
+constant unlabeled = Globals(List(EmitFunction) + EmitFunction(EmitFunction.CountingRun, types = EmitFunction.CountingRun.types + FieldDefault.Labeled))
 constant Lined = MethodEntry(Calls.Shapes.method, instructions = CallGraph.Lined)
 constant Foreign = Globals(List(EmitFunction) + ForeignCall.Adder)
 constant Filling = ("  func.func private @strict_places_fill() -> i64 attributes {llvm.passthrough = [\"noinline\"]} {", "    %table = llvm.mlir.addressof @strict_places : !llvm.ptr")
 constant Returning = ("    return %count : i64", "  }")
-constant ShapeFunction = ("    %f2 = func.constant @Shape_Run_0 : (f64) -> f64", "    %c2 = builtin.unrealized_conversion_cast %f2 : (f64) -> f64 to !llvm.ptr")
-constant ShapeStored = ("    %s2 = llvm.getelementptr %table[4] : (!llvm.ptr) -> !llvm.ptr, i64", "    llvm.store %c2, %s2 : !llvm.ptr, !llvm.ptr")
-constant ShapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr", "    %n2 = llvm.getelementptr %s2[1] : (!llvm.ptr) -> !llvm.ptr, i64", "    llvm.store %w2, %n2 : !llvm.ptr, !llvm.ptr")
+constant shapeFunction = ("    %f2 = func.constant @Shape_Run_0 : (f64) -> f64", "    %c2 = builtin.unrealized_conversion_cast %f2 : (f64) -> f64 to !llvm.ptr")
+constant shapeStored = ("    %s2 = llvm.getelementptr %table[4] : (!llvm.ptr) -> !llvm.ptr, i64", "    llvm.store %c2, %s2 : !llvm.ptr, !llvm.ptr")
+constant shapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr", "    %n2 = llvm.getelementptr %s2[1] : (!llvm.ptr) -> !llvm.ptr, i64", "    llvm.store %w2, %n2 : !llvm.ptr, !llvm.ptr")
 constant Table = "  llvm.mlir.global internal @strict_places(dense<0> : tensor<"
-constant ConstantKinds = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
+constant constantKinds = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
 Lines Texts slow
 	Counted.Lines.Length is 15
-	outer.Text.Combine(Unlabeled.Lines).IndexOf("@dLabeled") < 0
+	outer.Text.Combine(unlabeled.Lines).IndexOf("@dLabeled") < 0
 	used = UsedTypes(functions.First.types, functions).Used
 	head = Flatten(FunctionLines(Files)) + DefaultGlobals(functions.First).GlobalsOf(used, Methods)
 	head + ChangeMap.Declarations(functions) + Places
@@ -46,7 +46,7 @@ PlaceLines(active List(EmitFunction)) List(Texts)
 	for active
 		Place(value, index)
 Place(function EmitFunction, at Number) Texts
-	Counted.Place(Calls.Shapes, 2) is ShapeFunction + ShapeStored + ShapeNamed
+	Counted.Place(Calls.Shapes, 2) is shapeFunction + shapeStored + shapeNamed
 	Foreign.Place(ForeignCall.Adder, 0)(0).EndsWith("f64, f64) -> f64")
 	signature = "(" + outer.Text.Combine(Types(function), ", ") + ") -> f64"
 	pointer = "    %c" + at + " = builtin.unrealized_conversion_cast %f" + at + " : " + signature + " to !llvm.ptr"
@@ -93,11 +93,11 @@ Positions(function EmitFunction) Numbers
 IsGlobal(function EmitFunction, position Number) Boolean
 	Counted.IsGlobal(Calls.Shapes, 3)
 	Counted.IsGlobal(Counted.functions.First, 1) is false
-	ConstantPool(Unlabeled.functions.First, 0).IsConstant is false
+	ConstantPool(unlabeled.functions.First, 0).IsConstant is false
 	kind = position < function.method.instructions.Length then function.method.instructions(position).kind else -1
 	if kind is in (InstructionType.Print, InstructionType.IndexCall)
 		return true
-	if kind >= 0 and kind is not InstructionType.Invoke and kind is not in ConstantKinds
+	if kind >= 0 and kind is not InstructionType.Invoke and kind is not in constantKinds
 		return false
 	ConstantPool(function, position).IsConstant
 Global(function EmitFunction, position Number, file Text) Text

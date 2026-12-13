@@ -1,12 +1,12 @@
 has tokens Texts
-constant ForProblem = "ForWithBodyOnlyAsMethodResult: "
-constant ForHint = ", a for with a body can only be the last line of a method, move it into one"
+constant forProblem = "ForWithBodyOnlyAsMethodResult: "
+constant forHint = ", a for with a body can only be the last line of a method, move it into one"
 constant Starters = (Keyword.Return, Keyword.If, Keyword.For, Keyword.Else)
-constant IgnoreProblem = "IgnoreMustWrapOneExpression: "
-constant IgnoreHint = ", write ignore(expression) to call it and drop its result and Error"
-constant SingleHint = ", a single iterator is value: for list instead of for x in list"
-constant MatchHint = ", name each iterator once: for y, x in Height, Width or for width, height in sizes"
-constant Mismatched = StatementParser(Tokenizer("for a, b, c in x, y").Tokens)
+constant ignoreProblem = "IgnoreMustWrapOneExpression: "
+constant ignoreHint = ", write ignore(expression) to call it and drop its result and Error"
+constant singleHint = ", a single iterator is value: for list instead of for x in list"
+constant matchHint = ", name each iterator once: for y, x in Height, Width or for width, height in sizes"
+constant mismatched = StatementParser(Tokenizer("for a, b, c in x, y").Tokens)
 constant Unlisted = StatementParser(Tokenizer("for a, b in").Tokens)
 Syntax Parser
 	StatementParser("a", "b").Syntax.tokens.Length is 2
@@ -26,18 +26,18 @@ ParseStatement Node
 	first = tokens(0)
 	if first is in ("let", Keyword.Constant, Keyword.Mutable)
 		declared = Node(NodeKind.Declaration, first + " " + tokens(1), Rest(3))
-		return tokens.Length > 3 and tokens(3) is "for" then Node("Invalid", ForProblem + declared + ForHint) else declared
+		return tokens.Length > 3 and tokens(3) is "for" then Node("Invalid", forProblem + declared + forHint) else declared
 	first is "ignore" then Ignored else first is in Starters then Keyword(first) else ParseAssignmentOrExpression
 Ignored Node
 	StatementParser(Tokenizer("ignore(File.Delete(name))").Tokens).ParseStatement to Text is "ignore(File.Delete(name))"
 	StatementParser(Tokenizer("ignore(Run)").Tokens).ParseStatement.Kind is NodeKind.Ignore
-	StatementParser(Tokenizer("ignore Run").Tokens).Ignored to Text is IgnoreProblem + "ignore Run" + IgnoreHint
+	StatementParser(Tokenizer("ignore Run").Tokens).Ignored to Text is ignoreProblem + "ignore Run" + ignoreHint
 	StatementParser(Tokenizer("ignore(a) + 1").Tokens).Ignored.Kind is NodeKind.Invalid
 	StatementParser(Tokenizer("ignore(a, b)").Tokens).Ignored.Kind is NodeKind.Invalid
 	StatementParser(Tokenizer("ignore.Length").Tokens).Ignored.Kind is NodeKind.Invalid
 	call = Syntax.ParseRange(0, tokens.Length)
 	isWrapped = call.text is "ignore" and call.children.Length is 1 and call.children(0).Kind is not NodeKind.Missing
-	problem = IgnoreProblem + Text.Combine(tokens, " ") + IgnoreHint
+	problem = ignoreProblem + Text.Combine(tokens, " ") + ignoreHint
 	isWrapped then Node(NodeKind.Ignore, "ignore", call.children) else Node(NodeKind.Invalid, problem)
 Keyword(first Text) Node
 	StatementParser(Tokenizer("for as long as a").Tokens).Keyword(Keyword.For).text is "for as long as"
@@ -59,30 +59,30 @@ IsNamed Boolean
 	StatementParser(("let", "a", "=")).ParseStatement.Kind is NodeKind.Declaration
 	StatementParser(Tokenizer("for a, b").Tokens).IsNamed is false
 	StatementParser(Tokenizer("if a, b in c").Tokens).IsNamed is false
-	StatementParser(Tokenizer("let a = for b").Tokens).ParseStatement to Text is ForProblem + "let a = for()" + ForHint
+	StatementParser(Tokenizer("let a = for b").Tokens).ParseStatement to Text is forProblem + "let a = for()" + forHint
 	StatementParser(Tokenizer("for x is in list").Tokens).IsNamed is false
 	StatementParser(Tokenizer("for x in").Tokens).IsNamed is false
 	tokens.Length > 3 and tokens(0) is Keyword.For and tokens(2) is in (",", "in") and "in" is in tokens
 Named Node
 	StatementParser(Tokenizer("for y, x in Range(0, 2), 3").Tokens).Named.children.Length is 2
 	StatementParser(Tokenizer("for a, b in ((1, 2), (3, 4))").Tokens).Named.children.Length is 1
-	StatementParser(Tokenizer("for x in list").Tokens).Named to Text is "SingleIteratorMustNotBeNamed: x" + SingleHint
-	Mismatched.Named to Text is "IteratorNamesMustMatchIterators: a, b, c" + MatchHint
+	StatementParser(Tokenizer("for x in list").Tokens).Named to Text is "SingleIteratorMustNotBeNamed: x" + singleHint
+	mismatched.Named to Text is "IteratorNamesMustMatchIterators: a, b, c" + matchHint
 	iterables = Syntax.Parts(tokens.Index("in") + 1, tokens.Length)
 	problem = NamedProblem(iterables.Length)
 	if problem is not ""
 		return Node(NodeKind.Invalid, problem)
 	Node(NodeKind.For, "for " + Text.Combine(IteratorNames) + " in", iterables)
 NamedProblem(count Number) Text
-	Mismatched.NamedProblem(2) is "IteratorNamesMustMatchIterators: a, b, c" + MatchHint
-	Unlisted.NamedProblem(0) is "IteratorNamesMustMatchIterators: a, b" + MatchHint
+	mismatched.NamedProblem(2) is "IteratorNamesMustMatchIterators: a, b, c" + matchHint
+	Unlisted.NamedProblem(0) is "IteratorNamesMustMatchIterators: a, b" + matchHint
 	StatementParser(Tokenizer("for 1, b in x").Tokens).NamedProblem(1) is "IteratorNameMustStartLowercase: 1"
 	StatementParser(Tokenizer("for a, b in x").Tokens).NamedProblem(1) is ""
 	if IteratorNames.Length < 2
-		return "SingleIteratorMustNotBeNamed: " + Text.Combine(IteratorNames) + SingleHint
+		return "SingleIteratorMustNotBeNamed: " + Text.Combine(IteratorNames) + singleHint
 	if Unnamed is not ""
 		return "IteratorNameMustStartLowercase: " + Unnamed
-	mismatch = "IteratorNamesMustMatchIterators: " + Text.Combine(IteratorNames) + MatchHint
+	mismatch = "IteratorNamesMustMatchIterators: " + Text.Combine(IteratorNames) + matchHint
 	count is 1 or count is IteratorNames.Length then "" else mismatch
 Unnamed Text
 	StatementParser(Tokenizer("for a, B in x").Tokens).Unnamed is "B"
@@ -114,7 +114,7 @@ ParseAssignmentOrExpression Node
 	StatementParser(Tokenizer("a").Tokens).ParseAssignmentOrExpression.Kind is NodeKind.Identifier
 	StatementParser(Tokenizer("next(add = 1) = add").Tokens).ParseAssignmentOrExpression to Text is "next(add = 1) = add"
 	StatementParser(Tokenizer("next(add = 1) = add").Tokens).ParseAssignmentOrExpression.Kind is NodeKind.Computed
-	StatementParser(Tokenizer("a = for 2").Tokens).ParseAssignmentOrExpression.text is ForProblem + "a = for()" + ForHint
+	StatementParser(Tokenizer("a = for 2").Tokens).ParseAssignmentOrExpression.text is forProblem + "a = for()" + forHint
 	StatementParser(Tokenizer("a = for 2").Tokens).ParseAssignmentOrExpression.Kind is NodeKind.Invalid
 	StatementParser(Tokenizer("a.b = for 2").Tokens).ParseAssignmentOrExpression.Kind is NodeKind.Reassignment
 	StatementParser(Tokenizer("a =").Tokens).ParseAssignmentOrExpression.Kind is NodeKind.Declaration
@@ -127,7 +127,7 @@ ParseAssignmentOrExpression Node
 		return Node(NodeKind.Computed, tokens(0), (Signature(assignment), assigned))
 	left = Syntax.ParseRange(0, assignment)
 	if left.Kind is NodeKind.Identifier and assignment + 1 < tokens.Length and tokens(assignment + 1) is Keyword.For
-		return Node(NodeKind.Invalid, ForProblem + left.text + " = for()" + ForHint)
+		return Node(NodeKind.Invalid, forProblem + left.text + " = for()" + forHint)
 	if left.Kind is NodeKind.Identifier
 		return Node(NodeKind.Declaration, "let " + left.text, List(Node) + assigned)
 	Node(NodeKind.Reassignment, "", (left, assigned))
@@ -147,13 +147,13 @@ AssignmentIndex Number
 	assignment
 Problem(line Text) Text
 	StatementParser.Problem("constant Help = (\"first") is "TextMustEndOnItsLine: constant Help = (\"first"
-	StatementParser.Problem("for x in list") is "SingleIteratorMustNotBeNamed: x" + SingleHint
-	StatementParser.Problem("x = for y") is ForProblem + "x = for y" + ForHint
+	StatementParser.Problem("for x in list") is "SingleIteratorMustNotBeNamed: x" + singleHint
+	StatementParser.Problem("x = for y") is forProblem + "x = for y" + forHint
 	StatementParser.Problem("a") is "ParsingFailed: a"
 	StatementParser.Problem("let b = \"a = for b\" + for") is "ParsingFailed: let b = \"a = for b\" + for"
 	words = Tokenizer(line).Tokens
 	if words.Index(Keyword.For) > 0 and words(words.Index(Keyword.For) - 1) is "="
-		return ForProblem + line + ForHint
+		return forProblem + line + forHint
 	statement = StatementParser(words).ParseStatement
 	if statement.Kind is NodeKind.Invalid
 		return statement.text

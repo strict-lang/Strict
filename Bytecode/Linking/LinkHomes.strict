@@ -1,7 +1,7 @@
 has round LinkRound
 constant Single = LinkHomes(LinkRound.Single)
 constant Housed = BinaryLinks.Home.Unpack(BinaryLinks.Home.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Homed, List(Text)))
-constant Unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
+constant unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
@@ -60,7 +60,7 @@ Rehome Linker
 			homes(type) = own.Name is "" then TypeEntry(entry, Name = TypeEntry.ShortName(entry.Name)) else own
 	Unplace(homes, false)
 Unplace(homes Dictionary(Text, TypeEntry), isFast Boolean) Linker
-	Single.Unplace(Unclaimed, true).isFast
+	Single.Unplace(unclaimed, true).isFast
 	Linker(round.linker, Homes = homes, Places = Dictionary(Text, Text), isFast = isFast)
 Settle(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Single.Settle(Linker.Go, List(Text)).entries.Length is 0
@@ -99,7 +99,7 @@ Extend(signature Text, head List(ZipEntry)) Text
 	separator = names.Length > 0 then ";" else ""
 	added.Length is 0 then signature else signature + separator + Text.Combine(added, ";")
 Widen(signed Texts, homes Dictionary(Text, TypeEntry)) Texts slow
-	Single.Widen(List(Text) + "Strict/Missing:Go", Unclaimed) is ("Strict/Missing:Go")
+	Single.Widen(List(Text) + "Strict/Missing:Go", unclaimed) is ("Strict/Missing:Go")
 	Single.Widen(List(Text) + "Strict/A:Go", Dictionary(Text, TypeEntry)) is ("Strict/A:Go")
 	for signed
 		type = Signature(value).Type

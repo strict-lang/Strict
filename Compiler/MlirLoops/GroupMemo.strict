@@ -4,26 +4,26 @@ constant Norming = GroupMemo(EmitFunction(Groups.Norming.function, Group = 11), 
 constant Doubling = GroupMemo(StepFacts.Doubling, 2)
 constant Calling = GroupMemo(Groups.Norming.function, 11)
 constant Outside = GroupMemo(EmitFunction(Groups.Norming.function, method = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0)))), 1)
-constant Remembering = GroupMemo(Norming.function, 11)
+constant remembering = GroupMemo(Norming.function, 11)
 constant Allocated = " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 constant Plain = ("    %inside = arith.cmpi slt, %at, %count : i64", "    cf.cond_br %inside, ^body, ^exit")
 constant Looped = ("    %inside = arith.cmpi slt, %atFirst, %count : i64", "    cf.cond_br %inside, ^body(%atFirst : i64), ^exit")
 constant Next = ("    cf.br ^next", "  ^next:", "    %atNext = arith.addi %at, %lanes : i64", "    %more = arith.cmpi slt, %atNext, %groupEnd : i64", "    cf.cond_br %more, ^body(%atNext : i64), ^last", "  ^last:")
-constant LaneIndex = ("    %lanes = func.call @strict_device_group_lanes(%group) : (i64) -> i64", "    %lane = arith.remui %global, %lanes : i64", "    %groupIndex = arith.divui %global, %lanes : i64")
-constant GroupRange = ("    %groupStart = arith.muli %groupIndex, %group : i64", "    %groupEnd = arith.addi %groupStart, %group : i64", "    %atFirst = arith.addi %groupStart, %lane : i64")
-constant CountAssumed = ("    %countLimit = arith.constant 4294967295 : i64", "    %countFits = arith.cmpi ule, %count, %countLimit : i64", "    llvm.intr.assume %countFits : i1")
-constant Lanes = LaneIndex + GroupRange + CountAssumed
-constant Exacting = GroupMemo(Groups.BatchSample, 11)
-constant KeyFloored = ("    %t11gi = llvm.load %v_index : !llvm.ptr -> f64", "    %t11gs = llvm.load %v_size : !llvm.ptr -> f64", "    %t11gq = arith.divf %t11gi, %t11gs : f64", "    %t11gk = llvm.intr.floor(%t11gq) : (f64) -> f64")
-constant KeyCompared = ("    %t11gm = llvm.load %memo11k : !llvm.ptr -> f64", "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64", "    cf.cond_br %t11gh, ^t11kept, ^t11call", "  ^t11call:")
-constant Checking = KeyFloored + KeyCompared
-constant MemoStored = ("    llvm.store %t11gk, %memo11k : f64, !llvm.ptr", "    %t11gr = llvm.load %r9 : !llvm.ptr -> f64", "    llvm.store %t11gr, %memo11 : f64, !llvm.ptr", "    cf.br ^t11joined")
-constant MemoKept = ("  ^t11kept:", "    %t11gc = llvm.load %memo11 : !llvm.ptr -> f64", "    llvm.store %t11gc, %r9 : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11joined:")
-constant Joining = MemoStored + MemoKept
-constant SharedCall = ("    %t11gf = arith.cmpi eq, %at, %atFirst : i64", "    cf.cond_br %t11gf, ^t11call, ^t11kept", "  ^t11call:", "    call", "    %t11gn = llvm.load %r9 : !llvm.ptr -> f64")
-constant SharedStored = ("    llvm.store %t11gn, %groupMemo : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11kept:")
-constant SharedKept = ("    %t11go = llvm.load %groupMemo : !llvm.ptr -> f64", "    llvm.store %t11go, %r9 : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11joined:")
-constant Shared = SharedCall + SharedStored + SharedKept
+constant laneIndex = ("    %lanes = func.call @strict_device_group_lanes(%group) : (i64) -> i64", "    %lane = arith.remui %global, %lanes : i64", "    %groupIndex = arith.divui %global, %lanes : i64")
+constant groupRange = ("    %groupStart = arith.muli %groupIndex, %group : i64", "    %groupEnd = arith.addi %groupStart, %group : i64", "    %atFirst = arith.addi %groupStart, %lane : i64")
+constant countAssumed = ("    %countLimit = arith.constant 4294967295 : i64", "    %countFits = arith.cmpi ule, %count, %countLimit : i64", "    llvm.intr.assume %countFits : i1")
+constant Lanes = laneIndex + groupRange + countAssumed
+constant exacting = GroupMemo(Groups.BatchSample, 11)
+constant keyFloored = ("    %t11gi = llvm.load %v_index : !llvm.ptr -> f64", "    %t11gs = llvm.load %v_size : !llvm.ptr -> f64", "    %t11gq = arith.divf %t11gi, %t11gs : f64", "    %t11gk = llvm.intr.floor(%t11gq) : (f64) -> f64")
+constant keyCompared = ("    %t11gm = llvm.load %memo11k : !llvm.ptr -> f64", "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64", "    cf.cond_br %t11gh, ^t11kept, ^t11call", "  ^t11call:")
+constant Checking = keyFloored + keyCompared
+constant memoStored = ("    llvm.store %t11gk, %memo11k : f64, !llvm.ptr", "    %t11gr = llvm.load %r9 : !llvm.ptr -> f64", "    llvm.store %t11gr, %memo11 : f64, !llvm.ptr", "    cf.br ^t11joined")
+constant memoKept = ("  ^t11kept:", "    %t11gc = llvm.load %memo11 : !llvm.ptr -> f64", "    llvm.store %t11gc, %r9 : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11joined:")
+constant Joining = memoStored + memoKept
+constant sharedCall = ("    %t11gf = arith.cmpi eq, %at, %atFirst : i64", "    cf.cond_br %t11gf, ^t11call, ^t11kept", "  ^t11call:", "    call", "    %t11gn = llvm.load %r9 : !llvm.ptr -> f64")
+constant sharedStored = ("    llvm.store %t11gn, %groupMemo : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11kept:")
+constant sharedKept = ("    %t11go = llvm.load %groupMemo : !llvm.ptr -> f64", "    llvm.store %t11go, %r9 : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11joined:")
+constant Shared = sharedCall + sharedStored + sharedKept
 Indexed Texts
 	Norming.Indexed(1) is "    %group = arith.fptosi %groupd : f64 to i64"
 	Norming.Indexed.First is "    %groupd = llvm.load %v_size : !llvm.ptr -> f64"
@@ -103,7 +103,7 @@ Temp(suffix Text) Text
 	"%t" + position + "g" + suffix
 Memo Text
 	Calling.Memos.Last is "    llvm.store %memo11n, %memo11k : f64, !llvm.ptr"
-	GroupMemo(Exacting.function, 2).Indexed.Last is "    cf.cond_br %inside, ^quadEntry, ^exit"
+	GroupMemo(exacting.function, 2).Indexed.Last is "    cf.cond_br %inside, ^quadEntry, ^exit"
 	Calling.Memo is "%memo11"
 	"%memo" + position
 Body Texts
@@ -124,8 +124,8 @@ Ending Texts
 	Text.Combine(DeviceEmit(Groups.Norming.function, 2).Kernel).IndexOf("^body(%atNext : i64)") > 0
 	function.Group < 0 then TypeOps.Ending else Next + TypeOps.Ending
 Remember(called Texts) Texts
-	Remembering.Remember(List(Text) + "    call").First is "    %t11gf = arith.cmpi eq, %at, %atFirst : i64"
-	Remembering.Remember(List(Text) + "    call").Last is "  ^t11joined:"
+	remembering.Remember(List(Text) + "    call").First is "    %t11gf = arith.cmpi eq, %at, %atFirst : i64"
+	remembering.Remember(List(Text) + "    call").Last is "  ^t11joined:"
 	Norming.Remember(List(Text) + "    call") is ("    call")
 	Text.Combine(DeviceEmit(Groups.Norming.function, 2).Kernel).IndexOf("%t11gf = arith.cmpi eq") > 0
 	if position is not function.Group
@@ -135,16 +135,16 @@ Remember(called Texts) Texts
 	joined = ("    cf.br ^t" + position + "joined", "  ^t" + position + "joined:")
 	(Branched + called + Save(register, "%groupMemo", "n")) + kept + Save("%groupMemo", register, "o") + joined
 Branched Texts
-	Remembering.Remember(List(Text) + "    call") is Shared
-	Remembering.Branched(1) is "    cf.cond_br %t11gf, ^t11call, ^t11kept"
+	remembering.Remember(List(Text) + "    call") is Shared
+	remembering.Branched(1) is "    cf.cond_br %t11gf, ^t11call, ^t11kept"
 	first = "    " + Temp("f") + " = arith.cmpi eq, %at, %atFirst : i64"
 	branch = "    cf.cond_br " + Temp("f") + ", ^t" + position + "call, ^t" + position + "kept"
 	(first, branch, "  ^t" + position + "call:")
 Save(source Text, target Text, suffix Text) Texts
-	Exacting.Save("%r9", "%m", "n")(2) is "    %t11gnx_e = llvm.load %r9_e : !llvm.ptr -> i64"
-	Exacting.Save("%r9", "%m", "n")(4) is "    llvm.store %t11gnx_e, %m_e : i64, !llvm.ptr"
-	Exacting.Save("%r9", "%m", "n").Last is "    llvm.store %t11gnx_q, %m_q : i64, !llvm.ptr"
-	Remembering.Save("%r9", "%groupMemo", "n").First is "    %t11gn = llvm.load %r9 : !llvm.ptr -> f64"
+	exacting.Save("%r9", "%m", "n")(2) is "    %t11gnx_e = llvm.load %r9_e : !llvm.ptr -> i64"
+	exacting.Save("%r9", "%m", "n")(4) is "    llvm.store %t11gnx_e, %m_e : i64, !llvm.ptr"
+	exacting.Save("%r9", "%m", "n").Last is "    llvm.store %t11gnx_q, %m_q : i64, !llvm.ptr"
+	remembering.Save("%r9", "%groupMemo", "n").First is "    %t11gn = llvm.load %r9 : !llvm.ptr -> f64"
 	exact = ExactMath(function, position)
 	moved = (function.Load(Temp(suffix), source), TypeOps(function.Float).Store(Temp(suffix), target))
 	moved + exact.LoadExact(Temp(suffix + "x"), source) + exact.Set(Temp(suffix + "x_e"), Temp(suffix + "x_q"), target)

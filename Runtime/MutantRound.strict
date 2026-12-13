@@ -6,10 +6,10 @@ has budgets Numbers = List(Number)
 constant Sample = MutantRound(Mutants.Sample)
 constant Placed = Resolver(Mutants.Doubled).Resolved
 constant Broken = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = Invocation.Failing.methods.First.instructions)
-constant Breaking = List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Broken)
+constant breaking = List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Broken)
 constant Twofold = InstructionEntry.Binary(InstructionType.Add, (0, 0, 0))
-constant Sixteenfold = (Twofold, Twofold, Twofold, Twofold)
-constant Huge = Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold + Sixteenfold
+constant sixteenfold = (Twofold, Twofold, Twofold, Twofold)
+constant Huge = sixteenfold + sixteenfold + sixteenfold + sixteenfold + sixteenfold + sixteenfold
 constant Failed = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Return(0))
 constant Growing = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = (List(InstructionEntry) + InstructionEntry.LoadText(0, "a")) + Huge + Failed)
 constant Grown = Machine(Resolver(List(TypeEntry) + TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Growing)).Resolved)
@@ -17,17 +17,17 @@ constant Specialized = (TypeEntry(Baseline.Specialized.First, methods = (Mutants
 constant Ready = Resolver(Specialized).Resolved
 constant Loaded = (InstructionEntry.LoadNumber(0, 21), InstructionEntry.LoadNumber(1, 42), InstructionEntry.Return(1))
 constant Shifted = TypeEntry(Baseline.Instantiated, methods = List(MethodEntry) + MethodEntry(Mutants.Twice, instructions = Loaded))
-constant Misaligned = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Mutants.Twice), Shifted)
-constant Unaligned = Resolver(Misaligned).Resolved
+constant misaligned = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Mutants.Twice), Shifted)
+constant unaligned = Resolver(misaligned).Resolved
 constant Texted = (InstructionEntry.LoadText(0, "a"), InstructionEntry.LoadText(1, "a"))
 constant Lettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(1))
-constant Relettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(0))
-constant KilledRound = MutantRound(Mutants.Sample, Specialized, Ready, List(MethodEntry) + Mutants.Twice, 10)
-constant PlacedRound = MutantRound(Mutants.Sample, Mutants.Doubled, Placed)
-constant ShiftedRound = MutantRound(Mutants.Sample, Misaligned, Unaligned)
+constant relettered = MethodEntry(Mutants.Twice, instructions = Texted + InstructionEntry.Return(0))
+constant killedRound = MutantRound(Mutants.Sample, Specialized, Ready, List(MethodEntry) + Mutants.Twice, 10)
+constant placedRound = MutantRound(Mutants.Sample, Mutants.Doubled, Placed)
+constant shiftedRound = MutantRound(Mutants.Sample, misaligned, unaligned)
 Of(round Number) Texts
-	PlacedRound.Of(0).Length is 0
-	KilledRound.Of(0) is (MutationReport.Killed)
+	placedRound.Of(0).Length is 0
+	killedRound.Of(0) is (MutationReport.Killed)
 	mutable results = List(Mutable(Text))
 	for methods
 		candidates = Mutation(value).Candidates
@@ -39,8 +39,8 @@ Of(round Number) Texts
 			results.Add(verdict is "" then Survivor(value, candidates(round)) else verdict)
 	results
 Alone(method MethodEntry, code Number) Machine
-	PlacedRound.Alone(Mutants.Twice, 13).types.First.methods.First is Mutants.Started13
-	ShiftedRound.Alone(Mutants.Twice, 13).types.Last.methods is Unaligned.Last.methods
+	placedRound.Alone(Mutants.Twice, 13).types.First.methods.First is Mutants.Started13
+	shiftedRound.Alone(Mutants.Twice, 13).types.Last.methods is unaligned.Last.methods
 	copies = Instanced(types)
 	mutable changed = ready
 	for copies.Owned
@@ -51,7 +51,7 @@ Alone(method MethodEntry, code Number) Machine
 	MutationCache.Mark(Machine(changed, ConstantCache(List(VmValue)), Path(mutants.path).PathOnly.text).Prepared)
 Twin(copy MethodEntry, method MethodEntry, code Number) Number
 	Sample.Twin(Baseline.Twin, Mutants.Twice, 13) is 13
-	Sample.Twin(Relettered, Lettered, 14) is 14
+	Sample.Twin(relettered, Lettered, 14) is 14
 	Sample.Twin(Shifted.methods.First, Mutants.Twice, 13) is Number.NotFound
 	if copy is method
 		return code
@@ -77,7 +77,7 @@ Judge(started Machine, runner Text, budget Number, isRetried = false) Text
 	Sample.Judge(Machine.Hello, TestCodegen.Runner, 1) is ""
 	Sample.Judge(Machine.Defaulting, TestCodegen.Runner, 10) is MutationReport.Killed
 	Sample.Judge(Frame.Doubling, "Missing", 0) is MutationReport.TimedOut
-	Sample.Judge(Machine(Breaking), TestCodegen.Runner, 10) is MutationReport.Stopped
+	Sample.Judge(Machine(breaking), TestCodegen.Runner, 10) is MutationReport.Stopped
 	Sample.Judge(MutationCache.Mark(Grown), TestCodegen.Runner, 10) is MutationReport.Stopped
 	begun = Process.Elapsed
 	result = ProgramRun(Machine(started, deadline = begun + budget)).Test(started.types.First.Name, runner)

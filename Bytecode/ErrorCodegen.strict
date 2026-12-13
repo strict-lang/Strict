@@ -4,23 +4,23 @@ constant Tested = "tested"
 constant ErrorTypes = ("Error", "ErrorWithValue")
 constant Plain = ErrorCodegen(ValueCodegen.Plain)
 constant Greeting = Node(NodeKind.Call, "Greet")
-constant Ignoring = Node(NodeKind.Ignore, "ignore", Greeting)
+constant ignoring = Node(NodeKind.Ignore, "ignore", Greeting)
 constant BareError = Node(NodeKind.Identifier, "Error")
 constant Failing = Node(NodeKind.Call, "Error", Node(NodeKind.Text, "\"Failed\""))
-constant GreetingPlusOne = Node(NodeKind.Binary, "+", (Greeting, ValueCodegen.One))
-constant InTest = CodeBlock.Empty.Declare(FailureMarker, "7")
+constant greetingPlusOne = Node(NodeKind.Binary, "+", (Greeting, ValueCodegen.One))
+constant inTest = CodeBlock.Empty.Declare(FailureMarker, "7")
 constant Counted = CodeBlock.Empty.Declare("a", "Count")
 constant Own = Node(NodeKind.Identifier, "a")
 constant Logging = CodeBlock.Empty.Declare("a", "Logger")
-constant LogHi = Node(NodeKind.MethodCall, "Log", (Own, ValueCodegen.Hi))
+constant logHi = Node(NodeKind.MethodCall, "Log", (Own, ValueCodegen.Hi))
 constant IsError = Node(NodeKind.Binary, Keyword.Is, (Own, BareError))
-constant AnyCall = Node(NodeKind.Call, "Error", Node(NodeKind.Text, "\"\""))
-constant LeftSum = Plain.Compare(Node(NodeKind.Binary, Keyword.Is, (GreetingPlusOne, BareError)), GreetingPlusOne, CodeBlock.Empty)
-constant RightSum = Plain.Compare(IsError, GreetingPlusOne, CodeBlock.Empty)
+constant anyCall = Node(NodeKind.Call, "Error", Node(NodeKind.Text, "\"\""))
+constant leftSum = Plain.Compare(Node(NodeKind.Binary, Keyword.Is, (greetingPlusOne, BareError)), greetingPlusOne, CodeBlock.Empty)
+constant RightSum = Plain.Compare(IsError, greetingPlusOne, CodeBlock.Empty)
 constant IsOne = Node(NodeKind.Binary, Keyword.Is, (Own, ValueCodegen.One))
-constant TextA = CodeBlock.Empty.Declare("a", "Text")
+constant textA = CodeBlock.Empty.Declare("a", "Text")
 constant FallibleA = ErrorScope.Plain.Fallible("a", CodeBlock.Empty.Declare("a", "Number"))
-constant NewSize = Node(NodeKind.Call, "Size", ValueCodegen.One)
+constant newSize = Node(NodeKind.Call, "Size", ValueCodegen.One)
 constant Sizing = ErrorCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -79,20 +79,20 @@ Guard(node Node, block CodeBlock, isRemainder = false) CodeBlock
 	isRemainder or CanFail(folded, block) then generated.Add(Check(generated.Result, block)) else generated
 Check(register Number, block CodeBlock) InstructionEntry
 	Plain.Check(2, CodeBlock.Empty).payload is List(Number) + 2
-	Plain.Check(2, InTest).payload is (2, 7)
-	Plain.Check(2, InTest).texts is List(Text) + Tested
+	Plain.Check(2, inTest).payload is (2, 7)
+	Plain.Check(2, inTest).texts is List(Text) + Tested
 	failure = block.scope.TypeOf(FailureMarker)
 	if failure is ""
 		return InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + register)
 	jump = ByteEncoder.Empty.SevenBit(failure to Number).bytes
 	InstructionEntry(InstructionType.CheckError, List(Text) + Tested, List(Number) + register + jump)
 IsLog(node Node, block CodeBlock) Boolean
-	Plain.IsLog(LogHi, Logging)
+	Plain.IsLog(logHi, Logging)
 	Plain.IsLog(Node(NodeKind.Identifier, "Log"), Logging) is false
 	Plain.IsLog(Node(NodeKind.MethodCall, "Reset", (Own, Own)), Logging) is false
-	Plain.CanFail(LogHi, Logging) is false
-	Plain.Dispatch(LogHi, Logging).instructions.Last.kind is InstructionType.Print
-	Plain.Dispatch(LogHi, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.CanFail(logHi, Logging) is false
+	Plain.Dispatch(logHi, Logging).instructions.Last.kind is InstructionType.Print
+	Plain.Dispatch(logHi, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	if node.Kind is not NodeKind.MethodCall or node.text is not "Log"
 		return false
 	TypeEntry.ShortName(values.TypeOf(node.children(0), block)) is "Logger"
@@ -122,7 +122,7 @@ IsFailing(node Node, block CodeBlock) Boolean
 	isList = ListFits(values.inference.types).IsList(values.TypeOf(node, block))
 	node.text is in ("+", "-", "*", "/", "%", "^") and isList
 IsOverloaded(node Node, block CodeBlock) Boolean
-	ErrorCodegen(OperatorCodegen.Texts.values).IsOverloaded(Node(NodeKind.Binary, "<", (Own, Own)), TextA)
+	ErrorCodegen(OperatorCodegen.Texts.values).IsOverloaded(Node(NodeKind.Binary, "<", (Own, Own)), textA)
 	Plain.IsOverloaded(Node(NodeKind.Binary, Keyword.Xor, (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
 	operators = OperatorCodegen(values)
 	operators.IsCustom(node, block) and operators.IsBits(node, block) is false
@@ -146,7 +146,7 @@ AnyError(node Node, block CodeBlock) Node
 	isBare = wanted.Kind is NodeKind.Identifier and wanted.text is "Error" and block.scope.TypeOf("Error") is ""
 	if node.text is not in (Keyword.Is, Keyword.IsNot) or isBare is false
 		return node
-	Node(node.Kind, node.text, (node.children(0), AnyCall), node.line)
+	Node(node.Kind, node.text, (node.children(0), anyCall), node.line)
 IsErrorComparison(node Node, block CodeBlock) Boolean
 	Plain.IsErrorComparison(IsError, CodeBlock.Empty)
 	Plain.IsErrorComparison(IsOne, CodeBlock.Empty) is false
@@ -160,7 +160,7 @@ IsErrorComparison(node Node, block CodeBlock) Boolean
 Statement(node Node, block CodeBlock) CodeBlock
 	Plain.Statement(Node(NodeKind.Return, "", Greeting), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Statement(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.CheckError
-	Plain.Statement(Ignoring, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Statement(ignoring, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Statement(Node(NodeKind.Return, ""), CodeBlock.Empty).instructions.Last.kind is InstructionType.Return
 	Plain.AnyError(Node(NodeKind.Binary, Keyword.Is, (Own, Own)), CodeBlock.Empty) to Text is "a is a"
 	Plain.Statement(Node(NodeKind.Return, ""), CodeBlock.Empty.At(2)) is CodeBlock.Empty.At(2).Nothing
@@ -170,8 +170,8 @@ Statement(node Node, block CodeBlock) CodeBlock
 	Guard(node, block, values.TypeOf(node, block) is in ErrorTypes)
 Right(node Node, block CodeBlock, isConverted Boolean) CodeBlock
 	Plain.Right(IsError, CodeBlock.Empty, false).instructions is (InstructionEntry.LoadAnyError(0))
-	Plain.Right(IsError, Counted, true) is Plain.Compare(IsError, AnyCall, Counted)
-	Plain.Right(IsError, Counted, false) is Plain.Compare(IsError, AnyCall, Counted)
+	Plain.Right(IsError, Counted, true) is Plain.Compare(IsError, anyCall, Counted)
+	Plain.Right(IsError, Counted, false) is Plain.Compare(IsError, anyCall, Counted)
 	Plain.IsFailing(Node(NodeKind.Binary, Keyword.Then, (Own, Own)), CodeBlock.Empty)
 	Plain.IsFailing(Node(NodeKind.Binary, "+", (Own, Own)), CodeBlock.Empty.Declare("a", "List(Number)"))
 	Plain.IsFailing(Node(NodeKind.Binary, Keyword.Is, (Own, Own)), ErrorScope.Numbered) is false
@@ -188,22 +188,22 @@ Keep(node Node, name Text, block CodeBlock) CodeBlock
 Compare(comparison Node, operand Node, block CodeBlock) CodeBlock
 	Plain.Compare(IsError, Greeting, CodeBlock.Empty).instructions.Length is 1
 	Plain.Compare(IsOne, Greeting, CodeBlock.Empty).instructions.Length is 2
-	LeftSum.instructions(1).texts is List(Text) + Tested
-	LeftSum.instructions.Last.texts is List(Text) + Tested
-	LeftSum.scope.TypeOf(Tested) is not ""
+	leftSum.instructions(1).texts is List(Text) + Tested
+	leftSum.instructions.Last.texts is List(Text) + Tested
+	leftSum.scope.TypeOf(Tested) is not ""
 	RightSum.instructions(1).texts.Length is 0 and Plain.Compare(IsError, Own, CodeBlock.Empty).instructions.Length is 1
 	if IsErrorComparison(comparison, block) is false
 		return Guard(operand, block, ErrorScope(values).IsRemainder(Fold(operand, block)))
 	if operand is not comparison.children(0) or operand.children.Length is 0
-		return operand is AnyCall then block.Load(InstructionEntry.LoadAnyError(block.register)) else Handle(operand, block)
+		return operand is anyCall then block.Load(InstructionEntry.LoadAnyError(block.register)) else Handle(operand, block)
 	caught = Caught(comparison, operand, block).Declare(Tested, values.TypeOf(operand, block))
 	caught.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, caught.register, Tested))
 Caught(comparison Node, node Node, block CodeBlock) CodeBlock
-	Plain.Caught(IsError, Greeting, InTest).instructions.Last is InstructionEntry.Jump(InstructionType.JumpEnd, 0)
-	Plain.Caught(IsError, GreetingPlusOne, InTest).instructions(1).payload is (0, 0)
-	Plain.Caught(IsOne, GreetingPlusOne, InTest).instructions(1).payload is (0, 7)
-	Plain.Caught(IsError, Greeting, InTest).scope.TypeOf(FailureMarker) is "7"
-	Plain.Caught(IsOne, Greeting, InTest).instructions.Last.texts is List(Text) + Tested
+	Plain.Caught(IsError, Greeting, inTest).instructions.Last is InstructionEntry.Jump(InstructionType.JumpEnd, 0)
+	Plain.Caught(IsError, greetingPlusOne, inTest).instructions(1).payload is (0, 0)
+	Plain.Caught(IsOne, greetingPlusOne, inTest).instructions(1).payload is (0, 7)
+	Plain.Caught(IsError, Greeting, inTest).scope.TypeOf(FailureMarker) is "7"
+	Plain.Caught(IsOne, Greeting, inTest).instructions.Last.texts is List(Text) + Tested
 	isError = IsErrorComparison(comparison, block)
 	caught = isError then block.WithNextId.Declare(FailureMarker, block.nextId to Text) else block
 	stored = Handle(node, caught).Stored(Tested).At(block.register)
@@ -212,7 +212,7 @@ Caught(comparison Node, node Node, block CodeBlock) CodeBlock
 	joined = stored.Add(InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId))
 	joined.Declare(FailureMarker, block.scope.TypeOf(FailureMarker))
 Validate(node Node, block CodeBlock, constructed CodeBlock) CodeBlock
-	Sizing.Validate(NewSize, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.texts(1) is "Validated"
+	Sizing.Validate(newSize, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.texts(1) is "Validated"
 	Plain.Validate(Greeting, CodeBlock.Empty, CodeBlock.Empty).instructions.Length is 0
 	Sizing.Validate(Node(NodeKind.Call, "Size", IsOne.children), CodeBlock.Empty, CodeBlock.Empty) is CodeBlock.Empty
 	type = values.TypeOf(node, block)

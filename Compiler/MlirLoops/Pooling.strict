@@ -2,10 +2,10 @@ has functions List(EmitFunction)
 has edges List(Numbers)
 has direct Numbers
 constant Texting = Pooling((Safety.Rows.First, Numeric.Named), ((1), List(Number)), (0, 0))
-constant EmptyPool = Pooling(Safety.Rows, Safety.Rowed.edges, List(Number))
-constant EmptyEdge = List(Numbers) + List(Number)
-constant NoKey = List(Text) + ""
-constant NoKeys = ("", "", "")
+constant emptyPool = Pooling(Safety.Rows, Safety.Rowed.edges, List(Number))
+constant emptyEdge = List(Numbers) + List(Number)
+constant noKey = List(Text) + ""
+constant noKeys = ("", "", "")
 Kinds Numbers
 	Pooling(Safety.Rows, Safety.Rowed.edges, (0, 0, 1)).Kinds is (1, 1, 0)
 	Texting.Kinds is (2, 2)
@@ -27,8 +27,8 @@ Keys(memory EmissionMemory) Texts
 	for functions
 		safety.SafetyKey(value)
 Directs(isPooled Boolean, memory EmissionMemory, keys Texts) Numbers
-	EmptyPool.Directs(false, EmissionMemory.Empty, NoKeys) is (0, 0, 1)
-	Pooling(Safety.Gated.functions, EmptyEdge, List(Number)).Directs(false, EmissionMemory.Empty, NoKey) is (2)
+	emptyPool.Directs(false, EmissionMemory.Empty, noKeys) is (0, 0, 1)
+	Pooling(Safety.Gated.functions, emptyEdge, List(Number)).Directs(false, EmissionMemory.Empty, noKey) is (2)
 	safety = Safety(functions, edges, memory)
 	for functions
 		if isPooled is false and Purity(value, 0).IsGateway
@@ -38,8 +38,8 @@ Directs(isPooled Boolean, memory EmissionMemory, keys Texts) Numbers
 			cached = keys(index) is "" then Number.NotFound else memory.Flag("direct", keys(index) + suffix)
 			cached is not Number.NotFound then cached else (safety.WasDirect(value, isPooled) then 1 else 0)
 Heavies(isDevice Boolean, memory EmissionMemory, keys Texts) Numbers
-	EmptyPool.Heavies(false, EmissionMemory.Empty, NoKeys) is (0, 0, 0)
-	Pooling(Safety.Tensored.functions, EmptyEdge, List(Number)).Heavies(false, EmissionMemory.Empty, NoKey) is (1)
+	emptyPool.Heavies(false, EmissionMemory.Empty, noKeys) is (0, 0, 0)
+	Pooling(Safety.Tensored.functions, emptyEdge, List(Number)).Heavies(false, EmissionMemory.Empty, noKey) is (1)
 	safety = Safety(functions, edges, memory)
 	for functions
 		suffix = isDevice then Cost.Reaching else ""

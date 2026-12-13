@@ -3,9 +3,9 @@ constant Odd = Parser(Tokenizer("2 * value + 1").Tokens).Parse
 constant Doubled = Parser(Tokenizer("2 * value").Tokens).Parse
 constant Next = Parser(Tokenizer("value + 1").Tokens).Parse
 constant One = Node(NodeKind.Number, "1")
-constant PlainSum = BodyParser("Run", "\tmutable sum = 0", "\tfor Range(0, rounds)", "\t\tsum = sum + value").Method(1).children(1)
+constant plainSum = BodyParser("Run", "\tmutable sum = 0", "\tfor Range(0, rounds)", "\t\tsum = sum + value").Method(1).children(1)
 Merge(loop Node) Node
-	FractionLoop.Merge(PlainSum).Kind is NodeKind.For
+	FractionLoop.Merge(plainSum).Kind is NodeKind.For
 	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf("2500") > 0
 	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf("sum = sum + -2") > 0
 	term = Term(loop)
@@ -15,7 +15,7 @@ Merge(loop Node) Node
 	parts is "" or Bound(loop).Kind is not NodeKind.Number then loop else Build(loop, parts)
 Term(loop Node) Node
 	FractionLoop.Term(Sample) to Text is "(1 - 2 * (value % 2)) / (2 * value + 1)"
-	FractionLoop.Term(PlainSum) to Text is "value"
+	FractionLoop.Term(plainSum) to Text is "value"
 	body = loop.Kind is NodeKind.For then loop.children.Last else loop
 	statement = body.Kind is NodeKind.Body then (body.children.Length is 1 then body.children(0) else loop) else body
 	if statement.Kind is not NodeKind.Reassignment

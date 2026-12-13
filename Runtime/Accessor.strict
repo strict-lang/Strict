@@ -1,12 +1,12 @@
 has machine Machine
 constant Computed = -2
 constant Listed = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false)
-constant NumbersMethod = MethodEntry("Numbers", List(MemberEntry), "Strict/List(Number)", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Return(0)))
-constant FirstMethod = MethodEntry("First", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0, -1)), InstructionEntry.Return(1)))
-constant Holder = TypeEntry("Strict/Holder", (MemberEntry.LoggerMember, Listed), (NumbersMethod, FirstMethod))
-constant FirstCall = InstructionEntry.Invoke(1, ("Strict/Holder", "First", "Strict/Number"), List(Number), 0)
-constant HeadMethod = MethodEntry("Head", List(MemberEntry), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "holder"), FirstCall, InstructionEntry.Return(1)))
-constant Outer = TypeEntry("Strict/Outer", List(MemberEntry) + MemberEntry("holder", "Strict/Holder", List(InstructionEntry), false), List(MethodEntry) + HeadMethod)
+constant numbersMethod = MethodEntry("Numbers", List(MemberEntry), "Strict/List(Number)", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Return(0)))
+constant firstMethod = MethodEntry("First", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0, -1)), InstructionEntry.Return(1)))
+constant Holder = TypeEntry("Strict/Holder", (MemberEntry.LoggerMember, Listed), (numbersMethod, firstMethod))
+constant firstCall = InstructionEntry.Invoke(1, ("Strict/Holder", "First", "Strict/Number"), List(Number), 0)
+constant headMethod = MethodEntry("Head", List(MemberEntry), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "holder"), firstCall, InstructionEntry.Return(1)))
+constant Outer = TypeEntry("Strict/Outer", List(MemberEntry) + MemberEntry("holder", "Strict/Holder", List(InstructionEntry), false), List(MethodEntry) + headMethod)
 constant Unset = VmValue.OfError("MemberNeedsInstance")
 constant Loading = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "holder")
 constant Getting = Accessor(
@@ -18,15 +18,15 @@ constant Getting = Accessor(
 				Holder.Name,
 				Holder.members + MemberEntry.SevenMember,
 				(
-					MethodEntry(NumbersMethod, parameters = Listed),
-					MethodEntry(FirstMethod, instructions = InstructionEntry.Return(0)),
-					MethodEntry(FirstMethod, instructions = FirstMethod.instructions + InstructionEntry.Return(1))
+					MethodEntry(numbersMethod, parameters = Listed),
+					MethodEntry(firstMethod, instructions = InstructionEntry.Return(0)),
+					MethodEntry(firstMethod, instructions = firstMethod.instructions + InstructionEntry.Return(1))
 				)
 			)
 		)
 	)
 )
-constant FirstResolved = Resolver(Getting.machine.types).Target(FirstCall)
+constant FirstResolved = Resolver(Getting.machine.types).Target(firstCall)
 constant Held = VmValue("Strict/Holder", 0, "", (VmValue.None, VmValue.OfList(VmValue.OfNumber(3), VmValue.OfNumber(5))))
 Mark(target Numbers, count Number) Numbers
 	Accessor(Machine(List(TypeEntry) + TypeEntry.Kept)).Mark((0, 0, 0), 0) is (Computed, 0)
@@ -55,7 +55,7 @@ Path(target Numbers, count Number, depth Number) Numbers
 	Follow(target(0), method.instructions, depth)
 Follow(route Number, instructions List(InstructionEntry), depth Number) Numbers
 	Getting.Follow(0, Holder.methods(1).instructions, 0) is (0, 1, -1, 0)
-	Getting.Follow(0, List(InstructionEntry) + FirstCall + InstructionEntry.Return(1), 0).Length is 0
+	Getting.Follow(0, List(InstructionEntry) + firstCall + InstructionEntry.Return(1), 0).Length is 0
 	first = instructions.First
 	returned = instructions.Last
 	if returned.kind is not InstructionType.Return
@@ -71,7 +71,7 @@ Load(route Number, entry InstructionEntry, register Number) Numbers
 	Getting.Load(0, Holder.methods(0).instructions.First, 1).Length is 0
 	Getting.Load(0, Holder.methods(1).instructions(1), 1).Length is 0
 	Getting.Follow(0, (Holder.methods(0).instructions.First, Holder.methods(0).instructions.First), 0).Length is 0
-	Getting.Follow(1, (Outer.methods(0).instructions.First, FirstCall, InstructionEntry.Return(0)), 0).Length is 0
+	Getting.Follow(1, (Outer.methods(0).instructions.First, firstCall, InstructionEntry.Return(0)), 0).Length is 0
 	isLoad = entry.kind is InstructionType.LoadVariableToRegister and entry.payload(0) is register
 	member = isLoad then Member(route, entry.texts(0)) else -1
 	member < 0 then List(Number) else (route, member)
@@ -95,9 +95,9 @@ ResolveAt(route Number, first InstructionEntry, middle InstructionEntry) Numbers
 	isWhole = loaded.kind is "Number" and loaded.number is loaded.number.Floor
 	isWhole and member >= 0 then (route, member, -1, loaded.number) else List(Number)
 Chain(route Number, first InstructionEntry, middle InstructionEntry, depth Number) Numbers
-	Getting.Chain(1, Outer.methods(0).instructions.First, FirstCall, 0) is (1, 0, 0, 1, -1, 0)
-	Getting.Chain(1, Outer.methods(0).instructions.First, FirstCall, 8).Length is 0
-	Getting.Chain(1, Holder.methods(1).instructions.First, FirstCall, 0).Length is 0
+	Getting.Chain(1, Outer.methods(0).instructions.First, firstCall, 0) is (1, 0, 0, 1, -1, 0)
+	Getting.Chain(1, Outer.methods(0).instructions.First, firstCall, 8).Length is 0
+	Getting.Chain(1, Holder.methods(1).instructions.First, firstCall, 0).Length is 0
 	Getting.Chain(1, Outer.methods(0).instructions.First, Holder.methods(1).instructions(1), 0).Length is 0
 	if middle.kind is not InstructionType.Invoke
 		return List(Number)
@@ -109,7 +109,7 @@ Chain(route Number, first InstructionEntry, middle InstructionEntry, depth Numbe
 	inner.Length is 0 then inner else loaded + inner
 Access(call Invocation) VmValue
 	Getting.Access(Invocation(FirstResolved, List(VmValue), Held)).number is 3
-	Getting.Access(Invocation(FirstCall, List(VmValue), Held)).kind is "None"
+	Getting.Access(Invocation(firstCall, List(VmValue), Held)).kind is "None"
 	payload = call.entry.payload
 	at = call.Resolution + 3
 	if payload.Length <= at
@@ -134,8 +134,8 @@ Wrap(collection VmValue, at Number) Number
 	Getting.Wrap(VmValue.OfText("ab"), 0) is 0 and Getting.Wrap(VmValue.OfText("ab"), 1) is 1
 	Getting.Wrap(VmValue.OfText("ab"), -4) is -1
 	Getting.Wrap(VmValue.OfText("ab"), 0 / 0) is -1
-	Getting.Chain(1, Loading, InstructionEntry.Invoke(1, FirstCall.texts, List(Number), 2), 0) is (1, 0, 0, 1, -1, 0)
-	Getting.Chain(1, Loading, InstructionEntry.Invoke(2, FirstCall.texts, List(Number), -1), 0).Length is 0
+	Getting.Chain(1, Loading, InstructionEntry.Invoke(1, firstCall.texts, List(Number), 2), 0) is (1, 0, 0, 1, -1, 0)
+	Getting.Chain(1, Loading, InstructionEntry.Invoke(2, firstCall.texts, List(Number), -1), 0).Length is 0
 	wrapped = at < 0 then at + collection.Length else at
 	wrapped >= 0 and wrapped < collection.Length then wrapped else Number.NotFound
 Item(collection VmValue, position Number) VmValue

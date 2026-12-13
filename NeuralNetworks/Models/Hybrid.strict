@@ -2,7 +2,7 @@ has layers List(DeltaBlock)
 has entered Numbers = List(Number)
 has gates Numbers = List(Number)
 has inputs List(Numbers) = List(Numbers)
-constant RewindableTokens = 16
+constant rewindableTokens = 16
 constant None = Hybrid(List(DeltaBlock))
 constant Tiny = Hybrid(List(DeltaBlock) + DeltaBlock.Tiny)
 constant Block = DeltaBlock.Tiny
@@ -37,7 +37,7 @@ Prepared(input Numbers, sequences = 1) Hybrid
 		cached = sequences is 1 then value.Cached(combined) else CacheAll(value, combined, sequences)
 		hidden = cached.Output(hidden)
 		stepped.Add(DeltaBlock(cached, merged = List(Number)))
-		combinations.Add(sequences > 1 or combined.Length > RewindableTokens * value.Width then List(Number) else combined)
+		combinations.Add(sequences > 1 or combined.Length > rewindableTokens * value.Width then List(Number) else combined)
 	Hybrid(stepped, hidden, inputs = combinations)
 CacheAll(block DeltaBlock, combined Numbers, sequences Number) DeltaBlock
 	Tiny.CacheAll(Block, Block.Combine(Drafter.Pair), 2).memory.Length is 2 * Block.memory.Length

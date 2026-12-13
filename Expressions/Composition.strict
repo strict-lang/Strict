@@ -1,10 +1,10 @@
 has types KnownTypes
 constant Counted = KnownTypes(("Box", "Count"), (Scope(List(Text) + "Count", List(Text) + "Count"), KnownTypes.CountMembers), (KnownTypes.NoMembers, KnownTypes.CountMethods), KnownTypes.NoMemberPair)
-constant Shadowing = KnownTypes(Counted.names, Counted.members, (Scope(List(Text) + "Twice", List(Text) + "Number"), KnownTypes.CountMethods), KnownTypes.NoMemberPair)
+constant shadowing = KnownTypes(Counted.names, Counted.members, (Scope(List(Text) + "Twice", List(Text) + "Number"), KnownTypes.CountMethods), KnownTypes.NoMemberPair)
 constant Listed = KnownTypes(("Box", "List"), (Scope(List(Text) + "counts", List(Text) + "Counts"), KnownTypes.Lengths(0)), (KnownTypes.NoMembers, Scope(List(Text) + "First", List(Text) + "Generic")), KnownTypes.NoMemberPair)
 Compose(typeName Text) Scope
 	Composition(Counted).Compose("Box").TypeOf("Twice") is "Count"
-	Composition(Shadowing).Compose("Box").TypeOf("Twice") is "Number"
+	Composition(shadowing).Compose("Box").TypeOf("Twice") is "Number"
 	Composition(KnownTypes.Measured).Compose("F").Count("Length") is 1
 	members = types.MembersOf(typeName)
 	held = Hold(members)

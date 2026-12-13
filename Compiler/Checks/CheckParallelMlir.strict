@@ -1,54 +1,54 @@
-constant M01 = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n  llvm.mlir.global internal @strict_places(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
-constant M02 = "\n  func.func private @strict_places_fill() -> i64 {\n%z = ~a0 : i64\nreturn %z : i64\n}\n  func.func @test_published(%st: ~p) -> i64 {"
-constant M03 = "\n~cgc_init(%st) : (~p) -> ()\n%o = ~a1 : i64\n%z = ~a0 : i64\n%in = ~mad@strict_pool_inside : ~p\n~s%o, %in : i64, ~p"
-constant M04 = "\n%cap = ~a4.0 : f64\n%no = ~a0.0 : f64\n%ls = ~clist_new(%cap, %no) : (f64, f64) -> f64\n%vw = ~cptr(%ls) : (f64) -> ~p"
-constant M05 = "\n%sl = ~g%vw[1] : (~p) -> ~p, f64\n%hb = ~l%sl : ~p -> i64\n%bf = ~cgc_mine(%hb) : (i64) -> i1"
-constant M06 = "\n%sz = ~a16 : i64\n%rc = ~calloc(%sz) : (i64) -> ~p\n~s%ls, %rc : f64, ~p\n%rb = ~cbits(%rc) : (~p) -> f64"
-constant M07 = "\n%cy = ~g%rc[1] : (~p) -> ~p, f64\n~s%rb, %cy : f64, ~p\n~cpin(%rb) : (f64) -> ()\n%af = ~cgc_mine(%hb) : (i64) -> i1"
-constant M08 = "\n%na = arith.xori %af, %bf : i1\n%ok = arith.andi %bf, %na : i1\n%ap = ~clist_add(%ls, %cap) : (f64, f64) -> f64"
-constant M09 = "\n%ru = ~clist_into(%ls, %cap, %no) : (f64, f64, f64) -> f64\n%rv = ~cptr(%ru) : (f64) -> ~p\n%rs = ~g%rv[1] : (~p) -> ~p, i64"
-constant M10 = "\n%rh = ~l%rs : ~p -> i64\n%cp = arith.cmpi ne, %rh, %hb : i64\n%pu = ~clist_push(%ru, %cap) : (f64, f64) -> f64\n%hd = llvm.inttoptr %hb : i64 to ~p"
-constant M11 = "\n%us = ~g%hd[1] : (~p) -> ~p, f64\n%uv = ~l%us : ~p -> f64\n%uc = arith.cmpf oeq, %uv, %no : f64\n%pr = arith.andi %ok, %uc : i1"
-constant M12 = "\n%sf = arith.andi %pr, %cp : i1\n%re = arith.extui %sf : i1 to i64\n~s%z, %in : i64, ~p\nreturn %re : i64\n}\nllvm.mlir.global internal @test_literal_cache(0 : i64) : i64"
-constant M13 = "\nfunc.func @test_literal() -> f64 {\n%c = ~mad@test_literal_cache : ~p\n%cl = ~ccache_claim(%c) : (~p) -> i1\ncf.cond_br %cl, ^b, ^r\n^b:\n%v = llvm.call @test_compute() : () -> f64"
-constant M14 = "\n~ccache_publish(%c, %v) : (~p, f64) -> ()\nreturn %v : f64\n^r:\n%x = ~l%c : ~p -> f64\nreturn %x : f64\n}\nfunc.func @test_pool_gpu() -> i64 {"
-constant M15 = "\n%in = ~mad@strict_pool_inside : ~p\n%o = ~a1 : i64\n~s%o, %in : i64, ~p\n%ck = ~mad@strict_gpu_check : ~p\n%un = ~a-1 : i64"
-constant M16 = "\n~s%un, %ck : i64, ~p\n%p = llvm.mlir.zero : ~p\n%n = ~a0 : i64\n%z = ~a0.0 : f64"
-constant M17 = "\n%r = ~cgpu_run(%p, %p, %p, %n, %z, %n, %p, %n, %n, %n, %n, %n, %n, %n, %n) : (~p, ~p, ~p, i64, f64, i64, ~p, i64, i64, i64, i64, i64, i64, i64, i64) -> f64"
-constant M18 = "\n%af = ~l%ck : ~p -> i64\n~s%n, %in : i64, ~p\nreturn %af : i64\n}\nfunc.func @test_scan_invalidation(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()"
-constant M19 = "\n%sz = ~a32768 : i64\n%b = ~calloc(%sz) : (i64) -> ~p\n%sm = ~a96 : i64\n%f1 = ~calloc(%sm) : (i64) -> ~p\n%f2 = ~calloc(%sm) : (i64) -> ~p"
-constant M20 = "\n%fb = llvm.ptrtoint %f1 : ~p to i64\n~s%fb, %b : i64, ~p\n~cgc_written(%b) : (~p) -> ()\n%bb = ~cbits(%b) : (~p) -> f64\n~cpin(%bb) : (f64) -> ()"
-constant M21 = "\n~crc_mark_all() : () -> ()\n%nx = ~g%b[1] : (~p) -> ~p, i64\n%sb = llvm.ptrtoint %f2 : ~p to i64\n~s%sb, %nx : i64, ~p"
-constant M22 = "\n~cgc_written(%nx) : (~p) -> ()\n%ss = ~g%b[-12] : (~p) -> ~p, i8\n%sc = ~l%ss : ~p -> i32\n%re = arith.extui %sc : i32 to i64\nreturn %re : i64\n}"
-constant M23 = "\nfunc.func @test_reused_counts(%st: ~p, %same: i1) -> i64 {\n~cgc_init(%st) : (~p) -> ()\n~crc_counted() : () -> ()\n%c = ~a4.0 : f64\n%l = ~a1.0 : f64\n%z = ~a0.0 : f64"
-constant M24 = "\n%ls = ~clist_new(%c, %l) : (f64, f64) -> f64\n%it = ~clist_items(%ls) : (f64) -> ~p\n%sz = ~a256 : i64\n%old = ~calloc(%sz) : (i64) -> ~p\n%fr = ~calloc(%sz) : (i64) -> ~p"
-constant M25 = "\n%el = arith.select %same, %old, %fr : ~p\n%ob = llvm.ptrtoint %old : ~p to i64\n~s%ob, %it : i64, ~p\n%tl = ~g%it[1] : (~p) -> ~p, i64"
-constant M26 = "\n~s%ob, %tl : i64, ~p\n%ol:5 = ~cgc_locate(%ob) : (i64) -> (~p, i64, i64, i1, i1)\n%oc = ~crc_counter(%ol#0, %ol#1, %ol#3) : (~p, i64, i1) -> ~p"
-constant M27 = "\n%n0 = ~a0 : i32\n%n1 = ~a1 : i32\n%hl = arith.select %same, %n0, %n1 : i32\n~s%hl, %oc : i32, ~p\n%ru = ~clist_into(%ls, %c, %z) : (f64, f64, f64) -> f64"
-constant M28 = "\n%vl = ~cbits(%el) : (~p) -> f64\n%pu = ~clist_push(%ru, %vl) : (f64, f64) -> f64\n%eb = llvm.ptrtoint %el : ~p to i64\n%elc:5 = ~cgc_locate(%eb) : (i64) -> (~p, i64, i64, i1, i1)"
-constant M29 = "\n%ec = ~crc_counter(%elc#0, %elc#1, %elc#3) : (~p, i64, i1) -> ~p\n%c1 = ~l%oc : ~p -> i32\n%c2 = ~l%ec : ~p -> i32\n%t10 = ~a10 : i32"
-constant M30 = "\n%ts = arith.muli %c1, %t10 : i32\n%tot = arith.addi %ts, %c2 : i32\n%w = ~a3.0 : f64\n%fl = ~cflat_list_new(%c, %w) : (f64, f64) -> f64\n%fi = ~clist_items(%fl) : (f64) -> ~p"
-constant M31 = "\n%in = ~l%fi : ~p -> f64\n%fru = ~clist_into(%fl, %c, %w) : (f64, f64, f64) -> f64\n%fpu = ~clist_push(%fru, %in) : (f64, f64) -> f64\n%fp = ~cptr(%fl) : (f64) -> ~p"
-constant M32 = "\n%fa = llvm.ptrtoint %fp : ~p to i64\n%flc:5 = ~cgc_locate(%fa) : (i64) -> (~p, i64, i64, i1, i1)\n%fc = ~crc_counter(%flc#0, %flc#1, %flc#3) : (~p, i64, i1) -> ~p"
-constant M33 = "\n%fn = ~l%fc : ~p -> i32\n%fk = arith.cmpi eq, %fn, %n1 : i32\n%tb = ~l%tl : ~p -> i64\n%e0 = ~a0 : i64\n%tk = arith.cmpi eq, %tb, %e0 : i64"
-constant M34 = "\n%ok = arith.andi %fk, %tk : i1\n%fail = ~a99 : i32\n%ch = arith.select %ok, %tot, %fail : i32\n%re = arith.extui %ch : i32 to i64\nreturn %re : i64\n}"
-constant M35 = "\nfunc.func @test_pinned(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()\n~crc_counted() : () -> ()\n%sz = ~a48 : i64"
-constant M36 = "\n%ob = ~calloc(%sz) : (i64) -> ~p\n%b = func.constant @test_pin_body : (~p, i64, i64) -> f64\n%c = ~a3 : i64"
-constant M37 = "\n%r = ~cparallel(%b, %ob, %c) : ((~p, i64, i64) -> f64, ~p, i64) -> f64\n%a = llvm.ptrtoint %ob : ~p to i64\n%f = ~crc_fate(%a) : (i64) -> i64\nreturn %f : i64\n}"
-constant M38 = "\nfunc.func private @test_pin_body(%o: ~p, %f: i64, %t: i64) -> f64 {\n%a = llvm.ptrtoint %o : ~p to i64\n~crc_pin(%a) : (i64) -> ()\n%z = ~a0.0 : f64\nreturn %z : f64\n}"
-constant M39 = "\nfunc.func @test_released() {\n~cgc_release() : () -> ()\nreturn\n}"
-constant SurvivedLines = "%by = arith.subi %tp, %bp : i64\n%st = ~lvolatile %k : ~p -> i64\n%pr = arith.cmpi eq, %st, %aw : i64"
+constant m01 = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n  llvm.mlir.global internal @strict_places(dense<0> : tensor<2xi64>) : !llvm.array<2 x i64>"
+constant m02 = "\n  func.func private @strict_places_fill() -> i64 {\n%z = ~a0 : i64\nreturn %z : i64\n}\n  func.func @test_published(%st: ~p) -> i64 {"
+constant m03 = "\n~cgc_init(%st) : (~p) -> ()\n%o = ~a1 : i64\n%z = ~a0 : i64\n%in = ~mad@strict_pool_inside : ~p\n~s%o, %in : i64, ~p"
+constant m04 = "\n%cap = ~a4.0 : f64\n%no = ~a0.0 : f64\n%ls = ~clist_new(%cap, %no) : (f64, f64) -> f64\n%vw = ~cptr(%ls) : (f64) -> ~p"
+constant m05 = "\n%sl = ~g%vw[1] : (~p) -> ~p, f64\n%hb = ~l%sl : ~p -> i64\n%bf = ~cgc_mine(%hb) : (i64) -> i1"
+constant m06 = "\n%sz = ~a16 : i64\n%rc = ~calloc(%sz) : (i64) -> ~p\n~s%ls, %rc : f64, ~p\n%rb = ~cbits(%rc) : (~p) -> f64"
+constant m07 = "\n%cy = ~g%rc[1] : (~p) -> ~p, f64\n~s%rb, %cy : f64, ~p\n~cpin(%rb) : (f64) -> ()\n%af = ~cgc_mine(%hb) : (i64) -> i1"
+constant m08 = "\n%na = arith.xori %af, %bf : i1\n%ok = arith.andi %bf, %na : i1\n%ap = ~clist_add(%ls, %cap) : (f64, f64) -> f64"
+constant m09 = "\n%ru = ~clist_into(%ls, %cap, %no) : (f64, f64, f64) -> f64\n%rv = ~cptr(%ru) : (f64) -> ~p\n%rs = ~g%rv[1] : (~p) -> ~p, i64"
+constant m10 = "\n%rh = ~l%rs : ~p -> i64\n%cp = arith.cmpi ne, %rh, %hb : i64\n%pu = ~clist_push(%ru, %cap) : (f64, f64) -> f64\n%hd = llvm.inttoptr %hb : i64 to ~p"
+constant m11 = "\n%us = ~g%hd[1] : (~p) -> ~p, f64\n%uv = ~l%us : ~p -> f64\n%uc = arith.cmpf oeq, %uv, %no : f64\n%pr = arith.andi %ok, %uc : i1"
+constant m12 = "\n%sf = arith.andi %pr, %cp : i1\n%re = arith.extui %sf : i1 to i64\n~s%z, %in : i64, ~p\nreturn %re : i64\n}\nllvm.mlir.global internal @test_literal_cache(0 : i64) : i64"
+constant m13 = "\nfunc.func @test_literal() -> f64 {\n%c = ~mad@test_literal_cache : ~p\n%cl = ~ccache_claim(%c) : (~p) -> i1\ncf.cond_br %cl, ^b, ^r\n^b:\n%v = llvm.call @test_compute() : () -> f64"
+constant m14 = "\n~ccache_publish(%c, %v) : (~p, f64) -> ()\nreturn %v : f64\n^r:\n%x = ~l%c : ~p -> f64\nreturn %x : f64\n}\nfunc.func @test_pool_gpu() -> i64 {"
+constant m15 = "\n%in = ~mad@strict_pool_inside : ~p\n%o = ~a1 : i64\n~s%o, %in : i64, ~p\n%ck = ~mad@strict_gpu_check : ~p\n%un = ~a-1 : i64"
+constant m16 = "\n~s%un, %ck : i64, ~p\n%p = llvm.mlir.zero : ~p\n%n = ~a0 : i64\n%z = ~a0.0 : f64"
+constant m17 = "\n%r = ~cgpu_run(%p, %p, %p, %n, %z, %n, %p, %n, %n, %n, %n, %n, %n, %n, %n) : (~p, ~p, ~p, i64, f64, i64, ~p, i64, i64, i64, i64, i64, i64, i64, i64) -> f64"
+constant m18 = "\n%af = ~l%ck : ~p -> i64\n~s%n, %in : i64, ~p\nreturn %af : i64\n}\nfunc.func @test_scan_invalidation(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()"
+constant m19 = "\n%sz = ~a32768 : i64\n%b = ~calloc(%sz) : (i64) -> ~p\n%sm = ~a96 : i64\n%f1 = ~calloc(%sm) : (i64) -> ~p\n%f2 = ~calloc(%sm) : (i64) -> ~p"
+constant m20 = "\n%fb = llvm.ptrtoint %f1 : ~p to i64\n~s%fb, %b : i64, ~p\n~cgc_written(%b) : (~p) -> ()\n%bb = ~cbits(%b) : (~p) -> f64\n~cpin(%bb) : (f64) -> ()"
+constant m21 = "\n~crc_mark_all() : () -> ()\n%nx = ~g%b[1] : (~p) -> ~p, i64\n%sb = llvm.ptrtoint %f2 : ~p to i64\n~s%sb, %nx : i64, ~p"
+constant m22 = "\n~cgc_written(%nx) : (~p) -> ()\n%ss = ~g%b[-12] : (~p) -> ~p, i8\n%sc = ~l%ss : ~p -> i32\n%re = arith.extui %sc : i32 to i64\nreturn %re : i64\n}"
+constant m23 = "\nfunc.func @test_reused_counts(%st: ~p, %same: i1) -> i64 {\n~cgc_init(%st) : (~p) -> ()\n~crc_counted() : () -> ()\n%c = ~a4.0 : f64\n%l = ~a1.0 : f64\n%z = ~a0.0 : f64"
+constant m24 = "\n%ls = ~clist_new(%c, %l) : (f64, f64) -> f64\n%it = ~clist_items(%ls) : (f64) -> ~p\n%sz = ~a256 : i64\n%old = ~calloc(%sz) : (i64) -> ~p\n%fr = ~calloc(%sz) : (i64) -> ~p"
+constant m25 = "\n%el = arith.select %same, %old, %fr : ~p\n%ob = llvm.ptrtoint %old : ~p to i64\n~s%ob, %it : i64, ~p\n%tl = ~g%it[1] : (~p) -> ~p, i64"
+constant m26 = "\n~s%ob, %tl : i64, ~p\n%ol:5 = ~cgc_locate(%ob) : (i64) -> (~p, i64, i64, i1, i1)\n%oc = ~crc_counter(%ol#0, %ol#1, %ol#3) : (~p, i64, i1) -> ~p"
+constant m27 = "\n%n0 = ~a0 : i32\n%n1 = ~a1 : i32\n%hl = arith.select %same, %n0, %n1 : i32\n~s%hl, %oc : i32, ~p\n%ru = ~clist_into(%ls, %c, %z) : (f64, f64, f64) -> f64"
+constant m28 = "\n%vl = ~cbits(%el) : (~p) -> f64\n%pu = ~clist_push(%ru, %vl) : (f64, f64) -> f64\n%eb = llvm.ptrtoint %el : ~p to i64\n%elc:5 = ~cgc_locate(%eb) : (i64) -> (~p, i64, i64, i1, i1)"
+constant m29 = "\n%ec = ~crc_counter(%elc#0, %elc#1, %elc#3) : (~p, i64, i1) -> ~p\n%c1 = ~l%oc : ~p -> i32\n%c2 = ~l%ec : ~p -> i32\n%t10 = ~a10 : i32"
+constant m30 = "\n%ts = arith.muli %c1, %t10 : i32\n%tot = arith.addi %ts, %c2 : i32\n%w = ~a3.0 : f64\n%fl = ~cflat_list_new(%c, %w) : (f64, f64) -> f64\n%fi = ~clist_items(%fl) : (f64) -> ~p"
+constant m31 = "\n%in = ~l%fi : ~p -> f64\n%fru = ~clist_into(%fl, %c, %w) : (f64, f64, f64) -> f64\n%fpu = ~clist_push(%fru, %in) : (f64, f64) -> f64\n%fp = ~cptr(%fl) : (f64) -> ~p"
+constant m32 = "\n%fa = llvm.ptrtoint %fp : ~p to i64\n%flc:5 = ~cgc_locate(%fa) : (i64) -> (~p, i64, i64, i1, i1)\n%fc = ~crc_counter(%flc#0, %flc#1, %flc#3) : (~p, i64, i1) -> ~p"
+constant m33 = "\n%fn = ~l%fc : ~p -> i32\n%fk = arith.cmpi eq, %fn, %n1 : i32\n%tb = ~l%tl : ~p -> i64\n%e0 = ~a0 : i64\n%tk = arith.cmpi eq, %tb, %e0 : i64"
+constant m34 = "\n%ok = arith.andi %fk, %tk : i1\n%fail = ~a99 : i32\n%ch = arith.select %ok, %tot, %fail : i32\n%re = arith.extui %ch : i32 to i64\nreturn %re : i64\n}"
+constant m35 = "\nfunc.func @test_pinned(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()\n~crc_counted() : () -> ()\n%sz = ~a48 : i64"
+constant m36 = "\n%ob = ~calloc(%sz) : (i64) -> ~p\n%b = func.constant @test_pin_body : (~p, i64, i64) -> f64\n%c = ~a3 : i64"
+constant m37 = "\n%r = ~cparallel(%b, %ob, %c) : ((~p, i64, i64) -> f64, ~p, i64) -> f64\n%a = llvm.ptrtoint %ob : ~p to i64\n%f = ~crc_fate(%a) : (i64) -> i64\nreturn %f : i64\n}"
+constant m38 = "\nfunc.func private @test_pin_body(%o: ~p, %f: i64, %t: i64) -> f64 {\n%a = llvm.ptrtoint %o : ~p to i64\n~crc_pin(%a) : (i64) -> ()\n%z = ~a0.0 : f64\nreturn %z : f64\n}"
+constant m39 = "\nfunc.func @test_released() {\n~cgc_release() : () -> ()\nreturn\n}"
+constant survivedLines = "%by = arith.subi %tp, %bp : i64\n%st = ~lvolatile %k : ~p -> i64\n%pr = arith.cmpi eq, %st, %aw : i64"
 All Text
 	CheckParallelMlir.All.Length > 0
-	raw = FirstPart + CarriedPart + SweptPart + OwnedPart + CopiesPart + CardsPart + ToolsPart + M39
+	raw = FirstPart + CarriedPart + SweptPart + OwnedPart + CopiesPart + CardsPart + ToolsPart + m39
 	spelled = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @strict_").Replace("~a", "arith.constant ")
 	written = spelled.Replace("~g", "llvm.getelementptr ").Replace("~l", "llvm.load ").Replace("~s", "llvm.store ")
 	written.Replace("~mad", "llvm.mlir.addressof ")
 FirstPart Text
 	CheckParallelMlir.FirstPart.Length > 0
-	first = M01 + M02 + M03 + M04 + M05 + M06 + M07 + M08 + M09 + M10 + M11 + M12 + M13
-	second = M14 + M15 + M16 + M17 + M18 + M19 + M20 + M21 + M22 + M23 + M24 + M25 + M26
-	first + second + M27 + M28 + M29 + M30 + M31 + M32 + M33 + M34 + M35 + M36 + M37 + M38
+	first = m01 + m02 + m03 + m04 + m05 + m06 + m07 + m08 + m09 + m10 + m11 + m12 + m13
+	second = m14 + m15 + m16 + m17 + m18 + m19 + m20 + m21 + m22 + m23 + m24 + m25 + m26
+	first + second + m27 + m28 + m29 + m30 + m31 + m32 + m33 + m34 + m35 + m36 + m37 + m38
 CarriedPart Text
 	CheckParallelMlir.CarriedPart.Length > 0
 	mutable out = List(Text) + "func.func @test_carried(%st: ~p) -> i64 {\n~cgc_init(%st) : (~p) -> ()"
@@ -99,7 +99,7 @@ SweptPart Text
 	"\n" + Text.Combine(out, "\n") + SweptEnd
 SweptEnd Text
 	CheckParallelMlir.SweptEnd.Length > 0
-	mutable out = List(Text) + SurvivedLines
+	mutable out = List(Text) + survivedLines
 	out = out + "%fs = ~g%k[7] : (~p) -> ~p, i64\n%ft = ~lvolatile %fs : ~p -> ~p"
 	out = out + "%fi = ~lvolatile %ft : ~p -> i64\n%ei = ~a320 : i64\n%sv = arith.cmpi eq, %fi, %ei : i64"
 	out = out + "%ok = arith.andi %pr, %sv : i1\n%ch = arith.select %ok, %by, %z : i64\nreturn %ch : i64\n}"

@@ -1,10 +1,10 @@
 has function EmitFunction
 has position Number
-constant RealField = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))
+constant realField = InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (3, 1, -1, -2))
 constant Device = 4096
-constant ValueKinds = ("Number", "Strict/Number", "Boolean", "Strict/Boolean")
+constant valueKinds = ("Number", "Strict/Number", "Boolean", "Strict/Boolean")
 constant SumBody = LoopSamples.Summing.method.instructions
-constant Clobbered = MethodEntry(LoopSamples.Summing.method, instructions = SumBody.Slice(0, 5) + InstructionEntry.LoadNumber(3, 5) + SumBody.Slice(5, SumBody.Length - 5))
+constant clobbered = MethodEntry(LoopSamples.Summing.method, instructions = SumBody.Slice(0, 5) + InstructionEntry.LoadNumber(3, 5) + SumBody.Slice(5, SumBody.Length - 5))
 IsFiltering Boolean
 	KernelChoice(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsFiltering
 	KernelChoice(FilterEmit.Filtering.function, FilterEmit.Filtering.position).IsFiltering
@@ -58,12 +58,12 @@ ReductionName Text
 	if StepEntry(function, position).IsCollecting or carried.Length is not 1
 		return ""
 	name = carried.First
-	isValue = KindFacts(function).VariableKind(position, name) is in ValueKinds
+	isValue = KindFacts(function).VariableKind(position, name) is in valueKinds
 	isValue and name is not in ("value", "index", "forResult") and ReductionOp(name) is not "" then name else ""
 ReductionOp(name Text) Text
 	KernelChoice(SingleEmit.Summing.function, 2).ReductionOp("sum") is "add"
 	KernelChoice(StepFacts.Doubling, 2).ReductionOp("forResult") is ""
-	KernelChoice(EmitFunction(LoopSamples.Summing, method = Clobbered), 1).ReductionOp("sum") is ""
+	KernelChoice(EmitFunction(LoopSamples.Summing, method = clobbered), 1).ReductionOp("sum") is ""
 	ReductionChoice(function, position).Op(name)
 IsCollected Boolean
 	KernelChoice(ByteSpans.Collecting.function, ByteSpans.Collecting.position).IsCollected
@@ -102,7 +102,7 @@ IsListed(name Text) Boolean
 IsRecordRead(entry InstructionEntry) Boolean
 	KernelChoice(DeviceRecords.Holding, 4).IsRecordRead(LaneFlow.Picking)
 	KernelChoice(DeviceRecords.Holding, 5).IsRecordRead(DeviceRecords.Field)
-	KernelChoice(DeviceRecords.Holding, 5).IsRecordRead(RealField) is false
+	KernelChoice(DeviceRecords.Holding, 5).IsRecordRead(realField) is false
 	GpuCheck(DeviceRecords.Holding, 2).IsGpu
 	kinds = KindFacts(function)
 	if entry.kind is InstructionType.IndexCall

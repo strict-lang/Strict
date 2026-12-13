@@ -1,6 +1,6 @@
 has function EmitFunction
 constant Graded = KindLearning(KindFacts.Graded.function)
-constant GradedCode = KindFacts.Graded.function.method.instructions
+constant gradedCode = KindFacts.Graded.function.method.instructions
 Indexed EmitFunction
 	Graded.Indexed.kindTable.kinds(1) is "Text"
 	Graded.Indexed.kindTable.kinds(0) is ""
@@ -27,7 +27,7 @@ Writers List(Numbers)
 			lists(register) = lists(register) + at
 	lists
 StepWrites(reuse LoadReuse, at Number, entry InstructionEntry) Numbers
-	Graded.StepWrites(LoadReuse(GradedCode), 0, GradedCode(0)) is (0)
+	Graded.StepWrites(LoadReuse(gradedCode), 0, gradedCode(0)) is (0)
 	written = reuse.Write(entry)
 	(written >= 0 then List(Number) + written else List(Number)) + ChangedRegisters(at, entry)
 ChangedRegisters(at Number, entry InstructionEntry) Numbers

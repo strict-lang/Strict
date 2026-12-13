@@ -3,11 +3,11 @@ has statements Nodes
 has memberNames Texts
 has mutations Texts
 has line Number = 0
-constant Shadowing = UsageRules(HeaderTokens(Tokenizer("Run(value Number)").Tokens), BodyParser("Run(value Number)", "\tlet value = Count(1)", "\tvalue").Block(1, 1).Statements, List(Text), List(Text))
+constant shadowing = UsageRules(HeaderTokens(Tokenizer("Run(value Number)").Tokens), BodyParser("Run(value Number)", "\tlet value = Count(1)", "\tvalue").Block(1, 1).Statements, List(Text), List(Text))
 constant ElementStore = BodyParser("Run", "	list(index) = 5").Block(1, 1).children(0)
-constant Lending = UsageRules(HeaderTokens(Tokenizer("Run").Tokens), BodyParser("Run", "	mutable ticker = Ticker(0)", "	Twice(ticker)").Block(1, 1).Statements, List(Text), List(Text) + "Ticker")
-constant TickingBody = BodyParser("Run(outer Number, spare Number)", "\tmutable total = Ticker(2)", "\tfor 3", "\t\ttotal = total + outer", "\tPrint(Count(outer))", "\tPrint(total.Increase(outer))", "\ttotal")
-constant Ticking = UsageRules(HeaderTokens(Tokenizer("Run(outer Number, spare Number)").Tokens), TickingBody.Method(1).Statements, List(Text), ("Ticker", "Increase"))
+constant lending = UsageRules(HeaderTokens(Tokenizer("Run").Tokens), BodyParser("Run", "	mutable ticker = Ticker(0)", "	Twice(ticker)").Block(1, 1).Statements, List(Text), List(Text) + "Ticker")
+constant tickingBody = BodyParser("Run(outer Number, spare Number)", "\tmutable total = Ticker(2)", "\tfor 3", "\t\ttotal = total + outer", "\tPrint(Count(outer))", "\tPrint(total.Increase(outer))", "\ttotal")
+constant Ticking = UsageRules(HeaderTokens(Tokenizer("Run(outer Number, spare Number)").Tokens), tickingBody.Method(1).Statements, List(Text), ("Ticker", "Increase"))
 constant From = UsageRules(HeaderTokens(Tokenizer("from(spare Number)").Tokens), BodyParser("from(spare Number)", "\t5").Block(1, 1).Statements, List(Text), List(Text))
 constant Assigning = UsageRules(HeaderTokens(Tokenizer("Run").Tokens), BodyParser("Run", "\tfor 3", "\t\tvalue = value + 1", "\t\tvalue").Method(1).Statements, List(Text), List(Text))
 constant LoopValues = ("value", "index", "outer")
@@ -45,7 +45,7 @@ DeclarationIssues(declaration Node) ValidationIssues
 	Sample.DeclarationIssues(Sample.statements(1)).Length is 1
 	Sample.DeclarationIssues(Sample.statements(0)).Length is 2
 	Sample.DeclarationIssues(Sample.statements(0)).First.Line is 2
-	Shadowing.DeclarationIssues(Shadowing.statements(0)).First.ruleName is "VariableHidesMemberUseDifferentName"
+	shadowing.DeclarationIssues(shadowing.statements(0)).First.ruleName is "VariableHidesMemberUseDifferentName"
 	Sample.DeclarationIssues(Sample.statements(0)).Last.ruleName is "UnusedMethodVariableMustBeRemoved"
 	name = Tokenizer(declaration.text).Tokens.Last
 	mutable issues = KindIssues(declaration, name) + HidingIssues(declaration, name)
@@ -62,7 +62,7 @@ HidingIssues(declaration Node, name Text) ValidationIssues
 	issues
 KindIssues(declaration Node, name Text) ValidationIssues
 	Sample.KindIssues(Sample.statements(0), "aa").First.ruleName is "UseConstantHere"
-	Lending.KindIssues(Lending.statements(0), "ticker").Length is 0
+	lending.KindIssues(lending.statements(0), "ticker").Length is 0
 	Sample.KindIssues(Sample.statements(1), "bb").First.ruleName is "VariableDeclaredAsMutableButValueNeverChanged"
 	Ticking.KindIssues(Ticking.statements(0), "total").Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
@@ -72,7 +72,7 @@ KindIssues(declaration Node, name Text) ValidationIssues
 		issues.Add(ValidationIssue("UseConstantHere", name, declaration.line))
 	issues
 IsLent(declaration Node, name Text) Boolean
-	Lending.IsLent(Lending.statements(0), "ticker")
+	lending.IsLent(lending.statements(0), "ticker")
 	Sample.IsLent(Sample.statements(1), "bb") is false
 	Ticking.IsLent(Ticking.statements(0), "total") is false
 	Ticking.IsLent(Ticking.statements(3), "outer") is false
@@ -85,12 +85,12 @@ IsLent(declaration Node, name Text) Boolean
 			return true
 	false
 Passes(node Node, name Text) Boolean
-	Lending.Passes(Lending.statements(1), "ticker")
-	Lending.Passes(Lending.statements(0), "ticker") is false
+	lending.Passes(lending.statements(1), "ticker")
+	lending.Passes(lending.statements(0), "ticker") is false
 	Ticking.Passes(Ticking.statements(4), "total") is false and Ticking.Passes(Ticking.statements(4), "outer")
 	Ticking.Passes(Ticking.statements(2), "outer") is false
 	(Ticking.Passes(Ticking.statements(3), "Count") or Ticking.Passes(Ticking.statements(3), "total")) is false
-	Lending.Passes(Parser(Tokenizer("Add(1, ticker)").Tokens).Parse, "ticker")
+	lending.Passes(Parser(Tokenizer("Add(1, ticker)").Tokens).Parse, "ticker")
 	first = node.Kind is NodeKind.Call then 0 else 1
 	for node.children
 		isArgument = node.Kind is in (NodeKind.Call, NodeKind.MethodCall) and index >= first
@@ -99,7 +99,7 @@ Passes(node Node, name Text) Boolean
 	false
 ParameterIssues ValidationIssues
 	Sample.ParameterIssues.Length is 1 and Ticking.ParameterIssues(0).ruleName is "UnusedMethodParameterMustBeRemoved"
-	Shadowing.ParameterIssues.Length is 0 and From.Issues.Length is 1
+	shadowing.ParameterIssues.Length is 0 and From.Issues.Length is 1
 	Ticking.Issues.Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
 	if statements.Length is 0

@@ -1,13 +1,13 @@
 has line Text
 has isKernel Boolean
-constant FloatIntrinsics = ("llvm.fabs.f32", "llvm.floor.f32", "llvm.ceil.f32", "llvm.sqrt.f32", "llvm.exp2.f32", "llvm.log2.f32", "llvm.nvvm.lg2.approx.f", "llvm.nvvm.ex2.approx.f", "llvm.fma.f32", "llvm.minnum.f32", "llvm.maxnum.f32")
-constant IntegerIntrinsics = ("llvm.smin.i32", "llvm.smax.i32", "llvm.smin.i64", "llvm.smax.i64", "llvm.fptosi.sat.i32.f32", "llvm.nvvm.f2i.rn", "llvm.nvvm.shfl.sync.bfly.i32", "llvm.nvvm.shfl.sync.bfly.f32")
-constant Intrinsics = FloatIntrinsics + IntegerIntrinsics
+constant floatIntrinsics = ("llvm.fabs.f32", "llvm.floor.f32", "llvm.ceil.f32", "llvm.sqrt.f32", "llvm.exp2.f32", "llvm.log2.f32", "llvm.nvvm.lg2.approx.f", "llvm.nvvm.ex2.approx.f", "llvm.fma.f32", "llvm.minnum.f32", "llvm.maxnum.f32")
+constant integerIntrinsics = ("llvm.smin.i32", "llvm.smax.i32", "llvm.smin.i64", "llvm.smax.i64", "llvm.fptosi.sat.i32.f32", "llvm.nvvm.f2i.rn", "llvm.nvvm.shfl.sync.bfly.i32", "llvm.nvvm.shfl.sync.bfly.f32")
+constant intrinsics = floatIntrinsics + integerIntrinsics
 constant Functions = ("fabs", "floor", "ceil", "sqrt", "exp2", "log2", "log2", "exp2", "fma", "fmin", "fmax", "min", "max", "min", "max", "strict_saturated", "strict_rounded", "strict_shuffled", "strict_shuffled")
 constant Identities = ("llvm.nvvm.read.ptx.sreg.tid.x", "llvm.nvvm.read.ptx.sreg.ctaid.x", "llvm.nvvm.read.ptx.sreg.ntid.x", "llvm.nvvm.read.ptx.sreg.nctaid.x")
 constant Positions = ("(int)strict_lane.x", "(int)strict_group.x", "(int)strict_size.x", "(int)strict_groups.x")
 constant Ignored = ("llvm.assume", "llvm.lifetime.start.p0", "llvm.lifetime.end.p0")
-constant Barriers = ("llvm.nvvm.barrier0", "llvm.nvvm.barrier.cta.sync.aligned.all")
+constant barriers = ("llvm.nvvm.barrier0", "llvm.nvvm.barrier.cta.sync.aligned.all")
 constant Thread = MetalCall("%8 = tail call i32 @llvm.nvvm.read.ptx.sreg.tid.x()", true)
 constant Reading = MetalCall("%47 = tail call float @strict_device_float8_read(ptr readonly %3, i64 %13)", true)
 Callee Text
@@ -40,13 +40,13 @@ Expression Text
 	if callee is in Identities
 		return isKernel then Positions(Identities.Index(callee)) else ""
 	if callee.StartsWith("llvm.")
-		return callee is in Intrinsics then Functions(Intrinsics.Index(callee)) + "(" + Text.Combine(Values) + ")" else ""
+		return callee is in intrinsics then Functions(intrinsics.Index(callee)) + "(" + Text.Combine(Values) + ")" else ""
 	callee + "(" + Text.Combine(Values) + ")"
 Statement Text
 	Thread.Statement is "v8 = (int)strict_lane.x;"
 	MetalCall("call void @llvm.assume(i1 %3)", true).Statement is ";"
 	MetalCall("tail call void @llvm.nvvm.barrier0()", true).Statement is "threadgroup_barrier(mem_flags::mem_device);"
-	if Callee is in Ignored or Callee is in Barriers
+	if Callee is in Ignored or Callee is in barriers
 		return Callee is in Ignored then ";" else "threadgroup_barrier(mem_flags::mem_device);"
 	result = MetalInstruction(line, isKernel).Result
 	expression = Expression

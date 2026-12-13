@@ -3,10 +3,10 @@ constant Sample = InferenceOrder(".")
 constant Trials = ("./Trial.strict", "./Examples/Worlds/Arena/Trial.strict", "./Examples/Worlds/Arena/Ghost.strict")
 constant Swapped = (Trials(1), Trials(0), Trials(2))
 constant Kept = (Trials(0), Trials(2), Trials(1))
-constant Inferred = ResolveCheck.Inference(Trials)
+constant inferred = ResolveCheck.Inference(Trials)
 Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
-	Sample.Load(Trials, Trials, Inferred) is Inferred
-	Sample.Load(Swapped, Trials, Inferred) is ResolveCheck.Inference(Swapped)
+	Sample.Load(Trials, Trials, inferred) is inferred
+	Sample.Load(Swapped, Trials, inferred) is ResolveCheck.Inference(Swapped)
 	if chosen is files
 		return inference
 	isReordered = chosen.Length is files.Length and -1 is not in Positions(chosen, files)
@@ -14,7 +14,7 @@ Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Te
 		return InferenceDisk(root).Load(chosen, stamped)
 	Recall(chosen, files, inference, BinarySources(chosen).Stamped(stamped).stamps)
 Recall(chosen Texts, files Texts, inference TypeInference, stamps Numbers) TypeInference slow
-	Sample.Recall(Swapped, Trials, Inferred, (0, 0, 0)) is ResolveCheck.Inference(Swapped)
+	Sample.Recall(Swapped, Trials, inferred, (0, 0, 0)) is ResolveCheck.Inference(Swapped)
 	disk = InferenceDisk(root)
 	path = disk.CachePath(chosen)
 	cached = disk.Read(path, chosen, stamps)
@@ -24,8 +24,8 @@ Recall(chosen Texts, files Texts, inference TypeInference, stamps Numbers) TypeI
 	disk.Write(path, chosen, stamps, derived)
 	derived
 Derive(chosen Texts, files Texts, inference TypeInference) TypeInference slow
-	Sample.Derive(Swapped, Trials, Inferred) is ResolveCheck.Inference(Swapped)
-	Sample.Derive(Kept, Trials, Inferred) is ResolveCheck.Inference(Kept)
+	Sample.Derive(Swapped, Trials, inferred) is ResolveCheck.Inference(Swapped)
+	Sample.Derive(Kept, Trials, inferred) is ResolveCheck.Inference(Kept)
 	shapes = Phases.Shapes(chosen)
 	inferring = Inferring(chosen, shapes, ResolveCheck.Generics(chosen, shapes))
 	raw = inferring.Raw
@@ -36,14 +36,14 @@ Derive(chosen Texts, files Texts, inference TypeInference) TypeInference slow
 	permuted = Permute(types, raw.types.names, positions)
 	inferring.RefineChanged(raw, TypeInference(permuted, Pick(inference.constants, positions)), List(Number))
 Permute(types KnownTypes, names Texts, positions Numbers) KnownTypes
-	Sample.Permute(Inferred.types, Inferred.types.names, (0, 1, 2)).members is Inferred.types.members
+	Sample.Permute(inferred.types, inferred.types.names, (0, 1, 2)).members is inferred.types.members
 	KnownTypes(names, Pick(types.members, positions), Pick(types.methods, positions), Pick(types.parameters, positions))
 Positions(chosen Texts, files Texts) Numbers
 	Sample.Positions(Swapped, Trials) is (1, 0, 2)
 	for chosen
 		files.Index(value)
 Pick(scopes Scopes, positions Numbers) Scopes
-	Sample.Pick(Inferred.constants, (2, 0)) is (Inferred.constants(2), Inferred.constants(0))
+	Sample.Pick(inferred.constants, (2, 0)) is (inferred.constants(2), inferred.constants(0))
 	for positions
 		scopes(value)
 FindRenamed(names Texts, positions Numbers, renamed Texts) Numbers
@@ -52,8 +52,8 @@ FindRenamed(names Texts, positions Numbers, renamed Texts) Numbers
 		if names(value) is not renamed(index)
 			index
 Each(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text, Number)) List(TypeInference)
-	Sample.Each(Trials, List(Text), Inferred, Dictionary(Text, Number)) is (Inferred, Inferred, Inferred)
-	Sample.Each(List(Text) + Trials(1), Swapped, Inferred, Dictionary(Text, Number)).Length is 1
+	Sample.Each(Trials, List(Text), inferred, Dictionary(Text, Number)) is (inferred, inferred, inferred)
+	Sample.Each(List(Text) + Trials(1), Swapped, inferred, Dictionary(Text, Number)).Length is 1
 	disk = InferenceDisk(root)
 	mutable byKey = Dictionary(Text, TypeInference)
 	mutable found = List(Mutable(TypeInference))

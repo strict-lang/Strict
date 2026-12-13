@@ -1,8 +1,8 @@
 has inference TypeInference
-constant Traiting = DefaultCheck(TypeInference(KnownTypes.Traits, List(Scope)))
+constant traiting = DefaultCheck(TypeInference(KnownTypes.Traits, List(Scope)))
 constant Counting = DefaultCheck(TypeInference(KnownTypes.Sample, (Scope(("Limit", "Started"), ("3", "Count(1, 2)")), KnownTypes.NoMembers)))
 constant Keywords = ("has", "constant", "mutable", "if", "else", "for", "with", "return", "is", "in", "to", "and", "or", "xor", "not", "from", "then", "ignore")
-constant LoopVariables = ("value", "index", "outer")
+constant loopVariables = ("value", "index", "outer")
 constant Moving = List(Text) + "M(from Number) Number"
 constant Countdown = ("Run Number", "\tmutable index = 3", "\tfor as long as index > 0", "\t\tindex", "\tindex")
 constant Missed = List(Text) + "has c Count = Count.Missing"
@@ -12,9 +12,9 @@ constant Shifting = ("Shifted(index Number) Numbers", "\tfor 2", "\t\tindex")
 constant Methods = ("Run", "\tfor 2", "\t\t1", "\t1", "Other", "\t1", "Last", "\tfor 2", "\t\t1")
 constant Defaulted = ("has b Text", "constant c = Text(other)", "Run", "\tlet d = Text(other)")
 constant Declared = ("Run", "\tmutable outer = 1", "\tconstant outer = 1", "\tlet other = 1", "\tif outer", "\tlet", "constant outer = 1")
-constant ValueMember = List(Text) + "has value Number"
+constant valueMember = List(Text) + "has value Number"
 constant Measuring = DefaultCheck(TypeInference(KnownTypes.Measured, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
-constant Coupled = DefaultCheck(Instantiation.Inferring)
+constant coupled = DefaultCheck(Instantiation.Inferring)
 constant Empty = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant Keeping = DefaultCheck(
 	TypeInference(
@@ -27,25 +27,25 @@ constant Keeping = DefaultCheck(
 		List(Scope)
 	)
 )
-constant Unstepped = "A:line 1: StepMustBeOnNumber: Numbers, only a Number is rounded to its step"
+constant unstepped = "A:line 1: StepMustBeOnNumber: Numbers, only a Number is rounded to its step"
 constant Paired = "A:line 1: GenericMemberTypeMustBeNamed: pair, name the type of each Generic member of Couple like has pair Couple(Number, Number)"
-constant Recoupled = Paired.Replace("pair", "couple").Replace("line 1", "line 2")
-constant Unlocated = Paired.Replace("A:line 1: ", "")
-constant Mistyped = "DefaultTypeMismatch: c Checker got a Plain, which has no Checker"
+constant recoupled = Paired.Replace("pair", "couple").Replace("line 1", "line 2")
+constant unlocated = Paired.Replace("A:line 1: ", "")
+constant mistyped = "DefaultTypeMismatch: c Checker got a Plain, which has no Checker"
 constant Named = ("has pair Couple(Text, Number)", "has name Text", "has first Generic", "has items Generics", "has other Couple(first, Generic)")
 constant Typed = Named + ("constant Pair = Couple", "Swapped Couple", "\tCouple(1, 2)")
 CheckSupport(path Text, lines Texts) Texts
-	Coupled.CheckSupport("A", List(Text) + "has pair Couple").Length is 1
+	coupled.CheckSupport("A", List(Text) + "has pair Couple").Length is 1
 	Counting.CheckSupport("A.strict", Moving).First is "A.strict:line 1: CannotUseKeywordsAsName: from"
 	Counting.CheckSupport("A.strict", Countdown).First is "A.strict:line 2: LoopNameMustNotBeDeclared: index"
 	Counting.CheckSupport("A.strict", Missed).First is "A.strict:line 1: ConstantNotFound: Count.Missing"
 	Counting.CheckSupport("A.strict", Shifting).First is "A.strict:line 1: LoopNameMustNotBeDeclared: index"
 	Counting.CheckSupport("A", List(Text) + "has value Number").Length is 1
-	Counting.CheckSupport("A", List(Text) + "L(prices Numbers with Step 0.5) Number").First is Unstepped
+	Counting.CheckSupport("A", List(Text) + "L(prices Numbers with Step 0.5) Number").First is unstepped
 	named = LoopNames(path, lines) + LoopParameters(path, lines) + Members(path, lines)
 	CheckDefaults(path, lines) + Keyword(path, lines) + named + Steps(List(Text)).CheckNumbering(path, lines)
 Members(path Text, lines Texts) Texts
-	Coupled.Members("A", ("has value Number", "has pair Couple")).Length is 2
+	coupled.Members("A", ("has value Number", "has pair Couple")).Length is 2
 	ValueMembers(path, lines) + OpenMembers(path, lines)
 HasCheckedMembers(typeName Text) Boolean
 	Keeping.HasCheckedMembers("Keeper") and Keeping.HasCheckedMembers("Valued")
@@ -56,9 +56,9 @@ HasCheckedMembers(typeName Text) Boolean
 			return true
 	"value" is in members.names
 OpenMembers(path Text, lines Texts) Texts
-	Coupled.OpenMembers("A", List(Text) + "has pair Couple").First is Paired
-	Coupled.OpenMembers("A", ("has name Text", "has couple")).First is Recoupled
-	Coupled.OpenMembers("A", Typed).Length is 0
+	coupled.OpenMembers("A", List(Text) + "has pair Couple").First is Paired
+	coupled.OpenMembers("A", ("has name Text", "has couple")).First is recoupled
+	coupled.OpenMembers("A", Typed).Length is 0
 	shape = TypeShape(lines)
 	for lines
 		isMember = shape.IsMemberLine(value) and value.StartsWith("constant ") is false
@@ -66,7 +66,7 @@ OpenMembers(path Text, lines Texts) Texts
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
 CheckName(member HeaderTokens) Text
-	Coupled.CheckName(HeaderTokens(Keyword.Mutable, "pair", "Couple")) is Unlocated.Replace(Keyword.Has, Keyword.Mutable)
+	coupled.CheckName(HeaderTokens(Keyword.Mutable, "pair", "Couple")) is unlocated.Replace(Keyword.Has, Keyword.Mutable)
 	Counting.CheckName(HeaderTokens(Keyword.Has, "count")) is ""
 	type = inference.types.BaseName(member.DeclaredType(1))
 	mutable types = List(Mutable(Text))
@@ -78,9 +78,9 @@ CheckName(member HeaderTokens) Text
 	isNamed = types.Length is 0 or Text.Combine(member.tokens, " ").IndexOf(type + " (") > 0
 	isNamed then "" else "GenericMemberTypeMustBeNamed: " + member.MemberName + hint
 ValueMembers(path Text, lines Texts) Texts
-	Counting.ValueMembers("A", ValueMember).First.StartsWith("A:line 1: MemberMustNotBeNamedValue: value")
+	Counting.ValueMembers("A", valueMember).First.StartsWith("A:line 1: MemberMustNotBeNamedValue: value")
 	Counting.ValueMembers("A.strict", Sized).Length is 0
-	Counting.ValueMembers("A", ValueMember).First.EndsWith(", value is the instance in every method")
+	Counting.ValueMembers("A", valueMember).First.EndsWith(", value is the instance in every method")
 	Counting.ValueMembers("A", ("Run", "\tlet value = 1")).Length is 0
 	shape = TypeShape(lines)
 	for lines
@@ -113,7 +113,7 @@ IsLoopName(name Text, lines Texts, position Number) Boolean
 	DefaultCheck.IsLoopName("index", Countdown, 1)
 	DefaultCheck.IsLoopName("other", Countdown, 1) is false
 	DefaultCheck.HasLoop(Methods, 3) and DefaultCheck.HasLoop(Methods, 5) is false
-	name is in LoopVariables and (name is "outer" or HasLoop(lines, position))
+	name is in loopVariables and (name is "outer" or HasLoop(lines, position))
 HasLoop(lines Texts, position Number) Boolean
 	DefaultCheck.HasLoop(Countdown, 1)
 	DefaultCheck.HasLoop(("Twice(value Number) Number", "\tvalue * 2"), 1) is false
@@ -149,7 +149,7 @@ LoopParameters(path Text, lines Texts) Texts
 		line = index + 1
 		if TypeShape(lines).IsMethodHeader(value) and HasLoop(lines, index)
 			for HeaderTokens(Tokenizer(value).Tokens).ParameterNames
-				if value is in LoopVariables
+				if value is in loopVariables
 					issues.Add(ResolveCheck.Locate(path, line, "LoopNameMustNotBeDeclared: " + value))
 	issues
 CheckDefaults(path Text, lines Texts) Texts
@@ -169,10 +169,10 @@ Issue(tokens Texts) Text
 	Counting.Issue(Tokenizer("has size Count = Count.Limit").Tokens) is ""
 	Counting.Issue(Tokenizer("has size Count = Count.Started").Tokens) is ""
 	Counting.Issue(Tokenizer("has a Number = 5 with value > 0").Tokens) is ""
-	Traiting.Issue(Tokenizer("has c Checker = Plain").Tokens) is Mistyped
+	traiting.Issue(Tokenizer("has c Checker = Plain").Tokens) is mistyped
 	Keeping.Issue(Tokenizer("has pair Couple(Number, Number) = Valued").Tokens) is ""
-	Traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
-	Traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
+	traiting.Issue(Tokenizer("has c Checker = Mock").Tokens) is ""
+	traiting.Issue(Tokenizer("has eos Number = Eos").Tokens) is ""
 	constant hint = ", only literals, constants, empty lists and dictionaries and types with one member can be defaults"
 	end = tokens.Index(Keyword.With) > 0 then tokens.Index(Keyword.With) else tokens.Length
 	node = Parser(tokens).ParseRange(tokens.Index("=") + 1, end)

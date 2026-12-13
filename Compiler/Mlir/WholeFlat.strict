@@ -2,7 +2,7 @@ has function EmitFunction
 constant Sized = WholeFlat(WholeInstance.Sized.function)
 constant Fits = WholeFlat(WholeInstance.Fits.function)
 constant Fitting = WholeInstance.Sizing.instructions(5)
-constant SizedHeader = "  func.func private @Grid_Sized_1_whole_flat(%failed: !llvm.ptr, %p0_cells: !llvm.ptr, %p0_width: i64)"
+constant sizedHeader = "  func.func private @Grid_Sized_1_whole_flat(%failed: !llvm.ptr, %p0_cells: !llvm.ptr, %p0_width: i64)"
 Symbol Text
 	Sized.Symbol is "Grid_Sized_1_whole_flat"
 	WholeFunction(function).Symbol + "_flat"
@@ -29,7 +29,7 @@ MemberNames(input Number) Texts
 	for WholeInstance(function).Members(input)
 		"%p" + input + "_" + value
 Lines Texts
-	Sized.Lines.First.StartsWith(SizedHeader)
+	Sized.Lines.First.StartsWith(sizedHeader)
 	Sized.Lines.Last is "  }"
 	Text.Combine(Sized.Lines).IndexOf("@Grid_Fits_1_whole_flat(") > 0
 	parts = WholeTypes(function).Settled.Split("|")

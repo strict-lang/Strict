@@ -34,8 +34,8 @@ constant Cycled = KnownTypes(("A", "B", "F"), (Scope("b", "B"), Scope(("a", "f")
 constant CountParameters = Scope(("Increment", "Increment mutable", "Twice", "Twice", "Twice types"), ("", "Mutable", "times,offset", "times", "Number"))
 constant SampleParameters = (CountParameters, NoMembers)
 constant Sample = KnownTypes(("Count", "Text"), (CountMembers, NoMembers), (CountMethods, NoMembers), SampleParameters)
-constant AnyMethods = Scope(("from", "to", "Parsed", "Usage"), ("Any", "Text", "Any", "Text"))
-constant Sourced = KnownTypes(("A", "Any"), (NoMembers, NoMembers), (Scope(("from", "Copy"), ("Number", "List")), AnyMethods), (NoMembers, NoMembers))
+constant anyMethods = Scope(("from", "to", "Parsed", "Usage"), ("Any", "Text", "Any", "Text"))
+constant Sourced = KnownTypes(("A", "Any"), (NoMembers, NoMembers), (Scope(("from", "Copy"), ("Number", "List")), anyMethods), (NoMembers, NoMembers))
 constant Options = KnownTypes(
 	("Settings", "Text", "Any"),
 	(
@@ -43,7 +43,7 @@ constant Options = KnownTypes(
 		Scope(List(Text) + "characters", List(Text) + "Characters"),
 		NoMembers
 	),
-	(Scope(List(Text) + "to", List(Text) + "Text"), NoMembers, AnyMethods),
+	(Scope(List(Text) + "to", List(Text) + "Text"), NoMembers, anyMethods),
 	(
 		Scope(("count default", "from"), ("1", "count")),
 		Scope(("from", "Combine separator default"), ("characters", "\", \"")),

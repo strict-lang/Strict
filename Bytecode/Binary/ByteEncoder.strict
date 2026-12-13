@@ -5,7 +5,7 @@ constant SignBit = 128
 constant ExponentLowBits = 16
 constant ExponentBias = 1023
 constant MantissaBits = Number.IntegerBits - 1
-constant LowMantissaBits = 48
+constant lowMantissaBits = 48
 UInt(number Number, size Number) ByteEncoder
 	ByteEncoder(1, 2).UInt(258, 2).bytes is (1, 2, 2, 1)
 	mutable result = bytes
@@ -68,8 +68,8 @@ Packed(mantissa Number, exponent Number, isNegative Boolean) ByteEncoder
 	ByteEncoder.Empty.Double(-1 / 0).bytes is (0, 0, 0, 0, 0, 0, 240, 255)
 	ByteEncoder.Empty.Double(0 / 0).bytes is (0, 0, 0, 0, 0, 0, 248, 127)
 	ByteEncoder.Empty.Double(-1 / (1 / 0)).bytes.Last is 0
-	low = UInt(mantissa % 2 ^ LowMantissaBits, 6)
-	high = (mantissa / 2 ^ LowMantissaBits).Floor + ((exponent + ExponentBias) % ExponentLowBits) * ExponentLowBits
+	low = UInt(mantissa % 2 ^ lowMantissaBits, 6)
+	high = (mantissa / 2 ^ lowMantissaBits).Floor + ((exponent + ExponentBias) % ExponentLowBits) * ExponentLowBits
 	top = ((exponent + ExponentBias) / ExponentLowBits).Floor + (isNegative then SignBit else 0)
 	low.UInt(high, 1).UInt(top, 1)
 Exponent(positive Number) Number

@@ -1,5 +1,5 @@
 has entry InstructionEntry
-constant Infinite = 2047
+constant infinite = 2047
 constant Undefined = PayloadNumber(InstructionEntry.LoadNumber(0, 0 / 0)).Double(2)
 At(position Number) Number
 	PayloadNumber(InstructionEntry.LoadNumber(0, 7)).At(1) is 7
@@ -17,4 +17,4 @@ Double(position Number) Number
 		mantissa = mantissa * Byte.Values + entry.payload(position + 5 - index)
 	fraction = (exponent is 0 then 0 else 1) + mantissa / 2 ^ ByteEncoder.MantissaBits
 	magnitude = fraction * 2 ^ ((exponent is 0 then 1 else exponent) - ByteEncoder.ExponentBias)
-	exponent < Infinite or mantissa is 0 then (top < ByteEncoder.SignBit then magnitude else -magnitude) else 0 / 0
+	exponent < infinite or mantissa is 0 then (top < ByteEncoder.SignBit then magnitude else -magnitude) else 0 / 0

@@ -2,17 +2,17 @@ has path Text
 has files Texts
 has stamps Numbers
 constant Sample = InferenceUpdate(InferenceDisk.SampleFile, FileCompiler.Logging, (1, 2, 3))
-constant SampleMeta = (4, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
+constant sampleMeta = (4, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
 constant Zero = List(Number) + 0
-constant SampleHeader = ByteEncoder.Empty.SevenBits(SampleMeta).bytes
-constant SampleBytes = (SampleHeader.Length, 0, 0, 0) + SampleHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
+constant sampleHeader = ByteEncoder.Empty.SevenBits(sampleMeta).bytes
+constant sampleBytes = (sampleHeader.Length, 0, 0, 0) + sampleHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
 Compute TypeInference slow
 	Sample.Compute is InferenceDisk.Logged
 	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
 	size = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
 	size <= 0 or 4 + size > bytes.Length then ResolveCheck.Inference(files) else Unpack(bytes, size)
 Unpack(bytes Numbers, size Number) TypeInference
-	Sample.Unpack(SampleBytes, SampleHeader.Length) is InferenceDisk.Logged
+	Sample.Unpack(sampleBytes, sampleHeader.Length) is InferenceDisk.Logged
 	meta = ByteEncoder(bytes.Slice(4, size)).Integers
 	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
 	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
@@ -22,7 +22,7 @@ Unpack(bytes Numbers, size Number) TypeInference
 		return ResolveCheck.Inference(files)
 	FromBytes(bytes, size, meta, changed)
 FromBytes(bytes Numbers, size Number, meta Numbers, changed Numbers) TypeInference
-	Sample.FromBytes(SampleBytes, SampleHeader.Length, SampleMeta, Zero) is InferenceDisk.Logged
+	Sample.FromBytes(sampleBytes, sampleHeader.Length, sampleMeta, Zero) is InferenceDisk.Logged
 	texts = Text.Utf8(bytes.Slice(4 + size, bytes.Length - 4 - size)).Split("\n")
 	if texts.Length < meta(2) + meta(3) or texts.Slice(0, meta(2)) is not files
 		return ResolveCheck.Inference(files)

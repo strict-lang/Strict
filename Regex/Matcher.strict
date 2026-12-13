@@ -1,7 +1,7 @@
 has steps List(MatchStep)
 has text Text
 has firstStep Number = -1
-constant MinusTwo = -2
+constant minusTwo = -2
 constant Plus = Matcher(PatternParser("a+b").Parsed, "xaab")
 constant Grouped = Matcher(PatternParser("(a|b)c").Parsed, "zbc")
 Find(start Number, withGroups = true) Numbers
@@ -138,7 +138,7 @@ SkipLoop(active Numbers, origin Number, stopAtMatch = false) Number
 	after = steps(active(1) + 1)
 	isMatch = next.Kind is MatchStep.Match
 	isPlus = after.Kind is MatchStep.Split and after.First is Number.NotFound
-	isStar = after.Kind is MatchStep.Jump and after.First is MinusTwo and active(0) is active(1) - 1
+	isStar = after.Kind is MatchStep.Jump and after.First is minusTwo and active(0) is active(1) - 1
 	if not isPlus and not isStar or not isMatch and next.Kind is not MatchStep.Consume
 		return origin
 	mutable at = origin

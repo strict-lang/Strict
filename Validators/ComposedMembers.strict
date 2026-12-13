@@ -11,7 +11,7 @@ constant Sizes = KnownTypes(
 constant Sized = TypeInference(Sizes, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Sample = ComposedMembers(("has Size", "constant Edge = Size.Width", "Run(area Box)", "\tarea.Size.Width + Size.Area", "\tarea.Size.Depth + area.Size"), "Box", Sized)
 constant Boxing = CallTarget(Sizes, TypeShape(Sample.lines), "Strict/Box", List(Text))
-constant Scoped = Scope(("Size", "area"), ("Size", "Box"))
+constant scoped = Scope(("Size", "area"), ("Size", "Box"))
 constant Other = ComposedMembers(List(Text) + "Run(area Box)", "Other", Sized)
 constant Areas = ComposedMembers(List(Text) + "has Area Size", "Box", Sized)
 constant Area = CallTarget(Sizes, TypeShape(Areas.lines), "Box", List(Text))
@@ -25,7 +25,7 @@ Issues List(ValidationIssue)
 		issues = issues + NodeIssues(value.statement, value.scope, value.line + 1, target)
 	issues
 NodeIssues(node Node, scope Scope, line Number, target CallTarget) List(ValidationIssue)
-	Sample.NodeIssues(FileCheck.Parse("(Size.Width)"), Scoped, 4, Boxing).First.Line is 4
+	Sample.NodeIssues(FileCheck.Parse("(Size.Width)"), scoped, 4, Boxing).First.Line is 4
 	ComposedMembers(("has Size", "Run", "\tif Size.Width > 1", "\t\tSize.Height"), "Box", Sized).Issues.Length is 2
 	mutable issues = List(Mutable(ValidationIssue))
 	composed = Compose(node, scope, target)
@@ -36,10 +36,10 @@ NodeIssues(node Node, scope Scope, line Number, target CallTarget) List(Validati
 			issues = issues + NodeIssues(value, scope, line, target)
 	issues
 Compose(node Node, scope Scope, target CallTarget) Text
-	Sample.Compose(FileCheck.Parse("area.Size"), Scoped, Boxing) is ""
-	Sample.Compose(FileCheck.Parse("Size(1, 2).Width"), Scoped, Boxing) is ""
-	Sample.Compose(FileCheck.Parse("Width"), Scoped, Boxing) is ""
-	Other.Compose(FileCheck.Parse("area.Size.Width"), Scoped, Boxing) is "area.Size.Width, write area.Width"
+	Sample.Compose(FileCheck.Parse("area.Size"), scoped, Boxing) is ""
+	Sample.Compose(FileCheck.Parse("Size(1, 2).Width"), scoped, Boxing) is ""
+	Sample.Compose(FileCheck.Parse("Width"), scoped, Boxing) is ""
+	Other.Compose(FileCheck.Parse("area.Size.Width"), scoped, Boxing) is "area.Size.Width, write area.Width"
 	if node.Kind is not in ("Member", "MethodCall") or node.children(0).Kind is not in ("Member", "Identifier")
 		return ""
 	held = node.children(0)

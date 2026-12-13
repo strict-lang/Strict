@@ -1,9 +1,9 @@
-constant MaximumAge = 3600
+constant maximumAge = 3600
 IsStale(name Text, modified Number, now Number) Boolean
-	CheckFolders.IsStale("BuildCheck724810", 0, MaximumAge + 1)
-	CheckFolders.IsStale("BuildCheck", 0, MaximumAge + 1) is false
-	CheckFolders.IsStale("BuildCheck1", 1, MaximumAge) is false
-	Regex("Check\\d+$").IsMatch(name) and now - modified > MaximumAge
+	CheckFolders.IsStale("BuildCheck724810", 0, maximumAge + 1)
+	CheckFolders.IsStale("BuildCheck", 0, maximumAge + 1) is false
+	CheckFolders.IsStale("BuildCheck1", 1, maximumAge) is false
+	Regex("Check\\d+$").IsMatch(name) and now - modified > maximumAge
 Sweep(folder Text) slow
 	for Directory.Directories(folder)
 		if IsStale(TypeFolders.FileType(value), Directory.ReadModified(value), Time.Now)

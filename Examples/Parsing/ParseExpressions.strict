@@ -1,5 +1,5 @@
 constant Prompt = "> "
-constant MutableKeyword = "mutable "
+constant mutableKeyword = "mutable "
 Run
 	logger.Log("Parsing HelloLogger.strict expressions")
 	LogMembers
@@ -21,7 +21,7 @@ ClassifyMember(line Text) Text
 	ClassifyMember("mutable count") is "mutable member: count" and ClassifyMember("constant Max") is "constant member: Max"
 	if line.StartsWith("has ")
 		return "has member: " + ExtractAfterKeyword(line, 4)
-	if line.StartsWith(MutableKeyword)
+	if line.StartsWith(mutableKeyword)
 		return "mutable member: " + ExtractAfterKeyword(line, 8)
 	"constant member: " + ExtractAfterKeyword(line, 9)
 ExtractAfterKeyword(line Text, keywordLength Number) Text
@@ -39,7 +39,7 @@ ClassifyExpression(line Text) Text
 		return "If: condition=" + ExtractAfterKeyword(line, 3)
 	if line.StartsWith("for ")
 		return "For: iterator=" + ExtractAfterKeyword(line, 4)
-	line.StartsWith(MutableKeyword) then "Declaration: " + ExtractAfterKeyword(line, 8) else "Expression: " + line
+	line.StartsWith(mutableKeyword) then "Declaration: " + ExtractAfterKeyword(line, 8) else "Expression: " + line
 ParseMethodCall(line Text) Text
 	dotPos = line.IndexOf(".")
 	line.Substring(0, dotPos) + "." + ExtractAfterKeyword(line, dotPos + 1)

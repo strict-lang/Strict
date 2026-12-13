@@ -1,12 +1,11 @@
 constant Batch = 128
 constant CrashExitCode = 128
-constant MaxChildren = 8
-constant PendingPath = "./obj/output/Pending/Go.strict"
-constant PendingFile = BinaryFile(PendingPath)
-constant PendingFolder = Directory.Create("./obj/output/Pending") is not Error
-constant PendingSource = PendingFolder and File(PendingPath).Write("from") is not Error
-constant PendingHeader = PendingSource then BinarySources(List(Text) + PendingPath).Stamped.Seal(PendingPath) else List(Number)
-constant PendingBytes = PendingFile.Pack(PendingHeader, List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant maxChildren = 8
+constant pendingPath = "./obj/output/Pending/Go.strict"
+constant pendingFile = BinaryFile(pendingPath)
+constant pendingFolder = Directory.Create("./obj/output/Pending") is not Error
+constant pendingSource = pendingFolder and File(pendingPath).Write("from") is not Error
+constant pendingBytes = pendingFile.Pack(pendingSource then BinarySources(List(Text) + pendingPath).Stamped.Seal(pendingPath) else List(Number), List(TypeEntry) + BinaryLinks.Tested, List(Text))
 TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFull = false, listed = "") Number
 	Folders.TestFolder("Missing", ".") is 1
 	files = Gather(folder, isRecursive, listed)
@@ -37,11 +36,11 @@ Gather(folder Text, isRecursive Boolean, listed Text) Texts slow
 	listed is "" then SourceFiles.Plain.Folder(folder, isRecursive) else File(listed).ReadLines
 Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	Folders.Pending(List(Text) + "Missing.strict", false) is ("Missing.strict")
-	PendingFile.Save(PendingBytes) is not Error
-	Folders.Pending(List(Text) + PendingPath, false).Length is 0
-	Folders.Pending(List(Text) + PendingPath, true).Length is 1
-	NamedFiles.IsUsing and BinaryFile(NamedFiles.UsingProject.source).Save(PendingBytes) is not Error
-	Folders.Pending((PendingPath, NamedFiles.UsingProject.source), false) is (NamedFiles.UsingProject.source)
+	pendingFile.Save(pendingBytes) is not Error
+	Folders.Pending(List(Text) + pendingPath, false).Length is 0
+	Folders.Pending(List(Text) + pendingPath, true).Length is 1
+	NamedFiles.IsUsing and BinaryFile(NamedFiles.UsingProject.source).Save(pendingBytes) is not Error
+	Folders.Pending((pendingPath, NamedFiles.UsingProject.source), false) is (NamedFiles.UsingProject.source)
 	listed = files.Length <= 1 then NamedFiles.None else NamedFiles.Project(files)
 	named = files.Length is 1 then NamedFiles.None else listed.Stamped(files)
 	changed = Changes(files, named)
@@ -54,8 +53,8 @@ Normalize(files Texts) Texts
 		FileCompiler.Normalize(value)
 Changes(paths Texts, named = NamedFiles.None) List(Boolean) slow
 	Folders.Changes(List(Text) + "Missing.strict") is (true)
-	PendingFile.Save(PendingBytes) is not Error
-	Folders.Changes(("Missing.strict", PendingPath)) is (true, false)
+	pendingFile.Save(pendingBytes) is not Error
+	Folders.Changes(("Missing.strict", pendingPath)) is (true, false)
 	for paths
 		cache = BinaryFile(FileCompiler.Normalize(value))
 		entries = cache.Head(File(cache.Path).ReadBytes)
@@ -159,4 +158,4 @@ Width(cores Number) Number
 	Folders.Width(96) is 8
 	Folders.Width(6) is 3
 	Folders.Width(1) is 0
-	(cores / 2).Floor.Minimum(MaxChildren)
+	(cores / 2).Floor.Minimum(maxChildren)

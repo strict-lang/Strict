@@ -1,12 +1,12 @@
 has lines Texts
 constant once = ConstantRules(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal"))
 constant wide = "constant total = Sum(pair, \"" + "x".Repeat(100) + "\")"
-constant OnceRule = "ConstantUsedOnceMustBeInlined"
+constant onceRule = "ConstantUsedOnceMustBeInlined"
 constant limited = TypeInference(KnownTypes.Sample, List(Scope) + Scope("limit", "3"))
 constant outside = ConstantRules(("Run", "\tCount.limit + 1")).CaseIssues("Other", limited)
-constant CaseRule = "ConstantUsedOutsideMustBeUpperCase"
+constant caseRule = "ConstantUsedOutsideMustBeUpperCase"
 Issues ValidationIssues
-	once.Issues.First to Text is OnceRule + ": pair, write it into total"
+	once.Issues.First to Text is onceRule + ": pair, write it into total"
 	once.Issues.First.Line is 1
 	ConstantRules(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal + pair")).Issues.Length is 0
 	ConstantRules(("constant Pair = (1, 2)", "constant total = Sum(Pair)", "Run", "\ttotal")).Issues.Length is 0
@@ -18,7 +18,7 @@ Issues ValidationIssues
 		name = Identify(text)
 		user = name is not "" and name.Capitalize is not name then User(starts, name) else Number.NotFound
 		if user >= 0 and Fits(text, ConstantLines(lines).Join(user), name)
-			issues.Add(ValidationIssue(OnceRule, name + ", write it into " + Identify(lines(user)), value + 1))
+			issues.Add(ValidationIssue(onceRule, name + ", write it into " + Identify(lines(user)), value + 1))
 	issues
 Identify(text Text) Text
 	once.Identify("constant pair = (1, 2)") is "pair" and once.Identify("Run") is ""
@@ -58,8 +58,9 @@ IsArgument(tokens Texts, position Number) Boolean
 Fits(definition Text, user Text, name Text) Boolean
 	once.Fits("constant pair = (1, 2)", "constant total = Sum(pair)", "pair")
 	once.Fits("constant pair = \"" + "y".Repeat(Limits.MaxCharacters) + "\"", wide, "pair") is false
-	inlined = Inline(user, name, definition.Substring(definition.IndexOf(" = ") + 3))
-	Widths(RoundTrip.Split(inlined, "", "")).Maximum <= Limits.MaxCharacters
+	once.Fits("constant pair = A(B(C(D(E(\"" + "y".Repeat(112) + "\")))))", "constant total = Sum(pair)", "pair") is false
+	split = RoundTrip.Split(Inline(user, name, definition.Substring(definition.IndexOf(" = ") + 3)), "", "")
+	Widths(split).Maximum <= Limits.MaxCharacters and Text.Combine(split, "\n").IndexOf("\n\t\t\t\t\t\t") < 0
 Widths(split Texts) Numbers
 	once.Widths(("ab", "c")) is (2, 1)
 	for split
@@ -67,12 +68,13 @@ Widths(split Texts) Numbers
 Inline(user Text, name Text, expression Text) Text
 	once.Inline("constant total = Sum(pair)", "pair", "(1, 2)") is "constant total = Sum((1, 2))"
 	once.Inline("constant total = pair", "pair", "3") is "constant total = 3"
-	for ("(" + name + ",", "(" + name + ")", ", " + name + ",", ", " + name + ")")
+	once.Inline("constant total = Sum(values = pair)", "pair", "(1, 2)") is "constant total = Sum(values = (1, 2))"
+	for ("(" + name + ",", "(" + name + ")", ", " + name + ",", ", " + name + ")", "= " + name + ")", "= " + name + ",")
 		if user.IndexOf(value) >= 0
 			return user.Replace(value, value.Replace(name, expression))
 	user.EndsWith(" = " + name) then user.Substring(0, user.Length - name.Length) + expression else user
 CaseIssues(typeName Text, inference TypeInference) ValidationIssues
-	outside.First to Text is CaseRule + ": Count.limit, name it Limit" and outside.First.Line is 2
+	outside.First to Text is caseRule + ": Count.limit, name it Limit" and outside.First.Line is 2
 	ConstantRules(("Run", "\tCount.limit")).CaseIssues("Count", limited).Length is 0
 	ConstantRules(("Run", "\t\"Count.limit\"")).CaseIssues("Other", limited).Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
@@ -84,7 +86,7 @@ LineIssues(tokens Texts, line Number, typeName Text, inference TypeInference) Va
 	once.LineIssues(("Count", ".", "Limit"), 1, "Other", limited).Length is 0
 	for Range(2, (tokens.Length, 2).Maximum)
 		if tokens(value - 1) is "." and IsOutside(tokens(value - 2), tokens(value), typeName, inference)
-			ValidationIssue(CaseRule, tokens(value - 2) + "." + tokens(value) + ", name it " + tokens(value).Capitalize, line)
+			ValidationIssue(caseRule, tokens(value - 2) + "." + tokens(value) + ", name it " + tokens(value).Capitalize, line)
 IsOutside(owner Text, name Text, typeName Text, inference TypeInference) Boolean
 	once.IsOutside("Count", "limit", "Other", limited)
 	once.IsOutside("Count", "limit", "Count", limited) is false

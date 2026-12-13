@@ -1,14 +1,14 @@
 has bytes Numbers
-constant Polynomial = 3.988292384e9
-constant AllBits = 4.294967295e9
+constant polynomial = 3.988292384e9
+constant allBits = 4.294967295e9
 constant Lookup = Crc(List(Number)).Table
 Value Number
 	Crc(49, 50, 51, 52, 53, 54, 55, 56, 57).Value is 3.421780262e9
 	Crc(104, 105).Value is 3.633523372e9
-	mutable crc = AllBits
+	mutable crc = allBits
 	for bytes
 		crc = Lookup((crc xor value) and Byte.Max) xor (crc / Byte.Values).Floor
-	crc xor AllBits
+	crc xor allBits
 Table Numbers
 	Crc(1).Table.Last is 7.55167117e8
 	for Byte.Values
@@ -18,5 +18,5 @@ Entry(position Number) Number
 	Crc(1).Entry(255) is 7.55167117e8
 	mutable entry = position
 	for 8
-		entry = entry % 2 is 1 then Polynomial xor (entry / 2).Floor else (entry / 2).Floor
+		entry = entry % 2 is 1 then polynomial xor (entry / 2).Floor else (entry / 2).Floor
 	entry

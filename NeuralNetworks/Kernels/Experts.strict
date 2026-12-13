@@ -9,7 +9,7 @@ has isSigmoid Boolean = false
 has selectionBias Numbers = List(Number)
 constant Model = Gguf("NeuralNetworks/tinyqwen3moe.gguf")
 constant Tiny = Experts.Loaded(Model, "blk.0.")
-constant Sigmoids = Experts(Tiny, isSigmoid = true, selectionBias = (0, 0, 5, 0))
+constant sigmoids = Experts(Tiny, isSigmoid = true, selectionBias = (0, 0, 5, 0))
 constant Single = Experts.Dense(Tiny.expansions.First, Tiny.contractions.First)
 constant Probe = (0.5, -1, 1.5, 2, -0.25, 0.75, 1, -2)
 constant Gating = Tiny.Gate(Tiny.Expand((1, 3), Probe), 4)
@@ -122,7 +122,7 @@ Mix(scores Numbers, chosen Numbers, contracted Numbers) Numbers
 	for chosen.Length / used * hidden
 		Blend(scores, chosen, contracted, index)
 Select(scores Numbers) Numbers
-	Routing(Sigmoids.Select((0, 1, 0, 2)), 4).Chosen(2) is (2, 3)
+	Routing(sigmoids.Select((0, 1, 0, 2)), 4).Chosen(2) is (2, 3)
 	Tiny.Select((0, 1)) is (0, 1)
 	if isSigmoid is false
 		return scores
@@ -130,7 +130,7 @@ Select(scores Numbers) Numbers
 		1 / (1 + (-value).Exponential) + (selectionBias.Length > 0 then selectionBias(index % selectionBias.Length) else 0)
 Blend(scores Numbers, chosen Numbers, contracted Numbers, position Number) Number
 	Tiny.Blend((0, 1, 0, 1), (1, 3), (2, 2, 4, 4), 1) is 3
-	Sigmoids.Blend((0, 1, 0, 2), (3, 1), (4, 4, 2, 2), 0).IsNearlyEqual(3.0929, 0.0001)
+	sigmoids.Blend((0, 1, 0, 2), (3, 1), (4, 4, 2, 2), 0).IsNearlyEqual(3.0929, 0.0001)
 	hidden = contracted.Length / chosen.Length
 	token = (position / hidden).Floor
 	experts = scores.Length * used / chosen.Length

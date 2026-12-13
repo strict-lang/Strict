@@ -1,23 +1,23 @@
-constant CrossEndings = (".ios.o", ".ios.new.a", ".android.o", ".llvm.mlir", ".ll", ".gpu.mlir", ".gpu.kept.mlir", ".gpu.llvm.mlir", ".gpu.ll", ".sm_75.ptx", ".sm_80.ptx", ".amd.mlir", ".amd.llvm.mlir", ".amd.ll", ".amd.bc")
-constant LinuxEndings = (".linux.mlir", ".linux.llvm.mlir", ".linux.ll", ".linux.o", ".pre.js", ".shaders.js", ".o", ".gpu.opt.ll")
-constant RuntimeEndings = (".runtime.gpu.mlir", ".runtime.gpu.kept.mlir", ".runtime.gpu.llvm.mlir", ".runtime.gpu.ll", ".runtime.sm_75.ptx", ".runtime.sm_80.ptx")
-constant Endings = CrossEndings + LinuxEndings + RuntimeEndings
+constant crossEndings = (".ios.o", ".ios.new.a", ".android.o", ".llvm.mlir", ".ll", ".gpu.mlir", ".gpu.kept.mlir", ".gpu.llvm.mlir", ".gpu.ll", ".sm_75.ptx", ".sm_80.ptx", ".amd.mlir", ".amd.llvm.mlir", ".amd.ll", ".amd.bc")
+constant linuxEndings = (".linux.mlir", ".linux.llvm.mlir", ".linux.ll", ".linux.o", ".pre.js", ".shaders.js", ".o", ".gpu.opt.ll")
+constant runtimeEndings = (".runtime.gpu.mlir", ".runtime.gpu.kept.mlir", ".runtime.gpu.llvm.mlir", ".runtime.gpu.ll", ".runtime.sm_75.ptx", ".runtime.sm_80.ptx")
+constant Endings = crossEndings + linuxEndings + runtimeEndings
 constant Swapped = PtxCache("obj/output/Swapped")
 constant Held = PtxCache("./obj/output/Held")
-constant HeldFile = Held.base + ".exe"
+constant heldFile = Held.base + ".exe"
 constant Busy = " is in use by another program"
-constant Stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
+constant stackless = ", it ended with: clang failed | Error: NotBuilt | 4s: FAILED"
 constant Rooted = "obj/output/Rooted"
-constant SourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "Runtime/Remote", "")
+constant sourceFolders = CodegenStamp.CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax", "Runtime", "Runtime/Core", "Runtime/Remote", "")
 constant Guarded = ("build Runtime/Hosted.strict", "build Runtime/Core/GpuMemory.strict")
 constant Thorough = ("test Compiler native", "test Runtime native", "test Bytecode native", "test Expressions native", "test Validators native", "check Expressions")
 constant Staging = "build Compiler/Strict.strict"
 constant Proving = "test Json unit"
 constant Shell = IsWindows then "cmd" else "sh"
-constant MaxFileChecks = 8
+constant maxFileChecks = 8
 constant CommandBytes = 2e9
 constant IsWindows = Process.OperatingSystem is "Windows"
-constant GotFailure = "Test failed: a\n  got: 2\nb\nc\nd\ne\nf\ng"
+constant gotFailure = "Test failed: a\n  got: 2\nb\nc\nd\ne\nf\ng"
 constant Kept = "obj\\output\\Held.old.exe"
 constant Holding = "/c copy /y %SystemRoot%\\System32\\PING.EXE " + Kept + " >nul & start \"\" /b " + Kept + " -n 3 127.0.0.1 >nul"
 Remove(base Text)
@@ -121,11 +121,11 @@ Checking(checks Texts) Text
 Told(output Text) Text
 	Intermediates.Told("a\nb\n") is ", it ended with: a | b"
 	Intermediates.Told(" \n") is ""
-	Intermediates.Told("clang failed\nError: NotBuilt\n\tat A in B:line 1\n4s: FAILED") is Stackless
+	Intermediates.Told("clang failed\nError: NotBuilt\n\tat A in B:line 1\n4s: FAILED") is stackless
 	Intermediates.Told("Test failed: a\nTest passed: b") is ", it ended with: Test failed: a"
 	Intermediates.Told("Test failed: a\nb\nc\nd\ne\nf\ng") is ", it ended with: Test failed: a | b | c | d | e | f | g"
 	Intermediates.Told(TestCounts.Nested).StartsWith(", it ended with: Test failed: b")
-	Intermediates.Told(GotFailure) is ", it ended with: Test failed: a | got: 2 | b | c | d | e | f | g"
+	Intermediates.Told(gotFailure) is ", it ended with: Test failed: a | got: 2 | b | c | d | e | f | g"
 	if output.Trim is ""
 		return ""
 	mutable failed = List(Mutable(Text)) + TestCounts(output, 1, List(TypeEntry)).OuterFailures
@@ -142,7 +142,7 @@ Checks(changed Texts, isFull = false) Texts
 	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9")).First is "check Compiler"
 	Intermediates.Checks(("1", "2", "3", "4", "5", "6", "7", "8", "9"), true).Slice(6, 3).Last is "check Runtime"
 	thorough = isFull then Thorough else List(Text)
-	if changed.Length > MaxFileChecks
+	if changed.Length > maxFileChecks
 		return thorough + ("check Compiler", "check Bytecode", "check Runtime") + Guarded
 	mutable checks = List(Text)
 	for changed
@@ -169,7 +169,7 @@ Changes(executable Text) Texts slow
 	Intermediates.Changes("./missing.exe").Length > 0
 	built = File(executable).Modified
 	root = Path(executable).PathOnly.text
-	for folder, file in SourceFolders, Directory.Files(folder is "" then root else root + "/" + folder, "*.strict")
+	for folder, file in sourceFolders, Directory.Files(folder is "" then root else root + "/" + folder, "*.strict")
 		if File(file).Modified > built
 			file
 Free(executable Text) Text
@@ -203,5 +203,5 @@ Old(executable Text, number Number) Text
 	Intermediates.Old("a.exe", 3) is "a.old3.exe"
 	executable.Replace(".exe", number is 1 then ".old.exe" else ".old" + number + ".exe")
 Used(file Text, executable Text) Text native
-	Intermediates.Used(HeldFile, "obj/output/Missing.exe") is HeldFile + Busy
+	Intermediates.Used(heldFile, "obj/output/Missing.exe") is heldFile + Busy
 	file + " is in use by " + Running(executable).Described

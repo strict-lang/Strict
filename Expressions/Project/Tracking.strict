@@ -1,6 +1,6 @@
 constant Indexed = "ls-files -- \"*.strict\""
 constant Unknown = "?"
-constant DataNames = ("Content", "Tools")
+constant dataNames = ("Content", "Tools")
 Tree(folder Text) Texts slow
 	Tracking.Tree("./Math") is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in Tracking.Tree(".") and "." is in Tracking.Tree(".")
@@ -37,4 +37,4 @@ IsNamed(name Text) Boolean
 IsData(name Text, path Text) Boolean slow
 	Tracking.IsData("Content", "./Math") is false and Tracking.IsData("Math", "./Tools") is false
 	Tracking.IsData("Tools", "./Tools") and Tracking.IsData("Content", "obj/output/Missing")
-	name is in DataNames and Directory.Files(path, "*.strict").Length is 0
+	name is in dataNames and Directory.Files(path, "*.strict").Length is 0

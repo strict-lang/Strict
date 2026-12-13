@@ -8,17 +8,17 @@ constant Stopped = "stopped by an error"
 constant Unwritten = "not written in the source"
 constant Verdicts = (Killed, TimedOut, Stopped, Unwritten)
 constant Path = "Examples/Algorithms/Fibonacci.strict"
-constant Survived = "x" + Equivalence.Marker + "y"
+constant survived = "x" + Equivalence.Marker + "y"
 constant Sample = MutationReport(
 	Path,
 	(
 		KeptMethod(MethodEntry.HelloRun, 1),
 		KeptMethod(MethodEntry(MethodEntry.HelloRun, Name = "Slow"), 0, "its tests read files")
 	),
-	(Killed, Killed, TimedOut, Survived)
+	(Killed, Killed, TimedOut, survived)
 )
 Lines Texts
-	Sample.Lines.First is Sample.Counts and Sample.Lines.Last is Survived
+	Sample.Lines.First is Sample.Counts and Sample.Lines.Last is survived
 	List(Text) + Counts + Skipped + Survivors
 Counts Text
 	Sample.Counts.StartsWith(Path + ": 4 mutants in 1 method: 2 killed, 1 timed out, 0 stopped by an error, ")
@@ -38,7 +38,7 @@ Tally(verdict Text) Number
 		count = value is verdict then count + 1 else count
 	count
 Survivors Texts
-	Sample.Survivors.First is Survived and Sample.Survivors.Length is 1
+	Sample.Survivors.First is survived and Sample.Survivors.Length is 1
 	for results
 		if value.IndexOf(Equivalence.Marker) >= 0
 			value

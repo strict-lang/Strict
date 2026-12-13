@@ -11,23 +11,23 @@ constant Collecting = ByteSpans(EmitFunction(PlaceSpans.Bytings.types, PlaceSpan
 constant Doubling = ByteSpans(LoopSamples.FastDoubling, 2)
 constant Laning = ByteSpans(ByteLanes.Collecting, 2)
 constant Singling = ByteSpans(EmitFunction(List(TypeEntry), EmitFunction.Shape, PlaceSpans.Singles.method), 2)
-constant Threes = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoopBegin(0, -1)) + Validated.Pushed
-constant Tripled = Threes + InstructionEntry.Jump(InstructionType.LoopEnd, 3) + Validated.ForResult
-constant TriplingMade = InstructionEntry.Invoke(1, ("Strict/Math/Tripling", "from", "Strict/Math/Tripling", "numbers"), 0, -1)
-constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", Tripled + TriplingMade + InstructionEntry.Return(1))
+constant threes = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoopBegin(0, -1)) + Validated.Pushed
+constant Tripled = threes + InstructionEntry.Jump(InstructionType.LoopEnd, 3) + Validated.ForResult
+constant triplingMade = InstructionEntry.Invoke(1, ("Strict/Math/Tripling", "from", "Strict/Math/Tripling", "numbers"), 0, -1)
+constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Math/Tripling", Tripled + triplingMade + InstructionEntry.Return(1))
 constant Flattening = ByteSpans(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, Making), 2)
 constant Fours = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 4), InstructionEntry.LoopBegin(0, -1)) + Validated.Pushed
-constant Overcounted = MethodEntry(Making, instructions = Fours + Tripled.Slice(5, 2) + TriplingMade + InstructionEntry.Return(1))
+constant Overcounted = MethodEntry(Making, instructions = Fours + Tripled.Slice(5, 2) + triplingMade + InstructionEntry.Return(1))
 constant Read = (StepFacts.IndexLoad, InstructionEntry(InstructionType.IndexCall, "numbers", (2, 1, -1)))
-constant Picked = Threes.Slice(0, 3) + Read + InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult")
-constant Sourcing = Picked + InstructionEntry.Jump(InstructionType.LoopEnd, 4) + Validated.ForResult + TriplingMade
-constant Sourced = MethodEntry("Made", List(MemberEntry) + StepFacts.Items, Making.declaredType, Sourcing + InstructionEntry.Return(1))
+constant Picked = threes.Slice(0, 3) + Read + InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult")
+constant sourcing = Picked + InstructionEntry.Jump(InstructionType.LoopEnd, 4) + Validated.ForResult + triplingMade
+constant Sourced = MethodEntry("Made", List(MemberEntry) + StepFacts.Items, Making.declaredType, sourcing + InstructionEntry.Return(1))
 constant Listing = ByteSpans(EmitFunction(Flattening.function, method = MethodEntry(Making, instructions = Tripled)), 2)
-constant Misread = ByteSpans(EmitFunction(Flattening.function, method = MethodEntry(Making, instructions = Tripled + Elsewhere)), 2)
+constant Misread = ByteSpans(EmitFunction(Flattening.function, method = MethodEntry(Making, instructions = Tripled + elsewhere)), 2)
 constant Single = ("    %eb = arith.truncf %e : f64 to f32", "    llvm.store %eb, %p : f32, !llvm.ptr")
-constant FlatStored = "    llvm.store %r, %v_forResult : f64, !llvm.ptr"
+constant flatStored = "    llvm.store %r, %v_forResult : f64, !llvm.ptr"
 constant Copy = "    \"llvm.intr.memcpy\"(%ritems, %flat2, %rbytes) <{isVolatile = false}> : (!llvm.ptr, !llvm.ptr, i64) -> ()"
-constant Elsewhere = InstructionEntry.Invoke(1, TriplingMade.texts, 3, -1)
+constant elsewhere = InstructionEntry.Invoke(1, triplingMade.texts, 3, -1)
 Items ItemSpans
 	Doubling.Items.Width is "f64"
 	ItemSpans(function, position)
@@ -74,7 +74,7 @@ Creat(result Text) Texts
 	(count, whole, format, created, function.Store(result, "%v_forResult"))
 FlatCreat(result Text) Texts
 	Flattening.FlatCreat("%r").First.IndexOf("= func.call @strict_flat_into(%flatDestination, %t2n) : (f64, f64)") is 7
-	Flattening.FlatCreat("%r").Last is FlatStored
+	Flattening.FlatCreat("%r").Last is flatStored
 	Misread.FlatCreat("%r").First is "    %r = func.call @strict_flat_new(%t2n) : (f64) -> f64"
 	fresh = "@strict_flat_new(%t" + position + "n) : (f64)"
 	into = "@strict_flat_into(%flatDestination, %t" + position + "n) : (f64, f64)"

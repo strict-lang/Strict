@@ -16,17 +16,17 @@ constant Quiet = TestCodegen(Even.types, true)
 constant TestedNumber = Counter.Declare(ErrorCodegen.Tested, "Number")
 constant Reported = Quiet.Report(TestedNumber, "x", false).instructions
 constant Ending = TestedNumber.Declare(" slow end", "9")
-constant OneIsOne = Node(NodeKind.Binary, Keyword.Is, (MethodCodegen.One, MethodCodegen.One))
-constant Declaring = Node(NodeKind.Declaration, "let a", MethodCodegen.One)
-constant EvenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
-constant EvenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
+constant oneIsOne = Node(NodeKind.Binary, Keyword.Is, (MethodCodegen.One, MethodCodegen.One))
+constant declaring = Node(NodeKind.Declaration, "let a", MethodCodegen.One)
+constant evenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
+constant evenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
 constant Runner = "$Tests"
 constant Running = TestCodegen(TypeCodegen("Strict/Running", ("Run Number", "\t3"), TypeCodegen.NoTypes, List(Text)))
 constant Halving = TestCodegen(TypeCodegen("Strict/Halving", ("Half(number Number) Number", "\t3 / 2 is 1.5", "\tnumber / 2"), TypeCodegen.NoTypes, List(Text)))
-constant TookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "elapsed"), List(Number) + 0, -1)
-constant GotCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsGot0", "Strict/Text", "tested"), List(Number) + 0, -1)
+constant tookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "elapsed"), List(Number) + 0, -1)
+constant gotCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsGot0", "Strict/Text", "tested"), List(Number) + 0, -1)
 constant Pathed = TestCodegen(TypeCodegen("Strict/Testing", ("Run Number", "\t1"), TypePaths.Sample.inference, List(Text)))
-constant PathedZero = Parser(Tokenizer("B/Item(1).Scaled is 0").Tokens).Parse
+constant pathedZero = Parser(Tokenizer("B/Item(1).Scaled is 0").Tokens).Parse
 Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
@@ -87,9 +87,9 @@ IsIncluded(line Text) Boolean
 	isSlow = selection is Unmarked then header.ReturnsSlow else TypeSource.IsSlow(types.fullName, header)
 	matched and isAllowed and (selection is in ("", Unmarked, Fast) and isSlow) is false
 Method(start Number, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
-	Even.Method(0, Counter).instructions.Index(EvenFailed) > 0
-	Even.Method(0, Counter).instructions.Index(EvenPassed) > 0
-	TestCodegen(Even.types, true).Method(0, Counter).instructions.Index(EvenPassed) is -1
+	Even.Method(0, Counter).instructions.Index(evenFailed) > 0
+	Even.Method(0, Counter).instructions.Index(evenPassed) > 0
+	TestCodegen(Even.types, true).Method(0, Counter).instructions.Index(evenPassed) is -1
 	Even.Method(0, Counter).instructions.Last.line is 2
 	Even.Method(0, Counter).instructions.Last.payload is (0)
 	TestCodegen(Even.types, false, "Missing").Tests.First.instructions.Length is 3
@@ -110,10 +110,10 @@ Method(start Number, block CodeBlock, generator ValueCodegen = TypeCodegen.Plain
 	carried = TestReports.Carry(block.scope, current.scope)
 	CodeBlock(block.instructions + added + tail, current.register, current.nextId, carried)
 Line(line Node, method Text, code CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
-	Even.Line(OneIsOne, "IsEven", Counter).instructions.Length > 4
-	Even.Line(Declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable
-	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(ErrorCodegen.Tested) is "Error"
-	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(" setup") is "1"
+	Even.Line(oneIsOne, "IsEven", Counter).instructions.Length > 4
+	Even.Line(declaring, "IsEven", Counter).instructions(4).kind is InstructionType.StoreConstantToVariable
+	Even.Line(declaring, "IsEven", Counter).scope.TypeOf(ErrorCodegen.Tested) is "Error"
+	Even.Line(declaring, "IsEven", Counter).scope.TypeOf(" setup") is "1"
 	chosen = generator.target.fullName is "" then types.Generator else generator
 	if line.Kind is not NodeKind.Declaration
 		return Check(line, method, code, chosen)
@@ -160,9 +160,9 @@ IsBudgeted(block CodeBlock) Boolean
 	TestCodegen(Even.types, false, Everything).IsBudgeted(Budgeted) is false
 	block.scope.TypeOf(" slow test") is "Budgeted" and selection.StartsWith(Everything) is false
 Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
-	Even.Compare(OneIsOne, Counter).instructions.Last.kind is InstructionType.Equal
-	Even.Compare(OneIsOne, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
-	Pathed.Compare(PathedZero, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
+	Even.Compare(oneIsOne, Counter).instructions.Last.kind is InstructionType.Equal
+	Even.Compare(oneIsOne, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
+	Pathed.Compare(pathedZero, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
 	chosen = generator.target.fullName is "" then types.Generator else generator
 	pathed = TypePaths(chosen.inference).Rewrite(test, block.scope, chosen.methods)
 	isComparison = pathed.Kind is NodeKind.Binary and pathed.text is in (Keyword.Is, Keyword.IsNot)
@@ -175,7 +175,7 @@ Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGe
 	truth = finished.Load(InstructionEntry.LoadBoolean(finished.register, true))
 	truth.Add(InstructionEntry.Binary(InstructionType.Equal, (generated.Result, truth.Result)))
 Place(test Node, method Text) Text
-	Even.Place(OneIsOne, "IsEven") is "1 is 1 in IsEven at Even.strict:line 0"
+	Even.Place(oneIsOne, "IsEven") is "1 is 1 in IsEven at Even.strict:line 0"
 	file = TypeEntry(types.fullName, List(MemberEntry), List(MethodEntry)).Source
 	test to Text + " in " + method + " at " + file + ":line " + test.line
 Pass(compared CodeBlock, place Text, failure Number) CodeBlock slow
@@ -197,7 +197,7 @@ Budget(block CodeBlock, place Text) CodeBlock
 TimeTest(block CodeBlock, message Text) CodeBlock slow
 	Even.TimeTest(Counter, "x").instructions.Last.texts is ("x (")
 	Even.TimeTest(Counter, "x").instructions(0).texts is ("elapsed")
-	Even.TimeTest(Counter, "x").instructions(1) is TookCall
+	Even.TimeTest(Counter, "x").instructions(1) is tookCall
 	TestCodegen(Even.types, true).TimeTest(Counter, "x").instructions.Last.texts is ("x")
 	if isQuiet or selection is Fast
 		return block.Add(InstructionEntry.Print(message))
@@ -208,7 +208,7 @@ TimeTest(block CodeBlock, message Text) CodeBlock slow
 Get(block CodeBlock) CodeBlock slow
 	Even.Get(TestedNumber).instructions.Last.kind is InstructionType.Print
 	Even.Get(TestedNumber).instructions.First.texts is List(Text) + ErrorCodegen.Tested
-	Even.Get(TestedNumber).instructions(1) is GotCall
+	Even.Get(TestedNumber).instructions(1) is gotCall
 	Even.Get(Even.Get(TestedNumber)).scope.Count(TestReports.Showing) is 1
 	type = block.scope.TypeOf(ErrorCodegen.Tested)
 	marked = TestReports.Mark(block, TestReports.Showing, type)

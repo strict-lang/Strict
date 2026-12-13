@@ -3,22 +3,22 @@ has IsDone Boolean = false
 constant Limit = 16
 constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")
-constant KeptA = Answer(First, folder = ".|./A.strict|")
-constant KeptX = Answer(Second, folder = "A|./X.strict|")
+constant keptA = Answer(First, folder = ".|./A.strict|")
+constant keptX = Answer(Second, folder = "A|./X.strict|")
 constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Answer(0, Answer.Known, "C")).Keep("D", Answer(0, Answer.Known, "D")).Keep("A", First).Keep("E", Answer(0, Answer.Known, "E"))
 constant Overflow = Filled(Limit)
-constant DepKnown = Dictionary(("Strict/Text:", TypeEntry.CharacterEntry))
+constant depKnown = Dictionary(("Strict/Text:", TypeEntry.CharacterEntry))
 constant Single = List(TypeEntry) + TypeEntry.CharacterEntry
-constant CharFile = "./Character.strict"
-constant NumFile = "./Number.strict"
-constant FreshChar = Execute(sourceStamps = Dictionary((CharFile, BinarySources.Stamp(CharFile))))
-constant StaleChar = Execute(sourceStamps = Dictionary((CharFile, 0)))
-constant StalePair = Execute(sourceStamps = Dictionary((CharFile, BinarySources.Stamp(CharFile)), (NumFile, 0)))
+constant charFile = "./Character.strict"
+constant numFile = "./Number.strict"
+constant freshChar = Execute(sourceStamps = Dictionary((charFile, BinarySources.Stamp(charFile))))
+constant staleChar = Execute(sourceStamps = Dictionary((charFile, 0)))
+constant stalePair = Execute(sourceStamps = Dictionary((charFile, BinarySources.Stamp(charFile)), (numFile, 0)))
 constant Unchanged = Answer(Answer.Character, Types = Single).Keep(".")
-constant StaleFile = Answer(Answer.Character.Stamped(0), Types = Single).Keep(".")
-constant StaleDep = Answer(Answer.Character.Stamped(0), Types = Answer.Pair).Keep(".")
-constant KeptTypes = Answer(KeptA, Types = Single)
-constant KeptSame = Answer(KeptA, folder = "PkgA|./S.strict|*|shown")
+constant staleFile = Answer(Answer.Character.Stamped(0), Types = Single).Keep(".")
+constant staleDep = Answer(Answer.Character.Stamped(0), Types = Answer.Pair).Keep(".")
+constant keptTypes = Answer(keptA, Types = Single)
+constant keptSame = Answer(keptA, folder = "PkgA|./S.strict|*|shown")
 For(folder Text) Answer
 	AnswerCache.For("A").known.Length is 0
 	AnswerCache(List(Answer) + First).For("A").folder is "A"
@@ -28,8 +28,8 @@ For(folder Text) Answer
 			return value
 	Answer(0, Dictionary(Text, TypeEntry))
 ForFolder(folder Text) Answer
-	AnswerCache(List(Answer) + First).Keep("A|./X.strict|", KeptX).ForFolder("A").folder is "A|./X.strict|"
-	AnswerCache(List(Answer) + First).Keep("A|./X.strict|", KeptX).ForFolder("B").folder is ""
+	AnswerCache(List(Answer) + First).Keep("A|./X.strict|", keptX).ForFolder("A").folder is "A|./X.strict|"
+	AnswerCache(List(Answer) + First).Keep("A|./X.strict|", keptX).ForFolder("B").folder is ""
 	mutable found = Answer(0, Dictionary(Text, TypeEntry))
 	for entries
 		if value.folder is folder or value.folder.StartsWith(folder + "|")
@@ -55,9 +55,9 @@ Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selecti
 	AnswerCache.Has(Single, Answer.Known, "Character.strict", "*")
 	AnswerCache.Has(Single, Answer.Known, "Character.strict", "native") is false
 	AnswerCache.Has(Unchanged.Types, Unchanged.known, "Character.strict", "shown")
-	AnswerCache.Has(StaleFile.Types, StaleFile.known, "Character.strict", "shown") is false
-	AnswerCache.Has(StaleDep.Types, StaleDep.known, "Logger.strict", "shown") is false
-	AnswerCache.Has(Single, DepKnown, "Character.strict", "*")
+	AnswerCache.Has(staleFile.Types, staleFile.known, "Character.strict", "shown") is false
+	AnswerCache.Has(staleDep.Types, staleDep.known, "Logger.strict", "shown") is false
+	AnswerCache.Has(Single, depKnown, "Character.strict", "*")
 	AnswerCache.Has(Single, Answer.Known, "Character.strict", TestCodegen.Fast) is false
 	if selection is not in ("", "unit", "shown", "*") or types.Length is 0
 		return false
@@ -79,9 +79,9 @@ Key(folder Text, arguments Texts) Text
 	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + request.Selection + suffix
 Last(folder Text, arguments Texts) Answer
 	AnswerCache.Last(".", List(Text) + "build").folder is ""
-	AnswerCache.Keep(".|./A.strict|", KeptA).Last(".", ("test", "B.strict", ".", "unit")).folder is ".|./A.strict|"
-	AnswerCache.Keep(".|./A.strict|", KeptTypes).Last(".", ("test", "A.strict", "shown")).Types.Length is 0
-	AnswerCache.Keep("PkgA|./S.strict|*|shown", KeptSame).Last("PkgB", ("test", "S.strict", "shown")).folder is ""
+	AnswerCache.Keep(".|./A.strict|", keptA).Last(".", ("test", "B.strict", ".", "unit")).folder is ".|./A.strict|"
+	AnswerCache.Keep(".|./A.strict|", keptTypes).Last(".", ("test", "A.strict", "shown")).Types.Length is 0
+	AnswerCache.Keep("PkgA|./S.strict|*|shown", keptSame).Last("PkgB", ("test", "S.strict", "shown")).folder is ""
 	key = Key(folder, arguments)
 	found = For(key)
 	cleared = Answer(ForFolder(folder), Types = List(TypeEntry), signatures = List(Text))
@@ -104,9 +104,9 @@ AreFresh(stamps Dictionary(Text, Number)) Boolean
 	true
 IsSameSet(execute Execute, files Texts, path Text, current = Dictionary(Text, Number)) Boolean
 	AnswerCache.IsSameSet(Execute, List(Text), "./Any.strict")
-	AnswerCache.IsSameSet(StaleChar, List(Text) + CharFile, CharFile) is false
-	AnswerCache.IsSameSet(FreshChar, (CharFile, NumFile), CharFile) is false
-	AnswerCache.IsSameSet(StalePair, (CharFile, NumFile), CharFile) is false
+	AnswerCache.IsSameSet(staleChar, List(Text) + charFile, charFile) is false
+	AnswerCache.IsSameSet(freshChar, (charFile, numFile), charFile) is false
+	AnswerCache.IsSameSet(stalePair, (charFile, numFile), charFile) is false
 	if execute.sourceStamps.Length > 0 and execute.sourceStamps.Length is not files.Length
 		return false
 	isMatched = current.Length > 0 then IsSameStamps(execute.sourceStamps, current) else AreFresh(execute.sourceStamps)
@@ -141,7 +141,7 @@ Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred Infer
 	Answer(answer, code = code, stamps = stamps, inferred = inferred)
 CanWarm(execute Execute, path Text, isVerified = false) Boolean
 	AnswerCache.CanWarm(Execute, "./Any.strict") is false
-	AnswerCache.CanWarm(Execute(StaleChar, known = Answer.Known, seedTypes = Single), CharFile) is false
+	AnswerCache.CanWarm(Execute(staleChar, known = Answer.Known, seedTypes = Single), charFile) is false
 	if execute.isMutating or execute.IsEdited(path) or execute.seedTypes.Length is 0
 		return false
 	if isVerified is false and AreFresh(execute.sourceStamps) is false

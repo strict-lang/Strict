@@ -1,7 +1,7 @@
 constant Target = "METHINKS IT IS LIKE A WEASEL"
 constant Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ "
-constant Offspring = 100
-constant MutationRate = 0.05
+constant offspring = 100
+constant mutationRate = 0.05
 Run
 	started = Process.Elapsed
 	first = Random(Target.Length)
@@ -30,13 +30,13 @@ Mutate(parent Text) Text
 	Weasel.Mutate(Target).Length is Target.Length
 	mutable child = ""
 	for parent
-		child = child + (1.Random < MutationRate then Letter else value)
+		child = child + (1.Random < mutationRate then Letter else value)
 	child
 Fittest(parent Text) Text
 	Weasel.Fittest(Target) is Target
 	Weasel.Fitness(Weasel.Fittest("A")) >= Weasel.Fitness("A")
 	mutable best = parent
-	for Offspring
+	for offspring
 		child = Mutate(parent)
 		if Fitness(child) > Fitness(best)
 			best = child

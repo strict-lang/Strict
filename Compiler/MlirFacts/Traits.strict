@@ -1,21 +1,21 @@
 has types List(TypeEntry)
-has known Dictionary(Text, Number) = Unindexed
+has known Dictionary(Text, Number) = unindexed
 constant Key = " trait "
-constant Unindexed = Dictionary(Text, Number)
+constant unindexed = Dictionary(Text, Number)
 constant Checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean", List(InstructionEntry))
-constant Readying = MethodEntry(Checking, Name = "IsReady")
-constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (Checking, Readying))
+constant readying = MethodEntry(Checking, Name = "IsReady")
+constant Checker = TypeEntry("Strict/A/Checker", List(MemberEntry), (Checking, readying))
 constant Bodies = List(InstructionEntry) + InstructionEntry.Return(0)
 constant Held = List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false)
-constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, instructions = Bodies), MethodEntry(Readying, instructions = Bodies)))
+constant Mock = TypeEntry("Strict/A/MockCheck", Held, (MethodEntry(Checking, instructions = Bodies), MethodEntry(readying, instructions = Bodies)))
 constant Half = TypeEntry("Strict/A/Half", Held, List(MethodEntry) + MethodEntry(Checking, instructions = Bodies))
-constant Kinded = "    llvm.store %k, %s : f64, !llvm.ptr"
+constant kinded = "    llvm.store %k, %s : f64, !llvm.ptr"
 constant Both = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/RealCheck"))
 constant Stored = (Checker, Mock, TypeEntry(Mock, Name = "Strict/A/Stored", members = Held + MemberEntry("count", "Strict/Number", List(InstructionEntry), false)))
 constant Request = TypeEntry("Strict/A/Request", List(MemberEntry) + MemberEntry("path", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = TypeEntry("Strict/A/Held", List(MemberEntry) + MemberEntry("request", "Strict/A/Request", List(InstructionEntry), false), List(MethodEntry))
 constant Changing = TypeEntry("Strict/A/Changing", List(MemberEntry) + MemberEntry("checker", "Strict/Mutable(Strict/A/Checker)", List(InstructionEntry), false), List(MethodEntry))
-constant Ready = MethodEntry(Readying, instructions = Bodies)
+constant Ready = MethodEntry(readying, instructions = Bodies)
 constant Asking = EmitFunction(Both, Checker, Checking)
 constant Real = TypeEntry(Mock, Name = "Strict/A/RealCheck")
 constant Indexed = Dictionary((Key + "Strict/A/Checker", 1), (Key + "Strict/A/Checker|0", 1))
@@ -118,7 +118,7 @@ Id(typeName Text) Number
 			return index + 1
 	0
 Kind(owner TypeEntry, slot Text, temp Text) Texts
-	Traits((Checker, Mock)).Kind(Mock, "%s", "%k") is ("    %k = arith.constant 2.0 : f64", Kinded)
+	Traits((Checker, Mock)).Kind(Mock, "%s", "%k") is ("    %k = arith.constant 2.0 : f64", kinded)
 	line = "    " + temp + " = arith.constant " + Id(owner.Name) + ".0 : f64"
 	(line, "    llvm.store " + temp + ", " + slot + " : f64, !llvm.ptr")
 Implementers(called EmitFunction) List(EmitFunction)

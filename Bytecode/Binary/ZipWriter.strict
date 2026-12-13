@@ -1,6 +1,6 @@
 has entries List(ZipEntry)
 has withChecksums Boolean = true
-constant DosDate = 20513
+constant dosDate = 20513
 constant Sample = ZipWriter((ZipEntry("a", (104, 105)), ZipEntry("b", (1, 2))))
 Bytes Numbers
 	Sample.Bytes.Length is 182
@@ -14,13 +14,13 @@ Bytes Numbers
 LocalHeader(entry ZipEntry, checksum Number) Numbers
 	Sample.LocalHeader(ZipEntry("a", (104, 105)), 0).Length is 31
 	name = ByteEncoder.Empty.UnicodeBytes(entry.Name)
-	constant start = ByteEncoder.Empty.UInt(6.7324752e7, 4).UInt(20, 2).UInt(0, 4).UInt(0, 2).UInt(DosDate, 2)
+	constant start = ByteEncoder.Empty.UInt(6.7324752e7, 4).UInt(20, 2).UInt(0, 4).UInt(0, 2).UInt(dosDate, 2)
 	sizes = start.UInt(checksum, 4).UInt(entry.content.Length, 4).UInt(entry.content.Length, 4)
 	sizes.UInt(name.Length, 2).UInt(0, 2).bytes + name
 CentralHeader(entry ZipEntry, checksum Number, offset Number) Numbers
 	Sample.CentralHeader(ZipEntry("a", (104, 105)), 0, 0).Length is 47
 	name = ByteEncoder.Empty.UnicodeBytes(entry.Name)
-	constant start = ByteEncoder.Empty.UInt(3.3639248e7, 4).UInt(20, 2).UInt(20, 2).UInt(0, 4).UInt(0, 2).UInt(DosDate, 2)
+	constant start = ByteEncoder.Empty.UInt(3.3639248e7, 4).UInt(20, 2).UInt(20, 2).UInt(0, 4).UInt(0, 2).UInt(dosDate, 2)
 	sizes = start.UInt(checksum, 4).UInt(entry.content.Length, 4).UInt(entry.content.Length, 4)
 	sizes.UInt(name.Length, 2).UInt(0, 8).UInt(0, 4).UInt(offset, 4).bytes + name
 EndRecord(centralSize Number, centralOffset Number) Numbers

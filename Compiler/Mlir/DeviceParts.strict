@@ -1,9 +1,9 @@
-constant KernelEnd = "\n// device callees\n"
+constant kernelEnd = "\n// device callees\n"
 constant Separator = "\n// device callee\n"
 constant Header = "module attributes {llvm.target_triple = \"nvptx64-nvidia-cuda\"} {"
 constant Doubled = DeviceParts.Part(StepFacts.Doubling)
 constant Worth = "// worth the GPU"
-constant IsEveryLoop = Process.Variable("STRICT_GPU") is "all"
+constant isEveryLoop = Process.Variable("STRICT_GPU") is "all"
 Part(function EmitFunction) Text
 	Doubled.StartsWith(DeviceEmit.DoublingHeader)
 	DeviceParts.Part(StepFacts.Timing) is ""
@@ -16,7 +16,7 @@ Part(function EmitFunction) Text
 	for callees
 		devices.Add(Text.Combine(GpuEmit.Functions(List(EmitFunction) + value), "\n"))
 	worth = IsWorth(function) then "\n" + Worth else ""
-	Text.Combine(kernels, "\n") + worth + KernelEnd + Text.Combine(devices, Separator)
+	Text.Combine(kernels, "\n") + worth + kernelEnd + Text.Combine(devices, Separator)
 Parts(functions List(EmitFunction)) Texts
 	DeviceParts.Parts(List(EmitFunction) + StepFacts.Doubling) is (Doubled)
 	for functions
@@ -27,16 +27,16 @@ Assemble(parts Texts) Text
 	kernels = Kernels(parts)
 	kernels.Length is 0 then "" else Text.Combine((GpuEmit.Marker, Header) + kernels + Devices(parts) + "}", "\n")
 Kernels(parts Texts) Texts
-	DeviceParts.Kernels(("a" + KernelEnd + "b", "", KernelEnd)) is ("a")
+	DeviceParts.Kernels(("a" + kernelEnd + "b", "", kernelEnd)) is ("a")
 	for parts
-		if value is not "" and value.StartsWith(KernelEnd) is false
-			value.Split(KernelEnd).First
+		if value is not "" and value.StartsWith(kernelEnd) is false
+			value.Split(kernelEnd).First
 Devices(parts Texts) Texts
-	DeviceParts.Devices(("a" + KernelEnd + "b" + Separator + "c", "x" + KernelEnd + "c")) is ("b", "c")
+	DeviceParts.Devices(("a" + kernelEnd + "b" + Separator + "c", "x" + kernelEnd + "c")) is ("b", "c")
 	mutable callees = List(Mutable(Text))
 	for parts
 		if value is not ""
-			callees.Add(value.Split(KernelEnd).Last)
+			callees.Add(value.Split(kernelEnd).Last)
 	Text.Combine(callees, Separator).Split(Separator).Unique - ""
 IsWorth(function EmitFunction) Boolean
 	DeviceParts.IsWorth(DeviceRows.Picking)
@@ -60,9 +60,9 @@ IsHeavy(function EmitFunction, position Number) Boolean
 IsLaunched(program Text, device Text) Boolean
 	DeviceParts.IsLaunched("", "module {\n" + Worth + "\n}")
 	DeviceParts.IsLaunched("x = func.call @strict_gpu_products(y", "module {\n}")
-	DeviceParts.IsLaunched("func.func private @strict_gpu_products(", "module {\n}") is IsEveryLoop
-	DeviceParts.IsLaunched("", "module {\n}") is IsEveryLoop
-	device.IndexOf(Worth) >= 0 or IsNativeCalled(program) or IsEveryLoop
+	DeviceParts.IsLaunched("func.func private @strict_gpu_products(", "module {\n}") is isEveryLoop
+	DeviceParts.IsLaunched("", "module {\n}") is isEveryLoop
+	device.IndexOf(Worth) >= 0 or IsNativeCalled(program) or isEveryLoop
 IsNativeCalled(program Text) Boolean
 	DeviceParts.IsNativeCalled("x = func.call @strict_gpu_attention(y")
 	DeviceParts.IsNativeCalled("func.func private @strict_gpu_attention(") is false

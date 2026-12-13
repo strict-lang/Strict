@@ -2,8 +2,8 @@ has layers List(Layer)
 constant Single = Network(List(Layer) + Layer.Halves)
 constant Halved = (List(Numbers) + (1, 0)) + (List(Number) + 0.5)
 constant Pair = Network((Layer(((0.5, 0.5), (0.5, 0.5)), (0, 0)), Layer.Halves))
-constant Classifier = Network(List(Layer) + Layer(((1, 0), (0, 1)), (0, 0)))
-constant LearningRate = 0.25
+constant classifier = Network(List(Layer) + Layer(((1, 0), (0, 1)), (0, 0)))
+constant learningRate = 0.25
 Random(sizes Numbers, hidden = Activation.Sigmoid) Network
 	Network.Random((2, 3, 1)).layers.Length is 2
 	Network.Random((2, 3, 1)).layers.Last.weights.First.Length is 3
@@ -15,7 +15,7 @@ Layers(sizes Numbers, hidden Activation) List(Layer)
 		Layer.Random(sizes(index - 1), sizes(index), index < sizes.Length - 1 then hidden else Activation.Sigmoid)
 Predict(input Numbers) Numbers
 	Single.Predict((1, 1)) is List(Number) + 0.7310585786300049
-	Classifier.Predict((1, 1)) is (0.5, 0.5)
+	classifier.Predict((1, 1)) is (0.5, 0.5)
 	Activations(input).Last
 Activations(input Numbers) List(Numbers)
 	Pair.Activations((1, 1)).Length is 3
@@ -26,7 +26,7 @@ Activations(input Numbers) List(Numbers)
 	activations
 Output(layer Layer, input Numbers) Numbers
 	Single.Output(Layer.Halves, (1, 1)) is List(Number) + 0.7310585786300049
-	Classifier.Output(Classifier.layers.First, (2, 0)).First > 0.88
+	classifier.Output(classifier.layers.First, (2, 0)).First > 0.88
 	layer.biases.Length > 1 then Softmax(layer.Sums(input)) else layer.Forward(input)
 Softmax(sums Numbers) Numbers
 	Single.Softmax((1, 1)) is (0.5, 0.5)
@@ -75,7 +75,7 @@ Learned(data Dataset, epochs Number) Network native
 	for epochs
 		shuffled = data.Shuffled
 		for shuffled.inputs
-			trained = trained.Trained(value, shuffled.targets(index), LearningRate)
+			trained = trained.Trained(value, shuffled.targets(index), learningRate)
 	trained
 Accuracy(data Dataset) Number
 	Single.Accuracy(Dataset(List(Numbers), List(Numbers))) is 0

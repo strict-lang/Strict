@@ -1,43 +1,43 @@
 constant ToolSeconds = 270
-constant RunSeconds = 60
-constant CompileSeconds = 60
-constant LineCount = 1000
+constant runSeconds = 60
+constant compileSeconds = 60
+constant lineCount = 1000
 constant Doublings = 17
 constant LineWidth = 80000
-constant ToolWidth = 3000
-constant MaxHeap = 64
-constant MinFrameEnds = 2
-constant MaxWordCollections = 20
-constant JobLimitMb = 128
-constant SmallInput = 1000
-constant OomInput = 268435456
-constant SmallEnv = "STRICT_HEAP=128&& set STRICT_THREADS=1&& set STRICT_GPU=0"
+constant toolWidth = 3000
+constant maxHeap = 64
+constant minFrameEnds = 2
+constant maxWordCollections = 20
+constant jobLimitMb = 128
+constant smallInput = 1000
+constant oomInput = 268435456
+constant smallEnv = "STRICT_HEAP=128&& set STRICT_THREADS=1&& set STRICT_GPU=0"
 constant LogEnv = "STRICT_GC_LOG=1&& set STRICT_GPU=0"
-constant ChurnEnv = "STRICT_GC_LIMIT=1&& set STRICT_GC_WINDOW=1&& set STRICT_GPU=0"
+constant churnEnv = "STRICT_GC_LIMIT=1&& set STRICT_GC_WINDOW=1&& set STRICT_GPU=0"
 constant FilledSrc = "has logger\nFilled(count Number, offset Number) Numbers\n\tFilled(2, 1) is (1, 2)\n\tfor count\n\t\tindex + offset\n"
-constant GrowA = "Grown(count Number, offset Number) List(Numbers)\n\tName(Logger).Grown(13, 0)(12) is (12, 13)\n"
-constant GrowB = "\tmutable grown = List(Mutable(Numbers))\n\tfor count\n\t\tgrown.Add(Filled(count is 13 then 2 else 8192, index + offset))\n\tgrown\n"
-constant KeptSrc = "Run\n\tlet kept = (Filled(6500000, 1), Filled(6500000, 2), Filled(6500000, 3), Filled(6500000, 4), Filled(6500000, 5))\n"
-constant PresSrc = "\tmutable total = 0\n\tfor 60\n\t\tlet temporary = Filled(6500000 + index % 2 * 8192, 0)\n\t\ttotal = total + temporary(index) + kept(index % 5)(index)\n\tlogger.Log(\"total \" + total)"
+constant growA = "Grown(count Number, offset Number) List(Numbers)\n\tName(Logger).Grown(13, 0)(12) is (12, 13)\n"
+constant growB = "\tmutable grown = List(Mutable(Numbers))\n\tfor count\n\t\tgrown.Add(Filled(count is 13 then 2 else 8192, index + offset))\n\tgrown\n"
+constant keptSrc = "Run\n\tlet kept = (Filled(6500000, 1), Filled(6500000, 2), Filled(6500000, 3), Filled(6500000, 4), Filled(6500000, 5))\n"
+constant presSrc = "\tmutable total = 0\n\tfor 60\n\t\tlet temporary = Filled(6500000 + index % 2 * 8192, 0)\n\t\ttotal = total + temporary(index) + kept(index % 5)(index)\n\tlogger.Log(\"total \" + total)"
 constant WebA = "\tmutable recent = kept(0)\n\tmutable seed = 0.7071067811865476\n\tfor 60\n\t\tlet temporary = Filled(6500000 + index % 2 * 8192, recent(index) + seed)\n"
-constant WebB = "\t\tseed = (seed * 9301.123 + 0.49297) % 1\n\t\trecent = temporary\n\tlogger.Log(\"total \" + (recent(59) + kept(4)(59)).Round)"
-constant ProdSrc = "has logger\nconstant Turn = Matrix.RotationZ(Degrees(1))\nRun\n\tmutable current = Matrix.Identity\n\tfor 5000000\n\t\tcurrent = current * Turn\n\tlogger.Log(\"done\")"
-constant ChurnPattern = "in that window: (\\d+) young and (\\d+) full collections, (\\d+) for GPU memory, (\\d+) for host memory"
-constant TickerA = "has logger\nhas Realtime\nPresent NAME\n\tNAME(3).Present.kept.Length is 3\n\tNAME(size, frame + 1, Filled(frame))\n"
-constant TickerB = "Filled(seed Number) TYPE\n\tNAME(2).Filled(1) is TWO\n\tfor size\n\t\tITEM\nRun\n\tmutable ticker = NAME(SIZE)\n\tfor FRAMES\n\t\tticker = ticker.Present\n\tlogger.Log(\"frames \" + ticker.frame)"
-constant GrownRun = "Run\n\tmutable total = 0\n\tfor 4000\n\t\ttotal = total + Grown(16, index)(15)(1)\n\tlogger.Log(\"total \" + total)"
-constant GrownPassA = "Picked(lists List(Numbers)) Number\n\tGrownPassed(Logger).Picked(((1, 2), (3, 4))) is 4\n\tlists(lists.Length - 1)(1)\n"
-constant GrownPassB = "Run\n\tmutable total = 0\n\tfor 4000\n\t\ttotal = total + Picked(Grown(16, index))\n\tlogger.Log(\"total \" + total)"
-constant PassedSrc = "Last(n Numbers) Number\n\tPassedLarge(Logger).Last((1, 2)) is 2\n\tn(n.Length - 1)\nRun\n\tmutable total = 0\n\tfor 60000\n\t\ttotal = total + Last(Filled(8192, index))\n\tlogger.Log(\"total \" + total)"
-constant SmallA = "Words(c Number, o Number) Texts\n\tWords(2, 1) is (\"w1\", \"w2\")\n\tfor c\n\t\t\"w\" + (index + o)\nHeld(c Number) List(Numbers)\n\tHeld(0).Length is 0\n\tfor c\n\t\tFilled(2000000, index)\n"
-constant SmallB1 = "Run\n\tlet held = Held(4)\n\tmutable recent = held(0)\n\tmutable total = 0\n\tfor 1500\n\t\tlet temporary = Filled(400000 + index % 3 * 8192, recent(index % 1000))\n"
-constant SmallB2 = "\t\tlet ts = Words(3000, index)\n\t\ttotal = total + ts(index % 3000).Length + held(index % 4)(index)\n\t\trecent = temporary\n\tlogger.Log(\"total \" + (total + recent(5)).Round)"
-constant TrimA = "Held(c Number) List(Numbers) slow\n\tTrimmedPool(Logger).Held(1).Length is 1\n\tfor c\n\t\tFilled(16000000, index)\nLast(c Number) Number slow\n\tTrimmedPool(Logger).Last(1) is 1\n\tHeld(c).Last(1)\n"
-constant TrimB = "Run\n\tmutable total = 0\n\tfor 3\n\t\ttotal = total + Last(64)\n\t\tProcess.Collect\n\tlogger.Log(\"collected\")\n\tGpuMemory.Trim\n\tlogger.Log(\"total \" + total)"
-constant HandA = "has logger\nconstant Plain = HandedBack(Logger)\nFilled(c Number, o Number) Numbers\n\tFilled(2, 1) is (1, 2)\n\tfor c\n\t\tindex + o\n"
-constant HandB1 = "Validated(n Numbers) Numbers\n\tPlain.Validated((1, 2)) is (1, 2)\n\tn\nRun\n\tmutable total = 0\n\tfor 1000\n\t\tlet made = Filled(300, index)\n\t\tmutable chk = Plain.Validated(made)\n"
-constant HandB2 = "\t\tchk = Filled(300, index + 1)\n\t\ttotal = total + made(5) + chk(5)\n\tlogger.Log(\"total \" + total)"
-constant ChurnSrc = "Run\n\tmutable r = Filled(8192, 0)\n\tmutable total = 0\n\tfor 200000\n\t\tlet t = Filled(8192 + index % 2, r(index % 8192))\n\t\ttotal = total + t(5)\n\t\tr = t\n\tlogger.Log(\"total \" + total)"
+constant webB = "\t\tseed = (seed * 9301.123 + 0.49297) % 1\n\t\trecent = temporary\n\tlogger.Log(\"total \" + (recent(59) + kept(4)(59)).Round)"
+constant prodSrc = "has logger\nconstant Turn = Matrix.RotationZ(Degrees(1))\nRun\n\tmutable current = Matrix.Identity\n\tfor 5000000\n\t\tcurrent = current * Turn\n\tlogger.Log(\"done\")"
+constant churnPattern = "in that window: (\\d+) young and (\\d+) full collections, (\\d+) for GPU memory, (\\d+) for host memory"
+constant tickerA = "has logger\nhas Realtime\nPresent NAME\n\tNAME(3).Present.kept.Length is 3\n\tNAME(size, frame + 1, Filled(frame))\n"
+constant tickerB = "Filled(seed Number) TYPE\n\tNAME(2).Filled(1) is TWO\n\tfor size\n\t\tITEM\nRun\n\tmutable ticker = NAME(SIZE)\n\tfor FRAMES\n\t\tticker = ticker.Present\n\tlogger.Log(\"frames \" + ticker.frame)"
+constant grownRun = "Run\n\tmutable total = 0\n\tfor 4000\n\t\ttotal = total + Grown(16, index)(15)(1)\n\tlogger.Log(\"total \" + total)"
+constant grownPassA = "Picked(lists List(Numbers)) Number\n\tGrownPassed(Logger).Picked(((1, 2), (3, 4))) is 4\n\tlists(lists.Length - 1)(1)\n"
+constant grownPassB = "Run\n\tmutable total = 0\n\tfor 4000\n\t\ttotal = total + Picked(Grown(16, index))\n\tlogger.Log(\"total \" + total)"
+constant passedSrc = "Last(n Numbers) Number\n\tPassedLarge(Logger).Last((1, 2)) is 2\n\tn(n.Length - 1)\nRun\n\tmutable total = 0\n\tfor 60000\n\t\ttotal = total + Last(Filled(8192, index))\n\tlogger.Log(\"total \" + total)"
+constant smallA = "Words(c Number, o Number) Texts\n\tWords(2, 1) is (\"w1\", \"w2\")\n\tfor c\n\t\t\"w\" + (index + o)\nHeld(c Number) List(Numbers)\n\tHeld(0).Length is 0\n\tfor c\n\t\tFilled(2000000, index)\n"
+constant smallB1 = "Run\n\tlet held = Held(4)\n\tmutable recent = held(0)\n\tmutable total = 0\n\tfor 1500\n\t\tlet temporary = Filled(400000 + index % 3 * 8192, recent(index % 1000))\n"
+constant smallB2 = "\t\tlet ts = Words(3000, index)\n\t\ttotal = total + ts(index % 3000).Length + held(index % 4)(index)\n\t\trecent = temporary\n\tlogger.Log(\"total \" + (total + recent(5)).Round)"
+constant trimA = "Held(c Number) List(Numbers) slow\n\tTrimmedPool(Logger).Held(1).Length is 1\n\tfor c\n\t\tFilled(16000000, index)\nLast(c Number) Number slow\n\tTrimmedPool(Logger).Last(1) is 1\n\tHeld(c).Last(1)\n"
+constant trimB = "Run\n\tmutable total = 0\n\tfor 3\n\t\ttotal = total + Last(64)\n\t\tProcess.Collect\n\tlogger.Log(\"collected\")\n\tGpuMemory.Trim\n\tlogger.Log(\"total \" + total)"
+constant handA = "has logger\nconstant Plain = HandedBack(Logger)\nFilled(c Number, o Number) Numbers\n\tFilled(2, 1) is (1, 2)\n\tfor c\n\t\tindex + o\n"
+constant handB1 = "Validated(n Numbers) Numbers\n\tPlain.Validated((1, 2)) is (1, 2)\n\tn\nRun\n\tmutable total = 0\n\tfor 1000\n\t\tlet made = Filled(300, index)\n\t\tmutable chk = Plain.Validated(made)\n"
+constant handB2 = "\t\tchk = Filled(300, index + 1)\n\t\ttotal = total + made(5) + chk(5)\n\tlogger.Log(\"total \" + total)"
+constant churnSrc = "Run\n\tmutable r = Filled(8192, 0)\n\tmutable total = 0\n\tfor 200000\n\t\tlet t = Filled(8192 + index % 2, r(index % 8192))\n\t\ttotal = total + t(5)\n\t\tr = t\n\tlogger.Log(\"total \" + total)"
 Run Number
 	if Process.OperatingSystem is not "Windows"
 		return Error("CheckMemory limits process memory with a Windows job object")
@@ -56,37 +56,37 @@ CheckJobAndPressure(folder Text) slow
 		return exe
 	File(folder + "/job.c").Write(JobCode.Split("\n"))
 	clang = Toolchain(Platform.Current, ".").Locate("clang")
-	comp = Process.RunTool(clang, "-O2 \"" + folder + "/job.c\" -o \"" + folder + "/job.exe\"", CompileSeconds)
+	comp = Process.RunTool(clang, "-O2 \"" + folder + "/job.c\" -o \"" + folder + "/job.exe\"", compileSeconds)
 	if comp.exitCode is not 0
 		return Error("JobCompileFailed: " + comp.Output + comp.error)
-	r1 = Process.RunTool(folder + "/job.exe", "\"" + exe + "\" " + JobLimitMb + " " + SmallInput, RunSeconds)
-	r2 = Process.RunTool(folder + "/job.exe", "\"" + exe + "\" " + JobLimitMb + " " + OomInput, RunSeconds)
+	r1 = Process.RunTool(folder + "/job.exe", "\"" + exe + "\" " + jobLimitMb + " " + smallInput, runSeconds)
+	r2 = Process.RunTool(folder + "/job.exe", "\"" + exe + "\" " + jobLimitMb + " " + oomInput, runSeconds)
 	hasOom = "OutOfMemory" is in r2.Output and "AccessViolation" is not in r2.Output
 	if "EXIT:1000" is not in r1.Output or not hasOom
 		return Error("JobOomFailed: " + r1.Output)
 	CheckHeaps(folder)
 CheckHeaps(folder Text) slow
-	p1 = RunBuilt(folder + "/MemoryPressure", FilledSrc + KeptSrc + PresSrc, "STRICT_HEAP=1024", "total 3720")
+	p1 = RunBuilt(folder + "/MemoryPressure", FilledSrc + keptSrc + presSrc, "STRICT_HEAP=1024", "total 3720")
 	if p1 is Error
 		return p1
-	webJs = Build(folder, "WebPressure", FilledSrc + KeptSrc + WebA + WebB, "web")
+	webJs = Build(folder, "WebPressure", FilledSrc + keptSrc + WebA + webB, "web")
 	if webJs is Error
 		return webJs
-	web = Process.RunTool(Directory.Directories("Tools/emsdk/node").First + "/node.exe", webJs, RunSeconds)
+	web = Process.RunTool(Directory.Directories("Tools/emsdk/node").First + "/node.exe", webJs, runSeconds)
 	if web.exitCode is not 0 or "total 1924" is not in web.Output
 		return Error("WebPressureFailed: " + web.Output + web.error)
-	ran = RunBuilt(folder + "/SmallPressure", FilledSrc + SmallA + SmallB1 + SmallB2, SmallEnv, "total 1757700")
+	ran = RunBuilt(folder + "/SmallPressure", FilledSrc + smallA + smallB1 + smallB2, smallEnv, "total 1757700")
 	if ran is Error
 		return ran
 	CheckUncollect(folder)
 CheckUncollect(folder Text) slow
-	grown = (FilledSrc + (GrowA + GrowB)).Replace("Name", "GrownLists") + GrownRun
+	grown = (FilledSrc + (growA + growB)).Replace("Name", "GrownLists") + grownRun
 	u1 = RunBuilt(folder + "/GrownLists", grown, LogEnv, "total 8062000", "Collection: ")
 	if u1 is Error
 		return u1
-	g2 = (FilledSrc + (GrowA + GrowB)).Replace("Name", "GrownPassed") + GrownPassA + GrownPassB
+	g2 = (FilledSrc + (growA + growB)).Replace("Name", "GrownPassed") + grownPassA + grownPassB
 	u2 = RunBuilt(folder + "/GrownPassed", g2, LogEnv, "total 8062000", "Collection: ")
-	pSrc = FilledSrc + PassedSrc
+	pSrc = FilledSrc + passedSrc
 	if u2 is Error
 		return u2
 	large = RunBuilt(folder + "/PassedLarge", pSrc, LogEnv, "total 2291430000", "Collection: ")
@@ -94,28 +94,28 @@ CheckUncollect(folder Text) slow
 		return large
 	CheckCollections(folder)
 CheckCollections(folder Text) slow
-	trimOut = RunBuilt(folder + "/TrimmedPool", FilledSrc + TrimA + TrimB, LogEnv, "total 192")
+	trimOut = RunBuilt(folder + "/TrimmedPool", FilledSrc + trimA + trimB, LogEnv, "total 192")
 	if trimOut is Error
 		return trimOut
 	parts = trimOut.Split("collected")
 	if parts(0).Split("Collection: full").Length < 4 or "Collection: " is in parts(1)
 		return Error("TrimmedPoolWrong: " + trimOut)
-	handed = RunBuilt(folder + "/HandedBack", HandA + HandB1 + HandB2, "STRICT_GPU=0", "total 1010000")
+	handed = RunBuilt(folder + "/HandedBack", handA + handB1 + handB2, "STRICT_GPU=0", "total 1010000")
 	if handed is Error
 		return handed
 	CheckChurnAndProducts(folder)
 CheckChurnAndProducts(folder Text) slow
-	churnExe = Build(folder, "Churning", FilledSrc + ChurnSrc, "")
-	cmd = "/c set " + ChurnEnv + "&& \"" + churnExe + "\""
-	churn = churnExe is Error then churnExe to Text else Process.RunTool("cmd", cmd, RunSeconds).Output
-	grp = Regex(ChurnPattern).Groups(churn)
+	churnExe = Build(folder, "Churning", FilledSrc + churnSrc, "")
+	cmd = "/c set " + churnEnv + "&& \"" + churnExe + "\""
+	churn = churnExe is Error then churnExe to Text else Process.RunTool("cmd", cmd, runSeconds).Output
+	grp = Regex(churnPattern).Groups(churn)
 	badC = "GarbageCollectionExceedsLimit" is not in churn or grp.Length < 4 or "Churning.Filled <- " is not in churn
 	if badC or grp(0) to Number + (grp(1) to Number) <= 0 or grp(2) is not "0"
 		return Error("ChurnWrong: " + churn)
-	prodOut = RunBuilt(folder + "/Products", ProdSrc, LogEnv, "done")
+	prodOut = RunBuilt(folder + "/Products", prodSrc, LogEnv, "done")
 	if prodOut is Error
 		return prodOut
-	CheckedMaxHeap(Regex("(\\d+) MB heap").FindAll(prodOut), MaxHeap)
+	CheckedMaxHeap(Regex("(\\d+) MB heap").FindAll(prodOut), maxHeap)
 	CheckTickersAndFiles(folder)
 CheckedMaxHeap(matches Texts, limit Number)
 	CheckedMaxHeap(List(Text), 64) is Error and CheckedMaxHeap(List(Text) + "heap 1", 64) is not Error
@@ -127,7 +127,7 @@ CheckedMaxHeap(matches Texts, limit Number)
 		if mb >= limit
 			return Error("HeapExceededLimit: " + mb)
 CheckTickersAndFiles(folder Text) slow
-	ticker = TickerA + TickerB
+	ticker = tickerA + tickerB
 	counted = ticker.Replace("TWO", "(1, 2)").Replace("ITEM", "index + seed").Replace("SIZE", "5000000")
 	frames = FrameTicker(folder + "/FrameTicker", "Numbers", counted, "10")
 	if frames is Error or not HasFramesEnded(frames, true)
@@ -159,10 +159,10 @@ HasFramesEnded(cols Texts, needMultiple Boolean) Boolean
 		else
 			if seenTrue
 				return false
-	seenTrue and (not needMultiple or trueCount >= MinFrameEnds)
+	seenTrue and (not needMultiple or trueCount >= minFrameEnds)
 HasWordsEnded(cols Texts) Boolean
 	HasWordsEnded(List(Text) + "x, frame end") and HasWordsEnded(List(Text) + "x") is false
-	if cols.Length > MaxWordCollections
+	if cols.Length > maxWordCollections
 		return false
 	for cols
 		if not value.EndsWith(", frame end")
@@ -172,13 +172,13 @@ CheckLongLines(folder Text) slow
 	mutable word = "x"
 	for Doublings
 		word = word + word
-	File(folder + "/long.txt").Write(RepeatedLine(word.Substring(0, LineWidth), LineCount))
+	File(folder + "/long.txt").Write(RepeatedLine(word.Substring(0, LineWidth), lineCount))
 	l1 = "has logger\nRun\n\tlet started = Process.Elapsed\n\tlet lines = File(\"" + folder + "/long.txt\").ReadLines"
 	longSrc = l1 + "\n\tlogger.Log(\"lines \" + lines.Length + \" slow \" + (Process.Elapsed - started > 3))"
 	longOut = RunBuilt(folder + "/LongLines", longSrc, "STRICT_GPU=0", "lines 1000 slow false")
 	if longOut is Error
 		return longOut
-	File(folder + "/tool.txt").Write(List(Text) + word.Substring(0, ToolWidth))
+	File(folder + "/tool.txt").Write(List(Text) + word.Substring(0, toolWidth))
 	CheckTools(folder)
 CheckTools(folder Text) slow
 	typed = folder.Replace("/", "\\\\") + "\\\\tool.txt"
@@ -207,7 +207,7 @@ RunBuilt(path Text, code Text, env Text, want Text, ban = "") Text slow
 	exe = Build(Path(path).PathOnly.text, name, code, "", env.IndexOf("STRICT_GPU=all") >= 0)
 	if exe is Error
 		return exe
-	res = Process.RunTool("cmd", "/c " + (env is "" then "" else "set " + env + "&& ") + "\"" + exe + "\"", RunSeconds)
+	res = Process.RunTool("cmd", "/c " + (env is "" then "" else "set " + env + "&& ") + "\"" + exe + "\"", runSeconds)
 	miss = want is not "" and want is not in res.Output
 	bad = res.exitCode is not 0 or miss or ban is not "" and ban is in res.Output
 	bad then Error(name + " failed: " + res.Output + res.error) else res.Output

@@ -1,16 +1,15 @@
 has function EmitFunction
 has position Number
-constant Constraint = KernelSamples.Constraint
 constant Validating = KernelSamples.Validating
 constant Pairing = KernelSamples.Pairing
-constant PairingFrom = ("Strict/Math/Pairing", "from", "Pairing", "numbers")
-constant Constructing = InstructionEntry.Invoke(1, PairingFrom, List(Number) + 0, -1)
+constant pairingFrom = ("Strict/Math/Pairing", "from", "Pairing", "numbers")
+constant Constructing = InstructionEntry.Invoke(1, pairingFrom, List(Number) + 0, -1)
 constant Reading = InstructionEntry.Invoke(1, ("Strict/List(Number)", "X", "Strict/Number"), List(Number), 0)
-constant PairWritten = (Ownership.Empty, InstructionEntry.LoadNumber(1, 2), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"))
-constant PairConstructed = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "listResult0"), InstructionEntry.Invoke(3, PairingFrom, List(Number) + 2, -1), InstructionEntry.Return(3))
-constant Building = MethodEntry("Doubled", List(MemberEntry), "Strict/Math/Pairing", PairWritten + PairConstructed)
+constant pairWritten = (Ownership.Empty, InstructionEntry.LoadNumber(1, 2), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "listResult0"))
+constant pairConstructed = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "listResult0"), InstructionEntry.Invoke(3, pairingFrom, List(Number) + 2, -1), InstructionEntry.Return(3))
+constant Building = MethodEntry("Doubled", List(MemberEntry), "Strict/Math/Pairing", pairWritten + pairConstructed)
 constant Built = PairSlots(EmitFunction(List(TypeEntry) + Pairing, Pairing, Building), 3)
-constant Tripled = EmitFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Tripled", List(MemberEntry), "None", PairWritten + PairWritten(2)))
+constant Tripled = EmitFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Tripled", List(MemberEntry), "None", pairWritten + pairWritten(2)))
 constant Sample = PairSlots(KernelSamples.Pairs, 1)
 constant Rewrapped = PairSlots(
 	EmitFunction(
@@ -30,12 +29,12 @@ constant Rewrapped = PairSlots(
 )
 constant Twice = VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(2)))
 constant Instances = Instances(Sample.function, 1)
-constant AppendLoads = ("    %t3pl = llvm.load %v_listResult0 : !llvm.ptr -> f64", "    %t3pe = llvm.load %r1 : !llvm.ptr -> f64")
-constant AppendPacked = ("    %t3pk = func.call @strict_two_x(%t3pl) : (f64) -> f64", "    %t3pp = func.call @strict_two_packed(%t3pk, %t3pe) : (f64, f64) -> f64", "    llvm.store %t3pp, %v_listResult0 : f64, !llvm.ptr")
-constant Appending = AppendLoads + AppendPacked
-constant SampleKinds = PackedKinds(Sample.function, Sample.position)
+constant appendLoads = ("    %t3pl = llvm.load %v_listResult0 : !llvm.ptr -> f64", "    %t3pe = llvm.load %r1 : !llvm.ptr -> f64")
+constant appendPacked = ("    %t3pk = func.call @strict_two_x(%t3pl) : (f64) -> f64", "    %t3pp = func.call @strict_two_packed(%t3pk, %t3pe) : (f64, f64) -> f64", "    llvm.store %t3pp, %v_listResult0 : f64, !llvm.ptr")
+constant Appending = appendLoads + appendPacked
+constant sampleKinds = PackedKinds(Sample.function, Sample.position)
 Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
-	SampleKinds.PairHelper(Reading, "Pairing", "X") is "strict_two_x"
+	sampleKinds.PairHelper(Reading, "Pairing", "X") is "strict_two_x"
 	Sample.Construct(Constructing, "Strict/Math/Pairing", Instances).Last is "    llvm.store %t1pp, %r1 : f64, !llvm.ptr"
 	Text.Combine(Rewrapped.Construct(Constructing, "Pairing", Instances)).IndexOf("strict_two_from_list") is -1
 	if KindShapes(function).IsPairListed(typeName) is false
@@ -48,7 +47,7 @@ Construct(entry InstructionEntry, typeName Text, instances Instances) Texts
 	loaded = function.Load("%t" + position + "pa", argument)
 	(loaded, call, function.Store("%t" + position + "pp", "%r" + entry.payload(0)))
 IsBuilt(name Text) Boolean
-	SampleKinds.PairHelper(Reading, "Pairing", "Length") is "strict_two_length"
+	sampleKinds.PairHelper(Reading, "Pairing", "Length") is "strict_two_length"
 	Built.IsBuilt("listResult0")
 	Built.IsBuilt("numbers") is false
 	instructions = function.method.instructions
@@ -58,7 +57,7 @@ IsBuilt(name Text) Boolean
 			isPacked = index + 1 < instructions.Length and IsPacking(instructions(index + 1), value.payload(0))
 	isPacked and Writes(name) is 2
 IsPacking(entry InstructionEntry, register Number) Boolean
-	SampleKinds.PairHelper(Constructing, "Pairing", "Atan") is "strict_two_atan"
+	sampleKinds.PairHelper(Constructing, "Pairing", "Atan") is "strict_two_atan"
 	Built.IsPacking(InstructionEntry.Invoke(1, ("Strict/Math/Pairing", "Sum", "Number"), List(Number) + 2, -1), 2) is false
 	Built.IsPacking(InstructionEntry.Invoke(1, ("Strict/Number", "from", "Number"), List(Number) + 2, -1), 2) is false
 	Built.IsPacking(Building.instructions(5), 2)

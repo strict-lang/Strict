@@ -22,24 +22,24 @@ constant Hashes = OperatorCodegen(
 		CallTarget.Plain
 	)
 )
-constant InOnes = Node(NodeKind.Binary, Keyword.IsIn, (One, ValueCodegen.Ones))
-constant NotInOnes = Node(NodeKind.Binary, Keyword.IsNotIn, InOnes.children)
+constant inOnes = Node(NodeKind.Binary, Keyword.IsIn, (One, ValueCodegen.Ones))
+constant notInOnes = Node(NodeKind.Binary, Keyword.IsNotIn, inOnes.children)
 constant Choose = Node(NodeKind.Binary, Keyword.Else, (Node(NodeKind.Binary, Keyword.Then, (NoNode, One)), One))
-constant Narrowing = Parser(Tokenizer("x is Error then x.Name else \"\"").Tokens).Parse
-constant Mismatched = Parser(Tokenizer("Dictionary(A, B) is Dictionary(B, A)").Tokens).Parse
+constant narrowing = Parser(Tokenizer("x is Error then x.Name else \"\"").Tokens).Parse
+constant mismatched = Parser(Tokenizer("Dictionary(A, B) is Dictionary(B, A)").Tokens).Parse
 constant Hiding = OperatorCodegen(ValueCodegen(ValueCodegen.NoTypes, Scope(List(Text) + "B", List(Text) + "Text"), CallTarget(CallTarget.NoTypes, TypeShape(("has text", "B Text", "\ttext")), "Strict/Examples/Hiding", List(Text))))
 constant Comparisons = (Keyword.Is, Keyword.IsNot, "<", ">", Keyword.Xor, ">=", "<=")
-constant ErrorLast = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsOne, ErrorCodegen.IsError))
-constant ErrorFirst = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsError, ErrorCodegen.IsOne))
-constant ErrorB = Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, "b"), ErrorCodegen.IsError.children(1)))
-constant ErrorBoth = Node(NodeKind.Binary, Keyword.Or, (ErrorB, ErrorCodegen.IsError))
-constant ErrorOther = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsOne, ErrorB))
-constant ComparisonOffsets = (0, 1, 2, 3, 1, 3, 2)
+constant errorLast = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsOne, ErrorCodegen.IsError))
+constant errorFirst = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsError, ErrorCodegen.IsOne))
+constant errorB = Node(NodeKind.Binary, Keyword.Is, (Node(NodeKind.Identifier, "b"), ErrorCodegen.IsError.children(1)))
+constant errorBoth = Node(NodeKind.Binary, Keyword.Or, (errorB, ErrorCodegen.IsError))
+constant errorOther = Node(NodeKind.Binary, Keyword.Or, (ErrorCodegen.IsOne, errorB))
+constant comparisonOffsets = (0, 1, 2, 3, 1, 3, 2)
 Operation(node Node, block CodeBlock) CodeBlock
 	Plain.Operation(Node(NodeKind.Binary, "<=", (One, One)), CodeBlock.Empty).Result is 4
 	Plain.Operation(Node(NodeKind.Negate, "", List(Node) + NoNode), CodeBlock.Empty).Result is 2
 	Plain.Operation(Node(NodeKind.Converted, "Numbers", (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 7
-	Plain.Operation(Mismatched, CodeBlock.Empty).instructions.Length is 1
+	Plain.Operation(mismatched, CodeBlock.Empty).instructions.Length is 1
 	if node.children.Length < 2
 		return Negative(node.children(0), block)
 	if KindTests(values).IsRuntime(node, block)
@@ -55,8 +55,8 @@ Negative(operand Node, block CodeBlock) CodeBlock
 	Plain.IsMismatched(Parser(Tokenizer("Dictionary(A, B) is 1").Tokens).Parse, CodeBlock.Empty) is false
 	Plain.IsMismatched(Parser(Tokenizer("List(A) is List(A)").Tokens).Parse, CodeBlock.Empty) is false
 	Plain.IsMismatched(Parser(Tokenizer("Dictionary(A, B) is List(A)").Tokens).Parse, CodeBlock.Empty) is false
-	Plain.IsMismatched(Node(NodeKind.Binary, Keyword.IsNot, Mismatched.children), CodeBlock.Empty)
-	Plain.IsMismatched(Node(NodeKind.Binary, "<", Mismatched.children), CodeBlock.Empty) is false
+	Plain.IsMismatched(Node(NodeKind.Binary, Keyword.IsNot, mismatched.children), CodeBlock.Empty)
+	Plain.IsMismatched(Node(NodeKind.Binary, "<", mismatched.children), CodeBlock.Empty) is false
 	Plain.Negative(One, CodeBlock.Empty).instructions.Last.kind is InstructionType.Subtract
 	generated = values.Expression(operand, block)
 	zero = generated.Load(InstructionEntry.LoadNumber(generated.register, 0))
@@ -93,7 +93,7 @@ HasOperator(type Text, operator Text) Boolean
 IsComposite(node Node, block CodeBlock) Boolean
 	Plain.IsComposite(Node(NodeKind.Binary, Keyword.Xor, (One, One)), CodeBlock.Empty)
 	Plain.Choice(Choose, CodeBlock.Empty).instructions.Last.texts is ("conditional0")
-	Plain.Contains(NotInOnes, CodeBlock.Empty).instructions is not Plain.Contains(InOnes, CodeBlock.Empty).instructions
+	Plain.Contains(notInOnes, CodeBlock.Empty).instructions is not Plain.Contains(inOnes, CodeBlock.Empty).instructions
 	Plain.Operation(Node(NodeKind.Binary, "<", (One, One)), CodeBlock.Empty).Result is not 4
 	Plain.Composite(Node(NodeKind.Binary, Keyword.Or, (One, One)), CodeBlock.Empty).instructions.Last.texts.Length is 3
 	Plain.IsComposite(Choose, CodeBlock.Empty)
@@ -101,7 +101,7 @@ IsComposite(node Node, block CodeBlock) Boolean
 	isFixed = node.Kind is NodeKind.Converted or node.text is in ("and", "or", "is in", "is not in", "else")
 	isFixed or IsCustom(node, block) or Decide(node, block) is not ""
 Decide(node Node, block CodeBlock) Text
-	Plain.Decide(Mismatched, CodeBlock.Empty) is "false"
+	Plain.Decide(mismatched, CodeBlock.Empty) is "false"
 	Plain.Decide(Node(NodeKind.Binary, Keyword.IsNot, (One, Node(NodeKind.Identifier, "B"))), CodeBlock.Empty) is "true"
 	Plain.Decide(Node(NodeKind.Binary, Keyword.Is, (One, One)), CodeBlock.Empty) is ""
 	Hiding.Decide(Node(NodeKind.Binary, Keyword.Is, (One, Node(NodeKind.Identifier, "B"))), CodeBlock.Empty) is ""
@@ -114,17 +114,17 @@ Decide(node Node, block CodeBlock) Text
 	((isType and Matches(values.TypeOf(node.children(0), block), wanted.text)) is (node.text is Keyword.Is)) to Text
 IsTypeTest(wanted Node, block CodeBlock) Boolean
 	Plain.Composite(Node(NodeKind.Binary, "and", (NoNode, NoNode)), CodeBlock.Empty.Declare("x", "Boolean")).nextId is 1
-	Plain.Composite(InOnes, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Composite(inOnes, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Decide(Node(NodeKind.Binary, "<", (One, Node(NodeKind.Identifier, "B"))), CodeBlock.Empty) is ""
 	Plain.Choice(Choose, CodeBlock.Empty).instructions(8).payload is (0)
-	Plain.Choice(Narrowing, CodeBlock.Empty.Declare("x", "Number")).scope.TypeOf("x") is "Number"
+	Plain.Choice(narrowing, CodeBlock.Empty.Declare("x", "Number")).scope.TypeOf("x") is "Number"
 	Plain.IsTypeTest(Node(NodeKind.Identifier, "B"), CodeBlock.Empty)
 	Hiding.IsTypeTest(Node(NodeKind.Identifier, "B"), CodeBlock.Empty) is false
 	isHiding = values.IsMethodCall(wanted, block) or wanted.text is "Error"
 	values.IsTypeName(wanted, block) and isHiding is false
 IsMismatched(node Node, block CodeBlock) Boolean
-	Plain.Decide(Node("", Keyword.Is, (NoNode, Mismatched.children(1))), CodeBlock.Empty.Declare("x", "Dictionary")) is ""
-	Plain.IsMismatched(Mismatched, CodeBlock.Empty)
+	Plain.Decide(Node("", Keyword.Is, (NoNode, mismatched.children(1))), CodeBlock.Empty.Declare("x", "Dictionary")) is ""
+	Plain.IsMismatched(mismatched, CodeBlock.Empty)
 	Plain.IsMismatched(Node(NodeKind.Binary, Keyword.Is, (One, One)), CodeBlock.Empty) is false
 	Hashes.IsMismatched(Parser(Tokenizer("Hash(1) is Hash(\"a\")").Tokens).Parse, CodeBlock.Empty) is false
 	if node.text is not in (Keyword.Is, Keyword.IsNot)
@@ -160,7 +160,7 @@ Composite(node Node, block CodeBlock) CodeBlock
 Choice(node Node, block CodeBlock) CodeBlock
 	Plain.Choice(Choose, CodeBlock.Empty).instructions.Length is 14
 	Plain.Choice(Choose, CodeBlock.Empty).instructions(12).payload is (1)
-	Plain.Choice(Narrowing, CodeBlock.Empty.Declare("x", "Number")).instructions(5).texts.First is "Strict/Error"
+	Plain.Choice(narrowing, CodeBlock.Empty.Declare("x", "Number")).instructions(5).texts.First is "Strict/Error"
 	decision = node.children(0)
 	checked = Condition(decision.children(0), block)
 	name = "conditional" + (checked.nextId - 1)
@@ -174,9 +174,9 @@ Choice(node Node, block CodeBlock) CodeBlock
 Logical(node Node, block CodeBlock) CodeBlock
 	Plain.Logical(Node("", Keyword.And, (One, One)), CodeBlock.Empty).instructions(4).kind < InstructionType.JumpToIdIfTrue
 	Plain.Logical(Node("", Keyword.Or, (One, One)), CodeBlock.Empty).instructions(4).kind is InstructionType.JumpToIdIfTrue
-	Plain.Logical(ErrorLast, CodeBlock.Empty) is Plain.Logical(ErrorFirst, CodeBlock.Empty)
-	Plain.Logical(ErrorBoth, CodeBlock.Empty).instructions.First.texts.First is "b"
-	Plain.Logical(ErrorOther, CodeBlock.Empty).instructions.First.texts.First is "a"
+	Plain.Logical(errorLast, CodeBlock.Empty) is Plain.Logical(errorFirst, CodeBlock.Empty)
+	Plain.Logical(errorBoth, CodeBlock.Empty).instructions.First.texts.First is "b"
+	Plain.Logical(errorOther, CodeBlock.Empty).instructions.First.texts.First is "a"
 	Plain.Logical(Node(NodeKind.Binary, Keyword.Or, (One, One)), CodeBlock.Empty).instructions.Last.texts is ("logical0")
 	Plain.Logical(Node(NodeKind.Binary, Keyword.Or, (One, One)), CodeBlock.Empty).nextId is 1
 	errors = ErrorCodegen(values)
@@ -194,7 +194,7 @@ Operand(node Node, block CodeBlock) CodeBlock
 	isTestLine then TestComparison(values).Evaluat(node, block) else values.Expression(node, block)
 Contains(node Node, block CodeBlock) CodeBlock
 	Plain.Contains(Node("", Keyword.IsIn, (One, NoNode)), CodeBlock.Empty.Declare("x", "Errors")).nextId is 1
-	Plain.Contains(InOnes, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Contains(inOnes, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	collection = node.children(1)
 	isErrors = values.inference.types.ElementType(values.TypeOf(collection, block)) is in ErrorCodegen.ErrorTypes
 	name = "contained" + block.nextId
@@ -207,7 +207,7 @@ Condition(node Node, block CodeBlock) CodeBlock
 	Plain.Compare(Node(NodeKind.Binary, Keyword.IsNot, (One, One)), CodeBlock.Empty).instructions.Length is 3
 	Plain.Compare(Node(NodeKind.Binary, Keyword.Is, (One, One)), CodeBlock.Empty).instructions.Length is 3
 	Plain.Compare(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty).instructions.Last.kind is InstructionType.Equal
-	Plain.Compare(Mismatched, CodeBlock.Empty).instructions.Last.kind is InstructionType.Equal
+	Plain.Compare(mismatched, CodeBlock.Empty).instructions.Last.kind is InstructionType.Equal
 	Plain.Condition(Node(NodeKind.Boolean, "true"), CodeBlock.Empty).nextId is 1
 	Plain.Condition(Node(NodeKind.Binary, ">", (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 4
 	compared = Compare(node, block)
@@ -236,5 +236,5 @@ OperatorType(operator Text) Number
 	if operator is in arithmetic
 		return InstructionType.Add + arithmetic.Index(operator)
 	if operator is in Comparisons
-		return InstructionType.Equal + ComparisonOffsets(Comparisons.Index(operator))
+		return InstructionType.Equal + comparisonOffsets(Comparisons.Index(operator))
 	UnsupportedOperator

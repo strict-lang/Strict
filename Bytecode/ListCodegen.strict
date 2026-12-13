@@ -3,8 +3,8 @@ has borrowing Texts = List(Text)
 constant Plain = ListCodegen(ValueCodegen.Plain)
 constant Bytes = List(Text) + "Bytes"
 constant Keyed = Node(NodeKind.Identifier, "Key")
-constant ByteKey = CodeBlock.Empty.Declare("Key", "Byte")
-constant OneListed = Node(NodeKind.List, "", ValueCodegen.One)
+constant byteKey = CodeBlock.Empty.Declare("Key", "Byte")
+constant oneListed = Node(NodeKind.List, "", ValueCodegen.One)
 constant Byting = ListCodegen(
 	ValueCodegen(
 		ValueCodegen.Plain,
@@ -24,14 +24,14 @@ constant Shared = CodeBlock.Empty.Declare("values", "Numbers").Sharing("values",
 constant Owned = CodeBlock.Empty.Declare("values", "Numbers").Sharing("values", false)
 constant Taking = "Run(values Numbers)"
 constant Appending = BodyParser(Taking, "\tvalues = values + 1").Method(1).children(0)
-constant WritingLoop = BodyParser("Run", "\tfor 3", "\t\tvalues(index) = index").Block(1, 1).children(0)
+constant writingLoop = BodyParser("Run", "\tfor 3", "\t\tvalues(index) = index").Block(1, 1).children(0)
 constant ReturningLoop = BodyParser("Run", "\tfor 3", "\t\tif index > 1", "\t\t\treturn Other.Keep(values)", "\t\tvalues(index) = index").Block(1, 1).children(0)
 constant WholeLoop = BodyParser("Run", "	for values.Length", "		values(index) = index").Block(1, 1).children(0)
-constant SharingLoop = BodyParser("Run", "\tfor values", "\t\tvalues(index) = index").Block(1, 1).children(0)
-constant BranchCopy = BodyParser("Run", "\tmutable other = (1, 2)", "\tlet saved = other", "\tif 1 > 2", "\t\tother(0) = 5", "\tother(1) = 6").Block(1, 1)
+constant sharingLoop = BodyParser("Run", "\tfor values", "\t\tvalues(index) = index").Block(1, 1).children(0)
+constant branchCopy = BodyParser("Run", "\tmutable other = (1, 2)", "\tlet saved = other", "\tif 1 > 2", "\t\tother(0) = 5", "\tother(1) = 6").Block(1, 1)
 constant Iterated = ListCodegen(LoopCodegen.Iterating.methods.values)
-constant Colored = ListCodegen(ConversionCodegen.Colored.values)
-constant AddColor = Node(NodeKind.MethodCall, "Add", (ConversionCodegen.Pixels, ConversionCodegen.NewColor))
+constant colored = ListCodegen(ConversionCodegen.Colored.values)
+constant addColor = Node(NodeKind.MethodCall, "Add", (ConversionCodegen.Pixels, ConversionCodegen.NewColor))
 constant Counted = ListCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
 constant Limits = Node(NodeKind.List, "", (Node(NodeKind.Member, "Limit", Node(NodeKind.Identifier, "Count")), ValueCodegen.One))
 Of(node Node, block CodeBlock) CodeBlock
@@ -85,7 +85,7 @@ Add(node Node, block CodeBlock) CodeBlock
 	Plain.Add(ValueCodegen.Edits(0), Owned).register is 2
 	Plain.Add(ValueCodegen.Edits(1), Owned).instructions(1).kind is InstructionType.InvokeRemove
 	Plain.Add(ValueCodegen.Edits(0), Shared).instructions.Last.kind is InstructionType.StoreRegisterToVariable
-	Colored.Add(AddColor, ConversionCodegen.Pixelated.Sharing("pixels", false)).instructions(3).texts(1) is "to"
+	colored.Add(addColor, ConversionCodegen.Pixelated.Sharing("pixels", false)).instructions(3).texts(1) is "to"
 	name = node.children(0).text
 	if block.Owns(name) is false
 		return Copy(node, block)
@@ -105,12 +105,12 @@ Copy(node Node, block CodeBlock) CodeBlock
 	changed = element.Load(InstructionEntry.Binary(operation, (list.Result, element.Result, element.register)))
 	changed.Stored(node.children(0).text)
 CopiedBefore(loop Node, block CodeBlock, isUsed Boolean) CodeBlock
-	Plain.CopiedBefore(WritingLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
-	MethodCodegen.Plain.Body(BranchCopy, CodeBlock.Empty).instructions.Last.payload.Length is 3
-	Plain.CopiedBefore(SharingLoop, Shared, false).instructions.Length is 0
-	Plain.CopiedBefore(WritingLoop, CodeBlock.Empty, false).instructions.Length is 0
+	Plain.CopiedBefore(writingLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
+	MethodCodegen.Plain.Body(branchCopy, CodeBlock.Empty).instructions.Last.payload.Length is 3
+	Plain.CopiedBefore(sharingLoop, Shared, false).instructions.Length is 0
+	Plain.CopiedBefore(writingLoop, CodeBlock.Empty, false).instructions.Length is 0
 	Plain.CopiedBefore(WholeLoop, CodeBlock.Empty, false).instructions(0).kind is InstructionType.CopyList
-	Plain.CopiedBefore(WritingLoop, Owned, false).instructions.Length is 0
+	Plain.CopiedBefore(writingLoop, Owned, false).instructions.Length is 0
 	Plain.CopiedBefore(ReturningLoop, Shared, false).instructions(0).kind is InstructionType.CopyList
 	ListCodegen(ValueCodegen.Plain, "Keep/0").CopiedBefore(ReturningLoop, Shared, false).instructions.Length is 0
 	mutable result = block
@@ -122,7 +122,7 @@ CopiedBefore(loop Node, block CodeBlock, isUsed Boolean) CodeBlock
 			result = owned.Add(InstructionEntry(InstructionType.CopyList, value, -1))
 	result
 ElementWritten(node Node) Texts
-	Plain.ElementWritten(WritingLoop) is ("values")
+	Plain.ElementWritten(writingLoop) is ("values")
 	Plain.ElementWritten(Appending).Length is 0
 	Plain.ElementWritten(BodyParser("Run", "\tx.a(0) = 5").Block(1, 1).children(0)) is ("x.a")
 	if node.Kind is NodeKind.Reassignment and node.children(0).Kind is NodeKind.Call
@@ -198,8 +198,8 @@ Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBloc
 	Plain.IsUsed(Node(NodeKind.Return, "", ValueCodegen.Ones.children), 0, true)
 	Plain.Argument(ValueCodegen.NoNode, 0, List(Text) + "Numbers", Declared).instructions.Length is 4
 	Plain.Argument(ValueCodegen.NoNode, 0, List(Text) + "Number", Declared).instructions.Length is 1
-	Byting.Argument(ValueCodegen.One, 0, Bytes, CodeBlock.Empty) is Byting.values.Expression(OneListed, CodeBlock.Empty)
-	Byting.Argument(Keyed, 0, List(Text) + "Numbers", ByteKey) is Byting.values.Expression(Keyed, ByteKey)
+	Byting.Argument(ValueCodegen.One, 0, Bytes, CodeBlock.Empty) is Byting.values.Expression(oneListed, CodeBlock.Empty)
+	Byting.Argument(Keyed, 0, List(Text) + "Numbers", byteKey) is Byting.values.Expression(Keyed, byteKey)
 	Plain.Argument(ValueCodegen.NoNode, 1, List(Text), Declared).instructions.Length is 1
 	Iterated.Argument(ValueCodegen.Ones, 0, "List", Declared).instructions(0).payload(3) is 2
 	parameter = position < parameters.Length then parameters(position) else ""

@@ -2,12 +2,12 @@ has types List(TypeEntry) = List(TypeEntry)
 has base = 0
 has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Nested = TypeEntry("Strict/Nested", (MemberEntry("left", "Strict/Pair", List(InstructionEntry), false), MemberEntry("right", "Strict/Pair", List(InstructionEntry), false)), List(MethodEntry))
-constant DefaultLow = MemberEntry("low", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 0), false)
-constant DefaultedType = TypeEntry("Strict/Defaulted", (MemberEntry("high", "Strict/Number", List(InstructionEntry), false), DefaultLow), List(MethodEntry))
-constant DefaultedCall = InstructionEntry.Invoke(2, ("Strict/Defaulted", "from", "Defaulted", "high"), List(Number) + 0, -1)
-constant NestedCall = InstructionEntry.Invoke(2, ("Strict/Nested", "from", "Nested", "left", "right"), (0, 1), -1)
-constant Sample = LaneNesting((StructLanes.Pair, Nested, DefaultedType), 8)
-constant DeepNested = LaneNesting((StructLanes.Pair, Nested))
+constant defaultLow = MemberEntry("low", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 0), false)
+constant defaultedType = TypeEntry("Strict/Defaulted", (MemberEntry("high", "Strict/Number", List(InstructionEntry), false), defaultLow), List(MethodEntry))
+constant defaultedCall = InstructionEntry.Invoke(2, ("Strict/Defaulted", "from", "Defaulted", "high"), List(Number) + 0, -1)
+constant nestedCall = InstructionEntry.Invoke(2, ("Strict/Nested", "from", "Nested", "left", "right"), (0, 1), -1)
+constant Sample = LaneNesting((StructLanes.Pair, Nested, defaultedType), 8)
+constant deepNested = LaneNesting((StructLanes.Pair, Nested))
 constant Drawing = LaneNesting((StructLanes.Pair, LaneCalls.Drawer))
 SubFields(member MemberEntry, bits Number, owner Text) Texts
 	Sample.SubFields(StructLanes.Real, 0, "Strict/Pair") is List(Text) + "real"
@@ -23,14 +23,14 @@ SubFields(member MemberEntry, bits Number, owner Text) Texts
 		StructLanes.Lane(member.Name, value)
 Build(entry InstructionEntry, laned Texts) List(InstructionEntry)
 	Sample.Build(StructLanes.Constructed, List(Text)).Last.texts is ("lanes2_imaginary")
-	Sample.Build(DefaultedCall, List(Text)).Last.texts is ("lanes2_low")
+	Sample.Build(defaultedCall, List(Text)).Last.texts is ("lanes2_low")
 	owner = Inliner(types).TypeOf(entry.texts(0))
 	mutable lines = List(InstructionEntry)
 	for LoadReuse(List(InstructionEntry)).InvokeReads(entry)
 		lines = lines + Assign(entry, Member(owner, entry.texts(3 + index)), entry.payload(value), laned)
 	lines + Defaults(entry, owner, entry.texts.Slice(3, entry.texts.Length - 3))
 Assign(entry InstructionEntry, member MemberEntry, source Number, laned Texts) List(InstructionEntry)
-	Sample.Assign(NestedCall, Nested.members.First, 0, "0 Pair").First.texts is ("lanes0_real")
+	Sample.Assign(nestedCall, Nested.members.First, 0, "0 Pair").First.texts is ("lanes0_real")
 	target = StructLanes.Lane("lanes" + entry.payload(0), member.Name)
 	subType = Inliner(types).TypeOf(member.typeName)
 	if StructLanes.IsLane(member) or StructLanes(types).Members(subType).Length is 0
@@ -50,7 +50,7 @@ Unpack(source Number, subType TypeEntry, target Text, line Number) List(Instruct
 		lines = lines + calls.Field(source, short, value, line) + stored
 	lines
 Defaults(entry InstructionEntry, owner TypeEntry, passed Texts) List(InstructionEntry)
-	Sample.Defaults(DefaultedCall, DefaultedType, List(Text) + "high").Last.texts is ("lanes2_low")
+	Sample.Defaults(defaultedCall, defaultedType, List(Text) + "high").Last.texts is ("lanes2_low")
 	mutable lines = List(InstructionEntry)
 	for owner.members
 		if value.IsConstant is false and StructLanes.IsLane(value) and value.initial.Length is 1
@@ -58,7 +58,7 @@ Defaults(entry InstructionEntry, owner TypeEntry, passed Texts) List(Instruction
 				lines = lines + DefaultLane(entry, value)
 	lines
 DefaultLane(entry InstructionEntry, member MemberEntry) List(InstructionEntry)
-	Sample.DefaultLane(DefaultedCall, DefaultLow).First.kind is InstructionType.LoadConstantToRegister
+	Sample.DefaultLane(defaultedCall, defaultLow).First.kind is InstructionType.LoadConstantToRegister
 	init = member.initial.First
 	loaded = InstructionEntry.LoadNumber(base, PayloadNumber(init).At(init.kind is InstructionType.Set then 0 else 1))
 	numbered = InstructionEntry(loaded.kind, loaded.texts, loaded.payload, entry.line)
@@ -88,7 +88,7 @@ LaneBuilt(lane Text, member MemberEntry, target Number, line Number) List(Instru
 	SubBuilt(lane, sub, target, line)
 SubBuilt(lane Text, sub TypeEntry, target Number, line Number) List(InstructionEntry)
 	Sample.SubBuilt("lanes2_left", StructLanes.Pair, 8, 0).Last.texts(1) is "from"
-	DeepNested.SubBuilt("lanes2_box", Nested, 8, 0).Last.texts is ("Strict/Nested", "from", "Nested", "left", "right")
+	deepNested.SubBuilt("lanes2_box", Nested, 8, 0).Last.texts is ("Strict/Nested", "from", "Nested", "left", "right")
 	LaneNesting(types, target + 1).BuiltFrom(lane, sub, target, line)
 Member(owner TypeEntry, name Text) MemberEntry
 	LaneNesting.Member(StructLanes.Pair, "real").Name is "real"

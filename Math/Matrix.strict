@@ -2,7 +2,7 @@ has values Numbers with Length is 16 and value.Bits is 32
 constant Identity = Matrix((1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1))
 constant Moved = Translation(Vector3(1, 2, 3))
 constant Cells = 16
-constant LastColumn = 12
+constant lastColumn = 12
 constant Counting = Matrix((1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16))
 Translation(offset Vector3) Matrix
 	Matrix.Translation(Vector3(1, 2, 3)).Transform(Vector3.Zero) is Vector3(1, 2, 3)
@@ -30,7 +30,7 @@ Cell(row Number, column Number, other Matrix) Number
 	Identity.Cell(1, 1, Identity) is 1
 	Counting.Cell(1, 2, Counting) is 356
 	first = values(row) * other.values(column * 4) + values(4 + row) * other.values(column * 4 + 1)
-	first + values(8 + row) * other.values(column * 4 + 2) + values(LastColumn + row) * other.values(column * 4 + 3)
+	first + values(8 + row) * other.values(column * 4 + 2) + values(lastColumn + row) * other.values(column * 4 + 3)
 Clip(point Vector3) Numbers
 	Moved.Clip(Vector3.One) is (2, 3, 4, 1)
 	for 4
@@ -40,7 +40,7 @@ Transform(point Vector3) Vector3
 	Vector3(Project(0, point), Project(1, point), Project(2, point))
 Project(row Number, point Vector3) Number
 	Moved.Project(3, Vector3.One) is 1
-	values(row) * point.X + values(4 + row) * point.Y + values(8 + row) * point.Z + values(LastColumn + row)
+	values(row) * point.X + values(4 + row) * point.Y + values(8 + row) * point.Z + values(lastColumn + row)
 Axis(column Number) Vector3
 	Moved.Axis(3) is Vector3(1, 2, 3)
 	Vector3(values(column * 4), values(column * 4 + 1), values(column * 4 + 2))

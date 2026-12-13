@@ -17,7 +17,7 @@ constant Mixing = EmitFunction(
 	)
 )
 constant Mixed = WholeNative(WholeStatements(Mixing, 0, WholeTypes(Mixing).Part(0), WholeTypes(Mixing).Part(1), WholeTypes(Mixing).Part(2)))
-constant Painting = WholeStatements(KernelSamples.Lanes, 3, "iiiii", "--", "iiiii")
+constant painting = WholeStatements(KernelSamples.Lanes, 3, "iiiii", "--", "iiiii")
 constant Framing = TypeEntry("Strict/Framing", List(MemberEntry) + MemberEntry("Size", "Strict/Math/Sizing", List(InstructionEntry), false), List(MethodEntry))
 constant Widths = InstructionEntry(InstructionType.FieldLoad, ("Width", "Sizing"), (1, 0, -1))
 constant Framed = WholeNative(
@@ -38,21 +38,21 @@ constant Framed = WholeNative(
 		"ci"
 	)
 )
-constant RedLoaded = "    %t3a0 = llvm.load %r0 : !llvm.ptr -> i64|    %t3z0 = arith.constant 0 : i64|    %t3y0 = arith.constant 255 : i64|    %t3s0 = arith.constant 0 : i64|"
-constant RedClamped = "    %t3l0 = arith.maxsi %t3a0, %t3z0 : i64|    %t3h0 = arith.minsi %t3l0, %t3y0 : i64|    %t3b0 = arith.shli %t3h0, %t3s0 : i64|"
-constant GreenLoaded = "    %t3a1 = llvm.load %r1 : !llvm.ptr -> i64|    %t3z1 = arith.constant 0 : i64|    %t3y1 = arith.constant 255 : i64|    %t3s1 = arith.constant 8 : i64|"
-constant GreenClamped = "    %t3l1 = arith.maxsi %t3a1, %t3z1 : i64|    %t3h1 = arith.minsi %t3l1, %t3y1 : i64|    %t3b1 = arith.shli %t3h1, %t3s1 : i64|"
-constant BlueLoaded = "    %t3a2 = llvm.load %r2 : !llvm.ptr -> i64|    %t3z2 = arith.constant 0 : i64|    %t3y2 = arith.constant 255 : i64|    %t3s2 = arith.constant 16 : i64|"
-constant BlueClamped = "    %t3l2 = arith.maxsi %t3a2, %t3z2 : i64|    %t3h2 = arith.minsi %t3l2, %t3y2 : i64|    %t3b2 = arith.shli %t3h2, %t3s2 : i64|"
-constant LanesJoined = "    %t3o1 = arith.ori %t3b0, %t3b1 : i64|    %t3o2 = arith.ori %t3o1, %t3b2 : i64|    llvm.store %t3o2, %r3 : i64, !llvm.ptr"
-constant Packs = RedLoaded + RedClamped + GreenLoaded + GreenClamped + BlueLoaded + BlueClamped + LanesJoined
-constant GreenShift = "    %t4a = llvm.load %r3 : !llvm.ptr -> i64|    %t4s = arith.constant 8 : i64|    %t4y = arith.constant 255 : i64|"
-constant GreenMasked = "    %t4v = arith.shrui %t4a, %t4s : i64|    %t4m = arith.andi %t4v, %t4y : i64|    llvm.store %t4m, %r4 : i64, !llvm.ptr"
-constant Greened = GreenShift + GreenMasked
-constant Lengthening = WholeNative(WholeStatements(WholeChild.Brightening.function, 4, WholeChild.Types.Part(0), WholeChild.Types.Part(1), WholeChild.Types.Part(2)))
+constant redLoaded = "    %t3a0 = llvm.load %r0 : !llvm.ptr -> i64|    %t3z0 = arith.constant 0 : i64|    %t3y0 = arith.constant 255 : i64|    %t3s0 = arith.constant 0 : i64|"
+constant redClamped = "    %t3l0 = arith.maxsi %t3a0, %t3z0 : i64|    %t3h0 = arith.minsi %t3l0, %t3y0 : i64|    %t3b0 = arith.shli %t3h0, %t3s0 : i64|"
+constant greenLoaded = "    %t3a1 = llvm.load %r1 : !llvm.ptr -> i64|    %t3z1 = arith.constant 0 : i64|    %t3y1 = arith.constant 255 : i64|    %t3s1 = arith.constant 8 : i64|"
+constant greenClamped = "    %t3l1 = arith.maxsi %t3a1, %t3z1 : i64|    %t3h1 = arith.minsi %t3l1, %t3y1 : i64|    %t3b1 = arith.shli %t3h1, %t3s1 : i64|"
+constant blueLoaded = "    %t3a2 = llvm.load %r2 : !llvm.ptr -> i64|    %t3z2 = arith.constant 0 : i64|    %t3y2 = arith.constant 255 : i64|    %t3s2 = arith.constant 16 : i64|"
+constant blueClamped = "    %t3l2 = arith.maxsi %t3a2, %t3z2 : i64|    %t3h2 = arith.minsi %t3l2, %t3y2 : i64|    %t3b2 = arith.shli %t3h2, %t3s2 : i64|"
+constant lanesJoined = "    %t3o1 = arith.ori %t3b0, %t3b1 : i64|    %t3o2 = arith.ori %t3o1, %t3b2 : i64|    llvm.store %t3o2, %r3 : i64, !llvm.ptr"
+constant packs = redLoaded + redClamped + greenLoaded + greenClamped + blueLoaded + blueClamped + lanesJoined
+constant greenShift = "    %t4a = llvm.load %r3 : !llvm.ptr -> i64|    %t4s = arith.constant 8 : i64|    %t4y = arith.constant 255 : i64|"
+constant greenMasked = "    %t4v = arith.shrui %t4a, %t4s : i64|    %t4m = arith.andi %t4v, %t4y : i64|    llvm.store %t4m, %r4 : i64, !llvm.ptr"
+constant greened = greenShift + greenMasked
+constant lengthening = WholeNative(WholeStatements(WholeChild.Brightening.function, 4, WholeChild.Types.Part(0), WholeChild.Types.Part(1), WholeChild.Types.Part(2)))
 constant Flooring = InstructionEntry.Invoke(0, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0)
 Emit(entry InstructionEntry) Texts
-	WholeNative(Painting).Build(WholeTypes.Byted(3)) is WholeNative(Painting).Copy(WholeTypes.Byted(3))
+	WholeNative(painting).Build(WholeTypes.Byted(3)) is WholeNative(painting).Copy(WholeTypes.Byted(3))
 	Floor.Emit(WholeTypes.Halves(3)).Last is "    llvm.store %t3a, %r3 : i64, !llvm.ptr"
 	WholeNative(WholeStatements.Halving.At(1)).Emit(WholeCall.Twice.instructions(1)).Length is 0
 	decoder = PayloadDecoder(entry)
@@ -64,9 +64,9 @@ Emit(entry InstructionEntry) Texts
 		return Build(entry)
 	decoder.Text(1) is "Strict/Number" and decoder.Text(2) is "Floor" then EmitFloor(entry) else List(Text)
 EmitLength(entry InstructionEntry) Texts
-	Lengthening.EmitLength(WholeChild.Lengths(4))(0) is "    %t4c = llvm.load %v_pixels_length : !llvm.ptr -> i64"
-	Lengthening.EmitLength(WholeChild.Lengths(4))(1) is "    llvm.store %t4c, %r2 : i64, !llvm.ptr"
-	Lengthening.Emit(WholeChild.Lengths(4)) is Lengthening.EmitLength(WholeChild.Lengths(4))
+	lengthening.EmitLength(WholeChild.Lengths(4))(0) is "    %t4c = llvm.load %v_pixels_length : !llvm.ptr -> i64"
+	lengthening.EmitLength(WholeChild.Lengths(4))(1) is "    llvm.store %t4c, %r2 : i64, !llvm.ptr"
+	lengthening.Emit(WholeChild.Lengths(4)) is lengthening.EmitLength(WholeChild.Lengths(4))
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Text", "Floor", "Strict/Number"), List(Number), 0)).Length is 0
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Number", "Round", "Strict/Number"), List(Number), 0)).Length is 0
 	Floor.EmitLength(WholeTypes.Halves(3)).Length is 0
@@ -78,9 +78,9 @@ EmitLength(entry InstructionEntry) Texts
 Copy(entry InstructionEntry) Texts
 	Mixed.Copy(Flooring)(2) is "    llvm.store %t0a, %r0i : i64, !llvm.ptr"
 	WholeNative(WholeStatements.Halving.At(1)).Constant(WholeTypes.Halves(1)).Last.EndsWith("i64, !llvm.ptr")
-	Text.Combine(WholeNative(Painting).Pack(KernelSamples.Made, "Rgb"), "|") is Packs
-	WholeNative(Painting).Lane(ByteLanes.Tinted, "alpha", 3)(0) is "    %t3a3 = arith.constant 255 : i64"
-	Text.Combine(WholeNative(Painting.At(4)).Read(KernelSamples.Greens), "|") is Greened
+	Text.Combine(WholeNative(painting).Pack(KernelSamples.Made, "Rgb"), "|") is packs
+	WholeNative(painting).Lane(ByteLanes.Tinted, "alpha", 3)(0) is "    %t3a3 = arith.constant 255 : i64"
+	Text.Combine(WholeNative(painting.At(4)).Read(KernelSamples.Greens), "|") is greened
 	Text.Combine(Framed.Half(InstructionEntry(InstructionType.FieldLoad, ("Height", "Sizing"), (1, 0, -1)))).Length is 293
 	Framed.Read(Widths) is Framed.Half(Widths)
 	Framed.Half(Widths)(1) is "    %t1s = arith.constant 0 : i64"
@@ -100,20 +100,20 @@ EmitFloor(entry InstructionEntry) Texts
 	converted = WholeValues(statements.position).Convert(statements.Temp("f"), "f", "i", statements.Temp("c"))
 	statements.Load("a", source, "f") + floored + converted + statements.Store("c", "i", entry.payload(0))
 Build(entry InstructionEntry) Texts
-	WholeNative(Painting).Emit(KernelSamples.Made) is WholeNative(Painting).Build(KernelSamples.Made)
+	WholeNative(painting).Emit(KernelSamples.Made) is WholeNative(painting).Build(KernelSamples.Made)
 	Sizing.Read(WholeInstance.Sizing.instructions(1)) is Sizing.Member(WholeInstance.Sizing.instructions(1))
 	Sizing.Member(WholeInstance.Sizing.instructions(1))(1) is "    llvm.store %t1c, %r1p : !llvm.ptr, !llvm.ptr"
 	Sizing.Member(WholeInstance.Sizing.instructions(1))(0).StartsWith("    %t1c = ")
 	Mixed.Emit(Flooring) is Mixed.EmitFloor(Flooring)
 	Mixed.EmitFloor(Flooring)(3) is "    llvm.store %t0c, %r0i : i64, !llvm.ptr"
-	WholeNative(Painting).Build(KernelSamples.Made).Last is "    llvm.store %t3o2, %r3 : i64, !llvm.ptr"
+	WholeNative(painting).Build(KernelSamples.Made).Last is "    llvm.store %t3o2, %r3 : i64, !llvm.ptr"
 	typeName = PayloadDecoder(entry).Text(1)
 	if Layout(statements.function).IsByte(typeName)
 		return Copy(entry)
 	KindShapes(statements.function).IsPacked(typeName) then Pack(entry, typeName) else List(Text)
 Pack(entry InstructionEntry, typeName Text) Texts
 	Mixed.Emit(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0)).Length is 3
-	WholeNative(Painting).Pack(KernelSamples.Made, "Rgb")(1) is "    %t3z0 = arith.constant 0 : i64"
+	WholeNative(painting).Pack(KernelSamples.Made, "Rgb")(1) is "    %t3z0 = arith.constant 0 : i64"
 	members = KindShapes(statements.function).LaneNames(typeName)
 	values = WholeValues(statements.position)
 	mutable lines = List(Text)
@@ -124,7 +124,7 @@ Pack(entry InstructionEntry, typeName Text) Texts
 		lines = lines + values.Line("o" + value, "arith.ori " + previous + ", " + statements.Temp("b" + value) + " : i64")
 	lines + statements.Store("o" + (members.Length - 1), "i", entry.payload(0))
 Lane(entry InstructionEntry, name Text, lane Number) Texts
-	WholeNative(Painting).Lane(KernelSamples.Made, "green", 1).Last is "    %t3b1 = arith.shli %t3h1, %t3s1 : i64"
+	WholeNative(painting).Lane(KernelSamples.Made, "green", 1).Last is "    %t3b1 = arith.shli %t3h1, %t3s1 : i64"
 	values = WholeValues(statements.position)
 	lanes = ByteLanes(statements.function, statements.position)
 	passed = lanes.Pass(entry, name)
@@ -137,7 +137,7 @@ Lane(entry InstructionEntry, name Text, lane Number) Texts
 	high = statements.Operation("h" + lane, "arith.minsi", "l" + lane, "y" + lane)
 	loaded + bounds + low + high + statements.Operation("b" + lane, "arith.shli", "h" + lane, "s" + lane)
 Read(entry InstructionEntry) Texts
-	WholeNative(Painting.At(4)).Read(KernelSamples.Greens).Last is "    llvm.store %t4m, %r4 : i64, !llvm.ptr"
+	WholeNative(painting.At(4)).Read(KernelSamples.Greens).Last is "    llvm.store %t4m, %r4 : i64, !llvm.ptr"
 	if KindShapes(statements.function).IsCoupled(entry.texts(1))
 		return Half(entry)
 	if WholeInstance(statements.function).IsInstance(entry.texts(1))

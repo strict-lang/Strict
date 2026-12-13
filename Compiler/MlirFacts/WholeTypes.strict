@@ -1,18 +1,28 @@
 has function EmitFunction
-constant NumberHalved = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)))
-constant FloorReturned = (InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Return(3))
-constant Halves = NumberHalved + FloorReturned
+constant numberHalved = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)))
+constant floorReturned = (InstructionEntry.Invoke(3, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Return(3))
+constant Halves = numberHalved + floorReturned
 constant Halved = MethodEntry("Halved", List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false), "Strict/Number", Halves)
 constant Halving = WholeTypes(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, Halved))
 constant Row = WholeTypes(KernelSamples.Row)
-constant Byted = NumberHalved + InstructionEntry.Invoke(3, ("Strict/Byte", "from", "Strict/Byte", "number"), List(Number) + 2, -1)
+constant Byted = numberHalved + InstructionEntry.Invoke(3, ("Strict/Byte", "from", "Strict/Byte", "number"), List(Number) + 2, -1)
 constant Byting = WholeTypes(EmitFunction(Halving.function.types, EmitFunction.Shape, MethodEntry("Byted", Halved.parameters, "Strict/Byte", Byted + InstructionEntry.Return(3))))
-constant DivisionReturned = (InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)), InstructionEntry.Return(3))
-constant Shadowing = KernelSamples.Calls.Slice(0, 3) + InstructionEntry.Binary(InstructionType.Add, (2, 0, 3)) + DivisionReturned
-constant Shadowed = WholeTypes(EmitFunction(KernelSamples.Called.types, KernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", Shadowing)))
-constant Reused = WholeTypes(EmitFunction(KernelSamples.Called.types, KernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", KernelSamples.Calls.Slice(0, 4) + DivisionReturned)))
-constant HalfStored = Shadowed.function.method.instructions.Slice(0, 5) + MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0.5), "half") + InstructionEntry.Return(2)
-constant Divided = WholeTypes(EmitFunction(Shadowed.function, method = MethodEntry(Shadowed.function.method, instructions = HalfStored)))
+constant divisionReturned = (InstructionEntry.Binary(InstructionType.Divide, (0, 1, 2)), InstructionEntry.Return(3))
+constant Shadowed = WholeTypes(
+	EmitFunction(
+		KernelSamples.Called.types,
+		KernelSamples.Halves,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"Strict/Number",
+			KernelSamples.Calls.Slice(0, 3) + InstructionEntry.Binary(InstructionType.Add, (2, 0, 3)) + divisionReturned
+		)
+	)
+)
+constant Reused = WholeTypes(EmitFunction(KernelSamples.Called.types, KernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", KernelSamples.Calls.Slice(0, 4) + divisionReturned)))
+constant halfStored = Shadowed.function.method.instructions.Slice(0, 5) + MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0.5), "half") + InstructionEntry.Return(2)
+constant Divided = WholeTypes(EmitFunction(Shadowed.function, method = MethodEntry(Shadowed.function.method, instructions = halfStored)))
 Part(number Number) Text
 	Halving.Natural(0, "iiii", "iif", "") is "f"
 	Divided.Initial is "----|-i-|"

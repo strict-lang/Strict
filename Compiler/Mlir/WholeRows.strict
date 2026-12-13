@@ -3,13 +3,13 @@ has row Number
 constant Picking = WholeRows(WholeKernel.Measure.Callee, 1)
 constant Types = WholeTypes(WholeKernel.Measure.Callee)
 constant Extras = ("%rx", "%ry", "%rw")
-constant RelayArguments = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "board"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "pixel"))
-constant RelayCall = (InstructionEntry.Invoke(2, ("Strict/Board", "Picked", "Strict/Rgb", "board", "pixel"), (0, 1), -1), InstructionEntry.Return(2))
-constant Relays = RelayArguments + RelayCall
-constant RelayedCall = "_whole_row1(%failed, %t2a0, %t2a1, %t2a2, %t2a3, %t2a4)"
-constant Relay = EmitFunction(WholeKernel.Measure.function.types, WholeKernel.Measured, MethodEntry("Relay", WholeKernel.Picked.parameters, "Strict/Rgb", Relays))
-constant Relaying = WholeRows(Relay, 1)
-constant Relayed = WholeStatements(Relay, 2, WholeTypes(Relay).Part(0), WholeTypes(Relay).Part(1), WholeTypes(Relay).Part(2))
+constant relayArguments = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "board"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "pixel"))
+constant relayCall = (InstructionEntry.Invoke(2, ("Strict/Board", "Picked", "Strict/Rgb", "board", "pixel"), (0, 1), -1), InstructionEntry.Return(2))
+constant relays = relayArguments + relayCall
+constant relayedCall = "_whole_row1(%failed, %t2a0, %t2a1, %t2a2, %t2a3, %t2a4)"
+constant Relay = EmitFunction(WholeKernel.Measure.function.types, WholeKernel.Measured, MethodEntry("Relay", WholeKernel.Picked.parameters, "Strict/Rgb", relays))
+constant relaying = WholeRows(Relay, 1)
+constant relayed = WholeStatements(Relay, 2, WholeTypes(Relay).Part(0), WholeTypes(Relay).Part(1), WholeTypes(Relay).Part(2))
 constant Wrapping = WholeStatements(WholeKernel.Measure.Callee, 7, Types.Part(0), Types.Part(1), Types.Part(2))
 IsRowed Boolean
 	Picking.IsRowed
@@ -69,7 +69,7 @@ Branches(statements WholeStatements, isModulo Boolean, divisor Text) Texts
 	division = ("  " + label + "divide:", divided, joined + quotient + " : i64)") + rowed
 	(compared, branch) + division + ("  " + label + "rowed(" + statements.Temp("c") + ": i64):")
 Call(statements WholeStatements, entry InstructionEntry, passed Number) Texts
-	Text.Combine(Relaying.Call(Relayed, Relays(2), 1)).IndexOf(RelayedCall) > 0
+	Text.Combine(relaying.Call(relayed, relays(2), 1)).IndexOf(relayedCall) > 0
 	callee = WholeFunction(function).Callee(entry)
 	kinds = WholeFunction(callee).Kinds
 	values = WholeValues(statements.position)

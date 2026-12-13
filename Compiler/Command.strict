@@ -1,39 +1,39 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
 constant Version = "1.0"
 constant Commands = ("build", "test", "check", "update", "format", "suggest")
-constant QuietSeconds = 5
+constant quietSeconds = 5
 constant Informing = ("version", "--version", "help", "--help")
-constant RunHelp = List(Text) + "strict <file or Type> [arguments]  run the program natively (built first when outdated); a type without Run runs its native tests, not again while they passed and nothing changed"
-constant CodeHelp = ("strict run -c <code> [arguments]  run these lines on the Strict VM (short: strict -c <code>)", "strict run <file.strict> [args]   run a single .strict script file on the Strict VM")
-constant BuildHelp = ("strict build <file or Type>  compile a native executable without running tests (Name.test without Run)", "strict build [platform]    build the program named like this folder (in FractalZoomer/: FractalZoomer.strict)")
-constant PlatformHelp = ("strict build <file> linux  also the Linux executable (on Windows through WSL)", "strict build <file> web  build Name.html, .js and .wasm for the browser (Emscripten in Tools/emsdk)")
-constant EditHelp = "strict build <file> web edit  faster web build to try an edit (no wasm-opt, no Closure), publish with web"
-constant AppHelp = ("strict build <file> android  build an arm64-v8a shared library and stage Release/Android (Android NDK)", "strict build <file> ios    build an arm64 iOS static archive and stage Release/iOS (native packages need Xcode)")
-constant BuildModeHelp = ("strict build <file> library  build a shared library of its public methods and a C# binding", "strict build <file> fast   quick build for this computer, GPU loops run on the CPU (not for NeuralNetworks or games)")
-constant TestHelp = ("strict test <file>         run the inline tests of every method on the Strict VM", "strict test <file> native  build and run its native tests explicitly")
-constant TestInputHelp = ("strict test <folder> --no-recursive  test only files directly in folder", "strict test <file> -       test the source read from standard input as <file>, nothing is written")
-constant LinesHelp = List(Text) + "strict test <file> lines   run them natively and print how often and how long each line ran (a folder: one build)"
-constant ValuesHelp = List(Text) + "strict test <file> values  run them on the Strict VM and print how often each line ran and the value it set"
-constant FullHelp = ("strict test <folder> full  remove its obj/ folders, then retest everything with Slow tests and all mutants", "strict build <file> full   remove the obj/ folders of its folder, then build everything again")
-constant SourceHelp = ("strict check <folder>      validate the .strict files: type rules, unused members, limits", "strict format <file>       print the file in its canonical form, each method body as the parser reads it")
-constant MaintenanceHelp = ("strict update <folder>     refresh the packages copied into the folder (.origin) from their clone or GitHub", "strict version             show the version number and when this strict executable was built")
-constant SuggestHelp = List(Text) + "strict suggest <file> <method>  print bodies passing its tests; add - to read unsaved source"
+constant runHelp = List(Text) + "strict <file or Type> [arguments]  run the program natively (built first when outdated); a type without Run runs its native tests, not again while they passed and nothing changed"
+constant codeHelp = ("strict run -c <code> [arguments]  run these lines on the Strict VM (short: strict -c <code>)", "strict run <file.strict> [args]   run a single .strict script file on the Strict VM")
+constant buildHelp = ("strict build <file or Type>  compile a native executable without running tests (Name.test without Run)", "strict build [platform]    build the program named like this folder (in FractalZoomer/: FractalZoomer.strict)")
+constant platformHelp = ("strict build <file> linux  also the Linux executable (on Windows through WSL)", "strict build <file> web  build Name.html, .js and .wasm for the browser (Emscripten in Tools/emsdk)")
+constant editHelp = "strict build <file> web edit  faster web build to try an edit (no wasm-opt, no Closure), publish with web"
+constant appHelp = ("strict build <file> android  build an arm64-v8a shared library and stage Release/Android (Android NDK)", "strict build <file> ios    build an arm64 iOS static archive and stage Release/iOS (native packages need Xcode)")
+constant buildModeHelp = ("strict build <file> library  build a shared library of its public methods and a C# binding", "strict build <file> fast   quick build for this computer, GPU loops run on the CPU (not for NeuralNetworks or games)")
+constant testHelp = ("strict test <file>         run the inline tests of every method on the Strict VM", "strict test <file> native  build and run its native tests explicitly")
+constant testInputHelp = ("strict test <folder> --no-recursive  test only files directly in folder", "strict test <file> -       test the source read from standard input as <file>, nothing is written")
+constant linesHelp = List(Text) + "strict test <file> lines   run them natively and print how often and how long each line ran (a folder: one build)"
+constant valuesHelp = List(Text) + "strict test <file> values  run them on the Strict VM and print how often each line ran and the value it set"
+constant fullHelp = ("strict test <folder> full  remove its obj/ folders, then retest everything with Slow tests and all mutants", "strict build <file> full   remove the obj/ folders of its folder, then build everything again")
+constant sourceHelp = ("strict check <folder>      validate the .strict files: type rules, unused members, limits", "strict format <file>       print the file in its canonical form, each method body as the parser reads it")
+constant maintenanceHelp = ("strict update <folder>     refresh the packages copied into the folder (.origin) from their clone or GitHub", "strict version             show the version number and when this strict executable was built")
+constant suggestHelp = List(Text) + "strict suggest <file> <method>  print bodies passing its tests; add - to read unsaved source"
 constant Entry = "Compiler/Strict.strict"
-constant Help = RunHelp + CodeHelp + BuildHelp + PlatformHelp + EditHelp + AppHelp + BuildModeHelp + TestHelp + TestInputHelp + LinesHelp + ValuesHelp + FullHelp + SourceHelp + MaintenanceHelp + SuggestHelp
-constant FirstTraceLines = 3
-constant LastTraceLines = 3
+constant Help = runHelp + codeHelp + buildHelp + platformHelp + editHelp + appHelp + buildModeHelp + testHelp + testInputHelp + linesHelp + valuesHelp + fullHelp + sourceHelp + maintenanceHelp + suggestHelp
+constant firstTraceLines = 3
+constant lastTraceLines = 3
 constant Lowered = ("a.strict", Directory.Current.Lower)
-constant Cased = "a root written in other letter case is the same folder only on Windows"
-constant LongTrace = "Error: A\n\t1\n\t2\n\t3\n\t4\n\t5\n\t6\n\tat Strict.Logged in Strict.strict:line 66"
+constant cased = "a root written in other letter case is the same folder only on Windows"
+constant longTrace = "Error: A\n\t1\n\t2\n\t3\n\t4\n\t5\n\t6\n\tat Strict.Logged in Strict.strict:line 66"
 Shorten(trace Text) Text
 	Command.Shorten("Error: A\n\t1") is "Error: A\n\t1"
-	Command.Shorten(LongTrace) is "Error: A\n\t1\n\t2\n\t... (skipped 1 lines)\n\t4\n\t5\n\t6"
+	Command.Shorten(longTrace) is "Error: A\n\t1\n\t2\n\t... (skipped 1 lines)\n\t4\n\t5\n\t6"
 	logged = trace.LastIndexOf("\n\tat Strict.Logged ")
 	lines = (logged < 0 then trace else trace.Substring(0, logged)).Split("\n")
-	if lines.Length <= FirstTraceLines + LastTraceLines
+	if lines.Length <= firstTraceLines + lastTraceLines
 		return Text.Combine(lines, "\n")
-	gap = "\t... (skipped " + (lines.Length - FirstTraceLines - LastTraceLines) + " lines)"
-	Text.Combine(lines.Slice(0, FirstTraceLines) + gap + lines.Slice(lines.Length - LastTraceLines, LastTraceLines), "\n")
+	gap = "\t... (skipped " + (lines.Length - firstTraceLines - lastTraceLines) + " lines)"
+	Text.Combine(lines.Slice(0, firstTraceLines) + gap + lines.Slice(lines.Length - lastTraceLines, lastTraceLines), "\n")
 Clean(rest Texts) Texts slow
 	Command.Clean(("obj/output/Clean/A.strict", ".", "full")).Last is "full"
 	if "full" is not in rest
@@ -65,7 +65,7 @@ Root(arguments Texts) Texts slow
 	Command.Root(("a.strict", ".")) is ("a.strict", ".")
 	Command.Root(("a.strict", Directory.Current)) is ("a.strict", ".")
 	Command.Root(("a.strict", Directory.Current + "/")) is ("a.strict", ".")
-	Process.OperatingSystem is not "Windows" and Skipped.IsLogged(Cased) or Command.Root(Lowered) is ("a.strict", ".")
+	Process.OperatingSystem is not "Windows" and Skipped.IsLogged(cased) or Command.Root(Lowered) is ("a.strict", ".")
 	Command.Root(("a.strict", "./Math/..")) is ("a.strict", ".")
 	Command.Root(("a.strict", "Compiler")) is ("a.strict", ".", "Compiler")
 	Command.Root(("a.strict", "5")) is ("a.strict", ".", "5")
@@ -164,7 +164,7 @@ Prepare(rest Texts) Number slow
 		logger.Log(before + captured)
 	built
 Retest(rest Texts) Number slow
-	quietUntil = Process.Elapsed + QuietSeconds
+	quietUntil = Process.Elapsed + quietSeconds
 	tested = Execute("", quietUntil = quietUntil).Test(rest(0), rest(1))
 	if tested is 0 and Process.Elapsed >= quietUntil
 		logger.Log(Execute.Summary(0, rest(0), false, 0, 0, SlowTests.CountFirst(Execute.Load(rest(0), rest(1)))))

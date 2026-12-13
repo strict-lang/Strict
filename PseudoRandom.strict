@@ -1,14 +1,14 @@
 mutable high Number
 mutable low Number = 521288629
-constant LowMultiplier = 18000
-constant HighMultiplier = 36969
+constant lowMultiplier = 18000
+constant highMultiplier = 36969
 constant HalfRange = 65536
 constant UnitScale = 0.0000000002328306435454494
 Next Number
 	PseudoRandom(1).Next is 2697938338
 	PseudoRandom(1).Skip(3) is 3019139328
-	low = LowMultiplier * (low % HalfRange) + (low / HalfRange).Floor
-	high = HighMultiplier * (high % HalfRange) + (high / HalfRange).Floor
+	low = lowMultiplier * (low % HalfRange) + (low / HalfRange).Floor
+	high = highMultiplier * (high % HalfRange) + (high / HalfRange).Floor
 	(high * HalfRange + low) % HashCode.UnsignedRange
 Forked PseudoRandom
 	PseudoRandom(1).Forked.Next is not PseudoRandom(1).Next

@@ -1,21 +1,21 @@
 has cached Dictionary(Text, Number) = Dictionary(Text, Number)
 constant EmptyPart = "obj/output/EmptyPart"
-constant StampDir = "obj/output/StampFolder"
-constant SmellyFile = "obj/CheckAndTest/Smelly.strict"
-constant SmellyBin = "obj/CheckAndTest/obj/Smelly.strictbinary"
-constant RefuseDir = "obj/output/KeyRefuse"
-constant RefuseEmpty = RefuseDir + "/Empty"
-constant RefuseReached = RefuseDir + "/Sub/Reached.strict"
-constant RefuseUnreached = RefuseDir + "/Unreached.strict"
-constant RefuseAdded = RefuseDir + "/Added.strict"
-constant RefuseStamp = RefuseDir + "/Sub/obj/Reached.strict.validated"
+constant stampDir = "obj/output/StampFolder"
+constant smellyFile = "obj/CheckAndTest/Smelly.strict"
+constant smellyBin = "obj/CheckAndTest/obj/Smelly.strictbinary"
+constant refuseDir = "obj/output/KeyRefuse"
+constant refuseEmpty = refuseDir + "/Empty"
+constant refuseReached = refuseDir + "/Sub/Reached.strict"
+constant refuseUnreached = refuseDir + "/Unreached.strict"
+constant refuseAdded = refuseDir + "/Added.strict"
+constant refuseStamp = refuseDir + "/Sub/obj/Reached.strict.validated"
 constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("Looped", "\tLooped") + Inlines.Evicted.lines + BaseCalls.Larger.lines + NotFoundResults.Searching.lines + Writes.Saving.lines
-constant Faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
-constant Found = ValidateCheck.CheckFile("Web/WebA.strict", Faulty, List(Text), false) to Text
+constant faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
+constant Found = ValidateCheck.CheckFile("Web/WebA.strict", faulty, List(Text), false) to Text
 Run(folder Text, root Text) Number slow
 	Directory.Create("obj/CheckAndTest") is not Error
-	File(SmellyBin).Exists is false or File(SmellyBin).Delete is not Error
-	File(SmellyFile).Write("Add(x Number) Number\n\tSmelly.Add(2) is 18\n\tx + 15") is not Error
+	File(smellyBin).Exists is false or File(smellyBin).Delete is not Error
+	File(smellyFile).Write("Add(x Number) Number\n\tSmelly.Add(2) is 18\n\tx + 15") is not Error
 	ValidateCheck.Run("obj/CheckAndTest", ".") is 2
 	parts = Parts(folder)
 	isSingle = folder.EndsWith(".strict") or parts.Length is 1 and Files(parts.First).Length <= 1
@@ -46,8 +46,8 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	File("obj/output/StampSingle/obj/Good.strict.validated").Write("stale") is not Error
 	ValidateCheck.Validate("obj/output/StampSingle/Good.strict", ".", List(Text)) is 0
 	File("obj/output/StampSingle/obj/Good.strict.validated").ReadText is not "stale"
-	Directory.Create(StampDir) is not Error and File(StampDir + "/First.strict").Write("Run\n\t1") is not Error
-	File(StampDir + "/Second.strict").Write("has number\nGo Number\n\t1") is not Error
+	Directory.Create(stampDir) is not Error and File(stampDir + "/First.strict").Write("Run\n\t1") is not Error
+	File(stampDir + "/Second.strict").Write("has number\nGo Number\n\t1") is not Error
 	isFile = folder.EndsWith(".strict")
 	key = Key(folder, root, mutations, sources, found)
 	stamp = File(isFile then BuildOutput.Intermediate(folder) + ".validated" else folder + "/obj/Validated.stamp")
@@ -60,11 +60,11 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	limit + ValidateCheck(map).Fresh(folder, root, mutations, key)
 Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Fresh(EmptyPart, ".", List(Text), "key") is 0
-	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0 and File(StampDir + "/obj/First.strict.validated").Exists
-	File(StampDir + "/obj/Validated.stamp").Delete is not Error
-	File(StampDir + "/obj/First.strict.validated").Write("stale") is not Error
-	ValidateCheck.Validate(StampDir, ".", List(Text)) is 0
-	File(StampDir + "/obj/First.strict.validated").ReadText is not "stale"
+	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0 and File(stampDir + "/obj/First.strict.validated").Exists
+	File(stampDir + "/obj/Validated.stamp").Delete is not Error
+	File(stampDir + "/obj/First.strict.validated").Write("stale") is not Error
+	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0
+	File(stampDir + "/obj/First.strict.validated").ReadText is not "stale"
 	files = at.EndsWith(".strict") then List(Text) else Files(at)
 	mutable stale = files.Length > 1 then Stale(at, files, key) else List(Text)
 	for stale.Length > 0 then List(Text) else files
@@ -76,8 +76,8 @@ Fresh(at Text, root Text, rules Texts, key Text) Number slow
 		WriteStamp(value, value is at then key else Key(value, root, rules, SourceFiles(root)))
 	found
 Stale(at Text, files Texts, key Text) Texts slow
-	ValidateCheck.Stale(StampDir, Files(StampDir), "strict.exe|0").Length is 0
-	ValidateCheck.Stale(StampDir, Files(StampDir), StampDir + "/First.strict|999").Length is 1
+	ValidateCheck.Stale(stampDir, Files(stampDir), "strict.exe|0").Length is 0
+	ValidateCheck.Stale(stampDir, Files(stampDir), stampDir + "/First.strict|999").Length is 1
 	prev = File(at + "/obj/Validated.stamp")
 	diff = prev.Exists then key.Split("\n") - prev.ReadLines else List(Text)
 	mutable names = List(Mutable(Text))
@@ -90,40 +90,40 @@ Stale(at Text, files Texts, key Text) Texts slow
 			value
 WriteStamp(path Text, key Text) slow
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.WriteStamp(EmptyPart, "key") is not Error
-	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
-	File(RefuseUnreached).Exists is false or File(RefuseUnreached).Delete is not Error
-	File(RefuseAdded).Write("has c") is not Error
-	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
-	File(RefuseAdded).Rename(RefuseUnreached) is not Error
-	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
-	File(RefuseUnreached).Delete is not Error
+	Directory.Create(refuseEmpty) is not Error and Directory.Create(refuseDir + "/Sub/obj") is not Error
+	File(refuseUnreached).Exists is false or File(refuseUnreached).Delete is not Error
+	File(refuseAdded).Write("has c") is not Error
+	File(refuseStamp).Write(ValidateCheck.Key(refuseEmpty, refuseDir, List(Text))) is not Error
+	File(refuseAdded).Rename(refuseUnreached) is not Error
+	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
+	File(refuseUnreached).Delete is not Error
 	stamp = path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ".validated" else path + "/obj/Validated.stamp"
 	Directory.Create(Path(stamp).PathOnly.text)
 	File(stamp).Write(key)
 Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Text slow
 	ValidateCheck.Key("Examples/LinkChain", ".", List(Text)).IndexOf("LinkChain.strict|") > 0
-	Directory.Create(RefuseEmpty) is not Error and Directory.Create(RefuseDir + "/Sub/obj") is not Error
-	File(RefuseUnreached).Write("has a") is not Error
-	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
-	File(RefuseUnreached).Write("has b") is not Error
-	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is File(RefuseStamp).ReadText
-	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text) + "Rule") is not File(RefuseStamp).ReadText
-	File(RefuseUnreached).Delete is not Error
-	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	Directory.Create(refuseEmpty) is not Error and Directory.Create(refuseDir + "/Sub/obj") is not Error
+	File(refuseUnreached).Write("has a") is not Error
+	File(refuseStamp).Write(ValidateCheck.Key(refuseEmpty, refuseDir, List(Text))) is not Error
+	File(refuseUnreached).Write("has b") is not Error
+	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is File(refuseStamp).ReadText
+	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text) + "Rule") is not File(refuseStamp).ReadText
+	File(refuseUnreached).Delete is not Error
+	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	files = Files(folder)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files))
 	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, "*.strict") - reached) + mutations)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
-	Directory.Create(RefuseDir + "/Sub/obj") is not Error and File(RefuseReached).Write("Run\n\t2") is not Error
-	File(RefuseStamp).Write(ValidateCheck.Key(RefuseReached, RefuseDir, List(Text))) is not Error
-	File(RefuseReached).Write("Run\n\t3") is not Error
-	ValidateCheck.Key(RefuseReached, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
-	Directory.Create(RefuseEmpty) is not Error
-	File(RefuseAdded).Exists is false or File(RefuseAdded).Delete is not Error
-	File(RefuseStamp).Write(ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text))) is not Error
-	File(RefuseAdded).Write("has c") is not Error
-	ValidateCheck.Key(RefuseEmpty, RefuseDir, List(Text)) is not File(RefuseStamp).ReadText
+	Directory.Create(refuseDir + "/Sub/obj") is not Error and File(refuseReached).Write("Run\n\t2") is not Error
+	File(refuseStamp).Write(ValidateCheck.Key(refuseReached, refuseDir, List(Text))) is not Error
+	File(refuseReached).Write("Run\n\t3") is not Error
+	ValidateCheck.Key(refuseReached, refuseDir, List(Text)) is not File(refuseStamp).ReadText
+	Directory.Create(refuseEmpty) is not Error
+	File(refuseAdded).Exists is false or File(refuseAdded).Delete is not Error
+	File(refuseStamp).Write(ValidateCheck.Key(refuseEmpty, refuseDir, List(Text))) is not Error
+	File(refuseAdded).Write("has c") is not Error
+	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	compiler = "validators|" + ValidatorStamp.Current
 	mutable lines = List(Mutable(Text)) + compiler
 	for paths

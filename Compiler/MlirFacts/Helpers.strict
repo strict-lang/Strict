@@ -2,10 +2,10 @@ has function EmitFunction
 has position Number
 constant LengthCall = InstructionEntry.Invoke(1, ("Strict/Text", "Length", "Strict/Number"), List(Number), 0)
 constant Search = InstructionEntry.Invoke(2, ("Strict/Text", "IndexOf", "Strict/Number", "text"), 1, 0)
-constant TextNames = ("StartsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Combine", "Bytes", "Utf8")
-constant TextSearchHelpers = ("strict_text_starts", "strict_text_index", "strict_text_last_index", "strict_text_substring")
-constant TextChangeHelpers = ("strict_text_upper", "strict_text_lower", "strict_text_capitalize", "strict_text_trim", "strict_text_trim_start", "strict_text_trim_end", "strict_text_combine", "strict_text_as_bytes", "strict_text_utf8")
-constant TextHelpers = TextSearchHelpers + TextChangeHelpers
+constant textNames = ("StartsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Combine", "Bytes", "Utf8")
+constant textSearchHelpers = ("strict_text_starts", "strict_text_index", "strict_text_last_index", "strict_text_substring")
+constant textChangeHelpers = ("strict_text_upper", "strict_text_lower", "strict_text_capitalize", "strict_text_trim", "strict_text_trim_start", "strict_text_trim_end", "strict_text_combine", "strict_text_as_bytes", "strict_text_utf8")
+constant textHelpers = textSearchHelpers + textChangeHelpers
 constant Named = TypeEntry("Strict/Named", (MemberEntry("name", "Strict/Text", List(InstructionEntry), false), MemberEntry.LoggerMember), List(MethodEntry))
 constant Texts = EmitFunction(List(TypeEntry), Named, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "ab"), LengthCall, Search)))
 constant Listing = Helpers(Texts, 1)
@@ -151,8 +151,8 @@ TextHelper(name Text) Text
 	Helpers(Texts, 1).TextHelper("Split") is ""
 	Helpers(Texts, 1).TextHelper("Combine") is "strict_text_combine"
 	Helpers(Texts, 1).TextHelper("Bytes") is "strict_text_as_bytes"
-	found = TextNames.Index(name)
-	found < 0 then "" else TextHelpers(found)
+	found = textNames.Index(name)
+	found < 0 then "" else textHelpers(found)
 NativeHelper(entry InstructionEntry, decoder PayloadDecoder) Text
 	Helpers(Calls.Shapes, 2).NativeHelper(Calls.Area, PayloadDecoder(Calls.Area)) is ""
 	Helpers(Calls.Unvalidated, 2).NativeHelper(Calls.Validating, PayloadDecoder(Calls.Validating)) is ""

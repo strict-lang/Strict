@@ -1,8 +1,8 @@
 has line Text
 has isKernel Boolean
-constant InstructionFlags = ("nuw", "nsw", "exact", "disjoint", "samesign", "nneg", "inbounds", "tail", "musttail", "notail", "fast", "reassoc", "nnan", "ninf", "nsz", "arcp", "contract", "afn")
-constant AttributeFlags = ("noundef", "readonly", "readnone", "writeonly", "nonnull", "zeroext", "signext", "volatile", "noalias")
-constant Flags = InstructionFlags + AttributeFlags
+constant instructionFlags = ("nuw", "nsw", "exact", "disjoint", "samesign", "nneg", "inbounds", "tail", "musttail", "notail", "fast", "reassoc", "nnan", "ninf", "nsz", "arcp", "contract", "afn")
+constant attributeFlags = ("noundef", "readonly", "readnone", "writeonly", "nonnull", "zeroext", "signext", "volatile", "noalias")
+constant Flags = instructionFlags + attributeFlags
 constant Wrapped = ("range(", "captures(", "dereferenceable(", "nofpclass(", "align(")
 constant Symbols = ("add", "sub", "mul", Keyword.And, Keyword.Or, Keyword.Xor, "shl", "sdiv", "srem", "ashr", "fadd", "fsub", "fmul", "fdiv", "udiv", "urem", "lshr")
 constant Operators = ("+", "-", "*", "&", "|", "^", "<<", "/", "%", ">>", "+", "-", "*", "/", "/", "%", ">>")
@@ -10,7 +10,7 @@ constant Integers = ("eq", "ne", "sgt", "sge", "slt", "sle", "ugt", "uge", "ult"
 constant Comparisons = ("==", "!=", ">", ">=", "<", "<=", ">", ">=", "<", "<=")
 constant Ordered = ("oeq", "ogt", "oge", "olt", "ole")
 constant Floating = ("==", ">", ">=", "<", "<=")
-constant Unordered = ("une", "ule", "ult", "uge", "ugt")
+constant unordered = ("une", "ule", "ult", "uge", "ugt")
 constant Adding = MetalInstruction("%12 = add nuw i32 %11, %8", true)
 constant Loading = MetalInstruction("%22 = load float, ptr %21, align 4", true)
 Cleaned Text
@@ -144,11 +144,11 @@ Ordering Text
 	left = Operand(2, arguments(1))
 	right = Operand(3, arguments(1))
 	nan = "isnan(" + left + ") || isnan(" + right + ")"
-	if arguments(1) is "double" or predicate is not in Ordered + Unordered + "ord" + "uno"
+	if arguments(1) is "double" or predicate is not in Ordered + unordered + "ord" + "uno"
 		return ""
 	if predicate is in ("ord", "uno")
 		return predicate is "ord" then "!(" + nan + ")" else nan
-	symbol = Floating(predicate is in Ordered then Ordered.Index(predicate) else Unordered.Index(predicate))
+	symbol = Floating(predicate is in Ordered then Ordered.Index(predicate) else unordered.Index(predicate))
 	predicate is in Ordered then left + " " + symbol + " " + right else "!(" + left + " " + symbol + " " + right + ")"
 Memory Text
 	MetalInstruction("%17 = getelementptr half, ptr %3, i64 %13", true).Memory is "(ulong)((long)v3 + (long)v13 * 2)"

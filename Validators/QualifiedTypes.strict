@@ -3,7 +3,7 @@ has path Text = ""
 has names Texts = List(Text)
 has packages Texts = ("Strict")
 constant Rule = "UnnecessaryPackagePrefix"
-constant UnknownRule = "UnknownPackage"
+constant unknownRule = "UnknownPackage"
 constant Sample = QualifiedTypes(("has inf Expressions/TypeInference", "Go(r GameData/SheetRow)", "\t1"), "A.strict", ("TypeInference", "SheetRow"))
 constant Ambiguous = QualifiedTypes(List(Text) + "has kata Ben/Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
 constant Ghost = QualifiedTypes(List(Text) + "has kata Ghost/Asking/Kata", "Core/Use.strict", ("Kata", "Kata"), ("Strict", "Ben"))
@@ -11,7 +11,7 @@ constant Short = QualifiedTypes(List(Text) + "has kata Asking/Kata", "Core/Use.s
 Issues ValidationIssues slow
 	Sample.Issues.Length is 2 and Sample.Issues.First to Text is Rule + ": Expressions/TypeInference: write TypeInference"
 	Ambiguous.Issues.Length is 0
-	Ghost.Issues.First.ruleName is UnknownRule and Short.Issues.Length is 0
+	Ghost.Issues.First.ruleName is unknownRule and Short.Issues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
 	for lines
 		if value.StartsWith("\t") is false
@@ -32,11 +32,11 @@ Tokens(line Text, lineNumber Number) ValidationIssues slow
 			issues.Add(CheckTwo(tokens(value), tokens(value + 2), lineNumber))
 	issues - ValidationIssue("", "", 0)
 CheckThree(package Text, folder Text, name Text, lineNumber Number) ValidationIssue slow
-	Ambiguous.CheckThree("Ghost", "Asking", "Kata", 1).ruleName is UnknownRule
+	Ambiguous.CheckThree("Ghost", "Asking", "Kata", 1).ruleName is unknownRule
 	Ambiguous.CheckThree("Ben", "Asking", "Kata", 1).ruleName is ""
 	full = package + "/" + folder + "/" + name
 	if package is not in packages
-		return ValidationIssue(UnknownRule, "Unknown package " + package + " in " + full, lineNumber)
+		return ValidationIssue(unknownRule, "Unknown package " + package + " in " + full, lineNumber)
 	if package is Path(Directory.Current.Replace("\\", "/")).FileName.text and IsUnique(folder, name) is false
 		return ValidationIssue(Rule, full + ": write " + folder + "/" + name, lineNumber)
 	issue = ValidationIssue(Rule, full + ": write " + name, lineNumber)

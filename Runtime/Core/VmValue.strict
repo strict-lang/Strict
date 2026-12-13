@@ -11,7 +11,6 @@ constant Failed = VmValue("Strict/Error", 0, "", (OfText("x"), OfList(List(VmVal
 constant AnyError = VmValue("Strict/Error", 0, "", (OfText(""), OfList(List(VmValue))))
 constant Numbered = VmValue("Strict/List(Number)", 0, "", (OfNumber(5), OfNumber(6)))
 constant SmallNumbers = Integers(0, 1024)
-constant NegativeNumbers = Integers(-128, 128)
 OfNumber(amount Number) VmValue
 	OfNumber(3).number is 3
 	OfNumber(-3).number is -3

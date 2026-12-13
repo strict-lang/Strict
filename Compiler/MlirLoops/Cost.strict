@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-constant External = ("File", "Directory", "Process")
+constant external = ("File", "Directory", "Process")
 constant Primitives = ("Number", "Boolean", "Character", "Degrees", "Ratio", "Vector2")
 constant Outside = 20000
 constant Native = 8
@@ -9,18 +9,18 @@ constant Work = 50000
 constant Reaching = "device|"
 constant Doubling = Cost(StepFacts.Doubling, 2)
 constant Filtering = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2)
-constant RowsMember = MemberEntry("rows", "Strict/List(List(Number))", List(InstructionEntry), false)
-constant RowsLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "rows"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"))
-constant DoubledRow = (InstructionEntry.Invoke(2, ("Strict/Rows", "Doubled", "Strict/List(Number)", "numbers"), List(Number) + 1, -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
-constant Doubler = MethodEntry("Doubler", List(MemberEntry) + RowsMember, "Strict/List(List(Number))", RowsLoop + DoubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 4))
-constant Untimed = EmitFunction(Purity.Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 1)))
+constant rowsMember = MemberEntry("rows", "Strict/List(List(Number))", List(InstructionEntry), false)
+constant rowsLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "rows"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"))
+constant doubledRow = (InstructionEntry.Invoke(2, ("Strict/Rows", "Doubled", "Strict/List(Number)", "numbers"), List(Number) + 1, -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
+constant Doubler = MethodEntry("Doubler", List(MemberEntry) + rowsMember, "Strict/List(List(Number))", rowsLoop + doubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 4))
+constant untimed = EmitFunction(Purity.Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 1)))
 constant Devices = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, Doubler), 2)
-constant Reader = RowsLoop + StepFacts.FileExists + DoubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
-constant SlowLoop = Cost(EmitFunction(Doubling.function, method = MethodEntry(Doubling.function.method, declaredType = "Slow(Numbers)")), 2)
+constant Reader = rowsLoop + StepFacts.FileExists + doubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
+constant slowLoop = Cost(EmitFunction(Doubling.function, method = MethodEntry(Doubling.function.method, declaredType = "Slow(Numbers)")), 2)
 constant Normed = Groups.Norming.function
 constant Norming = Cost(Normed, 2)
 Threshold Number
-	SlowLoop.Threshold is Doubling.Threshold
+	slowLoop.Threshold is Doubling.Threshold
 	Doubling.Threshold is 6250
 	Filtering.Threshold is 8334
 	Devices.Threshold is KernelChoice.Device
@@ -61,7 +61,7 @@ Instruction(inspected EmitFunction, at Number, depth Number) Number
 Call(inspected EmitFunction, at Number, depth Number) Number
 	Doubling.Call(Doubling.function, 4, 0) is 6
 	Doubling.Call(Doubling.function, 4, 4) is Native
-	if TypeEntry.ShortName(PayloadDecoder(inspected.method.instructions(at)).Text(1)) is in External
+	if TypeEntry.ShortName(PayloadDecoder(inspected.method.instructions(at)).Text(1)) is in external
 		return Outside
 	callees = CalleeGraph(inspected.types).Call(inspected, at)
 	if callees.Length is 0
@@ -77,8 +77,8 @@ IsReachingGpu Boolean
 	Cost(ParallelEmit.Held.function, 2).IsReachingGpu
 	Cost(Purity.Doubling.function, Purity.Doubling.position).IsReachingGpu is false
 	Cost(Devices.function, 2).IsReachingGpu
-	Cost(Untimed, 2).IsReachingGpu is false
-	Cost(EmitFunction(Untimed, safeCalls = Dictionary((Reaching + "Rows_Twice_1", 1))), 2).IsReachingGpu
+	Cost(untimed, 2).IsReachingGpu is false
+	Cost(EmitFunction(untimed, safeCalls = Dictionary((Reaching + "Rows_Twice_1", 1))), 2).IsReachingGpu
 	for Range(position + 1, function.method.LoopEndOf(position))
 		isCall = function.method.instructions(value).kind is InstructionType.Invoke
 		callees = isCall then CalleeGraph(function.types).Call(function, value) else List(EmitFunction)

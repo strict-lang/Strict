@@ -4,12 +4,12 @@ has hash Number = 0
 has times Numbers = List(Number)
 constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))
 constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
-constant TimeWrap = 8589934592
-constant LengthWrap = 1048576
-constant SourcesFixture = "obj/output/Compiled/obj/Strict.sources"
+constant timeWrap = 8589934592
+constant lengthWrap = 1048576
+constant sourcesFixture = "obj/output/Compiled/obj/Strict.sources"
 constant Compiled = "obj/output/Compiled/strict.exe"
-constant MidPath = "obj/output/MidStamp.strict"
-constant MidFirst = File(MidPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(MidPath) else 0
+constant midPath = "obj/output/MidStamp.strict"
+constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(midPath) else 0
 constant CompilerStamp = Identify(Process.Current.executable)
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
@@ -30,15 +30,15 @@ Read(known Dictionary(Text, Number)) Numbers
 	Stamped(known).stamps
 Mark(milliseconds Number, length Number) Number
 	BinarySources.Mark(5, 1) is 5242881 and BinarySources.Mark(5, 2) is 5242882
-	BinarySources.Mark(6, 0) is 6291456 and BinarySources.Mark(TimeWrap + 6, LengthWrap + 1) is 6291457
+	BinarySources.Mark(6, 0) is 6291456 and BinarySources.Mark(timeWrap + 6, lengthWrap + 1) is 6291457
 	BinarySources.Mark(0, 0) is 0
-	milliseconds % TimeWrap * LengthWrap + length % LengthWrap
+	milliseconds % timeWrap * lengthWrap + length % lengthWrap
 Stamp(path Text, prefix = "*", changed = -1) Number
 	BinarySources.Stamp("./Missing.strict") is 0
 	BinarySources.Stamp("Compiler/Stamped.txt") is 0
-	BinarySources.Stamp("./Any.strict") % LengthWrap is File("./Any.strict").Length
-	MidFirst > 0 and File(MidPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(MidPath) is not MidFirst
-	BinarySources.Track(MidPath) is BinarySources.Stamp(MidPath)
+	BinarySources.Stamp("./Any.strict") % lengthWrap is File("./Any.strict").Length
+	midFirst > 0 and File(midPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(midPath) is not midFirst
+	BinarySources.Track(midPath) is BinarySources.Stamp(midPath)
 	BinarySources.Stamp("./Any.strict", "", File("./Any.strict").Modified) is BinarySources.Stamp("./Any.strict")
 	modified = changed < 0 then File(path).Modified else changed
 	root = prefix is "*" then TypeSource.Root else ""
@@ -121,9 +121,9 @@ Identify(executable Text) Number
 	BinarySources.Identify("obj/output/Missing/strict.exe") is 0
 	Directory.Create("obj/output/Compiled/obj") is not Error
 	File(Compiled).Write("built") is not Error
-	File(SourcesFixture).Write("42\n" + File(Compiled).Modified) is not Error
+	File(sourcesFixture).Write("42\n" + File(Compiled).Modified) is not Error
 	BinarySources.Identify(Compiled) is 42
-	File(SourcesFixture).Write("42\n1") is not Error
+	File(sourcesFixture).Write("42\n1") is not Error
 	BinarySources.Identify(Compiled) is not 42
 	folder = Path(executable).PathOnly.text
 	recorded = Recall((folder is "" then "." else folder) + "/obj/Strict.sources", executable)

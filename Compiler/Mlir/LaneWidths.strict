@@ -7,11 +7,11 @@ constant Doubler = GpuKernel.Doubler
 constant Doubling = LaneWidths(LoopSamples.FastDoubling, 2)
 constant Halving = LaneWidths(FastLoopEmit.Halving.function, 2)
 constant Quartering = LaneWidths(FastLoopEmit.Quartering.function, 2)
-constant Sixes = LaneWidths(EmitFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 6"), 2)
+constant sixes = LaneWidths(EmitFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 6"), 2)
 constant Fours = LaneWidths(EmitFunction(Doubler.types, Doubler.type, Doubler.method, List(Number), 2, "numbers 4"), 2)
 constant Paired = LaneWidths(EmitFunction(Fours.function, Packing = "for 4 numbers 6"), 2)
 constant Singles = LaneWidths(FastLoopEmit.Halving.function, 2, "f32")
-constant Narrowing = LaneWidths(LoopSamples.FastDoubling, 2, "f32")
+constant narrowing = LaneWidths(LoopSamples.FastDoubling, 2, "f32")
 constant Scaling = LaneWidths(FastLoopEmit.Quartering.function, 2, "f32")
 Width(source Text) Text
 	Halving.Width("numbers") is "16"
@@ -22,7 +22,7 @@ Width(source Text) Text
 	at < 0 then "" else parts(at + 1)
 Element(source Text) Text
 	Halving.Element("numbers") is "f16"
-	(Quartering.Element("numbers"), Fours.Element("numbers"), Sixes.Element("numbers")) is ("i8", "f32", "f32")
+	(Quartering.Element("numbers"), Fours.Element("numbers"), sixes.Element("numbers")) is ("i8", "f32", "f32")
 	Doubling.Element("numbers") is "f64"
 	width = Width(source)
 	width is "" then "f64" else width is "16" then "f16" else width is in ("32", "6", "4") then "f32" else "i8"
@@ -49,10 +49,10 @@ Read(result Text, at Number) Texts
 	List(Text) + shifted + LaneWidths(function, position, float, "k" + at).Load(result, pointer, items, source)
 Widen(result Text, items Text, source Text) Texts
 	Halving.Widen("%x", "%h", "numbers").Last is "    %x = arith.select %f2brain_numbers, %xg, %xw : f64"
-	Sixes.Widen("%x", "%h", "numbers") is ("    %x = arith.extf %xn : f32 to f64")
+	sixes.Widen("%x", "%h", "numbers") is ("    %x = arith.extf %xn : f32 to f64")
 	Doubling.Widen("%x", "%h", "numbers").Length is 0
 	Singles.Widen("%x", "%h", "numbers").Last is "    %x = arith.select %f2brain_numbers, %xb, %xw : f32"
-	Narrowing.Widen("%x", "%h", "numbers") is ("    %x = arith.truncf %xn : f64 to f32")
+	narrowing.Widen("%x", "%h", "numbers") is ("    %x = arith.truncf %xn : f64 to f32")
 	type = Element(source)
 	if type is float
 		return List(Text)
@@ -89,7 +89,7 @@ Point(result Text, list Text, source Text, plain Text) Texts
 	Quartering.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_scales(%f2k_numbers)") > 0
 	Doubling.Point("%h", "%l", "numbers", "strict_list_start").First.IndexOf("@strict_list_start(%l)") > 0
 	Fours.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_floats(%f2k_numbers)") > 0
-	Sixes.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_floats(%f2k_numbers)") > 0
+	sixes.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_floats(%f2k_numbers)") > 0
 	Paired.Point("%h", "%l", "numbers", "strict_list_start").Last.IndexOf("@strict_holder_second_floats(") > 0
 	holder = "(%f" + position + "k_" + source + ") : (!llvm.ptr) -> !llvm.ptr"
 	called = Element(source) is "f64" then plain + "(" + list + ")" + FastLoopEmit.Items else Decoder(source) + holder

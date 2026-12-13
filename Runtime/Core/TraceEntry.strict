@@ -1,8 +1,8 @@
 has method MethodEntry
 has owner Text
 has start Number
-constant MaxShown = 40
-constant MaxItems = 4
+constant maxShown = 40
+constant maxItems = 4
 constant Shifting = TraceEntry(
 	MethodEntry(
 		"Shifted",
@@ -42,11 +42,11 @@ Show(argument VmValue) Text
 Cut(text Text) Text
 	TraceEntry.Cut("abc") is "abc"
 	TraceEntry.Cut("1234567890123456789012345678901234567890123") is "1234567890123456789012345678901234567890..."
-	text.Length > MaxShown then text.Substring(0, MaxShown) + "..." else text
+	text.Length > maxShown then text.Substring(0, maxShown) + "..." else text
 IsFlat(argument VmValue) Boolean
 	Shifting.IsFlat(VmValue.OfNumber(2)) and Shifting.IsFlat(Nested) is false
 	Shifting.IsFlat(Five) is false
-	if argument.items.Length > MaxItems
+	if argument.items.Length > maxItems
 		return false
 	for argument.items
 		if value.items.Length > 0

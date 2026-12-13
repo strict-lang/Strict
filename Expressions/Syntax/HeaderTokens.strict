@@ -1,7 +1,7 @@
 has tokens Texts
 constant Trailing = ("slow", "native", "exact")
 constant Loading = HeaderTokens(Tokenizer("Loaded(path Text) Image slow").Tokens)
-constant Deleting = HeaderTokens(Tokenizer("Deleted(path Text) slow").Tokens)
+constant deleting = HeaderTokens(Tokenizer("Deleted(path Text) slow").Tokens)
 constant Made = HeaderTokens(Tokenizer("Made(pair Couple(Text, Number), count Number) Couple(Number, Text)").Tokens)
 DeclaredType(nameIndex Number) Text
 	HeaderTokens(Keyword.Has, "Math", "/", "Size").DeclaredType(1) is "Size"
@@ -104,7 +104,7 @@ ReturnType Text
 	HeaderTokens(Tokenizer("Run").Tokens).ParametersEnd is 0
 	HeaderTokens(Tokenizer("Merged Numbers slow").Tokens).ReturnType is "Numbers"
 	HeaderTokens("Run", "Number").ReturnType is "Number"
-	Loading.ReturnType is "Image" and Deleting.ReturnType is "None"
+	Loading.ReturnType is "Image" and deleting.ReturnType is "None"
 	HeaderTokens("Run").ReturnType is "None"
 	HeaderTokens("Add", "(", "x", ")").ReturnType is "None"
 	HeaderTokens("Add", "(", "x", ")", "Mutable", "(", "List", ")").ReturnType is "List"
@@ -172,7 +172,7 @@ ReturnsMutable Boolean
 ReturnsSlow Boolean
 	HeaderTokens("Add", "(", "x", ")").ReturnsSlow is false
 	HeaderTokens(Tokenizer("Merged Numbers slow").Tokens).ReturnsSlow
-	Loading.ReturnsSlow and Deleting.ReturnsSlow
+	Loading.ReturnsSlow and deleting.ReturnsSlow
 	HeaderTokens("Run", "Number").ReturnsSlow is false
 	HeaderTokens(Tokenizer("Generated Numbers native").Tokens).ReturnsSlow
 	slowed = tokens.Length > 2 and tokens(tokens.Length - 2) is in ("slow", "native")

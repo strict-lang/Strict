@@ -3,26 +3,26 @@ has isBase Boolean
 has scale Number = 1
 has typeName Text = ""
 constant MaxCharacters = 120
-constant MaxMethods = 18
-constant MaxMembers = 15
-constant MaxConstants = 40
-constant MinusPrecedence = Node(NodeKind.Binary, "-").Precedence
-constant ConstantsAToH = ("constant A", "constant B", "constant C", "constant D", "constant E", "constant F", "constant G", "constant H")
-constant ConstantsIToP = ("constant I", "constant J", "constant K", "constant L", "constant M", "constant N", "constant O", "constant P")
-constant OnlyConstants = Limits(ConstantsAToH + ConstantsIToP, false)
+constant maxMethods = 18
+constant maxMembers = 15
+constant maxConstants = 40
+constant minusPrecedence = Node(NodeKind.Binary, "-").Precedence
+constant constantsAToH = ("constant A", "constant B", "constant C", "constant D", "constant E", "constant F", "constant G", "constant H")
+constant constantsIToP = ("constant I", "constant J", "constant K", "constant L", "constant M", "constant N", "constant O", "constant P")
+constant onlyConstants = Limits(constantsAToH + constantsIToP, false)
 constant Sample = Limits(("has number", "Run", "\t\t\t\t\t\t1", "  2"), false)
 constant Long = Limits(("Run", "\t1", "\t2", "\t3", "\t4", "\t5", "\t6", "\t7", "\t8", "\t9", "\t10", "\t11", "\t12", "\t13"), false)
-constant Crowded = Limits(OnlyConstants.lines + OnlyConstants.lines + OnlyConstants.lines, false)
-constant Crowding = Limits(Text.Combine(OnlyConstants.lines, "\n").Replace("constant ", "has ").Lines, false)
-constant WideHalf = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-constant Wide = " x" + WideHalf + WideHalf
+constant Crowded = Limits(onlyConstants.lines + onlyConstants.lines + onlyConstants.lines, false)
+constant crowding = Limits(Text.Combine(onlyConstants.lines, "\n").Replace("constant ", "has ").Lines, false)
+constant wideHalf = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+constant Wide = " x" + wideHalf + wideHalf
 constant Indent = ValidationIssue("ExtraWhitespacesFoundAtBeginningOfLine", "indent with tabs", 5)
 constant Methods = Limits(("A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S"), false)
 Issues ValidationIssues
 	Sample.Issues.Length is 2
 	Limits(("has number", "Run", "\t1"), false).Issues.Length is 0
 	Limits(Long.lines, false, 10).Issues.Length is 0
-	Limits(OnlyConstants.lines + OnlyConstants.lines + OnlyConstants.lines, false, 10).Issues.Length is 0
+	Limits(onlyConstants.lines + onlyConstants.lines + onlyConstants.lines, false, 10).Issues.Length is 0
 	Methods.Issues.Length is 1 and Long.Issues.Length is 1
 	Limits(("Run", "\tlet a = 0 - b"), false).Issues.Length is 1
 	Limits(("Run", "\t1", "has a"), false).Issues.Length is 0
@@ -82,8 +82,8 @@ LengthIssues(line Text, number Number) ValidationIssues
 	Limits(Long.lines, false, 10).LengthIssues("\t" + Wide, 0).Length is 0
 	Sample.LengthIssues("constant A = " + Wide, 0).First to Text is "CharacterCountMustBeWithinLimit: 263 > 240"
 	Sample.LengthIssues("constant A = 1" + Wide.Substring(0, 100), 0).Length is 0
-	Sample.LengthIssues("constant A = (\"" + WideHalf + "\", \"" + WideHalf + "\", 3)", 0).Length is 0
-	Sample.LengthIssues("constant A = (B(\"" + WideHalf + "\"), \"" + WideHalf + "\")", 0).Length is 1
+	Sample.LengthIssues("constant A = (\"" + wideHalf + "\", \"" + wideHalf + "\", 3)", 0).Length is 0
+	Sample.LengthIssues("constant A = (B(\"" + wideHalf + "\"), \"" + wideHalf + "\")", 0).Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
 	limit = (line.StartsWith("constant ") then 2 else 1) * MaxCharacters * scale
 	length = line.Length to Text + " > " + limit
@@ -132,7 +132,7 @@ IsZeroMinus(tokens Texts, index Number) Boolean
 	Sample.IsZeroMinus((Keyword.Return, "0", "-", "b"), 1)
 	before = index is 0 then "(" else tokens(index - 1)
 	precedence = Node(NodeKind.Binary, before).Precedence
-	opening = before is in ("(", ",", "=", "not", "return", "if") or precedence > 0 and precedence < MinusPrecedence
+	opening = before is in ("(", ",", "=", "not", "return", "if") or precedence > 0 and precedence < minusPrecedence
 	tokens(index) is "0" and tokens(index + 1) is "-" and opening
 Operand(tokens Texts, start Number) Text
 	Sample.Operand(("b", ".", "Y", "*", "2"), 0) is "b.Y"
@@ -148,26 +148,26 @@ Operand(tokens Texts, start Number) Text
 	text
 CountIssues ValidationIssues
 	Limits(("has a Number", "has b Number"), false).CountIssues.Length is 0 and Methods.CountIssues.Length is 1
-	Limits(OnlyConstants.lines, false).CountIssues.Length is 0 and Limits(Methods.lines, true).CountIssues.Length is 0
-	Limits(OnlyConstants.lines + "constant Q" + "constant R" + "Run", false).CountIssues.Length is 0
+	Limits(onlyConstants.lines, false).CountIssues.Length is 0 and Limits(Methods.lines, true).CountIssues.Length is 0
+	Limits(onlyConstants.lines + "constant Q" + "constant R" + "Run", false).CountIssues.Length is 0
 	Methods.CountIssues.First to Text is "MethodCountMustNotExceedLimit: 19 > 18"
 	Limits(Methods.lines, false, 2).CountIssues.Length is 0
 	shape = TypeShape(lines)
 	mutable methods = 0
 	for lines
 		methods = methods + (shape.IsMethodHeader(value) then 1 else 0)
-	methodIssues = CheckCount("MethodCountMustNotExceedLimit", isBase then 0 else methods, MaxMethods * scale)
-	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", Count("has "), MaxMembers * scale)
-	methodIssues + memberIssues + CheckCount("ConstantCountShouldNotExceedLimit", Count("constant "), MaxConstants * scale)
+	methodIssues = CheckCount("MethodCountMustNotExceedLimit", isBase then 0 else methods, maxMethods * scale)
+	memberIssues = CheckCount("MemberCountShouldNotExceedLimit", Count("has "), maxMembers * scale)
+	methodIssues + memberIssues + CheckCount("ConstantCountShouldNotExceedLimit", Count("constant "), maxConstants * scale)
 Count(start Text) Number
-	OnlyConstants.Count("constant ") is 16
+	onlyConstants.Count("constant ") is 16
 	Sample.Count("has ") is 1
 	Long.Count("\t1") is 5
 	Crowded.CountIssues.First to Text is "ConstantCountShouldNotExceedLimit: 48 > 40"
-	Limits(Crowded.lines, false, 2).CountIssues.Length is 0 and Limits(Crowding.lines, false, 2).CountIssues.Length is 0
-	Crowding.CountIssues.First to Text is "MemberCountShouldNotExceedLimit: 16 > 15"
-	Limits(OnlyConstants.lines + OnlyConstants.lines + Long.lines, false).CountIssues.Length is 0
-	Limits(Methods.lines + Crowding.lines, false).CountIssues.Length is 2
+	Limits(Crowded.lines, false, 2).CountIssues.Length is 0 and Limits(crowding.lines, false, 2).CountIssues.Length is 0
+	crowding.CountIssues.First to Text is "MemberCountShouldNotExceedLimit: 16 > 15"
+	Limits(onlyConstants.lines + onlyConstants.lines + Long.lines, false).CountIssues.Length is 0
+	Limits(Methods.lines + crowding.lines, false).CountIssues.Length is 2
 	mutable count = 0
 	for lines
 		count = count + (value.StartsWith(start) then 1 else 0)

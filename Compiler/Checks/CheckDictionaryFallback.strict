@@ -1,4 +1,4 @@
-constant ExpectedText = "((1, 5), (2, 6), (3, 7), (4, 8))"
+constant expectedText = "((1, 5), (2, 6), (3, 7), (4, 8))"
 IsPairListFallbackKept Boolean
 	CheckDictionaryFallback.IsPairListFallbackKept
 	mutable dict = Dictionary((1, 5), (2, 6))
@@ -13,7 +13,7 @@ IsFlatUnpackKept Boolean
 	mutable copy = dict
 	copy(1) = 9
 	removed = dict.Remove(2)
-	dict(1) is 5 and copy(1) is 9 and dict to Text is ExpectedText and removed.Length is 3
+	dict(1) is 5 and copy(1) is 9 and dict to Text is expectedText and removed.Length is 3
 IsFlatTextSetCloned Boolean
 	CheckDictionaryFallback.IsFlatTextSetCloned
 	dict = Dictionary(Text, Text).Add("a", "1").Add("b", "2").Add("c", "3").Add("d", "4")

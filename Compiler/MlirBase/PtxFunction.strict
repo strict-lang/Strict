@@ -1,16 +1,16 @@
 has name Text
 has lines Texts
-constant KernelLines = (".visible .entry H3Block_Gated_5_gpu7s(", "\t.param .u64 a", ")", "{", "\tcall.uni (retval0), Attention_Last_3_devices, (param0);", "\tcall.uni strict_device_byte_read, (param0);", "\tret;", "}")
-constant HelperLines = (".func  (.param .b32 func_retval0) strict_device_byte_read", "(", "\t.param .b64 a", ")", "{", "\tret;", "}")
-constant Kernel = PtxFunction("H3Block_Gated_5_gpu7s", KernelLines)
-constant Helper = PtxFunction("strict_device_byte_read", HelperLines)
+constant kernelLines = (".visible .entry H3Block_Gated_5_gpu7s(", "\t.param .u64 a", ")", "{", "\tcall.uni (retval0), Attention_Last_3_devices, (param0);", "\tcall.uni strict_device_byte_read, (param0);", "\tret;", "}")
+constant helperLines = (".func  (.param .b32 func_retval0) strict_device_byte_read", "(", "\t.param .b64 a", ")", "{", "\tret;", "}")
+constant Kernel = PtxFunction("H3Block_Gated_5_gpu7s", kernelLines)
+constant Helper = PtxFunction("strict_device_byte_read", helperLines)
 IsEntry Boolean
 	Kernel.IsEntry and Helper.IsEntry is false
 	lines.First.StartsWith(".visible .entry")
 Library Text
 	Kernel.Library is "H3Block" and Helper.Library is "Strict"
-	PtxFunction("List_Number__Slice_2_gpu4s", KernelLines).Library is "List_Number"
-	PtxFunction("Convrot_Butterfly_3_devicesx_at_step", HelperLines).Library is "Convrot"
+	PtxFunction("List_Number__Slice_2_gpu4s", kernelLines).Library is "List_Number"
+	PtxFunction("Convrot_Butterfly_3_devicesx_at_step", helperLines).Library is "Convrot"
 	parts = name.Split("_")
 	marks = Marks(parts)
 	if marks.Length is 0 or name.StartsWith("strict_")

@@ -1,10 +1,10 @@
 has logger
-constant HeapLimit = 2048
-constant ChurnSource = "Run\n\tmutable recent = Filled(16000000, 0)\n\tfor 40\n\t\trecent = Filled(16000000, recent(5) + 1)\n\tlogger.Log(\"last \" + recent(5))"
-constant ChurnEnvironment = "STRICT_GC_LOG=1&& set STRICT_GPU=all"
-constant KeptSource = "Run\n\tmutable kept = List(Numbers)\n\tfor 24\n\t\tkept = kept + Filled(128000000, index)\n"
-constant KeptLog = "\tlogger.Log(\"kept \" + kept.Length + \" first \" + kept(0)(5) + \" last \" + kept(23)(5))"
-constant SpillEnvironment = "STRICT_GPU=all&& set STRICT_GPU_WAIT=2"
+constant heapLimit = 2048
+constant churnSource = "Run\n\tmutable recent = Filled(16000000, 0)\n\tfor 40\n\t\trecent = Filled(16000000, recent(5) + 1)\n\tlogger.Log(\"last \" + recent(5))"
+constant churnEnvironment = "STRICT_GC_LOG=1&& set STRICT_GPU=all"
+constant keptSource = "Run\n\tmutable kept = List(Numbers)\n\tfor 24\n\t\tkept = kept + Filled(128000000, index)\n"
+constant keptLog = "\tlogger.Log(\"kept \" + kept.Length + \" first \" + kept(0)(5) + \" last \" + kept(23)(5))"
+constant spillEnvironment = "STRICT_GPU=all&& set STRICT_GPU_WAIT=2"
 Run Number
 	folder = "Examples/GpuMemoryCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -17,15 +17,15 @@ Run Number
 	logger.Log("CheckGpuMemory passed")
 	0
 Churn(folder Text) Text slow
-	source = CheckMemory.FilledSrc + ChurnSource
-	output = CheckMemory.RunBuilt(folder + "/GpuChurning", source, ChurnEnvironment, "last 245")
+	source = CheckMemory.FilledSrc + churnSource
+	output = CheckMemory.RunBuilt(folder + "/GpuChurning", source, churnEnvironment, "last 245")
 	if output is Error
 		return output
-	heap = CheckMemory.CheckedMaxHeap(Regex("(\\d+) MB heap").FindAll(output), HeapLimit)
+	heap = CheckMemory.CheckedMaxHeap(Regex("(\\d+) MB heap").FindAll(output), heapLimit)
 	heap is Error then heap else output
 Spill(folder Text) Text slow
-	source = CheckMemory.FilledSrc + KeptSource + KeptLog
-	CheckMemory.RunBuilt(folder + "/GpuKept", source, SpillEnvironment, "kept 24 first 5 last 28")
+	source = CheckMemory.FilledSrc + keptSource + keptLog
+	CheckMemory.RunBuilt(folder + "/GpuKept", source, spillEnvironment, "kept 24 first 5 last 28")
 RunEveryLoop(arguments Text) ProcessResult slow
 	CheckGpuMemory.RunEveryLoop("version").exitCode is 0
 	win = Process.OperatingSystem is "Windows"

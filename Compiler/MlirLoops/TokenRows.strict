@@ -4,26 +4,26 @@ constant Dotted = MethodEntry("Dot", TokenSamples.DotRow + TokenSamples.DotInput
 constant Batched = MethodEntry("Sums", TokenSamples.BatchInputs + TokenSamples.BatchSizes, "Strict/List(Number)", TokenSamples.BatchInstructions)
 constant Tokens = TypeEntry("Strict/Tokens", List(MemberEntry) + MemberEntry("weights", "Strict/List(Numbers)", List(InstructionEntry), false), (Batched, Dotted))
 constant Summing = TokenRows(EmitFunction(List(TypeEntry) + Tokens, Tokens, Batched), 2)
-constant GroupRow = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 20, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 21, "rows"), InstructionEntry.Binary(InstructionType.Divide, (20, 21, 22)))
-constant TileFloored = (InstructionEntry.LoadNumber(26, 64), InstructionEntry.Binary(InstructionType.Divide, (22, 26, 27)), InstructionEntry.Invoke(23, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 27))
-constant BaseWeight = (InstructionEntry(InstructionType.IndexCall, "bases", (24, 23, -1)), InstructionEntry.Binary(InstructionType.Add, (24, 3, 25)), InstructionEntry(InstructionType.IndexCall, "weights", (4, 25, -1)))
-constant BaseRows = GroupRow + TileFloored + BaseWeight
+constant groupRow = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 20, "index"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 21, "rows"), InstructionEntry.Binary(InstructionType.Divide, (20, 21, 22)))
+constant tileFloored = (InstructionEntry.LoadNumber(26, 64), InstructionEntry.Binary(InstructionType.Divide, (22, 26, 27)), InstructionEntry.Invoke(23, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 27))
+constant baseWeight = (InstructionEntry(InstructionType.IndexCall, "bases", (24, 23, -1)), InstructionEntry.Binary(InstructionType.Add, (24, 3, 25)), InstructionEntry(InstructionType.IndexCall, "weights", (4, 25, -1)))
+constant baseRows = groupRow + tileFloored + baseWeight
 constant Bases = MemberEntry("bases", "Strict/List(Number)", List(InstructionEntry), false)
-constant Grouped = TokenRows(EmitFunction(List(TypeEntry) + Tokens, Tokens, MethodEntry("Grouped", Batched.parameters + Bases, "Strict/List(Number)", Batched.instructions.Slice(0, 6) + BaseRows + Batched.instructions.Slice(7, 13))), 2)
+constant Grouped = TokenRows(EmitFunction(List(TypeEntry) + Tokens, Tokens, MethodEntry("Grouped", Batched.parameters + Bases, "Strict/List(Number)", Batched.instructions.Slice(0, 6) + baseRows + Batched.instructions.Slice(7, 13))), 2)
 constant Dotting = Batched.instructions(15)
-constant GroupCode = Grouped.function.method.instructions
-constant WrongOffsets = (InstructionEntry.Binary(InstructionType.Subtract, (24, 3, 25)), InstructionEntry.Binary(InstructionType.Add, (4, 3, 30)), InstructionEntry.Binary(InstructionType.Add, (4, 2, 30)), InstructionEntry.LoadNumber(5, 1))
-constant WrongLoads = (Dotting, Batched.instructions(7), InstructionEntry.LoadNumber(6, 0), Dotting, Batched.instructions(8), InstructionEntry.Binary(InstructionType.Multiply, (10, 5, 12)), Dotting)
-constant WrongProducts = (InstructionEntry.Binary(InstructionType.Multiply, (9, 11, 12)), InstructionEntry.Binary(InstructionType.Add, (10, 11, 12)), Batched.instructions(14), InstructionEntry.Binary(InstructionType.Add, (3, 3, 4)))
-constant WrongModulo = (Dotting, InstructionEntry.Binary(InstructionType.Modulo, (1, 11, 3)), Batched.instructions(6), Dotting)
-constant WrongTiles = (InstructionEntry.LoadNumber(26, 32), GroupCode(10), GroupCode(11), GroupCode(9), InstructionEntry.Binary(InstructionType.Multiply, (22, 26, 27)), GroupCode(11))
-constant Varied = TokenRows(EmitFunction(Grouped.function, method = MethodEntry(Grouped.function.method, instructions = GroupCode + WrongOffsets + WrongLoads + WrongProducts + WrongModulo + WrongTiles)), 2)
-constant DotCode = Dotted.instructions
-constant Overlong = EmitFunction(Summing.function, method = MethodEntry(Dotted, instructions = DotCode + DotCode(21)))
+constant groupCode = Grouped.function.method.instructions
+constant wrongOffsets = (InstructionEntry.Binary(InstructionType.Subtract, (24, 3, 25)), InstructionEntry.Binary(InstructionType.Add, (4, 3, 30)), InstructionEntry.Binary(InstructionType.Add, (4, 2, 30)), InstructionEntry.LoadNumber(5, 1))
+constant wrongLoads = (Dotting, Batched.instructions(7), InstructionEntry.LoadNumber(6, 0), Dotting, Batched.instructions(8), InstructionEntry.Binary(InstructionType.Multiply, (10, 5, 12)), Dotting)
+constant wrongProducts = (InstructionEntry.Binary(InstructionType.Multiply, (9, 11, 12)), InstructionEntry.Binary(InstructionType.Add, (10, 11, 12)), Batched.instructions(14), InstructionEntry.Binary(InstructionType.Add, (3, 3, 4)))
+constant wrongModulo = (Dotting, InstructionEntry.Binary(InstructionType.Modulo, (1, 11, 3)), Batched.instructions(6), Dotting)
+constant wrongTiles = (InstructionEntry.LoadNumber(26, 32), groupCode(10), groupCode(11), groupCode(9), InstructionEntry.Binary(InstructionType.Multiply, (22, 26, 27)), groupCode(11))
+constant Varied = TokenRows(EmitFunction(Grouped.function, method = MethodEntry(Grouped.function.method, instructions = groupCode + wrongOffsets + wrongLoads + wrongProducts + wrongModulo + wrongTiles)), 2)
+constant dotCode = Dotted.instructions
+constant overlong = EmitFunction(Summing.function, method = MethodEntry(Dotted, instructions = dotCode + dotCode(21)))
 constant Ends = (InstructionType.LoadVariableToRegister, InstructionType.Invoke, InstructionType.LoadVariableToRegister, InstructionType.Return)
 constant Tile = 64
-constant StartLoad = 11
-constant SumLoad = 20
+constant startLoad = 11
+constant sumLoad = 20
 constant Returned = 21
 constant Marker = "    // reads the dot products of strict_device_tokens"
 Call Number
@@ -53,7 +53,7 @@ Names(at Number) Texts
 IsDotted(at Number) Boolean
 	Summing.IsDotted(15)
 	Summing.IsDotted(12) is false
-	Summing.IsRowDot(Overlong) is false
+	Summing.IsRowDot(overlong) is false
 	if function.method.instructions(at).kind is not InstructionType.Invoke
 		return false
 	callees = CalleeGraph(function.types).Call(function, at)
@@ -63,12 +63,12 @@ IsRowDot(callee EmitFunction) Boolean
 	Summing.IsRowDot(Summing.function) is false
 	names = callee.Parameters
 	code = callee.method.instructions
-	if names.Length is not 5 or code.Length is not DotCode.Length
+	if names.Length is not 5 or code.Length is not dotCode.Length
 		return false
 	dot = DeviceDot(EmitFunction(callee, Float = "f32"), 4)
-	if (code(1).kind, code(2).kind, code(SumLoad).kind, code(Returned).kind) is not Ends or dot.IsDot is false
+	if (code(1).kind, code(2).kind, code(sumLoad).kind, code(Returned).kind) is not Ends or dot.IsDot is false
 		return false
-	loads = (code(1).texts(0), code(2).texts(1), code(6).texts(0), code(StartLoad).texts(0), code(SumLoad).texts(0))
+	loads = (code(1).texts(0), code(2).texts(1), code(6).texts(0), code(startLoad).texts(0), code(sumLoad).texts(0))
 	expected = (names(1), "Length", names(2), names(4), code(5).texts(0))
 	code(4).payload(0) is code(2).payload(0) and loads is expected and dot.Operands is (names(1), names(3))
 Row(register Number, before Number) Texts

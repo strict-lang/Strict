@@ -2,15 +2,15 @@ has function EmitFunction
 constant Bounds = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "x"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "width"))
 constant Compared = (InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 2)), InstructionEntry.Return(2))
 constant Fitting = MethodEntry("Fits", List(MemberEntry) + MemberEntry("x", "Strict/Number", List(InstructionEntry), false), "Strict/Boolean", Bounds + Compared)
-constant CellsLoaded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "grid"), InstructionEntry(InstructionType.FieldLoad, ("cells", "Grid"), (1, 0, -1, -2)))
-constant FitsArguments = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "list0"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "grid"), InstructionEntry.LoadNumber(3, 1))
-constant FitsCall = (InstructionEntry.Invoke(4, ("Strict/Grid", "Fits", "Strict/Boolean", "x"), List(Number) + 3, 2), InstructionEntry.Return(4))
-constant Sizing = MethodEntry("Sized", List(MemberEntry) + MemberEntry("grid", "Strict/Grid", List(InstructionEntry), false), "Strict/Number", CellsLoaded + FitsArguments + FitsCall)
+constant cellsLoaded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "grid"), InstructionEntry(InstructionType.FieldLoad, ("cells", "Grid"), (1, 0, -1, -2)))
+constant fitsArguments = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "list0"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "grid"), InstructionEntry.LoadNumber(3, 1))
+constant fitsCall = (InstructionEntry.Invoke(4, ("Strict/Grid", "Fits", "Strict/Boolean", "x"), List(Number) + 3, 2), InstructionEntry.Return(4))
+constant Sizing = MethodEntry("Sized", List(MemberEntry) + MemberEntry("grid", "Strict/Grid", List(InstructionEntry), false), "Strict/Number", cellsLoaded + fitsArguments + fitsCall)
 constant Grid = TypeEntry("Strict/Grid", (MemberEntry("width", "Strict/Number", List(InstructionEntry), false), MemberEntry("cells", "Strict/List(Rgb)", List(InstructionEntry), false)), (Fitting, Sizing))
 constant Types = (Layout.Byting, KernelSamples.Rgb, Grid)
 constant Fits = WholeInstance(EmitFunction(Types, Grid, Fitting))
 constant Sized = WholeInstance(EmitFunction(Types, Grid, Sizing))
-constant Coupled = WholeInstance(EmitFunction(Types + KernelSamples.Sizing, Grid, Sizing))
+constant coupled = WholeInstance(EmitFunction(Types + KernelSamples.Sizing, Grid, Sizing))
 IsInstance(typeName Text) Boolean
 	Sized.IsInstance("Grid")
 	Sized.IsInstance("Number") is false
@@ -31,7 +31,7 @@ MemberKind(typeName Text, member Text) Text
 Kind(typeName Text) Text
 	Sized.Kind("Strict/Number") is "i"
 	Sized.Kind("Strict/Grid") is ""
-	Coupled.Kind("Strict/Math/Sizing") is "c"
+	coupled.Kind("Strict/Math/Sizing") is "c"
 	short = TypeEntry.ShortName(typeName)
 	if short is in ("Number", "Boolean") or Layout(function).IsByte(short)
 		return "i"
@@ -112,7 +112,7 @@ OwnKind(name Text) Text
 	isOwn then MemberKind(function.type.Name, name) else (WholeKinds(function).IsText(name) then "t" else "-")
 IsReadable(entry InstructionEntry) Boolean
 	Sized.IsReadable(Sizing.instructions(1))
-	Coupled.IsReadable(WholeNative.Widths)
+	coupled.IsReadable(WholeNative.Widths)
 	WholeInstance(KernelSamples.Lanes).IsReadable(KernelSamples.Greens)
 	isPacked = KindShapes(function).IsPacked(entry.texts(1)) or KindShapes(function).IsCoupled(entry.texts(1))
 	isMember = (IsInstance(entry.texts(1)) or isPacked) and MemberKind(entry.texts(1), entry.texts(0)) is not ""

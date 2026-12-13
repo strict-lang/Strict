@@ -1,15 +1,15 @@
 has function EmitFunction
 constant Rows = Numeric(StepFacts.Doubling)
-constant Naming = List(MemberEntry) + MemberEntry("name", "Strict/Text", List(InstructionEntry), false)
-constant Named = EmitFunction(StepFacts.Twicing, method = MethodEntry(StepFacts.Twice, parameters = Naming))
+constant naming = List(MemberEntry) + MemberEntry("name", "Strict/Text", List(InstructionEntry), false)
+constant Named = EmitFunction(StepFacts.Twicing, method = MethodEntry(StepFacts.Twice, parameters = naming))
 constant Texting = EmitFunction(StepFacts.Twicing, method = MethodEntry(StepFacts.Twice, declaredType = "Strict/Text"))
-constant Label = TypeEntry("Strict/Label", Naming, List(MethodEntry) + StepFacts.Twice)
-constant Labelled = EmitFunction(List(TypeEntry) + Label, Label, StepFacts.Twice)
+constant Label = TypeEntry("Strict/Label", naming, List(MethodEntry) + StepFacts.Twice)
+constant labelled = EmitFunction(List(TypeEntry) + Label, Label, StepFacts.Twice)
 constant Listed = EmitFunction(List(TypeEntry) + TypeEntry.Numbers, TypeEntry.Numbers, StepFacts.Twice)
 IsWhole Boolean
 	Rows.IsWhole and Numeric(StepFacts.Twicing).IsWhole and Numeric(StepFacts.Checker).IsWhole
 	Numeric(Named).IsWhole is false and Numeric(Texting).IsWhole is false
-	Numeric(Labelled).IsWhole is false and Numeric(Listed).IsWhole
+	Numeric(labelled).IsWhole is false and Numeric(Listed).IsWhole
 	own = IsFlat(function.type.Name, 0) then List(MemberEntry) else Traits(function.types).Order(function.type)
 	for function.method.parameters + own
 		if IsFlat(value.typeName, 0) is false

@@ -2,16 +2,16 @@ has function EmitFunction
 has position Number
 constant Built = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
 constant Same = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), Built, InstructionEntry.Binary(InstructionType.Equal, (1, 1)))))
-constant ListSignature = " : (f64, f64, (f64, f64) -> f64) -> f64"
-constant PairSignature = " : (f64, f64, (f64, f64) -> f64, (f64, f64) -> f64) -> f64"
-constant Comparing = "(f64, f64) -> f64"
-constant PrologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one = arith.constant 1.0 : f64")
-constant PrologueSame = ("    %aBits = arith.bitcast %a : f64 to i64", "    %bBits = arith.bitcast %b : f64 to i64", "    %same = arith.cmpi eq, %aBits, %bBits : i64")
-constant PrologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %unset = arith.ori %aUnset, %bUnset : i1")
-constant ProloguePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
-constant PrologueCheck = PrologueSame + ("    cf.cond_br %same, ^equal, ^check", "  ^check:") + PrologueUnset
-constant Prologue = PrologueConstants + PrologueCheck + ("    cf.cond_br %unset, ^different, ^pointers", "  ^pointers:") + ProloguePointers + "    cf.br ^m0"
-constant ErrorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
+constant listSignature = " : (f64, f64, (f64, f64) -> f64) -> f64"
+constant pairSignature = " : (f64, f64, (f64, f64) -> f64, (f64, f64) -> f64) -> f64"
+constant comparing = "(f64, f64) -> f64"
+constant prologueConstants = ("    %zero = arith.constant 0.0 : f64", "    %one = arith.constant 1.0 : f64")
+constant prologueSame = ("    %aBits = arith.bitcast %a : f64 to i64", "    %bBits = arith.bitcast %b : f64 to i64", "    %same = arith.cmpi eq, %aBits, %bBits : i64")
+constant prologueUnset = ("    %aUnset = arith.cmpf oeq, %a, %zero : f64", "    %bUnset = arith.cmpf oeq, %b, %zero : f64", "    %unset = arith.ori %aUnset, %bUnset : i1")
+constant prologuePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !llvm.ptr", "    %pb = func.call @strict_ptr(%b) : (f64) -> !llvm.ptr")
+constant prologueCheck = prologueSame + ("    cf.cond_br %same, ^equal, ^check", "  ^check:") + prologueUnset
+constant Prologue = prologueConstants + prologueCheck + ("    cf.cond_br %unset, ^different, ^pointers", "  ^pointers:") + prologuePointers + "    cf.br ^m0"
+constant errorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 constant Numbered = EmitFunction(
 	List(TypeEntry) + EmitFunction.Shape,
 	EmitFunction.Shape,
@@ -19,17 +19,17 @@ constant Numbered = EmitFunction(
 		"Run",
 		List(MemberEntry),
 		"None",
-		(InstructionEntry.LoadNumber(0, -3), ErrorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
+		(InstructionEntry.LoadNumber(0, -3), errorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
 	)
 )
-constant Failing = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ErrorComparison))
+constant Failing = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", errorComparison))
 constant Greater = InstructionEntry.Binary(InstructionType.GreaterThan, (1, 1))
-constant Flipped = InstructionEntry.Binary(Greater.kind, (1, 0))
-constant EnumKind = TypeEntry("Kinds/Kind", List(MemberEntry) + MemberEntry("First", "Kinds/Kind", List(InstructionEntry), true), List(MethodEntry))
-constant Epilogue = ("    cf.br ^equal", "  ^equal:", "    return %one : f64", "  ^different:", "    return %zero : f64", "  }")
-constant CheckedLeft = ("  ^m0:", "    %t0a0 = llvm.getelementptr %pa[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0a0v = llvm.load %t0a0 : !llvm.ptr -> f64")
-constant CheckedRight = ("    %t0b0 = llvm.getelementptr %pb[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0b0v = llvm.load %t0b0 : !llvm.ptr -> f64")
-constant Checked = CheckedLeft + CheckedRight + ("    %e0 = func.call @strict_equal_number(%t0a0v, %t0b0v) : (f64, f64) -> f64", "    %s0 = arith.cmpf one, %e0, %zero : f64", "    cf.cond_br %s0, ^m1, ^different")
+constant flipped = InstructionEntry.Binary(Greater.kind, (1, 0))
+constant enumKind = TypeEntry("Kinds/Kind", List(MemberEntry) + MemberEntry("First", "Kinds/Kind", List(InstructionEntry), true), List(MethodEntry))
+constant epilogue = ("    cf.br ^equal", "  ^equal:", "    return %one : f64", "  ^different:", "    return %zero : f64", "  }")
+constant checkedLeft = ("  ^m0:", "    %t0a0 = llvm.getelementptr %pa[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0a0v = llvm.load %t0a0 : !llvm.ptr -> f64")
+constant checkedRight = ("    %t0b0 = llvm.getelementptr %pb[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t0b0v = llvm.load %t0b0 : !llvm.ptr -> f64")
+constant Checked = checkedLeft + checkedRight + ("    %e0 = func.call @strict_equal_number(%t0a0v, %t0b0v) : (f64, f64) -> f64", "    %s0 = arith.cmpf one, %e0, %zero : f64", "    cf.cond_br %s0, ^m1, ^different")
 Compare(entry InstructionEntry) Texts
 	StepEntry(Failing, 2).ComparedKind(Failing.method.instructions(2), true) is "Error|Text"
 	StepEntry(Numbered, 2).ComparedKind(Numbered.method.instructions(2), false) is "Error|Number"
@@ -81,14 +81,14 @@ Call(kind Text, result Text, left Text, right Text) Texts
 	if kind.StartsWith("Error|")
 		values = Text.Combine((left, right, result + "e"), ", ")
 		call = "    " + result + " = func.call @strict_error_or_equal(" + values + ")"
-		return (memory.Constant(result + "e", Helper(kind.Replace("Error|", "")), Comparing), call + ListSignature)
+		return (memory.Constant(result + "e", Helper(kind.Replace("Error|", "")), comparing), call + listSignature)
 	if kind.StartsWith("List(") is false
 		return List(Text) + memory.Call(result, Helper(kind), (left, right))
 	if Layout(function).Pair(kind).Length > 0
 		return Pair(kind, result, left, right)
 	helper = Helper(Layout(function).Represent(KindFacts(function).ElementKind(kind)))
 	call = "    " + result + " = func.call @strict_list_equal(" + left + ", " + right + ", " + result + "e)"
-	(memory.Constant(result + "e", helper, Comparing), call + ListSignature)
+	(memory.Constant(result + "e", helper, comparing), call + listSignature)
 Pair(kind Text, result Text, left Text, right Text) Texts
 	Equality(Same, 2).Pair("List(List(Text, Shape))", "%q", "%l", "%r").Last.IndexOf("pairs_equal") > 0
 	Equality(Same, 2).Pair("List(Text, Shape)", "%q", "%l", "%r").First.IndexOf("@strict_text_equal") > 0
@@ -100,8 +100,8 @@ Pair(kind Text, result Text, left Text, right Text) Texts
 	memory = Memory(function, position)
 	runtime = MethodBodies.Pair(kind).Length > 0 then "strict_pair_equal(" else "strict_pairs_equal("
 	call = "    " + result + " = func.call @" + runtime + left + ", " + right + ", " + result + "k, " + result + "v)"
-	key = memory.Constant(result + "k", Helper(layout.Represent(pair(0))), Comparing)
-	(key, memory.Constant(result + "v", Helper(layout.Represent(pair(1))), Comparing), call + PairSignature)
+	key = memory.Constant(result + "k", Helper(layout.Represent(pair(0))), comparing)
+	(key, memory.Constant(result + "v", Helper(layout.Represent(pair(1))), comparing), call + pairSignature)
 Helper(kind Text) Text
 	Equality(Same, 2).Helper("Shape") is "strict_equal_Shape"
 	Equality(Same, 2).Helper("Text") is "strict_text_equal"
@@ -132,7 +132,7 @@ IsKnown(kind Text) Boolean
 	Equality(Same, 2).IsKnown("Number") is false
 	Equality(Layout.Wrapping.function, 0).IsKnown("Scaled") is false
 	Equality(Same, 2).IsKnown("Range") is false
-	Equality(EmitFunction(Same.types + EnumKind, EmitFunction.Shape, Same.method), 0).IsKnown("Kind") is false
+	Equality(EmitFunction(Same.types + enumKind, EmitFunction.Shape, Same.method), 0).IsKnown("Kind") is false
 	if Layout(function).IsStruct(kind) is false
 		return false
 	for function.types
@@ -140,7 +140,7 @@ IsKnown(kind Text) Boolean
 			return Traits(function.types).Order(value).Length > 0
 	false
 Functions Texts
-	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(Flipped, false) is "Flat"
+	StepEntry(FlatSlots.Sample.function, 1).ComparedKind(flipped, false) is "Flat"
 	Equality(FlatSlots.Sample.function, 1).Operand(0, "l", "Flat") is ("    %t1l = llvm.load %r0 : !llvm.ptr -> f64")
 	Equality(Same, 2).Call("List(Text)", "q", "l", "r")(1).StartsWith("    q = func.call @strict_list_equal(l, r, qe)")
 	Equality(Same, 2).Compare(WholeStatements.Less)(5) is "    %t2d = arith.uitofp %t2f : i1 to f64"
@@ -175,7 +175,7 @@ Function(type TypeEntry) Texts
 	mutable lines = List(Text) + header + Prologue
 	for stored
 		lines = lines + Member(type, value, index)
-	lines + ("  ^m" + stored.Length + ":") + Epilogue
+	lines + ("  ^m" + stored.Length + ":") + epilogue
 Member(owner TypeEntry, member MemberEntry, slot Number) Texts
 	Equality(Same, 0).Member(EmitFunction.Shape, EmitFunction.Shape.members.First, 0).Length is 8
 	memory = Memory(function, 0)

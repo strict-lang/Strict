@@ -1,5 +1,5 @@
 has inference TypeInference
-constant Naming = ReturnTypes(TypeInference(KnownTypes.Sample, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant naming = ReturnTypes(TypeInference(KnownTypes.Sample, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Named = Scope(List(Text) + "name", List(Text) + "Text")
 constant Splitted = ScopedStatement(Parser(Tokenizer("name.Split(\",\")").Tokens).Parse, Named, 1)
 constant Joined = ScopedStatement(Parser(Tokenizer("\"a\" + name").Tokens).Parse, Named, 1)
@@ -7,11 +7,11 @@ constant Dropped = Scope((" dropped", "name"), ("Boolean", "Text"))
 constant Returned = ScopedStatement(Node(NodeKind.Return, "", List(Node) + Joined.statement), Named, 1)
 constant Bodied = ScopedStatement(Node(NodeKind.Binary, "+", Joined.statement.children + Node(NodeKind.Body, "")), Named, 1)
 constant Counted = ScopedStatement(Parser(Tokenizer("1").Tokens).Parse, Named, 1)
-constant Coupling = ReturnTypes(Instantiation.Inferring)
+constant coupling = ReturnTypes(Instantiation.Inferring)
 constant Early = ScopedStatement(Node(NodeKind.Return, "", List(Node) + BranchTypes.Paired.children(1)), Named, 2)
 constant Making = ("Made(first Boolean) Couple", "\tif first", "\t\treturn Couple(1, 2)", "\tCouple(\"a\", 2)")
 constant Bare = ScopedStatement(Node(NodeKind.Return, Keyword.Return), Named, 2)
-constant Unreturned = ScopedStatement(Node(NodeKind.Declaration, "let a", Early.statement.children), Named, 2)
+constant unreturned = ScopedStatement(Node(NodeKind.Declaration, "let a", Early.statement.children), Named, 2)
 constant Finals = Scope(List(Text) + "Made", List(Text) + "Couple(Text, Number)")
 constant Lines = ("Names Texts", "\tvalue")
 constant Looped = ("Names Texts", "\tfor names", "\t\tvalue")
@@ -19,17 +19,17 @@ constant Drawers = Scope(("Drawn", "Count", "gone"), ("None", "Number", "Error")
 constant Tail = ScopedStatement(Parser(Tokenizer("Drawn(1)").Tokens).Parse, Named, 1)
 constant Ignored = Node(NodeKind.Ignore, "ignore", List(Node) + Tail.statement)
 constant Branched = ScopedStatement(Parser(Tokenizer("name is \"a\" then 0 else Drawn(1)").Tokens).Parse, Named, 1)
-constant Argued = ScopedStatement(Parser(Tokenizer("Count(Drawn(1))").Tokens).Parse, Dropped, 1)
+constant argued = ScopedStatement(Parser(Tokenizer("Count(Drawn(1))").Tokens).Parse, Dropped, 1)
 constant Compared = ScopedStatement(Parser(Tokenizer("Drawn(1) is Error").Tokens).Parse, Named, 1)
-constant Unreturning = ScopedStatement(Node(NodeKind.Return, "", List(Node) + Tail.statement), Dropped, 1)
+constant unreturning = ScopedStatement(Node(NodeKind.Return, "", List(Node) + Tail.statement), Dropped, 1)
 constant Valued = Parser(Tokenizer("Count(1)").Tokens).Parse
 constant Assigned = ScopedStatement(Node(NodeKind.Declaration, "let x", List(Node) + Tail.statement), Dropped, 1)
 constant Judged = ScopedStatement(Parser(Tokenizer("name is Error then name else 5").Tokens).Parse, Named, 1)
 constant Wrong = ScopedStatement(Node(NodeKind.Return, "", List(Node) + Node(NodeKind.Identifier, "name")), Named, 2)
-constant Renaming = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), Node(NodeKind.Number, "5")))
+constant renaming = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), Node(NodeKind.Number, "5")))
 constant Chosen = ("Count Number", "\tif value is 5", "\t\tname", "\telse", "\t\t5")
 constant Nested = ("Count Number", "\tif value is 5", "\t\treturn name", "\t5")
-constant Faulty = ReturnTypes(TypeInference(KnownTypes(List(Text) + "ErrorWithValue", List(Scope) + Scope("error", "Error")), List(Scope)))
+constant faulty = ReturnTypes(TypeInference(KnownTypes(List(Text) + "ErrorWithValue", List(Scope) + Scope("error", "Error")), List(Scope)))
 constant Counting = ("Count Number", "\tDrawn(1)")
 constant Running = ("Run", "\tDrawn(1)")
 constant Keeping = ("Return", "Declaration", "Reassignment", "Ignore")
@@ -48,16 +48,16 @@ constant Lettered = ReturnTypes(
 	)
 )
 Issue(scoped ScopedStatement, current Scope, lines Texts) Text
-	Naming.Issue(Joined, Named, Lines).StartsWith("ReturnTypeMismatch: a Text is returned for Texts")
-	(Naming.Issue(Splitted, Named, Lines) + Naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Looped)) is ""
-	Naming.Issue(Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
-	Naming.Issue(ScopedStatement(Valued, Named, 1), Named, ("Made Count or Texts", "\tDrawn(1)")) is ""
-	Naming.Issue(Branched, Named, ("Named Text", "\tvalue")) is "ReturnTypeMismatch: a Number is returned for Text"
-	Naming.Issue(ScopedStatement(Renaming, Named, 1), Named, Counting).EndsWith(": name is a Text, got a Number")
-	Naming.Issue(Wrong, Named, (Nested(0), "\tif name is Error", Nested(2))) is ""
-	Naming.Issue(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
-	Naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Chosen).EndsWith("a Text is returned for Number")
-	Naming.Issue(ScopedStatement(Node(NodeKind.Else, Keyword.Else), Named, 1), Named, Counting) is ""
+	naming.Issue(Joined, Named, Lines).StartsWith("ReturnTypeMismatch: a Text is returned for Texts")
+	(naming.Issue(Splitted, Named, Lines) + naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Looped)) is ""
+	naming.Issue(Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
+	naming.Issue(ScopedStatement(Valued, Named, 1), Named, ("Made Count or Texts", "\tDrawn(1)")) is ""
+	naming.Issue(Branched, Named, ("Named Text", "\tvalue")) is "ReturnTypeMismatch: a Number is returned for Text"
+	naming.Issue(ScopedStatement(renaming, Named, 1), Named, Counting).EndsWith(": name is a Text, got a Number")
+	naming.Issue(Wrong, Named, (Nested(0), "\tif name is Error", Nested(2))) is ""
+	naming.Issue(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
+	naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Chosen).EndsWith("a Text is returned for Number")
+	naming.Issue(ScopedStatement(Node(NodeKind.Else, Keyword.Else), Named, 1), Named, Counting) is ""
 	node = scoped.statement
 	if node.Kind is in (NodeKind.Reassignment, NodeKind.Return)
 		return node.Kind is NodeKind.Return then Leave(scoped, current, lines) else Reassign(node, scoped.scope, current)
@@ -66,56 +66,56 @@ Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	isEnd = IsTail(scoped, lines) or IsNested(scoped, lines)
 	isEnd then Mismatch(node, scoped, current, lines) else Collect(scoped, current, lines)
 Leave(scoped ScopedStatement, current Scope, lines Texts) Text
-	Naming.Leave(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
-	Naming.Leave(Bare, Named, Nested) is ""
-	Coupling.Leave(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
+	naming.Leave(Wrong, Named, Nested) is "ReturnTypeMismatch: a Text is returned for Number"
+	naming.Leave(Bare, Named, Nested) is ""
+	coupling.Leave(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
 	node = scoped.statement
 	split = Split(scoped, current, lines)
 	isOpen = node.HasValue is false or IsHandled(lines(scoped.line - 1), node.children(0) to Text)
 	isOpen or split is not "" then split else Mismatch(node.children(0), scoped, current, lines)
 IsNested(scoped ScopedStatement, lines Texts, isLooping = false) Boolean
-	Naming.IsNested(ScopedStatement(Valued, Named, 2), Chosen) and Naming.IsNested(Tail, Counting) is false
-	Naming.IsNested(ScopedStatement(Valued, Named, 2), Looped) is false
-	Naming.IsNested(ScopedStatement(Valued, Named, 2), Looped, true)
+	naming.IsNested(ScopedStatement(Valued, Named, 2), Chosen) and naming.IsNested(Tail, Counting) is false
+	naming.IsNested(ScopedStatement(Valued, Named, 2), Looped) is false
+	naming.IsNested(ScopedStatement(Valued, Named, 2), Looped, true)
 	lines(scoped.line).StartsWith("\t\t") and MethodEnd(lines).IsEnd(scoped.line, isLooping)
 Collect(scoped ScopedStatement, current Scope, lines Texts) Text
-	constant numbers = ScopedStatement(Renaming.children(0), Scope("name", "Numbers"), 2)
-	Naming.Collect(numbers, Named, Looped) + Naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))) is ""
+	constant numbers = ScopedStatement(renaming.children(0), Scope("name", "Numbers"), 2)
+	naming.Collect(numbers, Named, Looped) + naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))) is ""
 	constant flagged = ScopedStatement(Node(NodeKind.Boolean, "true"), Named, 2)
-	Naming.Collect(flagged, Named, ("Counts Numbers", Looped(1), Looped(2))).EndsWith("a Boolean is collected for Numbers")
-	Naming.Collect(flagged, Named, (Counting(0), Looped(1), Looped(2))) is ""
-	Naming.Collect(numbers, Named, (Counting(0), Looped(1), Looped(2))).EndsWith("a Numbers is collected for Number")
+	naming.Collect(flagged, Named, ("Counts Numbers", Looped(1), Looped(2))).EndsWith("a Boolean is collected for Numbers")
+	naming.Collect(flagged, Named, (Counting(0), Looped(1), Looped(2))) is ""
+	naming.Collect(numbers, Named, (Counting(0), Looped(1), Looped(2))).EndsWith("a Numbers is collected for Number")
 	declared = Declare(lines, scoped.line)
 	type = IsNested(scoped, lines, true) then inference.TypeOf(scoped.statement, scoped.scope, current) else ""
 	isWrong = declared is "Number" and ListFits(inference.types).IsList(type) or IsFlagged(type + "s", declared)
 	isWrong then "ReturnTypeMismatch: a " + type + " is collected for " + declared else ""
 IsFlagged(type Text, declared Text) Boolean
-	Naming.IsFlagged("Booleans", "Numbers") and Naming.IsFlagged("Booleans", "Texts") is false
-	Naming.IsFlagged("Numbers", "Numbers") is false and Naming.IsFlagged("Booleans", "Number") is false
+	naming.IsFlagged("Booleans", "Numbers") and naming.IsFlagged("Booleans", "Texts") is false
+	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", "Number") is false
 	type is "Booleans" and inference.types.IsPlural(declared) and inference.types.ElementType(declared) is "Number"
 Reassign(node Node, scope, current Scope) Text
-	Naming.Reassign(Renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
-	Naming.Reassign(Renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")
-	Naming.Reassign(Renaming, Scope("name", "Number"), Named) is ""
+	naming.Reassign(renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
+	naming.Reassign(renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")
+	naming.Reassign(renaming, Scope("name", "Number"), Named) is ""
 	constant shadowing = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "value"), Node(NodeKind.Number, "5")))
-	Naming.Reassign(shadowing, Scope("value", "Text"), Named) is ""
+	naming.Reassign(shadowing, Scope("value", "Text"), Named) is ""
 	constant same = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), Node(NodeKind.Identifier, "name")))
-	Naming.Reassign(same, Scope("name", "Numbers"), Named) is ""
+	naming.Reassign(same, Scope("name", "Numbers"), Named) is ""
 	target = inference.TypeOf(node.children(0), scope, current)
 	type = inference.TypeOf(node.children(1), scope, current)
 	isSingle = inference.types.IsPlural(target) and inference.types.ElementType(target) is type
 	isWrong = node.children(0).text is not "value" and (isSingle or Other(type, target) is not "")
 	isWrong then "ReassignmentTypeMismatch: " + node.children(0) + " is a " + target + ", got a " + type else ""
 Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
-	Naming.Mismatch(Joined.statement, Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
-	Naming.Mismatch(Branched.statement, Branched, Named, Counting) is ""
-	Naming.Mismatch(Judged.statement, Judged, Named, Counting) is ""
-	Naming.Mismatch(Node(NodeKind.ElseValue, "", Joined.statement), Joined, Named, Counting).EndsWith("for Number")
-	Naming.Mismatch(Node(NodeKind.Binary, Keyword.Then, Joined.statement.children), Joined, Named, Counting) is not ""
-	Naming.Mismatch(Compared.statement, Compared, Named, ("Named Boolean", "\tvalue")) is ""
-	Naming.Mismatch(Node(NodeKind.Binary, "then", (Judged.statement, Judged.statement)), Judged, Named, Counting) is ""
+	naming.Mismatch(Joined.statement, Joined, Named, Counting) is "ReturnTypeMismatch: a Text is returned for Number"
+	naming.Mismatch(Branched.statement, Branched, Named, Counting) is ""
+	naming.Mismatch(Judged.statement, Judged, Named, Counting) is ""
+	naming.Mismatch(Node(NodeKind.ElseValue, "", Joined.statement), Joined, Named, Counting).EndsWith("for Number")
+	naming.Mismatch(Node(NodeKind.Binary, Keyword.Then, Joined.statement.children), Joined, Named, Counting) is not ""
+	naming.Mismatch(Compared.statement, Compared, Named, ("Named Boolean", "\tvalue")) is ""
+	naming.Mismatch(Node(NodeKind.Binary, "then", (Judged.statement, Judged.statement)), Judged, Named, Counting) is ""
 	constant fallback = Parser(Tokenizer("name else 5").Tokens).Parse
-	Naming.Mismatch(fallback, Joined, Named, Counting) is ""
+	naming.Mismatch(fallback, Joined, Named, Counting) is ""
 	if node.Kind is NodeKind.ElseValue or node.text is Keyword.Then
 		return Mismatch(node.children.Last, scoped, current, lines)
 	if node.text is Keyword.Else and node.children(0).text is Keyword.Then
@@ -127,8 +127,8 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	other = node.text is "else" or "or" is in Header(lines, scoped.line).tokens then "" else Other(type, declared)
 	isSingle then "ReturnTypeMismatch: a " + type + " is returned for " + declared + hint else other
 Branch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
-	Naming.Branch(Judged.statement, Judged, Named, Counting) is ""
-	Naming.Branch(Judged.statement, Judged, Named, ("Named Text", "\tvalue")).EndsWith("a Number is returned for Text")
+	naming.Branch(Judged.statement, Judged, Named, Counting) is ""
+	naming.Branch(Judged.statement, Judged, Named, ("Named Text", "\tvalue")).EndsWith("a Number is returned for Text")
 	condition = node.children(0).children(0) to Text
 	for (node.children(0).children(1), node.children(1))
 		issue = IsHandled(condition, value to Text) then "" else Mismatch(value, scoped, current, lines)
@@ -136,21 +136,21 @@ Branch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 			return issue
 	""
 IsHandled(condition Text, returned Text) Boolean
-	Naming.IsHandled("if a is Error or b.Go(1) is Error", "b.Go(1)")
-	Naming.IsHandled("if a is not Error", "a") and Naming.IsHandled("a is not Error", "a")
-	Naming.IsHandled("if a is Error", "b") is false and Naming.IsHandled("if a is 5", "a") is false
+	naming.IsHandled("if a is Error or b.Go(1) is Error", "b.Go(1)")
+	naming.IsHandled("if a is not Error", "a") and naming.IsHandled("a is not Error", "a")
+	naming.IsHandled("if a is Error", "b") is false and naming.IsHandled("if a is 5", "a") is false
 	condition.IndexOf(returned + " is Error") >= 0 or condition.IndexOf(returned + " is not Error") >= 0
 Other(type Text, declared Text) Text
-	Naming.Other("Text", "Number") is "ReturnTypeMismatch: a Text is returned for Number"
-	(Naming.Other("Boolean", "Numbers") + Naming.Other("Count", "Numbers")).Split(" is returned for Numbers").Length is 3
-	Naming.Other("Booleans", "Numbers").EndsWith("for Numbers") and Naming.Other("Booleans", "Texts") is ""
-	(Naming.Other("Number", "Number") + Naming.Other("Text", "None") + Naming.Other("Count", "Count")) is ""
-	(Naming.Other("Texts", "Texts") + Naming.Other("Unknown", "Number") + Naming.Other("Characters", "Text")) is ""
-	Naming.Other("Numbers", "Number").EndsWith("Numbers is returned for Number") and Naming.Other("Count", "Number") is ""
+	naming.Other("Text", "Number") is "ReturnTypeMismatch: a Text is returned for Number"
+	(naming.Other("Boolean", "Numbers") + naming.Other("Count", "Numbers")).Split(" is returned for Numbers").Length is 3
+	naming.Other("Booleans", "Numbers").EndsWith("for Numbers") and naming.Other("Booleans", "Texts") is ""
+	(naming.Other("Number", "Number") + naming.Other("Text", "None") + naming.Other("Count", "Count")) is ""
+	(naming.Other("Texts", "Texts") + naming.Other("Unknown", "Number") + naming.Other("Characters", "Text")) is ""
+	naming.Other("Numbers", "Number").EndsWith("Numbers is returned for Number") and naming.Other("Count", "Number") is ""
 	Measures.Other("F", "Number") is "ReturnTypeMismatch: a F is returned for Number"
 	(Lettered.Other("Text", "Texts") + Lettered.Other("Texts", "Texts") + Lettered.Other("Characters", "Text")) is ""
-	(Lettered.Other("Error", "Numbers") + Naming.Other("Count", "Shape") + Faulty.Other("ErrorWithValue", "Number")) is ""
-	(Naming.Other("Texts", "Number") + Lettered.Other("Number", "Map")).Split(" is returned for ").Length is 3
+	(Lettered.Other("Error", "Numbers") + naming.Other("Count", "Shape") + faulty.Other("ErrorWithValue", "Number")) is ""
+	(naming.Other("Texts", "Number") + Lettered.Other("Number", "Map")).Split(" is returned for ").Length is 3
 	types = inference.types
 	isRecord = Instantiation.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
 	isUnlisted = types.IsPlural(declared) and (isRecord or type is "Boolean") and ListFits(types).IsList(type) is false
@@ -163,10 +163,10 @@ Other(type Text, declared Text) Text
 	isWrong = type is not in ("Error", "ErrorWithValue") and isOther
 	isWrong then "ReturnTypeMismatch: a " + type + " is returned for " + declared else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
-	Coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
-	Coupling.Split(Early, Scope(Finals.names, List(Text) + "Couple(Number, Number)"), Making) is ""
-	Coupling.Split(Early, Finals, Making).StartsWith("ConditionalBranchesMustHaveOneType: return Couple(1, 2) gives a ")
-	(Coupling.Split(Unreturned, Finals, Making) + Coupling.Split(Bare, Finals, Making)) is ""
+	coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
+	coupling.Split(Early, Scope(Finals.names, List(Text) + "Couple(Number, Number)"), Making) is ""
+	coupling.Split(Early, Finals, Making).StartsWith("ConditionalBranchesMustHaveOneType: return Couple(1, 2) gives a ")
+	(coupling.Split(unreturned, Finals, Making) + coupling.Split(Bare, Finals, Making)) is ""
 	node = scoped.statement
 	if node.Kind is not NodeKind.Return or node.HasValue is false
 		return ""
@@ -176,31 +176,31 @@ Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	message = "ConditionalBranchesMustHaveOneType: " + node + " gives a " + type + " or a " + final
 	BranchTypes(inference).IsSplit(type, final) then message else ""
 Declare(lines Texts, line Number) Text
-	Naming.Declare(Lines, 1) is "Texts"
-	Naming.Declare(Looped, 2) is "Texts"
-	Naming.Issue(ScopedStatement(Joined.statement, Dropped, 1), Named, Lines) is ""
-	Naming.Issue(Returned, Named, ("Names Unknowns", "\tvalue")) is "" and Naming.Issue(Bodied, Named, Lines) is ""
-	Naming.Issue(Counted, Named, ("Count Number", "\tvalue")) is ""
+	naming.Declare(Lines, 1) is "Texts"
+	naming.Declare(Looped, 2) is "Texts"
+	naming.Issue(ScopedStatement(Joined.statement, Dropped, 1), Named, Lines) is ""
+	naming.Issue(Returned, Named, ("Names Unknowns", "\tvalue")) is "" and naming.Issue(Bodied, Named, Lines) is ""
+	naming.Issue(Counted, Named, ("Count Number", "\tvalue")) is ""
 	Header(lines, line).ReturnType
 Header(lines Texts, line Number) HeaderTokens
-	Naming.Header(Lines, 1).tokens.First is "Names"
-	Naming.Header(Lines, 0).tokens.Length is 0
-	Coupling.Split(Early, Scope(("Made", "Made"), ("Couple(Number, Number)", "Couple(Text, Number)")), Making) is ""
+	naming.Header(Lines, 1).tokens.First is "Names"
+	naming.Header(Lines, 0).tokens.Length is 0
+	coupling.Split(Early, Scope(("Made", "Made"), ("Couple(Number, Number)", "Couple(Text, Number)")), Making) is ""
 	for Range(0, line).Reverse
 		if lines(value).StartsWith("\t") is false
 			return HeaderTokens(Tokenizer(lines(value)).Tokens)
 	HeaderTokens(List(Text))
 CheckResult(scoped ScopedStatement, current Scope, lines Texts) Text
-	Naming.CheckResult(Counted, Drawers, MethodEnd.Falling.lines).EndsWith("Result: Less has none after if second is 5")
-	Naming.CheckResult(ScopedStatement(Renaming, Named, 1), Drawers, Counting).EndsWith("none after Drawn(1)")
-	Naming.CheckResult(Counted, Drawers, ("Run", MethodEnd.Falling.lines(1), MethodEnd.Falling.lines(2))) is ""
-	Naming.CheckResult(Tail, Drawers, Counting) is Unvalued and Naming.CheckResult(Argued, Drawers, Running) is Unvalued
-	Naming.CheckResult(Unreturning, Drawers, Counting) is Unvalued
-	Naming.CheckResult(Branched, Drawers, Counting) is Unvalued
-	Naming.CheckResult(Assigned, Drawers, Running) is ""
-	(Naming.CheckResult(Tail, Drawers, Running) + Naming.CheckResult(Compared, Drawers, Counting)) is ""
-	Naming.CheckResult(Unreturning, Drawers, Running) is ""
-	Naming.CheckResult(ScopedStatement(Tail.statement, Dropped, 1), Drawers, Counting) is ""
+	naming.CheckResult(Counted, Drawers, MethodEnd.Falling.lines).EndsWith("Result: Less has none after if second is 5")
+	naming.CheckResult(ScopedStatement(renaming, Named, 1), Drawers, Counting).EndsWith("none after Drawn(1)")
+	naming.CheckResult(Counted, Drawers, ("Run", MethodEnd.Falling.lines(1), MethodEnd.Falling.lines(2))) is ""
+	naming.CheckResult(Tail, Drawers, Counting) is Unvalued and naming.CheckResult(argued, Drawers, Running) is Unvalued
+	naming.CheckResult(unreturning, Drawers, Counting) is Unvalued
+	naming.CheckResult(Branched, Drawers, Counting) is Unvalued
+	naming.CheckResult(Assigned, Drawers, Running) is ""
+	(naming.CheckResult(Tail, Drawers, Running) + naming.CheckResult(Compared, Drawers, Counting)) is ""
+	naming.CheckResult(unreturning, Drawers, Running) is ""
+	naming.CheckResult(ScopedStatement(Tail.statement, Dropped, 1), Drawers, Counting) is ""
 	declared = Declare(lines, scoped.line)
 	if declared is not "None" and (MethodEnd(lines).IsWithoutResult(scoped.line) or IsUnvalued(scoped, lines))
 		name = Header(lines, scoped.line).tokens.First
@@ -209,20 +209,20 @@ CheckResult(scoped ScopedStatement, current Scope, lines Texts) Text
 	names = Resultless(scoped.statement, isValue, scoped.scope, current)
 	names.Length is 0 then "" else "ReturnTypeMismatch: " + names.First + " has no return type, its call gives no value"
 IsUnvalued(scoped ScopedStatement, lines Texts) Boolean
-	Naming.IsUnvalued(ScopedStatement(Renaming, Named, 1), Counting) and Naming.IsUnvalued(Tail, Counting) is false
-	Naming.IsUnvalued(ScopedStatement(Renaming, Named, 1), ("Add Mutable(List)", Counting(1))) is false
-	Naming.IsUnvalued(ScopedStatement(Renaming, Dropped, 1), Counting) is false
-	Naming.IsUnvalued(ScopedStatement(Renaming, Named, 2), Looped) is false
+	naming.IsUnvalued(ScopedStatement(renaming, Named, 1), Counting) and naming.IsUnvalued(Tail, Counting) is false
+	naming.IsUnvalued(ScopedStatement(renaming, Named, 1), ("Add Mutable(List)", Counting(1))) is false
+	naming.IsUnvalued(ScopedStatement(renaming, Dropped, 1), Counting) is false
+	naming.IsUnvalued(ScopedStatement(renaming, Named, 2), Looped) is false
 	isStored = scoped.statement.Kind is in ("Declaration", "Reassignment") and scoped.scope.TypeOf(" dropped") is ""
 	isStored and "Mutable" is not in Header(lines, scoped.line).tokens and MethodEnd(lines).IsEnd(scoped.line)
 Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
-	Naming.Resultless(Branched.statement, false, Named, Drawers).Length is 0
-	Naming.Resultless(Branched.statement, true, Named, Drawers) is (List(Text) + "Drawn")
-	(Naming.Resultless(Valued, true, Named, Drawers) + Naming.Resultless(Ignored, false, Named, Drawers)).Length is 0
-	Naming.Resultless(Parser(Tokenizer("Drawn(1) + 1").Tokens).Parse, true, Named, Drawers) is (List(Text) + "Drawn")
-	Naming.Resultless(Parser(Tokenizer("Drawn is 0").Tokens).Parse, false, Drawers, Drawers) is (List(Text) + "Drawn")
-	Naming.Resultless(Parser(Tokenizer("Drawn is Error then 1 else 0").Tokens).Parse, true, Drawers, Drawers).Length is 0
-	Naming.Resultless(Parser(Tokenizer("Drawn(1) is gone").Tokens).Parse, true, Drawers, Drawers).Length is 0
+	naming.Resultless(Branched.statement, false, Named, Drawers).Length is 0
+	naming.Resultless(Branched.statement, true, Named, Drawers) is (List(Text) + "Drawn")
+	(naming.Resultless(Valued, true, Named, Drawers) + naming.Resultless(Ignored, false, Named, Drawers)).Length is 0
+	naming.Resultless(Parser(Tokenizer("Drawn(1) + 1").Tokens).Parse, true, Named, Drawers) is (List(Text) + "Drawn")
+	naming.Resultless(Parser(Tokenizer("Drawn is 0").Tokens).Parse, false, Drawers, Drawers) is (List(Text) + "Drawn")
+	naming.Resultless(Parser(Tokenizer("Drawn is Error then 1 else 0").Tokens).Parse, true, Drawers, Drawers).Length is 0
+	naming.Resultless(Parser(Tokenizer("Drawn(1) is gone").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	isCall = node.Kind is in Calls and scope.TypeOf(node.text) is ""
 	if isValue and isCall and inference.TypeOf(node, scope, current) is "None"
 		return List(Text) + node.text
@@ -235,12 +235,12 @@ Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
 		names = names + (isNone then (value.text) else Resultless(value, isValue or IsUsedPart(node, index), scope, current))
 	names
 IsUsedPart(node Node, index Number) Boolean
-	Naming.IsUsedPart(Branched.statement.children.First, 0) and Naming.IsUsedPart(Valued, 0)
-	Naming.IsUsedPart(Branched.statement, 1) is false
+	naming.IsUsedPart(Branched.statement.children.First, 0) and naming.IsUsedPart(Valued, 0)
+	naming.IsUsedPart(Branched.statement, 1) is false
 	node.Kind is not in Keeping and (node.text is not in ("then", "else") or index is 0 and node.text is "then")
 IsTail(scoped ScopedStatement, lines Texts) Boolean
-	Naming.IsTail(Tail, Counting)
-	Naming.IsTail(Argued, Counting) is false
-	Naming.Resultless(Node(NodeKind.Body, "", List(Node) + Tail.statement), true, Named, Drawers).Length is 0
-	Naming.Resultless(Node(NodeKind.Identifier, "shot"), true, Scope("shot", "None"), Drawers).Length is 0
+	naming.IsTail(Tail, Counting)
+	naming.IsTail(argued, Counting) is false
+	naming.Resultless(Node(NodeKind.Body, "", List(Node) + Tail.statement), true, Named, Drawers).Length is 0
+	naming.Resultless(Node(NodeKind.Identifier, "shot"), true, Scope("shot", "None"), Drawers).Length is 0
 	scoped.scope.TypeOf(" dropped") is "" and lines(scoped.line).StartsWith("\t\t") is false

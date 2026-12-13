@@ -1,10 +1,10 @@
-constant SmallCount = 2000
-constant LargeCount = 8
-constant ChurnRounds = 400
+constant smallCount = 2000
+constant largeCount = 8
+constant churnRounds = 400
 constant Doublings = 11
-constant ChurnStep = 500
-constant LastSmall = 1999
-constant MidSmall = 1234
+constant churnStep = 500
+constant lastSmall = 1999
+constant midSmall = 1234
 LargeSeed(rounds Number) Text
 	CheckTextGc.LargeSeed(2).Length is 64
 	mutable seed = "0123456789abcdef"
@@ -18,18 +18,18 @@ Churn(round Number) Number
 		total = total + ("churn-" + round + "-" + index).Length
 	total
 BuildSmall Texts
-	CheckTextGc.BuildSmall.Length is SmallCount
+	CheckTextGc.BuildSmall.Length is smallCount
 	mutable small = List(Text)
-	for SmallCount
+	for smallCount
 		small = small + ("s" + index + ":" + (index * 7))
-		if index % ChurnStep is 0
+		if index % churnStep is 0
 			ignore(Churn(index))
 	small
 BuildLarge Texts
-	CheckTextGc.BuildLarge.Length is LargeCount
+	CheckTextGc.BuildLarge.Length is largeCount
 	baseLarge = LargeSeed(Doublings)
 	mutable large = List(Text)
-	for LargeCount
+	for largeCount
 		large = large + ("L" + index + ":" + baseLarge + ":end" + index)
 	large
 IsSmallAndLargeTextsKept Boolean
@@ -37,9 +37,9 @@ IsSmallAndLargeTextsKept Boolean
 	small = BuildSmall
 	large = BuildLarge
 	mutable churnSum = 0
-	for ChurnRounds
+	for churnRounds
 		churnSum = churnSum + Churn(value)
-	smallOk = small(0) is "s0:0" and small(MidSmall) is "s1234:8638" and small(LastSmall) is "s1999:13993"
+	smallOk = small(0) is "s0:0" and small(midSmall) is "s1234:8638" and small(lastSmall) is "s1999:13993"
 	largeOk = large(0).StartsWith("L0:") and large(0).EndsWith(":end0")
-	lastLargeOk = large(LargeCount - 1).StartsWith("L7:") and large(LargeCount - 1).EndsWith(":end7")
+	lastLargeOk = large(largeCount - 1).StartsWith("L7:") and large(largeCount - 1).EndsWith(":end7")
 	smallOk and largeOk and lastLargeOk and churnSum > 0

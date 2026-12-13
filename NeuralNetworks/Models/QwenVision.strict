@@ -11,8 +11,8 @@ constant Tiny = QwenVision.Loaded(Model, 2, (0, 1, 2))
 constant Image = QwenVision.Reference.Values("reference.image")
 constant Outputs = QwenVision.Tiny.Encode(QwenVision.Image, 32, 48)
 constant Pixels = QwenVision.Tiny.Patch(QwenVision.Tiny.Resize(QwenVision.Image, 32, 48, (4, 6)), (4, 6))
-constant MaxPixels = 12845056
-constant MinPixels = 3136
+constant maxPixels = 12845056
+constant minPixels = 3136
 Loaded(file Safetensors, heads Number, layers Numbers) QwenVision slow
 	Tiny.patchSize is 16
 	Tiny.deepstacks.Length is 3
@@ -55,12 +55,12 @@ Grid(height Number, width Number) Numbers
 	factor = 2 * patchSize
 	rows = Round(height / factor) * factor
 	columns = Round(width / factor) * factor
-	if rows * columns > MaxPixels
-		shrink = (height * width / MaxPixels).SquareRoot
+	if rows * columns > maxPixels
+		shrink = (height * width / maxPixels).SquareRoot
 		shrunk = ((height / shrink / factor).Floor * factor, (width / shrink / factor).Floor * factor)
 		return ((factor, shrunk(0)).Maximum / patchSize, (factor, shrunk(1)).Maximum / patchSize)
-	if rows * columns < MinPixels
-		grow = (MinPixels / (height * width)).SquareRoot
+	if rows * columns < minPixels
+		grow = (minPixels / (height * width)).SquareRoot
 		return ((height * grow / factor).Ceiling * 2, (width * grow / factor).Ceiling * 2)
 	(rows / patchSize, columns / patchSize)
 Round(number Number) Number

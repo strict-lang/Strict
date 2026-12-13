@@ -7,7 +7,7 @@ has platform = -1
 has Cached = ""
 mutable memory EmissionMemory = EmissionMemory.Empty
 constant Counters = EmitModule(EmitFunction.CounterTypes, "Run")
-constant Shaped = List(EmitFunction) + EmitFunction(Counters.Functions.First, types = Counters.Functions.First.types + EmitFunction.Shape)
+constant shaped = List(EmitFunction) + EmitFunction(Counters.Functions.First, types = Counters.Functions.First.types + EmitFunction.Shape)
 constant Looped = EmitModule(List(TypeEntry) + TypeEntry("Strict/Looped", List(MemberEntry), (CallCycles.Starting, CallCycles.Again)), "Run")
 constant Looping = CallCycles(Looped.Functions, 1)
 constant Pair = EmitModule(Counters.types + TypeEntry("Strict/Other", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop), "Run", List(Text), 2)
@@ -35,12 +35,12 @@ constant Floored = EmitModule(
 	),
 	"Run"
 )
-constant NoRun = EmitModule(List(TypeEntry) + TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry)), "Tests")
+constant noRun = EmitModule(List(TypeEntry) + TypeEntry("Strict/Empty", List(MemberEntry), List(MethodEntry)), "Tests")
 constant Twins = EmitModule((TypeEntry("Strict/Left/Point", List(MemberEntry), List(MethodEntry)), TypeEntry("Right/Point", List(MemberEntry), List(MethodEntry))), "Run")
 constant Prefixed = EmitModule((TypeEntry("Text", List(MemberEntry), List(MethodEntry)), TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry))), "Run")
 Text Text slow
 	Counters.Text.StartsWith("module {")
-	NoRun.Text.StartsWith("unsupported:")
+	noRun.Text.StartsWith("unsupported:")
 	started = Process.Elapsed
 	reachable = Linked
 	Phases.Report("Emission / reachability (" + reachable.functions.Length + " functions)", started)
@@ -53,7 +53,7 @@ Text Text slow
 	Combine(Declare(counted, functions, edges), functions, counted)
 Problem(functions List(EmitFunction)) Text slow
 	Counters.Problem(Counters.Functions) is ""
-	NoRun.Problem(NoRun.Functions).StartsWith("unsupported: no Tests method")
+	noRun.Problem(noRun.Functions).StartsWith("unsupported: no Tests method")
 	if functions.First.method.instructions.Length is 0
 		return "unsupported: no " + entryName + " method without parameters in " + types.First.Name
 	clash = Clash
@@ -85,7 +85,7 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 	Phases.Report("Emission / helpers", before)
 	result
 Helpers(functions List(EmitFunction)) Texts
-	outer.Text.Combine(Counters.Helpers(Shaped)).IndexOf("strict_equal_Shape") < 0
+	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
 	used = UsedTypes(functions.First.types, functions).Used
 	Equality(functions.First, 0).FunctionsOf(used) + AutoMethods(functions.First).FunctionsOf(used)
 Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts) Texts slow

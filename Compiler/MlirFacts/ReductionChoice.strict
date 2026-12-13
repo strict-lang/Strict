@@ -2,7 +2,7 @@ has function EmitFunction
 has position Number
 constant Load = InstructionType.LoadVariableToRegister
 constant Store = InstructionType.StoreRegisterToVariable
-constant RegWrites = (Load, InstructionType.LoadConstantToRegister, InstructionType.Invoke, InstructionType.IndexCall, InstructionType.FieldLoad)
+constant regWrites = (Load, InstructionType.LoadConstantToRegister, InstructionType.Invoke, InstructionType.IndexCall, InstructionType.FieldLoad)
 Op(name Text) Text
 	ReductionChoice(SingleEmit.Summing.function, 2).Op("sum") is "add"
 	ReductionChoice(StepFacts.Doubling, 2).Op("forResult") is ""
@@ -45,7 +45,7 @@ Clear(entry InstructionEntry, loaded Number) Number
 		return Number.NotFound
 	if entry.kind < InstructionType.BinaryOperatorsSeparator and entry.payload.Length > 3 and entry.payload(3) is loaded
 		return Number.NotFound
-	if entry.kind is in RegWrites and entry.payload.Length > 0 and entry.payload(0) is loaded
+	if entry.kind is in regWrites and entry.payload.Length > 0 and entry.payload(0) is loaded
 		return Number.NotFound
 	isJump = entry.kind is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd)
 	isJump then Number.NotFound else loaded

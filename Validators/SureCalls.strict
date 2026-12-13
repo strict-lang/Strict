@@ -12,7 +12,7 @@ constant Limited = SureCalls(
 		List(Scope) + Scope(List(Text) + "Limit", List(Text) + "3")
 	)
 )
-constant Fielded = SureCalls(TypeInference(KnownTypes(List(Text) + "Count", List(Scope) + Scope("low", "Number"), List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers), List(Scope) + KnownTypes.NoMembers))
+constant fielded = SureCalls(TypeInference(KnownTypes(List(Text) + "Count", List(Scope) + Scope("low", "Number"), List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers), List(Scope) + KnownTypes.NoMembers))
 constant Ranged = Parser(Tokenizer("Range(0, 1)").Tokens).Parse
 constant Remainder = FileCheck.Parse("low % Limit")
 Calls(type Text, node Node, scope Scope) Texts
@@ -61,8 +61,8 @@ Key(receiver Node, name Text, scope Scope, methods Scope) Texts
 	SureCalls.Key(Node(NodeKind.Identifier, "elements"), "First", Numbered, Numbered) is ("List.First")
 	Limited.Key(Node(NodeKind.Type, "Count"), "Limit", Numbered, Numbered).Length is 0
 	Limited.Key(Node(NodeKind.Type, "Count"), "Increment", Numbered, Numbered) is ("Count.Increment")
-	Fielded.Key(Node(NodeKind.Type, "Count"), "low", Numbered, Numbered).Length is 0
-	Fielded.Key(Node(NodeKind.Type, "Count"), "ReadLines", Numbered, Numbered) is ("Count.ReadLines")
+	fielded.Key(Node(NodeKind.Type, "Count"), "low", Numbered, Numbered).Length is 0
+	fielded.Key(Node(NodeKind.Type, "Count"), "ReadLines", Numbered, Numbered) is ("Count.ReadLines")
 	base = inference.types.BaseName(inference.TypeOf(receiver, scope, methods))
 	isField = inference.types.MembersOf(base).TypeOf(name) is not "" or inference.ConstantOf(base, name) is not ""
 	isField then List(Text) else List(Text) + (base + "." + name)

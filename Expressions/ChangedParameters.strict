@@ -6,8 +6,8 @@ constant Paint = ("Paint(ticker Ticker, count Number) Number", "\tPaint(a, 1) is
 constant Keep = ("Copy(ticker Ticker) Number", "\tmutable own = ticker", "\town.Next", "Set(ticker Ticker)", "\tticker = other.ticker")
 constant Read = ("Status Text", "\tStatus is \"0\"", "\tqueue.Length + size.Floor", "Fill", "\tcount = 1", "\tqueue(0) = Task", "Both", "\tFill + Show(ticker)")
 constant Tested = ChangedParameters(("Is Boolean", "	a is 1", "Next", "	b = 1", "	b is 1", "	2", "Last Boolean", "	b is 1"))
-constant Painting = ChangedParameters(Paint + Keep)
-constant Painted = Painting.Add(KnownTypes.NoMembers)
+constant painting = ChangedParameters(Paint + Keep)
+constant Painted = painting.Add(KnownTypes.NoMembers)
 constant Reading = ChangedParameters(Owned + Read)
 constant Altered = Reading.Add(KnownTypes.NoMembers)
 Add(scope Scope) Scope
@@ -21,24 +21,24 @@ Add(scope Scope) Scope
 		added = AddNamed(AddTouches(added, header, value), header.tokens(0) + Suffix, Alter(value))
 	added
 AddNamed(scope Scope, name Text, entries Texts) Scope
-	Painting.AddNamed(KnownTypes.NoMembers, "a", List(Text)).names.Length is 0
-	Painting.AddNamed(KnownTypes.NoMembers, "a", ("b", "c")).TypeOf("a") is "b c"
+	painting.AddNamed(KnownTypes.NoMembers, "a", List(Text)).names.Length is 0
+	painting.AddNamed(KnownTypes.NoMembers, "a", ("b", "c")).TypeOf("a") is "b c"
 	entries.Length is 0 then scope else scope.With(name, Text.Combine(entries, " "))
 Headers Numbers
-	Painting.Headers is (0, 3, 5, 8)
+	painting.Headers is (0, 3, 5, 8)
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMethodHeader(value)
 			index
 AddTouches(scope Scope, header HeaderTokens, at Number) Scope
-	Painting.AddTouches(KnownTypes.NoMembers, HeaderTokens(Tokenizer("Run").Tokens), 0).names.Length is 0
+	painting.AddTouches(KnownTypes.NoMembers, HeaderTokens(Tokenizer("Run").Tokens), 0).names.Length is 0
 	mutable added = scope
 	for header.ParameterNames
 		added = AddNamed(added, header.tokens(0) + Marker + index, Touch(value, at))
 	added
 Touch(name Text, at Number) Texts
-	Painting.Touch("ticker", 0) is ("!Next") and Painting.Touch("ticker", 8) is ("=")
-	Painting.Touch("other", 8).Length is 0
+	painting.Touch("ticker", 0) is ("!Next") and painting.Touch("ticker", 8) is ("=")
+	painting.Touch("other", 8).Length is 0
 	mutable touched = List(Mutable(Text))
 	for Body(at)
 		touched = touched + TokenUses(Tokenizer(value.TrimStart).Tokens).Of(name)
@@ -57,8 +57,8 @@ Mutables Texts
 		if value.StartsWith("mutable ")
 			Tokenizer(value).Tokens(1)
 Body(at Number) Texts
-	Painting.Body(0) is ("\tticker.Next + count.Floor") and Painting.Body(5).Length is 2
-	Painting.Body(8) is ("\tticker = other.ticker")
+	painting.Body(0) is ("\tticker.Next + count.Floor") and painting.Body(5).Length is 2
+	painting.Body(8) is ("\tticker = other.ticker")
 	Tested.Body(0) is ("\ta is 1") and Tested.Body(2).Length is 3 and Tested.Body(6) is ("\tb is 1")
 	mutable body = List(Mutable(Text))
 	for Range(at + 1, lines.Length)

@@ -5,19 +5,19 @@ constant Spare = TypeEntry("Strict/Spare", List(MemberEntry), List(MethodEntry))
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("inner", "Strict/Inner", List(InstructionEntry), false), List(MethodEntry))
 constant Holding = EmitFunction((Holder, Inner, Spare), Holder, MethodEntry.CountingLoop)
 constant Bare = TypeEntry("Bare", Holder.members, List(MethodEntry))
-constant Baring = EmitFunction((Bare, Inner, Spare), Bare, MethodEntry.CountingLoop)
-constant Coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
-constant CoupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", Keyword.Is, "Strict/Boolean"), List(Number), -1)
-constant Coupling = EmitFunction(Holding, types = List(TypeEntry) + Coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + CoupleCall))
+constant baring = EmitFunction((Bare, Inner, Spare), Bare, MethodEntry.CountingLoop)
+constant coupled = TypeEntry("Strict/Couple(Number, Number)", List(MemberEntry), List(MethodEntry))
+constant coupleCall = InstructionEntry.Invoke(0, ("Strict/Couple(Number, Number)", Keyword.Is, "Strict/Boolean"), List(Number), -1)
+constant coupling = EmitFunction(Holding, types = List(TypeEntry) + coupled, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + coupleCall))
 constant Probe = UsedTypes(Holding.types, List(EmitFunction))
 constant Making = EmitFunction(Holding, method = MethodEntry(MethodEntry.CountingLoop, instructions = List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Spare", "from", "Strict/Spare"), List(Number), -1)))
 Used List(TypeEntry)
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Used is (Holder, Inner)
-	UsedTypes(Baring.types, List(EmitFunction) + Baring).Used is (Bare, Inner)
+	UsedTypes(baring.types, List(EmitFunction) + baring).Used is (Bare, Inner)
 	UsedTypes(Holding.types, List(EmitFunction) + Making).Used is Holding.types
 	UsedTypes(Holding.types, List(EmitFunction)).Used.Length is 0
-	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction) + Making).Used.Length is 0
-	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction) + Coupling).Used is (Coupled)
+	UsedTypes(List(TypeEntry) + coupled, List(EmitFunction) + Making).Used.Length is 0
+	UsedTypes(List(TypeEntry) + coupled, List(EmitFunction) + coupling).Used is (coupled)
 	mutable named = Gather(Mentioned)
 	for functions
 		named(Tokens(TypeEntry.ShortName(value.type.Name)).First) = 0
@@ -79,7 +79,7 @@ Close(named Dictionary(Text, Number)) Dictionary(Text, Number)
 	closed
 Shorts Texts
 	Probe.Shorts is ("Holder", "Inner", "Spare")
-	UsedTypes(List(TypeEntry) + Coupled, List(EmitFunction)).Shorts is ("Couple")
+	UsedTypes(List(TypeEntry) + coupled, List(EmitFunction)).Shorts is ("Couple")
 	for types
 		Tokens(TypeEntry.ShortName(value.Name)).First
 MemberTokens List(Texts)

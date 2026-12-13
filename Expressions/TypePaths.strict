@@ -1,11 +1,11 @@
 has inference TypeInference
-constant SampleMethods = (Scope("Scaled", "Number"), Scope("Scaled", "Number"), KnownTypes.NoMembers)
+constant sampleMethods = (Scope("Scaled", "Number"), Scope("Scaled", "Number"), KnownTypes.NoMembers)
 constant Sample = TypePaths(
 	TypeInference(
 		KnownTypes(
 			("Item", "B/Item", "Number"),
 			(Scope("amount", "Number"), Scope("amount", "Number"), KnownTypes.NoMembers),
-			SampleMethods,
+			sampleMethods,
 			(
 				Scope(("from", "from types"), ("amount", "Number")),
 				Scope(("from", "from types"), ("amount", "Number")),
@@ -17,13 +17,13 @@ constant Sample = TypePaths(
 	)
 )
 constant None = KnownTypes.NoMembers
-constant ScaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
-constant ScaledB = Parser(Tokenizer("B/Item(1).Scaled").Tokens).Parse
-constant ScaledTimes = Parser(Tokenizer("2 * A/Item(1).Scaled").Tokens).Parse
+constant scaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
+constant scaledB = Parser(Tokenizer("B/Item(1).Scaled").Tokens).Parse
+constant scaledTimes = Parser(Tokenizer("2 * A/Item(1).Scaled").Tokens).Parse
 Rewrite(node Node, scope Scope, current Scope) Node
-	Sample.Rewrite(ScaledA, None, None) to Text is "Item.Item(1).Scaled"
-	Sample.Rewrite(ScaledB, None, None) to Text is "B/Item.Item(1).Scaled"
-	Sample.Rewrite(ScaledTimes, None, None).text is "*"
+	Sample.Rewrite(scaledA, None, None) to Text is "Item.Item(1).Scaled"
+	Sample.Rewrite(scaledB, None, None) to Text is "B/Item.Item(1).Scaled"
+	Sample.Rewrite(scaledTimes, None, None).text is "*"
 	Sample.Rewrite(Parser(Tokenizer("A / 2").Tokens).Parse, Scope("A", "Number"), None).text is "/"
 	mutable children = List(Mutable(Node))
 	for node.children
@@ -62,7 +62,7 @@ Prefix(node Node) Text
 IsValue(name Text, scope Scope, current Scope) Boolean
 	Sample.IsValue("Length", Scope("Length", "Number"), None)
 	Sample.IsValue("A", None, None) is false
-	Sample.IsValue("Scaled", Scope("self type", "Item"), SampleMethods(0).Owned("Item"))
+	Sample.IsValue("Scaled", Scope("self type", "Item"), sampleMethods(0).Owned("Item"))
 	Sample.IsValue("Combat", Scope("self type", "Item"), Scope("Combat", "Item").Owned("Item")) is false
 	Sample.IsValue("Scaled", Scope("value", "Item"), None)
 	Sample.IsValue("Zero", Scope("value", "Item"), None) is false

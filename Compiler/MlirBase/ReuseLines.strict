@@ -2,29 +2,29 @@ has function EmitFunction
 constant Counting = ReuseLines(Reuse.Counting)
 constant Listing = ReuseLines(Reuse.Listing)
 constant Entries = 1024
-constant Pointers = "(!llvm.ptr, !llvm.ptr, i64, "
+constant pointers = "(!llvm.ptr, !llvm.ptr, i64, "
 constant Kept = ("    %one = arith.constant 1 : i64", "    %kept = llvm.alloca %one x f64 : (i64) -> !llvm.ptr")
-constant Find = "    %found = func.call @strict_reuse_found(%table, %keys, %count, %kept, %state) : " + Pointers + "!llvm.ptr, !llvm.ptr) -> i1"
-constant Apart = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"noinline\"]} {"
+constant Find = "    %found = func.call @strict_reuse_found(%table, %keys, %count, %kept, %state) : " + pointers + "!llvm.ptr, !llvm.ptr) -> i1"
+constant apart = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"noinline\"]} {"
 constant Hit = ("    %learnMode = arith.constant 0 : i64", "    cf.cond_br %found, ^hit, ^miss", "  ^hit:", "    %reused = llvm.load %kept : !llvm.ptr -> f64")
-constant HitLoaded = ("    %hitMode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64", "    %hitLearning = arith.cmpi eq, %hitMode, %learnMode : i64", "    cf.cond_br %hitLearning, ^sampling, ^reuse")
-constant HitLearning = List(Text) + "  ^sampling:"
+constant hitLoaded = ("    %hitMode = llvm.load %state atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64", "    %hitLearning = arith.cmpi eq, %hitMode, %learnMode : i64", "    cf.cond_br %hitLearning, ^sampling, ^reuse")
+constant hitLearning = List(Text) + "  ^sampling:"
 constant Sampling = ("    %countsSlot = llvm.getelementptr %state[1] : (!llvm.ptr) -> !llvm.ptr, i64", "    %counts = llvm.load %countsSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64")
-constant SampleCounts = ("    %hitShift = arith.constant 32 : i64", "    %hitsNow = arith.shrui %counts, %hitShift : i64", "    %seven = arith.constant 7 : i64", "    %phase = arith.andi %hitsNow, %seven : i64")
-constant SamplePhase = ("    %firstPhase = arith.constant 1 : i64", "    %isSample = arith.cmpi eq, %phase, %firstPhase : i64", "    cf.cond_br %isSample, ^sample, ^reuse", "  ^sample:")
-constant SampleStarted = List(Text) + "    %sampleStart = func.call @strict_reuse_clock() : () -> i64"
+constant sampleCounts = ("    %hitShift = arith.constant 32 : i64", "    %hitsNow = arith.shrui %counts, %hitShift : i64", "    %seven = arith.constant 7 : i64", "    %phase = arith.andi %hitsNow, %seven : i64")
+constant samplePhase = ("    %firstPhase = arith.constant 1 : i64", "    %isSample = arith.cmpi eq, %phase, %firstPhase : i64", "    cf.cond_br %isSample, ^sample, ^reuse", "  ^sample:")
+constant sampleStarted = List(Text) + "    %sampleStart = func.call @strict_reuse_clock() : () -> i64"
 constant Sampled = ("    %sampleEnd = func.call @strict_reuse_clock() : () -> i64", "    %sampleSpent = arith.subi %sampleEnd, %sampleStart : i64", "    %noKeeping = arith.constant 0 : i64")
-constant SampleMeasured = ("    func.call @strict_reuse_measured(%state, %sampleSpent, %noKeeping) : (!llvm.ptr, i64, i64) -> ()", "    cf.br ^reuse", "  ^reuse:", "    return %reused : f64", "  ^miss:")
+constant sampleMeasured = ("    func.call @strict_reuse_measured(%state, %sampleSpent, %noKeeping) : (!llvm.ptr, i64, i64) -> ()", "    cf.br ^reuse", "  ^reuse:", "    return %reused : f64", "  ^miss:")
 constant Miss = (ReuseKeys.Mode(0), "    %learning = arith.cmpi eq, %mode, %learnMode : i64", "    %unclocked = arith.constant 0 : i64", "    cf.cond_br %learning, ^clocked, ^keep(%unclocked : i64)", "  ^clocked:")
-constant MissClocking = ("    %endedAt = func.call @strict_reuse_clock() : () -> i64", "    cf.br ^keep(%endedAt : i64)", "  ^keep(%ended: i64):")
+constant missClocking = ("    %endedAt = func.call @strict_reuse_clock() : () -> i64", "    cf.br ^keep(%endedAt : i64)", "  ^keep(%ended: i64):")
 constant Measure = ("    cf.cond_br %learning, ^measure, ^done", "  ^measure:", "    %keptAt = func.call @strict_reuse_clock() : () -> i64", "    %keeping = arith.subi %keptAt, %ended : i64", "    %noSpent = arith.constant 0 : i64")
 constant Measured = ("    func.call @strict_reuse_measured(%state, %noSpent, %keeping) : (!llvm.ptr, i64, i64) -> ()", "    cf.br ^done", "  ^done:", "    return %computed : f64", "  }")
-constant Hits = Hit + HitLoaded + HitLearning + Sampling + SampleCounts + SamplePhase + SampleStarted
-constant Samples = Sampled + SampleMeasured
-constant Misses = Miss + MissClocking
+constant Hits = Hit + hitLoaded + hitLearning + Sampling + sampleCounts + samplePhase + sampleStarted
+constant Samples = Sampled + sampleMeasured
+constant Misses = Miss + missClocking
 constant Measures = Measure + Measured
-constant Keep = "    func.call @strict_reuse_keep(%table, %keys, %count, %computed) : " + Pointers + "f64) -> ()"
-constant Counted = "@strict_reuse_keep_counted(%table, %keys, %count, %computed, %registered) : " + Pointers + "f64, !llvm.ptr) -> ()"
+constant Keep = "    func.call @strict_reuse_keep(%table, %keys, %count, %computed) : " + pointers + "f64) -> ()"
+constant Counted = "@strict_reuse_keep_counted(%table, %keys, %count, %computed, %registered) : " + pointers + "f64, !llvm.ptr) -> ()"
 constant Allocated = "    %keys = llvm.alloca %count x f64 : (i64) -> !llvm.ptr"
 constant Linkage = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
 Wrapper Texts
@@ -42,7 +42,7 @@ Wrapper Texts
 		return List(Text)
 	symbol = function.Symbol
 	keys = ReuseKeys(function, Reuse(function).IsDetached is false)
-	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + Apart
+	header = "  func.func private @" + symbol + "Reused(" + Text.Combine(keys.Typed, ", ") + ") -> f64" + apart
 	table = "    %table = llvm.mlir.addressof @u" + symbol + " : !llvm.ptr"
 	found = Globals + keys.Gate + header + keys.Keys + Kept + table + keys.State + Find + Hits
 	call = " = func.call @" + symbol + keys.Called

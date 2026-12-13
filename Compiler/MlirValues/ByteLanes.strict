@@ -6,8 +6,8 @@ constant Rgb = KernelSamples.Rgb
 constant Rgba = KernelSamples.Rgba
 constant Tinted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue"), (0, 1, 2), -1)
 constant Painted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue", "alpha"), (0, 1, 2), -1)
-constant ResultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
-constant ColorsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "colors"), InstructionEntry.LoopBegin(0, -1))
+constant resultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
+constant colorsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "colors"), InstructionEntry.LoopBegin(0, -1))
 constant Collecting = EmitFunction(
 	(Layout.Byting, Rgb),
 	Rgb,
@@ -15,21 +15,21 @@ constant Collecting = EmitFunction(
 		"Collected",
 		List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false),
 		"Strict/List(Rgb)",
-		ResultCreated + ColorsLooped + LoopSamples.ValuesWritten + LoopSamples.ResultReturned
+		resultCreated + colorsLooped + LoopSamples.ValuesWritten + LoopSamples.ResultReturned
 	)
 )
 constant Sample = ByteLanes(KernelSamples.Lanes, 3)
-constant RedLane = ("    %t3a0 = llvm.load %r0 : !llvm.ptr -> f64", "    %t3s0 = arith.constant 0 : i64", "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64")
-constant GreenLane = ("    %t3a1 = llvm.load %r1 : !llvm.ptr -> f64", "    %t3s1 = arith.constant 8 : i64", "    %t3b1 = func.call @strict_byte_lane(%t3a1, %t3s1) : (f64, i64) -> i64")
-constant BlueLane = ("    %t3a2 = llvm.load %r2 : !llvm.ptr -> f64", "    %t3s2 = arith.constant 16 : i64", "    %t3b2 = func.call @strict_byte_lane(%t3a2, %t3s2) : (f64, i64) -> i64")
-constant LanesJoined = ("    %t3o1 = arith.ori %t3b0, %t3b1 : i64", "    %t3o2 = arith.ori %t3o1, %t3b2 : i64", "    %t3f = arith.sitofp %t3o2 : i64 to f64", "    llvm.store %t3f, %r3 : f64, !llvm.ptr")
-constant Packing = RedLane + GreenLane + BlueLane + LanesJoined
+constant redLane = ("    %t3a0 = llvm.load %r0 : !llvm.ptr -> f64", "    %t3s0 = arith.constant 0 : i64", "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64")
+constant greenLane = ("    %t3a1 = llvm.load %r1 : !llvm.ptr -> f64", "    %t3s1 = arith.constant 8 : i64", "    %t3b1 = func.call @strict_byte_lane(%t3a1, %t3s1) : (f64, i64) -> i64")
+constant blueLane = ("    %t3a2 = llvm.load %r2 : !llvm.ptr -> f64", "    %t3s2 = arith.constant 16 : i64", "    %t3b2 = func.call @strict_byte_lane(%t3a2, %t3s2) : (f64, i64) -> i64")
+constant lanesJoined = ("    %t3o1 = arith.ori %t3b0, %t3b1 : i64", "    %t3o2 = arith.ori %t3o1, %t3b2 : i64", "    %t3f = arith.sitofp %t3o2 : i64 to f64", "    llvm.store %t3f, %r3 : f64, !llvm.ptr")
+constant Packing = redLane + greenLane + blueLane + lanesJoined
 constant Reading = ("    %t4p = llvm.load %r3 : !llvm.ptr -> f64", "    %t4s = arith.constant 8 : i64", "    %t4v = func.call @strict_byte_of(%t4p, %t4s) : (f64, i64) -> f64", "    llvm.store %t4v, %r4 : f64, !llvm.ptr")
-constant PackedLoad = ("    %tbyte = llvm.load %instance : !llvm.ptr -> f64")
-constant RedUnpacked = ("    %tbyte0s = arith.constant 0 : i64", "    %tbyte0 = func.call @strict_byte_of(%tbyte, %tbyte0s) : (f64, i64) -> f64", "    llvm.store %tbyte0, %v_red : f64, !llvm.ptr")
-constant GreenUnpacked = ("    %tbyte1s = arith.constant 8 : i64", "    %tbyte1 = func.call @strict_byte_of(%tbyte, %tbyte1s) : (f64, i64) -> f64", "    llvm.store %tbyte1, %v_green : f64, !llvm.ptr")
-constant BlueUnpacked = ("    %tbyte2s = arith.constant 16 : i64", "    %tbyte2 = func.call @strict_byte_of(%tbyte, %tbyte2s) : (f64, i64) -> f64", "    llvm.store %tbyte2, %v_blue : f64, !llvm.ptr")
-constant Unpacking = PackedLoad + RedUnpacked + GreenUnpacked + BlueUnpacked
+constant packedLoad = ("    %tbyte = llvm.load %instance : !llvm.ptr -> f64")
+constant redUnpacked = ("    %tbyte0s = arith.constant 0 : i64", "    %tbyte0 = func.call @strict_byte_of(%tbyte, %tbyte0s) : (f64, i64) -> f64", "    llvm.store %tbyte0, %v_red : f64, !llvm.ptr")
+constant greenUnpacked = ("    %tbyte1s = arith.constant 8 : i64", "    %tbyte1 = func.call @strict_byte_of(%tbyte, %tbyte1s) : (f64, i64) -> f64", "    llvm.store %tbyte1, %v_green : f64, !llvm.ptr")
+constant blueUnpacked = ("    %tbyte2s = arith.constant 16 : i64", "    %tbyte2 = func.call @strict_byte_of(%tbyte, %tbyte2s) : (f64, i64) -> f64", "    llvm.store %tbyte2, %v_blue : f64, !llvm.ptr")
+constant unpacking = packedLoad + redUnpacked + greenUnpacked + blueUnpacked
 constant Sizes = ByteLanes(PairCouples.Sample.function, 2)
 constant Mono = TypeEntry("Strict/Mono", List(MemberEntry) + Layout.Red, List(MethodEntry))
 constant Ranges = ByteLanes(
@@ -46,10 +46,10 @@ constant Ranges = ByteLanes(
 	),
 	3
 )
-constant RangesShapes = KindShapes(Ranges.function)
+constant rangesShapes = KindShapes(Ranges.function)
 Construct(entry InstructionEntry, typeName Text) Texts
-	(RangesShapes.IsPacked("Mono") or RangesShapes.IsPacked("Septet")) is false
-	RangesShapes.IsPacked("Six") and RangesShapes.IsPacked("LoggedRgb")
+	(rangesShapes.IsPacked("Mono") or rangesShapes.IsPacked("Septet")) is false
+	rangesShapes.IsPacked("Six") and rangesShapes.IsPacked("LoggedRgb")
 	KindShapes(PairCouples.Sample.function).IsPacked("Sizing") is false
 	Sample.Construct(Made, "Rgb")(2) is "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64"
 	Sample.Construct(Made, "Rgb").Last is "    llvm.store %t3f, %r3 : f64, !llvm.ptr"
@@ -92,7 +92,7 @@ Read(entry InstructionEntry, kind Text) Texts
 	(function.Load(temp + "p", "%r" + entry.payload(1)), shift, call, function.Store(temp + "v", "%r" + entry.payload(0)))
 Unpacked Texts
 	ByteLanes(Sample.function, 0).Unpacked.Last is "    llvm.store %tbyte2, %v_blue : f64, !llvm.ptr"
-	ByteLanes(Sample.function, 0).Unpacked is Unpacking
+	ByteLanes(Sample.function, 0).Unpacked is unpacking
 	if KindShapes(function).IsPacked(function.type.Name) is false
 		return PairCouples(function, 0).Unpacked
 	mutable lines = List(Text) + function.Load("%tbyte", "%instance")

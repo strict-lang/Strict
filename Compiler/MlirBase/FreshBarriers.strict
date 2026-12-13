@@ -1,63 +1,63 @@
 has lines Texts
-constant AllocCall = " = func.call @strict_alloc("
-constant BitsCall = " = func.call @strict_bits("
-constant GepPrefix = " = llvm.getelementptr "
-constant RcPrefix = "func.call @strict_rc_written("
-constant GcPrefix = "func.call @strict_gc_written("
-constant FreshBlock = "    %t1op = func.call @strict_alloc(%t1oz) : (i64) -> !llvm.ptr"
-constant FreshField = "    %t1s0 = llvm.getelementptr %t1op[0] : (!llvm.ptr) -> !llvm.ptr, f64"
-constant FreshBoxed = "    %t1of = func.call @strict_bits(%t1op) : (!llvm.ptr) -> f64"
-constant FreshWrite = "    func.call @strict_rc_written(%t1s0) : (!llvm.ptr) -> ()"
-constant OldWrite = "    func.call @strict_gc_written(%t7r1) : (!llvm.ptr) -> ()"
-constant FreshSample = (FreshBlock, FreshField, FreshWrite)
-constant AgedSample = (
-	FreshBlock,
-	FreshField,
+constant allocCall = " = func.call @strict_alloc("
+constant bitsCall = " = func.call @strict_bits("
+constant gepPrefix = " = llvm.getelementptr "
+constant rcPrefix = "func.call @strict_rc_written("
+constant gcPrefix = "func.call @strict_gc_written("
+constant freshBlock = "    %t1op = func.call @strict_alloc(%t1oz) : (i64) -> !llvm.ptr"
+constant freshField = "    %t1s0 = llvm.getelementptr %t1op[0] : (!llvm.ptr) -> !llvm.ptr, f64"
+constant freshBoxed = "    %t1of = func.call @strict_bits(%t1op) : (!llvm.ptr) -> f64"
+constant freshWrite = "    func.call @strict_rc_written(%t1s0) : (!llvm.ptr) -> ()"
+constant oldWrite = "    func.call @strict_gc_written(%t7r1) : (!llvm.ptr) -> ()"
+constant freshSample = (freshBlock, freshField, freshWrite)
+constant agedSample = (
+	freshBlock,
+	freshField,
 	"    %t1l = func.call @strict_list_empty() : () -> f64",
 	"    func.call @strict_gc_written(%t1s0) : (!llvm.ptr) -> ()"
 )
 constant SharedSample = (
 	"    %t7rp = func.call @strict_ptr(%t7old) : (f64) -> !llvm.ptr",
 	"    %t7r1 = llvm.getelementptr %t7rp[1] : (!llvm.ptr) -> !llvm.ptr, f64",
-	OldWrite
+	oldWrite
 )
-constant StackRootedSample = (
+constant stackRootedSample = (
 	"    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr",
 	"    %t1s0 = llvm.getelementptr %stack1[0] : (!llvm.ptr) -> !llvm.ptr, f64",
-	FreshWrite
+	freshWrite
 )
-constant MarkRootedSample = (
-	FreshBlock,
-	FreshField,
-	FreshBoxed,
+constant markRootedSample = (
+	freshBlock,
+	freshField,
+	freshBoxed,
 	"    func.call @strict_frameslots_mark(%t1of) : (f64) -> ()",
-	FreshWrite
+	freshWrite
 )
-constant StoreEscapedSample = (
-	FreshBlock,
-	FreshField,
-	FreshBoxed,
+constant storeEscapedSample = (
+	freshBlock,
+	freshField,
+	freshBoxed,
 	"    llvm.store %t1of, %v_saved : f64, !llvm.ptr",
-	FreshWrite
+	freshWrite
 )
-constant CallEscape = "    func.call @Escape(%t1of) : (f64) -> ()"
-constant CallEscapedSample = (FreshBlock, FreshField, FreshBoxed, CallEscape, FreshWrite)
-constant BranchEscapedSample = (FreshBlock, FreshField, "    cf.br ^next", "  ^next:", FreshWrite)
-constant SampleOwners = Dictionary(("%t1op", "%t1op"), ("%t1of", "%t1op"))
-constant SampleSlots = Dictionary(("%t1s0", "%t1op"))
-constant SampleContainers = Dictionary(("%t1op", 1))
-constant MemCopy = "    llvm.call @memcpy(%t1op, %r0, %n)"
-constant EmptyOwners = Dictionary(Text, Text)
-constant EmptyContainers = Dictionary(Text, Number)
+constant callEscape = "    func.call @Escape(%t1of) : (f64) -> ()"
+constant callEscapedSample = (freshBlock, freshField, freshBoxed, callEscape, freshWrite)
+constant branchEscapedSample = (freshBlock, freshField, "    cf.br ^next", "  ^next:", freshWrite)
+constant sampleOwners = Dictionary(("%t1op", "%t1op"), ("%t1of", "%t1op"))
+constant sampleSlots = Dictionary(("%t1s0", "%t1op"))
+constant sampleContainers = Dictionary(("%t1op", 1))
+constant memCopy = "    llvm.call @memcpy(%t1op, %r0, %n)"
+constant emptyOwners = Dictionary(Text, Text)
+constant emptyContainers = Dictionary(Text, Number)
 Rewritten Texts
-	FreshBarriers(FreshSample).Rewritten.Last.IndexOf("@strict_rc_written_in(%t1s0, %t1op)") is 14
-	FreshBarriers(AgedSample).Rewritten.Last.IndexOf("@strict_gc_written_in(%t1s0, %t1op)") is 14
-	FreshBarriers(SharedSample).Rewritten.Last is OldWrite
-	FreshBarriers(StackRootedSample).Rewritten.Last is FreshWrite
-	FreshBarriers(MarkRootedSample).Rewritten.Last is FreshWrite
-	FreshBarriers(StoreEscapedSample).Rewritten.Last is FreshWrite
-	FreshBarriers(CallEscapedSample).Rewritten.Last is FreshWrite
-	FreshBarriers(BranchEscapedSample).Rewritten.Last is FreshWrite
+	FreshBarriers(freshSample).Rewritten.Last.IndexOf("@strict_rc_written_in(%t1s0, %t1op)") is 14
+	FreshBarriers(agedSample).Rewritten.Last.IndexOf("@strict_gc_written_in(%t1s0, %t1op)") is 14
+	FreshBarriers(SharedSample).Rewritten.Last is oldWrite
+	FreshBarriers(stackRootedSample).Rewritten.Last is freshWrite
+	FreshBarriers(markRootedSample).Rewritten.Last is freshWrite
+	FreshBarriers(storeEscapedSample).Rewritten.Last is freshWrite
+	FreshBarriers(callEscapedSample).Rewritten.Last is freshWrite
+	FreshBarriers(branchEscapedSample).Rewritten.Last is freshWrite
 	mutable step = 0
 	mutable containers = Dictionary(Text, Number)
 	mutable owners = Dictionary(Text, Text)
@@ -69,53 +69,53 @@ Rewritten Texts
 		rewritten = rewritten + BarrierLine(value, step, owners, containers)
 	rewritten
 IsControl(line Text) Boolean
-	FreshBarriers(FreshSample).IsControl("  ^next:")
-	FreshBarriers(FreshSample).IsControl(FreshBlock) is false
+	FreshBarriers(freshSample).IsControl("  ^next:")
+	FreshBarriers(freshSample).IsControl(freshBlock) is false
 	trimmed = line.Trim
 	trimmed.StartsWith("^") or trimmed.StartsWith("cf.") or trimmed.StartsWith(Keyword.Return)
 IsBarrier(line Text) Boolean
-	FreshBarriers(FreshSample).IsBarrier(FreshWrite)
-	FreshBarriers(FreshSample).IsBarrier(FreshBlock) is false
-	line.Trim.StartsWith(RcPrefix) or line.Trim.StartsWith(GcPrefix)
+	FreshBarriers(freshSample).IsBarrier(freshWrite)
+	FreshBarriers(freshSample).IsBarrier(freshBlock) is false
+	line.Trim.StartsWith(rcPrefix) or line.Trim.StartsWith(gcPrefix)
 NextStep(line Text, step Number) Number
-	FreshBarriers(FreshSample).NextStep(FreshBlock, 0) is 1
-	FreshBarriers(FreshSample).NextStep(FreshWrite, 1) is 1
-	if IsControl(line) or IsBarrier(line) or line.IndexOf(BitsCall) > 0
+	FreshBarriers(freshSample).NextStep(freshBlock, 0) is 1
+	FreshBarriers(freshSample).NextStep(freshWrite, 1) is 1
+	if IsControl(line) or IsBarrier(line) or line.IndexOf(bitsCall) > 0
 		return step
-	passive = line.Trim.StartsWith("llvm.store ") or line.IndexOf(GepPrefix) > 0 or line.IndexOf("llvm.call @memcpy(") > 0
+	passive = line.Trim.StartsWith("llvm.store ") or line.IndexOf(gepPrefix) > 0 or line.IndexOf("llvm.call @memcpy(") > 0
 	noCall = line.IndexOf("func.call ") < 0 and line.IndexOf("llvm.call ") < 0
 	passive or noCall then step else step + 1
 NextOwners(line Text, owners Dictionary(Text, Text)) Dictionary(Text, Text)
-	FreshBarriers(FreshSample).NextOwners(FreshBlock, Dictionary(Text, Text))("%t1op") is "%t1op"
-	FreshBarriers(FreshSample).NextOwners(FreshField, SampleOwners)("%t1s0") is "%t1op"
+	FreshBarriers(freshSample).NextOwners(freshBlock, Dictionary(Text, Text))("%t1op") is "%t1op"
+	FreshBarriers(freshSample).NextOwners(freshField, sampleOwners)("%t1s0") is "%t1op"
 	if IsControl(line)
 		return Dictionary(Text, Text)
 	lhs = line.Split(" = ").First.Trim
-	if line.IndexOf(AllocCall) > 0
+	if line.IndexOf(allocCall) > 0
 		return owners.set(lhs, lhs)
-	if line.IndexOf(GepPrefix) > 0
-		baseName = line.Split(GepPrefix)(1).Split("[").First
+	if line.IndexOf(gepPrefix) > 0
+		baseName = line.Split(gepPrefix)(1).Split("[").First
 		return baseName is in owners then owners.set(lhs, owners(baseName)) else owners
-	if line.IndexOf(BitsCall) < 0
+	if line.IndexOf(bitsCall) < 0
 		return owners
 	argName = line.Split("@strict_bits(")(1).Split(")").First
 	argName is in owners then owners.set(lhs, owners(argName)) else owners
 NextContainers(line Text, step Number, owners Dictionary(Text, Text), containers Dictionary(Text, Number)) Dictionary(Text, Number)
-	FreshBarriers(FreshSample).NextContainers(FreshBlock, 1, EmptyOwners, EmptyContainers)("%t1op") is 1
-	FreshBarriers(FreshSample).NextContainers(CallEscape, 2, SampleOwners, SampleContainers)("%t1op") is -1
+	FreshBarriers(freshSample).NextContainers(freshBlock, 1, emptyOwners, emptyContainers)("%t1op") is 1
+	FreshBarriers(freshSample).NextContainers(callEscape, 2, sampleOwners, sampleContainers)("%t1op") is -1
 	if IsControl(line)
 		return Dictionary(Text, Number)
-	if line.IndexOf(AllocCall) > 0
+	if line.IndexOf(allocCall) > 0
 		return containers.set(line.Split(" = ").First.Trim, step)
 	if line.Trim.StartsWith("llvm.store ")
 		stored = line.Split("llvm.store ")(1).Split(",").First
 		return stored is in owners then containers.set(owners(stored), -1) else containers
 	called = line.IndexOf("func.call ") > 0 or line.IndexOf("llvm.call ") > 0
-	isCall = IsBarrier(line) is false and line.IndexOf(BitsCall) < 0 and called
+	isCall = IsBarrier(line) is false and line.IndexOf(bitsCall) < 0 and called
 	isCall then EscapedCall(line, owners, containers) else containers
 BarrierLine(line Text, step Number, owners Dictionary(Text, Text), containers Dictionary(Text, Number)) Text
-	FreshBarriers(FreshSample).BarrierLine(FreshWrite, 1, SampleSlots, SampleContainers).IndexOf("rc_written_in") > 0
-	FreshBarriers(FreshSample).BarrierLine(FreshWrite, 2, SampleSlots, SampleContainers).IndexOf("gc_written_in") > 0
+	FreshBarriers(freshSample).BarrierLine(freshWrite, 1, sampleSlots, sampleContainers).IndexOf("rc_written_in") > 0
+	FreshBarriers(freshSample).BarrierLine(freshWrite, 2, sampleSlots, sampleContainers).IndexOf("gc_written_in") > 0
 	if IsBarrier(line) is false
 		return line
 	slot = line.Split("(")(1).Split(")").First
@@ -125,8 +125,8 @@ BarrierLine(line Text, step Number, owners Dictionary(Text, Text), containers Di
 	inArgs = "(" + slot + ", " + owner + ") : (!llvm.ptr, !llvm.ptr) -> ()"
 	allocStep > 0 then "    func.call " + callee + inArgs else line
 EscapedCall(line Text, owners Dictionary(Text, Text), containers Dictionary(Text, Number)) Dictionary(Text, Number)
-	FreshBarriers(FreshSample).EscapedCall(MemCopy, SampleOwners, SampleContainers)("%t1op") is 1
-	FreshBarriers(FreshSample).EscapedCall("    func.call @Escape(%t1op)", SampleOwners, SampleContainers)("%t1op") is -1
+	FreshBarriers(freshSample).EscapedCall(memCopy, sampleOwners, sampleContainers)("%t1op") is 1
+	FreshBarriers(freshSample).EscapedCall("    func.call @Escape(%t1op)", sampleOwners, sampleContainers)("%t1op") is -1
 	isCopy = line.IndexOf("llvm.call @memcpy(") > 0
 	mutable updated = containers
 	for line.Split("(")(1).Split(")").First.Split(", ")

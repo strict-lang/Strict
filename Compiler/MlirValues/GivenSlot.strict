@@ -1,13 +1,13 @@
 has function EmitFunction
 has position Number
-constant ShapesLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes")
-constant ValueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
+constant shapesLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "shapes")
+constant valueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
 constant Added = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "made"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "forResult"))
 constant Head = (
 	Structs.ShapesEmptied,
-	ShapesLoad,
+	shapesLoad,
 	InstructionEntry.LoopBegin(0, -1),
-	ValueLoad,
+	valueLoad,
 	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "size"),
 	InstructionEntry.Invoke(3, ("Strict/Shape", "Made", "Strict/Shape", "size"), 2, 1),
 	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "made")
@@ -20,8 +20,8 @@ constant Swarm = TypeEntry(
 )
 constant Types = (StepFacts.Maker, Swarm)
 constant Given = GivenSlot(EmitFunction(Types, Swarm, Living), 2)
-constant Reread = MethodEntry(Living, instructions = Head + Added + ValueLoad + InstructionEntry.Jump(InstructionType.LoopEnd, 8))
-constant Twice = MethodEntry(Living, instructions = Head + Added + InstructionEntry.Jump(InstructionType.LoopEnd, 7) + ShapesLoad)
+constant reread = MethodEntry(Living, instructions = Head + Added + valueLoad + InstructionEntry.Jump(InstructionType.LoopEnd, 8))
+constant Twice = MethodEntry(Living, instructions = Head + Added + InstructionEntry.Jump(InstructionType.LoopEnd, 7) + shapesLoad)
 constant Quad = "(f64, f64, f64, f64) -> f64"
 constant Five = "(f64, f64, f64, f64, f64) -> ()"
 constant Self = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value")
@@ -43,7 +43,7 @@ constant Ended = (HeldAgain, SelfSize, Built, InstructionEntry.Return(4))
 constant Advancing = MethodEntry("Advanced", List(MemberEntry), "Strict/Swarm", Copied + Held + Lived + Ended)
 Member Text
 	Given.Member is "shapes"
-	GivenSlot(EmitFunction(Types, Swarm, Reread), 2).Member is ""
+	GivenSlot(EmitFunction(Types, Swarm, reread), 2).Member is ""
 	GivenSlot(EmitFunction(Types, Swarm, Twice), 2).Member is ""
 	GivenSlot(Structs.Collector.function, 2).Member is ""
 	steps = function.method.instructions
@@ -83,7 +83,7 @@ IsRecorded(name Text) Boolean
 	element is kinds.ElementKind(kinds.VariableKind(position, name)) and Embedded(function).IsNumbers(element)
 Builder Number
 	Given.Builder is 5
-	GivenSlot(EmitFunction(Types, Swarm, Reread), 2).Builder is -1
+	GivenSlot(EmitFunction(Types, Swarm, reread), 2).Builder is -1
 	steps = function.method.instructions
 	end = function.method.LoopEndOf(position)
 	mutable built = Number.NotFound

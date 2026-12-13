@@ -1,4 +1,4 @@
-constant LongCount = 110
+constant longCount = 110
 Run
 	folder = Gpt2Text.Folder
 	tokenizer = Gpt2Tokens.Parsed(File(folder + "vocab.json").ReadLines.First, File(folder + "merges.txt").ReadLines)
@@ -8,6 +8,6 @@ Run
 	started = Process.Elapsed
 	short = Generation(model).Generate(prompt, 10)
 	middle = Process.Elapsed
-	long = Generation(model).Generate(prompt, LongCount)
+	long = Generation(model).Generate(prompt, longCount)
 	milliseconds = ((Process.Elapsed - middle - (middle - started)) * 10).Round(2)
 	logger.Log("GPT-2 decodes in " + milliseconds + " ms per token " + (warmup is short) + ":" + tokenizer.Decode(long))

@@ -1,26 +1,26 @@
 has function EmitFunction
 has position Number
 constant Sample = GroupBatched(Groups.BatchSample, 2)
-constant QuadSetup = ("  ^quadEntry:", "    %batchZero = arith.constant 0 : i64", "    %quadShift = arith.constant 2 : i64", "    %batchActive = arith.constant 4 : i64", "    %quadStep = arith.shli %lanes, %quadShift : i64")
-constant QuadCheck = ("    %quadRest = arith.remui %group, %quadStep : i64", "    %isQuad = arith.cmpi eq, %quadRest, %batchZero : i64", "    cf.cond_br %isQuad, ^quadHead, ^body(%atFirst : i64)")
-constant Guard = QuadSetup + QuadCheck
-constant HeadStart = ("  ^quadHead:", "    %quadHead_at = arith.addi %atFirst, %batchZero : i64", "    cf.br ^quadHead_body")
-constant ChunkHeader = ("    %quadOffset = arith.shli %lane, %quadShift : i64", "    %quadFirst = arith.addi %groupStart, %quadOffset : i64", "    cf.br ^quadChunk(%quadFirst : i64)", "  ^quadChunk(%batchFirst: i64):")
-constant LoopBack = ("    %quadNext = arith.addi %batchFirst, %quadStep : i64", "    %quadMore = arith.cmpi slt, %quadNext, %groupEnd : i64", "    cf.cond_br %quadMore, ^quadChunk(%quadNext : i64), ^exit")
+constant quadSetup = ("  ^quadEntry:", "    %batchZero = arith.constant 0 : i64", "    %quadShift = arith.constant 2 : i64", "    %batchActive = arith.constant 4 : i64", "    %quadStep = arith.shli %lanes, %quadShift : i64")
+constant quadCheck = ("    %quadRest = arith.remui %group, %quadStep : i64", "    %isQuad = arith.cmpi eq, %quadRest, %batchZero : i64", "    cf.cond_br %isQuad, ^quadHead, ^body(%atFirst : i64)")
+constant Guard = quadSetup + quadCheck
+constant headStart = ("  ^quadHead:", "    %quadHead_at = arith.addi %atFirst, %batchZero : i64", "    cf.br ^quadHead_body")
+constant chunkHeader = ("    %quadOffset = arith.shli %lane, %quadShift : i64", "    %quadFirst = arith.addi %groupStart, %quadOffset : i64", "    cf.br ^quadChunk(%quadFirst : i64)", "  ^quadChunk(%batchFirst: i64):")
+constant loopBack = ("    %quadNext = arith.addi %batchFirst, %quadStep : i64", "    %quadMore = arith.cmpi slt, %quadNext, %groupEnd : i64", "    cf.cond_br %quadMore, ^quadChunk(%quadNext : i64), ^exit")
 Body Texts
 	Text.Combine(DeviceEmit(Sample.function, 2, 1).Kernel).IndexOf("@strict_device_cached_four") > 0
 	Text.Combine(DeviceEmit(Sample.function, 2, 1).Kernel).IndexOf("@strict_device_cached_stored") > 0
 	reads = BatchReads(function, position)
 	loaded = Phase("quadLoad", "quadLoaded", true) + "  ^quadLoaded:" + reads.Loaded
 	computed = Phase("quadCompute", "quadStored", false) + "  ^quadStored:" + reads.Stored
-	Guard + Head + ChunkHeader + loaded + computed + LoopBack
+	Guard + Head + chunkHeader + loaded + computed + loopBack
 Head Texts
 	groupCall = DeviceStatements(function, function.Group)
 	target = "%r" + function.method.instructions(function.Group).payload(0)
 	saved = GroupMemo(function, function.Group).Save(target, "%groupMemo", "q")
 	before = DeviceEmit(function, position).Emit(position + 1, function.Group)
 	body = PlainStarted + before + groupCall.Labeled + groupCall.Emitted + saved
-	HeadStart + BatchEmit(function, position).Compute(body, "quadHead")
+	headStart + BatchEmit(function, position).Compute(body, "quadHead")
 Phase(label Text, done Text, loading Boolean) Texts
 	batched = BatchEmit(function, position)
 	entry = "    cf.br ^" + label + "(%batchFirst, %batchZero : i64, i64)"

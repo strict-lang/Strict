@@ -4,29 +4,29 @@ has writers List(Numbers) = List(Numbers)
 has stores Dictionary(Text, Numbers) = Dictionary(Text, Numbers)
 has hasLoop Boolean = true
 constant Empty = KindTable(List(InstructionEntry), List(Text))
-constant CounterCode = EmitFunction.Counter.method.instructions
-constant EmptyStores = Dictionary(("a", List(Number) + 0))
-constant FlatTable = KindTable(CounterCode, List(Text), List(Numbers), Dictionary(Text, Numbers), false)
+constant counterCode = EmitFunction.Counter.method.instructions
+constant emptyStores = Dictionary(("a", List(Number) + 0))
+constant flatTable = KindTable(counterCode, List(Text), List(Numbers), Dictionary(Text, Numbers), false)
 Kind(function EmitFunction, store Number) Text
 	Empty.Kind(EmitFunction.Counter, 1) is ""
-	KindTable(CounterCode, ("", "Text")).Kind(EmitFunction.Counter, 1) is "Text"
+	KindTable(counterCode, ("", "Text")).Kind(EmitFunction.Counter, 1) is "Text"
 	(store < kinds.Length then instructions is function.method.instructions else false) then kinds(store) else ""
 Writer(function EmitFunction, position Number, register Number) Number
 	Empty.Writer(EmitFunction.Counter, 1, 0) is -2
-	KindTable(CounterCode, List(Text), List(Numbers) + (List(Number) + 0)).Writer(EmitFunction.Counter, 2, 0) is 0
+	KindTable(counterCode, List(Text), List(Numbers) + (List(Number) + 0)).Writer(EmitFunction.Counter, 2, 0) is 0
 	if writers.Length is 0 or instructions is not function.method.instructions
 		return -2
 	register >= 0 and register < writers.Length then LastBefore(writers(register), position) else Number.NotFound
 Store(function EmitFunction, position Number, name Text) Number
 	Empty.Store(EmitFunction.Counter, 1, "a") is -2
-	KindTable(CounterCode, List(Text), List(Numbers) + List(Number), EmptyStores).Store(EmitFunction.Counter, 2, "a") is 0
+	KindTable(counterCode, List(Text), List(Numbers) + List(Number), emptyStores).Store(EmitFunction.Counter, 2, "a") is 0
 	if writers.Length is 0 or instructions is not function.method.instructions
 		return -2
 	name is in stores then LastBefore(stores(name), position) else Number.NotFound
 IsLooped(function EmitFunction) Boolean
 	Empty.IsLooped(EmitFunction.Counter)
-	FlatTable.IsLooped(EmitFunction.Counter) is false
-	FlatTable.IsLooped(StepFacts.Listing)
+	flatTable.IsLooped(EmitFunction.Counter) is false
+	flatTable.IsLooped(StepFacts.Listing)
 	hasLoop or instructions is not function.method.instructions
 LastBefore(positions Numbers, position Number) Number
 	Empty.LastBefore((1, 4, 7), 4) is 1

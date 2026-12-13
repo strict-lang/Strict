@@ -2,7 +2,6 @@ has split MlirSplit
 has starts Numbers = List(Number)
 has ends Numbers = List(Number)
 has shared Texts = List(Text)
-constant Delimiters = " (),:\"\\>]}"
 constant Sample = MlirScan(MlirSplit.Sample).Run
 constant Helped = MlirScan(MlirParts.Helped.split)
 Run MlirScan

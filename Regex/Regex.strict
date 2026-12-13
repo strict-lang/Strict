@@ -5,8 +5,8 @@ has anchor Text
 has firstStep Number
 constant Decimal = Regex("-?\\d+(\\.\\d+)?")
 constant Pair = Regex("(\\w+)=(\\w*)")
-constant ZeroCode = 48
-constant ManyA = Repeat("aaaaaaaaaa", 10)
+constant zeroCode = 48
+constant manyA = Repeat("aaaaaaaaaa", 10)
 from(text Text)
 	Regex("strict_\\w+").prefix is "strict_"
 	Regex("ab+c").prefix is "ab"
@@ -49,8 +49,8 @@ IsMatch(text Text) Boolean
 	Regex("^a$").IsMatch("a") and Regex("^a$").IsMatch("ab") is false
 	Regex("^$").IsMatch("") and Regex("(a+)+b").IsMatch("aaaaaaaaaa") is false
 	Regex("[A-Z]+").IsMatch("abcXYZ") and Regex("[a-z]+").IsMatch("ABC") is false
-	Regex("a+b").IsMatch(ManyA) is false and Regex("\\w+x").IsMatch(ManyA) is false
-	Regex("(a+)+b").IsMatch(ManyA) is false and Regex("a(a|b)*c").IsMatch(ManyA) is false
+	Regex("a+b").IsMatch(manyA) is false and Regex("\\w+x").IsMatch(manyA) is false
+	Regex("(a+)+b").IsMatch(manyA) is false and Regex("a(a|b)*c").IsMatch(manyA) is false
 	Next(Machine(text), 0, false).Length > 0
 Find(text Text) Text
 	Decimal.Find("x = -3.5;") is "-3.5"
@@ -81,7 +81,7 @@ Groups(text Text) Texts
 	Regex("(a)?b").Groups("b") is ("")
 	Regex("(a)|()").Groups("") is ("", "")
 	Regex("(b){0}\S").Groups("bA") is ("")
-	Regex("((a+)?b)*|(a|)+").Groups(ManyA + "b") is (ManyA + "b", ManyA, "")
+	Regex("((a+)?b)*|(a|)+").Groups(manyA + "b") is (manyA + "b", manyA, "")
 	found = Next(Machine(text), 0)
 	if found.Length is 0
 		return List(Text)
@@ -164,7 +164,7 @@ Expand(replacement Text, text Text, found Numbers) Text
 	mutable cursor = 0
 	mutable dollar = replacement.IndexOf("$")
 	for as long as dollar >= 0 and dollar + 1 < replacement.Length
-		digit = replacement(dollar + 1).number - ZeroCode
+		digit = replacement(dollar + 1).number - zeroCode
 		if digit >= 0 and digit < found.Length / 2
 			pieces = pieces + replacement.Substring(cursor, dollar - cursor) + Capture(text, found, digit)
 			cursor = dollar + 2

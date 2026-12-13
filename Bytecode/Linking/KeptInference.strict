@@ -12,17 +12,17 @@ constant Empty = KeptInference("", Inferring.None, List(Number), Nothing, Nothin
 constant Pair = ("Logger.strict", "TextWriter.strict")
 constant Swapped = ("TextWriter.strict", "Logger.strict")
 constant Writer = List(Text) + "TextWriter.strict"
-constant Loggers = Empty.Of(Pair, "Logger.strict")
+constant loggers = Empty.Of(Pair, "Logger.strict")
 constant One = List(Scope) + KnownTypes.NoMembers
 constant Counted = TypeInference(KnownTypes(List(Text) + "TextWriter", List(Scope) + KnownTypes.CountMembers, One, One), One)
 constant Writing = Empty.Of(Pair, "TextWriter.strict")
 constant Reading = ("mutable n Number", "Go Number", "\tn")
-constant Doctored = KeptInference(Loggers, raw = Counted, refined = Counted)
+constant doctored = KeptInference(loggers, raw = Counted, refined = Counted)
 constant Shadowed = KeptInference(Writing, tested = "./obj/T.strict", signature = "x", stamps = Empty.Stamps(Pair))
 Of(files Texts, path Text, isVerified = false) KeptInference
-	Loggers.joined is ResolveCheck.Inference(Pair) and Loggers.base.files is Writer
-	Loggers.Of(Swapped, "Logger.strict").joined is ResolveCheck.Inference(Swapped)
-	Doctored.Of(Pair, "Logger.strict").joined.types.members(1) is KnownTypes.CountMembers
+	loggers.joined is ResolveCheck.Inference(Pair) and loggers.base.files is Writer
+	loggers.Of(Swapped, "Logger.strict").joined is ResolveCheck.Inference(Swapped)
+	doctored.Of(Pair, "Logger.strict").joined.types.members(1) is KnownTypes.CountMembers
 	Empty.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	Writing.tested is "TextWriter.strict" and Writing.Of(Pair, "TextWriter.strict").joined is ResolveCheck.Inference(Pair)
 	at = files.Index(path)
@@ -45,7 +45,7 @@ IsReusable(files Texts, path Text, isVerified = false) Boolean
 	KeptInference(Writing, stamps = List(Number) + 1).IsReusable(Pair, "TextWriter.strict") is false
 	KeptInference(Writing, stamps = List(Number) + 1).IsReusable(Pair, "TextWriter.strict", true)
 	Shadowed.IsReusable(Pair, "./obj/T.strict") is false
-	Writing.IsReusable(Pair, "TextWriter.strict") and Loggers.IsReusable(Pair, "Logger.strict") is false
+	Writing.IsReusable(Pair, "TextWriter.strict") and loggers.IsReusable(Pair, "Logger.strict") is false
 	if tested is not path or base.files is not files or folder is not Directory.Current
 		return false
 	isFresh = isVerified or Stamps(Rest(files, path)) is stamps
@@ -80,13 +80,13 @@ Replaced(files Texts, at Number) KeptInference
 	methods = refined.types.methods.Slice(0, at) + typed + refined.types.methods.Slice(at + 1, files.Length - at - 1)
 	KeptInference(value, joined = TypeInference(KnownTypes(refined.types, methods = methods), refined.constants))
 IsKept(rest Texts, isVerified = false) Boolean
-	Loggers.IsKept(Writer) and Empty.IsKept(List(Text)) is false
-	Loggers.IsKept(List(Text) + "Text.strict") is false
-	KeptInference(Loggers, stamps = List(Number) + 1).IsKept(Writer) is false
-	KeptInference(Loggers, stamps = List(Number) + 1).IsKept(Writer, true)
+	loggers.IsKept(Writer) and Empty.IsKept(List(Text)) is false
+	loggers.IsKept(List(Text) + "Text.strict") is false
+	KeptInference(loggers, stamps = List(Number) + 1).IsKept(Writer) is false
+	KeptInference(loggers, stamps = List(Number) + 1).IsKept(Writer, true)
 	Fits(rest) then isVerified or Stamps(rest) is stamps else false
 Fits(rest Texts) Boolean
-	Loggers.Fits(Writer) and Loggers.Fits(Pair) is false and Empty.Fits(List(Text)) is false
+	loggers.Fits(Writer) and loggers.Fits(Pair) is false and Empty.Fits(List(Text)) is false
 	folder is Directory.Current and rest is base.files
 Rest(files Texts, path Text) Texts
 	Empty.Rest(Pair, "Logger.strict") is Writer and Empty.Rest(Pair, "Text.strict") is Pair
@@ -112,7 +112,7 @@ Fresh(rest Texts, names Texts) KeptInference
 	inferred = inferring.Raw
 	KeptInference(Directory.Current, inferring, current, inferred, inferring.Refine(inferred), names, inferred)
 Joined(files Texts, at Number) KeptInference
-	Loggers.Joined(Swapped, 1).joined.types.names is ("TextWriter", "Logger")
+	loggers.Joined(Swapped, 1).joined.types.names is ("TextWriter", "Logger")
 	shape = ResolveCheck.Shapes(List(Text) + files(at)).First
 	templates = shape.UsesGenerics then base.templates + ResolveCheck.TypeName(files(at)) else base.templates
 	shapes = base.shapes.Slice(0, at) + shape + base.shapes.Slice(at, base.shapes.Length - at)
@@ -124,7 +124,7 @@ Joined(files Texts, at Number) KeptInference
 	renewed = KnownTypes(own, methods = List(Scope) + typed, parameters = List(Scope) + overloaded)
 	KeptInference(value, joined = Whole(refined, TypeInference(renewed, leaf.constants), at, files))
 Whole(kept TypeInference, leaf TypeInference, at Number, files Texts) TypeInference
-	Loggers.Whole(Counted, Counted, 1, Pair).types.Index("TextWriter") is 1
+	loggers.Whole(Counted, Counted, 1, Pair).types.Index("TextWriter") is 1
 	names = ResolveCheck.TypeNames(files)
 	members = Among(kept.types.members, at, leaf.types.members)
 	methods = Among(kept.types.methods, at, leaf.types.methods)

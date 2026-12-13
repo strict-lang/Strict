@@ -1,7 +1,7 @@
 has pair RecycledPair
-constant RoundCount = 256
-constant RoundLength = 250000
-constant Expected = RoundCount * RoundLength * (RoundLength - 1) / 2
+constant roundCount = 256
+constant roundLength = 250000
+constant Expected = roundCount * roundLength * (roundLength - 1) / 2
 constant Pair = ParallelRecycled(RecycledPair(0, 1))
 Dying(count Number) Numbers
 	Pair.Dying(3) is (3, 4, 5)
@@ -45,7 +45,7 @@ Rounds(rounds Number, count Number) Numbers
 Grown Number native
 	Pair.Grown < 20000000
 	before = Process.MemoryUsed
-	Rounds(RoundCount, RoundLength).Sum is Expected then Process.MemoryUsed - before else 1000000000000
+	Rounds(roundCount, roundLength).Sum is Expected then Process.MemoryUsed - before else 1000000000000
 Stress(count Number) Number native
 	Pair.Stress(2000000) is 3.5 * 2000000 * 1999999 + 26000000
 	Dying(count).Sum + Totals(Keep(count)).Sum + Interleave(count).Sum + Alias(count).Sum

@@ -1,28 +1,28 @@
 has function EmitFunction
 has position Number
 constant Validating = MethodEntry("Validated", List(MemberEntry), "Strict/Shape", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.Return(0)))
-constant WidthMade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
-constant Keeping = MethodEntry("Kept", List(MemberEntry), "Strict/Shape", WidthMade + StepFacts.Validating + InstructionEntry.Return(2))
-constant Validator = TypeEntry("Strict/Shape", EmitFunction.Shape.members, (Validating, Keeping))
-constant Kept = Validated(EmitFunction(List(TypeEntry) + Validator, Validator, Keeping), 2)
-constant Changed = Validated(EmitFunction(List(TypeEntry) + Validator, Validator, StepFacts.Checker.method), 2)
-constant Sixteens = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
+constant widthMade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"), InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1))
+constant Keeping = MethodEntry("Kept", List(MemberEntry), "Strict/Shape", widthMade + StepFacts.Validating + InstructionEntry.Return(2))
+constant validator = TypeEntry("Strict/Shape", EmitFunction.Shape.members, (Validating, Keeping))
+constant Kept = Validated(EmitFunction(List(TypeEntry) + validator, validator, Keeping), 2)
+constant Changed = Validated(EmitFunction(List(TypeEntry) + validator, validator, StepFacts.Checker.method), 2)
+constant sixteens = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
 constant Pushed = (StepFacts.IndexLoad, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"))
 constant ForResult = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "forResult")
-constant Counted = Sixteens + Pushed + InstructionEntry.Jump(InstructionType.LoopEnd, 3) + ForResult
+constant Counted = sixteens + Pushed + InstructionEntry.Jump(InstructionType.LoopEnd, 3) + ForResult
 constant Counting = MethodEntry("Counted", List(MemberEntry), "Strict/List(Number)", Counted + InstructionEntry.Return(0))
-constant SixteenMember = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32, 16)
+constant sixteenMember = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32, 16)
 constant CountCall = InstructionEntry.Invoke(0, ("Strict/Sized", "Counted", "Strict/List(Number)"), List(Number), -1)
-constant FromCall = InstructionEntry.Invoke(1, ("Strict/Sized", "from", "Strict/Sized", "numbers"), 0, -1)
+constant fromCall = InstructionEntry.Invoke(1, ("Strict/Sized", "from", "Strict/Sized", "numbers"), 0, -1)
 constant Sizing = MethodEntry(
 	"Sized",
 	List(MemberEntry),
 	"Strict/Sized",
-	(CountCall, FromCall, InstructionEntry.Invoke(2, ("Strict/Sized", "Validated", "Strict/Sized"), List(Number), 1))
+	(CountCall, fromCall, InstructionEntry.Invoke(2, ("Strict/Sized", "Validated", "Strict/Sized"), List(Number), 1))
 )
 constant Sized = TypeEntry(
 	"Strict/Sized",
-	List(MemberEntry) + SixteenMember,
+	List(MemberEntry) + sixteenMember,
 	(
 		MethodEntry(
 			"Validated",
@@ -55,7 +55,7 @@ IsUnchanged(made InstructionEntry, at Number) Boolean
 			return false
 	true
 Check(owner TypeEntry) Texts
-	Kept.Check(Validator) is ("width")
+	Kept.Check(validator) is ("width")
 	names = Traits(function.types).StoredNames(owner)
 	for owner.methods
 		if value.Name is "Validated"
@@ -91,7 +91,7 @@ Count(name Text) Number
 	0
 Seek(call InstructionEntry) Number
 	Sizes.Seek(CountCall) is 16
-	Sizes.Seek(FromCall) is 0
+	Sizes.Seek(fromCall) is 0
 	name = call.kind is InstructionType.Invoke then call.texts(1) else "from"
 	if name is "from"
 		return 0

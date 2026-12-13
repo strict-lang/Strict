@@ -1,5 +1,5 @@
-constant HasKeyword = "has "
-constant MutableKeyword = "mutable "
+constant hasKeyword = "has "
+constant mutableKeyword = "mutable "
 Run
 	constant memberLines = ("has logger", "mutable count = 0", "constant Max = 100")
 	logger.Log("Parsing type with all member kinds")
@@ -13,7 +13,7 @@ LogMethodLines
 		logger.Log(ClassifyLine(value))
 IsMember(line Text) Boolean
 	IsMember("has a") and IsMember("mutable a = 1") and IsMember("constant A = 1") and IsMember("Run") is false
-	line.StartsWith(HasKeyword) or line.StartsWith(MutableKeyword) or line.StartsWith("constant ")
+	line.StartsWith(hasKeyword) or line.StartsWith(mutableKeyword) or line.StartsWith("constant ")
 IsBody(line Text) Boolean
 	line.StartsWith("\t")
 ClassifyLine(line Text) Text
@@ -24,4 +24,4 @@ ClassifyLine(line Text) Text
 	IsBody(line) then "Body: " + line else "Method: " + line
 MemberKind(line Text) Text
 	MemberKind("has a") is "has" and MemberKind("mutable a = 1") is "mutable" and MemberKind("constant A") is "constant"
-	line.StartsWith(HasKeyword) then "has" else line.StartsWith(MutableKeyword) then "mutable" else "constant"
+	line.StartsWith(hasKeyword) then "has" else line.StartsWith(mutableKeyword) then "mutable" else "constant"

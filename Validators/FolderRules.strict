@@ -1,9 +1,9 @@
 has folder Text
-constant MissingCode = "ReadmeWithoutStrictFiles"
-constant EmptyRoot = "FolderMustContainStrictFiles"
+constant missingCode = "ReadmeWithoutStrictFiles"
+constant emptyRoot = "FolderMustContainStrictFiles"
 constant Sample = "obj/output/FolderReadme"
-constant MaxFiles = 50
-constant TargetFiles = 24
+constant maxFiles = 50
+constant targetFiles = 24
 constant Marker = ".generated"
 constant Generated = "obj/output/Generated"
 constant LimitRule = "FolderMustNotExceedFiftyFiles"
@@ -11,8 +11,8 @@ ReadmeIssues ValidationIssues slow
 	FolderRules("Math").ReadmeIssues.Length is 0
 	Clean(Sample) is not Error
 	FolderRules(Sample).ReadmeIssues.Length is 2
-	(FolderRules(Sample).ReadmeIssues.First to Text).StartsWith(EmptyRoot)
-	(FolderRules(Sample).ReadmeIssues.Last to Text).StartsWith(MissingCode)
+	(FolderRules(Sample).ReadmeIssues.First to Text).StartsWith(emptyRoot)
+	(FolderRules(Sample).ReadmeIssues.Last to Text).StartsWith(missingCode)
 	File(Sample + "/Root.strict").Write("Run\n\t1") is not Error
 	FolderRules(Sample).ReadmeIssues.Length is 1
 	File(Sample + "/Sub/Code.strict").Write("Run\n\t1") is not Error
@@ -21,10 +21,10 @@ ReadmeIssues ValidationIssues slow
 	if Directory.Exists(folder) is false
 		return issues
 	if Directory.Files(folder, "*.strict").Length is 0
-		issues.Add(ValidationIssue(EmptyRoot, EmptyMessage, 1))
+		issues.Add(ValidationIssue(emptyRoot, EmptyMessage, 1))
 	for CodeTree(folder).SeenFolders
 		if value is not folder and File(value + "/README.md").Exists and Directory.Files(value, "*.strict").Length is 0
-			issues.Add(ValidationIssue(MissingCode, ReadmeMessage(value), 1))
+			issues.Add(ValidationIssue(missingCode, ReadmeMessage(value), 1))
 	issues
 Clean(base Text) slow
 	FolderRules("A").Clean(Sample + "Empty") is not Error
@@ -52,9 +52,9 @@ IsGenerated Boolean slow
 	FolderRules(Generated).IsGenerated and FolderRules("Examples/ProjectRule").IsGenerated is false
 	File(folder + "/" + Marker).Exists
 Check(count Number) ValidationIssues
-	FolderRules("A").Check(MaxFiles).Length is 0
-	FolderRules("A").Check(MaxFiles + 1).First to Text is LimitRule + ": A has 51 .strict files (limit 50, goal ~24)"
-	if count <= MaxFiles
+	FolderRules("A").Check(maxFiles).Length is 0
+	FolderRules("A").Check(maxFiles + 1).First to Text is LimitRule + ": A has 51 .strict files (limit 50, goal ~24)"
+	if count <= maxFiles
 		return List(ValidationIssue)
-	details = folder + " has " + count + " .strict files (limit " + MaxFiles + ", goal ~" + TargetFiles + ")"
+	details = folder + " has " + count + " .strict files (limit " + maxFiles + ", goal ~" + targetFiles + ")"
 	List(ValidationIssue) + ValidationIssue(LimitRule, details, 1)

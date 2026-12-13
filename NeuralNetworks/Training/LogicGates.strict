@@ -1,7 +1,7 @@
 constant Gates = ("Or", "And", "Nor", "Nand")
 constant Tables = ((0, 1, 1, 1), (0, 0, 0, 1), (1, 0, 0, 0), (1, 1, 1, 0))
 constant Either = Perceptron((1, 1), 0)
-constant NotBoth = Perceptron((-1, -1), 2)
+constant notBoth = Perceptron((-1, -1), 2)
 Run
 	for Gates
 		table = Tables(index)
@@ -10,7 +10,7 @@ Run
 Xor(input Numbers) Number
 	LogicGates.Xor((0, 1)) is 1
 	LogicGates.Xor((1, 1)) is 0
-	Perceptron.Both.Output((Either.Output(input), NotBoth.Output(input)))
+	Perceptron.Both.Output((Either.Output(input), notBoth.Output(input)))
 Xors Numbers
 	LogicGates.Xors is (0, 1, 1, 0)
 	for Perceptron.Inputs

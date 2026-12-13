@@ -1,9 +1,9 @@
 has tools Toolchain
 has isShipped Boolean = false
 constant Nvptx = "--target=nvptx64-nvidia-cuda -O3 -fno-slp-vectorize -S -Wno-override-module -Xclang -target-feature -Xclang +ptx78 -march="
-constant Amdgcn = "-mtriple=amdgcn-amd-amdhsa -O3"
-constant CodeObject = " -filetype=obj --amdhsa-code-object-version=4 -mcpu="
-constant AmdTriple = "hipv4-amdgcn-amd-amdhsa--"
+constant amdgcn = "-mtriple=amdgcn-amd-amdhsa -O3"
+constant codeObject = " -filetype=obj --amdhsa-code-object-version=4 -mcpu="
+constant amdTriple = "hipv4-amdgcn-amd-amdhsa--"
 constant Missing = DeviceBuild(Toolchain.OnWindows)
 constant Kernels = "obj/output/Kernels"
 constant Local = DeviceBuild(Toolchain(Platform.Current, "."))
@@ -91,7 +91,7 @@ AmdCompile(base Text, targets Texts) Text
 	lowered = tools.Lower(base + ".amd")
 	if lowered is not ""
 		return lowered
-	arguments = Amdgcn + " " + tools.Quote(base + ".amd.ll") + " -o " + tools.Quote(base + ".amd.bc")
+	arguments = amdgcn + " " + tools.Quote(base + ".amd.ll") + " -o " + tools.Quote(base + ".amd.bc")
 	optimized = ToolRunner(tools.Locate("opt")).Execute(arguments)
 	if optimized.HasFailed
 		return "opt failed: " + optimized.error
@@ -106,7 +106,7 @@ Failures(base Text, targets Texts) Texts
 AmdTarget(base Text, target Text) Text
 	Missing.AmdTarget("obj/output/missing", "gfx803").StartsWith("llc failed")
 	object = base + "." + target + ".o"
-	arguments = Amdgcn + CodeObject + target + " " + tools.Quote(base + ".amd.bc") + " -o " + tools.Quote(object)
+	arguments = amdgcn + codeObject + target + " " + tools.Quote(base + ".amd.bc") + " -o " + tools.Quote(object)
 	compiled = ToolRunner(tools.Locate("llc")).Execute(arguments)
 	if compiled.HasFailed
 		return "llc failed: " + compiled.error
@@ -117,7 +117,7 @@ AmdTarget(base Text, target Text) Text
 Bundle(base Text, targets Texts) Text
 	Missing.Bundle("obj/output/missing", "gfx803").StartsWith("clang-offload-bundler failed")
 	File(base + ".host").Write("")
-	triples = "-type=o -targets=host-x86_64-unknown-linux-gnu," + Text.Combine(BundleTargets(targets, AmdTriple, ""), ",")
+	triples = "-type=o -targets=host-x86_64-unknown-linux-gnu," + Text.Combine(BundleTargets(targets, amdTriple, ""), ",")
 	objects = Text.Combine(BundleTargets(targets, " -input=\"" + base + ".", "\""), "")
 	inputs = " -input=" + tools.Quote(base + ".host") + objects
 	output = " -output=" + tools.Quote(base + ".hsaco")

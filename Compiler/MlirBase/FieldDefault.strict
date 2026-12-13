@@ -4,11 +4,11 @@ constant Labeling = FieldDefault(EmitFunction(List(TypeEntry) + Labeled, Labeled
 constant Label = Labeled.members.First
 constant Greeting = TypeCodegen("Strict/Greeting", ("Greeted(name = \"Hi\") Text", "\tname"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Greets = FieldDefault(EmitFunction(List(TypeEntry) + Greeting, Greeting, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
-constant JoinTexts = MemberEntry("texts", "Strict/List(Text)", Labeled.members.Last.initial, false)
-constant Joining = TypeEntry("Strict/Joining", List(MemberEntry), List(MethodEntry) + MethodEntry("Join", List(MemberEntry) + JoinTexts, "Strict/Text", List(InstructionEntry)))
+constant joinTexts = MemberEntry("texts", "Strict/List(Text)", Labeled.members.Last.initial, false)
+constant Joining = TypeEntry("Strict/Joining", List(MemberEntry), List(MethodEntry) + MethodEntry("Join", List(MemberEntry) + joinTexts, "Strict/Text", List(InstructionEntry)))
 constant Joins = FieldDefault(EmitFunction(List(TypeEntry) + Joining, Joining, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
 constant Pair = VmValue.OfList(VmValue.OfText("a"), VmValue.OfText("b"))
-constant LargestWhole = 1000000
+constant largestWhole = 1000000
 constant Split = 1000000000
 constant Mixed = TypeCodegen("Strict/Mixed", ("has empty Text = \"\"", "has count = 3", "Run(name = \"Hi\", other = \"\", again = \"Hi\", count = 3) Text", "\tname"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Mixing = FieldDefault(EmitFunction(List(TypeEntry) + Mixed, Mixed, MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry))))
@@ -92,7 +92,7 @@ IsWhole(parameter MemberEntry) Boolean
 	initial = Natives(function.types).Initial(parameter)
 	isFraction = (initial.number - initial.number.Floor) > 0
 	isNumber = parameter.initial.Length > 0 and initial.kind is "Number"
-	isNumber and isFraction is false and initial.number.Absolute < LargestWhole
+	isNumber and isFraction is false and initial.number.Absolute < largestWhole
 Whole(parameter MemberEntry) Number
 	FieldDefault(DeviceCalls.Twice.function).Whole(DeviceCalls.Decimals) is 3
 	Natives(function.types).Initial(parameter).number

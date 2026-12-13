@@ -1,13 +1,13 @@
 has text
-constant PathSeparator = "/"
-constant ExtensionSeparator = "."
+constant pathSeparator = "/"
+constant extensionSeparator = "."
 +(other) Path
-	Path(text + PathSeparator + other)
+	Path(text + pathSeparator + other)
 FileName Path
 	Path("/dir/file.txt").FileName is Path("file.txt")
 	Path("c:/code/file.txt").FileName is Path("file.txt")
 	Path("noSlash").FileName is Path("noSlash")
-	separatorIndex = text.Replace("\\", PathSeparator).LastIndexOf(PathSeparator)
+	separatorIndex = text.Replace("\\", pathSeparator).LastIndexOf(pathSeparator)
 	if separatorIndex is -1
 		return Path(text)
 	fileNameStart = separatorIndex + 1
@@ -16,18 +16,18 @@ RemoveExtension Path
 	Path("file.txt").RemoveExtension is Path("file")
 	Path("noExt").RemoveExtension is Path("noExt")
 	Path("./Compiler/NativeCompiler").RemoveExtension is Path("./Compiler/NativeCompiler")
-	extensionSeparatorIndex = text.LastIndexOf(ExtensionSeparator)
-	if extensionSeparatorIndex < text.Replace("\\", PathSeparator).LastIndexOf(PathSeparator) + 1
+	extensionSeparatorIndex = text.LastIndexOf(extensionSeparator)
+	if extensionSeparatorIndex < text.Replace("\\", pathSeparator).LastIndexOf(pathSeparator) + 1
 		return Path(text)
 	Path(text.Substring(0, extensionSeparatorIndex))
 ChangeExtension(newExtension Text) Path
 	Path("file.txt").ChangeExtension("strict") is Path("file.strict")
 	Path("noExt").ChangeExtension("strict") is Path("noExt.strict")
 	Path("dir.with.dot/file").ChangeExtension("strict") is Path("dir.with.dot/file.strict")
-	Path(RemoveExtension.text + ExtensionSeparator + newExtension)
+	Path(RemoveExtension.text + extensionSeparator + newExtension)
 PathOnly Path
 	Path("/dir/file.txt").PathOnly is Path("/dir")
 	Path("noSlash").PathOnly is Path("")
 	Path("dir\\sub\\file.txt").PathOnly is Path("dir\\sub")
-	separatorIndex = text.Replace("\\", PathSeparator).LastIndexOf(PathSeparator)
+	separatorIndex = text.Replace("\\", pathSeparator).LastIndexOf(pathSeparator)
 	separatorIndex is -1 then Path("") else Path(text.Substring(0, separatorIndex))

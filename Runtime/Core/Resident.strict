@@ -12,15 +12,15 @@ constant IdleSeconds = 300
 constant WakeSeconds = 5
 constant Servers = 8
 constant GreetingSeconds = 1
-constant BaseSettings = ("STRICT_SLOT", "STRICT_THREADS", "STRICT_GPU", "STRICT_BUILD_PROFILE", "STRICT_EMISSION_CHECK", "STRICT_GC_LOG", "STRICT_RC", "STRICT_RC_CHECK", "STRICT_RC_DEAD", "STRICT_HEAP", "STRICT_YOUNG", "STRICT_STAGE")
-constant Settings = BaseSettings + "STRICT_ALL_TESTS"
+constant baseSettings = ("STRICT_SLOT", "STRICT_THREADS", "STRICT_GPU", "STRICT_BUILD_PROFILE", "STRICT_EMISSION_CHECK", "STRICT_GC_LOG", "STRICT_RC", "STRICT_RC_CHECK", "STRICT_RC_DEAD", "STRICT_HEAP", "STRICT_YOUNG", "STRICT_STAGE")
+constant Settings = baseSettings + "STRICT_ALL_TESTS"
 constant Older = Resident.Request("C:/a", List(Text) + "test", Resident.Variables).Replace(Closing, "\n5" + Ending)
 constant Sample = Resident("obj/output")
 constant Unaccepted = Error("NoConnection")
 constant Refused = -1
 constant Unrequested = ""
 constant OwnExecutable = Process.Current.executable
-constant OwnBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified
+constant ownBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified
 Request(folder Text, arguments Texts, variables = "", claim = "") Text
 	Resident.Request("C:/a", ("test", "a.strict"), "1", "7") is "strict 4\nC:/a\ntest\ta.strict\n1\n7" + Closing
 	Version + "\n" + folder + "\n" + Text.Combine(arguments, "\t") + "\n" + variables + "\n" + claim + Closing
@@ -92,8 +92,8 @@ Opened Number slow
 	server
 Accept(server Number, built Number, limit = IdleSeconds) Number slow
 	Sample.Accept(0, -1) is Unaccepted
-	Sample.Accept(Socket.Local(0), OwnBuilt, 0) is Unaccepted
-	Sample.Accept(Socket.Local(0), OwnBuilt, WakeSeconds) is Unaccepted
+	Sample.Accept(Socket.Local(0), ownBuilt, 0) is Unaccepted
+	Sample.Accept(Socket.Local(0), ownBuilt, WakeSeconds) is Unaccepted
 	mutable idle = 0
 	mutable isBuilt = BinarySources.Identify(OwnExecutable) + File(OwnExecutable).Modified is built
 	for as long as idle < limit and isBuilt and Socket.Port(server) to Text is in Fusion.Read(Stamped)

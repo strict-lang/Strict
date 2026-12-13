@@ -2,10 +2,10 @@ has iterator
 constant Epsilon = 0.00001
 constant E = 2.718281828459045
 constant Pi = 3.141592653589793
-constant Phi = 1.618033988749895
+constant phi = 1.618033988749895
 constant NotFound = -1
-constant ExactCountLimit = 2251799813685248
-constant RelativeTolerance = 0.0000000000000002
+constant exactCountLimit = 2251799813685248
+constant relativeTolerance = 0.0000000000000002
 constant IntegerBits = 53
 constant DoubleBits = 64
 constant SingleBits = 32
@@ -69,9 +69,9 @@ Counted(rounding Text) Number
 	12.1.Counted("Ceiling") is 13
 	12.999999999999998.Counted("Floor") is 13
 	1234567812345678.Counted("Even") is 1234567812345678
-	if Absolute > ExactCountLimit
+	if Absolute > exactCountLimit
 		return Error("DecimalOverflow")
-	tolerance = Absolute * RelativeTolerance + 0.000000001
+	tolerance = Absolute * relativeTolerance + 0.000000001
 	floor = (value + tolerance).Floor
 	fraction = value - floor
 	isEvenUp = fraction > 0.5 + tolerance or (fraction - 0.5).Absolute <= tolerance and (floor % 2).Absolute is 1

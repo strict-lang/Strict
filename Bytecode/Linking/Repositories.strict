@@ -1,7 +1,7 @@
 has target Text
-constant Organization = "https://api.github.com/orgs/strict-lang/repos?per_page=100"
+constant organization = "https://api.github.com/orgs/strict-lang/repos?per_page=100"
 constant Raw = "https://raw.githubusercontent.com/"
-constant Delimiters = (" ", ")", "]", "#", "?", "\"", "'", ">", "<", ",", "/")
+constant delimiters = (" ", ")", "]", "#", "?", "\"", "'", ">", "<", ",", "/")
 constant Listing = ("  \"tree\": [", "      \"path\": \"Math/Vector2.strict\",", "      \"path\": \"Math/Size.strict\",", "      \"path\": \"Math/README.md\",", "      \"path\": \"Vector2.strict\",")
 constant Readme = ("See https://github.com/strict-lang/Strict.", "[a](https://github.com/b/c.git) github.com/d")
 constant Nested = ("Math/Vector2.strict", "Math/Shapes/Circle.strict", "Text.strict")
@@ -46,7 +46,7 @@ Own(owner Text) Texts
 Candidates Texts
 	file = File(target + "/README.md")
 	mutable candidates = file.Exists then Link(file.ReadLines) else List(Text)
-	for Quote(Fetch(Organization), "full_name")
+	for Quote(Fetch(organization), "full_name")
 		if value is not in candidates
 			candidates = candidates + value
 	candidates
@@ -90,7 +90,7 @@ Repository(link Text) Text
 		return ""
 	mutable end = slash + 1
 	for Range(slash + 1, link.Length)
-		if end is value and link(value) is not in Delimiters
+		if end is value and link(value) is not in delimiters
 			end = value + 1
 	repository = link.Substring(0, end).Replace(".git", "")
 	last = repository.Length - 1

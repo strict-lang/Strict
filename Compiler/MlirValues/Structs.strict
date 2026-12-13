@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-constant LocalMaker = TypeEntry(StepFacts.Maker, Name = "Shape")
+constant localMaker = TypeEntry(StepFacts.Maker, Name = "Shape")
 constant Made = Structs(EmitFunction(List(TypeEntry) + StepFacts.Maker, StepFacts.Maker, StepFacts.Making), 1)
 constant Checker = Structs(StepFacts.Checker, 1)
 constant Maker = StepFacts.Maker
@@ -21,8 +21,8 @@ constant Filling = MethodEntry(
 )
 constant Filler = Structs(EmitFunction(List(TypeEntry) + StepFacts.Maker, StepFacts.Maker, Filling), 1)
 constant ShapesEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Strict/Shape)", (0, 6, -1, 0)), "forResult")
-constant MakingLoop = (ShapesEmptied, StepFacts.SizeLoad, InstructionEntry.LoopBegin(0, -1), StepFacts.SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "made"))
-constant MadeAdding = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "made"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
+constant makingLoop = (ShapesEmptied, StepFacts.SizeLoad, InstructionEntry.LoopBegin(0, -1), StepFacts.SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "made"))
+constant madeAdding = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "made"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
 constant Collector = Structs(
 	EmitFunction(
 		List(TypeEntry) + StepFacts.Maker,
@@ -31,17 +31,17 @@ constant Collector = Structs(
 			"Collected",
 			List(MemberEntry) + StepFacts.Sizing,
 			"Strict/List(Strict/Shape)",
-			MakingLoop + MadeAdding + InstructionEntry.Jump(InstructionType.LoopEnd, 6)
+			makingLoop + madeAdding + InstructionEntry.Jump(InstructionType.LoopEnd, 6)
 		)
 	),
 	4
 )
 constant Probe = TypeEntry("Strict/Probe", (MemberEntry.LoggerMember, EmitFunction.Shape.members.First, MemberEntry("y", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
 constant ProbeMade = InstructionEntry.Invoke(2, ("Strict/Probe", "from", "Strict/Probe", "logger", "width", "y"), (0, 1), -1)
-constant ProbeLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "logger"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "width"))
-constant Probing = Structs(EmitFunction(List(TypeEntry) + Probe, Probe, MethodEntry("Moved", EmitFunction.Shape.members, "Strict/Probe", ProbeLoads + ProbeMade + InstructionEntry.Return(2))), 2)
-constant DestinationRead = ("    %structDestinationGlobal = llvm.mlir.addressof @strict_struct_destination : !llvm.ptr", "    %structDestinationValue = llvm.load %structDestinationGlobal : !llvm.ptr -> f64")
-constant DestinationCopied = ("    %structDestination = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", "    llvm.store %structDestinationValue, %structDestination : f64, !llvm.ptr")
+constant probeLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "logger"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "width"))
+constant Probing = Structs(EmitFunction(List(TypeEntry) + Probe, Probe, MethodEntry("Moved", EmitFunction.Shape.members, "Strict/Probe", probeLoads + ProbeMade + InstructionEntry.Return(2))), 2)
+constant destinationRead = ("    %structDestinationGlobal = llvm.mlir.addressof @strict_struct_destination : !llvm.ptr", "    %structDestinationValue = llvm.load %structDestinationGlobal : !llvm.ptr -> f64")
+constant destinationCopied = ("    %structDestination = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", "    llvm.store %structDestinationValue, %structDestination : f64, !llvm.ptr")
 constant Fixed = MethodEntry(
 	"Fixed",
 	List(MemberEntry),
@@ -52,15 +52,15 @@ constant Fixed = MethodEntry(
 		InstructionEntry.Return(1)
 	)
 )
-constant Unfixed = TypeEntry("Strict/Shape", EmitFunction.Shape.members, List(MethodEntry) + Fixed)
+constant unfixed = TypeEntry("Strict/Shape", EmitFunction.Shape.members, List(MethodEntry) + Fixed)
 constant Fixing = TypeEntry("Strict/Shape", EmitFunction.Shape.members + MemberEntry("Fixed", "Strict/Shape", List(InstructionEntry), true), List(MethodEntry) + Fixed)
-constant Taking = DestinationRead + "    llvm.store %zero, %structDestinationGlobal : f64, !llvm.ptr" + DestinationCopied
+constant Taking = destinationRead + "    llvm.store %zero, %structDestinationGlobal : f64, !llvm.ptr" + destinationCopied
 Consumes(depth Number) Boolean
 	Made.Consumes(0)
 	Forwarder.Consumes(0)
 	Checker.Consumes(0)
 	Structs(Instances.Shapes, 0).Consumes(0) is false
-	Structs(EmitFunction(List(TypeEntry) + Unfixed, Unfixed, Fixed), 0).Consumes(0)
+	Structs(EmitFunction(List(TypeEntry) + unfixed, unfixed, Fixed), 0).Consumes(0)
 	Structs(EmitFunction(List(TypeEntry) + Fixing, Fixing, Fixed), 0).Consumes(0) is false
 	returned = TypeEntry.ShortName(function.method.returnType)
 	isStruct = Layout(function).IsStruct(returned) and KindShapes(function).FlatKind(returned) is ""
@@ -98,7 +98,7 @@ Prologue Texts
 	Consumes(0) then Taking else List(Text)
 IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
 	Made.IsRebuilt(StepFacts.Making.instructions(1), StepFacts.Maker)
-	Made.IsRebuilt(StepFacts.Making.instructions(1), LocalMaker)
+	Made.IsRebuilt(StepFacts.Making.instructions(1), localMaker)
 	Checker.IsRebuilt(Checker.function.method.instructions(1), StepFacts.Maker)
 	Structs(Made.function, 0).IsRebuilt(StepFacts.Making.instructions(0), StepFacts.Maker) is false
 	Made.IsRebuilt(StepFacts.Making.instructions(1), Instances.Outer) is false
@@ -114,7 +114,7 @@ IsRebuilt(entry InstructionEntry, owner TypeEntry) Boolean
 	isReturned and (exact or local) and ConstantPool(function, position).IsConstant is false
 Construct(entry InstructionEntry, owner TypeEntry, built Texts) Texts
 	Text.Combine(Made.Construct(MakeEntry, Maker, OwnedSlot.Fresh)).IndexOf("%structDestination") > 0
-	Text.Combine(Made.Construct(MakeEntry, LocalMaker, OwnedSlot.Fresh)).IndexOf("%structDestination") > 0
+	Text.Combine(Made.Construct(MakeEntry, localMaker, OwnedSlot.Fresh)).IndexOf("%structDestination") > 0
 	Structs(Instances.Shapes, 1).Construct(Instances.Built, Maker, OwnedSlot.Fresh) is OwnedSlot.Fresh
 	owned = OwnedSlot(function, position)
 	if owned.Target(entry, owner) is not "" or IsRebuilt(entry, owner) is false or Consumes(0) is false

@@ -15,28 +15,28 @@ constant Few = NarrowLoop(
 	),
 	1
 )
-constant FloatNumbers = MemberEntry("numbers", "Strict/List(Float32)", List(InstructionEntry), false)
-constant Floats = NarrowLoop(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + FloatNumbers, "Strict/Number", LoopSamples.Summed)), 1)
+constant floatNumbers = MemberEntry("numbers", "Strict/List(Float32)", List(InstructionEntry), false)
+constant Floats = NarrowLoop(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + floatNumbers, "Strict/Number", LoopSamples.Summed)), 1)
 constant Powered = (LoopSamples.Summed.Slice(0, 5) + InstructionEntry.Binary(InstructionType.Power, (3, 2, 4))) + LoopSamples.Summed.Slice(6, 2)
-constant Powering = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", Few.function.method.parameters, "Strict/Number", Powered)), 1)
+constant powering = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", Few.function.method.parameters, "Strict/Number", Powered)), 1)
 constant Listed = NarrowLoop(EmitFunction(Summing.function.types, TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry)), Summing.function.method), 1)
-constant TextNumbers = MemberEntry("numbers", "Strict/List(Text)", List(InstructionEntry), false)
-constant TextsEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Text)", (0, 6, -1, 0)), "forResult")
+constant textNumbers = MemberEntry("numbers", "Strict/List(Text)", List(InstructionEntry), false)
+constant textsEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Text)", (0, 6, -1, 0)), "forResult")
 constant Texting = NarrowLoop(
 	EmitFunction(
 		Few.function.types,
 		EmitFunction.Shape,
 		MethodEntry(
 			"Paths",
-			List(MemberEntry) + TextNumbers,
+			List(MemberEntry) + textNumbers,
 			"Strict/List(Text)",
-			(List(InstructionEntry) + TextsEmptied) + PlaceSpans.Singles.method.instructions.Slice(1, 7)
+			(List(InstructionEntry) + textsEmptied) + PlaceSpans.Singles.method.instructions.Slice(1, 7)
 		)
 	),
 	2
 )
-constant Float32Type = TypeEntry("Strict/Float32", List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry))
-constant Singling = NarrowLoop(EmitFunction(Few.function.types + Float32Type, EmitFunction.Shape, PlaceSpans.Singles.method), 2)
+constant float32Type = TypeEntry("Strict/Float32", List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry))
+constant Singling = NarrowLoop(EmitFunction(Few.function.types + float32Type, EmitFunction.Shape, PlaceSpans.Singles.method), 2)
 constant Forced = NarrowLoop(
 	EmitFunction(
 		List(TypeEntry),
@@ -49,10 +49,10 @@ constant Forced = NarrowLoop(
 	),
 	1
 )
-constant NarrowNumbers = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32)
-constant Marked = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + NarrowNumbers, "Strict/Number", LoopSamples.Summed)), 1)
-constant BasedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base Number) Number", "	mutable total = 0", "	for digits", "		total = total * base + value", "	total"), ValueCodegen.NoTypes, List(Text)).Entry
-constant Based = NarrowLoop(EmitFunction(List(TypeEntry) + BasedType, BasedType, BasedType.methods.First), 2)
+constant narrowNumbers = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32)
+constant Marked = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + narrowNumbers, "Strict/Number", LoopSamples.Summed)), 1)
+constant basedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base Number) Number", "	mutable total = 0", "	for digits", "		total = total * base + value", "	total"), ValueCodegen.NoTypes, List(Text)).Entry
+constant Based = NarrowLoop(EmitFunction(List(TypeEntry) + basedType, basedType, basedType.methods.First), 2)
 constant Rule = "Hint"
 constant Advice = " one by one, a vector loop needs Float32s or value.Bits is 32"
 Issues(functions List(EmitFunction)) Texts slow
@@ -119,7 +119,7 @@ IsWide(name Text) Boolean
 IsCandidate Boolean
 	Summing.IsCandidate
 	Few.IsCandidate is false
-	Powering.IsCandidate is false
+	powering.IsCandidate is false
 	Listed.IsCandidate is false
 	NarrowLoop(GpuKernel.Doubling.function, 2).IsCandidate is false
 	Forced.IsCandidate is false

@@ -1,10 +1,10 @@
 has folders Texts
 constant Adding = NativeSources(List(Text) + "Examples/NativeAdd/native")
-constant Paralleled = NativeSources(("Examples/NativeAdd/native", "NeuralNetworks/native"))
+constant paralleled = NativeSources(("Examples/NativeAdd/native", "NeuralNetworks/native"))
 constant Fresh = "obj/output/Fresh.1.exe"
-constant Iconed = "Examples/NativeAdd/NativeAdd"
-constant Resourced = " \"Examples/NativeAdd/NativeAdd.res\""
-constant Icon = Release(Iconed).Icon
+constant iconed = "Examples/NativeAdd/NativeAdd"
+constant resourced = " \"Examples/NativeAdd/NativeAdd.res\""
+constant Icon = Release(iconed).Icon
 constant Summed = " \"Examples/Sum.res\""
 Files Texts
 	Adding.Files is List(Text) + "Examples/NativeAdd/native/Adder.c"
@@ -56,7 +56,7 @@ Objects(platform Number, root Text, cpu = "native") Text
 	arguments + Options(Flags(platform, root).Split(" "), true)
 Build(platform Number, root Text, cpu Text) Texts
 	Adding.Build(Platform.Current, ".", "native") is (NativeLibrary.AdderObject)
-	Paralleled.Build(Platform.Current, ".", "native").Length > 1
+	paralleled.Build(Platform.Current, ".", "native").Length > 1
 	File(NativeLibrary.AdderObject + ".nativecache").ReadText is ""
 	library = NativeLibrary(value, cpu = cpu)
 	mutable objects = List(Text)
@@ -93,13 +93,13 @@ IsCompiled(target Text, inputs Texts, options Text) Boolean
 	flags.Exists and Text.Combine(flags.ReadLines, "\n") is options and IsCurrent(target, inputs)
 Inputs(platform Number, root Text) Texts
 	Adding.Inputs(Platform.Windows, ".").Last is "Examples/NativeAdd/native/Windows.flags"
-	"NeuralNetworks/native/Parallel.h" is in Paralleled.Inputs(Platform.Windows, ".")
+	"NeuralNetworks/native/Parallel.h" is in paralleled.Inputs(Platform.Windows, ".")
 	mutable inputs = List(Text) + (root + "/Compiler/strict.h")
 	for folders
 		inputs = inputs + Directory.Files(value, "*.h") + (value + "/" + Platform.NameOf(platform) + ".flags")
 	inputs
 Place(building Text, library Text) Text
-	Adding.Place("Examples/NativeAdd/native/Missing.1.dll", Iconed + ".dll") is Iconed + ".dll"
+	Adding.Place("Examples/NativeAdd/native/Missing.1.dll", iconed + ".dll") is iconed + ".dll"
 	Intermediates.IsWindows is false or Process.Find(Process.Variable("ComSpec")).Start(Intermediates.Holding) is 0
 	File(Fresh).Write("fresh") is not Error
 	Intermediates.IsWindows is false or Adding.Place(Fresh, Intermediates.Kept) is Intermediates.Kept
@@ -124,15 +124,15 @@ IsCurrent(target Text, inputs Texts) Boolean
 	true
 Resource(base Text, platform Number, root Text) Text
 	Adding.Resource("Examples/Sum", Platform.Current, ".") is (Platform.Current is Platform.Windows then Summed else "")
-	Adding.Resource(Iconed, Platform.Linux, ".") is ""
-	Adding.Resource(Iconed, Platform.Current, ".") is (Platform.Current is Platform.Windows then Resourced else "")
+	Adding.Resource(iconed, Platform.Linux, ".") is ""
+	Adding.Resource(iconed, Platform.Current, ".") is (Platform.Current is Platform.Windows then resourced else "")
 	icon = Release(base).Icon
 	if platform is not Platform.Windows or File(icon).Exists is false
 		return ""
 	kept = Reuse(base + ".res", icon)
 	kept is "" then Compile(base, icon, platform, root) else kept
 Compile(base Text, icon Text, platform Number, root Text) Text
-	Adding.Compile(Iconed, Icon, Platform.Windows, ".") is Resourced or Platform.Current is not Platform.Windows
+	Adding.Compile(iconed, Icon, Platform.Windows, ".") is resourced or Platform.Current is not Platform.Windows
 	full = icon.IndexOf(":") > 0 then icon else Directory.Current.Replace("\\", "/") + "/" + icon
 	File(base + ".rc").Write("GLFW_ICON ICON \"" + full + "\"")
 	compiler = Toolchain(platform, root).Locate("llvm-rc")

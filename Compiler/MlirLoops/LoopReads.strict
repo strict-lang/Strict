@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-constant Always = ("value", "index", "outer", "forResult")
+constant always = ("value", "index", "outer", "forResult")
 constant Doubling = LoopReads(StepFacts.Doubling, 2)
 Keep(names Texts) Texts
 	Doubling.Keep(("%p0", "%r99", "%v_value", "%v_unused")) is ("%p0", "%v_value")
@@ -9,7 +9,7 @@ Keep(names Texts) Texts
 	texts = BodyTexts
 	for names
 		variable = value.StartsWith("%v_") then value.Substring(3) else ""
-		isRead = variable is in Always or variable is not "" and IsMentioned(variable, texts)
+		isRead = variable is in always or variable is not "" and IsMentioned(variable, texts)
 		if value.StartsWith("%p") or value is in registers or isRead
 			value
 ReadRegisters Texts

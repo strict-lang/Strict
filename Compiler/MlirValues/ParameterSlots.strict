@@ -12,16 +12,16 @@ constant Reading = ParameterSlots(
 	)
 )
 constant Copied = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "copy"))
-constant CopyRead = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "copy", (2, 1, -1)))
-constant OtherStored = (InstructionEntry.LoadNumber(3, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "other"))
-constant Aliasing = ParameterSlots(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", Copied + CopyRead + OtherStored)))
-constant DeferredTypes = " : (f64, f64, !llvm.ptr) -> i64"
+constant copyRead = (InstructionEntry.LoadNumber(1, 0), InstructionEntry(InstructionType.IndexCall, "copy", (2, 1, -1)))
+constant otherStored = (InstructionEntry.LoadNumber(3, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "other"))
+constant Aliasing = ParameterSlots(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", Copied + copyRead + otherStored)))
+constant deferredTypes = " : (f64, f64, !llvm.ptr) -> i64"
 constant Numbered = " : (f64, !llvm.ptr) -> f64"
-constant ScopeDomain = ", domain = #llvm.alias_scope_domain<id = distinct[0]<>, description = \"strict\">>]"
-constant ReadScope = " {alias_scopes = [#llvm.alias_scope<id = distinct[1]<>" + ScopeDomain + ", noalias_scopes = [#llvm.alias_scope<id = distinct[2]<>" + ScopeDomain + "}"
-constant WriteScope = " {alias_scopes = [#llvm.alias_scope<id = distinct[2]<>" + ScopeDomain + ", noalias_scopes = [#llvm.alias_scope<id = distinct[1]<>" + ScopeDomain + "}"
-constant Deferring = ParameterSlots(EmitFunction(Reading.function, IsDeferred = true))
-constant ByteReadTypes = " : (!llvm.ptr, !llvm.ptr, f64, f64, f64, i64, f64) -> f64"
+constant scopeDomain = ", domain = #llvm.alias_scope_domain<id = distinct[0]<>, description = \"strict\">>]"
+constant ReadScope = " {alias_scopes = [#llvm.alias_scope<id = distinct[1]<>" + scopeDomain + ", noalias_scopes = [#llvm.alias_scope<id = distinct[2]<>" + scopeDomain + "}"
+constant WriteScope = " {alias_scopes = [#llvm.alias_scope<id = distinct[2]<>" + scopeDomain + ", noalias_scopes = [#llvm.alias_scope<id = distinct[1]<>" + scopeDomain + "}"
+constant deferring = ParameterSlots(EmitFunction(Reading.function, IsDeferred = true))
+constant byteReadTypes = " : (!llvm.ptr, !llvm.ptr, f64, f64, f64, i64, f64) -> f64"
 constant Bytes = ParameterSlots(
 	EmitFunction(
 		List(TypeEntry) + EmitFunction.Shape,
@@ -38,11 +38,11 @@ constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + MemberEntry("
 constant Membered = ParameterSlots(EmitFunction(List(TypeEntry) + Holding, Holding, MethodEntry("Picked", List(MemberEntry), "Strict/List(Number)", GpuNumberSamples.Picking)))
 constant Texting = TypeEntry("Strict/Text", Holding.members, List(MethodEntry))
 constant Pairs = ParameterSlots(EmitFunction(List(TypeEntry) + PairSlots.Pairing, PairSlots.Pairing, Membered.function.method))
-constant MemberedLayout = Layout(Membered.function)
+constant memberedLayout = Layout(Membered.function)
 Hoist(entries List(MemberEntry)) Texts
 	Layout(EmitFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
 	Reading.Hoist(Reading.function.method.parameters).Length is 4
-	Membered.Hoist(MemberedLayout.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
+	Membered.Hoist(memberedLayout.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
 	fixed = Layout(function).FixedLists
 	mutable lines = List(Mutable(Text))
 	for entries
@@ -64,18 +64,18 @@ Read(name Text, temp Text) Text
 	operands = "(%h_" + name + ", %n_" + name + ", " + temp + "i, " + temp + "nb, %k_" + name + ", " + temp + "l)"
 	if Layout(function).IsBytes(name)
 		call = "    " + temp + "x = func.call @strict_hoisted_byte_read(%b_" + name + ", "
-		return call + operands.Substring(1) + ByteReadTypes
+		return call + operands.Substring(1) + byteReadTypes
 	"    " + temp + "x = func.call @strict_hoisted_read" + operands + " : (!llvm.ptr, f64, f64, f64, i64, f64) -> f64"
 Fetch(name Text, temp Text) Texts
 	Reading.Fetch("a", "%").Length is 1
-	Deferring.Fetch("a", "%").Length is 3
+	deferring.Fetch("a", "%").Length is 3
 	if function.IsDeferred and Layout(function).IsBytes(name) is false
 		return Defer(name, temp + "i", temp + "x")
 	List(Text) + Read(name, temp)
 Defer(name Text, position Text, result Text) Texts
-	Reading.Defer("a", "%i", "%x")(0) is "    %xa = func.call @strict_deferred_at(%n_a, %i, %failed)" + DeferredTypes
+	Reading.Defer("a", "%i", "%x")(0) is "    %xa = func.call @strict_deferred_at(%n_a, %i, %failed)" + deferredTypes
 	Reading.Defer("a", "%i", "%x").Last is "    %x = llvm.load %xp" + ReadScope + " : !llvm.ptr -> f64"
-	call = " = func.call @strict_deferred_at(%n_" + name + ", " + position + ", %failed)" + DeferredTypes
+	call = " = func.call @strict_deferred_at(%n_" + name + ", " + position + ", %failed)" + deferredTypes
 	address = " = llvm.getelementptr %h_" + name + "[" + result + "a]" + EmitFunction.ElementAt + "f64"
 	loaded = "    " + result + " = llvm.load " + result + "p" + ReadScope + " : !llvm.ptr -> f64"
 	("    " + result + "a" + call, "    " + result + "p" + address, loaded)

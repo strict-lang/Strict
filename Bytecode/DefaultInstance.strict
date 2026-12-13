@@ -1,32 +1,32 @@
 has values ValueCodegen
-constant BagParameters = (Scope(("items default", "Count reads"), ("(\"a\")", "reads")), KnownTypes.NoMembers)
-constant Bags = KnownTypes(("Bag", "Plain"), (Scope(List(Text) + "items", List(Text) + "Texts"), KnownTypes.NoMembers), (Scope(List(Text) + "Count", List(Text) + "Number"), KnownTypes.NoMembers), BagParameters)
-constant Bagged = DefaultInstance(ValueCodegen(TypeInference(Bags, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain))
+constant bagParameters = (Scope(("items default", "Count reads"), ("(\"a\")", "reads")), KnownTypes.NoMembers)
+constant Bags = KnownTypes(("Bag", "Plain"), (Scope(List(Text) + "items", List(Text) + "Texts"), KnownTypes.NoMembers), (Scope(List(Text) + "Count", List(Text) + "Number"), KnownTypes.NoMembers), bagParameters)
+constant bagged = DefaultInstance(ValueCodegen(TypeInference(Bags, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain))
 constant Counting = Node(NodeKind.Member, "Count", Node(NodeKind.Identifier, "Bag"))
-constant Naming = Node(NodeKind.MethodCall, "Bag", Node(NodeKind.Identifier, "Bag"))
-constant Namesakes = KnownTypes(
+constant naming = Node(NodeKind.MethodCall, "Bag", Node(NodeKind.Identifier, "Bag"))
+constant namesakes = KnownTypes(
 	("Bag", "Plain"),
 	(Scope(List(Text) + "items", List(Text) + "Texts"), KnownTypes.NoMembers),
 	(Scope(List(Text) + "Bag", List(Text) + "Number"), KnownTypes.NoMembers),
 	(Scope(("Bag", "Bag types"), ("step", "Number")), KnownTypes.NoMembers)
 )
-constant NamesakeValues = ValueCodegen(TypeInference(Namesakes, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget(Namesakes, CallTarget.Greeter, "Strict/Plain", List(Text)))
+constant NamesakeValues = ValueCodegen(TypeInference(namesakes, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget(namesakes, CallTarget.Greeter, "Strict/Plain", List(Text)))
 constant Stepping = Node(NodeKind.MethodCall, "Bag", (Node(NodeKind.Identifier, "Bag"), Node(NodeKind.Number, "1")))
-constant Plainly = Node(NodeKind.Member, "Count", Node(NodeKind.Identifier, "Plain"))
-constant Owned = DefaultInstance(ValueCodegen(Bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
-constant Shadowed = DefaultInstance(ValueCodegen(Bagged.values, methods = Scope("Plain", "Bag")))
+constant plainly = Node(NodeKind.Member, "Count", Node(NodeKind.Identifier, "Plain"))
+constant Owned = DefaultInstance(ValueCodegen(bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
+constant Shadowed = DefaultInstance(ValueCodegen(bagged.values, methods = Scope("Plain", "Bag")))
 constant Computing = TypeInference(
 	KnownTypes(
 		Bags,
 		parameters = (Scope(("items default", "Count reads"), ("Plain.Flat", "reads")), KnownTypes.NoMembers)
 	),
-	Bagged.values.inference.constants
+	bagged.values.inference.constants
 )
 constant Computed = DefaultInstance(ValueCodegen(Owned.values, inference = Computing))
 constant Counts = Scope(List(Text) + "Count", List(Text) + "Number")
 constant Held = DefaultInstance(
 	ValueCodegen(
-		TypeInference(KnownTypes(Bags, methods = (Counts, Counts)), Bagged.values.inference.constants),
+		TypeInference(KnownTypes(Bags, methods = (Counts, Counts)), bagged.values.inference.constants),
 		KnownTypes.NoMembers,
 		CallTarget.Plain
 	)
@@ -39,7 +39,7 @@ constant Used = DefaultInstance(
 				methods = (Counts, Counts),
 				parameters = (KnownTypes.NoMembers, Scope(List(Text) + "Count uses", List(Text) + "uses"))
 			),
-			Bagged.values.inference.constants
+			bagged.values.inference.constants
 		),
 		KnownTypes.NoMembers,
 		CallTarget.Plain
@@ -48,8 +48,8 @@ constant Used = DefaultInstance(
 constant Listed = DefaultInstance(
 	ValueCodegen(
 		TypeInference(
-			KnownTypes(("Bag", "List"), Bags.members, (Counts, Counts), BagParameters),
-			Bagged.values.inference.constants
+			KnownTypes(("Bag", "List"), Bags.members, (Counts, Counts), bagParameters),
+			bagged.values.inference.constants
 		),
 		KnownTypes.NoMembers,
 		CallTarget.Plain
@@ -59,11 +59,11 @@ constant Several = Node(NodeKind.Member, "Count", Node(NodeKind.Identifier, "Bag
 constant Starter = "$Start"
 constant Starting = TypeEntry("A", List(MemberEntry), MethodEntry(MethodEntry.HelloRun, Name = Starter))
 Call(node Node, block CodeBlock) CodeBlock
-	Bagged.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "from"
+	bagged.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "from"
 	Owned.Call(Counting, CodeBlock.Empty).instructions.First.texts(1) is "Count"
-	Shadowed.Call(Plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
+	Shadowed.Call(plainly, CodeBlock.Empty).instructions.First.texts.First is "Strict/Plain"
 	DefaultInstance(NamesakeValues).Call(Stepping, CodeBlock.Empty).instructions.Last.texts(1) is "Bag"
-	Held.values.Call(Plainly, CodeBlock.Empty.Declare("Plain", "Plain")).instructions.First.kind is InstructionType.Invoke
+	Held.values.Call(plainly, CodeBlock.Empty.Declare("Plain", "Plain")).instructions.First.kind is InstructionType.Invoke
 	calls = ConstantCalls(values.inference)
 	if calls.IsTypeConstructor(node) and calls.IsNamesake(node, block.scope, KnownTypes.NoMembers) is false
 		return Construct(node, block)
@@ -76,11 +76,11 @@ Call(node Node, block CodeBlock) CodeBlock
 		return ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
 	values.Replacing(arranged, block)
 IsMarked(node Node) Boolean
-	ConstantCalls.IsTypeConstructor(DefaultInstance.TypedReceiver(Naming)) is false
+	ConstantCalls.IsTypeConstructor(DefaultInstance.TypedReceiver(naming)) is false
 	ConstantCalls.IsTypeConstructor(Counting) is false
-	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(Naming))
+	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(naming))
 	DefaultInstance.IsMarked(DefaultInstance.TypedReceiver(Counting)) is false
-	DefaultInstance.IsMarked(Naming) is false
+	DefaultInstance.IsMarked(naming) is false
 	receiver = node.children.Length > 0 then node.children(0) else node
 	receiver.Kind is NodeKind.Type and receiver.children.Length > 0
 Construct(node Node, block CodeBlock) CodeBlock
@@ -104,9 +104,9 @@ Copy(node Node, arranged Node, block CodeBlock) CodeBlock
 	typed = Node(NodeKind.MethodCall, node.text, List(Node) + node.children(0) + renamed.children, node.line)
 	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, stored.WithNextId, -1, values.TypeOf(typed, stored)))
 Instance(node Node, block CodeBlock) Node
-	Bagged.Instance(Counting, CodeBlock.Empty).children(0).Kind is NodeKind.Call
-	Bagged.Instance(Plainly, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
-	Bagged.Instance(Counting, CodeBlock.Empty.Declare("Bag", "Number")) is Counting
+	bagged.Instance(Counting, CodeBlock.Empty).children(0).Kind is NodeKind.Call
+	bagged.Instance(plainly, CodeBlock.Empty).children(0).Kind is NodeKind.Identifier
+	bagged.Instance(Counting, CodeBlock.Empty.Declare("Bag", "Number")) is Counting
 	Computed.Instance(Counting, CodeBlock.Empty).children(0).Kind is NodeKind.Call
 	if node.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or node.children.Length is 0
 		return node
@@ -117,7 +117,7 @@ Instance(node Node, block CodeBlock) Node
 	children(0) = Node(NodeKind.Call, type, List(Node), node.line)
 	Node(node.Kind, node.text, children, node.line)
 IsSelf(type Text) Boolean
-	Bagged.IsSelf("Bag") is false
+	bagged.IsSelf("Bag") is false
 	Owned.IsSelf("Bag")
 	Computed.IsSelf("Bag") is false
 	type is TypeEntry.ShortName(values.target.TypeName) and HasComputed(type) is false
@@ -133,13 +133,13 @@ Start(type TypeEntry) MethodEntry
 	DefaultInstance.Start(Starting).instructions.Length is 2
 	type.Callee(Starter, 0, "", List(Text))
 IsReading(type Text, method Text) Boolean
-	Bagged.IsReading("Bag", "Count")
-	Bagged.IsReading("Plain", "Count") is false
+	bagged.IsReading("Bag", "Count")
+	bagged.IsReading("Plain", "Count") is false
 	values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
 IsDetached(node Node, block CodeBlock) Boolean
-	Held.IsDetached(Plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
-	Held.IsDetached(Plainly, CodeBlock.Empty) is false
-	Used.IsDetached(Plainly, CodeBlock.Empty.Declare("Plain", "Plain")) is false
+	Held.IsDetached(plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
+	Held.IsDetached(plainly, CodeBlock.Empty) is false
+	Used.IsDetached(plainly, CodeBlock.Empty.Declare("Plain", "Plain")) is false
 	Held.IsDetached(Counting, CodeBlock.Empty.Declare("Bag", "Bag")) is false
 	Held.IsDetached(Node(NodeKind.Member, "items", Counting.children), CodeBlock.Empty.Declare("Bag", "Bag")) is false
 	Listed.IsDetached(Several, CodeBlock.Empty.Declare("Bags", "Bags")) is false

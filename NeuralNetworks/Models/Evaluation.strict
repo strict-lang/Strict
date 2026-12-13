@@ -1,6 +1,6 @@
 constant Corpus = "NeuralNetworks/corpus/"
 constant Book = "https://gutenberg.pglaf.org/1/6/6/1661/1661-0.txt"
-constant Novel = "https://gutenberg.pglaf.org/1/3/4/1342/1342-0.txt"
+constant novel = "https://gutenberg.pglaf.org/1/3/4/1342/1342-0.txt"
 constant Width = 1500
 Run(path Text)
 	texts = Heldout(8)
@@ -16,7 +16,7 @@ Heldout(count Number) List(Texts) native
 	Texts(Download(Corpus + "heldout.txt", Book), "To Sherlock Holmes", "Math", count)
 Calibration(count Number) List(Texts) native
 	Evaluation.Calibration(1)(0).First.StartsWith("It is a truth")
-	Texts(Download(Corpus + "calibration.txt", Novel), "It is a truth", "Compiler", count)
+	Texts(Download(Corpus + "calibration.txt", novel), "It is a truth", "Compiler", count)
 Download(path Text, address Text) Text slow
 	Evaluation.Download("NeuralNetworks/Models/Perplexity.strict", "").StartsWith("has model")
 	Evaluation.Download("NeuralNetworks/corpus/missing-download.txt", "") is Error

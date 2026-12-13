@@ -1,11 +1,11 @@
 has lines Texts
 constant Zeroed = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(1)", "	found is Error then 0 else found"))
-constant Sentinel = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(1)", "	if found is Error", "		return -1", "	found"))
+constant sentinel = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(1)", "	if found is Error", "		return -1", "	found"))
 constant Passed = ErrorDrops(("Count Number", "	Count is 0", "	let found = Find(1)", "	found is Error then found else found + 1"))
 constant Hint = ", return the Error or leave the check out, check the cause before the call, or ignore(...) a result that is not needed"
 Issues List(ValidationIssue)
 	Zeroed.Issues.First to Text is "ErrorMustNotBecomeAValue: found is Error then 0" + Hint
-	Zeroed.Issues.First.Line is 4 and Sentinel.Issues.First.Line is 5 and Passed.Issues.Length is 0
+	Zeroed.Issues.First.Line is 4 and sentinel.Issues.First.Line is 5 and Passed.Issues.Length is 0
 	ErrorDrops(("Count Number", "	found is Error then 0 else 1", "	2")).Issues.Length is 0
 	Zeroed.Issues.Length is 1
 	shape = TypeShape(lines)
@@ -15,7 +15,7 @@ Issues List(ValidationIssue)
 			issues = issues + Body(index)
 	issues
 Body(header Number) List(ValidationIssue)
-	Zeroed.Body(0).Length is 1 and Sentinel.Body(0).Length is 1
+	Zeroed.Body(0).Length is 1 and sentinel.Body(0).Length is 1
 	code = Code(header)
 	start = FileCheck.LastLine(lines, header) - code.Length + 2
 	mutable issues = List(Mutable(ValidationIssue))
@@ -31,7 +31,7 @@ Code(header Number) Texts
 	last = FileCheck.LastLine(lines, header)
 	mutable isTest = true
 	for Range(header + 1, last + 1)
-		isTest = isTest and value < last and Duplicates.IsTest(lines(value).Trim)
+		isTest = isTest and value < last and Duplicates.IsTest(lines(value).Trim, lines)
 		if isTest is false
 			lines(value).Trim
 Drop(tokens Texts, line Number, others Texts) List(ValidationIssue)

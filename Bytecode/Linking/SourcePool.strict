@@ -3,8 +3,8 @@ has IsShared Boolean = false
 has known Dictionary(Text, Boolean) = Dictionary(Text, Boolean)
 has grouped Dictionary(Text, Text) = Dictionary(Text, Text)
 constant Empty = SourcePool
-constant SampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
-constant Sample = Empty.For(SampleFiles)
+constant sampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
+constant Sample = Empty.For(sampleFiles)
 For(files Texts) SourcePool
 	Empty.For(List(Text)).count is 0
 	Sample.count is 3 and Sample.IsShared is false
@@ -16,7 +16,7 @@ For(files Texts) SourcePool
 	entries = Build(files, marked)
 	SourcePool(files.Length, names.Unique.Length < files.Length, marked, entries)
 Build(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
-	Empty.Build(SampleFiles, Sample.known)("Vector2") is "./Math/Vector2.strict"
+	Empty.Build(sampleFiles, Sample.known)("Vector2") is "./Math/Vector2.strict"
 	Empty.Build(List(Text) + "./Numbers.strict", Dictionary(Text, Boolean)).Length is 0
 	game = files.Length > 0 and files.First.StartsWith("./Games/") then files.First.Split("/")(2) else ""
 	mutable entries = Dictionary(Text, Text)

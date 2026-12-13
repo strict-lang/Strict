@@ -1,39 +1,77 @@
 has function EmitFunction
 has position Number
-constant NumberParameter = MemberEntry("number", "Strict/Number", List(InstructionEntry), false)
-constant TwiceCalls = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"), InstructionEntry.Invoke(1, ("Strict/Halves", "Halved", "Strict/Number", "number"), List(Number) + 0, -1), InstructionEntry.Return(1))
-constant Twice = MethodEntry("Twice", List(MemberEntry) + NumberParameter, "Strict/Number", TwiceCalls)
+constant numberParameter = MemberEntry("number", "Strict/Number", List(InstructionEntry), false)
+constant Twice = MethodEntry(
+	"Twice",
+	List(MemberEntry) + numberParameter,
+	"Strict/Number",
+	(
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number"),
+		InstructionEntry.Invoke(1, ("Strict/Halves", "Halved", "Strict/Number", "number"), List(Number) + 0, -1),
+		InstructionEntry.Return(1)
+	)
+)
 constant Halves = TypeEntry("Strict/Halves", List(MemberEntry), (WholeTypes.Halved, Twice))
-constant SizeCalls = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "grid"), InstructionEntry.Invoke(1, ("Strict/Grid", "Sized", "Strict/Number", "grid"), List(Number) + 0, -1), InstructionEntry.Return(1))
-constant Sizing = WholeCall(EmitFunction(WholeInstance.Types, WholeInstance.Grid, MethodEntry("Run", List(MemberEntry) + MemberEntry("grid", "Strict/Grid", List(InstructionEntry), false), "Strict/Number", SizeCalls)), 1)
+constant Sizing = WholeCall(
+	EmitFunction(
+		WholeInstance.Types,
+		WholeInstance.Grid,
+		MethodEntry(
+			"Run",
+			List(MemberEntry) + MemberEntry("grid", "Strict/Grid", List(InstructionEntry), false),
+			"Strict/Number",
+			(
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "grid"),
+				InstructionEntry.Invoke(1, ("Strict/Grid", "Sized", "Strict/Number", "grid"), List(Number) + 0, -1),
+				InstructionEntry.Return(1)
+			)
+		)
+	),
+	1
+)
 constant Pointed = ") : (f64) -> !llvm.ptr"
-constant GuardStart = ("    %t1whlimit = arith.constant 4503599627370496.0 : f64", "    %t1whz = arith.constant 0 : i64", "    %t1wl0 = llvm.load %r0 : !llvm.ptr -> f64")
-constant NumberTruncated = ("    %t1wh0t = llvm.intr.trunc(%t1wl0) : (f64) -> f64", "    %t1wh0e = arith.cmpf oeq, %t1wh0t, %t1wl0 : f64")
-constant NumberBounded = ("    %t1wh0a = llvm.intr.fabs(%t1wl0) : (f64) -> f64", "    %t1wh0s = arith.cmpf olt, %t1wh0a, %t1whlimit : f64")
-constant NumberSigned = ("    %t1wh0b = arith.bitcast %t1wl0 : f64 to i64", "    %t1wh0g = arith.constant -9223372036854775808 : i64", "    %t1wh0n = arith.cmpi ne, %t1wh0b, %t1wh0g : i64")
-constant NumberJoined = ("    %t1wh0w = arith.andi %t1wh0e, %t1wh0s : i1", "    %t1wh0o = arith.andi %t1wh0w, %t1wh0n : i1")
-constant GuardEnd = ("    %t1whj = arith.constant true", "    %t1whok = arith.andi %t1whj, %t1wh0o : i1")
+constant guardStart = ("    %t1whlimit = arith.constant 4503599627370496.0 : f64", "    %t1whz = arith.constant 0 : i64", "    %t1wl0 = llvm.load %r0 : !llvm.ptr -> f64")
+constant numberTruncated = ("    %t1wh0t = llvm.intr.trunc(%t1wl0) : (f64) -> f64", "    %t1wh0e = arith.cmpf oeq, %t1wh0t, %t1wl0 : f64")
+constant numberBounded = ("    %t1wh0a = llvm.intr.fabs(%t1wl0) : (f64) -> f64", "    %t1wh0s = arith.cmpf olt, %t1wh0a, %t1whlimit : f64")
+constant numberSigned = ("    %t1wh0b = arith.bitcast %t1wl0 : f64 to i64", "    %t1wh0g = arith.constant -9223372036854775808 : i64", "    %t1wh0n = arith.cmpi ne, %t1wh0b, %t1wh0g : i64")
+constant numberJoined = ("    %t1wh0w = arith.andi %t1wh0e, %t1wh0s : i1", "    %t1wh0o = arith.andi %t1wh0w, %t1wh0n : i1")
+constant guardEnd = ("    %t1whj = arith.constant true", "    %t1whok = arith.andi %t1whj, %t1wh0o : i1")
 constant Cleared = ("    %t1wfn = arith.constant 0 : i64", "    llvm.store %t1wfn, %wfailed : i64, !llvm.ptr")
-constant HalvedCall = "    %t1wr = func.call @Halves_Halved_1_whole(%wfailed, %t1wa0) : (!llvm.ptr, i64) -> i64"
-constant WholeCalled = ("    cf.cond_br %t1whok, ^bb1wholecall, ^bb1slowcall", "  ^bb1wholecall:") + Cleared + ("    %t1wa0 = arith.fptosi %t1wl0 : f64 to i64", HalvedCall)
-constant FailureChecked = ("    %t1wfl = llvm.load %wfailed : !llvm.ptr -> i64", "    %t1wfc = arith.cmpi ne, %t1wfl, %t1wfn : i64", "    cf.cond_br %t1wfc, ^bb1slowcall, ^bb1called")
-constant SlowJoined = ("    %t1wf = arith.sitofp %t1wr : i64 to f64", "    llvm.store %t1wf, %r1 : f64, !llvm.ptr") + FailureChecked + ("  ^bb1slowcall:", "slow", "    cf.br ^bb1called", "  ^bb1called:")
-constant Dispatching = GuardStart + NumberTruncated + NumberBounded + NumberSigned + NumberJoined + GuardEnd + WholeCalled + SlowJoined
-constant InstanceLoaded = ("    %t1wa0 = func.call @strict_ptr(%t1wl0) : (f64) -> !llvm.ptr", "    %t1wh0c0 = arith.constant true")
-constant ListLoaded = ("    %t1wh0m0 = llvm.getelementptr %t1wa0[1] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t1wh0m0v = llvm.load %t1wh0m0 : !llvm.ptr -> f64", "    %t1wh0m0k = func.call @strict_list_packed(%t1wh0m0v) : (f64) -> i64")
-constant ListCompared = ("    %t1wh0m0l = arith.constant 33 : i64", "    %t1wh0m0o = arith.cmpi eq, %t1wh0m0k, %t1wh0m0l : i64", "    %t1wh0c1 = arith.andi %t1wh0c0, %t1wh0m0o : i1")
-constant MemberLoaded = ("    %t1wh0m1 = llvm.getelementptr %t1wa0[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t1wh0m1v = llvm.load %t1wh0m1 : !llvm.ptr -> f64")
-constant MemberTruncated = ("    %t1wh0m1t = llvm.intr.trunc(%t1wh0m1v) : (f64) -> f64", "    %t1wh0m1e = arith.cmpf oeq, %t1wh0m1t, %t1wh0m1v : f64")
-constant MemberBounded = ("    %t1wh0m1a = llvm.intr.fabs(%t1wh0m1v) : (f64) -> f64", "    %t1wh0m1s = arith.cmpf olt, %t1wh0m1a, %t1whlimit : f64")
-constant MemberSigned = ("    %t1wh0m1b = arith.bitcast %t1wh0m1v : f64 to i64", "    %t1wh0m1g = arith.constant -9223372036854775808 : i64", "    %t1wh0m1n = arith.cmpi ne, %t1wh0m1b, %t1wh0m1g : i64")
-constant MemberJoined = ("    %t1wh0m1w = arith.andi %t1wh0m1e, %t1wh0m1s : i1", "    %t1wh0m1o = arith.andi %t1wh0m1w, %t1wh0m1n : i1")
-constant MemberCombined = ("    %t1wh0c2 = arith.andi %t1wh0c1, %t1wh0m1o : i1", "    %t1wh0o = arith.andi %t1wh0c2, %t1wh0c0 : i1")
-constant Guarding = GuardStart + InstanceLoaded + ListLoaded + ListCompared + MemberLoaded + MemberTruncated + MemberBounded + MemberSigned + MemberJoined + MemberCombined + GuardEnd
+constant halvedCall = "    %t1wr = func.call @Halves_Halved_1_whole(%wfailed, %t1wa0) : (!llvm.ptr, i64) -> i64"
+constant wholeCalled = ("    cf.cond_br %t1whok, ^bb1wholecall, ^bb1slowcall", "  ^bb1wholecall:") + Cleared + ("    %t1wa0 = arith.fptosi %t1wl0 : f64 to i64", halvedCall)
+constant failureChecked = ("    %t1wfl = llvm.load %wfailed : !llvm.ptr -> i64", "    %t1wfc = arith.cmpi ne, %t1wfl, %t1wfn : i64", "    cf.cond_br %t1wfc, ^bb1slowcall, ^bb1called")
+constant slowJoined = ("    %t1wf = arith.sitofp %t1wr : i64 to f64", "    llvm.store %t1wf, %r1 : f64, !llvm.ptr") + failureChecked + ("  ^bb1slowcall:", "slow", "    cf.br ^bb1called", "  ^bb1called:")
+constant dispatching = guardStart + numberTruncated + numberBounded + numberSigned + numberJoined + guardEnd + wholeCalled + slowJoined
+constant instanceLoaded = ("    %t1wa0 = func.call @strict_ptr(%t1wl0) : (f64) -> !llvm.ptr", "    %t1wh0c0 = arith.constant true")
+constant listLoaded = ("    %t1wh0m0 = llvm.getelementptr %t1wa0[1] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t1wh0m0v = llvm.load %t1wh0m0 : !llvm.ptr -> f64", "    %t1wh0m0k = func.call @strict_list_packed(%t1wh0m0v) : (f64) -> i64")
+constant listCompared = ("    %t1wh0m0l = arith.constant 33 : i64", "    %t1wh0m0o = arith.cmpi eq, %t1wh0m0k, %t1wh0m0l : i64", "    %t1wh0c1 = arith.andi %t1wh0c0, %t1wh0m0o : i1")
+constant memberLoaded = ("    %t1wh0m1 = llvm.getelementptr %t1wa0[0] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t1wh0m1v = llvm.load %t1wh0m1 : !llvm.ptr -> f64")
+constant memberTruncated = ("    %t1wh0m1t = llvm.intr.trunc(%t1wh0m1v) : (f64) -> f64", "    %t1wh0m1e = arith.cmpf oeq, %t1wh0m1t, %t1wh0m1v : f64")
+constant memberBounded = ("    %t1wh0m1a = llvm.intr.fabs(%t1wh0m1v) : (f64) -> f64", "    %t1wh0m1s = arith.cmpf olt, %t1wh0m1a, %t1whlimit : f64")
+constant memberSigned = ("    %t1wh0m1b = arith.bitcast %t1wh0m1v : f64 to i64", "    %t1wh0m1g = arith.constant -9223372036854775808 : i64", "    %t1wh0m1n = arith.cmpi ne, %t1wh0m1b, %t1wh0m1g : i64")
+constant memberJoined = ("    %t1wh0m1w = arith.andi %t1wh0m1e, %t1wh0m1s : i1", "    %t1wh0m1o = arith.andi %t1wh0m1w, %t1wh0m1n : i1")
+constant memberCombined = ("    %t1wh0c2 = arith.andi %t1wh0c1, %t1wh0m1o : i1", "    %t1wh0o = arith.andi %t1wh0c2, %t1wh0c0 : i1")
+constant Guarding = guardStart + instanceLoaded + listLoaded + listCompared + memberLoaded + memberTruncated + memberBounded + memberSigned + memberJoined + memberCombined + guardEnd
 constant Calling = WholeCall(EmitFunction(List(TypeEntry) + EmitFunction.Shape + Halves, Halves, Twice), 1)
-constant DefaultNumber = MemberEntry("number", "Strict/Number", InstructionEntry.Set(List(Text), InstructionEntry.NumberValue(2)), false)
-constant Defaulted = TypeEntry("Strict/Halves", List(MemberEntry), List(MethodEntry) + MethodEntry("Halved", DefaultNumber, "Strict/Number", WholeTypes.Halved.instructions))
-constant DefaultCalls = (Twice.instructions(0), InstructionEntry.Invoke(1, ("Strict/Halves", "Halved", "Strict/Number"), List(Number), 0), Twice.instructions(2))
-constant Defaulting = WholeCall(EmitFunction(List(TypeEntry) + EmitFunction.Shape + Defaulted, Defaulted, MethodEntry("Run", Twice.parameters, "Strict/Number", DefaultCalls)), 1)
+constant defaultNumber = MemberEntry("number", "Strict/Number", InstructionEntry.Set(List(Text), InstructionEntry.NumberValue(2)), false)
+constant Defaulted = TypeEntry("Strict/Halves", List(MemberEntry), List(MethodEntry) + MethodEntry("Halved", defaultNumber, "Strict/Number", WholeTypes.Halved.instructions))
+constant Defaulting = WholeCall(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape + Defaulted,
+		Defaulted,
+		MethodEntry(
+			"Run",
+			Twice.parameters,
+			"Strict/Number",
+			(
+				Twice.instructions(0),
+				InstructionEntry.Invoke(1, ("Strict/Halves", "Halved", "Strict/Number"), List(Number), 0),
+				Twice.instructions(2)
+			)
+		)
+	),
+	1
+)
 IsDispatched Boolean
 	Calling.IsDispatched
 	WholeCall(WholeTypes.Halving.function, 3).IsDispatched is false
@@ -54,7 +92,7 @@ Dispatch(compiled Texts) Texts
 	Calling.Dispatch(List(Text) + "slow")(Calling.Dispatch(List(Text) + "slow").Index("  ^bb1slowcall:") + 1) is "slow"
 	Calling.Dispatch(List(Text) + "slow").Last is "  ^bb1called:"
 	WholeCall(WholeTypes.Halving.function, 3).Dispatch(List(Text) + "slow") is ("slow")
-	Calling.Dispatch(List(Text) + "slow") is Dispatching
+	Calling.Dispatch(List(Text) + "slow") is dispatching
 	if IsDispatched is false
 		return compiled
 	label = "^bb" + position
@@ -154,7 +192,7 @@ Present(number Number, kind Text) Texts
 	bytes = "    " + pointer + " = func.call @" + listed + "(" + Temp("wl" + number) + ") : (f64) -> !llvm.ptr"
 	List(Text) + bytes + WholeGuard(function, position).Present(pointer, number)
 Direct Texts
-	HalvedCall is in Calling.Direct
+	halvedCall is in Calling.Direct
 	Calling.Direct.Last is "    llvm.store %t1wf, %r1 : f64, !llvm.ptr"
 	callee = WholeFunction(WholeFunction(function).Callee(function.method.instructions(position)))
 	kinds = callee.Kinds
@@ -170,7 +208,7 @@ Clearing Texts
 	Calling.Clearing is Cleared
 	("    " + Temp("wfn") + " = arith.constant 0 : i64", "    llvm.store " + Temp("wfn") + ", %wfailed : i64, !llvm.ptr")
 Checking Texts
-	Calling.Checking is FailureChecked
+	Calling.Checking is failureChecked
 	loaded = "    " + Temp("wfl") + " = llvm.load %wfailed : !llvm.ptr -> i64"
 	compared = "    " + Temp("wfc") + " = arith.cmpi ne, " + Temp("wfl") + ", " + Temp("wfn") + " : i64"
 	label = "^bb" + position

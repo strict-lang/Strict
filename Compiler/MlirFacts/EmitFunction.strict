@@ -15,9 +15,9 @@ has kindTable KindTable = KindTable.Empty
 has body Emitting = UnwiredBody
 constant Iterated = Keyword.For
 constant ElementAt = " : (!llvm.ptr, i64) -> !llvm.ptr, "
-constant OperatorNames = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
+constant operatorNames = ("+", "-", "*", "/", "%", "^", "<", ">", "<=", ">=")
 constant WholeFailure = "    %wfailed = llvm.alloca %one x !llvm.array<9 x i64> : (i64) -> !llvm.ptr"
-constant OperatorWords = ("Plus", "Minus", "Times", "Divide", "Modulo", "Power", "Less", "More", "AtMost", "AtLeast")
+constant operatorWords = ("Plus", "Minus", "Times", "Divide", "Modulo", "Power", "Less", "More", "AtMost", "AtLeast")
 constant Counter = EmitFunction(List(TypeEntry), TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry)), MethodEntry.CountingLoop)
 constant CounterTypes = List(TypeEntry) + TypeEntry("Strict/Counter", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant CountingRun = EmitFunction(CounterTypes, CounterTypes.First, MethodEntry.CountingLoop)
@@ -37,7 +37,7 @@ Symbol Text
 	name = Escape(primary is type.Name then type.JustName else clean)
 	conversion = method.Name is "to" then "_" + Escape(TypeEntry.ShortName(method.returnType)) else ""
 	plain = Escape(method.Name)
-	spelled = method.Name is in OperatorNames then OperatorWords(OperatorNames.Index(method.Name)) else plain
+	spelled = method.Name is in operatorNames then operatorWords(operatorNames.Index(method.Name)) else plain
 	name + "_" + spelled + "_" + method.parameters.Length + conversion + type.OverloadSuffix(method)
 IsForeign Boolean
 	ForeignCall.Adder.IsForeign and ForeignCall.Counting.IsForeign

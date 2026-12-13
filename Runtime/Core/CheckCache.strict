@@ -9,10 +9,10 @@ constant Using = Folder + "/Using.strict"
 constant Uses = ("has number", "Use Number", "	Using(0).Use is 5", "	Needed(number).Give")
 constant Chooser = ("has number", "Choice Number", "	Chooser(1).Choice is 2", "	number + 1", "Pick Number", "	Chooser(1).Pick is 2", "	Choice.Floor")
 constant Member = ("has number", "Any number is wrong")
-constant SlowLines = ("	mutable sum = 0", "	for 150000", "		sum = sum + 1", "	sum > 0 then 1 else 0")
+constant slowLines = ("	mutable sum = 0", "	for 150000", "		sum = sum + 1", "	sum > 0 then 1 else 0")
 constant SlowTests = 8
-constant ChangeAfter = 1
-constant FolderWait = 60
+constant changeAfter = 1
+constant folderWait = 60
 Run Number
 	if Directory.Exists(Folder)
 		Directory.Delete(Folder)
@@ -105,10 +105,10 @@ Race(name Text, second Texts) slow
 	command = "/c start \"\" /b cmd /c " + base.Replace("/", "\\") + ".cmd"
 	if Process.Find(Process.Variable("ComSpec")).Start(command) is Error
 		return Error("FolderRunNotStarted")
-	Process.Wait(ChangeAfter)
+	Process.Wait(changeAfter)
 Await(name Text) slow
 	started = Process.Elapsed
-	for as long as File(Folder + "/" + name + ".done").Exists is false and Process.Elapsed - started < FolderWait
+	for as long as File(Folder + "/" + name + ".done").Exists is false and Process.Elapsed - started < folderWait
 		Process.Wait(0.1)
 	if File(Folder + "/" + name + ".done").Exists is false
 		return Error("FolderRunNotEnded: " + name)
@@ -116,7 +116,7 @@ Slow(name Text, expected Text) Texts
 	Slow("A", "1").Length is 1 + SlowTests * 6
 	mutable lines = List(Text) + "has number"
 	for SlowTests
-		lines = lines + ("Work" + value + " Number") + ("	" + name + "(1).Work" + value + " is " + expected) + SlowLines
+		lines = lines + ("Work" + value + " Number") + ("	" + name + "(1).Work" + value + " is " + expected) + slowLines
 	lines
 Test(arguments Text) ProcessResult slow
 	CheckTests.RunTests("test " + arguments, CheckTests.Alone)

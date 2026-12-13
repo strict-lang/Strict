@@ -8,10 +8,10 @@ constant Counting = CallReach(EmitFunction.CounterTypes)
 constant Bodied = EmitFunction.CounterTypes.First
 constant Bodiless = TypeEntry(Bodied, methods = MethodEntry(Bodied.methods.First, instructions = List(InstructionEntry)))
 constant Range = 4503599627370496
-constant CounterGraph = CalleeGraph(EmitFunction.CounterTypes)
+constant counterGraph = CalleeGraph(EmitFunction.CounterTypes)
 constant Missing = CallReach(
 	EmitFunction.CounterTypes,
-	memory = EmissionMemory.Empty.Remember(CounterGraph.Key(EmitFunction.Counter, EmissionMemory.Empty), "Missing_0")
+	memory = EmissionMemory.Empty.Remember(counterGraph.Key(EmitFunction.Counter, EmissionMemory.Empty), "Missing_0")
 )
 Reachable(known List(EmitFunction), fresh List(EmitFunction), prior List(Numbers)) CallCycles slow
 	Counting.Reachable(EmitModule.Counters.Functions, EmitModule.Counters.Functions, List(Numbers)).functions.Length is 1

@@ -1,11 +1,11 @@
 has pattern Text
 constant InvalidPattern = Error
 constant Quantifiers = ("*", "+", "?")
-constant Escapes = ("d", "w", "s")
-constant EscapeRanges = ((48, 57), (48, 57, 65, 90, 95, 95, 97, 122), (9, 13, 32, 32))
+constant escapes = ("d", "w", "s")
+constant escapeRanges = ((48, 57), (48, 57, 65, 90, 95, 95, 97, 122), (9, 13, 32, 32))
 constant Controls = ("t", "n", "r")
-constant ControlCodes = (9, 10, 13)
-constant NotA = PatternParser("[^a]").Class(1, 0).steps(0)
+constant controlCodes = (9, 10, 13)
+constant notA = PatternParser("[^a]").Class(1, 0).steps(0)
 Parsed List(MatchStep)
 	PatternParser("ab").Parsed.Length is 5
 	PatternParser("ab").Parsed.Last.Kind is MatchStep.Match
@@ -94,7 +94,7 @@ Group(start Number, groups Number) Part
 Class(start Number, groups Number) Part
 	PatternParser("[a-c_]").Class(1, 0).steps(0).Accepts(98) and PatternParser("[a_]").Class(1, 0).steps(0).Accepts(95)
 	PatternParser("[a]").Class(1, 0).steps(0).Accepts(98) is false
-	NotA.Accepts(97) is false and NotA.Accepts(94)
+	notA.Accepts(97) is false and notA.Accepts(94)
 	PatternParser("[]a]").Class(1, 0).steps(0).Accepts(93) and PatternParser("[").Class(1, 0) is InvalidPattern
 	PatternParser("[a").Class(1, 0) is InvalidPattern and PatternParser("[ab]c").Class(1, 0).next is 4
 	isNegated = At(start) is "^"
@@ -125,10 +125,10 @@ Escape(character Text) MatchStep
 	PatternParser("").Escape(".").Accepts(46)
 	PatternParser("").Escape("") is Error
 	lower = character.Lower
-	if lower is in Escapes
-		return MatchStep(MatchStep.Consume, EscapeRanges(Escapes.Index(lower)), character is not lower)
+	if lower is in escapes
+		return MatchStep(MatchStep.Consume, escapeRanges(escapes.Index(lower)), character is not lower)
 	isControl = character is in Controls
-	MatchStep.Literal(isControl then ControlCodes(Controls.Index(character)) else PatternParser(character).Code(0))
+	MatchStep.Literal(isControl then controlCodes(Controls.Index(character)) else PatternParser(character).Code(0))
 Plain(position Number) MatchStep
 	PatternParser(".").Plain(0).Accepts(10) is false
 	PatternParser("$").Plain(0).Kind is MatchStep.End

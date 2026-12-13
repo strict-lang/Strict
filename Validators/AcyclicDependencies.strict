@@ -132,4 +132,4 @@ IsLeadingTest(lines Texts, index Number) Boolean
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1"), 1) is false
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\tx = 1", "\t2"), 1) is false
 	AcyclicDependencies(".").IsLeadingTest(("Run", "\t1 is 1", "Other"), 1) is false
-	index + 1 < lines.Length and lines(index + 1).StartsWith("\t") and Duplicates.IsTest(lines(index).Trim)
+	index + 1 < lines.Length and lines(index + 1).StartsWith("\t") and Duplicates.IsTest(lines(index).Trim, lines)

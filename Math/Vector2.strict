@@ -7,7 +7,7 @@ constant Right = Vector2(1, 0)
 constant Up = Vector2(0, -1)
 constant Down = Vector2(0, 1)
 constant QuarterTurn = 90
-constant HalfTurn = 180
+constant halfTurn = 180
 Numbers Numbers
 	Vector2(1, 2).Numbers is (1, 2)
 	(X, Y)
@@ -38,7 +38,7 @@ Atan Degrees
 	Vector2(1, -1).Atan is 135 and Vector2(1, 1).Atan is 45 and Vector2(0, -1).Atan is 180
 	Vector2(2, 1).Atan is Degrees(63.43494882292201) and Vector2(-2, -1).Atan is Degrees(-116.56505117707799)
 	Vector2(1, 2).Atan is Degrees(26.56505117707799) and Vector2(2, -1).Atan is Degrees(116.56505117707799)
-	half = Y < 0 then (X < 0 then -HalfTurn else HalfTurn) else 0
+	half = Y < 0 then (X < 0 then -halfTurn else halfTurn) else 0
 	turn = X > 0 then QuarterTurn else -QuarterTurn
 	Degrees(X.Absolute > Y.Absolute then turn - (Y / X).Atan else (Y is 0 then 0 else X / Y).Atan + half)
 -(other) Vector2

@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-constant Accesses = (InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.CheckError, InstructionType.Invoke)
+constant accesses = (InstructionType.IndexCall, InstructionType.InvokeWriteToList, InstructionType.CheckError, InstructionType.Invoke)
 IsSimple Boolean
 	KernelShape(GpuKernel.Doubling.function, GpuKernel.Doubling.position).IsSimple
 	KernelShape(GpuKernel.Calling.function, GpuKernel.Calling.position).IsSimple is false
@@ -23,7 +23,7 @@ IsAllowed(at Number) Boolean
 		return PayloadDecoder(entry).Value(1).kind is in ("Number", "Boolean")
 	if kind is InstructionType.StoreRegisterToVariable
 		return entry.texts(0).IndexOf("(") < 0 and entry.texts(0) is not in Sources
-	if kind is in Accesses
+	if kind is in accesses
 		return IsAccessAllowed(at)
 	isBinary = kind > InstructionType.StoreSeparator and kind < InstructionType.BinaryOperatorsSeparator
 	kind is InstructionType.LoadVariableToRegister or isBinary and IsCalculated(at)

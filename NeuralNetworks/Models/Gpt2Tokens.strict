@@ -5,9 +5,9 @@ has isQwen Boolean = false
 has specials Dictionary(Text, Number) = Dictionary(Text, Number)
 has digits Number = 1
 constant Printable = 33
-constant DeleteOffset = 94
-constant SoftHyphenIndex = 67
-constant SoftHyphen = 173
+constant deleteOffset = 94
+constant softHyphenIndex = 67
+constant softHyphen = 173
 constant Mapped = Json("\"\\u0120\"") to Text
 constant Spaced = "{\"b\": 0, \"a\": 1, \"ab\": 2, \" \": 3, \"" + Mapped + "\": 4}"
 constant Tiny = Gpt2Tokens.Parsed("{\"a\": 0, \"b\": 1, \"\\u0120\": 2, \"ab\": 3, \"\\u0120ab\": 4}", ("#version: 0.2", "a b", Mapped + " ab"))
@@ -82,7 +82,7 @@ Unmap(code Number) Number
 	if code < Byte.Values
 		return code
 	skipped = code - Byte.Values
-	skipped < Printable then skipped else skipped < SoftHyphenIndex then skipped + DeleteOffset else SoftHyphen
+	skipped < Printable then skipped else skipped < softHyphenIndex then skipped + deleteOffset else softHyphen
 Rank(merges Texts, known Dictionary(Text, Number), width Number) Dictionary(Number, Number)
 	Tiny.ranks(1) is 0
 	Tiny.ranks(13) is 1

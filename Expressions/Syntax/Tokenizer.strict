@@ -3,10 +3,10 @@ constant Minus = 45
 constant Dot = 46
 constant Slash = 47
 constant LessThan = 60
-constant EqualsSign = 61
+constant equalsSign = 61
 constant GreaterThan = 62
-constant LowercaseE = 101
-constant WordCodes = Tokenizer("").Words
+constant lowercaseE = 101
+constant wordCodes = Tokenizer("").Words
 Tokens Texts
 	Tokenizer("a + b").Tokens is ("a", "+", "b")
 	Tokenizer("Add(5, x.y)").Tokens is ("Add", "(", "5", ",", "x", ".", "y", ")")
@@ -32,7 +32,7 @@ TokenLength(start Number) Number
 	if IsWordCode(code)
 		return WordLength(start)
 	isCompared = (code is LessThan or code is GreaterThan) and start + 1 < line.Length
-	isCompared and line.characters(start + 1).number is EqualsSign then 2 else 1
+	isCompared and line.characters(start + 1).number is equalsSign then 2 else 1
 TextEnd(position Number) Number
 	Tokenizer("\"a\"").TextEnd(1) is 2
 	Tokenizer("\"\\\"\"").TextEnd(1) is 3
@@ -84,7 +84,7 @@ IsExponentSign(start Number, position Number) Boolean
 	Tokenizer("1e-").IsExponentSign(0, 2) is false
 	Tokenizer("1e-x").IsExponentSign(0, 2) is false
 	Tokenizer("ae-5").IsExponentSign(0, 2) is false
-	isNumber = line.characters(position - 1).number is LowercaseE and IsDigitCode(line.characters(start).number)
+	isNumber = line.characters(position - 1).number is lowercaseE and IsDigitCode(line.characters(start).number)
 	isNumber and position + 1 < line.Length and IsDigitCode(line.characters(position + 1).number)
 IsWordCharacter(character Text) Boolean
 	IsWordCharacter("a")
@@ -102,7 +102,7 @@ IsWordCode(code Number) Boolean
 	IsWordCode(123) is false and IsWordCode(96) is false and IsWordCode(91) is false
 	IsWordCode(64) is false and IsWordCode(58) is false and IsWordCode(47) is false
 	IsWordCode(228) is false and IsWordCode(-1) is false and IsWordCode(-200) is false
-	code >= Character.ZeroCharacter and code <= Character.LowercaseZ then WordCodes(code) else false
+	code >= Character.ZeroCharacter and code <= Character.LowercaseZ then wordCodes(code) else false
 Words Booleans
 	Tokenizer("").Words.Length is 123
 	Tokenizer("").Words(97) and Tokenizer("").Words(48) and Tokenizer("").Words(95) is false
@@ -165,6 +165,6 @@ IsName(start Number, length Number) Boolean
 	mutable after = start + length
 	for as long as after < line.Length and line.characters(after).number is Character.Space
 		after = after + 1
-	isAssigned = after < line.Length and line.characters(after).number is EqualsSign
+	isAssigned = after < line.Length and line.characters(after).number is equalsSign
 	isPackage = start + length < line.Length and line.characters(start + length).number is Slash
 	first is not first.Lower and isAssigned is false and isPackage is false

@@ -15,31 +15,31 @@ constant Worded = CallTarget(NoTypes, TypeShape("has counts Numbers", "from(word
 constant BareError = Node(NodeKind.Identifier, "Error")
 constant Plain = CallTarget(NoTypes, Greeter, "Strict/Examples/Greeter", ("Strict/Logger", "Strict/Examples/Helper"))
 constant Counting = CallTarget(KnownTypes.Sample, Greeter, "Strict/C", List(Text))
-constant Optioned = CallTarget(KnownTypes.Options, Greeter, "Strict/C", List(Text))
-constant OwnOptions = CallTarget(KnownTypes.Options, Greeter, "Strict/Settings", List(Text))
-constant IteratorMember = Scope(List(Text) + "iterator", List(Text) + "Iterator")
-constant NoneScope = KnownTypes.NoMembers
-constant SizeScopes = (Scope(("Width", "Height"), ("Number", "Number")), Scope(List(Text) + "Size", List(Text) + "Size"))
-constant Sizes = KnownTypes(("Size", "Box"), SizeScopes, (Scope(List(Text) + "Area", List(Text) + "Number"), NoneScope), (NoneScope, NoneScope))
-constant Selfish = CallTarget(KnownTypes(("Size", "Box"), SizeScopes, (Scope(("Area", "Size"), ("Number", "Size")), NoneScope), (NoneScope, NoneScope)), TypeShape("has Size"), "Strict/Box", List(Text))
-constant Treed = CallTarget(
+constant optioned = CallTarget(KnownTypes.Options, Greeter, "Strict/C", List(Text))
+constant ownOptions = CallTarget(KnownTypes.Options, Greeter, "Strict/Settings", List(Text))
+constant iteratorMember = Scope(List(Text) + "iterator", List(Text) + "Iterator")
+constant noneScope = KnownTypes.NoMembers
+constant sizeScopes = (Scope(("Width", "Height"), ("Number", "Number")), Scope(List(Text) + "Size", List(Text) + "Size"))
+constant Sizes = KnownTypes(("Size", "Box"), sizeScopes, (Scope(List(Text) + "Area", List(Text) + "Number"), noneScope), (noneScope, noneScope))
+constant selfish = CallTarget(KnownTypes(("Size", "Box"), sizeScopes, (Scope(("Area", "Size"), ("Number", "Size")), noneScope), (noneScope, noneScope)), TypeShape("has Size"), "Strict/Box", List(Text))
+constant treed = CallTarget(
 	KnownTypes(
 		("Tree", "List"),
-		(Scope(List(Text) + "children", List(Text) + "List(Tree)"), IteratorMember),
-		(NoneScope, Scope(List(Text) + "First", List(Text) + "Generic")),
-		(NoneScope, NoneScope)
+		(Scope(List(Text) + "children", List(Text) + "List(Tree)"), iteratorMember),
+		(noneScope, Scope(List(Text) + "First", List(Text) + "Generic")),
+		(noneScope, noneScope)
 	),
 	TypeShape("has children List(Tree)"),
 	"Strict/Tree",
 	List(Text)
 )
-constant Anything = CallTarget(KnownTypes(("Size", "Box", "Any"), (SizeScopes(0), SizeScopes(1), NoneScope), (Sizes.methods(0), NoneScope, Sizes.methods(0)), Sizes.parameters + NoneScope), Boxed.shape, "Strict/Box", List(Text))
+constant Anything = CallTarget(KnownTypes(("Size", "Box", "Any"), (sizeScopes(0), sizeScopes(1), noneScope), (Sizes.methods(0), noneScope, Sizes.methods(0)), Sizes.parameters + noneScope), Boxed.shape, "Strict/Box", List(Text))
 constant Reading = CallTarget(
 	KnownTypes(
 		("Reader", "Disk"),
-		(NoneScope, Scope(List(Text) + "Reader", List(Text) + "Reader")),
-		(Scope(List(Text) + "ReadBytes", List(Text) + "Bytes"), NoneScope),
-		(NoneScope, NoneScope)
+		(noneScope, Scope(List(Text) + "Reader", List(Text) + "Reader")),
+		(Scope(List(Text) + "ReadBytes", List(Text) + "Bytes"), noneScope),
+		(noneScope, noneScope)
 	),
 	TypeShape("has Reader"),
 	"Strict/Disk",
@@ -51,26 +51,26 @@ constant Iterated = CallTarget(
 	KnownTypes(
 		("Number", "Iterator", "Range", "One", "Any"),
 		(
-			IteratorMember,
-			NoneScope,
+			iteratorMember,
+			noneScope,
 			Scope(("iterator", "from"), ("Iterator", "Number")),
 			Scope(List(Text) + "from", List(Text) + "Iterator"),
-			NoneScope
+			noneScope
 		),
 		(
 			Scope(List(Text) + "Floor", List(Text) + "Number"),
 			Scope(List(Text) + "Length", List(Text) + "Number"),
-			NoneScope,
-			NoneScope,
+			noneScope,
+			noneScope,
 			Scope(List(Text) + "Code", List(Text) + "Text")
 		),
-		(NoneScope, NoneScope, NoneScope, NoneScope, NoneScope)
+		(noneScope, noneScope, noneScope, noneScope, noneScope)
 	),
 	Greeter,
 	"Strict/C",
 	List(Text)
 )
-constant InNumbers = Scope(("value", "outer"), ("Number", "A"))
+constant inNumbers = Scope(("value", "outer"), ("Number", "A"))
 constant Colored = CallTarget(ConversionCodegen.ColorTypes, Greeter, "Strict/C", List(Text))
 Signature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
 	Plain.Signature("Greeter", "Greeter", "Greeter", List(Text)) is ("Strict/Examples/Greeter", "from", "Greeter", "text")
@@ -102,8 +102,8 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	Colored.ParameterTypes("Color", "Color", ("Number", "Number", "Number")) is ("ColorValue")
 	Plain.ParameterTypes("Length", "Text", List(Text)).Length is 0
 	Counting.ParameterTypes("Twice", "Count", List(Text) + "Number") is ("Number")
-	Optioned.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
-	OwnOptions.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
+	optioned.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
+	ownOptions.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
 	Counting.ParameterTypes("IsNearlyEqual", "Count", List(Text) + "Count") is ("Count")
 	short = TypeEntry.ShortName(type)
 	declared = Declare(type, name is in (type, short) then "from" else name, argumentTypes, " types")
@@ -187,8 +187,8 @@ ImplicitOwner(name Text, scope Scope) Text
 	Plain.ImplicitOwner("x", Scope(("value", "outer"), ("A", "A"))) is "value"
 	Plain.ImplicitOwner("x", Scope(List(Text) + "value", List(Text) + "A")) is ""
 	Plain.ImplicitOwner("x", Scope(("value", "outer"), ("Q", "A"))) is ""
-	Iterated.ImplicitOwner("Floor", InNumbers) is "value"
-	Iterated.ImplicitOwner("Length", InNumbers) is ""
+	Iterated.ImplicitOwner("Floor", inNumbers) is "value"
+	Iterated.ImplicitOwner("Length", inNumbers) is ""
 	CallTarget(NoTypes, TypeShape("has a A"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is "a"
 	CallTarget(NoTypes, TypeShape("has a A", "x Number"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is ""
 	Boxed.ImplicitOwner("Width", NoScope) is "Size"
@@ -225,16 +225,16 @@ Holding(type Text, name Text) Text
 	Plain.Holding("Greeter", "x") is ""
 	Boxed.Holding("Box", "Width") is "Size" and Boxed.Holding("Box", "Area") is "Size"
 	Boxed.Holding("Box", "Depth") is "" and Widened.Holding("Box", "Width") is "" 
-	Boxed.Holding("List(Box)", "Width") is "" and Selfish.Holding("Box", "Width") is ""
+	Boxed.Holding("List(Box)", "Width") is "" and selfish.Holding("Box", "Width") is ""
 	Anything.Holding("Box", "Area") is "" and Anything.Holding("Box", "Width") is "Size"
 	isComposite = type is TypeName or types.IsKnown(type) and types.IsPlural(type) is false and type.IndexOf("(") < 0
 	isInherited = types.MethodsOf(type).TypeOf(name) is not "" or types.Inherit(type, name) is not ""
 	isOwn = IsMember(type, name) or isInherited
 	isComposite and isOwn is false then Holder(type, name) else ""
 Holder(type Text, name Text) Text
-	Boxed.Holder("Box", "Width") is "Size" and Selfish.Holder("Box", "Width") is ""
+	Boxed.Holder("Box", "Width") is "Size" and selfish.Holder("Box", "Width") is ""
 	Reading.Holder("Disk", "ReadBytes") is ""
-	Treed.Holder("Tree", "First") is "children"
+	treed.Holder("Tree", "First") is "children"
 	known = types.MembersOf(type)
 	members = type is TypeName and known.names is not shape.MemberScope.names then shape.MemberScope else known
 	for members.names

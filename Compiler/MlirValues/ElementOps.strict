@@ -1,11 +1,11 @@
 has function EmitFunction
 has position Number
 constant Items = MemberEntry("items", "Strict/List(Strict/Math/Tripling)", List(InstructionEntry), false)
-constant Remaking = InstructionEntry.Invoke(2, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), 1)
+constant remaking = InstructionEntry.Invoke(2, ("Strict/Math/Tripling", "Made", "Strict/Math/Tripling"), List(Number), 1)
 constant Reading = InstructionEntry(InstructionType.IndexCall, "items", (1, 0))
-constant Moving = (InstructionEntry.LoadNumber(0, 0), Reading, Remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
-constant KeptRead = (InstructionEntry.LoadNumber(0, 0), Reading, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept"))
-constant Keeping = KeptRead + (Remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
+constant Moving = (InstructionEntry.LoadNumber(0, 0), Reading, remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
+constant keptRead = (InstructionEntry.LoadNumber(0, 0), Reading, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept"))
+constant Keeping = keptRead + (remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
 constant Later = ElementOps(
 	EmitFunction(
 		(Destined.Maker, FlatSlots.Summing),
@@ -17,9 +17,9 @@ constant Later = ElementOps(
 constant Moved = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Moved", List(MemberEntry) + Items, "None", Moving)), 2)
 constant Kept = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Kept", List(MemberEntry) + Items, "None", Keeping)), 3)
 Destine(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts
-	Text.Combine(Moved.Destine(Remaking, Moving(3), List(Text) + "call")).IndexOf("destine_list_element(") > 0
-	Kept.Destine(Remaking, Keeping(4), List(Text) + "call") is ("call")
-	Moved.Destine(Remaking, Moving(4), List(Text) + "call") is ("call")
+	Text.Combine(Moved.Destine(remaking, Moving(3), List(Text) + "call")).IndexOf("destine_list_element(") > 0
+	Kept.Destine(remaking, Keeping(4), List(Text) + "call") is ("call")
+	Moved.Destine(remaking, Moving(4), List(Text) + "call") is ("call")
 	returned = FlatResult
 	if (returned is "" then false else Structs(function, position).IsTarget(entry, next, returned)) is false
 		return compiled

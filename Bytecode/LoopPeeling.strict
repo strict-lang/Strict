@@ -8,12 +8,12 @@ constant Joining = BodyParser("Run", "\tfor texts", "\t\t(index is 0 then \"\" e
 constant Summing = BodyParser("Run", "\tmutable sum = 0", "\tfor 3", "\t\tsum = sum + (index is 0 then 0 else index * width)").Method(1).children(1)
 constant Shifted = Steps.Peel(Sigmas, "list")
 constant Summed = Steps.Peel(Summing, "")
-constant Unpeeled = Texted.Peel(BodyParser("Run", "\tfor separator", "\t\tindex is 0 then value else separator").Block(1, 1).children(0), "")
+constant unpeeled = Texted.Peel(BodyParser("Run", "\tfor separator", "\t\tindex is 0 then value else separator").Block(1, 1).children(0), "")
 constant Listed = LoopPeeling(MethodCodegen.Plain, Counted.Declare("ones", "List(Number)"))
 Peel(loop Node, aggregation Text) Node
 	Shifted.Kind is NodeKind.Body and Shifted.text is "peeled"
 	Steps.Peel(Summing, "any").Kind is NodeKind.For
-	Unpeeled.Kind is NodeKind.For
+	unpeeled.Kind is NodeKind.For
 	edges = LoopEdge(loop)
 	edge = edges.Find(loop.children.Last)
 	kind = Kind(loop)

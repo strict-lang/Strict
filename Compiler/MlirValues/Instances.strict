@@ -1,24 +1,24 @@
 has function EmitFunction
 has position Number
 has creating Texts = List(Text)
-constant Unfilled = InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character"), List(Number), -1)
+constant unfilled = InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character"), List(Number), -1)
 constant Built = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
 constant Width = InstructionEntry(InstructionType.FieldLoad, "width", (2, 1, -1))
-constant Loggers = (MemberEntry.LoggerMember, MemberEntry("plain", "Logger", List(InstructionEntry), false), MemberEntry("count", "Number", List(InstructionEntry), false))
+constant loggers = (MemberEntry.LoggerMember, MemberEntry("plain", "Logger", List(InstructionEntry), false), MemberEntry("count", "Number", List(InstructionEntry), false))
 constant Shapes = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), Built, Width)))
 constant MemberBase = 100000
 constant Counted = MemberEntry("count", "Strict/Number", List(InstructionEntry), false)
 constant Ordered = TypeEntry(Traits.Mock, Name = "Strict/A/Ordered", members = List(MemberEntry) + Counted + Traits.Held.First)
-constant Mocking = EmitFunction((Traits.Checker, Traits.Mock), Traits.Mock, MethodEntry.CountingLoop)
+constant mocking = EmitFunction((Traits.Checker, Traits.Mock), Traits.Mock, MethodEntry.CountingLoop)
 constant Prefixed = TypeEntry(Traits.Mock, members = Traits.Held + MemberEntry("Prefix", "Strict/Text", List(InstructionEntry), true))
-constant Prefixing = EmitFunction((Traits.Checker, Prefixed), Prefixed, MethodEntry.CountingLoop)
-constant Mocked = InstructionEntry.Invoke(1, ("Strict/A/MockCheck", "from", "Strict/A/MockCheck"), List(Number), -1)
+constant prefixing = EmitFunction((Traits.Checker, Prefixed), Prefixed, MethodEntry.CountingLoop)
+constant mocked = InstructionEntry.Invoke(1, ("Strict/A/MockCheck", "from", "Strict/A/MockCheck"), List(Number), -1)
 constant Ordering = EmitFunction((Traits.Checker, Ordered), Ordered, MethodEntry.CountingLoop)
 constant Looping = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry.CountingLoop)
 constant Outer = Ownership.Outer
 constant Widened = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + MemberEntry("width", "Strict/Number", List(InstructionEntry), false), "None", List(InstructionEntry)))
 constant Sizing = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Outer, Outer, MethodEntry("Run", List(MemberEntry) + MemberEntry("size", "Strict/Number", List(InstructionEntry), false), "None", List(InstructionEntry)))
-constant SelfGuard = ("    %hasSelf = arith.cmpf une, %self, %zero : f64", "    cf.cond_br %hasSelf, ^unpack, ^unpacked", "  ^unpack:")
+constant selfGuard = ("    %hasSelf = arith.cmpf une, %self, %zero : f64", "    cf.cond_br %hasSelf, ^unpack, ^unpacked", "  ^unpack:")
 constant Named = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), (2, 1, -1))
 constant Nesting = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Outer, Outer, MethodEntry.CountingLoop)
 constant Spelled = TypeEntry("Strict/Spelled", List(MemberEntry) + MemberEntry("characters", "Strict/List(Character)", List(InstructionEntry), false), List(MethodEntry))
@@ -36,7 +36,7 @@ constant Spellings = EmitFunction(
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
 constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
 IsSeed(name Text) Boolean
-	Traits(Shapes.types).Order(TypeEntry("Strict/Logged", Loggers, List(MethodEntry))).Length is 1
+	Traits(Shapes.types).Order(TypeEntry("Strict/Logged", loggers, List(MethodEntry))).Length is 1
 	Instances(Shapes, 0).IsSeed("width")
 	Instances(Shapes, 0).IsSeed("value") is false
 	name is in function.method.ParameterNames or name is in Traits(function.types).StoredNames(function.type)
@@ -62,9 +62,9 @@ Construct(entry InstructionEntry, typeName Text) Texts
 	Structs(function, position).Construct(entry, owner, FreshBarriers(built).Rewritten)
 Wrap(entry InstructionEntry) Texts
 	Instances(Shapes, 1).Wrap(Built).Length > 0
-	Instances(Shapes, 1).Wrap(Unfilled).Length is 2
-	Instances(Mocking, 1).Wrap(Mocked).First.EndsWith("2.0 : f64")
-	Instances(Prefixing, 1).Wrap(Mocked).First.EndsWith("2.0 : f64")
+	Instances(Shapes, 1).Wrap(unfilled).Length is 2
+	Instances(mocking, 1).Wrap(mocked).First.EndsWith("2.0 : f64")
+	Instances(prefixing, 1).Wrap(mocked).First.EndsWith("2.0 : f64")
 	Text.Combine(Instances(Spellings, 2).Wrap(Spelling)).IndexOf("@strict_text_list(%t2o)") > 0
 	arguments = PayloadDecoder(entry).Arguments
 	owner = function.TypeOf(PayloadDecoder(entry).Text(1))
@@ -170,7 +170,7 @@ Unpacked Texts
 	if Layout(function).IsStruct(function.type.Name) is false or Traits(function.types).Order(function.type).Length is 0
 		return Aliased
 	memory = Memory(function, -1)
-	mutable lines = List(Text) + function.Load("%self", "%instance") + SelfGuard + memory.Pointer("%self", "self")
+	mutable lines = List(Text) + function.Load("%self", "%instance") + selfGuard + memory.Pointer("%self", "self")
 	for Traits(function.types).Order(function.type)
 		if value.Name is not in function.method.ParameterNames
 			loaded = Embedded(function, -1).Read(function.type, value, memory.Temp("selfp"), "u" + index)

@@ -6,25 +6,25 @@ constant Sizes = NamedIterators(("height", "width"))
 constant Pairing = BodyParser("Run", "\tfor y, x in height, width", "\t\ty * width + x").Block(1, 1)
 constant Sizing = BodyParser("Run", "\tfor height, width in ((1, 2), (3, 4))", "\t\theight * width").Block(1, 1).children(0)
 constant Typing = BodyParser("Run", "\tfor type, method in types, type.methods", "\t\tmethod.Name + type.Name").Block(1, 1)
-constant Cubing = BodyParser("Run", "\tfor z, y, x in depth, height, width", "\t\tz + y + x").Block(1, 1)
+constant cubing = BodyParser("Run", "\tfor z, y, x in depth, height, width", "\t\tz + y + x").Block(1, 1)
 constant Branching = BodyParser("Run", "\tif a", "\t\tfor y, x in height, width", "\t\t\tx").Block(1, 1).children(0)
 constant Inner = BodyParser("Run", "\tfor 4", "\t\tx + y").Block(1, 1).children(0)
 constant Counts = (Node(NodeKind.Number, "2"), Node(NodeKind.Number, "3"))
-constant Eighths = BodyParser("Run", "\tfor y, x in 8, 8", "\t\tDot(values, y * 8, 1, x)").Block(1, 1).children(0)
+constant eighths = BodyParser("Run", "\tfor y, x in 8, 8", "\t\tDot(values, y * 8, 1, x)").Block(1, 1).children(0)
 constant Counting = BodyParser("Run", "\tfor y, x in height, width", "\t\tmutable count = 0", "\t\tfor as long as count < x", "\t\t\tcount = count + 1", "\t\tcount").Block(1, 1)
 constant Captured = "outerValue"
 constant Outside = Node(NodeKind.Identifier, "outer")
-constant CapturedIndex = "outerIndex"
-constant OutsideIndex = Parser(Tokenizer("outer.index").Tokens).Parse
+constant capturedIndex = "outerIndex"
+constant outsideIndex = Parser(Tokenizer("outer.index").Tokens).Parse
 constant Outered = BodyParser("Run", "\tfor y, x in height, width", "\t\touter + y + x").Block(1, 1)
-constant HidingBody = BodyParser("Run", "\tlet x = 5").Block(1, 1)
+constant hidingBody = BodyParser("Run", "\tlet x = 5").Block(1, 1)
 Unroll(body Node) Node
 	NamedIterators.Unroll(Pairing).Lines("\t") is ("\tfor height", "\t\tfor width", "\t\t\touter * width + value")
 	NamedIterators.Unroll(Typing).Lines("\t")(1) is "\t\tlet type = value"
 	NamedIterators.Unroll(Typing).Lines("\t")(2) is "\t\tfor value.methods"
 	NamedIterators.Unroll(Typing).Lines("\t")(3) is "\t\t\tvalue.Name + type.Name"
-	NamedIterators.Unroll(Cubing).Lines("\t")(1) is "\t\tlet z = value"
-	NamedIterators.Unroll(Cubing).Lines("\t")(4) is "\t\t\t\tz + outer + value"
+	NamedIterators.Unroll(cubing).Lines("\t")(1) is "\t\tlet z = value"
+	NamedIterators.Unroll(cubing).Lines("\t")(4) is "\t\t\t\tz + outer + value"
 	NamedIterators.Unroll(Counting).Lines("\t")(2) is "\t\t\tlet x = value"
 	NamedIterators.Unroll(Counting).Lines("\t")(4) is "\t\t\tfor as long as count < x"
 	NamedIterators.Unroll(Outered).Lines("\t")(1) is "\t\tlet outerValue = outer"
@@ -45,7 +45,7 @@ IsNamed(statement Node) Boolean
 	NamedIterators.IsNamed(Node(NodeKind.For, "", List(Node) + Node(NodeKind.Number, "2"))) is false
 	statement.Kind is NodeKind.For and statement.text.EndsWith(" in") and statement.HasBody
 Statements(body Node) Nodes
-	NamedIterators.Statements(HidingBody).First to Text is "let x = 5"
+	NamedIterators.Statements(hidingBody).First to Text is "let x = 5"
 	NamedIterators.Expand(Sizing).Kind is "For" and NamedIterators.Expand(Sizing).children.Last.Kind is "Body"
 	NamedIterators.Expand(Sizing).children.Last.Lines("\t")(1) is "\tlet width = value(1)"
 	NamedIterators.Statements(Pairing).First.children(0) to Text is "height"
@@ -59,7 +59,7 @@ Children(statement Node) Nodes
 Expand(loop Node) Node
 	NamedIterators.Expand(Pairing.children(0)).children(0) to Text is "height"
 	NamedIterators.Expand(Sizing).children(0) to Text is "((1, 2), (3, 4))"
-	NamedIterators.Expand(Eighths).children(0) to Text is "64"
+	NamedIterators.Expand(eighths).children(0) to Text is "64"
 	iterating = NamedIterators(StatementParser(Tokenizer(loop.text).Tokens).IteratorNames, loop.line)
 	iterables = loop.children.Slice(0, loop.children.Length - 1)
 	if iterables.Length is 1
@@ -72,7 +72,7 @@ Expand(loop Node) Node
 Destructure(iterable Node, body Node) Node
 	Sizes.Destructure(Sizing.children(0), Sizing.children.Last).children(0) to Text is "((1, 2), (3, 4))"
 	Sizes.Destructure(Sizing.children(0), Sizing.children.Last).children.Last.Lines("\t")(1) is "\tlet width = value(1)"
-	Pairs.Destructure(Sizing.children(0), HidingBody).children.Last.children(0).Kind is NodeKind.Invalid
+	Pairs.Destructure(Sizing.children(0), hidingBody).children.Last.children(0).Kind is NodeKind.Invalid
 	checked = Rename(body, 0)
 	Node("For", "", (iterable, Node("Body", "", Declarations(Mentions(checked)) + checked.children, body.line)), line)
 Declarations(mentioned Texts) Nodes
@@ -98,7 +98,7 @@ Loop(iterables Nodes, body Node, bound Texts, position Number) Node
 	element = Declare(names(position), Node(NodeKind.Identifier, "value"))
 	declared = names(position) is in bound then List(Node) + element else List(Node)
 	held = position is 0 and Captured is in bound then List(Node) + Declare(Captured, Outside) else List(Node)
-	captured = position is 0 and CapturedIndex is in bound then held + Declare(CapturedIndex, OutsideIndex) else held
+	captured = position is 0 and capturedIndex is in bound then held + Declare(capturedIndex, outsideIndex) else held
 	Node(NodeKind.For, "", (iterables(position), Node(NodeKind.Body, "", captured + declared + inner)), line)
 Iterables(iterables Nodes) Nodes
 	Pairs.Rename(BodyParser("Run", "\tif x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tif value", "\t\tvalue")
@@ -114,13 +114,13 @@ Rename(node Node, level Number) Node
 	Pairs.Rename(Parser(Tokenizer("Vector2(x = y)").Tokens).Parse, 2) to Text is "Vector2(x = outer)"
 	Pairs.Rename(Parser(Tokenizer("y.Length + x.Length").Tokens).Parse, 2) to Text is "y.Length + value.Length"
 	Cubes.Rename(Node(NodeKind.Identifier, "z"), 3) to Text is "z"
-	Pairs.Rename(HidingBody.children(0), 2) to Text is "VariableHidesIteratorUseDifferentName: x"
+	Pairs.Rename(hidingBody.children(0), 2) to Text is "VariableHidesIteratorUseDifferentName: x"
 	Pairs.Rename(Parser(Tokenizer("outer.index + x").Tokens).Parse, 2) to Text is "outerIndex + value"
 	declared = node.Kind is NodeKind.Declaration then Tokenizer(node.text).Tokens.Last else ""
 	if declared is in names
 		return Node(NodeKind.Invalid, "VariableHidesIteratorUseDifferentName: " + declared, List(Node), node.line)
 	if level is names.Length and node.Kind is NodeKind.Member and node to Text is "outer.index"
-		return Node(NodeKind.Identifier, CapturedIndex, List(Node), node.line)
+		return Node(NodeKind.Identifier, capturedIndex, List(Node), node.line)
 	distance = Distance(node, level)
 	isOuter = node.Kind is NodeKind.Identifier and node.text is "outer" and level is names.Length
 	text = isOuter then Captured else (distance is 0 then "value" else (distance is 1 then "outer" else node.text))
@@ -148,7 +148,7 @@ IsTarget(node Node, position Number) Boolean
 Mentions(node Node) Texts
 	Cubes.Mentions(Parser(Tokenizer("z + f(x = 1)").Tokens).Parse) is ("z")
 	Cubes.Mentions(Parser(Tokenizer("a.y").Tokens).Parse).Length is 0
-	isCaptured = node.Kind is NodeKind.Identifier and node.text is in (Captured, CapturedIndex)
+	isCaptured = node.Kind is NodeKind.Identifier and node.text is in (Captured, capturedIndex)
 	mutable found = Distance(node, names.Length) >= 0 or isCaptured then List(Text) + node.text else List(Text)
 	for node.children
 		if IsTarget(node, index) is false

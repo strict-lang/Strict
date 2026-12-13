@@ -3,7 +3,7 @@ has position Number
 constant Shape = "(!llvm.ptr, i64, i64) -> f64"
 constant Signature = "(%context: !llvm.ptr, %from: i64, %to: i64) -> f64 {"
 constant Slot = " : (!llvm.ptr) -> !llvm.ptr, f64"
-constant RandomCall = InstructionEntry.Invoke(2, ("Strict/Number", "Random", "Strict/Number"), List(Number), 1)
+constant randomCall = InstructionEntry.Invoke(2, ("Strict/Number", "Random", "Strict/Number"), List(Number), 1)
 constant Trailing = ParallelEmit(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, GpuLayerSamples.Trailing), 2)
 constant Byting = ParallelEmit(
 	EmitFunction(
@@ -20,17 +20,17 @@ constant Byting = ParallelEmit(
 )
 constant Doubling = ParallelEmit(StepFacts.Doubling, 2)
 constant Timing = ParallelEmit(StepFacts.Timing, 2)
-constant Randomizing = ParallelEmit(EmitFunction(Timing.function, method = MethodEntry(StepFacts.Timed, instructions = StepFacts.ValueLoop + RandomCall + StepFacts.WrittenLoopEnd)), 2)
+constant Randomizing = ParallelEmit(EmitFunction(Timing.function, method = MethodEntry(StepFacts.Timed, instructions = StepFacts.ValueLoop + randomCall + StepFacts.WrittenLoopEnd)), 2)
 constant Held = ParallelEmit(EmitFunction(Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 2))), 2)
 constant Compiling = ParallelEmit(EmitFunction(Held.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + StepFacts.Rows), 2)
 constant Logging = ParallelEmit(EmitFunction(List(TypeEntry) + StepFacts.Rows + Purity.Hosting, StepFacts.Rows, StepFacts.Logged), 2)
-constant DoublingChoice = KernelChoice(Doubling.function, Doubling.position)
-constant LoggingChoice = KernelChoice(Logging.function, Logging.position)
-constant RandomizingChoice = KernelChoice(Randomizing.function, Randomizing.position)
-constant TimingChoice = KernelChoice(Timing.function, Timing.position)
+constant doublingChoice = KernelChoice(Doubling.function, Doubling.position)
+constant loggingChoice = KernelChoice(Logging.function, Logging.position)
+constant randomizingChoice = KernelChoice(Randomizing.function, Randomizing.position)
+constant timingChoice = KernelChoice(Timing.function, Timing.position)
 Snapshot Texts
-	DoublingChoice.IsParallel and LoggingChoice.IsParallel is false and RandomizingChoice.IsParallel is false
-	TimingChoice.IsParallel is false
+	doublingChoice.IsParallel and loggingChoice.IsParallel is false and randomizingChoice.IsParallel is false
+	timingChoice.IsParallel is false
 	Text.Combine(Doubling.Snapshot, " ") is "%p0 %p1 %r0 %r1 %r2 %v_index %v_value %v_forResult"
 	LoopReads(function, position).Names
 Temp(suffix Text) Text

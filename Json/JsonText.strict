@@ -1,10 +1,10 @@
 has raw Text
 constant Escaped = JsonText("a\\\"b\\u0041\\u00e9\\ud83d\\ude00\\n")
 constant HexDigits = "0123456789abcdef"
-constant HighSurrogate = 55296
-constant LowSurrogate = 56320
-constant SurrogateValues = 1024
-constant SupplementaryStart = 65536
+constant highSurrogate = 55296
+constant lowSurrogate = 56320
+constant surrogateValues = 1024
+constant supplementaryStart = 65536
 constant Controls = ("\n", "\t", "\r", Character(8) to Text, Character(12) to Text)
 Unescaped Text
 	JsonText("plain").Unescaped is "plain" and JsonText("a\\nb").Unescaped is "a\nb"
@@ -32,8 +32,8 @@ Escape(position Number) Text
 	code = raw(position) to Text
 	high = Hex(position + 1)
 	if code is "u"
-		offset = high % SurrogateValues * SurrogateValues - LowSurrogate
-		return Utf8(IsPair(position) then SupplementaryStart + offset + Hex(position + 7) else high)
+		offset = high % surrogateValues * surrogateValues - lowSurrogate
+		return Utf8(IsPair(position) then supplementaryStart + offset + Hex(position + 7) else high)
 	found = "ntrbf".IndexOf(code)
 	found < 0 then code else Controls(found)
 IsPair(position Number) Boolean
@@ -42,7 +42,7 @@ IsPair(position Number) Boolean
 	JsonText("\\ud800\\udc00").IsPair(1) and JsonText("\\udc00\\udc00").IsPair(1) is false
 	JsonText("\\ud800abcdef").IsPair(1) is false
 	high = Hex(position + 1)
-	high >= HighSurrogate and high < LowSurrogate and raw.StartsWith("\\u", position + 5)
+	high >= highSurrogate and high < lowSurrogate and raw.StartsWith("\\u", position + 5)
 Hex(position Number) Number
 	Escaped.Hex(6) is 65
 	JsonText("D83d").Hex(0) is 55357

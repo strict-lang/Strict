@@ -1,8 +1,8 @@
 constant Sample = (80, 54, 10, 50, 32, 49, 10, 50, 53, 53, 10, 1, 2, 3, 4, 5, 6)
 constant Spaced = (80, 54, 13, 10, 50, 9, 50, 32, 50, 53, 53, 10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 constant Signature = (80, 54, 10)
-constant Whitespace = (9, 10, 13, Character.Space)
-constant MaximumLine = (10, 50, 53, 53, 10)
+constant whitespace = (9, 10, 13, Character.Space)
+constant maximumLine = (10, 50, 53, 53, 10)
 Load(path Text) Bitmap slow
 	Ppm.Load("ImageProcessing/Missing.ppm") is Error
 	File(path).Exists then Decode(File(path).ReadBytes) else Error("MissingFile: " + path)
@@ -21,7 +21,7 @@ Save(bitmap Bitmap, path Text) slow
 	File(path).Write(Encode(bitmap))
 Encode(bitmap Bitmap) Bytes
 	Ppm.Encode(Ppm.Decode(Sample)) is Sample
-	header = Signature + Digits(bitmap.Width) + Character.Space + Digits(bitmap.Height) + MaximumLine
+	header = Signature + Digits(bitmap.Width) + Character.Space + Digits(bitmap.Height) + maximumLine
 	rgb = Rgb(bitmap.Colors)
 	for header.Length + rgb.Length
 		index < header.Length then header(index) else rgb(index - header.Length)
@@ -37,7 +37,7 @@ Field(bytes Bytes, number Number) Number
 	mutable result = 0
 	mutable wasSpace = false
 	for Range(2, Start(bytes))
-		isSpace = bytes(value) is in Whitespace
+		isSpace = bytes(value) is in whitespace
 		token = wasSpace and isSpace is false then token + 1 else token
 		digit = bytes(value) - Character.ZeroCharacter
 		result = token is number and isSpace is false then result * 10 + digit else result
@@ -48,7 +48,7 @@ Start(bytes Bytes) Number
 	mutable token = 0
 	mutable wasSpace = false
 	for Range(2, bytes.Length)
-		isSpace = bytes(value) is in Whitespace
+		isSpace = bytes(value) is in whitespace
 		if isSpace and token is 3
 			return value + 1
 		token = wasSpace and isSpace is false then token + 1 else token

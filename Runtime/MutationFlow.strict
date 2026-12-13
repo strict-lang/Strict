@@ -1,7 +1,7 @@
 has method MethodEntry
 constant Twice = MutationFlow(Mutation.Twice.method)
-constant Issuing = InstructionEntry.Invoke(2, ("Strict/Validators/ValidationIssue", "from", "ValidationIssue", "ruleName", "target"), (1, 0), -1)
-constant Issued = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (InstructionEntry.LoadText(0, "detail"), InstructionEntry.LoadText(1, "Rule"), Issuing, InstructionEntry.Return(2))))
+constant issuing = InstructionEntry.Invoke(2, ("Strict/Validators/ValidationIssue", "from", "ValidationIssue", "ruleName", "target"), (1, 0), -1)
+constant Issued = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (InstructionEntry.LoadText(0, "detail"), InstructionEntry.LoadText(1, "Rule"), issuing, InstructionEntry.Return(2))))
 constant Looped = MutationFlow(
 	MethodEntry(
 		Mutation.Twice.method,
@@ -13,23 +13,23 @@ constant Looped = MutationFlow(
 		)
 	)
 )
-constant DetailStoring = (InstructionEntry.LoadText(0, "detail"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "text"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "text"))
-constant Stored = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = DetailStoring + (InstructionEntry.LoadText(1, "Rule"), InstructionEntry.Invoke(2, Issuing.texts, (1, 3), -1), InstructionEntry.Return(2))))
+constant detailStoring = (InstructionEntry.LoadText(0, "detail"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "text"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "text"))
+constant Stored = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = detailStoring + (InstructionEntry.LoadText(1, "Rule"), InstructionEntry.Invoke(2, issuing.texts, (1, 3), -1), InstructionEntry.Return(2))))
 constant Adding = InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
 constant Listing = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (InstructionEntry(InstructionType.InvokeWriteToList, "list", (1, 0)))))
 constant Joining = MutationFlow(MutationKinds.Joined.method)
 constant Limited = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (MutationKinds.Limiting, InstructionEntry.Return(0))))
 constant Checked = (MutationKinds.Temporary, InstructionEntry.LoadBoolean(1, true), MutationKinds.Truth)
-constant Anded = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Checked + InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)))
+constant anded = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Checked + InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)))
 constant Branched = MutationFlow(MutationKinds.Conditioned.method)
 constant Unchecked = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Checked.Slice(0, 2) + InstructionEntry(MutationKinds.Truth, kind = InstructionType.NotEqual)))
 constant Below = (InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 2)), InstructionEntry.Binary(InstructionType.Equal, (0, 1, 3)))
-constant Unequal = InstructionEntry.Binary(InstructionType.NotEqual, (2, 3, 4))
-constant Lessened = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Below + Unequal))
-constant Above = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (InstructionEntry(Below.First, kind = InstructionType.GreaterThan), Below.Last, Unequal)))
-constant Unjoined = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Below + Below.Last))
-constant Equals = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (Below.Last, Below.Last, Unequal)))
-constant Ored = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Checked + InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1)))
+constant unequal = InstructionEntry.Binary(InstructionType.NotEqual, (2, 3, 4))
+constant lessened = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Below + unequal))
+constant Above = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (InstructionEntry(Below.First, kind = InstructionType.GreaterThan), Below.Last, unequal)))
+constant unjoined = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Below + Below.Last))
+constant equals = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = (Below.Last, Below.Last, unequal)))
+constant ored = MutationFlow(MethodEntry(Mutation.Twice.method, instructions = Checked + InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, 1)))
 Target(entry InstructionEntry) Number
 	Listing.IsWritten(4, "\tlist.Add(1)") and Listing.IsWritten(4, "\tYes") is false
 	Twice.Target(Adding) is 2
@@ -56,7 +56,7 @@ IsIgnored(register Number, position Number) Boolean
 			return false
 	false
 IsFollowed(entry InstructionEntry, register Number, at Number) Boolean
-	Issued.IsFollowed(Issuing, 0, 2) and Looped.IsFollowed(Looped.method.instructions(2), 1, 2)
+	Issued.IsFollowed(issuing, 0, 2) and Looped.IsFollowed(Looped.method.instructions(2), 1, 2)
 	Twice.IsFollowed(InstructionEntry.Invoke(1, ("T", "Twice", "N", "x"), 0, -1), 0, 1)
 	Twice.IsFollowed(InstructionEntry.Return(0), 0, 0) is false
 	Twice.IsFollowed(InstructionEntry(InstructionType.Print, "Settings: ", (-1, 1, 2, 1)), 2, 0)
@@ -70,7 +70,7 @@ IsFollowed(entry InstructionEntry, register Number, at Number) Boolean
 	entry.kind is in Mutation.Arithmetic and IsIgnored(Target(entry), at)
 IsRecursive(entry InstructionEntry) Boolean
 	Twice.IsRecursive(InstructionEntry.Invoke(1, ("T", "Twice", "N", "x"), 0, -1))
-	Twice.IsRecursive(Issuing) is false
+	Twice.IsRecursive(issuing) is false
 	entry.kind is InstructionType.Invoke and entry.texts(1) is method.Name
 IsLoadIgnored(name Text, at Number) Boolean
 	Stored.IsLoadIgnored("text", 1)
@@ -86,9 +86,9 @@ IsLoadIgnored(name Text, at Number) Boolean
 IsReading(entry InstructionEntry, register Number) Boolean
 	Twice.IsReading(Adding, 1)
 	Twice.IsReading(Adding, 2) is false
-	Twice.IsReading(Issuing, 0)
+	Twice.IsReading(issuing, 0)
 	Twice.IsReading(InstructionEntry(InstructionType.CheckError, List(Text), 2), 2) is false
-	Twice.IsReading(Adding, 0) and Twice.IsReading(Issuing, 2) is false
+	Twice.IsReading(Adding, 0) and Twice.IsReading(issuing, 2) is false
 	Twice.IsReading(InstructionEntry(InstructionType.Print, "x", (4, 9, 9)), 4)
 	Twice.IsReading(InstructionEntry.Binary(InstructionType.Equal, (0, 1, 3)), 3) is false
 	if entry.kind is in Mutation.Arithmetic or entry.kind is in MutationKinds.Comparisons
@@ -98,7 +98,7 @@ IsReading(entry InstructionEntry, register Number) Boolean
 	entry.kind is not InstructionType.CheckError and register is in entry.payload
 Arguments(entry InstructionEntry) Numbers
 	Twice.Arguments(InstructionEntry.Invoke(2, ("T", "Add", "N", "x"), 0, 1)) is (0, 1)
-	Twice.Arguments(Issuing) is (1, 0)
+	Twice.Arguments(issuing) is (1, 0)
 	Looped.method.instructions.Length is 4
 	Looped.IsFollowed(InstructionEntry.Invoke(1, ("T", "Add", "None", "x"), 0, 1), 0, 1) is false
 	Looped.IsFollowed(InstructionEntry.LoadNumber(1, 1), 0, 1) is false
@@ -110,8 +110,8 @@ Arguments(entry InstructionEntry) Numbers
 	arguments = entry.payload.Slice(start, count)
 	entry.payload(start + count) is 1 then arguments + entry.payload(start + count + 1) else arguments
 IsMessage(entry InstructionEntry, register Number) Boolean
-	Issued.IsMessage(Issuing, 0)
-	Issued.IsMessage(Issuing, 1) is false
+	Issued.IsMessage(issuing, 0)
+	Issued.IsMessage(issuing, 1) is false
 	Issued.IsMessage(InstructionEntry.Invoke(2, ("Strict/Error", "from", "Error", "Name"), List(Number) + 1, -1), 1)
 	Issued.IsMessage(InstructionEntry.Invoke(2, ("Strict/Logger", "Log", "None", "message"), List(Number) + 1, 3), 1)
 	Issued.IsMessage(InstructionEntry.Invoke(2, ("Strict/Text", "from", "Text", "a", "b"), (1, 0), -1), 0) is false
@@ -145,16 +145,16 @@ IsKept(code Number, lines Texts, line Number) Boolean
 		return isWritten
 	MutationKinds(method).Replacement(7, method.instructions((code / 8).Floor)).Replace(" with ", " = ") is not in lines
 IsLogical(position Number) Boolean
-	Anded.IsLogical(2) and Anded.IsLogical(1) is false
+	anded.IsLogical(2) and anded.IsLogical(1) is false
 	Branched.IsLogical(2) is false and Unchecked.IsLogical(2) is false
 	entry = method.instructions(position)
 	stored = position > 1 then method.instructions(position - 2) else entry
 	entry.kind is InstructionType.Equal and Text.Combine(stored.texts).StartsWith("logical")
 Force(position Number, kind Number, nth Text) Text
-	Anded.Force(2, 1, "") is "and with its left side" and Anded.Force(2, 0, "") is "and with its right side"
-	Ored.Force(2, 0, "") is "or with its left side" and Ored.Force(2, 1, "") is "or with its right side"
+	anded.Force(2, 1, "") is "and with its left side" and anded.Force(2, 0, "") is "and with its right side"
+	ored.Force(2, 0, "") is "or with its left side" and ored.Force(2, 1, "") is "or with its right side"
 	Branched.Force(2, 0, "2nd ") is "2nd condition with true" and Branched.Force(2, 1, "") is "condition with false"
-	Lessened.Force(1, 0, "") is "is of <= with true" and Lessened.Force(2, 1, "") is "comparison is not with false"
+	lessened.Force(1, 0, "") is "is of <= with true" and lessened.Force(2, 1, "") is "comparison is not with false"
 	forced = " with " + (kind is 0 then "true" else "false")
 	ordered = Order(position)
 	if ordered is not ""
@@ -164,8 +164,8 @@ Force(position Number, kind Number, nth Text) Text
 	isAnd = method.instructions(position + 1).kind is InstructionType.JumpToIdIfFalse
 	(isAnd then Keyword.And else Keyword.Or) + " with its " + (isAnd is (kind is 1) then "left" else "right") + " side"
 Order(position Number) Text
-	Lessened.Order(1) is "is of <=" and Above.Order(1) is "is of >=" and Lessened.Order(2) is ""
-	Unjoined.Order(1) is "" and Equals.Order(1) is ""
+	lessened.Order(1) is "is of <=" and Above.Order(1) is "is of >=" and lessened.Order(2) is ""
+	unjoined.Order(1) is "" and equals.Order(1) is ""
 	ordered = position > 0 then method.instructions(position - 1).kind else InstructionType.Equal
 	joined = position + 1 < method.instructions.Length then method.instructions(position + 1).kind else ordered
 	if ordered is in (InstructionType.LessThan, InstructionType.GreaterThan) and joined is InstructionType.NotEqual

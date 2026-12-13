@@ -1,5 +1,5 @@
 has inference TypeInference
-constant Requiring = BareCalls(FileCheck.Requiring.inference)
+constant requiring = BareCalls(FileCheck.Requiring.inference)
 constant Counted = FileCheck.Counted
 constant Owning = Counted.Owned("Count")
 constant Missing = "ArgumentMissing: Count.Twice got 0 of 1"
@@ -15,8 +15,8 @@ constant Boxed = BareCalls(
 		(None, None, None)
 	)
 )
-constant Unmade = ("has numbers Numbers", "has count = 2", "Size(list Numbers) Number", "	Size((1, 2)) is count", "	Size(numbers) is 2", "	list.Length", "All Number", "	All is 0", "	numbers.Length")
-constant Unbuilt = MethodBodies("Plainer", TypeShape(Unmade), FileCheck.Counting.inference)
+constant unmade = ("has numbers Numbers", "has count = 2", "Size(list Numbers) Number", "	Size((1, 2)) is count", "	Size(numbers) is 2", "	list.Length", "All Number", "	All is 0", "	numbers.Length")
+constant Unbuilt = MethodBodies("Plainer", TypeShape(unmade), FileCheck.Counting.inference)
 constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count")
 constant Nested = ("has box", "has count Number", "Size Number", "	Size is 0", "	box.Twice", "Around Number", "	Around is 0", "	Size + 1", "Maybe Number", "	Maybe is 0", "	count > 0 then box.Twice else 0") + Later
 constant Nesting = MethodBodies("Outer", TypeShape(Nested), Boxed.inference)
@@ -56,29 +56,29 @@ Names(node Node) Texts
 		names = names + Names(value)
 	names
 First(names Texts, scope Scope, current Scope) Text
-	Requiring.First(("count", "Twice"), Counted, Owning) is Missing
-	Requiring.First(List(Text) + "count", Counted, Owning) is ""
+	requiring.First(("count", "Twice"), Counted, Owning) is Missing
+	requiring.First(List(Text) + "count", Counted, Owning) is ""
 	for names
 		if Issue(value, scope, current) is not ""
 			return Issue(value, scope, current)
 	""
 Issue(name Text, scope Scope, current Scope) Text
-	Requiring.Issue("Twice", Counted, Owning) is Missing
-	Requiring.Issue("count", Counted, Owning) is ""
-	Requiring.Issue("Twice", Counted, Counted) is ""
-	Requiring.Issue("Count", Counted, Owning) is "" and Requiring.Issue("Counts", Counted, Owning) is ""
+	requiring.Issue("Twice", Counted, Owning) is Missing
+	requiring.Issue("count", Counted, Owning) is ""
+	requiring.Issue("Twice", Counted, Counted) is ""
+	requiring.Issue("Count", Counted, Owning) is "" and requiring.Issue("Counts", Counted, Owning) is ""
 	Boxed.Issue("Twice", Counted, Owning) is "" and Boxed.Issue("twice", Counted, Owning) is ""
-	Requiring.Issue("Twice", Counted.With("Twice", "Number"), Owning) is ""
+	requiring.Issue("Twice", Counted.With("Twice", "Number"), Owning) is ""
 	isName = name(0).Upper is name(0) and IsType(name) is false and scope.TypeOf(name) is ""
 	instance = isName then Instance(current.owner, name) else ""
 	fewest = instance is "" then 0 else Fewest(instance, name)
 	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
 IsType(name Text) Boolean
-	Requiring.IsType("Count") and Requiring.IsType("Counts") and Requiring.IsType("Twice") is false
+	requiring.IsType("Count") and requiring.IsType("Counts") and requiring.IsType("Twice") is false
 	Instantiation(inference.types).IsTypeName(Node(NodeKind.Identifier, name), KnownTypes.NoMembers)
 Instance(owner Text, name Text) Text
-	Requiring.Instance("Count", "Twice") is "Count"
-	Requiring.Instance("Count", "Missing") is ""
+	requiring.Instance("Count", "Twice") is "Count"
+	requiring.Instance("Count", "Missing") is ""
 	Boxed.Instance("Box", "Twice") is "Count"
 	if inference.ConstantOf(owner, name) is not ""
 		return ""
@@ -87,7 +87,7 @@ Instance(owner Text, name Text) Text
 	member = inference.types.Holder(owner, name, 3)
 	member is "" then "" else inference.types.BaseName(inference.types.MembersOf(owner).TypeOf(member))
 Fewest(instance Text, name Text) Number
-	Requiring.Fewest("Count", "Twice") is 1
+	requiring.Fewest("Count", "Twice") is 1
 	BareCalls(FileCheck.Counting.inference).Fewest("Count", "Twice") is 0
 	BareCalls(TypeInference(FileCheck.RequiredThrice, FileCheck.NoScopes)).Fewest("Count", "Twice") is 1
 	scope = inference.types.ParameterScope(instance)
@@ -172,7 +172,7 @@ Sure(node Node) Texts
 		names = names + Sure(value)
 	names
 Unset(lines Texts) Texts
-	BareCalls.Unset(Unmade) is ("numbers") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
+	BareCalls.Unset(unmade) is ("numbers") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
 	for lines
 		isMember = value.StartsWith("has ") or value.StartsWith("mutable ")
 		if isMember and value.IndexOf(" = ") < 0 and value is not "has logger"

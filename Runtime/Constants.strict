@@ -1,6 +1,6 @@
 has machine Machine
-constant SevenMethod = MethodEntry("Seven", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Return(0)))
-constant Keeping = TypeEntry("Strict/Keeping", List(MemberEntry) + MemberEntry("Seven", "Strict/Number", List(InstructionEntry), true), List(MethodEntry) + SevenMethod)
+constant sevenMethod = MethodEntry("Seven", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Return(0)))
+constant Keeping = TypeEntry("Strict/Keeping", List(MemberEntry) + MemberEntry("Seven", "Strict/Number", List(InstructionEntry), true), List(MethodEntry) + sevenMethod)
 constant OnesMethod = MethodEntry("Ones", List(MemberEntry), "Strict/List(Number)", (PayloadDecoder.Ones.entry, InstructionEntry.Return(0)))
 constant Listing = Machine(Resolver(List(TypeEntry) + TypeEntry("Strict/Listing", List(MemberEntry), List(MethodEntry) + OnesMethod)).Resolved).Prepared
 constant Unset = VmValue("$Constant", 0, "0", List(VmValue))

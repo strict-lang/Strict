@@ -1,14 +1,14 @@
 has celsius Number
-constant FahrenheitFreezing = 32
-constant KelvinFreezing = 273.15
+constant fahrenheitFreezing = 32
+constant kelvinFreezing = 273.15
 ToFahrenheit Number
 	TemperatureConverter(100).ToFahrenheit is 212
 	TemperatureConverter(0).ToFahrenheit is 32
-	celsius * 9 / 5 + FahrenheitFreezing
+	celsius * 9 / 5 + fahrenheitFreezing
 ToKelvin Number
 	TemperatureConverter(100).ToKelvin is 373.15
 	TemperatureConverter(0).ToKelvin is 273.15
-	celsius + KelvinFreezing
+	celsius + kelvinFreezing
 Run
 	constant boiling = TemperatureConverter(100)
 	constant freezing = TemperatureConverter(0)

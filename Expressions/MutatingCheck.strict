@@ -15,28 +15,28 @@ constant Holding = Scope(List(Text) + "ticker", List(Text) + "Ticker")
 constant Paired = Node(NodeKind.List, "", (Ticking.children(0), Ticking))
 constant Typed = Node(NodeKind.Member, "Next", Node(NodeKind.Identifier, "Ticker"))
 constant Mutables = Holding.With("ticker mutable", Keyword.Mutable)
-constant Letting = Node(NodeKind.Declaration, "let a", Node.One)
+constant letting = Node(NodeKind.Declaration, "let a", Node.One)
 constant Owned = Scope(("number", "self type"), ("Number", "Count"))
 constant Numbered = Node(NodeKind.Declaration, "let number", Node.One)
 constant Valued = Node(NodeKind.Declaration, "let value", Node.One)
 constant Looped = Counted.With("value", "Count")
-constant ValueLet = Looped.With("value let", "let")
+constant valueLet = Looped.With("value let", "let")
 constant Reassigned = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "a"), Added))
 constant Stored = Node(NodeKind.Reassignment, "", (Node(NodeKind.Call, "a", Node.One), Node.One))
-constant LoopAssigned = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "value"), Added))
+constant loopAssigned = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "value"), Added))
 constant Lets = Counted.With("a let", "let")
 constant Holders = KnownTypes(("Ticker", "Holder"), (Tickers.members(0), Holding), (Tickers.methods(0), KnownTypes.NoMembers), (NextChanges, KnownTypes.NoMembers))
 constant Held = MutatingCheck(TypeInference(Holders, TypeInference.Limits))
 constant Holder = Scope(("holder", "holder mutable", "tickers", "tickers mutable"), ("Holder", Keyword.Mutable, "Tickers", Keyword.Mutable))
-constant HolderNext = Parser(Tokenizer("holder.ticker.Next").Tokens).Parse
+constant holderNext = Parser(Tokenizer("holder.ticker.Next").Tokens).Parse
 constant Counts = Scope(("counts", "counts mutable", " dropped"), ("Counts", Keyword.Mutable, "dropped"))
 constant Lost = " and the change is lost, "
-constant ElementNext = Parser(Tokenizer("tickers(0).Next").Tokens).Parse
-constant NewNext = Parser(Tokenizer("Ticker(0).Next").Tokens).Parse
-constant ElementIncrement = ScopedStatement(Parser(Tokenizer("counts(0).Increment").Tokens).Parse, Counts, 0)
-constant IgnoredIncrement = ScopedStatement(Node(NodeKind.Ignore, "ignore", ElementIncrement.statement), Counts, 0)
-constant DeclareMutable = ", declare it mutable"
-constant NoEffect = " has no effect, use a mutable variable or assign the result"
+constant elementNext = Parser(Tokenizer("tickers(0).Next").Tokens).Parse
+constant newNext = Parser(Tokenizer("Ticker(0).Next").Tokens).Parse
+constant elementIncrement = ScopedStatement(Parser(Tokenizer("counts(0).Increment").Tokens).Parse, Counts, 0)
+constant ignoredIncrement = ScopedStatement(Node(NodeKind.Ignore, "ignore", elementIncrement.statement), Counts, 0)
+constant declareMutable = ", declare it mutable"
+constant noEffect = " has no effect, use a mutable variable or assign the result"
 Issue(scoped ScopedStatement, current Scope) Text
 	Counting.Issue(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
 	Counting.Issue(ScopedStatement(Increment, Counted.With("a mutable", Keyword.Mutable), 0), Counted) is ""
@@ -53,9 +53,9 @@ Issue(scoped ScopedStatement, current Scope) Text
 	lost is "" then Redeclare(scoped, current) else lost
 Redeclare(scoped ScopedStatement, current Scope) Text
 	Ticked.Issue(ScopedStatement(Paired, Mutables, 0), Holding).StartsWith("ArgumentMustNotBeChangedInItsCall: (ticker, ")
-	Counting.Redeclare(ScopedStatement(Letting, Counted.With("a let", "let"), 0), Counted) is "NameAlreadyDeclared: a"
-	Counting.Redeclare(ScopedStatement(Letting, Counted, 0), Counted) is "VariableHidesParameterUseDifferentName: a"
-	Counting.Redeclare(ScopedStatement(Valued, ValueLet, 0), Counted) is "NameAlreadyDeclared: value"
+	Counting.Redeclare(ScopedStatement(letting, Counted.With("a let", "let"), 0), Counted) is "NameAlreadyDeclared: a"
+	Counting.Redeclare(ScopedStatement(letting, Counted, 0), Counted) is "VariableHidesParameterUseDifferentName: a"
+	Counting.Redeclare(ScopedStatement(Valued, valueLet, 0), Counted) is "NameAlreadyDeclared: value"
 	if scoped.statement.Kind is not NodeKind.Declaration
 		return Assign(scoped, current)
 	name = Tokenizer(scoped.statement.text).Tokens.Last
@@ -69,7 +69,7 @@ Assign(scoped ScopedStatement, current Scope) Text
 	Counting.Assign(ScopedStatement(Reassigned, Lets, 0), Counted).StartsWith("AssignmentNeedsMutableVariable: let a ")
 	Counting.Assign(ScopedStatement(Stored, Counted.With("a constant", "constant"), 0), Counted).EndsWith("mutable")
 	Counting.Assign(ScopedStatement(Reassigned, Counted.With("a mutable", Keyword.Mutable), 0), Counted) is ""
-	Counting.Assign(ScopedStatement(LoopAssigned, Counted.With("value", "Count"), 0), Counted) is ""
+	Counting.Assign(ScopedStatement(loopAssigned, Counted.With("value", "Count"), 0), Counted) is ""
 	Counting.Assign(Immutable, Counted).StartsWith("MutatingCallNeedsMutableVariable: a.Increment")
 	if scoped.statement.Kind is not NodeKind.Reassignment
 		return Mutate(scoped, current)
@@ -97,22 +97,22 @@ Mutate(scoped ScopedStatement, current Scope) Text
 	Counting.Mutate(ScopedStatement(Increment, Counted.With(" dropped", ""), 0), Counted) is ""
 	Counting.Mutate(ScopedStatement(Added, Counted, 0), Counted).StartsWith("UnusedValueMustBeRemoved")
 	Ticked.Changing(Node(NodeKind.Member, "Next", Node(NodeKind.Type, "Ticker")), Scope("Ticker", "a"), Holding) is ""
-	Counting.Mutate(IgnoredIncrement, Counted).EndsWith("counts(0)")
+	Counting.Mutate(ignoredIncrement, Counted).EndsWith("counts(0)")
 	statement = scoped.statement.Kind is NodeKind.Ignore then scoped.statement.children(0) else scoped.statement
 	if scoped.scope.TypeOf(" dropped") is "" or IsMutating(statement, scoped.scope, current) is false
 		return CheckUse(scoped, current)
 	receiver = statement.children(0)
 	if receiver.Kind is NodeKind.Identifier and scoped.scope.TypeOf(receiver.text + " mutable") is not ""
 		return ""
-	"MutatingCallNeedsMutableVariable: " + statement + Effect(receiver, scoped.scope, NoEffect)
+	"MutatingCallNeedsMutableVariable: " + statement + Effect(receiver, scoped.scope, noEffect)
 Changing(node Node, scope Scope, current Scope) Text
 	Ticked.Changing(Ticking, Holding, Holding).StartsWith("ChangingCallNeedsMutableVariable: ticker.Next")
 	Ticked.Changing(Ticking, Mutables, Holding) is ""
 	Ticked.Changing(Node(NodeKind.Binary, "+", (Ticking, Ticking)), Holding, Holding) is not ""
-	Held.Changing(HolderNext, Holder, Holder).EndsWith("member of holder" + Lost + "call it in a method of Holder")
+	Held.Changing(holderNext, Holder, Holder).EndsWith("member of holder" + Lost + "call it in a method of Holder")
 	if IsChangingCall(node, scope, current)
 		target = node.children(0)
-		return "ChangingCallNeedsMutableVariable: " + node + Effect(target, scope, " changes " + target + DeclareMutable)
+		return "ChangingCallNeedsMutableVariable: " + node + Effect(target, scope, " changes " + target + declareMutable)
 	for node.children
 		found = Changing(value, scope, current)
 		if found is not ""
@@ -143,9 +143,9 @@ CheckUse(scoped ScopedStatement, current Scope) Text
 	type = inference.TypeOf(statement, scoped.scope, current)
 	type is in Unchecked then "" else "UnusedValueMustBeRemoved: " + statement + " is a " + type + ", assign or return it"
 Effect(receiver Node, scope Scope, plain Text) Text
-	Counting.Mutate(ElementIncrement, Counted).EndsWith("counts" + Lost + "assign the changed element to counts(0)")
-	Held.Changing(ElementNext, Holder, Holder).StartsWith("ChangingCallNeedsMutableVariable: tickers(0).Next changes an")
-	Held.Changing(NewNext, Holder, Holder) is ""
+	Counting.Mutate(elementIncrement, Counted).EndsWith("counts" + Lost + "assign the changed element to counts(0)")
+	Held.Changing(elementNext, Holder, Holder).StartsWith("ChangingCallNeedsMutableVariable: tickers(0).Next changes an")
+	Held.Changing(newNext, Holder, Holder) is ""
 	if receiver.Kind is NodeKind.Identifier
 		return plain
 	root = LoopNames.Root(receiver)
@@ -153,8 +153,8 @@ Effect(receiver Node, scope Scope, plain Text) Text
 		return " changes an element of " + root + Lost + "assign the changed element to " + receiver
 	" changes a member of " + root + Lost + "call it in a method of " + scope.TypeOf(root)
 IsTemporary(receiver Node, scope Scope) Boolean
-	Held.IsTemporary(NewNext.children(0), Holder)
-	Held.IsTemporary(HolderNext.children(0), Holder) is false
+	Held.IsTemporary(newNext.children(0), Holder)
+	Held.IsTemporary(holderNext.children(0), Holder) is false
 	Counting.IsMutating(Increment, KnownTypes.NoMembers, Counted)
 	Counting.Issue(ScopedStatement(Node(NodeKind.Declaration, "mutable b", Node.One), Counted, 0), Counted) is ""
 	Counting.Issue(ScopedStatement(Numbered, Owned, 0), Owned) is ""

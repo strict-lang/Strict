@@ -3,7 +3,7 @@ constant Plain = TestComparison(ValueCodegen.Plain)
 constant Logical = Parser(Tokenizer("true and (1 is 1)").Tokens).Parse
 constant Equal = Logical.children.Last
 constant Pair = Parser("(", "1", ",", "2", ")").ParseRange(0, 5)
-constant Unequal = Node(NodeKind.Binary, Keyword.IsNot, (ValueCodegen.One, Pair))
+constant unequal = Node(NodeKind.Binary, Keyword.IsNot, (ValueCodegen.One, Pair))
 constant Letter = Node(NodeKind.Text, "\"a\"")
 IsPrecise(left Node, right Node, block CodeBlock) Boolean
 	Plain.IsPrecise(ValueCodegen.One, ValueCodegen.One, CodeBlock.Empty) is false
@@ -22,7 +22,7 @@ IsPrecise(left Node, right Node, block CodeBlock) Boolean
 	kinds.First is not "Number" and fields is false and list is false
 Check(test Node, left Node, right Node, block CodeBlock) CodeBlock
 	Plain.Check(Equal, ValueCodegen.One, ValueCodegen.One, CodeBlock.Empty).instructions.Length is 3
-	Plain.Check(Unequal, Pair, Pair, CodeBlock.Empty).instructions.Length is 5
+	Plain.Check(unequal, Pair, Pair, CodeBlock.Empty).instructions.Length is 5
 	tested = Node(NodeKind.Identifier, ErrorCodegen.Tested)
 	operator = test.text is in (Keyword.Is, Keyword.IsNot) then test.text else Keyword.Is
 	Nearly(Node(NodeKind.Binary, operator, (tested, right), test.line), IsPrecise(left, right, block), block)

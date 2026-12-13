@@ -2,16 +2,16 @@ has mode Text
 constant Returning = BranchValues("Number")
 constant Value = Node(NodeKind.Number, "1")
 constant Chained = BodyParser("Pick Number", "\tif 1 > 2", "\t\t3", "\telse", "\t\t4").Block(1, 1)
-constant ReturnTrue = Node(NodeKind.Body, "", Node(NodeKind.Return, "", Node(NodeKind.Boolean, "true")))
+constant returnTrue = Node(NodeKind.Body, "", Node(NodeKind.Return, "", Node(NodeKind.Boolean, "true")))
 constant Nested = BodyParser("Picked Numbers", "\tif 1 > 0", "\t\tif 2 > 0", "\t\t\t3").Block(1, 1)
 constant Mixed = BodyParser("Run", "\tif 1 > 2", "\t\t3", "\t5").Block(1, 1)
 constant Looping = BodyParser("Run", "\tfor 3", "\t\tindex").Block(1, 1).children(0)
 constant Result = Node(NodeKind.Identifier, "forResult")
-constant Selecting = BodyParser("Named Text", "\tif 2 is", "\t\t1 then \"a\"").Block(1, 1)
-constant Selector = Selecting.children(0)
+constant selecting = BodyParser("Named Text", "\tif 2 is", "\t\t1 then \"a\"").Block(1, 1)
+constant Selector = selecting.children(0)
 constant Unmatched = Parser(Tokenizer("Error(\"NoCaseMatched\")").Tokens).Parse
 Rewritten(body Node) Node
-	BranchValues("Text").Rewritten(Selecting).children(0).children.Last.children.Last.Kind is NodeKind.ElseValue
+	BranchValues("Text").Rewritten(selecting).children(0).children.Last.children.Last.Kind is NodeKind.ElseValue
 	Returning.Rewritten(Mixed).children is Mixed.children and Returning.Rewritten(Mixed).Kind is NodeKind.Body
 	Returning.Rewritten(Chained).children.Last.children.Last.children(0).Kind is NodeKind.Return
 	BranchValues("None").Rewritten(Chained).children(0).children.Last.children(0).Kind is NodeKind.Number
@@ -76,13 +76,13 @@ Wrap(line Node) Node
 	if IsValue(line) is false
 		return line.Kind is NodeKind.For then Loop(line) else line
 	if mode is "any"
-		return Node(NodeKind.If, "", (line, ReturnTrue), line.line)
+		return Node(NodeKind.If, "", (line, returnTrue), line.line)
 	mode is in ("sum", "product", "list", "add") then Accumulate(line) else Node(NodeKind.Return, "", line, line.line)
 Loop(line Node) Node
 	BranchValues("list").Loop(Looping).Kind is NodeKind.For
 	BranchValues("list").Wrap(Looping) is BranchValues("list").Loop(Looping)
-	BranchValues("list").Wrap(ReturnTrue.children(0)) is ReturnTrue.children(0)
-	BranchValues("any").Wrap(Value) is Node(NodeKind.If, "", (Value, ReturnTrue))
+	BranchValues("list").Wrap(returnTrue.children(0)) is returnTrue.children(0)
+	BranchValues("any").Wrap(Value) is Node(NodeKind.If, "", (Value, returnTrue))
 	Returning.Wrap(Value).children(0) is Value
 	BranchValues("list").Loop(Looping).children.Last.children.Last.text is "Add"
 	Returning.Loop(Looping).children.Last.children.Last.Kind is NodeKind.Identifier

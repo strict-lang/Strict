@@ -2,14 +2,12 @@ has function EmitFunction
 has position Number
 constant Layering = Dots(GpuLayerSamples.Layering, 2)
 constant Extra = MemberEntry("extra", "Strict/List(Number)", List(InstructionEntry), false)
-constant ExtraRead = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "extra")
-constant BothInstructions = (GpuLayerSamples.Summed.instructions.Slice(0, 12) + ExtraRead) + GpuLayerSamples.Summed.instructions.Slice(12, 2)
-constant Both = MethodEntry("Both", GpuLayerSamples.Summed.parameters + Extra, "Strict/Number", BothInstructions)
-constant MixedCall = InstructionEntry.Invoke(3, ("Strict/Layered", "Both", "Strict/Number", "row", "input", "extra"), (1, 2, 2), -1)
-constant MixedInstructions = (GpuLayerSamples.Sums.instructions.Slice(0, 5) + MixedCall) + GpuLayerSamples.Sums.instructions.Slice(6, 9)
-constant Mixed = MethodEntry("Mixed", GpuLayerSamples.Sums.parameters, "Strict/List(Number)", MixedInstructions)
-constant MixedType = TypeEntry("Strict/Layered", GpuLayerSamples.Layered.members, (Mixed, Both))
-constant Mixing = Dots(EmitFunction(List(TypeEntry) + MixedType, MixedType, Mixed), 2)
+constant extraRead = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "extra")
+constant Both = MethodEntry("Both", GpuLayerSamples.Summed.parameters + Extra, "Strict/Number", (GpuLayerSamples.Summed.instructions.Slice(0, 12) + extraRead) + GpuLayerSamples.Summed.instructions.Slice(12, 2))
+constant mixedCall = InstructionEntry.Invoke(3, ("Strict/Layered", "Both", "Strict/Number", "row", "input", "extra"), (1, 2, 2), -1)
+constant Mixed = MethodEntry("Mixed", GpuLayerSamples.Sums.parameters, "Strict/List(Number)", (GpuLayerSamples.Sums.instructions.Slice(0, 5) + mixedCall) + GpuLayerSamples.Sums.instructions.Slice(6, 9))
+constant mixedType = TypeEntry("Strict/Layered", GpuLayerSamples.Layered.members, (Mixed, Both))
+constant Mixing = Dots(EmitFunction(List(TypeEntry) + mixedType, mixedType, Mixed), 2)
 Mask(free Texts) Number
 	Layering.Mask(("input", "biases")) is 1
 	Mixing.Mask(("input", "biases")) is 0

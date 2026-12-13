@@ -18,7 +18,7 @@ constant Ticked = ChangedInstance(
 	),
 	"Next"
 )
-constant Shaped = ChangedInstance(
+constant shaped = ChangedInstance(
 	ValueCodegen(
 		TypeInference(
 			KnownTypes(
@@ -38,11 +38,11 @@ constant Mixed = Scope(("Shape", "Cached", "Ticker", "count"), ("Shape", "Text",
 constant Calling = Node(NodeKind.Member, "Next", Node(NodeKind.Identifier, "ticker"))
 constant Holding = CodeBlock.Empty.Declare("ticker", "Ticker")
 constant Mutables = Holding.Declare("ticker mutable", Keyword.Mutable)
-constant OwnNext = Node(NodeKind.Call, "Next")
-constant OwnSize = Node(NodeKind.Call, "Size")
-constant InNext = CodeBlock(List(InstructionEntry), 0, 0, CodeBlock.Empty.scope.With(CodeBlock.ErrorMarker, "Next"))
+constant ownNext = Node(NodeKind.Call, "Next")
+constant ownSize = Node(NodeKind.Call, "Size")
+constant inNext = CodeBlock(List(InstructionEntry), 0, 0, CodeBlock.Empty.scope.With(CodeBlock.ErrorMarker, "Next"))
 constant Returning = CodeBlock(List(InstructionEntry) + InstructionEntry.Return(5), 1, 0, CodeBlock.Empty.scope)
-constant Nexting = ChangedInstance(Ticking.Generator, "Next")
+constant nexting = ChangedInstance(Ticking.Generator, "Next")
 constant Lowered = CodeBlock(Returning.instructions, 7, 0, CodeBlock.Empty.scope)
 constant Storing = CodeBlock.Empty.At(9).Stored(Name)
 constant Literal = Node(NodeKind.Member, "Next", Node(NodeKind.Text, "ticker"))
@@ -61,8 +61,8 @@ Keep(code CodeBlock) CodeBlock
 	CodeBlock(instructions, built.register, built.nextId, code.scope)
 Call(node Node, call Node, block CodeBlock) CodeBlock
 	Ticked.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
-	ChangedInstance(Ticking.Generator, "Next").Call(OwnNext, OwnNext, CodeBlock.Empty).instructions(4).texts is ("#this")
-	ChangedInstance(Ticking.Generator, "Size").Call(OwnSize, OwnSize, InNext).instructions(4).texts is ("#this")
+	ChangedInstance(Ticking.Generator, "Next").Call(ownNext, ownNext, CodeBlock.Empty).instructions(4).texts is ("#this")
+	ChangedInstance(Ticking.Generator, "Size").Call(ownSize, ownSize, inNext).instructions(4).texts is ("#this")
 	changing = Changes(values.target.shape.lines).Methods
 	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
 	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
@@ -70,12 +70,12 @@ Call(node Node, call Node, block CodeBlock) CodeBlock
 	Back(call, values.Invoke(call, current, -1, values.TypeOf(node, block)), current)
 Back(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
 	Ticked.Back(Calling, Holding.At(1), Mutables).instructions.Length is 1
-	Nexting.Unpack(CodeBlock.Empty.At(1)).instructions.Length is 5
-	Nexting.Unpack(CodeBlock.Empty.At(1)).instructions(0).texts is ("count", "Ticker")
-	Nexting.Unpack(CodeBlock.Empty.At(1)).instructions(0).payload is (2, 1, -1, -2)
-	Nexting.Unpack(CodeBlock.Empty.At(1)).instructions(3).payload is (2, -1)
-	Nexting.Unpack(CodeBlock.Empty.At(1)).instructions(3).texts is ("step")
-	Nexting.Unpack(CodeBlock.Empty.At(1)).instructions(4).payload is (1, -1)
+	nexting.Unpack(CodeBlock.Empty.At(1)).instructions.Length is 5
+	nexting.Unpack(CodeBlock.Empty.At(1)).instructions(0).texts is ("count", "Ticker")
+	nexting.Unpack(CodeBlock.Empty.At(1)).instructions(0).payload is (2, 1, -1, -2)
+	nexting.Unpack(CodeBlock.Empty.At(1)).instructions(3).payload is (2, -1)
+	nexting.Unpack(CodeBlock.Empty.At(1)).instructions(3).texts is ("step")
+	nexting.Unpack(CodeBlock.Empty.At(1)).instructions(4).payload is (1, -1)
 	ChangedInstance(Ticked.values, "Size").StoredBack(Calling, Holding.At(1), Mutables).instructions.Length is 0
 	Ticked.StoredBack(Literal, Holding.At(1), Mutables).instructions.Length is 0
 	ChangedArguments(values, method).StoredBack(call, StoredBack(call, invoked, block), block)
@@ -112,14 +112,14 @@ Free(code CodeBlock) Number
 Instance Node
 	ChangedInstance(Ticking.Generator, "Next").Instance.children.Length is 2
 	ChangedInstance(Ticking.Generator, "Size").Keep(Returning) is Returning
-	Nexting.Keep(Storing).instructions.Length is Storing.instructions.Length
-	Nexting.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
+	nexting.Keep(Storing).instructions.Length is Storing.instructions.Length
+	nexting.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	mutable members = List(Mutable(Node))
 	for KeepStored(values.target.shape.MemberScope)
 		members.Add(Node(NodeKind.Identifier, value))
 	Node(NodeKind.Call, TypeEntry.ShortName(values.target.TypeName), members)
 KeepStored(members Scope) Texts
-	Shaped.KeepStored(Mixed) is ("Cached", "Ticker", "count")
+	shaped.KeepStored(Mixed) is ("Cached", "Ticker", "count")
 	types = values.inference.types
 	for members.names
 		if members.types(index) is not value or types.ParameterScope(value).TypeOf(" trait") is ""

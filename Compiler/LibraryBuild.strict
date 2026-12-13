@@ -1,9 +1,9 @@
-constant NoExports = ", a library exports the public methods with Number, Text, Boolean or record values and lists of numbers or records"
+constant noExports = ", a library exports the public methods with Number, Text, Boolean or record values and lists of numbers or records"
 Build(path Text, root Text)
 	Export(HostLibrary(Execute.Load(path, root, false)), NativeBuild.Output(path, true), root)
 Export(library HostLibrary, base Text, root Text)
 	if library.Exported.Length is 0
-		logger.Log("No exported methods in " + base + ".strict" + NoExports)
+		logger.Log("No exported methods in " + base + ".strict" + noExports)
 		return Error("NoExportedMethods")
 	program = NativeBuild.Device(library.Text, base, root)
 	File(base + ".mlir").Write(NativeBuild.Mlir(program, root, Platform.Current))

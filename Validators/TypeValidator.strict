@@ -1,7 +1,7 @@
 has shape TypeShape
 has mutations Texts
 has typeName Text = ""
-constant ReservedNames = ("value", "iterator", "elements", "generic")
+constant reservedNames = ("value", "iterator", "elements", "generic")
 constant Hint = ", capitalize it when other types use it"
 constant Replacing = TypeValidator(TypeShape("has a Number", "has b Number", "Changed(x Number) C", "\tC(1, 2).Changed(3).a is 3", "\tC(value, a = x)"), ("Add", "Remove"), "C")
 constant Computed = TypeValidator(TypeShape("has a Number", "has number = 17 + 4", "Run", "\tnumber"), "Add")
@@ -31,7 +31,7 @@ MemberIssues ValidationIssues slow
 	for shape.lines
 		if shape.IsMemberLine(value)
 			name = HeaderTokens(Tokenizer(value).Tokens).MemberName
-			if name is not in ReservedNames and not IsPublic(name) and UsageCount(name) < 2 and name is not in kept
+			if name is not in reservedNames and not IsPublic(name) and UsageCount(name) < 2 and name is not in kept
 				issues.Add(ValidationIssue("UnusedMemberMustBeRemoved", name + Hint, index + 1))
 	issues
 MemberNames Texts

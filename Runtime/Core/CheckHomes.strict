@@ -1,12 +1,12 @@
 has logger
 constant Folder = "obj/TestHomes"
-constant DeepCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two Number", "	Deep(1).Two is 3", "	number + 2")
+constant deepCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two Number", "	Deep(1).Two is 3", "	number + 2")
 constant Head = List(Text) + "has number"
 constant Home = BinaryFile("./" + Folder + "/Deep.strict")
 Run Number
 	Directory.Delete(Folder)
 	Directory.Create(Folder)
-	File(Folder + "/Deep.strict").Write(DeepCode)
+	File(Folder + "/Deep.strict").Write(deepCode)
 	Use("First", "One")
 	Use("Second", "Two")
 	CheckStale

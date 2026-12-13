@@ -1,5 +1,5 @@
 has function EmitFunction
-constant MaxShown = 4
+constant maxShown = 4
 constant Owner = TypeEntry("Strict/Probe", List(MemberEntry), List(MethodEntry))
 constant Simple = (MemberEntry("seed", "Strict/Number", List(InstructionEntry), false), MemberEntry("isFirst", "Strict/Boolean", List(InstructionEntry), false))
 constant Listed = (MemberEntry("line", "Strict/Text", List(InstructionEntry), false), MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false))
@@ -29,9 +29,9 @@ Described Texts
 	Single.Described is ("Ofont Font")
 	mutable names = List(Mutable(Text))
 	for function.method.parameters
-		if index < MaxShown
+		if index < maxShown
 			names.Add(Kind(value))
-	function.method.parameters.Length > MaxShown then names + "O..." else names
+	function.method.parameters.Length > maxShown then names + "O..." else names
 Named Text
 	None.Named is ""
 	Single.Named is "Ofont Font\\00\\00"
@@ -51,7 +51,7 @@ Operands Text
 	if IsShown is false
 		return ""
 	mutable operands = ""
-	for MaxShown
+	for maxShown
 		operands = operands + (index < function.method.parameters.Length then ", %p" + (index + 1) else ", %zero")
 	operands
 Types Text

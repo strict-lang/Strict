@@ -1,19 +1,19 @@
 has function EmitFunction
 has position Number
-constant PixelsLoop = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.LoopBegin(0, -1))
-constant PixelLength = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "pixels"), InstructionEntry.Invoke(2, ("Strict/List", "Length", "Strict/Number"), List(Number), 1))
+constant pixelsLoop = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.LoopBegin(0, -1))
+constant pixelLength = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "pixels"), InstructionEntry.Invoke(2, ("Strict/List", "Length", "Strict/Number"), List(Number), 1))
 constant ResultWrite = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 5))
-constant Lengths = PixelsLoop + PixelLength + InstructionEntry.Invoke(3, ("Strict/Rows", "Twice", "Strict/Number", "number"), List(Number) + 2, -1) + ResultWrite
+constant Lengths = pixelsLoop + pixelLength + InstructionEntry.Invoke(3, ("Strict/Rows", "Twice", "Strict/Number", "number"), List(Number) + 2, -1) + ResultWrite
 constant Brightened = MethodEntry("Brightened", List(MemberEntry) + MemberEntry("pixels", "Strict/List(Byte)", List(InstructionEntry), false), "Strict/Bytes", Lengths)
 constant Brightening = WholeChild(EmitFunction(List(TypeEntry) + EmitFunction.Shape + Layout.Byting + StepFacts.Rows, StepFacts.Rows, Brightened), 2)
-constant PixelsLength = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.Invoke(1, ("Strict/List", "Length", "Strict/Number"), List(Number), 0))
-constant IndexLoop = (InstructionEntry.LoopBegin(1, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"), InstructionEntry(InstructionType.IndexCall, "pixels", (3, 2)))
-constant PixelChecked = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3))
+constant pixelsLength = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.Invoke(1, ("Strict/List", "Length", "Strict/Number"), List(Number), 0))
+constant indexLoop = (InstructionEntry.LoopBegin(1, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"), InstructionEntry(InstructionType.IndexCall, "pixels", (3, 2)))
+constant pixelChecked = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3))
 constant Reading = WholeChild(
 	EmitFunction(
 		Brightening.function.types,
 		StepFacts.Rows,
-		MethodEntry("Copied", Brightened.parameters, "Strict/Bytes", PixelsLength + IndexLoop + PixelChecked + ResultWrite)
+		MethodEntry("Copied", Brightened.parameters, "Strict/Bytes", pixelsLength + indexLoop + pixelChecked + ResultWrite)
 	),
 	3
 )

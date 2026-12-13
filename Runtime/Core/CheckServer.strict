@@ -2,11 +2,11 @@ has logger
 constant Folder = "obj/TestServer"
 constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=check&& ", "env -u STRICT_SERVER STRICT_SLOT=check ")
 constant Limited = (Served.First + "set STRICT_DEADLINE=20&& ", Served.Last + "STRICT_DEADLINE=20 ")
-constant MidCode = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Five")
-constant FoldCode = ("has number", "Fold Number", "	Folding(1).Fold > 0", "	number + Deeper.Base")
-constant SmallCode = ("has number", "Small Number", "	Smaller(1).Small is 1", "	number")
-constant RenamedDeep = ("has number", "Six Number", "	Deeper(0).Six is 6", "	number + 6")
-constant RenamedMid = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Six")
+constant midCode = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Five")
+constant foldCode = ("has number", "Fold Number", "	Folding(1).Fold > 0", "	number + Deeper.Base")
+constant smallCode = ("has number", "Small Number", "	Smaller(1).Small is 1", "	number")
+constant renamedDeep = ("has number", "Six Number", "	Deeper(0).Six is 6", "	number + 6")
+constant renamedMid = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Six")
 constant Settling = 0.3
 Run Number
 	if Directory.Exists(Folder)
@@ -42,8 +42,8 @@ CheckRenamed slow
 	Place
 	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "WarmRenamed")
 	Process.Wait(Settling)
-	Write("Deeper", RenamedDeep)
-	Write("Midway", RenamedMid)
+	Write("Deeper", renamedDeep)
+	Write("Midway", renamedMid)
 	Write("Topmost", Top(6))
 	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "RenamedWithCaller")
 	CheckMentioned
@@ -67,7 +67,7 @@ Name(type Text, body Text) Texts
 CheckRun slow
 	Place
 	Process.Wait(Settling)
-	Write("Smaller", SmallCode + "")
+	Write("Smaller", smallCode + "")
 	Write("Deeper", Deep(9))
 	CheckTests.CheckFail(Test("Topmost"), "1 tests failed", "ServedBeforeRun")
 	Write("Script", ("has logger", "Run", "	logger.Log(\"ran\")"))
@@ -82,10 +82,10 @@ CheckFailed(name Text, tag Text) slow
 	CheckTests.CheckFail(alone, "1 tests failed", tag + "Stored")
 Place slow
 	Write("Deeper", Deep(5))
-	Write("Midway", MidCode)
+	Write("Midway", midCode)
 	Write("Topmost", Top(5))
-	Write("Smaller", SmallCode)
-	Write("Folding", FoldCode)
+	Write("Smaller", smallCode)
+	Write("Folding", foldCode)
 	Write("Using", ("has number", "Use Number", "	Using(0).Use is 6", "	number + Folding(1).Fold"))
 Deep(amount Number) Texts
 	Deep(5).Length is 5

@@ -7,7 +7,7 @@ constant Couples = KnownTypes(
 )
 constant Implicit = Instantiation(KnownTypes(("Couple", "Text"), (Couples.members(0), KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(("from", "from types"), ("", "Type")), KnownTypes.NoMembers)))
 constant Pairing = Instantiation(Couples)
-constant Mocks = KnownTypes(("Mock", "Checker"), (Scope(("checker", "platform", "label"), ("Checker", "Text", "Text")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "platform,label"), Scope(" trait", "true")))
+constant mocks = KnownTypes(("Mock", "Checker"), (Scope(("checker", "platform", "label"), ("Checker", "Text", "Text")), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope("from", "platform,label"), Scope(" trait", "true")))
 constant Boxed = KnownTypes(
 	("Box", "Meter", "Number", "Any"),
 	(
@@ -27,8 +27,8 @@ constant Boxed = KnownTypes(
 constant Inferring = TypeInference(Couples, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Swapping = TypeShape("has first Generic", "has second Generic", "Swapped Couple", "\tCouple(second, first)")
 constant Mixed = Parser(Tokenizer("Couple(\"a\", 2)").Tokens).Parse
-constant Mocked = Parser(Tokenizer("Mock(\"a\")").Tokens).Parse
-constant MockTyped = TypeInference(Mocks, KnownTypes.NoMemberPair)
+constant mocked = Parser(Tokenizer("Mock(\"a\")").Tokens).Parse
+constant mockTyped = TypeInference(mocks, KnownTypes.NoMemberPair)
 constant Boxing = Parser(Tokenizer("Box(\"a\", 1, 2)").Tokens).Parse
 constant Copying = Parser(Tokenizer("Couple(pair, second = 2)").Tokens).Parse
 constant Typing = Instantiation(KnownTypes(Couples.names, (Couples.members(0), KnownTypes.NoMembers), KnownTypes.NoMemberPair, (Scope(("from", "from types"), ("first,second", "Text,Generic")), KnownTypes.NoMembers)))
@@ -58,10 +58,10 @@ ConstructorTypes(node Node) Texts
 	Pairing.Name(Mixed, Inferring, Scope("Couple", "Text"), KnownTypes.NoMembers) is ""
 	Pairing.Position("Couple(Text, Number)", "first") is 0
 	Pairing.IsGeneric("Generics") and Pairing.IsGeneric("Text") is false
-	Instantiation(Mocks).Name(Mocked, MockTyped, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Instantiation(mocks).Name(mocked, mockTyped, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Typing.ConstructorTypes(Mixed) is ("Text", "Generic") and Renamed.ConstructorTypes(Mixed) is ("Generic", "Generic")
 	Instantiation(Boxed).ConstructorTypes(Boxing) is ("Generic", "Number", "Generic")
-	Instantiation(Mocks).ConstructorTypes(Mocked) is ("Text", "Text")
+	Instantiation(mocks).ConstructorTypes(mocked) is ("Text", "Text")
 	explicit = types.ParametersOf(node.text, "from types", node.children.Length)
 	if explicit.Length is node.children.Length
 		return explicit
@@ -192,9 +192,9 @@ Substitute(instanceType Text, template Text) Text
 	Pairing.Substitute("Couple(Text, Number)", "Couple(second, first)") is "Couple(Number, Text)"
 	Pairing.Substitute("Couple(Text, Number)", "Couple(1, first)") is "Couple(Text, Number)"
 	Pairing.Substitute("Couple(Text, Number)", "Couple(first, second, first)") is "Couple(Text, Number)"
-	Instantiation(Mocks).Substitute("Mock(MockCheck)", "Mock(checker, platform)") is "Mock(MockCheck)"
-	Instantiation(Mocks).Substitute("Mock(MockCheck)", "Mock(platform, label)") is "Mock(MockCheck)"
-	Instantiation(Mocks).Substitute("Mock", "Mock(checker)") is "Mock"
+	Instantiation(mocks).Substitute("Mock(MockCheck)", "Mock(checker, platform)") is "Mock(MockCheck)"
+	Instantiation(mocks).Substitute("Mock(MockCheck)", "Mock(platform, label)") is "Mock(MockCheck)"
+	Instantiation(mocks).Substitute("Mock", "Mock(checker)") is "Mock"
 	Instantiation(Boxed).Substitute("Meter", "Meter(Number)") is "Meter"
 	Pairing.Substitute("List(Text)", "Numbers") is "List()" and Pairing.Own("Strict/List(Text)", "Numbers") is "List()"
 	members = types.MembersOf(instanceType)

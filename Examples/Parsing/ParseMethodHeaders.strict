@@ -1,7 +1,7 @@
 constant Keywords = ("return ", "if ", "for ", "mutable ")
 constant Labels = ("Return", "If", "For", "Declaration")
-constant MethodLabel = "Method: "
-constant ExpressionLabel = "Expression: "
+constant methodLabel = "Method: "
+constant expressionLabel = "Expression: "
 Run
 	logger.Log("Parsing method headers from type definitions")
 	ParseHeaders
@@ -17,8 +17,8 @@ ClassifyHeader(header Text) Text
 	methodName = ExtractMethodName(header)
 	returnType = ExtractReturnType(header)
 	if returnType is ""
-		return MethodLabel + methodName + " (no return type)"
-	MethodLabel + methodName + " returns " + returnType
+		return methodLabel + methodName + " (no return type)"
+	methodLabel + methodName + " returns " + returnType
 ExtractMethodName(header Text) Text
 	ExtractMethodName("Add Number") is "Add" and ExtractMethodName("Run") is "Run"
 	spacePos = header.IndexOf(" ")
@@ -42,7 +42,7 @@ ClassifyBodyLine(line Text) Text
 	for Keywords
 		if line.StartsWith(value)
 			return Labels(index) + ": " + ParseExpressions.ExtractAfterKeyword(line, value.Length)
-	ExpressionLabel + line
+	expressionLabel + line
 ClassifyReassignment(line Text) Text
 	ClassifyReassignment("a = b") is "Reassignment: a = b" and ClassifyReassignment("a") is "Expression: a"
-	line.IndexOf(" = ") > 0 then "Reassignment: " + line else ExpressionLabel + line
+	line.IndexOf(" = ") > 0 then "Reassignment: " + line else expressionLabel + line

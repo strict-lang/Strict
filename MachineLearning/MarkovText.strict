@@ -3,11 +3,11 @@ constant Address = "https://raw.githubusercontent.com/karpathy/char-rnn/master/d
 constant Downloaded = "MachineLearning/shakespeare.txt"
 constant Characters = 200000
 constant Order = 5
-constant GeneratedCharacters = 400
+constant generatedCharacters = 400
 Run
 	text = evaluation.Download(Downloaded, Address).Substring(0, Characters)
 	started = Process.Elapsed
-	generated = Markov(text, Order).Generate(text.Substring(0, Order), GeneratedCharacters)
+	generated = Markov(text, Order).Generate(text.Substring(0, Order), generatedCharacters)
 	milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
 	logger.Log("Order " + Order + " chain over " + Characters + " characters of Shakespeare in " + milliseconds + " ms:")
 	logger.Log(generated)

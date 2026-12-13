@@ -14,24 +14,24 @@ has seedTypes List(TypeEntry) = List(TypeEntry)
 has seedSignatures Texts = List(Text)
 has judged Number = 0
 constant Adder = BinaryFile("./Examples/NativeAdd/Adder.strict")
-constant AdderFiles = SourceFiles(".").Of(Adder.source)
-constant Unstamped = BinarySources(List(Text))
-constant MidDep = "obj/StoreMid/Dep.strict"
-constant MidMain = "obj/StoreMid/Main.strict"
-constant MidDir = Directory.Create("obj/StoreMid") is not Error and File("obj/StoreMid/obj/Main.strictbinary").Delete is not Error
-constant MidReady = MidDir and File(MidDep).Write("Go Number\n\t1") is not Error and File(MidMain).Write("Run Number\n\tDep.Go") is not Error
-constant MidStamped = MidReady then BinarySources((MidMain, MidDep)).Stamped else Unstamped
-constant StaleDep = "obj/output/StaleOne/Dep.strict"
-constant StaleMain = "obj/output/StaleOne/Main.strict"
-constant StaleOld = BinaryFile.Probe.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
-constant LinkRoot = "obj/output/LinkProbe"
-constant LinkBaseA = LinkRoot + "/BaseA.strict"
-constant LinkBaseB = LinkRoot + "/BaseB.strict"
-constant LinkGood = LinkRoot + "/Sub/Good.strict"
-constant LinkBad = LinkRoot + "/Sub/Bad.strict"
-constant LinkFiles = Directory.Files(".", "*.strict") + LinkBaseA + LinkBaseB
-constant LinkDir = Directory.Create(LinkRoot + "/Sub") is not Error and File(LinkBaseB).Write("Go Number\n\t2") is not Error
-constant LinkReady = LinkDir and File(LinkBaseA).Write("Go Number\n\t1") is not Error
+constant adderFiles = SourceFiles(".").Of(Adder.source)
+constant unstamped = BinarySources(List(Text))
+constant midDep = "obj/StoreMid/Dep.strict"
+constant midMain = "obj/StoreMid/Main.strict"
+constant midDir = Directory.Create("obj/StoreMid") is not Error and File("obj/StoreMid/obj/Main.strictbinary").Delete is not Error
+constant midReady = midDir and File(midDep).Write("Go Number\n\t1") is not Error and File(midMain).Write("Run Number\n\tDep.Go") is not Error
+constant midStamped = midReady then BinarySources((midMain, midDep)).Stamped else unstamped
+constant staleDep = "obj/output/StaleOne/Dep.strict"
+constant staleMain = "obj/output/StaleOne/Main.strict"
+constant staleOld = BinaryFile.Probe.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant linkRoot = "obj/output/LinkProbe"
+constant linkBaseA = linkRoot + "/BaseA.strict"
+constant linkBaseB = linkRoot + "/BaseB.strict"
+constant linkGood = linkRoot + "/Sub/Good.strict"
+constant linkBad = linkRoot + "/Sub/Bad.strict"
+constant linkFiles = Directory.Files(".", "*.strict") + linkBaseA + linkBaseB
+constant linkDir = Directory.Create(linkRoot + "/Sub") is not Error and File(linkBaseB).Write("Go Number\n\t2") is not Error
+constant linkReady = linkDir and File(linkBaseA).Write("Go Number\n\t1") is not Error
 Run(arguments Texts) Number
 	paths = List(Text) + arguments(0)
 	failed = Failures(paths, Stale(paths), arguments(1), true).code
@@ -52,15 +52,15 @@ Test(path Text, root Text, isQuiet = false, sources Texts = List(Text)) Number
 		return Failures(path, Stale(path), root, isQuiet, sources).code
 	isFolder then Folders.TestFolder(path, root, isRecursive, isMutating, isFull, listed) else 1
 Failures(paths Texts, stale Texts, root Text, isQuiet Boolean, sources Texts = List(Text)) Answer slow
-	LinkReady and File(LinkGood).Write("Run Number\n\tBaseA.Go is 1\n\tBaseA.Go") is not Error
-	File(LinkBad).Write("Run Number\n\tBaseA.Go + unknownName") is not Error
-	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood).Types.Length > 0
-	LinkCache(LinkRoot).Load(LinkFiles + LinkBad, BinarySources(LinkFiles + LinkBad).Stamped.stamps).Length > 0
-	Execute.Failures(List(Text) + LinkBad, List(Text) + LinkBad, LinkRoot, true, LinkFiles + LinkBad).code is 1
-	File(LinkBaseA).Write("Go Number\n\t3") is not Error
-	File(LinkGood).Write("Run Number\n\tBaseA.Go is 3\n\tBaseA.Go") is not Error
-	LinkCache(LinkRoot).Load(LinkFiles + LinkGood, BinarySources(LinkFiles + LinkGood).Stamped.stamps).Length is 0
-	Execute.Failures(List(Text) + LinkGood, List(Text) + LinkGood, LinkRoot, true, LinkFiles + LinkGood).code is 0
+	linkReady and File(linkGood).Write("Run Number\n\tBaseA.Go is 1\n\tBaseA.Go") is not Error
+	File(linkBad).Write("Run Number\n\tBaseA.Go + unknownName") is not Error
+	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).Types.Length > 0
+	LinkCache(linkRoot).Load(linkFiles + linkBad, BinarySources(linkFiles + linkBad).Stamped.stamps).Length > 0
+	Execute.Failures(List(Text) + linkBad, List(Text) + linkBad, linkRoot, true, linkFiles + linkBad).code is 1
+	File(linkBaseA).Write("Go Number\n\t3") is not Error
+	File(linkGood).Write("Run Number\n\tBaseA.Go is 3\n\tBaseA.Go") is not Error
+	LinkCache(linkRoot).Load(linkFiles + linkGood, BinarySources(linkFiles + linkGood).Stamped.stamps).Length is 0
+	Execute.Failures(List(Text) + linkGood, List(Text) + linkGood, linkRoot, true, linkFiles + linkGood).code is 0
 	files = Source(stale, root, sources)
 	checked = BinarySources(files).Stamped(sourceStamps)
 	mutable host = Execute(value, known = LinkCache(root).At(files, checked.stamps, known), sourceStamps = checked.Indexed)
@@ -87,16 +87,16 @@ Source(stale Texts, root Text, sources Texts) Texts
 		return stale.Length is 0 then List(Text) else sources
 	SourceFiles(root).Of(FileCompiler.Normalize(stale.First), stale)
 Stale(paths Texts) Texts slow
-	Directory.Create("obj/output/StaleOne") is not Error and File(StaleDep).Write("Go Number\n\t1") is not Error
-	File(StaleMain).Write("Run Number\n\tDep.Go + 1") is not Error
-	Execute.Test(StaleMain, ".") is 0 and Execute.Stale(List(Text) + StaleMain).Length is 0
-	File(StaleMain).Write("Run Number\n\tDep.Go + 2") is not Error
-	Execute.Stale(List(Text) + StaleMain).Length is 1
-	Execute.Test(StaleMain, ".") is 0 and Execute.Stale(List(Text) + StaleMain).Length is 0
-	File(StaleDep).Write("Go Number\n\t2") is not Error
-	Execute.Stale(List(Text) + StaleMain).Length is 1
-	BinaryFile(StaleMain).Save(StaleOld) is not Error
-	Execute.Stale(List(Text) + StaleMain).Length is 1
+	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t1") is not Error
+	File(staleMain).Write("Run Number\n\tDep.Go + 1") is not Error
+	Execute.Test(staleMain, ".") is 0 and Execute.Stale(List(Text) + staleMain).Length is 0
+	File(staleMain).Write("Run Number\n\tDep.Go + 2") is not Error
+	Execute.Stale(List(Text) + staleMain).Length is 1
+	Execute.Test(staleMain, ".") is 0 and Execute.Stale(List(Text) + staleMain).Length is 0
+	File(staleDep).Write("Go Number\n\t2") is not Error
+	Execute.Stale(List(Text) + staleMain).Length is 1
+	BinaryFile(staleMain).Save(staleOld) is not Error
+	Execute.Stale(List(Text) + staleMain).Length is 1
 	if selection is not "" and selection is not "*"
 		return paths
 	named = paths.Length is 1 then NamedFiles.None else NamedFiles.Project(paths).Stamped(paths)
@@ -169,10 +169,10 @@ Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 		SlowTests.Pass(path, unit)
 	Phases.Report("Verify / bytecode cache write " + path, started)
 Store(cache BinaryFile, stamped BinarySources, linked LinkRound, checkedTimes = List(Number))
-	Execute.Store(BinaryFile.Probe, Unstamped, LinkRound.Greeting) is not Error
+	Execute.Store(BinaryFile.Probe, unstamped, LinkRound.Greeting) is not Error
 	File(BinaryFile.Probe.Path).Exists
-	MidReady and File(MidDep).Write("Go Number\n\t22") is not Error
-	Execute.Store(BinaryFile(MidMain), MidStamped, LinkRound.Greeting, MidStamped.times) is not Error
+	midReady and File(midDep).Write("Go Number\n\t22") is not Error
+	Execute.Store(BinaryFile(midMain), midStamped, LinkRound.Greeting, midStamped.times) is not Error
 	File("obj/StoreMid/obj/Main.strictbinary").Exists is false
 	folder = Path(cache.source).PathOnly.text
 	types = linked.entries

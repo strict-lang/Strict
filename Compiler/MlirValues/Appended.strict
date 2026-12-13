@@ -32,14 +32,13 @@ constant Lists = MethodEntry(
 constant Filling = Appended(EmitFunction(Shape, EmitFunction.Shape, Lists), 4)
 constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + StepFacts.Items, List(MethodEntry))
 constant Holder = Appended(EmitFunction(List(TypeEntry) + Holding, Holding, MethodEntry(Lists, parameters = List(MemberEntry))), 4)
-constant Pushing = (InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)), Stored, InstructionEntry.LoadNumber(2, 5), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "text"), Reload)
-constant Pushed = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = Pushing + InstructionEntry.Return(4))), 3)
-constant Handing = Pushing + InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "other") + InstructionEntry.Return(4)
-constant Passed = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = Handing)), 3)
+constant pushing = (InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Number)", (0, 6, -1, 0)), Stored, InstructionEntry.LoadNumber(2, 5), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "text"), Reload)
+constant Pushed = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = pushing + InstructionEntry.Return(4))), 3)
+constant Passed = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = pushing + InstructionEntry.Named(InstructionType.InvokeWriteToList, 4, "other") + InstructionEntry.Return(4))), 3)
 constant Fills = (InstructionType.InvokeWriteToList, InstructionType.IndexCall, InstructionType.StoreConstantToVariable)
-constant Joining = Pushing + (Piece(0), InstructionEntry.Binary(InstructionType.Add, (4, 1, 5)), InstructionEntry.Return(5))
+constant Joining = pushing + (Piece(0), InstructionEntry.Binary(InstructionType.Add, (4, 1, 5)), InstructionEntry.Return(5))
 constant Joined = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Lists, instructions = Joining)), 3)
-constant Harmless = (InstructionType.Add, InstructionType.Equal, InstructionType.NotEqual, InstructionType.Return)
+constant harmless = (InstructionType.Add, InstructionType.Equal, InstructionType.NotEqual, InstructionType.Return)
 constant Values = ("Number", "Boolean", "None")
 IsOwned Boolean
 	Growing.IsOwned
@@ -119,7 +118,7 @@ IsHarmless(entry InstructionEntry, at Number) Boolean
 	isAdded = entry.kind is InstructionType.Add
 	instruction = StepEntry(lists.function, lists.position)
 	isJoined = isAdded then instruction.IsList(entry.payload(1)) and instruction.IsList(entry.payload(2)) else false
-	entry.kind is in Harmless and isJoined is false
+	entry.kind is in harmless and isJoined is false
 IsFilled(name Text) Boolean
 	Pushed.IsFilled("text")
 	Growing.IsFilled("text") is false
@@ -132,7 +131,7 @@ IsFilled(name Text) Boolean
 	(name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)) is false
 IsPushed(entry InstructionEntry, at Number) Boolean
 	Pushed.IsPushed(Stored, 1)
-	Pushed.IsPushed(Pushing(3), 3)
+	Pushed.IsPushed(pushing(3), 3)
 	Growing.IsPushed(Added(1), 5) is false
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsUnshared(at, entry.payload(0), entry.texts(0))

@@ -1,8 +1,8 @@
 has function EmitFunction
 has position Number
 constant Lanes = 256
-constant PtrSlot = " : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr"
-constant ElemSlot = " : (!llvm.ptr, i64) -> !llvm.ptr, f64"
+constant ptrSlot = " : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr"
+constant elemSlot = " : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 constant Summing = ParallelReduce(SingleEmit.Summing.function, 2)
 IsActive Boolean
 	Summing.IsActive
@@ -33,7 +33,7 @@ Setup Texts
 	hdr = "  ^loop" + position + "rinit(" + Temp("rk") + ": i64):"
 	cmp = "    " + Temp("rc") + " = arith.cmpi slt, " + Temp("rk") + ", " + Temp("rl") + " : i64"
 	cond = "    cf.cond_br " + Temp("rc") + ", ^loop" + position + "rset, ^loop" + position + "rdone"
-	ptr = "    " + Temp("rp") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rk") + "]" + ElemSlot
+	ptr = "    " + Temp("rp") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rk") + "]" + elemSlot
 	st = "    llvm.store " + Temp("ri") + ", " + Temp("rp") + " : f64, !llvm.ptr"
 	nxt = "    " + Temp("rn") + " = arith.addi " + Temp("rk") + ", " + Temp("r1") + " : i64"
 	InitLines + (lim, br, hdr, cmp, cond, "  ^loop" + position + "rset:", ptr, st, nxt) + DoneLines
@@ -46,7 +46,7 @@ DoneLines Texts
 	("    cf.br ^loop" + position + "rinit(" + Temp("rn") + " : i64)", "  ^loop" + position + "rdone:")
 StoreContext(slotIndex Number) Texts
 	Summing.StoreContext(3).Length is 2
-	addr = "    " + Temp("pab") + " = llvm.getelementptr " + Temp("pc") + "[" + slotIndex + "]" + PtrSlot
+	addr = "    " + Temp("pab") + " = llvm.getelementptr " + Temp("pc") + "[" + slotIndex + "]" + ptrSlot
 	(addr, "    llvm.store " + Temp("rb") + ", " + Temp("pab") + " : !llvm.ptr, !llvm.ptr")
 ChildStart Texts
 	Summing.ChildStart.Last is "    cf.br ^loop2child(%from : i64)"
@@ -56,9 +56,9 @@ ChildExit(slotIndex Number) Texts
 	Summing.ChildExit(3).Last.StartsWith("    llvm.store ")
 	Summing.ChildExit(3).First.IndexOf("@strict_parallel_chunk_slot(%context, %from)") > 0
 	lane = "    " + Temp("rl") + " = func.call @strict_parallel_chunk_slot(%context, %from) : (!llvm.ptr, i64) -> i64"
-	pab = "    " + Temp("pab") + " = llvm.getelementptr %context[" + slotIndex + "]" + PtrSlot
+	pab = "    " + Temp("pab") + " = llvm.getelementptr %context[" + slotIndex + "]" + ptrSlot
 	buf = "    " + Temp("rb") + " = llvm.load " + Temp("pab") + " : !llvm.ptr -> !llvm.ptr"
-	ptr = "    " + Temp("rs") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rl") + "]" + ElemSlot
+	ptr = "    " + Temp("rs") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rl") + "]" + elemSlot
 	acc = function.Load(Temp("ra"), "%v_" + Name)
 	(lane, pab, buf, ptr, acc, "    llvm.store " + Temp("ra") + ", " + Temp("rs") + " : f64, !llvm.ptr")
 Merge Texts
@@ -73,7 +73,7 @@ MergeHead Texts
 	acc = function.Load(Temp("rma"), "%v_" + Name)
 	(acc, "    " + Temp("rm0") + " = arith.constant 0 : i64", "    " + Temp("rm1") + " = arith.constant 1 : i64")
 MergeBody Texts
-	ptr = "    " + Temp("rmp") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rmk") + "]" + ElemSlot
+	ptr = "    " + Temp("rmp") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rmk") + "]" + elemSlot
 	val = "    " + Temp("rmo") + " = llvm.load " + Temp("rmp") + " : !llvm.ptr -> f64"
 	comb = "    " + Temp("rmn") + " = " + ArithOp + " " + Temp("rmv") + ", " + Temp("rmo") + " : f64"
 	nxt = "    " + Temp("rmi") + " = arith.addi " + Temp("rmk") + ", " + Temp("rm1") + " : i64"

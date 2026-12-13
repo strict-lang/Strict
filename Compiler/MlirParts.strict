@@ -15,19 +15,19 @@ constant Going = ("  func.func @Ab_Go_0() -> f64 {", "    %r = func.call @Ab_Hel
 constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constant 0.0 : f64", "    return %z : f64", "  }")
 constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
 constant Many = MlirCallers.Many
-constant Delim = (10, 32, 34, 40, 41, 44, 58, 62, 92, 93, 125)
-constant ZeroCode = 48
-constant NineCode = 57
-constant UpperA = 65
-constant UpperZ = 90
-constant Underscore = 95
-constant LowerA = 97
-constant LowerZ = 122
-constant UsedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
+constant delim = (10, 32, 34, 40, 41, 44, 58, 62, 92, 93, 125)
+constant zeroCode = 48
+constant nineCode = 57
+constant upperA = 65
+constant upperZ = 90
+constant underscore = 95
+constant lowerA = 97
+constant lowerZ = 122
+constant usedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
 constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
-constant Pruned = MlirSplit((List(Text) + "module {") + UsedPair + Unused)
-constant CacheDir = "obj/output"
-constant Zero = CacheDir + "/Cached-0"
+constant Pruned = MlirSplit((List(Text) + "module {") + usedPair + Unused)
+constant cacheDir = "obj/output"
+constant Zero = cacheDir + "/Cached-0"
 Laid MlirParts
 	Sample.starts is (3, 7)
 	Sample.declarations.Length is 2
@@ -127,8 +127,8 @@ Token(line Text, start Number) Text
 	Sample.Token("a\nb", 0) is "a" and Sample.Token("a-b ", 0) is "a-b"
 	for Range(start, line.Length)
 		ch = line(value).number
-		if (ch < LowerA or ch > LowerZ) and ch is not Underscore
-			if (ch < UpperA or ch > UpperZ) and (ch < ZeroCode or ch > NineCode) and ch is in Delim
+		if (ch < lowerA or ch > lowerZ) and ch is not underscore
+			if (ch < upperA or ch > upperZ) and (ch < zeroCode or ch > nineCode) and ch is in delim
 				return line.Substring(start, value - start)
 	line.Substring(start)
 Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
@@ -179,14 +179,14 @@ IsCurrent(part Text, key Text) Boolean slow
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
 	PtxCache("obj/output/Keyed").Save(".o", "compiled") is not Error
 	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
-	Sample.IsWritten("obj/output/Keyed", "f", "a") and PartCache(CacheDir).Open("parts") is not Error
+	Sample.IsWritten("obj/output/Keyed", "f", "a") and PartCache(cacheDir).Open("parts") is not Error
 	File(Zero + ".o").Write("ab".Bytes) is not Error
-	PartCache(CacheDir).Keep(Zero, "parts", "fa") is not Error
+	PartCache(cacheDir).Keep(Zero, "parts", "fa") is not Error
 	File(Zero + ".o").Delete is not Error
-	Sample.IsWritten(Zero, "f", "a", CacheDir, "parts", 0) is false
+	Sample.IsWritten(Zero, "f", "a", cacheDir, "parts", 0) is false
 	File(Zero + ".o").ReadBytes is "ab".Bytes
-	Sample.IsWritten(Zero, "g", "a", CacheDir, "parts", 0)
-	Sample.IsWritten(Zero, "f", "b", CacheDir, "parts", 0) and Sample.IsWritten(Zero, "f", "a", CacheDir, "other", 0)
+	Sample.IsWritten(Zero, "g", "a", cacheDir, "parts", 0)
+	Sample.IsWritten(Zero, "f", "b", cacheDir, "parts", 0) and Sample.IsWritten(Zero, "f", "a", cacheDir, "other", 0)
 	key = flags + owned
 	if owned is ""
 		File(part + ".o").Delete

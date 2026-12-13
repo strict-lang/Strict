@@ -1,18 +1,18 @@
 has function EmitFunction
-constant PairGlobal = "  llvm.mlir.global internal constant @dl" + FieldDefault.Hash(FieldDefault.Pair to Text) + "_1("
-constant Greets = DefaultGlobals(FieldDefault.Greets.function)
+constant pairGlobal = "  llvm.mlir.global internal constant @dl" + FieldDefault.Hash(FieldDefault.Pair to Text) + "_1("
+constant greets = DefaultGlobals(FieldDefault.Greets.function)
 constant Joins = DefaultGlobals(FieldDefault.Joins.function)
-constant Labeling = DefaultGlobals(FieldDefault.Labeling.function)
+constant labeling = DefaultGlobals(FieldDefault.Labeling.function)
 constant Mixing = DefaultGlobals(FieldDefault.Mixing.function)
 Globals Texts
-	Labeling.Globals.First is FieldDefault.LabelGlobal
-	Labeling.Globals.Last.StartsWith("  llvm.mlir.global internal constant @dLabeled_names_1(\"\\01")
-	Labeling.Globals.Length is 3
-	Greets.Globals is List(Text) + FieldDefault.HiGlobal
-	Greets.GlobalsOf(List(TypeEntry), List(MethodEntry)).Length is 0
+	labeling.Globals.First is FieldDefault.LabelGlobal
+	labeling.Globals.Last.StartsWith("  llvm.mlir.global internal constant @dLabeled_names_1(\"\\01")
+	labeling.Globals.Length is 3
+	greets.Globals is List(Text) + FieldDefault.HiGlobal
+	greets.GlobalsOf(List(TypeEntry), List(MethodEntry)).Length is 0
 	GlobalsOf(function.types, FieldDefault(function).Methods(function.types))
 GlobalsOf(chosen List(TypeEntry), methods List(MethodEntry)) Texts
-	Greets.GlobalsOf(Greets.function.types, List(MethodEntry)).Length is 0
+	greets.GlobalsOf(greets.function.types, List(MethodEntry)).Length is 0
 	mutable lines = List(Mutable(Text))
 	for chosen
 		type = value
@@ -20,7 +20,7 @@ GlobalsOf(chosen List(TypeEntry), methods List(MethodEntry)) Texts
 			lines = lines + Declare(type, value)
 	lines + ParameterGlobals(methods) + ElementGlobals(methods)
 Declare(owner TypeEntry, member MemberEntry) Texts
-	Labeling.Declare(FieldDefault.Labeled, FieldDefault.Label) is (FieldDefault.LabelGlobal)
+	labeling.Declare(FieldDefault.Labeled, FieldDefault.Label) is (FieldDefault.LabelGlobal)
 	Mixing.Declare(FieldDefault.Mixed, FieldDefault.Mixed.members.First).Length is 0
 	Mixing.Declare(FieldDefault.Mixed, FieldDefault.Mixed.members.Last).Length is 0
 	literal = Natives(function.types).Initial(member)
@@ -30,13 +30,13 @@ Declare(owner TypeEntry, member MemberEntry) Texts
 	for FieldDefault(function).TextElements(literal)
 		constants.TextGlobal(literal.items(value).text, "_" + value)
 ParameterGlobals(methods List(MethodEntry)) Texts
-	Greets.ParameterGlobals(Greets.function.type.methods).Length is 1
+	greets.ParameterGlobals(greets.function.type.methods).Length is 1
 	for FieldDefault(function).ParameterTextsOf(methods)
 		ConstantPool(function, 0, FieldDefault(function).ParameterName(value)).TextGlobal(value, "")
 ElementGlobals(methods List(MethodEntry)) Texts
-	Joins.ElementGlobals(Joins.function.type.methods).Last.StartsWith(PairGlobal)
+	Joins.ElementGlobals(Joins.function.type.methods).Last.StartsWith(pairGlobal)
 	Joins.ElementGlobals(Joins.function.type.methods).Length is 2
-	Greets.ElementGlobals(Greets.function.type.methods).Length is 0
+	greets.ElementGlobals(greets.function.type.methods).Length is 0
 	mutable lines = List(Mutable(Text))
 	for FieldDefault(function).ParameterListsOf(methods)
 		list = value

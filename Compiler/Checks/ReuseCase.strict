@@ -1,6 +1,6 @@
 has text
 constant Sample = ReuseCase("CaseA kept\n-- CaseA.strict\nhas logger\nRun\n-- native/B.c\nint b;\n")
-constant BuildSeconds = 100
+constant buildSeconds = 100
 Name Text
 	Sample.Name is "CaseA"
 	text.Lines.First.Split(" ").First
@@ -30,11 +30,11 @@ Write(folder Text) slow
 	for Files
 		File(folder + "/" + value.Lines.First).Write(value.Substring(value.Lines.First.Length + 1))
 Output(executable Text, folder Text) Text slow
-	built = Process.RunTool(executable, "build " + folder + "/" + Name + ".strict", BuildSeconds)
+	built = Process.RunTool(executable, "build " + folder + "/" + Name + ".strict", buildSeconds)
 	if built.exitCode is not 0
 		return "Build failed: " + built.Output + built.error
 	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
-	ran = Process.RunTool(folder + "/" + Name + extension, "", BuildSeconds)
+	ran = Process.RunTool(folder + "/" + Name + extension, "", buildSeconds)
 	ran.Output + (ran.exitCode is 0 then "" else "exit " + ran.exitCode + ran.error)
 Blocks(all Text) Texts
 	ReuseCase.Blocks("== a == b") is ("a ", "b") and ReuseCase.Blocks("").Length is 0

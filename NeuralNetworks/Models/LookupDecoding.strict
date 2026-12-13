@@ -1,16 +1,16 @@
-constant Story = "Alan Turing theorized that computers would one day become"
-constant CopiedCharacters = 300
-constant WarmupTokens = 20
-constant VerifiedTokens = (1, 2, 4, 8, 16)
+constant story = "Alan Turing theorized that computers would one day become"
+constant copiedCharacters = 300
+constant warmupTokens = 20
+constant verifiedTokens = (1, 2, 4, 8, 16)
 Run(path Text, count = 200, bits = 4)
 	tokenizer = Gpt2Tokens.Loaded(Gguf(path))
 	model = Qwen3.Loaded(path, bits)
 	code = Text.Combine(File("Math/Vector2.strict").ReadLines, "\n")
-	copying = tokenizer.Encode(code + "\n\n" + code.Substring(0, CopiedCharacters))
-	logger.Log(path + " warming up: " + Compare(model, tokenizer.Encode(Story), WarmupTokens))
+	copying = tokenizer.Encode(code + "\n\n" + code.Substring(0, copiedCharacters))
+	logger.Log(path + " warming up: " + Compare(model, tokenizer.Encode(story), warmupTokens))
 	logger.Log(path + " copying code: " + Compare(model, copying, count))
-	logger.Log(path + " writing prose: " + Compare(model, tokenizer.Encode(Story), count))
-	for VerifiedTokens
+	logger.Log(path + " writing prose: " + Compare(model, tokenizer.Encode(story), count))
+	for verifiedTokens
 		verified = Verify(model.Prefilled(copying, 0), copying.Length, value)
 		logger.Log("verifying " + value + " tokens after " + copying.Length + ": " + verified + " ms")
 Verify(prefilled Qwen3, start Number, count Number) Number slow

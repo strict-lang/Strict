@@ -6,7 +6,7 @@ constant Operators = (Keyword.Then, Keyword.Else, Keyword.Is, Keyword.IsIn, Keyw
 constant Precedences = (1, 1, 7, 7, 7, 7, 4, 5, 6, 7, 7, 7, 7, 9, 11, 11, 13, 13, 13, 14, 20)
 constant AdditivePrecedence = 11
 constant ArithmeticPrecedences = Range(AdditivePrecedence, 20)
-constant MemberPrecedence = 21
+constant memberPrecedence = 21
 constant keywordKinds = ("Return", "If", "For", "ElseIf", "ElseValue")
 constant keywordTexts = (Keyword.Return, Keyword.If, Keyword.For, Keyword.ElseIf, Keyword.Else)
 constant One = Node(NodeKind.Number, "1")
@@ -28,7 +28,7 @@ Precedence Number
 	if Kind is NodeKind.Not
 		return 3
 	if Kind is NodeKind.Negate
-		return MemberPrecedence - 1
+		return memberPrecedence - 1
 	Kind is not NodeKind.Binary or text is not in Operators then 0 else Precedences(Operators.Index(text))
 to Text
 	Node(NodeKind.Number, "1") to Text is "1"
@@ -55,10 +55,10 @@ CallText Text
 	if Kind is in (NodeKind.Call, NodeKind.Ignore)
 		return text + "(" + ArgumentsText(0) + ")"
 	if Kind is NodeKind.MethodCall
-		return ChildText(0, MemberPrecedence) + "." + text + "(" + ArgumentsText(1) + ")"
+		return ChildText(0, memberPrecedence) + "." + text + "(" + ArgumentsText(1) + ")"
 	if Kind is NodeKind.Index
-		return ChildText(0, MemberPrecedence) + "(" + ArgumentsText(1) + ")"
-	Kind is NodeKind.Member then ChildText(0, MemberPrecedence) + "." + text else UnaryText
+		return ChildText(0, memberPrecedence) + "(" + ArgumentsText(1) + ")"
+	Kind is NodeKind.Member then ChildText(0, memberPrecedence) + "." + text else UnaryText
 UnaryText Text
 	Node(NodeKind.Not, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "a"))).UnaryText is "not a"
 	Node(NodeKind.Negate, "", (One, One)).UnaryText is "-1"

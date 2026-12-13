@@ -7,7 +7,7 @@ constant Single = LinkRound(Linker.Sample, List(TypeEntry) + Linker.Go, List(Tex
 constant Twice = LinkRound(Linker.Sample, (Linker.Go, Linker.Go), List(Text) + "Strict/Logger:")
 constant Greeting = LinkRound(Linker.Hello, List(TypeEntry) + TypeEntry.HelloLogger, List(Text))
 constant Forgotten = LinkRound(Linker(Linker.Hello, Homes = Dictionary(("Strict/Logger", BinaryLinks.Unknown))), (Linker.Go, TypeEntry.HelloLogger), List(Text) + "Strict/Logger:")
-constant HelloMember = MemberEntry("hello", "Strict/HelloLogger", List(InstructionEntry), false)
+constant helloMember = MemberEntry("hello", "Strict/HelloLogger", List(InstructionEntry), false)
 constant Forwarding = (
 	TypeEntry(
 		"HelloLogger",
@@ -19,7 +19,7 @@ constant Forwarding = (
 			InstructionEntry.Invoke(0, ("Strict/W", "Code", "Strict/Text"), List(Number), -1)
 		)
 	),
-	TypeEntry("Strict/W", List(MemberEntry) + HelloMember, List(MethodEntry))
+	TypeEntry("Strict/W", List(MemberEntry) + helloMember, List(MethodEntry))
 )
 constant Wrapping = LinkRound(Linker.Sample, (Linker.Go, TypeEntry.CharacterEntry, TypeEntry("Strict/Dictionary(Text)", MemberEntry.NumbersMember, List(MethodEntry))), ("Strict/Character:Floor", "Strict/Dictionary(Text):in"))
 constant Chained = LinkRound(

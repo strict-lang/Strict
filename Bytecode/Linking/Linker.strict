@@ -1,25 +1,25 @@
 has root Text
 has main TypeCodegen
 has Known Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
-has Sourced BinarySources = Unsourced
+has Sourced BinarySources = unsourced
 has Homes Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
 has Places Dictionary(Text, Text) = Dictionary(Text, Text)
 has isFast Boolean = false
 has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
-constant Unsourced = BinarySources(List(Text))
+constant unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
-constant CountRun = MethodEntry(
+constant countRun = MethodEntry(
 	"Run",
 	List(MemberEntry),
 	"None",
 	InstructionEntry.Invoke(0, ("Strict/Range", "Count", "Strict/Number"), List(Number), -1)
 )
-constant Counted = TypeEntry("A", List(MemberEntry), List(MethodEntry) + CountRun)
+constant Counted = TypeEntry("A", List(MemberEntry), List(MethodEntry) + countRun)
 constant ForNumbers = MethodEntry(Keyword.For, List(MemberEntry), "Strict/Iterator(Number)", List(InstructionEntry))
 constant Iterating = TypeEntry("A", List(MemberEntry), List(MethodEntry) + ForNumbers)
 constant Sample = Linker(".", TypeCodegen("Strict/Bytecode/FileCompiler", List(Text), ValueCodegen.Logging, List(Text) + "Strict/Bytecode/Binary/MemberEntry"))
 constant Hello = Linker(".", TypeCodegen.Hello)
-constant Homeless = Linker(Hello, isFast = true)
+constant homeless = Linker(Hello, isFast = true)
 constant Reading = TypeEntry("A", List(MemberEntry) + MemberEntry("b", "Strict/List(Byte)", List(InstructionEntry), false), List(MethodEntry))
 constant Parameters = TypeEntry("Strict/Bytecode/Binary/MethodEntry", List(MemberEntry) + MemberEntry("parameters", "Strict/List(MemberEntry)", List(InstructionEntry), false), List(MethodEntry))
 constant DictionaryCode = MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Dictionary(Number, Text)", "Code", "Strict/Text"), List(Number), -1))
@@ -30,21 +30,21 @@ constant Placed = BinarySources(List(Text) + "/elsewhere/Tripling.strict")
 constant Valued = "Strict/Dictionary(Number, Byte)"
 constant Collections = ("Strict/List(", "Strict/Dictionary(")
 constant Natives = ("to", Keyword.Not, Keyword.And, Keyword.Or, Keyword.Xor, "Exists", "ReadLines")
-constant EmptyScope = List(Scope) + KnownTypes.NoMembers
-constant TraitMarked = List(Scope) + Scope(" trait", "true")
-constant IteratorTrait = TypeCodegen(
+constant emptyScope = List(Scope) + KnownTypes.NoMembers
+constant traitMarked = List(Scope) + Scope(" trait", "true")
+constant iteratorTrait = TypeCodegen(
 	"Strict/A",
 	List(Text),
 	TypeInference(
-		KnownTypes(List(Text) + "Iterator", EmptyScope, List(Scope) + Scope("Next", "Number"), TraitMarked),
-		EmptyScope
+		KnownTypes(List(Text) + "Iterator", emptyScope, List(Scope) + Scope("Next", "Number"), traitMarked),
+		emptyScope
 	),
 	List(Text)
 )
-constant EmptyTrait = TypeCodegen(
+constant emptyTrait = TypeCodegen(
 	"Strict/A",
 	List(Text),
-	TypeInference(KnownTypes(List(Text) + "ErrorWithValue", EmptyScope, EmptyScope, TraitMarked), EmptyScope),
+	TypeInference(KnownTypes(List(Text) + "ErrorWithValue", emptyScope, emptyScope, traitMarked), emptyScope),
 	List(Text)
 )
 Link(entries List(TypeEntry), signatures Texts) LinkRound slow
@@ -65,9 +65,9 @@ IsSettled(next LinkRound, complete Boolean, started Number) Boolean
 	complete
 Next(round LinkRound) LinkRound slow
 	Sample.Next(LinkRound.Single).entries.Length is 1
-	Homeless.Next(LinkRound.Greeting).signatures is ("Strict/Logger:")
-	Homeless.Next(LinkRound(Hello, LinkRound.Forwarding, List(Text) + "Strict/W:Code")).entries.First.methods.Length is 2
-	Homeless.Next(LinkRound.Greeting).linker.Homes.Length is 0
+	homeless.Next(LinkRound.Greeting).signatures is ("Strict/Logger:")
+	homeless.Next(LinkRound(Hello, LinkRound.Forwarding, List(Text) + "Strict/W:Code")).entries.First.methods.Length is 2
+	homeless.Next(LinkRound.Greeting).linker.Homes.Length is 0
 	used = round.Targets.Unique
 	traited = TraitLinks(main.inference, Path(main.fullName).PathOnly.text).Implementers(used, round.entries)
 	invoked = traited.Length is 0 then used else (used + traited).Unique
@@ -104,8 +104,8 @@ IsLinkable(type Text) Boolean
 	Hello.IsLinkable("Strict/Logger")
 	Hello.IsLinkable("Strict/Missing") is false
 	Hello.IsLinkable("Strict/ErrorWithValue(Number)") and Hello.IsLinkable("Strict/Iterator(Number)") is false
-	Linker(".", IteratorTrait).IsLinkable("Strict/Iterator(Number)") is false
-	Linker(".", EmptyTrait).IsLinkable("Strict/ErrorWithValue(Number)")
+	Linker(".", iteratorTrait).IsLinkable("Strict/Iterator(Number)") is false
+	Linker(".", emptyTrait).IsLinkable("Strict/ErrorWithValue(Number)")
 	open = type.IndexOf("(")
 	path = SourcePath(type)
 	if File(path).Exists is false

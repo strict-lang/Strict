@@ -1,6 +1,6 @@
 has function EmitFunction
 has at Number
-constant ShiftOrigins = OriginTrace(LoopSamples.Shifted, 2)
+constant shiftOrigins = OriginTrace(LoopSamples.Shifted, 2)
 FreeNumbers Texts
 	CalleeGuards(Guards.Shifted, 2).FreeNumbers is ("offset")
 	for GpuCheck(function, at).Free
@@ -51,7 +51,7 @@ Filter(candidates Texts, params Texts) Texts
 		if value is not in params
 			value
 PassedArgs(args Numbers, sub List(EmitFunction), origins OriginTrace) Texts
-	CalleeGuards(Guards.Shifted, 6).PassedArgs(List(Number), List(EmitFunction), ShiftOrigins).Length is 0
+	CalleeGuards(Guards.Shifted, 6).PassedArgs(List(Number), List(EmitFunction), shiftOrigins).Length is 0
 	for args
 		if sub.Length > 0 and index < sub.First.method.parameters.Length and origins.IsWhole("%r" + value)
 			sub.First.method.parameters(index).Name
@@ -70,7 +70,7 @@ WholeMembers(allowed Texts, callee EmitFunction) Texts
 		if value is in DeviceMembers(callee).Names
 			value
 WholeArguments(args Numbers, callee EmitFunction, origins OriginTrace) Texts
-	CalleeGuards(Guards.Shifted, 6).WholeArguments(List(Number), Guards.Shifted, ShiftOrigins).Length is 0
+	CalleeGuards(Guards.Shifted, 6).WholeArguments(List(Number), Guards.Shifted, shiftOrigins).Length is 0
 	for callee.method.parameters
 		if index < args.Length and origins.IsWhole("%r" + args(index))
 			value.Name

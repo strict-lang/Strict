@@ -5,7 +5,7 @@ constant Counts = TypeInference(KnownTypes.Sample, TypeInference.Limits)
 constant Limits = ConstantFolding("Count", Counts)
 constant Calls = ConstantFolding("Count", TypeInference(KnownTypes.Sample, (Scope(List(Text) + "Empty", List(Text) + "Count(1)"), TypeInference.NoShape)))
 constant Outered = ConstantFolding("Count", TypeInference(KnownTypes.Sample, (Scope(List(Text) + "Made", List(Text) + "outer.Count(1)"), TypeInference.NoShape)))
-constant Painting = ConstantFolding(
+constant painting = ConstantFolding(
 	"Painter",
 	TypeInference(
 		KnownTypes(
@@ -143,10 +143,10 @@ Qualify(node Node) Node
 		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, typeName) + qualified)
 	Node(node.Kind, node.text, qualified)
 Unhidden(node Node) Node
-	Painting.Unhidden(Node(NodeKind.Call, "Count", Two)) to Text is "Count.Count(2)"
-	Painting.Unhidden(Node(NodeKind.Identifier, "Count")).Kind is NodeKind.Identifier
-	Painting.Unhidden(Node(NodeKind.Call, "Painter", Two)).Kind is NodeKind.Call
-	Painting.Unhidden(Node(NodeKind.Call, "Count", Two)).children(0).Kind is NodeKind.Type
+	painting.Unhidden(Node(NodeKind.Call, "Count", Two)) to Text is "Count.Count(2)"
+	painting.Unhidden(Node(NodeKind.Identifier, "Count")).Kind is NodeKind.Identifier
+	painting.Unhidden(Node(NodeKind.Call, "Painter", Two)).Kind is NodeKind.Call
+	painting.Unhidden(Node(NodeKind.Call, "Count", Two)).children(0).Kind is NodeKind.Type
 	Limits.Unhidden(Node(NodeKind.Call, "Count", Two)).Kind is NodeKind.Call
 	mutable children = List(Mutable(Node))
 	for node.children

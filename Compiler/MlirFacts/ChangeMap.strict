@@ -5,29 +5,29 @@ constant Next = MethodEntry("Next", List(MemberEntry), "Strict/Number", (Instruc
 constant Ticker = TypeEntry("Strict/Ticker", List(MemberEntry) + MemberEntry("count", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + Next)
 constant Calls = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Invoke(0, ("Strict/Ticker", "Next", "Strict/Number"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ticker")))
 constant Caller = TypeEntry("Strict/User", List(MemberEntry), List(MethodEntry) + Calls)
-constant Bumped = MethodEntry("Bump", List(MemberEntry) + MemberEntry("step", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), false), "Strict/Number", Next.instructions)
-constant Bumping = TypeEntry("Strict/Ticker", Ticker.members, (Next, Bumped))
-constant BumpCalls = MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Ticker", "Bump", "Strict/Number"), List(Number), -1))
+constant bumped = MethodEntry("Bump", List(MemberEntry) + MemberEntry("step", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 1), false), "Strict/Number", Next.instructions)
+constant bumping = TypeEntry("Strict/Ticker", Ticker.members, (Next, bumped))
+constant bumpCalls = MethodEntry("Run", List(MemberEntry), "None", List(InstructionEntry) + InstructionEntry.Invoke(0, ("Strict/Ticker", "Bump", "Strict/Number"), List(Number), -1))
 constant Taking = ChangeMap(EmitFunction((Ticker, Caller), Caller, Calls), 0)
 constant Food = List(MemberEntry) + MemberEntry("food", "Strict/Number", List(InstructionEntry), false)
 constant Fed = MethodEntry("Fed", Food, "Strict/Number", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "changed_0"), InstructionEntry.Return(0)))
-constant Laned = MethodEntry(Next, instructions = List(InstructionEntry) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "changed_X"))
+constant laned = MethodEntry(Next, instructions = List(InstructionEntry) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "changed_X"))
 constant Keeping = ChangeMap(EmitFunction((Ticker, Caller), Ticker, Next), 2)
-constant Feeding = ChangeMap(EmitFunction((Ticker, Caller), Ticker, Fed), 2)
+constant feeding = ChangeMap(EmitFunction((Ticker, Caller), Ticker, Fed), 2)
 Keep(isUnchanged Boolean) Texts
 	Keeping.Keep(false).First is "    %t2c0v = llvm.load %v_changed_instance : !llvm.ptr -> f64"
 	Keeping.Keep(true).First is "    %t2c0v = llvm.load %instance : !llvm.ptr -> f64"
 	Keeping.Keep(true).Last is "    llvm.store %t2c0v, %t2c0a : f64, !llvm.ptr"
 	ChangeMap(Taking.function, 1).Keep(false).Length + ChangeMap(Taking.function, 1).Keep(true).Length is 0
 	Keeping.Keep(true)(1) is Keeping.Address(ChangedInstance.Name, 0)
-	Feeding.Keep(true).First is "    %t2c0v = llvm.load %v_food : !llvm.ptr -> f64"
+	feeding.Keep(true).First is "    %t2c0v = llvm.load %v_food : !llvm.ptr -> f64"
 	mutable lines = List(Mutable(Text))
 	for Names(function.method)
 		source = isUnchanged then Given(value) else "%v_" + value
 		lines = lines + (Load(index, source), Address(value, index), Store(index, Temp("c" + index + "a")))
 	lines
 Given(name Text) Text
-	Feeding.Given("changed_0") is "%v_food"
+	feeding.Given("changed_0") is "%v_food"
 	Keeping.Given(ChangedInstance.Name) is "%instance"
 	name is ChangedInstance.Name then "%instance" else "%v_" + function.method.parameters(Offset(name) - 2).Name
 Taken Texts
@@ -43,7 +43,7 @@ Taken Texts
 Callee MethodEntry
 	Taking.Callee is Next
 	ChangeMap(Taking.function, 1).Callee.Name is ""
-	ChangeMap(EmitFunction((Bumping, Caller), Caller, BumpCalls), 0).Callee.Name is "Bump"
+	ChangeMap(EmitFunction((bumping, Caller), Caller, bumpCalls), 0).Callee.Name is "Bump"
 	entry = function.method.instructions(position)
 	if entry.kind is not InstructionType.Invoke
 		return Inliner.NoMethod
@@ -60,7 +60,7 @@ With(emitted Texts) Texts
 	function.method.instructions(position).kind is InstructionType.Invoke then emitted + Taken else emitted
 Names(method MethodEntry) Texts
 	Keeping.Names(Next) is (ChangedInstance.Name)
-	Keeping.Names(Calls).Length is 0 and Keeping.Names(Laned).Length is 0
+	Keeping.Names(Calls).Length is 0 and Keeping.Names(laned).Length is 0
 	mutable names = List(Mutable(Text))
 	for method.instructions
 		isStored = value.kind is InstructionType.StoreRegisterToVariable

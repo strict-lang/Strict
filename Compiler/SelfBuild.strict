@@ -2,11 +2,10 @@ has root Text
 has executable Text
 constant Current = Error("Current")
 constant CheckedFile = "/obj/Strict.checked"
-constant BuildLock = "/obj/Strict.selfbuild.lock"
-constant HoldFile = "/obj/Strict.hold"
+constant buildLock = "/obj/Strict.selfbuild.lock"
 constant Unchanged = "obj/output/Unchanged"
-constant DaemonCommands = ("coordinator", "serve", "linked", "status", "stop")
-constant InfoCommands = ("help", "--help", "version", "--version")
+constant daemonCommands = ("coordinator", "serve", "linked", "status", "stop")
+constant infoCommands = ("help", "--help", "version", "--version")
 constant BuildOptions = ("", "windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full", "strict")
 Rebuilt(arguments Texts) Number slow
 	SelfBuild("obj/output/Missing", "Missing.exe").Rebuilt(List(Text) + "test") is Current
@@ -62,11 +61,11 @@ IsLocked Boolean slow
 	SelfBuild("obj/output", "s").IsUnlocked
 	if Directory.Exists(root + "/obj") is false
 		Directory.Create(root + "/obj")
-	File(root + BuildLock).IsLocked
+	File(root + buildLock).IsLocked
 IsUnlocked Boolean
 	SelfBuild("obj/output", "s").IsLocked and SelfBuild("obj/output", "s").IsUnlocked
-	File(root + BuildLock).Delete
-	File(root + BuildLock).Exists is false
+	File(root + buildLock).Delete
+	File(root + buildLock).Exists is false
 Mark
 	Directory.Create(root + "/obj")
 	File(root + CheckedFile).Write("checked")
@@ -109,7 +108,7 @@ IsSkipped(arguments Texts) Boolean
 	if target.IsRoot is false
 		return true
 	command = arguments.Length > 0 then arguments(0) else ""
-	command is in DaemonCommands or command is in InfoCommands or target.IsSelfBuild(arguments)
+	command is in daemonCommands or command is in infoCommands or target.IsSelfBuild(arguments)
 IsSourceScanNeeded(arguments Texts) Boolean
 	SelfBuild(".", "strict.exe").IsSourceScanNeeded(("test", "Bytecode/Linking/SourceFiles.strict")) is false
 	SelfBuild(".", "strict.exe").IsSourceScanNeeded(List(Text) + "Examples/Sum.strict")

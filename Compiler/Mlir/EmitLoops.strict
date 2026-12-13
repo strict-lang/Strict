@@ -24,16 +24,15 @@ constant Bytewise = EmitLoops(StepFacts.Bytewise, 1)
 constant Collecting = EmitLoops(StepFacts.Collecting, 1)
 constant Doubling = EmitLoops(GpuKernel.Doubler, 2)
 constant Ranging = EmitLoops(StepFacts.Ranging, 3)
-constant IndexAssigned = (InstructionEntry.LoadNumber(1, 2), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "numbers(index)"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
-constant Assigning = EmitLoops(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", StepFacts.Looped + IndexAssigned)), 1)
+constant indexAssigned = (InstructionEntry.LoadNumber(1, 2), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "numbers(index)"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
+constant Assigning = EmitLoops(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", StepFacts.Looped + indexAssigned)), 1)
 constant Repeated = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoopBegin(0, -1), InstructionEntry(InstructionType.LoopEnd, List(Text), (1, -1)))))
-constant ReturningLoop = LoopSamples.ReturningLoop
 constant Returned = LoopSamples.Returned
-constant TextStarted = (InstructionEntry.LoadText(0, ""), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult"), InstructionEntry.LoadText(0, "ab"))
+constant textStarted = (InstructionEntry.LoadText(0, ""), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult"), InstructionEntry.LoadText(0, "ab"))
 constant Lettered = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Invoke(2, ("Strict/Character", "from", "Strict/Character", "text"), 1, -1))
-constant LetterAdded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "forResult"), InstructionEntry.Binary(InstructionType.Add, (3, 2, 4)))
-constant Spelled = TextStarted + InstructionEntry.LoopBegin(0, -1) + Lettered + LetterAdded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "forResult")
-constant TextCreated = ("    %t3a = arith.maximumf %t3n, %zero : f64", "    %t3r = func.call @strict_text_new(%t3a) : (f64) -> f64", "    llvm.store %zero, %spelled3 : f64, !llvm.ptr", "    llvm.store %t3r, %v_forResult : f64, !llvm.ptr")
+constant letterAdded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "forResult"), InstructionEntry.Binary(InstructionType.Add, (3, 2, 4)))
+constant Spelled = textStarted + InstructionEntry.LoopBegin(0, -1) + Lettered + letterAdded + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "forResult")
+constant textCreated = ("    %t3a = arith.maximumf %t3n, %zero : f64", "    %t3r = func.call @strict_text_new(%t3a) : (f64) -> f64", "    llvm.store %zero, %spelled3 : f64, !llvm.ptr", "    llvm.store %t3r, %v_forResult : f64, !llvm.ptr")
 constant Spelling = EmitLoops(EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Text", Spelled + InstructionEntry.Jump(InstructionType.LoopEnd, 6))), 3)
 Temp(suffix Text) Text
 	LoopFrame(Counting.function, Counting.position).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 11
@@ -128,7 +127,7 @@ Presized Texts
 	Text.Combine(EmitLoops(GivenSlot.Given.function, 2).Presized).IndexOf("@strict_record_list_given(%t2a, ") > 0
 	Collecting.Presized.Last is "    llvm.store %t1r, %v_forResult : f64, !llvm.ptr"
 	EmitLoops(ParallelEmit.Byting.function, 2).Presized.Length is 0
-	Spelling.Presized is TextCreated
+	Spelling.Presized is textCreated
 	if LoopFrame(function, position).IsPresized is false
 		return List(Text)
 	isSpelling = SymbolNames(function, position).IsSpelling

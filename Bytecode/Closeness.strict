@@ -4,15 +4,15 @@ has expanded Texts = List(Text)
 constant Scalars = ("Text", "Boolean", "Error", "ErrorWithValue", "Dictionary")
 constant Plain = Closeness(ValueCodegen.Plain.inference.types)
 constant Deep = "Numberssssssssss"
-constant NearNumbers = "a is b or (a % 1 is not 0 or b % 1 is not 0) and a.IsNearlyEqual(b)"
-constant NumberElements = Plain.Elements("a", "b", "Numbers")
-constant NumberX = Scope(List(Text) + "x", List(Text) + "Number")
-constant NumberLength = Scope(List(Text) + "length", List(Text) + "Number")
-constant Listed = Closeness(KnownTypes(("List", "Text"), (NumberX, NumberX), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant nearNumbers = "a is b or (a % 1 is not 0 or b % 1 is not 0) and a.IsNearlyEqual(b)"
+constant numberElements = Plain.Elements("a", "b", "Numbers")
+constant numberX = Scope(List(Text) + "x", List(Text) + "Number")
+constant numberLength = Scope(List(Text) + "length", List(Text) + "Number")
+constant Listed = Closeness(KnownTypes(("List", "Text"), (numberX, numberX), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Nested = Closeness(
 	KnownTypes(
 		("Outer", "Inner", "Counter", "Walker"),
-		(Scope(List(Text) + "inner", List(Text) + "Inner"), NumberX, NumberLength, NumberLength),
+		(Scope(List(Text) + "inner", List(Text) + "Inner"), numberX, numberLength, numberLength),
 		(KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers),
 		(
 			KnownTypes.NoMembers,
@@ -26,7 +26,7 @@ constant Opened = Closeness(Nested.types, "0", List(Text) + "Outer")
 Lines(left Text, right Text, kinds Texts, exact Boolean) Texts
 	Plain.Lines("left", "right", ("Number", "Number"), true).Last is "let testEqual0 = left is right"
 	Opened.Lines("a", "b", ("Inner", "Inner"), false) is ("let testEqual0 = a.IsNearlyEqual(b)")
-	Plain.Lines("a", "b", ("Number", "Number"), false).First is "let testEqual0 = " + NearNumbers
+	Plain.Lines("a", "b", ("Number", "Number"), false).First is "let testEqual0 = " + nearNumbers
 	same = List(Text) + ("let testEqual" + slot + " = " + left + " is " + right)
 	if exact or kinds.First is not kinds.Last
 		return same
@@ -39,7 +39,7 @@ Lines(left Text, right Text, kinds Texts, exact Boolean) Texts
 		return nested.Elements(left, right, kinds.First)
 	IsRecord(kinds.First) then nested.Fields(left, right, kinds.First) else same
 Compare(left Text, right Text) Text
-	Plain.Compare("a", "b") is NearNumbers
+	Plain.Compare("a", "b") is nearNumbers
 	hasFraction = left + " % 1 is not 0 or " + right + " % 1 is not 0"
 	left + " is " + right + " or (" + hasFraction + ") and " + left + ".IsNearlyEqual(" + right + ")"
 IsCalled(kind Text) Boolean
@@ -56,13 +56,13 @@ IsCalled(kind Text) Boolean
 	kind is in expanded or expanded.Length > 0 and IsRecord(kind) and isGeneric is false
 Repeat(left Text, right Text, kind Text) Texts
 	Plain.Repeat("left", "right", "Number") is ("let testEqual0 = left is right")
-	NumberElements.Length is 7 and NumberElements(0) is "mutable testEqual0 = a.Length is b.Length"
-	NumberElements(1) is "if testEqual0" and NumberElements(2) is "\tfor a.Length"
-	NumberElements(3) is "\t\tlet testLeft0x = a(index)" and NumberElements(4) is "\t\tlet testRight0x = b(index)"
-	NumberElements(5) is "\t\tlet testEqual0x = " + Plain.Compare("testLeft0x", "testRight0x")
-	NumberElements(6) is "\t\ttestEqual0 = testEqual0 and testEqual0x"
+	numberElements.Length is 7 and numberElements(0) is "mutable testEqual0 = a.Length is b.Length"
+	numberElements(1) is "if testEqual0" and numberElements(2) is "\tfor a.Length"
+	numberElements(3) is "\t\tlet testLeft0x = a(index)" and numberElements(4) is "\t\tlet testRight0x = b(index)"
+	numberElements(5) is "\t\tlet testEqual0x = " + Plain.Compare("testLeft0x", "testRight0x")
+	numberElements(6) is "\t\ttestEqual0 = testEqual0 and testEqual0x"
 	Plain.Lines("a", "b", ("Number", "Text"), false) is ("let testEqual0 = a is b")
-	Plain.Lines("a", "b", ("Number", "Number"), false).First is "let testEqual0 = " + NearNumbers
+	Plain.Lines("a", "b", ("Number", "Number"), false).First is "let testEqual0 = " + nearNumbers
 	Plain.Lines("a", "b", ("Text", "Text"), false) is ("let testEqual0 = a is b")
 	compared = IsRecord(kind) then left + ".IsNearlyEqual(" + right + ")" else left + " is " + right
 	List(Text) + ("let testEqual" + slot + " = " + compared)

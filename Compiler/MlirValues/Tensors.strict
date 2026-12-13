@@ -1,78 +1,78 @@
 has function EmitFunction
 constant Kinds = ("Attention", "Products", "Hadamard", "Convolution", "Sylvester", "HeadRotated", "TokenModulated", "RopeRotated", "RowModulated", "SituRotated")
 constant Attentions = ("queries", "keys", "values", "heads", "groups", "size", "sequences", "causal", "valueOffset", "valueStride", "quantized", "routing", "exact")
-constant Productions = ("left", "right", "shape", "strides")
-constant Hadamards = ("values", "group")
-constant Sylvesters = ("values", "flips", "size")
+constant productions = ("left", "right", "shape", "strides")
+constant hadamards = ("values", "group")
+constant sylvesters = ("values", "flips", "size")
 constant Convolutions = ("values", "affine", "weights", "shape")
-constant HeadRotations = ("combined", "start", "width", "weights", "rotation", "Epsilon")
-constant TokenModulations = ("input", "weights", "modulation", "part", "epsilon")
-constant RopeRotations = ("combined", "start", "width", "weights", "rotation", "half", "wide", "epsilon")
-constant RowModulations = ("input", "weights", "modulation", "starts", "part", "epsilon")
-constant SituRotations = ("expanded", "width", "group")
-constant Stored = (Attentions, Productions, Hadamards, Convolutions, Sylvesters, HeadRotations, TokenModulations, RopeRotations, RowModulations, SituRotations)
+constant headRotations = ("combined", "start", "width", "weights", "rotation", "Epsilon")
+constant tokenModulations = ("input", "weights", "modulation", "part", "epsilon")
+constant ropeRotations = ("combined", "start", "width", "weights", "rotation", "half", "wide", "epsilon")
+constant rowModulations = ("input", "weights", "modulation", "starts", "part", "epsilon")
+constant situRotations = ("expanded", "width", "group")
+constant Stored = (Attentions, productions, hadamards, Convolutions, sylvesters, headRotations, tokenModulations, ropeRotations, rowModulations, situRotations)
 constant Typed = ("Attention", "Products", "Sylvester", "HeadRotated", "TokenModulated", "RopeRotated", "RowModulated", "SituRotated")
-constant Rotations = (Hadamards, Sylvesters, HeadRotations, RopeRotations, SituRotations)
+constant Rotations = (hadamards, sylvesters, headRotations, ropeRotations, situRotations)
 constant Rotated = ("Hadamard", "Sylvester", "HeadRotated", "RopeRotated", "SituRotated")
-constant Modulations = (TokenModulations, RowModulations)
+constant modulations = (tokenModulations, rowModulations)
 constant Modulated = ("TokenModulated", "RowModulated")
-constant ValueCollected = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
-constant SoftmaxCalls = (InstructionEntry.Invoke(0, ("Strict/Softmax", "Shares", "Strict/List(Number)"), List(Number), -1), InstructionEntry.Invoke(1, ("Strict/Softmax", "Weight", "Strict/Number"), List(Number), -1))
-constant QueriesLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "queries"), InstructionEntry.LoopBegin(0, -1))
-constant Merging = MethodEntry("Merged", List(MemberEntry), "Strict/List(Number)", SoftmaxCalls + QueriesLoop + ValueCollected)
-constant QueryKeys = (MemberEntry("queries", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("keys", "Strict/List(Number)", List(InstructionEntry), false))
-constant ValueHeads = (MemberEntry("values", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("heads", "Strict/Number", List(InstructionEntry), false), MemberEntry("groups", "Strict/Number", List(InstructionEntry), false))
-constant Sequencing = (MemberEntry("size", "Strict/Number", List(InstructionEntry), false), MemberEntry("sequences", "Strict/Number", List(InstructionEntry), false), MemberEntry("causal", "Strict/Boolean", List(InstructionEntry), false))
-constant ValueOffsets = (MemberEntry("valueOffset", "Strict/Number", List(InstructionEntry), false), MemberEntry("valueStride", "Strict/Number", List(InstructionEntry), false))
-constant Quantizing = (MemberEntry("quantized", "Strict/Boolean", List(InstructionEntry), false), MemberEntry("routing", "Strict/Number", List(InstructionEntry), false), MemberEntry("exact", "Strict/Number", List(InstructionEntry), false))
-constant Attended = TypeEntry("Strict/Attention", QueryKeys + ValueHeads + Sequencing + ValueOffsets + Quantizing, List(MethodEntry) + Merging)
+constant valueCollected = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 3))
+constant softmaxCalls = (InstructionEntry.Invoke(0, ("Strict/Softmax", "Shares", "Strict/List(Number)"), List(Number), -1), InstructionEntry.Invoke(1, ("Strict/Softmax", "Weight", "Strict/Number"), List(Number), -1))
+constant queriesLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "queries"), InstructionEntry.LoopBegin(0, -1))
+constant Merging = MethodEntry("Merged", List(MemberEntry), "Strict/List(Number)", softmaxCalls + queriesLoop + valueCollected)
+constant queryKeys = (MemberEntry("queries", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("keys", "Strict/List(Number)", List(InstructionEntry), false))
+constant valueHeads = (MemberEntry("values", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("heads", "Strict/Number", List(InstructionEntry), false), MemberEntry("groups", "Strict/Number", List(InstructionEntry), false))
+constant sequencing = (MemberEntry("size", "Strict/Number", List(InstructionEntry), false), MemberEntry("sequences", "Strict/Number", List(InstructionEntry), false), MemberEntry("causal", "Strict/Boolean", List(InstructionEntry), false))
+constant valueOffsets = (MemberEntry("valueOffset", "Strict/Number", List(InstructionEntry), false), MemberEntry("valueStride", "Strict/Number", List(InstructionEntry), false))
+constant quantizing = (MemberEntry("quantized", "Strict/Boolean", List(InstructionEntry), false), MemberEntry("routing", "Strict/Number", List(InstructionEntry), false), MemberEntry("exact", "Strict/Number", List(InstructionEntry), false))
+constant Attended = TypeEntry("Strict/Attention", queryKeys + valueHeads + sequencing + valueOffsets + quantizing, List(MethodEntry) + Merging)
 constant Ending = ("    %isTensored = arith.cmpf une, %tensored, %zero : f64", "    cf.cond_br %isTensored, ^tensored, ^computed", "  ^tensored:", "    return %tensored : f64", "  ^computed:")
 constant Attending = Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, Merging))
-constant Rotating = Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, MethodEntry("Rotated", List(MemberEntry), "Strict/List(Number)", Merging.instructions(1))))
+constant rotating = Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, MethodEntry("Rotated", List(MemberEntry), "Strict/List(Number)", Merging.instructions(1))))
 constant Factors = (MemberEntry("left", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("right", "Strict/List(Number)", List(InstructionEntry), false))
-constant ProductShape = (MemberEntry("shape", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("strides", "Strict/List(Number)", List(InstructionEntry), false))
-constant LeftLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "left"), InstructionEntry.LoopBegin(0, -1))
-constant Multiplied = TypeEntry("Strict/Products", Factors + ProductShape, List(MethodEntry) + MethodEntry("Multiplied", List(MemberEntry), "Strict/List(Number)", LeftLoop + ValueCollected))
+constant productShape = (MemberEntry("shape", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("strides", "Strict/List(Number)", List(InstructionEntry), false))
+constant leftLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "left"), InstructionEntry.LoopBegin(0, -1))
+constant Multiplied = TypeEntry("Strict/Products", Factors + productShape, List(MethodEntry) + MethodEntry("Multiplied", List(MemberEntry), "Strict/List(Number)", leftLoop + valueCollected))
 constant Multiplying = Tensors(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Multiplied.methods.First))
-constant SoftmaxShares = TypeCodegen("Strict/Softmax", ("Shares(scores Numbers, width Number) Numbers", "\tfor scores.Length", "\t\tscores(index) / width"), ValueCodegen.NoTypes, List(Text)).Entry
-constant Softmaxing = Tensors(EmitFunction(List(TypeEntry), TypeEntry("Strict/Softmax", List(MemberEntry), List(MethodEntry)), SoftmaxShares.methods.First))
+constant softmaxShares = TypeCodegen("Strict/Softmax", ("Shares(scores Numbers, width Number) Numbers", "\tfor scores.Length", "\t\tscores(index) / width"), ValueCodegen.NoTypes, List(Text)).Entry
+constant softmaxing = Tensors(EmitFunction(List(TypeEntry), TypeEntry("Strict/Softmax", List(MemberEntry), List(MethodEntry)), softmaxShares.methods.First))
 Kind Text
 	Attending.Kind is "Attention"
 	Multiplying.Kind is "Products"
 	Tensors(GpuLayerSamples.Layering).Kind is ""
-	Softmaxing.Kind is "Softmax"
+	softmaxing.Kind is "Softmax"
 	Tensors(EmitFunction(List(TypeEntry) + Attended, Attended, Multiplying.function.method)).Kind is ""
-	Tensors(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Merging)).Kind is "" and Rotating.Kind is ""
+	Tensors(EmitFunction(List(TypeEntry) + Multiplied, Multiplied, Merging)).Kind is "" and rotating.Kind is ""
 	stored = Traits(function.types).StoredNames(function.type)
 	if function.method.parameters.Length > 0
 		return IsSoftmax then "Softmax" else ""
 	isAttention = IsInvoked("Softmax.Shares") and IsInvoked("Softmax.Weight")
 	stored is Attentions and isAttention then "Attention" else Detect(stored)
 Detect(stored Texts) Text
-	Multiplying.Detect(Productions) is "Products"
+	Multiplying.Detect(productions) is "Products"
 	Multiplying.Detect(Convolutions) is ""
-	Rotating.Detect(Hadamards) is "Hadamard" and Rotating.Detect(Sylvesters) is "Sylvester"
-	Rotating.Detect(Convolutions) is "" and Rotating.Detect(Productions) is "" and Multiplying.Detect(Hadamards) is ""
+	rotating.Detect(hadamards) is "Hadamard" and rotating.Detect(sylvesters) is "Sylvester"
+	rotating.Detect(Convolutions) is "" and rotating.Detect(productions) is "" and Multiplying.Detect(hadamards) is ""
 	name = function.method.Name
 	if name is "Rotated" or name is "Modulated"
-		return name is "Rotated" then Describe(stored, Rotations, Rotated) else Describe(stored, Modulations, Modulated)
+		return name is "Rotated" then Describe(stored, Rotations, Rotated) else Describe(stored, modulations, Modulated)
 	if stored is Convolutions and name is "Summed"
 		return "Convolution"
-	stored is Productions and name is "Multiplied" then "Products" else ""
+	stored is productions and name is "Multiplied" then "Products" else ""
 Describe(stored Texts, members List(Texts), kinds Texts) Text
-	Rotating.Describe(RopeRotations, Rotations, Rotated) is "RopeRotated"
-	Rotating.Describe(HeadRotations, Rotations, Rotated) is "HeadRotated"
-	Rotating.Describe(RowModulations, Modulations, Modulated) is "RowModulated"
-	Rotating.Describe(Productions, Rotations, Rotated) is ""
+	rotating.Describe(ropeRotations, Rotations, Rotated) is "RopeRotated"
+	rotating.Describe(headRotations, Rotations, Rotated) is "HeadRotated"
+	rotating.Describe(rowModulations, modulations, Modulated) is "RowModulated"
+	rotating.Describe(productions, Rotations, Rotated) is ""
 	for members
 		if value is stored
 			return kinds(index)
 	""
 IsSoftmax Boolean
-	Softmaxing.IsSoftmax
+	softmaxing.IsSoftmax
 	Multiplying.IsSoftmax is false
-	Tensors(EmitFunction(List(TypeEntry), Multiplied, Softmaxing.function.method)).IsSoftmax is false
-	Tensors(EmitFunction(List(TypeEntry), Softmaxing.function.type, TypeEntry.ToNumber)).IsSoftmax is false
+	Tensors(EmitFunction(List(TypeEntry), Multiplied, softmaxing.function.method)).IsSoftmax is false
+	Tensors(EmitFunction(List(TypeEntry), softmaxing.function.type, TypeEntry.ToNumber)).IsSoftmax is false
 	isShares = function.type.JustName is "Softmax" and function.method.Name is "Shares"
 	isShares and function.Parameters is ("value", "scores", "width")
 IsInvoked(name Text) Boolean
@@ -94,7 +94,7 @@ Prologue Texts
 	Attending.Prologue.Length is 20
 	"    cf.cond_br %isTensored, ^tensored, ^computed" is in Multiplying.Prologue
 	Tensors(GpuLayerSamples.Layering).Prologue.Length is 0
-	Softmaxing.Prologue(3).EndsWith("@strict_gpu_softmax(%tensorPtx, %tensor0, %tensor1) : (!llvm.ptr, f64, f64) -> f64")
+	softmaxing.Prologue(3).EndsWith("@strict_gpu_softmax(%tensorPtx, %tensor0, %tensor1) : (!llvm.ptr, f64, f64) -> f64")
 	kind = Kind
 	kind is "" or IsComputed is false then List(Text) else Loads(kind) + Call(kind)
 Loads(kind Text) Texts
@@ -117,15 +117,15 @@ Members(kind Text) Texts
 	Attending.Members("Hadamard") is ("values", "group")
 	Attending.Members("Products").Length is 4
 	Attending.Members("Convolution").Last is "shape"
-	Attending.Members("Sylvester") is Sylvesters
+	Attending.Members("Sylvester") is sylvesters
 	Attending.Members("Attention").Last is "exact"
-	Attending.Members("RopeRotated") is RopeRotations and Attending.Members("RowModulated")(3) is "starts"
+	Attending.Members("RopeRotated") is ropeRotations and Attending.Members("RowModulated")(3) is "starts"
 	kind is "Softmax" then ("scores", "width") else Stored(Kinds.Index(kind))
 Marker(kind Text) Text
 	Attending.Marker("Products") is "@strict_gpu_products("
-	Attending.Members("Softmax") is ("scores", "width") and Multiplying.Detect(Sylvesters) is ""
+	Attending.Members("Softmax") is ("scores", "width") and Multiplying.Detect(sylvesters) is ""
 	Tensors(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(Convolutions) is "Convolution"
-	Tensors(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(Productions) is ""
+	Tensors(EmitFunction(List(TypeEntry), Multiplied, GpuLayerSamples.Summed)).Detect(productions) is ""
 	"@strict_gpu_" + kind.Lower + "("
 Used(program Text) Texts
 	Attending.Used("x @strict_gpu_products(y") is ("Products")
@@ -153,7 +153,7 @@ Locate(files Texts, name Text) Text
 			return value
 	""
 Declare(path Text) Texts slow
-	Attending.Declare("NeuralNetworks/Kernels/SituRotated.strict") is SituRotations
+	Attending.Declare("NeuralNetworks/Kernels/SituRotated.strict") is situRotations
 	for File(path).ReadLines
 		if value.StartsWith("has ")
 			value.Split(" ")(1)

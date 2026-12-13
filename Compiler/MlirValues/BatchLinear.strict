@@ -1,18 +1,18 @@
 has function EmitFunction
 has position Number
-constant ArithmeticKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
-constant AlignedKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
+constant arithmeticKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
+constant alignedKinds = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
 constant Defaults = ("    %linearBase = arith.constant true", "    %linearZero = arith.constant 0 : i64", "    %linearMask = arith.constant 3 : i64")
 constant Paired = BatchLinear(EmitFunction(LoopSamples.Paired, Float = "f32"), 2)
 constant Indexed = Paired.function.method.instructions.Slice(0, 4)
-constant NegativeIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "count"), InstructionEntry.Binary(InstructionType.Subtract, (1, 3, 4)), InstructionEntry.Binary(InstructionType.Modulo, (4, 3, 7)))
-constant NegativeReads = (InstructionEntry(InstructionType.IndexCall, "input", (2, 7, -1)), InstructionEntry(InstructionType.IndexCall, "input", (5, 7, -1)), InstructionEntry.Binary(InstructionType.Multiply, (2, 5, 6)))
-constant Negating = Indexed + NegativeIndex + NegativeReads + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
+constant negativeIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "count"), InstructionEntry.Binary(InstructionType.Subtract, (1, 3, 4)), InstructionEntry.Binary(InstructionType.Modulo, (4, 3, 7)))
+constant negativeReads = (InstructionEntry(InstructionType.IndexCall, "input", (2, 7, -1)), InstructionEntry(InstructionType.IndexCall, "input", (5, 7, -1)), InstructionEntry.Binary(InstructionType.Multiply, (2, 5, 6)))
+constant Negating = Indexed + negativeIndex + negativeReads + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
 constant Negative = BatchLinear(EmitFunction(Paired.function, method = MethodEntry(Paired.function.method, instructions = Negating)), 2)
-constant ScaledStep = (InstructionEntry.LoadNumber(3, 4), InstructionEntry.Binary(InstructionType.Divide, (1, 3, 4)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "step"))
-constant ScaledProduct = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "step"), InstructionEntry.Binary(InstructionType.Multiply, (4, 5, 6)))
-constant ScaledFloor = (InstructionEntry.Invoke(7, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 4), InstructionEntry.LoadNumber(2, -4))
-constant Scaling = Indexed + ScaledStep + ScaledProduct + ScaledFloor + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 9))
+constant scaledStep = (InstructionEntry.LoadNumber(3, 4), InstructionEntry.Binary(InstructionType.Divide, (1, 3, 4)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 3, "step"))
+constant scaledProduct = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "step"), InstructionEntry.Binary(InstructionType.Multiply, (4, 5, 6)))
+constant scaledFloor = (InstructionEntry.Invoke(7, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 4), InstructionEntry.LoadNumber(2, -4))
+constant Scaling = Indexed + scaledStep + scaledProduct + scaledFloor + (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 9))
 constant Scaled = BatchLinear(EmitFunction(Paired.function, method = MethodEntry(Paired.function.method, instructions = Scaling)), 2)
 IsLinear Boolean
 	BatchLinear(LoopSamples.Paired, 2).IsLinear is false
@@ -63,7 +63,7 @@ Arithmetic(at Number, entry InstructionEntry) Number
 	Scaled.Arithmetic(6, InstructionEntry.Binary(InstructionType.Add, (4, 0, 8))) is -1
 	Paired.Arithmetic(6, InstructionEntry.Binary(InstructionType.IndexCall, (3, 3, 4))) is -1
 	Paired.Arithmetic(6, InstructionEntry.Binary(InstructionType.Add, (3, 1, 4))) is 1
-	if entry.kind is not in ArithmeticKinds
+	if entry.kind is not in arithmeticKinds
 		return Number.NotFound
 	left = Slope(at, entry.payload(1))
 	right = Slope(at, entry.payload(2))
@@ -109,7 +109,7 @@ IsAlignedWritten(at Number) Boolean
 		return IsAlignedVariable(at, entry.texts(0))
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return IsAlignedConstant(at, entry)
-	if entry.kind is not in AlignedKinds
+	if entry.kind is not in alignedKinds
 		return false
 	left = IsAligned(at, entry.payload(1))
 	right = IsAligned(at, entry.payload(2))

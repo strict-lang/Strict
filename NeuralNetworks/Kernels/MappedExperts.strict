@@ -1,18 +1,18 @@
 has experts Experts
 has model Gguf
 has prefix Text
-constant Mixture = MappedExperts.Loaded(Gguf("NeuralNetworks/experts.gguf"), "blk.0.")
-constant Small = Mixture.model.Values("blk.0.ffn_gate_inp.weight").Slice(0, 256) * 0.02
+constant mixture = MappedExperts.Loaded(Gguf("NeuralNetworks/experts.gguf"), "blk.0.")
+constant Small = mixture.model.Values("blk.0.ffn_gate_inp.weight").Slice(0, 256) * 0.02
 Loaded(gguf Gguf, layer Text) MappedExperts slow
-	Mixture.experts.used is 2
-	Mixture.prefix is "blk.0."
+	mixture.experts.used is 2
+	mixture.prefix is "blk.0."
 	MappedExperts(Experts.Routed(gguf, layer), gguf, layer)
 Forward(input Numbers) Numbers
-	Mixture.Forward(Small)(5).IsNearlyEqual(0.0046048, 0.00005)
+	mixture.Forward(Small)(5).IsNearlyEqual(0.0046048, 0.00005)
 	scores = Batch(experts.router.weights, experts.router.biases).Sums(input)
 	chosen = Routing(experts.Select(scores), experts.router.weights.Length).Chosen(experts.used)
 	experts.Mix(scores, chosen, Outputs(chosen, input))
 Outputs(chosen Numbers, input Numbers) Numbers
-	Mixture.Outputs((1, 0), Small * 50)(261).IsNearlyEqual(12.111, 0.05)
-	Mixture.Outputs((1, 0, 0, 1), Small + Small).Length is 1024
+	mixture.Outputs((1, 0), Small * 50)(261).IsNearlyEqual(12.111, 0.05)
+	mixture.Outputs((1, 0, 0, 1), Small + Small).Length is 1024
 	model.ExpertOutputs(prefix, chosen, input)

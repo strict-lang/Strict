@@ -1,11 +1,11 @@
 has number
-constant FizzBuzzDivisor = 15
+constant fizzBuzzDivisor = 15
 Classify Text
 	FizzBuzz(3).Classify is "Fizz"
 	FizzBuzz(5).Classify is "Buzz"
 	FizzBuzz(15).Classify is "FizzBuzz"
 	FizzBuzz(7).Classify is "7"
-	if number % FizzBuzzDivisor is 0
+	if number % fizzBuzzDivisor is 0
 		return "FizzBuzz"
 	number % 3 is 0 then "Fizz" else number % 5 is 0 then "Buzz" else number to Text
 Run

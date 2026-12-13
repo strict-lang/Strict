@@ -4,7 +4,7 @@ constant Inside = "Any.strict/Inside.txt"
 constant Unwritten = Error("FileNotWritten: Any.strict/Inside.txt")
 constant Empty = "obj/output/Empty.txt"
 constant Held = "obj/output/Held.txt"
-constant Unheld = Error("FileNotReadable: obj/output/Held.txt")
+constant unheld = Error("FileNotReadable: obj/output/Held.txt")
 Lines Texts slow
 	File(Missing).ReadLines is Gone
 	File("Examples").ReadLines is Error("FileNotFound: Examples")
@@ -34,5 +34,5 @@ Pass(path Text) Number slow
 	MissingFiles.Pass(Missing) is Gone
 	Count(path) + 1
 Unreadable(path Text) Text slow
-	Process.OperatingSystem is not "Windows" or File(Held).IsLocked and MissingFiles.Unreadable(Held) is Unheld
+	Process.OperatingSystem is not "Windows" or File(Held).IsLocked and MissingFiles.Unreadable(Held) is unheld
 	File(path).ReadText

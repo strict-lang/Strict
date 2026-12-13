@@ -3,7 +3,7 @@ has symbols Numbers
 has table List(Symbol) = List(Symbol)
 constant Sample = Huffman.From((2, 1, 3, 3))
 constant Longest = Huffman((0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1), (5, 9)).Tabled
-constant CodeLengthCount = 16
+constant codeLengthCount = 16
 constant TableBits = 9
 From(lengths Numbers) Huffman
 	Huffman.From((2, 1, 3, 3)).symbols is (1, 0, 2, 3)
@@ -36,12 +36,12 @@ Counts(lengths Numbers) Numbers
 	Sample.Counts((2, 1, 3, 3)).Length is 16
 	Sample.Counts((2, 1, 3, 3)).Sum is 4
 	Sample.Counts((0, 2, 1)).First is 0
-	for CodeLengthCount
+	for codeLengthCount
 		index is 0 then 0 else lengths.Count(index)
 Sort(lengths Numbers) Numbers
 	Sample.Sort((2, 1, 3, 3)) is (1, 0, 2, 3)
 	Sample.Sort((0, 2, 0, 1)) is (3, 1)
-	for length, symbolLength in Range(1, CodeLengthCount), lengths
+	for length, symbolLength in Range(1, codeLengthCount), lengths
 		if symbolLength is length
 			index
 Decode(stream Inflate, position Number) Symbol

@@ -8,14 +8,14 @@ constant Indexing = (InstructionType.IndexCall, InstructionType.CheckError)
 constant Accumulating = (InstructionType.Multiply, InstructionType.Add, InstructionType.StoreRegisterToVariable, InstructionType.LoopEnd)
 constant Kinds = Loads + Indexing + Accumulating
 constant Types = " : (!llvm.ptr, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, i64, i64) -> f32"
-constant OffsetIndexing = (InstructionType.Add, InstructionType.IndexCall, InstructionType.CheckError)
-constant Offsets = Loads + OffsetIndexing + (InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister) + OffsetIndexing + Accumulating
+constant offsetIndexing = (InstructionType.Add, InstructionType.IndexCall, InstructionType.CheckError)
+constant Offsets = Loads + offsetIndexing + (InstructionType.LoadVariableToRegister, InstructionType.LoadVariableToRegister) + offsetIndexing + Accumulating
 constant Lanes = ", %lane, %lanes)"
-constant OffsetTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
-constant ProductAt = 12
-constant SumAt = 13
-constant StoreAt = 14
-constant SquareTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
+constant offsetTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
+constant productAt = 12
+constant sumAt = 13
+constant storeAt = 14
+constant squareTypes = " : (!llvm.ptr, !llvm.ptr, i64, i64, i64, i64, i64, i64) -> f32"
 IsDot Boolean
 	Summing.IsDot
 	DeviceDot(KernelSamples.DeviceSummed, 2).IsDot is false
@@ -53,12 +53,12 @@ IsShaped Boolean
 IsOffsetShaped Boolean
 	Squaring.IsOffsetShaped
 	instructions = function.method.instructions
-	product = instructions(at + ProductAt)
-	added = instructions(at + SumAt)
+	product = instructions(at + productAt)
+	added = instructions(at + sumAt)
 	reads = (instructions(at + 5).payload(0), instructions(at + 10).payload(0))
 	isRead = (product.payload(1), product.payload(2)) is reads
 	isSum = added.payload(1) is instructions(at + 1).payload(0) and added.payload(2) is product.payload(3)
-	store = instructions(at + StoreAt)
+	store = instructions(at + storeAt)
 	isStored = store.payload(0) is added.payload(3) and store.texts(0) is Sum
 	IsIndexed(at + 2) and IsIndexed(at + 7) and isRead and isSum and isStored
 IsIndexed(load Number) Boolean
@@ -107,7 +107,7 @@ OffsetEmitted Texts
 	counted = Whole("a", "%v_" + instructions(at + 2).texts(0)) + Whole("b", "%v_" + instructions(at + 7).texts(0))
 	first = Temp("xd") + ", " + Temp("xb") + ", " + Temp("xn") + ", " + Temp("ai") + ", "
 	second = Temp("yd") + ", " + Temp("yb") + ", " + Temp("yn") + ", " + Temp("bi") + ", " + Temp("ci") + Lanes
-	call = "    " + Temp("") + " = func.call @strict_device_offset_dots(%failed, " + first + second + OffsetTypes
+	call = "    " + Temp("") + " = func.call @strict_device_offset_dots(%failed, " + first + second + offsetTypes
 	parts + counted + Whole("c", "%r" + instructions(at).payload(0)) + call + Accumulated
 SquaredEmitted Texts
 	Squaring.SquaredEmitted(0) is "    %d2xd = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
@@ -118,7 +118,7 @@ SquaredEmitted Texts
 	parts = Parts("x", "%v_" + instructions(at + 5).texts(0))
 	counted = Whole("a", "%v_" + instructions(at + 2).texts(0)) + Whole("c", "%r" + instructions(at).payload(0))
 	first = Temp("xd") + ", " + Temp("xb") + ", " + Temp("xn") + ", "
-	operands = "%failed, " + first + Temp("ci") + ", " + Temp("ai") + Lanes + SquareTypes
+	operands = "%failed, " + first + Temp("ci") + ", " + Temp("ai") + Lanes + squareTypes
 	parts + counted + (List(Text) + ("    " + Temp("") + " = func.call @strict_device_squares(" + operands)) + Accumulated
 Operands Texts
 	Summing.Operands is ("input")
@@ -136,7 +136,7 @@ Whole(letter Text, slot Text) Texts
 	Squaring.OffsetEmitted(6) is "    %d2aif = llvm.load %v_start : !llvm.ptr -> f32"
 	Squaring.OffsetEmitted(23) is "    %d2bif = llvm.load %v_start : !llvm.ptr -> f32"
 	Squaring.OffsetEmitted(40) is "    %d2cif = llvm.load %r0 : !llvm.ptr -> f32"
-	Squaring.OffsetEmitted(57).EndsWith("%d2xn, %d2ai, %d2yd, %d2yb, %d2yn, %d2bi, %d2ci" + Lanes + OffsetTypes)
+	Squaring.OffsetEmitted(57).EndsWith("%d2xn, %d2ai, %d2yd, %d2yb, %d2yn, %d2bi, %d2ci" + Lanes + offsetTypes)
 	Squaring.SquaredEmitted(37).StartsWith("    %d2 = func.call @strict_device_squares(%failed")
 	Squaring.Whole("a", "%v_start").Last is "  ^d2aiwhole(%d2ai: i64):"
 	SlotPosition(ExactMath(function, at)).Position(slot, Temp(letter + "i"))

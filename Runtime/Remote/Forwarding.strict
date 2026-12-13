@@ -6,10 +6,10 @@ constant Sample = Forwarding("obj/output", Nowhere)
 constant Server = Resident("obj/output")
 constant Missing = Forwarding("obj/output/Missing", Nowhere)
 constant Dropped = -3
-constant NoPort = 0
-constant StartSeconds = 3
-constant NoInput = (" <NUL", " </dev/null")
-constant NoClaim = ""
+constant noPort = 0
+constant startSeconds = 3
+constant noInput = (" <NUL", " </dev/null")
+constant noClaim = ""
 constant Reading = "obj/output/Reading.strict"
 constant Calling = "obj/output/Calling.strict"
 constant Unserved = Error("NotServed")
@@ -17,10 +17,10 @@ constant Ended = Error("RequestEnded")
 constant Output = "/server.log"
 constant Errors = "/server.errors.log"
 constant Previous = "/server.previous"
-constant LogLimit = 10000000
+constant logLimit = 10000000
 constant Starting = "-NoProfile -Command Start-Process -FilePath cmd -ArgumentList '/c "
 constant Quote = "\\\""
-constant Finding = "-NoProfile -Command Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '"
+constant finding = "-NoProfile -Command Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq '"
 constant Serving = "' -and $_.CommandLine -like '* serve*' } | ForEach-Object { taskkill /F /T /PID $_.ProcessId }"
 constant Searching = "-c 'for found in $(pgrep -f \""
 constant Ending = " [s]erve\"); do pkill -KILL -P $found; kill -KILL $found; done'"
@@ -40,9 +40,9 @@ Slot(arguments Texts, slot Number) Number
 	if answer is not Unserved
 		return answer
 	next = Resident(root, ServerFamily(Resident.Variables).Name + (slot + 1))
-	if isFree and Port(server) is NoPort and slot + 1 < Resident.Servers and ServerStart(next).IsReady(0)
+	if isFree and Port(server) is noPort and slot + 1 < Resident.Servers and ServerStart(next).IsReady(0)
 		return Slot(arguments, slot + 1)
-	if Port(server) is NoPort or isFree is false and IsDead(port)
+	if Port(server) is noPort or isFree is false and IsDead(port)
 		started = Start(server, arguments)
 		return started is Unserved then Slot(arguments, slot + 1) else started
 	Slot(arguments, slot + 1)
@@ -50,7 +50,7 @@ Port(server Resident) Number
 	Missing.Port(Resident("obj/output/Missing")) is 0
 	stamp = File(server.Stamped)
 	stamped = stamp.Exists then stamp.ReadLines.First to Number else 0
-	stamped is Error then NoPort else stamped
+	stamped is Error then noPort else stamped
 IsDead(port Number) Boolean
 	Sample.IsDead(0)
 	socket = Socket.Connect("127.0.0.1", port)
@@ -70,10 +70,10 @@ ForwardAnswer(server Resident, port Number, arguments Texts) Number slow
 		return Unserved
 	claim = Claim(server, socket)
 	request = Resident.Request(Directory.Current, arguments, Resident.Variables, claim)
-	isGreeted = claim is not NoClaim and IsGreeted(socket)
+	isGreeted = claim is not noClaim and IsGreeted(socket)
 	code = isGreeted then Request(socket, request) else Unserved
 	Socket.Close(socket)
-	if code is Unserved and claim is not NoClaim
+	if code is Unserved and claim is not noClaim
 		ServerStart(server).Release(port, claim, isGreeted)
 	code is Dropped then Interrupt(server, port) else code
 Request(socket Number, request Text) Number
@@ -102,9 +102,9 @@ Killed Number
 		File(value).Delete
 	killed.exitCode
 Killing(executable Text, isWindows Boolean) Text
-	Forwarding.Killing("C:/a/strict.exe", true) is Finding + "C:\\a\\strict.exe" + Serving
+	Forwarding.Killing("C:/a/strict.exe", true) is finding + "C:\\a\\strict.exe" + Serving
 	Forwarding.Killing("/a/strict", false) is Searching + "/a/strict" + Ending
-	isWindows then Finding + executable.Replace("/", "\\") + Serving else Searching + executable + Ending
+	isWindows then finding + executable.Replace("/", "\\") + Serving else Searching + executable + Ending
 IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "format") is false
 	Sample.IsForwarded(("build", "a.strict")) or Process.Variable("STRICT_SERVER") is "0"
@@ -129,14 +129,14 @@ IsForwarded(arguments Texts) Boolean
 Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
 	isWindows = Process.OperatingSystem is "Windows"
-	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot) + NoInput(isWindows then 0 else 1)
+	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot) + noInput(isWindows then 0 else 1)
 	home = TypeSource.Absolute(root)
 	command = "/c \"cd /d \"" + home.Replace("/", "\\") + "\" && \"" + executable + "\"" + served + "\""
 	nohup = "-c \"cd '" + home + "' && nohup '" + executable + "'" + served + " &\""
 	if isWindows then Process.Find("cmd").Launch(command) is Error else Process.RunTool("sh", nohup).exitCode is not 0
 		logger.Log("strict server " + server.slot + " did not start: " + executable + served)
 		return Unserved
-	ServerStart(server).IsReady(StartSeconds) then ForwardAnswer(server, Port(server), arguments) else Unserved
+	ServerStart(server).IsReady(startSeconds) then ForwardAnswer(server, Port(server), arguments) else Unserved
 Log(objects Text, isWindows Boolean, slot Text) Text
 	Sample.Log("Compiler", true, "").EndsWith(" 2>>\"Compiler/server.errors.log\"")
 	Sample.Log("Compiler", false, "2") is " >>'Compiler/server2.log' 2>>'Compiler/server2.errors.log'"
@@ -155,7 +155,7 @@ Keep(objects Text, log Text)
 	Missing.Keep("obj/output", Output) is not Error
 	File("obj/output/server.log").Exists
 	current = File(objects + log)
-	if (current.Exists then current.Length > LogLimit else false) is false
+	if (current.Exists then current.Length > logLimit else false) is false
 		return
 	previous = objects + log.Replace("/server", Previous)
 	File(previous).Delete
@@ -164,9 +164,9 @@ Claim(server Resident, socket Number) Text
 	Sample.Claim(Server, 0) is ""
 	port = Socket.Port(socket)
 	if port is Error
-		return NoClaim
+		return noClaim
 	File(server.Freed).Rename(server.Freed + "." + port)
-	File(server.Freed + "." + port).Exists then port to Text else NoClaim
+	File(server.Freed + "." + port).Exists then port to Text else noClaim
 IsGreeted(socket Number) Boolean
 	Sample.IsGreeted(0) is false
 	waited = Socket.Waiting(socket, Resident.GreetingSeconds)

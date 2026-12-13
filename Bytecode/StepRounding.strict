@@ -1,6 +1,6 @@
 has values ValueCodegen
 constant Plain = StepRounding(ValueCodegen.Plain)
-constant OwnStepped = Node(NodeKind.MethodCall, "Stepped", (Node(NodeKind.Call, "Greet"), Node(NodeKind.Number, "2")))
+constant ownStepped = Node(NodeKind.MethodCall, "Stepped", (Node(NodeKind.Call, "Greet"), Node(NodeKind.Number, "2")))
 constant Price = Node(NodeKind.Identifier, "price")
 constant Types = KnownTypes(
 	"Greeter",
@@ -12,7 +12,7 @@ constant Types = KnownTypes(
 	)
 )
 constant Stepping = StepRounding(ValueCodegen(TypeInference(Types, CallTarget.NoScopes), Plain.values.methods, CallTarget.Plain))
-constant InGreet = CodeBlock(List(InstructionEntry), 0, 0, Scope((CodeBlock.ErrorMarker, "price"), ("Greet", "Number")))
+constant inGreet = CodeBlock(List(InstructionEntry), 0, 0, Scope((CodeBlock.ErrorMarker, "price"), ("Greet", "Number")))
 constant Amount = Node(NodeKind.Identifier, "amount")
 constant Named = Node(NodeKind.Reassignment, "", (Amount, One))
 constant One = ValueCodegen.One
@@ -22,7 +22,7 @@ constant NewGreeter = ValueCodegen.NewGreeter
 Round(node Node, block CodeBlock) Node
 	Plain.Round(Price, CodeBlock.Empty) is Price
 	Plain.Round(Plain.Wrap(Price, "0.01"), CodeBlock.Empty) to Text is "price.Stepped(0.01)"
-	Stepping.Round(Node(NodeKind.Reassignment, "x", (Price, Price)), InGreet).children(1) is Plain.Wrap(Price, "0.01")
+	Stepping.Round(Node(NodeKind.Reassignment, "x", (Price, Price)), inGreet).children(1) is Plain.Wrap(Price, "0.01")
 	mutable children = List(Mutable(Node))
 	for node.children
 		isKept = index is 0 and (node.Kind is NodeKind.Reassignment or node.text is "Stepped")
@@ -51,8 +51,8 @@ Read(node Node, block CodeBlock) Node
 	Stepping.Read(Node(NodeKind.MethodCall, "price", Hi), Empty).text is "price"
 	Stepping.Read(Node(NodeKind.Identifier, "price", One), Empty).children(0).children(0) is One
 	Stepping.Read(Node(NodeKind.Call, "Greet", (One, One)), Empty).children is (Plain.Wrap(One, "0.5 Floor"), One)
-	Stepping.Round(Plain.Wrap(Price, "0.01"), InGreet) is Plain.Wrap(Price, "0.01")
-	Stepping.Round(Node(NodeKind.Binary, ">", (Price, One)), InGreet).children(1) is Plain.Wrap(One, "0.01")
+	Stepping.Round(Plain.Wrap(Price, "0.01"), inGreet) is Plain.Wrap(Price, "0.01")
+	Stepping.Round(Node(NodeKind.Binary, ">", (Price, One)), inGreet).children(1) is Plain.Wrap(One, "0.01")
 	Stepping.StepOf(Node(NodeKind.Member, "price", Hi), Empty) is ""
 	owner = node.Kind is NodeKind.Identifier then values.target.TypeName else values.Owner(node, block)
 	call = node.Kind is in (NodeKind.Call, NodeKind.MethodCall) then Arguments(node, block) else node
@@ -76,8 +76,8 @@ Parameters(owner Text, method Text) Texts
 	Stepping.Parameters("Greeter", "Run") is ("price", "amount")
 	Stepping.values.inference.types is Types and Stepping.values.methods is ValueCodegen.Plain.methods
 	Plain.Wrap(Node(NodeKind.MethodCall, "Greet"), "1").text is "Stepped"
-	Stepping.Round(Node(NodeKind.Binary, "+", (Price, One)), InGreet).children is (Plain.Wrap(Price, "0.01"), One)
-	Stepping.Round(Node(NodeKind.List, Keyword.Is, (Price, One)), InGreet).children(1) is One
+	Stepping.Round(Node(NodeKind.Binary, "+", (Price, One)), inGreet).children is (Plain.Wrap(Price, "0.01"), One)
+	Stepping.Round(Node(NodeKind.List, Keyword.Is, (Price, One)), inGreet).children(1) is One
 	Stepping.Arguments(Node(NodeKind.Call, "Greeter", (Hi, One)), Empty).children(1) is Plain.Wrap(One, "0.01")
 	Stepping.Arguments(Node("MethodCall", "Greet", (NewGreeter, One)), Empty).children(1).Kind is "MethodCall"
 	Stepping.Arguments(Node(NodeKind.MethodCall, "price", (NewGreeter, One)), Empty).children(0) is NewGreeter
@@ -125,7 +125,7 @@ Compare(node Node, block CodeBlock) Node
 	Node(node.Kind, node.text, (Wrap(node.children(0), step), Wrap(node.children(1), step)), node.line)
 StepOf(node Node, block CodeBlock) Text
 	Plain.StepOf(Node(NodeKind.Number, "1"), CodeBlock.Empty) is ""
-	Plain.StepOf(OwnStepped, CodeBlock.Empty) is ""
+	Plain.StepOf(ownStepped, CodeBlock.Empty) is ""
 	isStepped = node.Kind is NodeKind.MethodCall and node.text is "Stepped"
 	if isStepped then values.TypeOf(node.children(0), block) is "Number" else false
 		return node.children(1).text
@@ -141,9 +141,9 @@ Finest(first Text, second Text) Text
 	Plain.Finest("0.01", "0.001") is "0.001"
 	Plain.Finest("0.5", "") is "0.5"
 	Plain.Finest("0.001", "0.01") is "0.001"
-	Stepping.StepOf(Amount, InGreet) is "0.5"
+	Stepping.StepOf(Amount, inGreet) is "0.5"
 	Stepping.Arguments(Node(NodeKind.MethodCall, "Run", (NewGreeter, One, One, One)), Empty).children(3) is One
-	Stepping.StepOf(Node(NodeKind.Call, "amount"), InGreet) is ""
+	Stepping.StepOf(Node(NodeKind.Call, "amount"), inGreet) is ""
 	Stepping.StepOf(Node(NodeKind.Call, "+", (Price, Price)), Empty) is ""
 	Stepping.StepOf(Node(NodeKind.Binary, "+", (Price, One)), Empty) is "0.01"
 	if first is "" or second is ""

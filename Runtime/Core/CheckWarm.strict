@@ -1,10 +1,10 @@
 has logger
 constant Folder = CheckServer.Folder + "/Warm"
-constant ValueOne = ("Value Number", "	1")
-constant ValueTwo = ("Value Number", "	2")
-constant DualLines = ("Good Number", "	Dual.Good is 1", "	1", "Bad Number", "	Dual.Bad is 1", "	2")
-constant PolicyHead = ("has logger", "Fast Number", "	Policy.Fast is 1", "	1")
-constant PolicyTail = ("Manual Number slow", "	Policy.Manual is 1", "	logger.Log(\"slow ran\")", "	1")
+constant valueOne = ("Value Number", "	1")
+constant valueTwo = ("Value Number", "	2")
+constant dualLines = ("Good Number", "	Dual.Good is 1", "	1", "Bad Number", "	Dual.Bad is 1", "	2")
+constant policyHead = ("has logger", "Fast Number", "	Policy.Fast is 1", "	1")
+constant policyTail = ("Manual Number slow", "	Policy.Manual is 1", "	logger.Log(\"slow ran\")", "	1")
 CheckAll slow
 	Directory.Create(Folder + "/SetPkg")
 	CheckShownSource
@@ -12,7 +12,7 @@ CheckAll slow
 	CheckSelections
 	CheckSameFolders
 CheckShownSource slow
-	Write(Folder + "/Helper.strict", ValueOne)
+	Write(Folder + "/Helper.strict", valueOne)
 	Write(Folder + "/Caller.strict", ("Check Number", "	Caller.Check is 1", "	Helper.Value"))
 	CheckTests.CheckPass(Show(Folder + "/Caller.strict"), "Test passed:", "ShownSourceWarm")
 	Process.Wait(CheckServer.Settling)
@@ -21,11 +21,11 @@ CheckShownSource slow
 	Write(Folder + "/Caller.strict", ("Check Number", "	Caller.Check is 1", "	Helper.Value"))
 	CheckTests.CheckPass(Show(Folder + "/Caller.strict"), "Test passed:", "ShownSourceRestored")
 	Process.Wait(CheckServer.Settling)
-	Write(Folder + "/Helper.strict", ValueTwo)
+	Write(Folder + "/Helper.strict", valueTwo)
 	CheckTests.CheckFail(Show(Folder + "/Caller.strict"), "1 tests failed", "ShownChangedSibling")
 CheckShownSet slow
 	pkg = Folder + "/SetPkg"
-	Write(pkg + "/Shadow.strict", ValueOne)
+	Write(pkg + "/Shadow.strict", valueOne)
 	uses = pkg + "/UsesShadow.strict"
 	Write(uses, ("Check Number", "	UsesShadow.Check is 1", "	Shadow.Value"))
 	CheckTests.CheckPass(Show(uses), "Test passed:", "ShownSetWarm")
@@ -41,12 +41,12 @@ CheckDeletedFile(pkg Text, uses Text) slow
 	File(pkg + "/Shadow.strict").Delete
 	CheckTests.CheckFail(Show(uses), "", "ShownDeletedFile")
 CheckSelections slow
-	Write(Folder + "/Dual.strict", DualLines)
+	Write(Folder + "/Dual.strict", dualLines)
 	good = CheckTests.RunTests("test " + Folder + "/Dual.strict Good", CheckServer.Served)
 	CheckTests.CheckPass(good, "All tests passed", "SelectGood")
 	CheckTests.CheckFail(Show(Folder + "/Dual.strict"), "1 tests failed", "SelectShownAfterGood")
 	policy = Folder + "/Policy.strict"
-	Write(policy, PolicyHead + PolicyTail)
+	Write(policy, policyHead + policyTail)
 	CheckWithoutSlow(CheckTests.RunTests("test " + policy + " unit", CheckServer.Served), "UnitFirst")
 	CheckTests.CheckPass(Show(policy), "slow ran", "ShownAfterUnit")
 	CheckWithoutSlow(CheckTests.RunTests("test " + policy + " unit", CheckServer.Served), "UnitAfterShown")

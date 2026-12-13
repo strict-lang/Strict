@@ -1,7 +1,7 @@
 has folder Text
 constant Wide = TypeCodegen("Strict/Summed", ("Sum(numbers Numbers) Number", "\tmutable total = 0", "\tfor numbers", "\t\ttotal = total + value", "\ttotal"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (numbers)" + NarrowLoop.Advice
-constant Loose = "B.strict:line 3: Hint: x"
+constant loose = "B.strict:line 3: Hint: x"
 constant Kept = "/obj/Strict.hints"
 constant Hinting = "obj/output/Hinting"
 constant Here = LoopHints(".")
@@ -58,7 +58,7 @@ Load(file BinaryFile, bytes Bytes) List(TypeEntry) slow
 	isLinked = IsOverInstances(own) or Among(List(TypeEntry) + own).Length > 0
 	isLinked then file.Types(file.Unpack(bytes)) else List(TypeEntry) + own
 Place(path Text, hints Texts) Texts
-	LoopHints(".").Place("a/B.strict", List(Text) + Loose) is List(Text) + ("a/" + Loose)
+	LoopHints(".").Place("a/B.strict", List(Text) + loose) is List(Text) + ("a/" + loose)
 	LoopHints(".").Place("a/B.strict", List(Text)).Length is 0
 	for hints
 		path + value.Substring(value.IndexOf(":line "))

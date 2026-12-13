@@ -2,10 +2,10 @@ has lines Texts
 has folder = ""
 constant Blurring = Unswitching(Callees.Sums, "ImageProcessing")
 constant Blurred = Blurring.Lines
-constant Hoisting = Blurring.Hoist(2)
+constant hoisting = Blurring.Hoist(2)
 constant Nested = Callees.Sums.Slice(0, 3)
 constant Checked = "\t\t\tif bitmap.IsInside(pixel, x, y)"
-constant LoopVariables = ("value", "outer", "index")
+constant loopVariables = ("value", "outer", "index")
 constant Single = Unswitching(("Run", "\tfor Range(-1, 2)", "\t\tif f(value, outer)"), "")
 constant Moving = Unswitching(Nested + "\t\tif bitmap.IsInside(pixel, x, y)" + "\t\t\tpixel = pixel + 1", "ImageProcessing")
 constant Mixed = Unswitching(("Sums(bitmap Bitmap, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in 3, Range(-1, 2)", "\t\tif bitmap.IsInside(pixel, x, 0)", "\t\t\tsum = sum + 1", "\tsum"), "ImageProcessing")
@@ -32,9 +32,9 @@ Find(start Number) Number
 	Number.NotFound
 Hoist(at Number) Texts
 	Blurring.Hoist(2).Length is 7
-	Hoisting(0).StartsWith("\tif bitmap.IsInside(pixel, -1, -1) and ") and Hoisting(3) is "\telse"
-	Hoisting(2).StartsWith("\t\t\tsum = sum + ")
-	Hoisting(1) is "\t\tfor y, x in Range(-1, 2), Range(-1, 2)"
+	hoisting(0).StartsWith("\tif bitmap.IsInside(pixel, -1, -1) and ") and hoisting(3) is "\telse"
+	hoisting(2).StartsWith("\t\t\tsum = sum + ")
+	hoisting(1) is "\t\tfor y, x in Range(-1, 2), Range(-1, 2)"
 	tabs = lines(at).Substring(0, BodyParser.Indent(lines(at)))
 	end = Callees(lines, folder).BlockEnd(at)
 	corners = Text.Combine(Corners(Unswitching(lines, folder), at).Calls, " and ")
@@ -89,7 +89,7 @@ Names(at Number) Texts
 	parser = StatementParser(Tokenizer(at < lines.Length then lines(at).TrimStart else "").Tokens)
 	names = parser.IsNamed then parser.IteratorNames else List(Text) + "value"
 	iterables = Iterables(at)
-	isFree = Monotone(names + LoopVariables).Mentions(Tokenizer(Text.Combine(iterables)).Tokens) is false
+	isFree = Monotone(names + loopVariables).Mentions(Tokenizer(Text.Combine(iterables)).Tokens) is false
 	iterables.Length is names.Length and isFree then names else List(Text)
 Iterables(at Number) Texts
 	Blurring.Iterables(2) is ("Range(-1, 2)", "Range(-1, 2)")
@@ -163,7 +163,7 @@ Bound(at Number, parameters Texts) Texts
 	Blurring.Bound(3, ("pixel", "x", "y")).Length is 0
 	Single.Bound(1, ("a", "b")).Length is 0
 	names = LoopNames(at)
-	variables = Monotone(Names(at) + LoopVariables)
+	variables = Monotone(Names(at) + loopVariables)
 	mutable bound = List(Mutable(Text))
 	for Arguments(at)
 		if value is in names

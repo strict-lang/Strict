@@ -54,7 +54,7 @@ Used(type Text, statements ScopedStatements, lines Texts, header Number) Texts
 	last = FileCheck.LastLine(lines, header)
 	mutable keys = List(Mutable(Text))
 	for statements
-		if value.line > header and value.line <= last and Duplicates.IsTest(lines(value.line).Trim) is false
+		if value.line > header and value.line <= last and Duplicates.IsTest(lines(value.line).Trim, lines) is false
 			keys = keys + SureCalls(inference).Calls(type, value.statement, value.scope)
 	keys
 IsKept(lines Texts, header Number) Boolean
@@ -63,7 +63,7 @@ IsKept(lines Texts, header Number) Boolean
 	SureMethods.IsKept(("Parsed Number", "\tname to Number"), 0) is false
 	SureMethods.IsKept(("Added(other Numbers) Numbers", "\t(1) + (\"Hi\") is Error", "\tother"), 0) is false
 	body = Duplicates.Implementation(lines, header)
-	Fails(body) is false and HasBody(body) and IsTestedFailing(lines, header) is false
+	Fails(body) is false and HasBody(body, lines) and IsTestedFailing(lines, header) is false
 IsTestedFailing(lines Texts, header Number) Boolean
 	SureMethods.IsTestedFailing(("A Number", "\tA is Error", "\t1", "B", "\tB is Error"), 0)
 	SureMethods.IsTestedFailing(("A Number", "\tA is not Error", "\t1", "B", "\tB is Error"), 0) is false
@@ -106,12 +106,12 @@ Accepts(calls Texts, sure Texts) Boolean
 		if value is not in sure
 			return false
 	true
-HasBody(body Text) Boolean
-	SureMethods.HasBody("low + high")
-	SureMethods.HasBody("Next is 1") is false
-	SureMethods.HasBody("") is false
+HasBody(body Text, lines Texts) Boolean
+	SureMethods.HasBody("low + high", List(Text))
+	SureMethods.HasBody("Next is 1", List(Text)) is false
+	SureMethods.HasBody("", List(Text)) is false
 	for body.Split("\n")
-		if value is not "" and Duplicates.IsTest(value) is false
+		if value is not "" and Duplicates.IsTest(value, lines) is false
 			return true
 	false
 IsBaseFolder(folder Text, root Text) Boolean

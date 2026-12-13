@@ -5,7 +5,7 @@ constant Double = TypeOps("f64")
 constant Single = TypeOps("f32")
 constant Parts = ("_d", "_n", "_b")
 constant Types = ("!llvm.ptr", "i64", "i64")
-constant PowerCall = "@strict_device_powers(%failed, %a, %b) : (!llvm.ptr, f32, f32) -> f32"
+constant powerCall = "@strict_device_powers(%failed, %a, %b) : (!llvm.ptr, f32, f32) -> f32"
 constant Elements = " : (!llvm.ptr, i64, i64, i64) -> "
 constant Ending = ("    cf.br ^exit", "  ^exit:", "    llvm.return", "  }")
 Load(target Text, slot Text) Text
@@ -47,7 +47,7 @@ Number(target Text, hex Text) Texts
 		return List(Text) + Constant(target, hex)
 	(Double.Constant(target + "w", hex), "    " + target + " = arith.truncf " + target + "w : f64 to " + type)
 Operate(result Text, kind Number, operands Text) Text
-	Single.Operate("%c", InstructionType.Power, "%a, %b").EndsWith(PowerCall)
+	Single.Operate("%c", InstructionType.Power, "%a, %b").EndsWith(powerCall)
 	Double.Operate("%c", InstructionType.Modulo, "%a, %b") is "    %c = arith.remf %a, %b : f64"
 	Double.Operate("%c", InstructionType.Add, "%a, %b") is "    %c = arith.addf %a, %b : f64"
 	power = " = func.call @strict_device_power" + Suffix + "(%failed, " + operands + ") : (!llvm.ptr, "
