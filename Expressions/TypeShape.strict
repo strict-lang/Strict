@@ -163,9 +163,10 @@ ConstantScope Scope
 	Defaults(lines).ConstantScope(MembersEnd)
 UsedTypes Texts
 	Measured.UsedTypes is ("Vector2")
+	TypeShape("constant A = \"\"\"", "\tSome Words\"\"\"").UsedTypes.Length is 0
 	mutable own = MemberScope.names + MethodScope.names
 	mutable used = List(Mutable(Text))
-	for lines
+	for ConstantLines(lines).Flat
 		trimmed = value.Trim
 		if trimmed.StartsWith("constant ")
 			own = own + Tokenizer(trimmed).Tokens(1)

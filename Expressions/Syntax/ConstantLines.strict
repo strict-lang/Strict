@@ -1,0 +1,81 @@
+has lines Texts
+constant Quotes = "\"\"\""
+constant Splice = "+ \"\"\""
+constant Called = ConstantLines(("constant Pairing = Purity(", "\tEmit(", "\t\t\"Paired\",", "\t\t2", "\t),", "\t3", ")", "Run"))
+constant Texted = ConstantLines(("constant Launch = \"\"\"", "\t  %a = 1", "\t  %b = \"\"\" + Running + \"\"\"", "\t^end:\"\"\"", "Run"))
+End(start Number) Number
+	Called.End(0) is 6 and Texted.End(0) is 3
+	Called.End(7) is 7 and ConstantLines(("constant A = 1", "Run")).End(0) is 0
+	if IsStart(lines(start)) is false
+		return start
+	if lines(start).EndsWith(Quotes)
+		return TextEnd(start)
+	mutable depth = 0
+	for Range(start, lines.Length)
+		depth = depth + Depth(lines(value))
+		if depth is 0
+			return value
+	lines.Length - 1
+IsStart(line Text) Boolean
+	Called.IsStart("constant Pairing = Purity(") and Called.IsStart("constant A = \"\"\"")
+	Called.IsStart("\tconstant Pairing = Purity(") is false
+	Called.IsStart("constant A = B(1)") is false and Called.IsStart("\tPlay(") is false
+	line.StartsWith("constant ") and (line.EndsWith(Quotes) or line.EndsWith("("))
+TextEnd(start Number) Number
+	Texted.TextEnd(0) is 3 and ConstantLines(List(Text) + "constant A = \"\"\"").TextEnd(0) is 0
+	for Range(start + 1, lines.Length)
+		if lines(value).EndsWith(Quotes) and lines(value).EndsWith(Splice) is false
+			return value
+	lines.Length - 1
+Depth(line Text) Number
+	Called.Depth("constant Pairing = Purity(") is 1 and Called.Depth("\t),") is -1
+	Called.Depth("\t\"(\" + A(1)") is 0
+	mutable depth = 0
+	for Tokenizer(line).Tokens
+		depth = depth + (value is "(" then 1 else value is ")" then -1 else 0)
+	depth
+Join(start Number) Text
+	Called.Join(0) is "constant Pairing = Purity(Emit(\"Paired\", 2), 3)"
+	Texted.Join(0) is "constant Launch = \"  %a = 1\\n  %b = \" + Running + \"\\n^end:\""
+	Called.Join(7) is "Run"
+	end = End(start)
+	if end is start
+		return lines(start)
+	if lines(start).EndsWith(Quotes)
+		return lines(start).Substring(0, lines(start).Length - Quotes.Length) + "\"" + TextBody(start, end) + "\""
+	mutable joined = lines(start)
+	for Range(start + 1, end + 1)
+		piece = lines(value).Trim
+		joined = joined + (joined.EndsWith("(") or piece.StartsWith(")") then "" else " ") + piece
+	joined
+TextBody(start Number, end Number) Text
+	Texted.TextBody(0, 3) is "  %a = 1\\n  %b = \" + Running + \"\\n^end:"
+	indent = lines(start).Length - lines(start).Trim.Length
+	mutable body = ""
+	for Range(start + 1, end + 1)
+		body = body + Piece(lines(value).Substring(indent + 1), value is end)
+	body
+Piece(content Text, isLast Boolean) Text
+	Texted.Piece("a\"b", false) is "a\\\"b\\n" and Texted.Piece("end\"\"\"", true) is "end"
+	Texted.Piece("x \"\"\" + Run + \"\"\"", false) is "x \" + Run + \"\\n"
+	if isLast
+		return Escape(content.Substring(0, content.Length - Quotes.Length))
+	if content.EndsWith(Splice) is false
+		return Escape(content) + "\\n"
+	quote = content.IndexOf(Quotes)
+	spliced = content.Substring(quote + Splice.Length + 1, content.Length - quote - 2 * Splice.Length - 2)
+	Escape(content.Substring(0, quote)) + "\" + " + spliced + " + \"\\n"
+Escape(text Text) Text
+	Texted.Escape("a\\b\"c") is "a\\\\b\\\"c"
+	text.Replace("\\", "\\\\").Replace("\"", "\\\"")
+Flat Texts
+	Called.Flat.Length is 8 and Called.Flat(3) is Called.Join(0) and Called.Flat(7) is "Run"
+	mutable flat = List(Mutable(Text))
+	mutable end = -1
+	mutable joined = ""
+	for lines
+		if index > end
+			end = End(index)
+			joined = Join(index)
+		flat.Add(joined)
+	flat

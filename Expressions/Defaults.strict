@@ -90,9 +90,11 @@ ConstantScope(end Number) Scope
 	Scope(names, values)
 Constants(end Number) Texts
 	Defaults(("has a Number", "constant A", "constant B")).Constants(2) is ("constant A")
+	Defaults(ConstantLines.Called.lines).Constants(8).First is "constant Pairing = Purity(Emit(\"Paired\", 2), 3)"
+	constants = ConstantLines(lines)
 	for lines.Slice(0, end)
 		if value.StartsWith("constant ")
-			value
+			constants.Join(index)
 ConstantAt(line Text, next Number) Text
 	Defaults(List(Text)).ConstantAt("constant A", 3) is "3"
 	Defaults(List(Text)).ConstantAt("constant A = ", 3) is ""

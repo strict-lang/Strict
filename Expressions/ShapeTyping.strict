@@ -32,7 +32,8 @@ InferTypes(shape TypeShape, scope Scope, typeName Text) Scope
 	result
 TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
 	Counting.TypedLine(Twice, KnownTypes.NoMembers, 0, "Count").TypeOf("Twice") is "Number"
-	line = shape.lines(position)
+	Counting.TypedLine(TypeShape("constant L = \"\"\"", "\ta\"\"\""), KnownTypes.NoMembers, 0, "C").TypeOf("L") is ""
+	line = ConstantLines(shape.lines).Join(position)
 	if line.StartsWith("constant ")
 		tokens = Tokenizer(line).Tokens
 		return Refine(scope, tokens(1), 0, ChainType(tokens, typeName, scope, List(Text) + (typeName + "." + tokens(1))))
