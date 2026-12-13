@@ -51,3 +51,16 @@ FindRenamed(names Texts, positions Numbers, renamed Texts) Numbers
 	for positions
 		if names(value) is not renamed(index)
 			index
+Each(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text, Number)) List(TypeInference)
+	Sample.Each(Trials, List(Text), Inferred, Dictionary(Text, Number)) is (Inferred, Inferred, Inferred)
+	Sample.Each(List(Text) + Trials(1), Swapped, Inferred, Dictionary(Text, Number)).Length is 1
+	disk = InferenceDisk(root)
+	mutable byKey = Dictionary(Text, TypeInference)
+	mutable found = List(Mutable(TypeInference))
+	for sources
+		chosen = files.Length is 0 then files else disk.ChosenFiles(value, files)
+		key = chosen is files then "" else disk.CachePath(chosen)
+		if key is not "" and key is not in byKey
+			byKey(key) = Load(chosen, files, inference, stamps)
+		found.Add(key is "" then inference else byKey(key))
+	found
