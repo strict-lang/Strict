@@ -38,8 +38,7 @@ Call(node Node, call Node, block CodeBlock) CodeBlock
 	ChangedInstance(Ticking.Generator, "Size").Call(OwnSize, OwnSize, InNext).instructions(4).texts is ("#this")
 	changing = Changes(values.target.shape.lines).Methods
 	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
-	isChanged = method is in changing or isCaller
-	isOwn = call.Kind is in ("Identifier", "Call") and isChanged
+	isOwn = call.Kind is in ("Identifier", "Call") and (method is in changing or isCaller)
 	current = isOwn then values.Expression(Instance, block).Stored("#this") else block
 	Back(call, values.Invoke(call, current, -1, values.TypeOf(node, block)), current)
 Back(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
