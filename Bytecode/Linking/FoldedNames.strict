@@ -42,10 +42,5 @@ Head(file Text) Texts
 	cached = Memo.Texts(file, Kind)
 	if cached.Length > 0
 		return cached - ""
-	found = Mentions(Unindent(File(file).Exists then File(file).ReadLines else List(Text))).Types
+	found = Mentions(ConstantLines(File(file).Exists then File(file).ReadLines else List(Text)).Unindented).Types
 	Memo.Keep(file, Kind, List(Text) + "" + found) - ""
-Unindent(lines Texts) Texts
-	FoldedNames.Unindent(("has a", "Run", "	1", "constant B = 2")) is ("has a", "Run", "constant B = 2")
-	for lines
-		if value.StartsWith("	") is false
-			value

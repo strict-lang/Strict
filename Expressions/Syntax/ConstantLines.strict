@@ -82,3 +82,10 @@ Flat Texts
 			joined = Join(index)
 		flat.Add(joined)
 	flat
+Unindented Texts
+	ConstantLines(("has a", "Run", "\t1", "constant B = 2")).Unindented is ("has a", "Run", "constant B = 2")
+	ConstantLines(("constant B = (", "\t1", ")", "Run")).Unindented is ("constant B = (1)", "Run")
+	flat = Flat
+	for lines
+		if value.StartsWith("\t") is false and value.StartsWith(")") is false
+			flat(index)

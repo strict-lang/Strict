@@ -60,12 +60,7 @@ Signature(lines Texts) Text
 	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Text", "\t\"1\""))
 	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Number", "\t1", "Extra Number", "\t5"))
 	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods
-	Text.Combine(Unindent(lines) + marks, "\n")
-Unindent(lines Texts) Texts
-	Empty.Unindent(("Run", "\t1")) is ("Run")
-	for lines
-		if value.StartsWith("\t") is false
-			value
+	Text.Combine(ConstantLines(lines).Unindented + marks, "\n")
 Mentioned(files Texts, at Number) KeptInference
 	Writing.base.files is Pair and Writing.stamps.Length is 1
 	shapes = Phases.Shapes(files)
