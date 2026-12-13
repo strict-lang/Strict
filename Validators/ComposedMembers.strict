@@ -32,7 +32,7 @@ NodeIssues(node Node, scope Scope, line Number, target CallTarget) List(Validati
 	if composed is not ""
 		issues.Add(ValidationIssue(Rule, composed, line))
 	for node.children
-		if value.Kind is not "Body"
+		if value.Kind is not NodeKind.Body
 			issues = issues + NodeIssues(value, scope, line, target)
 	issues
 Compose(node Node, scope Scope, target CallTarget) Text
@@ -43,7 +43,7 @@ Compose(node Node, scope Scope, target CallTarget) Text
 	if node.Kind is not in ("Member", "MethodCall") or node.children(0).Kind is not in ("Member", "Identifier")
 		return ""
 	held = node.children(0)
-	owner = held.Kind is "Member" then inference.TypeOf(held.children(0), scope, scope) else typeName
+	owner = held.Kind is NodeKind.Member then inference.TypeOf(held.children(0), scope, scope) else typeName
 	Write(held, node.text, owner, target)
 Write(held Node, name Text, owner Text, target CallTarget) Text
 	Sample.Write(FileCheck.Parse("area.Size"), "Height", "Box", Boxing) is "area.Size.Height, write area.Height"
@@ -51,14 +51,14 @@ Write(held Node, name Text, owner Text, target CallTarget) Text
 	Areas.Write(FileCheck.Parse("Area"), "Width", "Box", Area) is ""
 	if inference.types.MembersOf(owner).TypeOf(held.text) is not held.text or IsStaticCall(held, name, target)
 		return ""
-	direct = held.Kind is "Member" then held.children(0) to Text + "." + name else name
+	direct = held.Kind is NodeKind.Member then held.children(0) to Text + "." + name else name
 	target.Holding(owner, name) is held.text then held to Text + "." + name + ", write " + direct else ""
 IsStaticCall(held Node, name Text, target CallTarget) Boolean
 	Sample.IsStaticCall(FileCheck.Parse("Size"), "Area", Boxing) is false
-	Sample.IsStaticCall(Node("Type", "Size"), "Area", Boxing)
-	if held.Kind is "Type"
+	Sample.IsStaticCall(Node(NodeKind.Type, "Size"), "Area", Boxing)
+	if held.Kind is NodeKind.Type
 		return true
-	if held.Kind is not "Identifier"
+	if held.Kind is not NodeKind.Identifier
 		return false
 	if inference.ConstantOf(held.text, name) is not ""
 		return true

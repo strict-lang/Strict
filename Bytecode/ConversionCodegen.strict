@@ -2,10 +2,10 @@ has values ValueCodegen
 constant Plain = ConversionCodegen(ValueCodegen.Plain)
 constant ColorTypes = TypeInference.Colors.types
 constant Colored = ConversionCodegen(ValueCodegen(TypeInference(ColorTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
-constant NewColorValue = Node("Call", "ColorValue", ValueCodegen.One)
-constant NewColor = Node("Call", "Color", ValueCodegen.One)
-constant Pixels = Node("Identifier", "pixels")
-constant Repainted = Node("Call", "Greeter", (Pixels, Node("Reassignment", "", (Node("Identifier", "c"), NewColorValue))))
+constant NewColorValue = Node(NodeKind.Call, "ColorValue", ValueCodegen.One)
+constant NewColor = Node(NodeKind.Call, "Color", ValueCodegen.One)
+constant Pixels = Node(NodeKind.Identifier, "pixels")
+constant Repainted = Node(NodeKind.Call, "Greeter", (Pixels, Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "c"), NewColorValue))))
 constant Kinded = ConversionCodegen(
 	ValueCodegen(
 		TypeInference(
@@ -54,49 +54,49 @@ constant Mapped = ConversionCodegen(
 )
 constant Typing = Parser(Tokenizer("5 to Type").Tokens).Parse
 constant HelperType = Parser(Tokenizer("\"Helper\" to Type").Tokens).Parse
-constant Nesting = Node("Binary", "+", (Node("Identifier", "x"), Node("List", "", (ValueCodegen.One, ValueCodegen.One))))
+constant Nesting = Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "x"), Node(NodeKind.List, "", (ValueCodegen.One, ValueCodegen.One))))
 constant Pixelated = CodeBlock.Empty.Declare("pixels", "ColorValues")
-constant Letter = Node("Index", "", (Pixels, ValueCodegen.One))
+constant Letter = Node(NodeKind.Index, "", (Pixels, ValueCodegen.One))
 constant Lettered = CodeBlock.Empty.Declare("pixels", "Text").Declare(CodeBlock.ReturnMarker, "Text")
-constant Ranged = Node("Call", "Range", (ValueCodegen.One, ValueCodegen.One))
+constant Ranged = Node(NodeKind.Call, "Range", (ValueCodegen.One, ValueCodegen.One))
 constant Ranging = Plain.Elements(Ranged, "Numbers", CodeBlock.Empty)
 ArgumentTypes(node Node, owner Text, block CodeBlock) Texts
-	Plain.ArgumentTypes(Node("Call", "Greet", ValueCodegen.One), "Greeter", CodeBlock.Empty) is ("Unknown")
-	Plain.Retype(Node("Binary", "+", Typing.children), CodeBlock.Empty).text is "+"
-	Plain.Retype(Node("Call", "to", Typing.children), CodeBlock.Empty).Kind is "Call"
+	Plain.ArgumentTypes(Node(NodeKind.Call, "Greet", ValueCodegen.One), "Greeter", CodeBlock.Empty) is ("Unknown")
+	Plain.Retype(Node(NodeKind.Binary, "+", Typing.children), CodeBlock.Empty).text is "+"
+	Plain.Retype(Node(NodeKind.Call, "to", Typing.children), CodeBlock.Empty).Kind is NodeKind.Call
 	Plain.Retype(ValueCodegen.ToText, CodeBlock.Empty.Declare("x", "Number")) is ValueCodegen.ToText
-	Plain.Replace(Node("Call", "Greeter", (Pixels, Pixels))) to Text is "Greeter(pixels, pixels)"
-	Plain.Replace(Node("Call", "Unknown", Repainted.children)).Kind is "Call"
+	Plain.Replace(Node(NodeKind.Call, "Greeter", (Pixels, Pixels))) to Text is "Greeter(pixels, pixels)"
+	Plain.Replace(Node(NodeKind.Call, "Unknown", Repainted.children)).Kind is NodeKind.Call
 	Colored.Loop(Colored.Elements(Pixels, "Colors", Pixelated), Pixelated).instructions.Length is 9
 	Colored.Loop(Colored.Elements(Pixels, "Colors", Pixelated), Pixelated).instructions(0).texts(1) is "converted0"
-	Kinded.Textual(Node("", "", (ValueCodegen.Hi, Node("Call", "Kind"))), Pixelated).Kind is "Binary"
+	Kinded.Textual(Node("", "", (ValueCodegen.Hi, Node(NodeKind.Call, "Kind"))), Pixelated).Kind is NodeKind.Binary
 	isOverloaded = values.target.IsOverloaded(node.text, owner)
 	for Range(values.ArgumentStart(node), node.children.Length)
 		isOverloaded then values.TypeOf(node.children(value), block) else "Unknown"
 Assign(node Node, block CodeBlock) Node
-	Plain.Assign(Node("Declaration", "let a", ValueCodegen.One), CodeBlock.Empty).Kind is "Number"
+	Plain.Assign(Node(NodeKind.Declaration, "let a", ValueCodegen.One), CodeBlock.Empty).Kind is NodeKind.Number
 	Colored.Assign(Repainted.children(1), CodeBlock.Empty.Declare("c", "Color")).text is "Color"
-	Kinded.Textual(Node("Binary", "+", (ValueCodegen.One, Node("Call", "Kind"))), Pixelated).text is "Kind"
-	Kinded.Operand(Node("Binary", "-", (ValueCodegen.Hi, Node("Call", "Kind"))), Pixelated).text is "Kind"
-	Plain.Operand(Nesting, CodeBlock.Empty.Declare("x", "List(Numbers)")).Kind is "List"
-	Colored.Elements(Node("List", "", NewColorValue), "Colors", CodeBlock.Empty).Kind is "List"
-	Kinded.Operand(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Kind"))), Pixelated).text is "to"
-	Colored.Operand(Node("Binary", "-", (NewColor, NewColorValue)), CodeBlock.Empty) is NewColorValue
-	Colored.Operand(Node("Binary", "-", (Pixels, Pixels)), Pixelated) is Pixels
+	Kinded.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.One, Node(NodeKind.Call, "Kind"))), Pixelated).text is "Kind"
+	Kinded.Operand(Node(NodeKind.Binary, "-", (ValueCodegen.Hi, Node(NodeKind.Call, "Kind"))), Pixelated).text is "Kind"
+	Plain.Operand(Nesting, CodeBlock.Empty.Declare("x", "List(Numbers)")).Kind is NodeKind.List
+	Colored.Elements(Node(NodeKind.List, "", NewColorValue), "Colors", CodeBlock.Empty).Kind is NodeKind.List
+	Kinded.Operand(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, Node(NodeKind.Call, "Kind"))), Pixelated).text is "to"
+	Colored.Operand(Node(NodeKind.Binary, "-", (NewColor, NewColorValue)), CodeBlock.Empty) is NewColorValue
+	Colored.Operand(Node(NodeKind.Binary, "-", (Pixels, Pixels)), Pixelated) is Pixels
 	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numberss")) to Text is "(1, 1)"
 	right = node.children.Last
-	node.Kind is "Declaration" then right else Convert(right, values.TypeOf(node.children(0), block), block)
+	node.Kind is NodeKind.Declaration then right else Convert(right, values.TypeOf(node.children(0), block), block)
 Convert(node Node, type Text, block CodeBlock) Node
 	Colored.Convert(NewColorValue, "Color", CodeBlock.Empty).text is "Color"
 	Colored.Convert(NewColor, "ColorValue", CodeBlock.Empty).text is "to"
-	Colored.Convert(Pixels, "Colors", Pixelated).Kind is "Converted"
+	Colored.Convert(Pixels, "Colors", Pixelated).Kind is NodeKind.Converted
 	Colored.Convert(ValueCodegen.Ones, "ColorValue", CodeBlock.Empty).text is "ColorValue"
-	Kinded.Convert(Node("Call", "Kind"), "Text", CodeBlock.Empty).text is "to"
+	Kinded.Convert(Node(NodeKind.Call, "Kind"), "Text", CodeBlock.Empty).text is "to"
 	if values.inference.types.IsPlural(type)
 		return Elements(Hold(node, type, block), type, block)
 	isConstructed = values.inference.types.IsKnown(type) and type is not in TypeInference.Primitives
-	if node.Kind is "List" and isConstructed and type is not "List"
-		return Node("Call", type, node.children)
+	if node.Kind is NodeKind.List and isConstructed and type is not "List"
+		return Node(NodeKind.Call, type, node.children)
 	converter = values.inference.Converter(values.TypeOf(node, block), type)
 	type is "Text" and converter is "" then Bracket(node, block) else Change(node, converter, type, block)
 Hold(node Node, type Text, block CodeBlock) Node
@@ -111,11 +111,11 @@ Hold(node Node, type Text, block CodeBlock) Node
 		return node
 	traitMethods = types.MethodsOf(type).names
 	isImplemented = traitMethods.Length > 0 and (traitMethods - types.MethodsOf(source).names).Length is 0
-	isImplemented then node else Node("Member", types.MembersOf(source).names(index), List(Node) + node)
+	isImplemented then node else Node(NodeKind.Member, types.MembersOf(source).names(index), List(Node) + node)
 Bracket(node Node, block CodeBlock) Node
-	Stepped.Bracket(Node("Call", "Step"), CodeBlock.Empty).text is "+"
+	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).text is "+"
 	Plain.Bracket(ValueCodegen.One, CodeBlock.Empty) is ValueCodegen.One
-	Mapped.Bracket(Node("Call", "Dictionary", ValueCodegen.Ones), CodeBlock.Empty).Kind is "Call"
+	Mapped.Bracket(Node(NodeKind.Call, "Dictionary", ValueCodegen.Ones), CodeBlock.Empty).Kind is NodeKind.Call
 	type = values.TypeOf(node, block)
 	members = values.inference.types.MembersOf(type)
 	if members.names.Length is not 1 or type.StartsWith("Dictionary(")
@@ -123,92 +123,92 @@ Bracket(node Node, block CodeBlock) Node
 	if members.names(0).Lower is members.types(0).Lower
 		return node
 	closed = Node("Binary", "+", (Node("Member", members.names(0), List(Node) + node), Node("Text", "\")\"")))
-	Node("Binary", "+", (Node("Text", "\"(\""), closed))
+	Node(NodeKind.Binary, "+", (Node(NodeKind.Text, "\"(\""), closed))
 Change(node Node, converter Text, type Text, block CodeBlock) Node
 	Plain.Change(ValueCodegen.One, "to", "Text", CodeBlock.Empty).text is "to"
 	Plain.Change(ValueCodegen.One, "", "Text", CodeBlock.Empty) is ValueCodegen.One
-	Stepped.Change(Node("Call", "Step"), "", "Number", CodeBlock.Empty).Kind is "Call"
-	Plain.Change(ValueCodegen.One, "to", "Text", CodeBlock.Empty).children(1).Kind is "Identifier"
+	Stepped.Change(Node(NodeKind.Call, "Step"), "", "Number", CodeBlock.Empty).Kind is NodeKind.Call
+	Plain.Change(ValueCodegen.One, "to", "Text", CodeBlock.Empty).children(1).Kind is NodeKind.Identifier
 	if converter is "to"
-		return Node("Binary", "to", (node, Node("Identifier", type)))
+		return Node(NodeKind.Binary, "to", (node, Node(NodeKind.Identifier, type)))
 	if converter is "from"
-		return Node("Call", type, node)
+		return Node(NodeKind.Call, type, node)
 	values.inference.types.ValueOf(values.TypeOf(node, block)) is type then node else Hold(node, type, block)
 Retype(node Node, block CodeBlock) Node
 	Plain.Retype(HelperType, CodeBlock.Empty) to Text is "Type(\"Helper\", \"Strict/Examples\")"
 	Plain.Retype(ValueCodegen.ToText, CodeBlock.Empty) is ValueCodegen.ToText
 	Plain.Retype(Typing, CodeBlock.Empty) to Text is "Type(\"Number\", \"Strict\")"
-	Plain.Retype(Node("Call", "to", Typing.children), CodeBlock.Empty).text is "to"
-	if (node.Kind is "Binary" and node.text is "to" and node.children(1).text is "Type") is false
+	Plain.Retype(Node(NodeKind.Call, "to", Typing.children), CodeBlock.Empty).text is "to"
+	if (node.Kind is NodeKind.Binary and node.text is "to" and node.children(1).text is "Type") is false
 		return node
 	source = node.children(0)
-	if source.Kind is "Text"
+	if source.Kind is NodeKind.Text
 		return TypeValue(values.target.FullName(source.Unquoted))
 	known = values.TypeOf(source, block)
 	known is "Text" then node else TypeValue(values.target.FullName(known))
 TypeValue(full Text) Node
 	Plain.TypeValue("Strict/Number") to Text is "Type(\"Number\", \"Strict\")"
 	Plain.TypeValue("Strict/Number").children(0).Kind is "Text" and Plain.TypeValue("A/B").children(1).Kind is "Text"
-	Stepped.Bracket(Node("Call", "Step"), CodeBlock.Empty) to Text is "\"(\" + (Step().step + \")\")"
+	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty) to Text is "\"(\" + (Step().step + \")\")"
 	Plain.Change(ValueCodegen.One, "to", "Text", CodeBlock.Empty) to Text is "1 to Text"
 	Colored.Hold(NewColor, "Byte", CodeBlock.Empty) to Text is "Color(1).Red"
-	Stepped.Convert(Node("Call", "Step"), "Text", CodeBlock.Empty).text is "+"
-	Stepped.Convert(Node("Call", "Step"), "Number", CodeBlock.Empty).text is "Step"
+	Stepped.Convert(Node(NodeKind.Call, "Step"), "Text", CodeBlock.Empty).text is "+"
+	Stepped.Convert(Node(NodeKind.Call, "Step"), "Number", CodeBlock.Empty).text is "Step"
 	Colored.Convert(ValueCodegen.Ones, "Color", CodeBlock.Empty) to Text is "Color(1, 1)"
-	Plain.Retype(Node("Binary", "to", (ValueCodegen.ToText, Typing.children(1))), CodeBlock.Empty).text is "to"
+	Plain.Retype(Node(NodeKind.Binary, "to", (ValueCodegen.ToText, Typing.children(1))), CodeBlock.Empty).text is "to"
 	split = full.LastIndexOf("/")
-	name = Node("Text", "\"" + full.Substring(split + 1, full.Length - split - 1) + "\"")
-	Node("Call", "Type", (name, Node("Text", "\"" + full.Substring(0, split) + "\"")))
+	name = Node(NodeKind.Text, "\"" + full.Substring(split + 1, full.Length - split - 1) + "\"")
+	Node(NodeKind.Call, "Type", (name, Node(NodeKind.Text, "\"" + full.Substring(0, split) + "\"")))
 ConvertedElements(node Node, type Text, block CodeBlock) List(Node)
-	Colored.ConvertedElements(Node("List", "", NewColorValue), "Color", CodeBlock.Empty).Length is 1
+	Colored.ConvertedElements(Node(NodeKind.List, "", NewColorValue), "Color", CodeBlock.Empty).Length is 1
 	Plain.Operand(Node("", "-", Nesting.children), CodeBlock.Empty.Declare("x", "Numbers")) to Text is "(1, 1)"
-	Colored.Convert(ValueCodegen.Ones, "Color", CodeBlock.Empty).Kind is "Call"
-	Stepped.Bracket(Node("Call", "Step"), CodeBlock.Empty).children(0).Kind is "Text"
-	Stepped.Bracket(Node("Call", "Step"), CodeBlock.Empty).children(1).children(1).Kind is "Text"
+	Colored.Convert(ValueCodegen.Ones, "Color", CodeBlock.Empty).Kind is NodeKind.Call
+	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).children(0).Kind is NodeKind.Text
+	Stepped.Bracket(Node(NodeKind.Call, "Step"), CodeBlock.Empty).children(1).children(1).Kind is NodeKind.Text
 	Colored.Convert(ValueCodegen.Ones, "List", CodeBlock.Empty) is ValueCodegen.Ones
 	for node.children
 		Convert(value, type, block)
 Elements(node Node, type Text, block CodeBlock) Node
-	Colored.Elements(Node("List", "", NewColorValue), "Colors", CodeBlock.Empty).children(0).text is "Color"
-	Colored.Elements(Pixels, "Colors", Pixelated).children(1).text is "Color" and Ranging.Kind is "Converted"
-	Colored.Elements(Pixels, "ColorValues", Pixelated).Kind is "Identifier"
+	Colored.Elements(Node(NodeKind.List, "", NewColorValue), "Colors", CodeBlock.Empty).children(0).text is "Color"
+	Colored.Elements(Pixels, "Colors", Pixelated).children(1).text is "Color" and Ranging.Kind is NodeKind.Converted
+	Colored.Elements(Pixels, "ColorValues", Pixelated).Kind is NodeKind.Identifier
 	Colored.Hold(Pixels, "Color", Pixelated) is Pixels
 	types = values.inference.types
-	if node.Kind is "List"
-		return Node("List", "", ConvertedElements(node, types.ElementType(type), block))
+	if node.Kind is NodeKind.List
+		return Node(NodeKind.List, "", ConvertedElements(node, types.ElementType(type), block))
 	source = values.TypeOf(node, block)
 	scoped = block.Declare("value", types.ElementType(source))
-	constant element = Node("Identifier", "value")
+	constant element = Node(NodeKind.Identifier, "value")
 	converted = types.IsPlural(source) then Convert(element, types.ElementType(type), scoped) else element
-	converted.text is "value" and source is not "Range" then node else Node("Converted", type, (node, converted))
+	converted.text is "value" and source is not "Range" then node else Node(NodeKind.Converted, type, (node, converted))
 Want(node Node, type Text, block CodeBlock) Node
 	Plain.Want(Letter, "Text", Lettered).children(1).text is "Text"
 	Plain.Want(Letter, "", Lettered) is Letter
 	Plain.Want(ValueCodegen.One, "Text", Lettered) is ValueCodegen.One
-	Plain.Want(Node("Return", "", Letter), "Text", Lettered).Kind is "Return"
+	Plain.Want(Node(NodeKind.Return, "", Letter), "Text", Lettered).Kind is NodeKind.Return
 	if type is not "Text" or BranchValues.Returning.IsValue(node) is false
 		return node
 	values.TypeOf(node, block) is "Character" then Change(node, "to", "Text", block) else node
 ConvertReturn(node Node, block CodeBlock) Node
-	Plain.ConvertReturn(Node("Return", "", Letter), Lettered).children(0).text is "to"
-	Plain.ConvertReturn(Node("Return", "", Letter), Pixelated) is Node("Return", "", Letter)
-	Plain.ConvertReturn(Node("Return", ""), Lettered) is Node("Return", "")
+	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Lettered).children(0).text is "to"
+	Plain.ConvertReturn(Node(NodeKind.Return, "", Letter), Pixelated) is Node(NodeKind.Return, "", Letter)
+	Plain.ConvertReturn(Node(NodeKind.Return, ""), Lettered) is Node(NodeKind.Return, "")
 	Plain.ConvertReturn(Letter, Lettered) is Letter
-	if node.Kind is not "Return" or node.HasValue is false
+	if node.Kind is not NodeKind.Return or node.HasValue is false
 		return node
-	Node("Return", node.text, Want(node.children(0), block.scope.TypeOf(CodeBlock.ReturnMarker), block), node.line)
+	Node(NodeKind.Return, node.text, Want(node.children(0), block.scope.TypeOf(CodeBlock.ReturnMarker), block), node.line)
 Operand(node Node, block CodeBlock) Node
-	Colored.Operand(Node("Binary", "+", (Pixels, NewColor)), Pixelated).text is "to"
-	Plain.Operand(Node("Binary", "+", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty).text is "1"
+	Colored.Operand(Node(NodeKind.Binary, "+", (Pixels, NewColor)), Pixelated).text is "to"
+	Plain.Operand(Node(NodeKind.Binary, "+", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty).text is "1"
 	Plain.Operand(Nesting, CodeBlock.Empty.Declare("x", "List(Numbers)")).children.Length is 1
 	types = values.inference.types
 	listType = values.TypeOf(node.children(0), block)
 	operand = node.children(1)
 	if node.text is "+" and IsElement(listType, operand, block)
-		return Node("List", "", List(Node) + operand)
+		return Node(NodeKind.List, "", List(Node) + operand)
 	if types.IsPlural(listType) is false
 		return node.text is "+" then Textual(node, block) else operand
-	isList = operand.Kind is "List" or types.IsPlural(values.TypeOf(operand, block))
+	isList = operand.Kind is NodeKind.List or types.IsPlural(values.TypeOf(operand, block))
 	Convert(operand, isList then listType else types.ElementType(listType), block)
 IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	Plain.IsElement("List(Numbers)", Nesting.children.Last, CodeBlock.Empty)
@@ -227,9 +227,9 @@ IsElement(collection Text, operand Node, block CodeBlock) Boolean
 	isListElement and (type is element or fits.IsList(type) and fits.IsWidened(type, element))
 Textual(node Node, block CodeBlock) Node
 	Kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Kind"))), CodeBlock.Empty).text is "to"
-	Kinded.Textual(Node("Binary", "+", (ValueCodegen.Hi, ValueCodegen.One)), CodeBlock.Empty).text is "1"
-	Stepped.Textual(Node("Binary", "+", (ValueCodegen.Hi, Node("Call", "Step"))), Pixelated).text is "+"
-	Stepped.Textual(Node("Binary", "+", (ValueCodegen.One, Node("Call", "Step"))), Pixelated).text is "Step"
+	Kinded.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, ValueCodegen.One)), CodeBlock.Empty).text is "1"
+	Stepped.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.Hi, Node(NodeKind.Call, "Step"))), Pixelated).text is "+"
+	Stepped.Textual(Node(NodeKind.Binary, "+", (ValueCodegen.One, Node(NodeKind.Call, "Step"))), Pixelated).text is "Step"
 	operand = node.children(1)
 	type = values.TypeOf(operand, block)
 	types = values.inference.types
@@ -237,14 +237,14 @@ Textual(node Node, block CodeBlock) Node
 	isText = "Text" is in (left, types.ValueOf(left))
 	if types.MethodsOf(type).Has("to", "Text") is false or Instantiation.IsBaseName(type)
 		return isText then Bracket(operand, block) else operand
-	isText then Node("Binary", "to", (operand, Node("Identifier", "Text"))) else operand
+	isText then Node(NodeKind.Binary, "to", (operand, Node(NodeKind.Identifier, "Text"))) else operand
 Loop(node Node, block CodeBlock) CodeBlock
 	Colored.Loop(Colored.Elements(Pixels, "Colors", Pixelated), Pixelated).instructions(4).kind is InstructionType.Invoke
 	Colored.Loop(Colored.Elements(Pixels, "Colors", Pixelated), Pixelated).instructions(7).payload is (6)
 	name = "converted" + block.nextId
 	empty = InstructionEntry(InstructionType.LoadConstantToRegister, values.target.FullName(node.text), (0, 6, -1, 0))
 	started = block.Add(MethodCodegen.StoreConstant(empty, name)).WithNextId
-	begun = LoopCodegen(MethodCodegen(values)).Declare(Node("For", "", node.children), started)
+	begun = LoopCodegen(MethodCodegen(values)).Declare(Node(NodeKind.For, "", node.children), started)
 	element = values.Expression(node.children(1), begun)
 	written = element.Add(InstructionEntry.Named(InstructionType.InvokeWriteToList, element.Result, name))
 	end = InstructionEntry.Jump(InstructionType.LoopEnd, written.instructions.Length - started.instructions.Length)
@@ -254,7 +254,7 @@ Replace(call Node) Node
 	Plain.Replace(Repainted) to Text is "Greeter(pixels.text)"
 	Plain.Replace(NewColor) is NewColor
 	names = values.target.FromNames(call.text, List(Text) + call.text)
-	if call.children.Length < 2 or call.children(1).Kind is not "Reassignment" or names.Length is 0
+	if call.children.Length < 2 or call.children(1).Kind is not NodeKind.Reassignment or names.Length is 0
 		return call
 	Instantiation(values.inference.types).Copy(call, names)
 ChoiceBranch(branch Node, type Text, block CodeBlock) CodeBlock

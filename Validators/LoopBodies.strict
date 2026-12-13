@@ -22,7 +22,7 @@ Loops(node Node, isNested Boolean, constants Texts, isShort Boolean) List(LoopBo
 	Loops(BodyParser(("Run", "\tfor 3", "\t\t1")).Block(1, 1), false, List(Text), true).First.isNested is false
 	mutable loops = List(Mutable(LoopBody))
 	for node.children
-		isLoop = value.Kind is "For"
+		isLoop = value.Kind is NodeKind.For
 		if isLoop
 			loops.Add(LoopBody(value, constants, isNested or value.children.Length > 2, isShort))
 		loops = loops + Loops(value, isNested or isLoop, constants, isShort)

@@ -3,12 +3,12 @@ constant Plain = TestComparison(ValueCodegen.Plain)
 constant Logical = Parser(Tokenizer("true and (1 is 1)").Tokens).Parse
 constant Equal = Logical.children.Last
 constant Pair = Parser("(", "1", ",", "2", ")").ParseRange(0, 5)
-constant Unequal = Node("Binary", "is not", (ValueCodegen.One, Pair))
-constant Letter = Node("Text", "\"a\"")
+constant Unequal = Node(NodeKind.Binary, "is not", (ValueCodegen.One, Pair))
+constant Letter = Node(NodeKind.Text, "\"a\"")
 IsPrecise(left Node, right Node, block CodeBlock) Boolean
 	Plain.IsPrecise(ValueCodegen.One, ValueCodegen.One, CodeBlock.Empty) is false
 	Plain.IsPrecise(Letter, Letter, CodeBlock.Empty) and Plain.IsPrecise(Pair, Pair, CodeBlock.Empty) is false
-	Plain.IsPrecise(ValueCodegen.One, Node("Identifier", "Error"), CodeBlock.Empty)
+	Plain.IsPrecise(ValueCodegen.One, Node(NodeKind.Identifier, "Error"), CodeBlock.Empty)
 	kinds = (values.TypeOf(left, block), values.TypeOf(right, block))
 	step = StepRounding(values)
 	if values.IsTypeName(right, block) or kinds.Last is in ("Error", "ErrorWithValue")
@@ -23,9 +23,9 @@ IsPrecise(left Node, right Node, block CodeBlock) Boolean
 Check(test Node, left Node, right Node, block CodeBlock) CodeBlock
 	Plain.Check(Equal, ValueCodegen.One, ValueCodegen.One, CodeBlock.Empty).instructions.Length is 3
 	Plain.Check(Unequal, Pair, Pair, CodeBlock.Empty).instructions.Length is 5
-	tested = Node("Identifier", ErrorCodegen.Tested)
+	tested = Node(NodeKind.Identifier, ErrorCodegen.Tested)
 	operator = test.text is in ("is", "is not") then test.text else "is"
-	Nearly(Node("Binary", operator, (tested, right), test.line), IsPrecise(left, right, block), block)
+	Nearly(Node(NodeKind.Binary, operator, (tested, right), test.line), IsPrecise(left, right, block), block)
 Nearly(comparison Node, isPrecise Boolean, block CodeBlock) CodeBlock
 	Plain.Nearly(Logical.children.Last, true, CodeBlock.Empty).scope.Count(TestReports.Nearing) is 0
 	if isPrecise
@@ -34,13 +34,13 @@ Nearly(comparison Node, isPrecise Boolean, block CodeBlock) CodeBlock
 	comparison.text is "is not" then compared.Negated else compared
 IsLogical(node Node, block CodeBlock) Boolean
 	Plain.IsLogical(Logical, CodeBlock.Empty)
-	Plain.IsLogical(Node("Binary", "and", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
+	Plain.IsLogical(Node(NodeKind.Binary, "and", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
 	node.Kind is "Binary" and node.text is in ("and", "or") and OperatorCodegen(values).IsCustom(node, block) is false
 Evaluat(node Node, block CodeBlock) CodeBlock
 	Plain.Evaluat(Logical.children.Last, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	if IsLogical(node, block)
 		return OperatorCodegen(values, true).Logical(node, block)
-	if node.Kind is "Binary" and node.text is in ("is", "is not")
+	if node.Kind is NodeKind.Binary and node.text is in ("is", "is not")
 		return Nearly(node, IsPrecise(node.children(0), node.children(1), block), block)
 	values.Expression(node, block)
 Compare(left Node, right Node, block CodeBlock) CodeBlock

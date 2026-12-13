@@ -2,9 +2,9 @@ has values ValueCodegen
 has borrowing Texts = List(Text)
 constant Plain = ListCodegen(ValueCodegen.Plain)
 constant Bytes = List(Text) + "Bytes"
-constant Keyed = Node("Identifier", "Key")
+constant Keyed = Node(NodeKind.Identifier, "Key")
 constant ByteKey = CodeBlock.Empty.Declare("Key", "Byte")
-constant OneListed = Node("List", "", ValueCodegen.One)
+constant OneListed = Node(NodeKind.List, "", ValueCodegen.One)
 constant Byting = ListCodegen(
 	ValueCodegen(
 		ValueCodegen.Plain,
@@ -31,47 +31,47 @@ constant SharingLoop = BodyParser("Run", "\tfor values", "\t\tvalues(index) = in
 constant BranchCopy = BodyParser("Run", "\tmutable other = (1, 2)", "\tlet saved = other", "\tif 1 > 2", "\t\tother(0) = 5", "\tother(1) = 6").Block(1, 1)
 constant Iterated = ListCodegen(LoopCodegen.Iterating.methods.values)
 constant Colored = ListCodegen(ConversionCodegen.Colored.values)
-constant AddColor = Node("MethodCall", "Add", (ConversionCodegen.Pixels, ConversionCodegen.NewColor))
+constant AddColor = Node(NodeKind.MethodCall, "Add", (ConversionCodegen.Pixels, ConversionCodegen.NewColor))
 constant Counted = ListCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
-constant Limits = Node("List", "", (Node("Member", "Limit", Node("Identifier", "Count")), ValueCodegen.One))
+constant Limits = Node(NodeKind.List, "", (Node(NodeKind.Member, "Limit", Node(NodeKind.Identifier, "Count")), ValueCodegen.One))
 Of(node Node, block CodeBlock) CodeBlock
 	Plain.Of(ValueCodegen.Ones, CodeBlock.Empty).instructions.Length is 1
 	Plain.Of(ValueCodegen.Ones, CodeBlock.Empty).instructions(0).texts is ("Strict/List(Number)")
-	Plain.Of(Node("List", "", ValueCodegen.Hi), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 1, 4, -2)
-	Plain.IsUsed(Node("Return", "", ValueCodegen.One), 0, true)
-	Plain.IsUsed(Node("Return", "", ValueCodegen.One), 0, false) is false
-	Plain.IsUsed(Node("Body", "", ValueCodegen.Ones.children), 1, true)
-	Plain.IsUsed(Node("Body", "", ValueCodegen.Ones.children), 0, true) is false
-	Plain.IsUsed(Node("If", "", ValueCodegen.Ones.children), 1, false) is false
+	Plain.Of(Node(NodeKind.List, "", ValueCodegen.Hi), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 1, 4, -2)
+	Plain.IsUsed(Node(NodeKind.Return, "", ValueCodegen.One), 0, true)
+	Plain.IsUsed(Node(NodeKind.Return, "", ValueCodegen.One), 0, false) is false
+	Plain.IsUsed(Node(NodeKind.Body, "", ValueCodegen.Ones.children), 1, true)
+	Plain.IsUsed(Node(NodeKind.Body, "", ValueCodegen.Ones.children), 0, true) is false
+	Plain.IsUsed(Node(NodeKind.If, "", ValueCodegen.Ones.children), 1, false) is false
 	Counted.Of(Limits, CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 2, 1, 3, 1, 1)
-	Node("List", "", Literals(node)).IsLiteral then Constant(node, block) else Build(node, block)
+	Node(NodeKind.List, "", Literals(node)).IsLiteral then Constant(node, block) else Build(node, block)
 Literals(node Node) List(Node)
 	Counted.Literals(Limits).First.text is "3"
-	Plain.IsUsed(Node("Else", "", ValueCodegen.Ones.children), 1, false) is false
-	Plain.IsUsed(Node("Binary", "then", ValueCodegen.Ones.children), 1, false) is false
-	Plain.IsUsed(Node("Binary", "else", ValueCodegen.Ones.children), 0, true)
-	Plain.IsUsed(Node("MethodCall", "Remove", ValueCodegen.One), 0, true)
-	Plain.IsUsed(Node("MethodCall", "B", ValueCodegen.One), 0, true) is false
-	Plain.IsUsed(Node("Binary", "is in", ValueCodegen.Ones.children), 1, true) is false
-	Plain.IsUsed(Node("Binary", "+", ValueCodegen.Ones.children), 1, true)
+	Plain.IsUsed(Node(NodeKind.Else, "", ValueCodegen.Ones.children), 1, false) is false
+	Plain.IsUsed(Node(NodeKind.Binary, "then", ValueCodegen.Ones.children), 1, false) is false
+	Plain.IsUsed(Node(NodeKind.Binary, "else", ValueCodegen.Ones.children), 0, true)
+	Plain.IsUsed(Node(NodeKind.MethodCall, "Remove", ValueCodegen.One), 0, true)
+	Plain.IsUsed(Node(NodeKind.MethodCall, "B", ValueCodegen.One), 0, true) is false
+	Plain.IsUsed(Node(NodeKind.Binary, "is in", ValueCodegen.Ones.children), 1, true) is false
+	Plain.IsUsed(Node(NodeKind.Binary, "+", ValueCodegen.Ones.children), 1, true)
 	for node.children
 		ConstantFolding(values.target.TypeName, values.inference).Fold(value)
 Constant(node Node, block CodeBlock) CodeBlock
 	Plain.Constant(ValueCodegen.Ones, CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 2, 1, 1, 1, 1)
-	Plain.Constant(Node("List", "", ValueCodegen.Hi), CodeBlock.Empty).instructions(0).texts.Last is "Hi"
+	Plain.Constant(Node(NodeKind.List, "", ValueCodegen.Hi), CodeBlock.Empty).instructions(0).texts.Last is "Hi"
 	mutable texts = List(Mutable(Text))
 	texts.Add(values.target.FullName(values.TypeOf(node, block)))
 	mutable content = List(Number) + block.register + 6 + -1 + node.children.Length
 	for Literals(node)
-		if value.Kind is "Text"
+		if value.Kind is NodeKind.Text
 			texts.Add(value.Unquoted)
-		number = value.Kind is "Number" then value.text to Number else 0
-		content = content + (value.Kind is "Text" then (4, -texts.Length) else InstructionEntry.NumberValue(number))
+		number = value.Kind is NodeKind.Number then value.text to Number else 0
+		content = content + (value.Kind is NodeKind.Text then (4, -texts.Length) else InstructionEntry.NumberValue(number))
 	block.Load(InstructionEntry(InstructionType.LoadConstantToRegister, texts, content))
 Build(node Node, block CodeBlock) CodeBlock
 	Plain.Build(ValueCodegen.Ones, CodeBlock.Empty).instructions.Last.texts is ("listResult0")
 	Plain.Add(ValueCodegen.Edits(0), Owned).instructions(1).kind is InstructionType.InvokeWriteToList
-	Plain.Build(Node("List", "", (ValueCodegen.NoNode, ValueCodegen.One)), CodeBlock.Empty).instructions.Length is 6
+	Plain.Build(Node(NodeKind.List, "", (ValueCodegen.NoNode, ValueCodegen.One)), CodeBlock.Empty).instructions.Length is 6
 	name = "listResult" + block.nextId
 	type = values.target.FullName(values.TypeOf(node, block))
 	empty = InstructionEntry(InstructionType.LoadConstantToRegister, type, (0, 6, -1, 0))
@@ -100,7 +100,7 @@ Copy(node Node, block CodeBlock) CodeBlock
 	list = values.Expression(node.children(0), block)
 	operand = ConversionCodegen(values).Operand(node, block)
 	isElement = ConversionCodegen(values).IsElement(values.TypeOf(node.children(0), block), operand, block)
-	element = values.Expression(isElement then Node("List", "", List(Node) + operand) else operand, list)
+	element = values.Expression(isElement then Node(NodeKind.List, "", List(Node) + operand) else operand, list)
 	operation = node.text is "Add" then InstructionType.Add else InstructionType.Subtract
 	changed = element.Load(InstructionEntry.Binary(operation, (list.Result, element.Result, element.register)))
 	changed.Stored(node.children(0).text)
@@ -125,9 +125,9 @@ ElementWritten(node Node) Texts
 	Plain.ElementWritten(WritingLoop) is ("values")
 	Plain.ElementWritten(Appending).Length is 0
 	Plain.ElementWritten(BodyParser("Run", "\tx.a(0) = 5").Block(1, 1).children(0)) is ("x.a")
-	if node.Kind is "Reassignment" and node.children(0).Kind is "Call"
+	if node.Kind is NodeKind.Reassignment and node.children(0).Kind is NodeKind.Call
 		return List(Text) + node.children(0).text
-	if node.Kind is "Reassignment" and node.children(0).Kind is "MethodCall"
+	if node.Kind is NodeKind.Reassignment and node.children(0).Kind is NodeKind.MethodCall
 		return List(Text) + (node.children(0).children(0) to Text + "." + node.children(0).text)
 	mutable names = List(Mutable(Text))
 	for node.children
@@ -139,33 +139,33 @@ IsAppend(node Node, block CodeBlock) Boolean
 	Plain.IsAppend(BodyParser("Run", "\tx = values + 1").Block(1, 1).children(0), Owned) is false
 	Plain.IsAppend(BodyParser("Run", "\ttext = text + 1").Block(1, 1).children(0), Owned.Declare("text", "Texts")) is false
 	sum = node.children.Last
-	if node.Kind is not "Reassignment" or sum.text is not "+"
+	if node.Kind is not NodeKind.Reassignment or sum.text is not "+"
 		return false
 	list = sum.children(0)
 	types = values.inference.types
 	isList = list to Text is node.children(0) to Text and types.IsPlural(values.TypeOf(list, block))
-	isVariable = list.Kind is "Identifier" and values.target.IsMember(values.target.TypeName, list.text) is false
+	isVariable = list.Kind is NodeKind.Identifier and values.target.IsMember(values.target.TypeName, list.text) is false
 	isList and isVariable and types.IsPlural(values.TypeOf(sum.children(1), block)) is false
 IsNew(node Node) Boolean
 	Plain.IsNew(ValueCodegen.Ones) is false
-	Plain.IsNew(Node("List", "", (Node("Number", "1"), Node("Identifier", "x"))))
+	Plain.IsNew(Node(NodeKind.List, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Identifier, "x"))))
 	Plain.IsNew(ValueCodegen.GreeterText) is false
 	Plain.IsNew(ValueCodegen.ToText) is false
-	Plain.IsNew(Node("Binary", "+", (Node("Identifier", "values"), Node("Number", "3")))) is false
-	Plain.IsNew(Node("Binary", "-", ValueCodegen.Ones.children))
-	Plain.IsNew(Node("Call", "List", ValueCodegen.One))
-	Plain.IsNew(Node("Call", "B", ValueCodegen.One)) is false
-	Plain.IsNew(Node("Member", "List", ValueCodegen.One)) is false
-	if node.Kind is "Binary"
+	Plain.IsNew(Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "values"), Node(NodeKind.Number, "3")))) is false
+	Plain.IsNew(Node(NodeKind.Binary, "-", ValueCodegen.Ones.children))
+	Plain.IsNew(Node(NodeKind.Call, "List", ValueCodegen.One))
+	Plain.IsNew(Node(NodeKind.Call, "B", ValueCodegen.One)) is false
+	Plain.IsNew(Node(NodeKind.Member, "List", ValueCodegen.One)) is false
+	if node.Kind is NodeKind.Binary
 		return node.text is "+" then IsNew(node.children(0)) else node.text is not in ("to", "then", "else")
-	node.Kind is "List" and node.IsLiteral is false or node.Kind is "Call" and node.text is "List"
+	node.Kind is NodeKind.List and node.IsLiteral is false or node.Kind is NodeKind.Call and node.text is "List"
 Disown(node Node, block CodeBlock, isUsed Boolean) CodeBlock
 	Plain.Disown(BodyParser("Run", "\tvalues.Add(1)").Block(1, 1), Owned, false).Owns("values")
 	Plain.Disown(BodyParser("Run", "\t1 is not in values").Block(1, 1), Owned, false).Owns("values")
 	Plain.Disown(BodyParser("Run", "\tif 1 > 2", "\t\treturn values").Block(1, 1), Owned, false).Owns("values")
-	if node.Kind is "Identifier"
+	if node.Kind is NodeKind.Identifier
 		return isUsed then block.Disowned(node.text) else block
-	if node.Kind is "Return" and borrowing.Length is 0
+	if node.Kind is NodeKind.Return and borrowing.Length is 0
 		return block
 	Children(node, IsShared(node, block) then block.Disowned(node.children(0) to Text) else block, isUsed)
 Children(node Node, block CodeBlock, isUsed Boolean) CodeBlock
@@ -179,23 +179,23 @@ IsShared(node Node, block CodeBlock) Boolean
 	Plain.IsShared(BodyParser(Taking, "\tvalues = other").Method(1).children(0), Owned)
 	Plain.IsShared(Appending, Owned) is false
 	Plain.IsShared(BodyParser(Taking, "\tvalues = List(Number)").Method(1).children(0), Owned) is false
-	node.Kind is "Reassignment" and IsNew(node.children(1)) is false and IsAppend(node, block) is false
+	node.Kind is NodeKind.Reassignment and IsNew(node.children(1)) is false and IsAppend(node, block) is false
 IsUsed(parent Node, position Number, isUsed Boolean) Boolean
 	Plain.IsUsed(ValueCodegen.Edits(0), 0, true)
 	Plain.IsUsed(ValueCodegen.GreeterText, 0, true) is false
 	isLast = position is parent.children.Length - 1
-	if parent.Kind is in ("Body", "Return")
-		return parent.Kind is "Body" then isUsed and isLast else isUsed or borrowing.Length > 0
+	if parent.Kind is in (NodeKind.Body, NodeKind.Return)
+		return parent.Kind is NodeKind.Body then isUsed and isLast else isUsed or borrowing.Length > 0
 	isBranch = isLast and (parent.Kind is in ("If", "ElseIf", "Else", "ElseValue", "For") or parent.text is "then")
 	if isBranch or parent.text is "else"
 		return isUsed
-	if parent.Kind is "MethodCall" and position is 0
+	if parent.Kind is NodeKind.MethodCall and position is 0
 		return isUsed and parent.text is in ("Add", "Remove")
 	instance = parent.text is in ("is in", "is not in") then 1 else 0
 	position is not instance or parent.Kind is not in ("Member", "Binary", "If", "ElseIf", "Reassignment")
 Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBlock
-	ListCodegen(ValueCodegen.Plain, "values").IsUsed(Node("Return", "", ValueCodegen.One), 0, false)
-	Plain.IsUsed(Node("Return", "", ValueCodegen.Ones.children), 0, true)
+	ListCodegen(ValueCodegen.Plain, "values").IsUsed(Node(NodeKind.Return, "", ValueCodegen.One), 0, false)
+	Plain.IsUsed(Node(NodeKind.Return, "", ValueCodegen.Ones.children), 0, true)
 	Plain.Argument(ValueCodegen.NoNode, 0, List(Text) + "Numbers", Declared).instructions.Length is 4
 	Plain.Argument(ValueCodegen.NoNode, 0, List(Text) + "Number", Declared).instructions.Length is 1
 	Byting.Argument(ValueCodegen.One, 0, Bytes, CodeBlock.Empty) is Byting.values.Expression(OneListed, CodeBlock.Empty)
@@ -206,29 +206,29 @@ Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBloc
 	element = values.inference.types.ElementType(parameter)
 	type = values.TypeOf(node, block)
 	types = values.inference.types
-	isLiteral = node.Kind is in ("Number", "Text", "Boolean")
+	isLiteral = node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 	fits = element is type or isLiteral and Overloads(types).IsAssignable(type, element, false)
 	wraps = types.IsPlural(parameter) and fits
 	converted = ConversionCodegen(values).Convert(node, parameter, block)
-	values.Expression(wraps then Node("List", "", node) else converted, block)
+	values.Expression(wraps then Node(NodeKind.List, "", node) else converted, block)
 Group(node Node, first Number, parameters Number) Node
-	Plain.Group(Node("Call", "B", (ValueCodegen.One, ValueCodegen.One)), 0, 1).children.Length is 1
-	Plain.Group(ValueCodegen.Edits(0), 1, 1).children(1).Kind is "Number"
+	Plain.Group(Node(NodeKind.Call, "B", (ValueCodegen.One, ValueCodegen.One)), 0, 1).children.Length is 1
+	Plain.Group(ValueCodegen.Edits(0), 1, 1).children(1).Kind is NodeKind.Number
 	Plain.Group(ValueCodegen.Ones, 0, 1).children(0) is ValueCodegen.Ones
 	Plain.Group(ValueCodegen.Ones, 0, 2) is ValueCodegen.Ones
-	Plain.Group(Node("B", "", ValueCodegen.Ones.children + ValueCodegen.One), 1, 1).children(1).Kind is "List"
+	Plain.Group(Node("B", "", ValueCodegen.Ones.children + ValueCodegen.One), 1, 1).children(1).Kind is NodeKind.List
 	if parameters is not 1 or node.children.Length - first < 2
 		return node
 	mutable arguments = List(Mutable(Node))
 	for Range(first, node.children.Length)
 		arguments.Add(node.children(value))
-	grouped = Node("List", "", arguments)
+	grouped = Node(NodeKind.List, "", arguments)
 	Node(node.Kind, node.text, first is 1 then (node.children(0), grouped) else List(Node) + grouped)
 Empty(type Text, block CodeBlock) CodeBlock
-	Plain.IsUsed(Node("MethodCall", "B", ValueCodegen.Ones.children), 1, true)
+	Plain.IsUsed(Node(NodeKind.MethodCall, "B", ValueCodegen.Ones.children), 1, true)
 	Plain.Disown(BodyParser(Taking, "\tvalues = List(Number)").Method(1), Owned, false).Owns("values")
 	Plain.Empty("Numbers", CodeBlock.Empty).instructions(0).texts is ("Strict/List(Number)")
-	Plain.IsAppend(Node("Declaration", "", Appending.children), Owned) is false
+	Plain.IsAppend(Node(NodeKind.Declaration, "", Appending.children), Owned) is false
 	Plain.IsAppend(BodyParser("Run", "	x = x + 1").Block(1, 1).children(0), Owned.Declare("x", "Number")) is false
 	Plain.Disown(BodyParser(Taking, "\tvalues = values to Numbers").Method(1), Owned, false).Owns("values") is false
 	listType = values.target.FullName(type)

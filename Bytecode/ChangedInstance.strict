@@ -35,17 +35,17 @@ constant Shaped = ChangedInstance(
 	"Next"
 )
 constant Mixed = Scope(("Shape", "Cached", "Ticker", "count"), ("Shape", "Text", "Ticker", "Number"))
-constant Calling = Node("Member", "Next", Node("Identifier", "ticker"))
+constant Calling = Node(NodeKind.Member, "Next", Node(NodeKind.Identifier, "ticker"))
 constant Holding = CodeBlock.Empty.Declare("ticker", "Ticker")
 constant Mutables = Holding.Declare("ticker mutable", "mutable")
-constant OwnNext = Node("Call", "Next")
-constant OwnSize = Node("Call", "Size")
+constant OwnNext = Node(NodeKind.Call, "Next")
+constant OwnSize = Node(NodeKind.Call, "Size")
 constant InNext = CodeBlock(List(InstructionEntry), 0, 0, CodeBlock.Empty.scope.With(CodeBlock.ErrorMarker, "Next"))
 constant Returning = CodeBlock(List(InstructionEntry) + InstructionEntry.Return(5), 1, 0, CodeBlock.Empty.scope)
 constant Nexting = ChangedInstance(Ticking.Generator, "Next")
 constant Lowered = CodeBlock(Returning.instructions, 7, 0, CodeBlock.Empty.scope)
 constant Storing = CodeBlock.Empty.At(9).Stored(Name)
-constant Literal = Node("Member", "Next", Node("Text", "ticker"))
+constant Literal = Node(NodeKind.Member, "Next", Node(NodeKind.Text, "ticker"))
 Keep(code CodeBlock) CodeBlock
 	Ticking.Method(2).instructions.Last.kind is InstructionType.Return
 	Ticking.Method(2).instructions(Ticking.Method(2).instructions.Length - 2).texts is (Name)
@@ -65,7 +65,7 @@ Call(node Node, call Node, block CodeBlock) CodeBlock
 	ChangedInstance(Ticking.Generator, "Size").Call(OwnSize, OwnSize, InNext).instructions(4).texts is ("#this")
 	changing = Changes(values.target.shape.lines).Methods
 	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
-	isOwn = call.Kind is in ("Identifier", "Call") and (method is in changing or isCaller)
+	isOwn = call.Kind is in (NodeKind.Identifier, NodeKind.Call) and (method is in changing or isCaller)
 	current = isOwn then values.Expression(Instance, block).Stored("#this") else block
 	Back(call, values.Invoke(call, current, -1, values.TypeOf(node, block)), current)
 Back(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
@@ -116,8 +116,8 @@ Instance Node
 	Nexting.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	mutable members = List(Mutable(Node))
 	for KeepStored(values.target.shape.MemberScope)
-		members.Add(Node("Identifier", value))
-	Node("Call", TypeEntry.ShortName(values.target.TypeName), members)
+		members.Add(Node(NodeKind.Identifier, value))
+	Node(NodeKind.Call, TypeEntry.ShortName(values.target.TypeName), members)
 KeepStored(members Scope) Texts
 	Shaped.KeepStored(Mixed) is ("Cached", "Ticker", "count")
 	types = values.inference.types
@@ -127,10 +127,10 @@ KeepStored(members Scope) Texts
 StoredBack(call Node, invoked CodeBlock, block CodeBlock) CodeBlock
 	Ticked.StoredBack(Calling, Holding.At(1), Mutables).instructions.First.payload is (1, -1)
 	Ticked.StoredBack(Calling, Holding.At(1), Holding).instructions.Length is 0
-	if call.Kind is in ("Identifier", "Call")
+	if call.Kind is in (NodeKind.Identifier, NodeKind.Call)
 		return Unpack(invoked)
 	target = call.children(0)
-	if target.Kind is not "Identifier" or block.scope.TypeOf(target.text + " mutable") is ""
+	if target.Kind is not NodeKind.Identifier or block.scope.TypeOf(target.text + " mutable") is ""
 		return invoked
 	if values.inference.types.ParameterScope(values.TypeOf(target, block)).TypeOf(method + " changes") is ""
 		return invoked

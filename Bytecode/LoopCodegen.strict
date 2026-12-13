@@ -1,6 +1,6 @@
 has methods MethodCodegen
 constant Plain = LoopCodegen(MethodCodegen.Plain)
-constant EmptyLoop = Node("Body", "", Node("For", "for", Node("Identifier", "numbers")))
+constant EmptyLoop = Node(NodeKind.Body, "", Node(NodeKind.For, "for", Node(NodeKind.Identifier, "numbers")))
 constant BodyMissing = "LoopBodyMissing: a for loop needs the lines it runs indented below it"
 constant DoubledBody = BodyParser("Doubled Numbers", "\tfor 3", "\t\tindex * 2").Block(1, 1)
 constant Three = BodyParser("Run", "\t3").Block(1, 1)
@@ -35,7 +35,7 @@ constant Adding = MethodCodegen(
 constant OnText = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.NoTypes, ValueCodegen.Plain.methods, CallTarget(CallTarget.NoTypes, TypeShape("has characters"), "Strict/Text", List(Text)))))
 constant Wanting = CodeBlock.Empty.Declare(CodeBlock.ElementMarker, "Text")
 constant Letters = BodyParser("Letters Texts", "\tfor 2", "\t\tx(index)").Block(1, 1)
-constant RangeThree = Node("Call", "Range", List(Node) + Node("Number", "3"))
+constant RangeThree = Node(NodeKind.Call, "Range", List(Node) + Node(NodeKind.Number, "3"))
 Aggregation(body Node, returnType Text) Text
 	Plain.Aggregation(MethodCodegen.SumBody, "Number") is "sum"
 	Plain.Aggregation(DoubledBody, "Boolean") is "any"
@@ -45,8 +45,8 @@ Aggregation(body Node, returnType Text) Text
 	Plain.Aggregation(EmptyLoop, "Number") is Error(BodyMissing)
 	loop = BranchValues(returnType).LastLoop(body)
 	isList = ListFits(methods.values.inference.types).IsList(returnType)
-	if loop.Kind is not "For" or returnType is "Boolean" or isList
-		return loop.Kind is not "For" then "" else (isList then "list" else "any")
+	if loop.Kind is not NodeKind.For or returnType is "Boolean" or isList
+		return loop.Kind is not NodeKind.For then "" else (isList then "list" else "any")
 	if loop.children.Last.children.Length is 0
 		return Error(BodyMissing)
 	Reduce(BranchValues(returnType).Reduction(loop.children.Last.children.Last), returnType)
@@ -72,7 +72,7 @@ Aggregate(body Node, block CodeBlock, returnType Text) CodeBlock
 	if aggregation is in ("", "any")
 		return methods.Value(aggregation is "any" then AnyTrue(body) else body, block, wanted)
 	started = Initialize(body, block, returnType, aggregation)
-	if body.children.Last.Kind is not "For"
+	if body.children.Last.Kind is not NodeKind.For
 		return Finish(methods.Body(BranchValues(aggregation).Rewritten(body), started), block.register)
 	Finish(Loop(body.children.Last, started, aggregation), block.register)
 Initialize(body Node, block CodeBlock, returnType Text, aggregation Text) CodeBlock
@@ -80,7 +80,7 @@ Initialize(body Node, block CodeBlock, returnType Text, aggregation Text) CodeBl
 	Plain.Initialize(Leaded, CodeBlock.Empty, "Numbers", "list").instructions(0).texts.Last is "x"
 	Plain.Initialize(DoubledBody, Wanting, "Text", "sum").scope.TypeOf(CodeBlock.ElementMarker) is ""
 	Plain.Aggregate(Letters, CodeBlock.Empty.Declare("x", "Text"), "Texts").instructions(6).kind is InstructionType.Invoke
-	leading = body.children.Last.Kind is "For" then Leading(body, block) else block
+	leading = body.children.Last.Kind is NodeKind.For then Leading(body, block) else block
 	element = aggregation is "list" then methods.values.inference.types.ElementType(returnType) else ""
 	started = Start(leading, returnType, aggregation).Declare("forResult", returnType)
 	growing = started.Declare("forResult" + ErrorScope.MutableMarker, "mutable")
@@ -112,16 +112,16 @@ Leading(body Node, block CodeBlock) CodeBlock
 		result = methods.Line(statement, result.instructions.Length, body.children(index).line)
 	result.At(block.register)
 AnyTrue(body Node) Node
-	Plain.AnyTrue(DoubledBody).children.Last.Kind is "Boolean"
-	Plain.AnyTrue(DoubledBody).children(0).children.Last.children(0).Kind is "If"
+	Plain.AnyTrue(DoubledBody).children.Last.Kind is NodeKind.Boolean
+	Plain.AnyTrue(DoubledBody).children(0).children.Last.children(0).Kind is NodeKind.If
 	Plain.AnyTrue(MethodCodegen.LoopBody).children(0) is MethodCodegen.LoopBody.children(0)
 	MethodCodegen.Plain.Generate(MethodCodegen.LoopBody, MethodCodegen.NoScope, "Number").instructions.Length is 7
-	Plain.AnyTrue(DoubledBody).Kind is "Body"
-	Plain.AnyTrue(DoubledBody).children.Last is Node("Boolean", "false")
+	Plain.AnyTrue(DoubledBody).Kind is NodeKind.Body
+	Plain.AnyTrue(DoubledBody).children.Last is Node(NodeKind.Boolean, "false")
 	mutable statements = List(Mutable(Node))
 	for body.children
 		statements.Add(index is body.children.Length - 1 then BranchValues("any").Branch(value) else value)
-	Node("Body", body.text, statements + Node("Boolean", "false"))
+	Node(NodeKind.Body, body.text, statements + Node(NodeKind.Boolean, "false"))
 Start(block CodeBlock, returnType Text, aggregation Text) CodeBlock
 	Plain.Start(CodeBlock.Empty, "Number", "sum").instructions.Length is 2
 	Plain.Start(CodeBlock.Empty, "Numbers", "list").instructions.Length is 1
@@ -147,22 +147,22 @@ Collect(block CodeBlock, aggregation Text) CodeBlock
 	operation = aggregation is "product" then InstructionType.Multiply else InstructionType.Add
 	loaded.Load(InstructionEntry.Binary(operation, (loaded.Result, block.Result, loaded.register))).Stored("forResult")
 Loop(node Node, block CodeBlock, aggregation Text) CodeBlock
-	Plain.Begin(Node("Call", "Range", ValueCodegen.Ones.children), CodeBlock.Empty).instructions.Length is 3
-	Plain.Begin(Node("Call", "Range", ValueCodegen.Ones.children), CodeBlock.Empty).instructions(2).payload(1) is 1
+	Plain.Begin(Node(NodeKind.Call, "Range", ValueCodegen.Ones.children), CodeBlock.Empty).instructions.Length is 3
+	Plain.Begin(Node(NodeKind.Call, "Range", ValueCodegen.Ones.children), CodeBlock.Empty).instructions(2).payload(1) is 1
 	Plain.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Last.kind is InstructionType.LoopEnd
 	Plain.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Length is 30
 	FileCompiler.Unoptimized.Loop(LoopPeeling.Summing, LoopPeeling.Counted, "").instructions.Length is 22
 	Plain.Loop(FlatLoops.Grid, FlatLoops.Sized, "list").scope.TypeOf("flat2w") is not ""
 	Plain.Loop(FlatLoops.Grid, FlatLoops.Sized, "sum").scope.TypeOf("flat2w") is ""
 	merged = methods.values.isOptimizing then FractionLoop.Merge(node) else node
-	if merged.Kind is "Body"
+	if merged.Kind is NodeKind.Body
 		return methods.Body(merged, block)
 	isCollecting = methods.values.isOptimizing and aggregation is "list"
 	flat = isCollecting then FlatLoops(methods.values).Flatten(node, block) else node
-	if flat.Kind is "Body"
+	if flat.Kind is NodeKind.Body
 		return Loop(flat.children.Last, methods.Statement(flat.children.First, block, false), aggregation)
 	peeled = methods.values.isOptimizing then LoopPeeling(methods, block).Peel(node, aggregation) else node
-	if peeled.Kind is "Body"
+	if peeled.Kind is NodeKind.Body
 		return LoopPeeling(methods, block).Emit(peeled, LoopCodegen(methods), aggregation)
 	Unpeel(node, block, aggregation)
 Unpeel(node Node, block CodeBlock, aggregation Text) CodeBlock
@@ -183,8 +183,8 @@ Declare(node Node, block CodeBlock) CodeBlock
 	Iterating.Declare(IndexA, CodeBlock.Empty.Declare("a", "A")).instructions(1).texts(1) is "Length"
 	Plain.Declare(BareFor, CodeBlock.Empty.Declare("value", "Text")).instructions(0).texts is ("value")
 	OnText.Declare(BareFor, CodeBlock.Empty.Declare("value", "Text")).scope.TypeOf("value") is "Character"
-	iterator = Iterate(node.HasValue then node.children(0) else Node("Identifier", "value"), block)
-	isRange = iterator.Kind is "Call" and iterator.text is "Range"
+	iterator = Iterate(node.HasValue then node.children(0) else Node(NodeKind.Identifier, "value"), block)
+	isRange = iterator.Kind is NodeKind.Call and iterator.text is "Range"
 	bodies = MethodBodies(methods.values.target.TypeName, methods.values.target.shape, methods.values.inference)
 	iterated = node.HasValue then methods.values.TypeOf(iterator, block) else bodies.IteratedType
 	element = isRange then "Number" else bodies.Element(iterated)
@@ -192,24 +192,24 @@ Declare(node Node, block CodeBlock) CodeBlock
 	nested = begun.Declare("index", "Number").Declare("outer", block.scope.TypeOf("value"))
 	nested.Declare("value", element).Sharing("value", true).Sharing("outer", true)
 Tally(iterator Node, body Node, block CodeBlock, element Text) Node
-	Plain.Tally(Node("Number", "3"), DoubledBody, CodeBlock.Empty, "Number").text is "3"
-	Plain.Tally(Node("Identifier", "for"), DoubledBody, CodeBlock.Empty, "Number").text is "for"
-	Plain.Tally(Node("Member", "for", BranchValues.Value), IndexA.children.Last, CodeBlock.Empty, "").text is "for"
+	Plain.Tally(Node(NodeKind.Number, "3"), DoubledBody, CodeBlock.Empty, "Number").text is "3"
+	Plain.Tally(Node(NodeKind.Identifier, "for"), DoubledBody, CodeBlock.Empty, "Number").text is "for"
+	Plain.Tally(Node(NodeKind.Member, "for", BranchValues.Value), IndexA.children.Last, CodeBlock.Empty, "").text is "for"
 	Iterating.Declare(ForA, CodeBlock.Empty.Declare("a", "A")).instructions(1).texts(1) is "for"
-	if iterator.Kind is not "Member" or iterator.text is not "for"
+	if iterator.Kind is not NodeKind.Member or iterator.text is not "for"
 		return iterator
 	type = methods.values.TypeOf(iterator.children(0), block)
 	if methods.values.inference.types.MethodsOf(type).TypeOf("Length") is not "Number"
 		return iterator
 	scope = block.scope.With("outer", block.scope.TypeOf("value")).With("value", element)
-	UsesValue(body, scope) then iterator else Node("Member", "Length", iterator.children(0))
+	UsesValue(body, scope) then iterator else Node(NodeKind.Member, "Length", iterator.children(0))
 UsesValue(body Node, scope Scope) Boolean
 	Plain.UsesValue(DoubledBody, Scope(("value", "outer"), ("Number", "Number")))
 	Plain.UsesValue(IndexA.children.Last, Scope(("value", "outer"), ("Number", "Number"))) is false
 	Plain.UsesValue(ForA.children.Last, Scope(("value", "outer"), ("Number", "Number")))
 	mutable names = List(Mutable(Text))
 	for body.Statements
-		if value.Kind is "For"
+		if value.Kind is NodeKind.For
 			return true
 		names = names + value.HeadNames
 	for names
@@ -217,23 +217,23 @@ UsesValue(body Node, scope Scope) Boolean
 			return true
 	false
 Iterate(iterator Node, block CodeBlock) Node
-	Iterating.Iterate(Node("Identifier", "a"), CodeBlock.Empty.Declare("a", "A")).text is "for"
-	Plain.Iterate(Node("Number", "3"), CodeBlock.Empty).text is "3"
-	Iterating.Iterate(Node("Identifier", "a"), CodeBlock.Empty.Declare("a", "As")).text is "a"
-	Iterating.Iterate(Node("Identifier", "r"), CodeBlock.Empty.Declare("r", "Range")).text is "r"
-	Iterating.Iterate(Node("Identifier", "m"), CodeBlock.Empty.Declare("m", "List(Number or Text)")).text is "m"
+	Iterating.Iterate(Node(NodeKind.Identifier, "a"), CodeBlock.Empty.Declare("a", "A")).text is "for"
+	Plain.Iterate(Node(NodeKind.Number, "3"), CodeBlock.Empty).text is "3"
+	Iterating.Iterate(Node(NodeKind.Identifier, "a"), CodeBlock.Empty.Declare("a", "As")).text is "a"
+	Iterating.Iterate(Node(NodeKind.Identifier, "r"), CodeBlock.Empty.Declare("r", "Range")).text is "r"
+	Iterating.Iterate(Node(NodeKind.Identifier, "m"), CodeBlock.Empty.Declare("m", "List(Number or Text)")).text is "m"
 	type = methods.values.TypeOf(iterator, block)
 	types = methods.values.inference.types
 	if type is "Range" or types.IsPlural(type) or types.ElementType(type).IndexOf(" or ") > 0
 		return iterator
-	types.MethodsOf(type).TypeOf("for").StartsWith("Iterator") then Node("Member", "for", iterator) else iterator
+	types.MethodsOf(type).TypeOf("for").StartsWith("Iterator") then Node(NodeKind.Member, "for", iterator) else iterator
 Begin(iterator Node, block CodeBlock) CodeBlock
-	Plain.Begin(Node("Number", "3"), CodeBlock.Empty).instructions.Last.kind is InstructionType.LoopBegin
-	Plain.Begin(Node("Identifier", "r"), CodeBlock.Empty.Declare("r", "Range")).instructions.Length is 4
-	Plain.Begin(Node("Number", "3"), CodeBlock.Empty).instructions.Last is InstructionEntry.LoopBegin(0, -1)
+	Plain.Begin(Node(NodeKind.Number, "3"), CodeBlock.Empty).instructions.Last.kind is InstructionType.LoopBegin
+	Plain.Begin(Node(NodeKind.Identifier, "r"), CodeBlock.Empty.Declare("r", "Range")).instructions.Length is 4
+	Plain.Begin(Node(NodeKind.Number, "3"), CodeBlock.Empty).instructions.Last is InstructionEntry.LoopBegin(0, -1)
 	Plain.Begin(RangeThree, CodeBlock.Empty).instructions.Last is InstructionEntry.LoopBegin(0, -1)
 	Plain.UsesValue(BodyParser("Outer Number", "	outer").Block(1, 1), Scope(("value", "outer"), ("Number", "Number")))
-	isRange = iterator.Kind is "Call" and iterator.text is "Range"
+	isRange = iterator.Kind is NodeKind.Call and iterator.text is "Range"
 	if isRange is false and methods.values.TypeOf(iterator, block) is "Range"
 		return RangeFields(iterator, block)
 	start = methods.values.Expression(isRange then iterator.children(0) else iterator, block)
@@ -241,8 +241,8 @@ Begin(iterator Node, block CodeBlock) CodeBlock
 	end = isPair then methods.values.Expression(iterator.children(1), start) else start
 	end.Add(InstructionEntry.LoopBegin(start.Result, isPair then end.Result else -1))
 RangeFields(iterator Node, block CodeBlock) CodeBlock
-	Plain.RangeFields(Node("Identifier", "r"), CodeBlock.Empty).instructions(1).texts is ("Start", "Range")
-	Plain.RangeFields(Node("Identifier", "r"), CodeBlock.Empty).instructions(2).texts is ("ExclusiveEnd", "Range")
+	Plain.RangeFields(Node(NodeKind.Identifier, "r"), CodeBlock.Empty).instructions(1).texts is ("Start", "Range")
+	Plain.RangeFields(Node(NodeKind.Identifier, "r"), CodeBlock.Empty).instructions(2).texts is ("ExclusiveEnd", "Range")
 	Plain.Declare(BareFor, CodeBlock.Empty.Declare("value", "Text")).scope.TypeOf("outer") is "Text"
 	Plain.Declare(BareFor, CodeBlock.Empty.Declare("value", "Text")).scope.TypeOf("index") is "Number"
 	Plain.Declare(BareFor, CodeBlock.Empty.Declare("value", "Text")).Owns("outer") is false
@@ -256,14 +256,14 @@ AggregatedLoop(body Node, block CodeBlock, aggregation Text) CodeBlock
 	Plain.AggregatedLoop(NestedLoop, CodeBlock.Empty, "list").instructions.Last.kind is InstructionType.LoopEnd
 	Plain.AggregatedLoop(NestedLoop, CodeBlock.Empty, "sum").instructions.Last.kind is InstructionType.LoopEnd
 	Plain.AggregatedLoop(ProductBody.children(0).children.Last, CodeBlock.Empty, "product").instructions.Length is 4
-	Plain.AggregatedLoop(Node("Body", ""), CodeBlock.Empty, "list") is Error(BodyMissing)
+	Plain.AggregatedLoop(Node(NodeKind.Body, ""), CodeBlock.Empty, "list") is Error(BodyMissing)
 	if body.children.Length is 0
 		return Error(BodyMissing)
 	last = body.children.Last
-	if last.Kind is "For"
+	if last.Kind is NodeKind.For
 		return Loop(last, Leading(body, block), aggregation)
 	if BranchValues(aggregation).Reduction(last) is not ""
 		return Collect(methods.values.Expression(last.children(1), Leading(body, block)), aggregation)
-	if last.Kind is not in ("If", "ElseIf", "Else")
+	if last.Kind is not in (NodeKind.If, NodeKind.ElseIf, NodeKind.Else)
 		return Collect(methods.Value(body, block, block.scope.TypeOf(CodeBlock.ElementMarker)), aggregation)
 	methods.Body(BranchValues(aggregation).Rewritten(body), block)

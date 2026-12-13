@@ -31,7 +31,7 @@ Issue(call Node, scope Scope, current Scope) Text
 	Counting.Issue(OuterCount, Valued, Owning) is ""
 	owner = scope.TypeOf("self type")
 	count = call.children.Length
-	isHiding = call.Kind is "Call" and IsMethod(call.text, scope, current)
+	isHiding = call.Kind is NodeKind.Call and IsMethod(call.text, scope, current)
 	isMatched = isHiding and inference.types.ParametersOf(owner, call.text, count).Length >= count
 	if isHiding is false or isMatched or ConstantCalls(inference).IsConstructor(call, scope, current)
 		return ""
@@ -58,11 +58,11 @@ FindForwarded(call Node, scope Scope, current Scope) Text
 	Holding.FindForwarded(Parser(Tokenizer("g.Members").Tokens).Parse, Held, Held) is ""
 	Counting.FindForwarded(Twiced, Valued, FileCheck.Counted) is ""
 	Holding.FindForwarded(Sized, Held, Held).EndsWith(" is a method of member inner, write g.inner.Size")
-	Holding.FindForwarded(Node("Member", "Size"), Held, Held) is ""
+	Holding.FindForwarded(Node(NodeKind.Member, "Size"), Held, Held) is ""
 	HiddenType(TypeInference(Declared, Nothing)).FindForwarded(Sized, Held, Held) is ""
 	HiddenType(TypeInference(Single, Nothing)).FindForwarded(Sized, Held, Held) is ""
 	HiddenType(TypeInference(Typed, Nothing)).FindForwarded(Sized, Held, Held) is ""
-	if call.Kind is not in ("Member", "MethodCall") or call.children.Length is 0
+	if call.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or call.children.Length is 0
 		return ""
 	instance = inference.types.BaseName(inference.TypeOf(call.children(0), scope, current))
 	isAny = inference.types.Inherit(instance, call.text) is not ""
@@ -81,8 +81,8 @@ OuterType(call Node, scope Scope) Text
 	Counting.OuterType(OuterCount, Valued) is ""
 	Counting.OuterType(Twiced, Looped) is ""
 	Counting.Ambiguous(OuterCount, FileCheck.Counted, FileCheck.Counted) is ""
-	Counting.Ambiguous(Node("Call", "Count"), Valued, FileCheck.Counted) is ""
-	if call.Kind is not in ("Member", "MethodCall")
+	Counting.Ambiguous(Node(NodeKind.Call, "Count"), Valued, FileCheck.Counted) is ""
+	if call.Kind is not in (NodeKind.Member, NodeKind.MethodCall)
 		return ""
 	first = call.children(0)
 	if first.text is not "outer"
@@ -95,7 +95,7 @@ IsMethod(name Text, scope Scope, current Scope) Boolean
 	Counting.IsMethod("count", Valued, FileCheck.Counted) is false
 	Counting.Ambiguous(Twiced, Valued, Owning).StartsWith("AmbiguousName: Count is a method and a type, use outer.Count")
 	Counting.Ambiguous(Twiced, Valued, Owning).EndsWith(" for the type or value.Count for the method")
-	Counting.Ambiguous(Node("Identifier", "Count"), Valued, Owning) is ""
+	Counting.Ambiguous(Node(NodeKind.Identifier, "Count"), Valued, Owning) is ""
 	Counting.Ambiguous(Parser(Tokenizer("f(Count)").Tokens).Parse, Valued, Owning) is ""
 	isOwn = current.TypeOf(name) is not "" and inference.ConstantOf(scope.TypeOf("self type"), name) is ""
 	isOwn and inference.types.IsKnown(name)
@@ -103,7 +103,7 @@ Hint(origin Text, name Text) Text
 	HiddenType.Hint("local Size", "Size") is ", local Size hides the type Size, use outer.Size"
 	HiddenType.Hint("jobs.Outcome", "Outcome") is ", jobs.Outcome hides the type Outcome, use outer.Outcome"
 	Counting.Issue(Created, Owning, Owning).StartsWith("MethodNotFound: Count with 1 arguments")
-	Counting.Issue(Node("Call", "Count"), Valued, Owning) is ""
+	Counting.Issue(Node(NodeKind.Call, "Count"), Valued, Owning) is ""
 	Counting.Ambiguous(Parser(Tokenizer("Count(1).Twice").Tokens).Parse, Valued, Owning) is ""
 	Counting.Ambiguous(Parser(Tokenizer("Count(outer)").Tokens).Parse, Looped, FileCheck.Counted) is ""
 	Counting.Ambiguous(Parser(Tokenizer("outer.Twice").Tokens).Parse, Looped, FileCheck.Counted) is ""

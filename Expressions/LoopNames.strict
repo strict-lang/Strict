@@ -3,7 +3,7 @@ has constants Texts
 constant Grid = BodyParser(("Run", "\tfor y, x in 3, 2", "\t\tlet z = Grow(y) + x")).Block(1, 1).children.First
 constant Steps = LoopNames(("value", "index", "row"), List(Text) + "Kilo")
 Of(loop Node, known Texts, mutables Texts) LoopNames
-	LoopNames.Names(Node("Reassignment", "=", List(Node) + Node("Identifier", "count"))) is ("count")
+	LoopNames.Names(Node(NodeKind.Reassignment, "=", List(Node) + Node(NodeKind.Identifier, "count"))) is ("count")
 	LoopNames.Names(StatementParser(Tokenizer("Grow(1)").Tokens).ParseStatement) is List(Text)
 	LoopNames.Names(StatementParser(Tokenizer("grow(y)").Tokens).ParseStatement) is List(Text)
 	LoopNames.Names(StatementParser(Tokenizer("list.Length").Tokens).ParseStatement) is List(Text)
@@ -13,16 +13,16 @@ IsInvariant(node Node) Boolean
 	Steps.IsInvariant(StatementParser(Tokenizer("1000 / steps").Tokens).ParseStatement)
 	Steps.IsInvariant(StatementParser(Tokenizer("row * Kilo").Tokens).ParseStatement) is false
 	Steps.IsInvariant(StatementParser(Tokenizer("bits(2) + steps.Length").Tokens).ParseStatement)
-	if node.Kind is in ("Number", "Text", "Boolean")
+	if node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 		return true
-	if node.Kind is "Identifier"
+	if node.Kind is NodeKind.Identifier
 		return node.text is not in varying and (IsLower(node.text) or node.text is in constants)
-	if node.Kind is "Member"
-		return node.children(0).Kind is not "Number" and IsInvariant(node.children(0))
-	isIndexed = node.Kind is "Call" and IsLower(node.text) and node.text is not in varying
+	if node.Kind is NodeKind.Member
+		return node.children(0).Kind is not NodeKind.Number and IsInvariant(node.children(0))
+	isIndexed = node.Kind is NodeKind.Call and IsLower(node.text) and node.text is not in varying
 	(isIndexed or node.Kind is in ("Binary", "Not", "Negate", "List")) and IsAllInvariant(node.children)
 IsAllInvariant(nodes Nodes) Boolean
-	Steps.IsAllInvariant(List(Node) + Node("Identifier", "value")) is false
+	Steps.IsAllInvariant(List(Node) + Node(NodeKind.Identifier, "value")) is false
 	Steps.IsAllInvariant(List(Node) + StatementParser(Tokenizer("1.Random").Tokens).ParseStatement) is false
 	Steps.IsAllInvariant(List(Node) + StatementParser(Tokenizer("Process.Elapsed").Tokens).ParseStatement) is false
 	for nodes
@@ -30,40 +30,40 @@ IsAllInvariant(nodes Nodes) Boolean
 			return false
 	true
 IsLower(name Text) Boolean
-	Steps.IsInvariant(Node("Identifier", "Kilo"))
-	Steps.IsInvariant(Node("Identifier", "Mega")) is false
-	Steps.IsInvariant(Node("Identifier", "row")) is false
+	Steps.IsInvariant(Node(NodeKind.Identifier, "Kilo"))
+	Steps.IsInvariant(Node(NodeKind.Identifier, "Mega")) is false
+	Steps.IsInvariant(Node(NodeKind.Identifier, "row")) is false
 	Steps.IsInvariant(StatementParser(Tokenizer("Grow(2)").Tokens).ParseStatement) is false
 	Steps.IsInvariant(StatementParser(Tokenizer("row(2)").Tokens).ParseStatement) is false
-	Steps.IsInvariant(Node("Declaration", "let w", List(Node) + Node("Number", "1"))) is false
+	Steps.IsInvariant(Node(NodeKind.Declaration, "let w", List(Node) + Node(NodeKind.Number, "1"))) is false
 	LoopNames.IsLower("steps")
 	LoopNames.IsLower("Steps") is false
 	name(0).Lower is name(0)
 HasName(node Node) Boolean
-	LoopNames.HasName(Node("Identifier", "a"))
+	LoopNames.HasName(Node(NodeKind.Identifier, "a"))
 	LoopNames.HasName(StatementParser(Tokenizer("1 + a").Tokens).ParseStatement)
 	LoopNames.HasName(StatementParser(Tokenizer("1 + 2").Tokens).ParseStatement) is false
-	LoopNames.HasName(Node("Number", "1")) is false
-	if node.Kind is "Identifier"
+	LoopNames.HasName(Node(NodeKind.Number, "1")) is false
+	if node.Kind is NodeKind.Identifier
 		return true
 	for node.children
 		if HasName(value)
 			return true
 	false
 Iterators(node Node) Texts
-	LoopNames.Iterators(Node("For", "for row, column")) is List(Text)
-	LoopNames.Iterators(Node("For", "row in")) is List(Text)
-	LoopNames.Iterators(Node("For", "for row, column in")) is ("row", "column")
+	LoopNames.Iterators(Node(NodeKind.For, "for row, column")) is List(Text)
+	LoopNames.Iterators(Node(NodeKind.For, "row in")) is List(Text)
+	LoopNames.Iterators(Node(NodeKind.For, "for row, column in")) is ("row", "column")
 	isNamed = node.text.StartsWith("for ") and node.text.EndsWith(" in")
 	isNamed then node.text.Substring(4, node.text.Length - 7).Split(", ") else List(Text)
 Names(node Node) Texts
-	LoopNames.Names(Node("Declaration", "let width", List(Node) + Node("Number", "1"))) is ("width")
+	LoopNames.Names(Node(NodeKind.Declaration, "let width", List(Node) + Node(NodeKind.Number, "1"))) is ("width")
 	changed = node.Kind is in ("Reassignment", "MethodCall") then List(Text) + Root(node.children(0)) else List(Text)
-	mutable names = node.Kind is "Declaration" then changed + node.text.Split(" ").Last else changed
-	isCalled = node.Kind is "Call" and IsLower(node.text) is false
+	mutable names = node.Kind is NodeKind.Declaration then changed + node.text.Split(" ").Last else changed
+	isCalled = node.Kind is NodeKind.Call and IsLower(node.text) is false
 	for node.children
-		names = names + (isCalled and value.Kind is "Identifier" then List(Text) + value.text else Names(value))
+		names = names + (isCalled and value.Kind is NodeKind.Identifier then List(Text) + value.text else Names(value))
 	names
 Root(node Node) Text
-	LoopNames.Root(Node("Member", "Length", List(Node) + Node("Identifier", "list"))) is "list"
-	node.Kind is in ("Member", "MethodCall") then Root(node.children(0)) else node.text
+	LoopNames.Root(Node(NodeKind.Member, "Length", List(Node) + Node(NodeKind.Identifier, "list"))) is "list"
+	node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then Root(node.children(0)) else node.text

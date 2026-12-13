@@ -17,10 +17,10 @@ constant Painting = ConstantFolding(
 		TypeInference.Limits
 	)
 )
-constant Limit = Node("Identifier", "Limit")
-constant Two = Node("Number", "2")
-constant Count = Node("Identifier", "Count")
-constant Plus = Node("Binary", "+", (Limit, Two))
+constant Limit = Node(NodeKind.Identifier, "Limit")
+constant Two = Node(NodeKind.Number, "2")
+constant Count = Node(NodeKind.Identifier, "Count")
+constant Plus = Node(NodeKind.Binary, "+", (Limit, Two))
 constant Local = BodyParser("Run", "\tconstant a = 2", "\tconstant b = a * 3", "\tb + a").Block(1, 1)
 constant Owned = ConstantFolding("Text", TypeInference(KnownTypes.Sample, (Scope(("Limit", "Twice", "Alias", "Loop", "Missing"), ("3", "Limit * 2", "Limit", "Loop", "Error")), TypeInference.NoShape)))
 constant Wrapping = ConstantFolding(
@@ -38,35 +38,35 @@ constant Wrapping = ConstantFolding(
 constant Cached = ConstantFolding("Count", TypeInference(KnownTypes.Sample, (Scope(("Started", "Bad"), ("Count(1).Twice", "Error(1)")), TypeInference.NoShape)))
 Fold(node Node) Node
 	Limits.Fold(Limit).text is "3"
-	Limits.Fold(Node("Binary", "*", (Limit, Two))).text is "6"
-	Limits.Fold(Node("Binary", "/", (Limit, Node("Number", "0")))).Kind is "Binary"
+	Limits.Fold(Node(NodeKind.Binary, "*", (Limit, Two))).text is "6"
+	Limits.Fold(Node(NodeKind.Binary, "/", (Limit, Node(NodeKind.Number, "0")))).Kind is NodeKind.Binary
 	Limits.Fold(Node("Binary", "*", (Node("Number", "0"), Node("Number", "-1")))).Kind is "Binary"
-	Limits.Fold(Node("Binary", "+", (Node("Identifier", "x"), Two))).Kind is "Binary"
+	Limits.Fold(Node(NodeKind.Binary, "+", (Node(NodeKind.Identifier, "x"), Two))).Kind is NodeKind.Binary
 	negated = Negate(Constant(node))
-	if negated.Kind is not "Binary" or negated.text is not in ("+", "-", "*", "/", "%")
+	if negated.Kind is not NodeKind.Binary or negated.text is not in ("+", "-", "*", "/", "%")
 		return negated
 	left = Fold(negated.children(0))
 	right = Fold(negated.children(1))
-	if left.Kind is not "Number" or right.Kind is not "Number" or right.text is in ("0", "-0")
+	if left.Kind is not NodeKind.Number or right.Kind is not NodeKind.Number or right.text is in ("0", "-0")
 		return Append(negated, left, right)
 	folded = Calculate(negated.text, left.text to Number, right.text to Number)
-	folded is 0 and 1 / folded < 0 then Append(negated, left, right) else Node("Number", folded to Text)
+	folded is 0 and 1 / folded < 0 then Append(negated, left, right) else Node(NodeKind.Number, folded to Text)
 Append(binary Node, list Node, element Node) Node
 	Limits.Fold(Parser(Tokenizer("List(Number) + 0 + 2").Tokens).Parse) to Text is "(0, 2)"
-	Limits.Append(Plus, Parser(Tokenizer("List(Text)").Tokens).Parse, Two).Kind is "Binary"
-	Limits.Append(Plus, Parser(Tokenizer("(1, \"a\")").Tokens).Parse, Two).Kind is "Binary"
-	isEmpty = list.Kind is "Call" and list.text is "List" and list.children.Length is 1
-	isTyped = isEmpty and list.children(0).text is element.Kind or list.Kind is "List"
+	Limits.Append(Plus, Parser(Tokenizer("List(Text)").Tokens).Parse, Two).Kind is NodeKind.Binary
+	Limits.Append(Plus, Parser(Tokenizer("(1, \"a\")").Tokens).Parse, Two).Kind is NodeKind.Binary
+	isEmpty = list.Kind is NodeKind.Call and list.text is "List" and list.children.Length is 1
+	isTyped = isEmpty and list.children(0).text is element.Kind or list.Kind is NodeKind.List
 	if binary.text is not "+" or element.IsLiteral is false or isTyped is false
 		return binary
 	elements = isEmpty then List(Node) else list.children
 	for elements
 		if value.Kind is not element.Kind
 			return binary
-	Node("List", "", elements + element)
+	Node(NodeKind.List, "", elements + element)
 Inline(body Node) Node
-	Limits.Inline(Local).Kind is "Body"
-	Limits.Constant(Node("Identifier", "Error")).Kind is "Identifier"
+	Limits.Inline(Local).Kind is NodeKind.Body
+	Limits.Constant(Node(NodeKind.Identifier, "Error")).Kind is NodeKind.Identifier
 	Limits.Inline(Local).Lines("") is ("6 + 2")
 	mutable constants = List(Mutable(Node))
 	mutable code = List(Mutable(Node))
@@ -76,91 +76,91 @@ Inline(body Node) Node
 			constants.Add(line)
 		else
 			code.Add(line)
-	Node("Body", "", code)
+	Node(NodeKind.Body, "", code)
 Literal(line Node) Node
-	Limits.Literal(Node("Call", "constant a", List(Node) + Two)).Kind is "Call"
-	Limits.Literal(Node("Declaration", "let a", List(Node) + Two)).Kind is "Declaration"
-	Limits.Aliase(Node("Call", "Limit"), List(Text)).Kind is "Call"
-	Limits.Aliase(Node("Member", "Limit", Node("Call", "Count")), List(Text)).Kind is "Member"
-	Limits.Qualify(Node("Call", "Limit")).Kind is "Call"
+	Limits.Literal(Node(NodeKind.Call, "constant a", List(Node) + Two)).Kind is NodeKind.Call
+	Limits.Literal(Node(NodeKind.Declaration, "let a", List(Node) + Two)).Kind is NodeKind.Declaration
+	Limits.Aliase(Node(NodeKind.Call, "Limit"), List(Text)).Kind is NodeKind.Call
+	Limits.Aliase(Node(NodeKind.Member, "Limit", Node(NodeKind.Call, "Count")), List(Text)).Kind is NodeKind.Member
+	Limits.Qualify(Node(NodeKind.Call, "Limit")).Kind is NodeKind.Call
 	Limits.Literal(Local.children(0)) to Text is "a"
-	Limits.Literal(Local.children(1)).Kind is "Declaration"
-	if line.Kind is not "Declaration" or line.text.StartsWith("constant ") is false
+	Limits.Literal(Local.children(1)).Kind is NodeKind.Declaration
+	if line.Kind is not NodeKind.Declaration or line.text.StartsWith("constant ") is false
 		return line
 	folded = Fold(line.children(0))
-	isLiteral = folded.Kind is in ("Number", "Text", "Boolean")
+	isLiteral = folded.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 	isLiteral then Node("Constant", Tokenizer(line.text).Tokens.Last, List(Node) + folded) else line
 Substitute(node Node, constants Nodes) Node
-	Limits.Substitute(Node("Call", "a"), List(Node) + Limits.Literal(Local.children(0))).Kind is "Call"
-	Limits.Substitute(Node("Identifier", "b"), List(Node) + Limits.Literal(Local.children(0))).text is "b"
-	Limits.Constant(Node("Identifier", "x")).text is "x"
-	Limits.Substitute(Node("Identifier", "a"), List(Node) + Limits.Literal(Local.children(0))).text is "2"
-	Limits.Substitute(Node("Call", "f", List(Node), 4), List(Node)).line is 4
+	Limits.Substitute(Node(NodeKind.Call, "a"), List(Node) + Limits.Literal(Local.children(0))).Kind is NodeKind.Call
+	Limits.Substitute(Node(NodeKind.Identifier, "b"), List(Node) + Limits.Literal(Local.children(0))).text is "b"
+	Limits.Constant(Node(NodeKind.Identifier, "x")).text is "x"
+	Limits.Substitute(Node(NodeKind.Identifier, "a"), List(Node) + Limits.Literal(Local.children(0))).text is "2"
+	Limits.Substitute(Node(NodeKind.Call, "f", List(Node), 4), List(Node)).line is 4
 	for constants
-		if node.Kind is "Identifier" and value.text is node.text
+		if node.Kind is NodeKind.Identifier and value.text is node.text
 			return value.children(0)
 	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(Substitute(value, constants))
 	Node(node.Kind, node.text, children, node.line)
 Constant(node Node) Node
-	Owned.Constant(Node("Member", "Missing", Count)).children(0).Kind is "Text"
-	Limits.Constant(Node("Member", "Limit", Node("Identifier", "Count"))).text is "3"
+	Owned.Constant(Node(NodeKind.Member, "Missing", Count)).children(0).Kind is NodeKind.Text
+	Limits.Constant(Node(NodeKind.Member, "Limit", Node(NodeKind.Identifier, "Count"))).text is "3"
 	Limits.Constant(Two).text is "2"
-	Calls.Constant(Node("Identifier", "Empty")).Kind is "Call"
-	Outered.Constant(Node("Identifier", "Made")).children(0).Kind is "Type"
-	Owned.Constant(Node("Member", "Twice", Count)) to Text is "Count.Limit * 2"
-	Owned.Constant(Node("Member", "Alias", Count)).text is "3"
-	Owned.Constant(Node("Member", "Loop", Count)).Kind is "Member"
-	Owned.Constant(Node("Member", "Missing", Count)) to Text is "Error(\"Missing\")"
+	Calls.Constant(Node(NodeKind.Identifier, "Empty")).Kind is NodeKind.Call
+	Outered.Constant(Node(NodeKind.Identifier, "Made")).children(0).Kind is NodeKind.Type
+	Owned.Constant(Node(NodeKind.Member, "Twice", Count)) to Text is "Count.Limit * 2"
+	Owned.Constant(Node(NodeKind.Member, "Alias", Count)).text is "3"
+	Owned.Constant(Node(NodeKind.Member, "Loop", Count)).Kind is NodeKind.Member
+	Owned.Constant(Node(NodeKind.Member, "Missing", Count)) to Text is "Error(\"Missing\")"
 	aliased = Aliase(node, List(Text))
-	isError = aliased.Kind is "Identifier" and aliased.text is "Error" and node.text is not "Error"
-	isError then Node("Call", "Error", Node("Text", "\"" + node.text + "\"")) else aliased
+	isError = aliased.Kind is NodeKind.Identifier and aliased.text is "Error" and node.text is not "Error"
+	isError then Node(NodeKind.Call, "Error", Node(NodeKind.Text, "\"" + node.text + "\"")) else aliased
 Aliase(node Node, aliases Texts) Node
-	Limits.Aliase(Limit, List(Text) + "Count.Limit").Kind is "Identifier"
-	isOther = node.Kind is "Member" and node.children(0).Kind is in ("Identifier", "Type")
-	if node.Kind is not "Identifier" and isOther is false
+	Limits.Aliase(Limit, List(Text) + "Count.Limit").Kind is NodeKind.Identifier
+	isOther = node.Kind is NodeKind.Member and node.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type)
+	if node.Kind is not NodeKind.Identifier and isOther is false
 		return node
 	owner = isOther then node.children(0).text else typeName
 	if inference.ConstantOf(owner, node.text) is "" or owner + "." + node.text is in aliases
 		return node
 	parsed = ConstantMethods(inference).Definition(owner, node.text)
 	if ConstantMethods(inference, isOptimizing or owner is not typeName).IsCached(owner, node.text)
-		return Node("MethodCall", node.text, List(Node) + Node("Type", owner), node.line)
+		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, owner), node.line)
 	inlined = owner is typeName then parsed else Unhidden(parsed)
-	inlined.Kind is "Member" then Aliase(inlined, aliases + (owner + "." + node.text)) else inlined
+	inlined.Kind is NodeKind.Member then Aliase(inlined, aliases + (owner + "." + node.text)) else inlined
 Qualify(node Node) Node
-	Limits.Qualify(Node("Call", "Twice", (Two, Two))).children(0).Kind is "Type"
-	Limits.Qualify(Node("Binary", "*", (Limit, Two))) to Text is "Count.Limit * 2"
-	Limits.Qualify(Node("Call", "Twice", (Two, Two))) to Text is "Count.Twice(2, 2)"
-	Limits.Qualify(Limit).children(0).Kind is "Type"
-	if node.Kind is "Identifier" and inference.ConstantOf(typeName, node.text) is not ""
-		return Node("Member", node.text, Node("Type", typeName))
+	Limits.Qualify(Node(NodeKind.Call, "Twice", (Two, Two))).children(0).Kind is NodeKind.Type
+	Limits.Qualify(Node(NodeKind.Binary, "*", (Limit, Two))) to Text is "Count.Limit * 2"
+	Limits.Qualify(Node(NodeKind.Call, "Twice", (Two, Two))) to Text is "Count.Twice(2, 2)"
+	Limits.Qualify(Limit).children(0).Kind is NodeKind.Type
+	if node.Kind is NodeKind.Identifier and inference.ConstantOf(typeName, node.text) is not ""
+		return Node(NodeKind.Member, node.text, Node(NodeKind.Type, typeName))
 	mutable qualified = List(Mutable(Node))
 	for node.children
 		qualified.Add(Qualify(value))
-	if node.Kind is "Call" and inference.types.MethodsOf(typeName).TypeOf(node.text) is not ""
-		return Node("MethodCall", node.text, List(Node) + Node("Type", typeName) + qualified)
+	if node.Kind is NodeKind.Call and inference.types.MethodsOf(typeName).TypeOf(node.text) is not ""
+		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, typeName) + qualified)
 	Node(node.Kind, node.text, qualified)
 Unhidden(node Node) Node
-	Painting.Unhidden(Node("Call", "Count", Two)) to Text is "Count.Count(2)"
-	Painting.Unhidden(Node("Identifier", "Count")).Kind is "Identifier"
-	Painting.Unhidden(Node("Call", "Painter", Two)).Kind is "Call"
-	Painting.Unhidden(Node("Call", "Count", Two)).children(0).Kind is "Type"
-	Limits.Unhidden(Node("Call", "Count", Two)).Kind is "Call"
+	Painting.Unhidden(Node(NodeKind.Call, "Count", Two)) to Text is "Count.Count(2)"
+	Painting.Unhidden(Node(NodeKind.Identifier, "Count")).Kind is NodeKind.Identifier
+	Painting.Unhidden(Node(NodeKind.Call, "Painter", Two)).Kind is NodeKind.Call
+	Painting.Unhidden(Node(NodeKind.Call, "Count", Two)).children(0).Kind is NodeKind.Type
+	Limits.Unhidden(Node(NodeKind.Call, "Count", Two)).Kind is NodeKind.Call
 	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(Unhidden(value))
 	hasMember = inference.types.MembersOf(typeName).TypeOf(node.text) is not ""
 	isHidden = node.Kind is "Call" and (inference.types.MethodsOf(typeName).TypeOf(node.text) is not "" or hasMember)
 	if isHidden and inference.types.IsKnown(node.text)
-		return Node("MethodCall", node.text, List(Node) + Node("Type", node.text) + children, node.line)
+		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, node.text) + children, node.line)
 	Node(node.Kind, node.text, children, node.line)
 Outer(node Node) Node
-	Limits.Outer(Parser(Tokenizer("outer.Count.Twice").Tokens).Parse).children(0).Kind is "Type"
-	Limits.Outer(Parser(Tokenizer("outer.index").Tokens).Parse).children(0).Kind is "Identifier"
-	Limits.Outer(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).children(0).Kind is "Type"
-	if node.Kind is in ("Member", "MethodCall")
+	Limits.Outer(Parser(Tokenizer("outer.Count.Twice").Tokens).Parse).children(0).Kind is NodeKind.Type
+	Limits.Outer(Parser(Tokenizer("outer.index").Tokens).Parse).children(0).Kind is NodeKind.Identifier
+	Limits.Outer(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).children(0).Kind is NodeKind.Type
+	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 		isOuter = node.children.Length > 0 then node.children(0) to Text is "outer" else false
 		if isOuter then inference.types.IsKnown(node.text) else false
 			return OuterNode(node)
@@ -169,67 +169,67 @@ Outer(node Node) Node
 		children.Add(Outer(value))
 	Node(node.Kind, node.text, children, node.line)
 OuterNode(node Node) Node
-	Limits.OuterNode(Parser(Tokenizer("outer.Count").Tokens).Parse).Kind is "Type"
-	Limits.OuterNode(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).Kind is "MethodCall"
-	if node.Kind is "Member"
-		return Node("Type", node.text, List(Node), node.line)
-	Node("MethodCall", node.text, OuterType(node), node.line)
+	Limits.OuterNode(Parser(Tokenizer("outer.Count").Tokens).Parse).Kind is NodeKind.Type
+	Limits.OuterNode(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).Kind is NodeKind.MethodCall
+	if node.Kind is NodeKind.Member
+		return Node(NodeKind.Type, node.text, List(Node), node.line)
+	Node(NodeKind.MethodCall, node.text, OuterType(node), node.line)
 OuterType(call Node) List(Node)
 	Limits.OuterType(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).Last.text is "1"
-	Limits.Outer(Parser(Tokenizer("other.Count").Tokens).Parse).Kind is "Member"
-	Limits.Outer(Node("MethodCall", "Count", List(Node))).Kind is "MethodCall"
-	Limits.Outer(Node("Call", "Count", List(Node) + Node("Identifier", "outer"))).Kind is "Call"
-	Limits.Outer(Parser(Tokenizer("other.Count(1)").Tokens).Parse).children(0).Kind is "Identifier"
-	Limits.Outer(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).Kind is "MethodCall"
-	Limits.Outer(Parser(Tokenizer("outer.Foo(1)").Tokens).Parse).children(0).Kind is "Identifier"
-	Cached.Aliase(Node("Identifier", "Started"), List(Text)) to Text is "Count.Started()"
-	Limits.Aliase(Node("Member", "Limit", Node("Type", "Count")), List(Text)).text is "3"
-	Limits.OuterType(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).First.Kind is "Type"
+	Limits.Outer(Parser(Tokenizer("other.Count").Tokens).Parse).Kind is NodeKind.Member
+	Limits.Outer(Node(NodeKind.MethodCall, "Count", List(Node))).Kind is NodeKind.MethodCall
+	Limits.Outer(Node(NodeKind.Call, "Count", List(Node) + Node(NodeKind.Identifier, "outer"))).Kind is NodeKind.Call
+	Limits.Outer(Parser(Tokenizer("other.Count(1)").Tokens).Parse).children(0).Kind is NodeKind.Identifier
+	Limits.Outer(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).Kind is NodeKind.MethodCall
+	Limits.Outer(Parser(Tokenizer("outer.Foo(1)").Tokens).Parse).children(0).Kind is NodeKind.Identifier
+	Cached.Aliase(Node(NodeKind.Identifier, "Started"), List(Text)) to Text is "Count.Started()"
+	Limits.Aliase(Node(NodeKind.Member, "Limit", Node(NodeKind.Type, "Count")), List(Text)).text is "3"
+	Limits.OuterType(Parser(Tokenizer("outer.Count(1)").Tokens).Parse).First.Kind is NodeKind.Type
 	for call.children
-		index is 0 then Node("Type", call.text) else Outer(value)
+		index is 0 then Node(NodeKind.Type, call.text) else Outer(value)
 Construct(node Node) Node
 	ConstantFolding("Other", Counts, false).Aliase(Node("Member", "Limit", Count), List(Text)).Kind is "Number"
-	Limits.Construct(Node("MethodCall", "Count", (Node("Type", "Count"), Two))) to Text is "Count(2)"
-	Limits.Construct(Node("MethodCall", "Count", (Node("Type", "Other"), Two))).Kind is "MethodCall"
+	Limits.Construct(Node(NodeKind.MethodCall, "Count", (Node(NodeKind.Type, "Count"), Two))) to Text is "Count(2)"
+	Limits.Construct(Node(NodeKind.MethodCall, "Count", (Node(NodeKind.Type, "Other"), Two))).Kind is NodeKind.MethodCall
 	Limits.Construct(Node("MethodCall", "Count", (Node("Identifier", "Count"), Two))).Kind is "MethodCall"
-	Limits.Construct(Node("MethodCall", "Count", List(Node))).Kind is "MethodCall"
-	Limits.Construct(Node("Call", "Count", (Node("Type", "Count"), Two))).children.Length is 2
-	Limits.Construct(Limits.Qualify(Node("Call", "Count", Two))) to Text is "Count(2)"
+	Limits.Construct(Node(NodeKind.MethodCall, "Count", List(Node))).Kind is NodeKind.MethodCall
+	Limits.Construct(Node(NodeKind.Call, "Count", (Node(NodeKind.Type, "Count"), Two))).children.Length is 2
+	Limits.Construct(Limits.Qualify(Node(NodeKind.Call, "Count", Two))) to Text is "Count(2)"
 	Limits.Construct(Two) is Two
-	isTyped = node.Kind is "MethodCall" and node.children.Length > 0 and node.children(0).Kind is "Type"
+	isTyped = node.Kind is NodeKind.MethodCall and node.children.Length > 0 and node.children(0).Kind is NodeKind.Type
 	if isTyped is false or node.children(0).text is not node.text
 		return node
-	Node("Call", node.text, Rest(node.children), node.line)
+	Node(NodeKind.Call, node.text, Rest(node.children), node.line)
 Rest(nodes Nodes) Nodes
-	ConstantFolding("Count", Counts, false).Aliase(Limit, List(Text)).Kind is "MethodCall"
+	ConstantFolding("Count", Counts, false).Aliase(Limit, List(Text)).Kind is NodeKind.MethodCall
 	Limits.Append(Plus, Parser(Tokenizer("(1, 2)").Tokens).Parse, Two) to Text is "(1, 2, 2)"
 	Limits.Append(Node("Binary", "-", (Limit, Two)), Node("List", "", (Two, Two)), Two).Kind is "Binary"
-	Limits.Append(Plus, Node("List", "", (Limit, Limit)), Limit).Kind is "Binary"
-	Limits.Append(Plus, Node("Member", "List", Node("Type", "Number")), Two).Kind is "Binary"
-	Limits.Append(Plus, Node("Call", "Set", Node("Type", "Number")), Two).Kind is "Binary"
-	Limits.Append(Plus, Node("Call", "List", (Node("Type", "Number"), Two)), Two).Kind is "Binary"
-	Cached.Constant(Node("Identifier", "Bad")) to Text is "Error(1)"
-	Cached.Aliase(Node("Identifier", "Started"), List(Text)).children(0).Kind is "Type"
-	Limits.Rest((Two, Limit)) is (Limit) and Limits.Qualify(Node("Identifier", "Twice")).Kind is "Identifier"
+	Limits.Append(Plus, Node(NodeKind.List, "", (Limit, Limit)), Limit).Kind is NodeKind.Binary
+	Limits.Append(Plus, Node(NodeKind.Member, "List", Node(NodeKind.Type, "Number")), Two).Kind is NodeKind.Binary
+	Limits.Append(Plus, Node(NodeKind.Call, "Set", Node(NodeKind.Type, "Number")), Two).Kind is NodeKind.Binary
+	Limits.Append(Plus, Node(NodeKind.Call, "List", (Node(NodeKind.Type, "Number"), Two)), Two).Kind is NodeKind.Binary
+	Cached.Constant(Node(NodeKind.Identifier, "Bad")) to Text is "Error(1)"
+	Cached.Aliase(Node(NodeKind.Identifier, "Started"), List(Text)).children(0).Kind is NodeKind.Type
+	Limits.Rest((Two, Limit)) is (Limit) and Limits.Qualify(Node(NodeKind.Identifier, "Twice")).Kind is NodeKind.Identifier
 	for Range(1, nodes.Length)
 		nodes(value)
 Negate(node Node) Node
-	Limits.Fold(Node("Call", "+", (Two, Two))).Kind is "Call"
-	Limits.Fold(Node("Binary", "<", (Two, Two))).Kind is "Binary"
+	Limits.Fold(Node(NodeKind.Call, "+", (Two, Two))).Kind is NodeKind.Call
+	Limits.Fold(Node(NodeKind.Binary, "<", (Two, Two))).Kind is NodeKind.Binary
 	Limits.Fold(Plus).text is "5"
-	Limits.Fold(Node("Binary", "+", (Two, Node("Identifier", "x")))).Kind is "Binary"
-	Limits.Negate(Node("Negate", "", List(Node) + Count)).Kind is "Negate"
-	Limits.Negate(Node("Negate", "", List(Node) + Two)).Kind is "Number"
-	Limits.Negate(Node("Negate", "", List(Node) + Two)).text is "-2"
+	Limits.Fold(Node(NodeKind.Binary, "+", (Two, Node(NodeKind.Identifier, "x")))).Kind is NodeKind.Binary
+	Limits.Negate(Node(NodeKind.Negate, "", List(Node) + Count)).Kind is NodeKind.Negate
+	Limits.Negate(Node(NodeKind.Negate, "", List(Node) + Two)).Kind is NodeKind.Number
+	Limits.Negate(Node(NodeKind.Negate, "", List(Node) + Two)).text is "-2"
 	Limits.Negate(Two).text is "2"
-	if node.Kind is not "Negate"
+	if node.Kind is not NodeKind.Negate
 		return node
 	inner = Fold(node.children(0))
-	inner.Kind is "Number" then Node("Number", -(inner.text to Number) to Text) else node
+	inner.Kind is NodeKind.Number then Node(NodeKind.Number, -(inner.text to Number) to Text) else node
 Calculate(operator Text, left Number, right Number) Number
 	Limits.Calculate("+", 7, 2) is 9
 	Limits.Calculate("/", 8, 2) is 4
-	Limits.Unhidden(Node("Call", "Twice", Two)).Kind is "Call"
+	Limits.Unhidden(Node(NodeKind.Call, "Twice", Two)).Kind is NodeKind.Call
 	Limits.Calculate("-", 7, 2) is 5
 	Limits.Calculate("%", 7, 2) is 1
 	if operator is "+"
@@ -238,7 +238,7 @@ Calculate(operator Text, left Number, right Number) Number
 		return left - right
 	operator is "*" then left * right else operator is "/" then left / right else left % right
 Unwrap(node Node) Node
-	Wrapping.Unwrap(Node("Identifier", "Vector2")) to Text is "Vector2"
+	Wrapping.Unwrap(Node(NodeKind.Identifier, "Vector2")) to Text is "Vector2"
 	Wrapping.Unwrap(Parser(Tokenizer("f(1)").Tokens).Parse) to Text is "f(1)"
 	Wrapping.Unwrap(Parser(Tokenizer("Vector2(1, 2)").Tokens).Parse) to Text is "(1, 2)"
 	Wrapping.Unwrap(Parser(Tokenizer("Vector2(Limit)").Tokens).Parse) to Text is "Limit"
@@ -246,7 +246,7 @@ Unwrap(node Node) Node
 	Limits.Unwrap(Limit).text is "3"
 	folded = Construct(Fold(node))
 	members = inference.types.MembersOf(folded.text).types
-	isWrapper = folded.Kind is "Call" and members.Length is 1 and Instantiation.IsBaseName(folded.text) is false
+	isWrapper = folded.Kind is NodeKind.Call and members.Length is 1 and Instantiation.IsBaseName(folded.text) is false
 	if isWrapper is false or inference.types.MethodsOf(folded.text).TypeOf("from") is not ""
 		return folded
-	folded.children.Length is 1 then Fold(folded.children(0)) else Node("List", "", folded.children)
+	folded.children.Length is 1 then Fold(folded.children(0)) else Node(NodeKind.List, "", folded.children)

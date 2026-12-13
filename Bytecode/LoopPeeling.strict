@@ -11,25 +11,25 @@ constant Summed = Steps.Peel(Summing, "")
 constant Unpeeled = Texted.Peel(BodyParser("Run", "\tfor separator", "\t\tindex is 0 then value else separator").Block(1, 1).children(0), "")
 constant Listed = LoopPeeling(MethodCodegen.Plain, Counted.Declare("ones", "List(Number)"))
 Peel(loop Node, aggregation Text) Node
-	Shifted.Kind is "Body" and Shifted.text is "peeled"
-	Steps.Peel(Summing, "any").Kind is "For"
-	Unpeeled.Kind is "For"
+	Shifted.Kind is NodeKind.Body and Shifted.text is "peeled"
+	Steps.Peel(Summing, "any").Kind is NodeKind.For
+	Unpeeled.Kind is NodeKind.For
 	edges = LoopEdge(loop)
 	edge = edges.Find(loop.children.Last)
 	kind = Kind(loop)
-	if edge.Kind is "Missing" or kind is "" or aggregation is "any"
+	if edge.Kind is NodeKind.Missing or kind is "" or aggregation is "any"
 		return loop
 	isFirst = edges.IsFirst(edge)
 	element = Element(loop, edge, isFirst)
 	rest = Rest(loop, edge, isFirst)
-	Node("Body", "peeled", isFirst then (element, rest) else (rest, element))
+	Node(NodeKind.Body, "peeled", isFirst then (element, rest) else (rest, element))
 Kind(loop Node) Text
 	Steps.Kind(Sigmas) is "count"
 	Texted.Kind(Joining) is ""
 	Steps.Kind(BodyParser("Run", "\tfor steps + Count(steps)", "\t\tindex").Block(1, 1).children(0)) is ""
 	Steps.Kind(BodyParser("Run", "\tfor width.Clamp(0, steps)", "\t\tindex").Block(1, 1).children(0)) is ""
 	Listed.Kind(BodyParser("Run", "\tfor ones", "\t\tvalue").Block(1, 1).children(0)) is ""
-	Steps.Peel(BodyParser("Run", "\tfor steps", "\t\twidth").Block(1, 1).children(0), "").Kind is "For"
+	Steps.Peel(BodyParser("Run", "\tfor steps", "\t\twidth").Block(1, 1).children(0), "").Kind is NodeKind.For
 	Texted.Kind(BodyParser("Run", "\tfor item in texts", "\t\titem").Block(1, 1).children(0)) is ""
 	Steps.Kind(BodyParser("Run", "\tfor as long as steps", "\t\tindex").Block(1, 1).children(0)) is ""
 	isSafe = LoopHoisting(methods.values).IsSafe(loop.children(0))
@@ -41,22 +41,22 @@ Element(loop Node, edge Node, isFirst Boolean) Node
 	Summed.children(0) to Text is "for Range(0, 1.Clamp(0, 3))"
 	count = loop.children(0)
 	one = Clamp(MethodCodegen.One, count)
-	last = Clamp(Node("Binary", "-", (count, MethodCodegen.One)), count)
-	range = Node("Call", "Range", isFirst then (Zero, one) else (last, Clamp(count, count)))
-	at = isFirst then Node("Identifier", "index") else edge.children(1)
+	last = Clamp(Node(NodeKind.Binary, "-", (count, MethodCodegen.One)), count)
+	range = Node(NodeKind.Call, "Range", isFirst then (Zero, one) else (last, Clamp(count, count)))
+	at = isFirst then Node(NodeKind.Identifier, "index") else edge.children(1)
 	body = Simplify(Substitute(loop.children.Last, at, edge, true))
-	Node("For", loop.text, (range, body), loop.line)
+	Node(NodeKind.For, loop.text, (range, body), loop.line)
 Rest(loop Node, edge Node, isFirst Boolean) Node
 	Shifted.children(0) to Text is "for (steps + 1 - 1).Clamp(0, steps + 1)"
 	Summed.children(1) to Text is "for Range(1.Clamp(0, 3), 3.Clamp(0, 3))"
 	count = loop.children(0)
-	fewer = Clamp(Node("Binary", "-", (count, MethodCodegen.One)), count)
-	range = Node("Call", "Range", (Clamp(MethodCodegen.One, count), Clamp(count, count)))
+	fewer = Clamp(Node(NodeKind.Binary, "-", (count, MethodCodegen.One)), count)
+	range = Node(NodeKind.Call, "Range", (Clamp(MethodCodegen.One, count), Clamp(count, count)))
 	counted = isFirst then range else fewer
-	body = Simplify(Substitute(loop.children.Last, Node("Identifier", "index"), edge, false))
-	Node("For", loop.text, (counted, body), loop.line)
+	body = Simplify(Substitute(loop.children.Last, Node(NodeKind.Identifier, "index"), edge, false))
+	Node(NodeKind.For, loop.text, (counted, body), loop.line)
 Clamp(number Node, count Node) Node
-	Steps.Clamp(MethodCodegen.One, Node("Identifier", "steps")) to Text is "1.Clamp(0, steps)"
+	Steps.Clamp(MethodCodegen.One, Node(NodeKind.Identifier, "steps")) to Text is "1.Clamp(0, steps)"
 	Steps.Simplify(StatementParser(Tokenizer("x then 1 else 2").Tokens).ParseStatement) to Text is "x then 1 else 2"
 	Steps.Simplify(StatementParser(Tokenizer("x is true").Tokens).ParseStatement) to Text is "x is true"
 	Steps.Simplify(StatementParser(Tokenizer("x > 1 and true").Tokens).ParseStatement) to Text is "x > 1"
@@ -64,25 +64,25 @@ Clamp(number Node, count Node) Node
 	Steps.Simplify(StatementParser(Tokenizer("false and x").Tokens).ParseStatement) to Text is "false"
 	Steps.Simplify(StatementParser(Tokenizer("false or x").Tokens).ParseStatement) to Text is "x"
 	Steps.Simplify(StatementParser(Tokenizer("true or x").Tokens).ParseStatement) to Text is "true"
-	Node("MethodCall", "Clamp", (number, Zero, count))
+	Node(NodeKind.MethodCall, "Clamp", (number, Zero, count))
 Zero Node
 	Steps.Zero to Text is "0"
 	Counted.scope.names is ("steps", "width", "sum") and Counted.scope.types is ("Number", "Number", "Number")
 	Texted.block.scope.names is ("texts", "separator") and Texted.block.scope.types is ("Texts", "Text")
 	Listed.block.scope.names.Last is "ones" and Listed.block.scope.types.Last is "List(Number)"
-	Steps.Simplify(StatementParser(Tokenizer("not false").Tokens).ParseStatement) is Node("Boolean", "true")
-	Steps.Fold(Node("Not", "not", List(Node) + Node("Identifier", "x"))).Kind is "Not"
-	Node("Number", "0")
+	Steps.Simplify(StatementParser(Tokenizer("not false").Tokens).ParseStatement) is Node(NodeKind.Boolean, "true")
+	Steps.Fold(Node(NodeKind.Not, "not", List(Node) + Node(NodeKind.Identifier, "x"))).Kind is NodeKind.Not
+	Node(NodeKind.Number, "0")
 Substitute(node Node, at Node, edge Node, isEdge Boolean) Node
-	Steps.Substitute(Node("Identifier", "index"), MethodCodegen.One, Sigmas, true) to Text is "1"
+	Steps.Substitute(Node(NodeKind.Identifier, "index"), MethodCodegen.One, Sigmas, true) to Text is "1"
 	Steps.Substitute(Shifted.children(0), Zero, Sigmas, true) is Shifted.children(0)
-	Steps.Substitute(Node("Identifier", "width"), Zero, Sigmas, true) is Node("Identifier", "width")
-	Steps.Substitute(Node("Text", "index"), Zero, Sigmas, true) is Node("Text", "index")
+	Steps.Substitute(Node(NodeKind.Identifier, "width"), Zero, Sigmas, true) is Node(NodeKind.Identifier, "width")
+	Steps.Substitute(Node(NodeKind.Text, "index"), Zero, Sigmas, true) is Node(NodeKind.Text, "index")
 	if node is edge
-		return Node("Boolean", isEdge to Text)
-	if node.Kind is "Identifier" and node.text is "index"
+		return Node(NodeKind.Boolean, isEdge to Text)
+	if node.Kind is NodeKind.Identifier and node.text is "index"
 		return at
-	kept = node.Kind is "For" then node.children.Length - 1 else node.children.Length
+	kept = node.Kind is NodeKind.For then node.children.Length - 1 else node.children.Length
 	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(index < kept then Substitute(value, at, edge, isEdge) else value)
@@ -95,15 +95,15 @@ Simplify(node Node) Node
 		children.Add(Simplify(value))
 	Fold(Node(node.Kind, node.text, children, node.line))
 Fold(node Node) Node
-	Steps.Fold(Node("Not", "not", List(Node) + Node("Boolean", "true"))) to Text is "false"
+	Steps.Fold(Node(NodeKind.Not, "not", List(Node) + Node(NodeKind.Boolean, "true"))) to Text is "false"
 	first = node.children.Length > 0 then node.children(0) else node
-	if node.text is "else" and first.text is "then" and first.children(0).Kind is "Boolean"
+	if node.text is "else" and first.text is "then" and first.children(0).Kind is NodeKind.Boolean
 		return first.children(0).text is "true" then first.children(1) else node.children(1)
-	if node.Kind is "Not" and first.Kind is "Boolean"
-		return Node("Boolean", first.text is "true" then "false" else "true")
-	literal = node.children.Length is 2 then (first.Kind is "Boolean" then first else node.children(1)) else node
+	if node.Kind is NodeKind.Not and first.Kind is NodeKind.Boolean
+		return Node(NodeKind.Boolean, first.text is "true" then "false" else "true")
+	literal = node.children.Length is 2 then (first.Kind is NodeKind.Boolean then first else node.children(1)) else node
 	other = literal is first then node.children(1) else first
-	if node.text is not in ("and", "or") or literal.Kind is not "Boolean"
+	if node.text is not in ("and", "or") or literal.Kind is not NodeKind.Boolean
 		return node
 	(literal.text is "true") is (node.text is "and") then other else literal
 Emit(peeled Node, loops LoopCodegen, aggregation Text) CodeBlock

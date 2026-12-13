@@ -23,7 +23,7 @@ Issues List(ValidationIssue)
 	Clean.loop.children.Last.children.Length is 3
 	Find(loop.children.Last, loop.line, LoopNames.Of(loop, constants, List(Text)))
 Find(node Node, line Number, names LoopNames) List(ValidationIssue)
-	Hoisting.Find(Node("Identifier", "steps"), 1, LoopNames.Steps).Length is 0
+	Hoisting.Find(Node(NodeKind.Identifier, "steps"), 1, LoopNames.Steps).Length is 0
 	Hoisting.Find(Hoisting.loop, 1, LoopNames.Steps).Length is 0
 	Hoisting.Find(Hoisting.loop.children.Last, 7, LoopNames.Steps).First.Line is 3
 	Edged.Find(Edged.loop.children.Last, 7, LoopNames(List(Text), List(Text))).Length is 1
@@ -32,20 +32,20 @@ Find(node Node, line Number, names LoopNames) List(ValidationIssue)
 	if own.Length > 0
 		return own
 	mutable found = List(Mutable(ValidationIssue))
-	for node.Kind is "For" then List(Node) else node.children
+	for node.Kind is NodeKind.For then List(Node) else node.children
 		found = found + Find(value, at, names)
 	found
 Issue(node Node, at Number, names LoopNames) List(ValidationIssue)
-	Hoisting.Issue(Node("Number", "1"), 1, LoopNames.Steps).Length is 0
+	Hoisting.Issue(Node(NodeKind.Number, "1"), 1, LoopNames.Steps).Length is 0
 	Guarding.Issues.Length is 1 and Clean.Issues.Length is 0
-	Edged.Issue(Node("Binary", "+", Edged.loop.children.Last.children(0).children), 1, LoopNames.Steps).Length is 0
-	Edged.Issue(Node("If", "if", Edged.loop.children.Last.children), 1, LoopNames.Steps).Length is 1
-	Hoisting.Issue(Node("Binary", "else", Hoisting.loop.children), 1, LoopNames.Steps).Length is 0
-	Edged.Issue(Node("Call", "else", Edged.loop.children.Last.children(0).children), 1, LoopNames.Steps).Length is 0
+	Edged.Issue(Node(NodeKind.Binary, "+", Edged.loop.children.Last.children(0).children), 1, LoopNames.Steps).Length is 0
+	Edged.Issue(Node(NodeKind.If, "if", Edged.loop.children.Last.children), 1, LoopNames.Steps).Length is 1
+	Hoisting.Issue(Node(NodeKind.Binary, "else", Hoisting.loop.children), 1, LoopNames.Steps).Length is 0
+	Edged.Issue(Node(NodeKind.Call, "else", Edged.loop.children.Last.children(0).children), 1, LoopNames.Steps).Length is 0
 	Hoisting.Issue(StatementParser(Tokenizer("x then y else 0").Tokens).ParseStatement, 1, LoopNames.Steps).Length is 1
-	if node.Kind is "Binary" and node.text is "else" and node.children(0).text is "then"
+	if node.Kind is NodeKind.Binary and node.text is "else" and node.children(0).text is "then"
 		return Conditional(node.children(0).children(0), (node.children(0).children(1), node.children(1)), at, names)
-	if node.Kind is "If"
+	if node.Kind is NodeKind.If
 		return Conditional(node.children(0), node.children.Last.children, at, names)
 	Hoist(node, at, names)
 Hoist(node Node, at Number, names LoopNames) List(ValidationIssue)
@@ -53,17 +53,17 @@ Hoist(node Node, at Number, names LoopNames) List(ValidationIssue)
 	Clean.Issues.Length is 0 and LoopBody(Hoisting.loop, List(Text), true, false).Issues.Length is 0
 	LoopBody(Guarding.loop, List(Text), false).Issues.Length is 0
 	Hoisting.Hoist(StatementParser(Tokenizer("1000 / 8").Tokens).ParseStatement, 1, LoopNames.Steps).Length is 0
-	Hoisting.Hoist(Node("Call", "*", Node("Identifier", "steps")), 1, LoopNames.Steps).Length is 0
-	isArithmetic = node.Kind is "Binary" and node.text is in ("+", "-", "*", "/", "%", "^")
+	Hoisting.Hoist(Node(NodeKind.Call, "*", Node(NodeKind.Identifier, "steps")), 1, LoopNames.Steps).Length is 0
+	isArithmetic = node.Kind is NodeKind.Binary and node.text is in ("+", "-", "*", "/", "%", "^")
 	isNumeric = (node to Text).IndexOf("\"") < 0 and IsCostly(node)
 	isHoisted = isShort and isArithmetic and isNumeric and names.IsInvariant(node) and LoopNames.HasName(node)
 	issue = ValidationIssue("LoopInvariantMustBeOutsideLoop", node to Text + InvariantHint, at)
 	isHoisted then List(ValidationIssue) + issue else List(ValidationIssue)
 Conditional(condition Node, branches Nodes, at Number, names LoopNames) List(ValidationIssue)
-	Hoisting.Conditional(Node("Identifier", "steps"), List(Node), 1, LoopNames.Steps).Length is 0
+	Hoisting.Conditional(Node(NodeKind.Identifier, "steps"), List(Node), 1, LoopNames.Steps).Length is 0
 	Guarding.Issues(0).target is "range is 0" + GuardHint and Edged.Issues.Length is 1 and Clean.Issues.Length is 0
-	LoopBody(Node("For", "for as long as", Guarding.loop.children), List(Text)).Issues.Length is 0
-	Hoisting.Conditional(Node("Number", "0"), Node("Number", "0"), 1, LoopNames.Steps).Length is 0
+	LoopBody(Node(NodeKind.For, "for as long as", Guarding.loop.children), List(Text)).Issues.Length is 0
+	Hoisting.Conditional(Node(NodeKind.Number, "0"), Node(NodeKind.Number, "0"), 1, LoopNames.Steps).Length is 0
 	if isNested is false
 		return List(ValidationIssue)
 	edge = Edge(condition)
@@ -73,28 +73,28 @@ Conditional(condition Node, branches Nodes, at Number, names LoopNames) List(Val
 	issue = ValidationIssue("LoopGuardMustBeOutsideLoop", condition to Text + GuardHint, at)
 	isInvariant and IsGuarding(branches) then List(ValidationIssue) + issue else List(ValidationIssue)
 IsCostly(node Node) Boolean
-	Hoisting.IsCostly(Node("Binary", "/"))
+	Hoisting.IsCostly(Node(NodeKind.Binary, "/"))
 	Hoisting.IsCostly(Node("Binary", "-", (Node("Identifier", "steps"), Node("Number", "1")))) is false
-	Hoisting.IsCostly(Node("Binary", "%")) and Hoisting.IsCostly(Node("Binary", "^"))
-	Hoisting.IsCostly(Node("Binary", "*"))
-	Hoisting.IsCostly(Node("Binary", "+")) is false
+	Hoisting.IsCostly(Node(NodeKind.Binary, "%")) and Hoisting.IsCostly(Node(NodeKind.Binary, "^"))
+	Hoisting.IsCostly(Node(NodeKind.Binary, "*"))
+	Hoisting.IsCostly(Node(NodeKind.Binary, "+")) is false
 	Hoisting.IsCostly(StatementParser(Tokenizer("(steps - 1) + 2").Tokens).ParseStatement)
 	Hoisting.IsCostly(StatementParser(Tokenizer("2 + (steps - 1)").Tokens).ParseStatement)
 	first = node.children.Length > 0 then node.children.First.Kind else ""
 	last = node.children.Length > 0 then node.children.Last.Kind else ""
 	node.text is in ("*", "/", "%", "^") or first is "Binary" or last is "Binary"
 IsGuarding(branches Nodes) Boolean
-	Hoisting.IsGuarding(List(Node) + Node("Number", "0"))
-	Hoisting.IsGuarding(List(Node) + Node("Identifier", "value")) is false
+	Hoisting.IsGuarding(List(Node) + Node(NodeKind.Number, "0"))
+	Hoisting.IsGuarding(List(Node) + Node(NodeKind.Identifier, "value")) is false
 	for branches
-		if value.Kind is in ("Number", "Text", "Boolean", "Return")
+		if value.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean, NodeKind.Return)
 			return true
 	false
 Edge(node Node) Text
 	Guarding.Issue(StatementParser(Tokenizer("index then 0 else 1").Tokens).ParseStatement, 1, LoopNames.Steps).Length is 0
-	Hoisting.Edge(Node("Identifier", "index")) is ""
+	Hoisting.Edge(Node(NodeKind.Identifier, "index")) is ""
 	Edged.Edge(Edged.loop.children.Last) is "index is steps" + LastHint
 	Edged.Edge(StatementParser(Tokenizer("index is 0").Tokens).ParseStatement) is "index is 0" + FirstHint
 	edges = LoopEdge(loop)
 	edge = edges.Find(node)
-	edge.Kind is "Missing" then "" else edge to Text + (edges.IsFirst(edge) then FirstHint else LastHint)
+	edge.Kind is NodeKind.Missing then "" else edge to Text + (edges.IsFirst(edge) then FirstHint else LastHint)

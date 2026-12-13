@@ -9,7 +9,7 @@ Issue(call Node, name Text, types Texts) Text
 	RangeArguments.Issue(Called, "A.Wrapped", "Numbers") is Rejected
 	RangeArguments.Issue(Short, "A.Wrapped", "Numbers") + RangeArguments.Issue(Long, "A.Wrapped", List(Text)) is ""
 	RangeArguments.Issue(Long, "A.Wrapped", "Range") is ""
-	start = call.Kind is "MethodCall" then 1 else 0
+	start = call.Kind is NodeKind.MethodCall then 1 else 0
 	for Range(start, call.children.Length)
 		at = value - start
 		if at < types.Length and types(at) is in ("Numbers", "List(Number)") and Length(call.children(value)) > Limit
@@ -24,6 +24,6 @@ Length(node Node) Number
 	RangeArguments.Length(Parser(Tokenizer("Range(200)").Tokens).Parse) is 0
 	if node.text is not "Range" or node.children.Length is not 2
 		return 0
-	if node.children(0).Kind is not "Number" or node.children(1).Kind is not "Number"
+	if node.children(0).Kind is not NodeKind.Number or node.children(1).Kind is not NodeKind.Number
 		return 0
 	(node.children(1).text to Number - node.children(0).text to Number).Absolute

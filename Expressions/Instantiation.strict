@@ -37,13 +37,13 @@ constant Nesting = Parser(Tokenizer("Couple(pair, 2)").Tokens).Parse
 constant Paired = Scope("pair", "Couple(Text, Text)")
 Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
-	Pairing.Name(Node("Call", "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
-	Pairing.Name(Node("Call", "Couple"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Pairing.Name(Node(NodeKind.Call, "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
+	Pairing.Name(Node(NodeKind.Call, "Couple"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
 	Implicit.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, Scope("Couple", "Text")) is ""
 	Pairing.Name(Copying, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Nesting, Inferring, Paired, KnownTypes.NoMembers) is "Couple(Couple(Text, Text), Number)"
-	isChanged = node.children.Length > 1 then node.children(1).Kind is "Reassignment" else false
+	isChanged = node.children.Length > 1 then node.children(1).Kind is NodeKind.Reassignment else false
 	if types.BaseName(isChanged then inference.TypeOf(node.children(0), scope, current) else "") is node.text
 		return Name(Copy(node, types.MembersOf(node.text).names), inference, scope, current)
 	isType = current.TypeOf(node.text) is "" and scope.TypeOf(node.text) is ""
@@ -121,21 +121,21 @@ IsGeneric(type Text) Boolean
 	Pairing.Fill("Strict/Number", "List(Generic)") is "List(Generic)"
 	type is in ("Generic", "Generics") or types.ParameterScope(type).TypeOf(" trait") is "true"
 IsTypeName(node Node, scope Scope) Boolean
-	Pairing.IsTypeName(Node("Identifier", "Couple"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(Node("Identifier", "Couples"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(Node("Identifier", "Couple"), Scope("Couple", "Text")) is false
-	Pairing.IsTypeName(Node("Identifier", "pair"), KnownTypes.NoMembers) is false
+	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couple"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couples"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(Node(NodeKind.Identifier, "Couple"), Scope("Couple", "Text")) is false
+	Pairing.IsTypeName(Node(NodeKind.Identifier, "pair"), KnownTypes.NoMembers) is false
 	Pairing.IsTypeName(Parser(Tokenizer("Couple(Texts)").Tokens).Parse, KnownTypes.NoMembers)
 	Pairing.IsTypeName(Mixed, KnownTypes.NoMembers) is false
-	Instantiation(KnownTypes.Options).IsTypeName(Node("Identifier", "Settings"), KnownTypes.NoMembers)
-	Pairing.IsTypeName(Node("Call", "Couple"), KnownTypes.NoMembers) is false
+	Instantiation(KnownTypes.Options).IsTypeName(Node(NodeKind.Identifier, "Settings"), KnownTypes.NoMembers)
+	Pairing.IsTypeName(Node(NodeKind.Call, "Couple"), KnownTypes.NoMembers) is false
 	Pairing.IsTypeName(Parser(Tokenizer("Missing(Text)").Tokens).Parse, KnownTypes.NoMembers) is false
 	isFree = scope.TypeOf(node.text) is ""
 	single = node.text.EndsWith("s") then node.text.Substring(0, node.text.Length - 1) else node.text
 	isKnown = isFree and (types.IsKnown(node.text) or types.IsKnown(single))
-	if node.Kind is "Identifier" or isKnown is false
+	if node.Kind is NodeKind.Identifier or isKnown is false
 		return isKnown
-	if node.Kind is not "Call" or node.children.Length is 0
+	if node.Kind is not NodeKind.Call or node.children.Length is 0
 		return false
 	for node.children
 		if IsTypeName(value, scope) is false
@@ -146,14 +146,14 @@ Copy(call Node, names Texts) Node
 	mutable arguments = List(Mutable(Node))
 	for names
 		arguments.Add(Change(call, value))
-	Node("Call", call.text, arguments, call.line)
+	Node(NodeKind.Call, call.text, arguments, call.line)
 Change(call Node, name Text) Node
 	Pairing.Change(Copying, "second") to Text is "2"
 	Pairing.Change(Copying, "first") to Text is "pair.first"
 	for call.children
-		if value.Kind is "Reassignment" and value.children(0).text is name
+		if value.Kind is NodeKind.Reassignment and value.children(0).text is name
 			return value.children(1)
-	Node("Member", name, call.children(0))
+	Node(NodeKind.Member, name, call.children(0))
 Plural(element Text) Text
 	Instantiation(Boxed).Position("Box(Text, Number)", "second") is 1
 	Instantiation(Boxed).Position("Box(Text, Number)", "size") is -1
@@ -187,7 +187,7 @@ Template(shape TypeShape, position Number, typeName Text) Text
 	if HeaderTokens(Tokenizer(shape.lines(position)).Tokens).ReturnType is not typeName or shape.UsesGenerics is false
 		return ""
 	result = BodyParser(shape.lines).Method(position + 1).children.Last
-	result.Kind is "Call" and result.text is typeName then result to Text else ""
+	result.Kind is NodeKind.Call and result.text is typeName then result to Text else ""
 Substitute(instanceType Text, template Text) Text
 	Pairing.Substitute("Couple(Text, Number)", "Couple(second, first)") is "Couple(Number, Text)"
 	Pairing.Substitute("Couple(Text, Number)", "Couple(1, first)") is "Couple(Text, Number)"

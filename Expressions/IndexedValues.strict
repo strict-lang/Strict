@@ -38,7 +38,7 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(14), "Numbers", Named, NumberMethods).EndsWith("other.digits(name) indexes Numbers with a Text")
 	Typed.Index(Parse(15), "Numbers", Named, NumberMethods).EndsWith(": others(name, 1) indexes Numbers with 2 arguments")
 	Typed.Index(Parse(16), "Numbers", Named, NumberMethods).EndsWith("with 2 arguments")
-	first = node.Kind is "MethodCall" then 1 else 0
+	first = node.Kind is NodeKind.MethodCall then 1 else 0
 	count = node.children.Length - first
 	if (type is "Text" or ListFits(inference.types).IsList(type)) is false
 		return ""
@@ -50,14 +50,14 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 IndexedType(node Node, scope Scope, current Scope) Text
 	Typed.IndexedType(Parse(0), Named, NumberMethods) is "Number"
 	Typed.IndexedType(Parse(9), Named, Scope(List(Text) + "count", List(Text) + "Number")) is "Number"
-	Typed.IndexedType(Node("Call", "other"), Named, NumberMethods) is ""
-	Typed.IndexedType(Node("Identifier", "other", List(Node) + Node("Number", "0")), Named, Named) is ""
-	isCall = node.Kind is "Call" and node.children.Length > 0
+	Typed.IndexedType(Node(NodeKind.Call, "other"), Named, NumberMethods) is ""
+	Typed.IndexedType(Node(NodeKind.Identifier, "other", List(Node) + Node(NodeKind.Number, "0")), Named, Named) is ""
+	isCall = node.Kind is NodeKind.Call and node.children.Length > 0
 	if isCall and scope.TypeOf(node.text) is not ""
 		return scope.TypeOf(node.text)
 	if isCall
 		return HasNoParameters(scope.TypeOf("self type"), node.text) then current.TypeOf(node.text) else ""
-	owner = node.Kind is "MethodCall" then inference.TypeOf(node.children(0), scope, current) else ""
+	owner = node.Kind is NodeKind.MethodCall then inference.TypeOf(node.children(0), scope, current) else ""
 	HasNoParameters(owner, node.text) then inference.types.MethodsOf(owner).TypeOf(node.text) else ""
 HasNoParameters(type Text, method Text) Boolean
 	Typed.HasNoParameters("Number", "Floor")

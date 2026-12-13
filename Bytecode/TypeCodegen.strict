@@ -111,8 +111,8 @@ InitialOf(header HeaderTokens, position Number) List(InstructionEntry)
 	ownScope = Unscoped.With("self type", Generator.target.TypeName)
 	Initial(ConstantCalls(inference).Unshadow(raw, ownScope, Generator.methods))
 Initial(node Node, given ValueCodegen = TypeCodegen.PlainGenerator) List(InstructionEntry)
-	Hello.Initial(Node("Text", "\"a\"")).First.payload is (4, -1, 0)
-	Hello.Initial(Node("Call", "Range")).Length is 0
+	Hello.Initial(Node(NodeKind.Text, "\"a\"")).First.payload is (4, -1, 0)
+	Hello.Initial(Node(NodeKind.Call, "Range")).Length is 0
 	Vectors.Initial(Parser(Tokenizer("Vector2(1, 2)").Tokens).Parse).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
 	Hello.Initial(Parser("(", "1", ",", "2", ")").ParseRange(0, 5)).First.payload is (6, -1, 2, 1, 1, 1, 2, 0)
 	chosen = given.target.fullName is "" then Generator else given
@@ -147,7 +147,7 @@ Starts(names Texts) List(MethodEntry)
 	if (isAsked and DefaultInstance(generator).HasComputed(type)) is false
 		return List(MethodEntry)
 	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
-	code = generator.Expression(Node("Call", type), CodeBlock(List(InstructionEntry), 0, 0, scope))
+	code = generator.Expression(Node(NodeKind.Call, type), CodeBlock(List(InstructionEntry), 0, 0, scope))
 	List(MethodEntry) + MethodEntry(DefaultInstance.Starter, List(MemberEntry), fullName, code.Ended(type).instructions)
 Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) MethodEntry slow
 	(Hello.Method(1).returnType, Created.Method(1).returnType) is ("None", "Strict/C")

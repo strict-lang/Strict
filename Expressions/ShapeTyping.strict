@@ -128,36 +128,36 @@ Settle(memo Scope, owner Text, name Text, visited Texts = List(Text)) Scope
 	known.With(key, type is "" then Unsettled else type)
 Infer(node Node, typeName Text, known Scope, visited Texts = List(Text)) Text
 	Chained.Infer(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
-	Chained.Expand(Node("Identifier", "x"), "User") is Node("Identifier", "x")
+	Chained.Expand(Node(NodeKind.Identifier, "x"), "User") is Node(NodeKind.Identifier, "x")
 	Boxed.Infer(Parser(Tokenizer("Box.Sample").Tokens).Parse, "User", KnownTypes.NoMembers) is "Item"
 	Chained.Infer(Parser(Tokenizer("Box.Sample.Weight").Tokens).Parse, "User", KnownTypes.NoMembers) is "Number"
-	alias = node.Kind is "Member" then inference.ConstantOf(node.children(0).text, node.text) else ""
-	key = node.Kind is "Member" then node.children(0).text + "." + node.text else ""
+	alias = node.Kind is NodeKind.Member then inference.ConstantOf(node.children(0).text, node.text) else ""
+	key = node.Kind is NodeKind.Member then node.children(0).text + "." + node.text else ""
 	chained = alias is "" or key is in visited then "" else Recall(alias, node.children(0).text, visited + key)
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
 	chained is "" then inference.TypeOf(Expand(node, typeName, visited), NoScope, current) else chained
 Expand(node Node, typeName Text, visited Texts = List(Text)) Node
-	Chained.Expand(Parser(Tokenizer("Box.Sample").Tokens).Parse, "User") is Node("Type", "Item")
-	Chained.Expand(Node("Identifier", "Sample"), "Box") is Node("Type", "Item")
-	Chained.Expand(Node("Text", "Sample"), "Box") is Node("Text", "Sample")
-	isMember = node.Kind is "Member" and node.children(0).Kind is "Identifier"
-	owner = isMember then node.children(0).text else node.Kind is "Identifier" then typeName else ""
+	Chained.Expand(Parser(Tokenizer("Box.Sample").Tokens).Parse, "User") is Node(NodeKind.Type, "Item")
+	Chained.Expand(Node(NodeKind.Identifier, "Sample"), "Box") is Node(NodeKind.Type, "Item")
+	Chained.Expand(Node(NodeKind.Text, "Sample"), "Box") is Node(NodeKind.Text, "Sample")
+	isMember = node.Kind is NodeKind.Member and node.children(0).Kind is NodeKind.Identifier
+	owner = isMember then node.children(0).text else node.Kind is NodeKind.Identifier then typeName else ""
 	key = owner + "." + node.text
 	isAllowed = inference.types.IsKnown(owner) and key is not in visited
 	definition = isAllowed then inference.ConstantOf(owner, node.text) else ""
 	typed = definition is "" then "" else Recall(definition, owner, visited + key)
 	if typed is not ""
-		return Node("Type", typed)
+		return Node(NodeKind.Type, typed)
 	isTyped = ConstantCalls(inference).IsTypeReceiver(node, NoScope, inference.types.ShapeScope(typeName))
 	mutable children = List(Mutable(Node))
 	for node.children
-		children.Add(index is 0 and isTyped then Node("Type", value.text) else Expand(value, typeName, visited))
+		children.Add(index is 0 and isTyped then Node(NodeKind.Type, value.text) else Expand(value, typeName, visited))
 	Node(node.Kind, node.text, children, node.line)
 ComputedType(tokens Texts, typeName Text, methods Scope) Text
 	Counting.ChainType(Tokenizer("constant a + Twice(2)").Tokens, "Count", KnownTypes.NoMembers) is ""
 	Counting.ChainType(("constant", "a", "="), "Count", KnownTypes.NoMembers) is ""
 	Counting.ComputedType(Next, "Count", KnownTypes.NoMembers) is "Number"
-	Chained.Expand(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User").Kind is "Member"
+	Chained.Expand(Parser(Tokenizer("Box(3).Sample").Tokens).Parse, "User").Kind is NodeKind.Member
 	Counting.ChainType(Tokenizer("constant a = Twice").Tokens, "Count", KnownTypes.NoMembers) is "Count"
 	Counting.ChainType(Tokenizer("constant b = a.Twice(2)").Tokens, "Count", NoScope.With("a", "Text")) is not "Count"
 	header = HeaderTokens(tokens)

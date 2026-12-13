@@ -149,34 +149,34 @@ IsParsed(line Text) Boolean
 	statement = StatementParser(tokens).ParseStatement
 	if statement is Error or Tokenizer.IsGrouped(tokens) is false
 		return false
-	isReduce = statement.Kind is "Binary" and statement.children.First.Kind is "Missing"
+	isReduce = statement.Kind is NodeKind.Binary and statement.children.First.Kind is NodeKind.Missing
 	printed = Tokenizer(statement to Text).Tokens - "(" - ")"
 	expected = tokens - "(" - ")"
 	isLet = statement.text.StartsWith("let ") and expected.Length > 0 and expected(0) is not "let"
-	regenerated = statement.Kind is "Declaration" and isLet then printed.Slice(1, printed.Length - 1) else printed
+	regenerated = statement.Kind is NodeKind.Declaration and isLet then printed.Slice(1, printed.Length - 1) else printed
 	IsComplete(isReduce then statement.children.Last else statement) and regenerated is expected
 IsComplete(node Node) Boolean
 	FileCompiler.IsComplete(Parser(Tokenizer("a + b * c").Tokens).Parse)
 	FileCompiler.IsComplete(Parser(Tokenizer("a + + b").Tokens).Parse) is false
 	IsComplete(BranchTypes.Fallback) is false and IsComplete(BranchTypes.Same)
 	FileCompiler.IsComplete(Parser(Tokenizer("Joined(number, (Two,))").Tokens).Parse) is false
-	if node.Kind is "Binary" and node.text is "else" and node.children.First.text is not "then"
+	if node.Kind is NodeKind.Binary and node.text is "else" and node.children.First.text is not "then"
 		return false
 	for node.children
-		if value.Kind is "Missing" and IsOperand(node, index)
+		if value.Kind is NodeKind.Missing and IsOperand(node, index)
 			return false
 		if IsComplete(value) is false
 			return false
 	true
 IsOperand(node Node, position Number) Boolean
-	FileCompiler.IsOperand(Node("Binary", "+", (Node("Missing", ""), Node("Missing", ""))), 1)
+	FileCompiler.IsOperand(Node(NodeKind.Binary, "+", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 1)
 	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 1) is false
 	FileCompiler.IsOperand(Parser(Tokenizer("(a,)").Tokens).Parse, 1)
-	FileCompiler.IsOperand(Node("Binary", "is", (Node("Missing", ""), Node("Missing", ""))), 0)
-	FileCompiler.IsOperand(Node("Member", "a", Node("Missing", "")), 0) is false
-	FileCompiler.IsOperand(Node("Not", "not", Node("Missing", "")), 0)
-	isBinary = node.Kind is "Binary" and (position is 0 or node.text is not "is")
-	node.Kind is in ("Not", "Negate", "List") or isBinary
+	FileCompiler.IsOperand(Node(NodeKind.Binary, "is", (Node(NodeKind.Missing, ""), Node(NodeKind.Missing, ""))), 0)
+	FileCompiler.IsOperand(Node(NodeKind.Member, "a", Node(NodeKind.Missing, "")), 0) is false
+	FileCompiler.IsOperand(Node(NodeKind.Not, "not", Node(NodeKind.Missing, "")), 0)
+	isBinary = node.Kind is NodeKind.Binary and (position is 0 or node.text is not "is")
+	node.Kind is in (NodeKind.Not, NodeKind.Negate, NodeKind.List) or isBinary
 IsResolved(source Text, inference TypeInference, files Texts = List(Text)) Boolean slow
 	FileCompiler.IsResolved("./Logger.strict", ResolveCheck.Inference(Logging))
 	mutable unresolved = ResolveCheck.Resolve(source, inference, judged)

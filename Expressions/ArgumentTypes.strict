@@ -46,7 +46,7 @@ constant Logged = ArgumentTypes(
 constant ErrorMembers = List(Scope) + Scope(List(Text) + "name", List(Text) + "Text")
 constant Erring = ArgumentTypes(TypeInference(KnownTypes(List(Text) + "Error", ErrorMembers, List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers), Shapes))
 constant Made = Parser(Tokenizer("Wrong(Logger, 2)").Tokens).Parse
-constant Logging = Node("Call", "Log", Made.children.Slice(1, 1))
+constant Logging = Node(NodeKind.Call, "Log", Made.children.Slice(1, 1))
 constant Couples = ArgumentTypes(TypeInference(Instantiation.Implicit.types, List(Scope)))
 constant Grown = Parser(Tokenizer("count.Grow(count)").Tokens).Parse
 constant Listed = Parser(Tokenizer("1 > 0 and (count)").Tokens).Parse
@@ -57,12 +57,12 @@ constant Counted = Scope(("count", "area", "size"), ("Count", "Area", "Size"))
 constant Owned = Counted.With("self type", "Count")
 constant OwnGrown = Parser(Tokenizer("Grow(count)").Tokens).Parse
 constant DepthCopies = (Parser(Tokenizer("Area(area, size, depth = 2)").Tokens).Parse, Parser(Tokenizer("Area(area, depth = 2)").Tokens).Parse, Parser(Tokenizer("Area(size, size, depth = 2)").Tokens).Parse)
-constant Copies = DepthCopies + (Node("Call", "Area"), Parser(Tokenizer("Area(area, size)").Tokens).Parse, Parser(Tokenizer("Area(size)").Tokens).Parse, Parser(Tokenizer("Number(5)").Tokens).Parse)
+constant Copies = DepthCopies + (Node(NodeKind.Call, "Area"), Parser(Tokenizer("Area(area, size)").Tokens).Parse, Parser(Tokenizer("Area(size)").Tokens).Parse, Parser(Tokenizer("Number(5)").Tokens).Parse)
 constant Scaling = ArgumentTypes(Overloads.ScalerInference)
 constant Scalers = Overloads.Scalers
 constant Inheriting = ArgumentTypes(TypeInference(KnownTypes.Options, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
 constant Parsing = Parser(Tokenizer("settings.Parsed(5)").Tokens).Parse
-constant Reparsing = Node("MethodCall", "Parsed", Parsing.children.Slice(0, 1) + Instantiation.Mixed.children)
+constant Reparsing = Node(NodeKind.MethodCall, "Parsed", Parsing.children.Slice(0, 1) + Instantiation.Mixed.children)
 constant Indexing = ArgumentTypes(IndexedValues.Typed.inference)
 constant Mixed = "CopyChangesMustBeNamed: Area(area, size, depth = 2) copies area, name every change like depth = 2"
 constant MixedCopy = Parser(Tokenizer("Area(area, depth = 2, size)").Tokens).Parse
@@ -100,8 +100,8 @@ Check(node Node, scope Scope, current Scope) Text
 	Sizing.Check(Listed, Counted, Counted).StartsWith("LogicalOperandIsAList")
 	Sizing.Check(Limited, Counted, Counted).StartsWith("ConstantNeedsTypeName")
 	Sizing.ConstantAccess(Limited, Methods(0), Counted).StartsWith("ConstantNeedsTypeName")
-	Sizing.Operands(Node("Call", "and", Listed.children)) is ""
-	Sizing.Operands(Node("Binary", "+", Listed.children)) is ""
+	Sizing.Operands(Node(NodeKind.Call, "and", Listed.children)) is ""
+	Sizing.Operands(Node(NodeKind.Binary, "+", Listed.children)) is ""
 	Sizing.Check(TextJoins.Listed, TextJoins.Named, TextJoins.Named).StartsWith("ListToTextMustBeExplicit")
 	Indexing.Check(IndexedValues.Parse(0), IndexedValues.Named, Counted).StartsWith("IndexedValueMustHaveElements")
 	ArgumentTypes(BranchTypes.Typed.inference).Check(BranchTypes.Odd, BranchTypes.Flags, Counted).Length > 0
@@ -118,12 +118,12 @@ ConstantAccess(node Node, scope Scope, current Scope) Text
 	Sizing.ConstantAccess(TypeLimited, Counted, Counted) is ""
 	Sizing.ConstantAccess(Parser(Tokenizer("Limit(count)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.ConstantAccess(Parser(Tokenizer("Size.Limit").Tokens).Parse, Scope("Size", "Count"), Counted).Length > 0
-	Sizing.ConstantAccess(Node("Member", "Limit", Node("Type", "Count")), Scope("Count", "A"), Counted) is ""
-	isMember = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
+	Sizing.ConstantAccess(Node(NodeKind.Member, "Limit", Node(NodeKind.Type, "Count")), Scope("Count", "A"), Counted) is ""
+	isMember = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.Length > 0
 	first = isMember then node.children(0) else node
-	hasOuter = first.Kind is "Member" and first.children.Length > 0 and first.children(0).text is "outer"
+	hasOuter = first.Kind is NodeKind.Member and first.children.Length > 0 and first.children(0).text is "outer"
 	isOuter = hasOuter and scope.TypeOf("outer") is ""
-	isDirect = first.Kind is "Identifier" and inference.ConstantOf(first.text, node.text) is not ""
+	isDirect = first.Kind is NodeKind.Identifier and inference.ConstantOf(first.text, node.text) is not ""
 	declared = isOuter or isDirect then "" else scope.TypeOf(first.text)
 	isTypeName = first.Kind is "Type" or (declared is "" or declared is first.text) and inference.types.IsKnown(first.text)
 	owner = isMember and isTypeName is false then inference.TypeOf(first, scope, current) else ""
@@ -137,10 +137,10 @@ Operands(node Node) Text
 	Sizing.Operands(Parser(Tokenizer("1 > 0 and count.Limit").Tokens).Parse) is ""
 	Sizing.Operands(Listed).EndsWith("remove the parentheses")
 	Sizing.Operands(Parser(Tokenizer("(1 > 0) and (2 > 1)").Tokens).Parse) is ""
-	if node.Kind is not "Binary" or node.text is not in ("and", "or", "xor")
+	if node.Kind is not NodeKind.Binary or node.text is not in ("and", "or", "xor")
 		return ""
 	for node.children
-		if value.Kind is "List" and value.children.Length is 1
+		if value.Kind is NodeKind.List and value.children.Length is 1
 			return "LogicalOperandIsAList: " + value + " is a list of one element, remove the parentheses"
 	""
 Issue(call Node, scope Scope, current Scope) Text
@@ -154,14 +154,14 @@ Issue(call Node, scope Scope, current Scope) Text
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size = size)").Tokens).Parse, Counted, Counted) is ""
 	isTyped = ConstantCalls.IsTypeConstructor(call)
 	isConstructor = isTyped or ConstantCalls(inference).IsConstructor(call, scope, current)
-	isCall = call.Kind is "MethodCall" and call.children.Length > 1 and isTyped is false
+	isCall = call.Kind is NodeKind.MethodCall and call.children.Length > 1 and isTyped is false
 	if (isCall or isConstructor) is false
 		return ""
 	target = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
 	instance = isTyped then call.children(0).text else target
 	method = isCall then call.text else "from"
 	compared = Compare(call, instance, method, Arguments(call, scope, current))
-	count = call.children.Length - (call.Kind is "MethodCall" then 1 else 0)
+	count = call.children.Length - (call.Kind is NodeKind.MethodCall then 1 else 0)
 	params = inference.types.ParametersOf(isCall then Owner(instance, call.text) else instance, method, count)
 	named = NamedParameters.Issue(call, instance, params)
 	named is not "" then named else compared is "" and isConstructor then Copy(call, scope, current) else compared
@@ -171,14 +171,14 @@ OwnCall(call Node, scope Scope, current Scope) Text
 	Sizing.OwnCall(Parser(Tokenizer("Grow(area)").Tokens).Parse, Owned, Methods(0)) is ""
 	Sizing.OwnCall(Grown, Owned, Methods(0)) is ""
 	Sizing.OwnCall(OwnGrown, Owned, Counted) is ""
-	Sizing.Issue(Node("List", "Count", Created.children), Counted, Counted) is ""
+	Sizing.Issue(Node(NodeKind.List, "Count", Created.children), Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("Count(count, size)").Tokens).Parse, Counted, Counted).StartsWith("ArgumentType")
 	Sizing.Issue(Parser(Tokenizer("count.Spread(area, size)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("count.Grow(area, area)").Tokens).Parse, Counted, Counted).StartsWith("TooMany")
 	self = scope.TypeOf("self type")
 	isConstructor = ConstantCalls(inference).IsConstructor(call, scope, current)
-	isOwn = call.Kind is "Call" and current.TypeOf(call.text) is not "" and isConstructor is false
-	isHeld = call.Kind is "Call" and isOwn is false and inference.types.IsKnown(call.text) is false
+	isOwn = call.Kind is NodeKind.Call and current.TypeOf(call.text) is not "" and isConstructor is false
+	isHeld = call.Kind is NodeKind.Call and isOwn is false and inference.types.IsKnown(call.text) is false
 	holder = isHeld then inference.types.Holder(self, call.text, 3) else ""
 	if holder is not ""
 		return Compare(call, inference.types.MembersOf(self).TypeOf(holder), call.text, Arguments(call, scope, current))
@@ -191,7 +191,7 @@ Copy(call Node, scope Scope, current Scope) Text
 	Sizing.Copy(Parser(Tokenizer("Area(Areas)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(Parser(Tokenizer("Area(Area)").Tokens).Parse, Counted, Counted) is ""
 	Sizing.Copy(Copies(4), Counted, Counted).EndsWith("Area(area, size) copies area, name every change like size = size")
-	start = call.Kind is "MethodCall" then 1 else 0
+	start = call.Kind is NodeKind.MethodCall then 1 else 0
 	first = call.children.Length > start then call.children(start) else call
 	isValue = first is not call and Instantiation(inference.types).IsTypeName(first, scope) is false
 	isCopy = isValue and inference.types.BaseName(inference.TypeOf(first, scope, current)) is call.text
@@ -210,10 +210,10 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	Sizing.Compare(Grown, "Count", "Grow", List(Text) + "Count").StartsWith("ArgumentTypeMismatch: Count.Grow")
 	Sizing.Compare(Spread, "Count", "Spread", ("Area", "Size", "Size")) is "TooManyArguments: Count.Spread got 3 of 2"
 	Logged.OwnCall(Logging, Scope("self type", "Wrong"), Counted).EndsWith("Logger.Log got a Number for a Text")
-	Logged.OwnCall(Node("MethodCall", "Log", Made.children), Scope("self type", "Wrong"), Counted) is ""
+	Logged.OwnCall(Node(NodeKind.MethodCall, "Log", Made.children), Scope("self type", "Wrong"), Counted) is ""
 	Logged.OwnCall(Logging, Scope("self type", "Wrong"), Scope("Log", "None")).IndexOf("Wrong.Log got a Number") > 0
 	Logged.OwnCall(Made, Scope("self type", "Wrong"), Counted) is ""
-	Sizing.OwnCall(Node("Call", "Grow"), Owned, Methods(0)) is "ArgumentMissing: Count.Grow got 0 of 1"
+	Sizing.OwnCall(Node(NodeKind.Call, "Grow"), Owned, Methods(0)) is "ArgumentMissing: Count.Grow got 0 of 1"
 	Inheriting.Compare(Reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
 	Sizing.Mismatch(("Size", "Text"), ("Sizes", "Text")) is -1
 	if inference.types.ParameterScope(Owner(instance, method)).Count(method) is not 1
@@ -239,7 +239,7 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 	Couples.CountIssue(Instantiation.Mixed, "Couple", List(Text) + "Any", 0) is "TooManyArguments: Couple got 2 of 1"
 	mutable given = 0
 	for call.children
-		if value.Kind is not "Reassignment" and (index > 0 or call.Kind is not "MethodCall")
+		if value.Kind is not NodeKind.Reassignment and (index > 0 or call.Kind is not NodeKind.MethodCall)
 			given = given + 1
 	isGeneric = types is not ("Any") and Text.Combine(inference.types.MembersOf(name).types).IndexOf("Generic") >= 0
 	if IsListed(types) or "" is in types or isGeneric and name.IndexOf(".") < 0
@@ -311,7 +311,7 @@ Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Arguments(Parser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ("Area")
 	Odd.IsMismatch("Character", "Word") is false and Odd.IsMismatch("Empty", "Number") is false
 	Odd.IsBaseMismatch("Text", "Character") is false and Odd.IsBaseMismatch("Text", "Word") is false
-	for Range(call.Kind is "MethodCall" then 1 else 0, call.children.Length)
+	for Range(call.Kind is NodeKind.MethodCall then 1 else 0, call.children.Length)
 		inference.TypeOf(call.children(value), scope, current)
 Mismatch(arguments Texts, types Texts) Number
 	Sizing.Mismatch(("Area", "Count"), List(Text) + "Area") is -1
@@ -322,7 +322,7 @@ Mismatch(arguments Texts, types Texts) Number
 	Sizing.Mismatch(("Area", "Count"), List(Text) + "Areas") is 1
 	Sizing.Mismatch(("Area", "Area"), List(Text) + "Areas") is -1
 	Listing.IsMismatch("Count", "Counts") is false and Listing.IsBaseMismatch("Text", "Texts") is false
-	Scaling.Issue(Node("MethodCall", "Scaled", Overloads.Rescaled.children(0)), Scalers, Scalers) is ""
+	Scaling.Issue(Node(NodeKind.MethodCall, "Scaled", Overloads.Rescaled.children(0)), Scalers, Scalers) is ""
 	Sizing.Mismatch(List(Text) + "Count", List(Text) + "Areas") is -1
 	isSpread = IsListed(types) and arguments.Length > 1
 	elements = isSpread then ListFits(inference.types).Elements(types.First) else List(Text)
@@ -390,7 +390,7 @@ IsListed(types Texts) Boolean
 	Sizing.Copy(Copies(1), Counted, Counted) is "" and Sizing.Copy(Copies(2), Counted, Counted) is ""
 	Sizing.Copy(Copies(3), Counted, Counted) is ""
 	Sizing.Copy(Copies(5), Counted, Counted) is "" and Sizing.Copy(Copies(6), Counted, Counted) is ""
-	Sizing.ConstantAccess(Node("Member", "Limit"), Counted, Counted) is ""
+	Sizing.ConstantAccess(Node(NodeKind.Member, "Limit"), Counted, Counted) is ""
 	Sizing.ConstantAccess(Node("Value", "count"), Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("Xyz(xyz, size, a = 1)").Tokens).Parse, Counted.With("xyz", "Xyz"), Counted) is ""
 	types.Length is 1 and inference.types.BaseName(types.First) is in ("List", "Generic", "Generics")
@@ -403,6 +403,6 @@ IsScalar(type Text) Boolean
 	Sizing.IsBaseMismatch("Count", "Area") is false
 	Sizing.IsBaseMismatch("Text", "Area")
 	Odd.CountIssue(Made, "Pair", List(Text) + "Number", 0) is ""
-	Sizing.Issue(Node("MethodCall", "Area", Copies(0).children), Counted, Counted).StartsWith("Copy") is false
+	Sizing.Issue(Node(NodeKind.MethodCall, "Area", Copies(0).children), Counted, Counted).StartsWith("Copy") is false
 	Sizing.Copy(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).Split(" ")(2) is "copies"
 	type is in ("Boolean", "Number", "Text")

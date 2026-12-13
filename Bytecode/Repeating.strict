@@ -24,24 +24,24 @@ Rewritten(loop Node) Node
 	Plain.Rewritten(Counting) is Counting
 	Shading.Rewritten(ShadeLoop).children(0) to Text is "(Shade.Dark, Shade.Light)"
 	Plain.Rewritten(Countdown).Kind is "For" and Plain.Rewritten(Countdown).children(0).children(1).Kind is "Number"
-	Plain.Rewritten(Countdown).children(0).children(0).children(1).Kind is "Number"
+	Plain.Rewritten(Countdown).children(0).children(0).children(1).Kind is NodeKind.Number
 	Shading.values.inference.types.names is ("Shade") and Shading.values.inference.constants.Length is 1
 	Shading.values.inference.types.methods.Length + Shading.values.inference.types.parameters.Length is 2
 	if loop.text is not "for as long as"
 		return Enumerate(loop)
-	endless = Node("Binary", "then", (loop.children(0), Node("Number", "1000000000000000")))
+	endless = Node(NodeKind.Binary, "then", (loop.children(0), Node(NodeKind.Number, "1000000000000000")))
 	Node("For", loop.text, (Node("Binary", "else", (endless, Node("Number", "0"))), loop.children.Last), loop.line)
 Enumerate(loop Node) Node
 	Shading.Enumerate(ShadeLoop).children(0).children.Length is 2
 	Plain.Enumerate(Counting) is Counting
-	Shading.Enumerate(ShadeLoop).Kind is "For" and Shading.values.inference.types.members.Length is 1
-	Shading.Enumerate(Node("For", "", (Node("Body", "Shade"), Node("Body", "")))).HasValue is false
+	Shading.Enumerate(ShadeLoop).Kind is NodeKind.For and Shading.values.inference.types.members.Length is 1
+	Shading.Enumerate(Node(NodeKind.For, "", (Node(NodeKind.Body, "Shade"), Node(NodeKind.Body, "")))).HasValue is false
 	named = loop.HasValue then values.inference.Enumerate(loop.children(0).text) else List(Text)
 	if named.Length is 0
 		return loop
 	type = loop.children(0).text
 	listed = Parser(Tokenizer("(" + type + "." + Text.Combine(named, ", " + type + ".") + ")").Tokens).Parse
-	Node("For", loop.text, (listed, loop.children.Last), loop.line)
+	Node(NodeKind.For, loop.text, (listed, loop.children.Last), loop.line)
 End(loop Node, looped CodeBlock, start CodeBlock) CodeBlock
 	Plain.End(Countdown, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.payload is (3, -1)
 	Plain.End(Counting, CodeBlock.Empty, CodeBlock.Empty).instructions.Last.payload is (0)

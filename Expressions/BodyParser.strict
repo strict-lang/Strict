@@ -8,7 +8,7 @@ Block(start Number, depth Number) Node
 	for Range(start, BlockEnd(start, depth))
 		if Indent(lines(value)) is depth
 			statements.Add(Statement(value, depth))
-	Node("Body", "", statements)
+	Node(NodeKind.Body, "", statements)
 Method(start Number) Node
 	BodyParser(Positions).Method(1).Lines("\t") is Inlined
 	BodyParser("Area = Width * Height").Method(1).Lines("\t") is List(Text) + "\tWidth * Height"
@@ -19,12 +19,12 @@ Method(start Number) Node
 	NamedIterators.Unroll(Definitions(lines).Inline(Block(start, 1), start))
 Compute(header Number) Node
 	BodyParser("Next(add = 1) = add + 1").Compute(0).children.First to Text is "add + 1"
-	BodyParser("Next(add = 1) = add + 1").Compute(0).Kind is "Body"
+	BodyParser("Next(add = 1) = add + 1").Compute(0).Kind is NodeKind.Body
 	BodyParser("Next(add = 1) = add + 1").Compute(0).children.Length is 1
 	BodyParser("Next(add = 1) = add + 1").Compute(0).children.First.line is 1
 	tokens = Tokenizer(lines(header)).Tokens
 	assigned = Parser(tokens).ParseRange(HeaderTokens(tokens).ParametersEnd + 2, tokens.Length)
-	Node("Body", "", List(Node) + Node(assigned.Kind, assigned.text, assigned.children, header + 1))
+	Node(NodeKind.Body, "", List(Node) + Node(assigned.Kind, assigned.text, assigned.children, header + 1))
 Statement(lineIndex Number, depth Number) Node
 	BodyParser("Run", "\tfor 3", "\t\tvalue").Statement(1, 1).children.Length is 2
 	BodyParser("Run", "\tfor 3", "\t\tvalue").Statement(1, 1).line is 2

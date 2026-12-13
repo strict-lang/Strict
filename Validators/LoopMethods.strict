@@ -40,11 +40,11 @@ Names(node Node, own Texts) Texts
 	Counting.Names(FileCheck.Parse("Go(Twice = other)"), List(Text) + "Twice").Length is 0
 	Counting.Names(FileCheck.Parse("Go(other = Twice)"), List(Text) + "Twice").Length is 1
 	mutable names = List(Text)
-	if node.Kind is "Identifier" and (node.text is in own or IsHeld(node.text))
+	if node.Kind is NodeKind.Identifier and (node.text is in own or IsHeld(node.text))
 		names = names + node.text
 	for node.children
-		isNamed = node.Kind is "Reassignment" and index is 0
-		if value.Kind is not "Body" and isNamed is false
+		isNamed = node.Kind is NodeKind.Reassignment and index is 0
+		if value.Kind is not NodeKind.Body and isNamed is false
 			names = names + Names(value, own)
 	names
 Explain(name Text) Text

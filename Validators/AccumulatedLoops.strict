@@ -55,17 +55,17 @@ IsJoined(at Number) Boolean
 	AccumulatedLoops(Texted + ("\t\tall.Add(value + texts)", "\tall")).IsJoined(3) is false
 	AccumulatedLoops(List(Text) + "has kept List(Text)" + Texted + ("\t\tall = all + kept", "\tall")).IsJoined(4)
 	for MethodBodies(typeName, TypeShape(lines), inference).Statements
-		if value.line is at and value.statement.Kind is "Reassignment"
+		if value.line is at and value.statement.Kind is NodeKind.Reassignment
 			added = value.statement.children(1)
-			inferred = added.Kind is "Binary" then inference.TypeOf(added.children(1), value.scope, value.scope) else ""
-			own = added.Kind is "Binary" then OwnType(added.children(1)) else ""
+			inferred = added.Kind is NodeKind.Binary then inference.TypeOf(added.children(1), value.scope, value.scope) else ""
+			own = added.Kind is NodeKind.Binary then OwnType(added.children(1)) else ""
 			type = own is "" then inferred else own
 			return type is "" then false else type.StartsWith("List(") or inference.types.IsPlural(type)
 	false
 OwnType(node Node) Text
-	OwnJoined.OwnType(Node("Identifier", "Pair")) is "Texts"
-	OwnJoined.OwnType(Node("Identifier", "Missing")) is ""
-	AccumulatedLoops(("", "Pair Texts")).OwnType(Node("Identifier", "Pair")) is "Texts"
+	OwnJoined.OwnType(Node(NodeKind.Identifier, "Pair")) is "Texts"
+	OwnJoined.OwnType(Node(NodeKind.Identifier, "Missing")) is ""
+	AccumulatedLoops(("", "Pair Texts")).OwnType(Node(NodeKind.Identifier, "Pair")) is "Texts"
 	shape = TypeShape(lines)
 	for lines
 		if shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is node.text

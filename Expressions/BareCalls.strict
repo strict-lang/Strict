@@ -45,11 +45,11 @@ Names(node Node) Texts
 	BareCalls.Names(Parser(Tokenizer("Point(p, y = Q)").Tokens).Parse) is ("p", "Q")
 	BareCalls.Names(Parser(Tokenizer("Value(key) to Number").Tokens).Parse) is ("key")
 	BareCalls.Names(Parser(Tokenizer("parts.Add(Point(p, Y = q))").Tokens).Parse) is ("parts", "p", "q")
-	BareCalls.Names(Node("Call", "to", Parser(Tokenizer("f(p, q)").Tokens).Parse.children)) is ("p", "q")
-	if node.Kind is in ("Body", "Identifier")
-		return node.Kind is "Body" then List(Text) else Tokenizer(node.text).Tokens
-	isCast = node.Kind is "Binary" and node.text is "to"
-	if node.Kind is "Reassignment" or isCast
+	BareCalls.Names(Node(NodeKind.Call, "to", Parser(Tokenizer("f(p, q)").Tokens).Parse.children)) is ("p", "q")
+	if node.Kind is in (NodeKind.Body, NodeKind.Identifier)
+		return node.Kind is NodeKind.Body then List(Text) else Tokenizer(node.text).Tokens
+	isCast = node.Kind is NodeKind.Binary and node.text is "to"
+	if node.Kind is NodeKind.Reassignment or isCast
 		return Names(isCast then node.children.First else node.children.Last)
 	mutable names = List(Mutable(Text))
 	for node.children
@@ -75,7 +75,7 @@ Issue(name Text, scope Scope, current Scope) Text
 	fewest > 0 then "ArgumentMissing: " + instance + "." + name + " got 0 of " + fewest else ""
 IsType(name Text) Boolean
 	Requiring.IsType("Count") and Requiring.IsType("Counts") and Requiring.IsType("Twice") is false
-	Instantiation(inference.types).IsTypeName(Node("Identifier", name), KnownTypes.NoMembers)
+	Instantiation(inference.types).IsTypeName(Node(NodeKind.Identifier, name), KnownTypes.NoMembers)
 Instance(owner Text, name Text) Text
 	Requiring.Instance("Count", "Twice") is "Count"
 	Requiring.Instance("Count", "Missing") is ""
@@ -162,12 +162,12 @@ Sure(node Node) Texts
 	BareCalls.Sure(Parser(Tokenizer("a and b").Tokens).Parse) is ("a")
 	BareCalls.Sure(Parser(Tokenizer("Go(box = a)").Tokens).Parse) is ("Go", "a")
 	BareCalls.Sure(Parser(Tokenizer("1 + Go(a then b else c)").Tokens).Parse) is ("Go", "a")
-	isChoice = node.Kind is "Binary" and node.text is in ("then", "else", "and", "or")
-	if node.children.Length > 0 and (isChoice or node.Kind is in ("If", "For"))
+	isChoice = node.Kind is NodeKind.Binary and node.text is in ("then", "else", "and", "or")
+	if node.children.Length > 0 and (isChoice or node.Kind is in (NodeKind.If, NodeKind.For))
 		return Sure(node.children.First)
-	if node.Kind is "Reassignment" or node.children.Length is 0
+	if node.Kind is NodeKind.Reassignment or node.children.Length is 0
 		return node.children.Length is 0 then node.HeadNames else Sure(node.children.Last)
-	mutable names = node.Kind is "Call" then List(Text) + node.text else List(Text)
+	mutable names = node.Kind is NodeKind.Call then List(Text) + node.text else List(Text)
 	for node.children
 		names = names + Sure(value)
 	names
@@ -193,9 +193,9 @@ IsLeading(bodies MethodBodies, statements ScopedStatements, at Number, last Numb
 	BareCalls.IsLeading(Plain, Plain.Statements, 0, 6) and BareCalls.IsLeading(Plain, Plain.Statements, 1, 6) is false
 	if at >= statements.Length or statements(at).line >= last or IsTest(bodies, statements(at)) is false
 		return false
-	statements(at).statement.Kind is not "Declaration" or IsLeading(bodies, statements, at + 1, last)
+	statements(at).statement.Kind is not NodeKind.Declaration or IsLeading(bodies, statements, at + 1, last)
 IsTest(bodies MethodBodies, scoped ScopedStatement) Boolean
 	BareCalls.IsTest(Unbuilt, Unbuilt.Statements.First) and BareCalls.IsTest(Unbuilt, Unbuilt.Statements(2)) is false
 	isConstant = scoped.statement.text.StartsWith("constant ")
-	isPlain = scoped.statement.HasBody is false and scoped.statement.Kind is not "Declaration"
+	isPlain = scoped.statement.HasBody is false and scoped.statement.Kind is not NodeKind.Declaration
 	(isPlain or isConstant) and (isConstant or bodies.StatementType(scoped) is "Boolean")

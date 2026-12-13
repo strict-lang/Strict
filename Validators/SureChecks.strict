@@ -36,12 +36,12 @@ Key(node Node, scope Scope) Text
 	SureChecks.Key(PlainCall, Random) is "Sample.Get"
 	SureChecks.Key(Firsts, Scope("numbers", "Numbers")) is "List.First"
 	side = Compare(node)
-	if side.Kind is not "Binary" or side.text is not "is" or IsReported(side.children(1)) is false
+	if side.Kind is not NodeKind.Binary or side.text is not "is" or IsReported(side.children(1)) is false
 		return ""
 	call = side.children(0)
-	if call.Kind is "Call"
+	if call.Kind is NodeKind.Call
 		return typeName + "." + call.text
-	if call.Kind is not in ("Member", "MethodCall")
+	if call.Kind is not in (NodeKind.Member, NodeKind.MethodCall)
 		return ""
 	inference.types.BaseName(inference.TypeOf(call.children(0), scope, scope)) + "." + call.text
 Locals Texts
@@ -90,17 +90,17 @@ Compare(node Node) Node
 	SureChecks.Compare(PlainCall).text is "is"
 	SureChecks.Compare(Either).children(1).text is "Error"
 	SureChecks.Compare(Ordered).children(1).text is "Error"
-	SureChecks.Compare(Node("Identifier", "and")).text is "and"
-	if node.Kind is in ("If", "ElseIf")
+	SureChecks.Compare(Node(NodeKind.Identifier, "and")).text is "and"
+	if node.Kind is in (NodeKind.If, NodeKind.ElseIf)
 		return Compare(node.children(0))
-	if node.Kind is "Binary" and node.text is in ("and", "or")
+	if node.Kind is NodeKind.Binary and node.text is in ("and", "or")
 		right = Compare(node.children(1))
 		return right.text is "is" then right else Compare(node.children(0))
 	node
 IsReported(node Node) Boolean
-	SureChecks.IsReported(Node("Identifier", "Error"))
-	SureChecks.IsReported(Node("Call", "Error"))
-	SureChecks.IsReported(Node("Number", "1")) is false
-	SureChecks.IsReported(Node("Text", "Error")) is false
-	SureChecks.IsReported(Node("Identifier", "done")) is false
-	(node.Kind is "Identifier" or node.Kind is "Call") and node.text is "Error"
+	SureChecks.IsReported(Node(NodeKind.Identifier, "Error"))
+	SureChecks.IsReported(Node(NodeKind.Call, "Error"))
+	SureChecks.IsReported(Node(NodeKind.Number, "1")) is false
+	SureChecks.IsReported(Node(NodeKind.Text, "Error")) is false
+	SureChecks.IsReported(Node(NodeKind.Identifier, "done")) is false
+	(node.Kind is NodeKind.Identifier or node.Kind is NodeKind.Call) and node.text is "Error"

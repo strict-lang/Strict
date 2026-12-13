@@ -66,11 +66,11 @@ IsSelfCall(node Node, target Text, names Texts) Boolean
 	Sample.IsSelfCall(Parser(Tokenizer("Go(x)").Tokens).Parse, "Go", List(Text) + "x")
 	Sample.IsSelfCall(Parser(Tokenizer("Go(x + 1)").Tokens).Parse, "Go", List(Text) + "x") is false
 	if names.Length is 0
-		isZero = node.Kind is "Identifier" or node.Kind is "Call" and node.children.Length is 0
+		isZero = node.Kind is NodeKind.Identifier or node.Kind is NodeKind.Call and node.children.Length is 0
 		return isZero and node.text is target
-	if node.Kind is not "Call" or node.text is not target or node.children.Length is not names.Length
+	if node.Kind is not NodeKind.Call or node.text is not target or node.children.Length is not names.Length
 		return false
 	for names
-		if node.children(index).Kind is not "Identifier" or node.children(index).text is not value
+		if node.children(index).Kind is not NodeKind.Identifier or node.children(index).text is not value
 			return false
 	true

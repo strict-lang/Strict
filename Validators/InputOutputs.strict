@@ -78,7 +78,7 @@ IsTest(bodies MethodBodies, scoped ScopedStatement) Boolean
 	Reading.IsTest(Flagging, ScopedStatement(Constants.Statement(1, 1), KnownTypes.NoMembers, 1))
 	Reading.IsTest(Flagging, ScopedStatement(Constants.Statement(2, 1), KnownTypes.NoMembers, 2)) is false
 	isConstant = scoped.statement.text.StartsWith("constant ")
-	(scoped.statement.Kind is not "Declaration" or isConstant) and bodies.StatementType(scoped) is "Boolean"
+	(scoped.statement.Kind is not NodeKind.Declaration or isConstant) and bodies.StatementType(scoped) is "Boolean"
 Settle(records Texts, markers Texts) Texts
 	InputOutputs.Settle(Reached, Slowly) is ("File.ReadLines", "Reader.Loaded", "Reader.Shown")
 	InputOutputs.Settle(List(Text) + "Reader.Loaded||File.ReadLines", Slowly).Length is 0

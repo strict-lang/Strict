@@ -9,96 +9,97 @@ constant ArithmeticPrecedences = Range(AdditivePrecedence, 20)
 constant MemberPrecedence = 21
 constant keywordKinds = ("Return", "If", "For", "ElseIf", "ElseValue")
 constant keywordTexts = ("return", "if", "for", "else if", "else")
-constant One = Node("Number", "1")
-constant two = Node("Number", "2")
-constant Sum = Node("Binary", "+", (One, two))
-constant identifier = Node("Identifier", "a")
-constant Missing = Node("Missing", "")
-constant Nested = Node("Body", "", List(Node) + Node("If", "if", (Node("Identifier", "a"), Node("Body", "", List(Node) + Node("Number", "1")))))
+constant One = Node(NodeKind.Number, "1")
+constant two = Node(NodeKind.Number, "2")
+constant Sum = Node(NodeKind.Binary, "+", (One, two))
+constant identifier = Node(NodeKind.Identifier, "a")
+constant Missing = Node(NodeKind.Missing, "")
+constant Nested = Node(NodeKind.Body, "", List(Node) + Node(NodeKind.If, "if", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Body, "", List(Node) + Node(NodeKind.Number, "1")))))
 Precedence Number
-	Node("Binary", "+").Precedence is 11
-	Node("Binary", "is not").Precedence is 7
-	Node("Number", "1").Precedence is 0
-	Node("Binary", "x").Precedence is 0
-	Node("Not", "").Precedence is 3 and Node("Number", "+").Precedence is 0
+	Node(NodeKind.Binary, "+").Precedence is 11
+	Node(NodeKind.Binary, "+").Precedence is 11 and Node(NodeKind.Binary, "+").Kind is NodeKind.Binary
+	Node(NodeKind.Binary, "is not").Precedence is 7
+	Node(NodeKind.Number, "1").Precedence is 0
+	Node(NodeKind.Binary, "x").Precedence is 0
+	Node(NodeKind.Not, "").Precedence is 3 and Node(NodeKind.Number, "+").Precedence is 0
 	Node("Member", "Floor", (Node("Negate", "", (identifier, identifier)), identifier)) to Text is "(-a).Floor"
-	Node("Binary", "*", (Node("Negate", "", (identifier, identifier)), two)) to Text is "-a * 2"
-	if Kind is "Not"
+	Node(NodeKind.Binary, "*", (Node(NodeKind.Negate, "", (identifier, identifier)), two)) to Text is "-a * 2"
+	if Kind is NodeKind.Not
 		return 3
-	if Kind is "Negate"
+	if Kind is NodeKind.Negate
 		return MemberPrecedence - 1
-	Kind is not "Binary" or text is not in Operators then 0 else Precedences(Operators.Index(text))
+	Kind is not NodeKind.Binary or text is not in Operators then 0 else Precedences(Operators.Index(text))
 to Text
-	Node("Number", "1") to Text is "1"
-	Node("Binary", "+", (Node("Number", "1"), Node("Number", "2"))) to Text is "1 + 2"
-	Node("List", "", (Node("Number", "1"), Node("Number", "2"))) to Text is "(1, 2)"
-	Node("Reassignment", "", (identifier, One)) to Text is "a = 1"
-	Node("Identifier", "a", (One, One)) to Text is "a"
-	Kind is "Binary" then BinaryText else Kind is "List" then "(" + ArgumentsText(0) + ")" else CallText
+	Node(NodeKind.Number, "1") to Text is "1"
+	Node(NodeKind.Binary, "+", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "2"))) to Text is "1 + 2"
+	Node(NodeKind.List, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "2"))) to Text is "(1, 2)"
+	Node(NodeKind.Reassignment, "", (identifier, One)) to Text is "a = 1"
+	Node(NodeKind.Identifier, "a", (One, One)) to Text is "a"
+	Kind is NodeKind.Binary then BinaryText else Kind is NodeKind.List then "(" + ArgumentsText(0) + ")" else CallText
 BinaryText Text
-	Node("Binary", "*", (Node("Missing", ""), Node("Number", "2"))).BinaryText is "* 2"
-	Node("Binary", "-", (One, Node("Binary", "-", (One, two)))).BinaryText is "1 - (1 - 2)"
-	Node("Binary", "*", (Missing, Missing)).BinaryText is "*"
-	Node("Binary", "*", (One, Missing)).BinaryText is "1 *"
-	Node("Binary", "*", (Sum, two)).BinaryText is "(1 + 2) * 2"
+	Node(NodeKind.Binary, "*", (Node(NodeKind.Missing, ""), Node(NodeKind.Number, "2"))).BinaryText is "* 2"
+	Node(NodeKind.Binary, "-", (One, Node(NodeKind.Binary, "-", (One, two)))).BinaryText is "1 - (1 - 2)"
+	Node(NodeKind.Binary, "*", (Missing, Missing)).BinaryText is "*"
+	Node(NodeKind.Binary, "*", (One, Missing)).BinaryText is "1 *"
+	Node(NodeKind.Binary, "*", (Sum, two)).BinaryText is "(1 + 2) * 2"
 	constant left = ChildText(0, Precedence)
 	constant right = ChildText(1, Precedence + 1)
 	if left is ""
 		return right is "" then text else text + " " + right
 	right is "" then left + " " + text else left + " " + text + " " + right
 CallText Text
-	Node("Call", "Add", (Node("Number", "1"), Node("Number", "2"))).CallText is "Add(1, 2)"
+	Node(NodeKind.Call, "Add", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "2"))).CallText is "Add(1, 2)"
 	Node("Member", "Length", (Node("Identifier", "x"), Node("Identifier", "x"))).CallText is "x.Length"
-	Node("MethodCall", "Add", (identifier, One, two)).CallText is "a.Add(1, 2)"
-	if Kind is in ("Call", "Ignore")
+	Node(NodeKind.MethodCall, "Add", (identifier, One, two)).CallText is "a.Add(1, 2)"
+	if Kind is in (NodeKind.Call, NodeKind.Ignore)
 		return text + "(" + ArgumentsText(0) + ")"
-	if Kind is "MethodCall"
+	if Kind is NodeKind.MethodCall
 		return ChildText(0, MemberPrecedence) + "." + text + "(" + ArgumentsText(1) + ")"
-	if Kind is "Index"
+	if Kind is NodeKind.Index
 		return ChildText(0, MemberPrecedence) + "(" + ArgumentsText(1) + ")"
-	Kind is "Member" then ChildText(0, MemberPrecedence) + "." + text else UnaryText
+	Kind is NodeKind.Member then ChildText(0, MemberPrecedence) + "." + text else UnaryText
 UnaryText Text
-	Node("Not", "", (Node("Identifier", "a"), Node("Identifier", "a"))).UnaryText is "not a"
-	Node("Negate", "", (One, One)).UnaryText is "-1"
-	Node("Index", "", (identifier, One)).CallText is "a(1)"
+	Node(NodeKind.Not, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "a"))).UnaryText is "not a"
+	Node(NodeKind.Negate, "", (One, One)).UnaryText is "-1"
+	Node(NodeKind.Index, "", (identifier, One)).CallText is "a(1)"
 	constant notOperandPrecedence = 13
 	constant negatePrecedence = 15
-	if Kind is "Not"
+	if Kind is NodeKind.Not
 		return "not " + ChildText(0, notOperandPrecedence)
-	Kind is "Negate" then "-" + ChildText(0, negatePrecedence) else StatementText
+	Kind is NodeKind.Negate then "-" + ChildText(0, negatePrecedence) else StatementText
 StatementText Text
-	Node("Return", "", (Node("Number", "1"), Node("Number", "1"))).StatementText is "return 1"
+	Node(NodeKind.Return, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "1"))).StatementText is "return 1"
 	Node("Declaration", "let a", (Node("Number", "1"), Node("Number", "1"))).StatementText is "let a = 1"
-	Node("Else", "else").StatementText is "else"
-	Node("For", "for", (Node("Body", ""), Node("Body", ""))).StatementText is "for"
-	Node("For", "for as long as", List(Node) + Node("Number", "1")).StatementText is "for as long as 1"
-	if Kind is "Declaration"
+	Node(NodeKind.Else, "else").StatementText is "else"
+	Node(NodeKind.For, "for", (Node(NodeKind.Body, ""), Node(NodeKind.Body, ""))).StatementText is "for"
+	Node(NodeKind.For, "for as long as", List(Node) + Node(NodeKind.Number, "1")).StatementText is "for as long as 1"
+	if Kind is NodeKind.Declaration
 		return text + " = " + ChildText(0, 0)
-	if Kind is in ("Reassignment", "Computed")
+	if Kind is in (NodeKind.Reassignment, NodeKind.Computed)
 		return ChildText(0, 0) + " = " + ChildText(1, 0)
 	if HasValue is false or Kind is not in keywordKinds
 		return text
 	(text is "" then keywordTexts(keywordKinds.Index(Kind)) else text) + " " + ValuesText
 ValuesText Text
-	Node("For", "for y, x in", (Node("Number", "2"), Node("Number", "3"))).ValuesText is "2, 3"
-	Node("For", "", (Node("Number", "2"), Node("Body", ""))).ValuesText is "2"
-	Node("Return", "", (Node("Number", "1"), Node("Number", "1"))).ValuesText is "1"
-	if Kind is not "For"
+	Node(NodeKind.For, "for y, x in", (Node(NodeKind.Number, "2"), Node(NodeKind.Number, "3"))).ValuesText is "2, 3"
+	Node(NodeKind.For, "", (Node(NodeKind.Number, "2"), Node(NodeKind.Body, ""))).ValuesText is "2"
+	Node(NodeKind.Return, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "1"))).ValuesText is "1"
+	if Kind is not NodeKind.For
 		return ChildText(0, 0)
-	Node("List", "", HasBody then children.Slice(0, children.Length - 1) else children).ArgumentsText(0)
+	Node(NodeKind.List, "", HasBody then children.Slice(0, children.Length - 1) else children).ArgumentsText(0)
 ChildText(childIndex Number, minimumPrecedence Number) Text
-	Node("Not", "", (Node("Identifier", "a"), Node("Identifier", "a"))).ChildText(0, 15) is "a"
-	Node("Member", "Length", (Sum, Sum)).CallText is "(1 + 2).Length"
-	Node("MethodCall", "Add", (Sum, One)).CallText is "(1 + 2).Add(1)"
-	Node("Index", "", (Sum, One)).CallText is "(1 + 2)(1)"
+	Node(NodeKind.Not, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "a"))).ChildText(0, 15) is "a"
+	Node(NodeKind.Member, "Length", (Sum, Sum)).CallText is "(1 + 2).Length"
+	Node(NodeKind.MethodCall, "Add", (Sum, One)).CallText is "(1 + 2).Add(1)"
+	Node(NodeKind.Index, "", (Sum, One)).CallText is "(1 + 2)(1)"
 	child = children(childIndex)
 	childText = child to Text
 	child.Precedence > 0 and child.Precedence < minimumPrecedence then "(" + childText + ")" else childText
 ArgumentsText(firstIndex Number) Text
-	Node("Call", "Add", (Node("Number", "1"), Node("Number", "2"))).ArgumentsText(1) is "2"
+	Node(NodeKind.Call, "Add", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "2"))).ArgumentsText(1) is "2"
 	StatementParser(Tokenizer("f(1, (a then b else c))").Tokens).ParseStatement to Text is "f(1, (a then b else c))"
 	StatementParser(Tokenizer("f(a then b else c)").Tokens).ParseStatement to Text is "f(a then b else c)"
-	Node("MethodCall", "f", (identifier, Node("Binary", "then", (One, two)))).ArgumentsText(1) is "1 then 2"
+	Node(NodeKind.MethodCall, "f", (identifier, Node(NodeKind.Binary, "then", (One, two)))).ArgumentsText(1) is "1 then 2"
 	minimumPrecedence = children.Length - firstIndex > 1 then 2 else 0
 	mutable result = ""
 	for children.Length - firstIndex
@@ -108,16 +109,16 @@ ArgumentsText(firstIndex Number) Text
 	result
 HeadNames Texts
 	StatementParser(Tokenizer("let a = b.Length + Add(c)").Tokens).ParseStatement.HeadNames is ("b", "Add", "c")
-	Node("Body", "", (Node("Identifier", "a"), Node("Identifier", "b"))).HeadNames.Length is 0
+	Node(NodeKind.Body, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "b"))).HeadNames.Length is 0
 	Parser(Tokenizer("Point(p, y = q)").Tokens).Parse.HeadNames is ("Point", "p", "q")
 	Parser(Tokenizer("p.Moved(y = q)").Tokens).Parse.HeadNames is ("p", "q")
-	if Kind is in ("Body", "Identifier")
-		return Kind is "Body" then List(Text) else Tokenizer(text).Tokens
+	if Kind is in (NodeKind.Body, NodeKind.Identifier)
+		return Kind is NodeKind.Body then List(Text) else Tokenizer(text).Tokens
 	mutable names = List(Mutable(Text))
-	if Kind is "Call"
+	if Kind is NodeKind.Call
 		names.Add(text)
 	for children
-		isNamed = Kind is in ("Call", "MethodCall") and value.Kind is "Reassignment"
+		isNamed = Kind is in (NodeKind.Call, NodeKind.MethodCall) and value.Kind is NodeKind.Reassignment
 		names = names + (isNamed then value.children.Last.HeadNames else value.HeadNames)
 	names
 Kinds Texts
@@ -126,16 +127,16 @@ Kinds Texts
 	for children
 		value.Kind
 HasBody Boolean
-	Node("For", "", (Node("Number", "3"), Node("Body", ""))).HasBody
-	Node("Number", "3").HasBody is false
-	children.Length > 0 and children.Last.Kind is "Body"
+	Node(NodeKind.For, "", (Node(NodeKind.Number, "3"), Node(NodeKind.Body, ""))).HasBody
+	Node(NodeKind.Number, "3").HasBody is false
+	children.Length > 0 and children.Last.Kind is NodeKind.Body
 HasValue Boolean
-	Node("For", "", (Node("Body", ""), Node("Body", ""))).HasValue is false
-	Node("Body", "b").HeadNames.Length is 0
-	Node("List", "", List(Node) + Node("Reassignment", "", (identifier, two))).HeadNames is ("a")
-	children.Length > 0 and children(0).Kind is not "Body"
+	Node(NodeKind.For, "", (Node(NodeKind.Body, ""), Node(NodeKind.Body, ""))).HasValue is false
+	Node(NodeKind.Body, "b").HeadNames.Length is 0
+	Node(NodeKind.List, "", List(Node) + Node(NodeKind.Reassignment, "", (identifier, two))).HeadNames is ("a")
+	children.Length > 0 and children(0).Kind is not NodeKind.Body
 Lines(indentation Text) Texts
-	Node("Body", "", (Node("Identifier", "a"), Node("Identifier", "b"))).Lines("\t") is ("\ta", "\tb")
+	Node(NodeKind.Body, "", (Node(NodeKind.Identifier, "a"), Node(NodeKind.Identifier, "b"))).Lines("\t") is ("\ta", "\tb")
 	Nested.Lines("") is ("if a", "\t1")
 	mutable lines = List(Mutable(Text))
 	for children
@@ -152,23 +153,23 @@ Statements Nodes
 			statements = statements + value.children.Last.Statements
 	statements
 IsLiteral Boolean
-	Node("List", "", (Node("Number", "1"), Node("Text", "\"a\""))).IsLiteral
-	Node("List", "", (Node("Number", "1"), Node("Identifier", "a"))).IsLiteral is false
-	Node("Boolean", "true").IsLiteral
-	Node("Identifier", "a").IsLiteral is false
-	if Kind is in ("Number", "Text", "Boolean")
+	Node(NodeKind.List, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Text, "\"a\""))).IsLiteral
+	Node(NodeKind.List, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Identifier, "a"))).IsLiteral is false
+	Node(NodeKind.Boolean, "true").IsLiteral
+	Node(NodeKind.Identifier, "a").IsLiteral is false
+	if Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 		return true
-	if Kind is not "List"
+	if Kind is not NodeKind.List
 		return false
 	for children
-		if value.Kind is not in ("Number", "Text")
+		if value.Kind is not in (NodeKind.Number, NodeKind.Text)
 			return false
 	true
 Unquoted Text
-	Node("Text", "\"a\"").Unquoted is "a"
-	Node("Text", "\"a\\\\b\"").Unquoted is "a\\b"
-	Node("Text", "\"a\\\\tb\"").Unquoted is "a\\tb"
-	Node("Text", "\"a\\nb\\rc\\td\\\"e\"").Unquoted is "a\nb\rc\td\"e"
+	Node(NodeKind.Text, "\"a\"").Unquoted is "a"
+	Node(NodeKind.Text, "\"a\\\\b\"").Unquoted is "a\\b"
+	Node(NodeKind.Text, "\"a\\\\tb\"").Unquoted is "a\\tb"
+	Node(NodeKind.Text, "\"a\\nb\\rc\\td\\\"e\"").Unquoted is "a\nb\rc\td\"e"
 	mutable parts = List(Mutable(Text))
 	for text.Substring(1, text.Length - 2).Split("\\\\")
 		parts.Add(value.Replace("\\n", "\n").Replace("\\r", "\r").Replace("\\t", "\t").Replace("\\\"", "\""))

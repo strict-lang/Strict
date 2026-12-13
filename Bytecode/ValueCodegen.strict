@@ -2,17 +2,17 @@ has inference TypeInference
 has methods Scope
 has target CallTarget
 has isOptimizing Boolean = true
-constant NoNode = Node("Identifier", "x")
-constant NewGreeter = Node("Call", "Greeter")
+constant NoNode = Node(NodeKind.Identifier, "x")
+constant NewGreeter = Node(NodeKind.Call, "Greeter")
 constant Boxing = ValueCodegen(TypeInference(CallTarget.Sizes, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget.Boxed)
-constant BoxWidth = Node("Member", "Width", List(Node) + Node("Identifier", "box"))
+constant BoxWidth = Node(NodeKind.Member, "Width", List(Node) + Node(NodeKind.Identifier, "box"))
 constant Boxes = CodeBlock.Empty.Declare("box", "Box")
-constant GreeterText = Node("Member", "text", NewGreeter)
-constant One = Node("Number", "1")
-constant Hi = Node("Text", "\"Hi\"")
-constant Ones = Node("List", "", (One, One))
-constant ToText = Node("Binary", "to", (NoNode, Node("Identifier", "Text")))
-constant Edits = (Node("MethodCall", "Add", (Node("Identifier", "values"), One)), Node("MethodCall", "Remove", (Node("Identifier", "values"), One)))
+constant GreeterText = Node(NodeKind.Member, "text", NewGreeter)
+constant One = Node(NodeKind.Number, "1")
+constant Hi = Node(NodeKind.Text, "\"Hi\"")
+constant Ones = Node(NodeKind.List, "", (One, One))
+constant ToText = Node(NodeKind.Binary, "to", (NoNode, Node(NodeKind.Identifier, "Text")))
+constant Edits = (Node(NodeKind.MethodCall, "Add", (Node(NodeKind.Identifier, "values"), One)), Node(NodeKind.MethodCall, "Remove", (Node(NodeKind.Identifier, "values"), One)))
 constant NoTypes = TypeInference(CallTarget.Plain.types, CallTarget.NoScopes)
 constant WriterResults = (Scope("Log", "None"), Scope("Write", "None"))
 constant WriterParameters = (Scope(("Log", "Log types"), ("text", "Text")), Scope(("Write", "Write types"), ("lines", "Texts")))
@@ -42,31 +42,31 @@ constant Texted = ValueCodegen(
 	CallTarget.Plain
 )
 constant Plain = ValueCodegen(NoTypes, Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain)
-constant TypedB = Node("MethodCall", "B", List(Node) + Node("Type", "B"))
+constant TypedB = Node(NodeKind.MethodCall, "B", List(Node) + Node(NodeKind.Type, "B"))
 Expression(node Node, block CodeBlock) CodeBlock
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("value", "A").Declare("outer", "A")).instructions(1).texts(0) is "x"
 	Plain.Leaf(NoNode, CodeBlock.Empty.Declare("x", "A").Declare("value", "A").Declare("outer", "A")).Result is 0
 	Plain.Leaf(Parser("Numbers").Parse, CodeBlock.Empty.Declare("Numbers", "A")).instructions(0).texts is ("Numbers")
-	Plain.Expression(Node("Identifier", "a"), CodeBlock.Empty).register is 1
-	Plain.Expression(Node("Binary", "+", (NoNode, NoNode)), CodeBlock.Empty).Result is 2
-	Plain.Expression(Node("Binary", "+", (One, One)), CodeBlock.Empty).instructions(0).payload is (0, 1, 2)
-	Plain.Expression(Node("Binary", ">=", (One, NoNode)), CodeBlock.Empty).instructions.Length is 5
-	Plain.Expression(Node("Binary", "and", (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 9
-	Plain.Expression(Node("Identifier", "Error"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Expression(Node(NodeKind.Identifier, "a"), CodeBlock.Empty).register is 1
+	Plain.Expression(Node(NodeKind.Binary, "+", (NoNode, NoNode)), CodeBlock.Empty).Result is 2
+	Plain.Expression(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty).instructions(0).payload is (0, 1, 2)
+	Plain.Expression(Node(NodeKind.Binary, ">=", (One, NoNode)), CodeBlock.Empty).instructions.Length is 5
+	Plain.Expression(Node(NodeKind.Binary, "and", (NoNode, NoNode)), CodeBlock.Empty).instructions.Length is 9
+	Plain.Expression(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	ErrorCodegen(value).Guard(node, block)
 Variable(node Node, block CodeBlock) CodeBlock
-	Plain.Variable(Node("Identifier", "a"), CodeBlock.Empty).instructions(0).texts is ("a")
-	Plain.Variable(Node("Identifier", "Greet"), CodeBlock.Empty).instructions(0).kind is InstructionType.Invoke
-	Plain.Variable(Node("Identifier", "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
-	Plain.Variable(Node("Identifier", "a"), CodeBlock.Empty).instructions.Length is 1
-	Plain.Variable(Node("Identifier", "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
-	Plain.Variable(Node("Identifier", "logger"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty).instructions(0).texts is ("a")
+	Plain.Variable(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty).instructions(0).kind is InstructionType.Invoke
+	Plain.Variable(Node(NodeKind.Identifier, "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.Variable(Node(NodeKind.Identifier, "a"), CodeBlock.Empty).instructions.Length is 1
+	Plain.Variable(Node(NodeKind.Identifier, "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Variable(Node(NodeKind.Identifier, "logger"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	isFree = block.scope.TypeOf(node.text) is ""
 	owner = target.ImplicitOwner(node.text, block.scope)
 	if isFree and node.text is "logger"
-		return TypeValue(Node("Identifier", "Logger", List(Node), node.line), block)
+		return TypeValue(Node(NodeKind.Identifier, "Logger", List(Node), node.line), block)
 	if isFree and owner is not "" and MemberConstants(inference).IsHidden(target.TypeName, node.text) is false
-		return InstanceCall(Node("Member", node.text, Node("Identifier", owner)), block)
+		return InstanceCall(Node(NodeKind.Member, node.text, Node(NodeKind.Identifier, owner)), block)
 	if IsMethodCall(node, block) or isFree and node.text is "Error"
 		return ChangedInstance(value, node.text).Call(node, node, block)
 	if isFree and (inference.types.IsPlural(node.text) or IsTypeName(node, block))
@@ -74,142 +74,142 @@ Variable(node Node, block CodeBlock) CodeBlock
 	block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, node.text))
 TypeValue(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.kind is not InstructionType.Invoke
-	Plain.Call(Node("Call", "text", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
-	Plain.Call(Node("Call", "Greeter", Hi), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.Call(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
+	Plain.Call(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Number")).instructions.Last.kind is InstructionType.Invoke
-	Plain.InstanceCall(Node("Not", "not", NoNode), CodeBlock.Empty).instructions.Last.texts(1) is "not"
-	Plain.TypeValue(Node("Identifier", "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
-	Plain.TypeValue(Node("Identifier", "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
+	Plain.InstanceCall(Node(NodeKind.Not, "not", NoNode), CodeBlock.Empty).instructions.Last.texts(1) is "not"
+	Plain.TypeValue(Node(NodeKind.Identifier, "Numbers"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.TypeValue(Node(NodeKind.Identifier, "B"), CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
 	Plain.Leaf(Ones, CodeBlock.Empty) is Plain.Elements.Of(Ones, CodeBlock.Empty)
-	Plain.Leaf(Node("Boolean", "false"), CodeBlock.Empty).instructions(0).payload is (0, 5, 0)
+	Plain.Leaf(Node(NodeKind.Boolean, "false"), CodeBlock.Empty).instructions(0).payload is (0, 5, 0)
 	if inference.types.IsPlural(node.text)
 		return Elements.Empty(node.text, block)
-	if node.Kind is "Type"
-		typed = Node("MethodCall", TypeEntry.ShortName(node.text), List(Node) + node, node.line)
+	if node.Kind is NodeKind.Type
+		typed = Node(NodeKind.MethodCall, TypeEntry.ShortName(node.text), List(Node) + node, node.line)
 		return DefaultInstance(value).Construct(typed, block)
-	Call(Node("Call", node.text, List(Node), node.line), block)
+	Call(Node(NodeKind.Call, node.text, List(Node), node.line), block)
 Leaf(node Node, block CodeBlock) CodeBlock
-	Plain.Leaf(Node("Number", "7"), CodeBlock.Empty).instructions(0).payload is (0, 1, 7)
-	Plain.Leaf(Node("Text", "\"a\""), CodeBlock.Empty).instructions(0).texts is ("a")
-	Plain.Leaf(Node("Boolean", "true"), CodeBlock.Empty).instructions(0).payload is (0, 5, 1)
-	if node.Kind is in ("Identifier", "Type")
-		return node.Kind is "Type" then TypeValue(node, block) else Variable(node, block)
-	if node.Kind is "List"
+	Plain.Leaf(Node(NodeKind.Number, "7"), CodeBlock.Empty).instructions(0).payload is (0, 1, 7)
+	Plain.Leaf(Node(NodeKind.Text, "\"a\""), CodeBlock.Empty).instructions(0).texts is ("a")
+	Plain.Leaf(Node(NodeKind.Boolean, "true"), CodeBlock.Empty).instructions(0).payload is (0, 5, 1)
+	if node.Kind is in (NodeKind.Identifier, NodeKind.Type)
+		return node.Kind is NodeKind.Type then TypeValue(node, block) else Variable(node, block)
+	if node.Kind is NodeKind.List
 		return Elements.Of(node, block)
-	if node.Kind is "Number"
+	if node.Kind is NodeKind.Number
 		return block.Load(InstructionEntry.LoadNumber(block.register, node.text to Number))
-	if node.Kind is "Text"
+	if node.Kind is NodeKind.Text
 		return block.Load(InstructionEntry.LoadText(block.register, node.Unquoted))
 	block.Load(InstructionEntry.LoadBoolean(block.register, node.text is "true"))
 Call(node Node, block CodeBlock) CodeBlock
-	Plain.Call(Node("Call", "Greeter", Node("Text", "\"a\"")), CodeBlock.Empty).Result is 1
-	Plain.Call(Node("Call", "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.Call(Node(NodeKind.Call, "Greeter", Node(NodeKind.Text, "\"a\"")), CodeBlock.Empty).Result is 1
+	Plain.Call(Node(NodeKind.Call, "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	OwnB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
 	OwnB.Call(TypedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
-	if node.Kind is "Call" and node.text is in ("List", "Dictionary", "Mutable")
+	if node.Kind is NodeKind.Call and node.text is in ("List", "Dictionary", "Mutable")
 		return Construct(node, block)
 	if IndexCodegen(value).IsIndexing(node, block)
 		return IndexCodegen(value).EmitIndex(node, block)
 	receiver = node.children.Length > 0 then node.children(0) else NoNode
-	isOwn = receiver.Kind is not "Type" and target.Header(receiver.text).tokens.Length > 0
+	isOwn = receiver.Kind is not NodeKind.Type and target.Header(receiver.text).tokens.Length > 0
 	isType = IsTypeName(receiver, block) and (not isOwn or ConstantCalls(inference).HasStatic(receiver.text, node.text))
-	if node.Kind is "Call" or isType or DefaultInstance(value).IsDetached(node, block)
+	if node.Kind is NodeKind.Call or isType or DefaultInstance(value).IsDetached(node, block)
 		return DefaultInstance(value).Call(node, block)
 	first = node.children(0)
-	isListVariable = first.Kind is "Identifier" and inference.types.IsPlural(TypeOf(first, block))
+	isListVariable = first.Kind is NodeKind.Identifier and inference.types.IsPlural(TypeOf(first, block))
 	node.text is in ("Add", "Remove") and isListVariable then Elements.Add(node, block) else Hold(node, block)
 Hold(node Node, block CodeBlock) CodeBlock
 	Boxing.Hold(BoxWidth, Boxes).instructions.Last.texts is ("Width", "Size")
 	Plain.Hold(GreeterText, CodeBlock.Empty) is Plain.InstanceCall(GreeterText, CodeBlock.Empty)
-	isComposed = node.Kind is in ("Member", "MethodCall")
+	isComposed = node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 	holder = isComposed then target.Holding(TypeOf(node.children(0), block), node.text) else ""
-	held = Node("Member", holder, List(Node) + node.children(0), node.line)
+	held = Node(NodeKind.Member, holder, List(Node) + node.children(0), node.line)
 	children = List(Node) + held + node.children.Slice(1, node.children.Length - 1)
 	call = holder is "" then node else Node(node.Kind, node.text, children, node.line)
-	texted = Node("Call", "Text", List(Node) + call, node.line)
+	texted = Node(NodeKind.Call, "Text", List(Node) + call, node.line)
 	IsListed(node, block) then Expression(texted, block) else InstanceCall(call, block)
 Construct(node Node, block CodeBlock) CodeBlock
-	Plain.Construct(Node("Call", "Dictionary", (One, One)), CodeBlock.Empty) is Plain.Leaf(Ones, CodeBlock.Empty)
-	Plain.Construct(Node("Call", "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
-	Plain.Construct(Node("Call", "Dictionary"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
-	Plain.Construct(Node("Call", "Mutable", One), CodeBlock.Empty).instructions(0).payload is (0, 1, 1)
-	Plain.Construct(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions(0).payload is not (0, 6, -1, 0)
+	Plain.Construct(Node(NodeKind.Call, "Dictionary", (One, One)), CodeBlock.Empty) is Plain.Leaf(Ones, CodeBlock.Empty)
+	Plain.Construct(Node(NodeKind.Call, "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.Construct(Node(NodeKind.Call, "Dictionary"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.Construct(Node(NodeKind.Call, "Mutable", One), CodeBlock.Empty).instructions(0).payload is (0, 1, 1)
+	Plain.Construct(Node(NodeKind.Call, "Dictionary", One), CodeBlock.Empty).instructions(0).payload is not (0, 6, -1, 0)
 	if node.text is "Mutable"
 		return ErrorCodegen(value).Handle(node.children(0), block)
 	isEmpty = node.text is "List" or node.children.Length is 0 or IsTypeName(node.children(0), block)
-	isEmpty then Elements.Empty(TypeOf(node, block), block) else Elements.Of(Node("List", "", node.children), block)
+	isEmpty then Elements.Empty(TypeOf(node, block), block) else Elements.Of(Node(NodeKind.List, "", node.children), block)
 IsListed(node Node, block CodeBlock) Boolean
-	Texted.IsListed(Node("Member", "Reverse", NoNode), CodeBlock.Empty.Declare("x", "Text"))
-	Texted.IsListed(Node("Member", "Upper", NoNode), CodeBlock.Empty.Declare("x", "Text")) is false
-	if node.Kind is not in ("Member", "MethodCall") or TypeOf(node.children(0), block) is not "Text"
+	Texted.IsListed(Node(NodeKind.Member, "Reverse", NoNode), CodeBlock.Empty.Declare("x", "Text"))
+	Texted.IsListed(Node(NodeKind.Member, "Upper", NoNode), CodeBlock.Empty.Declare("x", "Text")) is false
+	if node.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or TypeOf(node.children(0), block) is not "Text"
 		return false
 	types = inference.types
 	types.MethodsOf("Text").TypeOf(node.text) is "" and types.MethodsOf("List").TypeOf(node.text) is "List"
 InstanceCall(node Node, block CodeBlock) CodeBlock
-	Plain.InstanceCall(Node("Member", "Greet", NoNode), CodeBlock.Empty).instructions(1).payload.Last is 0
+	Plain.InstanceCall(Node(NodeKind.Member, "Greet", NoNode), CodeBlock.Empty).instructions(1).payload.Last is 0
 	Plain.InstanceCall(ToText, CodeBlock.Empty).Result is 1
 	Plain.InstanceCall(GreeterText, CodeBlock.Empty).instructions(2).kind is InstructionType.FieldLoad
 	Plain.InstanceCall(Parser("outer", ".", "index").Parse, CodeBlock.Empty).instructions(0).texts is ("outer.index")
-	if node.Kind is "Member" and node.text is "index" and node.children(0).text is "outer"
+	if node.Kind is NodeKind.Member and node.text is "index" and node.children(0).text is "outer"
 		return block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, "outer.index"))
-	isRanged = node.Kind is "Binary" and TypeOf(node.children(0), block) is "Range"
+	isRanged = node.Kind is NodeKind.Binary and TypeOf(node.children(0), block) is "Range"
 	if isRanged and inference.types.IsPlural(TypeOf(node, block))
 		return Expression(ConversionCodegen(value).Elements(node.children(0), TypeOf(node, block), block), block)
 	instance = Expression(node.children(0), block)
-	if node.Kind is "Member" and IsMethodCall(node, block) is false
+	if node.Kind is NodeKind.Member and IsMethodCall(node, block) is false
 		return Field(node.text, TypeOf(node.children(0), block), instance, instance.Result)
-	method = node.Kind is "Not" then "not" else "to"
-	call = node.Kind is in ("Binary", "Not") then Node("Member", method, node.children(0)) else node
+	method = node.Kind is NodeKind.Not then "not" else "to"
+	call = node.Kind is in (NodeKind.Binary, NodeKind.Not) then Node(NodeKind.Member, method, node.children(0)) else node
 	ChangedInstance(value, call.text).Back(call, Invoke(call, instance, instance.Result, TypeOf(node, block)), block)
 Field(member Text, owner Text, block CodeBlock, instance Number) CodeBlock
-	Plain.IsMethodCall(Node("Identifier", "Greet"), CodeBlock.Empty.Declare("Greet", "Text")) is false
-	Plain.IsMethodCall(Node("Member", "value", NewGreeter), CodeBlock.Empty) is false
+	Plain.IsMethodCall(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty.Declare("Greet", "Text")) is false
+	Plain.IsMethodCall(Node(NodeKind.Member, "value", NewGreeter), CodeBlock.Empty) is false
 	Plain.IsMethodCall(One, CodeBlock.Empty) is false
-	Plain.IsTypeName(Node("Identifier", "B"), CodeBlock.Empty.Declare("B", "A")) is false
-	Plain.IsTypeName(Node("Member", "B", NoNode), CodeBlock.Empty) is false
-	Plain.IsTypeName(Node("Identifier", "Q"), CodeBlock.Empty) is false
+	Plain.IsTypeName(Node(NodeKind.Identifier, "B"), CodeBlock.Empty.Declare("B", "A")) is false
+	Plain.IsTypeName(Node(NodeKind.Member, "B", NoNode), CodeBlock.Empty) is false
+	Plain.IsTypeName(Node(NodeKind.Identifier, "Q"), CodeBlock.Empty) is false
 	Plain.InstanceCall(ToText, CodeBlock.Empty).instructions.Last.texts(1) is "to"
 	Plain.InstanceCall(GreeterText, CodeBlock.Empty).instructions(2).texts is ("text", "Greeter")
-	Plain.IsMethodCall(Node("Binary", "+", (One, One)), CodeBlock.Empty)
+	Plain.IsMethodCall(Node(NodeKind.Binary, "+", (One, One)), CodeBlock.Empty)
 	Plain.IsMethodCall(NewGreeter, CodeBlock.Empty)
 	block.Load(InstructionEntry(InstructionType.FieldLoad, (member, owner), (block.register, instance, -1, -2)))
 IsMethodCall(node Node, block CodeBlock) Boolean
-	Plain.IsMethodCall(Node("Identifier", "Greet"), CodeBlock.Empty)
-	Plain.IsMethodCall(Node("Member", "Greet", NewGreeter), CodeBlock.Empty)
+	Plain.IsMethodCall(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty)
+	Plain.IsMethodCall(Node(NodeKind.Member, "Greet", NewGreeter), CodeBlock.Empty)
 	Plain.IsMethodCall(GreeterText, CodeBlock.Empty) is false
-	Plain.IsMethodCall(Node("Call", "text", One), CodeBlock.Empty) is false
+	Plain.IsMethodCall(Node(NodeKind.Call, "text", One), CodeBlock.Empty) is false
 	Plain.IsMethodCall(ToText, CodeBlock.Empty) is false
-	if node.Kind is "Binary"
+	if node.Kind is NodeKind.Binary
 		return node.text is not in ("to", "then", "else")
-	if node.Kind is "Identifier"
+	if node.Kind is NodeKind.Identifier
 		return block.scope.TypeOf(node.text) is "" and target.Header(node.text).tokens.Length > 0
-	if node.Kind is "Member"
+	if node.Kind is NodeKind.Member
 		return node.text is not "value" and target.IsMember(TypeOf(node.children(0), block), node.text) is false
-	node.Kind is in ("Call", "MethodCall") and IndexCodegen(value).IsIndexing(node, block) is false
+	node.Kind is in (NodeKind.Call, NodeKind.MethodCall) and IndexCodegen(value).IsIndexing(node, block) is false
 Replacing(node Node, block CodeBlock) CodeBlock
 	Plain.Replacing(TypeCodegen.Rebuilt, CodeBlock.Empty).instructions(3).texts is ("replaced0")
 	replaced = ConversionCodegen(value).Replace(node)
 	instance = node.children.Length > 0 then node.children(0) else node
-	if replaced is node or instance.Kind is "Identifier"
+	if replaced is node or instance.Kind is NodeKind.Identifier
 		return ErrorCodegen(value).Validate(node, block, ChangedInstance(value, node.text).Call(node, replaced, block))
 	name = "replaced" + block.nextId
 	stored = Expression(instance, block).Stored(name).At(block.register).Declare(name, TypeOf(instance, block))
 	mutable children = node.children
-	children(0) = Node("Identifier", name)
+	children(0) = Node(NodeKind.Identifier, name)
 	renamed = ConversionCodegen(value).Replace(Node(node.Kind, node.text, children, node.line))
 	ErrorCodegen(value).Validate(node, block, Invoke(renamed, stored.WithNextId, -1, TypeOf(node, block)))
 IsTypeName(node Node, block CodeBlock) Boolean
-	Plain.IsTypeName(Node("Identifier", "B"), CodeBlock.Empty)
+	Plain.IsTypeName(Node(NodeKind.Identifier, "B"), CodeBlock.Empty)
 	Plain.IsTypeName(NoNode, CodeBlock.Empty) is false
-	Plain.IsTypeName(Node("Type", "Run"), CodeBlock.Empty)
-	Plain.IsTypeName(Node("Member", "Text", NoNode), CodeBlock.Empty) is false
-	if node.Kind is "Type"
+	Plain.IsTypeName(Node(NodeKind.Type, "Run"), CodeBlock.Empty)
+	Plain.IsTypeName(Node(NodeKind.Member, "Text", NoNode), CodeBlock.Empty) is false
+	if node.Kind is NodeKind.Type
 		return true
 	isFree = block.scope.TypeOf(node.text) is "" and inference.ConstantOf(target.TypeName, node.text) is ""
-	node.Kind is "Identifier" and isFree and inference.types.IsKnown(node.text)
+	node.Kind is NodeKind.Identifier and isFree and inference.types.IsKnown(node.text)
 Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
-	Plain.Invoke(Node("Call", "Greet"), CodeBlock.Empty, -1, "Text").instructions(0).texts.Last is "Strict/Text"
+	Plain.Invoke(Node(NodeKind.Call, "Greet"), CodeBlock.Empty, -1, "Text").instructions(0).texts.Last is "Strict/Text"
 	owner = Owner(node, block)
 	filled = NamedArguments(value).Default(node, owner, ArgumentStart(node), block.scope)
 	signature = Specialization(value).Sign(filled, owner, returnType, block)
@@ -223,18 +223,18 @@ Invoke(node Node, block CodeBlock, instance Number, returnType Text) CodeBlock
 		arguments.Add(result.Result)
 	result.Load(InstructionEntry.Invoke(result.register, signature, arguments, instance))
 ArgumentStart(node Node) Number
-	Plain.Owner(Node("Call", "B"), CodeBlock.Empty) is "B"
-	Plain.Owner(Node("Call", "Missing"), CodeBlock.Empty) is "Greeter"
-	Plain.Invoke(Node("Call", "Greeter", Hi), CodeBlock.Empty, -1, "Greeter").instructions.Last.payload.Length is 9
-	Plain.InstanceCall(Node("Member", "index", NoNode), CodeBlock.Empty).instructions(0).texts is ("x")
+	Plain.Owner(Node(NodeKind.Call, "B"), CodeBlock.Empty) is "B"
+	Plain.Owner(Node(NodeKind.Call, "Missing"), CodeBlock.Empty) is "Greeter"
+	Plain.Invoke(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty, -1, "Greeter").instructions.Last.payload.Length is 9
+	Plain.InstanceCall(Node(NodeKind.Member, "index", NoNode), CodeBlock.Empty).instructions(0).texts is ("x")
 	Plain.ArgumentStart(GreeterText) is 1
-	node.Kind is in ("Member", "MethodCall") then 1 else 0
+	node.Kind is in (NodeKind.Member, NodeKind.MethodCall) then 1 else 0
 Owner(node Node, block CodeBlock) Text
-	Plain.Owner(Node("Call", "Greet"), CodeBlock.Empty) is "Greeter"
-	OwnA.Owner(Node("Call", "A"), CodeBlock.Empty) is "Greeter"
-	Plain.Owner(Node("Member", "Length", Hi), CodeBlock.Empty) is "Text"
-	Plain.Owner(Node("Member", "Code", NoNode), CodeBlock.Empty.Declare("x", "A or B")) is "Any"
-	if node.Kind is in ("Member", "MethodCall")
+	Plain.Owner(Node(NodeKind.Call, "Greet"), CodeBlock.Empty) is "Greeter"
+	OwnA.Owner(Node(NodeKind.Call, "A"), CodeBlock.Empty) is "Greeter"
+	Plain.Owner(Node(NodeKind.Member, "Length", Hi), CodeBlock.Empty) is "Text"
+	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "A or B")) is "Any"
+	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 		receiver = TypeOf(node.children(0), block)
 		return receiver.IndexOf(" or ") > 0 then "Any" else receiver
 	isOwnMethod = methods.TypeOf(node.text) is not ""
@@ -243,17 +243,17 @@ Owner(node Node, block CodeBlock) Text
 		return instance.StartsWith(node.text + "(") then instance else node.text
 	target.TypeName
 Elements ListCodegen
-	Plain.Variable(Node("Identifier", "Error"), CodeBlock.Empty.Declare("Error", "Text")).instructions.Length is 1
-	Plain.Call(Node("Call", "Greeter", Hi), CodeBlock.Empty).instructions.Length is 2
-	Plain.Construct(Node("Call", "Greeter", Hi), CodeBlock.Empty).instructions.Length is 1
+	Plain.Variable(Node(NodeKind.Identifier, "Error"), CodeBlock.Empty.Declare("Error", "Text")).instructions.Length is 1
+	Plain.Call(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Length is 2
+	Plain.Construct(Node(NodeKind.Call, "Greeter", Hi), CodeBlock.Empty).instructions.Length is 1
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Numbers")).instructions.Last.texts is ("values")
 	Plain.Call(Edits(0), CodeBlock.Empty.Declare("values", "Number")).instructions.Last.texts(1) is "Add"
 	Plain.InstanceCall(Parser("outer", ".", "x").Parse, CodeBlock.Empty).instructions(0).texts(0) is "outer"
-	Plain.InstanceCall(Node("Not", "index", Node("Identifier", "outer")), CodeBlock.Empty).Result is 1
-	Plain.Replacing(Node("Call", "Greet"), CodeBlock.Empty).instructions.Length is 1
+	Plain.InstanceCall(Node(NodeKind.Not, "index", Node(NodeKind.Identifier, "outer")), CodeBlock.Empty).Result is 1
+	Plain.Replacing(Node(NodeKind.Call, "Greet"), CodeBlock.Empty).instructions.Length is 1
 	Plain.Elements.values.target.TypeName is "Greeter"
 	ListCodegen(ValueCodegen(inference, methods, target, isOptimizing))
 TypeOf(node Node, block CodeBlock) Text
-	Plain.Call(Node("MethodCall", "Add", (Ones, One)), CodeBlock.Empty).instructions.Last.texts(1) is "Add"
-	Plain.TypeOf(Node("Number", "1"), CodeBlock.Empty) is "Number"
+	Plain.Call(Node(NodeKind.MethodCall, "Add", (Ones, One)), CodeBlock.Empty).instructions.Last.texts(1) is "Add"
+	Plain.TypeOf(Node(NodeKind.Number, "1"), CodeBlock.Empty) is "Number"
 	inference.TypeOf(node, block.scope, methods)

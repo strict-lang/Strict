@@ -13,7 +13,7 @@ IsBorrowed(call Node, position Number, block CodeBlock) Boolean
 	Lending.IsBorrowed(BodyParser("Run", "\tAgain(values)").Block(1, 1).children(0), 0, Owned)
 	Lending.IsBorrowed(Reading, 0, CodeBlock.Empty) is false
 	ListCodegen(Lent).Disown(Reading, Owned, false).Owns("values")
-	if call.Kind is not "Call"
+	if call.Kind is not NodeKind.Call
 		return false
 	argument = call.children(position)
 	if argument.Kind is not "Identifier" or block.scope.TypeOf(argument.text + CodeBlock.SharedMarker) is not "owned"
@@ -36,8 +36,8 @@ Header(name Text, count Number) Number
 	Lending.Header("Keep", 1) is 2
 	Lending.Header("Twice", 1) is -1
 	Lending.Header("Missing", 0) is -1
-	Lending.IsBorrowed(Node("Member", "Read", Node("Identifier", "values")), 0, Owned) is false
-	Lending.IsBorrowed(Node("Call", "Read", Node("Text", "values")), 0, Owned) is false
+	Lending.IsBorrowed(Node(NodeKind.Member, "Read", Node(NodeKind.Identifier, "values")), 0, Owned) is false
+	Lending.IsBorrowed(Node(NodeKind.Call, "Read", Node(NodeKind.Text, "values")), 0, Owned) is false
 	mutable found = -1
 	for values.target.shape.lines
 		if values.target.shape.IsMethodHeader(value) and Tokenizer(value).Tokens.First is name

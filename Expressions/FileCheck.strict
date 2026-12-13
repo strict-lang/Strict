@@ -47,7 +47,7 @@ constant Looping = FileCheck(
 	),
 	"Count"
 )
-constant HiddenBody = Node("For", "", List(Node) + Node("Body", "", List(Node) + MissingCall.statement))
+constant HiddenBody = Node(NodeKind.For, "", List(Node) + Node(NodeKind.Body, "", List(Node) + MissingCall.statement))
 constant Requirements = Scope(("Twice required", "Twice required", "Twice required"), ("2", "1", "3"))
 constant SelfCounted = Counted.With("self type", "Count")
 constant Owning = Counted.With("Count", "Count")
@@ -70,7 +70,7 @@ constant Boxing = FileCheck(
 	),
 	"A"
 )
-constant TextMissing = Node("Member", "Missing", List(Node) + Node("Text", "Count"))
+constant TextMissing = Node(NodeKind.Member, "Missing", List(Node) + Node(NodeKind.Text, "Count"))
 constant Held = FileCheck(
 	TypeInference(
 		KnownTypes(
@@ -90,7 +90,7 @@ Unknown(scoped ScopedStatement, current Scope) Text
 	Counting.Unknown(OtherName, KnownTypes.NoMembers) is "NameNotFound: other"
 	Bare.Unknown(ScopedStatement(Bare.Parse("Twice + 1"), Counted, 0), BareCalls.Owning) is BareCalls.Missing
 	Counting.Unknown(FlagLoop, KnownTypes.NoMembers).StartsWith("NotIterable: flag is a Boolean")
-	if scoped.statement.Kind is "Invalid"
+	if scoped.statement.Kind is NodeKind.Invalid
 		return scoped.statement.text
 	names = UnknownNames(scoped.statement, known + scoped.scope.names + ValueNames(scoped.scope))
 	if names.Length > 0
@@ -104,10 +104,10 @@ Unknown(scoped ScopedStatement, current Scope) Text
 NotIterable(scoped ScopedStatement, current Scope) Text
 	Counting.NotIterable(FlagLoop, KnownTypes.NoMembers) is "NotIterable: flag is a Boolean, use for as long as flag"
 	Counting.NotIterable(TwiceCall, KnownTypes.NoMembers) is ""
-	Counting.NotIterable(ScopedStatement(Node("For", ""), Counted, 0), Counted) is ""
+	Counting.NotIterable(ScopedStatement(Node(NodeKind.For, ""), Counted, 0), Counted) is ""
 	FileCheck(MemberConstants.Sounding.inference, "Mixed").NotIterable(MixedLoop, Counted).EndsWith("have different types")
 	loop = scoped.statement
-	if loop.Kind is not "For" or loop.HasValue is false or loop.text is "for as long as"
+	if loop.Kind is not NodeKind.For or loop.HasValue is false or loop.text is "for as long as"
 		return ""
 	type = inference.TypeOf(loop.children(0), scoped.scope, current)
 	mixed = MemberConstants(inference).Mixing(type)
@@ -119,7 +119,7 @@ IsIterable(type Text) Boolean
 	Counting.IsIterable("Text")
 	Counting.IsIterable("Boolean") is false
 	Counting.IsIterable("Count") is false
-	Counting.Unknown(ScopedStatement(Node("Invalid", "Broken: x"), Counted, 0), Counted) is "Broken: x"
+	Counting.Unknown(ScopedStatement(Node(NodeKind.Invalid, "Broken: x"), Counted, 0), Counted) is "Broken: x"
 	Enumerating.IsIterable("A") and Looping.IsIterable("Count")
 	Counting.NotIterable(WhileFlag, Flagged) is "" and Counting.NotIterable(OtherLoop, Flagged) is ""
 	Counting.NotIterable(TextLoop, Flagged) is ""
@@ -135,7 +135,7 @@ UnknownMethods(node Node, scope Scope, current Scope) Texts
 		unknown = unknown + issue
 	narrowed = node.text is "then" then ErrorNarrowing(inference).Narrow(node.children(0), scope, current) else scope
 	for node.children
-		if value.Kind is not "Body"
+		if value.Kind is not NodeKind.Body
 			unknown = unknown + UnknownMethods(value, narrowed, current)
 	unknown
 MethodIssue(node Node, scope Scope, current Scope) Text
@@ -161,7 +161,7 @@ CallIssue(call Node, scope Scope, current Scope) Text
 	Limiting.CallIssue(Counting.Parse("count.Limit(1)"), Counted, KnownTypes.NoMembers) is "MethodNotFound: Count.Limit"
 	instance = ConstantCalls(inference).Receiver(call, scope, current)
 	hidden = call.children(0).text
-	isHidden = call.children(0).Kind is "Identifier" and inference.types.IsKnown(hidden) and instance is not hidden
+	isHidden = call.children(0).Kind is NodeKind.Identifier and inference.types.IsKnown(hidden) and instance is not hidden
 	hint = isHidden then HiddenType.Hint(inference.Origin(hidden, scope), hidden) else ""
 	isScalar = call.children.Length > 1 then ConstantCalls(inference).IsScalar(instance, call.text) else false
 	if IsMissing(instance, call.text) or isScalar
@@ -175,24 +175,24 @@ UnknownMembers(call Node) Texts
 	Counting.UnknownMembers(Parser(Tokenizer("Count(c, number = 2)").Tokens).Parse).Length is 0
 	Counting.UnknownMembers(Parser(Tokenizer("Count(c, size = 2)").Tokens).Parse) is ("MemberNotFound: Count.size")
 	Counting.UnknownMembers(Parser(Tokenizer("c in cs").Tokens).Parse) is ("InMustFollowIs: write c is in cs")
-	Counting.UnknownMembers(Node("Member", "in")).Length is 0
-	if call.Kind is "Binary" and call.text is "in"
+	Counting.UnknownMembers(Node(NodeKind.Member, "in")).Length is 0
+	if call.Kind is NodeKind.Binary and call.text is "in"
 		return List(Text) + ("InMustFollowIs: write " + call.children(0) + " is in " + call.children(1))
 	members = inference.types.MembersOf(call.text).names
 	for call.children
-		if call.Kind is "Call" and value.Kind is "Reassignment" and value.children(0).text is not in members
+		if call.Kind is NodeKind.Call and value.Kind is NodeKind.Reassignment and value.children(0).text is not in members
 			"MemberNotFound: " + call.text + "." + value.children(0).text
 IsCall(node Node) Boolean
 	Counting.IsCall(Parser(Tokenizer("count.Twice(1)").Tokens).Parse)
 	Counting.IsCall(Parser(Tokenizer("Count(c)").Tokens).Parse) is false
-	Counting.IsCall(Node("Member", "Twice")) is false
+	Counting.IsCall(Node(NodeKind.Member, "Twice")) is false
 	Counting.IsCall(Parser(Tokenizer("count.value").Tokens).Parse) is false
 	Counting.IsCall(Parser(Tokenizer("count.index").Tokens).Parse) is false
 	Counting.IsCall(MissingCall.statement)
 	Counting.IsCall(OtherName.statement) is false
-	Counting.IsCall(Node("Member", "1", MissingCall.statement.children)) is false
+	Counting.IsCall(Node(NodeKind.Member, "1", MissingCall.statement.children)) is false
 	isNamed = node.text.Length > 0 and node.text(0).Upper is not node.text(0).Lower
-	isMember = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0
+	isMember = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.Length > 0
 	isMember and isNamed and node.text is not in ("value", "index") and ConstantCalls.IsTypeConstructor(node) is false
 IsMissing(instance Text, name Text) Boolean
 	Counting.IsMissing("Generics", "number") is false
@@ -220,7 +220,7 @@ UnknownNames(statement Node, names Texts) Texts
 	Counting.IsUnimplemented(("Add(other) Number", "\tA(1).Other.Add(2) is 3"), 0, "A") is false
 	Counting.IsUnimplemented(("Add(other) Number", "\tAb(1).Add(2) is 3"), 0, "A") is false
 	Counting.IsUnimplemented(("Add(other) Number", "\tA(1).Add(2) is 3"), 0, "A")
-	FileCheck(NoInference, ("N", "R")).UnknownNames(Node("Identifier", "c"), ("a", "b")) is ("c")
+	FileCheck(NoInference, ("N", "R")).UnknownNames(Node(NodeKind.Identifier, "c"), ("a", "b")) is ("c")
 	for statement.HeadNames
 		if not IsKnown(value, names)
 			value
@@ -300,5 +300,5 @@ Parse(code Text) Node
 	Counting.UnknownMethods(Parse("count is Error then count.Missing else 1"), Counted, KnownTypes.NoMembers).Length is 0
 	Counting.UnknownMethods(Parse("count is Error then 1 else count.Missing"), Counted, KnownTypes.NoMembers).Length is 1
 	Counting.UnknownMethods(Parse("count is Error or count.Missing"), Counted, KnownTypes.NoMembers).Length is 1
-	Counting.Parse("1").Kind is "Number"
+	Counting.Parse("1").Kind is NodeKind.Number
 	Parser(Tokenizer(code).Tokens).Parse

@@ -29,25 +29,25 @@ IsTaken(body Node, at Number) Boolean
 	later is 0 and next.HasBody is false and Uses(next, name) is 1 and IsJoinedUse(next, name)
 Name(statement Node) Text
 	Plain.Name(Split.children.First) is "part" and Plain.Name(Split.children.Last) is ""
-	if statement.Kind is not "Declaration" or statement.text.StartsWith("let ") is false
+	if statement.Kind is not NodeKind.Declaration or statement.text.StartsWith("let ") is false
 		return ""
-	statement.children.First.Kind is "List" then statement.text.Substring(4, statement.text.Length - 4) else ""
+	statement.children.First.Kind is NodeKind.List then statement.text.Substring(4, statement.text.Length - 4) else ""
 IsJoinedUse(node Node, name Text) Boolean
 	Plain.IsJoinedUse(Split.children.Last, "part") and Plain.IsJoinedUse(Split.children.Last, "a") is false
-	if node.Kind is "Binary" and node.text is "+"
+	if node.Kind is NodeKind.Binary and node.text is "+"
 		left = node.children(0)
 		right = node.children(1)
-		if IsName(left, name) and right.Kind is "List" or left.Kind is "List" and IsName(right, name)
+		if IsName(left, name) and right.Kind is NodeKind.List or left.Kind is NodeKind.List and IsName(right, name)
 			return true
 	for node.children
 		if IsJoinedUse(value, name)
 			return true
 	false
 IsName(node Node, name Text) Boolean
-	Plain.IsName(Node("Identifier", "part"), "part") and Plain.IsName(Node("Text", "part"), "part") is false
-	node.Kind is "Identifier" and node.text is name
+	Plain.IsName(Node(NodeKind.Identifier, "part"), "part") and Plain.IsName(Node(NodeKind.Text, "part"), "part") is false
+	node.Kind is NodeKind.Identifier and node.text is name
 Substitute(node Node, name Text, literal Node) Node
-	Plain.Substitute(Node("Identifier", "part"), "part", Joining) is Joining
+	Plain.Substitute(Node(NodeKind.Identifier, "part"), "part", Joining) is Joining
 	if IsName(node, name)
 		return literal
 	mutable children = List(Mutable(Node))
@@ -57,14 +57,14 @@ Substitute(node Node, name Text, literal Node) Node
 Merge(node Node, block CodeBlock) Node
 	Plain.Merge(Joining, CodeBlock.Empty) to Text is "(1, 2, 3, 4)"
 	Plain.Merge(Converting, CodeBlock.Empty) is Converting
-	if node.Kind is not "Binary" or node.text is not "+" or node.children.Length is not 2
+	if node.Kind is not NodeKind.Binary or node.text is not "+" or node.children.Length is not 2
 		return node
 	left = node.children(0)
 	right = node.children(1)
-	if left.Kind is not "List" or right.Kind is not "List"
+	if left.Kind is not NodeKind.List or right.Kind is not NodeKind.List
 		return node
 	isSame = values.TypeOf(left, block) is values.TypeOf(right, block)
-	isSame then Node("List", "", left.children + right.children, node.line) else node
+	isSame then Node(NodeKind.List, "", left.children + right.children, node.line) else node
 Uses(node Node, name Text) Number
 	Plain.Uses(Reused.children(1), "part") is 1
 	Plain.Uses(Reused.children(1), "other") is 0

@@ -5,7 +5,7 @@ constant FromGeneric = HeaderTokens(Tokenizer("from(generic)").Tokens)
 constant DropKey = " dropped"
 constant DropVal = "dropped"
 constant NumberHeader = HeaderTokens(Tokenizer("Add(number Number) Number").Tokens)
-constant Unlined = Node("Body", "", (Node("Number", "1"), Node("Number", "2")))
+constant Unlined = Node(NodeKind.Body, "", (Node(NodeKind.Number, "1"), Node(NodeKind.Number, "2")))
 constant NoScope = Scope(("x", "z"), ("y", "w"))
 constant NoScopes = (NoScope, NoScope)
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoScopes, NoScopes, NoScopes), NoScopes)
@@ -83,21 +83,21 @@ Flatten(body Node, outerScope Scope, start = 0) ScopedStatements
 	found
 Methods Scope
 	MethodBodies("Demo", Sample, NoInference).Methods.names.Length is 0
-	StatementType(ScopedStatement(Node("Return", "return"), NoScope, 0)) is ""
-	StatementType(ScopedStatement(Node("Else", "else"), NoScope, 0)) is ""
-	MethodBodies("Demo", Sample, NoInference).BlockType(Node("For", "for"), NoScope) is "Demo"
+	StatementType(ScopedStatement(Node(NodeKind.Return, "return"), NoScope, 0)) is ""
+	StatementType(ScopedStatement(Node(NodeKind.Else, "else"), NoScope, 0)) is ""
+	MethodBodies("Demo", Sample, NoInference).BlockType(Node(NodeKind.For, "for"), NoScope) is "Demo"
 	BlockType(BodyParser("Run", "	if a is", "		1 then 2").Block(1, 1).children(0), NoScope) is "Number"
 	BlockType(BodyParser("Run", "	if a is", "		1 then 2", "		else \"x\"").Block(1, 1).children(0), NoScope) is "Text"
 	IsSelector(BodyParser("Run", "	if a is b", "		1").Block(1, 1).children(0)) is false
 	BlockType(BodyParser("Run", "	if a is b", "		1").Block(1, 1).children(0), NoScope) is ""
 	inference.types.MethodsOf(typeName)
 LoopScope(statement Node, scope Scope) Scope
-	MethodBodies("Range", Sample, NoInference).LoopScope(Node("For", "for"), NoScope).TypeOf("value") is "Number"
+	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.For, "for"), NoScope).TypeOf("value") is "Number"
 	MethodBodies("Range", Sample, NoInference).LoopScope(CheckedA, ErrorNarrowing.NumberA).TypeOf("a") is "Error"
-	MethodBodies("Range", Sample, NoInference).LoopScope(Node("Else", "else"), NoScope).TypeOf("index") is ""
-	if statement.Kind is "If"
+	MethodBodies("Range", Sample, NoInference).LoopScope(Node(NodeKind.Else, "else"), NoScope).TypeOf("index") is ""
+	if statement.Kind is NodeKind.If
 		return ErrorNarrowing(inference).Narrow(statement.children(0), scope, Methods)
-	if statement.Kind is not "For"
+	if statement.Kind is not NodeKind.For
 		return scope
 	iterated = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
 	scope.With("outer", scope.TypeOf("value")).With("value", Element(iterated)).With("index", "Number")
@@ -134,24 +134,24 @@ Pair(type Text) Texts
 	isPair then (type.Substring(5, comma - 5), type.Substring(comma + 2, type.Length - comma - 3)) else List(Text)
 Declare(statement Node, scope Scope) Scope
 	MethodBodies("Demo", Sample, NoInference).StatementType(Looped(0)) is "Number"
-	StatementType(ScopedStatement(Node("Return", "", List(Node) + Node.One), NoScope, 0)) is "Number"
+	StatementType(ScopedStatement(Node(NodeKind.Return, "", List(Node) + Node.One), NoScope, 0)) is "Number"
 	BlockType(BodyParser("Run", "	if a is", "		1 then \"x\"").Block(1, 1).children(0), NoScope) is "Text"
 	MethodBodies("Demo", Sample, NoInference).Statements.Last.scope.TypeOf("b let") is "let"
-	if statement.Kind is not "Declaration"
+	if statement.Kind is not NodeKind.Declaration
 		return scope
 	name = Tokenizer(statement.text).Tokens.Last
 	keyword = Tokenizer(statement.text).Tokens.First
 	scope.With(name, inference.TypeOf(statement.children(0), scope, Methods)).With(name + " " + keyword, keyword)
 StatementType(scoped ScopedStatement) Text
-	StatementType(ScopedStatement(Node("Number", "1"), NoScope, 0)) is "Number"
+	StatementType(ScopedStatement(Node(NodeKind.Number, "1"), NoScope, 0)) is "Number"
 	statement = scoped.statement
-	if statement.Kind is in ("If", "For")
+	if statement.Kind is in (NodeKind.If, NodeKind.For)
 		return BlockType(statement, scoped.scope)
 	if statement.Kind is in ("ElseIf", "Else", "ElseValue") or statement.Kind is "Return" and not statement.HasValue
 		return ""
-	if statement.Kind is "Reassignment"
+	if statement.Kind is NodeKind.Reassignment
 		return Reassign(statement, scoped.scope)
-	result = statement.Kind is in ("Declaration", "Return") then statement.children(0) else statement
+	result = statement.Kind is in (NodeKind.Declaration, NodeKind.Return) then statement.children(0) else statement
 	inference.TypeOf(result, scoped.scope, Methods)
 Reassign(statement Node, scope Scope) Text
 	Adding.TypeOf("value") is "Demo"
@@ -162,8 +162,8 @@ Reassign(statement Node, scope Scope) Text
 	target = inference.TypeOf(statement.children(0), scope, Methods)
 	inference.Assign(target, inference.TypeOf(statement.children(1), scope, Methods))
 BlockType(statement Node, scope Scope) Text
-	BlockType(Node("For", "for"), NoScope) is ""
-	if statement.Kind is "For"
+	BlockType(Node(NodeKind.For, "for"), NoScope) is ""
+	if statement.Kind is NodeKind.For
 		return statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else typeName
 	if not IsSelector(statement)
 		return ""
@@ -172,13 +172,13 @@ BlockType(statement Node, scope Scope) Text
 IsSelector(statement Node) Boolean
 	IsSelector(BodyParser("Run", "\tif a is", "\t\t1 then 2").Block(1, 1).children(0))
 	IsSelector(StatementParser(Tokenizer("if a is b").Tokens).ParseStatement) is false
-	IsSelector(Node("If", "", (Node("Call", "", (CheckedA, Node.Missing)), Node.Nested))) is false
+	IsSelector(Node(NodeKind.If, "", (Node(NodeKind.Call, "", (CheckedA, Node.Missing)), Node.Nested))) is false
 	IsSelector(StatementParser(Tokenizer("if a is").Tokens).ParseStatement) is false
-	IsSelector(Node("If", "", (Node("Body", ""), Node("Body", "")))) is false
+	IsSelector(Node(NodeKind.If, "", (Node(NodeKind.Body, ""), Node(NodeKind.Body, "")))) is false
 	if not statement.HasBody
 		return false
 	condition = statement.children(0)
-	condition.Kind is "Binary" and condition.children(1).Kind is "Missing"
+	condition.Kind is NodeKind.Binary and condition.children(1).Kind is NodeKind.Missing
 RefParameters(header HeaderTokens) Texts
 	MethodBodies("Demo", Sample, Ticking).RefParameters(Picking) is ("random")
 	MethodBodies("Demo", Sample, NoInference).RefParameters(AddOther).Length is 0

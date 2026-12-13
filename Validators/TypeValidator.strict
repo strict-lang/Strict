@@ -92,15 +92,15 @@ IsComputedMember(line Text) Boolean
 	if not shape.IsMemberLine(line) or line.StartsWith("constant ")
 		return false
 	initial = Parser(tokens).ParseRange(equals + 1, tokens.Length)
-	initial.Kind is "Binary" and IsConstantNode(initial)
+	initial.Kind is NodeKind.Binary and IsConstantNode(initial)
 IsConstantNode(node Node) Boolean
-	Sample.IsConstantNode(Node("Number", "1"))
+	Sample.IsConstantNode(Node(NodeKind.Number, "1"))
 	Sample.IsConstantNode(Parser(Tokenizer("3 + 2").Tokens).Parse)
 	Sample.IsConstantNode(Parser(Tokenizer("3 + x").Tokens).Parse) is false
 	Sample.IsConstantNode(Parser(Tokenizer("x + 3").Tokens).Parse) is false
-	if node.Kind is in ("Number", "Text", "Boolean")
+	if node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean)
 		return true
-	node.Kind is "Binary" and IsConstantNode(node.children(0)) and IsConstantNode(node.children(1))
+	node.Kind is NodeKind.Binary and IsConstantNode(node.children(0)) and IsConstantNode(node.children(1))
 Copied Texts
 	Replacing.Copied is ("b")
 	mutable copied = List(Mutable(Text))
@@ -114,18 +114,18 @@ FindUnset(node Node) Texts
 	Replacing.FindUnset(Parser(Tokenizer("C(value)").Tokens).Parse).Length is 0
 	Replacing.FindUnset(Parser(Tokenizer("C(value, 3)").Tokens).Parse).Length is 0
 	Replacing.FindUnset(Parser(Tokenizer("D(C(value, a = 1), 2)").Tokens).Parse) is ("b")
-	Replacing.FindUnset(Node("Body", "C", Parser(Tokenizer("C(b, a = 1)").Tokens).Parse.children)).Length is 0
+	Replacing.FindUnset(Node(NodeKind.Body, "C", Parser(Tokenizer("C(b, a = 1)").Tokens).Parse.children)).Length is 0
 	mutable unnamed = List(Mutable(Text))
 	for node.children
 		unnamed = unnamed + FindUnset(value)
-	if node.Kind is not "Call" or node.text is not typeName or node.children.Length < 2
+	if node.Kind is not NodeKind.Call or node.text is not typeName or node.children.Length < 2
 		return unnamed
-	node.children(1).Kind is "Reassignment" then unnamed + Unread(node) else unnamed
+	node.children(1).Kind is NodeKind.Reassignment then unnamed + Unread(node) else unnamed
 Unread(call Node) Texts
 	Replacing.Unread(Parser(Tokenizer("C(value, b = 1)").Tokens).Parse) is ("a")
 	mutable named = List(Mutable(Text))
 	for call.children
-		if value.Kind is "Reassignment"
+		if value.Kind is NodeKind.Reassignment
 			named.Add(value.children(0).text)
 	for MemberNames
 		if value is not in named

@@ -16,8 +16,8 @@ constant Quiet = TestCodegen(Even.types, true)
 constant TestedNumber = Counter.Declare(ErrorCodegen.Tested, "Number")
 constant Reported = Quiet.Report(TestedNumber, "x", false).instructions
 constant Ending = TestedNumber.Declare(" slow end", "9")
-constant OneIsOne = Node("Binary", "is", (MethodCodegen.One, MethodCodegen.One))
-constant Declaring = Node("Declaration", "let a", MethodCodegen.One)
+constant OneIsOne = Node(NodeKind.Binary, "is", (MethodCodegen.One, MethodCodegen.One))
+constant Declaring = Node(NodeKind.Declaration, "let a", MethodCodegen.One)
 constant EvenFailed = InstructionEntry(InstructionType.Print, "Test failed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 23, 1), 2)
 constant EvenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEven(2) is true in IsEven at Even.strict:line 2 (", (-1, 1, 12, 1), 2)
 constant Runner = "$Tests"
@@ -115,7 +115,7 @@ Line(line Node, method Text, code CodeBlock, generator ValueCodegen = TypeCodege
 	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(ErrorCodegen.Tested) is "Error"
 	Even.Line(Declaring, "IsEven", Counter).scope.TypeOf(" setup") is "1"
 	chosen = generator.target.fullName is "" then types.Generator else generator
-	if line.Kind is not "Declaration"
+	if line.Kind is not NodeKind.Declaration
 		return Check(line, method, code, chosen)
 	place = Place(line, method)
 	marked = Start(code, place).WithNextId.Declare(ErrorCodegen.FailureMarker, code.nextId to Text)
@@ -125,7 +125,7 @@ Line(line Node, method Text, code CodeBlock, generator ValueCodegen = TypeCodege
 	reported = Report(Finish(error), place, true)
 	reported.Add(InstructionEntry.Jump(InstructionType.JumpEnd, skip.nextId - 1)).Declare(" setup", "1")
 Check(test Node, method Text, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGenerator) CodeBlock slow
-	Even.Check(Node("Boolean", "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
+	Even.Check(Node(NodeKind.Boolean, "true"), "A", Counter).instructions.Last.kind is InstructionType.JumpEnd
 	failure = block.nextId
 	place = Place(test, method)
 	timed = Start(block.WithNextId.Declare(ErrorCodegen.FailureMarker, failure to Text), place)
@@ -165,11 +165,11 @@ Compare(test Node, block CodeBlock, generator ValueCodegen = TypeCodegen.PlainGe
 	Pathed.Compare(PathedZero, Counter).scope.TypeOf(ErrorCodegen.Tested) is "Number"
 	chosen = generator.target.fullName is "" then types.Generator else generator
 	pathed = TypePaths(chosen.inference).Rewrite(test, block.scope, chosen.methods)
-	isComparison = pathed.Kind is "Binary" and pathed.text is in ("is", "is not")
+	isComparison = pathed.Kind is NodeKind.Binary and pathed.text is in ("is", "is not")
 	left = isComparison then pathed.children(0) else pathed
 	stored = TestComparison(chosen).Store(pathed, left, block)
 	declared = stored.Declare(ErrorCodegen.Tested, chosen.TypeOf(left, block))
-	right = isComparison then pathed.children(1) else Node("Boolean", "true")
+	right = isComparison then pathed.children(1) else Node(NodeKind.Boolean, "true")
 	generated = TestComparison(chosen).Check(pathed, left, right, declared)
 	finished = Finish(generated)
 	truth = finished.Load(InstructionEntry.LoadBoolean(finished.register, true))

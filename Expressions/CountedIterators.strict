@@ -1,39 +1,39 @@
 has names Texts
 has line Number = 0
 constant Grid = CountedIterators(("y", "x"))
-constant Eights = (Node("Number", "8"), Node("Number", "8"))
-constant Cubed = (Node("Number", "2"), Node("Number", "3"), Node("Number", "4"))
+constant Eights = (Node(NodeKind.Number, "8"), Node(NodeKind.Number, "8"))
+constant Cubed = (Node(NodeKind.Number, "2"), Node(NodeKind.Number, "3"), Node(NodeKind.Number, "4"))
 constant Dotting = BodyParser("Run", "\tfor y, x in 8, 8", "\t\tDot(values, y * 8, 1, x)").Block(1, 1).children(0).children.Last
 constant Indexing = BodyParser("Run", "\tindex").Block(1, 1)
 constant LoopVariables = NamedIterators(("value", "outer", "index"))
 constant Flat = ("\tlet y = (index / 8).Floor", "\tlet x = index % 8", "\tDot(values, y * 8, 1, x)")
 IsFlat(iterables Nodes, body Node) Boolean
 	CountedIterators.IsFlat(Eights, Dotting)
-	CountedIterators.IsFlat((Node("Number", "8"), Node("Identifier", "width")), Dotting) is false
-	CountedIterators.IsFlat((Node("Number", "2.5"), Node("Number", "8")), Dotting) is false
+	CountedIterators.IsFlat((Node(NodeKind.Number, "8"), Node(NodeKind.Identifier, "width")), Dotting) is false
+	CountedIterators.IsFlat((Node(NodeKind.Number, "2.5"), Node(NodeKind.Number, "8")), Dotting) is false
 	CountedIterators.IsFlat(Eights, Indexing) is false
-	CountedIterators.IsFlat((Node("Text", "8"), Node("Number", "8")), Dotting) is false
+	CountedIterators.IsFlat((Node(NodeKind.Text, "8"), Node(NodeKind.Number, "8")), Dotting) is false
 	for iterables
-		if value.Kind is not "Number" or Count(value) < 0
+		if value.Kind is not NodeKind.Number or Count(value) < 0
 			return false
 	LoopVariables.Mentions(body).Length is 0
 Count(literal Node) Number
-	CountedIterators.Count(Node("Number", "8")) is 8
-	CountedIterators.Count(Node("Number", "2.5")) is -1
-	CountedIterators.Count(Node("Number", "-3")) is -1
-	CountedIterators.Count(Node("Number", "08")) is -1
-	CountedIterators.Count(Node("Number", "0")) is 0
+	CountedIterators.Count(Node(NodeKind.Number, "8")) is 8
+	CountedIterators.Count(Node(NodeKind.Number, "2.5")) is -1
+	CountedIterators.Count(Node(NodeKind.Number, "-3")) is -1
+	CountedIterators.Count(Node(NodeKind.Number, "08")) is -1
+	CountedIterators.Count(Node(NodeKind.Number, "0")) is 0
 	count = literal.text to Number
 	count >= 0 and count % 1 is 0 and count to Text is literal.text then count else Number.NotFound
 Flatten(iterables Nodes, body Node) Node
 	Grid.Flatten(Eights, Dotting).children(0) to Text is "64"
 	Grid.Flatten(Eights, Dotting).children.Last.Lines("\t") is Flat
 	Grid.Flatten(Eights, Dotting).Kind is "For" and Grid.Flatten(Eights, Dotting).children.Last.Kind is "Body"
-	Grid.Flatten(Eights, Dotting).children(0).Kind is "Number"
+	Grid.Flatten(Eights, Dotting).children(0).Kind is NodeKind.Number
 	checked = NamedIterators(names, line).Rename(body, 0)
 	declarations = Declarations(iterables, NamedIterators(names, line).Mentions(checked))
-	flat = Node("Body", "", declarations + checked.children, body.line)
-	Node("For", "", (Node("Number", Product(iterables, 0) to Text), flat), line)
+	flat = Node(NodeKind.Body, "", declarations + checked.children, body.line)
+	Node(NodeKind.For, "", (Node(NodeKind.Number, Product(iterables, 0) to Text), flat), line)
 Declarations(iterables Nodes, mentioned Texts) Nodes
 	Grid.Declarations(Eights, List(Text) + "x").First to Text is "let x = index % 8"
 	for names
