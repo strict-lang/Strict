@@ -23,9 +23,10 @@ Split(line Text, indentation Text, suffix Text) Texts
 	RoundTrip.Split(Long, "", "").Length is 4 and RoundTrip.Split(Long, "", "")(3) is ")"
 	RoundTrip.Split(Long, "", "")(2) is "\t3" and RoundTrip.Split(Longer, "", "").Length is 7
 	ConstantLines(RoundTrip.Split(Longer, "", "") + "Run").Join(0) is Longer
+	RoundTrip.Split("(\"" + "x".Repeat(120) + "\", 2)", "", "").Length is 4
 	RoundTrip.Split("constant A = \"(\" + " + Long.Substring(19), "", "").Length is 1
 	open = line.IndexOf("(")
-	isCall = open > 0 and line.EndsWith(")") and (line + "\"").IndexOf("\"") > open
+	isCall = open >= 0 and line.EndsWith(")") and (line + "\"").IndexOf("\"") > open
 	isLong = isCall and (indentation + line + suffix).Length > Limits.MaxCharacters
 	inner = isLong then line.Substring(open + 1, line.Length - open - 2) else ""
 	commas = Commas(inner)
