@@ -1,2 +1,2 @@
 has amount Number
-constant scale = 1
+constant Scale = 1
