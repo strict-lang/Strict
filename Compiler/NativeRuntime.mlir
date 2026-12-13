@@ -16929,12 +16929,23 @@
     %result = func.call @strict_bits(%view) : (!llvm.ptr) -> f64
     return %result : f64
   }
-  func.func private @strict_dictionary_flat_push(%dictionary: f64, %view: !llvm.ptr, %holder: !llvm.ptr, %used: f64, %key: f64, %value: f64) {
+  // the block a flat dictionary's holder lies in: it starts with the first view, later views are blocks of their own
+  func.func private @strict_dictionary_block(%holder: !llvm.ptr) -> !llvm.ptr attributes {llvm.passthrough = ["alwaysinline"]} {
+    %holderAddress = llvm.ptrtoint %holder : !llvm.ptr to i64
+    %viewBytes = arith.constant 16 : i64
+    %blockAddress = arith.subi %holderAddress, %viewBytes : i64
+    %block = llvm.inttoptr %blockAddress : i64 to !llvm.ptr
+    return %block : !llvm.ptr
+  }
+  // an entry appended to the storage every view of this holder shares, the caller gives the new length to its view:
+  // %view is the block the holder lies in (its first view), not the view the caller holds
+  func.func private @strict_dictionary_flat_push(%holder: !llvm.ptr, %used: f64, %key: f64, %value: f64) {
     %one = arith.constant 1.0 : f64
     %two = arith.constant 2.0 : f64
     %four = arith.constant 4.0 : f64
     %eight = arith.constant 8.0 : f64
     %sixteen = arith.constant 16.0 : f64
+    %view = func.call @strict_dictionary_block(%holder) : (!llvm.ptr) -> !llvm.ptr
     %flatSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %flatBits = llvm.load %flatSlot : !llvm.ptr -> f64
     %flat = func.call @strict_ptr(%flatBits) : (f64) -> !llvm.ptr
@@ -16985,7 +16996,6 @@
     %next = arith.addf %used, %one : f64
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %next, %usedSlot : f64, !llvm.ptr
-    llvm.store %next, %view : f64, !llvm.ptr
     return
   }
   func.func private @strict_dictionary_flat_clone(%dictionary: f64, %length: f64, %extraCap: f64, %nextLength: f64) -> (f64, !llvm.ptr, !llvm.ptr) {
@@ -17161,7 +17171,10 @@
     %replaceUsed = llvm.load %replaceUsedSlot : !llvm.ptr -> f64
     %replaceNewest = arith.cmpf oeq, %found#6, %replaceUsed : f64
     %replaceMine = func.call @strict_list_mine(%dictionary, %replaceNewest) : (f64, i1) -> i1
-    %inPlaceWrite = arith.andi %owned, %replaceMine : i1
+    %replaceBlock = func.call @strict_dictionary_block(%found#3) : (!llvm.ptr) -> !llvm.ptr
+    %replaceAlone = llvm.icmp "eq" %found#2, %replaceBlock : !llvm.ptr
+    %replaceOwned = arith.andi %owned, %replaceAlone : i1
+    %inPlaceWrite = arith.andi %replaceOwned, %replaceMine : i1
     %valBase = arith.muli %found#0, %two : i64
     %valIdx = arith.addi %valBase, %two : i64
     cf.cond_br %inPlaceWrite, ^flatInPlace, ^flatCopyWrite
@@ -17183,10 +17196,9 @@
     %used = llvm.load %usedSlot : !llvm.ptr -> f64
     %newestVersion = arith.cmpf oeq, %found#6, %used : f64
     %newest = func.call @strict_list_mine(%dictionary, %newestVersion) : (f64, i1) -> i1
-    %inPlacePush = arith.andi %owned, %newest : i1
-    cf.cond_br %inPlacePush, ^pushInPlace, ^cloneAdd
-  ^pushInPlace:
-    func.call @strict_dictionary_flat_push(%dictionary, %found#2, %found#3, %used, %key, %value) : (f64, !llvm.ptr, !llvm.ptr, f64, f64, f64) -> ()
+    cf.cond_br %newest, ^pushShared, ^cloneAdd
+  ^pushShared:
+    func.call @strict_dictionary_flat_push(%found#3, %used, %key, %value) : (!llvm.ptr, f64, f64, f64) -> ()
     %hasTable = llvm.icmp "ne" %found#5, %null : !llvm.ptr
     %hasSlot = arith.cmpi slt, %found#0, %none : i64
     %canRecord = arith.andi %hasTable, %hasSlot : i1
@@ -17206,7 +17218,22 @@
     llvm.store %nextUsed, %countSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     cf.br ^donePush
   ^donePush:
+    %grown = arith.addf %used, %fOne : f64
+    cf.cond_br %owned, ^lengthen, ^viewed
+  ^lengthen:
+    llvm.store %grown, %found#2 : f64, !llvm.ptr
     return %dictionary : f64
+  ^viewed:
+    %viewSize = arith.constant 16 : i64
+    %newer = func.call @strict_alloc(%viewSize) : (i64) -> !llvm.ptr
+    llvm.store %grown, %newer : f64, !llvm.ptr
+    %sharedSlot = llvm.getelementptr %found#2[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %sharedBits = llvm.load %sharedSlot : !llvm.ptr -> f64
+    %newerSlot = llvm.getelementptr %newer[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    llvm.store %sharedBits, %newerSlot : f64, !llvm.ptr
+    func.call @strict_rc_written_in(%newerSlot, %newer) : (!llvm.ptr, !llvm.ptr) -> ()
+    %newerBits = func.call @strict_bits(%newer) : (!llvm.ptr) -> f64
+    return %newerBits : f64
   ^cloneAdd:
     %extra = arith.addf %found#6, %four : f64
     %nextLen = arith.addf %found#6, %fOne : f64

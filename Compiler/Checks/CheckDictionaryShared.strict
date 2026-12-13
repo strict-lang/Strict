@@ -1,0 +1,63 @@
+has Known Dictionary(Number, Number) = Dictionary(Number, Number)
+constant Entries = 20000
+constant Budget = 0.25
+IsPassedGrowthFast Boolean native
+	CheckDictionaryShared.IsPassedGrowthFast
+	started = Process.Elapsed
+	GrowPassed(Entries) is Entries and Process.Elapsed - started < Budget
+GrowPassed(count Number) Number
+	CheckDictionaryShared.GrowPassed(2) is 2
+	mutable dict = Dictionary(Number, Number)
+	for count
+		dict = Extend(dict, index)
+	dict.Length
+Extend(given Dictionary(Number, Number), key Number) Dictionary(Number, Number)
+	CheckDictionaryShared.Extend(Dictionary(Number, Number), 1).Length is 1
+	given.Add(-key, key)
+IsAliasedGrowthFast Boolean native
+	CheckDictionaryShared.IsAliasedGrowthFast
+	started = Process.Elapsed
+	GrowAliased(Entries) is Entries * 2 - 1 and Process.Elapsed - started < Budget
+GrowAliased(count Number) Number
+	CheckDictionaryShared.GrowAliased(2) is 3
+	mutable dict = Dictionary(Number, Number)
+	mutable kept = dict
+	for count
+		kept = dict
+		dict = dict.Add(index, index)
+	dict.Length + kept.Length
+IsOlderViewKept Boolean
+	CheckDictionaryShared.IsOlderViewKept
+	older = CheckDictionary.Grow(9)
+	first = Extend(older, 7)
+	second = Extend(older, 8)
+	third = Extend(first, 9)
+	apart = -7 is not in older and -8 is not in first and -7 is not in second and -9 is not in first
+	older.Length is 9 and first(-7) is 7 and second(-8) is 8 and third(-7) is 7 and third.Length is 9 + 2 and apart
+IsOlderViewSetApart Boolean
+	CheckDictionaryShared.IsOlderViewSetApart
+	older = CheckDictionary.Grow(5)
+	mutable newer = Extend(older, 7)
+	newer(1) = 6
+	newer.Add(8, 8)
+	older(1) is 2 and newer(1) is 6 and older.Length is 5 and newer.Length is 7 and 8 is not in older
+IsMemberKeptAfterPassing Boolean
+	CheckDictionaryShared.IsMemberKeptAfterPassing
+	mutable dict = CheckDictionary.Grow(3)
+	held = CheckDictionaryShared(dict)
+	grown = Extend(held.Known, 7)
+	dict.Add(8, 8)
+	kept = held.Known.Length is 3 and -7 is not in held.Known and 8 is not in held.Known
+	kept and grown.Length is 4 and 8 is not in grown and dict(8) is 8 and -7 is not in dict
+IsIteratedAfterGrowth Boolean
+	CheckDictionaryShared.IsIteratedAfterGrowth
+	mutable dict = CheckDictionary.Grow(4)
+	before = Total(dict)
+	dict.Add(5, 9)
+	before is 16 and Total(dict) is before + 5 + 9
+Total(given Dictionary(Number, Number)) Number
+	CheckDictionaryShared.Total(Dictionary(Number, Number)) is 0
+	mutable total = 0
+	for given
+		total = total + value(0) + value(1)
+	total
