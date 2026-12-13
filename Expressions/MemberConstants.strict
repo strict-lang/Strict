@@ -7,6 +7,11 @@ constant Sample = MemberConstants(TypeInference(UserTypes, UserConstants))
 constant LimitMethods = (KnownTypes.NoMembers, Scope("Limit", "Number"))
 constant LimitTypes = KnownTypes(("User", "Holder"), (Scope("holder", "Holder"), KnownTypes.NoMembers), LimitMethods, KnownTypes.NoMemberPair)
 constant Limited = MemberConstants(TypeInference(LimitTypes, (KnownTypes.NoMembers, Scope("Limit", "3"))))
+constant Files = ("Sound.strict", "Sounds.strict", "Mixed.strict", "Levels.strict")
+constant Sounds = TypeShape("constant A = Sound(\"a\")", "constant B = Sound(\"b\")")
+constant Mixed = TypeShape("constant A = Sound(\"a\")", "constant B = 2")
+constant Shapes = (TypeShape("has name Text"), Sounds, Mixed, TypeShape("constant Low = 1", "constant High = 2"))
+constant Sounding = MemberConstants(Inferring(Files, Shapes, List(Text)).Raw)
 IsHidden(instance Text, name Text) Boolean
 	Sample.IsHidden("User", "Wave")
 	Sample.IsHidden("User", "Size") is false
@@ -16,3 +21,18 @@ IsHidden(instance Text, name Text) Boolean
 	if holder is "" or inference.types.IsKnown(name) is false
 		return false
 	inference.ConstantOf(inference.types.MembersOf(instance).TypeOf(holder), name) is not ""
+Element(typeName Text, constants Texts) Text
+	Sounding.Element("Sounds", ("A", "B")) is "Sound"
+	Sounding.Element("Levels", ("Low", "High")) is "Levels"
+	Sounding.Element("Mixed", ("A", "B")) is ""
+	methods = inference.types.MethodsOf(typeName)
+	first = methods.TypeOf(constants.First)
+	for constants
+		if methods.TypeOf(value) is not first
+			return ""
+	first is in ("", "Number", "Text", "Boolean") then typeName else first
+Mixing(typeName Text) Text
+	Sounding.Mixing("Mixed") is ", its constants have different types"
+	Sounding.Mixing("Sounds") is "" and Sounding.Mixing("Sound") is ""
+	constants = inference.Enumerate(typeName)
+	constants.Length > 0 and Element(typeName, constants) is "" then ", its constants have different types" else ""

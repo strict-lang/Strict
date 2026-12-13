@@ -21,6 +21,7 @@ constant WhileFlag = ScopedStatement(StatementParser(Tokenizer("for as long as f
 constant OtherLoop = ScopedStatement(StatementParser(Tokenizer("for other").Tokens).ParseStatement, Flagged, 0)
 constant TextLoop = ScopedStatement(StatementParser(Tokenizer("for \"ab\"").Tokens).ParseStatement, Flagged, 0)
 constant CountLoop = ScopedStatement(StatementParser(Tokenizer("for count").Tokens).ParseStatement, Counted, 0)
+constant MixedLoop = ScopedStatement(StatementParser(Tokenizer("for Mixed").Tokens).ParseStatement, Counted, 0)
 constant Increment = ScopedStatement(Parser(Tokenizer("count.Increment").Tokens).Parse, Counted.With(" dropped", "dropped"), 0)
 constant Numbered = ScopedStatement(Parser(Tokenizer("number").Tokens).Parse, Scope("value", "Count"), 0)
 constant Enumerating = FileCheck(TypeInference(KnownTypes(("A", "B"), KnownTypes.NoMemberPair, NoScopes, NoScopes), NoScopes), "A")
@@ -60,13 +61,15 @@ NotIterable(scoped ScopedStatement, current Scope) Text
 	Counting.NotIterable(FlagLoop, KnownTypes.NoMembers) is "NotIterable: flag is a Boolean, use for as long as flag"
 	Counting.NotIterable(TwiceCall, KnownTypes.NoMembers) is ""
 	Counting.NotIterable(ScopedStatement(Node("For", ""), Counted, 0), Counted) is ""
+	FileCheck(MemberConstants.Sounding.inference, "Mixed").NotIterable(MixedLoop, Counted).EndsWith("have different types")
 	loop = scoped.statement
 	if loop.Kind is not "For" or loop.HasValue is false or loop.text is "for as long as"
 		return ""
 	type = inference.TypeOf(loop.children(0), scoped.scope, current)
-	if IsIterable(type) or type is in ("Unknown", "Generic", "Generics")
+	mixed = MemberConstants(inference).Mixing(type)
+	if IsIterable(type) and mixed is "" or type is in ("Unknown", "Generic", "Generics")
 		return ""
-	hint = type is "Boolean" then ", use for as long as " + loop.children(0) else ""
+	hint = type is "Boolean" then ", use for as long as " + loop.children(0) else mixed
 	"NotIterable: " + loop.children(0) + " is a " + type + hint
 IsIterable(type Text) Boolean
 	Counting.IsIterable("Text")

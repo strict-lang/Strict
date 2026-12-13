@@ -105,8 +105,10 @@ Element(iterated Text) Text
 	MethodBodies("Demo", Sample, NoInference).Element("Dictionary(Text, Number)") is "List(Text, Number)"
 	MethodBodies("Demo", Sample, NoInference).Element("Dictionary(Text, Text)") is "Texts"
 	MethodBodies("Demo", Sample, TypeInference(KnownTypes.Sample, TypeInference.Limits)).Element("Text") is "Text"
-	if inference.Enumerate(iterated).Length > 0
-		return iterated
+	MethodBodies("Demo", Sample, MemberConstants.Sounding.inference).Element("Sounds") is "Sound"
+	constants = inference.Enumerate(iterated)
+	if constants.Length > 0
+		return MemberConstants(inference).Element(iterated, constants)
 	constant prefix = "Dictionary("
 	if iterated.StartsWith(prefix)
 		return Item(iterated.Substring(prefix.Length, iterated.Length - prefix.Length - 1))
