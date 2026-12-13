@@ -8,7 +8,8 @@ Count(threads Number) Number
 	Spread.Count(8) is 2
 	Spread.Count(4) is 1
 	TestChunks(("a", "b"), (100, 200)).Count(64) is 1
-	(lines.Sum / ChildLines).Floor.Minimum((threads / 4).Floor).Minimum(files.Length).Maximum(1)
+	TestChunks(("a", "b", "c"), (300, 300, 300)).Count(64) is 3
+	lines.Sum < ChildLines then 1 else (threads / 4).Floor.Minimum(files.Length).Maximum(1)
 Cut(count Number) List(Texts)
 	Spread.Cut(2) is (("a", "b"), ("c", "d"))
 	Spread.Cut(4).Length is 4 and Spread.Cut(4)(2).First is "c"
