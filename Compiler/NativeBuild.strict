@@ -156,7 +156,7 @@ Link(base Text, tools Toolchain) Text slow
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
 	isReplaced = stage is "" and isSwapped and built.StartsWith("Built ")
-	problem = isReplaced then Intermediates.Replace(executable, target, isFull) else ""
+	problem = isReplaced then LinkSweep(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else "Could not replace ") + executable + ", " + problem + kept
 	problem is "" then built.Replace(target, stage is "" then executable else target) else failed
