@@ -9,6 +9,7 @@ constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	
 constant Plain = BinaryFile("./obj/output/NamedPlain.strict")
 constant IsPlain = IsChoice and File(Plain.source).Write(("Run Number", "	1")) is not Error
 constant Elsewhere = "./A/Choice.strict"
+constant Based = TypeSource.Root + "/Choice.strict"
 constant Later = "./obj/output/obj/Choice.strict"
 constant IsBuilt = IsPlain and IsUsing and Directory.Create("./obj/output/obj") is not Error
 constant IsStored = IsBuilt and File(Plain.Path).Write("built") is not Error
@@ -98,12 +99,14 @@ IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolea
 	IsPlain and None.IsShadowing("./obj/output/Choice.strict", "Choice", Plain, (Elsewhere, Plain.source)) is false
 	IsLater and None.IsShadowing(Later, "Choice", UsingProject, (Elsewhere, UsingProject.source))
 	IsLater and None.IsShadowing(Later, "Choice", Plain, (Elsewhere, Plain.source)) is false
+	IsUsing and None.IsShadowing(Elsewhere, "Choice", UsingProject, (Based, UsingProject.source))
+	IsPlain and None.IsShadowing(Elsewhere, "Choice", Plain, (Based, Plain.source)) is false
 	ownFolder = Path(cache.source).PathOnly.text
 	built = File(cache.Path).Exists then File(cache.Path).Modified else 0
 	isNear = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
-	isOwn = isNear and IsUnused(short, cache.source, recorded) is false
 	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
-	isOwn or TypeSource.Root + "/" + short + ".strict" is in recorded or isRoot
+	isBase = TypeSource.Root + "/" + short + ".strict" is in recorded
+	(isNear or isRoot or isBase) and IsUnused(short, cache.source, recorded) is false
 IsUnused(short Text, source Text, recorded Texts) Boolean
 	None.IsUnused("Helper", "./App/Main.strict", List(Text) + "./Sub/Helper.strict") is false
 	if source is not in recorded
