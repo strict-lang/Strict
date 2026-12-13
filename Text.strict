@@ -78,24 +78,24 @@ Trim Text
 	" hi ".Trim is "hi"
 	"noSpaces".Trim is "noSpaces"
 	"\thi\n".Trim is "hi"
+	"   ".Trim is ""
+	"".Trim is ""
 	TrimStart.TrimEnd
 TrimStart Text
 	" hi ".TrimStart is "hi "
-	mutable startIndex = 0
-	for characters
-		if value is in (" ", "\t", "\n", "\r")
-			startIndex = startIndex + 1
-		else
-			return Substring(startIndex, Length - startIndex)
+	"  ".TrimStart is ""
+	text = value
+	for Range(0, Length)
+		if text(value) is not in (" ", "\t", "\n", "\r")
+			return value is 0 then text else Substring(value, Length - value)
 	""
 TrimEnd Text
 	" hi ".TrimEnd is " hi"
-	mutable endIndex = characters.Length
-	for characters.Reverse
-		if value is in (" ", "\t", "\n", "\r")
-			endIndex = endIndex - 1
-		else
-			return Substring(0, endIndex)
+	"  ".TrimEnd is ""
+	text = value
+	for Range(0, Length)
+		if text(Length - 1 - value) is not in (" ", "\t", "\n", "\r")
+			return value is 0 then text else Substring(0, Length - value)
 	""
 Capitalize Text
 	"logger".Capitalize is "Logger"

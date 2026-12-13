@@ -24,11 +24,16 @@ TestFolder(path Text, root Text, sources Texts) List(TypeEntry)
 	gated.Length > 0 then gated else Execute(selection).Load(path, root, true, sources)
 Natives(path Text, root Text, types List(TypeEntry)) Texts slow
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Adder) is ("Examples/NativeAdd/native")
-	paths = Paths(path)
+	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Shorter).Length is 0
 	mutable folders = List(Mutable(Text))
-	for folder, native in paths, NativeBuild.Natives(folder, root, types)
-		if native is not in folders
-			folders.Add(native)
+	paths = Paths(path)
+	for types
+		if IsNative(value, types)
+			source = TypeSource(value)
+			for paths
+				folder = source.NativeFolder(value, root)
+				if Directory.Exists(folder) and folder is not in folders
+					folders.Add(folder)
 	folders
 IsNative(type TypeEntry, types List(TypeEntry)) Boolean
 	NativeFolder.IsNative(Foreign.Adder, List(TypeEntry) + Foreign.Adder)

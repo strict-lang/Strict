@@ -91,12 +91,16 @@ IsBase(owned Text, folder Text) Boolean
 	PartCache(".").IsBase("  func.func @List_First() {\n", ".")
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n", ".")
 	PartCache(".").IsBase("  func.func @Sum_Run() {\n", ".") is false
+	PartCache(".").IsBase("  func.func @Sum_Run() {", ".") is false
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n  func.func @Sum_Run() {\n", ".") is false
 	names = FindNames(folder)
-	for owned.Split("\n")
-		if IsDeclared(value)
-			if IsForeign(MlirSplit.Sample.Name(value), names)
-				return false
+	mutable at = 0
+	for as long as at < owned.Length
+		next = owned.IndexOf("\n", at)
+		line = next < 0 then owned.Substring(at) else owned.Substring(at, next - at)
+		if IsDeclared(line) and IsForeign(MlirSplit.Sample.Name(line), names)
+			return false
+		at = next < 0 then owned.Length else next + 1
 	true
 IsForeign(name Text, names Texts) Boolean
 	PartCache(".").IsForeign("Sum_Run", ("List", "Text"))

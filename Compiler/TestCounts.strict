@@ -10,6 +10,9 @@ constant Nested = "Test failed: a in Run at A.strict:line 1\n1 tests failed in A
 Count(start Text) Number
 	Late.Count("Test passed: ") is 1 and Late.Count("Test") is 3
 	Late.Count("Other") is 0
+	TestCounts("x Test too slow: A", 0, Runners).Count("Test too slow: ") is 0
+	if output.IndexOf(start) < 0
+		return 0
 	mutable count = 0
 	for output.Lines
 		if value.StartsWith(start)
@@ -34,9 +37,11 @@ Summary(path Text) Text
 	Late.Summary("A.strict") is "1 tests failed, 1 too slow, 0 not judged in A.strict"
 	Ended.Summary("A.strict") is "1 tests failed, 1 too slow, 1 not judged in A.strict"
 	TestCounts("Test failed: b", 1, Runners).Summary("A.strict") is "1 tests failed in A.strict"
+	Late.Summary("Folder") is "1 tests failed, 1 too slow, 0 not judged in Folder"
+	TestCounts("Test passed: a", 0, Runners).Summary("Folder") is "All tests passed in Folder"
 	slow = Count("Test too slow: ")
 	if slow is 0
-		return Execute.Summary(exitCode, path, true, 0, 0, Started)
+		return Execute.Summary(exitCode, path, true, 0, 0, path.EndsWith(".strict") then Started else Number.NotFound)
 	failed = IsStopped then OuterFailures.Length + Count("Test error: ") + slow else exitCode
 	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)
 OuterFailures Texts
