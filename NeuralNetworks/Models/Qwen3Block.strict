@@ -15,6 +15,8 @@ has starts Numbers = List(Number)
 has inputs Numbers = List(Number)
 constant Epsilon = RmsNorm.Epsilon
 constant Tiny = Qwen3Block.Loaded(Gguf("NeuralNetworks/tinyqwen3.gguf"), "blk.0.", 2, Basis.None)
+constant attnQNormWeight = "attn_q_norm.weight"
+constant weightExtension = ".weight"
 Loaded(model Gguf, prefix Text, queryHeads Number, basis Basis) Qwen3Block
 	Tiny.attention.weights.Length is 16
 	Tiny.experts.expansions.First.weights.Length is 32
@@ -22,17 +24,17 @@ Loaded(model Gguf, prefix Text, queryHeads Number, basis Basis) Qwen3Block
 	attending = Attending(model, prefix, queryHeads, Experts(FeedForward(model, prefix), basis = basis))
 	after = model.Shape(prefix + "ffn_norm.weight").Length > 0 then "ffn_norm" else "post_attention_norm"
 	normed = model.Values(prefix + "attn_norm.weight")
-	Qwen3Block(attending, attentionNorm = normed, mlpNorm = model.Values(prefix + after + ".weight"))
+	Qwen3Block(attending, attentionNorm = normed, mlpNorm = model.Values(prefix + after + weightExtension))
 Attending(model Gguf, prefix Text, queryHeads Number, feedForward Experts) Qwen3Block
 	Tiny.Attending(Drafter.Model, "blk.3.", 2, Tiny.experts).queryNorm.Length is 4
 	Tiny.Attending(Drafter.Model, "blk.3.", 2, Tiny.experts).attentionNorm.Length is 0
-	rows = HeadRows.Of(model, model.Shape(prefix + "attn_q_norm.weight").First, queryHeads)
+	rows = HeadRows.Of(model, model.Shape(prefix + attnQNormWeight).First, queryHeads)
 	queried = model.Rows(prefix + "attn_q.weight")
 	keyed = rows.Permute(model.Rows(prefix + "attn_k.weight"))
 	attended = rows.Queries(queried) + keyed + model.Rows(prefix + "attn_v.weight") + rows.Gates(queried)
 	layer = Layer(attended, Layer.Unbiased)
 	projected = Dense(model, prefix, List(Text) + "attn_output")
-	queryNormed = rows.Norm(model.Values(prefix + "attn_q_norm.weight"))
+	queryNormed = rows.Norm(model.Values(prefix + attnQNormWeight))
 	keyNormed = rows.Norm(model.Values(prefix + "attn_k_norm.weight"))
 	keyHeads = keyed.Length / rows.size
 	Qwen3Block(List(Number), layer, projected, queryNormed, keyNormed, List(Number), feedForward, queryHeads, keyHeads)
@@ -47,7 +49,7 @@ Dense(model Gguf, prefix Text, names Texts) Layer
 	Tiny.Dense(Gguf("NeuralNetworks/tinyqwen3.gguf"), "blk.0.", List(Text) + "ffn_down").biases is Layer.Unbiased
 	mutable rows = List(Numbers)
 	for names
-		rows = rows + model.Rows(prefix + value + ".weight")
+		rows = rows + model.Rows(prefix + value + weightExtension)
 	Layer(rows, Layer.Unbiased)
 Cached(input Numbers, rotation Numbers, bits Number, sequences = 1) Qwen3Block
 	Tiny.Cached(Tiny.mlpNorm, Tiny.mlpNorm, 32).keys.Length is 4

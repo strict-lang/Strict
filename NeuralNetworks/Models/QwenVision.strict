@@ -13,10 +13,12 @@ constant Outputs = QwenVision.Tiny.Encode(QwenVision.Image, 32, 48)
 constant Pixels = QwenVision.Tiny.Patch(QwenVision.Tiny.Resize(QwenVision.Image, 32, 48, (4, 6)), (4, 6))
 constant maxPixels = 12845056
 constant minPixels = 3136
+constant patchEmbedProjWeight = "patch_embed.proj.weight"
+constant blocksText = "blocks."
 Loaded(file Safetensors, heads Number, layers Numbers) QwenVision slow
 	Tiny.patchSize is 16
 	Tiny.deepstacks.Length is 3
-	rows = Split(file.Values("patch_embed.proj.weight"), file.Shape("patch_embed.proj.weight").First)
+	rows = Split(file.Values(patchEmbedProjWeight), file.Shape(patchEmbedProjWeight).First)
 	embedded = Batch(rows, file.Values("patch_embed.proj.bias"))
 	loaded = Blocks(file, heads)
 	mergers = Mergers(file, layers.Length)
@@ -26,10 +28,10 @@ Loaded(file Safetensors, heads Number, layers Numbers) QwenVision slow
 Blocks(file Safetensors, heads Number) List(QwenVisionBlock) slow
 	Tiny.Blocks(Model, 2).Length is 3
 	mutable count = 0
-	for as long as file.Entry("blocks." + count + ".norm1.weight") is not ""
+	for as long as file.Entry(blocksText + count + ".norm1.weight") is not ""
 		count = count + 1
 	for count
-		QwenVisionBlock.Loaded(file, "blocks." + index + ".", heads)
+		QwenVisionBlock.Loaded(file, blocksText + index + ".", heads)
 Mergers(file Safetensors, count Number) List(QwenVisionMerger)
 	Tiny.Mergers(Model, 2).Last.norm.Length is 128
 	for count

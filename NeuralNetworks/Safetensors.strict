@@ -16,6 +16,9 @@ constant Single = "\"x\":{\"dtype\":\"F32\",\"shape\":[2],\"data_offsets\":[0,8]
 constant Second = Safetensors.Bytes.Part(Safetensors.Bytes.Values("a.weight"), 64, 64, 1)
 constant Exact = Safetensors.Bytes.Quantize("a")
 constant Firsts = Safetensors.Bytes.Part(Safetensors.Bytes.Values("a.weight"), 0, 128, 1)
+constant weightExtension = ".weight"
+constant weightScale = ".weight_scale"
+constant weightScale2 = ".weight_scale_2"
 Entry(name Text) Text slow
 	Tiny.Entry("b") is "\"dtype\":\"F32\",\"shape\":[3],\"data_offsets\":[24,36]"
 	Tiny.Entry("missing") is ""
@@ -61,34 +64,34 @@ Quantize(name Text, tokenBits = 8) List(Numbers)
 	Bytes.Quantize("a", 32) is Bytes.Quantize("a")
 	Fours.Quantize("a")(33)(17).IsNearlyEqual(0.175519, 0.00001)
 	Fours.Quantize("a")(130)(70).IsNearlyEqual(3.259026, 0.00001)
-	weight = Entry(name + ".weight")
-	scales = Entry(name + ".weight_scale")
-	scale = Entry(name + ".weight_scale_2")
+	weight = Entry(name + weightExtension)
+	scales = Entry(name + weightScale)
+	scale = Entry(name + weightScale2)
 	if scale is ""
 		return TensorFile.Quantize(path, weight, scales, tokenBits)
 	TensorFile.Fours(path, weight, scales, scale, Entry(name + ".pre_quant_scale"), "", tokenBits)
 IsFours(name Text) Boolean
 	Fours.IsFours("a")
 	Bytes.IsFours("a") is false
-	Entry(name + ".weight_scale_2") is not ""
+	Entry(name + weightScale2) is not ""
 Fold(name Text, rowFactors Text, tokenBits = 8) List(Numbers)
 	Fours.Fold("a", "").Length is Fours.Quantize("a").Length
 	Fours.Fold("a", "", 32)(33)(17).IsNearlyEqual(0.183465, 0.00001)
 	Fours.Fold("a", "", 32)(130)(70).IsNearlyEqual(2.709632, 0.00001)
 	Fours.Fold("a", Fours.Entry("a.pre_quant_scale")) is Error("OnlyNvfp4MatricesWithSwizzledBlockScalesAreSupported")
-	weight = Entry(name + ".weight")
-	scale = Entry(name + ".weight_scale_2")
-	TensorFile.Fours(path, weight, Entry(name + ".weight_scale"), scale, "", rowFactors, tokenBits)
+	weight = Entry(name + weightExtension)
+	scale = Entry(name + weightScale2)
+	TensorFile.Fours(path, weight, Entry(name + weightScale), scale, "", rowFactors, tokenBits)
 Host(name Text, picked = List(Number), part = 4096) List(Numbers)
 	Bytes.Host("a") is Bytes.Quantize("a")
 	Bytes.Host("a", List(Number), 3)(3) is Bytes.Quantize("a")(3)
 	Bytes.Host("a", 2)(2) is Bytes.Quantize("a")(2)
 	Bytes.Host("a", 2)(1).Length is 0
-	weight = Entry(name + ".weight")
-	scales = Entry(name + ".weight_scale")
+	weight = Entry(name + weightExtension)
+	scales = Entry(name + weightScale)
 	size = picked.Length is 0 then part else 1
 	mutable rows = List(Mutable(Numbers))
-	for ((Shape(name + ".weight").First + size - 1) / size).Floor
+	for ((Shape(name + weightExtension).First + size - 1) / size).Floor
 		isRead = picked.Length is 0 or index is in picked
 		rows = rows + (isRead then TensorFile.HostedPart(path, weight, scales, index * size, size) else (List(Number)))
 	rows
@@ -103,7 +106,7 @@ Tune(name Text, downs Numbers, ups Numbers, scales Numbers) List(Numbers) slow
 	merged = scales.Length is 0 then Quantize(name) else GpuMemory.Tune(Quantize(name), downs, ups, scales)
 	if merged.Length > 0
 		return merged
-	TensorFile.Tune(path, Entry(name + ".weight"), Entry(name + ".weight_scale"), downs + ups + scales)
+	TensorFile.Tune(path, Entry(name + weightExtension), Entry(name + weightScale), downs + ups + scales)
 Write(name Text, numbers Numbers)
 	Safetensors("NeuralNetworks/written.tmp").Write("x", (1.5, -2, 3)) is not Error
 	Safetensors("NeuralNetworks/written.tmp").Values("x") is (1.5, -2, 3)

@@ -7,16 +7,17 @@ constant None = Hybrid(List(DeltaBlock))
 constant Tiny = Hybrid(List(DeltaBlock) + DeltaBlock.Tiny)
 constant Block = DeltaBlock.Tiny
 constant Single = Tiny.Prepared(Drafter.Rows(1))
+constant generalArchitecture = "general.architecture"
 Loaded(model Gguf, first Number, count Number, zeros Numbers, basis = Basis.None) Hybrid slow
 	Hybrid.Loaded(Drafter.Model, 0, 3, DeltaBlock.Tiny.memory, Basis.None).layers.Length is 3
-	sigmoid = model.Value("general.architecture") is "qwen4exp"
+	sigmoid = model.Value(generalArchitecture) is "qwen4exp"
 	mutable loaded = List(Mutable(DeltaBlock))
 	for count
 		loaded.Add(DeltaBlock(DeltaBlock.Loaded(model, "blk." + (first + index) + ".", zeros, basis), sigmoidGate = sigmoid))
 	Hybrid(loaded)
 Memory(model Gguf) Numbers
 	Hybrid.Memory(Drafter.Model) is DeltaBlock.Tiny.memory
-	architecture = model.Value("general.architecture")
+	architecture = model.Value(generalArchitecture)
 	heads = model.Value(architecture + ".ssm.time_step_rank")
 	size = model.Value(architecture + ".ssm.state_size")
 	Layer.Zeros(heads is "" then 0 else heads to Number * (size to Number) * (size to Number))

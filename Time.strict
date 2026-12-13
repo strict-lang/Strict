@@ -13,6 +13,7 @@ constant clockLength = 19
 constant HourStart = 11
 constant MinuteStart = 14
 constant secondStart = 17
+constant justNow = "just now"
 Now Number
 	Time.Now > 1.7e9
 	0
@@ -89,17 +90,17 @@ IsWithin(start Time, end Time) Boolean
 	Moment.IsWithin(Time(1800000000), Time(1900000000)) is false
 	seconds >= start.seconds and seconds <= end.seconds
 DescribeElapsedTime(current Time) Text
-	Moment.DescribeElapsedTime(Time(1700000003)) is "just now"
+	Moment.DescribeElapsedTime(Time(1700000003)) is justNow
 	Moment.DescribeElapsedTime(Time(1700000180)) is "about 3 minutes ago"
 	Moment.DescribeElapsedTime(Time(1700086400)) is "about 1 day ago"
 	Moment.DescribeElapsedTime(Time(1800000000)) is "about 3 years ago"
 	passed = current.seconds - seconds
 	if passed <= 5
-		return "just now"
+		return justNow
 	for Units
 		if passed >= Sizes(index)
 			return Ago((passed / Sizes(index)).Floor, value)
-	"just now"
+	justNow
 Ago(count Number, unit Text) Text
 	Moment.Ago(1, "day") is "about 1 day ago"
 	Moment.Ago(2, "hour") is "about 2 hours ago"

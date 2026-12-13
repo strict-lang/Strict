@@ -2,14 +2,17 @@ constant Folder = "NeuralNetworks/gpt2/"
 constant Address = "https://huggingface.co/openai-community/gpt2/resolve/main/"
 constant Prompt = "Alan Turing theorized that computers would one day become"
 constant Count = 20
+constant mergesTxt = "merges.txt"
+constant vocabJson = "vocab.json"
+constant modelSafetensors = "model.safetensors"
 Run
-	for ("model.safetensors", "vocab.json", "merges.txt")
+	for (modelSafetensors, vocabJson, mergesTxt)
 		if File(Folder + value).Exists is false
 			if Process.RunTool("curl", "-sfL --create-dirs -o \"" + Folder + value + "\" \"" + Address + value + "\"").HasFailed
 				return Error("DownloadFailed: " + Address + value)
 	started = Process.Elapsed
-	tokenizer = Gpt2Tokens.Parsed(File(Folder + "vocab.json").ReadLines.First, File(Folder + "merges.txt").ReadLines)
-	model = Gpt2.Loaded(Folder + "model.safetensors", BFloat16.Bits)
+	tokenizer = Gpt2Tokens.Parsed(File(Folder + vocabJson).ReadLines.First, File(Folder + mergesTxt).ReadLines)
+	model = Gpt2.Loaded(Folder + modelSafetensors, BFloat16.Bits)
 	loaded = Process.Elapsed
 	generated = Generation(model).Generate(tokenizer.Encode(Prompt), Count)
 	milliseconds = ((Process.Elapsed - loaded) * 1000 / Count).Round(1)

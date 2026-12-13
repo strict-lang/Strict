@@ -27,6 +27,9 @@ constant tooSmall = "Add --force (STRICT_FORCE=1) to run anyway, much slower bec
 constant forcing = ", or add --force (STRICT_FORCE=1) to run anyway, very slow while they hold the memory"
 constant Nowhere = "NeuralNetworks/MissingCoordinator"
 constant Sample = MachineUse("H3Video", 25 * Gigabyte, 22 * Gigabyte)
+constant ramAnd = " RAM and "
+constant ofText = " of "
+constant vramText = " VRAM"
 Models(name Text, model Number, encoder Number, growth Number, forced = false, leastVram = 0) MachineUse
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, false).ram is 16 * Gigabyte
 	MachineUse.Models("MossImage", 5 * Gigabyte, 10 * Gigabyte, 1.6, true).vram is 6 * Gigabyte
@@ -100,8 +103,8 @@ Problem(hostFree Number, hostTotal Number, deviceFree Number, deviceTotal Number
 	Sample.Problem(0, 0, 0, 0) is ""
 	Sample.Problem(30 * Gigabyte, 64 * Gigabyte, 20 * Gigabyte, 24 * Gigabyte, true).StartsWith("Not enough")
 	isShort = IsShort(ram, hostFree, hostTotal, hostShare) or IsShort(vram, deviceFree, deviceTotal, videoShare)
-	needs = Show(Usable(ram, hostTotal, hostShare)) + " RAM and " + Show(Usable(vram, deviceTotal, videoShare))
-	frees = Show(hostFree) + " of " + Show(hostTotal) + " RAM and " + Show(deviceFree) + " of " + Show(deviceTotal)
+	needs = Show(Usable(ram, hostTotal, hostShare)) + ramAnd + Show(Usable(vram, deviceTotal, videoShare))
+	frees = Show(hostFree) + ofText + Show(hostTotal) + ramAnd + Show(deviceFree) + ofText + Show(deviceTotal)
 	text = "Not enough free memory for " + program + ", it needs " + needs + " VRAM, " + frees
 	isShort or isShown then text + " VRAM are free" else ""
 IsShort(needed Number, free Number, total Number, share Number) Boolean
@@ -121,7 +124,7 @@ Note(deviceTotal Number)
 	Sample.Note(0) is not Error
 	if deviceTotal > 0 and deviceTotal < vram
 		factor = (vram / deviceTotal).Maximum(leastSlowdown).Round
-		logger.Log(Show(deviceTotal) + " VRAM" + slower + factor + "x slower")
+		logger.Log(Show(deviceTotal) + vramText + slower + factor + "x slower")
 Show(bytes Number) Text
 	Sample.Show(24 * Gigabyte) is "24 GB"
 	Sample.Show(Gigabyte * 2.5) is "2.5 GB"
@@ -157,6 +160,6 @@ User(line Text, totalVram = 0) Text
 	if usedVram < Gigabyte and parts(2) to Number < 2 * Gigabyte
 		return ""
 	isBackend = name is in Programs and parts(4) is "True"
-	usage = ": " + Show(parts(2) to Number) + " RAM, " + Show(usedVram) + " VRAM"
+	usage = ": " + Show(parts(2) to Number) + " RAM, " + Show(usedVram) + vramText
 	stop = isBackend then ", type '" + name + " stop' to free them" else ""
 	"  " + name + (isBackend then " backend" else "") + " (pid " + parts(0) + ")" + usage + stop

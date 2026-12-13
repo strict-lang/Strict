@@ -16,8 +16,12 @@ constant writeGgufB = ("  fwrite(&m,4,1,f); fwrite(&v,4,1,f); fwrite(&tc,8,1,f);
 constant writeGgufC = ("  fwrite(&d0,8,1,f);fwrite(&d1,8,1,f);fwrite(&dt,4,1,f);fwrite(&off,8,1,f);", "  long pos=ftell(f);int pad=(32-(pos%32))%32;while(pad-->0)fputc(0,f);", "  for(int i=0;i<8192;i++)fwrite(&val,4,1,f);fclose(f);}")
 constant syncWin = ("static HANDLE ev1, ev2; static void sig1(){SetEvent(ev1);} static void wait1(){WaitForSingleObject(ev1,10000);} static void sig2(){SetEvent(ev2);} static void wait2(){WaitForSingleObject(ev2,10000);}")
 constant syncNixA = ("static pthread_mutex_t mx=PTHREAD_MUTEX_INITIALIZER;static pthread_cond_t cv=PTHREAD_COND_INITIALIZER;static int f1=0,f2=0;")
-constant syncNixB = ("static void sig1(){pthread_mutex_lock(&mx);f1=1;pthread_cond_broadcast(&cv);pthread_mutex_unlock(&mx);}", "static void wait1(){pthread_mutex_lock(&mx);while(!f1)pthread_cond_wait(&cv,&mx);pthread_mutex_unlock(&mx);}")
-constant syncNixC = ("static void sig2(){pthread_mutex_lock(&mx);f2=1;pthread_cond_broadcast(&cv);pthread_mutex_unlock(&mx);}", "static void wait2(){pthread_mutex_lock(&mx);while(!f2)pthread_cond_wait(&cv,&mx);pthread_mutex_unlock(&mx);}")
+constant syncNix = syncNixA + (
+	"static void sig1(){pthread_mutex_lock(&mx);f1=1;pthread_cond_broadcast(&cv);pthread_mutex_unlock(&mx);}",
+	"static void wait1(){pthread_mutex_lock(&mx);while(!f1)pthread_cond_wait(&cv,&mx);pthread_mutex_unlock(&mx);}",
+	"static void sig2(){pthread_mutex_lock(&mx);f2=1;pthread_cond_broadcast(&cv);pthread_mutex_unlock(&mx);}",
+	"static void wait2(){pthread_mutex_lock(&mx);while(!f2)pthread_cond_wait(&cv,&mx);pthread_mutex_unlock(&mx);}"
+)
 constant workersA = ("static const char* ent(){ return is_gguf?\"matrix\":entry_json; }", "static void run1(){ uint64_t r=ptr(fn_rows(0,enc(paths[0]),enc(ent()),32));")
 constant workersB = ("  uint64_t row=ptr(*(double*)(r+8)); chk(r,1.25f); sig1(); wait2(); if(*(float*)(row+16)!=1.25f) exit(5); }", "static void run2(){ wait1(); ptr(fn_rows(0,enc(paths[1]),enc(ent()),32)); sig2(); }")
 constant workersC = ("static void rep(int idx){ float ex=(idx%2)?9.5f:1.25f; for(int k=0;k<20;k++) chk(ptr(fn_rows(0,enc(paths[idx%2]),enc(ent()),32)),ex); }")
@@ -36,6 +40,9 @@ constant mainStressA = ("  for(int i=0;i<8;i++) h[i]=(HANDLE)_beginthreadex(0,0,
 constant mainStressB = ("  if(is_gguf){ for(int i=0;i<8;i++) h[i]=(HANDLE)_beginthreadex(0,0,wev,(void*)(size_t)i,0,0);", "    WaitForMultipleObjects(8,h,1,30000); for(int i=0;i<8;i++) CloseHandle(h[i]); }", "#else")
 constant mainNixA = ("  pthread_t t[8]; pthread_create(&t[0],0,w1,0); pthread_create(&t[1],0,w2,0);", "  pthread_join(t[0],0); pthread_join(t[1],0); for(int i=0;i<8;i++) pthread_create(&t[i],0,wrep,(void*)(size_t)i);")
 constant mainNixB = ("  for(int i=0;i<8;i++) pthread_join(t[i],0);", "  if(is_gguf){ for(int i=0;i<8;i++) pthread_create(&t[i],0,wev,(void*)(size_t)i); for(int i=0;i<8;i++) pthread_join(t[i],0); }", "#endif", "  return 0; }")
+constant clang = "clang"
+constant ggufFile = "GgufFile"
+constant windows = "Windows"
 Run(arguments Texts) Number
 	provider = arguments.Length > 0 then arguments.First else "TensorFile"
 	folder = "Examples/NativeThreads" + 1000000.Random.Floor
@@ -48,11 +55,11 @@ Run(arguments Texts) Number
 	logger.Log("Returned matrices remain thread-owned; overlapping matrix loads pass")
 	0
 Check(folder Text, provider Text) slow
-	isWindows = Process.OperatingSystem is "Windows"
+	isWindows = Process.OperatingSystem is windows
 	dll = "obj/output/" + provider + "Threads." + (isWindows then "dll" else "so")
 	cSrc = "NeuralNetworks/native/" + provider + ".c"
 	buildCmd = "-shared -O2 -DSTRICT_LIBRARY -ICompiler " + cSrc + " -o " + dll + BuildExtra(provider, isWindows)
-	build = Process.RunTool("clang", buildCmd, ToolSeconds)
+	build = Process.RunTool(clang, buildCmd, ToolSeconds)
 	if build.exitCode is not 0
 		return Error("BuildProviderFailed: " + build.Output + build.error)
 	CheckedHarness(folder, dll, provider, isWindows)
@@ -61,22 +68,22 @@ CheckedHarness(folder Text, dll Text, provider Text, isWindows Boolean) slow
 	exe = folder + "/harness" + (isWindows then ".exe" else "")
 	File(cFile).Write(HarnessHead + HarnessBody + HarnessTail)
 	libs = isWindows then "" else " -ldl -lpthread -lm"
-	comp = Process.RunTool("clang", "-O2 \"" + cFile + "\" -o \"" + exe + "\"" + libs, ToolSeconds)
+	comp = Process.RunTool(clang, "-O2 \"" + cFile + "\" -o \"" + exe + "\"" + libs, ToolSeconds)
 	if comp.exitCode is not 0
 		return Error("CompileHarnessFailed: " + comp.Output + comp.error)
-	args = "\"" + dll + "\" \"" + folder + "\"" + (provider is "GgufFile" then " gguf" else "")
+	args = "\"" + dll + "\" \"" + folder + "\"" + (provider is ggufFile then " gguf" else "")
 	ran = Process.RunTool(exe, args, ToolSeconds)
 	if ran.exitCode is not 0
 		return Error("NativeThreadsFailed (" + ran.exitCode + "): " + ran.Output + ran.error)
 BuildExtra(provider Text, isWindows Boolean) Text slow
 	raw = Text.Combine(File("NeuralNetworks/native/Windows.flags").ReadLines, " ")
-	isWindows then (provider is "GgufFile" then " " + raw else "") else " -fPIC -lpthread -lm"
+	isWindows then (provider is ggufFile then " " + raw else "") else " -fPIC -lpthread -lm"
 HarnessHead Texts
 	top = headA + headB + headC + typesA + typesB + typesC
 	top + helpersA + helpersB + checkRowsA + checkRowsB + writeSafeA + writeSafeB
 HarnessBody Texts
 	HarnessBody.Length > 0
-	sync = Process.OperatingSystem is "Windows" then syncWin else syncNixA + syncNixB + syncNixC
+	sync = Process.OperatingSystem is windows then syncWin else syncNix
 	body = writeGgufA + writeGgufB + writeGgufC + sync + workersA + workersB + workersC
 	body + expertsA + expertsB + expertsC + expertsD
 HarnessTail Texts

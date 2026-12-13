@@ -2,6 +2,8 @@ has executable Text
 constant NotFoundExitCode = 127
 constant TimedOutExitCode = 124
 constant ToolSeconds = 600
+constant sText = " s, "
+constant times = " times, "
 Find(name Text) Process
 	Process(name)
 IsAvailable Boolean
@@ -22,12 +24,12 @@ RunTool(name Text, arguments Text, seconds = ToolSeconds) ProcessResult slow
 RunTools(name Text, arguments Texts, seconds = ToolSeconds, labels = List(Text)) List(ProcessResult) slow
 	Process.RunTools("missingStrictTool", ("a", "b")).Length is 2
 	Process.RunTools("missingStrictTool", ("a", "b")).Last.exitCode is 127
-	details = name + " " + arguments.Length + " times, " + seconds + " s, " + labels.Length + " labels"
+	details = name + " " + arguments.Length + times + seconds + sText + labels.Length + " labels"
 	Error("Process.RunTools needs the native runtime: " + details)
 RunToolBatch(name Text, arguments Texts, options = ToolOptions) List(ProcessResult) slow
 	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(limit = 1)).Length is 2
 	Process.RunToolBatch("missingStrictTool", ("a", "b"), ToolOptions(limit = 1)).Last.exitCode is 127
-	details = name + " " + arguments.Length + " times, " + options.seconds + " s, " + options.limit + " limit"
+	details = name + " " + arguments.Length + times + options.seconds + sText + options.limit + " limit"
 	Error("Process.RunToolBatch needs the native runtime: " + details)
 OperatingSystem Text
 	Process.OperatingSystem is in ("Windows", "Linux", "MacOS")

@@ -10,6 +10,7 @@ constant IntegerBits = 53
 constant DoubleBits = 64
 constant SingleBits = 32
 constant SingleMantissaBits = 23
+constant even = "Even"
 Code Text
 	5.Code is "5"
 	2.5.Code is "2.5"
@@ -64,18 +65,18 @@ Stepped(step Number, rounding Text = "Even") Number
 	inverse = (1 / step).Round(6)
 	(value * inverse).Counted(rounding) / inverse
 Counted(rounding Text) Number
-	12.5.Counted("Even") is 12
-	13.5.Counted("Even") is 14
+	12.5.Counted(even) is 12
+	13.5.Counted(even) is 14
 	12.1.Counted("Ceiling") is 13
 	12.999999999999998.Counted("Floor") is 13
-	1234567812345678.Counted("Even") is 1234567812345678
+	1234567812345678.Counted(even) is 1234567812345678
 	if Absolute > exactCountLimit
 		return Error("DecimalOverflow")
 	tolerance = Absolute * relativeTolerance + 0.000000001
 	floor = (value + tolerance).Floor
 	fraction = value - floor
 	isEvenUp = fraction > 0.5 + tolerance or (fraction - 0.5).Absolute <= tolerance and (floor % 2).Absolute is 1
-	floor + ((rounding is "Ceiling" then fraction > tolerance else rounding is "Even" and isEvenUp) then 1 else 0)
+	floor + ((rounding is "Ceiling" then fraction > tolerance else rounding is even and isEvenUp) then 1 else 0)
 Absolute Number
 	-1.Absolute is 1
 	1.Absolute is 1
@@ -253,7 +254,7 @@ Rounded(bits Number) Number
 	if bits is not SingleBits or IsFinite is false or value is 0
 		return value
 	step = 2 ^ ((Absolute.Logarithm / 2.Logarithm).Floor - SingleMantissaBits)
-	(value / step).Counted("Even") * step
+	(value / step).Counted(even) * step
 Random Number
 	10.Random < 10
 	10.Random >= 0

@@ -11,11 +11,12 @@ has tokens Numbers = List(Number)
 has streams Numbers = List(Number)
 constant Tiny = FlashNext.Loaded("NeuralNetworks/tinyqwen4exp.gguf", 32)
 constant Rewound = Tiny.Steps((1, 2, 3), 0).Truncated(Tiny, (1, 2))
+constant generalArchitecture = "general.architecture"
 Loaded(path Text, bits = 8) FlashNext slow
 	Tiny.layers.Length is 4
 	Tiny.pleLayer is 1
 	model = Gguf(path, bits)
-	architecture = model.Value("general.architecture")
+	architecture = model.Value(generalArchitecture)
 	loaded = Layers(model, model.Value(architecture + ".block_count") to Number)
 	ple = Ngrams.Numbers(model.Value(architecture + ".ple.layers")).First
 	interval = model.Value(architecture + ".full_attention_interval") to Number
@@ -30,7 +31,7 @@ Layers(model Gguf, count Number) List(FlashLayer) slow
 		FlashLayer.Loaded(model, index)
 Rope(model Gguf, attending Qwen3Block) Qwen3 slow
 	Tiny.rope.rotary is 16
-	architecture = model.Value("general.architecture")
+	architecture = model.Value(generalArchitecture)
 	theta = model.Value(architecture + ".rope.freq_base") to Number
 	rotary = model.Value(architecture + ".rope.dimension_count") to Number
 	Qwen3(List(Qwen3Block) + attending, List(Numbers), List(Numbers), List(Number), theta, rotary = rotary)

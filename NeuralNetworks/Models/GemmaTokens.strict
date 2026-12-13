@@ -9,6 +9,7 @@ constant Triple = 224
 constant Quad = 240
 constant Accent = Text.Utf8((195, 169))
 constant Tiny = GemmaTokens.Loaded(Gguf("NeuralNetworks/tinygemma.gguf"))
+constant number0X = "<0x"
 Loaded(model Gguf) GemmaTokens
 	Tiny.tokens.Length is 14
 	(Tiny.specials("<|turn>"), Tiny.specials.Length) is (10, 2)
@@ -101,7 +102,7 @@ Width(lead Number) Number
 	lead < Pair then 1 else lead < Triple then 2 else lead < Quad then 3 else 4
 NameByte(byte Number) Text
 	Tiny.NameByte(195) is "<0xC3>"
-	"<0x" + Hex((byte / 16).Floor) + Hex(byte % 16) + ">"
+	number0X + Hex((byte / 16).Floor) + Hex(byte % 16) + ">"
 Best(symbols Numbers) Number
 	Tiny.Best((3, 1, 2)) is 1
 	Tiny.Best((3, 1)) is -1
@@ -123,6 +124,6 @@ Decode(tokenIds Numbers) Text
 Spell(token Text) Numbers
 	Tiny.Spell("<0xC3>") is (195)
 	Tiny.Spell("ab") is (97, 98)
-	if token.StartsWith("<0x") is false or token.Length is not 6
+	if token.StartsWith(number0X) is false or token.Length is not 6
 		return token.Bytes
 	List(Number) + (Hex.IndexOf(token(3) to Text) * 16 + Hex.IndexOf(token(4) to Text))

@@ -14,6 +14,7 @@ constant feeding = Experts.Dense(Layer(((1, 0), (0, 1)), Layer.Unbiased), Layer(
 constant unattended = Qwen3Block(List(Number), Layer.None, Layer.None, List(Number), List(Number), List(Number), feeding, 0, 0)
 constant Windowed = Qwen3Block(unattended, queryNorm = (1), groups = 1, keys = (1, 2, 3), values = (1, 2, 3), starts = (2))
 constant Passing = Lfm3Block(List(Number), List(Number), List(Number), List(Number), feeding)
+constant attnGateWeight = "attn_gate.weight"
 Loaded(model Gguf, prefix Text, heads Number, size Number) Lfm3Block slow
 	forward = Qwen3Block.FeedForward(model, prefix)
 	norms = (model.Values(prefix + "attn_norm.weight"), Optional(model, prefix + "post_attention_norm.weight"))
@@ -22,8 +23,8 @@ Loaded(model Gguf, prefix Text, heads Number, size Number) Lfm3Block slow
 	if model.Shape(prefix + "shortconv.conv.weight").Length > 0
 		return Lfm3Block(block, convolution = ShortConvolution.Loaded(model, prefix))
 	attending = Qwen3Block.Attending(model, prefix, heads, forward)
-	isGated = model.Shape(prefix + "attn_gate.weight").Length > 0
-	gating = isGated then Layer(model.Rows(prefix + "attn_gate.weight"), Layer.Unbiased) else Layer.None
+	isGated = model.Shape(prefix + attnGateWeight).Length > 0
+	gating = isGated then Layer(model.Rows(prefix + attnGateWeight), Layer.Unbiased) else Layer.None
 	Lfm3Block(block, attention = attending, gates = gating)
 Forwarded(input Numbers, rotation Numbers, sequences = 1) Lfm3Block
 	Passing.Forwarded((1, 2), List(Number)).output.Length is 2

@@ -1,3 +1,4 @@
+constant serverNotOpened = "ServerNotOpened"
 Failures Number slow
 	Socket.Send(0, List(Number)) is Error("InvalidSocket")
 	Socket.Receive(0, 1) is Error("InvalidSocket")
@@ -12,7 +13,7 @@ Failures Number slow
 	0
 Reopen(server Number) slow
 	if server is Error
-		return Error("ServerNotOpened")
+		return Error(serverNotOpened)
 	port = Socket.Port(server)
 	second = Socket.Listen(port)
 	served = Loopback(server)
@@ -25,7 +26,7 @@ Reopen(server Number) slow
 	Loopback(Socket.Listen(port))
 Loopback(server Number) slow
 	if server is Error
-		return Error("ServerNotOpened")
+		return Error(serverNotOpened)
 	connected = Connect(server)
 	Socket.Close(server)
 	if connected is Error

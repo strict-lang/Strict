@@ -9,6 +9,8 @@ has window Number
 has hidden Numbers = List(Number)
 has bos Number = Number.NotFound
 constant Unloaded = Lfm3(List(Lfm3Block), List(Numbers), List(Number), 10000, 10000, List(Number), 1, 0)
+constant outputNormWeight = "output_norm.weight"
+constant trueText = "true"
 Loaded(path Text, bits = 8) Lfm3 slow
 	model = Gguf(path, bits)
 	settings = Lfm3Block.Passing
@@ -19,12 +21,12 @@ Loaded(path Text, bits = 8) Lfm3 slow
 	bases = (base, settings.Setting(model, "rope.freq_base_swa", base))
 	rows = model.Rows("token_embd.weight")
 	loaded = Layers(model, heads, sliding)
-	named = model.Shape("output_norm.weight").Length > 0 then "output_norm.weight" else "token_embd_norm.weight"
+	named = model.Shape(outputNormWeight).Length > 0 then outputNormWeight else "token_embd_norm.weight"
 	Lfm3(loaded, rows, model.Values(named), base, bases(1), settings.Optional(model, "rope_freqs.weight"), pairs, sliding)
 Beginning(model Gguf) Number
 	Unloaded.Beginning(Gguf("NeuralNetworks/tinyqwen3.gguf")) is Number.NotFound
 	given = model.Value("tokenizer.ggml.add_bos_token")
-	isAdded = given is "" then model.Value("tokenizer.ggml.pre") is "lfm2" else given is in ("true", "True", "1")
+	isAdded = given is "" then model.Value("tokenizer.ggml.pre") is "lfm2" else given is in (trueText, "True", "1")
 	isAdded then model.Value("tokenizer.ggml.bos_token_id") to Number else Number.NotFound
 Prompt(tokens Numbers) Numbers
 	Lfm3(Unloaded, bos = 7).Prompt((1, 2)) is (7, 1, 2) and Unloaded.Prompt((1, 2)) is (1, 2)
@@ -32,7 +34,7 @@ Prompt(tokens Numbers) Numbers
 Layers(model Gguf, heads Number, size Number) List(Lfm3Block) slow
 	sliding = model.Value(model.Value("general.architecture") + ".attention.sliding_window_pattern").Lines
 	for Lfm3Block.Passing.Setting(model, "block_count", 0)
-		isSliding = index < sliding.Length then sliding(index) is in ("true", "1") else false
+		isSliding = index < sliding.Length then sliding(index) is in (trueText, "1") else false
 		Lfm3Block.Loaded(model, "blk." + index + ".", heads, isSliding then size else 0)
 Rotations(positions Numbers, base Number, scaling Numbers) Numbers
 	Unloaded.Rotations(List(Number) + 0, 10000, List(Number)) is (1, 1, 0, 0)
