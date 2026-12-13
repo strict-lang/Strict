@@ -86,7 +86,8 @@ Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Length > 0
 	RefusedGate(RefusedGate.Probe.Folder + "/app.exe", RefusedGate.Probe.target).Keep("") is ""
 	gate = RefusedGate(executable, target)
-	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked)
+	skipped = gate.Forbid(Process.Variable("STRICT_STAGE"), Process.Variable("STRICT_BOOTSTRAP"))
+	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
 	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
 		return unrunnable
 	refused = Uncheck(executable, target, isFull)
