@@ -4,6 +4,7 @@ constant Nested = MethodEnd("Go", "\tif first", "\t\tif second", "\t\t\t1", "\te
 constant Looped = MethodEnd("Go", "\tfor 5", "\t\tif value is 2", "\t\t\t1")
 constant Cases = MethodEnd("Go", "\tif first is", "\t\t5 then 7", "\t\t6 then 8", "\t\telse 9")
 constant Looping = MethodEnd("Go", "\tfor 5", "\t\tif value is 2", "\t\t\t1", "\tif first is", "\t\t5 then 7")
+constant isText = " is"
 IsWithoutResult(position Number) Boolean
 	Falling.IsWithoutResult(1) and Falling.IsWithoutResult(2) is false and Falling.IsWithoutResult(0) is false
 	Nested.IsWithoutResult(2) and Nested.IsWithoutResult(7)
@@ -14,7 +15,7 @@ IsWithoutResult(position Number) Boolean
 	MethodEnd("Go", "\tif a", "\t\t5", "\telse if b", "\t\t6").IsWithoutResult(3)
 	text = lines(position).Trim
 	isBlock = text.StartsWith("if ") or text.StartsWith("else if ")
-	isBlock and text is not "if true" and text.EndsWith(" is") is false and HasElse(position) is false and IsEnd(position)
+	isBlock and text is not "if true" and text.EndsWith(isText) is false and HasElse(position) is false and IsEnd(position)
 HasElse(position Number) Boolean
 	Nested.HasElse(1) and Nested.HasElse(4) and Nested.HasElse(2) is false and Nested.HasElse(7) is false
 	next = Next(position)
@@ -26,7 +27,7 @@ IsEnd(position Number, isLooping = false) Boolean
 	Cases.IsEnd(2) and Cases.IsEnd(4)
 	owner = Owner(position)
 	next = Next(position)
-	if HasElse(position) or lines(owner).EndsWith(" is")
+	if HasElse(position) or lines(owner).EndsWith(isText)
 		return IsEnd(HasElse(position) then next else owner, isLooping)
 	if next < lines.Length and Indent(next) is Indent(position)
 		return false

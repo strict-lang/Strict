@@ -47,6 +47,8 @@ constant Lettered = ReturnTypes(
 		List(Scope)
 	)
 )
+constant returnTypeMismatchA = "ReturnTypeMismatch: a "
+constant isReturnedFor = " is returned for "
 Issue(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Issue(Joined, Named, Lines).StartsWith("ReturnTypeMismatch: a Text is returned for Texts")
 	(naming.Issue(Splitted, Named, Lines) + naming.Issue(ScopedStatement(Joined.statement, Named, 2), Named, Looped)) is ""
@@ -77,7 +79,7 @@ IsNested(scoped ScopedStatement, lines Texts, isLooping = false) Boolean
 	naming.IsNested(ScopedStatement(Valued, Named, 2), Chosen) and naming.IsNested(Tail, Counting) is false
 	naming.IsNested(ScopedStatement(Valued, Named, 2), Looped) is false
 	naming.IsNested(ScopedStatement(Valued, Named, 2), Looped, true)
-	lines(scoped.line).StartsWith("\t\t") and MethodEnd(lines).IsEnd(scoped.line, isLooping)
+	BodyParser(lines).Indent(lines(scoped.line)) > 1 and MethodEnd(lines).IsEnd(scoped.line, isLooping)
 Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	constant numbers = ScopedStatement(renaming.children(0), Scope("name", "Numbers"), 2)
 	naming.Collect(numbers, Named, Looped) + naming.Collect(numbers, Named, ("Counts Numbers", Looped(1), Looped(2))) is ""
@@ -87,16 +89,16 @@ Collect(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Collect(numbers, Named, (Counting(0), Looped(1), Looped(2))).EndsWith("a Numbers is collected for Number")
 	declared = Declare(lines, scoped.line)
 	type = IsNested(scoped, lines, true) then inference.TypeOf(scoped.statement, scoped.scope, current) else ""
-	isWrong = declared is "Number" and ListFits(inference.types).IsList(type) or IsFlagged(type + "s", declared)
-	isWrong then "ReturnTypeMismatch: a " + type + " is collected for " + declared else ""
+	isWrong = declared is TypeName.Number and ListFits(inference.types).IsList(type) or IsFlagged(type + "s", declared)
+	isWrong then returnTypeMismatchA + type + " is collected for " + declared else ""
 IsFlagged(type Text, declared Text) Boolean
 	naming.IsFlagged("Booleans", "Numbers") and naming.IsFlagged("Booleans", "Texts") is false
-	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", "Number") is false
-	type is "Booleans" and inference.types.IsPlural(declared) and inference.types.ElementType(declared) is "Number"
+	naming.IsFlagged("Numbers", "Numbers") is false and naming.IsFlagged("Booleans", TypeName.Number) is false
+	type is "Booleans" and inference.types.IsPlural(declared) and inference.types.ElementType(declared) is TypeName.Number
 Reassign(node Node, scope, current Scope) Text
 	naming.Reassign(renaming, Named, Named) is "ReassignmentTypeMismatch: name is a Text, got a Number"
 	naming.Reassign(renaming, Scope("name", "Numbers"), Named).EndsWith("name is a Numbers, got a Number")
-	naming.Reassign(renaming, Scope("name", "Number"), Named) is ""
+	naming.Reassign(renaming, Scope("name", TypeName.Number), Named) is ""
 	constant shadowing = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "value"), Node(NodeKind.Number, "5")))
 	naming.Reassign(shadowing, Scope("value", "Text"), Named) is ""
 	constant same = Node(NodeKind.Reassignment, "", (Node(NodeKind.Identifier, "name"), Node(NodeKind.Identifier, "name")))
@@ -124,8 +126,8 @@ Mismatch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	declared = Declare(lines, scoped.line)
 	type = inference.TypeOf(node, scoped.scope, current)
 	isSingle = inference.types.IsPlural(declared) and inference.types.ElementType(declared) is type
-	other = node.text is "else" or "or" is in Header(lines, scoped.line).tokens then "" else Other(type, declared)
-	isSingle then "ReturnTypeMismatch: a " + type + " is returned for " + declared + hint else other
+	other = node.text is Keyword.Else or "or" is in Header(lines, scoped.line).tokens then "" else Other(type, declared)
+	isSingle then returnTypeMismatchA + type + isReturnedFor + declared + hint else other
 Branch(node Node, scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.Branch(Judged.statement, Judged, Named, Counting) is ""
 	naming.Branch(Judged.statement, Judged, Named, ("Named Text", "\tvalue")).EndsWith("a Number is returned for Text")
@@ -141,16 +143,16 @@ IsHandled(condition Text, returned Text) Boolean
 	naming.IsHandled("if a is Error", "b") is false and naming.IsHandled("if a is 5", "a") is false
 	condition.IndexOf(returned + " is Error") >= 0 or condition.IndexOf(returned + " is not Error") >= 0
 Other(type Text, declared Text) Text
-	naming.Other("Text", "Number") is "ReturnTypeMismatch: a Text is returned for Number"
+	naming.Other("Text", TypeName.Number) is "ReturnTypeMismatch: a Text is returned for Number"
 	(naming.Other("Boolean", "Numbers") + naming.Other("Count", "Numbers")).Split(" is returned for Numbers").Length is 3
 	naming.Other("Booleans", "Numbers").EndsWith("for Numbers") and naming.Other("Booleans", "Texts") is ""
 	(naming.Other("Number", "Number") + naming.Other("Text", "None") + naming.Other("Count", "Count")) is ""
-	(naming.Other("Texts", "Texts") + naming.Other("Unknown", "Number") + naming.Other("Characters", "Text")) is ""
+	(naming.Other("Texts", "Texts") + naming.Other("Unknown", TypeName.Number) + naming.Other("Characters", "Text")) is ""
 	naming.Other("Numbers", "Number").EndsWith("Numbers is returned for Number") and naming.Other("Count", "Number") is ""
-	Measures.Other("F", "Number") is "ReturnTypeMismatch: a F is returned for Number"
+	Measures.Other("F", TypeName.Number) is "ReturnTypeMismatch: a F is returned for Number"
 	(Lettered.Other("Text", "Texts") + Lettered.Other("Texts", "Texts") + Lettered.Other("Characters", "Text")) is ""
 	(Lettered.Other("Error", "Numbers") + naming.Other("Count", "Shape") + faulty.Other("ErrorWithValue", "Number")) is ""
-	(naming.Other("Texts", "Number") + Lettered.Other("Number", "Map")).Split(" is returned for ").Length is 3
+	(naming.Other("Texts", TypeName.Number) + Lettered.Other(TypeName.Number, "Map")).Split(isReturnedFor).Length is 3
 	types = inference.types
 	isRecord = Instantiation.IsBaseName(type) is false and types.MembersOf(type).names.Length > 0
 	isUnlisted = types.IsPlural(declared) and (isRecord or type is "Boolean") and ListFits(types).IsList(type) is false
@@ -160,8 +162,8 @@ Other(type Text, declared Text) Text
 	isSingular = isRecord and types.IsPlural(type) is false and arguments.IsScalar(declared)
 	isUnwrapped = isSingular and declared is not in types.MembersOf(type).types
 	isOther = isBase or isUnlisted or isUnwrapped or IsFlagged(type, declared)
-	isWrong = type is not in ("Error", "ErrorWithValue") and isOther
-	isWrong then "ReturnTypeMismatch: a " + type + " is returned for " + declared else ""
+	isWrong = type is not in (TypeName.Error, "ErrorWithValue") and isOther
+	isWrong then returnTypeMismatchA + type + isReturnedFor + declared else ""
 Split(scoped ScopedStatement, current Scope, lines Texts) Text
 	coupling.Split(Early, Finals, Making).EndsWith(" gives a Couple(Number, Number) or a Couple(Text, Number)")
 	coupling.Split(Early, Scope(Finals.names, List(Text) + "Couple(Number, Number)"), Making) is ""
@@ -202,10 +204,10 @@ CheckResult(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.CheckResult(unreturning, Drawers, Running) is ""
 	naming.CheckResult(ScopedStatement(Tail.statement, Dropped, 1), Drawers, Counting) is ""
 	declared = Declare(lines, scoped.line)
-	if declared is not "None" and (MethodEnd(lines).IsWithoutResult(scoped.line) or IsUnvalued(scoped, lines))
+	if declared is not TypeName.None and (MethodEnd(lines).IsWithoutResult(scoped.line) or IsUnvalued(scoped, lines))
 		name = Header(lines, scoped.line).tokens.First
 		return "MethodMustHaveAResult: " + name + " has none after " + lines(scoped.line).Trim
-	isValue = declared is not "None" and (scoped.statement.Kind is NodeKind.Return or IsTail(scoped, lines))
+	isValue = declared is not TypeName.None and (scoped.statement.Kind is NodeKind.Return or IsTail(scoped, lines))
 	names = Resultless(scoped.statement, isValue, scoped.scope, current)
 	names.Length is 0 then "" else "ReturnTypeMismatch: " + names.First + " has no return type, its call gives no value"
 IsUnvalued(scoped ScopedStatement, lines Texts) Boolean
@@ -224,9 +226,9 @@ Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
 	naming.Resultless(Parser(Tokenizer("Drawn is Error then 1 else 0").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	naming.Resultless(Parser(Tokenizer("Drawn(1) is gone").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	isCall = node.Kind is in Calls and scope.TypeOf(node.text) is ""
-	if isValue and isCall and inference.TypeOf(node, scope, current) is "None"
+	if isValue and isCall and inference.TypeOf(node, scope, current) is TypeName.None
 		return List(Text) + node.text
-	isChecked = node.text is in ("is", "is not") and inference.TypeOf(node.children(1), scope, current) is "Error"
+	isChecked = node.text is in ("is", "is not") and inference.TypeOf(node.children(1), scope, current) is TypeName.Error
 	if node.Kind is NodeKind.Body or isChecked
 		return List(Text)
 	mutable names = List(Mutable(Text))
@@ -237,10 +239,10 @@ Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
 IsUsedPart(node Node, index Number) Boolean
 	naming.IsUsedPart(Branched.statement.children.First, 0) and naming.IsUsedPart(Valued, 0)
 	naming.IsUsedPart(Branched.statement, 1) is false
-	node.Kind is not in Keeping and (node.text is not in ("then", "else") or index is 0 and node.text is "then")
+	node.Kind is not in Keeping and node.text is not Keyword.Else and (node.text is not Keyword.Then or index is 0)
 IsTail(scoped ScopedStatement, lines Texts) Boolean
 	naming.IsTail(Tail, Counting)
 	naming.IsTail(argued, Counting) is false
 	naming.Resultless(Node(NodeKind.Body, "", List(Node) + Tail.statement), true, Named, Drawers).Length is 0
-	naming.Resultless(Node(NodeKind.Identifier, "shot"), true, Scope("shot", "None"), Drawers).Length is 0
-	scoped.scope.TypeOf(" dropped") is "" and lines(scoped.line).StartsWith("\t\t") is false
+	naming.Resultless(Node(NodeKind.Identifier, "shot"), true, Scope("shot", TypeName.None), Drawers).Length is 0
+	scoped.scope.TypeOf(ScopeMarker.Dropped) is "" and BodyParser(lines).Indent(lines(scoped.line)) < 2

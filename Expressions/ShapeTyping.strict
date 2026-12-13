@@ -21,20 +21,22 @@ constant Local = TypeShape("has logger", "Made(name Text) Couple", "\tlet other 
 constant Lost = TypeShape("Made Couple", "\tCouple(missing, 2)")
 constant Twofold = TypeShape("Made(number Number) Couple", "\tCouple(number, 2)", "Made(name Text) Couple", "\tCouple(name, 2)")
 constant Declared = Scope(("Made", "Made"), ("Couple", "Couple"))
+constant call = "Call"
+constant constantText = "constant "
 InferTypes(shape TypeShape, scope Scope, typeName Text) Scope
 	Counting.InferTypes(TypeShape("constant a = 1"), KnownTypes.NoMembers, "Count").names.Length is 0
 	Counting.InferTypes(Twice, KnownTypes.NoMembers, "Count").TypeOf("Twice") is "Number"
 	mutable result = scope
 	mutable memo = settled
 	for shape.lines
-		memo = value.StartsWith("constant ") then Settle(memo, typeName, Tokenizer(value).Tokens(1)) else memo
+		memo = value.StartsWith(constantText) then Settle(memo, typeName, Tokenizer(value).Tokens(1)) else memo
 		result = ShapeTyping(inference, memo).TypedLine(shape, result, index, typeName)
 	result
 TypedLine(shape TypeShape, scope Scope, position Number, typeName Text) Scope
 	Counting.TypedLine(Twice, KnownTypes.NoMembers, 0, "Count").TypeOf("Twice") is "Number"
 	Counting.TypedLine(TypeShape("constant L = \"\"\"", "\ta\"\"\""), KnownTypes.NoMembers, 0, "C").TypeOf("L") is ""
 	line = ConstantLines(shape.lines).Join(position)
-	if line.StartsWith("constant ")
+	if line.StartsWith(constantText)
 		tokens = Tokenizer(line).Tokens
 		return Refine(scope, tokens(1), 0, ChainType(tokens, typeName, scope, List(Text) + (typeName + "." + tokens(1))))
 	if shape.IsComputed(line)
@@ -101,8 +103,8 @@ ChainType(tokens Texts, typeName Text, known Scope, visited Texts = List(Text)) 
 		return ""
 	current = inference.types.ShapeScope(typeName).WithAll(known.names, known.types)
 	node = TypePaths(inference).Rewrite(Parser(tokens).ParseRange(3, tokens.Length), NoScope, current)
-	own = node.Kind is in ("Call", "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
-	node.Kind is in ("MethodCall", "Member", "Binary", "List", "Call") then Infer(node, typeName, known, visited) else own
+	own = node.Kind is in (call, "Identifier") then inference.types.MethodsOf(typeName).TypeOf(node.text) else ""
+	node.Kind is in ("MethodCall", "Member", "Binary", "List", call) then Infer(node, typeName, known, visited) else own
 Recall(definition Text, owner Text, visited Texts) Text
 	Boxed.Recall("Box(3).Inner", "Box", Seen) is "Item"
 	planted.Recall("Box(3).Inner", "Box", Seen) is "Number" and Emptied.Recall("Box(3).Inner", "Box", Seen) is ""

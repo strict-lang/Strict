@@ -24,6 +24,7 @@ constant twinned = ConstantCalls(
 )
 constant namesake = Node(NodeKind.MethodCall, "Area", (Node(NodeKind.Type, "Area"), Node(NodeKind.Identifier, "size")))
 constant Made = Node(NodeKind.MethodCall, "Area", namesake.children + Node(NodeKind.Number, "2"))
+constant unknown = "Unknown"
 IsNamesake(call Node, scope Scope, current Scope) Boolean
 	twinned.IsNamesake(namesake, ArgumentTypes.Counted, KnownTypes.NoMembers)
 	twinned.IsNamesake(Made, ArgumentTypes.Counted, KnownTypes.NoMembers) is false
@@ -40,20 +41,20 @@ IsScalar(instance Text, name Text) Boolean
 	ConstantCalls(MemberConstants.Sample.inference).IsScalar("Holder", "Wave") is false
 	owner = ArgumentTypes(inference).Owner(instance, name)
 	type = inference.types.DeclaredType(owner, name, 0)
-	inference.ConstantOf(owner, name) is not "" and type is in ("Number", "Boolean")
+	inference.ConstantOf(owner, name) is not "" and type is in (TypeName.Number, "Boolean")
 Receiver(node Node, scope Scope, current Scope) Text
-	Limiting.Receiver(limitNode, Scope("Count", "Number"), Owning) is "Count"
+	Limiting.Receiver(limitNode, Scope("Count", TypeName.Number), Owning) is "Count"
 	Counting.Receiver(Parser(Tokenizer("count.Twice").Tokens).Parse, selfCount, Owning) is "Count"
 	IsTypeReceiver(node, scope, current) then node.children(0).text else inference.TypeOf(node.children(0), scope, current)
 IsTypeReceiver(node Node, scope Scope, current Scope = KnownTypes.NoMembers) Boolean
-	Limiting.IsTypeReceiver(limitNode, Scope("Count", "Number"))
+	Limiting.IsTypeReceiver(limitNode, Scope("Count", TypeName.Number))
 	Counting.IsTypeReceiver(twiceNode, selfCount, Owning) is false
 	Counting.IsTypeReceiver(twiceNode, selfCount, Scope("Count", "Text"))
 	isId = node.Kind is in ("Member", "MethodCall") and node.children.Length > 0 and node.children(0).Kind is "Identifier"
 	first = isId then node.children(0).text else ""
 	if first is "" or inference.types.IsKnown(first) is false
 		return false
-	self = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
+	self = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
 	isOwn = scope.TypeOf(ErrorMarker) is first and self is not "" and inference.ConstantOf(self, first) is not ""
 	if node.Kind is NodeKind.Member and inference.ConstantOf(first, node.text) is not "" or isOwn
 		return true
@@ -81,10 +82,10 @@ HasDefaults(typeName Text) Boolean
 HasAccess(typeName Text, member Text) Boolean
 	Counting.HasAccess("Count", "Twice")
 	Counting.HasAccess("Text", "Twice") is false
-	if typeName is "" or typeName is "Unknown"
+	if typeName is "" or typeName is unknown
 		return false
 	isDeclared = inference.types.DeclaredType(typeName, member, 3) is not ""
-	isDeclared or inference.types.MemberType(typeName, member) is not "Unknown"
+	isDeclared or inference.types.MemberType(typeName, member) is not unknown
 IsConstructor(call Node, scope Scope, current Scope) Boolean
 	Counting.IsConstructor(oneArg, selfCount, Owning)
 	Counting.IsConstructor(ThreeArgs, selfCount, Owning) is false
@@ -92,7 +93,7 @@ IsConstructor(call Node, scope Scope, current Scope) Boolean
 	Counting.IsConstructor(oneArg, selfCount.With("Count", "Numbers"), Owning) is false
 	if call.Kind is not NodeKind.Call or inference.types.IsKnown(call.text) is false
 		return false
-	owner = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
+	owner = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
 	if IsReplacing(call, owner)
 		return true
 	isComposed = scope.TypeOf("self type") is not "" and inference.types.MembersOf(owner).TypeOf(call.text) is call.text
@@ -103,7 +104,7 @@ IsConstructor(call Node, scope Scope, current Scope) Boolean
 	current.TypeOf(call.text) is "" or FitsConstructorOnly(call, owner, scope, current)
 IsConstantIndex(call Node, constantType Text) Boolean
 	Counting.IsConstantIndex(oneArg, "Numbers")
-	Counting.IsConstantIndex(oneArg, "Number") is false
+	Counting.IsConstantIndex(oneArg, TypeName.Number) is false
 	Counting.IsConstantIndex(ThreeArgs, "Numbers") is false
 	if call.children.Length is not 1 or call.children(0).Kind is NodeKind.Reassignment
 		return false
@@ -127,7 +128,7 @@ FitsConstructorOnly(call Node, owner Text, scope Scope = KnownTypes.NoMembers, c
 	count = call.children.Length
 	fewest = BareCalls(inference).Fewest(owner, call.text)
 	most = inference.types.ParametersOf(owner, call.text, count).Length
-	declared = inference.types.ParametersOf(call.text, "from", count).Length
+	declared = inference.types.ParametersOf(call.text, Implicit.From, count).Length
 	withinCtor = count > 0 and count <= declared.Maximum(inference.types.MembersOf(call.text).names.Length)
 	if count < fewest or count > most
 		return withinCtor
@@ -138,17 +139,17 @@ FitsConstructorOnly(call Node, owner Text, scope Scope = KnownTypes.NoMembers, c
 	checking.Compare(call, owner, call.text, args) is not "" and checking.Compare(call, call.text, "from", args) is ""
 Unshadow(node Node, scope Scope, current Scope) Node
 	Counting.Unshadow(Replaced, selfCount, Owning).Kind is NodeKind.MethodCall
-	Limiting.Unshadow(limitNode, Scope("Count", "Number"), Owning).children(0).Kind is NodeKind.Type
+	Limiting.Unshadow(limitNode, Scope("Count", TypeName.Number), Owning).children(0).Kind is NodeKind.Type
 	pathed = TypePaths(inference).Rewrite(node, scope, current)
 	ApplyUnshadow(pathed, scope, current)
 ApplyUnshadow(node Node, scope Scope, current Scope) Node
 	Counting.ApplyUnshadow(Replaced, selfCount, Owning).Kind is NodeKind.MethodCall
-	Limiting.ApplyUnshadow(limitNode, Scope("Count", "Number"), Owning).children(0).Kind is NodeKind.Type
+	Limiting.ApplyUnshadow(limitNode, Scope("Count", TypeName.Number), Owning).children(0).Kind is NodeKind.Type
 	mutable children = List(Mutable(Node))
 	for node.children
 		children.Add(value.Kind is NodeKind.Body then value else ApplyUnshadow(value, scope, current))
 	rebuilt = Node(node.Kind, node.text, children, node.line)
-	owner = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
+	owner = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
 	isComposed = owner is not "" and inference.types.MembersOf(owner).TypeOf(node.text) is node.text
 	isHidden = current.TypeOf(node.text) is not "" or owner is not "" and inference.ConstantOf(owner, node.text) is not ""
 	if node.Kind is NodeKind.Call and (isHidden or isComposed) and IsConstructor(rebuilt, scope, current)
@@ -190,11 +191,11 @@ UnshadowStatement(statement Node, scope Scope, current Scope) Node
 	inner = statement.Kind is NodeKind.For then LoopInner(heads, scope, current) else scope
 	Node(statement.Kind, statement.text, heads + UnshadowBody(statement.children.Last, inner, current), statement.line)
 LoopInner(heads Nodes, scope Scope, current Scope) Scope
-	Counting.LoopInner(List(Node) + Node(NodeKind.Number, "3"), selfCount, Owning).TypeOf("index") is "Number"
-	iterated = heads.Length > 0 then inference.TypeOf(heads(0), scope, current) else scope.TypeOf("value")
+	Counting.LoopInner(List(Node) + Node(NodeKind.Number, "3"), selfCount, Owning).TypeOf("index") is TypeName.Number
+	iterated = heads.Length > 0 then inference.TypeOf(heads(0), scope, current) else scope.TypeOf(Implicit.Value)
 	element = inference.types.ElementType(iterated)
-	item = element is "Unknown" then scope.TypeOf("value") else element
-	scope.With("outer", scope.TypeOf("value")).With("value", item).With("index", "Number")
+	item = element is unknown then scope.TypeOf(Implicit.Value) else element
+	scope.With("outer", scope.TypeOf(Implicit.Value)).With(Implicit.Value, item).With("index", TypeName.Number)
 IsTypeConstructor(node Node) Boolean
 	ConstantCalls.IsTypeConstructor(Node(NodeKind.MethodCall, "Bag", Node(NodeKind.Type, "Bag")))
 	ConstantCalls.IsTypeConstructor(Node(NodeKind.MethodCall, "Bag", Node(NodeKind.Type, "A/Bag")))

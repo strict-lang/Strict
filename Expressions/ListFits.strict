@@ -23,11 +23,12 @@ constant Getting = Overloads(
 	)
 )
 constant Ambiguous = "Sorter.Sorted(Number) indexes Sorted or passes a one-element list, index a let of it"
+constant list = "List("
 IsWidened(argument Text, declared Text) Boolean
 	Scaling.IsWidened("Bytes", "Numbers")
 	Scaling.IsWidened("List(Bytes, Numbers)", "List(Numbers)")
 	Scaling.IsWidened("List(Bytes, Text)", "List(Numbers)") is false
-	Scaling.IsWidened("Bytes", "Generic") and Scaling.IsWidened("Bytes", "Number") is false
+	Scaling.IsWidened("Bytes", TypeName.Generic) and Scaling.IsWidened("Bytes", "Number") is false
 	Scaling.IsWidened("Byte", "Bytes") and Scaling.IsWidened("Text", "Bytes") is false
 	elements = Elements(argument)
 	wanted = Elements(declared)
@@ -47,33 +48,33 @@ Elements(type Text) Texts
 	Scaling.Elements("Bytes") is ("Byte")
 	Scaling.Elements("List(Bytes, Numbers)") is ("Bytes", "Numbers")
 	Scaling.Elements("Byte").Length is 0
-	if type.StartsWith("List(")
+	if type.StartsWith(list)
 		return Instantiation(types).Arguments(type)
 	types.IsPlural(type) then List(Text) + types.ElementType(type) else List(Text)
 IsHeld(argument Text, owner Text) Boolean
 	ListFits(DefaultInstance.Bags).IsHeld("Texts", "Bag") and ListFits(DefaultInstance.Bags).IsHeld("List(Text)", "Bag")
 	ListFits(DefaultInstance.Bags).IsHeld("Numbers", "Bag") is false
-	ListFits(Iterating).IsHeld("Counts", "Count") and ListFits(Iterating).IsHeld("Numbers", "List")
-	iterated = types.MembersOf("List").types
+	ListFits(Iterating).IsHeld("Counts", "Count") and ListFits(Iterating).IsHeld("Numbers", TypeName.List)
+	iterated = types.MembersOf(TypeName.List).types
 	if owner is in iterated
 		return true
 	for types.MembersOf(owner).types
-		isSame = Elements(value) is Elements(argument) or "Generic" is in Elements(value)
+		isSame = Elements(value) is Elements(argument) or TypeName.Generic is in Elements(value)
 		if value is in iterated or IsList(value) and (isSame or IsWidened(argument, value))
 			return true
 	false
 IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
-	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList("List")
-	types.IsPlural(typeName) or typeName.StartsWith("List(") or typeName is "List"
+	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList(TypeName.List)
+	types.IsPlural(typeName) or typeName.StartsWith(list) or typeName is TypeName.List
 ReplaceGeneric(instance Text, found Texts) Texts
-	Scaling.ReplaceGeneric("List(Mutable(Number))", List(Text) + "Generic") is ("Number")
+	Scaling.ReplaceGeneric("List(Mutable(Number))", List(Text) + TypeName.Generic) is ("Number")
 	Scaling.ReplaceGeneric("Dictionary(Text, Number)", ("Generic", "Generic")) is ("Generic", "Generic")
-	if "Generic" is not in found or IsList(instance) is false or instance.IndexOf(",") >= 0
+	if TypeName.Generic is not in found or IsList(instance) is false or instance.IndexOf(",") >= 0
 		return found
-	raw = instance.StartsWith("List(") then instance.Substring(5, instance.Length - 6) else types.ElementType(instance)
+	raw = instance.StartsWith(list) then instance.Substring(5, instance.Length - 6) else types.ElementType(instance)
 	element = raw.StartsWith("Mutable(") and raw.EndsWith(")") then raw.Substring(8, raw.Length - 9) else raw
-	if element is in ("", "Unknown", "Generic", "Generics")
+	if element is in ("", "Unknown", TypeName.Generic, "Generics")
 		return found
 	for found
-		value is "Generic" then element else value
+		value is TypeName.Generic then element else value

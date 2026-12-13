@@ -14,6 +14,8 @@ constant letNext = Node(NodeKind.Declaration, "let next", List(Node) + Node(Node
 constant redeclared = BodyParser(("Run", "\tlet next = 1", "\tnext = 2")).Block(1, 1)
 constant Changing = Node(NodeKind.Declaration, "mutable next", letNext.children)
 constant naming = Node(NodeKind.Reassignment, "", (callsNext, Body))
+constant letText = "let "
+constant computedNameMustNot = "ComputedNameMustNotBeAssigned: "
 Inline(body Node, start Number) Node
 	Positions.Inline(Body, 1).children.Length is 4
 	Positions.Inline(Body, 1).children.Last to Text is "position + 2"
@@ -60,15 +62,15 @@ Define(statement Node, known Texts, definitions Nodes) Node
 	Positions.Define(Node(NodeKind.Text, "let next"), List(Text), List(Node)).Kind is NodeKind.Text
 	Positions.Define(Assigned, List(Text), List(Node)).children.First.text is "5"
 	Positions.Define(naming, List(Text), List(Node)).Kind is NodeKind.Computed
-	if statement.Kind is NodeKind.Declaration and statement.text.StartsWith("let ")
+	if statement.Kind is NodeKind.Declaration and statement.text.StartsWith(letText)
 		return Redefine(statement, known, definitions)
 	if statement.Kind is not NodeKind.Reassignment
 		return statement
 	target = statement.children(0)
 	if target.Kind is in (NodeKind.Identifier, NodeKind.Call) and target.text is in Names(definitions)
-		return Node(NodeKind.Invalid, "ComputedNameMustNotBeAssigned: " + target.text, List(Node), statement.line)
+		return Node(NodeKind.Invalid, computedNameMustNot + target.text, List(Node), statement.line)
 	if target.Kind is NodeKind.Identifier and target.text is not in known
-		return Node(NodeKind.Declaration, "let " + target.text, List(Node) + statement.children(1), statement.line)
+		return Node(NodeKind.Declaration, letText + target.text, List(Node) + statement.children(1), statement.line)
 	isNew = target.Kind is NodeKind.Call and target.text is not in known and AreNames(target.children)
 	isNew then Node(NodeKind.Computed, target.text, statement.children, statement.line) else statement
 Redefine(declaration Node, known Texts, definitions Nodes) Node
@@ -79,7 +81,7 @@ Redefine(declaration Node, known Texts, definitions Nodes) Node
 	Positions.Redefine(letNext, List(Text) + "next", List(Node)).children.First.Kind is NodeKind.Identifier
 	name = Tokenizer(declaration.text).Tokens.Last
 	if name is in Names(definitions)
-		return Node(NodeKind.Invalid, "ComputedNameMustNotBeAssigned: " + name, List(Node), declaration.line)
+		return Node(NodeKind.Invalid, computedNameMustNot + name, List(Node), declaration.line)
 	target = Node(NodeKind.Identifier, name, List(Node), declaration.line)
 	reassigned = Node(NodeKind.Reassignment, "", (target, declaration.children(0)), declaration.line)
 	name is in known then reassigned else declaration

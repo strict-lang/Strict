@@ -15,6 +15,7 @@ constant Sum = Node(NodeKind.Binary, "+", (One, two))
 constant identifier = Node(NodeKind.Identifier, "a")
 constant Missing = Node(NodeKind.Missing, "")
 constant Nested = Node(NodeKind.Body, "", List(Node) + Node(NodeKind.If, Keyword.If, (Node(NodeKind.Identifier, "a"), Node(NodeKind.Body, "", List(Node) + Node(NodeKind.Number, "1")))))
+constant equals = " = "
 Precedence Number
 	Node(NodeKind.Binary, "+").Precedence is 11
 	Node(NodeKind.Binary, "+").Precedence is 11 and Node(NodeKind.Binary, "+").Kind is NodeKind.Binary
@@ -75,9 +76,9 @@ StatementText Text
 	Node(NodeKind.For, Keyword.For, (Node(NodeKind.Body, ""), Node(NodeKind.Body, ""))).StatementText is Keyword.For
 	Node(NodeKind.For, "for as long as", List(Node) + Node(NodeKind.Number, "1")).StatementText is "for as long as 1"
 	if Kind is NodeKind.Declaration
-		return text + " = " + ChildText(0, 0)
+		return text + equals + ChildText(0, 0)
 	if Kind is in (NodeKind.Reassignment, NodeKind.Computed)
-		return ChildText(0, 0) + " = " + ChildText(1, 0)
+		return ChildText(0, 0) + equals + ChildText(1, 0)
 	if HasValue is false or Kind is not in keywordKinds
 		return text
 	(text is "" then keywordTexts(keywordKinds.Index(Kind)) else text) + " " + ValuesText

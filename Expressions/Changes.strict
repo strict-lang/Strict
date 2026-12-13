@@ -5,6 +5,8 @@ constant Summing = ("mutable wide Counter", "Effort Number", "	wide.Effort")
 constant Known = Scope(List(Text) + "Counter.", List(Text) + "known")
 constant Ticking = Changes(("mutable count Number", "has step Number = 1", "Next Number", "\tcount = count + step", "\tcount", "Twice Number", "\tNext + Next", "Size Number", "\tstep", "Half(number Number) Number", "\tnumber / 2"))
 constant Reading = Changes(Ticking.lines, true)
+constant changes = "changes"
+constant equals = " = "
 Members Texts
 	Ticking.Members is ("count")
 	Reading.Members is ("count", "step")
@@ -20,7 +22,7 @@ Members Texts
 Methods Texts
 	Ticking.Methods is ("Next", "Twice")
 	Changes(Summing).Methods is ("Effort") and Changes(Summing, false, Known).Methods.Length is 0
-	Changes(Summing, false, Known.With("Counter.Effort", "changes")).Methods is ("Effort")
+	Changes(Summing, false, Known.With("Counter.Effort", changes)).Methods is ("Effort")
 	Reading.Methods is ("Next", "Twice", "Size")
 	Changes(("has count Number", "Next Number", "\tcount"), true).Methods.Length is 0
 	Changes(("has count Number = 1", "Sum(items Numbers) Number", "\tfor items", "\t\tvalue"), true).Methods.Length is 0
@@ -44,7 +46,7 @@ IsDefaulted Boolean
 	Reading.IsDefaulted
 	Changes(List(Text) + "has count Number").IsDefaulted is false
 	for lines
-		if value.IndexOf(" = ") > 0
+		if value.IndexOf(equals) > 0
 			if TypeShape(lines).IsMemberLine(value) and value.StartsWith("constant ") is false
 				return true
 	false
@@ -55,7 +57,7 @@ Find(members Texts, changing Texts) Texts
 	for lines
 		isHeader = value.StartsWith("\t") is false and TypeShape(lines).IsMethodHeader(value)
 		method = isHeader then Tokenizer(value).Tokens.First else method
-		isScanned = method is in changing or isReading and value.IndexOf(" = ") > 0
+		isScanned = method is in changing or isReading and value.IndexOf(equals) > 0
 		isBody = value.StartsWith("\t") or isHeader and isScanned
 		if isBody and method is not in result and IsTouching(index, members, changing)
 			result.Add(method)
@@ -66,7 +68,7 @@ IsTouching(at Number, members Texts, changing Texts) Boolean
 	Ticking.IsTouching(6, List(Text) + "count", List(Text) + "Next")
 	Reading.IsTouching(10, Reading.Members, List(Text)) is false
 	line = lines(at)
-	isNamed = Mentions(line, members) or Mentions(line, changing) or isReading and line.IndexOf("value") >= 0
+	isNamed = Mentions(line, members) or Mentions(line, changing) or isReading and line.IndexOf(Implicit.Value) >= 0
 	isNamed and IsChanging(Tokens(at), members, changing)
 Mentions(line Text, names Texts) Boolean
 	Changes.Mentions("x + Mock.Go", List(Text) + "Mock")
@@ -77,13 +79,13 @@ Mentions(line Text, names Texts) Boolean
 	false
 Tokens(at Number) Texts
 	Reading.Tokens(3) is ("count", "=", "count", "+", "step")
-	Changes(("Sum Number", "\tfor 3", "\t\tvalue + 1")).Tokens(2) is ("value", "+", "1")
-	Changes(("Sum Number", "\tvalue + 1"), true).Tokens(1) is ("value", "+", "1")
+	Changes(("Sum Number", "\tfor 3", "\t\tvalue + 1")).Tokens(2) is (Implicit.Value, "+", "1")
+	Changes(("Sum Number", "\tvalue + 1"), true).Tokens(1) is (Implicit.Value, "+", "1")
 	Changes(("Sum Number", "\tfor 3", "\t\t1 + 1"), true).Tokens(2) is ("1", "+", "1")
 	Changes(("Sum Number", "\tfor 3", "\t\tvalue + 1"), true).Tokens(2) is ("+", "1")
 	Changes(("Next Number", "\tcount = 1", "has count Number", "\tcount = 2")).Find("count", List(Text)) is ("Next")
 	tokens = Tokenizer(lines(at).TrimStart).Tokens
-	isReading and "value" is in tokens and IsLooped(at) then tokens - "value" else tokens
+	isReading and Implicit.Value is in tokens and IsLooped(at) then tokens - Implicit.Value else tokens
 IsLooped(at Number) Boolean
 	Changes(("Sum Number", "\tfor 3", "\t\tvalue")).IsLooped(2)
 	Changes(("Sum Number", "\tfor as long as true", "\t\tvalue")).IsLooped(2) is false
@@ -115,7 +117,7 @@ IsUsed(tokens Texts, at Number, members Texts, changing Texts) Boolean
 	Ticking.IsUsed(("random", ".", "Get", "."), 0, "random", List(Text))
 	Ticking.IsUsed(("a", "random", ".", "Get"), 1, "random", List(Text))
 	Ticking.IsUsed(("top", ".", "candidates", "+", "1"), 0, "top", List(Text)) is false
-	Reading.IsUsed(List(Text) + "value", 0, List(Text), List(Text))
+	Reading.IsUsed(List(Text) + Implicit.Value, 0, List(Text), List(Text))
 	Ticking.IsUsed(List(Text) + "step", 0, List(Text) + "step", List(Text)) is false
 	Reading.IsUsed(List(Text) + "other", 0, List(Text) + "step", List(Text)) is false
 	Ticking.IsUsed(("count", "."), 0, List(Text) + "count", List(Text)) is false
@@ -123,7 +125,7 @@ IsUsed(tokens Texts, at Number, members Texts, changing Texts) Boolean
 	token = tokens(at)
 	if at > 0 and tokens(at - 1) is "."
 		return false
-	if token is in changing or isReading and (token is in members or token is "value")
+	if token is in changing or isReading and (token is in members or token is Implicit.Value)
 		return true
 	next = at + 2 < tokens.Length then tokens(at + 2) else ""
 	isMember = token is in members and at + 1 < tokens.Length and tokens(at + 1) is "." and next.Lower is not next
@@ -132,9 +134,9 @@ IsChangingCall(member Text, method Text) Boolean
 	Changes(Summing).IsChangingCall("wide", "Effort")
 	Changes(Summing, false, Known).IsChangingCall("wide", "Effort") is false
 	type = TypeShape(lines).MemberScope.TypeOf(member)
-	others.TypeOf(type + ".") is "" or others.TypeOf(type + "." + method) is "changes"
+	others.TypeOf(type + ".") is "" or others.TypeOf(type + "." + method) is changes
 Add(scope Scope) Scope
-	Ticking.Add(KnownTypes.NoMembers).TypeOf("Twice changes") is "changes"
+	Ticking.Add(KnownTypes.NoMembers).TypeOf("Twice changes") is changes
 	Reading.Add(KnownTypes.NoMembers).TypeOf("Size reads") is "reads"
 	Changes(("has count Number", "Next Number", "\tcount"), true).Add(KnownTypes.NoMembers).TypeOf("Next uses") is "uses"
 	suffix = isReading then " reads" else " changes"
@@ -152,6 +154,6 @@ HasChanges(scope Scope) Boolean
 	Ticking.IsChanging(("step", "=", "1"), ("count", "step"), List(Text))
 	Ticking.IsChanging(List(Text), "count", List(Text)) is false
 	for scope.types
-		if value is "changes"
+		if value is changes
 			return true
 	false

@@ -62,13 +62,13 @@ Prefix(node Node) Text
 IsValue(name Text, scope Scope, current Scope) Boolean
 	Sample.IsValue("Length", Scope("Length", "Number"), None)
 	Sample.IsValue("A", None, None) is false
-	Sample.IsValue("Scaled", Scope("self type", "Item"), sampleMethods(0).Owned("Item"))
-	Sample.IsValue("Combat", Scope("self type", "Item"), Scope("Combat", "Item").Owned("Item")) is false
+	Sample.IsValue("Scaled", Scope(Implicit.SelfType, "Item"), sampleMethods(0).Owned("Item"))
+	Sample.IsValue("Combat", Scope(Implicit.SelfType, "Item"), Scope("Combat", "Item").Owned("Item")) is false
 	Sample.IsValue("Scaled", Scope("value", "Item"), None)
 	Sample.IsValue("Zero", Scope("value", "Item"), None) is false
 	if scope.TypeOf(name) is not ""
 		return true
-	owner = scope.TypeOf("self type") is "" then current.owner else scope.TypeOf("self type")
+	owner = scope.TypeOf(Implicit.SelfType) is "" then current.owner else scope.TypeOf(Implicit.SelfType)
 	if owner is not "" and inference.ConstantOf(owner, name) is not ""
 		return true
 	implicit = inference.ImplicitValueType(name, scope)

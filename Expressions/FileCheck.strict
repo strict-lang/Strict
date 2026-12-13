@@ -84,6 +84,8 @@ constant Held = FileCheck(
 	("Box", "Count")
 )
 constant RequiredThrice = KnownTypes(requiredTwice.names, requiredTwice.members, requiredTwice.methods, List(Scope) + requirements)
+constant unknownText = "Unknown"
+constant generics = "Generics"
 Unknown(scoped ScopedStatement, current Scope) Text
 	Counting.Unknown(TwiceCall, KnownTypes.NoMembers) is ""
 	Counting.Unknown(missingCall, KnownTypes.NoMembers) is "MethodNotFound: Count.Missing"
@@ -111,7 +113,7 @@ NotIterable(scoped ScopedStatement, current Scope) Text
 		return ""
 	type = inference.TypeOf(loop.children(0), scoped.scope, current)
 	mixed = MemberConstants(inference).Mixing(type)
-	if IsIterable(type) and mixed is "" or type is in ("Unknown", "Generic", "Generics")
+	if IsIterable(type) and mixed is "" or type is in (unknownText, TypeName.Generic, generics)
 		return ""
 	hint = type is "Boolean" then ", use for as long as " + loop.children(0) else mixed
 	"NotIterable: " + loop.children(0) + " is a " + type + hint
@@ -126,7 +128,7 @@ IsIterable(type Text) Boolean
 	Counting.NotIterable(CountLoop, Counted) is "NotIterable: count is a Count"
 	element = inference.types.ElementType(type)
 	iterated = inference.types.ElementType(inference.types.MethodsOf(type).TypeOf(Keyword.For))
-	element is not "Unknown" or iterated is not "Unknown" or inference.Enumerate(type).Length > 0
+	element is not unknownText or iterated is not unknownText or inference.Enumerate(type).Length > 0
 UnknownMethods(node Node, scope Scope, current Scope) Texts
 	Counting.UnknownMethods(missingCall.statement, Counted, KnownTypes.NoMembers) is ("MethodNotFound: Count.Missing")
 	mutable unknown = UnknownMembers(node)
@@ -195,25 +197,25 @@ IsCall(node Node) Boolean
 	isMember = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.Length > 0
 	isMember and isNamed and node.text is not in ("value", "index") and ConstantCalls.IsTypeConstructor(node) is false
 IsMissing(instance Text, name Text) Boolean
-	Counting.IsMissing("Generics", "number") is false
+	Counting.IsMissing(generics, "number") is false
 	Counting.IsMissing("Xyz", "number") is false
 	Counting.IsMissing("Count", "Missing")
 	Counting.IsMissing("Count", "Twice") is false
-	Counting.IsMissing("Generic", "number") is false
+	Counting.IsMissing(TypeName.Generic, "number") is false
 	FileCheck(TypeInference(KnownTypes.Options, NoScopes), "Text").IsMissing("Text", "Parsed")
 	FileCheck(TypeInference(KnownTypes.Options, NoScopes), "Text").IsMissing("Settings", "Parsed") is false
-	Listing.IsMissing("Generic", "number") is false and Listing.IsMissing("List(Text, Number)", "Key") is false
+	Listing.IsMissing(TypeName.Generic, "number") is false and Listing.IsMissing("List(Text, Number)", "Key") is false
 	Boxing.IsMissing("Box", "first") is false
 	types = inference.types
-	isChecked = types.IsKnown(types.BaseName(instance)) and instance is not in ("Generic", "Generics")
-	isChecked and types.DeclaredType(instance, name, 3) is "" and types.MemberType(instance, name) is "Unknown"
+	isChecked = types.IsKnown(types.BaseName(instance)) and instance is not in (TypeName.Generic, generics)
+	isChecked and types.DeclaredType(instance, name, 3) is "" and types.MemberType(instance, name) is unknownText
 ValueNames(scope Scope) Texts
 	FileCheck(NoInference, ("N", "R")).ValueNames(NoScope).Length is 0
 	Counting.ValueNames(Scope(List(Text) + "value", List(Text) + "Count")) is ("number", "unused", "Increment", "Twice")
 	Counting.IsMissing("Count", "number") is false
 	Counting.IsMissing("Text", "Missing")
 	Counting.CallIssue(textMissing, Counted, Counted) is "MethodNotFound: Text.Missing"
-	inference.types.ShapeScope(scope.TypeOf("value")).names
+	inference.types.ShapeScope(scope.TypeOf(Implicit.Value)).names
 UnknownNames(statement Node, names Texts) Texts
 	Counting.IsUnimplemented(("Add Number", "\tAdd is 1"), 0, "A")
 	Counting.IsUnimplemented(("Add(other) Number", "\tAdder(1) is 1"), 0, "A") is false
@@ -241,7 +243,7 @@ CheckImplementation(path Text, lines Texts) Texts
 	Counting.CheckImplementation("A.strict", untested + "\tnumber * 2").Length is 0
 	Counting.CheckImplementation("A.strict", ("from(number)", "\tA(2) is A(2)")).Length is 1
 	Counting.CheckImplementation("A.strict", List(Text) + "constant Ones = A(1) is A(1)").Length is 0
-	Counting.CheckImplementation("A.strict", ("from", "\tA(2) is A(2)")).Length is 0
+	Counting.CheckImplementation("A.strict", (Implicit.From, "\tA(2) is A(2)")).Length is 0
 	Counting.CheckImplementation("A.strict", ("Twice(number Number) Number", "\tA(3).Twice(2) is 6")).Length is 1
 	Counting.CheckImplementation("A.strict", ("Run", "\t1", "", "\t2")).Length is 0
 	typeName = Path(path).FileName.RemoveExtension.text
@@ -253,10 +255,10 @@ IsUnimplemented(lines Texts, header Number, typeName Text) Boolean
 	Counting.IsUnimplemented(("Add(other) Number", "\tA.Add(1) is 1"), 0, "A")
 	Counting.IsUnimplemented(("Add(other) Number", "\tother + 1"), 0, "A") is false
 	lastLine = LastLine(lines, header)
-	if lastLine is header or lines(header) is in ("from", "") or TypeShape(lines).IsMemberLine(lines(header))
+	if lastLine is header or lines(header) is in (Implicit.From, "") or TypeShape(lines).IsMemberLine(lines(header))
 		return false
 	last = lines(lastLine).Trim
-	called = lines(header).StartsWith("from") then typeName else Tokenizer(lines(header)).Tokens.First
+	called = lines(header).StartsWith(Implicit.From) then typeName else Tokenizer(lines(header)).Tokens.First
 	isComparison = last.IndexOf(" is ") > 0 or last.IndexOf(" < ") > 0 or last.IndexOf(" > ") > 0
 	isCalled = last.StartsWith(called + "(") or last.StartsWith(called + " ")
 	isInstance = last.StartsWith(typeName + "(") and last.IndexOf(")." + called) > 0

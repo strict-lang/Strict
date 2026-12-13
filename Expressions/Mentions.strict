@@ -39,12 +39,12 @@ CollectTypes(shape TypeShape) Texts
 			types = types + HeaderTokens(Tokenizer(value).Tokens).ParameterTypes
 		if value.IndexOf("outer.") >= 0
 			types = types + Outer(Tokenizer(value.Trim).Tokens)
-	CollectedNames(types + (CollectReturns(shape) - "None")).Unique
+	CollectedNames(types + (CollectReturns(shape) - TypeName.None)).Unique
 Outer(tokens Texts) Texts
 	Mentions.Outer(("outer", ".", "Key", ".", "F")) is ("Key")
 	Mentions.Outer(("outer", "x", "A", "inner", ".", "B", "Key", "outer", ".")).Length is 0
 	Mentions("\tRun(value Size)").CollectTypes(TypeShape("has x Number")) is ("Number")
-	Mentions.Declare(TypeShape(("has x List(Size)", "Run", "A Number", "B Number"))) is ("Sizes", "None", "Number")
+	Mentions.Declare(TypeShape(("has x List(Size)", "Run", "A Number", "B Number"))) is ("Sizes", TypeName.None, "Number")
 	for tokens
 		if index > 1 and tokens(index - 1) is "." and tokens(index - 2) is "outer"
 			value
@@ -99,8 +99,8 @@ Unmatch(names Texts, files Texts) Texts
 		if IsKnown(value, known) is false
 			value
 Names(files Texts) Texts
-	Mentions.Names(("./Math/Vector2.strict", "Math\\Size.strict")) is ("None", "Other", "Vector2", "Size")
-	mutable known = List(Mutable(Text)) + "None" + "Other"
+	Mentions.Names(("./Math/Vector2.strict", "Math\\Size.strict")) is (TypeName.None, "Other", "Vector2", "Size")
+	mutable known = List(Mutable(Text)) + TypeName.None + "Other"
 	for files
 		known.Add(ResolveCheck.TypeName(value.Replace("\\", "/")))
 	known

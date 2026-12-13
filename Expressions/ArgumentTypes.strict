@@ -95,6 +95,12 @@ constant Listing = ArgumentTypes(
 		Shapes
 	)
 )
+constant reassignment = "Reassignment"
+constant copies = " copies "
+constant got = " got "
+constant ofText = " of "
+constant parsable = "Parsable"
+constant dictionary = "Dictionary("
 Check(node Node, scope Scope, current Scope) Text
 	Sizing.Check(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
 	Sizing.Check(Listed, Counted, Counted).StartsWith("LogicalOperandIsAList")
@@ -121,8 +127,8 @@ ConstantAccess(node Node, scope Scope, current Scope) Text
 	Sizing.ConstantAccess(Node(NodeKind.Member, "Limit", Node(NodeKind.Type, "Count")), Scope("Count", "A"), Counted) is ""
 	isMember = node.Kind is in (NodeKind.Member, NodeKind.MethodCall) and node.children.Length > 0
 	first = isMember then node.children(0) else node
-	hasOuter = first.Kind is NodeKind.Member and first.children.Length > 0 and first.children(0).text is "outer"
-	isOuter = hasOuter and scope.TypeOf("outer") is ""
+	hasOuter = first.Kind is NodeKind.Member and first.children.Length > 0 and first.children(0).text is Implicit.Outer
+	isOuter = hasOuter and scope.TypeOf(Implicit.Outer) is ""
 	isDirect = first.Kind is NodeKind.Identifier and inference.ConstantOf(first.text, node.text) is not ""
 	declared = isOuter or isDirect then "" else scope.TypeOf(first.text)
 	isTypeName = first.Kind is "Type" or (declared is "" or declared is first.text) and inference.types.IsKnown(first.text)
@@ -159,7 +165,7 @@ Issue(call Node, scope Scope, current Scope) Text
 		return ""
 	target = isCall then inference.TypeOf(call.children(0), scope, current) else call.text
 	instance = isTyped then call.children(0).text else target
-	method = isCall then call.text else "from"
+	method = isCall then call.text else Implicit.From
 	compared = Compare(call, instance, method, Arguments(call, scope, current))
 	count = call.children.Length - (call.Kind is NodeKind.MethodCall then 1 else 0)
 	params = inference.types.ParametersOf(isCall then Owner(instance, call.text) else instance, method, count)
@@ -195,17 +201,17 @@ Copy(call Node, scope Scope, current Scope) Text
 	first = call.children.Length > start then call.children(start) else call
 	isValue = first is not call and Instantiation(inference.types).IsTypeName(first, scope) is false
 	isCopy = isValue and inference.types.BaseName(inference.TypeOf(first, scope, current)) is call.text
-	named = call.Kinds.Count("Reassignment")
+	named = call.Kinds.Count(reassignment)
 	if isCopy and named < call.children.Length - start - 1
 		members = inference.types.MembersOf(call.text)
 		matched = members.types.Index(inference.TypeOf(call.children(start + 1), scope, current))
 		slot = (matched >= 0 then matched else 1).Minimum(members.names.Length - 1)
 		guess = members.names(slot) + " = " + call.children(start + 1)
-		change = named > 0 then call.children(call.Kinds.Index("Reassignment")) to Text else guess
-		return "CopyChangesMustBeNamed: " + call + " copies " + first + ", name every change like " + change
+		change = named > 0 then call.children(call.Kinds.Index(reassignment)) to Text else guess
+		return "CopyChangesMustBeNamed: " + call + copies + first + ", name every change like " + change
 	if isCopy is false or call.children.Length - start > 1 or inference.types.MembersOf(call.text).names.Length < 2
 		return ""
-	"CopyWithoutChanges: " + call + " copies " + first + " without naming a changed member, use " + first + " itself"
+	"CopyWithoutChanges: " + call + copies + first + " without naming a changed member, use " + first + " itself"
 Compare(call Node, instance Text, method Text, arguments Texts) Text
 	Sizing.Compare(Grown, "Count", "Grow", List(Text) + "Count").StartsWith("ArgumentTypeMismatch: Count.Grow")
 	Sizing.Compare(Spread, "Count", "Spread", ("Area", "Size", "Size")) is "TooManyArguments: Count.Spread got 3 of 2"
@@ -215,24 +221,24 @@ Compare(call Node, instance Text, method Text, arguments Texts) Text
 	Logged.OwnCall(Made, Scope("self type", "Wrong"), Counted) is ""
 	Sizing.OwnCall(Node(NodeKind.Call, "Grow"), Owned, Methods(0)) is "ArgumentMissing: Count.Grow got 0 of 1"
 	inheriting.Compare(reparsing, "Settings", "Parsed", ("Text", "Number")).EndsWith("Parsed got a Number for a Texts")
-	Sizing.Mismatch(("Size", "Text"), ("Sizes", "Text")) is -1
+	Sizing.Mismatch(("Size", TypeName.Text), ("Sizes", TypeName.Text)) is -1
 	if inference.types.ParameterScope(Owner(instance, method)).Count(method) is not 1
 		return Overloads(inference.types).Unfit(call, instance, method, arguments)
 	types = Declare(instance, method)
 	at = Match(arguments, types, instance, method)
-	name = method is "from" then instance else instance + "." + method
-	fewest = method is "from" then 0 else BareCalls(inference).Fewest(Owner(instance, method), method)
+	name = method is Implicit.From then instance else instance + "." + method
+	fewest = method is Implicit.From then 0 else BareCalls(inference).Fewest(Owner(instance, method), method)
 	members = inference.types.MembersOf(instance).types
 	isBuilt = method is "from" and arguments.Length is 1 and members.Length is 1 and Mismatch(arguments, members) < 0
 	if at < 0 or isBuilt
 		return at < 0 then CountIssue(call, name, types, fewest) + RangeArguments.Issue(call, name, types) else ""
 	"ArgumentTypeMismatch: " + name + " got a " + arguments(at) + " for a " + types(at.Minimum(types.Length - 1))
 CountIssue(call Node, name Text, types Texts, fewest Number) Text
-	Logged.Compare(Made, "Wrong", "from", ("Logger", "Number")) is "TooManyArguments: Wrong got 2 of 1"
+	Logged.Compare(Made, "Wrong", Implicit.From, ("Logger", TypeName.Number)) is "TooManyArguments: Wrong got 2 of 1"
 	Sizing.CountIssue(depthCopies(1), "Area", List(Text) + "Size", 0) is ""
 	Logged.CountIssue(Made, "Wrong", "", 0) is ""
 	Couples.CountIssue(Instantiation.Mixed, "Couple", List(Text), 0) is ""
-	Sizing.CountIssue(Created, "Count", ("Size", "Number"), 0) is ""
+	Sizing.CountIssue(Created, "Count", ("Size", TypeName.Number), 0) is ""
 	Sizing.CountIssue(Spread, "Count.Spread", List(Text) + "Areas", 0) is ""
 	Sizing.CountIssue(Grown, "Count.Grow", ("Area", "Size"), 2) is "ArgumentMissing: Count.Grow got 1 of 2"
 	Listing.CountIssue(Spread, "Count.Models", ("Area", "Size"), 0) is "TooManyArguments: Count.Models got 3 of 2"
@@ -245,12 +251,12 @@ CountIssue(call Node, name Text, types Texts, fewest Number) Text
 	if IsListed(types) or "" is in types or isGeneric and name.IndexOf(".") < 0
 		return ""
 	if given < fewest
-		return "ArgumentMissing: " + name + " got " + given + " of " + fewest
-	given <= types.Length then "" else "TooManyArguments: " + name + " got " + given + " of " + types.Length
+		return "ArgumentMissing: " + name + got + given + ofText + fewest
+	given <= types.Length then "" else "TooManyArguments: " + name + got + given + ofText + types.Length
 Owner(instance Text, method Text, depth = 3) Text
-	inheriting.Owner("Settings", "Parsed") is "Any"
-	inheriting.Owner("Text", "Parsed") is "Text"
-	inheriting.Owner("Settings", "from") is "Settings"
+	inheriting.Owner("Settings", "Parsed") is TypeName.Any
+	inheriting.Owner(TypeName.Text, "Parsed") is TypeName.Text
+	inheriting.Owner("Settings", Implicit.From) is "Settings"
 	inheriting.Owner("Settings", "to") is "Settings"
 	inheriting.Compare(Parsing, "Settings", "Parsed", List(Text) + "Number").EndsWith(".Parsed got a Number for a Texts")
 	Sizing.Owner("Count", "Grow") is "Count"
@@ -260,68 +266,68 @@ Owner(instance Text, method Text, depth = 3) Text
 	types = inference.types
 	isOwn = types.ParameterScope(instance).Count(method) > 0 or types.MethodsOf(instance).TypeOf(method) is not ""
 	if isOwn or types.Inherit(instance, method) is not ""
-		inherited = method is in ("Parsed", "Usage") and types.MethodsOf("Parsable").TypeOf(method) is not ""
-		return isOwn then instance else (inherited then "Parsable" else "Any")
+		inherited = method is in ("Parsed", "Usage") and types.MethodsOf(parsable).TypeOf(method) is not ""
+		return isOwn then instance else (inherited then parsable else TypeName.Any)
 	holder = depth is 0 then "" else types.Holder(instance, method, depth)
 	holder is "" then instance else Owner(types.MembersOf(instance).TypeOf(holder), method, depth - 1)
 Declare(instance Text, method Text) Texts
 	Sizing.Declare("Count", "Grow") is ("Area")
-	Sizing.Declare("Size", "from") is ("Number")
+	Sizing.Declare("Size", Implicit.From) is (TypeName.Number)
 	Sizing.Declare("Size", "IsNearlyEqual") is ("Size")
-	Couples.Declare("Couple", "from").Length is 0
+	Couples.Declare("Couple", Implicit.From).Length is 0
 	Sizing.Declare("Size", "Missing") is ("") and Couples.Declare("Couple", "Missing") is ("")
 	ArgumentTypes(FileCheck.Counting.inference).Declare("Count", "Increment") is ("")
-	ArgumentTypes(TypeInference(Overloads.Presets, Shapes)).Declare("Presets", "Preset") is ("Number")
-	Listing.Declare("List(Mutable(Number))", "Add") is ("Number")
+	ArgumentTypes(TypeInference(Overloads.Presets, Shapes)).Declare("Presets", "Preset") is (TypeName.Number)
+	Listing.Declare("List(Mutable(Number))", "Add") is (TypeName.Number)
 	TextJoins.Checking.Compare(TextJoins.Parse(12), "Mutable", "from", ("Number", "Number")).StartsWith("TooManyArguments")
 	parameters = inference.types.ParameterScope(Owner(instance, method))
-	if method is "from" and "Generic" is in inference.types.MembersOf(instance).types
-		return inference.types.MembersOf(instance).types.Length is 1 then ("Any") else List(Text)
+	if method is Implicit.From and TypeName.Generic is in inference.types.MembersOf(instance).types
+		return inference.types.MembersOf(instance).types.Length is 1 then (TypeName.Any) else List(Text)
 	declared = parameters.TypeOf(method + " types")
 	isNone = declared is "" and parameters.TypeOf(method) is ""
 	if method is "IsNearlyEqual" and isNone
 		return List(Text) + instance
-	none = IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3)) then ("Number") else ("")
-	if declared is not "" or method is not "from"
+	none = IsListed(List(Text) + inference.types.ResolvedType(instance, method, 3)) then (TypeName.Number) else ("")
+	if declared is not "" or method is not Implicit.From
 		found = isNone then none else declared is "" then declared.Split(",") else inference.types.ParameterNames(declared)
 		return ListFits(inference.types).ReplaceGeneric(instance, found)
-	for parameters.TypeOf("from").Split(",")
+	for parameters.TypeOf(Implicit.From).Split(",")
 		inference.types.MembersOf(instance).TypeOf(value)
 Match(arguments Texts, types Texts, instance Text, method Text) Number
-	Sizing.Match(List(Text) + "Number", List(Text) + "Text", "Letter", "Grow") is 0
-	Sizing.Match(List(Text) + "Number", List(Text) + "Text", "Letter", "from") is -1
-	Sizing.Match(List(Text) + "Text", List(Text) + "Text", "Letter", "from") is -1
-	Sizing.Match(List(Text) + "Text", List(Text) + "Size", "Count", "from") is 0
-	Sizing.Match(("Text", "Number"), ("Number", "Text"), "Letter", "from") is 0
+	Sizing.Match(List(Text) + TypeName.Number, List(Text) + TypeName.Text, "Letter", "Grow") is 0
+	Sizing.Match(List(Text) + TypeName.Number, List(Text) + TypeName.Text, "Letter", Implicit.From) is -1
+	Sizing.Match(List(Text) + TypeName.Text, List(Text) + TypeName.Text, "Letter", Implicit.From) is -1
+	Sizing.Match(List(Text) + TypeName.Text, List(Text) + "Size", "Count", Implicit.From) is 0
+	Sizing.Match((TypeName.Text, TypeName.Number), (TypeName.Number, TypeName.Text), "Letter", Implicit.From) is 0
 	Sizing.Issue(Parser(Tokenizer("Size(count)").Tokens).Parse, Counted, Counted) is ""
-	Odd.IsMismatch("Word", "Empty") is false and Odd.IsBaseMismatch("Text", "Empty") is false
-	Couples.IsMismatch("Text", "Texts") is false and Couples.IsBaseMismatch("Text", "Texts") is false
+	Odd.IsMismatch("Word", "Empty") is false and Odd.IsBaseMismatch(TypeName.Text, "Empty") is false
+	Couples.IsMismatch(TypeName.Text, "Texts") is false and Couples.IsBaseMismatch(TypeName.Text, "Texts") is false
 	Sizing.IsMismatch("Count", "Character") is false
-	Listing.Match(List(Text) + "Character", List(Text) + "Number", "List(Mutable(Number))", "Add") is 0
+	Listing.Match(List(Text) + "Character", List(Text) + TypeName.Number, "List(Mutable(Number))", "Add") is 0
 	members = inference.types.MembersOf(instance).types
 	isMemberCall = (arguments - members).Length is 0 and Mismatch(arguments, members) < 0
-	method is "from" and isMemberCall then Number.NotFound else Mismatch(arguments, types)
+	method is Implicit.From and isMemberCall then Number.NotFound else Mismatch(arguments, types)
 Arguments(call Node, scope Scope, current Scope) Texts
 	Sizing.Compare(Grown, "Count", "Missing", List(Text) + "Count") is ""
-	Sizing.IsBaseMismatch("Number", "Count") is false
-	Sizing.IsBaseMismatch("Text", "Xyz") is false
-	Sizing.IsBaseMismatch("Count", "Number") is false
+	Sizing.IsBaseMismatch(TypeName.Number, "Count") is false
+	Sizing.IsBaseMismatch(TypeName.Text, "Xyz") is false
+	Sizing.IsBaseMismatch("Count", TypeName.Number) is false
 	Sizing.IsMismatch("Size", "Size") is false
 	Sizing.IsMismatch("Count", "Xyz") is false
 	Sizing.Arguments(Parser(Tokenizer("count.Grow(area)").Tokens).Parse, Counted, Counted) is ("Area")
-	Odd.IsMismatch("Character", "Word") is false and Odd.IsMismatch("Empty", "Number") is false
-	Odd.IsBaseMismatch("Text", "Character") is false and Odd.IsBaseMismatch("Text", "Word") is false
+	Odd.IsMismatch("Character", "Word") is false and Odd.IsMismatch("Empty", TypeName.Number) is false
+	Odd.IsBaseMismatch(TypeName.Text, "Character") is false and Odd.IsBaseMismatch(TypeName.Text, "Word") is false
 	for Range(call.Kind is NodeKind.MethodCall then 1 else 0, call.children.Length)
 		inference.TypeOf(call.children(value), scope, current)
 Mismatch(arguments Texts, types Texts) Number
 	Sizing.Mismatch(("Area", "Count"), List(Text) + "Area") is -1
 	Sizing.Mismatch(("Area", "Count"), ("Area", "Area")) is 1
 	Sizing.Mismatch(List(Text) + "Area", List(Text) + "Area") is -1
-	Sizing.Mismatch(("Text", "Text"), ("Sizes", "Text")) is 0
-	Sizing.Mismatch(("Text", "Text"), ("Texts", "Text")) is -1
+	Sizing.Mismatch((TypeName.Text, TypeName.Text), ("Sizes", TypeName.Text)) is 0
+	Sizing.Mismatch((TypeName.Text, TypeName.Text), ("Texts", TypeName.Text)) is -1
 	Sizing.Mismatch(("Area", "Count"), List(Text) + "Areas") is 1
 	Sizing.Mismatch(("Area", "Area"), List(Text) + "Areas") is -1
-	Listing.IsMismatch("Count", "Counts") is false and Listing.IsBaseMismatch("Text", "Texts") is false
+	Listing.IsMismatch("Count", "Counts") is false and Listing.IsBaseMismatch(TypeName.Text, "Texts") is false
 	Scaling.Issue(Node(NodeKind.MethodCall, "Scaled", Overloads.Rescaled.children(0)), scalers, scalers) is ""
 	Sizing.Mismatch(List(Text) + "Count", List(Text) + "Areas") is -1
 	isSpread = IsListed(types) and arguments.Length > 1
@@ -332,10 +338,10 @@ Mismatch(arguments Texts, types Texts) Number
 			return index
 	Number.NotFound
 IsWrongElement(argument Text, parameter Text) Boolean
-	Sizing.IsWrongElement("Text", "Pair(Size)") is false and Sizing.IsWrongElement("Text", "List(Size)")
-	Sizing.IsWrongElement("Text", "Sizes")
-	Sizing.IsWrongElement("Number", "Sizes") is false
-	Sizing.IsWrongElement("Text", "Texts") is false
+	Sizing.IsWrongElement(TypeName.Text, "Pair(Size)") is false and Sizing.IsWrongElement(TypeName.Text, "List(Size)")
+	Sizing.IsWrongElement(TypeName.Text, "Sizes")
+	Sizing.IsWrongElement(TypeName.Number, "Sizes") is false
+	Sizing.IsWrongElement(TypeName.Text, "Texts") is false
 	Sizing.IsWrongElement("Sizes", "Sizes") is false
 	Sizing.IsWrongElement("Texts", "Numbers") and Sizing.IsWrongElement("Numbers", "Texts") is false
 	Sizing.IsWrongElement("Numbers", "Sizes") is false and Sizing.IsWrongElement("List(Texts)", "Numbers") is false
@@ -344,18 +350,18 @@ IsWrongElement(argument Text, parameter Text) Boolean
 	Sizing.IsWrongElement("Dictionary(Text, Text)", "List(Dictionary(Text, Text))") is false
 	elements = ListFits(inference.types).Elements(parameter)
 	listed = ListFits(inference.types).Elements(argument)
-	compared = listed.Length is not 1 or "Text" is in elements then argument else listed(0)
-	isMap = argument.StartsWith("Dictionary(") and elements.Length is 1
-	isKept = isMap and (elements(0) is "Generic" or elements(0).StartsWith("Dictionary("))
+	compared = listed.Length is not 1 or TypeName.Text is in elements then argument else listed(0)
+	isMap = argument.StartsWith(dictionary) and elements.Length is 1
+	isKept = isMap and (elements(0) is TypeName.Generic or elements(0).StartsWith(dictionary))
 	isMap and isKept is false or IsScalar(compared) and elements.Length is 1 and IsMismatch(compared, elements(0))
 IsMismatch(argument Text, parameter Text) Boolean
-	Sizing.IsMismatch("Count", "Area") and Sizing.IsMismatch("Text", "Size")
-	Sizing.IsMismatch("Area", "Size") is false and Sizing.IsMismatch("Number", "Area") is false
-	Sizing.IsMismatch("Area", "Area") is false and Generics.IsMismatch("Range", "Generic") is false
-	Sizing.IsMismatch("Count", "Boolean") and Sizing.IsMismatch("Count", "Number") is false
+	Sizing.IsMismatch("Count", "Area") and Sizing.IsMismatch(TypeName.Text, "Size")
+	Sizing.IsMismatch("Area", "Size") is false and Sizing.IsMismatch(TypeName.Number, "Area") is false
+	Sizing.IsMismatch("Area", "Area") is false and Generics.IsMismatch("Range", TypeName.Generic) is false
+	Sizing.IsMismatch("Count", TypeName.Boolean) and Sizing.IsMismatch("Count", TypeName.Number) is false
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Plain", "Checker")
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Mock", "Checker") is false
-	isAny = parameter is in ("Generic", "Any")
+	isAny = parameter is in (TypeName.Generic, TypeName.Any)
 	types = inference.types
 	isUser = (Instantiation.IsBaseName(argument) or isAny) is false and types.IsKnown(argument)
 	members = types.MembersOf(argument)
@@ -366,26 +372,26 @@ IsMismatch(argument Text, parameter Text) Boolean
 	isChecked = isUser and isShaped and argument is not parameter
 	IsBaseMismatch(argument, parameter) or isChecked and parameter is not in members.types
 IsBaseMismatch(argument Text, parameter Text) Boolean
-	Sizing.IsBaseMismatch("Text", "Count")
-	Sizing.IsBaseMismatch("Number", "Size") is false
-	Sizing.IsBaseMismatch("Text", "Text") is false
-	Sizing.IsBaseMismatch("Text", "Number") and Sizing.IsBaseMismatch("Number", "Text")
-	Sizing.IsBaseMismatch("Boolean", "Number") and Sizing.IsBaseMismatch("Numbers", "Number")
-	Logged.IsBaseMismatch("Number", "Logger")
+	Sizing.IsBaseMismatch(TypeName.Text, "Count")
+	Sizing.IsBaseMismatch(TypeName.Number, "Size") is false
+	Sizing.IsBaseMismatch(TypeName.Text, TypeName.Text) is false
+	Sizing.IsBaseMismatch(TypeName.Text, TypeName.Number) and Sizing.IsBaseMismatch(TypeName.Number, TypeName.Text)
+	Sizing.IsBaseMismatch(TypeName.Boolean, TypeName.Number) and Sizing.IsBaseMismatch("Numbers", TypeName.Number)
+	Logged.IsBaseMismatch(TypeName.Number, "Logger")
 	Sizing.IsBaseMismatch("Numbers", "Area") and Sizing.IsBaseMismatch("List(Size)", "Area")
 	ArgumentTypes(TypeInference(DefaultInstance.Bags, Shapes)).IsBaseMismatch("Texts", "Bag") is false
-	Listing.IsBaseMismatch("Character", "Number") and Listing.IsBaseMismatch("Character", "Text") is false
+	Listing.IsBaseMismatch("Character", TypeName.Number) and Listing.IsBaseMismatch("Character", TypeName.Text) is false
 	types = inference.types
 	hasMembers = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
 	isComposite = hasMembers and Instantiation.IsBaseName(parameter) is false
 	isScalar = IsScalar(parameter) and argument is not parameter and (IsScalar(argument) or types.IsPlural(argument))
-	isChar = argument is "Character" and parameter is in ("Boolean", "Number")
-	isUnnumbered = argument is "Number" and "Number" is not in types.MembersOf(parameter).types
+	isChar = argument is "Character" and parameter is in (TypeName.Boolean, TypeName.Number)
+	isUnnumbered = argument is TypeName.Number and TypeName.Number is not in types.MembersOf(parameter).types
 	isUnlisted = ListFits(types).IsList(argument) and ListFits(types).IsHeld(argument, parameter) is false
-	isUnheld = argument is "Text" and types.ValueOf(parameter) is not "Text" or isUnnumbered or isUnlisted
+	isUnheld = argument is TypeName.Text and types.ValueOf(parameter) is not TypeName.Text or isUnnumbered or isUnlisted
 	isScalar or isChar or isComposite and isUnheld
 IsListed(types Texts) Boolean
-	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + "Generic")
+	Sizing.IsListed(List(Text) + "Areas") and Sizing.IsListed(List(Text) + TypeName.Generic)
 	Sizing.IsListed(List(Text) + "Area") is false and Sizing.IsListed(("Areas", "Area")) is false
 	Sizing.Copy(Copies(1), Counted, Counted) is "" and Sizing.Copy(Copies(2), Counted, Counted) is ""
 	Sizing.Copy(Copies(3), Counted, Counted) is ""
@@ -393,16 +399,16 @@ IsListed(types Texts) Boolean
 	Sizing.ConstantAccess(Node(NodeKind.Member, "Limit"), Counted, Counted) is ""
 	Sizing.ConstantAccess(Node("Value", "count"), Counted, Counted) is ""
 	Sizing.Issue(Parser(Tokenizer("Xyz(xyz, size, a = 1)").Tokens).Parse, Counted.With("xyz", "Xyz"), Counted) is ""
-	types.Length is 1 and inference.types.BaseName(types.First) is in ("List", "Generic", "Generics")
+	types.Length is 1 and inference.types.BaseName(types.First) is in ("List", TypeName.Generic, "Generics")
 IsScalar(type Text) Boolean
-	Sizing.IsScalar("Boolean")
+	Sizing.IsScalar(TypeName.Boolean)
 	Sizing.IsScalar("Count") is false
-	Erring.IsMismatch("Error", "Number") is false
+	Erring.IsMismatch("Error", TypeName.Number) is false
 	Sizing.IsWrongElement("Count", "Areas") is false
 	Sizing.IsMismatch("Xyz", "Area") is false
 	Sizing.IsBaseMismatch("Count", "Area") is false
-	Sizing.IsBaseMismatch("Text", "Area")
-	Odd.CountIssue(Made, "Pair", List(Text) + "Number", 0) is ""
+	Sizing.IsBaseMismatch(TypeName.Text, "Area")
+	Odd.CountIssue(Made, "Pair", List(Text) + TypeName.Number, 0) is ""
 	Sizing.Issue(Node(NodeKind.MethodCall, "Area", Copies(0).children), Counted, Counted).StartsWith("Copy") is false
 	Sizing.Copy(Parser(Tokenizer("Area(area)").Tokens).Parse, Counted, Counted).Split(" ")(2) is "copies"
-	type is in ("Boolean", "Number", "Text")
+	type is in (TypeName.Boolean, TypeName.Number, TypeName.Text)

@@ -1,7 +1,8 @@
+constant equals = " = "
 IsUnspaced(line Text) Boolean
 	IsUnspaced("constant Value =\" a\"")
 	IsUnspaced("constant Value = \" a\"") is false
 	IsUnspaced("has width Number with value >= 0") is false
 	IsUnspaced("constant Looked =Parsed(\"a = 5\")")
 	tokens = Tokenizer(line).Tokens
-	line.Split(" = ").Length - Text.Combine(tokens, "").Split(" = ").Length < tokens.Count("=")
+	line.Split(equals).Length - Text.Combine(tokens, "").Split(equals).Length < tokens.Count("=")

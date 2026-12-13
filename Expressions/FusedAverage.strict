@@ -3,6 +3,8 @@ has name Text
 constant Ones = FusedAverage(Fusion.Averaging, "Ones")
 constant Grays = FusedAverage(Fusion.Coloring, "Grays")
 constant Assigning = FusedAverage(Fusion(("Ones(count Number) Numbers", "\tReady", "\tone = 1", "\tfor count", "\t\tone")), "Ones")
+constant sum = "Sum"
+constant fused = "fused"
 Lines Texts
 	Ones.Lines.Last is "\tfusedSum / fusedCount"
 	Grays.Lines(6) is "\tfor count"
@@ -17,8 +19,8 @@ Element Text
 	Grays.Element is "Color"
 	fusion.Element(fusion.lines(fusion.Header(name)))
 Members Texts
-	Ones.Members is ("Sum")
-	Element is "Number" then List(Text) + "Sum" else fusion.MemberScope(Element).names
+	Ones.Members is (sum)
+	Element is TypeName.Number then List(Text) + sum else fusion.MemberScope(Element).names
 Signature Texts
 	Grays.Signature(0) is "GraysAveraged(count Number) Color"
 	Grays.Signature(2) is "\tmutable fusedRed = 0"
@@ -33,18 +35,18 @@ Accumulate(tabs Text) Texts
 	Grays.Accumulate("\t").First is "\tfusedRed = fusedRed + fused.Red"
 	mutable result = List(Mutable(Text))
 	for Members
-		result.Add(tabs + "fused" + value + " = fused" + value + " + fused" + (value is "Sum" then "" else "." + value))
+		result.Add(tabs + fused + value + " = fused" + value + " + fused" + (value is sum then "" else "." + value))
 	result + (tabs + "fusedCount = fusedCount + 1")
 Result Text
 	Ones.Result is "\tfusedSum / fusedCount"
 	Grays.Result.StartsWith("\tColor(Byte(fusedRed / fusedCount), Byte(fusedGreen / fusedCount), ")
-	if Element is "Number"
+	if Element is TypeName.Number
 		return "\tfusedSum / fusedCount"
 	types = fusion.MemberScope(Element).types
 	mutable averages = List(Mutable(Text))
 	for Members
-		average = "fused" + value + " / fusedCount"
-		averages.Add(types(index) is "Number" then average else types(index) + "(" + average + ")")
+		average = fused + value + " / fusedCount"
+		averages.Add(types(index) is TypeName.Number then average else types(index) + "(" + average + ")")
 	"\t" + Element + "(" + Text.Combine(averages) + ")"
 Statements(ending Number) Number
 	Ones.Statements(6) is 4 and Assigning.Statements(5) is 2

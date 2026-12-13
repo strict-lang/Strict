@@ -4,6 +4,8 @@ constant Depth = 8
 constant Outside = CodeTree("obj/output/Missing")
 constant Ignored = "Examples/ProjectRule/Debug"
 constant Shadowed = "obj/output/Shadowed"
+constant gitFolder = "/.git"
+constant objFolder = "/obj"
 Folders Texts slow
 	CodeTree("./Math").Folders is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in CodeTree("./Examples").Folders and "." is in CodeTree(".").Folders
@@ -37,7 +39,7 @@ Rules Text slow
 	CodeTree(Directory.Temporary).Rules is ""
 	mutable root = folder
 	for Depth
-		if Directory.Exists(root + "/.git") or File(root + "/.git").Exists
+		if Directory.Exists(root + gitFolder) or File(root + gitFolder).Exists
 			return root + "/.gitignore"
 		root = root + "/.."
 	""
@@ -50,8 +52,8 @@ Recall(stamp Text) Texts slow
 	lines.Length > 0 and lines.First is stamp then lines.Slice(1, lines.Length - 1) else List(Text)
 Remember(stamp Text, seen Texts) slow
 	CodeTree("obj/output").Remember("a 1", ("+.", "-B")) is not Error
-	if Directory.Exists(folder + "/obj") is false
-		Directory.Create(folder + "/obj")
+	if Directory.Exists(folder + objFolder) is false
+		Directory.Create(folder + objFolder)
 	File(folder + Kept).Write(List(Text) + stamp + seen)
 Seen(candidates Texts, known Texts, isPlain = false) Texts slow
 	Outside.Seen(List(Text), List(Text)).Length is 0

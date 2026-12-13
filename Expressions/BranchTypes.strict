@@ -97,12 +97,12 @@ IsSplit(first Text, second Text) Boolean
 	isArgued = first.IndexOf("(") > 0 and second.IndexOf("(") > 0
 	isOpen and isArgued and first is not second and types.BaseName(first) is types.BaseName(second)
 Then(branch Node, scope Scope, current Scope) Text
-	Sizing.Then(Handed.children(0), Counted, Counted) is "Error"
+	Sizing.Then(Handed.children(0), Counted, Counted) is TypeName.Error
 	Sizing.Then(Mixed.children(0), Counted, Counted) is "Count"
 	Sizing.Issue(Sized, Counted, Counted).EndsWith("gives a Size or a Area")
 	Sizing.Issue(Areas, Counted, Counted).EndsWith("gives a Area or a Size")
 	erred.Issue(elseFailed, Failed, Failed) is "" and erred.Issue(thenFailed, Failed, Failed) is ""
-	IsHanded(branch) then "Error" else inference.TypeOf(branch.children(1), scope, current)
+	IsHanded(branch) then TypeName.Error else inference.TypeOf(branch.children(1), scope, current)
 IsHanded(branch Node) Boolean
 	Sizing.IsHanded(Handed.children(0))
 	Sizing.IsHanded(Other.children(0)) is false

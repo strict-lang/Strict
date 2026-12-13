@@ -1,0 +1,5 @@
+constant From = "from"
+constant Index = "index"
+constant Outer = "outer"
+constant SelfType = "self type"
+constant Value = "value"

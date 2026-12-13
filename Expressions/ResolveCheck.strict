@@ -29,6 +29,7 @@ constant traitScope = Scope((" trait", "Go"), ("true", "a"))
 constant NoScopes = (KnownTypes.NoMembers, KnownTypes.NoMembers)
 constant twoTraits = (overloadShapes(0), overloadShapes(0))
 constant Traits = KnownTypes(("W", "V"), NoScopes, NoScopes, (traitScope, traitScope))
+constant strictFiles = "*.strict"
 Resolve(path Text, inference TypeInference, judged = 0) Texts
 	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict", "Text.strict"))).Length is 0
 	lines = File(path).ReadLines
@@ -82,9 +83,9 @@ IsCode(name Text, path Text) Boolean
 	(ResolveCheck.IsCode("obj", "./obj") or ResolveCheck.IsCode(".git", "./.git")) is false
 	Tracking.IsNamed(name) and Tracking.IsData(name, path) is false
 AllFiles(root Text) Texts
-	mutable files = Directory.Files(root, "*.strict")
+	mutable files = Directory.Files(root, strictFiles)
 	for Directory.Directories(root)
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	files
 Overload(types KnownTypes, shapes List(TypeShape), shape TypeShape, scope Scope) Scope
 	ResolveCheck.Overload(Counting.types, List(TypeShape), TypeShape("has a"), KnownTypes.NoMembers).names.Length is 0

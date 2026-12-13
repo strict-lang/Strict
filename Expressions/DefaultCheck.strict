@@ -34,6 +34,9 @@ constant unlocated = Paired.Replace("A:line 1: ", "")
 constant mistyped = "DefaultTypeMismatch: c Checker got a Plain, which has no Checker"
 constant Named = ("has pair Couple(Text, Number)", "has name Text", "has first Generic", "has items Generics", "has other Couple(first, Generic)")
 constant Typed = Named + ("constant Pair = Couple", "Swapped Couple", "\tCouple(1, 2)")
+constant letText = "let"
+constant loopNameMustNot = "LoopNameMustNotBeDeclared: "
+constant constantText = "constant "
 CheckSupport(path Text, lines Texts) Texts
 	coupled.CheckSupport("A", List(Text) + "has pair Couple").Length is 1
 	Counting.CheckSupport("A.strict", Moving).First is "A.strict:line 1: CannotUseKeywordsAsName: from"
@@ -52,16 +55,16 @@ HasCheckedMembers(typeName Text) Boolean
 	Keeping.HasCheckedMembers("Couple") is false
 	members = inference.types.MembersOf(typeName)
 	for members.types
-		if "Generic" is in inference.types.MembersOf(value).types
+		if TypeName.Generic is in inference.types.MembersOf(value).types
 			return true
-	"value" is in members.names
+	Implicit.Value is in members.names
 OpenMembers(path Text, lines Texts) Texts
 	coupled.OpenMembers("A", List(Text) + "has pair Couple").First is Paired
 	coupled.OpenMembers("A", ("has name Text", "has couple")).First is recoupled
 	coupled.OpenMembers("A", Typed).Length is 0
 	shape = TypeShape(lines)
 	for lines
-		isMember = shape.IsMemberLine(value) and value.StartsWith("constant ") is false
+		isMember = shape.IsMemberLine(value) and value.StartsWith(constantText) is false
 		issue = isMember then CheckName(HeaderTokens(Tokenizer(value).Tokens)) else ""
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
@@ -71,8 +74,8 @@ CheckName(member HeaderTokens) Text
 	type = inference.types.BaseName(member.DeclaredType(1))
 	mutable types = List(Mutable(Text))
 	for inference.types.MembersOf(type).types
-		if value is "Generic"
-			types.Add("Number")
+		if value is TypeName.Generic
+			types.Add(TypeName.Number)
 	named = member.tokens(0) + " " + member.MemberName + " " + type + "(" + Text.Combine(types, ", ") + ")"
 	hint = ", name the type of each Generic member of " + type + " like " + named
 	isNamed = types.Length is 0 or Text.Combine(member.tokens, " ").IndexOf(type + " (") > 0
@@ -84,7 +87,7 @@ ValueMembers(path Text, lines Texts) Texts
 	Counting.ValueMembers("A", ("Run", "\tlet value = 1")).Length is 0
 	shape = TypeShape(lines)
 	for lines
-		if shape.IsMemberLine(value) and HeaderTokens(Tokenizer(value).Tokens).MemberName is "value"
+		if shape.IsMemberLine(value) and HeaderTokens(Tokenizer(value).Tokens).MemberName is Implicit.Value
 			ResolveCheck.Locate(path, index + 1, "MemberMustNotBeNamedValue: value, value is the instance in every method")
 LoopNames(path Text, lines Texts) Texts
 	Counting.LoopNames("A.strict", Moving).Length is 0
@@ -96,9 +99,9 @@ LoopNames(path Text, lines Texts) Texts
 	for lines
 		tokens = Tokenizer(value.Trim).Tokens
 		if IsDeclared(value)
-			declared = tokens(0) is in ("let", Keyword.Mutable, Keyword.Constant) then tokens(1) else tokens(0)
+			declared = tokens(0) is in (letText, Keyword.Mutable, Keyword.Constant) then tokens(1) else tokens(0)
 			if IsLoopName(declared, lines, index)
-				ResolveCheck.Locate(path, index + 1, "LoopNameMustNotBeDeclared: " + declared)
+				ResolveCheck.Locate(path, index + 1, loopNameMustNot + declared)
 IsDeclared(line Text) Boolean
 	DefaultCheck.IsDeclared("\tmutable outer = 1")
 	(DefaultCheck.IsDeclared("constant outer = 1") or DefaultCheck.IsDeclared("\tlet")) is false
@@ -106,10 +109,10 @@ IsDeclared(line Text) Boolean
 	Counting.IsConstant(Node(NodeKind.Index, "List")) is false
 	Counting.IsConstant(Parser(Tokenizer("Number(1)").Tokens).Parse)
 	tokens = Tokenizer(line.Trim).Tokens
-	line.StartsWith("\t") and tokens.Length > 1 and (tokens(0) is in ("let", "mutable", "constant") or tokens(1) is "=")
+	line.StartsWith("\t") and tokens.Length > 1 and (tokens(0) is in (letText, "mutable", "constant") or tokens(1) is "=")
 IsLoopName(name Text, lines Texts, position Number) Boolean
 	DefaultCheck.IsLoopName("outer", ("Run", "\tlet outer = 1"), 1)
-	DefaultCheck.IsLoopName("value", ("Twice(value Number) Number", "\tvalue * 2"), 0) is false
+	DefaultCheck.IsLoopName(Implicit.Value, ("Twice(value Number) Number", "\tvalue * 2"), 0) is false
 	DefaultCheck.IsLoopName("index", Countdown, 1)
 	DefaultCheck.IsLoopName("other", Countdown, 1) is false
 	DefaultCheck.HasLoop(Methods, 3) and DefaultCheck.HasLoop(Methods, 5) is false
@@ -150,7 +153,7 @@ LoopParameters(path Text, lines Texts) Texts
 		if TypeShape(lines).IsMethodHeader(value) and HasLoop(lines, index)
 			for HeaderTokens(Tokenizer(value).Tokens).ParameterNames
 				if value is in loopVariables
-					issues.Add(ResolveCheck.Locate(path, line, "LoopNameMustNotBeDeclared: " + value))
+					issues.Add(ResolveCheck.Locate(path, line, loopNameMustNot + value))
 	issues
 CheckDefaults(path Text, lines Texts) Texts
 	Counting.CheckSupport("A.strict", Sized).First.StartsWith("A.strict:line 1: UnsupportedDefault: size, ")
@@ -160,7 +163,7 @@ CheckDefaults(path Text, lines Texts) Texts
 	shape = TypeShape(lines)
 	for lines
 		tokens = Tokenizer(value).Tokens
-		isDefault = shape.IsMemberLine(value) and value.StartsWith("constant ") is false and tokens.Index("=") > 0
+		isDefault = shape.IsMemberLine(value) and value.StartsWith(constantText) is false and tokens.Index("=") > 0
 		issue = isDefault then Issue(tokens) + Defaults(lines).CheckTyped(tokens) else ""
 		if issue is not ""
 			ResolveCheck.Locate(path, index + 1, issue)
@@ -221,7 +224,7 @@ IsWrapper(call Node) Boolean
 	Measuring.IsWrapper(Parser(Tokenizer("F(1)").Tokens).Parse)
 	Counting.IsWrapper(Parser(Tokenizer("Number(List(Number), 1)").Tokens).Parse) is false
 	Counting.IsWrapper(Parser(Tokenizer("Text(other)").Tokens).Parse) is false
-	isBase = call.text is in ("Number", "Text", "Boolean")
+	isBase = call.text is in (TypeName.Number, "Text", "Boolean")
 	isNested = call.children.Length is 1 and call.children(0).Kind is NodeKind.Call and IsConstant(call.children(0))
 	isConstant = Node(NodeKind.List, "", call.children).IsLiteral or isNested
 	(isBase or inference.types.MembersOf(call.text).names.Length is 1) and isConstant

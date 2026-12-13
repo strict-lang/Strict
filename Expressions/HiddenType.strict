@@ -23,13 +23,14 @@ constant Composed = HiddenType(TypeInference(KnownTypes.Nested, (KnownTypes.NoMe
 constant Sized = Parser(Tokenizer("g.Size").Tokens).Parse
 constant lengthed = Parser(Tokenizer("g.Length").Tokens).Parse
 constant Held = Scope(List(Text) + "g", List(Text) + "G")
+constant useOuter = ", use outer."
 Issue(call Node, scope Scope, current Scope) Text
 	Counting.Issue(Created, Valued, Owning) is ""
 	Counting.Issue(Created, Valued, FileCheck.Counted) is ""
 	Constants.Issue(Created, Valued, Owning) is ""
 	Counting.Issue(ConstantCalls.ThreeArgs, Valued, Owning).StartsWith("MethodNotFound: Count.Count")
 	Counting.Issue(outerCount, Valued, Owning) is ""
-	owner = scope.TypeOf("self type")
+	owner = scope.TypeOf(Implicit.SelfType)
 	count = call.children.Length
 	isHiding = call.Kind is NodeKind.Call and IsMethod(call.text, scope, current)
 	isMatched = isHiding and inference.types.ParametersOf(owner, call.text, count).Length >= count
@@ -50,7 +51,7 @@ Ambiguous(call Node, scope Scope, current Scope) Text
 	isTyped = isMember and (calls.IsTypeReceiver(call, scope, current) or calls.HasAccess(first, call.text) is false)
 	if isMember is false or isTyped or IsMethod(first, scope, current) is false
 		return ""
-	tip = ", use outer." + first + " for the type or value." + first + " for the method"
+	tip = useOuter + first + " for the type or value." + first + " for the method"
 	"AmbiguousName: " + first + " is a method and a type" + tip
 FindForwarded(call Node, scope Scope, current Scope) Text
 	Holding.FindForwarded(Sized, Held, Held).StartsWith("MemberMethodMustBeWritten: G.Size is a method of member inner")
@@ -85,9 +86,9 @@ OuterType(call Node, scope Scope) Text
 	if call.Kind is not in (NodeKind.Member, NodeKind.MethodCall)
 		return ""
 	first = call.children(0)
-	if first.text is not "outer"
+	if first.text is not Implicit.Outer
 		return OuterType(first, scope)
-	"outer" is in scope.names and inference.types.IsKnown(call.text) then call.text else ""
+	Implicit.Outer is in scope.names and inference.types.IsKnown(call.text) then call.text else ""
 IsMethod(name Text, scope Scope, current Scope) Boolean
 	Counting.IsMethod("Count", Valued, Owning)
 	Constants.IsMethod("Count", Valued, Owning) is false
@@ -97,7 +98,7 @@ IsMethod(name Text, scope Scope, current Scope) Boolean
 	Counting.Ambiguous(twiced, Valued, Owning).EndsWith(" for the type or value.Count for the method")
 	Counting.Ambiguous(Node(NodeKind.Identifier, "Count"), Valued, Owning) is ""
 	Counting.Ambiguous(Parser(Tokenizer("f(Count)").Tokens).Parse, Valued, Owning) is ""
-	isOwn = current.TypeOf(name) is not "" and inference.ConstantOf(scope.TypeOf("self type"), name) is ""
+	isOwn = current.TypeOf(name) is not "" and inference.ConstantOf(scope.TypeOf(Implicit.SelfType), name) is ""
 	isOwn and inference.types.IsKnown(name)
 Hint(origin Text, name Text) Text
 	HiddenType.Hint("local Size", "Size") is ", local Size hides the type Size, use outer.Size"
@@ -109,4 +110,4 @@ Hint(origin Text, name Text) Text
 	Counting.Ambiguous(Parser(Tokenizer("outer.Twice").Tokens).Parse, Looped, FileCheck.Counted) is ""
 	Counting.Ambiguous(Parser(Tokenizer("x.Count").Tokens).Parse, Looped, Owning) is ""
 	Counting.Ambiguous(Parser(Tokenizer("Count.Twice(1)").Tokens).Parse, Valued, Owning).StartsWith("AmbiguousName")
-	", " + origin + " hides the type " + name + ", use outer." + name
+	", " + origin + " hides the type " + name + useOuter + name

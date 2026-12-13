@@ -4,6 +4,9 @@ has types KnownTypes
 constant Framed = "Run(frames = 0 with value >= 0, other Number)"
 constant Misnamed = "A.strict:line 1: ConstraintNeedsWith: where, write has a Number with value > 0"
 constant Counting = Constraint("count", "Count", KnownTypes.Sample)
+constant withText = " with "
+constant dot = " . "
+constant andText = " and "
 Condition(constraint Text) Text
 	Counting.Condition("value >= 0") is "count >= 0"
 	Counting.Condition("Increment is value and value < Limit") is "count.Increment is count and count < Limit"
@@ -29,7 +32,7 @@ Failure(constraint Text) Text
 	Counting.Failure("value > 0") is "return Error(\"ConstraintNotMet: count with value > 0 is false for \" + count)"
 	Counting.Failure("\"") is "return Error(\"ConstraintNotMet: count with \\\" is false for \" + count)"
 	escaped = constraint.Replace("\"", "\\\"")
-	"return Error(\"ConstraintNotMet: " + name + " with " + escaped + " is false for \" + " + name + ")"
+	"return Error(\"ConstraintNotMet: " + name + withText + escaped + " is false for \" + " + name + ")"
 Check(constraint Text, line Number) Node
 	Counting.Check("value > 0", 3).line is 3
 	Counting.Check("value > 0", 3) to Text is "if count is not Error and count > 0 is false"
@@ -69,7 +72,7 @@ Length(line Text) Number
 	Constraint.Length("has x Number with value is 5") is 0
 	Constraint.Length("has numbers with Length is 3 and value is 5") is 0
 	Constraint.Length("has colors with Length is Size.Length") is 0
-	checking = Of(line.Replace(" . ", "."))
+	checking = Of(line.Replace(dot, "."))
 	words = checking.Split(" ")
 	words.Length is 3 and checking.StartsWith("Length is ") then Literal(words.Last) else 0
 Literal(word Text) Number
@@ -96,7 +99,7 @@ Checking(constraint Text) Text
 	Constraint.Parameter(HeaderTokens(Tokenizer("B(a N with value is in (1, 2), b N)").Tokens), "a").EndsWith(")")
 	Constraint.Parameter(HeaderTokens(Tokenizer("B(a N with value < b, b N with value > 0)").Tokens), "b") is "value > 0"
 	clause = "value.Bits is " + Bits(constraint)
-	constraint.Replace(" and " + clause, "").Replace(clause + " and ", "").Replace(clause, "")
+	constraint.Replace(andText + clause, "").Replace(clause + andText, "").Replace(clause, "")
 Of(line Text) Text
 	Constraint.Of("has width Number with value > 0") is "value > 0"
 	Constraint.Of("has price Number with Step 0.01") is ""
@@ -113,7 +116,7 @@ WithStart(line Text) Number
 	mutable isText = false
 	for line.Length
 		isText = (line.StartsWith("\"", index) and line.StartsWith("\\", index - 1) is false) is not isText
-		if isText is false and line.StartsWith(" with ", index)
+		if isText is false and line.StartsWith(withText, index)
 			return index
 	Number.NotFound
 Parameter(header HeaderTokens, parameter Text) Text
@@ -125,14 +128,14 @@ Parameter(header HeaderTokens, parameter Text) Text
 	for Range(header.ParameterPosition(parameter) + 1, header.ParametersEnd)
 		word = header.tokens(value)
 		if word is "," and header.Depth(value) is 1
-			return Text.Combine(words, " ").Replace(" . ", ".")
+			return Text.Combine(words, " ").Replace(dot, ".")
 		words = isConstraint then words + word else words
 		isConstraint = isConstraint or word is Keyword.With and header.tokens(value + 1) is not "Step"
-	Text.Combine(words, " ").Replace(" . ", ".")
+	Text.Combine(words, " ").Replace(dot, ".")
 Where(path Text, lines Texts) Texts
 	Constraint.Where("A.strict", List(Text) + "has a Number where value > 0").First is Misnamed
 	Constraint.Where("A.strict", List(Text) + "has a Number with value > 0").Length is 0
 	Constraint.Where("A.strict", List(Text) + "	has a Number where value > 0").Length is 0
 	for lines
 		if value.StartsWith("	") is false and "where" is in Tokenizer(value).Tokens
-			ResolveCheck.Locate(path, index + 1, "ConstraintNeedsWith: where, write " + value.Replace(" where ", " with "))
+			ResolveCheck.Locate(path, index + 1, "ConstraintNeedsWith: where, write " + value.Replace(" where ", withText))

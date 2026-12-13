@@ -80,14 +80,14 @@ Declarations(mentioned Texts) Nodes
 	Sizes.Declarations(List(Text)).Length is 0
 	for names
 		if value is in mentioned
-			Declare(value, Node(NodeKind.Call, "value", List(Node) + Node(NodeKind.Number, index to Text)))
+			Declare(value, Node(NodeKind.Call, Implicit.Value, List(Node) + Node(NodeKind.Number, index to Text)))
 Declare(name Text, expression Node) Node
 	Sizes.Declarations(List(Text) + "width").First.children(0).children(0).Kind is NodeKind.Number
 	Pairs.Loop(Counts, Pairing, List(Text) + "y", 0).children.Last.children(0).children(0).Kind is NodeKind.Identifier
 	Pairs.Rename(Parser(Tokenizer("y + x").Tokens).Parse, 2) to Text is "outer + value"
 	Pairs.Rename(Parser(Tokenizer("a.F(y)").Tokens).Parse, 2) to Text is "a.F(outer)"
 	Pairs.IsTarget(Parser(Tokenizer("x.y = 1").Tokens).Parse, 0) is false
-	Pairs.Declare("y", Node(NodeKind.Identifier, "value")) to Text is "let y = value"
+	Pairs.Declare("y", Node(NodeKind.Identifier, Implicit.Value)) to Text is "let y = value"
 	Node(NodeKind.Declaration, "let " + name, List(Node) + expression, line)
 Loop(iterables Nodes, body Node, bound Texts, position Number) Node
 	Pairs.Loop(Counts, Pairing, List(Text) + "y", 0).children.Last.Lines("\t")(0) is "\tlet y = value"
@@ -95,7 +95,7 @@ Loop(iterables Nodes, body Node, bound Texts, position Number) Node
 	Pairs.Loop(Counts, Pairing, List(Text), 1).children.Last.Lines("\t")(0) is "\tfor y, x in height, width"
 	isLast = position + 1 is iterables.Length
 	inner = isLast then body.children else List(Node) + Loop(iterables, body, bound, position + 1)
-	element = Declare(names(position), Node(NodeKind.Identifier, "value"))
+	element = Declare(names(position), Node(NodeKind.Identifier, Implicit.Value))
 	declared = names(position) is in bound then List(Node) + element else List(Node)
 	held = position is 0 and Captured is in bound then List(Node) + Declare(Captured, Outside) else List(Node)
 	captured = position is 0 and capturedIndex is in bound then held + Declare(capturedIndex, outsideIndex) else held
@@ -104,13 +104,13 @@ Iterables(iterables Nodes) Nodes
 	Pairs.Rename(BodyParser("Run", "\tif x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tif value", "\t\tvalue")
 	Pairs.Rename(BodyParser("Run", "\tfor x", "\t\tx").Block(1, 1), 2).Lines("\t") is ("\tfor value", "\t\touter")
 	Pairs.Rename(BodyParser("Run", "\tfor as long as x", "\t\tx").Block(1, 1), 2).Lines("\t")(1) is "\t\touter"
-	Pairs.Iterables((Node(NodeKind.Identifier, "y"), Node(NodeKind.Identifier, "y"))).Last to Text is "value"
+	Pairs.Iterables((Node(NodeKind.Identifier, "y"), Node(NodeKind.Identifier, "y"))).Last to Text is Implicit.Value
 	Pairs.Iterables((Node(NodeKind.Identifier, "y"), Node(NodeKind.Identifier, "y"))).First to Text is "y"
 	for iterables
 		Rename(value, index)
 Rename(node Node, level Number) Node
-	Pairs.Rename(Node(NodeKind.Identifier, "x"), 2) to Text is "value"
-	Pairs.Rename(Node(NodeKind.Identifier, "y"), 2) to Text is "outer"
+	Pairs.Rename(Node(NodeKind.Identifier, "x"), 2) to Text is Implicit.Value
+	Pairs.Rename(Node(NodeKind.Identifier, "y"), 2) to Text is Implicit.Outer
 	Pairs.Rename(Parser(Tokenizer("Vector2(x = y)").Tokens).Parse, 2) to Text is "Vector2(x = outer)"
 	Pairs.Rename(Parser(Tokenizer("y.Length + x.Length").Tokens).Parse, 2) to Text is "y.Length + value.Length"
 	Cubes.Rename(Node(NodeKind.Identifier, "z"), 3) to Text is "z"
@@ -122,7 +122,7 @@ Rename(node Node, level Number) Node
 	if level is names.Length and node.Kind is NodeKind.Member and node to Text is "outer.index"
 		return Node(NodeKind.Identifier, capturedIndex, List(Node), node.line)
 	distance = Distance(node, level)
-	isOuter = node.Kind is NodeKind.Identifier and node.text is "outer" and level is names.Length
+	isOuter = node.Kind is NodeKind.Identifier and node.text is Implicit.Outer and level is names.Length
 	text = isOuter then Captured else (distance is 0 then "value" else (distance is 1 then "outer" else node.text))
 	Node(node.Kind, text, RenamedChildren(node, level), node.line)
 RenamedChildren(node Node, level Number) Nodes

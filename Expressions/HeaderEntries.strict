@@ -4,6 +4,7 @@ constant Mutating = HeaderEntries(HeaderTokens(Tokenizer("Add(x Number) Mutable(
 constant Adding = HeaderEntries(HeaderTokens(Tokenizer("Add(x Number) Number").Tokens))
 constant Defaulting = HeaderEntries(HeaderTokens(Tokenizer("Add(x Number, y List(Text) = List(Text), z = Basis.None)").Tokens))
 constant Pair = HeaderEntries(HeaderTokens(Tokenizer("A(x Number, y Text)").Tokens))
+constant typesText = " types"
 Parameters Scope
 	HeaderEntries(HeaderTokens(Tokenizer("Merged Numbers slow").Tokens)).Parameters.TypeOf("Merged slow") is "Slow"
 	Mutating.Parameters.TypeOf("Add mutable") is "Mutable"
@@ -19,7 +20,7 @@ Summary Scope
 	name = header.tokens(0)
 	names = header.ParameterNames
 	hasDefaults = "=" is in header.tokens
-	key = (name, name + " types", name + " required")
+	key = (name, name + typesText, name + " required")
 	entries = Scope(key, (Text.Combine(names, ","), Text.Combine(ParameterTypes, ","), Required to Text))
 	hasDefaults then Defaults(entries) else entries
 WithModifiers(entries Scope) Scope
@@ -58,7 +59,7 @@ ResolvedTypes(parameters Scope) Texts
 	joined = Text.Combine(header.ParameterNames, ",")
 	for parameters.names
 		isMatch = value is name and parameters.types(index) is joined
-		if isMatch and index + 1 < parameters.names.Length and parameters.names(index + 1) is name + " types"
+		if isMatch and index + 1 < parameters.names.Length and parameters.names(index + 1) is name + typesText
 			return Prefer(raw, SplitTypes(parameters.types(index + 1)))
 	raw
 Prefer(raw Texts, resolved Texts) Texts

@@ -1,8 +1,9 @@
 has valueExpression Text
+constant returnText = "return "
 to Text
 	Return("count") to Text is "return count"
-	"return " + valueExpression
+	returnText + valueExpression
 Parse(text Text) Return
 	Parse("return 1").valueExpression is "1"
 	Parse("count").valueExpression is "count"
-	text.StartsWith("return ") then Return(text.Substring(7, text.Length - 7)) else Return(text)
+	text.StartsWith(returnText) then Return(text.Substring(7, text.Length - 7)) else Return(text)

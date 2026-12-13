@@ -8,6 +8,7 @@ constant singleHint = ", a single iterator is value: for list instead of for x i
 constant matchHint = ", name each iterator once: for y, x in Height, Width or for width, height in sizes"
 constant mismatched = StatementParser(Tokenizer("for a, b, c in x, y").Tokens)
 constant Unlisted = StatementParser(Tokenizer("for a, b in").Tokens)
+constant ignoreText = "ignore"
 Syntax Parser
 	StatementParser("a", "b").Syntax.tokens.Length is 2
 	StatementParser(Tokenizer("for list").Tokens).Keyword(Keyword.For) to Text is "for list"
@@ -27,7 +28,7 @@ ParseStatement Node
 	if first is in ("let", Keyword.Constant, Keyword.Mutable)
 		declared = Node(NodeKind.Declaration, first + " " + tokens(1), Rest(3))
 		return tokens.Length > 3 and tokens(3) is "for" then Node("Invalid", forProblem + declared + forHint) else declared
-	first is "ignore" then Ignored else first is in Starters then Keyword(first) else ParseAssignmentOrExpression
+	first is ignoreText then Ignored else first is in Starters then Keyword(first) else ParseAssignmentOrExpression
 Ignored Node
 	StatementParser(Tokenizer("ignore(File.Delete(name))").Tokens).ParseStatement to Text is "ignore(File.Delete(name))"
 	StatementParser(Tokenizer("ignore(Run)").Tokens).ParseStatement.Kind is NodeKind.Ignore
@@ -36,9 +37,9 @@ Ignored Node
 	StatementParser(Tokenizer("ignore(a, b)").Tokens).Ignored.Kind is NodeKind.Invalid
 	StatementParser(Tokenizer("ignore.Length").Tokens).Ignored.Kind is NodeKind.Invalid
 	call = Syntax.ParseRange(0, tokens.Length)
-	isWrapped = call.text is "ignore" and call.children.Length is 1 and call.children(0).Kind is not NodeKind.Missing
+	isWrapped = call.text is ignoreText and call.children.Length is 1 and call.children(0).Kind is not NodeKind.Missing
 	problem = ignoreProblem + Text.Combine(tokens, " ") + ignoreHint
-	isWrapped then Node(NodeKind.Ignore, "ignore", call.children) else Node(NodeKind.Invalid, problem)
+	isWrapped then Node(NodeKind.Ignore, ignoreText, call.children) else Node(NodeKind.Invalid, problem)
 Keyword(first Text) Node
 	StatementParser(Tokenizer("for as long as a").Tokens).Keyword(Keyword.For).text is "for as long as"
 	StatementParser(Keyword.Return).Keyword(Keyword.Return).Kind is NodeKind.Return

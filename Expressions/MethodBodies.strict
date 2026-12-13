@@ -19,13 +19,15 @@ constant Adding = MethodBodies("Demo", Sample, NoInference).HeaderScope(addOther
 constant constanted = MethodBodies("Demo", TypeShape("has a Number", "constant Twice = a * 2"), NoInference).Statements.Last
 constant checkedA = BodyParser("Run", "\tif a is Error", "\t\ta").Block(1, 1).children(0)
 constant Looped = MethodBodies("Demo", TypeShape("Run", "	mutable t = 1", "	for (1, 2)", "		t = 2", "	t"), NoInference).Statements
+constant list = "List("
+constant elseValue = "ElseValue"
 Statements ScopedStatements
 	MethodBodies("Demo", Sample, NoInference).Statements.Length is 2
 	MethodBodies("Demo", Sample, NoInference).Statements.Last.line is 3
 	MethodBodies("Demo", TypeShape("has a Number", "constant Twice = a * 2"), NoInference).Statements.Last.line is 1
 	MethodBodies("Demo", TypeShape("constant A = 1", "Go Number", "\t1"), NoInference).Statements.Last.line is 2
 	resolved = inference.types.MembersOf(typeName)
-	members = (resolved.names.Length > 0 then resolved else shape.MemberScope).With("self type", typeName)
+	members = (resolved.names.Length > 0 then resolved else shape.MemberScope).With(Implicit.SelfType, typeName)
 	mutable statements = List(Mutable(ScopedStatement))
 	for shape.lines
 		if shape.IsMethodHeader(value)
@@ -37,13 +39,13 @@ Statements ScopedStatements
 			statements.Add(ScopedStatement(parsed, scoped, index))
 	statements
 HeaderScope(header HeaderTokens, members Scope) Scope
-	(Adding.TypeOf("other"), Adding.TypeOf("self type")) is ("Demo", "Demo")
+	(Adding.TypeOf("other"), Adding.TypeOf(Implicit.SelfType)) is ("Demo", "Demo")
 	MethodBodies("Demo(Number)", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("generic") is "Number"
 	open = typeName.IndexOf("(")
-	argument = open < 0 then "Generic" else typeName.Substring(open + 1, typeName.Length - open - 2)
+	argument = open < 0 then TypeName.Generic else typeName.Substring(open + 1, typeName.Length - open - 2)
 	mutable types = List(Mutable(Text))
 	for HeaderEntries(header, Methods).ResolvedTypes(inference.types.ParameterScope(typeName))
-		types.Add(value is "Other" then typeName else (value is "Generic" then argument else value))
+		types.Add(value is "Other" then typeName else (value is TypeName.Generic then argument else value))
 	concrete = Instantiation(inference.types).Members(typeName, members)
 	mutable scope = concrete.With("value", InstanceType).With("self type", typeName).WithAll(header.ParameterNames, types)
 	for header.MutableParameters + Changes(shape.lines).Members + RefParameters(header) + Initialize(header)
@@ -56,9 +58,9 @@ InstanceType Text
 	Looped(2).scope.TypeOf(" dropped") is ""
 	(Looped(0).line, Looped(2).line) is (1, 3)
 	Looped(1).scope.TypeOf("t mutable") is Keyword.Mutable
-	Looped(2).scope.TypeOf("value") is "Number" and Looped(2).scope.TypeOf("index") is "Number"
+	Looped(2).scope.TypeOf(Implicit.Value) is "Number" and Looped(2).scope.TypeOf("index") is "Number"
 	Looped(2).scope.TypeOf("outer") is "Demo"
-	constanted.scope.TypeOf("self type") is "Demo"
+	constanted.scope.TypeOf(Implicit.SelfType) is "Demo"
 	typeName is "List" then "Generics" else typeName
 IteratedType Text
 	MethodBodies("Text", Sample, NoInference).IteratedType is "Characters"
@@ -100,7 +102,7 @@ LoopScope(statement Node, scope Scope) Scope
 	if statement.Kind is not NodeKind.For
 		return scope
 	iterated = statement.HasValue then inference.TypeOf(statement.children(0), scope, Methods) else IteratedType
-	scope.With("outer", scope.TypeOf("value")).With("value", Element(iterated)).With("index", "Number")
+	scope.With("outer", scope.TypeOf(Implicit.Value)).With(Implicit.Value, Element(iterated)).With("index", "Number")
 Element(iterated Text) Text
 	MethodBodies("Demo", Sample, NoInference).Element("Dictionary(Text, Number)") is "List(Text, Number)"
 	MethodBodies("Demo", Sample, NoInference).Element("Dictionary(Text, Text)") is "Texts"
@@ -122,7 +124,7 @@ Item(arguments Text) Text
 	if arguments.IndexOf(", ") < 0
 		return arguments
 	first = arguments.Substring(0, ((arguments.Length - 2) / 2).Floor)
-	first + ", " + first is arguments then first + "s" else "List(" + arguments + ")"
+	first + ", " + first is arguments then first + "s" else list + arguments + ")"
 Pair(type Text) Texts
 	MethodBodies.Pair("List(Text, Number)") is ("Text", "Number")
 	MethodBodies.Pair("List(List(Text, Number))").Length is 0
@@ -130,7 +132,7 @@ Pair(type Text) Texts
 	MethodBodies.Pair("List(Text)").Length is 0
 	MethodBodies.Pair("List(Text, List(Number))") is ("Text", "List(Number)")
 	comma = type.IndexOf(", ")
-	isPair = type.StartsWith("List(") and comma > 0 and type.Substring(5, comma - 5).IndexOf("(") < 0
+	isPair = type.StartsWith(list) and comma > 0 and type.Substring(5, comma - 5).IndexOf("(") < 0
 	isPair then (type.Substring(5, comma - 5), type.Substring(comma + 2, type.Length - comma - 3)) else List(Text)
 Declare(statement Node, scope Scope) Scope
 	MethodBodies("Demo", Sample, NoInference).StatementType(Looped(0)) is "Number"
@@ -147,16 +149,16 @@ StatementType(scoped ScopedStatement) Text
 	statement = scoped.statement
 	if statement.Kind is in (NodeKind.If, NodeKind.For)
 		return BlockType(statement, scoped.scope)
-	if statement.Kind is in ("ElseIf", "Else", "ElseValue") or statement.Kind is "Return" and not statement.HasValue
+	if statement.Kind is in ("ElseIf", "Else", elseValue) or statement.Kind is "Return" and not statement.HasValue
 		return ""
 	if statement.Kind is NodeKind.Reassignment
 		return Reassign(statement, scoped.scope)
 	result = statement.Kind is in (NodeKind.Declaration, NodeKind.Return) then statement.children(0) else statement
 	inference.TypeOf(result, scoped.scope, Methods)
 Reassign(statement Node, scope Scope) Text
-	Adding.TypeOf("value") is "Demo"
+	Adding.TypeOf(Implicit.Value) is "Demo"
 	Adding.names.Length is 5
-	MethodBodies("Demo", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("generic") is "Generic"
+	MethodBodies("Demo", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("generic") is TypeName.Generic
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(Picking, NoScope).TypeOf("count") is "Number"
 	MethodBodies("Demo", Sample, Ticking).HeaderScope(Picking, NoScope).TypeOf("random mutable") is Keyword.Mutable
 	target = inference.TypeOf(statement.children(0), scope, Methods)
@@ -168,7 +170,7 @@ BlockType(statement Node, scope Scope) Text
 	if not IsSelector(statement)
 		return ""
 	lastCase = statement.children.Last.children.Last
-	inference.TypeOf(lastCase.Kind is "ElseValue" then lastCase.children(0) else lastCase.children(1), scope, Methods)
+	inference.TypeOf(lastCase.Kind is elseValue then lastCase.children(0) else lastCase.children(1), scope, Methods)
 IsSelector(statement Node) Boolean
 	IsSelector(BodyParser("Run", "\tif a is", "\t\t1 then 2").Block(1, 1).children(0))
 	IsSelector(StatementParser(Tokenizer("if a is b").Tokens).ParseStatement) is false
@@ -190,7 +192,7 @@ RefParameters(header HeaderTokens) Texts
 Initialize(header HeaderTokens) Texts
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("a mutable") is Keyword.Mutable
 	MethodBodies("Demo", Sample, NoInference).Initialize(addOther).Length is 0
-	MethodBodies("Demo", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("generic") is "Generic"
+	MethodBodies("Demo", Sample, NoInference).HeaderScope(fromGeneric, NoScope).TypeOf("generic") is TypeName.Generic
 	MethodBodies("Demo", Sample, NoInference).HeaderScope(numberHeader, NoScope).TypeOf("number") is "Number"
 	MethodBodies("Demo", Sample, NoInference).Flatten(Unlined, NoScope, 5).Last.line is 6
 	header.tokens(0) is "from" then shape.MemberScope.names else List(Text)

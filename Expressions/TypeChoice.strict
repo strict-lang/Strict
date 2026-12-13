@@ -10,6 +10,7 @@ constant Libraries = ("./Learning/Library.strict", "./Library.strict")
 constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
 constant qualifiedKata = TypeChoice(("has kata Ben/Asking/Kata", "Loaded"))
 constant worldScenes = ("Examples/Worlds/Arena/Scene.strict", "Examples/Worlds/Starfall/Scene.strict")
+constant strictExtension = ".strict"
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
@@ -98,7 +99,7 @@ IsQualified(path Text) Boolean
 	parts = path.Replace("\\", "/").Split("/")
 	folder = parts.Length > 1 then parts(parts.Length - 2) else ""
 	prefix = parts.Length > 2 then parts(parts.Length - 3) + "/" + folder else folder
-	qualified = Packages(parts.Last.Replace(".strict", ""))
+	qualified = Packages(parts.Last.Replace(strictExtension, ""))
 	folder is in qualified or prefix is in qualified
 Ambiguous(names Texts, path Text) Texts
 	Plain.Ambiguous(("Scene", "Scene", "Unit", "Unit"), "A").Length is 1
@@ -117,7 +118,7 @@ IsOwn(name Text, path Text) Boolean
 	TypeChoice(("Run", "\tNames.Check")).IsOwn("Name", "./Validators/Check.strict")
 	folder = Path(path.Replace("\\", "/")).PathOnly.text + "/"
 	isPluralOwn = name is not in Mentions(lines).Types and File(folder + name + "s.strict").Exists
-	File(folder + name + ".strict").Exists or isPluralOwn
+	File(folder + name + strictExtension).Exists or isPluralOwn
 Issue(name Text) Text
 	Plain.Issue("Scene").StartsWith("AmbiguousType: Scene") and Qualified.Issue("Scene") is ""
 	Both.Issue("Scene").StartsWith("SameNamedTypes: Scene")

@@ -11,6 +11,7 @@ constant Scenes = ("./Catalog.strict", "./Arena/Scene.strict", "./Starfall/Scene
 constant scenePairs = ("./Arena/Scene.strict", "./Starfall/Scene.strict")
 constant bothCatalog = TypeShape("has arena Arena/Scene", "has star Starfall/Scene")
 constant Dual = FolderTypes(Scenes, (bothCatalog, TypeShape("has units Number"), TypeShape("has waves Number"))).Repeating
+constant strictExtension = ".strict"
 Names(source Text = "") Texts
 	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
 	Dual.Names("./Catalog.strict") is ("Catalog", "Arena/Scene", "Starfall/Scene")
@@ -53,12 +54,12 @@ Qualify(path Text, same Texts) Text
 	FolderTypes.Qualify(accountPairs.Last, accountPairs) is "Frameworks/Account"
 	FolderTypes.Qualify(Katas.Last, Katas) is "Ben/Asking/Kata"
 	keys = PathKeys(path)
-	CountEnding(same, "/" + keys.First + ".strict") > 1 then keys.Last else keys.First
+	CountEnding(same, "/" + keys.First + strictExtension) > 1 then keys.Last else keys.First
 PathKeys(path Text) Texts
 	FolderTypes.PathKeys("../Ben/Asking/Kata.strict") is ("Asking/Kata", "Ben/Asking/Kata")
 	FolderTypes.PathKeys("./Logger.strict") is ("Strict/Logger")
 	parts = path.Replace("\\", "/").Split("/")
-	short = parts.Last.Replace(".strict", "")
+	short = parts.Last.Replace(strictExtension, "")
 	rootName = Path(Directory.Current.Replace("\\", "/")).FileName.text
 	folder = parts.Length > 1 and parts(parts.Length - 2) is not in (".", "..") then parts(parts.Length - 2) else rootName
 	two = folder + "/" + short

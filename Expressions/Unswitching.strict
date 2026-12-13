@@ -9,6 +9,8 @@ constant loopVariables = ("value", "outer", "index")
 constant Single = Unswitching(("Run", "\tfor Range(-1, 2)", "\t\tif f(value, outer)"), "")
 constant Moving = Unswitching(Nested + "\t\tif bitmap.IsInside(pixel, x, y)" + "\t\t\tpixel = pixel + 1", "ImageProcessing")
 constant Mixed = Unswitching(("Sums(bitmap Bitmap, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in 3, Range(-1, 2)", "\t\tif bitmap.IsInside(pixel, x, 0)", "\t\t\tsum = sum + 1", "\tsum"), "ImageProcessing")
+constant forText = "for "
+constant ifText = "if "
 Lines Texts
 	Blurring.Lines(2) is "\tif " + Text.Combine(Corners(Blurring, 2).Calls, " and ")
 	Blurred(4) is Callees.Sums(4)
@@ -38,7 +40,7 @@ Hoist(at Number) Texts
 	tabs = lines(at).Substring(0, BodyParser.Indent(lines(at)))
 	end = Callees(lines, folder).BlockEnd(at)
 	corners = Text.Combine(Corners(Unswitching(lines, folder), at).Calls, " and ")
-	unchecked = (List(Text) + (tabs + "if " + corners) + ("\t" + lines(at))) + lines.Slice(at + 2, end - at - 2)
+	unchecked = (List(Text) + (tabs + ifText + corners) + ("\t" + lines(at))) + lines.Slice(at + 2, end - at - 2)
 	unchecked + (tabs + Keyword.Else) + Indent(at, end)
 Indent(start Number, end Number) Texts
 	Blurring.Indent(2, 3) is List(Text) + "\t\tfor y, x in Range(-1, 2), Range(-1, 2)"
@@ -52,8 +54,8 @@ IsHoistable(at Number) Boolean
 	Mixed.IsHoistable(2)
 	callees = Callees(lines, folder)
 	condition = at + 1
-	isLoop = lines(at).TrimStart.StartsWith("for ") and condition < lines.Length
-	if isLoop is false or lines(condition).TrimStart.StartsWith("if ") is false or Names(at).Length is 0
+	isLoop = lines(at).TrimStart.StartsWith(forText) and condition < lines.Length
+	if isLoop is false or lines(condition).TrimStart.StartsWith(ifText) is false or Names(at).Length is 0
 		return false
 	isBody = callees.BlockEnd(condition) is callees.BlockEnd(at) and IsStatements(condition)
 	isBody and BodyParser.Indent(lines(condition)) is BodyParser.Indent(lines(at)) + 1 and IsMonotone(at)
@@ -97,7 +99,7 @@ Iterables(at Number) Texts
 	Single.Iterables(2).Length is 0
 	Blurring.Iterables(10).Length is 0 and Blurring.Names(10).Length is 0
 	line = at < lines.Length then lines(at).TrimStart else ""
-	if line.StartsWith("for ") is false
+	if line.StartsWith(forText) is false
 		return List(Text)
 	start = StatementParser(Tokenizer(line).Tokens).IsNamed then line.IndexOf(" in ") + 4 else 4
 	Callees(lines, folder).Parts(line.Substring(start, line.Length - start))
@@ -119,7 +121,7 @@ Call(at Number) Texts
 	Unswitching(List(Text) + "\tif IsInside(1)", "").Call(0) is ("", "IsInside", "1")
 	Unswitching(List(Text) + "\tif f(1).Is(value)", "").Call(0).Length is 0
 	line = lines(at).TrimStart
-	text = line.StartsWith("if ") then line.Substring(3) else ""
+	text = line.StartsWith(ifText) then line.Substring(3) else ""
 	open = text.IndexOf("(")
 	if open < 1 or Callees(lines, folder).Closing(text, open) is not text.Length - 1
 		return List(Text)

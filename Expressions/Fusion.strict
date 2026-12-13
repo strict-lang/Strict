@@ -3,6 +3,8 @@ has folder = ""
 constant Averaging = Fusion(("Run Number", "\tOnes(2).Average + 1", "Ones(count Number) Numbers", "\tOnes(2) is (1, 1)", "\tfor count", "\t\t1"))
 constant Grays = ("Run Color", "\tGrays(2).Average", "Grays(count Number) Colors", "\tfor count", "\t\tColor(1, 1, 1)")
 constant Coloring = Fusion(Grays, "ImageProcessing")
+constant average = ").Average"
+constant tabs = "\t\t"
 Read(path Text) Texts slow
 	Fusion.Read("obj/output/Vanished.strict").Length is 0
 	Fusion.Read("Any.strict").Length > 3
@@ -24,7 +26,7 @@ FusedLine(line Text) Text
 	Averaging.FusedLine("\tOnes(2).Average") is "\tOnesAveraged(2)"
 	if Average(line) is ""
 		return line
-	at = line.IndexOf(").Average")
+	at = line.IndexOf(average)
 	start = Opening(line, at)
 	call = "Averaged" + line.Substring(start, at + 1 - start)
 	line.Substring(0, start) + call + line.Substring(at + 9, line.Length - at - 9)
@@ -39,7 +41,7 @@ Called Texts
 Average(line Text) Text
 	Averaging.Average("\tOnes(2).Average") is "Ones"
 	Averaging.Average("\tx.Ones(2).Average") is ""
-	at = line.IndexOf(").Average")
+	at = line.IndexOf(average)
 	start = at < 0 then -1 else Opening(line, at)
 	if start < 1
 		return ""
@@ -73,8 +75,8 @@ IsFusable(name Text) Boolean
 	ending = Ending(header)
 	mutable last = ""
 	for Range(header + 1, ending)
-		last = lines(value).StartsWith("\t\t") then last else lines(value)
-	last.StartsWith("\tfor") and lines(ending - 1).StartsWith("\t\t")
+		last = lines(value).StartsWith(tabs) then last else lines(value)
+	last.StartsWith("\tfor") and lines(ending - 1).StartsWith(tabs)
 Header(name Text) Number
 	Averaging.Header("Ones") is 2
 	Averaging.Header("On") is -1

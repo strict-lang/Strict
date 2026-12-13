@@ -12,6 +12,8 @@ constant Adding = Defaults(("A(x Number) N", "\tx"))
 constant Named = Scope("A", "N")
 constant Widths = Defaults(List(Text) + "has width Number with value > 0")
 constant Empty = Defaults(List(Text))
+constant equals = " = "
+constant constantText = "constant "
 Add(scope Scope) Scope
 	Defaults(("has a Number", "has b Number = 0", "constant C = 3")).Add(KnownTypes.NoMembers).names is ("b default")
 	Defaults(List(Text) + "mutable count = 2 with value > 0").Add(KnownTypes.NoMembers).TypeOf("count default") is "2"
@@ -19,7 +21,7 @@ Add(scope Scope) Scope
 	mutable names = List(Mutable(Text))
 	mutable values = List(Mutable(Text))
 	for lines
-		start = value.IndexOf(" = ")
+		start = value.IndexOf(equals)
 		if (value.StartsWith("has ") or value.StartsWith("mutable ")) and start > 0
 			end = Constraint.WithStart(value) > start then Constraint.WithStart(value) else value.Length
 			names.Add(HeaderTokens(Tokenizer(value).Tokens).MemberName + " default")
@@ -29,9 +31,9 @@ Constructors(scope Scope, names Texts, members Scope) Scope
 	Defaults(List(Text)).Constructors(Custom, ("a", "b"), Paired).TypeOf("from") is "c" and Kept is (Pairs, Custom, Zero)
 	Defaults(List(Text)).Constructors(Custom, ("a", "b"), Paired).TypeAt("from types", 0) is "N,M" and joint is "a,b"
 	Defaults(List(Text)).Constructors(KnownTypes.NoMembers, ("a", "b"), Paired).TypeOf("from") is "a,b" and Fresh is 1
-	if "from" is not in scope.names
-		return scope.With("from", Text.Combine(names, ","))
-	if names.Length is 0 or scope.TypeOf("from").Split(",").Length is names.Length
+	if Implicit.From is not in scope.names
+		return scope.With(Implicit.From, Text.Combine(names, ","))
+	if names.Length is 0 or scope.TypeOf(Implicit.From).Split(",").Length is names.Length
 		return scope
 	mutable types = List(Mutable(Text))
 	for names
@@ -50,7 +52,7 @@ Parameters(methods Scope, isContract Boolean) Scope
 	added = Changes(lines).Add(Changes(lines, true).Add(touched))
 	scope.WithAll(added.names, added.types)
 Of(methods Scope, members Scope, names Texts) Scope
-	Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").TypeOf("from") is "x"
+	Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").TypeOf(Implicit.From) is "x"
 	" constrained" is not in Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").names
 	Widths.Of(KnownTypes.NoMembers, KnownTypes.NoMembers, List(Text)).TypeOf(" constrained") is "true"
 	Adding.Parameters(Named, true).TypeOf(" trait") is "true" and Adding.Parameters(Named, false).TypeOf(" trait") is ""
@@ -64,7 +66,7 @@ ConstantType(name Text) Text
 	Defaults(Sizing).ConstantType("Size") is ""
 	Defaults(("constant B = (", "\t1,", "\t2", ")")).ConstantType("B") is "Numbers"
 	for lines
-		if value.StartsWith("constant " + name + " ")
+		if value.StartsWith(constantText + name + " ")
 			tokens = Tokenizer(ConstantLines(lines).Join(index)).Tokens
 			return "." is in tokens then "" else HeaderTokens(tokens).DeclaredType(1)
 	""
@@ -74,8 +76,8 @@ CheckTyped(tokens Texts) Text
 	if tokens.Length is not 4 or tokens(2) is not "=" or ConstantType(tokens(3)) is not ""
 		return ""
 	for lines
-		if value.StartsWith("constant " + tokens(3) + " ")
-			return "MemberTypeNeeded: " + tokens(1) + " = " + tokens(3) + ", the type its call returns is not known, write it"
+		if value.StartsWith(constantText + tokens(3) + " ")
+			return "MemberTypeNeeded: " + tokens(1) + equals + tokens(3) + ", the type its call returns is not known, write it"
 	""
 ConstantScope(end Number) Scope
 	Defaults(("constant A", "constant B = 10", "constant C")).ConstantScope(3).TypeOf("C") is "11"
@@ -94,7 +96,7 @@ Constants(end Number) Texts
 	Defaults(ConstantLines.Called.lines).Constants(8).First is "constant Pairing = Purity(Emit(\"Paired\", 2), 3)"
 	constants = ConstantLines(lines)
 	for lines.Slice(0, end)
-		if value.StartsWith("constant ")
+		if value.StartsWith(constantText)
 			constants.Join(index)
 ConstantAt(line Text, next Number) Text
 	Defaults(List(Text)).ConstantAt("constant A", 3) is "3"
@@ -104,7 +106,7 @@ ConstantAt(line Text, next Number) Text
 	Empty.NextEnum("constant A = B", 4) is 4 and Empty.NextEnum("constant A =", 4) is 4
 	if line.IndexOf("=") < 0
 		return next to Text
-	equal = line.IndexOf(" = ")
+	equal = line.IndexOf(equals)
 	equal < 0 then "" else line.Substring(equal + 3, line.Length - equal - 3)
 NextEnum(line Text, current Number) Number
 	Defaults(List(Text)).NextEnum("constant A", 0) is 1

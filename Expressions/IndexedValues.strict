@@ -18,6 +18,8 @@ constant Named = Scope(("other", "others", "name", "done", "thing", "self type")
 constant Leading = ("other(0)", "other.Floor(1)", "done(0)", "Floor(1)", "others(0)", "name(0)", "other.digits(1)", "thing(0)", "Rounded(1)")
 constant Later = ("count(0)", "other.Floor", "other.Rounded(32)", "others(name)", "others(other)", "other.digits(name)", "others(name, 1)", "other.digits(1, 2)")
 constant Indexes = Leading + Later
+constant indexes = " indexes "
+constant indexMustBeNumber = "IndexMustBeNumber: "
 Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(0), Named, NumberMethods) is "IndexedValueMustHaveElements: other(0) indexes a Number"
 	Typed.Issue(Parse(1), Named, NumberMethods) is "IndexedValueMustHaveElements: other.Floor(1) indexes a Number"
@@ -30,11 +32,11 @@ Issue(node Node, scope Scope, current Scope) Text
 	Typed.Issue(Parse(12), Named, NumberMethods) is "IndexMustBeNumber: others(name) indexes Numbers with a Text"
 	Typed.Issue(Parse(13), Named, NumberMethods) is ""
 	type = IndexedType(node, scope, current)
-	isScalar = type is in ("Number", "Boolean")
+	isScalar = type is in (TypeName.Number, "Boolean")
 	isScalar then "IndexedValueMustHaveElements: " + node + " indexes a " + type else Index(node, type, scope, current)
 Index(node Node, type Text, scope Scope, current Scope) Text
 	Typed.Index(Parse(12), "Numbers", Named, NumberMethods).EndsWith("with a Text")
-	Typed.Index(Parse(12), "Number", Named, NumberMethods) is ""
+	Typed.Index(Parse(12), TypeName.Number, Named, NumberMethods) is ""
 	Typed.Index(Parse(14), "Numbers", Named, NumberMethods).EndsWith("other.digits(name) indexes Numbers with a Text")
 	Typed.Index(Parse(15), "Numbers", Named, NumberMethods).EndsWith(": others(name, 1) indexes Numbers with 2 arguments")
 	Typed.Index(Parse(16), "Numbers", Named, NumberMethods).EndsWith("with 2 arguments")
@@ -43,13 +45,13 @@ Index(node Node, type Text, scope Scope, current Scope) Text
 	if (type is "Text" or ListFits(inference.types).IsList(type)) is false
 		return ""
 	if count > 1
-		return "IndexMustBeNumber: " + node + " indexes " + type + " with " + count + " arguments"
+		return indexMustBeNumber + node + indexes + type + " with " + count + " arguments"
 	argument = inference.TypeOf(node.children(first), scope, current)
-	isIndex = argument is in ("Number", "Byte", "Range", "Unknown", "")
-	isIndex then "" else "IndexMustBeNumber: " + node + " indexes " + type + " with a " + argument
+	isIndex = argument is in (TypeName.Number, "Byte", "Range", "Unknown", "")
+	isIndex then "" else indexMustBeNumber + node + indexes + type + " with a " + argument
 IndexedType(node Node, scope Scope, current Scope) Text
-	Typed.IndexedType(Parse(0), Named, NumberMethods) is "Number"
-	Typed.IndexedType(Parse(9), Named, Scope(List(Text) + "count", List(Text) + "Number")) is "Number"
+	Typed.IndexedType(Parse(0), Named, NumberMethods) is TypeName.Number
+	Typed.IndexedType(Parse(9), Named, Scope(List(Text) + "count", List(Text) + TypeName.Number)) is TypeName.Number
 	Typed.IndexedType(Node(NodeKind.Call, "other"), Named, NumberMethods) is ""
 	Typed.IndexedType(Node(NodeKind.Identifier, "other", List(Node) + Node(NodeKind.Number, "0")), Named, Named) is ""
 	isCall = node.Kind is NodeKind.Call and node.children.Length > 0
@@ -60,10 +62,10 @@ IndexedType(node Node, scope Scope, current Scope) Text
 	owner = node.Kind is NodeKind.MethodCall then inference.TypeOf(node.children(0), scope, current) else ""
 	HasNoParameters(owner, node.text) then inference.types.MethodsOf(owner).TypeOf(node.text) else ""
 HasNoParameters(type Text, method Text) Boolean
-	Typed.HasNoParameters("Number", "Floor")
-	Typed.HasNoParameters("Number", "Rounded") is false
-	Typed.HasNoParameters("Number", "count")
-	Typed.HasNoParameters("Number", "Shift") is false
+	Typed.HasNoParameters(TypeName.Number, "Floor")
+	Typed.HasNoParameters(TypeName.Number, "Rounded") is false
+	Typed.HasNoParameters(TypeName.Number, "count")
+	Typed.HasNoParameters(TypeName.Number, "Shift") is false
 	parameters = inference.types.ParameterScope(type)
 	parameters.Count(method) <= 1 and parameters.TypeOf(method) is ""
 Parse(at Number) Node

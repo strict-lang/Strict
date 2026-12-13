@@ -37,6 +37,7 @@ constant Sample = ProvenChanges(
 	)
 )
 constant Full = ProvenChanges(Sample.types, ("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"))
+constant trait = " trait"
 Alter(type Text, method Text) Texts
 	Sample.Alter("Ticker", "Next") is ("count") and Sample.Alter("Ticker", "Read").Length is 0
 	Sample.Alter("Ticker", "Both") is ("count") and Sample.Alter("Ticker", "Fill") is ("queue")
@@ -83,7 +84,7 @@ IsChanged(type Text, method Text) Boolean
 IsTraitChange(type Text, method Text) Boolean
 	Sample.IsTraitChange("Shape", "Move") and Sample.IsTraitChange("Shape", "Area") is false
 	Sample.IsTraitChange("Ticker", "Next") is false and Sample.IsTraitChange("Shape", "Note") is false
-	if types.ParameterScope(type).TypeOf(" trait") is ""
+	if types.ParameterScope(type).TypeOf(trait) is ""
 		return false
 	for types.names
 		if types.MembersOf(value).TypeOf(type) is type and Alter(value, method).Length > 0
@@ -117,4 +118,4 @@ IsTouched(owner Text, method Text, at Number, kind Text) Boolean
 		if deeper.IsUse(kind, value, owner)
 			return true
 	parameters = types.ParameterScope(owner)
-	parameters.TypeOf(" trait") is not "" and method + " types" is in parameters.names
+	parameters.TypeOf(trait) is not "" and method + " types" is in parameters.names

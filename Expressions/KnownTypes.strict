@@ -57,22 +57,25 @@ constant Layered = KnownTypes(
 	(NoMembers, NoMembers, NoMembers, NoMembers, NoMembers)
 )
 constant Indexed = KnownTypes(Sample.names, Sample.members, Sample.methods, Sample.parameters, Dictionary(("Count", 0), ("Text", 1)))
+constant key = "Key"
+constant unknown = "Unknown"
+constant textOrList = (TypeName.Text, TypeName.List)
 IsKnown(typeName Text) Boolean
-	Sample.ResolvedType("Text", "Missing", 1) is "Unknown"
-	Instantiation.Couples.ResolvedType("Couple(Text, Number)", "second", 1) is "Number"
-	Sample.MemberType("outer", "Missing") is "Unknown"
-	Sample.MemberType("Count", "Key") is "Unknown"
-	Sample.ElementType("Count") is "Unknown"
-	Sample.ElementType("List") is "Generics"
+	Sample.ResolvedType(TypeName.Text, "Missing", 1) is unknown
+	Instantiation.Couples.ResolvedType("Couple(Text, Number)", "second", 1) is TypeName.Number
+	Sample.MemberType("outer", "Missing") is unknown
+	Sample.MemberType("Count", key) is unknown
+	Sample.ElementType("Count") is unknown
+	Sample.ElementType(TypeName.List) is "Generics"
 	Sample.MemberMethodType("Count", "Missing", 1) is ""
 	Sample.IsKnown("Count")
 	Sample.IsKnown("Missing") is false
 	Index(typeName) >= 0
 Index(typeName Text) Number
 	KnownTypes(Sample.names, Sample.members, Sample.methods, Sample.parameters, Dictionary(("Text", 0))).Index("Text") is 0
-	Sample.Index("Text") is 1
+	Sample.Index(TypeName.Text) is 1
 	Sample.Index("Missing") is -1
-	Indexed.Index("Text") is 1
+	Indexed.Index(TypeName.Text) is 1
 	Indexed.Index("Missing") is -1
 	if positions.Length is 0
 		return names.Index(typeName)
@@ -80,40 +83,40 @@ Index(typeName Text) Number
 IsPlural(typeName Text) Boolean
 	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "Swap", 1) is "Box(Number, Text)"
 	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "Sizes", 1) is "List(Number)"
-	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "size", 1) is "Number"
-	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "Abs", 1) is "Number"
+	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "size", 1) is TypeName.Number
+	Instantiation.Boxed.ResolvedType("Box(Text, Number)", "Abs", 1) is TypeName.Number
 	Sample.IsPlural("s") is false
 	Sample.IsPlural("Count") is false
 	KnownTypes("Bus", NoMembers, NoMembers, NoMembers).IsPlural("Bus") is false
 	Sample.IsPlural("Counts")
-	Sample.IsPlural("Text") is false
+	Sample.IsPlural(TypeName.Text) is false
 	Sample.IsPlural("Xyz") is false
 	typeName.Length > 1 and typeName.EndsWith("s") then IsKnown(typeName) is false else false
 BaseName(typeName Text) Text
-	Instantiation.Boxed.ResolvedType("Meter", "Number", 1) is "Number"
-	Instantiation.Boxed.ResolvedType("Meter", "Half", 1) is "Number"
+	Instantiation.Boxed.ResolvedType("Meter", TypeName.Number, 1) is TypeName.Number
+	Instantiation.Boxed.ResolvedType("Meter", "Half", 1) is TypeName.Number
 	Instantiation.Boxed.ResolvedType("Meter", "Abs", 1) is "Meter"
 	Instantiation.Boxed.ResolvedType("Meter", "Copy", 1) is "Meter"
-	Sample.BaseName("Counts") is "List"
+	Sample.BaseName("Counts") is TypeName.List
 	Sample.BaseName("Count(Number)") is "Count"
 	Sample.BaseName("Count") is "Count"
 	open = typeName.IndexOf("(")
 	if open > 0
 		return typeName.Substring(0, open)
-	typeName.EndsWith("s") then (IsPlural(typeName) then "List" else typeName) else typeName
+	typeName.EndsWith("s") then (IsPlural(typeName) then TypeName.List else typeName) else typeName
 MembersOf(typeName Text) Scope
-	Instantiation.Boxed.ResolvedType("Meter", "to", 1) is "Text"
+	Instantiation.Boxed.ResolvedType("Meter", "to", 1) is TypeName.Text
 	KnownTypes("M", Lengths, Scope(("get", "x"), ("Number", "Generic")), Lengths).ResolvedType("M", "x", 1) is "Number"
 	KnownTypes("List", Lengths, Scope("y", "List"), Lengths).ResolvedType("List(Text)", "y", 1) is "List(Text)"
 	KnownTypes("A", CountMembers, CountMethods, CountParameters).MembersOf("B").names.Length is 0
 	KnownTypes("A", CountMembers, CountMethods, CountParameters).MethodsOf("B").names.Length is 0
 	KnownTypes("A", CountMembers, CountMethods, CountParameters).ParameterScope("B").names.Length is 0
 	Measured.ValueOf("F") is "Length"
-	Sample.MembersOf("Count").TypeOf("number") is "Number"
+	Sample.MembersOf("Count").TypeOf("number") is TypeName.Number
 	index = Index(BaseName(typeName))
 	index is -1 then NoMembers else members(index)
 MethodsOf(typeName Text) Scope
-	KnownTypes("Map", NoMembers, Scope("get", "Number"), NoMembers).ElementType("Map") is "Number"
+	KnownTypes("Map", NoMembers, Scope("get", TypeName.Number), NoMembers).ElementType("Map") is TypeName.Number
 	KnownTypes("List", Lengths, Scope(("x", "y"), ("Generic", "List")), Lengths).MemberMethodType("Ts", "x", 1) is "T"
 	KnownTypes("List", Lengths, Scope(("x", "y"), ("Generic", "List")), Lengths).MemberMethodType("Ts", "y", 1) is "Ts"
 	KnownTypes("List", Lengths, Scope(("x", "y"), ("Generic", "List")), Lengths).MemberMethodType("T", "y", 1) is ""
@@ -135,77 +138,77 @@ ParametersOf(typeName Text, method Text, arguments Number) Texts
 	ParameterNames(scope.TypeOf(method))
 ParameterScope(typeName Text) Scope
 	KnownTypes("T", Lengths, Lengths, Scope(("A", "A"), ("x", "x,y,z"))).ParametersOf("T", "A", 2) is ("x", "y", "z")
-	Sample.MemberType("List(Text, Number)", "Length") is "Unknown"
+	Sample.MemberType("List(Text, Number)", "Length") is unknown
 	KnownTypes("T", Lengths, Lengths, Scope(("B", "A", "A"), ("z,y", "x,y", ""))).ParametersOf("T", "A", 1)(0) is "x"
-	Sample.ParameterScope("Count").TypeOf("Twice types") is "Number"
+	Sample.ParameterScope("Count").TypeOf("Twice types") is TypeName.Number
 	position = Index(BaseName(typeName))
 	position is -1 then NoMembers else parameters(position)
 ParameterNames(joined Text) Texts
 	Sample.ParameterNames("a,b") is ("a", "b")
-	Sample.ParameterNames("Dictionary(Text, Text),Text") is ("Dictionary(Text, Text)", "Text")
+	Sample.ParameterNames("Dictionary(Text, Text),Text") is ("Dictionary(Text, Text)", TypeName.Text)
 	if joined.IndexOf("(") < 0
 		return joined is "" then List(Text) else joined.Split(",")
 	Instantiation(value).Arguments("P(" + joined + ")")
 ShapeScope(typeName Text) Scope
-	KnownTypes("Any", NoMembers, Scope("to", "Text"), NoMembers).MemberMethodType("Foo", "to", 1) is ""
+	KnownTypes(TypeName.Any, NoMembers, Scope("to", TypeName.Text), NoMembers).MemberMethodType("Foo", "to", 1) is ""
 	KnownTypes("Any", NoMembers, Scope("to", "Text"), NoMembers).DeclaredType("Foo", "to", 1) is "Text"
-	KnownTypes("Any", NoMembers, Scope("to", "Text"), NoMembers).DeclaredType("Foo", "to", 0) is ""
+	KnownTypes(TypeName.Any, NoMembers, Scope("to", TypeName.Text), NoMembers).DeclaredType("Foo", "to", 0) is ""
 	Nested.DeclaredType("G", "Length", 1) is ""
 	Measured.DeclaredType("F", "Length", 0) is ""
 	Sample.ShapeScope("Count").TypeOf("Increment") is "Count"
 	Composition(value).Compose(typeName)
 ElementType(typeName Text) Text
-	Sample.ElementType("Texts") is "Text" and Sample.ElementType("Range") is "Number"
-	Sample.ElementType("Iterator(Text)") is "Text" and Sample.ElementType("Text") is "Character"
-	Sample.ElementType("Dictionary(Text, Number)") is "Number"
+	Sample.ElementType("Texts") is TypeName.Text and Sample.ElementType("Range") is TypeName.Number
+	Sample.ElementType("Iterator(Text)") is TypeName.Text and Sample.ElementType(TypeName.Text) is "Character"
+	Sample.ElementType("Dictionary(Text, Number)") is TypeName.Number
 	Sample.ElementType("Iterator(Couple(Text, Number))") is "Couple(Text, Number)"
 	Sample.ElementType("Dictionary(Text, Couple(Text, Number))") is "Couple(Text, Number)"
-	Sample.ElementType("Dictionary(Couple(Text, Number), Number)") is "Number"
+	Sample.ElementType("Dictionary(Couple(Text, Number), Number)") is TypeName.Number
 	Sample.ElementType("List(Number or Text)") is "Number or Text"
-	Sample.ElementType("List(Text, Number)") is "Unknown"
-	if typeName is in ("Number", "Range", "Text", "List")
-		return typeName is "Text" then "Character" else typeName is "List" then "Generics" else "Number"
+	Sample.ElementType("List(Text, Number)") is unknown
+	if typeName is in (TypeName.Number, "Range", TypeName.Text, TypeName.List)
+		return typeName is TypeName.Text then "Character" else typeName is TypeName.List then "Generics" else TypeName.Number
 	isListed = typeName.StartsWith("List(") then Instantiation(value).Arguments(typeName).Length is 1 else false
 	if typeName.StartsWith("Iterator(") or typeName.StartsWith("Dictionary(") or isListed
 		return Instantiation(value).Arguments(typeName).Last
 	keyed = MethodsOf(typeName).TypeOf("get")
-	IsPlural(typeName) then typeName.Substring(0, typeName.Length - 1) else keyed is "" then "Unknown" else keyed
+	IsPlural(typeName) then typeName.Substring(0, typeName.Length - 1) else keyed is "" then unknown else keyed
 MemberType(instanceType Text, name Text) Text
 	Sample.MemberType("Count", "Increment") is "Count"
-	Measured.MemberType("F", "Length") is "Number"
-	Sample.MemberType("Unknown", "Length") is "Unknown"
+	Measured.MemberType("F", "Length") is TypeName.Number
+	Sample.MemberType(unknown, "Length") is unknown
 	Sample.MemberType("outer", "Count") is "Count"
-	Sample.MemberType("List(Text, Number)", "Key") is "Text"
-	Sample.MemberType("List(Text, Number)", "Value") is "Number"
+	Sample.MemberType("List(Text, Number)", key) is TypeName.Text
+	Sample.MemberType("List(Text, Number)", "Value") is TypeName.Number
 	if instanceType is "outer" and IsKnown(name)
 		return name
 	pair = MethodBodies.Pair(instanceType)
-	if pair.Length is 0 or name is not in ("Key", "Value")
+	if pair.Length is 0 or name is not in (key, "Value")
 		return ResolvedType(instanceType, name, 3)
-	name is "Key" then pair(0) else pair(1)
+	name is key then pair(0) else pair(1)
 ResolvedType(instanceType Text, name Text, depth Number) Text
 	Sample.ResolvedType("Count", "Twice", 1) is "Count"
 	Sample.ResolvedType("Count(Number)", "Twice", 1) is "Count(Number)"
 	type = DeclaredType(instanceType, name, depth)
 	if type is ""
-		return "Unknown"
-	if type is "Generic"
+		return unknown
+	if type is TypeName.Generic
 		return Instantiation(value).Argument(instanceType, name)
 	if type.IndexOf("(") > 0 and BaseName(type) is BaseName(instanceType)
 		return Instantiation(value).Substitute(instanceType, type)
 	isInherited = MembersOf(instanceType).TypeOf(name) is "" and MethodsOf(instanceType).TypeOf(name) is ""
-	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is "Any"
+	isOwn = type is in ("List", BaseName(instanceType)) or isInherited and Inherit(instanceType, name) is TypeName.Any
 	isOwn or isInherited and type is ValueOf(instanceType) then instanceType else type
 ValueOf(typeName Text) Text
-	Sample.ValueOf("Text") is ""
-	Sourced.ResolvedType("A", "from", 1) is "Number" and Sourced.ResolvedType("A", "Copy", 1) is "A"
+	Sample.ValueOf(TypeName.Text) is ""
+	Sourced.ResolvedType("A", "from", 1) is TypeName.Number and Sourced.ResolvedType("A", "Copy", 1) is "A"
 	typeMembers = MembersOf(typeName)
 	typeMembers.types.Length is 1 then typeMembers.types(0) else ""
 DeclaredType(typeName Text, name Text, depth Number) Text
-	Sample.DeclaredType("Count", "number", 0) is "Number"
-	Options.DeclaredType("Text", "Parsed", 3) is ""
-	Options.DeclaredType("Settings", "Parsed", 3) is "Any"
-	Options.DeclaredType("Text", "to", 3) is "Text"
+	Sample.DeclaredType("Count", "number", 0) is TypeName.Number
+	Options.DeclaredType(TypeName.Text, "Parsed", 3) is ""
+	Options.DeclaredType("Settings", "Parsed", 3) is TypeName.Any
+	Options.DeclaredType(TypeName.Text, "to", 3) is TypeName.Text
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
 	member = typeMembers.TypeOf(name)
 	if member is not "" and (member is not name or MethodsOf(member).TypeOf(name) is "")
@@ -215,20 +218,20 @@ DeclaredType(typeName Text, name Text, depth Number) Text
 	holder = Holder(typeName, name, depth)
 	holder is "" then Inherit(typeName, name) else MemberMethodType(typeMembers.TypeOf(holder), name, depth - 1)
 Inherit(typeName Text, name Text) Text
-	Options.Inherit("Settings", "Usage") is "Text"
-	Options.Inherit("Text", "Usage") is ""
-	Options.Inherit("Text", "to") is "Text"
+	Options.Inherit("Settings", "Usage") is TypeName.Text
+	Options.Inherit(TypeName.Text, "Usage") is ""
+	Options.Inherit(TypeName.Text, "to") is TypeName.Text
 	Options.Inherit("Settings", "IsNearlyEqual") is "Boolean"
-	Options.Inherit("Text", "IsNearlyEqual") is ""
-	if name is "IsNearlyEqual" and MethodsOf("Any").TypeOf(name) is ""
-		return BaseName(typeName) is not in ("Text", "List") and MembersOf(typeName).names.Length > 0 then "Boolean" else ""
+	Options.Inherit(TypeName.Text, "IsNearlyEqual") is ""
+	if name is "IsNearlyEqual" and MethodsOf(TypeName.Any).TypeOf(name) is ""
+		return BaseName(typeName) is not in textOrList and MembersOf(typeName).names.Length > 0 then "Boolean" else ""
 	if name is not in ("Parsed", "Usage")
-		trait = name is "Code" then "Codeable" else (name is "Members" then "Reflection" else "Any")
+		trait = name is "Code" then "Codeable" else (name is "Members" then "Reflection" else TypeName.Any)
 		return MethodsOf(trait).TypeOf(name) is "" then MethodsOf("Any").TypeOf(name) else MethodsOf(trait).TypeOf(name)
 	for MembersOf(typeName).names
 		if ParameterScope(typeName).TypeOf(value + " default") is not ""
 			inherited = MethodsOf("Parsable").TypeOf(name)
-			return inherited is "" then MethodsOf("Any").TypeOf(name) else inherited
+			return inherited is "" then MethodsOf(TypeName.Any).TypeOf(name) else inherited
 	""
 Holder(typeName Text, name Text, depth Number) Text
 	Measured.Holder("F", "Length", 1) is "Length"
@@ -239,18 +242,18 @@ Holder(typeName Text, name Text, depth Number) Text
 	Lettered.Holder("Character", "Floor", 3) is "number"
 	Lettered.Holder("Character", "Length", 3) is ""
 	Shadowed.Holder("G", "Size", 1) is ""
-	Layered.DeclaredType("A", "Weight", 2) is "Number"
+	Layered.DeclaredType("A", "Weight", 2) is TypeName.Number
 	if MethodsOf(typeName).TypeOf(name) is not ""
 		return ""
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
 	for level, memberType in Range(0, depth), typeMembers.types
-		if MemberMethodType(memberType, name, memberType is "Number" then 0 else level) is not ""
+		if MemberMethodType(memberType, name, memberType is TypeName.Number then 0 else level) is not ""
 			return typeMembers.names(typeMembers.types.Index(memberType))
 	""
 MemberMethodType(memberType Text, name Text, depth Number) Text
 	Sample.MemberMethodType("Texts", "Missing", 1) is ""
 	if IsKnown(memberType)
 		type = ResolvedType(memberType, name, depth)
-		return type is "Unknown" then "" else type
-	listType = IsPlural(memberType) then MethodsOf("List").TypeOf(name) else ""
-	listType is "Generic" then ElementType(memberType) else listType is "List" then memberType else listType
+		return type is unknown then "" else type
+	listType = IsPlural(memberType) then MethodsOf(TypeName.List).TypeOf(name) else ""
+	listType is TypeName.Generic then ElementType(memberType) else listType is TypeName.List then memberType else listType

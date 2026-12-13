@@ -26,7 +26,7 @@ IsHeader(line Text) Boolean
 	Sample.IsHeader("from(number Number)") and Sample.IsHeader("has number") is false
 	if line.Length is 0 or line.StartsWith("	") or line.StartsWith("has ") or line.StartsWith("constant ")
 		return false
-	line.StartsWith("from(") or line is "from" or line(0) is line(0).Upper and line(0) is not line(0).Lower
+	line.StartsWith("from(") or line is Implicit.From or line(0) is line(0).Upper and line(0) is not line(0).Lower
 LastLine(header Number) Number
 	Sample.LastLine(1) is 3
 	mutable last = header
@@ -41,8 +41,8 @@ MethodIssue(header Number) Text
 	Mutated.MethodIssue(0) is ""
 	tokens = Tokenizer(lines(header)).Tokens
 	method = tokens.First
-	target = method is "from" then typeName else method
-	if method is not "from" and method is in knownNames
+	target = method is Implicit.From then typeName else method
+	if method is not Implicit.From and method is in knownNames
 		return ""
 	last = LastLine(header)
 	if IsPlainBody(header + 1, last) is false
