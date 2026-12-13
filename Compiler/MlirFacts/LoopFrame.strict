@@ -1,6 +1,7 @@
 has function EmitFunction
 has position Number
 constant Flags = " fastmath<reassoc,nsz,contract>"
+constant Branched = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", StepFacts.Collected + StepFacts.Collected.Slice(1, 3)))
 RangeBounds(entry InstructionEntry) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 11
 	prefix = Temps(position).Temp("")
@@ -42,8 +43,18 @@ IsPresized Boolean
 	LoopFrame(StepFacts.Counting, 0).IsPresized is false
 	LoopFrame(EmitLoops.Spelling.function, EmitLoops.Spelling.position).IsPresized
 	LoopFrame(ParallelEmit.Byting.function, 2).IsPresized is false
+	LoopFrame(Branched, 1).IsPresized is false
 	isForked = KernelChoice(function, position).IsCollected and KernelChoice(function, position).IsParallel
-	(StepEntry(function, position).IsCollecting or SymbolNames(function, position).IsSpelling) and isForked is false
+	isFilled = StepEntry(function, position).IsCollecting or SymbolNames(function, position).IsSpelling
+	isFilled and isForked is false and IsLastWriter
+IsLastWriter Boolean
+	LoopFrame(StepFacts.Collecting, 1).IsLastWriter
+	LoopFrame(Branched, 1).IsLastWriter is false
+	steps = function.method.instructions
+	for Range(function.method.LoopEndOf(position) + 1, steps.Length)
+		if steps(value).kind is InstructionType.InvokeWriteToList and steps(value).texts.Last is "forResult"
+			return false
+	true
 Step(steps Texts, begin Number) Texts
 	LoopFrame(LoopSamples.Returned, 2).Step(List(Text) + "a", 0).Length is 0
 	LoopFrame(StepFacts.Counting, 1).Step(List(Text) + "a", 0) is ("a", "    cf.br ^loop0")

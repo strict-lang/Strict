@@ -5,6 +5,7 @@ constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
 constant Model = " uses NeuralNetworks and runs on the GPU, build it without fast"
+constant Unknown = "Unknown build option, use windows, linux, web, edit, android, ios, simulator, fast, library or full: "
 constant Summing = List(Text) + "Examples/Sum.strict"
 constant Learning = ("Examples/Sum.strict", "NeuralNetworks/Batch.strict")
 constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOptions")
@@ -112,6 +113,10 @@ Problem(path Text, options Texts, sources Texts) Text
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text), Learning) is ""
 	Tested.Problem(Web, List(Text), Summing) is ""
 	Tested.Problem("WebWars.strict", List(Text) + "windows", Summing) is ""
+	NativeCompiler.Problem("Examples/Sum.strict", ("web", "debug"), Summing) is Unknown + "debug"
+	unknown = options - FolderBuild.Options - "simulator"
+	if unknown.Length > 0
+		return Unknown + Text.Combine(unknown)
 	isFast = "fast" is in options
 	if IsMixed(options) or isFast and options.Length > 1
 		return isFast then Alone else Mixed
