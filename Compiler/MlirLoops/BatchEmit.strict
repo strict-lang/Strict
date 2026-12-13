@@ -28,6 +28,10 @@ constant Tripled = BatchEmit(
 constant batchRange = ("    %batchZero = arith.constant 0 : i64", "    %batchFirst = arith.muli %global, %batchSize : i64", "    %batchLeft = arith.subi %count, %batchFirst : i64")
 constant batchLanes = ("    %batchActive = arith.minui %batchLeft, %batchSize : i64", "    %lanes = arith.constant 1 : i64", "    %lane = arith.constant 0 : i64")
 constant Setup = batchRange + batchLanes + ("    %inside = arith.cmpi ult, %batchFirst, %count : i64", "    cf.cond_br %inside, ^loadStart, ^exit")
+constant percent = "    %"
+constant oneI64 = ", %one : i64"
+constant loadStart = "  ^loadStart:"
+constant cfBrComputeEntry = "    cf.br ^computeEntry"
 IsUsed Boolean
 	Paired.IsUsed
 	Tripled.IsUsed
@@ -43,7 +47,7 @@ Slots Texts
 	if (IsUsed or BatchCheck(function, position).IsGrouped) is false
 		return List(Text)
 	batch = List(Text) + TypeOps.Integer.Constant("%batchSize", "4")
-	function.Float is "f32" then batch + BatchReads(function, position).Slots else batch
+	function.Float is IrText.F32 then batch + BatchReads(function, position).Slots else batch
 Indexed Texts
 	Paired.Indexed is Setup
 	Gathered.Indexed(1) is "    %at = arith.divui %global, %lanes : i64"
@@ -53,7 +57,7 @@ Indexed Texts
 	IsUsed then Setup else GroupMemo(function, position).Indexed
 Body Texts
 	Paired.Body.Length is 79 and Paired.Body(7) is "  ^compute_body:"
-	Paired.Body(1) is "    cf.br ^computeEntry" and Paired.Body(2) is "  ^computeEntry:"
+	Paired.Body(1) is cfBrComputeEntry and Paired.Body(2) is "  ^computeEntry:"
 	Gathered.Body.Length is 72 and BatchEmit(Single.function, 2).Body(1) is "    %linearBase = arith.constant true"
 	BatchEmit(Groups.BatchSample, 2).Body.Length is 400
 	device = DeviceEmit(function, position)
@@ -61,8 +65,8 @@ Body Texts
 	if IsUsed is false
 		scalar = device.Started + device.Emit(position + 1, function.method.LoopEndOf(position))
 		return BatchCheck(function, position).IsGrouped then grouped.Body + scalar else scalar
-	loaded = function.Float is "f32" then Prefetched else List(Text) + "  ^loadStart:"
-	loaded + "    cf.br ^computeEntry" + "  ^computeEntry:" + Computing + Compute(device.Started + Emit(false))
+	loaded = function.Float is IrText.F32 then Prefetched else List(Text) + loadStart
+	loaded + cfBrComputeEntry + "  ^computeEntry:" + Computing + Compute(device.Started + Emit(false))
 Prefetched Texts
 	Paired.Prefetched.Length is 43 and Paired.Prefetched(34) is "  ^loaded:"
 	Paired.Prefetched(30) is "    %loadNext = arith.addi %at, %one : i64"
@@ -94,15 +98,15 @@ Ending Texts
 	if IsUsed is false
 		return GroupMemo(function, position).Ending
 	next = Advance("compute", "compute_batchIndex", "compute_at", "stored")
-	stored = function.Float is "f32" then BatchReads(function, position).Stored else List(Text)
+	stored = function.Float is IrText.F32 then BatchReads(function, position).Stored else List(Text)
 	next + "  ^stored:" + stored + TypeOps.Ending
 Advance(label Text, index Text, at Text, done Text) Texts
 	Paired.Advance("l", "i", "a", "d").First is "    cf.br ^lNextBlock"
 	Paired.Advance("l", "i", "a", "d").Last.StartsWith("    llvm.cond_br %lMore, ^l(%lNext, %lIndex : i64, i64), ^d {")
 	Paired.Ending(5).IndexOf("i64), ^stored {loop") > 0
-	first = "    %" + label + "Next = arith.addi %" + at + ", %one : i64"
-	last = "    %" + label + "Index = arith.addi %" + index + ", %one : i64"
-	more = "    %" + label + "More = arith.cmpi ult, %" + label + "Index, %batchSize : i64"
+	first = percent + label + "Next = arith.addi %" + at + oneI64
+	last = percent + label + "Index = arith.addi %" + index + oneI64
+	more = percent + label + "More = arith.cmpi ult, %" + label + "Index, %batchSize : i64"
 	branch = "    llvm.cond_br %" + label + "More, ^" + label + "(%" + label + "Next, %" + label
 	loop = branch + "Index : i64, i64), ^" + done
 	constant unrolled = " {loop_annotation = #llvm.loop_annotation<unroll = #llvm.loop_unroll<full = true>>}"
@@ -120,7 +124,7 @@ LoadStart Texts
 	BatchEmit(Single.function, 2).LoadStart.Length is 5
 	if BatchLinear(function, position).IsLinear is false
 		return Loading
-	Text.Combine(Loading, "\n").Replace("  ^loadStart:", "  ^scalarLoadStart:").Lines
+	Text.Combine(Loading, "\n").Replace(loadStart, "  ^scalarLoadStart:").Lines
 Linear Texts
 	BatchEmit(Single.function, 2).Linear.Length is 117
 	linear = BatchLinear(function, position)
@@ -129,4 +133,4 @@ Linear Texts
 	constant seed = ("    %at = arith.addi %batchFirst, %batchZero : i64", "    %batchIndex = arith.constant 0 : i64")
 	started = seed + "    cf.br ^body" + DeviceEmit(function, position).Started
 	body = started + Emit(true, true) + BatchReads(function, position).Loaded
-	List(Text) + "  ^loadStart:" + linear.Guard + "  ^linearStart:" + Compute(body, "linear") + "    cf.br ^computeEntry"
+	List(Text) + loadStart + linear.Guard + "  ^linearStart:" + Compute(body, "linear") + cfBrComputeEntry

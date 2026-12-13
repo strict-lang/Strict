@@ -52,6 +52,7 @@ constant Logarithmic = InstructionEntry.Invoke(1, ("Strict/Number", "Logarithm",
 constant Approximations = ("Logarithm", "Sin", "Cos")
 constant Symbols = ("logarithm", "sine", "cosine")
 constant Summing = DeviceCalls(GpuLayerSamples.Layering, 5, KernelSamples.DeviceSummed)
+constant closeMinusGreater = ") -> "
 Temp(suffix Text) Text
 	Twice.Temp("i") is "%d4i"
 	"%d" + at + suffix
@@ -85,7 +86,7 @@ Types Text
 	Twice.Types is "!llvm.ptr, i64, i64, f64, f64"
 	Summing.Types is "!llvm.ptr, i64, i64, f64, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64"
 	numbers = ExactMath(function, at).Types
-	mutable types = ("!llvm.ptr", "i64", "i64") + numbers
+	mutable types = ("!llvm.ptr", IrText.I64, IrText.I64) + numbers
 	for callee.method.parameters
 		types = IsList(index) then types + TypeOps.Types else types + numbers
 	Text.Combine(types + DeviceMembers(callee).Types(function.Float), ", ")
@@ -147,16 +148,16 @@ Make(entry InstructionEntry) Texts
 	if DeviceNatives.IsRounding(entry) is false
 		return function.Copy(source, target, Temp("")) + ExactMath(function, at).Copy(source, target)
 	typed = TypeOps(function.Float)
-	types = " : (" + typed.type + ") -> " + typed.type
+	types = " : (" + typed.type + closeMinusGreater + typed.type
 	call = " = func.call @strict_device_float8_rounded" + typed.Suffix + "(" + Temp("") + ")" + types
-	(function.Load(Temp(""), source), "    " + Temp("r") + call, function.Store(Temp("r"), target))
+	(function.Load(Temp(""), source), IrText.Indent + Temp("r") + call, function.Store(Temp("r"), target))
 Approximate(entry InstructionEntry) Texts
 	Text.Combine(Flooring.Approximate(Logarithmic)).IndexOf("@strict_device_logarithm(%failed, %d1i)") > 0
 	Text.Combine(Flooring.Approximate(Sining)).IndexOf("@strict_device_sine(%failed, %d1i)") > 0
 	typed = TypeOps(function.Float)
 	symbol = "@strict_device_" + Symbols(Approximations.Index(entry.texts(1)))
 	call = " = func.call " + symbol + typed.Suffix + "(%failed, " + Temp("i") + ")"
-	logarithm = "    " + Temp("") + call + " : (!llvm.ptr, " + typed.type + ") -> " + typed.type
+	logarithm = IrText.Indent + Temp("") + call + " : (!llvm.ptr, " + typed.type + closeMinusGreater + typed.type
 	(Load(entry) + logarithm) + FeedLoops(function, at).Store(Temp(""), "%r" + entry.payload(0))
 Argument(parameter Number, register Text) Texts
 	Twice.Argument(0, "%r1") is ("    %d4p0 = llvm.load %r1 : !llvm.ptr -> f64")

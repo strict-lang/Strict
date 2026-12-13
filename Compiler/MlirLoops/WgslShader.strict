@@ -31,6 +31,8 @@ constant float8Normal = float8Bits + ("let c = (((b >> 23u) - 120u) << 3u) + (t 
 constant mathOps = wholeConversions + Adding + subtracting + Multiplying + Modulo + Divided + divisionRounded
 constant Numbers = numberStruct + mathOps + floorLogarithm + trigonometry + Indexing + Equality + Ordering + powerSize + powerSign + float8Subnormal + float8Normal
 constant Entry = ("@compute @workgroup_size(64)", "fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) groups: vec3<u32>) {", "let at = id.x + id.y * groups.x * 64u;")
+constant varPrivateM = "var<private> m_"
+constant places = "places["
 Source Text
 	Scaled.Source.StartsWith(Bindings.First)
 	Scaled.Source.IndexOf("struct num {") > 0
@@ -74,7 +76,7 @@ Loaded Texts
 	Scaled.Loaded is ("m_scale = numbers[places[0]];", "v_scale = n_of(m_scale);")
 	mutable lines = List(Text)
 	for GpuCheck(function, position).Free
-		place = "places[" + index * 2 + "]"
+		place = places + index * 2 + "]"
 		pair = "l = vec2<u32>(" + place + ", places[" + (index * 2 + 1) + "]);"
 		suffix = KernelChoice(function, position).IsDeviceList(value) then "l" else ""
 		loaded = "m_" + value + (suffix is "l" then pair else " = numbers[" + place + "];")
@@ -85,13 +87,13 @@ Globals Texts
 	WgslShader(GpuCheck.Heading.function, 2).Globals.Last is "var<private> m_weightsl: vec2<u32>;"
 	mutable lines = List(Text)
 	for GpuCheck(function, position).Free
-		lines = lines + ("var<private> m_" + value + ": f32;") + ("var<private> m_" + value + "l: vec2<u32>;")
+		lines = lines + (varPrivateM + value + ": f32;") + (varPrivateM + value + "l: vec2<u32>;")
 	lines
 Started Texts
 	Scaled.Started is ("v_index = n_int(i32(at));", "v_value = n_int(i32(at));")
 	Doubling.Started.Last is "v_value = n_of(n_item(places[0], at));"
 	WgslShader(StepFacts.Ranging, 3).Started.Last is "v_value = n_add(n_of(numbers[places[0]]), n_int(i32(at)));"
-	source = "places[" + GpuCheck(function, position).Free.Length * 2 + "]"
+	source = places + GpuCheck(function, position).Free.Length * 2 + "]"
 	collection = StepEntry(function, position).Collection
 	isCounted = collection is ""
 	isRanged = function.method.instructions(position).payload(1) is 1

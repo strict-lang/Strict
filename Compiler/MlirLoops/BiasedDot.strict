@@ -27,6 +27,7 @@ constant Summing = BiasedDot(TokenRows.Summing.function, 2)
 constant variedSums = (InstructionEntry.Invoke(30, ("Strict/List(Number)", "Sum", "Strict/Number"), List(Number), 15), InstructionEntry.Binary(InstructionType.Modulo, (14, 30, 31)))
 constant variedOffsets = (InstructionEntry.Binary(InstructionType.Modulo, (11, 16, 32)), InstructionEntry.Binary(InstructionType.Divide, (14, 16, 33)), InstructionEntry(InstructionType.Subtract, "biases", (34, 17, -1)))
 constant Varied = BiasedDot(EmitFunction(Biasing.function, method = MethodEntry(biased, instructions = biased.instructions + variedSums + variedOffsets)), 2)
+constant zero = "%zero"
 Biases Text
 	Summing.Biases is ""
 	Biasing.Biases is "biases"
@@ -87,14 +88,14 @@ IsFused Boolean
 	dot = function.method.instructions(call).payload(0)
 	function.method.instructions(Written).payload(0) is dot or Biases is not "" or GatedRows(function, position).IsGated
 Operand Text
-	Summing.Operand is "%zero"
+	Summing.Operand is zero
 	Biasing.Operand is "%t2gbias"
-	Biases is not "" then Temps(position).Temp("gbias") else "%zero"
+	Biases is not "" then Temps(position).Temp("gbias") else zero
 Loaded Texts
 	Summing.Loaded.Length is 0
 	BiasedDot(GpuLayerSamples.Layering, 2).IsFused is false
 	Biasing.Loaded is ("    %t2gbias = llvm.load %v_biases : !llvm.ptr -> f64")
-	Operand is "%zero" then List(Text) else List(Text) + function.Load(Operand, "%v_" + Biases)
+	Operand is zero then List(Text) else List(Text) + function.Load(Operand, "%v_" + Biases)
 Fused Texts
 	Biasing.Fused(1) is "    cf.cond_br %t2gn, ^loop2exit, ^loop2kernel"
 	BiasedDot(StepFacts.Doubling, 2).Fused.Length is 0

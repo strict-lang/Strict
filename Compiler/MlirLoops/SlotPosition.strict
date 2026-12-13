@@ -9,13 +9,13 @@ Position(slot Text, target Text) Texts
 	Shifted.Position("%r3", "%k") is List(Text) + "    %k = llvm.load %r3_e : !llvm.ptr -> i64"
 	loaded = exact.function.Load(target + "f", slot)
 	if exact.Parts.Length is 0
-		return (loaded, "    " + target + " = arith.fptosi " + target + "f : f64 to i64")
+		return (loaded, IrText.Indent + target + " = arith.fptosi " + target + "f : f64 to i64")
 	if OriginTrace(exact.function, exact.at).IsWhole(slot)
 		return List(Text) + TypeOps.Integer.Load(target, slot + "_e")
 	ReducedPosition(slot, target, loaded)
 ReducedPosition(slot Text, target Text, loaded Text) Texts
 	"    %kd = arith.divsi %k_e, %ks : i64" is in Single.ReducedPosition("%r1", "%k", Loaded)
-	narrow = "    " + target + "n = arith.fptosi " + target + "f : f32 to i32"
-	whole = "    " + target + "j = arith.extsi " + target + "n : i32 to i64"
-	valid = "    " + target + "v = arith.cmpi eq, " + target + "_q, %one : i64"
+	narrow = IrText.Indent + target + "n = arith.fptosi " + target + "f : f32 to i32"
+	whole = IrText.Indent + target + "j = arith.extsi " + target + "n : i32 to i64"
+	valid = IrText.Indent + target + "v = arith.cmpi eq, " + target + "_q, %one : i64"
 	(loaded, narrow, whole) + exact.LoadExact(target, slot) + valid + RationalMath(exact).Whole(target, target + "j")

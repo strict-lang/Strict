@@ -41,15 +41,15 @@ Emit(entry InstructionEntry) Texts
 	list = "%v_" + entry.texts(0)
 	position = SlotPosition(ExactMath(function, at)).Position("%r" + entry.payload(1), Temp("k"))
 	called = " = func.call @strict_device_row(" + Temp("d") + ", " + Temp("k") + ")" + Types
-	row = (TypeOps.Pointer.Load(Temp("d"), list + "_d"), "    " + Temp("w") + ":3" + called)
+	row = (TypeOps.Pointer.Load(Temp("d"), list + "_d"), IrText.Indent + Temp("w") + ":3" + called)
 	failed = DeviceStatements(function, at).Failed + ("  ^d" + at + "done:")
 	position + row + Bounded + View(list, "%r" + entry.payload(0)) + failed
 Bounded Texts
 	DeviceRows(Picking, 4).Bounded.Last is "    %d4o = arith.andi %d4l, %d4h : i1"
 	DeviceRows(Picking, 4).Emit(biased)(4) is "    %d4n = llvm.load %v_biases_n : !llvm.ptr -> i64"
-	low = "    " + Temp("l") + " = arith.cmpi sge, " + Temp("k") + ", " + Temp("z") + " : i64"
-	high = "    " + Temp("h") + " = arith.cmpi slt, " + Temp("k") + ", " + Temp("w") + "#2 : i64"
-	inside = "    " + Temp("o") + " = arith.andi " + Temp("l") + ", " + Temp("h") + " : i1"
+	low = IrText.Indent + Temp("l") + " = arith.cmpi sge, " + Temp("k") + ", " + Temp("z") + IrText.OfI64
+	high = IrText.Indent + Temp("h") + " = arith.cmpi slt, " + Temp("k") + ", " + Temp("w") + "#2 : i64"
+	inside = IrText.Indent + Temp("o") + " = arith.andi " + Temp("l") + ", " + Temp("h") + " : i1"
 	(TypeOps.Integer.Constant(Temp("z"), "0"), low, high, inside)
 View(list Text, target Text) Texts
 	Text.Combine(DeviceStatements(Picking, 4).Emitted).IndexOf("@strict_device_row(") > 0
@@ -68,7 +68,7 @@ Call(entry InstructionEntry) Texts
 		return DeviceStatements(function, at).EmitCall(entry)
 	instance = PayloadDecoder(entry).Instance
 	count = DeviceRecords(function, at).EmitCount("%r" + instance + "_n", KindFacts(function).KindOf(at, instance))
-	converted = "    " + Temp("") + " = arith.sitofp " + Temp("n") + " : i64 to " + function.Float
+	converted = IrText.Indent + Temp("") + " = arith.sitofp " + Temp("n") + " : i64 to " + function.Float
 	exact = ExactMath(function, at).Set(Temp("n"), "%one", "%r" + entry.payload(0))
 	(count + converted + TypeOps(function.Float).Store(Temp(""), "%r" + entry.payload(0))) + exact
 Temp(suffix Text) Text

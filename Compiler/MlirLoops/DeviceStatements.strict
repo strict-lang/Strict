@@ -17,6 +17,11 @@ constant exactSummed = DeviceStatements(
 	EmitFunction(Summed, method = MethodEntry(Summed.method, declaredType = "Exact(Number)")),
 	9
 )
+constant cfBrD = "    cf.br ^d"
+constant dText = "  ^d"
+constant doneText = "done"
+constant bbText = "  ^bb"
+constant skipText = "skip"
 Emitted Texts
 	DeviceStatements(Absolute.function, 7).Emitted(0) is "    %d7 = llvm.load %r4 : !llvm.ptr -> f64"
 	DeviceStatements(Summed, 0).Emitted(0) is "    %d0 = arith.constant 0x0000000000000000 : f64"
@@ -48,12 +53,12 @@ Move(entry InstructionEntry) Texts
 	Text.Combine(DeviceStatements(Singled, 1).Move(Twice.method.instructions(1))).IndexOf("f64 to f32") > 0
 	DeviceStatements(Layered, 4).Move(Layered.method.instructions(4)).Last.EndsWith(", %r2_b : i64, !llvm.ptr")
 	if entry.kind is InstructionType.LoadVariableToRegister
-		return Copy("%v_" + entry.texts(0), "%r" + entry.payload(0), entry.texts(0))
+		return Copy(IrText.ValuePrefix + entry.texts(0), "%r" + entry.payload(0), entry.texts(0))
 	if entry.kind is InstructionType.StoreRegisterToVariable
-		return Copy("%r" + entry.payload(0), "%v_" + entry.texts(0), entry.texts(0))
+		return Copy("%r" + entry.payload(0), IrText.ValuePrefix + entry.texts(0), entry.texts(0))
 	isLoad = entry.kind is InstructionType.LoadConstantToRegister
 	number = PayloadDecoder(entry).Value(isLoad then 1 else 0).number
-	target = isLoad then "%r" + entry.payload(0) else "%v_" + entry.texts.Last
+	target = isLoad then "%r" + entry.payload(0) else IrText.ValuePrefix + entry.texts.Last
 	TypeOps(function.Float).Number(Temp(""), NumberFormats.Hex(number)) + function.Store(Temp(""), target)
 Copy(source Text, target Text, name Text) Texts
 	DeviceStatements(DeviceRows.Nesting, 5).Emitted(1) is "    llvm.store %d5_d, %v_list0_d : !llvm.ptr, !llvm.ptr"
@@ -73,7 +78,7 @@ EmitIndex(entry InstructionEntry) Texts
 	Text.Combine(Reading.EmitIndex(Lookup)).IndexOf("@strict_device_element(%d6d, %d6b, %d6k, %d6n)") > 0
 	Reading.EmitIndex(Lookup)(3).StartsWith("    llvm.store %d6y, %r")
 	Reading.EmitIndex(Lookup)(5) is "    %d6o = arith.cmpi ult, %d6k, %d6n : i64"
-	list = "%v_" + entry.texts(0)
+	list = IrText.ValuePrefix + entry.texts(0)
 	position = SlotPosition(ExactMath(function, at)).Position("%r" + entry.payload(1), Temp("k"))
 	target = "%r" + entry.payload(0)
 	cleared = TypeOps(function.Float).Number(Temp("y"), "0x0") + FeedLoops(function, at).Store(Temp("y"), target)
@@ -90,7 +95,7 @@ Failed Texts
 	DeviceStatements(Absolute.function, 6).Emitted(2) is "    %d6 = arith.subf %d6a, %d6b : f64"
 	Reading.Failed.First is "  ^d6fail:"
 	one = TypeOps.Integer.Constant(Temp("f"), "1")
-	("  ^d" + at + "fail:", one, TypeOps.Integer.Store(Temp("f"), "%failed"), "    cf.br ^d" + at + "done")
+	(dText + at + "fail:", one, TypeOps.Integer.Store(Temp("f"), "%failed"), cfBrD + at + doneText)
 Read(list Text, target Text) Texts
 	Reading.Read("%v_input", "%r4").Last is "  ^d6done:"
 	DeviceStatements(Guards.Shifted, 6).Read("%v_numbers", "%r4")(3).IndexOf("strict_device_floats") > 0
@@ -102,10 +107,10 @@ Read(list Text, target Text) Texts
 	operands = "(" + Temp("d") + ", " + Temp("b") + ", " + Temp("k") + ", " + Temp("n") + ")"
 	read = (bits, TypeOps(function.Float).Read(Temp(""), operands))
 	guarded = " = func.call @strict_device_floats(" + Temp("d") + ", " + Temp("b") + ", " + Temp("k") + ")"
-	single = (bits, "    " + Temp("") + guarded + " : (!llvm.ptr, i64, i64) -> f32")
+	single = (bits, IrText.Indent + Temp("") + guarded + " : (!llvm.ptr, i64, i64) -> f32")
 	loaded = Guards(function, function.Guarded).IsSingle(at) then single else read
-	done = ("    cf.br ^d" + at + "done", "  ^d" + at + "done:")
-	(("  ^d" + at + "read:", data) + loaded + FeedLoops(function, at).Store(Temp(""), target)) + done
+	done = (cfBrD + at + doneText, dText + at + "done:")
+	((dText + at + "read:", data) + loaded + FeedLoops(function, at).Store(Temp(""), target)) + done
 Calculate(entry InstructionEntry) Texts
 	DeviceStatements(Singled, 2).Emitted.Last is "    llvm.store %x2d, %r2_q : i64, !llvm.ptr"
 	Multiplying.Calculate(Twice.method.instructions(2)).Last is "    llvm.store %d2, %r2 : f64, !llvm.ptr"
@@ -185,16 +190,16 @@ Labeled Texts
 	previous = function.method.instructions(at - 1).kind
 	isJump = previous is in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
 	isTerminated = isJump or previous is InstructionType.Return
-	isTerminated then List(Text) + ("  ^bb" + at + ":") else ("    cf.br ^bb" + at, "  ^bb" + at + ":")
+	isTerminated then List(Text) + (bbText + at + ":") else ("    cf.br ^bb" + at, bbText + at + ":")
 Collect(entry InstructionEntry) Texts
 	DeviceStatements(GroupMemo.Norming.function, 13).Collect(Call).Last is "  ^d13skip:"
 	DeviceStatements(Doubled, 5).Collect(Doubled.method.instructions(5)).Last is "  ^d5skip:"
 	DeviceStatements(GroupMemo.Norming.function, 13).Collect(Call).First is "    cf.br ^d13write"
 	DeviceStatements(GroupMemo.Norming.function, 13).Collect(Call)(1) is "  ^d13write:"
 	stored = PlaceSpans(function).Collect(Temp(""), Temp("p"), at)
-	compared = "    " + Temp("w") + " = arith.cmpi eq, %lane, " + Temp("z") + " : i64"
+	compared = IrText.Indent + Temp("w") + " = arith.cmpi eq, %lane, " + Temp("z") + " : i64"
 	first = (TypeOps.Integer.Constant(Temp("z"), "0"), compared)
-	branch = ("    cf.cond_br " + Temp("w") + ", ^d" + at + "write, ^d" + at + "skip", "  ^d" + at + "write:")
-	skip = ("    cf.br ^d" + at + "skip", "  ^d" + at + "skip:")
+	branch = ("    cf.cond_br " + Temp("w") + ", ^d" + at + "write, ^d" + at + skipText, dText + at + "write:")
+	skip = (cfBrD + at + skipText, dText + at + "skip:")
 	written = ((List(Text) + function.Load(Temp(""), "%r" + entry.payload(0))) + stored) + skip
-	function.Group >= 0 then ("    cf.br ^d" + at + "write", branch.Last) + written else first + branch + written
+	function.Group >= 0 then (cfBrD + at + "write", branch.Last) + written else first + branch + written

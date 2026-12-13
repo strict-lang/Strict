@@ -24,6 +24,15 @@ constant sharedCall = ("    %t11gf = arith.cmpi eq, %at, %atFirst : i64", "    c
 constant sharedStored = ("    llvm.store %t11gn, %groupMemo : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11kept:")
 constant sharedKept = ("    %t11go = llvm.load %groupMemo : !llvm.ptr -> f64", "    llvm.store %t11go, %r9 : f64, !llvm.ptr", "    cf.br ^t11joined", "  ^t11joined:")
 constant Shared = sharedCall + sharedStored + sharedKept
+constant memoText = "%memo"
+constant cfBrT = "    cf.br ^t"
+constant tText = "  ^t"
+constant joinedText = "joined"
+constant keptText = "kept:"
+constant joinedTextText = "joined:"
+constant groupMemo = "%groupMemo"
+constant cfCondBr = "    cf.cond_br "
+constant callText = "call:"
 Indexed Texts
 	Norming.Indexed(1) is "    %group = arith.fptosi %groupd : f64 to i64"
 	Norming.Indexed.First is "    %groupd = llvm.load %v_size : !llvm.ptr -> f64"
@@ -32,8 +41,8 @@ Indexed Texts
 	Norming.Indexed.Last is "    cf.cond_br %inside, ^body(%atFirst : i64), ^exit"
 	if function.Group < 0
 		return DeviceSums(function, position).LaneIndexes + Plain
-	size = function.Load("%groupd", "%v_" + Groups(function, position).Size(function.Group))
-	memo = ExactMath(function, 0).Allocate("%groupMemo")
+	size = function.Load("%groupd", IrText.ValuePrefix + Groups(function, position).Size(function.Group))
+	memo = ExactMath(function, 0).Allocate(groupMemo)
 	target = BatchCheck(function, position).IsGrouped then "^quadEntry" else "^body(%atFirst : i64)"
 	looped = (Looped.First, "    cf.cond_br %inside, " + target + ", ^exit")
 	(size, "    %group = arith.fptosi %groupd : " + function.Float + " to i64") + Lanes + memo + looped
@@ -56,16 +65,16 @@ Memos Texts
 	for function.method.instructions
 		call = value.kind is InstructionType.LoopBegin then Groups(function, index).Call else -1
 		if call >= 0
-			memo = "%memo" + call
-			unset = "    " + memo + "n = arith.constant 0x7FF8000000000000 : f64"
-			allocated = ("    " + memo + Allocated, "    " + memo + "k" + Allocated, unset)
+			memo = memoText + call
+			unset = IrText.Indent + memo + "n = arith.constant 0x7FF8000000000000 : f64"
+			allocated = (IrText.Indent + memo + Allocated, IrText.Indent + memo + "k" + Allocated, unset)
 			lines = lines + allocated + GroupMemo(function, index).Unset
 	lines
 Unset Texts
 	GroupMemo(Groups.Norming.function, 2).Unset is ("    llvm.store %memo11n, %memo11k : f64, !llvm.ptr")
 	Doubling.Unset.Length is 0
 	call = Groups(function, position).Call
-	call < 0 then List(Text) else List(Text) + function.Store("%memo" + call + "n", "%memo" + call + "k")
+	call < 0 then List(Text) else List(Text) + function.Store(memoText + call + "n", memoText + call + "k")
 Keep(called Texts, register Number) Texts
 	Calling.Keep(List(Text) + "    call", 9) is Checking + "    call" + Joining
 	Calling.Keep(List(Text) + "    call", 9)(5) is "    %t11gh = arith.cmpf oeq, %t11gk, %t11gm : f64"
@@ -81,11 +90,11 @@ Keep(called Texts, register Number) Texts
 Key(size Text) Texts
 	Calling.Key("size") is Checking
 	Calling.Key("size").Last is "  ^t11call:"
-	key = (function.Load(Temp("i"), "%v_index"), function.Load(Temp("s"), "%v_" + size))
-	divided = "    " + Temp("q") + " = arith.divf " + Temp("i") + ", " + Temp("s") + " : f64"
-	compared = "    " + Temp("h") + " = arith.cmpf oeq, " + Temp("k") + ", " + Temp("m") + " : f64"
+	key = (function.Load(Temp("i"), "%v_index"), function.Load(Temp("s"), IrText.ValuePrefix + size))
+	divided = IrText.Indent + Temp("q") + " = arith.divf " + Temp("i") + ", " + Temp("s") + IrText.OfF64
+	compared = IrText.Indent + Temp("h") + " = arith.cmpf oeq, " + Temp("k") + ", " + Temp("m") + IrText.OfF64
 	label = "^t" + position
-	branch = ("    cf.cond_br " + Temp("h") + ", " + label + "kept, " + label + "call", "  " + label + "call:")
+	branch = (cfCondBr + Temp("h") + ", " + label + "kept, " + label + "call", "  " + label + callText)
 	key + (divided, TypeOps.Double.Floor(Temp("k"), Temp("q")), function.Load(Temp("m"), Memo + "k")) + compared + branch
 Rejoin(register Number) Texts
 	Calling.Rejoin(9) is Joining
@@ -93,9 +102,9 @@ Rejoin(register Number) Texts
 	memo = Memo
 	result = "%r" + register
 	fresh = (function.Store(Temp("k"), memo + "k"), function.Load(Temp("r"), result), function.Store(Temp("r"), memo))
-	kept = ("  ^t" + position + "kept:", function.Load(Temp("c"), memo), function.Store(Temp("c"), result))
-	joined = ("    cf.br ^t" + position + "joined", "  ^t" + position + "joined:")
-	fresh + ("    cf.br ^t" + position + "joined") + kept + joined
+	kept = (tText + position + keptText, function.Load(Temp("c"), memo), function.Store(Temp("c"), result))
+	joined = (cfBrT + position + joinedText, tText + position + joinedTextText)
+	fresh + (cfBrT + position + joinedText) + kept + joined
 Temp(suffix Text) Text
 	Norming.Indexed.Length is 21
 	Norming.Indexed(11) is "    %groupMemo.private = llvm.alloca %one x f64 : (i64) -> !llvm.ptr<5>"
@@ -105,7 +114,7 @@ Memo Text
 	Calling.Memos.Last is "    llvm.store %memo11n, %memo11k : f64, !llvm.ptr"
 	GroupMemo(exacting.function, 2).Indexed.Last is "    cf.cond_br %inside, ^quadEntry, ^exit"
 	Calling.Memo is "%memo11"
-	"%memo" + position
+	memoText + position
 Body Texts
 	Norming.Body.First is "  ^body(%at: i64):"
 	Norming.Body(2) is "    llvm.intr.assume %atInside : i1"
@@ -131,20 +140,19 @@ Remember(called Texts) Texts
 	if position is not function.Group
 		return called
 	register = "%r" + function.method.instructions(position).payload(0)
-	kept = ("    cf.br ^t" + position + "joined", "  ^t" + position + "kept:")
-	joined = ("    cf.br ^t" + position + "joined", "  ^t" + position + "joined:")
-	(Branched + called + Save(register, "%groupMemo", "n")) + kept + Save("%groupMemo", register, "o") + joined
+	kept = (cfBrT + position + joinedText, tText + position + keptText)
+	joined = (cfBrT + position + joinedText, tText + position + joinedTextText)
+	(Branched + called + Save(register, groupMemo, "n")) + kept + Save(groupMemo, register, "o") + joined
 Branched Texts
 	remembering.Remember(List(Text) + "    call") is Shared
 	remembering.Branched(1) is "    cf.cond_br %t11gf, ^t11call, ^t11kept"
-	first = "    " + Temp("f") + " = arith.cmpi eq, %at, %atFirst : i64"
-	branch = "    cf.cond_br " + Temp("f") + ", ^t" + position + "call, ^t" + position + "kept"
-	(first, branch, "  ^t" + position + "call:")
+	first = IrText.Indent + Temp("f") + " = arith.cmpi eq, %at, %atFirst : i64"
+	(first, cfCondBr + Temp("f") + ", ^t" + position + "call, ^t" + position + "kept", tText + position + callText)
 Save(source Text, target Text, suffix Text) Texts
 	exacting.Save("%r9", "%m", "n")(2) is "    %t11gnx_e = llvm.load %r9_e : !llvm.ptr -> i64"
 	exacting.Save("%r9", "%m", "n")(4) is "    llvm.store %t11gnx_e, %m_e : i64, !llvm.ptr"
 	exacting.Save("%r9", "%m", "n").Last is "    llvm.store %t11gnx_q, %m_q : i64, !llvm.ptr"
-	remembering.Save("%r9", "%groupMemo", "n").First is "    %t11gn = llvm.load %r9 : !llvm.ptr -> f64"
+	remembering.Save("%r9", groupMemo, "n").First is "    %t11gn = llvm.load %r9 : !llvm.ptr -> f64"
 	exact = ExactMath(function, position)
 	moved = (function.Load(Temp(suffix), source), TypeOps(function.Float).Store(Temp(suffix), target))
 	moved + exact.LoadExact(Temp(suffix + "x"), source) + exact.Set(Temp(suffix + "x_e"), Temp(suffix + "x_q"), target)

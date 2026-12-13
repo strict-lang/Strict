@@ -41,6 +41,8 @@ constant Passing = FeedLoops(
 )
 constant unfloated = (InstructionType.StoreRegisterToVariable, InstructionType.CheckError, InstructionType.IndexCall, InstructionType.LoopBegin)
 constant invoking = "    %d6r = func.call @Rows_Twice_1_device(%a) : (!llvm.ptr, i64, i64, f64, f64) -> !llvm.struct<(f64)>"
+constant inexactText = "%inexact"
+constant closeBracketColon = "] : "
 Store(number Text, target Text) Texts
 	Summing.Store("%d6", "%r4") is ("    llvm.store %d6, %r4 : f64, !llvm.ptr")
 	Singled.Store("%d6", "%r4").Last is "    llvm.store %inexact, %r4_q : i64, !llvm.ptr"
@@ -50,7 +52,7 @@ Store(number Text, target Text) Texts
 		return List(Text) + TypeOps(function.Float).Store(number, target)
 	if IsFeeding(at, LoadReuse(function.method.instructions).Write(entry))
 		return List(Text) + function.Store(number, target)
-	inexact = ExactMath(function, at).Set("%inexact", "%inexact", target)
+	inexact = ExactMath(function, at).Set(inexactText, inexactText, target)
 	(List(Text) + TypeOps(function.Float).Store(number, target)) + inexact
 Pack(name Text) Texts
 	Singled.Pack("%d3").Last is "    %d3r3 = llvm.insertvalue %d3_q, %d3r2[2] : !llvm.struct<(f32, i64, i64)>"
@@ -58,10 +60,10 @@ Pack(name Text) Texts
 	Summing.Pack("%d3")(0) is "    %d3r0 = llvm.mlir.undef : !llvm.struct<(f64)>"
 	Chained.IsFloating(0, Chained.function.method.instructions(0))
 	returned = ExactMath(function, at).Returned
-	mutable lines = List(Text) + ("    " + name + "r0 = llvm.mlir.undef : " + returned)
+	mutable lines = List(Text) + (IrText.Indent + name + "r0 = llvm.mlir.undef : " + returned)
 	for ExactMath(function, at).Names(name)
-		packed = " = llvm.insertvalue " + value + ", " + name + "r" + index + "[" + index + "] : "
-		lines = lines + ("    " + name + "r" + (index + 1) + packed + returned)
+		packed = " = llvm.insertvalue " + value + ", " + name + "r" + index + "[" + index + closeBracketColon
+		lines = lines + (IrText.Indent + name + "r" + (index + 1) + packed + returned)
 	lines
 Unpack(name Text) Texts
 	Singled.Unpack("%d6").First is "    %d6 = llvm.extractvalue %d6r[0] : !llvm.struct<(f32, i64, i64)>"
@@ -73,7 +75,7 @@ Unpack(name Text) Texts
 	Summing.IsFloated(9, 5) is false
 	returned = ExactMath(function, at).Returned
 	for ExactMath(function, at).Names(name)
-		"    " + value + " = llvm.extractvalue " + name + "r[" + index + "] : " + returned
+		IrText.Indent + value + " = llvm.extractvalue " + name + "r[" + index + closeBracketColon + returned
 Invoke(callee EmitFunction, types Text, result Text, operands Text) Texts
 	Singled.Invoke(StepFacts.Twicing, "f64", "%d6", "(%a)").Last.StartsWith("    %d6_q = llvm.extractvalue %d6r[2]")
 	Summing.Invoke(StepFacts.Twicing, "!llvm.ptr, i64, i64, f64, f64", "%d6", "(%a)").First is invoking
@@ -83,7 +85,7 @@ Invoke(callee EmitFunction, types Text, result Text, operands Text) Texts
 	Summing.IsFloated(2, 1) is false
 	Chained.IsFloating(0, InstructionEntry.Invoke(0, ("Strict/Number", "Run", "Strict/Number"), List(Number), 0))
 	Passing.IsPassed(6, 5) is false
-	call = "    " + result + "r = func.call @" + Symbol(callee) + operands
+	call = IrText.Indent + result + "r = func.call @" + Symbol(callee) + operands
 	(List(Text) + (call + " : (" + types + ") -> " + ExactMath(function, at).Returned)) + Unpack(result)
 Symbol(callee EmitFunction) Text
 	Summing.Symbol(StepFacts.Twicing) is "Rows_Twice_1_device"

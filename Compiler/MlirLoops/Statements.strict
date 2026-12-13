@@ -37,13 +37,13 @@ Emitted Texts
 Load(entry InstructionEntry) Texts
 	unsetting.Load(Failures.Chaining.First).Last is "  ^bb0set:"
 	Loading.Load(loadingBranch.First).Length is 2
-	copied = function.Copy("%v_" + entry.texts(0), "%r" + entry.payload(0), Temp(""))
+	copied = function.Copy(IrText.ValuePrefix + entry.texts(0), "%r" + entry.payload(0), Temp(""))
 	if Failures(function, position).IsUnsettable(entry) is false
 		return copied
 	missing = "^bb" + position + "unset"
-	compared = "    " + Temp("n") + " = arith.cmpf oeq, " + Temp("") + ", %zero : f64"
+	compared = IrText.Indent + Temp("n") + " = arith.cmpf oeq, " + Temp("") + ", %zero : f64"
 	branch = "    cf.cond_br " + Temp("n") + ", " + missing + ", ^bb" + position + "set"
-	error = "    " + Temp("e") + " = func.call @strict_member_unset() : () -> f64"
+	error = IrText.Indent + Temp("e") + " = func.call @strict_member_unset() : () -> f64"
 	traced = Memory(function, position).Trace(Temp("e"), Temp("tr"), "strict_trace_checked")
 	left = Checks(function, position).Left(InstructionEntry.Return(0), Temp("tr"))
 	copied + (compared, branch, "  " + missing + ":", error) + traced + left + ("  ^bb" + position + "set:")
@@ -70,7 +70,7 @@ Leave(entry InstructionEntry) Texts
 		return kept + PlaceSpans(function).EmitReturn(position)
 	dying = Dying(function, position).EmitReturn(entry) + HandGiving(function, position).Released
 	loaded = (List(Text) + function.Load(Temp(""), "%r" + entry.payload(0))) + dying
-	kept + loaded + EmitLines(function).Framed + ("    return " + Temp("") + " : f64")
+	kept + loaded + EmitLines(function).Framed + ("    return " + Temp("") + IrText.OfF64)
 Jump(entry InstructionEntry) Texts
 	Copy.Jump(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)).Last is "    cf.cond_br %t0, ^bb1, ^bb3"
 	isChecked = entry.kind is InstructionType.CheckError
@@ -100,14 +100,14 @@ Operate(kind Number, left Text, right Text) Text
 	Copy.Operate(InstructionType.Power, "%a", "%b").IndexOf("@strict_power(%a, %b)") > 0
 	Statements(LoopSamples.FastDoubling, 6).Operate(InstructionType.Power, "%a", "%b").IndexOf("intr.pow(") > 0
 	Copy.Operate(InstructionType.Power, "%a", "%b") is "    %t0c = func.call @strict_power(%a, %b) : (f64, f64) -> f64"
-	result = "    " + Temp("c") + " = "
+	result = IrText.Indent + Temp("c") + " = "
 	if kind is in (InstructionType.Power, InstructionType.Modulo)
 		return result + Call(kind) + "(" + left + ", " + right + ") : (f64, f64) -> f64"
 	exact = function.method.IsExact
 	isSum = not exact and LoopFrame(function, function.FastLoop).IsAccumulated(position)
 	ranged = not exact and LoopFrame(function, position).IsRanged then LoopFrame.Flags else ""
 	flags = isSum then CompareKind.Reassociated else ranged
-	result + "arith." + TypeOps.Double.Operation(kind) + " " + left + ", " + right + flags + " : f64"
+	result + "arith." + TypeOps.Double.Operation(kind) + " " + left + ", " + right + flags + IrText.OfF64
 Call(kind Number) Text
 	Copy.Call(InstructionType.Modulo) is "func.call @strict_remainder"
 	if kind is InstructionType.Modulo
@@ -119,7 +119,7 @@ Compare(entry InstructionEntry, operands Text) Texts
 	exact = RationalMath(ExactMath(function, position)).Compare(entry, Temp("f"), Temp("") + "c")
 	compared = Temp("") + (exact.Length is 0 then "c" else "f")
 	predicate = CompareKind.Predicate(entry.kind)
-	compare = "    " + compared + " = arith.cmpf " + predicate + ", " + operands + " : " + function.Float
+	compare = IrText.Indent + compared + " = arith.cmpf " + predicate + ", " + operands + " : " + function.Float
 	prefix = exact.Length is 3 then List(Text) else List(Text) + compare
 	flagged = prefix + exact + ("    llvm.store " + Temp("") + "c, %flag : i1, !llvm.ptr")
 	entry.payload(0) is not 3 then flagged else flagged + ExactMath(function, position).EmitNumber(Temp("c"), entry)

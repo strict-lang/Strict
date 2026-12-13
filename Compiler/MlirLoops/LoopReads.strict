@@ -8,7 +8,7 @@ Keep(names Texts) Texts
 	registers = ReadRegisters
 	texts = BodyTexts
 	for names
-		variable = value.StartsWith("%v_") then value.Substring(3) else ""
+		variable = value.StartsWith(IrText.ValuePrefix) then value.Substring(3) else ""
 		isRead = variable is in always or variable is not "" and IsMentioned(variable, texts)
 		if value.StartsWith("%p") or value is in registers or isRead
 			value
@@ -40,5 +40,5 @@ Names Texts
 	for LoadReuse(function.method.instructions).RegisterCount
 		names.Add("%r" + index)
 	for function.VariableNames
-		names.Add("%v_" + value)
+		names.Add(IrText.ValuePrefix + value)
 	Keep(names)

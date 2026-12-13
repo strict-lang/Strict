@@ -3,16 +3,21 @@ has function EmitFunction
 has position Number
 constant Reading = BatchReads(LoopSamples.SinglePaired, 2)
 constant Steps = Reading.function.method.instructions
+constant positionText = "position"
+constant batchIndex = "[%batchIndex]"
+constant pointerText = "Pointer"
+constant valueText = "Value"
+constant pointerLlvmGetelementptrIndices = "Pointer = llvm.getelementptr %indices"
 Slots Texts
 	Reading.Slots.Length is 10 and Reading.Slots.Last.EndsWith("%cached7Private : !llvm.ptr<5> to !llvm.ptr")
-	mutable lines = Allocate("%batchOutput", "f32")
+	mutable lines = Allocate("%batchOutput", IrText.F32)
 	for KernelShape(function, position).Reads
-		lines = lines + Allocate("%indices" + value, "i64") + Allocate("%cached" + value, "f32")
+		lines = lines + Allocate("%indices" + value, "i64") + Allocate("%cached" + value, IrText.F32)
 	lines
 Allocate(name Text, kind Text) Texts
-	allocated = "    " + name + "Private = llvm.alloca %batchSize x " + kind
+	allocated = IrText.Indent + name + "Private = llvm.alloca %batchSize x " + kind
 	constant typed = " : (i64) -> !llvm.ptr<5>"
-	(allocated + typed, "    " + name + " = llvm.addrspacecast " + name + "Private : !llvm.ptr<5> to !llvm.ptr")
+	(allocated + typed, IrText.Indent + name + " = llvm.addrspacecast " + name + "Private : !llvm.ptr<5> to !llvm.ptr")
 Prefetch(at Number) Texts
 	Reading.Prefetch(4).Length is 20 and Reading.Prefetch(6).Length is 14 and Reading.Prefetch(3).Length is 6
 	entry = function.method.instructions(at)
@@ -26,10 +31,10 @@ Prefetch(at Number) Texts
 Save(at Number) Texts
 	entry = function.method.instructions(at)
 	temp = "%d" + at
-	indexed = SlotPosition(ExactMath(function, at)).Position("%r" + entry.payload(1), temp + "position")
-	pointer = "    " + temp + "Pointer = llvm.getelementptr %indices" + at + "[%batchIndex]"
+	indexed = SlotPosition(ExactMath(function, at)).Position("%r" + entry.payload(1), temp + positionText)
+	pointer = IrText.Indent + temp + pointerLlvmGetelementptrIndices + at + batchIndex
 	constant typed = " : (!llvm.ptr, i64) -> !llvm.ptr, i64"
-	indexed + pointer + typed + TypeOps.Integer.Store(temp + "position", temp + "Pointer")
+	indexed + pointer + typed + TypeOps.Integer.Store(temp + positionText, temp + pointerText)
 Loaded Texts
 	Reading.Loaded.Length is 8 and Reading.Loaded.Last.StartsWith("    func.call @strict_device_cached_four")
 	mutable lines = List(Mutable(Text))
@@ -66,17 +71,17 @@ IsComputed(at Number, entry InstructionEntry) Boolean
 	written < 0 or feeding.IsFloated(at, written)
 Cache(at Number) Texts
 	temp = "%d" + at
-	pointer = "    " + temp + "Pointer = llvm.getelementptr %cached" + at + "[%batchIndex]"
+	pointer = IrText.Indent + temp + "Pointer = llvm.getelementptr %cached" + at + batchIndex
 	constant typed = " : (!llvm.ptr, i64) -> !llvm.ptr, f32"
-	read = function.Load(temp + "Value", temp + "Pointer")
+	read = function.Load(temp + valueText, temp + pointerText)
 	target = "%r" + function.method.instructions(at).payload(0)
-	(pointer + typed, read) + FeedLoops(function, at).Store(temp + "Value", target)
+	(pointer + typed, read) + FeedLoops(function, at).Store(temp + valueText, target)
 Collect(at Number) Texts
 	temp = "%d" + at
-	pointer = "    " + temp + "Pointer = llvm.getelementptr %batchOutput[%batchIndex]"
+	pointer = IrText.Indent + temp + "Pointer = llvm.getelementptr %batchOutput[%batchIndex]"
 	constant typed = " : (!llvm.ptr, i64) -> !llvm.ptr, f32"
-	read = function.Load(temp + "Value", "%r" + function.method.instructions(at).payload(0))
-	(pointer + typed, read, function.Store(temp + "Value", temp + "Pointer"))
+	read = function.Load(temp + valueText, "%r" + function.method.instructions(at).payload(0))
+	(pointer + typed, read, function.Store(temp + valueText, temp + pointerText))
 Stored Texts
 	List(Text) + Storing + " : (!llvm.ptr, i64, i64, !llvm.ptr, i64) -> ()"
 LinearPrefetch(at Number) Texts
@@ -89,8 +94,8 @@ Fill(at Number) Texts
 	for 3
 		prefix = "%d" + at + "Next" + index
 		number = TypeOps.Integer.Constant(prefix + "Lane", "" + (index + 1))
-		added = "    " + prefix + " = arith.addi %d" + at + "position, " + prefix + "Lane : i64"
-		pointer = "    " + prefix + "Pointer = llvm.getelementptr %indices" + at + "[" + (index + 1) + "]"
+		added = IrText.Indent + prefix + " = arith.addi %d" + at + "position, " + prefix + "Lane : i64"
+		pointer = IrText.Indent + prefix + pointerLlvmGetelementptrIndices + at + "[" + (index + 1) + "]"
 		constant typed = " : (!llvm.ptr) -> !llvm.ptr, i64"
-		lines = lines + number + added + (pointer + typed) + TypeOps.Integer.Store(prefix, prefix + "Pointer")
+		lines = lines + number + added + (pointer + typed) + TypeOps.Integer.Store(prefix, prefix + pointerText)
 	lines

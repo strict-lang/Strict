@@ -13,6 +13,7 @@ constant Allowed = allowedMoves + (InstructionType.Equal, InstructionType.LessTh
 constant Offsets = (16, 8, 4, 2, 1)
 constant Moves = (InstructionType.LoadVariableToRegister, InstructionType.StoreRegisterToVariable)
 constant Rounded = Maximum.Round(DeviceCalls(Choosing, 10, Chooser), "%d12", 0, 4)
+constant strictNumber = "Strict/Number"
 IsChoice Boolean
 	Maximum.IsChoice and Owned.IsChoice
 	Summing.IsChoice is false
@@ -71,10 +72,10 @@ Sides(callee EmitFunction) Texts
 	Maximum.Sides(Maximal) is ("value", "other")
 	Maximum.Sides(EmitFunction(Maximal, type = TypeEntry(GpuChoiceSamples.Numbered, Name = "Number"))).Length is 2
 	parameters = callee.method.parameters
-	numbers = parameters.Length > 0 then parameters(0).typeName is "Strict/Number" else false
+	numbers = parameters.Length > 0 then parameters(0).typeName is strictNumber else false
 	if numbers and parameters.Length is 1 and TypeEntry.ShortName(callee.type.Name) is "Number"
 		return ("value", parameters(0).Name)
-	both = numbers and parameters.Length is 2 then parameters(1).typeName is "Strict/Number" else false
+	both = numbers and parameters.Length is 2 then parameters(1).typeName is strictNumber else false
 	both then (parameters(0).Name, parameters(1).Name) else List(Text)
 IsPlain(entry InstructionEntry, sides Texts) Boolean
 	Maximum.IsPlain(GpuChoiceSamples.Larger.instructions(0), ("left", "right"))

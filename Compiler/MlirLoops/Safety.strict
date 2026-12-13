@@ -18,6 +18,8 @@ constant randomCycle = Safety((Rows.First, Randomized), Cycle)
 constant setCycle = Safety((Rows.First, Purity.Setting), Cycle)
 constant writeCycle = Safety((Rows.First, Purity.Writing), Cycle)
 constant Gated = Safety(List(EmitFunction) + EmitFunction(List(TypeEntry) + Purity.Hosting, Purity.Hosting, Purity.Hosting.methods.First), List(Numbers) + List(Number))
+constant heavyText = "heavy"
+constant direct = "direct"
 Applied Safety
 	marked = Marked
 	Seal(marked)
@@ -78,8 +80,8 @@ Direct Numbers
 	keys = pool.Keys(memory)
 	raw = pool.Directs(false, memory, keys)
 	for functions
-		if raw(index) < 2 and memory.Flag("direct", keys(index)) is Number.NotFound
-			memory = memory.SetFlag("direct", keys(index), raw(index))
+		if raw(index) < 2 and memory.Flag(direct, keys(index)) is Number.NotFound
+			memory = memory.SetFlag(direct, keys(index), raw(index))
 		raw(index)
 Heavy Numbers
 	Rowed.Heavy is (0, 0, 0)
@@ -88,18 +90,18 @@ Heavy Numbers
 	keys = pool.Keys(memory)
 	raw = pool.Heavies(false, memory, keys)
 	for functions
-		if memory.Flag("heavy", keys(index)) is Number.NotFound
-			memory = memory.SetFlag("heavy", keys(index), raw(index))
+		if memory.Flag(heavyText, keys(index)) is Number.NotFound
+			memory = memory.SetFlag(heavyText, keys(index), raw(index))
 		raw(index)
 IsHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.IsHeavy(TokenRows.Summing.function)
 	Rowed.IsHeavy(Rowed.functions.First) is false
 	key = SafetyKey(function) + (isDevice then Cost.Reaching else "")
-	cached = memory.Flag("heavy", key)
+	cached = memory.Flag(heavyText, key)
 	if cached is not Number.NotFound
 		return cached is 1
 	found = WasHeavy(function, isDevice)
-	memory = memory.SetFlag("heavy", key, found then 1 else 0)
+	memory = memory.SetFlag(heavyText, key, found then 1 else 0)
 	found
 WasHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.WasHeavy(TokenRows.Summing.function)
@@ -122,7 +124,7 @@ Flag(isDevice Boolean) Numbers
 	pool = Pooling(functions, edges, List(Number))
 	keys = pool.Keys(memory)
 	raw = isDevice then pool.Heavies(true, memory, keys) else pool.Directs(true, memory, keys)
-	kind = isDevice then "heavy" else "direct"
+	kind = isDevice then heavyText else direct
 	suffix = isDevice then Cost.Reaching else Purity.Pooled
 	for functions
 		if memory.Flag(kind, keys(index) + suffix) is Number.NotFound
@@ -133,11 +135,11 @@ IsDirect(function EmitFunction, isPooled = false) Boolean
 	Rowed.IsDirect(Rowed.functions.First) is false
 	Rowed.IsDirect(Numeric.Named, true) is false and Rowed.IsDirect(Numeric.Named) is false
 	key = SafetyKey(function) + (isPooled then Purity.Pooled else "")
-	cached = memory.Flag("direct", key)
+	cached = memory.Flag(direct, key)
 	if cached is not Number.NotFound
 		return cached is 1
 	found = WasDirect(function, isPooled)
-	memory = memory.SetFlag("direct", key, found then 1 else 0)
+	memory = memory.SetFlag(direct, key, found then 1 else 0)
 	found
 WasDirect(function EmitFunction, isPooled = false) Boolean
 	Rowed.WasDirect(Rowed.functions.Last)

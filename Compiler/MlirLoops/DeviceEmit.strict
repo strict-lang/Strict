@@ -26,6 +26,10 @@ constant DoublingHeader = "  llvm.func @Rows_Doubled_1_gpu2(" + KernelName.Fixed
 constant Singled = DeviceEmit(EmitFunction(Twice.function, Float = "f32"), 0)
 constant rowLoad = ("    %rowed:3 = func.call @strict_device_row(%source, %at) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)", "    llvm.store %rowed#0, %v_value_d : !llvm.ptr, !llvm.ptr")
 constant Rows = rowLoad + ("    llvm.store %columns, %v_value_n : i64, !llvm.ptr", "    llvm.store %rowed#1, %v_value_b : i64, !llvm.ptr")
+constant valueVariable = "%v_value"
+constant one = "%one"
+constant element = "%element"
+constant fText = ", %f_"
 Kernel Texts
 	KernelName(Exact.function, Exact.position).Name.EndsWith("_gpu2sx")
 	Doubling.Kernel(1) is "    %one = arith.constant 1 : i64"
@@ -49,8 +53,8 @@ Freed Text
 	Exact.Freed is ", %f_offset: f64, %f_numbers_d: !llvm.ptr, %f_numbers_n: i64, %f_numbers_b: i64"
 	mutable text = ""
 	for GpuCheck(function, position).Free
-		parts = ", %f_" + value + "_d: !llvm.ptr, %f_" + value + "_n: i64, %f_" + value + "_b: i64"
-		text = text + (KernelChoice(function, position).IsDeviceList(value) then parts else ", %f_" + value + ": f64")
+		parts = fText + value + "_d: !llvm.ptr, %f_" + value + "_n: i64, %f_" + value + "_b: i64"
+		text = text + (KernelChoice(function, position).IsDeviceList(value) then parts else fText + value + ": f64")
 	text
 Given Texts
 	Layering.Given.First is "    llvm.store %f_input_d, %v_input_d : !llvm.ptr, !llvm.ptr"
@@ -60,7 +64,7 @@ Given Texts
 	mutable lines = List(Mutable(Text))
 	for GpuCheck(function, position).Free
 		given = "%f_" + value
-		slot = "%v_" + value
+		slot = IrText.ValuePrefix + value
 		number = TypeOps(function.Float).Given(given, slot) + PassValues(function, position).Given(value, slot)
 		lines = choice.IsDeviceList(value) then lines + formats.Given(value, Format) else lines + number
 	lines + (function.Guarded is position then Assumed else List(Text))
@@ -72,7 +76,7 @@ Assumed Texts
 	Exact.Given(2) is "    %e_offset_s = arith.constant -9223372036854775808 : i64"
 	mutable lines = PassValues(function, position).Assumed
 	for CalleeGuards(function, position).Parameters
-		lines = lines + TypeOps.Integer.Store("%one", "%v_" + value + "_q")
+		lines = lines + TypeOps.Integer.Store(one, IrText.ValuePrefix + value + "_q")
 	lines
 Function Texts
 	Twice.Function.First.EndsWith("%lane: i64, %lanes: i64, %p0: f64, %p1: f64) -> !llvm.struct<(f64)> {")
@@ -98,7 +102,7 @@ Slots Texts
 	for LoadReuse(function.method.instructions).RegisterCount
 		lines = lines + ExactMath(function, 0).Allocate("%r" + index)
 	for function.VariableNames
-		lines = lines + ExactMath(function, 0).Allocate("%v_" + value)
+		lines = lines + ExactMath(function, 0).Allocate(IrText.ValuePrefix + value)
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin
 			lines = lines + TypeOps.Integer.Private("%loop" + index)
@@ -113,17 +117,17 @@ Entry Texts
 	"    llvm.store %m0, %v_heads : f64, !llvm.ptr" is in DeviceEmit(DeviceMembers.Head, 0).Entry
 	calls = DeviceCalls(function, 0, function)
 	exact = ExactMath(function, 0)
-	first = TypeOps(function.Float).Store("%p0", "%v_value")
-	mutable lines = (List(Text) + first) + exact.Set("%p0_e", "%p0_q", "%v_value")
+	first = TypeOps(function.Float).Store("%p0", valueVariable)
+	mutable lines = (List(Text) + first) + exact.Set("%p0_e", "%p0_q", valueVariable)
 	for function.method.parameters
 		number = "%p" + (index + 1)
-		stored = StoredParameter(number, "%v_" + value.Name, value.Name, exact)
-		lines = calls.IsList(index) then lines + TypeOps.Stores(number, "%v_" + value.Name) else lines + stored
+		stored = StoredParameter(number, IrText.ValuePrefix + value.Name, value.Name, exact)
+		lines = calls.IsList(index) then lines + TypeOps.Stores(number, IrText.ValuePrefix + value.Name) else lines + stored
 	lines + DeviceMembers(function).Store(function.Float)
 StoredParameter(number Text, slot Text, name Text, exact ExactMath) Texts
 	"    llvm.store %f_input_d, %v_input_d : !llvm.ptr, !llvm.ptr" is in Layering.Kernel
-	Doubling.StoredParameter("%p0", "%v_value", "value", ExactMath(Doubling.function, 0)).Length is 1
-	denom = name is in function.Whole then "%one" else number + "_q"
+	Doubling.StoredParameter("%p0", valueVariable, "value", ExactMath(Doubling.function, 0)).Length is 1
+	denom = name is in function.Whole then one else number + "_q"
 	(List(Text) + TypeOps(function.Float).Store(number, slot)) + exact.Set(number + "_e", denom, slot)
 Indexed Texts
 	Doubling.Indexed.Last is "    cf.cond_br %inside, ^body, ^exit"
@@ -142,11 +146,11 @@ Started Texts
 	index = (GroupMemo(function, position).Body + loops.Counted + loops.Indexes) + loops.EmitIndex("%v_index")
 	collection = StepEntry(function, position).Collection
 	if collection is ""
-		return index + loops.EmitIndex("%v_value")
+		return index + loops.EmitIndex(valueVariable)
 	if collection is not "List(Number)"
 		return index + Rowed
-	read = TypeOps(function.Float).Read("%element", "(%source, %bits, %at, %count)")
-	index + (read, function.Store("%element", "%v_value"))
+	read = TypeOps(function.Float).Read(element, "(%source, %bits, %at, %count)")
+	index + (read, function.Store(element, valueVariable))
 Rowed Texts
 	Layering.Rowed.First is "    %rowed:3 = func.call @strict_device_row(%source, %at)" + DeviceRows.Types
 	Layering.Rowed is Rows

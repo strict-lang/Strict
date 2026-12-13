@@ -124,9 +124,9 @@ Writer(register Number, before Number) Number
 Load(name Text, at Number) Text
 	Aligning.Load("within", 9) is "!" and Aligning.Load("other", 9) is ""
 	Norming.Grouping(9, 11) is ""
-	Norming.Load("index", 4) is "!"
+	Norming.Load(Implicit.Index, 4) is "!"
 	Norming.Load("size", 5) is ""
-	if name is in ("index", "value")
+	if name is in (Implicit.Index, "value")
 		return "!"
 	for at - position - 1
 		earlier = function.method.instructions(at - 1 - index)
@@ -180,7 +180,7 @@ IsIndex(register Number, before Number) Boolean
 		return false
 	writer = Writer(register, before)
 	entry = function.method.instructions(writer)
-	writer >= 0 and entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is "index"
+	writer >= 0 and entry.kind is InstructionType.LoadVariableToRegister and entry.texts(0) is Implicit.Index
 Combine(left Text, right Text) Text
 	Norming.Combine("", "?size") is "!" and Norming.Combine("size", "size") is "size"
 	Norming.Combine("size", "") is "size"

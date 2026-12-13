@@ -24,7 +24,7 @@ Launched Texts
 	mutable lines = List(Mutable(Text))
 	for tokens.Names(tokens.Call)
 		lines = lines + function.Load(temps.Temp("gh" + index), "%v_" + value)
-	call = "    " + temps.Temp("gb") + " = func.call @strict_gpu_tokens(" + Operands + ")"
+	call = IrText.Indent + temps.Temp("gb") + " = func.call @strict_gpu_tokens(" + Operands + ")"
 	(lines + biased.Loaded + GatedRows(function, position).Loaded + (call + Signature) + Checked) + biased.Fused
 Operands Text
 	Summing.Operands is "%t2gp, %t2gc, %t2gh0, %t2gh1, %t2gh2, %t2gh3, %zero, %zero, %zero"
@@ -41,7 +41,7 @@ Operands Text
 Checked Texts
 	Summing.Checked.First is "    %t2gn = arith.cmpf une, %t2gb, %zero : f64"
 	temps = Temps(position)
-	check = "    " + temps.Temp("gn") + " = arith.cmpf une, " + temps.Temp("gb") + ", %zero : f64"
+	check = IrText.Indent + temps.Temp("gn") + " = arith.cmpf une, " + temps.Temp("gb") + ", %zero : f64"
 	branch = "    cf.cond_br " + temps.Temp("gn") + ", ^loop" + position + "tokens, ^loop" + position + "host"
 	(check, branch, "  ^loop" + position + "tokens:")
 Devices(end Number) List(EmitFunction)

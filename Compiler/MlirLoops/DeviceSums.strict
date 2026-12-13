@@ -184,7 +184,7 @@ Lanes(target Text, count Text) Texts
 		return List(Text) + TypeOps.Integer.Constant(target, "32")
 	warp = (TypeOps.Integer.Constant(target + "w", "32"), TypeOps.Integer.Constant(target + "s", "1"))
 	limit = TypeOps.Integer.Constant(target + "t", "32768")
-	many = "    " + target + "m = arith.cmpi sge, " + count + ", " + target + "t : i64"
+	many = IrText.Indent + target + "m = arith.cmpi sge, " + count + ", " + target + "t : i64"
 	warp + (limit, many) + ("    " + target + " = arith.select " + target + "m, " + target + "s, " + target + "w : i64")
 IsStrided Boolean
 	Striding.IsStrided

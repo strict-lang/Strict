@@ -8,7 +8,7 @@ IsUsed Boolean
 		return false
 	if KernelShape(function, position).Reads.Length is 0
 		return false
-	linear = BatchLinear(EmitFunction(function, Float = "f32"), position).IsLinear
+	linear = BatchLinear(EmitFunction(function, Float = IrText.F32), position).IsLinear
 	IsSafe and linear
 IsPlain Boolean
 	Checked.IsPlain and BatchCheck(Checked.function, 1).IsPlain is false
@@ -47,7 +47,7 @@ IsRead(at Number, entry InstructionEntry) Boolean
 IsGrouped Boolean
 	BatchCheck(Groups.BatchSample, 2).IsGrouped
 	BatchCheck(LoopSamples.SinglePaired, 2).IsGrouped is false
-	if function.Group < 0 or function.Guarded is not position or function.Float is not "f32"
+	if function.Group < 0 or function.Guarded is not position or function.Float is not IrText.F32
 		return false
 	collecting = StepEntry(function, position).IsCollecting and IsFloat
 	target = function.method.instructions(function.Group).payload(0)

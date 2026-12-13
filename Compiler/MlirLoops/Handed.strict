@@ -3,6 +3,7 @@ has position Number
 constant Built = Handed(KernelSamples.Shapes, 1)
 constant Area = Handed(KernelSamples.Shapes, 2)
 constant Stored = " : f64, !llvm.ptr"
+constant hand = "hand"
 Reader Number
 	Built.Reader is 2
 	Area.Reader is -1
@@ -47,7 +48,7 @@ Writers Numbers
 	writers
 Reload(writer Number) Texts
 	Area.Reload(1).Last is "    llvm.store %t2hand1, %r1 : f64, !llvm.ptr"
-	reloaded = "%t" + position + "hand" + writer
+	reloaded = "%t" + position + hand + writer
 	loaded = "    " + reloaded + " = llvm.load volatile %handed" + writer + " : !llvm.ptr -> f64"
 	(loaded, function.Store(reloaded, "%r" + function.method.instructions(writer).payload(0)))
 Slots Texts
@@ -62,6 +63,6 @@ Kept Texts
 	Built.Kept.First is "    %t1hand = llvm.load %r1 : !llvm.ptr -> f64"
 	if Reader < 0
 		return List(Text)
-	kept = "%t" + position + "hand"
+	kept = "%t" + position + hand
 	register = "%r" + function.method.instructions(position).payload(0)
 	(function.Load(kept, register), "    llvm.store volatile " + kept + ", %handed" + position + Stored)

@@ -3,6 +3,11 @@ constant Twice = WgslFunction(DeviceStatements.Twice)
 constant Summing = WgslFunction(DeviceStatements.Summed)
 constant Half = MemberEntry("half", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 0.5, 0)), false)
 constant Halving = WgslFunction(EmitFunction(Twice.function, method = MethodEntry("Run", List(MemberEntry) + Half, "Strict/Number", List(InstructionEntry))))
+constant varFlagFalse = "var flag = false;"
+constant varR = "var r"
+constant num = ": num;"
+constant lVec2U32 = "l: vec2<u32>;"
+constant varV = "var v_"
 Name Text
 	Twice.Name is "s_Rows_Twice_1"
 	"s_" + function.Symbol
@@ -51,17 +56,17 @@ Declarations(body Texts) Texts
 		if value is not in words
 			words.Add(value, true)
 	for Declarations
-		if (value is "var flag = false;" then "flag" else value.Substring(4, value.IndexOf(":") - 4)) is in words
+		if (value is varFlagFalse then "flag" else value.Substring(4, value.IndexOf(":") - 4)) is in words
 			value
 Declarations Texts
-	Twice.Declarations.First is "var flag = false;"
+	Twice.Declarations.First is varFlagFalse
 	"var v_numberl: vec2<u32>;" is in Twice.Declarations
 	"var r0: num;" is in Twice.Declarations
-	mutable lines = List(Text) + "var flag = false;"
+	mutable lines = List(Text) + varFlagFalse
 	for LoadReuse(function.method.instructions).RegisterCount
-		lines = lines + ("var r" + index + ": num;") + ("var r" + index + "l: vec2<u32>;")
+		lines = lines + (varR + index + num) + (varR + index + lVec2U32)
 	for function.VariableNames
-		lines = lines + ("var v_" + value + ": num;") + ("var v_" + value + "l: vec2<u32>;")
+		lines = lines + (varV + value + num) + (varV + value + lVec2U32)
 	lines
 Members Texts
 	WgslFunction(DeviceMembers.Head).Members is ("v_heads = n_of(m_heads);", "v_weightsl = m_weightsl;")

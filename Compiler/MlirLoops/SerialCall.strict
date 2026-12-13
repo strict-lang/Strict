@@ -9,6 +9,8 @@ constant Wrapped = Doubling.Wrap(
 	"rel",
 	List(Text) + "ctx"
 )
+constant cfBr = "    cf.br "
+constant ran = "ran("
 IsDirect Boolean
 	Doubling.IsDirect
 	SerialCall(LoopSamples.Returned, 0).IsDirect is false
@@ -33,10 +35,10 @@ Wrap(launched Texts, symbol Text, released Text, context Texts) Texts
 	temp = "%t" + position
 	label = "^loop" + position
 	queued = Text.Combine(launched, "\n").Replace(temp + "pr = ", temp + "pq = ").Split("\n")
-	launch = queued + released + ("    cf.br " + label + "ran(" + temp + "pq : f64)", "  " + label + "serial:")
+	launch = queued + released + (cfBr + label + ran + temp + "pq : f64)", "  " + label + "serial:")
 	called = "    " + temp + "pd = func.call @" + symbol + "(" + temp + "dc, " + temp + "pd0, " + temp + "pn) : " + Shape
-	direct = ("    " + temp + "pd0 = arith.constant 0 : i64", called, "    cf.br " + label + "ran(" + temp + "pd : f64)")
-	launch + context + direct + ("  " + label + "ran(" + temp + "pr: f64):")
+	direct = (IrText.Indent + temp + "pd0 = arith.constant 0 : i64", called, cfBr + label + ran + temp + "pd : f64)")
+	launch + context + direct + ("  " + label + ran + temp + "pr: f64):")
 Keep(released Text) Text
 	Doubling.Keep("rel") is ""
 	SerialCall(LoopSamples.Returned, 0).Keep("rel") is "rel"

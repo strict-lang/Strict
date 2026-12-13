@@ -22,7 +22,7 @@ IsDot Boolean
 	DeviceDot(Summed, 3).IsDot is false
 	Squaring.IsDot
 	instructions = function.method.instructions
-	if function.Float is not "f32" or instructions(at).kind is not InstructionType.LoopBegin
+	if function.Float is not IrText.F32 or instructions(at).kind is not InstructionType.LoopBegin
 		return false
 	kinds = function.method.LoopEndOf(at) is at + Offsets.Length then Offsets else Kinds
 	IsSequence(kinds) and (kinds.Length is Offsets.Length then IsOffsetShaped else IsShaped)
@@ -45,7 +45,7 @@ IsShaped Boolean
 	read = instructions(at + 4)
 	product = instructions(at + 6)
 	added = instructions(at + 7)
-	isIndexed = instructions(at + 3).texts(0) is "index" and read.payload(1) is instructions(at + 3).payload(0)
+	isIndexed = instructions(at + 3).texts(0) is Implicit.Index and read.payload(1) is instructions(at + 3).payload(0)
 	isProduct = product.payload(1) is instructions(at + 2).payload(0) and product.payload(2) is read.payload(0)
 	isSum = added.payload(1) is instructions(at + 1).payload(0) and added.payload(2) is product.payload(3)
 	isStored = instructions(at + 8).payload(0) is added.payload(3) and instructions(at + 8).texts(0) is Sum
@@ -73,7 +73,7 @@ IsIndexed(load Number) Boolean
 	loads = (instructions(load), instructions(load + 1))
 	isAdded = (summed.payload(1), summed.payload(2)) is (loads.First.payload(0), loads.Last.payload(0))
 	isRead = instructions(load + 3).payload(1) is summed.payload(3)
-	isAdded and isRead and loads.First.texts(0) is not "index" and loads.Last.texts(0) is "index"
+	isAdded and isRead and loads.First.texts(0) is not Implicit.Index and loads.Last.texts(0) is Implicit.Index
 IsCovered Boolean
 	DeviceDot(Summed, 12).IsCovered is false
 	DeviceDot(Summed, 0).IsCovered is false
@@ -92,10 +92,10 @@ Emitted Texts
 		reads = function.method.instructions(at + 5).texts(0) is function.method.instructions(at + 10).texts(0)
 		starts = function.method.instructions(at + 2).texts(0) is function.method.instructions(at + 7).texts(0)
 		return reads and starts then SquaredEmitted else OffsetEmitted
-	other = "%v_" + function.method.instructions(at + 4).texts(0)
+	other = Variable(4)
 	rows = Temp("rd") + ", " + Temp("rb") + ", " + Temp("rn") + ", "
 	operands = rows + Temp("od") + ", " + Temp("ob") + ", " + Temp("on") + ", %lane, %lanes)"
-	call = "    " + Temp("") + " = func.call @strict_device_dots(%failed, " + operands + Types
+	call = IrText.Indent + Temp("") + " = func.call @strict_device_dots(%failed, " + operands + Types
 	Parts("r", "%r" + function.method.instructions(at).payload(0)) + Parts("o", other) + call + Accumulated
 OffsetEmitted Texts
 	Squaring.OffsetEmitted(0) is "    %d2xd = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
@@ -103,11 +103,11 @@ OffsetEmitted Texts
 	Squaring.OffsetEmitted(57).StartsWith("    %d2 = func.call @strict_device_offset_dots(%failed, %d2xd, %d2xb, %d2xn")
 	Squaring.OffsetEmitted.Last.StartsWith("    llvm.store %d2s1, %v_sum : f32, !llvm.ptr")
 	instructions = function.method.instructions
-	parts = Parts("x", "%v_" + instructions(at + 5).texts(0)) + Parts("y", "%v_" + instructions(at + 10).texts(0))
-	counted = Whole("a", "%v_" + instructions(at + 2).texts(0)) + Whole("b", "%v_" + instructions(at + 7).texts(0))
+	parts = Parts("x", Variable(5)) + Parts("y", Variable(10))
+	counted = Whole("a", Variable(2)) + Whole("b", Variable(7))
 	first = Temp("xd") + ", " + Temp("xb") + ", " + Temp("xn") + ", " + Temp("ai") + ", "
 	second = Temp("yd") + ", " + Temp("yb") + ", " + Temp("yn") + ", " + Temp("bi") + ", " + Temp("ci") + Lanes
-	call = "    " + Temp("") + " = func.call @strict_device_offset_dots(%failed, " + first + second + offsetTypes
+	call = IrText.Indent + Temp("") + " = func.call @strict_device_offset_dots(%failed, " + first + second + offsetTypes
 	parts + counted + Whole("c", "%r" + instructions(at).payload(0)) + call + Accumulated
 SquaredEmitted Texts
 	Squaring.SquaredEmitted(0) is "    %d2xd = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
@@ -115,8 +115,8 @@ SquaredEmitted Texts
 	Squaring.SquaredEmitted(20) is "    %d2cif = llvm.load %r0 : !llvm.ptr -> f32"
 	Squaring.SquaredEmitted.Last.StartsWith("    llvm.store %d2s1, %v_sum : f32, !llvm.ptr")
 	instructions = function.method.instructions
-	parts = Parts("x", "%v_" + instructions(at + 5).texts(0))
-	counted = Whole("a", "%v_" + instructions(at + 2).texts(0)) + Whole("c", "%r" + instructions(at).payload(0))
+	parts = Parts("x", Variable(5))
+	counted = Whole("a", Variable(2)) + Whole("c", "%r" + instructions(at).payload(0))
 	first = Temp("xd") + ", " + Temp("xb") + ", " + Temp("xn") + ", "
 	operands = "%failed, " + first + Temp("ci") + ", " + Temp("ai") + Lanes + squareTypes
 	parts + counted + (List(Text) + ("    " + Temp("") + " = func.call @strict_device_squares(" + operands)) + Accumulated
@@ -130,7 +130,7 @@ Operands Texts
 IsOperand(name Text) Boolean
 	DeviceDot(Summed, 6).IsOperand("input")
 	DeviceDot(Summed, 6).IsOperand("row") is false
-	dot = DeviceDot(EmitFunction(function, Float = "f32"), function.method.LoopBeginOf(at))
+	dot = DeviceDot(EmitFunction(function, Float = IrText.F32), function.method.LoopBeginOf(at))
 	dot.IsDot then name is in dot.Operands else false
 Whole(letter Text, slot Text) Texts
 	Squaring.OffsetEmitted(6) is "    %d2aif = llvm.load %v_start : !llvm.ptr -> f32"
@@ -143,8 +143,8 @@ Whole(letter Text, slot Text) Texts
 Accumulated Texts
 	Summing.Accumulated(1) is "    %d2s1 = arith.addf %d2s0, %d2 : f32"
 	Summing.Accumulated.First is "    %d2s0 = llvm.load %v_sum : !llvm.ptr -> f32"
-	added = "    " + Temp("s1") + " = arith.addf " + Temp("s0") + ", " + Temp("") + " : f32"
-	(function.Load(Temp("s0"), "%v_" + Sum), added, function.Store(Temp("s1"), "%v_" + Sum))
+	added = IrText.Indent + Temp("s1") + " = arith.addf " + Temp("s0") + ", " + Temp("") + " : f32"
+	(function.Load(Temp("s0"), IrText.ValuePrefix + Sum), added, function.Store(Temp("s1"), IrText.ValuePrefix + Sum))
 Sum Text
 	Summing.Emitted(0) is "    %d2rd = llvm.load %r0_d : !llvm.ptr -> !llvm.ptr"
 	Summing.Emitted(3) is "    %d2od = llvm.load %v_input_d : !llvm.ptr -> !llvm.ptr"
@@ -162,3 +162,6 @@ Parts(letter Text, list Text) Texts
 Temp(suffix Text) Text
 	Summing.Temp("s") is "%d2s"
 	"%d" + at + suffix
+Variable(offset Number) Text
+	Summing.Variable(4).StartsWith(IrText.ValuePrefix)
+	IrText.ValuePrefix + function.method.instructions(at + offset).texts(0)
