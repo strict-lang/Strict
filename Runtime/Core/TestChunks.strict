@@ -16,6 +16,10 @@ Cut(count Number) List(Texts)
 	TestChunks(("a", "b", "c"), (600, 600, 0)).Cut(2).Last is ("b", "c")
 	TestChunks(("a", "b", "c", "d", "e", "f"), (300, 300, 300, 300, 300, 300)).Cut(3)(1) is ("c", "d")
 	Spread.Cut(1).First is Spread.files
+	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(3)(2).First is "c"
+	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(2).Last.Length > 0
+	if count >= files.Length
+		return Singles
 	mutable groups = List(Mutable(Texts))
 	mutable current = List(Mutable(Text))
 	mutable sum = 0
@@ -25,7 +29,11 @@ Cut(count Number) List(Texts)
 		if sum * count >= lines.Sum * (groups.Length + 1) and groups.Length < count - 1
 			groups.Add(current)
 			current = List(Mutable(Text))
-	groups + current
+	current.Length > 0 then groups + current else groups
+Singles List(Texts)
+	Spread.Singles.Length is 4 and Spread.Singles(1).First is "b"
+	for files
+		List(Text) + value
 Commands(threads Number, root Text) Texts slow
 	Directory.Create("obj/output/Chunked") is not Error
 	Chunked.Commands(8, ".").Length is 2
