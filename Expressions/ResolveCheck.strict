@@ -11,6 +11,10 @@ constant WriterParameters = Scope(("Write", "Write", "Read", "Seek", "Seek", Typ
 constant Writers = KnownTypes(("W", "V"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers), (WriterParameters, Scope(("Go", "Go"), ("a", "b"))))
 constant OverloadShapes = (TypeShape("Write(lines Texts)"), TypeShape("Go Number", "\t1"))
 constant Writing = TypeShape("has W", "has V")
+constant TraitScope = Scope((" trait", "Go"), ("true", "a"))
+constant NoScopes = (KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant TwoTraits = (OverloadShapes(0), OverloadShapes(0))
+constant Traits = KnownTypes(("W", "V"), NoScopes, NoScopes, (TraitScope, TraitScope))
 Resolve(path Text, inference TypeInference, judged = 0) Texts
 	ResolveCheck.Resolve("Logger.strict", Inference(("Logger.strict", "TextWriter.strict", "Text.strict"))).Length is 0
 	lines = File(path).ReadLines
@@ -74,6 +78,7 @@ Overload(types KnownTypes, shapes List(TypeShape), shape TypeShape, scope Scope)
 OverloadedMembers(types KnownTypes, shapes List(TypeShape), memberTypes Texts, scope Scope) Scope
 	OverloadedMembers(Counting.types, List(TypeShape), List(Text) + "N", KnownTypes.NoMembers).names.Length is 0
 	OverloadedMembers(Writers, (OverloadShapes(1), OverloadShapes(0)), "V", KnownTypes.NoMembers).names is ("Go", "Go")
+	" trait" is not in OverloadedMembers(Traits, TwoTraits, ("W", "V"), KnownTypes.NoMembers).names
 	mutable traits = KnownTypes.NoMembers
 	for memberTypes
 		position = types.Index(value)
@@ -81,7 +86,7 @@ OverloadedMembers(types KnownTypes, shapes List(TypeShape), memberTypes Texts, s
 			traits = traits.WithAll(types.parameters(position).names, types.parameters(position).types)
 	mutable result = scope
 	for traits.names
-		if traits.Count(value) > 1 and scope.Count(value) is 0 and value is not TypeShape.Constrained
+		if traits.Count(value) > 1 and scope.Count(value) is 0 and value is not in (TypeShape.Constrained, " trait")
 			result = result.With(value, traits.types(index))
 	result
 Positions(names Texts) Dictionary(Text, Number)
