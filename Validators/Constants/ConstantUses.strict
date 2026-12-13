@@ -1,0 +1,70 @@
+has lines Texts
+constant once = ConstantUses(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal"))
+constant wide = "constant total = Sum(pair, \"" + "x".Repeat(100) + "\")"
+constant Rule = "ConstantUsedOnceMustBeInlined"
+Issues ValidationIssues
+	once.Issues.First to Text is Rule + ": pair, write it into total"
+	once.Issues.First.Line is 1
+	ConstantUses(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal + pair")).Issues.Length is 0
+	ConstantUses(("constant Pair = (1, 2)", "constant total = Sum(Pair)", "Run", "\ttotal")).Issues.Length is 0
+	ConstantUses(("constant pair = (1, 2)", "constant total = pair.Sum", "Run", "\ttotal")).Issues.Length is 0
+	mutable issues = List(Mutable(ValidationIssue))
+	starts = Starts
+	for starts
+		text = ConstantLines(lines).Join(value)
+		name = Identify(text)
+		user = name is not "" and name.Capitalize is not name then User(starts, name) else Number.NotFound
+		if user >= 0 and Fits(text, ConstantLines(lines).Join(user), name)
+			issues.Add(ValidationIssue(Rule, name + ", write it into " + Identify(lines(user)), value + 1))
+	issues
+Identify(text Text) Text
+	once.Identify("constant pair = (1, 2)") is "pair" and once.Identify("Run") is ""
+	text.StartsWith("constant ") then Tokenizer(text).Tokens(1) else ""
+Starts Numbers
+	once.Starts is (0, 1, 2, 3)
+	ConstantUses(ConstantLines.Called.lines).Starts is (0, 7)
+	mutable starts = List(Mutable(Number))
+	mutable end = -1
+	for lines
+		if index > end
+			starts.Add(index)
+			end = ConstantLines(lines).End(index)
+	starts
+User(starts Numbers, name Text) Number
+	once.User(once.Starts, "pair") is 1 and once.User(once.Starts, "total") is Number.NotFound
+	mutable found = Number.NotFound
+	mutable count = 0
+	for starts
+		text = ConstantLines(lines).Join(value)
+		uses = text.StartsWith("constant " + name + " ") then List(Number) else Uses(Tokenizer(text).Tokens, name)
+		count = count + uses.Length
+		if uses.Length is 1 and text.StartsWith("constant ") and IsArgument(Tokenizer(text).Tokens, uses.First)
+			found = value
+	count is 1 then found else Number.NotFound
+Uses(tokens Texts, name Text) Numbers
+	once.Uses(("Sum", "(", "pair", ")"), "pair") is (2)
+	once.Uses(("a", ".", "pair"), "pair").Length is 0
+	for tokens
+		if value is name and (index is 0 or tokens(index - 1) is not ".")
+			index
+IsArgument(tokens Texts, position Number) Boolean
+	once.IsArgument(("Sum", "(", "pair", ")"), 2)
+	once.IsArgument(("pair", ".", "Sum"), 0) is false
+	isAfter = position > 0 and tokens(position - 1) is in ("(", ",", "=")
+	isAfter and (position + 1 is tokens.Length or tokens(position + 1) is in (",", ")"))
+Fits(definition Text, user Text, name Text) Boolean
+	once.Fits("constant pair = (1, 2)", "constant total = Sum(pair)", "pair")
+	once.Fits("constant pair = \"" + "y".Repeat(Limits.MaxCharacters) + "\"", wide, "pair") is false
+	inlined = Inline(user, name, definition.Substring(definition.IndexOf(" = ") + 3))
+	Widths(RoundTrip.Split(inlined, "", "")).Maximum <= Limits.MaxCharacters
+Widths(split Texts) Numbers
+	once.Widths(("ab", "c")) is (2, 1)
+	for split
+		value.Length
+Inline(user Text, name Text, expression Text) Text
+	once.Inline("constant total = Sum(pair)", "pair", "(1, 2)") is "constant total = Sum((1, 2))"
+	once.Inline("constant total = pair", "pair", "3") is "constant total = 3"
+	for ("(" + name + ",", "(" + name + ")", ", " + name + ",", ", " + name + ")")
+		if user.IndexOf(value) >= 0
+			return user.Replace(value, value.Replace(name, expression))
+	user.EndsWith(" = " + name) then user.Substring(0, user.Length - name.Length) + expression else user

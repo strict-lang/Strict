@@ -199,7 +199,7 @@ CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(Validati
 	extra = LoopBodies(lines).Issues + MagicNumbers(lines).Issues + Branches(lines).Issues + ErrorDrops(lines).Issues
 	repeated = RepeatedCalls(lines).Issues + Brackets(lines).Issues + ParameterLimit(lines).Issues
 	whole = GeometryTypes(lines, typeName).Issues + ErrorValues(lines).Issues + NameLimit(lines, typeName).Type
-	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues
+	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues + ConstantUses(lines).Issues
 Log(path Text, found List(ValidationIssue)) Number
 	Log("A.strict", List(ValidationIssue)) is 0
 	for found
