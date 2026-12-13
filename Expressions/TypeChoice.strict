@@ -142,7 +142,7 @@ Packages(name Text) Texts
 	Plain.Packages("Scene").Length is 0
 	mutable packages = List(Mutable(Text))
 	for lines
-		tokens = Tokenizer(value).Tokens
+		tokens = value.IndexOf("/") >= 0 and value.IndexOf(name) >= 0 then Tokenizer(value).Tokens else List(Text)
 		for Range(0, tokens.Length > 2 then tokens.Length - 2 else 0)
 			found = PackageAt(tokens, value, name)
 			if found is not "" and found is not in packages

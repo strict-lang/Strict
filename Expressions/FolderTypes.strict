@@ -44,14 +44,12 @@ HasBare(lines Texts, short Text) Boolean
 	FolderTypes.HasBare(List(Text) + "has scene Starfall/Scene", "Scene") is false
 	FolderTypes.HasBare(("has scene Starfall/Scene", "\tScene.Empty"), "Scene")
 	FolderTypes.HasBare(("Audio Number", "\tStarted.Locked.Audio"), "Audio") is false
-	mentioned = Mentions(lines).Types
-	if short is not in mentioned and short + "s" is not in mentioned
-		return false
 	for lines
-		tokens = List(Text) + "" + Tokenizer(value).Tokens
+		tokens = List(Text) + "" + (value.IndexOf(short) >= 0 then Tokenizer(value).Tokens else List(Text))
 		for Range(1, tokens.Length)
 			if tokens(value) is in (short, short + "s") and tokens(value - 1) is not in ("/", ".")
-				return true
+				mentioned = Mentions(lines).Types
+				return short is in mentioned or short + "s" is in mentioned
 	false
 Qualify(path Text, same Texts) Text
 	FolderTypes.Qualify(AccountPairs.Last, AccountPairs) is "Frameworks/Account"
