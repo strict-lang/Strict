@@ -6,6 +6,9 @@ constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", 
 constant UsingProject = BinaryFile("./obj/output/UsingProject.strict")
 constant IsChoice = File("./obj/output/Choice.strict").Write("has n") is not Error
 constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	Choice.Floor")) is not Error
+constant Plain = BinaryFile("./obj/output/NamedPlain.strict")
+constant IsPlain = IsChoice and File(Plain.source).Write(("Run Number", "	1")) is not Error
+constant Elsewhere = "./A/Choice.strict"
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
 constant TwinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
@@ -83,14 +86,30 @@ IsClashing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
 	Mentions.IsKnown(short, used) and IsExternal(short, Path(cache.source).PathOnly.text, packages, recorded)
 IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
 	None.IsShadowing("./App/Helper.strict", "Helper", BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
+	IsWritten and None.IsShadowing("./obj/output/Choice.strict", "Choice", Probing, (Elsewhere, Probing.source))
+	IsPlain and None.IsShadowing("./obj/output/Choice.strict", "Choice", Plain, (Elsewhere, Plain.source)) is false
 	ownFolder = Path(cache.source).PathOnly.text
 	built = File(cache.Path).Exists then File(cache.Path).Modified else 0
-	isOwn = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
+	isBeside = Path(candidate).PathOnly.text is ownFolder and IsUnused(short, cache.source, recorded) is false
+	isOwn = isBeside or built > 0 and File(candidate).Modified >= built
 	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
 	isOwn or TypeSource.Root + "/" + short + ".strict" is in recorded or isRoot
+IsUnused(short Text, source Text, recorded Texts) Boolean
+	None.IsUnused("Helper", "./App/Main.strict", List(Text) + "./Sub/Helper.strict") is false
+	if source is not in recorded
+		return false
+	for recorded
+		names = SourceFiles(".").Mention(value) + SourceFiles(".").Heads(List(Text) + value)
+		isUsing = short is in names or short + "s" is in names
+		if isUsing and Path(value).PathOnly.text + "/" + short + ".strict" is not in recorded
+			return false
+	true
 IsExternal(short Text, ownFolder Text, packages Texts, recorded Texts) Boolean
 	None.IsExternal("Helper", "./App", List(Text), List(Text) + "./Sub/Helper.strict")
 	None.IsExternal("Helper", "./App", List(Text) + "./Sub", List(Text) + "./Sub/Helper.strict") is false
+	None.IsExternal("Helper", "./App", List(Text), ("./Sub/Helper.strict", "./App/Helper.strict")) is false
+	if ownFolder + "/" + short + ".strict" is in recorded
+		return false
 	for recorded
 		folder = Path(value).PathOnly.text
 		if TypeFolders.FileType(value) is short and folder is not ownFolder and folder is not TypeSource.Root

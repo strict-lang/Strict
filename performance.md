@@ -1,6 +1,6 @@
 # Performance
 Tasks only, one line each: what to do next and why. Measurements go into [benchmarks.md](benchmarks.md).
-- `strict test Games/StarfallDefense/Meter.strict unit` (DeltaEngine, found by the VS Code extension's agent 2026-12-13) is never stored and reruns in about 1.25 s every time; 225 of 643 DeltaEngine files were not stored after a first full pass and 162 after the second. Find why the stored result is refused or not written.
+- Stored test results on DeltaEngine: the name clash refusals are fixed in source (benchmarks.md 2026-12-13), measure after the next install how many of the 643 files stay unstored after two passes and why. Known causes left: a gate run with the new executable rewrites every result of the sibling repositories, after a refused install the installed strict retests all of them (the over 10 minutes `strict check .` in DeltaEngine); a result records every source whose file name is reached (all 10 `Scene.strict`, 3 `Game.strict` of other games for Meter), so an edit in another game makes it stale; a linked home that is stale is rewritten without its tests.
 - `Hud.strict` relinks (Linking 171 dependency types 3.4 s, 8.0 s in all) whenever another file such as Meter ran just before it and takes 1.4 s when run twice in a row: the link cache keeps one entry per root.
 - `strict test Games/StarfallDefense unit` (whole folder, one process) takes 27 s against 6.8 s for 32 per-file processes.
 - A stored answer takes 0.2-0.8 s alone and about 5 s per file with 32 at once (contention between the processes).
