@@ -2,8 +2,7 @@ has batch FormulaBatch
 has sorts Numbers
 has start Number
 constant Sample = FormulaTyping(FormulaBatch.Sample, (3, 1), 0)
-constant Pool = (2, 0, 1, 1, 2, 3)
-constant Lone = FormulaBatch(FormulaBatch.Sample, constants = Pool, ends = 1)
+constant Lone = FormulaBatch(FormulaBatch.Sample, constants = (2, 0, 1, 1, 2, 3), ends = 1)
 constant Two = (1, 0, 0, 0, 1, 0, 1, 0)
 constant Flags = (1, 0, 2, 1, 1, 0, 2, 1)
 constant Series = (1, 3, 3, 2, 1, 3, 3, 2)

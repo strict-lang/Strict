@@ -4,19 +4,40 @@ constant Counted = FileCheck.Counted
 constant Owning = Counted.Owned("Count")
 constant Missing = "ArgumentMissing: Count.Twice got 0 of 1"
 constant None = KnownTypes.NoMembers
-constant Required = Scope(("Twice", "Twice required", "twice", "twice required"), ("number", "1", "number", "1"))
-constant BoxTypes = KnownTypes(("Box", "Count", "Twice"), (Scope("count", "Count"), None, None), (None, Scope(("Twice", "twice"), ("Count", "Count")), None), (None, Required, None))
-constant Boxed = BareCalls(TypeInference(BoxTypes, (None, None, None)))
+constant Boxed = BareCalls(
+	TypeInference(
+		KnownTypes(
+			("Box", "Count", "Twice"),
+			(Scope("count", "Count"), None, None),
+			(None, Scope(("Twice", "twice"), ("Count", "Count")), None),
+			(None, Scope(("Twice", "Twice required", "twice", "twice required"), ("number", "1", "number", "1")), None)
+		),
+		(None, None, None)
+	)
+)
 constant Unmade = ("has numbers Numbers", "has count = 2", "Size(list Numbers) Number", "	Size((1, 2)) is count", "	Size(numbers) is 2", "	list.Length", "All Number", "	All is 0", "	numbers.Length")
 constant Unbuilt = MethodBodies("Plainer", TypeShape(Unmade), FileCheck.Counting.inference)
 constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count")
 constant Nested = ("has box", "has count Number", "Size Number", "	Size is 0", "	box.Twice", "Around Number", "	Around is 0", "	Size + 1", "Maybe Number", "	Maybe is 0", "	count > 0 then box.Twice else 0") + Later
 constant Nesting = MethodBodies("Outer", TypeShape(Nested), Boxed.inference)
-constant Bodied = ("has numbers Numbers", "Size Number", "	2 is 2", "	constant list = numbers", "	if list.Length is 0", "		return 1", "	list.Length")
 constant Typed = MethodBodies("Outer", TypeShape(("has Count", "Go Number", "	Count.Twice is 2", "	1")), Boxed.inference)
 constant Computing = MethodBodies("Plainer", TypeShape(("has numbers Numbers", "IsOne = numbers.Length is 1")), FileCheck.Counting.inference)
 constant Typing = MethodBodies("Outer", TypeShape(("has box", "Count Number", "	List(Count).Length is 0", "	box.Twice")), Boxed.inference)
-constant Plain = MethodBodies("Plainer", TypeShape(Bodied), FileCheck.Counting.inference)
+constant Plain = MethodBodies(
+	"Plainer",
+	TypeShape(
+		(
+			"has numbers Numbers",
+			"Size Number",
+			"	2 is 2",
+			"	constant list = numbers",
+			"	if list.Length is 0",
+			"		return 1",
+			"	list.Length"
+		)
+	),
+	FileCheck.Counting.inference
+)
 constant Hint = " is a member, a test reads it from an instance"
 constant MethodHint = " reads a member, a test calls it on an instance"
 Names(node Node) Texts

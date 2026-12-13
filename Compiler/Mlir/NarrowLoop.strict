@@ -2,8 +2,19 @@ has function EmitFunction
 has position Number
 constant Summing = NarrowLoop(LoopSamples.Summing, 1)
 constant Compiling = NarrowLoop(EmitFunction(Summing.function, types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + Summing.function.types), 1)
-constant FewSummed = (List(InstructionEntry) + InstructionEntry.LoadNumber(0, 8)) + LoopSamples.Summed.Slice(1, 7)
-constant Few = NarrowLoop(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + StepFacts.Items, "Strict/Number", FewSummed)), 1)
+constant Few = NarrowLoop(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry(
+			"Sum",
+			List(MemberEntry) + StepFacts.Items,
+			"Strict/Number",
+			(List(InstructionEntry) + InstructionEntry.LoadNumber(0, 8)) + LoopSamples.Summed.Slice(1, 7)
+		)
+	),
+	1
+)
 constant FloatNumbers = MemberEntry("numbers", "Strict/List(Float32)", List(InstructionEntry), false)
 constant Floats = NarrowLoop(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + FloatNumbers, "Strict/Number", LoopSamples.Summed)), 1)
 constant Powered = (LoopSamples.Summed.Slice(0, 5) + InstructionEntry.Binary(InstructionType.Power, (3, 2, 4))) + LoopSamples.Summed.Slice(6, 2)
@@ -11,12 +22,33 @@ constant Powering = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Sha
 constant Listed = NarrowLoop(EmitFunction(Summing.function.types, TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry)), Summing.function.method), 1)
 constant TextNumbers = MemberEntry("numbers", "Strict/List(Text)", List(InstructionEntry), false)
 constant TextsEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Text)", (0, 6, -1, 0)), "forResult")
-constant TextPaths = (List(InstructionEntry) + TextsEmptied) + PlaceSpans.Singles.method.instructions.Slice(1, 7)
-constant Texting = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Paths", List(MemberEntry) + TextNumbers, "Strict/List(Text)", TextPaths)), 2)
+constant Texting = NarrowLoop(
+	EmitFunction(
+		Few.function.types,
+		EmitFunction.Shape,
+		MethodEntry(
+			"Paths",
+			List(MemberEntry) + TextNumbers,
+			"Strict/List(Text)",
+			(List(InstructionEntry) + TextsEmptied) + PlaceSpans.Singles.method.instructions.Slice(1, 7)
+		)
+	),
+	2
+)
 constant Float32Type = TypeEntry("Strict/Float32", List(MemberEntry) + MemberEntry("number", "Strict/Number", List(InstructionEntry), false), List(MethodEntry))
 constant Singling = NarrowLoop(EmitFunction(Few.function.types + Float32Type, EmitFunction.Shape, PlaceSpans.Singles.method), 2)
-constant WideType = TypeEntry("Strict/Wide", List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 64), List(MethodEntry))
-constant Forced = NarrowLoop(EmitFunction(List(TypeEntry), WideType, MethodEntry("Sum", List(MemberEntry), "Strict/Number", LoopSamples.Summed)), 1)
+constant Forced = NarrowLoop(
+	EmitFunction(
+		List(TypeEntry),
+		TypeEntry(
+			"Strict/Wide",
+			List(MemberEntry) + MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 64),
+			List(MethodEntry)
+		),
+		MethodEntry("Sum", List(MemberEntry), "Strict/Number", LoopSamples.Summed)
+	),
+	1
+)
 constant NarrowNumbers = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32)
 constant Marked = NarrowLoop(EmitFunction(Few.function.types, EmitFunction.Shape, MethodEntry("Sum", List(MemberEntry) + NarrowNumbers, "Strict/Number", LoopSamples.Summed)), 1)
 constant BasedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base Number) Number", "	mutable total = 0", "	for digits", "		total = total * base + value", "	total"), ValueCodegen.NoTypes, List(Text)).Entry

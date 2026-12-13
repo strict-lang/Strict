@@ -9,8 +9,14 @@ constant Brightening = WholeChild(EmitFunction(List(TypeEntry) + EmitFunction.Sh
 constant PixelsLength = (PlaceSpans.Bytings.method.instructions(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "pixels"), InstructionEntry.Invoke(1, ("Strict/List", "Length", "Strict/Number"), List(Number), 0))
 constant IndexLoop = (InstructionEntry.LoopBegin(1, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"), InstructionEntry(InstructionType.IndexCall, "pixels", (3, 2)))
 constant PixelChecked = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3))
-constant Reads = PixelsLength + IndexLoop + PixelChecked + ResultWrite
-constant Reading = WholeChild(EmitFunction(Brightening.function.types, StepFacts.Rows, MethodEntry("Copied", Brightened.parameters, "Strict/Bytes", Reads)), 3)
+constant Reading = WholeChild(
+	EmitFunction(
+		Brightening.function.types,
+		StepFacts.Rows,
+		MethodEntry("Copied", Brightened.parameters, "Strict/Bytes", PixelsLength + IndexLoop + PixelChecked + ResultWrite)
+	),
+	3
+)
 constant Types = WholeTypes(Brightening.function)
 constant Pointer = " : (!llvm.ptr, i64) -> !llvm.ptr, i8"
 constant Items = "    %witems = func.call @strict_list_bytes(%wil) : (f64) -> !llvm.ptr"

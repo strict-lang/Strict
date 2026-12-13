@@ -4,8 +4,20 @@ has named Text = ""
 has SpanListing
 constant Steps = LoopSamples.ListedSteps
 constant Listed = LoopSamples.Listed
-constant ElementWrites = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "numbers(1)"), InstructionEntry(InstructionType.CopyList, "numbers", -1))
-constant Written = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", ElementWrites))
+constant Written = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry) + StepFacts.Items,
+		"None",
+		(
+			InstructionEntry.LoadNumber(0, 7),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "numbers(1)"),
+			InstructionEntry(InstructionType.CopyList, "numbers", -1)
+		)
+	)
+)
 constant Pair = VmValue.OfList(VmValue.OfNumber(1), VmValue.OfText("a"))
 constant Removal = InstructionEntry.Named(InstructionType.InvokeRemove, 1, "numbers")
 constant Hoisting = ItemLists(ParameterSlots.Reading.function, 1)

@@ -7,10 +7,24 @@ constant Multiplied = KernelSamples.Multiplied
 constant Unknown = (0, 0)
 constant Halfway = CallArgs((EmitFunction(Called.types, Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(2, 0.5), Calls(3), Calls(4)))), Called))
 constant Calling = CallArgs((EmitFunction(Called.types, Halves, Caller), Called))
-constant Instance = Multiplied + InstructionEntry.Invoke(3, Calls(3).texts, List(Number) + 0, 1) + Calls(4)
-constant Overload = Multiplied + InstructionEntry.Invoke(3, Calls(3).texts + "other", (0, 1), -1) + Calls(4)
-constant Overloaded = EmitFunction(Called.types, Halves, MethodEntry(Caller, instructions = Overload))
-constant Instanced = CallArgs(Calling.functions + EmitFunction(Called.types, Halves, MethodEntry(Caller, instructions = Instance)))
+constant Overloaded = EmitFunction(
+	Called.types,
+	Halves,
+	MethodEntry(
+		Caller,
+		instructions = Multiplied + InstructionEntry.Invoke(3, Calls(3).texts + "other", (0, 1), -1) + Calls(4)
+	)
+)
+constant Instanced = CallArgs(
+	Calling.functions + EmitFunction(
+		Called.types,
+		Halves,
+		MethodEntry(
+			Caller,
+			instructions = Multiplied + InstructionEntry.Invoke(3, Calls(3).texts, List(Number) + 0, 1) + Calls(4)
+		)
+	)
+)
 Constant(callee EmitFunction, parameter Number, depth Number) Numbers
 	Calling.Constant(Called, 0, 0) is (12)
 	Instanced.Constant(Called, 0, 0).Length is 0

@@ -3,7 +3,6 @@ has position Number
 constant Putting = ("    %t#r$ = llvm.getelementptr %t#rp[$] : (!llvm.ptr) -> !llvm.ptr, f64", "    %t#ra$ = llvm.load %r& : !llvm.ptr -> f64", "    func.call @strict_rc_put(%t#r$, %t#ra$) : (!llvm.ptr, f64) -> ()")
 constant Empty = Ownership.Empty
 constant Reloaded = Ownership.Reloaded
-constant Moving = Ownership.Moving
 constant Copying = Ownership.Copying
 constant Making = Ownership.Making
 constant Rebuilding = Ownership.Rebuilding
@@ -13,17 +12,33 @@ constant LoadHeld = InstructionEntry.Named(InstructionType.LoadVariableToRegiste
 constant HeldAgain = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "held")
 constant HeldCall = InstructionEntry.Invoke(2, ("Strict/MutationCache", "Released", "Strict/Boolean", "locks"), 1, -1)
 constant HeldLoads = (Empty, LoadList, StoreHeld, LoadHeld, HeldCall, HeldAgain)
-constant HeldRun = MethodEntry("Run", List(MemberEntry), "None", HeldLoads)
-constant Holding = OwnedSlot(EmitFunction(List(TypeEntry), EmitFunction.Shape, HeldRun), 3)
+constant Holding = OwnedSlot(
+	EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", HeldLoads)),
+	3
+)
 constant HeldBetween = (InstructionEntry.LoadNumber(5, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "other"))
-constant HeldLater = MethodEntry("Run", List(MemberEntry), "None", (Empty, LoadList, StoreHeld, LoadHeld, HeldCall) + HeldBetween + HeldAgain)
-constant Delaying = OwnedSlot(EmitFunction(List(TypeEntry), EmitFunction.Shape, HeldLater), 3)
-constant StoreMoved = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "moved")
-constant LoadMoved = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "moved")
-constant RewrittenLoads = Reloaded + (StoreMoved, LoadMoved)
-constant RewrittenRun = MethodEntry("Run", List(MemberEntry), "None", RewrittenLoads)
-constant Rewriting = OwnedSlot(EmitFunction(List(TypeEntry), EmitFunction.Shape, RewrittenRun), 3)
-constant Owner = OwnedSlot(Moving, 2)
+constant Delaying = OwnedSlot(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(Empty, LoadList, StoreHeld, LoadHeld, HeldCall) + HeldBetween + HeldAgain
+		)
+	),
+	3
+)
+constant RewrittenLoads = Reloaded + (
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "moved"),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "moved")
+)
+constant Rewriting = OwnedSlot(
+	EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", RewrittenLoads)),
+	3
+)
+constant Owner = OwnedSlot(Ownership.Moving, 2)
 constant Fresh = List(Text) + "fresh"
 constant Rebuilt = OwnedSlot(Ownership.RebuiltFunction, 7)
 Store(entry InstructionEntry) Texts

@@ -11,19 +11,36 @@ constant SharedInstructions = SharedLoop + SharedRead + Multiplied + SharedLoads
 constant Shared = MethodEntry("Shared", GpuLayerSamples.Summed.parameters, "Strict/Number", SharedInstructions)
 constant Sharing = DeviceSums(EmitFunction(KernelSamples.DeviceSummed.types, GpuLayerSamples.Layered, Shared), 2)
 constant Ending = DeviceSums(EmitFunction(Sharing.function.types, GpuLayerSamples.Layered, MethodEntry(Shared, instructions = Shared.instructions.Slice(0, 12) + InstructionEntry.Return(7))), 2)
-constant StridedMembers = (MemberEntry("row", "Strict/List(Number)", List(InstructionEntry), false), MemberEntry("stride", "Strict/Number", List(InstructionEntry), false))
 constant StridedLoop = (MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "stride"), InstructionEntry.LoopBegin(0, -1))
 constant StridedLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "sum"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "index"))
 constant StridedRead = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "stride"), InstructionEntry.Binary(InstructionType.Multiply, (2, 3, 4)), InstructionEntry(InstructionType.IndexCall, "row", (5, 4, -1)))
 constant StridedSum = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 5), InstructionEntry.Binary(InstructionType.Add, (1, 5, 6)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "sum"))
 constant StridedInstructions = StridedLoop + StridedLoads + StridedRead + StridedSum + (InstructionEntry.Jump(InstructionType.LoopEnd, 9), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "sum"), InstructionEntry.Return(0))
-constant Strided = MethodEntry("Strided", StridedMembers, "Strict/Number", StridedInstructions)
+constant Strided = MethodEntry(
+	"Strided",
+	(
+		MemberEntry("row", "Strict/List(Number)", List(InstructionEntry), false),
+		MemberEntry("stride", "Strict/Number", List(InstructionEntry), false)
+	),
+	"Strict/Number",
+	StridedInstructions
+)
 constant Striding = DeviceSums(EmitFunction(KernelSamples.DeviceSummed.types, GpuLayerSamples.Layered, Strided), 2)
 constant ShiftedFirst = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "first"), InstructionEntry.Binary(InstructionType.Add, (2, 7, 8)))
 constant ShiftedOffset = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "stride"), InstructionEntry.Binary(InstructionType.Multiply, (8, 3, 4)))
-constant ShiftedInstructions = Strided.instructions.Slice(0, 5) + ShiftedFirst + ShiftedOffset + Strided.instructions.Slice(7, 7)
-constant Shifted = MethodEntry("Shifted", Strided.parameters + MemberEntry("first", "Strict/Number", List(InstructionEntry), false), "Strict/Number", ShiftedInstructions)
-constant Shifting = DeviceSums(EmitFunction(KernelSamples.DeviceSummed.types, GpuLayerSamples.Layered, Shifted), 2)
+constant Shifting = DeviceSums(
+	EmitFunction(
+		KernelSamples.DeviceSummed.types,
+		GpuLayerSamples.Layered,
+		MethodEntry(
+			"Shifted",
+			Strided.parameters + MemberEntry("first", "Strict/Number", List(InstructionEntry), false),
+			"Strict/Number",
+			Strided.instructions.Slice(0, 5) + ShiftedFirst + ShiftedOffset + Strided.instructions.Slice(7, 7)
+		)
+	),
+	2
+)
 constant SpreadLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "weights"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"))
 constant SpreadCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "stride"), InstructionEntry.Invoke(3, ("Strict/Layered", "Strided", "Strict/Number", "row", "stride"), (1, 2), -1))
 constant SpreadWrite = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3), InstructionEntry.Named(InstructionType.InvokeWriteToList, 3, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 6))

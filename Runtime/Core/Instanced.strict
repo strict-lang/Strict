@@ -3,8 +3,7 @@ constant Run = MethodEntry.HelloRun
 constant Copied = MethodEntry(Run, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 constant Generic = TypeEntry("Strict/Hello", List(MemberEntry), List(MethodEntry) + Run)
 constant Typed = TypeEntry("Hello(Number)", List(MemberEntry), List(MethodEntry) + Copied)
-constant Other = TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry) + Run)
-constant Sample = Instanced((Generic, Other, Typed))
+constant Sample = Instanced((Generic, TypeEntry("Strict/Text", List(MemberEntry), List(MethodEntry) + Run), Typed))
 Owned Numbers
 	Sample.Owned is (0, 2)
 	base = TypeEntry.Base(types.First.Name)

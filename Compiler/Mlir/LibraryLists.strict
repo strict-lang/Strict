@@ -1,10 +1,16 @@
 has library HostLibrary
 constant Trades = MemberEntry("trades", "Strict/List(Trade)", List(InstructionEntry), false)
 constant Valued = MethodEntry("Value", List(MemberEntry) + Trades, "Strict/List(Trade)", MethodEntry.CountingLoop.instructions)
-constant Trade = TypeEntry("Strict/Trade", (HostLibrary.Price, HostLibrary.Amount), List(MethodEntry) + HostLibrary.Total)
 constant Kept = "    llvm.store %numbers, %result : !llvm.ptr, !llvm.ptr"
 constant Recorded = "    %numbers = func.call @strict_library_recorded(%value, %fields) : (f64, i64) -> !llvm.ptr"
-constant Book = LibraryLists(HostLibrary((TypeEntry("Strict/Book", List(MemberEntry), List(MethodEntry) + Valued), Trade)))
+constant Book = LibraryLists(
+	HostLibrary(
+		(
+			TypeEntry("Strict/Book", List(MemberEntry), List(MethodEntry) + Valued),
+			TypeEntry("Strict/Trade", (HostLibrary.Price, HostLibrary.Amount), List(MethodEntry) + HostLibrary.Total)
+		)
+	)
+)
 Element(typeName Text) Text
 	Book.Element("Strict/List(Trade)") is "Trade"
 	Book.Element("Strict/Numbers") is "Number"

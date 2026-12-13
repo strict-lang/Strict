@@ -4,19 +4,37 @@ constant Remaining = InstructionEntry.Binary(InstructionType.Modulo, (1, 2, 3))
 constant Divided = (Remaining, InstructionEntry.Binary(InstructionType.Divide, (1, 2, 4)))
 constant FloorNames = ("Strict/Number", "Floor", "Strict/Number")
 constant Floored = InstructionEntry.Invoke(5, FloorNames, List(Number), 4)
-constant Written = InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult")
-constant Ended = InstructionEntry.Jump(InstructionType.LoopEnd, 8)
-constant Summed = (InstructionEntry.Binary(InstructionType.Add, (3, 5, 6)), Written, Ended)
+constant Summed = (
+	InstructionEntry.Binary(InstructionType.Add, (3, 5, 6)),
+	InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 8)
+)
 constant Quarters = LoopSamples.NumbersLoop + StepFacts.IndexLoad + InstructionEntry.LoadNumber(2, 4) + Divided + Floored + Summed
 constant Doubler = LoopSamples.Doubler
 constant Number = TypeEntry("Strict/Number", List(MemberEntry), List(MethodEntry))
-constant Body = List(InstructionEntry) + StepFacts.Emptied + Quarters
-constant Quartered = MethodEntry("Quartered", Doubler.method.parameters, "Strict/List(Number)", Body)
 constant Quotient = "    %t7i = arith.divsi %t2ki, %t7w : i64"
-constant Quartering = NameCounter(EmitFunction(Doubler.types, Doubler.type, Quartered, List(Number), 2), 5)
+constant Quartering = NameCounter(
+	EmitFunction(
+		Doubler.types,
+		Doubler.type,
+		MethodEntry(
+			"Quartered",
+			Doubler.method.parameters,
+			"Strict/List(Number)",
+			List(InstructionEntry) + StepFacts.Emptied + Quarters
+		),
+		List(Number),
+		2
+	),
+	5
+)
 constant CountBegin = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 16), InstructionEntry.LoopBegin(0, -1))
-constant Counted = CountBegin + StepFacts.IndexLoad + InstructionEntry.Jump(InstructionType.LoopEnd, 2)
-constant Sixteen = MethodEntry("Sixteen", Doubler.method.parameters, "None", Counted)
+constant Sixteen = MethodEntry(
+	"Sixteen",
+	Doubler.method.parameters,
+	"None",
+	CountBegin + StepFacts.IndexLoad + InstructionEntry.Jump(InstructionType.LoopEnd, 2)
+)
 constant Unrollable = 16
 constant Unrolled = " {loop_annotation = #llvm.loop_annotation<unroll = #llvm.loop_unroll<full = true>>}"
 constant ModuloSlot = "%mok"

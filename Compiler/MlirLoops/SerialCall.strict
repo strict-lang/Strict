@@ -3,8 +3,12 @@ has position Number
 constant Shape = "(!llvm.ptr, i64, i64) -> f64"
 constant Filtered = EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered)
 constant Doubling = SerialCall(StepFacts.Doubling, 2)
-constant Launched = List(Text) + "    %t2pr = func.call @strict_parallel(x)"
-constant Wrapped = Doubling.Wrap(Launched, "S", "rel", List(Text) + "ctx")
+constant Wrapped = Doubling.Wrap(
+	List(Text) + "    %t2pr = func.call @strict_parallel(x)",
+	"S",
+	"rel",
+	List(Text) + "ctx"
+)
 IsDirect Boolean
 	Doubling.IsDirect
 	SerialCall(LoopSamples.Returned, 0).IsDirect is false

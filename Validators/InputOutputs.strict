@@ -6,8 +6,17 @@ constant Traits = ("TextReader", "TextWriter", "BytesReader", "BytesWriter")
 constant Flagged = "InputOutputMustBeSlow: Reader.Loaded does file, directory, process or network input or output, end its header with slow"
 constant Hint = " does file, directory, process or network input or output, end its header with slow"
 constant Loading = ("Loaded(path Text) Texts", "\tLoaded(\"a\").Length is 0", "\tFile(path).ReadLines", "Run", "\tLoaded(\"b\")")
-constant Readers = KnownTypes(("Reader", "File"), (KnownTypes.NoMembers, KnownTypes.NoMembers), (Scope(("Loaded", "Run"), ("Texts", "None")), Scope("ReadLines", "Texts")), (KnownTypes.NoMembers, KnownTypes.NoMembers))
-constant Reading = InputOutputs(TypeInference(Readers, (KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant Reading = InputOutputs(
+	TypeInference(
+		KnownTypes(
+			("Reader", "File"),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers),
+			(Scope(("Loaded", "Run"), ("Texts", "None")), Scope("ReadLines", "Texts")),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
 constant Checking = ("Checked Boolean", "\tLoaded(\"a\").Length is 0", "\tlet loaded = Loaded(\"b\")", "\tloaded.Length is 1", "\tloaded.Length > 0", "IsLoaded Boolean", "\tLoaded(\"c\").Length > 0")
 constant Checks = MethodBodies("Reader", TypeShape(Checking), Reading.inference)
 constant Flags = ("Checked Boolean", "\tLoaded(\"a\").Length is 0", "\tlet isLoaded = Loaded(\"b\").Length > 0", "\tisLoaded")

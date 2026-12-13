@@ -2,9 +2,8 @@ has executable Text
 constant Folder = "./obj/output/LinkSweep"
 constant Kept = Folder + "/obj/Links_3_5_8.links"
 constant Old = Folder + "/obj/Project_3_5_7.links"
-constant Inferred = Folder + "/obj/Inference_3_5_7.inference"
 constant IsReady = Directory.Create(Folder + "/obj") is not Error and File(Kept).Write("kept") is not Error
-constant IsFilled = IsReady and File(Old).Write("old") is not Error and File(Inferred).Write("old") is not Error
+constant IsFilled = IsReady and File(Old).Write("old") is not Error and File(Folder + "/obj/Inference_3_5_7.inference").Write("old") is not Error
 constant Swept = "./obj/output/LinkSwept"
 constant Dead = Swept + "/obj/Links_1_2_3.links"
 Stale(files Texts, stamp Number) Texts

@@ -28,8 +28,21 @@ constant Counted = (InstructionEntry.LoadNumber(5, 1), InstructionEntry.Named(In
 constant Mixed = Carried(EmitFunction(Types, Holder, MethodEntry("Run", List(MemberEntry), "None", (Made + Calling + Stored) + Counted + Ended)))
 constant Sum = (InstructionEntry.Binary(InstructionType.Add, (0, 1, 5)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "kept"))
 constant Summed = Carried(EmitFunction(Types, Holder, MethodEntry("Run", List(MemberEntry), "None", (Making + Sum) + Ended)))
-constant SelfCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "last"), InstructionEntry.Invoke(4, ("Strict/Holder", "Itself", "Strict/Holder"), List(Number), 3))
-constant Selfing = Carried(EmitFunction(Types, Holder, MethodEntry("Run", List(MemberEntry), "None", SelfCall)))
+constant Selfing = Carried(
+	EmitFunction(
+		Types,
+		Holder,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "last"),
+				InstructionEntry.Invoke(4, ("Strict/Holder", "Itself", "Strict/Holder"), List(Number), 3)
+			)
+		)
+	)
+)
 IsCarried(name Text) Boolean
 	Carrying.IsCarried("kept") and Leaking.IsCarried("kept") is false and Copied.IsCarried("kept") is false
 	Branching.IsCarried("kept") and Branching.IsCarried("conditional0") is false

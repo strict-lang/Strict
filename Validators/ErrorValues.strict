@@ -3,8 +3,15 @@ constant Reading = ErrorValues(("Read(path Text) Data", "\tFile(path).Exists the
 constant Seeded = ("Seeded(seed Number) Twister", "\tSeeded(-1) is Error(\"InvalidSeed\")", "\tif seed < 0", "\t\treturn Error(\"InvalidSeed\")", "\tTwister")
 constant Seeding = ErrorValues(Seeded)
 constant Detailed = ErrorValues(("Read(path Text) Data", "\tFile(path).Exists then Data(path) else Error(\"FileNotFound: \" + path)"))
-constant Emptied = ("Read(data Bytes, name Text) Data", "\tif data.Length is 0", "\t\treturn Error(\"NoData\")", "\tfor data", "\t\treturn Error(\"A\")")
-constant Other = ErrorValues(Emptied)
+constant Other = ErrorValues(
+	(
+		"Read(data Bytes, name Text) Data",
+		"\tif data.Length is 0",
+		"\t\treturn Error(\"NoData\")",
+		"\tfor data",
+		"\t\treturn Error(\"A\")"
+	)
+)
 constant Valued = ("Text", "Number")
 constant Told = "ErrorMustIncludeValue: FileNotFound knows path, write Error(\"FileNotFound: \" + path)"
 Issues ValidationIssues

@@ -11,31 +11,49 @@ constant ReturnedInstructions = Reloaded + InstructionEntry(InstructionType.Chec
 constant Returning = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ReturnedInstructions))
 constant OuterFrom = ("Strict/Outer", "from", "Strict/Outer", "shape", "size")
 constant Making = InstructionEntry.Invoke(2, OuterFrom, (0, 1), -1)
-constant Remaking = InstructionEntry.Invoke(6, OuterFrom, (4, 5), -1)
 constant OuterMade = (InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 2), Making, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "moved"))
-constant OuterRemade = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "moved"), InstructionEntry(InstructionType.FieldLoad, "shape", (4, 3, -1)), InstructionEntry.LoadNumber(5, 7), Remaking)
+constant OuterRemade = (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 3, "moved"),
+	InstructionEntry(InstructionType.FieldLoad, "shape", (4, 3, -1)),
+	InstructionEntry.LoadNumber(5, 7),
+	InstructionEntry.Invoke(6, OuterFrom, (4, 5), -1)
+)
 constant RemadeReturned = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "moved"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 7, "moved"), InstructionEntry.Return(7))
 constant Rebuilding = OuterMade + OuterRemade + RemadeReturned
 constant RebuiltFunction = EmitFunction((EmitFunction.Shape, Outer), Outer, MethodEntry("Run", List(MemberEntry), "None", Rebuilding))
 constant Growers = ("strict_dictionary_add", "strict_dictionary_set")
 constant Paired = "Strict/Dictionary(Number, Number)"
-constant Adding = InstructionEntry.Invoke(4, (Paired, "Add", Paired, "key", "value"), (2, 3), 1)
 constant Started = (InstructionEntry(InstructionType.LoadConstantToRegister, Paired, (0, 6, -1, 0)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "seen"))
 constant Read = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "seen"), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1))
-constant Added = Read + (InstructionEntry.LoadNumber(2, 1), InstructionEntry.LoadNumber(3, 2), Adding, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "seen"))
+constant Added = Read + (
+	InstructionEntry.LoadNumber(2, 1),
+	InstructionEntry.LoadNumber(3, 2),
+	InstructionEntry.Invoke(4, (Paired, "Add", Paired, "key", "value"), (2, 3), 1),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "seen")
+)
 constant Growth = Started + Added + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "seen")
 constant Growing = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Growth + InstructionEntry.Return(5)))
 constant Shared = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Growth + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "kept")))
 constant LengthCall = InstructionEntry.Invoke(2, (Paired, "Length", "Strict/Number"), List(Number), 1)
 constant ReloadedSeen = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "seen")
 constant NumberSteps = Started + Read(0) + LengthCall + ReloadedSeen + Growth.Slice(2, Growth.Length - 2) + InstructionEntry.Return(5)
-constant NumberMethod = MethodEntry("Run", List(MemberEntry), "None", NumberSteps)
-constant NumberReread = EmitFunction(List(TypeEntry), EmitFunction.Shape, NumberMethod)
+constant NumberReread = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry("Run", List(MemberEntry), "None", NumberSteps)
+)
 constant HeapCall = InstructionEntry.Invoke(2, (Paired, "get", "Strict/Outer", "key"), List(Number) + 3, 1)
 constant HeapFront = Started + Read(0) + HeapCall + ReloadedSeen
-constant HeapSteps = HeapFront + Growth.Slice(2, Growth.Length - 2) + InstructionEntry.Return(5)
-constant HeapMethod = MethodEntry("Run", List(MemberEntry), "None", HeapSteps)
-constant HeapReread = EmitFunction((EmitFunction.Shape, Outer), EmitFunction.Shape, HeapMethod)
+constant HeapReread = EmitFunction(
+	(EmitFunction.Shape, Outer),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		HeapFront + Growth.Slice(2, Growth.Length - 2) + InstructionEntry.Return(5)
+	)
+)
 IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(Growing).IsOwned("seen")
 	Ownership(Shared).IsOwned("seen") is false

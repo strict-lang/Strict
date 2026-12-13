@@ -9,8 +9,20 @@ constant Marking = InstructionEntry(InstructionType.LoadConstantToRegister, "1 i
 constant Stamped = InstructionEntry.LoadNumber(1, 1)
 constant Splitting = (InstructionEntry.LoadNumber(0, 0), Marking, Stamped, Mutants.Budget, InstructionEntry.Return(0))
 constant Splitter = Mutation(MethodEntry(Machine.Doubler.methods.First, instructions = Splitting))
-constant Lookalike = InstructionEntry.LoadText(0, "1 is 1 in Other at Doubler.strict:line 3")
-constant Quoting = Mutation(MethodEntry(Machine.Doubler.methods.First, instructions = (Splitting(0), Marking, Stamped, Mutants.Budget, Lookalike, Splitting(0), Splitting(0))))
+constant Quoting = Mutation(
+	MethodEntry(
+		Machine.Doubler.methods.First,
+		instructions = (
+			Splitting(0),
+			Marking,
+			Stamped,
+			Mutants.Budget,
+			InstructionEntry.LoadText(0, "1 is 1 in Other at Doubler.strict:line 3"),
+			Splitting(0),
+			Splitting(0)
+		)
+	)
+)
 constant Lined = Mutation(MethodEntry(Machine.Doubler.methods.First, instructions = (InstructionEntry(MutationKinds.Loaded, line = 3), MutationKinds.Loaded, InstructionEntry(MutationKinds.Loaded, line = 1))))
 constant Targeted = InstructionEntry.Binary(InstructionType.LessThan, (0, 1, 5))
 constant Forcing = (InstructionType.Equal, InstructionType.NotEqual)

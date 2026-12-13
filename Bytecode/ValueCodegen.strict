@@ -17,14 +17,30 @@ constant NoTypes = TypeInference(CallTarget.Plain.types, CallTarget.NoScopes)
 constant WriterResults = (Scope("Log", "None"), Scope("Write", "None"))
 constant WriterParameters = (Scope(("Log", "Log types"), ("text", "Text")), Scope(("Write", "Write types"), ("lines", "Texts")))
 constant WriterMembers = (Scope("textWriter", "TextWriter"), KnownTypes.NoMembers)
-constant Writers = KnownTypes(("A", "B", "Logger", "TextWriter"), CallTarget.NoScopes + WriterMembers, CallTarget.NoScopes + WriterResults, CallTarget.NoScopes + WriterParameters)
-constant Logging = TypeInference(Writers, CallTarget.NoScopes + KnownTypes.NoMemberPair)
+constant Logging = TypeInference(
+	KnownTypes(
+		("A", "B", "Logger", "TextWriter"),
+		CallTarget.NoScopes + WriterMembers,
+		CallTarget.NoScopes + WriterResults,
+		CallTarget.NoScopes + WriterParameters
+	),
+	CallTarget.NoScopes + KnownTypes.NoMemberPair
+)
 constant OwnA = ValueCodegen(NoTypes, Scope(("A", "limits"), ("Text", "Numbers")), CallTarget.Plain)
 constant OwnB = ValueCodegen(NoTypes, Scope("B", "Number"), CallTarget(NoTypes, TypeShape("B", "\t1"), "S/C", List(Text)))
-constant TextMethods = (Scope(List(Text) + "Upper", List(Text) + "Text"), Scope(List(Text) + "Reverse", List(Text) + "List"))
-constant TextMembers = (Scope(List(Text) + "characters", List(Text) + "Characters"), KnownTypes.NoMembers)
-constant TextTypes = KnownTypes(("Text", "List"), TextMembers, TextMethods, (KnownTypes.NoMembers, KnownTypes.NoMembers))
-constant Texted = ValueCodegen(TypeInference(TextTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain)
+constant Texted = ValueCodegen(
+	TypeInference(
+		KnownTypes(
+			("Text", "List"),
+			(Scope(List(Text) + "characters", List(Text) + "Characters"), KnownTypes.NoMembers),
+			(Scope(List(Text) + "Upper", List(Text) + "Text"), Scope(List(Text) + "Reverse", List(Text) + "List")),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		CallTarget.NoScopes
+	),
+	KnownTypes.NoMembers,
+	CallTarget.Plain
+)
 constant Plain = ValueCodegen(NoTypes, Scope(("Greet", "Run"), ("Text", "None")), CallTarget.Plain)
 constant TypedB = Node("MethodCall", "B", List(Node) + Node("Type", "B"))
 Expression(node Node, block CodeBlock) CodeBlock

@@ -1,9 +1,11 @@
 has statements WholeStatements
 has entry InstructionEntry
-constant Sized = WholeFlat.Sized.function
 constant Fits = WholeFlat.Fits.function
 constant FitsCall = "@Grid_Fits_1_whole_flat(%failed, %a, %b) : (!llvm.ptr, i64, i64) -> i64"
-constant Calling = FlatCall(WholeStatements(Sized, 5, "iiiii", "o-", "iiiii", true), WholeFlat.Fitting)
+constant Calling = FlatCall(
+	WholeStatements(WholeFlat.Sized.function, 5, "iiiii", "o-", "iiiii", true),
+	WholeFlat.Fitting
+)
 Called Texts
 	Calling.Called.Last is "    llvm.store %t5c, %r4 : i64, !llvm.ptr"
 	Calling.Called(2).EndsWith("@Grid_Fits_1_whole_flat(%failed, %t5a0, %t5a1_width) : (!llvm.ptr, i64, i64) -> i64")

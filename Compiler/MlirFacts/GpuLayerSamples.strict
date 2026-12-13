@@ -12,7 +12,6 @@ constant ResultReturned = (InstructionEntry.Named(InstructionType.LoadVariableTo
 constant Doubling = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), ElementLoaded)
 constant Twice = InstructionEntry.Invoke(2, ("Strict/Rows", "Twice", "Strict/Number", "number"), List(Number) + 1, -1)
 constant Trailing = MethodEntry("Trailing", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", Doubling + (Twice, SecondWritten, SecondChecked, FifthLooped))
-constant Checked = MethodEntry("Checked", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", Doubling + Twice + CheckedWritten)
 constant Zeroed = MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0), "sum")
 constant Summing = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "sum"))
 constant SumReturned = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "sum"), InstructionEntry.Return(0))
@@ -32,7 +31,19 @@ constant Picked = MethodEntry("Picked", (ChosenIndices, Input), "Strict/List(Num
 constant Measured = MethodEntry("Measured", List(MemberEntry) + Row, "Strict/Number", (RowLoaded, InstructionEntry.Invoke(1, ("Strict/List(Number)", "Length", "Strict/Number"), List(Number), 0), InstructionEntry.Return(1)))
 constant Rowed = MethodEntry("Rowed", List(MemberEntry) + MemberEntry("rows", "Strict/List(Numbers)", List(InstructionEntry), false), "Strict/Number", (InstructionEntry.LoadNumber(0, 0), InstructionEntry.Return(0)))
 constant Layered = TypeEntry("Strict/Layered", (MemberEntry("weights", "Strict/List(Numbers)", List(InstructionEntry), false), MemberEntry("biases", "Strict/List(Number)", List(InstructionEntry), false)), (Sums, Summed, Picked, Measured))
-constant Gathered = MethodEntry("Gathered", List(MemberEntry) + ChosenIndices, "Strict/List(Numbers)", Choosing + CheckedWritten + ResultReturned)
-constant Gathering = EmitFunction(List(TypeEntry) + Layered, Layered, Gathered)
-constant Checking = EmitFunction(StepFacts.Doubling.types, StepFacts.Rows, Checked)
+constant Gathering = EmitFunction(
+	List(TypeEntry) + Layered,
+	Layered,
+	MethodEntry(
+		"Gathered",
+		List(MemberEntry) + ChosenIndices,
+		"Strict/List(Numbers)",
+		Choosing + CheckedWritten + ResultReturned
+	)
+)
+constant Checking = EmitFunction(
+	StepFacts.Doubling.types,
+	StepFacts.Rows,
+	MethodEntry("Checked", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", Doubling + Twice + CheckedWritten)
+)
 constant Layering = EmitFunction(List(TypeEntry) + Layered, Layered, Sums)

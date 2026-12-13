@@ -1,6 +1,5 @@
 has function EmitFunction
 has at Number
-constant Offset = LoopSamples.Offset
 constant NumbersLoop = LoopSamples.ShiftNumbers
 constant ShiftOffset = LoopSamples.ShiftOffset
 constant ShiftRead = LoopSamples.ShiftRead
@@ -23,8 +22,18 @@ constant StepLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegis
 constant StepCompared = (InstructionEntry.Binary(InstructionType.LessThan, (2, 1, 5)), InstructionEntry.Binary(InstructionType.Divide, (2, 1, 6)), InstructionEntry.LoopBegin(2, -1))
 constant StepCalls = (InstructionEntry.Invoke(7, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 2), InstructionEntry.Invoke(8, ("Strict/Number", "Length", "Strict/Number"), List(Number), 2))
 constant NestedEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 3), InstructionEntry.Jump(InstructionType.LoopEnd, 12))
-constant Nesting = NumbersLoop + StepStored + StepLoads + StepCompared + StepCalls + NestedEnds
-constant Nested = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Nested", (StepFacts.Items, Offset), "Strict/List(Number)", Nesting), Float = "f32", Guarded = 2)
+constant Nested = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Nested",
+		(StepFacts.Items, LoopSamples.Offset),
+		"Strict/List(Number)",
+		NumbersLoop + StepStored + StepLoads + StepCompared + StepCalls + NestedEnds
+	),
+	Float = "f32",
+	Guarded = 2
+)
 constant MaximumDivisors = 20
 constant DivisorShift = 32
 IsUseful Boolean

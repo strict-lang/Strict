@@ -1,7 +1,6 @@
 constant Home = "Ben-Home-PC"
-constant Work = "Ben-Work-PC"
 constant Server = "AiServer"
-constant Named = (Home, Work, Server)
+constant Named = (Home, "Ben-Work-PC", Server)
 constant Hosts = ("10.0.0.1", "10.0.0.2", "10.0.0.3")
 constant Port = 17431
 Host(name Text) Text

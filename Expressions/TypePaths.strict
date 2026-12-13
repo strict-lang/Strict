@@ -1,11 +1,21 @@
 has inference TypeInference
-constant SamplePositions = Dictionary(("Item", 0), ("A/Item", 0), ("B/Item", 1), ("Ben/A/Item", 0), ("Number", 2))
-constant SampleScopes = (Scope("amount", "Number"), Scope("amount", "Number"), KnownTypes.NoMembers)
 constant SampleMethods = (Scope("Scaled", "Number"), Scope("Scaled", "Number"), KnownTypes.NoMembers)
-constant SampleParams = (Scope(("from", "from types"), ("amount", "Number")), Scope(("from", "from types"), ("amount", "Number")), KnownTypes.NoMembers)
-constant SampleTypes = KnownTypes(("Item", "B/Item", "Number"), SampleScopes, SampleMethods, SampleParams, SamplePositions)
-constant SampleConstants = (Scope("Zero", "Item(0)"), Scope("Zero", "Item(0)"), KnownTypes.NoMembers)
-constant Sample = TypePaths(TypeInference(SampleTypes, SampleConstants))
+constant Sample = TypePaths(
+	TypeInference(
+		KnownTypes(
+			("Item", "B/Item", "Number"),
+			(Scope("amount", "Number"), Scope("amount", "Number"), KnownTypes.NoMembers),
+			SampleMethods,
+			(
+				Scope(("from", "from types"), ("amount", "Number")),
+				Scope(("from", "from types"), ("amount", "Number")),
+				KnownTypes.NoMembers
+			),
+			Dictionary(("Item", 0), ("A/Item", 0), ("B/Item", 1), ("Ben/A/Item", 0), ("Number", 2))
+		),
+		(Scope("Zero", "Item(0)"), Scope("Zero", "Item(0)"), KnownTypes.NoMembers)
+	)
+)
 constant None = KnownTypes.NoMembers
 constant ScaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
 constant ScaledB = Parser(Tokenizer("B/Item(1).Scaled").Tokens).Parse

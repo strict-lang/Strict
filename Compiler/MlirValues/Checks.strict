@@ -4,8 +4,24 @@ constant Tracing = " : (f64, !llvm.ptr, i64) -> f64"
 constant Presenting = EmitFunction(List(TypeEntry), TypeEntry("Strict/Game", List(MemberEntry) + MemberEntry.RealtimeMember, List(MethodEntry)), MethodEntry("Present", List(MemberEntry), "Strict/Game", EmitLines.Twice.instructions))
 constant Guarded = MethodEntry("Guarded", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 7), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0)))
 constant Returning = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Number", Guarded.instructions)), 1)
-constant Tested = (InstructionEntry.LoadNumber(0, 7), InstructionEntry(InstructionType.CheckError, List(Text) + "tested", (0, 5)), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.JumpEnd, 5))
-constant Testing = Checks(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "Strict/Number", Tested)), 1)
+constant Testing = Checks(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"Strict/Number",
+			(
+				InstructionEntry.LoadNumber(0, 7),
+				InstructionEntry(InstructionType.CheckError, List(Text) + "tested", (0, 5)),
+				InstructionEntry.Return(0),
+				InstructionEntry.Jump(InstructionType.JumpEnd, 5)
+			)
+		)
+	),
+	1
+)
 constant CheckedReturn = (InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 1), InstructionEntry.Return(1))
 constant FirstRead = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0))) + CheckedReturn
 constant FlatRead = Checks(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, MethodEntry("First", List(MemberEntry), "Strict/Number", FirstRead)), 2)
@@ -15,8 +31,19 @@ constant Doubling = Checks(EmitFunction(List(TypeEntry) + Calls, Calls, MethodEn
 constant GuardedCall = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Invoke(1, ("Strict/Calls", "Guarded", "Strict/Number"), List(Number), -1))
 constant Guarding = Checks(EmitFunction(List(TypeEntry) + Calls, Calls, MethodEntry("Run", List(MemberEntry), "Strict/Number", GuardedCall + CheckedReturn)), 2)
 constant Deferring = Checks(GpuNumberSamples.PickingRows, 5)
-constant LengthRead = (InstructionEntry.LoadText(0, "ab"), Helpers.LengthCall) + CheckedReturn
-constant Measuring = Checks(EmitFunction(List(TypeEntry), Helpers.Named, MethodEntry("Run", List(MemberEntry), "Strict/Number", LengthRead)), 2)
+constant Measuring = Checks(
+	EmitFunction(
+		List(TypeEntry),
+		Helpers.Named,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"Strict/Number",
+			(InstructionEntry.LoadText(0, "ab"), Helpers.LengthCall) + CheckedReturn
+		)
+	),
+	2
+)
 constant CountStored = (Validated.CountCall, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "counted"), InstructionEntry.LoadNumber(1, 15))
 constant KnownRead = CountStored + InstructionEntry(InstructionType.IndexCall, "counted", (2, 1, -1)) + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 2)
 constant Knowing = Checks(EmitFunction(List(TypeEntry) + Validated.Sized, Validated.Sized, MethodEntry("Known", List(MemberEntry), "Strict/Number", KnownRead)), 4)

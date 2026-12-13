@@ -17,8 +17,21 @@ constant RowsBody = BodyParser("Rows List(Numbers)", "\tmutable row = (1)", "\tf
 constant Leaded = BodyParser("Run", "\tlet x = 1", "\tfor 3", "\t\tindex").Block(1, 1)
 constant BareFor = BodyParser("Upper Text", "\tfor", "\t\tUpper").Block(1, 1).children(0)
 constant Numbered = MethodCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
-constant NumberPlus = KnownTypes(List(Text) + "Plus", List(Scope) + Scope(List(Text) + "number", List(Text) + "Number"), List(Scope) + Scope(List(Text) + "+", List(Text) + "Plus"), KnownTypes.NoMembers)
-constant Adding = MethodCodegen(ValueCodegen(TypeInference(NumberPlus, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Adding = MethodCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Plus",
+				List(Scope) + Scope(List(Text) + "number", List(Text) + "Number"),
+				List(Scope) + Scope(List(Text) + "+", List(Text) + "Plus"),
+				KnownTypes.NoMembers
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant OnText = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.NoTypes, ValueCodegen.Plain.methods, CallTarget(CallTarget.NoTypes, TypeShape("has characters"), "Strict/Text", List(Text)))))
 constant Wanting = CodeBlock.Empty.Declare(CodeBlock.ElementMarker, "Text")
 constant Letters = BodyParser("Letters Texts", "\tfor 2", "\t\tx(index)").Block(1, 1)

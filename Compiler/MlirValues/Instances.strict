@@ -23,8 +23,16 @@ constant Named = InstructionEntry(InstructionType.FieldLoad, ("Name", "Error"), 
 constant Nesting = EmitFunction(List(TypeEntry) + EmitFunction.Shape + Outer, Outer, MethodEntry.CountingLoop)
 constant Spelled = TypeEntry("Strict/Spelled", List(MemberEntry) + MemberEntry("characters", "Strict/List(Character)", List(InstructionEntry), false), List(MethodEntry))
 constant Spelling = InstructionEntry.Invoke(2, ("Strict/Spelled", "from", "Strict/Spelled", "characters"), 1, -1)
-constant Spelling2 = (InstructionEntry.LoadText(0, "ab"), InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), Spelling)
-constant Spellings = EmitFunction(List(TypeEntry) + Spelled, Spelled, MethodEntry("Run", List(MemberEntry), "None", Spelling2))
+constant Spellings = EmitFunction(
+	List(TypeEntry) + Spelled,
+	Spelled,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(InstructionEntry.LoadText(0, "ab"), InstructionEntry(InstructionType.FieldLoad, "characters", (1, 0, -1)), Spelling)
+	)
+)
 constant Counting = "    func.call @strict_rc_written(%s) : (!llvm.ptr) -> ()"
 constant Written = "    func.call @strict_gc_written(%s) : (!llvm.ptr) -> ()"
 IsSeed(name Text) Boolean

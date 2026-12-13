@@ -6,8 +6,7 @@ constant Invoking = (InstructionEntry.Invoke(0, ("Strict/B", "Go", "Strict/Numbe
 constant Going = MethodEntry("Go", List(MemberEntry), "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))
 constant Running = MethodEntry("Run", List(MemberEntry), "Strict/Number", Invoking)
 constant Types = (TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + Running), TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry) + Going))
-constant Unmarked = Dictionary(Text, Number)
-constant Graph = CallGraph(Types, Unmarked)
+constant Graph = CallGraph(Types, Dictionary(Text, Number))
 constant Lined = (Graph.Copy(Invoking(0), 5, -1), Graph.Copy(Invoking(1), 6, -1))
 constant Pinned = (HashCode(Invoking).number * Closures.Shift + HashCode(Invoking.Reverse).number + HashCode(Graph.Header(Running)).number) % Closures.Limit
 constant Returning = (Types.First, TypeEntry(Types.Last, methods = List(MethodEntry) + MethodEntry(Going, declaredType = "Strict/Text")))

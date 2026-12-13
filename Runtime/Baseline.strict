@@ -16,16 +16,41 @@ constant Asked = InstructionEntry.Invoke(0, ("Strict/Process", "OperatingSystem"
 constant Asking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Asked, InstructionEntry.Return(0)))
 constant Hosting = List(TypeEntry) + TypeEntry(Routes.Leading.types.First, methods = Routes.Leading.types.First.methods + Asking)
 constant Rolled = InstructionEntry.Invoke(1, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0)
-constant Splitting = (InstructionEntry.LoadNumber(0, 0), Mutation.Marking, Rolled, Mutants.Budget, InstructionEntry.LoadNumber(1, 1), InstructionEntry.Return(0))
-constant Added = InstructionEntry.Binary(InstructionType.Add, (0, 0, 2))
-constant Twin = MethodEntry(Machine.TwiceMethod, instructions = (InstructionEntry.LoadNumber(0, 21), Added, InstructionEntry.Return(2)))
-constant Called = InstructionEntry.Invoke(0, ("Doubler(Number)", "Twice", "Strict/Number"), List(Number), -1)
-constant Compared = (Called, InstructionEntry.LoadNumber(1, 42), InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 2)))
+constant Twin = MethodEntry(
+	Machine.TwiceMethod,
+	instructions = (
+		InstructionEntry.LoadNumber(0, 21),
+		InstructionEntry.Binary(InstructionType.Add, (0, 0, 2)),
+		InstructionEntry.Return(2)
+	)
+)
+constant Compared = (
+	InstructionEntry.Invoke(0, ("Doubler(Number)", "Twice", "Strict/Number"), List(Number), -1),
+	InstructionEntry.LoadNumber(1, 42),
+	InstructionEntry.Binary(InstructionType.Subtract, (0, 1, 2))
+)
 constant Checking = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", Compared + InstructionEntry.Return(2))
 constant Instantiated = TypeEntry("Doubler(Number)", List(MemberEntry), List(MethodEntry) + Twin)
 constant Specialized = (TypeEntry(Machine.Doubler, methods = (Machine.TwiceMethod, Checking)), Instantiated)
 constant Unshared = (TypeEntry(Machine.Doubler, methods = List(MethodEntry) + Checking), Instantiated)
-constant Rolling = TypeEntry(Machine.Doubler, methods = (Mutants.Lined, MethodEntry(Mutants.Lined, Name = TestCodegen.Runner, instructions = Splitting)))
+constant Rolling = TypeEntry(
+	Machine.Doubler,
+	methods = (
+		Mutants.Lined,
+		MethodEntry(
+			Mutants.Lined,
+			Name = TestCodegen.Runner,
+			instructions = (
+				InstructionEntry.LoadNumber(0, 0),
+				Mutation.Marking,
+				Rolled,
+				Mutants.Budget,
+				InstructionEntry.LoadNumber(1, 1),
+				InstructionEntry.Return(0)
+			)
+		)
+	)
+)
 Keep(types List(TypeEntry)) BaselineRun
 	Baseline(Mutants.Sample).Keep(Mutants.Doubled).kept.First.budget is 0
 	Libraries.Keep(Mutants.Doubled).kept.First.reason is Rooted

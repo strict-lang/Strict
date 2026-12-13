@@ -8,9 +8,13 @@ constant Valued = FileCheck.Counted.With("self type", "Count")
 constant OuterCount = Parser(Tokenizer("outer.Count").Tokens).Parse
 constant OuterTwice = Parser(Tokenizer("outer.Count.Twice").Tokens).Parse
 constant Looped = FileCheck.Counted.With("outer", "")
-constant Inherited = Scope(("Size", "Members"), ("Number", "Texts"))
 constant Nothing = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant Named = KnownTypes(("G", "F", "Any"), (Scope(("inner", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), (KnownTypes.NoMembers, Inherited, Scope("Members", "Texts")), Nothing)
+constant Named = KnownTypes(
+	("G", "F", "Any"),
+	(Scope(("inner", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers),
+	(KnownTypes.NoMembers, Scope(("Size", "Members"), ("Number", "Texts")), Scope("Members", "Texts")),
+	Nothing
+)
 constant Declared = KnownTypes(Named.names, (Scope(("inner", "Size"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
 constant Single = KnownTypes(Named.names, (Scope("inner", "F"), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)
 constant Typed = KnownTypes(Named.names, (Scope(("f", "count"), ("F", "Number")), KnownTypes.NoMembers, KnownTypes.NoMembers), Named.methods, Nothing)

@@ -9,10 +9,15 @@ constant Implementing = Inferring(("Checker.strict", "Mock.strict"), Mocking, Li
 constant Bounded = Inferring(Implementing.files, (TypeShape("constant Limit = 3", "Check(value Text) Boolean"), Mocking(1)), List(Text))
 constant None = Inferring(List(Text), List(TypeShape), List(Text))
 constant Reversed = Inferring(("Mock.strict", "Checker.strict"), (Mocking(1), Mocking(0)), List(Text))
-constant AliasMaker = TypeShape("has number Number", "Make(text Text) Item", "\tItem(text.Length)")
-constant AliasHolder = TypeShape("has number Number", "constant First = Maker.Make(\"a\")", "constant Items = (First, Item(2))")
-constant AliasShapes = (AliasMaker, AliasHolder, TypeShape("has number Number", "constant Items = Holder.Items"))
-constant Aliased = Inferring(("Maker.strict", "Holder.strict", "User.strict"), AliasShapes, List(Text))
+constant Aliased = Inferring(
+	("Maker.strict", "Holder.strict", "User.strict"),
+	(
+		TypeShape("has number Number", "Make(text Text) Item", "\tItem(text.Length)"),
+		TypeShape("has number Number", "constant First = Maker.Make(\"a\")", "constant Items = (First, Item(2))"),
+		TypeShape("has number Number", "constant Items = Holder.Items")
+	),
+	List(Text)
+)
 constant Clocked = (TypeShape("mutable count Number", "has deadline = Unlimited", "constant Unlimited = 1000000000000", "Now(zone Number) Number", "\tzone"), TypeShape("has deadline = Clock.Unlimited"))
 constant Deadlined = Inferring(("Clock.strict", "Context.strict"), Clocked, List(Text))
 constant Timed = ("Clock", "Context")

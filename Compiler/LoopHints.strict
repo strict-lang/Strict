@@ -1,14 +1,12 @@
 has folder Text
-constant Summing = ("Sum(numbers Numbers) Number", "\tmutable total = 0", "\tfor numbers", "\t\ttotal = total + value", "\ttotal")
-constant Wide = TypeCodegen("Strict/Summed", Summing, ValueCodegen.NoTypes, List(Text)).Entry
+constant Wide = TypeCodegen("Strict/Summed", ("Sum(numbers Numbers) Number", "\tmutable total = 0", "\tfor numbers", "\t\ttotal = total + value", "\ttotal"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (numbers)" + NarrowLoop.Advice
-constant Glowing = ("Count(embers List(Ember)) Number", "\tmutable total = 0", "\tfor embers", "\t\ttotal = total + 1", "\ttotal")
 constant Loose = "B.strict:line 3: Hint: x"
 constant Kept = "/obj/Strict.hints"
 constant Hinting = "obj/output/Hinting"
 constant Here = LoopHints(".")
 constant Home = BinaryFile("./obj/output/Hinted.strict")
-constant Instanced = TypeCodegen("Strict/Glowed", Glowing, ValueCodegen.NoTypes, List(Text)).Entry
+constant Instanced = TypeCodegen("Strict/Glowed", ("Count(embers List(Ember)) Number", "\tmutable total = 0", "\tfor embers", "\t\ttotal = total + 1", "\ttotal"), ValueCodegen.NoTypes, List(Text)).Entry
 Report(issues Number) Number slow
 	LoopHints("obj/output/Missing").Report(3) is 3
 	started = Process.Elapsed

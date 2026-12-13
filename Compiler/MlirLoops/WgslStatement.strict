@@ -2,8 +2,16 @@ has function EmitFunction
 has at Number
 constant Twice = DeviceStatements.Twice
 constant Doubled = DeviceStatements.Doubled
-constant Making = MethodEntry("Made", List(MemberEntry), "Strict/Degrees", (GpuNumberSamples.ValueLoaded, StepFacts.DegreesMaking, InstructionEntry.Return(1)))
-constant Made = EmitFunction(GpuCheck.Floored.types + Layout.Degrees, GpuCheck.Floored.type, Making)
+constant Made = EmitFunction(
+	GpuCheck.Floored.types + Layout.Degrees,
+	GpuCheck.Floored.type,
+	MethodEntry(
+		"Made",
+		List(MemberEntry),
+		"Strict/Degrees",
+		(GpuNumberSamples.ValueLoaded, StepFacts.DegreesMaking, InstructionEntry.Return(1))
+	)
+)
 constant Absolute = GpuCheck.Absolute
 constant Summed = DeviceStatements.Summed
 constant Records = DeviceRecords.Holding

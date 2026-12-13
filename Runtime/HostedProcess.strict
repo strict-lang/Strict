@@ -2,9 +2,17 @@ has call Invocation
 constant RunToolsCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunTools", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
 constant Running = Invocation(RunToolsCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))), VmValue.None)
 constant Labeled = Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2) + VmValue.OfList(List(VmValue) + VmValue.OfText("A")), VmValue.None)
-constant BatchCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunToolBatch", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
 constant Padded = "piped\n" + "x".Repeat(300)
-constant Batching = Invocation(BatchCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList(List(VmValue))), VmValue.None)
+constant Batching = Invocation(
+	InstructionEntry.Invoke(
+		2,
+		("Strict/Process", "RunToolBatch", "Strict/List(ProcessResult)", "name", "arguments"),
+		(0, 1),
+		-1
+	),
+	(VmValue.OfText("missingStrictTool"), VmValue.OfList(List(VmValue))),
+	VmValue.None
+)
 constant Directed = ("TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "Capture", "Strict/Text", "isCapturing"), 0, -1), VmValue.OfBoolean(false), VmValue("Strict/Logger", 0, "", VmValue.OfText("")))
 constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "Start", "Strict/Number", "arguments"), 0, -1), VmValue.OfText(""), VmValue("Strict/Process", 0, "", VmValue.OfText("")))

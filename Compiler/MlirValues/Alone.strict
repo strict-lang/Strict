@@ -3,8 +3,23 @@ constant Rebuilt = Alone(Ownership.RebuiltFunction)
 constant Moving = Alone(EmitFunction((EmitFunction.Shape, Ownership.Outer), Ownership.Outer, MethodEntry("Run", List(MemberEntry), "None", Ownership.Rebuilding.Slice(4, 7))))
 constant Checking = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "moved"), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0))
 constant Checked = Alone(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Checking)))
-constant Aliasing = (Checking(0), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline1_self"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "inline1_self"), InstructionEntry.Return(1))
-constant Aliased = Alone(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Aliasing)))
+constant Aliased = Alone(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				Checking(0),
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "inline1_self"),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "inline1_self"),
+				InstructionEntry.Return(1)
+			)
+		)
+	)
+)
 constant Named = KindFacts.NameSteps
 constant Reading = (InstructionType.FieldLoad, InstructionType.CheckError, InstructionType.Return)
 IsAlone(name Text) Boolean

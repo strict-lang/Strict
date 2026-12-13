@@ -12,8 +12,13 @@ constant Moves = (InstructionType.LoadConstantToRegister, InstructionType.LoadVa
 constant Controls = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd, InstructionType.LoopEnd, InstructionType.CheckError)
 constant Values = DeviceNatives.Values
 constant Brief = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 1), InstructionEntry.LoadNumber(1, 123))
-constant Words = MethodEntry(GpuNumberSamples.Ranged, instructions = Brief + GpuNumberSamples.Ranged.instructions.Slice(3, 5))
-constant Short = GpuCheck(EmitFunction(StepFacts.Ranging, method = Words), 3)
+constant Short = GpuCheck(
+	EmitFunction(
+		StepFacts.Ranging,
+		method = MethodEntry(GpuNumberSamples.Ranged, instructions = Brief + GpuNumberSamples.Ranged.instructions.Slice(3, 5))
+	),
+	3
+)
 constant Heading = GpuCheck(GpuChoiceSamples.Headings, 2)
 constant Rows = ("", "List(Number)", "List(Numbers)", "List(List(Number))")
 constant Compiled = GpuCheck(EmitFunction(StepFacts.Doubling, safeCalls = Dictionary(("Rows_Twice_1", 2)), types = List(TypeEntry) + TypeEntry("Strict", List(MemberEntry), List(MethodEntry)) + StepFacts.Rows), 2)

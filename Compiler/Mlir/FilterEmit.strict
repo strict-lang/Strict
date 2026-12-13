@@ -3,8 +3,12 @@ has position Number
 constant KeptLoop = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Text)", (0, 6, -1, 0)), "forResult"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "names"))
 constant KeptCheck = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value"), InstructionEntry.LoadText(2, ""), InstructionEntry.Binary(InstructionType.NotEqual, (1, 2)))
 constant KeptWrite = (InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.JumpEnd, 0))
-constant KeptInstructions = KeptLoop + KeptCheck + KeptWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
-constant Kept = MethodEntry("Kept", List(MemberEntry) + MemberEntry("names", "Strict/List(Text)", List(InstructionEntry), false), "Strict/List(Text)", KeptInstructions)
+constant Kept = MethodEntry(
+	"Kept",
+	List(MemberEntry) + MemberEntry("names", "Strict/List(Text)", List(InstructionEntry), false),
+	"Strict/List(Text)",
+	KeptLoop + KeptCheck + KeptWrite + InstructionEntry.Jump(InstructionType.LoopEnd, 7)
+)
 constant Keeping = FilterEmit(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, Kept), 2)
 constant Filtering = FilterEmit(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Filtered), 2)
 constant Doubling = FilterEmit(StepFacts.Doubling, 2)

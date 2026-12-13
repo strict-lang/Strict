@@ -11,25 +11,51 @@ constant CountMembers = Scope(("number", "unused"), ("Number", "Unused"))
 constant CountMethods = Scope(("Increment", "Twice"), ("Count", "Count"))
 constant Lengths = (Scope("Length", "Length"), NoMembers)
 constant Measured = KnownTypes(("F", "Length"), Lengths, (NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers))
-constant Sizes = (Scope("Size", "Number"), Scope("Size", "Number"))
-constant Shadowed = KnownTypes(("G", "F"), (Scope("f", "F"), NoMembers), Sizes, (NoMembers, NoMembers))
+constant Shadowed = KnownTypes(
+	("G", "F"),
+	(Scope("f", "F"), NoMembers),
+	(Scope("Size", "Number"), Scope("Size", "Number")),
+	(NoMembers, NoMembers)
+)
 constant Nested = KnownTypes(("G", "F", "Length"), (Scope("f", "F"), Lengths(0), NoMembers), (NoMembers, NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers))
-constant Measuring = (NoMembers, NoMembers, NoMembers, Scope("Length", "Number"))
-constant Near = KnownTypes(("H", "G", "F", "Length"), (Scope(("g", "length"), ("G", "Length")), Scope("f", "F"), Lengths(0), NoMembers), Measuring, (NoMembers, NoMembers, NoMembers, NoMembers))
-constant LetterMembers = (Scope("number", "Number"), Scope("iterator", "Iterator"), Scope("length", "Length"), NoMembers)
-constant Lettered = KnownTypes(("Character", "Number", "Iterator", "Length"), LetterMembers, (NoMembers, Scope("Floor", "Number"), NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers, NoMembers))
+constant Near = KnownTypes(
+	("H", "G", "F", "Length"),
+	(Scope(("g", "length"), ("G", "Length")), Scope("f", "F"), Lengths(0), NoMembers),
+	(NoMembers, NoMembers, NoMembers, Scope("Length", "Number")),
+	(NoMembers, NoMembers, NoMembers, NoMembers)
+)
+constant Lettered = KnownTypes(
+	("Character", "Number", "Iterator", "Length"),
+	(Scope("number", "Number"), Scope("iterator", "Iterator"), Scope("length", "Length"), NoMembers),
+	(NoMembers, Scope("Floor", "Number"), NoMembers, Scope("Length", "Number")),
+	(NoMembers, NoMembers, NoMembers, NoMembers)
+)
 constant Cycled = KnownTypes(("A", "B", "F"), (Scope("b", "B"), Scope(("a", "f"), ("A", "F")), NoMembers), (NoMembers, NoMembers, Scope("Length", "Number")), (NoMembers, NoMembers, NoMembers))
 constant CountParameters = Scope(("Increment", "Increment mutable", "Twice", "Twice", "Twice types"), ("", "Mutable", "times,offset", "times", "Number"))
 constant SampleParameters = (CountParameters, NoMembers)
 constant Sample = KnownTypes(("Count", "Text"), (CountMembers, NoMembers), (CountMethods, NoMembers), SampleParameters)
 constant AnyMethods = Scope(("from", "to", "Parsed", "Usage"), ("Any", "Text", "Any", "Text"))
 constant Sourced = KnownTypes(("A", "Any"), (NoMembers, NoMembers), (Scope(("from", "Copy"), ("Number", "List")), AnyMethods), (NoMembers, NoMembers))
-constant OptionMembers = (Scope(List(Text) + "count", List(Text) + "Number"), Scope(List(Text) + "characters", List(Text) + "Characters"), NoMembers)
-constant TextParameters = Scope(("from", "Combine separator default"), ("characters", "\", \""))
-constant OptionParameters = (Scope(("count default", "from"), ("1", "count")), TextParameters, Scope(("Parsed", "Parsed types"), ("arguments", "Texts")))
-constant Options = KnownTypes(("Settings", "Text", "Any"), OptionMembers, (Scope(List(Text) + "to", List(Text) + "Text"), NoMembers, AnyMethods), OptionParameters)
-constant Layers = (Scope("h", "H"), Scope(("p", "q"), ("P", "Q")), Scope("r", "R"), NoMembers, NoMembers)
-constant Layered = KnownTypes(("A", "H", "P", "Q", "R"), Layers, (NoMembers, NoMembers, NoMembers, Scope("Weight", "Number"), Scope("Weight", "Text")), (NoMembers, NoMembers, NoMembers, NoMembers, NoMembers))
+constant Options = KnownTypes(
+	("Settings", "Text", "Any"),
+	(
+		Scope(List(Text) + "count", List(Text) + "Number"),
+		Scope(List(Text) + "characters", List(Text) + "Characters"),
+		NoMembers
+	),
+	(Scope(List(Text) + "to", List(Text) + "Text"), NoMembers, AnyMethods),
+	(
+		Scope(("count default", "from"), ("1", "count")),
+		Scope(("from", "Combine separator default"), ("characters", "\", \"")),
+		Scope(("Parsed", "Parsed types"), ("arguments", "Texts"))
+	)
+)
+constant Layered = KnownTypes(
+	("A", "H", "P", "Q", "R"),
+	(Scope("h", "H"), Scope(("p", "q"), ("P", "Q")), Scope("r", "R"), NoMembers, NoMembers),
+	(NoMembers, NoMembers, NoMembers, Scope("Weight", "Number"), Scope("Weight", "Text")),
+	(NoMembers, NoMembers, NoMembers, NoMembers, NoMembers)
+)
 constant Indexed = KnownTypes(Sample.names, Sample.members, Sample.methods, Sample.parameters, Dictionary(("Count", 0), ("Text", 1)))
 IsKnown(typeName Text) Boolean
 	Sample.ResolvedType("Text", "Missing", 1) is "Unknown"

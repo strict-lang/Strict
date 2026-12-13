@@ -28,8 +28,19 @@ constant Validating = InstructionEntry.Invoke(5, ("Strict/Math/Tripling", "Valid
 constant ValidatedInstructions = Lined.function.method.instructions.Slice(0, 10) + Validating + InstructionEntry.Named(InstructionType.InvokeWriteToList, 5, "forResult")
 constant Checked = ListDestined(EmitFunction(Lined.function.types, FlatSlots.Tripling, MethodEntry("Lined", List(MemberEntry), "Strict/List(Strict/Math/Tripling)", ValidatedInstructions)), 1)
 constant KeptValue = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "value"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 6, "kept"))
-constant KeptInstructions = Remaking.instructions.Slice(0, 4) + KeptValue + Remaking.instructions.Slice(4, 6)
-constant Keeping = ListDestined(EmitFunction(Remade.function.types, Remade.function.type, MethodEntry("Remade", Remaking.parameters, Remaking.returnType, KeptInstructions)), 6)
+constant Keeping = ListDestined(
+	EmitFunction(
+		Remade.function.types,
+		Remade.function.type,
+		MethodEntry(
+			"Remade",
+			Remaking.parameters,
+			Remaking.returnType,
+			Remaking.instructions.Slice(0, 4) + KeptValue + Remaking.instructions.Slice(4, 6)
+		)
+	),
+	6
+)
 Prologue Texts
 	Copied.Prologue.Length is 3
 	ListDestined(Destined.Made.function, 0).Prologue.Length is 0

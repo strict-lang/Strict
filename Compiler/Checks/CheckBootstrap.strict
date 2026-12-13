@@ -1,10 +1,13 @@
 has logger
 constant RuntoolsDef = "  func.func private @strict_process_runtools(%a: f64, %b: f64, %c: f64, %d: f64, %e: f64) -> f64 {"
-constant WorthDef = "  func.func private @strict_parallel_worth(%f: (!llvm.ptr, i64, i64) -> f64, %count: i64) -> i1 {"
-constant RuntimeLines = (RuntoolsDef, WorthDef)
-constant GoodCallOne = "    %1 = call @strict_process_runtools(%a, %b, %c, %d, %e) : (f64, f64, f64, f64, f64) -> f64"
-constant GoodCallTwo = "    %2 = call @strict_parallel_worth(%f, %n) : ((!llvm.ptr, i64, i64) -> f64, i64) -> i1"
-constant GoodCalls = (GoodCallOne, GoodCallTwo)
+constant RuntimeLines = (
+	RuntoolsDef,
+	"  func.func private @strict_parallel_worth(%f: (!llvm.ptr, i64, i64) -> f64, %count: i64) -> i1 {"
+)
+constant GoodCalls = (
+	"    %1 = call @strict_process_runtools(%a, %b, %c, %d, %e) : (f64, f64, f64, f64, f64) -> f64",
+	"    %2 = call @strict_parallel_worth(%f, %n) : ((!llvm.ptr, i64, i64) -> f64, i64) -> i1"
+)
 constant BadCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f64, f64, f64, f64) -> f64"
 constant BadCalls = List(Text) + BadCall
 constant StringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"

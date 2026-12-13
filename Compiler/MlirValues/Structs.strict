@@ -8,22 +8,50 @@ constant MakeEntry = StepFacts.Making.instructions(1)
 constant Calling = InstructionEntry.Invoke(1, ("Strict/Shape", "Made", "Strict/Shape", "size"), 0, -1)
 constant Forwarding = MethodEntry("Forwarded", List(MemberEntry) + StepFacts.Sizing, "Strict/Shape", (StepFacts.SizeLoad, Calling, InstructionEntry.Return(1)))
 constant Forwarder = Structs(EmitFunction(List(TypeEntry) + StepFacts.Maker, StepFacts.Maker, Forwarding), 1)
-constant ShapeItems = MemberEntry("items", "Strict/List(Strict/Shape)", List(InstructionEntry), false)
-constant Filling = MethodEntry("Filled", (ShapeItems, StepFacts.Sizing), "None", (StepFacts.SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "items(0)"), InstructionEntry.Return(1)))
+constant Filling = MethodEntry(
+	"Filled",
+	(MemberEntry("items", "Strict/List(Strict/Shape)", List(InstructionEntry), false), StepFacts.Sizing),
+	"None",
+	(
+		StepFacts.SizeLoad,
+		Calling,
+		InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "items(0)"),
+		InstructionEntry.Return(1)
+	)
+)
 constant Filler = Structs(EmitFunction(List(TypeEntry) + StepFacts.Maker, StepFacts.Maker, Filling), 1)
 constant ShapesEmptied = MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Strict/Shape)", (0, 6, -1, 0)), "forResult")
 constant MakingLoop = (ShapesEmptied, StepFacts.SizeLoad, InstructionEntry.LoopBegin(0, -1), StepFacts.SizeLoad, Calling, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "made"))
 constant MadeAdding = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "made"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
-constant Collecting = MethodEntry("Collected", List(MemberEntry) + StepFacts.Sizing, "Strict/List(Strict/Shape)", MakingLoop + MadeAdding + InstructionEntry.Jump(InstructionType.LoopEnd, 6))
-constant Collector = Structs(EmitFunction(List(TypeEntry) + StepFacts.Maker, StepFacts.Maker, Collecting), 4)
+constant Collector = Structs(
+	EmitFunction(
+		List(TypeEntry) + StepFacts.Maker,
+		StepFacts.Maker,
+		MethodEntry(
+			"Collected",
+			List(MemberEntry) + StepFacts.Sizing,
+			"Strict/List(Strict/Shape)",
+			MakingLoop + MadeAdding + InstructionEntry.Jump(InstructionType.LoopEnd, 6)
+		)
+	),
+	4
+)
 constant Probe = TypeEntry("Strict/Probe", (MemberEntry.LoggerMember, EmitFunction.Shape.members.First, MemberEntry("y", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
 constant ProbeMade = InstructionEntry.Invoke(2, ("Strict/Probe", "from", "Strict/Probe", "logger", "width", "y"), (0, 1), -1)
 constant ProbeLoads = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "logger"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "width"))
 constant Probing = Structs(EmitFunction(List(TypeEntry) + Probe, Probe, MethodEntry("Moved", EmitFunction.Shape.members, "Strict/Probe", ProbeLoads + ProbeMade + InstructionEntry.Return(2))), 2)
 constant DestinationRead = ("    %structDestinationGlobal = llvm.mlir.addressof @strict_struct_destination : !llvm.ptr", "    %structDestinationValue = llvm.load %structDestinationGlobal : !llvm.ptr -> f64")
 constant DestinationCopied = ("    %structDestination = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", "    llvm.store %structDestinationValue, %structDestination : f64, !llvm.ptr")
-constant WidthLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width")
-constant Fixed = MethodEntry("Fixed", List(MemberEntry), "Strict/Shape", (WidthLoad, InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1), InstructionEntry.Return(1)))
+constant Fixed = MethodEntry(
+	"Fixed",
+	List(MemberEntry),
+	"Strict/Shape",
+	(
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "width"),
+		InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1),
+		InstructionEntry.Return(1)
+	)
+)
 constant Unfixed = TypeEntry("Strict/Shape", EmitFunction.Shape.members, List(MethodEntry) + Fixed)
 constant Fixing = TypeEntry("Strict/Shape", EmitFunction.Shape.members + MemberEntry("Fixed", "Strict/Shape", List(InstructionEntry), true), List(MethodEntry) + Fixed)
 constant Taking = DestinationRead + "    llvm.store %zero, %structDestinationGlobal : f64, !llvm.ptr" + DestinationCopied

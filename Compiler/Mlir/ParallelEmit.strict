@@ -5,8 +5,19 @@ constant Signature = "(%context: !llvm.ptr, %from: i64, %to: i64) -> f64 {"
 constant Slot = " : (!llvm.ptr) -> !llvm.ptr, f64"
 constant RandomCall = InstructionEntry.Invoke(2, ("Strict/Number", "Random", "Strict/Number"), List(Number), 1)
 constant Trailing = ParallelEmit(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, GpuLayerSamples.Trailing), 2)
-constant Byted = MethodEntry("Byted", StepFacts.Doubled.parameters, "Strict/Bytes", (List(InstructionEntry) + PlaceSpans.Bytings.method.instructions(0)) + StepFacts.Doubled.instructions.Slice(1, 5))
-constant Byting = ParallelEmit(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, Byted), 2)
+constant Byting = ParallelEmit(
+	EmitFunction(
+		List(TypeEntry) + StepFacts.Rows,
+		StepFacts.Rows,
+		MethodEntry(
+			"Byted",
+			StepFacts.Doubled.parameters,
+			"Strict/Bytes",
+			(List(InstructionEntry) + PlaceSpans.Bytings.method.instructions(0)) + StepFacts.Doubled.instructions.Slice(1, 5)
+		)
+	),
+	2
+)
 constant Doubling = ParallelEmit(StepFacts.Doubling, 2)
 constant Timing = ParallelEmit(StepFacts.Timing, 2)
 constant Randomizing = ParallelEmit(EmitFunction(Timing.function, method = MethodEntry(StepFacts.Timed, instructions = StepFacts.ValueLoop + RandomCall + StepFacts.WrittenLoopEnd)), 2)

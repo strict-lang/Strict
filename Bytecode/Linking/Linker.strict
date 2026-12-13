@@ -8,8 +8,12 @@ has isFast Boolean = false
 has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
-constant CountCall = InstructionEntry.Invoke(0, ("Strict/Range", "Count", "Strict/Number"), List(Number), -1)
-constant CountRun = MethodEntry("Run", List(MemberEntry), "None", CountCall)
+constant CountRun = MethodEntry(
+	"Run",
+	List(MemberEntry),
+	"None",
+	InstructionEntry.Invoke(0, ("Strict/Range", "Count", "Strict/Number"), List(Number), -1)
+)
 constant Counted = TypeEntry("A", List(MemberEntry), List(MethodEntry) + CountRun)
 constant ForNumbers = MethodEntry("for", List(MemberEntry), "Strict/Iterator(Number)", List(InstructionEntry))
 constant Iterating = TypeEntry("A", List(MemberEntry), List(MethodEntry) + ForNumbers)
@@ -28,10 +32,21 @@ constant Collections = ("Strict/List(", "Strict/Dictionary(")
 constant Natives = ("to", "not", "and", "or", "xor", "Exists", "ReadLines")
 constant EmptyScope = List(Scope) + KnownTypes.NoMembers
 constant TraitMarked = List(Scope) + Scope(" trait", "true")
-constant IteratorTypes = KnownTypes(List(Text) + "Iterator", EmptyScope, List(Scope) + Scope("Next", "Number"), TraitMarked)
-constant EmptyTraitTypes = KnownTypes(List(Text) + "ErrorWithValue", EmptyScope, EmptyScope, TraitMarked)
-constant IteratorTrait = TypeCodegen("Strict/A", List(Text), TypeInference(IteratorTypes, EmptyScope), List(Text))
-constant EmptyTrait = TypeCodegen("Strict/A", List(Text), TypeInference(EmptyTraitTypes, EmptyScope), List(Text))
+constant IteratorTrait = TypeCodegen(
+	"Strict/A",
+	List(Text),
+	TypeInference(
+		KnownTypes(List(Text) + "Iterator", EmptyScope, List(Scope) + Scope("Next", "Number"), TraitMarked),
+		EmptyScope
+	),
+	List(Text)
+)
+constant EmptyTrait = TypeCodegen(
+	"Strict/A",
+	List(Text),
+	TypeInference(KnownTypes(List(Text) + "ErrorWithValue", EmptyScope, EmptyScope, TraitMarked), EmptyScope),
+	List(Text)
+)
 Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
 	Linker(Sample, isFast = true).Link(Go, List(Text)).linker.Homes.Length is 0

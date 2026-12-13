@@ -12,8 +12,16 @@ constant ProloguePointers = ("    %pa = func.call @strict_ptr(%a) : (f64) -> !ll
 constant PrologueCheck = PrologueSame + ("    cf.cond_br %same, ^equal, ^check", "  ^check:") + PrologueUnset
 constant Prologue = PrologueConstants + PrologueCheck + ("    cf.cond_br %unset, ^different, ^pointers", "  ^pointers:") + ProloguePointers + "    cf.br ^m0"
 constant ErrorComparison = (InstructionEntry.LoadText(0, "a"), InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Error", "Name"), 0, -1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
-constant NumberedInstructions = (InstructionEntry.LoadNumber(0, -3), ErrorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
-constant Numbered = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", NumberedInstructions))
+constant Numbered = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(InstructionEntry.LoadNumber(0, -3), ErrorComparison(1), InstructionEntry.Binary(InstructionType.Equal, (0, 1)))
+	)
+)
 constant Failing = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", ErrorComparison))
 constant Greater = InstructionEntry.Binary(InstructionType.GreaterThan, (1, 1))
 constant Flipped = InstructionEntry.Binary(Greater.kind, (1, 0))

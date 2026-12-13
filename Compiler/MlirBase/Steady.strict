@@ -2,11 +2,29 @@ has types List(TypeEntry)
 constant Values = ("Number", "Text", "Character", "Boolean", "Range", "Byte", "Logger")
 constant Collections = ("List", "Dictionary")
 constant Plain = TypeEntry("Strict/Plain", List(MemberEntry) + Reuse.Elements, List(MethodEntry))
-constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry("ticker", "Strict/Ticker", List(InstructionEntry), false), List(MethodEntry))
-constant Rows = TypeEntry("Strict/Rows", List(MemberEntry) + MemberEntry("rows", "Strict/List(Strict/Holder)", List(InstructionEntry), false), List(MethodEntry))
-constant Tree = TypeEntry("Strict/Tree", List(MemberEntry) + MemberEntry("parts", "Strict/List(Strict/Tree)", List(InstructionEntry), false), List(MethodEntry))
 constant Trait = TypeEntry("Strict/Trait", List(MemberEntry), List(MethodEntry))
-constant Known = Steady((Trait, Plain, Holder, Rows, Tree, ChangeMap.Ticker))
+constant Known = Steady(
+	(
+		Trait,
+		Plain,
+		TypeEntry(
+			"Strict/Holder",
+			List(MemberEntry) + MemberEntry("ticker", "Strict/Ticker", List(InstructionEntry), false),
+			List(MethodEntry)
+		),
+		TypeEntry(
+			"Strict/Rows",
+			List(MemberEntry) + MemberEntry("rows", "Strict/List(Strict/Holder)", List(InstructionEntry), false),
+			List(MethodEntry)
+		),
+		TypeEntry(
+			"Strict/Tree",
+			List(MemberEntry) + MemberEntry("parts", "Strict/List(Strict/Tree)", List(InstructionEntry), false),
+			List(MethodEntry)
+		),
+		ChangeMap.Ticker
+	)
+)
 IsSteady(typeName Text, seen Texts) Boolean
 	Known.IsSteady("Strict/Plain", List(Text)) and Known.IsSteady("Strict/Tree", List(Text))
 	Known.IsSteady("Strict/Ticker", List(Text)) is false and Known.IsSteady("Strict/Holder", List(Text)) is false

@@ -4,11 +4,17 @@ constant NumbersLoop = LoopSamples.NumbersLoop
 constant ElementRead = LoopSamples.ElementRead
 constant ValueAdded = LoopSamples.ValueAdded
 constant AddedWritten = LoopSamples.AddedWritten
-constant Looped = LoopSamples.Looped
 constant Body = LoopSamples.Body
 constant Doubler = LoopSamples.Doubler
 constant Doubling = GpuKernel(Doubler, 2)
-constant Uncollected = GpuKernel(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Doubled", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", Looped)), 1)
+constant Uncollected = GpuKernel(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry("Doubled", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", LoopSamples.Looped)
+	),
+	1
+)
 constant SumAdded = LoopSamples.SumAdded
 constant Summing = GpuKernel(LoopSamples.Summing, 1)
 constant Squaring = GpuKernel(DeviceDot.Squaring.function, 2)

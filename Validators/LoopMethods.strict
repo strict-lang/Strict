@@ -6,8 +6,11 @@ constant Hint = " is a method of this type and of the loop element, write value.
 constant Looping = ("has number", "constant Increment = 2", "Twice Count", "	Count(1).Twice", "Run(counts Counts)", "	for counts", "		Twice", "Other(counts Counts)", "	for counts", "		value.Twice")
 constant Source = Looping + ("Lone Number", "	1", "Last(counts Counts)", "	for counts", "		Lone", "	for counts", "		if true", "			Twice + Lone + Increment")
 constant Answered = " is answered by the member Length and by the loop element, write value.Length or Length.Length"
-constant Measuring = TypeInference(KnownTypes.Measured, TypeInference.Limits)
-constant Held = LoopMethods(("has Length", "Run(fs Fs)", "	for fs", "		Length"), "F", Measuring)
+constant Held = LoopMethods(
+	("has Length", "Run(fs Fs)", "	for fs", "		Length"),
+	"F",
+	TypeInference(KnownTypes.Measured, TypeInference.Limits)
+)
 constant Counting = LoopMethods(Source, "User", TypeInference(KnownTypes.Sample, TypeInference.Limits))
 Issues List(ValidationIssue)
 	Counting.Issues.Length is 2 and Counting.Issues.First.Line is 7

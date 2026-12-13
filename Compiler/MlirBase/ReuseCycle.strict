@@ -1,7 +1,15 @@
 has function EmitFunction
 constant Number = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "number")
-constant Pinged = InstructionEntry.Invoke(1, ("Strict/Counting", "Twice", "Strict/Number", "number"), List(Number) + 0, -1)
-constant Counting = MethodEntry("Count", List(MemberEntry) + TailCalls.Counted, "Strict/Number", (Number, Pinged, InstructionEntry.Return(1)))
+constant Counting = MethodEntry(
+	"Count",
+	List(MemberEntry) + TailCalls.Counted,
+	"Strict/Number",
+	(
+		Number,
+		InstructionEntry.Invoke(1, ("Strict/Counting", "Twice", "Strict/Number", "number"), List(Number) + 0, -1),
+		InstructionEntry.Return(1)
+	)
+)
 constant Twice = MethodEntry("Twice", List(MemberEntry) + TailCalls.Counted, "Strict/Number", (Number, TailCalls.Again, InstructionEntry.Return(1)))
 constant Pair = TypeEntry("Strict/Counting", List(MemberEntry), (Counting, Twice))
 constant Mutual = EmitFunction(List(TypeEntry) + Pair, Pair, Counting)

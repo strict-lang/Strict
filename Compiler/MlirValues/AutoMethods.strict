@@ -14,9 +14,15 @@ constant Stating = TypeEntry("Strict/States", List(MemberEntry) + MemberEntry("s
 constant Doubled = AutoMethods(EmitFunction(Sample.function.types + EmitFunction.Shape + Stating, Stating, Sample.function.method))
 constant Shaped = Sample.Function(EmitFunction.Shape)
 constant Converting = "(f64) -> f64"
-constant LaneX = MemberEntry("start_X", "Strict/Number", List(InstructionEntry), false)
-constant LaneY = MemberEntry("start_Y", "Strict/Number", List(InstructionEntry), false)
-constant Lanes = TypeEntry("Strict/Holding", (LaneX, LaneY, MemberEntry("count", "Strict/Number", List(InstructionEntry), false)), List(MethodEntry))
+constant Lanes = TypeEntry(
+	"Strict/Holding",
+	(
+		MemberEntry("start_X", "Strict/Number", List(InstructionEntry), false),
+		MemberEntry("start_Y", "Strict/Number", List(InstructionEntry), false),
+		MemberEntry("count", "Strict/Number", List(InstructionEntry), false)
+	),
+	List(MethodEntry)
+)
 constant Laned = AutoMethods(EmitFunction(Sample.function.types + Lanes, Lanes, Sample.function.method))
 constant PairSignature = " : (f64, (f64) -> f64, (f64) -> f64) -> f64"
 Functions Texts

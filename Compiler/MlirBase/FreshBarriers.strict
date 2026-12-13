@@ -8,21 +8,38 @@ constant FreshBlock = "    %t1op = func.call @strict_alloc(%t1oz) : (i64) -> !ll
 constant FreshField = "    %t1s0 = llvm.getelementptr %t1op[0] : (!llvm.ptr) -> !llvm.ptr, f64"
 constant FreshBoxed = "    %t1of = func.call @strict_bits(%t1op) : (!llvm.ptr) -> f64"
 constant FreshWrite = "    func.call @strict_rc_written(%t1s0) : (!llvm.ptr) -> ()"
-constant FreshGcWrite = "    func.call @strict_gc_written(%t1s0) : (!llvm.ptr) -> ()"
 constant OldWrite = "    func.call @strict_gc_written(%t7r1) : (!llvm.ptr) -> ()"
-constant FreshList = "    %t1l = func.call @strict_list_empty() : () -> f64"
 constant FreshSample = (FreshBlock, FreshField, FreshWrite)
-constant AgedSample = (FreshBlock, FreshField, FreshList, FreshGcWrite)
-constant SharedPtr = "    %t7rp = func.call @strict_ptr(%t7old) : (f64) -> !llvm.ptr"
-constant SharedSlot = "    %t7r1 = llvm.getelementptr %t7rp[1] : (!llvm.ptr) -> !llvm.ptr, f64"
-constant SharedSample = (SharedPtr, SharedSlot, OldWrite)
-constant StackBlock = "    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr"
-constant StackSlot = "    %t1s0 = llvm.getelementptr %stack1[0] : (!llvm.ptr) -> !llvm.ptr, f64"
-constant StackRootedSample = (StackBlock, StackSlot, FreshWrite)
-constant RootMark = "    func.call @strict_frameslots_mark(%t1of) : (f64) -> ()"
-constant MarkRootedSample = (FreshBlock, FreshField, FreshBoxed, RootMark, FreshWrite)
-constant StoreEscape = "    llvm.store %t1of, %v_saved : f64, !llvm.ptr"
-constant StoreEscapedSample = (FreshBlock, FreshField, FreshBoxed, StoreEscape, FreshWrite)
+constant AgedSample = (
+	FreshBlock,
+	FreshField,
+	"    %t1l = func.call @strict_list_empty() : () -> f64",
+	"    func.call @strict_gc_written(%t1s0) : (!llvm.ptr) -> ()"
+)
+constant SharedSample = (
+	"    %t7rp = func.call @strict_ptr(%t7old) : (f64) -> !llvm.ptr",
+	"    %t7r1 = llvm.getelementptr %t7rp[1] : (!llvm.ptr) -> !llvm.ptr, f64",
+	OldWrite
+)
+constant StackRootedSample = (
+	"    %stack1 = llvm.alloca %stack1n x f64 : (i64) -> !llvm.ptr",
+	"    %t1s0 = llvm.getelementptr %stack1[0] : (!llvm.ptr) -> !llvm.ptr, f64",
+	FreshWrite
+)
+constant MarkRootedSample = (
+	FreshBlock,
+	FreshField,
+	FreshBoxed,
+	"    func.call @strict_frameslots_mark(%t1of) : (f64) -> ()",
+	FreshWrite
+)
+constant StoreEscapedSample = (
+	FreshBlock,
+	FreshField,
+	FreshBoxed,
+	"    llvm.store %t1of, %v_saved : f64, !llvm.ptr",
+	FreshWrite
+)
 constant CallEscape = "    func.call @Escape(%t1of) : (f64) -> ()"
 constant CallEscapedSample = (FreshBlock, FreshField, FreshBoxed, CallEscape, FreshWrite)
 constant BranchEscapedSample = (FreshBlock, FreshField, "    cf.br ^next", "  ^next:", FreshWrite)

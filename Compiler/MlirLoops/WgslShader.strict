@@ -1,7 +1,6 @@
 has function EmitFunction
 has position Number
-constant Lines = ("has scale Number with value.Bits is 32", "Scaled(count Number) Numbers", "\tfor count", "\t\tindex * scale")
-constant Scaling = TypeCodegen("Strict/Scaling", Lines, ValueCodegen.NoTypes, List(Text)).Entry
+constant Scaling = TypeCodegen("Strict/Scaling", ("has scale Number with value.Bits is 32", "Scaled(count Number) Numbers", "\tfor count", "\t\tindex * scale"), ValueCodegen.NoTypes, List(Text)).Entry
 constant Scaled = WgslShader(EmitFunction(List(TypeEntry) + Scaling, Scaling, Scaling.methods.First), 2)
 constant Doubling = WgslShader(StepFacts.Doubling, 2)
 constant Halving = TypeCodegen("Strict/Halving", ("has numbers Numbers", "Halved BFloat16s", "\tfor numbers", "\t\tvalue / 2"), ValueCodegen.NoTypes, List(Text)).Entry

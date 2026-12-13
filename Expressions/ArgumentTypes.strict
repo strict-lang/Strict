@@ -1,15 +1,48 @@
 has inference TypeInference
 constant Scopes = (Scope(List(Text) + "number", List(Text) + "Number"), Scope(("size", "depth"), ("Size", "Number")), Scope(List(Text) + "width", List(Text) + "Number"), Scope(("number", "name"), ("Number", "Text")))
 constant Methods = (Scope(("Grow", "Spread"), ("Count", "Count")), KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant CountParameters = Scope(("Grow", "Grow types", "Grow required", "Spread", "Spread types", "from", "from types"), ("area", "Area", "1", "area,size", "Area,Size", "size", "Size"))
-constant Parameters = (CountParameters, KnownTypes.NoMembers, Scope(List(Text) + "from", List(Text) + "width"), Scope(("from", "from types"), ("text", "Text")))
 constant Shapes = (Scope(List(Text) + "Limit", List(Text) + "3"), KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant Sizing = ArgumentTypes(TypeInference(KnownTypes(("Count", "Area", "Size", "Letter"), Scopes, Methods, Parameters), Shapes))
-constant RangeMembers = (Scope(List(Text) + "start", List(Text) + "Number"), Scope(List(Text) + "type", List(Text) + "Range"))
-constant Generics = ArgumentTypes(TypeInference(KnownTypes(("Range", "Generic"), RangeMembers, KnownTypes.NoMemberPair, KnownTypes.NoMemberPair), Shapes))
-constant LoggedMembers = (Scope(List(Text) + "logger", List(Text) + "Logger"), Scope(List(Text) + "textWriter", List(Text) + "TextWriter"))
-constant LoggedTypes = KnownTypes(("Wrong", "Logger"), LoggedMembers, (BareCalls.None, Scope(("Log", "Wrong"), ("None", "None"))), (Scope("from", "logger"), Scope(("Log", "Log types", "Wrong", "Wrong types"), ("to", "Text", "to", "Text"))))
-constant Logged = ArgumentTypes(TypeInference(LoggedTypes, Shapes))
+constant Sizing = ArgumentTypes(
+	TypeInference(
+		KnownTypes(
+			("Count", "Area", "Size", "Letter"),
+			Scopes,
+			Methods,
+			(
+				Scope(
+					("Grow", "Grow types", "Grow required", "Spread", "Spread types", "from", "from types"),
+					("area", "Area", "1", "area,size", "Area,Size", "size", "Size")
+				),
+				KnownTypes.NoMembers,
+				Scope(List(Text) + "from", List(Text) + "width"),
+				Scope(("from", "from types"), ("text", "Text"))
+			)
+		),
+		Shapes
+	)
+)
+constant Generics = ArgumentTypes(
+	TypeInference(
+		KnownTypes(
+			("Range", "Generic"),
+			(Scope(List(Text) + "start", List(Text) + "Number"), Scope(List(Text) + "type", List(Text) + "Range")),
+			KnownTypes.NoMemberPair,
+			KnownTypes.NoMemberPair
+		),
+		Shapes
+	)
+)
+constant Logged = ArgumentTypes(
+	TypeInference(
+		KnownTypes(
+			("Wrong", "Logger"),
+			(Scope(List(Text) + "logger", List(Text) + "Logger"), Scope(List(Text) + "textWriter", List(Text) + "TextWriter")),
+			(BareCalls.None, Scope(("Log", "Wrong"), ("None", "None"))),
+			(Scope("from", "logger"), Scope(("Log", "Log types", "Wrong", "Wrong types"), ("to", "Text", "to", "Text")))
+		),
+		Shapes
+	)
+)
 constant ErrorMembers = List(Scope) + Scope(List(Text) + "name", List(Text) + "Text")
 constant Erring = ArgumentTypes(TypeInference(KnownTypes(List(Text) + "Error", ErrorMembers, List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers), Shapes))
 constant Made = Parser(Tokenizer("Wrong(Logger, 2)").Tokens).Parse
@@ -35,10 +68,33 @@ constant Mixed = "CopyChangesMustBeNamed: Area(area, size, depth = 2) copies are
 constant MixedCopy = Parser(Tokenizer("Area(area, depth = 2, size)").Tokens).Parse
 constant TypeLimited = Parser(Tokenizer("Count.Limit").Tokens).Parse
 constant NoScopes = (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant OddMembers = (Scope(List(Text) + "code", List(Text) + "Number"), KnownTypes.NoMembers, Scope(List(Text) + "text", List(Text) + "Text"), Scope(("first", "second"), ("Number", "Generic")))
-constant Odd = ArgumentTypes(TypeInference(KnownTypes(("Character", "Empty", "Word", "Pair"), OddMembers, NoScopes, NoScopes), Shapes))
-constant ListMembers = (Scope(List(Text) + "elements", List(Text) + "Generics"), Scope(List(Text) + "number", List(Text) + "Number"))
-constant Listing = ArgumentTypes(TypeInference(KnownTypes(("List", "Count"), ListMembers, (Scope("Add", "List"), KnownTypes.NoMembers), KnownTypes.NoMemberPair), Shapes))
+constant Odd = ArgumentTypes(
+	TypeInference(
+		KnownTypes(
+			("Character", "Empty", "Word", "Pair"),
+			(
+				Scope(List(Text) + "code", List(Text) + "Number"),
+				KnownTypes.NoMembers,
+				Scope(List(Text) + "text", List(Text) + "Text"),
+				Scope(("first", "second"), ("Number", "Generic"))
+			),
+			NoScopes,
+			NoScopes
+		),
+		Shapes
+	)
+)
+constant Listing = ArgumentTypes(
+	TypeInference(
+		KnownTypes(
+			("List", "Count"),
+			(Scope(List(Text) + "elements", List(Text) + "Generics"), Scope(List(Text) + "number", List(Text) + "Number")),
+			(Scope("Add", "List"), KnownTypes.NoMembers),
+			KnownTypes.NoMemberPair
+		),
+		Shapes
+	)
+)
 Check(node Node, scope Scope, current Scope) Text
 	Sizing.Check(Grown, Counted, Counted).StartsWith("ArgumentTypeMismatch")
 	Sizing.Check(Listed, Counted, Counted).StartsWith("LogicalOperandIsAList")

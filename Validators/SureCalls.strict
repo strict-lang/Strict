@@ -1,8 +1,17 @@
 has inference TypeInference = TypeInference.NoInference
 constant Operators = ("+", "-", "*", "/", "%", "^")
 constant Numbered = Scope(("low", "elements"), ("Number", "Numbers"))
-constant Counts = KnownTypes(List(Text) + "Count", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(("Limit", "Increment"), ("Number", "Count")), List(Scope) + KnownTypes.NoMembers)
-constant Limited = SureCalls(TypeInference(Counts, List(Scope) + Scope(List(Text) + "Limit", List(Text) + "3")))
+constant Limited = SureCalls(
+	TypeInference(
+		KnownTypes(
+			List(Text) + "Count",
+			List(Scope) + KnownTypes.NoMembers,
+			List(Scope) + Scope(("Limit", "Increment"), ("Number", "Count")),
+			List(Scope) + KnownTypes.NoMembers
+		),
+		List(Scope) + Scope(List(Text) + "Limit", List(Text) + "3")
+	)
+)
 constant Fielded = SureCalls(TypeInference(KnownTypes(List(Text) + "Count", List(Scope) + Scope("low", "Number"), List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers), List(Scope) + KnownTypes.NoMembers))
 constant Ranged = Parser(Tokenizer("Range(0, 1)").Tokens).Parse
 constant Remainder = FileCheck.Parse("low % Limit")

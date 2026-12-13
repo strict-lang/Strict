@@ -6,8 +6,14 @@ has data Numbers
 has parameters Number
 constant EvenSum = (0, 0, 0, -1, 0, 0, -1, -1, 1, 0, 0, 0, 2, 5, 2, 3, 1, 0, 1, 0, 2, 6, 2, 5, 4, 1, 0, 7, 2, 23, 1, 8)
 constant Others = (0, 0, 1, -1, 1, 0, 2, 0, 2, 1, 2, 3, 0, 0, 1, -1, 3, 0, 0, 1)
-constant Rows = (3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 2, 1, 5, 0, 1, 2, 0)
-constant Sample = FormulaBatch(EvenSum + Others, (8, 11, 12, 13), (2, 0, 4), Rows, (1, 2, 3, 4, 5, 2), 2)
+constant Sample = FormulaBatch(
+	EvenSum + Others,
+	(8, 11, 12, 13),
+	(2, 0, 4),
+	(3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 2, 1, 5, 0, 1, 2, 0),
+	(1, 2, 3, 4, 5, 2),
+	2
+)
 constant Worded = FormulaBatch(Sample, cells = (3, 0, 4, 4, 0, 0, 1, 6, 0, 3, 4, 2, 4, 0, 0, 1, 2, 0))
 constant Uneven = FormulaBatch(Sample, cells = (3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 2, 2, 1, 0, 1, 2, 0))
 constant Outside = FormulaBatch(Sample, cells = (3, 0, 4, 1, 2, 0, 1, 6, 0, 3, 4, 3, 1, 5, 0, 1, 2, 0))

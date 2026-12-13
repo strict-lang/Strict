@@ -1,14 +1,43 @@
 has statements WholeStatements
 constant Floor = WholeNative(WholeStatements.Halving.At(3))
 constant Sizing = WholeNative(WholeStatements(WholeInstance.Sized.function, 1, "od-ii", "-o-", "odoii"))
-constant Divided = (InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoadNumber(1, 2), InstructionEntry.Binary(InstructionType.Divide, (0, 1, 0)), InstructionEntry.Return(0))
-constant Mixing = EmitFunction(KernelSamples.Called.types, KernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", Divided))
+constant Mixing = EmitFunction(
+	KernelSamples.Called.types,
+	KernelSamples.Halves,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"Strict/Number",
+		(
+			InstructionEntry.LoadNumber(0, 3),
+			InstructionEntry.LoadNumber(1, 2),
+			InstructionEntry.Binary(InstructionType.Divide, (0, 1, 0)),
+			InstructionEntry.Return(0)
+		)
+	)
+)
 constant Mixed = WholeNative(WholeStatements(Mixing, 0, WholeTypes(Mixing).Part(0), WholeTypes(Mixing).Part(1), WholeTypes(Mixing).Part(2)))
 constant Painting = WholeStatements(KernelSamples.Lanes, 3, "iiiii", "--", "iiiii")
 constant Framing = TypeEntry("Strict/Framing", List(MemberEntry) + MemberEntry("Size", "Strict/Math/Sizing", List(InstructionEntry), false), List(MethodEntry))
 constant Widths = InstructionEntry(InstructionType.FieldLoad, ("Width", "Sizing"), (1, 0, -1))
-constant Widening = MethodEntry("Wide", List(MemberEntry), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "Size"), Widths, InstructionEntry.Return(1)))
-constant Framed = WholeNative(WholeStatements(EmitFunction((KernelSamples.Sizing, Framing), Framing, Widening), 1, "ci", "c", "ci"))
+constant Framed = WholeNative(
+	WholeStatements(
+		EmitFunction(
+			(KernelSamples.Sizing, Framing),
+			Framing,
+			MethodEntry(
+				"Wide",
+				List(MemberEntry),
+				"Strict/Number",
+				(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "Size"), Widths, InstructionEntry.Return(1))
+			)
+		),
+		1,
+		"ci",
+		"c",
+		"ci"
+	)
+)
 constant RedLoaded = "    %t3a0 = llvm.load %r0 : !llvm.ptr -> i64|    %t3z0 = arith.constant 0 : i64|    %t3y0 = arith.constant 255 : i64|    %t3s0 = arith.constant 0 : i64|"
 constant RedClamped = "    %t3l0 = arith.maxsi %t3a0, %t3z0 : i64|    %t3h0 = arith.minsi %t3l0, %t3y0 : i64|    %t3b0 = arith.shli %t3h0, %t3s0 : i64|"
 constant GreenLoaded = "    %t3a1 = llvm.load %r1 : !llvm.ptr -> i64|    %t3z1 = arith.constant 0 : i64|    %t3y1 = arith.constant 255 : i64|    %t3s1 = arith.constant 8 : i64|"

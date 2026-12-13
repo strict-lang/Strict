@@ -2,8 +2,23 @@ has function EmitFunction
 has position Number
 has isChunk Boolean = false
 constant Counting = EmitLoops(StepFacts.Counting, 0)
-constant OuterLoop = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer"), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
-constant Nested = EmitLoops(EmitFunction(List(TypeEntry), EmitFunction.Shape, OuterLoop), 0)
+constant Nested = EmitLoops(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.LoopBegin(0, -1),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "outer"),
+				InstructionEntry.Jump(InstructionType.LoopEnd, 1)
+			)
+		)
+	),
+	0
+)
 constant Listing = EmitLoops(StepFacts.Listing, 1)
 constant Bytewise = EmitLoops(StepFacts.Bytewise, 1)
 constant Collecting = EmitLoops(StepFacts.Collecting, 1)

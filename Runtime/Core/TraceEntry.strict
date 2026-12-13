@@ -3,8 +3,19 @@ has owner Text
 has start Number
 constant MaxShown = 40
 constant MaxItems = 4
-constant Parameters = (MemberEntry("by", "Strict/Number", List(InstructionEntry), false), MemberEntry("name", "Strict/Text", List(InstructionEntry), false))
-constant Shifting = TraceEntry(MethodEntry("Shifted", Parameters, "Strict/Number", List(InstructionEntry)), "Strict/Doubler", 0)
+constant Shifting = TraceEntry(
+	MethodEntry(
+		"Shifted",
+		(
+			MemberEntry("by", "Strict/Number", List(InstructionEntry), false),
+			MemberEntry("name", "Strict/Text", List(InstructionEntry), false)
+		),
+		"Strict/Number",
+		List(InstructionEntry)
+	),
+	"Strict/Doubler",
+	0
+)
 constant Member = TraceEntry(Shifting.method, Shifting.owner, 1)
 constant Five = VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(2), VmValue.OfNumber(3), VmValue.OfNumber(4), VmValue.OfNumber(5)))
 constant Nested = VmValue.OfList((VmValue.OfList(List(VmValue) + VmValue.OfNumber(1)), VmValue.OfNumber(2)))

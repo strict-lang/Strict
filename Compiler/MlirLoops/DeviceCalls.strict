@@ -5,12 +5,31 @@ constant Twice = DeviceCalls(StepFacts.Doubling, 4, StepFacts.Twicing)
 constant Twicing = Twice.function.method.instructions(4)
 constant Flooring = DeviceCalls(GpuCheck.Floored, 1, GpuCheck.Floored)
 constant Rounding = InstructionEntry.Invoke(1, ("Strict/Float8", "from", "Strict/Float8", "number"), List(Number) + 0, -1)
-constant Turns = (MemberEntry("turns", "Strict/Number", List(InstructionEntry), false), MemberEntry("extra", "Strict/Number", List(InstructionEntry), false))
-constant TurnsMade = MethodEntry("from", Turns, "Strict/Angle", (InstructionEntry.LoadNumber(0, 3), InstructionEntry.Return(0)))
+constant TurnsMade = MethodEntry(
+	"from",
+	(
+		MemberEntry("turns", "Strict/Number", List(InstructionEntry), false),
+		MemberEntry("extra", "Strict/Number", List(InstructionEntry), false)
+	),
+	"Strict/Angle",
+	(InstructionEntry.LoadNumber(0, 3), InstructionEntry.Return(0))
+)
 constant Angle = TypeEntry("Strict/Angle", List(MemberEntry) + MemberEntry("degrees", "Strict/Number", List(InstructionEntry), false), List(MethodEntry) + TurnsMade)
 constant Turning = InstructionEntry.Invoke(1, ("Strict/Angle", "from", "Strict/Angle", "turns", "extra"), (0, 0), -1)
-constant TurnedMethod = MethodEntry("Turned", List(MemberEntry), "Strict/Angle", (GpuNumberSamples.ValueLoaded, Turning, InstructionEntry.Return(1)))
-constant Turned = DeviceCalls(EmitFunction(GpuCheck.Floored.types + Angle, GpuCheck.Floored.type, TurnedMethod), 1, GpuCheck.Floored)
+constant Turned = DeviceCalls(
+	EmitFunction(
+		GpuCheck.Floored.types + Angle,
+		GpuCheck.Floored.type,
+		MethodEntry(
+			"Turned",
+			List(MemberEntry),
+			"Strict/Angle",
+			(GpuNumberSamples.ValueLoaded, Turning, InstructionEntry.Return(1))
+		)
+	),
+	1,
+	GpuCheck.Floored
+)
 constant Heads = DeviceCalls(GpuCheck.Heading.function, 4, DeviceMembers.Head)
 constant Decimals = MemberEntry("decimals", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 3, 0)), false)
 constant Spaced = MemberEntry("spaces", "Strict/Text", List(InstructionEntry), false)
@@ -18,8 +37,15 @@ constant Half = MemberEntry("half", "Strict/Number", List(InstructionEntry) + In
 constant Tiny = MemberEntry("tiny", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 0.00001, 0)), false)
 constant Large = MemberEntry("large", "Strict/Number", List(InstructionEntry) + InstructionEntry(InstructionType.Set, List(Text), (1, 1000000, 0)), false)
 constant Sized = Twice.callee.method.parameters
-constant Defaulted = MethodEntry("Twice", Sized + Decimals, "Strict/Number", Twice.callee.method.instructions)
-constant Filling = DeviceCalls(Twice.function, 4, EmitFunction(Twice.callee.types, Twice.callee.type, Defaulted))
+constant Filling = DeviceCalls(
+	Twice.function,
+	4,
+	EmitFunction(
+		Twice.callee.types,
+		Twice.callee.type,
+		MethodEntry("Twice", Sized + Decimals, "Strict/Number", Twice.callee.method.instructions)
+	)
+)
 constant Required = DeviceCalls(Twice.function, 4, EmitFunction(Twice.callee.types, Twice.callee.type, MethodEntry("Twice", Sized + Spaced, "Strict/Number", Twice.callee.method.instructions)))
 constant Sining = GpuNumberSamples.Sined.instructions(1)
 constant Logarithmic = InstructionEntry.Invoke(1, ("Strict/Number", "Logarithm", "Strict/Number"), List(Number), 0)

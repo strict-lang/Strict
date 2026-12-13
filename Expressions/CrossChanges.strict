@@ -6,8 +6,7 @@ constant Counting = TypeShape(("mutable n Number", "Go Number", "\tn = n + 1", "
 constant Counted = CrossChanges(("A", "B"), (Calling, Counting))
 constant Sample = CrossChanges(("A", "B"), (Calling, Reading))
 constant Marked = (Scope(List(Text) + "Go changes", List(Text) + "changes"), KnownTypes.NoMembers)
-constant Chaining = TypeShape(("mutable c C", "Go Number", "\tc.Go"))
-constant Chained = CrossChanges(("A", "B", "C"), (Calling, Chaining, Reading))
+constant Chained = CrossChanges(("A", "B", "C"), (Calling, TypeShape(("mutable c C", "Go Number", "\tc.Go")), Reading))
 constant Mixed = Scope(("Go", "Go changes"), ("number", "changes"))
 constant Suffix = " changes"
 Settle(parameters List(Scope)) List(Scope)

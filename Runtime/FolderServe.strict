@@ -14,9 +14,23 @@ Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answe
 	if pending.Length is 0
 		return Answer(Folders.Replay(files, execute.isMutating, execute.isFull), execute.known)
 	if IsSingleBatch(pending, root) is false
-		return Answer(execute.Test(folder, root, isQuiet, sources), execute.known)
+		return Answer(Rerun(files, pending, root), execute.known)
 	ran = RunBatch(pending, root, isQuiet, sources)
 	Answer(ran, code = ran.code + Folders.Replay(files - pending, false, false))
+Rerun(files Texts, pending Texts, root Text) Number slow
+	logger.Capture(true) is ""
+	Sample.Rerun(List(Text) + "Examples/Sum.strict", List(Text), ".") is 0
+	logger.Capture(false).IndexOf("All tests passed in Examples/Sum.strict") >= 0
+	mutable failed = files.Length is 0 then 1 else 0
+	isOne = execute.isMutating or execute.isFull
+	if pending.Length > 1 and isOne
+		failed = Folders.RunFolders(Folders.Commands("test", pending, root, execute.isMutating, execute.isFull))
+	else if pending.Length > 0 and isOne
+		single = Execute(execute.isFull then "*" else "", isMutating = execute.isMutating)
+		failed = single.Failures(pending, pending, root, false).code
+	else if pending.Length > 0
+		failed = Folders.Verify(pending, root, execute.listed is "")
+	failed + Folders.Replay(files - pending, execute.isMutating, execute.isFull)
 IsSingleBatch(pending Texts, root Text) Boolean slow
 	Sample.IsSingleBatch(List(Text) + "Math/Size.strict", ".")
 	Sample.IsSingleBatch(("Math/Size.strict", "Examples/Sum.strict"), ".") is false

@@ -1,8 +1,12 @@
 constant Unrolling = FastLoop(FastLoopEmit(EmitFunction(LoopSamples.Doubler.types, LoopSamples.Doubler.type, NameCounter.Sixteen, List(Number), 2), 2))
 constant FreshItself = FreshSlots(EmitFunction(Carried.Types, Carried.Holder, Carried.Itself))
 constant Given = Wire(GivenSlot.Given.function)
-constant FreshCalling = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade.Slice(0, 3) + FreshSlots.Checking)
-constant FreshChecked = FreshSlots(EmitFunction(Ownership.RebuiltFunction, method = FreshCalling))
+constant FreshChecked = FreshSlots(
+	EmitFunction(
+		Ownership.RebuiltFunction,
+		method = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade.Slice(0, 3) + FreshSlots.Checking)
+	)
+)
 Wire(function EmitFunction) EmitFunction
 	BodyWiring.Wire(EmitFunction.Counter).body.Allocate(EmitFunction.Counter) is EmitBody(EmitFunction.Counter).Slots
 	EmitFunction(function, body = BodyEmitter(true))

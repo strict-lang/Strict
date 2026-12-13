@@ -9,10 +9,9 @@ has entered Numbers = List(Number)
 constant Flash = HyperStreams.Flash
 constant First = FlashLayer.Loaded(Flash, 0)
 constant Mixed = First.mixing.Mix(HyperStreams.Embedded)
-constant Twice = HyperStreams.Embedded + HyperStreams.Embedded.Reverse
 constant Single = First.Forward(HyperStreams.Embedded, List(Number))
 constant Stepped = Single.Forward(HyperStreams.Embedded.Reverse, List(Number))
-constant Doubled = First.Forward(Twice, List(Number))
+constant Doubled = First.Forward(HyperStreams.Embedded + HyperStreams.Embedded.Reverse, List(Number))
 Loaded(model Gguf, layer Number) FlashLayer slow
 	First.linear.Length is 1
 	FlashLayer.Loaded(Flash, 3).attention.Length is 1

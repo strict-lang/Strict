@@ -10,12 +10,20 @@ constant Framing = TypeEntry("Strict/Math/Frame", List(MemberEntry), List(Method
 constant Missing = VmValue("Strict/Library", 0, "", List(VmValue) + VmValue.OfText("missing.dll"))
 constant Calling = Foreign(Invocation(InstructionEntry.Invoke(2, ("Strict/Library", "Call", "Strict/Number", "symbol", "arguments"), (0, 0), 0), (VmValue.OfText("Add"), VmValue.OfList(VmValue.OfNumber(0))), Missing), List(TypeEntry))
 constant Rowed = MethodEntry(Add, parameters = List(MemberEntry) + MemberEntry("rows", "Strict/List(Numbers)", List(InstructionEntry), false))
-constant RowsCall = InstructionEntry.Invoke(2, ("Strict/Examples/NativeAdd/Adder", "Add", "Strict/Number", "rows"), List(Number) + 0, -1)
-constant RowsGiven = Invocation(RowsCall, List(VmValue) + VmValue.OfList(List(VmValue)), VmValue.None)
+constant RowsGiven = Invocation(
+	InstructionEntry.Invoke(2, ("Strict/Examples/NativeAdd/Adder", "Add", "Strict/Number", "rows"), List(Number) + 0, -1),
+	List(VmValue) + VmValue.OfList(List(VmValue)),
+	VmValue.None
+)
 constant Rowing = Foreign(RowsGiven, List(TypeEntry) + TypeEntry(Adder, methods = List(MethodEntry) + Rowed))
-constant KeptCall = InstructionEntry.Invoke(2, ("Strict/Math/Frame", "Add", "Strict/Number", "rows"), List(Number) + 0, -1)
-constant KeptGiven = Invocation(KeptCall, RowsGiven.Arguments, VmValue.None)
-constant Keeping = Foreign(KeptGiven, List(TypeEntry) + TypeEntry(Framing, methods = List(MethodEntry) + Rowed))
+constant Keeping = Foreign(
+	Invocation(
+		InstructionEntry.Invoke(2, ("Strict/Math/Frame", "Add", "Strict/Number", "rows"), List(Number) + 0, -1),
+		RowsGiven.Arguments,
+		VmValue.None
+	),
+	List(TypeEntry) + TypeEntry(Framing, methods = List(MethodEntry) + Rowed)
+)
 constant Unpassable = "NativeArgumentNotPassed: "
 constant NeedsNative = " is a list the VM can not pass to C code, mark the method calling it native"
 constant Counter = ForeignMethod.Counter

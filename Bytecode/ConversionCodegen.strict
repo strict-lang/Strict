@@ -6,13 +6,52 @@ constant NewColorValue = Node("Call", "ColorValue", ValueCodegen.One)
 constant NewColor = Node("Call", "Color", ValueCodegen.One)
 constant Pixels = Node("Identifier", "pixels")
 constant Repainted = Node("Call", "Greeter", (Pixels, Node("Reassignment", "", (Node("Identifier", "c"), NewColorValue))))
-constant KindTypes = KnownTypes(List(Text) + "Kind", List(Scope) + KnownTypes.NoMembers, List(Scope) + Scope(List(Text) + "to", List(Text) + "Text"), List(Scope) + KnownTypes.NoMembers)
-constant Kinded = ConversionCodegen(ValueCodegen(TypeInference(KindTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
-constant StepTypes = KnownTypes(List(Text) + "Step", List(Scope) + Scope(List(Text) + "step", List(Text) + "Number"), List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers)
-constant Stepped = ConversionCodegen(ValueCodegen(TypeInference(StepTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Kinded = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Kind",
+				List(Scope) + KnownTypes.NoMembers,
+				List(Scope) + Scope(List(Text) + "to", List(Text) + "Text"),
+				List(Scope) + KnownTypes.NoMembers
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
+constant Stepped = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Step",
+				List(Scope) + Scope(List(Text) + "step", List(Text) + "Number"),
+				List(Scope) + KnownTypes.NoMembers,
+				List(Scope) + KnownTypes.NoMembers
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant DictionaryMembers = List(Scope) + Scope(List(Text) + "keysAndValues", List(Text) + "List(key Generic, mappedValue Generic)")
-constant DictionaryTypes = KnownTypes(List(Text) + "Dictionary", DictionaryMembers, List(Scope) + KnownTypes.NoMembers, List(Scope) + KnownTypes.NoMembers)
-constant Mapped = ConversionCodegen(ValueCodegen(TypeInference(DictionaryTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Mapped = ConversionCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Dictionary",
+				DictionaryMembers,
+				List(Scope) + KnownTypes.NoMembers,
+				List(Scope) + KnownTypes.NoMembers
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant Typing = Parser(Tokenizer("5 to Type").Tokens).Parse
 constant HelperType = Parser(Tokenizer("\"Helper\" to Type").Tokens).Parse
 constant Nesting = Node("Binary", "+", (Node("Identifier", "x"), Node("List", "", (ValueCodegen.One, ValueCodegen.One))))

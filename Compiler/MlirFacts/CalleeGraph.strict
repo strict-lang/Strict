@@ -3,8 +3,20 @@ constant Texting = MethodEntry("to", List(MemberEntry), "Strict/Text", List(Inst
 constant Texted = TypeEntry(TypeEntry.CharacterEntry, methods = List(MethodEntry) + Texting)
 constant Shown = EmitFunction(List(TypeEntry) + Texted, Texted, Failures.Showing.method)
 constant Item = TypeEntry("Strict/Item", TypeEntry.CharacterEntry.members, List(MethodEntry) + Texting)
-constant ItemShown = (InstructionEntry.LoadNumber(0, 5), InstructionEntry.Invoke(1, ("Strict/Item", "from", "Strict/Item", "number"), 0, -1), InstructionEntry.Invoke(2, ("Strict/Item", "to", "Strict/Text"), List(Number), 1))
-constant Itemed = EmitFunction(List(TypeEntry) + Item, Item, MethodEntry("Run", List(MemberEntry), "Strict/Text", ItemShown))
+constant Itemed = EmitFunction(
+	List(TypeEntry) + Item,
+	Item,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"Strict/Text",
+		(
+			InstructionEntry.LoadNumber(0, 5),
+			InstructionEntry.Invoke(1, ("Strict/Item", "from", "Strict/Item", "number"), 0, -1),
+			InstructionEntry.Invoke(2, ("Strict/Item", "to", "Strict/Text"), List(Number), 1)
+		)
+	)
+)
 constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
 Call(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(EmitModule.Counters.types).Call(EmitModule.Counters.Functions.First, 0).Length is 0

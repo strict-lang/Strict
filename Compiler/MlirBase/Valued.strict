@@ -4,8 +4,13 @@ constant Owner = TypeEntry("Strict/Probe", List(MemberEntry), List(MethodEntry))
 constant Simple = (MemberEntry("seed", "Strict/Number", List(InstructionEntry), false), MemberEntry("isFirst", "Strict/Boolean", List(InstructionEntry), false))
 constant Listed = (MemberEntry("line", "Strict/Text", List(InstructionEntry), false), MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false))
 constant Typed = List(MemberEntry) + MemberEntry("font", "Strict/Fonts/Font", List(InstructionEntry), false)
-constant Generated = MethodEntry("Generated", Simple + Listed + Typed, "Strict/Number", List(InstructionEntry))
-constant Many = Valued(EmitFunction(List(TypeEntry) + Owner, Owner, Generated))
+constant Many = Valued(
+	EmitFunction(
+		List(TypeEntry) + Owner,
+		Owner,
+		MethodEntry("Generated", Simple + Listed + Typed, "Strict/Number", List(InstructionEntry))
+	)
+)
 constant Single = Valued(EmitFunction(Many.function, method = MethodEntry("Sized", Typed, "Strict/Number", List(InstructionEntry))))
 constant None = Valued(EmitFunction.Counter)
 IsShown Boolean

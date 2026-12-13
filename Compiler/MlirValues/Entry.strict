@@ -3,9 +3,20 @@ has others List(EmitFunction) = List(EmitFunction)
 has symbol Text = "main"
 constant Counted = Entry(EmitFunction.CountingRun)
 constant Frames = MemberEntry("frames", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
-constant Loud = MemberEntry("loud", "Strict/Boolean", List(InstructionEntry), false)
-constant Valued = MemberEntry("values", "Strict/Numbers", Frames.initial, false)
-constant Mixed = Entry(EmitFunction(Framed.entry, method = MethodEntry("Run", (Loud, Valued), "Strict/Number", List(InstructionEntry))))
+constant Mixed = Entry(
+	EmitFunction(
+		Framed.entry,
+		method = MethodEntry(
+			"Run",
+			(
+				MemberEntry("loud", "Strict/Boolean", List(InstructionEntry), false),
+				MemberEntry("values", "Strict/Numbers", Frames.initial, false)
+			),
+			"Strict/Number",
+			List(InstructionEntry)
+		)
+	)
+)
 constant Both = Entry(Counted.entry, List(EmitFunction) + Counted.entry)
 constant Framed = Entry(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
 constant Testing = EmitFunction(Framed.entry, method = MethodEntry(Framed.entry.method, Name = TestCodegen.Runner))

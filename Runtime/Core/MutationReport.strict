@@ -8,10 +8,15 @@ constant Stopped = "stopped by an error"
 constant Unwritten = "not written in the source"
 constant Verdicts = (Killed, TimedOut, Stopped, Unwritten)
 constant Path = "Examples/Algorithms/Fibonacci.strict"
-constant Kept = KeptMethod(MethodEntry.HelloRun, 1)
-constant Slow = KeptMethod(MethodEntry(MethodEntry.HelloRun, Name = "Slow"), 0, "its tests read files")
 constant Survived = "x" + Equivalence.Marker + "y"
-constant Sample = MutationReport(Path, (Kept, Slow), (Killed, Killed, TimedOut, Survived))
+constant Sample = MutationReport(
+	Path,
+	(
+		KeptMethod(MethodEntry.HelloRun, 1),
+		KeptMethod(MethodEntry(MethodEntry.HelloRun, Name = "Slow"), 0, "its tests read files")
+	),
+	(Killed, Killed, TimedOut, Survived)
+)
 Lines Texts
 	Sample.Lines.First is Sample.Counts and Sample.Lines.Last is Survived
 	List(Text) + Counts + Skipped + Survivors

@@ -15,16 +15,27 @@ constant Logging = CodeBlock.Empty.Declare("a", "Logger")
 constant LogHi = Node("MethodCall", "Log", (Own, ValueCodegen.Hi))
 constant IsError = Node("Binary", "is", (Own, BareError))
 constant AnyCall = Node("Call", "Error", Node("Text", "\"\""))
-constant FailingSum = Node("Binary", "is", (GreetingPlusOne, BareError))
-constant LeftSum = Plain.Compare(FailingSum, GreetingPlusOne, CodeBlock.Empty)
+constant LeftSum = Plain.Compare(Node("Binary", "is", (GreetingPlusOne, BareError)), GreetingPlusOne, CodeBlock.Empty)
 constant RightSum = Plain.Compare(IsError, GreetingPlusOne, CodeBlock.Empty)
 constant IsOne = Node("Binary", "is", (Own, ValueCodegen.One))
 constant TextA = CodeBlock.Empty.Declare("a", "Text")
 constant FallibleA = ErrorScope.Plain.Fallible("a", CodeBlock.Empty.Declare("a", "Number"))
 constant NewSize = Node("Call", "Size", ValueCodegen.One)
-constant SizeParameters = List(Scope) + Scope(List(Text) + TypeShape.Constrained, List(Text) + "2")
-constant SizeTypes = KnownTypes(List(Text) + "Size", List(Scope) + Scope(List(Text) + "Width", List(Text) + "Number"), List(Scope) + KnownTypes.NoMembers, SizeParameters)
-constant Sizing = ErrorCodegen(ValueCodegen(TypeInference(SizeTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Sizing = ErrorCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				List(Text) + "Size",
+				List(Scope) + Scope(List(Text) + "Width", List(Text) + "Number"),
+				List(Scope) + KnownTypes.NoMembers,
+				List(Scope) + Scope(List(Text) + TypeShape.Constrained, List(Text) + "2")
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 Fold(node Node, block CodeBlock) Node
 	Plain.Fold(ValueCodegen.One, CodeBlock.Empty).text is "1"
 	Plain.Fold(Parser(Tokenizer("outer.B.Greet").Tokens).Parse, CodeBlock.Empty).children(0).Kind is "Type"

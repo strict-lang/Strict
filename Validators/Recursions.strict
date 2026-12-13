@@ -12,8 +12,10 @@ constant Making = Recursions(("Rest(number) Number", "	number is 0 then 0 else R
 constant ParsedCall = ("Parsed", "(", ")")
 constant Chained = Recursions(("A Number", "\tB", "B Number", "\tlet y = Xx","\ty", "D Number", "\tD"), "T")
 constant Placing = Recursions(("Placed Boolean", "\tRecursions(1).Placed", "Run", "\tPlaced"), "Recursions")
-constant Assigning = ("has number", "constant Sample = Shape(1)", "Area Number", "\tarea = Sample.Area", "\tarea is 1")
-constant Assigned = Recursions(Assigning, "Shape")
+constant Assigned = Recursions(
+	("has number", "constant Sample = Shape(1)", "Area Number", "\tarea = Sample.Area", "\tarea is 1"),
+	"Shape"
+)
 constant Halving = Recursions(("Count(number) Number", "\tCount(5000) is 5000", "\t1 + Count(number - 2)"), "R")
 Issues List(ValidationIssue)
 	Looping.Issues.Length is 1

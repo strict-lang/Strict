@@ -8,10 +8,20 @@ constant Numbered = Dying(EmitFunction(Dropping.function, method = MethodEntry(D
 constant Tripled = FlatSlots.Making.instructions.Slice(0, 9) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 4, "moved") + InstructionEntry.Return(0)
 constant Sweeping = EmitFunction(FlatSlots.Made.function, method = MethodEntry("Run", List(MemberEntry), "Strict/Number", Tripled))
 constant Given = MethodEntry(ChangeMap.Next, declaredType = "Strict/Ticker")
-constant Ticker = TypeEntry("Strict/Ticker", Instances.Outer.members, List(MethodEntry) + Given)
 constant Ticking = (InstructionEntry.Invoke(0, ("Strict/Ticker", "Next", "Strict/Ticker"), List(Number), -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "ticker"))
-constant Reading = MethodEntry("Run", List(MemberEntry), "None", Ticking + InstructionEntry(InstructionType.FieldLoad, "count", (2, 0, -1)))
-constant Lending = Dying(EmitFunction((Ticker, ChangeMap.Caller), ChangeMap.Caller, Reading), 1)
+constant Lending = Dying(
+	EmitFunction(
+		(TypeEntry("Strict/Ticker", Instances.Outer.members, List(MethodEntry) + Given), ChangeMap.Caller),
+		ChangeMap.Caller,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			Ticking + InstructionEntry(InstructionType.FieldLoad, "count", (2, 0, -1))
+		)
+	),
+	1
+)
 constant Guarding = ("a", "b %t#same, x", "c", "d")
 constant Guard = "    %t#sv = llvm.load %v_start : !llvm.ptr -> f64"
 constant Unset = ("    %t#sz = arith.cmpf oeq, %t#o, %zero : f64", "    %t#sa = arith.ori %t#same, %t#ss : i1")

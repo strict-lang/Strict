@@ -3,14 +3,26 @@ has position Number
 constant Sizing = InstructionEntry.Invoke(3, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 2, -1)
 constant Erring = Dictionary((Failures.Given + "Item_to_0_Text", 1))
 constant Made = Ownership.OuterMade.Slice(0, 3)
-constant Once = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing)
-constant Passing = Spent(EmitFunction(Ownership.RebuiltFunction, method = Once), 3)
-constant Again = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing + Sizing)
-constant Twice = Spent(EmitFunction(Ownership.RebuiltFunction, method = Again), 3)
+constant Passing = Spent(
+	EmitFunction(Ownership.RebuiltFunction, method = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing)),
+	3
+)
+constant Twice = Spent(
+	EmitFunction(
+		Ownership.RebuiltFunction,
+		method = MethodEntry("Run", List(MemberEntry), "None", Made + Sizing + Sizing)
+	),
+	3
+)
 constant LoadNamed = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "moved")
 constant NamedSizing = InstructionEntry.Invoke(5, ("Strict/Outer", "Sized", "Strict/Number", "outer"), 4, -1)
-constant NamedOnce = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing)
-constant Named = Spent(EmitFunction(Ownership.RebuiltFunction, method = NamedOnce), 5)
+constant Named = Spent(
+	EmitFunction(
+		Ownership.RebuiltFunction,
+		method = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing)
+	),
+	5
+)
 constant NamedAgain = MethodEntry("Run", List(MemberEntry), "None", Ownership.OuterMade + LoadNamed + NamedSizing + LoadNamed)
 Dead Texts
 	Passing.Dead.First is "    %t3dz0 = arith.constant 0.0 : f64"

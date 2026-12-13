@@ -16,8 +16,11 @@ constant Plainly = ("Strict/Number", "Strict/Boolean")
 constant Listing = EmitFunction(Shaped, method = MethodEntry(TailCalls.Counting, declaredType = "Strict/Listed"))
 constant Widths = MemberEntry("width", "Strict/Number", List(InstructionEntry), false)
 constant Measured = TypeEntry("Strict/Counting", List(MemberEntry) + Widths, List(MethodEntry) + TailCalls.Counting)
-constant Measuring = MethodEntry(TailCalls.Counting, instructions = (WidthLoad, TailCalls.Again, InstructionEntry.Return(1)))
-constant Instanced = EmitFunction(List(TypeEntry) + Measured, Measured, Measuring)
+constant Instanced = EmitFunction(
+	List(TypeEntry) + Measured,
+	Measured,
+	MethodEntry(TailCalls.Counting, instructions = (WidthLoad, TailCalls.Again, InstructionEntry.Return(1)))
+)
 constant Plain = MethodEntry(TailCalls.Counting, instructions = List(InstructionEntry) + InstructionEntry.Return(0))
 constant Known = EmitFunction(Counting, method = ReuseCycle.Recalling, safeCalls = Dictionary(("Counting_Count_1", 1)), typeIndex = Dictionary((ReuseCycle.Sealed + "Counting_Count_1", 1)))
 IsReused Boolean

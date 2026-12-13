@@ -2,8 +2,15 @@ has values ValueCodegen
 constant Plain = StepRounding(ValueCodegen.Plain)
 constant OwnStepped = Node("MethodCall", "Stepped", (Node("Call", "Greet"), Node("Number", "2")))
 constant Price = Node("Identifier", "price")
-constant Steps = Scope(("price step", "Greet", "Greet amount step", "Run", "Run step"), ("0.01", "amount", "0.5 Floor", "price,amount", "0.01"))
-constant Types = KnownTypes("Greeter", Scope(("text", "price"), ("Text", "Number")), KnownTypes.NoMembers, Steps)
+constant Types = KnownTypes(
+	"Greeter",
+	Scope(("text", "price"), ("Text", "Number")),
+	KnownTypes.NoMembers,
+	Scope(
+		("price step", "Greet", "Greet amount step", "Run", "Run step"),
+		("0.01", "amount", "0.5 Floor", "price,amount", "0.01")
+	)
+)
 constant Stepping = StepRounding(ValueCodegen(TypeInference(Types, CallTarget.NoScopes), Plain.values.methods, CallTarget.Plain))
 constant InGreet = CodeBlock(List(InstructionEntry), 0, 0, Scope((CodeBlock.ErrorMarker, "price"), ("Greet", "Number")))
 constant Amount = Node("Identifier", "amount")

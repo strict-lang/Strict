@@ -1,11 +1,27 @@
 has types KnownTypes
 constant Scaling = ListFits(Overloads.Scaler)
-constant IteratedMembers = (Scope("iterator", "Count"), Scope("number", "Number"))
-constant Iterating = KnownTypes(("List", "Count"), IteratedMembers, KnownTypes.NoMemberPair, KnownTypes.NoMemberPair)
-constant Sorter = KnownTypes("Sorter", KnownTypes.NoMembers, Scope(("Sorted", "Sorted"), ("Numbers", "Numbers")).Owned("Sorter"), Scope(("Sorted", "Sorted types", "Sorted", "Sorted types"), ("", "", "numbers", "Numbers")))
-constant Sorts = Overloads(Sorter)
-constant GetParameters = Scope(("Get", "Get types", "Get", "Get types"), ("", "", "count", "Number"))
-constant Getting = Overloads(KnownTypes("T", KnownTypes.NoMembers, Scope(("Get", "Get"), ("Numbers", "Number")), GetParameters))
+constant Iterating = KnownTypes(
+	("List", "Count"),
+	(Scope("iterator", "Count"), Scope("number", "Number")),
+	KnownTypes.NoMemberPair,
+	KnownTypes.NoMemberPair
+)
+constant Sorts = Overloads(
+	KnownTypes(
+		"Sorter",
+		KnownTypes.NoMembers,
+		Scope(("Sorted", "Sorted"), ("Numbers", "Numbers")).Owned("Sorter"),
+		Scope(("Sorted", "Sorted types", "Sorted", "Sorted types"), ("", "", "numbers", "Numbers"))
+	)
+)
+constant Getting = Overloads(
+	KnownTypes(
+		"T",
+		KnownTypes.NoMembers,
+		Scope(("Get", "Get"), ("Numbers", "Number")),
+		Scope(("Get", "Get types", "Get", "Get types"), ("", "", "count", "Number"))
+	)
+)
 constant Ambiguous = "Sorter.Sorted(Number) indexes Sorted or passes a one-element list, index a let of it"
 IsWidened(argument Text, declared Text) Boolean
 	Scaling.IsWidened("Bytes", "Numbers")

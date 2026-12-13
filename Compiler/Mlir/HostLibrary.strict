@@ -1,7 +1,13 @@
 has types List(TypeEntry)
-constant Mode = MemberEntry("mode", "Strict/Text", List(InstructionEntry), false)
-constant Enabled = MemberEntry("enabled", "Strict/Boolean", List(InstructionEntry), false)
-constant Start = MethodEntry("Start", (Mode, Enabled), "Strict/Text", (InstructionEntry.LoadText(0, "x"), InstructionEntry.Return(0)))
+constant Start = MethodEntry(
+	"Start",
+	(
+		MemberEntry("mode", "Strict/Text", List(InstructionEntry), false),
+		MemberEntry("enabled", "Strict/Boolean", List(InstructionEntry), false)
+	),
+	"Strict/Text",
+	(InstructionEntry.LoadText(0, "x"), InstructionEntry.Return(0))
+)
 constant Policy = HostLibrary(List(TypeEntry) + TypeEntry("Strict/Policy", List(MemberEntry), (Start, MethodEntry.CountingLoop)))
 constant Price = MemberEntry("price", "Strict/Number", List(InstructionEntry), false)
 constant Amount = MemberEntry("amount", "Strict/Number", List(InstructionEntry), false)

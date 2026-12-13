@@ -5,8 +5,20 @@ constant Bytes = List(Text) + "Bytes"
 constant Keyed = Node("Identifier", "Key")
 constant ByteKey = CodeBlock.Empty.Declare("Key", "Byte")
 constant OneListed = Node("List", "", ValueCodegen.One)
-constant ByteTypes = KnownTypes(("Byte", "Number"), (Scope("number", "Number"), KnownTypes.NoMembers), CallTarget.NoScopes, CallTarget.NoScopes)
-constant Byting = ListCodegen(ValueCodegen(ValueCodegen.Plain, inference = TypeInference(ByteTypes, CallTarget.NoScopes)))
+constant Byting = ListCodegen(
+	ValueCodegen(
+		ValueCodegen.Plain,
+		inference = TypeInference(
+			KnownTypes(
+				("Byte", "Number"),
+				(Scope("number", "Number"), KnownTypes.NoMembers),
+				CallTarget.NoScopes,
+				CallTarget.NoScopes
+			),
+			CallTarget.NoScopes
+		)
+	)
+)
 constant Declared = CodeBlock.Empty.Declare("x", "Number")
 constant Shared = CodeBlock.Empty.Declare("values", "Numbers").Sharing("values", true)
 constant Owned = CodeBlock.Empty.Declare("values", "Numbers").Sharing("values", false)

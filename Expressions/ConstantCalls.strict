@@ -10,11 +10,18 @@ constant LimitNode = Parser(Tokenizer("Count.Limit").Tokens).Parse
 constant TwiceNode = Parser(Tokenizer("Count.Twice").Tokens).Parse
 constant ErrorMarker = " error"
 constant Twin = Scope(("Area", "Area types"), ("size", "Size"))
-constant TwinParameters = (Twin, Twin, KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant TwinMethods = (ArgumentTypes.Methods(0), Scope("Area", "Area"), KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant TwinTypes = KnownTypes(("Count", "Area", "Size", "Letter"), ArgumentTypes.Scopes, TwinMethods, TwinParameters)
 constant Sized = Parser(Tokenizer("Area(size)").Tokens).Parse
-constant Twinned = ConstantCalls(TypeInference(TwinTypes, ArgumentTypes.Shapes))
+constant Twinned = ConstantCalls(
+	TypeInference(
+		KnownTypes(
+			("Count", "Area", "Size", "Letter"),
+			ArgumentTypes.Scopes,
+			(ArgumentTypes.Methods(0), Scope("Area", "Area"), KnownTypes.NoMembers, KnownTypes.NoMembers),
+			(Twin, Twin, KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		ArgumentTypes.Shapes
+	)
+)
 constant Namesake = Node("MethodCall", "Area", (Node("Type", "Area"), Node("Identifier", "size")))
 constant Made = Node("MethodCall", "Area", Namesake.children + Node("Number", "2"))
 IsNamesake(call Node, scope Scope, current Scope) Boolean

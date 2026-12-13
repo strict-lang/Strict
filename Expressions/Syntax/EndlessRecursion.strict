@@ -2,8 +2,11 @@ has lines Texts
 has typeName Text
 has knownNames Texts
 constant Rule = "EndlessRecursion: "
-constant OppLines = ("has number", "from(number Number)", "	OppositeNumber0(1) is -1", "	OppositeNumber0(number)")
-constant Sample = EndlessRecursion(OppLines, "OppositeNumber0", List(Text))
+constant Sample = EndlessRecursion(
+	("has number", "from(number Number)", "	OppositeNumber0(1) is -1", "	OppositeNumber0(number)"),
+	"OppositeNumber0",
+	List(Text)
+)
 constant Direct = EndlessRecursion(("Go(x Number) Number", "	Go(x)"), "Demo", List(Text))
 constant Mutated = EndlessRecursion(("Go(x Number) Number", "	x = x + 1", "	Go(x)"), "Demo", List(Text))
 constant Constructed = EndlessRecursion(("Demo(x Number) Demo", "	Demo(x)"), "Demo", List(Text) + "Demo")

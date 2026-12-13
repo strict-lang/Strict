@@ -7,11 +7,25 @@ constant Holder = TypeEntry("Strict/Holder", (MemberEntry.LoggerMember, Listed),
 constant FirstCall = InstructionEntry.Invoke(1, ("Strict/Holder", "First", "Strict/Number"), List(Number), 0)
 constant HeadMethod = MethodEntry("Head", List(MemberEntry), "Strict/Number", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "holder"), FirstCall, InstructionEntry.Return(1)))
 constant Outer = TypeEntry("Strict/Outer", List(MemberEntry) + MemberEntry("holder", "Strict/Holder", List(InstructionEntry), false), List(MethodEntry) + HeadMethod)
-constant OddMethods = (MethodEntry(NumbersMethod, parameters = Listed), MethodEntry(FirstMethod, instructions = InstructionEntry.Return(0)), MethodEntry(FirstMethod, instructions = FirstMethod.instructions + InstructionEntry.Return(1)))
-constant Odd = TypeEntry(Holder.Name, Holder.members + MemberEntry.SevenMember, OddMethods)
 constant Unset = VmValue.OfError("MemberNeedsInstance")
 constant Loading = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "holder")
-constant Getting = Accessor(Machine((Holder, Outer, Odd)))
+constant Getting = Accessor(
+	Machine(
+		(
+			Holder,
+			Outer,
+			TypeEntry(
+				Holder.Name,
+				Holder.members + MemberEntry.SevenMember,
+				(
+					MethodEntry(NumbersMethod, parameters = Listed),
+					MethodEntry(FirstMethod, instructions = InstructionEntry.Return(0)),
+					MethodEntry(FirstMethod, instructions = FirstMethod.instructions + InstructionEntry.Return(1))
+				)
+			)
+		)
+	)
+)
 constant FirstResolved = Resolver(Getting.machine.types).Target(FirstCall)
 constant Held = VmValue("Strict/Holder", 0, "", (VmValue.None, VmValue.OfList(VmValue.OfNumber(3), VmValue.OfNumber(5))))
 Mark(target Numbers, count Number) Numbers

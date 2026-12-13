@@ -1,11 +1,8 @@
 has pattern Text
 constant InvalidPattern = Error
-constant Digits = (48, 57)
-constant Words = (48, 57, 65, 90, 95, 95, 97, 122)
-constant Spaces = (9, 13, 32, 32)
 constant Quantifiers = ("*", "+", "?")
 constant Escapes = ("d", "w", "s")
-constant EscapeRanges = (Digits, Words, Spaces)
+constant EscapeRanges = ((48, 57), (48, 57, 65, 90, 95, 95, 97, 122), (9, 13, 32, 32))
 constant Controls = ("t", "n", "r")
 constant ControlCodes = (9, 10, 13)
 constant NotA = PatternParser("[^a]").Class(1, 0).steps(0)

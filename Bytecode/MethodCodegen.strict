@@ -20,10 +20,26 @@ constant Letter = BodyParser("Letter Text", "\tx(0)").Block(1, 1)
 constant Texted = Scope(List(Text) + "x", List(Text) + "Text")
 constant Discarding = BodyParser("Letter Text", "	if x.Length > 1", "		x(0)", "	x(1)").Block(1, 1)
 constant Listed = Scope(List(Text) + "values", List(Text) + "Numbers")
-constant PackMethods = (NoScope, Scope(List(Text) + "+", List(Text) + "Box"), Scope(List(Text) + "+", List(Text) + "Sums"), NoScope)
-constant PackMembers = (Listed, Scope(List(Text) + "count", List(Text) + "Number"), Listed, Scope(List(Text) + "characters", List(Text) + "Characters"))
-constant PackTypes = KnownTypes(("Pack", "Box", "Sums", "Text"), PackMembers, PackMethods, LoopCodegen.Unscoped + NoScope)
-constant Packing = MethodCodegen(ValueCodegen(TypeInference(PackTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Packing = MethodCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				("Pack", "Box", "Sums", "Text"),
+				(
+					Listed,
+					Scope(List(Text) + "count", List(Text) + "Number"),
+					Listed,
+					Scope(List(Text) + "characters", List(Text) + "Characters")
+				),
+				(NoScope, Scope(List(Text) + "+", List(Text) + "Box"), Scope(List(Text) + "+", List(Text) + "Sums"), NoScope),
+				LoopCodegen.Unscoped + NoScope
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant PackLoops = LoopCodegen(Packing)
 constant Doubled = LoopCodegen.DoubledBody
 constant Packed = BodyParser("Packed Pack", "\t(1, 2)").Block(1, 1)

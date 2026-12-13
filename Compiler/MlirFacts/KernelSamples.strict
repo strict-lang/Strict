@@ -28,8 +28,20 @@ constant NewShape = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/
 constant Area = InstructionEntry.Invoke(2, ("Strict/Shape", "Area", "Strict/Number"), List(Number), 1)
 constant AreaShape = TypeEntry("Strict/Shape", EmitFunction.Shape.members, List(MethodEntry) + MethodEntry("Area", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 2), InstructionEntry.Return(0))))
 constant Shapes = EmitFunction(List(TypeEntry) + AreaShape, AreaShape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 3), NewShape, Area, InstructionEntry.PrintValue("Hi ", 0, false))))
-constant CopyInstructions = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"), InstructionEntry.Return(0))
-constant Copying = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", CopyInstructions))
+constant Copying = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(
+			InstructionEntry.LoadNumber(0, 7),
+			InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"),
+			InstructionEntry.Return(0)
+		)
+	)
+)
 constant Words = MemberEntry("words", "Strict/List(Text)", List(InstructionEntry), false)
 constant Constraint = "ConstraintNotMet: numbers with Length is 2 is false for "
 constant Validating = MethodEntry("Validated", List(MemberEntry), "Strict/Math/Pairing", (InstructionEntry.LoadText(0, Constraint), InstructionEntry.Return(0)))

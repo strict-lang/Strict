@@ -14,11 +14,26 @@ constant Counting = MethodEntry("Counted", List(MemberEntry), "Strict/List(Numbe
 constant SixteenMember = MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false, 32, 16)
 constant CountCall = InstructionEntry.Invoke(0, ("Strict/Sized", "Counted", "Strict/List(Number)"), List(Number), -1)
 constant FromCall = InstructionEntry.Invoke(1, ("Strict/Sized", "from", "Strict/Sized", "numbers"), 0, -1)
-constant SizedCheck = InstructionEntry.Invoke(2, ("Strict/Sized", "Validated", "Strict/Sized"), List(Number), 1)
-constant Sizing = MethodEntry("Sized", List(MemberEntry), "Strict/Sized", (CountCall, FromCall, SizedCheck))
-constant NumbersRead = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers")
-constant SizedValidated = MethodEntry("Validated", List(MemberEntry), "Strict/Sized", (NumbersRead, InstructionEntry.Return(0)))
-constant Sized = TypeEntry("Strict/Sized", List(MemberEntry) + SixteenMember, (SizedValidated, Counting, Sizing))
+constant Sizing = MethodEntry(
+	"Sized",
+	List(MemberEntry),
+	"Strict/Sized",
+	(CountCall, FromCall, InstructionEntry.Invoke(2, ("Strict/Sized", "Validated", "Strict/Sized"), List(Number), 1))
+)
+constant Sized = TypeEntry(
+	"Strict/Sized",
+	List(MemberEntry) + SixteenMember,
+	(
+		MethodEntry(
+			"Validated",
+			List(MemberEntry),
+			"Strict/Sized",
+			(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Return(0))
+		),
+		Counting,
+		Sizing
+	)
+)
 constant Sizes = Validated(EmitFunction(List(TypeEntry) + Sized, Sized, Sizing), 2)
 constant Emptied = Validated(EmitFunction(List(TypeEntry) + Sized, Sized, MethodEntry("E", List(MemberEntry), "None", List(InstructionEntry))), 0)
 IsKnown Boolean

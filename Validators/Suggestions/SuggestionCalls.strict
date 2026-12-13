@@ -14,10 +14,57 @@ constant Flagging = SuggestionCalls("Count", Checking.header, Mixing.values, Kno
 constant Texting = SuggestionCalls("A", HeaderTokens(Tokenizer("Add(a Number) Text").Tokens), Adding.values, Plus)
 constant Many = "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70".Split(" ")
 constant None = KnownTypes.NoMembers
-constant BoxMethods = Scope(("Grow", "Merge", "Shift", "Slide", "Plain", "+", "-"), ("Box", "Box", "Box", "Box", "Box", "Box", "Box"))
-constant CallNames = ("Grow", "Grow types", "Grow required", "Merge", "Merge types", "Merge required", "Shift", "Shift types", "Shift required", "Slide", "Slide types", "Slide required", "+", "+ types", "-", "- types")
-constant CallTypes = ("by", "Number", "1", "other", "Box", "1", "by,extra", "Number,Text", "1", "by,extra", "Number,Text", "0", "other", "Number", "first,second", "Number,Number")
-constant Boxes = KnownTypes(("Box", "Text", "List"), (Scope("size", "Number"), None, None), (BoxMethods, None, Scope("Length", "Number")), (Scope(CallNames, CallTypes), None, Scope("Length", "")))
+constant Boxes = KnownTypes(
+	("Box", "Text", "List"),
+	(Scope("size", "Number"), None, None),
+	(
+		Scope(("Grow", "Merge", "Shift", "Slide", "Plain", "+", "-"), ("Box", "Box", "Box", "Box", "Box", "Box", "Box")),
+		None,
+		Scope("Length", "Number")
+	),
+	(
+		Scope(
+			(
+				"Grow",
+				"Grow types",
+				"Grow required",
+				"Merge",
+				"Merge types",
+				"Merge required",
+				"Shift",
+				"Shift types",
+				"Shift required",
+				"Slide",
+				"Slide types",
+				"Slide required",
+				"+",
+				"+ types",
+				"-",
+				"- types"
+			),
+			(
+				"by",
+				"Number",
+				"1",
+				"other",
+				"Box",
+				"1",
+				"by,extra",
+				"Number,Text",
+				"1",
+				"by,extra",
+				"Number,Text",
+				"0",
+				"other",
+				"Number",
+				"first,second",
+				"Number,Number"
+			)
+		),
+		None,
+		Scope("Length", "")
+	)
+)
 constant Grows = HeaderTokens(Tokenizer("Grow(count Number) Box").Tokens)
 constant Stored = Scope(("count", "box"), ("Number", "Box"))
 constant Boxing = SuggestionCalls("Other", HeaderTokens(Tokenizer("Made(count Number) Box").Tokens), Stored, Boxes)

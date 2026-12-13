@@ -1,6 +1,16 @@
 has methods MethodCodegen
-constant PairTypes = KnownTypes("Pair", Scope(("x", "y"), ("Number", "Number")), Scope("+", "Pair"), KnownTypes.NoMembers)
-constant Paired = TypeSums(MethodCodegen(ValueCodegen(TypeInference(PairTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain)))
+constant Paired = TypeSums(
+	MethodCodegen(
+		ValueCodegen(
+			TypeInference(
+				KnownTypes("Pair", Scope(("x", "y"), ("Number", "Number")), Scope("+", "Pair"), KnownTypes.NoMembers),
+				CallTarget.NoScopes
+			),
+			KnownTypes.NoMembers,
+			CallTarget.Plain
+		)
+	)
+)
 constant Pairs = CodeBlock.Empty.Declare("forResult", "Pair").Declare("forValue", "Pair").Load(InstructionEntry.LoadNumber(0, 1))
 Start(block CodeBlock, type Text) CodeBlock
 	Paired.Start(CodeBlock.Empty, "Pair").instructions(0) is InstructionEntry.LoadNumber(0, 0)

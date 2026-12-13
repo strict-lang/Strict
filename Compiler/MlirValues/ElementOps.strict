@@ -6,8 +6,14 @@ constant Reading = InstructionEntry(InstructionType.IndexCall, "items", (1, 0))
 constant Moving = (InstructionEntry.LoadNumber(0, 0), Reading, Remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
 constant KeptRead = (InstructionEntry.LoadNumber(0, 0), Reading, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "kept"))
 constant Keeping = KeptRead + (Remaking, InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "items(0)"), InstructionEntry.Return(2))
-constant Returning = Moving.Slice(0, 4) + Reading + InstructionEntry.Return(1)
-constant Later = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Later", List(MemberEntry) + Items, "None", Returning)), 2)
+constant Later = ElementOps(
+	EmitFunction(
+		(Destined.Maker, FlatSlots.Summing),
+		Destined.Maker,
+		MethodEntry("Later", List(MemberEntry) + Items, "None", Moving.Slice(0, 4) + Reading + InstructionEntry.Return(1))
+	),
+	2
+)
 constant Moved = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Moved", List(MemberEntry) + Items, "None", Moving)), 2)
 constant Kept = ElementOps(EmitFunction((Destined.Maker, FlatSlots.Summing), Destined.Maker, MethodEntry("Kept", List(MemberEntry) + Items, "None", Keeping)), 3)
 Destine(entry InstructionEntry, next InstructionEntry, compiled Texts) Texts

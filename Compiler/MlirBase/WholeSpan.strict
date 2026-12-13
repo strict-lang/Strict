@@ -13,8 +13,14 @@ constant Quads = WholeSpan(EmitFunction(List(TypeEntry) + EmitFunction.Shape, Em
 constant Halving = WholeSpan(WholeTypes.Halving.function, 1)
 constant HalfCount = (InstructionEntry.LoadNumber(0, 2), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "count"), InstructionEntry.Binary(InstructionType.Divide, (1, 0, 2)))
 constant Incremented = (InstructionEntry.LoadNumber(3, 1), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Return(4))
-constant Split = HalfCount + Incremented
-constant Splits = WholeSpan(EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Split", CountParameters, "Strict/Number", Split)), 2)
+constant Splits = WholeSpan(
+	EmitFunction(
+		List(TypeEntry) + EmitFunction.Shape,
+		EmitFunction.Shape,
+		MethodEntry("Split", CountParameters, "Strict/Number", HalfCount + Incremented)
+	),
+	2
+)
 constant Scaling = CountLooped + Operands + InstructionEntry.Binary(InstructionType.Multiply, (2, 3, 10)) + SumAdded.Slice(1, 2) + SumReturned
 constant Scaled = WholeSpan(EmitFunction(Quads.function, method = MethodEntry(Quads.function.method, instructions = Scaling)), 4)
 constant Tripled = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 11, "sum"), InstructionEntry.Binary(InstructionType.Multiply, (11, 3, 12)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 12, "sum"))

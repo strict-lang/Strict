@@ -12,8 +12,21 @@ constant Building = Instances(Boxer, 3)
 constant Weight = Boxed.members.Last
 constant Reading = Boxing.instructions(5)
 constant WrapCall = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "size"), Structs.Calling)
-constant Wrapping = MethodEntry("Wrapped", List(MemberEntry) + StepFacts.Sizing, "Strict/Outer", WrapCall + (InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1), InstructionEntry.Return(2)))
-constant Wrapper = Embedded(EmitFunction(List(TypeEntry) + StepFacts.Maker + Instances.Outer, Instances.Outer, Wrapping))
+constant Wrapper = Embedded(
+	EmitFunction(
+		List(TypeEntry) + StepFacts.Maker + Instances.Outer,
+		Instances.Outer,
+		MethodEntry(
+			"Wrapped",
+			List(MemberEntry) + StepFacts.Sizing,
+			"Strict/Outer",
+			WrapCall + (
+				InstructionEntry.Invoke(2, ("Strict/Outer", "from", "Strict/Outer", "shape", "size"), (1, 0), -1),
+				InstructionEntry.Return(2)
+			)
+		)
+	)
+)
 constant Stacking = Structs(Wrapper.function, 1)
 constant Initializing = Layout(EmitFunction(Boxer.types, Boxed, MethodEntry("from", List(MemberEntry), "Strict/Boxed", (InstructionEntry.LoadNumber(0, 1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "weight")))))
 IsNumbers(typeName Text) Boolean

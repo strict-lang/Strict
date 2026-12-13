@@ -17,8 +17,16 @@ constant Gathered = BatchEmit(EmitFunction(Paired.function, method = MethodEntry
 constant Single = DeviceEmit(LoopSamples.SinglePaired, 2)
 constant TripledProducts = (InstructionEntry(InstructionType.IndexCall, "input", (7, 1, -1)), InstructionEntry.Binary(InstructionType.Multiply, (2, 5, 6)), InstructionEntry.Binary(InstructionType.Add, (6, 7, 8)))
 constant TripledWrite = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 8, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 10))
-constant TripledInstructions = PairedMethod.instructions.Slice(0, 8) + TripledProducts + TripledWrite
-constant Tripled = BatchEmit(EmitFunction(Paired.function, method = MethodEntry(Paired.function.method, instructions = TripledInstructions)), 2)
+constant Tripled = BatchEmit(
+	EmitFunction(
+		Paired.function,
+		method = MethodEntry(
+			Paired.function.method,
+			instructions = PairedMethod.instructions.Slice(0, 8) + TripledProducts + TripledWrite
+		)
+	),
+	2
+)
 constant BatchRange = ("    %batchZero = arith.constant 0 : i64", "    %batchFirst = arith.muli %global, %batchSize : i64", "    %batchLeft = arith.subi %count, %batchFirst : i64")
 constant BatchLanes = ("    %batchActive = arith.minui %batchLeft, %batchSize : i64", "    %lanes = arith.constant 1 : i64", "    %lane = arith.constant 0 : i64")
 constant Setup = BatchRange + BatchLanes + ("    %inside = arith.cmpi ult, %batchFirst, %count : i64", "    cf.cond_br %inside, ^loadStart, ^exit")

@@ -7,8 +7,21 @@ constant NoNode = Node("Identifier", "x")
 constant Characters = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("Character", KnownTypes.NoMembers, Scope("+", "Text"), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant Texts = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("Text", KnownTypes.NoMembers, Scope(("+", "<"), ("Text", "Boolean")), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
 constant Lists = OperatorCodegen(ValueCodegen(TypeInference(KnownTypes("List", KnownTypes.NoMembers, Scope(("+", "<"), ("List", "Boolean")), KnownTypes.NoMembers), CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
-constant HashTypes = KnownTypes("Hash", Scope("number", "Number"), KnownTypes.NoMembers, Scope(("from", "from types"), ("generic", "Generic")))
-constant Hashes = OperatorCodegen(ValueCodegen(TypeInference(HashTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget.Plain))
+constant Hashes = OperatorCodegen(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				"Hash",
+				Scope("number", "Number"),
+				KnownTypes.NoMembers,
+				Scope(("from", "from types"), ("generic", "Generic"))
+			),
+			CallTarget.NoScopes
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	)
+)
 constant InOnes = Node("Binary", "is in", (One, ValueCodegen.Ones))
 constant NotInOnes = Node("Binary", "is not in", InOnes.children)
 constant Choose = Node("Binary", "else", (Node("Binary", "then", (NoNode, One)), One))

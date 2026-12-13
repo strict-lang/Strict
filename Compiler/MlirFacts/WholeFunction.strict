@@ -3,7 +3,6 @@ constant Greens = KernelSamples.Greens
 constant Lanes = KernelSamples.Lanes
 constant Made = KernelSamples.Made
 constant Operators = KernelSamples.Operators
-constant Rgb = KernelSamples.Rgb
 constant Row = WholeFunction(KernelSamples.Row)
 constant Halving = WholeFunction(WholeTypes.Halving.function)
 constant Empty = WholeFunction(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Empty", List(MemberEntry), "Strict/Number", List(InstructionEntry))))
@@ -15,10 +14,32 @@ constant SumStored = (InstructionEntry.Binary(InstructionType.Add, (4, 7, 8)), I
 constant PairsEnded = (InstructionEntry.Jump(InstructionType.LoopEnd, 7), InstructionEntry.Jump(InstructionType.LoopEnd, 11), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 9, "sum"), InstructionEntry.Return(9))
 constant Pairing = OuterLoop + InnerLoop + SumLoads + Multiplied + SumStored + PairsEnded
 constant Nesting = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Pairs", List(MemberEntry), "Strict/Number", Pairing))
-constant Painted = EmitFunction(Lanes.types, Rgb, MethodEntry("Painted", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/Rgb", List(InstructionEntry)))
-constant NestedType = TypeEntry("Strict/Nested", List(MemberEntry) + MemberEntry("position", "Strict/Text", List(InstructionEntry), false), List(MethodEntry))
-constant PositionRead = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "position"), InstructionEntry.Return(0))
-constant Nested = WholeFunction(EmitFunction(List(TypeEntry), NestedType, MethodEntry("Read", List(MemberEntry), "Strict/Number", PositionRead)))
+constant Painted = EmitFunction(
+	Lanes.types,
+	KernelSamples.Rgb,
+	MethodEntry(
+		"Painted",
+		List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false),
+		"Strict/Rgb",
+		List(InstructionEntry)
+	)
+)
+constant Nested = WholeFunction(
+	EmitFunction(
+		List(TypeEntry),
+		TypeEntry(
+			"Strict/Nested",
+			List(MemberEntry) + MemberEntry("position", "Strict/Text", List(InstructionEntry), false),
+			List(MethodEntry)
+		),
+		MethodEntry(
+			"Read",
+			List(MemberEntry),
+			"Strict/Number",
+			(InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "position"), InstructionEntry.Return(0))
+		)
+	)
+)
 constant Accesses = (InstructionType.FieldLoad, InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.StoreConstantToVariable, InstructionType.StoreRegisterToVariable, InstructionType.IndexCall)
 constant Arithmetic = Operators + InstructionType.Modulo
 constant Comparisons = (InstructionType.Equal, InstructionType.NotEqual, InstructionType.LessThan, InstructionType.GreaterThan)
@@ -26,9 +47,19 @@ constant Flow = (InstructionType.Invoke, InstructionType.Return, InstructionType
 constant Jumps = (InstructionType.JumpEnd, InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.CheckError)
 constant Allowed = Accesses + Arithmetic + Comparisons + Flow + Jumps
 constant Validating = InstructionEntry.Invoke(3, ("Strict/Byte", "Validated", "Strict/Byte", "number"), List(Number) + 2, -1)
-constant Divisor = List(MemberEntry) + MemberEntry("divisor", "Strict/Number", List(InstructionEntry), false)
 constant Remainder = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "divisor"), InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2)), InstructionEntry.Return(2))
-constant Remaining = WholeFunction(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Remaining", Divisor, "Strict/Number", Remainder)))
+constant Remaining = WholeFunction(
+	EmitFunction(
+		List(TypeEntry),
+		EmitFunction.Shape,
+		MethodEntry(
+			"Remaining",
+			List(MemberEntry) + MemberEntry("divisor", "Strict/Number", List(InstructionEntry), false),
+			"Strict/Number",
+			Remainder
+		)
+	)
+)
 constant Sevenths = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 7) + Remainder.Slice(2, 2))))
 constant Zeroed = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 0) + Remainder.Slice(2, 2))))
 Symbol Text

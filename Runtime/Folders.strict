@@ -12,15 +12,8 @@ TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFul
 	files = Gather(folder, isRecursive, listed)
 	if files.Length is 0
 		logger.Log("NoFilesToTest: " + folder + " has no .strict file")
-	pending = Pending(files, isMutating, isFull)
-	mutable failed = files.Length is 0 then 1 else 0
-	if pending.Length > 1 and (isMutating or isFull)
-		failed = RunFolders(Commands("test", pending, root, isMutating, isFull))
-	else if pending.Length > 0
-		single = Execute(isFull then "*" else "", isMutating = isMutating)
-		isOne = isMutating or isFull
-		failed = isOne then single.Failures(pending, pending, root, false).code else Verify(pending, root, listed is "")
-	failed + Replay(files - pending, isMutating, isFull)
+	serve = FolderServe(Execute("", isRecursive, isMutating, isFull = isFull, listed = listed))
+	serve.Rerun(files, Pending(files, isMutating, isFull), root)
 Replay(cached Texts, isMutating Boolean, isFull = false) Number slow
 	logger.Capture(true) is ""
 	Folders.Replay(List(Text) + "Examples/Sum.strict", false) is 0
@@ -51,20 +44,23 @@ Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	Folders.Pending((PendingPath, NamedFiles.UsingProject.source), false) is (NamedFiles.UsingProject.source)
 	listed = files.Length <= 1 then NamedFiles.None else NamedFiles.Project(files)
 	named = files.Length is 1 then NamedFiles.None else listed.Stamped(files)
+	changed = Changes(files, named)
 	for files
-		if IsChanged(value, named) or isMutating and MutationCache(value, isFull).IsCurrent is false
+		if changed(index) or isMutating and MutationCache(value, isFull).IsCurrent is false
 			value
 Normalize(files Texts) Texts
 	Folders.Normalize(("Math/Size.strict", "./A.strict")) is ("./Math/Size.strict", "./A.strict")
 	for files
 		FileCompiler.Normalize(value)
-IsChanged(path Text, named = NamedFiles.None) Boolean slow
-	Folders.IsChanged("Missing.strict")
-	cache = BinaryFile(FileCompiler.Normalize(path))
-	entries = cache.Head(File(cache.Path).ReadBytes)
-	isTested = cache.IsCurrent(entries, named.stamps) and BinaryLinks(cache).IsTested(entries)
-	isListed = named.IsListed(cache, entries)
-	Execute.IsEdited(path) or isTested is false or isListed is false
+Changes(paths Texts, named = NamedFiles.None) List(Boolean) slow
+	Folders.Changes(List(Text) + "Missing.strict") is (true)
+	PendingFile.Save(PendingBytes) is not Error
+	Folders.Changes(("Missing.strict", PendingPath)) is (true, false)
+	for paths
+		cache = BinaryFile(FileCompiler.Normalize(value))
+		entries = cache.Head(File(cache.Path).ReadBytes)
+		isTested = cache.IsCurrent(entries, named.stamps) and BinaryLinks(cache).IsTested(entries)
+		Execute.IsEdited(value) or isTested is false or named.IsListed(cache, entries) is false
 Nightly(folder Text, root Text) Number slow
 	Folders.Nightly("Missing", ".") is 0
 	RunFolders(Commands("test", Execute("*").Stale(SourceFiles.Plain.Folder(folder)), root, false, false, true))

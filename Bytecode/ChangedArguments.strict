@@ -1,10 +1,25 @@
 has values ValueCodegen
 has method Text
 constant Store = InstructionType.StoreRegisterToVariable
-constant PainterMethods = (Scope(List(Text) + "Next", List(Text) + "Number"), Scope(List(Text) + "Paint", List(Text) + "Number"))
-constant PainterParameters = (Scope(("Next", "Next changes"), ("", "changes")), Scope(("Paint", "Paint types"), ("count,ticker", "Number,Ticker")))
-constant Painters = KnownTypes(("Ticker", "Painter"), (Scope(List(Text) + "count", List(Text) + "Number"), KnownTypes.NoMembers), PainterMethods, PainterParameters)
-constant Painting = ChangedArguments(ValueCodegen(TypeInference(Painters, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget.Plain), "Paint")
+constant Painting = ChangedArguments(
+	ValueCodegen(
+		TypeInference(
+			KnownTypes(
+				("Ticker", "Painter"),
+				(Scope(List(Text) + "count", List(Text) + "Number"), KnownTypes.NoMembers),
+				(Scope(List(Text) + "Next", List(Text) + "Number"), Scope(List(Text) + "Paint", List(Text) + "Number")),
+				(
+					Scope(("Next", "Next changes"), ("", "changes")),
+					Scope(("Paint", "Paint types"), ("count,ticker", "Number,Ticker"))
+				)
+			),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers)
+		),
+		KnownTypes.NoMembers,
+		CallTarget.Plain
+	),
+	"Paint"
+)
 constant Paint = Node("Member", "Paint", (Node("Identifier", "painter"), ValueCodegen.One, Node("Identifier", "ticker")))
 constant Holding = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker").Declare("ticker mutable", "mutable")
 constant Immutable = CodeBlock.Empty.Declare("painter", "Painter").Declare("ticker", "Ticker")

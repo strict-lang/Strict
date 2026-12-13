@@ -3,12 +3,9 @@ has IsDone Boolean = false
 constant Limit = 16
 constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")
-constant Third = Answer(0, Answer.Known, "C")
-constant Fourth = Answer(0, Answer.Known, "D")
-constant Fifth = Answer(0, Answer.Known, "E")
 constant KeptA = Answer(First, folder = ".|./A.strict|")
 constant KeptX = Answer(Second, folder = "A|./X.strict|")
-constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Third).Keep("D", Fourth).Keep("A", First).Keep("E", Fifth)
+constant Five = AnswerCache.Keep("A", First).Keep("B", Second).Keep("C", Answer(0, Answer.Known, "C")).Keep("D", Answer(0, Answer.Known, "D")).Keep("A", First).Keep("E", Answer(0, Answer.Known, "E"))
 constant Overflow = Filled(Limit)
 constant DepKnown = Dictionary(("Strict/Text:", TypeEntry.CharacterEntry))
 constant Single = List(TypeEntry) + TypeEntry.CharacterEntry

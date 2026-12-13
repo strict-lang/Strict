@@ -6,14 +6,19 @@ constant Doubles = MethodEntry("Doubled", List(MemberEntry) + MemberEntry("numbe
 constant Names = MethodEntry("Named", List(MemberEntry) + MemberEntry("name", "Strict/Text", List(InstructionEntry), false), "Strict/Number", List(InstructionEntry))
 constant Namer = EmitFunction(List(TypeEntry), TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Names), Names)
 constant Doubler = EmitFunction(List(TypeEntry), TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Doubles), Doubles)
-constant Next = ForeignMethod.Next
 constant Counter = ForeignMethod.Counter
-constant Counting = EmitFunction(List(TypeEntry), Counter, Next)
-constant Splits = MethodEntry("Split", Doubles.parameters, "Strict/List(Numbers)", List(InstructionEntry))
-constant Splitter = EmitFunction(List(TypeEntry), Doubler.type, Splits)
+constant Counting = EmitFunction(List(TypeEntry), Counter, ForeignMethod.Next)
+constant Splitter = EmitFunction(
+	List(TypeEntry),
+	Doubler.type,
+	MethodEntry("Split", Doubles.parameters, "Strict/List(Numbers)", List(InstructionEntry))
+)
 constant Started = ForeignMethod.Started
-constant Closed = MethodEntry("Close", List(MemberEntry), "None", List(InstructionEntry))
-constant Closing = EmitFunction(List(TypeEntry), Adder.type, Closed)
+constant Closing = EmitFunction(
+	List(TypeEntry),
+	Adder.type,
+	MethodEntry("Close", List(MemberEntry), "None", List(InstructionEntry))
+)
 constant Guard = ("    %empty = arith.cmpf oeq, %p0, %zero : f64", "    cf.cond_br %empty, ^none, ^load", "  ^load:")
 constant Address = "    %address = func.call @strict_ptr(%p0) : (f64) -> !llvm.ptr"
 constant Loaded = "    %kind = llvm.load %address : !llvm.ptr -> f64"

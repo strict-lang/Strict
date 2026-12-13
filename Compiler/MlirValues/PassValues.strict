@@ -4,8 +4,18 @@ constant IndexLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.
 constant WrappedIndex = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "offset"), InstructionEntry.Binary(InstructionType.Modulo, (1, 2, 3)))
 constant DividedRead = (InstructionEntry(InstructionType.IndexCall, "numbers", (4, 3, -1)), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "value"), InstructionEntry.Binary(InstructionType.Divide, (4, 2, 6)))
 constant DividedWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 6, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 8))
-constant Wrapping = IndexLoop + WrappedIndex + DividedRead + DividedWritten
-constant Wrapped = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Wrapped", (StepFacts.Items, LoopSamples.Offset), "Strict/List(Number)", Wrapping), Float = "f32", Guarded = 2)
+constant Wrapped = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Wrapped",
+		(StepFacts.Items, LoopSamples.Offset),
+		"Strict/List(Number)",
+		IndexLoop + WrappedIndex + DividedRead + DividedWritten
+	),
+	Float = "f32",
+	Guarded = 2
+)
 constant Wraps = PassValues(Wrapped, 5)
 constant Doubled = PassValues(EmitFunction(Wrapped, Float = "f64"), 2)
 constant DivisorChecks = ("    %qe = llvm.load %v_offset_e : !llvm.ptr -> i64", "    %qm = arith.cmpi eq, %b, %qe : i64", "    %qk = arith.constant 4294967296 : i64", "    %ql = arith.cmpi ult, %a, %qk : i64")

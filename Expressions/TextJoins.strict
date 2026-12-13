@@ -10,10 +10,25 @@ constant None = KnownTypes.NoMembers
 constant Arithmetic = "MethodNotFound: Character.*, a Character has no arithmetic, write c.number * 2"
 constant Coded = "ArgumentTypeMismatch: Number.+ got a Character, write c.number"
 constant Both = Scope(("iterator", "elements"), ("Iterator", "Generics"))
-constant Holding = (Scope(("number", "name"), ("Number", "Text")), Scope("number", "Number"), None, Scope(("name", "line"), ("Text", "Number")), Scope(("number", "name"), ("Number", "Text")), Both, Both)
-constant Adding = (None, None, Scope("+", "Number"), None, Scope("+", "Money"), None, None)
-constant Added = (None, None, Scope("+", "other"), None, Scope("+", "other"), None, None)
-constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error", "Money", "List", "Text"), Holding, Adding, Added), List(Scope)))
+constant Split = TextJoins(
+	TypeInference(
+		KnownTypes(
+			("Letter", "Count", "Number", "Error", "Money", "List", "Text"),
+			(
+				Scope(("number", "name"), ("Number", "Text")),
+				Scope("number", "Number"),
+				None,
+				Scope(("name", "line"), ("Text", "Number")),
+				Scope(("number", "name"), ("Number", "Text")),
+				Both,
+				Both
+			),
+			(None, None, Scope("+", "Number"), None, Scope("+", "Money"), None, None),
+			(None, None, Scope("+", "other"), None, Scope("+", "other"), None, None)
+		),
+		List(Scope)
+	)
+)
 constant Lettered = Scope(("letter", "count", "error", "number", "money"), ("Letter", "Count", "Error", "Number", "Money"))
 constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter")
 constant Absorbed = "OperatorMustAbsorbNegation: 2 + -1, write 2 - 1"

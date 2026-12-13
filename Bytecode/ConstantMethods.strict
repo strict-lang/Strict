@@ -1,17 +1,52 @@
 has inference TypeInference
 has isOptimizing Boolean = true
-constant Known = KnownTypes("Count", KnownTypes.CountMembers, Scope(("Increment", "Twice", "Started"), ("Count", "Count", "Count")), KnownTypes.CountParameters)
-constant ConstantNames = ("Started", "Alias", "Plain", "Rows", "Tally", "Row", "Both", "Sum", "Paired", "Named", "Self", "Ring", "Round")
-constant ConstantValues = ("Count(1).Twice", "Count.Started", "Count(1)", "(1, 2) + (3)", "1 + 2", "(1, 2)", "Row + Row", "Tally + Tally", "Pair(Count(1), Count(-2))", "Pair(Count(1), Label(\"a\"))", "Self", "Round + Round", "Ring + 1")
-constant Growing = ConstantMethods(TypeInference(Known, (Scope(ConstantNames, ConstantValues), TypeInference.NoShape)))
+constant Growing = ConstantMethods(
+	TypeInference(
+		KnownTypes(
+			"Count",
+			KnownTypes.CountMembers,
+			Scope(("Increment", "Twice", "Started"), ("Count", "Count", "Count")),
+			KnownTypes.CountParameters
+		),
+		(
+			Scope(
+				("Started", "Alias", "Plain", "Rows", "Tally", "Row", "Both", "Sum", "Paired", "Named", "Self", "Ring", "Round"),
+				(
+					"Count(1).Twice",
+					"Count.Started",
+					"Count(1)",
+					"(1, 2) + (3)",
+					"1 + 2",
+					"(1, 2)",
+					"Row + Row",
+					"Tally + Tally",
+					"Pair(Count(1), Count(-2))",
+					"Pair(Count(1), Label(\"a\"))",
+					"Self",
+					"Round + Round",
+					"Ring + 1"
+				)
+			),
+			TypeInference.NoShape
+		)
+	)
+)
 constant Counting = TypeCodegen("Strict/Count", ("has number", "constant Started = Count(1).Twice", "Twice Count", "\tCount(number * 2)"), Growing.inference, List(Text))
 constant Unoptimized = ConstantMethods(Growing.inference, false)
 constant Value = Node("Number", "1")
 constant Lettered = TypeCodegen("Strict/Count", ("has number", "constant Started", "Twice Count", "mutable Started = Count(1)"), Growing.inference, List(Text))
-constant BuiltKnown = KnownTypes("Built", Scope, Scope(("from", "One"), ("Built", "Built")), Scope)
-constant BuiltConstants = ConstantMethods(TypeInference(BuiltKnown, (Scope("One", "Built(\"a\")"), TypeInference.NoShape)))
-constant BuiltLines = ("has text", "constant One = Built(\"a\")", "from(value Text)", "\tmutable local = value", "\ttext = local")
-constant BuiltCode = TypeCodegen("Strict/Built", BuiltLines, BuiltConstants.inference, List(Text))
+constant BuiltConstants = ConstantMethods(
+	TypeInference(
+		KnownTypes("Built", Scope, Scope(("from", "One"), ("Built", "Built")), Scope),
+		(Scope("One", "Built(\"a\")"), TypeInference.NoShape)
+	)
+)
+constant BuiltCode = TypeCodegen(
+	"Strict/Built",
+	("has text", "constant One = Built(\"a\")", "from(value Text)", "\tmutable local = value", "\ttext = local"),
+	BuiltConstants.inference,
+	List(Text)
+)
 Definition(owner Text, name Text) Node
 	Unoptimized.IsCached("Count", "Plain")
 	Growing.Definition("Count", "Plain").Kind is "Call"

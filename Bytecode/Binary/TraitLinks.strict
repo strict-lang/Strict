@@ -2,13 +2,26 @@ has inference TypeInference
 has folder Text
 constant Checking = KnownTypes(("Checker", "MockCheck"), (KnownTypes.NoMembers, Scope("checker", "Checker")), (Scope("IsChecked", "Boolean"), Scope("IsChecked", "Boolean")), (Scope(" trait", "true"), KnownTypes.NoMembers))
 constant MockEntry = TypeEntry("Strict/A/MockCheck", List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false), List(MethodEntry))
-constant Halves = (Scope(("IsChecked", "IsReady"), ("Boolean", "Boolean")), Scope("IsChecked", "Boolean"))
 constant Unset = (KnownTypes.NoMembers, KnownTypes.NoMembers)
-constant Partial = TraitLinks(TypeInference(KnownTypes(Checking, methods = Halves), Unset), "Strict/A")
+constant Partial = TraitLinks(
+	TypeInference(
+		KnownTypes(
+			Checking,
+			methods = (Scope(("IsChecked", "IsReady"), ("Boolean", "Boolean")), Scope("IsChecked", "Boolean"))
+		),
+		Unset
+	),
+	"Strict/A"
+)
 constant Mocks = List(TypeEntry) + MockEntry
 constant Linking = TraitLinks(TypeInference(Checking, Unset), "Strict/A")
-constant Limits = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Scope("IsChecked", "Boolean"))
-constant Limited = TraitLinks(TypeInference(KnownTypes(Checking, methods = Limits), (Scope("Limit", "3"), KnownTypes.NoMembers)), "Strict/A")
+constant Limited = TraitLinks(
+	TypeInference(
+		KnownTypes(Checking, methods = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Scope("IsChecked", "Boolean"))),
+		(Scope("Limit", "3"), KnownTypes.NoMembers)
+	),
+	"Strict/A"
+)
 constant Local = TraitLinks.Linking.Holders(List(TypeEntry) + TypeEntry("MockCheck", MockEntry.members, List(MethodEntry)))
 Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Implementers(List(Text) + "Strict/A/Checker.IsChecked", Mocks) is ("Strict/A/MockCheck.IsChecked")

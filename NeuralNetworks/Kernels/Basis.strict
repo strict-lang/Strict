@@ -4,8 +4,7 @@ has grouped Boolean = false
 has folded Texts = List(Text)
 has convrot Number = 0
 constant None = Basis(List(Numbers))
-constant Model = Gguf("NeuralNetworks/tinyqwen35basis.gguf", 32)
-constant Tiny = Basis.Loaded(Model)
+constant Tiny = Basis.Loaded(Gguf("NeuralNetworks/tinyqwen35basis.gguf", 32))
 constant Probe = (1, -2, 3, 0.5, 4, 0, -1, 2)
 Loaded(model Gguf) Basis slow
 	Tiny.block is 4

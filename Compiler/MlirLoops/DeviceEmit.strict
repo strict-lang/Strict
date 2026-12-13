@@ -6,8 +6,22 @@ constant Twice = DeviceEmit(StepFacts.Twicing, 0)
 constant Layering = DeviceEmit(GpuLayerSamples.Layering, 2)
 constant Summing = DeviceEmit(EmitFunction(GpuLayerSamples.Layering.types, GpuLayerSamples.Layered, GpuLayerSamples.Summed), 0)
 constant Exact = DeviceEmit(Guards.Shifted, 2)
-constant GateStores = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "gate"), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "gated"))
-constant Gated = DeviceEmit(EmitFunction(Doubling.function.types, StepFacts.Rows, MethodEntry("Run", List(MemberEntry), "None", GateStores)), 0)
+constant Gated = DeviceEmit(
+	EmitFunction(
+		Doubling.function.types,
+		StepFacts.Rows,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "gate"),
+				InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "gated")
+			)
+		)
+	),
+	0
+)
 constant DoublingHeader = "  llvm.func @Rows_Doubled_1_gpu2(" + KernelName.Fixed + ", %results: i64) attributes {nvvm.kernel} {"
 constant Singled = DeviceEmit(EmitFunction(Twice.function, Float = "f32"), 0)
 constant RowLoad = ("    %rowed:3 = func.call @strict_device_row(%source, %at) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)", "    llvm.store %rowed#0, %v_value_d : !llvm.ptr, !llvm.ptr")

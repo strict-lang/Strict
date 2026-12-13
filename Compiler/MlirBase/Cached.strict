@@ -1,6 +1,11 @@
 has function EmitFunction
-constant Seven = MethodEntry("B", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Return(0)))
-constant Kept = Cached(EmitFunction(List(TypeEntry) + TypeEntry.Kept, TypeEntry.Kept, Seven))
+constant Kept = Cached(
+	EmitFunction(
+		List(TypeEntry) + TypeEntry.Kept,
+		TypeEntry.Kept,
+		MethodEntry("B", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Return(0)))
+	)
+)
 constant Global = "  llvm.mlir.global internal @"
 constant Pointer = " : !llvm.ptr"
 constant Address = " = llvm.mlir.addressof @"

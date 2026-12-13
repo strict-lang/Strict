@@ -12,9 +12,22 @@ constant Duration = Parser(Tokenizer("(elapsed < 0 then 0 - elapsed else elapsed
 constant Elapsed = Parser(Tokenizer("Process.Elapsed").Tokens).Parse
 constant Even = TestReports(TestCodegen.Even.types)
 constant Erring = TestReports(TypeCodegen("Strict/Erring", ("Error(number Number) Number", "\tError(2) is 2", "\tnumber"), TypeCodegen.NoTypes, List(Text)))
-constant ProcessMethods = (Scope(List(Text) + "Elapsed", List(Text) + "Number"), Scope(List(Text) + "Process", List(Text) + "Image"))
-constant ProcessTypes = KnownTypes(("Process", "Image"), KnownTypes.NoMemberPair, ProcessMethods, KnownTypes.NoMemberPair)
-constant Processing = TestReports(TypeCodegen("Strict/Image", ("Process(number Number) Image", "	Process(1) is Image", "	Image"), TypeInference(ProcessTypes, KnownTypes.NoMemberPair), List(Text)))
+constant Processing = TestReports(
+	TypeCodegen(
+		"Strict/Image",
+		("Process(number Number) Image", "	Process(1) is Image", "	Image"),
+		TypeInference(
+			KnownTypes(
+				("Process", "Image"),
+				KnownTypes.NoMemberPair,
+				(Scope(List(Text) + "Elapsed", List(Text) + "Number"), Scope(List(Text) + "Process", List(Text) + "Image")),
+				KnownTypes.NoMemberPair
+			),
+			KnownTypes.NoMemberPair
+		),
+		List(Text)
+	)
+)
 constant GotNumber = TestCodegen.Even.Get(TestCodegen.TestedNumber).scope
 constant Plainly = Parser(Tokenizer(ErrorShown + "tested to Text").Tokens).Parse
 constant Either = TestCodegen.Counter.Declare(Showing, "Boolean or Text")

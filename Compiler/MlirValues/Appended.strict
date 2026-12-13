@@ -10,12 +10,25 @@ constant Shape = List(TypeEntry) + EmitFunction.Shape
 constant Returned = MethodEntry("Run", List(MemberEntry), "Strict/Text", Start + Reload + InstructionEntry.Return(4))
 constant Growing = Appended(EmitFunction(Shape, EmitFunction.Shape, Returned), 4)
 constant Aliased = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = Start + Reload + Kept)), 4)
-constant Given = List(MemberEntry) + MemberEntry("text", "Strict/Text", List(InstructionEntry), false)
-constant Seeded = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, parameters = Given)), 4)
+constant Seeded = Appended(
+	EmitFunction(
+		Shape,
+		EmitFunction.Shape,
+		MethodEntry(
+			Returned,
+			parameters = List(MemberEntry) + MemberEntry("text", "Strict/Text", List(InstructionEntry), false)
+		)
+	),
+	4
+)
 constant Taken = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), Stored)
 constant Element = (Piece(0), InstructionEntry.LoadNumber(2, 5))
-constant Listed = Taken + Element + Added + Reload + InstructionEntry.Return(4)
-constant Lists = MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "Strict/List(Number)", Listed)
+constant Lists = MethodEntry(
+	"Run",
+	List(MemberEntry) + StepFacts.Items,
+	"Strict/List(Number)",
+	Taken + Element + Added + Reload + InstructionEntry.Return(4)
+)
 constant Filling = Appended(EmitFunction(Shape, EmitFunction.Shape, Lists), 4)
 constant Holding = TypeEntry("Strict/Holding", List(MemberEntry) + StepFacts.Items, List(MethodEntry))
 constant Holder = Appended(EmitFunction(List(TypeEntry) + Holding, Holding, MethodEntry(Lists, parameters = List(MemberEntry))), 4)

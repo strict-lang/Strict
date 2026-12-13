@@ -1,10 +1,11 @@
 has root Text
 constant Version = 2
 constant SigPath = "obj/output/SigSupply.strict"
-constant SigSupplyEntry = TypeEntry(SubEntry, Name = "App/Other/SigSupply")
 constant SigDepMember = MemberEntry("sig", "Strict/SigSupply", List(InstructionEntry), false)
-constant SigDepEntry = TypeEntry("Strict/Dep", List(MemberEntry) + SigDepMember, List(MethodEntry))
-constant SigEntry = Dictionary(("Strict/Dep:", SigDepEntry), ("Strict/SigSupply:", SigSupplyEntry))
+constant SigEntry = Dictionary(
+	("Strict/Dep:", TypeEntry("Strict/Dep", List(MemberEntry) + SigDepMember, List(MethodEntry))),
+	("Strict/SigSupply:", TypeEntry(SubEntry, Name = "App/Other/SigSupply"))
+)
 constant Sample = LinkCache(".")
 constant SampleFile = "./obj/Test.links"
 constant OldFile = "./obj/OldCompiler.links"

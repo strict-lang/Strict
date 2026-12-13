@@ -1,19 +1,44 @@
 has frame Frame
-constant Loaded = InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 1, 7), 2)
-constant Stored = InstructionEntry(InstructionType.StoreRegisterToVariable, "a", (0, 6), 3)
-constant Looped = InstructionEntry(InstructionType.LoopBegin, List(Text), (6, 0, 0), 4)
-constant Used = InstructionEntry(InstructionType.LoadVariableToRegister, "a", (1, -1), 5)
-constant Lined = TracedFrame(Frame(Frame.Doubling, MethodEntry("Twice", List(MemberEntry), "Strict/Number", (Loaded, Stored, Looped, Used, InstructionEntry.Return(0))), "Strict/Doubler"))
+constant Lined = TracedFrame(
+	Frame(
+		Frame.Doubling,
+		MethodEntry(
+			"Twice",
+			List(MemberEntry),
+			"Strict/Number",
+			(
+				InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 1, 7), 2),
+				InstructionEntry(InstructionType.StoreRegisterToVariable, "a", (0, 6), 3),
+				InstructionEntry(InstructionType.LoopBegin, List(Text), (6, 0, 0), 4),
+				InstructionEntry(InstructionType.LoadVariableToRegister, "a", (1, -1), 5),
+				InstructionEntry.Return(0)
+			)
+		),
+		"Strict/Doubler"
+	)
+)
 constant Reporting = TracedFrame(Frame(Frame.Doubling, MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry)), "Strict/Doubler"))
 constant Pairs = TracedFrame(Frame(Machine.Pairing, Frame.Twice.method, "Strict/Pair"))
 constant Printed = InstructionEntry(InstructionType.Print, "a", List(Number), 4)
 constant Same = TracedFrame(Frame(Frame.Doubling, MethodEntry("Twice", List(MemberEntry), "None", (Printed, Printed, InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number), 3), Printed)), "A"))
-constant Loading = InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 0), 5, 1)
-constant Repeated = InstructionEntry(InstructionType.LoopEnd, List(Text), List(Number) + 2, 4)
-constant Unlined = InstructionEntry(InstructionType.LoopEnd, List(Text), List(Number) + 2)
-constant Checked = InstructionEntry(InstructionType.CheckError, List(Text), (0, 0), 6, 1)
-constant Branched = InstructionEntry(InstructionType.JumpToIdIfFalse, List(Text), (0, 0), 7, 1)
-constant Ending = TracedFrame(Frame(Frame.Doubling, MethodEntry("Twice", List(MemberEntry), "Strict/Number", (Loading, Repeated, Unlined, Checked, Branched)), "Strict/Doubler"))
+constant Ending = TracedFrame(
+	Frame(
+		Frame.Doubling,
+		MethodEntry(
+			"Twice",
+			List(MemberEntry),
+			"Strict/Number",
+			(
+				InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (0, 0), 5, 1),
+				InstructionEntry(InstructionType.LoopEnd, List(Text), List(Number) + 2, 4),
+				InstructionEntry(InstructionType.LoopEnd, List(Text), List(Number) + 2),
+				InstructionEntry(InstructionType.CheckError, List(Text), (0, 0), 6, 1),
+				InstructionEntry(InstructionType.JumpToIdIfFalse, List(Text), (0, 0), 7, 1)
+			)
+		),
+		"Strict/Doubler"
+	)
+)
 constant Sevens = TracedFrame(Frame(Machine(List(TypeEntry) + TypeEntry("Strict/Seven", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry))), Frame.Twice.method, "Strict/Seven"))
 constant Stopped = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.None)
 constant Seven = VmValue.OfNumber(7)

@@ -6,13 +6,11 @@ constant AccountPairs = ("./Ui/Account.strict", "./Frameworks/Account.strict")
 constant Katas = ("./Asking/Kata.strict", "../Ben/Asking/Kata.strict")
 constant LoginShape = TypeShape("Identity Account", "\tAccount.Empty")
 constant UiShape = TypeShape("Path(login GoogleLogin) Text", "\tlogin.Identity.SavePath")
-constant AccountShape = TypeShape("has id Text", "constant Empty = Account(\"\")", "SavePath Text", "\tid")
-constant Sample = FolderTypes(Accounts, (UiShape, LoginShape, AccountShape)).Repeating
+constant Sample = FolderTypes(Accounts, (UiShape, LoginShape, TypeShape("has id Text", "constant Empty = Account(\"\")", "SavePath Text", "\tid"))).Repeating
 constant Scenes = ("./Catalog.strict", "./Arena/Scene.strict", "./Starfall/Scene.strict")
 constant ScenePairs = ("./Arena/Scene.strict", "./Starfall/Scene.strict")
 constant BothCatalog = TypeShape("has arena Arena/Scene", "has star Starfall/Scene")
-constant Staged = (BothCatalog, TypeShape("has units Number"), TypeShape("has waves Number"))
-constant Dual = FolderTypes(Scenes, Staged).Repeating
+constant Dual = FolderTypes(Scenes, (BothCatalog, TypeShape("has units Number"), TypeShape("has waves Number"))).Repeating
 Names(source Text = "") Texts
 	Sample.Names("./Ui/Account.strict") is ("Account", "GoogleLogin", "Frameworks/Account")
 	Dual.Names("./Catalog.strict") is ("Catalog", "Arena/Scene", "Starfall/Scene")

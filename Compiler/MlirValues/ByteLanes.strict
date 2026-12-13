@@ -1,18 +1,24 @@
 has function EmitFunction
 has position Number
 constant Greens = KernelSamples.Greens
-constant Lanes = KernelSamples.Lanes
 constant Made = KernelSamples.Made
-constant Making = KernelSamples.Making
 constant Rgb = KernelSamples.Rgb
 constant Rgba = KernelSamples.Rgba
 constant Tinted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue"), (0, 1, 2), -1)
 constant Painted = InstructionEntry.Invoke(3, ("Strict/Rgba", "from", "Rgba", "red", "green", "blue", "alpha"), (0, 1, 2), -1)
 constant ResultCreated = (MethodCodegen.StoreConstant(InstructionEntry(InstructionType.LoadConstantToRegister, "Strict/List(Rgb)", (0, 6, -1, 0)), "forResult"))
 constant ColorsLooped = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "colors"), InstructionEntry.LoopBegin(0, -1))
-constant Collects = ResultCreated + ColorsLooped + LoopSamples.ValuesWritten + LoopSamples.ResultReturned
-constant Collecting = EmitFunction((Layout.Byting, Rgb), Rgb, MethodEntry("Collected", List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false), "Strict/List(Rgb)", Collects))
-constant Sample = ByteLanes(Lanes, 3)
+constant Collecting = EmitFunction(
+	(Layout.Byting, Rgb),
+	Rgb,
+	MethodEntry(
+		"Collected",
+		List(MemberEntry) + MemberEntry("colors", "Strict/List(Rgb)", List(InstructionEntry), false),
+		"Strict/List(Rgb)",
+		ResultCreated + ColorsLooped + LoopSamples.ValuesWritten + LoopSamples.ResultReturned
+	)
+)
+constant Sample = ByteLanes(KernelSamples.Lanes, 3)
 constant RedLane = ("    %t3a0 = llvm.load %r0 : !llvm.ptr -> f64", "    %t3s0 = arith.constant 0 : i64", "    %t3b0 = func.call @strict_byte_lane(%t3a0, %t3s0) : (f64, i64) -> i64")
 constant GreenLane = ("    %t3a1 = llvm.load %r1 : !llvm.ptr -> f64", "    %t3s1 = arith.constant 8 : i64", "    %t3b1 = func.call @strict_byte_lane(%t3a1, %t3s1) : (f64, i64) -> i64")
 constant BlueLane = ("    %t3a2 = llvm.load %r2 : !llvm.ptr -> f64", "    %t3s2 = arith.constant 16 : i64", "    %t3b2 = func.call @strict_byte_lane(%t3a2, %t3s2) : (f64, i64) -> i64")
@@ -26,10 +32,20 @@ constant BlueUnpacked = ("    %tbyte2s = arith.constant 16 : i64", "    %tbyte2 
 constant Unpacking = PackedLoad + RedUnpacked + GreenUnpacked + BlueUnpacked
 constant Sizes = ByteLanes(PairCouples.Sample.function, 2)
 constant Mono = TypeEntry("Strict/Mono", List(MemberEntry) + Layout.Red, List(MethodEntry))
-constant Septet = TypeEntry("Strict/Septet", Rgba.members + Rgb.members, List(MethodEntry))
-constant Six = TypeEntry("Strict/Six", Rgb.members + Rgb.members, List(MethodEntry))
-constant LoggedRgb = TypeEntry("Strict/LoggedRgb", Rgb.members + MemberEntry.LoggerMember, List(MethodEntry))
-constant Ranges = ByteLanes(EmitFunction((Layout.Byting, Mono, Septet, Six, LoggedRgb), Mono, Making), 3)
+constant Ranges = ByteLanes(
+	EmitFunction(
+		(
+			Layout.Byting,
+			Mono,
+			TypeEntry("Strict/Septet", Rgba.members + Rgb.members, List(MethodEntry)),
+			TypeEntry("Strict/Six", Rgb.members + Rgb.members, List(MethodEntry)),
+			TypeEntry("Strict/LoggedRgb", Rgb.members + MemberEntry.LoggerMember, List(MethodEntry))
+		),
+		Mono,
+		KernelSamples.Making
+	),
+	3
+)
 constant RangesShapes = KindShapes(Ranges.function)
 Construct(entry InstructionEntry, typeName Text) Texts
 	(RangesShapes.IsPacked("Mono") or RangesShapes.IsPacked("Septet")) is false

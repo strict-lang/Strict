@@ -4,11 +4,27 @@ constant Operators = KernelSamples.Operators
 constant Read = (InstructionEntry.LoadNumber(0, 0), InstructionEntry(InstructionType.IndexCall, "numbers", (1, 0)))
 constant Squared = InstructionEntry.Binary(InstructionType.Multiply, (1, 1, 2))
 constant Shifted = (InstructionEntry.LoadNumber(3, 2), InstructionEntry.Binary(InstructionType.Add, (2, 3, 4)), InstructionEntry.Return(4))
-constant Squaring = MethodEntry("Squared", List(MemberEntry), "Strict/Number", Read + Squared + Shifted)
-constant Sample = RoundCast(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, Squaring), 2)
+constant Sample = RoundCast(
+	EmitFunction(
+		(FlatSlots.Tripling, FlatSlots.Summing),
+		FlatSlots.Tripling,
+		MethodEntry("Squared", List(MemberEntry), "Strict/Number", Read + Squared + Shifted)
+	),
+	2
+)
 constant Held = (InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "first"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "first"))
-constant Holding = MethodEntry("Squared", List(MemberEntry), "Strict/Number", Read + Squared + Held + InstructionEntry.Return(5))
-constant Kept = RoundCast(EmitFunction(Sample.function, method = Holding), 5)
+constant Kept = RoundCast(
+	EmitFunction(
+		Sample.function,
+		method = MethodEntry(
+			"Squared",
+			List(MemberEntry),
+			"Strict/Number",
+			Read + Squared + Held + InstructionEntry.Return(5)
+		)
+	),
+	5
+)
 constant Narrowed = ("    %t2cs = arith.truncf %t2c : f64 to f32", "    %t2cw = arith.extf %t2cs : f32 to f64")
 IsSingle(register Number) Boolean
 	Sample.IsSingle(1)

@@ -16,8 +16,10 @@ constant Operands = ("    %t0a = llvm.load %r0 : !llvm.ptr -> f64", "    %t0b = 
 constant Added = Operands + ("    %t0c = arith.addf %t0a, %t0b : f64", "    llvm.store %t0c, %r2 : f64, !llvm.ptr")
 constant Equaled = Operands + ("    %t0c = arith.cmpf oeq, %t0a, %t0b : f64", "    llvm.store %t0c, %flag : i1, !llvm.ptr", "    %t0d = arith.uitofp %t0c : i1 to f64", "    llvm.store %t0d, %r2 : f64, !llvm.ptr")
 constant SingledExact = ExactMath(Singled.function, Singled.position)
-constant ExactMethod = MethodEntry(Summing.function.method, declaredType = "Exact(Number)")
-constant ExactSummed = Statements(EmitFunction(Summing.function, method = ExactMethod), 5)
+constant ExactSummed = Statements(
+	EmitFunction(Summing.function, method = MethodEntry(Summing.function.method, declaredType = "Exact(Number)")),
+	5
+)
 Emitted Texts
 	Copy.Emitted.Last is "    llvm.store %t0c, %r0 : f64, !llvm.ptr"
 	Text.Combine(Unsetting.Emitted).IndexOf("@strict_member_unset()") > 0

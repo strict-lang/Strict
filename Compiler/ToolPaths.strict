@@ -1,6 +1,5 @@
 has names Texts
-constant Searched = Toolchain.Needed + ("lld-link", "llvm-rc", "clang++")
-constant Found = ToolPaths(Searched).Located
+constant Found = ToolPaths(Toolchain.Needed + ("lld-link", "llvm-rc", "clang++")).Located
 Located Dictionary(Text, Text) slow
 	ToolPaths(List(Text) + "noSuchStrictTool").Located.Length is 0
 	ToolPaths(List(Text) + "clang").Located.Length is (Platform.Current is Platform.Windows then 1 else 0)

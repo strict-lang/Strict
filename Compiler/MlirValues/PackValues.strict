@@ -1,17 +1,56 @@
 has function EmitFunction
 has position Number
 constant ListParameter = List(MemberEntry) + MemberEntry("list", "Strict/List(Number)", List(InstructionEntry), false)
-constant SummedMethod = MethodEntry("Summed", ListParameter, "Strict/Number", List(InstructionEntry))
-constant OtherParameter = List(MemberEntry) + MemberEntry("other", "Strict/Math/Pairing", List(InstructionEntry), false)
-constant MovedMethod = MethodEntry("Moved", OtherParameter, "Strict/Number", List(InstructionEntry))
-constant Adder = TypeEntry("Strict/Math/Adder", List(MemberEntry), (SummedMethod, MovedMethod))
+constant Adder = TypeEntry(
+	"Strict/Math/Adder",
+	List(MemberEntry),
+	(
+		MethodEntry("Summed", ListParameter, "Strict/Number", List(InstructionEntry)),
+		MethodEntry(
+			"Moved",
+			List(MemberEntry) + MemberEntry("other", "Strict/Math/Pairing", List(InstructionEntry), false),
+			"Strict/Number",
+			List(InstructionEntry)
+		)
+	)
+)
 constant SummedCall = ("Strict/Math/Adder", "Summed", "Strict/Number", "list")
-constant ListSum = InstructionEntry.Invoke(1, ("Strict/List(Number)", "Sum", "Strict/Number"), List(Number), 0)
-constant Totals = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), ListSum, InstructionEntry.Invoke(2, SummedCall, List(Number) + 0, -1), InstructionEntry.Return(1))
-constant Listing = PackValues(EmitFunction((PairSlots.Pairing, Adder), PairSlots.Pairing, MethodEntry("Total", List(MemberEntry), "Strict/Number", Totals)), 0)
-constant MovedCall = InstructionEntry.Invoke(1, ("Strict/Math/Adder", "Moved", "Strict/Number", "other"), List(Number) + 0, -1)
-constant Moves = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "list"), MovedCall, InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "list"), InstructionEntry.Return(2))
-constant Packed = PackValues(EmitFunction((PairSlots.Pairing, Adder), PairSlots.Pairing, MethodEntry("Moved", ListParameter, "Strict/Math/Pairing", Moves)), 0)
+constant Listing = PackValues(
+	EmitFunction(
+		(PairSlots.Pairing, Adder),
+		PairSlots.Pairing,
+		MethodEntry(
+			"Total",
+			List(MemberEntry),
+			"Strict/Number",
+			(
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"),
+				InstructionEntry.Invoke(1, ("Strict/List(Number)", "Sum", "Strict/Number"), List(Number), 0),
+				InstructionEntry.Invoke(2, SummedCall, List(Number) + 0, -1),
+				InstructionEntry.Return(1)
+			)
+		)
+	),
+	0
+)
+constant Packed = PackValues(
+	EmitFunction(
+		(PairSlots.Pairing, Adder),
+		PairSlots.Pairing,
+		MethodEntry(
+			"Moved",
+			ListParameter,
+			"Strict/Math/Pairing",
+			(
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "list"),
+				InstructionEntry.Invoke(1, ("Strict/Math/Adder", "Moved", "Strict/Number", "other"), List(Number) + 0, -1),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "list"),
+				InstructionEntry.Return(2)
+			)
+		)
+	),
+	0
+)
 constant Fetching = InstructionEntry(InstructionType.IndexCall, "numbers", (7, 1, -1))
 constant Halved = PackValues(EmitFunction((FlatSlots.Halving, FlatSlots.Summing), FlatSlots.Halving, FlatSlots.Halving.methods.Last), 0)
 constant Plain = PackValues(LoopSamples.Listed, 2)

@@ -7,8 +7,16 @@ constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegist
 constant Unsettable = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
 constant ValueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
 constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
-constant Reloaded = (Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
-constant Listed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Listed", List(MemberEntry), "Strict/Chain", Reloaded))
+constant Listed = EmitFunction(
+	List(TypeEntry) + Chained,
+	Chained,
+	MethodEntry(
+		"Listed",
+		List(MemberEntry),
+		"Strict/Chain",
+		(Passing.First, InstructionEntry.LoadText(0, "x"), Passing(1), Passing.Last)
+	)
+)
 constant Writers = (InstructionType.LoadConstantToRegister, InstructionType.LoadVariableToRegister, InstructionType.Invoke)
 constant Passed = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Passing))
 constant Showing = EmitFunction(List(TypeEntry) + TypeEntry.CharacterEntry, TypeEntry.CharacterEntry, MethodEntry("Run", List(MemberEntry), "Strict/Text", KindFacts.LetterText + Shown))

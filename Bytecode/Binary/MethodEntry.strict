@@ -13,10 +13,19 @@ constant Logged = MethodEntry("Add", MemberEntry.LoggerMember, "Strict/Number", 
 constant Initializing = MethodEntry("from", List(MemberEntry), "Strict/A", (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "logger")))
 constant Branching = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.JumpEnd, 0), InstructionEntry.Return(1)))
 constant LoopEntry = InstructionEntry.LoopBegin(0, -1)
-constant ResultWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "forResult")
 constant ResultStore = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "forResult")
 constant OtherWrite = InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "x")
-constant Collected = MethodEntry("Run", List(MemberEntry), "Strict/List(Number)", (InstructionEntry.LoadNumber(0, 3), LoopEntry, ResultWrite, InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
+constant Collected = MethodEntry(
+	"Run",
+	List(MemberEntry),
+	"Strict/List(Number)",
+	(
+		InstructionEntry.LoadNumber(0, 3),
+		LoopEntry,
+		InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "forResult"),
+		InstructionEntry.Jump(InstructionType.LoopEnd, 1)
+	)
+)
 constant Nested = MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.LoadNumber(0, 2), LoopEntry, LoopEntry, PrintHi, InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 constant HelloRun = MethodEntry("Run", List(MemberEntry), "None", (PrintHi, InstructionEntry.Return(0)))
 returnType Text

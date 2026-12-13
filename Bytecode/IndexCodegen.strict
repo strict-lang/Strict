@@ -12,8 +12,13 @@ constant PrimeCall = Node("MethodCall", "Primes", (Node("Identifier", "Count"), 
 constant Looped = BodyParser("Run", "\tfor 3", "\t\tvalues(index + 1) = 5").Block(1, 1)
 constant Computed = BodyParser("Run", "\tvalues(index + 1) = 5").Block(1, 1)
 constant Named = CodeBlock.Empty.Declare("named", "Dictionary(Text, Number)")
-constant Counter = CallTarget(CallTarget.NoTypes, CallTarget.Greeter, "Strict/Count", List(Text))
-constant Limited = IndexCodegen(ValueCodegen(ConstantFolding.Counts, MethodCodegen.NoScope, Counter))
+constant Limited = IndexCodegen(
+	ValueCodegen(
+		ConstantFolding.Counts,
+		MethodCodegen.NoScope,
+		CallTarget(CallTarget.NoTypes, CallTarget.Greeter, "Strict/Count", List(Text))
+	)
+)
 constant LimitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
 constant KeyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
 constant Chained = Node("Index", "", (Node("Index", "", (ValueCodegen.Ones, One)), One))

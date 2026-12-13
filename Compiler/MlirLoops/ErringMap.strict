@@ -4,13 +4,24 @@ constant Made = InstructionEntry.Invoke(1, ("Strict/Error", "from", "Strict/Erro
 constant Failing = MethodEntry("Fail", List(MemberEntry), "None", (InstructionEntry.LoadText(0, "a"), Made, StepFacts.TwiceCall))
 constant Bare = MethodEntry(Failing, instructions = (InstructionEntry.LoadAnyError(1), StepFacts.TwiceCall))
 constant Passing = MethodEntry(Failing, instructions = (InstructionEntry.LoadNumber(1, 5), StepFacts.TwiceCall))
-constant Stored = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "failed")
-constant Loaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "failed")
-constant Named = MethodEntry(Failing, instructions = (InstructionEntry.LoadAnyError(1), Stored, Loaded, StepFacts.TwiceCall))
-constant Given = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "number")
-constant Forwarding = MethodEntry(StepFacts.Twice, Name = "Forward", instructions = (Given, StepFacts.TwiceCall))
+constant Named = MethodEntry(
+	Failing,
+	instructions = (
+		InstructionEntry.LoadAnyError(1),
+		InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "failed"),
+		InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "failed"),
+		StepFacts.TwiceCall
+	)
+)
 constant Failed = EmitFunction(StepFacts.Doubling, method = Failing)
-constant Forwarded = EmitFunction(StepFacts.Doubling, method = Forwarding)
+constant Forwarded = EmitFunction(
+	StepFacts.Doubling,
+	method = MethodEntry(
+		StepFacts.Twice,
+		Name = "Forward",
+		instructions = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "number"), StepFacts.TwiceCall)
+	)
+)
 constant Erring = ErringMap(List(EmitFunction) + Failed)
 Mark(calls Dictionary(Text, Number)) Dictionary(Text, Number)
 	Failures.Given + "Rows_Twice_1" is in Erring.Mark(Dictionary(Text, Number))

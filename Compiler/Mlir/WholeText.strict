@@ -18,8 +18,23 @@ constant Reading = WholeStatements(Sample.function, 4, WholeTypes(Sample.functio
 constant Inverted = InstructionEntry.Invoke(1, ("Strict/Boolean", "not", "Strict/Boolean"), List(Number), 0)
 constant Owning = InstructionEntry.Invoke(1, ("Strict/Lined", "Size", "Strict/Number"), List(Number), -1)
 constant Passing = InstructionEntry.Invoke(1, ("Strict/Lined", "Twice", "Strict/Number", "at"), 0, -1)
-constant Same = (Aliased(0), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "line"), InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2)), InstructionEntry.Return(2))
-constant Compared = WholeText(EmitFunction(Types, Lined, MethodEntry("Same", List(MemberEntry), "Strict/Boolean", Same)))
+constant Compared = WholeText(
+	EmitFunction(
+		Types,
+		Lined,
+		MethodEntry(
+			"Same",
+			List(MemberEntry),
+			"Strict/Boolean",
+			(
+				Aliased(0),
+				InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "line"),
+				InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2)),
+				InstructionEntry.Return(2)
+			)
+		)
+	)
+)
 constant Wide = WholeText(EmitFunction(Types, Lined, MethodEntry("Wide", At + At + At + At, "Strict/Number", Coding.instructions)))
 constant SampleKinds = WholeKinds(Sample.function)
 Read(statements WholeStatements, entry InstructionEntry) Texts

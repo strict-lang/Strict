@@ -6,8 +6,16 @@ has step Number with value.Bits is 32
 has limit Number with value.Bits is 32
 has julia Number with value.Bits is 32
 has start Number with value.Bits is 32
-constant Seahorse = Mandelbrot.Orbit(ComplexDoubleDouble.Zero, ComplexDoubleDouble.Of(Complex(-0.75, 0.1)), 64)
-constant Inside = Perturbation(Seahorse, Complex(-0.75, 0.1), 0, 0, 0.001, 64, 0, 0)
+constant Inside = Perturbation(
+	Mandelbrot.Orbit(ComplexDoubleDouble.Zero, ComplexDoubleDouble.Of(Complex(-0.75, 0.1)), 64),
+	Complex(-0.75, 0.1),
+	0,
+	0,
+	0.001,
+	64,
+	0,
+	0
+)
 constant Outside = Perturbation(Mandelbrot.Orbit(ComplexDoubleDouble.Zero, ComplexDoubleDouble.Of(Complex(1, 0)), 64), Complex(1, 0), 0, 0, 0.001, 64, 0, 0)
 constant Rabbits = Mandelbrot.Orbit(ComplexDoubleDouble.Zero, ComplexDoubleDouble.Of(Complex(-0.123, 0.745)), 64)
 constant Rabbit = Perturbation(Rabbits, Complex.Zero, 0, 0, 0.01, 64, 1, 0)

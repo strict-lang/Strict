@@ -13,8 +13,10 @@ constant Reading = DeviceStatements(Summed, 6)
 constant Lookup = Summed.method.instructions(6)
 constant Absolute = DeviceStatements(GpuCheck.Absolute, 2)
 constant Passing = DeviceStatements(Layered, 5)
-constant ExactMethod = MethodEntry(Summed.method, declaredType = "Exact(Number)")
-constant ExactSummed = DeviceStatements(EmitFunction(Summed, method = ExactMethod), 9)
+constant ExactSummed = DeviceStatements(
+	EmitFunction(Summed, method = MethodEntry(Summed.method, declaredType = "Exact(Number)")),
+	9
+)
 Emitted Texts
 	DeviceStatements(Absolute.function, 7).Emitted(0) is "    %d7 = llvm.load %r4 : !llvm.ptr -> f64"
 	DeviceStatements(Summed, 0).Emitted(0) is "    %d0 = arith.constant 0x0000000000000000 : f64"

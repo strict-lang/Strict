@@ -18,25 +18,58 @@ constant Counting = CallTarget(KnownTypes.Sample, Greeter, "Strict/C", List(Text
 constant Optioned = CallTarget(KnownTypes.Options, Greeter, "Strict/C", List(Text))
 constant OwnOptions = CallTarget(KnownTypes.Options, Greeter, "Strict/Settings", List(Text))
 constant IteratorMember = Scope(List(Text) + "iterator", List(Text) + "Iterator")
-constant LengthMethod = Scope(List(Text) + "Length", List(Text) + "Number")
-constant FloorMethod = Scope(List(Text) + "Floor", List(Text) + "Number")
 constant NoneScope = KnownTypes.NoMembers
-constant RangeMembers = Scope(("iterator", "from"), ("Iterator", "Number"))
-constant TypeNames = ("Number", "Iterator", "Range", "One", "Any")
-constant TypeMembers = (IteratorMember, NoneScope, RangeMembers, Scope(List(Text) + "from", List(Text) + "Iterator"), NoneScope)
 constant SizeScopes = (Scope(("Width", "Height"), ("Number", "Number")), Scope(List(Text) + "Size", List(Text) + "Size"))
 constant Sizes = KnownTypes(("Size", "Box"), SizeScopes, (Scope(List(Text) + "Area", List(Text) + "Number"), NoneScope), (NoneScope, NoneScope))
 constant Selfish = CallTarget(KnownTypes(("Size", "Box"), SizeScopes, (Scope(("Area", "Size"), ("Number", "Size")), NoneScope), (NoneScope, NoneScope)), TypeShape("has Size"), "Strict/Box", List(Text))
-constant Readers = KnownTypes(("Reader", "Disk"), (NoneScope, Scope(List(Text) + "Reader", List(Text) + "Reader")), (Scope(List(Text) + "ReadBytes", List(Text) + "Bytes"), NoneScope), (NoneScope, NoneScope))
-constant Trees = KnownTypes(("Tree", "List"), (Scope(List(Text) + "children", List(Text) + "List(Tree)"), IteratorMember), (NoneScope, Scope(List(Text) + "First", List(Text) + "Generic")), (NoneScope, NoneScope))
-constant Treed = CallTarget(Trees, TypeShape("has children List(Tree)"), "Strict/Tree", List(Text))
+constant Treed = CallTarget(
+	KnownTypes(
+		("Tree", "List"),
+		(Scope(List(Text) + "children", List(Text) + "List(Tree)"), IteratorMember),
+		(NoneScope, Scope(List(Text) + "First", List(Text) + "Generic")),
+		(NoneScope, NoneScope)
+	),
+	TypeShape("has children List(Tree)"),
+	"Strict/Tree",
+	List(Text)
+)
 constant Anything = CallTarget(KnownTypes(("Size", "Box", "Any"), (SizeScopes(0), SizeScopes(1), NoneScope), (Sizes.methods(0), NoneScope, Sizes.methods(0)), Sizes.parameters + NoneScope), Boxed.shape, "Strict/Box", List(Text))
-constant Reading = CallTarget(Readers, TypeShape("has Reader"), "Strict/Disk", List(Text))
+constant Reading = CallTarget(
+	KnownTypes(
+		("Reader", "Disk"),
+		(NoneScope, Scope(List(Text) + "Reader", List(Text) + "Reader")),
+		(Scope(List(Text) + "ReadBytes", List(Text) + "Bytes"), NoneScope),
+		(NoneScope, NoneScope)
+	),
+	TypeShape("has Reader"),
+	"Strict/Disk",
+	List(Text)
+)
 constant Widened = CallTarget(Sizes, TypeShape("has Size", "has Width Number"), "Strict/Box", List(Text))
 constant Boxed = CallTarget(Sizes, TypeShape("has Size"), "Strict/Box", List(Text))
-constant CodeMethod = Scope(List(Text) + "Code", List(Text) + "Text")
-constant NumberTypes = KnownTypes(TypeNames, TypeMembers, (FloorMethod, LengthMethod, NoneScope, NoneScope, CodeMethod), (NoneScope, NoneScope, NoneScope, NoneScope, NoneScope))
-constant Iterated = CallTarget(NumberTypes, Greeter, "Strict/C", List(Text))
+constant Iterated = CallTarget(
+	KnownTypes(
+		("Number", "Iterator", "Range", "One", "Any"),
+		(
+			IteratorMember,
+			NoneScope,
+			Scope(("iterator", "from"), ("Iterator", "Number")),
+			Scope(List(Text) + "from", List(Text) + "Iterator"),
+			NoneScope
+		),
+		(
+			Scope(List(Text) + "Floor", List(Text) + "Number"),
+			Scope(List(Text) + "Length", List(Text) + "Number"),
+			NoneScope,
+			NoneScope,
+			Scope(List(Text) + "Code", List(Text) + "Text")
+		),
+		(NoneScope, NoneScope, NoneScope, NoneScope, NoneScope)
+	),
+	Greeter,
+	"Strict/C",
+	List(Text)
+)
 constant InNumbers = Scope(("value", "outer"), ("Number", "A"))
 constant Colored = CallTarget(ConversionCodegen.ColorTypes, Greeter, "Strict/C", List(Text))
 Signature(name Text, type Text, returnType Text, argumentTypes Texts) Texts

@@ -5,8 +5,21 @@ constant SevenLoaded = InstructionEntry(InstructionType.LoadConstantToRegister, 
 constant EightReturned = (SevenLoaded, InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 2), InstructionEntry(InstructionType.Return, List(Text), List(Number) + 0, 3))
 constant Twice = MethodEntry("Twice", List(MemberEntry), "Strict/Number", EightReturned)
 constant Lined = EmitFunction(List(TypeEntry), EmitFunction.Shape, Twice, (4, 5))
-constant EightJumped = (SevenLoaded, InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 3), InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number) + 0, 2))
-constant Jumped = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Jump", List(MemberEntry), "None", EightJumped), (0, 1))
+constant Jumped = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Jump",
+		List(MemberEntry),
+		"None",
+		(
+			SevenLoaded,
+			InstructionEntry(InstructionType.LoadConstantToRegister, List(Text), (1, 1, 8), 3),
+			InstructionEntry(InstructionType.JumpEnd, List(Text), List(Number) + 0, 2)
+		)
+	),
+	(0, 1)
+)
 constant AfterReturn = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry(Twice, instructions = EightReturned + SevenLoaded), (4, 5))
 constant Unlined = EmitFunction(List(TypeEntry), EmitFunction.Shape, Twice)
 constant LineTable = ("    %linetable = llvm.mlir.addressof @strict_lines : !llvm.ptr", "    %linecount = arith.constant 5 : i64")

@@ -12,8 +12,22 @@ constant Building = MethodEntry("Doubled", List(MemberEntry), "Strict/Math/Pairi
 constant Built = PairSlots(EmitFunction(List(TypeEntry) + Pairing, Pairing, Building), 3)
 constant Tripled = EmitFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Tripled", List(MemberEntry), "None", PairWritten + PairWritten(2)))
 constant Sample = PairSlots(KernelSamples.Pairs, 1)
-constant Summing = InstructionEntry.Invoke(0, ("Strict/Math/Pairing", "Doubled", "Strict/Math/Pairing"), List(Number), -1)
-constant Rewrapped = PairSlots(EmitFunction(List(TypeEntry) + Pairing, Pairing, MethodEntry("Run", List(MemberEntry), "None", (Summing, Constructing))), 1)
+constant Rewrapped = PairSlots(
+	EmitFunction(
+		List(TypeEntry) + Pairing,
+		Pairing,
+		MethodEntry(
+			"Run",
+			List(MemberEntry),
+			"None",
+			(
+				InstructionEntry.Invoke(0, ("Strict/Math/Pairing", "Doubled", "Strict/Math/Pairing"), List(Number), -1),
+				Constructing
+			)
+		)
+	),
+	1
+)
 constant Twice = VmValue.OfList((VmValue.OfNumber(1), VmValue.OfNumber(2)))
 constant Instances = Instances(Sample.function, 1)
 constant AppendLoads = ("    %t3pl = llvm.load %v_listResult0 : !llvm.ptr -> f64", "    %t3pe = llvm.load %r1 : !llvm.ptr -> f64")

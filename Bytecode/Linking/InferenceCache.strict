@@ -4,8 +4,7 @@ has isVerified Boolean = false
 constant Limit = 8
 constant None = InferenceCache(List(KeptInference))
 constant Logged = None.Of(KeptInference.Pair, "Logger.strict")
-constant Texted = KeptInference.Writer + "Text.strict"
-constant Written = Logged.Of(Texted, "Text.strict")
+constant Written = Logged.Of(KeptInference.Writer + "Text.strict", "Text.strict")
 Of(files Texts, path Text) InferenceCache
 	Logged.entries.Length is 1 and Logged.Result.joined is ResolveCheck.Inference(KeptInference.Pair)
 	Written.entries.Length is 1 and Written.Of(KeptInference.Pair, "Logger.strict").entries.Length is 2

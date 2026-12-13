@@ -11,8 +11,17 @@ constant Sized = Parser(Tokenizer("count is count then size else area").Tokens).
 constant Areas = Parser(Tokenizer("count is count then area else size").Tokens).Parse
 constant ElseFailed = Parser(Tokenizer("count is count then count else failed").Tokens).Parse
 constant ThenFailed = Parser(Tokenizer("count is count then failed else count").Tokens).Parse
-constant Failures = KnownTypes(("Count", "Error"), (Scope(List(Text) + "number", List(Text) + "Number"), ArgumentTypes.ErrorMembers(0)), KnownTypes.NoMemberPair, KnownTypes.NoMemberPair)
-constant Erred = BranchTypes(TypeInference(Failures, KnownTypes.NoMemberPair))
+constant Erred = BranchTypes(
+	TypeInference(
+		KnownTypes(
+			("Count", "Error"),
+			(Scope(List(Text) + "number", List(Text) + "Number"), ArgumentTypes.ErrorMembers(0)),
+			KnownTypes.NoMemberPair,
+			KnownTypes.NoMemberPair
+		),
+		KnownTypes.NoMemberPair
+	)
+)
 constant Failed = Scope(("count", "failed"), ("Count", "Error"))
 constant Fallback = Parser(Tokenizer("count else area").Tokens).Parse
 constant Statement = Node("Else", "else")
@@ -24,12 +33,25 @@ constant Held = Scope("Checker", "Checker")
 constant Checks = Scope("IsChecked", "Boolean")
 constant Checkers = KnownTypes(("Checker", "MockCheck", "RealCheck"), (KnownTypes.NoMembers, Held, Held), (Checks, Checks, Checks), (Scope(" trait", "true"), KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Picking = BranchTypes(TypeInference(Checkers, (KnownTypes.NoMembers, KnownTypes.NoMembers, KnownTypes.NoMembers)))
-constant Limits = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks, Checks)
-constant Limiting = BranchTypes(TypeInference(KnownTypes(Checkers, methods = Limits), (Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)))
+constant Limiting = BranchTypes(
+	TypeInference(
+		KnownTypes(Checkers, methods = (Scope(("Limit", "IsChecked"), ("Number", "Boolean")), Checks, Checks)),
+		(Scope("Limit", "3"), KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
 constant Picked = Parser(Tokenizer("isReal then RealCheck else MockCheck").Tokens).Parse
 constant Unchecked = ("", "Unknown", "Error", "ErrorWithValue", "None", "Generic")
-constant Numbers = KnownTypes(("Number", "Boolean"), KnownTypes.NoMemberPair, (Scope("%", "Number"), KnownTypes.NoMembers), KnownTypes.NoMemberPair)
-constant Typed = BranchTypes(TypeInference(Numbers, KnownTypes.NoMemberPair))
+constant Typed = BranchTypes(
+	TypeInference(
+		KnownTypes(
+			("Number", "Boolean"),
+			KnownTypes.NoMemberPair,
+			(Scope("%", "Number"), KnownTypes.NoMembers),
+			KnownTypes.NoMemberPair
+		),
+		KnownTypes.NoMemberPair
+	)
+)
 constant Flags = Scope(("number", "flag"), ("Number", "Boolean"))
 constant Odd = BranchTypes.Parse("if number % 2")
 Issue(node Node, scope Scope, current Scope) Text

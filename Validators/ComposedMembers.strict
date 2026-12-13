@@ -2,8 +2,12 @@ has lines Texts
 has typeName = "Box"
 has inference TypeInference = TypeInference.NoInference
 constant Rule = "ComposedMemberMustBeDirect"
-constant Fields = (Scope(("Width", "Height"), ("Number", "Number")), Scope(List(Text) + "Size", List(Text) + "Size"))
-constant Sizes = KnownTypes(("Size", "Box"), Fields, (Scope(List(Text) + "Area", List(Text) + "Number"), KnownTypes.NoMembers), (KnownTypes.NoMembers, KnownTypes.NoMembers))
+constant Sizes = KnownTypes(
+	("Size", "Box"),
+	(Scope(("Width", "Height"), ("Number", "Number")), Scope(List(Text) + "Size", List(Text) + "Size")),
+	(Scope(List(Text) + "Area", List(Text) + "Number"), KnownTypes.NoMembers),
+	(KnownTypes.NoMembers, KnownTypes.NoMembers)
+)
 constant Sized = TypeInference(Sizes, (KnownTypes.NoMembers, KnownTypes.NoMembers))
 constant Sample = ComposedMembers(("has Size", "constant Edge = Size.Width", "Run(area Box)", "\tarea.Size.Width + Size.Area", "\tarea.Size.Depth + area.Size"), "Box", Sized)
 constant Boxing = CallTarget(Sizes, TypeShape(Sample.lines), "Strict/Box", List(Text))

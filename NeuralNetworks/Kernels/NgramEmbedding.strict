@@ -4,12 +4,17 @@ has normKey Numbers
 has normQuery Numbers
 has normConv Numbers
 has conv List(Numbers)
-constant Keys = Layer(((1, 0), (0, 1), (1, 1), (1, -1), (0, 2), (2, 0), (1, 0), (0, 1)), Layer.Unbiased)
-constant Values = Layer(((1, 0), (0, 1)), Layer.Unbiased)
 constant Ones = (1, 1, 1, 1, 1, 1, 1, 1)
 constant Kernel = ((0.5, 1, 1, 0.25), (1, 1, 1, 1))
 constant Norm = HyperStreams.Tiny.norm
-constant Tiny = NgramEmbedding(Keys, Values, Norm, Ones, Norm, Kernel + Kernel + Kernel + Kernel)
+constant Tiny = NgramEmbedding(
+	Layer(((1, 0), (0, 1), (1, 1), (1, -1), (0, 2), (2, 0), (1, 0), (0, 1)), Layer.Unbiased),
+	Layer(((1, 0), (0, 1)), Layer.Unbiased),
+	Norm,
+	Ones,
+	Norm,
+	Kernel + Kernel + Kernel + Kernel
+)
 constant Zero = Layer.Zeros(8)
 constant Silence = (Zero, Zero, Zero, Zero, Zero, Zero, Zero, Zero, Zero, Zero)
 constant Sample = Tiny.Gate(HyperStreams.Streams, (3, 1))

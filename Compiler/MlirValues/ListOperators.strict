@@ -9,10 +9,25 @@ constant Arithmetic = NumbersSubtracted + ResultsCombined
 constant NumbersJoined = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "numbers"), InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
 constant Joining = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", NumbersJoined))
 constant Remainder = InstructionEntry.Binary(InstructionType.Modulo, (0, 1, 2))
-constant ModuloSteps = NumbersSubtracted.Slice(0, 2) + Remainder
-constant WordsAdded = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "words"), InstructionEntry.Binary(InstructionType.Add, (0, 1, 2)))
-constant Downcast = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", (StepFacts.Items, KernelSamples.Words), "None", WordsAdded))
-constant Moduled = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", ModuloSteps))
+constant Downcast = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		(StepFacts.Items, KernelSamples.Words),
+		"None",
+		(
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"),
+			InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "words"),
+			InstructionEntry.Binary(InstructionType.Add, (0, 1, 2))
+		)
+	)
+)
+constant Moduled = EmitFunction(
+	List(TypeEntry) + EmitFunction.Shape,
+	EmitFunction.Shape,
+	MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", NumbersSubtracted.Slice(0, 2) + Remainder)
+)
 constant Mixed = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", Arithmetic))
 ElementSuffix(register Number) Text
 	KindFacts(Mixed).Calculate(5, InstructionEntry.Binary(InstructionType.Invoke, (0, 0, 9))) is "Number"
