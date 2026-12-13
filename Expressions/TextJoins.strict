@@ -16,6 +16,7 @@ constant Added = (None, None, Scope("+", "other"), None, Scope("+", "other"), No
 constant Split = TextJoins(TypeInference(KnownTypes(("Letter", "Count", "Number", "Error", "Money", "List", "Text"), Holding, Adding, Added), List(Scope)))
 constant Lettered = Scope(("letter", "count", "error", "number", "money"), ("Letter", "Count", "Error", "Number", "Money"))
 constant Uses = ("letter + 1", "1 + letter", "letter is 1", "count + 1", "letter is letter", "1 is Error", "error is error", "letter + letter", "count + count", "letter + count", "money + money", "Letter + 1", "1 and letter")
+constant Absorbed = "OperatorMustAbsorbNegation: 2 + -1, write 2 - 1"
 constant Advice = ", read one of them or call a method of it like .Result"
 constant Refused = "OperatorNeedsOneMember: letter is a Letter of number, name" + Advice
 constant Joined = "ListToTextMustBeExplicit: \"a\" + names converts the list names implicitly, write names to Text"
@@ -30,9 +31,27 @@ Issue(node Node, scope Scope, current Scope) Text
 	Operating.Issue(Parse(8), None, None) is "MethodNotFound: Text.-"
 	Operating.Issue(Parse(9), None, None) is "" and Operating.Issue(Parse(10), None, None) is ""
 	Operating.Issue(Parse(11), None, None) is ""
-	joined = Join(node, scope, current)
+	negated = Negate(node, scope, current)
+	joined = negated is "" then Join(node, scope, current) else negated
 	several = joined is "" then Several(node, scope, current) else joined
 	several is "" then Operator(node, scope, current) else several
+Negate(node Node, scope Scope, current Scope) Text
+	Operating.Negate(Parser(Tokenizer("2 + -1").Tokens).Parse, None, None) is Absorbed
+	Operating.Negate(Parser(Tokenizer("2 - (-3)").Tokens).Parse, None, None).EndsWith(": 2 - (-3), write 2 + 3")
+	Operating.Negate(Parser(Tokenizer("2 - -name").Tokens).Parse, Named, Named).EndsWith(", write 2 + name")
+	Sizing.Negate(Parser(Tokenizer("names + -1").Tokens).Parse, Named, Named) is ""
+	Operating.Negate(Parse(9), None, None) is ""
+	Operating.Negate(Parser(Tokenizer("(2 is 1 then 3 else 4) - -5").Tokens).Parse, None, None).EndsWith("4) + 5")
+	if node.Kind is not "Binary" or node.text is not in ("+", "-") or node.children.Length is not 2
+		return ""
+	right = node.children(1)
+	inner = right.Kind is "List" and right.children.Length is 1 then right.children(0) else right
+	isNegated = inner.Kind is "Negate" or inner.Kind is "Number" and inner.text.StartsWith("-")
+	if isNegated is false or inference.TypeOf(node.children(0), scope, current) is not "Number"
+		return ""
+	operand = inner.Kind is "Negate" then inner.children(0) else Node("Number", inner.text.Substring(1))
+	flipped = Node("Binary", node.text is "+" then "-" else "+", (node.children(0), operand)) to Text
+	"OperatorMustAbsorbNegation: " + (node to Text) + ", write " + flipped
 Join(node Node, scope Scope, current Scope) Text
 	Sizing.Join(Listed, Named, Named) is Joined
 	Sizing.Join(Parser(Tokenizer("\"a\" - names").Tokens).Parse, Named, Named) is ""
