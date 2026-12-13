@@ -3,11 +3,26 @@ constant EmptyTexts = Dictionary(Text, Text)
 constant GoList = List(Text) + ",B.Go"
 HashTypes Dictionary(Text, Number)
 	CallIndex(CallGraph.Types).HashTypes is CallGraph.Graph.hashes
-	groups = TypeHashes
+	CallIndex(List(TypeEntry)).HashTypes.Length is 0
+	keys = FlatKeys
+	values = FlatNumbers(TypeHashes)
 	mutable hashed = Dictionary(Text, Number)
-	for types
-		hashed = MergeHashes(hashed, value, groups(index))
+	for keys
+		earlier = value is in hashed then hashed(value) else 0
+		hashed(value) = (earlier + values(index)) % Closures.Limit
 	hashed
+FlatKeys Texts
+	CallIndex(CallGraph.Types).FlatKeys is ("A.Run", "B.Go")
+	for type, method in types, type.methods
+		CallGraph.Key(type, method)
+FlatNumbers(groups List(Numbers)) Numbers
+	CallIndex(CallGraph.Types).FlatNumbers((List(Number) + 1, List(Number) + 2)) is (1, 2)
+	for group, item in groups, group
+		item
+FlatTexts(groups List(Texts)) Texts
+	CallIndex(CallGraph.Types).FlatTexts(List(Texts) + GoList) is GoList
+	for group, item in groups, group
+		item
 TypeHashes List(Numbers)
 	CallIndex(CallGraph.Types).TypeHashes.First.Length is 1
 	for types
@@ -28,10 +43,12 @@ MergeHashes(hashed Dictionary(Text, Number), owner TypeEntry, values Numbers) Di
 	result
 Call Dictionary(Text, Text)
 	CallIndex(CallGraph.Types).Call is CallGraph.Graph.callees
-	groups = TypeCalls
+	CallIndex(List(TypeEntry)).Call.Length is 0
+	keys = FlatKeys
+	values = FlatTexts(TypeCalls)
 	mutable called = Dictionary(Text, Text)
-	for types
-		called = MergeCalls(called, value, groups(index))
+	for keys
+		called(value) = (value is in called then called(value) else "") + values(index)
 	called
 TypeCalls List(Texts)
 	CallIndex(CallGraph.Types).TypeCalls.First is (",B.Go")

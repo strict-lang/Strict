@@ -42,10 +42,10 @@ HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 Mark(hashed Dictionary(Text, Number), marks Dictionary(Text, Number)) Dictionary(Text, Number)
 	Graph.Mark(Graph.hashes, Dictionary(("B.Go", 5)))("B.Go") is (Graph.hashes("B.Go") + 5) % Closures.Limit
 	Graph.Mark(Graph.hashes, Dictionary(("C.Do", 5))).Length is 2
-	mutable marked = hashed
-	for marks.keysAndValues
-		if value.Key is in marked
-			marked = marked.set(value.Key, (marked(value.Key) + value.Value) % Closures.Limit)
+	mutable marked = Dictionary(Text, Number)
+	for hashed.keysAndValues
+		delta = value.Key is in marks then marks(value.Key) else 0
+		marked(value.Key) = delta is 0 then value.Value else (value.Value + delta) % Closures.Limit
 	marked
 Header(method MethodEntry) Text
 	Graph.Header(Going).StartsWith("Go(")
@@ -57,28 +57,40 @@ Call(types List(TypeEntry)) Dictionary(Text, Text)
 Callers(called Dictionary(Text, Text)) Dictionary(Text, Text)
 	Graph.Callers(Graph.callees)("B.Go") is ",A.Run"
 	Graph.Callers(Dictionary(("A.Run", ",B.Go,B.Go")))("B.Go") is ",A.Run,A.Run"
+	Graph.Callers(Dictionary(("A.Run", ""))) is Dictionary(Text, Text)
+	mutable slots = Dictionary(Text, Number)
+	mutable prevs = List(Mutable(Number))
+	mutable sources = List(Mutable(Text))
+	for caller, target in called.keysAndValues, caller.Value is "" then List(Text) else caller.Value.Split(",")
+		if target is not ""
+			prevs.Add(target is in slots then slots(target) else -1)
+			slots(target) = sources.Length
+			sources.Add(caller.Key)
+	CombineChains(slots, prevs, sources)
+CombineChains(slots Dictionary(Text, Number), prevs Numbers, sources Texts) Dictionary(Text, Text)
+	Graph.CombineChains(Dictionary(("B.Go", 0)), List(Number) + -1, List(Text) + "A.Run")("B.Go") is ",A.Run"
 	mutable calling = Dictionary(Text, Text)
-	for called.keysAndValues
-		calling = Reverse(value.Key, CollectEdges(value.Key, called), calling)
+	for slots.keysAndValues
+		calling(value.Key) = Chain(value.Value, prevs, sources)
 	calling
+Chain(head Number, prevs Numbers, sources Texts) Text
+	Graph.Chain(0, List(Number) + -1, List(Text) + "A.Run") is ",A.Run"
+	Graph.Chain(1, (-1, 0), ("A.Run", "B.Go")) is ",A.Run,B.Go"
+	mutable cursor = head
+	mutable parts = List(Mutable(Text))
+	for as long as cursor >= 0
+		parts.Add("," + sources(cursor))
+		cursor = prevs(cursor)
+	Text.Combine(parts.Reverse, "")
 Targets(method MethodEntry) Texts
 	Graph.Targets(Running) is ("B.Go")
 	for method.instructions
 		if value.kind is InstructionType.Invoke and value.texts.Length > 1
 			TypeEntry.ShortName(value.texts(0)) + "." + value.texts(1)
-Join(key Text, targets Texts, edges Dictionary(Text, Text)) Dictionary(Text, Text)
-	Graph.Join("A.Run", ("B.Go", "C.Do"), Dictionary(Text, Text))("A.Run") is ",B.Go,C.Do"
-	edges.set(key, (key is in edges then edges(key) else "") + Text.Combine(Prefix(targets), ""))
 Prefix(targets Texts) Texts
 	Graph.Prefix("B.Go") is (",B.Go")
 	for targets
 		"," + value
-Reverse(caller Text, targets Texts, edges Dictionary(Text, Text)) Dictionary(Text, Text)
-	Graph.Reverse("A.Run", "B.Go", Dictionary(Text, Text)).Length is 1
-	mutable reversed = edges
-	for targets
-		reversed = Join(value, List(Text) + caller, reversed)
-	reversed
 CollectEdges(key Text, edges Dictionary(Text, Text)) Texts
 	Graph.CollectEdges("A.Run", Graph.callees) is ("B.Go") and Graph.CollectEdges("B.Go", Graph.callees).Length is 0
 	key is in edges then edges(key).Split(",") - "" else List(Text)
