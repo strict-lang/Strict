@@ -13,12 +13,12 @@ IsMemberLine(line Text) Boolean
 IsMethodHeader(line Text) Boolean
 	TypeShape("has a").IsMethodHeader("Run Number")
 	TypeShape("has a").IsMethodHeader("\tlogger.Log(1)") is false
-	TypeShape("has a").IsMethodHeader("") is false
+	TypeShape("has a").IsMethodHeader("") is false and TypeShape("has a").IsMethodHeader(")") is false
 	TypeShape("Get Generic", "\tvalue").IsGenericLine(0) is false
 	TypeShape("Get Generic", "Run", "\t1").IsGenericLine(0)
 	TypeShape("Run").IsGenericLine(0) is false
 	TypeShape("constant Names = (\"Generic\")").IsGenericLine(0) is false
-	line is "" or line.StartsWith("\t") then false else not IsMemberLine(line)
+	line is "" or line.StartsWith("\t") or line.StartsWith(")") then false else not IsMemberLine(line)
 IsComputed(line Text) Boolean
 	TypeShape("has a").IsComputed("Area = Width * Height")
 	TypeShape("has a").IsComputed("Next(add = 1) = add")
