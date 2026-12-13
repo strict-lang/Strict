@@ -90,9 +90,8 @@ IsClashing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
 	if IsShadowing(candidate, short, cache, recorded)
 		return true
 	used = Mentions.MarkNames(SourceFiles(".").Mention(cache.source))
-	packages = SourceFiles(".").Packages(cache.source)
 	isFound = Mentions.IsKnown(short, used) and IsQualified(candidate, short, cache.source, recorded) is false
-	isFound and IsExternal(short, Path(cache.source).PathOnly.text, packages, recorded)
+	isFound and IsExternal(short, Path(cache.source).PathOnly.text, SourceFiles(".").Packages(cache.source), recorded)
 IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
 	None.IsShadowing("./App/Helper.strict", "Helper", BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
 	IsWritten and None.IsShadowing("./obj/output/Choice.strict", "Choice", Probing, (Elsewhere, Probing.source))
