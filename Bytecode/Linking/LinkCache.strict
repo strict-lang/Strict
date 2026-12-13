@@ -16,6 +16,8 @@ constant Meta = (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3, 0, 0, 0)
 constant OldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + Meta).bytes
 constant Many = FileCompiler.Logging + InferenceDisk.TenFiles
 constant ManySigned = LinkSignature(Many).Sign(BinarySources(Many).Stamped.stamps, List(Text) + "Text")
+constant IsSaved = Sample.Save(BinarySources(Many).Stamped, SampleKnown, List(Text) + "./Text.strict", 0) is 0
+constant Writer = Dictionary(("Strict/TextWriter:", TypeEntry(TypeEntry.CharacterEntry, Name = "Strict/TextWriter")))
 Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
 	Sample.Load(FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Sample.Save(BinarySources(FileCompiler.Logging, (1, 2, 3)), SampleKnown, List(Text) + "Skip.strict", 0) is 0
@@ -57,11 +59,15 @@ Decode(keys Texts, lengths Numbers, bytes Numbers, start Number) Dictionary(Text
 	result
 At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet = true) Dictionary(Text, TypeEntry) slow
 	Sample.At(FileCompiler.Logging + "App/Skip.strict", (1, 2, 3, 4), SampleKnown, false).Length is 1
+	Sample.KeepBase(Many, Writer).Length is 1
+	IsSaved and "Strict/Logger:" is in Sample.At(Many, BinarySources(Many).Stamped.stamps, Writer, false)
 	kept = isSameSet then current else KeepBase(files, current)
-	if kept.Length > 0
+	if isSameSet and kept.Length > 0
 		return kept
 	started = Process.Elapsed
 	project = files.Length >= InferenceDisk.MinimumFiles then Read(CachePath(files, true), files, stamps, false) else kept
+	if project.Length is 0 and kept.Length > 0
+		return kept
 	known = project.Length > 0 then project else Load(files, stamps)
 	Phases.Report("Frontend / link cache read (" + known.Length + " types)", started)
 	known
@@ -77,8 +83,7 @@ KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, Type
 			kept(value.Key) = value.Value
 	kept
 Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, failed Number) Number slow
-	Sample.Save(BinarySources(Many).Stamped, SampleKnown, List(Text) + "./Text.strict", 0) is 0
-	Sample.StoredCount(Sample.CachePath(Many, true), Many, ManySigned) is 1
+	IsSaved and Sample.StoredCount(Sample.CachePath(Many, true), Many, ManySigned) is 1
 	files = sourced.sources
 	if known.Length is 0
 		return failed
