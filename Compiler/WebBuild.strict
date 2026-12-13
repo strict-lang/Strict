@@ -110,7 +110,8 @@ Preload(folder Text, base Text) Text
 	File("obj/output/WebPreload/Content/a.txt").Write("x") is not Error
 	Missing.Preload("obj/output/WebPreload", "obj/output/WebPreload/App").EndsWith("WebPreload/App.pre.js\"")
 	File("obj/output/WebPreload/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/a.txt\"];"
-	Directory.Create("obj/output/WebFresh/Content") is not Error and File("obj/output/WebFresh/Content/b.txt").Write("y") is not Error
+	Directory.Create("obj/output/WebFresh/Content") is not Error
+	File("obj/output/WebFresh/Content/b.txt").Write("y") is not Error
 	Missing.Preload("obj/output/WebFresh/Release/Web", "obj/output/WebFresh/App").EndsWith("WebFresh/App.pre.js\"")
 	File("obj/output/WebFresh/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/b.txt\"];"
 	if folder is not Release(base).Parent
