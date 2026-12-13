@@ -1,5 +1,6 @@
 constant CommandBase = "/Compiler/obj/Strict"
-constant Stocking = "Compiler/output/Stocking"
+constant Internal = ("Compiler", "Bytecode", "Runtime", "Expressions", "Validators")
+constant Stocking = "obj/output/Stocking"
 Intermediate(path Text) Text
 	BuildOutput.Intermediate("Examples\Sum.strict") is "./Examples/obj/Sum.strict"
 	BuildOutput.Intermediate("C:/s/A") is "C:/s/obj/A"
@@ -11,11 +12,15 @@ Deliver(base Text) Text
 	BuildOutput.Deliver("./obj/Strict") is "./Strict"
 	BuildOutput.Deliver("./Compiler/obj/Strict") is "./Strict"
 	BuildOutput.Deliver("./Math/obj/Tests.test") is "./Math/obj/Tests.test"
-	BuildOutput.Deliver("Compiler/output/Sum") is "Compiler/output/Sum"
+	BuildOutput.Deliver("obj/output/Sum") is "obj/output/Sum"
+	BuildOutput.Deliver("./Compiler/Checks/obj/CheckMemo") is "./Compiler/Checks/obj/CheckMemo"
+	BuildOutput.Deliver("Bytecode/obj/FileCompiler") is "Bytecode/obj/FileCompiler"
 	if base.EndsWith(CommandBase)
 		return base.Substring(0, base.Length - CommandBase.Length) + "/Strict"
 	slash = base.LastIndexOf("/")
 	isObj = base.EndsWith(".test") is false and slash >= 4 and base.Substring(slash - 4, 4) is "/obj"
+	if base.Replace("./", "").Split("/").First is in Internal
+		return base
 	isObj then base.Substring(0, slash - 4) + base.Substring(slash) else base
 ReleasePath(base Text, platformName Text) Text
 	BuildOutput.ReleasePath("./Examples/obj/Sum", "Linux") is "./Examples/Release/Linux/Sum"
@@ -26,8 +31,8 @@ ReleasePath(base Text, platformName Text) Text
 	slash = program.LastIndexOf("/")
 	program.Substring(0, slash) + "/Release/" + platformName + program.Substring(slash)
 Ship(release Text, sidecar Text) Text
-	BuildOutput.Ship("Compiler/output/Unshipped", "A/obj/B.ptx") is "Compiler/output/Unshipped/B.ptx"
-	BuildOutput.Ship("Compiler/output/Unshipped", "A/obj/B.runtime.ptx").EndsWith("/Unshipped/shared.runtime.ptx")
+	BuildOutput.Ship("obj/output/Unshipped", "A/obj/B.ptx") is "obj/output/Unshipped/B.ptx"
+	BuildOutput.Ship("obj/output/Unshipped", "A/obj/B.runtime.ptx").EndsWith("/Unshipped/shared.runtime.ptx")
 	name = Path(sidecar).FileName.text
 	at = name.IndexOf(".runtime.")
 	if at < 0
@@ -55,7 +60,7 @@ Stock(release Text, folder Text, sidecar Text) slow
 		File(shipped).Write(File(sidecar).ReadBytes)
 	File(sidecar + ".shipped").Write(Marks(sidecar, shipped))
 IsStocked(folder Text, sidecar Text) Boolean slow
-	BuildOutput.IsStocked("Compiler/output/Unshipped", "A/obj/B.ptx") is false
+	BuildOutput.IsStocked("obj/output/Unshipped", "A/obj/B.ptx") is false
 	name = Path(sidecar).FileName.text
 	at = name.IndexOf(".runtime.")
 	shared = folder + "/shared" + (at < 0 then name else name.Substring(at))
@@ -78,23 +83,23 @@ Renew(source Text, copy Text) slow
 	if isOlder or File(source).Length is not File(copy).Length
 		File(copy).Write(File(source).ReadBytes)
 IsKept(release Text, sidecar Text, program Text, ending Text) Boolean slow
-	BuildOutput.IsKept("Compiler/output/Unshipped", "A/obj/B.runtime.ptx", "B", ".runtime.ptx") is false
+	BuildOutput.IsKept("obj/output/Unshipped", "A/obj/B.runtime.ptx", "B", ".runtime.ptx") is false
 	shared = File(release + "/shared" + ending)
 	shared.Exists and shared.ReadBytes is not File(sidecar).ReadBytes and Dependents(release, program, ending).Length > 0
 Swept(release Text, sidecar Text, ending Text) slow
-	BuildOutput.Swept("Compiler/output/Unshipped", "A/obj/B.runtime.ptx", ".runtime.ptx") is not Error
+	BuildOutput.Swept("obj/output/Unshipped", "A/obj/B.runtime.ptx", ".runtime.ptx") is not Error
 	File(release + "/" + Path(sidecar).FileName.text).Delete
 	for Directory.Files(release, "*" + ending)
 		if Path(value).FileName.text is not "shared" + ending and File(value).ReadBytes is File(sidecar).ReadBytes
 			File(value).Delete
 Dependents(release Text, program Text, ending Text) Texts slow
-	BuildOutput.Dependents("Compiler/output/Unshipped", "B", ".runtime.ptx").Length is 0
+	BuildOutput.Dependents("obj/output/Unshipped", "B", ".runtime.ptx").Length is 0
 	for Directory.Files(release, "*.ptx")
 		stem = Path(value).FileName.text.Replace(".ptx", "")
 		if stem.IndexOf(".") < 0 and stem is not program and File(release + "/" + stem + ending).Exists is false
 			stem
 Newer(path Text, sources Texts) Text
-	BuildOutput.Newer("Compiler/output/missing.exe", List(Text) + "BuildOutput.strict") is ""
+	BuildOutput.Newer("obj/output/missing.exe", List(Text) + "BuildOutput.strict") is ""
 	if File(path).Exists is false
 		return ""
 	built = File(path).Modified
@@ -104,7 +109,7 @@ Newer(path Text, sources Texts) Text
 				return ""
 	path
 Fresh(base Text, extension Text, sources Texts) Text
-	BuildOutput.Fresh("Compiler/output/missing", ".exe", List(Text) + "BuildOutput.strict") is ""
+	BuildOutput.Fresh("obj/output/missing", ".exe", List(Text) + "BuildOutput.strict") is ""
 	delivered = Newer(Deliver(base) + extension, sources)
 	released = Newer(ReleasePath(base, Platform.NameOf(Platform.Current)) + extension, sources)
 	if released is "" or delivered is ""

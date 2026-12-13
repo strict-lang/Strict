@@ -1,9 +1,9 @@
 has server Resident
-constant Missing = ServerStart(Resident("Compiler/output/Missing"))
-constant Written = Resident("Compiler/output/Started")
-constant Deaf = ServerStart(Resident("Compiler/output/Deaf"))
-constant Claimed = "Compiler/output/Deaf/obj/strict.free.7"
-constant IsWritten = Directory.Create("Compiler/output/Started/obj") is not Error and File(Written.Stamped).Write("7") is not Error
+constant Missing = ServerStart(Resident("obj/output/Missing"))
+constant Written = Resident("obj/output/Started")
+constant Deaf = ServerStart(Resident("obj/output/Deaf"))
+constant Claimed = "obj/output/Deaf/obj/strict.free.7"
+constant IsWritten = Directory.Create("obj/output/Started/obj") is not Error and File(Written.Stamped).Write("7") is not Error
 IsReady(seconds Number) Boolean
 	Missing.IsReady(0) is false
 	IsWritten and File(Written.Freed).Write("7") is not Error and ServerStart(Written).IsReady(1)

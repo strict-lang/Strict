@@ -1,13 +1,13 @@
 has root Text
 constant FileName = "/obj/Strict.hold"
 IsHeld Boolean slow
-	SelfBuild("Compiler/output/Missing", "s").Rebuilt(List(Text) + "test") is SelfBuild.Current
-	HoldCheck("Compiler/output/Missing").IsHeld is false
-	HoldCheck("Compiler/output/Held").IsHolding("editing")
-	HoldCheck("Compiler/output/Held").IsHeld
-	File("Compiler/output/Held/obj/Strict.hold").Write("99999999 0\nstale") is not Error
-	HoldCheck("Compiler/output/Held").IsHeld is false
-	File("Compiler/output/Held/obj/Strict.hold").Exists is false
+	SelfBuild("obj/output/Missing", "s").Rebuilt(List(Text) + "test") is SelfBuild.Current
+	HoldCheck("obj/output/Missing").IsHeld is false
+	HoldCheck("obj/output/Held").IsHolding("editing")
+	HoldCheck("obj/output/Held").IsHeld
+	File("obj/output/Held/obj/Strict.hold").Write("99999999 0\nstale") is not Error
+	HoldCheck("obj/output/Held").IsHeld is false
+	File("obj/output/Held/obj/Strict.hold").Exists is false
 	if File(root + FileName).Exists is false
 		return false
 	lines = File(root + FileName).ReadLines
@@ -20,7 +20,7 @@ IsHeld Boolean slow
 	ignore(File(root + FileName).Delete)
 	false
 IsHolding(reason = "") Boolean slow
-	HoldCheck("Compiler/output/Held").IsHolding("editing")
+	HoldCheck("obj/output/Held").IsHolding("editing")
 	ignore(Directory.Create(root + "/obj"))
 	started = ProcessStart(Process.Id)
 	text = Process.Id + " " + started + (reason is "" then "" else "\n" + reason)
@@ -36,7 +36,7 @@ ProcessStart(id Number) Text slow
 IsInstalled(executable Text) Boolean
 	HoldCheck(".").IsInstalled("strict.exe")
 	HoldCheck(".").IsInstalled("strict.stage1.exe") is false
-	HoldCheck(".").IsInstalled("Compiler/output/strict.exe") is false
+	HoldCheck(".").IsInstalled("obj/output/strict.exe") is false
 	file = Path(executable).FileName.text.Lower
 	folder = Path(executable).PathOnly.text
 	sameFolder = folder is "" or TypeSource.Absolute(folder).Lower is TypeSource.Absolute(root).Lower

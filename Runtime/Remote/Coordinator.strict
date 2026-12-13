@@ -16,14 +16,14 @@ constant NoSocket = 0
 constant NoReply = ""
 constant Sample = Coordinator
 Place Text
-	Coordinator("Compiler/output/coord").Place is "Compiler/output/coord"
+	Coordinator("obj/output/coord").Place is "obj/output/coord"
 	Coordinator.Place.EndsWith("/coordinator")
 	if root is not ""
 		return root
 	home = Process.Variable(Process.OperatingSystem is "Windows" then "LOCALAPPDATA" else "HOME")
 	home + (Process.OperatingSystem is "Windows" then "/Strict" else "/.cache/strict") + "/coordinator"
 Opened Number
-	Coordinator("Compiler/output/coord").Opened > 0
+	Coordinator("obj/output/coord").Opened > 0
 	server = Socket.Local(Peers.Port)
 	bound = server is Error then Socket.Local(0) else server
 	if bound is Error
@@ -119,8 +119,8 @@ Seen MachineView slow
 	totalRam = MachineView.Force("STRICT_MACHINE_RAM", GpuMemory.HostTotal)
 	MachineView(freeRam, video(1), totalRam, video(0), idle, device, busyJob is not "")
 Send(line Text, isStarting = true) Text
-	Coordinator("Compiler/output/MissingCoordinator").Send("status") is ""
-	Coordinator("Compiler/output/MissingCoordinator").Send("exit\tH3Video", false) is ""
+	Coordinator("obj/output/MissingCoordinator").Send("status") is ""
+	Coordinator("obj/output/MissingCoordinator").Send("exit\tH3Video", false) is ""
 	socket = root is "" and isStarting then Linked else Connected
 	if socket is NoSocket
 		return NoReply
@@ -131,7 +131,7 @@ Send(line Text, isStarting = true) Text
 	Socket.Close(socket)
 	reply is Error then NoReply else reply.Trim
 Resolve(line Text) Text
-	Coordinator("Compiler/output/MissingCoordinator").Resolve("need") is ""
+	Coordinator("obj/output/MissingCoordinator").Resolve("need") is ""
 	mutable reply = Send(line)
 	if reply.StartsWith("wait")
 		logger.Log("Waiting for other programs to finish or to free the memory this run needs")
@@ -141,10 +141,10 @@ Resolve(line Text) Text
 		reply = again is NoReply then Send(line) else again
 	reply
 Connected Number
-	Coordinator("Compiler/output/MissingCoordinator").Connected is 0
-	File("Compiler/output/StaleCoordinator").Write("59999") is not Error
-	Coordinator("Compiler/output/StaleCoordinator").Connected is 0
-	File("Compiler/output/StaleCoordinator").Exists is false
+	Coordinator("obj/output/MissingCoordinator").Connected is 0
+	File("obj/output/StaleCoordinator").Write("59999") is not Error
+	Coordinator("obj/output/StaleCoordinator").Connected is 0
+	File("obj/output/StaleCoordinator").Exists is false
 	if File(Place).Exists is false
 		return NoSocket
 	port = File(Place).ReadLines.First to Number
@@ -157,7 +157,7 @@ Connected Number
 		return NoSocket
 	socket
 Linked Number
-	Coordinator("Compiler/output/MissingCoordinator").Connected is 0
+	Coordinator("obj/output/MissingCoordinator").Connected is 0
 	existing = Connected
 	if existing is not NoSocket
 		return existing
@@ -167,6 +167,6 @@ Linked Number
 		Process.Wait(1)
 	NoSocket
 Report
-	Coordinator("Compiler/output/MissingCoordinator").Report is not Error
+	Coordinator("obj/output/MissingCoordinator").Report is not Error
 	reply = Send("status")
 	logger.Log(reply is NoReply then "No coordinator" else reply)

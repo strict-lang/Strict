@@ -1,7 +1,7 @@
 has folder Text
 constant MissingCode = "ReadmeWithoutStrictFiles"
 constant EmptyRoot = "FolderMustContainStrictFiles"
-constant Sample = "Compiler/output/FolderReadme"
+constant Sample = "obj/output/FolderReadme"
 Issues ValidationIssues slow
 	FolderReadme("Math").Issues.Length is 0
 	Clean(Sample) is not Error

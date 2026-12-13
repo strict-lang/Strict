@@ -16,7 +16,7 @@ Folder(ndk Text) Text
 	host = tools.platform is Platform.Windows then "windows" else unix
 	ndk.Replace("\\", "/") + "/toolchains/llvm/prebuilt/" + host + "-x86_64/bin/"
 Compiler(ndk Text) Text
-	AndroidBuild(Toolchain.OnWindows).Compiler("Compiler/output/missing") is ""
+	AndroidBuild(Toolchain.OnWindows).Compiler("obj/output/missing") is ""
 	compiler = Folder(ndk) + "clang" + tools.Extension
 	ndk is not "" and File(compiler).Exists then compiler else ""
 Ndk Text
@@ -25,7 +25,7 @@ Ndk Text
 	local = tools.platform is Platform.Windows then Environment("LOCALAPPDATA") + "/Android/Sdk" else ""
 	Locate(Environment("ANDROID_NDK_ROOT"), sdk is "" then local else sdk)
 Locate(ndk Text, sdk Text) Text
-	AndroidBuild(Toolchain.OnWindows).Locate("Compiler/output/missing", "Compiler/output/missing") is ""
+	AndroidBuild(Toolchain.OnWindows).Locate("obj/output/missing", "obj/output/missing") is ""
 	if ndk is not ""
 		return Compiler(ndk) is "" then "" else ndk
 	for Directory.Directories(sdk + "/ndk").Reverse
@@ -36,7 +36,7 @@ Executable(base Text) Text
 	AndroidBuild(Toolchain.OnWindows).Executable("Games/App") is "Games/App.android.so"
 	base + ".android.so"
 Link(base Text) Text
-	AndroidBuild(Toolchain.OnWindows).Link("Compiler/output/missing").StartsWith("mlir-opt failed")
+	AndroidBuild(Toolchain.OnWindows).Link("obj/output/missing").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
 	if compiled is not ""
 		return compiled

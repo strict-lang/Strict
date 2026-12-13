@@ -1,7 +1,7 @@
 has sources Texts
 constant Kind = "folded"
-constant Deeper = "Compiler/output/FoldedDeeper.strict"
-constant Copying = "Compiler/output/FoldedCopying.strict"
+constant Deeper = "obj/output/FoldedDeeper.strict"
+constant Copying = "obj/output/FoldedCopying.strict"
 constant IsWritten = File(Copying).Write(("constant Copy = FoldedDeeper.Base", "Run Number", "	Size.One")) is not Error
 constant Pair = FoldedNames((Deeper, Copying))
 Of(names Texts, packed Texts) Texts slow
@@ -38,7 +38,7 @@ Fold(names Texts, files Dictionary(Text, Text)) Texts
 	found
 Head(file Text) Texts
 	IsWritten and "FoldedDeeper" is in Pair.Head(Copying) and "Size" is not in Pair.Head(Copying)
-	FoldedNames.Head("Compiler/output/Missing/A.strict").Length is 0
+	FoldedNames.Head("obj/output/Missing/A.strict").Length is 0
 	cached = Memo.Texts(file, Kind)
 	if cached.Length > 0
 		return cached - ""

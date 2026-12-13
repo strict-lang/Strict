@@ -1,6 +1,6 @@
 has path Text
 has prefix Text
-constant Sample = PtxGlobals("Compiler/output/Globals.ptx", "ptx/")
+constant Sample = PtxGlobals("obj/output/Globals.ptx", "ptx/")
 Write(lines Texts) slow
 	exists = File(path).Exists
 	old = exists then File(path).ReadLines else List(Text)

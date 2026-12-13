@@ -10,7 +10,7 @@ constant Safe = EmissionCache(EmitModule.Counters, List(EmitFunction) + SafeCoun
 constant Noted = EmissionCache(EmitModule(EmitModule.Counters, memory = EmissionMemory.Empty.Remember("|keys", "a")), EmitModule.Counters.Functions, List(Text))
 constant Counter = EmitModule.Counters.types.First
 constant Spared = EmissionCache(EmitModule(EmitModule.Counters, types = EmitModule.Counters.types + UsedTypes.Spare), EmitModule.Counters.Functions, List(Text))
-constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "Compiler/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
+constant Filed = EmissionCache(EmitModule(EmitModule.Counters, Cached = "obj/output/Keyed/Counter.emitted"), EmitModule.Counters.Functions, List(Text))
 Hold(texts List(EmitFunction)) EmissionCache slow
 	Carry(Emit(texts), kernel)
 HoldDevice(all List(EmitFunction)) EmissionCache slow
@@ -22,7 +22,7 @@ Carry(lines Texts, text Text) EmissionCache
 	EmissionCache(module, functions, recursive, lines, text)
 Emit(texts List(EmitFunction)) Texts slow
 	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
-	Directory.Create("Compiler/output/Keyed") is not Error
+	Directory.Create("obj/output/Keyed") is not Error
 	Filed.Hold(Counting.functions).module.memory.Call("|keys") is Filed.Keys(Counting.functions).First
 	if module.Cached is ""
 		return Fresh(texts)

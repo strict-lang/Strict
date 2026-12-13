@@ -27,10 +27,10 @@ IsMsvcMissing Boolean slow
 	kept = Keep(TypeSource.Root + Folder + Name)
 	(kept is "" then Probe(TypeSource.Root + Folder) else kept) is Gnu
 Keep(path Text) Text slow
-	WindowsLink.Keep("Compiler/output/missing-link") is ""
-	File("Compiler/output/gnu-link").Write("gnu\n") is not Error and WindowsLink.Keep("Compiler/output/gnu-link") is Gnu
-	File("Compiler/output/empty-link").Write("") is not Error and WindowsLink.Keep("Compiler/output/empty-link") is ""
-	File("Compiler/output/other-link").Write("other") is not Error and WindowsLink.Keep("Compiler/output/other-link") is ""
+	WindowsLink.Keep("obj/output/missing-link") is ""
+	File("obj/output/gnu-link").Write("gnu\n") is not Error and WindowsLink.Keep("obj/output/gnu-link") is Gnu
+	File("obj/output/empty-link").Write("") is not Error and WindowsLink.Keep("obj/output/empty-link") is ""
+	File("obj/output/other-link").Write("other") is not Error and WindowsLink.Keep("obj/output/other-link") is ""
 	text = File(path).Exists then File(path).ReadText.Trim else ""
 	text is in (Gnu, Msvc) then text else ""
 Judge(hasLinked Boolean, output Text) Text
@@ -48,7 +48,7 @@ Link(base Text) Text
 	WindowsLink.Link("a/p") is "\"a/p.c\" -o \"a/p.exe\" -lws2_32 -Wl,-Brepro -Wl,/STACK:67108864"
 	"\"" + base + ".c\" -o \"" + base + ".exe\" -lws2_32" + MsvcLink
 Probe(folder Text) Text native
-	Platform.Current is not Platform.Windows or WindowsLink.Probe("Compiler/output") is in (Msvc, Gnu, "")
+	Platform.Current is not Platform.Windows or WindowsLink.Probe("obj/output") is in (Msvc, Gnu, "")
 	Directory.Create(folder)
 	base = folder + ProbeName + Process.Current.Id
 	File(base + ".c").Write(Including)

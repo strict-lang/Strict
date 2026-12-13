@@ -2,7 +2,7 @@ has files EmissionSlot = EmissionSlot.Empty
 has device EmissionSlot = EmissionSlot.Empty
 has notes EmissionNotes = EmissionNotes.Empty
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
-constant Noted = "Compiler/output/Keyed/Noted.emitted"
+constant Noted = "obj/output/Keyed/Noted.emitted"
 HasFile(file Text) Boolean
 	EmissionMemory.Empty.HasFile(EmissionSlot.Missing) is false
 	files.Has(file)
@@ -50,7 +50,7 @@ SetFlag(kind Text, key Text, flag Number) EmissionMemory
 	EmissionMemory.Empty.SetFlag("heavy", "k", 0).Flag("heavy", "k") is 0
 	EmissionMemory(files, device, notes.SetFlag(kind, key, flag))
 Kept(emitted Text) EmissionMemory
-	Directory.Create("Compiler/output/Keyed") is not Error
+	Directory.Create("obj/output/Keyed") is not Error
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")
 	File(Noted + ".notes").Exists
 	if emitted is not ""

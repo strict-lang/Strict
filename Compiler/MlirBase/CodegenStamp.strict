@@ -4,12 +4,12 @@ constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/L
 constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Suggestions")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")
 constant Range = 1000000007
-constant Output = CodegenStamp("Compiler/output")
-constant Waiting = CodegenStamp("Compiler/output/Waiting")
-constant Promoting = CodegenStamp("Compiler/output/Promoting")
-constant Kept = CodegenStamp("Compiler/output/Kept")
-constant KeptExe = "Compiler/output/Kept/strict.new.exe"
-constant KeptProven = "Compiler/output/Kept/Strict.proven.mlir"
+constant Output = CodegenStamp("obj/output")
+constant Waiting = CodegenStamp("obj/output/Waiting")
+constant Promoting = CodegenStamp("obj/output/Promoting")
+constant Kept = CodegenStamp("obj/output/Kept")
+constant KeptExe = "obj/output/Kept/strict.new.exe"
+constant KeptProven = "obj/output/Kept/Strict.proven.mlir"
 Built Text slow
 	Output.Built is Output.Built
 	Output.Built is not Output.Hashed
@@ -75,15 +75,15 @@ IsCodegen(path Text, name Text) Boolean
 		return false
 	path.IndexOf("/Compiler/") < 0 or path.IndexOf("/Compiler/Mlir") >= 0
 Pending(path Text) slow
-	Directory.Create("Compiler/output/Waiting") is not Error
-	Directory.Create("Compiler/output/Waiting/obj") is not Error
-	File("Compiler/output/Waiting/obj/Strict.codegen.pending").Write("old") is not Error
+	Directory.Create("obj/output/Waiting") is not Error
+	Directory.Create("obj/output/Waiting/obj") is not Error
+	File("obj/output/Waiting/obj/Strict.codegen.pending").Write("old") is not Error
 	Waiting.Pending("Examples/Sum.strict") is not Error
-	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is "old"
+	File("obj/output/Waiting/obj/Strict.codegen.pending").ReadText is "old"
 	Waiting.Pending("Strict.strict") is not Error
-	File("Compiler/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
-	File("Compiler/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
-	File("Compiler/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
+	File("obj/output/Waiting/obj/Strict.codegen.pending").ReadText is Waiting.Hashed
+	File("obj/output/Waiting/obj/Strict.sources.pending").ReadText is Waiting.Built
+	File("obj/output/Waiting/obj/Strict.inputs.pending").ReadText is Waiting.Sum(Waiting.Inputs, 0)
 	if Path(path).FileName.text is "Strict.strict"
 		Directory.Create(root + "/obj")
 		known = Hashes(Inputs)
@@ -92,13 +92,13 @@ Pending(path Text) slow
 		File(root + "/obj/Strict.inputs.pending").Write(Sum(Inputs, 0, known))
 		File(root + "/obj/Strict.frontend.pending").Write(Sum(FrontendSources, 0, known))
 Promote(executable Text) slow
-	Directory.Create("Compiler/output/Promoting") is not Error
+	Directory.Create("obj/output/Promoting") is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
 	Promoting.Pending("Strict.strict") is not Error
 	Promoting.Promote(Process.Current.executable) is not Error
-	File("Compiler/output/Promoting/obj/Strict.codegen.pending").Exists is false
-	BinarySources.Recall("Compiler/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
+	File("obj/output/Promoting/obj/Strict.codegen.pending").Exists is false
+	BinarySources.Recall("obj/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
 	for ("/obj/Strict.codegen", "/obj/Strict.sources", "/obj/Strict.inputs", "/obj/Strict.frontend")
 		pending = File(root + value + ".pending")
 		if pending.Exists
@@ -108,7 +108,7 @@ Current(executable Text) Text slow
 	Output.Pending("Strict.strict") is not Error
 	Output.Promote(Process.Current.executable) is not Error
 	Output.Current(Process.Current.executable) is "codegen " + Output.Hashed
-	Output.Current("Compiler/output/missing.exe") is Output.Current("Compiler/output/renamed.exe")
+	Output.Current("obj/output/missing.exe") is Output.Current("obj/output/renamed.exe")
 	recorded = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
 	recorded is "" then "built " + File(executable).Modified else "codegen " + recorded
 Keep(proven Text, executable Text) slow

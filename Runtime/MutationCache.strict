@@ -7,12 +7,12 @@ constant RunWait = 90
 constant MaxItems = 1048576
 constant Unspent = VmValue("$Budget", 0, "", List(VmValue))
 constant Accepting = Invocation(InstructionEntry.Invoke(0, ("Strict/Networking/Socket", "Accept", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
-constant Sample = MutationCache("Compiler/output/Cached.strict")
+constant Sample = MutationCache("obj/output/Cached.strict")
 constant Survived = List(Text) + "line 1: MutationSurvived"
 Stamp Text
 	Sample.Stamp.StartsWith("unit ")
 	Sample.Stamp.EndsWith(" " + Version + " " + BinarySources.CompilerStamp)
-	MutationCache("Compiler/output/Cached.strict", true).Stamp.StartsWith("whole ")
+	MutationCache("obj/output/Cached.strict", true).Stamp.StartsWith("whole ")
 	source = File(path).Exists then Text.Combine(File(path).ReadLines, "\n") else ""
 	(isWhole then "whole " else "unit ") + HashCode(source).number + " " + Version + " " + BinarySources.CompilerStamp
 Location Text
@@ -22,7 +22,7 @@ IsCurrent Boolean
 	Sample.Save(Survived, MutationSources.Base) is not Error and Sample.IsCurrent
 	Sample.Save(Survived, MutationSources(List(Text))) is not Error and Sample.IsCurrent is false
 	Sample.Save(Survived, MutationSources.Base) is not Error
-	MutationCache("Compiler/output/Cached.strict", true).IsCurrent is false
+	MutationCache("obj/output/Cached.strict", true).IsCurrent is false
 	lines = File(Location).Exists then File(Location).ReadLines else List(Text)
 	whole = "whole " + Stamp.Substring(Stamp.IndexOf(" ") + 1, Stamp.Length - Stamp.IndexOf(" ") - 1)
 	isStamped = lines.Length > 1 and (lines.First is Stamp or lines.First is whole)
@@ -36,17 +36,17 @@ Save(lines Texts, sourced MutationSources)
 	File(Sample.Location).ReadLines is (Sample.Stamp, MutationSources.Base.Line)
 	WholeFile(Location).Write(Text.Combine(List(Text) + Stamp + sourced.Line + lines, "\n"))
 Hold(slots Text) Texts
-	MutationCache("Compiler/output/Missing/Waiting.strict", true).Hold("Compiler/output/Missing/Deeper").Length is 0
+	MutationCache("obj/output/Missing/Waiting.strict", true).Hold("obj/output/Missing/Deeper").Length is 0
 	Sample.Save(List(Text), MutationSources.Base) is not Error
-	Sample.Hold("Compiler/output/Missing/Deeper").Length is 0
+	Sample.Hold("obj/output/Missing/Deeper").Length is 0
 	whole = isWhole and IsCurrent is false then Claim(List(Text) + Lock) else List(Text)
 	IsCurrent then (IsReleased(whole) then List(Text) else whole) else whole + Claim(Slot(slots))
 Lock Text
 	Sample.Lock is Sample.Location + "." + HashCode(Sample.Stamp).number + ".lock"
 	Location + "." + HashCode(Stamp).number + ".lock"
 Claim(locks Texts) Texts
-	MutationCache.Claim(List(Text) + "Compiler/output/Missing/Deeper/Waiting.lock").Length is 0
-	MutationCache.Claim(List(Text) + ("Compiler/output/Claimed" + Process.Elapsed + ".lock")).Length is 1
+	MutationCache.Claim(List(Text) + "obj/output/Missing/Deeper/Waiting.lock").Length is 0
+	MutationCache.Claim(List(Text) + ("obj/output/Claimed" + Process.Elapsed + ".lock")).Length is 1
 	folder = Path(locks.First).PathOnly.text
 	if Directory.Exists(folder) is false and Directory.Exists(Path(folder).PathOnly.text)
 		Directory.Create(folder)
@@ -58,7 +58,7 @@ Claim(locks Texts) Texts
 		Process.Wait(0.1)
 	List(Text)
 IsReleased(locks Texts) Boolean
-	MutationCache.IsReleased(MutationCache.Claim(List(Text) + ("Compiler/output/Released" + Process.Elapsed + ".lock")))
+	MutationCache.IsReleased(MutationCache.Claim(List(Text) + ("obj/output/Released" + Process.Elapsed + ".lock")))
 	for locks
 		File(value).Delete
 	for locks

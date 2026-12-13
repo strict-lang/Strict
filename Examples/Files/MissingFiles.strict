@@ -2,9 +2,9 @@ constant Missing = "Missing.txt"
 constant Gone = Error("FileNotFound: Missing.txt")
 constant Inside = "Any.strict/Inside.txt"
 constant Unwritten = Error("FileNotWritten: Any.strict/Inside.txt")
-constant Empty = "Compiler/output/Empty.txt"
-constant Held = "Compiler/output/Held.txt"
-constant Unheld = Error("FileNotReadable: Compiler/output/Held.txt")
+constant Empty = "obj/output/Empty.txt"
+constant Held = "obj/output/Held.txt"
+constant Unheld = Error("FileNotReadable: obj/output/Held.txt")
 Lines Texts slow
 	File(Missing).ReadLines is Gone
 	File("Examples").ReadLines is Error("FileNotFound: Examples")

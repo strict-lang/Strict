@@ -1,18 +1,18 @@
 has base Text
-constant Sample = PtxCache("Compiler/output/Kept")
-constant Single = PtxCache("Compiler/output/Single")
+constant Sample = PtxCache("obj/output/Kept")
+constant Single = PtxCache("obj/output/Single")
 constant Metal = DeviceBuild(Toolchain(Platform.MacOS, "."))
-constant Reducing = PtxCache("Compiler/output/Reducing")
-constant Known = PtxCache("Compiler/output/Known")
+constant Reducing = PtxCache("obj/output/Reducing")
+constant Known = PtxCache("obj/output/Known")
 constant Unwritable = DeviceBuild(Toolchain(Platform.Windows, "Compiler/PtxCache.strict"))
 constant Combining = DeviceBuild.Local.Combine(DeviceBuild.Doubling, DeviceBuild.Without)
 constant Empty = "  llvm.mlir.global internal constant @strict_gpu_ptx(\"\\00\") : !llvm.array<1 x i8>\n}"
 constant Quoted = "module {\n  \"" + GpuEmit.Marker + "\"\n"
 constant Pruning = " --symbol-dce --mlir-disable-threading -o "
 Unship(program Text) Text slow
-	PtxCache("Compiler/output/Unshipped").HasWritten(List(Text) + "// stale", ".ptx")
-	PtxCache("Compiler/output/Unshipped").Unship("module {\n}") is "module {\n" + Empty
-	File("Compiler/output/Unshipped.ptx").Exists is false
+	PtxCache("obj/output/Unshipped").HasWritten(List(Text) + "// stale", ".ptx")
+	PtxCache("obj/output/Unshipped").Unship("module {\n}") is "module {\n" + Empty
+	File("obj/output/Unshipped.ptx").Exists is false
 	for Release.Sidecars
 		File(base + value).Delete
 	Unlaunch(program)
@@ -24,7 +24,7 @@ Unlaunch(program Text) Text
 	host = marker < 0 then program else program.Substring(0, marker)
 	host.Substring(0, host.LastIndexOf("}")) + Empty
 Previous(device Text, isTiling Boolean, ending = ".kernels.mlir") Texts
-	PtxCache("Compiler/output/missing").Previous("module {\n}", false).Length is 0
+	PtxCache("obj/output/missing").Previous("module {\n}", false).Length is 0
 	Sample.Remember("module {\n\n}", ("// new", "// old")) is ("// new", "// old")
 	DeviceBuild.Missing.Emb("module {\n}", ("// new", "// old"), Sample.base).Length > 0
 	Sample.Previous("module {\n\n}", true) is ("// new", "// old")
@@ -36,23 +36,23 @@ Previous(device Text, isTiling Boolean, ending = ".kernels.mlir") Texts
 	"" is in ptx then List(Text) else ptx
 Read(ending Text) Text
 	Sample.Read(".ptx") is "// new"
-	PtxCache("Compiler/output/missing").Read(".older.ptx") is ""
+	PtxCache("obj/output/missing").Read(".older.ptx") is ""
 	Text.Combine(Fusion.Read(base + ending), "\n")
 Remember(device Text, ptx Texts) Texts
-	PtxCache("Compiler/output/Failed").Remember("module {\n}", "clang failed: x") is ("clang failed: x")
-	File("Compiler/output/Failed.kernels.mlir").Exists is false
-	PtxCache("Compiler/output/Written").Remember("module {\n}", ("// new", "// old")) is ("// new", "// old")
-	PtxCache("Compiler/output/Written").Read(".older.ptx") is "// old"
-	PtxCache("Compiler/output/Unkeyed").Remember("", List(Text) + "// new") is List(Text) + "// new"
-	File("Compiler/output/Unkeyed.kernels.mlir").Exists is false
+	PtxCache("obj/output/Failed").Remember("module {\n}", "clang failed: x") is ("clang failed: x")
+	File("obj/output/Failed.kernels.mlir").Exists is false
+	PtxCache("obj/output/Written").Remember("module {\n}", ("// new", "// old")) is ("// new", "// old")
+	PtxCache("obj/output/Written").Read(".older.ptx") is "// old"
+	PtxCache("obj/output/Unkeyed").Remember("", List(Text) + "// new") is List(Text) + "// new"
+	File("obj/output/Unkeyed.kernels.mlir").Exists is false
 	if ptx.First.StartsWith("//") is false
 		return ptx
 	isKeyed = device is "" then true else Save(".kernels.mlir", device) is not Error
 	HasWritten(ptx, ".ptx") and isKeyed then ptx else List(Text) + ("GPU cache write failed: " + base)
 Build(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Texts
-	PtxCache("Compiler/output/Invalid").Build("x", false, DeviceBuild.Missing, "").First.StartsWith("mlir-opt failed")
-	PtxCache("Compiler/output/Metal").Build("module {\n}", false, Metal, "").Length is 1
-	File("Compiler/output/Metal.ptx").Exists is false
+	PtxCache("obj/output/Invalid").Build("x", false, DeviceBuild.Missing, "").First.StartsWith("mlir-opt failed")
+	PtxCache("obj/output/Metal").Build("module {\n}", false, Metal, "").Length is 1
+	File("obj/output/Metal.ptx").Exists is false
 	key = Fingerprint(device, isTiling, builder, kept)
 	isCached = builder.tools.platform is not Platform.MacOS
 	previous = isCached and PtxLibraries.Of(base).Has(base + ".ptx") then Previous(key, isTiling) else List(Text)
@@ -63,7 +63,7 @@ Build(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Texts
 	built = isSplit then GpuBuilt(base, builder).IndexPtx(device, kept, isTiling) else builder.Ptx(base, isTiling, kept)
 	isCached then Remember(key, built) else built
 Keep(tools Toolchain, kept Text) Text
-	PtxCache("Compiler/output/missing").Keep(DeviceBuild.Missing.tools, "A").StartsWith("mlir-opt failed")
+	PtxCache("obj/output/missing").Keep(DeviceBuild.Missing.tools, "A").StartsWith("mlir-opt failed")
 	Reducing.Save(".gpu.mlir", Combining + "\n// changed") is not Error
 	Reducing.Keep(DeviceBuild.Local.tools, "") is ""
 	Reducing.Read(".gpu.kept.mlir").IndexOf("// changed") is -1
@@ -74,8 +74,8 @@ Keep(tools Toolchain, kept Text) Text
 	ran = ToolRunner(tools.Locate("mlir-opt")).Execute(input + privatized + Pruning + output)
 	ran.HasFailed then "mlir-opt failed: " + ran.error else ""
 Fingerprint(device Text, isTiling Boolean, builder DeviceBuild, kept Text) Text
-	PtxCache("Compiler/output/Keyed").Fingerprint("a", false, DeviceBuild.Local, "").IndexOf("sm_120") > 0
-	PtxCache("Compiler/output/Keyed").Fingerprint("a", false, DeviceBuild.Local, "").IndexOf(PtxLibraries.Layout) > 0
+	PtxCache("obj/output/Keyed").Fingerprint("a", false, DeviceBuild.Local, "").IndexOf("sm_120") > 0
+	PtxCache("obj/output/Keyed").Fingerprint("a", false, DeviceBuild.Local, "").IndexOf(PtxLibraries.Layout) > 0
 	tools = builder.tools
 	architectures = Text.Combine(CubinBuild.Architectures, " ") + " " + PtxLibraries.Layout
 	suffix = "\n// " + DeviceBuild.Nvptx + " " + isTiling + " " + kept + " " + architectures
@@ -107,7 +107,7 @@ SharedKept(device Text, isTiling Boolean, builder DeviceBuild) Texts
 	failed = isShipped then CubinBuild(builder.tools).Ship(cache.base, base) else ""
 	failed is "" then ptx else List(Text) + failed
 Wait(key Text, isTiling Boolean) Texts slow
-	PtxCache("Compiler/output/Unbuilt/module").Wait("module {\n}", false).Length is 0
+	PtxCache("obj/output/Unbuilt/module").Wait("module {\n}", false).Length is 0
 	lock = File(Path(base).PathOnly.text + ".lock")
 	started = Process.Elapsed
 	for as long as Process.Elapsed - started < Strict.BuildWait
@@ -140,7 +140,7 @@ IsWritten(ptx Texts, ending Text) Boolean
 	File(base + ending).Exists and Read(ending) is ptx.First and isOlder
 HasWritten(ptx Texts, ending Text) Boolean
 	Single.HasWritten(List(Text) + "// only", ".ptx")
-	File("Compiler/output/Single.older.ptx").Exists is false and Single.IsWritten("// only", ".ptx")
+	File("obj/output/Single.older.ptx").Exists is false and Single.IsWritten("// only", ".ptx")
 	Sample.Save(".fatbin", "binary") is not Error
 	Sample.HasWritten(("// new", "// old"), ".ptx")
 	CubinBuild.Local.IsOutdated(Sample.base) is false

@@ -9,7 +9,7 @@ constant Reasons = ("TestFiles.Owner: replaced - with +: both give the same owne
 constant Unreasoned = List(Text) + "TestFiles.Owner: replaced - with +"
 constant Unfound = "a/TestFiles.strict: MutationEquivalentNotFound: TestFiles.Gone: x: old, no surviving mutant matches it, remove it from a/EquivalentMutants.txt"
 Excuse(survivors Texts, isComplete Boolean) Texts slow
-	Equivalence("Compiler/output/Missing/A.strict", " kept").Excuse(List(Text) + Named, true) is List(Text) + Named
+	Equivalence("obj/output/Missing/A.strict", " kept").Excuse(List(Text) + Named, true) is List(Text) + Named
 	Equivalence("Validators/TestFiles.strict", " kept").Excuse(List(Text), false).Length is 0
 	Open(survivors, File(Location).Exists then File(Location).ReadLines else List(Text), isComplete)
 Location Text

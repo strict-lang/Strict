@@ -1,7 +1,7 @@
 has files Texts
 has lines Numbers
 constant ChildLines = 600
-constant Chunked = TestChunks(("Compiler/output/Chunked/A.strict", "Compiler/output/Chunked/B.strict"), (600, 600))
+constant Chunked = TestChunks(("obj/output/Chunked/A.strict", "obj/output/Chunked/B.strict"), (600, 600))
 constant Spread = TestChunks(("a", "b", "c", "d"), (900, 300, 600, 600))
 Count(threads Number) Number
 	Spread.Count(64) is 4
@@ -26,9 +26,9 @@ Cut(count Number) List(Texts)
 			current = List(Mutable(Text))
 	groups + current
 Commands(threads Number, root Text) Texts slow
-	Directory.Create("Compiler/output/Chunked") is not Error
+	Directory.Create("obj/output/Chunked") is not Error
 	Chunked.Commands(8, ".").Length is 2
-	File(Chunked.Locate(1)).ReadText is "Compiler/output/Chunked/B.strict"
+	File(Chunked.Locate(1)).ReadText is "obj/output/Chunked/B.strict"
 	Spread.Commands(4, ".").Length is 0
 	count = Count(threads)
 	if count < 2

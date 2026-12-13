@@ -1,7 +1,7 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
 mutable delivered Text = ""
 mutable tested Number = 0
-constant Swapped = PtxCache("Compiler/output/Swapped")
+constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"
 constant Model = " uses NeuralNetworks and runs on the GPU, build it without fast"
@@ -53,10 +53,10 @@ IsLocked(target Text) Boolean slow
 	logger.Log("The other build of " + target + " did not finish within " + Strict.BuildWait + " seconds")
 	false
 IsUnlocked(target Text) Boolean
-	NativeCompiler.IsLocked("Compiler/output/Again.strict")
-	NativeCompiler.IsUnlocked("Compiler/output/Again.strict")
-	NativeCompiler.IsLocked("Compiler/output/Again.strict")
-	NativeCompiler.IsUnlocked("Compiler/output/Again.strict")
+	NativeCompiler.IsLocked("obj/output/Again.strict")
+	NativeCompiler.IsUnlocked("obj/output/Again.strict")
+	NativeCompiler.IsLocked("obj/output/Again.strict")
+	NativeCompiler.IsUnlocked("obj/output/Again.strict")
 	File(Lock(target)).Delete
 	File(Lock(target)).Exists is false
 Lock(target Text) Text
@@ -118,9 +118,9 @@ Problem(path Text, options Texts, sources Texts) Text
 	isFast and IsGame(path) then Whole + path else isFast and IsLearning(sources) then path + Model else ""
 IsGame(path Text) Boolean
 	NativeCompiler.IsGame("Missing/App/App.strict") is false
-	Release("Compiler/output/Game/obj/Demo").Creat("Compiler/output/Game/Content") is not Error
-	NativeCompiler.IsGame("Compiler/output/Game/Game.strict")
-	NativeCompiler.IsGame("Compiler/output/Game/Demo.strict") is false
+	Release("obj/output/Game/obj/Demo").Creat("obj/output/Game/Content") is not Error
+	NativeCompiler.IsGame("obj/output/Game/Game.strict")
+	NativeCompiler.IsGame("obj/output/Game/Demo.strict") is false
 	ContentBuilder.HasPacked and NativeCompiler.IsGame(ContentBuilder.Packed + "/Packed.strict")
 	folder = Path(path).PathOnly.text
 	content = Directory.Exists(folder + "/Content") or ContentBuilder(folder).Source is not ""

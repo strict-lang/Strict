@@ -99,11 +99,11 @@ Locate(path Text, type Text) Texts
 	List(Text)
 Problems(files Texts) Texts slow
 	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")
-	File("Compiler/output/Emptied.strict").Write("") is not Error
-	FileCompiler.Problems(List(Text) + "Compiler/output/Emptied.strict").First.EndsWith(Emptied)
-	FileCompiler.Problems(List(Text) + "Compiler/output/Vanished.strict").First.EndsWith(Emptied)
-	File("Compiler/output/Unicode.strict").Write(("Run", "\t\"" + Character(228) + "\"")) is not Error
-	FileCompiler.Problems(List(Text) + "Compiler/output/Unicode.strict").First.EndsWith("SourceMustBeAscii: column 3")
+	File("obj/output/Emptied.strict").Write("") is not Error
+	FileCompiler.Problems(List(Text) + "obj/output/Emptied.strict").First.EndsWith(Emptied)
+	FileCompiler.Problems(List(Text) + "obj/output/Vanished.strict").First.EndsWith(Emptied)
+	File("obj/output/Unicode.strict").Write(("Run", "\t\"" + Character(228) + "\"")) is not Error
+	FileCompiler.Problems(List(Text) + "obj/output/Unicode.strict").First.EndsWith("SourceMustBeAscii: column 3")
 	for files
 		lines = Fusion.Read(value)
 		ascii = Ascii.Issue(value, lines)

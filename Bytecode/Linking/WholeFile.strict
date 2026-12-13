@@ -1,12 +1,12 @@
 has path Text
-constant Sample = WholeFile("Compiler/output/Whole/data/sample.bin")
-constant Reader = "Compiler/output/Whole/Reader"
+constant Sample = WholeFile("obj/output/Whole/data/sample.bin")
+constant Reader = "obj/output/Whole/Reader"
 constant Reading = ("File(\"READER.ready\").Write(\"1\")", "File(\"READER.count\").Write(Torn to Text)", "File(\"READER.ready\").Delete")
 constant Counting = ("File(\"READER.count\").Rename(\"READER.torn\")", "Torn Number", "\tsmall = File(\"README.md\").ReadText.Length")
 constant Comparing = ("\tmutable torn = 0", "\tfor 100", "\t\tlength = File(\"PATH\").ReadText.Length")
 constant Summing = ("\t\ttorn = torn + (length is small or length is small * 2 then 0 else 1)", "\ttorn")
 Write(bytes Bytes) slow
-	Directory.Create("Compiler/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
+	Directory.Create("obj/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
 	File(Sample.path).ReadBytes is "ab".Bytes
 	temporary = Temporary
 	Place(temporary, File(temporary).Write(bytes) is not Error)

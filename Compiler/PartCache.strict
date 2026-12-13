@@ -1,18 +1,18 @@
 has root Text
-constant Copied = "Compiler/output/PartCopy"
-constant Recall = "Compiler/output/PartRecall"
-constant Kept = "Compiler/output/PartKeep"
-constant Fresh = "Compiler/output/PartFresh/fresh-0"
+constant Copied = "obj/output/PartCopy"
+constant Recall = "obj/output/PartRecall"
+constant Kept = "obj/output/PartKeep"
+constant Fresh = "obj/output/PartFresh/fresh-0"
 constant Limit = 800
 constant Program = "  func.func @Sum_Run() {\n"
 Open(stamp Text) slow
-	Directory.Create("Compiler/output/PartOpen") is not Error
-	PartCache("Compiler/output/PartOpen").Open("one") is not Error
-	File("Compiler/output/PartOpen/Tools/PartCache/stamp").ReadText is "one"
-	File("Compiler/output/PartOpen/Tools/PartCache/old.o").Write("x".Bytes) is not Error
-	PartCache("Compiler/output/PartOpen").Open("two") is not Error
-	File("Compiler/output/PartOpen/Tools/PartCache/old.o").Exists is false
-	File("Compiler/output/PartOpen/Tools/PartCache/stamp").ReadText is "two"
+	Directory.Create("obj/output/PartOpen") is not Error
+	PartCache("obj/output/PartOpen").Open("one") is not Error
+	File("obj/output/PartOpen/Tools/PartCache/stamp").ReadText is "one"
+	File("obj/output/PartOpen/Tools/PartCache/old.o").Write("x".Bytes) is not Error
+	PartCache("obj/output/PartOpen").Open("two") is not Error
+	File("obj/output/PartOpen/Tools/PartCache/old.o").Exists is false
+	File("obj/output/PartOpen/Tools/PartCache/stamp").ReadText is "two"
 	PartCache("no/such").Open("x") is not Error
 	folder = root + "/Tools/PartCache"
 	if Directory.Exists(root) is false
@@ -31,11 +31,11 @@ Locate(stamp Text, key Text) Text
 	PartCache("o").Locate("s", "k") is not PartCache("o").Locate("t", "k")
 	root + "/Tools/PartCache/" + (HashCode(stamp + "|" + key).number to Text)
 IsCopied(source Text, into Text) Boolean slow
-	Directory.Create("Compiler/output/PartCopy") is not Error
+	Directory.Create("obj/output/PartCopy") is not Error
 	PartCache(Copied).IsCopied(Copied + "/missing.o", Copied + "/out.o") is false
-	File("Compiler/output/PartCopy/source.o").Write("ab".Bytes) is not Error
-	PartCache("Compiler/output/PartCopy").IsCopied("Compiler/output/PartCopy/source.o", "Compiler/output/PartCopy/out.o")
-	File("Compiler/output/PartCopy/out.o").ReadBytes is "ab".Bytes
+	File("obj/output/PartCopy/source.o").Write("ab".Bytes) is not Error
+	PartCache("obj/output/PartCopy").IsCopied("obj/output/PartCopy/source.o", "obj/output/PartCopy/out.o")
+	File("obj/output/PartCopy/out.o").ReadBytes is "ab".Bytes
 	if File(source).Exists is false
 		return false
 	temporary = into + "." + (1000000000.Random.Floor to Text) + ".tmp"
@@ -44,23 +44,23 @@ IsCopied(source Text, into Text) Boolean slow
 	File(into).Delete
 	File(temporary).Rename(into) is not Error and File(into).Exists
 IsRecalled(part Text, stamp Text, key Text) Boolean slow
-	Directory.Create("Compiler/output/PartRecall") is not Error
-	PartCache("Compiler/output/PartRecall").Open("stamp") is not Error
-	File("Compiler/output/PartRecall/hit.o").Write("ab".Bytes) is not Error
-	PartCache("Compiler/output/PartRecall").Keep("Compiler/output/PartRecall/hit", "stamp", "fa") is not Error
-	File("Compiler/output/PartRecall/hit.o").Delete is not Error
-	PartCache("Compiler/output/PartRecall").IsRecalled("Compiler/output/PartRecall/hit", "stamp", "fa")
-	File("Compiler/output/PartRecall/hit.o").ReadBytes is "ab".Bytes
-	PartCache("Compiler/output/PartRecall").IsRecalled("Compiler/output/PartRecall/hit", "stamp", "other") is false
+	Directory.Create("obj/output/PartRecall") is not Error
+	PartCache("obj/output/PartRecall").Open("stamp") is not Error
+	File("obj/output/PartRecall/hit.o").Write("ab".Bytes) is not Error
+	PartCache("obj/output/PartRecall").Keep("obj/output/PartRecall/hit", "stamp", "fa") is not Error
+	File("obj/output/PartRecall/hit.o").Delete is not Error
+	PartCache("obj/output/PartRecall").IsRecalled("obj/output/PartRecall/hit", "stamp", "fa")
+	File("obj/output/PartRecall/hit.o").ReadBytes is "ab".Bytes
+	PartCache("obj/output/PartRecall").IsRecalled("obj/output/PartRecall/hit", "stamp", "other") is false
 	Open(stamp)
 	located = Locate(stamp, key)
 	if File(located + ".o").Exists is false or File(located + ".key").ReadText is not key
 		return false
 	IsCopied(located + ".o", part + ".o") is false then false else PtxCache(part).Save(".owned", key) is not Error
 Keep(part Text, stamp Text, key Text) slow
-	Directory.Create("Compiler/output/PartKeep") is not Error
+	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
-	File("Compiler/output/PartKeep/Tools/PartCache").Exists is false
+	File("obj/output/PartKeep/Tools/PartCache").Exists is false
 	if File(part + ".o").Exists is false
 		return
 	Open(stamp)
@@ -71,8 +71,8 @@ Keep(part Text, stamp Text, key Text) slow
 		return
 	PtxCache(located).Save(".key", key)
 HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
-	Directory.Create("Compiler/output/PartPublish") is not Error
-	PartCache("Compiler/output/PartPublish").HasPublished("Compiler/output/PartPublish/none", Toolchain.OnWindows)
+	Directory.Create("obj/output/PartPublish") is not Error
+	PartCache("obj/output/PartPublish").HasPublished("obj/output/PartPublish/none", Toolchain.OnWindows)
 	stamp = Stamp(tools)
 	Trim(Limit)
 	Open(stamp)
@@ -134,11 +134,11 @@ IsRuntime(name Text) Boolean
 	PartCache(".").IsRuntime("List_First") is false
 	name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
 IsFresh(part Text, since Number) Boolean slow
-	Directory.Create("Compiler/output/PartFresh") is not Error
+	Directory.Create("obj/output/PartFresh") is not Error
 	File(Fresh + ".o").Write("a".Bytes) is not Error
 	PartCache(".").IsFresh(Fresh, 0)
 	PartCache(".").IsFresh(Fresh, File(Fresh + ".o").Modified + 1) is false
-	PartCache(".").IsFresh("Compiler/output/PartFresh/missing-0", 0) is false
+	PartCache(".").IsFresh("obj/output/PartFresh/missing-0", 0) is false
 	File(part + ".o").Exists and File(part + ".o").Modified >= since
 Prefix(base Text, cpu Text) Text
 	PartCache.Prefix("obj/Sum", "native") is "obj/Sum"
@@ -153,15 +153,15 @@ Stamp(tools Toolchain) Text
 		stamp = stamp + "\n// " + path + " " + File(path).Modified
 	stamp + (tools.platform is Platform.MacOS then "\n// " + File(Process.Current.executable).Modified else "")
 Trim(limit Number) slow
-	Directory.Create("Compiler/output/PartTrim") is not Error
-	Directory.Create("Compiler/output/PartTrim/Tools") is not Error
-	Directory.Create("Compiler/output/PartTrim/Tools/PartCache") is not Error
-	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Write("a".Bytes) is not Error
-	File("Compiler/output/PartTrim/Tools/PartCache/b.o").Write("b".Bytes) is not Error
-	PartCache("Compiler/output/PartTrim").Trim(2) is not Error
-	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Exists
-	PartCache("Compiler/output/PartTrim").Trim(1) is not Error
-	File("Compiler/output/PartTrim/Tools/PartCache/a.o").Exists is false
+	Directory.Create("obj/output/PartTrim") is not Error
+	Directory.Create("obj/output/PartTrim/Tools") is not Error
+	Directory.Create("obj/output/PartTrim/Tools/PartCache") is not Error
+	File("obj/output/PartTrim/Tools/PartCache/a.o").Write("a".Bytes) is not Error
+	File("obj/output/PartTrim/Tools/PartCache/b.o").Write("b".Bytes) is not Error
+	PartCache("obj/output/PartTrim").Trim(2) is not Error
+	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists
+	PartCache("obj/output/PartTrim").Trim(1) is not Error
+	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists is false
 	folder = root + "/Tools/PartCache"
 	if Directory.Exists(folder) and Directory.Files(folder, "*.o").Length > limit
 		Directory.Delete(folder)

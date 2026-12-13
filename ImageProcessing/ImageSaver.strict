@@ -1,9 +1,9 @@
 has path Text
 constant Corner = Image(Size(2, 2), (ColorValue(0, 0, 0), ColorValue(0, 0, 0), ColorValue(0, 0, 0), ColorValue(1, 1, 1)))
-constant Saved = "Compiler/output/ImageSaverCorner.png"
-constant Striped = "Compiler/output/ImageSaverStriped.png"
+constant Saved = "obj/output/ImageSaverCorner.png"
+constant Striped = "obj/output/ImageSaverStriped.png"
 Save(image Image) slow
-	Directory.Create("Compiler/output") is not Error
+	Directory.Create("obj/output") is not Error
 	ImageSaver(Saved).Save(Corner) is not Error
 	Loader(Saved).Loaded.Colors is Corner.Colors
 	ImageSaver(Striped).Save(Image(Size(4, 64), ImageSaver("").Ramp(256))) is not Error

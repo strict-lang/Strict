@@ -49,7 +49,7 @@ Run(arguments Texts) Number
 	0
 Check(folder Text, provider Text) slow
 	isWindows = Process.OperatingSystem is "Windows"
-	dll = "Compiler/output/" + provider + "Threads." + (isWindows then "dll" else "so")
+	dll = "obj/output/" + provider + "Threads." + (isWindows then "dll" else "so")
 	cSrc = "NeuralNetworks/native/" + provider + ".c"
 	buildCmd = "-shared -O2 -DSTRICT_LIBRARY -ICompiler " + cSrc + " -o " + dll + BuildExtra(provider, isWindows)
 	build = Process.RunTool("clang", buildCmd, ToolSeconds)

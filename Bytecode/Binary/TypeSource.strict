@@ -1,6 +1,6 @@
 has entry TypeEntry
 constant Sizing = TypeSource(TypeEntry("Strict/Math/Size", List(MemberEntry), List(MethodEntry)))
-constant Projected = "Compiler/output/Projected"
+constant Projected = "obj/output/Projected"
 constant InternalPackages = ("Compiler", "Runtime", "Bytecode", "Expressions")
 IsInternalPath(path Text) Boolean
 	TypeSource.IsInternalPath("Compiler/Reader.strict")
@@ -91,8 +91,8 @@ Project(path Text) Text slow
 	Sizing.Project("Examples/Sum.strict") is ""
 	Directory.Create(Projected) is not Error and Directory.Exists(Projected)
 	Directory.Create(Projected + "/.git") is not Error and Directory.Exists(Projected + "/.git")
-	Sizing.Project("Compiler/output/Projected/A/B.strict") is Sizing.Absolute("Compiler/output/Projected")
-	Sizing.Project("Compiler/output/Projected") is Sizing.Absolute("Compiler/output/Projected")
+	Sizing.Project("obj/output/Projected/A/B.strict") is Sizing.Absolute("obj/output/Projected")
+	Sizing.Project("obj/output/Projected") is Sizing.Absolute("obj/output/Projected")
 	Sizing.Project("Examples") is ""
 	full = Absolute(path)
 	mutable folder = Directory.Exists(full) then full else Path(full).PathOnly.text

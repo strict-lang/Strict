@@ -29,7 +29,7 @@ constant CudaMainB2 = ("  ck(CF(\"cuInit\",(unsigned))(0));ck(CF(\"cuDeviceGet\"
 constant CudaMainC = ("  ck(CF(\"cuModuleLoadData\",(void**,const void*))(&mod,ptx));ck(CF(\"cuModuleGetFunction\",(void**,void*,const char*))(&kn,mod,\"strict_device_hadamard_tokens\"));")
 constant CudaMainD = ("  int cs[4][4]={{5376,672,32,0},{14336,896,32,0},{5376,672,32,4},{14336,896,17,0}};", "  for(int i=0;i<4;i++)run_case(kn,cs[i][0],cs[i][1],cs[i][2],cs[i][3]);ck(CF(\"cuCtxDestroy_v2\",(void*))(ctx));return 0;}")
 Run Number
-	folder = "Compiler/output/HadamardCheck" + 1000000.Random.Floor
+	folder = "obj/output/HadamardCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

@@ -1,6 +1,6 @@
 has root Text
 constant Version = 2
-constant SigPath = "Compiler/output/SigSupply.strict"
+constant SigPath = "obj/output/SigSupply.strict"
 constant SigSupplyEntry = TypeEntry(SubEntry, Name = "App/Other/SigSupply")
 constant SigDepMember = MemberEntry("sig", "Strict/SigSupply", List(InstructionEntry), false)
 constant SigDepEntry = TypeEntry("Strict/Dep", List(MemberEntry) + SigDepMember, List(MethodEntry))

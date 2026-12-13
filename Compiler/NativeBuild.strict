@@ -15,7 +15,7 @@ mutable module EmitModule = EmitModule.Counters
 mutable delivered Text = ""
 constant Logged = List(TypeEntry) + TypeEntry.HelloLogger
 constant Uncrossed = "only a Windows build also builds Linux (WSL)"
-constant Crossed = "Compiler/output/Crossed/Strict"
+constant Crossed = "obj/output/Crossed/Strict"
 constant Windowed = Toolchain(Platform.Windows, ".")
 constant Elsewhere = Platform.Current is not Platform.Windows
 constant Broken = "module {\n  func.func private @A() -> f64 {\n    return %missing : f64\n  }\n}"
@@ -102,10 +102,10 @@ Natives(path Text, root Text, types List(TypeEntry)) Texts
 				folders.Add(folder)
 	folders
 Build(base Text, program Text, tools Toolchain, isCounting = false)
-	Unbuilt.Build("Compiler/output/Unbuilt/App", Broken, Windowed) is Error("NotBuilt")
-	Directory.Exists("Compiler/output/Unbuilt/Release") is false
+	Unbuilt.Build("obj/output/Unbuilt/App", Broken, Windowed) is Error("NotBuilt")
+	Directory.Exists("obj/output/Unbuilt/Release") is false
 	Elsewhere and Skipped.IsLogged(Uncrossed) or NativeBuild.Build(Crossed, Broken, Windowed) is Error("CrossBuildFailed")
-	File("Compiler/output/Crossed/Strict.exe").Exists is false
+	File("obj/output/Crossed/Strict.exe").Exists is false
 	if isCrossing and Target is Platform.Windows and Path(base).FileName.text is "Strict"
 		return CrossBuild(base, program, tools, isCounting)
 	built = Rebuilt(base, BuildProfile.Runtime(value, program, tools.root), tools)
@@ -123,11 +123,11 @@ Target Number
 		return isSimulator then Platform.IOSSimulator else Platform.IOS
 	isAndroid then Platform.Android else (isWeb then Platform.Web else Platform.Current)
 IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
-	NativeBuild.IsUnchanged("Compiler/output/missing", "module {\n}", Toolchain.OnWindows) is false
+	NativeBuild.IsUnchanged("obj/output/missing", "module {\n}", Toolchain.OnWindows) is false
 	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
 	isCross is false and LinkStamp(base, tools).IsCurrent(mlir)
 Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
-	NativeBuild.Rebuilt("Compiler/output/Written", Broken, Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
 	if missing.Length > 0
 		return tools.Installing(missing)
@@ -149,7 +149,7 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 		File(base + ".mlir").Delete
 	result.exitCode
 Link(base Text, tools Toolchain) Text slow
-	NativeBuild.Link("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
 	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
 	stage = Intermediates.Stage(Process.Variable("STRICT_STAGE"))
@@ -161,8 +161,8 @@ Link(base Text, tools Toolchain) Text slow
 	failed = (kept is "" then "Replaced " else "Could not replace ") + executable + ", " + problem + kept
 	problem is "" then built.Replace(target, stage is "" then executable else target) else failed
 CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
-	NativeBuild.CrossBuild("Compiler/output/missing", "module {}", Toolchain.OnWindows, true) is not Error
-	NativeBuild(false).CrossBuild("Compiler/output/missing", "module {}", Toolchain.OnWindows, false) is not Error
+	NativeBuild.CrossBuild("obj/output/missing", "module {}", Toolchain.OnWindows, true) is not Error
+	NativeBuild(false).CrossBuild("obj/output/missing", "module {}", Toolchain.OnWindows, false) is not Error
 	if Target is not Platform.Windows or isCounting or isCrossing is false
 		return
 	File(base + ".linux.mlir").Write(Mlir(program, tools.root, Platform.Linux))

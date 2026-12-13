@@ -1,17 +1,17 @@
 has root Text
 has coordinator = ""
-constant Dead = "Compiler/output/Dead"
-constant Nowhere = "Compiler/output/MissingCoordinator"
-constant Sample = Forwarding("Compiler/output", Nowhere)
-constant Server = Resident("Compiler/output")
-constant Missing = Forwarding("Compiler/output/Missing", Nowhere)
+constant Dead = "obj/output/Dead"
+constant Nowhere = "obj/output/MissingCoordinator"
+constant Sample = Forwarding("obj/output", Nowhere)
+constant Server = Resident("obj/output")
+constant Missing = Forwarding("obj/output/Missing", Nowhere)
 constant Dropped = -3
 constant NoPort = 0
 constant StartSeconds = 3
 constant NoInput = (" <NUL", " </dev/null")
 constant NoClaim = ""
-constant Reading = "Compiler/output/Reading.strict"
-constant Calling = "Compiler/output/Calling.strict"
+constant Reading = "obj/output/Reading.strict"
+constant Calling = "obj/output/Calling.strict"
 constant Unserved = Error("NotServed")
 constant Ended = Error("RequestEnded")
 constant Output = "/server.log"
@@ -47,7 +47,7 @@ Slot(arguments Texts, slot Number) Number
 		return started is Unserved then Slot(arguments, slot + 1) else started
 	Slot(arguments, slot + 1)
 Port(server Resident) Number
-	Missing.Port(Resident("Compiler/output/Missing")) is 0
+	Missing.Port(Resident("obj/output/Missing")) is 0
 	stamp = File(server.Stamped)
 	stamped = stamp.Exists then stamp.ReadLines.First to Number else 0
 	stamped is Error then NoPort else stamped
@@ -80,7 +80,7 @@ Request(socket Number, request Text) Number
 	Sample.Request(0, "") is Unserved
 	Server.Send(socket, request) is Error then Unserved else Stream(socket)
 Interrupt(server Resident, port Number) Number
-	Missing.Interrupt(Resident("Compiler/output/Missing"), 0) is Ended
+	Missing.Interrupt(Resident("obj/output/Missing"), 0) is Ended
 	stamp = File(server.Stamped)
 	if stamp.Exists and stamp.ReadLines.First is (port to Text)
 		return Unserved
@@ -148,10 +148,10 @@ Log(objects Text, isWindows Boolean, slot Text) Text
 	mark = isWindows then "\"" else "'"
 	" >>" + mark + objects + output + mark + " 2>>" + mark + objects + errors + mark
 Keep(objects Text, log Text)
-	Missing.Keep("Compiler/output/Missing", Output) is not Error
-	File("Compiler/output/server.log").Write("kept") is not Error
-	Missing.Keep("Compiler/output", Output) is not Error
-	File("Compiler/output/server.log").Exists
+	Missing.Keep("obj/output/Missing", Output) is not Error
+	File("obj/output/server.log").Write("kept") is not Error
+	Missing.Keep("obj/output", Output) is not Error
+	File("obj/output/server.log").Exists
 	current = File(objects + log)
 	if (current.Exists then current.Length > LogLimit else false) is false
 		return

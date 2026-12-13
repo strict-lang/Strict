@@ -23,12 +23,12 @@ MobilePackage(platform Number)
 Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	Release("Examples/Sum").Package is not Error
 	Release("Missing/App.test").Package is not Error
-	Release("Compiler/output/Windowed/App").Package is not Error
-	Directory.Exists("Compiler/output/Windowed/Release") is false
-	File("Compiler/output/Console.shell.html").Write("<html/>") is not Error
-	Release("Compiler/output/Console").Package(isReleased = true) is not Error
-	Directory.Exists("Compiler/output/Release/" + Platform.NameOf(Platform.Current))
-	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").Exists is false
+	Release("obj/output/Windowed/App").Package is not Error
+	Directory.Exists("obj/output/Windowed/Release") is false
+	File("obj/output/Console.shell.html").Write("<html/>") is not Error
+	Release("obj/output/Console").Package(isReleased = true) is not Error
+	Directory.Exists("obj/output/Release/" + Platform.NameOf(Platform.Current))
+	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").Exists is false
 	if platform is in (Platform.Android, Platform.IOS, Platform.IOSSimulator)
 		return MobilePackage(platform)
 	if base.EndsWith(".test")
@@ -51,7 +51,7 @@ NativePackage(isCrossing Boolean)
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
 		Refresh(linux, linux + "/Content", BuildOutput.Deliver(base), List(Text) + ".shell.html")
 IsDemo Boolean
-	File("Compiler/output/A.shell.html").Write("<html/>") is not Error
+	File("obj/output/A.shell.html").Write("<html/>") is not Error
 	Release(TypeSource.Root + "/Examples/NativeAdd/AtlasDemo").IsDemo
 	Release("Missing/AtlasDemo").IsDemo is false
 	Release("Games/Samples/AtlasDemo").IsDemo is false
@@ -95,12 +95,12 @@ IsPlaced(source Text, target Text) Boolean
 	isPlaced
 Sidecar(release Text)
 	Release("Missing/App").Sidecar("Missing/Release") is not Error
-	PtxCache("Compiler/output/Sided").HasWritten(List(Text) + "// a", ".ptx")
-	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Web") is not Error
-	Release("Compiler/output/Sided").Sidecar("Compiler/output/Release/Sided") is not Error
-	File("Compiler/output/Release/Sided/ptx/Sided.ptx").Exists
-	Release("Compiler/output/obj/A").Package(isReleased = true) is not Error
-	File("Compiler/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists is false
+	PtxCache("obj/output/Sided").HasWritten(List(Text) + "// a", ".ptx")
+	Release("obj/output/Sided").Sidecar("obj/output/Release/Web") is not Error
+	Release("obj/output/Sided").Sidecar("obj/output/Release/Sided") is not Error
+	File("obj/output/Release/Sided/ptx/Sided.ptx").Exists
+	Release("obj/output/obj/A").Package(isReleased = true) is not Error
+	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists is false
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + "/Strict.ico" and IsPlaced(Icon, release + "/favicon.ico") is false
 		logger.Log("Release could not place " + release + "/favicon.ico")
@@ -110,7 +110,7 @@ Sidecar(release Text)
 	if isWeb is false
 		PtxPrune(release).Prune(base)
 Mirror(target Text)
-	Release("Compiler/output/A").Mirror("Compiler/output/Release/Web/Content") is not Error
+	Release("obj/output/A").Mirror("obj/output/Release/Web/Content") is not Error
 	if target is ""
 		return
 	if ContentBuilder(Parent).Source is ""

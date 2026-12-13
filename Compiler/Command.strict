@@ -35,7 +35,7 @@ Shorten(trace Text) Text
 	gap = "\t... (skipped " + (lines.Length - FirstTraceLines - LastTraceLines) + " lines)"
 	Text.Combine(lines.Slice(0, FirstTraceLines) + gap + lines.Slice(lines.Length - LastTraceLines, LastTraceLines), "\n")
 Clean(rest Texts) Texts slow
-	Command.Clean(("Compiler/output/Clean/A.strict", ".", "full")).Last is "full"
+	Command.Clean(("obj/output/Clean/A.strict", ".", "full")).Last is "full"
 	if "full" is not in rest
 		return rest
 	folder = Directory.Exists(rest(0)) then rest(0) else Path(rest(0)).PathOnly.text

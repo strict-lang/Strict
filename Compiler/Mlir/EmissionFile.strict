@@ -1,5 +1,5 @@
 has path Text
-constant Written = EmissionFile("Compiler/output/Keyed/Saved.emitted")
+constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
 constant Pair = EmissionCache.Separator + "a\nx" + EmissionCache.Separator + "b\ny"
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error

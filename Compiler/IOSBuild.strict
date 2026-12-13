@@ -22,7 +22,7 @@ Sdk Text
 	result = ToolRunner("xcrun").Execute("--sdk " + SdkName + " --show-sdk-path")
 	result.HasFailed then "" else result.Output.Trim
 Compile(base Text) Text
-	IOSBuild(Toolchain.OnWindows).Compile("Compiler/output/missing").StartsWith("mlir-opt failed")
+	IOSBuild(Toolchain.OnWindows).Compile("obj/output/missing").StartsWith("mlir-opt failed")
 	lowered = tools.Lower(base)
 	if lowered is not ""
 		return lowered
@@ -30,7 +30,7 @@ Compile(base Text) Text
 	compiled = ToolRunner(tools.Locate("clang")).Execute(arguments + Architecture)
 	compiled.HasFailed then "iOS clang failed: " + compiled.error + compiled.Output else ""
 Objects(base Text, sdk Text) Texts
-	IOSBuild(Toolchain.OnWindows).Objects("Compiler/output/missing", "") is List(Text)
+	IOSBuild(Toolchain.OnWindows).Objects("obj/output/missing", "") is List(Text)
 	sources = NativeSources(tools.natives)
 	tokens = sources.Flags(Platform.IOS, tools.root).Split(" ")
 	options = Architecture + " -isysroot " + tools.Quote(sdk) + sources.Options(tokens, false)
@@ -47,7 +47,7 @@ Object(source Text, target Text, flags Text) Text
 	compiled = ToolRunner("xcrun").Execute(arguments)
 	compiled.HasFailed then "iOS clang failed: " + compiled.error + compiled.Output else target
 Link(base Text) Text
-	IOSBuild(Toolchain.OnWindows).Link("Compiler/output/missing").StartsWith("mlir-opt failed")
+	IOSBuild(Toolchain.OnWindows).Link("obj/output/missing").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
 	if compiled is not ""
 		return compiled

@@ -34,7 +34,7 @@ Output Text
 		return Release(base).Parent + "/Release/Web/" + Path(base).FileName.text + ".html"
 	Toolchain(Platform.Current, rest(1)).Executable(base)
 Stamp(path Text) Text
-	NativeCache.Stamp("Compiler/output/missing") is "unknown"
+	NativeCache.Stamp("obj/output/missing") is "unknown"
 	NativeCache.Stamp(Process.Current.executable).Length is 16
 	constant minuteLength = 16
 	built = Process(path).Built
@@ -66,7 +66,7 @@ Save(inputs Texts)
 Inputs(sources Texts) Texts
 	"./Content/**" is not in NativeCache("test", ("Math", ".", "native")).Inputs(List(Text))
 	"./Examples/Content/**" is in NativeCache("build", ("Examples/Sum.strict", ".")).Inputs(List(Text))
-	"./Compiler/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
+	"./obj/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
 	source = FileCompiler.Normalize(rest(0))
 	runtimes = Directory.Files(rest(1) + "/Compiler", "NativeRuntime*.mlir")
 	tools = List(Text) + (rest(1) + "/strict" + Toolchain(Platform.Current, rest(1)).Extension)
@@ -133,7 +133,7 @@ Outputs Texts
 			files = files + (base + value)
 	rest(0).EndsWith(ContentBuilder.Ending) then files else files + FindReleases(release.Parent)
 FindReleases(parent Text) Texts
-	NativeCache("build", ("Examples/Sum.strict", ".")).FindReleases("Compiler/output/Missing").Length is 2
+	NativeCache("build", ("Examples/Sum.strict", ".")).FindReleases("obj/output/Missing").Length is 2
 	NativeCache("build", ("Examples/Sum.strict", ".", "windows")).IsEnabled
 	NativeCache("build", ("Examples/Sum.strict", ".", "linux")).IsEnabled
 	NativeCache("build", ("Examples/Sum.strict", ".", "web")).IsEnabled

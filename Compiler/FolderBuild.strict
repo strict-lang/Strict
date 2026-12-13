@@ -1,5 +1,5 @@
 has given Texts
-constant Pages = "Compiler/output/Pages/"
+constant Pages = "obj/output/Pages/"
 constant Plain = ("has logger", "Run", "\tlogger.Log(\"page\")")
 constant Serving = ("Run", "\tSocket.Close(0)")
 constant Paged = (Pages + "MossWeb.strict", Pages + "WebWars.strict")

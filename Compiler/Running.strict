@@ -5,9 +5,9 @@ constant Listing = "-NoProfile -Command " + Own + "$file = Get-Item -ErrorAction
 constant Matching = "'; if ($file) { Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $file.FullName"
 constant Older = " -and $_.CreationDate -lt $file.LastWriteTime -and $_.ProcessId -ne $me }"
 constant Printed = " | ForEach-Object { '' + $_.ProcessId + [char]9 + ($_.CommandLine -replace '[\\r\\n]+', ' ') } }"
-constant Missing = Running("Compiler/output/Missing.exe")
+constant Missing = Running("obj/output/Missing.exe")
 constant Served = Running("C:/s/strict.exe")
-constant Idling = Running("Compiler/output/strict.exe")
+constant Idling = Running("obj/output/strict.exe")
 constant EndedCodes = (0, 128)
 constant Windowed = "Running lists and ends processes with PowerShell, taskkill and tasklist, only on Windows"
 constant IsWindows = Process.OperatingSystem is "Windows"
@@ -33,16 +33,16 @@ Command(line Text) Text
 IsStopped(line Text) Boolean
 	Missing.IsStopped(Line)
 	Served.IsStopped("12\t\"C:/s/strict.exe\" serve 2") is false
-	File("Compiler/output/obj/strict.free9").Write("1") is not Error
-	Idling.IsStopped("12\t\"Compiler/output/strict.exe\"  serve 9  ")
+	File("obj/output/obj/strict.free9").Write("1") is not Error
+	Idling.IsStopped("12\t\"obj/output/strict.exe\"  serve 9  ")
 	Served.IsStopped("12\t\"C:/s/strict.exe\" build Strict.strict") is false
 	Served.IsStopped((Process.Id to Text) + "\t\"C:/s/strict.exe\" serve 2") is false
 	Id(line) is not Process.Id to Text and (IsStrict is false or IsIdle(line))
 IsIdle(line Text) Boolean
-	File("Compiler/output/obj/strict.free8").Write("1") is not Error
-	Idling.IsIdle("12\t\"Compiler/output/strict.exe\" serve 8")
+	File("obj/output/obj/strict.free8").Write("1") is not Error
+	Idling.IsIdle("12\t\"obj/output/strict.exe\" serve 8")
 	Served.IsIdle("12\t\"C:/s/strict.exe\" serve 2") is false
-	Idling.IsIdle("12\t\"Compiler/output/strict.exe\" build A.strict") is false
+	Idling.IsIdle("12\t\"obj/output/strict.exe\" build A.strict") is false
 	command = Command(line)
 	at = command.IndexOf(" serve")
 	slot = at < 0 then "" else command.Substring(at + 6, command.Length - at - 6).Trim.Split(" ").First
@@ -70,7 +70,7 @@ IsGone(id Text, tries = 5) Boolean native
 		Process.Wait(0.1)
 	false
 Restart(old Text) Text slow
-	Missing.Restart("Compiler/output/Missing.old.exe") is ""
+	Missing.Restart("obj/output/Missing.old.exe") is ""
 	if Directory.Files(Path(executable).PathOnly.text + "/obj", "strict.server*").Length is 0
 		return ""
 	stopping = Stopping

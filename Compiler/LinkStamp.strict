@@ -1,7 +1,7 @@
 has base Text
 has tools Toolchain
-constant Released = LinkStamp("Compiler/output/Linked", Toolchain(Toolchain.OnWindows, cpu = "x86-64-v3"))
-constant Self = LinkStamp("Compiler/output/Selfed/Strict", Released.tools)
+constant Released = LinkStamp("obj/output/Linked", Toolchain(Toolchain.OnWindows, cpu = "x86-64-v3"))
+constant Self = LinkStamp("obj/output/Selfed/Strict", Released.tools)
 constant Empty = "module {\n}"
 IsCurrent(mlir Text) Boolean
 	Released.Record(Empty) is not Error
@@ -9,7 +9,7 @@ IsCurrent(mlir Text) Boolean
 	Released.IsCurrent(Empty)
 	Released.IsCurrent("module {\n  }") is false
 	LinkStamp(Released.base, Toolchain.OnWindows).IsCurrent(Empty) is false
-	Directory.Create("Compiler/output/Selfed") is not Error
+	Directory.Create("obj/output/Selfed") is not Error
 	Self.Record(Empty) is not Error
 	File(Self.tools.Executable(Self.base)).Write("exe") is not Error
 	Self.IsCurrent(Empty) is false

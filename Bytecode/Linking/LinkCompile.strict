@@ -73,8 +73,8 @@ Compile(type Text, methods Texts) TypeEntry slow
 	Generate(type, Prepare(type, methods), methods, InferenceOf(type))
 Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
-	File("Compiler/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
-	Sample.Prepare("Strict/Compiler/output/Unended", List(Text)) is Error
+	File("obj/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
+	Sample.Prepare("Strict/obj/output/Unended", List(Text)) is Error
 	problem = Problem(linker.SourcePath(type))
 	if problem is not ""
 		return Error(problem)

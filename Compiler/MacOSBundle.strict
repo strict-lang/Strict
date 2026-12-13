@@ -29,8 +29,8 @@ Signing(identity Text, app Text) Text
 	developer = "--force --options runtime --timestamp --sign \"" + identity + "\" " + quoted
 	identity is "-" then "--force --sign - " + quoted else developer
 Ship
-	MacOSBundle("Compiler/output/App").Ship is Error("ExecutableMissing")
-	Directory.Exists("Compiler/output/Release/MacOS/App.app/Contents/Resources")
+	MacOSBundle("obj/output/App").Ship is Error("ExecutableMissing")
+	Directory.Exists("obj/output/Release/MacOS/App.app/Contents/Resources")
 	app = Contents.Substring(0, Contents.Length - 9)
 	release = Release(base)
 	folder = release.Parent + "/Release"

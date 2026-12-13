@@ -28,7 +28,7 @@ constant PairB = "Squared Pair\n\tPair(1, 2).Squared is Pair(-3, 4)\n\tPair(real
 constant SimpleA = "has logger\nTable(count Number) Numbers\n\tSimpleRead(Logger).Table(2) is (0, 0.5)\n\tfor count\n\t\tindex / count\nRead(table Numbers, count Number) Numbers\n\tSimpleRead(Logger).Read((1, 2), 3) is (2, 4, 2)"
 constant SimpleB = "\tfor count\n\t\ttable(index % table.Length) * 2\nRun\n\tlet read = Read(Table(1000), 2000000)\n\tlogger.Log(\"read \" + read(0) + \" \" + read(1999999))"
 Run Number
-	folder = "Compiler/output/ResidencyCheck" + 1000000.Random.Floor
+	folder = "obj/output/ResidencyCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

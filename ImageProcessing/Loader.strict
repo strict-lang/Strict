@@ -1,6 +1,6 @@
 has path Text
-constant Strips = "Compiler/output/LoaderStrips.jpg"
-constant Short = "Compiler/output/LoaderShort.jpg"
+constant Strips = "obj/output/LoaderStrips.jpg"
+constant Short = "obj/output/LoaderShort.jpg"
 Loaded Image slow
 	Loader("ImageProcessing/4x4.png").Loaded.Size is Size(4, 4)
 	Loader("ImageProcessing/Digit.jpg").Loaded.Size is Size(28, 28)

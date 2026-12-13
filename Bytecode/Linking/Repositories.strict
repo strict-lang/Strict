@@ -16,8 +16,8 @@ Download(type Text) Text
 			return folder
 	""
 InPlace(clones Texts, type Text) Text slow
-	Repositories("Compiler/output/Unpacked").InPlace(List(Text) + "./Examples", "Adder") is "./Examples/NativeAdd"
-	Directory.Exists("Compiler/output/Unpacked/NativeAdd") is false
+	Repositories("obj/output/Unpacked").InPlace(List(Text) + "./Examples", "Adder") is "./Examples/NativeAdd"
+	Directory.Exists("obj/output/Unpacked/NativeAdd") is false
 	for clones
 		local = SourceFiles(value).SubfolderWith(value, type)
 		if local is not "" and IsHere(value) is false
@@ -62,7 +62,7 @@ FetchFile(repository Text, type Text) Text
 	logger.Log("Downloaded " + local + " from https://github.com/" + repository)
 	Provide(local, type)
 Download(url Text, file Text)
-	Repositories("artifacts").Download("https://missing.invalid/a", "Compiler/output/a") is Error
+	Repositories("artifacts").Download("https://missing.invalid/a", "obj/output/a") is Error
 	if Process.RunTool("curl", "-sfL --create-dirs -o \"" + file + "\" \"" + url + "\"").HasFailed
 		return Error("DownloadFailed: " + url)
 Fetch(url Text) Texts

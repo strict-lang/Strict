@@ -2,7 +2,7 @@ has folder Text
 constant MaxFiles = 50
 constant TargetFiles = 24
 constant Marker = ".generated"
-constant Generated = "Compiler/output/Generated"
+constant Generated = "obj/output/Generated"
 constant Rule = "FolderMustNotExceedFiftyFiles"
 Issues ValidationIssues slow
 	FolderFileLimit("Examples/ProjectRule").Issues.Length is 0

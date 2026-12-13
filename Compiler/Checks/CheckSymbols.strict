@@ -1,7 +1,7 @@
 has logger
 constant BuildSeconds = 120
-constant Folder = "Compiler/output/Symbols"
-constant Pdbs = " Compiler\\output\\Symbols\\Named.pdb Compiler\\output\\Symbols\\Named.new.pdb"
+constant Folder = "obj/output/Symbols"
+constant Pdbs = " obj\\output\\Symbols\\Named.pdb obj\\output\\Symbols\\Named.new.pdb"
 constant Named = "Run\n\tlogger.Log(\"named\")"
 constant Building = "/c set STRICT_SYMBOLS=1&& set STRICT_SERVER=0&& \""
 Run Number

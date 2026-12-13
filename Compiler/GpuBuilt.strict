@@ -1,6 +1,6 @@
 has base Text
 has builder DeviceBuild
-constant Sample = GpuBuilt("Compiler/output/Parted", DeviceBuild.Missing)
+constant Sample = GpuBuilt("obj/output/Parted", DeviceBuild.Missing)
 IndexPtx(device Text, kept Text, isTiling Boolean) Texts slow
 	stamp = "" + HashCode(PtxCache(base).Fingerprint("", isTiling, builder, "")).number
 	PtxLibraries.Of(base).IndexTexts(Build(device, kept, isTiling, stamp))
@@ -30,7 +30,7 @@ Stale(types Texts, texts Texts, targets Texts) Numbers slow
 		if IsStale(Slot(value), Key(texts(index)), targets)
 			index
 IsStale(slot Text, key Text, targets Texts) Boolean slow
-	Sample.IsStale("Compiler/output/missing", "1", List(Text) + "sm_75")
+	Sample.IsStale("obj/output/missing", "1", List(Text) + "sm_75")
 	isKept = File(slot + ".key").Exists and PtxCache(slot).Read(".key") is key
 	isBuilt = File(slot + "." + targets.First + ".ptx").Exists and File(slot + "." + targets.Last + ".ptx").Exists
 	(isKept and isBuilt) is false
@@ -38,10 +38,10 @@ Key(text Text) Text
 	Sample.Key("a") is "97"
 	"" + HashCode(text).number
 Slot(type Text) Text
-	Sample.Slot("A") is "Compiler/output/ptx/built/Parted.A"
+	Sample.Slot("A") is "obj/output/ptx/built/Parted.A"
 	Path(base).PathOnly.text + "/ptx/built/" + Path(base).FileName.text + "." + type
 Slots(types Texts, stale Numbers) Texts
-	Sample.Slots(("A", "B"), List(Number) + 1) is List(Text) + "Compiler/output/ptx/built/Parted.B"
+	Sample.Slots(("A", "B"), List(Number) + 1) is List(Text) + "obj/output/ptx/built/Parted.B"
 	for stale
 		Slot(types(value))
 Lower(slots Texts, targets Texts) Text slow

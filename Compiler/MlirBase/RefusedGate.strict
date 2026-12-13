@@ -1,9 +1,9 @@
 has executable Text
 has target Text
-constant Probe = RefusedGate("Compiler/output/Refusing/strict.exe", "Compiler/output/Refusing/strict.new.exe")
+constant Probe = RefusedGate("obj/output/Refusing/strict.exe", "obj/output/Refusing/strict.new.exe")
 constant Marker = "/obj/Strict.refused"
 Folder Text
-	Probe.Folder is "Compiler/output/Refusing"
+	Probe.Folder is "obj/output/Refusing"
 	RefusedGate("strict.exe", "strict.new.exe").Folder is "."
 	folder = Path(executable).PathOnly.text
 	folder is "" then "." else folder
@@ -23,7 +23,7 @@ Keep(refusal Text) Text
 	marker.Write(Sources)
 	refusal
 Blocked Text
-	RefusedGate("Compiler/output/Missing/strict.exe", "Compiler/output/Missing/strict.new.exe").Blocked is ""
+	RefusedGate("obj/output/Missing/strict.exe", "obj/output/Missing/strict.new.exe").Blocked is ""
 	marker = File(Folder + Marker)
 	sources = Sources
 	if sources is "" or marker.Exists is false or marker.ReadText is not sources
@@ -33,8 +33,8 @@ Forbid(stage Text, bootstrap Text) Text slow
 	File(Probe.executable).Write("old") is not Error and Probe.Forbid("0", "").Length > 0
 	Probe.Forbid("", "1").Length > 0
 	Probe.Forbid("", "") is "" and Probe.Forbid("2", "") is ""
-	RefusedGate("Compiler/output/Missing/strict.exe", "Compiler/output/Missing/strict.new.exe").Forbid("0", "1") is ""
-	RefusedGate("Compiler/output/Refusing/app.exe", Probe.target).Forbid("0", "") is ""
+	RefusedGate("obj/output/Missing/strict.exe", "obj/output/Missing/strict.new.exe").Forbid("0", "1") is ""
+	RefusedGate("obj/output/Refusing/app.exe", Probe.target).Forbid("0", "") is ""
 	isNamed = Path(executable).FileName.RemoveExtension.text is "strict" and File(executable).Exists
 	if isNamed is false or stage is not "0" and bootstrap is not "1"
 		return ""

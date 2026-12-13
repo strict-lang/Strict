@@ -1,18 +1,18 @@
 has folder Text
 constant Kept = "/obj/Strict.folders"
 constant Depth = 8
-constant Outside = CodeTree("Compiler/output/Missing")
+constant Outside = CodeTree("obj/output/Missing")
 constant Ignored = "Examples/ProjectRule/Debug"
-constant Shadowed = "Compiler/output/Shadowed"
+constant Shadowed = "obj/output/Shadowed"
 Folders Texts slow
 	CodeTree("./Math").Folders is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in CodeTree("./Examples").Folders and "." is in CodeTree(".").Folders
 	Directory.Create(Ignored) is not Error and File(Ignored + "/Kept.strict").Write("has number") is not Error
 	CodeTree("./Examples/ProjectRule").Folders is ("./Examples/ProjectRule", "./Examples/ProjectRule/Validators")
-	Directory.Create("Compiler/output/Targeted") is not Error
-	Directory.Create("Compiler/output/Targeted/Code") is not Error
-	File("Compiler/output/Targeted/Code/Kept.strict").Write("has number") is not Error
-	CodeTree("Compiler/output/Targeted").Folders is List(Text) + "Compiler/output/Targeted/Code"
+	Directory.Create("obj/output/Targeted") is not Error
+	Directory.Create("obj/output/Targeted/Code") is not Error
+	File("obj/output/Targeted/Code/Kept.strict").Write("has number") is not Error
+	CodeTree("obj/output/Targeted").Folders is List(Text) + "obj/output/Targeted/Code"
 	Collect(SeenList)
 SeenList Texts slow
 	Outside.SeenList is ("+.")
@@ -43,13 +43,13 @@ Rules Text slow
 	""
 Recall(stamp Text) Texts slow
 	Outside.Recall("a 1").Length is 0
-	CodeTree("Compiler/output").Remember("a 1", ("+.", "-B")) is not Error
-	CodeTree("Compiler/output").Recall("a 1") is ("+.", "-B")
-	CodeTree("Compiler/output").Recall("a 2").Length is 0
+	CodeTree("obj/output").Remember("a 1", ("+.", "-B")) is not Error
+	CodeTree("obj/output").Recall("a 1") is ("+.", "-B")
+	CodeTree("obj/output").Recall("a 2").Length is 0
 	lines = File(folder + Kept).Exists then File(folder + Kept).ReadLines else List(Text)
 	lines.Length > 0 and lines.First is stamp then lines.Slice(1, lines.Length - 1) else List(Text)
 Remember(stamp Text, seen Texts) slow
-	CodeTree("Compiler/output").Remember("a 1", ("+.", "-B")) is not Error
+	CodeTree("obj/output").Remember("a 1", ("+.", "-B")) is not Error
 	if Directory.Exists(folder + "/obj") is false
 		Directory.Create(folder + "/obj")
 	File(folder + Kept).Write(List(Text) + stamp + seen)

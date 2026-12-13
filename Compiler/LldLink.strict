@@ -52,7 +52,7 @@ IsSymbols Boolean
 	Host.IsSymbols is (Process.Variable("STRICT_SYMBOLS") is "1")
 	Process.Variable("STRICT_SYMBOLS") is "1"
 IsUnnamed(base Text) Boolean
-	Host.IsUnnamed("Compiler/output/missing") is IsSymbols
+	Host.IsUnnamed("obj/output/missing") is IsSymbols
 	IsSymbols and File(base + ".pdb").Exists is false and File(base + ".new.pdb").Exists is false
 Separate(line Text) Texts
 	Host.Separate(Probed) is ("C:\\L\\lld-link", " \"-defaultlib:libcmt\" \"-libpath:C:\\K\\x64\"")
@@ -63,7 +63,7 @@ Separate(line Text) Texts
 			flags = flags + " " + value
 	(tokens.First.Replace("\"", ""), flags)
 Run(arguments Text) ProcessResult slow
-	Host.Run(" \"Compiler/output/none.o\" -o \"Compiler/output/none.exe\"").HasFailed
+	Host.Run(" \"obj/output/none.o\" -o \"obj/output/none.exe\"").HasFailed
 	isPlain = tools.platform is Platform.Windows and tools.target is "" and tools.isWeb is false
 	linking = IsSymbols and isPlain and WindowsLink.IsGnu is false then arguments + Symbolic else arguments
 	direct = isPlain and Driven.Length is 2 then Translate(linking) else ""

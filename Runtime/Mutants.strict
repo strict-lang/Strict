@@ -16,14 +16,14 @@ constant Uncompiled = ": MutationTestingFailed: the file does not compile withou
 constant Lineless = "it has no line of its own here"
 constant Hint = " kept passing all tests, improve the tests!"
 constant Wave = 8
-constant Excused = "Compiler/output/Excused.strict"
+constant Excused = "obj/output/Excused.strict"
 constant Going = Excused + ":line 1: MutationSurvived: Go: replaced + with -" + Hint
-constant IsListed = File("Compiler/output/EquivalentMutants.txt").Write("Excused.Go: replaced + with -: both add nothing") is not Error
+constant IsListed = File("obj/output/EquivalentMutants.txt").Write("Excused.Go: replaced + with -: both add nothing") is not Error
 constant IsExcusing = IsListed and MutationCache(Excused, true).Save(List(Text) + Going, MutationSources.Base) is not Error
 Survivors(types List(TypeEntry), sourced = MutationSources(List(Text))) Texts
 	Sample.Survivors(Doubled).Length is 0
 	Sample.Survivors(List(TypeEntry)).First is Sample.path + Uncompiled
-	Mutants("Compiler/output/Cached.strict", 0).Survivors(Doubled).Length is 0
+	Mutants("obj/output/Cached.strict", 0).Survivors(Doubled).Length is 0
 	IsExcusing and Mutants(Excused, 0, "", true).Survivors(Doubled).Length is 0
 	cache = MutationCache(path, isWhole)
 	isCached = part is "" and cache.IsCurrent

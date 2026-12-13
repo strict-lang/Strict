@@ -5,7 +5,7 @@ Tree(folder Text) Texts slow
 	Tracking.Tree("./Math") is List(Text) + "./Math"
 	"./Examples/NativeAdd" is in Tracking.Tree(".") and "." is in Tracking.Tree(".")
 	Tracking.Tree("./obj").Length is 0 and "./Runtime/broken" is not in Tracking.Tree("./Runtime")
-	Tracking.Tree("Compiler/output/Missing") is List(Text) + Unknown
+	Tracking.Tree("obj/output/Missing") is List(Text) + Unknown
 	"../Strict/Math" is in Tracking.Tree("../Strict")
 	listed = Process.RunTool("git", "-C \"" + folder + "\" " + Indexed)
 	listed.exitCode is 0 then Places(folder, listed.Output.Lines) else List(Text) + Unknown
@@ -36,5 +36,5 @@ IsNamed(name Text) Boolean
 	name is not "Release" and name(0) is name(0).Upper and name(0) is not name(0).Lower
 IsData(name Text, path Text) Boolean slow
 	Tracking.IsData("Content", "./Math") is false and Tracking.IsData("Math", "./Tools") is false
-	Tracking.IsData("Tools", "./Tools") and Tracking.IsData("Content", "Compiler/output/Missing")
+	Tracking.IsData("Tools", "./Tools") and Tracking.IsData("Content", "obj/output/Missing")
 	name is in DataNames and Directory.Files(path, "*.strict").Length is 0

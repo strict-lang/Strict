@@ -1,13 +1,13 @@
 has folder Text
 has issues Texts
-constant GitDir = "Compiler/output/SiblingGit"
+constant GitDir = "obj/output/SiblingGit"
 constant GitReady = Directory.Create(GitDir) is not Error and Process.RunTool("git", "init -q " + GitDir).exitCode is 0
 constant Edited = GitReady and File(GitDir + "/Asking/Edited.strict").Write("Go Number\n\t1") is not Error
 constant EditedIssue = "./Asking/Edited.strict:line 2: CharacterCountMustBeWithinLimit: 186 > 120"
 constant CommittedIssue = "./Search/Kept.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120"
 Pending Texts slow
 	Edited and SiblingIssues(GitDir, (EditedIssue, CommittedIssue)).Pending is (EditedIssue)
-	SiblingIssues("Compiler/output/Missing", List(Text) + CommittedIssue).Pending.Length is 0
+	SiblingIssues("obj/output/Missing", List(Text) + CommittedIssue).Pending.Length is 0
 	changed = Uncommitted
 	for issues
 		if Path(value) is in changed

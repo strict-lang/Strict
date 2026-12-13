@@ -12,7 +12,7 @@ constant LinkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + LinkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
 constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
 Link(base Text, executable Text) Text
-	Missing.Link("Compiler/output/missing", "missing.html").StartsWith("mlir-opt failed")
+	Missing.Link("obj/output/missing", "missing.html").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
 	if compiled is not ""
 		return compiled
@@ -36,15 +36,15 @@ ThinLink(base Text) Text
 	Missing.ThinLink("a").StartsWith(Thin)
 	Thin + " -Wl,--thinlto-cache-dir=" + tools.Quote(base + ".web.lto")
 Compile(base Text) Text
-	Missing.Compile("Compiler/output/missing").StartsWith("mlir-opt failed")
+	Missing.Compile("obj/output/missing").StartsWith("mlir-opt failed")
 	if File(base + ".mlir").Exists is false
 		return tools.Lower(base)
 	lowered = MlirParts(MlirSplit(File(base + ".mlir").ReadLines)).Laid.Lower(base + ".web", tools)
 	lowered is not "" then lowered else tools.PartsCompiled(base + ".web") then "" else "clang failed for " + base
 Optimize(executable Text) Text
-	Missing.Optimize("Compiler/output/missing.html").StartsWith("wasm-opt failed")
-	File("Compiler/output/Edited.html").Write("<head></head>") is not Error
-	Editing.Optimize("Compiler/output/Edited.html") is "Built Compiler/output/Edited.html"
+	Missing.Optimize("obj/output/missing.html").StartsWith("wasm-opt failed")
+	File("obj/output/Edited.html").Write("<head></head>") is not Error
+	Editing.Optimize("obj/output/Edited.html") is "Built obj/output/Edited.html"
 	if tools.isEdited
 		return Icone(executable)
 	wasm = tools.Quote(executable.Replace(".html", ".wasm"))
@@ -83,9 +83,9 @@ Declare(line Text) Text
 	constant start = GpuEmit.FunctionStart
 	line.StartsWith(start) then line.Substring(start.Length, line.IndexOf("(") - start.Length) else ""
 BuildShaders(program Text, base Text, isWritten Boolean) Text
-	WebBuild.BuildShaders("module {\n}", "Compiler/output/Unshaded", true) is "module {\n}"
-	WebBuild.BuildShaders("module {\n}\n" + WgslShader.Marker + "\nx", "Compiler/output/Shaded", true) is "module {\n}"
-	Missing.Script("Compiler/output/Shaded") is " --pre-js \"Compiler/output/Shaded.shaders.js\""
+	WebBuild.BuildShaders("module {\n}", "obj/output/Unshaded", true) is "module {\n}"
+	WebBuild.BuildShaders("module {\n}\n" + WgslShader.Marker + "\nx", "obj/output/Shaded", true) is "module {\n}"
+	Missing.Script("obj/output/Shaded") is " --pre-js \"obj/output/Shaded.shaders.js\""
 	marker = program.IndexOf("\n" + WgslShader.Marker + "\n")
 	if marker < 0
 		return program
@@ -94,7 +94,7 @@ BuildShaders(program Text, base Text, isWritten Boolean) Text
 		File(base + ".shaders.js").Write(program.Substring(start, program.Length - start))
 	program.Substring(0, marker)
 Shell(base Text) Text
-	Missing.Shell("Compiler/output/missing") is "C:/s/Compiler/WebShell.html"
+	Missing.Shell("obj/output/missing") is "C:/s/Compiler/WebShell.html"
 	shell = BuildOutput.Deliver(base) + ".shell.html"
 	File(shell).Exists then shell else tools.root + "/Compiler/WebShell.html"
 Runtime Text
@@ -102,21 +102,21 @@ Runtime Text
 	library = " --js-library " + tools.Quote(tools.root + "/Compiler/WebRuntime.js")
 	library + " --pre-js " + tools.Quote(tools.root + "/Compiler/NativeRuntimeWgsl.js")
 Script(base Text) Text
-	Missing.Script("Compiler/output/missing") is ""
+	Missing.Script("obj/output/missing") is ""
 	File(base + ".shaders.js").Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
 Preload(folder Text, base Text) Text
-	Missing.Preload("Compiler/output/missing", "Compiler/output/missing") is ""
-	Directory.Create("Compiler/output/WebPreload/Content") is not Error
-	File("Compiler/output/WebPreload/Content/a.txt").Write("x") is not Error
-	Missing.Preload("Compiler/output/WebPreload", "Compiler/output/WebPreload/App").EndsWith("WebPreload/App.pre.js\"")
-	File("Compiler/output/WebPreload/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/a.txt\"];"
+	Missing.Preload("obj/output/missing", "obj/output/missing") is ""
+	Directory.Create("obj/output/WebPreload/Content") is not Error
+	File("obj/output/WebPreload/Content/a.txt").Write("x") is not Error
+	Missing.Preload("obj/output/WebPreload", "obj/output/WebPreload/App").EndsWith("WebPreload/App.pre.js\"")
+	File("obj/output/WebPreload/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/a.txt\"];"
 	files = ContentFiles(folder + "/Content", "Content")
 	if files.Length is 0
 		return ""
 	File(base + ".pre.js").Write("Module['strictContentFiles'] = [" + Text.Combine(files, ",") + "];")
 	" --pre-js " + tools.Quote(base + ".pre.js")
 ContentFiles(folder Text, prefix Text) Texts
-	Missing.ContentFiles("Compiler/output/missing", "Content").Length is 0
+	Missing.ContentFiles("obj/output/missing", "Content").Length is 0
 	if Directory.Exists(folder) is false
 		return List(Text)
 	mutable found = List(Mutable(Text))

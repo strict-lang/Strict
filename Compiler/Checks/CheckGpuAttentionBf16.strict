@@ -12,7 +12,7 @@ constant WriterD = ("  uint64_t hl=strlen(h),pl=hl+((-hl)&7);fwrite(&pl,8,1,f);f
 constant WriterE = ("  float pair[2]={0.0f,1.0f};for(uint64_t i=0;i<n/2;i++)fwrite(pair,4,2,f);fclose(f);return 0;}")
 constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
 Run Number
-	folder = "Compiler/output/AttentionCheck" + 1000000.Random.Floor
+	folder = "obj/output/AttentionCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

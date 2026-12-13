@@ -1,7 +1,7 @@
 constant ToolSeconds = 280
 constant ShortSeconds = 30
 constant FailAttempts = 12
-constant OutputFolder = "Compiler/output/ParallelCheck"
+constant OutputFolder = "obj/output/ParallelCheck"
 constant BatchSlowCount = 4
 constant WakeThreads = 16
 constant PublishLine = "    llvm.store %count, %countSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr"

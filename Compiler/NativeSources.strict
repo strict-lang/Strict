@@ -1,7 +1,7 @@
 has folders Texts
 constant Adding = NativeSources(List(Text) + "Examples/NativeAdd/native")
 constant Paralleled = NativeSources(("Examples/NativeAdd/native", "NeuralNetworks/native"))
-constant Fresh = "Compiler/output/Fresh.1.exe"
+constant Fresh = "obj/output/Fresh.1.exe"
 constant Iconed = "Examples/NativeAdd/NativeAdd"
 constant Resourced = " \"Examples/NativeAdd/NativeAdd.res\""
 constant Icon = Release(Iconed).Icon
@@ -144,7 +144,7 @@ Reuse(resource Text, icon Text) Text
 	Adding.Reuse("Compiler/NativeSources.strict", "Compiler/Missing.ico") is " \"Compiler/NativeSources.strict\""
 	IsCurrent(resource, List(Text) + icon) then " \"" + resource + "\"" else ""
 LinuxLink(base Text, program Text, root Text) Text
-	Adding.LinuxLink("Compiler/output/missing", "missing", ".").StartsWith("Linux build failed")
+	Adding.LinuxLink("obj/output/missing", "missing", ".").StartsWith("Linux build failed")
 	if File(base + ".linux.o").Exists is false
 		return "Linux build failed: missing " + base + ".linux.o"
 	tools = Toolchain(Platform.Windows, root)

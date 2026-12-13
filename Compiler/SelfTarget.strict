@@ -1,6 +1,6 @@
 has build SelfBuild
 constant Here = SelfTarget(SelfBuild(".", "strict.exe"))
-constant Elsewhere = SelfTarget(SelfBuild("Compiler/output", "strict.exe"))
+constant Elsewhere = SelfTarget(SelfBuild("obj/output", "strict.exe"))
 IsRoot Boolean
 	Here.IsRoot
 	Elsewhere.IsRoot is false
@@ -24,7 +24,7 @@ IsUpToDate(arguments Texts) Boolean slow
 Seed(arguments Texts, code Number) Number slow
 	Here.Seed(("build", "Examples/Sum.strict"), 1) is 1
 	Here.Seed(("build", "Strict.strict"), 0) is 0
-	SelfTarget(SelfBuild("Compiler/output/Missing", "strict.exe")).Seed(("build", "Strict.strict"), 1) is 1
+	SelfTarget(SelfBuild("obj/output/Missing", "strict.exe")).Seed(("build", "Strict.strict"), 1) is 1
 	isOlder = File(build.root + "/Compiler/Bootstrap.mlir").Modified > File(build.TargetExecutable).Modified
 	if code is 0 or IsSelfBuild(arguments) is false or isOlder is false
 		return code

@@ -1,7 +1,7 @@
 has root Text
 constant MaximumAge = 3 * Duration.Day.seconds
 constant Patterns = ("Inference_*.inference", "Project_*.links", "Links_*.links")
-constant Swept = "Compiler/output/Swept"
+constant Swept = "obj/output/Swept"
 constant Old = Swept + "/obj/Inference_1_1.inference"
 constant Marked = Swept + "/obj/Caches.pruned"
 Sweep(now Number) slow

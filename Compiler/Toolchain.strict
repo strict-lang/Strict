@@ -104,7 +104,7 @@ Installing(missing Texts) Text
 	problem = started.HasFailed then ", could not start it: " + started.error else ""
 	Text.Combine(missing, ", ") + " not found, installing them with " + script + where + problem
 Build(base Text, executable Text) Text
-	OnWindows.Build("Compiler/output/missing", "missing.exe").StartsWith("mlir-opt failed")
+	OnWindows.Build("obj/output/missing", "missing.exe").StartsWith("mlir-opt failed")
 	lowered = BuildProfile.Lower(value, base)
 	if lowered is not ""
 		return lowered
@@ -120,7 +120,7 @@ Build(base Text, executable Text) Text
 	linked = LldLink(value).Run(linking)
 	linked.HasFailed then "clang failed: " + linked.error + linked.Output else "Built " + executable
 Inputs(base Text) Text
-	OnLinux.Inputs("Compiler/output/missing") is "\"Compiler/output/missing.ll\""
+	OnLinux.Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
 	if (platform is Platform.Windows and File(base + ".ll").Exists is false) is false
 		return Quote(base + ".ll") + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
@@ -157,8 +157,8 @@ IsThin Boolean
 	OnWindows.IsThin is false
 	isReleased or isWeb or platform is not Platform.Windows
 PartsCompiled(base Text) Boolean
-	PtxCache("Compiler/output/Broken-0").Save("", "not llvm") is not Error
-	OnWindows.PartsCompiled("Compiler/output/Broken") is false
+	PtxCache("obj/output/Broken-0").Save("", "not llvm") is not Error
+	OnWindows.PartsCompiled("obj/output/Broken") is false
 	mutable compiling = List(Mutable(Text))
 	parted = PartCache.Prefix(base, cpu)
 	for Parts
@@ -172,9 +172,9 @@ PartsCompiled(base Text) Boolean
 	built = File(Executable(base))
 	PartCache(root).HasPublished(parted, value, built.Exists then built.Modified else 0)
 PartObjects(base Text) Text
-	OnWindows.PartObjects("Compiler/output/missing") is ""
-	File("Compiler/output/Cpu.skylake-0.o").Write("o".Bytes) is not Error
-	Toolchain(Platform.Windows, ".", cpu = "skylake").PartObjects("Compiler/output/Cpu").IndexOf("Cpu.skylake-0.o") > 0
+	OnWindows.PartObjects("obj/output/missing") is ""
+	File("obj/output/Cpu.skylake-0.o").Write("o".Bytes) is not Error
+	Toolchain(Platform.Windows, ".", cpu = "skylake").PartObjects("obj/output/Cpu").IndexOf("Cpu.skylake-0.o") > 0
 	mutable parts = ""
 	parted = PartCache.Prefix(base, cpu)
 	for Parts
@@ -182,7 +182,7 @@ PartObjects(base Text) Text
 			parts = parts + " " + Quote(parted + "-" + value + ".o")
 	parts
 Lower(base Text, kept = "", parts = 1) Text
-	OnWindows.Lower("Compiler/output/missing").StartsWith("mlir-opt failed")
+	OnWindows.Lower("obj/output/missing").StartsWith("mlir-opt failed")
 	if parts > 1 and File(base + ".mlir").Exists
 		split = MlirSplit(File(base + ".mlir").ReadLines)
 		return MlirParts(split).Laid.Lower(base, Toolchain(platform, root, natives, isWeb, cpu, target))

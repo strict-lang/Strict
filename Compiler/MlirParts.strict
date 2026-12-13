@@ -26,7 +26,7 @@ constant LowerZ = 122
 constant UsedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
 constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
 constant Pruned = MlirSplit((List(Text) + "module {") + UsedPair + Unused)
-constant CacheDir = "Compiler/output"
+constant CacheDir = "obj/output"
 constant Zero = CacheDir + "/Cached-0"
 Laid MlirParts
 	Sample.starts is (3, 7)
@@ -132,9 +132,9 @@ Token(line Text, start Number) Text
 				return line.Substring(start, value - start)
 	line.Substring(start)
 Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
-	PtxCache("Compiler/output/Unsplit-0").Save("", "stale") is not Error
-	Sample.Change("Compiler/output/Unsplit", "a").Length > 0
-	File("Compiler/output/Unsplit-0").Exists is false
+	PtxCache("obj/output/Unsplit-0").Save("", "stale") is not Error
+	Sample.Change("obj/output/Unsplit", "a").Length > 0
+	File("obj/output/Unsplit-0").Exists is false
 	if stamp is not ""
 		PartCache(root).Open(stamp)
 	pieces = Pieces
@@ -156,10 +156,10 @@ Piece(index Number) Text
 	Sample.Piece(0).StartsWith("module {\n") and Sample.Piece(0).EndsWith("\n}")
 	Part(index, split.Data(index, shared, placed), split.Own(starts, owners, index))
 IsRefreshed(part Text, flags Text, key Text, partIndex Number, root Text = "", stamp Text = "") Boolean slow
-	Sample.IsRefreshed("Compiler/output/Refreshed", "a", Sample.Pieces(Sample.owners.First), Sample.owners.First)
-	File("Compiler/output/Refreshed.mlir").ReadLines.Length > 4
-	Sample.IsRefreshed("Compiler/output/RefreshedEmpty", "a", "", 0) is false
-	File("Compiler/output/RefreshedEmpty.mlir").Exists is false
+	Sample.IsRefreshed("obj/output/Refreshed", "a", Sample.Pieces(Sample.owners.First), Sample.owners.First)
+	File("obj/output/Refreshed.mlir").ReadLines.Length > 4
+	Sample.IsRefreshed("obj/output/RefreshedEmpty", "a", "", 0) is false
+	File("obj/output/RefreshedEmpty.mlir").Exists is false
 	if IsWritten(part, flags, key, root, stamp, partIndex) is false
 		return false
 	used = Used(List(Text) + key)
@@ -171,15 +171,15 @@ IsRefreshed(part Text, flags Text, key Text, partIndex Number, root Text = "", s
 	File(part + ".mlir").Write(Text.Combine((List(Text) + "module {") + fast + others, "\n") + "\n" + key + "\n}")
 	true
 IsCurrent(part Text, key Text) Boolean slow
-	PtxCache("Compiler/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error
-	Sample.IsCurrent("Compiler/output/Current", "a")
-	Sample.IsCurrent("Compiler/output/Current", "b") is false
-	Sample.IsCurrent("Compiler/output/Absent", "a") is false
+	PtxCache("obj/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error
+	Sample.IsCurrent("obj/output/Current", "a")
+	Sample.IsCurrent("obj/output/Current", "b") is false
+	Sample.IsCurrent("obj/output/Absent", "a") is false
 	File(part + ".o").Exists and File(part + ".owned").Exists and PtxCache(part).Read(".owned") is key
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
-	PtxCache("Compiler/output/Keyed").Save(".o", "compiled") is not Error
-	Sample.IsWritten("Compiler/output/Keyed", "f", "") is false and File("Compiler/output/Keyed.o").Exists is false
-	Sample.IsWritten("Compiler/output/Keyed", "f", "a") and PartCache(CacheDir).Open("parts") is not Error
+	PtxCache("obj/output/Keyed").Save(".o", "compiled") is not Error
+	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
+	Sample.IsWritten("obj/output/Keyed", "f", "a") and PartCache(CacheDir).Open("parts") is not Error
 	File(Zero + ".o").Write("ab".Bytes) is not Error
 	PartCache(CacheDir).Keep(Zero, "parts", "fa") is not Error
 	File(Zero + ".o").Delete is not Error
@@ -200,15 +200,15 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	PtxCache(part).Save(".owned", key)
 	true
 Lower(base Text, tools Toolchain) Text slow
-	Sample.Lower("Compiler/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	Sample.Lower("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	parted = PartCache.Prefix(base, tools.cpu)
 	changed = Change(parted, MlirSplit.Single + tools.Bitcode(""), tools.root, PartCache(tools.root).Stamp(tools))
 	File(base + ".ll").Delete
 	shim = Lowering(tools)
 	shim.IsUsed(shim.Size(parted, changed)) then shim.Lower(parted, changed) else Translate(parted, changed, tools)
 Translate(base Text, changed Numbers, tools Toolchain) Text slow
-	Sample.Translate("Compiler/output/missing", List(Number), Toolchain.OnWindows) is ""
-	Sample.Translate("Compiler/output/missing", List(Number) + 0, Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	Sample.Translate("obj/output/missing", List(Number), Toolchain.OnWindows) is ""
+	Sample.Translate("obj/output/missing", List(Number) + 0, Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	mutable optimizing = List(Text)
 	mutable translating = List(Text)
 	for changed

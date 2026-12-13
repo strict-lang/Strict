@@ -25,7 +25,7 @@ constant CMainG = ("  printf(\"%d tokens: relative error of 8 bit tokens %.2e, o
 constant CMainH = ("  if(tok>=64&&(pe<=1e-3||ke>=pe/100))return 3;if(ke>=1e-3)return 4;return 0;}")
 constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
 Run Number
-	folder = "Compiler/output/KeptCheck" + 1000000.Random.Floor
+	folder = "obj/output/KeptCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

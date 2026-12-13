@@ -5,12 +5,12 @@ constant Hinted = "Summed.strict:line 3: Hint: Sum loops over 64 bit numbers (nu
 constant Glowing = ("Count(embers List(Ember)) Number", "\tmutable total = 0", "\tfor embers", "\t\ttotal = total + 1", "\ttotal")
 constant Loose = "B.strict:line 3: Hint: x"
 constant Kept = "/obj/Strict.hints"
-constant Hinting = "Compiler/output/Hinting"
+constant Hinting = "obj/output/Hinting"
 constant Here = LoopHints(".")
-constant Home = BinaryFile("./Compiler/output/Hinted.strict")
+constant Home = BinaryFile("./obj/output/Hinted.strict")
 constant Instanced = TypeCodegen("Strict/Glowed", Glowing, ValueCodegen.NoTypes, List(Text)).Entry
 Report(issues Number) Number slow
-	LoopHints("Compiler/output/Missing").Report(3) is 3
+	LoopHints("obj/output/Missing").Report(3) is 3
 	started = Process.Elapsed
 	hints = issues is 0 then Found else List(Text)
 	if hints.Length > 0
@@ -18,7 +18,7 @@ Report(issues Number) Number slow
 	Phases.Report("Check speed hints", started)
 	issues
 Found Texts slow
-	LoopHints("Compiler/output/Missing").Found.Length is 0
+	LoopHints("obj/output/Missing").Found.Length is 0
 	if folder.EndsWith(".strict")
 		return Read(folder)
 	mutable hints = List(Mutable(Text))
@@ -26,7 +26,7 @@ Found Texts slow
 		hints = hints + Recall(value)
 	hints
 Recall(directory Text) Texts slow
-	Here.Recall("Compiler/output/Missing").Length is 0 and File("Compiler/output/Missing" + Kept).Exists is false
+	Here.Recall("obj/output/Missing").Length is 0 and File("obj/output/Missing" + Kept).Exists is false
 	Directory.Create(Hinting) is not Error and Directory.Create(Hinting + "/obj") is not Error
 	File(Hinting + "/obj/A.strictbinary").Write("x") is not Error
 	File(Hinting + Kept).Write(List(Text) + Here.Stamp(Hinting) + "kept hint") is not Error
@@ -41,16 +41,16 @@ Recall(directory Text) Texts slow
 	File(directory + Kept).Write(List(Text) + stamp + fresh)
 	fresh
 Stamp(directory Text) Text slow
-	Here.Stamp("Compiler/output/Missing") is "0"
+	Here.Stamp("obj/output/Missing") is "0"
 	Directory.Newest(directory + "/obj", "*.strictbinary") to Text
 Scan(directory Text) Texts slow
-	LoopHints(".").Scan("Compiler/output/Missing").Length is 0
+	LoopHints(".").Scan("obj/output/Missing").Length is 0
 	mutable hints = List(Mutable(Text))
 	for Directory.Files(directory, "*.strict")
 		hints = hints + Read(value)
 	hints
 Read(path Text) Texts slow
-	LoopHints(".").Read("Compiler/output/Missing/A.strict").Length is 0
+	LoopHints(".").Read("obj/output/Missing/A.strict").Length is 0
 	file = BinaryFile(FileCompiler.Normalize(path))
 	File(file.Path).Exists then Place(path, Among(Load(file, File(file.Path).ReadBytes))) else List(Text)
 Load(file BinaryFile, bytes Bytes) List(TypeEntry) slow

@@ -83,8 +83,8 @@ Processed VmValue
 	HostedProcess(call).WrapResult(Process.RunTool(first, call.Arguments(1).text, HostedProcess(call).Seconds))
 Stored VmValue
 	Hosted(Existing).Stored.IsTrue
-	Directory.Delete("Compiler/output/Nested") is not Error
-	Directory.Create("Compiler/output/Nested/a/b") is not Error and Directory.Exists("Compiler/output/Nested/a/b")
+	Directory.Delete("obj/output/Nested") is not Error
+	Directory.Create("obj/output/Nested/a/b") is not Error and Directory.Exists("obj/output/Nested/a/b")
 	if call.MethodName is "Write"
 		if "bytes" is in call.ParameterNames
 			File(Location).Write(BytesOf(call.Arguments.First))
@@ -98,9 +98,9 @@ Stored VmValue
 Moved VmValue
 	Hosted(Deleting).Moved.IsTrue is false
 	Hosted(Changing).Moved.kind is "None"
-	File("Compiler/output/Cleared.strict").InMemory("a") is not Error
-	File("Compiler/output/Cleared.strict").InMemory("") is not Error
-	File("Compiler/output/Cleared.strict").Exists is false
+	File("obj/output/Cleared.strict").InMemory("a") is not Error
+	File("obj/output/Cleared.strict").InMemory("") is not Error
+	File("obj/output/Cleared.strict").Exists is false
 	if call.MethodName is "Change"
 		return Directory.Change(Location) is Error then VmValue.OfError("DirectoryNotFound") else VmValue.None
 	if call.MethodName is "Delete"

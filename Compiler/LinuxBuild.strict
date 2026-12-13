@@ -3,7 +3,7 @@ constant Missing = LinuxBuild(Toolchain.OnWindows)
 constant Target = " --target=x86_64-unknown-linux-gnu"
 constant Sections = " -mllvm -function-sections -mllvm -data-sections"
 Build(base Text) Text
-	Missing.Build("Compiler/output/missing").StartsWith("mlir-opt failed")
+	Missing.Build("obj/output/missing").StartsWith("mlir-opt failed")
 	linux = Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, "x86-64-v3", Target)
 	lowered = linux.Lower(base + ".linux", "", Toolchain.Parts)
 	if lowered is not ""

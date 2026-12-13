@@ -2,8 +2,8 @@ has sources NativeSources
 has LibraryBuilder
 has cpu = "native"
 constant Adding = NativeLibrary(NativeSources.Adding)
-constant Failing = "clang failed for Compiler/output/Cut.o: no"
-constant NoObject = "clang failed for Compiler/output/No" + Platform.ObjectExtension(Platform.Current)
+constant Failing = "clang failed for obj/output/Cut.o: no"
+constant NoObject = "clang failed for obj/output/No" + Platform.ObjectExtension(Platform.Current)
 constant RandomSuffixRange = 999999
 constant HasEmcc = Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc") is not ""
 constant Unwebbed = "a web object needs emcc (Tools/emsdk)"
@@ -40,7 +40,7 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 		built = value is "" then compiled(missing.Index(files(index))) else value
 		built.StartsWith("Built ") then built.Substring(6) else built
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
-	Adding.Compile(List(Text) + "Compiler/output/No.c", Platform.Current, ".", "").First.StartsWith(NoObject)
+	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(NoObject)
 	HasEmcc is false and Skipped.IsLogged(Unwebbed) or Webbed.First.EndsWith("/Adder.web.o")
 	HasEmcc is false and Skipped.IsLogged(Unwebbed) or File(WebObject).ReadBytes.Slice(0, 4) is (0, 97, 115, 109)
 	if files.Length is 0
@@ -60,7 +60,7 @@ Commands(files Texts, suffix Text, flags Text) Texts
 	for files
 		"-c \"" + value + "\"" + flags + " -o \"" + Path(value).RemoveExtension.text + suffix + "\""
 Wait(target Text, inputs Texts, options Text) Text slow
-	Adding.Wait("Compiler/output/Missing.dll", List(Text), "") is ""
+	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
 	started = Process.Elapsed
 	for as long as Process.Elapsed - started < Strict.BuildWait
 		if sources.IsCompiled(target, inputs, options)
@@ -73,9 +73,9 @@ Wait(target Text, inputs Texts, options Text) Text slow
 		Process.Wait(0.1)
 	""
 Finish(result ProcessResult, output Text, target Text, options Text) Text
-	File("Compiler/output/Cut.o.lock").IsLocked
-	Adding.Finish(ProcessResult(1, "", "no"), "Compiler/output/Cut.1.o", "Compiler/output/Cut.o", "") is Failing
-	File("Compiler/output/Cut.o.lock").Exists is false
+	File("obj/output/Cut.o.lock").IsLocked
+	Adding.Finish(ProcessResult(1, "", "no"), "obj/output/Cut.1.o", "obj/output/Cut.o", "") is Failing
+	File("obj/output/Cut.o.lock").Exists is false
 	failure = "clang failed for " + target + ": " + result.error
 	built = result.HasFailed then failure else "Built " + sources.Place(output, target)
 	File(target + ".built.nativecache").Write(built)

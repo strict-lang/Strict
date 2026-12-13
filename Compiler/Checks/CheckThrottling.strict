@@ -18,7 +18,7 @@ Run Number
 	if Process.OperatingSystem is not "Windows"
 		logger.Log("CheckThrottling reads the power throttling of a Windows process")
 		return 0
-	folder = "Compiler/output/ThrottlingCheck" + 1000000.Random.Floor
+	folder = "obj/output/ThrottlingCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

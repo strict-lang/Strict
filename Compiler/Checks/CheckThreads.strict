@@ -1,5 +1,5 @@
 has logger
-constant Folder = "Compiler/output/ThreadsCheck"
+constant Folder = "obj/output/ThreadsCheck"
 constant Program = ("has logger", "Run", "	logger.Log(Process.Executed.First + \" threads \" + Double(200000).Sum)", "Double(count Number) Numbers", "	for count", "		value * 2")
 constant Refused = "StrictThreadsMustBeOneToProcessors"
 constant BuildSeconds = 60

@@ -1,6 +1,6 @@
 has files Texts
 constant Sample = LinkSignature(("Dep.strict", "Supply.strict"))
-constant SigPath = "Compiler/output/SigSupply.strict"
+constant SigPath = "obj/output/SigSupply.strict"
 SigHash(path Text) Number slow
 	Sample.SigHash("./Missing.strict") is 0
 	File(path).Exists then HashCode(KeptInference.Empty.Signature(Fusion.Read(path))).Absolute else 0

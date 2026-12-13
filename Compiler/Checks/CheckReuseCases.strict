@@ -1,6 +1,6 @@
 has logger
 constant Cases = "Compiler/Checks/ReuseCases.txt"
-constant Folder = "Compiler/output/ReuseCases"
+constant Folder = "obj/output/ReuseCases"
 Run(arguments Texts) Number
 	blocks = ReuseCase.Blocks(File(Cases).ReadText)
 	Directory.Create(Folder)

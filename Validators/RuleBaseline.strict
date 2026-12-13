@@ -1,9 +1,9 @@
 has folder Text
 has target Text = RuleExceptions.FileName
-constant Sample = RuleBaseline("Examples/ProjectRule", "Compiler/output/Baseline.txt")
+constant Sample = RuleBaseline("Examples/ProjectRule", "obj/output/Baseline.txt")
 Write slow
 	File(Sample.target).Delete is not Error and Sample.Write is not Error and File(Sample.target).Exists
-	Sample.Write is Error("BaselineExists: Compiler/output/Baseline.txt, its lines may only shrink")
+	Sample.Write is Error("BaselineExists: obj/output/Baseline.txt, its lines may only shrink")
 	File(Sample.target).Delete is not Error
 	if File(target).Exists
 		return Error("BaselineExists: " + target + ", its lines may only shrink")

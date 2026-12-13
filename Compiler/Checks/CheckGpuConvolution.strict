@@ -10,7 +10,7 @@ constant ConvF = ("Run Number", "	let few = Convolved(Filled(3 * 256 * 256), Fil
 constant ConvG = ("	let wide = Convolved(Filled(1024 * 32 * 32), Filled(2048), Filled(9216 * 1024), (32, 32, 1024, 1024, 5, 1))")
 constant ConvH = ("	let middle = Convolved(Filled(512 * 32 * 32), Filled(1024), Filled(4608 * 512), (32, 32, 512, 512, 5, 1))", "	Checked(\"few\", few) + Checked(\"wide\", wide) + Checked(\"middle\", middle)")
 Run Number
-	folder = "Compiler/output/ConvolutionCheck" + 1000000.Random.Floor
+	folder = "obj/output/ConvolutionCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

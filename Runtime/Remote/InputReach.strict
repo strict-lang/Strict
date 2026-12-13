@@ -1,5 +1,5 @@
-constant Folder = "Compiler/output"
-constant Echoing = "Compiler/output/Echoing.strict"
+constant Folder = "obj/output"
+constant Echoing = "obj/output/Echoing.strict"
 Reads(code Text, folder Text) Boolean
 	InputReach.Reads("logger.Log(Process.InputLine)", "")
 	File(Echoing).Write("Run\n\tlogger.Log(Process.Input)") is not Error and InputReach.Reads("Echoing.Run", Folder)

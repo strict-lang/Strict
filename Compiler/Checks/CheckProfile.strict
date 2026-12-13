@@ -5,7 +5,7 @@ constant StagesA = ("Dependency inventory", "Dependency snapshot", "Frontend / s
 constant StagesB = ("Emission / reachability", "Emission / safety", "Emission / function bodies", "GPU preparation", "Host runtime assembly")
 constant StagesC = ("mlir-opt", "mlir-translate", "Linking", "Packaging", " built")
 Run Number
-	folder = "Compiler/output/ProfileCheck" + 1000000.Random.Floor
+	folder = "obj/output/ProfileCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	result = Check(folder)

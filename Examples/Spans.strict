@@ -1,5 +1,5 @@
 constant Many = 300
-constant Never = "Compiler/output/Never.strict"
+constant Never = "obj/output/Never.strict"
 constant Start = 400
 constant Size = 40
 constant Big = 2100

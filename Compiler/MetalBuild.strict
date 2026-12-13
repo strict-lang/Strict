@@ -1,7 +1,7 @@
 has tools Toolchain
 constant Optimized = "--target=nvptx64-nvidia-cuda -O2 -S -emit-llvm -Wno-override-module "
 Source(base Text) Text
-	MetalBuild(Toolchain.OnWindows).Source("Compiler/output/missing").StartsWith("clang failed")
+	MetalBuild(Toolchain.OnWindows).Source("obj/output/missing").StartsWith("clang failed")
 	output = " -o " + tools.Quote(base + ".gpu.opt.ll")
 	arguments = Optimized + tools.Quote(base + ".gpu.ll") + output
 	optimized = ToolRunner(tools.Locate("clang")).Execute(arguments)

@@ -1,18 +1,18 @@
 has known Dictionary(Text, Boolean)
 has stamps Dictionary(Text, Number) = Dictionary(Text, Number)
 has files Texts = List(Text)
-constant Probing = BinaryFile("./Compiler/output/NamedProbing.strict")
+constant Probing = BinaryFile("./obj/output/NamedProbing.strict")
 constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
-constant UsingProject = BinaryFile("./Compiler/output/UsingProject.strict")
-constant IsChoice = File("./Compiler/output/Choice.strict").Write("has n") is not Error
+constant UsingProject = BinaryFile("./obj/output/UsingProject.strict")
+constant IsChoice = File("./obj/output/Choice.strict").Write("has n") is not Error
 constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	Choice.Floor")) is not Error
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
 constant TwinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
-constant TwinProbing = BinaryFile("./Compiler/output/TwinMain.strict")
+constant TwinProbing = BinaryFile("./obj/output/TwinMain.strict")
 constant IsTwin = File(TwinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
-constant TwinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./Compiler/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
+constant TwinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
 Of(paths Texts) NamedFiles
 	"Choice" is in Clashing.known and Clashing.known.Length is 2
 	mutable marked = Dictionary(Text, Boolean)

@@ -1,5 +1,5 @@
 constant BuildWait = 90
-constant RefuseDir = "Compiler/output/ServerRefuse"
+constant RefuseDir = "obj/output/ServerRefuse"
 constant RefuseDep = RefuseDir + "/Dep.strict"
 constant RefuseMain = RefuseDir + "/Main.strict"
 constant RefuseReady = Directory.Create(RefuseDir) is not Error and File(RefuseDep).Write("Go Number\n\t1") is not Error
@@ -47,7 +47,7 @@ Serve(resident Resident) slow
 		socket = cache.IsDone then Resident.Unaccepted else resident.Accept(server, built)
 	resident.Close(server)
 Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerCache slow
-	Strict.Reply(Resident("Compiler/output/Missing"), Resident.Unrequested, 0, AnswerCache).IsDone is false
+	Strict.Reply(Resident("obj/output/Missing"), Resident.Unrequested, 0, AnswerCache).IsDone is false
 	if request is Resident.Unrequested
 		Socket.Close(socket)
 		return cache
