@@ -1,18 +1,70 @@
 constant Digits = "1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,1,2,3,4,5,6,7,8,9,1,2"
 constant Packed = "\t(" + Digits + "," + Digits + ")"
+constant Long = "constant Pairing = Purity(Emit(\"" + "x".Repeat(100) + "\", 2), 3)"
+constant Quoted = ("constant A = \"\"\"", "\tx\"\"\"", "Run", "\t1")
+constant Longer = Long.Replace("x\"", "xxxxxxxxxxxxxxx\"")
 Format(lines Texts) Texts
 	RoundTrip.Format(("Run", "	let x=(1,2)")) is ("Run", "	let x = (1, 2)")
 	RoundTrip.Format(("has number ", "Twice Number", "	number*2")) is ("has number", "Twice Number", "	number * 2")
 	RoundTrip.Format(("Run", "\t1", "")) is ("Run", "\t1") and RoundTrip.Format(("has x", "\t1")) is ("has x")
+	RoundTrip.Format(("constant A = B(", "\t1", ")", "Run", "\t1")) is ("constant A = B(1)", "Run", "\t1")
+	RoundTrip.Format(Quoted) is Quoted
 	shape = TypeShape(lines)
 	end = End(lines)
 	mutable formatted = List(Mutable(Text))
 	for lines
 		if value.StartsWith("	") is false and index < end
-			formatted.Add(value.Trim)
+			formatted = formatted + Constant(lines, index)
 			if shape.IsMethodHeader(value)
 				formatted = formatted + Body(lines, index + 1)
 	formatted
+Split(line Text, indentation Text, suffix Text) Texts
+	RoundTrip.Split("constant A = B(1)", "", "") is ("constant A = B(1)")
+	RoundTrip.Split(Long, "", "").Length is 4 and RoundTrip.Split(Long, "", "")(3) is ")"
+	RoundTrip.Split(Long, "", "")(2) is "\t3" and RoundTrip.Split(Longer, "", "").Length is 7
+	ConstantLines(RoundTrip.Split(Longer, "", "") + "Run").Join(0) is Longer
+	RoundTrip.Split("constant A = \"(\" + " + Long.Substring(19), "", "").Length is 1
+	open = line.IndexOf("(")
+	isCall = open > 0 and line.EndsWith(")") and (line + "\"").IndexOf("\"") > open
+	isLong = isCall and (indentation + line + suffix).Length > Limits.MaxCharacters
+	inner = isLong then line.Substring(open + 1, line.Length - open - 2) else ""
+	commas = Commas(inner)
+	if inner is "" or -1 is in commas
+		return List(Text) + (indentation + line + suffix)
+	Unfold(line.Substring(0, open + 1), inner, commas, indentation) + (indentation + ")" + suffix)
+Unfold(head Text, inner Text, commas Numbers, indentation Text) Texts
+	RoundTrip.Unfold("A(", "1, 2", 1, "\t") is ("\tA(", "\t\t1,", "\t\t2")
+	mutable unfolded = List(Text) + (indentation + head)
+	for commas + inner.Length
+		start = index is 0 then 0 else commas(index - 1) + 1
+		piece = inner.Substring(start, value - start).Trim
+		unfolded = unfolded + Split(piece, indentation + "\t", index < commas.Length then "," else "")
+	unfolded
+Commas(inner Text) Numbers
+	RoundTrip.Commas("1, B(2, 3), \",\"") is (1, 10)
+	-1 is in RoundTrip.Commas("1) + (2")
+	mutable commas = List(Mutable(Number))
+	mutable depth = 0
+	mutable offset = 0
+	for Tokenizer(inner).Tokens
+		offset = inner.IndexOf(value, offset)
+		depth = depth + (value is "(" then 1 else value is ")" then -1 else 0)
+		if value is "," and depth is 0 or depth < 0
+			commas.Add(depth < 0 then -1 else offset)
+		offset = offset + value.Length
+	commas
+Constant(lines Texts, line Number) Texts
+	RoundTrip.Constant(("constant A = B(", "\t1", ")"), 2).Length is 0
+	RoundTrip.Constant(List(Text) + "has x ", 0) is ("has x")
+	constants = ConstantLines(lines)
+	if lines(line).StartsWith(")")
+		return List(Text)
+	if lines(line).StartsWith("constant ") is false
+		return List(Text) + lines(line).Trim
+	if lines(line).EndsWith(ConstantLines.Quotes) is false
+		return Split(constants.Join(line).Trim, "", "")
+	for Range(line, constants.End(line) + 1)
+		lines(value)
 End(lines Texts) Number
 	RoundTrip.End(("Run", "\t1", "", "")) is 2
 	mutable end = 0
