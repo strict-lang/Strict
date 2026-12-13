@@ -1,3 +1,5 @@
+constant Prompt = "> "
+constant MutableKeyword = "mutable "
 Run
 	logger.Log("Parsing HelloLogger.strict expressions")
 	LogMembers
@@ -7,19 +9,19 @@ LogMembers
 	constant memberLines = ("has logger", "mutable count = 0")
 	logger.Log("Members:")
 	for memberLines
-		logger.Log("> " + ClassifyMember(value))
+		logger.Log(Prompt + ClassifyMember(value))
 ParseMethodBodies
 	ParseMethodBodies is not Error
 	constant bodyLines = ("logger.Log(\"Hi\")", "return total", "if count > 0", "for items", "mutable count = 5")
 	logger.Log("Method body expressions:")
 	for bodyLines
-		logger.Log("> " + ClassifyExpression(value))
+		logger.Log(Prompt + ClassifyExpression(value))
 ClassifyMember(line Text) Text
 	ClassifyMember("has logger") is "has member: logger"
 	ClassifyMember("mutable count") is "mutable member: count" and ClassifyMember("constant Max") is "constant member: Max"
 	if line.StartsWith("has ")
 		return "has member: " + ExtractAfterKeyword(line, 4)
-	if line.StartsWith("mutable ")
+	if line.StartsWith(MutableKeyword)
 		return "mutable member: " + ExtractAfterKeyword(line, 8)
 	"constant member: " + ExtractAfterKeyword(line, 9)
 ExtractAfterKeyword(line Text, keywordLength Number) Text
@@ -37,7 +39,7 @@ ClassifyExpression(line Text) Text
 		return "If: condition=" + ExtractAfterKeyword(line, 3)
 	if line.StartsWith("for ")
 		return "For: iterator=" + ExtractAfterKeyword(line, 4)
-	line.StartsWith("mutable ") then "Declaration: " + ExtractAfterKeyword(line, 8) else "Expression: " + line
+	line.StartsWith(MutableKeyword) then "Declaration: " + ExtractAfterKeyword(line, 8) else "Expression: " + line
 ParseMethodCall(line Text) Text
 	dotPos = line.IndexOf(".")
 	line.Substring(0, dotPos) + "." + ExtractAfterKeyword(line, dotPos + 1)

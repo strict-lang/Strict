@@ -1,10 +1,12 @@
+constant Separator = ", "
+constant Prefix = "a/"
 Append(count Number) Text
 	Growing.Append(0) is ""
 	Growing.Append(3) is "0, 1, 2, "
 	Growing.Append(400).Length is 1890
 	mutable text = ""
 	for count
-		text = text + index + ", "
+		text = text + index + Separator
 	text
 Share(piece Text) Texts
 	Growing.Share("b") is ("ab", "abb", "abbb")
@@ -20,7 +22,7 @@ Twice(piece Text) Text
 	mutable text = ""
 	text = text + piece
 	text = text + text
-	text + ", " + text
+	text + Separator + text
 Extend(start Numbers, count Number) Numbers
 	Growing.Extend((7, 8), 2) is (7, 8, 0, 1)
 	Growing.Extend(List(Number), 0).Length is 0
@@ -38,8 +40,8 @@ Make(count Number) Texts
 	Growing.Make(2) is ("a/0", "a/1", "a/2")
 	mutable names = List(Mutable(Text))
 	for count
-		names.Add("a/" + index)
-	names.Add("a/" + count)
+		names.Add(Prefix + index)
+	names.Add(Prefix + count)
 Walk(names Texts) Texts
 	Growing.Walk(Growing.Make(40)).Length is 82
 	Growing.Walk(Growing.Make(40)).Last is "40"

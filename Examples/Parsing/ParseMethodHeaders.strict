@@ -1,5 +1,7 @@
 constant Keywords = ("return ", "if ", "for ", "mutable ")
 constant Labels = ("Return", "If", "For", "Declaration")
+constant MethodLabel = "Method: "
+constant ExpressionLabel = "Expression: "
 Run
 	logger.Log("Parsing method headers from type definitions")
 	ParseHeaders
@@ -15,8 +17,8 @@ ClassifyHeader(header Text) Text
 	methodName = ExtractMethodName(header)
 	returnType = ExtractReturnType(header)
 	if returnType is ""
-		return "Method: " + methodName + " (no return type)"
-	"Method: " + methodName + " returns " + returnType
+		return MethodLabel + methodName + " (no return type)"
+	MethodLabel + methodName + " returns " + returnType
 ExtractMethodName(header Text) Text
 	ExtractMethodName("Add Number") is "Add" and ExtractMethodName("Run") is "Run"
 	spacePos = header.IndexOf(" ")
@@ -30,8 +32,8 @@ ParseBodyExpressions
 	constant bodyLines = ("logger.Log(\"Hi\")", "return count + 1", "if count > 0", "for items", "mutable total = 0")
 	logger.Log("Body expression types:")
 	for bodyLines
-		logger.Log("> " + ClassifyBodyLine(value))
-	logger.Log("> " + ClassifyReassignment("total = total + value"))
+		logger.Log(ParseExpressions.Prompt + ClassifyBodyLine(value))
+	logger.Log(ParseExpressions.Prompt + ClassifyReassignment("total = total + value"))
 ClassifyBodyLine(line Text) Text
 	ClassifyBodyLine("a.Log(b)") is "MethodCall: a.Log(b)"
 	ClassifyBodyLine("return count + 1") is "Return: count + 1" and ClassifyBodyLine("x") is "Expression: x"
@@ -40,7 +42,7 @@ ClassifyBodyLine(line Text) Text
 	for Keywords
 		if line.StartsWith(value)
 			return Labels(index) + ": " + ParseExpressions.ExtractAfterKeyword(line, value.Length)
-	"Expression: " + line
+	ExpressionLabel + line
 ClassifyReassignment(line Text) Text
 	ClassifyReassignment("a = b") is "Reassignment: a = b" and ClassifyReassignment("a") is "Expression: a"
-	line.IndexOf(" = ") > 0 then "Reassignment: " + line else "Expression: " + line
+	line.IndexOf(" = ") > 0 then "Reassignment: " + line else ExpressionLabel + line
