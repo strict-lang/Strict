@@ -7,6 +7,9 @@ constant Range = 1000000007
 constant Output = CodegenStamp("Compiler/output")
 constant Waiting = CodegenStamp("Compiler/output/Waiting")
 constant Promoting = CodegenStamp("Compiler/output/Promoting")
+constant Kept = CodegenStamp("Compiler/output/Kept")
+constant KeptExe = "Compiler/output/Kept/strict.new.exe"
+constant KeptProven = "Compiler/output/Kept/Strict.proven.mlir"
 Built Text slow
 	Output.Built is Output.Built
 	Output.Built is not Output.Hashed
@@ -108,3 +111,27 @@ Current(executable Text) Text slow
 	Output.Current("Compiler/output/missing.exe") is Output.Current("Compiler/output/renamed.exe")
 	recorded = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
 	recorded is "" then "built " + File(executable).Modified else "codegen " + recorded
+Keep(proven Text, executable Text) slow
+	Directory.Create(Kept.root + "/obj") is not Error and File(KeptExe).Write("new") is not Error
+	File(Kept.root + "/obj/Strict.codegen").Write("11\n" + File(KeptExe).Modified) is not Error
+	File(Kept.root + "/obj/Strict.sources").Write("22\n" + File(KeptExe).Modified) is not Error
+	Kept.Keep(KeptProven, KeptExe) is not Error and File(KeptProven + ".stamps").ReadText is "11\n22"
+	Kept.Keep(KeptProven + "2", Kept.root + "/missing.exe") is not Error
+	File(KeptProven + "2.stamps").ReadText is ""
+	codegen = BinarySources.Recall(root + "/obj/Strict.codegen", executable)
+	sources = BinarySources.Recall(root + "/obj/Strict.sources", executable)
+	File(proven + ".stamps").Write(codegen is "" or sources is "" then "" else codegen + "\n" + sources)
+Adopt(proven Text, executable Text) slow
+	File(Kept.root + "/obj/Strict.codegen").Write("33\n" + File(KeptExe).Modified) is not Error
+	Kept.Adopt(KeptProven + "2", KeptExe) is not Error
+	BinarySources.Recall(Kept.root + "/obj/Strict.codegen", KeptExe) is "33"
+	Kept.Adopt(KeptProven, KeptExe) is not Error
+	BinarySources.Recall(Kept.root + "/obj/Strict.codegen", KeptExe) is "11"
+	BinarySources.Recall(Kept.root + "/obj/Strict.sources", KeptExe) is "22"
+	kept = File(proven + ".stamps")
+	stamps = kept.Exists then kept.ReadLines else List(Text)
+	reused = stamps.Length is 2 then ", the caches of its strict stay valid" else ""
+	logger.Log("Same module as the last fixpoint (" + proven + "), no second stage" + reused)
+	if stamps.Length is 2
+		File(root + "/obj/Strict.codegen").Write(stamps(0) + "\n" + File(executable).Modified)
+		File(root + "/obj/Strict.sources").Write(stamps(1) + "\n" + File(executable).Modified)
