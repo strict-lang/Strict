@@ -45,6 +45,8 @@ constant Seven = VmValue.OfNumber(7)
 constant Letters = "abcdefghijklmnopqrstuvwxyz"
 constant Started = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(0), Looping.Describe(VmValue.OfNumber(3), VmValue.None, 2, Looping.Outside))
 constant Counted = Looping.CountedFirst
+constant hitText = "$Hit "
+constant setText = "$Set "
 Finish(arguments List(VmValue)) List(VmValue)
 	TracedFrame(Frame.Twice).Finish(Frame.Listed).Index(VmValue.OfNumber(42)) is Frame.ResultSlot
 	mutable slots = List(VmValue) + arguments
@@ -96,7 +98,7 @@ Events(position Number, result VmValue) Texts
 		return List(Text)
 	isStored = entry.kind is in (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable)
 	isUsed = entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.FieldLoad)
-	named = isStored then "$Set " else isUsed then "$Use " else ""
+	named = isStored then setText else isUsed then "$Use " else ""
 	set = named is "" then List(Text) else List(Text) + (named + place + "|" + entry.texts(0) + "|" + Show(result))
 	Hit(position) + set + End(position, place, result)
 Hit(position Number) Texts
@@ -108,7 +110,7 @@ Hit(position Number) Texts
 	entry = frame.method.instructions(position)
 	previous = position > 0 then frame.method.instructions(position - 1).line else 0
 	isStart = entry.kind is not InstructionType.JumpEnd and entry.line is not previous
-	hit = "$Hit " + frame.owner + "|" + entry.line
+	hit = hitText + frame.owner + "|" + entry.line
 	isStart and IsLoopLine(entry.line) is false then List(Text) + hit else List(Text)
 IsLoopLine(line Number) Boolean
 	reporting.Logs(0, Frame.Listed).Length is 0
@@ -143,7 +145,7 @@ Iteration(position Number, slots List(VmValue)) Texts
 	isOwn = entry.line > 0 and loop.kind is Looping.Kind and loop.items(3).number is begin
 	place = frame.owner + "|" + entry.line
 	current = isOwn then Show(Looping.Read(loop, slots(Frame.LoopSlot), false)) else ""
-	isOwn then ("$Hit " + place, "$Set " + place + "|for|" + current) else List(Text)
+	isOwn then (hitText + place, setText + place + "|for|" + current) else List(Text)
 Show(result VmValue) Text
 	Lined.Show(VmValue.OfText("ab")) is "\"ab\""
 	Lined.Show(VmValue.OfList(VmValue.OfNumber(1), VmValue.OfNumber(2))) is "(1, 2)"
@@ -154,8 +156,8 @@ Show(result VmValue) Text
 	constant MaxShownLength = 80
 	items = result.items
 	elements = "(" + Text.Combine(Elements(items)) + (items.Length > 5 then ", ...)" else ")")
-	isRecord = result.items.Length > 0 and result.kind is not in ("List", "Strict/Error")
-	code = result.kind is "List" then elements else isRecord then NameRecord(result) else ValueCode(result).Code
+	isRecord = result.items.Length > 0 and result.kind is not in (TypeName.List, "Strict/Error")
+	code = result.kind is TypeName.List then elements else isRecord then NameRecord(result) else ValueCode(result).Code
 	code.Length > MaxShownLength then code.Substring(0, MaxShownLength) + "..." else code
 NameRecord(record VmValue) Text
 	Pairs.NameRecord(VmValue("Strict/Pair", 0, "", (VmValue.None, VmValue.OfNumber(0)))) is "Pair(b = 0)"

@@ -24,13 +24,21 @@ constant finding = "-NoProfile -Command Get-CimInstance Win32_Process | Where-Ob
 constant Serving = "' -and $_.CommandLine -like '* serve*' } | ForEach-Object { taskkill /F /T /PID $_.ProcessId }"
 constant Searching = "-c 'for found in $(pgrep -f \""
 constant Ending = " [s]erve\"); do pkill -KILL -P $found; kill -KILL $found; done'"
+constant objFolder = "/obj"
+constant strictServer = "strict.server*"
+constant run = "run"
+constant windows = "Windows"
+constant serverText = "server"
+constant number12700 = "127.0.0.1"
+constant test = "test"
+constant aStrict = "a.strict"
 Forward(arguments Texts) Number
 	Sample.Forward(List(Text) + "format") is Unserved
 	if IsForwarded(arguments) is false
 		return Unserved
 	arguments(0) is Resident.Stopping then Stopped else Slot(arguments, 0)
 Slot(arguments Texts, slot Number) Number
-	Missing.Slot(List(Text) + "test", Resident.Servers) is Unserved
+	Missing.Slot(List(Text) + test, Resident.Servers) is Unserved
 	if slot >= Resident.Servers
 		return Unserved
 	server = Resident(root, ServerFamily(Resident.Variables).Name + (slot is 0 then "" else slot to Text))
@@ -53,18 +61,18 @@ Port(server Resident) Number
 	stamped is Error then noPort else stamped
 IsDead(port Number) Boolean
 	Sample.IsDead(0)
-	socket = Socket.Connect("127.0.0.1", port)
+	socket = Socket.Connect(number12700, port)
 	if socket is Error
 		return true
 	Socket.Close(socket)
 	false
 ForwardAnswer(server Resident, port Number, arguments Texts) Number slow
-	Sample.ForwardAnswer(Server, 0, List(Text) + "test") is Unserved
-	Directory.Create(Dead + "/obj") is not Error and File(Dead + "/obj/strict.server").Write("59999") is not Error
+	Sample.ForwardAnswer(Server, 0, List(Text) + test) is Unserved
+	Directory.Create(Dead + objFolder) is not Error and File(Dead + "/obj/strict.server").Write("59999") is not Error
 	File(Dead + "/obj/strict.free").Write("59999") is not Error
-	Forwarding(Dead, Nowhere).ForwardAnswer(Resident(Dead), 59999, List(Text) + "test") is Unserved
+	Forwarding(Dead, Nowhere).ForwardAnswer(Resident(Dead), 59999, List(Text) + test) is Unserved
 	File(Dead + "/obj/strict.server").Exists is false and File(Dead + "/obj/strict.free").Exists is false
-	socket = Socket.Connect("127.0.0.1", port)
+	socket = Socket.Connect(number12700, port)
 	if socket is Error
 		ServerStart(server).Drop
 		return Unserved
@@ -88,17 +96,17 @@ Interrupt(server Resident, port Number) Number
 	Ended
 Stopped Number
 	Missing.Stopped is 0
-	killed = Directory.Files(root + "/obj", "strict.server*").Length is 0 then 0 else Killed
+	killed = Directory.Files(root + objFolder, strictServer).Length is 0 then 0 else Killed
 	job = Path(Process.Current.executable.Replace("\\", "/")).FileName.RemoveExtension.text
 	if Coordinator(coordinator).Send("exit\t" + job, false) is "busy"
 		logger.Log("The coordinator keeps running for a job of another program")
 	killed
 Killed Number
-	isWindows = Process.OperatingSystem is "Windows"
-	for Directory.Files(root + "/obj", "strict.server*")
+	isWindows = Process.OperatingSystem is windows
+	for Directory.Files(root + objFolder, strictServer)
 		File(value).Delete
 	killed = Process.RunTool(isWindows then "powershell" else "sh", Killing(Process.Current.executable, isWindows))
-	for Directory.Files(root + "/obj", "strict.server*") + Directory.Files(root + "/obj", "strict.free*")
+	for Directory.Files(root + objFolder, strictServer) + Directory.Files(root + objFolder, "strict.free*")
 		File(value).Delete
 	killed.exitCode
 Killing(executable Text, isWindows Boolean) Text
@@ -107,29 +115,29 @@ Killing(executable Text, isWindows Boolean) Text
 	isWindows then finding + executable.Replace("/", "\\") + Serving else Searching + executable + Ending
 IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "format") is false
-	Sample.IsForwarded(("build", "a.strict")) or Process.Variable("STRICT_SERVER") is "0"
+	Sample.IsForwarded(("build", aStrict)) or Process.Variable("STRICT_SERVER") is "0"
 	Sample.IsForwarded(List(Text) + "stop")
-	Sample.IsForwarded(("test", "a.strict")) or Process.Variable("STRICT_SERVER") is "0"
-	Sample.IsForwarded(("test", "a.strict", "native")) or Process.Variable("STRICT_SERVER") is "0"
-	Sample.IsForwarded(("test", "a.strict", "lines")) is false
-	Sample.IsForwarded(("test", "Math", ".", "unit", "--no-recursive", "files:a.txt")) is false
-	Sample.IsForwarded(("run", "-c", "logger.Log(Process.Input)")) is false
-	File(Reading).Write("Run\n\tlogger.Log(Process.Input)") is not Error and Sample.IsForwarded(("run", Reading)) is false
-	File(Calling).Write("Run\n\tReading.Run") is not Error and Sample.IsForwarded(("run", Calling)) is false
+	Sample.IsForwarded((test, aStrict)) or Process.Variable("STRICT_SERVER") is "0"
+	Sample.IsForwarded((test, aStrict, "native")) or Process.Variable("STRICT_SERVER") is "0"
+	Sample.IsForwarded((test, aStrict, "lines")) is false
+	Sample.IsForwarded((test, "Math", ".", "unit", "--no-recursive", "files:a.txt")) is false
+	Sample.IsForwarded((run, "-c", "logger.Log(Process.Input)")) is false
+	File(Reading).Write("Run\n\tlogger.Log(Process.Input)") is not Error and Sample.IsForwarded((run, Reading)) is false
+	File(Calling).Write("Run\n\tReading.Run") is not Error and Sample.IsForwarded((run, Calling)) is false
 	command = arguments.Length > 0 then arguments(0) else ""
-	isScript = command is "run" and arguments.Length > 1 and File(arguments(1)).Exists
+	isScript = command is run and arguments.Length > 1 and File(arguments(1)).Exists
 	folder = isScript then Path(arguments(1)).PathOnly.text else ""
 	code = Scripted.IsCode(arguments) then arguments(2) else isScript then File(arguments(1)).ReadText else ""
 	isInput = InputReach.Reads(code, folder)
 	isListed = arguments.Length > 0 and arguments.Last.StartsWith("files:")
 	isLocal = "lines" is in arguments or "-" is in arguments or isInput or isListed
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
-	isServed = command is in ("test", "check", "build", "run") and isLocal is false and isOptedOut is false
+	isServed = command is in (test, "check", "build", run) and isLocal is false and isOptedOut is false
 	command is Resident.Stopping or isServed
 Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
-	isWindows = Process.OperatingSystem is "Windows"
-	served = " serve " + server.slot + Log(root + "/obj", isWindows, server.slot) + noInput(isWindows then 0 else 1)
+	isWindows = Process.OperatingSystem is windows
+	served = " serve " + server.slot + Log(root + objFolder, isWindows, server.slot) + noInput(isWindows then 0 else 1)
 	home = TypeSource.Absolute(root)
 	command = "/c \"cd /d \"" + home.Replace("/", "\\") + "\" && \"" + executable + "\"" + served + "\""
 	nohup = "-c \"cd '" + home + "' && nohup '" + executable + "'" + served + " &\""
@@ -141,8 +149,8 @@ Log(objects Text, isWindows Boolean, slot Text) Text
 	Sample.Log("Compiler", true, "").EndsWith(" 2>>\"Compiler/server.errors.log\"")
 	Sample.Log("Compiler", false, "2") is " >>'Compiler/server2.log' 2>>'Compiler/server2.errors.log'"
 	hasObjects = Directory.Create(objects) is not Error
-	output = Output.Replace("server", "server" + slot)
-	errors = Errors.Replace("server", "server" + slot)
+	output = Output.Replace(serverText, serverText + slot)
+	errors = Errors.Replace(serverText, serverText + slot)
 	Keep(objects, output)
 	Keep(objects, errors)
 	if hasObjects is false
@@ -184,10 +192,10 @@ Stream(socket Number) Number
 Loopback(code Number) Number slow
 	Sample.Loopback(Dropped) is Dropped
 	server = Socket.Local(0)
-	client = Socket.Connect("127.0.0.1", Socket.Port(server))
+	client = Socket.Connect(number12700, Socket.Port(server))
 	accepted = Socket.Accept(server)
-	Server.Send(client, Resident.Request(Directory.Current, ("test", "a.strict")))
-	isRequested = Resident.Arguments(Server.ReadRequest(accepted)) is ("test", "a.strict")
+	Server.Send(client, Resident.Request(Directory.Current, (test, aStrict)))
+	isRequested = Resident.Arguments(Server.ReadRequest(accepted)) is (test, aStrict)
 	if code is Dropped
 		Socket.Close(accepted)
 	else

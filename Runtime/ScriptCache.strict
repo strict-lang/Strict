@@ -27,6 +27,7 @@ constant Sample = ScriptCache(
 	targets = List(Text) + "Strict/B.Go",
 	typeNames = ("Strict/Logger", "Strict/Number")
 )
+constant strict = "Strict/"
 IsFresh(currentRoot Text, currentFolder Text) Boolean
 	Empty.IsFresh(".", ".") is false
 	Sample.IsFresh(".", ".")
@@ -64,9 +65,9 @@ BaseResolved List(TypeEntry)
 	resolvedTypes.Length > 1 then resolvedTypes.Slice(1, resolvedTypes.Length - 1) else List(TypeEntry)
 GenericsOf(knownTypes KnownTypes) Texts
 	Sample.GenericsOf(KnownTypes.Sample).Length is 0
-	Sample.GenericsOf(KnownTypes("G", Scope("x", "Generic"), KnownTypes.NoMembers, KnownTypes.NoMembers)) is ("G")
+	Sample.GenericsOf(KnownTypes("G", Scope("x", TypeName.Generic), KnownTypes.NoMembers, KnownTypes.NoMembers)) is ("G")
 	for knownTypes.names
-		if "Generic" is in knownTypes.members(index).types or "Generic" is in knownTypes.methods(index).types
+		if TypeName.Generic is in knownTypes.members(index).types or TypeName.Generic is in knownTypes.methods(index).types
 			value
 WithBase(baseFiles Texts, currentRoot Text, currentFolder Text) ScriptCache
 	stamped = KeptInference.Empty.Stamps(baseFiles)
@@ -191,5 +192,5 @@ RanLines(lines Texts, texts List(VmValue), currentRoot Text, logger Logger, path
 	merged = base.MergedInference(lines, name)
 	if IsValidated(lines, merged, logger, name, path is "" then Scripted.Path else path) is false
 		return ScriptCache(base, code = 1)
-	main = TypeCodegen("Strict/" + name, lines, merged, base.fullNames + ("Strict/" + name), false)
+	main = TypeCodegen(strict + name, lines, merged, base.fullNames + (strict + name), false)
 	base.Ran(main.Entry, main, texts)

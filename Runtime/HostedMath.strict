@@ -10,13 +10,15 @@ constant Flooring = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Flo
 constant Rounding = Invocation(Flooring, entry = InstructionEntry(Flooring.entry, texts = ("Strict/Number", "Round", "Strict/Number")))
 constant Signing = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Sign", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(-2.5))
 constant Larger = Invocation(InstructionEntry.Invoke(1, ("Strict/Number", "Maximum", "Strict/Number", "other"), 0, 0), List(VmValue) + VmValue.OfNumber(7), VmValue.OfNumber(3))
+constant time = "Time"
+constant floor = "Floor"
 Measured VmValue
 	HostedMath(Sine).Measured.number is 1
 	HostedMath(Logging).Measured.number is 0
 	type = TypeEntry.ShortName(call.TypeName)
 	number = call.Instance.Amount
-	if type is in ("Number", "Time")
-		return VmValue.OfNumber(type is "Time" then Time.Now else Calculate(number))
+	if type is in ("Number", time)
+		return VmValue.OfNumber(type is time then Time.Now else Calculate(number))
 	VmValue.OfNumber(type is "Degrees" then Turn(Degrees(number)) else Invert(Ratio(number)).number)
 Computed VmValue
 	HostedMath(Flooring).Computed.number is -3
@@ -32,8 +34,8 @@ Computed VmValue
 	if call.Arguments.Length > 0
 		other = call.Arguments.First.Amount
 		return VmValue.OfNumber(name is "Maximum" then number.Maximum(other) else number.Minimum(other))
-	if name is "Floor" or name is "Ceiling"
-		return VmValue.OfNumber(name is "Floor" then number.Floor else number.Ceiling)
+	if name is floor or name is "Ceiling"
+		return VmValue.OfNumber(name is floor then number.Floor else number.Ceiling)
 	VmValue.OfNumber(name is "Absolute" then number.Absolute else name is "Sign" then number.Sign else number.Truncated)
 Calculate(number Number) Number
 	HostedMath(Logging).Calculate(1) is 0

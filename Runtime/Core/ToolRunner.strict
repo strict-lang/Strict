@@ -6,6 +6,7 @@ constant jobBytes = 1e9
 constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
 constant Rerun = "Rerunning "
 constant Beside = " once alone, it failed beside the other checks (exit "
+constant toolText = "Tool "
 Executable Text
 	ToolRunner("noSuchStrictTool").Executable is ""
 	Process.Find(name).executable
@@ -19,7 +20,7 @@ Execute(arguments Text, phase = "") ProcessResult slow
 ExecuteAll(arguments Texts, phase = "") List(ProcessResult) slow
 	ToolRunner("noSuchStrictTool").ExecuteAll(("", "")).Last.HasFailed
 	Echo.ExecuteAll((Echoed + "a", Echoed + "b")).Last.Output is "b\n"
-	tool = "Tool " + Path(name).FileName.text + " (" + arguments.Length + " jobs)"
+	tool = toolText + Path(name).FileName.text + " (" + arguments.Length + " jobs)"
 	started = Process.Elapsed
 	results = Waves(arguments)
 	Phases.Report(phase is "" then tool else phase, started)
@@ -53,9 +54,9 @@ Rerunning(label Text, failed ProcessResult) Text
 	Rerun + label + Beside + failed.exitCode + "): " + Text.Combine(shown, " | ")
 Clean(result ProcessResult) ProcessResult
 	Echo.Clean(ProcessResult(0, "a\r\n", "")).Output is "a\n"
-	Echo.Clean(ProcessResult(127, "", "")).error is "Tool " + Echo.name + " exited 127 without output"
+	Echo.Clean(ProcessResult(127, "", "")).error is toolText + Echo.name + " exited 127 without output"
 	silent = result.HasFailed and result.Output is "" and result.error is ""
-	error = silent then "Tool " + name + " exited " + result.exitCode + " without output" else result.error
+	error = silent then toolText + name + " exited " + result.exitCode + " without output" else result.error
 	ProcessResult(result.exitCode, result.Output.Replace("\r", ""), error.Replace("\r", ""))
 Wave(available Number, count Number, bytes = jobBytes) Number
 	ToolRunner.Wave(0, 64) is 64 and ToolRunner.Wave(8e9, 64) is 8

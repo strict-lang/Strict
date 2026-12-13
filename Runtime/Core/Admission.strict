@@ -4,33 +4,39 @@ constant BigNeed = Need(minimumRam = 64 * Gigabyte, idealRam = 70 * Gigabyte, mi
 constant SmallMachine = MachineView(freeRam = 20 * Gigabyte, freeVram = 4 * Gigabyte, totalRam = 32 * Gigabyte, totalVram = 24 * Gigabyte)
 constant heldMachine = MachineView(SmallMachine, totalRam = 128 * Gigabyte, idleRam = 40 * Gigabyte, idleVram = 18 * Gigabyte)
 constant Sample = Admission
+constant freeText = "free"
+constant force = "force"
+constant refused = "refused"
+constant ramAnd = " RAM and "
+constant ofText = " of "
+constant vramText = " VRAM"
 Verdict(need Need, seen MachineView) Text
-	Sample.Verdict(Need.Tiny, MachineView.Wide) is "refused"
+	Sample.Verdict(Need.Tiny, MachineView.Wide) is refused
 	Sample.Verdict(Need.Small, MachineView.Wide) is "go"
-	Sample.Verdict(Need.Small, MachineView.Idle) is "free"
-	Sample.Verdict(Need.Small, MachineView.Tight) is "refused"
+	Sample.Verdict(Need.Small, MachineView.Idle) is freeText
+	Sample.Verdict(Need.Small, MachineView.Tight) is refused
 	Decide(need, seen)
 Decide(need Need, seen MachineView) Text
 	Sample.Decide(Need.Small, MachineView.Busy) is "wait"
 	Sample.Decide(Need.Small, MachineView.Room) is "go"
-	Sample.Decide(Need(Need.Tiny, mode = "force"), MachineView.Wide) is "go"
+	Sample.Decide(Need(Need.Tiny, mode = force), MachineView.Wide) is "go"
 	Sample.Decide(Need(minimumRam = 10, idealRam = 10, minimumVram = 4, idealVram = 20), MachineView.Wide) is "go"
-	if IsTiny(need, seen) and need.mode is not "force"
-		return "refused"
+	if IsTiny(need, seen) and need.mode is not force
+		return refused
 	if Fits(need, seen.freeRam, seen.freeVram)
 		return "go"
 	if Fits(need, seen.freeRam + seen.idleRam, seen.freeVram + seen.idleVram)
-		return "free"
+		return freeText
 	FitsMinimum(need, seen.freeRam, seen.freeVram) then "go" else DecideStream(need, seen)
 DecideStream(need Need, seen MachineView) Text
 	Sample.DecideStream(Need.Small, MachineView.Busy) is "wait"
-	Sample.DecideStream(Need.Small, MachineView.Idle) is "free"
-	Sample.DecideStream(Need.Small, MachineView.Tight) is "refused"
+	Sample.DecideStream(Need.Small, MachineView.Idle) is freeText
+	Sample.DecideStream(Need.Small, MachineView.Tight) is refused
 	if seen.isBusy
 		return "wait"
 	if FitsMinimum(need, seen.freeRam + seen.idleRam, seen.freeVram + seen.idleVram)
-		return "free"
-	need.mode is "force" then "go" else "refused"
+		return freeText
+	need.mode is force then "go" else refused
 Fits(need Need, ram Number, vram Number) Boolean
 	Sample.Fits(Need.Small, 4, 2)
 	Sample.Fits(Need.Small, 2, 2) is false
@@ -59,15 +65,15 @@ Reason(need Need, seen MachineView) Text
 		return Undersize(need, seen)
 	streamOnly = need.minimumVram > 0 and need.idealVram > 0 and seen.totalVram < need.idealVram
 	vram = streamOnly then need.minimumVram else need.Vram
-	needs = "it needs " + FormatSize(need.Ram) + " RAM and " + FormatSize(vram) + " VRAM, "
-	free = FormatSize(seen.freeRam) + " of " + FormatSize(seen.totalRam) + " RAM and " + FormatSize(seen.freeVram) + " of "
-	idle = ", idle backends could free " + FormatSize(seen.idleRam) + " RAM and " + FormatSize(seen.idleVram) + " VRAM"
+	needs = "it needs " + FormatSize(need.Ram) + ramAnd + FormatSize(vram) + " VRAM, "
+	free = FormatSize(seen.freeRam) + ofText + FormatSize(seen.totalRam) + ramAnd + FormatSize(seen.freeVram) + ofText
+	idle = ", idle backends could free " + FormatSize(seen.idleRam) + ramAnd + FormatSize(seen.idleVram) + vramText
 	text = needs + free + FormatSize(seen.totalVram) + " VRAM are free"
 	seen.idleRam > 0 or seen.idleVram > 0 then text + idle else text
 Undersize(need Need, seen MachineView) Text
 	Sample.Undersize(BigNeed, SmallMachine).EndsWith(" VRAM, it needs at least 64 GB RAM and 10 GB VRAM")
-	total = "this machine has " + FormatSize(seen.totalRam) + " RAM and " + FormatSize(seen.totalVram) + " VRAM"
-	total + ", it needs at least " + FormatSize(need.minimumRam) + " RAM and " + FormatSize(need.minimumVram) + " VRAM"
+	total = "this machine has " + FormatSize(seen.totalRam) + ramAnd + FormatSize(seen.totalVram) + vramText
+	total + ", it needs at least " + FormatSize(need.minimumRam) + ramAnd + FormatSize(need.minimumVram) + vramText
 FormatSize(bytes Number) Text
 	Sample.FormatSize(Gigabyte * 2.5) is "2.5 GB"
 	(bytes / Gigabyte).Round(1) + " GB"

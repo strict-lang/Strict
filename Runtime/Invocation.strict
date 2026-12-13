@@ -42,15 +42,15 @@ IsNativeConversion Boolean
 	AddCall.IsNativeConversion is false
 	IsConversion(TypeEntry.ShortName(TypeName), MethodName, ReturnType)
 IsConversion(source Text, method Text, target Text) Boolean
-	Parsing.IsConversion("Number", "to", "Strict/Text") and Parsing.IsConversion("Character", "to", "Strict/Text")
+	Parsing.IsConversion(TypeName.Number, "to", "Strict/Text") and Parsing.IsConversion("Character", "to", "Strict/Text")
 	Parsing.IsConversion("Boolean", "to", "Strict/Text") and Parsing.IsConversion("Text", "to", "Strict/Text")
 	Parsing.IsConversion("List(Number)", "to", "Strict/Text") and Parsing.IsConversion("Text", "to", "Strict/Number")
 	Parsing.IsConversion("Color", "to", "Strict/Text") is false
-	Parsing.IsConversion("Text", "Upper", "Strict/Text") is false
-	Parsing.IsConversion("Number", "to", "Strict/Number") is false
-	Parsing.IsConversion("Text", "to", "Strict/Boolean") is false
-	isBase = source is in ("Number", "Character", "Boolean", "Text") or source.StartsWith("List(")
-	method is "to" and (target is "Strict/Text" and isBase or target is "Strict/Number" and source is "Text")
+	Parsing.IsConversion(TypeName.Text, "Upper", "Strict/Text") is false
+	Parsing.IsConversion(TypeName.Number, "to", "Strict/Number") is false
+	Parsing.IsConversion(TypeName.Text, "to", "Strict/Boolean") is false
+	isBase = source is in (TypeName.Number, "Character", TypeName.Boolean, TypeName.Text) or source.StartsWith("List(")
+	method is "to" and (target is "Strict/Text" and isBase or target is "Strict/Number" and source is TypeName.Text)
 IsMemberValue(type TypeEntry) Boolean
 	Coding.IsMemberValue(TypeEntry.CharacterEntry)
 	Parsing.IsMemberValue(TypeEntry.CharacterEntry) is false
@@ -61,7 +61,7 @@ IsMemberValue(type TypeEntry) Boolean
 IsMemberKind(kind Text, typeName Text, member Text) Boolean
 	Coding.IsMemberKind("Character", "Character", "Number") and Coding.IsMemberKind("Number", "Character", "Number")
 	Coding.IsMemberKind("List", "Character", "List(Number)")
-	Coding.IsMemberKind("Text", "Character", "Number") is false
+	Coding.IsMemberKind(TypeName.Text, "Character", TypeName.Number) is false
 	Coding.IsMemberKind("List", "Character", "ListNumber") is false
 	kind is typeName or member is kind or member.StartsWith(kind + "(")
 Flag Number
@@ -103,7 +103,7 @@ Length VmValue
 	Invocation(lengthless, Instance = VmValue.Failed).Length is VmValue.Failed
 	Invocation(lengthless, Instance = VmValue.None).Length is VmValue.OfError("MethodNotFound: None.Length")
 	Invocation(lengthless, Instance = VmValue.TrueValue).Length is VmValue.OfError("MethodNotFound: Boolean.Length")
-	if Instance.kind is in ("Number", "Boolean", "None")
+	if Instance.kind is in (TypeName.Number, TypeName.Boolean, "None")
 		return VmValue.OfError("MethodNotFound: " + Instance.kind + "." + MethodName)
 	Instance.kind is "Strict/Error" then Instance else VmValue.OfNumber(Instance.CountMatches(Arguments))
 Native(natives Natives) VmValue

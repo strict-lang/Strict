@@ -21,6 +21,23 @@ constant Kinds = ("File", "Directory", "Process", "Logger", "Strict", "Number", 
 constant fileEffects = ("File.Write", "File.Append", "File.Delete", "File.Rename", "File.WriteLines", "File.WriteBytes", "File.WriteText")
 constant localEffects = fileEffects + ("Directory.Create", "Directory.Change", "Process.RunTool", "Process.RunTools", "Process.Start", "Library.Call")
 constant Effects = localEffects + ("Socket.Connect", "Socket.Listen", "Socket.Local", "Socket.Accept", "Socket.Waiting", "Socket.Send", "Socket.Receive")
+constant change = "Change"
+constant delete = "Delete"
+constant inMemory = "InMemory"
+constant length = "Length"
+constant newest = "Newest"
+constant strictDirectory = "Strict/Directory"
+constant filesRead = "FilesRead"
+constant memoryUsed = "MemoryUsed"
+constant file = "File"
+constant gpuMemory = "GpuMemory"
+constant directory = "Directory"
+constant tokenizer = "Tokenizer"
+constant json = "Json"
+constant input = "Input"
+constant inputLine = "InputLine"
+constant elapsed = "Elapsed"
+constant current = "Current"
 IsChanging Boolean
 	Hosted(deleting).IsChanging
 	Hosted(Reading).IsChanging is false
@@ -43,42 +60,42 @@ Result VmValue
 	Hosted(SystemCall).Result.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	Hosted(Existing).Result.IsTrue and Hosted(Timing).Result.number > 0 and Hosted(Releasing).Result.kind is "None"
 	type = TypeEntry.ShortName(call.TypeName)
-	if call.MethodName is in ("Input", "InputLine") or type is "Directory" and call.MethodName is "Current"
+	if call.MethodName is in (input, inputLine) or type is directory and call.MethodName is current
 		return VmValue.OfText(Read(call.MethodName))
 	if type is in processKinds
 		return type is "Library" then Foreign(call, List(TypeEntry)).Hosted else HostedProcess(call).Result
-	if type is in ("Socket", "GpuMemory")
-		return type is "GpuMemory" or Socket.Output(call.Arguments(0).number) is not Error then VmValue.None else unsent
-	if type is not in ("File", "Directory")
-		return type is in ("Json", "Regex", "Tokenizer") then Packaged else HostedMath(call).Measured
+	if type is in ("Socket", gpuMemory)
+		return type is gpuMemory or Socket.Output(call.Arguments(0).number) is not Error then VmValue.None else unsent
+	if type is not in (file, directory)
+		return type is in (json, "Regex", tokenizer) then Packaged else HostedMath(call).Measured
 	HostedText(call).IsText then HostedText(call).Result else call.MethodName is in listings then Entries else Stored
 Packaged VmValue
 	Hosted(HostedRegex.Replacing).Packaged.text is "a#b#"
 	Hosted(HostedJson.Getting).Packaged.text is "[1, 2.5]"
 	Hosted(HostedTokenizer.Tokening).Packaged.items.Length is 3
 	type = TypeEntry.ShortName(call.TypeName)
-	if type is "Tokenizer"
+	if type is tokenizer
 		return HostedTokenizer(call).Result
-	type is "Json" then HostedJson(call).Result else HostedRegex(call).Result
+	type is json then HostedJson(call).Result else HostedRegex(call).Result
 Contained VmValue
 	Hosted(HostedJson.Unnumbered).Contained.kind is "Strict/Error"
 	Hosted(SystemCall).Contained.text is Hosted(SystemCall).Result.text
 	result = Result
 	result is Error then VmValue.OfError(result.Name.text) else result
 Read(name Text) Text
-	Hosted(SystemCall).Read("Current") is Directory.Current
-	name is "Input" then Process.Input else name is "InputLine" then Process.InputLine else Directory.Current
+	Hosted(SystemCall).Read(current) is Directory.Current
+	name is input then Process.Input else name is inputLine then Process.InputLine else Directory.Current
 Processed VmValue
 	Hosted(SystemCall).Processed.text is in ("Windows", "Linux", "MacOS", "Unknown")
 	name = call.MethodName
 	if name is "IsDetailed"
 		return VmValue.OfBoolean(Phases.IsDetailed)
-	if name is in ("Elapsed", "FilesRead", "Executed", "MemoryUsed", "Id")
-		return name is "Elapsed" then VmValue.OfNumber(Process.Elapsed) else Report(name)
+	if name is in (elapsed, filesRead, "Executed", memoryUsed, "Id")
+		return name is elapsed then VmValue.OfNumber(Process.Elapsed) else Report(name)
 	if name is in ("OperatingSystem", "Built", "Variable")
 		return VmValue.OfText(HostedProcess(call).Texted)
-	first = name is "Current" then Process.Current.executable else call.Arguments.First.text
-	if name is in ("Find", "Current")
+	first = name is current then Process.Current.executable else call.Arguments.First.text
+	if name is in ("Find", current)
 		return VmValue("Strict/Process", 0, "", List(VmValue) + VmValue.OfText(Process.Find(first).executable))
 	HostedProcess(call).WrapResult(Process.RunTool(first, call.Arguments(1).text, HostedProcess(call).Seconds))
 Stored VmValue
@@ -90,7 +107,7 @@ Stored VmValue
 			File(Location).Write(BytesOf(call.Arguments.First))
 		else
 			File(Location).Write(TextsOf(call.Arguments.First))
-	if call.MethodName is in ("Delete", "Rename", "InMemory", "Change")
+	if call.MethodName is in (delete, "Rename", inMemory, change)
 		return Moved
 	if call.MethodName is "Create"
 		return Directory.Create(Location) is Error then VmValue.OfError("DirectoryNotCreated") else VmValue.None
@@ -101,11 +118,11 @@ Moved VmValue
 	File("obj/output/Cleared.strict").InMemory("a") is not Error
 	File("obj/output/Cleared.strict").InMemory("") is not Error
 	File("obj/output/Cleared.strict").Exists is false
-	if call.MethodName is "Change"
+	if call.MethodName is change
 		return Directory.Change(Location) is Error then VmValue.OfError("DirectoryNotFound") else VmValue.None
-	if call.MethodName is "Delete"
+	if call.MethodName is delete
 		File(Location).Delete
-	else if call.MethodName is "InMemory"
+	else if call.MethodName is inMemory
 		File(Location).InMemory(call.Arguments.First.text)
 	else
 		File(Location).Rename(call.Arguments.First.text)
@@ -119,9 +136,9 @@ AnswerPath(path Text) VmValue
 	MutationCache.IsReleased(("Runtime/Answered.lock", "Runtime/Held.lock"))
 	if call.MethodName is "IsLocked"
 		return VmValue.OfBoolean(File(path).IsLocked)
-	if call.MethodName is in ("Modified", "ReadModified", "Newest", "Length")
-		return VmValue.OfNumber(call.MethodName is "Length" then File(path).Length else Date(path))
-	exists = call.TypeName is "Strict/Directory" then Directory.Exists(path) else File(path).Exists
+	if call.MethodName is in ("Modified", "ReadModified", newest, length)
+		return VmValue.OfNumber(call.MethodName is length then File(path).Length else Date(path))
+	exists = call.TypeName is strictDirectory then Directory.Exists(path) else File(path).Exists
 	call.MethodName is "Exists" then VmValue.OfBoolean(exists) else VmValue.None
 Date(path Text) Number
 	Hosted(dating).Date("Any.strict") is File("Any.strict").Modified
@@ -130,9 +147,9 @@ Date(path Text) Number
 	Hosted(Latest).Date("Math") >= File("Math/Vector3.strict").Modified
 	Hosted(Absent).Date("Math") is 0
 	Hosted(Latest).Date("Missing") is 0
-	if call.MethodName is "Newest"
+	if call.MethodName is newest
 		return Directory.Newest(path, call.Arguments(1).text)
-	call.TypeName is "Strict/Directory" then Directory.ReadModified(path) else File(path).Modified
+	call.TypeName is strictDirectory then Directory.ReadModified(path) else File(path).Modified
 Entries VmValue slow
 	Hosted(Listing).Entries.Length > 0
 	Hosted(Reading).Entries.items.First.number is 102
@@ -145,11 +162,11 @@ Entries VmValue slow
 	TextEdits.Values(call.MethodName is "Files" then Directory.Files(path, pattern) else Directory.Directories(path))
 Report(name Text) VmValue
 	Hosted(SystemCall).Report("Executed").items(5).number > 0
-	Hosted(SystemCall).Report("MemoryUsed").number > 1000000
+	Hosted(SystemCall).Report(memoryUsed).number > 1000000
 	Hosted(SystemCall).Report("Id").number > 0
-	if name is "FilesRead"
+	if name is filesRead
 		return TextEdits.Values(Process.FilesRead)
-	if name is in ("MemoryUsed", "Id")
+	if name is in (memoryUsed, "Id")
 		return VmValue.OfNumber(name is "Id" then Process.Id else Process.MemoryUsed)
 	mutable values = List(Mutable(VmValue))
 	for Process.Executed
@@ -172,4 +189,4 @@ TextsOf(content VmValue) Texts
 Location Text
 	Hosted(Existing).Location is "."
 	Hosted(dating).Location is "Any.strict"
-	TypeEntry.ShortName(call.TypeName) is "File" then call.Instance.Member(0).text else call.Arguments.First.text
+	TypeEntry.ShortName(call.TypeName) is file then call.Instance.Member(0).text else call.Arguments.First.text

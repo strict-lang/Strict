@@ -25,6 +25,7 @@ constant Starting = MethodEntry(DefaultInstance.Starter, List(MemberEntry), "Str
 constant Reading = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "b"), InstructionEntry.Return(0))
 constant Read = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", Reading)
 constant Defaulting = Machine(Resolver(List(TypeEntry) + TypeEntry("Strict/Pair", Paired.members, (Starting, Read))).Resolved)
+constant strictList = "Strict/List"
 IsCompleted(typeName Text, arguments List(VmValue)) Boolean
 	result = ProgramRun(value).Result(typeName, arguments)
 	isFailed = result.kind is in VmValue.ErrorKinds
@@ -106,8 +107,8 @@ Member(type TypeEntry, instance VmValue, slot Number, ownership Number, prototyp
 Argument(method MethodEntry, arguments List(VmValue), position Number) VmValue
 	Hello.Argument(Defaulted, List(VmValue), 0).number is 7
 	Hello.Argument(Defaulted, List(VmValue) + VmValue.OfNumber(2), 0).number is 2
-	Hello.Argument(Defaulted, List(VmValue), 1).kind is "None"
-	Hello.Member(Wrapper, VmValue.OfNumber(3), 3, 0, VmValue.None).kind is "None"
+	Hello.Argument(Defaulted, List(VmValue), 1).kind is TypeName.None
+	Hello.Member(Wrapper, VmValue.OfNumber(3), 3, 0, VmValue.None).kind is TypeName.None
 	Hello.Member(Wrapper, Frame.Listed(7), 7, 2, VmValue.None).number is 20
 	Hello.Member(Wrapper, VmValue.None, 7, 2, VmValue.None).number is 7
 	Hello.Member(Wrapper, VmValue.None, 7, 0, Frame.Listed(7)).number is 20
@@ -117,7 +118,7 @@ Argument(method MethodEntry, arguments List(VmValue), position Number) VmValue
 	position < arguments.Length then arguments(position) else Natives(types).Initial(method.parameters(position))
 CallIndex(method MethodEntry, arguments List(VmValue)) VmValue
 	Hello.CallIndex(MethodEntry.Indexing, List(VmValue) + VmValue.OfNumber(4)).number is 4
-	Hello.CallIndex(Defaulted, List(VmValue)).kind is "None"
+	Hello.CallIndex(Defaulted, List(VmValue)).kind is TypeName.None
 	Hello.CallIndex(MethodEntry.Indexing, List(VmValue)).number is 0
 	for method.parameters
 		if value.Name is "index"
@@ -132,28 +133,28 @@ MemberValue(owner TypeEntry, instance VmValue, index Number) VmValue
 	member = owner.members(index)
 	if member.IsConstant
 		return Constants(value).Member(owner, index)
-	if instance.kind is owner.Name and index < instance.items.Length and not owner.Name.StartsWith("Strict/List")
-		if owner.Name is not "List"
+	if instance.kind is owner.Name and index < instance.items.Length and not owner.Name.StartsWith(strictList)
+		if owner.Name is not TypeName.List
 			return instance.items(index)
 	mode = Ownership(owner, instance.kind)
 	if mode is 2 and index < instance.items.Length
 		return instance.items(index)
-	mode > 0 then instance.Member(index) else (instance.kind is "None" then Unset else instance.As(member.typeName))
+	mode > 0 then instance.Member(index) else (instance.kind is TypeName.None then Unset else instance.As(member.typeName))
 Ownership(type TypeEntry, kind Text) Number
 	Hello.Ownership(Paired, "Strict/Pair(Number)") > 0
 	Hello.Ownership(Paired, "Strict/Other") is 0
-	Hello.Ownership(Paired, "List") is 1
+	Hello.Ownership(Paired, TypeName.List) is 1
 	Hello.Ownership(Doubler, "Strict/Doubler") is 2
 	Hello.Ownership(TypeEntry(Doubler, Name = "Doubler"), "Strict/Doubler") is 2
-	if kind is "None"
+	if kind is TypeName.None
 		return 0
 	if kind is type.Name
-		return kind is "List" or kind.StartsWith("Strict/List") or kind.StartsWith("List(") then 1 else 2
+		return kind is TypeName.List or kind.StartsWith(strictList) or kind.StartsWith("List(") then 1 else 2
 	long = kind.Length > type.Name.Length then kind else type.Name
 	short = kind.Length > type.Name.Length then type.Name else kind
 	if long is short or long.Length is short.Length + 7 and long.StartsWith("Strict/") and long.EndsWith(short)
-		return short.IndexOf("List") < 0 then 2 else (TypeEntry.Base(type.Name) is "List" then 1 else 2)
-	kind is "List" then 1 else TypeEntry.Base(type.Name) is TypeEntry.Base(kind) then 1 else 0
+		return short.IndexOf(TypeName.List) < 0 then 2 else (TypeEntry.Base(type.Name) is TypeName.List then 1 else 2)
+	kind is TypeName.List then 1 else TypeEntry.Base(type.Name) is TypeEntry.Base(kind) then 1 else 0
 Execute(method MethodEntry, locals List(VmValue), owner Text, depth = 0) VmValue
 	Frame.Doubling.Execute(Frame.Twice.method, Frame.Listed, "Strict/Doubler").number is 42
 	Machine(Frame.Doubling, isTracing = true).Execute(Frame.Twice.method, Frame.Listed, "D").number is 42
@@ -193,10 +194,10 @@ Route(call Invocation) VmValue
 Dispatch(route Number, method MethodEntry, call Invocation) VmValue
 	Pairing.Dispatch(0, Resolver.Doubling.Methods(Paired).First, Invocation.AddCall).items.First.number is 7
 	Hello.Ownership(TypeEntry.Numbers, VmValue.Numbered.kind) is 1
-	Hello.Ownership(TypeEntry("Strict/List", List(MemberEntry), List(MethodEntry)), "Strict/List") is 1
+	Hello.Ownership(TypeEntry(strictList, List(MemberEntry), List(MethodEntry)), strictList) is 1
 	type = types(route)
 	cached = route < prototypes.entries.Length then prototypes.At(route) else VmValue.None
-	prototype = cached.kind is "None" and type.members.Length > 0 then Natives(types).Fresh(type) else cached
+	prototype = cached.kind is TypeName.None and type.members.Length > 0 then Natives(types).Fresh(type) else cached
 	if (method.Name is "from" then type.IsStruct and method.IsInitializer(type.Changing) else false) is false
 		return Execute(method, Bound(type, call.Instance, method, call.Arguments, prototype), type.Name, call.Depth)
 	frame = Frame(value, method, type.Name, call.Depth)

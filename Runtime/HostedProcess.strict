@@ -19,6 +19,10 @@ constant Starting = Invocation(InstructionEntry.Invoke(1, ("Strict/Process", "St
 constant Sampling = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/Sampler", "IsTaken", "Strict/Boolean", "tick"), List(Number) + 0, -1), List(VmValue) + VmValue.OfNumber(-5), VmValue.None)
 constant rooting = Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/FrameSlots", "Root", "Strict/List(VmValue)", "slots"), List(Number) + 0, -1), List(VmValue) + Frame.Listed(7), VmValue.None)
 constant Collecting = Invocation(InstructionEntry.Invoke(0, ("Strict/Process", "Collect", "None"), List(Number), -1), List(VmValue), VmValue.None)
+constant wait = "Wait"
+constant runToolBatch = "RunToolBatch"
+constant start = "Start"
+constant loggerText = "Logger"
 Seconds Number
 	HostedProcess(Running).Seconds is Process.ToolSeconds
 	Process.RunTool("strict", "-c Process.Wait(3)", 1).exitCode is Process.TimedOutExitCode
@@ -37,16 +41,16 @@ Result VmValue
 	Process.Find("./strict").IsAvailable and Process.Find("Compiler/../strict").IsAvailable
 	if TypeEntry.ShortName(call.TypeName) is in Directed
 		return Direct
-	if call.MethodName is in ("Start", "Launch")
+	if call.MethodName is in (start, "Launch")
 		return Spawned
-	if call.MethodName is in ("Wait", "Collect")
+	if call.MethodName is in (wait, "Collect")
 		return Paused
-	call.MethodName is in ("RunTools", "RunToolBatch") then Ran else Hosted(call).Processed
+	call.MethodName is in ("RunTools", runToolBatch) then Ran else Hosted(call).Processed
 Ran VmValue
 	HostedProcess(batching).Ran.items.Length is 0
 	lines = Hosted(call).TextsOf(call.Arguments(1))
 	name = call.Arguments.First.text
-	isBatch = call.MethodName is "RunToolBatch"
+	isBatch = call.MethodName is runToolBatch
 	WrapResults(isBatch then Process.RunToolBatch(name, lines, Limits) else Process.RunTools(name, lines, Seconds, Labels))
 Limits ToolOptions
 	HostedProcess(batching).Limits.limit is 0
@@ -64,7 +68,7 @@ Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
 	process = Process(call.Instance.Member(0).text)
 	arguments = call.Arguments.First.text
-	if call.MethodName is "Start"
+	if call.MethodName is start
 		return VmValue.OfNumber(process.Start(arguments))
 	launched = process.Launch(arguments)
 	launched is Error then VmValue.OfError(launched.Name.text) else VmValue.OfNumber(launched)
@@ -77,7 +81,7 @@ Direct VmValue
 		return Memoized
 	if TypeEntry.ShortName(call.TypeName) is "Sampler"
 		return VmValue.OfBoolean(Sampler.IsTaken(call.Arguments.First.number))
-	if TypeEntry.ShortName(call.TypeName) is in ("Logger", "Strict")
+	if TypeEntry.ShortName(call.TypeName) is in (loggerText, "Strict")
 		return Captured
 	call.MethodName is in ("At", "Store") then ConstantCache.Host(call) else HostedBudget(call).Result
 Captured VmValue
@@ -85,7 +89,7 @@ Captured VmValue
 	logger.Capture(true) is "" and logger.Capture(true) is "" and Machine.Hello.Log("inner") is not Error
 	"inner" is in logger.Capture(false) and Machine.Hello.Log("outer") is not Error
 	"outer" is in logger.Capture(false)
-	isLogger = TypeEntry.ShortName(call.TypeName) is "Logger"
+	isLogger = TypeEntry.ShortName(call.TypeName) is loggerText
 	given = call.Arguments.First
 	VmValue.OfText(isLogger then logger.Capture(given.IsTrue) else TrialRun(Trial(given.text)).Tested)
 Memoized VmValue
@@ -103,7 +107,7 @@ Memoized VmValue
 	TextEdits.Values(Memo.Keep(file, kind, Hosted(call).TextsOf(call.Arguments(2))))
 Paused VmValue
 	HostedProcess(Collecting).Paused.kind is "None"
-	if call.MethodName is "Wait"
+	if call.MethodName is wait
 		Process.Wait(call.Arguments.First.number)
 	VmValue.None
 Texted Text

@@ -4,6 +4,8 @@ constant Keeping = TypeEntry("Strict/Keeping", List(MemberEntry) + MemberEntry("
 constant OnesMethod = MethodEntry("Ones", List(MemberEntry), "Strict/List(Number)", (PayloadDecoder.Ones.entry, InstructionEntry.Return(0)))
 constant Listing = Machine(Resolver(List(TypeEntry) + TypeEntry("Strict/Listing", List(MemberEntry), List(MethodEntry) + OnesMethod)).Resolved).Prepared
 constant Unset = VmValue("$Constant", 0, "0", List(VmValue))
+constant constantText = "$Constant"
+constant computing = "$Computing"
 Computed Machine
 	Constants(Machine(Resolver(List(TypeEntry) + Keeping).Resolved).Prepared).Value(0, 0).number is 7
 	Listing.types.First.methods.First.instructions.First.payload(1) is 8
@@ -21,16 +23,16 @@ Fill(route Number) VmValue
 	for type.methods
 		slot = type.ConstantSlot(value)
 		if slot >= 0
-			items(slot) = VmValue("$Constant", route, slot to Text, List(VmValue) + VmValue.OfNumber(index))
+			items(slot) = VmValue(constantText, route, slot to Text, List(VmValue) + VmValue.OfNumber(index))
 	VmValue(prototype.kind, prototype.number, prototype.text, items)
 Value(route Number, slot Number) VmValue
 	prototype = machine.prototypes.At(route)
 	found = prototype.items(slot)
-	if found.kind is "$Computing"
+	if found.kind is computing
 		return VmValue.OfError("RecursiveConstant")
-	if found.kind is not "$Constant"
+	if found.kind is not constantText
 		return found
-	Save(route, slot, VmValue(found, kind = "$Computing"))
+	Save(route, slot, VmValue(found, kind = computing))
 	method = machine.types(route).methods(found.items.First.number)
 	computed = Compute(route, method, Invocation(InstructionEntry.Return(0), List(VmValue), prototype))
 	Save(route, slot, computed)
@@ -62,7 +64,7 @@ SeedMachine(cache Dictionary(Text, VmValue)) Machine
 Merge(current List(VmValue), cached List(VmValue)) List(VmValue)
 	Constants(Machine.Hello.Prepared).Merge(List(VmValue) + Unset, List(VmValue) + VmValue.OfNumber(7)).First.number is 7
 	for current
-		keep = value.kind is "$Constant" and cached(index).kind is not in ("$Constant", "$Computing")
+		keep = value.kind is constantText and cached(index).kind is not in (constantText, computing)
 		keep and cached(index).kind is not in VmValue.ErrorKinds then cached(index) else value
 Record(cache Dictionary(Text, VmValue)) Dictionary(Text, VmValue)
 	Constants(Listing).Record(Dictionary(Text, VmValue)).Length is 0
@@ -75,6 +77,6 @@ Record(cache Dictionary(Text, VmValue)) Dictionary(Text, VmValue)
 IsEvaluated(type TypeEntry, items List(VmValue)) Boolean
 	Constants(Machine.Hello.Prepared).IsEvaluated(Keeping, List(VmValue) + VmValue.OfNumber(7))
 	for type.members
-		if value.IsConstant and items(index).kind is not in ("$Constant", "$Computing", "None")
+		if value.IsConstant and items(index).kind is not in (constantText, computing, "None")
 			return true
 	false

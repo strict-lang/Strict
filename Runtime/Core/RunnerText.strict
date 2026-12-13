@@ -1,0 +1,8 @@
+constant AllPassed = "All tests passed"
+constant OneFailed = "1 tests failed"
+constant StrictExtension = ".strict"
+constant Stored = ", stored"
+constant Test = "test "
+constant TestPassed = "Test passed"
+constant Unit = " unit"
+constant UnitNative = " unit native"

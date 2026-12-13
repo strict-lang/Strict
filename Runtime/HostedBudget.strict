@@ -5,6 +5,7 @@ constant repaying = HostedBudget(Invocation(InstructionEntry.Invoke(3, ("Strict/
 constant Busy = HostedBudget(Invocation(InstructionEntry.Invoke(2, ("Strict/Runtime/Core/TestBudget", "Busy", "Strict/Number", "depth", "step"), (0, 1), -1), List(VmValue), VmValue.None))
 constant Rest = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Rest", "Strict/Number", "tests"), 0, -1), List(VmValue), VmValue.None))
 constant Finished = HostedBudget(Invocation(InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started"), 0, -1), List(VmValue), VmValue.None))
+constant rest = "Rest"
 Result VmValue
 	(TestBudget.Finish(TestBudget.Start("a", 0)), TestBudget.Finish(TestBudget.Start("b", 0))).Minimum < 9
 	TestBudget.Finish(0) * 0 + TestBudget.Start("", 1) * 0 is 0
@@ -29,9 +30,9 @@ Measure(arguments List(VmValue)) VmValue
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
 	if call.MethodName is "IsRedirected"
 		return VmValue.OfBoolean(TestBudget.IsRedirected)
-	if call.MethodName is in ("Rest", "Finish")
+	if call.MethodName is in (rest, "Finish")
 		number = arguments(0).number
-		return VmValue.OfNumber(call.MethodName is "Rest" then TestBudget.Rest(number) else TestBudget.Finish(number))
+		return VmValue.OfNumber(call.MethodName is rest then TestBudget.Rest(number) else TestBudget.Finish(number))
 	VmValue.OfNumber(Decide(arguments))
 Decide(arguments List(VmValue)) Number
 	Busy.Decide((VmValue.OfNumber(0), VmValue.OfNumber(1))) is 0

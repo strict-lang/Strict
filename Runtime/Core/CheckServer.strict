@@ -8,6 +8,17 @@ constant smallCode = ("has number", "Small Number", "	Smaller(1).Small is 1", "	
 constant renamedDeep = ("has number", "Six Number", "	Deeper(0).Six is 6", "	number + 6")
 constant renamedMid = ("has number", "Mid Number", "	Midway(0).Mid > 0", "	number + Deeper(0).Six")
 constant Settling = 0.3
+constant topmost = "Topmost"
+constant deeper = "Deeper"
+constant duration = "Duration"
+constant smallerText = "Smaller"
+constant run = "Run"
+constant hasLogger = "has logger"
+constant runText = "run "
+constant hasNumber = "has number"
+constant midway = "Midway"
+constant using = "Using"
+constant strictUnit = ".strict unit"
 Run Number
 	if Directory.Exists(Folder)
 		Directory.Delete(Folder)
@@ -21,79 +32,79 @@ Run Number
 	0
 CheckDependency slow
 	Place
-	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "Warm")
-	CheckTests.CheckPass(Test("Smaller"), "All tests passed", "SmallBetween")
+	CheckTests.CheckPass(Test(topmost), RunnerText.AllPassed, "Warm")
+	CheckTests.CheckPass(Test(smallerText), RunnerText.AllPassed, "SmallBetween")
 	Process.Wait(Settling)
-	Write("Deeper", Deep(7))
-	Write("Topmost", Top(7))
-	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "BothChanged")
-	CheckTests.CheckPass(Test("Smaller"), "All tests passed", "SmallAgain")
+	Write(deeper, Deep(7))
+	Write(topmost, Top(7))
+	CheckTests.CheckPass(Test(topmost), RunnerText.AllPassed, "BothChanged")
+	CheckTests.CheckPass(Test(smallerText), RunnerText.AllPassed, "SmallAgain")
 	Process.Wait(Settling)
-	Write("Deeper", Deep(8))
-	CheckFailed("Topmost", "DependencyChanged")
+	Write(deeper, Deep(8))
+	CheckFailed(topmost, "DependencyChanged")
 CheckFolded slow
 	Place
-	CheckTests.CheckPass(Test("Using"), "All tests passed", "WarmFolded")
+	CheckTests.CheckPass(Test(using), RunnerText.AllPassed, "WarmFolded")
 	Process.Wait(Settling)
-	Write("Deeper", Deep(8))
-	CheckFailed("Using", "FoldedConstant")
+	Write(deeper, Deep(8))
+	CheckFailed(using, "FoldedConstant")
 	CheckWarm.CheckAll
 CheckRenamed slow
 	Place
-	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "WarmRenamed")
+	CheckTests.CheckPass(Test(topmost), RunnerText.AllPassed, "WarmRenamed")
 	Process.Wait(Settling)
-	Write("Deeper", renamedDeep)
-	Write("Midway", renamedMid)
-	Write("Topmost", Top(6))
-	CheckTests.CheckPass(Test("Topmost"), "All tests passed", "RenamedWithCaller")
+	Write(deeper, renamedDeep)
+	Write(midway, renamedMid)
+	Write(topmost, Top(6))
+	CheckTests.CheckPass(Test(topmost), RunnerText.AllPassed, "RenamedWithCaller")
 	CheckMentioned
 	CheckInput
 	CheckTwoRepos.CheckAll
 CheckInput slow
-	Write("Reader", ("has logger", "Run", "\tlogger.Log(\"read \" + Process.Input)"))
-	CheckTests.CheckPass(CheckTests.RunTests("run " + Folder + "/Reader.strict", Limited), "read", "ServedInput")
+	Write("Reader", (hasLogger, run, "\tlogger.Log(\"read \" + Process.Input)"))
+	CheckTests.CheckPass(CheckTests.RunTests(runText + Folder + "/Reader.strict", Limited), "read", "ServedInput")
 CheckMentioned slow
-	Write("Duration", Name("Number", "number + first"))
-	CheckTests.CheckPass(Test("Duration"), "All tests passed", "WarmMentioned")
+	Write(duration, Name(TypeName.Number, "number + first"))
+	CheckTests.CheckPass(Test(duration), RunnerText.AllPassed, "WarmMentioned")
 	Process.Wait(Settling)
-	Write("Duration", Name("Number", "first + number"))
-	CheckTests.CheckPass(Test("Duration"), "All tests passed", "MentionedBody")
+	Write(duration, Name(TypeName.Number, "first + number"))
+	CheckTests.CheckPass(Test(duration), RunnerText.AllPassed, "MentionedBody")
 	Process.Wait(Settling)
-	Write("Duration", Name("Text", "number + 1"))
-	CheckTests.CheckFail(Test("Duration"), "ArgumentTypeMismatch", "MentionedHead")
+	Write(duration, Name("Text", "number + 1"))
+	CheckTests.CheckFail(Test(duration), "ArgumentTypeMismatch", "MentionedHead")
 Name(type Text, body Text) Texts
-	Name("Number", "first").Length is 4
-	("has number", "Go(first " + type + ") Number", "	Duration(2).Go(1) is 3", "	" + body)
+	Name(TypeName.Number, "first").Length is 4
+	(hasNumber, "Go(first " + type + ") Number", "	Duration(2).Go(1) is 3", "	" + body)
 CheckRun slow
 	Place
 	Process.Wait(Settling)
-	Write("Smaller", smallCode + "")
-	Write("Deeper", Deep(9))
-	CheckTests.CheckFail(Test("Topmost"), "1 tests failed", "ServedBeforeRun")
-	Write("Script", ("has logger", "Run", "	logger.Log(\"ran\")"))
-	CheckTests.CheckPass(CheckTests.RunTests("run " + Folder + "/Script.strict", Limited), "ran", "ServedRun")
+	Write(smallerText, smallCode + "")
+	Write(deeper, Deep(9))
+	CheckTests.CheckFail(Test(topmost), RunnerText.OneFailed, "ServedBeforeRun")
+	Write("Script", (hasLogger, run, "	logger.Log(\"ran\")"))
+	CheckTests.CheckPass(CheckTests.RunTests(runText + Folder + "/Script.strict", Limited), "ran", "ServedRun")
 	Process.Wait(Settling)
-	Write("Smaller", ("has number", "Small Number", "	Smaller(2).Small is 2", "	number"))
-	smaller = CheckTests.RunTests("test " + Folder + "/Smaller.strict unit", Limited)
-	CheckTests.CheckPass(smaller, "All tests passed", "EditAfterRun")
+	Write(smallerText, (hasNumber, "Small Number", "	Smaller(2).Small is 2", "	number"))
+	smaller = CheckTests.RunTests(RunnerText.Test + Folder + "/Smaller.strict unit", Limited)
+	CheckTests.CheckPass(smaller, RunnerText.AllPassed, "EditAfterRun")
 CheckFailed(name Text, tag Text) slow
-	CheckTests.CheckFail(Test(name), "1 tests failed", tag)
-	alone = CheckTests.RunTests("test " + Folder + "/" + name + ".strict unit", CheckTests.Alone)
-	CheckTests.CheckFail(alone, "1 tests failed", tag + "Stored")
+	CheckTests.CheckFail(Test(name), RunnerText.OneFailed, tag)
+	alone = CheckTests.RunTests(RunnerText.Test + Folder + "/" + name + strictUnit, CheckTests.Alone)
+	CheckTests.CheckFail(alone, RunnerText.OneFailed, tag + "Stored")
 Place slow
-	Write("Deeper", Deep(5))
-	Write("Midway", midCode)
-	Write("Topmost", Top(5))
-	Write("Smaller", smallCode)
+	Write(deeper, Deep(5))
+	Write(midway, midCode)
+	Write(topmost, Top(5))
+	Write(smallerText, smallCode)
 	Write("Folding", foldCode)
-	Write("Using", ("has number", "Use Number", "	Using(0).Use is 6", "	number + Folding(1).Fold"))
+	Write(using, (hasNumber, "Use Number", "	Using(0).Use is 6", "	number + Folding(1).Fold"))
 Deep(amount Number) Texts
 	Deep(5).Length is 5
-	("has number", "constant Base = " + amount, "Five Number", "	Deeper(0).Five is " + amount, "	number + " + amount)
+	(hasNumber, "constant Base = " + amount, "Five Number", "	Deeper(0).Five is " + amount, "	number + " + amount)
 Top(amount Number) Texts
 	Top(5).Length is 4
-	("has number", "Top Number", "	Topmost(0).Top is " + amount, "	number + Midway(0).Mid")
+	(hasNumber, "Top Number", "	Topmost(0).Top is " + amount, "	number + Midway(0).Mid")
 Write(name Text, lines Texts) slow
 	File(Folder + "/" + name + ".strict").Write(lines)
 Test(name Text) ProcessResult slow
-	CheckTests.RunTests("test " + Folder + "/" + name + ".strict unit", Served)
+	CheckTests.RunTests(RunnerText.Test + Folder + "/" + name + strictUnit, Served)

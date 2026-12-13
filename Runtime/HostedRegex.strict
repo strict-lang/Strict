@@ -40,13 +40,13 @@ IsHosted Boolean
 	HostedRegex(Matching).IsHosted and HostedRegex(Replacing).IsHosted
 	HostedRegex(Texting).IsHosted is false
 	HostedRegex(machining).IsHosted is false
-	call.TypeName is Type and (call.MethodName is in Names or call.MethodName is "from" and call.Count is 1)
+	call.TypeName is Type and (call.MethodName is in Names or call.MethodName is Implicit.From and call.Count is 1)
 Result VmValue
 	HostedRegex(Matching).Result.IsTrue and HostedRegex(Searching).Result.text is "-7"
 	HostedRegex(finding).Result.items.Last.text is "-22" and HostedRegex(Replacing).Result.text is "a#b#"
 	HostedRegex(Grouping).Result.items.Last.text is "b" and HostedRegex(Splitting).Result.items.Last.text is "b"
 	text = call.Arguments.First.text
-	if call.MethodName is "from"
+	if call.MethodName is Implicit.From
 		return Create(text)
 	regex = Regex(call.Instance.Member(0).text)
 	if call.MethodName is "IsMatch"

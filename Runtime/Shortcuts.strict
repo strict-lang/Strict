@@ -11,6 +11,7 @@ constant Defaulting = Shortcuts(MethodEntry(Returning.method, instructions = Pic
 constant Erring = Shortcuts(MethodEntry(Returning.method, instructions = Picked + Failing + Middle + MutationKinds.Logging + Last))
 constant Searching = Shortcuts(MethodEntry(Returning.method, instructions = (InstructionEntry.LoadText(0, "("), MutationKinds.Logging) + Calling.method.instructions))
 constant Jumps = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd, InstructionType.Return, InstructionType.LoopBegin, InstructionType.LoopEnd)
+constant strictError = "Strict/Error"
 Kinds(position Number) Numbers
 	Returning.Kinds(0) is (0) and Guarding.Kinds(0) is (0, 1)
 	Calling.Kinds(0) is (1) and Defaulting.Kinds(0) is (0) and Erring.Kinds(0) is (0, 1)
@@ -40,7 +41,7 @@ Weight(start Number, end Number) Number
 	for Range(start, end)
 		entry = method.instructions(value)
 		if entry.kind is InstructionType.Invoke
-			weight = "Strict/Error" is in entry.texts or weight < 0 then -1 else 1
+			weight = strictError is in entry.texts or weight < 0 then -1 else 1
 	weight
 IsGuarding(position Number) Boolean
 	Searching.IsGuarding(0) and Searching.IsGuarding(4) is false and Returning.IsGuarding(2) is false
@@ -65,7 +66,7 @@ IsReturning(start Number, id Number) Boolean
 	mutable isError = false
 	for Range(start, method.instructions.Length)
 		entry = method.instructions(value)
-		isError = isError or entry.kind is InstructionType.Invoke and "Strict/Error" is in entry.texts
+		isError = isError or entry.kind is InstructionType.Invoke and strictError is in entry.texts
 		if entry.kind is InstructionType.JumpEnd and entry.payload(0) is id
 			return method.instructions(value - 1).kind is InstructionType.Return and isError is false
 	false

@@ -10,6 +10,7 @@ constant Maximal = VmValue("Strict/Byte", 0, "", (VmValue.None, VmValue.OfNumber
 constant plainTypes = ("Strict/Number", "Strict/Text", "Strict/Boolean", "Strict/Logger", "Strict/Texts", "Strict/Numbers", "Strict/Bytes", "Number", "Text", "Boolean")
 constant noItems = List(VmValue)
 constant Holder = TypeEntry("Strict/Holder", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry))
+constant plainKinds = (TypeName.Text, TypeName.Boolean, TypeName.None, TypeName.List)
 Of(original VmValue) VmValue
 	Single.Of(VmValue.OfNumber(0.1)).number is 0.10000000149011612
 	Single.Of(VmValue.OfList(VmValue.OfNumber(0.1), VmValue.OfNumber(1))).items.First.number is 0.10000000149011612
@@ -50,7 +51,7 @@ Bits(member MemberEntry, natives Natives) Number
 	own is 0 then Number.DoubleBits else own
 RoundedValue(member MemberEntry, raw VmValue, natives Natives) VmValue
 	Single.RoundedValue(Natives.Width, VmValue.OfNumber(3), Natives.Shapes).number is 3
-	if raw.kind is in ("Text", "Boolean", "None") or IsPlainStruct(member, raw)
+	if raw.kind is in (TypeName.Text, TypeName.Boolean, TypeName.None) or IsPlainStruct(member, raw)
 		return raw
 	if member.Bits is 0 and member.typeName is "Strict/Number"
 		return raw
@@ -58,9 +59,9 @@ RoundedValue(member MemberEntry, raw VmValue, natives Natives) VmValue
 	bitWidth is in (0, Number.DoubleBits) then raw else Rounding(bitWidth).Of(raw)
 IsPlainStruct(member MemberEntry, raw VmValue) Boolean
 	Single.IsPlainStruct(Natives.Width, VmValue.OfNumber(3)) is false
-	if member.Bits > 0 or raw.kind is "List" or raw.items.Length > 1
-		return member.Bits is 0 and (raw.kind is "List" or raw.items.Length > 1)
-	raw.items.Length is 1 then raw.items.First.kind is in ("Text", "Boolean", "None", "List") else false
+	if member.Bits > 0 or raw.kind is TypeName.List or raw.items.Length > 1
+		return member.Bits is 0 and (raw.kind is TypeName.List or raw.items.Length > 1)
+	raw.items.Length is 1 then raw.items.First.kind is in plainKinds else false
 Build(type TypeEntry, call Invocation, natives Natives, isStruct Boolean, prototype = VmValue.None) VmValue
 	Single.Build(Natives.Single, Natives.NewSingle, Natives.Shapes, false, VmValue.None).number is 0.10000000149011612
 	Single.Build(Natives.Shape, Natives.NewShape, Natives.Shapes, true, VmValue.None).kind is "Strict/Shape"
@@ -83,7 +84,7 @@ Wrap(type TypeEntry, call Invocation) VmValue
 	Single.Wrap(Counter, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).number is 7
 	(Single.Wrap(Natives.Single, Natives.NewSingle).number is 0.1) is false
 	Single.Wrap(Empty, Natives.NewSingle).number is 0.1 and Single.bits is 32
-	Single.Wrap(Empty, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).kind is "None"
+	Single.Wrap(Empty, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).kind is TypeName.None
 	Single.Wrap(Holder, Invocation(Natives.NewDegree.entry, List(VmValue), VmValue.None)).kind is "Strict/Degree"
 	if call.Arguments.Length is 0
 		initial = type.members.Length is 0 then VmValue.None else Natives(List(TypeEntry)).Initial(type.members.First)
@@ -94,7 +95,7 @@ Wrap(type TypeEntry, call Invocation) VmValue
 Members(type TypeEntry, call Invocation, natives Natives, prototype VmValue) List(VmValue)
 	Single.Members(Natives.Shape, Natives.NewShape, Natives.Shapes, VmValue.None).First.number is 3
 	Single.Members(Natives.Shape, Swapped, Natives.Shapes, VmValue.None).First.number is 5
-	Single.Members(Natives.Byted, byteCall, Bytes, VmValue.None)(1).kind is "None" and Single.bits is 32
+	Single.Members(Natives.Byted, byteCall, Bytes, VmValue.None)(1).kind is TypeName.None and Single.bits is 32
 	Single.Members(Natives.Byted, byteCall, Bytes, VmValue.None).First.number is 3 and Single.bits is 32
 	Single.Members(Natives.Byted, byteCall, Bytes, Maximal)(1).number is 255
 	Single.Members(Natives.Shape, byteCall, Natives.Shapes, VmValue.None)(1).number is 9

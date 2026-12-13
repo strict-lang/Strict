@@ -42,7 +42,7 @@ UnusedGenerated Texts
 	mutable stale = List(Mutable(Text))
 	for stamps
 		isObj = value.Key.StartsWith("./obj/") or value.Key.IndexOf("/obj/") >= 0
-		short = Path(value.Key).FileName.text.Replace(".strict", "")
+		short = Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
 		if isObj and value.Key is not in files and Forget(List(Text) + short).Length is known.Length
 			stale.Add(short)
 	stale
@@ -70,7 +70,7 @@ DropStamps(changed Texts) Answer
 	mutable keptMentions = Dictionary(Text, Texts)
 	mutable keptSigns = Dictionary(Text, Text)
 	for stamps
-		if Path(value.Key).FileName.text.Replace(".strict", "") is not in changed
+		if Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "") is not in changed
 			keptStamps(value.Key) = value.Value
 			keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
 			keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
@@ -99,12 +99,12 @@ Changed Texts
 	Character.Stamped(0).Changed is ("Character", "Number")
 	for stamps
 		if BinarySources.Stamp(value.Key) is not value.Value
-			Path(value.Key).FileName.text.Replace(".strict", "")
+			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
 Head(changed Texts) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
 	Answer(Character, signs = Dictionary((Sources.Last, "other"))).Head(List(Text) + "Number") is ("Number")
 	for stamps.Length > 0 then Paths else files
-		name = Path(value).FileName.text.Replace(".strict", "")
+		name = Path(value).FileName.text.Replace(RunnerText.StrictExtension, "")
 		sign = value is in signs then signs(value) else ""
 		if name is in changed and (sign is "" or Sign(value) is not sign)
 			name
@@ -141,7 +141,7 @@ Spread(changed Texts) Texts slow
 Mentioning(names Texts) Texts slow
 	Character.Stamped(Time.Now).Mentioning(List(Text) + "Number") is ("Character")
 	for Paths
-		name = Path(value).FileName.text.Replace(".strict", "")
+		name = Path(value).FileName.text.Replace(RunnerText.StrictExtension, "")
 		mentioned = value is in mentions then mentions(value) else SourceFiles(".").Mention(value)
 		if name is not in names and IsAny(mentioned, names)
 			name

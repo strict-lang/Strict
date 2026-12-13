@@ -4,18 +4,19 @@ constant checkSeconds = 600
 constant longSeconds = 1800
 constant Hint = " s, set STRICT_DEADLINE to more seconds (0 turns it off)"
 constant Unit = CommandLimit(("test", "Math/Size.strict", ".", "unit"))
+constant test = "test"
 Seconds Number
 	Unit.Seconds is unitSeconds and CommandLimit(("check", "Math")).Seconds is checkSeconds
-	CommandLimit(("test", "Expressions", ".", "unit", "--no-recursive", "files:a.txt")).Seconds is unitSeconds
-	CommandLimit(("test", "Math")).Seconds is longSeconds
+	CommandLimit((test, "Expressions", ".", "unit", "--no-recursive", "files:a.txt")).Seconds is unitSeconds
+	CommandLimit((test, "Math")).Seconds is longSeconds
 	CommandLimit(("build", "Strict.strict")).Seconds is longSeconds
-	CommandLimit(("test", "Math/Size.strict", "unit", "native")).Seconds is longSeconds
+	CommandLimit((test, "Math/Size.strict", "unit", "native")).Seconds is longSeconds
 	CommandLimit(("run", "-c", "1")).Seconds is 0 and CommandLimit(List(Text)).Seconds is 0
-	CommandLimit(("test", "nightly")).Seconds is 0
+	CommandLimit((test, "nightly")).Seconds is 0
 	command = arguments.Length > 0 then arguments(0) else ""
 	isFile = arguments.Length > 1 then arguments(1).EndsWith(".strict") or arguments.Last.StartsWith("files:") else false
-	isUnit = command is "test" and isFile and "unit" is in arguments and "native" is not in arguments
-	isLong = command is in ("test", "build") and "nightly" is not in arguments
+	isUnit = command is test and isFile and "unit" is in arguments and "native" is not in arguments
+	isLong = command is in (test, "build") and "nightly" is not in arguments
 	isUnit then unitSeconds else (command is "check" then checkSeconds else (isLong then longSeconds else 0))
 Armed Texts slow
 	setting = Process.Variable("STRICT_DEADLINE")

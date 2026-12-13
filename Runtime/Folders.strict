@@ -6,6 +6,8 @@ constant pendingFile = BinaryFile(pendingPath)
 constant pendingFolder = Directory.Create("./obj/output/Pending") is not Error
 constant pendingSource = pendingFolder and File(pendingPath).Write("from") is not Error
 constant pendingBytes = pendingFile.Pack(pendingSource then BinarySources(List(Text) + pendingPath).Stamped.Seal(pendingPath) else List(Number), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant test = "test"
+constant objFolder = "/obj"
 TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFull = false, listed = "") Number
 	Folders.TestFolder("Missing", ".") is 1
 	files = Gather(folder, isRecursive, listed)
@@ -62,13 +64,13 @@ Changes(paths Texts, named = NamedFiles.None) List(Boolean) slow
 		Execute.IsEdited(value) or isTested is false or named.IsListed(cache, entries) is false
 Nightly(folder Text, root Text) Number slow
 	Folders.Nightly("Missing", ".") is 0
-	RunFolders(Commands("test", Execute("*").Stale(SourceFiles.Plain.Folder(folder)), root, false, false, true))
+	RunFolders(Commands(test, Execute("*").Stale(SourceFiles.Plain.Folder(folder)), root, false, false, true))
 Commands(command Text, paths Texts, root Text, isMutating = false, isFull = false, isNightly = false) Texts
-	Folders.Commands("test", List(Text) + "a.strict", ".") is ("test \"a.strict\" \".\" unit")
-	Folders.Commands("test", List(Text) + "a.strict", ".", true) is ("test \"a.strict\" \".\" unit mutations")
-	Folders.Commands("test", List(Text) + "a.strict", ".", true, true) is ("test \"a.strict\" \".\" mutations")
-	Folders.Commands("test", List(Text) + "a", ".", false, false, true) is ("test \"a\" \".\" nightly")
-	checked = (command is "test" and isFull is false then " unit" else "") + (isMutating then " mutations" else "")
+	Folders.Commands(test, List(Text) + "a.strict", ".") is ("test \"a.strict\" \".\" unit")
+	Folders.Commands(test, List(Text) + "a.strict", ".", true) is ("test \"a.strict\" \".\" unit mutations")
+	Folders.Commands(test, List(Text) + "a.strict", ".", true, true) is ("test \"a.strict\" \".\" mutations")
+	Folders.Commands(test, List(Text) + "a", ".", false, false, true) is ("test \"a\" \".\" nightly")
+	checked = (command is test and isFull is false then " unit" else "") + (isMutating then " mutations" else "")
 	options = isNightly then " nightly" else checked
 	for paths
 		command + " \"" + value + "\" \"" + root + "\"" + options
@@ -84,8 +86,8 @@ Clean(folder Text) Number
 	Folders.Clean("obj/output/Clean") is 0 and Directory.Exists("obj/output/Clean/Data/obj")
 	mutable removed = 0
 	for (List(Text) + folder) + ResolveCheck.Tree(folder)
-		if Directory.Exists(value + "/obj")
-			removed = removed + Remove(value + "/obj")
+		if Directory.Exists(value + objFolder)
+			removed = removed + Remove(value + objFolder)
 	removed
 IsKept(file Text) Boolean
 	Folders.IsKept("./obj/strict.ptx")
@@ -128,7 +130,7 @@ Verify(pending Texts, root Text, isSplit = true) Number slow
 	folders = Directories(pending)
 	threads = Process.Executed(0)
 	if folders.Length > 1 and Width(threads) > 1
-		return RunFolders(Separately(Commands("test", folders, root)), Width(threads))
+		return RunFolders(Separately(Commands(test, folders, root)), Width(threads))
 	chunks = TestChunks(pending, isSplit then Lines(pending) else List(Number))
 	commands = chunks.Commands(threads, root)
 	if commands.Length < 2

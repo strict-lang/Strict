@@ -1,0 +1,7 @@
+has path Text
+Unit Text
+	TestCommand("A.strict").Unit is "test A.strict unit"
+	RunnerText.Test + path + RunnerText.Unit
+UnitNative Text
+	TestCommand("A.strict").UnitNative is "test A.strict unit native"
+	RunnerText.Test + path + RunnerText.UnitNative

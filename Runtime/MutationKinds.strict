@@ -37,6 +37,7 @@ constant unequal = MutationKinds(MethodEntry(Twice.method, instructions = Truths
 constant untrue = MutationKinds(MethodEntry(Twice.method, instructions = (Loaded, Loaded, Truth)))
 constant logically = MutationKinds(MethodEntry(Twice.method, instructions = (Temporary, InstructionEntry.LoadBoolean(1, true), Truth)))
 constant Logged = MutationKinds(MethodEntry(Twice.method, instructions = List(InstructionEntry) + Logging))
+constant strictText = "Strict/Text"
 Kinds(position Number) Numbers
 	Twice.Kinds(1) is (5)
 	MutationKinds(MutationFlow.Issued.method).Kinds(0).Length is 0
@@ -106,7 +107,7 @@ IsText(register Number, position Number) Boolean
 			return entry.kind is in Writers and IsTextual(entry, at)
 	false
 IsTextual(entry InstructionEntry, at Number) Boolean
-	Twice.IsTextual(InstructionEntry.Invoke(0, ("T", "Name", "Strict/Text"), List(Number), -1), 0)
+	Twice.IsTextual(InstructionEntry.Invoke(0, ("T", "Name", strictText), List(Number), -1), 0)
 	Twice.IsTextual(InstructionEntry.LoadNumber(0, 2), 0) is false
 	Twice.IsTextual(InstructionEntry.Invoke(0, ("T", "Name", "N"), List(Number), -1), 0) is false
 	Joined.IsTextual(Joined.method.instructions(2), 2)
@@ -114,7 +115,7 @@ IsTextual(entry InstructionEntry, at Number) Boolean
 	if entry.kind is InstructionType.LoadConstantToRegister
 		return entry.payload(1) is 4
 	if entry.kind is InstructionType.Invoke
-		return entry.texts.Length > 2 and entry.texts(2) is "Strict/Text"
+		return entry.texts.Length > 2 and entry.texts(2) is strictText
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsTextVariable(entry.texts.First, at)
 	IsText(entry.payload(1), at) or IsText(entry.payload(2), at)
@@ -124,7 +125,7 @@ IsTextVariable(name Text, at Number) Boolean
 	Texted.IsTextVariable("a", 2) and Texted.IsTextVariable("b", 2) is false
 	for method.parameters
 		if value.Name is name
-			return value.typeName is "Strict/Text"
+			return value.typeName is strictText
 	for at
 		entry = method.instructions(at - 1 - index)
 		if entry.kind is InstructionType.StoreRegisterToVariable and entry.texts.First is name
@@ -138,7 +139,7 @@ IsLiteral(position Number) Boolean
 	MutationKinds(MethodEntry(Twice.method, instructions = (Loaded, Returned))).IsLiteral(1) is false
 	Valuing.IsTextVariable("a", 15)
 	MutationKinds(MethodEntry(Twice.method, instructions = (Returned, Mutation.Splitting(0)))).IsLiteral(0) is false
-	Twice.IsTextual(InstructionEntry.Invoke(0, ("Strict/Text", "Run"), List(Number), -1), 0) is false
+	Twice.IsTextual(InstructionEntry.Invoke(0, (strictText, "Run"), List(Number), -1), 0) is false
 	previous = position > 0 then method.instructions(position - 1) else method.instructions(position)
 	register = method.instructions(position).payload(0)
 	previous.kind is InstructionType.LoadConstantToRegister and previous.payload(0) is register
@@ -190,10 +191,10 @@ IsConstant(entry InstructionEntry) Boolean
 Replacement(kind Number, entry InstructionEntry) Text
 	Twice.Replacement(2, Logging) is "the result with 0"
 	Twice.Replacement(7, Limiting) is "constant Limit with 0"
-	Twice.Replacement(7, InstructionEntry.Invoke(0, ("T", "N", "Strict/Text"), List(Number), -1)) is "constant N with \"\""
+	Twice.Replacement(7, InstructionEntry.Invoke(0, ("T", "N", strictText), List(Number), -1)) is "constant N with \"\""
 	Twice.Replacement(7, InstructionEntry(Limiting, texts = ("T", "B", "Strict/Boolean"))) is "constant B with false"
 	type = Classify(kind, entry)
-	empty = type is "Strict/Boolean" then "false" else (type is "Strict/Text" then "\"\"" else "0")
+	empty = type is "Strict/Boolean" then "false" else (type is strictText then "\"\"" else "0")
 	(kind is 2 then "the result" else "constant " + entry.texts(1)) + " with " + empty
 Classify(kind Number, entry InstructionEntry) Text
 	Twice.Classify(7, Logging) is "None" and Twice.Classify(2, Logging) is "Strict/Number"

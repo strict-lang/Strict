@@ -19,6 +19,8 @@ constant staleFile = Answer(Answer.Character.Stamped(0), Types = Single).Keep(".
 constant staleDep = Answer(Answer.Character.Stamped(0), Types = Answer.Pair).Keep(".")
 constant keptTypes = Answer(keptA, Types = Single)
 constant keptSame = Answer(keptA, folder = "PkgA|./S.strict|*|shown")
+constant broken = "$Broken"
+constant shown = "shown"
 For(folder Text) Answer
 	AnswerCache.For("A").known.Length is 0
 	AnswerCache(List(Answer) + First).For("A").folder is "A"
@@ -50,38 +52,38 @@ Keep(folder Text, answer Answer, isStopping = false) AnswerCache
 	kept.Add(answer)
 	AnswerCache(kept.Length > Limit then kept.Slice(kept.Length - Limit, Limit) else kept, isStopping)
 Has(types List(TypeEntry), known Dictionary(Text, TypeEntry), path Text, selection Text) Boolean
-	AnswerCache.Has(List(TypeEntry), Answer.Known, "Character.strict", "shown") is false
-	AnswerCache.Has(Single, Answer.Known, "Character.strict", "shown")
+	AnswerCache.Has(List(TypeEntry), Answer.Known, "Character.strict", shown) is false
+	AnswerCache.Has(Single, Answer.Known, "Character.strict", shown)
 	AnswerCache.Has(Single, Answer.Known, "Character.strict", "*")
 	AnswerCache.Has(Single, Answer.Known, "Character.strict", "native") is false
-	AnswerCache.Has(Unchanged.Types, Unchanged.known, "Character.strict", "shown")
-	AnswerCache.Has(staleFile.Types, staleFile.known, "Character.strict", "shown") is false
-	AnswerCache.Has(staleDep.Types, staleDep.known, "Logger.strict", "shown") is false
+	AnswerCache.Has(Unchanged.Types, Unchanged.known, "Character.strict", shown)
+	AnswerCache.Has(staleFile.Types, staleFile.known, "Character.strict", shown) is false
+	AnswerCache.Has(staleDep.Types, staleDep.known, "Logger.strict", shown) is false
 	AnswerCache.Has(Single, depKnown, "Character.strict", "*")
 	AnswerCache.Has(Single, Answer.Known, "Character.strict", TestCodegen.Fast) is false
-	if selection is not in ("", "unit", "shown", "*") or types.Length is 0
+	if selection is not in ("", "unit", shown, "*") or types.Length is 0
 		return false
 	TypeEntry.ShortName(types.First.Name) is ResolveCheck.TypeName(path) and (known.Length > 0 or types.Length > 1)
 Key(folder Text, arguments Texts) Text
 	AnswerCache.Key(".", List(Text) + "build") is "."
 	AnswerCache.Key(".", ("test", "A.strict", ".", "unit")) is ".|./A.strict|"
 	AnswerCache.Key(".", ("test", "A.strict", "unit")) is ".|./A.strict|"
-	AnswerCache.Key(".", ("test", "A.strict", "shown")) is ".|./A.strict|*|shown"
+	AnswerCache.Key(".", ("test", "A.strict", shown)) is ".|./A.strict|*|shown"
 	AnswerCache.Key(".", ("test", "A.strict", "Area")) is ".|./A.strict|Area"
 	AnswerCache.Key(".", ("test", "A.strict", "fail-fast")) is ".|./A.strict|" + TestCodegen.Fast
-	AnswerCache.Key("PkgA", ("test", "S.strict", "shown")) is not AnswerCache.Key("PkgB", ("test", "S.strict", "shown"))
+	AnswerCache.Key("PkgA", ("test", "S.strict", shown)) is not AnswerCache.Key("PkgB", ("test", "S.strict", shown))
 	if arguments.Length < 2 or arguments(0) is not "test" or arguments(1).EndsWith(".strict") is false
 		return folder
 	rest = arguments.Slice(1, arguments.Length - 1)
 	isRooted = rest.Length > 1 and (rest(1) is "." or File(rest(1) + "/Any.strict").Exists)
 	request = TestRequest(isRooted then rest else List(Text) + rest.First + "." + rest.Slice(1, rest.Length - 1))
-	suffix = request.Option is not "" then "|" + request.Option else ("shown" is in request.Options then "|shown" else "")
+	suffix = request.Option is not "" then "|" + request.Option else (shown is in request.Options then "|shown" else "")
 	folder + "|" + FileCompiler.Normalize(arguments(1)) + "|" + request.Selection + suffix
 Last(folder Text, arguments Texts) Answer
 	AnswerCache.Last(".", List(Text) + "build").folder is ""
 	AnswerCache.Keep(".|./A.strict|", keptA).Last(".", ("test", "B.strict", ".", "unit")).folder is ".|./A.strict|"
-	AnswerCache.Keep(".|./A.strict|", keptTypes).Last(".", ("test", "A.strict", "shown")).Types.Length is 0
-	AnswerCache.Keep("PkgA|./S.strict|*|shown", keptSame).Last("PkgB", ("test", "S.strict", "shown")).folder is ""
+	AnswerCache.Keep(".|./A.strict|", keptTypes).Last(".", ("test", "A.strict", shown)).Types.Length is 0
+	AnswerCache.Keep("PkgA|./S.strict|*|shown", keptSame).Last("PkgB", ("test", "S.strict", shown)).folder is ""
 	key = Key(folder, arguments)
 	found = For(key)
 	cleared = Answer(ForFolder(folder), Types = List(TypeEntry), signatures = List(Text))
@@ -146,17 +148,17 @@ CanWarm(execute Execute, path Text, isVerified = false) Boolean
 		return false
 	if isVerified is false and AreFresh(execute.sourceStamps) is false
 		return false
-	"$Broken" is in execute.seedSignatures or Has(execute.seedTypes, execute.known, path, execute.selection)
+	broken is in execute.seedSignatures or Has(execute.seedTypes, execute.known, path, execute.selection)
 RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean) Answer
 	AnswerCache.RunWarm(Execute, List(Text), "./Any.strict", false).code is 0
 	if execute.seedTypes.Length is 0
 		return Answer(0, execute.known)
 	tested = execute.TestTypes(execute.seedTypes, path, isQuiet)
-	code = "$Broken" is in execute.seedSignatures then 1 + tested.code else tested.code
+	code = broken is in execute.seedSignatures then 1 + tested.code else tested.code
 	Answer(tested, code = code, files = files, Types = execute.seedTypes, signatures = execute.seedSignatures)
 Recover(execute Execute, clean LinkRound, files Texts, path Text) Answer
 	AnswerCache.Recover(Execute, LinkRound.Greeting, List(Text), "./Any.strict").code is 1
 	if clean.entries.Length is 0
 		return Answer(1, execute.known)
 	tested = execute.TestTypes(clean.entries, path, IsDone)
-	Answer(tested, code = 1 + tested.code, files = files, Types = clean.entries, signatures = List(Text) + "$Broken")
+	Answer(tested, code = 1 + tested.code, files = files, Types = clean.entries, signatures = List(Text) + broken)

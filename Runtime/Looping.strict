@@ -8,13 +8,14 @@ constant Inner = Describe(VmValue.OfNumber(2), VmValue.None, 9, VmValue("Changin
 constant CountedFirst = (VmValue.None, VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(0), Counting)
 constant Plain = (VmValue.None, VmValue.OfText("a"), VmValue.None, VmValue.None, VmValue.None, VmValue.OfNumber(4))
 constant Begin = InstructionEntry(InstructionType.LoopBegin, List(Text), (6, 8), 0, Frame.LoopSlot)
+constant changing = "Changing"
 Begun(restore VmValue, iterable VmValue, ending VmValue, begin Number) VmValue
 	Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7).items(0).number is 0
 	Begun(Outside, VmValue.OfNumber(3), VmValue.None, 7).items(1).items(5) is Outside
 	Begun(Inner.items(5), VmValue.OfNumber(0), VmValue.None, 7).number is 1
 	if IsEmpty(iterable, ending)
 		return restore.items(0)
-	VmValue("Changing", 0, "", (VmValue.OfNumber(0), Describe(iterable, ending, begin, restore)))
+	VmValue(changing, 0, "", (VmValue.OfNumber(0), Describe(iterable, ending, begin, restore)))
 Describe(iterable VmValue, ending VmValue, begin Number, restore VmValue) VmValue
 	Counting.kind is Kind and Counting.number is 0 and Counting.items(4).number is 3
 	Ranged.items(1).number is 5 and Ranged.items(4).number is 3 and Ranged.items(3).number is 7
@@ -51,10 +52,10 @@ IsEmpty(iterable VmValue, ending VmValue) Boolean
 	Start(iterable, ending) is End(iterable, ending)
 Start(iterable VmValue, ending VmValue) Number
 	Start(VmValue.OfNumber(5), VmValue.OfNumber(2)) is 5
-	ending.kind is "None" then 0 else iterable.number
+	ending.kind is TypeName.None then 0 else iterable.number
 End(iterable VmValue, ending VmValue) Number
 	End(VmValue.OfText("abc"), VmValue.None) is 3
-	ending.kind is "None" then Count(iterable) else ending.number
+	ending.kind is TypeName.None then Count(iterable) else ending.number
 Element(loop VmValue, counter VmValue) VmValue
 	Element(Counting, VmValue.OfNumber(2)).number is 2
 	Element(Ranged, VmValue.OfNumber(1)).number is 4
@@ -79,7 +80,7 @@ Count(iterable VmValue) Number
 Fail(iterable VmValue, ending VmValue) VmValue
 	Fail(VmValue.OfError("a"), VmValue.None).kind is "Strict/Error"
 	Fail(VmValue.OfNumber(3), VmValue.OfError("b")).items.First.text is "b"
-	Fail(VmValue.OfNumber(3), VmValue.OfNumber(5)).kind is "None"
+	Fail(VmValue.OfNumber(3), VmValue.OfNumber(5)).kind is TypeName.None
 	failing = iterable.kind is in VmValue.ErrorKinds then iterable else ending
 	failing.kind is in VmValue.ErrorKinds then failing else VmValue.None
 IsSpread(kind Number) Boolean
@@ -92,7 +93,7 @@ Spread(entry InstructionEntry, slots List(VmValue), result VmValue) List(VmValue
 	Spread(InstructionEntry.Return(4), Plain, Plain(5)) is Plain
 	mutable spread = slots
 	spread(entry.Target) = result
-	if IsSpread(entry.kind) and result.kind is "Changing"
+	if IsSpread(entry.kind) and result.kind is changing
 		for result.items
 			spread(entry.Target + index) = value
 	spread

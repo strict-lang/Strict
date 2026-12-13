@@ -29,6 +29,8 @@ constant needsNative = " is a list the VM can not pass to C code, mark the metho
 constant Counter = ForeignMethod.Counter
 constant Framed = Foreign(Invocation(InstructionEntry.Invoke(3, ("Strict/Math/Frame", "Add", "Strict/Number", "left", "right"), (0, 0), -1), (VmValue.OfNumber(1), VmValue.OfNumber(2)), VmValue.None), List(TypeEntry) + Framing)
 constant Counting = Foreign(Invocation(InstructionEntry.Invoke(1, (Counter.Name, "Next", "Strict/Number"), List(Number), 0), List(VmValue), VmValue.OfNumber(7).As(Counter.Name)), List(TypeEntry) + Counter)
+constant callText = "Call"
+constant textSlot = "TextSlot"
 Called VmValue
 	Foreign(Invocation.AddCall, List(TypeEntry)).Called.items.First.text is "Unsupported native call T.Add"
 	Framed.Called.items.First.text.StartsWith("TraitHasNoImplementation")
@@ -91,7 +93,7 @@ Arguments(library Library, method MethodEntry) Numbers
 	for method.parameters
 		given = index < call.Arguments.Length then call.Arguments(index) else Natives(types).Initial(value)
 		kind = value.typeName
-		number = kind.EndsWith("Text") then library.TextSlot(given.text) else given.number
+		number = kind.EndsWith(TypeName.Text) then library.TextSlot(given.text) else given.number
 		arguments = arguments + (ForeignMethod.IsNumbers(kind) then library.NumbersSlot(Numbers(given.items)) else number)
 	arguments
 Convert(library Library, returnType Text, bits Number) VmValue
@@ -99,7 +101,7 @@ Convert(library Library, returnType Text, bits Number) VmValue
 	Adding.Convert(Library("missing.dll"), "Strict/Boolean", 0).kind is "Boolean"
 	if returnType.EndsWith("Boolean")
 		return VmValue.OfBoolean(bits is not 0)
-	if returnType.EndsWith("Text")
+	if returnType.EndsWith(TypeName.Text)
 		return VmValue.OfText(library.TextResult(bits))
 	if ForeignMethod.IsRows(returnType)
 		return Rows(library, bits)
@@ -146,16 +148,16 @@ Hosted VmValue
 	Calling.Hosted.kind is "Strict/Error"
 	library = Library(call.Instance.Member(0).text)
 	name = call.MethodName
-	if name is not in ("Call", "TextSlot", "NumbersSlot")
+	if name is not in (callText, textSlot, "NumbersSlot")
 		return Copy(library, name, call.Arguments.First.number)
 	result = Raw(library, name)
 	result is Error then VmValue.OfError(result.Name.text) else VmValue.OfNumber(result)
 Raw(library Library, name Text) Number
-	Calling.Raw(Library("missing.dll"), "Call") is Error
+	Calling.Raw(Library("missing.dll"), callText) is Error
 	argument = call.Arguments.First
-	if name is "Call"
+	if name is callText
 		return library.Call(argument.text, Numbers(call.Arguments.Last.items))
-	name is "TextSlot" then library.TextSlot(argument.text) else library.NumbersSlot(Numbers(argument.items))
+	name is textSlot then library.TextSlot(argument.text) else library.NumbersSlot(Numbers(argument.items))
 Copy(library Library, name Text, bits Number) VmValue
 	Adding.Copy(Library("missing.dll"), "Failure", 3).text is ""
 	if name is "TextResult"

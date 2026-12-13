@@ -11,12 +11,13 @@ constant Failed = VmValue("Strict/Error", 0, "", (OfText("x"), OfList(List(VmVal
 constant AnyError = VmValue("Strict/Error", 0, "", (OfText(""), OfList(List(VmValue))))
 constant Numbered = VmValue("Strict/List(Number)", 0, "", (OfNumber(5), OfNumber(6)))
 constant SmallNumbers = Integers(0, 1024)
+constant strictError = "Strict/Error"
 OfNumber(amount Number) VmValue
 	OfNumber(3).number is 3
 	OfNumber(-3).number is -3
 	OfNumber(2.5).number is 2.5
 	Allocations.OfNumber(1023) < Allocations.OfNumber(1024)
-	IsSmall(amount) then SmallNumbers(amount) else VmValue("Number", amount, "", List(VmValue))
+	IsSmall(amount) then SmallNumbers(amount) else VmValue(TypeName.Number, amount, "", List(VmValue))
 IsSmall(amount Number) Boolean
 	IsSmall(0) and IsSmall(1023)
 	IsSmall(1024) is false
@@ -28,21 +29,21 @@ Integers(start Number, count Number) List(VmValue)
 	VmValue.Integers(0, 1024)(1023).number is 1023
 	VmValue.Integers(-128, 128)(125).number is -3
 	for count
-		VmValue("Number", start + index, "", List(VmValue))
+		VmValue(TypeName.Number, start + index, "", List(VmValue))
 OfText(content Text) VmValue
 	OfText("a").text is "a"
-	VmValue("Text", 0, content, List(VmValue))
+	VmValue(TypeName.Text, 0, content, List(VmValue))
 OfBoolean(condition Boolean) VmValue
 	OfBoolean(true).IsTrue
 	OfBoolean(false).IsTrue is false
 	condition then TrueValue else FalseValue
 OfList(elements List(VmValue)) VmValue
 	OfList(OfNumber(1), OfNumber(2)).items.Length is 2
-	VmValue("List", 0, "", elements)
+	VmValue(TypeName.List, 0, "", elements)
 OfError(name Text) VmValue
 	OfError("Missing").items.First.text is "Missing"
-	OfError("M").kind is "Strict/Error" and OfError("M").items.Length is 2
-	VmValue("Strict/Error", 0, "", (OfText(name), OfList(List(VmValue))))
+	OfError("M").kind is strictError and OfError("M").items.Length is 2
+	VmValue(strictError, 0, "", (OfText(name), OfList(List(VmValue))))
 CountMatches(arguments List(VmValue)) Number
 	OfList(OfNumber(1), OfNumber(2), OfNumber(1)).CountMatches(List(VmValue) + OfNumber(1)) is 2
 	OfList(OfNumber(1)).CountMatches(List(VmValue)) is 1
@@ -54,12 +55,12 @@ CountMatches(arguments List(VmValue)) Number
 Member(index Number) VmValue
 	OfText("ab").Member(0).text is "ab"
 	VmValue("Strict/Shape", 0, "", List(VmValue) + OfNumber(3)).Member(0).number is 3
-	None.Member(1).kind is "None"
+	None.Member(1).kind is TypeName.None
 	OfNumber(3).Member(0).number is 3
 	Numbered.Member(1).items.Length is 2
-	if kind is in ("Text", "Number", "Boolean", "List") or kind.StartsWith("Strict/List(")
+	if kind is in (TypeName.Text, TypeName.Number, TypeName.Boolean, TypeName.List) or kind.StartsWith("Strict/List(")
 		return value
-	isBase = TypeEntry.Base(kind) is in ("Text", "Number", "Boolean", "List")
+	isBase = TypeEntry.Base(kind) is in (TypeName.Text, TypeName.Number, TypeName.Boolean, TypeName.List)
 	isBase then value else index < items.Length then items(index) else None
 As(typeName Text) VmValue
 	OfText("a").As("Strict/Number").number is 97 and OfList(OfText("c")).As("Strict/Number").items.Length is 1
@@ -67,11 +68,11 @@ As(typeName Text) VmValue
 	OfText("ab").As("Strict/List(Character)").text is "ab" and OfText("ab").As("Strict/Character").text is "ab"
 	OfText("ab").As("Strict/Number").text is "ab" and VmValue("N", 0, "a", None.items).As("Strict/Number").number is 0
 	OfList(OfText("c"), OfText("b")).As("Strict/Text").text is "cb" and OfText("a").As("Strict/Text").number is 0
-	if kind is "Number"
+	if kind is TypeName.Number
 		return typeName is in ("Strict/Character", "Character") then OfText(Character(number) to Text) else value
-	if kind is "Text" and text.Length is 1
-		return typeName is in ("Strict/Number", "Number") then OfNumber(Character(text).number) else value
-	kind is "List" and typeName is in ("Strict/Text", "Text") then OfText(Concatenated) else value
+	if kind is TypeName.Text and text.Length is 1
+		return typeName is in ("Strict/Number", TypeName.Number) then OfNumber(Character(text).number) else value
+	kind is TypeName.List and typeName is in ("Strict/Text", TypeName.Text) then OfText(Concatenated) else value
 IsTrue Boolean
 	OfBoolean(false).IsTrue is false
 	number is 1
@@ -80,22 +81,22 @@ Amount Number
 	OfText("a").Amount < 1 / 0 is false
 	OfList(OfNumber(1), OfNumber(2)).Amount < 1 / 0 is false
 	OfList(List(VmValue) + OfNumber(5)).Amount < 1 / 0 is false and TrueValue.Amount is 1
-	isWrapping = items.Length is 1 and kind is not "List"
-	kind is in ("Number", "Boolean") then number else isWrapping then items.First.Amount else 0 / 0
+	isWrapping = items.Length is 1 and kind is not TypeName.List
+	kind is in (TypeName.Number, TypeName.Boolean) then number else isWrapping then items.First.Amount else 0 / 0
 Length Number
 	OfText("abc").Length is 3
 	OfList(OfNumber(1), OfNumber(2)).Length is 2
-	kind is "Text" then text.Length else items.Length
+	kind is TypeName.Text then text.Length else items.Length
 to Text
 	OfNumber(2.5) to Text is "2.5"
 	OfBoolean(true) to Text is "true" and OfBoolean(false) to Text is "false"
 	OfText("a") to Text is "a" and VmValue("P", 0, "", List(VmValue) + OfText("b")) to Text is "(b)"
 	OfList(OfNumber(1), OfNumber(2)) to Text is "(1, 2)" and OfList(List(VmValue)) to Text is ""
-	if kind is "Number"
+	if kind is TypeName.Number
 		return number to Text
-	if kind is "Boolean"
+	if kind is TypeName.Boolean
 		return IsTrue then "true" else "false"
-	kind is "List" then Joined else kind is in ("Text", "None") then text else Automatic
+	kind is TypeName.List then Joined else kind is in (TypeName.Text, TypeName.None) then text else Automatic
 Joined Text
 	OfList(OfNumber(1), OfNumber(2)).Joined is "(1, 2)"
 	OfList(List(VmValue) + OfNumber(5)).Joined is "(5)"
@@ -117,11 +118,11 @@ Automatic Text
 	Failed.Automatic is "Error: x\n\tat B.C in B.strict:line 7"
 	VmValue("P", 0, "", (OfText("a"), OfText("b"))).Automatic is "(a, b)"
 	VmValue("P", 0, ",1,", (OfText("a"), OfText("b"), OfText("c"))).Automatic is "(a, c)"
-	if kind is "Strict/Error"
+	if kind is strictError
 		return "Error: " + items(0).text + Traces
 	mutable result = ""
 	for items
-		if value.kind is not "None" and (text is "" or "," + index + "," is not in text)
+		if value.kind is not TypeName.None and (text is "" or "," + index + "," is not in text)
 			shown = value to Text
 			result = result is "" then shown else result + ", " + shown
 	"(" + result + ")"

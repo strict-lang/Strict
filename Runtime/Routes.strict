@@ -36,6 +36,7 @@ constant Characters = Routes(List(TypeEntry) + TypeEntry(TypeEntry.CharacterEntr
 constant defaultAdd = Invocation(InstructionEntry.Invoke(0, ("Strict/Doubler", "Add", "Strict/Number"), List(Number) + 0, -1), List(VmValue) + VmValue.OfNumber(1), VmValue.None)
 constant Checking = MethodEntry(Failing, instructions = Failing.instructions.Slice(0, 2) + InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0) + Failing.instructions.Last)
 constant jsonOnly = Routes(List(TypeEntry) + TypeEntry("Json", List(MemberEntry), List(MethodEntry)))
+constant strictError = "Strict/Error"
 Target(call Invocation) Numbers
 	Doubling.Target(trimming) is (Resolver.Native, 0, 0)
 	Doubling.Target(Invocation.Parsing) is (Resolver.Native, 0, 0)
@@ -96,7 +97,7 @@ IsFailing(method MethodEntry) Boolean
 	for method.instructions
 		if value.kind > InstructionType.Return and value.kind < InstructionType.InvokeWriteToList
 			return false
-	method.instructions(count - 2).texts.First is "Strict/Error"
+	method.instructions(count - 2).texts.First is strictError
 Call(call Invocation) Numbers
 	Doubling.Call(Resolver.Twice) is (0, 0, 0) and Doubling.Call(Invocation.AddCall)(0) is Resolver.Native
 	Routes(TypeEntry.Holding).Call(Invocation.Held) is (1, 0, 0) and redirecting.Call(wrapperTwice)(0) is 1
@@ -104,16 +105,16 @@ Call(call Invocation) Numbers
 	Defaulting.Call(defaultAdd) is (Resolver.Native, 0, 0)
 	name = call.MethodName
 	own = Natives(types).TypeOf(call.TypeName)
-	isMissing = own.Chosen(name, call.Count, call.ReturnType, call.ParameterNames) < 0 and name is not "from"
+	isMissing = own.Chosen(name, call.Count, call.ReturnType, call.ParameterNames) < 0 and name is not Implicit.From
 	type = isMissing and own.Changing.Length is 1 then Natives(types).TypeOf(own.Changing.First.typeName) else own
 	method = type.Chosen(name, call.Count, call.ReturnType, call.ParameterNames)
 	if method < 0 or call.IsNativeConversion or type.methods(method).instructions.Length is 0
-		return (Resolver.Native, name is "from" then ConstructionSlot(type) else 0, IsStructBuilt(type, name))
+		return (Resolver.Native, name is Implicit.From then ConstructionSlot(type) else 0, IsStructBuilt(type, name))
 	(Resolver(types).Position(type), method, Natives(types).IsMemberCall(call, type, type.methods(method)) then 1 else 0)
 IsStructBuilt(type TypeEntry, name Text) Number
-	Doubling.IsStructBuilt(Natives.Shape, "from") is 1 and Doubling.IsStructBuilt(Natives.Shape, "Twice") is 0
-	Doubling.IsStructBuilt(Holder, "from") is 0
-	name is "from" then (type.IsStruct then 1 else 0) else 0
+	Doubling.IsStructBuilt(Natives.Shape, Implicit.From) is 1 and Doubling.IsStructBuilt(Natives.Shape, "Twice") is 0
+	Doubling.IsStructBuilt(Holder, Implicit.From) is 0
+	name is Implicit.From then (type.IsStruct then 1 else 0) else 0
 ConstructionSlot(type TypeEntry) Number
 	Doubling.ConstructionSlot(Machine.Doubler) is 1
 	redirecting.ConstructionSlot(Wrapper) is 1
@@ -122,7 +123,7 @@ ConstructionSlot(type TypeEntry) Number
 	Routes(List(TypeEntry) + twoMembers).ConstructionSlot(twoMembers) is 1
 	if type.members.Length is 1
 		for type.methods
-			if value.Name is "from"
+			if value.Name is Implicit.From
 				return 0
 	Resolver(types).Position(type) + 1
 Native(call Invocation, machine Machine) VmValue
@@ -136,7 +137,7 @@ Build(built Number, call Invocation, isMember Boolean, prototypes ConstantCache)
 Implementer(call Invocation, result VmValue) Numbers
 	Doubling.Implementer(Resolver.Twice, VmValue.OfNumber(1)).Length is 0
 	Doubling.Implementer(Invocation(Resolver.Twice.entry, List(VmValue), Doubled), untraited) is (0, 0)
-	if result.kind is not "Strict/Error" then true else result.items.First.text.StartsWith("TraitHasNo") is false
+	if result.kind is not strictError then true else result.items.First.text.StartsWith("TraitHasNo") is false
 		return List(Number)
 	kind = TypeEntry.ShortName(call.Instance.kind)
 	for types

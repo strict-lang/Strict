@@ -10,6 +10,8 @@ constant Texting = Invocation(InstructionEntry.Invoke(1, ("Strict/Text", "Keys",
 constant Whole = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "IsWhole", "Strict/Boolean"), List(Number), 0), List(VmValue), Bones)
 constant Cut = Invocation(Whole.entry, List(VmValue), VmValue.OfText("{ \"a\": [1"))
 constant Counted = Invocation(InstructionEntry.Invoke(1, ("Strict/Json/Json", "Count", "Strict/Number"), List(Number), 0), List(VmValue), Bones)
+constant keys = "Keys"
+constant number0123456789Abcdef = "_0123456789abcdef\""
 IsHosted Boolean
 	HostedJson(Getting).IsHosted
 	HostedJson(Invocation.AddCall).IsHosted is false
@@ -26,8 +28,8 @@ Result VmValue
 		return VmValue.OfBoolean(json.IsWhole)
 	if call.MethodName is "get"
 		return VmValue.OfText(json(call.Arguments.First.text).text)
-	if call.MethodName is in ("Keys", "Elements")
-		return TextEdits.Values(call.MethodName is "Keys" then json.Keys else Texts(json.Elements))
+	if call.MethodName is in (keys, "Elements")
+		return TextEdits.Values(call.MethodName is keys then json.Keys else Texts(json.Elements))
 	mutable values = List(Mutable(VmValue))
 	for json.Values
 		values.Add(VmValue.OfNumber(value))
@@ -40,10 +42,10 @@ RepeatedCount(count Number) Number
 	HostedJson(Getting).RepeatedCount(200) is 200
 	mutable parts = List(Mutable(Text))
 	for Range(0, count)
-		parts.Add("\"key" + value + "\": \"val_" + value + "_0123456789abcdef\"")
+		parts.Add("\"key" + value + "\": \"val_" + value + number0123456789Abcdef)
 	large = VmValue.OfText("{" + Text.Combine(parts, ", ") + "}")
 	mutable matched = 0
 	for Range(0, count)
 		lookup = Invocation(Getting.entry, List(VmValue) + VmValue.OfText("key" + value), large)
-		matched = matched + (HostedJson(lookup).Result.text is "\"val_" + value + "_0123456789abcdef\"" then 1 else 0)
+		matched = matched + (HostedJson(lookup).Result.text is "\"val_" + value + number0123456789Abcdef then 1 else 0)
 	matched

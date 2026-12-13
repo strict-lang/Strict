@@ -3,12 +3,14 @@ constant Folder = "obj/TestHomes"
 constant deepCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two Number", "	Deep(1).Two is 3", "	number + 2")
 constant Head = List(Text) + "has number"
 constant Home = BinaryFile("./" + Folder + "/Deep.strict")
+constant firstText = "First"
+constant second = "Second"
 Run Number
 	Directory.Delete(Folder)
 	Directory.Create(Folder)
 	File(Folder + "/Deep.strict").Write(deepCode)
-	Use("First", "One")
-	Use("Second", "Two")
+	Use(firstText, "One")
+	Use(second, "Two")
 	CheckStale
 	CheckBroken
 	Directory.Delete(Folder)
@@ -17,14 +19,14 @@ Run Number
 Use(name Text, method Text) slow
 	File(Folder + "/" + name + ".strict").Write(Head + ("Go Number", "	" + name + "(1).Go > 1", "	Deep(number)." + method))
 CheckStale slow
-	first = Methods("First")
-	if Methods("Second") is 0
+	first = Methods(firstText)
+	if Methods(second) is 0
 		return Error("HomeNotGrown")
 	types = Home.Types(Home.Unpack(File(Home.Path).ReadBytes))
 	mutable stale = Stamped
 	stale(3) = 1
 	Home.Save(Home.Rewritten(stale, types.First, List(ZipEntry)))
-	again = Methods("First")
+	again = Methods(firstText)
 	if again is not first
 		return Error("StaleHomeChangesProgram: " + first + " methods, then " + again)
 CheckBroken slow
@@ -32,12 +34,12 @@ CheckBroken slow
 	call = InstructionEntry.Invoke(0, ("Strict/Missing", "Go", "Strict/Number"), List(Number), -1)
 	calling = MethodEntry(deep.methods.First, instructions = (call, InstructionEntry.Return(0)))
 	Home.Save(Home.Rewritten(Stamped, TypeEntry(deep, methods = List(MethodEntry) + calling), List(ZipEntry)))
-	if Methods("First") is 0
+	if Methods(firstText) is 0
 		return Error("BrokenHomeNotLinkedAgain")
 Stamped Numbers slow
 	BinarySources(List(Text) + Home.source).Stamped.Seal(Home.source)
 Methods(name Text) Number slow
-	types = FileCompiler.Compile(Folder + "/" + name + ".strict", ".", true)
+	types = FileCompiler.Compile(Folder + "/" + name + RunnerText.StrictExtension, ".", true)
 	mutable count = 0
 	for types
 		count = count + value.methods.Length

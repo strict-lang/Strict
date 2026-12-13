@@ -9,12 +9,13 @@ constant unspent = VmValue("$Budget", 0, "", List(VmValue))
 constant Accepting = Invocation(InstructionEntry.Invoke(0, ("Strict/Networking/Socket", "Accept", "Strict/Number"), List(Number), -1), List(VmValue), VmValue.None)
 constant Sample = MutationCache("obj/output/Cached.strict")
 constant survived = List(Text) + "line 1: MutationSurvived"
+constant wholeText = "whole "
 Stamp Text
 	Sample.Stamp.StartsWith("unit ")
 	Sample.Stamp.EndsWith(" " + Version + " " + BinarySources.CompilerStamp)
-	MutationCache("obj/output/Cached.strict", true).Stamp.StartsWith("whole ")
+	MutationCache("obj/output/Cached.strict", true).Stamp.StartsWith(wholeText)
 	source = File(path).Exists then Text.Combine(File(path).ReadLines, "\n") else ""
-	(isWhole then "whole " else "unit ") + HashCode(source).number + " " + Version + " " + BinarySources.CompilerStamp
+	(isWhole then wholeText else "unit ") + HashCode(source).number + " " + Version + " " + BinarySources.CompilerStamp
 Location Text
 	Sample.Location.EndsWith("Cached.mutations")
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".mutations")
@@ -24,7 +25,7 @@ IsCurrent Boolean
 	Sample.Save(survived, MutationSources.Base) is not Error
 	MutationCache("obj/output/Cached.strict", true).IsCurrent is false
 	lines = File(Location).Exists then File(Location).ReadLines else List(Text)
-	whole = "whole " + Stamp.Substring(Stamp.IndexOf(" ") + 1, Stamp.Length - Stamp.IndexOf(" ") - 1)
+	whole = wholeText + Stamp.Substring(Stamp.IndexOf(" ") + 1, Stamp.Length - Stamp.IndexOf(" ") - 1)
 	isStamped = lines.Length > 1 and (lines.First is Stamp or lines.First is whole)
 	isStamped then MutationSources.IsCurrent(lines(1)) else false
 Lines Texts

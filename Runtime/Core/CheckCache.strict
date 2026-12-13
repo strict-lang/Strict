@@ -13,6 +13,16 @@ constant slowLines = ("	mutable sum = 0", "	for 150000", "		sum = sum + 1", "	su
 constant SlowTests = 8
 constant changeAfter = 1
 constant folderWait = 60
+constant cmdExtension = ".cmd"
+constant doneExtension = ".done"
+constant hasNumber = "has number"
+constant anyStrict = "./Any.strict"
+constant beta = "Beta"
+constant added = "Added"
+constant testsFailed = "tests failed"
+constant deleted = "Deleted"
+constant deletedBetaStrict = "/Deleted/Beta.strict"
+constant deletedBetaStrictUnit = "/Deleted/Beta.strict unit"
 Run Number
 	if Directory.Exists(Folder)
 		Directory.Delete(Folder)
@@ -30,18 +40,18 @@ CheckSingle slow
 	CheckUnlisted
 CheckEmpty slow
 	File(Single).Write("")
-	CheckTests.CheckFail(Test(Single + " unit"), "", "EmptySource")
+	CheckTests.CheckFail(Test(Single + RunnerText.Unit), "", "EmptySource")
 	File(Single).Write(Good)
-	CheckTests.CheckPass(Test(Single + " unit"), "All tests passed", "WrittenSource")
+	CheckTests.CheckPass(Test(Single + RunnerText.Unit), "All tests passed", "WrittenSource")
 CheckRestored slow
-	CheckTests.CheckPass(Test(Single + " unit"), "All tests passed", "CachedSource")
+	CheckTests.CheckPass(Test(Single + RunnerText.Unit), "All tests passed", "CachedSource")
 	copied = File(Single).Modified
 	CopyTime(Single, Kept)
 	File(Single).Write(Bad)
 	CopyTime(Kept, Single)
 	if File(Single).Modified is not copied
 		return Error("TimeNotRestored: the check needs a copy that keeps the time")
-	CheckTests.CheckFail(Test(Single + " unit"), "1 tests failed", "RestoredTime")
+	CheckTests.CheckFail(Test(Single + RunnerText.Unit), RunnerText.OneFailed, "RestoredTime")
 CopyTime(source Text, target Text) slow
 	if File(target).Exists is false and Directory.Exists(target) is false
 		File(target).Write("kept")
@@ -50,32 +60,32 @@ CopyTime(source Text, target Text) slow
 		return Error("TimeNotCopied")
 CheckUnlisted slow
 	File(Single).Write(Good)
-	CheckTests.CheckPass(Test(Single + " unit"), "All tests passed", "ListedSource")
+	CheckTests.CheckPass(Test(Single + RunnerText.Unit), "All tests passed", "ListedSource")
 	home = BinaryFile("./" + Single)
 	entries = home.Unpack(File(home.Path).ReadBytes)
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
-	stamp = BinarySources.Stamp("./Any.strict")
-	stamped = EntryNames(List(Text) + "./Any.strict").Integers + header.stream(start) + header.stream(start + 1) + stamp
+	stamp = BinarySources.Stamp(anyStrict)
+	stamped = EntryNames(List(Text) + anyStrict).Integers + header.stream(start) + header.stream(start + 1) + stamp
 	home.Save(home.Pack(stamped, home.Types(entries), List(Text)))
 	File(Single).Write(Bad)
-	CheckTests.CheckFail(Test(Single + " unit"), "1 tests failed", "UnlistedSource")
+	CheckTests.CheckFail(Test(Single + RunnerText.Unit), RunnerText.OneFailed, "UnlistedSource")
 CheckAdded slow
-	Race("Added", Slow("Beta", "1"))
+	Race(added, Slow(beta, "1"))
 	File(Folder + "/Added/Alpha.strict").Write(Slow("Alpha", "2"))
-	File(Folder + "/Added/Beta.strict").Write(Slow("Beta", "2"))
+	File(Folder + "/Added/Beta.strict").Write(Slow(beta, "2"))
 	File(Folder + "/Added/Gamma.strict").Write(Member.First)
-	Await("Added")
-	CheckTests.CheckFail(Test(Folder + "/Added/Alpha.strict unit"), "tests failed", "ChangedAlpha")
-	CheckTests.CheckFail(Test(Folder + "/Added/Beta.strict unit"), "tests failed", "ChangedBeta")
+	Await(added)
+	CheckTests.CheckFail(Test(Folder + "/Added/Alpha.strict unit"), testsFailed, "ChangedAlpha")
+	CheckTests.CheckFail(Test(Folder + "/Added/Beta.strict unit"), testsFailed, "ChangedBeta")
 CheckDeleted slow
-	Race("Deleted", List(Text) + "has number")
-	File(Folder + "/Deleted/Beta.strict").Delete
-	Await("Deleted")
-	File(Folder + "/Deleted/Beta.strict").Write(Slow("Beta", "2"))
-	CheckTests.CheckFail(Test(Folder + "/Deleted/Beta.strict unit"), "tests failed", "DeletedBeta")
-	File(Folder + "/Deleted/Beta.strict").Write(Member)
-	CheckTests.CheckFail(Test(Folder + "/Deleted/Beta.strict unit"), "", "OtherBeta")
+	Race(deleted, List(Text) + hasNumber)
+	File(Folder + deletedBetaStrict).Delete
+	Await(deleted)
+	File(Folder + deletedBetaStrict).Write(Slow(beta, "2"))
+	CheckTests.CheckFail(Test(Folder + deletedBetaStrictUnit), testsFailed, "DeletedBeta")
+	File(Folder + deletedBetaStrict).Write(Member)
+	CheckTests.CheckFail(Test(Folder + deletedBetaStrictUnit), "", "OtherBeta")
 CheckNames slow
 	CheckNamed
 	CheckDependency
@@ -83,38 +93,38 @@ CheckNames slow
 CheckNamed slow
 	File(Folder + "/Chooser.strict").Write(Chooser)
 	CheckTests.CheckPass(Test(Folder + "/Chooser.strict unit"), "All tests passed", "NamedMethod")
-	File(Folder + "/Choice.strict").Write("has number")
+	File(Folder + "/Choice.strict").Write(hasNumber)
 	CheckTests.CheckFail(Test(Folder + "/Chooser.strict unit"), "AmbiguousName", "AddedType")
 CheckDependency slow
 	File(Needed).Write(Need(5))
 	File(Using).Write(Uses)
-	CheckTests.CheckPass(Test(Using + " unit"), "All tests passed", "ReadDependency")
+	CheckTests.CheckPass(Test(Using + RunnerText.Unit), "All tests passed", "ReadDependency")
 	CopyTime(Needed, Kept)
 	File(Needed).Write(Need(7))
 	CopyTime(Kept, Needed)
-	CheckTests.CheckFail(Test(Using + " unit"), "1 tests failed", "RestoredDependency")
+	CheckTests.CheckFail(Test(Using + RunnerText.Unit), RunnerText.OneFailed, "RestoredDependency")
 Need(amount Number) Texts
-	("has number", "Give Number", "	number + " + amount)
+	(hasNumber, "Give Number", "	number + " + amount)
 Race(name Text, second Texts) slow
 	Directory.Create(Folder + "/" + name)
 	File(Folder + "/" + name + "/Alpha.strict").Write(Slow("Alpha", "1"))
 	File(Folder + "/" + name + "/Beta.strict").Write(second)
 	base = Folder + "/" + name
 	tested = "\"" + Process.Find(CheckTests.Tool).executable + "\" test " + base + " unit > " + base + ".txt 2>&1"
-	File(base + ".cmd").Write(("@set STRICT_SERVER=0", "@" + tested, "@echo done> " + base + ".done"))
-	command = "/c start \"\" /b cmd /c " + base.Replace("/", "\\") + ".cmd"
+	File(base + cmdExtension).Write(("@set STRICT_SERVER=0", "@" + tested, "@echo done> " + base + doneExtension))
+	command = "/c start \"\" /b cmd /c " + base.Replace("/", "\\") + cmdExtension
 	if Process.Find(Process.Variable("ComSpec")).Start(command) is Error
 		return Error("FolderRunNotStarted")
 	Process.Wait(changeAfter)
 Await(name Text) slow
 	started = Process.Elapsed
-	for as long as File(Folder + "/" + name + ".done").Exists is false and Process.Elapsed - started < folderWait
+	for as long as File(Folder + "/" + name + doneExtension).Exists is false and Process.Elapsed - started < folderWait
 		Process.Wait(0.1)
-	if File(Folder + "/" + name + ".done").Exists is false
+	if File(Folder + "/" + name + doneExtension).Exists is false
 		return Error("FolderRunNotEnded: " + name)
 Slow(name Text, expected Text) Texts
 	Slow("A", "1").Length is 1 + SlowTests * 6
-	mutable lines = List(Text) + "has number"
+	mutable lines = List(Text) + hasNumber
 	for SlowTests
 		lines = lines + ("Work" + value + " Number") + ("	" + name + "(1).Work" + value + " is " + expected) + slowLines
 	lines

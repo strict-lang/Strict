@@ -3,13 +3,14 @@ constant Tokening = Invocation(InstructionEntry.Invoke(0, ("Strict/Expressions/S
 constant naming = Invocation(Tokening, entry = InstructionEntry(Tokening.entry, texts = ("Strict/Expressions/Syntax/Tokenizer", "Names", "Strict/List(Text)")))
 constant lengthening = Invocation(Tokening, entry = InstructionEntry(Tokening.entry, texts = ("Strict/Expressions/Syntax/Tokenizer", "WordLength", "Strict/Number")))
 constant Other = Invocation(Tokening, entry = InstructionEntry(Tokening.entry, texts = ("Strict/Text", "Tokens", "Strict/List(Text)")))
+constant tokens = "Tokens"
 IsHosted Boolean
 	HostedTokenizer(Tokening).IsHosted and HostedTokenizer(naming).IsHosted
 	HostedTokenizer(lengthening).IsHosted is false
 	HostedTokenizer(HostedRegex.Matching).IsHosted is false and HostedTokenizer(Other).IsHosted is false
-	call.TypeName is "Strict/Expressions/Syntax/Tokenizer" and call.MethodName is in ("Tokens", "Names")
+	call.TypeName is "Strict/Expressions/Syntax/Tokenizer" and call.MethodName is in (tokens, "Names")
 Result VmValue
 	HostedTokenizer(Tokening).Result.items.Length is 3
 	HostedTokenizer(naming).Result.items.First.text is "Size"
 	tokenizer = Tokenizer(call.Instance.Member(0).text)
-	TextEdits.Values(call.MethodName is "Tokens" then tokenizer.Tokens else tokenizer.Names)
+	TextEdits.Values(call.MethodName is tokens then tokenizer.Tokens else tokenizer.Names)

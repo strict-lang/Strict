@@ -8,7 +8,6 @@ constant consumerFile = Root + "/OtherB/Consumer.strict"
 constant OldPart = Root + "/RenA/OldPart.strict"
 constant NewPart = Root + "/RenA/NewPart.strict"
 constant assemblyFile = Root + "/RenB/Assembly.strict"
-constant clashMain = Root + "/ClashApp/Main.strict"
 constant fastFile = Root + "/obj/Trials/Fast/Fast.strict"
 constant HealthyBatch = "obj/Trials/Batches/HealthyBatch.strict"
 constant BrokenBatch = "obj/Trials/Batches/BrokenBatch.strict"
@@ -24,6 +23,21 @@ constant binarySkill = ("has first Number", "Go Number", "	BinaryAddition(2).Go 
 constant Folders = ("/.git", "/Same", "/Pkg", "/OtherA", "/OtherB", "/OtherC", "/RenA", "/RenB", "/ClashA", "/ClashB", "/ClashApp", "/Memory/Skills", "/obj/Generated", "/obj/Trials/Fast", "/obj/Trials/Batches", "/obj/Memory/skills-batch")
 constant aloneEnv = " && set STRICT_SERVER=0&& \""
 constant servedEnv = " && set STRICT_SERVER=&& set STRICT_SLOT=refusal&& \""
+constant testObjTrialsFast = "test obj/Trials/Fast/Fast.strict unit"
+constant goNumber = "Go Number"
+constant number2GoIs = "(2).Go is 3"
+constant hasCountNumber = "has count Number"
+constant sameSameStrict = "Same/Same.strict"
+constant number = "	number"
+constant hasNumber = "has number"
+constant pkg = "Pkg"
+constant addedStrict = "/Added.strict"
+constant otherBConsumerStrict = "OtherB/Consumer.strict"
+constant testOtherBUnit = "test OtherB unit"
+constant renBAssemblyStrict = "RenB/Assembly.strict"
+constant valNumber = "Val Number"
+constant clashBSharedDep = "/ClashB/SharedDep.strict"
+constant clashAppMainStrict = "ClashApp/Main.strict"
 Run Number
 	CheckAll
 	0
@@ -45,88 +59,88 @@ CheckSpeed slow
 	CheckBatchUnitFast
 	Directory.Delete(Root)
 CheckSameSecond slow
-	File(sameFile).Write(("has number", "Go Number", "	Same(1).Go is 1", "	number"))
+	File(sameFile).Write((hasNumber, goNumber, "	Same(1).Go is 1", number))
 	Backdate(sameFile)
 	CheckCache.CopyTime(sameFile, Kept)
 	stamped = File(sameFile).Modified
-	PassBoth("Same/Same.strict")
-	File(sameFile).Write(("has number", "Go Number", "	Same(1).Go is 2", "	number"))
+	PassBoth(sameSameStrict)
+	File(sameFile).Write((hasNumber, goNumber, "	Same(1).Go is 2", number))
 	CheckCache.CopyTime(Kept, sameFile)
 	if File(sameFile).Modified is not stamped
 		return Error("SameSecondTimestampChanged")
-	FailBoth("Same/Same.strict", "1 tests failed", "SameSecondSource")
+	FailBoth(sameSameStrict, RunnerText.OneFailed, "SameSecondSource")
 CheckFolderChanges slow
-	File(pkgFolder + "/Helper.strict").Write(("has number", "Give Number", "	Helper(1).Give is 6", "	number + 5"))
-	File(pkgFolder + "/Entry.strict").Write(("has number", "Take Number", "	Entry(1).Take is 6", "	Helper(number).Give"))
-	PassBoth("Pkg")
-	File(pkgFolder + "/Added.strict").Write(("has number", "Bad Number", "	Added(1).Bad is 9", "	number"))
-	FailBoth("Pkg", "1 tests failed", "AddedInFolder")
-	File(pkgFolder + "/Added.strict").Delete
-	PassBoth("Pkg")
+	File(pkgFolder + "/Helper.strict").Write((hasNumber, "Give Number", "	Helper(1).Give is 6", "	number + 5"))
+	File(pkgFolder + "/Entry.strict").Write((hasNumber, "Take Number", "	Entry(1).Take is 6", "	Helper(number).Give"))
+	PassBoth(pkg)
+	File(pkgFolder + addedStrict).Write((hasNumber, "Bad Number", "	Added(1).Bad is 9", number))
+	FailBoth(pkg, RunnerText.OneFailed, "AddedInFolder")
+	File(pkgFolder + addedStrict).Delete
+	PassBoth(pkg)
 	File(pkgFolder + "/Helper.strict").Delete
-	FailBoth("Pkg", "Helper", "RemovedFromFolder")
+	FailBoth(pkg, "Helper", "RemovedFromFolder")
 CheckCrossDependency slow
-	File(deepFile).Write(("has number", "Deep Number", "	DeepSupply(0).Deep is 5", "	number + 5"))
-	File(supplyFile).Write(("has number", "Give Number", "	Supply(0).Give is 5", "	DeepSupply(number).Deep"))
-	File(consumerFile).Write(("has number", "Take Number", "	Consumer(0).Take is 5", "	Supply(number).Give"))
+	File(deepFile).Write((hasNumber, "Deep Number", "	DeepSupply(0).Deep is 5", "	number + 5"))
+	File(supplyFile).Write((hasNumber, "Give Number", "	Supply(0).Give is 5", "	DeepSupply(number).Deep"))
+	File(consumerFile).Write((hasNumber, "Take Number", "	Consumer(0).Take is 5", "	Supply(number).Give"))
 	Backdate(deepFile)
 	CheckCache.CopyTime(deepFile, Kept)
-	PassBoth("OtherB/Consumer.strict")
-	CheckTests.CheckPass(RunInRoot("test OtherB unit"), "All tests passed", "WarmOtherFolder")
-	File(deepFile).Write(("has number", "Deep Number", "	DeepSupply(0).Deep is 7", "	number + 7"))
+	PassBoth(otherBConsumerStrict)
+	CheckTests.CheckPass(RunInRoot(testOtherBUnit), RunnerText.AllPassed, "WarmOtherFolder")
+	File(deepFile).Write((hasNumber, "Deep Number", "	DeepSupply(0).Deep is 7", "	number + 7"))
 	CheckCache.CopyTime(Kept, deepFile)
-	FailBoth("OtherB/Consumer.strict", "1 tests failed", "CrossFolderEdited")
-	CheckTests.CheckFail(RunInRoot("test OtherB unit"), "1 tests failed", "CrossFolderServed")
+	FailBoth(otherBConsumerStrict, RunnerText.OneFailed, "CrossFolderEdited")
+	CheckTests.CheckFail(RunInRoot(testOtherBUnit), RunnerText.OneFailed, "CrossFolderServed")
 CheckRenamedType slow
-	File(OldPart).Write(("has number", "Val Number", "	OldPart(1).Val is 4", "	number + 3"))
-	File(assemblyFile).Write(("has number", "Build Number", "	Assembly(1).Build is 4", "	OldPart(number).Val"))
-	PassBoth("RenB/Assembly.strict")
+	File(OldPart).Write((hasNumber, valNumber, "	OldPart(1).Val is 4", "	number + 3"))
+	File(assemblyFile).Write((hasNumber, "Build Number", "	Assembly(1).Build is 4", "	OldPart(number).Val"))
+	PassBoth(renBAssemblyStrict)
 	File(OldPart).Rename(NewPart)
-	File(NewPart).Write(("has number", "Val Number", "	NewPart(1).Val is 4", "	number + 3"))
-	FailBoth("RenB/Assembly.strict", "OldPart", "TypeRenamed")
+	File(NewPart).Write((hasNumber, valNumber, "	NewPart(1).Val is 4", "	number + 3"))
+	FailBoth(renBAssemblyStrict, "OldPart", "TypeRenamed")
 CheckCrossClash slow
-	File(Root + "/ClashA/SharedDep.strict").Write(("has number", "Val Number", "	SharedDep(1).Val is 2", "	number + 1"))
-	File(clashMain).Write(("has number", "Use Number", "	Main(1).Use is 2", "	SharedDep(number).Val"))
-	PassBoth("ClashApp/Main.strict")
-	File(Root + "/ClashB/SharedDep.strict").Write(("has number", "Val Number", "	SharedDep(1).Val is 3", "	number + 2"))
-	Backdate(Root + "/ClashB/SharedDep.strict")
-	FailBoth("ClashApp/Main.strict", "AmbiguousType", "CrossFolderClash")
+	File(Root + "/ClashA/SharedDep.strict").Write((hasNumber, valNumber, "	SharedDep(1).Val is 2", "	number + 1"))
+	File(Root + "/ClashApp/Main.strict").Write((hasNumber, "Use Number", "	Main(1).Use is 2", "	SharedDep(number).Val"))
+	PassBoth(clashAppMainStrict)
+	File(Root + clashBSharedDep).Write((hasNumber, valNumber, "	SharedDep(1).Val is 3", "	number + 2"))
+	Backdate(Root + clashBSharedDep)
+	FailBoth(clashAppMainStrict, "AmbiguousType", "CrossFolderClash")
 CheckRepeatedFast slow
 	for Range(0, trialFolders)
 		Directory.Create(Root + "/obj/Trials/Cand" + value)
 	File(fastFile).Write(("Add(first Number, second Number) Number", "	Add(2, 3) is 5", "	first + second"))
 	PassBoth("obj/Trials/Fast/Fast.strict")
 	started = Process.Elapsed
-	CheckTests.CheckPass(RunInRoot("test obj/Trials/Fast/Fast.strict unit"), ", stored", "RepeatedServed")
-	CheckTests.CheckPass(RunInRoot("test obj/Trials/Fast/Fast.strict unit", aloneEnv), ", stored", "RepeatedCold")
+	CheckTests.CheckPass(RunInRoot(testObjTrialsFast), RunnerText.Stored, "RepeatedServed")
+	CheckTests.CheckPass(RunInRoot(testObjTrialsFast, aloneEnv), RunnerText.Stored, "RepeatedCold")
 	if Process.Elapsed - started > repeatLimit
 		return Error("RepeatedHitTooSlow: " + (Process.Elapsed - started).Round(3))
 CheckBatchFolderFast slow
 	File(batchDir + "/BinaryAddition.strict").Write(binarySkill)
 	for Range(1, batchSize)
 		name = "SkillItem" + value
-		lines = ("has first Number", "Go Number", "	" + name + "(2).Go is 3", "	first + 1")
-		File(batchDir + "/" + name + ".strict").Write(lines)
+		lines = ("has first Number", goNumber, "	" + name + number2GoIs, "	first + 1")
+		File(batchDir + "/" + name + RunnerText.StrictExtension).Write(lines)
 	started = Process.Elapsed
 	CheckTests.CheckPass(RunInRoot("check obj/Memory/skills-batch"), "Validation issues: 0", "BatchCheck")
 	if Process.Elapsed - started > batchCheckLimit
 		return Error("BatchFolderCheckTooSlow: " + (Process.Elapsed - started).Round(3))
 CheckSkillTrialsFast slow
 	for Range(0, trialFolders)
-		File(Root + "/obj/Generated/GenOld" + value + ".strict").Write(binarySkill)
-	CheckTests.CheckPass(RunSkillTrial(0), "All tests passed", "SkillWarmup")
+		File(Root + "/obj/Generated/GenOld" + value + RunnerText.StrictExtension).Write(binarySkill)
+	CheckTests.CheckPass(RunSkillTrial(0), RunnerText.AllPassed, "SkillWarmup")
 	started = Process.Elapsed
 	for Range(1, skillTrials)
-		CheckTests.CheckPass(RunSkillTrial(value), "All tests passed", "SkillTrial" + value)
+		CheckTests.CheckPass(RunSkillTrial(value), RunnerText.AllPassed, "SkillTrial" + value)
 	if Process.Elapsed - started > repeatLimit
 		return Error("SkillTrialsTooSlow: " + (Process.Elapsed - started).Round(3))
 RunSkillTrial(step Number) ProcessResult slow
 	skill = "SkillStep" + step
-	skillLines = ("has count Number", "Next Number", "	" + skill + "(1).Next is 2", "	count + 1")
-	File(Root + "/Memory/Skills/" + skill + ".strict").Write(skillLines)
+	skillLines = (hasCountNumber, "Next Number", "	" + skill + "(1).Next is 2", "	count + 1")
+	File(Root + "/Memory/Skills/" + skill + RunnerText.StrictExtension).Write(skillLines)
 	name = "FreshTrial" + step
-	lines = ("has count Number", "Go Number", "	" + name + "(2).Go is 3", "	" + skill + "(count).Next")
-	File(Root + "/obj/Generated/" + name + ".strict").Write(lines)
+	lines = (hasCountNumber, goNumber, "	" + name + number2GoIs, "	" + skill + "(count).Next")
+	File(Root + "/obj/Generated/" + name + RunnerText.StrictExtension).Write(lines)
 	RunInRoot("test obj/Generated/" + name + ".strict shown")
 CheckBatchUnitFast slow
 	WriteBatchFiles
@@ -135,7 +149,7 @@ CheckBatchUnitFast slow
 	if Process.Elapsed - started > batchUnitLimit
 		return Error("HealthyBatchUnitTooSlow: " + (Process.Elapsed - started).Round(3))
 	brokenStart = Process.Elapsed
-	CheckTests.CheckFail(RunInRoot("test " + BrokenBatch + " unit"), "EmptyLineIsNotAllowed", "BrokenBatchUnit")
+	CheckTests.CheckFail(RunInRoot(TestCommand(BrokenBatch).Unit), "EmptyLineIsNotAllowed", "BrokenBatchUnit")
 	if Process.Elapsed - brokenStart > batchUnitLimit
 		return Error("BrokenBatchUnitTooSlow: " + (Process.Elapsed - brokenStart).Round(3))
 WriteBatchFiles slow
@@ -149,12 +163,12 @@ WriteBatchFiles slow
 	File(Root + "/" + BrokenBatch).Write(lines + "" + "BadCand(count Number) Number" + "	missingName + count")
 PassBoth(target Text) slow
 	CheckTests.CheckPass(RunInRoot("test " + target + " unit", aloneEnv), "All tests passed", "VmCold:" + target)
-	CheckTests.CheckPass(RunInRoot("test " + target + " unit"), "All tests passed", "VmServed:" + target)
-	CheckTests.CheckPass(RunInRoot("test " + target + " unit native", aloneEnv), "", "Native:" + target)
+	CheckTests.CheckPass(RunInRoot(TestCommand(target).Unit), RunnerText.AllPassed, "VmServed:" + target)
+	CheckTests.CheckPass(RunInRoot(TestCommand(target).UnitNative, aloneEnv), "", "Native:" + target)
 FailBoth(target Text, expected Text, tag Text) slow
-	CheckTests.CheckFail(RunInRoot("test " + target + " unit", aloneEnv), expected, tag + "VmCold")
-	CheckTests.CheckFail(RunInRoot("test " + target + " unit"), expected, tag + "VmServed")
-	CheckTests.CheckFail(RunInRoot("test " + target + " unit native", aloneEnv), expected, tag + "Native")
+	CheckTests.CheckFail(RunInRoot(TestCommand(target).Unit, aloneEnv), expected, tag + "VmCold")
+	CheckTests.CheckFail(RunInRoot(TestCommand(target).Unit), expected, tag + "VmServed")
+	CheckTests.CheckFail(RunInRoot(TestCommand(target).UnitNative, aloneEnv), expected, tag + "Native")
 RunInRoot(arguments Text, env Text = servedEnv) ProcessResult slow
 	tool = TypeSource.Absolute(Process.Find(CheckTests.Tool).executable).Replace("/", "\\")
 	folder = TypeSource.Absolute(Root).Replace("/", "\\")

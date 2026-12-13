@@ -19,6 +19,12 @@ constant expectedTests = ("Test passed: A0(2, 3) is 5 in A0 at ", ":line 2 ", "T
 constant mutateReadLine = "	before = File(\"obj/TestBatch/shared.txt\").ReadText"
 constant mutateWriteLine = "	ignore(File(\"obj/TestBatch/shared.txt\").Write(\"mutated\"))"
 constant baseWriteLine = "	ignore(File(\"obj/TestBatch/BaseHelper.strict\").Write(\"Helper Number\\n\\t30\"))"
+constant testPassed = "Test passed:"
+constant baseHelperHelper = "	BaseHelper.Helper"
+constant colon = ":\n"
+constant goIs10 = "	Go is 10"
+constant goNumber = "Go Number"
+constant helperNumber = "Helper Number"
 Run Number
 	CheckAll
 	0
@@ -42,10 +48,10 @@ CheckSlowStop slow
 	File(slowFile).Write(slowHead + slowMore + spinLines + fastTail)
 	VerifySlow(CheckTests.Alone, "SlowAlone")
 	VerifySlow(Served, "SlowServed")
-	CheckTests.CheckFail(CheckTests.RunTests("test " + slowFile + " unit native", CheckTests.Alone), "Slow0(1)", "SlowNat")
+	CheckTests.CheckFail(CheckTests.RunTests(TestCommand(slowFile).UnitNative, CheckTests.Alone), "Slow0(1)", "SlowNat")
 VerifySlow(env Texts, tag Text) slow
 	started = Process.Elapsed
-	result = CheckTests.RunTests("test " + slowFile + " unit", env)
+	result = CheckTests.RunTests(TestCommand(slowFile).Unit, env)
 	elapsed = Process.Elapsed - started
 	VerifySlowOutput(result, tag)
 	if elapsed > slowBudget
@@ -58,8 +64,8 @@ VerifySlowOutput(result ProcessResult, tag Text) slow
 		return Error(tag + "RanRemainingSlowTests:\n" + result.Output)
 CheckFailStop slow
 	File(failFile).Write(failLines + fastTail)
-	VerifyFailStop(CheckTests.RunTests("test " + failFile + " unit", CheckTests.Alone), "FailAlone")
-	VerifyFailStop(CheckTests.RunTests("test " + failFile + " unit", Served), "FailServed")
+	VerifyFailStop(CheckTests.RunTests(TestCommand(failFile).Unit, CheckTests.Alone), "FailAlone")
+	VerifyFailStop(CheckTests.RunTests(TestCommand(failFile).Unit, Served), "FailServed")
 VerifyFailStop(result ProcessResult, tag Text) slow
 	CheckTests.CheckFail(result, "Test failed: Fail0(1) is 2 in Fail0 at ", tag + "First")
 	CheckTests.CheckFail(result, "1 tests failed in ", tag + "Summary")
@@ -71,15 +77,15 @@ CheckWarmBatch slow
 	one = Root + "/BatchOne.strict"
 	two = Root + "/BatchTwo.strict"
 	three = Root + "/BatchThree.strict"
-	File(helper).Write(("Helper Number", "	10"))
-	File(one).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + one + " unit", Served), "All tests passed", "WarmOne")
+	File(helper).Write((helperNumber, "	10"))
+	File(one).Write((goNumber, goIs10, baseHelperHelper))
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(one).Unit, Served), RunnerText.AllPassed, "WarmOne")
 	File(one).Delete
-	File(two).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + two + " unit", Served), "All tests passed", "WarmTwo")
-	File(helper).Write(("Helper Number", "	20"))
-	File(three).Write(("Go Number", "	Go is 10", "	BaseHelper.Helper"))
-	CheckTests.CheckFail(CheckTests.RunTests("test " + three + " unit", Served), "1 tests failed", "WarmRefuse")
+	File(two).Write((goNumber, goIs10, baseHelperHelper))
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(two).Unit, Served), RunnerText.AllPassed, "WarmTwo")
+	File(helper).Write((helperNumber, "	20"))
+	File(three).Write((goNumber, goIs10, baseHelperHelper))
+	CheckTests.CheckFail(CheckTests.RunTests(TestCommand(three).Unit, Served), RunnerText.OneFailed, "WarmRefuse")
 CheckRefusals slow
 	CheckWarmBatch
 	CheckImpureRefuse
@@ -90,40 +96,40 @@ CheckImpureRefuse slow
 	randFile = Root + "/BatchRandom.strict"
 	File(state).Write("10")
 	File(impure).Write(("ReadState Text", "	ReadState is \"10\"", "	File(\"obj/TestBatch/state.txt\").ReadText"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + impure + " unit", Served), "Test passed:", "Impure1")
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(impure).Unit, Served), testPassed, "Impure1")
 	File(state).Write("20")
-	CheckTests.CheckFail(CheckTests.RunTests("test " + impure + " unit", Served), "1 tests failed", "ImpureRefuse")
+	CheckTests.CheckFail(CheckTests.RunTests(TestCommand(impure).Unit, Served), RunnerText.OneFailed, "ImpureRefuse")
 	File(randFile).Write(("Roll Number", "	Roll < 100", "	100.Random"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + randFile + " unit", Served), "Test passed:", "Rand1")
-	CheckTests.CheckPass(CheckTests.RunTests("test " + randFile + " unit", Served), "Test passed:", "Rand2")
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(randFile).Unit, Served), testPassed, "Rand1")
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(randFile).Unit, Served), testPassed, "Rand2")
 CheckSharedMutation slow
 	shared = Root + "/shared.txt"
 	mutator = Root + "/BatchMutate.strict"
 	reader = Root + "/BatchRead.strict"
 	File(shared).Write("initial")
 	File(mutator).Write(("Step Text", "	Step is \"initial\"", mutateReadLine, mutateWriteLine, "	before"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + mutator + " unit", Served), "Test passed:", "Mutate1")
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(mutator).Unit, Served), testPassed, "Mutate1")
 	File(reader).Write(("ReadShared Text", "	ReadShared is \"mutated\"", "	File(\"obj/TestBatch/shared.txt\").ReadText"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + reader + " unit", Served), "Test passed:", "MutateRead")
-	CheckTests.CheckFail(CheckTests.RunTests("test " + mutator + " unit", Served), "1 tests failed", "MutateRefuse")
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(reader).Unit, Served), testPassed, "MutateRead")
+	CheckTests.CheckFail(CheckTests.RunTests(TestCommand(mutator).Unit, Served), RunnerText.OneFailed, "MutateRefuse")
 	mutBase = Root + "/BatchMutateBase.strict"
 	readBase = Root + "/BatchReadBase.strict"
 	File(mutBase).Write(("UpdateBase Number", "	UpdateBase is 1", baseWriteLine, "	1"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + mutBase + " unit", Served), "Test passed:", "MutBase")
-	File(readBase).Write(("CheckBase Number", "	CheckBase is 30", "	BaseHelper.Helper"))
-	CheckTests.CheckPass(CheckTests.RunTests("test " + readBase + " unit", Served), "Test passed:", "ReadBase")
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(mutBase).Unit, Served), testPassed, "MutBase")
+	File(readBase).Write(("CheckBase Number", "	CheckBase is 30", baseHelperHelper))
+	CheckTests.CheckPass(CheckTests.RunTests(TestCommand(readBase).Unit, Served), testPassed, "ReadBase")
 CheckMixedBatch slow
 	File(mixedFile).Write(mixedHead + mixedMid + mixedTail)
-	VerifyMixed(CheckTests.RunTests("test " + mixedFile + " unit", CheckTests.Alone), "MixedAlone")
-	VerifyMixed(CheckTests.RunTests("test " + mixedFile + " unit", Served), "MixedServed")
-	VerifyMixed(CheckTests.RunTests("test " + mixedFile + " unit native", CheckTests.Alone), "MixedNative")
+	VerifyMixed(CheckTests.RunTests(TestCommand(mixedFile).Unit, CheckTests.Alone), "MixedAlone")
+	VerifyMixed(CheckTests.RunTests(TestCommand(mixedFile).Unit, Served), "MixedServed")
+	VerifyMixed(CheckTests.RunTests(TestCommand(mixedFile).UnitNative, CheckTests.Alone), "MixedNative")
 VerifyMixed(result ProcessResult, tag Text) slow
 	combined = result.Output + result.error
 	if result.exitCode is 0 or File(binaryPath).Exists
 		return Error(tag + "ShouldFailUncached: exit=" + result.exitCode + "\n" + combined)
 	for expectedErrors
 		if combined.Split(value).Length is not 2
-			return Error(tag + "MissingOrDuplicateError " + value + ":\n" + combined)
+			return Error(tag + "MissingOrDuplicateError " + value + colon + combined)
 	for expectedTests
 		if value is not in combined
-			return Error(tag + "MissingTestVerdict " + value + ":\n" + combined)
+			return Error(tag + "MissingTestVerdict " + value + colon + combined)

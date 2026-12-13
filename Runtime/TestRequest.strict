@@ -2,52 +2,59 @@ has rest Texts
 constant Seeded = TestRequest(("Compiler/Seed.strict", ".", "unit"))
 constant Shown = TestRequest(("a.strict", ".", "shown"))
 constant Flags = ("native", "lines", "values", "trace", "profile", "sampled", "--no-recursive", "mutations", "full", "shown", "fail-fast")
+constant native = "native"
+constant candidates = "candidates:"
+constant files = "files:"
+constant rounds = "rounds:"
+constant unit = "unit"
+constant failFast = "fail-fast"
+constant mutations = "mutations"
 Options Texts
-	TestRequest(("A.strict", ".")).Options.Length is 0 and TestRequest(("A.strict", ".", "unit")).Options is ("unit")
+	TestRequest(("A.strict", ".")).Options.Length is 0 and TestRequest(("A.strict", ".", unit)).Options is (unit)
 	rest.Length > 2 then rest.Slice(2, rest.Length - 2) else List(Text)
 Option Text
 	TestRequest(("a.strict", ".", "profile")).Option is "profile"
-	TestRequest(("a.strict", ".", "mutations")).Option is ""
+	TestRequest(("a.strict", ".", mutations)).Option is ""
 	for Options
-		if value is in ("native", "lines", "values", "trace", "profile", "sampled", "-")
+		if value is in (native, "lines", "values", "trace", "profile", "sampled", "-")
 			return value
 	""
 Selection Text
-	TestRequest((".", ".", "native", "--no-recursive")).Selection is "*"
-	TestRequest(("a.strict", ".", "unit")).Selection is ""
-	TestRequest(("a.strict", ".", "unit", "fail-fast")).Selection is TestCodegen.Fast
-	TestRequest(("a.strict", ".", "mutations")).Selection is "*"
+	TestRequest((".", ".", native, "--no-recursive")).Selection is "*"
+	TestRequest(("a.strict", ".", unit)).Selection is ""
+	TestRequest(("a.strict", ".", unit, failFast)).Selection is TestCodegen.Fast
+	TestRequest(("a.strict", ".", mutations)).Selection is "*"
 	TestRequest(("a.strict", ".", "Merged")).Selection is "Merged"
 	TestRequest(("a.strict", ".", "shown")).Selection is "*"
 	TestRequest(("a.strict", ".", "candidates:b.txt")).Selection is "*"
-	TestRequest(("Math", ".", "native")).Selection is "*"
-	if "fail-fast" is in Options
+	TestRequest(("Math", ".", native)).Selection is "*"
+	if failFast is in Options
 		return TestCodegen.Fast
-	if Directory.Exists(rest(0)) and "native" is not in Options or IsWhole
+	if Directory.Exists(rest(0)) and native is not in Options or IsWhole
 		return IsWhole and IsInternal then TestCodegen.Unmarked else ""
 	for Options
 		if IsFlag(value) is false
 			return value
 	"*"
 Methods Texts
-	TestRequest(("a.strict", ".", "unit", "rounds:1/4", "Area")).Methods is ("Area")
+	TestRequest(("a.strict", ".", unit, "rounds:1/4", "Area")).Methods is ("Area")
 	TestRequest(("a.strict", ".", "-")).Methods.Length is 0
 	for Options
-		if IsFlag(value) is false and value is not in ("unit", "-")
+		if IsFlag(value) is false and value is not in (unit, "-")
 			value
 Part Text
-	TestRequest(("a.strict", ".", "unit", "rounds:1/4")).Part is "1/4"
+	TestRequest(("a.strict", ".", unit, "rounds:1/4")).Part is "1/4"
 	TestRequest(List(Text) + "a.strict").Part is ""
-	Strip("rounds:")
+	Strip(rounds)
 Candidates Text
 	TestRequest(("a.strict", ".", "candidates:b.txt")).Candidates is "b.txt"
-	Strip("candidates:")
+	Strip(candidates)
 Listed Text
-	TestRequest(("Math", ".", "unit", "files:Math/obj/Tests.part0.txt")).Listed is "Math/obj/Tests.part0.txt"
+	TestRequest(("Math", ".", unit, "files:Math/obj/Tests.part0.txt")).Listed is "Math/obj/Tests.part0.txt"
 	Shown.Listed is ""
-	Strip("files:")
+	Strip(files)
 Strip(prefix Text) Text
-	Shown.Strip("rounds:") is ""
+	Shown.Strip(rounds) is ""
 	for Options
 		if value.StartsWith(prefix)
 			return value.Substring(prefix.Length)
@@ -55,47 +62,47 @@ Strip(prefix Text) Text
 IsFlag(option Text) Boolean
 	Shown.IsFlag("shown") and Shown.IsFlag("rounds:1/4") and Shown.IsFlag("candidates:b.txt")
 	Shown.IsFlag("files:a.txt") and Shown.IsFlag("Area") is false
-	option is in Flags or option.StartsWith("rounds:") or option.StartsWith("candidates:") or option.StartsWith("files:")
+	option is in Flags or option.StartsWith(rounds) or option.StartsWith(candidates) or option.StartsWith(files)
 IsFull Boolean
 	TestRequest(("Math", ".", "full")).IsFull
-	TestRequest(("Math", ".", "mutations")).IsFull and TestRequest(("Math", ".", "unit", "mutations")).IsFull is false
+	TestRequest(("Math", ".", mutations)).IsFull and TestRequest(("Math", ".", unit, mutations)).IsFull is false
 	TestRequest(List(Text) + "Math").IsFull is false
-	"full" is in Options or "mutations" is in Options and "unit" is not in Options
+	"full" is in Options or mutations is in Options and unit is not in Options
 IsRecursive Boolean
 	TestRequest(("a.strict", ".", "--no-recursive")).IsRecursive is false
 	TestRequest(List(Text) + "a.strict").IsRecursive
 	"--no-recursive" is not in Options
 IsMutating Boolean
-	TestRequest(("a.strict", ".", "mutations")).IsMutating
+	TestRequest(("a.strict", ".", mutations)).IsMutating
 	TestRequest(List(Text) + "a.strict").IsMutating
-	TestRequest(("a.strict", ".", "unit")).IsMutating is false
+	TestRequest(("a.strict", ".", unit)).IsMutating is false
 	TestRequest(("a.strict", ".", "shown")).IsMutating is false
 	TestRequest(("a.strict", ".", "candidates:b.txt")).IsMutating is false
-	TestRequest(("a.strict", ".", "fail-fast")).IsMutating is false
-	TestRequest(("a.strict", ".", "unit", "mutations")).IsMutating
-	isFlagged = "shown" is not in Options and "fail-fast" is not in Options and Candidates is ""
-	"mutations" is in Options or "unit" is not in Options and isFlagged
+	TestRequest(("a.strict", ".", failFast)).IsMutating is false
+	TestRequest(("a.strict", ".", unit, mutations)).IsMutating
+	isFlagged = "shown" is not in Options and failFast is not in Options and Candidates is ""
+	mutations is in Options or unit is not in Options and isFlagged
 IsWhole Boolean
-	TestRequest(("a.strict", ".", "mutations")).IsWhole is false
-	TestRequest(("a.strict", ".", "unit")).IsWhole
+	TestRequest(("a.strict", ".", mutations)).IsWhole is false
+	TestRequest(("a.strict", ".", unit)).IsWhole
 	TestRequest(List(Text) + "a.strict").IsWhole is false
 	TestRequest(("a.strict", ".", "-")).IsWhole
-	"unit" is in Options or "-" is in Options
+	unit is in Options or "-" is in Options
 Message Text
-	TestRequest(("a.strict", ".", "mutations")).Message is ""
-	TestRequest((".", ".", "native", "--no-recursive")).Message is ""
+	TestRequest(("a.strict", ".", mutations)).Message is ""
+	TestRequest((".", ".", native, "--no-recursive")).Message is ""
 	methods = Methods
 	if methods.Length > 1
 		return "Only one test file or method can be selected"
 	if methods.Length is 0
 		return ""
-	if Directory.Exists(rest(0)) or "unit" is in Options
+	if Directory.Exists(rest(0)) or unit is in Options
 		return "A functional test method requires one explicit file"
 	names = TypeShape(Fusion.Read(rest(0))).MethodScope.names
 	methods.First is in names then "" else "MethodNotFound: " + methods.First + " in " + rest(0)
 IsInternal Boolean
 	Seeded.IsInternal and Seeded.Selection is TestCodegen.Unmarked
-	(TestRequest(("Number.strict", ".", "unit")).IsInternal or TestRequest(("Compiler", ".", "unit")).IsInternal) is false
+	(TestRequest(("Number.strict", ".", unit)).IsInternal or TestRequest(("Compiler", ".", unit)).IsInternal) is false
 	name = FileCompiler.FullName(FileCompiler.Normalize(rest(0)), rest(1))
 	Directory.Exists(rest(0)) is false and TypeSource.IsInternal(name)
 Executing(known Dictionary(Text, TypeEntry), kept InferenceCache, seeds = List(TypeEntry), signs = List(Text)) Execute
