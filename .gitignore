@@ -195,7 +195,6 @@ NeuralNetworks/lfm2/
 !NeuralNetworks/tinyqwen35basis.gguf
 *.ios.a
 *.simulator.a
-/Compiler/output
 /Examples/CacheProbe
 /Examples/BuildCheck69w0auym
 *.py
