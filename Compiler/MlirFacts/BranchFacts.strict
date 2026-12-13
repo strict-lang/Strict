@@ -1,6 +1,7 @@
 has function EmitFunction
 has position Number
 constant Copy = BranchFacts(KernelSamples.Copying, 0)
+constant bbText = "^bb"
 Branch(entry InstructionEntry) Texts
 	Copy.Branch(InstructionEntry.Return(0)).First is Copy.function.Unsupport("instruction kind " + InstructionType.Return)
 	Copy.Branch(InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1)).Last is "    cf.cond_br %t0, ^bb1, ^bb3"
@@ -9,8 +10,8 @@ Branch(entry InstructionEntry) Texts
 		return List(Text)
 	if entry.kind is not in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
 		return List(Text) + function.Unsupport("instruction kind " + entry.kind)
-	target = "^bb" + JumpEnd(PayloadDecoder(entry).SevenBit(0))
-	next = "^bb" + (position + 1)
+	target = bbText + JumpEnd(PayloadDecoder(entry).SevenBit(0))
+	next = bbText + (position + 1)
 	branches = entry.kind is InstructionType.JumpToIdIfTrue then target + ", " + next else next + ", " + target
 	flag = Temps(position).Temp("")
 	("    " + flag + " = llvm.load %flag : !llvm.ptr -> i1", "    cf.cond_br " + flag + ", " + branches)

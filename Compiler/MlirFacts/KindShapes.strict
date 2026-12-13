@@ -5,6 +5,8 @@ constant Key = "flat "
 constant Known = EmitFunction(EmitFunction.Counter, typeIndex = Dictionary((Key + "Strict/Math/Tripling", 0)))
 constant Unflat = MemberEntry("", "Strict/Number", List(InstructionEntry), false)
 constant Accessors = ("X", "Y", "Z", "W", "Length", "Count")
+constant listNumber = "List(Number)"
+constant numbers = "Numbers"
 IsCoupled(kind Text) Boolean
 	KindShapes(PairCouples.Sample.function).IsCoupled("Sizing")
 	KindShapes(PairCouples.Sample.function).IsCoupled("Strict/Math/Sizing")
@@ -43,7 +45,7 @@ Count(kind Text) Number
 	type = function.TypeOf(kind, true)
 	member = Flat(type)
 	isListed = member.typeName.EndsWith("s") or member.typeName.EndsWith(")")
-	if isListed is false or TypeEntry.ShortName(member.typeName) is not in ("List(Number)", "Numbers")
+	if isListed is false or TypeEntry.ShortName(member.typeName) is not in (listNumber, numbers)
 		return 0
 	count = member.Count
 	count >= 3 and count <= maximumCount and IsSupported(type, member.Name) then count else 0
@@ -121,7 +123,7 @@ IsPairListed(kind Text) Boolean
 	KindShapes(PairSlots.Sample.function).IsPairListed("Strict/Math/Pairing")
 	KindShapes(PairSlots.Sample.function).IsPairListed("Number") is false
 	member = Flat(function.TypeOf(kind, true))
-	member.Count is not 2 then false else TypeEntry.ShortName(member.typeName) is in ("List(Number)", "Numbers")
+	member.Count is not 2 then false else TypeEntry.ShortName(member.typeName) is in (listNumber, numbers)
 IsPacked(kind Text) Boolean
 	KindShapes(KernelSamples.Lanes).IsPacked("Rgb")
 	KindShapes(KernelSamples.Lanes).IsPacked("Strict/Rgb")

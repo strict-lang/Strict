@@ -60,16 +60,16 @@ Variant Text
 Parameters Texts
 	ForeignCall.Adder.Symbol is "Adder_Add_foreign"
 	EmitFunction(Counter, method = MethodEntry(ForeignCall.Add, Name = "to")).Symbol is "Counter_to_2_Number"
-	Counter.Parameters is ("value")
+	Counter.Parameters is (Implicit.Value)
 	EmitFunction(Counter, method = MethodEntry(Counter.method, Name = "to", declaredType = "B(A)")).Symbol.EndsWith("B_A_")
 	mutable names = List(Mutable(Text))
-	names.Add("value")
+	names.Add(Implicit.Value)
 	for method.parameters
 		names.Add(value.Name)
 	names
 VariableNames Texts
-	Counter.VariableNames is ("index", "value")
-	((((("index", "value") + Parameters) + Traits(types).StoredNames(type)) + Named).Unique - "#this") - ""
+	Counter.VariableNames is ("index", Implicit.Value)
+	((((("index", Implicit.Value) + Parameters) + Traits(types).StoredNames(type)) + Named).Unique - "#this") - ""
 Named Texts
 	"    %q_input = llvm.load %v_input : !llvm.ptr -> f64" is in EmitBody(Groups.Norming.function).Entry
 	"  ^stackChecked:" is not in EmitBody(EmitFunction(Groups.Norming.function, body = BodyEmitter(false))).Entry
@@ -109,12 +109,12 @@ Load(target Text, slot Text) Text
 	EmitFunction(Counter, method = StepFacts.Doubled).Named(4) is ""
 	EmitFunction(Counter, method = StepFacts.Doubled).Named(5) is "forResult"
 	EmitFunction(Counter, method = FilterEmit.Kept).Named(0) is "forResult"
-	ForeignCall.Adder.Parameters is ("value", "left", "right")
-	EmitFunction(Counter, method = StepFacts.Doubled).VariableNames is ("index", "value", "numbers", "forResult")
-	Instances.Looping.VariableNames is ("index", "value", "width")
+	ForeignCall.Adder.Parameters is (Implicit.Value, "left", "right")
+	EmitFunction(Counter, method = StepFacts.Doubled).VariableNames is ("index", Implicit.Value, "numbers", "forResult")
+	Instances.Looping.VariableNames is ("index", Implicit.Value, "width")
 	Counter.Load("%a", "%r0") is "    %a = llvm.load %r0 : !llvm.ptr -> f64"
 	EmitFunction(Counter, Float = "f32").Load("%a", "%r0") is "    %a = llvm.load %r0 : !llvm.ptr -> f32"
-	"    " + target + " = llvm.load " + slot + " : !llvm.ptr -> " + Float
+	IrText.Indent + target + " = llvm.load " + slot + " : !llvm.ptr -> " + Float
 Store(stored Text, slot Text) Text
 	EmitBody(Counter).Entry(3) is "    llvm.store %p0, %v_value : f64, !llvm.ptr"
 	EmitFunction(Counter, Float = "f32").Store("%a", "%b") is "    llvm.store %a, %b : f32, !llvm.ptr"
@@ -144,7 +144,7 @@ Slot(name Text) Texts
 	"  ^bb2:" is in EmitBody(EmitLines.Jumped).Body
 	EmitBody(EmitFunction(Counter, method = ForeignCall.Doubles)).Body is ("    return %zero : f64")
 	Counter.Slot("%r0").Length is 2
-	("    " + name + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", Store("%zero", name))
+	(IrText.Indent + name + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr", Store("%zero", name))
 Label(position Number) Texts
 	Counter.Label(0).Length is 0
 	EmitLoops.Returned.Label(2).Length is 0

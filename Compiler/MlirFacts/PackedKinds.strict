@@ -1,11 +1,17 @@
 has function EmitFunction
 has position Number
+constant listNumber = "List(Number)"
+constant numbers = "Numbers"
+constant strictList = "Strict/List("
+constant count = "Count"
+constant length = "Length"
+constant code = "Code"
 Kind(written Text) Text
-	PackedKinds(PackValues.Listing.function, 0).Kind("Pairing") is "List(Number)"
+	PackedKinds(PackValues.Listing.function, 0).Kind("Pairing") is listNumber
 	PackedKinds(PackValues.Listing.function, 0).Kind("Number") is "Number"
 	reuse = LoadReuse(function.method.instructions)
 	register = reuse.Write(function.method.instructions(position))
-	if register < 0 or written is not in ("List(Number)", "Numbers") and IsPacked(written) is false
+	if register < 0 or written is not in (listNumber, numbers) and IsPacked(written) is false
 		return written
 	for Range(position + 1, function.method.instructions.Length)
 		reader = function.method.instructions(value)
@@ -19,7 +25,7 @@ Expect(reader InstructionEntry, register Number, written Text) Text
 		return PayloadDecoder(reader).Text(2) is "from" then "" else Argument(PayloadDecoder(reader), register, written)
 	isArithmetic = reader.kind > InstructionType.StoreSeparator and reader.kind < InstructionType.ArithmeticSeparator
 	isListed = isArithmetic or reader.kind is InstructionType.LoopBegin
-	declared = reader.kind is InstructionType.Return then function.method.returnType else "List(Number)"
+	declared = reader.kind is InstructionType.Return then function.method.returnType else listNumber
 	isListed or reader.kind is InstructionType.Return then Convert(written, declared) else ""
 Argument(decoder PayloadDecoder, register Number, written Text) Text
 	PackedKinds(PackValues.Listing.function, 0).Argument(PayloadDecoder(PackValues.Twice), 0, "Pairing") is ""
@@ -35,16 +41,16 @@ Convert(written Text, declared Text) Text
 	PackedKinds(PackValues.Listing.function, 0).Convert("Text", "Strict/List(Number)") is ""
 	target = TypeEntry.ShortName(declared)
 	if IsPacked(written)
-		return Layout(function).Represent(target).StartsWith("List(") then "List(Number)" else ""
-	written is in ("List(Number)", "Numbers") and IsPacked(target) then target else ""
+		return Layout(function).Represent(target).StartsWith("List(") then listNumber else ""
+	written is in (listNumber, numbers) and IsPacked(target) then target else ""
 IsPair(kind Text) Boolean
 	PackedKinds(PackValues.Listing.function, 0).IsPair("Pairing")
-	PackedKinds(PackValues.Listing.function, 0).IsPair("List(Number)") is false
+	PackedKinds(PackValues.Listing.function, 0).IsPair(listNumber) is false
 	Instantiation.IsBaseName(kind) is false and KindShapes(function).IsPairListed(kind)
 IsPacked(kind Text) Boolean
 	PackedKinds(PackValues.Halved.function, 0).IsPacked("Halving")
 	PackedKinds(PackValues.Listing.function, 0).IsPacked("Pairing")
-	PackedKinds(PackValues.Listing.function, 0).IsPacked("List(Number)") is false
+	PackedKinds(PackValues.Listing.function, 0).IsPacked(listNumber) is false
 	IsPair(kind) or KindShapes(function).Count(kind) > 0
 PairHelper(entry InstructionEntry, owner Text, name Text) Text
 	PackedKinds(PairSlots.Sample.function, 0).PairHelper(PairSlots.Reading, "Number", "X") is ""
@@ -52,14 +58,14 @@ PairHelper(entry InstructionEntry, owner Text, name Text) Text
 		return FlatHelper(entry, owner, name)
 	if name is "Atan"
 		return "strict_two_atan"
-	isList = entry.texts.First.StartsWith("Strict/List(")
-	if isList and name is in ("Length", "Count")
+	isList = entry.texts.First.StartsWith(strictList)
+	if isList and name is in (length, count)
 		return "strict_two_length"
 	isList and name is in ("X", "Y") then "strict_two_" + name.Lower else ""
 FlatHelper(entry InstructionEntry, owner Text, name Text) Text
 	PackedKinds(FlatSlots.Sample.function, 0).FlatHelper(FlatSlots.Reading, "Tripling", "Z") is "strict_flat_z"
-	if KindShapes(function).Count(owner) is 0 or entry.texts.First.StartsWith("Strict/List(") is false
+	if KindShapes(function).Count(owner) is 0 or entry.texts.First.StartsWith(strictList) is false
 		return ""
-	if name is in ("Length", "Count", "Code")
-		return name is "Code" then "strict_flat_text" else "strict_flat_length"
+	if name is in (length, count, code)
+		return name is code then "strict_flat_text" else "strict_flat_length"
 	name is in ("X", "Y", "Z", "W") then "strict_flat_" + name.Lower else ""

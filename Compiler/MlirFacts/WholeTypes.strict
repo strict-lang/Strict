@@ -23,6 +23,9 @@ constant Shadowed = WholeTypes(
 constant Reused = WholeTypes(EmitFunction(KernelSamples.Called.types, KernelSamples.Halves, MethodEntry("Run", List(MemberEntry), "Strict/Number", KernelSamples.Calls.Slice(0, 4) + divisionReturned)))
 constant halfStored = Shadowed.function.method.instructions.Slice(0, 5) + MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 0.5), "half") + InstructionEntry.Return(2)
 constant Divided = WholeTypes(EmitFunction(Shadowed.function, method = MethodEntry(Shadowed.function.method, instructions = halfStored)))
+constant length = "Length"
+constant floor = "Floor"
+constant validated = "Validated"
 Part(number Number) Text
 	Halving.Natural(0, "iiii", "iif", "") is "f"
 	Divided.Initial is "----|-i-|"
@@ -142,8 +145,8 @@ Call(entry InstructionEntry) Text
 	if entry.kind is InstructionType.FieldLoad
 		return WholeInstance(function).MemberKind(entry.texts(1), entry.texts(0))
 	decoder = PayloadDecoder(entry)
-	isFloor = decoder.Text(1) is "Strict/Number" and decoder.Text(2) is "Floor"
-	if isFloor or decoder.Text(2) is in ("Length", "Validated", "from")
+	isFloor = decoder.Text(1) is "Strict/Number" and decoder.Text(2) is floor
+	if isFloor or decoder.Text(2) is in (length, validated, Implicit.From)
 		return "i"
 	type = function.TypeOf(decoder.Text(1))
 	WholeTypes(EmitFunction(function.types, type, decoder.Callee(type), typeIndex = function.typeIndex)).Returned
@@ -151,7 +154,7 @@ Length(at Number) Text
 	WholeTypes(WholeChild.Brightening.function).Length(4) is "pixels"
 	Halving.Length(3) is ""
 	entry = function.method.instructions(at)
-	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Text(2) is not "Length"
+	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Text(2) is not length
 		return ""
 	instance = entry.payload(LoadReuse(function.method.instructions).InvokeReads(entry).Last)
 	writer = LoadReuse(function.method.instructions).Writer(instance, at, -1)
@@ -183,7 +186,7 @@ Check(entry InstructionEntry) Numbers
 		return List(Number) + entry.payload(1)
 	if entry.kind is InstructionType.LoopBegin
 		return entry.payload(1) is 1 then (entry.payload(0), entry.payload(2)) else List(Number)
-	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Text(2) is in ("Floor", "from", "Validated")
+	if entry.kind is not InstructionType.Invoke or PayloadDecoder(entry).Text(2) is in (floor, Implicit.From, validated)
 		return List(Number)
 	for LoadReuse(function.method.instructions).InvokeReads(entry)
 		entry.payload(value)

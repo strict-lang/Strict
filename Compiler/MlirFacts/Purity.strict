@@ -68,6 +68,9 @@ constant dirReads = ("from", "Files", "Directories", "Exists", "Current", "ReadM
 constant loggedHost = EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First)
 constant Wide = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Degrees_Made_0", 2)))
 constant safeHost = EmitFunction(Doubling.function, safeCalls = Dictionary(("Hosting_Log_0", 1)))
+constant forResult = "forResult"
+constant file = "File"
+constant testBudget = "TestBudget"
 IsGateway Boolean
 	Purity(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), 0).IsGateway
 	Purity(EmitFunction(List(TypeEntry) + Gate, Gate, Gate.methods.First), 0).IsGateway
@@ -100,7 +103,7 @@ IsCollected(at Number) Boolean
 			open = open + 1
 		if kind is InstructionType.JumpEnd
 			open = open - 1
-	open is 0 and function.method.instructions(at).texts(0) is "forResult"
+	open is 0 and function.method.instructions(at).texts(0) is forResult
 IsPlain(inspected EmitFunction, at Number, depth Number) Boolean
 	Doubling.IsPlain(Doubling.function, 3, 0)
 	Doubling.IsPlain(GpuKernel.Doubling.function, 2, 1)
@@ -115,11 +118,11 @@ IsPlain(inspected EmitFunction, at Number, depth Number) Boolean
 		return kind is not InstructionType.Set and (isParallel is false or kind is not InstructionType.Print)
 	depth > 0 or StepEntry(inspected, at).IsCollecting is false
 IsOwned(inspected EmitFunction, entry InstructionEntry) Boolean
-	Doubling.IsOwned(Doubling.function, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"))
+	Doubling.IsOwned(Doubling.function, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, forResult))
 	Doubling.IsOwned(Doubling.function, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "numbers")) is false
 	Doubling.IsOwned(Doubling.function, InstructionEntry.Return(0)) is false
 	Doubling.IsOwned(ForeignCall.Counting, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "handle")) is false
-	Doubling.IsOwned(ForeignCall.Counting, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"))
+	Doubling.IsOwned(ForeignCall.Counting, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, forResult))
 	if entry.texts.Length is 0 or entry.texts(0) is in inspected.Parameters
 		return false
 	for inspected.type.members
@@ -149,9 +152,9 @@ IsWritable(name Text) Boolean
 	Doubling.IsSafe(Doubling.function, 2, 1) and Doubling.IsSafe(Doubling.function, 2, 0) is false
 	Doubling.IsSafe(TextOps.Joined, 3, 1)
 	Doubling.IsLocal(InstructionEntry.Return(0))
-	Clamping.IsLocal(MethodCodegen.StoreConstant(InstructionEntry.Print("conditional0"), "forResult")) is false
+	Clamping.IsLocal(MethodCodegen.StoreConstant(InstructionEntry.Print("conditional0"), forResult)) is false
 	Doubling.IsIntrinsic(Doubling.function, 4) is false
-	isOwn = name is "forResult" or name is allowed
+	isOwn = name is forResult or name is allowed
 	isOwn or IsLocal(InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, name))
 IsPureCall(inspected EmitFunction, at Number, depth Number) Boolean
 	Doubling.IsPureCall(Doubling.function, 4, 0)
@@ -189,21 +192,21 @@ AreLocal(callees List(EmitFunction)) Boolean
 			return false
 	true
 IsExternalSafe(kind Text, method Text) Boolean
-	Doubling.IsExternalSafe("File", "ReadLines") and Doubling.IsExternalSafe("TestBudget", "Entered")
-	Doubling.IsExternalSafe("File", "from") and Doubling.IsExternalSafe("Number", "Random") is false
-	Purity(Doubling.function, 2, true).IsExternalSafe("File", "ReadLines")
-	Purity(Doubling.function, 2, true).IsExternalSafe("File", "Write") is false
+	Doubling.IsExternalSafe(file, "ReadLines") and Doubling.IsExternalSafe(testBudget, "Entered")
+	Doubling.IsExternalSafe(file, "from") and Doubling.IsExternalSafe("Number", "Random") is false
+	Purity(Doubling.function, 2, true).IsExternalSafe(file, "ReadLines")
+	Purity(Doubling.function, 2, true).IsExternalSafe(file, "Write") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Socket", "Connect") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Logger", "Log") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Memo", "Keep")
 	if method is "Random" or isParallel and kind is in ("Logger", "Socket", "Http")
 		return false
-	if kind is "File" or kind is "Directory"
-		return kind is "File" then method is in fileReads else method is in dirReads
-	if kind is in ("Process", "TestBudget")
+	if kind is file or kind is "Directory"
+		return kind is file then method is in fileReads else method is in dirReads
+	if kind is in ("Process", testBudget)
 		return method is in processReads
 	if kind is in Hosted.Kinds then kind + "." + method is in HostedMethods.Methods else false
-		return kind is in ("Number", "Degrees", "Ratio", "Vector2", "ConstantCache", "TestBudget", "Memo")
+		return kind is in ("Number", "Degrees", "Ratio", "Vector2", "ConstantCache", testBudget, "Memo")
 	kind is not in ("Library", "TextReader", "TextWriter", "BytesReader", "BytesWriter", "GpuMemory")
 IsIntrinsic(inspected EmitFunction, at Number) Boolean
 	Doubling.IsIntrinsic(Making, 1)
@@ -271,7 +274,7 @@ IsChanging(at Number) Boolean
 	if entry.kind is InstructionType.StoreRegisterToVariable
 		return entry.texts(0).IndexOf("(") > 0
 	if entry.kind is in Writes
-		return entry.texts.Length is 0 or entry.texts(0) is not "forResult"
+		return entry.texts.Length is 0 or entry.texts(0) is not forResult
 	if entry.kind is not in StepEntry.Operators
 		return entry.kind is in (InstructionType.Invoke, InstructionType.Set)
 	StepEntry(function, at).IsOperation

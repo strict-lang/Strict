@@ -4,6 +4,7 @@ constant Single = ExactMath(EmitFunction(EmitFunction.Counter, Float = "f32"), 2
 constant Double = ExactMath(EmitFunction.Counter, 2)
 constant Doubled = ExactMath(StepFacts.Doubling, 0)
 constant equaling = InstructionEntry.Binary(InstructionType.Equal, (0, 1, 2))
+constant inexact = "%inexact"
 Parts Texts
 	Single.Parts is ("_e", "_q")
 	Double.Parts.Length is 0
@@ -15,7 +16,7 @@ Slots(name Text) Texts
 	mutable lines = List(Mutable(Text))
 	for Parts
 		lines = lines + TypeOps.Integer.Private(name + value)
-	Parts.Length is 0 then lines else lines + TypeOps.Integer.Store("%inexact", name + "_q")
+	Parts.Length is 0 then lines else lines + TypeOps.Integer.Store(inexact, name + "_q")
 Exact(number Text, type Text, name Text) Texts
 	Single.Exact("%a", "f32", "%b").First.EndsWith("\"llvm.fptosi.sat.i32.f32\"(%a) : (f32) -> i32")
 	Single.Exact("%a", "f32", "%b").Last is "    %b_q = arith.extui %bs : i1 to i64"
@@ -23,10 +24,10 @@ Exact(number Text, type Text, name Text) Texts
 	if type is "f64"
 		return Bits(name).Convert(number)
 	whole = " = llvm.call_intrinsic \"llvm.fptosi.sat.i32.f32\"(" + number + ") : (f32) -> i32"
-	back = "    " + name + "w = arith.sitofp " + name + "i : i32 to f32"
-	same = "    " + name + "s = arith.cmpf oeq, " + name + "w, " + number + " : f32"
-	widened = "    " + name + "_e = arith.extsi " + name + "i : i32 to i64"
-	("    " + name + "i" + whole, back, same, widened, "    " + name + "_q = arith.extui " + name + "s : i1 to i64")
+	back = IrText.Indent + name + "w = arith.sitofp " + name + "i : i32 to f32"
+	same = IrText.Indent + name + "s = arith.cmpf oeq, " + name + "w, " + number + " : f32"
+	widened = IrText.Indent + name + "_e = arith.extsi " + name + "i : i32 to i64"
+	(IrText.Indent + name + "i" + whole, back, same, widened, "    " + name + "_q = arith.extui " + name + "s : i1 to i64")
 Convert(number Text, type Text, slot Text) Texts
 	Single.Convert("%a", "f64", "%v_b").Last is "    llvm.store %a_v_b_q, %v_b_q : i64, !llvm.ptr"
 	Double.Convert("%a", "f64", "%r1").Length is 0
@@ -61,11 +62,11 @@ Names(name Text) Texts
 		names = names + (name + value)
 	names
 Inexact(name Text) Texts
-	Single.Inexact("%a") is ("%a", "%inexact", "%inexact")
+	Single.Inexact("%a") is ("%a", inexact, inexact)
 	Double.Inexact("%a") is ("%a")
 	mutable names = List(Text) + name
 	for Parts
-		names = names + "%inexact"
+		names = names + inexact
 	names
 Types Texts
 	Single.Types is ("f32", "i64", "i64")
@@ -85,7 +86,7 @@ Parameters(name Text) Texts
 		value + ": " + types(index)
 Integer(name Text, operation Text) Text
 	Single.Integer("n", "arith.addi %a, %b") is "    %x2n = arith.addi %a, %b : i64"
-	"    " + Temp(name) + " = " + operation + " : i64"
+	IrText.Indent + Temp(name) + " = " + operation + " : i64"
 Temp(suffix Text) Text
 	Single.Temp("n") is "%x2n"
 	"%x" + at + suffix
@@ -99,10 +100,10 @@ Allocate(name Text) Texts
 EmitNumber(flag Text, entry InstructionEntry) Texts
 	ExactMath(Statements.Copy.function, 0).EmitNumber("%f", equaling).Length is 2
 	temps = Temps(at)
-	number = "    " + temps.Temp("d") + " = arith.uitofp " + flag + " : i1 to " + function.Float
+	number = IrText.Indent + temps.Temp("d") + " = arith.uitofp " + flag + " : i1 to " + function.Float
 	slot = "%r" + entry.payload(3)
 	exact = ExactMath(function, at)
 	if exact.Parts.Length is 0
 		return (number, function.Store(temps.Temp("d"), slot))
-	whole = "    " + temps.Temp("w") + " = arith.extui " + flag + " : i1 to i64"
+	whole = IrText.Indent + temps.Temp("w") + " = arith.extui " + flag + " : i1 to i64"
 	(number, TypeOps(function.Float).Store(temps.Temp("d"), slot), whole) + exact.Set(temps.Temp("w"), "%one", slot)

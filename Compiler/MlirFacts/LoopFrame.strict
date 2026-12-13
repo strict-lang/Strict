@@ -2,41 +2,45 @@ has function EmitFunction
 has position Number
 constant Flags = " fastmath<reassoc,nsz,contract>"
 constant Branched = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", StepFacts.Collected + StepFacts.Collected.Slice(1, 3)))
+constant outerVariable = "%v_outer"
+constant vOuterIndex = "%v_outer.index"
+constant outerIndex = "outer.index"
+constant loop = ", ^loop"
 RangeBounds(entry InstructionEntry) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).RangeBounds(InstructionEntry.LoopBegin(0, 1)).Length is 11
 	prefix = Temps(position).Temp("")
 	start = function.Load(prefix + "b", "%r" + entry.payload(0))
 	end = function.Load(prefix + "e", "%r" + entry.payload(2))
-	constant isDown = "    " + prefix + "d = arith.cmpf olt, " + prefix + "e, " + prefix + "b : f64"
-	constant up = "    " + prefix + "u = arith.subf " + prefix + "e, " + prefix + "b : f64"
-	constant down = "    " + prefix + "w = arith.subf " + prefix + "b, " + prefix + "e : f64"
-	constant one = "    " + prefix + "p = arith.constant 1.0 : f64"
-	constant minusOne = "    " + prefix + "q = arith.constant -1.0 : f64"
-	constant step = "    " + prefix + "s = arith.select " + prefix + "d, " + prefix + "q, " + prefix + "p : f64"
+	constant isDown = IrText.Indent + prefix + "d = arith.cmpf olt, " + prefix + "e, " + prefix + "b : f64"
+	constant up = IrText.Indent + prefix + "u = arith.subf " + prefix + "e, " + prefix + "b : f64"
+	constant down = IrText.Indent + prefix + "w = arith.subf " + prefix + "b, " + prefix + "e : f64"
+	constant one = IrText.Indent + prefix + "p = arith.constant 1.0 : f64"
+	constant minusOne = IrText.Indent + prefix + "q = arith.constant -1.0 : f64"
+	constant step = IrText.Indent + prefix + "s = arith.select " + prefix + "d, " + prefix + "q, " + prefix + "p : f64"
 	(start, end, isDown, up, down) + WholeCount(prefix) + (one, minusOne, step)
 WholeCount(prefix Text) Texts
 	LoopFrame(EmitLoops.Counting.function, 0).WholeCount("%t0").Last is "    %t0n = arith.sitofp %t0nt : i64 to f64"
-	constant raw = "    " + prefix + "nr = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
-	constant whole = "    " + prefix + "nt = arith.fptosi " + prefix + "nr : f64 to i64"
-	(raw, whole, "    " + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
+	constant raw = IrText.Indent + prefix + "nr = arith.select " + prefix + "d, " + prefix + "w, " + prefix + "u : f64"
+	constant whole = IrText.Indent + prefix + "nt = arith.fptosi " + prefix + "nr : f64 to i64"
+	(raw, whole, IrText.Indent + prefix + "n = arith.sitofp " + prefix + "nt : i64 to f64")
 Outered Texts
 	LoopFrame(EmitLoops.Counting.function, EmitLoops.Counting.position).Outered.Length is 0
 	temps = Temps(position)
 	names = function.Named
 	mutable lines = List(Mutable(Text))
-	if "outer" is in names
-		lines = lines + function.Load(temps.Temp("z"), "%v_outer") + function.Store(temps.Temp("y"), "%v_outer")
-	if "outer.index" is in names
-		lines = lines + function.Load(temps.Temp("j"), "%v_outer.index") + function.Store(temps.Temp("x"), "%v_outer.index")
+	if Implicit.Outer is in names
+		lines = lines + function.Load(temps.Temp("z"), outerVariable) + function.Store(temps.Temp("y"), outerVariable)
+	if outerIndex is in names
+		lines = lines + function.Load(temps.Temp("j"), vOuterIndex) + function.Store(temps.Temp("x"), vOuterIndex)
 	lines
 Restore(begin Number) Texts
 	LoopFrame(EmitLoops.Nested.function, 2).Restore(0) is List(Text) + "    llvm.store %t0z, %v_outer : f64, !llvm.ptr"
 	names = function.Named
 	mutable lines = List(Mutable(Text))
-	if "outer" is in names
-		lines = lines + function.Store("%t" + begin + "z", "%v_outer")
-	if "outer.index" is in names
-		lines = lines + function.Store("%t" + begin + "j", "%v_outer.index")
+	if Implicit.Outer is in names
+		lines = lines + function.Store("%t" + begin + "z", outerVariable)
+	if outerIndex is in names
+		lines = lines + function.Store("%t" + begin + "j", vOuterIndex)
 	lines
 IsPresized Boolean
 	LoopFrame(StepFacts.Collecting, 1).IsPresized
@@ -64,8 +68,8 @@ Back(begin Number) Texts
 	if -1 is not in function.method.instructions(position).payload
 		return List(Text) + ("    cf.br ^loop" + begin)
 	flag = Temps(position).Temp("f")
-	branch = "    cf.cond_br " + flag + ", ^loop" + begin + ", ^loop" + begin + "exit"
-	("    " + flag + " = llvm.load %flag : !llvm.ptr -> i1", branch)
+	branch = "    cf.cond_br " + flag + loop + begin + loop + begin + "exit"
+	(IrText.Indent + flag + " = llvm.load %flag : !llvm.ptr -> i1", branch)
 IsAccumulated(at Number) Boolean
 	LoopFrame(LoopSamples.FastSumming, 1).IsAccumulated(5)
 	LoopFrame(LoopSamples.FastDoubling, 2).IsAccumulated(6) is false

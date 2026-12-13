@@ -62,6 +62,7 @@ constant Remaining = WholeFunction(
 )
 constant sevenths = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 7) + Remainder.Slice(2, 2))))
 constant Zeroed = WholeFunction(EmitFunction(Remaining.function, method = MethodEntry(Remaining.function.method, instructions = Remainder.Slice(0, 1) + InstructionEntry.LoadNumber(1, 0) + Remainder.Slice(2, 2))))
+constant strictNumber = "Strict/Number"
 Symbol Text
 	WholeFunction(Lanes).IsCalled(4, 0)
 	WholeFunction(Lanes).IsCalled(3, 0)
@@ -84,7 +85,7 @@ IsCallable(depth Number) Boolean
 	Row.IsCallable(0)
 	Row.IsCallable(4) is false
 	returned = function.method.returnType
-	isReturned = returned is in ("Strict/Number", "Strict/Boolean") or KindShapes(function).IsPacked(returned)
+	isReturned = returned is in (strictNumber, "Strict/Boolean") or KindShapes(function).IsPacked(returned)
 	instructions = function.method.instructions
 	isEnded = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	if depth > 3 or isReturned is false or isEnded is false or HasWholeParameters is false
@@ -101,14 +102,14 @@ HasWholeParameters Boolean
 		if value.Name is in function.VariableNames and isKnown is false
 			return false
 	for function.method.parameters
-		if value.typeName is not "Strict/Number" and WholeInstance(function).ParameterKind(value) is "i"
+		if value.typeName is not strictNumber and WholeInstance(function).ParameterKind(value) is "i"
 			return false
 	WholeKinds(function).Fits
 IsByteList(name Text) Boolean
 	Row.IsBuilt(Validating)
 	Row.IsBuilt(WholeTypes.Byted(3))
 	Row.IsBuilt(WholeTypes.Halves(3)) is false
-	Row.IsBuilt(InstructionEntry.Invoke(1, ("Strict/Number", "Validated", "Strict/Number"), List(Number), 0)) is false
+	Row.IsBuilt(InstructionEntry.Invoke(1, (strictNumber, "Validated", strictNumber), List(Number), 0)) is false
 	Row.IsByteList("pixels")
 	Row.IsByteList("middle") is false
 	Layout(function).IsBytes(name) and name is in Layout(function).FixedLists

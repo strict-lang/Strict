@@ -23,7 +23,7 @@ Keep(isUnchanged Boolean) Texts
 	feeding.Keep(true).First is "    %t2c0v = llvm.load %v_food : !llvm.ptr -> f64"
 	mutable lines = List(Mutable(Text))
 	for Names(function.method)
-		source = isUnchanged then Given(value) else "%v_" + value
+		source = isUnchanged then Given(value) else IrText.ValuePrefix + value
 		lines = lines + (Load(index, source), Address(value, index), Store(index, Temp("c" + index + "a")))
 	lines
 Given(name Text) Text
@@ -87,10 +87,10 @@ Declarations(functions List(EmitFunction)) Texts
 		"  llvm.mlir.global internal thread_local @strict_" + value + "(0.0 : f64) : f64"
 Address(name Text, index Number) Text
 	Keeping.Address(ChangedInstance.Name, 0) is "    %t2c0a = llvm.mlir.addressof @strict_changed_instance : !llvm.ptr"
-	"    " + Temp("c" + index + "a") + " = llvm.mlir.addressof @strict_" + name + " : !llvm.ptr"
+	IrText.Indent + Temp("c" + index + "a") + " = llvm.mlir.addressof @strict_" + name + " : !llvm.ptr"
 Load(index Number, source Text) Text
 	Keeping.Load(1, "%v_a") is "    %t2c1v = llvm.load %v_a : !llvm.ptr -> f64"
-	"    " + Temp("c" + index + "v") + " = llvm.load " + source + " : !llvm.ptr -> f64"
+	IrText.Indent + Temp("c" + index + "v") + " = llvm.load " + source + " : !llvm.ptr -> f64"
 Store(index Number, slot Text) Text
 	Keeping.Store(0, "%r1") is "    llvm.store %t2c0v, %r1 : f64, !llvm.ptr"
 	"    llvm.store " + Temp("c" + index + "v") + ", " + slot + " : f64, !llvm.ptr"

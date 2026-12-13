@@ -24,13 +24,13 @@ Width Text
 	ItemSpans(ByteSpans.Collecting.function, ByteSpans.Collecting.position).Width is "i8"
 	ItemSpans(ByteSpans.Doubling.function, ByteSpans.Doubling.position).Width is "f64"
 	ItemSpans(ByteSpans.Laning.function, ByteSpans.Laning.position).Width is "i32"
-	ItemSpans(ByteSpans.Singling.function, ByteSpans.Singling.position).Width is "f32"
-	ItemSpans(ByteSpans.Flattening.function, ByteSpans.Flattening.position).Width is "f32"
+	ItemSpans(ByteSpans.Singling.function, ByteSpans.Singling.position).Width is IrText.F32
+	ItemSpans(ByteSpans.Flattening.function, ByteSpans.Flattening.position).Width is IrText.F32
 	if KernelShape(function, position).Flattened > 0
-		return "f32"
+		return IrText.F32
 	packed = Layout(function).Pack(position)
 	formats = (9, NumberFormats.Float32Format, NumberFormats.LanesFormat)
-	KernelChoice(function, position).IsCollected then ("i8", "f32", "i32")(formats.Index(packed)) else "f64"
+	KernelChoice(function, position).IsCollected then ("i8", IrText.F32, "i32")(formats.Index(packed)) else "f64"
 Filler Text
 	ItemSpans(StepFacts.Doubling, 2).Filler is "strict_list_filled_numbers"
 	ItemSpans(ParallelEmit.Byting.function, 2).Filler is "strict_list_filled_numbers"

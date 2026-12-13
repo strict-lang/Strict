@@ -84,7 +84,7 @@ IsSourced Boolean
 	kinds = WholeFunction(Callee).Kinds
 	for Reads
 		name = WholeKinds(function).Source(value, Call)
-		isIndexed = name is "" and Source(value) is "index"
+		isIndexed = name is "" and Source(value) is Implicit.Index
 		if kinds(index) is "o" and (name is "" or MemberKinds(index).Length is 0)
 			return false
 		if kinds(index) is "i" and isIndexed is false and name is ""
@@ -97,7 +97,7 @@ Reads Numbers
 	for LoadReuse(function.method.instructions).InvokeReads(invoke)
 		invoke.payload(value)
 Source(register Number) Text
-	Kernel.Source(4) is "index"
+	Kernel.Source(4) is Implicit.Index
 	Kernel.Source(5) is ""
 	writer = KindFacts(function).Writer(Call, register)
 	if writer < 0
@@ -122,12 +122,12 @@ Free Texts
 	reads = Reads
 	mutable names = List(Mutable(Text))
 	for position, name in Range(0, reads.Length), Inputs(Source(reads(position)), kinds(position), position)
-		if name is not "index" and name is not in names
+		if name is not Implicit.Index and name is not in names
 			names.Add(name)
 	names
 Inputs(name Text, kind Text, input Number) Texts
 	Kernel.Inputs("board", "o", 0) is List(Text) + "board_cells"
-	Kernel.Inputs("index", "d", 1) is List(Text) + "index"
+	Kernel.Inputs(Implicit.Index, "d", 1) is List(Text) + Implicit.Index
 	if kind is not "o"
 		return List(Text) + name
 	for WholeInstance(Callee).Members(input)
@@ -146,7 +146,7 @@ Kind(name Text) Text
 	WholeInstance(function).MemberKind(TypeName(name.Substring(0, dot)), member)
 TypeName(variable Text) Text
 	Kernel.TypeName("board") is "Strict/Board"
-	Kernel.TypeName("index") is "Number"
+	Kernel.TypeName(Implicit.Index) is "Number"
 	for function.method.parameters
 		if value.Name is variable
 			return value.typeName

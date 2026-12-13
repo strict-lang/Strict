@@ -25,6 +25,7 @@ constant LoggerField = InstructionEntry(InstructionType.FieldLoad, "logger", (2,
 constant Keyed = "Dictionary("
 constant Plain = ("Number", "Text", "Boolean", "Character", "None")
 constant Writers = (InstructionType.StoreRegisterToVariable, InstructionType.StoreConstantToVariable, InstructionType.InvokeWriteToList, InstructionType.InvokeRemove, InstructionType.CopyList)
+constant list = "List("
 IsAliased(entry InstructionEntry, position Number) Boolean
 	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "value", (2, 1, -1)), 2)
 	Layout(Instances.Shapes).IsAliased(InstructionEntry(InstructionType.FieldLoad, "width", (2, 0, -1)), 2)
@@ -45,14 +46,14 @@ IsStruct(typeName Text) Boolean
 	isPacked = shapes.IsCoupled(typeName) or shapes.IsSingle(typeName) or shapes.IsPacked(typeName)
 	isStruct and isPacked is false
 Represent(kind Text) Text
-	Wrapping.Represent("Angle") is "Number" and Wrapping.Represent("Shape") is "Shape"
+	Wrapping.Represent("Angle") is TypeName.Number and Wrapping.Represent("Shape") is "Shape"
 	Wrapping.Represent("Texts") is "List(Text)" and Wrapping.Represent("Boolean") is "Boolean"
 	Wrapping.Represent("Dictionary(Text, Number)") is "List(List(Text, Number))"
 	if kind is in Plain
 		return kind
 	if kind.StartsWith(Keyed)
-		return "List(" + Represent(MethodBodies.Item(kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1))) + ")"
-	packed = KindShapes(function).IsPacked(kind) then "Number" else KindShapes(function).FlatKind(kind)
+		return list + Represent(MethodBodies.Item(kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1))) + ")"
+	packed = KindShapes(function).IsPacked(kind) then TypeName.Number else KindShapes(function).FlatKind(kind)
 	packed is not "" then packed else Wrap(kind) is "" then Plural(kind) else Represent(Wrap(kind))
 Plural(kind Text) Text
 	Wrapping.Plural("Bytes") is "List(Number)"
@@ -60,23 +61,23 @@ Plural(kind Text) Text
 	Wrapping.Plural("Degrees") is "Degrees"
 	Wrapping.Plural("Numberss") is "List(Numbers)"
 	Layout(KernelSamples.Lanes).Plural("List(Rgb)") is "List(Rgb)"
-	if kind.StartsWith("List(") and kind.EndsWith(")")
+	if kind.StartsWith(list) and kind.EndsWith(")")
 		return IsNumeric(kind.Substring(5, kind.Length - 6)) then "List(Number)" else kind
 	type = function.TypeOf(kind)
 	isUnknown = type.members.Length is 0 and type.methods.Length is 0 and kind.EndsWith("s")
-	isUnknown then Plural("List(" + kind.Substring(0, kind.Length - 1) + ")") else kind
+	isUnknown then Plural(list + kind.Substring(0, kind.Length - 1) + ")") else kind
 IsNumeric(kind Text) Boolean
 	Wrapping.IsNumeric("Byte")
 	Layout(KernelSamples.Lanes).IsNumeric("Rgb") is false
-	Represent(kind) is "Number" and KindShapes(function).IsPacked(kind) is false
+	Represent(kind) is TypeName.Number and KindShapes(function).IsPacked(kind) is false
 Wrap(typeName Text) Text
 	Wrapping.Wrap("Angle") is "Degrees"
 	Wrapping.Wrap("Shape") is ""
-	Wrapping.Wrap("Number") is ""
-	Wrapping.Wrap("Float32") is "Number"
-	(typeName + "s") is in NumberFormats.PackedNames then "Number" else function.TypeOf(typeName, true).Wrapped
+	Wrapping.Wrap(TypeName.Number) is ""
+	Wrapping.Wrap("Float32") is TypeName.Number
+	(typeName + "s") is in NumberFormats.PackedNames then TypeName.Number else function.TypeOf(typeName, true).Wrapped
 Owner(type TypeEntry, name Text) TypeEntry
-	TypeEntry.ShortName(Wrapping.Owner(Angle, "Floor").Name) is "Number"
+	TypeEntry.ShortName(Wrapping.Owner(Angle, "Floor").Name) is TypeName.Number
 	Wrapping.Owner(EmitFunction.Shape, "Floor").Name is EmitFunction.Shape.Name
 	for type.methods
 		if value.Name is name
@@ -89,16 +90,16 @@ IsInitializer Boolean
 	IsStruct(function.type.Name) and function.method.IsInitializer(Traits(function.types).Order(function.type))
 IsByte(typeName Text) Boolean
 	Wrapping.IsByte("Byte")
-	Wrapping.IsByte("Number") is false
+	Wrapping.IsByte(TypeName.Number) is false
 	changing = function.TypeOf(typeName, true).Changing
 	changing.Length is 1 and changing.First.Bits is 8
 Pair(kind Text) Texts
-	Wrapping.Pair("List(Text, Number)") is ("Text", "Number")
+	Wrapping.Pair("List(Text, Number)") is ("Text", TypeName.Number)
 	Wrapping.Pair("Dictionary(Text, Shape)") is ("Text", "Shape")
 	Wrapping.Pair("Texts").Length is 0
-	Wrapping.Pair("Dictionary(Number, Number)") is ("Number", "Number")
+	Wrapping.Pair("Dictionary(Number, Number)") is (TypeName.Number, TypeName.Number)
 	if kind.StartsWith(Keyed)
-		return MethodBodies.Pair("List(" + kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1) + ")")
+		return MethodBodies.Pair(list + kind.Substring(Keyed.Length, kind.Length - Keyed.Length - 1) + ")")
 	represented = Represent(kind)
 	pair = MethodBodies.Pair(represented)
 	pair.Length > 0 then pair else MethodBodies.Pair(KindFacts(function).ElementKind(represented))
@@ -139,12 +140,12 @@ Indexed List(MemberEntry)
 	Layout(ParameterSlots.Reading.function).Indexed.Length is 0
 	Layout(ParameterSlots.Pairs.function).Indexed.Length is 0
 	layout = Layout(function)
-	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith("List(")
+	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith(list)
 	if KindShapes(function).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false
 		return List(MemberEntry)
 	for function.type.members
 		kind = layout.Represent(TypeEntry.ShortName(value.typeName))
-		if value.IsConstant is false and kind.StartsWith("List(") and IsLooped(value.Name)
+		if value.IsConstant is false and kind.StartsWith(list) and IsLooped(value.Name)
 			value
 IsLooped(name Text) Boolean
 	Layout(ParameterSlots.Membered.function).IsLooped("numbers")

@@ -1,6 +1,7 @@
 has function EmitFunction
 has at Number
 constant calculated = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Modulo)
+constant floor = "Floor"
 StoredOrigin(stored Number, seen = List(Text)) Texts
 	OriginTrace(Guards.Nested, 2).StoredOrigin(4) is ("offset")
 	entry = function.method.instructions(stored)
@@ -47,7 +48,7 @@ Call(writer Number, entry InstructionEntry) Texts
 	OriginTrace(Guards.Nested, 2).Write(11) is ("offset")
 	OriginTrace(Guards.Nested, 2).Write(12).Length is 0
 	name = PayloadDecoder(entry).Text(2)
-	name is "Floor" then Floor(writer, entry) else name is "Length" then List(Text) else List(Text) + "?"
+	name is floor then Floor(writer, entry) else name is "Length" then List(Text) else List(Text) + "?"
 Variable(position Number, name Text, seen = List(Text)) Texts
 	OriginTrace(Guards.Shifts.function, Guards.Shifts.at).Variable(4, "offset") is ("offset")
 	if name is in seen
@@ -106,5 +107,5 @@ Sit(position Number) Texts
 		return Origins(position, entry.payload(1))
 	if kind is InstructionType.LoopBegin
 		return Origins(position, entry.payload(0))
-	isFloor = kind is InstructionType.Invoke and PayloadDecoder(entry).Text(2) is "Floor"
+	isFloor = kind is InstructionType.Invoke and PayloadDecoder(entry).Text(2) is floor
 	isFloor then Floor(position, entry) else List(Text) + "?"

@@ -36,17 +36,18 @@ constant Sized = TypeEntry(
 )
 constant Sizes = Validated(EmitFunction(List(TypeEntry) + Sized, Sized, Sizing), 2)
 constant Emptied = Validated(EmitFunction(List(TypeEntry) + Sized, Sized, MethodEntry("E", List(MemberEntry), "None", List(InstructionEntry))), 0)
+constant validated = "Validated"
 IsKnown Boolean
 	Kept.IsKnown
 	Changed.IsKnown is false
 	Sizes.IsKnown
 	entry = function.method.instructions(position)
-	isOwn = entry.kind is InstructionType.Invoke and entry.texts(1) is "Validated"
+	isOwn = entry.kind is InstructionType.Invoke and entry.texts(1) is validated
 	if isOwn is false or entry.texts(0) is not function.type.Name
 		return false
 	writer = KindFacts(function).Writer(position, entry.payload.Last)
 	made = writer >= 0 then function.method.instructions(writer) else entry
-	made.kind is InstructionType.Invoke and made.texts(1) is "from" and IsUnchanged(made, writer)
+	made.kind is InstructionType.Invoke and made.texts(1) is Implicit.From and IsUnchanged(made, writer)
 IsUnchanged(made InstructionEntry, at Number) Boolean
 	Kept.IsUnchanged(Keeping.instructions(1), 1)
 	Changed.IsUnchanged(StepFacts.Checker.method.instructions(1), 1) is false
@@ -58,7 +59,7 @@ Check(owner TypeEntry) Texts
 	Kept.Check(validator) is ("width")
 	names = Traits(function.types).StoredNames(owner)
 	for owner.methods
-		if value.Name is "Validated"
+		if value.Name is validated
 			return Read(value, names)
 	List(Text)
 Read(validation MethodEntry, names Texts) Texts
@@ -92,8 +93,8 @@ Count(name Text) Number
 Seek(call InstructionEntry) Number
 	Sizes.Seek(CountCall) is 16
 	Sizes.Seek(fromCall) is 0
-	name = call.kind is InstructionType.Invoke then call.texts(1) else "from"
-	if name is "from"
+	name = call.kind is InstructionType.Invoke then call.texts(1) else Implicit.From
+	if name is Implicit.From
 		return 0
 	decoder = PayloadDecoder(call)
 	type = Layout(function).Owner(function.TypeOf(decoder.Text(1)), name)

@@ -3,6 +3,9 @@ has position Number
 constant Operators = (InstructionType.Add, InstructionType.Subtract, InstructionType.Multiply, InstructionType.Divide, InstructionType.Modulo)
 constant ErrorKinds = ("Error", "ErrorWithValue")
 constant Packed = ("Pair", "Flat")
+constant errorText = "Error|"
+constant forResult = "forResult"
+constant list = "List("
 IsConversion Boolean
 	StepEntry(TextOps.Joined, 7).IsConversion
 	StepEntry(TextOps.Joined, 6).IsConversion is false
@@ -14,18 +17,18 @@ IsConversion Boolean
 	target = TypeEntry.ShortName(decoder.ReturnType)
 	isTo = decoder.Text(2) is "to"
 	isPairCode = Helpers(function, position).IsPairCode(entry)
-	isPairCode or isTo and (target.StartsWith("List(") or IsNativeConversion(entry, target))
+	isPairCode or isTo and (target.StartsWith(list) or IsNativeConversion(entry, target))
 IsNativeConversion(entry InstructionEntry, target Text) Boolean
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Number")
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Shape") is false
-	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Text")
+	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), TypeName.Text)
 	StepEntry(TextOps.Joined, 7).IsNativeConversion(TextOps.Joined.method.instructions(7), "Character")
 	StepEntry(TextOps.Quoting, 1).IsNativeConversion(TextOps.Unquoting(1), "Number") is false
 	source = KindFacts(function).KindOf(position, Instance(entry))
 	own = function.TypeOf(source).Callee("to", 0, target, List(Text))
-	isOwn = source is not "Text" and own.instructions.Length > 0
+	isOwn = source is not TypeName.Text and own.instructions.Length > 0
 	isSame = Layout(function).Represent(source) is Layout(function).Represent(target)
-	target is "Text" or isOwn is false and (target is in ("Number", "Character") or isSame)
+	target is TypeName.Text or isOwn is false and (target is in ("Number", "Character") or isSame)
 Instance(entry InstructionEntry) Number
 	StepEntry(TextOps.Joined, 7).Instance(TextOps.Joined.method.instructions(7)) is 1
 	StepEntry(TextOps.Listing, 1).Instance(TextOps.ToNumbers) is 0
@@ -36,7 +39,7 @@ Collection Text
 	if entry.payload(1) is 1
 		return ""
 	kind = Layout(function).Represent(KindFacts(function).KindOf(position, entry.payload(0)))
-	kind is "Text" or kind.StartsWith("List(") then kind else ""
+	kind is TypeName.Text or kind.StartsWith(list) then kind else ""
 IsCollecting Boolean
 	StepEntry(StepFacts.Collecting, EmitLoops.Collecting.position).IsCollecting
 	StepEntry(StepFacts.Counting, EmitLoops.Counting.position).IsCollecting is false
@@ -44,7 +47,7 @@ IsCollecting Boolean
 		entry = function.method.instructions(position - 1 - index)
 		if entry.kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)
 			return false
-		if entry.kind is InstructionType.StoreConstantToVariable and entry.texts.Last is "forResult"
+		if entry.kind is InstructionType.StoreConstantToVariable and entry.texts.Last is forResult
 			return entry.payload(0) is 6 and function.method.IsWritingResult(position)
 	false
 IsOperation Boolean
@@ -59,7 +62,7 @@ IsOperation Boolean
 IsList(register Number) Boolean
 	StepEntry(ListOperators.Mixed, 2).IsList(0)
 	StepEntry(ListOperators.Mixed, 2).IsList(1) is false
-	Layout(function).Represent(KindFacts(function).KindOf(position, register)).StartsWith("List(")
+	Layout(function).Represent(KindFacts(function).KindOf(position, register)).StartsWith(list)
 IsCallCheck Boolean
 	StepEntry(Checks.Measuring.function, 2).IsCallCheck
 	StepEntry(Checks.Guarding.function, 1).IsCallCheck is false
@@ -88,10 +91,10 @@ Handles(entry InstructionEntry) Boolean
 	if kinds.IsText(position, entry.payload(1)) or kinds.IsText(position, entry.payload(2))
 		return true
 	kind = ComparedKind(entry, false)
-	isValue = kind is in Packed + "Error" or kind.StartsWith("List(") or Layout(function).IsStruct(kind)
-	(isValue or kind.StartsWith("Error|")) and entry.kind is in KindShapes.Comparisons
+	isValue = kind is in Packed + TypeName.Error or kind.StartsWith(list) or Layout(function).IsStruct(kind)
+	(isValue or kind.StartsWith(errorText)) and entry.kind is in KindShapes.Comparisons
 ComparedKind(entry InstructionEntry, isText Boolean) Text
-	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), true) is "Text"
+	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), true) is TypeName.Text
 	StepEntry(Equality.Same, 2).ComparedKind(Equality.Same.method.instructions(2), false) is "Shape"
 	layout = Layout(function)
 	left = layout.Represent(KindFacts(function).KindOf(position, entry.payload(1)))
@@ -99,10 +102,10 @@ ComparedKind(entry InstructionEntry, isText Boolean) Text
 	isLeftError = left is in ErrorKinds
 	isRightError = right is in ErrorKinds
 	if isLeftError and isRightError
-		return "Error"
+		return TypeName.Error
 	packed = left is in Packed then left else right
-	plain = packed is in Packed then packed else isText then "Text" else (isLeftError then right else left)
-	isLeftError or isRightError then "Error|" + plain else plain
+	plain = packed is in Packed then packed else isText then TypeName.Text else (isLeftError then right else left)
+	isLeftError or isRightError then errorText + plain else plain
 Carried Texts
 	StepEntry(SingleEmit.Summing.function, SingleEmit.Summing.position).Carried is ("sum")
 	StepEntry(SingleEmit.Scaled, 0).Carried is ("value")
@@ -118,7 +121,7 @@ Make(end Number) Text
 	StepEntry(ByteSpans.Listing.function, ByteSpans.Listing.position).Make(5) is ""
 	StepEntry(ByteSpans.Misread.function, ByteSpans.Misread.position).Make(5) is ""
 	steps = function.method.instructions
-	if end + 2 >= steps.Length or Text.Combine(steps(end + 1).texts) is not "forResult"
+	if end + 2 >= steps.Length or Text.Combine(steps(end + 1).texts) is not forResult
 		return ""
 	made = steps(end + 2)
 	isMade = made.kind is InstructionType.Invoke and made.texts(1) is "from"

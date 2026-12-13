@@ -8,6 +8,10 @@ constant convertedIntegers = exponentBits + MantissaBits + implicitBit + ("    %
 constant shiftedBits = ("    %n63 = arith.constant 63 : i64", "    %nt = arith.minui %nr, %n63 : i64", "    %nf = arith.shrui %ni, %nt : i64")
 constant convertedMagnitude = shiftedBits + ("    %nn = arith.cmpi slt, %nb, %n0 : i64", "    %nc = arith.subi %n0, %nf : i64", "    %n_e = arith.select %nn, %nc, %nf : i64")
 constant convertedExact = ("    %nh = arith.shli %n1, %nt : i64", "    %ny = arith.subi %nh, %n1 : i64", "    %nj = arith.andi %ni, %ny : i64", "    %nw = arith.cmpi eq, %nj, %n0 : i64", "    %n_q = arith.extui %nw : i1 to i64")
+constant andi = "andi"
+constant shrui = "shrui"
+constant subi = "subi"
+constant arithSelect = "arith.select "
 Convert(number Text) Texts
 	Converting.Convert("%v") is convertedFields + convertedIntegers + convertedMagnitude + convertedExact
 	Converting.Convert("%v").First is "    %nb = llvm.bitcast %v : f64 to i64"
@@ -18,30 +22,30 @@ Integers Texts
 	Converting.Integers is convertedIntegers
 	Converting.Integers(5) is "    %nm = arith.andi %nb, %nmm : i64"
 	Converting.Integers(8) is "    %nii = arith.select %niz, %niu, %n0 : i64"
-	exponent = (Constant("52", "52"), Constant("k1", "2047"), Operation("x", "shrui", "b", "52"))
-	masked = (Operation("k", "andi", "x", "k1"), Constant("mm", "4503599627370495"), Operation("m", "andi", "b", "mm"))
+	exponent = (Constant("52", "52"), Constant("k1", "2047"), Operation("x", shrui, "b", "52"))
+	masked = (Operation("k", andi, "x", "k1"), Constant("mm", "4503599627370495"), Operation("m", andi, "b", "mm"))
 	present = (Constant("iu", "4503599627370496"), Operation("iz", "cmpi ne,", "k", "0"))
-	implicit = Line("ii", "arith.select " + Tag("iz") + ", " + Tag("iu") + ", " + Tag("0") + " : i64")
-	combined = (implicit, Operation("i", "ori", "m", "ii"), Constant("rr", "1075"), Operation("r", "subi", "rr", "k"))
+	implicit = Line("ii", arithSelect + Tag("iz") + ", " + Tag("iu") + ", " + Tag("0") + IrText.OfI64)
+	combined = (implicit, Operation("i", "ori", "m", "ii"), Constant("rr", "1075"), Operation("r", subi, "rr", "k"))
 	exponent + masked + present + combined
 Magnitude Texts
 	Converting.Magnitude is convertedMagnitude
 	Converting.Magnitude.Last is "    %n_e = arith.select %nn, %nc, %nf : i64"
-	shifted = (Constant("63", "63"), Operation("t", "minui", "r", "63"), Operation("f", "shrui", "i", "t"))
-	negative = (Operation("n", "cmpi slt,", "b", "0"), Operation("c", "subi", "0", "f"))
-	shifted + negative + Line("_e", "arith.select " + Tag("n") + ", " + Tag("c") + ", " + Tag("f") + " : i64")
+	shifted = (Constant("63", "63"), Operation("t", "minui", "r", "63"), Operation("f", shrui, "i", "t"))
+	negative = (Operation("n", "cmpi slt,", "b", "0"), Operation("c", subi, "0", "f"))
+	shifted + negative + Line("_e", arithSelect + Tag("n") + ", " + Tag("c") + ", " + Tag("f") + IrText.OfI64)
 Exact Texts
 	Converting.Exact is convertedExact
 	Converting.Exact(1) is "    %ny = arith.subi %nh, %n1 : i64"
 	Converting.Exact.Last is "    %n_q = arith.extui %nw : i1 to i64"
-	lost = (Operation("h", "shli", "1", "t"), Operation("y", "subi", "h", "1"), Operation("j", "andi", "i", "y"))
+	lost = (Operation("h", "shli", "1", "t"), Operation("y", subi, "h", "1"), Operation("j", andi, "i", "y"))
 	lost + Operation("w", "cmpi eq,", "j", "0") + Line("_q", "arith.extui " + Tag("w") + " : i1 to i64")
 Operation(result Text, operation Text, left Text, right Text) Text
-	Converting.Operation("k", "andi", "x", "k1") is "    %nk = arith.andi %nx, %nk1 : i64"
-	Line(result, "arith." + operation + " " + Tag(left) + ", " + Tag(right) + " : i64")
+	Converting.Operation("k", andi, "x", "k1") is "    %nk = arith.andi %nx, %nk1 : i64"
+	Line(result, "arith." + operation + " " + Tag(left) + ", " + Tag(right) + IrText.OfI64)
 Constant(result Text, number Text) Text
 	Converting.Constant("52", "52") is "    %n52 = arith.constant 52 : i64"
-	Line(result, "arith.constant " + number + " : i64")
+	Line(result, "arith.constant " + number + IrText.OfI64)
 Line(result Text, operation Text) Text
 	Converting.Line("e", "arith.addi %a, %b : i64") is "    %ne = arith.addi %a, %b : i64"
 	"    " + Tag(result) + " = " + operation
