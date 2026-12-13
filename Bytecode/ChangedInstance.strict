@@ -12,6 +12,8 @@ constant Calling = Node("Member", "Next", Node("Identifier", "ticker"))
 constant Holding = CodeBlock.Empty.Declare("ticker", "Ticker")
 constant Mutables = Holding.Declare("ticker mutable", "mutable")
 constant OwnNext = Node("Call", "Next")
+constant OwnSize = Node("Call", "Size")
+constant InNext = CodeBlock(List(InstructionEntry), 0, 0, CodeBlock.Empty.scope.With(CodeBlock.ErrorMarker, "Next"))
 constant Returning = CodeBlock(List(InstructionEntry) + InstructionEntry.Return(5), 1, 0, CodeBlock.Empty.scope)
 constant Nexting = ChangedInstance(Ticking.Generator, "Next")
 constant Lowered = CodeBlock(Returning.instructions, 7, 0, CodeBlock.Empty.scope)
@@ -33,7 +35,11 @@ Keep(code CodeBlock) CodeBlock
 Call(node Node, call Node, block CodeBlock) CodeBlock
 	Ticked.Call(Calling, Calling, Holding).instructions.First.kind is InstructionType.Invoke
 	ChangedInstance(Ticking.Generator, "Next").Call(OwnNext, OwnNext, CodeBlock.Empty).instructions(4).texts is ("#this")
-	isOwn = call.Kind is in ("Identifier", "Call") and method is in Changes(values.target.shape.lines).Methods
+	ChangedInstance(Ticking.Generator, "Size").Call(OwnSize, OwnSize, InNext).instructions(4).texts is ("#this")
+	changing = Changes(values.target.shape.lines).Methods
+	isCaller = block.scope.TypeOf(CodeBlock.ErrorMarker) is in changing and values.target.Header(method).tokens.Length > 0
+	isChanged = method is in changing or isCaller
+	isOwn = call.Kind is in ("Identifier", "Call") and isChanged
 	current = isOwn then values.Expression(Instance, block).Stored("#this") else block
 	Back(call, values.Invoke(call, current, -1, values.TypeOf(node, block)), current)
 Back(call Node, invoked CodeBlock, block CodeBlock) CodeBlock

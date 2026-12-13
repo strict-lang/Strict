@@ -3,7 +3,8 @@ constant CrashExitCode = 128
 constant MaxChildren = 8
 constant PendingPath = "./obj/output/Pending/Go.strict"
 constant PendingFile = BinaryFile(PendingPath)
-constant PendingSource = File(PendingPath).ReadText is "from" then true else File(PendingPath).Write("from") is not Error
+constant PendingFolder = Directory.Create("./obj/output/Pending") is not Error
+constant PendingSource = PendingFolder and File(PendingPath).Write("from") is not Error
 constant PendingHeader = PendingSource then BinarySources(List(Text) + PendingPath).Stamped.Seal(PendingPath) else List(Number)
 constant PendingBytes = PendingFile.Pack(PendingHeader, List(TypeEntry) + BinaryLinks.Tested, List(Text))
 TestFolder(folder Text, root Text, isRecursive = true, isMutating = false, isFull = false, listed = "") Number
