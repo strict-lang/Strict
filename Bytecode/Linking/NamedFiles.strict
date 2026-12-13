@@ -101,7 +101,7 @@ IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolea
 	IsUsing and None.IsShadowing(Elsewhere, "Choice", UsingProject, (Based, UsingProject.source))
 	IsPlain and None.IsShadowing(Elsewhere, "Choice", Plain, (Based, Plain.source)) is false
 	ownFolder = Path(cache.source).PathOnly.text
-	built = File(cache.Path).Exists then File(cache.Path).Modified else 0
+	built = File(cache.Path).Modified
 	isNear = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
 	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
 	isBase = TypeSource.Root + "/" + short + ".strict" is in recorded
