@@ -33,7 +33,7 @@ to Character
 	5 to Character is "5"
 	constant canOnlyConvertSingleDigit = Error
 	10 to Character is canOnlyConvertSingleDigit
-	value is in Range(0, 10) then Character(Character.zeroCharacter + value) else canOnlyConvertSingleDigit(value)
+	value is in Range(0, 10) then Character(Character.ZeroCharacter + value) else canOnlyConvertSingleDigit(value)
 Floor Number
 	1.Floor is 1
 	2.4.Floor is 2

@@ -6,7 +6,7 @@ constant Llama = TokenSplitter(true, 3)
 constant Whitespace = Range(9, 14)
 constant Uppercase = Range(Character.UppercaseA, Character.UppercaseZ + 1)
 constant Lowercase = Range(Character.LowercaseA, Character.LowercaseZ + 1)
-constant Digits = Range(Character.zeroCharacter, Character.zeroCharacter + 10)
+constant Digits = Range(Character.ZeroCharacter, Character.ZeroCharacter + 10)
 Words(text Text) Texts
 	Gpt.Words("Hi there's  42!") is ("Hi", " there", "'s", " ", " 42", "!")
 	Gpt.Words("a\n b ") is ("a", "\n", " b", " ")

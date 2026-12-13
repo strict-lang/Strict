@@ -39,7 +39,7 @@ Field(bytes Bytes, number Number) Number
 	for Range(2, Start(bytes))
 		isSpace = bytes(value) is in Whitespace
 		token = wasSpace and isSpace is false then token + 1 else token
-		digit = bytes(value) - Character.zeroCharacter
+		digit = bytes(value) - Character.ZeroCharacter
 		result = token is number and isSpace is false then result * 10 + digit else result
 		wasSpace = isSpace
 	result
@@ -60,4 +60,4 @@ Digits(number Number) Numbers
 	Ppm.Digits(0) is (48)
 	for 7
 		if (number / 10 ^ (6 - index)).Floor > 0 or index is 6
-			Character.zeroCharacter + (number / 10 ^ (6 - index)).Floor % 10
+			Character.ZeroCharacter + (number / 10 ^ (6 - index)).Floor % 10
