@@ -3,9 +3,10 @@ IsPairListFallbackKept Boolean
 	CheckDictionaryFallback.IsPairListFallbackKept
 	mutable dict = Dictionary((1, 5), (2, 6))
 	dict.Add(3, 7)
+	dict.Add(4, 9)
 	dict(1) = 8
 	removed = dict.Remove(2)
-	dict(1) is 8 and dict(3) is 7 and 2 is in dict and removed.Length is 2 and 2 is not in removed
+	dict(1) is 8 and dict(4) is 9 and 5 is not in dict and removed.Length is 3 and 2 is not in removed
 IsFlatUnpackKept Boolean
 	CheckDictionaryFallback.IsFlatUnpackKept
 	dict = Dictionary(Number, Number).Add(1, 5).Add(2, 6).Add(3, 7).Add(4, 8)
