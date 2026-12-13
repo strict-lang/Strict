@@ -121,6 +121,9 @@ Imply(entry InstructionEntry) Texts
 	GoRun.Imply(InstructionEntry.Invoke(0, ("Strict/Dictionary(", "Go", "None"), List(Number), -1)).Length is 0
 	GoRun.Imply(GoRun.instructions.First).Length is 0
 	Converting.Imply(Converting.instructions.Last) is ("Strict/Digit.to Text")
+	GoRun.Imply(InstructionEntry.Invoke(0, ("Strict/Unknown", "to", "Strict/HashCode"), List(Number), -1)).Length is 0
+	if entry.texts(1) is "to" and entry.texts(0) is "Strict/Unknown"
+		return List(Text)
 	if entry.texts(1) is "to"
 		return List(Text) + (entry.texts(0) + ".to " + TypeEntry.ShortName(entry.texts(2)))
 	isCode = entry.texts(0).StartsWith("Strict/Dictionary(") and entry.texts(1) is "Code"
