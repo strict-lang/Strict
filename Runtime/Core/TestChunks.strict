@@ -18,8 +18,9 @@ Cut(count Number) List(Texts)
 	Spread.Cut(1).First is Spread.files
 	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(3)(2).First is "c"
 	TestChunks(("a", "b", "c"), (100, 100, 900)).Cut(2).Last.Length > 0
-	if count >= files.Length
-		return Singles
+	count >= files.Length then Singles else Balance(count)
+Balance(count Number) List(Texts)
+	TestChunks(("a", "b", "c"), (100, 100, 900)).Balance(3).Length is 1
 	mutable groups = List(Mutable(Texts))
 	mutable current = List(Mutable(Text))
 	mutable sum = 0
