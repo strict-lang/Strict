@@ -117,14 +117,11 @@ Remove(folder Text) Number
 RunFolders(arguments Texts, width = Batch) Number
 	Folders.RunFolders(List(Text)) is 0
 	mutable failed = 0
-	for Range(0, ((arguments.Length + width - 1) / width).Floor)
-		start = value * width
-		count = arguments.Length - start < width then arguments.Length - start else width
-		for Process.RunTools(Process.Current.executable, arguments.Slice(start, count), Process.ToolSeconds, List(Text))
-			logger.Log((value.Output + value.error).Replace("\r", "").Trim)
-			if value.exitCode is not 0
-				logger.Log("strict " + arguments(start + index) + " exited with " + value.exitCode)
-			failed = failed + Fail(value.exitCode)
+	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = width))
+		logger.Log((value.Output + value.error).Replace("\r", "").Trim)
+		if value.exitCode is not 0
+			logger.Log("strict " + arguments(index) + " exited with " + value.exitCode)
+		failed = failed + Fail(value.exitCode)
 	failed
 Fail(exitCode Number) Number
 	Folders.Fail(3) is 3
