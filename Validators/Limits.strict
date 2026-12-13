@@ -79,12 +79,24 @@ LengthIssues(line Text, number Number) ValidationIssues
 	Limits(Long.lines, false, 10).LengthIssues("\t" + Wide, 0).Length is 0
 	Sample.LengthIssues("constant A = " + Wide, 0).First to Text is "CharacterCountMustBeWithinLimit: 263 > 240"
 	Sample.LengthIssues("constant A = 1" + Wide.Substring(0, 100), 0).Length is 0
+	Sample.LengthIssues("constant A = (\"" + WideHalf + "\", \"" + WideHalf + "\", 3)", 0).Length is 0
+	Sample.LengthIssues("constant A = (B(\"" + WideHalf + "\"), \"" + WideHalf + "\")", 0).Length is 1
 	mutable issues = List(Mutable(ValidationIssue))
 	limit = (line.StartsWith("constant ") then 2 else 1) * MaxCharacters * scale
 	length = line.Length to Text + " > " + limit
-	if (line.StartsWith("\t") or line.StartsWith("constant ")) and line.Length > limit
+	if (line.StartsWith("\t") or line.StartsWith("constant ")) and line.Length > limit and IsFlatList(line) is false
 		issues.Add(ValidationIssue("CharacterCountMustBeWithinLimit", length, number + 1))
 	issues
+IsFlatList(line Text) Boolean
+	Sample.IsFlatList("constant A = (\"a\", \"b\", 3)") and Sample.IsFlatList("constant A = (B(1), 2)") is false
+	Sample.IsFlatList("\tlet a = (\"a\", \"b\")") is false and Sample.IsFlatList("constant A = (b, c) + d") is false
+	tokens = Tokenizer(line).Tokens
+	if line.StartsWith("constant ") is false or tokens.Length < 6 or tokens(3) is not "(" or tokens.Last is not ")"
+		return false
+	for tokens.Slice(4, tokens.Length - 5)
+		if (index % 2 is 1) is not (value is ",") or value is "(" or value is ")"
+			return false
+	true
 AsciiIssues(line Text, number Number) ValidationIssues
 	Sample.AsciiIssues("	let a = \"b\"", 0).Length is 0
 	Sample.AsciiIssues("	\"" + Character(228) + "\"", 4).First to Text is "SourceMustBeAscii: column 3"
