@@ -3,6 +3,9 @@ constant IsWindows = Process.OperatingSystem is "Windows"
 constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
 constant JobBytes = 1e9
+constant Flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
+constant Rerun = "Rerunning "
+constant Beside = " once alone, it failed beside the other checks (exit "
 Executable Text
 	ToolRunner("noSuchStrictTool").Executable is ""
 	Process.Find(name).executable
@@ -35,11 +38,19 @@ Retry(result ProcessResult, arguments Text) ProcessResult slow
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(139, "", ""), "").exitCode is 127
 	ToolRunner("noSuchStrictTool").Retry(ProcessResult(1, "", ""), "").exitCode is 1
 	IsCrash(result.exitCode) then Clean(Process.RunTool(name, arguments)) else result
-Again(arguments Text, label Text, seconds = Process.ToolSeconds) ProcessResult slow
-	Echo.Again(Echoed + "a", "Echo a").exitCode is 0
-	ToolRunner("noSuchStrictTool").Again("", "x").exitCode is not 0
-	logger.Log("Rerunning " + label + " once alone, it failed beside the other checks")
+Again(arguments Text, label Text, failed ProcessResult, seconds = Process.ToolSeconds) ProcessResult slow
+	Echo.Again(Echoed + "a", "Echo a", ProcessResult(1, "", "")).exitCode is 0
+	ToolRunner("noSuchStrictTool").Again("", "x", ProcessResult(1, "", "")).exitCode is not 0
+	logger.Log(Rerunning(label, failed))
 	Process.RunTools(name, List(Text) + arguments, seconds, List(Text) + label).First
+Rerunning(label Text, failed ProcessResult) Text
+	Echo.Rerunning("S", Flaky) is Rerun + "S" + Beside + "1): Test failed: a | got: 2 | x | y | z"
+	lines = (failed.Output + "\n" + failed.error).Trim.Lines
+	mutable shown = List(Mutable(Text))
+	for lines
+		if value.StartsWith("Test failed: ") or value.StartsWith("  got: ") or index >= lines.Length - 3
+			shown.Add(value.Trim)
+	Rerun + label + Beside + failed.exitCode + "): " + Text.Combine(shown, " | ")
 Clean(result ProcessResult) ProcessResult
 	Echo.Clean(ProcessResult(0, "a\r\n", "")).Output is "a\n"
 	Echo.Clean(ProcessResult(127, "", "")).error is "Tool " + Echo.name + " exited 127 without output"

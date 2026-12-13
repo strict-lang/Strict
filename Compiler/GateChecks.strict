@@ -23,7 +23,8 @@ Judge(results List(ProcessResult)) Text slow
 	Missing.Judge(List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.Judge((ProcessResult(0, "", ""), ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
 	for results
-		if value.exitCode is not 0 and Alone.Again(Command(Chosen(index)), Chosen(index), SiblingSeconds).exitCode is not 0
+		program = Chosen(index)
+		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, SiblingSeconds).exitCode is not 0
 			return Stop(Report(index, value.Output + value.error))
 	Stop(isFull and checkSiblings then SiblingRefusal else "")
 SiblingRefusal(prefetched = List(ProcessResult)) Text slow
@@ -38,7 +39,7 @@ SiblingRefusal(prefetched = List(ProcessResult)) Text slow
 		issues = SiblingIssues("../" + repos(index), value.exitCode is 0 then List(Text) else IssuesOf(output))
 		repo = repos(index)
 		isNew = issues.IsRefused(value.exitCode) and IsNewFailure(repo, output)
-		if isNew and Alone.Again(SiblingCommand(repo, target), repo, SiblingSeconds).exitCode is not 0
+		if isNew and Alone.Again(SiblingCommand(repo, target), repo, value, SiblingSeconds).exitCode is not 0
 			return "sibling check " + repos(index) + ": " + Text.Combine(output.Trim.Lines, " ")
 	""
 ExistingSiblings Texts
@@ -96,7 +97,7 @@ CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slo
 	Missing.CheckFailure(List(Text) + "check X", Failing, FailedCheck).IndexOf("fails strict check X") > 0
 	Intermediates.IsWindows is false or Missing.CheckFailure(List(Text) + "check X", Passing, FailedCheck) is ""
 	for results
-		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), SiblingSeconds).exitCode is not 0
+		if value.exitCode is not 0 and Alone.Again(commands(index), active(index), value, SiblingSeconds).exitCode is not 0
 			failed = target + " fails strict " + active(index) + " (exit " + value.exitCode + "), "
 			return failed + previous + " stays" + Intermediates.Told(value.Output + value.error)
 	""
