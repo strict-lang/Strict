@@ -23,6 +23,15 @@ constant Exiting = endIncremented + loopRestored
 constant closingIncremented = ("    %t13k = llvm.load %loop6 : !llvm.ptr -> i64", "    %t13o = arith.constant 1 : i64", "    %t13w = arith.addi %t13k, %t13o : i64", "    llvm.store %t13w, %loop6 : i64, !llvm.ptr")
 constant outerRestored = ("    llvm.store %t6z, %v_outer : i64, !llvm.ptr")
 constant Closed = closingIncremented + loopRestored + outerRestored
+constant arithConstant0I64 = "arith.constant 0 : i64"
+constant arithSubi = "arith.subi"
+constant arithConstant1I64 = "arith.constant 1 : i64"
+constant loop = "^loop"
+constant arithCmpiSlt = "arith.cmpi slt,"
+constant llvmPtrI64 = " : !llvm.ptr -> i64"
+constant arithAddi = "arith.addi"
+constant llvmStore = "    llvm.store "
+constant i64LlvmPtr = " : i64, !llvm.ptr"
 Emit(entry InstructionEntry) Texts
 	Begin.Emit(KernelSamples.Rows(6)).Length is 17
 	WholeCounted(WholeStatements.Row.At(16)).Emit(KernelSamples.Rows(16)) is ("    cf.br ^bb17")
@@ -40,47 +49,47 @@ Begun(entry InstructionEntry) Texts
 	Text.Combine(Inner.Begun(WholeFunction.Pairing(6))).IndexOf("llvm.store %t6y, %v_outer : i64, !llvm.ptr") > 0
 	Begin.Begun(KernelSamples.Rows(6)) is Counting
 	Inner.Begun(WholeFunction.Pairing(6)) is Ranging
-	label = "^loop" + statements.position
-	zero = WholeValues(statements.position).Line("a", "arith.constant 0 : i64")
-	stored = "    llvm.store " + statements.Temp("a") + ", %loop" + statements.position + " : i64, !llvm.ptr"
+	label = loop + statements.position
+	zero = WholeValues(statements.position).Line("a", arithConstant0I64)
+	stored = llvmStore + statements.Temp("a") + ", %loop" + statements.position + i64LlvmPtr
 	Bounds(entry) + Saved + zero + stored + ("    cf.br " + label, "  " + label + ":") + Checked
 Bounds(entry InstructionEntry) Texts
 	Begin.Bounds(KernelSamples.Rows(6)).Last is "    %t6s = arith.constant 1 : i64"
 	Inner.Bounds(WholeFunction.Pairing(6)).Last is "    %t6s = arith.select %t6d, %t6q, %t6p : i64"
 	values = WholeValues(statements.position)
 	if entry.payload(1) is not 1
-		first = values.Line("b", "arith.constant 0 : i64")
-		return statements.Load("n", entry.payload(0), "i") + first + values.Line("s", "arith.constant 1 : i64")
+		first = values.Line("b", arithConstant0I64)
+		return statements.Load("n", entry.payload(0), "i") + first + values.Line("s", arithConstant1I64)
 	start = statements.Load("b", entry.payload(0), "i") + statements.Load("e", entry.payload(2), "i")
-	counts = (statements.Operation("u", "arith.subi", "e", "b"), statements.Operation("w", "arith.subi", "b", "e"))
+	counts = (statements.Operation("u", arithSubi, "e", "b"), statements.Operation("w", arithSubi, "b", "e"))
 	select = "arith.select " + statements.Temp("d") + ","
-	signs = (values.Line("p", "arith.constant 1 : i64"), values.Line("q", "arith.constant -1 : i64"))
+	signs = (values.Line("p", arithConstant1I64), values.Line("q", "arith.constant -1 : i64"))
 	chosen = (statements.Operation("n", select, "w", "u"), statements.Operation("s", select, "q", "p"))
-	start + counts + statements.Operation("d", "arith.cmpi slt,", "e", "b") + signs + chosen
+	start + counts + statements.Operation("d", arithCmpiSlt, "e", "b") + signs + chosen
 Saved Texts
 	Inner.Saved.Last is "    llvm.store %t6y, %v_outer : i64, !llvm.ptr"
 	Begin.Saved.Length is 2
 	names = statements.function.VariableNames
 	values = WholeValues(statements.position)
 	mutable lines = List(Mutable(Text))
-	for ("index", "value", "outer")
+	for (Implicit.Index, Implicit.Value, Implicit.Outer)
 		if value is in names
 			lines = lines + values.Load(statements.Temp(Keep(value)), "%v_" + value, statements.Variable(value), "i")
-	isOuter = "outer" is in names and "value" is in names
+	isOuter = Implicit.Outer is in names and Implicit.Value is in names
 	isOuter then lines + values.Store(statements.Temp("y"), "i", "%v_outer", statements.Variable("outer")) else lines
 Keep(name Text) Text
-	Begin.Keep("outer") is "z"
-	name is "index" then "x" else (name is "value" then "y" else "z")
+	Begin.Keep(Implicit.Outer) is "z"
+	name is Implicit.Index then "x" else (name is Implicit.Value then "y" else "z")
 Checked Texts
 	Begin.Checked.Last is "    llvm.store %t6c, %v_index : i64, !llvm.ptr"
 	values = WholeValues(statements.position)
-	label = "^loop" + statements.position
-	loaded = values.Line("k", "llvm.load %loop" + statements.position + " : !llvm.ptr -> i64")
-	compared = statements.Operation("m", "arith.cmpi slt,", "k", "n")
+	label = loop + statements.position
+	loaded = values.Line("k", "llvm.load %loop" + statements.position + llvmPtrI64)
+	compared = statements.Operation("m", arithCmpiSlt, "k", "n")
 	branch = "    cf.cond_br " + statements.Temp("m") + ", " + label + "body, " + label + "exit"
-	current = (statements.Operation("o", "arith.muli", "k", "s"), statements.Operation("c", "arith.addi", "b", "o"))
-	valued = values.Store(statements.Temp("c"), "i", "%v_value", statements.Variable("value"))
-	indexed = values.Store(statements.Temp("c"), "i", "%v_index", statements.Variable("index"))
+	current = (statements.Operation("o", "arith.muli", "k", "s"), statements.Operation("c", arithAddi, "b", "o"))
+	valued = values.Store(statements.Temp("c"), "i", "%v_value", statements.Variable(Implicit.Value))
+	indexed = values.Store(statements.Temp("c"), "i", "%v_index", statements.Variable(Implicit.Index))
 	(loaded, compared, branch, "  " + label + "body:") + current + valued + indexed
 Ended Texts
 	"  ^loop6exit:" is in End.Ended
@@ -89,10 +98,10 @@ Ended Texts
 	values = WholeValues(statements.position)
 	begin = statements.function.method.LoopBeginOf(statements.position)
 	counter = "%loop" + begin
-	loaded = values.Line("k", "llvm.load " + counter + " : !llvm.ptr -> i64")
-	added = statements.Operation("w", "arith.addi", "k", "o")
-	stored = "    llvm.store " + statements.Temp("w") + ", " + counter + " : i64, !llvm.ptr"
-	one = values.Line("o", "arith.constant 1 : i64")
+	loaded = values.Line("k", "llvm.load " + counter + llvmPtrI64)
+	added = statements.Operation("w", arithAddi, "k", "o")
+	stored = llvmStore + statements.Temp("w") + ", " + counter + i64LlvmPtr
+	one = values.Line("o", arithConstant1I64)
 	stepped = LoopFrame(statements.function, statements.position).Step((loaded, one, added, stored), begin)
 	stepped + ("  ^loop" + begin + "exit:") + Restore(begin)
 Restore(begin Number) Texts
@@ -101,7 +110,7 @@ Restore(begin Number) Texts
 	names = statements.function.VariableNames
 	values = WholeValues(statements.position)
 	mutable lines = List(Mutable(Text))
-	for ("index", "value", "outer")
+	for (Implicit.Index, Implicit.Value, Implicit.Outer)
 		if value is in names
-			lines = lines + values.Store("%t" + begin + Keep(value), "i", "%v_" + value, statements.Variable(value))
+			lines = lines + values.Store("%t" + begin + Keep(value), "i", IrText.ValuePrefix + value, statements.Variable(value))
 	lines

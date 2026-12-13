@@ -15,6 +15,21 @@ constant Byting = FastLoopEmit(EmitFunction(PlaceSpans.Bytings.types, PlaceSpans
 constant Pointer = EmitFunction.ElementAt
 constant Iterated = EmitFunction.Iterated
 constant Items = " : (f64) -> !llvm.ptr"
+constant f64ToI64 = " : f64 to i64"
+constant arithFptosi = " = arith.fptosi "
+constant indexVariable = "%v_index"
+constant valueVariable = "%v_value"
+constant oneText = "one"
+constant i64 = " : i64)"
+constant loop = "^loop"
+constant nextText = "next"
+constant loopText = "  ^loop"
+constant lfText = "lf_"
+constant zero = "%zero"
+constant arithAddf = " = arith.addf "
+constant loText = "lo_"
+constant hiText = "hi_"
+constant o0Text = "o0_"
 Temp(suffix Text) Text
 	Doubling.Temp("ki") is "%t2ki"
 	Doubling.Checked(3) is "    %t2s = arith.constant 1.0 : f64"
@@ -30,7 +45,7 @@ Checked Texts
 	"    %t2g_input = arith.cmpf oge, %t2n_input, %t2w_input : f64" is in Squaring.Checked
 	memory = Memory(function, position)
 	mutable lines = EmitLoops(function, position).CountBounds(function.method.instructions(position))
-	lines = lines + ("    " + Temp("ok0") + " = arith.constant true")
+	lines = lines + (IrText.Indent + Temp("ok0") + " = arith.constant true")
 	for KernelShape(function, position).Sources
 		length = memory.Call(Temp("n_" + value), "strict_list_length", List(Text) + Temp("l_" + value))
 		combined = Join("ok" + (index + 1), Temp("ok" + index), Temp("e_" + value))
@@ -42,11 +57,11 @@ EmitList(source Text) Texts
 	Guarding.EmitList("numbers")(1) is "    %t1lf_numbers = func.call @strict_is_failure(%t1lu_numbers) : (f64) -> i1"
 	list = Temp("l_" + source)
 	if source is not in GpuKernel(function, position).Checked
-		return List(Text) + function.Load(list, "%v_" + source)
+		return List(Text) + function.Load(list, IrText.ValuePrefix + source)
 	loaded = Temp("lu_" + source)
-	failed = "    " + Temp("lf_" + source) + " = func.call @strict_is_failure(" + loaded + ") : (f64) -> i1"
-	chosen = "    " + list + " = arith.select " + Temp("lf_" + source) + ", %zero, " + loaded + " : f64"
-	(function.Load(loaded, "%v_" + source), failed, chosen)
+	failed = IrText.Indent + Temp(lfText + source) + " = func.call @strict_is_failure(" + loaded + ") : (f64) -> i1"
+	chosen = IrText.Indent + list + " = arith.select " + Temp(lfText + source) + ", %zero, " + loaded + IrText.OfF64
+	(function.Load(loaded, IrText.ValuePrefix + source), failed, chosen)
 Enough(source Text) Texts
 	Doubling.Enough("numbers") is ("    %t2e_numbers = arith.cmpf oge, %t2n_numbers, %t2n : f64")
 	Squaring.Enough("input").Last is "    %t2e_input = arith.andi %t2g_input, %t2p_input : i1"
@@ -56,9 +71,9 @@ Enough(source Text) Texts
 	mutable lines = List(Mutable(Text))
 	for reads
 		lines = lines + Offset(value) + Span(value, reads)
-	needed = "    " + Temp("w_" + source) + " = arith.addf " + Temp("n") + ", " + Temp("hi_" + reads.Last) + " : f64"
+	needed = IrText.Indent + Temp("w_" + source) + arithAddf + Temp("n") + ", " + Temp(hiText + reads.Last) + IrText.OfF64
 	fits = Compare("g_" + source, Temp("n_" + source), Temp("w_" + source))
-	checks = (needed, fits, Compare("p_" + source, Temp("lo_" + reads.Last), "%zero"))
+	checks = (needed, fits, Compare("p_" + source, Temp(loText + reads.Last), zero))
 	lines + checks + Join("e_" + source, Temp("g_" + source), Temp("p_" + source))
 Offset(at Number) Texts
 	Squaring.Offset(7).First is "    %t2v0_7 = llvm.load %v_start : !llvm.ptr -> f64"
@@ -68,11 +83,11 @@ Offset(at Number) Texts
 	mutable lines = List(Mutable(Text))
 	for terms
 		term = Temp("v" + index + "_" + at)
-		sum = index is 0 then "%zero" else Temp("o" + (terms.Length - index) + "_" + at)
+		sum = index is 0 then zero else Temp("o" + (terms.Length - index) + "_" + at)
 		read = value.StartsWith("0x") then TypeOps.Double.Constant(term, value) else function.Load(term, "%v_" + value)
-		added = Temp("o" + (terms.Length - 1 - index) + "_" + at) + " = arith.addf " + sum + ", " + term
-		lines = lines + read + ("    " + added + " : f64")
-	lines + ("    " + Temp("oi_" + at) + " = arith.fptosi " + Temp("o0_" + at) + " : f64 to i64")
+		added = Temp("o" + (terms.Length - 1 - index) + "_" + at) + arithAddf + sum + ", " + term
+		lines = lines + read + (IrText.Indent + added + IrText.OfF64)
+	lines + (IrText.Indent + Temp("oi_" + at) + arithFptosi + Temp(o0Text + at) + f64ToI64)
 Span(at Number, reads Numbers) Texts
 	Squaring.Span(7, (7, 12)).First is "    %t2lo_7 = arith.minimumf %zero, %t2o0_7 : f64"
 	Squaring.Span(7, (7, 12)).Last is "    %t2hi_7 = arith.maximumf %zero, %t2o0_7 : f64"
@@ -81,11 +96,11 @@ Span(at Number, reads Numbers) Texts
 	Shifting.Offset(8).First is "    %t2v0_8 = arith.constant 0x4078D00000000000 : f64"
 	Shifting.Enough("numbers").Length is 16
 	order = reads.Index(at)
-	low = order is 0 then "%zero" else Temp("lo_" + reads(order - 1))
-	high = order is 0 then "%zero" else Temp("hi_" + reads(order - 1))
-	sum = ", " + Temp("o0_" + at) + " : f64"
-	lowest = "    " + Temp("lo_" + at) + " = arith.minimumf " + low + sum
-	(lowest, "    " + Temp("hi_" + at) + " = arith.maximumf " + high + sum)
+	low = order is 0 then zero else Temp(loText + reads(order - 1))
+	high = order is 0 then zero else Temp(hiText + reads(order - 1))
+	sum = ", " + Temp(o0Text + at) + IrText.OfF64
+	lowest = IrText.Indent + Temp(loText + at) + " = arith.minimumf " + low + sum
+	(lowest, IrText.Indent + Temp(hiText + at) + " = arith.maximumf " + high + sum)
 Compare(name Text, left Text, right Text) Text
 	Doubling.Compare("e", "%a", "%b") is "    %t2e = arith.cmpf oge, %a, %b : f64"
 	Squaring.Enough("input").First is "    %t2v0_7 = llvm.load %v_start : !llvm.ptr -> f64"
@@ -93,13 +108,13 @@ Compare(name Text, left Text, right Text) Text
 	Squaring.Enough("input").Index("    %t2w_input = arith.addf %t2n, %t2hi_12 : f64") is 10
 	Squaring.Enough("input").Index("    %t2g_input = arith.cmpf oge, %t2n_input, %t2w_input : f64") is 11
 	Squaring.Enough("input").Index("    %t2p_input = arith.cmpf oge, %t2lo_12, %zero : f64") is 12
-	"    " + Temp(name) + " = arith.cmpf oge, " + left + ", " + right + " : f64"
+	IrText.Indent + Temp(name) + " = arith.cmpf oge, " + left + ", " + right + IrText.OfF64
 Join(name Text, left Text, right Text) Text
 	Doubling.Join("ok1", "%a", "%b") is "    %t2ok1 = arith.andi %a, %b : i1"
 	Doubling.Emit(4).Last is "    llvm.store %t4x, %r2 : f64, !llvm.ptr"
 	Doubling.Emit(7).First is "    %t7e = llvm.load %r4 : !llvm.ptr -> f64"
 	Doubling.Emit(7).Index("    %t7p = llvm.getelementptr %t2ri[%t2ki] : (!llvm.ptr, i64) -> !llvm.ptr, f64") is 1
-	"    " + Temp(name) + " = arith.andi " + left + ", " + right + " : i1"
+	IrText.Indent + Temp(name) + " = arith.andi " + left + ", " + right + " : i1"
 Started Texts
 	Doubling.Started.First is "  ^loop2fast:"
 	Doubling.Started.Last is "    %t2ri = func.call @strict_list_items(%t2r) : (f64) -> !llvm.ptr"
@@ -107,10 +122,10 @@ Started Texts
 	loops = EmitLoops(function, position)
 	collected = Widths.Point(Temp("h"), Temp("v"), Iterated, "strict_list_items")
 	items = loops.Items.Length is 0 then loops.Items else collected + loops.Items.Last
-	mutable lines = List(Text) + ("  ^loop" + position + "fast:") + items
+	mutable lines = List(Text) + (loopText + position + "fast:") + items
 	for KernelShape(function, position).Sources
 		lines = lines + Widths.Point(Temp("h_" + value), Temp("l_" + value), value, "strict_list_start")
-	saved = (function.Load(Temp("x"), "%v_index"), function.Load(Temp("y"), "%v_value"))
+	saved = (function.Load(Temp("x"), indexVariable), function.Load(Temp("y"), valueVariable))
 	results = ByteSpans(function, position).Start(Temp("r"), Temp("ri"))
 	isCollecting = StepEntry(function, position).IsCollecting
 	lines + saved + LoopFrame(function, position).Outered + (isCollecting then results else List(Text))
@@ -120,11 +135,11 @@ Counted Texts
 	Doubling.Counted(1) is "    %t2zi = arith.constant 0 : i64"
 	Doubling.Counted(2) is "    cf.br ^loop2(%t2zi : i64)"
 	Doubling.Counted(3) is "  ^loop2(%t2ki: i64):"
-	label = "^loop" + position
-	whole = "    " + Temp("ni") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
-	mutable start = List(Text) + ("    " + Temp("zi") + " = arith.constant 0 : i64")
-	start = start + NameCounter(function, position).Started + ("    cf.br " + label + "(" + Temp("zi") + " : i64)")
-	check = "    " + Temp("m") + " = arith.cmpi slt, " + Temp("ki") + ", " + Temp("ni") + " : i64"
+	label = loop + position
+	whole = IrText.Indent + Temp("ni") + arithFptosi + Temp("n") + f64ToI64
+	mutable start = List(Text) + (IrText.Indent + Temp("zi") + " = arith.constant 0 : i64")
+	start = start + NameCounter(function, position).Started + ("    cf.br " + label + "(" + Temp("zi") + i64)
+	check = IrText.Indent + Temp("m") + " = arith.cmpi slt, " + Temp("ki") + ", " + Temp("ni") + IrText.OfI64
 	branch = "    cf.cond_br " + Temp("m") + ", " + label + "body, " + label + "exit"
 	List(Text) + whole + start + ("  " + label + "(" + Temp("ki") + ": i64):") + check + branch + ("  " + label + "body:")
 Current Texts
@@ -133,11 +148,11 @@ Current Texts
 	Doubling.Current(1) is "    llvm.store %t2c, %v_index : f64, !llvm.ptr"
 	Doubling.Current(2) is "    %t2gp = llvm.getelementptr %t2h[%t2ki] : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 	Doubling.Current(3) is "    %t2g = llvm.load %t2gp : !llvm.ptr -> f64"
-	converted = "    " + Temp("c") + " = arith.sitofp " + Temp("ki") + " : i64 to f64"
-	index = (converted, function.Store(Temp("c"), "%v_index"))
+	converted = IrText.Indent + Temp("c") + " = arith.sitofp " + Temp("ki") + " : i64 to f64"
+	index = (converted, function.Store(Temp("c"), indexVariable))
 	if StepEntry(function, position).Collection is ""
-		return index + function.Store(Temp("c"), "%v_value")
-	index + Widths.Load(Temp("g"), Temp("gp"), Temp("h"), Iterated) + function.Store(Temp("g"), "%v_value")
+		return index + function.Store(Temp("c"), valueVariable)
+	index + Widths.Load(Temp("g"), Temp("gp"), Temp("h"), Iterated) + function.Store(Temp("g"), valueVariable)
 Copied Texts
 	BodyWiring.FastLoop(Halving).Copied.First is "  ^loop2fast:"
 	BodyWiring.FastLoop(Halving).Copied.Index(BodyWiring.FastLoop(Halving).Checked.First) is 1
@@ -156,9 +171,9 @@ Looped Texts
 	mutable lines = List(Mutable(Text))
 	for Range(position + 1, function.method.LoopEndOf(position))
 		lines = lines + EmitLines(function).At(value, Temp("line")) + function.body.Emit(function, value)
-	one = "    " + Temp("one") + " = arith.constant 1 : i64"
-	next = "    " + Temp("next") + " = arith.addi " + Temp("ki") + ", " + Temp("one") + " : i64"
-	lines + one + next + NameCounter(function, position).Branch("^loop" + position + "(" + Temp("next") + " : i64)")
+	one = IrText.Indent + Temp(oneText) + " = arith.constant 1 : i64"
+	next = IrText.Indent + Temp(nextText) + " = arith.addi " + Temp("ki") + ", " + Temp(oneText) + IrText.OfI64
+	lines + one + next + NameCounter(function, position).Branch(loop + position + "(" + Temp(nextText) + i64)
 Exited Texts
 	Doubling.Exited.First is "  ^loop2exit:"
 	Doubling.Exited(1) is "    %t2fill = func.call @strict_list_filled_numbers(%t2r, %t2n) : (f64, f64) -> f64"
@@ -168,10 +183,10 @@ Exited Texts
 	frame = LoopFrame(function, function.method.LoopEndOf(position))
 	helper = ItemSpans(function, position).Filler
 	filled = Memory(function, position).Call(Temp("fill"), helper, (Temp("r"), Temp("n")))
-	restored = (function.Store(Temp("x"), "%v_index"), function.Store(Temp("y"), "%v_value"))
+	restored = (function.Store(Temp("x"), indexVariable), function.Store(Temp("y"), valueVariable))
 	isFilled = StepEntry(function, position).IsCollecting and KernelShape(function, position).Flattened is 0
 	collected = isFilled then List(Text) + filled else ByteSpans(function, position).Unbuffer(Temp("r"))
-	List(Text) + ("  ^loop" + position + "exit:") + collected + restored + frame.Restore(position)
+	List(Text) + (loopText + position + "exit:") + collected + restored + frame.Restore(position)
 Emit(at Number) Texts
 	Doubling.Emit(4).First is "    %t4p = llvm.getelementptr %t2h_numbers[%t2ki] : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 	Doubling.Emit(7).Last is "    llvm.store %t7e, %t7p : f64, !llvm.ptr"
@@ -184,7 +199,7 @@ Emit(at Number) Texts
 	element = "%t" + at + "e"
 	bytes = ByteSpans(function, position)
 	slot = Temp("ri") + "[" + Temp("ki") + "]"
-	address = "    " + pointer + " = llvm.getelementptr " + slot + Pointer + bytes.Items.Width
+	address = IrText.Indent + pointer + " = llvm.getelementptr " + slot + Pointer + bytes.Items.Width
 	(function.Load(element, "%r" + entry.payload(0)), address) + bytes.Store(element, pointer)
 Widths LaneWidths
 	Doubling.Widths.position is 2

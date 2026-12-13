@@ -27,6 +27,10 @@ constant valueStored = (InstructionEntry.Named(InstructionType.StoreRegisterToVa
 constant indexStored = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "index"), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
 constant returnedInLoop = (InstructionEntry.LoopBegin(0, -1), InstructionEntry.Return(0), InstructionEntry.Jump(InstructionType.LoopEnd, 2))
 constant Scaled = EmitFunction(Layered.types, Layered.type, MethodEntry("Scaled", List(MemberEntry), "Strict/Number", scaleLoaded + valueStored + indexStored + returnedInLoop), List(Number), 0, "for 4")
+constant i64ToF32 = " : i64 to f32"
+constant arithSitofp = " = arith.sitofp "
+constant oneText = "one"
+constant nextText = "next"
 IsSingle Boolean
 	Summing.Variable("sum", 4) is "%t2u0"
 	Summing.Variable("sum", 10) is "%t2u0"
@@ -40,9 +44,9 @@ IsSingle Boolean
 	for Range(position + 1, function.method.LoopEndOf(position))
 		if function.method.instructions(value).kind is not in Allowed
 			return false
-	isNarrow = StepEntry(function, position).IsCollecting is false or ItemSpans(function, position).Width is "f32"
+	isNarrow = StepEntry(function, position).IsCollecting is false or ItemSpans(function, position).Width is IrText.F32
 	carried = StepEntry(function, position).Carried
-	isNarrow and "value" is not in carried and "index" is not in carried
+	isNarrow and Implicit.Value is not in carried and Implicit.Index is not in carried
 Copied Texts
 	Summing.Copied.First is "  ^loop2fast:"
 	Summing.Copied.Last is "    llvm.store %t2y, %v_value : f64, !llvm.ptr"
@@ -56,22 +60,22 @@ Counted Texts
 	Summing.Counted.Last is "  ^loop2body:"
 	"  ^loop2(%t2ki: i64, %t2u0: f64):" is in Summing.Counted
 	label = "^loop" + position
-	whole = "    " + Temp("ni") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
+	whole = IrText.Indent + Temp("ni") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
 	sums = LoopSums(function, position)
-	lines = (whole, "    " + Temp("zi") + " = arith.constant 0 : i64") + sums.Initials
-	entered = "    cf.br " + label + "(" + Temp("zi") + Repeat("i", "") + " : i64" + sums.FormatTypes("", "") + ")"
+	lines = (whole, IrText.Indent + Temp("zi") + " = arith.constant 0 : i64") + sums.Initials
+	entered = "    cf.br " + label + "(" + Temp("zi") + Repeat("i", "") + IrText.OfI64 + sums.FormatTypes("", "") + ")"
 	header = "  " + label + "(" + Temp("ki") + ": i64" + sums.FormatTypes("u", ": ") + "):"
-	check = "    " + Temp("m") + " = arith.cmpi slt, " + Temp("ki") + ", " + Temp("ni") + " : i64"
+	check = IrText.Indent + Temp("m") + " = arith.cmpi slt, " + Temp("ki") + ", " + Temp("ni") + IrText.OfI64
 	branch = "    cf.cond_br " + Temp("m") + ", " + label + "body, " + label + "exit"
 	lines + (entered, header, check, branch, "  " + label + "body:")
 Current Texts
 	Summing.Current.First is "    %t2cs = arith.sitofp %t2ki : i64 to f32"
 	Summing.Current.Last is "    %t2gs = llvm.load %t2gp : !llvm.ptr -> f32"
 	Counting.Current is ("    %t0cs = arith.sitofp %t0ki : i64 to f32", "    %t0gs = arith.sitofp %t0ki : i64 to f32")
-	index = "    " + Temp("cs") + " = arith.sitofp " + Temp("ki") + " : i64 to f32"
+	index = IrText.Indent + Temp("cs") + arithSitofp + Temp("ki") + i64ToF32
 	if StepEntry(function, position).Collection is ""
-		return (index, "    " + Temp("gs") + " = arith.sitofp " + Temp("ki") + " : i64 to f32")
-	widths = LaneWidths(function, position, "f32")
+		return (index, IrText.Indent + Temp("gs") + arithSitofp + Temp("ki") + i64ToF32)
+	widths = LaneWidths(function, position, IrText.F32)
 	List(Text) + index + widths.Load(Temp("gs"), Temp("gp"), Temp("h"), EmitFunction.Iterated)
 Looped Texts
 	Summing.Looped.Last is "    cf.br ^loop2(%t2next, %t9s : i64, f64)"
@@ -81,16 +85,16 @@ Looped Texts
 		lines = lines + EmitLines(function).At(value, Temp("line")) + Statement(value)
 	for StepEntry(function, position).Carried
 		carried = carried + ", " + Variable(value, function.method.LoopEndOf(position))
-	one = "    " + Temp("one") + " = arith.constant 1 : i64"
-	next = "    " + Temp("next") + " = arith.addi " + Temp("ki") + ", " + Temp("one") + " : i64"
-	types = " : i64" + LoopSums(function, position).FormatTypes("", "") + ")"
-	lines + one + next + ("    cf.br ^loop" + position + "(" + Temp("next") + carried + types)
+	one = IrText.Indent + Temp(oneText) + " = arith.constant 1 : i64"
+	next = IrText.Indent + Temp(nextText) + " = arith.addi " + Temp("ki") + ", " + Temp(oneText) + IrText.OfI64
+	types = IrText.OfI64 + LoopSums(function, position).FormatTypes("", "") + ")"
+	lines + one + next + ("    cf.br ^loop" + position + "(" + Temp(nextText) + carried + types)
 Statement(at Number) Texts
 	Summing.Statement(6).Last is "    %t6s = arith.truncf %t6sn : f64 to f32"
 	Summing.Statement(3).Length is 0
 	entry = function.method.instructions(at)
 	result = "%t" + at + "s"
-	widths = LaneWidths(function, position, "f32")
+	widths = LaneWidths(function, position, IrText.F32)
 	if entry.kind is InstructionType.IndexCall
 		return widths.Read(result, at)
 	if entry.kind is InstructionType.LoadConstantToRegister
@@ -104,7 +108,7 @@ Store(entry InstructionEntry, at Number) Texts
 		return List(Text)
 	pointer = "%t" + at + "p"
 	address = "    " + pointer + " = llvm.getelementptr " + Temp("ri") + "[" + Temp("ki") + "]" + EmitFunction.ElementAt
-	(address + "f32", "    llvm.store " + Register(entry.payload(0), at) + ", " + pointer + " : f32, !llvm.ptr")
+	(address + IrText.F32, "    llvm.store " + Register(entry.payload(0), at) + ", " + pointer + " : f32, !llvm.ptr")
 Literal(entry InstructionEntry, at Number) Texts
 	Summing.Literal(InstructionEntry.LoadNumber(0, 2), 4).Last is "    %t4s = arith.truncf %t4sd : f64 to f32"
 	Summing.Literal(InstructionEntry.LoadNumber(0, 2), 4).First is "    %t4sd = arith.constant 0x4000000000000000 : f64"
@@ -133,10 +137,10 @@ Register(register Number, at Number) Text
 Variable(name Text, at Number) Text
 	Summing.Variable("sum", 3) is "%t2u0"
 	Summing.Variable("sum", 11) is "%t9s"
-	Summing.Variable("index", 3) is "%t2cs"
+	Summing.Variable(Implicit.Index, 3) is "%t2cs"
 	Summing.Variable("other", 11) is "%t11s"
-	if name is in ("value", "index")
-		return Temp(name is "value" then "gs" else "cs")
+	if name is in (Implicit.Value, Implicit.Index)
+		return Temp(name is Implicit.Value then "gs" else "cs")
 	for at - position - 1
 		earlier = function.method.instructions(at - 1 - index)
 		if earlier.kind is InstructionType.StoreRegisterToVariable and earlier.texts(0) is name
@@ -145,13 +149,13 @@ Variable(name Text, at Number) Text
 	name is in carried then Temp("u" + carried.Index(name)) else "%t" + at + "s"
 Repeat(letter Text, suffix Text) Text
 	Summing.Repeat("u", ": f32") is ", %t2u0: f32"
-	Summing.Repeat("", "f32") is ", f32"
+	Summing.Repeat("", IrText.F32) is ", f32"
 	for StepEntry(function, position).Carried
 		", " + (letter is "" then "" else Temp(letter + index)) + suffix
 Narrow(result Text, wide Text) Texts
 	Summing.Narrow("%a", "x : f64") is ("    %ad = x : f64", "    %a = arith.truncf %ad : f64 to f32")
 	SingleEmit(Scaled, 0).Statement(2).First is "    %t2sd = llvm.load %v_scale : !llvm.ptr -> f64"
-	("    " + result + "d = " + wide, "    " + result + " = arith.truncf " + result + "d : f64 to f32")
+	(IrText.Indent + result + "d = " + wide, IrText.Indent + result + " = arith.truncf " + result + "d : f64 to f32")
 Exited Texts
 	"    llvm.store %t2u0, %v_sum : f64, !llvm.ptr" is in Summing.Exited
 	exited = FastLoopEmit(function, position).Exited

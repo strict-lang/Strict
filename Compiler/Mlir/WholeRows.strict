@@ -11,6 +11,8 @@ constant Relay = EmitFunction(WholeKernel.Measure.function.types, WholeKernel.Me
 constant relaying = WholeRows(Relay, 1)
 constant relayed = WholeStatements(Relay, 2, WholeTypes(Relay).Part(0), WholeTypes(Relay).Part(1), WholeTypes(Relay).Part(2))
 constant Wrapping = WholeStatements(WholeKernel.Measure.Callee, 7, Types.Part(0), Types.Part(1), Types.Part(2))
+constant i64 = " : i64)"
+constant rowedText = "rowed("
 IsRowed Boolean
 	Picking.IsRowed
 	WholeRows(WholeKernel.Kernel.Callee, 1).IsRowed is false
@@ -61,13 +63,13 @@ Branches(statements WholeStatements, isModulo Boolean, divisor Text) Texts
 	label = "^t" + statements.position
 	quotient = statements.Temp("d")
 	operation = (isModulo then "arith.remsi " else "arith.floordivsi ") + statements.Temp("a") + ", "
-	divided = "    " + quotient + " = " + operation + divisor + " : i64"
-	compared = "    " + statements.Temp("q") + " = arith.cmpi eq, " + statements.Temp("b") + ", %rw : i64"
+	divided = IrText.Indent + quotient + " = " + operation + divisor + IrText.OfI64
+	compared = IrText.Indent + statements.Temp("q") + " = arith.cmpi eq, " + statements.Temp("b") + ", %rw : i64"
 	branch = "    cf.cond_br " + statements.Temp("q") + ", " + label + "row, " + label + "divide"
-	joined = "    cf.br " + label + "rowed("
-	rowed = ("  " + label + "row:", joined + (isModulo then "%rx" else "%ry") + " : i64)")
-	division = ("  " + label + "divide:", divided, joined + quotient + " : i64)") + rowed
-	(compared, branch) + division + ("  " + label + "rowed(" + statements.Temp("c") + ": i64):")
+	joined = "    cf.br " + label + rowedText
+	rowed = ("  " + label + "row:", joined + (isModulo then "%rx" else "%ry") + i64)
+	division = ("  " + label + "divide:", divided, joined + quotient + i64) + rowed
+	(compared, branch) + division + ("  " + label + rowedText + statements.Temp("c") + ": i64):")
 Call(statements WholeStatements, entry InstructionEntry, passed Number) Texts
 	Text.Combine(relaying.Call(relayed, relays(2), 1)).IndexOf(relayedCall) > 0
 	callee = WholeFunction(function).Callee(entry)
@@ -75,7 +77,7 @@ Call(statements WholeStatements, entry InstructionEntry, passed Number) Texts
 	values = WholeValues(statements.position)
 	mutable lines = statements.Arguments(entry, kinds)
 	for Extras
-		lines = lines + values.Line("a" + (kinds.Length + index), "arith.ori " + value + ", " + value + " : i64")
+		lines = lines + values.Line("a" + (kinds.Length + index), "arith.ori " + value + ", " + value + IrText.OfI64)
 	returned = WholeTypes(callee).Returned
 	symbol = WholeRows(callee, passed).Symbol
 	call = values.Line("c", values.Call(symbol, statements.Temp("a"), kinds + ("i", "i", "i"), returned))

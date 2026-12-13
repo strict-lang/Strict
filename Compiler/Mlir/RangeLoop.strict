@@ -2,51 +2,82 @@ has function EmitFunction
 has position Number
 constant Flags = LoopFrame.Flags
 constant Ranging = RangeLoop(StepFacts.Ranging, 3)
+constant indexVariable = "%v_index"
+constant valueVariable = "%v_value"
+constant llvmAllocaOneX = " = llvm.alloca %one x i32 : (i64) -> !llvm.ptr"
+constant llvmStore = "    llvm.store "
+constant i32LlvmPtr = " : i32, !llvm.ptr"
+constant cfBr = "    cf.br "
+constant llvmPtrI32 = " : !llvm.ptr -> i32"
+constant arithCmpiSlt = " = arith.cmpi slt, "
+constant cfCondBr = "    cf.cond_br "
+constant loopText = ", %loop"
+constant llvmLoadLoop = " = llvm.load %loop"
+constant colon = " : "
+constant exitText = "exit"
+constant body = "body, "
+constant bodyText = "body:"
+constant arithSitofp = " = arith.sitofp "
+constant loopTextText = "%loop"
+constant ofI32 = " : i32"
+constant llvmLoadChunk = " = llvm.load %chunk"
+constant i32ToF64 = " : i32 to f64"
+constant arithMulf = " = arith.mulf "
+constant llvmPtrF64 = " : !llvm.ptr -> f64"
+constant llvmLoadBase = " = llvm.load %base"
+constant arithAddf = " = arith.addf "
+constant f64LlvmPtr = " : f64, !llvm.ptr"
+constant baseText = ", %base"
+constant llvmPtrI64 = " : !llvm.ptr -> i64"
+constant llvmLoadLeft = " = llvm.load %left"
+constant i64LlvmPtr = " : i64, !llvm.ptr"
+constant leftText = ", %left"
+constant f64ToI64 = " : f64 to i64"
+constant arithFptosi = " = arith.fptosi "
 Slots Texts
 	RangeLoop(EmitFunction.Counter, 0).Slots is EmitFunction.Counter.Slot("%loop0")
 	Ranging.Slots.First.IndexOf("x i32") > 0
 	RangeLoop(EmitLoops.Spelling.function, 3).Slots.Last is "    llvm.store %zero, %spelled3 : f64, !llvm.ptr"
 	RangeLoop(ByteSpans.Flattening.function, 2).Slots.Last is ByteSpans.Flattening.Buffer.First
-	name = "%loop" + position
+	name = loopTextText + position
 	spelled = SymbolNames(function, position).IsSpelling then function.Slot("%spelled" + position) else List(Text)
 	if function.method.instructions(position).payload(1) is not 1
 		return function.Slot(name) + spelled + ByteSpans(function, position).Buffer
-	inner = "    " + name + " = llvm.alloca %one x i32 : (i64) -> !llvm.ptr"
+	inner = IrText.Indent + name + llvmAllocaOneX
 	left = "    %left" + position + " = llvm.alloca %one x i64 : (i64) -> !llvm.ptr"
 	base = "    %base" + position + " = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
-	(inner, left, base, "    %chunk" + position + " = llvm.alloca %one x i32 : (i64) -> !llvm.ptr") + spelled
+	(inner, left, base, "    %chunk" + position + llvmAllocaOneX) + spelled
 Open(label Text) Texts
 	Text.Combine(RangeLoop(StepFacts.Counting, 0).Open("^loop0")).IndexOf("cmpf olt") > 0
 	Text.Combine(Ranging.Open("^loop3")).IndexOf("i32") > 0
 	function.method.instructions(position).payload(1) is 1 then Chunk(label) else Head(label, false, "f64")
 Chunk(label Text) Texts
 	Text.Combine(Ranging.Chunk("^loop3")).IndexOf("2147483647") > 0
-	cap = "    " + Temp("mx") + " = arith.constant 2147483647 : i64"
-	zero = "    " + Temp("iz") + " = arith.constant 0 : i32"
-	raw = "    " + Temp("bi") + " = arith.fptosi " + Temp("b") + " : f64 to i64"
-	whole = "    " + Temp("bf") + " = arith.sitofp " + Temp("bi") + " : i64 to f64"
-	trip = "    llvm.store " + Temp("ni") + ", %left" + position + " : i64, !llvm.ptr"
-	base = "    llvm.store " + Temp("bf") + ", %base" + position + " : f64, !llvm.ptr"
-	(Limit, cap, zero, raw, whole, trip, base) + Outer(label)
+	cap = IrText.Indent + Temp("mx") + " = arith.constant 2147483647 : i64"
+	zero = IrText.Indent + Temp("iz") + " = arith.constant 0 : i32"
+	raw = IrText.Indent + Temp("bi") + arithFptosi + Temp("b") + f64ToI64
+	whole = IrText.Indent + Temp("bf") + arithSitofp + Temp("bi") + " : i64 to f64"
+	trip = llvmStore + Temp("ni") + leftText + position + i64LlvmPtr
+	(Limit, cap, zero, raw, whole, trip, llvmStore + Temp("bf") + baseText + position + f64LlvmPtr) + Outer(label)
 Outer(label Text) Texts
-	zero = "    " + Temp("z6") + " = arith.constant 0 : i64"
-	left = "    " + Temp("lf") + " = llvm.load %left" + position + " : !llvm.ptr -> i64"
-	more = "    " + Temp("mo") + " = arith.cmpi sgt, " + Temp("lf") + ", " + Temp("z6") + " : i64"
-	branch = "    cf.cond_br " + Temp("mo") + ", " + label + "pre, " + label + "exit"
-	open = ("    cf.br " + label + "outer", "  " + label + "outer:", zero, left, more, branch)
+	zero = IrText.Indent + Temp("z6") + " = arith.constant 0 : i64"
+	left = IrText.Indent + Temp("lf") + llvmLoadLeft + position + llvmPtrI64
+	more = IrText.Indent + Temp("mo") + " = arith.cmpi sgt, " + Temp("lf") + ", " + Temp("z6") + IrText.OfI64
+	branch = cfCondBr + Temp("mo") + ", " + label + "pre, " + label + exitText
+	open = (cfBr + label + Implicit.Outer, "  " + label + "outer:", zero, left, more, branch)
 	open + ("  " + label + "pre:") + Slice(label)
 Slice(label Text) Texts
-	fit = "    " + Temp("ft") + " = arith.cmpi slt, " + Temp("lf") + ", " + Temp("mx") + " : i64"
+	fit = IrText.Indent + Temp("ft") + arithCmpiSlt + Temp("lf") + ", " + Temp("mx") + IrText.OfI64
 	wide = "    " + Temp("c6") + " = arith.select " + Temp("ft") + ", " + Temp("lf") + ", " + Temp("mx") + " : i64"
-	narrow = "    " + Temp("ch") + " = arith.trunci " + Temp("c6") + " : i64 to i32"
-	kept = "    llvm.store " + Temp("ch") + ", %chunk" + position + " : i32, !llvm.ptr"
-	reset = "    llvm.store " + Temp("iz") + ", %loop" + position + " : i32, !llvm.ptr"
-	enter = "    cf.br " + label
-	load = "    " + Temp("k") + " = llvm.load %loop" + position + " : !llvm.ptr -> i32"
-	step = "    " + Temp("ck") + " = llvm.load %chunk" + position + " : !llvm.ptr -> i32"
-	check = "    " + Temp("m") + " = arith.cmpi slt, " + Temp("k") + ", " + Temp("ck") + " : i32"
-	branch = "    cf.cond_br " + Temp("m") + ", " + label + "body, " + label + "lat"
-	(fit, wide, narrow, kept, reset, enter, "  " + label + ":", load, step, check, branch, "  " + label + "body:")
+	narrow = IrText.Indent + Temp("ch") + " = arith.trunci " + Temp("c6") + " : i64 to i32"
+	kept = llvmStore + Temp("ch") + ", %chunk" + position + i32LlvmPtr
+	reset = llvmStore + Temp("iz") + loopText + position + i32LlvmPtr
+	enter = cfBr + label
+	load = IrText.Indent + Temp("k") + llvmLoadLoop + position + llvmPtrI32
+	step = IrText.Indent + Temp("ck") + llvmLoadChunk + position + llvmPtrI32
+	check = IrText.Indent + Temp("m") + arithCmpiSlt + Temp("k") + ", " + Temp("ck") + ofI32
+	branch = cfCondBr + Temp("m") + ", " + label + body + label + "lat"
+	(fit, wide, narrow, kept, reset, enter, "  " + label + ":", load, step, check, branch, "  " + label + bodyText)
 Head(label Text, isRange Boolean, kind Text) Texts
 	Ranging.Head("^a", true, "i64").Length is 7
 	Ranging.Head("^a", false, "f64")(4) is "    %t3m = arith.cmpf olt, %t3k, %t3n : f64"
@@ -54,50 +85,49 @@ Head(label Text, isRange Boolean, kind Text) Texts
 	zero = isRange then Temp("iz") else "%zero"
 	limit = isRange then Temp("ni") else Temp("n")
 	math = isRange then "cmpi slt" else "cmpf olt"
-	stored = "    llvm.store " + zero + ", %loop" + position + " : " + kind + ", !llvm.ptr"
-	load = "    " + Temp("k") + " = llvm.load %loop" + position + " : !llvm.ptr -> " + kind
-	check = "    " + Temp("m") + " = arith." + math + ", " + Temp("k") + ", " + limit + " : " + kind
-	exit = isRange is false and SerialFill(function, position).IsFilling then "fill" else "exit"
-	branch = "    cf.cond_br " + Temp("m") + ", " + label + "body, " + label + exit
-	(stored, "    cf.br " + label, "  " + label + ":") + (load, check, branch, "  " + label + "body:")
+	stored = llvmStore + zero + loopText + position + colon + kind + ", !llvm.ptr"
+	load = IrText.Indent + Temp("k") + llvmLoadLoop + position + " : !llvm.ptr -> " + kind
+	check = IrText.Indent + Temp("m") + " = arith." + math + ", " + Temp("k") + ", " + limit + colon + kind
+	exit = isRange is false and SerialFill(function, position).IsFilling then "fill" else exitText
+	branch = cfCondBr + Temp("m") + ", " + label + body + label + exit
+	(stored, cfBr + label, "  " + label + ":") + (load, check, branch, "  " + label + bodyText)
 Value Texts
 	Text.Combine(Ranging.Value).IndexOf("arith.sitofp") > 0
-	cast = "    " + Temp("kf") + " = arith.sitofp " + Temp("k") + " : i32 to f64"
-	base = "    " + Temp("bv") + " = llvm.load %base" + position + " : !llvm.ptr -> f64"
-	off = "    " + Temp("of") + " = arith.mulf " + Temp("kf") + ", " + Temp("s") + Flags + " : f64"
-	sum = "    " + Temp("c") + " = arith.addf " + Temp("bv") + ", " + Temp("of") + Flags + " : f64"
-	(cast, base, off, sum, function.Store(Temp("c"), "%v_index")) + function.Store(Temp("c"), "%v_value")
+	cast = IrText.Indent + Temp("kf") + arithSitofp + Temp("k") + i32ToF64
+	base = IrText.Indent + Temp("bv") + llvmLoadBase + position + llvmPtrF64
+	off = IrText.Indent + Temp("of") + arithMulf + Temp("kf") + ", " + Temp("s") + Flags + IrText.OfF64
+	sum = IrText.Indent + Temp("c") + arithAddf + Temp("bv") + ", " + Temp("of") + Flags + IrText.OfF64
+	(cast, base, off, sum, function.Store(Temp("c"), indexVariable)) + function.Store(Temp("c"), valueVariable)
 Close(begin Number) Texts
-	loop = "%loop" + begin
-	load = "    " + Temp("k") + " = llvm.load " + loop + " : !llvm.ptr -> i32"
-	one = "    " + Temp("u") + " = arith.constant 1 : i32"
-	next = "    " + Temp("w") + " = arith.addi " + Temp("k") + ", " + Temp("u") + " : i32"
-	store = "    llvm.store " + Temp("w") + ", " + loop + " : i32, !llvm.ptr"
+	loop = loopTextText + begin
+	load = IrText.Indent + Temp("k") + " = llvm.load " + loop + llvmPtrI32
+	one = IrText.Indent + Temp("u") + " = arith.constant 1 : i32"
+	next = IrText.Indent + Temp("w") + " = arith.addi " + Temp("k") + ", " + Temp("u") + ofI32
+	store = llvmStore + Temp("w") + ", " + loop + i32LlvmPtr
 	LoopFrame(function, position).Step((load, one, next, store), begin) + Latch(begin)
 Latch(begin Number) Texts
 	label = "^loop" + begin
 	moved = Advance(begin)
-	back = List(Text) + ("    cf.br " + label + "outer")
+	back = List(Text) + (cfBr + label + Implicit.Outer)
 	(List(Text) + ("  " + label + "lat:")) + moved + back
 Advance(begin Number) Texts
-	chunk = "    " + Temp("ch") + " = llvm.load %chunk" + begin + " : !llvm.ptr -> i32"
-	cast = "    " + Temp("cf") + " = arith.sitofp " + Temp("ch") + " : i32 to f64"
-	adv = "    " + Temp("ad") + " = arith.mulf " + Temp("cf") + ", %t" + begin + "s" + Flags + " : f64"
-	base = "    " + Temp("bs") + " = llvm.load %base" + begin + " : !llvm.ptr -> f64"
-	sum = "    " + Temp("nb") + " = arith.addf " + Temp("bs") + ", " + Temp("ad") + Flags + " : f64"
-	save = "    llvm.store " + Temp("nb") + ", %base" + begin + " : f64, !llvm.ptr"
-	wide = "    " + Temp("cz") + " = arith.extsi " + Temp("ch") + " : i32 to i64"
-	left = "    " + Temp("lf") + " = llvm.load %left" + begin + " : !llvm.ptr -> i64"
-	sub = "    " + Temp("nl") + " = arith.subi " + Temp("lf") + ", " + Temp("cz") + " : i64"
-	keep = "    llvm.store " + Temp("nl") + ", %left" + begin + " : i64, !llvm.ptr"
-	(chunk, cast, adv, base, sum, save, wide, left, sub, keep)
+	chunk = IrText.Indent + Temp("ch") + llvmLoadChunk + begin + llvmPtrI32
+	cast = IrText.Indent + Temp("cf") + arithSitofp + Temp("ch") + i32ToF64
+	adv = IrText.Indent + Temp("ad") + arithMulf + Temp("cf") + ", %t" + begin + "s" + Flags + IrText.OfF64
+	base = IrText.Indent + Temp("bs") + llvmLoadBase + begin + llvmPtrF64
+	sum = IrText.Indent + Temp("nb") + arithAddf + Temp("bs") + ", " + Temp("ad") + Flags + IrText.OfF64
+	save = llvmStore + Temp("nb") + baseText + begin + f64LlvmPtr
+	wide = IrText.Indent + Temp("cz") + " = arith.extsi " + Temp("ch") + " : i32 to i64"
+	left = IrText.Indent + Temp("lf") + llvmLoadLeft + begin + llvmPtrI64
+	sub = IrText.Indent + Temp("nl") + " = arith.subi " + Temp("lf") + ", " + Temp("cz") + IrText.OfI64
+	(chunk, cast, adv, base, sum, save, wide, left, sub, llvmStore + Temp("nl") + leftText + begin + i64LlvmPtr)
 Limit Text
 	Ranging.Limit is "    %t3ni = arith.fptosi %t3n : f64 to i64"
-	"    " + Temp("ni") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
+	IrText.Indent + Temp("ni") + arithFptosi + Temp("n") + f64ToI64
 Temp(suffix Text) Text
 	Ranging.Temp("k") is "%t3k"
 	"%t" + position + suffix
 Finish(begin Number) Texts
 	exit = List(Text) + ("  ^loop" + begin + "exit:")
-	restore = (function.Store("%t" + begin + "x", "%v_index"), function.Store("%t" + begin + "y", "%v_value"))
+	restore = (function.Store("%t" + begin + "x", indexVariable), function.Store("%t" + begin + "y", valueVariable))
 	exit + restore + LoopFrame(function, begin).Restore(begin) + GpuKernel(function, begin).Joined

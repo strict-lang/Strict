@@ -68,8 +68,8 @@ Wide(typeName Text, prefix Text, depth Number) Texts
 	mutable names = List(Text)
 	for Traits(function.types).Order(function.TypeOf(typeName, true))
 		kind = Layout(function).Represent(TypeEntry.ShortName(value.typeName))
-		isWide = kind is "Number" and IsMarked(value) is false
-		nested = kind is "Number" or kind is "Pair" or depth > 8 or value.Bits > 0
+		isWide = kind is TypeName.Number and IsMarked(value) is false
+		nested = kind is TypeName.Number or kind is "Pair" or depth > 8 or value.Bits > 0
 		names = names + (isWide then List(Text) + (prefix + value.Name) else List(Text))
 		names = nested then names else names + Wide(value.typeName, prefix + value.Name + ".", depth + 1)
 	names
@@ -79,7 +79,7 @@ IsMarked(member MemberEntry) Boolean
 	flaming.IsMarked(Flame.members(1)) and flaming.IsMarked(Flame.members(2)) is false
 	flaming.IsMarked(Flame.members(3)) and flaming.IsMarked(Flame.members.First) is false
 	flaming.IsMarked(Flame.members.Last) is false
-	if member.Bits > 0 or TypeEntry.ShortName(member.typeName) is "Number"
+	if member.Bits > 0 or TypeEntry.ShortName(member.typeName) is TypeName.Number
 		return member.Bits > 0
 	stored = Traits(function.types).Order(function.TypeOf(member.typeName, true))
 	stored.Length is 1 and stored.First.Bits > 0

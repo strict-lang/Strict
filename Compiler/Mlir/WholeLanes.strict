@@ -17,8 +17,8 @@ Lines(header Text, fallback Texts) Texts
 	Sized.Lines("h", List(Text))(6) is "    %wx = llvm.alloca %one x i64 : (i64) -> !llvm.ptr"
 	Text.Combine(Sized.Lines("h", List(Text))).IndexOf("_row1(%failed, %t8wa0, %t8wa1, %t8wa2, %t8wa3, %t8wa4)") > 0
 	body = WholeBody(function)
-	counter = body.Slot("%wloop", "i64")
-	positions = Rowed < 0 then List(Text) else (body.Slot("%wx", "i64"), body.Slot("%wy", "i64"))
+	counter = body.Slot("%wloop", IrText.I64)
+	positions = Rowed < 0 then List(Text) else (body.Slot("%wx", IrText.I64), body.Slot("%wy", IrText.I64))
 	started = (header, "    %one = arith.constant 1 : i64", counter) + WholeChild.Failing + positions
 	started + Guarded + fallback + Looped + "  }"
 Guarded Texts
@@ -28,7 +28,7 @@ Guarded Texts
 	mutable lines = WholeGuard(function, Kernel.Call).Started + WholeChild(function, position).Result
 	mutable conditions = List(Mutable(Text))
 	for Kernel.Reads
-		if Kernel.Source(value) is not "index"
+		if Kernel.Source(value) is not Implicit.Index
 			lines = lines + Input(index)
 			conditions.Add(call.Temp("wh" + index + "o"))
 	joined = WholeGuard(function, Kernel.Call).Join(Rowed < 0 then conditions else conditions + "%wwp")
@@ -54,8 +54,8 @@ Looped Texts
 	callee = WholeFunction(Kernel.Callee)
 	mutable lines = (isRowed then Begun else WholeChild.Started) + WholeChild.Checked
 	for Kernel.Reads
-		if Kernel.Source(value) is "index"
-			lines = lines + ("    " + Arguments + index + " = arith.addi %wk, %wzero : i64")
+		if Kernel.Source(value) is Implicit.Index
+			lines = lines + (IrText.Indent + Arguments + index + " = arith.addi %wk, %wzero : i64")
 	kinds = callee.Kinds + (isRowed then ("i", "i", "i") else List(Text))
 	symbol = isRowed then WholeRows(Kernel.Callee, Rowed).Symbol else callee.Symbol
 	called = "    %wr = " + WholeValues(Kernel.Call).Call(symbol, Arguments, kinds, "i")
@@ -66,7 +66,7 @@ Positions Texts
 	count = WholeFunction(Kernel.Callee).Kinds.Length
 	mutable lines = ("    %wxv = llvm.load %wx : !llvm.ptr -> i64", "    %wyv = llvm.load %wy : !llvm.ptr -> i64")
 	for ("%wxv", "%wyv", "%ww")
-		lines = lines + ("    " + Arguments + (count + index) + " = arith.ori " + value + ", " + value + " : i64")
+		lines = lines + (IrText.Indent + Arguments + (count + index) + " = arith.ori " + value + ", " + value + " : i64")
 	lines
 Arguments Text
 	Sized.Arguments is "%t8wa"
@@ -80,7 +80,7 @@ Rowed Number
 	if Width is ""
 		return Number.NotFound
 	for Kernel.Reads
-		if Kernel.Source(value) is "index" and WholeRows(Kernel.Callee, index).IsRowed
+		if Kernel.Source(value) is Implicit.Index and WholeRows(Kernel.Callee, index).IsRowed
 			return index
 	Number.NotFound
 Width Text

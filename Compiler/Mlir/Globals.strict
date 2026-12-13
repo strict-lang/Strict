@@ -10,6 +10,13 @@ constant shapeStored = ("    %s2 = llvm.getelementptr %table[4] : (!llvm.ptr) ->
 constant shapeNamed = ("    %w2 = llvm.mlir.addressof @wShape_Run_0 : !llvm.ptr", "    %n2 = llvm.getelementptr %s2[1] : (!llvm.ptr) -> !llvm.ptr, i64", "    llvm.store %w2, %n2 : !llvm.ptr, !llvm.ptr")
 constant Table = "  llvm.mlir.global internal @strict_places(dense<0> : tensor<"
 constant constantKinds = (InstructionType.LoadConstantToRegister, InstructionType.StoreConstantToVariable)
+constant inText = " in "
+constant number00 = "\\00"
+constant xI8 = " x i8>"
+constant openQuote = "(\""
+constant llvmArray = "\") : !llvm.array<"
+constant colon = " : "
+constant llvmPtrLlvmPtr = " : !llvm.ptr, !llvm.ptr"
 Lines Texts slow
 	Counted.Lines.Length is 15
 	outer.Text.Combine(unlabeled.Lines).IndexOf("@dLabeled") < 0
@@ -49,13 +56,13 @@ Place(function EmitFunction, at Number) Texts
 	Counted.Place(Calls.Shapes, 2) is shapeFunction + shapeStored + shapeNamed
 	Foreign.Place(ForeignCall.Adder, 0)(0).EndsWith("f64, f64) -> f64")
 	signature = "(" + outer.Text.Combine(Types(function), ", ") + ") -> f64"
-	pointer = "    %c" + at + " = builtin.unrealized_conversion_cast %f" + at + " : " + signature + " to !llvm.ptr"
+	pointer = "    %c" + at + " = builtin.unrealized_conversion_cast %f" + at + colon + signature + " to !llvm.ptr"
 	slot = "    %s" + at + " = llvm.getelementptr %table[" + at * 2 + "] : (!llvm.ptr) -> !llvm.ptr, i64"
 	named = "    %n" + at + " = llvm.getelementptr %s" + at + "[1] : (!llvm.ptr) -> !llvm.ptr, i64"
 	where = "    %w" + at + " = llvm.mlir.addressof @w" + function.Symbol + " : !llvm.ptr"
-	called = "    %f" + at + " = func.constant @" + function.Symbol + " : " + signature
-	stores = ("    llvm.store %c" + at + ", %s" + at + " : !llvm.ptr, !llvm.ptr", where, named)
-	(called, pointer, slot) + stores + ("    llvm.store %w" + at + ", %n" + at + " : !llvm.ptr, !llvm.ptr")
+	called = "    %f" + at + " = func.constant @" + function.Symbol + colon + signature
+	stores = ("    llvm.store %c" + at + ", %s" + at + llvmPtrLlvmPtr, where, named)
+	(called, pointer, slot) + stores + ("    llvm.store %w" + at + ", %n" + at + llvmPtrLlvmPtr)
 Types(function EmitFunction) Texts
 	Counted.Types(Calls.Shapes).First is "f64"
 	for function.Parameters
@@ -73,9 +80,9 @@ Function(function EmitFunction, file Text) Texts
 	Counted.Function(Calls.Shapes, "Shape.strict").First.IndexOf("(\"Shape.Run\\00Shape.strict\\00\")") > 0
 	location = TypeSource(function.type).Location(function.method.Name, file)
 	valued = Valued(function)
-	content = location.Replace(" in ", "\\00") + "\\00" + valued.Named + "\")"
-	where = "  llvm.mlir.global internal constant @w" + function.Symbol + "(\"" + content
-	first = where + " : !llvm.array<" + (location.Length - 2 + valued.Size) + " x i8>"
+	content = location.Replace(inText, number00) + number00 + valued.Named + "\")"
+	where = "  llvm.mlir.global internal constant @w" + function.Symbol + openQuote + content
+	first = where + " : !llvm.array<" + (location.Length - 2 + valued.Size) + xI8
 	based = "  llvm.mlir.global internal constant @l" + function.Symbol + "(" + function.FirstLine + " : i64) : i64"
 	mutable lines = (first, based)
 	for Positions(function)
@@ -118,9 +125,9 @@ NameGlobal(function EmitFunction, position Number, file Text) Text
 	name = function.method.Name
 	location = TypeSource(function.type).Location(name, file)
 	line = function.method.instructions(position).line to Text
-	content = name + "\\00" + location.Replace(" in ", "\\00") + "\\00" + line + "\\00"
+	content = name + number00 + location.Replace(inText, number00) + number00 + line + number00
 	global = "  llvm.mlir.global internal constant @s" + function.Symbol + "_" + position
-	global + "(\"" + content + "\") : !llvm.array<" + (name.Length + location.Length + line.Length) + " x i8>"
+	global + openQuote + content + llvmArray + (name.Length + location.Length + line.Length) + xI8
 PrintGlobal(function EmitFunction, position Number, entry InstructionEntry) Text
 	Counted.PrintGlobal(Calls.Shapes, 3, Calls.Shapes.method.instructions(3)).StartsWith("  llvm")
 	constants = ConstantPool(function, position)
@@ -128,4 +135,4 @@ PrintGlobal(function EmitFunction, position Number, entry InstructionEntry) Text
 	content = constants.Escape(entry.texts(0), true) + (hasValue then "%s" else "") + "\\0A\\00"
 	length = constants.EscapedLength(entry.texts(0), true) + (hasValue then 4 else 2)
 	name = "@s" + function.Symbol + "_" + position
-	"  llvm.mlir.global internal constant " + name + "(\"" + content + "\") : !llvm.array<" + length + " x i8>"
+	"  llvm.mlir.global internal constant " + name + openQuote + content + llvmArray + length + xI8

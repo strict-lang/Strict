@@ -27,6 +27,13 @@ constant Failing = ("    %failed = llvm.alloca %one x i64 : (i64) -> !llvm.ptr",
 constant Rerun = ("    %wfl = llvm.load %failed : !llvm.ptr -> i64", "    %wfc = arith.cmpi ne, %wfl, %wfnone : i64", "    cf.cond_br %wfc, ^generic, ^wdone", "  ^wdone:")
 constant Exit = ("  ^wexit:") + Rerun + ("    %wz = arith.constant 0.0 : f64", "    return %wz : f64")
 constant Element = ("    %wvp = llvm.getelementptr %witems[%wk]" + Pointer, "    %wvb = llvm.load %wvp : !llvm.ptr -> i8", "    %wv = arith.extui %wvb : i8 to i64")
+constant wlText = "%wl"
+constant vText = ", %v_"
+constant wnText = "%wn"
+constant wkText = "%wk"
+constant valueVariable = "%v_value"
+constant tText = "    %t"
+constant loop = "_loop"
 IsWhole Boolean
 	Brightening.IsWhole
 	WholeChild(StepFacts.Doubling, 2).IsWhole is false
@@ -54,7 +61,7 @@ IsAllowed(at Number, settled Text) Boolean
 Symbol Text
 	Brightening.Symbol is "Rows_Brightened_1_loop2_whole"
 	Text.Combine(Brightening.Lines).Length is 4777
-	function.Symbol + "_loop" + position + "_whole"
+	function.Symbol + loop + position + "_whole"
 Lines Texts
 	Brightening.Lines.First is "  func.func private @Rows_Brightened_1_loop2_whole" + ParallelEmit.Signature
 	Brightening.Lines.Last is "  }"
@@ -66,12 +73,12 @@ Lines Texts
 		return WholeLanes(function, position).Lines(header, Fallback)
 	parts = WholeTypes(function).Settled.Split("|")
 	body = WholeBody(function)
-	allocated = body.Allocate(parts(0), parts(1)) + body.Slot("%wloop", "i64") + Failing
+	allocated = body.Allocate(parts(0), parts(1)) + body.Slot("%wloop", IrText.I64) + Failing
 	(List(Text) + header) + allocated + Guarded + Fallback + Loop(parts(0), parts(1), parts(2)) + "  }"
 Fallback Texts
 	Brightening.Fallback.Last is "    return %wg : f64"
 	Text.Combine(Brightening.Fallback).Length is 132
-	generic = "    %wg = func.call @" + function.Symbol + "_loop" + position + "(%context, %from, %to)"
+	generic = "    %wg = func.call @" + function.Symbol + loop + position + "(%context, %from, %to)"
 	("  ^generic:", generic + " : " + ParallelEmit.Shape, "    return %wg : f64")
 Inputs Texts
 	Brightening.Inputs is ("pixels")
@@ -80,7 +87,7 @@ Inputs Texts
 	for Range(position + 1, function.method.LoopEndOf(position))
 		entry = function.method.instructions(value)
 		isUsed = entry.kind is in (InstructionType.LoadVariableToRegister, InstructionType.IndexCall)
-		if isUsed and entry.texts(0) is not in ("value", "index") and entry.texts(0) is not in names
+		if isUsed and entry.texts(0) is not in (Implicit.Value, Implicit.Index) and entry.texts(0) is not in names
 			names.Add(entry.texts(0))
 	names
 Guarded Texts
@@ -89,7 +96,7 @@ Guarded Texts
 	guard = WholeGuard(function, position)
 	mutable lines = guard.Started
 	for Inputs
-		context = Load("%wl" + index, "%v_" + value)
+		context = Load(wlText + index, IrText.ValuePrefix + value)
 		input = WholeFunction(function).IsByteList(value) then Bytes(value, index) else Number(value, index)
 		lines = lines + context + input
 	count = Inputs.Length + (StepEntry(function, position).Collection is "" then 0 else 1)
@@ -99,18 +106,18 @@ Number(name Text, number Number) Texts
 	Brightening.Number("radius", 1).Last is "    llvm.store %wi1, %v_radius : i64, !llvm.ptr"
 	Text.Combine(Brightening.Number("radius", 1)).Length is 554
 	guard = WholeGuard(function, position)
-	converted = WholeValues(position).Convert("%wl" + number, "f", "i", "%wi" + number)
-	checked = guard.Check("%wl" + number, guard.Temp("wh" + number), guard.Temp("whlimit"))
-	checked + converted + ("    llvm.store %wi" + number + ", %v_" + name + " : i64, !llvm.ptr")
+	converted = WholeValues(position).Convert(wlText + number, "f", "i", "%wi" + number)
+	checked = guard.Check(wlText + number, guard.Temp("wh" + number), guard.Temp("whlimit"))
+	checked + converted + ("    llvm.store %wi" + number + vText + name + " : i64, !llvm.ptr")
 Bytes(name Text, number Number) Texts
 	Brightening.Bytes("pixels", 0).Last is "    llvm.store %wn0i, %v_pixels_length : i64, !llvm.ptr"
 	Text.Combine(Brightening.Bytes("pixels", 0)).Length is 458
 	pointer = "%wp" + number
-	bytes = "    " + pointer + " = func.call @strict_list_bytes(%wl" + number + ") : (f64) -> !llvm.ptr"
-	stored = "    llvm.store " + pointer + ", %v_" + name + " : !llvm.ptr, !llvm.ptr"
+	bytes = IrText.Indent + pointer + " = func.call @strict_list_bytes(%wl" + number + ") : (f64) -> !llvm.ptr"
+	stored = "    llvm.store " + pointer + vText + name + " : !llvm.ptr, !llvm.ptr"
 	length = "    %wn" + number + " = func.call @strict_list_length(%wl" + number + ") : (f64) -> f64"
-	converted = WholeValues(position).Convert("%wn" + number, "f", "i", "%wn" + number + "i")
-	slot = WholeBody(function).Slot("%v_" + name + "_length", "i64")
+	converted = WholeValues(position).Convert(wnText + number, "f", "i", wnText + number + "i")
+	slot = WholeBody(function).Slot(IrText.ValuePrefix + name + "_length", IrText.I64)
 	present = WholeGuard(function, position).Present(pointer, number)
 	counted = "    llvm.store %wn" + number + "i, %v_" + name + "_length : i64, !llvm.ptr"
 	(bytes, stored) + present + (length, converted, slot, counted)
@@ -118,8 +125,8 @@ Load(name Text, slot Text) Texts
 	Brightening.Load("%x", "%v_pixels").Last is "    %x = llvm.load %xa : !llvm.ptr -> f64"
 	Text.Combine(Brightening.Load("%x", "%v_pixels")).Length is 115
 	index = ParallelEmit(function, position).Snapshot.Index(slot)
-	address = "    " + name + "a = llvm.getelementptr %context[" + index + "]" + ParallelEmit.Slot
-	(address, "    " + name + " = llvm.load " + name + "a : !llvm.ptr -> f64")
+	address = IrText.Indent + name + "a = llvm.getelementptr %context[" + index + "]" + ParallelEmit.Slot
+	(address, IrText.Indent + name + " = llvm.load " + name + "a : !llvm.ptr -> f64")
 Collections Texts
 	Brightening.Collections.Last.EndsWith("%t2wh1o = arith.cmpi ne, %t2wh1i, %t2whz : i64")
 	Text.Combine(Brightening.Collections).Length is 491
@@ -147,20 +154,20 @@ Current(variables Text) Texts
 	Text.Combine(Brightening.Current(Types.Part(1))).Length is 257
 	Text.Combine(Reading.Current(WholeTypes(Reading.function).Part(1))).Length is 92
 	values = WholeValues(position)
-	index = values.Store("%wk", "i", "%v_index", variables(function.VariableNames.Index("index")))
-	type = variables(function.VariableNames.Index("value")) to Text
+	index = values.Store(wkText, "i", "%v_index", variables(function.VariableNames.Index(Implicit.Index)))
+	type = variables(function.VariableNames.Index(Implicit.Value)) to Text
 	if StepEntry(function, position).Collection is ""
-		return index + values.Store("%wk", "i", "%v_value", type)
-	index + Element + values.Store("%wv", "i", "%v_value", type)
+		return index + values.Store(wkText, "i", valueVariable, type)
+	index + Element + values.Store("%wv", "i", valueVariable, type)
 Write(at Number, registers Text, naturals Text) Texts
 	Brightening.Write(6, Types.Part(0), Types.Part(2)).Last is "    llvm.store %t6b, %t6p : i8, !llvm.ptr"
 	register = function.method.instructions(at).payload(0)
 	type = WholeTypes(function).Reaching(register, at, registers, naturals)
 	loaded = WholeValues(at).Load("%t" + at + "v", "%r" + register, registers(register), type)
-	slot = "    %t" + at + "p = llvm.getelementptr %wout[%wk]" + Pointer
+	slot = tText + at + "p = llvm.getelementptr %wout[%wk]" + Pointer
 	stored = "    llvm.store %t" + at + "b, %t" + at + "p : i8, !llvm.ptr"
 	if type is "f"
-		return loaded + ("    %t" + at + "b = func.call @strict_byte_packed(%t" + at + "v) : (f64) -> i8", slot, stored)
+		return loaded + (tText + at + "b = func.call @strict_byte_packed(%t" + at + "v) : (f64) -> i8", slot, stored)
 	loaded + Clamp(at) + (slot, stored)
 Clamp(at Number) Texts
 	Brightening.Clamp(6).Last is "    %t6b = arith.trunci %t6c : i64 to i8"

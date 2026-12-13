@@ -15,6 +15,7 @@ constant Counters = Calls(CallLoads.Counting, 2)
 constant Unvalidated = Validated.Changed.function
 constant Validating = Unvalidated.method.instructions(2)
 constant shapesLoads = CallLoads(Shapes, 2)
+constant indent = IrText.Indent
 Emitted Texts
 	Calls(Shapes, 3).Print(InstructionEntry.Print("Hi")).Last.IndexOf("@strict_log(%t3a, %t3a)") > 0
 	Calls(Shapes, 1).Emitted.Last is "    llvm.store %t1r, %r1 : f64, !llvm.ptr"
@@ -95,7 +96,7 @@ Compile(entry InstructionEntry, decoder PayloadDecoder, type TypeEntry, count Nu
 	types = Text.Combine(Temps(position).ArgumentTypes(target.Parameters.Length), ", ")
 	texts = TextListOps(position, Helpers(function, position).IsTextListCall(entry, type), callee.declaredType)
 	names = Text.Combine(List(Text) + texts.Instance + Temps(position).ArgumentNames(callee.parameters.Length), ", ")
-	call = "    " + texts.Result + " = func.call @" + Cached(target).Called + "(" + names + ") : (" + types + ") -> f64"
+	call = indent + texts.Result + " = func.call @" + Cached(target).Called + "(" + names + ") : (" + types + ") -> f64"
 	returned = Spent(function, position).Dead + Checks(function, position).EmitReturn(target, entry.payload(0))
 	loads = CallLoads(function, position).Loads(entry, type)
 	WholeCall(function, position).Dispatch(texts.Call(loads, Defaults(callee, count), call) + returned)
@@ -119,7 +120,7 @@ Print(entry InstructionEntry) Texts
 	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).Length is 554
 	Calls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false)).Last.IndexOf("@strict_log(") > 0
 	temps = Temps(position)
-	address = "    " + temps.Temp("a") + " = llvm.mlir.addressof @s" + function.Symbol + "_" + position + " : !llvm.ptr"
+	address = indent + temps.Temp("a") + " = llvm.mlir.addressof @s" + function.Symbol + "_" + position + " : !llvm.ptr"
 	text = entry.payload(1) is 0 then temps.Temp("a") else temps.Temp("bp")
 	logged = "    func.call @strict_log(" + temps.Temp("a") + ", " + text + ") : (!llvm.ptr, !llvm.ptr) -> ()"
 	if entry.payload(1) is 0

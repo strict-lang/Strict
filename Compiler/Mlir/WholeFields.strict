@@ -37,7 +37,7 @@ Field(instance Text, slot Number, target Text, kind Text) Texts
 Read(instance Text, slot Number, target Text) Texts
 	Fits.Read("%p1", 0, "%a").Last is "    %av = llvm.load %a : !llvm.ptr -> f64"
 	address = "    " + target + " = llvm.getelementptr " + instance + "[" + slot + "] : (!llvm.ptr) -> !llvm.ptr, f64"
-	(address, "    " + target + "v = llvm.load " + target + " : !llvm.ptr -> f64")
+	(address, IrText.Indent + target + "v = llvm.load " + target + " : !llvm.ptr -> f64")
 Store(source Text, kind Text, name Text) Text
 	Fits.Store("%a", "i", "width") is "    llvm.store %a, %v_width : i64, !llvm.ptr"
 	"    llvm.store " + source + ", %v_" + name + " : " + WholeValues(0).MapType(kind) + ", !llvm.ptr"
@@ -47,6 +47,6 @@ Convert(source Text, kind Text, target Text) Texts
 	Sized.Convert("%v", "c", "%w") is ("    %w = arith.bitcast %v : f64 to i64")
 	if kind is in ("i", "c")
 		operation = kind is "i" then " = arith.fptosi " else " = arith.bitcast "
-		return List(Text) + ("    " + target + operation + source + " : f64 to i64")
+		return List(Text) + (IrText.Indent + target + operation + source + " : f64 to i64")
 	helper = kind is "d" then "strict_list_lanes" else "strict_list_bytes"
-	List(Text) + ("    " + target + " = func.call @" + helper + "(" + source + ") : (f64) -> !llvm.ptr")
+	List(Text) + (IrText.Indent + target + " = func.call @" + helper + "(" + source + ") : (f64) -> !llvm.ptr")

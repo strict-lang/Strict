@@ -7,7 +7,7 @@ EmitLaunch(operands Text) Texts
 	KernelLaunch(StepFacts.Doubling, 2).EmitLaunch("(x)").First.EndsWith("= func.call @strict_parallel(x)")
 	temp = "%t" + position
 	if WholeKernel(function, position).IsKernel is false
-		return List(Text) + ("    " + temp + "pr = func.call @strict_parallel" + operands)
+		return List(Text) + (IrText.Indent + temp + "pr = func.call @strict_parallel" + operands)
 	gpu = GpuEmit(function, position)
 	name = KernelName(function, position).Name
 	addresses = Temps(gpu.position).KernelAddresses(name)

@@ -55,6 +55,8 @@ constant basedType = TypeCodegen("Strict/Based", ("FromBase(digits Numbers, base
 constant Based = NarrowLoop(EmitFunction(List(TypeEntry) + basedType, basedType, basedType.methods.First), 2)
 constant Rule = "Hint"
 constant Advice = " one by one, a vector loop needs Float32s or value.Bits is 32"
+constant result = "result"
+constant listNumber = "List(Number)"
 Issues(functions List(EmitFunction)) Texts slow
 	NarrowLoop.Issues((Summing.function, GpuKernel.Doubling.function)).Length is 0
 	NarrowLoop.Issues((Summing.function, GpuContract.Weighing.function)).Length is 1
@@ -94,13 +96,13 @@ Hint Text slow
 Wide Texts
 	Summing.Wide is ("numbers")
 	Floats.Wide.Length is 0
-	NarrowLoop(GpuKernel.Doubling.function, 2).Wide is ("result", "numbers")
+	NarrowLoop(GpuKernel.Doubling.function, 2).Wide is (result, "numbers")
 	Texting.Wide.Length is 0
 	Singling.Wide is ("numbers")
-	resulted = IsResulted then List(Text) + "result" else List(Text)
+	resulted = IsResulted then List(Text) + result else List(Text)
 	all = (resulted + NarrowCast(function, position).Iterated) + KernelShape(function, position).Sources
 	for all
-		if all.Index(value) is index and (value is "result" or IsWide(value))
+		if all.Index(value) is index and (value is result or IsWide(value))
 			value
 IsResulted Boolean
 	NarrowLoop(GpuKernel.Doubling.function, 2).IsResulted
@@ -115,7 +117,7 @@ IsWide(name Text) Boolean
 	if NarrowCast(function, position).Bits(name) > 0 and NarrowCast(function, position).Bits(name) < Number.DoubleBits
 		return false
 	kind = KindFacts(function).VariableKind(position, name)
-	Layout(function).Represent(kind) is "List(Number)" and NumberFormats.Format(kind) is 0
+	Layout(function).Represent(kind) is listNumber and NumberFormats.Format(kind) is 0
 IsCandidate Boolean
 	Summing.IsCandidate
 	Few.IsCandidate is false
@@ -172,7 +174,7 @@ HasNumbers Boolean
 	kinds = KindFacts(function)
 	for NarrowCast(function, position).Iterated + KernelShape(function, position).Sources
 		kind = Layout(function).Represent(kinds.VariableKind(position, value))
-		if kind is "List(Number)" or NumberFormats.Format(kind) > 0
+		if kind is listNumber or NumberFormats.Format(kind) > 0
 			return true
 	false
 IsFew Boolean

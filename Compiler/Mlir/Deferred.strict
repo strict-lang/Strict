@@ -14,6 +14,11 @@ constant Nesting = Deferred(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepF
 constant numbersLoops = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "numbers"), InstructionEntry.LoopBegin(0, -1), InstructionEntry.LoopBegin(0, -1))
 constant loopingEnds = (InstructionEntry.Jump(InstructionType.LoopEnd, 2), InstructionEntry.Jump(InstructionType.LoopEnd, 1))
 constant Looping = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + StepFacts.Items, "None", numbersLoops + loopingEnds))
+constant loop = "^loop"
+constant loopText = "  ^loop"
+constant ofI1 = " : i1"
+constant arithAndi = " = arith.andi "
+constant indent = IrText.Indent
 IsDeferring Boolean
 	Reading.IsDeferring
 	Doubling.IsDeferring is false
@@ -38,7 +43,7 @@ Version(prefix Texts, original Texts) Texts
 	BodyWiring.Defer(Reading).Version(List(Text), Original).Last is "  original"
 	if IsDeferring is false or function.Packing is not ""
 		return original
-	label = "^loop" + position
+	label = loop + position
 	entered = "    cf.cond_br " + Temp("rr") + ", ^fdloop" + position + "deferred, " + label + "retry"
 	checked = (Checking, "    cf.cond_br %failedNow, " + label + "retry, " + label + "done")
 	reduce = ParallelReduce(function, position)
@@ -55,7 +60,7 @@ Pack(original Texts) Texts
 	isPacked = function.Packing is not "" or StepEntry(function, position).Collection is not "List(Number)"
 	if isPacked or LoopFrame(function, position).IsNested
 		return original
-	label = "^loop" + position
+	label = loop + position
 	halves = "^fhloop" + position + "packed"
 	targets = "[default: " + label + "generic, 32: ^fsloop" + position + "packed, 16: " + halves + ", 17: " + halves
 	switched = "    cf.switch " + Temp("zp") + " : i64, " + targets + "]"
@@ -64,13 +69,13 @@ Formats Texts
 	EmitLoops(Looping, 1, true).Read.Last.IndexOf("@strict_steady_item(%t1h, %t1ea, %t1v)") > 0
 	Doubling.Formats.Last is "    %f2brain_for = arith.cmpi eq, %t2zp, %t2zb : i64"
 	list = function.Load(Temp("zv"), "%r" + function.method.instructions(position).payload(0))
-	packed = "    " + Temp("zp") + " = func.call @strict_list_packed(" + Temp("zv") + ") : (f64) -> i64"
+	packed = indent + Temp("zp") + " = func.call @strict_list_packed(" + Temp("zv") + ") : (f64) -> i64"
 	brain = "    %f" + position + "brain_for = arith.cmpi eq, " + Temp("zp") + ", " + Temp("zb") + " : i64"
-	(list, packed, "    " + Temp("zb") + " = arith.constant 17 : i64", brain)
+	(list, packed, indent + Temp("zb") + " = arith.constant 17 : i64", brain)
 Variant(width Text, letter Text) Texts
 	BodyWiring.Defer(Doubling).Variant("16", "h").First is "  ^fhloop2packed:"
 	packed = ParallelEmit(EmitFunction(function, Packing = EmitFunction.Iterated + " " + width), position).Iterated
-	Rename(List(Text) + ("  ^loop" + position + "packed:") + packed, letter)
+	Rename(List(Text) + (loopText + position + "packed:") + packed, letter)
 Rename(lines Texts, letter Text) Texts
 	Doubling.Rename(List(Text) + "    %t2m = arith.cmpi slt, %t2ki, %to : i64", "s").Last.EndsWith("%fs2ki, %to : i64")
 	Doubling.Rename(List(Text) + "func.call @z(%t2rv, %from, %to) : (f64, i64, i64) -> ()", "s").Last.IndexOf("%to)") > 0
@@ -80,21 +85,21 @@ Copy(prefix Texts) Texts
 	BodyWiring.Defer(Reading).Copy(List(Text)).First is "  ^fdloop2deferred:"
 	"%fd2ki, %to : i64" is in Text.Combine(BodyWiring.Defer(Reading).Copy(ParallelEmit(Reading.function, 2).Checked))
 	parallel = ParallelEmit(EmitFunction(function, IsDeferred = true), position)
-	Rename((List(Text) + ("  ^loop" + position + "deferred:")) + prefix + parallel.Body + parallel.Next.Slice(0, 3), "d")
+	Rename((List(Text) + (loopText + position + "deferred:")) + prefix + parallel.Body + parallel.Next.Slice(0, 3), "d")
 Ready Texts
 	Reading.Ready.Last is "    %t2rr = arith.andi %t2rj0, %t2rj0 : i1"
-	mutable lines = ("    " + Temp("rz") + " = llvm.mlir.zero : !llvm.ptr", "    " + Temp("rt") + " = arith.constant true")
+	mutable lines = (indent + Temp("rz") + " = llvm.mlir.zero : !llvm.ptr", indent + Temp("rt") + " = arith.constant true")
 	mutable ready = Temp("rt")
 	for Lists
-		joined = "    " + Temp("rj" + index) + " = arith.andi " + ready + ", " + Temp("re" + index) + " : i1"
+		joined = indent + Temp("rj" + index) + arithAndi + ready + ", " + Temp("re" + index) + ofI1
 		lines = lines + Present(value, index) + joined
 		ready = Temp("rj" + index)
-	lines + ("    " + Temp("rr") + " = arith.andi " + ready + ", " + ready + " : i1")
+	lines + (indent + Temp("rr") + arithAndi + ready + ", " + ready + ofI1)
 Present(list Text, at Number) Texts
 	Reading.Present("numbers", 0).Last is "    %t2re0 = arith.andi %t2rp0, %t2rn0 : i1"
-	pointer = "    " + Temp("rp" + at) + " = llvm.icmp \"ne\" %h_" + list + ", " + Temp("rz") + " : !llvm.ptr"
-	filled = "    " + Temp("rn" + at) + " = arith.cmpf ogt, %n_" + list + ", %zero : f64"
-	(pointer, filled, "    " + Temp("re" + at) + " = arith.andi " + Temp("rp" + at) + ", " + Temp("rn" + at) + " : i1")
+	pointer = indent + Temp("rp" + at) + " = llvm.icmp \"ne\" %h_" + list + ", " + Temp("rz") + " : !llvm.ptr"
+	filled = indent + Temp("rn" + at) + " = arith.cmpf ogt, %n_" + list + ", %zero : f64"
+	(pointer, filled, indent + Temp("re" + at) + arithAndi + Temp("rp" + at) + ", " + Temp("rn" + at) + ofI1)
 Lists Texts
 	Reading.Lists is ("numbers")
 	parameters = ParameterSlots(function)

@@ -4,6 +4,8 @@ constant Summing = LoopSums(SingleEmit.Summing.function, 2)
 constant Adding = SingleEmit.Layered.method.instructions(9)
 constant Multiplied = (GpuLayerSamples.Summed.instructions.Slice(0, 9) + InstructionEntry.Binary(InstructionType.Multiply, (1, 5, 6))) + GpuLayerSamples.Summed.instructions.Slice(10, 4)
 constant Multiplying = LoopSums(EmitFunction(Summing.function.types, Summing.function.type, MethodEntry("Summed", GpuLayerSamples.Summed.parameters, "Strict/Number", Multiplied), List(Number), 2, "for 4"), 2)
+constant f32ToF64 = " : f32 to f64"
+constant arithExtf = " = arith.extf "
 IsSummed(name Text) Boolean
 	Summing.IsSummed("sum")
 	Multiplying.IsSummed("sum") is false
@@ -27,21 +29,21 @@ Load(name Text, result Text) Texts
 	Multiplying.Load("sum", "%a").Last is "    %a = arith.truncf %ad : f64 to f32"
 	loaded = "llvm.load %v_" + name + " : !llvm.ptr -> f64"
 	narrowed = SingleEmit(function, position).Narrow(result, loaded)
-	IsSummed(name) then List(Text) + ("    " + result + " = " + loaded) else narrowed
+	IsSummed(name) then List(Text) + (IrText.Indent + result + " = " + loaded) else narrowed
 Add(entry InstructionEntry, at Number, left Text, right Text) Texts
 	Summing.Add(Adding, 9, "%a", "%b").First is "    %t9w = arith.extf %b : f32 to f64"
 	Summing.Add(Adding, 9, "%a", "%b").Last is "    %t9s = arith.addf %a, %t9w" + SingleEmit.Summed
 	widened = "%t" + at + "w"
 	operation = "    %t" + at + "s = arith." + TypeOps.Double.Operation(entry.kind) + " "
-	("    " + widened + " = arith.extf " + right + " : f32 to f64", operation + left + ", " + widened + SingleEmit.Summed)
+	(IrText.Indent + widened + arithExtf + right + f32ToF64, operation + left + ", " + widened + SingleEmit.Summed)
 Store(name Text, index Number) Texts
 	Summing.Store("sum", 0) is ("    llvm.store %t2u0, %v_sum : f64, !llvm.ptr")
 	Multiplying.Store("sum", 0).First is "    %t2e0 = arith.extf %t2u0 : f32 to f64"
 	carried = "%t" + position + "u" + index
 	if IsSummed(name)
-		return List(Text) + function.Store(carried, "%v_" + name)
+		return List(Text) + function.Store(carried, IrText.ValuePrefix + name)
 	widened = "%t" + position + "e" + index
-	("    " + widened + " = arith.extf " + carried + " : f32 to f64", function.Store(widened, "%v_" + name))
+	(IrText.Indent + widened + arithExtf + carried + f32ToF64, function.Store(widened, IrText.ValuePrefix + name))
 FormatTypes(letter Text, separator Text) Text
 	Summing.FormatTypes("u", ": ") is ", %t2u0: f64"
 	Multiplying.FormatTypes("", "") is ", f32"

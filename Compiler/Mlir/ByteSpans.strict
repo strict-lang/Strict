@@ -28,6 +28,11 @@ constant Single = ("    %eb = arith.truncf %e : f64 to f32", "    llvm.store %eb
 constant flatStored = "    llvm.store %r, %v_forResult : f64, !llvm.ptr"
 constant Copy = "    \"llvm.intr.memcpy\"(%ritems, %flat2, %rbytes) <{isVolatile = false}> : (!llvm.ptr, !llvm.ptr, i64) -> ()"
 constant elsewhere = InstructionEntry.Invoke(1, triplingMade.texts, 3, -1)
+constant llvmStore = "    llvm.store "
+constant f64LlvmPtr = ") : (f64) -> !llvm.ptr"
+constant funcCallStrictList = " = func.call @strict_list_"
+constant funcCall = " = func.call "
+constant forResultVariable = "%v_forResult"
 Items ItemSpans
 	Doubling.Items.Width is "f64"
 	ItemSpans(function, position)
@@ -43,35 +48,35 @@ Start(result Text, items Text) Texts
 	Flattening.Start("%r", "%i").Last is "    %i = llvm.getelementptr %flat2[0] : (!llvm.ptr) -> !llvm.ptr, f32"
 	Collecting.Start("%r", "%i").First is "    %rpositive = arith.maximumf %t2n, %zero : f64"
 	Doubling.Start("%r", "%i").First is EmitLoops(Doubling.function, 2).Presized.First
-	buffered = "    " + items + " = llvm.getelementptr %flat" + position + "[0] : (!llvm.ptr) -> !llvm.ptr, f32"
+	buffered = IrText.Indent + items + " = llvm.getelementptr %flat" + position + "[0] : (!llvm.ptr) -> !llvm.ptr, f32"
 	if KernelShape(function, position).Flattened > 0
 		return FlatCreat(result) + buffered
 	isCollected = KernelChoice(function, position).IsCollected
 	collected = isCollected then Creat(result) else EmitLoops(function, position).Presized
-	collected + ("    " + items + " = func.call " + Items.Itemizer + "(" + result + ") : (f64) -> !llvm.ptr")
+	collected + (IrText.Indent + items + funcCall + Items.Itemizer + "(" + result + f64LlvmPtr)
 Hoist(items Text, list Text, itemizer = "items") Texts
 	Iterating.Hoist("%h", "%v")(1) is "    %h = func.call @strict_list_byte_items(%v) : (f64) -> !llvm.ptr"
 	Doubling.Hoist("%h", "%v") is ("    %h = func.call @strict_list_items(%v) : (f64) -> !llvm.ptr")
 	Laning.Hoist("%h", "%v")(1) is "    %h = func.call @strict_list_lane_items(%v) : (f64) -> !llvm.ptr"
 	ByteSpans(EmitFunction(Doubling.function, Packing = "for 32"), 2).Hoist("%h", "%v").First.IndexOf("_data(%v)") > 0
 	reader = LaneWidths(function, position).Element(EmitFunction.Iterated) is "f64" then itemizer else "data"
-	plain = "    " + items + " = func.call @strict_list_" + reader + "(" + list + ") : (f64) -> !llvm.ptr"
+	plain = IrText.Indent + items + funcCallStrictList + reader + "(" + list + f64LlvmPtr
 	if IsIterated is false
 		return List(Text) + plain
-	data = "    " + items + "b = func.call @strict_list_" + Items.Item + "s(" + list + ") : (f64) -> !llvm.ptr"
-	(data, "    " + items + " = func.call @strict_list_" + Items.Item + "_items(" + list + ") : (f64) -> !llvm.ptr")
+	data = IrText.Indent + items + "b = func.call @strict_list_" + Items.Item + "s(" + list + f64LlvmPtr
+	(data, IrText.Indent + items + funcCallStrictList + Items.Item + "_items(" + list + f64LlvmPtr)
 Creat(result Text) Texts
 	Collecting.Creat("%r")(3) is "    %r = func.call @strict_packed_new(%relements, %rformat) : (i64, i64) -> f64"
 	Doubling.Creat("%r").Length is 0
 	Laning.Creat("%r")(2) is "    %rformat = arith.constant 33 : i64"
 	if KernelChoice(function, position).IsCollected is false
 		return List(Text)
-	count = "    " + result + "positive = arith.maximumf %t" + position + "n, %zero : f64"
-	whole = "    " + result + "elements = arith.fptosi " + result + "positive : f64 to i64"
-	format = "    " + result + "format = arith.constant " + Layout(function).Pack(position) + " : i64"
+	count = IrText.Indent + result + "positive = arith.maximumf %t" + position + "n, %zero : f64"
+	whole = IrText.Indent + result + "elements = arith.fptosi " + result + "positive : f64 to i64"
+	format = IrText.Indent + result + "format = arith.constant " + Layout(function).Pack(position) + IrText.OfI64
 	operands = "(" + result + "elements, " + result + "format) : (i64, i64) -> f64"
-	created = "    " + result + " = func.call @strict_packed_new" + operands
-	(count, whole, format, created, function.Store(result, "%v_forResult"))
+	created = IrText.Indent + result + " = func.call @strict_packed_new" + operands
+	(count, whole, format, created, function.Store(result, forResultVariable))
 FlatCreat(result Text) Texts
 	Flattening.FlatCreat("%r").First.IndexOf("= func.call @strict_flat_into(%flatDestination, %t2n) : (f64, f64)") is 7
 	Flattening.FlatCreat("%r").Last is flatStored
@@ -79,7 +84,7 @@ FlatCreat(result Text) Texts
 	fresh = "@strict_flat_new(%t" + position + "n) : (f64)"
 	into = "@strict_flat_into(%flatDestination, %t" + position + "n) : (f64, f64)"
 	call = Destined(function, position).IsLooped then into else fresh
-	("    " + result + " = func.call " + call + " -> f64", function.Store(result, "%v_forResult"))
+	(IrText.Indent + result + funcCall + call + " -> f64", function.Store(result, forResultVariable))
 Buffer Texts
 	Flattening.Buffer is ("    %flat2 = llvm.alloca %one x !llvm.array<3 x f32> : (i64) -> !llvm.ptr")
 	Doubling.Buffer.Length is 0
@@ -95,8 +100,8 @@ Unbuffer(result Text) Texts
 	count = KernelShape(function, position).Flattened
 	if count is 0
 		return List(Text)
-	items = "    " + result + "items = func.call @strict_flat_items(" + result + ") : (f64) -> !llvm.ptr"
-	bytes = "    " + result + "bytes = arith.constant " + count * 4 + " : i64"
+	items = IrText.Indent + result + "items = func.call @strict_flat_items(" + result + f64LlvmPtr
+	bytes = IrText.Indent + result + "bytes = arith.constant " + count * 4 + IrText.OfI64
 	operands = "(" + result + "items, %flat" + position + ", " + result + "bytes)"
 	(items, bytes, "    \"llvm.intr.memcpy\"" + operands + " <{isVolatile = false}> : (!llvm.ptr, !llvm.ptr, i64) -> ()")
 Store(element Text, pointer Text) Texts
@@ -106,12 +111,12 @@ Store(element Text, pointer Text) Texts
 	Laning.Store("%e", "%p") is ("    %eb = arith.fptoui %e : f64 to i32", "    llvm.store %eb, %p : i32, !llvm.ptr")
 	Singling.Store("%e", "%p") is Single and Flattening.Store("%e", "%p") is Single
 	if (KernelChoice(function, position).IsCollected or KernelShape(function, position).Flattened > 0) is false
-		return List(Text) + ("    llvm.store " + element + ", " + pointer + " : f64, !llvm.ptr")
-	byte = "    " + element + "b = func.call @strict_byte_packed(" + element + ") : (f64) -> i8"
-	lanes = "    " + element + "b = arith.fptoui " + element + " : f64 to i32"
-	single = "    " + element + "b = arith.truncf " + element + " : f64 to f32"
+		return List(Text) + (llvmStore + element + ", " + pointer + " : f64, !llvm.ptr")
+	byte = IrText.Indent + element + "b = func.call @strict_byte_packed(" + element + ") : (f64) -> i8"
+	lanes = IrText.Indent + element + "b = arith.fptoui " + element + " : f64 to i32"
+	single = IrText.Indent + element + "b = arith.truncf " + element + " : f64 to f32"
 	converted = Items.Width is "f32" then single else (Items.Width is "i32" then lanes else byte)
-	(converted, "    llvm.store " + element + "b, " + pointer + " : " + Items.Width + ", !llvm.ptr")
+	(converted, llvmStore + element + "b, " + pointer + " : " + Items.Width + ", !llvm.ptr")
 IsValued Boolean
 	Valuing.IsValued
 	Indexing.IsValued

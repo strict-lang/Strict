@@ -13,18 +13,18 @@ constant Book = LibraryLists(
 )
 Element(typeName Text) Text
 	Book.Element("Strict/List(Trade)") is "Trade"
-	Book.Element("Strict/Numbers") is "Number"
+	Book.Element("Strict/Numbers") is TypeName.Number
 	Book.Element("Strict/List(Text)") is ""
 	Book.Element("Strict/Number") is ""
 	short = TypeEntry.ShortName(typeName)
 	listed = short.StartsWith("List(") then short.Substring(5, short.Length - 6) else ""
-	element = short is "Numbers" then "Number" else listed
-	element is "Number" or element is not "" and library.IsRecord(element) then element else ""
+	element = short is "Numbers" then TypeName.Number else listed
+	element is TypeName.Number or element is not "" and library.IsRecord(element) then element else ""
 Records(typeName Text) Number
 	Book.Records("Strict/List(Trade)") is 2
 	Book.Records("Strict/List(Number)") is 0
 	element = Element(typeName)
-	if element is in ("", "Number")
+	if element is in ("", TypeName.Number)
 		return 0
 	type = EmitFunction(library.types, library.types.First, MethodEntry.CountingLoop).TypeOf(element)
 	Traits(EmitFunction(library.types, type, MethodEntry.CountingLoop).types).Order(type).Length
@@ -35,7 +35,7 @@ Argument(typeName Text, position Number) Texts
 	target = "    %v" + position + " = func.call @strict_library_"
 	if fields < 2
 		return List(Text) + (target + "list(%a" + position + ") : (!llvm.ptr) -> f64")
-	counted = "    %c" + position + " = arith.constant " + fields + " : i64"
+	counted = "    %c" + position + " = arith.constant " + fields + IrText.OfI64
 	(counted, target + "records(%a" + position + ", %c" + position + ") : (!llvm.ptr, i64) -> f64")
 Store(returnType Text) Texts
 	Book.Store("Strict/List(Number)").First.IndexOf("@strict_library_numbers(%value)") > 0
@@ -43,4 +43,4 @@ Store(returnType Text) Texts
 	fields = Records(returnType)
 	if fields < 2
 		return ("    %numbers = func.call @strict_library_numbers(%value) : (f64) -> !llvm.ptr", Kept)
-	("    %fields = arith.constant " + fields + " : i64", Recorded, Kept)
+	("    %fields = arith.constant " + fields + IrText.OfI64, Recorded, Kept)

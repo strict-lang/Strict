@@ -4,6 +4,38 @@ constant Lanes = 256
 constant ptrSlot = " : (!llvm.ptr) -> !llvm.ptr, !llvm.ptr"
 constant elemSlot = " : (!llvm.ptr, i64) -> !llvm.ptr, f64"
 constant Summing = ParallelReduce(SingleEmit.Summing.function, 2)
+constant min = "min"
+constant max = "max"
+constant mul = "mul"
+constant rinit = "rinit("
+constant loop = "  ^loop"
+constant arithConstant = " = arith.constant "
+constant cfBrLoop = "    cf.br ^loop"
+constant i64 = " : i64)"
+constant llvmGetelementptr = " = llvm.getelementptr "
+constant llvmStore = "    llvm.store "
+constant pabText = "pab"
+constant f64LlvmPtr = " : f64, !llvm.ptr"
+constant merge = "merge("
+constant arithCmpiSlt = " = arith.cmpi slt, "
+constant rmk = "rmk"
+constant rml = "rml"
+constant cfCondBr = "    cf.cond_br "
+constant loopText = ", ^loop"
+constant rmc = "rmc"
+constant rma = "rma"
+constant arithConstant0I64 = " = arith.constant 0 : i64"
+constant arithConstant1I64 = " = arith.constant 1 : i64"
+constant rm0 = "rm0"
+constant llvmLoad = " = llvm.load "
+constant rmp = "rmp"
+constant rmo = "rmo"
+constant rmv = "rmv"
+constant arithAddi = " = arith.addi "
+constant rm1 = "rm1"
+constant i64F64 = " : i64, f64)"
+constant rmi = "rmi"
+constant rmn = "rmn"
 IsActive Boolean
 	Summing.IsActive
 	ParallelReduce(StepFacts.Doubling, 2).IsActive is false
@@ -14,68 +46,68 @@ Name Text
 Identity Text
 	Summing.Identity is "0.0"
 	op = KernelChoice(function, position).ReductionOp(Name)
-	if op is "mul" or op is Keyword.And
+	if op is mul or op is Keyword.And
 		return "1.0"
-	op is "min" then "0x7FF0000000000000" else op is "max" then "0xFFF0000000000000" else "0.0"
+	op is min then "0x7FF0000000000000" else op is max then "0xFFF0000000000000" else "0.0"
 ArithOp Text
 	Summing.ArithOp is "arith.addf"
 	op = KernelChoice(function, position).ReductionOp(Name)
-	if op is "min" or op is Keyword.And
+	if op is min or op is Keyword.And
 		return "arith.minimumf"
-	op is "max" or op is Keyword.Or then "arith.maximumf" else op is "mul" then "arith.mulf" else "arith.addf"
+	op is max or op is Keyword.Or then "arith.maximumf" else op is mul then "arith.mulf" else "arith.addf"
 Temp(suffix Text) Text
 	Summing.Temp("rb") is "%t2rb"
 	"%t" + position + suffix
 Setup Texts
 	Summing.Setup.Length is 16
-	lim = "    " + Temp("rl") + " = arith.constant " + Lanes + " : i64"
-	br = "    cf.br ^loop" + position + "rinit(" + Temp("r0") + " : i64)"
-	hdr = "  ^loop" + position + "rinit(" + Temp("rk") + ": i64):"
-	cmp = "    " + Temp("rc") + " = arith.cmpi slt, " + Temp("rk") + ", " + Temp("rl") + " : i64"
-	cond = "    cf.cond_br " + Temp("rc") + ", ^loop" + position + "rset, ^loop" + position + "rdone"
-	ptr = "    " + Temp("rp") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rk") + "]" + elemSlot
-	st = "    llvm.store " + Temp("ri") + ", " + Temp("rp") + " : f64, !llvm.ptr"
-	nxt = "    " + Temp("rn") + " = arith.addi " + Temp("rk") + ", " + Temp("r1") + " : i64"
-	InitLines + (lim, br, hdr, cmp, cond, "  ^loop" + position + "rset:", ptr, st, nxt) + DoneLines
+	lim = IrText.Indent + Temp("rl") + arithConstant + Lanes + IrText.OfI64
+	br = cfBrLoop + position + rinit + Temp("r0") + i64
+	hdr = loop + position + rinit + Temp("rk") + ": i64):"
+	cmp = IrText.Indent + Temp("rc") + arithCmpiSlt + Temp("rk") + ", " + Temp("rl") + IrText.OfI64
+	cond = cfCondBr + Temp("rc") + loopText + position + "rset, ^loop" + position + "rdone"
+	ptr = IrText.Indent + Temp("rp") + llvmGetelementptr + Temp("rb") + "[" + Temp("rk") + "]" + elemSlot
+	st = llvmStore + Temp("ri") + ", " + Temp("rp") + f64LlvmPtr
+	nxt = IrText.Indent + Temp("rn") + arithAddi + Temp("rk") + ", " + Temp("r1") + IrText.OfI64
+	InitLines + (lim, br, hdr, cmp, cond, loop + position + "rset:", ptr, st, nxt) + DoneLines
 InitLines Texts
-	bytes = "    " + Temp("rz") + " = arith.constant " + Lanes * 8 + " : i64"
-	buf = "    " + Temp("rb") + " = func.call @strict_alloc(" + Temp("rz") + ") : (i64) -> !llvm.ptr"
-	id = "    " + Temp("ri") + " = arith.constant " + Identity + " : f64"
-	(bytes, buf, id, "    " + Temp("r0") + " = arith.constant 0 : i64", "    " + Temp("r1") + " = arith.constant 1 : i64")
+	bytes = IrText.Indent + Temp("rz") + arithConstant + Lanes * 8 + IrText.OfI64
+	buf = IrText.Indent + Temp("rb") + " = func.call @strict_alloc(" + Temp("rz") + ") : (i64) -> !llvm.ptr"
+	id = IrText.Indent + Temp("ri") + arithConstant + Identity + IrText.OfF64
+	(bytes, buf, id, IrText.Indent + Temp("r0") + arithConstant0I64, IrText.Indent + Temp("r1") + arithConstant1I64)
 DoneLines Texts
-	("    cf.br ^loop" + position + "rinit(" + Temp("rn") + " : i64)", "  ^loop" + position + "rdone:")
+	(cfBrLoop + position + rinit + Temp("rn") + i64, loop + position + "rdone:")
 StoreContext(slotIndex Number) Texts
 	Summing.StoreContext(3).Length is 2
-	addr = "    " + Temp("pab") + " = llvm.getelementptr " + Temp("pc") + "[" + slotIndex + "]" + ptrSlot
-	(addr, "    llvm.store " + Temp("rb") + ", " + Temp("pab") + " : !llvm.ptr, !llvm.ptr")
+	addr = IrText.Indent + Temp(pabText) + llvmGetelementptr + Temp("pc") + "[" + slotIndex + "]" + ptrSlot
+	(addr, llvmStore + Temp("rb") + ", " + Temp(pabText) + " : !llvm.ptr, !llvm.ptr")
 ChildStart Texts
 	Summing.ChildStart.Last is "    cf.br ^loop2child(%from : i64)"
-	id = "    " + Temp("ri") + " = arith.constant " + Identity + " : f64"
-	(id, function.Store(Temp("ri"), "%v_" + Name), "    cf.br ^loop" + position + "child(%from : i64)")
+	id = IrText.Indent + Temp("ri") + arithConstant + Identity + IrText.OfF64
+	(id, function.Store(Temp("ri"), IrText.ValuePrefix + Name), cfBrLoop + position + "child(%from : i64)")
 ChildExit(slotIndex Number) Texts
-	Summing.ChildExit(3).Last.StartsWith("    llvm.store ")
+	Summing.ChildExit(3).Last.StartsWith(llvmStore)
 	Summing.ChildExit(3).First.IndexOf("@strict_parallel_chunk_slot(%context, %from)") > 0
 	lane = "    " + Temp("rl") + " = func.call @strict_parallel_chunk_slot(%context, %from) : (!llvm.ptr, i64) -> i64"
-	pab = "    " + Temp("pab") + " = llvm.getelementptr %context[" + slotIndex + "]" + ptrSlot
-	buf = "    " + Temp("rb") + " = llvm.load " + Temp("pab") + " : !llvm.ptr -> !llvm.ptr"
-	ptr = "    " + Temp("rs") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rl") + "]" + elemSlot
-	acc = function.Load(Temp("ra"), "%v_" + Name)
-	(lane, pab, buf, ptr, acc, "    llvm.store " + Temp("ra") + ", " + Temp("rs") + " : f64, !llvm.ptr")
+	pab = IrText.Indent + Temp(pabText) + " = llvm.getelementptr %context[" + slotIndex + "]" + ptrSlot
+	buf = IrText.Indent + Temp("rb") + llvmLoad + Temp(pabText) + " : !llvm.ptr -> !llvm.ptr"
+	ptr = IrText.Indent + Temp("rs") + llvmGetelementptr + Temp("rb") + "[" + Temp("rl") + "]" + elemSlot
+	acc = function.Load(Temp("ra"), IrText.ValuePrefix + Name)
+	(lane, pab, buf, ptr, acc, llvmStore + Temp("ra") + ", " + Temp("rs") + f64LlvmPtr)
 Merge Texts
-	Summing.Merge.Last.StartsWith("    llvm.store ")
-	lim = "    " + Temp("rml") + " = arith.constant " + Lanes + " : i64"
-	br = "    cf.br ^loop" + position + "merge(" + Temp("rm0") + ", " + Temp("rma") + " : i64, f64)"
-	hdr = "  ^loop" + position + "merge(" + Temp("rmk") + ": i64, " + Temp("rmv") + ": f64):"
-	cmp = "    " + Temp("rmc") + " = arith.cmpi slt, " + Temp("rmk") + ", " + Temp("rml") + " : i64"
-	cond = "    cf.cond_br " + Temp("rmc") + ", ^loop" + position + "mstep, ^loop" + position + "mdone"
-	MergeHead + (lim, br, hdr, cmp, cond, "  ^loop" + position + "mstep:") + MergeBody
+	Summing.Merge.Last.StartsWith(llvmStore)
+	lim = IrText.Indent + Temp(rml) + arithConstant + Lanes + IrText.OfI64
+	br = cfBrLoop + position + merge + Temp(rm0) + ", " + Temp(rma) + i64F64
+	hdr = loop + position + merge + Temp(rmk) + ": i64, " + Temp(rmv) + ": f64):"
+	cmp = IrText.Indent + Temp(rmc) + arithCmpiSlt + Temp(rmk) + ", " + Temp(rml) + IrText.OfI64
+	cond = cfCondBr + Temp(rmc) + loopText + position + "mstep, ^loop" + position + "mdone"
+	MergeHead + (lim, br, hdr, cmp, cond, loop + position + "mstep:") + MergeBody
 MergeHead Texts
-	acc = function.Load(Temp("rma"), "%v_" + Name)
-	(acc, "    " + Temp("rm0") + " = arith.constant 0 : i64", "    " + Temp("rm1") + " = arith.constant 1 : i64")
+	acc = function.Load(Temp(rma), IrText.ValuePrefix + Name)
+	(acc, IrText.Indent + Temp(rm0) + arithConstant0I64, IrText.Indent + Temp(rm1) + arithConstant1I64)
 MergeBody Texts
-	ptr = "    " + Temp("rmp") + " = llvm.getelementptr " + Temp("rb") + "[" + Temp("rmk") + "]" + elemSlot
-	val = "    " + Temp("rmo") + " = llvm.load " + Temp("rmp") + " : !llvm.ptr -> f64"
-	comb = "    " + Temp("rmn") + " = " + ArithOp + " " + Temp("rmv") + ", " + Temp("rmo") + " : f64"
-	nxt = "    " + Temp("rmi") + " = arith.addi " + Temp("rmk") + ", " + Temp("rm1") + " : i64"
-	back = "    cf.br ^loop" + position + "merge(" + Temp("rmi") + ", " + Temp("rmn") + " : i64, f64)"
-	(ptr, val, comb, nxt, back, "  ^loop" + position + "mdone:", function.Store(Temp("rmv"), "%v_" + Name))
+	ptr = IrText.Indent + Temp(rmp) + llvmGetelementptr + Temp("rb") + "[" + Temp(rmk) + "]" + elemSlot
+	val = IrText.Indent + Temp(rmo) + llvmLoad + Temp(rmp) + " : !llvm.ptr -> f64"
+	comb = IrText.Indent + Temp(rmn) + " = " + ArithOp + " " + Temp(rmv) + ", " + Temp(rmo) + IrText.OfF64
+	nxt = IrText.Indent + Temp(rmi) + arithAddi + Temp(rmk) + ", " + Temp(rm1) + IrText.OfI64
+	back = cfBrLoop + position + merge + Temp(rmi) + ", " + Temp(rmn) + i64F64
+	(ptr, val, comb, nxt, back, loop + position + "mdone:", function.Store(Temp(rmv), IrText.ValuePrefix + Name))

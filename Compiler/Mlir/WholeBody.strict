@@ -59,11 +59,11 @@ Allocate(registers Text, variables Text) Texts
 		lines.Add(Slot("%v_" + value, values.MapType(variables(index))))
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin
-			lines.Add(Slot("%loop" + index, "i64"))
+			lines.Add(Slot("%loop" + index, IrText.I64))
 	("    %one = arith.constant 1 : i64", Slot("%flag", "i1")) + lines
 RegisterSlots(position Number, kind Text) Texts
-	Halving.RegisterSlots(0, "i64").Length is 3
-	(Slot("%r" + position, kind), Slot("%r" + position + "p", "!llvm.ptr"), Slot("%r" + position + "i", "i64"))
+	Halving.RegisterSlots(0, IrText.I64).Length is 3
+	(Slot("%r" + position, kind), Slot("%r" + position + "p", "!llvm.ptr"), Slot("%r" + position + "i", IrText.I64))
 Parameters(variables Text) Texts
 	Halving.Parameters("--i-") is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
 	for at, line in function.method.parameters.Length, ParameterAt(function.method.parameters(at), variables, at)
@@ -72,11 +72,11 @@ ParameterAt(parameter MemberEntry, variables Text, at Number) Texts
 	Halving.ParameterAt(MemberEntry("number", "Strict/Number", List(InstructionEntry), false), "--i-", 0).Length is 1
 	Parameter(at, WholeValues(0).MapType(variables(function.VariableNames.Index(parameter.Name))))
 Slot(name Text, type Text) Text
-	Row.Slot("%r0", "i64") is "    %r0 = llvm.alloca %one x i64 : (i64) -> !llvm.ptr"
+	Row.Slot("%r0", IrText.I64) is "    %r0 = llvm.alloca %one x i64 : (i64) -> !llvm.ptr"
 	"    " + name + " = llvm.alloca %one x " + type + " : (i64) -> !llvm.ptr"
 Parameter(number Number, type Text) Texts
-	Halving.Parameter(0, "i64") is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
-	Halfway.Parameter(0, "i64") is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
+	Halving.Parameter(0, IrText.I64) is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
+	Halfway.Parameter(0, IrText.I64) is ("    llvm.store %p0, %v_number : i64, !llvm.ptr")
 	slot = ", %v_" + function.method.parameters(number).Name + " : " + type + ", !llvm.ptr"
 	found = CallArgs(callers).Constant(function, number, 0)
 	if found.Length is 0 or found.First.Floor is not found.First

@@ -13,6 +13,9 @@ constant pickedCall = "@Board_Picked_2_whole_flat(%wfailed, %f_board_cells_d, %a
 constant Cleared = ("    %wfnone = arith.constant 0 : i64", "    llvm.store %wfnone, %wfailed : i64, !llvm.ptr")
 constant Failed = ("    %wfl = llvm.load %wfailed : !llvm.ptr -> i64", "    %wfc = arith.cmpi ne, %wfl, %wfnone : i64", "    cf.cond_br %wfc, ^wfail, ^exit", "  ^wfail:", "    llvm.store %wfl, %failed : i64, !llvm.ptr")
 constant Fixed = KernelName.Fixed
+constant fText = ", %f_"
+constant fTextText = "%f_"
+constant wfailed = "%wfailed"
 Lines Texts
 	Body.Lines.First.StartsWith("  llvm.func @Board_Blurred_1_gpu5(" + Fixed + ", %f_board_cells_d: !llvm.ptr")
 	Body.Lines.Last is "  }"
@@ -21,7 +24,7 @@ Lines Texts
 	Body.Lines(Body.Lines.Length - 5) is "    llvm.store %wfl, %failed : i64, !llvm.ptr"
 	Text.Combine(Body.Lines).IndexOf(pickedCall) > 0
 	header = "  llvm.func @" + KernelName(function, position).Name + "(" + KernelName.Fixed + Freed + attributes
-	failing = ("    %one = arith.constant 1 : i64") + TypeOps("i64").Private("%wfailed") + Cleared
+	failing = ("    %one = arith.constant 1 : i64") + TypeOps("i64").Private(wfailed) + Cleared
 	started = (List(Text) + header) + Threads + failing + GroupMemo.Plain + "  ^body:"
 	started + Arguments + Stored + Failed + TypeOps.Ending
 Kernels Texts
@@ -32,8 +35,8 @@ Freed Text
 	kernel = WholeKernel(function, position)
 	mutable text = ""
 	for kernel.Free
-		parts = ", %f_" + value + "_d: !llvm.ptr, %f_" + value + "_n: i64, %f_" + value + "_b: i64"
-		text = text + (kernel.IsList(value) then parts else ", %f_" + value + ": f64")
+		parts = fText + value + "_d: !llvm.ptr, %f_" + value + "_n: i64, %f_" + value + "_b: i64"
+		text = text + (kernel.IsList(value) then parts else fText + value + ": f64")
 	text
 Arguments Texts
 	Body.Arguments.Length is 0
@@ -42,7 +45,7 @@ Arguments Texts
 	mutable lines = List(Mutable(Text))
 	for kernel.Reads
 		name = kernel.Source(value)
-		if kinds(index) is "i" and name is not "index"
+		if kinds(index) is "i" and name is not Implicit.Index
 			lines.Add("    %w" + index + " = arith.fptosi %f_" + name + " : f64 to i64")
 		else if kinds(index) is "o"
 			lines = lines + Members(name, index)
@@ -54,7 +57,7 @@ Members(name Text, input Number) Texts
 	for WholeInstance(kernel.Callee).Members(input)
 		kind = kernel.Kind(name + "_" + value)
 		if kind is in ("i", "c")
-			WholeFields(function).Convert("%f_" + name + "_" + value, kind, "%w" + input + "_" + value).First
+			WholeFields(function).Convert(fTextText + name + "_" + value, kind, "%w" + input + "_" + value).First
 Names Texts
 	Body.Names is ("%f_board_cells_d", "%at")
 	kernel = WholeKernel(function, position)
@@ -65,18 +68,18 @@ Names Texts
 		if kinds(index) is "o"
 			names = names + MemberNames(name, index)
 		else
-			names.Add(name is "index" then "%at" else "%w" + index)
+			names.Add(name is Implicit.Index then "%at" else "%w" + index)
 	names
 MemberNames(name Text, input Number) Texts
 	Body.MemberNames("board", 0) is List(Text) + "%f_board_cells_d"
 	kernel = WholeKernel(function, position)
 	for WholeInstance(kernel.Callee).Members(input)
-		kernel.Kind(name + "_" + value) is "d" then "%f_" + name + "_" + value + "_d" else "%w" + input + "_" + value
+		kernel.Kind(name + "_" + value) is "d" then fTextText + name + "_" + value + "_d" else "%w" + input + "_" + value
 Stored Texts
 	Body.Stored.Last is Store
 	kernel = WholeKernel(function, position)
 	calls = FlatCall(WholeStatements(function, kernel.Call, "", "", ""), function.method.instructions(kernel.Call))
-	(calls.Call("%wr", WholeFlat(kernel.Callee), Names, "%wfailed"), Narrowed, Placed, Store)
+	(calls.Call("%wr", WholeFlat(kernel.Callee), Names, wfailed), Narrowed, Placed, Store)
 Functions Texts
 	Body.Functions.First.StartsWith("  func.func private @Board_Picked_2_whole_flat(")
 	Text.Combine(Body.Functions).IndexOf("llvm.alloca %one x i64 : (i64) -> !llvm.ptr<5>") > 0
@@ -113,11 +116,11 @@ Value(at Number, name Text) Texts
 	Body.Value(0, "board_cells").Last is "    llvm.store %t5gv0, %t5gx0 : f64, !llvm.ptr"
 	Body.Value(0, "board_cells")(2).EndsWith("%t5gv0p[1] : (!llvm.ptr) -> !llvm.ptr, f64")
 	temp = "%t" + position + "gv" + at
-	pointer = "    " + temp + "p = func.call @strict_ptr(" + temp + "i) : (f64) -> !llvm.ptr"
-	address = "    " + temp + "s = llvm.getelementptr " + temp + "p[" + Slot(name) + Temps.Indexing
+	pointer = IrText.Indent + temp + "p = func.call @strict_ptr(" + temp + "i) : (f64) -> !llvm.ptr"
+	address = IrText.Indent + temp + "s = llvm.getelementptr " + temp + "p[" + Slot(name) + Temps.Indexing
 	slotted = "%t" + position + "gx" + at
-	target = "    " + slotted + " = llvm.getelementptr %t" + position + "ga[" + at + Temps.Indexing
-	loaded = "    " + temp + " = llvm.load " + temp + "s : !llvm.ptr -> f64"
+	target = IrText.Indent + slotted + " = llvm.getelementptr %t" + position + "ga[" + at + Temps.Indexing
+	loaded = IrText.Indent + temp + " = llvm.load " + temp + "s : !llvm.ptr -> f64"
 	instance = function.Load(temp + "i", "%v_" + name.Substring(0, name.IndexOf("_")))
 	(instance, pointer, address, loaded, target, function.Store(temp, slotted))
 Slot(name Text) Number

@@ -51,6 +51,9 @@ constant greenMasked = "    %t4v = arith.shrui %t4a, %t4s : i64|    %t4m = arith
 constant greened = greenShift + greenMasked
 constant lengthening = WholeNative(WholeStatements(WholeChild.Brightening.function, 4, WholeChild.Types.Part(0), WholeChild.Types.Part(1), WholeChild.Types.Part(2)))
 constant Flooring = InstructionEntry.Invoke(0, ("Strict/Number", "Floor", "Strict/Number"), List(Number), 0)
+constant arithConstant = "arith.constant "
+constant arithConstant255I64 = "arith.constant 255 : i64"
+constant arithShrui = "arith.shrui"
 Emit(entry InstructionEntry) Texts
 	WholeNative(painting).Build(WholeTypes.Byted(3)) is WholeNative(painting).Copy(WholeTypes.Byted(3))
 	Floor.Emit(WholeTypes.Halves(3)).Last is "    llvm.store %t3a, %r3 : i64, !llvm.ptr"
@@ -121,18 +124,17 @@ Pack(entry InstructionEntry, typeName Text) Texts
 		lines = lines + Lane(entry, value, index)
 	for Range(1, members.Length)
 		previous = value is 1 then statements.Temp("b0") else statements.Temp("o" + (value - 1))
-		lines = lines + values.Line("o" + value, "arith.ori " + previous + ", " + statements.Temp("b" + value) + " : i64")
+		lines = lines + values.Line("o" + value, "arith.ori " + previous + ", " + statements.Temp("b" + value) + IrText.OfI64)
 	lines + statements.Store("o" + (members.Length - 1), "i", entry.payload(0))
 Lane(entry InstructionEntry, name Text, lane Number) Texts
 	WholeNative(painting).Lane(KernelSamples.Made, "green", 1).Last is "    %t3b1 = arith.shli %t3h1, %t3s1 : i64"
 	values = WholeValues(statements.position)
 	lanes = ByteLanes(statements.function, statements.position)
 	passed = lanes.Pass(entry, name)
-	initial = List(Text) + values.Line("a" + lane, "arith.constant " + lanes.Initial(entry, name) + " : i64")
+	initial = List(Text) + values.Line("a" + lane, arithConstant + lanes.Initial(entry, name) + IrText.OfI64)
 	loaded = passed >= 0 then statements.Load("a" + lane, passed, "i") else initial
-	shift = values.Line("s" + lane, "arith.constant " + (lane * 8) + " : i64")
-	zero = values.Line("z" + lane, "arith.constant 0 : i64")
-	bounds = (zero, values.Line("y" + lane, "arith.constant 255 : i64"), shift)
+	shift = values.Line("s" + lane, arithConstant + (lane * 8) + IrText.OfI64)
+	bounds = (values.Line("z" + lane, "arith.constant 0 : i64"), values.Line("y" + lane, arithConstant255I64), shift)
 	low = statements.Operation("l" + lane, "arith.maxsi", "a" + lane, "z" + lane)
 	high = statements.Operation("h" + lane, "arith.minsi", "l" + lane, "y" + lane)
 	loaded + bounds + low + high + statements.Operation("b" + lane, "arith.shli", "h" + lane, "s" + lane)
@@ -145,8 +147,8 @@ Read(entry InstructionEntry) Texts
 	kind = KindFacts(statements.function).KindOf(statements.position, entry.payload(1))
 	shift = KindShapes(statements.function).LaneNames(kind).Index(entry.texts(0)) * 8
 	values = WholeValues(statements.position)
-	constants = (values.Line("s", "arith.constant " + shift + " : i64"), values.Line("y", "arith.constant 255 : i64"))
-	moved = statements.Operation("v", "arith.shrui", "a", "s")
+	constants = (values.Line("s", arithConstant + shift + IrText.OfI64), values.Line("y", arithConstant255I64))
+	moved = statements.Operation("v", arithShrui, "a", "s")
 	masked = statements.Operation("m", "arith.andi", "v", "y")
 	statements.Load("a", entry.payload(1), "i") + constants + moved + masked + statements.Store("m", "i", entry.payload(0))
 Half(entry InstructionEntry) Texts
@@ -158,7 +160,7 @@ Half(entry InstructionEntry) Texts
 	truncated = values.Line("h", "arith.trunci " + statements.Temp("v") + " : i64 to i32")
 	single = values.Line("f", "arith.bitcast " + statements.Temp("h") + " : i32 to f32")
 	whole = values.Line("m", "arith.fptosi " + statements.Temp("f") + " : f32 to i64")
-	moved = (values.Line("s", "arith.constant " + shift + " : i64"), statements.Operation("v", "arith.shrui", "a", "s"))
+	moved = (values.Line("s", arithConstant + shift + IrText.OfI64), statements.Operation("v", arithShrui, "a", "s"))
 	stored = statements.Store("m", "i", entry.payload(0))
 	statements.Load("a", entry.payload(1), "i") + moved + (truncated, single, whole) + stored
 Member(entry InstructionEntry) Texts

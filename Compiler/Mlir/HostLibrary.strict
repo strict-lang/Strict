@@ -20,6 +20,10 @@ constant Checked = failureBranch + failureReturned
 constant textStored = ("    %text = func.call @strict_library_text(%value) : (f64) -> !llvm.ptr", "    llvm.store %text, %result : !llvm.ptr, !llvm.ptr")
 constant flagStored = ("    %flag = arith.fptosi %value : f64 to i32", "    llvm.store %flag, %result : i32, !llvm.ptr")
 constant Finished = ("    %ok = arith.constant 0 : i32", "    return %ok : i32", "  }")
+constant llvmPtr = "!llvm.ptr"
+constant i32 = "i32"
+constant zeroF64 = ", %zero : f64"
+constant llvmStoreValueResult = "    llvm.store %value, %result : f64, !llvm.ptr"
 Text Text slow
 	Policy.Text.StartsWith("module {")
 	Policy.Text.EndsWith("}")
@@ -58,7 +62,7 @@ IsRecord(typeName Text) Boolean
 	stored = Traits(EmitFunction(types, type, MethodEntry.CountingLoop).types).Order(type)
 	mutable isPlain = stored.Length > 0 and TypeEntry.ShortName(typeName) is not in ("Number", "Text", "Boolean")
 	for stored
-		isPlain = isPlain and TypeEntry.ShortName(value.typeName) is in ("Number", "Boolean")
+		isPlain = isPlain and TypeEntry.ShortName(value.typeName) is in (TypeName.Number, TypeName.Boolean)
 	isPlain
 Record(pointer Text, typeName Text, suffix Text) Texts
 	Trades.Record("%a0", "Strict/Trade", "a0").Last is "    %t0a0f = func.call @strict_bits(%t0a0p) : (!llvm.ptr) -> f64"
@@ -78,7 +82,7 @@ Fields(typeName Text) Texts slow
 	function = EmitFunction(types, EmitFunction(types, types.First, Total).TypeOf(typeName), Total)
 	memory = Memory(function, 0)
 	if Layout(function).IsStruct(typeName) is false
-		return List(Text) + "    llvm.store %value, %result : f64, !llvm.ptr"
+		return List(Text) + llvmStoreValueResult
 	mutable lines = memory.Pointer("%value", "r")
 	for Traits(function.types).Order(function.type)
 		field = memory.Load(Temp("rp"), index, "r" + index)
@@ -87,19 +91,19 @@ Fields(typeName Text) Texts slow
 	lines
 Copy(target Text, source Text) Text
 	Trades.Copy("%a", "%b") is "    %a = arith.addf %b, %zero : f64"
-	"    " + target + " = arith.addf " + source + ", %zero : f64"
+	"    " + target + " = arith.addf " + source + zeroF64
 Temp(suffix Text) Text
 	Trades.Temp("a") is "%t0a"
 	"%t0" + suffix
 Kind(typeName Text) Text
-	Policy.Kind("Strict/Text") is "!llvm.ptr"
-	Policy.Kind("Strict/Numbers") is "!llvm.ptr"
-	LibraryLists.Book.library.Kind("Strict/List(Trade)") is "!llvm.ptr"
+	Policy.Kind("Strict/Text") is llvmPtr
+	Policy.Kind("Strict/Numbers") is llvmPtr
+	LibraryLists.Book.library.Kind("Strict/List(Trade)") is llvmPtr
 	name = TypeEntry.ShortName(typeName)
-	if name is in ("Text", "Boolean")
-		return name is "Text" then "!llvm.ptr" else "i32"
+	if name is in (TypeName.Text, TypeName.Boolean)
+		return name is TypeName.Text then llvmPtr else i32
 	isList = LibraryLists(HostLibrary(types)).Element(typeName) is not ""
-	name is "Number" then "f64" else IsRecord(typeName) or isList then "!llvm.ptr" else ""
+	name is TypeName.Number then IrText.F64 else IsRecord(typeName) or isList then llvmPtr else ""
 Wrapper(method MethodEntry) Texts slow
 	Policy.Wrapper(Start).First is "  func.func @Policy_Start(%a0: !llvm.ptr, %a1: i32, %result: !llvm.ptr) -> i32 {"
 	Policy.Wrapper(Start).Index("    %v1 = arith.sitofp %a1 : i32 to f64") > 0
@@ -135,16 +139,16 @@ Argument(typeName Text, position Number) Texts slow
 	if LibraryLists(HostLibrary(types)).Element(typeName) is not ""
 		return LibraryLists(HostLibrary(types)).Argument(typeName, position)
 	called = "func.call @strict_bits(" + argument + ") : (!llvm.ptr) -> f64"
-	flag = kind is "i32" then "arith.sitofp " + argument + " : i32 to f64" else called
-	converted = kind is "f64" then "arith.addf " + argument + ", %zero : f64" else flag
+	flag = kind is i32 then "arith.sitofp " + argument + " : i32 to f64" else called
+	converted = kind is IrText.F64 then "arith.addf " + argument + zeroF64 else flag
 	List(Text) + ("    %v" + position + " = " + converted)
 Store(returnType Text) Texts slow
 	Policy.Store("Strict/Number").First.StartsWith("    llvm.store %value")
 	Policy.Store("Strict/List(Number)").First.IndexOf("@strict_library_numbers(%value)") > 0
 	LibraryLists.Book.library.Store("Strict/List(Trade)").Length is 3
 	kind = Kind(returnType)
-	if kind is in ("f64", "i32")
-		return kind is "i32" then flagStored else List(Text) + "    llvm.store %value, %result : f64, !llvm.ptr"
+	if kind is in (IrText.F64, i32)
+		return kind is i32 then flagStored else List(Text) + llvmStoreValueResult
 	if IsRecord(returnType)
 		return Fields(returnType)
 	isList = LibraryLists(HostLibrary(types)).Element(returnType) is not ""

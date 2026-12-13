@@ -41,6 +41,7 @@ constant firstCalled = (InstructionEntry.Invoke(1, ("Strict/Math/Tripling", "Fir
 constant firstsWritten = (InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "forResult"), InstructionEntry.Jump(InstructionType.LoopEnd, 4))
 constant Firsts = (StepFacts.Emptied, InstructionEntry.LoadNumber(0, 3), InstructionEntry.LoopBegin(0, -1)) + firstCalled + firstsWritten
 constant Reading = GpuKernel(EmitFunction((FlatSlots.Tripling, FlatSlots.Summing), FlatSlots.Tripling, MethodEntry("Firsts", List(MemberEntry), "Strict/List(Number)", Firsts)), 2)
+constant loopText = "  ^loop"
 Offsets(at Number) Texts
 	Squaring.Offsets(7) is ("start")
 	Doubling.Offsets(4).Length is 0
@@ -83,14 +84,14 @@ Versioned Texts
 	loop = FastLoopEmit(function.Isolate(position), position)
 	packed = PackedLoop(function, position)
 	copy = Rename(loop.Started + loop.Counted + loop.Current + loop.Looped + loop.Exited, "")
-	joined = NameCounter(function, position).Finish("") + ("  ^loop" + position + "generic:")
+	joined = NameCounter(function, position).Finish("") + (loopText + position + "generic:")
 	Rename(loop.Checked, "") + packed.Branch + packed.Dispatched + copy + joined
 Joined Texts
 	KernelShape(Offsetting.function, Offsetting.position).Terms(5, 8) is ("index", "0x4078D00000000000")
 	Doubling.Joined is ("    cf.br ^loop2joined", "  ^loop2joined:")
 	Calling.Joined.Length is 0
 	isSimple = KernelShape(function, position).IsSimple
-	isSimple then ("    cf.br ^loop" + position + "joined", "  ^loop" + position + "joined:") else List(Text)
+	isSimple then ("    cf.br ^loop" + position + "joined", loopText + position + "joined:") else List(Text)
 Rename(lines Texts, letter Text) Texts
 	Text.Combine(BodyWiring.Kernel(FlatReading).Versioned).IndexOf("= func.call @strict_flat_at(%f4l, %f4i)") > 0
 	BodyWiring.Kernel(Reading).Versioned.Last is "  ^loop2generic:"

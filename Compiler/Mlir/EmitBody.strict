@@ -1,6 +1,7 @@
 has function EmitFunction
 constant Counted = EmitBody(EmitFunction.Counter)
 constant wired = EmitBody(SerialFill.Texting.function)
+constant instance = "%instance"
 Text Text
 	Counted.Text.StartsWith("  func.func private @Counter_Run_0(%p0: f64) -> f64 attributes {llvm.linkage")
 	EmitBody(BodyWiring.Wire(Tensors.Attending.function)).Text.IndexOf(Tensors.Attending.Marker("Attention")) > 0
@@ -23,7 +24,7 @@ Slots Texts
 		lines.Add(value)
 	for registerIndex, line in LoadReuse(function.method.instructions).RegisterCount, function.Slot("%r" + registerIndex)
 		lines.Add(line)
-	for variable, line in function.VariableNames, function.Slot("%v_" + variable)
+	for variable, line in function.VariableNames, function.Slot(IrText.ValuePrefix + variable)
 		lines.Add(line)
 	for at, line in function.method.instructions.Length, LoopAt(at, function.method.instructions(at))
 		lines.Add(line)
@@ -41,10 +42,10 @@ Entry Texts
 	"    %self = llvm.load %instance : !llvm.ptr -> f64" is in EmitBody(Instances.Looping).Entry
 	"    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64" is in EmitBody(ParameterSlots.Membered.function).Entry
 	mutable lines = List(Mutable(Text))
-	for function.Slot("%instance") + function.Store("%p0", "%instance") + CallCycles.Guard(function)
+	for function.Slot(instance) + function.Store("%p0", instance) + CallCycles.Guard(function)
 		lines.Add(value)
 	for function.Parameters
-		lines.Add(function.Store("%p" + index, "%v_" + value))
+		lines.Add(function.Store("%p" + index, IrText.ValuePrefix + value))
 	lists = ParameterSlots(function)
 	hoisted = lists.Hoist(Layout(function).Indexed)
 	unpacked = lists.Hoist(function.method.parameters) + Instances(function, 0).Unpacked + hoisted

@@ -8,6 +8,10 @@ constant Numbered = " = arith.constant "
 constant Summing = PackedLoop(LoopSamples.Summing, 1)
 constant Doubling = PackedLoop(GpuKernel.Doubling.function, 2)
 constant secondCases = ("1024: ^ffloop1fast", "2048: ^fgloop1fast", "512: ^fhloop1fast", "384: ^filoop1fast", "256: ^fjloop1fast")
+constant listNumber = "List(Number)"
+constant packedText = "packed"
+constant fast = "fast"
+constant indent = IrText.Indent
 Branch Texts
 	Summing.Branch.Last is "    cf.cond_br %f1fast, ^floop1packed, ^loop1generic"
 	Doubling.Branch.Last is "    cf.cond_br %f2fast, ^floop2packed, ^loop2generic"
@@ -15,22 +19,22 @@ Branch Texts
 	flag = "%f" + position + "ok" + KernelShape(function, position).Sources.Length
 	targets = ", ^floop" + position + kind + position + "generic"
 	isParallel = KernelChoice(function, position).IsParallel
-	chosen = isParallel then "%f" + position + "fast" else flag
+	chosen = isParallel then "%f" + position + fast else flag
 	(isParallel then Limit(flag) else List(Text)) + ("    cf.cond_br " + chosen + targets)
 Limit(flag Text) Texts
 	Doubling.Limit("%f2ok1")(1) is "    %f2few = arith.cmpf olt, %f2n, %f2pt : f64"
 	Doubling.Limit("%f2ok1").Last is "    %f2fast = arith.andi %f2ok1, %f2few : i1"
 	prefix = "%f" + position
-	threshold = "    " + prefix + "pt = arith.constant " + Cost(function, position).Threshold + ".0 : f64"
-	few = "    " + prefix + "few = arith.cmpf olt, " + prefix + "n, " + prefix + "pt : f64"
-	(threshold, few, "    " + prefix + "fast = arith.andi " + flag + ", " + prefix + "few : i1")
+	threshold = indent + prefix + "pt = arith.constant " + Cost(function, position).Threshold + ".0 : f64"
+	few = indent + prefix + "few = arith.cmpf olt, " + prefix + "n, " + prefix + "pt : f64"
+	(threshold, few, indent + prefix + "fast = arith.andi " + flag + ", " + prefix + "few : i1")
 Packable Texts
 	Summing.Packable is (EmitFunction.Iterated, "numbers")
 	Doubling.Packable is (EmitFunction.Iterated, "numbers")
 	collection = StepEntry(function, position).Collection
-	mutable names = collection is "List(Number)" then List(Text) + EmitFunction.Iterated else List(Text)
+	mutable names = collection is listNumber then List(Text) + EmitFunction.Iterated else List(Text)
 	for KernelShape(function, position).Sources
-		if Layout(function).Represent(KindFacts(function).VariableKind(position, value)) is "List(Number)"
+		if Layout(function).Represent(KindFacts(function).VariableKind(position, value)) is listNumber
 			names = names + value
 	names.Length > 3 then List(Text) else names
 Key(name Text, index Number) Texts
@@ -39,22 +43,22 @@ Key(name Text, index Number) Texts
 	prefix = "%f" + position
 	list = name is EmitFunction.Iterated then prefix + "v" else prefix + "l_" + name
 	holder = prefix + "k_" + name
-	held = "    " + holder + " = func.call @strict_list_holder(" + list + ") : (f64) -> !llvm.ptr"
-	at = "    " + prefix
-	packed = at + "packed" + index + " = func.call @strict_holder_packed(" + holder + ") : (!llvm.ptr) -> i64"
-	shift = at + "m" + index + " = arith.constant " + 6 * index + " : i64"
-	shifted = at + "w" + index + " = arith.shli " + prefix + "q" + index + ", " + prefix + "m" + index + " : i64"
-	sum = at + "s" + (index + 1) + " = arith.addi " + prefix + "s" + index + ", " + prefix + "w" + index + " : i64"
+	held = indent + holder + " = func.call @strict_list_holder(" + list + ") : (f64) -> !llvm.ptr"
+	at = indent + prefix
+	packed = at + packedText + index + " = func.call @strict_holder_packed(" + holder + ") : (!llvm.ptr) -> i64"
+	shift = at + "m" + index + " = arith.constant " + 6 * index + IrText.OfI64
+	shifted = at + "w" + index + " = arith.shli " + prefix + "q" + index + ", " + prefix + "m" + index + IrText.OfI64
+	sum = at + "s" + (index + 1) + " = arith.addi " + prefix + "s" + index + ", " + prefix + "w" + index + IrText.OfI64
 	(held, packed) + Brain(name, index) + (shift, shifted, sum)
 Brain(name Text, index Number) Texts
 	Summing.Brain("numbers", 1)(1) is "    %f1brain_numbers = arith.cmpi eq, %f1packed1, %f1brainformat1 : i64"
 	prefix = "%f" + position
 	flag = prefix + "brain_" + name
 	formats = (prefix + "brainformat" + index, prefix + "halfformat" + index)
-	packed = prefix + "packed" + index
-	compared = "    " + flag + " = arith.cmpi eq, " + packed + ", " + formats(0) + " : i64"
-	chosen = "    " + prefix + "q" + index + " = arith.select " + flag + ", " + formats(1) + ", " + packed + " : i64"
-	("    " + formats(0) + Numbered + "17 : i64", compared, "    " + formats(1) + Numbered + "16 : i64", chosen)
+	packed = prefix + packedText + index
+	compared = indent + flag + " = arith.cmpi eq, " + packed + ", " + formats(0) + IrText.OfI64
+	chosen = indent + prefix + "q" + index + " = arith.select " + flag + ", " + formats(1) + ", " + packed + " : i64"
+	(indent + formats(0) + Numbered + "17 : i64", compared, indent + formats(1) + Numbered + "16 : i64", chosen)
 Case(source Number) Texts
 	Summing.Case(1) is secondCases
 	scale = widthBase ^ source
@@ -72,7 +76,7 @@ Share(count Number) Texts
 		Target(value * scale, first + index)
 Target(key Number, number Number) Text
 	Summing.Target(1040, 10) is "1040: ^fkloop1fast"
-	(key to Text) + ": ^f" + Letters(number) + "loop" + position + "fast"
+	(key to Text) + ": ^f" + Letters(number) + "loop" + position + fast
 Cases(count Number) Texts
 	Summing.Cases(2).Length is 35
 	"2052: ^fuloop1fast" is in Summing.Cases(2)

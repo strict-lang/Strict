@@ -72,6 +72,15 @@ constant Defaulting = WholeCall(
 	),
 	1
 )
+constant whlimit = "whlimit"
+constant arithAndi = " = arith.andi "
+constant wfn = "wfn"
+constant wfl = "wfl"
+constant bbText = "^bb"
+constant cfCondBr = "    cf.cond_br "
+constant calledText = "called"
+constant wfc = "wfc"
+constant indent = IrText.Indent
 IsDispatched Boolean
 	Calling.IsDispatched
 	WholeCall(WholeTypes.Halving.function, 3).IsDispatched is false
@@ -95,10 +104,10 @@ Dispatch(compiled Texts) Texts
 	Calling.Dispatch(List(Text) + "slow") is dispatching
 	if IsDispatched is false
 		return compiled
-	label = "^bb" + position
-	branch = "    cf.cond_br " + Temp("whok") + ", " + label + "wholecall, " + label + "slowcall"
+	label = bbText + position
+	branch = cfCondBr + Temp("whok") + ", " + label + "wholecall, " + label + "slowcall"
 	called = Checking + ("  " + label + "slowcall:")
-	slow = called + compiled + ("    cf.br " + label + "called", "  " + label + "called:")
+	slow = called + compiled + ("    cf.br " + label + calledText, "  " + label + "called:")
 	Guarded + branch + ("  " + label + "wholecall:") + Clearing + Direct + slow
 Guarded Texts
 	Text.Combine(Calling.Guarded).IndexOf("%t1wh0t = llvm.intr.trunc(%t1wl0)") > 0
@@ -122,20 +131,20 @@ Check(number Number, kind Text) Texts
 		return Members(number)
 	if kind is in ("p", "d")
 		return Present(number, kind)
-	WholeGuard(function, position).Check(Temp("wl" + number), Temp("wh" + number), Temp("whlimit"))
+	WholeGuard(function, position).Check(Temp("wl" + number), Temp("wh" + number), Temp(whlimit))
 Members(number Number) Texts
 	Text.Combine(Sizing.Members(0)).IndexOf("@strict_list_packed(%t1wh0m0v)") > 0
 	Sizing.Members(0).First is "    %t1wa0 = func.call @strict_ptr(%t1wl0) : (f64) -> !llvm.ptr"
 	callee = WholeFunction(function).Callee(function.method.instructions(position))
 	instance = WholeInstance(callee)
-	pointer = "    " + Temp("wa" + number) + " = func.call @strict_ptr(" + Temp("wl" + number) + Pointed
+	pointer = indent + Temp("wa" + number) + " = func.call @strict_ptr(" + Temp("wl" + number) + Pointed
 	mutable lines = List(Text) + pointer + WholeValues(position).Line("wh" + number + "c0", "arith.constant true")
 	for instance.Members(number)
 		slot = WholeFields(callee).SlotOf(Owner(number, callee), value)
 		read = WholeFields(callee).Read(Temp("wa" + number), slot, Temp("wh" + number + "m" + index))
 		lines = lines + read + Member(number, index, instance.MemberKind(Owner(number, callee), value))
 	last = Temp("wh" + number + "c" + instance.Members(number).Length)
-	lines + ("    " + Temp("wh" + number + "o") + " = arith.andi " + last + ", " + Temp("wh" + number + "c0") + " : i1")
+	lines + (indent + Temp("wh" + number + "o") + arithAndi + last + ", " + Temp("wh" + number + "c0") + " : i1")
 Owner(number Number, callee EmitFunction) Text
 	Sizing.Owner(1, WholeInstance.Fits.function) is "Strict/Grid"
 	Sizing.Owner(0, WholeInstance.Fits.function) is "Strict/Number"
@@ -145,21 +154,21 @@ Member(number Number, member Number, kind Text) Texts
 	Calling.Member(0, 1, "d").First is "    %t1wh0m1k = func.call @strict_list_packed(%t1wh0m1v) : (f64) -> i64"
 	Calling.Member(0, 1, "d")(2) is "    %t1wh0m1o = arith.cmpi eq, %t1wh0m1k, %t1wh0m1l : i64"
 	prefix = Temp("wh" + number + "m" + member)
-	whole = WholeGuard(function, position).Check(prefix + "v", prefix, Temp("whlimit"))
+	whole = WholeGuard(function, position).Check(prefix + "v", prefix, Temp(whlimit))
 	checked = kind is "i" then whole else Usable(prefix, kind)
 	previous = Temp("wh" + number + "c" + member)
-	checked + ("    " + Temp("wh" + number + "c" + (member + 1)) + " = arith.andi " + previous + ", " + prefix + "o : i1")
+	checked + (indent + Temp("wh" + number + "c" + (member + 1)) + arithAndi + previous + ", " + prefix + "o : i1")
 Usable(prefix Text, kind Text) Texts
 	Calling.Usable("%a", "p").Last is "    %ao = arith.cmpi ne, %ai, %t1whz : i64"
 	Calling.Usable("%a", "c").Last is "    %ao = arith.andi %axo, %ayo : i1"
 	if kind is "c"
 		return EmitCouple(prefix)
 	if kind is "d"
-		packed = "    " + prefix + "k = func.call @strict_list_packed(" + prefix + "v) : (f64) -> i64"
-		lanes = "    " + prefix + "l = arith.constant " + NumberFormats.LanesFormat + " : i64"
-		return (packed, lanes, "    " + prefix + "o = arith.cmpi eq, " + prefix + "k, " + prefix + "l : i64")
-	address = "    " + prefix + "i = llvm.ptrtoint " + prefix + "p : !llvm.ptr to i64"
-	present = (address, "    " + prefix + "o = arith.cmpi ne, " + prefix + "i, " + Temp("whz") + " : i64")
+		packed = indent + prefix + "k = func.call @strict_list_packed(" + prefix + "v) : (f64) -> i64"
+		lanes = indent + prefix + "l = arith.constant " + NumberFormats.LanesFormat + IrText.OfI64
+		return (packed, lanes, indent + prefix + "o = arith.cmpi eq, " + prefix + "k, " + prefix + "l : i64")
+	address = indent + prefix + "i = llvm.ptrtoint " + prefix + "p : !llvm.ptr to i64"
+	present = (address, indent + prefix + "o = arith.cmpi ne, " + prefix + "i, " + Temp("whz") + IrText.OfI64)
 	WholeFields(function).Convert(prefix + "v", kind, prefix + "p") + present
 EmitCouple(prefix Text) Texts
 	Calling.EmitCouple("%a").First is "    %axv = func.call @strict_two_x(%av) : (f64) -> f64"
@@ -168,9 +177,9 @@ EmitCouple(prefix Text) Texts
 	guard = WholeGuard(function, position)
 	mutable lines = List(Mutable(Text))
 	for ("x", "y")
-		half = "    " + prefix + value + "v = func.call @strict_two_" + value + "(" + prefix + "v) : (f64) -> f64"
-		lines = lines + half + guard.Check(prefix + value + "v", prefix + value, Temp("whlimit"))
-	lines + ("    " + prefix + "o = arith.andi " + prefix + "xo, " + prefix + "yo : i1")
+		half = indent + prefix + value + "v = func.call @strict_two_" + value + "(" + prefix + "v) : (f64) -> f64"
+		lines = lines + half + guard.Check(prefix + value + "v", prefix + value, Temp(whlimit))
+	lines + (indent + prefix + "o = arith.andi " + prefix + "xo, " + prefix + "yo : i1")
 Conditions(count Number) Texts
 	Calling.Conditions(1) is ("%t1wh0o")
 	Sizing.Guarded is Guarding
@@ -189,7 +198,7 @@ Present(number Number, kind Text) Texts
 	Calling.Usable("%a", "p").First is "    %ap = func.call @strict_list_bytes(%av) : (f64) -> !llvm.ptr"
 	pointer = Temp("wa" + number)
 	listed = kind is "d" then "strict_list_lanes" else "strict_list_bytes"
-	bytes = "    " + pointer + " = func.call @" + listed + "(" + Temp("wl" + number) + ") : (f64) -> !llvm.ptr"
+	bytes = indent + pointer + " = func.call @" + listed + "(" + Temp("wl" + number) + ") : (f64) -> !llvm.ptr"
 	List(Text) + bytes + WholeGuard(function, position).Present(pointer, number)
 Direct Texts
 	halvedCall is in Calling.Direct
@@ -206,13 +215,13 @@ Direct Texts
 	lines + values.Line(returned is "f" then "wf" else "wr", call) + EmitReturn(returned)
 Clearing Texts
 	Calling.Clearing is Cleared
-	("    " + Temp("wfn") + " = arith.constant 0 : i64", "    llvm.store " + Temp("wfn") + ", %wfailed : i64, !llvm.ptr")
+	(indent + Temp(wfn) + " = arith.constant 0 : i64", "    llvm.store " + Temp(wfn) + ", %wfailed : i64, !llvm.ptr")
 Checking Texts
 	Calling.Checking is failureChecked
-	loaded = "    " + Temp("wfl") + " = llvm.load %wfailed : !llvm.ptr -> i64"
-	compared = "    " + Temp("wfc") + " = arith.cmpi ne, " + Temp("wfl") + ", " + Temp("wfn") + " : i64"
-	label = "^bb" + position
-	(loaded, compared, "    cf.cond_br " + Temp("wfc") + ", " + label + "slowcall, " + label + "called")
+	loaded = indent + Temp(wfl) + " = llvm.load %wfailed : !llvm.ptr -> i64"
+	compared = indent + Temp(wfc) + " = arith.cmpi ne, " + Temp(wfl) + ", " + Temp(wfn) + IrText.OfI64
+	label = bbText + position
+	(loaded, compared, cfCondBr + Temp(wfc) + ", " + label + "slowcall, " + label + calledText)
 EmitReturn(returned Text) Texts
 	Calling.EmitReturn("i").Last is "    llvm.store %t1wf, %r1 : f64, !llvm.ptr"
 	Calling.EmitReturn("f") is ("    llvm.store %t1wf, %r1 : f64, !llvm.ptr")

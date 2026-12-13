@@ -26,6 +26,10 @@ constant storedCounts = ("    %t2gw = arith.constant 2 : i64", "    %t2gm = arit
 constant storedOffsets = ("    %t2go = arith.constant 2 : i64", "    %t2gj = arith.constant 0 : i64", "    %t2gpf = arith.constant 1024 : i64")
 constant Stored = storedAlloca + storedWeights + storedInput + storedCounts + storedOffsets
 constant FunctionStart = "  llvm.func @"
+constant cfCondBr = "    cf.cond_br "
+constant loopText = ", ^loop"
+constant loopTextText = "  ^loop"
+constant ofI1 = " : i1"
 Launched Texts
 	Doubling.Launched.Last is "  ^loop2host:" and Doubling.Launched is launching
 	Timing.Launched.Length is 0
@@ -35,18 +39,18 @@ Launched Texts
 	Text.Combine(GpuEmit(StepFacts.Ranging, 3).Launched).IndexOf("%t3gc, %t3b, %t3gq") > 0
 	if GpuCheck(function, position).IsGpu is false or WholeKernel(function, position).IsKernel
 		return List(Text)
-	count = "    " + Temp("gc") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
-	branch = "    cf.cond_br " + Temp("gd") + ", ^loop" + position + "gpu, ^loop" + position + "host"
-	((List(Text) + count) + Wanted) + branch + Run + ("  ^loop" + position + "host:")
+	count = IrText.Indent + Temp("gc") + " = arith.fptosi " + Temp("n") + " : f64 to i64"
+	branch = cfCondBr + Temp("gd") + loopText + position + "gpu, ^loop" + position + "host"
+	((List(Text) + count) + Wanted) + branch + Run + (loopTextText + position + "host:")
 Wanted Texts
 	Doubling.Wanted is ("    %t2gd = func.call @strict_gpu_wanted(%t2gc) : (i64) -> i1")
 	Ranging.Wanted.Last is "    %t3gd = arith.andi %t3gu, %t3ge : i1"
 	wanted = " = func.call @strict_gpu_wanted(" + Temp("gc") + ") : (i64) -> i1"
 	if function.method.instructions(position).payload(1) is not 1
-		return List(Text) + ("    " + Temp("gd") + wanted)
-	flipped = "    " + Temp("ge") + " = arith.xori " + Temp("d") + ", " + Temp("gt") + " : i1"
-	ascending = ("    " + Temp("gu") + wanted, "    " + Temp("gt") + " = arith.constant true", flipped)
-	ascending + ("    " + Temp("gd") + " = arith.andi " + Temp("gu") + ", " + Temp("ge") + " : i1")
+		return List(Text) + (IrText.Indent + Temp("gd") + wanted)
+	flipped = IrText.Indent + Temp("ge") + " = arith.xori " + Temp("d") + ", " + Temp("gt") + ofI1
+	ascending = (IrText.Indent + Temp("gu") + wanted, IrText.Indent + Temp("gt") + " = arith.constant true", flipped)
+	ascending + (IrText.Indent + Temp("gd") + " = arith.andi " + Temp("gu") + ", " + Temp("ge") + ofI1)
 Run Texts
 	Text.Combine(Doubling.Run).IndexOf("%t2gy, %t2gg, %t2gpf, %t2gj)") > 0
 	Text.Combine(GpuEmit(TokenRows.Summing.function, 2).Run).IndexOf("@strict_gpu_tokens(%t2gp, %t2gc, %t2gh0") > 0
@@ -58,15 +62,15 @@ Run Texts
 	first = (Temp("gp"), Temp("gk"), Temp("gs"), Temp("gc"), tokens.Sourced.First, Temp("gq"))
 	second = (Temp("ga"), Temp("gw"), Temp("gm"), Temp("gr"), Temp("go"), Temp("gy"), Temp("gg"), Temp("gpf"))
 	operands = Text.Combine(first + second + Temp("gj"), ", ")
-	run = "    " + Temp("gl") + " = func.call @strict_gpu_run(" + operands + ") : " + Running
-	(List(Text) + ("  ^loop" + position + "gpu:")) + addresses + tokens.Launched + Values + sizes + run + Finished
+	run = IrText.Indent + Temp("gl") + " = func.call @strict_gpu_run(" + operands + ") : " + Running
+	(List(Text) + (loopTextText + position + "gpu:")) + addresses + tokens.Launched + Values + sizes + run + Finished
 Values Texts
 	Doubling.Values.Last is "    %t2gpf = arith.constant 0 : i64"
 	"    %t2gr = arith.constant 1 : i64" is in GpuEmit(DeviceRows.Picking, 2).Values
 	"    %t2go = arith.constant 1 : i64" is in Layering.Values
 	free = GpuCheck(function, position).Free
 	size = TypeOps.Integer.Constant(Temp("gz"), (free.Length + 1) to Text)
-	mutable lines = (size, "    " + Temp("ga") + " = llvm.alloca " + Temp("gz") + " x f64 : (i64) -> !llvm.ptr")
+	mutable lines = (size, IrText.Indent + Temp("ga") + " = llvm.alloca " + Temp("gz") + " x f64 : (i64) -> !llvm.ptr")
 	mutable mask = 0
 	for free
 		lines = lines + Value(index, value)
@@ -88,7 +92,7 @@ Value(at Number, name Text) Texts
 	if WholeKernel(function, position).IsKernel and name.IndexOf("_") > 0
 		return KernelBody(function, position).Value(at, name)
 	loaded = Temp("gv" + at)
-	slot = "    " + Temp("gx" + at) + " = llvm.getelementptr " + Temp("ga") + "[" + at + Temps.Indexing
+	slot = IrText.Indent + Temp("gx" + at) + " = llvm.getelementptr " + Temp("ga") + "[" + at + Temps.Indexing
 	flat = DeviceRecords(function, position).Flatten(loaded, KindFacts(function).VariableKind(position, name))
 	stored = function.Store(flat.Length > 0 then loaded + "r" else loaded, Temp("gx" + at))
 	(List(Text) + function.Load(loaded, "%v_" + name) + slot) + flat + stored
@@ -98,15 +102,15 @@ EmitCount(count Number, mask Number, rows Number, dots Number) Texts
 	constant reading = EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading)
 	GpuEmit(reading, 2).EmitCount(0, 0, 0, 0).Last is "    %t2gpf = arith.constant 2816 : i64"
 	constant names = ("gw", "gm", "gr", "go", "gj", "gpf")
-	guards = Guards(EmitFunction(function, Float = "f32", Guarded = position), position).Mask
+	guards = Guards(EmitFunction(function, Float = IrText.F32, Guarded = position), position).Mask
 	format = FloatValues(function, position).Format + Byte.Values * Cost(function, position).Shift
 	for (count, mask, rows, dots, guards, format)
 		TypeOps.Integer.Constant(Temp(names(index)), value to Text)
 Finished Texts
 	Doubling.Finished.Last is "    cf.br ^loop2exit"
-	failed = "    " + Temp("gf") + " = arith.cmpf oeq, " + Temp("gl") + ", %zero : f64"
-	branch = "    cf.cond_br " + Temp("gf") + ", ^loop" + position + "host, ^loop" + position + "gpudone"
-	label = "  ^loop" + position
+	failed = IrText.Indent + Temp("gf") + " = arith.cmpf oeq, " + Temp("gl") + ", %zero : f64"
+	branch = cfCondBr + Temp("gf") + loopText + position + "host, ^loop" + position + "gpudone"
+	label = loopTextText + position
 	done = (label + "gpudone:", function.Store(Temp("gl"), "%v_forResult"), "    cf.br ^loop" + position + "exit")
 	(failed, branch) + done
 Temp(suffix Text) Text
@@ -119,7 +123,7 @@ Globals Texts
 	mutable lines = List(Mutable(Text))
 	for function.method.instructions
 		if value.kind is InstructionType.LoopBegin and GpuCheck(function, index).IsGpu
-			lines = lines + Guards(EmitFunction(function, Float = "f32", Guarded = index), index).Named
+			lines = lines + Guards(EmitFunction(function, Float = IrText.F32, Guarded = index), index).Named
 	lines
 Module(functions List(EmitFunction)) Text
 	GpuEmit.Module(List(EmitFunction) + Doubling.function).StartsWith(Marker)
@@ -152,7 +156,7 @@ Kernels(inspected EmitFunction) Texts
 	mutable lines = List(Mutable(Text))
 	for inspected.method.instructions
 		if value.kind is InstructionType.LoopBegin and GpuCheck(inspected, index).IsGpu
-			single = EmitFunction(inspected, Float = "f32")
+			single = EmitFunction(inspected, Float = IrText.F32)
 			exact = ExactKernel(EmitFunction(single, Guarded = index), index)
 			doubled = FloatValues(inspected, index).IsFailing then List(Text) else DeviceEmit(inspected, index).Kernel
 			kernels = doubled + DeviceEmit(single, index).Kernel + exact
@@ -175,7 +179,7 @@ Callees(inspected EmitFunction) List(EmitFunction)
 GuardedCallees(inspected EmitFunction, at Number) List(EmitFunction)
 	GpuEmit.GuardedCallees(Doubling.function, 2).Length is 0
 	Text.Combine(GpuEmit.Functions(Headed)).IndexOf("_devicesx_position(") > 0
-	loop = Guards(EmitFunction(inspected, Float = "f32", Guarded = at), at)
+	loop = Guards(EmitFunction(inspected, Float = IrText.F32, Guarded = at), at)
 	end = inspected.method.LoopEndOf(at)
 	loop.IsUseful then DeviceCallees(loop.function).Devices(at + 1, end, 0) else List(EmitFunction)
 Functions(callees List(EmitFunction)) Texts
@@ -188,6 +192,6 @@ Functions(callees List(EmitFunction)) Texts
 		key = value.Symbol + value.Variant
 		if key is not in symbols
 			plain = value.Whole.Length > 0 then List(Text) else DeviceEmit(value, 0).Function
-			lines = lines + plain + DeviceEmit(EmitFunction(value, Float = "f32"), 0).Function
+			lines = lines + plain + DeviceEmit(EmitFunction(value, Float = IrText.F32), 0).Function
 			symbols.Add(key)
 	lines
