@@ -41,3 +41,42 @@ Arm(next Text) EmissionNotes
 Clear EmissionNotes
 	Empty.Remember("k", "A").Clear.calls.Length is 0
 	EmissionNotes(compiler, "", Empty.calls, Empty.direct, Empty.heavy, Empty.bodies)
+Saved Text
+	Empty.Saved is "\n"
+	Empty.Prepared("s").Remember("k", "A\nB").Saved is "s\n\nc\tk\tA\tB"
+	Empty.Remember("|keys", "A").Saved is "\n"
+	mutable lines = List(Mutable(Text))
+	lines.Add(compiler)
+	lines.Add(shape)
+	for calls.keysAndValues
+		if value.Key is not "|keys"
+			lines.Add("c\t" + value.Key + "\t" + value.Value.Replace("\n", "\t"))
+	Text.Combine(lines + Rows("b", bodies) + Rows("d", direct) + Rows("h", heavy), "\n")
+Rows(tag Text, numbers Dictionary(Text, Number)) Texts
+	Empty.Rows("b", Empty.Note("s", 3).bodies) is ("b\ts\t3")
+	for numbers.keysAndValues
+		tag + "\t" + value.Key + "\t" + (value.Value to Text)
+Loaded(text Text) EmissionNotes
+	Empty.Loaded(Empty.Remember("k", "A\nB").Saved).Call("k") is "A\nB"
+	Empty.Loaded(Empty.Note("s", 4503599627370495).Saved).HashOf("s") is 4503599627370495
+	Empty.Loaded(Empty.SetFlag("heavy", "k", 1).SetFlag("direct", "k", 0).Saved).Flag("heavy", "k") is 1
+	Empty.Loaded(Empty.SetFlag("direct", "k", 0).Saved).Flag("direct", "k") is 0
+	Empty.Loaded("x\ny\nc\tk\t").HasCall("k")
+	Empty.Loaded("x\ny").shape is "y"
+	Empty.Loaded("").calls.Length is 0
+	lines = text.Split("\n")
+	mutable notes = Empty.Prepared(lines.First).Arm(lines.Length > 1 then lines(1) else "")
+	for lines
+		tab = value.IndexOf("\t", 2)
+		if index > 1 and tab > 0
+			notes = notes.Restore(value, tab)
+	notes
+Restore(line Text, tab Number) EmissionNotes
+	Empty.Restore("b\ts\t3", 3).HashOf("s") is 3
+	Empty.Restore("c\tk\tA\tB", 3).Call("k") is "A\nB"
+	key = line.Substring(2, tab - 2)
+	rest = line.Substring(tab + 1)
+	if line.StartsWith("c")
+		return Remember(key, rest.Replace("\t", "\n"))
+	flag = line.StartsWith("h") then "heavy" else "direct"
+	line.StartsWith("b") then Note(key, rest to Number) else SetFlag(flag, key, rest to Number)

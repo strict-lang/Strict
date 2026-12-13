@@ -40,7 +40,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	beside = Path(base).PathOnly.text + "/obj/" + Path(base).FileName.text
 	objects = base.IndexOf("/obj/") >= 0 then base else beside
 	compiled = Folder.Module(path, root, isCounting, isProgram, Target, sources)
-	module = EmitModule(compiled, Cached = objects + ".emitted", memory = cache)
+	module = EmitModule(compiled, Cached = objects + ".emitted", memory = cache.Recalled(objects + ".emitted"))
 	if module.types.Length is 0
 		return Error("NoTypesCompiled")
 	program = Emit(base, root)
@@ -55,7 +55,7 @@ Emit(base Text, root Text) Text
 	before = Process.Elapsed
 	ready = Device(WebBuild.BuildShaders(text, base, isWeb), base, root)
 	Phases.Report("GPU preparation", before)
-	cached = module.memory
+	cached = module.memory.Kept(module.Cached)
 	ready
 TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = EmissionMemory.Empty) Number
 	built = Compile(path, root, true, isCounting, sources, emission)
