@@ -22177,8 +22177,10 @@
     %emptyTextLengths = llvm.mlir.addressof @strict_empty_text : !llvm.ptr
     %emptyText = llvm.getelementptr %emptyTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %empty = func.call @strict_bits(%emptyText) : (!llvm.ptr) -> f64
-    %isFolderSet = arith.cmpf one, %folder, %zero : f64
-    %isInputSet = arith.cmpf one, %input, %zero : f64
+    %folderWord = arith.bitcast %folder : f64 to i64
+    %inputWord = arith.bitcast %input : f64 to i64
+    %isFolderSet = arith.cmpi ne, %folderWord, %none : i64
+    %isInputSet = arith.cmpi ne, %inputWord, %none : i64
     %folderText = arith.select %isFolderSet, %folder, %empty : f64
     %inputText = arith.select %isInputSet, %input, %empty : f64
     %folderLength = func.call @strict_text_long(%folderText) : (f64) -> f64

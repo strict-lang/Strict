@@ -3,6 +3,7 @@ constant RunToolsCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunTools"
 constant Running = Invocation(RunToolsCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))), VmValue.None)
 constant Labeled = Invocation(RunToolsCall, Running.Arguments + VmValue.OfNumber(2) + VmValue.OfList(List(VmValue) + VmValue.OfText("A")), VmValue.None)
 constant BatchCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunToolBatch", "Strict/List(ProcessResult)", "name", "arguments"), (0, 1), -1)
+constant Padded = "piped\n" + "x".Repeat(300)
 constant Batching = Invocation(BatchCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList(List(VmValue))), VmValue.None)
 constant Directed = ("TestBudget", "ConstantCache", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
 constant Uncaptured = Invocation(InstructionEntry.Invoke(1, ("Strict/Logger", "Capture", "Strict/Text", "isCapturing"), 0, -1), VmValue.OfBoolean(false), VmValue("Strict/Logger", 0, "", VmValue.OfText("")))
@@ -49,6 +50,7 @@ Limits ToolOptions
 Evaluate(code Text, options ToolOptions) Text
 	HostedProcess(Batching).Evaluate("Directory.Current", ToolOptions(folder = "Runtime")).EndsWith("Runtime")
 	HostedProcess(Batching).Evaluate("Process.Input", ToolOptions(input = "piped")) is "piped"
+	HostedProcess(Batching).Evaluate("Process.Input", ToolOptions(input = Padded.Split("\n").First)) is "piped"
 	Process.RunToolBatch("strict", List(Text) + ("-c logger.Log(" + code + ")"), options).First.Output.Trim
 Spawned VmValue
 	HostedProcess(Starting).Spawned.number is 127
