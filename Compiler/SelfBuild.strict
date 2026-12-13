@@ -27,7 +27,8 @@ Shown Text
 IsBuilt(arguments Texts) Boolean slow
 	exeBefore = File(TargetExecutable).Modified
 	if IsLocked is false
-		logger.Log(Shown + " is rebuilt by another strict right now, this command runs with the current one")
+		if IsTold(arguments)
+			logger.Log(Shown + " is rebuilt by another strict right now, this command runs with the current one")
 		return false
 	home = Directory.Current
 	Directory.Change(root)
@@ -73,6 +74,7 @@ IsTold(arguments Texts) Boolean
 	SelfBuild(".", "strict.exe").IsTold(("build", "Strict.strict"))
 	SelfBuild(".", "strict.exe").IsTold(("run", "a.strict")) is false
 	SelfBuild(".", "strict.exe").IsTold(List(Text)) is false
+	SelfBuild(".", "strict.exe").IsTold(("-c", "logger.Log(1)")) is false
 	arguments.Length > 0 and arguments.First is in ("build", "test", "check")
 IsStale(arguments Texts) Boolean
 	SelfBuild("Compiler/output/Missing", "strict.exe").IsStale(List(Text) + "test") is false
