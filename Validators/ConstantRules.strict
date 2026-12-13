@@ -1,13 +1,16 @@
 has lines Texts
-constant once = ConstantUses(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal"))
+constant once = ConstantRules(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal"))
 constant wide = "constant total = Sum(pair, \"" + "x".Repeat(100) + "\")"
-constant Rule = "ConstantUsedOnceMustBeInlined"
+constant OnceRule = "ConstantUsedOnceMustBeInlined"
+constant limited = TypeInference(KnownTypes.Sample, List(Scope) + Scope("limit", "3"))
+constant outside = ConstantRules(("Run", "\tCount.limit + 1")).CaseIssues("Other", limited)
+constant CaseRule = "ConstantUsedOutsideMustBeUpperCase"
 Issues ValidationIssues
-	once.Issues.First to Text is Rule + ": pair, write it into total"
+	once.Issues.First to Text is OnceRule + ": pair, write it into total"
 	once.Issues.First.Line is 1
-	ConstantUses(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal + pair")).Issues.Length is 0
-	ConstantUses(("constant Pair = (1, 2)", "constant total = Sum(Pair)", "Run", "\ttotal")).Issues.Length is 0
-	ConstantUses(("constant pair = (1, 2)", "constant total = pair.Sum", "Run", "\ttotal")).Issues.Length is 0
+	ConstantRules(("constant pair = (1, 2)", "constant total = Sum(pair)", "Run", "\ttotal + pair")).Issues.Length is 0
+	ConstantRules(("constant Pair = (1, 2)", "constant total = Sum(Pair)", "Run", "\ttotal")).Issues.Length is 0
+	ConstantRules(("constant pair = (1, 2)", "constant total = pair.Sum", "Run", "\ttotal")).Issues.Length is 0
 	mutable issues = List(Mutable(ValidationIssue))
 	starts = Starts
 	for starts
@@ -15,14 +18,14 @@ Issues ValidationIssues
 		name = Identify(text)
 		user = name is not "" and name.Capitalize is not name then User(starts, name) else Number.NotFound
 		if user >= 0 and Fits(text, ConstantLines(lines).Join(user), name)
-			issues.Add(ValidationIssue(Rule, name + ", write it into " + Identify(lines(user)), value + 1))
+			issues.Add(ValidationIssue(OnceRule, name + ", write it into " + Identify(lines(user)), value + 1))
 	issues
 Identify(text Text) Text
 	once.Identify("constant pair = (1, 2)") is "pair" and once.Identify("Run") is ""
 	text.StartsWith("constant ") then Tokenizer(text).Tokens(1) else ""
 Starts Numbers
 	once.Starts is (0, 1, 2, 3)
-	ConstantUses(ConstantLines.Called.lines).Starts is (0, 7)
+	ConstantRules(ConstantLines.Called.lines).Starts is (0, 7)
 	mutable starts = List(Mutable(Number))
 	mutable end = -1
 	for lines
@@ -68,3 +71,22 @@ Inline(user Text, name Text, expression Text) Text
 		if user.IndexOf(value) >= 0
 			return user.Replace(value, value.Replace(name, expression))
 	user.EndsWith(" = " + name) then user.Substring(0, user.Length - name.Length) + expression else user
+CaseIssues(typeName Text, inference TypeInference) ValidationIssues
+	outside.First to Text is CaseRule + ": Count.limit, name it Limit" and outside.First.Line is 2
+	ConstantRules(("Run", "\tCount.limit")).CaseIssues("Count", limited).Length is 0
+	ConstantRules(("Run", "\t\"Count.limit\"")).CaseIssues("Other", limited).Length is 0
+	mutable issues = List(Mutable(ValidationIssue))
+	for lines
+		issues = issues + LineIssues(Tokenizer(value).Tokens, index + 1, typeName, inference)
+	issues
+LineIssues(tokens Texts, line Number, typeName Text, inference TypeInference) ValidationIssues
+	once.LineIssues(("Count", ".", "limit"), 1, "Other", limited).Length is 1
+	once.LineIssues(("Count", ".", "Limit"), 1, "Other", limited).Length is 0
+	for Range(2, (tokens.Length, 2).Maximum)
+		if tokens(value - 1) is "." and IsOutside(tokens(value - 2), tokens(value), typeName, inference)
+			ValidationIssue(CaseRule, tokens(value - 2) + "." + tokens(value) + ", name it " + tokens(value).Capitalize, line)
+IsOutside(owner Text, name Text, typeName Text, inference TypeInference) Boolean
+	once.IsOutside("Count", "limit", "Other", limited)
+	once.IsOutside("Count", "limit", "Count", limited) is false
+	isLower = name.Capitalize is not name and owner.Capitalize is owner and owner is not typeName
+	isLower and inference.ConstantOf(owner, name) is not ""

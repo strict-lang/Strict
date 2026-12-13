@@ -30,7 +30,7 @@ Run(folder Text, root Text) Number slow
 	before = Process.Elapsed
 	cycles = isSingle then 0 else Log(folder, AcyclicDependencies(root).Issues(parts))
 	excused = RuleExceptions.Stored.Log(folder) + TypeNames(folder, reached).Count
-	issues = issues + cycles + ProjectRules(root).Check(folder) + excused + Log(folder, FolderReadme(folder).Issues)
+	issues = issues + cycles + ProjectRules(root).Check(folder) + excused + Log(folder, FolderRules(folder).ReadmeIssues)
 	Phases.Report("Check dependency cycles and project rules", before)
 	logger.Log(Text.Combine((RuleExceptions.Stored.Count(folder), "Validation issues: " + issues) - "", "\n"))
 	tested = Process.Elapsed
@@ -51,7 +51,7 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	isFile = folder.EndsWith(".strict")
 	key = Key(folder, root, mutations, sources, found)
 	stamp = File(isFile then BuildOutput.Intermediate(folder) + ".validated" else folder + "/obj/Validated.stamp")
-	limit = isFile or Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderFileLimit(folder).Issues)
+	limit = isFile or Process.Variable("STRICT_GUARD") is "1" then 0 else Log(folder, FolderRules(folder).LimitIssues)
 	if stamp.Exists and stamp.ReadText is key
 		return limit
 	mutable map = cached
@@ -165,7 +165,8 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
 		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
 		qualified = QualifiedTypes(lines, value, projectNames, packages).Issues
-		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified
+		cased = ConstantRules(lines).CaseIssues(typeName, inference)
+		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified + cased
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	exceptions = RuleExceptions.Stored
 	duplicates = Duplicates.Of(files + Directory.Files(TypeSource.Root, "*.strict"))
@@ -199,7 +200,7 @@ CheckFile(path Text, lines Texts, mutations Texts, isBase Boolean) List(Validati
 	extra = LoopBodies(lines).Issues + MagicNumbers(lines).Issues + Branches(lines).Issues + ErrorDrops(lines).Issues
 	repeated = RepeatedCalls(lines).Issues + Brackets(lines).Issues + ParameterLimit(lines).Issues
 	whole = GeometryTypes(lines, typeName).Issues + ErrorValues(lines).Issues + NameLimit(lines, typeName).Type
-	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues + ConstantUses(lines).Issues
+	rules + shaped + extra + repeated + whole + TypePrefixes(path, lines).Issues + ConstantRules(lines).Issues
 Log(path Text, found List(ValidationIssue)) Number
 	Log("A.strict", List(ValidationIssue)) is 0
 	for found
