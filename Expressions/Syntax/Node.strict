@@ -2,19 +2,19 @@ has Kind Text
 has text
 has children Nodes
 has line Number = 0
-constant operators = ("then", "else", "is", "is in", "is not", "is not in", "or", "xor", "and", "<", ">", "<=", ">=", "in", "+", "-", "%", "*", "/", "^", "to")
-constant precedences = (1, 1, 7, 7, 7, 7, 4, 5, 6, 7, 7, 7, 7, 9, 11, 11, 13, 13, 13, 14, 20)
+constant Operators = ("then", "else", "is", "is in", "is not", "is not in", "or", "xor", "and", "<", ">", "<=", ">=", "in", "+", "-", "%", "*", "/", "^", "to")
+constant Precedences = (1, 1, 7, 7, 7, 7, 4, 5, 6, 7, 7, 7, 7, 9, 11, 11, 13, 13, 13, 14, 20)
 constant AdditivePrecedence = 11
 constant ArithmeticPrecedences = Range(AdditivePrecedence, 20)
 constant MemberPrecedence = 21
 constant keywordKinds = ("Return", "If", "For", "ElseIf", "ElseValue")
 constant keywordTexts = ("return", "if", "for", "else if", "else")
-constant one = Node("Number", "1")
+constant One = Node("Number", "1")
 constant two = Node("Number", "2")
-constant sum = Node("Binary", "+", (one, two))
+constant Sum = Node("Binary", "+", (One, two))
 constant identifier = Node("Identifier", "a")
-constant missing = Node("Missing", "")
-constant nested = Node("Body", "", List(Node) + Node("If", "if", (Node("Identifier", "a"), Node("Body", "", List(Node) + Node("Number", "1")))))
+constant Missing = Node("Missing", "")
+constant Nested = Node("Body", "", List(Node) + Node("If", "if", (Node("Identifier", "a"), Node("Body", "", List(Node) + Node("Number", "1")))))
 Precedence Number
 	Node("Binary", "+").Precedence is 11
 	Node("Binary", "is not").Precedence is 7
@@ -27,20 +27,20 @@ Precedence Number
 		return 3
 	if Kind is "Negate"
 		return MemberPrecedence - 1
-	Kind is not "Binary" or text is not in operators then 0 else precedences(operators.Index(text))
+	Kind is not "Binary" or text is not in Operators then 0 else Precedences(Operators.Index(text))
 to Text
 	Node("Number", "1") to Text is "1"
 	Node("Binary", "+", (Node("Number", "1"), Node("Number", "2"))) to Text is "1 + 2"
 	Node("List", "", (Node("Number", "1"), Node("Number", "2"))) to Text is "(1, 2)"
-	Node("Reassignment", "", (identifier, one)) to Text is "a = 1"
-	Node("Identifier", "a", (one, one)) to Text is "a"
+	Node("Reassignment", "", (identifier, One)) to Text is "a = 1"
+	Node("Identifier", "a", (One, One)) to Text is "a"
 	Kind is "Binary" then BinaryText else Kind is "List" then "(" + ArgumentsText(0) + ")" else CallText
 BinaryText Text
 	Node("Binary", "*", (Node("Missing", ""), Node("Number", "2"))).BinaryText is "* 2"
-	Node("Binary", "-", (one, Node("Binary", "-", (one, two)))).BinaryText is "1 - (1 - 2)"
-	Node("Binary", "*", (missing, missing)).BinaryText is "*"
-	Node("Binary", "*", (one, missing)).BinaryText is "1 *"
-	Node("Binary", "*", (sum, two)).BinaryText is "(1 + 2) * 2"
+	Node("Binary", "-", (One, Node("Binary", "-", (One, two)))).BinaryText is "1 - (1 - 2)"
+	Node("Binary", "*", (Missing, Missing)).BinaryText is "*"
+	Node("Binary", "*", (One, Missing)).BinaryText is "1 *"
+	Node("Binary", "*", (Sum, two)).BinaryText is "(1 + 2) * 2"
 	constant left = ChildText(0, Precedence)
 	constant right = ChildText(1, Precedence + 1)
 	if left is ""
@@ -49,7 +49,7 @@ BinaryText Text
 CallText Text
 	Node("Call", "Add", (Node("Number", "1"), Node("Number", "2"))).CallText is "Add(1, 2)"
 	Node("Member", "Length", (Node("Identifier", "x"), Node("Identifier", "x"))).CallText is "x.Length"
-	Node("MethodCall", "Add", (identifier, one, two)).CallText is "a.Add(1, 2)"
+	Node("MethodCall", "Add", (identifier, One, two)).CallText is "a.Add(1, 2)"
 	if Kind is in ("Call", "Ignore")
 		return text + "(" + ArgumentsText(0) + ")"
 	if Kind is "MethodCall"
@@ -59,8 +59,8 @@ CallText Text
 	Kind is "Member" then ChildText(0, MemberPrecedence) + "." + text else UnaryText
 UnaryText Text
 	Node("Not", "", (Node("Identifier", "a"), Node("Identifier", "a"))).UnaryText is "not a"
-	Node("Negate", "", (one, one)).UnaryText is "-1"
-	Node("Index", "", (identifier, one)).CallText is "a(1)"
+	Node("Negate", "", (One, One)).UnaryText is "-1"
+	Node("Index", "", (identifier, One)).CallText is "a(1)"
 	constant notOperandPrecedence = 13
 	constant negatePrecedence = 15
 	if Kind is "Not"
@@ -88,9 +88,9 @@ ValuesText Text
 	Node("List", "", HasBody then children.Slice(0, children.Length - 1) else children).ArgumentsText(0)
 ChildText(childIndex Number, minimumPrecedence Number) Text
 	Node("Not", "", (Node("Identifier", "a"), Node("Identifier", "a"))).ChildText(0, 15) is "a"
-	Node("Member", "Length", (sum, sum)).CallText is "(1 + 2).Length"
-	Node("MethodCall", "Add", (sum, one)).CallText is "(1 + 2).Add(1)"
-	Node("Index", "", (sum, one)).CallText is "(1 + 2)(1)"
+	Node("Member", "Length", (Sum, Sum)).CallText is "(1 + 2).Length"
+	Node("MethodCall", "Add", (Sum, One)).CallText is "(1 + 2).Add(1)"
+	Node("Index", "", (Sum, One)).CallText is "(1 + 2)(1)"
 	child = children(childIndex)
 	childText = child to Text
 	child.Precedence > 0 and child.Precedence < minimumPrecedence then "(" + childText + ")" else childText
@@ -98,7 +98,7 @@ ArgumentsText(firstIndex Number) Text
 	Node("Call", "Add", (Node("Number", "1"), Node("Number", "2"))).ArgumentsText(1) is "2"
 	StatementParser(Tokenizer("f(1, (a then b else c))").Tokens).ParseStatement to Text is "f(1, (a then b else c))"
 	StatementParser(Tokenizer("f(a then b else c)").Tokens).ParseStatement to Text is "f(a then b else c)"
-	Node("MethodCall", "f", (identifier, Node("Binary", "then", (one, two)))).ArgumentsText(1) is "1 then 2"
+	Node("MethodCall", "f", (identifier, Node("Binary", "then", (One, two)))).ArgumentsText(1) is "1 then 2"
 	minimumPrecedence = children.Length - firstIndex > 1 then 2 else 0
 	mutable result = ""
 	for children.Length - firstIndex
@@ -122,7 +122,7 @@ HeadNames Texts
 	names
 Kinds Texts
 	Parser(Tokenizer("Point(p, y = q)").Tokens).Parse.Kinds is ("Identifier", "Reassignment")
-	sum.Kinds is ("Number", "Number")
+	Sum.Kinds is ("Number", "Number")
 	for children
 		value.Kind
 HasBody Boolean
@@ -136,7 +136,7 @@ HasValue Boolean
 	children.Length > 0 and children(0).Kind is not "Body"
 Lines(indentation Text) Texts
 	Node("Body", "", (Node("Identifier", "a"), Node("Identifier", "b"))).Lines("\t") is ("\ta", "\tb")
-	nested.Lines("") is ("if a", "\t1")
+	Nested.Lines("") is ("if a", "\t1")
 	mutable lines = List(Mutable(Text))
 	for children
 		lines.Add(indentation + value to Text)

@@ -64,7 +64,7 @@ Parse(text Text) Node
 	Parse("a") is Node("Identifier", "a")
 	StatementParser(Tokenizer(text).Tokens).ParseStatement
 Find(node Node) Text
-	Showing.Find(Node("Body", "", Node.one)) is ""
+	Showing.Find(Node("Body", "", Node.One)) is ""
 	if node.Kind is "Body"
 		return ""
 	clash = Clash(node)
@@ -87,7 +87,7 @@ Clash(node Node) Text
 			return clash
 	""
 ClashOf(node Node, at Number, changed Texts) Text
-	Showing.ClashOf(Node.sum, 0, List(Text) + "tal") is ""
+	Showing.ClashOf(Node.Sum, 0, List(Text) + "tal") is ""
 	for node.children
 		names = index is at then List(Text) else Pass(value)
 		for names

@@ -15,14 +15,14 @@ constant Holding = Scope(List(Text) + "ticker", List(Text) + "Ticker")
 constant Paired = Node("List", "", (Ticking.children(0), Ticking))
 constant Typed = Node("Member", "Next", Node("Identifier", "Ticker"))
 constant Mutables = Holding.With("ticker mutable", "mutable")
-constant Letting = Node("Declaration", "let a", Node.one)
+constant Letting = Node("Declaration", "let a", Node.One)
 constant Owned = Scope(("number", "self type"), ("Number", "Count"))
-constant Numbered = Node("Declaration", "let number", Node.one)
-constant Valued = Node("Declaration", "let value", Node.one)
+constant Numbered = Node("Declaration", "let number", Node.One)
+constant Valued = Node("Declaration", "let value", Node.One)
 constant Looped = Counted.With("value", "Count")
 constant ValueLet = Looped.With("value let", "let")
 constant Reassigned = Node("Reassignment", "", (Node("Identifier", "a"), Added))
-constant Stored = Node("Reassignment", "", (Node("Call", "a", Node.one), Node.one))
+constant Stored = Node("Reassignment", "", (Node("Call", "a", Node.One), Node.One))
 constant LoopAssigned = Node("Reassignment", "", (Node("Identifier", "value"), Added))
 constant Lets = Counted.With("a let", "let")
 constant Holders = KnownTypes(("Ticker", "Holder"), (Tickers.members(0), Holding), (Tickers.methods(0), KnownTypes.NoMembers), (NextChanges, KnownTypes.NoMembers))
@@ -156,7 +156,7 @@ IsTemporary(receiver Node, scope Scope) Boolean
 	Held.IsTemporary(NewNext.children(0), Holder)
 	Held.IsTemporary(HolderNext.children(0), Holder) is false
 	Counting.IsMutating(Increment, KnownTypes.NoMembers, Counted)
-	Counting.Issue(ScopedStatement(Node("Declaration", "mutable b", Node.one), Counted, 0), Counted) is ""
+	Counting.Issue(ScopedStatement(Node("Declaration", "mutable b", Node.One), Counted, 0), Counted) is ""
 	Counting.Issue(ScopedStatement(Numbered, Owned, 0), Owned) is ""
 	receiver.Kind is "Type" or scope.TypeOf(LoopNames.Root(receiver)) is ""
 IsMutating(statement Node, scope Scope, current Scope) Boolean

@@ -134,7 +134,7 @@ Pair(type Text) Texts
 	isPair then (type.Substring(5, comma - 5), type.Substring(comma + 2, type.Length - comma - 3)) else List(Text)
 Declare(statement Node, scope Scope) Scope
 	MethodBodies("Demo", Sample, NoInference).StatementType(Looped(0)) is "Number"
-	StatementType(ScopedStatement(Node("Return", "", List(Node) + Node.one), NoScope, 0)) is "Number"
+	StatementType(ScopedStatement(Node("Return", "", List(Node) + Node.One), NoScope, 0)) is "Number"
 	BlockType(BodyParser("Run", "	if a is", "		1 then \"x\"").Block(1, 1).children(0), NoScope) is "Text"
 	MethodBodies("Demo", Sample, NoInference).Statements.Last.scope.TypeOf("b let") is "let"
 	if statement.Kind is not "Declaration"
@@ -172,7 +172,7 @@ BlockType(statement Node, scope Scope) Text
 IsSelector(statement Node) Boolean
 	IsSelector(BodyParser("Run", "\tif a is", "\t\t1 then 2").Block(1, 1).children(0))
 	IsSelector(StatementParser(Tokenizer("if a is b").Tokens).ParseStatement) is false
-	IsSelector(Node("If", "", (Node("Call", "", (CheckedA, Node.missing)), Node.nested))) is false
+	IsSelector(Node("If", "", (Node("Call", "", (CheckedA, Node.Missing)), Node.Nested))) is false
 	IsSelector(StatementParser(Tokenizer("if a is").Tokens).ParseStatement) is false
 	IsSelector(Node("If", "", (Node("Body", ""), Node("Body", "")))) is false
 	if not statement.HasBody

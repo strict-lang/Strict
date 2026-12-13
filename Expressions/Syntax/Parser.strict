@@ -151,5 +151,5 @@ Parts(start Number, end Number) Nodes
 Binding(operator Text) Number
 	Parser("a").Binding("is not") is 7
 	Parser("a").Binding("x") is 0
-	at = Node.operators.Index(operator)
-	at < 0 then 0 else Node.precedences(at)
+	at = Node.Operators.Index(operator)
+	at < 0 then 0 else Node.Precedences(at)
