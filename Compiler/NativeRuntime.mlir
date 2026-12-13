@@ -226,6 +226,30 @@
   // folder listings by folder and pattern, kept while the write time of the folder is unchanged and older than 2 s
   // (the write time granularity of some file systems): a resident strict server lists its project tree only once
   llvm.mlir.global internal @strict_listing_entries(0.0 : f64) : f64
+  llvm.mlir.global internal @strict_listing_busy(0 : i64) : i64
+  // Memo and listings are kept from pool threads too: one of them reads or writes the entries at a time, a waiting
+  // thread is a safepoint because the holder may allocate and start a young collection
+  func.func private @strict_listing_acquire() {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %slot = llvm.mlir.addressof @strict_listing_busy : !llvm.ptr
+    cf.br ^spin
+  ^spin:
+    %tried = llvm.cmpxchg %slot, %zero, %one acq_rel acquire : !llvm.ptr, i64
+    %taken = llvm.extractvalue %tried[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %taken, ^done, ^wait
+  ^wait:
+    func.call @strict_gc_poll() : () -> ()
+    cf.br ^spin
+  ^done:
+    return
+  }
+  func.func private @strict_listing_release() {
+    %zero = arith.constant 0 : i64
+    %slot = llvm.mlir.addressof @strict_listing_busy : !llvm.ptr
+    llvm.store %zero, %slot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    return
+  }
   llvm.mlir.global internal constant @strict_listing_separator("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00|\00") : !llvm.array<18 x i8>
   llvm.mlir.global internal constant @strict_listing_folders("\08\00\00\00\00\00\00\00\08\00\00\00\00\00\00\00|folders\00") : !llvm.array<25 x i8>
   func.func private @strict_listing_key(%path: f64, %suffix: f64) -> f64 {
@@ -340,6 +364,12 @@
   }
   // a copy of the listing kept for key when its folder still has stamp, 0 otherwise
   func.func private @strict_listed(%key: f64, %stamp: f64) -> f64 {
+    func.call @strict_listing_acquire() : () -> ()
+    %copy = func.call @strict_listing_find(%key, %stamp) : (f64, f64) -> f64
+    func.call @strict_listing_release() : () -> ()
+    return %copy : f64
+  }
+  func.func private @strict_listing_find(%key: f64, %stamp: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant -1 : i64
     %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
@@ -370,6 +400,12 @@
   }
   // keeps a copy of listing for key, replacing an older one, when its folder stamp allows it
   func.func private @strict_listing_kept(%key: f64, %stamp: f64, %listing: f64) {
+    func.call @strict_listing_acquire() : () -> ()
+    func.call @strict_listing_store(%key, %stamp, %listing) : (f64, f64, f64) -> ()
+    func.call @strict_listing_release() : () -> ()
+    return
+  }
+  func.func private @strict_listing_store(%key: f64, %stamp: f64, %listing: f64) {
     %zero = arith.constant 0.0 : f64
     %isKeepable = arith.cmpf one, %stamp, %zero : f64
     cf.cond_br %isKeepable, ^store, ^done

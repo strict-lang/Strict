@@ -1,0 +1,16 @@
+constant Count = 4000
+constant WordCount = 20
+Run
+	logger.Log("kept " + Keep(Count).Sum + " of " + Count)
+Keep(count Number) Numbers
+	CheckMemo.Keep(2).Sum is 2
+	for count
+		Store(index)
+Store(index Number) Number
+	CheckMemo.Store(3) is 1
+	kind = "check" + index
+	Memo.Keep("Any.strict", kind, Words(index)) is Memo.Texts("Any.strict", kind) then 1 else 0
+Words(number Number) Texts
+	CheckMemo.Words(2).First is "2_0"
+	for WordCount
+		(number to Text) + "_" + index

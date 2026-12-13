@@ -168,6 +168,7 @@ IsExternalSafe(kind Text, method Text) Boolean
 	Purity(Doubling.function, 2, true).IsExternalSafe("File", "Write") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Socket", "Connect") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Logger", "Log") is false
+	Purity(Doubling.function, 2, true).IsExternalSafe("Memo", "Keep")
 	if method is "Random" or isParallel and kind is in ("Logger", "Socket", "Http")
 		return false
 	if kind is "File" or kind is "Directory"
@@ -175,7 +176,7 @@ IsExternalSafe(kind Text, method Text) Boolean
 	if kind is in ("Process", "TestBudget")
 		return method is in ProcessReads
 	if kind is in Hosted.Kinds then kind + "." + method is in HostedMethods.Methods else false
-		return kind is in ("Number", "Degrees", "Ratio", "Vector2", "ConstantCache", "TestBudget")
+		return kind is in ("Number", "Degrees", "Ratio", "Vector2", "ConstantCache", "TestBudget", "Memo")
 	kind is not in ("Library", "TextReader", "TextWriter", "BytesReader", "BytesWriter", "GpuMemory")
 IsIntrinsic(inspected EmitFunction, at Number) Boolean
 	Doubling.IsIntrinsic(Making, 1)

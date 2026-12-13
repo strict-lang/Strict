@@ -44,10 +44,10 @@ Saved LinkRound
 	if round.entries.Length is not round.signatures.Length + 1
 		return round
 	isStale = IsStale
+	grown = Grows
 	for round.signatures
-		type = Signature(value).Type
-		if type is in round.linker.Places
-			Grew(BinaryLinks(BinaryFile(round.linker.Places(type))), round.linker.Homes(type), round.entries(index + 1))
+		if grown(index).Length > 0
+			BinaryFile(round.linker.Places(Signature(value).Type)).Save(grown(index))
 	isStale then Rehome.Link(round.entries, round.signatures) else round
 Rehome Linker
 	LinkHomes(LinkRound.Forgotten).Rehome.Homes("Strict/Logger").Name is "HelloLogger"
@@ -68,11 +68,20 @@ Settle(entries List(TypeEntry), signatures Texts) LinkRound slow
 		return round.With(round.Checked)
 	alone = Unplace(Dictionary(Text, TypeEntry), true).Link(entries, signatures)
 	alone.Unresolved.Length is 0 then alone else round.With(round.Checked)
-Grew(links BinaryLinks, own TypeEntry, entry TypeEntry)
-	Single.Grew(BinaryLinks.User, TypeEntry.HelloLogger, TypeEntry.HelloLogger) is not Error
+Grows List(Bytes)
+	Single.Grows.Length is Single.round.signatures.Length
+	for round.signatures
+		Grew(value, round.entries(index + 1))
+Grew(signature Text, entry TypeEntry) Bytes
+	Single.Grew("Strict/Missing:Go", TypeEntry.HelloLogger).Length is 0
 	File(BinaryLinks.User.file.Path).Exists is false
-	if own.Name is "" or links.Add(own, entry).Length > 0
-		links.Grown(own, entry, SourceNames(links.file.source, entry), round.linker.Sourced)
+	type = Signature(signature).Type
+	if type is not in round.linker.Places
+		return List(Byte)
+	links = BinaryLinks(BinaryFile(round.linker.Places(type)))
+	own = round.linker.Homes(type)
+	isGrowing = own.Name is "" or links.Add(own, entry).Length > 0
+	isGrowing then links.Grown(own, entry, SourceNames(links.file.source, entry), round.linker.Sourced) else List(Byte)
 SourceNames(source Text, entry TypeEntry, packed = List(Text)) Texts
 	"Number" is in Single.SourceNames("./Math/Vector2.strict", TypeEntry.HelloLogger)
 	mutable names = SourceFiles(".").Mention(source)

@@ -84,25 +84,26 @@ Add(own TypeEntry, type TypeEntry) List(MethodEntry)
 	for type.methods
 		if CollectNames(TypeEntry("", List(MemberEntry), List(MethodEntry) + value)).First is in known
 			value
-Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources)
+Grown(own TypeEntry, entry TypeEntry, names Texts, sources BinarySources) Bytes
 	File(Growing.Path).Delete is not Error
-	BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text))) is not Error
+	Growing.Save(BinaryLinks(Growing).Grown(Unknown, Homed, List(Text), BinarySources(List(Text)))) is not Error
 	BinaryLinks(Growing).Own(Growing.Unpack(File(Growing.Path).ReadBytes)) is Homed
-	BinaryLinks(Growing).Grown(Homed, Converter, List(Text), BinarySources(List(Text))) is not Error
+	Growing.Save(BinaryLinks(Growing).Grown(Homed, Converter, List(Text), BinarySources(List(Text)))) is not Error
+	BinaryLinks(Growing).Grown(Homed, Homed, List(Text), BinarySources(List(Text))).Length is 0
 	BinaryLinks(Growing).Own(Growing.Unpack(File(Growing.Path).ReadBytes)).methods.Length is 3
 	short = TypeEntry.ShortName(entry.Name)
 	read = File(file.Path).Exists then file.Unpack(File(file.Path).ReadBytes) else List(ZipEntry)
 	stored = Claim(read, sources.Indexed)
 	fresh = stored.Name is "" then own else stored
 	if fresh.Name is not "" and Add(fresh, entry).Length is 0
-		return
+		return List(Byte)
 	whole = TypeEntry(short, entry.members, fresh.methods + Add(fresh, entry))
 	rest = stored.Name is "" then List(ZipEntry) else read
 	older = rest.Length > 0 then EntryDecoder.Of(rest.First.content).names else List(Text)
 	found = (sources.Named(names + short).sources + older).Unique
 	sourced = BinarySources(found).Stamped(sources.Indexed)
-	if sourced.IsListed(file.source) and sourced.IsUnchanged
-		file.Save(file.Rewritten(sourced.Seal(file.source), whole, rest))
+	isWritable = sourced.IsListed(file.source) and sourced.IsUnchanged
+	isWritable then file.Rewritten(sourced.Seal(file.source), whole, rest) else List(Byte)
 Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks(BinaryFile("./Missing.strict")).Claim(List(ZipEntry), Dictionary(Text, Number)) is Unknown
 	Written and BinaryLinks(Home).Claim(Home.Head(File(Home.Path).ReadBytes), Dictionary(Text, Number)) is Homed
