@@ -55,12 +55,14 @@ constant textSummed = packLoops.Aggregate(Doubled, CodeBlock.Empty, "Text")
 constant forResults = List(Node) + Node(NodeKind.Identifier, "forResult")
 constant sumsLoop = Packing.Loop(Doubled, CodeBlock.Empty, "Sums")
 constant elseIfRuns = BodyParser("Run", "\tif x", "\t\tRun", "\telse if x", "\t\tRun").Block(1, 1)
+constant numbers = "Numbers"
+constant list = "list"
 Generate(body Node, scope Scope, returnType Text) CodeBlock
 	Plain.Generate(BodyParser("Run Number", "\tx + 2").Block(1, 1), NoScope, "Number").instructions.Length is 4
-	Plain.Generate(BodyParser("Run Number", "\treturn 1").Block(1, 1), NoScope, "None").instructions.Length is 2
+	Plain.Generate(BodyParser("Run Number", "\treturn 1").Block(1, 1), NoScope, TypeName.None).instructions.Length is 2
 	Plain.Generate(SumBody, NoScope, "Number").instructions.Length is 11
 	Plain.Generate(FilterBody, NoScope, "Number").instructions(12).kind is InstructionType.JumpEnd
-	Plain.Generate(copiedBody, NoScope, "None").instructions(5).kind is InstructionType.Add
+	Plain.Generate(copiedBody, NoScope, TypeName.None).instructions(5).kind is InstructionType.Add
 	typed = scope.With(CodeBlock.ReturnMarker, returnType)
 	start = ErrorScope(values).Prepare(body, CodeBlock(List(InstructionEntry), 0, 0, typed))
 	code = BranchValues(returnType).Rewritten(Production(body, start))
@@ -87,7 +89,7 @@ Production(body Node, block CodeBlock) Node
 	Plain.Production(LoopHoisting.Scaling, CodeBlock.Empty).children(0).Kind is NodeKind.Declaration
 	FileCompiler.Unoptimized.methods.Production(LoopHoisting.Scaling, CodeBlock.Empty).children(0).Kind is NodeKind.For
 	Plain.Generate(BodyParser("Run Number", "\tx + 2").Block(1, 1), NoScope, "Number").instructions.Last.payload is (2)
-	Plain.Generate(BodyParser("Run", "\tlet a = 1").Block(1, 1), NoScope, "None").instructions.Last.payload is (0)
+	Plain.Generate(BodyParser("Run", "\tlet a = 1").Block(1, 1), NoScope, TypeName.None).instructions.Last.payload is (0)
 	Plain.Production(BodyParser("Run", "\tconstant a = 2", "\ta").Block(1, 1), CodeBlock.Empty).Lines("") is ("2")
 	joined = ListJoins(values).Join(TestLines(values).Without(body, block))
 	inlined = ConstantFolding(values.target.TypeName, values.inference).Inline(joined)
@@ -96,16 +98,16 @@ Production(body Node, block CodeBlock) Node
 Body(body Node, block CodeBlock) CodeBlock
 	Plain.Body(BodyParser("Run", "\tRun", "\t2").Block(1, 1), CodeBlock.Empty).register is 1
 	Plain.Body(BodyParser("Run", "\tRun", "\t2").Block(1, 1), CodeBlock.Empty).instructions.Last.line is 3
-	Plain.Generate(BodyParser("Run", "\tRun").Block(1, 1), NoScope, "None").instructions.Last.payload is (1)
+	Plain.Generate(BodyParser("Run", "\tRun").Block(1, 1), NoScope, TypeName.None).instructions.Last.payload is (1)
 	Value(body, block, "")
 Value(body Node, block CodeBlock, wanted Text) CodeBlock
-	Plain.Value(Letter, CodeBlock.Empty.Declare("x", "Text"), "Text").instructions(3).texts(1) is "to"
-	Plain.Value(Letter, CodeBlock.Empty.Declare("x", "Text"), "").instructions.Length is 3
+	Plain.Value(Letter, CodeBlock.Empty.Declare("x", TypeName.Text), TypeName.Text).instructions(3).texts(1) is "to"
+	Plain.Value(Letter, CodeBlock.Empty.Declare("x", TypeName.Text), "").instructions.Length is 3
 	mutable result = block
 	for body.children
 		isLast = index is body.children.Length - 1
 		dropped = ErrorScope(values).Drop(value, result)
-		used = isLast and wanted is not "None" then dropped else ErrorScope(values).Used(dropped, result)
+		used = isLast and wanted is not TypeName.None then dropped else ErrorScope(values).Used(dropped, result)
 		rewritten = ConversionCodegen(values).Want(used, isLast then wanted else "", result)
 		statement = Statement(rewritten, result.At(block.register), HasElse(body, index))
 		result = Line(statement, result.instructions.Length, value.line)
@@ -185,7 +187,7 @@ Declare(block CodeBlock, name Text, assigned Node, isMutable Boolean) CodeBlock
 	Plain.Assignment(Node("Reassignment", "", ErrorCodegen.IsError.children), InRun).instructions(0).texts is ("Run")
 	Plain.Assignment(Node(NodeKind.Reassignment, "", (NoNode, One)), CodeBlock.Empty).scope.TypeOf("x") is ""
 	Plain.Assignment(Node(NodeKind.Declaration, "let a", One), CodeBlock.Empty).scope.TypeOf("a mutable") is ""
-	Plain.Declare(CodeBlock.Empty.Declare("x", "Numbers"), "a", NoNode, false).Owns("a") is false
+	Plain.Declare(CodeBlock.Empty.Declare("x", numbers), "a", NoNode, false).Owns("a") is false
 	Plain.Declare(CodeBlock.Empty, "a", ErrorCodegen.Greeting, false).scope.TypeOf("a fallible") is "fallible"
 	typed = block.Declare(name, values.TypeOf(assigned, block))
 	shared = typed.Sharing(name, ListCodegen(values).IsNew(assigned) is false)
@@ -219,18 +221,18 @@ Conditional(node Node, block CodeBlock, hasElse Boolean, aggregation Text) CodeB
 	if MethodBodies(values.target.TypeName, values.target.shape, values.inference).IsSelector(node)
 		return SelectorCodegen(values).Select(node, block)
 	condition = OperatorCodegen(values).Condition(node.children(0), block)
-	wanted = aggregation is "" then "None" else ""
+	wanted = aggregation is "" then TypeName.None else ""
 	narrowed = Value(node.children.Last, ErrorCodegen(values).Narrow(node.children(0), condition), wanted)
 	branch = CodeBlock(narrowed.instructions, narrowed.register, narrowed.nextId, condition.scope)
 	body = aggregation is "" then branch else LoopCodegen(MethodCodegen(values)).Collect(branch, aggregation)
 	skipsElse = hasElse and body.instructions.Last.kind is not InstructionType.Return
 	(skipsElse then body.Flagged else body).Add(InstructionEntry.Jump(InstructionType.JumpEnd, condition.nextId - 1))
 Else(node Node, block CodeBlock, hasElse Boolean) CodeBlock
-	Plain.Generate(elseBody, NoScope, "None") is Error
-	Plain.Generate(ReturnElse, NoScope, "None").instructions.Length is 9
+	Plain.Generate(elseBody, NoScope, TypeName.None) is Error
+	Plain.Generate(ReturnElse, NoScope, TypeName.None).instructions.Length is 9
 	last = node.children.Last
 	if block.instructions(block.instructions.Length - 2).kind is InstructionType.Return
-		return node.Kind is NodeKind.ElseIf then Conditional(node, block, hasElse, "") else Value(last, block, "None")
+		return node.Kind is NodeKind.ElseIf then Conditional(node, block, hasElse, "") else Value(last, block, TypeName.None)
 	jumped = block.Add(InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, block.nextId)).WithNextId
 	inner = node.Kind is NodeKind.ElseIf then Conditional(node, jumped, hasElse, "") else Value(last, jumped, "None")
 	inner.Add(InstructionEntry.Jump(InstructionType.JumpEnd, block.nextId))
@@ -241,17 +243,17 @@ Log(argument Node, block CodeBlock) CodeBlock
 	if argument.Kind is NodeKind.Text
 		return argument.Unquoted is "" then block else block.Add(InstructionEntry.Print(argument.Unquoted))
 	hasPrefix = argument.Kind is NodeKind.Binary and argument.text is "+" and argument.children(0).Kind is NodeKind.Text
-	printed = ConversionCodegen(values).Convert(hasPrefix then argument.children(1) else argument, "Text", block)
+	printed = ConversionCodegen(values).Convert(hasPrefix then argument.children(1) else argument, TypeName.Text, block)
 	generated = values.Expression(printed, block)
 	prefix = hasPrefix then argument.children(0).Unquoted else ""
 	generated.Add(InstructionEntry.PrintValue(prefix, generated.Result, values.TypeOf(printed, generated) is "Text"))
 Slices(node Node, block CodeBlock) CodeBlock
 	Plain.Slices(sliceFor, CodeBlock.Empty).instructions(0).texts.Last is "forResult"
-	Plain.Generate(Letter, Texted, "Text").instructions(3).texts is ("Strict/Character", "to", "Strict/Text")
-	Plain.Generate(discarding, Texted, "Text") is Error
-	Plain.Generate(BodyParser("Exists Boolean").Block(1, 1), NoScope, "None").instructions.Length is 0
-	Plain.Generate(BodyParser("Run", "\t3").Block(1, 1), NoScope, "None") is Error
+	Plain.Generate(Letter, Texted, TypeName.Text).instructions(3).texts is ("Strict/Character", "to", "Strict/Text")
+	Plain.Generate(discarding, Texted, TypeName.Text) is Error
+	Plain.Generate(BodyParser("Exists Boolean").Block(1, 1), NoScope, TypeName.None).instructions.Length is 0
+	Plain.Generate(BodyParser("Run", "\t3").Block(1, 1), NoScope, TypeName.None) is Error
 	Plain.Generate(BodyParser("Run", "\tif 1 > 2", "\t\tRun", "\telse", "\t\t4").Block(1, 1), NoScope, "None") is Error
-	Plain.Generate(BodyParser("Run", "\tfor 3", "\t\tindex").Block(1, 1), NoScope, "None") is Error
+	Plain.Generate(BodyParser("Run", "\tfor 3", "\t\tindex").Block(1, 1), NoScope, TypeName.None) is Error
 	loops = LoopCodegen(MethodCodegen(values))
-	loops.Loop(node, loops.Start(block, "Numbers", "list").Declare("forResult", "Numbers").At(block.register), "list")
+	loops.Loop(node, loops.Start(block, numbers, list).Declare("forResult", numbers).At(block.register), list)

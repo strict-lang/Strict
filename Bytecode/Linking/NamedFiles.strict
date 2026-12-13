@@ -13,6 +13,7 @@ constant twinProbing = BinaryFile("./obj/output/TwinMain.strict")
 constant isTwin = File(twinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
 constant twinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
+constant strictFiles = "*.strict"
 Of(paths Texts) NamedFiles
 	"Choice" is in Clashing.known and Clashing.known.Length is 2
 	mutable marked = Dictionary(Text, Boolean)
@@ -28,7 +29,7 @@ Project(paths Texts) NamedFiles slow
 		folders = folder is in folders then folders else folders + folder
 	mutable listed = List(Mutable(Text))
 	for folders
-		listed = listed + Directory.Files(value, "*.strict")
+		listed = listed + Directory.Files(value, strictFiles)
 	Of(listed)
 Scope(source Text, recorded Texts, names Texts) NamedFiles slow
 	Clashing.Scope("./A/Choice.strict", List(Text), List(Text)).known.Length is 2
@@ -36,7 +37,7 @@ Scope(source Text, recorded Texts, names Texts) NamedFiles slow
 		return value
 	ownFolder = Path(FileCompiler.Normalize(source)).PathOnly.text
 	isLocal = names.Length is 0 and NeedsProject(ownFolder, recorded) is false
-	isLocal then Of(Directory.Files(ownFolder, "*.strict")) else Project(List(Text) + source)
+	isLocal then Of(Directory.Files(ownFolder, strictFiles)) else Project(List(Text) + source)
 NeedsProject(ownFolder Text, recorded Texts, baseRoot Text = "") Boolean
 	NamedFiles.NeedsProject("./App", ("./App/Main.strict", "./Number.strict")) is false
 	NamedFiles.NeedsProject("./App", ("./App/Main.strict", "C:/Strict/Runtime/TestBudget.strict"), "C:/Strict") is false

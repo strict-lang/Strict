@@ -72,6 +72,8 @@ constant Iterated = CallTarget(
 )
 constant inNumbers = Scope(("value", "outer"), ("Number", "A"))
 constant Colored = CallTarget(ConversionCodegen.ColorTypes, Greeter, "Strict/C", List(Text))
+constant typesText = " types"
+constant parsable = "Parsable"
 Signature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
 	Plain.Signature("Greeter", "Greeter", "Greeter", List(Text)) is ("Strict/Examples/Greeter", "from", "Greeter", "text")
 	Plain.Signature("Greet", "Greeter", "Text", List(Text)) is ("Strict/Examples/Greeter", "Greet", "Strict/Text")
@@ -83,18 +85,18 @@ Signature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
 	if type is not TypeName
 		return OtherSignature(name, type, returnType, argumentTypes)
 	if (name is TypeName or TypeName.StartsWith(name + "(")) and Header(name).tokens.Length is 0
-		return (fullName, "from", TypeName) + FromNames(TypeName, argumentTypes)
+		return (fullName, Implicit.From, TypeName) + FromNames(TypeName, argumentTypes)
 	(fullName, name, FullName(returnType)) + Chosen(name, argumentTypes).ParameterNames
 OtherSignature(name Text, type Text, returnType Text, argumentTypes Texts) Texts
-	Plain.OtherSignature("C", "C", "C", List(Text)) is ("Strict/C", "from", "C")
-	Plain.OtherSignature("C", "A/C", "A/C", List(Text)) is ("Strict/A/C", "from", "A/C")
+	Plain.OtherSignature("C", "C", "C", List(Text)) is ("Strict/C", Implicit.From, "C")
+	Plain.OtherSignature("C", "A/C", "A/C", List(Text)) is ("Strict/A/C", Implicit.From, "A/C")
 	Plain.OtherSignature("C", "C(Number)", "C(Number)", List(Text) + "Number") is ("Strict/C(Number)", "from", "C(Number)")
 	Plain.OtherSignature("Length", "Text", "Number", List(Text)) is ("Strict/Text", "Length", "Strict/Number")
 	Plain.OtherSignature("Text", "Texts", "Number", List(Text))(1) is "Text"
 	Plain.OtherSignature("Greeter", "Greeter", "Greeter", List(Text))(3) is "text"
 	short = TypeEntry.ShortName(type)
 	if name is short or short.StartsWith(name + "(")
-		return (FullName(type), "from", type) + FromNames(type, argumentTypes)
+		return (FullName(type), Implicit.From, type) + FromNames(type, argumentTypes)
 	(FullName(type), name, FullName(returnType)) + Declare(type, name, argumentTypes, "")
 ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	Plain.ParameterTypes("Greeter", "Greeter", List(Text)) is ("Text")
@@ -106,14 +108,14 @@ ParameterTypes(name Text, type Text, argumentTypes Texts) Texts
 	ownOptions.ParameterTypes("Parsed", "Settings", List(Text) + "Text") is ("Texts")
 	Counting.ParameterTypes("IsNearlyEqual", "Count", List(Text) + "Count") is ("Count")
 	short = TypeEntry.ShortName(type)
-	declared = Declare(type, name is in (type, short) then "from" else name, argumentTypes, " types")
+	declared = Declare(type, name is in (type, short) then Implicit.From else name, argumentTypes, typesText)
 	isUndeclared = type is TypeName then Header(name).tokens.Length is 0 else declared.Length is 0
-	if name is not in (type, short, "from") and isUndeclared and types.Inherit(type, name) is not ""
-		isParsable = name is in ("Parsed", "Usage") and types.MethodsOf("Parsable").TypeOf(name) is not ""
-		return Declare(isParsable then "Parsable" else "Any", name, argumentTypes, " types")
+	if name is not in (type, short, Implicit.From) and isUndeclared and types.Inherit(type, name) is not ""
+		isParsable = name is in ("Parsed", "Usage") and types.MethodsOf(parsable).TypeOf(name) is not ""
+		return Declare(isParsable then parsable else "Any", name, argumentTypes, typesText)
 	if type is TypeName and Header(name).tokens.Length > 0
 		return HeaderEntries(Chosen(name, argumentTypes), types.MethodsOf(type)).ParameterTypes
-	if name is not in (type, short, "from") or declared.Length > 0
+	if name is not in (type, short, Implicit.From) or declared.Length > 0
 		return declared
 	known = types.MembersOf(type)
 	for FromNames(type)
@@ -129,12 +131,12 @@ FromNames(type Text, argumentTypes Texts = List(Text)) Texts
 	if types.IsKnown(types.BaseName(type)) is false
 		return type is TypeName then OwnFromNames(argumentTypes) else List(Text)
 	if argumentTypes.Length is 0
-		return types.ParametersOf(type, "from", -1)
+		return types.ParametersOf(type, Implicit.From, -1)
 	isCopy = types.BaseName(argumentTypes.First) is types.BaseName(type)
-	isCopy then types.MembersOf(type).names else Declare(type, "from", argumentTypes, "")
+	isCopy then types.MembersOf(type).names else Declare(type, Implicit.From, argumentTypes, "")
 OwnFromNames(argumentTypes Texts) Texts
 	Worded.OwnFromNames(List(Text) + "Texts") is ("words") and Plain.OwnFromNames(List(Text)) is ("text")
-	declared = Chosen("from", argumentTypes).ParameterNames
+	declared = Chosen(Implicit.From, argumentTypes).ParameterNames
 	argumentTypes.Length > 0 and declared.Length is argumentTypes.Length then declared else shape.MemberScope.names
 Chosen(name Text, argumentTypes Texts) HeaderTokens
 	Overloaded.Chosen("Members", List(Text) + "Number").ParameterNames is ("lines")
@@ -154,7 +156,7 @@ IsOverloaded(name Text, type Text) Boolean
 	Counting.IsOverloaded("Increment", "Count") is false
 	types.ParameterScope(type).Count(name) > 1
 Declare(type Text, name Text, argumentTypes Texts, suffix Text) Texts
-	Counting.Declare("Count", "Twice", List(Text) + "Number", " types") is ("Number")
+	Counting.Declare("Count", "Twice", List(Text) + "Number", typesText) is ("Number")
 	scope = types.ParameterScope(type)
 	ordinal = Overloads(types).Chosen(type, name, argumentTypes)
 	if ordinal >= 0
@@ -162,7 +164,7 @@ Declare(type Text, name Text, argumentTypes Texts, suffix Text) Texts
 	found = types.ParametersOf(type, name + suffix, argumentTypes.Length)
 	if found.Length > 0 or name is not "IsNearlyEqual" or types.Inherit(type, name) is ""
 		return found
-	List(Text) + (suffix is " types" then type else "other")
+	List(Text) + (suffix is typesText then type else "other")
 Header(name Text) HeaderTokens
 	Plain.Header("Greet").ReturnType is "Text"
 	Plain.Header("Missing").tokens.Length is 0
@@ -179,25 +181,25 @@ WithErrorArguments(node Node, scope Scope) Node
 	Plain.WithErrorArguments(Node(NodeKind.Call, "Error", BareError), MethodCodegen.InRun.scope).children.Length is 1
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children(0).Kind is NodeKind.Text
 	Plain.WithErrorArguments(BareError, MethodCodegen.InRun.scope).children(1).children(0).Kind is NodeKind.Identifier
-	if node.text is not "Error" or node.children.Length > 0
+	if node.text is not TypeName.Error or node.children.Length > 0
 		return node
 	constant stacktraces = Node(NodeKind.Call, "List", Node(NodeKind.Identifier, "Stacktrace"))
 	Node(NodeKind.Call, "Error", (Node(NodeKind.Text, "\"" + scope.TypeOf(CodeBlock.ErrorMarker) + "\""), stacktraces))
 ImplicitOwner(name Text, scope Scope) Text
-	Plain.ImplicitOwner("x", Scope(("value", "outer"), ("A", "A"))) is "value"
-	Plain.ImplicitOwner("x", Scope(List(Text) + "value", List(Text) + "A")) is ""
-	Plain.ImplicitOwner("x", Scope(("value", "outer"), ("Q", "A"))) is ""
-	Iterated.ImplicitOwner("Floor", inNumbers) is "value"
+	Plain.ImplicitOwner("x", Scope((Implicit.Value, "outer"), ("A", "A"))) is Implicit.Value
+	Plain.ImplicitOwner("x", Scope(List(Text) + Implicit.Value, List(Text) + "A")) is ""
+	Plain.ImplicitOwner("x", Scope((Implicit.Value, "outer"), ("Q", "A"))) is ""
+	Iterated.ImplicitOwner("Floor", inNumbers) is Implicit.Value
 	Iterated.ImplicitOwner("Length", inNumbers) is ""
 	CallTarget(NoTypes, TypeShape("has a A"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is "a"
 	CallTarget(NoTypes, TypeShape("has a A", "x Number"), "Strict/C", List(Text)).ImplicitOwner("x", NoScope) is ""
 	Boxed.ImplicitOwner("Width", NoScope) is "Size"
-	Boxed.ImplicitOwner("Area", Scope(("value", "outer"), ("Box", "Box"))) is "Size"
-	element = scope.TypeOf("value")
+	Boxed.ImplicitOwner("Area", Scope((Implicit.Value, "outer"), ("Box", "Box"))) is "Size"
+	element = scope.TypeOf(Implicit.Value)
 	isOwn = Header(name).tokens.Length > 0
 	held = isOwn then "" else Holding(TypeName, name)
 	isLooped = scope.TypeOf("outer") is not "" and IsLoopMember(element, name)
-	isLooped and (held is "" and isOwn is false or Indexing(types).IsDirect(element, name)) then "value" else held
+	isLooped and (held is "" and isOwn is false or Indexing(types).IsDirect(element, name)) then Implicit.Value else held
 IsLoopMember(type Text, name Text) Boolean
 	Iterated.IsLoopMember("Number", "Floor")
 	Iterated.IsLoopMember("Number", "Length") is false
@@ -248,11 +250,11 @@ FullName(type Text) Text
 	Plain.FullName("Numbers") is "Strict/List(Number)"
 	Plain.FullName("Greeter") is "Strict/Examples/Greeter"
 	Plain.FullName("Helper") is "Strict/Examples/Helper"
-	Plain.FullName("None") is "None"
+	Plain.FullName(TypeName.None) is TypeName.None
 	Plain.FullName("Other") is Plain.FullName(Plain.TypeName)
 	CallTarget(NoTypes, Greeter, "Strict/List(Number)", List(Text)).FullName("List(Generic)") is "Strict/List(Number)"
-	if type is in ("None", "Other", TypeName)
-		return type is "None" then type else fullName
+	if type is in (TypeName.None, "Other", TypeName)
+		return type is TypeName.None then type else fullName
 	filled = Instantiation(types).Fill(fullName, type)
 	plural = types.IsPlural(filled) then "Strict/List(" + types.ElementType(filled) + ")" else ""
 	plural is "" then (PackageType(filled) is "" then "Strict/" + filled else PackageType(filled)) else plural

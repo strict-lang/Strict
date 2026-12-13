@@ -36,6 +36,11 @@ constant Sizing = ErrorCodegen(
 		CallTarget.Plain
 	)
 )
+constant call = "Call"
+constant indexText = "Index"
+constant member = "Member"
+constant methodCall = "MethodCall"
+constant errorType = TypeName.Error
 Fold(node Node, block CodeBlock) Node
 	Plain.Fold(ValueCodegen.One, CodeBlock.Empty).text is "1"
 	Plain.Fold(Parser(Tokenizer("outer.B.Greet").Tokens).Parse, CodeBlock.Empty).children(0).Kind is NodeKind.Type
@@ -46,12 +51,12 @@ Fold(node Node, block CodeBlock) Node
 	ConversionCodegen(values).Retype(ListJoins(values).Merge(folding.Fold(typed), block), block)
 Handle(node Node, block CodeBlock) CodeBlock
 	Plain.Handle(Greeting, CodeBlock.Empty).instructions.Last.kind is InstructionType.Invoke
-	Plain.CanFail(Node(NodeKind.Call, "Error", ValueCodegen.Hi), CodeBlock.Empty) is false
+	Plain.CanFail(Node(NodeKind.Call, TypeName.Error, ValueCodegen.Hi), CodeBlock.Empty) is false
 	Plain.CanFail(ValueCodegen.ToText, CodeBlock.Empty)
-	Plain.CanFail(Node(NodeKind.Call, "List", Greeting), CodeBlock.Empty) is false
+	Plain.CanFail(Node(NodeKind.Call, TypeName.List, Greeting), CodeBlock.Empty) is false
 	Plain.CanFail(Node(NodeKind.Call, "Dictionary", Greeting), CodeBlock.Empty) is false
-	Plain.CanFail(Node(NodeKind.Call, "Mutable", Greeting), CodeBlock.Empty)
-	Plain.CanFail(Node(NodeKind.Call, "Mutable", ValueCodegen.One), CodeBlock.Empty) is false
+	Plain.CanFail(Node(NodeKind.Call, TypeName.Mutable, Greeting), CodeBlock.Empty)
+	Plain.CanFail(Node(NodeKind.Call, TypeName.Mutable, ValueCodegen.One), CodeBlock.Empty) is false
 	Plain.CanFail(Node(NodeKind.MethodCall, "Add", (Own, ValueCodegen.One)), ErrorScope.Numbered)
 	Plain.CanFail(Node(NodeKind.Index, "", (Own, ValueCodegen.One)), ErrorScope.Numbered)
 	Plain.CanFail(ValueCodegen.GreeterText, CodeBlock.Empty) is false
@@ -64,9 +69,9 @@ Dispatch(node Node, block CodeBlock) CodeBlock
 	Plain.Dispatch(IsOne, CodeBlock.Empty) is OperatorCodegen(Plain.values).Operation(IsOne, CodeBlock.Empty)
 	if IsLog(node, block)
 		return MethodCodegen(values).Log(node.children(1), block)
-	if node.Kind is in ("Number", "Text", "Boolean", "List", "Identifier", "Type")
+	if node.Kind is in ("Number", "Text", "Boolean", TypeName.List, "Identifier", "Type")
 		return values.Leaf(node, block)
-	if node.Kind is in ("Call", "Member", "MethodCall", "Not", "Index") or node.text is "to"
+	if node.Kind is in (call, member, methodCall, "Not", indexText) or node.text is "to"
 		return values.Call(node, block)
 	OperatorCodegen(values).Operation(node, block)
 Guard(node Node, block CodeBlock, isRemainder = false) CodeBlock
@@ -106,9 +111,9 @@ CanFail(node Node, block CodeBlock) Boolean
 		return ErrorScope(values).IsFallible(node.text, block) or values.IsMethodCall(node, block)
 	if node.Kind is NodeKind.Binary
 		return IsFailing(node, block)
-	if node.Kind is NodeKind.Call and node.text is in ("List", "Dictionary", "Mutable")
-		return node.text is "Mutable" and CanFail(node.children(0), block)
-	node.Kind is in ("Call", "MethodCall", "Index") or node.Kind is "Member" and values.IsMethodCall(node, block)
+	if node.Kind is NodeKind.Call and node.text is in (TypeName.List, "Dictionary", TypeName.Mutable)
+		return node.text is TypeName.Mutable and CanFail(node.children(0), block)
+	node.Kind is in (call, methodCall, indexText) or node.Kind is member and values.IsMethodCall(node, block)
 IsFailing(node Node, block CodeBlock) Boolean
 	Plain.IsFailing(Node(NodeKind.Binary, "+", (ValueCodegen.One, ValueCodegen.One)), CodeBlock.Empty) is false
 	Plain.IsFailing(ValueCodegen.ToText, CodeBlock.Empty)
@@ -127,7 +132,7 @@ IsOverloaded(node Node, block CodeBlock) Boolean
 	operators = OperatorCodegen(values)
 	operators.IsCustom(node, block) and operators.IsBits(node, block) is false
 Narrow(condition Node, block CodeBlock) CodeBlock
-	Plain.Narrow(IsError, Counted).scope.TypeOf("a") is "Error"
+	Plain.Narrow(IsError, Counted).scope.TypeOf("a") is TypeName.Error
 	Plain.Narrow(IsOne, Counted).scope.TypeOf("a") is "Count"
 	Plain.Narrow(Node(NodeKind.Binary, Keyword.IsNot, IsError.children), Counted) is Counted
 	Plain.Narrow(Node(NodeKind.Binary, Keyword.Is, (Greeting, BareError)), Counted) is Counted
@@ -140,10 +145,10 @@ AnyError(node Node, block CodeBlock) Node
 	Plain.AnyError(IsOne, CodeBlock.Empty) to Text is "a is 1"
 	Plain.AnyError(Node(NodeKind.Binary, "is not", IsError.children), CodeBlock.Empty) to Text is "a is not Error(\"\")"
 	Plain.AnyError(Node(NodeKind.Binary, "+", IsError.children), CodeBlock.Empty) to Text is "a + Error"
-	Plain.AnyError(IsError, CodeBlock.Empty.Declare("Error", "Number")) to Text is "a is Error"
+	Plain.AnyError(IsError, CodeBlock.Empty.Declare(TypeName.Error, "Number")) to Text is "a is Error"
 	Plain.AnyError(Node("Binary", Keyword.Is, (Own, Node("Text", "Error"))), CodeBlock.Empty) to Text is "a is Error"
 	wanted = node.children.Last
-	isBare = wanted.Kind is NodeKind.Identifier and wanted.text is "Error" and block.scope.TypeOf("Error") is ""
+	isBare = wanted.Kind is NodeKind.Identifier and wanted.text is errorType and block.scope.TypeOf(errorType) is ""
 	if node.text is not in (Keyword.Is, Keyword.IsNot) or isBare is false
 		return node
 	Node(node.Kind, node.text, (node.children(0), anyCall), node.line)

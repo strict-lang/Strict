@@ -6,21 +6,23 @@ constant memberless = OptionsCodegen(Automatic(TypeCodegen.Hello.lines, "HelloLo
 constant helloParsed = List(Text) + "Strict/HelloLogger.Parsed"
 constant Rendering = OptionsCodegen(Automatic(File("Examples/Rendering.strict").ReadLines, "Rendering", Instantiation.Pairing), "Examples")
 constant settingsParsed = Settings.Parsed
+constant parsedText = "Parsed"
+constant usageText = "Usage"
 Lines(names Texts) Texts
 	Settings.Lines(List(Text)).Length is 0
-	Settings.Lines(("Parsed", "Usage")).Length is 5
-	Settings.Lines(List(Text) + "Usage").First is "Usage Text"
-	parsed = automatic.IsWanted("Parsed", names) then Parsed else List(Text)
-	parsed + (automatic.IsWanted("Usage", names) then Usage else List(Text))
+	Settings.Lines((parsedText, usageText)).Length is 5
+	Settings.Lines(List(Text) + usageText).First is "Usage Text"
+	parsed = automatic.IsWanted(parsedText, names) then Parsed else List(Text)
+	parsed + (automatic.IsWanted(usageText, names) then Usage else List(Text))
 Complete(main TypeCodegen, entry TypeEntry, targets Texts) TypeEntry
 	Settings.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, List(Text)) is TypeEntry.HelloLogger
 	memberless.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, helloParsed) is TypeEntry.HelloLogger
 	prefix = main.fullName + "."
-	wanted = (prefix + "Parsed") is in targets or prefix + "Usage" is in targets
-	if wanted is false or automatic.instantiation.types.Inherit(automatic.instance, "Parsed") is ""
+	wanted = (prefix + parsedText) is in targets or prefix + usageText is in targets
+	if wanted is false or automatic.instantiation.types.Inherit(automatic.instance, parsedText) is ""
 		return entry
-	names = entry.Chosen("Parsed", -1, "Parsed", List(Text)) < 0 then List(Text) + "Parsed" else List(Text)
-	missing = names + (entry.Chosen("Usage", -1, "Usage", List(Text)) < 0 then List(Text) + "Usage" else List(Text))
+	names = entry.Chosen(parsedText, -1, parsedText, List(Text)) < 0 then List(Text) + parsedText else List(Text)
+	missing = names + (entry.Chosen(usageText, -1, usageText, List(Text)) < 0 then List(Text) + usageText else List(Text))
 	automatic.Append(main, entry, automatic.lines + Lines(missing), missing)
 Parsed Texts
 	Settings.Parsed.First is "Parsed(arguments Texts) Settings"
@@ -30,7 +32,7 @@ Parsed Texts
 	Single.Parsed(1) is "\tlet line = CommandLine(arguments, List(Text) + \"count\").Checked"
 	Rendering.Parsed.Last.StartsWith("\tRendering(Resolution(line.Numeric(\"width\", 720), ")
 	members = Members
-	line = "\tlet line = CommandLine(arguments, " + Join(Quote(MemberNames(members)), "Text") + ").Checked"
+	line = "\tlet line = CommandLine(arguments, " + Join(Quote(MemberNames(members)), TypeName.Text) + ").Checked"
 	built = "\t" + automatic.instance + "(" + Text.Combine(MemberArguments(members), ", ") + ")"
 	(List(Text) + ("Parsed(arguments Texts) " + automatic.instance) + line) + built
 Usage Texts
@@ -40,11 +42,11 @@ Usage Texts
 	members = Members
 	shown = MemberShown(members)
 	described = MemberDescriptions("", members)
-	usage = ").Usage(" + Join(shown, "Text") + ", " + Join(described, "Text") + ")"
-	(List(Text) + "Usage Text") + ("\tCommandLine(List(Text), " + Join(Quote(MemberNames(members)), "Text") + usage)
+	usage = ").Usage(" + Join(shown, TypeName.Text) + ", " + Join(described, TypeName.Text) + ")"
+	(List(Text) + "Usage Text") + ("\tCommandLine(List(Text), " + Join(Quote(MemberNames(members)), TypeName.Text) + usage)
 Listed Text
 	Single.Listed is "List(Text) + \"count\""
-	Join(Quote(Names), "Text")
+	Join(Quote(Names), TypeName.Text)
 Members List(OptionMember)
 	Settings.Members.Length is 5
 	for automatic.Stored
@@ -94,7 +96,7 @@ Quote(texts Texts) Texts
 	for texts
 		"\"" + value + "\""
 Join(expressions Texts, type Text) Text
-	Settings.Join(("a", "b"), "Text") is "(a, b)"
+	Settings.Join(("a", "b"), TypeName.Text) is "(a, b)"
 	Settings.Join(List(Text) + "1", "Number") is "List(Number) + 1"
 	if expressions.Length is 1
 		return "List(" + type + ") + " + expressions.First

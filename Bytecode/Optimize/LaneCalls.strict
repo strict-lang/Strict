@@ -26,6 +26,8 @@ constant fromSplit = MethodEntry("from", (Offset, Counted), "Strict/Custom", off
 constant fromChanged = MethodEntry("from", (Offset, Counted), "Strict/Custom", offsetReal + Changed)
 constant Custom = TypeEntry("Strict/Custom", Drawer.members, List(MethodEntry) + fromSplit)
 constant Mutating = TypeEntry("Strict/Custom", Drawer.members, List(MethodEntry) + fromChanged)
+constant lanesText = "lanes"
+constant strictNumber = "Strict/Number"
 Lane(members List(MemberEntry)) Texts
 	Sample.Lane(Drawer.members) is ("offset Pair")
 	Sample.Lane(StructLanes.Pair.members).Length is 0
@@ -58,11 +60,11 @@ Divide(members List(MemberEntry)) List(MemberEntry)
 	result
 Split(member MemberEntry, lanes Texts) List(MemberEntry)
 	Sample.Split(Offset, ("real", "imaginary")).First.Name is "offset_real"
-	Sample.Split(Offset, ("real", "imaginary")).First.typeName is "Strict/Number"
+	Sample.Split(Offset, ("real", "imaginary")).First.typeName is strictNumber
 	Sizing.Split(Sized, ("Width", "Height")).Last.Bits is 32
 	bits = member.Bits > 0 then member.Bits else LeafBits(Inliner(types).TypeOf(member.typeName))
 	for lanes
-		MemberEntry(StructLanes.Lane(member.Name, value), "Strict/Number", List(InstructionEntry), false, bits)
+		MemberEntry(StructLanes.Lane(member.Name, value), strictNumber, List(InstructionEntry), false, bits)
 Signature(call InstructionEntry) Texts
 	Sample.Signature(Shift) is ("offset Pair")
 	Sample.Signature(Made) is ("offset Pair")
@@ -149,7 +151,7 @@ Read(register Number, type Text, isLaned Boolean, line Number) List(InstructionE
 	Sample.Read(4, "Pair", false, 0)(1).texts is ("imaginary", "Pair")
 	mutable lines = List(InstructionEntry)
 	for StructLanes(types).Members(Inliner(types).TypeOf(type))
-		name = StructLanes.Lane("lanes" + register, value)
+		name = StructLanes.Lane(lanesText + register, value)
 		lane = StructLanes.Label(InstructionType.LoadVariableToRegister, base + index, name, line)
 		lines = isLaned then lines + lane else lines + LaneCalls(types, base + index).Field(register, type, value, line)
 	lines
@@ -175,7 +177,7 @@ Spread(entry InstructionEntry, type Text) List(InstructionEntry)
 	mutable lines = isField then List(InstructionEntry) else List(InstructionEntry) + entry
 	for StructLanes(types).Members(Inliner(types).TypeOf(type))
 		fieldName = isField then StructLanes.Lane(entry.texts(0), value) else value
-		lane = StructLanes.Lane("lanes" + entry.payload(0), value)
+		lane = StructLanes.Lane(lanesText + entry.payload(0), value)
 		stored = StructLanes.Label(InstructionType.StoreRegisterToVariable, base, lane, entry.line)
 		lines = lines + Field(source, sourceType, fieldName, entry.line) + stored
 	lines
@@ -186,5 +188,5 @@ LeafBits(type TypeEntry) Number
 		return 0
 	first = type.members.First
 	member = Inliner(types, typeMap = typeMap).TypeOf(first.typeName)
-	isLeaf = first.typeName is "Strict/Number" or member.Name is type.Name or LaneNesting.IsPlainType(first.typeName)
+	isLeaf = first.typeName is strictNumber or member.Name is type.Name or LaneNesting.IsPlainType(first.typeName)
 	first.Bits > 0 or isLeaf then first.Bits else LeafBits(member)

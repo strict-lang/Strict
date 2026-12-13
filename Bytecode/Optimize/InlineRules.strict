@@ -24,6 +24,7 @@ constant Written = MethodEntry(Inliner.Plain, instructions = Storing.instruction
 constant randoming = MethodEntry(Inliner.Plain, instructions = (InstructionEntry.Invoke(0, ("Strict/Number", "Random", "Strict/Number"), List(Number), 0), InstructionEntry.Return(0)))
 constant Erring = MethodEntry(Inliner.Plain, instructions = (Inliner.MadeError, InstructionEntry.Return(0)))
 constant Boxing = InlineRules(Adding, (StructLanes.Sized, Inliner.Boxed))
+constant strictList = "Strict/List("
 Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	Listing.Fits(Inliner.Caller, Inliner.Listed, Inliner.Calling.instructions(1))
 	Listing.Fits(Inliner.Caller, Inliner.Caller, Inliner.Calling.instructions(1)) is false
@@ -40,8 +41,8 @@ Fits(owner TypeEntry, type TypeEntry, call InstructionEntry) Boolean
 	isOwn = IsOwn(call)
 	own = isOwn and type.Name is owner.Name and IsContained(MemberNames(owner))
 	member = isOwn or StructLanes(types, typeMap = typeMap).Members(type).Length > 0 then "" else Wrap(type)
-	wrapped = member is not "" and HasOwnCall is false and IsContained((member, "value"))
-	pure = IsPure and callee.Name is not "" and callee.Name is not "from" and IsContained(List(Text))
+	wrapped = member is not "" and HasOwnCall is false and IsContained((member, Implicit.Value))
+	pure = IsPure and callee.Name is not "" and callee.Name is not Implicit.From and IsContained(List(Text))
 	(own or wrapped or pure) and type.ConstantSlot(callee) < 0 and IsComputed and IsReturningComputed
 IsOwn(call InstructionEntry) Boolean
 	Listing.IsOwn(Inliner.Calling.instructions(1)) is false
@@ -63,13 +64,13 @@ Wrap(type TypeEntry) Text
 	InlineRules(Reloaded).Fits(Cached, Linker.Reading, Inliner.Scaled) is false
 	InlineRules(Twice).Fits(Cached, Linker.Reading, Inliner.Scaled) is false
 	InlineRules(Reloaded).IsComputed and InlineRules(Reloaded).IsSmall and InlineRules(Twice).IsComputed
-	if type.Name.StartsWith("Strict/List(")
+	if type.Name.StartsWith(strictList)
 		return "elements"
 	changing = type.Changing
 	changing.Length is 1 then changing.First.Name else ""
 MemberNames(type TypeEntry) Texts
 	Placeholder.Name is "Cos" and Placeholder.declaredType is "Strict/Number"
-	Placeholder.instructions(0).texts is ("value")
+	Placeholder.instructions(0).texts is (Implicit.Value)
 	Constant.Name is "Built" and Constant.declaredType is "Strict/Text" and Converting.declaredType is "Strict/Text"
 	Cached.methods.Length is 1
 	Listing.MemberNames(Inliner.Listed) is ("elements")
@@ -105,8 +106,8 @@ HasOwnCall Boolean
 			return true
 	false
 IsContained(names Texts) Boolean
-	Listing.IsContained(("elements", "value"))
-	Listing.IsContained(("numbers", "value")) is false
+	Listing.IsContained(("elements", Implicit.Value))
+	Listing.IsContained(("numbers", Implicit.Value)) is false
 	allowed = callee.ParameterNames + names
 	mutable stored = List(Text)
 	for callee.instructions
@@ -139,7 +140,7 @@ IsReplaceable(type TypeEntry) Boolean
 	InlineRules(MethodEntry(Early, instructions = (MethodEntry.PrintHi, Early.instructions(1)))).IsStraight(true) is false
 	InlineRules(MethodEntry(Early, instructions = (TailCalls.Start, Early.instructions.First))).IsStraight(false)
 	isValue = type.Name is in valueTypes or type.Name.LastIndexOf("/") is not 6
-	type.Name.StartsWith("Strict/List(") then callee.Name is in Accessors else isValue
+	type.Name.StartsWith(strictList) then callee.Name is in Accessors else isValue
 IsReturningComputed Boolean
 	Listing.IsReturningComputed
 	InlineRules(Placeholder).IsReturningComputed is false
@@ -161,7 +162,7 @@ IsLaned(type TypeEntry, call InstructionEntry, isReturning Boolean) Boolean
 	if callee.instructions.Length >= inlinedInstructionLimit or callee.Name is "to"
 		return false
 	if IsOwn(call)
-		return isReturning and IsStraight(false) and IsContained(MemberNames(type) + "value")
+		return isReturning and IsStraight(false) and IsContained(MemberNames(type) + Implicit.Value)
 	if StructLanes(types, typeMap = typeMap).Members(type).Length is 0
 		return false
 	IsStraight(true) and IsContained(LaneNesting(types, typeMap = typeMap).DirectFields(type))
@@ -187,7 +188,7 @@ IsOwnCall(entry InstructionEntry) Boolean
 	Listing.IsOwnCall(Inliner.Again.instructions.First)
 	Listing.IsOwnCall(StructLanes.Constructed) is false
 	Listing.IsOwnCall(Inliner.Scaled) is false
-	entry.kind is InstructionType.Invoke and IsOwn(entry) and entry.texts(1) is not "from"
+	entry.kind is InstructionType.Invoke and IsOwn(entry) and entry.texts(1) is not Implicit.From
 IsPure Boolean
 	InlineRules(Inliner.Plain).IsPure and InlineRules(Storing).IsPure is false
 	InlineRules(Inliner.Calling).Fits(Inliner.Caller, Inliner.Owner, Inliner.CallingY) is false

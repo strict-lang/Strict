@@ -7,6 +7,9 @@ constant Kind = "linked home"
 constant Missed = ("../../Bytecode/obj/Homed", "Strict/Bytecode/Homed", "Missing")
 constant Unlinked = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))
 constant missingOwn = ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing"))
+constant baseText = "base"
+constant bytecodeExtension = ".bytecode"
+constant sources = "sources"
 Open(parts Texts) List(ZipEntry)
 	BinaryLinks.Written and User.Open(Homing).Length is 2
 	User.Open("../../Bytecode/obj/Missing\tStrict/Missing\t".Split("\t")).Length is 0
@@ -36,12 +39,12 @@ StampNames(lists List(Texts), known = Dictionary(Text, Number)) Dictionary(Text,
 Sources(entries List(ZipEntry)) Texts
 	LinkedHomes(BinaryFile.Probe).Sources(BinaryFile.Outdated) is ("./Any.strict")
 	User.Sources(List(ZipEntry)).Length is 0
-	isHeaded = entries.Length > 0 then entries.First.Name is "sources" else false
+	isHeaded = entries.Length > 0 then entries.First.Name is sources else false
 	isHeaded then file.Root(EntryDecoder.Of(entries.First.content).names) else List(Text)
 Link(parts Texts, entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 	BinaryLinks.Written and User.Link(Homing, User.Open(Homing), NoStamps) is BinaryLinks.Needed
 	User.Link(List(Text) + "a", List(ZipEntry), NoStamps) is BinaryLinks.Unknown
-	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(".bytecode")
+	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension)
 	if isCoded is false or HomeFile(parts).IsCurrent(entries, stamps) is false
 		return BinaryLinks.Unknown
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
@@ -74,7 +77,7 @@ Summarize(entries List(ZipEntry), home BinaryFile) Texts
 	BinaryLinks.Written and User.Summarize(User.Open(Homing), User.HomeFile(Homing)).First is "1"
 	"Run" is in User.Summarize(User.Open(Homing), User.HomeFile(Homing))
 	User.Summarize(List(ZipEntry), User.file) is ("0")
-	if entries.Length < 2 or entries.First.Name is not "sources" or entries(1).Name.EndsWith(".bytecode") is false
+	if entries.Length < 2 or entries.First.Name is not sources or entries(1).Name.EndsWith(bytecodeExtension) is false
 		return List(Text) + "0"
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
@@ -101,10 +104,10 @@ Roots(summaries List(Texts)) List(Texts)
 		Root(value)
 Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
 	BinaryLinks.Written and User.Fits(Homing, User.Summary(Homing), User.StampAll(List(Texts) + User.Summary(Homing)))
-	User.Fits(Homing, List(Text) + "base", NoStamps)
+	User.Fits(Homing, List(Text) + baseText, NoStamps)
 	User.Fits(Missed, List(Text) + "0", NoStamps) is false
 	User.Fits(List(Text) + "a", List(Text) + "0", NoStamps) is false
-	if parts.Length is not 3 or parts(1) is "" or summary.First is not in ("1", "base")
+	if parts.Length is not 3 or parts(1) is "" or summary.First is not in ("1", baseText)
 		return false
 	names = Root(summary)
 	for names
@@ -112,7 +115,7 @@ Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
 			return false
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
 	start = 2 + 2 * names.Length
-	summary.First is "base" or (asked - summary.Slice(start, summary.Length - start)).Length is 0
+	summary.First is baseText or (asked - summary.Slice(start, summary.Length - start)).Length is 0
 AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number), built = 0) Boolean
 	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello)
 	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
@@ -120,7 +123,7 @@ AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number), bu
 	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
 	mutable summaries = List(Mutable(Texts))
 	for lines
-		summaries.Add(IsBaseFresh(value.Split(Tab), built) then List(Text) + "base" else Summary(value.Split(Tab)))
+		summaries.Add(IsBaseFresh(value.Split(Tab), built) then List(Text) + baseText else Summary(value.Split(Tab)))
 	stamps = StampAll(summaries, known)
 	for lines
 		parts = value.Split(Tab)

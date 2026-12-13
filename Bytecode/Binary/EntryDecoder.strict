@@ -1,6 +1,7 @@
 has stream Numbers
 has names Texts
 constant Hello = EntryDecoder.Of(TypeEntry.HelloLogger.Bytes)
+constant toText = "to "
 Of(bytes Numbers) EntryDecoder
 	EntryDecoder.Of(TypeEntry.HelloLogger.Bytes).names is TypeEntry.HelloLogger.Names.names
 	integers = ByteEncoder(bytes).Integers
@@ -43,7 +44,7 @@ SelectedMethods(start Number, asked Texts) List(MethodEntry)
 	mutable picked = List(Mutable(MethodEntry))
 	for Starts(start)
 		methodName = names(stream(value))
-		if methodName is in asked or methodName is "to" and "to " + TypeEntry.ShortName(names(stream(value + 1))) is in asked
+		if methodName is in asked or methodName is "to" and toText + TypeEntry.ShortName(names(stream(value + 1))) is in asked
 			picked.Add(Method(value))
 	picked
 HasAll(methods List(MethodEntry), asked Texts) Boolean
@@ -53,7 +54,7 @@ HasAll(methods List(MethodEntry), asked Texts) Boolean
 		askedName = value
 		mutable found = false
 		for methods
-			if value.Name is askedName or value.Name is "to" and "to " + TypeEntry.ShortName(value.returnType) is askedName
+			if value.Name is askedName or value.Name is "to" and toText + TypeEntry.ShortName(value.returnType) is askedName
 				found = true
 		if found is false
 			return false
@@ -121,6 +122,6 @@ Offered Texts
 	mutable offered = List(Mutable(Text))
 	for Starts(After(2 + stream(0)))
 		methodName = names(stream(value))
-		converted = methodName is "to" then "to " + TypeEntry.ShortName(names(stream(value + 1))) else methodName
+		converted = methodName is "to" then toText + TypeEntry.ShortName(names(stream(value + 1))) else methodName
 		offered = offered + methodName + converted
 	offered

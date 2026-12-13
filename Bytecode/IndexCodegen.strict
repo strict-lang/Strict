@@ -22,6 +22,9 @@ constant Limited = IndexCodegen(
 constant limitWrite = BodyParser("Run", "\tvalues(Limit) = 5").Block(1, 1).children(0)
 constant keyedWrite = BodyParser("Run", "\tnamed(\"a\") = 1").Block(1, 1).children(0)
 constant Chained = Node(NodeKind.Index, "", (Node(NodeKind.Index, "", (ValueCodegen.Ones, One)), One))
+constant sizeText = "Size"
+constant get = "get"
+constant dictionary = "Dictionary("
 IsIndexing(node Node, block CodeBlock) Boolean
 	Plain.IsIndexing(Node(NodeKind.Call, "text", One), CodeBlock.Empty)
 	Plain.IsIndexing(Node(NodeKind.Call, "Greet"), CodeBlock.Empty) is false
@@ -80,11 +83,11 @@ EmitIndex(node Node, block CodeBlock) CodeBlock
 	isCall = node.Kind is NodeKind.Call
 	named = Source(node)
 	type = values.TypeOf(named, block)
-	if type.StartsWith("Dictionary(") or values.inference.types.MethodsOf(type).TypeOf("get") is not ""
-		return ErrorCodegen(values).Handle(Node(NodeKind.MethodCall, "get", (named, node.children.Last)), block)
+	if type.StartsWith(dictionary) or values.inference.types.MethodsOf(type).TypeOf(get) is not ""
+		return ErrorCodegen(values).Handle(Node(NodeKind.MethodCall, get, (named, node.children.Last)), block)
 	folded = ConstantFolding(values.target.TypeName, values.inference).Fold(Node(NodeKind.Identifier, node.text))
-	isConstant = folded.Kind is NodeKind.Call and folded.text is "Error"
-	isError = isCall and (block.scope.TypeOf(node.text) is "Error" or isConstant)
+	isConstant = folded.Kind is NodeKind.Call and folded.text is TypeName.Error
+	isError = isCall and (block.scope.TypeOf(node.text) is TypeName.Error or isConstant)
 	isError then WithValue(node, block) else Element(node, block)
 Key(statement Node, block CodeBlock) Node
 	Plain.Key(One, Named) is One
@@ -94,20 +97,20 @@ Key(statement Node, block CodeBlock) Node
 	Plain.Key(Computed.children(0), Named) is Computed.children(0)
 	target = statement.Kind is NodeKind.Reassignment then statement.children(0) else One
 	named = Node(NodeKind.Identifier, target.text)
-	if target.Kind is not NodeKind.Call or values.TypeOf(named, block).StartsWith("Dictionary(") is false
+	if target.Kind is not NodeKind.Call or values.TypeOf(named, block).StartsWith(dictionary) is false
 		return statement
 	set = Node(NodeKind.MethodCall, "set", (named, target.children.Last, statement.children(1)))
 	Node(NodeKind.Reassignment, statement.text, (named, set), statement.line)
 WithValue(node Node, block CodeBlock) CodeBlock
 	Plain.WithValue(Node(NodeKind.Call, "failed", One), Failed).instructions.Last.payload.Length is 11
 	Plain.EmitIndex(Node(NodeKind.Index, "failed", (Hi, One)), Failed).instructions.Last.kind is InstructionType.IndexCall
-	Plain.EmitIndex(Node(NodeKind.Call, "named", One), Named).instructions.Last.texts(1) is "get"
+	Plain.EmitIndex(Node(NodeKind.Call, "named", One), Named).instructions.Last.texts(1) is get
 	Plain.EmitIndex(Node(NodeKind.Call, "named", One), Named).instructions.Length is 3
 	Plain.WithValue(Node(NodeKind.Call, "failed", One), Failed).instructions(0).texts is ("failed")
 	Plain.WithValue(Node(NodeKind.Call, "failed", One), Failed).instructions.Last.texts.Last is "Value"
 	error = values.Expression(Node(NodeKind.Identifier, node.text), block)
 	wrapped = values.Expression(node.children(0), error)
-	constant signature = ("Strict/ErrorWithValue", "from", "Strict/ErrorWithValue", "Error", "Value")
+	constant signature = ("Strict/ErrorWithValue", "from", "Strict/ErrorWithValue", TypeName.Error, "Value")
 	wrapped.Load(InstructionEntry.Invoke(wrapped.register, signature, (error.Result, wrapped.Result), -1))
 Element(node Node, block CodeBlock) CodeBlock
 	Plain.Element(Node(NodeKind.Call, "text", One), CodeBlock.Empty).instructions.Last.payload is (1, 0, -1)
@@ -144,7 +147,7 @@ GridIndex(node Node) Node
 	first = node.Kind is NodeKind.Call then 0 else 1
 	if node.children.Length - first < 2
 		return node.children.Last
-	size = first is 0 then Node(NodeKind.Identifier, "Size") else Node(NodeKind.Member, "Size", node.children(0))
+	size = first is 0 then Node(NodeKind.Identifier, sizeText) else Node(NodeKind.Member, sizeText, node.children(0))
 	width = Node(NodeKind.Member, "Width", size)
 	Node(NodeKind.Binary, "+", (node.children(first), Node(NodeKind.Binary, "*", (width, node.children(first + 1)))))
 Unnest(body Node) Node

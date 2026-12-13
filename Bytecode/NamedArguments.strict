@@ -39,6 +39,7 @@ constant atlasTypes = KnownTypes(
 )
 constant genericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
 constant atlased = NamedArguments(ValueCodegen(TypeInference(atlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(atlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
+constant dictionary = "Dictionary("
 Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	Parts.Arrange(Parser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
@@ -113,7 +114,7 @@ Argument(call Node, owner Text, key Text, scope Scope) Node
 Capture(owner Text, key Text, scope Scope) Node
 	Parts.Capture("Part", "buffer", CallTarget.NoScope).Kind is NodeKind.Identifier
 	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
-	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + "Number")).Kind is NodeKind.Identifier
+	Boxing.Capture("Box", "Width", Scope(List(Text) + "Width", List(Text) + TypeName.Number)).Kind is NodeKind.Identifier
 	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "Size")).Kind is NodeKind.Identifier
 	atlased.Capture("Font", "atlas", Scope(List(Text) + "atlas", List(Text) + "SpriteAtlas")) to Text is "Size(0, 0)"
 	atlased.Capture("Font", "volume", Scope(List(Text) + "volume", List(Text) + "Text")) to Text is "0"
@@ -123,11 +124,11 @@ Capture(owner Text, key Text, scope Scope) Node
 	expected = ParameterType(owner, key)
 	overloads = Overloads(values.inference.types)
 	mismatches = found is not "" and expected is not "" and overloads.IsAssignable(found, expected, false) is false
-	isHeld then Node("Number", "0") else mismatches then DefaultNode(expected, 0) else Node("Identifier", name)
+	isHeld then Node(TypeName.Number, "0") else mismatches then DefaultNode(expected, 0) else Node("Identifier", name)
 ParameterType(owner Text, key Text) Text
 	atlased.ParameterType("Font", "atlas") is "Size"
-	atlased.ParameterType("Font", "volume") is "Number"
-	Parts.ParameterType("Part", "mask") is "Number"
+	atlased.ParameterType("Font", "volume") is TypeName.Number
+	Parts.ParameterType("Part", "mask") is TypeName.Number
 	Boxing.ParameterType("Box", "Width") is ""
 	words = key.Split(" ")
 	method = words.Length is 1 then "from" else words.First
@@ -137,21 +138,21 @@ ParameterType(owner Text, key Text) Text
 	types = known.ParameterNames(parameters.TypeOf(method + " types"))
 	position >= 0 and position < types.Length then types(position) else known.MembersOf(owner).TypeOf(words.Last)
 DefaultNode(type Text, depth Number) Node
-	atlased.DefaultNode("Number", 0) to Text is "0"
-	atlased.DefaultNode("Boolean", 0) to Text is "false"
+	atlased.DefaultNode(TypeName.Number, 0) to Text is "0"
+	atlased.DefaultNode(TypeName.Boolean, 0) to Text is "false"
 	atlased.DefaultNode("Text", 0) to Text is "\"\""
 	atlased.DefaultNode("Numbers", 0) to Text is "List(Number)"
 	atlased.DefaultNode("Size", 0) to Text is "Size(0, 0)"
 	atlased.DefaultNode("Size", 8) to Text is "0"
-	if depth > 6 or type is "" or type is in ("None", "Generic", "Number", "Byte", "Character")
+	if depth > 6 or type is "" or type is in ("None", "Generic", TypeName.Number, "Byte", "Character")
 		return Node(NodeKind.Number, "0")
-	if type is in ("Boolean", "Text", "Name")
-		return type is "Boolean" then Node(NodeKind.Boolean, "false") else Node(NodeKind.Text, "\"\"")
+	if type is in (TypeName.Boolean, "Text", "Name")
+		return type is TypeName.Boolean then Node(NodeKind.Boolean, "false") else Node(NodeKind.Text, "\"\"")
 	elements = ListFits(values.inference.types).Elements(type)
 	if elements.Length is 1
-		return Node(NodeKind.Call, "List", List(Node) + Node(NodeKind.Identifier, elements(0)))
-	if elements.Length > 0 or type.StartsWith("List(") or type.StartsWith("Dictionary(")
-		return Node(NodeKind.Call, type.StartsWith("Dictionary(") then "Dictionary" else "List")
+		return Node(NodeKind.Call, TypeName.List, List(Node) + Node(NodeKind.Identifier, elements(0)))
+	if elements.Length > 0 or type.StartsWith("List(") or type.StartsWith(dictionary)
+		return Node(NodeKind.Call, type.StartsWith(dictionary) then "Dictionary" else TypeName.List)
 	RecordNode(type, depth)
 RecordNode(type Text, depth Number) Node
 	atlased.RecordNode("Size", 0) to Text is "Size(0, 0)"

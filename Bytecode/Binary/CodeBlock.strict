@@ -8,6 +8,7 @@ constant ErrorMarker = " error"
 constant ReturnMarker = " returns"
 constant ElementMarker = " element"
 constant Falsity = Empty.Load(InstructionEntry.LoadBoolean(0, false)).Load(InstructionEntry.LoadBoolean(1, false))
+constant owned = "owned"
 Add(entry InstructionEntry) CodeBlock
 	CodeBlock.Empty.Add(InstructionEntry.Return(0)).instructions.Length is 1
 	CodeBlock(instructions + entry, register, nextId, scope)
@@ -35,7 +36,7 @@ Declare(name Text, type Text) CodeBlock
 	CodeBlock(instructions, register, nextId, scope.With(name, type))
 Sharing(name Text, shares Boolean) CodeBlock
 	CodeBlock.Empty.Sharing("a", true).Owns("a") is false
-	CodeBlock(instructions, register, nextId, scope.With(name + SharedMarker, shares then "shared" else "owned"))
+	CodeBlock(instructions, register, nextId, scope.With(name + SharedMarker, shares then "shared" else owned))
 Owns(name Text) Boolean
 	CodeBlock.Empty.Sharing("a", false).Owns("a")
 	CodeBlock.Empty.Sharing("a", true).Owns("a.b") is false
@@ -43,11 +44,11 @@ Owns(name Text) Boolean
 	CodeBlock.Empty.Owns("a") is false and CodeBlock.Empty.Owns("a.b") is false
 	marker = scope.TypeOf(name + SharedMarker)
 	dot = name.IndexOf(".")
-	marker is "" and dot > 0 then Owns(name.Substring(0, dot)) else marker is "owned"
+	marker is "" and dot > 0 then Owns(name.Substring(0, dot)) else marker is owned
 Disowned(name Text) CodeBlock
 	CodeBlock.Empty.Sharing("a", false).Disowned("a").Owns("a") is false
 	CodeBlock.Empty.Disowned("a").scope.names.Length is 0
-	if scope.TypeOf(name + SharedMarker) is "owned"
+	if scope.TypeOf(name + SharedMarker) is owned
 		return Sharing(name, true)
 	CodeBlock(instructions, register, nextId, scope)
 Stored(name Text) CodeBlock

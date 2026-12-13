@@ -17,6 +17,8 @@ constant Growing = BinaryFile("./Bytecode/Growing.strict")
 constant Tested = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry(Texted, Name = TestCodegen.Runner))
 constant Missing = TypeEntry("Strict/Missing", List(MemberEntry), List(MethodEntry))
 constant Unknown = TypeEntry("", List(MemberEntry), List(MethodEntry))
+constant bytecodeExtension = ".bytecode"
+constant toText = "to "
 Lines(types List(TypeEntry), names Texts, linker Linker) Texts
 	User.Lines((Needed, Missing), (Needed.Name, Missing.Name), Pooled) is ("\tStrict/Bytecode/Homed\tRun", "")
 	User.Lines((Missing, Needed), (Missing.Name, Needed.Name), Pooled)(1) is Linking
@@ -34,7 +36,7 @@ CollectNames(type TypeEntry) Texts
 	User.CollectNames(TypeEntry("A", List(MemberEntry), (Texted, Texted))) is ("Texted")
 	mutable names = List(Mutable(Text))
 	for type.methods
-		name = value.Name is "to" then "to " + TypeEntry.ShortName(value.returnType) else value.Name
+		name = value.Name is "to" then toText + TypeEntry.ShortName(value.returnType) else value.Name
 		if name is not in names
 			names.Add(name)
 	names
@@ -48,7 +50,7 @@ IsNamed(method MethodEntry, name Text) Boolean
 	User.IsNamed(MethodEntry.HelloRun, "Run")
 	User.IsNamed(Converter.methods.First, "to Text") and User.IsNamed(Converter.methods.First, "to Number") is false
 	User.IsNamed(Texted, "to Text") is false
-	method.Name is name or method.Name is "to" and "to " + TypeEntry.ShortName(method.returnType) is name
+	method.Name is name or method.Name is "to" and toText + TypeEntry.ShortName(method.returnType) is name
 Pick(own TypeEntry, names Texts) List(MethodEntry)
 	User.Pick(Converter, ("Texted", "to Text")) is (Texted, Converter.methods.First)
 	User.Pick(Converter, ("Missing", "Texted")) is List(MethodEntry) + Texted
@@ -111,7 +113,7 @@ Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 IsTested(entries List(ZipEntry)) Boolean
 	User.IsTested(BinaryFile.Packing) is false
 	User.IsTested(Home.Unpack(Home.Pack(Empty, List(TypeEntry) + Tested, List(Text))))
-	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(".bytecode")
+	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension)
 	isCoded then EntryDecoder.Of(entries(1).content).Has(TestCodegen.Runner) else false
 Own(entries List(ZipEntry)) TypeEntry
 	BinaryLinks(BinaryFile.Probe).Own(BinaryFile.Packing) is TypeEntry.HelloLogger

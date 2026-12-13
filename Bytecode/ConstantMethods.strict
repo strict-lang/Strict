@@ -47,6 +47,7 @@ constant builtCode = TypeCodegen(
 	builtConstants.inference,
 	List(Text)
 )
+constant call = "Call"
 Definition(owner Text, name Text) Node
 	Unoptimized.IsCached("Count", "Plain")
 	Growing.Definition("Count", "Plain").Kind is NodeKind.Call
@@ -75,7 +76,7 @@ IsCached(owner Text, name Text, trail = List(Text)) Boolean
 	isOther = definition.Kind is NodeKind.Member and definition.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type)
 	isAlias = isOther and inference.ConstantOf(definition.children(0).text, definition.text) is not ""
 	isFrom = definition.Kind is NodeKind.Call and inference.types.MethodsOf(definition.text).TypeOf("from") is not ""
-	isNested = isFrom or definition.Kind is "Call" and "Call" is in definition.Kinds and IsNumeric(definition) is false
+	isNested = isFrom or definition.Kind is call and call is in definition.Kinds and IsNumeric(definition) is false
 	isBuilt = isNested or HasCall(definition, owner, trail + (owner + "." + name))
 	isOptimizing is false and definition.text is not "Error" or isAlias is false and isBuilt
 IsNumeric(node Node) Boolean

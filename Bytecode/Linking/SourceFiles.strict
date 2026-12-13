@@ -5,25 +5,30 @@ constant imaging = List(Text) + "./Compression/Deflate.strict"
 constant Plain = SourceFiles(".")
 constant Nothing = "-"
 constant compressed = Directory.Files("./Compression", "*.strict")
+constant strictFiles = "*.strict"
+constant strict = "Strict"
+constant strictExtension = ".strict"
+constant anyStrict = "./Any.strict"
+constant games = "./Games/"
 Of(path Text, others Texts = List(Text)) Texts slow
-	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", "*.strict").Length
+	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
 	"./Math/Size.strict" is in SourceFiles(".").Of("./Math/Vector2.strict", List(Text) + "Math/Size.strict")
 	"./Xml/Xml.strict" is in SourceFiles(".").Of("./Xml")
 	mutable start = List(Mutable(Text))
 	for Add(List(Text) + path, others + Folder(path))
 		if File(value).Exists
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
-	base = Directory.Files(root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root, "*.strict")
+	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
 	Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
-	Plain.Folder(".", false) is Directory.Files(".", "*.strict")
-	if path.EndsWith(".strict") or Directory.Exists(path) is false
+	Plain.Folder(".", false) is Directory.Files(".", strictFiles)
+	if path.EndsWith(strictExtension) or Directory.Exists(path) is false
 		return List(Text)
 	mutable files = List(Text)
 	for isRecursive then ResolveCheck.Tree(path) else List(Text) + path
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	files
 IndexPaths(paths Texts, base Texts = List(Text)) Texts
 	"./Math/Size.strict" is in SourceFiles(".").IndexPaths(List(Text) + "./Math/Vector2.strict")
@@ -33,7 +38,7 @@ IndexPaths(paths Texts, base Texts = List(Text)) Texts
 	for paths
 		local = Add(Add(local, List(Text) + Path(value).PathOnly.text), Packages(value))
 		mentioned = mentioned + (base.Length > 0 then Mention(value) else List(Text))
-	isStrict = File("./Any.strict").Exists
+	isStrict = File(anyStrict).Exists
 	scoped = Folders(local, isStrict then 3 else 1)
 	near = TypeFolders.FilesOf(scoped)
 	onlyReserved = Mentions.Unmatch(mentioned.Unique, Mentions.Reserved).Length is 0
@@ -45,11 +50,11 @@ WithProject SourceFiles
 	SourceFiles(".").WithProject.projectFiles.Length is 0
 	"Vector2" is in SourceFiles(".").WithProject.types.locals
 	indexed = TypeFolders.Local(root).Widened
-	if File("./Any.strict").Exists
+	if File(anyStrict).Exists
 		return SourceFiles(root, List(Text), indexed)
 	mutable files = List(Mutable(Text))
 	for ResolveCheck.Tree(".")
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	SourceFiles(root, files, indexed)
 Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), folders = TypeFolders.None, isSingle = false, pool = SourcePool.Empty) Texts slow
 	"./Compression/Inflate.strict" is in Plain.Traverse(compressed, imaging, List(Text))
@@ -65,8 +70,8 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	indexed = local.folders.Length > 0 or local.Unfound(unmatched).Length is 0 then local else local.Widened
 	grown = unmatched.Length is 0 then known else Add(known, indexed.Files(unmatched))
 	after = before.For(grown)
-	baseRoot = root is "." and File("./Any.strict").Exists is false then TypeSource.Root else root
-	base = after.IsShared then Directory.Files(baseRoot, "*.strict") else List(Text)
+	baseRoot = root is "." and File(anyStrict).Exists is false then TypeSource.Root else root
+	base = after.IsShared then Directory.Files(baseRoot, strictFiles) else List(Text)
 	mutable next = after.IsShared then List(Mutable(Text)) else after.Matches(mentioned + Heads(frontier))
 	for after.IsShared then frontier else List(Text)
 		matches = after.Matches(Mention(value) + Heads(List(Text) + value))
@@ -82,12 +87,12 @@ Matching(names Texts, files Texts) Texts
 	SourceFiles(".").Matching(List(Text) + "Particles", ("./Particle.strict", "./Games/A/Particles.strict")).Length is 1
 	wanted = Mentions.MarkNames(names)
 	known = Mentions.MarkNames(Mentions.Names(files))
-	game = files.First.StartsWith("./Games/") then files.First.Split("/")(2) else ""
+	game = files.First.StartsWith(games) then files.First.Split("/")(2) else ""
 	for files
 		name = TypeFolders.FileType(value)
 		singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
 		place = singular is in known then FileCompiler.Normalize(value) else "./"
-		other = place.StartsWith("./Games/") and place.Split("/")(2) is not game
+		other = place.StartsWith(games) and place.Split("/")(2) is not game
 		isListed = Instantiation.IsBaseName(singular) or place.StartsWith("./") is false or place.StartsWith("./..") or other
 		if (name is in wanted or name + "s" is in wanted) and isListed is false
 			value
@@ -119,7 +124,7 @@ Reference(folder Text) Texts
 	SourceFiles(".").Reference("./obj/Generated").Length is 0
 	isGenerated = folder.StartsWith("./obj/") or folder.IndexOf("/obj/") >= 0
 	mutable result = List(Mutable(Text))
-	for isGenerated then List(Text) else Directory.Files(folder, "*.strict")
+	for isGenerated then List(Text) else Directory.Files(folder, strictFiles)
 		result = Add(result, Packages(value))
 	result
 Packages(file Text) Texts
@@ -159,7 +164,7 @@ PackagesIn(lines Texts) Texts
 				result = Add(result, PackageNames(Tokenizer(value).Tokens))
 	result
 PackageNames(tokens Texts) Texts
-	SourceFiles(".").PackageNames("Bytecode", "/", "X", "Strict", "/", "Y") is List(Text) + "./Bytecode"
+	SourceFiles(".").PackageNames("Bytecode", "/", "X", strict, "/", "Y") is List(Text) + "./Bytecode"
 	for tokens
 		if index + 1 < tokens.Length
 			if tokens(index + 1) is "/"
@@ -168,10 +173,10 @@ PackageNames(tokens Texts) Texts
 					package
 Package(name Text) Text
 	SourceFiles(".").Package("Bytecode") is "./Bytecode"
-	SourceFiles(".").Package("Strict") is ""
+	SourceFiles(".").Package(strict) is ""
 	SourceFiles("C:/Missing").Package("Missing") is ""
-	if name is "Strict" or Directory.Exists("./" + name)
-		return name is "Strict" then "" else "./" + name
+	if name is strict or Directory.Exists("./" + name)
+		return name is strict then "" else "./" + name
 	root is not "." and Directory.Exists(root + "/" + name) then root + "/" + name else ""
 PackageWith(type Text, projects Text) Text
 	SourceFiles("C:/Missing").PackageWith("Adder", ".") is "./Examples/NativeAdd"
@@ -188,6 +193,6 @@ SubfolderWith(parent Text, type Text) Text
 	SourceFiles(".").SubfolderWith(".", "Vector2s") is "./Math"
 	for Directory.Directories(parent)
 		folder = parent + "/" + Path(value.Replace("\\", "/")).FileName.text
-		if File(folder + "/" + type + ".strict").Exists
+		if File(folder + "/" + type + strictExtension).Exists
 			return folder
 	type.EndsWith("s") then SubfolderWith(parent, type.Substring(0, type.Length - 1)) else ""

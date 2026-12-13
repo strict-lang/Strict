@@ -102,9 +102,9 @@ IsForwarded(type Text, index Number, method Text) Boolean
 	Wrapping.IsForwarded("Strict/Character", 1, "Round") is false
 	Cycled.Forward(List(Text) + "Strict/Angle.Floor").Length is 2
 	Wrapping.IsForwarded("Strict/Character", 0, "Floor")
-	Wrapping.IsForwarded("Strict/Character", 0, "from") is false
+	Wrapping.IsForwarded("Strict/Character", 0, Implicit.From) is false
 	isRequested = index is 0 or method is in Signature(signatures(index - 1)).Names
-	isOwn = method is "from" or linker.IsNative(type, method)
+	isOwn = method is Implicit.From or linker.IsNative(type, method)
 	isRequested and isOwn is false and entries(index).Chosen(method, -1, "", List(Text)) < 0
 Indices Dictionary(Text, Number)
 	Wrapping.Indices("Strict/Character") is 1
@@ -152,7 +152,7 @@ IsMissing(target Text, seen Texts, positions Dictionary(Text, Number)) Boolean
 	type = target.Substring(0, target.LastIndexOf("."))
 	method = target.Substring(type.Length + 1, target.Length - type.Length - 1)
 	hosted = HostedMethods.IsHosted(TypeEntry.ShortName(type), method)
-	if method is in ("from", "in", "Index", "to", "to Text", "to Type") or hosted or linker.IsNative(type, method)
+	if method is in (Implicit.From, "in", "Index", "to", "to Text", "to Type") or hosted or linker.IsNative(type, method)
 		return false
 	if type is not in positions or target is in seen
 		return true

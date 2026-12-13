@@ -16,6 +16,9 @@ constant stubbedSample = ("A0 Number", "	A0 is 1", "	1", "SkippedStub3 Number", 
 constant memberLines = ("has count Number", "A0 Number", "	count", "A1 Number", "	missing")
 constant blankLines = ("A0 Number", "	1", "", "A1 Number", "	2")
 constant unusedError = "ResultMustBeUsed: 1 + 2 in A.strict:line 2, use"
+constant missingText = "missing:"
+constant typeNotFound = "TypeNotFound: "
+constant number0 = " = 0"
 Recover(problem = "", files = List(Text), inference TypeInference = InferenceDisk.Empty, known = Dictionary(Text, TypeEntry), isTested = true) LinkRound slow
 	BrokenMethods(FileCompiler(true), "Missing.strict").Recover.entries.Length is 0
 	source = FileCompiler.Normalize(path)
@@ -41,7 +44,7 @@ AlreadyLogged(raw Texts, selected Texts, current TypeInference, problem Text) Te
 		return List(Text) + first
 	missing = compiler.judged is 0 then Mentions(raw).Missing(selected) else List(Text)
 	resolved = missing.Length > 0 then List(Text) else ResolveCheck.Resolve(path, current, compiler.judged)
-	missing.Length > 0 then List(Text) + ("missing:" + missing.First) else resolved
+	missing.Length > 0 then List(Text) + (missingText + missing.First) else resolved
 CompileClean(raw Texts, known Dictionary(Text, TypeEntry)) LinkRound slow
 	syntaxClean = CleanSyntax(raw)
 	if syntaxClean.Length is 0
@@ -106,7 +109,7 @@ CleanMissing(lines Texts) Texts slow
 		missing = current.Length > 0 and compiler.judged is 0 then Mentions(current).Missing(chosen) else List(Text)
 		if missing.Length is 0
 			return current
-		isFirst = index is 0 and "missing:" + missing.First is in already
+		isFirst = index is 0 and missingText + missing.First is in already
 		current = DropIssues(current, List(Text) + MissingIssue(current, missing.First), isFirst)
 	List(Text)
 MissingIssue(lines Texts, type Text) Text slow
@@ -119,8 +122,8 @@ MissingIssue(lines Texts, type Text) Text slow
 		if line is 0 and type is in Tokenizer(value).Tokens
 			line = index + 1
 	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
-	projectNote = "TypeNotFound: " + type + " used in " + path + " is in " + above + FileCompiler.Project
-	detail = above is "" then "TypeNotFound: " + type + FileCompiler.Tips else projectNote
+	projectNote = typeNotFound + type + " used in " + path + " is in " + above + FileCompiler.Project
+	detail = above is "" then typeNotFound + type + FileCompiler.Tips else projectNote
 	ResolveCheck.Locate(path, line > 0 then line else FileCompiler.LineOf(lines, type), detail)
 CleanTyped(lines Texts) Texts slow
 	mutable current = lines
@@ -138,8 +141,8 @@ CleanCodegen(lines Texts, inferred TypeInference) Texts slow
 	fullName = FileCompiler.FullName(path, root)
 	main = TypeCodegen(fullName, fused, inferred, FileCompiler.FullNames(chosen, root), compiler.isOptimizing)
 	tester = TestCodegen(main, compiler.isQuiet, compiler.selection)
-	baseScope = main.Generator.target.shape.MemberScope.With("failed", "Number")
-	block = CodeBlock(List(InstructionEntry), 0, 0, baseScope.With("started", "Number").With("elapsed", "Number"))
+	baseScope = main.Generator.target.shape.MemberScope.With("failed", TypeName.Number)
+	block = CodeBlock(List(InstructionEntry), 0, 0, baseScope.With("started", TypeName.Number).With("elapsed", "Number"))
 	shape = TypeShape(lines)
 	mutable current = lines
 	for lines
@@ -221,6 +224,6 @@ Stub(lines Texts, header Number) Texts
 		if index < header or index > end
 			value
 		else if index is header
-			end is header then Prefix + header + " = 0" else Prefix + header + " Number"
+			end is header then Prefix + header + number0 else Prefix + header + " Number"
 		else
-			index is end then "	0" else "	let skip" + index + " = 0"
+			index is end then "	0" else "	let skip" + index + number0

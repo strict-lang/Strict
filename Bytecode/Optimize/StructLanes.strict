@@ -33,6 +33,7 @@ constant Sized = TypeEntry(
 	),
 	List(MethodEntry) + Validating
 )
+constant lanesText = "lanes"
 Members(type TypeEntry) Texts
 	StructLanes.Members(Pair) is ("real", "imaginary")
 	StructLanes.Members(Caller).Length is 0
@@ -135,9 +136,9 @@ Forward(entry InstructionEntry) List(InstructionEntry)
 	if entry.kind is InstructionType.CheckError
 		return List(InstructionEntry)
 	subType = LaneNesting.Member(Inliner(types).TypeOf(entry.texts(1)), entry.texts(0)).typeName
-	lane = Lane("lanes" + entry.payload(1), entry.texts(0))
+	lane = Lane(lanesText + entry.payload(1), entry.texts(0))
 	if types.Length > 0 and Members(Inliner(types).TypeOf(subType)).Length > 0
-		return Moves(lane, "lanes" + entry.payload(0), subType, entry.line)
+		return Moves(lane, lanesText + entry.payload(0), subType, entry.line)
 	List(InstructionEntry) + Label(InstructionType.LoadVariableToRegister, entry.payload(0), lane, entry.line)
 Build(entry InstructionEntry, laned = List(Text)) List(InstructionEntry)
 	Sample.Build(Constructed).Last.texts is ("lanes2_imaginary")
@@ -148,7 +149,7 @@ Copy(entry InstructionEntry, type Text) List(InstructionEntry)
 	Sample.Copy(LaneFlow.Reloaded, "Strict/Pair")(1).texts is ("lanes5_real")
 	Sample.Copy(LaneFlow.Reloaded, "Strict/Pair")(0).texts is ("pair_real")
 	Sample.Copy(LaneFlow.Kept, "Strict/Pair")(0).texts is ("lanes2_real")
-	register = "lanes" + entry.payload(0)
+	register = lanesText + entry.payload(0)
 	isStored = entry.kind is InstructionType.StoreRegisterToVariable
 	Moves(isStored then register else entry.texts(0), isStored then entry.texts(0) else register, type, entry.line)
 Moves(source Text, target Text, type Text, line Number) List(InstructionEntry)

@@ -39,6 +39,7 @@ constant SizeLoad = (InstructionEntry.Named(InstructionType.LoadVariableToRegist
 constant Boxed = TypeEntry("Strict/Boxed", List(MemberEntry) + LaneCalls.Sized, List(MethodEntry) + MethodEntry("W", List(MemberEntry), "Strict/Number", SizeLoad))
 constant BoxedCall = InstructionEntry.Invoke(1, ("Strict/Boxed", "W", "Strict/Number"), List(Number), 0)
 constant boxedSplice = Inliner((StructLanes.Sized, Boxed), true).Splice(Caller, Boxed.methods.First, BoxedCall, 2)
+constant mutableText = "Mutable("
 Inlined List(TypeEntry)
 	Calling.Name is "Run" and Caller.Name is "Strict/Caller"
 	Calling.parameters is (MemberEntry("numbers", "Strict/List(Number)", List(InstructionEntry), false))
@@ -68,7 +69,7 @@ TypeIndex(listed List(TypeEntry)) Dictionary(Text, Number)
 	Sample.TypeIndex(unprefixed.types)("Caller") is 0 and Sample.TypeIndex(unprefixed.types)(Mutated) is 1
 	mutable indexed = Dictionary(Text, Number)
 	for listed
-		key = "Mutable(" is in value.Name then value.Name else TypeEntry.ShortName(value.Name)
+		key = mutableText is in value.Name then value.Name else TypeEntry.ShortName(value.Name)
 		if key is not in indexed
 			indexed(key) = index
 	indexed
@@ -159,7 +160,7 @@ TypeOf(name Text) TypeEntry
 	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf(Mutated).Name is Mutated
 	Inliner(unprefixed.types, typeMap = TypeIndex(unprefixed.types)).TypeOf("Strict/Missing").Name is ""
 	short = TypeEntry.ShortName(name)
-	if typeMap.Length > 0 and "Mutable(" is not in name
+	if typeMap.Length > 0 and mutableText is not in name
 		return short is in typeMap then types(typeMap(short)) else TypeEntry("", List(MemberEntry), List(MethodEntry))
 	qualified = "/" + short
 	for types

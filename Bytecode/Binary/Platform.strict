@@ -5,46 +5,54 @@ constant Web
 constant Android
 constant IOS
 constant IOSSimulator
+constant windows = "Windows"
+constant android = "Android"
+constant macOs = "MacOS"
+constant iOs = "iOS"
+constant linux = "Linux"
+constant arm64 = "Arm64"
+constant posix = "Posix"
+constant x64 = "X64"
 NameOf(code Number) Text
-	NameOf(Windows) is "Windows"
-	NameOf(IOSSimulator) is "iOS"
+	NameOf(Windows) is windows
+	NameOf(IOSSimulator) is iOs
 	NameOf(Web) is "Web"
 	if code is Windows
-		return "Windows"
+		return windows
 	if code is Linux
-		return "Linux"
+		return linux
 	if code is MacOS
-		return "MacOS"
-	code is Web then "Web" else code is Android then "Android" else (IsIOS(code) then "iOS" else "Unknown")
+		return macOs
+	code is Web then "Web" else code is Android then android else (IsIOS(code) then iOs else "Unknown")
 Current Number
 	Platform.Current is in (Windows, Linux, MacOS)
 	FromName(Process.OperatingSystem)
 FromName(name Text) Number
-	NameOf(FromName("iOS")) is "iOS"
-	NameOf(FromName("Android")) is "Android"
-	FromName("Linux") is Linux
-	FromName("MacOS") is MacOS
-	if name is "Windows"
+	NameOf(FromName(iOs)) is iOs
+	NameOf(FromName(android)) is android
+	FromName(linux) is Linux
+	FromName(macOs) is MacOS
+	if name is windows
 		return Windows
-	name is "Android" then Android else name is "iOS" then IOS else name is "MacOS" then MacOS else Linux
+	name is android then Android else name is iOs then IOS else name is macOs then MacOS else Linux
 Architecture Text
-	Platform.Architecture is in ("X64", "Arm64")
-	Process.RunTool("uname", "-m").Output.Trim is "arm64" then "Arm64" else "X64"
+	Platform.Architecture is in (x64, arm64)
+	Process.RunTool("uname", "-m").Output.Trim is "arm64" then arm64 else x64
 Runtimes(code Number) Texts
-	Platform.Runtimes(Linux) is ("Posix", "Linux")
+	Platform.Runtimes(Linux) is (posix, linux)
 	Platform.Runtimes(IOS).First is "Darwin"
 	if code is Linux
-		return ("Posix", "Linux")
+		return (posix, linux)
 	if code is Android
-		return ("Posix", "Android", "Arm64")
+		return (posix, android, arm64)
 	code is in (MacOS, IOS, IOSSimulator) then Darwin(code) else List(Text) + NameOf(code)
 Darwin(code Number) Texts
-	Platform.Darwin(MacOS).Last is (Platform.Architecture is "Arm64" then "Directories" else "MacOSX64")
-	Platform.Darwin(IOS) is ("Darwin", "IOS", "Arm64", "Directories")
+	Platform.Darwin(MacOS).Last is (Platform.Architecture is arm64 then "Directories" else "MacOSX64")
+	Platform.Darwin(IOS) is ("Darwin", "IOS", arm64, "Directories")
 	Platform.Darwin(IOSSimulator) is ("Darwin", "IOS", Platform.Architecture, "Directories")
-	machine = code is IOS then "Arm64" else Architecture
-	directories = code is MacOS and machine is "X64" then "MacOSX64" else "Directories"
-	("Darwin", code is MacOS then "MacOS" else "IOS", machine, directories)
+	machine = code is IOS then arm64 else Architecture
+	directories = code is MacOS and machine is x64 then "MacOSX64" else "Directories"
+	("Darwin", code is MacOS then macOs else "IOS", machine, directories)
 Runtime(code Number, root Text) Texts
 	Platform.Runtime(Linux, ".").First.StartsWith("  // the heap")
 	for Runtimes(code)

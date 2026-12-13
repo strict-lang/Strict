@@ -50,6 +50,8 @@ constant ownNext = Node(NodeKind.Call, "Next")
 constant ownSize = Node(NodeKind.Call, "Size")
 constant listMutated = CodeBlock.Empty.Declare("a", "List").Declare("a" + MutableMarker, Keyword.Mutable)
 constant Listed = CodeBlock.Empty.Declare("a", "Counts").Declare("a" + MutableMarker, Keyword.Mutable).Declare("Counts" + MutableMarker, Keyword.Mutable)
+constant add = "Add"
+constant remove = "Remove"
 Prepare(body Node, block CodeBlock) CodeBlock
 	Plain.Prepare(reassigning, CodeBlock.Empty).scope.TypeOf("a fallible") is "fallible"
 	Plain.Prepare(Adding, CodeBlock.Empty).scope.names.Length is 0
@@ -76,14 +78,14 @@ Reassign(node Node) Texts
 Drop(node Node, block CodeBlock) Node
 	Counting.Drop(Increment, CodeBlock.Empty.Declare("a", "Count")) to Text is "a.Increment"
 	Counting.Drop(Increment, Mutated) to Text is "a = a.Increment"
-	Listing.Drop(Node(NodeKind.Member, "Add", Increment.children), listMutated) to Text is "a = a.Add"
+	Listing.Drop(Node(NodeKind.Member, add, Increment.children), listMutated) to Text is "a = a.Add"
 	Counting.Drop(Node(NodeKind.Ignore, "ignore", Increment), Mutated) is Error
 	if node.Kind is NodeKind.Ignore
 		return IsMutating(node.children(0), block) then Error("IgnoredCallMustNotChange: " + node + ignoring) else node
 	if IsMutating(node, block) is false
 		return node
 	target = node.children(0)
-	isInPlace = node.text is in ("Add", "Remove") and values.inference.types.IsPlural(values.TypeOf(target, block))
+	isInPlace = node.text is in (add, remove) and values.inference.types.IsPlural(values.TypeOf(target, block))
 	isMutable = block.scope.TypeOf(target.text + MutableMarker) is not ""
 	isMutable and isInPlace is false then Node(NodeKind.Reassignment, "", (target, node), node.line) else node
 IsMutating(node Node, block CodeBlock) Boolean
@@ -136,8 +138,8 @@ IsGrowing(node Node, block CodeBlock) Boolean
 	Plain.IsGrowing(Growing, Mutated)
 	Plain.IsGrowing(Growing, CodeBlock.Empty.Declare("a", "Count")) is false
 	Plain.IsGrowing(Increment, Mutated) is false
-	Plain.IsGrowing(Node(NodeKind.Identifier, "Add"), Mutated) is false
-	if node.Kind is not in (NodeKind.MethodCall, NodeKind.Member) or node.text is not in ("Add", "Remove")
+	Plain.IsGrowing(Node(NodeKind.Identifier, add), Mutated) is false
+	if node.Kind is not in (NodeKind.MethodCall, NodeKind.Member) or node.text is not in (add, remove)
 		return false
 	block.scope.TypeOf(node.children(0).text + MutableMarker) is not ""
 Declare(name Text, assigned Node, isMutable Boolean, block CodeBlock) CodeBlock
@@ -161,8 +163,8 @@ IsFallible(name Text, block CodeBlock) Boolean
 	Plain.IsFallible("a", Plain.Fallible("a", CodeBlock.Empty))
 	Plain.IsFallible("a", CodeBlock.Empty) is false
 	Listing.Drop(Increment, Listed).Kind is NodeKind.Reassignment
-	Listing.Drop(Node(NodeKind.Member, "Add", Increment.children), Listed).Kind is NodeKind.Member
-	Listing.Drop(Node(NodeKind.Member, "Remove", Increment.children), Listed).Kind is NodeKind.Member
+	Listing.Drop(Node(NodeKind.Member, add, Increment.children), Listed).Kind is NodeKind.Member
+	Listing.Drop(Node(NodeKind.Member, remove, Increment.children), Listed).Kind is NodeKind.Member
 	Listing.Drop(Node(NodeKind.Member, "Increment", Node(NodeKind.Call, "Counts")), Listed).Kind is NodeKind.Member
 	block.scope.TypeOf(name + fallibleMarker) is not ""
 Guard(name Text, block CodeBlock) CodeBlock

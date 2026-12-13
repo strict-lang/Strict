@@ -3,12 +3,14 @@ has line Text
 constant Count = OptionMember(OptionsCodegen.Settings, "has count = 1")
 constant Kind = OptionMember(OptionsCodegen.Settings, "has kind = Opcode.Add")
 constant Sized = OptionMember(OptionsCodegen.Rendering, "has resolution Resolution")
+constant texts = "Texts"
+constant quoteComma = "\", "
 Name Text
 	Count.Name is "count"
 	options.automatic.Header(line).MemberName
 Type Text
-	OptionMember(OptionsCodegen.Settings, "has loras = List(Text)").Type is "Texts"
-	Count.Type is "Number"
+	OptionMember(OptionsCodegen.Settings, "has loras = List(Text)").Type is texts
+	Count.Type is TypeName.Number
 	options.automatic.MemberType(line)
 Default Text
 	Count.Default is "1"
@@ -19,7 +21,7 @@ Source Texts
 	Kind.Source.First is "constant Set"
 	Count.Source.Length is 0
 	kind = Type
-	if kind is in ("Number", "Text", "Boolean", "Texts")
+	if kind is in (TypeName.Number, TypeName.Text, TypeName.Boolean, texts)
 		return List(Text)
 	path = options.folder + "/" + kind + ".strict"
 	File(path).Exists then File(path).ReadLines else List(Text)
@@ -62,9 +64,9 @@ Argument Text
 	Count.Argument is "line.Numeric(\"count\", 1)"
 	Sized.Argument is "Resolution(line.Numeric(\"width\", 720), line.Numeric(\"height\", 1280))"
 	Kind.Argument.StartsWith("line.Chosen(\"kind\", (\"set\", \"add\", ")
-	at = ("Number", "Text", "Boolean", "Texts").Index(Type)
+	at = (TypeName.Number, TypeName.Text, TypeName.Boolean, texts).Index(Type)
 	if at >= 0
-		return "line." + ("Numeric", "Option", "HasFlag", "Repeat")(at) + "(\"" + Name + "\", " + Default + ")"
+		return "line." + ("Numeric", "Option", "HasFlag", "Repeat")(at) + "(\"" + Name + quoteComma + Default + ")"
 	source = Source
 	if source.Length is 0
 		return Default
@@ -74,7 +76,7 @@ Argument Text
 ChosenArgument(choices Scope) Text
 	Count.ChosenArgument(Kind.Choices).StartsWith("line.Chosen(\"count\", (\"set\", \"add\", ")
 	listed = options.Join(options.Quote(choices.names), "Text") + ", " + options.Join(choices.types, "Number")
-	"line.Chosen(\"" + Name + "\", " + listed + ", " + Default + ")"
+	"line.Chosen(\"" + Name + quoteComma + listed + ", " + Default + ")"
 Shown Texts
 	Count.Shown is ("1 to Text")
 	Sized.Shown is ("720 to Text", "1280 to Text")
@@ -84,14 +86,14 @@ Displayed Text
 	Count.Displayed is "1 to Text"
 	Kind.Displayed.EndsWith("|jumpbackifnonzero)\"")
 	kind = Type
-	if kind is in ("Text", "Texts")
-		return kind is "Text" then Default else "Text.Combine(" + Default + ", \" \")"
-	source = kind is in ("Number", "Boolean") then List(Text) else Source
+	if kind is in (TypeName.Text, texts)
+		return kind is TypeName.Text then Default else "Text.Combine(" + Default + ", \" \")"
+	source = kind is in (TypeName.Number, TypeName.Boolean) then List(Text) else Source
 	if source.Length is 0 or IsEnumeratedSource(source) is false
 		return Default + " to Text"
 	choices = ChoicesOf(source)
 	names = choices.names
-	chosen = options.Join(options.Quote(names), "Text") + "(" + options.Join(choices.types, "Number")
+	chosen = options.Join(options.Quote(names), TypeName.Text) + "(" + options.Join(choices.types, TypeName.Number)
 	chosen + ".Index(" + Default + ")) + \" (" + Text.Combine(names, "|") + ")\""
 Describe(help Text, at Number) Texts
 	Count.Describe("Help", 2) is ("Help(2)")

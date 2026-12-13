@@ -12,6 +12,8 @@ constant tailId = 1000000
 constant Start = InstructionEntry.Jump(InstructionType.JumpEnd, tailId)
 constant Restart = InstructionEntry.Jump(InstructionType.JumpToIdIfTrue, tailId)
 constant Varied = TypeEntry("Strict/Counting", List(MemberEntry), MethodEntry("Count", Counted, "Strict/Number", Again))
+constant vText = "%v_"
+constant returned = "returned"
 Rewritten List(TypeEntry)
 	Sample.Rewritten.First.methods.First.instructions.Length is 7
 	Constant.Name is "Strict/Counting" and Constant.members(0).typeName is "Strict/Number"
@@ -86,8 +88,8 @@ Returns(instructions List(InstructionEntry), register Number, start Number) Bool
 	mutable current = "%r" + register
 	for Range(start, instructions.Length)
 		current = Follow(instructions(value), current)
-		if current is in ("", "returned")
-			return current is "returned"
+		if current is in ("", returned)
+			return current is returned
 	false
 Follow(entry InstructionEntry, current Text) Text
 	Sample.Follow(Kept, "%r1") is "%v_conditional0"
@@ -96,8 +98,8 @@ Follow(entry InstructionEntry, current Text) Text
 		return current
 	register = "%r" + entry.payload(0)
 	if entry.kind is InstructionType.StoreRegisterToVariable and register is current
-		return "%v_" + entry.texts(0)
-	isLoaded = entry.kind is InstructionType.LoadVariableToRegister and "%v_" + entry.texts(0) is current
+		return vText + entry.texts(0)
+	isLoaded = entry.kind is InstructionType.LoadVariableToRegister and vText + entry.texts(0) is current
 	isChecked = entry.kind is InstructionType.CheckError and register is current
 	isReturned = entry.kind is InstructionType.Return and register is current
-	isReturned then "returned" else isLoaded then register else isChecked then current else ""
+	isReturned then returned else isLoaded then register else isChecked then current else ""

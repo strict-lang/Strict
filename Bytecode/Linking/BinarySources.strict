@@ -11,6 +11,8 @@ constant Compiled = "obj/output/Compiled/strict.exe"
 constant midPath = "obj/output/MidStamp.strict"
 constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then BinarySources.Stamp(midPath) else 0
 constant CompilerStamp = Identify(Process.Current.executable)
+constant strictExtension = ".strict"
+constant hashText = "hash"
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
@@ -44,7 +46,7 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	root = prefix is "*" then TypeSource.Root else ""
 	resolved = prefix is "*" then (root is "." then "" else root.Lower + "/") else prefix
 	isProject = resolved is "" or path.Replace("\\", "/").Lower.StartsWith(resolved) is false
-	content = modified > 0 and isProject and path.EndsWith(".strict") then Hash(path).Absolute else 0
+	content = modified > 0 and isProject and path.EndsWith(strictExtension) then Hash(path).Absolute else 0
 	Mark((modified * 1000).Floor + content, File(path).Length)
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
@@ -62,7 +64,7 @@ Named(names Texts) BinarySources
 	mutable marks = List(Number)
 	for sources
 		name = Path(value).FileName.RemoveExtension.text
-		if value.EndsWith(".strict") is false or name is in names or name + "s" is in names
+		if value.EndsWith(strictExtension) is false or name is in names or name + "s" is in names
 			kept = kept + value
 			marks = marks + stamps(index)
 	BinarySources(kept, marks)
@@ -94,9 +96,9 @@ Hash(path Text) Number
 	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
 	if File(path).Exists is false
 		return 0
-	kept = Memo.Texts(path, "hash")
+	kept = Memo.Texts(path, hashText)
 	fresh = kept.Length > 0 then List(Text) else List(Text) + (HashCode(File(path).ReadText).number to Text)
-	(kept.Length > 0 then kept else Memo.Keep(path, "hash", fresh)).First to Number
+	(kept.Length > 0 then kept else Memo.Keep(path, hashText, fresh)).First to Number
 IsListed(source Text) Boolean slow
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false
@@ -132,7 +134,7 @@ Track(path Text) Number
 	BinarySources.Track(Compiled) is BinarySources.Identify(Compiled)
 	BinarySources.Track("./Any.strict") is BinarySources.Stamp("./Any.strict")
 	isCompiler = Path(path).FileName.RemoveExtension.text is "strict"
-	isCompiler then Identify(path) else (path.EndsWith(".strict") then Stamp(path) else File(path).Modified)
+	isCompiler then Identify(path) else (path.EndsWith(strictExtension) then Stamp(path) else File(path).Modified)
 Recall(stampFile Text, executable Text) Text
 	BinarySources.Recall("obj/output/Missing/obj/Strict.sources", "strict.exe") is ""
 	stamp = File(stampFile)

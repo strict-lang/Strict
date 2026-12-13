@@ -4,21 +4,25 @@ constant Greeting = Probe.Pack(BinarySources(List(Text)).Header, List(TypeEntry)
 constant Recorded = ("./Any.strict", "./Bytecode/Probe.strict")
 constant Packing = Probe.Unpack(Greeting)
 constant Outdated = Probe.Unpack(Probe.Pack(EntryNames(List(Text) + "./Any.strict").Integers + TypeEntry.FormatVersion + BinarySources.CompilerStamp + 5 + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text)))
+constant sources = "sources"
+constant bytecodeExtension = ".bytecode"
+constant linksText = "links"
+constant strictbinaryExtension = ".strictbinary"
 Path Text
 	Probe.Path is "./Bytecode/obj/Probe.strictbinary"
 	intermediate = BuildOutput.Intermediate(source)
-	intermediate.Substring(0, intermediate.Length - 7) + ".strictbinary"
+	intermediate.Substring(0, intermediate.Length - 7) + strictbinaryExtension
 Save(bytes Bytes)
 	Probe.Save(Greeting) is not Error and File(Probe.Path).ReadBytes is Greeting
 	WholeFile(Path).Write(bytes)
 Pack(header Numbers, types List(TypeEntry), links Texts) Bytes
 	Probe.Pack((1, 2), List(TypeEntry), List(Text)).Length > 50
-	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is "links"
-	mutable entries = List(Mutable(ZipEntry)) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(header).bytes)
+	Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text) + "a")).Last.Name is linksText
+	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(sources, ByteEncoder.Empty.SevenBits(header).bytes)
 	for types
-		entries.Add(ZipEntry(value.Name + ".bytecode", value.Bytes))
+		entries.Add(ZipEntry(value.Name + bytecodeExtension, value.Bytes))
 	if links.Length > 0
-		entries.Add(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes(Text.Combine(links, "\n"))))
+		entries.Add(ZipEntry(linksText, ByteEncoder.Empty.UnicodeBytes(Text.Combine(links, "\n"))))
 	for ZipWriter(entries, false).Bytes
 		Byte(value)
 Unpack(bytes Bytes) List(ZipEntry)
@@ -34,8 +38,8 @@ Head(bytes Bytes) List(ZipEntry)
 Rewritten(header Numbers, own TypeEntry, rest List(ZipEntry)) Bytes
 	Probe.Unpack(Probe.Rewritten((1, 0, 7), TypeEntry.HelloLogger, Packing + ZipEntry("x", 97))).Last.Name is "x"
 	Probe.Unpack(Probe.Rewritten((1, 0, 7), TypeEntry.HelloLogger, List(ZipEntry))).Length is 2
-	mutable entries = List(Mutable(ZipEntry)) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(header).bytes)
-	entries.Add(ZipEntry(own.Name + ".bytecode", own.Bytes))
+	mutable entries = List(Mutable(ZipEntry)) + ZipEntry(sources, ByteEncoder.Empty.SevenBits(header).bytes)
+	entries.Add(ZipEntry(own.Name + bytecodeExtension, own.Bytes))
 	for rest
 		if index > 1
 			entries.Add(value)
@@ -65,10 +69,10 @@ Header(bytes Bytes, position Number) ZipReader
 	ZipReader(header.bytes + ZipReader.Copy(bytes, start, named))
 IsFresh(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 	Probe.IsFresh(Packing)
-	Probe.IsFresh(Packing + ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))) is false
-	if IsCurrent(entries, known) is false or entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+	Probe.IsFresh(Packing + ZipEntry(linksText, ByteEncoder.Empty.UnicodeBytes("Missing\tStrict/Missing\t"))) is false
+	if IsCurrent(entries, known) is false or entries.Length < 2 or entries(1).Name.EndsWith(bytecodeExtension) is false
 		return false
-	if entries.Last.Name is not "links"
+	if entries.Last.Name is not linksText
 		return true
 	LinkedHomes(value).AreLinked(entries.Last, EntryDecoder.Of(entries(1).content), known, File(Path).Modified)
 Uncheck(paths Texts, stamps = Dictionary(Text, Number)) Texts
@@ -103,7 +107,7 @@ IsCurrent(entries List(ZipEntry), known = Dictionary(Text, Number)) Boolean
 	Probe.IsCurrent(Outdated) is false
 	Probe.IsCurrent(List(ZipEntry)) is false
 	Probe.IsCurrent(Probe.Unpack(Probe.Pack((1, 2), List(TypeEntry), List(Text)))) is false
-	if entries.Length is 0 or entries.First.Name is not "sources"
+	if entries.Length is 0 or entries.First.Name is not sources
 		return false
 	header = EntryDecoder.Of(entries.First.content)
 	start = 1 + header.stream(0)
@@ -127,16 +131,16 @@ Types(entries List(ZipEntry)) List(TypeEntry)
 	Probe.Types(List(ZipEntry)).Length is 0
 	mutable types = List(Mutable(TypeEntry))
 	for entries
-		if value.Name.EndsWith(".bytecode")
+		if value.Name.EndsWith(bytecodeExtension)
 			types.Add(EntryDecoder.Of(value.content).Type)
-		else if value.Name is "links"
+		else if value.Name is linksText
 			return BinaryLinks(BinaryFile(source)).Resolve(types, value)
 	types
 IsInput(name Text) Boolean
 	Probe.IsInput("Compiler/NativeRuntime.mlir")
 	Probe.IsInput("./Character.test") is false
 	Probe.IsInput("strict") is false
-	isOutput = name.EndsWith(".exe") or name.EndsWith(".test") or name.EndsWith(".strictbinary")
+	isOutput = name.EndsWith(".exe") or name.EndsWith(".test") or name.EndsWith(strictbinaryExtension)
 	name.LastIndexOf(".") > name.LastIndexOf("/") + 1 and isOutput is false
 Contain(folder Text, ignored Texts = List(Text)) Texts
 	Probe.Contain("NeuralNetworks/images").Length is 2

@@ -6,6 +6,7 @@ constant Count = Node(NodeKind.Identifier, "count")
 constant Sigmas = LoopEdge(BodyParser(("Run", "\tfor steps + 1", "\t\tindex is steps then 0 else index")).Block(1, 1).children.First)
 constant Joining = LoopEdge(BodyParser(("Run", "\tfor texts", "\t\t(index is 0 then \"\" else \", \") + value")).Block(1, 1).children.First)
 constant Nested = BodyParser(("Run", "\tfor 2", "\t\tfor 3", "\t\t\tindex is 0 then 1 else 2")).Block(1, 1)
+constant number1 = " - 1"
 Find(node Node) Node
 	Sigmas.Find(Node(NodeKind.Binary, "+", (Count, Node(NodeKind.Binary, "is", (Index, Zero))))) to Text is "index is 0"
 	Sigmas.Find(Sigmas.loop.children.Last) to Text is "index is steps"
@@ -42,5 +43,5 @@ Lasts Texts
 	isAdded = iterable.Kind is NodeKind.Binary and iterable.text is "+" and iterable.children(1) to Text is "1"
 	isRanged = iterable.Kind is NodeKind.Call and iterable.text is "Range" and iterable.children.Length is 2
 	added = isAdded then List(Text) + iterable.children(0) to Text else List(Text)
-	ranged = isRanged then List(Text) + (iterable.children(1) to Text + " - 1") else List(Text)
-	(named + " - 1", named + ".Length - 1") + ranged + added
+	ranged = isRanged then List(Text) + (iterable.children(1) to Text + number1) else List(Text)
+	(named + number1, named + ".Length - 1") + ranged + added

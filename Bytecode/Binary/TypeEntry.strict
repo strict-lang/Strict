@@ -34,8 +34,12 @@ constant kinding = MemberEntry("Fast", "Strict/Text", List(InstructionEntry), tr
 constant ToNumber = MethodEntry("to", List(MemberEntry), "Strict/Number", List(InstructionEntry))
 constant Converting = TypeEntry("Strict/Digit", List(MemberEntry), (ToNumber, MethodEntry("to", List(MemberEntry) + MemberEntry.SevenMember, "Strict/Text", List(InstructionEntry))))
 constant Shown = MemberEntry("Shown", "Strict/Holder", List(InstructionEntry), true)
+constant file = "File"
+constant loggerText = "Logger"
+constant strictNumber = "Strict/Number"
+constant mutableText = "Mutable("
 Names EntryNames
-	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", "None", "Hi")
+	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", TypeName.None, "Hi")
 	mutable result = EntryNames.Empty.With(Name)
 	for members
 		result = value.Names(result)
@@ -55,8 +59,8 @@ Bytes Numbers
 		integers = integers + method.Length + method
 	ByteEncoder.Empty.SevenBits(integers).bytes
 Chosen(name Text, count Number, returnType Text, names Texts) Number
-	HelloLogger.Chosen("Run", 0, "None", List(Text)) is 0
-	HelloLogger.Chosen("Missing", 0, "None", List(Text)) is -1
+	HelloLogger.Chosen("Run", 0, TypeName.None, List(Text)) is 0
+	HelloLogger.Chosen("Missing", 0, TypeName.None, List(Text)) is -1
 	Converting.Chosen("to", -1, "", List(Text)) is 0
 	mutable chosen = -1
 	mutable best = 0
@@ -67,13 +71,13 @@ Chosen(name Text, count Number, returnType Text, names Texts) Number
 			best = fit
 	chosen
 Callee(name Text, count Number, returnType Text, names Texts) MethodEntry
-	HelloLogger.Callee("Run", 0, "None", List(Text)).instructions.Length is 2
-	Converting.Callee("to", 0, "Text", List(Text)).parameters.Length is 1
-	Converting.Callee("to", 0, "Strict/Number", List(Text)).parameters.Length is 0
+	HelloLogger.Callee("Run", 0, TypeName.None, List(Text)).instructions.Length is 2
+	Converting.Callee("to", 0, TypeName.Text, List(Text)).parameters.Length is 1
+	Converting.Callee("to", 0, strictNumber, List(Text)).parameters.Length is 0
 	Scaling.Callee("*", 1, "Strict/Vector", List(Text) + "scale").returnType is "Strict/Vector"
 	HelloLogger.Callee("Go", 0, "", List(Text)) is MethodEntry("Go", List(MemberEntry), "None", List(InstructionEntry))
 	chosen = Chosen(name, count, returnType, names)
-	chosen < 0 then MethodEntry(name, List(MemberEntry), "None", List(InstructionEntry)) else methods(chosen)
+	chosen < 0 then MethodEntry(name, List(MemberEntry), TypeName.None, List(InstructionEntry)) else methods(chosen)
 OverloadSuffix(method MethodEntry) Text
 	Scaling.OverloadSuffix(Scaling.methods.Last) is "_scale"
 	HelloLogger.OverloadSuffix(MethodEntry.HelloRun) is ""
@@ -88,35 +92,35 @@ OverloadSuffix(method MethodEntry) Text
 ShortName(typeName Text) Text
 	HelloLogger.ShortName("Strict/Bytecode/TypeEntry") is "TypeEntry"
 	HelloLogger.ShortName("Strict/List(TypeEntry)") is "List(TypeEntry)"
-	HelloLogger.ShortName("Number") is "Number"
+	HelloLogger.ShortName(TypeName.Number) is TypeName.Number
 	HelloLogger.ShortName("Strict/List(Mutable(Text))") is "List(Text)"
-	isMutable = typeName.IndexOf("Mutable(") >= 0
-	name = isMutable then typeName.Replace("Mutable(", "").Substring(0, typeName.Length - 9) else typeName
+	isMutable = typeName.IndexOf(mutableText) >= 0
+	name = isMutable then typeName.Replace(mutableText, "").Substring(0, typeName.Length - 9) else typeName
 	open = name.IndexOf("(")
 	slash = open < 0 then name.LastIndexOf("/") else name.Substring(0, open).LastIndexOf("/")
 	slash < 0 then name else name.Substring(slash + 1, name.Length - slash - 1)
 Base(typeName Text) Text
 	HelloLogger.Base("Strict/List(Strict/Number)") is "List"
-	HelloLogger.Base("Strict/Number") is "Number"
-	if typeName is in ("Number", "Text", "Boolean", "List", "None")
+	HelloLogger.Base(strictNumber) is TypeName.Number
+	if typeName is in (TypeName.Number, TypeName.Text, "Boolean", "List", TypeName.None)
 		return typeName
 	short = ShortName(typeName)
 	open = short.IndexOf("(")
 	open < 0 then short else short.Substring(0, open)
 Wrapped Text
-	HelloLogger.Wrapped is "Logger"
+	HelloLogger.Wrapped is loggerText
 	Converting.Wrapped is "" and CharacterEntry.Wrapped is ""
-	TypeEntry("Strict/Shade", List(MemberEntry) + lighting, List(MethodEntry)).Wrapped is "Number"
-	TypeEntry("Strict/Kind", List(MemberEntry) + kinding, List(MethodEntry)).Wrapped is "Text"
+	TypeEntry("Strict/Shade", List(MemberEntry) + lighting, List(MethodEntry)).Wrapped is TypeName.Number
+	TypeEntry("Strict/Kind", List(MemberEntry) + kinding, List(MethodEntry)).Wrapped is TypeName.Text
 	short = ShortName(Name)
-	if Instantiation.IsBaseName(short) or short is in ("Logger", "File")
+	if Instantiation.IsBaseName(short) or short is in (loggerText, file)
 		return ""
 	changing = Changing
-	numbered = members.Length > 0 and members.First.typeName is "Strict/Number" and methods.Length is 0
+	numbered = members.Length > 0 and members.First.typeName is strictNumber and methods.Length is 0
 	if changing.Length is 1
 		return ShortName(changing.First.typeName)
 	isTexts = members.Length > 0 and members.First.IsConstant and members.First.typeName is "Strict/Text"
-	numbered and changing.Length is 0 then "Number" else isTexts and methods.Length is 0 then "Text" else ""
+	numbered and changing.Length is 0 then TypeName.Number else isTexts and methods.Length is 0 then TypeName.Text else ""
 IsStruct Boolean
 	HelloLogger.IsStruct is false and CharacterEntry.IsStruct is false
 	Converting.IsStruct
@@ -124,12 +128,12 @@ IsStruct Boolean
 	Initialized.IsStruct and TypeEntry("Strict/S", List(MemberEntry) + lighting, MethodEntry.HelloRun).IsStruct
 	TypeEntry("Strict/S", (CharacterEntry.members.First, CharacterEntry.members.First), List(MethodEntry)).IsStruct
 	short = ShortName(Name)
-	if Instantiation.IsBaseName(short) or short is in ("Logger", "File")
-		return short is in ("Logger", "File")
+	if Instantiation.IsBaseName(short) or short is in (loggerText, file)
+		return short is in (loggerText, file)
 	changing = Changing.Length
 	if members.Length is 0 or methods.Length > 0
 		return members.Length is 0 or changing is not 1
-	changing is not 1 and (changing > 0 or members.First.typeName is not "Strict/Number")
+	changing is not 1 and (changing > 0 or members.First.typeName is not strictNumber)
 Changing List(MemberEntry)
 	HelloLogger.Changing.Length is 1
 	TypeEntry("A", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry)).Changing.Length is 0
@@ -149,7 +153,7 @@ JustName Text
 	Name.Substring(Name.LastIndexOf("/") + 1, Name.Length - Name.LastIndexOf("/") - 1)
 UsedTypes Texts
 	TypeEntry("A", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry)).UsedTypes is ("Strict/Logger")
-	TypeEntry("A", List(MemberEntry), MethodEntry.Logged).UsedTypes is ("Strict/Number", "Strict/Logger")
+	TypeEntry("A", List(MemberEntry), MethodEntry.Logged).UsedTypes is (strictNumber, "Strict/Logger")
 	TypeEntry("A", List(MemberEntry), MethodEntry.Converting).UsedTypes is ("Strict/Text")
 	TypeEntry("A", List(MemberEntry) + Shown, List(MethodEntry)).UsedTypes is List(Text)
 	mutable types = List(Mutable(Text))

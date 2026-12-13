@@ -12,6 +12,7 @@ constant Repeated = Node(NodeKind.Body, "Run", List(Node) + Looping.children(0) 
 constant Counting = BodyParser("Run", "	for 3", "		index * (bags.count / 2)").Block(1, 1)
 constant Read = hoisting.Reads(Looping, Bag)
 constant Valued = CodeBlock.Empty.Declare("value", "Bag").Declare("index", "Bag")
+constant letText = "let "
 Hoist(body Node, block CodeBlock) Node
 	hoisting.Hoist(Looping, Bag).children(0) to Text is "let bagValues = bag.values"
 	hoisting.Hoist(Looping, Bag).children(1).children.Last.children(0) to Text is "bagValues(index) * bagValues(0)"
@@ -35,7 +36,7 @@ Lift(loop Node, block CodeBlock) Nodes
 		return Invariant(loop, block)
 	mutable lifted = List(Mutable(Node))
 	for reads
-		lifted.Add(Node(NodeKind.Declaration, "let " + Name(value), List(Node) + value))
+		lifted.Add(Node(NodeKind.Declaration, letText + Name(value), List(Node) + value))
 	lifted + Invariant(Replace(loop, reads), block)
 Invariant(loop Node, block CodeBlock) Nodes
 	Scaled.Length is 2
@@ -47,7 +48,7 @@ Invariant(loop Node, block CodeBlock) Nodes
 	nested = Node(NodeKind.For, loop.text, loop.children.Slice(0, loop.children.Length - 1) + body, loop.line)
 	mutable declared = List(Mutable(Node))
 	for found
-		declared.Add(Node(NodeKind.Declaration, "let " + Invariable(loop.line, index), List(Node) + value))
+		declared.Add(Node(NodeKind.Declaration, letText + Invariable(loop.line, index), List(Node) + value))
 	declared + nested
 Find(node Node, names LoopNames) Nodes
 	hoisting.Find(StatementParser(Tokenizer("1000 - steps").Tokens).ParseStatement, LoopNames.Steps).Length is 1
@@ -64,9 +65,9 @@ Find(node Node, names LoopNames) Nodes
 	found
 IsSafe(node Node) Boolean
 	hoisting.IsSafe(Node(NodeKind.Call, "values")) is false
-	hoisting.IsSafe(Node(NodeKind.Identifier, "outer")) is false
+	hoisting.IsSafe(Node(NodeKind.Identifier, Implicit.Outer)) is false
 	if node.Kind is in (NodeKind.Number, NodeKind.Text, NodeKind.Boolean, NodeKind.Identifier)
-		return node.text is not "outer"
+		return node.text is not Implicit.Outer
 	if node.Kind is NodeKind.Member
 		return (node.text is "Length" or LoopNames.IsLower(node.text)) and IsSafe(node.children(0))
 	if node.Kind is not in (NodeKind.Binary, NodeKind.Negate)
@@ -117,7 +118,7 @@ IsHoistable(node Node, block CodeBlock) Boolean
 	root = node.children(0).text
 	own = values.target.shape.MemberScope.TypeOf(root)
 	type = block.scope.TypeOf(root) is "" then own else block.scope.TypeOf(root)
-	root is not in ("value", "index", "outer") and type is not "" and values.target.IsMember(type, node.text)
+	root is not in ("value", "index", Implicit.Outer) and type is not "" and values.target.IsMember(type, node.text)
 Replace(node Node, reads Nodes) Node
 	hoisting.Replace(Looping.children(0), hoisting.Reads(Looping, Bag)) to Text is "for 3"
 	member = node.children.Length is 2 then Member(node) else node

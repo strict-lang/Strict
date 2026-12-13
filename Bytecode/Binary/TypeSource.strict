@@ -2,6 +2,8 @@ has entry TypeEntry
 constant Sizing = TypeSource(TypeEntry("Strict/Math/Size", List(MemberEntry), List(MethodEntry)))
 constant Projected = "obj/output/Projected"
 constant InternalPackages = ("Compiler", "Runtime", "Bytecode", "Expressions")
+constant gitFolder = "/.git"
+constant strictExtension = ".strict"
 IsInternalPath(path Text) Boolean
 	TypeSource.IsInternalPath("Compiler/Reader.strict")
 	TypeSource.IsInternalPath("./Bytecode/Binary/Platform.strict")
@@ -30,7 +32,7 @@ Locate(folder Text) Text slow
 	TypeSource(TypeEntry.HelloLogger).Locate("./Examples") is "Examples/HelloLogger.strict"
 	TypeSource(TypeEntry("Strict/Examples/Sum", List(MemberEntry), List(MethodEntry))).Locate("") is "Examples/Sum.strict"
 	open = entry.Source.IndexOf("(")
-	file = open < 0 then entry.Source else entry.Source.Substring(0, open) + ".strict"
+	file = open < 0 then entry.Source else entry.Source.Substring(0, open) + strictExtension
 	relative = folder.StartsWith("./") then folder.Substring(2) else folder
 	local = folder is "" or folder is "." then file else relative + "/" + file
 	if File(local).Exists
@@ -79,18 +81,18 @@ Case(path Text) Text slow
 	Sizing.Case("number") is "Number.strict" and Sizing.Case("Examples/sum.STRICT") is "Examples/Sum.strict"
 	Sizing.Case("Missing") is "Missing" and Sizing.Case("Examples") is "Examples"
 	slashed = path.Replace("\\", "/")
-	named = slashed.Lower.EndsWith(".strict") then Path(slashed).RemoveExtension.text else slashed
+	named = slashed.Lower.EndsWith(strictExtension) then Path(slashed).RemoveExtension.text else slashed
 	folder = named.IndexOf("/") < 0 then "." else Path(named).PathOnly.text
 	wanted = Path(named).FileName.text.Lower
 	for Directory.Files(folder, "*.strict")
 		file = Path(value.Replace("\\", "/")).FileName.text
-		if file.Lower is wanted + ".strict"
+		if file.Lower is wanted + strictExtension
 			return folder is "." then file else folder + "/" + file
 	path
 Project(path Text) Text slow
 	Sizing.Project("Examples/Sum.strict") is ""
 	Directory.Create(Projected) is not Error and Directory.Exists(Projected)
-	Directory.Create(Projected + "/.git") is not Error and Directory.Exists(Projected + "/.git")
+	Directory.Create(Projected + gitFolder) is not Error and Directory.Exists(Projected + gitFolder)
 	Sizing.Project("obj/output/Projected/A/B.strict") is Sizing.Absolute("obj/output/Projected")
 	Sizing.Project("obj/output/Projected") is Sizing.Absolute("obj/output/Projected")
 	Sizing.Project("Examples") is ""
@@ -102,7 +104,7 @@ Project(path Text) Text slow
 IsProject(folder Text) Boolean slow
 	Sizing.IsProject(".")
 	Sizing.IsProject("Examples") is false
-	Directory.Exists(folder + "/.git") or File(folder + "/.git").Exists
+	Directory.Exists(folder + gitFolder) or File(folder + gitFolder).Exists
 NativeFolder(path Text, root Text) Text slow
 	TypeSource(TypeEntry("Gpu", List(MemberEntry), List(MethodEntry))).NativeFolder("Gpu.strict", ".") is "./native"
 	TypeSource(TypeEntry("Strict/P/T", List(MemberEntry), List(MethodEntry))).NativeFolder("A", "C:") is "C:/P/native"

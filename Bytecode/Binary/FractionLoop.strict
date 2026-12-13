@@ -4,18 +4,30 @@ constant Doubled = Parser(Tokenizer("2 * value").Tokens).Parse
 constant Next = Parser(Tokenizer("value + 1").Tokens).Parse
 constant One = Node(NodeKind.Number, "1")
 constant plainSum = BodyParser("Run", "\tmutable sum = 0", "\tfor Range(0, rounds)", "\t\tsum = sum + value").Method(1).children(1)
+constant identifier = "Identifier"
+constant firstText = "first"
+constant leftText = "left"
+constant rightText = "right"
+constant binary = "Binary"
+constant floor = "Floor"
+constant number2500 = "2500"
+constant blocksText = "blocks"
+constant widthText = "width"
+constant run = "Run"
+constant sumText = "sum"
+constant rangeName = TypeName.Range
 Merge(loop Node) Node
 	FractionLoop.Merge(plainSum).Kind is NodeKind.For
-	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf("2500") > 0
+	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf(number2500) > 0
 	Text.Combine(FractionLoop.Merge(Sample).Lines(""), " ").IndexOf("sum = sum + -2") > 0
 	term = Term(loop)
 	if term.Kind is not NodeKind.Binary or term.text is not "/"
 		return loop
-	parts = (term.children(0) to Text) is "1 - 2 * (value % 2)" then Linear(term.children(1), "value") else ""
+	parts = (term.children(0) to Text) is "1 - 2 * (value % 2)" then Linear(term.children(1), Implicit.Value) else ""
 	parts is "" or Bound(loop).Kind is not NodeKind.Number then loop else Build(loop, parts)
 Term(loop Node) Node
 	FractionLoop.Term(Sample) to Text is "(1 - 2 * (value % 2)) / (2 * value + 1)"
-	FractionLoop.Term(plainSum) to Text is "value"
+	FractionLoop.Term(plainSum) to Text is Implicit.Value
 	body = loop.Kind is NodeKind.For then loop.children.Last else loop
 	statement = body.Kind is NodeKind.Body then (body.children.Length is 1 then body.children(0) else loop) else body
 	if statement.Kind is not NodeKind.Reassignment
@@ -27,10 +39,10 @@ Term(loop Node) Node
 Bound(loop Node) Node
 	FractionLoop.Bound(Sample) to Text is "1" and FractionLoop.Bound(Odd).Kind is NodeKind.Binary
 	count = loop.Kind is NodeKind.For then loop.children(0) else loop
-	count.Kind is NodeKind.Call and count.text is "Range" and count.children.Length is 2 then count.children(0) else loop
+	count.Kind is NodeKind.Call and count.text is rangeName and count.children.Length is 2 then count.children(0) else loop
 Linear(node Node, name Text) Text
-	FractionLoop.Linear(Odd, "value") is "2*1" and FractionLoop.Linear(Doubled, "value") is "2*0"
-	FractionLoop.Linear(Next, "value") is "" and FractionLoop.Linear(One, "value") is ""
+	FractionLoop.Linear(Odd, Implicit.Value) is "2*1" and FractionLoop.Linear(Doubled, Implicit.Value) is "2*0"
+	FractionLoop.Linear(Next, Implicit.Value) is "" and FractionLoop.Linear(One, Implicit.Value) is ""
 	if node.Kind is NodeKind.Binary and node.text is "*"
 		product = Product(node, name)
 		return product is "" then "" else product + "*0"
@@ -38,11 +50,11 @@ Linear(node Node, name Text) Text
 		return ""
 	left = node.children(0)
 	right = node.children(1)
-	product = left.Kind is "Binary" then Product(left, name) else right.Kind is "Binary" then Product(right, name) else ""
+	product = left.Kind is binary then Product(left, name) else right.Kind is binary then Product(right, name) else ""
 	offset = left.Kind is NodeKind.Number then left.text else (right.Kind is NodeKind.Number then right.text else "")
 	product is "" or offset is "" then "" else product + "*" + offset
 Product(node Node, name Text) Text
-	FractionLoop.Product(Doubled, "value") is "2" and FractionLoop.Product(Doubled, "x") is ""
+	FractionLoop.Product(Doubled, Implicit.Value) is "2" and FractionLoop.Product(Doubled, "x") is ""
 	left = node.children(0)
 	right = node.children(1)
 	if left.Kind is NodeKind.Number and right.Kind is NodeKind.Identifier and right.text is name
@@ -65,46 +77,46 @@ Blocks(loop Node) Node
 	start = loop.children(0).children(0)
 	end = loop.children(0).children(1)
 	quarter = Bin("/", start.text is "0" then end else Bin("-", end, start), Node(NodeKind.Number, "4"))
-	blocks = Node(NodeKind.MethodCall, "Floor", List(Node) + quarter)
-	divided = Bin("/", Node(NodeKind.Identifier, "blocks"), Node(NodeKind.Number, "2500"))
-	width = Node(NodeKind.MethodCall, "Floor", List(Node) + divided)
-	times = Bin("*", Node(NodeKind.Identifier, "width"), Node(NodeKind.Number, "2500"))
-	extra = Bin("-", Node(NodeKind.Identifier, "blocks"), times)
+	blocks = Node(NodeKind.MethodCall, floor, List(Node) + quarter)
+	divided = Bin("/", Node(NodeKind.Identifier, blocksText), Node(NodeKind.Number, number2500))
+	width = Node(NodeKind.MethodCall, floor, List(Node) + divided)
+	times = Bin("*", Node(NodeKind.Identifier, widthText), Node(NodeKind.Number, number2500))
+	extra = Bin("-", Node(NodeKind.Identifier, blocksText), times)
 	one = Node(NodeKind.Declaration, "let blocks", List(Node) + blocks)
 	two = Node(NodeKind.Declaration, "let width", List(Node) + width)
 	Node(NodeKind.Body, "", (one, two, Node(NodeKind.Declaration, "let extra", List(Node) + extra)))
 Group(loop Node, added Node) Node
 	FractionLoop.Group(Sample, FractionLoop.Inner(One, "2", "1", "-2")).text is "slices"
-	parsed = BodyParser("Run", "\tvalue is 0 then extra else 0").Block(1, 1).children(0)
-	count = Bin("+", Node(NodeKind.Identifier, "width"), parsed)
-	chosen = BodyParser("Run", "\tvalue is 0 then blocks - count else (2499 - value) * width").Block(1, 1)
-	high = BodyParser("Run", "\tlow + count - 1").Block(1, 1).children(0)
-	range = Node(NodeKind.Call, "Range", (high, Bin("-", Node(NodeKind.Identifier, "low"), Node(NodeKind.Number, "1"))))
+	parsed = BodyParser(run, "\tvalue is 0 then extra else 0").Block(1, 1).children(0)
+	count = Bin("+", Node(NodeKind.Identifier, widthText), parsed)
+	chosen = BodyParser(run, "\tvalue is 0 then blocks - count else (2499 - value) * width").Block(1, 1)
+	high = BodyParser(run, "\tlow + count - 1").Block(1, 1).children(0)
+	range = Node(NodeKind.Call, rangeName, (high, Bin("-", Node(NodeKind.Identifier, "low"), Node(NodeKind.Number, "1"))))
 	inner = Node(NodeKind.For, loop.text, (range, added), loop.line)
 	opening = Node(NodeKind.Declaration, "let count", List(Node) + count)
 	placed = Node(NodeKind.Declaration, "let low", List(Node) + chosen.children(0))
 	zero = Node(NodeKind.Declaration, "mutable sum", List(Node) + Node(NodeKind.Number, "0"))
-	body = Node(NodeKind.Body, "", (opening, placed, zero, inner, Node(NodeKind.Identifier, "sum")))
-	Node(NodeKind.For, "slices", (Node(NodeKind.Number, "2500"), body))
+	body = Node(NodeKind.Body, "", (opening, placed, zero, inner, Node(NodeKind.Identifier, sumText)))
+	Node(NodeKind.For, "slices", (Node(NodeKind.Number, number2500), body))
 Rest(loop Node, start Node) Node
 	end = loop.children(0).children(1)
-	Node("For", loop.text, (Node("Call", "Range", (Shift(start, "blocks"), end)), loop.children.Last), loop.line)
+	Node("For", loop.text, (Node("Call", TypeName.Range, (Shift(start, blocksText), end)), loop.children.Last), loop.line)
 Inner(start Node, coefficient Text, offset Text, factor Text) Node
-	origin = Node(NodeKind.Declaration, "let origin", List(Node) + Shift(start, "value"))
+	origin = Node(NodeKind.Declaration, "let origin", List(Node) + Shift(start, Implicit.Value))
 	first = Node(NodeKind.Declaration, "let first", List(Node) + Widen(coefficient, offset))
-	step = Bin("+", Node(NodeKind.Identifier, "first"), Node(NodeKind.Number, coefficient))
-	left = Node(NodeKind.Declaration, "let left", List(Node) + Bin("*", Node(NodeKind.Identifier, "first"), step))
+	step = Bin("+", Node(NodeKind.Identifier, firstText), Node(NodeKind.Number, coefficient))
+	left = Node(NodeKind.Declaration, "let left", List(Node) + Bin("*", Node(NodeKind.Identifier, firstText), step))
 	right = Node(NodeKind.Declaration, "let right", List(Node) + Sides(coefficient))
-	added = Bin("+", Node(NodeKind.Identifier, "sum"), Ratio(factor))
-	Node("Body", "", (origin, first, left, right, Node("Reassignment", "", (Node("Identifier", "sum"), added))))
+	added = Bin("+", Node(NodeKind.Identifier, sumText), Ratio(factor))
+	Node("Body", "", (origin, first, left, right, Node("Reassignment", "", (Node(identifier, sumText), added))))
 Widen(coefficient Text, offset Text) Node
-	Bin("+", Bin("*", Node("Number", coefficient), Node("Identifier", "origin")), Node("Number", offset))
+	Bin("+", Bin("*", Node(TypeName.Number, coefficient), Node(identifier, "origin")), Node(TypeName.Number, offset))
 Sides(coefficient Text) Node
-	near = Bin("+", Node(NodeKind.Identifier, "first"), Scale("2", coefficient))
-	Bin("*", near, Bin("+", Node(NodeKind.Identifier, "first"), Scale("3", coefficient)))
+	near = Bin("+", Node(NodeKind.Identifier, firstText), Scale("2", coefficient))
+	Bin("*", near, Bin("+", Node(NodeKind.Identifier, firstText), Scale("3", coefficient)))
 Ratio(factor Text) Node
-	sum = Bin("+", Node(NodeKind.Identifier, "left"), Node(NodeKind.Identifier, "right"))
-	prod = Bin("*", Node(NodeKind.Identifier, "left"), Node(NodeKind.Identifier, "right"))
+	sum = Bin("+", Node(NodeKind.Identifier, leftText), Node(NodeKind.Identifier, rightText))
+	prod = Bin("*", Node(NodeKind.Identifier, leftText), Node(NodeKind.Identifier, rightText))
 	Bin("/", Bin("*", Node(NodeKind.Number, factor), sum), prod)
 Shift(start Node, name Text) Node
 	FractionLoop.Shift(Node(NodeKind.Number, "0"), "v") to Text is "4 * v"

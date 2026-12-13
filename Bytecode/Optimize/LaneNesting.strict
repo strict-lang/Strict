@@ -9,6 +9,7 @@ constant nestedCall = InstructionEntry.Invoke(2, ("Strict/Nested", "from", "Nest
 constant Sample = LaneNesting((StructLanes.Pair, Nested, defaultedType), 8)
 constant deepNested = LaneNesting((StructLanes.Pair, Nested))
 constant Drawing = LaneNesting((StructLanes.Pair, LaneCalls.Drawer))
+constant lanesText = "lanes"
 SubFields(member MemberEntry, bits Number, owner Text) Texts
 	Sample.SubFields(StructLanes.Real, 0, "Strict/Pair") is List(Text) + "real"
 	Sample.SubFields(Nested.members.First, 0, "Strict/Nested") is ("left_real", "left_imaginary")
@@ -31,12 +32,12 @@ Build(entry InstructionEntry, laned Texts) List(InstructionEntry)
 	lines + Defaults(entry, owner, entry.texts.Slice(3, entry.texts.Length - 3))
 Assign(entry InstructionEntry, member MemberEntry, source Number, laned Texts) List(InstructionEntry)
 	Sample.Assign(nestedCall, Nested.members.First, 0, "0 Pair").First.texts is ("lanes0_real")
-	target = StructLanes.Lane("lanes" + entry.payload(0), member.Name)
+	target = StructLanes.Lane(lanesText + entry.payload(0), member.Name)
 	subType = Inliner(types).TypeOf(member.typeName)
 	if StructLanes.IsLane(member) or StructLanes(types).Members(subType).Length is 0
 		return List(InstructionEntry) + StructLanes.Label(InstructionType.StoreRegisterToVariable, source, target, entry.line)
 	if LaneFlow(types).FindType(laned, source to Text) is not ""
-		return StructLanes(types, base).Moves("lanes" + source, target, subType.Name, entry.line)
+		return StructLanes(types, base).Moves(lanesText + source, target, subType.Name, entry.line)
 	Unpack(source, subType, target, entry.line)
 Unpack(source Number, subType TypeEntry, target Text, line Number) List(InstructionEntry)
 	Sample.Unpack(0, StructLanes.Pair, "lanes2_left", 0).First.texts is ("real", "Pair")
@@ -62,11 +63,11 @@ DefaultLane(entry InstructionEntry, member MemberEntry) List(InstructionEntry)
 	init = member.initial.First
 	loaded = InstructionEntry.LoadNumber(base, PayloadNumber(init).At(init.kind is InstructionType.Set then 0 else 1))
 	numbered = InstructionEntry(loaded.kind, loaded.texts, loaded.payload, entry.line)
-	target = StructLanes.Lane("lanes" + entry.payload(0), member.Name)
+	target = StructLanes.Lane(lanesText + entry.payload(0), member.Name)
 	(numbered, StructLanes.Label(InstructionType.StoreRegisterToVariable, base, target, entry.line))
 Rebuilt(register Number, type Text, line Number) List(InstructionEntry)
 	Sample.Rebuilt(2, "Strict/Nested", 0).Last.texts(3) is "left"
-	BuiltFrom("lanes" + register, Inliner(types).TypeOf(type), register, line)
+	BuiltFrom(lanesText + register, Inliner(types).TypeOf(type), register, line)
 BuiltFrom(lane Text, type TypeEntry, target Number, line Number) List(InstructionEntry)
 	Sample.BuiltFrom("lanes2", Nested, 2, 0).Last.texts(3) is "left"
 	mutable lines = List(InstructionEntry)

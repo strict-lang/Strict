@@ -19,13 +19,15 @@ constant One = ValueCodegen.One
 constant Empty = CodeBlock.Empty
 constant Hi = ValueCodegen.Hi
 constant NewGreeter = ValueCodegen.NewGreeter
+constant stepped = "Stepped"
+constant stepText = " step"
 Round(node Node, block CodeBlock) Node
 	Plain.Round(Price, CodeBlock.Empty) is Price
 	Plain.Round(Plain.Wrap(Price, "0.01"), CodeBlock.Empty) to Text is "price.Stepped(0.01)"
 	Stepping.Round(Node(NodeKind.Reassignment, "x", (Price, Price)), inGreet).children(1) is Plain.Wrap(Price, "0.01")
 	mutable children = List(Mutable(Node))
 	for node.children
-		isKept = index is 0 and (node.Kind is NodeKind.Reassignment or node.text is "Stepped")
+		isKept = index is 0 and (node.Kind is NodeKind.Reassignment or node.text is stepped)
 		children.Add(isKept then value else Round(value, block))
 	rebuilt = Node(node.Kind, node.text, children, node.line)
 	if node.Kind is in (NodeKind.Call, NodeKind.MethodCall, NodeKind.Identifier, NodeKind.Member)
@@ -42,7 +44,7 @@ HasStepInNames(names Texts) Boolean
 	HasStepInNames(List(Text) + "x") is false
 	HasStepInNames(List(Text) + "x step")
 	for names
-		if value.EndsWith(" step")
+		if value.EndsWith(stepText)
 			return true
 	false
 Read(node Node, block CodeBlock) Node
@@ -56,7 +58,7 @@ Read(node Node, block CodeBlock) Node
 	Stepping.StepOf(Node(NodeKind.Member, "price", Hi), Empty) is ""
 	owner = node.Kind is NodeKind.Identifier then values.target.TypeName else values.Owner(node, block)
 	call = node.Kind is in (NodeKind.Call, NodeKind.MethodCall) then Arguments(node, block) else node
-	step = values.inference.types.ParameterScope(owner).TypeOf(node.text + " step")
+	step = values.inference.types.ParameterScope(owner).TypeOf(node.text + stepText)
 	step is "" then call else Wrap(call, step)
 Arguments(call Node, block CodeBlock) Node
 	Plain.Arguments(Node(NodeKind.Call, "Greet"), CodeBlock.Empty).children.Length is 0
@@ -75,7 +77,7 @@ Parameters(owner Text, method Text) Texts
 	Plain.Parameters("Greeter", "Missing").Length is 0
 	Stepping.Parameters("Greeter", "Run") is ("price", "amount")
 	Stepping.values.inference.types is Types and Stepping.values.methods is ValueCodegen.Plain.methods
-	Plain.Wrap(Node(NodeKind.MethodCall, "Greet"), "1").text is "Stepped"
+	Plain.Wrap(Node(NodeKind.MethodCall, "Greet"), "1").text is stepped
 	Stepping.Round(Node(NodeKind.Binary, "+", (Price, One)), inGreet).children is (Plain.Wrap(Price, "0.01"), One)
 	Stepping.Round(Node(NodeKind.List, Keyword.Is, (Price, One)), inGreet).children(1) is One
 	Stepping.Arguments(Node(NodeKind.Call, "Greeter", (Hi, One)), Empty).children(1) is Plain.Wrap(One, "0.01")
@@ -93,7 +95,7 @@ Argument(argument Node, owner Text, key Text) Node
 	Stepping.Argument(Node(NodeKind.Reassignment, "", (Price, One)), "Greeter", "Greet x").children(1) is One
 	isNamed = argument.Kind is NodeKind.Reassignment
 	named = isNamed then key.Substring(0, key.LastIndexOf(" ") + 1) + argument.children(0).text else key
-	step = values.inference.types.ParameterScope(owner).TypeOf(named.Trim + " step")
+	step = values.inference.types.ParameterScope(owner).TypeOf(named.Trim + stepText)
 	if step is "" or isNamed is false
 		return step is "" then argument else Wrap(argument, step)
 	Node(NodeKind.Reassignment, argument.text, (argument.children(0), Wrap(argument.children(1), step)), argument.line)
@@ -103,19 +105,19 @@ Wrap(node Node, step Text) Node
 	Plain.Wrap(Plain.Wrap(Price, "0.01"), "0.01") to Text is "price.Stepped(0.01)"
 	Plain.Wrap(Price, "0.5 Floor").children(1) is Node(NodeKind.Number, "0.5")
 	Plain.Wrap(Price, "0.5 Floor").children(2) is Node(NodeKind.Text, "\"Floor\"")
-	Plain.Wrap(Node(NodeKind.Call, "Stepped"), "1").Kind is NodeKind.MethodCall
-	if node.Kind is NodeKind.MethodCall and node.text is "Stepped"
+	Plain.Wrap(Node(NodeKind.Call, stepped), "1").Kind is NodeKind.MethodCall
+	if node.Kind is NodeKind.MethodCall and node.text is stepped
 		return node
 	parts = step.Split(" ")
 	quoted = "\"" + parts.Last + "\""
 	rounding = parts.Length > 1 then List(Node) + Node(NodeKind.Text, quoted) else List(Node)
-	Node(NodeKind.MethodCall, "Stepped", List(Node) + node + Node(NodeKind.Number, parts(0)) + rounding, node.line)
+	Node(NodeKind.MethodCall, stepped, List(Node) + node + Node(NodeKind.Number, parts(0)) + rounding, node.line)
 Compare(node Node, block CodeBlock) Node
 	Plain.Compare(Node(NodeKind.Binary, ">", (Price, Price)), CodeBlock.Empty).children(0) is Price
 	Stepping.Compare(Node(NodeKind.Binary, ">", (Price, One)), Empty).children(1) is Plain.Wrap(One, "0.01")
 	Stepping.Compare(Node(NodeKind.Binary, ">", (Price, One)), Empty).children(0) is Plain.Wrap(Price, "0.01")
 	Plain.StepOf(Plain.Wrap(One, "0.01"), Empty) is "0.01"
-	Plain.StepOf(Node(NodeKind.Call, "Stepped", (One, One)), Empty) is ""
+	Plain.StepOf(Node(NodeKind.Call, stepped, (One, One)), Empty) is ""
 	Plain.StepOf(Node(NodeKind.MethodCall, "Greet", (One, One)), Empty) is ""
 	Stepping.StepOf(Node(NodeKind.Binary, "-", (One, Price)), Empty) is "0.01"
 	Stepping.StepOf(Node(NodeKind.Binary, "*", (Price, Price)), Empty) is ""
@@ -126,7 +128,7 @@ Compare(node Node, block CodeBlock) Node
 StepOf(node Node, block CodeBlock) Text
 	Plain.StepOf(Node(NodeKind.Number, "1"), CodeBlock.Empty) is ""
 	Plain.StepOf(ownStepped, CodeBlock.Empty) is ""
-	isStepped = node.Kind is NodeKind.MethodCall and node.text is "Stepped"
+	isStepped = node.Kind is NodeKind.MethodCall and node.text is stepped
 	if isStepped then values.TypeOf(node.children(0), block) is "Number" else false
 		return node.children(1).text
 	if node.Kind is NodeKind.Binary and node.text is in ("+", "-")
@@ -134,8 +136,8 @@ StepOf(node Node, block CodeBlock) Text
 	owner = node.Kind is NodeKind.Member then values.TypeOf(node.children(0), block) else values.target.TypeName
 	method = node.Kind is NodeKind.Identifier then block.scope.TypeOf(CodeBlock.ErrorMarker) + " " else ""
 	scope = values.inference.types.ParameterScope(owner)
-	own = scope.TypeOf(node.text + " step")
-	(own is "" then scope.TypeOf(method + node.text + " step") else own).Split(" ").First
+	own = scope.TypeOf(node.text + stepText)
+	(own is "" then scope.TypeOf(method + node.text + stepText) else own).Split(" ").First
 Finest(first Text, second Text) Text
 	Plain.Finest("", "0.01") is "0.01"
 	Plain.Finest("0.01", "0.001") is "0.001"

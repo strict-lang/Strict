@@ -5,6 +5,8 @@ constant Reading = ("File(\"READER.ready\").Write(\"1\")", "File(\"READER.count\
 constant Counting = ("File(\"READER.count\").Rename(\"READER.torn\")", "Torn Number", "\tsmall = File(\"README.md\").ReadText.Length")
 constant comparing = ("\tmutable torn = 0", "\tfor 100", "\t\tlength = File(\"PATH\").ReadText.Length")
 constant Summing = ("\t\ttorn = torn + (length is small or length is small * 2 then 0 else 1)", "\ttorn")
+constant tornExtension = ".torn"
+constant strictExtension = ".strict"
 Write(bytes Bytes) slow
 	Directory.Create("obj/output/Whole/data") is not Error and Sample.Write("ab".Bytes) is not Error
 	File(Sample.path).ReadBytes is "ab".Bytes
@@ -36,13 +38,13 @@ Torn Number native
 	Write(small)
 	if IsLaunched is false
 		return Error("ReaderNotLaunched")
-	for as long as File(Reader + ".torn").Exists is false
+	for as long as File(Reader + tornExtension).Exists is false
 		if File(Reader + ".ready").Exists
 			Write(2.Random < 1 then small else small + small)
-	File(Reader + ".torn").ReadText to Number
+	File(Reader + tornExtension).ReadText to Number
 IsLaunched Boolean slow
 	Sample.IsLaunched
-	File(Reader + ".torn").Delete
+	File(Reader + tornExtension).Delete
 	script = Text.Combine(Reading + Counting + comparing + Summing, "\n").Replace("PATH", path)
-	File(Reader + ".strict").Write(script.Replace("READER", Reader))
-	Process.Find("strict").Launch("run " + Reader + ".strict") is not Error
+	File(Reader + strictExtension).Write(script.Replace("READER", Reader))
+	Process.Find("strict").Launch("run " + Reader + strictExtension) is not Error

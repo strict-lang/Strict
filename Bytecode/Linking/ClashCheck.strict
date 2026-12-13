@@ -17,6 +17,7 @@ constant isLater = IsUsed and File(Later).Write("has n") is not Error
 constant Nested = BinaryFile("./obj/output/NamedNested.strict")
 constant IsNested = File(Nested.source).Write(("has choice A/Choice", "Run Number", "	1")) is not Error
 constant Helped = ClashCheck.Of(BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
+constant strictExtension = ".strict"
 Of(file BinaryFile, sources Texts) ClashCheck
 	Helped.built is 0 and Helped.used.Length is 0
 	marked = Mentions.MarkNames(SourceFiles(".").Mention(file.source))
@@ -42,8 +43,8 @@ IsShadowing(candidate Text, short Text) Boolean
 	IsPlain and Helped.With(Plain, Based).IsShadowing(elsewhere, "Choice") is false
 	ownFolder = Path(cache.source).PathOnly.text
 	isNear = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
-	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
-	isBase = TypeSource.Root + "/" + short + ".strict" is in recorded
+	isRoot = "./" + short + strictExtension is in recorded and ownFolder is not "."
+	isBase = TypeSource.Root + "/" + short + strictExtension is in recorded
 	(isNear or isRoot or isBase) and IsUnused(short) is false
 IsUnused(short Text) Boolean
 	Helped.IsUnused("Helper") is false
@@ -52,7 +53,7 @@ IsUnused(short Text) Boolean
 	for recorded
 		names = SourceFiles(".").Mention(value) + SourceFiles(".").Heads(List(Text) + value)
 		isUsing = short is in names or short + "s" is in names
-		if isUsing and Path(value).PathOnly.text + "/" + short + ".strict" is not in recorded
+		if isUsing and Path(value).PathOnly.text + "/" + short + strictExtension is not in recorded
 			return false
 	true
 IsQualified(candidate Text, short Text) Boolean
@@ -69,7 +70,7 @@ IsExternal(short Text, packages Texts) Boolean
 	Helped.IsExternal("Helper", List(Text) + "./Sub") is false
 	ClashCheck.Of(Helped.cache, ("./Sub/Helper.strict", "./App/Helper.strict")).IsExternal("Helper", List(Text)) is false
 	ownFolder = Path(cache.source).PathOnly.text
-	if ownFolder + "/" + short + ".strict" is in recorded
+	if ownFolder + "/" + short + strictExtension is in recorded
 		return false
 	for recorded
 		folder = Path(value).PathOnly.text

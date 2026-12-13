@@ -6,6 +6,10 @@ constant Listing = ("  \"tree\": [", "      \"path\": \"Math/Vector2.strict\",",
 constant Readme = ("See https://github.com/strict-lang/Strict.", "[a](https://github.com/b/c.git) github.com/d")
 constant Nested = ("Math/Vector2.strict", "Math/Shapes/Circle.strict", "Text.strict")
 constant Listed = ("  {", "    \"full_name\": \"strict-lang/Strict\",", "    \"full_name\": \"strict-lang/sdk\",")
+constant strictExtension = ".strict"
+constant originFolder = "/.origin"
+constant readmeMd = "/README.md"
+constant curl = "curl"
 Download(type Text) Text
 	local = InPlace(Clones, type)
 	if local is not ""
@@ -32,7 +36,7 @@ IsHere(folder Text) Boolean
 	folder.Replace("\\", "/").Lower is Directory.Current.Replace("\\", "/").Lower
 Clones Texts
 	(Repositories.Clones.Length > 0) is Directory.Exists(Repositories.Development + "/strict-lang")
-	file = File(target + "/README.md")
+	file = File(target + readmeMd)
 	readme = file.Exists then Link(file.ReadLines) else List(Text)
 	mutable clones = List(Mutable(Text))
 	for readme + Own("strict-lang")
@@ -44,7 +48,7 @@ Own(owner Text) Texts
 	for Directory.Directories(Development + "/" + owner)
 		owner + "/" + Path(value.Replace("\\", "/")).FileName.text
 Candidates Texts
-	file = File(target + "/README.md")
+	file = File(target + readmeMd)
 	mutable candidates = file.Exists then Link(file.ReadLines) else List(Text)
 	for Quote(Fetch(organization), "full_name")
 		if value is not in candidates
@@ -58,18 +62,18 @@ FetchFile(repository Text, type Text) Text
 	local = target + "/" + Path(folder is "." then repository else folder).FileName.text
 	for Files(paths, folder)
 		Download(Raw + repository + "/HEAD/" + value, local + "/" + Relative(value, folder))
-	File(local + "/.origin").Write(List(Text) + "https://github.com/" + repository + "/tree/HEAD/" + folder)
+	File(local + originFolder).Write(List(Text) + "https://github.com/" + repository + "/tree/HEAD/" + folder)
 	logger.Log("Downloaded " + local + " from https://github.com/" + repository)
 	Provide(local, type)
 Download(url Text, file Text)
 	Repositories("artifacts").Download("https://missing.invalid/a", "obj/output/a") is Error
-	if Process.RunTool("curl", "-sfL --create-dirs -o \"" + file + "\" \"" + url + "\"").HasFailed
+	if Process.RunTool(curl, "-sfL --create-dirs -o \"" + file + "\" \"" + url + "\"").HasFailed
 		return Error("DownloadFailed: " + url)
 Fetch(url Text) Texts
 	token = Process.RunTool("gh", "auth token")
 	isAuthorized = token.HasSucceeded and token.Output.Trim is not ""
 	header = isAuthorized then "-H \"Authorization: Bearer " + token.Output.Trim + "\" " else ""
-	Process.RunTool("curl", "-sfL " + header + "\"" + url + "\"").Output.Split("\n")
+	Process.RunTool(curl, "-sfL " + header + "\"" + url + "\"").Output.Split("\n")
 Link(lines Texts) Texts
 	Repositories.Link(Readme) is ("strict-lang/Strict", "b/c")
 	Repositories.Link(("github.com/a/b", "docs/c/d", "github.com/a/b")) is ("a/b")
@@ -108,7 +112,7 @@ Folder(paths Texts, type Text) Text
 	Repositories.Folder(List(Text) + "Math/Size.strict", "Vector2") is ""
 	singular = type.EndsWith("s") then type.Substring(0, type.Length - 1) else type
 	for paths
-		if Path(value).FileName.text is in (type + ".strict", singular + ".strict")
+		if Path(value).FileName.text is in (type + strictExtension, singular + strictExtension)
 			return value.IndexOf("/") < 0 then "." else value.Substring(0, value.LastIndexOf("/"))
 	""
 Files(paths Texts, folder Text) Texts
@@ -118,7 +122,7 @@ Files(paths Texts, folder Text) Texts
 	Repositories.Files(("Pack/A.strict", "Pack/native/A.c", "Pack/B.txt"), "Pack") is ("Pack/A.strict", "Pack/native/A.c")
 	prefix = folder is "." then "" else folder + "/"
 	for paths
-		if value.StartsWith(prefix) and (value.EndsWith(".strict") or value.IndexOf("/native/") > 0)
+		if value.StartsWith(prefix) and (value.EndsWith(strictExtension) or value.IndexOf("/native/") > 0)
 			value
 Relative(path Text, folder Text) Text
 	Repositories.Relative("Math/Shapes/Circle.strict", "Math") is "Shapes/Circle.strict"
@@ -128,7 +132,7 @@ Provide(local Text, type Text) Text
 	Repositories.Provide("./Math", "Vector2") is "./Math"
 	Repositories.Provide("./Math", "Missing") is ""
 	for BinaryFile(local).Contain(local)
-		if value.Replace("\\", "/").EndsWith("/" + type + ".strict")
+		if value.Replace("\\", "/").EndsWith("/" + type + strictExtension)
 			return local
 	""
 Update(folder Text) Number
@@ -136,7 +140,7 @@ Update(folder Text) Number
 	mutable updated = 0
 	for Directory.Directories(folder)
 		files = Directory.Files(value, "*.strict")
-		if File(value + "/.origin").Exists and files.Length > 0
+		if File(value + originFolder).Exists and files.Length > 0
 			type = Path(files.First.Replace("\\", "/")).FileName.text
 			if Repositories(folder).Download(type.Substring(0, type.Length - 7)) is not ""
 				updated = updated + 1

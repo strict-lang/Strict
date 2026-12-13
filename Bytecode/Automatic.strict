@@ -13,23 +13,28 @@ constant Outer = Automatic(List(Text) + "has inner Inner", "Outer", Instantiatio
 constant Completing = Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, Wanted)
 constant hashable = Greeter.Complete(TypeCodegen.Hello, TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.to HashCode")
 constant Coding = Automatic(("has a Number", "Codes(b Number) Number", "\tb"), "C", Instantiation.Pairing)
+constant iteratorText = "Iterator"
+constant quote = "\t\""
+constant code = "Code"
+constant toHashCode = "to HashCode"
+constant isNearlyEqual = "IsNearlyEqual"
 Lines(names Texts) Texts
 	Point.Lines(List(Text)) is Point.lines
 	Point.Lines(Names).Length is 12
 	Point.Lines(Names).Last is "\tHashCode((HashCode(X).number, HashCode(Y).number))"
 	Automatic(List(Text) + "Length Number", "Length", Instantiation.Pairing).Lines(Names).Length is 1
-	Automatic(("has a Number", "to HashCode", "\tHashCode(a)"), "A", Instantiation.Pairing).Lines(Names).Length is 7
+	Automatic(("has a Number", toHashCode, "\tHashCode(a)"), "A", Instantiation.Pairing).Lines(Names).Length is 7
 	Automatic(("Members List(Number)", "\t(1)"), "B", Instantiation.Pairing).Lines(Names).Length is 6
 	Sized.Lines(List(Text) + "Validated").Index("Validated Size") is 8
-	Point.Lines(List(Text) + "to HashCode").Index("to HashCode") is Point.Lines(Names).Index("to HashCode")
+	Point.Lines(List(Text) + toHashCode).Index(toHashCode) is Point.Lines(Names).Index(toHashCode)
 	mutable result = lines
 	asked = Reach(names)
 	for Generating
-		if index <= asked and IsWanted(value, value is "IsNearlyEqual" then names else Generating)
+		if index <= asked and IsWanted(value, value is isNearlyEqual then names else Generating)
 			result = result + Generate(value)
 	result
 Reach(names Texts) Number
-	Point.Reach(List(Text) + "Code") is 1
+	Point.Reach(List(Text) + code) is 1
 	Point.Reach(List(Text) + "Area") is -1
 	mutable asked = -1
 	for Generating
@@ -37,21 +42,21 @@ Reach(names Texts) Number
 			asked = index
 	asked
 Generate(name Text) Texts
-	Point.Generate("to HashCode").First is "to HashCode"
+	Point.Generate(toHashCode).First is toHashCode
 	Sized.Generate("Validated").Last is "\tvalue"
-	Point.Generate("Code").First is "Code Text"
+	Point.Generate(code).First is "Code Text"
 	if name is "Members"
 		return List(Text) + "Members Variables" + Described
-	if name is in ("to HashCode", "Code")
-		return name is "Code" then List(Text) + "Code Text" + Coded else List(Text) + "to HashCode" + Hashed
-	name is "IsNearlyEqual" then Closed else List(Text) + ("Validated " + instance) + "\tvalue"
+	if name is in (toHashCode, code)
+		return name is code then List(Text) + "Code Text" + Coded else List(Text) + toHashCode + Hashed
+	name is isNearlyEqual then Closed else List(Text) + ("Validated " + instance) + "\tvalue"
 Closed Texts
 	Point.Closed.First is "IsNearlyEqual(other Point) Boolean"
 	Point.Closed.Last is "\ttestEqual0"
 	Point.Closed(1) is "\tmutable testEqual0 = true"
 	Outer.instantiation is Instantiation(Closeness.Nested.types) and Outer.lines is ("has inner Inner")
 	Outer.Closed(2) is "\tlet testEqual0x0 = inner.IsNearlyEqual(other.inner)"
-	Point.Lines(List(Text) + "IsNearlyEqual").Index("IsNearlyEqual(other Point) Boolean") is 12
+	Point.Lines(List(Text) + isNearlyEqual).Index("IsNearlyEqual(other Point) Boolean") is 12
 	mutable closed = List(Text) + ("IsNearlyEqual(other " + instance + ") Boolean")
 	for Closeness(instantiation.types, "0", List(Text) + instance).Fields("", "other", instance)
 		closed = closed + ("\t" + value)
@@ -71,9 +76,9 @@ Validations Nodes
 IsWanted(name Text, names Texts) Boolean
 	Point.IsWanted("Members", Names)
 	Point.IsWanted("Members", List(Text)) is false
-	Automatic(List(Text) + "has text", "Name", Instantiation.Pairing).IsWanted("to HashCode", Names)
+	Automatic(List(Text) + "has text", "Name", Instantiation.Pairing).IsWanted(toHashCode, Names)
 	Automatic(("has red Number with value >= 0", "has alpha = 1"), "T", Instantiation.Pairing).IsWanted("Validated", Names)
-	Coding.IsWanted("Code", Names) and Coding.IsWanted("Codes", List(Text) + "Codes") is false
+	Coding.IsWanted(code, Names) and Coding.IsWanted("Codes", List(Text) + "Codes") is false
 	if name is not in names or name is "Validated" and Constraint.IsConstrained(lines) is false
 		return false
 	for lines
@@ -117,14 +122,14 @@ Coded Text
 	Automatic(List(Text) + "has number Number", "W", Instantiation.Pairing).Coded is "\tnumber.Code"
 	name =instance.Split("(").First
 	if Stored.Length is 0
-		return "\t\"" + name + "\""
-	if Stored.Length is 1 and MemberType(Stored.First) is not "Iterator"
+		return quote + name + "\""
+	if Stored.Length is 1 and MemberType(Stored.First) is not iteratorText
 		return "\t" + MemberCode(Stored.First)
 	mutable codes = List(Mutable(Text))
 	for Stored
-		if MemberType(value) is not "Iterator"
+		if MemberType(value) is not iteratorText
 			codes.Add(MemberCode(value))
-	"\t\"" + name + "(\" + " + Text.Combine(codes, " + \", \" + ") + " + \")\""
+	quote + name + "(\" + " + Text.Combine(codes, " + \", \" + ") + " + \")\""
 MemberCode(line Text) Text
 	Point.MemberCode("has X Number") is "X.Code"
 	Point.MemberCode("has prices Dictionary(Text, Number)") is "(prices to Text)"
@@ -158,7 +163,7 @@ Append(main TypeCodegen, entry TypeEntry, all Texts, wanted Texts) TypeEntry
 			methods = methods + codegen.Method(value)
 	TypeEntry(entry.Name, entry.members, methods)
 Wording(wanted Texts) Texts
-	Point.Wording(("Members", "to HashCode")) is ("Members", "to")
+	Point.Wording(("Members", toHashCode)) is ("Members", "to")
 	for wanted
 		value.Split(" ").First
 Missing(entry TypeEntry, targets Texts, fullName Text) Texts

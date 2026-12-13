@@ -23,7 +23,7 @@ IsAveraged Boolean
 	if members.names.Length < 2
 		return false
 	for members.types
-		if value is not "Number" and types.MembersOf(value).TypeOf("number") is not "Number"
+		if value is not TypeName.Number and types.MembersOf(value).TypeOf("number") is not TypeName.Number
 			return false
 	true
 Lines Texts
@@ -46,7 +46,7 @@ Averages(members Scope) Texts
 	Rg.Replace(("\tx", "Average Generic", "\ty")) is ("\tx") + Rg.Lines
 	for members.names
 		average = "sum" + value + " / Length"
-		members.types(index) is "Number" then average else members.types(index) + "(" + average + ")"
+		members.types(index) is TypeName.Number then average else members.types(index) + "(" + average + ")"
 Replace(lines Texts) Texts
 	Rg.Replace(Averaging)(1) is "Average Rg"
 	Rg.Replace(Averaging).Last is "Median Number"

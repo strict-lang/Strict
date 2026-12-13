@@ -6,6 +6,7 @@ constant oldFile = "./obj/OldScriptBase.strictbinary"
 constant oldBytes = BinaryFile.Probe.Pack(EntryNames(List(Text)).Integers + Version + (BinarySources.CompilerStamp + 1) + 0, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
 constant helloPair = (List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + "Strict/HelloLogger.Run")
 constant emptyHeader = EntryDecoder.Of(ByteEncoder.Empty.SevenBits(EntryNames(List(Text)).Integers + Version + BinarySources.CompilerStamp + 0).bytes)
+constant linksText = "links"
 CachePath(files Texts) Text
 	Sample.CachePath(FileCompiler.Logging).StartsWith("./obj/ScriptBase_3_")
 	root + "/obj/ScriptBase_" + files.Length + "_" + HashCode(Text.Combine(files, "\n")).number + ".strictbinary"
@@ -16,7 +17,7 @@ Read(files Texts, stamps Numbers) LinkRound slow
 Unpack(bytes Bytes, files Texts, stamps Numbers) LinkRound
 	Sample.Unpack(oldBytes, FileCompiler.Logging, (1, 2, 3)).entries.Length is 0
 	entries = BinaryFile.Probe.Unpack(bytes)
-	if entries.Length < 3 or entries.First.Name is not "sources" or entries.Last.Name is not "links"
+	if entries.Length < 3 or entries.First.Name is not "sources" or entries.Last.Name is not linksText
 		return emptyRound
 	Matches(EntryDecoder.Of(entries.First.content), files, stamps) then Decode(entries) else emptyRound
 Matches(header EntryDecoder, files Texts, stamps Numbers) Boolean
@@ -32,7 +33,7 @@ Decode(entries List(ZipEntry)) LinkRound
 	for entries
 		if value.Name.EndsWith(".bytecode")
 			types.Add(EntryDecoder.Of(value.content).Type)
-	last = entries.Length > 0 and entries.Last.Name is "links" then entries.Last.content else List(Byte)
+	last = entries.Length > 0 and entries.Last.Name is linksText then entries.Last.content else List(Byte)
 	links = last.Length > 0 then ByteEncoder(last).Spell(0, last.Length).Split("\n") else List(Text)
 	types.Length is links.Length then LinkRound(Linker.Hello, types, links) else emptyRound
 Write(files Texts, stamps Numbers, types List(TypeEntry), signatures Texts) slow

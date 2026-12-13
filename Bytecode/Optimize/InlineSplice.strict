@@ -75,7 +75,7 @@ Prologue List(InstructionEntry)
 	if member is ""
 		return lines + ReadFields(reads)
 	instance = call.payload(reads.Last)
-	IsValued then lines + (Store(instance, member), Store(instance, "value")) else lines + Store(instance, member)
+	IsValued then lines + (Store(instance, member), Store(instance, Implicit.Value)) else lines + Store(instance, member)
 Move(entry InstructionEntry, returned Number) InstructionEntry
 	Sample.Move(Inliner.First.instructions(1), 3).payload is (1, 2, -1)
 	Sample.Move(Inliner.First.instructions(1), 3).line is Inliner.Calling.instructions(1).line
@@ -107,7 +107,7 @@ IsValued Boolean
 	Sample.IsValued is false
 	Valued.IsValued
 	for callee.instructions
-		if value.kind is InstructionType.LoadVariableToRegister and value.texts.First is "value"
+		if value.kind is InstructionType.LoadVariableToRegister and value.texts.First is Implicit.Value
 			return true
 	false
 ReadFields(reads Numbers) List(InstructionEntry)

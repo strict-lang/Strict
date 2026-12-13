@@ -2,6 +2,7 @@ constant Logged = (Linker.Counted, TypeEntry.HelloLogger)
 constant Running = TypeCodegen("Strict/A", ("Run Number", "\t1"), ValueCodegen.NoTypes, List(Text))
 constant Emptied = MethodEntry(MethodEntry.GoRun, instructions = List(InstructionEntry))
 constant Tested = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry))
+constant filesText = " files)"
 Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry)) TypeEntry
 	FrontProfile.Entry(Running, false, true).Name is "A"
 	FrontProfile.Entry(Running, true, true).methods.Length is 2
@@ -23,14 +24,14 @@ Link(linker Linker, entry TypeEntry, types = List(TypeEntry), signatures = List(
 IsParsed(compiler FileCompiler, sources Texts) Boolean
 	started = Process.Elapsed
 	problems = compiler.Problems(sources) - ""
-	Phases.Report("Frontend / syntax validation (" + sources.Length + " files)", started)
+	Phases.Report("Frontend / syntax validation (" + sources.Length + filesText, started)
 	if problems.Length > 0
 		logger.Log(problems.First)
 	problems.Length is 0
 Issues(compiler FileCompiler, sources Texts, inference TypeInference, linker = Linker.Sample) List(Texts)
 	started = Process.Elapsed
 	issues = compiler.Issues(sources, inference, linker.root, linker.Sourced.sources, linker.Sourced.Indexed)
-	Phases.Report("Frontend / name validation (" + sources.Length + " files)", started)
+	Phases.Report("Frontend / name validation (" + sources.Length + filesText, started)
 	issues
 Seed(entry TypeEntry, types List(TypeEntry), signatures Texts) List(TypeEntry)
 	FrontProfile.Seed(Linker.Go, List(TypeEntry), List(Text)) is (Linker.Go)

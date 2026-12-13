@@ -103,7 +103,7 @@ Track(entry InstructionEntry, laned Texts, variables Texts) Texts
 	written = LoadReuse(List(InstructionEntry)).Write(entry)
 	if written < 0
 		return laned
-	isCall = entry.kind is InstructionType.Invoke then entry.texts(1) is not "from" else false
+	isCall = entry.kind is InstructionType.Invoke then entry.texts(1) is not Implicit.From else false
 	kept = isCall then Unchange(laned, entry) else Without(laned, written)
 	type = Produce(entry, variables)
 	type is "" then kept else kept + (written + " " + type)
@@ -141,8 +141,8 @@ IsBuilt(entry InstructionEntry) Boolean
 	LaneFlow(Sample.types, skips = LaneSkips.Sizes).IsBuilt(StructLanes.Constructed) is false
 	Sample.IsBuilt(StructLanes.Calling(0)) is false
 	Sample.IsBuilt(LaneCalls.Paired) is false
-	Sample.IsBuilt(InstructionEntry.Invoke(2, ("Pair", "from", "Pair", "real"), List(Number) + 0, -1)) is false
-	if entry.kind is not InstructionType.Invoke or entry.texts(1) is not "from"
+	Sample.IsBuilt(InstructionEntry.Invoke(2, ("Pair", Implicit.From, "Pair", "real"), List(Number) + 0, -1)) is false
+	if entry.kind is not InstructionType.Invoke or entry.texts(1) is not Implicit.From
 		return false
 	if skips.IsTabled(entry.texts(0)) and TypeEntry.ShortName(entry.texts(0)) is not in skips.structs
 		return false

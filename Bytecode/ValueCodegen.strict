@@ -103,11 +103,11 @@ Leaf(node Node, block CodeBlock) CodeBlock
 	block.Load(InstructionEntry.LoadBoolean(block.register, node.text is "true"))
 Call(node Node, block CodeBlock) CodeBlock
 	Plain.Call(Node(NodeKind.Call, "Greeter", Node(NodeKind.Text, "\"a\"")), CodeBlock.Empty).Result is 1
-	Plain.Call(Node(NodeKind.Call, "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.Call(Node(NodeKind.Call, TypeName.List, One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Call(Node("Call", "Dictionary", One), CodeBlock.Empty).instructions.Last.kind is not InstructionType.Invoke
 	ownB.Call(Node("Member", "y", Node("Identifier", "B")), CodeBlock.Empty).instructions.First.texts(1) is "B"
 	ownB.Call(typedB, CodeBlock.Empty).instructions.First.texts(1) is "from"
-	if node.Kind is NodeKind.Call and node.text is in ("List", "Dictionary", "Mutable")
+	if node.Kind is NodeKind.Call and node.text is in (TypeName.List, "Dictionary", TypeName.Mutable)
 		return Construct(node, block)
 	if IndexCodegen(value).IsIndexing(node, block)
 		return IndexCodegen(value).EmitIndex(node, block)
@@ -127,25 +127,25 @@ Hold(node Node, block CodeBlock) CodeBlock
 	held = Node(NodeKind.Member, holder, List(Node) + node.children(0), node.line)
 	children = List(Node) + held + node.children.Slice(1, node.children.Length - 1)
 	call = holder is "" then node else Node(node.Kind, node.text, children, node.line)
-	texted = Node(NodeKind.Call, "Text", List(Node) + call, node.line)
+	texted = Node(NodeKind.Call, TypeName.Text, List(Node) + call, node.line)
 	IsListed(node, block) then Expression(texted, block) else InstanceCall(call, block)
 Construct(node Node, block CodeBlock) CodeBlock
 	Plain.Construct(Node(NodeKind.Call, "Dictionary", (One, One)), CodeBlock.Empty) is Plain.Leaf(Ones, CodeBlock.Empty)
-	Plain.Construct(Node(NodeKind.Call, "List", One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
+	Plain.Construct(Node(NodeKind.Call, TypeName.List, One), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
 	Plain.Construct(Node(NodeKind.Call, "Dictionary"), CodeBlock.Empty).instructions(0).payload is (0, 6, -1, 0)
-	Plain.Construct(Node(NodeKind.Call, "Mutable", One), CodeBlock.Empty).instructions(0).payload is (0, 1, 1)
+	Plain.Construct(Node(NodeKind.Call, TypeName.Mutable, One), CodeBlock.Empty).instructions(0).payload is (0, 1, 1)
 	Plain.Construct(Node(NodeKind.Call, "Dictionary", One), CodeBlock.Empty).instructions(0).payload is not (0, 6, -1, 0)
-	if node.text is "Mutable"
+	if node.text is TypeName.Mutable
 		return ErrorCodegen(value).Handle(node.children(0), block)
-	isEmpty = node.text is "List" or node.children.Length is 0 or IsTypeName(node.children(0), block)
+	isEmpty = node.text is TypeName.List or node.children.Length is 0 or IsTypeName(node.children(0), block)
 	isEmpty then Elements.Empty(TypeOf(node, block), block) else Elements.Of(Node(NodeKind.List, "", node.children), block)
 IsListed(node Node, block CodeBlock) Boolean
-	Texted.IsListed(Node(NodeKind.Member, "Reverse", NoNode), CodeBlock.Empty.Declare("x", "Text"))
-	Texted.IsListed(Node(NodeKind.Member, "Upper", NoNode), CodeBlock.Empty.Declare("x", "Text")) is false
-	if node.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or TypeOf(node.children(0), block) is not "Text"
+	Texted.IsListed(Node(NodeKind.Member, "Reverse", NoNode), CodeBlock.Empty.Declare("x", TypeName.Text))
+	Texted.IsListed(Node(NodeKind.Member, "Upper", NoNode), CodeBlock.Empty.Declare("x", TypeName.Text)) is false
+	if node.Kind is not in (NodeKind.Member, NodeKind.MethodCall) or TypeOf(node.children(0), block) is not TypeName.Text
 		return false
 	types = inference.types
-	types.MethodsOf("Text").TypeOf(node.text) is "" and types.MethodsOf("List").TypeOf(node.text) is "List"
+	types.MethodsOf("Text").TypeOf(node.text) is "" and types.MethodsOf(TypeName.List).TypeOf(node.text) is "List"
 InstanceCall(node Node, block CodeBlock) CodeBlock
 	Plain.InstanceCall(Node(NodeKind.Member, "Greet", NoNode), CodeBlock.Empty).instructions(1).payload.Last is 0
 	Plain.InstanceCall(ToText, CodeBlock.Empty).Result is 1
@@ -163,7 +163,7 @@ InstanceCall(node Node, block CodeBlock) CodeBlock
 	call = node.Kind is in (NodeKind.Binary, NodeKind.Not) then Node(NodeKind.Member, method, node.children(0)) else node
 	ChangedInstance(value, call.text).Back(call, Invoke(call, instance, instance.Result, TypeOf(node, block)), block)
 Field(member Text, owner Text, block CodeBlock, instance Number) CodeBlock
-	Plain.IsMethodCall(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty.Declare("Greet", "Text")) is false
+	Plain.IsMethodCall(Node(NodeKind.Identifier, "Greet"), CodeBlock.Empty.Declare("Greet", TypeName.Text)) is false
 	Plain.IsMethodCall(Node(NodeKind.Member, "value", NewGreeter), CodeBlock.Empty) is false
 	Plain.IsMethodCall(One, CodeBlock.Empty) is false
 	Plain.IsTypeName(Node(NodeKind.Identifier, "B"), CodeBlock.Empty.Declare("B", "A")) is false
@@ -203,7 +203,7 @@ IsTypeName(node Node, block CodeBlock) Boolean
 	Plain.IsTypeName(Node(NodeKind.Identifier, "B"), CodeBlock.Empty)
 	Plain.IsTypeName(NoNode, CodeBlock.Empty) is false
 	Plain.IsTypeName(Node(NodeKind.Type, "Run"), CodeBlock.Empty)
-	Plain.IsTypeName(Node(NodeKind.Member, "Text", NoNode), CodeBlock.Empty) is false
+	Plain.IsTypeName(Node(NodeKind.Member, TypeName.Text, NoNode), CodeBlock.Empty) is false
 	if node.Kind is NodeKind.Type
 		return true
 	isFree = block.scope.TypeOf(node.text) is "" and inference.ConstantOf(target.TypeName, node.text) is ""
@@ -232,7 +232,7 @@ ArgumentStart(node Node) Number
 Owner(node Node, block CodeBlock) Text
 	Plain.Owner(Node(NodeKind.Call, "Greet"), CodeBlock.Empty) is "Greeter"
 	OwnA.Owner(Node(NodeKind.Call, "A"), CodeBlock.Empty) is "Greeter"
-	Plain.Owner(Node(NodeKind.Member, "Length", Hi), CodeBlock.Empty) is "Text"
+	Plain.Owner(Node(NodeKind.Member, "Length", Hi), CodeBlock.Empty) is TypeName.Text
 	Plain.Owner(Node(NodeKind.Member, "Code", NoNode), CodeBlock.Empty.Declare("x", "A or B")) is "Any"
 	if node.Kind is in (NodeKind.Member, NodeKind.MethodCall)
 		receiver = TypeOf(node.children(0), block)

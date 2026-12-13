@@ -5,6 +5,7 @@ has direct Dictionary(Text, Number) = Dictionary(Text, Number)
 has heavy Dictionary(Text, Number) = Dictionary(Text, Number)
 has bodies Dictionary(Text, Number) = Dictionary(Text, Number)
 constant Empty = EmissionNotes("", "", Dictionary(Text, Text), Dictionary(Text, Number), Dictionary(Text, Number), Dictionary(Text, Number))
+constant heavyText = "heavy"
 HasCall(key Text) Boolean
 	Empty.Remember("k", "A").HasCall("k")
 	Empty.HasCall("missing") is false
@@ -25,12 +26,12 @@ HashOf(symbol Text) Number
 Flag(kind Text, key Text) Number
 	Empty.SetFlag("direct", "k", 1).Flag("direct", "k") is 1
 	Empty.Flag("direct", "missing") is Number.NotFound
-	map = kind is "heavy" then heavy else direct
+	map = kind is heavyText then heavy else direct
 	key is in map then map(key) else Number.NotFound
 SetFlag(kind Text, key Text, flag Number) EmissionNotes
-	Empty.SetFlag("heavy", "k", 0).Flag("heavy", "k") is 0
-	straight = kind is "heavy" then direct else direct.set(key, flag)
-	EmissionNotes(compiler, shape, calls, straight, kind is "heavy" then heavy.set(key, flag) else heavy, bodies)
+	Empty.SetFlag(heavyText, "k", 0).Flag(heavyText, "k") is 0
+	straight = kind is heavyText then direct else direct.set(key, flag)
+	EmissionNotes(compiler, shape, calls, straight, kind is heavyText then heavy.set(key, flag) else heavy, bodies)
 Prepared(stamp Text) EmissionNotes
 	Empty.Prepared("codegen").compiler is "codegen"
 	EmissionNotes(stamp, "", Empty.calls, Empty.direct, Empty.heavy, Empty.bodies)
@@ -59,7 +60,7 @@ Rows(tag Text, numbers Dictionary(Text, Number)) Texts
 Loaded(text Text) EmissionNotes
 	Empty.Loaded(Empty.Remember("k", "A\nB").Saved).Call("k") is "A\nB"
 	Empty.Loaded(Empty.Note("s", 4503599627370495).Saved).HashOf("s") is 4503599627370495
-	Empty.Loaded(Empty.SetFlag("heavy", "k", 1).SetFlag("direct", "k", 0).Saved).Flag("heavy", "k") is 1
+	Empty.Loaded(Empty.SetFlag(heavyText, "k", 1).SetFlag("direct", "k", 0).Saved).Flag(heavyText, "k") is 1
 	Empty.Loaded(Empty.SetFlag("direct", "k", 0).Saved).Flag("direct", "k") is 0
 	Empty.Loaded("x\ny\nc\tk\t").HasCall("k")
 	Empty.Loaded("x\ny").shape is "y"
@@ -78,5 +79,5 @@ Restore(line Text, tab Number) EmissionNotes
 	rest = line.Substring(tab + 1)
 	if line.StartsWith("c")
 		return Remember(key, rest.Replace("\t", "\n"))
-	flag = line.StartsWith("h") then "heavy" else "direct"
+	flag = line.StartsWith("h") then heavyText else "direct"
 	line.StartsWith("b") then Note(key, rest to Number) else SetFlag(flag, key, rest to Number)

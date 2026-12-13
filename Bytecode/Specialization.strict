@@ -29,17 +29,18 @@ constant Overloaded = Specialization(ValueCodegen(TypeInference(Doubled, List(Sc
 constant Targets = List(Text) + "Strict/Boxes/Using.Through(Wrapped(Halver), Number)"
 constant Marked = DefaultInstance.TypedReceiver(DefaultInstance.Stepping)
 constant namesakes = Specialization(DefaultInstance.NamesakeValues)
+constant fromName = Implicit.From
 Sign(node Node, owner Text, returnType Text, block CodeBlock) Texts
 	Plain.Sign(Passing, "Using", "Number", Wrapping)(1) is Halving
 	Plain.Sign(Passing, "Using", "Number", CodeBlock.Empty.Declare("w", "Wrapped"))(1) is "Through"
 	Plain.Sign(Passing, "Using", "Number", Wrapping) is ("Strict/Boxes/Using", Halving, "Strict/Number", "wrapped")
-	Plain.Sign(Wrap, "Wrapped", "Wrapped", Wrapping) is ("Strict/Wrapped", "from", "Wrapped")
+	Plain.Sign(Wrap, "Wrapped", "Wrapped", Wrapping) is ("Strict/Wrapped", Implicit.From, "Wrapped")
 	argumentTypes = ConversionCodegen(values).ArgumentTypes(node, owner, block)
 	signature = RawSignature(node, owner, returnType, argumentTypes)
-	named = signature(1) is "from" then node.text else Name(node, Parameters(node, owner, argumentTypes), owner, block)
+	named = signature(1) is fromName then node.text else Name(node, Parameters(node, owner, argumentTypes), owner, block)
 	named is node.text then signature else signature.Slice(0, 1) + named + signature.Slice(2, signature.Length - 2)
 RawSignature(node Node, owner Text, returnType Text, argumentTypes Texts) Texts
-	Plain.RawSignature(Wrap, "Wrapped", "Wrapped", List(Text) + "Wrapped(Halver)")(1) is "from"
+	Plain.RawSignature(Wrap, "Wrapped", "Wrapped", List(Text) + "Wrapped(Halver)")(1) is Implicit.From
 	namesakes.RawSignature(Marked, "Bag", "Number", List(Text) + "Number").Slice(1, 3) is ("Bag", "Strict/Number", "step")
 	if DefaultInstance.IsMarked(node)
 		declared = values.target.Declare(owner, node.text, argumentTypes, "")
@@ -52,7 +53,7 @@ Parameters(node Node, owner Text, argumentTypes Texts) Texts
 	Plain.Parameters(Passing, "Using", List(Text) + "Wrapped") is ("Wrapped")
 	if DefaultInstance.IsMarked(node)
 		return values.target.Declare(owner, node.text, argumentTypes, " types")
-	values.target.ParameterTypes(ConstantCalls.IsTypeConstructor(node) then "from" else node.text, owner, argumentTypes)
+	values.target.ParameterTypes(ConstantCalls.IsTypeConstructor(node) then fromName else node.text, owner, argumentTypes)
 Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Number", "Using", Wrapping) is "Through"
@@ -61,9 +62,9 @@ Name(node Node, parameters Texts, owner Text, block CodeBlock) Text
 	mutable actuals = List(Text)
 	for parameters
 		trait = IsTrait(value)
-		isTyped = IsGeneric(value) or IsPlain(owner) and value is "Generic"
+		isTyped = IsGeneric(value) or IsPlain(owner) and value is TypeName.Generic
 		actual = isTyped and index < arguments.Length then arguments(index) else ""
-		if actual.StartsWith(value + "(") or (value is "Generic" or trait) and actual is not in ("", "Generic", value)
+		if actual.StartsWith(value + "(") or (value is TypeName.Generic or trait) and actual is not in ("", "Generic", value)
 			actuals = actuals + actual
 	actuals.Length is 0 then node.text else node.text + "(" + Text.Combine(arguments) + ")"
 Arguments(node Node, block CodeBlock) Texts
@@ -72,7 +73,7 @@ Arguments(node Node, block CodeBlock) Texts
 	Plain.Complete(Coding, Unused, ("Strict/Boxes/Using." + Halving, "Strict/Boxes/Using." + Halving)).methods.Length is 1
 	Plain.Complete(Coding, Unused, List(Text) + "Strict/Boxes/Usage.Through(Wrapped(Halver))").methods.Length is 0
 	Plain.Name(Passing, List(Text) + "Halver", "Using", CodeBlock.Empty.Declare("w", "Halver(Number)")) is "Through"
-	Plain.Name(Passing, List(Text) + "Generic", "Wrapped", Wrapping) is "Through"
+	Plain.Name(Passing, List(Text) + TypeName.Generic, "Wrapped", Wrapping) is "Through"
 	Plain.Name(Passing, ("Wrapped", "Wrapped"), "Using", Wrapping) is Halving
 	Plain.Name(Passing, List(Text) + "Generic", "Using", CodeBlock.Empty.Declare("w", "Generic")) is "Through"
 	traited.Name(Passing, List(Text) + "Counter", "Using", CodeBlock.Empty.Declare("w", "Counter")) is "Through"
@@ -87,17 +88,17 @@ IsPlain(owner Text) Boolean
 	traited.IsPlain("Many") is false
 	short = TypeEntry.ShortName(owner)
 	members = Text.Combine(values.target.types.MembersOf(short).types)
-	values.target.types.BaseName(short) is short and members.IndexOf("Generic") < 0
+	values.target.types.BaseName(short) is short and members.IndexOf(TypeName.Generic) < 0
 IsGeneric(type Text) Boolean
 	Plain.IsGeneric("Wrapped")
 	Plain.IsGeneric("Halver") is false
 	traited.IsGeneric("Many")
 	traited.IsGeneric("Counter") and traited.IsGeneric("Tally")
-	traited.Name(Passing, List(Text) + "Counter", "Using", CodeBlock.Empty.Declare("w", "Generic")) is "Through"
+	traited.Name(Passing, List(Text) + "Counter", "Using", CodeBlock.Empty.Declare("w", TypeName.Generic)) is "Through"
 	traited.Name(Passing, List(Text) + "Counter", "Using", CodeBlock.Empty.Declare("w", "Many")) is "Through(Many)"
 	Plain.Name(Passing, List(Text) + "Wrapped", "Using", CodeBlock.Empty.Declare("w", "Halver")) is "Through"
 	members = values.target.types.MembersOf(type).types
-	if IsTrait(type) or "Generic" is in members or "Generics" is in members
+	if IsTrait(type) or TypeName.Generic is in members or "Generics" is in members
 		return true
 	for members
 		if IsTrait(value)
@@ -127,17 +128,17 @@ Header(line Text, name Text) Text
 	header
 Parameter(line Text, name Text, index Number) Text
 	Plain.Parameter(Using(1), Halving, 0) is "Wrapped"
-	Plain.Parameter("Scored(model Generic) Number", "Scored(Halver)", 0) is "Generic"
-	Plain.Parameter(Using(1), "Through(Wrapped(Halver), Number)", 1) is "Generic"
+	Plain.Parameter("Scored(model Generic) Number", "Scored(Halver)", 0) is TypeName.Generic
+	Plain.Parameter(Using(1), "Through(Wrapped(Halver), Number)", 1) is TypeName.Generic
 	Plain.Parameter(Using(1), "Through(Wrapped(Halver), Number)", 0) is "Wrapped"
 	Plain.Parameter("Add(amount Number) Number", "Add(Halver)", 0) is ""
 	arguments = Instantiation(values.target.types).Arguments(name)
 	parameters = HeaderTokens(Tokenizer(line).Tokens).ParameterTypes
 	if arguments.Length is parameters.Length
 		type = parameters(index)
-		return IsGeneric(type) or type is "Generic" then type else ""
+		return IsGeneric(type) or type is TypeName.Generic then type else ""
 	actual = arguments(index)
-	actual.IndexOf("(") > 0 then actual.Substring(0, actual.IndexOf("(")) else "Generic"
+	actual.IndexOf("(") > 0 then actual.Substring(0, actual.IndexOf("(")) else TypeName.Generic
 Methods(codegen TypeCodegen, names Texts) List(MethodEntry)
 	Plain.Methods(Coding, List(Text) + Halving).First.Name is Halving
 	Plain.Methods(Coding, List(Text) + Halving).First.parameters.First.typeName.EndsWith("Wrapped(Halver)")

@@ -1,12 +1,17 @@
 constant commandBase = "/Compiler/obj/Strict"
 constant internal = ("Compiler", "Bytecode", "Runtime", "Expressions", "Validators")
 constant Stocking = "obj/output/Stocking"
+constant objFolder = "/obj"
+constant testExtension = ".test"
+constant runtime = ".runtime."
+constant sharedFolder = "/shared"
+constant shippedExtension = ".shipped"
 Intermediate(path Text) Text
 	BuildOutput.Intermediate("Examples\Sum.strict") is "./Examples/obj/Sum.strict"
 	BuildOutput.Intermediate("C:/s/A") is "C:/s/obj/A"
 	normalized = FileCompiler.Normalize(path)
 	slash = normalized.LastIndexOf("/")
-	normalized.Substring(0, slash) + "/obj" + normalized.Substring(slash)
+	normalized.Substring(0, slash) + objFolder + normalized.Substring(slash)
 Deliver(base Text) Text
 	BuildOutput.Deliver("./Examples/obj/Sum") is "./Examples/Sum"
 	BuildOutput.Deliver("./obj/Strict") is "./Strict"
@@ -18,14 +23,14 @@ Deliver(base Text) Text
 	if base.EndsWith(commandBase)
 		return base.Substring(0, base.Length - commandBase.Length) + "/Strict"
 	slash = base.LastIndexOf("/")
-	isObj = base.EndsWith(".test") is false and slash >= 4 and base.Substring(slash - 4, 4) is "/obj"
+	isObj = base.EndsWith(testExtension) is false and slash >= 4 and base.Substring(slash - 4, 4) is objFolder
 	if base.Replace("./", "").Split("/").First is in internal
 		return base
 	isObj then base.Substring(0, slash - 4) + base.Substring(slash) else base
 ReleasePath(base Text, platformName Text) Text
 	BuildOutput.ReleasePath("./Examples/obj/Sum", "Linux") is "./Examples/Release/Linux/Sum"
 	BuildOutput.ReleasePath("./Math/obj/Tests.test", "Linux") is "./Math/obj/Tests.test"
-	if base.EndsWith(".test")
+	if base.EndsWith(testExtension)
 		return base
 	program = Deliver(base)
 	slash = program.LastIndexOf("/")
@@ -34,11 +39,11 @@ Ship(release Text, sidecar Text) Text
 	BuildOutput.Ship("obj/output/Unshipped", "A/obj/B.ptx") is "obj/output/Unshipped/B.ptx"
 	BuildOutput.Ship("obj/output/Unshipped", "A/obj/B.runtime.ptx").EndsWith("/Unshipped/shared.runtime.ptx")
 	name = Path(sidecar).FileName.text
-	at = name.IndexOf(".runtime.")
+	at = name.IndexOf(runtime)
 	if at < 0
 		return release + "/" + name
 	ending = name.Substring(at)
-	shared = release + "/shared" + ending
+	shared = release + sharedFolder + ending
 	if IsKept(release, sidecar, name.Substring(0, at), ending)
 		return release + "/" + name
 	Swept(release, sidecar, ending)
@@ -58,13 +63,13 @@ Stock(release Text, folder Text, sidecar Text) slow
 	File(release + "/" + Path(shipped).FileName.text).Delete
 	if File(shipped).ReadBytes is not File(sidecar).ReadBytes
 		File(shipped).Write(File(sidecar).ReadBytes)
-	File(sidecar + ".shipped").Write(Marks(sidecar, shipped))
+	File(sidecar + shippedExtension).Write(Marks(sidecar, shipped))
 IsStocked(folder Text, sidecar Text) Boolean slow
 	BuildOutput.IsStocked("obj/output/Unshipped", "A/obj/B.ptx") is false
 	name = Path(sidecar).FileName.text
-	at = name.IndexOf(".runtime.")
-	shared = folder + "/shared" + (at < 0 then name else name.Substring(at))
-	stamp = File(sidecar + ".shipped")
+	at = name.IndexOf(runtime)
+	shared = folder + sharedFolder + (at < 0 then name else name.Substring(at))
+	stamp = File(sidecar + shippedExtension)
 	stamp.Exists and stamp.ReadText is in (Marks(sidecar, folder + "/" + name), Marks(sidecar, shared))
 Marks(source Text, copy Text) Text slow
 	BuildOutput.Marks("Missing/a", "Missing/b") is "Missing/a 0 0\nMissing/b 0 0"
@@ -84,7 +89,7 @@ Renew(source Text, copy Text) slow
 		File(copy).Write(File(source).ReadBytes)
 IsKept(release Text, sidecar Text, program Text, ending Text) Boolean slow
 	BuildOutput.IsKept("obj/output/Unshipped", "A/obj/B.runtime.ptx", "B", ".runtime.ptx") is false
-	shared = File(release + "/shared" + ending)
+	shared = File(release + sharedFolder + ending)
 	shared.Exists and shared.ReadBytes is not File(sidecar).ReadBytes and Dependents(release, program, ending).Length > 0
 Swept(release Text, sidecar Text, ending Text) slow
 	BuildOutput.Swept("obj/output/Unshipped", "A/obj/B.runtime.ptx", ".runtime.ptx") is not Error

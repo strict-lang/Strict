@@ -6,6 +6,8 @@ constant None = TypeFolders(Dictionary(Text, Text), Dictionary(Text, Text))
 constant Clashing = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Profile", "./Math")), Dictionary(("Profile", "./Runtime"), ("Coordinator", "./Runtime")))
 constant Single = Dictionary(("A", "."))
 constant mathematics = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Vector2", "./Math"), ("Size", "../Other")))
+constant strictFiles = "*.strict"
+constant anyStrict = "/Any.strict"
 Local(root Text) TypeFolders slow
 	"Vector2" is in TypeFolders.Local(".").locals
 	TypeFolders.Local(".").folders.Length is 0
@@ -29,7 +31,7 @@ Widened TypeFolders slow
 	parents = Siblings
 	mutable based = List(Mutable(Text))
 	for parents
-		if File(value + "/Any.strict").Exists
+		if File(value + anyStrict).Exists
 			based.Add(value)
 	first = based.Length is 0 then parents else based
 	TypeFolders(locals, first.Length is 0 then locals else IndexFolders(first, locals), internals, parents - first)
@@ -61,7 +63,7 @@ IndexParent(parent Text, known Dictionary(Text, Text)) Dictionary(Text, Text) sl
 	"Vector2" is in None.IndexParent(".", Dictionary(Text, Text))
 	"Profile" is not in None.IndexParent("../Strict", Dictionary(Text, Text))
 	mutable map = known
-	for parent.StartsWith("../") and File(parent + "/Any.strict").Exists is false then Track(parent) else Folders(parent)
+	for parent.StartsWith("../") and File(parent + anyStrict).Exists is false then Track(parent) else Folders(parent)
 		if IsInternal(parent, value) is false
 			map = IndexFolder(value, map)
 	map
@@ -72,7 +74,7 @@ IsInternal(parent Text, folder Text) Boolean
 IndexFolder(folder Text, known Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	"Vector2" is in None.IndexFolder("./Math", Dictionary(Text, Text))
 	mutable map = known
-	for Directory.Files(folder, "*.strict")
+	for Directory.Files(folder, strictFiles)
 		name = FileType(value)
 		if name is not in map
 			map(name) = folder
@@ -109,18 +111,18 @@ IsWalked(folder Text) Boolean
 			return false
 	true
 Files(types Texts) Texts slow
-	TypeFolders.Local(".").Widened.Files(List(Text) + "Vector2").Length is Directory.Files("./Math", "*.strict").Length
+	TypeFolders.Local(".").Widened.Files(List(Text) + "Vector2").Length is Directory.Files("./Math", strictFiles).Length
 	None.Files(List(Text) + "Vector2").Length is 0
 	TypeFolders(mathematics.locals, Dictionary(Text, Text)).Files(("Vector2", "Vector2s")).Length > 0
-	Clashing.Files(List(Text) + "Profile") is Directory.Files("./Math", "*.strict")
-	Clashing.Files(List(Text) + "Coordinator") is Directory.Files("./Runtime", "*.strict")
+	Clashing.Files(List(Text) + "Profile") is Directory.Files("./Math", strictFiles)
+	Clashing.Files(List(Text) + "Coordinator") is Directory.Files("./Runtime", strictFiles)
 	TypeFolders(None, others = List(Text) + ".").Files(List(Text) + "Vector2").Length > 0
 	local = Match(locals, types)
 	map = local.Length < types.Length then Extended else locals
 	wide = others.Length > 0 and FindUnfound(map, types).Length > 0 then IndexFolders(others, map) else map
 	mutable files = List(Mutable(Text))
 	for local.Length < types.Length then Match(wide, types) else local
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	files
 Match(indexed Dictionary(Text, Text), types Texts) Texts
 	mathematics.Match(mathematics.locals, List(Text) + "Vector2s") is ("./Math")
@@ -152,5 +154,5 @@ FilesOf(paths Texts) Texts slow
 	"./Math/Vector2.strict" is in TypeFolders.FilesOf(List(Text) + "./Math")
 	mutable files = List(Mutable(Text))
 	for paths
-		files = files + Directory.Files(value, "*.strict")
+		files = files + Directory.Files(value, strictFiles)
 	files

@@ -3,6 +3,7 @@ has device EmissionSlot = EmissionSlot.Empty
 has notes EmissionNotes = EmissionNotes.Empty
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
 constant Noted = "obj/output/Keyed/Noted.emitted"
+constant notesExtension = ".notes"
 HasFile(file Text) Boolean
 	EmissionMemory.Empty.HasFile(EmissionSlot.Missing) is false
 	files.Has(file)
@@ -52,16 +53,16 @@ SetFlag(kind Text, key Text, flag Number) EmissionMemory
 Kept(emitted Text) EmissionMemory
 	Directory.Create("obj/output/Keyed") is not Error
 	EmissionMemory.Empty.Prepared("s").Remember("k", "A").Kept(Noted).HasCall("k")
-	File(Noted + ".notes").Exists
+	File(Noted + notesExtension).Exists
 	if emitted is not ""
-		File(emitted + ".notes").Write(notes.Saved)
+		File(emitted + notesExtension).Write(notes.Saved)
 	value
 Recalled(emitted Text) EmissionMemory
 	EmissionMemory.Empty.Prepared("s").Recalled(Noted).Call("k") is "A"
 	EmissionMemory.Empty.Prepared("t").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Remember("j", "B").Recalled(Noted).Call("k") is ""
 	EmissionMemory.Empty.Prepared("s").Recalled("").Call("k") is ""
-	saved = File(emitted + ".notes")
+	saved = File(emitted + notesExtension)
 	if emitted is "" or notes.calls.Length > 0 or saved.Exists is false
 		return value
 	loaded = notes.Loaded(saved.ReadText)

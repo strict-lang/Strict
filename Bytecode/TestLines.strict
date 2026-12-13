@@ -78,7 +78,7 @@ IsTest(line Node, isLeading Boolean, block CodeBlock) Boolean
 		return false
 	if isLeading and (IsCalling(line, block) or line.Kind is NodeKind.Not) or (line to Text).IndexOf(" is ") >= 0
 		type = values.TypeOf(line, block)
-		return "Boolean" is in type.Split(" or ") or values.inference.types.ValueOf(type) is "Boolean"
+		return TypeName.Boolean is in type.Split(" or ") or values.inference.types.ValueOf(type) is TypeName.Boolean
 	false
 IsCalling(line Node, block CodeBlock) Boolean
 	Reading.IsCalling(Node(NodeKind.Member, "Read", Node(NodeKind.Identifier, "attack")), CodeBlock.Empty)

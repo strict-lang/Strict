@@ -34,6 +34,8 @@ constant colored = ListCodegen(ConversionCodegen.Colored.values)
 constant addColor = Node(NodeKind.MethodCall, "Add", (ConversionCodegen.Pixels, ConversionCodegen.NewColor))
 constant Counted = ListCodegen(ValueCodegen(TypeInference(KnownTypes.Sample, TypeInference.Limits), KnownTypes.NoMembers, CallTarget.Plain))
 constant Limits = Node(NodeKind.List, "", (Node(NodeKind.Member, "Limit", Node(NodeKind.Identifier, "Count")), ValueCodegen.One))
+constant add = "Add"
+constant elseIf = "ElseIf"
 Of(node Node, block CodeBlock) CodeBlock
 	Plain.Of(ValueCodegen.Ones, CodeBlock.Empty).instructions.Length is 1
 	Plain.Of(ValueCodegen.Ones, CodeBlock.Empty).instructions(0).texts is ("Strict/List(Number)")
@@ -90,7 +92,7 @@ Add(node Node, block CodeBlock) CodeBlock
 	if block.Owns(name) is false
 		return Copy(node, block)
 	added = values.Expression(ConversionCodegen(values).Operand(node, block), block)
-	kind = node.text is "Add" then InstructionType.InvokeWriteToList else InstructionType.InvokeRemove
+	kind = node.text is add then InstructionType.InvokeWriteToList else InstructionType.InvokeRemove
 	written = added.Add(InstructionEntry.Named(kind, added.Result, name))
 	written.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, written.register, name))
 Copy(node Node, block CodeBlock) CodeBlock
@@ -101,7 +103,7 @@ Copy(node Node, block CodeBlock) CodeBlock
 	operand = ConversionCodegen(values).Operand(node, block)
 	isElement = ConversionCodegen(values).IsElement(values.TypeOf(node.children(0), block), operand, block)
 	element = values.Expression(isElement then Node(NodeKind.List, "", List(Node) + operand) else operand, list)
-	operation = node.text is "Add" then InstructionType.Add else InstructionType.Subtract
+	operation = node.text is add then InstructionType.Add else InstructionType.Subtract
 	changed = element.Load(InstructionEntry.Binary(operation, (list.Result, element.Result, element.register)))
 	changed.Stored(node.children(0).text)
 CopiedBefore(loop Node, block CodeBlock, isUsed Boolean) CodeBlock
@@ -186,13 +188,13 @@ IsUsed(parent Node, position Number, isUsed Boolean) Boolean
 	isLast = position is parent.children.Length - 1
 	if parent.Kind is in (NodeKind.Body, NodeKind.Return)
 		return parent.Kind is NodeKind.Body then isUsed and isLast else isUsed or borrowing.Length > 0
-	isBranch = isLast and (parent.Kind is in ("If", "ElseIf", "Else", "ElseValue", "For") or parent.text is Keyword.Then)
+	isBranch = isLast and (parent.Kind is in ("If", elseIf, "Else", "ElseValue", "For") or parent.text is Keyword.Then)
 	if isBranch or parent.text is Keyword.Else
 		return isUsed
 	if parent.Kind is NodeKind.MethodCall and position is 0
-		return isUsed and parent.text is in ("Add", "Remove")
+		return isUsed and parent.text is in (add, "Remove")
 	instance = parent.text is in (Keyword.IsIn, Keyword.IsNotIn) then 1 else 0
-	position is not instance or parent.Kind is not in ("Member", "Binary", "If", "ElseIf", "Reassignment")
+	position is not instance or parent.Kind is not in ("Member", "Binary", "If", elseIf, "Reassignment")
 Argument(node Node, position Number, parameters Texts, block CodeBlock) CodeBlock
 	ListCodegen(ValueCodegen.Plain, "values").IsUsed(Node(NodeKind.Return, "", ValueCodegen.One), 0, false)
 	Plain.IsUsed(Node(NodeKind.Return, "", ValueCodegen.Ones.children), 0, true)

@@ -19,6 +19,8 @@ constant Marked = "ByteOrderMarkIsNotAllowed: save the file as UTF-8 without BOM
 constant Emptied = "SourceIsEmpty: the file has no code, is it being written?"
 constant Project = ", run strict in the project folder"
 constant Tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
+constant strict = "Strict/"
+constant typeNotFound = "TypeNotFound: "
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry)
 	started = Process.Elapsed
 	files = known.Length > 0 then known else SourceFiles(root).Of(Normalize(path))
@@ -87,14 +89,14 @@ Locate(path Text, type Text) Texts
 	hidden = Mentions(lines).Hidden(path, type)
 	above = SourceFiles(".").SubfolderWith("..", type) + SourceFiles(".").SubfolderWith("../..", type)
 	if hidden is not "" or above is not ""
-		found = "TypeNotFound: " + type + " used in " + path + " is in " + above + Project
+		found = typeNotFound + type + " used in " + path + " is in " + above + Project
 		logger.Log(hidden is "" then ResolveCheck.Locate(path, LineOf(lines, type), found) else hidden)
 		return List(Text)
 	if normalized.StartsWith("./") and normalized.IndexOf("/../") < 0
 		found = Repositories(".").Download(type)
 		if found is not ""
 			return SourceFiles(".").Folder(found)
-	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), "TypeNotFound: " + type + Tips))
+	logger.Log(ResolveCheck.Locate(path, LineOf(lines, type), typeNotFound + type + Tips))
 	List(Text)
 Problems(files Texts) Texts slow
 	FileCompiler.Problems(("./Any.strict", "./Boolean.strict")) is ("", "")
@@ -216,9 +218,9 @@ FullName(path Text, root Text) Text
 	slashed = path.Replace("\\", "/")
 	base = root.EndsWith("/") or root.EndsWith("\\") then root.Replace("\\", "/") else root.Replace("\\", "/") + "/"
 	if slashed.StartsWith(base) is false and (slashed.IndexOf(":") is 1 or slashed.StartsWith("/"))
-		return "Strict/" + Path(slashed).FileName.RemoveExtension.text
+		return strict + Path(slashed).FileName.RemoveExtension.text
 	start = slashed.StartsWith(base) then base.Length else (slashed.StartsWith("./") then 2 else 0)
-	"Strict/" + slashed.Substring(start, slashed.Length - start - 7)
+	strict + slashed.Substring(start, slashed.Length - start - 7)
 FullNames(files Texts, root Text) Texts
 	Unoptimized.Loop(LoopPeeling.Summing, Counted, "") is LoopCodegen.Plain.Unpeel(LoopPeeling.Summing, Counted, "")
 	FullNames(("C:/s/A.strict", "C:/s/B/C.strict"), "C:/s") is ("Strict/A", "Strict/B/C")
