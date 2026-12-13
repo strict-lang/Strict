@@ -9,6 +9,13 @@ constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	
 constant Plain = BinaryFile("./obj/output/NamedPlain.strict")
 constant IsPlain = IsChoice and File(Plain.source).Write(("Run Number", "	1")) is not Error
 constant Elsewhere = "./A/Choice.strict"
+constant Later = "./obj/output/obj/Choice.strict"
+constant IsBuilt = IsPlain and IsUsing and Directory.Create("./obj/output/obj") is not Error
+constant IsStored = IsBuilt and File(Plain.Path).Write("built") is not Error
+constant IsUsed = IsStored and File(UsingProject.Path).Write("built") is not Error
+constant IsLater = IsUsed and File(Later).Write("has n") is not Error
+constant Nested = BinaryFile("./obj/output/NamedNested.strict")
+constant IsNested = File(Nested.source).Write(("has choice A/Choice", "Run Number", "	1")) is not Error
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
 constant TwinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
@@ -83,15 +90,18 @@ IsClashing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
 		return true
 	used = Mentions.MarkNames(SourceFiles(".").Mention(cache.source))
 	packages = SourceFiles(".").Packages(cache.source)
-	Mentions.IsKnown(short, used) and IsExternal(short, Path(cache.source).PathOnly.text, packages, recorded)
+	isFound = Mentions.IsKnown(short, used) and IsQualified(candidate, short, cache.source, recorded) is false
+	isFound and IsExternal(short, Path(cache.source).PathOnly.text, packages, recorded)
 IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
 	None.IsShadowing("./App/Helper.strict", "Helper", BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
 	IsWritten and None.IsShadowing("./obj/output/Choice.strict", "Choice", Probing, (Elsewhere, Probing.source))
 	IsPlain and None.IsShadowing("./obj/output/Choice.strict", "Choice", Plain, (Elsewhere, Plain.source)) is false
+	IsLater and None.IsShadowing(Later, "Choice", UsingProject, (Elsewhere, UsingProject.source))
+	IsLater and None.IsShadowing(Later, "Choice", Plain, (Elsewhere, Plain.source)) is false
 	ownFolder = Path(cache.source).PathOnly.text
 	built = File(cache.Path).Exists then File(cache.Path).Modified else 0
-	isBeside = Path(candidate).PathOnly.text is ownFolder and IsUnused(short, cache.source, recorded) is false
-	isOwn = isBeside or built > 0 and File(candidate).Modified >= built
+	isNear = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
+	isOwn = isNear and IsUnused(short, cache.source, recorded) is false
 	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
 	isOwn or TypeSource.Root + "/" + short + ".strict" is in recorded or isRoot
 IsUnused(short Text, source Text, recorded Texts) Boolean
@@ -104,6 +114,16 @@ IsUnused(short Text, source Text, recorded Texts) Boolean
 		if isUsing and Path(value).PathOnly.text + "/" + short + ".strict" is not in recorded
 			return false
 	true
+IsQualified(candidate Text, short Text, source Text, recorded Texts) Boolean
+	IsNested and None.IsQualified("./B/Choice.strict", "Choice", Nested.source, List(Text) + Elsewhere)
+	IsNested and None.IsQualified("./C/A/Choice.strict", "Choice", Nested.source, List(Text) + Elsewhere) is false
+	IsPlain and None.IsQualified("./B/Choice.strict", "Choice", Plain.source, List(Text) + Elsewhere) is false
+	text = File(source).ReadText
+	for recorded
+		folder = Path(value).PathOnly.FileName.text
+		if TypeFolders.FileType(value) is short and text.IndexOf(folder + "/" + short) >= 0
+			return Path(candidate).PathOnly.FileName.text is not folder
+	false
 IsExternal(short Text, ownFolder Text, packages Texts, recorded Texts) Boolean
 	None.IsExternal("Helper", "./App", List(Text), List(Text) + "./Sub/Helper.strict")
 	None.IsExternal("Helper", "./App", List(Text) + "./Sub", List(Text) + "./Sub/Helper.strict") is false
