@@ -125,8 +125,8 @@ Reference(folder Text) Texts
 Packages(file Text) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	constant kind = "packages"
-	if Memo.Has(file, kind)
-		cached = Memo.Texts(file, kind)
+	cached = Memo.Texts(file, kind)
+	if cached.Length > 0
 		return cached.First is Nothing then List(Text) else cached
 	found = PackagesIn(Fusion.Read(file))
 	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)

@@ -6,17 +6,6 @@ constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", 
 constant UsingProject = BinaryFile("./obj/output/UsingProject.strict")
 constant IsChoice = File("./obj/output/Choice.strict").Write("has n") is not Error
 constant IsUsing = IsChoice and File(UsingProject.source).Write(("Go Number", "	Choice.Floor")) is not Error
-constant Plain = BinaryFile("./obj/output/NamedPlain.strict")
-constant IsPlain = IsChoice and File(Plain.source).Write(("Run Number", "	1")) is not Error
-constant Elsewhere = "./A/Choice.strict"
-constant Based = TypeSource.Root + "/Choice.strict"
-constant Later = "./obj/output/obj/Choice.strict"
-constant IsBuilt = IsPlain and IsUsing and Directory.Create("./obj/output/obj") is not Error
-constant IsStored = IsBuilt and File(Plain.Path).Write("built") is not Error
-constant IsUsed = IsStored and File(UsingProject.Path).Write("built") is not Error
-constant IsLater = IsUsed and File(Later).Write("has n") is not Error
-constant Nested = BinaryFile("./obj/output/NamedNested.strict")
-constant IsNested = File(Nested.source).Write(("has choice A/Choice", "Run Number", "	1")) is not Error
 constant None = NamedFiles.Of(List(Text))
 constant Clashing = NamedFiles.Of(("./A/Choice.strict", "./C/Size.strict"))
 constant TwinClash = NamedFiles.Of(("./A/Choice.strict", "./B/Choice.strict"))
@@ -77,66 +66,21 @@ IsListed(cache BinaryFile, entries List(ZipEntry)) Boolean
 	project.HasClash(cache, recorded) is false
 HasClash(cache BinaryFile, recorded Texts) Boolean slow
 	Clashing.HasClash(BinaryFile("./B/Main.strict"), List(Text) + "./B/Main.strict") is false
+	candidates = Candidates(recorded)
+	if candidates.Length is 0
+		return false
+	check = ClashCheck.Of(cache, recorded)
+	for candidates
+		if check.IsClashing(value, TypeFolders.FileType(value))
+			return true
+	false
+Candidates(recorded Texts) Texts
+	TwinClash.Candidates(List(Text) + "./A/Choice.strict") is ("./B/Choice.strict")
+	Clashing.Candidates(List(Text) + "./B/Main.strict").Length is 0
 	listed = Of(recorded).known
 	for files
-		short = TypeFolders.FileType(value)
-		if short is in listed
-			candidate = FileCompiler.Normalize(value)
-			if candidate is not in recorded and IsClashing(candidate, short, cache, recorded)
-				return true
-	false
-IsClashing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean slow
-	None.IsClashing("./App/Helper.strict", "Helper", BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
-	if IsShadowing(candidate, short, cache, recorded)
-		return true
-	used = Mentions.MarkNames(SourceFiles(".").Mention(cache.source))
-	isFound = Mentions.IsKnown(short, used) and IsQualified(candidate, short, cache.source, recorded) is false
-	isFound and IsExternal(short, Path(cache.source).PathOnly.text, SourceFiles(".").Packages(cache.source), recorded)
-IsShadowing(candidate Text, short Text, cache BinaryFile, recorded Texts) Boolean
-	None.IsShadowing("./App/Helper.strict", "Helper", BinaryFile("./App/Main.strict"), List(Text) + "./Sub/Helper.strict")
-	IsWritten and None.IsShadowing("./obj/output/Choice.strict", "Choice", Probing, (Elsewhere, Probing.source))
-	IsPlain and None.IsShadowing("./obj/output/Choice.strict", "Choice", Plain, (Elsewhere, Plain.source)) is false
-	IsLater and None.IsShadowing(Later, "Choice", UsingProject, (Elsewhere, UsingProject.source))
-	IsLater and None.IsShadowing(Later, "Choice", Plain, (Elsewhere, Plain.source)) is false
-	IsUsing and None.IsShadowing(Elsewhere, "Choice", UsingProject, (Based, UsingProject.source))
-	IsPlain and None.IsShadowing(Elsewhere, "Choice", Plain, (Based, Plain.source)) is false
-	ownFolder = Path(cache.source).PathOnly.text
-	built = File(cache.Path).Modified
-	isNear = Path(candidate).PathOnly.text is ownFolder or built > 0 and File(candidate).Modified >= built
-	isRoot = "./" + short + ".strict" is in recorded and ownFolder is not "."
-	isBase = TypeSource.Root + "/" + short + ".strict" is in recorded
-	(isNear or isRoot or isBase) and IsUnused(short, cache.source, recorded) is false
-IsUnused(short Text, source Text, recorded Texts) Boolean
-	None.IsUnused("Helper", "./App/Main.strict", List(Text) + "./Sub/Helper.strict") is false
-	if source is not in recorded
-		return false
-	for recorded
-		names = SourceFiles(".").Mention(value) + SourceFiles(".").Heads(List(Text) + value)
-		isUsing = short is in names or short + "s" is in names
-		if isUsing and Path(value).PathOnly.text + "/" + short + ".strict" is not in recorded
-			return false
-	true
-IsQualified(candidate Text, short Text, source Text, recorded Texts) Boolean
-	IsNested and None.IsQualified("./B/Choice.strict", "Choice", Nested.source, List(Text) + Elsewhere)
-	IsNested and None.IsQualified("./C/A/Choice.strict", "Choice", Nested.source, List(Text) + Elsewhere) is false
-	IsPlain and None.IsQualified("./B/Choice.strict", "Choice", Plain.source, List(Text) + Elsewhere) is false
-	text = File(source).ReadText
-	for recorded
-		folder = Path(value).PathOnly.FileName.text
-		if TypeFolders.FileType(value) is short and text.IndexOf(folder + "/" + short) >= 0
-			return Path(candidate).PathOnly.FileName.text is not folder
-	false
-IsExternal(short Text, ownFolder Text, packages Texts, recorded Texts) Boolean
-	None.IsExternal("Helper", "./App", List(Text), List(Text) + "./Sub/Helper.strict")
-	None.IsExternal("Helper", "./App", List(Text) + "./Sub", List(Text) + "./Sub/Helper.strict") is false
-	None.IsExternal("Helper", "./App", List(Text), ("./Sub/Helper.strict", "./App/Helper.strict")) is false
-	if ownFolder + "/" + short + ".strict" is in recorded
-		return false
-	for recorded
-		folder = Path(value).PathOnly.text
-		if TypeFolders.FileType(value) is short and folder is not ownFolder and folder is not TypeSource.Root
-			return folder is not in packages
-	false
+		if TypeFolders.FileType(value) is in listed and FileCompiler.Normalize(value) is not in recorded
+			FileCompiler.Normalize(value)
 Unlist(source Text, paths Texts) Texts
 	IsWritten and Clashing.Unlist(Probing.source, List(Text) + "./Number.strict") is ("Choice")
 	listed = Of(paths)
