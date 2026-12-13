@@ -43,10 +43,9 @@ IsPresized Boolean
 	LoopFrame(StepFacts.Counting, 0).IsPresized is false
 	LoopFrame(EmitLoops.Spelling.function, EmitLoops.Spelling.position).IsPresized
 	LoopFrame(ParallelEmit.Byting.function, 2).IsPresized is false
-	LoopFrame(Branched, 1).IsPresized is false
+	LoopFrame(Branched, 1).IsPresized
 	isForked = KernelChoice(function, position).IsCollected and KernelChoice(function, position).IsParallel
-	isFilled = StepEntry(function, position).IsCollecting or SymbolNames(function, position).IsSpelling
-	isFilled and isForked is false and IsLastWriter
+	(StepEntry(function, position).IsCollecting or SymbolNames(function, position).IsSpelling) and isForked is false
 IsLastWriter Boolean
 	LoopFrame(StepFacts.Collecting, 1).IsLastWriter
 	LoopFrame(Branched, 1).IsLastWriter is false

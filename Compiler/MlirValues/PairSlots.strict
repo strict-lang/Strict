@@ -95,10 +95,12 @@ IsPresized(name Text) Boolean
 	PairSlots(StepFacts.Collecting, 0).IsPresized("listResult0") is false
 	PairSlots(ParallelEmit.Byting.function, 0).IsPresized("forResult") is false
 	PairSlots(ListDestined.Copied.function, 0).IsPresized("forResult")
+	PairSlots(LoopFrame.Branched, 0).IsPresized("forResult") is false
 	steps = function.method.instructions
 	for Range(position + 1, steps.Length)
 		if steps(value).kind is InstructionType.LoopBegin
-			return name is "forResult" and LoopFrame(function, value).IsPresized
+			loop = LoopFrame(function, value)
+			return name is "forResult" and loop.IsPresized and loop.IsLastWriter
 	false
 Write(name Text) Number
 	Sample.Default(Twice, "%s", "d3")(0) is "    %t1d3dx = arith.constant 0x3FF0000000000000 : f64"
