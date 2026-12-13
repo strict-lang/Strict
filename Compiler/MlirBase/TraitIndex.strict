@@ -32,3 +32,9 @@ With(trait TypeEntry, table Dictionary(Text, Number)) Dictionary(Text, Number)
 	for candidates
 		indexed(Traits.Key + trait.Name + "|" + index) = traits.Id(value.Name) - 1
 	indexed
+Positions Dictionary(Text, Number)
+	Indexing.Positions(Traits.Checker.Name) >= 0
+	mutable positions = Dictionary(Text, Number)
+	for types
+		positions(value.Name) = index
+	positions

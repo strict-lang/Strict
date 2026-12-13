@@ -74,13 +74,23 @@ Direct Numbers
 	Rowed.Direct is (0, 0, 1)
 	Gated.Direct is (2)
 	Dispatching.Direct is (0)
+	pool = Pooling(functions, edges, List(Number))
+	keys = pool.Keys(memory)
+	raw = pool.Directs(false, memory, keys)
 	for functions
-		Purity(value, 0).IsGateway then 2 else IsDirect(value) then 1 else 0
+		if raw(index) < 2 and memory.Flag("direct", keys(index)) is Number.NotFound
+			memory = memory.SetFlag("direct", keys(index), raw(index))
+		raw(index)
 Heavy Numbers
 	Rowed.Heavy is (0, 0, 0)
 	Tensored.Heavy is (1)
+	pool = Pooling(functions, edges, List(Number))
+	keys = pool.Keys(memory)
+	raw = pool.Heavies(false, memory, keys)
 	for functions
-		IsHeavy(value) then 1 else 0
+		if memory.Flag("heavy", keys(index)) is Number.NotFound
+			memory = memory.SetFlag("heavy", keys(index), raw(index))
+		raw(index)
 IsHeavy(function EmitFunction, isDevice = false) Boolean
 	Rowed.IsHeavy(TokenRows.Summing.function)
 	Rowed.IsHeavy(Rowed.functions.First) is false
@@ -109,8 +119,15 @@ Flag(isDevice Boolean) Numbers
 	RandomCycle.Spread(RandomCycle.Flag(false)) is (1, 1)
 	SetCycle.Spread(SetCycle.Flag(false)) is (1, 1)
 	WriteCycle.Spread(WriteCycle.Flag(false)) is (1, 1)
+	pool = Pooling(functions, edges, List(Number))
+	keys = pool.Keys(memory)
+	raw = isDevice then pool.Heavies(true, memory, keys) else pool.Directs(true, memory, keys)
+	kind = isDevice then "heavy" else "direct"
+	suffix = isDevice then Cost.Reaching else Purity.Pooled
 	for functions
-		(isDevice then IsHeavy(value, true) else IsDirect(value, true)) then 1 else 0
+		if memory.Flag(kind, keys(index) + suffix) is Number.NotFound
+			memory = memory.SetFlag(kind, keys(index) + suffix, raw(index))
+		raw(index)
 IsDirect(function EmitFunction, isPooled = false) Boolean
 	Rowed.IsDirect(Rowed.functions.Last)
 	Rowed.IsDirect(Rowed.functions.First) is false

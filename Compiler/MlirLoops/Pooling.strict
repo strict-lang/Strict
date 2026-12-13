@@ -2,6 +2,10 @@ has functions List(EmitFunction)
 has edges List(Numbers)
 has direct Numbers
 constant Texting = Pooling((Safety.Rows.First, Numeric.Named), ((1), List(Number)), (0, 0))
+constant EmptyPool = Pooling(Safety.Rows, Safety.Rowed.edges, List(Number))
+constant EmptyEdge = List(Numbers) + List(Number)
+constant NoKey = List(Text) + ""
+constant NoKeys = ("", "", "")
 Kinds Numbers
 	Pooling(Safety.Rows, Safety.Rowed.edges, (0, 0, 1)).Kinds is (1, 1, 0)
 	Texting.Kinds is (2, 2)
@@ -17,3 +21,27 @@ Narrow Numbers
 	Pooling(Texting.functions, Texting.edges, (1, 0)).Narrow is (1, 1)
 	for functions
 		direct(index) is 1 or Numeric(value).IsWhole is false then 1 else 0
+Keys(memory EmissionMemory) Texts
+	Pooling(Safety.Rows, Safety.Rowed.edges, List(Number)).Keys(EmissionMemory.Empty).First.IndexOf("|") > 0
+	safety = Safety(functions, edges, memory)
+	for functions
+		safety.SafetyKey(value)
+Directs(isPooled Boolean, memory EmissionMemory, keys Texts) Numbers
+	EmptyPool.Directs(false, EmissionMemory.Empty, NoKeys) is (0, 0, 1)
+	Pooling(Safety.Gated.functions, EmptyEdge, List(Number)).Directs(false, EmissionMemory.Empty, NoKey) is (2)
+	safety = Safety(functions, edges, memory)
+	for functions
+		if isPooled is false and Purity(value, 0).IsGateway
+			2
+		else
+			suffix = isPooled then Purity.Pooled else ""
+			cached = keys(index) is "" then Number.NotFound else memory.Flag("direct", keys(index) + suffix)
+			cached is not Number.NotFound then cached else (safety.WasDirect(value, isPooled) then 1 else 0)
+Heavies(isDevice Boolean, memory EmissionMemory, keys Texts) Numbers
+	EmptyPool.Heavies(false, EmissionMemory.Empty, NoKeys) is (0, 0, 0)
+	Pooling(Safety.Tensored.functions, EmptyEdge, List(Number)).Heavies(false, EmissionMemory.Empty, NoKey) is (1)
+	safety = Safety(functions, edges, memory)
+	for functions
+		suffix = isDevice then Cost.Reaching else ""
+		cached = keys(index) is "" then Number.NotFound else memory.Flag("heavy", keys(index) + suffix)
+		cached is not Number.NotFound then cached else (safety.WasHeavy(value, isDevice) then 1 else 0)

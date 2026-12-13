@@ -15,9 +15,9 @@ Guard(function EmitFunction) Texts
 Recursive(edges List(Numbers)) Texts
 	EmitModule.Looping.Recursive(EmitModule.Looping.Edges) is ("Looped_Again_0")
 	CallCycles(EmitModule.Counters.Functions, 1).Recursive(List(Numbers) + List(Number)).Length is 0
-	order = Order(edges)
+	ranks = Ranks(Order(edges), edges.Length)
 	for functions
-		if IsBack(edges(index), order.Index(index), order)
+		if IsBack(edges(index), ranks(index), ranks)
 			value.Symbol
 Edges List(Numbers)
 	EmitModule.Looping.Edges(1) is (1)
@@ -50,11 +50,52 @@ Fresh(callees List(EmitFunction), row Numbers, before Number) List(EmitFunction)
 	fresh
 Order(edges List(Numbers)) Numbers
 	EmitModule.Looping.Order(EmitModule.Looping.Edges) is (1, 0)
-	mutable order = List(Number)
-	for Range(0, entries)
-		if value is not in order
-			order = Finish(value, List(Number), order, edges)
+	CallCycles(List(EmitFunction), 0).Order(List(Numbers)).Length is 0
+	CallCycles(EmitModule.Counters.Functions, 1).Order(List(Numbers) + List(Number)) is (0)
+	CallCycles(EmitModule.Counters.Functions, 1).Order(List(Numbers) + (List(Number) + -1)) is (0)
+	mutable seen = Unvisit(edges.Length)
+	mutable order = List(Mutable(Number))
+	mutable pending = InitialStack
+	for as long as pending.Length > 0
+		item = pending.Last
+		pending = Pop(pending, item, item >= 0 and seen(item), item >= 0 then edges(item) else List(Number))
+		seen(item < 0 then 0 else item) = item < 0 then seen(0) else true
+		if item < 0
+			order.Add(-1 - item)
 	order
+Unvisit(count Number) Booleans
+	EmitModule.Looping.Unvisit(2) is (false, false)
+	for count
+		false
+InitialStack Numbers
+	EmitModule.Looping.InitialStack is (0)
+	CallCycles(EmitModule.Counters.Functions, 2).InitialStack is (1, 0)
+	for entries
+		entries - 1 - index
+Pop(stack Numbers, item Number, isVisited Boolean, children Numbers) Numbers
+	EmitModule.Looping.Pop((1, 0), 0, false, List(Number) + 1) is (1, -1, 1)
+	EmitModule.Looping.Pop((1, 0), 0, true, List(Number) + 1) is (1)
+	EmitModule.Looping.Pop((1, -1), -1, false, List(Number)) is (1)
+	base = stack.Slice(0, stack.Length - 1)
+	item < 0 or isVisited then base else base + (-1 - item) + Reverse(children)
+Reverse(values Numbers) Numbers
+	EmitModule.Looping.Reverse((1, 2, 3)) is (3, 2, 1)
+	EmitModule.Looping.Reverse((1, -1, 2)) is (2, 1)
+	mutable ordered = List(Mutable(Number))
+	for values
+		candidate = values(values.Length - 1 - index)
+		if candidate >= 0
+			ordered.Add(candidate)
+	ordered
+Ranks(order Numbers, count Number) Numbers
+	EmitModule.Looping.Ranks((1, 0), 2) is (1, 0)
+	CallCycles(List(EmitFunction), 3).Ranks((1, 2, 0), 3) is (2, 0, 1)
+	mutable ranks = List(Mutable(Number))
+	for count
+		ranks.Add(-1)
+	for order
+		ranks(value) = index
+	ranks
 Finish(node Number, path Numbers, order Numbers, edges List(Numbers)) Numbers
 	EmitModule.Looping.Finish(0, List(Number), List(Number), EmitModule.Looping.Edges) is (1, 0)
 	onPath = path + node
@@ -63,13 +104,15 @@ Finish(node Number, path Numbers, order Numbers, edges List(Numbers)) Numbers
 		if value is not in done and value is not in onPath
 			done = Finish(value, onPath, done, edges)
 	done + node
-IsBack(callees Numbers, rank Number, order Numbers) Boolean
+IsBack(callees Numbers, rank Number, ranks Numbers) Boolean
 	EmitModule.Looping.IsBack(1, 0, (1, 0))
 	EmitModule.Looping.IsBack(1, 1, (1, 0)) is false
+	CallCycles(List(EmitFunction), 3).IsBack(2, 1, (2, 0, 1))
+	CallCycles(List(EmitFunction), 3).IsBack(1, 1, (2, 0, 1)) is false
 	if rank < 0
 		return true
 	for callees
-		if value < 0 or order.Index(value) >= rank
+		if value < 0 or ranks(value) >= rank
 			return true
 	false
 Symbols(listed List(EmitFunction)) Texts

@@ -8,6 +8,9 @@ constant Counting = CallReach(EmitFunction.CounterTypes)
 constant Bodied = EmitFunction.CounterTypes.First
 constant Bodiless = TypeEntry(Bodied, methods = MethodEntry(Bodied.methods.First, instructions = List(InstructionEntry)))
 constant Range = 4503599627370496
+constant CounterGraph = CalleeGraph(EmitFunction.CounterTypes)
+constant CounterKey = CounterGraph.Key(EmitFunction.Counter, EmissionMemory.Empty)
+constant Missing = CallReach(EmitFunction.CounterTypes, memory = EmissionMemory.Empty.Remember(CounterKey, "Missing_0"))
 Reachable(known List(EmitFunction), fresh List(EmitFunction), prior List(Numbers)) CallCycles slow
 	Counting.Reachable(EmitModule.Counters.Functions, EmitModule.Counters.Functions, List(Numbers)).functions.Length is 1
 	memory = (prior.Length is 0 then Prepare(known) else value).memory
@@ -32,14 +35,21 @@ Row(callees List(EmitFunction)) Numbers
 	row
 Collect(fresh List(EmitFunction)) List(List(EmitFunction)) slow
 	Counting.Collect(EmitModule.Counters.Functions).First.Length is 0
+	precomputed = ResolveMissing(fresh)
 	for fresh
-		Callees(value)
+		Callees(value, true, precomputed(index))
+ResolveMissing(fresh List(EmitFunction)) List(List(EmitFunction)) slow
+	Counting.ResolveMissing(EmitModule.Counters.Functions).First.Length is 0
+	Missing.ResolveMissing(EmitModule.Counters.Functions).First.Length is 0
+	for fresh
+		key = CalleeGraph(types).Key(value, memory)
+		memory.HasCall(key) then List(EmitFunction) else CalleeGraph(types).Callees(KindLearning(value).Indexed)
 HasStored Boolean slow
 	mutable warm = CallReach(EmitFunction.CounterTypes, memory = EmissionMemory.Empty)
 	found = warm.Callees(EmitFunction.Counter)
 	key = CalleeGraph(EmitFunction.CounterTypes).Key(EmitFunction.Counter, EmissionMemory.Empty)
 	found.Length is 0 and warm.memory.HasCall(key)
-Callees(function EmitFunction) List(EmitFunction) slow
+Callees(function EmitFunction, hasPrecomputed = false, precomputed = List(EmitFunction)) List(EmitFunction) slow
 	Counting.Callees(EmitModule.Counters.Functions.First).Length is 0
 	Counting.HasStored
 	key = CalleeGraph(types).Key(function, memory)
@@ -47,7 +57,7 @@ Callees(function EmitFunction) List(EmitFunction) slow
 		memory = memory.Note(function.Symbol, HashCode(function.method.instructions).number)
 	if memory.HasCall(key)
 		return Take(key)
-	callees = CalleeGraph(types).Callees(KindLearning(function).Indexed)
+	callees = hasPrecomputed then precomputed else CalleeGraph(types).Callees(KindLearning(function).Indexed)
 	memory = memory.Remember(key, Join(callees))
 	callees
 Take(key Text) List(EmitFunction)
@@ -73,7 +83,7 @@ Index(shared Dictionary(Text, Number)) CallReach
 	mutable map = Dictionary(Text, EmitFunction)
 	for type, method in types, type.methods
 		made = EmitFunction(types, type, method, typeIndex = shared)
-		map = map.set(made.Symbol, made)
+		map(made.Symbol) = made
 		memory = Touch(made).memory
 	indexed = map
 	Seal(recursion)

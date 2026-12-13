@@ -126,9 +126,10 @@ TypeIndex Dictionary(Text, Number) slow
 	Counters.TypeIndex("Strict/Counter") is 0
 	Twins.TypeIndex("Left/Point") is 0 and Twins.TypeIndex("Right/Point") is 1
 	mutable indexed = Dictionary(Text, Number)
-	for entry, key in types, FolderTypes.PathKeys(entry.Name + ".strict") + entry.Name
-		if key is not in indexed
-			indexed(key) = types.Index(entry)
+	positions = TraitIndex(types).Positions
+	for first, second in types, FolderTypes.PathKeys(first.Name + ".strict") + first.Name
+		if second is not in indexed
+			indexed(second) = positions(first.Name)
 	for types
 		short = Path(value.Name).FileName.text
 		if short is not in indexed
