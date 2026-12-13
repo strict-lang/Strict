@@ -11,3 +11,8 @@ constant GpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "
 constant MemoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "Logger.Capture", "Strict.Test")
 constant BudgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads", "TestBudget.Repays")
 constant Methods = FileMethods + TextMethods + DirectoryMethods + ProcessMethods + ToolMethods + MathMethods + LibraryMethods + RuntimeMethods + BudgetMethods + GpuMethods + MemoMethods
+constant Types = ("File", "Directory", "Process", "Number", "Degrees", "Ratio", "Library", "TestBudget", "Time", "Socket", "Phases", "ConstantCache", "GpuMemory", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
+IsHosted(type Text, method Text) Boolean
+	HostedMethods.IsHosted("File", "ReadLines") and HostedMethods.IsHosted("File", "Missing") is false
+	HostedMethods.IsHosted("Linker", "ReadLines") is false
+	type is in Types and type + "." + method is in Methods

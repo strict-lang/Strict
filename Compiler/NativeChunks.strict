@@ -14,10 +14,13 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
 	NativeChunks.Of(List(Text) + "Math", false).Length is 1
 	NativeChunks.Of(List(Text) + "Math", true).First.Length is Size
+	NativeChunks.Of(("Compiler", "Compiler/MlirBase"), true).First.Length is 4
+	NativeChunks.Of(("Compiler", "Compiler/MlirBase"), true).Last.Length <= Size + 2
 	mutable chunks = List(Mutable(Texts))
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
-		size = isParallel then Size else paths.Length
+		chunkSize = folders.Length > 1 then (index is 0 then 4 else Size + 2) else Size
+		size = isParallel then chunkSize else paths.Length
 		for Range(0, paths.Length is 0 then 0 else ((paths.Length + size - 1) / size).Floor)
 			chunks.Add(paths.Slice(value * size, (paths.Length - value * size).Clamp(0, size)))
 	chunks

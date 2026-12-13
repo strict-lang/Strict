@@ -26,6 +26,12 @@ constant Placed = BinarySources(List(Text) + "/elsewhere/Tripling.strict")
 constant Valued = "Strict/Dictionary(Number, Byte)"
 constant Collections = ("Strict/List(", "Strict/Dictionary(")
 constant Natives = ("to", "not", "and", "or", "xor", "Exists", "ReadLines")
+constant EmptyScope = List(Scope) + KnownTypes.NoMembers
+constant TraitMarked = List(Scope) + Scope(" trait", "true")
+constant IteratorTypes = KnownTypes(List(Text) + "Iterator", EmptyScope, List(Scope) + Scope("Next", "Number"), TraitMarked)
+constant EmptyTraitTypes = KnownTypes(List(Text) + "ErrorWithValue", EmptyScope, EmptyScope, TraitMarked)
+constant IteratorTrait = TypeCodegen("Strict/A", List(Text), TypeInference(IteratorTypes, EmptyScope), List(Text))
+constant EmptyTrait = TypeCodegen("Strict/A", List(Text), TypeInference(EmptyTraitTypes, EmptyScope), List(Text))
 Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
 	Linker(Sample, isFast = true).Link(Go, List(Text)).linker.Homes.Length is 0
@@ -55,7 +61,8 @@ Next(round LinkRound) LinkRound slow
 	signed = Signatures(Linkable(BaseTypes(round.UsedTypes, targets), round.signatures), targets)
 	homed = isFast then completed else LinkHomes(completed).Homing(signed)
 	kept = isFast then signed else LinkHomes(homed).Widen(signed, homed.linker.Homes)
-	homed.Advanced((List(TypeEntry) + Complete(completed.entries, targets).First) + homed.Entries(kept), kept)
+	first = targets.Length is invoked.Length then completed.entries.First else Complete(completed.entries, targets).First
+	homed.Advanced((List(TypeEntry) + first) + homed.Entries(kept), kept)
 Complete(entries List(TypeEntry), targets Texts) List(TypeEntry) slow
 	Sample.Complete(Go, List(Text)).Length is 1
 	Sample.Complete((Go, Counted), List(Text))(1) is Counted
@@ -82,10 +89,17 @@ IsLinkable(type Text) Boolean
 	Hello.IsLinkable("Strict/Logger")
 	Hello.IsLinkable("Strict/Missing") is false
 	Hello.IsLinkable("Strict/ErrorWithValue(Number)") and Hello.IsLinkable("Strict/Iterator(Number)") is false
-	source = File(SourcePath(type))
-	if type.IndexOf("(") is -1 or source.Exists is false
-		return source.Exists
-	shape = TypeShape(source.ReadLines)
+	Linker(".", IteratorTrait).IsLinkable("Strict/Iterator(Number)") is false
+	Linker(".", EmptyTrait).IsLinkable("Strict/ErrorWithValue(Number)")
+	open = type.IndexOf("(")
+	path = SourcePath(type)
+	if File(path).Exists is false
+		return false
+	types = main.inference.types
+	base = open < 0 then "" else TypeEntry.ShortName(type.Substring(0, open))
+	if open < 0 or types.IsKnown(base)
+		return open < 0 or types.ParameterScope(base).TypeOf(" trait") is "" or types.MethodsOf(base).names.Length is 0
+	shape = TypeShape(File(path).ReadLines)
 	shape.IsTrait is false or shape.MethodScope.names.Length is 0
 Signatures(types Texts, targets Texts) Texts
 	Sample.Signatures("Strict/B", "Strict/B.Go") is ("Strict/B:Go")
@@ -129,11 +143,13 @@ IsNative(type Text, method Text) Boolean
 	Sample.IsNative("Strict/Number", "to")
 	Sample.IsNative("Strict/NativeIO", "Exists") is false
 	if type.LastIndexOf("/") > 6
-		return TypeEntry.ShortName(type) + "." + method is in HostedMethods.Methods
+		return HostedMethods.IsHosted(TypeEntry.ShortName(type), method)
 	if method is in ("Length", "Count") or SourceName(type) is "Dictionary"
 		return SourceName(type) is in ("List", "File", "Dictionary") or type is "Strict/Text" and method is "Length"
-	isOwn = Instantiation.IsBaseName(TypeEntry.ShortName(type)) or SourceName(type) is in ("File", "Directory")
-	method.Split(" ").First is in Natives and isOwn
+	if Instantiation.IsBaseName(TypeEntry.ShortName(type)) is false and SourceName(type) is not in ("File", "Directory")
+		return false
+	space = method.IndexOf(" ")
+	(space < 0 then method else method.Substring(0, space)) is in Natives
 SourceName(type Text) Text
 	Sample.IsNative("Strict/List(Number)", "Length")
 	Sample.IsNative("Strict/File", "Count")

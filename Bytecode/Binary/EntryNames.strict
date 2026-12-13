@@ -8,10 +8,13 @@ Index(name Text) Number
 	names.Index(name)
 Integers Numbers
 	EntryNames("a", "bc").Integers is (6, 2, 1, 97, 2, 98, 99)
-	mutable integers = List(Number) + names.Length
+	mutable integers = List(Mutable(Number))
+	integers.Add(names.Length)
 	for names
 		bytes = ByteEncoder.Empty.UnicodeBytes(value)
-		integers = integers + bytes.Length + bytes
+		integers.Add(bytes.Length)
+		for bytes
+			integers.Add(value)
 	List(Number) + integers.Length + integers
 HasAny(text Text, targets Dictionary(Text, Boolean)) Boolean
 	EntryNames.HasAny("number + Deeper.Base", Dictionary(("Deeper", true)))

@@ -102,16 +102,17 @@ CollectAll(paths Texts, root Text, files = List(Text), inference TypeInference =
 	Qualify(Merge(mains, used), paths.First, root)
 Rounds(paths Texts, root Text, files Texts, inference TypeInference) List(LinkRound)
 	NativeFolder.Rounds(List(Text) + "Missing.strict", ".", List(Text), ResolveCheck.Counting).Length is 0
+	stamped = paths.Length > 1 and files.Length > 0 then BinarySources(files).Stamped.Indexed else Dictionary(Text, Number)
 	mutable rounds = List(Mutable(LinkRound))
 	mutable known = Dictionary(Text, TypeEntry)
 	for paths
-		linked = LinkTypes(value, root, files, inference, known)
+		linked = LinkTypes(value, root, files, inference, known, stamped)
 		if linked.entries.Length is 0
 			return rounds
 		rounds.Add(linked)
 		known = linked.Known(known)
 	rounds
-LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry)) LinkRound
+LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number)) LinkRound
 	logger.Capture(true) is ""
 	NativeFolder.LinkTypes("Missing.strict", ".", List(Text), ResolveCheck.Counting).entries.Length is 0
 	logger.Capture(false).IndexOf("FileNotFound: Missing.strict") >= 0
@@ -120,7 +121,7 @@ LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Di
 		return FileCompiler.Unlinked
 	if selection is "" and Execute.Stale(List(Text) + path).Length is 0
 		return FileCompiler.Unlinked.With(Execute.Load(path, root))
-	linked = FileCompiler(false, selection).Build(path, root, files, inference, true, known)
+	linked = FileCompiler(false, selection).Build(path, root, files, inference, true, known, stamped)
 	if linked.entries.Length is 0
 		logger.Log("CompilationFailed: " + path)
 	linked
