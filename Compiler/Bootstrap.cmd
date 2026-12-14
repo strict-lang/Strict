@@ -251,6 +251,10 @@ if exist obj\strict.stageseed.exe move /y obj\strict.stageseed.exe strict.stages
 del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
 set "STRICT_GPU=%GPU%"
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
+rem every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
+set "STRICT_DEADLINE=0"
+rem a strict server would link over the running strict.exe instead of building strict.new.exe (bugs.md)
+set "STRICT_SERVER=0"
 .\%SEEDED% build strict || goto :failed
 if "%SEEDED%"=="strict.exe" goto :built
 .\strict.stageseed.exe stop >nul 2>&1

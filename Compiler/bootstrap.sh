@@ -63,6 +63,7 @@ STRICT_STAGE=$stage STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict
 if [ -n "$stage" ] && [ -x obj/$seeded ]; then mv -f obj/$seeded $seeded; fi
 rm -f Compiler/NativeCompiler Compiler/NativeCompiler.$platform.ll Compiler/NativeCompiler.$platform.llvm.mlir Compiler/NativeCompiler.$platform.mlir
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
-STRICT_BOOTSTRAP=$bootstrap ./$seeded build strict
+# every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
+STRICT_SERVER=0 STRICT_DEADLINE=0 STRICT_BOOTSTRAP=$bootstrap ./$seeded build strict
 if [ -n "$stage" ]; then ./$seeded stop >/dev/null 2>&1 || true; rm -f $seeded; fi
 printf 'Total: %ds %s/strict\n' $(($(date +%s) - begun)) "$(pwd)"
