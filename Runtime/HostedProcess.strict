@@ -3,6 +3,7 @@ constant runToolsCall = InstructionEntry.Invoke(2, ("Strict/Process", "RunTools"
 constant Running = Invocation(runToolsCall, (VmValue.OfText("missingStrictTool"), VmValue.OfList((VmValue.OfText("a"), VmValue.OfText("b")))), VmValue.None)
 constant Labeled = Invocation(runToolsCall, Running.Arguments + VmValue.OfNumber(2) + VmValue.OfList(List(VmValue) + VmValue.OfText("A")), VmValue.None)
 constant padded = "piped\n" + "x".Repeat(300)
+constant localeCall = Invocation(InstructionEntry.Invoke(0, ("Strict/System", "Locale", "Strict/Text"), List(Number), -1), List(VmValue), VmValue.None)
 constant batching = Invocation(
 	InstructionEntry.Invoke(
 		2,
@@ -112,6 +113,9 @@ Paused VmValue
 	VmValue.None
 Texted Text
 	HostedProcess(Hosted.SystemCall).Texted is in ("Windows", "Linux", "MacOS", "Unknown")
+	HostedProcess(localeCall).Texted is System.Locale
+	if call.MethodName is "Locale"
+		return System.Locale
 	if call.MethodName is "Variable"
 		return Process.Variable(call.Arguments.First.text)
 	call.MethodName is "Built" then Process(call.Instance.Member(0).text).Built else Process.OperatingSystem

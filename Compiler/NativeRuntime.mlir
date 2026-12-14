@@ -18175,6 +18175,17 @@
   // the value of the environment variable name, "" when it is not set
   func.func private @strict_process_variable(%self: f64, %name: f64) -> f64 {
     %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %result = func.call @strict_environment(%key) : (!llvm.ptr) -> f64
+    return %result : f64
+  }
+  llvm.mlir.global internal constant @strict_language_variable("LANG\00") : !llvm.array<5 x i8>
+  // the user's locale as the platform writes it, de_DE.UTF-8 in LANG (emscripten fills it from navigator.language)
+  func.func private @strict_language_setting() -> f64 {
+    %key = llvm.mlir.addressof @strict_language_variable : !llvm.ptr
+    %result = func.call @strict_environment(%key) : (!llvm.ptr) -> f64
+    return %result : f64
+  }
+  func.func private @strict_environment(%key: !llvm.ptr) -> f64 {
     %setting = llvm.call @getenv(%key) : (!llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %isSet = llvm.icmp "ne" %setting, %null : !llvm.ptr

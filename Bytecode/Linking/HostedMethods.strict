@@ -1,7 +1,7 @@
 constant TextMethods = ("File.ReadText", "File.WriteText", "File.Append")
 constant fileMethods = ("File.ReadLines", "File.Exists", "File.Write", "File.Delete", "File.Rename", "File.ReadBytes", "File.WriteLines", "File.WriteBytes", "File.Modified", "File.Length", "File.IsLocked", "File.InMemory")
 constant directoryMethods = ("Directory.Files", "Directory.Directories", "Directory.ReadModified", "Directory.Newest","Directory.Exists", "Directory.Create", "Directory.Change", "Directory.Current")
-constant processMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead")
+constant processMethods = ("Process.Input", "Process.Variable", "Process.InputLine", "Process.OperatingSystem", "Process.Current", "Process.Built", "Process.Elapsed", "Process.Id", "Process.MemoryUsed", "Process.FilesRead", "System.Locale")
 constant toolMethods = ("Process.Find", "Process.RunTool", "Process.RunTools", "Process.RunToolBatch", "Process.Start", "Process.Launch", "Process.Executed", "Process.Wait", "Process.Collect")
 constant mathMethods = ("Number.Logarithm", "Number.Random", "Number.Atan", "Degrees.Sin", "Degrees.Cos", "Degrees.Tan", "Ratio.Asin", "Ratio.Acos")
 constant libraryMethods = ("Library.Call", "Library.TextSlot", "Library.NumbersSlot", "Library.TextResult", "Library.NumbersResult", "Library.Failure")
@@ -11,7 +11,7 @@ constant gpuMethods = ("GpuMemory.Trim", "GpuMemory.Evict", "GpuMemory.Yield", "
 constant memoMethods = ("Memo.Has", "Memo.Texts", "Memo.Keep", "Sampler.IsTaken", "FrameSlots.Root", "Logger.Capture", "Strict.Test")
 constant budgetMethods = ("TestBudget.Overran", "TestBudget.Rest", "TestBudget.Watch", "TestBudget.Busy", "TestBudget.Limit", "TestBudget.Threads", "TestBudget.Repays")
 constant Methods = fileMethods + TextMethods + directoryMethods + processMethods + toolMethods + mathMethods + libraryMethods + runtimeMethods + budgetMethods + gpuMethods + memoMethods
-constant Types = ("File", "Directory", "Process", "Number", "Degrees", "Ratio", "Library", "TestBudget", "Time", "Socket", "Phases", "ConstantCache", "GpuMemory", "Memo", "Sampler", "FrameSlots", "Logger", "Strict")
+constant Types = ("File", "Directory", "Process", "Number", "Degrees", "Ratio", "Library", "TestBudget", "Time", "Socket", "Phases", "ConstantCache", "GpuMemory", "Memo", "Sampler", "FrameSlots", "Logger", "Strict", "System")
 IsHosted(type Text, method Text) Boolean
 	HostedMethods.IsHosted("File", "ReadLines") and HostedMethods.IsHosted("File", "Missing") is false
 	HostedMethods.IsHosted("Linker", "ReadLines") is false

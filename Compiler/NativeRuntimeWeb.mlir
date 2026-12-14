@@ -518,6 +518,10 @@
   }
   llvm.mlir.global internal constant @strict_web("\03\00\00\00\00\00\00\00\03\00\00\00\00\00\00\00Web\00") : !llvm.array<20 x i8>
   llvm.mlir.global internal constant @strict_start_failed("\2D\00\00\00\00\00\00\00\2D\00\00\00\00\00\00\00no processes in the browser, could not start \00") : !llvm.array<62 x i8>
+  func.func private @strict_system_locale(%self: f64) -> f64 {
+    %result = func.call @strict_language_setting() : () -> f64
+    return %result : f64
+  }
   func.func private @strict_process_operatingsystem(%self: f64) -> f64 {
     %nameLengths = llvm.mlir.addressof @strict_web : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8

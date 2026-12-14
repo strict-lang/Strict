@@ -347,6 +347,10 @@
   llvm.mlir.global internal constant @strict_start_failed("\10\00\00\00\00\00\00\00\10\00\00\00\00\00\00\00could not start \00") : !llvm.array<33 x i8>
   // tools and downloads stop after 10 minutes (30 s stopped clang in parallel builds and model downloads)
   llvm.mlir.global internal constant @strict_timed_out("\09\00\00\00\00\00\00\00\09\00\00\00\00\00\00\00timed out\00") : !llvm.array<26 x i8>
+  func.func private @strict_system_locale(%self: f64) -> f64 {
+    %result = func.call @strict_language_setting() : () -> f64
+    return %result : f64
+  }
   func.func private @strict_process_operatingsystem(%self: f64) -> f64 {
     %nameLengths = llvm.mlir.addressof @strict_macos : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8

@@ -1,0 +1,12 @@
+Language Text
+	System.Language.Length > 1
+	Tag(Locale)
+Locale Text
+	System.Locale.Length >= 0
+	""
+Tag(locale Text) Text
+	System.Tag("de_DE.UTF-8") is "de-DE" and System.Tag("fr-FR") is "fr-FR"
+	System.Tag("C") is "en-US" and System.Tag("") is "en-US" and System.Tag("pt_BR@euro") is "pt-BR"
+	System.Tag("POSIX") is "en-US"
+	name = locale.Split(".").First.Split("@").First.Replace("_", "-")
+	name.Length < 2 or name is "POSIX" then "en-US" else name

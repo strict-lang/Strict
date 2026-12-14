@@ -123,6 +123,7 @@ TypeHelper(kind Text, name Text) Text
 	Helpers(Texts, 1).TypeHelper("Memo", "Keep") is "strict_memo_keep"
 	Helpers(Texts, 1).TypeHelper("ObjectIndex", "Recall") is "strict_objectindex_recall"
 	Helpers(Texts, 1).TypeHelper("Strict", "Test") is ""
+	Helpers(Texts, 1).TypeHelper("System", "Locale") is "strict_system_locale"
 	if kind is "ConstantCache" and name is in ("At", "Store")
 		return name is "At" then "strict_list_get" else "strict_list_set"
 	isIndexed = kind is "ObjectIndex" and name is in ("Recall", "Remember")
