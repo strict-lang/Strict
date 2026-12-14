@@ -56,7 +56,11 @@ IsUsedIn(line Text, name Text) Boolean
 	Sample.IsUsedIn("let copy = logger", "logger")
 	Sample.IsUsedIn("Log(logger)", "logger")
 	Sample.IsUsedIn("mylogger", "logger") is false
-	line.IndexOf(" " + name) is not -1 or line.IndexOf("\t" + name) is not -1 or line.IndexOf("(" + name) is not -1
+	Sample.IsUsedIn("\t-angle * x", "angle")
+	for (" ", "\t", "(", "-")
+		if line.IndexOf(value + name) >= 0
+			return true
+	false
 IsExempt Boolean
 	Sample.IsExempt is false
 	TypeValidator(TypeShape("has a Number", "Run", "\ta", "Other Number", "\t2"), "Add").IsExempt is false
