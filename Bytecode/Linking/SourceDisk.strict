@@ -44,18 +44,18 @@ CachePath(normalized Text) Text
 	folder = Path(normalized).PathOnly.text
 	name = Path(normalized).FileName.RemoveExtension.text
 	(folder is "." or folder is "" then "." else folder) + objFolder + "/" + name + sourcesExtension
-ReadSingle(path Text, others Texts) Texts slow
+ReadSingle(path Text, others Texts, known = Dictionary(Text, Number)) Texts slow
 	Sample.ReadSingle("./obj/Missing.strict", List(Text)).Length is 0
-	IsSingle(path, others) then Read(FileCompiler.Normalize(path)) else List(Text)
+	IsSingle(path, others) then Read(FileCompiler.Normalize(path), known) else List(Text)
 WriteSingle(path Text, others Texts, files Texts) Texts slow
 	Sample.WriteSingle("./obj/Missing.strict", List(Text), List(Text)).Length is 0
 	IsSingle(path, others) then Write(FileCompiler.Normalize(path), files) else files
-Read(normalized Text) Texts slow
+Read(normalized Text, known = Dictionary(Text, Number)) Texts slow
 	HasSample and Sample.Write(SampleFile, List(Text) + SampleFile) is (SampleFile)
 	HasSample and Sample.Read(SampleFile) is (SampleFile)
 	cachePath = CachePath(normalized)
-	File(cachePath).Exists then Unpack(File(cachePath).ReadText) else List(Text)
-Unpack(content Text) Texts
+	File(cachePath).Exists then Unpack(File(cachePath).ReadText, known) else List(Text)
+Unpack(content Text, known = Dictionary(Text, Number)) Texts
 	Sample.Unpack("").Length is 0
 	Sample.Unpack("bad\n").Length is 0
 	Sample.Unpack("2 " + FrontendStamp.Current + " " + HashCode(".").Absolute + " -1 1 0\na\nb").Length is 0
@@ -65,7 +65,7 @@ Unpack(content Text) Texts
 	if IsHeaderCurrent(meta) is false
 		return List(Text)
 	lines = content.Substring(split + 1, content.Length - split - 1).Split("\n")
-	lines.Length is meta(3) + meta(4) and IsValid(lines, meta) then lines.Slice(0, meta(3)) else List(Text)
+	lines.Length is meta(3) + meta(4) and IsValid(lines, meta, known) then lines.Slice(0, meta(3)) else List(Text)
 IsHeaderCurrent(meta Numbers) Boolean
 	Sample.IsHeaderCurrent(ValidHead + (1, 1))
 	Sample.IsHeaderCurrent((Version - 1, FrontendStamp.Current, HashCode(".").Absolute, 1, 1, ValidHead(5), 1, 1)) is false
@@ -76,11 +76,11 @@ IsHeaderCurrent(meta Numbers) Boolean
 		return false
 	sameCount = meta.Length is 6 + meta(3) + meta(4)
 	meta(2) is HashCode(root).Absolute and sameCount and DirHash(Directory.Directories(root)) is meta(5)
-IsValid(lines Texts, meta Numbers) Boolean
+IsValid(lines Texts, meta Numbers, known = Dictionary(Text, Number)) Boolean
 	HasSample and Sample.IsValid(ValidPair, ValidHead + (Sample.Stamp(SampleFile), validObjMark))
 	files = lines.Slice(0, meta(3))
 	dirs = lines.Slice(meta(3), meta(4))
-	IsFilesCurrent(files, meta.Slice(6, meta(3))) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
+	IsFilesCurrent(files, meta.Slice(6, meta(3)), known) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
 Write(normalized Text, reached Texts) Texts slow
 	if reached.Length is 0
 		return reached
@@ -108,12 +108,14 @@ DirStamps(dirs Texts) Numbers
 DirHash(items Texts) Number
 	Sample.DirHash(List(Text) + "a") is HashCode("a").Absolute
 	HashCode(Text.Combine(items, "\n")).Absolute
-IsFilesCurrent(files Texts, stamps Numbers) Boolean
+IsFilesCurrent(files Texts, stamps Numbers, known = Dictionary(Text, Number)) Boolean
 	Sample.IsFilesCurrent(List(Text) + "./Any.strict", List(Number) + Sample.Stamp("./Any.strict"))
 	Sample.IsFilesCurrent(List(Text) + "./Any.strict", List(Number) + 1) is false
 	siblingEdited and Sample.IsFilesCurrent(List(Text) + refuseSibling, List(Number) + siblingOld) is false
+	Sample.IsFilesCurrent(List(Text) + "./Missing.strict", List(Number) + 99, Dictionary(("./Missing.strict", 99)))
+	Sample.IsFilesCurrent(List(Text) + "./Missing.strict", List(Number) + 99, Dictionary(("./Missing.strict", 1))) is false
 	for files
-		if Stamp(value) is not stamps(index)
+		if (value is in known and known(value) is stamps(index)) is false and Stamp(value) is not stamps(index)
 			return false
 	true
 IsDirsCurrent(dirs Texts, marks Numbers) Boolean

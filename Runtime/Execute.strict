@@ -85,7 +85,7 @@ Source(stale Texts, root Text, sources Texts) Texts
 	"./Examples/Sum.strict" is in Execute.Source(List(Text) + "Examples/Sum.strict", ".", List(Text))
 	if stale.Length is 0 or sources.Length > 0
 		return stale.Length is 0 then List(Text) else sources
-	SourceFiles(root).Of(FileCompiler.Normalize(stale.First), stale)
+	SourceFiles(root).Of(FileCompiler.Normalize(stale.First), stale, sourceStamps)
 Stale(paths Texts) Texts slow
 	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t1") is not Error
 	File(staleMain).Write("Run Number\n\tDep.Go + 1") is not Error

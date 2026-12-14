@@ -86,9 +86,10 @@ Folders(parent Text) Texts slow
 	mutable result = List(Mutable(Text))
 	for Directory.Directories(parent)
 		name = FileType(value)
-		if IsWalked(name)
-			result.Add(parent + "/" + name)
-			result = result + Folders(parent + "/" + name)
+		sub = parent + "/" + name
+		if IsWalked(name) and Tracking.IsData(name, sub) is false
+			result.Add(sub)
+			result = result + Folders(sub)
 	result
 Track(project Text) Texts slow
 	"../Strict/Compiler/Mlir" is in TypeFolders.None.Track("../Strict")

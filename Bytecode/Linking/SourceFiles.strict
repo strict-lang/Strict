@@ -10,11 +10,11 @@ constant strict = "Strict"
 constant strictExtension = ".strict"
 constant anyStrict = "./Any.strict"
 constant games = "./Games/"
-Of(path Text, others Texts = List(Text)) Texts slow
+Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
 	"./Math/Size.strict" is in SourceFiles(".").Of("./Math/Vector2.strict", List(Text) + "Math/Size.strict")
 	"./Xml/Xml.strict" is in SourceFiles(".").Of("./Xml")
-	cached = SourceDisk(root).ReadSingle(path, others)
+	cached = SourceDisk(root).ReadSingle(path, others, known)
 	if cached.Length > 0
 		return cached
 	mutable start = List(Mutable(Text))
