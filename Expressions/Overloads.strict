@@ -57,6 +57,14 @@ constant secondCall = Parser(Tokenizer("q.Second(1, \"a\")").Tokens).Parse
 constant default = " default"
 constant typesText = " types"
 constant generics = "Generics"
+constant copying = Overloads(
+	KnownTypes(
+		("A", "B/A"),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers),
+		(Scope("Copy", "A"), Scope("Copy", "A")),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers)
+	)
+)
 Chosen(owner Text, method Text, argumentTypes Texts) Number
 	Scaling.Chosen("Scaler", "Scaled", List(Text) + "Text") is 0
 	Scaling.Chosen("Scaler", "Scaled", List(Text) + TypeName.Number) is 1
@@ -201,16 +209,20 @@ Infer(node Node, instanceType Text, arguments Texts) Text
 	Picking.Infer(Mixing, "Picker", List(Text) + "Numbers") is "Numbers"
 	Picking.Infer(Choosing, "Picker", List(Text) + "Texts") is "Text"
 	Labeling.Infer(LabelerLabels, "Labeler", List(Text)) is "List(Numbers)"
+	copying.Infer(Node(NodeKind.Member, "Copy", Node(NodeKind.Type, "B/A")), "B/A", List(Text)) is "B/A"
 	isTyped = node.Kind is NodeKind.MethodCall and node.children.Length > 0 and node.children(0).Kind is NodeKind.Type
 	if node.text is "value" or isTyped and instanceType is node.text
 		return instanceType
 	position = types.Index(instanceType)
 	declared = position < 0 then "" else types.methods(position).TypeOf(node.text)
 	if declared is not in (TypeName.Generic, generics)
-		return types.MemberType(instanceType, node.text)
+		return Qualify(types.MemberType(instanceType, node.text), instanceType)
 	parameters = types.ParameterNames(types.parameters(position).TypeOf(node.text + typesText))
 	specialized = Specialize(declared, parameters, arguments)
 	specialized is declared then types.MemberType(instanceType, node.text) else specialized
+Qualify(type Text, instanceType Text) Text
+	copying.Qualify("Number", "B/A") is "Number"
+	type is not instanceType and type is instanceType.Split("/").Last then instanceType else type
 Specialize(type Text, declared Texts, arguments Texts) Text
 	Picking.Specialize(generics, generics, "Numbers") is "Numbers"
 	Picking.Specialize(TypeName.Generic, (TypeName.Number, generics), (TypeName.Number, "Texts")) is "Text"
