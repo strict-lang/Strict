@@ -2,6 +2,7 @@ constant ToolSeconds = 120
 constant jitHead = ("has logger", "Table(count Number) Numbers", "	GpuJit(Logger).Table(2) is (0, 0.001)", "	for count", "		index * 0.001", "Brains(input Numbers) BFloat16s")
 constant jitMid = ("	GpuJit(Logger).Brains((0, 1)) is (0, 1)", "	for input.Length", "		input(index)")
 constant jitRun = ("Run", "	let numbers = Brains(Table(129 * 128 * 128))", "	logger.Log(\"attention \" + Attention(numbers, numbers, numbers, 1, 1, 128, 128, false).Merged.Length)")
+constant windows = "Windows"
 Run Number
 	folder = "obj/output/GpuJitCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -21,7 +22,7 @@ Check(folder Text) slow
 	obj = folder + "/obj/GpuJit"
 	if not File(obj + ".ptx").Exists or not File(obj + ".runtime.ptx").Exists
 		return Error("A program build writes its PTX and the runtime PTX: " + built.Output)
-	CheckCompiledAndCach(folder + "/GpuJit" + (Process.OperatingSystem is "Windows" then ".exe" else ""))
+	CheckCompiledAndCach(folder + "/GpuJit" + (Process.OperatingSystem is windows then ".exe" else ""))
 CheckCompiledAndCach(exe Text) slow
 	compiled = RunExe(exe, true)
 	logger.Log(compiled.Trim)
@@ -32,7 +33,7 @@ CheckCompiledAndCach(exe Text) slow
 	if cached is Error or "The driver compiled" is in cached
 		return Error("Cached load called compiled: " + (cached to Text))
 RunExe(exe Text, noCache Boolean) Text slow
-	win = Process.OperatingSystem is "Windows"
+	win = Process.OperatingSystem is windows
 	extra = noCache then (win then "set CUDA_CACHE_DISABLE=1&& " else "CUDA_CACHE_DISABLE=1 ") else ""
 	cmd = (win then "set STRICT_GPU=all&& " else "STRICT_GPU=all ") + extra + "\"" + exe + "\""
 	res = Process.RunTool(win then "cmd" else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)

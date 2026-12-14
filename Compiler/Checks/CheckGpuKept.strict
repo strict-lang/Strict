@@ -24,6 +24,7 @@ constant cMainF = ("  float*pl=read_sf(v[4]),*kp=read_sf(v[5]);double pe=rel_err
 constant cMainG = ("  printf(\"%d tokens: relative error of 8 bit tokens %.2e, of kept tokens %.2e\\n\",tok,pe,ke);")
 constant cMainH = ("  if(tok>=64&&(pe<=1e-3||ke>=pe/100))return 3;if(ke>=1e-3)return 4;return 0;}")
 constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
+constant exeExtension = ".exe"
 Run Number
 	folder = "obj/output/KeptCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -41,7 +42,7 @@ Check(folder Text) slow
 RanCases(folder Text) slow
 	win = Process.OperatingSystem is "Windows"
 	cFile = folder + "/check.c"
-	exe = folder + "/check" + (win then ".exe" else "")
+	exe = folder + "/check" + (win then exeExtension else "")
 	head = cHead + cHelpA + cHelpB + cWriteA + (cWriteB + cWriteC + cWriteC2) + cWriteD + cReadA + cReadB + cReadC
 	File(cFile).Write(head + cError + cMainA + cMainB + cMainC + cMainD + cMainE + cMainF + cMainG + cMainH)
 	comp = Process.RunTool(Clang, "-O2 \"" + cFile + "\" -o \"" + exe + "\"" + (win then "" else " -lm"), ToolSeconds)
@@ -51,7 +52,7 @@ RanCases(folder Text) slow
 RunTokenCounts(folder Text, exe Text, win Boolean) slow
 	env = win then "set STRICT_GPU=all&& " else "STRICT_GPU=all "
 	place = TypeSource.Absolute(folder)
-	target = "\"" + place + "/KeptTokens" + (win then ".exe" else "") + "\""
+	target = "\"" + place + "/KeptTokens" + (win then exeExtension else "") + "\""
 	into = "cd " + (win then "/d \"" + place.Replace("/", "\\") else "\"" + place) + "\" && "
 	for ("96", "20")
 		args = value + " kept.safetensors " + target + " plain.safetensors kept.out.safetensors"

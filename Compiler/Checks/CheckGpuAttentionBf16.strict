@@ -11,6 +11,8 @@ constant writerC = ("  const char*h=\"{\\\"input\\\":{\\\"dtype\\\":\\\"F32\\\",
 constant writerD = ("  uint64_t hl=strlen(h),pl=hl+((-hl)&7);fwrite(&pl,8,1,f);fwrite(h,1,hl,f);for(uint64_t i=hl;i<pl;i++)fputc(' ',f);")
 constant writerE = ("  float pair[2]={0.0f,1.0f};for(uint64_t i=0;i<n/2;i++)fwrite(pair,4,2,f);fclose(f);return 0;}")
 constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
+constant attentionBrainsStrict = "/AttentionBrains.strict"
+constant windows = "Windows"
 Run Number
 	folder = "obj/output/AttentionCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -19,11 +21,11 @@ Run Number
 	Directory.Delete(folder)
 	result is Error then result else 0
 Check(folder Text) slow
-	isWin = Process.OperatingSystem is "Windows"
+	isWin = Process.OperatingSystem is windows
 	if PreparedData(folder, isWin) is Error
 		return Error("PrepareSafetensorsFailed")
-	File(folder + "/AttentionBrains.strict").Write(programHead + programRun + programTail)
-	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/AttentionBrains.strict", buildSeconds)
+	File(folder + attentionBrainsStrict).Write(programHead + programRun + programTail)
+	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + attentionBrainsStrict, buildSeconds)
 	if built.exitCode is not 0
 		return Error("BuildFailed: " + built.Output + built.error)
 	VerifiedBuild(folder, isWin)
@@ -48,7 +50,7 @@ PreparedData(folder Text, isWin Boolean) slow
 	if Process.RunTool(exe, "\"" + folder + "/attention.safetensors\"", writeSeconds).exitCode is not 0
 		return Error("WriteDataFailed")
 RunGpu(folder Text, exe Text) ProcessResult slow
-	win = Process.OperatingSystem is "Windows"
+	win = Process.OperatingSystem is windows
 	env = win then "set STRICT_GPU=all&& " else "STRICT_GPU=all "
 	cmd = "cd " + (win then "/d \"" + folder.Replace("/", "\\") else "\"" + folder) + "\" && " + env + exe
 	Process.RunTool(win then "cmd" else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", runSeconds)

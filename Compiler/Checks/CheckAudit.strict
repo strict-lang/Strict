@@ -4,12 +4,21 @@ constant chainLength = 70
 constant chainLast = 69
 constant mlirLockHeadA = ("module {", "  llvm.func @test_open(!llvm.ptr, i32, ...) -> i32", "  llvm.func @test_flock(i32, i32) -> i32", "  llvm.func @test_close(i32) -> i32")
 constant mlirLockHeadB = ("  func.func private @strict_named(%value: f64) -> !llvm.ptr {", "    %bits = arith.bitcast %value : f64 to i64", "    %pointer = llvm.inttoptr %bits : i64 to !llvm.ptr", "    return %pointer : !llvm.ptr", "  }")
-constant locksCA = ("#include <assert.h>", "#include <stdio.h>", "extern double lock_Posix(double), lock_Darwin(double);")
-constant locksCB = ("static int descriptors, blocked, invalid;", "int test_open(void* name, int flags, ...) { return invalid || descriptors == 64 ? -1 : ++descriptors; }")
-constant locksCC = ("int test_flock(int descriptor, int flags) { assert(descriptor >= 0); return blocked ? -1 : 0; }", "int test_close(int descriptor) { assert(descriptor > 0); --descriptors; return 0; }")
-constant locksCD = ("int main(void) { double (*locks[])(double) = {lock_Posix, lock_Darwin};", "  for (int p = 0; p < 2; p++) { descriptors = 0; blocked = 1;")
-constant locksCE = ("    for (int a = 0; a < 3000; a++) assert(locks[p](0) == 0); assert(descriptors == 0);", "    blocked = 0; assert(locks[p](0) == 1 && descriptors == 1); invalid = 1;")
-constant locksCF = ("    assert(locks[p](0) == 0 && descriptors == 1); invalid = 0; }", "  puts(\"Failed lock attempts close descriptors; successful locks stay held\"); return 0; }")
+constant locksC = (
+	"#include <assert.h>",
+	"#include <stdio.h>",
+	"extern double lock_Posix(double), lock_Darwin(double);",
+	"static int descriptors, blocked, invalid;",
+	"int test_open(void* name, int flags, ...) { return invalid || descriptors == 64 ? -1 : ++descriptors; }",
+	"int test_flock(int descriptor, int flags) { assert(descriptor >= 0); return blocked ? -1 : 0; }",
+	"int test_close(int descriptor) { assert(descriptor > 0); --descriptors; return 0; }",
+	"int main(void) { double (*locks[])(double) = {lock_Posix, lock_Darwin};",
+	"  for (int p = 0; p < 2; p++) { descriptors = 0; blocked = 1;",
+	"    for (int a = 0; a < 3000; a++) assert(locks[p](0) == 0); assert(descriptors == 0);",
+	"    blocked = 0; assert(locks[p](0) == 1 && descriptors == 1); invalid = 1;",
+	"    assert(locks[p](0) == 0 && descriptors == 1); invalid = 0; }",
+	"  puts(\"Failed lock attempts close descriptors; successful locks stay held\"); return 0; }"
+)
 constant holdC = ("#include <stdio.h>", "#include <stdlib.h>", "int main(int c, char** v) { FILE* f = fopen(v[1], \"rb\"); int r = system(v[2]); if (f) fclose(f); return r; }")
 constant optLockFlags = "--mlir-disable-threading --convert-arith-to-llvm --convert-func-to-llvm --convert-cf-to-llvm --reconcile-unrealized-casts"
 constant valueHead = ("has logger", "constant Stored = Made(4)", "Run Number", "	let values = Results(1024)", "	logger.Log(values.Sum to Text)", "	values.Sum is 1024 then 0 else 1")
@@ -21,6 +30,27 @@ constant Clang = Toolchain(Platform.Current, ".").Locate("clang")
 constant Opt = Toolchain(Platform.Current, ".").Locate("mlir-opt")
 constant Translate = Toolchain(Platform.Current, ".").Locate("mlir-translate")
 constant Linker = Toolchain(Platform.Current, ".").Locate("lld-link")
+constant run = "Run"
+constant hasLogger = "has logger"
+constant discoveryCheckStrict = "/DiscoveryCheck.strict"
+constant strict = "strict"
+constant strictExtension = ".strict"
+constant toText = ") to Text)"
+constant linkCheckStrict = "/LinkCheck.strict"
+constant trueText = "true"
+constant exeExtension = ".exe"
+constant windows = "Windows"
+constant locks = "locks"
+constant replace = "replace"
+constant discovery = "discovery"
+constant linking = "linking"
+constant closeBrace = "\n  }"
+constant locksFolder = "/locks"
+constant appExe = "/app.exe"
+constant old = "old"
+constant appNewExe = "/app.new.exe"
+constant new = "new"
+constant replaceCheckStrict = "/ReplaceCheck.strict"
 Run(arguments Texts) Number
 	folder = "Examples/AuditCheck" + 1000000.Random.Floor
 	result = RanSelect(folder, arguments)
@@ -29,17 +59,17 @@ Run(arguments Texts) Number
 RanSelect(folder Text, arguments Texts) slow
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
-	for ("locks", "replace", "discovery", "linking", "values")
+	for (locks, replace, discovery, linking, "values")
 		if arguments.Length is 0 or value is in arguments
 			RanName(folder, value)
 RanName(folder Text, name Text) slow
-	if name is "locks"
+	if name is locks
 		return CheckLocks(folder)
-	if name is "replace"
+	if name is replace
 		return CheckReplace(folder)
-	if name is "discovery"
+	if name is discovery
 		return CheckDiscovery(folder)
-	if name is "linking"
+	if name is linking
 		return CheckLinking(folder)
 	CheckValues(folder)
 CheckLocks(folder Text) slow
@@ -47,86 +77,86 @@ CheckLocks(folder Text) slow
 	darwin = LockedMlir("Darwin")
 	kept = List(Text) + "  func.func private @strict_file_lock_kept(%p: f64, %k: i64) { return }"
 	File(folder + "/locks.mlir").Write(mlirLockHeadA + mlirLockHeadB + kept + posix + darwin + (List(Text) + "}"))
-	File(folder + "/locks.c").Write(locksCA + locksCB + locksCC + locksCD + locksCE + locksCF)
+	File(folder + "/locks.c").Write(locksC)
 	BuiltLocks(folder)
 LockedMlir(name Text) Texts slow
 	src = Text.Combine(File("Compiler/NativeRuntime" + name + ".mlir").ReadLines, "\n")
-	chunk = src.Split("  func.func private @strict_file_islocked(")(1).Split("\n  }")(0)
+	chunk = src.Split("  func.func private @strict_file_islocked(")(1).Split(closeBrace)(0)
 	renamed = "  func.func @lock_" + name + "(" + chunk.Replace("@open(", "@test_open(")
-	(renamed.Replace("@flock(", "@test_flock(").Replace("@close(", "@test_close(") + "\n  }").Split("\n")
+	(renamed.Replace("@flock(", "@test_flock(").Replace("@close(", "@test_close(") + closeBrace).Split("\n")
 BuiltLocks(folder Text) slow
 	trCmd = "--mlir-disable-threading --mlir-to-llvmir \"" + folder + "/l.mlir\" -o \"" + folder + "/l.ll\""
 	optArgs = "\"" + folder + "/locks.mlir\" " + optLockFlags + " -o \"" + folder + "/l.mlir\""
 	r1 = Process.RunTool(Opt, optArgs, ToolSeconds)
 	r2 = r1.exitCode is 0 then Process.RunTool(Translate, trCmd, ToolSeconds) else r1
-	ext = Process.OperatingSystem is "Windows" then ".exe" else ""
+	ext = Process.OperatingSystem is windows then exeExtension else ""
 	lArgs = "\"" + folder + "/l.ll\" \"" + folder + "/locks.c\" -O2 -Wno-override-module -o \""
-	r3 = r2.exitCode is 0 then Process.RunTool(Clang, lArgs + folder + "/locks" + ext + "\"", ToolSeconds) else r2
-	r4 = r3.exitCode is 0 then Process.RunTool(folder + "/locks" + ext, "", ToolSeconds) else r3
+	r3 = r2.exitCode is 0 then Process.RunTool(Clang, lArgs + folder + locksFolder + ext + "\"", ToolSeconds) else r2
+	r4 = r3.exitCode is 0 then Process.RunTool(folder + locksFolder + ext, "", ToolSeconds) else r3
 	logger.Log(r4.Output.Trim)
 	if r4.exitCode is not 0
 		return Error("LocksFailed: " + r4.Output + r4.error)
 CheckReplace(folder Text) slow
-	if Process.OperatingSystem is not "Windows"
+	if Process.OperatingSystem is not windows
 		return Error("Replacement check requires Windows file sharing")
 	File(folder + "/hold.c").Write(holdC)
 	hold = Process.RunTool(Clang, "-O2 \"" + folder + "/hold.c\" -o \"" + folder + "/hold.exe\"", ToolSeconds)
 	if hold.exitCode is not 0
 		return Error("HoldCompileFailed: " + hold.Output + hold.error)
-	File(folder + "/ReplaceCheck.strict").Write(ReplaceBody(folder + "/app.exe"))
-	File(folder + "/app.exe").Write("old".Bytes)
-	File(folder + "/app.new.exe").Write("new".Bytes)
+	File(folder + replaceCheckStrict).Write(ReplaceBody(folder + appExe))
+	File(folder + appExe).Write(old.Bytes)
+	File(folder + appNewExe).Write(new.Bytes)
 	VerifyReplace(folder)
 VerifyReplace(folder Text) slow
-	cmd = "\"" + Process.Find("strict").executable + "\" \"" + folder + "/ReplaceCheck.strict\""
+	cmd = "\"" + Process.Find(strict).executable + "\" \"" + folder + "/ReplaceCheck.strict\""
 	held = Process.RunTool(folder + "/hold.exe", "\"" + folder + "/app.new.exe\" \"" + cmd + "\"", ToolSeconds)
-	keptOld = File(folder + "/app.exe").Exists and File(folder + "/app.exe").ReadBytes is "old".Bytes
-	if held.exitCode is not 0 or not keptOld or File(folder + "/app.new.exe").ReadBytes is not "new".Bytes
+	keptOld = File(folder + appExe).Exists and File(folder + appExe).ReadBytes is old.Bytes
+	if held.exitCode is not 0 or not keptOld or File(folder + appNewExe).ReadBytes is not new.Bytes
 		return Error("FailedInstallCorruptedFiles: " + held.Output + held.error)
-	open = Process.RunTool(Process.Find("strict").executable, folder + "/ReplaceCheck.strict", ToolSeconds)
-	ok = open.exitCode is 0 and File(folder + "/app.exe").ReadBytes is "new".Bytes
-	if not ok or File(folder + "/app.new.exe").Exists or File(folder + "/app.old.exe").Exists
+	open = Process.RunTool(Process.Find(strict).executable, folder + replaceCheckStrict, ToolSeconds)
+	ok = open.exitCode is 0 and File(folder + appExe).ReadBytes is new.Bytes
+	if not ok or File(folder + appNewExe).Exists or File(folder + "/app.old.exe").Exists
 		return Error("CleanReplaceFailed: " + open.Output + open.error)
 	logger.Log("Failed replacement restores original; successful replacement removes backup")
 ReplaceBody(original Text) Texts
 	replaced = "Intermediates(Logger).Replace(\"" + original + "\", \"" + original.Replace(".exe", ".new.exe") + "\")"
-	("has build Compiler/NativeBuild", "has logger", "Run", "\tlogger.Log(" + replaced + ")")
+	("has build Compiler/NativeBuild", hasLogger, run, "\tlogger.Log(" + replaced + ")")
 CheckDiscovery(folder Text) slow
 	for chainLength
 		line = index < chainLast then "has next Hop" + (index + 1) else "has number"
-		File(folder + "/Hop" + index + ".strict").Write(List(Text) + line)
+		File(folder + "/Hop" + index + strictExtension).Write(List(Text) + line)
 	sfArg = "SourceFiles(\".\").Of(\"./" + folder + "/Hop0.strict\")"
-	sfLine = "\tlogger.Log((\"./" + folder + "/Hop69.strict\" is in " + sfArg + ") to Text)"
-	File(folder + "/DiscoveryCheck.strict").Write(("has logger", "Run", sfLine))
-	res = Process.RunTool(Process.Find("strict").executable, folder + "/DiscoveryCheck.strict", ToolSeconds)
-	if res.exitCode is not 0 or not res.Output.Trim.EndsWith("true")
+	sfLine = "\tlogger.Log((\"./" + folder + "/Hop69.strict\" is in " + sfArg + toText
+	File(folder + discoveryCheckStrict).Write((hasLogger, run, sfLine))
+	res = Process.RunTool(Process.Find(strict).executable, folder + discoveryCheckStrict, ToolSeconds)
+	if res.exitCode is not 0 or not res.Output.Trim.EndsWith(trueText)
 		return Error("DiscoveryFailed: " + res.Output + res.error)
 	logger.Log("Source discovery reaches all 70 dependency edges")
 CheckLinking(folder Text) slow
 	for chainLength
 		body = index < chainLast then "\tChain" + (index + 1) + ".Result" else "\t7"
-		File(folder + "/Chain" + index + ".strict").Write(("Result Number", body))
+		File(folder + "/Chain" + index + strictExtension).Write(("Result Number", body))
 	cmpCall = "FileCompiler(true).Compile(\"./" + folder + "/Chain0.strict\", \".\", false).Length >= 70"
-	line = "\tlogger.Log((" + cmpCall + ") to Text)"
-	File(folder + "/LinkCheck.strict").Write(("has logger", "Run", line))
-	res = Process.RunTool(Process.Find("strict").executable, folder + "/LinkCheck.strict", ToolSeconds)
-	if res.exitCode is not 0 or not res.Output.Trim.EndsWith("true")
+	line = "\tlogger.Log((" + cmpCall + toText
+	File(folder + linkCheckStrict).Write((hasLogger, run, line))
+	res = Process.RunTool(Process.Find(strict).executable, folder + linkCheckStrict, ToolSeconds)
+	if res.exitCode is not 0 or not res.Output.Trim.EndsWith(trueText)
 		return Error("LinkingFailed: " + res.Output + res.error)
 	logger.Log("Linking closes a chain longer than 50 rounds")
 CheckValues(folder Text) slow
 	File(folder + "/CachePair.strict").Write(("has Left Number", "has Right Number"))
 	src = folder + "/ValueCheck.strict"
 	File(src).Write(valueHead + valueMid + valueTailA + valueTailB + valueExtra)
-	built = Process.RunTool(Process.Find("strict").executable, "build " + src, ToolSeconds)
+	built = Process.RunTool(Process.Find(strict).executable, "build " + src, ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildValuesFailed: " + built.Output + built.error)
 	mlir = Text.Combine(File(folder + "/obj/ValueCheck.mlir").ReadLines, "\n")
 	hasClaim = "strict_cache_claim(" is in mlir and "strict_cache_publish(" is in mlir
 	if not hasClaim or "ValueCheck_Results_1_loop" is not in mlir
 		return Error("MissingCacheOrParallelMlir")
-	RunValues(folder + "/ValueCheck" + (Process.OperatingSystem is "Windows" then ".exe" else ""))
+	RunValues(folder + "/ValueCheck" + (Process.OperatingSystem is windows then exeExtension else ""))
 RunValues(exe Text) slow
-	win = Process.OperatingSystem is "Windows"
+	win = Process.OperatingSystem is windows
 	for ("1", "4")
 		env = "STRICT_THREADS=" + value + (win then "&& set STRICT_GPU=0&& " else " STRICT_GPU=0 ")
 		shArgs = (win then "/c set " else "-c \"") + env + "\"" + exe + "\"" + (win then "" else "\"")

@@ -15,29 +15,37 @@ constant kM05 = "llvm.store %st, %ks : i64, ~p\nllvm.store %c, %cs : i64, ~p\n%l
 constant kM06 = "%r = arith.extui %h : i1 to i32\nllvm.return %r : i32\n}\nllvm.mlir.global internal @strict_gpu_active(0 : i64) : i64\nllvm.mlir.global internal @strict_gpu_cache(dense<0> : tensor<524288xi64>) : !llvm.array<524288 x i64>"
 constant kM07 = "func.func private @strict_gpu_entry(%i: i64) -> ~p {\n%e = ~a8 : i64\n%c = ~mad@strict_gpu_cache : ~p\n%o = arith.muli %i, %e : i64"
 constant kM08 = "%p = ~gep %c[0, %o] : (~p, i64) -> ~p, !llvm.array<524288 x i64>\nreturn %p : ~p\n}\nllvm.func @cache_address() -> ~p {\n%c = ~mad@strict_gpu_cache : ~p\nllvm.return %c : ~p\n}"
-constant kM09 = "llvm.func @scope_choice(%f: i64) -> i64 {\n%z = ~a0 : i64\n%a = ~mad@strict_gpu_active : ~p\nllvm.store %f, %a : i64, ~p\n%c = ~cstrict_gpu_oldest() : () -> ~p"
-constant kM10 = "llvm.store %z, %a : i64, ~p\n%b = llvm.ptrtoint %c : ~p to i64\nllvm.return %b : i64\n}\nllvm.mlir.global internal @testDriverFree(0 : i64) : i64\nllvm.mlir.global internal @testAllocations(0 : i64) : i64"
-constant kM11 = "llvm.func @testAlloc(%s: ~p, %b: i64) -> i32 {\n%z = ~mc(0 : i32) : i32\n%o = ~mc(1 : i64) : i64\n%sh = ~mc(40 : i64) : i64"
-constant kM12 = "%cs = ~mad@testAllocations : ~p\n%c = llvm.load %cs : ~p -> i64\n%n = llvm.add %c, %o : i64\nllvm.store %n, %cs : i64, ~p\n%h = llvm.shl %n, %sh : i64"
-constant kM13 = "%d = llvm.or %h, %b : i64\nllvm.store %d, %s : i64, ~p\nllvm.return %z : i32\n}\nllvm.func @testRelease(%d: i64) -> i32 {\n%z = ~mc(0 : i32) : i32\nllvm.return %z : i32\n}"
-constant kM14 = "llvm.func @testInfo(%f: ~p, %t: ~p) -> i32 {\n%z = ~mc(0 : i32) : i32\n%s = ~mad@testDriverFree : ~p\n%v = llvm.load %s : ~p -> i64"
-constant kM15 = "llvm.store %v, %f : i64, ~p\nllvm.store %v, %t : i64, ~p\nllvm.return %z : i32\n}\nfunc.func private @strict_gpu_others_free() -> i64 {\n%u = ~a-1 : i64\nreturn %u : i64\n}"
-constant kM16 = "func.func private @strict_gpu_call(%i: i64) -> ~p {\n%al = ~mad@testAlloc : ~p\n%rl = ~mad@testRelease : ~p\n%inf = ~mad@testInfo : ~p"
-constant kM17 = "%pt = ~mad@testPut : ~p\n%rc = ~mad@testRecord : ~p\n%wt = ~mad@testWait : ~p\n%c6 = ~a6 : i64\n%c7 = ~a7 : i64\n%c14 = ~a14 : i64"
-constant kM18 = "%c27 = ~a27 : i64\n%c33 = ~a33 : i64\n%i6 = arith.cmpi eq, %i, %c6 : i64\n%i7 = arith.cmpi eq, %i, %c7 : i64\n%i14 = arith.cmpi eq, %i, %c14 : i64"
-constant kM19 = "%i27 = arith.cmpi eq, %i, %c27 : i64\n%i33 = arith.cmpi eq, %i, %c33 : i64\n%s1 = llvm.select %i33, %wt, %inf : i1, ~p\n%s2 = llvm.select %i27, %rc, %s1 : i1, ~p\n%s3 = llvm.select %i14, %pt, %s2 : i1, ~p"
-constant kM20 = "%s4 = llvm.select %i7, %rl, %s3 : i1, ~p\n%ch = llvm.select %i6, %al, %s4 : i1, ~p\nreturn %ch : ~p\n}\nllvm.mlir.global internal @testCalls(dense<0> : tensor<64xi64>) : !llvm.array<64 x i64>"
-constant kM21 = "llvm.mlir.global internal @testHanded(0 : i64) : i64\nfunc.func private @strict_gpu_handed(%t: i64, %a: i1) -> i64 {\n%o = ~a1 : i64\n%s = ~mad@testHanded : ~p\n%d = llvm.load %s : ~p -> i64"
-constant kM22 = "%n = arith.addi %d, %o : i64\nllvm.store %n, %s : i64, ~p\nreturn %d : i64\n}\nfunc.func private @strict_gpu_release(%d: i64) {\nreturn\n}"
-constant kM23 = "func.func private @strict_gpu_captured(%f: ~p) {\nreturn\n}\nfunc.func private @strict_gpu_stream() -> ~p {\n%m = ~mc(999 : i64) : i64\n%s = llvm.inttoptr %m : i64 to ~p\nreturn %s : ~p\n}"
-constant kM24 = "llvm.func @testLogged(%k: i64, %a: i64, %b: i64) -> i32 {\n%z = ~mc(0 : i32) : i32\n%o = ~mc(1 : i64) : i64\n%t = ~mc(3 : i64) : i64\n%cs = ~mad@testCalls : ~p"
-constant kM25 = "%c = llvm.load %cs : ~p -> i64\n%off = llvm.mul %c, %t : i64\n%st = llvm.add %off, %o : i64\n%ks = ~gep %cs[%st] : (~p, i64) -> ~p, i64\nllvm.store %k, %ks : i64, ~p"
-constant kM26 = "%p1 = ~gep %ks[1] : (~p) -> ~p, i64\nllvm.store %a, %p1 : i64, ~p\n%p2 = ~gep %ks[2] : (~p) -> ~p, i64\nllvm.store %b, %p2 : i64, ~p"
-constant kM27 = "%n = llvm.add %c, %o : i64\nllvm.store %n, %cs : i64, ~p\nllvm.return %z : i32\n}\nllvm.func @testPut(%d: i64, %h: ~p, %b: i64, %s: ~p) -> i32 {\n%k = ~mc(1 : i64) : i64"
-constant kM28 = "%sb = llvm.ptrtoint %s : ~p to i64\n%l = llvm.call @testLogged(%k, %sb, %d) : (i64, i64, i64) -> i32\nllvm.return %l : i32\n}\nllvm.func @testRecord(%e: ~p, %s: ~p) -> i32 {\n%k = ~mc(2 : i64) : i64"
-constant kM29 = "%eb = llvm.ptrtoint %e : ~p to i64\n%sb = llvm.ptrtoint %s : ~p to i64\n%l = llvm.call @testLogged(%k, %eb, %sb) : (i64, i64, i64) -> i32\nllvm.return %l : i32\n}\nllvm.func @testWait(%s: ~p, %e: ~p, %f: i32) -> i32 {"
-constant kM30 = "%k = ~mc(3 : i64) : i64\n%sb = llvm.ptrtoint %s : ~p to i64\n%eb = llvm.ptrtoint %e : ~p to i64\n%l = llvm.call @testLogged(%k, %sb, %eb) : (i64, i64, i64) -> i32\nllvm.return %l : i32\n}"
+constant kindParts = (
+	09,
+	10,
+	11,
+	12,
+	13,
+	14,
+	15,
+	16,
+	17,
+	18,
+	19,
+	20,
+	21,
+	22,
+	23,
+	24,
+	25,
+	26,
+	27,
+	28,
+	29,
+	30
+)
 constant poolStats = "llvm.func @pool_stats() -> ~p {\n%p = ~mad@pool_counters : ~p\nllvm.return %p : ~p\n}\nllvm.func @pool_spilled() -> ~p {\n%p = ~mad@strict_gpu_spilled_bytes : ~p\nllvm.return %p : ~p\n}"
+constant llExtension = ".ll"
+constant obj = ".obj\""
+constant strictGpuHanded = "strict_gpu_handed"
+constant strictGpuSpill = "strict_gpu_spill"
+constant callStrictGpuAhead = "call @strict_gpu_ahead_join"
+constant closeBrace = "\n  }"
 Run Number
 	folder = "obj/output/GpuCacheCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -53,13 +61,13 @@ Run Number
 	0
 CheckedPatterns(src Text)
 	CheckedPatterns("") is Error
-	for ("strict_gpu_evicted", "strict_gpu_handed")
+	for ("strict_gpu_evicted", strictGpuHanded)
 		if "call @strict_gpu_active_has" is not in ExtractedFn(src, value)
 			return Error("Missing active-input check in " + value)
-	for ("strict_gpu_spill", "strict_gpu_handed")
+	for (strictGpuSpill, strictGpuHanded)
 		if "call @strict_gpu_is_rows" is not in ExtractedFn(src, value)
 			return Error("Missing is_rows in " + value)
-	for ("strict_gpu_spill", "strict_gpu_unspilled")
+	for (strictGpuSpill, "strict_gpu_unspilled")
 		if "%slot[6]" is not in ExtractedFn(src, value)
 			return Error("Missing slot[6] in " + value)
 	CheckedUploadCalls(src, ExtractedFn(src, "strict_gpu_obtain").Split("  ^ownCollect")(1))
@@ -70,16 +78,16 @@ CheckedUploadCalls(src Text, collect Text)
 		return Error("Lend must precede alloc in obtain")
 	if "call @strict_gpu_ahead_hit" is not in ExtractedFn(src, "strict_gpu_rows")
 		return Error("rows missing ahead_hit")
-	if "call @strict_gpu_ahead_join" is not in ExtractedFn(src, "strict_gpu_replay")
+	if callStrictGpuAhead is not in ExtractedFn(src, "strict_gpu_replay")
 		return Error("replay missing ahead_join")
-	if "call @strict_gpu_ahead_join" is not in ExtractedFn(src, "strict_gpu_capture")
+	if callStrictGpuAhead is not in ExtractedFn(src, "strict_gpu_capture")
 		return Error("capture missing")
 ExtractedFn(src Text, name Text) Text
 	ExtractedFn("", "a") is Error
 	ExtractedFn("\n  func.func private @a(x) {\n    y\n  }", "a").EndsWith("y\n  }")
 	marker = "\n  func.func private @" + name + "("
 	split = src.Split(marker)
-	split.Length < 2 then Error("MissingMlirFn: " + name) else marker + split(1).Split("\n  }")(0) + "\n  }"
+	split.Length < 2 then Error("MissingMlirFn: " + name) else marker + split(1).Split(closeBrace)(0) + closeBrace
 Expand(raw Text) Text
 	spelled = raw.Replace("~p", "!llvm.ptr").Replace("~c", "func.call @").Replace("~a", "arith.constant ")
 	expanded = spelled.Replace("~f", "func.func private @strict_gpu_").Replace("~mad", "llvm.mlir.addressof ")
@@ -90,9 +98,7 @@ KindMlirText(src Text) Texts
 	out = out + (kM05 + "\n" + kM06 + "\n" + kM07 + "\n" + kM08)
 	out = out + (ExtractedGlobalsAndFns(src, kindNamesA + kindNamesB, kindGlobals))
 	out = out + (ExtractedFn(src, "strict_gpu_allocated") + "\n" + ExtractedFn(src, "strict_gpu_ahead_joined"))
-	out = out + (kM09 + "\n" + kM10 + "\n" + kM11 + "\n" + kM12 + "\n" + kM13 + "\n" + kM14 + "\n" + kM15 + "\n" + kM16)
-	out = out + (kM17 + "\n" + kM18 + "\n" + kM19 + "\n" + kM20 + "\n" + kM21 + "\n" + kM22 + "\n" + kM23 + "\n" + kM24)
-	out = out + (kM25 + "\n" + kM26 + "\n" + kM27 + "\n" + kM28 + "\n" + kM29 + "\n" + kM30 + "\n" + KindTail)
+	out = out + Text.Combine(kindParts + KindTail, "\n")
 	Expand(Text.Combine(out, "\n")).Split("\n")
 KindTail Text
 	constant remember = "func.func private @strict_gpu_remember(%l: f64, %k: i64, %c: i64, %o: ~p, %p: i64) {\nreturn\n}"
@@ -181,10 +187,10 @@ BuiltDll(folder Text, name Text, lines Texts, exports Text) slow
 	tArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + base + ".1\" -o \"" + base + ".ll\""
 	r2 = r1.exitCode is 0 then Process.RunTool(CheckAudit.Translate, tArgs, ToolSeconds) else r1
 	if r2.exitCode is 0
-		File(base + ".ll").Write(File(base + ".ll").ReadLines + (List(Text) + "@_fltused = global i32 0"))
-	cFlags = "--target=x86_64-pc-windows-msvc -Wno-override-module -O2 -c \"" + base + ".ll\" -o \"" + base + ".obj\""
+		File(base + llExtension).Write(File(base + llExtension).ReadLines + (List(Text) + "@_fltused = global i32 0"))
+	cFlags = "--target=x86_64-pc-windows-msvc -Wno-override-module -O2 -c \"" + base + ".ll\" -o \"" + base + obj
 	r3 = r2.exitCode is 0 then Process.RunTool(CheckAudit.Clang, cFlags, ToolSeconds) else r2
-	lFlags = "/dll /noentry " + exports + " /out:\"" + base + ".dll\" \"" + base + ".obj\""
+	lFlags = "/dll /noentry " + exports + " /out:\"" + base + ".dll\" \"" + base + obj
 	r4 = r3.exitCode is 0 then Process.RunTool(CheckAudit.Linker, lFlags, ToolSeconds) else r3
 	if r4.exitCode is not 0
 		return Error("BuildDllFailed " + name + ": " + r4.Output + r4.error)

@@ -14,6 +14,8 @@ constant cWinWait = ("  WaitForMultipleObjects(16, h, TRUE, 10000); for (int i =
 constant cNixRun = ("  pthread_t t[16];", "  for (int i = 0; i < 16; i++) pthread_create(&t[i], 0, worker, (void*)(size_t)i);", "  for (int i = 0; i < 16; i++) pthread_join(t[i], 0);", "#endif")
 constant cCheck = ("  for (int i = 0; i < 16; i++) { if (assigned[i] <= 0 || assigned[i] >= 65536) return 2;", "    for (int j = i + 1; j < 16; j++) if (assigned[i] == assigned[j]) return 3; }", "  return 0;", "}")
 constant cLookup = ("  fn_listen = (Fn)DLL_SYM(lib, \"Socket_Listen\");", "  fn_port = (Fn)DLL_SYM(lib, \"Socket_Port\");", "  fn_close = (Fn)DLL_SYM(lib, \"Socket_Close\");")
+constant windows = "Windows"
+constant exeExtension = ".exe"
 Run Number
 	folder = "Examples/SocketCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -35,16 +37,16 @@ Check(folder Text) slow
 			return Error("ConcurrentSocketChecksFailed: " + value.Output + value.error)
 	logger.Log("Concurrent loopbacks pass with the old fixed port occupied")
 RanConcurrent List(ProcessResult) slow
-	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+	extension = Process.OperatingSystem is windows then exeExtension else ""
 	Process.RunTools("Networking/obj/SocketChecks.test" + extension, EmptyArguments, ToolSeconds)
 EmptyArguments Texts
 	EmptyArguments.Length is Threads
 	for Threads
 		""
 CheckedThreads(folder Text) slow
-	isWindows = Process.OperatingSystem is "Windows"
+	isWindows = Process.OperatingSystem is windows
 	cFile = folder + "/threads.c"
-	exe = folder + "/threads" + (isWindows then ".exe" else "")
+	exe = folder + "/threads" + (isWindows then exeExtension else "")
 	File(cFile).Write(ThreadCode("Networking/native/Networking." + (isWindows then "dll" else "so")))
 	args = "-O2 \"" + cFile + "\" -o \"" + exe + "\"" + (isWindows then "" else " -ldl -lpthread")
 	compile = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), args, ToolSeconds)

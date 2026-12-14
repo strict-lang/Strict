@@ -27,6 +27,7 @@ constant pairA = "has real Number\nhas imaginary Number\n+(other) Pair\n\tPair(1
 constant pairB = "Squared Pair\n\tPair(1, 2).Squared is Pair(-3, 4)\n\tPair(real * real - imaginary * imaginary, 2 * real * imaginary)\nSquaredLength Number\n\tPair(3, 4).SquaredLength is 25\n\treal * real + imaginary * imaginary"
 constant simpleA = "has logger\nTable(count Number) Numbers\n\tSimpleRead(Logger).Table(2) is (0, 0.5)\n\tfor count\n\t\tindex / count\nRead(table Numbers, count Number) Numbers\n\tSimpleRead(Logger).Read((1, 2), 3) is (2, 4, 2)"
 constant simpleB = "\tfor count\n\t\ttable(index % table.Length) * 2\nRun\n\tlet read = Read(Table(1000), 2000000)\n\tlogger.Log(\"read \" + read(0) + \" \" + read(1999999))"
+constant windows = "Windows"
 Run Number
 	folder = "obj/output/ResidencyCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -81,7 +82,7 @@ CheckViewingAndPending(folder Text) slow
 	built = Process.RunTool(Process.Find("strict").executable, "build " + folder + "/Viewing.strict", ToolSeconds)
 	if built.exitCode is not 0
 		return Error("BuildViewingFailed: " + built.Output + built.error)
-	ext = Process.OperatingSystem is "Windows" then ".exe" else ""
+	ext = Process.OperatingSystem is windows then ".exe" else ""
 	tested = Process.RunTool(folder + "/obj/Viewing.test" + ext, "", ToolSeconds)
 	if tested.exitCode is not 0
 		return Error("Viewing native test failed: " + tested.Output + tested.error)
@@ -94,7 +95,7 @@ BuiltAndRan(folder Text, name Text, code Text, settings Texts) Text slow
 	built = CheckMemory.Build(folder, name, code, "", true)
 	if built is Error
 		return built
-	win = Process.OperatingSystem is "Windows"
+	win = Process.OperatingSystem is windows
 	set = win then "set " + Text.Combine(settings, "&& set ") + "&& " else Text.Combine(settings, " ") + " "
 	target = win then "\".\\" + name + ".exe\"" else "./" + name
 	c1 = "cd " + (win then "/d " else "") + "\"" + folder + "\" && " + set + target

@@ -27,6 +27,10 @@ constant Passed = "\tCells.PassedNUM(Make) is \"115 \"\n\tmutable owner = given\
 constant Last = "LastNUM Owner\n\tCells.LastNUM.READ is 1\n\tmutable owner = Make\n\towner.CALL\n"
 constant Looping = "\tmutable owner = Make\n\tmutable log = \"\"\n\tfor owner.items\n\t\tgot = owner.CALL\n"
 constant Looped = "\t\tlog = log + (index < 4 then value + \"\" + got.READ + Churn else \"\")\n\tlog\n"
+constant plusQuoteQuote = " + \" \""
+constant own = "Own"
+constant test = "test "
+constant testPassedCells = "Test passed: Cells."
 Run Number
 	folder = "obj/Ownership" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -42,7 +46,7 @@ Methods(changes Texts) Text
 	Methods("a = 1") is "Own0(amount Number) Owner\n\tOwner.Start.count is 0\n\ta = 1\n\tvalue\n"
 	mutable text = ""
 	for changes
-		text = text + "Own" + index + "(amount Number) Owner\n\tOwner.Start.count is 0\n\t" + value + "\n\tvalue\n"
+		text = text + own + index + "(amount Number) Owner\n\tOwner.Start.count is 0\n\t" + value + "\n\tvalue\n"
 	text
 Cells(count Number) Text
 	Cells(0) is ""
@@ -62,10 +66,10 @@ Repeat Text
 	mutable text = Cell("Kept", calledResults(0), Listing + Kept + Reading)
 	text = text + Cell("Stored", calledResults(0), Listing + Stored + Reading)
 	for Called
-		body = Opening + "		log = log + " + value + " + \" \"" + Closing
+		body = Opening + "		log = log + " + value + plusQuoteQuote + Closing
 		text = text + Cell("Called" + index + "N", calledResults(index), body)
 	for Before + After + Other
-		text = text + Cell("Body" + index + "N", Results(index), Opening + value + " + \" \"" + Closing)
+		text = text + Cell("Body" + index + "N", Results(index), Opening + value + plusQuoteQuote + Closing)
 	text
 Cell(name Text, expected Text, body Text) Text
 	Cell("A", "1", "b") is "ANUM Text\n\tCells.ANUM is \"1\"\nb"
@@ -76,14 +80,14 @@ Fill(text Text, number Number) Text
 	Fill("owner.CALL\n", 2) is "owner.Own2(5)\n"
 	mutable lines = List(Text)
 	for text.Lines
-		lines = lines + value.Replace("CALL", "Own" + number + (value.StartsWith("		") then "(5 + index)" else "(5)"))
+		lines = lines + value.Replace("CALL", own + number + (value.StartsWith("		") then "(5 + index)" else "(5)"))
 	Text.Combine(lines, "\n").Replace("READ", Reads(number)).Replace("NUM", number to Text) + "\n"
 Check(folder Text) slow
 	strict = Process.Find("strict").executable
-	onVm = Process.RunTool(strict, "test " + folder + " unit", ToolSeconds)
-	native = Process.RunTool(strict, "test " + folder + "/Cells.strict unit native", ToolSeconds)
-	judged = onVm.Output.Split("Test passed: Cells.").Length - 1
-	natively = native.Output.Split("Test passed: Cells.").Length - 1
+	onVm = Process.RunTool(strict, test + folder + " unit", ToolSeconds)
+	native = Process.RunTool(strict, test + folder + "/Cells.strict unit native", ToolSeconds)
+	judged = onVm.Output.Split(testPassedCells).Length - 1
+	natively = native.Output.Split(testPassedCells).Length - 1
 	logger.Log("VM exit " + onVm.exitCode + ", " + judged + " cells, native " + native.exitCode + ", " + natively)
 	if onVm.exitCode + native.exitCode is not 0 or (judged, natively) is not (cellTests, cellTests)
 		return Error("OwnershipCellsDiffer: " + onVm.Output + native.Output)

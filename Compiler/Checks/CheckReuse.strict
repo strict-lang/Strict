@@ -14,6 +14,7 @@ constant sizeds = ("Sized(path Text, count Number) Number", "	mutable total = 0"
 constant Clocking = ("Clock(count Number) Number", "	mutable total = 0", "	for count", "		total = total + Process.Elapsed", "	total")
 constant nows = ("Now(count Number) Number", "	mutable total = 0", "	for count", "		total = total + Time.Now", "	total")
 constant Program = runHead + wrongs + fileHead + fileTail + shelfRun + drainRun + rolls + throughs + Evens + Sizes + sizeds + Clocking + nows
+constant reuseSourcesStrict = "/ReuseSources.strict"
 Run Number
 	folder = "obj/output/ReuseCheck" + 1000000.Random.Floor
 	result = Check(folder)
@@ -25,8 +26,8 @@ Check(folder Text) slow
 		return Error("DirectoryNotCreated")
 	File(folder + "/Drain.strict").Write(Drain)
 	File(folder + "/Shelf.strict").Write(Shelf)
-	File(folder + "/ReuseSources.strict").Write(("has logger") + Program)
-	built = Process.RunTool("strict", "build " + folder + "/ReuseSources.strict")
+	File(folder + reuseSourcesStrict).Write(("has logger") + Program)
+	built = Process.RunTool("strict", "build " + folder + reuseSourcesStrict)
 	if built.exitCode is not 0
 		return Error(built.Output + built.error)
 	ran = Process.RunTool(folder + "/ReuseSources" + extension, "")

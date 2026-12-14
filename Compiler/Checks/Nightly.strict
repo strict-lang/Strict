@@ -12,6 +12,10 @@ constant Skipped = ("Release", "Tools", "Content")
 constant Earlier = ("# Bugs", "- nightly 2026-11-27: Math: test exit 1: Test failed: a", "- crash in Foo")
 constant Others = ("- nightly 2026-11-27: ./A: check exit 1", "- nightly 2026-11-27: ./B: test exit 1")
 constant Failing = ProcessResult(1, "Validation issues: 0\nTest failed: Sum is 3\n1 tests failed", "")
+constant windows = "Windows"
+constant nvidiaSmi = "nvidia-smi"
+constant strictFiles = "*.strict"
+constant nativeText = "native"
 Run(when = "idle", only = "") Number
 	if when is not "now" and IsWaitedIdle is false
 		logger.Log("Nightly: the machine stayed busy until 06:00 UTC, nothing ran")
@@ -38,15 +42,15 @@ IsIdle Boolean slow
 	Load < busyPercent and GpuLoad < busyPercent
 Load Number native
 	Nightly(Logger).Load >= 0
-	if Process.OperatingSystem is "Windows"
+	if Process.OperatingSystem is windows
 		return Percent(Process.RunTool("powershell", "-NoProfile -Command \"" + Average + "\"").Output)
 	cores = Percent(Process.RunTool("nproc", "").Output).Maximum(1)
 	Percent(Process.RunTool("cat", "/proc/loadavg").Output.Split(" ").First) * 100 / cores
 GpuLoad Number slow
 	Nightly(Logger).GpuLoad >= 0
-	if Process.Find("nvidia-smi").IsAvailable is false
+	if Process.Find(nvidiaSmi).IsAvailable is false
 		return 0
-	query = Process.RunTool("nvidia-smi", "--query-gpu=utilization.gpu --format=csv,noheader,nounits").Output
+	query = Process.RunTool(nvidiaSmi, "--query-gpu=utilization.gpu --format=csv,noheader,nounits").Output
 	mutable highest = 0
 	for query.Lines
 		highest = highest.Maximum(Percent(value))
@@ -62,7 +66,7 @@ Problems(only Text) Texts slow
 	CheckFolders.Sweep("Examples")
 	CheckFolders.Sweep("obj/output")
 	strict = Process.Find("strict").executable
-	targets = only is "" then Packages(".") + Directory.Files(".", "*.strict") else List(Text) + only
+	targets = only is "" then Packages(".") + Directory.Files(".", strictFiles) else List(Text) + only
 	mutable problems = List(Mutable(Text))
 	for targets
 		problems = problems + Check(strict, value)
@@ -79,12 +83,12 @@ Packages(root Text) Texts slow
 HasSources(folder Text) Boolean slow
 	Nightly(Logger).HasSources("./Examples") and Nightly(Logger).HasSources("./Compiler/obj") is false
 	for (List(Text) + folder) + TypeFolders.None.Folders(folder)
-		if Directory.Files(value, "*.strict").Length > 0
+		if Directory.Files(value, strictFiles).Length > 0
 			return true
 	false
 Check(strict Text, target Text) Texts slow
-	for ("check", "test", "native")
-		arguments = value is "native" then "test " + target + " native" else value + " " + target
+	for ("check", "test", nativeText)
+		arguments = value is nativeText then "test " + target + " native" else value + " " + target
 		result = Process.RunTool(strict, arguments, commandSeconds)
 		if result.exitCode is not 0
 			Line(target, value, result)
@@ -92,7 +96,7 @@ Programs(targets Texts) Texts slow
 	mutable programs = List(Mutable(Text))
 	for targets
 		folders = Directory.Exists(value) then List(Text) + value + TypeFolders.None.Folders(value) else List(Text)
-		for folder, file in folders, Directory.Files(folder, "*.strict")
+		for folder, file in folders, Directory.Files(folder, strictFiles)
 			if NativeBuild.IsProgram(file)
 				programs.Add(file)
 	programs
@@ -102,7 +106,7 @@ Build(strict Text, program Text) Texts slow
 		return List(Text) + Line(program, "build", built)
 	if IsPlainRun(File(program).ReadLines) is false
 		return List(Text)
-	executable = Process.OperatingSystem is "Windows" then ".exe" else ""
+	executable = Process.OperatingSystem is windows then ".exe" else ""
 	ran = Process.RunTool(Path(program).RemoveExtension.text + executable, "", runSeconds)
 	isTimedOut = ran.exitCode is Process.TimedOutExitCode
 	isFine = ran.exitCode is 0 or isTimedOut is false and Cause(ran.Output + "\n" + ran.error) is ""

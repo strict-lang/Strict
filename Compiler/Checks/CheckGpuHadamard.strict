@@ -28,6 +28,8 @@ constant cudaMainB = ("  char*ptx=(char*)malloc(sz+1);fread(ptx,1,sz,f);ptx[sz]=
 constant cudaMainB2 = ("  ck(CF(\"cuInit\",(unsigned))(0));ck(CF(\"cuDeviceGet\",(int*,int))(&dev,0));ck(CF(\"cuCtxCreate_v2\",(void**,unsigned,int))(&ctx,0,dev));")
 constant cudaMainC = ("  ck(CF(\"cuModuleLoadData\",(void**,const void*))(&mod,ptx));ck(CF(\"cuModuleGetFunction\",(void**,void*,const char*))(&kn,mod,\"strict_device_hadamard_tokens\"));")
 constant cudaMainD = ("  int cs[4][4]={{5376,672,32,0},{14336,896,32,0},{5376,672,32,4},{14336,896,17,0}};", "  for(int i=0;i<4;i++)run_case(kn,cs[i][0],cs[i][1],cs[i][2],cs[i][3]);ck(CF(\"cuCtxDestroy_v2\",(void*))(ctx));return 0;}")
+constant clang = "clang"
+constant hPtx = "/h.ptx\""
 Run Number
 	folder = "obj/output/HadamardCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -51,8 +53,8 @@ CompiledPtx(folder Text) slow
 	trRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("mlir-translate"), trArgs, ToolSeconds)
 	if trRes.exitCode is not 0
 		return Error("MlirTranslateFailed: " + trRes.Output + trRes.error)
-	ptxArgs = clangFlags + " \"" + folder + "/h.ll\" -o \"" + folder + "/h.ptx\""
-	ptxRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), ptxArgs, ToolSeconds)
+	ptxArgs = clangFlags + " \"" + folder + "/h.ll\" -o \"" + folder + hPtx
+	ptxRes = Process.RunTool(Toolchain(Platform.Current, ".").Locate(clang), ptxArgs, ToolSeconds)
 	if ptxRes.exitCode is not 0
 		return Error("ClangPtxFailed: " + ptxRes.Output + ptxRes.error)
 RanHarness(folder Text) slow
@@ -60,10 +62,10 @@ RanHarness(folder Text) slow
 	exe = folder + "/check" + (win then ".exe" else "")
 	File(folder + "/check.c").Write(HarnessCode)
 	ccArgs = "-O2 \"" + folder + "/check.c\" -o \"" + exe + "\"" + (win then "" else " -ldl -lm")
-	comp = Process.RunTool(Toolchain(Platform.Current, ".").Locate("clang"), ccArgs, ToolSeconds)
+	comp = Process.RunTool(Toolchain(Platform.Current, ".").Locate(clang), ccArgs, ToolSeconds)
 	if comp.exitCode is not 0
 		return Error("CompileFailed: " + comp.Output + comp.error)
-	ran = Process.RunTool(exe, "\"" + folder + "/h.ptx\"", ToolSeconds)
+	ran = Process.RunTool(exe, "\"" + folder + hPtx, ToolSeconds)
 	logger.Log(ran.Output.Trim)
 	if ran.exitCode is not 0
 		return Error("HadamardCheckFailed: " + ran.Output + ran.error)

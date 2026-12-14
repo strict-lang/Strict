@@ -13,31 +13,37 @@ constant clangFlags = (WindowsLink.IsGnu then WindowsLink.GnuTarget + " " else "
 constant pfA = "has logger\nNamed(at Number, inner Number) Number\n\tPoolFailure(Logger).Named(3, 1) is 4\n\t(at is 5) and (inner is 7777) then List(Number).Last else at + inner % 3\n"
 constant pfB = "Inner(at Number) Numbers slow\n\tPoolFailure(Logger).Inner(1).Length is 20000\n\tfor 20000\n\t\tNamed(at, index)\nSummed(at Number) Text slow\n\tPoolFailure(Logger).Summed(1).Length > 0\n"
 constant pfC = "\t\"\" + Inner(at).Sum\nAll(count Number) Texts slow\n\tPoolFailure(Logger).All(2).Length is 2\n\tfor count\n\t\tSummed(index)\nRun\n\tlogger.Log(\"count \" + All(64).Length)"
-constant d01 = "#include <windows.h>\n#include <stdint.h>\n#include <stdatomic.h>\n#include <stdio.h>\n#include <stdlib.h>\n#include <psapi.h>\ntypedef int64_t i64;typedef double f64;"
-constant d02 = "extern i64 test_swept(void*),test_owned(void*),test_copies(void*),test_put_card(void*),test_job_garbage(void*),test_pinned(void*),test_carried(void*),test_checked_collection(void*);"
-constant d03 = "extern i64 test_reused_counts(void*,_Bool),test_scan_invalidation(void*),test_pool_gpu(void),test_published(void*);extern void test_released(void);"
-constant d04 = "extern f64 test_cached(void),test_literal(void),test_first(void),test_second(void),test_tools(char**,i64),test_parallel(f64(*)(void*,i64,i64),void*,i64);"
-constant d05 = "static size_t ws(void){PROCESS_MEMORY_COUNTERS c={sizeof(c)};K32GetProcessMemoryInfo(GetCurrentProcess(),&c,sizeof(c));return c.WorkingSetSize;}"
-constant d06 = "static atomic_int cmp,own,fc,sc,pub,pre;static int rec,lit;static HANDLE c_st,rdy,pub_e,ret_e,beg_e;static DWORD cal;static char*sl[4],*ql[2];"
-constant d07 = "f64 test_compute(void){atomic_fetch_add(&cmp,1);Sleep(20);if(rec&&atomic_load(&cmp)==1)return test_cached();return 7;}"
-constant d08 = "static DWORD WINAPI cr(void*u){WaitForSingleObject(c_st,INFINITE);f64 r=lit?test_literal():test_cached();union{f64 v;uint64_t b;}c={r};return rec?(c.b>>48)!=32762:r!=7;}"
-constant d09 = "static int is_err(f64 r){union{f64 v;uint64_t b;}c={r};return(c.b>>48)==32762;}static void both(void){atomic_fetch_add(&own,1);while(atomic_load(&own)<2)Sleep(1);}"
-constant d10 = "f64 test_first_compute(void){atomic_fetch_add(&fc,1);both();return test_second();}f64 test_second_compute(void){atomic_fetch_add(&sc,1);both();return test_first();}"
-constant d11 = "static DWORD WINAPI cf(void*u){return is_err(test_first());}static DWORD WINAPI cs(void*u){return is_err(test_second());}"
-constant d12 = "static f64 batches(void*x,i64 f,i64 t){for(i64 i=f;i<t&&i<2;i++)test_tools(i==0?sl:ql,i==0?4:2);return 0;}"
-constant d13 = "static void waited(HANDLE e){if(WaitForSingleObject(e,5000)!=WAIT_OBJECT_0){fprintf(stderr,\"Timeout\\n\");exit(3);}}"
-constant d14 = "void test_claiming(i64 j){if(j==1&&GetCurrentThreadId()!=cal){SetEvent(rdy);waited(pub_e);}}"
-constant d15 = "void test_publishing(i64 n){if(n==2){atomic_store(&pub,1);SetEvent(pub_e);waited(ret_e);atomic_store(&pub,0);}}void test_retired(i64 j){if(j==1&&GetCurrentThreadId()!=cal)SetEvent(ret_e);}"
-constant d16 = "static f64 tail(void*x,i64 f,i64 t){if(GetCurrentThreadId()==cal)waited(beg_e);else{SetEvent(beg_e);Sleep(300);}return 0;}"
-constant d17 = "static f64 busy(FILETIME u,FILETIME k){return((f64)(((ULONGLONG)u.dwHighDateTime<<32)|u.dwLowDateTime)+(f64)(((ULONGLONG)k.dwHighDateTime<<32)|k.dwLowDateTime))/10000;}"
-constant d18 = "static f64 body(void*x,i64 f,i64 t){if(*(int*)x==1){waited(rdy);Sleep(2);}else if(atomic_load(&pub))atomic_fetch_add(&pre,1);return 0;}"
-constant d19 = "int main(int c,char**v){if(c>1&&v[1][0]=='f'){pub_e=CreateEventA(0,1,1,0);test_job_garbage(&c);size_t b=ws();test_released();size_t a=ws();return b>a+(200<<20)?0:1;}"
-constant d20 = "if(c>1&&v[1][0]=='u')return test_put_card(&c)!=1;if(c>1&&v[1][0]=='b'){i64 b=test_copies(&c);return b>0&&b<(200<<20)?0:1;}"
-constant d21 = "if(c>1&&v[1][0]=='o'){pub_e=CreateEventA(0,1,1,0);return test_owned(&c)!=0;}if(c>1&&v[1][0]=='m'){pub_e=CreateEventA(0,1,1,0);i64 b=test_swept(&c);return b>0&&b<(32<<20)?0:1;}"
-constant d22 = "if(c>1&&(v[1][0]=='k'||v[1][0]=='j'||v[1][0]=='l')){rec=v[1][0]=='j';lit=v[1][0]=='l';if(rec)test_scan_invalidation(&c);HANDLE h[16];c_st=CreateEventA(0,1,0,0);"
-constant d23 = "for(int i=0;i<16;i++)h[i]=CreateThread(0,0,cr,0,0,0);SetEvent(c_st);if(WaitForMultipleObjects(16,h,1,5000)!=0)return 2;"
-constant d24 = "for(int i=0;i<16;i++){DWORD e;GetExitCodeThread(h[i],&e);if(e)return 3;CloseHandle(h[i]);}CloseHandle(c_st);return atomic_load(&cmp)!=1;}"
-constant d25 = "if(c>1&&v[1][0]=='p'){_putenv_s(\"STRICT_THREADS\",\"1\");return test_published(&c)!=1;}if(c>1&&v[1][0]=='x'){test_scan_invalidation(&c);"
+constant driverParts = (
+	01,
+	02,
+	03,
+	04,
+	05,
+	06,
+	07,
+	08,
+	09,
+	10,
+	11,
+	12,
+	13,
+	14,
+	15,
+	16,
+	17,
+	18,
+	19,
+	20,
+	21,
+	22,
+	23,
+	24,
+	25
+)
+constant checked = "Checked"
+constant cmdText = "cmd"
+constant oText = " -o \""
+constant compilerMlirBaseCached = "Compiler/MlirBase/Cached.strict"
 Run(threads = wakeThreads) Number
 	if Process.OperatingSystem is not "Windows"
 		return Error("CheckParallel uses Windows events to force pool interleaving")
@@ -52,13 +58,13 @@ BuiltAndCheck(folder Text, threads Text) slow
 	if BuiltPoolMlir(folder) is Error
 		return Error("BuiltPoolMlirFailed")
 	oArgs = "\"" + folder + "/pool.mlir\" --symbol-privatize=exclude=" + (exA + exB + exC) + " " + optFlags
-	opt = Process.RunTool(CheckAudit.Opt, oArgs + " -o \"" + folder + "/pool.1\"", ToolSeconds)
+	opt = Process.RunTool(CheckAudit.Opt, oArgs + oText + folder + "/pool.1\"", ToolSeconds)
 	if opt.exitCode is not 0
 		return Error("OptFailed: " + opt.Output + opt.error)
 	trArgs = "--mlir-disable-threading --mlir-to-llvmir \"" + folder + "/pool.1\" -o \"" + folder + "/pool.ll\""
 	if Process.RunTool(CheckAudit.Translate, trArgs, ToolSeconds).exitCode is not 0
 		return Error("TranslateFailed")
-	cOut = "\"" + folder + "/pool.ll\" \"" + folder + "/driver.c\" " + clangFlags + " -o \"" + folder + "/check.exe\""
+	cOut = "\"" + folder + "/pool.ll\" \"" + folder + "/driver.c\" " + clangFlags + oText + folder + "/check.exe\""
 	cc = Process.RunTool(CheckAudit.Clang, cOut, ToolSeconds)
 	if cc.exitCode is not 0
 		return Error("BuildCheckExeFailed: " + cc.Output)
@@ -68,8 +74,8 @@ BuiltPoolMlir(folder Text) slow
 	if rt is Error
 		return rt
 	dec = MlirConst("Compiler/MlirValues/TextOps.strict", "Declarations")
-	chk = MlirConst("Compiler/MlirBase/Cached.strict", "Checked")
-	sto = MlirConst("Compiler/MlirBase/Cached.strict", "Stored")
+	chk = MlirConst(compilerMlirBaseCached, checked)
+	sto = MlirConst(compilerMlirBaseCached, "Stored")
 	c1 = CachedFn("test_cached", "test_compute", chk, sto) + CachedFn("test_first", "test_first_compute", chk, sto)
 	caches = c1 + CachedFn("test_second", "test_second_compute", chk, sto)
 	windows = Text.Combine(File("Compiler/NativeRuntimeWindows.mlir").ReadLines, "\n")
@@ -113,7 +119,7 @@ RanModes(folder Text, exe Text, threads Text) slow
 	freed = "/c set STRICT_YOUNG=0&& " + exe.Replace("/", "\\") + " freed"
 	for "updated memory owned big freed published literal j k xcycle gpu rsame rdifferent scan".Split(" ")
 		isFreed = value is "freed"
-		res = Process.RunTool(isFreed then "cmd" else exe, isFreed then freed else value, shortSeconds)
+		res = Process.RunTool(isFreed then cmdText else exe, isFreed then freed else value, shortSeconds)
 		if res.exitCode is not 0
 			return Error("ModeFailed " + value + ": " + res.Output + res.error)
 	RanPostModes(folder, exe, threads)
@@ -124,7 +130,7 @@ RanPostModes(folder Text, exe Text, threads Text) slow
 			return Error("PostModeFailed " + value + ": " + res.Output + res.error)
 	chk = Process.RunTool(exe, "checked", shortSeconds)
 	if chk.exitCode is not 0 or "Reference counts checked: 0 too low" is not in chk.Output
-		return Error("Checked")
+		return Error(checked)
 	CheckedToolShares(folder, exe)
 	CheckedPoolFailure(folder)
 CheckedToolShares(folder Text, exe Text) slow
@@ -133,7 +139,7 @@ CheckedToolShares(folder Text, exe Text) slow
 		Directory.Delete(shares)
 		Directory.Create(shares)
 		cmd = "/c set STRICT_THREADS=" + value + "&& " + exe.Replace("/", "\\") + " tools " + shares
-		res = Process.RunTool(value is "" then exe else "cmd", value is "" then "tools " + shares else cmd, shortSeconds)
+		res = Process.RunTool(value is "" then exe else cmdText, value is "" then "tools " + shares else cmd, shortSeconds)
 		if res.exitCode is not 0
 			return Error("ToolsShareFailed: " + res.Output)
 		if CheckedBatch(shares, "slow", batchSlowCount, value) is Error or CheckedBatch(shares, "quick", 2, value) is Error
@@ -160,13 +166,10 @@ CheckedPoolFailure(folder Text) slow
 			return Error("NestedParallelErrorLost: " + res.Output + res.error)
 	args = ("/c echo a," + "/c echo b," + "/c echo c," + "/c echo d").Split(",")
 	for (0, 2)
-		if Process.RunToolBatch("cmd", args, ToolOptions(shortSeconds, limit = value)).Length is not batchSlowCount
+		if Process.RunToolBatch(cmdText, args, ToolOptions(shortSeconds, limit = value)).Length is not batchSlowCount
 			return Error("BadBatchLength")
 DriverSrc Text
-	head = d01 + "\n" + d02 + "\n" + d03 + "\n" + d04 + "\n" + d05 + "\n" + d06 + "\n" + d07 + "\n" + d08 + "\n" + d09
-	mid = d10 + "\n" + d11 + "\n" + d12 + "\n" + d13 + "\n" + d14 + "\n" + d15 + "\n" + d16 + "\n" + d17 + "\n" + d18
-	tail = d19 + "\n" + d20 + "\n" + d21 + "\n" + d22 + "\n" + d23 + "\n" + d24 + "\n" + d25 + "\n" + DriverTail
-	head + "\n" + mid + "\n" + tail
+	Text.Combine(driverParts + DriverTail, "\n")
 DriverTail Text
 	constant threads = "HANDLE t[2]={CreateThread(0,0,cf,0,0,0),CreateThread(0,0,cs,0,0,0)};"
 	constant exitCodes = "if(WaitForMultipleObjects(2,t,1,5000)!=0)return 2;DWORD e[2];GetExitCodeThread(t[0],&e[0]);"

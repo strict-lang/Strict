@@ -4,6 +4,10 @@ constant programLines = ("Run Number", "	0")
 constant stagesA = ("Dependency inventory", "Dependency snapshot", "Frontend / source discovery", "Frontend / shape loading and fusion", "dependency types", "Frontend / syntax validation")
 constant stagesB = ("Emission / reachability", "Emission / safety", "Emission / function bodies", "GPU preparation", "Host runtime assembly")
 constant stagesC = ("mlir-opt", "mlir-translate", "Linking", "Packaging", " built")
+constant strictText = "strict"
+constant fastProfileProbe = "Fast profile probe:"
+constant build = "build "
+constant windows = "Windows"
 Run Number
 	folder = "obj/output/ProfileCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
@@ -17,27 +21,27 @@ Run Number
 Check(folder Text) slow
 	probe = folder + "/Probe.strict"
 	File(probe).Write(probeLines)
-	ext = Process.OperatingSystem is "Windows" then ".exe" else ""
+	ext = Process.OperatingSystem is windows then ".exe" else ""
 	CheckProbeVm(probe, folder + "/Probe" + ext)
 	program = folder + "/Program.strict"
 	File(program).Write(programLines)
-	CheckCacheHit(program, folder + "/Program" + ext, RunTool(Process.Find("strict").executable, "build " + program, "1"))
+	CheckCacheHit(program, folder + "/Program" + ext, RunTool(Process.Find(strictText).executable, build + program, "1"))
 CheckProbeVm(probe Text, exe Text) slow
-	strict = Process.Find("strict").executable
+	strict = Process.Find(strictText).executable
 	v1 = RunTool(strict, probe, "1")
-	if v1 is Error or "Fast profile probe:" is not in v1
+	if v1 is Error or fastProfileProbe is not in v1
 		return Error("DetailedVmTimingsMissing: " + (v1 to Text))
 	v0 = RunTool(strict, probe, "0")
-	if v0 is Error or "Fast profile probe:" is in v0
+	if v0 is Error or fastProfileProbe is in v0
 		return Error("QuietVmUnexpectedProbe: " + (v0 to Text))
-	built = RunTool(strict, "build " + probe, "1")
+	built = RunTool(strict, build + probe, "1")
 	if built is Error
 		return built
 	CheckProbeNative(exe)
 CheckProbeNative(exe Text) slow
 	n1 = RunTool(exe, "", "1")
 	n0 = RunTool(exe, "", "0")
-	if n1 is Error or "Fast profile probe:" is not in n1 or n0 is Error or "Fast profile probe:" is in n0
+	if n1 is Error or fastProfileProbe is not in n1 or n0 is Error or fastProfileProbe is in n0
 		return Error("NativeProfileCheckFailed")
 CheckCacheHit(program Text, exe Text, buildOut Text) slow
 	CheckStages(buildOut)
@@ -46,7 +50,7 @@ CheckCacheHit(program Text, exe Text, buildOut Text) slow
 	CheckHitLoop(program, exe, File(exe).Modified)
 CheckHitLoop(program Text, exe Text, stamp Number) slow
 	for ("1", "0")
-		hit = RunTool(Process.Find("strict").executable, "build " + program, value)
+		hit = RunTool(Process.Find(strictText).executable, build + program, value)
 		if hit is Error or "Up to date:" is not in hit or "Frontend /" is in hit
 			return Error("CacheHitFailed: " + (hit to Text))
 		if ("Compiler build cache hit:" is in hit) is not (value is "1") or File(exe).Modified is not stamp
@@ -57,7 +61,7 @@ CheckStages(buildOut Text)
 		if value is not in buildOut
 			return Error(value + " missing:\n" + buildOut)
 RunTool(tool Text, args Text, detailed Text) Text slow
-	win = Process.OperatingSystem is "Windows"
+	win = Process.OperatingSystem is windows
 	env = "STRICT_BUILD_PROFILE=" + detailed + (win then "&& set STRICT_THREADS=8&& " else " STRICT_THREADS=8 ")
 	cmd = (win then "set " + env else env) + "\"" + tool + "\"" + (args is "" then "" else " " + args)
 	res = Process.RunTool(win then "cmd" else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)
