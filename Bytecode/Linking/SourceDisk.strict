@@ -63,7 +63,7 @@ Write(normalized Text, reached Texts) Texts slow
 	cachePath = CachePath(normalized)
 	Directory.Create(Path(cachePath).PathOnly.text)
 	WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n"))
-	SourceScans.SaveFiles(reached)
+	ignore(SourceScans.SaveFiles(reached))
 	reached
 Stamp(path Text) Number
 	Sample.Stamp("./Missing.strict") is 0

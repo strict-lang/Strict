@@ -48,8 +48,8 @@ KeepKind(file Text, kind Text, raw Text, withHead Boolean)
 		return
 	items = raw is "" then List(Text) else raw.Split(comma)
 	ignore(Memo.Keep(file, kind, withHead then emptyScan + items else (items.Length is 0 then emptyScan else items)))
-SaveFiles(files Texts) slow
-	SourceScans.SaveFiles(List(Text)) is not Error
+SaveFiles(files Texts) Texts slow
+	SourceScans.SaveFiles(List(Text)).Length is 0
 	mutable grouped = Dictionary(Text, Texts)
 	for files
 		place = FileCompiler.Normalize(value)
@@ -57,9 +57,10 @@ SaveFiles(files Texts) slow
 			dir = Path(place).PathOnly.text
 			grouped(dir) = (dir is in grouped then grouped(dir) else List(Text)) + place
 	for grouped
-		SourceScans(value.Key).Save(value.Value)
-Save(files Texts) slow
-	Sample.Save(List(Text) + "./obj/Missing.strict") is not Error
+		ignore(SourceScans(value.Key).Save(value.Value))
+	files
+Save(files Texts) Texts slow
+	Sample.Save(List(Text) + "./obj/Missing.strict").Length is 1
 	Load
 	path = (folder is "" then "." else folder) + scanFile
 	mutable body = List(Mutable(Text))
@@ -69,8 +70,13 @@ Save(files Texts) slow
 			body.Add(row)
 	text = headerVersion + "\n" + Text.Combine(body, "\n")
 	if body.Length > 0 and (File(path).Exists is false or File(path).ReadText is not text)
-		Directory.Create(Path(path).PathOnly.text)
-		WholeFile(path).Write(text)
+		ignore(WriteScan(path, text))
+	files
+WriteScan(path Text, text Text) Text slow
+	Sample.WriteScan("./obj/SourceScansProbe/obj/Source.scans", headerVersion) is headerVersion
+	ignore(Directory.Create(Path(path).PathOnly.text))
+	ignore(WholeFile(path).Write(text))
+	text
 Row(file Text) Text
 	SourceScans.Row("./Missing.strict") is ""
 	stamp = SourceDisk(".").Stamp(file)
