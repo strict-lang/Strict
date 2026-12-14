@@ -34,6 +34,8 @@ constant growth = Started + Added + InstructionEntry.Named(InstructionType.LoadV
 constant Growing = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", growth + InstructionEntry.Return(5)))
 constant Shared = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", growth + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "kept")))
 constant LengthCall = InstructionEntry.Invoke(2, (Paired, "Length", "Strict/Number"), List(Number), 1)
+constant booleanCall = InstructionEntry.Invoke(2, (Paired, "in", "Strict/Boolean"), List(Number), 1)
+constant textCall = InstructionEntry.Invoke(2, (Paired, "get", "Strict/Text"), List(Number), 1)
 constant reloadedSeen = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 2, "seen")
 constant numberSteps = Started + Read(0) + LengthCall + reloadedSeen + growth.Slice(2, growth.Length - 2) + InstructionEntry.Return(5)
 constant numberReread = EmitFunction(
@@ -53,7 +55,30 @@ constant heapReread = EmitFunction(
 		heapFront + growth.Slice(2, growth.Length - 2) + InstructionEntry.Return(5)
 	)
 )
+constant addStep = InstructionEntry.Binary(InstructionType.Add, (2, 3, 1))
+constant clobberedReread = EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", Started + Read(0) + booleanCall + addStep + reloadedSeen + InstructionEntry.Return(5)))
+constant branchedReread = EmitFunction(
+	(EmitFunction.Shape, Outer),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(
+			Started(0),
+			Started(1),
+			Read(0),
+			InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 1),
+			addStep,
+			InstructionEntry.Jump(InstructionType.JumpEnd, 1),
+			heapCall,
+			reloadedSeen,
+			InstructionEntry.Return(5)
+		)
+	)
+)
 constant listResult = "listResult"
+constant listPrefix = "List("
 IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(Growing).IsOwned("seen")
 	Ownership(Shared).IsOwned("seen") is false
@@ -107,6 +132,8 @@ IsReread(at Number, name Text) Boolean
 	Ownership(OwnedSlot.Rewriting.function).IsReread(3, "moved") is false
 	Ownership(numberReread).IsReread(2, "seen") is false
 	Ownership(heapReread).IsReread(2, "seen")
+	Ownership(clobberedReread).IsReread(2, "seen") is false
+	Ownership(branchedReread).IsReread(2, "seen")
 	register = function.method.instructions(at).payload(0)
 	reuse = LoadReuse(function.method.instructions)
 	mutable isPassed = false
@@ -115,14 +142,27 @@ IsReread(at Number, name Text) Boolean
 		if entry.kind is in KindFacts.NameSteps and entry.texts(0) is name
 			return isPassed and entry.kind is InstructionType.LoadVariableToRegister
 		isPassed = isPassed or entry.kind is not InstructionType.FieldLoad and IsValueRead(entry, register, reuse)
+		if isPassed is false and reuse.Write(entry) is register and HasBranch(at, value) is false
+			return false
+	false
+HasBranch(start Number, finish Number) Boolean
+	Ownership(clobberedReread).HasBranch(2, 4) is false
+	Ownership(branchedReread).HasBranch(2, 6)
+	for Range(start + 1, finish + 1)
+		if function.method.instructions(value).kind >= InstructionType.LoopBegin
+			return true
 	false
 IsValueRead(entry InstructionEntry, register Number, reuse LoadReuse) Boolean
 	Ownership(OwnedSlot.Holding.function).IsValueRead(OwnedSlot.HeldCall, 1, LoadReuse(OwnedSlot.HeldLoads))
 	Ownership(numberReread).IsValueRead(LengthCall, 1, LoadReuse(numberSteps)) is false
+	Ownership(numberReread).IsValueRead(booleanCall, 1, LoadReuse(numberSteps)) is false
+	Ownership(numberReread).IsValueRead(textCall, 1, LoadReuse(numberSteps))
 	if entry.kind is not InstructionType.Invoke
 		return register is in reuse.Reads(entry)
 	returned = Layout(function).Represent(TypeEntry.ShortName(entry.texts(2)))
-	returned is not "Number" and register is in reuse.Reads(entry)
+	owner = TypeEntry.ShortName(entry.texts(0))
+	isCollection = owner.StartsWith("Dictionary(") or owner.StartsWith(listPrefix)
+	(returned is "Number" or isCollection and returned is "Boolean") is false and register is in reuse.Reads(entry)
 IsSafeRead(at Number, name Text) Boolean
 	Ownership(OwnedSlot.Owner.function).IsSafeRead(3, "moved")
 	Ownership(Copying).IsSafeRead(3, "moved") is false
