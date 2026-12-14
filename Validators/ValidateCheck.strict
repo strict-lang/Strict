@@ -14,6 +14,8 @@ constant faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.line
 constant Found = ValidateCheck.CheckFile("Web/WebA.strict", faulty, List(Text), false) to Text
 constant strictExtension = ".strict"
 constant validatedExtension = ".validated"
+constant compilerLine = "validators|" + BinarySources.CompilerStamp
+constant missing = "\nMissing.strict|0\nNext"
 constant objValidatedStamp = "/obj/Validated.stamp"
 constant strictFiles = "*.strict"
 Run(folder Text, root Text) Number slow
@@ -118,7 +120,7 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files))
 	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, strictFiles) - reached) + mutations)
 Stamp(paths Texts, rules Texts) Text slow
-	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next").EndsWith("\nMissing.strict|0\nNext")
+	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is compilerLine + missing
 	Directory.Create(refuseDir + "/Sub/obj") is not Error and File(refuseReached).Write("Run\n\t2") is not Error
 	File(refuseStamp).Write(ValidateCheck.Key(refuseReached, refuseDir, List(Text))) is not Error
 	File(refuseReached).Write("Run\n\t3") is not Error
@@ -128,8 +130,7 @@ Stamp(paths Texts, rules Texts) Text slow
 	File(refuseStamp).Write(ValidateCheck.Key(refuseEmpty, refuseDir, List(Text))) is not Error
 	File(refuseAdded).Write("has c") is not Error
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
-	compiler = "validators|" + ValidatorStamp.Current
-	mutable lines = List(Mutable(Text)) + compiler
+	mutable lines = List(Mutable(Text)) + compilerLine
 	for paths
 		lines.Add(value + "|" + (value is in cached then cached(value) else BinarySources.Stamp(value)))
 	Text.Combine(lines + rules, "\n")
