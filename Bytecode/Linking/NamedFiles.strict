@@ -15,6 +15,9 @@ constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBi
 constant twinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
 constant strictFiles = "*.strict"
 constant anyFile = List(Text) + "Any.strict"
+constant gameClash = NamedFiles.Of(("./Games/B/Page.strict", "./Engine/Core.strict"))
+constant menuA = BinaryFile("./Games/A/Menu.strict")
+constant engineDep = List(Text) + "./Engine/Dep.strict"
 Of(paths Texts) NamedFiles
 	"Choice" is in Clashing.known and Clashing.known.Length is 2
 	mutable marked = Dictionary(Text, Boolean)
@@ -75,8 +78,11 @@ IsChecked(cache BinaryFile, entries List(ZipEntry)) Boolean
 IsInScope(cache BinaryFile, recorded Texts, names Texts) Boolean
 	IsWritten and Clashing.IsInScope(Probing, List(Text) + "./A/Other.strict", List(Text) + "Choice") is false
 	Clashing.IsInScope(Probing, List(Text) + "./A/Other.strict", List(Text))
+	gameClash.IsInScope(menuA, List(Text) + "./Number.strict", List(Text) + "Page")
+	gameClash.IsInScope(menuA, engineDep, List(Text) + "Core") is false
+	gameClash.IsInScope(BinaryFile("./Games/B/Menu.strict"), List(Text) + "./Number.strict", List(Text) + "Page") is false
 	for names
-		if value is in known
+		if value is in known and FileScope(files).HasTarget(cache.source, value, recorded)
 			return false
 	HasClash(cache, recorded) is false
 HasClash(cache BinaryFile, recorded Texts) Boolean slow

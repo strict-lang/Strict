@@ -1,0 +1,41 @@
+has files Texts
+constant strictExtension = ".strict"
+constant games = "./Games/"
+constant anyFile = "Any.strict"
+constant Sample = FileScope(("./Games/B/Page.strict", "./Engine/Core.strict"))
+constant Clashing = FileScope(("./A/Choice.strict", "./C/Size.strict"))
+HasTarget(source Text, name Text, recorded Texts) Boolean
+	Sample.HasTarget("./Games/A/Menu.strict", "Page", List(Text)) is false
+	Sample.HasTarget("./Games/B/Menu.strict", "Page", List(Text))
+	Sample.HasTarget("./Games/A/Menu.strict", "Core", List(Text) + "./Engine/Dep.strict")
+	if files.Length is 0
+		return true
+	suffix = "/" + name + strictExtension
+	for files
+		place = FileCompiler.Normalize(value)
+		if place.EndsWith(suffix) and IsVisible(source, place, recorded)
+			return true
+	false
+IsVisible(source Text, target Text, recorded Texts) Boolean
+	Sample.IsVisible("./Games/A/Menu.strict", "./Games/B/Page.strict", List(Text)) is false
+	Sample.IsVisible("./Games/B/Menu.strict", "./Games/B/Page.strict", List(Text))
+	Clashing.IsVisible("./obj/output/NamedProbing.strict", "./A/Choice.strict", List(Text) + "./A/Other.strict")
+	origin = FileCompiler.Normalize(source)
+	if target.StartsWith(games)
+		parts = target.Split("/")
+		originParts = origin.Split("/")
+		game = origin.StartsWith(games) and originParts.Length > 3 then originParts(2) else ""
+		if parts.Length > 3 and parts(2) is not game
+			return Path(target).PathOnly.text is in SourceFiles(".").Packages(origin)
+	File(anyFile).Exists is false or IsSameScope(origin, target, recorded)
+IsSameScope(origin Text, target Text, recorded Texts) Boolean
+	Clashing.IsSameScope("./A/Main.strict", "./A/Choice.strict", List(Text))
+	Clashing.IsSameScope("./obj/output/NamedProbing.strict", "./A/Choice.strict", List(Text) + "./A/Other.strict")
+	Clashing.IsSameScope("./Examples/Menu.strict", "./Compiler/Page.strict", List(Text) + "./Number.strict") is false
+	folder = Path(target).PathOnly.text
+	if folder is "." or folder is Path(origin).PathOnly.text or folder is in SourceFiles(".").Packages(origin)
+		return true
+	for recorded
+		if Path(FileCompiler.Normalize(value)).PathOnly.text is folder
+			return true
+	false

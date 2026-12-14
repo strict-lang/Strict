@@ -2,6 +2,8 @@ has round LinkRound
 constant Single = LinkHomes(LinkRound.Single)
 constant Housed = BinaryLinks.Home.Unpack(BinaryLinks.Home.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Homed, List(Text)))
 constant unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
+constant HeadedBody = "obj/output/HeadedBody.strict"
+constant HasHeadedBody = File(HeadedBody).Write(("Body Number", "\t1", "Run Number", "\tBody.WorldScale")) is not Error
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
@@ -84,7 +86,8 @@ Grew(signature Text, entry TypeEntry) Bytes
 	isGrowing then links.Grown(own, entry, SourceNames(links.file.source, entry), round.linker.Sourced) else List(Byte)
 SourceNames(source Text, entry TypeEntry, packed = List(Text)) Texts
 	"Number" is in Single.SourceNames("./Math/Vector2.strict", TypeEntry.HelloLogger)
-	mutable names = SourceFiles(".").Mention(source)
+	HasHeadedBody and "Body" is in Single.SourceNames(HeadedBody, TypeEntry.HelloLogger)
+	mutable names = SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
 	for round.linker.UsedTypes(List(TypeEntry) + entry)
 		short = TypeEntry.ShortName(value)
 		names = names + (short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("(")))
