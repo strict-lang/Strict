@@ -13,6 +13,16 @@ constant comma = ","
 constant emptyScan = List(Text) + Nothing
 constant headerVersion = (Version to Text) + "\t" + FrontendStamp.Current
 constant Sample = SourceScans("./obj/SourceScansProbe")
+constant scanRefuseDir = "./obj/output/SourceScansRefuse"
+constant scanSiblingDir = "./obj/output/SourceScansSibling"
+constant scanFileSample = scanRefuseDir + "/Item.strict"
+constant scanSiblingFile = scanSiblingDir + "/Dep.strict"
+constant scanDirsReady = Directory.Create(scanRefuseDir + objFolder) is not Error and Directory.Create(scanSiblingDir) is not Error
+constant scanWritten = scanDirsReady and File(scanFileSample).Write("Run Number\n\t1") is not Error and File(scanSiblingFile).Write("Run Number\n\t1") is not Error
+constant scanOldStamp = scanWritten then SourceDisk(".").Stamp(scanFileSample) else 0
+constant scanOldSibling = scanWritten then SourceDisk(".").Stamp(scanSiblingFile) else 0
+constant scanEdited = scanOldStamp > 0 and scanOldSibling > 0 and File(scanFileSample).Write("Run Number\n\t2") is not Error and File(scanSiblingFile).Write("Run Number\n\t9") is not Error
+constant scanCorruptReady = scanDirsReady and File(scanRefuseDir + scanFile).Write("bad\ntruncated\t1") is not Error
 Scan(file Text, kind Text) Texts
 	SourceScans.Scan("./obj/Missing.strict", mentionsKind).Length is 0
 	cached = Memo.Texts(file, kind)
@@ -24,6 +34,7 @@ Scan(file Text, kind Text) Texts
 	Memo.Texts(file, kind)
 Load
 	Sample.Load is not Error
+	scanCorruptReady and SourceScans(scanRefuseDir).Load is not Error
 	path = (folder is "" then "." else folder) + scanFile
 	if File(path).Exists is false
 		ignore(Memo.Keep(path, loadedKind, emptyScan))
@@ -35,13 +46,22 @@ Load
 	ignore(Memo.Keep(path, loadedKind, emptyScan))
 Apply(line Text)
 	Sample.Apply("bad") is not Error
-	parts = line.Split("\t")
-	if parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(parts(0)) to Text)
+	if IsRefused(line)
 		return
+	parts = line.Split("\t")
 	file = parts(0)
 	KeepKind(file, packagesKind, parts(2), false)
 	KeepKind(file, mentionsKind, parts(3), false)
 	KeepKind(file, headsKind, parts(4), true)
+IsRefused(line Text) Boolean
+	Sample.IsRefused("bad")
+	Sample.IsRefused(".\t1\t?\t?")
+	Sample.IsRefused("./obj/Missing.strict\t1\t?\t?\t")
+	Sample.IsRefused("./obj/RenamedFolder/Item.strict\t" + scanOldStamp + "\t?\t?\t")
+	scanEdited and Sample.IsRefused(scanFileSample + "\t" + scanOldStamp + "\t?\t?\t")
+	scanEdited and Sample.IsRefused(scanSiblingFile + "\t" + scanOldSibling + "\t?\t?\t")
+	parts = line.Split("\t")
+	parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(parts(0)) to Text)
 KeepKind(file Text, kind Text, raw Text, withHead Boolean)
 	SourceScans.KeepKind("./Missing.strict", packagesKind, missingScan, false) is not Error
 	if raw is missingScan

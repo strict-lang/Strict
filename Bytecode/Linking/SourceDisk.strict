@@ -1,5 +1,5 @@
 has root Text
-constant Version = 1
+constant Version = 2
 constant strictFiles = "*.strict"
 constant objFolder = "/obj"
 constant objPrefix = "./obj/"
@@ -7,9 +7,28 @@ constant sourcesExtension = ".sources"
 constant Sample = SourceDisk(".")
 constant SampleFile = "./obj/SourceDiskSample.strict"
 constant HasSample = File(SampleFile).Write(("Run Number", "\t1")) is not Error
-constant ValidHead = (Version, FrontendStamp.Current, HashCode(".").number, 1, 1, Directory.Directories(".").Length)
+constant ValidHead = (Version, FrontendStamp.Current, HashCode(".").Absolute, 1, 1, Sample.DirHash(Directory.Directories(".")))
 constant ValidPair = (SampleFile, "./obj")
-constant validObjCount = Directory.Files("./obj", strictFiles).Length
+constant validObjMark = Sample.DirHash(Directory.Files("./obj", strictFiles))
+constant refuseRoot = "./obj/output/SourceDiskRefuse"
+constant refuseSibling = "./obj/output/SourceDiskSibling/Lib.strict"
+constant refuseMain = refuseRoot + "/Main.strict"
+constant refuseTick = refuseRoot + "/Tick.strict"
+constant refuseExtra = refuseRoot + "/Extra.strict"
+constant refuseRenamed = refuseRoot + "/Renamed.strict"
+constant refuseReady = Directory.Create(refuseRoot + "/SubA") is not Error and Directory.Create("./obj/output/SourceDiskSibling") is not Error
+constant refuseInit = refuseReady and File(refuseMain).Write("Run Number\n\t1") is not Error and File(refuseSibling).Write("Run Number\n\t1") is not Error
+constant tickFirst = refuseInit and File(refuseTick).Write("Run Number\n\t1") is not Error then Sample.Stamp(refuseTick) else 0
+constant tickSecond = tickFirst > 0 and File(refuseTick).Write("Run Number\n\t2") is not Error then Sample.Stamp(refuseTick) else 0
+constant siblingOld = refuseInit then Sample.Stamp(refuseSibling) else 0
+constant siblingEdited = siblingOld > 0 and File(refuseSibling).Write("Run Number\n\t9") is not Error
+constant dirsBefore = refuseInit and File(refuseExtra).Delete is not Error and File(refuseRenamed).Delete is not Error then Sample.DirHash(Directory.Files(refuseRoot, strictFiles)) else 0
+constant dirsAdded = dirsBefore > 0 and File(refuseExtra).Write("Go\n\t1") is not Error then Sample.DirHash(Directory.Files(refuseRoot, strictFiles)) else 0
+constant dirsRenamed = dirsAdded > 0 and File(refuseExtra).Rename(refuseRenamed) is not Error then Sample.DirHash(Directory.Files(refuseRoot, strictFiles)) else 0
+constant dirsDeleted = dirsRenamed > 0 and File(refuseRenamed).Delete is not Error
+constant subBefore = refuseInit and Directory.Delete(refuseRoot + "/SubB") is not Error then Sample.DirHash(Directory.Directories(refuseRoot)) else 0
+constant subRenamed = subBefore > 0 and Directory.Create(refuseRoot + "/SubB") is not Error and Directory.Delete(refuseRoot + "/SubA") is not Error
+constant refuseSubHead = (Version, FrontendStamp.Current, HashCode(refuseRoot).Absolute, 1, 1, subBefore, 1, 1)
 IsSingle(path Text, others Texts) Boolean
 	Sample.IsSingle("Examples/Sum.strict", List(Text))
 	Sample.IsSingle("Examples/Sum.strict", List(Text) + "./Examples/Sum.strict")
@@ -35,7 +54,12 @@ Read(normalized Text) Texts slow
 	HasSample and Sample.Write(SampleFile, List(Text) + SampleFile) is (SampleFile)
 	HasSample and Sample.Read(SampleFile) is (SampleFile)
 	cachePath = CachePath(normalized)
-	content = File(cachePath).Exists then File(cachePath).ReadText else ""
+	File(cachePath).Exists then Unpack(File(cachePath).ReadText) else List(Text)
+Unpack(content Text) Texts
+	Sample.Unpack("").Length is 0
+	Sample.Unpack("bad\n").Length is 0
+	Sample.Unpack("2 " + FrontendStamp.Current + " " + HashCode(".").Absolute + " -1 1 0\na\nb").Length is 0
+	Sample.Unpack(Text.Combine(ValidHead + (1, 1), " ") + "\n" + SampleFile).Length is 0
 	split = content.IndexOf("\n")
 	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
 	if IsHeaderCurrent(meta) is false
@@ -44,13 +68,16 @@ Read(normalized Text) Texts slow
 	lines.Length is meta(3) + meta(4) and IsValid(lines, meta) then lines.Slice(0, meta(3)) else List(Text)
 IsHeaderCurrent(meta Numbers) Boolean
 	Sample.IsHeaderCurrent(ValidHead + (1, 1))
-	Sample.IsHeaderCurrent((Version, FrontendStamp.Current + 1, HashCode(".").number, 1, 1, 0)) is false
-	if meta.Length < 6 or meta(0) is not Version or meta(1) is not FrontendStamp.Current
+	Sample.IsHeaderCurrent((Version - 1, FrontendStamp.Current, HashCode(".").Absolute, 1, 1, ValidHead(5), 1, 1)) is false
+	Sample.IsHeaderCurrent((Version, FrontendStamp.Current + 1, HashCode(".").Absolute, 1, 1, 0, 1, 1)) is false
+	Sample.IsHeaderCurrent((Version, FrontendStamp.Current, HashCode(".").Absolute, 0, 1, ValidHead(5), 1, 1)) is false
+	subRenamed and SourceDisk(refuseRoot).IsHeaderCurrent(refuseSubHead) is false
+	if meta.Length < 6 or meta(0) is not Version or meta(1) is not FrontendStamp.Current or meta(3) <= 0 or meta(4) <= 0
 		return false
 	sameCount = meta.Length is 6 + meta(3) + meta(4)
-	meta(2) is HashCode(root).number and sameCount and Directory.Directories(root).Length is meta(5)
-IsValid(lines Texts, meta Numbers) Boolean slow
-	HasSample and Sample.IsValid(ValidPair, ValidHead + (Sample.Stamp(SampleFile), validObjCount))
+	meta(2) is HashCode(root).Absolute and sameCount and DirHash(Directory.Directories(root)) is meta(5)
+IsValid(lines Texts, meta Numbers) Boolean
+	HasSample and Sample.IsValid(ValidPair, ValidHead + (Sample.Stamp(SampleFile), validObjMark))
 	files = lines.Slice(0, meta(3))
 	dirs = lines.Slice(meta(3), meta(4))
 	IsFilesCurrent(files, meta.Slice(6, meta(3))) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
@@ -58,38 +85,45 @@ Write(normalized Text, reached Texts) Texts slow
 	if reached.Length is 0
 		return reached
 	dirs = DistinctFolders(reached, normalized)
-	meta = (Version, FrontendStamp.Current, HashCode(root).number, reached.Length, dirs.Length)
-	allMeta = meta + Directory.Directories(root).Length + FileStamps(reached) + DirCounts(dirs)
+	meta = (Version, FrontendStamp.Current, HashCode(root).Absolute, reached.Length, dirs.Length)
+	allMeta = meta + DirHash(Directory.Directories(root)) + FileStamps(reached) + DirStamps(dirs)
 	cachePath = CachePath(normalized)
-	Directory.Create(Path(cachePath).PathOnly.text)
-	WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n"))
+	ignore(Directory.Create(Path(cachePath).PathOnly.text))
+	ignore(WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n")))
 	ignore(SourceScans.SaveFiles(reached))
 	reached
 Stamp(path Text) Number
 	Sample.Stamp("./Missing.strict") is 0
 	Sample.Stamp("./Any.strict") > 0
-	modified = File(path).Modified
-	modified > 0 then BinarySources.Mark((modified * 1000).Floor, File(path).Length) else 0
+	tickFirst > 0 and tickSecond > 0 and tickFirst is not tickSecond
+	BinarySources.Stamp(path, "")
 FileStamps(files Texts) Numbers
 	Sample.FileStamps(List(Text) + "./Any.strict").First is Sample.Stamp("./Any.strict")
 	for files
 		Stamp(value)
-DirCounts(dirs Texts) Numbers slow
-	Sample.DirCounts(List(Text) + "./Math").First is Directory.Files("./Math", strictFiles).Length
+DirStamps(dirs Texts) Numbers
+	Sample.DirStamps(List(Text) + "./Math").First is Sample.DirHash(Directory.Files("./Math", strictFiles))
 	for dirs
-		Directory.Files(value, strictFiles).Length
+		DirHash(Directory.Files(value, strictFiles))
+DirHash(items Texts) Number
+	Sample.DirHash(List(Text) + "a") is HashCode("a").Absolute
+	HashCode(Text.Combine(items, "\n")).Absolute
 IsFilesCurrent(files Texts, stamps Numbers) Boolean
 	Sample.IsFilesCurrent(List(Text) + "./Any.strict", List(Number) + Sample.Stamp("./Any.strict"))
 	Sample.IsFilesCurrent(List(Text) + "./Any.strict", List(Number) + 1) is false
+	siblingEdited and Sample.IsFilesCurrent(List(Text) + refuseSibling, List(Number) + siblingOld) is false
 	for files
 		if Stamp(value) is not stamps(index)
 			return false
 	true
-IsDirsCurrent(dirs Texts, counts Numbers) Boolean slow
-	Sample.IsDirsCurrent(List(Text) + "./Math", List(Number) + Directory.Files("./Math", strictFiles).Length)
+IsDirsCurrent(dirs Texts, marks Numbers) Boolean
+	Sample.IsDirsCurrent(List(Text) + "./Math", Sample.DirStamps(List(Text) + "./Math"))
 	Sample.IsDirsCurrent(List(Text) + "./Math", List(Number) + -1) is false
+	dirsAdded > 0 and Sample.IsDirsCurrent(List(Text) + refuseRoot, List(Number) + dirsBefore) is false
+	dirsRenamed > 0 and Sample.IsDirsCurrent(List(Text) + refuseRoot, List(Number) + dirsAdded) is false
+	dirsDeleted and Sample.IsDirsCurrent(List(Text) + refuseRoot, List(Number) + dirsRenamed) is false
 	for dirs
-		if Directory.Files(value, strictFiles).Length is not counts(index)
+		if DirHash(Directory.Files(value, strictFiles)) is not marks(index)
 			return false
 	true
 DistinctFolders(files Texts, normalized Text) Texts
