@@ -1,12 +1,12 @@
-constant Shift = 397
-constant Divisor = 7
-constant Small = 227
-constant Rounds = 100000
-constant Large = 10000000
+constant shift = 397
+constant divisor = 7
+constant small = 227
+constant roundCount = 100000
+constant large = 10000000
 constant nanoseconds = 1000000000
-constant Seed = 42
-constant Repeats = 3
-constant Kinds = ("offsets", "locals", "remainders", "gathered", "summed", "twisted")
+constant seed = 42
+constant repeats = 3
+constant kinds = ("offsets", "locals", "remainders", "gathered", "summed", "twisted")
 Enumerate(count Number) Numbers
 	LoopSpeed.Enumerate(3) is (0, 1, 2)
 	for count
@@ -18,7 +18,7 @@ Offsets(raw Numbers, count Number) Numbers
 	LoopSpeed.Offsets(LoopSpeed.Enumerate(400), 0).Length is 0
 	LoopSpeed.Offsets(List(Number), 0).Length is 0
 	for count
-		raw(index + Shift) + raw(index) * raw(index + 1)
+		raw(index + shift) + raw(index) * raw(index + 1)
 Locals(lists List(Numbers), count Number) Numbers
 	LoopSpeed.Locals(List(Numbers) + LoopSpeed.Enumerate(400), 2) is (397, 400)
 	LoopSpeed.Locals(List(Numbers), 2) is Error
@@ -26,12 +26,12 @@ Locals(lists List(Numbers), count Number) Numbers
 	LoopSpeed.Locals(List(Numbers) + LoopSpeed.Enumerate(400), 4) is Error("IndexOutOfRange")
 	raw = lists.First
 	for count
-		raw(index + Shift) + raw(index) * raw(index + 1)
+		raw(index + shift) + raw(index) * raw(index + 1)
 Remainders(numbers Numbers) Numbers
 	LoopSpeed.Remainders((7, 8, 9)) is (0, 1, 2)
 	LoopSpeed.Remainders((15.5, -8, 13.999999999999998, 9007199254740996)) is (1.5, -1, 6.999999999999998, 1)
 	for numbers
-		value % Divisor
+		value % divisor
 Rising(numbers Numbers) Numbers
 	LoopSpeed.Rising((0, 1, 2, -5)) is (0, 1, 1, 0)
 	LoopSpeed.Rising(List(Number)).Length is 0
@@ -67,7 +67,7 @@ Once(kind Text, exact Numbers, padded Numbers) Number
 		return Remainders(exact).Last
 	if kind is "gathered"
 		return Gather(exact, exact).Last
-	kind is "summed" then SumUp(exact.Length) else MersenneTwister.Seeded(Seed).Uints(exact.Length).Last
+	kind is "summed" then SumUp(exact.Length) else MersenneTwister.Seeded(seed).Uints(exact.Length).Last
 Spent(started Number, elements Number) Number
 	LoopSpeed.Spent(Process.Elapsed, 1) >= 0
 	((Process.Elapsed - started) * nanoseconds / elements).Round(1)
@@ -82,7 +82,7 @@ Measure(kind Text, exact Numbers, padded Numbers, rounds Number) Number
 	total
 Run
 	mutable total = 0
-	for Kinds
-		total = total + Measure(value, Enumerate(Small), Enumerate(Small + Shift + 1), Rounds)
-		total = total + Measure(value, Enumerate(Large), Enumerate(Large + Shift + 1), Repeats)
+	for kinds
+		total = total + Measure(value, Enumerate(small), Enumerate(small + shift + 1), roundCount)
+		total = total + Measure(value, Enumerate(large), Enumerate(large + shift + 1), repeats)
 	logger.Log("checksum " + total)

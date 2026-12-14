@@ -6,6 +6,10 @@ constant limited = TypeInference(KnownTypes.Sample, List(Scope) + Scope("limit",
 constant outside = ConstantRules(("Run", "\tCount.limit + 1")).CaseIssues("Other", limited)
 constant caseRule = "ConstantUsedOutsideMustBeUpperCase"
 constant constantText = "constant "
+constant capped = ConstantRules(("constant Limit = 3", "Run", "\tLimit"))
+constant hiddenRule = "ConstantUsedOnlyInsideMustBeLowerCase"
+constant helped = ConstantRules(("constant Help = (\"lines\")", "Run", "\tHelp"))
+constant nameIt = ", name it "
 constant equals = " = "
 Issues ValidationIssues
 	once.Issues.First to Text is onceRule + ": pair, write it into total"
@@ -88,9 +92,24 @@ LineIssues(tokens Texts, line Number, typeName Text, inference TypeInference) Va
 	once.LineIssues(("Count", ".", "Limit"), 1, "Other", limited).Length is 0
 	for Range(2, (tokens.Length, 2).Maximum)
 		if tokens(value - 1) is "." and IsOutside(tokens(value - 2), tokens(value), typeName, inference)
-			ValidationIssue(caseRule, tokens(value - 2) + "." + tokens(value) + ", name it " + tokens(value).Capitalize, line)
+			ValidationIssue(caseRule, tokens(value - 2) + "." + tokens(value) + nameIt + tokens(value).Capitalize, line)
 IsOutside(owner Text, name Text, typeName Text, inference TypeInference) Boolean
 	once.IsOutside("Count", "limit", "Other", limited)
 	once.IsOutside("Count", "limit", "Count", limited) is false
 	isLower = name.Capitalize is not name and owner.Capitalize is owner and owner is not typeName
 	isLower and inference.ConstantOf(owner, name) is not ""
+Hidden(path Text, typeName Text, users Texts) ValidationIssues
+	capped.Hidden("Examples/A.strict", "A", List(Text)).First to Text is hiddenRule + ": Limit, name it limit"
+	capped.Hidden("Examples/A.strict", "A", List(Text)).First.Line is 1
+	capped.Hidden("Examples/A.strict", "A", ("A.Limit", "B.Other")).Length is 0
+	capped.Hidden("Examples/A.strict", "A", List(Text) + "*.Limit").Length is 0
+	capped.Hidden("Math/A.strict", "A", List(Text)).Length is 0
+	once.Hidden("Examples/A.strict", "A", List(Text)).Length is 0
+	helped.Hidden("Examples/A.strict", "A", List(Text)).Length is 0
+	if ProductUsers.IsProduct(path) is false
+		return List(ValidationIssue)
+	for lines
+		name = Identify(value)
+		isHidden = name.Capitalize is name and typeName + "." + name is not in users and "*." + name is not in users
+		if name is not "" and name is not "Help" and isHidden
+			ValidationIssue(hiddenRule, name + nameIt + name(0).Lower + name.Substring(1), index + 1)

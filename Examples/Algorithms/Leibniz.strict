@@ -1,4 +1,4 @@
-constant Digits = 16
+constant digits = 16
 Pi(rounds Number) Number
 	Leibniz.Pi(0) is 4
 	Leibniz.Pi(1) is (1 - 1 / 3) * 4
@@ -11,7 +11,7 @@ Pi(rounds Number) Number
 Run(times = 1) Number
 	rounds = File("rounds.txt").ReadLines.First.Trim to Number
 	if times < 2
-		logger.Log(Pi(rounds).Fixed(Digits))
+		logger.Log(Pi(rounds).Fixed(digits))
 		0
 	else
 		TimeRounds(rounds, times)
@@ -22,5 +22,5 @@ TimeRounds(rounds Number, times Number) Number
 		started = Process.Elapsed
 		pi = Pi(rounds)
 		milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
-		logger.Log("" + milliseconds + " ms " + pi.Fixed(Digits) + (warmup is pi then "" else ", the first call differs"))
+		logger.Log("" + milliseconds + " ms " + pi.Fixed(digits) + (warmup is pi then "" else ", the first call differs"))
 	0

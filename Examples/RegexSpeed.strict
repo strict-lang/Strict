@@ -1,7 +1,7 @@
-constant Pattern = "constant \\w+ = "
+constant pattern = "constant \\w+ = "
 Run
 	lines = Lines("Compiler")
-	reused = Regex(Pattern)
+	reused = Regex(pattern)
 	started = Process.Elapsed
 	built = Matches(lines, "")
 	parsed = Process.Elapsed
@@ -20,10 +20,10 @@ Lines(folder Text) Texts slow
 Matches(lines Texts, prefix Text) Number
 	RegexSpeed.Matches(("constant Wait = 1", "x"), "") is 1
 	for lines
-		if Regex(prefix + Pattern).IsMatch(value)
+		if Regex(prefix + pattern).IsMatch(value)
 			1
 Keep(lines Texts, regex Regex) Number
-	RegexSpeed.Keep(("constant Wait = 1", "x"), Regex(Pattern)) is 1
+	RegexSpeed.Keep(("constant Wait = 1", "x"), Regex(pattern)) is 1
 	for lines
 		if regex.IsMatch(value)
 			1

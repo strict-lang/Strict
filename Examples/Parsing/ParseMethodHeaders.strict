@@ -1,5 +1,5 @@
-constant Keywords = ("return ", "if ", "for ", "mutable ")
-constant Labels = ("Return", "If", "For", "Declaration")
+constant keywords = ("return ", "if ", "for ", "mutable ")
+constant labels = ("Return", "If", "For", "Declaration")
 constant methodLabel = "Method: "
 constant expressionLabel = "Expression: "
 Run
@@ -39,9 +39,9 @@ ClassifyBodyLine(line Text) Text
 	ClassifyBodyLine("return count + 1") is "Return: count + 1" and ClassifyBodyLine("x") is "Expression: x"
 	if line.IndexOf(".") > 0
 		return "MethodCall: " + line
-	for Keywords
+	for keywords
 		if line.StartsWith(value)
-			return Labels(index) + ": " + ParseExpressions.ExtractAfterKeyword(line, value.Length)
+			return labels(index) + ": " + ParseExpressions.ExtractAfterKeyword(line, value.Length)
 	expressionLabel + line
 ClassifyReassignment(line Text) Text
 	ClassifyReassignment("a = b") is "Reassignment: a = b" and ClassifyReassignment("a") is "Expression: a"

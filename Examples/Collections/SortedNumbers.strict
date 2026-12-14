@@ -1,11 +1,11 @@
-constant Step = 7919
+constant step = 7919
 Shuffle(count Number) Numbers
 	SortedNumbers.Shuffle(2)(1) is 0
 	SortedNumbers.Shuffle(2)(0) > 0 and SortedNumbers.Shuffle(2)(0) < 1
 	SortedNumbers.Shuffle(3)(1) > 0
 	half = count / 2
 	for count
-		spread = (index * Step % count - half) / Step
+		spread = (index * step % count - half) / step
 		index % 2 is 0 then -spread else spread
 IsAscending(count Number) Boolean native
 	SortedNumbers.IsAscending(50)

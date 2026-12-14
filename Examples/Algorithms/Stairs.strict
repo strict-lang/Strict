@@ -1,7 +1,7 @@
 has logger
-constant Steps = 80
+constant stairCount = 80
 Run
-	logger.Log("ways " + Ways(Steps))
+	logger.Log("ways " + Ways(stairCount))
 Ways(steps Number) Number
 	Stairs(Logger).Ways(1) is 1
 	Stairs(Logger).Ways(10) is 89

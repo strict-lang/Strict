@@ -1,11 +1,11 @@
-constant Sample = "Examples/obj/LineEndings.txt"
+constant sample = "Examples/obj/LineEndings.txt"
 Bytes(path Text) Bytes slow
-	File(Sample).Write("a\r\nb\r\n".Bytes) is not Error
-	File(Sample).Write(("x", "y", "")) is not Error
-	LineEndings.Bytes(Sample) is "x\r\ny\r\n".Bytes
-	File(Sample).Write(("x\r", "y")) is not Error
-	LineEndings.Bytes(Sample) is "x\r\ny".Bytes
-	File(Sample).Delete is not Error
-	File(Sample).Write(("x", "y")) is not Error
-	LineEndings.Bytes(Sample) is "x\ny".Bytes
+	File(sample).Write("a\r\nb\r\n".Bytes) is not Error
+	File(sample).Write(("x", "y", "")) is not Error
+	LineEndings.Bytes(sample) is "x\r\ny\r\n".Bytes
+	File(sample).Write(("x\r", "y")) is not Error
+	LineEndings.Bytes(sample) is "x\r\ny".Bytes
+	File(sample).Delete is not Error
+	File(sample).Write(("x", "y")) is not Error
+	LineEndings.Bytes(sample) is "x\ny".Bytes
 	File(path).ReadBytes

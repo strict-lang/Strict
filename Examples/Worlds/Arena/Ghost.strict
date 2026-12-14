@@ -1,9 +1,9 @@
 has Body = Body.Start
-constant Moved = Body(Body.Start, horizontal = 1)
-constant Small = Body(1, 2)
+constant moved = Body(Body.Start, horizontal = 1)
+constant small = Body(1, 2)
 Body(time Number) Body
 	Ghost.Body(4) is Body(4, 8, 3)
-	Moved.horizontal is 1 and Small.Scaled is 3
+	moved.horizontal is 1 and small.Scaled is 3
 	Body(time, time * 2, wheel = 3)
 Bases List(Body)
 	Ghost.Bases is (Body.Start, Ghost.Body(2))

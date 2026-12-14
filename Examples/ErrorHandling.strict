@@ -1,22 +1,22 @@
 has number
-constant Missing = Error
+constant missing = Error
 Found Number
 	ErrorHandling(5).Found is 5
-	ErrorHandling(0).Found is Missing
+	ErrorHandling(0).Found is missing
 	ErrorHandling(0).Found is Error
-	number > 0 then number else Missing
+	number > 0 then number else missing
 Doubled Number
 	ErrorHandling(5).Doubled is 10
-	ErrorHandling(0).Doubled is Missing
+	ErrorHandling(0).Doubled is missing
 	Found * 2
 IsSmall Boolean
 	ErrorHandling(2).IsSmall
-	ErrorHandling(0).IsSmall is Missing
+	ErrorHandling(0).IsSmall is missing
 	ErrorHandling(5).IsSmall is false
 	Found < 3
 IsNearlyFive Boolean
 	ErrorHandling(5).IsNearlyFive
-	ErrorHandling(0).IsNearlyFive is Missing
+	ErrorHandling(0).IsNearlyFive is missing
 	Found.IsNearlyEqual(5)
 Checked Number
 	ErrorHandling(5).Checked is 10
@@ -25,23 +25,23 @@ Checked Number
 	found is Error then Error("NotDoubled") else found * 2
 Described Text
 	ErrorHandling(5).Described is "5"
-	ErrorHandling(0).Described.StartsWith("Error: Missing")
+	ErrorHandling(0).Described.StartsWith("Error: missing")
 	found = Found
 	found is Error then "Error: " + found.Name else found to Text
 Passed Number
 	ErrorHandling(5).Passed is 6
-	ErrorHandling(0).Passed is Missing
+	ErrorHandling(0).Passed is missing
 	ErrorHandling(Found).Next
 Next Number
 	ErrorHandling(1).Next is 2
 	number + 1
 Collected Numbers
 	ErrorHandling(5).Collected is (1, 5)
-	ErrorHandling(0).Collected is Missing
+	ErrorHandling(0).Collected is missing
 	(1, Found)
 Branched Number
 	ErrorHandling(5).Branched is 1
-	ErrorHandling(0).Branched is Missing
+	ErrorHandling(0).Branched is missing
 	ErrorHandling(2).Branched is 2
 	Found > 3 then 1 else 2
 Counted Number
@@ -64,7 +64,7 @@ Incremented Number
 IsKnown Boolean
 	ErrorHandling(0).IsKnown
 	ErrorHandling(5).IsKnown is false
-	Found is in (Missing, Error("Other"))
+	Found is in (missing, Error("Other"))
 IsSmallOrMissing Boolean
 	ErrorHandling(0).IsSmallOrMissing
 	ErrorHandling(5).IsSmallOrMissing is false
@@ -83,6 +83,6 @@ Skipped Number
 	ignore(7 % number)
 	number
 Required Number
-	ErrorHandling(0).Required is Missing
+	ErrorHandling(0).Required is missing
 	ErrorHandling(5).Required is 5
 	ErrorHandling(Found).Skipped

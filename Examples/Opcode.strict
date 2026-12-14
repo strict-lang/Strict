@@ -1,17 +1,17 @@
-constant Set
+constant set
 constant Add
-constant Subtract
+constant subtract
 constant Multiply
-constant Divide
-constant BinaryOperatorsSeparator = 100
-constant GreaterThan
-constant LessThan
-constant Equal
-constant NotEqual
-constant ConditionalSeparator = 200
-constant JumpIfTrue
-constant JumpIfFalse
-constant JumpIfNotZero
-constant JumpsSeparator = 300
-constant LoopIfNonZero
-constant JumpBackIfNonZero
+constant divide
+constant binaryOperatorsSeparator = 100
+constant greaterThan
+constant lessThan
+constant equal
+constant notEqual
+constant conditionalSeparator = 200
+constant jumpIfTrue
+constant jumpIfFalse
+constant jumpIfNotZero
+constant jumpsSeparator = 300
+constant loopIfNonZero
+constant jumpBackIfNonZero

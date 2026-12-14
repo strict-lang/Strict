@@ -1,7 +1,7 @@
-constant Language = "Strict"
+constant language = "Strict"
 Run
 	constant worldHelper = TextHelper("World")
-	constant strictHelper = TextHelper(Language)
+	constant strictHelper = TextHelper(language)
 	logger.Log(worldHelper.Greet)
 	logger.Log(strictHelper.Greet)
 	logger.Log("3 + 4 = " + (3 + 4))
@@ -23,7 +23,7 @@ TestNumber Number
 TestText Text
 	"Strict" + "Lang" is "StrictLang"
 	"Strict".Length is 6
-	Language
+	language
 TestList List
 	(1, 2, 3).Length is 3
 	(1, 2, 3).Sum is 6
@@ -49,7 +49,7 @@ TestError Error
 TestAny Text
 	5 to Text is "5"
 	true to Text is "true"
-	Language
+	language
 TestMutable Number
 	mutable counter = 0
 	counter = counter + 1

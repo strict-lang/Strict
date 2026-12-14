@@ -1,10 +1,10 @@
-constant Size = 50
+constant size = 50
 Iterated Number
 	Lending.Iterated is 1717
-	mutable tally = Tally(Fill(Size), Pot.Make, 3, "")
+	mutable tally = Tally(Fill(size), Pot.Make, 3, "")
 	mutable sum = 0
 	for tally.items
-		sum = sum + value + tally.Pass(9) + Fill(Size).Length - Size
+		sum = sum + value + tally.Pass(9) + Fill(size).Length - size
 	sum
 Fill(count Number) Numbers
 	Lending.Fill(2) is (1, 2)

@@ -1,8 +1,8 @@
-constant Many = 300
-constant Never = "obj/output/Never.strict"
+constant many = 300
+constant never = "obj/output/never.strict"
 constant Start = 400
-constant Size = 40
-constant Big = 2100
+constant size = 40
+constant big = 2100
 Long(count Number) Text
 	Spans.Long(2) is "w0 w1 "
 	mutable text = ""
@@ -10,10 +10,10 @@ Long(count Number) Text
 		text = text + "w" + index + " "
 	text
 Words(count Number) Texts
-	Spans.Words(Many).Length is Many + 1
-	Spans.Words(Many)(7) is "w7"
-	Spans.Words(Many)(Many - 1) + "!" is "w299!"
-	Spans.Words(Many).Last is ""
+	Spans.Words(many).Length is many + 1
+	Spans.Words(many)(7) is "w7"
+	Spans.Words(many)(many - 1) + "!" is "w299!"
+	Spans.Words(many).Last is ""
 	Long(count).Split(" ")
 Right(words Texts) Number
 	Spans.Right(("w0", "w1", "x")) is 2
@@ -22,38 +22,38 @@ Right(words Texts) Number
 		right = right + (value is "w" + index then 1 else 0)
 	right
 Keep(count Number) Number
-	Spans.Keep(Many) is Many
+	Spans.Keep(many) is many
 	words = Words(count)
 	Process.Collect
 	others = Words(count * 2)
 	Process.Collect
 	Right(words) + Right(others) - count * 2
 Scan(count Number) Number
-	Spans.Scan(Big) is Big
+	Spans.Scan(big) is big
 	words = Words(count)
 	Process.Collect
 	Process.Collect
 	Right(words)
 Part(text Text) Text
-	Spans.Part(Spans.Long(Many)).Length is Size
-	Spans.Part(Spans.Long(Many)).IndexOf(" ") is 4
-	Spans.Part(Spans.Long(Many)).IndexOf("zz") is -1
-	Spans.Part(Spans.Long(Many)).StartsWith("w102 ")
-	Spans.Part(Spans.Long(Many)).Substring(5, 4) is "w103"
-	Spans.Part(Spans.Long(Many)).Substring(1, 3) to Number is 102
-	Spans.Part(Spans.Long(Many)) < "x"
-	text.Substring(Start, Size)
+	Spans.Part(Spans.Long(many)).Length is size
+	Spans.Part(Spans.Long(many)).IndexOf(" ") is 4
+	Spans.Part(Spans.Long(many)).IndexOf("zz") is -1
+	Spans.Part(Spans.Long(many)).StartsWith("w102 ")
+	Spans.Part(Spans.Long(many)).Substring(5, 4) is "w103"
+	Spans.Part(Spans.Long(many)).Substring(1, 3) to Number is 102
+	Spans.Part(Spans.Long(many)) < "x"
+	text.Substring(Start, size)
 CountSpans(count Number) Number
-	Spans.CountSpans(Many) is 3
+	Spans.CountSpans(many) is 3
 	mutable counts = Dictionary(Text, Number)
 	for Words(count)
 		counts(value) = index
 	counts("w3")
 Overridden(first Text) Text slow
 	Overridden("alpha") is "alpha"
-	File(Never).InMemory(first + " and the rest of it")
-	lines = File(Never).ReadLines
-	for Many
-		File(Never).InMemory("bravo and the rest of it")
-	File(Never).InMemory("")
+	File(never).InMemory(first + " and the rest of it")
+	lines = File(never).ReadLines
+	for many
+		File(never).InMemory("bravo and the rest of it")
+	File(never).InMemory("")
 	lines.First.Substring(0, 5)

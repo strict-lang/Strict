@@ -1,8 +1,8 @@
 has offset Number
-constant Body = 7
+constant body = 7
 Scene Number
 	Board(5).Scene is 12
-	offset + Body
+	offset + body
 Total Number
 	Board(3).Total is 20
 	begun = Scene

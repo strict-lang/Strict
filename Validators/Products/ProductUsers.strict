@@ -1,0 +1,36 @@
+has folder Text
+constant productFolders = ("Examples", "Games")
+constant sample = ("Run", "	Leibniz.Digits + Own.Hidden + value.Steps")
+IsProduct(path Text) Boolean
+	ProductUsers.IsProduct("./Examples/Sum.strict") and ProductUsers.IsProduct("Games\\Starfall\\Ui\\Menu.strict")
+	ProductUsers.IsProduct("./Math/Vector2.strict") is false and ProductUsers.IsProduct("Examples.strict") is false
+	Root(path) is not ""
+Root(path Text) Text
+	ProductUsers.Root("./Examples/Collections/Growing.strict") is "./Examples"
+	ProductUsers.Root("Games/Starfall") is "Games" and ProductUsers.Root("./Math") is ""
+	segments = path.Replace("\\", "/").Split("/")
+	for segments
+		if value is in productFolders
+			return Text.Combine(segments.Slice(0, index + 1), "/")
+	""
+Users(typeName Text, lines Texts) Texts
+	ProductUsers.Users("Own", sample) is ("Leibniz.Digits", "*.Steps")
+	mutable users = List(Mutable(Text))
+	for lines
+		users = users + Reference(typeName, Tokenizer(value).Tokens)
+	users
+Reference(typeName Text, tokens Texts) Texts
+	ProductUsers.Reference("Own", ("a", ".", "Steps", "+", "Own", ".", "B", "+", "a", ".", "c")) is ("*.Steps")
+	for Range(2, (tokens.Length, 2).Maximum)
+		owner = tokens(value - 2)
+		if tokens(value - 1) is "." and tokens(value).Capitalize is tokens(value) and owner is not typeName
+			(owner.Capitalize is owner then owner else "*") + "." + tokens(value)
+Of Texts slow
+	ProductUsers("./Math").Of.Length is 0
+	"Process.Elapsed" is in ProductUsers("./Examples/Sum.strict").Of
+	"Tally.Start" is in ProductUsers("./Examples").Of is false
+	root = Root(folder)
+	mutable users = List(Mutable(Text))
+	for folder, file in root is "" then List(Text) else ResolveCheck.Tree(root), Directory.Files(folder, "*.strict")
+		users = users + Users(Path(file).FileName.RemoveExtension.text, File(file).ReadLines)
+	users

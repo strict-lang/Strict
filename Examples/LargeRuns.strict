@@ -1,5 +1,5 @@
 has count Number
-constant Big = 12000000
+constant big = 12000000
 Numbers Numbers
 	LargeRuns(3).Numbers is (0, 1, 2)
 	for count
@@ -9,7 +9,7 @@ Words(amount Number) Texts
 	for amount
 		index to Text
 Reuse(garbage Number) Number native
-	LargeRuns(Big).Reuse(4000000) is Big + 12000000 + Big * (Big - 1) / 2
+	LargeRuns(big).Reuse(4000000) is big + 12000000 + big * (big - 1) / 2
 	Numbers.Length + Words(garbage).Length + Words(garbage).Length + Words(garbage).Length + Numbers.Sum
 Chain(amount Number) Number native
 	LargeRuns(1).Chain(3000000) is 3000000

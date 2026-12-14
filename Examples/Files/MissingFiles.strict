@@ -1,38 +1,38 @@
-constant Missing = "Missing.txt"
-constant Gone = Error("FileNotFound: Missing.txt")
-constant Inside = "Any.strict/Inside.txt"
-constant Unwritten = Error("FileNotWritten: Any.strict/Inside.txt")
-constant Empty = "obj/output/Empty.txt"
-constant Held = "obj/output/Held.txt"
-constant unheld = Error("FileNotReadable: obj/output/Held.txt")
+constant missing = "Missing.txt"
+constant gone = Error("FileNotFound: missing.txt")
+constant inside = "Any.strict/inside.txt"
+constant unwritten = Error("FileNotWritten: Any.strict/inside.txt")
+constant empty = "obj/output/empty.txt"
+constant held = "obj/output/held.txt"
+constant unheld = Error("FileNotReadable: obj/output/held.txt")
 Lines Texts slow
-	File(Missing).ReadLines is Gone
+	File(missing).ReadLines is gone
 	File("Examples").ReadLines is Error("FileNotFound: Examples")
 	File("").ReadLines is Error("FileNotFound: ")
-	File(Missing).ReadText is Gone
+	File(missing).ReadText is gone
 	File("Examples").ReadText is Error("FileNotFound: Examples")
-	File(Empty).Write("") is not Error and File(Empty).ReadText is "" and File(Empty).ReadLines is ("")
-	File(Inside).Write("a") is Unwritten and File(Inside).Write("a".Bytes) is Unwritten
-	File(Missing).ReadBytes.Length is 0 and File(Missing).Exists is false and File(Missing).Length is 0
-	File(Missing).ReadLines
+	File(empty).Write("") is not Error and File(empty).ReadText is "" and File(empty).ReadLines is ("")
+	File(inside).Write("a") is unwritten and File(inside).Write("a".Bytes) is unwritten
+	File(missing).ReadBytes.Length is 0 and File(missing).Exists is false and File(missing).Length is 0
+	File(missing).ReadLines
 Count(path Text) Number slow
-	MissingFiles.Count(Missing) is Gone
+	MissingFiles.Count(missing) is gone
 	MissingFiles.Count("README.md") > 5
 	mutable count = 0
 	for File(path).ReadLines
 		count = count + 1
 	count
 Join(path Text) Text slow
-	MissingFiles.Join(Missing) is Gone
+	MissingFiles.Join(missing) is gone
 	MissingFiles.Join("Any.strict").Length > 5
 	Text.Combine(File(path).ReadLines, "\n")
 Size(path Text) Number slow
-	MissingFiles.Size(Missing) is Gone
+	MissingFiles.Size(missing) is gone
 	MissingFiles.Size("Any.strict") > 5
 	File(path).ReadLines.Length + File(path).ReadText.Split(" ").Length
 Pass(path Text) Number slow
-	MissingFiles.Pass(Missing) is Gone
+	MissingFiles.Pass(missing) is gone
 	Count(path) + 1
 Unreadable(path Text) Text slow
-	Process.OperatingSystem is not "Windows" or File(Held).IsLocked and MissingFiles.Unreadable(Held) is unheld
+	Process.OperatingSystem is not "Windows" or File(held).IsLocked and MissingFiles.Unreadable(held) is unheld
 	File(path).ReadText
