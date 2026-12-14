@@ -19,6 +19,12 @@ constant noEnds = Dictionary(Text, Number)
 constant storingSeven = (InstructionEntry.LoadNumber(0, 7), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "a"))
 constant Sample = MethodEntry("Run", List(MemberEntry), "None", storingSeven + (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "a"), InstructionEntry.Named(InstructionType.InvokeWriteToList, 0, "list")))
 constant outerIndex = "outer.index"
+constant loopBegin = InstructionType.LoopBegin
+constant indexReads = MethodEntry("Run", List(MemberEntry), "None", (
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "index"),
+	InstructionEntry.LoopBegin(0, -1),
+	InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "index"),
+	InstructionEntry.Jump(InstructionType.LoopEnd, 1)))
 Resolved List(TypeEntry)
 	Doubling.Allot(InstructionEntry(InstructionType.IndexCall, "a", (4, 3, 9)), Specials + "a").payload is (4, 3, 6)
 	Doubling.Local(MethodCodegen.StoreConstant(InstructionEntry.LoadNumber(0, 7), "a")) is "a"
@@ -49,12 +55,21 @@ Instructions(method MethodEntry, names Texts, scratch Number) List(InstructionEn
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials, 8).Last.payload.Length is 1
 	Doubling.Instructions(MethodEntry.GoRun, Specials, 7).First.payload.Length is 10
 	Doubling.Instructions(Machine.Doubler.methods.First, Specials, 8).Last.Target is Frame.ResultSlot
+	Doubling.Instructions(indexReads, Specials + "index", 9)(0).payload.Last is 6
+	Doubling.Instructions(indexReads, Specials + "index", 9)(2).payload.Last is Frame.IndexSlot
 	changed = Change(method, names)
 	ends = JumpEnds(method)
+	inner = Shadow(names)
+	mutable depth = 0
 	for method.instructions
-		resolved = value.kind is InstructionType.Invoke then Target(value) else Allot(value, names)
+		depth = depth + (value.kind is loopBegin then 1 else value.kind is InstructionType.LoopEnd then -1 else 0)
+		resolved = value.kind is InstructionType.Invoke then Target(value) else Allot(value, depth > 0 then inner else names)
 		placed = Field(Place(LoadReuse(List(InstructionEntry)).Rebase(resolved, names.Length), method, index, scratch, ends))
 		value.kind is InstructionType.Return then InstructionEntry(placed, payload = placed.payload + changed) else placed
+Shadow(names Texts) Texts
+	Doubling.Shadow(Specials + "index") is Specials + "#index" and Doubling.Shadow(Specials) is Specials
+	for names
+		index > Frame.IndexSlot and value is Implicit.Index then "#index" else value
 JumpEnds(method MethodEntry) Dictionary(Text, Number)
 	Doubling.JumpEnds(MethodEntry.Branching)("0") is 2
 	mutable ends = Dictionary(Text, Number)
