@@ -13,6 +13,11 @@ constant namesakes = KnownTypes(
 constant NamesakeValues = ValueCodegen(TypeInference(namesakes, (KnownTypes.NoMembers, KnownTypes.NoMembers)), KnownTypes.NoMembers, CallTarget(namesakes, CallTarget.Greeter, "Strict/Plain", List(Text)))
 constant Stepping = Node(NodeKind.MethodCall, "Bag", (Node(NodeKind.Identifier, "Bag"), Node(NodeKind.Number, "1")))
 constant plainly = Node(NodeKind.Member, "Count", Node(NodeKind.Identifier, "Plain"))
+constant kitBlock = CodeBlock.Empty.Declare("bag", "Bag")
+constant kitCall = Node("MethodCall", "Kit/Bag", Node("Type", "Kit/Bag"))
+constant kitBag = Node(NodeKind.Call, "Kit/Bag", Parser(Tokenizer("Bag(bag, items = (\"b\"))").Tokens).Parse.children)
+constant kitTypes = KnownTypes(("Kit/Bag", "Plain"), Bags.members, Bags.methods, bagParameters)
+constant Kits = DefaultInstance(ValueCodegen(bagged.values, inference = TypeInference(kitTypes, bagged.values.inference.constants), target = CallTarget(kitTypes, CallTarget.Greeter, "Strict/Ui/Panel", List(Text))))
 constant Owned = DefaultInstance(ValueCodegen(bagged.values, target = CallTarget(Bags, CallTarget.Greeter, "Strict/Bag", List(Text))))
 constant Shadowed = DefaultInstance(ValueCodegen(bagged.values, methods = Scope("Plain", "Bag")))
 constant Computing = TypeInference(
@@ -95,9 +100,13 @@ Construct(node Node, block CodeBlock) CodeBlock
 	ErrorCodegen(values).Validate(node, block, values.Invoke(typed, block, -1, values.TypeOf(typed, block)))
 Copy(node Node, arranged Node, block CodeBlock) CodeBlock
 	Owned.Copy(Node("MethodCall", "Bag", Node("Type", "Bag")), Node("Call", "Bag", Counting), CodeBlock.Empty).Result > 0
+	Kits.Copy(kitCall, kitBag, kitBlock).scope.Has("replaced0", "Kit/Bag")
+	Kits.Copy(kitCall, kitBag, kitBlock.Declare("bag", "Kit/Bag")).scope.Has("replaced0", "Kit/Bag")
 	first = arranged.children(0)
 	name = "replaced" + block.nextId
-	stored = values.Expression(first, block).Stored(name).At(block.register).Declare(name, values.TypeOf(first, block))
+	copied = values.TypeOf(first, block)
+	declared = copied is TypeEntry.ShortName(node.children(0).text) then node.children(0).text else copied
+	stored = values.Expression(first, block).Stored(name).At(block.register).Declare(name, declared)
 	rest = arranged.children.Slice(1, arranged.children.Length - 1)
 	call = Node(NodeKind.Call, node.children(0).text, List(Node) + Node(NodeKind.Identifier, name) + rest)
 	renamed = ConversionCodegen(values).Replace(call)

@@ -39,9 +39,14 @@ constant atlasTypes = KnownTypes(
 )
 constant genericPart = CodeBlock.Empty.Declare("part", "Part(Number)")
 constant atlased = NamedArguments(ValueCodegen(TypeInference(atlasTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(atlasTypes, TypeShape("has atlas Size", "has volume Number"), "Strict/Font", List(Text))))
+constant kitTypes = KnownTypes(("Kit/Part", "Number"), Types.members, Types.methods, Types.parameters)
+constant kits = NamedArguments(ValueCodegen(TypeInference(kitTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(kitTypes, CallTarget.Greeter, "Strict/Ui/Panel", List(Text))))
+constant kitCopy = Node(NodeKind.Call, "Kit/Part", (Node(NodeKind.Identifier, "part"), Masked.children(1)))
 constant dictionary = "Dictionary("
 Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
+	kits.Arrange(kitCopy, CodeBlock.Empty.Declare("part", "Part")).children.Length is 2
+	kits.Arrange(kitCopy, CodeBlock.Empty.Declare("part", "Kit/Part")).children.Length is 2
 	Parts.Arrange(Parser(Tokenizer("Part(1, 2)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 2)"
 	Parts.Arrange(Named, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	curved.Arrange(Parser(Tokenizer("Part(1)").Tokens).Parse, CodeBlock.Empty) to Text is "Part(1, 0, Curve.Flat)"
@@ -49,7 +54,7 @@ Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	positional = Positional(call)
 	isType = isForced or IsConstructor(call)
 	copied = positional > 0 then values.TypeOf(call.children(0), block) else ""
-	isReplacing = isType and values.inference.types.BaseName(copied) is call.text
+	isReplacing = isType and TypeEntry.ShortName(values.inference.types.BaseName(copied)) is TypeEntry.ShortName(call.text)
 	if isType is false or isReplacing
 		return call
 	names = values.target.FromNames(call.text)
