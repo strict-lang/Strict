@@ -71,22 +71,6 @@ constant safeHost = EmitFunction(Doubling.function, safeCalls = Dictionary(("Hos
 constant forResult = "forResult"
 constant file = "File"
 constant testBudget = "TestBudget"
-constant constanted = EmitFunction(
-	Doubling.function,
-	type = TypeEntry(
-		"Strict/Rows",
-		StepFacts.Rows.members + MemberEntry(forResult, "Strict/Text", List(InstructionEntry), true),
-		StepFacts.Rows.methods
-	)
-)
-constant mutableMember = EmitFunction(
-	Doubling.function,
-	type = TypeEntry(
-		"Strict/Rows",
-		StepFacts.Rows.members + MemberEntry(forResult, "Strict/List(Number)", List(InstructionEntry), false),
-		StepFacts.Rows.methods
-	)
-)
 IsGateway Boolean
 	Purity(EmitFunction(List(TypeEntry) + Hosting, Hosting, Hosting.methods.First), 0).IsGateway
 	Purity(EmitFunction(List(TypeEntry) + Gate, Gate, Gate.methods.First), 0).IsGateway
@@ -139,12 +123,10 @@ IsOwned(inspected EmitFunction, entry InstructionEntry) Boolean
 	Doubling.IsOwned(Doubling.function, InstructionEntry.Return(0)) is false
 	Doubling.IsOwned(ForeignCall.Counting, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, "handle")) is false
 	Doubling.IsOwned(ForeignCall.Counting, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, forResult))
-	Doubling.IsOwned(constanted, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, forResult))
-	Doubling.IsOwned(mutableMember, InstructionEntry.Named(InstructionType.InvokeWriteToList, 1, forResult)) is false
 	if entry.texts.Length is 0 or entry.texts(0) is in inspected.Parameters
 		return false
 	for inspected.type.members
-		if value.IsConstant is false and value.Name is entry.texts(0)
+		if value.Name is entry.texts(0)
 			return false
 	true
 IsLocal(entry InstructionEntry) Boolean
