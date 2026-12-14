@@ -1,0 +1,103 @@
+has root Text
+constant Version = 1
+constant strictFiles = "*.strict"
+constant objFolder = "/obj"
+constant objPrefix = "./obj/"
+constant sourcesExtension = ".sources"
+constant Sample = SourceDisk(".")
+constant SampleFile = "./obj/SourceDiskSample.strict"
+constant HasSample = File(SampleFile).Write(("Run Number", "\t1")) is not Error
+constant ValidHead = (Version, FrontendStamp.Current, HashCode(".").number, 1, 1, Directory.Directories(".").Length)
+constant ValidPair = (SampleFile, "./obj")
+constant validObjCount = Directory.Files("./obj", strictFiles).Length
+IsSingle(path Text, others Texts) Boolean
+	Sample.IsSingle("Examples/Sum.strict", List(Text))
+	Sample.IsSingle("Examples/Sum.strict", List(Text) + "./Examples/Sum.strict")
+	Sample.IsSingle("Examples/Sum.strict", List(Text) + "Math/Size.strict") is false
+	Sample.IsSingle(objPrefix + "a.strict", List(Text)) is false
+	normalized = FileCompiler.Normalize(path)
+	if normalized.StartsWith(objPrefix) or normalized.IndexOf(objFolder + "/") >= 0 or File(normalized).Exists is false
+		return false
+	others.Length is 0 or others.Length is 1 and FileCompiler.Normalize(others.First) is normalized
+CachePath(normalized Text) Text
+	Sample.CachePath("./Examples/Sum.strict") is "./Examples/obj/Sum.sources"
+	Sample.CachePath("./Boolean.strict") is "./obj/Boolean.sources"
+	folder = Path(normalized).PathOnly.text
+	name = Path(normalized).FileName.RemoveExtension.text
+	(folder is "." or folder is "" then "." else folder) + objFolder + "/" + name + sourcesExtension
+ReadSingle(path Text, others Texts) Texts slow
+	Sample.ReadSingle("./obj/Missing.strict", List(Text)).Length is 0
+	IsSingle(path, others) then Read(FileCompiler.Normalize(path)) else List(Text)
+WriteSingle(path Text, others Texts, files Texts) Texts slow
+	Sample.WriteSingle("./obj/Missing.strict", List(Text), List(Text)).Length is 0
+	IsSingle(path, others) then Write(FileCompiler.Normalize(path), files) else files
+Read(normalized Text) Texts slow
+	HasSample and Sample.Write(SampleFile, List(Text) + SampleFile) is (SampleFile)
+	HasSample and Sample.Read(SampleFile) is (SampleFile)
+	cachePath = CachePath(normalized)
+	content = File(cachePath).Exists then File(cachePath).ReadText else ""
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	if IsHeaderCurrent(meta) is false
+		return List(Text)
+	lines = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	lines.Length is meta(3) + meta(4) and IsValid(lines, meta) then lines.Slice(0, meta(3)) else List(Text)
+IsHeaderCurrent(meta Numbers) Boolean
+	Sample.IsHeaderCurrent(ValidHead + (1, 1))
+	Sample.IsHeaderCurrent((Version, FrontendStamp.Current + 1, HashCode(".").number, 1, 1, 0)) is false
+	if meta.Length < 6 or meta(0) is not Version or meta(1) is not FrontendStamp.Current
+		return false
+	sameCount = meta.Length is 6 + meta(3) + meta(4)
+	meta(2) is HashCode(root).number and sameCount and Directory.Directories(root).Length is meta(5)
+IsValid(lines Texts, meta Numbers) Boolean slow
+	HasSample and Sample.IsValid(ValidPair, ValidHead + (Sample.Stamp(SampleFile), validObjCount))
+	files = lines.Slice(0, meta(3))
+	dirs = lines.Slice(meta(3), meta(4))
+	IsFilesCurrent(files, meta.Slice(6, meta(3))) and IsDirsCurrent(dirs, meta.Slice(6 + meta(3), meta(4)))
+Write(normalized Text, reached Texts) Texts slow
+	if reached.Length is 0
+		return reached
+	dirs = DistinctFolders(reached, normalized)
+	meta = (Version, FrontendStamp.Current, HashCode(root).number, reached.Length, dirs.Length)
+	allMeta = meta + Directory.Directories(root).Length + FileStamps(reached) + DirCounts(dirs)
+	cachePath = CachePath(normalized)
+	Directory.Create(Path(cachePath).PathOnly.text)
+	WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n"))
+	reached
+Stamp(path Text) Number
+	Sample.Stamp("./Missing.strict") is 0
+	Sample.Stamp("./Any.strict") > 0
+	modified = File(path).Modified
+	modified > 0 then BinarySources.Mark((modified * 1000).Floor, File(path).Length) else 0
+FileStamps(files Texts) Numbers
+	Sample.FileStamps(List(Text) + "./Any.strict").First is Sample.Stamp("./Any.strict")
+	for files
+		Stamp(value)
+DirCounts(dirs Texts) Numbers slow
+	Sample.DirCounts(List(Text) + "./Math").First is Directory.Files("./Math", strictFiles).Length
+	for dirs
+		Directory.Files(value, strictFiles).Length
+IsFilesCurrent(files Texts, stamps Numbers) Boolean
+	Sample.IsFilesCurrent(List(Text) + "./Any.strict", List(Number) + Sample.Stamp("./Any.strict"))
+	Sample.IsFilesCurrent(List(Text) + "./Any.strict", List(Number) + 1) is false
+	for files
+		if Stamp(value) is not stamps(index)
+			return false
+	true
+IsDirsCurrent(dirs Texts, counts Numbers) Boolean slow
+	Sample.IsDirsCurrent(List(Text) + "./Math", List(Number) + Directory.Files("./Math", strictFiles).Length)
+	Sample.IsDirsCurrent(List(Text) + "./Math", List(Number) + -1) is false
+	for dirs
+		if Directory.Files(value, strictFiles).Length is not counts(index)
+			return false
+	true
+DistinctFolders(files Texts, normalized Text) Texts
+	Sample.DistinctFolders(("./A/One.strict", "./A/Two.strict"), "./B/Main.strict") is ("./A", "./B")
+	mutable seen = Dictionary(Text, Boolean)
+	mutable result = List(Mutable(Text))
+	for files + normalized
+		folder = Path(value).PathOnly.text
+		if folder is not in seen
+			seen(folder) = true
+			result.Add(folder)
+	result

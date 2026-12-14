@@ -14,12 +14,16 @@ Of(path Text, others Texts = List(Text)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
 	"./Math/Size.strict" is in SourceFiles(".").Of("./Math/Vector2.strict", List(Text) + "Math/Size.strict")
 	"./Xml/Xml.strict" is in SourceFiles(".").Of("./Xml")
+	cached = SourceDisk(root).ReadSingle(path, others)
+	if cached.Length > 0
+		return cached
 	mutable start = List(Mutable(Text))
 	for Add(List(Text) + path, others + Folder(path))
 		if File(value).Exists
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
 	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
-	Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
+	found = Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
+	SourceDisk(root).WriteSingle(path, others, found)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0
