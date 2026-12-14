@@ -1,0 +1,47 @@
+has root Text
+has folder Text
+has parts Texts
+constant dir = "obj/output/ValidateParts"
+constant staleDir = "obj/output/ValidatePartsStale"
+constant checkedDirs = List(Text) + dir
+constant staleDirs = List(Text) + staleDir
+constant noFiles = List(Text)
+Run(sources SourceFiles, reached Texts) Number slow
+	Directory.Create(dir) is not Error
+	ValidateParts(".", dir, checkedDirs).Run(SourceFiles("."), noFiles) is 0
+	width = parts.Length > 1 then Folders.Width(Process.Executed(0)) else 0
+	started = Process.Elapsed
+	mutable issues = 0
+	stale = Pending(sources, reached, width > 1)
+	if stale.Length > 1 and width > 1
+		issues = issues + Folders.RunFolders(Folders.Commands("check", stale, root), width)
+		Phases.Report(ValidateCheck.ValidatedText + folder, started)
+	for stale.Length > 1 and width > 1 then noFiles else stale
+		issues = issues + ValidateCheck.Validate(value, root, noFiles, sources, reached)
+	issues + WarmIssues(stale)
+Pending(sources SourceFiles, reached Texts, checkFresh Boolean) Texts slow
+	Directory.Create(staleDir) is not Error
+	ValidateParts(".", staleDir, staleDirs).Pending(SourceFiles("."), noFiles, true) is staleDirs
+	if checkFresh is false
+		return parts
+	for parts
+		if IsFresh(value, sources, reached) is false
+			value
+IsFresh(part Text, sources SourceFiles, reached Texts) Boolean slow
+	Directory.Create(dir) is not Error and ValidateCheck.Validate(dir, ".", noFiles) is 0
+	ValidateParts(".", dir, noFiles).IsFresh(dir, SourceFiles("."), noFiles)
+	ValidateParts(".", staleDir, noFiles).IsFresh(staleDir + "/Missing", SourceFiles("."), noFiles) is false
+	stamp = File(part + ValidateCheck.PartStamp)
+	if stamp.Exists is false
+		return false
+	text = stamp.ReadText
+	text.StartsWith(ValidateCheck.CompilerPrefix) and text is ValidateCheck.Key(part, root, noFiles, sources, reached)
+WarmIssues(stale Texts) Number slow
+	ValidateParts(".", dir, checkedDirs).WarmIssues(checkedDirs) is 0
+	if stale.Length is parts.Length or Process.Variable("STRICT_GUARD") is "1"
+		return 0
+	mutable issues = 0
+	for parts
+		if value is not in stale
+			issues = issues + ValidateCheck.Log(value, FolderRules(value).LimitIssues)
+	issues
