@@ -34,9 +34,9 @@ constant Either = TestCodegen.Counter.Declare(Showing, "Boolean or Text")
 constant Nothing = Parser(Tokenizer(errorShown + "\"None\"").Tokens).Parse
 constant nearNumbers = Even.Near("Numbers", 0)
 constant nearText = nearNumbers.instructions to Text
-constant elapsedParameter = MemberEntry("elapsed", "Strict/Number", List(InstructionEntry), false)
-constant elapsedText = "elapsed"
-constant failedText = "failed"
+constant elapsedParameter = MemberEntry("$elapsed", "Strict/Number", List(InstructionEntry), false)
+constant elapsedText = "$elapsed"
+constant failedText = "$failed"
 MarkAll(scope Scope, marker Text) Texts
 	TestReports.MarkAll(TestCodegen.Even.Get(TestCodegen.Even.Get(TestCodegen.TestedNumber)).scope, Showing) is ("Number")
 	TestReports.MarkAll(gotNumber, Nearing).Length is 0
@@ -66,7 +66,7 @@ Helpers(scope Scope) List(MethodEntry) slow
 		shown = value is TypeName.None then Nothing else value.IndexOf(" or ") > 0 then plainly else Shown
 		helpers.Add(Helper("Got" + index, ErrorCodegen.Tested, value, shown))
 	if isQuiet is false
-		helpers.Add(Helper("Took", elapsedText, "Number", Duration))
+		helpers.Add(Helper("Took", elapsedText, "Number", Unshadow(Duration)))
 	for MarkAll(scope, Nearing)
 		helpers.Add(Near(value, index))
 	helpers
@@ -126,3 +126,12 @@ Neutral ValueCodegen slow
 	members = TypeShape(types.lines.Slice(0, TypeShape(types.lines).MembersEnd))
 	neutral = CallTarget(types.inference.types, members, types.fullName, types.typeNames)
 	ValueCodegen(types.inference, MethodCodegen.NoScope, neutral)
+Unshadow(node Node) Node
+	(Unshadow(Duration) to Text).StartsWith("($elapsed < 0 then 0 - $elapsed")
+	Unshadow(Elapsed) is Elapsed
+	if node.Kind is NodeKind.Identifier and node.text is "elapsed"
+		return Node(node.Kind, elapsedText, node.children, node.line)
+	mutable children = List(Mutable(Node))
+	for node.children
+		children.Add(Unshadow(value))
+	Node(node.Kind, node.text, children, node.line)

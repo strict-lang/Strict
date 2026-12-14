@@ -9,7 +9,7 @@ constant Overran = ("Strict/Runtime/Core/TestBudget", "Overran", "Strict/Text", 
 constant Even = TestCodegen(TypeCodegen("Strict/Even", ("IsEven(number Number) Boolean", "\tIsEven(2) is true", "\tnumber % 2 is 0"), TypeCodegen.NoTypes, List(Text)))
 constant Inner = TypeCodegen(Even.types, fullName = "Strict/Compiler/Even")
 constant Inward = TestCodegen(Inner, false, Unmarked)
-constant Counter = CodeBlock.Empty.Declare("failed", "Number").Declare("started", "Number")
+constant Counter = CodeBlock.Empty.Declare("$failed", "Number").Declare("$started", "Number")
 constant Budgeted = Counter.Declare(" slow test", "Budgeted")
 constant SlowStep = 65536
 constant Quiet = TestCodegen(Even.types, true)
@@ -23,7 +23,7 @@ constant evenPassed = InstructionEntry(InstructionType.Print, "Test passed: IsEv
 constant Runner = "$Tests"
 constant Running = TestCodegen(TypeCodegen("Strict/Running", ("Run Number", "\t3"), TypeCodegen.NoTypes, List(Text)))
 constant Halving = TestCodegen(TypeCodegen("Strict/Halving", ("Half(number Number) Number", "\t3 / 2 is 1.5", "\tnumber / 2"), TypeCodegen.NoTypes, List(Text)))
-constant tookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "elapsed"), List(Number) + 0, -1)
+constant tookCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsTook", "Strict/Text", "$elapsed"), List(Number) + 0, -1)
 constant gotCall = InstructionEntry.Invoke(1, ("Strict/Even", "$TestsGot0", "Strict/Text", "tested"), List(Number) + 0, -1)
 constant Pathed = TestCodegen(TypeCodegen("Strict/Testing", ("Run Number", "\t1"), TypePaths.Sample.inference, List(Text)))
 constant pathedZero = Parser(Tokenizer("B/Item(1).Scaled is 0").Tokens).Parse
@@ -31,10 +31,10 @@ constant setup = " setup"
 constant slowEnd = " slow end"
 constant slowTest = " slow test"
 constant budgeted = "Budgeted"
-constant elapsedText = "elapsed"
+constant elapsedText = "$elapsed"
 constant strictText = "Strict/Text"
-constant startedText = "started"
-constant failedText = "failed"
+constant startedText = "$started"
+constant failedText = "$failed"
 Tests List(MethodEntry) slow
 	Even.Tests.First.Name is Runner and Halving.Tests.Last.Name is "$TestsNear0"
 	Even.Tests.First.instructions.Last.kind is InstructionType.Return
@@ -233,5 +233,6 @@ Start(block CodeBlock, place Text) CodeBlock
 	kind.Load(InstructionEntry.Invoke(kind.register, signature, (named.Result, kind.Result), -1)).Stored(startedText)
 Finish(block CodeBlock) CodeBlock
 	started = block.Load(InstructionEntry.Named(InstructionType.LoadVariableToRegister, block.register, startedText))
-	constant signature = ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", startedText)
-	started.Load(InstructionEntry.Invoke(started.register, signature, List(Number) + started.Result, -1)).Stored("elapsed")
+	constant signature = ("Strict/Runtime/Core/TestBudget", "Finish", "Strict/Number", "started")
+	finished = InstructionEntry.Invoke(started.register, signature, List(Number) + started.Result, -1)
+	started.Load(finished).Stored(elapsedText)

@@ -141,8 +141,8 @@ CleanCodegen(lines Texts, inferred TypeInference) Texts slow
 	fullName = FileCompiler.FullName(path, root)
 	main = TypeCodegen(fullName, fused, inferred, FileCompiler.FullNames(chosen, root), compiler.isOptimizing)
 	tester = TestCodegen(main, compiler.isQuiet, compiler.selection)
-	baseScope = main.Generator.target.shape.MemberScope.With("failed", TypeName.Number)
-	block = CodeBlock(List(InstructionEntry), 0, 0, baseScope.With("started", TypeName.Number).With("elapsed", "Number"))
+	baseScope = main.Generator.target.shape.MemberScope.With("$failed", TypeName.Number)
+	block = CodeBlock(List(InstructionEntry), 0, 0, baseScope.With("$started", TypeName.Number).With("$elapsed", "Number"))
 	shape = TypeShape(lines)
 	mutable current = lines
 	for lines
