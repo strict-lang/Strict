@@ -22133,9 +22133,17 @@
   func.func private @strict_process_runtools_limited(%self: f64, %name: f64, %arguments: f64, %seconds: f64, %labels: f64, %limit: i64, %folder: f64, %input: f64) -> f64 {
     func.call @strict_gc_release() : () -> ()
     %zero = arith.constant 0.0 : f64
-    %size = arith.constant 88 : i64
+    %zeroI = arith.constant 0 : i64
+    %twoI = arith.constant 2 : i64
+    %size = arith.constant 96 : i64
     %count = func.call @strict_list_length(%arguments) : (f64) -> f64
     %results = func.call @strict_list_new(%count, %zero) : (f64, f64) -> f64
+    %lines = arith.fptosi %count : f64 to i64
+    %empty = arith.cmpi sle, %lines, %zeroI : i64
+    cf.cond_br %empty, ^emptyDone, ^runAll
+  ^emptyDone:
+    return %results : f64
+  ^runAll:
     %items = func.call @strict_list_items(%results) : (f64) -> !llvm.ptr
     %context = func.call @strict_malloc(%size) : (i64) -> !llvm.ptr
     llvm.store %self, %context : f64, !llvm.ptr
@@ -22146,8 +22154,10 @@
     %itemsSlot = llvm.getelementptr %context[3] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %items, %itemsSlot : !llvm.ptr, !llvm.ptr
     %body = func.constant @strict_process_tools : (!llvm.ptr, i64, i64) -> f64
-    %lines = arith.fptosi %count : f64 to i64
-    %share = func.call @strict_tool_share(%lines) : (i64) -> i64
+    %hasLimit = arith.cmpi sgt, %limit, %zeroI : i64
+    %capped = arith.minsi %lines, %limit : i64
+    %effective = arith.select %hasLimit, %capped, %lines : i64
+    %share = func.call @strict_tool_share(%effective) : (i64) -> i64
     %shareSlot = llvm.getelementptr %context[4] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %share, %shareSlot : i64, !llvm.ptr
     %secondsSlot = llvm.getelementptr %context[5] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -22156,14 +22166,28 @@
     llvm.store %labels, %labelsSlot : f64, !llvm.ptr
     %limitSlot = llvm.getelementptr %context[7] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %limit, %limitSlot : i64, !llvm.ptr
-    %activeSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
-    %zeroActive = arith.constant 0 : i64
-    llvm.store %zeroActive, %activeSlot : i64, !llvm.ptr
+    %nextSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %zeroI, %nextSlot : i64, !llvm.ptr
     %folderSlot = llvm.getelementptr %context[9] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %folder, %folderSlot : f64, !llvm.ptr
     %inputSlot = llvm.getelementptr %context[10] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %input, %inputSlot : f64, !llvm.ptr
-    %ran = func.call @strict_parallel(%body, %context, %lines) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
+    %totalSlot = llvm.getelementptr %context[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %lines, %totalSlot : i64, !llvm.ptr
+    %single = arith.cmpi slt, %effective, %twoI : i64
+    cf.cond_br %single, ^direct, ^pooled
+  ^direct:
+    %directRes = func.call @strict_process_tools(%context, %zeroI, %lines) : (!llvm.ptr, i64, i64) -> f64
+    cf.br ^finish
+  ^pooled:
+    cf.cond_br %hasLimit, ^limited, ^unlimited
+  ^limited:
+    %limRan = func.call @strict_parallel_ordered(%body, %context, %capped) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
+    cf.br ^finish
+  ^unlimited:
+    %unlimRan = func.call @strict_parallel(%body, %context, %lines) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64
+    cf.br ^finish
+  ^finish:
     llvm.call @free(%context) : (!llvm.ptr) -> ()
     %filled = func.call @strict_list_filled(%results, %count) : (f64, f64) -> f64
     return %filled : f64
@@ -22258,11 +22282,13 @@
     %labels = llvm.load %labelsSlot : !llvm.ptr -> f64
     %limitSlot = llvm.getelementptr %context[7] : (!llvm.ptr) -> !llvm.ptr, i64
     %limit = llvm.load %limitSlot : !llvm.ptr -> i64
-    %activeSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
+    %nextSlot = llvm.getelementptr %context[8] : (!llvm.ptr) -> !llvm.ptr, i64
     %folderSlot = llvm.getelementptr %context[9] : (!llvm.ptr) -> !llvm.ptr, f64
     %folder = llvm.load %folderSlot : !llvm.ptr -> f64
     %inputSlot = llvm.getelementptr %context[10] : (!llvm.ptr) -> !llvm.ptr, f64
     %input = llvm.load %inputSlot : !llvm.ptr -> f64
+    %totalSlot = llvm.getelementptr %context[11] : (!llvm.ptr) -> !llvm.ptr, i64
+    %total = llvm.load %totalSlot : !llvm.ptr -> i64
     %zeroLim = arith.constant 0 : i64
     %hasLimit = arith.cmpi sgt, %limit, %zeroLim : i64
     %labelCount = func.call @strict_list_length(%labels) : (f64) -> f64
@@ -22273,38 +22299,20 @@
     %threadShare = llvm.mlir.addressof @strict_tool_threads : !llvm.ptr
     %outerShare = llvm.load %threadShare : !llvm.ptr -> i64
     llvm.store %share, %threadShare : i64, !llvm.ptr
-    cf.br ^next(%start : i64)
+    cf.cond_br %hasLimit, ^claim, ^next(%start : i64)
+  ^claim:
+    %claimed = llvm.atomicrmw add %nextSlot, %one seq_cst : !llvm.ptr, i64
+    %hasMore = arith.cmpi slt, %claimed, %total : i64
+    cf.cond_br %hasMore, ^exec(%claimed : i64), ^done
   ^next(%index: i64):
     %more = arith.cmpi slt, %index, %end : i64
-    cf.cond_br %more, ^run, ^done
-  ^run:
-    cf.cond_br %hasLimit, ^acquire, ^exec
-  ^acquire:
-    %curActive = llvm.load %activeSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
-    %canStart = arith.cmpi slt, %curActive, %limit : i64
-    cf.cond_br %canStart, ^tryAcquire(%curActive : i64), ^pauseAcquire
-  ^tryAcquire(%expected: i64):
-    %nextActive = arith.addi %expected, %one : i64
-    %acqPair = llvm.cmpxchg %activeSlot, %expected, %nextActive acq_rel monotonic : !llvm.ptr, i64
-    %acqWon = llvm.extractvalue %acqPair[1] : !llvm.struct<(i64, i1)>
-    cf.cond_br %acqWon, ^exec, ^acquire
-  ^pauseAcquire:
-    func.call @strict_gc_poll() : () -> ()
-    %zeroWait = arith.constant 0.0 : f64
-    %pauseMs = arith.constant 0.001 : f64
-    %waited = func.call @strict_process_wait(%zeroWait, %pauseMs) : (f64, f64) -> f64
-    cf.br ^acquire
-  ^exec:
-    %at = arith.sitofp %index : i64 to f64
+    cf.cond_br %more, ^exec(%index : i64), ^done
+  ^exec(%itemIndex: i64):
+    %at = arith.sitofp %itemIndex : i64 to f64
     %line = func.call @strict_list_get(%arguments, %at) : (f64, f64) -> f64
     %begun = func.call @strict_clock() : () -> f64
     %result = func.call @strict_process_runtool_in(%self, %name, %line, %seconds, %folder, %input) : (f64, f64, f64, f64, f64, f64) -> f64
-    cf.cond_br %hasLimit, ^release, ^storeRes
-  ^release:
-    %oldActive = llvm.atomicrmw sub %activeSlot, %one acq_rel : !llvm.ptr, i64
-    cf.br ^storeRes
-  ^storeRes:
-    %slot = llvm.getelementptr %items[%index] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %slot = llvm.getelementptr %items[%itemIndex] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%slot, %result) : (!llvm.ptr, f64) -> ()
     %isLabeled = arith.cmpf olt, %at, %labelCount : f64
     cf.cond_br %isLabeled, ^label, ^following
@@ -22317,8 +22325,8 @@
     func.call @strict_log(%buffer, %labelText) : (!llvm.ptr, !llvm.ptr) -> ()
     cf.br ^following
   ^following:
-    %following = arith.addi %index, %one : i64
-    cf.br ^next(%following : i64)
+    %following = arith.addi %itemIndex, %one : i64
+    cf.cond_br %hasLimit, ^claim, ^next(%following : i64)
   ^done:
     llvm.store %outerShare, %threadShare : i64, !llvm.ptr
     %passed = arith.constant 0.0 : f64
