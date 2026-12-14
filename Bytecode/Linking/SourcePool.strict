@@ -59,7 +59,7 @@ AddUnique(matched Texts, paths Texts) Texts
 Paths(name Text) Texts
 	Sample.Paths("Vector2") is ("./Math/Vector2.strict")
 	Sample.Paths("Vector2s") is ("./Math/Vector2.strict")
+	Empty.For(("./A/Edits.strict", "./B/Edit.strict")).Paths("Edits") is ("./A/Edits.strict")
 	direct = name is in grouped then grouped(name).Split("\n") else List(Text)
 	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
-	extra = singular is not "" and singular is in grouped then grouped(singular).Split("\n") else List(Text)
-	extra.Length is 0 then direct else direct + extra
+	direct.Length > 0 or singular is not in grouped then direct else grouped(singular).Split("\n")
