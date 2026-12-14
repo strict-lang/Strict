@@ -21,7 +21,7 @@ constant scaledA = Parser(Tokenizer("A/Item(1).Scaled").Tokens).Parse
 constant scaledB = Parser(Tokenizer("B/Item(1).Scaled").Tokens).Parse
 constant scaledTimes = Parser(Tokenizer("2 * A/Item(1).Scaled").Tokens).Parse
 Rewrite(node Node, scope Scope, current Scope) Node
-	Sample.Rewrite(scaledA, None, None) to Text is "A/Item.Item(1).Scaled"
+	Sample.Rewrite(scaledA, None, None) to Text is "Item.Item(1).Scaled"
 	Sample.Rewrite(scaledB, None, None) to Text is "B/Item.Item(1).Scaled"
 	Sample.Rewrite(scaledTimes, None, None).text is "*"
 	Sample.Rewrite(Parser(Tokenizer("A / 2").Tokens).Parse, Scope("A", "Number"), None).text is "/"
@@ -85,15 +85,14 @@ HeadName(node Node) Text
 	isNested = node.Kind is in ("Member", "MethodCall", "Index", NodeKind.Binary)
 	isNested and node.children.Length > 0 then HeadName(node.children(0)) else ""
 Resolve(prefix Text, head Text) Text
-	Sample.Resolve("A", "Item") is "A/Item"
+	Sample.Resolve("A", "Item") is "Item"
 	Sample.Resolve("B", "Item") is "B/Item"
-	Sample.Resolve("Ben/A", "Item") is "Ben/A/Item"
+	Sample.Resolve("Ben/A", "Item") is "Item"
 	Sample.Resolve("Ghost", "Item") is ""
 	if head is ""
 		return ""
 	at = inference.types.Index(prefix + "/" + head)
-	name = at >= 0 then inference.types.names(at) else ""
-	name is head and FolderTypes.CountEnding(inference.types.names, "/" + head) > 0 then prefix + "/" + head else name
+	at >= 0 then inference.types.names(at) else ""
 Attach(node Node, target Text) Node
 	Sample.Attach(Node(NodeKind.Identifier, "Item"), "B/Item") is Node(NodeKind.Type, "B/Item")
 	Sample.Attach(Parser(Tokenizer("Item(1)").Tokens).Parse, "B/Item").Kind is NodeKind.MethodCall
