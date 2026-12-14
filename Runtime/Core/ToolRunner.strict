@@ -7,6 +7,9 @@ constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
 constant Rerun = "Rerunning "
 constant Beside = " once alone, it failed beside the other checks (exit "
 constant toolText = "Tool "
+constant orphanPing = "/c cmd /c ping -n 9 127.0.0.79"
+constant orphanFilter = "Name='PING.EXE' and CommandLine like '%127.0.0.79%'"
+constant orphanQuery = "-NoProfile -Command \"Get-CimInstance Win32_Process -Filter \\\"" + orphanFilter + "\\\"\""
 Executable Text
 	ToolRunner("noSuchStrictTool").Executable is ""
 	Process.Find(name).executable
@@ -31,6 +34,8 @@ Waves(arguments Texts, bytes = jobBytes, labels = List(Text), limit = 0) List(Pr
 	logger.Capture(true) is ""
 	Echo.Waves(List(Text) + (Echoed + "a"), jobBytes, List(Text) + "Echo a").Length is 1
 	logger.Capture(false).IndexOf("s: Echo a\n") > 0
+	IsWindows is false or Process.RunToolBatch("cmd", List(Text) + orphanPing, ToolOptions(0.4)).First.exitCode is 124
+	IsWindows is false or Process.RunTool("powershell", orphanQuery).Output.Trim is ""
 	if arguments.Length is 0
 		return List(ProcessResult)
 	size = limit > 0 then limit.Minimum(arguments.Length) else Wave(GpuMemory.HostAvailable, arguments.Length, bytes)

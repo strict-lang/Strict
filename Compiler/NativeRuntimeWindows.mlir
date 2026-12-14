@@ -979,7 +979,7 @@
   // every child strict waits for runs in one job that ends it when strict ends (kill on job close), also when strict is
   // killed or crashes, so no test child keeps spinning without its parent; it starts suspended and is resumed in the job
   llvm.mlir.global internal @strict_child_job(0 : i64) : i64
-  func.func private @strict_child_joined(%started: i32, %information: !llvm.ptr) {
+  func.func private @strict_child_joined(%started: i32, %information: !llvm.ptr, %resume: i1) {
     %none32 = arith.constant 0 : i32
     %isStarted = arith.cmpi ne, %started, %none32 : i32
     cf.cond_br %isStarted, ^job, ^done
@@ -1014,12 +1014,42 @@
     %assigned = llvm.call @AssignProcessToJobObject(%jobHandle, %process) : (!llvm.ptr, !llvm.ptr) -> i32
     cf.br ^resume
   ^resume:
+    cf.cond_br %resume, ^wake, ^done
+  ^wake:
     %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
     %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
     %resumed = llvm.call @ResumeThread(%thread) : (!llvm.ptr) -> i32
     cf.br ^done
   ^done:
     return
+  }
+  // a tool run gets its own job inside the job of strict_child_joined, a timeout ends the whole tree (cmd /c and what
+  // it started); breakaway stays allowed and the job does not kill on close, servers a tool starts keep running
+  llvm.func @TerminateJobObject(!llvm.ptr, i32) -> i32
+  func.func private @strict_tool_job(%started: i32, %information: !llvm.ptr) -> !llvm.ptr {
+    %null = llvm.mlir.zero : !llvm.ptr
+    %none32 = arith.constant 0 : i32
+    %isStarted = arith.cmpi ne, %started, %none32 : i32
+    cf.cond_br %isStarted, ^job, ^done(%null : !llvm.ptr)
+  ^job:
+    %created = llvm.call @CreateJobObjectA(%null, %null) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
+    %size = arith.constant 144 : i64
+    %limits = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%limits, %none32, %size) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %flagsSlot = llvm.getelementptr %limits[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %breakaway = arith.constant 2048 : i32
+    llvm.store %breakaway, %flagsSlot : i32, !llvm.ptr
+    %extendedLimits = arith.constant 9 : i32
+    %size32 = arith.constant 144 : i32
+    %set = llvm.call @SetInformationJobObject(%created, %extendedLimits, %limits, %size32) : (!llvm.ptr, i32, !llvm.ptr, i32) -> i32
+    %process = llvm.load %information : !llvm.ptr -> !llvm.ptr
+    %assigned = llvm.call @AssignProcessToJobObject(%created, %process) : (!llvm.ptr, !llvm.ptr) -> i32
+    %threadSlot = llvm.getelementptr %information[8] : (!llvm.ptr) -> !llvm.ptr, i8
+    %thread = llvm.load %threadSlot : !llvm.ptr -> !llvm.ptr
+    %resumed = llvm.call @ResumeThread(%thread) : (!llvm.ptr) -> i32
+    cf.br ^done(%created : !llvm.ptr)
+  ^done(%job: !llvm.ptr):
+    return %job : !llvm.ptr
   }
   func.func private @strict_process_start(%path: f64, %arguments: f64) -> f64 {
     %count = arith.constant 1 : i64
@@ -1053,7 +1083,8 @@
     func.call @strict_flush() : () -> ()
     %startFolder = func.call @strict_folder_pointer() : () -> !llvm.ptr
     %started = llvm.call @CreateProcessA(%null, %commandText, %null, %null, %inherit, %suspended, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    func.call @strict_child_joined(%started, %information) : (i32, !llvm.ptr) -> ()
+    %resumeNow = arith.constant true
+    func.call @strict_child_joined(%started, %information, %resumeNow) : (i32, !llvm.ptr, i1) -> ()
     %failed = arith.cmpi eq, %started, %noFlags : i32
     cf.cond_br %failed, ^notStarted, ^running
   ^notStarted:
@@ -1255,7 +1286,9 @@
     %null = llvm.mlir.zero : !llvm.ptr
     func.call @strict_tool_environment(%toolShare, %toolShareValue) : (i64, !llvm.ptr) -> ()
     %started = llvm.call @CreateProcessA(%null, %commandText, %null, %null, %inherit, %suspended, %null, %startFolder, %startup, %information) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, i32, i32, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-    func.call @strict_child_joined(%started, %information) : (i32, !llvm.ptr) -> ()
+    %keepSuspended = arith.constant false
+    func.call @strict_child_joined(%started, %information, %keepSuspended) : (i32, !llvm.ptr, i1) -> ()
+    %toolJob = func.call @strict_tool_job(%started, %information) : (i32, !llvm.ptr) -> !llvm.ptr
     func.call @strict_tool_environment(%toolShare, %null) : (i64, !llvm.ptr) -> ()
     %closedOutput = llvm.call @CloseHandle(%output) : (!llvm.ptr) -> i32
     %closedError = llvm.call @CloseHandle(%error) : (!llvm.ptr) -> i32
@@ -1293,6 +1326,7 @@
     %timedOut = arith.cmpi ne, %waited, %noFlags : i32
     cf.cond_br %timedOut, ^kill, ^exited
   ^kill:
+    %treeKilled = llvm.call @TerminateJobObject(%toolJob, %inherit) : (!llvm.ptr, i32) -> i32
     %killed = llvm.call @TerminateProcess(%process, %inherit) : (!llvm.ptr, i32) -> i32
     %drain = arith.constant 2000 : i32
     %ended = func.call @strict_process_wait_handle(%process, %drain) : (!llvm.ptr, i32) -> i32
@@ -1324,6 +1358,7 @@
     %processorSeconds = arith.mulf %tickNumber, %tickSeconds : f64
     %closedProcess = llvm.call @CloseHandle(%process) : (!llvm.ptr) -> i32
     %closedThread = llvm.call @CloseHandle(%thread) : (!llvm.ptr) -> i32
+    %closedJob = llvm.call @CloseHandle(%toolJob) : (!llvm.ptr) -> i32
     %written = func.call @strict_removed_file(%outputPath) : (f64) -> f64
     %reported = func.call @strict_removed_file(%errorPath) : (f64) -> f64
     %timedOutTextLengths = llvm.mlir.addressof @strict_timed_out : !llvm.ptr
