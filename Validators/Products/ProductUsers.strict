@@ -1,18 +1,28 @@
 has folder Text
 constant productFolders = ("Examples", "Games")
 constant sample = ("Run", "	Leibniz.Digits + Own.Hidden + value.Steps")
-IsProduct(path Text) Boolean
+IsProduct(path Text) Boolean slow
 	ProductUsers.IsProduct("./Examples/Sum.strict") and ProductUsers.IsProduct("Games\\Starfall\\Ui\\Menu.strict")
 	ProductUsers.IsProduct("./Math/Vector2.strict") is false and ProductUsers.IsProduct("Examples.strict") is false
 	Root(path) is not ""
-Root(path Text) Text
-	ProductUsers.Root("./Examples/Collections/Growing.strict") is "./Examples"
-	ProductUsers.Root("Games/Starfall") is "Games" and ProductUsers.Root("./Math") is ""
+Root(path Text) Text slow
+	ProductUsers.Root("./Examples/Sum.strict") is "./Examples" and ProductUsers.Root("./Math") is ""
+	named = Folder(path)
+	named is "" and IsMarked("README.md") then "." else named
+Folder(path Text) Text
+	ProductUsers.Folder("./Examples/Collections/Growing.strict") is "./Examples"
+	ProductUsers.Folder("Games/Starfall") is "Games" and ProductUsers.Folder("./Math") is ""
+	ProductUsers.Folder("Games\\Starfall\\Menu.strict") is "Games"
 	segments = path.Replace("\\", "/").Split("/")
 	for segments
 		if value is in productFolders
 			return Text.Combine(segments.Slice(0, index + 1), "/")
 	""
+IsMarked(readme Text) Boolean slow
+	File("obj/output/Marked/README.md").Write("# A\nProduct\n") is not Error
+	ProductUsers.IsMarked("obj/output/Marked/README.md")
+	ProductUsers.IsMarked("README.md") is false and ProductUsers.IsMarked("obj/output/Missing/README.md") is false
+	File(readme).Exists and "Product" is in File(readme).ReadLines
 Users(typeName Text, lines Texts) Texts
 	ProductUsers.Users("Own", sample) is ("Leibniz.Digits", "*.Steps")
 	mutable users = List(Mutable(Text))

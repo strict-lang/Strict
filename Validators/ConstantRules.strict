@@ -98,16 +98,13 @@ IsOutside(owner Text, name Text, typeName Text, inference TypeInference) Boolean
 	once.IsOutside("Count", "limit", "Count", limited) is false
 	isLower = name.Capitalize is not name and owner.Capitalize is owner and owner is not typeName
 	isLower and inference.ConstantOf(owner, name) is not ""
-Hidden(path Text, typeName Text, users Texts) ValidationIssues
-	capped.Hidden("Examples/A.strict", "A", List(Text)).First to Text is hiddenRule + ": Limit, name it limit"
-	capped.Hidden("Examples/A.strict", "A", List(Text)).First.Line is 1
-	capped.Hidden("Examples/A.strict", "A", ("A.Limit", "B.Other")).Length is 0
-	capped.Hidden("Examples/A.strict", "A", List(Text) + "*.Limit").Length is 0
-	capped.Hidden("Math/A.strict", "A", List(Text)).Length is 0
-	once.Hidden("Examples/A.strict", "A", List(Text)).Length is 0
-	helped.Hidden("Examples/A.strict", "A", List(Text)).Length is 0
-	if ProductUsers.IsProduct(path) is false
-		return List(ValidationIssue)
+Hidden(typeName Text, users Texts) ValidationIssues
+	capped.Hidden("A", List(Text)).First to Text is hiddenRule + ": Limit, name it limit"
+	capped.Hidden("A", List(Text)).First.Line is 1
+	capped.Hidden("A", ("A.Limit", "B.Other")).Length is 0
+	capped.Hidden("A", List(Text) + "*.Limit").Length is 0
+	once.Hidden("A", List(Text)).Length is 0
+	helped.Hidden("A", List(Text)).Length is 0
 	for lines
 		name = Identify(value)
 		isHidden = name.Capitalize is name and typeName + "." + name is not in users and "*." + name is not in users
