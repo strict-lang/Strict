@@ -305,20 +305,70 @@
     %key = func.call @strict_listing_key(%file, %kind) : (f64, f64) -> f64
     return %key : f64
   }
+  func.func private @strict_listing_peek(%key: f64, %needCopy: i1) -> (f64, f64) {
+    func.call @strict_listing_acquire() : () -> ()
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant -1 : i64
+    %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
+    %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
+    %hasEntries = arith.cmpf one, %entries, %zero : f64
+    cf.cond_br %hasEntries, ^find, ^miss
+  ^find:
+    %hash = func.constant @strict_hash_text : (f64) -> i64
+    %equal = func.constant @strict_text_equal : (f64, f64) -> f64
+    %position = func.call @strict_dictionary_find(%entries, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> i64
+    %isFound = arith.cmpi ne, %position, %none : i64
+    cf.cond_br %isFound, ^found, ^miss
+  ^found:
+    %entry = func.call @strict_dictionary_get(%entries, %key, %hash, %equal) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64
+    %first = arith.constant 0.0 : f64
+    %second = arith.constant 1.0 : f64
+    %kept = func.call @strict_list_get(%entry, %first) : (f64, f64) -> f64
+    cf.cond_br %needCopy, ^copy, ^done(%kept, %second : f64, f64)
+  ^copy:
+    %listing = func.call @strict_list_get(%entry, %second) : (f64, f64) -> f64
+    %copied = func.call @strict_list_copy(%listing, %zero) : (f64, f64) -> f64
+    cf.br ^done(%kept, %copied : f64, f64)
+  ^miss:
+    cf.br ^done(%zero, %zero : f64, f64)
+  ^done(%stamp: f64, %result: f64):
+    func.call @strict_listing_release() : () -> ()
+    return %stamp, %result : f64, f64
+  }
+  func.func private @strict_memo_cached(%file: f64, %kind: f64, %needCopy: i1) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
+    %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
+    %hasEntries = arith.cmpf one, %entries, %zero : f64
+    cf.cond_br %hasEntries, ^check, ^miss
+  ^check:
+    %key = func.call @strict_memo_key(%file, %kind) : (f64, f64) -> f64
+    %keptStamp, %result = func.call @strict_listing_peek(%key, %needCopy) : (f64, i1) -> (f64, f64)
+    %hasStamp = arith.cmpf one, %keptStamp, %zero : f64
+    cf.cond_br %hasStamp, ^verify, ^miss
+  ^verify:
+    %stamp = func.call @strict_listing_stamp(%file) : (f64) -> f64
+    %isKeepable = arith.cmpf one, %stamp, %zero : f64
+    %isCurrent = arith.cmpf oeq, %keptStamp, %stamp : f64
+    %valid = arith.andi %isKeepable, %isCurrent : i1
+    cf.cond_br %valid, ^hit, ^miss
+  ^hit:
+    return %result : f64
+  ^miss:
+    return %zero : f64
+  }
   func.func private @strict_memo_has(%self: f64, %file: f64, %kind: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %key = func.call @strict_memo_key(%file, %kind) : (f64, f64) -> f64
-    %stamp = func.call @strict_listing_stamp(%file) : (f64) -> f64
-    %kept = func.call @strict_listed(%key, %stamp) : (f64, f64) -> f64
+    %false = arith.constant false
+    %kept = func.call @strict_memo_cached(%file, %kind, %false) : (f64, f64, i1) -> f64
     %isKept = arith.cmpf one, %kept, %zero : f64
     %result = func.call @strict_boolean(%isKept) : (i1) -> f64
     return %result : f64
   }
   func.func private @strict_memo_texts(%self: f64, %file: f64, %kind: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %key = func.call @strict_memo_key(%file, %kind) : (f64, f64) -> f64
-    %stamp = func.call @strict_listing_stamp(%file) : (f64) -> f64
-    %kept = func.call @strict_listed(%key, %stamp) : (f64, f64) -> f64
+    %true = arith.constant true
+    %kept = func.call @strict_memo_cached(%file, %kind, %true) : (f64, f64, i1) -> f64
     %isKept = arith.cmpf one, %kept, %zero : f64
     cf.cond_br %isKept, ^done(%kept : f64), ^empty
   ^empty:

@@ -6,6 +6,25 @@ constant valueKinds = ("Number", "Strict/Number", "Boolean", "Strict/Boolean")
 constant SumBody = LoopSamples.Summing.method.instructions
 constant clobbered = MethodEntry(LoopSamples.Summing.method, instructions = SumBody.Slice(0, 5) + InstructionEntry.LoadNumber(3, 5) + SumBody.Slice(5, SumBody.Length - 5))
 constant forResult = "forResult"
+constant sharedInit = (
+	InstructionEntry.LoadNumber(0, 0),
+	InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, "shared")
+)
+constant sharedWrite = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 1, "shared")
+constant sharedLoop = EmitFunction(
+	StepFacts.Doubling,
+	method = MethodEntry(
+		StepFacts.Doubled,
+		instructions = sharedInit + StepFacts.ValueLoop + sharedWrite + StepFacts.WrittenLoopEnd
+	)
+)
+constant mutatedLoop = EmitFunction(
+	StepFacts.Doubling,
+	method = MethodEntry(
+		StepFacts.Doubled,
+		instructions = StepFacts.ValueLoop + InstructionEntry.Set(List(Text), (1, 7)) + StepFacts.WrittenLoopEnd
+	)
+)
 IsFiltering Boolean
 	KernelChoice(FilterEmit.Keeping.function, FilterEmit.Keeping.position).IsFiltering
 	KernelChoice(FilterEmit.Filtering.function, FilterEmit.Filtering.position).IsFiltering
@@ -32,6 +51,9 @@ IsParallel Boolean
 	KernelChoice(ParallelEmit.Randomizing.function, 2).IsParallel is false
 	KernelChoice(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, StepFacts.Reading), 2).IsParallel
 	KernelChoice(EmitLoops.Repeated, 0).IsParallel is false
+	KernelChoice(StepFacts.Timing, 2).IsParallel is false
+	KernelChoice(sharedLoop, 4).IsParallel is false
+	KernelChoice(mutatedLoop, 2).IsParallel is false
 	isBegin = function.method.instructions(position).kind is InstructionType.LoopBegin
 	end = isBegin then function.method.LoopEndOf(position) else 0
 	isWhile = isBegin and end < function.method.instructions.Length and -1 is in function.method.instructions(end).payload
