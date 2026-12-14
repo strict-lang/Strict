@@ -9,7 +9,6 @@ constant strictFiles = "*.strict"
 constant strict = "Strict"
 constant strictExtension = ".strict"
 constant anyStrict = "./Any.strict"
-constant games = "./Games/"
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
 	"./Math/Size.strict" is in SourceFiles(".").Of("./Math/Vector2.strict", List(Text) + "Math/Size.strict")
@@ -62,6 +61,7 @@ WithProject SourceFiles
 	SourceFiles(root, files, indexed)
 Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), folders = TypeFolders.None, isSingle = false, pool = SourcePool.Empty) Texts slow
 	"./Compression/Inflate.strict" is in Plain.Traverse(compressed, imaging, List(Text))
+	SourceFiles(".").Traverse(imaging, List(Text), imaging) is imaging
 	if frontier.Length is 0
 		return reached
 	mutable names = List(Mutable(Text))
@@ -82,24 +82,6 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 		next = Add(next, TypeChoice(Fusion.Read(value), base).Chosen(matches, value))
 	visited = Add(reached, frontier)
 	Traverse(grown, next - visited, visited, searched + unmatched, indexed, isSingle, after)
-Matching(names Texts, files Texts) Texts
-	SourceFiles(".").Traverse(imaging, List(Text), imaging) is imaging
-	SourceFiles(".").Matching(("Vector2s", "Missing"), imaging + "./Math/Vector2.strict") is ("./Math/Vector2.strict")
-	SourceFiles(".").Matching(List(Text) + "Names", ("./Validators/Names.strict", "./Name.strict")).Length is 2
-	SourceFiles(".").Matching(List(Text) + "Numbers", List(Text) + "./obj/Numbers.strict").Length is 0
-	SourceFiles(".").Matching(List(Text) + "Peers", ("./Peer.strict", "../Strict/Runtime/Core/Peers.strict")).Length is 1
-	SourceFiles(".").Matching(List(Text) + "Particles", ("./Particle.strict", "./Games/A/Particles.strict")).Length is 1
-	wanted = Mentions.MarkNames(names)
-	known = Mentions.MarkNames(Mentions.Names(files))
-	game = files.First.StartsWith(games) then files.First.Split("/")(2) else ""
-	for files
-		name = TypeFolders.FileType(value)
-		singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
-		place = singular is in known then FileCompiler.Normalize(value) else "./"
-		other = place.StartsWith(games) and place.Split("/")(2) is not game
-		isListed = Instantiation.IsBaseName(singular) or place.StartsWith("./") is false or place.StartsWith("./..") or other
-		if (name is in wanted or name + "s" is in wanted) and isListed is false
-			value
 Folders(folders Texts, depth Number, scanned = 0) Texts
 	SourceFiles(".").Folders(List(Text) + "./Missing", 2).Length is 1
 	mutable result = folders
