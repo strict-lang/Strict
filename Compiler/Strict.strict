@@ -148,6 +148,8 @@ Suggest(rest Texts) Number slow
 	files = SourceFiles(rest(1)).Of(source)
 	Suggestions(source, rest(1), File(source).ReadLines, ResolveCheck.Inference(files)).Run(rest(2), files)
 Check(checker ValidateCheck, rest Texts) Number slow
+	if rest.Length is 3 and rest(2) is "validate"
+		return checker.Validate(rest(0), rest(1), List(Text))
 	mutable issues = 0
 	for (List(Text) + rest(0)) + rest.Slice(2, rest.Length - 2)
 		issues = issues + LoopHints(value).Report(checker.Run(value, rest(1)))

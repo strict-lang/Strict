@@ -76,8 +76,9 @@ Commands(command Text, paths Texts, root Text, isMutating = false, isFull = fals
 	Folders.Commands(test, List(Text) + "a.strict", ".", true) is ("test \"a.strict\" \".\" unit mutations")
 	Folders.Commands(test, List(Text) + "a.strict", ".", true, true) is ("test \"a.strict\" \".\" mutations")
 	Folders.Commands(test, List(Text) + "a", ".", false, false, true) is ("test \"a\" \".\" nightly")
+	Folders.Commands("check", List(Text) + "a", ".") is ("check \"a\" \".\" validate")
 	checked = (command is test and isFull is false then " unit" else "") + (isMutating then " mutations" else "")
-	options = isNightly then " nightly" else checked
+	options = command is "check" then " validate" else (isNightly then " nightly" else checked)
 	for paths
 		command + " \"" + value + "\" \"" + root + "\"" + options
 Clean(folder Text) Number
@@ -121,7 +122,9 @@ RunFolders(arguments Texts, width = Batch) Number
 	Folders.RunFolders(List(Text)) is 0
 	mutable failed = 0
 	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = width))
-		logger.Log((value.Output + value.error).Replace("\r", "").Trim)
+		logged = (value.Output + value.error).Replace("\r", "").Trim
+		if logged is not ""
+			logger.Log(logged)
 		if value.exitCode is not 0
 			logger.Log("strict " + arguments(index) + " exited with " + value.exitCode)
 		failed = failed + Fail(value.exitCode)
