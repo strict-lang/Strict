@@ -2,6 +2,7 @@ has folder Text
 constant Version = 1
 constant scanFile = "/obj/Source.scans"
 constant loadedKind = "scans_loaded"
+constant savedKind = "scans_saved"
 constant packagesKind = "packages"
 constant headsKind = "heads"
 constant mentionsKind = "mentions"
@@ -23,6 +24,14 @@ constant scanOldStamp = scanWritten then SourceDisk(".").Stamp(scanFileSample) e
 constant scanOldSibling = scanWritten then SourceDisk(".").Stamp(scanSiblingFile) else 0
 constant scanEdited = scanOldStamp > 0 and scanOldSibling > 0 and File(scanFileSample).Write("Run Number\n\t2") is not Error and File(scanSiblingFile).Write("Run Number\n\t9") is not Error
 constant scanCorruptReady = scanDirsReady and File(scanRefuseDir + scanFile).Write("bad\ntruncated\t1") is not Error
+constant scanMergeDir = "./obj/output/SourceScansMerge"
+constant scanMergeKept = "./README.md"
+constant scanMergeAdded = "./Agents.md"
+constant scanMergeSeed = headerVersion + "\n" + scanMergeKept + "\t" + (SourceDisk(".").Stamp(scanMergeKept) to Text) + "\t-\t-\t-\n./Missing.strict\t1\t-\t-\t-"
+constant scanMergePrepared = SourceScans(scanMergeDir).WriteScan(scanMergeDir + scanFile, scanMergeSeed) is scanMergeSeed
+constant scanMergeReady = scanMergePrepared and SourceScans.KeepKind(scanMergeAdded, packagesKind, "", false) is not Error
+constant scanMergeSaved = scanMergeReady and SourceScans(scanMergeDir).Save(List(Text) + scanMergeAdded).Length is 1
+constant scanMerged = scanMergeSaved then Sample.Existing(scanMergeDir + scanFile) else Dictionary(Text, Text)
 Scan(file Text, kind Text) Texts
 	SourceScans.Scan("./obj/Missing.strict", mentionsKind).Length is 0
 	cached = Memo.Texts(file, kind)
@@ -46,10 +55,13 @@ Load
 	ignore(Memo.Keep(path, loadedKind, emptyScan))
 Apply(line Text)
 	Sample.Apply("bad") is not Error
+	at = line.IndexOf("\t")
+	file = at > 0 then line.Substring(0, at) else ""
+	if file is not "" and Memo.Has(file, packagesKind) and Memo.Has(file, mentionsKind) and Memo.Has(file, headsKind)
+		return
 	if IsRefused(line)
 		return
 	parts = line.Split("\t")
-	file = parts(0)
 	KeepKind(file, packagesKind, parts(2), false)
 	KeepKind(file, mentionsKind, parts(3), false)
 	KeepKind(file, headsKind, parts(4), true)
@@ -73,25 +85,61 @@ SaveFiles(files Texts) Texts slow
 	mutable grouped = Dictionary(Text, Texts)
 	for files
 		place = FileCompiler.Normalize(value)
-		if place.StartsWith(objPrefix) is false and place.IndexOf(objFolder) < 0
+		if place.StartsWith(objPrefix) is false and place.IndexOf(objFolder) < 0 and Memo.Has(place, savedKind) is false
 			dir = Path(place).PathOnly.text
 			grouped(dir) = (dir is in grouped then grouped(dir) else List(Text)) + place
 	for grouped
 		ignore(SourceScans(value.Key).Save(value.Value))
 	files
-Save(files Texts) Texts slow
-	Sample.Save(List(Text) + "./obj/Missing.strict").Length is 1
-	Load
-	path = (folder is "" then "." else folder) + scanFile
-	mutable body = List(Mutable(Text))
+Existing(path Text) Dictionary(Text, Text)
+	Sample.Existing("./obj/Missing.scans").Length is 0
+	mutable kept = Dictionary(Text, Text)
+	if File(path).Exists is false
+		return kept
+	lines = File(path).ReadText.Split("\n")
+	if lines.Length > 0 and lines.First is headerVersion
+		for lines.Slice(1, lines.Length - 1)
+			at = value.IndexOf("\t")
+			if at > 0
+				kept(value.Substring(0, at)) = value
+	kept
+Rows(files Texts) Dictionary(Text, Text)
+	SourceScans.Rows(List(Text) + "./obj/Missing.strict").Length is 0
+	mutable result = Dictionary(Text, Text)
 	for files
 		row = Row(value)
 		if row is not ""
-			body.Add(row)
-	text = headerVersion + "\n" + Text.Combine(body, "\n")
-	if body.Length > 0 and (File(path).Exists is false or File(path).ReadText is not text)
-		ignore(WriteScan(path, text))
+			result(value) = row
+	result
+HasChange(kept Dictionary(Text, Text), rows Dictionary(Text, Text)) Boolean
+	SourceScans.HasChange(Dictionary(Text, Text), Dictionary(Text, Text)) is false
+	for rows
+		if value.Key is not in kept or kept(value.Key) is not value.Value
+			return true
+	false
+Save(files Texts) Texts slow
+	Sample.Save(List(Text) + "./obj/Missing.strict").Length is 1
+	scanMergeSaved and scanMerged.Length is 2 and scanMergeKept is in scanMerged
+	scanMergeSaved and scanMergeAdded is in scanMerged
+	path = (folder is "" then "." else folder) + scanFile
+	rows = Rows(files)
+	kept = rows.Length > 0 then Existing(path) else Dictionary(Text, Text)
+	if HasChange(kept, rows)
+		ignore(WriteMerged(path, kept, rows))
+	for rows
+		ignore(Memo.Keep(value.Key, savedKind, emptyScan))
 	files
+WriteMerged(path Text, kept Dictionary(Text, Text), rows Dictionary(Text, Text)) Texts slow
+	Sample.WriteMerged("./obj/Missing.scans", Dictionary(Text, Text), Dictionary(Text, Text)).Length is 0
+	mutable body = List(Mutable(Text))
+	for rows
+		body.Add(value.Value)
+	for kept
+		if value.Key is not in rows and IsRefused(value.Value) is false
+			body.Add(value.Value)
+	if body.Length > 0
+		ignore(WriteScan(path, headerVersion + "\n" + Text.Combine(body, "\n")))
+	body
 WriteScan(path Text, text Text) Text slow
 	Sample.WriteScan("./obj/SourceScansProbe/obj/Source.scans", headerVersion) is headerVersion
 	ignore(Directory.Create(Path(path).PathOnly.text))
