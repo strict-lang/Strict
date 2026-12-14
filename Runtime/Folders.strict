@@ -52,6 +52,7 @@ Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	heads = listed.Heads(files)
 	named = listed.StampedHeads(files, heads)
 	changed = Changes(files, named, heads)
+	SourceScans.SaveFiles(files)
 	for files
 		if changed(index) or isMutating and MutationCache(value, isFull).IsCurrent is false
 			value

@@ -1,0 +1,90 @@
+has folder Text
+constant Version = 1
+constant scanFile = "/obj/Source.scans"
+constant loadedKind = "scans_loaded"
+constant packagesKind = "packages"
+constant headsKind = "heads"
+constant mentionsKind = "mentions"
+constant objPrefix = "./obj/"
+constant objFolder = "/obj/"
+constant Nothing = "-"
+constant missingScan = "?"
+constant comma = ","
+constant emptyScan = List(Text) + Nothing
+constant headerVersion = (Version to Text) + "\t" + FrontendStamp.Current
+constant Sample = SourceScans("./obj/SourceScansProbe")
+Scan(file Text, kind Text) Texts
+	SourceScans.Scan("./obj/Missing.strict", mentionsKind).Length is 0
+	cached = Memo.Texts(file, kind)
+	if cached.Length > 0 or file.StartsWith(objPrefix) or file.IndexOf(objFolder) >= 0
+		return cached
+	dir = Path(file).PathOnly.text
+	if Memo.Texts((dir is "" then "." else dir) + scanFile, loadedKind).Length is 0
+		SourceScans(dir).Load
+	Memo.Texts(file, kind)
+Load
+	Sample.Load is not Error
+	path = (folder is "" then "." else folder) + scanFile
+	if File(path).Exists is false
+		ignore(Memo.Keep(path, loadedKind, emptyScan))
+		return
+	lines = File(path).ReadText.Split("\n")
+	if lines.Length > 0 and lines.First is headerVersion
+		for lines.Slice(1, lines.Length - 1)
+			Apply(value)
+	ignore(Memo.Keep(path, loadedKind, emptyScan))
+Apply(line Text)
+	Sample.Apply("bad") is not Error
+	parts = line.Split("\t")
+	if parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(parts(0)) to Text)
+		return
+	file = parts(0)
+	KeepKind(file, packagesKind, parts(2), false)
+	KeepKind(file, mentionsKind, parts(3), false)
+	KeepKind(file, headsKind, parts(4), true)
+KeepKind(file Text, kind Text, raw Text, withHead Boolean)
+	SourceScans.KeepKind("./Missing.strict", packagesKind, missingScan, false) is not Error
+	if raw is missingScan
+		return
+	items = raw is "" then List(Text) else raw.Split(comma)
+	ignore(Memo.Keep(file, kind, withHead then emptyScan + items else (items.Length is 0 then emptyScan else items)))
+SaveFiles(files Texts) slow
+	SourceScans.SaveFiles(List(Text)) is not Error
+	mutable grouped = Dictionary(Text, Texts)
+	for files
+		place = FileCompiler.Normalize(value)
+		if place.StartsWith(objPrefix) is false and place.IndexOf(objFolder) < 0
+			dir = Path(place).PathOnly.text
+			grouped(dir) = (dir is in grouped then grouped(dir) else List(Text)) + place
+	for grouped
+		SourceScans(value.Key).Save(value.Value)
+Save(files Texts) slow
+	Sample.Save(List(Text) + "./obj/Missing.strict") is not Error
+	Load
+	path = (folder is "" then "." else folder) + scanFile
+	mutable body = List(Mutable(Text))
+	for files
+		row = Row(value)
+		if row is not ""
+			body.Add(row)
+	text = headerVersion + "\n" + Text.Combine(body, "\n")
+	if body.Length > 0 and (File(path).Exists is false or File(path).ReadText is not text)
+		Directory.Create(Path(path).PathOnly.text)
+		WholeFile(path).Write(text)
+Row(file Text) Text
+	SourceScans.Row("./Missing.strict") is ""
+	stamp = SourceDisk(".").Stamp(file)
+	if stamp is 0
+		return ""
+	pkgs = FormatKind(file, packagesKind, false)
+	ments = FormatKind(file, mentionsKind, false)
+	hds = FormatKind(file, headsKind, true)
+	isEmpty = pkgs is missingScan and ments is missingScan and hds is missingScan
+	isEmpty then "" else file + "\t" + stamp + "\t" + pkgs + "\t" + ments + "\t" + hds
+FormatKind(file Text, kind Text, withHead Boolean) Text
+	SourceScans.FormatKind("./Missing.strict", packagesKind, false) is missingScan
+	stored = Memo.Texts(file, kind)
+	if stored.Length is 0
+		return missingScan
+	items = withHead then stored.Slice(1, stored.Length - 1) else stored
+	items.Length is 1 and items.First is Nothing then "" else Text.Combine(items, comma)

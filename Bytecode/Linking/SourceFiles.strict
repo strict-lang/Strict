@@ -134,7 +134,7 @@ Reference(folder Text) Texts
 Packages(file Text) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	constant kind = "packages"
-	cached = Memo.Texts(file, kind)
+	cached = SourceScans.Scan(file, kind)
 	if cached.Length > 0
 		return cached.First is Nothing then List(Text) else cached
 	found = PackagesIn(Fusion.Read(file))
@@ -145,7 +145,7 @@ Heads(files Texts) Texts
 	constant kind = "heads"
 	mutable heads = List(Mutable(Text))
 	for files
-		cached = Memo.Texts(value, kind)
+		cached = SourceScans.Scan(value, kind)
 		found = cached.Length > 0 then cached else List(Text) + Nothing + Mentions(Fusion.Read(value)).Heads
 		stored = cached.Length > 0 then cached else Memo.Keep(value, kind, found)
 		heads = heads + stored.Slice(1, stored.Length - 1)
@@ -153,7 +153,7 @@ Heads(files Texts) Texts
 Mention(file Text) Texts
 	"Number" is in SourceFiles(".").Mention("./Math/Vector2.strict")
 	constant kind = "mentions"
-	cached = Memo.Texts(file, kind)
+	cached = SourceScans.Scan(file, kind)
 	if cached.Length > 0
 		return cached.First is Nothing then List(Text) else cached
 	found = Mentions(Fusion.Read(file)).Types
