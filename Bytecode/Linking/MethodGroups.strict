@@ -1,0 +1,51 @@
+has types Texts
+has methods Texts
+constant Sample = MethodGroups(("Strict/B", "Strict/C", "Strict/B", "Strict/B"), ("Go", "Go", "to Text", "Go"))
+Grouped Dictionary(Text, Texts)
+	Sample.Grouped("Strict/B") is ("Go", "to Text")
+	Sample.Grouped("Strict/C") is ("Go")
+	MethodGroups(List(Text), List(Text)).Grouped.Length is 0
+	slots = Slots
+	mutable heads = List(Mutable(Number)) + Missing(slots.Length)
+	mutable prevs = List(Mutable(Number))
+	for types
+		slot = slots(value)
+		isNew = Has(heads(slot), prevs, methods(index)) is false
+		prevs.Add(heads(slot))
+		if isNew
+			heads(slot) = index
+	Combine(slots, heads, prevs)
+Slots Dictionary(Text, Number)
+	Sample.Slots("Strict/B") is 0 and Sample.Slots("Strict/C") is 1
+	mutable slots = Dictionary(Text, Number)
+	for types
+		if value is not in slots
+			slots(value) = slots.Length
+	slots
+Missing(count Number) Numbers
+	MethodGroups(List(Text), List(Text)).Missing(2) is (-1, -1)
+	for count
+		-1
+Has(head Number, prevs Numbers, method Text) Boolean
+	Sample.Has(0, List(Number) + -1, "Go")
+	Sample.Has(0, List(Number) + -1, "Add") is false
+	mutable cursor = head
+	for as long as cursor >= 0
+		if methods(cursor) is method
+			return true
+		cursor = prevs(cursor)
+	false
+Combine(slots Dictionary(Text, Number), heads Numbers, prevs Numbers) Dictionary(Text, Texts)
+	Sample.Combine(Dictionary(("Strict/B", 0)), List(Number) + 0, List(Number) + -1)("Strict/B") is ("Go")
+	mutable grouped = Dictionary(Text, Texts)
+	for slots.keysAndValues
+		grouped(value.Key) = Chain(heads(value.Value), prevs)
+	grouped
+Chain(head Number, prevs Numbers) Texts
+	Sample.Chain(2, (-1, -1, 0)) is ("Go", "to Text")
+	mutable cursor = head
+	mutable parts = List(Mutable(Text))
+	for as long as cursor >= 0
+		parts.Add(methods(cursor))
+		cursor = prevs(cursor)
+	parts.Reverse

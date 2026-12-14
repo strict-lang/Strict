@@ -1,4 +1,5 @@
 has sources Texts
+has mapped Dictionary(Text, Text) = Dictionary(Text, Text)
 constant Kind = "folded"
 constant Deeper = "obj/output/FoldedDeeper.strict"
 constant Copying = "obj/output/FoldedCopying.strict"
@@ -8,7 +9,8 @@ Of(names Texts, packed Texts) Texts slow
 	IsWritten and "FoldedDeeper" is in Pair.Of(List(Text) + "FoldedCopying", List(Text))
 	"Size" is not in Pair.Of(List(Text) + "FoldedCopying", List(Text))
 	"Size" is in Pair.Of(List(Text) + "FoldedCopying", List(Text) + "FoldedCopying")
-	files = Files
+	"FoldedDeeper" is in FoldedNames(Pair.sources, Pair.Files).Of(List(Text) + "FoldedCopying", List(Text))
+	files = mapped.Length > 0 then mapped else Files
 	mutable reached = (names + Mention(packed, files)).Unique
 	mutable start = 0
 	for as long as start < reached.Length
@@ -18,9 +20,11 @@ Of(names Texts, packed Texts) Texts slow
 	reached
 Files Dictionary(Text, Text)
 	Pair.Files("FoldedDeeper") is Deeper
+	FoldedNames(List(Text) + "a.csv").Files.Length is 0
 	mutable files = Dictionary(Text, Text)
 	for sources
-		files(Path(value).FileName.RemoveExtension.text) = value
+		if value.EndsWith(".strict")
+			files(TypeFolders.FileType(value)) = value
 	files
 Mention(names Texts, files Dictionary(Text, Text)) Texts
 	Pair.Mention(List(Text) + "Missing", Pair.Files).Length is 0

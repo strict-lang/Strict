@@ -129,13 +129,15 @@ ParametersOf(typeName Text, method Text, arguments Number) Texts
 	Sample.ParametersOf("Count", "Twice", 1) is ("times")
 	Sample.ParametersOf("Count", "Increment", 0).Length is 0
 	scope = ParameterScope(typeName)
+	mutable fallback = List(Text)
 	for scope.names
-		if value is method and ParameterNames(scope.types(index)).Length is arguments
-			return ParameterNames(scope.types(index))
-	for scope.names
-		if value is method and ParameterNames(scope.types(index)).Length > arguments
-			return ParameterNames(scope.types(index))
-	ParameterNames(scope.TypeOf(method))
+		if value is method
+			found = ParameterNames(scope.types(index))
+			if found.Length is arguments
+				return found
+			if fallback.Length is 0 and found.Length > arguments
+				fallback = found
+	fallback.Length > 0 then fallback else ParameterNames(scope.TypeOf(method))
 ParameterScope(typeName Text) Scope
 	KnownTypes("T", Lengths, Lengths, Scope(("A", "A"), ("x", "x,y,z"))).ParametersOf("T", "A", 2) is ("x", "y", "z")
 	Sample.MemberType("List(Text, Number)", "Length") is unknown
