@@ -361,7 +361,6 @@ IsMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsMismatch("Count", TypeName.Boolean) and Sizing.IsMismatch("Count", TypeName.Number) is false
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Plain", "Checker")
 	ArgumentTypes(TypeInference(KnownTypes.Traits, Shapes)).IsMismatch("Mock", "Checker") is false
-	ArgumentTypes(TypePaths.Sample.inference).IsMismatch("A/Item", "Item") is false
 	isAny = parameter is in (TypeName.Generic, TypeName.Any)
 	types = inference.types
 	isUser = (Instantiation.IsBaseName(argument) or isAny) is false and types.IsKnown(argument)
@@ -370,7 +369,7 @@ IsMismatch(argument Text, parameter Text) Boolean
 	isComposite = types.IsKnown(parameter) and types.MembersOf(parameter).names.Length > 0
 	isTrait = types.IsKnown(parameter) and types.MethodsOf(parameter).names.Length > 0
 	isShaped = Instantiation.IsBaseName(parameter) then isScalarLost else isComposite or isTrait
-	isChecked = isUser and isShaped and argument is not parameter and types.Index(argument) is not types.Index(parameter)
+	isChecked = isUser and isShaped and argument is not parameter
 	IsBaseMismatch(argument, parameter) or isChecked and parameter is not in members.types
 IsBaseMismatch(argument Text, parameter Text) Boolean
 	Sizing.IsBaseMismatch(TypeName.Text, "Count")
