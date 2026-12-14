@@ -146,8 +146,7 @@ Check(folder Text, root Text, mutations Texts) Number native
 	inference = InferenceDisk(root).Load(reached)
 	marked = InputOutputs(inference)
 	marks = (marked.Collect(reached, InputOutputs.Slowly), marked.Collect(reached, InputOutputs.Natively))
-	users = ProductUsers(folder).Of
-	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached)) + reached + users
+	known = marks + SureMethods(inference).Collect(reached) + (mutations + Mutations(reached)) + reached
 	found = Issues(files, known, inference, SureMethods.IsBaseFolder(folder, root))
 	Report(problems - "") + Counts(files, found, reached, inference).Sum
 Parse(files Texts, problems Texts) Texts
@@ -170,7 +169,7 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
 		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
 		qualified = QualifiedTypes(lines, value, projectNames, packages).Issues
-		cased = ConstantRules(lines).CaseIssues(typeName, inference) + ConstantRules(lines).Hidden(value, typeName, known(5))
+		cased = ConstantRules(lines).CaseIssues(typeName, inference)
 		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified + cased
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow
 	exceptions = RuleExceptions.Stored
