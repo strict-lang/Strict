@@ -7,4 +7,3 @@
 - `strict build strict` answered by a running `strict serve` (the bootstrap's seeded stage started one) links straight over `./strict.exe` (lld permission denied when it runs) instead of building `strict.new.exe` and checking it; Bootstrap.cmd and bootstrap.sh run that step with STRICT_SERVER=0
 - A gate check that times out in the first wave (ToolRunner.Waves, 600 s) keeps running: `check Compiler` from the wave and its alone rerun ran side by side with 9 GB each
 - `check Compiler` takes 443 s on a cold cache and runs past 600 s in the install gate beside the other checks (Speed budget: seconds warm, about 3 min cold)
-- Stale validation markers hide check issues: a stored check result from before a rule was added or changed is reused (Solver reported 0 with about 1734 TextMustBeNamedConstant issues), the stored validation key must include the validator set or the strict.exe stamp; test: add a rule, the old marker is refused
