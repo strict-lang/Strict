@@ -18,7 +18,7 @@ Default Text
 	at = line.IndexOf(" = ")
 	at < 0 then Name else line.Substring(at + 3, line.Length - at - 3)
 Source Texts
-	Kind.Source.First is "constant Set"
+	Kind.Source.First is "constant set"
 	Count.Source.Length is 0
 	kind = Type
 	if kind is in (TypeName.Number, TypeName.Text, TypeName.Boolean, texts)
