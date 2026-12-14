@@ -23,6 +23,8 @@ constant midReady = midDir and File(midDep).Write("Go Number\n\t1") is not Error
 constant midStamped = midReady then BinarySources((midMain, midDep)).Stamped else unstamped
 constant staleDep = "obj/output/StaleOne/Dep.strict"
 constant staleMain = "obj/output/StaleOne/Main.strict"
+constant staleRoll = "obj/output/StaleOne/Roll.strict"
+constant rollSource = "Roll Number\n\t10.Random < Dep.Go * 5\n\t1"
 constant staleOld = BinaryFile.Probe.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
 constant linkRoot = "obj/output/LinkProbe"
 constant linkBaseA = linkRoot + "/BaseA.strict"
@@ -162,8 +164,17 @@ Verify(path Text, root Text, files Texts, types TypeInference, isQuiet = false, 
 	Answer(answer, known = answer.Forget(own), Types = linked.entries, signatures = linked.signatures)
 Record(path Text, unit Text, linked LinkRound, checkedTimes = List(Number))
 	Execute("Go").Record("Missing.strict", "", LinkRound.Greeting) is not Error
+	Directory.Create("obj/output/StaleOne") is not Error and File(staleDep).Write("Go Number\n\t2") is not Error
+	File(staleRoll).Write(rollSource) is not Error and Execute.Test(staleRoll, ".") is 0
+	Execute.Stale(List(Text) + staleRoll).Length is 1 and File(NamedFiles.Rerun(staleRoll)).Exists
+	logger.Capture(true) is "" and Execute.Test(staleRoll, ".") is 0
+	logger.Capture(false).IndexOf("Roll.strict, 1 test") >= 0
+	File(staleDep).Write("Go Number\n\t0") is not Error and Execute.Test(staleRoll, ".") is 1
 	started = Process.Elapsed
-	if selection is "" and Baseline(Mutants(path)).IsPure(linked.entries)
+	if selection is ""
+		rerun = File(NamedFiles.Rerun(path))
+		isPure = Baseline(Mutants(path)).IsPure(linked.entries)
+		ignore(isPure then rerun.Exists and rerun.Delete is not Error else rerun.Write("") is not Error)
 		Store(BinaryFile(FileCompiler.Normalize(path)), linked.linker.Sourced, linked, checkedTimes)
 	if selection is "*"
 		SlowTests.Pass(path, unit)

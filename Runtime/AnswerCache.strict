@@ -144,18 +144,28 @@ Save(answer Answer, code Number, stamps Dictionary(Text, Number), inferred Infer
 CanWarm(execute Execute, path Text, isVerified = false) Boolean
 	AnswerCache.CanWarm(Execute, "./Any.strict") is false
 	AnswerCache.CanWarm(Execute(staleChar, known = Answer.Known, seedTypes = Single), charFile) is false
-	if execute.isMutating or execute.IsEdited(path) or execute.seedTypes.Length is 0
+	NamedFiles.IsRerunWritten and AnswerCache.CanWarm(Execute, NamedFiles.Rerunning.source)
+	AnswerCache.CanWarm(Execute(isMutating = true), NamedFiles.Rerunning.source) is false
+	if execute.isMutating or execute.IsEdited(path)
 		return false
+	if execute.seedTypes.Length is 0
+		return execute.selection is "" and NamedFiles.None.IsPassed(path, true)
 	if isVerified is false and AreFresh(execute.sourceStamps) is false
 		return false
 	broken is in execute.seedSignatures or Has(execute.seedTypes, execute.known, path, execute.selection)
 RunWarm(execute Execute, files Texts, path Text, isQuiet Boolean) Answer
-	AnswerCache.RunWarm(Execute, List(Text), "./Any.strict", false).code is 0
-	if execute.seedTypes.Length is 0
-		return Answer(0, execute.known)
-	tested = execute.TestTypes(execute.seedTypes, path, isQuiet)
+	AnswerCache.RunWarm(Execute, List(Text), "./Missing.strict", false).code is 1
+	seeds = execute.seedTypes.Length > 0 then execute.seedTypes else Load(path)
+	if seeds.Length is 0
+		return Answer(1, execute.known)
+	tested = execute.TestTypes(seeds, path, isQuiet)
 	code = broken is in execute.seedSignatures then 1 + tested.code else tested.code
-	Answer(tested, code = code, files = files, Types = execute.seedTypes, signatures = execute.seedSignatures)
+	Answer(tested, code = code, files = files, Types = seeds, signatures = execute.seedSignatures)
+Load(path Text) List(TypeEntry)
+	AnswerCache.Load("./Missing.strict").Length is 0
+	NamedFiles.IsRerunWritten and AnswerCache.Load(NamedFiles.Rerunning.source).Length is 1
+	cache = BinaryFile(FileCompiler.Normalize(path))
+	cache.Current(cache.Unpack(File(cache.Path).ReadBytes))
 Recover(execute Execute, clean LinkRound, files Texts, path Text) Answer
 	AnswerCache.Recover(Execute, LinkRound.Greeting, List(Text), "./Any.strict").code is 1
 	if clean.entries.Length is 0

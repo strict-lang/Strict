@@ -13,6 +13,12 @@ constant twinProbing = BinaryFile("./obj/output/TwinMain.strict")
 constant isTwin = File(twinProbing.source).Write(("Run Number", "	Choice.Go")) is not Error
 constant Headed = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(List(Text) + "./A/Other.strict").Header).bytes)
 constant twinHeaded = List(ZipEntry) + ZipEntry("sources", ByteEncoder.Empty.SevenBits(BinarySources(("./obj/output/TwinMain.strict", "./A/Choice.strict")).Header).bytes)
+constant Rerunning = BinaryFile("./obj/output/Rerunning.strict")
+constant rerunPacked = Rerunning.Pack(BinarySources(List(Text)).Header, List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant IsRerunWritten = Rerunning.Save(rerunPacked) is not Error and File(Rerun(Rerunning.source)).Write("") is not Error
+constant otherStrict = BinaryFile("./obj/output/RerunOther.strict")
+constant otherPacked = otherStrict.Pack((0, TypeEntry.FormatVersion, 1, 0), List(TypeEntry) + BinaryLinks.Tested, List(Text))
+constant IsOtherWritten = otherStrict.Save(otherPacked) is not Error and File(Rerun(otherStrict.source)).Write("") is not Error
 constant strictFiles = "*.strict"
 constant anyFile = List(Text) + "Any.strict"
 constant gameClash = NamedFiles.Of(("./Games/B/Page.strict", "./Engine/Core.strict"))
@@ -132,8 +138,15 @@ Lists(paths Texts, heads = List(List(ZipEntry))) List(Texts) slow
 	for paths
 		cache = BinaryFile(FileCompiler.Normalize(value))
 		LinkedHomes(cache).Sources(read(index)) + cache.source
-IsPassed(path Text) Boolean
+Rerun(path Text) Text
+	NamedFiles.Rerun("./A/B.strict") is "./A/obj/B.rerun"
+	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".rerun")
+IsPassed(path Text, isRerun = false) Boolean
 	Clashing.IsPassed("Missing.strict") is false
+	IsRerunWritten and Clashing.IsPassed(Rerunning.source) is false and Clashing.IsPassed(Rerunning.source, true)
+	IsOtherWritten and Clashing.IsPassed(otherStrict.source, true) is false
+	if isRerun is false and File(Rerun(path)).Exists
+		return false
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	entries = cache.Unpack(File(cache.Path).ReadBytes)
 	cache.IsFresh(entries, stamps) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)
