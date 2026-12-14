@@ -98,6 +98,10 @@ IsOutside(owner Text, name Text, typeName Text, inference TypeInference) Boolean
 	once.IsOutside("Count", "limit", "Count", limited) is false
 	isLower = name.Capitalize is not name and owner.Capitalize is owner and owner is not typeName
 	isLower and inference.ConstantOf(owner, name) is not ""
+Product(path Text, typeName Text, users Texts) ValidationIssues slow
+	capped.Product("./Examples/A.strict", "A", List(Text)).Length is 1
+	capped.Product("./Math/A.strict", "A", List(Text)).Length is 0
+	ProductUsers.IsProduct(path) then Hidden(typeName, users) else List(ValidationIssue)
 Hidden(typeName Text, users Texts) ValidationIssues
 	capped.Hidden("A", List(Text)).First to Text is hiddenRule + ": Limit, name it limit"
 	capped.Hidden("A", List(Text)).First.Line is 1
