@@ -2,6 +2,9 @@ has tools Toolchain
 constant Target = "aarch64-linux-android26"
 constant Architecture = " --target=" + Target + " -fPIC -Wno-override-module"
 constant Flags = Architecture + " -shared -Wl,--no-undefined -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -landroid -llog -lEGL -lGLESv3 -lOpenSLES -lOpenMAXAL -lz -lm -ldl"
+constant oText = " -o "
+constant androidO = ".android.o"
+constant clang = "clang"
 Environment(name Text) Text
 	AndroidBuild(Toolchain.OnWindows).Environment("STRICT_MISSING_ENVIRONMENT") is ""
 	isWindows = tools.platform is Platform.Windows
@@ -17,7 +20,7 @@ Folder(ndk Text) Text
 	ndk.Replace("\\", "/") + "/toolchains/llvm/prebuilt/" + host + "-x86_64/bin/"
 Compiler(ndk Text) Text
 	AndroidBuild(Toolchain.OnWindows).Compiler("obj/output/missing") is ""
-	compiler = Folder(ndk) + "clang" + tools.Extension
+	compiler = Folder(ndk) + clang + tools.Extension
 	ndk is not "" and File(compiler).Exists then compiler else ""
 Ndk Text
 	home = Environment("ANDROID_HOME")
@@ -44,14 +47,14 @@ Link(base Text) Text
 	if compiler is ""
 		return "Android NDK not found: set ANDROID_NDK_ROOT or ANDROID_HOME with an installed ndk/<version>"
 	sources = NativeSources(tools.natives).Arguments(Platform.Android, tools.root)
-	output = " -o " + tools.Quote(Executable(base)) + Flags + Toolchain.Optimization
-	arguments = tools.Quote(base + ".android.o") + sources + output
+	output = oText + tools.Quote(Executable(base)) + Flags + Toolchain.Optimization
+	arguments = tools.Quote(base + androidO) + sources + output
 	linked = ToolRunner(compiler).Execute(arguments)
 	linked.HasFailed then "Android clang failed: " + linked.error + linked.Output else "Built " + Executable(base)
 Compile(base Text) Text
 	lowered = tools.Lower(base)
 	if lowered is not ""
 		return lowered
-	arguments = "-c " + tools.Quote(base + ".ll") + " -o " + tools.Quote(base + ".android.o")
-	compiled = ToolRunner(tools.Locate("clang")).Execute(arguments + Architecture + Toolchain.Optimization)
+	arguments = "-c " + tools.Quote(base + ".ll") + oText + tools.Quote(base + androidO)
+	compiled = ToolRunner(tools.Locate(clang)).Execute(arguments + Architecture + Toolchain.Optimization)
 	compiled.HasFailed then "clang failed: " + compiled.error + compiled.Output else ""

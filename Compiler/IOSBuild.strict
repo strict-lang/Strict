@@ -1,13 +1,21 @@
 has tools Toolchain
 has isSimulator Boolean = false
 constant simulator = IOSBuild(Toolchain.OnWindows, true)
+constant x8664 = "x86_64"
+constant oText = " -o "
+constant sdkText = "--sdk "
+constant xcrun = "xcrun"
+constant iOsClangFailed = "iOS clang failed: "
+constant showSdkPath = " --show-sdk-path"
+constant iOsClangFailedText = "iOS clang failed"
+constant iosO = ".ios.o"
 Architecture Text
 	IOSBuild(Toolchain.OnWindows).Architecture.StartsWith(" --target=arm64-apple-ios15.0 ")
 	simulator.Architecture.IndexOf("-apple-ios15.0-simulator ") > 0
 	Platform.Architecture is "Arm64" or simulator.Architecture.IndexOf(" -march=x86-64-v2") > 0
-	machine = isSimulator and Platform.Architecture is "X64" then "x86_64" else "arm64"
+	machine = isSimulator and Platform.Architecture is "X64" then x8664 else "arm64"
 	target = machine + "-apple-ios15.0" + (isSimulator then "-simulator" else "")
-	vectors = machine is "x86_64" then " -march=x86-64-v2" else ""
+	vectors = machine is x8664 then " -march=x86-64-v2" else ""
 	" --target=" + target + vectors + " -fPIC -Wno-override-module" + Toolchain.Optimization
 SdkName Text
 	simulator.SdkName is "iphonesimulator"
@@ -19,16 +27,16 @@ Executable(base Text) Text
 Sdk Text
 	if tools.platform is not Platform.MacOS
 		return ""
-	result = ToolRunner("xcrun").Execute("--sdk " + SdkName + " --show-sdk-path")
+	result = ToolRunner(xcrun).Execute(sdkText + SdkName + showSdkPath)
 	result.HasFailed then "" else result.Output.Trim
 Compile(base Text) Text
 	IOSBuild(Toolchain.OnWindows).Compile("obj/output/missing").StartsWith("mlir-opt failed")
 	lowered = tools.Lower(base)
 	if lowered is not ""
 		return lowered
-	arguments = "-c " + tools.Quote(base + ".ll") + " -o " + tools.Quote(base + ".ios.o")
+	arguments = "-c " + tools.Quote(base + ".ll") + oText + tools.Quote(base + iosO)
 	compiled = ToolRunner(tools.Locate("clang")).Execute(arguments + Architecture)
-	compiled.HasFailed then "iOS clang failed: " + compiled.error + compiled.Output else ""
+	compiled.HasFailed then iOsClangFailed + compiled.error + compiled.Output else ""
 Objects(base Text, sdk Text) Texts
 	IOSBuild(Toolchain.OnWindows).Objects("obj/output/missing", "") is List(Text)
 	sources = NativeSources(tools.natives)
@@ -38,14 +46,14 @@ Objects(base Text, sdk Text) Texts
 	mutable objects = List(Mutable(Text))
 	for sources.Files + sources.Sources(tokens)
 		compiled = Object(value, base + ".ios-" + index + ".o", flags)
-		if compiled.StartsWith("iOS clang failed")
+		if compiled.StartsWith(iOsClangFailedText)
 			return List(Text) + compiled
 		objects.Add(compiled)
 	objects
 Object(source Text, target Text, flags Text) Text
-	arguments = "--sdk " + SdkName + " clang -c " + tools.Quote(source) + " -o " + tools.Quote(target) + flags
-	compiled = ToolRunner("xcrun").Execute(arguments)
-	compiled.HasFailed then "iOS clang failed: " + compiled.error + compiled.Output else target
+	arguments = sdkText + SdkName + " clang -c " + tools.Quote(source) + oText + tools.Quote(target) + flags
+	compiled = ToolRunner(xcrun).Execute(arguments)
+	compiled.HasFailed then iOsClangFailed + compiled.error + compiled.Output else target
 Link(base Text) Text
 	IOSBuild(Toolchain.OnWindows).Link("obj/output/missing").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
@@ -53,13 +61,13 @@ Link(base Text) Text
 		return compiled
 	sdk = Sdk
 	if tools.natives.Length > 0 and sdk is ""
-		return "iOS native packages require macOS with full Xcode: xcrun --sdk " + SdkName + " --show-sdk-path"
+		return "iOS native packages require macOS with full Xcode: xcrun --sdk " + SdkName + showSdkPath
 	objects = Objects(base, sdk)
-	objects.Length > 0 and objects.First.StartsWith("iOS clang failed") then objects.First else Archive(base, objects)
+	objects.Length > 0 and objects.First.StartsWith(iOsClangFailedText) then objects.First else Archive(base, objects)
 Archive(base Text, objects Texts) Text
 	building = base + ".ios.new.a"
 	File(building).Delete
-	mutable arguments = "rcs " + tools.Quote(building) + " " + tools.Quote(base + ".ios.o")
+	mutable arguments = "rcs " + tools.Quote(building) + " " + tools.Quote(base + iosO)
 	for objects
 		arguments = arguments + " " + tools.Quote(value)
 	result = ToolRunner(tools.Locate("llvm-ar")).Execute(arguments)

@@ -19,11 +19,15 @@ constant LinkerOptions = "  llvm.linker_options"
 constant Nowhere = -1
 constant Using = Dictionary(("t", 0), ("A", 0), ("B", 0))
 constant elsewhere = Placing.Last + 1
+constant funcFunc = "  func.func "
+constant llvmFunc = "  llvm.func "
+constant attributes = " attributes {"
+constant colon = " : "
 Starts Numbers
 	Sample.Starts is (3, 7)
 	MlirSplit("  llvm.func @a() {").Starts is (0)
 	for lines
-		if value.EndsWith("{") and (value.StartsWith("  func.func ") or value.StartsWith("  llvm.func "))
+		if value.EndsWith("{") and (value.StartsWith(funcFunc) or value.StartsWith(llvmFunc))
 			index
 Declarations(starts Numbers) Texts
 	Sample.Declarations(Sample.Starts) is ("  func.func private @A() -> f64", "  func.func private @B(f64) -> f64")
@@ -64,7 +68,7 @@ Shared Texts
 	for lines
 		if value.StartsWith(Visible) or value.StartsWith(LinkerOptions)
 			value
-		else if (value.StartsWith("  llvm.func ") or value.StartsWith("  func.func ")) and value.EndsWith("{") is false
+		else if (value.StartsWith(llvmFunc) or value.StartsWith(funcFunc)) and value.EndsWith("{") is false
 			value
 Place(shared Texts) Numbers
 	Placing is (Nowhere, Sample.Owner(Sample.lines(2)))
@@ -114,15 +118,14 @@ Public(header Text) Text
 	Sample.Public("  func.func @B() attributes {" + internal + ", a} {") is "  func.func @B() attributes {a} {"
 	Sample.Public("  func.func @B() attributes {a, " + internal + "} {") is "  func.func @B() attributes {a} {"
 	Sample.Public("  llvm.func internal @l() {") is "  llvm.func @l() {"
-	unlinked = header.Replace(" attributes {" + internal + "}", "").Replace(internal + ", ", "")
-	plain = unlinked.Replace(", " + internal, "")
+	plain = header.Replace(attributes + internal + "}", "").Replace(internal + ", ", "").Replace(", " + internal, "")
 	plain.Replace("  func.func private @", "  func.func @").Replace("  llvm.func internal @", "  llvm.func @")
 Declare(header Text) Text
 	Sample.Declare("  llvm.func @l(%s: !llvm.ptr, %n: i64) attributes {a} {") is "  llvm.func @l(!llvm.ptr, i64)"
 	Sample.Declare("  func.func private @F(%f: (i64) -> f64) -> (f64, i1) {").EndsWith("@F((i64) -> f64) -> (f64, i1)")
 	open = header.IndexOf("(")
 	close = Closing(header, open)
-	kind = header.StartsWith("  func.func ") then "  func.func private " else "  llvm.func "
+	kind = header.StartsWith(funcFunc) then "  func.func private " else llvmFunc
 	name = header.Substring(header.IndexOf("@"), open - header.IndexOf("@"))
 	arguments = Text.Combine(Types(header.Substring(open + 1, close - open - 1)), ", ")
 	kind + name + "(" + arguments + ")" + Results(header.Substring(close + 1, header.Length - close - 1))
@@ -143,7 +146,7 @@ Results(rest Text) Text
 	Sample.Results(" -> f64 attributes {a} {") is " -> f64"
 	Sample.Results(" {") is ""
 	Sample.Results(" attributes {a} {") is ""
-	rest.Substring(0, rest.IndexOf(" attributes {") >= 0 then rest.IndexOf(" attributes {") else rest.Length - 2)
+	rest.Substring(0, rest.IndexOf(attributes) >= 0 then rest.IndexOf(attributes) else rest.Length - 2)
 Global(line Text, isOwned Boolean) Text
 	Sample.Global(Tricky, false).EndsWith("external @k() : f64")
 	Sample.Global("  llvm.mlir.global constant @t(0) : x", true) is "  llvm.mlir.global constant @t(0) : x"
@@ -155,5 +158,5 @@ Global(line Text, isOwned Boolean) Text
 	name = line.Substring(flags.Length, line.IndexOf("(", flags.Length) - flags.Length)
 	fixed = flags.IndexOf(" constant ") > 0 then "constant " else ""
 	local = flags.IndexOf(" thread_local ") > 0 then "thread_local " else ""
-	type = line.Substring(line.LastIndexOf(" : ") + 3, line.Length - line.LastIndexOf(" : ") - 3)
+	type = line.Substring(line.LastIndexOf(colon) + 3, line.Length - line.LastIndexOf(colon) - 3)
 	"  llvm.mlir.global external " + fixed + local + name + "() : " + type

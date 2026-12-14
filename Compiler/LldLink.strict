@@ -5,6 +5,8 @@ constant Probed = " \"C:\\\\L\\\\lld-link\" \"-out:x.exe\" \"-defaultlib:libcmt\
 constant Host = LldLink(Toolchain(Platform.Current, "."))
 constant Driven = Host.Driver
 constant symbolic = " -Wl,/DEBUG -Wl,/OPT:REF -Wl,/OPT:ICF"
+constant clangText = "clang"
+constant linkingText = "Linking"
 Tokens(arguments Text) Texts
 	Host.Tokens(" \"a b.o\" -O3 -o \"x\"") is ("\"a b.o\"", "-O3", "-o", "\"x\"")
 	mutable tokens = List(Mutable(Text))
@@ -40,7 +42,7 @@ Flag(token Text, isOutput Boolean) Text
 	token.StartsWith("-l") then " " + token.Substring(2, token.Length - 2) + ".lib" else Unsupported
 Driver Texts slow
 	Host.Driver.Length is (Platform.Current is Platform.Windows and WindowsLink.IsGnu is false then 2 else 0)
-	clang = tools.Locate("clang")
+	clang = tools.Locate(clangText)
 	if Platform.Current is not Platform.Windows or WindowsLink.IsGnu or clang is ""
 		return List(Text)
 	probed = ToolRunner(clang).Execute("-### -fuse-ld=lld " + tools.Quote(Process.Current.executable) + " -o x.exe")
@@ -67,8 +69,8 @@ Run(arguments Text) ProcessResult slow
 	isPlain = tools.platform is Platform.Windows and tools.target is "" and tools.isWeb is false
 	linking = IsSymbols and isPlain and WindowsLink.IsGnu is false then arguments + symbolic else arguments
 	direct = isPlain and Driven.Length is 2 then Translate(linking) else ""
-	driver = ToolRunner(tools.Locate("clang"))
+	driver = ToolRunner(tools.Locate(clangText))
 	if direct is ""
-		return driver.Execute(linking, "Linking")
-	linked = ToolRunner(Driven.First).Execute(Driven.Last + direct, "Linking")
-	linked.HasFailed then driver.Execute(linking, "Linking") else linked
+		return driver.Execute(linking, linkingText)
+	linked = ToolRunner(Driven.First).Execute(Driven.Last + direct, linkingText)
+	linked.HasFailed then driver.Execute(linking, linkingText) else linked

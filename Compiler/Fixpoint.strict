@@ -7,6 +7,9 @@ constant Other = Fixpoint("obj/output/A.exe", "obj/output/A.new.exe")
 constant Shown = 3
 constant Folders = ("obj/output/Fixed", "obj/output/Fixed/Compiler", "obj/output/Fixed/Compiler/obj")
 constant IsPrepared = Fixpoint.IsMade(Folders)
+constant wasExtension = ".was"
+constant mlirExtension = ".mlir"
+constant stays = " stays"
 Refusal(stage Text) Text slow
 	Other.Refusal("") is "" and Sample.Refusal("0") is ""
 	Fixpoint(Sample.executable, Sample.target, true).Refusal("0").Length > 0
@@ -29,12 +32,12 @@ Refusal(stage Text) Text slow
 		return Prove(Settle, results.Slice(1, results.Length - 1))
 	logger.Log((ran.Output + ran.error).Trim)
 	step = built.exitCode is 0 then Intermediates.Proving else Intermediates.Staging
-	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + " stays"
+	target + " fails strict " + step + " (exit " + ran.exitCode + "), " + executable + stays
 Prove(refused Text, results List(ProcessResult)) Text slow
 	Sample.Prove("refused", List(ProcessResult)) is "refused"
 	gate = GateChecks(target, executable, isFull, checkSiblings)
 	failed = refused is "" then gate.Judge(results) else gate.Stop("")
-	failed is "" then refused else target + " fails " + failed + ", " + executable + " stays"
+	failed is "" then refused else target + " fails " + failed + ", " + executable + stays
 Settle Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nb") is not Error
 	Sample.Settle is "" and File(Sample.Earlier(1)).Exists is false
@@ -51,7 +54,7 @@ Settle Text slow
 		File(Later(2)).Rename(target)
 		return Clear(2)
 	logger.Log(third.exitCode is 0 then Differing(2) else (third.Output + third.error).Trim)
-	target + " reaches no fixpoint, stage 3 is not what stage 2 emitted, " + executable + " stays"
+	target + " reaches no fixpoint, stage 3 is not what stage 2 emitted, " + executable + stays
 Clear(stage Number) Text slow
 	IsPrepared and File(Sample.Earlier(2)).Write("a") is not Error
 	Sample.Clear(2) is "" and File(Sample.Earlier(2)).Exists is false
@@ -106,12 +109,12 @@ IsSame(earlier Text) Boolean slow
 Note(stage Number) slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nc") is not Error
 	Sample.Note(1) is not Error and File(Sample.Module + ".differs").ReadText.StartsWith("stage 2 emits")
-	File(Sample.Module + ".was").Exists and File(Sample.Earlier(1)).Exists is false
+	File(Sample.Module + wasExtension).Exists and File(Sample.Earlier(1)).Exists is false
 	difference = Differing(stage)
 	File(Module + ".differs").Write(difference)
 	logger.Log("Emitted code changed, building stage " + (stage + 2) + " to confirm (" + Module + ".differs)")
-	File(Module + ".was").Delete
-	File(Earlier(stage)).Rename(Module + ".was")
+	File(Module + wasExtension).Delete
+	File(Earlier(stage)).Rename(Module + wasExtension)
 Differing(stage Number) Text slow
 	IsPrepared and File(Sample.Earlier(1)).Write("a\nb") is not Error and File(Sample.Module).Write("a\nc") is not Error
 	Sample.Differing(1) is "stage 2 emits another module than stage 1:\nline 2: b\n     is: c"
@@ -140,10 +143,10 @@ Root Text
 	folder is "" then "." else folder
 Proven Text
 	Sample.Proven is "obj/output/Fixed/Compiler/obj/Strict.proven.mlir"
-	Module.Replace(".mlir", ".proven.mlir")
+	Module.Replace(mlirExtension, ".proven.mlir")
 Earlier(stage Number) Text
 	Sample.Earlier(1) is "obj/output/Fixed/Compiler/obj/Strict.stage1.mlir"
-	Module.Replace(".mlir", ".stage" + stage + ".mlir")
+	Module.Replace(mlirExtension, ".stage" + stage + mlirExtension)
 Later(stage Number) Text
 	Sample.Later(2) is "obj/output/Fixed/obj/strict.stage2.exe"
 	Intermediates.Target(executable, true, stage to Text)

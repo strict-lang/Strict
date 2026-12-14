@@ -28,6 +28,8 @@ constant Unused = ("  func.func private @strict_unused() {", "    return", "  }"
 constant Pruned = MlirSplit((List(Text) + "module {") + usedPair + Unused)
 constant cacheDir = "obj/output"
 constant Zero = cacheDir + "/Cached-0"
+constant module = "module {"
+constant ownedExtension = ".owned"
 Laid MlirParts
 	Sample.starts is (3, 7)
 	Sample.declarations.Length is 2
@@ -92,13 +94,13 @@ Part(part Number, data Texts, owned Texts) Text
 	used = Used(data + owned)
 	if sharedMap.Length is 0 and declMap.Length is 0
 		declared = split.Externals(part, shared, placed, used) + split.Others(declarations, owners, part, used)
-		return Text.Combine((List(Text) + "module {") + data + declared + owned + "}", "\n")
+		return Text.Combine((List(Text) + module) + data + declared + owned + "}", "\n")
 	fast = nowhere + MlirScan(split, shared = shared).Externals(part, used, placed, sharedMap)
 	mutable others = List(Mutable(Text))
 	for used
 		if value.Key is in declMap and owners(declMap(value.Key)) is not part
 			others.Add(declarations(declMap(value.Key)))
-	Text.Combine((List(Text) + "module {") + data + fast + others + owned + "}", "\n")
+	Text.Combine((List(Text) + module) + data + fast + others + owned + "}", "\n")
 Used(texts Texts) Dictionary(Text, Number)
 	"x_1" is in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  call @x_1(%a)"))
 	"x_1" is not in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  }"))
@@ -168,14 +170,14 @@ IsRefreshed(part Text, flags Text, key Text, partIndex Number, root Text = "", s
 	for used
 		if value.Key is in declMap and owners(declMap(value.Key)) is not partIndex
 			others.Add(declarations(declMap(value.Key)))
-	File(part + ".mlir").Write(Text.Combine((List(Text) + "module {") + fast + others, "\n") + "\n" + key + "\n}")
+	File(part + ".mlir").Write(Text.Combine((List(Text) + module) + fast + others, "\n") + "\n" + key + "\n}")
 	true
 IsCurrent(part Text, key Text) Boolean slow
-	PtxCache("obj/output/Current").Save((".o", ".owned"), ("compiled", "a")) is not Error
+	PtxCache("obj/output/Current").Save((".o", ownedExtension), ("compiled", "a")) is not Error
 	Sample.IsCurrent("obj/output/Current", "a")
 	Sample.IsCurrent("obj/output/Current", "b") is false
 	Sample.IsCurrent("obj/output/Absent", "a") is false
-	File(part + ".o").Exists and File(part + ".owned").Exists and PtxCache(part).Read(".owned") is key
+	File(part + ".o").Exists and File(part + ownedExtension).Exists and PtxCache(part).Read(ownedExtension) is key
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
 	PtxCache("obj/output/Keyed").Save(".o", "compiled") is not Error
 	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
@@ -197,7 +199,7 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	if stamp is not "" and cache.IsShared(index, owned, root) and cache.IsRecalled(part, stamp, key)
 		return false
 	File(part + ".o").Delete
-	PtxCache(part).Save(".owned", key)
+	PtxCache(part).Save(ownedExtension, key)
 	true
 Lower(base Text, tools Toolchain) Text slow
 	Sample.Lower("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")

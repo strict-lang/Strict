@@ -20,11 +20,21 @@ constant noImports = " -Wl,/mllvm:-import-instr-limit=0"
 constant Edited = " -Wl,/mllvm:-import-instr-limit=25"
 constant OnWindows = Toolchain(Platform.Windows, "C:/s")
 constant OnLinux = Toolchain(Platform.Linux, "/s")
+constant tools = "/Tools"
+constant llExtension = ".ll"
+constant nativeText = "native"
+constant oText = " -o "
+constant clang = "clang"
+constant mlirExtension = ".mlir"
+constant closeColon = "): "
+constant emcc = "emcc"
+constant binText = "/bin/"
+constant toolsText = "/Tools/"
 Locate(name Text, isCached = true) Text
 	OnWindows.Locate("noSuchStrictTool") is ""
-	Toolchain(Platform.Windows, ".").Locate("clang") is Toolchain(Platform.Windows, ".").Locate("clang", false)
-	Toolchain(Platform.MacOS, "/s").Locate("clang") is ""
-	Toolchain(Platform.Current, ".", isWeb = true).Locate("emcc").StartsWith("./") is false
+	Toolchain(Platform.Windows, ".").Locate(clang) is Toolchain(Platform.Windows, ".").Locate(clang, false)
+	Toolchain(Platform.MacOS, "/s").Locate(clang) is ""
+	Toolchain(Platform.Current, ".", isWeb = true).Locate(emcc).StartsWith("./") is false
 	if isCached and platform is Platform.Windows and isWeb is false and name is in ToolPaths.Found
 		return ToolPaths.Found(name)
 	if platform is not Platform.MacOS and Process.Find(name).IsAvailable
@@ -40,7 +50,7 @@ Folders Texts
 	Toolchain(OnWindows, isWeb = true).Folders.First is "C:/s/Tools/emsdk/upstream/bin/"
 	Toolchain(OnWindows, isWeb = true).Folders.Length is 4
 	release = platform is Platform.MacOS then MacOSTools.Release else linuxRelease
-	unix = List(Text) + (root + "/Tools/" + release + "/bin/")
+	unix = List(Text) + (root + toolsText + release + binText)
 	folders = platform is Platform.Windows then windowsFolders else unix
 	emsdk = root + "/Tools/emsdk/upstream/"
 	isWeb then List(Text) + (emsdk + "bin/") + folders + (emsdk + "emscripten/") else folders
@@ -64,27 +74,27 @@ Missing(names Texts) Texts
 		if Locate(value) is ""
 			value
 InstallLines(missing Texts) Texts
-	OnLinux.InstallLines("clang").Length is 2
-	Toolchain(OnWindows, isWeb = true).InstallLines("emcc").First.StartsWith("git clone --depth 1 ")
-	others = missing - "emcc"
+	OnLinux.InstallLines(clang).Length is 2
+	Toolchain(OnWindows, isWeb = true).InstallLines(emcc).First.StartsWith("git clone --depth 1 ")
+	others = missing - emcc
 	unixLines = platform is Platform.MacOS then MacOSTools(root).Lines else LinuxLines
 	hostLines = platform is Platform.Windows then WindowsTools.Lines(others) else unixLines
 	gnu = platform is Platform.Windows and isWeb is false and WindowsLink.IsGnu
 	extra = gnu then List(Text) + WindowsTools.GnuLine else List(Text)
 	host = others.Length is 0 then extra else hostLines + extra
-	host + ("emcc" is in missing then WebBuild(value).InstallLines else List(Text))
+	host + (emcc is in missing then WebBuild(value).InstallLines else List(Text))
 LinuxLines Texts
 	OnLinux.LinuxLines.First is "mkdir -p /s/Tools"
 	OnLinux.LinuxLines.Length is 2
 	OnLinux.LinuxLines.Last.StartsWith("curl -sL " + linuxDownload + linuxRelease + ".tar.xz | tar -xJ --occurrence -C ")
 	OnLinux.LinuxLines.Last.EndsWith(" " + linuxRelease + "/bin/amdgpu-arch " + linuxRelease + "/lib/clang/23/include")
 	OnLinux.LinuxLines.Last.IndexOf("/Tools " + linuxRelease + "/bin/clang " + linuxRelease + "/bin/clang-23 ") > 0
-	constant Tools = ("clang", "clang-23", "mlir-opt", "mlir-translate", "opt", "llc")
+	constant Tools = (clang, "clang-23", "mlir-opt", "mlir-translate", "opt", "llc")
 	constant Offload = ("lld", "ld.lld", "clang-offload-bundler", "amdgpu-arch")
-	bin = " " + linuxRelease + "/bin/"
+	bin = " " + linuxRelease + binText
 	members = bin + Text.Combine(Tools + Offload, bin) + " " + linuxRelease + "/lib/clang/23/include"
 	download = linuxDownload + linuxRelease + ".tar.xz"
-	("mkdir -p " + root + "/Tools", "curl -sL " + download + (" | tar -xJ --occurrence -C " + root + "/Tools" + members))
+	("mkdir -p " + root + tools, "curl -sL " + download + (" | tar -xJ --occurrence -C " + root + tools + members))
 Launch(script Text) Text
 	OnWindows.Launch("C:/s/Tools/Install.cmd") is "/c start \"Strict tools\" cmd /k \"C:\\s\\Tools\\Install.cmd\""
 	OnLinux.Launch("/s/Tools/install.sh") is "-c \"nohup sh /s/Tools/install.sh > /s/Tools/install.log 2>&1 &\""
@@ -96,8 +106,8 @@ Installing(missing Texts) Text
 	if missing.Length is 0
 		return ""
 	isWindows = platform is Platform.Windows
-	script = root + "/Tools/" + (isWindows then "Install.cmd" else "install.sh")
-	Directory.Create(root + "/Tools")
+	script = root + toolsText + (isWindows then "Install.cmd" else "install.sh")
+	Directory.Create(root + tools)
 	File(script).Write(Text.Combine(InstallLines(missing), "\n"))
 	started = Process.RunTool(isWindows then "cmd" else "sh", Launch(script))
 	where = isWindows then " in a new window" else " in the background (" + root + "/Tools/install.log)"
@@ -113,23 +123,23 @@ Build(base Text, executable Text) Text
 		return ready
 	system = platform is Platform.Windows then WindowsLink.System(isWeb) else MacOSTools.Link(platform)
 	files = NativeSources(natives).Objects(platform, root, cpu)
-	resource = files.StartsWith("clang") then files else NativeSources(natives).Resource(base, platform, root)
+	resource = files.StartsWith(clang) then files else NativeSources(natives).Resource(base, platform, root)
 	if resource.StartsWith("llvm-rc failed") or resource.StartsWith("clang failed")
 		return resource
-	linking = Inputs(base) + files + resource + " -o " + Quote(executable) + Optimized.Replace("native", cpu) + system
+	linking = Inputs(base) + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
 	linked = LldLink(value).Run(linking)
 	linked.HasFailed then "clang failed: " + linked.error + linked.Output else "Built " + executable
 Inputs(base Text) Text
 	OnLinux.Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
-	if (platform is Platform.Windows and File(base + ".ll").Exists is false) is false
-		return Quote(base + ".ll") + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
+	if (platform is Platform.Windows and File(base + llExtension).Exists is false) is false
+		return Quote(base + llExtension) + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
-		return Quote(base + ".ll")
+		return Quote(base + llExtension)
 	parts = PartObjects(base)
 	prefix = WindowsLink.CachePrefix(isWeb) + base + ".lto"
 	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy
 	cache = " -Xlinker " + Quote(prefix) + policy
-	thin = WindowsLink.Thin(isWeb).Replace("native", cpu) + Importing(base) + cache
+	thin = WindowsLink.Thin(isWeb).Replace(nativeText, cpu) + Importing(base) + cache
 	parts + (IsThin then thin else WindowsLink.Direct(isWeb)) + " -Wno-unused-command-line-argument"
 Importing(base Text) Text
 	OnWindows.Importing("a/obj/Tests.test") is (WindowsLink.IsGnu then WindowsLink.GnuNoImports else noImports)
@@ -149,9 +159,9 @@ Bitcode(part Text) Text
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\"" + WebBuild.Target)
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
 	chosen = isWeb or platform is not Platform.Windows or target is not "" then target else WindowsLink.Target
-	native = chosen + Optimized.Replace("native", cpu)
+	native = chosen + Optimized.Replace(nativeText, cpu)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
-	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + " -o " + Quote(part + ".o") + flags
+	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + oText + Quote(part + ".o") + flags
 IsThin Boolean
 	OnLinux.IsThin and Toolchain(OnWindows, isReleased = true).IsThin and Toolchain(OnWindows, isWeb = true).IsThin
 	OnWindows.IsThin is false
@@ -165,9 +175,9 @@ PartsCompiled(base Text) Boolean
 		part = parted + "-" + value
 		if File(part).Exists and File(part + ".o").Exists is false
 			compiling.Add(Bitcode(part))
-	for ToolRunner(Locate("clang")).ExecuteAll(compiling, "Host clang (" + compiling.Length + " jobs)")
+	for ToolRunner(Locate(clang)).ExecuteAll(compiling, "Host clang (" + compiling.Length + " jobs)")
 		if value.HasFailed
-			Logger.Log("clang failed (exit " + value.exitCode + "): " + value.Output + value.error)
+			Logger.Log("clang failed (exit " + value.exitCode + closeColon + value.Output + value.error)
 			return false
 	built = File(Executable(base))
 	PartCache(root).HasPublished(parted, value, built.Exists then built.Modified else 0)
@@ -183,15 +193,15 @@ PartObjects(base Text) Text
 	parts
 Lower(base Text, kept = "", parts = 1) Text
 	OnWindows.Lower("obj/output/missing").StartsWith("mlir-opt failed")
-	if parts > 1 and File(base + ".mlir").Exists
-		split = MlirSplit(File(base + ".mlir").ReadLines)
+	if parts > 1 and File(base + mlirExtension).Exists
+		split = MlirSplit(File(base + mlirExtension).ReadLines)
 		return MlirParts(split).Laid.Lower(base, Toolchain(platform, root, natives, isWeb, cpu, target))
 	privatized = kept is "" then "" else " --symbol-privatize=exclude=" + kept
-	lowering = Quote(base + ".mlir") + privatized + MlirSplit.Single + base + ".llvm.mlir\""
+	lowering = Quote(base + mlirExtension) + privatized + MlirSplit.Single + base + ".llvm.mlir\""
 	lowered = ToolRunner(Locate("mlir-opt")).Execute(lowering)
 	if lowered.HasFailed
-		return "mlir-opt failed (exit " + lowered.exitCode + "): " + lowered.error
-	translation = MlirSplit.Translating + Quote(base + ".llvm.mlir") + " -o " + Quote(base + ".ll")
+		return "mlir-opt failed (exit " + lowered.exitCode + closeColon + lowered.error
+	translation = MlirSplit.Translating + Quote(base + ".llvm.mlir") + oText + Quote(base + llExtension)
 	translated = ToolRunner(Locate("mlir-translate")).Execute(translation)
 	translated.HasFailed then "mlir-translate failed: " + translated.error else ""
 Quote(path Text) Text

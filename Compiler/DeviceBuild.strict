@@ -11,6 +11,15 @@ constant Attending = List(Text) + "Attention"
 constant Without = List(Text)
 constant Doubled = "obj/output/Doubled"
 constant Doubling = GpuEmit.Module(List(EmitFunction) + StepFacts.Doubling)
+constant oText = " -o "
+constant amdBc = ".amd.bc"
+constant hsacoExtension = ".hsaco"
+constant hostExtension = ".host"
+constant ptxExtension = ".ptx"
+constant gpuKernelsFailed = "GPU kernels failed: "
+constant runtimeExtension = ".runtime"
+constant sm75 = "sm_75"
+constant closeBrace = "\n}"
 Ptx(base Text, isTiling = false, kept = "") Texts
 	Missing.Ptx("obj/output/missing").First.StartsWith("mlir-opt failed")
 	DeviceBuild(Toolchain(Platform.MacOS, ".")).Ptx("obj/output/missing").First.StartsWith("mlir-opt failed")
@@ -19,32 +28,32 @@ Ptx(base Text, isTiling = false, kept = "") Texts
 		return List(Text) + (lowered is "" then MetalBuild(tools).Source(base) else lowered)
 	if lowered is not ""
 		return List(Text) + lowered
-	compiled = Compile(base, isTiling then ("sm_80", "sm_75") else List(Text) + "sm_75")
+	compiled = Compile(base, isTiling then ("sm_80", sm75) else List(Text) + sm75)
 	compiled.Last.StartsWith("//") then compiled else List(Text) + compiled.Last
 Compile(base Text, targets Texts) Texts
-	Missing.Compile("obj/output/missing", List(Text) + "sm_75").First.StartsWith("clang failed")
-	Missing.Compile("obj/output/missing", ("sm_80", "sm_75")).Length is 2
+	Missing.Compile("obj/output/missing", List(Text) + sm75).First.StartsWith("clang failed")
+	Missing.Compile("obj/output/missing", ("sm_80", sm75)).Length is 2
 	mutable arguments = List(Mutable(Text))
 	for targets
-		output = tools.Quote(base + "." + value + ".ptx")
-		arguments.Add(Nvptx + value + " " + tools.Quote(base + ".gpu.ll") + " -o " + output)
+		output = tools.Quote(base + "." + value + ptxExtension)
+		arguments.Add(Nvptx + value + " " + tools.Quote(base + ".gpu.ll") + oText + output)
 	phase = "GPU PTX " + Path(base).FileName.text + " (" + Text.Combine(targets, ", ") + ")"
 	for ToolRunner(tools.Locate("clang")).ExecuteAll(arguments, phase)
-		output = base + "." + targets(index) + ".ptx"
+		output = base + "." + targets(index) + ptxExtension
 		value.HasFailed then "clang failed: " + value.error else Text.Combine(File(output).ReadLines, "\n")
 Combine(device Text, runtimes Texts, target = "Nvidia") Text
 	Local.Combine("module {\n}", Without).IndexOf("@strict_device_element(") > 0
 	Local.Combine("module {\n}", Without).IndexOf("@strict_device_tokens(") is -1
-	Local.Combine("module {\n" + TokenRows.Marker + "\n}", Without).IndexOf("@strict_device_tokens(") > 0
+	Local.Combine("module {\n" + TokenRows.Marker + closeBrace, Without).IndexOf("@strict_device_tokens(") > 0
 	Local.Combine("module {\n}", Attending).IndexOf("@strict_device_attention(") > 0
 	Local.Combine("module {\n}", Attending).IndexOf("@strict_gpu_run(") is -1
 	Local.Combine("module {\n}", Without).IndexOf("%widthRow = arith.minui %at, %count : i64") > 0
 	batched = device.IndexOf(TokenRows.Marker) >= 0 then List(Text) + "Tokens" else List(Text)
-	device.Substring(0, device.Length - 1) + (Runtime(("Device", target) + batched + runtimes) + "\n}")
+	device.Substring(0, device.Length - 1) + (Runtime(("Device", target) + batched + runtimes) + closeBrace)
 Amd(device Text, runtimes Texts) Text
 	Local.Amd("module {\n}", Without).IndexOf("llvm.amdgcn.workitem.id.x") > 0
 	Local.Amd("module {\n}", Without).IndexOf("nvvm.kernel") is -1
-	Local.Amd("module {\n" + TokenRows.Marker + "\n}", Attending).IndexOf("{rocdl.kernel, nvvm.maxntid") > 0
+	Local.Amd("module {\n" + TokenRows.Marker + closeBrace, Attending).IndexOf("{rocdl.kernel, nvvm.maxntid") > 0
 	Local.Amd("module {\n}", Attending).IndexOf("llvm.nvvm.") is -1
 	combined = Combine(device, runtimes, "Amd")
 	combined.Replace("{nvvm.kernel", "{rocdl.kernel").Replace("nvptx64-nvidia-cuda", "amdgcn-amd-amdhsa")
@@ -64,14 +73,14 @@ Build(base Text, device Text, runtimes Texts) Texts
 Share(base Text, device Text, runtimes Texts, isTiling Boolean) Texts
 	Local.Share(Doubled, Doubling, Without, false).First.IndexOf(" .entry strict_device_quantize(") > 0
 	Local.Share(Doubled, Doubling, Without, false).First.IndexOf("Rows_Doubled") is -1
-	header = device.Substring(0, device.IndexOf("\n  ") + 1) + (isTiling then TokenRows.Marker + "\n}" else "}")
-	PtxCache(base + ".runtime").Share(Combine(header, runtimes), isTiling, DeviceBuild(tools, isShipped))
+	header = device.Substring(0, device.IndexOf("\n  ") + 1) + (isTiling then TokenRows.Marker + closeBrace else "}")
+	PtxCache(base + runtimeExtension).Share(Combine(header, runtimes), isTiling, DeviceBuild(tools, isShipped))
 Hsaco(base Text, device Text, runtimes Texts) Text
 	DeviceBuild(Toolchain(Platform.MacOS, ".")).Hsaco(Kernels, "module {\n}", List(Text)) is ""
-	File(Kernels + ".hsaco").Exists is false
+	File(Kernels + hsacoExtension).Exists is false
 	targets = Targets
 	if targets.Length is 0
-		File(base + ".hsaco").Delete
+		File(base + hsacoExtension).Delete
 		return ""
 	File(base + ".amd.mlir").Write(Amd(device, runtimes))
 	AmdCompile(base, targets)
@@ -91,7 +100,7 @@ AmdCompile(base Text, targets Texts) Text
 	lowered = tools.Lower(base + ".amd")
 	if lowered is not ""
 		return lowered
-	arguments = amdgcn + " " + tools.Quote(base + ".amd.ll") + " -o " + tools.Quote(base + ".amd.bc")
+	arguments = amdgcn + " " + tools.Quote(base + ".amd.ll") + oText + tools.Quote(base + amdBc)
 	optimized = ToolRunner(tools.Locate("opt")).Execute(arguments)
 	if optimized.HasFailed
 		return "opt failed: " + optimized.error
@@ -106,25 +115,25 @@ Failures(base Text, targets Texts) Texts
 AmdTarget(base Text, target Text) Text
 	Missing.AmdTarget("obj/output/missing", "gfx803").StartsWith("llc failed")
 	object = base + "." + target + ".o"
-	arguments = amdgcn + codeObject + target + " " + tools.Quote(base + ".amd.bc") + " -o " + tools.Quote(object)
+	arguments = amdgcn + codeObject + target + " " + tools.Quote(base + amdBc) + oText + tools.Quote(object)
 	compiled = ToolRunner(tools.Locate("llc")).Execute(arguments)
 	if compiled.HasFailed
 		return "llc failed: " + compiled.error
-	linking = "-shared " + tools.Quote(object) + " -o " + tools.Quote(base + "." + target)
+	linking = "-shared " + tools.Quote(object) + oText + tools.Quote(base + "." + target)
 	linked = ToolRunner(tools.Locate("ld.lld")).Execute(linking)
 	File(object).Delete
 	linked.HasFailed then "ld.lld failed: " + linked.error else ""
 Bundle(base Text, targets Texts) Text
 	Missing.Bundle("obj/output/missing", "gfx803").StartsWith("clang-offload-bundler failed")
-	File(base + ".host").Write("")
+	File(base + hostExtension).Write("")
 	triples = "-type=o -targets=host-x86_64-unknown-linux-gnu," + Text.Combine(BundleTargets(targets, amdTriple, ""), ",")
 	objects = Text.Combine(BundleTargets(targets, " -input=\"" + base + ".", "\""), "")
-	inputs = " -input=" + tools.Quote(base + ".host") + objects
-	output = " -output=" + tools.Quote(base + ".hsaco")
+	inputs = " -input=" + tools.Quote(base + hostExtension) + objects
+	output = " -output=" + tools.Quote(base + hsacoExtension)
 	bundled = ToolRunner(tools.Locate("clang-offload-bundler")).Execute(triples + inputs + output)
 	for targets
 		File(base + "." + value).Delete
-	File(base + ".host").Delete
+	File(base + hostExtension).Delete
 	bundled.HasFailed then "clang-offload-bundler failed: " + bundled.error else ""
 BundleTargets(targets Texts, prefix Text, suffix Text) Texts
 	Local.BundleTargets(("gfx803", "gfx1100"), "-", "").Last is "-gfx1100"
@@ -141,24 +150,24 @@ Runtime(names Texts) Text
 	combined
 Emb(host Text, ptx Texts, base Text) Text
 	Missing.Emb("module {\n}", List(Text) + "// a", Kernels).EndsWith("s\\001446433\\00\") : !llvm.array<21 x i8>\n}")
-	File(Kernels + ".ptx").ReadLines is ("// a")
+	File(Kernels + ptxExtension).ReadLines is ("// a")
 	Missing.Emb("module {\n}", List(Text) + "clang failed: x", Kernels) is "GPU kernels failed: clang failed: x"
 	Missing.Emb("module {\n}", List(Text), "obj/output/N").EndsWith(":N\\000\\00\") : !llvm.array<9 x i8>\n}")
 	if ptx.Length is 0
 		return Reference(host, base, "")
 	if ptx.First.StartsWith("//") is false
-		return "GPU kernels failed: " + ptx.First
-	ending = tools.platform is Platform.MacOS then ".metal" else ".ptx"
+		return gpuKernelsFailed + ptx.First
+	ending = tools.platform is Platform.MacOS then ".metal" else ptxExtension
 	written = PtxCache(base).IsWritten(ptx, ending) or PtxCache(base).HasWritten(ptx, ending)
 	failure = written then CubinBuild(tools, isShipped).Fatbin(base) else "could not write " + base + ending
-	failure is "" then Reference(host, base, ptx.First) else "GPU kernels failed: " + failure
+	failure is "" then Reference(host, base, ptx.First) else gpuKernelsFailed + failure
 Reference(host Text, base Text, newer Text) Text
 	Missing.Reference("module {\n}", "A", "// a").EndsWith("hash:A\\001446433\\00\") : !llvm.array<15 x i8>\n}")
 	Missing.Reference("module {\n}", "A", "// abc").EndsWith("hash:A\\0026501\\00\") : !llvm.array<13 x i8>\n}")
 	PtxCache("obj/output/Shared.runtime").Remember("module {\n}", ("// b", "")) is ("// b", "")
 	Missing.Reference("module {\n}", "obj/output/Shared", "// a").IndexOf("hash:Shared\\007868034\\00") > 0
 	stem = Path(base).FileName.text
-	shared = File(base + ".runtime.ptx").Exists then PtxCache(base + ".runtime").Read(".ptx") else ""
+	shared = File(base + ".runtime.ptx").Exists then PtxCache(base + runtimeExtension).Read(ptxExtension) else ""
 	constant hashModulus = 9999991
 	hash = "" + (HashCode(newer + shared).number % hashModulus)
 	global = "\n  llvm.mlir.global internal constant @strict_gpu_ptx(\"hash:" + stem + "\\00" + hash + "\\00\")"

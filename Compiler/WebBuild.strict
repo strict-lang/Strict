@@ -11,6 +11,14 @@ constant Lowering = " -mllvm -combiner-global-alias-analysis=false -mllvm -enabl
 constant linkLowering = " -Wl,-mllvm,-combiner-global-alias-analysis=false -Wl,-mllvm,-enable-emscripten-sjlj -Wl,-mllvm,-disable-lsr"
 constant Thin = " -Wl,--lto-O2 -Wl,--thinlto-jobs=all" + linkLowering + " -Wl,--thinlto-cache-policy=" + Toolchain.LtoCachePolicy
 constant Sizes = ("malloc", "calloc", "realloc", "memcpy", "memset", "memcmp", "strlen", "strncmp", "strftime", "fread", "fwrite", "fseek", "ftell", "strtol", "snprintf")
+constant shadersJs = ".shaders.js"
+constant contentText = "/Content"
+constant preJs = " --pre-js "
+constant preJsText = ".pre.js"
+constant mlirExtension = ".mlir"
+constant webExtension = ".web"
+constant oText = " -o "
+constant htmlExtension = ".html"
 Link(base Text, executable Text) Text
 	Missing.Link("obj/output/missing", "missing.html").StartsWith("mlir-opt failed")
 	compiled = Compile(base)
@@ -22,8 +30,8 @@ Link(base Text, executable Text) Text
 	built = Path(executable).PathOnly.text
 	Release(base).Creat(built)
 	content = built is "" then folder else built
-	inputs = tools.PartObjects(base + ".web") + sources + Preload(content, base) + Script(base) + page + Runtime
-	output = " -o " + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
+	inputs = tools.PartObjects(base + webExtension) + sources + Preload(content, base) + Script(base) + page + Runtime
+	output = oText + tools.Quote(executable) + Options + Closure + ThinLink(base) + " -O1"
 	linked = ToolRunner(tools.Locate("emcc")).Execute(inputs + output)
 	linked.HasFailed then "emcc failed: " + linked.error else Optimize(executable)
 Closure Text
@@ -37,22 +45,22 @@ ThinLink(base Text) Text
 	Thin + " -Wl,--thinlto-cache-dir=" + tools.Quote(base + ".web.lto")
 Compile(base Text) Text
 	Missing.Compile("obj/output/missing").StartsWith("mlir-opt failed")
-	if File(base + ".mlir").Exists is false
+	if File(base + mlirExtension).Exists is false
 		return tools.Lower(base)
-	lowered = MlirParts(MlirSplit(File(base + ".mlir").ReadLines)).Laid.Lower(base + ".web", tools)
-	lowered is not "" then lowered else tools.PartsCompiled(base + ".web") then "" else "clang failed for " + base
+	lowered = MlirParts(MlirSplit(File(base + mlirExtension).ReadLines)).Laid.Lower(base + webExtension, tools)
+	lowered is not "" then lowered else tools.PartsCompiled(base + webExtension) then "" else "clang failed for " + base
 Optimize(executable Text) Text
 	Missing.Optimize("obj/output/missing.html").StartsWith("wasm-opt failed")
 	File("obj/output/Edited.html").Write("<head></head>") is not Error
 	Editing.Optimize("obj/output/Edited.html") is "Built obj/output/Edited.html"
 	if tools.isEdited
 		return Icone(executable)
-	wasm = tools.Quote(executable.Replace(".html", ".wasm"))
-	optimized = ToolRunner(tools.Locate("wasm-opt")).Execute(wasm + Toolchain.Optimization + Passes + " -o " + wasm)
+	wasm = tools.Quote(executable.Replace(htmlExtension, ".wasm"))
+	optimized = ToolRunner(tools.Locate("wasm-opt")).Execute(wasm + Toolchain.Optimization + Passes + oText + wasm)
 	optimized.HasFailed then "wasm-opt failed: " + optimized.error else Icone(executable)
 Icone(executable Text) Text
 	page = Text.Combine(File(executable).ReadLines, "\n")
-	source = executable.Replace("/Release/Web/", "/obj/").Replace(".html", "")
+	source = executable.Replace("/Release/Web/", "/obj/").Replace(htmlExtension, "")
 	own = Release(source).Icon is not TypeSource.Root + "/Strict.ico"
 	File(executable).Write(Favicons(page, own then "favicon.ico" else "https://strict-lang.org/img/favicon.ico"))
 	"Built " + executable
@@ -91,7 +99,7 @@ BuildShaders(program Text, base Text, isWritten Boolean) Text
 		return program
 	start = marker + WgslShader.Marker.Length + 2
 	if isWritten
-		File(base + ".shaders.js").Write(program.Substring(start, program.Length - start))
+		File(base + shadersJs).Write(program.Substring(start, program.Length - start))
 	program.Substring(0, marker)
 Shell(base Text) Text
 	Missing.Shell("obj/output/missing") is "C:/s/Compiler/WebShell.html"
@@ -100,10 +108,10 @@ Shell(base Text) Text
 Runtime Text
 	Missing.Runtime is " --js-library \"C:/s/Compiler/WebRuntime.js\" --pre-js \"C:/s/Compiler/NativeRuntimeWgsl.js\""
 	library = " --js-library " + tools.Quote(tools.root + "/Compiler/WebRuntime.js")
-	library + " --pre-js " + tools.Quote(tools.root + "/Compiler/NativeRuntimeWgsl.js")
+	library + preJs + tools.Quote(tools.root + "/Compiler/NativeRuntimeWgsl.js")
 Script(base Text) Text
 	Missing.Script("obj/output/missing") is ""
-	File(base + ".shaders.js").Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
+	File(base + shadersJs).Exists then " --pre-js \"" + base + ".shaders.js\"" else ""
 Preload(folder Text, base Text) Text
 	Missing.Preload("obj/output/missing", "obj/output/missing") is ""
 	Directory.Create("obj/output/WebPreload/Content") is not Error
@@ -115,12 +123,12 @@ Preload(folder Text, base Text) Text
 	Missing.Preload("obj/output/WebFresh/Release/Web", "obj/output/WebFresh/App").EndsWith("WebFresh/App.pre.js\"")
 	File("obj/output/WebFresh/App.pre.js").ReadText is "Module['strictContentFiles'] = [\"Content/b.txt\"];"
 	if folder is not Release(base).Parent
-		Release(base).Mirror(folder + "/Content")
-	files = ContentFiles(folder + "/Content", "Content")
+		Release(base).Mirror(folder + contentText)
+	files = ContentFiles(folder + contentText, "Content")
 	if files.Length is 0
 		return ""
-	File(base + ".pre.js").Write("Module['strictContentFiles'] = [" + Text.Combine(files, ",") + "];")
-	" --pre-js " + tools.Quote(base + ".pre.js")
+	File(base + preJsText).Write("Module['strictContentFiles'] = [" + Text.Combine(files, ",") + "];")
+	preJs + tools.Quote(base + preJsText)
 ContentFiles(folder Text, prefix Text) Texts
 	Missing.ContentFiles("obj/output/missing", "Content").Length is 0
 	if Directory.Exists(folder) is false

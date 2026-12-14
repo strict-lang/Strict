@@ -7,8 +7,13 @@ constant Unchanged = "obj/output/Unchanged"
 constant daemonCommands = ("coordinator", "serve", "linked", "status", "stop")
 constant infoCommands = ("help", "--help", "version", "--version")
 constant BuildOptions = ("", "windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full", "strict")
+constant check = "check"
+constant test = "test"
+constant strictFiles = "*.strict"
+constant objFolder = "/obj"
+constant build = "build"
 Rebuilt(arguments Texts) Number slow
-	SelfBuild("obj/output/Missing", "Missing.exe").Rebuilt(List(Text) + "test") is Current
+	SelfBuild("obj/output/Missing", "Missing.exe").Rebuilt(List(Text) + test) is Current
 	SelfBuild(".", "strict.exe").Rebuilt(List(Text) + "stop") is Current
 	if IsStale(arguments) is false
 		return Current
@@ -31,7 +36,7 @@ IsBuilt(arguments Texts) Boolean slow
 		return false
 	home = Directory.Current
 	Directory.Change(root)
-	current = IsStale(arguments) is false or IsUnchanged(".") or NativeCache("build", (Command.Entry, ".")).IsCurrent
+	current = IsStale(arguments) is false or IsUnchanged(".") or NativeCache(build, (Command.Entry, ".")).IsCurrent
 	built = current then File(TargetExecutable).Modified > exeBefore else IsCoreRebuilt
 	Mark
 	Directory.Change(home)
@@ -39,7 +44,7 @@ IsBuilt(arguments Texts) Boolean slow
 IsUnchanged(inputs Text) Boolean slow
 	SelfBuild("obj/output/Missing", "strict.exe").IsUnchanged(".") is false
 	Directory.Create(Unchanged) is not Error
-	Directory.Create(Unchanged + "/obj") is not Error
+	Directory.Create(Unchanged + objFolder) is not Error
 	File(Unchanged + "/strict.exe").Write("x") is not Error
 	File(Unchanged + "/obj/Strict.inputs").Write("0\n" + File(Unchanged + "/strict.exe").Modified) is not Error
 	SelfBuild(Unchanged, "strict.exe").IsUnchanged(Unchanged)
@@ -59,24 +64,24 @@ IsRebuilt(code Number) Boolean
 IsLocked Boolean slow
 	SelfBuild("obj/output", "s").IsLocked and SelfBuild("obj/output", "s").IsLocked is false
 	SelfBuild("obj/output", "s").IsUnlocked
-	if Directory.Exists(root + "/obj") is false
-		Directory.Create(root + "/obj")
+	if Directory.Exists(root + objFolder) is false
+		Directory.Create(root + objFolder)
 	File(root + buildLock).IsLocked
 IsUnlocked Boolean
 	SelfBuild("obj/output", "s").IsLocked and SelfBuild("obj/output", "s").IsUnlocked
 	File(root + buildLock).Delete
 	File(root + buildLock).Exists is false
 Mark
-	Directory.Create(root + "/obj")
+	Directory.Create(root + objFolder)
 	File(root + CheckedFile).Write("checked")
 IsTold(arguments Texts) Boolean
-	SelfBuild(".", "strict.exe").IsTold(("build", "Strict.strict"))
+	SelfBuild(".", "strict.exe").IsTold((build, "Strict.strict"))
 	SelfBuild(".", "strict.exe").IsTold(("run", "a.strict")) is false
 	SelfBuild(".", "strict.exe").IsTold(List(Text)) is false
 	SelfBuild(".", "strict.exe").IsTold(("-c", "logger.Log(1)")) is false
-	arguments.Length > 0 and arguments.First is in ("build", "test", "check")
+	arguments.Length > 0 and arguments.First is in (build, test, check)
 IsStale(arguments Texts) Boolean
-	SelfBuild("obj/output/Missing", "strict.exe").IsStale(List(Text) + "test") is false
+	SelfBuild("obj/output/Missing", "strict.exe").IsStale(List(Text) + test) is false
 	if File(root + "/" + Command.Entry).Exists is false or IsSkipped(arguments)
 		return false
 	exeTime = File(TargetExecutable).Modified
@@ -95,13 +100,13 @@ IsGitNewer(stamp Number) Boolean
 	parsed = result.HasSucceeded then result.Output.Trim to Number else 0
 	parsed is not Error and parsed > stamp
 IsSkipped(arguments Texts) Boolean
-	SelfBuild(".", "strict.exe").IsSkipped(("build", "Strict.strict"))
-	SelfBuild(".", "strict.exe").IsSkipped(("build", "."))
-	SelfBuild(".", "strict.exe").IsSkipped(("build", "Examples/Sum.strict")) is false
-	SelfBuild(".", "strict.stage1.exe").IsSkipped(("build", "Examples/Sum.strict"))
-	SelfBuild(".", "strict.alloc.exe").IsSkipped(("test", "List.strict"))
-	SelfBuild(".", "obj/output/strict.exe").IsSkipped(("build", "Examples/Sum.strict"))
-	SelfBuild("obj/output", "strict.exe").IsSkipped(("test", "a.strict"))
+	SelfBuild(".", "strict.exe").IsSkipped((build, "Strict.strict"))
+	SelfBuild(".", "strict.exe").IsSkipped((build, "."))
+	SelfBuild(".", "strict.exe").IsSkipped((build, "Examples/Sum.strict")) is false
+	SelfBuild(".", "strict.stage1.exe").IsSkipped((build, "Examples/Sum.strict"))
+	SelfBuild(".", "strict.alloc.exe").IsSkipped((test, "List.strict"))
+	SelfBuild(".", "obj/output/strict.exe").IsSkipped((build, "Examples/Sum.strict"))
+	SelfBuild("obj/output", "strict.exe").IsSkipped((test, "a.strict"))
 	if HoldCheck(root).IsInstalled(executable) is false
 		return true
 	target = SelfTarget(SelfBuild(root, executable))
@@ -110,14 +115,14 @@ IsSkipped(arguments Texts) Boolean
 	command = arguments.Length > 0 then arguments(0) else ""
 	command is in daemonCommands or command is in infoCommands or target.IsSelfBuild(arguments)
 IsSourceScanNeeded(arguments Texts) Boolean
-	SelfBuild(".", "strict.exe").IsSourceScanNeeded(("test", "Bytecode/Linking/SourceFiles.strict")) is false
+	SelfBuild(".", "strict.exe").IsSourceScanNeeded((test, "Bytecode/Linking/SourceFiles.strict")) is false
 	SelfBuild(".", "strict.exe").IsSourceScanNeeded(List(Text) + "Examples/Sum.strict")
 	if root is not "." and Directory.Current.Replace("\\", "/").Lower is not root.Replace("\\", "/").Lower
 		return true
 	command = arguments.Length > 0 then arguments(0) else ""
-	if command is in ("check", "format", "suggest")
+	if command is in (check, "format", "suggest")
 		return false
-	if command is not "test"
+	if command is not test
 		return true
 	IsCoreTarget(arguments.Length > 1 then arguments(1).Replace("\\", "/") else "") is false
 IsCoreTarget(target Text) Boolean
@@ -132,10 +137,10 @@ IsCoreTarget(target Text) Boolean
 NewestSource Number
 	SelfBuild("obj/output/Missing", "strict.exe").NewestSource is 0
 	SelfBuild(".", "strict.exe").NewestSource >= File("Compiler/SelfBuild.strict").Modified
-	mutable newest = File(root + "/" + Command.Entry).Modified.Maximum(Directory.Newest(root, "*.strict"))
+	mutable newest = File(root + "/" + Command.Entry).Modified.Maximum(Directory.Newest(root, strictFiles))
 	newest = newest.Maximum(Directory.Newest(root + "/Compiler", "*.mlir"))
 	for CodegenStamp.CoreFolders + CodegenStamp.ExtraFolders
-		newest = newest.Maximum(Directory.Newest(root + "/" + value, "*.strict"))
+		newest = newest.Maximum(Directory.Newest(root + "/" + value, strictFiles))
 	newest
 Quote(arguments Texts) Text
 	SelfBuild(".", "strict.exe").Quote(("a b", "c\"d")) is "\"a b\" \"c\\\"d\""

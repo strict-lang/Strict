@@ -4,22 +4,30 @@ constant Adding = NativeCache("build", ("Examples/NativeAdd/NativeAdd.strict", "
 constant Packing = NativeCache("build", (ContentBuilder.Packed + "/QuillContentBuild.strict", "."))
 constant wgsl = "/Compiler/NativeRuntimeWgsl.js"
 constant Script = "/Compiler/WebRuntime.js"
+constant strictFiles = "*.strict"
+constant slashStarStar = "/**"
+constant build = "build"
+constant webText = "web"
+constant htmlExtension = ".html"
+constant content = "/Content/**"
+constant test = "test"
+constant strictStage = "STRICT_STAGE"
 IsEnabled Boolean
-	NativeCache("test", ("Math", ".", "native")).IsEnabled
-	NativeCache("test", ("Math/Vector2.strict", ".", "native")).IsEnabled
-	NativeCache("test", ("Math/Vector2.strict", ".", "Length")).IsEnabled is false
-	NativeCache("build", ("Examples/Sum.strict", ".", "fast")).IsEnabled
-	NativeCache("build", ("Examples/Sum.strict", ".", "web", "edit")).IsEnabled
+	NativeCache(test, ("Math", ".", "native")).IsEnabled
+	NativeCache(test, ("Math/Vector2.strict", ".", "native")).IsEnabled
+	NativeCache(test, ("Math/Vector2.strict", ".", "Length")).IsEnabled is false
+	NativeCache(build, ("Examples/Sum.strict", ".", "fast")).IsEnabled
+	NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit")).IsEnabled
 	if rest.Length < 2
 		return false
 	isSource = Directory.Exists(rest(0)) or File(rest(0)).Exists and File(rest(0)).Modified is not 0
-	if isSource is false or command is "test" and TestRequest(rest).Selection is not in ("", "*")
+	if isSource is false or command is test and TestRequest(rest).Selection is not in ("", "*")
 		return false
-	(NativeCompiler.Options(rest) - "native" - "unit" - "fast" - "edit" - "windows" - "linux" - "web").Length is 0
+	(NativeCompiler.Options(rest) - "native" - "unit" - "fast" - "edit" - "windows" - "linux" - webText).Length is 0
 CacheFile Text
-	NativeCache("test", ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
-	NativeCache("build", ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
-	NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))) + ".nativecache"
+	NativeCache(test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
+	NativeCache(build, ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
+	NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))) + ".nativecache"
 Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS")) Text
 	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
 	Adding.Key("0") is not Adding.Key("all")
@@ -27,11 +35,11 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	Adding.Key.IndexOf(Directory.Current) < 0
 	"4\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
-	NativeCache("build", ("Examples/Sum.strict", ".", "web")).Output is "./Examples/Release/Web/Sum.html"
-	program = command is "build" and NativeBuild.IsProgram(rest(0))
+	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
+	program = command is build and NativeBuild.IsProgram(rest(0))
 	base = NativeBuild.Output(rest(0), program)
-	if "web" is in NativeCompiler.Options(rest)
-		return Release(base).Parent + "/Release/Web/" + Path(base).FileName.text + ".html"
+	if webText is in NativeCompiler.Options(rest)
+		return Release(base).Parent + "/Release/Web/" + Path(base).FileName.text + htmlExtension
 	Toolchain(Platform.Current, rest(1)).Executable(base)
 Stamp(path Text) Text
 	NativeCache.Stamp("obj/output/missing") is "unknown"
@@ -44,45 +52,45 @@ Message Text
 	executable = Output
 	changed = " (last changed " + Stamp(source) + ")"
 	built = " (last build " + Stamp(executable) + ")"
-	prefix = command is "test" then "Tests up to date: " else "Up to date: "
+	prefix = command is test then "Tests up to date: " else "Up to date: "
 	prefix + source + changed + " < " + Path(executable).FileName.text + built
 IsCurrent Boolean
-	if Intermediates.Stage(Process.Variable("STRICT_STAGE")) is not "" or IsEnabled is false
+	if Intermediates.Stage(Process.Variable(strictStage)) is not "" or IsEnabled is false
 		return false
 	if File(CacheFile).Exists is false or File(Output).Exists is false
 		return false
 	lines = File(CacheFile).ReadLines
 	lines.Length > 1 and lines.Length % 2 is 1 and lines.First is Key and Matches(lines.Slice(1, lines.Length - 1))
 Matches(lines Texts) Boolean
-	NativeCache("build", ("A.strict", "C:/s")).Matches(("C:/s/strict.exe", "1")) is false
+	NativeCache(build, ("A.strict", "C:/s")).Matches(("C:/s/strict.exe", "1")) is false
 	for Range(0, lines.Length / 2)
 		position = value * 2
 		if Value(lines(position)) is not lines(position + 1)
 			return false
 	true
 Save(inputs Texts)
-	if IsEnabled and Intermediates.Stage(Process.Variable("STRICT_STAGE")) is "" and Matches(inputs)
+	if IsEnabled and Intermediates.Stage(Process.Variable(strictStage)) is "" and Matches(inputs)
 		Write(Text.Combine((List(Text) + Key) + inputs + Snapshot(Outputs.Unique), "\n"))
 Inputs(sources Texts) Texts
-	"./Content/**" is not in NativeCache("test", ("Math", ".", "native")).Inputs(List(Text))
-	"./Examples/Content/**" is in NativeCache("build", ("Examples/Sum.strict", ".")).Inputs(List(Text))
+	"./Content/**" is not in NativeCache(test, ("Math", ".", "native")).Inputs(List(Text))
+	"./Examples/Content/**" is in NativeCache(build, ("Examples/Sum.strict", ".")).Inputs(List(Text))
 	"./obj/output/Packed/Content/**" is not in Packing.Inputs(List(Text))
 	source = FileCompiler.Normalize(rest(0))
 	runtimes = Directory.Files(rest(1) + "/Compiler", "NativeRuntime*.mlir")
 	tools = List(Text) + (rest(1) + "/strict" + Toolchain(Platform.Current, rest(1)).Extension)
 	web = WebBuild(Toolchain(Platform.Current, rest(1), isWeb = true))
-	shell = web.Shell(NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0))))
+	shell = web.Shell(NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))))
 	extra = shell.EndsWith(".shell.html") then List(Text) + shell else List(Text)
-	webInputs = "web" is in NativeCompiler.Options(rest) then (rest(1) + wgsl, rest(1) + Script, shell) else extra
+	webInputs = webText is in NativeCompiler.Options(rest) then (rest(1) + wgsl, rest(1) + Script, shell) else extra
 	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
-	isPlain = command is "test" or source.EndsWith(ContentBuilder.Ending)
-	isPlain then inputs else inputs + (Path(source).PathOnly.text + "/Content/**")
+	isPlain = command is test or source.EndsWith(ContentBuilder.Ending)
+	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)
 Files Texts slow
 	"./Examples/NativeAdd/Adder.strict" is in Adding.Files
 	"./Examples/NativeAdd/native/Adder.c" is in Adding.Inputs(Adding.Files)
 	SourceFiles(rest(1)).Of(FileCompiler.Normalize(rest(0)))
 Folders(sources Texts) Texts
-	NativeCache("build", ("Math/Vector3.strict", ".")).Folders(("a/b.strict", "a/c.strict", "d/e.strict")) is ("a", "d")
+	NativeCache(build, ("Math/Vector3.strict", ".")).Folders(("a/b.strict", "a/c.strict", "d/e.strict")) is ("a", "d")
 	mutable folders = List(Text)
 	for sources
 		folders = folders + Path(value).PathOnly.text
@@ -105,27 +113,27 @@ Snapshot(paths Texts) Texts
 		lines = lines + value + Value(value)
 	lines
 Value(path Text) Text
-	NativeCache("build", ("Math/Vector3.strict", ".")).Value("Math/**") is "" + Directory.ReadModified("Math")
-	NativeCache("build", ("Math/Vector3.strict", ".")).Value("Math/") is ""
-	listed = path is "*.strict" then NamedFiles.Project(List(Text) + rest(0)).files.Sorted else BuildOutput.Packages(path)
-	if path is "*.strict" or path.EndsWith("/")
+	NativeCache(build, ("Math/Vector3.strict", ".")).Value("Math/**") is "" + Directory.ReadModified("Math")
+	NativeCache(build, ("Math/Vector3.strict", ".")).Value("Math/") is ""
+	listed = path is strictFiles then NamedFiles.Project(List(Text) + rest(0)).files.Sorted else BuildOutput.Packages(path)
+	if path is strictFiles or path.EndsWith("/")
 		return Text.Combine(listed, "\t")
 	if path.EndsWith("/*") is false
-		target = path.EndsWith("/**") then path.Replace("/**", "") else path
+		target = path.EndsWith(slashStarStar) then path.Replace(slashStarStar, "") else path
 		return "" + (target is path then BinarySources.Track(target) else Directory.ReadModified(target))
 	folder = path.Substring(0, path.Length - 2)
 	mutable files = List(Text)
-	for ("*.strict", "*.c", "*.h", "*.m", "*.flags", "*.ico")
+	for (strictFiles, "*.c", "*.h", "*.m", "*.flags", "*.ico")
 		files = files + Directory.Files(folder, value)
 	Text.Combine(files.Sorted, "\t")
 Outputs Texts
 	ContentBuilder.HasPacked and Packing.Outputs.Length is 1
-	base = NativeBuild.Output(rest(0), command is "build" and NativeBuild.IsProgram(rest(0)))
+	base = NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0)))
 	release = Release(base)
 	mutable files = List(Text) + Output
-	if "web" is in NativeCompiler.Options(rest)
+	if webText is in NativeCompiler.Options(rest)
 		for (".wasm", ".js")
-			sidecar = Output.Replace(".html", value)
+			sidecar = Output.Replace(htmlExtension, value)
 			if File(sidecar).Exists
 				files = files + sidecar
 	for Release.Sidecars
@@ -133,14 +141,14 @@ Outputs Texts
 			files = files + (base + value)
 	rest(0).EndsWith(ContentBuilder.Ending) then files else files + FindReleases(release.Parent)
 FindReleases(parent Text) Texts
-	NativeCache("build", ("Examples/Sum.strict", ".")).FindReleases("obj/output/Missing").Length is 2
-	NativeCache("build", ("Examples/Sum.strict", ".", "windows")).IsEnabled
-	NativeCache("build", ("Examples/Sum.strict", ".", "linux")).IsEnabled
-	NativeCache("build", ("Examples/Sum.strict", ".", "web")).IsEnabled
+	NativeCache(build, ("Examples/Sum.strict", ".")).FindReleases("obj/output/Missing").Length is 2
+	NativeCache(build, ("Examples/Sum.strict", ".", "windows")).IsEnabled
+	NativeCache(build, ("Examples/Sum.strict", ".", "linux")).IsEnabled
+	NativeCache(build, ("Examples/Sum.strict", ".", webText)).IsEnabled
 	mutable files = List(Text)
 	name = Path(Output).FileName.text
 	for (parent + "/Release", parent + "/Release/" + Platform.NameOf(Platform.Current))
-		files = files + (value + "/Content/**")
+		files = files + (value + content)
 		if File(value + "/" + name).Exists
 			files = files + (value + "/" + name)
 	linux = parent + "/Release/Linux/" + name.Replace(".exe", "")

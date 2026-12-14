@@ -19,6 +19,8 @@ constant slowBytes = 2e10
 constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
+constant dotDotSlash = "../"
+constant line = ":line "
 Judge(results List(ProcessResult)) Text slow
 	Missing.Judge(List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.Judge((ProcessResult(0, "", ""), ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
@@ -36,7 +38,7 @@ SiblingRefusal(prefetched = List(ProcessResult)) Text slow
 	cmds = prefetched.Length is 0 then SiblingCommands(repos, target) else List(Text)
 	for cmds.Length > 0 then Process.RunTools(Intermediates.Shell, cmds, siblingSeconds, repos) else prefetched
 		output = value.Output + value.error
-		issues = SiblingIssues("../" + repos(index), value.exitCode is 0 then List(Text) else IssuesOf(output))
+		issues = SiblingIssues(dotDotSlash + repos(index), value.exitCode is 0 then List(Text) else IssuesOf(output))
 		repo = repos(index)
 		isNew = issues.IsRefused(value.exitCode) and IsNewFailure(repo, output)
 		if isNew and Alone.Again(SiblingCommand(repo, target), repo, value, siblingSeconds).exitCode is not 0
@@ -45,7 +47,7 @@ SiblingRefusal(prefetched = List(ProcessResult)) Text slow
 ExistingSiblings Texts
 	"Missing" is not in Missing.ExistingSiblings
 	for Siblings
-		if Directory.Exists("../" + value) and Directory.Files("../" + value, "*.strict").Length > 0
+		if Directory.Exists(dotDotSlash + value) and Directory.Files(dotDotSlash + value, "*.strict").Length > 0
 			value
 SiblingCommands(repos Texts, runner Text) Texts
 	Missing.SiblingCommands(List(Text) + "Ben", "no.exe").Length is 1
@@ -66,7 +68,7 @@ IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
 	Missing.IssuesOf("Test passed: a in Go at A.strict:line 2 (1 ms)\n\tat Go in B.strict:line 3").Length is 0
 	for output.Lines
-		isPlaced = value.IndexOf(":line ") > 0 and value.Split(":line ").First.IndexOf(" ") < 0
+		isPlaced = value.IndexOf(line) > 0 and value.Split(line).First.IndexOf(" ") < 0
 		isFail = value.StartsWith("Test failed:") or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
 		if isPlaced or isFail
 			value

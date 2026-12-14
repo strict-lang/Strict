@@ -10,6 +10,11 @@ constant unwebbed = "a web object needs emcc (Tools/emsdk)"
 constant webbed = Adding.Compile(NativeSources.Adding.Files, Platform.Web, ".", "")
 constant webObject = "Examples/NativeAdd/native/Adder.web.o"
 constant AdderObject = "Examples/NativeAdd/native/Adder" + Platform.ObjectExtension(Platform.Current)
+constant clangText = "clang"
+constant oText = " -o \""
+constant builtText = "Built "
+constant builtNativecache = ".built.nativecache"
+constant lockExtension = ".lock"
 Build(platform Number, root Text) Text
 	Adding.Build(Platform.Current, ".").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
 	folder = sources.folders.First
@@ -20,8 +25,8 @@ Build(platform Number, root Text) Text
 	if previous is not ""
 		return previous
 	output = base + "." + RandomSuffixRange.Random.Floor + Platform.LibraryExtension(platform)
-	clang = Toolchain(platform, root).Locate("clang")
-	result = ToolRunner(clang).Execute(shared + sources.Arguments(platform, root) + " -o \"" + output + "\"")
+	clang = Toolchain(platform, root).Locate(clangText)
+	result = ToolRunner(clang).Execute(shared + sources.Arguments(platform, root) + oText + output + "\"")
 	Finish(result, output, library, shared)
 Build(folder Text) Text
 	Adding.Build("Examples/NativeAdd/native").StartsWith("Built Examples/NativeAdd/native/NativeAdd.")
@@ -38,7 +43,7 @@ Objects(files Texts, platform Number, root Text, options Text) Texts slow
 	compiled = Compile(missing, platform, root, options)
 	for previous
 		built = value is "" then compiled(missing.Index(files(index))) else value
-		built.StartsWith("Built ") then built.Substring(6) else built
+		built.StartsWith(builtText) then built.Substring(6) else built
 Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	Adding.Compile(List(Text) + "obj/output/No.c", Platform.Current, ".", "").First.StartsWith(noObject)
 	hasEmcc is false and Skipped.IsLogged(unwebbed) or webbed.First.EndsWith("/Adder.web.o")
@@ -50,7 +55,7 @@ Compile(files Texts, platform Number, root Text, options Text) Texts slow
 	host = isWeb or platform is not Platform.Windows then "" else WindowsLink.Target
 	flags = " -I\"" + root + "/Compiler\"" + (isWeb then WebBuild.Compiled else Toolchain.Optimized + host) + options
 	tools = Toolchain(isWeb then Platform.Current else platform, root, isWeb = isWeb)
-	for ToolRunner(tools.Locate(isWeb then "emcc" else "clang")).ExecuteAll(Commands(files, suffix, flags))
+	for ToolRunner(tools.Locate(isWeb then "emcc" else clangText)).ExecuteAll(Commands(files, suffix, flags))
 		Finish(value, Path(files(index)).RemoveExtension.text + suffix, Object(files(index), platform), options)
 Object(file Text, platform Number) Text
 	Adding.Object("a/b.c", Platform.Linux) is "a/b.linux.o"
@@ -58,17 +63,17 @@ Object(file Text, platform Number) Text
 Commands(files Texts, suffix Text, flags Text) Texts
 	Adding.Commands(List(Text) + "a/b.c", ".1.o", " -O2") is ("-c \"a/b.c\" -O2 -o \"a/b.1.o\"")
 	for files
-		"-c \"" + value + "\"" + flags + " -o \"" + Path(value).RemoveExtension.text + suffix + "\""
+		"-c \"" + value + "\"" + flags + oText + Path(value).RemoveExtension.text + suffix + "\""
 Wait(target Text, inputs Texts, options Text) Text slow
 	Adding.Wait("obj/output/Missing.dll", List(Text), "") is ""
 	started = Process.Elapsed
 	for as long as Process.Elapsed - started < Strict.BuildWait
 		if sources.IsCompiled(target, inputs, options)
-			return "Built " + target
-		recorded = Text.Combine(Fusion.Read(target + ".built.nativecache"), "\n")
-		if recorded.StartsWith("clang failed") and sources.IsCurrent(target + ".built.nativecache", inputs)
+			return builtText + target
+		recorded = Text.Combine(Fusion.Read(target + builtNativecache), "\n")
+		if recorded.StartsWith("clang failed") and sources.IsCurrent(target + builtNativecache, inputs)
 			return Locate(target, recorded)
-		if File(target + ".lock").IsLocked
+		if File(target + lockExtension).IsLocked
 			return ""
 		Process.Wait(0.1)
 	""
@@ -77,17 +82,17 @@ Finish(result ProcessResult, output Text, target Text, options Text) Text
 	Adding.Finish(ProcessResult(1, "", "no"), "obj/output/Cut.1.o", "obj/output/Cut.o", "") is Failing
 	File("obj/output/Cut.o.lock").Exists is false
 	failure = "clang failed for " + target + ": " + result.error
-	built = result.HasFailed then failure else "Built " + sources.Place(output, target)
-	File(target + ".built.nativecache").Write(built)
-	File(target + ".lock").Delete
-	if built is "Built " + target
+	built = result.HasFailed then failure else builtText + sources.Place(output, target)
+	File(target + builtNativecache).Write(built)
+	File(target + lockExtension).Delete
+	if built is builtText + target
 		File(target + ".nativecache").Write(options)
 	built
 Locate(target Text, recorded Text) Text
 	Adding.Locate("a/b.dll", "Built c/b.1.dll") is "Built a/b.1.dll"
 	Adding.Locate("b.dll", "Built c/b.dll") is "Built b.dll"
 	Adding.Locate("a/b.dll", "clang failed") is "clang failed"
-	if recorded.StartsWith("Built ") is false
+	if recorded.StartsWith(builtText) is false
 		return recorded
 	folder = Path(target).PathOnly.text
-	"Built " + (folder is "" then "" else folder + "/") + Path(recorded.Substring(6, recorded.Length - 6)).FileName.text
+	builtText + (folder is "" then "" else folder + "/") + Path(recorded.Substring(6, recorded.Length - 6)).FileName.text

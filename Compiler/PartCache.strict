@@ -5,6 +5,11 @@ constant Kept = "obj/output/PartKeep"
 constant Fresh = "obj/output/PartFresh/fresh-0"
 constant Limit = 800
 constant Program = "  func.func @Sum_Run() {\n"
+constant baseNames = "baseNames"
+constant slashSlash = "\n// "
+constant toolsPartCache = "/Tools/PartCache"
+constant keyExtension = ".key"
+constant ownedExtension = ".owned"
 Open(stamp Text) slow
 	Directory.Create("obj/output/PartOpen") is not Error
 	PartCache("obj/output/PartOpen").Open("one") is not Error
@@ -14,7 +19,7 @@ Open(stamp Text) slow
 	File("obj/output/PartOpen/Tools/PartCache/old.o").Exists is false
 	File("obj/output/PartOpen/Tools/PartCache/stamp").ReadText is "two"
 	PartCache("no/such").Open("x") is not Error
-	folder = root + "/Tools/PartCache"
+	folder = root + toolsPartCache
 	if Directory.Exists(root) is false
 		return
 	Directory.Create(root + "/Tools")
@@ -54,9 +59,9 @@ IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	PartCache("obj/output/PartRecall").IsRecalled("obj/output/PartRecall/hit", "stamp", "other") is false
 	Open(stamp)
 	located = Locate(stamp, key)
-	if File(located + ".o").Exists is false or File(located + ".key").ReadText is not key
+	if File(located + ".o").Exists is false or File(located + keyExtension).ReadText is not key
 		return false
-	IsCopied(located + ".o", part + ".o") is false then false else PtxCache(part).Save(".owned", key) is not Error
+	IsCopied(located + ".o", part + ".o") is false then false else PtxCache(part).Save(ownedExtension, key) is not Error
 Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
@@ -65,11 +70,11 @@ Keep(part Text, stamp Text, key Text) slow
 		return
 	Open(stamp)
 	located = Locate(stamp, key)
-	if File(located + ".key").Exists and File(located + ".key").ReadText is key and File(located + ".o").Exists
+	if File(located + keyExtension).Exists and File(located + keyExtension).ReadText is key and File(located + ".o").Exists
 		return
 	if IsCopied(part + ".o", located + ".o") is false
 		return
-	PtxCache(located).Save(".key", key)
+	PtxCache(located).Save(keyExtension, key)
 HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	Directory.Create("obj/output/PartPublish") is not Error
 	PartCache("obj/output/PartPublish").HasPublished("obj/output/PartPublish/none", Toolchain.OnWindows)
@@ -78,7 +83,7 @@ HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	Open(stamp)
 	for Toolchain.Parts
 		part = base + "-" + value
-		text = IsFresh(part, since) and File(part + ".owned").Exists then File(part + ".owned").ReadText else ""
+		text = IsFresh(part, since) and File(part + ownedExtension).Exists then File(part + ownedExtension).ReadText else ""
 		if text is not "" and IsShared(value, text, root)
 			Keep(part, stamp, text)
 	true
@@ -111,7 +116,7 @@ FindNames(folder Text) Texts
 	"List" is in PartCache(".").FindNames(".")
 	"TypeCodegen" is in PartCache(".").FindNames(".")
 	"Sum" is not in PartCache(".").FindNames(".")
-	cached = Memo.Texts(folder, "baseNames")
+	cached = Memo.Texts(folder, baseNames)
 	if cached.Length > 0
 		return cached
 	mutable found = List(Mutable(Text))
@@ -120,7 +125,7 @@ FindNames(folder Text) Texts
 		if Directory.Exists(sub)
 			for Directory.Files(sub, "*.strict")
 				found.Add(Path(value).FileName.text.Replace(".strict", ""))
-	found.Length is 0 then found else Memo.Keep(folder, "baseNames", found)
+	found.Length is 0 then found else Memo.Keep(folder, baseNames, found)
 IsDeclared(line Text) Boolean
 	PartCache(".").IsDeclared("  func.func @A() {")
 	PartCache(".").IsDeclared("  llvm.func @strict_new() {")
@@ -146,12 +151,12 @@ Prefix(base Text, cpu Text) Text
 	base + (cpu is "native" then "" else "." + cpu)
 Stamp(tools Toolchain) Text
 	PartCache(".").Stamp(Toolchain.OnWindows).IndexOf("mlir-translate") > 0
-	PartCache(".").Stamp(Toolchain.OnWindows).StartsWith("\n// ")
+	PartCache(".").Stamp(Toolchain.OnWindows).StartsWith(slashSlash)
 	mutable stamp = ""
 	for ("clang", "mlir-opt", "mlir-translate")
 		path = Process.Find(tools.Locate(value)).executable
-		stamp = stamp + "\n// " + path + " " + File(path).Modified
-	stamp + (tools.platform is Platform.MacOS then "\n// " + File(Process.Current.executable).Modified else "")
+		stamp = stamp + slashSlash + path + " " + File(path).Modified
+	stamp + (tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else "")
 Trim(limit Number) slow
 	Directory.Create("obj/output/PartTrim") is not Error
 	Directory.Create("obj/output/PartTrim/Tools") is not Error
@@ -162,6 +167,6 @@ Trim(limit Number) slow
 	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists
 	PartCache("obj/output/PartTrim").Trim(1) is not Error
 	File("obj/output/PartTrim/Tools/PartCache/a.o").Exists is false
-	folder = root + "/Tools/PartCache"
+	folder = root + toolsPartCache
 	if Directory.Exists(folder) and Directory.Files(folder, "*.o").Length > limit
 		Directory.Delete(folder)

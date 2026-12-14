@@ -4,12 +4,15 @@ has ends Numbers = List(Number)
 has shared Texts = List(Text)
 constant Sample = MlirScan(MlirSplit.Sample).Run
 constant Helped = MlirScan(MlirParts.Helped.split)
+constant funcFunc = "  func.func "
+constant llvmFunc = "  llvm.func "
+constant closeBrace = "  }"
 Run MlirScan
 	Sample.starts is (3, 7) and Sample.ends is (6, 9) and Sample.shared.Length is 2
 	mutable bounds = List(Mutable(Number))
 	mutable common = List(Mutable(Text))
 	for split.lines
-		if bounds.Length % 2 is 1 and value is "  }"
+		if bounds.Length % 2 is 1 and value is closeBrace
 			bounds.Add(index)
 		else if bounds.Length % 2 is 0 and IsStart(value)
 			bounds.Add(index)
@@ -22,14 +25,14 @@ Evens(bounds Numbers, offset Number) Numbers
 		bounds(value * 2 + offset)
 IsStart(line Text) Boolean
 	Sample.IsStart("  func.func @A() {") and Sample.IsStart("  llvm.func @a() {")
-	Sample.IsStart("  func.func @A()") is false and Sample.IsStart("  }") is false
-	line.EndsWith("{") and (line.StartsWith("  func.func ") or line.StartsWith("  llvm.func "))
+	Sample.IsStart("  func.func @A()") is false and Sample.IsStart(closeBrace) is false
+	line.EndsWith("{") and (line.StartsWith(funcFunc) or line.StartsWith(llvmFunc))
 IsShared(line Text) Boolean
 	Sample.IsShared("  llvm.mlir.global @t(0) : f64") and Sample.IsShared("  llvm.func @p()")
 	Sample.IsShared("  func.func @A() {") is false
 	if line.StartsWith(MlirSplit.Visible) or line.StartsWith(MlirSplit.LinkerOptions)
 		return true
-	(line.StartsWith("  llvm.func ") or line.StartsWith("  func.func ")) and line.EndsWith("{") is false
+	(line.StartsWith(llvmFunc) or line.StartsWith(funcFunc)) and line.EndsWith("{") is false
 EndMap Dictionary(Number, Number)
 	Sample.EndMap(3) is 6 and Sample.EndMap(7) is 9
 	mutable map = Dictionary(Number, Number)
@@ -62,7 +65,7 @@ BucketList List(Mutable(Texts))
 	for Range(0, Toolchain.Parts)
 		List(Text)
 Symbols(line Text) Texts
-	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols("  }").Length is 0
+	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols(closeBrace).Length is 0
 	mutable at = line.IndexOf("@")
 	if at < 0
 		return List(Text)
@@ -81,7 +84,7 @@ Callees(entries Numbers, limits Numbers, item Number) Texts
 	parts = MlirParts(split)
 	for Range(entries(item) + 1, limits.Length is entries.Length then limits(item) + 1 else split.lines.Length)
 		line = split.lines(value)
-		if line is "  }"
+		if line is closeBrace
 			return found
 		mutable at = line.IndexOf("@")
 		for as long as at >= 0

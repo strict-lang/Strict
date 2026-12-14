@@ -10,6 +10,9 @@ constant unrecorded = NativeChunks.StampFor(TypeEntry.FormatVersion, (BinarySour
 constant hashModulus = 9007199254740991
 constant Single = NativeChunks.Of(List(Text) + "Missing.strict", true)
 constant Clashing = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
+constant stampExtension = ".stamp"
+constant inferenceExtension = ".inference"
+constant strictbinaryExtension = ".strictbinary"
 Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
 	NativeChunks.Of(List(Text) + "Math", false).Length is 1
@@ -49,7 +52,7 @@ Clash(chunks List(Texts)) Text
 	""
 Chunk(base Text, index Number) Text
 	NativeChunks.Chunk("./Math/Tests.test", 2) is "./Math/Tests.test-2.strictbinary"
-	base + "-" + index + ".strictbinary"
+	base + "-" + index + strictbinaryExtension
 Prepare(chunks List(Texts), root Text, base Text) Texts
 	NativeChunks.Prepare(Single, ".", "obj/output/Prepared") is ("")
 	if chunks.Length is 1
@@ -57,7 +60,7 @@ Prepare(chunks List(Texts), root Text, base Text) Texts
 	stamp = FrontendStamp(root)
 	jobs = Pending(chunks, root, base, stamp)
 	strict = NativeCompiler.Executable(root, Process.Current.executable)
-	infPath = base + ".inference"
+	infPath = base + inferenceExtension
 	if jobs.Length > 1
 		WriteInference(chunks, root, infPath)
 	finished = ToolRunner(strict).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)")
@@ -124,7 +127,7 @@ IsKept(output Text, paths Texts, root Text, stamp = FrontendStamp(root)) Boolean
 	NativeChunks("*").IsKept(Stamping, NativeFolder.Hellos, ".")
 	NativeChunks.IsKept(Stamping, NativeFolder.Hellos, ".") is false
 	NativeChunks("*").IsKept(Stamping, NativeFolder.Hellos, ".", 1) is false
-	file = File(output + ".stamp")
+	file = File(output + stampExtension)
 	if File(output).Exists is false or file.Exists is false
 		return false
 	lines = file.ReadLines
@@ -167,7 +170,7 @@ Stamp(output Text, paths Texts, root Text, types List(TypeEntry), stamp = Fronte
 	for types
 		inputs = inputs + TypeSource(value).Locate(Path(paths.First).PathOnly.text)
 	lines = (List(Text) + Key(paths, root, stamp)) + NativeCache.Adding.Snapshot(inputs.Unique)
-	File(output + ".stamp").Write(Text.Combine(lines, "\n"))
+	File(output + stampExtension).Write(Text.Combine(lines, "\n"))
 Decodings(outputs Texts, chunks List(Texts)) List(List(TypeEntry))
 	NativeChunks.Decodings(List(Text) + Unsaved, Single).First.Length is 0
 	NativeChunks.Decodings(List(Text) + "", Single).Length is 1

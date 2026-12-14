@@ -1,6 +1,13 @@
 has base Text
 has builder DeviceBuild
 constant Sample = GpuBuilt("obj/output/Parted", DeviceBuild.Missing)
+constant sm75 = "sm_75"
+constant mlirExtension = ".mlir"
+constant keyExtension = ".key"
+constant ptxExtension = ".ptx"
+constant llExtension = ".ll"
+constant llvmMlir = ".llvm.mlir"
+constant oText = " -o "
 IndexPtx(device Text, kept Text, isTiling Boolean) Texts slow
 	stamp = "" + HashCode(PtxCache(base).Fingerprint("", isTiling, builder, "")).number
 	PtxLibraries.Of(base).IndexTexts(Build(device, kept, isTiling, stamp))
@@ -8,7 +15,7 @@ Build(device Text, kept Text, isTiling Boolean, stamp Text) Texts slow
 	module = GpuModule(device.Split("\n"))
 	parts = GpuParts(module.Functions, kept.Split(","))
 	types = parts.Types
-	targets = isTiling then ("sm_80", "sm_75") else List(Text) + "sm_75"
+	targets = isTiling then ("sm_80", sm75) else List(Text) + sm75
 	Directory.Create(Path(base).PathOnly.text + "/ptx")
 	Directory.Create(Path(base).PathOnly.text + "/ptx/built")
 	failure = Compile(types, parts.Texts(module, stamp), targets)
@@ -16,23 +23,23 @@ Build(device Text, kept Text, isTiling Boolean, stamp Text) Texts slow
 Compile(types Texts, texts Texts, targets Texts) Text slow
 	stale = Stale(types, texts, targets)
 	for stale
-		File(Slot(types(value)) + ".mlir").Write(texts(value))
+		File(Slot(types(value)) + mlirExtension).Write(texts(value))
 	failure = Lower(Slots(types, stale), targets)
 	for stale
 		Finish(Slot(types(value)), failure is "" then Key(texts(value)) else "")
 	failure
 Finish(slot Text, key Text) slow
-	for (".mlir", ".llvm.mlir", ".ll")
+	for (mlirExtension, llvmMlir, llExtension)
 		File(slot + value).Delete
-	File(slot + ".key").Write(key)
+	File(slot + keyExtension).Write(key)
 Stale(types Texts, texts Texts, targets Texts) Numbers slow
 	for types
 		if IsStale(Slot(value), Key(texts(index)), targets)
 			index
 IsStale(slot Text, key Text, targets Texts) Boolean slow
-	Sample.IsStale("obj/output/missing", "1", List(Text) + "sm_75")
-	isKept = File(slot + ".key").Exists and PtxCache(slot).Read(".key") is key
-	isBuilt = File(slot + "." + targets.First + ".ptx").Exists and File(slot + "." + targets.Last + ".ptx").Exists
+	Sample.IsStale("obj/output/missing", "1", List(Text) + sm75)
+	isKept = File(slot + keyExtension).Exists and PtxCache(slot).Read(keyExtension) is key
+	isBuilt = File(slot + "." + targets.First + ".ptx").Exists and File(slot + "." + targets.Last + ptxExtension).Exists
 	(isKept and isBuilt) is false
 Key(text Text) Text
 	Sample.Key("a") is "97"
@@ -45,33 +52,33 @@ Slots(types Texts, stale Numbers) Texts
 	for stale
 		Slot(types(value))
 Lower(slots Texts, targets Texts) Text slow
-	Sample.Lower(List(Text), List(Text) + "sm_75") is ""
+	Sample.Lower(List(Text), List(Text) + sm75) is ""
 	optimized = MlirParts.RunTool("mlir-opt", Optimizing(slots), builder.tools)
 	translated = optimized is "" then MlirParts.RunTool("mlir-translate", Translating(slots), builder.tools) else optimized
 	translated is "" then MlirParts.RunTool("clang", Compiling(Share(slots), targets), builder.tools) else translated
 Share(slots Texts) Texts slow
 	for slots
-		File(value + ".ll").Write(PtxCache(value).Read(".ll").Replace("define internal ", "define linkonce_odr "))
+		File(value + llExtension).Write(PtxCache(value).Read(llExtension).Replace("define internal ", "define linkonce_odr "))
 	slots
 Optimizing(slots Texts) Texts
 	Sample.Optimizing(List(Text) + "a").First.StartsWith("\"a.mlir\" --symbol-dce")
 	Sample.Optimizing(List(Text) + "a").First.IndexOf("--mlir-disable-threading") > 0
 	for slots
-		Quote(value + ".mlir") + MlirSplit.Single + value + ".llvm.mlir\""
+		Quote(value + mlirExtension) + MlirSplit.Single + value + ".llvm.mlir\""
 Translating(slots Texts) Texts
 	Sample.Translating(List(Text) + "a").First.EndsWith("\"a.llvm.mlir\" -o \"a.ll\"")
 	for slots
-		MlirSplit.Translating + Quote(value + ".llvm.mlir") + " -o " + Quote(value + ".ll")
+		MlirSplit.Translating + Quote(value + llvmMlir) + oText + Quote(value + llExtension)
 Compiling(slots Texts, targets Texts) Texts
-	Sample.Compiling(("a", "b"), ("sm_80", "sm_75")).Length is 4
+	Sample.Compiling(("a", "b"), ("sm_80", sm75)).Length is 4
 	mutable arguments = List(Text)
 	for slots
 		arguments = arguments + Target(value, targets)
 	arguments
 Target(slot Text, targets Texts) Texts
-	Sample.Target("a", List(Text) + "sm_75").First.EndsWith("-march=sm_75 \"a.ll\" -o \"a.sm_75.ptx\"")
+	Sample.Target("a", List(Text) + sm75).First.EndsWith("-march=sm_75 \"a.ll\" -o \"a.sm_75.ptx\"")
 	for targets
-		DeviceBuild.Nvptx + value + " " + Quote(slot + ".ll") + " -o " + Quote(slot + "." + value + ".ptx")
+		DeviceBuild.Nvptx + value + " " + Quote(slot + llExtension) + oText + Quote(slot + "." + value + ptxExtension)
 Quote(path Text) Text
 	Sample.Quote("a b") is "\"a b\""
 	builder.tools.Quote(path)
@@ -80,4 +87,4 @@ Join(types Texts, targets Texts) Texts slow
 		Text.Combine(Read(types, value), "\n")
 Read(types Texts, target Text) Texts slow
 	for types
-		PtxCache(Slot(value)).Read("." + target + ".ptx").Replace(".weak .func ", ".func ")
+		PtxCache(Slot(value)).Read("." + target + ptxExtension).Replace(".weak .func ", ".func ")

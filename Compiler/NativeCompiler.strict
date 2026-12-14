@@ -12,6 +12,14 @@ constant Logged = ("", "Error: InvalidTestRequest", "Error: UnsupportedBuildOpti
 constant Whole = "fast builds single programs, build a complete game with its Content without fast: "
 constant Tested = NativeCompiler
 constant Web = "MossWeb.strict"
+constant android = "android"
+constant ios = "ios"
+constant web = "web"
+constant linux = "linux"
+constant fast = "fast"
+constant windows = "windows"
+constant simulator = "simulator"
+constant invalidTestRequest = "InvalidTestRequest"
 RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	cached = emission
 	rest = arguments.Slice(1, arguments.Length - 1)
@@ -25,7 +33,7 @@ RunCommand(arguments Texts, emission = EmissionMemory.Empty) Number
 	if current is false
 		result = profile.Compile(cache, emission)
 		cached = profile.cached
-	code = result is Error("InvalidTestRequest") then 2 else result is Error then 1 else result
+	code = result is Error(invalidTestRequest) then 2 else result is Error then 1 else result
 	reported = Report(code, started, result is Error then result to Text else "")
 	IsUnlocked(rest(0)) then reported else 1
 IsCurrent(cache NativeCache) Boolean
@@ -72,7 +80,7 @@ Compile(command Text, rest Texts, sources Texts = List(Text), emission = Emissio
 	request = TestRequest(rest)
 	if request.Message is not ""
 		logger.Log(request.Message)
-		return Error("InvalidTestRequest")
+		return Error(invalidTestRequest)
 	isCounting = request.Option is "lines"
 	isRecursive = "--no-recursive" is not in request.Options
 	selection = request.Selection is "" then "" else TestCodegen.Everything + request.Selection.Replace("*", "")
@@ -106,18 +114,18 @@ Build(rest Texts, sources Texts, gated List(TypeEntry), emission = EmissionMemor
 	tested = isTested then build.RunBuilt(output, Toolchain(Platform.Current, rest(1)), rest(0), false) else 0
 	outcome
 Problem(path Text, options Texts, sources Texts) Text
-	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + "fast", Summing) is ""
-	NativeCompiler.Problem("Examples/Sum.strict", ("android", "ios"), Summing) is Mixed
-	NativeCompiler.Problem("Examples/Sum.strict", ("fast", "linux"), Summing) is Alone
-	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + "fast", Learning) is "Examples/Sum.strict" + Model
+	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + fast, Summing) is ""
+	NativeCompiler.Problem("Examples/Sum.strict", (android, ios), Summing) is Mixed
+	NativeCompiler.Problem("Examples/Sum.strict", (fast, linux), Summing) is Alone
+	NativeCompiler.Problem("Examples/Sum.strict", List(Text) + fast, Learning) is "Examples/Sum.strict" + Model
 	NativeCompiler.Problem("Examples/Sum.strict", List(Text), Learning) is ""
 	Tested.Problem(Web, List(Text), Summing) is ""
-	Tested.Problem("WebWars.strict", List(Text) + "windows", Summing) is ""
-	NativeCompiler.Problem("Examples/Sum.strict", ("web", "debug"), Summing) is Unknown + "debug"
-	unknown = options - FolderBuild.Options - "simulator"
+	Tested.Problem("WebWars.strict", List(Text) + windows, Summing) is ""
+	NativeCompiler.Problem("Examples/Sum.strict", (web, "debug"), Summing) is Unknown + "debug"
+	unknown = options - FolderBuild.Options - simulator
 	if unknown.Length > 0
 		return Unknown + Text.Combine(unknown)
-	isFast = "fast" is in options
+	isFast = fast is in options
 	if IsMixed(options) or isFast and options.Length > 1
 		return isFast then Alone else Mixed
 	isFast and IsGame(path) then Whole + path else isFast and IsLearning(sources) then path + Model else ""
@@ -138,30 +146,29 @@ IsLearning(sources Texts) Boolean
 			return true
 	false
 IsMixed(options Texts) Boolean
-	NativeCompiler.IsMixed(("android", "ios"))
-	NativeCompiler.IsMixed(("ios", "web"))
-	NativeCompiler.IsMixed(("ios", "simulator")) is false
-	isMobile = "android" is in options or "ios" is in options
-	isDesktop = "web" is in options or "linux" is in options or "windows" is in options
-	"android" is in options and "ios" is in options or isMobile and isDesktop
+	NativeCompiler.IsMixed((android, ios))
+	NativeCompiler.IsMixed((ios, web))
+	NativeCompiler.IsMixed((ios, simulator)) is false
+	isMobile = android is in options or ios is in options
+	isDesktop = web is in options or linux is in options or windows is in options
+	android is in options and ios is in options or isMobile and isDesktop
 Configure(options Texts, path = "") NativeBuild
-	NativeCompiler.Configure(("ios", "simulator")).Target is Platform.IOSSimulator
-	NativeCompiler.Configure(("linux", "web")).isCrossing is false
-	NativeCompiler.Configure(List(Text) + "windows").isReleased
-	NativeCompiler.Configure(List(Text) + "fast").isFast
-	NativeCompiler.Configure(("web", "edit")).isEdited
+	NativeCompiler.Configure((ios, simulator)).Target is Platform.IOSSimulator
+	NativeCompiler.Configure((linux, web)).isCrossing is false
+	NativeCompiler.Configure(List(Text) + windows).isReleased
+	NativeCompiler.Configure(List(Text) + fast).isFast
+	NativeCompiler.Configure((web, "edit")).isEdited
 	NativeCompiler.Configure(List(Text) + "full").isFull
 	NativeCompiler.Configure(List(Text), "./Strict.strict").isReleased
-	isWeb = "web" is in options
-	isCrossing = "linux" is in options and isWeb is false
-	configured = NativeBuild(isCrossing, isWeb, "android" is in options, "ios" is in options)
-	isFast = "fast" is in options
-	isReleased = "windows" is in options or Path(path).FileName.text is "Strict.strict"
-	isSimulator = "simulator" is in options
+	isWeb = web is in options
+	configured = NativeBuild(linux is in options and isWeb is false, isWeb, android is in options, ios is in options)
+	isFast = fast is in options
+	isReleased = windows is in options or Path(path).FileName.text is "Strict.strict"
+	isSimulator = simulator is in options
 	built = NativeBuild(configured, isSimulator = isSimulator, isReleased = isReleased, isFast = isFast)
 	NativeBuild(built, isEdited = "edit" is in options, isFull = "full" is in options)
 Options(rest Texts) Texts
-	NativeCompiler.Options(("a.strict", ".", "linux")) is ("linux")
+	NativeCompiler.Options(("a.strict", ".", linux)) is (linux)
 	rest.Length > 2 then rest.Slice(2, rest.Length - 2) else List(Text)
 Executable(root Text, current Text) Text
 	NativeCompiler.Executable(".", "obj/Tests.test.exe") is "./strict" + Toolchain(Platform.Current, ".").Extension

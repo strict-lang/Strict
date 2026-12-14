@@ -2,6 +2,8 @@ has base Text
 constant Listing = "  1) 0A1B \"Developer ID Application: Some One (T1)\"\n     1 valid identities found"
 constant Header = ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", "<plist version=\"1.0\"><dict>")
 constant Footer = ("<key>CFBundlePackageType</key><string>APPL</string>", "<key>NSHighResolutionCapable</key><true/>", "</dict></plist>")
+constant string = "</string>"
+constant macOs = "/MacOS"
 Name Text
 	MacOSBundle("Games/App/App").Name is "App"
 	Path(base).FileName.text
@@ -10,10 +12,10 @@ Contents Text
 	Release(base).Parent + "/Release/MacOS/" + Name + ".app/Contents"
 Plist Texts
 	"<key>CFBundleExecutable</key><string>App</string>" is in MacOSBundle("Games/App/App").Plist
-	executable = "<key>CFBundleExecutable</key><string>" + Name + "</string>"
-	identifier = "<key>CFBundleIdentifier</key><string>lang.strict." + Name + "</string>"
-	icon = "<key>CFBundleIconFile</key><string>" + Name + "</string>"
-	Header + executable + identifier + ("<key>CFBundleName</key><string>" + Name + "</string>") + icon + Footer
+	executable = "<key>CFBundleExecutable</key><string>" + Name + string
+	identifier = "<key>CFBundleIdentifier</key><string>lang.strict." + Name + string
+	icon = "<key>CFBundleIconFile</key><string>" + Name + string
+	Header + executable + identifier + ("<key>CFBundleName</key><string>" + Name + string) + icon + Footer
 Identity(identities Text) Text
 	MacOSBundle.Identity(Listing) is "Developer ID Application: Some One (T1)"
 	MacOSBundle.Identity("     0 valid identities found") is "-"
@@ -34,9 +36,9 @@ Ship
 	app = Contents.Substring(0, Contents.Length - 9)
 	release = Release(base)
 	folder = release.Parent + "/Release"
-	for (release.Parent, folder, folder + "/MacOS", app, Contents, Contents + "/Resources")
+	for (release.Parent, folder, folder + macOs, app, Contents, Contents + "/Resources")
 		Directory.Create(value)
-	release.Refresh(Contents + "/MacOS", Contents + "/Resources/Content", BuildOutput.Deliver(base), List(Text) + "")
+	release.Refresh(Contents + macOs, Contents + "/Resources/Content", BuildOutput.Deliver(base), List(Text) + "")
 	Complete(release.Icon)
 Converting(icon Text) Text
 	MacOSBundle("Missing/App").Converting("a.ico").StartsWith("-s format icns \"a.ico\" --out ")

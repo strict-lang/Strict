@@ -4,12 +4,15 @@ constant Plain = ("has logger", "Run", "\tlogger.Log(\"page\")")
 constant Serving = ("Run", "\tSocket.Close(0)")
 constant Paged = (Pages + "MossWeb.strict", Pages + "WebWars.strict")
 constant Options = ("windows", "linux", "web", "edit", "android", "ios", "fast", "library", "full")
+constant run = "run"
+constant build = "build"
+constant strictExtension = ".strict"
 IsBare Boolean
-	FolderBuild(List(Text) + "build").IsBare and FolderBuild(("build", ".", "windows")).IsBare
-	FolderBuild(List(Text) + "run").IsBare
-	FolderBuild(("build", "Examples/Sum.strict")).IsBare is false
+	FolderBuild(List(Text) + build).IsBare and FolderBuild((build, ".", "windows")).IsBare
+	FolderBuild(List(Text) + run).IsBare
+	FolderBuild((build, "Examples/Sum.strict")).IsBare is false
 	FolderBuild(List(Text) + "test").IsBare is false
-	if given.Length is 0 or given(0) is not in ("build", "run")
+	if given.Length is 0 or given(0) is not in (build, run)
 		return false
 	for given.Slice(1, given.Length - 1)
 		if value is not "." and value is not in Options
@@ -22,14 +25,14 @@ Programs(folder Text) Texts slow
 		if "Run" is in TypeShape(File(value).ReadLines).MethodScope.names
 			value
 Result Number slow
-	FolderBuild(List(Text) + "build").IsBare
+	FolderBuild(List(Text) + build).IsBare
 	programs = Programs(".")
 	if programs.Length is 0
 		return Error("NothingToBuild: no file in " + Directory.Current + " has Run")
 	options = given.Slice(1, given.Length - 1) - "."
 	main = Command.FindMainFile(".")
 	chosen = main is "" then programs else List(Text) + main
-	if given(0) is "run"
+	if given(0) is run
 		return chosen.Length is 1 then Command.Launch(Command.Root(chosen + options), ".") else Several(programs)
 	wanted = Buildable(programs, options)
 	failing = BuildAll(wanted, options)
@@ -41,7 +44,7 @@ BuildAll(programs Texts, options Texts) Texts slow
 	for programs
 		if index > 0
 			logger.Log(" ")
-		if Command.Native("build", (List(Text) + value + TypeSource.Root) + options) is not 0
+		if Command.Native(build, (List(Text) + value + TypeSource.Root) + options) is not 0
 			failing = failing + value
 	failing
 Buildable(programs Texts, options Texts) Texts slow
@@ -64,8 +67,8 @@ IsPage(program Text) Boolean slow
 Write(name Text, lines Texts) Text slow
 	FolderBuild(List(Text)).Write("Paging", Plain) is Pages + "Paging.strict"
 	File(Pages + name + ".shell.html").Write("<html></html>")
-	File(Pages + name + ".strict").Write(lines)
-	Pages + name + ".strict"
+	File(Pages + name + strictExtension).Write(lines)
+	Pages + name + strictExtension
 Summary(built Texts, failing Texts) Text
 	FolderBuild(List(Text)).Summary(("./A.strict", "./B.strict"), List(Text)) is "Built 2 programs: A, B"
 	FolderBuild(List(Text)).Summary(("A", "B"), List(Text) + "B") is "Built 1 of 2 programs: A, failed: B"
@@ -76,7 +79,7 @@ Names(paths Texts, skipped Texts) Texts
 	FolderBuild(List(Text)).Names(("./A.strict", "B.strict"), List(Text) + "B.strict") is List(Text) + "A"
 	for paths
 		if value is not in skipped
-			Path(value).FileName.text.Replace(".strict", "")
+			Path(value).FileName.text.Replace(strictExtension, "")
 Several(programs Texts) Error
-	FolderBuild(List(Text) + "run").Several(("a.strict", "b.strict")).text.StartsWith("SeveralPrograms")
+	FolderBuild(List(Text) + run).Several(("a.strict", "b.strict")).text.StartsWith("SeveralPrograms")
 	Error("SeveralPrograms: run one of " + Text.Combine(programs) + " with strict <file>")

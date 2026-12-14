@@ -25,6 +25,11 @@ constant lastTraceLines = 3
 constant Lowered = ("a.strict", Directory.Current.Lower)
 constant cased = "a root written in other letter case is the same folder only on Windows"
 constant longTrace = "Error: A\n\t1\n\t2\n\t3\n\t4\n\t5\n\t6\n\tat Strict.Logged in Strict.strict:line 66"
+constant test = "test"
+constant build = "build"
+constant strict = "strict"
+constant strictExtension = ".strict"
+constant anyStrict = "/Any.strict"
 Shorten(trace Text) Text
 	Command.Shorten("Error: A\n\t1") is "Error: A\n\t1"
 	Command.Shorten(longTrace) is "Error: A\n\t1\n\t2\n\t... (skipped 1 lines)\n\t4\n\t5\n\t6"
@@ -45,21 +50,21 @@ Clean(rest Texts) Texts slow
 Message(command Text, rest Texts) Text slow
 	Command.Message("version", List(Text)).StartsWith(Version + " 20")
 	Command.Message("help", List(Text)).StartsWith("strict <file or Type> [arguments]  run")
-	Command.Message("test", ("a.strict", ".")) is "a.strict not found"
-	Command.Message("test", ("Compiler", ".")) is "" and Command.Message("check", ("Compiler", ".")) is ""
+	Command.Message(test, ("a.strict", ".")) is "a.strict not found"
+	Command.Message(test, ("Compiler", ".")) is "" and Command.Message("check", ("Compiler", ".")) is ""
 	Command.Message("suggest", (Entry, ".")).StartsWith("strict <file or Type> [arguments]  run")
 	constant DateAndMinuteLength = 16
 	if command is in ("version", "--version")
 		return Version + " " + Process.Current.Built.Substring(0, DateAndMinuteLength)
 	if command is in Informing or rest.Length < (command is "suggest" then 3 else 2)
 		return Text.Combine(Help, "\n")
-	isFolder = command is "test" and Directory.Exists(rest(0))
+	isFolder = command is test and Directory.Exists(rest(0))
 	command is in ("check", "update") or isFolder or File(rest(0)).Exists then "" else rest(0) + " not found"
 AdviseBootstrap(base Text) Text
 	Command.AdviseBootstrap("./Examples/obj/Sum") is ""
 	Command.AdviseBootstrap("./Compiler/obj/Strict").StartsWith("\nThis strict is too old to build itself, run ")
 	bootstrap = Process.OperatingSystem is "Windows" then "Compiler\\Bootstrap.cmd" else "sh Compiler/bootstrap.sh"
-	Path(base).FileName.text.Lower is "strict" then "\nThis strict is too old to build itself, run " + bootstrap else ""
+	Path(base).FileName.text.Lower is strict then "\nThis strict is too old to build itself, run " + bootstrap else ""
 Root(arguments Texts) Texts slow
 	Command.Root(List(Text) + "a.strict") is ("a.strict", ".")
 	Command.Root(("a.strict", ".")) is ("a.strict", ".")
@@ -71,9 +76,9 @@ Root(arguments Texts) Texts slow
 	Command.Root(("a.strict", "5")) is ("a.strict", ".", "5")
 	if arguments.Length is 0
 		return arguments
-	isRooted = arguments.Length > 1 and File(arguments(1) + "/Any.strict").Exists
+	isRooted = arguments.Length > 1 and File(arguments(1) + anyStrict).Exists
 	root = isRooted then TypeSource.Spell(arguments(1)) else TypeSource.Root
-	if File(root + "/Any.strict").Exists is false
+	if File(root + anyStrict).Exists is false
 		return Error("RootNotFound: no Any.strict in " + root + ", run the strict.exe beside Strict's base types")
 	(List(Text) + arguments(0) + root) + (isRooted then Rest(Rest(arguments)) else Rest(arguments))
 FindMainFile(folder Text) Text slow
@@ -83,51 +88,51 @@ FindMainFile(folder Text) Text slow
 	target = (isCurrent then Directory.Current else folder).Replace("\\", "/")
 	clean = target.EndsWith("/") and target.Length > 1 then target.Substring(0, target.Length - 1) else target
 	named = TypeSource.Case((isCurrent then "" else clean + "/") + Path(clean).FileName.text)
-	if named.EndsWith(".strict") and File(named).Exists
+	if named.EndsWith(strictExtension) and File(named).Exists
 		return named
 	files = Directory.Files(isCurrent then "." else clean, "*.strict")
 	isCurrent and File(Entry).Exists then Entry else (files.Length is 1 then files.First else "")
 InsertMainFile(arguments Texts) Texts slow
-	Command.InsertMainFile(("build", "web")) is ("build", Entry, "web")
-	Command.InsertMainFile(List(Text) + "build") is ("build", Entry)
-	Command.InsertMainFile(("build", ".", "windows")) is ("build", Entry, "windows")
-	Command.InsertMainFile(("build", "Examples/Sum.strict")) is ("build", "Examples/Sum.strict")
-	Command.InsertMainFile(("test", "Math")) is ("test", "Math")
-	Command.InsertMainFile(("test", "native")) is ("test", Entry, "native")
-	Command.Project(Command.InsertMainFile(("build", "strict"))) is ("build", Entry)
+	Command.InsertMainFile((build, "web")) is (build, Entry, "web")
+	Command.InsertMainFile(List(Text) + build) is (build, Entry)
+	Command.InsertMainFile((build, ".", "windows")) is (build, Entry, "windows")
+	Command.InsertMainFile((build, "Examples/Sum.strict")) is (build, "Examples/Sum.strict")
+	Command.InsertMainFile((test, "Math")) is (test, "Math")
+	Command.InsertMainFile((test, "native")) is (test, Entry, "native")
+	Command.Project(Command.InsertMainFile((build, strict))) is (build, Entry)
 	Directory.Change("Examples/LinkChain") is not Error
 	Command.InsertMainFile(List(Text)) is List(Text)
 	Directory.Change("../..") is not Error
-	arguments.Length > 0 and arguments(0) is in ("build", "test") then Resolve(arguments, FindMainFile(".")) else arguments
+	arguments.Length > 0 and arguments(0) is in (build, test) then Resolve(arguments, FindMainFile(".")) else arguments
 Resolve(arguments Texts, main Text) Texts slow
-	Command.Resolve(("build", "."), Entry) is ("build", Entry)
-	Command.Resolve(("test", "."), Entry) is ("test", ".")
-	Command.Resolve(List(Text) + "test", Entry) is ("test", Entry)
-	Command.Resolve(("build", "strict", "windows"), Entry) is ("build", Entry, "windows")
-	Command.Resolve(("build", "missing"), Entry) is ("build", "missing")
+	Command.Resolve((build, "."), Entry) is (build, Entry)
+	Command.Resolve((test, "."), Entry) is (test, ".")
+	Command.Resolve(List(Text) + test, Entry) is (test, Entry)
+	Command.Resolve((build, strict, "windows"), Entry) is (build, Entry, "windows")
+	Command.Resolve((build, "missing"), Entry) is (build, "missing")
 	given = arguments.Length > 1 then arguments(1) else ""
-	if arguments(0) is "build" and (given is "." or Directory.Exists(given))
+	if arguments(0) is build and (given is "." or Directory.Exists(given))
 		folder = FindMainFile(given)
-		return folder is "" then arguments else List(Text) + "build" + folder + arguments.Slice(2, arguments.Length - 2)
-	if given.Lower is in ("strict", "strict.strict") and main is Entry
+		return folder is "" then arguments else List(Text) + build + folder + arguments.Slice(2, arguments.Length - 2)
+	if given.Lower is in (strict, "strict.strict") and main is Entry
 		return List(Text) + arguments(0) + Entry + arguments.Slice(2, arguments.Length - 2)
 	isSource = given is not "" and IsSource(given)
-	target = arguments(0) is "test" and main is "" then "." else main
-	isOption = arguments(0) is "test" or given.Lower is in SelfBuild.BuildOptions
+	target = arguments(0) is test and main is "" then "." else main
+	isOption = arguments(0) is test or given.Lower is in SelfBuild.BuildOptions
 	isSource or target is "" or isOption is false then arguments else List(Text) + arguments(0) + target + Rest(arguments)
 IsSource(given Text) Boolean slow
 	Command.IsSource("Examples/Sum") and Command.IsSource("Math")
 	Command.IsSource("LICENSE") is false
 	named = TypeSource.Case(given)
-	named.EndsWith(".strict") and File(named).Exists or Directory.Exists(given)
+	named.EndsWith(strictExtension) and File(named).Exists or Directory.Exists(given)
 Project(arguments Texts) Texts slow
-	Command.Project(("test", "Examples/Sum.strict")) is ("test", "Examples/Sum.strict")
+	Command.Project((test, "Examples/Sum.strict")) is (test, "Examples/Sum.strict")
 	Command.Project(("Examples/Sum", "5")) is ("Examples/Sum.strict", "5")
-	Command.Project(("build", "Examples/Sum", "web")) is ("build", "Examples/Sum.strict", "web")
-	Command.Project(("test", "Examples/../Examples/Sum.strict")) is ("test", "./Examples/Sum.strict")
+	Command.Project((build, "Examples/Sum", "web")) is (build, "Examples/Sum.strict", "web")
+	Command.Project((test, "Examples/../Examples/Sum.strict")) is (test, "./Examples/Sum.strict")
 	at = arguments.Length > 0 and arguments(0) is in Commands then 1 else 0
 	source = TypeSource.Case(arguments.Length > at then arguments(at) else "")
-	project = source.EndsWith(".strict") or Directory.Exists(source) then TypeSource.Project(source) else ""
+	project = source.EndsWith(strictExtension) or Directory.Exists(source) then TypeSource.Project(source) else ""
 	full = TypeSource.Absolute(source)
 	if project is not ""
 		Directory.Change(project)
@@ -144,10 +149,10 @@ Launch(rest Texts, folder Text) Number native
 	Command.Launch(("Examples/Sum.strict", ".", "1", "2"), ".") is 0
 	logger.Capture(false).IndexOf("Sum.exe") < 0
 	if NativeBuild.IsProgram(rest(0)) is false
-		return Native("test", (rest(0), rest(1), "native"))
+		return Native(test, (rest(0), rest(1), "native"))
 	base = NativeBuild.Output(rest(0), true)
 	tools = Toolchain(Platform.Current, rest(1))
-	cache = NativeCache("build", (rest(0), rest(1)))
+	cache = NativeCache(build, (rest(0), rest(1)))
 	fresh = cache.IsCurrent then BuildOutput.Fresh(base, tools.Extension, List(Text)) else ""
 	prepared = fresh is "" then Prepare(rest) else 0
 	if prepared is not 0
@@ -170,13 +175,13 @@ Retest(rest Texts) Number slow
 		logger.Log(Execute.Summary(0, rest(0), false, 0, 0, SlowTests.CountFirst(Execute.Load(rest(0), rest(1)))))
 	tested
 Compile(rest Texts) Number slow
-	NativeCache("build", (rest(0), rest(1))).IsCurrent then 0 else Native("build", (rest(0), rest(1)))
+	NativeCache(build, (rest(0), rest(1))).IsCurrent then 0 else Native(build, (rest(0), rest(1)))
 Rest(arguments Texts) Texts
-	Command.Rest(("test", "a", "b")) is ("a", "b")
+	Command.Rest((test, "a", "b")) is ("a", "b")
 	for Range(1, arguments.Length)
 		arguments(value)
 Native(command Text, rest Texts, emission = EmissionMemory.Empty) Number slow
-	Command.Native("test", ("Missing.strict", ".", "values", "other")) is 2
+	Command.Native(test, ("Missing.strict", ".", "values", "other")) is 2
 	mutable compiler = NativeCompiler
 	code = compiler.RunCommand((List(Text) + command) + rest, emission)
 	cached = compiler.cached

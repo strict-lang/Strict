@@ -12,18 +12,21 @@ constant endedCodes = (0, 128)
 constant Windowed = "Running lists and ends processes with PowerShell, taskkill and tasklist, only on Windows"
 constant IsWindows = Process.OperatingSystem is "Windows"
 constant Line = "12\t\"C:/s/Sum.exe\" 5"
+constant taskkill = "taskkill"
+constant process = "process "
+constant powershell = "powershell"
 Listed Texts
 	Missing.Listed.Length is 0
 	if File(executable).Exists is false
 		return List(Text)
-	Process.RunTool("powershell", Listing + TypeSource.Absolute(executable) + Matching + Older + Printed).Output.Lines - ""
+	Process.RunTool(powershell, Listing + TypeSource.Absolute(executable) + Matching + Older + Printed).Output.Lines - ""
 Described Text
 	Missing.Described is "another program"
 	found = Listed
 	mutable ids = List(Mutable(Text))
 	for found
 		ids.Add(Id(value))
-	found.Length is 0 then "another program" else "process " + Text.Combine(ids, ", ")
+	found.Length is 0 then "another program" else process + Text.Combine(ids, ", ")
 Id(line Text) Text
 	Missing.Id(Line) is "12"
 	line.Split("\t").First
@@ -59,8 +62,8 @@ Stopping Texts
 HasEnded(id Text, tries = 5) Boolean
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.HasEnded("0", 1) is false
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.HasEnded("999999")
-	isClosed = Process.RunTool("taskkill", "/PID " + id).exitCode is in Stopped
-	isClosed or Process.RunTool("taskkill", "/F /PID " + id).exitCode is in Stopped or IsGone(id, tries)
+	isClosed = Process.RunTool(taskkill, "/PID " + id).exitCode is in Stopped
+	isClosed or Process.RunTool(taskkill, "/F /PID " + id).exitCode is in Stopped or IsGone(id, tries)
 IsGone(id Text, tries = 5) Boolean native
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.IsGone("999999")
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.IsGone(Process.Id to Text, 1) is false
@@ -77,7 +80,7 @@ Restart(old Text) Text slow
 	for stopping
 		logger.Log("Stopping " + executable + " (process " + Id(value) + ")")
 		if HasEnded(Id(value)) is false
-			return "process " + Id(value) + " did not stop"
+			return process + Id(value) + " did not stop"
 	if stopping.Length > 0 and IsStrict is false and Intermediates.Delet(old) is Error
 		return old + " is still in use by " + Described
 	IsStrict then "" else Start(stopping)
@@ -86,6 +89,6 @@ Start(lines Texts) Text
 	for lines
 		command = Forwarding.Quote + Command(value).Replace("'", "''").Replace("\"", Forwarding.Quote) + Forwarding.Quote
 		folder = "' -WindowStyle Hidden -WorkingDirectory '" + Directory.Current + "'"
-		started = Process.RunTool("powershell", Forwarding.Starting + command + folder)
+		started = Process.RunTool(powershell, Forwarding.Starting + command + folder)
 		logger.Log(started.exitCode is 0 then "Started " + executable + " again" else "Could not start " + Command(value))
 	""

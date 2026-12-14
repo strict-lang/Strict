@@ -1,11 +1,12 @@
 has tools Toolchain
 constant Optimized = "--target=nvptx64-nvidia-cuda -O2 -S -emit-llvm -Wno-override-module "
+constant gpuOptLl = ".gpu.opt.ll"
 Source(base Text) Text
 	MetalBuild(Toolchain.OnWindows).Source("obj/output/missing").StartsWith("clang failed")
-	output = " -o " + tools.Quote(base + ".gpu.opt.ll")
+	output = " -o " + tools.Quote(base + gpuOptLl)
 	arguments = Optimized + tools.Quote(base + ".gpu.ll") + output
 	optimized = ToolRunner(tools.Locate("clang")).Execute(arguments)
 	if optimized.HasFailed
 		return "clang failed: " + optimized.error
 	prelude = File(tools.root + "/Compiler/MetalPrelude.metal").ReadLines
-	Text.Combine(MetalShader(File(base + ".gpu.opt.ll").ReadLines).Source(prelude), "\n")
+	Text.Combine(MetalShader(File(base + gpuOptLl).ReadLines).Source(prelude), "\n")

@@ -1,10 +1,16 @@
 has base Text
 constant Sidecars = (".ptx", ".older.ptx", ".runtime.ptx", ".runtime.older.ptx", ".hsaco", ".metal")
+constant strictIco = "/Strict.ico"
+constant faviconIco = "/favicon.ico"
+constant contentText = "/Content"
+constant releaseContent = "/Release/Content"
+constant releaseText = "/Release"
+constant icoExtension = ".ico"
 AndroidPackage
 	release = Parent + "/Release/Android"
 	if ContentBuilder(Parent).Source is not ""
-		Content(Parent + "/Release/Content")
-	Directory.Create(Parent + "/Release")
+		Content(Parent + releaseContent)
+	Directory.Create(Parent + releaseText)
 	Directory.Create(release)
 	Directory.Create(release + "/jniLibs")
 	Directory.Create(release + "/jniLibs/arm64-v8a")
@@ -17,9 +23,9 @@ MobilePackage(platform Number)
 	if platform is Platform.Android
 		return AndroidPackage
 	if ContentBuilder(Parent).Source is not ""
-		Content(Parent + "/Release/Content")
+		Content(Parent + releaseContent)
 	release = Parent + "/Release/iOS"
-	Refresh(release, release + "/Content", base, (".ios.a", ".simulator.a"))
+	Refresh(release, release + contentText, base, (".ios.a", ".simulator.a"))
 Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	Release("Examples/Sum").Package is not Error
 	Release("Missing/App.test").Package is not Error
@@ -39,17 +45,17 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 		NativePackage(isCrossing)
 NativePackage(isCrossing Boolean)
 	if ContentBuilder(Parent).Source is not ""
-		Content(Parent + "/Release/Content")
+		Content(Parent + releaseContent)
 	ending = Platform.Current is Platform.Windows then ".exe" else ""
 	if IsDemo
-		return Refresh(Parent + "/Release", "", BuildOutput.Deliver(base), List(Text) + ending)
+		return Refresh(Parent + releaseText, "", BuildOutput.Deliver(base), List(Text) + ending)
 	if Platform.Current is Platform.MacOS
 		return MacOSBundle(base).Ship
 	folder = Parent + "/Release/" + Platform.NameOf(Platform.Current)
-	Refresh(folder, folder + "/Content", BuildOutput.Deliver(base), List(Text) + ending)
+	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), List(Text) + ending)
 	linux = Parent + "/Release/Linux"
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
-		Refresh(linux, linux + "/Content", BuildOutput.Deliver(base), List(Text) + ".shell.html")
+		Refresh(linux, linux + contentText, BuildOutput.Deliver(base), List(Text) + ".shell.html")
 IsDemo Boolean
 	File("obj/output/A.shell.html").Write("<html/>") is not Error
 	Release(TypeSource.Root + "/Examples/NativeAdd/AtlasDemo").IsDemo
@@ -68,11 +74,11 @@ Parent Text
 Icon Text
 	Release("Examples/NativeAdd/NativeAdd").Icon is "Examples/NativeAdd/NativeAdd.ico"
 	Release("Examples/NativeAdd/Adder").Icon is "Examples/NativeAdd/NativeAdd.ico"
-	Release("Missing/App").Icon is TypeSource.Root + "/Strict.ico"
+	Release("Missing/App").Icon is TypeSource.Root + strictIco
 	Release("Examples/NativeAdd/obj/NativeAdd").Icon is "Examples/NativeAdd/NativeAdd.ico"
-	own = BuildOutput.Deliver(base) + ".ico"
-	folder = Parent + "/" + Path(Parent).FileName.text + ".ico"
-	File(own).Exists then own else File(folder).Exists then folder else TypeSource.Root + "/Strict.ico"
+	own = BuildOutput.Deliver(base) + icoExtension
+	folder = Parent + "/" + Path(Parent).FileName.text + icoExtension
+	File(own).Exists then own else File(folder).Exists then folder else TypeSource.Root + strictIco
 Refresh(release Text, content Text, stem Text, endings Texts)
 	Creat(release)
 	for endings
@@ -102,8 +108,8 @@ Sidecar(release Text)
 	Release("obj/output/obj/A").Package(isReleased = true) is not Error
 	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists is false
 	isWeb = Path(release).FileName.text is "Web"
-	if isWeb and Icon is not TypeSource.Root + "/Strict.ico" and IsPlaced(Icon, release + "/favicon.ico") is false
-		logger.Log("Release could not place " + release + "/favicon.ico")
+	if isWeb and Icon is not TypeSource.Root + strictIco and IsPlaced(Icon, release + faviconIco) is false
+		logger.Log("Release could not place " + release + faviconIco)
 	for Sidecars
 		if isWeb is false
 			PtxLibraries.Of(base).Place(base, value, release)
@@ -114,18 +120,18 @@ Mirror(target Text)
 	if target is ""
 		return
 	if ContentBuilder(Parent).Source is ""
-		return Synce(Parent + "/Content", target)
+		return Synce(Parent + contentText, target)
 	if target.EndsWith("/Web/Content")
-		Content(Parent + "/Release/Content")
-	Synce(Parent + "/Release/Content", target)
+		Content(Parent + releaseContent)
+	Synce(Parent + releaseContent, target)
 Synce(source Text, target Text)
 	Copy(source, target)
 	Remove(source, target)
 Content(target Text)
 	Release("Missing/App").Content("Missing/Release/Content") is not Error
 	ContentBuilder.HasDoubled
-	Release(ContentBuilder.Doubled + "/App").Content(ContentBuilder.Doubled + "/Release/Content") is Error
-	source = Parent + "/Content"
+	Release(ContentBuilder.Doubled + "/App").Content(ContentBuilder.Doubled + releaseContent) is Error
+	source = Parent + contentText
 	builder = ContentBuilder(Parent).Source
 	if builder is ""
 		return Synce(source, target)

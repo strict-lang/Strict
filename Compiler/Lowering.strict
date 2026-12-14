@@ -16,6 +16,8 @@ constant Sharing = List(Text) + ("-shared -fuse-ld=lld" + WindowsLink.Target + "
 constant Translating = List(Text) + (MlirSplit.Translating + "\"" + tooled + ".llvm.mlir\" -o \"" + tooled + "\"")
 constant Parts = MlirParts.Sample
 constant Refused = "lowering obj/output/Unlowered-0.mlir failed"
+constant lib = "lib"
+constant failedExtension = ".failed"
 Shim Text slow
 	Lowering(Toolchain.OnWindows).Shim is "C:/s/Tools/StrictLower.0.dll"
 	Host.Shim.StartsWith("./Tools/StrictLower.") and Host.Shim.EndsWith(".dll")
@@ -44,7 +46,7 @@ IsBuilt Boolean slow
 	Lowering(Toolchain.OnWindows).IsBuilt is false
 	File(Host.Shim).Exists is false or Host.IsBuilt
 	isPossible = File(tools.root + Source).Exists and File(msys + "bin/g++.exe").Exists
-	File(Shim).Exists or isPossible and File(Shim + ".failed").Exists is false and Build is ""
+	File(Shim).Exists or isPossible and File(Shim + failedExtension).Exists is false and Build is ""
 Arguments Texts slow
 	Host.Arguments.First is Flags and Host.Arguments.Last is Linked
 	Host.Arguments(1) is "\"./Compiler/NativeLower.cpp\" -o \"" + Host.Shim + "\""
@@ -53,14 +55,14 @@ Arguments Texts slow
 	lines.Add(Flags)
 	lines.Add("\"" + tools.root + Source + "\" -o \"" + Shim + "\"")
 	lines.Add("-static -Wl,--gc-sections -Wl,--start-group")
-	for Directory.Files(msys + "lib", "libMLIR*.a") + Directory.Files(msys + "lib", "libLLVM*.a")
+	for Directory.Files(msys + lib, "libMLIR*.a") + Directory.Files(msys + lib, "libLLVM*.a")
 		if value.EndsWith(".dll.a") is false
 			lines.Add(value.Replace("\\", "/"))
 	lines + "-Wl,--end-group" + Linked
 Build Text slow
 	Directory.Create("obj/output/Sourceless") is not Error
 	Sourceless.Build.StartsWith("g++ failed")
-	File(Sourceless.Shim + ".failed").Exists and Sourceless.IsBuilt is false
+	File(Sourceless.Shim + failedExtension).Exists and Sourceless.IsBuilt is false
 	listed = tools.root + "/Tools/StrictLower.rsp"
 	Directory.Create(tools.root + "/Tools")
 	File(listed).Write(Arguments)
@@ -70,8 +72,8 @@ Build Text slow
 	built = Process.RunTool("cmd", command)
 	if built.HasSucceeded
 		return ""
-	File(Shim + ".failed").Write(built.error + built.Output)
-	"g++ failed, lowering stays with the tools, see " + Shim + ".failed"
+	File(Shim + failedExtension).Write(built.error + built.Output)
+	"g++ failed, lowering stays with the tools, see " + Shim + failedExtension
 Lower(base Text, changed Numbers) Text slow
 	File(Part + ".mlir").Write(Tiny) is not Error
 	File(Host.Shim).Exists is false or Host.Lower("obj/output/Lowered", List(Number) + 0) is ""

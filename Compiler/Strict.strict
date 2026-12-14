@@ -6,10 +6,23 @@ constant refuseReady = Directory.Create(refuseDir) is not Error and File(refuseD
 constant refuseSet = refuseReady and File(refuseMain).Write("Run Number\n\tDep.Go is 1\n\tDep.Go") is not Error
 constant noAns = Answer(0, Dictionary(Text, TypeEntry))
 constant refuseFirst = refuseSet then Testing((refuseMain, ".", "shown"), noAns).Stamped(Time.Now) else noAns
+constant build = "build"
+constant test = "test"
+constant format = "format"
+constant update = "update"
+constant check = "check"
+constant suggest = "suggest"
+constant native = "native"
+constant profileText = "profile"
+constant sampled = "sampled"
+constant values = "values"
+constant coordinatorText = "coordinator"
+constant serve = "serve"
+constant status = "status"
 Run(arguments Texts) Number
 	resident = Resident(Path(Process.Current.executable).PathOnly.text)
 	command = arguments.Length > 0 then arguments(0) else ""
-	if command is in ("coordinator", "serve", "linked", "status")
+	if command is in (coordinatorText, serve, "linked", status)
 		Host(command, arguments, resident)
 		return 0
 	rebuilt = SelfBuild(resident.root, Process.Current.executable).Rebuilt(arguments)
@@ -24,12 +37,12 @@ Run(arguments Texts) Number
 	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
 	target.Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
-	if command is "coordinator"
+	if command is coordinatorText
 		mutable coordinator = Coordinator
 		return coordinator.Serve
-	if command is "serve"
+	if command is serve
 		return Serve(arguments.Length > 1 then Resident(resident.root, arguments(1)) else resident)
-	if command is "status"
+	if command is status
 		return Coordinator.Report
 	rest = arguments.Slice(1, arguments.Length - 1)
 	NativeChunks(rest(2)).Save(rest(0), rest(1), rest.Slice(3, rest.Length - 3))
@@ -75,8 +88,7 @@ GenerateAnswer(resident Resident, request Text, socket Number, last Answer, star
 		Directory.Change(folder)
 	Socket.Output(socket)
 	isCode = Scripted.IsRun(arguments)
-	needsKnown = isCode is false and arguments.Length > 0 and arguments(0) is in ("build", "test")
-	kept = needsKnown then last.Keep(folder) else last
+	kept = isCode is false and arguments.Length > 0 and arguments(0) is in (build, test) then last.Keep(folder) else last
 	answer = Log(CommandLimit(arguments).Armed, kept)
 	TestBudget.Limit(0, "")
 	File(Scripted.Path).InMemory("")
@@ -115,20 +127,20 @@ RunForAnswer(arguments Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Ans
 	if message is not ""
 		logger.Log(message)
 		return Answer(command is in Command.Informing then 0 else 2, known)
-	if command is in ("build", "check", "update", "format", "suggest")
-		return command is "build" then NativeAnswer(command, rest, known, emission) else Tool(command, rest, known)
-	command is "test" then Examine(rest, last) else Answer(Command.Launch(rest, folder), known)
+	if command is in (build, check, update, format, suggest)
+		return command is build then NativeAnswer(command, rest, known, emission) else Tool(command, rest, known)
+	command is test then Examine(rest, last) else Answer(Command.Launch(rest, folder), known)
 Tool(command Text, rest Texts, known = Dictionary(Text, TypeEntry)) Answer slow
-	if command is "format"
+	if command is format
 		logger.Log(Command.Format(rest(0)))
-	if command is "update"
+	if command is update
 		Update(Repositories("."), rest(0))
-	isBaseline = command is "check" and rest.Length > 2 and rest(2) is "baseline"
+	isBaseline = command is check and rest.Length > 2 and rest(2) is "baseline"
 	if isBaseline
 		RuleBaseline(rest(0)).Write
 		logger.Log(RuleExceptions.FileName + " is written, its lines may only shrink from now on")
-	checked = command is "check" and isBaseline is false then Check(ValidateCheck, rest) else 0
-	Answer(command is "suggest" then Suggest(rest) else checked, known)
+	checked = command is check and isBaseline is false then Check(ValidateCheck, rest) else 0
+	Answer(command is suggest then Suggest(rest) else checked, known)
 Suggest(rest Texts) Number slow
 	source = FileCompiler.Normalize(rest(0))
 	if rest.Length > 3 and rest(3) is "-"
@@ -146,7 +158,7 @@ Examine(rest Texts, last Answer) Answer slow
 	"nightly" is in rest then Answer(Nightly(rest), last.known) else Testing(rest, last)
 Nightly(rest Texts) Number slow
 	if File(rest(0)).Exists is false
-		return Folders.Nightly(rest(0), rest(1)) + Command.Native("test", (rest(0), rest(1), "native"))
+		return Folders.Nightly(rest(0), rest(1)) + Command.Native(test, (rest(0), rest(1), native))
 	unit = Execute.Serve(rest(0), rest(1), true).code
 	unit > 0 then unit else Execute("*").Serve(rest(0), rest(1), true).code
 Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
@@ -160,12 +172,12 @@ Testing(rest Texts, last = Answer(0, Dictionary(Text, TypeEntry))) Answer slow
 		return Answer(2, last.known)
 	if request.Option is "-"
 		File(FileCompiler.Normalize(rest(0))).InMemory(Process.Input)
-	if request.Option is in ("values", "trace", "profile", "sampled")
+	if request.Option is in (values, "trace", profileText, sampled)
 		return Answer(Trace(request, rest), last.known)
 	base = request.Executing(last.known, last.inferred, last.Types, last.signatures)
 	execute = Execute(base, sourceStamps = last.stamps, trial = last.trial)
-	if request.Option is in ("lines", "native")
-		return NativeAnswer("test", rest, last.known, last.emission)
+	if request.Option is in ("lines", native)
+		return NativeAnswer(test, rest, last.known, last.emission)
 	request.Candidates is "" then execute.Serve(rest(0), rest(1)) else CandidateBatch(request).Serve(execute)
 NativeAnswer(command Text, rest Texts, known Dictionary(Text, TypeEntry), emission EmissionMemory) Answer
 	mutable commands = Command
@@ -175,6 +187,6 @@ Test(text Text) Text slow
 Trace(request TestRequest, rest Texts) Number slow
 	trace = ValueTrace(request.Selection)
 	profile = Profile(request.Selection)
-	if request.Option is in ("profile", "sampled")
-		return request.Option is "profile" then profile.Run(rest(0), rest(1)) else profile.Sample(rest(0), rest(1))
-	request.Option is "values" then trace.Run(rest(0), rest(1)) else trace.Trace(rest(0), rest(1))
+	if request.Option is in (profileText, sampled)
+		return request.Option is profileText then profile.Run(rest(0), rest(1)) else profile.Sample(rest(0), rest(1))
+	request.Option is values then trace.Run(rest(0), rest(1)) else trace.Trace(rest(0), rest(1))

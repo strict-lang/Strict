@@ -21,6 +21,11 @@ constant elsewhere = Platform.Current is not Platform.Windows
 constant Broken = "module {\n  func.func private @A() -> f64 {\n    return %missing : f64\n  }\n}"
 constant Unbuilt = NativeBuild(false, isReleased = true)
 constant cpuNotice = "llvm.mlir.global internal @strict_gpu_cpu_notice(1 : i64)"
+constant builtText = "Built "
+constant mlirExtension = ".mlir"
+constant closeBrace = "\n}"
+constant obj = "/obj/"
+constant emittedExtension = ".emitted"
 Folder NativeFolder
 	NativeBuild(gated = Logged).Folder.gated is Logged
 	NativeBuild(selection = "A").Folder.selection is "A"
@@ -37,10 +42,10 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	CodegenStamp(root).Pending(path)
 	isProgram = isTesting is false and IsProgram(path)
 	base = Output(path, isProgram)
-	beside = Path(base).PathOnly.text + "/obj/" + Path(base).FileName.text
-	objects = base.IndexOf("/obj/") >= 0 then base else beside
+	beside = Path(base).PathOnly.text + obj + Path(base).FileName.text
+	objects = base.IndexOf(obj) >= 0 then base else beside
 	compiled = Folder.Module(path, root, isCounting, isProgram, Target, sources)
-	module = EmitModule(compiled, Cached = objects + ".emitted", memory = cache.Recalled(objects + ".emitted"))
+	module = EmitModule(compiled, Cached = objects + emittedExtension, memory = cache.Recalled(objects + emittedExtension))
 	if module.types.Length is 0
 		return Error("NoTypesCompiled")
 	program = Emit(base, root)
@@ -67,7 +72,7 @@ TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = Emi
 		return built
 	NativeBuild(value, gated = recovered).Compile(path, root, true, isCounting, sources, emission)
 	code = RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
-	File(Output(path, false) + ".mlir").Delete
+	File(Output(path, false) + mlirExtension).Delete
 	1 + code
 Device(program Text, base Text, root Text) Text
 	NativeBuild.Device("module {\n}", "A", ".") is "module {\n" + PtxCache.Empty
@@ -109,7 +114,7 @@ Build(base Text, program Text, tools Toolchain, isCounting = false)
 	if isCrossing and Target is Platform.Windows and Path(base).FileName.text is "Strict"
 		return CrossBuild(base, program, tools, isCounting)
 	built = Rebuilt(base, BuildProfile.Runtime(value, program, tools.root), tools)
-	if built.StartsWith("Built ") is false
+	if built.StartsWith(builtText) is false
 		logger.Log(built)
 		return Error("NotBuilt")
 	delivered = built
@@ -133,7 +138,7 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 		return tools.Installing(missing)
 	tuned = Toolchain(tools, cpu = isReleased then "x86-64-v3" else "native", isReleased = isReleased, isEdited = isEdited)
 	if IsUnchanged(base, mlir, tuned)
-		return "Built " + tuned.Executable(base) + ", unchanged"
+		return builtText + tuned.Executable(base) + ", unchanged"
 	LinkStamp(base, tuned).Record(mlir)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
@@ -146,7 +151,7 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 		logger.Log(TestCounts(result.Output, result.exitCode, module.types).Summary(path))
 	if isCounting
 		File(executable).Delete
-		File(base + ".mlir").Delete
+		File(base + mlirExtension).Delete
 	result.exitCode
 Link(base Text, tools Toolchain) Text slow
 	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
@@ -155,7 +160,7 @@ Link(base Text, tools Toolchain) Text slow
 	stage = Intermediates.Stage(Process.Variable("STRICT_STAGE"))
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
-	isReplaced = stage is "" and isSwapped and built.StartsWith("Built ")
+	isReplaced = stage is "" and isSwapped and built.StartsWith(builtText)
 	problem = isReplaced then LinkSweep(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""
 	failed = (kept is "" then "Replaced " else "Could not replace ") + executable + ", " + problem + kept
@@ -168,7 +173,7 @@ CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	File(base + ".linux.mlir").Write(Mlir(program, tools.root, Platform.Linux))
 	crossed = LinuxBuild(tools).Build(base)
 	logger.Log(crossed)
-	if crossed.StartsWith("Built ") is false
+	if crossed.StartsWith(builtText) is false
 		return Error("CrossBuildFailed")
 Output(path Text, isProgram Boolean) Text
 	NativeBuild.Output("Character.strict", false) is "./obj/Character.test"
@@ -192,8 +197,8 @@ Mlir(program Text, root Text, platform Number) Text native
 		system = WindowsLink.WithoutLinkerOptions(system)
 	body = program.Substring(0, program.Length - 1)
 	if platform is Platform.Web
-		return WebBuild.Patch(body + runtime) + "\n" + system + "\n}"
-	Text.Combine((body, runtime, "\n", system, "\n}"), "")
+		return WebBuild.Patch(body + runtime) + "\n" + system + closeBrace
+	Text.Combine((body, runtime, "\n", system, closeBrace), "")
 Failure(program Text) Text
 	NativeBuild.Failure("unsupported: a\nb") is "unsupported: a\nb"
 	NativeBuild.Failure("x\nunsupported: a\nb") is "unsupported: a"

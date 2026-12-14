@@ -2,15 +2,16 @@ has tools Toolchain
 constant Missing = LinuxBuild(Toolchain.OnWindows)
 constant Target = " --target=x86_64-unknown-linux-gnu"
 constant Sections = " -mllvm -function-sections -mllvm -data-sections"
+constant linuxExtension = ".linux"
 Build(base Text) Text
 	Missing.Build("obj/output/missing").StartsWith("mlir-opt failed")
 	linux = Toolchain(tools.platform, tools.root, tools.natives, tools.isWeb, "x86-64-v3", Target)
-	lowered = linux.Lower(base + ".linux", "", Toolchain.Parts)
+	lowered = linux.Lower(base + linuxExtension, "", Toolchain.Parts)
 	if lowered is not ""
 		return lowered
-	if linux.PartsCompiled(base + ".linux") is false
-		return "clang failed for " + base + ".linux"
-	compiled = ToolRunner(tools.Locate("ld.lld")).Execute(LinuxBuild(linux).Relocatable(base + ".linux"))
+	if linux.PartsCompiled(base + linuxExtension) is false
+		return "clang failed for " + base + linuxExtension
+	compiled = ToolRunner(tools.Locate("ld.lld")).Execute(LinuxBuild(linux).Relocatable(base + linuxExtension))
 	if compiled.HasFailed
 		return "ld.lld failed: " + compiled.error
 	NativeSources(tools.natives).LinuxLink(base, BuildOutput.ReleasePath(base, "Linux"), tools.root)
