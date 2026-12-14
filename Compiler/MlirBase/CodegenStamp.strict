@@ -37,17 +37,21 @@ Inputs Texts slow
 Sum(files Texts, start Number, hashes = Dictionary(Text, Number)) Text slow
 	Output.Sum(List(Text), 5) is "5"
 	Output.Sum(Output.Inputs, 0, Output.Hashes(Output.Inputs)) is Output.Sum(Output.Inputs, 0)
+	Output.Sum("Json/Json.strict", 0, Output.Hashes("List.strict")) is Output.Sum("Json/Json.strict", 0)
 	known = hashes.Length is 0 then Hashes(files) else hashes
 	mutable sum = start
 	for files
-		sum = (sum + known(value)) % Range
+		sum = (sum + (value is in known then known(value) else Hash(value))) % Range
 	sum to Text
 Hashes(files Texts) Dictionary(Text, Number) slow
 	Output.Hashes(List(Text)).Length is 0
 	mutable hashes = Dictionary(Text, Number)
 	for files
-		hashes(value) = HashCode(value + "|" + File(value).ReadText).number % Range
+		hashes(value) = Hash(value)
 	hashes
+Hash(file Text) Number slow
+	Output.Hash("List.strict") is Output.Hashes("List.strict")("List.strict")
+	HashCode(file + "|" + File(file).ReadText).number % Range
 FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
