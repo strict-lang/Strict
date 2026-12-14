@@ -2,28 +2,27 @@ has path Text
 has files Texts
 has stamps Numbers
 constant Sample = InferenceUpdate(InferenceDisk.SampleFile, FileCompiler.Logging, (1, 2, 3))
-constant sampleMeta = (4, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
+constant sampleMeta = (InferenceDisk.Version, FrontendStamp.Current, 3, 0, 1, 2, 3, 0, 0, 0)
 constant Zero = List(Number) + 0
-constant sampleHeader = ByteEncoder.Empty.SevenBits(sampleMeta).bytes
-constant sampleBytes = (sampleHeader.Length, 0, 0, 0) + sampleHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
+constant sampleText = Text.Combine(sampleMeta, " ") + "\n" + Text.Combine(FileCompiler.Logging, "\n")
 Compute TypeInference slow
 	Sample.Compute is InferenceDisk.Logged
-	bytes = File(path).Exists then File(path).ReadBytes else List(Number)
-	size = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
-	size <= 0 or 4 + size > bytes.Length then ResolveCheck.Inference(files) else Unpack(bytes, size)
-Unpack(bytes Numbers, size Number) TypeInference
-	Sample.Unpack(sampleBytes, sampleHeader.Length) is InferenceDisk.Logged
-	meta = ByteEncoder(bytes.Slice(4, size)).Integers
+	content = File(path).Exists then File(path).ReadText else ""
+	split = content.IndexOf("\n")
+	split <= 0 then ResolveCheck.Inference(files) else Unpack(content, split)
+Unpack(content Text, split Number) TypeInference
+	Sample.Unpack(sampleText, sampleText.IndexOf("\n")) is InferenceDisk.Logged
+	meta = ParseNumbers(content.Substring(0, split))
 	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
 	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
 		return ResolveCheck.Inference(files)
 	changed = FindChanged(meta.Slice(4, meta(2)))
 	if changed.Length is 0 or changed.Length > InferenceDisk.MaxLeaves
 		return ResolveCheck.Inference(files)
-	FromBytes(bytes, size, meta, changed)
-FromBytes(bytes Numbers, size Number, meta Numbers, changed Numbers) TypeInference
-	Sample.FromBytes(sampleBytes, sampleHeader.Length, sampleMeta, Zero) is InferenceDisk.Logged
-	texts = Text.Utf8(bytes.Slice(4 + size, bytes.Length - 4 - size)).Split("\n")
+	FromText(content.Substring(split + 1, content.Length - split - 1), meta, changed)
+FromText(body Text, meta Numbers, changed Numbers) TypeInference
+	Sample.FromText(Text.Combine(FileCompiler.Logging, "\n"), sampleMeta, Zero) is InferenceDisk.Logged
+	texts = body.Split("\n")
 	if texts.Length < meta(2) + meta(3) or texts.Slice(0, meta(2)) is not files
 		return ResolveCheck.Inference(files)
 	old = InferenceDisk(".").Build(texts, meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2), meta(2), meta(3))
@@ -45,3 +44,14 @@ FindChanged(stored Numbers) Numbers
 	for stored
 		if value is not stamps(index)
 			index
+ParseNumbers(line Text) Numbers
+	InferenceUpdate.ParseNumbers("1 2 3") is (1, 2, 3)
+	InferenceUpdate.ParseNumbers("a 2").Length is 0
+	mutable result = List(Mutable(Number))
+	for line.Split(" ")
+		if value is not ""
+			parsed = value to Number
+			if parsed is Error
+				return List(Number)
+			result.Add(parsed)
+	result

@@ -1,5 +1,5 @@
 has root Text
-constant Version = 4
+constant Version = 5
 constant MinimumFiles = 10
 constant MaxLeaves = 16
 constant sampleInferring = Inferring(FileCompiler.Logging, Phases.Shapes(FileCompiler.Logging), List(Text))
@@ -9,9 +9,8 @@ constant Logged = ResolveCheck.Inference(FileCompiler.Logging)
 constant SampleFile = "./obj/Test.inference"
 constant oldFile = "./obj/OldCompiler.inference"
 constant cutFile = "./obj/Cut.inference"
-constant oldBytes = ByteEncoder.Empty.SevenBits(EntryNames(FileCompiler.Logging).Integers + (Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3)).bytes
-constant badHeader = ByteEncoder.Empty.SevenBits((Version, FrontendStamp.Current, 3, 0, 1, 2, 3)).bytes
-constant badStamps = (badHeader.Length, 0, 0, 0) + badHeader + Text.Combine(FileCompiler.Logging, "\n").Bytes
+constant oldBytes = (Text.Combine((Version, FrontendStamp.Current + 1, 3, 0, 1, 2, 3), " ") + "\n" + Text.Combine(FileCompiler.Logging, "\n")).Bytes
+constant badText = Text.Combine((Version, FrontendStamp.Current, 3, 0, 1, 2, 3), " ") + "\n" + Text.Combine(FileCompiler.Logging, "\n")
 constant TenFiles = Directory.Files(".", "*.strict").Slice(0, 10)
 constant v1Meta = (1, FrontendStamp.Current, 10, 0) + BinarySources(TenFiles).Stamped.stamps
 constant v1Bytes = ByteEncoder.Empty.SevenBits(EntryNames(TenFiles).Integers + v1Meta).bytes
@@ -140,23 +139,18 @@ CachePath(files Texts, stamp Number = FrontendStamp.Current) Text
 	root + "/obj/Inference_" + files.Length + "_" + HashCode(files).number + "_" + stamp + ".inference"
 Read(path Text, files Texts, stamps Numbers) TypeInference slow
 	Sample.Read("./obj/Missing.inference", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
-	if File(path).Exists is false
+	File(path).Exists then Unpack(File(path).ReadText, files, stamps) else Empty
+Unpack(content Text, files Texts, stamps Numbers) TypeInference
+	Sample.Unpack("0\n", FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	Sample.Unpack(badText, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
+	Sample.Unpack(badText, FileCompiler.Logging.Reverse, (1, 2, 3)).types.names.Length is 0
+	Sample.Unpack(badText, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	isSized = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current and meta(2) is files.Length
+	if isSized is false or meta.Length < 4 + meta(2) * 2 + meta(3) * 8 or meta.Slice(4, meta(2)) is not stamps
 		return Empty
-	bytes = File(path).ReadBytes
-	size = bytes.Length >= 4 then bytes(0) + bytes(1) * 256 + bytes(2) * 65536 + bytes(3) * 16777216 else 0
-	size > 0 and 4 + size <= bytes.Length then Unpack(bytes, size, files, stamps) else Empty
-Unpack(bytes Numbers, size Number, files Texts, stamps Numbers) TypeInference
-	Sample.Unpack((0, 0, 0, 0, 0, 0, 0, 0), 4, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
-	Sample.Unpack(badStamps, badHeader.Length, FileCompiler.Logging, (1, 2, 4)).types.names.Length is 0
-	Sample.Unpack(badStamps, badHeader.Length, FileCompiler.Logging.Reverse, (1, 2, 3)).types.names.Length is 0
-	Sample.Unpack(badStamps, badHeader.Length, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
-	meta = ByteEncoder(bytes.Slice(4, size)).Integers
-	isHead = meta.Length >= 4 and meta(0) is Version and meta(1) is FrontendStamp.Current
-	if isHead is false or meta(2) is not files.Length or meta.Length < 4 + meta(2) * 2 + meta(3) * 8
-		return Empty
-	if meta.Slice(4, meta(2)) is not stamps
-		return Empty
-	texts = Text.Utf8(bytes.Slice(4 + size, bytes.Length - 4 - size)).Split("\n")
+	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
 	counts = meta.Slice(4 + meta(2) * 2, meta.Length - 4 - meta(2) * 2)
 	if texts.Length < meta(2) + meta(3) * 5 + counts.Slice(0, meta(3) * 8).Sum or texts.Slice(0, meta(2)) is not files
 		return Empty
@@ -194,8 +188,5 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner
-	header = ByteEncoder.Empty.SevenBits(counts).bytes
-	size = header.Length
-	prefix = (size % 256, (size / 256).Floor % 256, (size / 65536).Floor % 256, (size / 16777216).Floor % 256)
-	WholeFile(path).Write(prefix + header + Text.Combine(texts, "\n").Bytes)
+	WholeFile(path).Write(Text.Combine(counts, " ") + "\n" + Text.Combine(texts, "\n"))
 	CachePrune(root).Daily
