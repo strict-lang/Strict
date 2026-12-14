@@ -67,11 +67,14 @@ IsNewFailure(repo Text, output Text) Boolean slow
 IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
 	Missing.IssuesOf("Test passed: a in Go at A.strict:line 2 (1 ms)\n\tat Go in B.strict:line 3").Length is 0
+	Missing.IssuesOf("./B.strict:line 1: X\n./A.strict:line 1: Y") is ("./A.strict:line 1: Y", "./B.strict:line 1: X")
+	mutable issues = List(Mutable(Text))
 	for output.Lines
 		isPlaced = value.IndexOf(line) > 0 and value.Split(line).First.IndexOf(" ") < 0
 		isFail = value.StartsWith("Test failed:") or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
 		if isPlaced or isFail
-			value
+			issues.Add(value)
+	issues.Sorted
 UncheckChecks(checks Texts) Text slow
 	Missing.UncheckChecks(List(Text)) is ""
 	repos = isFull then ExistingSiblings else List(Text)
