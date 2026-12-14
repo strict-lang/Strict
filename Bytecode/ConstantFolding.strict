@@ -135,11 +135,14 @@ Qualify(node Node) Node
 	Limits.Qualify(Node(NodeKind.Binary, "*", (Limit, Two))) to Text is "Count.Limit * 2"
 	Limits.Qualify(Node(NodeKind.Call, "Twice", (Two, Two))) to Text is "Count.Twice(2, 2)"
 	Limits.Qualify(Limit).children(0).Kind is NodeKind.Type
+	ConstantFolding("B/Count", Counts).Qualify(Node(NodeKind.Call, "Count", Two)).children(0).text is "B/Count"
 	if node.Kind is NodeKind.Identifier and inference.ConstantOf(typeName, node.text) is not ""
 		return Node(NodeKind.Member, node.text, Node(NodeKind.Type, typeName))
 	mutable qualified = List(Mutable(Node))
 	for node.children
 		qualified.Add(Qualify(value))
+	if node.Kind is NodeKind.Call and typeName.EndsWith("/" + node.text)
+		return TypePaths(inference).Attach(Node(node.Kind, node.text, qualified), typeName)
 	if node.Kind is NodeKind.Call and inference.types.MethodsOf(typeName).TypeOf(node.text) is not ""
 		return Node(NodeKind.MethodCall, node.text, List(Node) + Node(NodeKind.Type, typeName) + qualified)
 	Node(node.Kind, node.text, qualified)
