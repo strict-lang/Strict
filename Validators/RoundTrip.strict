@@ -4,7 +4,7 @@ constant Long = "constant Pairing = Purity(Emit(\"" + "x".Repeat(100) + "\", 2),
 constant Quoted = ("constant A = \"\"\"", "\tx\"\"\"", "Run", "\t1")
 constant Longer = Long.Replace("x\"", "xxxxxxxxxxxxxxx\"")
 Format(lines Texts) Texts
-	RoundTrip.Format(("Run", "	let x=(1,2)")) is ("Run", "	let x = (1, 2)")
+	RoundTrip.Format(("Run", "	x=(1,2)")) is ("Run", "	x = (1, 2)")
 	RoundTrip.Format(("has number ", "Twice Number", "	number*2")) is ("has number", "Twice Number", "	number * 2")
 	RoundTrip.Format(("Run", "\t1", "")) is ("Run", "\t1") and RoundTrip.Format(("has x", "\t1")) is ("has x")
 	RoundTrip.Format(("constant A = B(", "\t1", ")", "Run", "\t1")) is ("constant A = B(1)", "Run", "\t1")
@@ -77,8 +77,10 @@ Body(lines Texts, start Number) Texts slow
 	RoundTrip.Body(("Run", "\t(1,2)"), 1) is ("\t(1, 2)")
 	RoundTrip.Body(("Run", Packed), 1) is (Packed)
 	RoundTrip.Body(("Run", "\t1", Packed), 1) is ("\t1", Packed)
+	RoundTrip.Body(("Run", "\tx = (1,2)", "\tx"), 1).First is "\tx = (1, 2)"
 	for BodyParser(lines).Block(start, 1).Lines("	")
-		value.Length > Limits.MaxCharacters then lines(start + index) else value
+		unmarked = value.Replace("\tlet ", "\t")
+		unmarked.Length > Limits.MaxCharacters then lines(start + index) else unmarked
 Tab(lines Texts) Texts
 	RoundTrip.Tab(("Run", "    1")) is ("Run", "\t1")
 	RoundTrip.Tab(("    Run", "        1")) is ("Run", "\t1")
