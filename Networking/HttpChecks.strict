@@ -7,6 +7,11 @@ Signatures Number
 	Hmac.Sha256(longKey, Order) is "9de0df3d6e3c6337bd5eef4be68141f85d566f877d14027f3c9850d6f6f9f6f1"
 	Hmac.Sha256("schluessel", "Kaese") is "7a8578dab181af301800994db18edf3eb36549091f113427a262fd2746a98544"
 	0
+Digests Number slow
+	File("obj/fox.txt").Write(fox) is not Error
+	FileDigest.Sha256("obj/fox.txt") is "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592"
+	FileDigest.Sha256("obj/missing.txt") is Error("FileNotFound: obj/missing.txt")
+	0
 Online Number slow
 	Http.Fetch("GET", "https://api.binance.com/api/v3/time").status is 200
 	Http.Fetch("GET", "https://api.binance.com/api/v3/time").body.StartsWith("{\"serverTime\":")

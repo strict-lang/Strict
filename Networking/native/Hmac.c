@@ -1,8 +1,9 @@
 /* HMAC-SHA256 (RFC 2104 over the SHA-256 of FIPS 180-4) in portable C without the crypto of an OS: the lowercase hex of
-   the digest of a message signed with a secret, both texts taken as their UTF-8 bytes. */
+   the digest of a message signed with a secret, both texts taken as their UTF-8 bytes, and the SHA-256 of a file. */
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "strict.h"
 
@@ -107,9 +108,16 @@ static void digested(const unsigned char* first, size_t firstSize, const unsigne
 	finished(&hash, digest);
 }
 
-STRICT_EXPORT double Hmac_Sha256(double self, double secret, double message)
+static double hexed(const unsigned char* digest)
 {
 	static _Thread_local char hex[65];
+	for (int index = 0; index < 32; index++)
+		snprintf(hex + index * 2, 3, "%02x", digest[index]);
+	return strict_text_result(hex);
+}
+
+STRICT_EXPORT double Hmac_Sha256(double self, double secret, double message)
+{
 	const char* key = strict_text(secret);
 	const char* text = strict_text(message);
 	key = key ? key : "";
@@ -127,7 +135,39 @@ STRICT_EXPORT double Hmac_Sha256(double self, double secret, double message)
 	}
 	digested(inner, 64, (const unsigned char*)text, strlen(text), innerDigest);
 	digested(outer, 64, innerDigest, 32, digest);
-	for (int index = 0; index < 32; index++)
-		snprintf(hex + index * 2, 3, "%02x", digest[index]);
-	return strict_text_result(hex);
+	return hexed(digest);
+}
+
+/* the Error keeps its name, every failed path gets its own (failures are rare) */
+static double file_failed(const char* reason, const char* path)
+{
+	size_t size = strlen(reason) + strlen(path) + 1;
+	char* name = malloc(size);
+	if (!name)
+		return strict_fail(reason);
+	snprintf(name, size, "%s%s", reason, path);
+	return strict_fail(name);
+}
+
+/* the SHA-256 of the bytes of the file at path as lowercase hex, read in 64 KB pieces */
+STRICT_EXPORT double FileDigest_Sha256(double self, double path)
+{
+	static _Thread_local unsigned char piece[65536];
+	const char* name = strict_text(path);
+	name = name ? name : "";
+	FILE* file = fopen(name, "rb");
+	if (!file)
+		return file_failed("FileNotFound: ", name);
+	sha256 hash;
+	started(&hash);
+	size_t size;
+	while ((size = fread(piece, 1, sizeof(piece), file)) > 0)
+		added(&hash, piece, size);
+	int isBroken = ferror(file);
+	fclose(file);
+	if (isBroken)
+		return file_failed("FileNotReadable: ", name);
+	unsigned char digest[32];
+	finished(&hash, digest);
+	return hexed(digest);
 }

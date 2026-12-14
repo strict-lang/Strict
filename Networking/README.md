@@ -18,6 +18,8 @@ programs of the repository.
   run at most at once (`TooManyHttpRequests`).
 - `Hmac.Sha256(secret, message)`: the HMAC-SHA256 of the message as lowercase
   hex, the signature of APIs like Binance, in portable C (`native/Hmac.c`).
+- `FileDigest.Sha256(path)`: the SHA-256 of a file's bytes as lowercase hex
+  (`FileNotFound: path` when it cannot be opened), same C file.
 
 Windows uses WinHTTP (TLS 1.2 and 1.3, the system proxy), Linux and macOS load
 libcurl when first used (no headers needed to build), the web a synchronous
