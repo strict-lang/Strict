@@ -1,5 +1,6 @@
 has root Text
 constant FileName = "/obj/Strict.hold"
+constant gone = "gone"
 IsHeld Boolean slow
 	SelfBuild("obj/output/Missing", "s").Rebuilt(List(Text) + "test") is SelfBuild.Current
 	HoldCheck("obj/output/Missing").IsHeld is false
@@ -15,7 +16,8 @@ IsHeld Boolean slow
 	space = first.IndexOf(" ")
 	pid = space > 0 then first.Substring(0, space) to Number else 0
 	recorded = space > 0 then first.Substring(space + 1).Trim else ""
-	if pid is not Error and pid > 0 and recorded is not "" and ProcessStart(pid) is recorded
+	current = pid is not Error and pid > 0 and recorded is not "" then ProcessStart(pid) else gone
+	if current is recorded or current is ""
 		return true
 	ignore(File(root + FileName).Delete)
 	false
@@ -27,12 +29,14 @@ IsHolding(reason = "") Boolean slow
 	started is not "" and File(root + FileName).Write(text) is not Error
 ProcessStart(id Number) Text slow
 	HoldCheck(".").ProcessStart(Process.Id) is not ""
-	HoldCheck(".").ProcessStart(99999999) is ""
+	HoldCheck(".").ProcessStart(99999999) is gone
 	if id <= 0
-		return ""
-	script = "$p=Get-Process -Id " + id + " -EA SilentlyContinue;if($p){$p.StartTime.ToUniversalTime().ToString('o')}"
+		return gone
+	found = "if($p){$p.StartTime.ToUniversalTime().ToString('o')}else{'" + gone + "'}"
+	script = "$p=Get-Process -Id " + id + " -EA SilentlyContinue;" + found
 	win = Process.RunTool("powershell", "-NoProfile -Command \"" + script + "\"")
-	(Process.OperatingSystem is "Windows" then win else Process.RunTool("ps", "-p " + id + " -o lstart=")).Output.Trim
+	result = Process.OperatingSystem is "Windows" then win else Process.RunTool("ps", "-p " + id + " -o lstart=")
+	result.Output.Trim is "" and result.exitCode is 1 then gone else result.Output.Trim
 IsInstalled(executable Text) Boolean
 	HoldCheck(".").IsInstalled("strict.exe")
 	HoldCheck(".").IsInstalled("strict.stage1.exe") is false
