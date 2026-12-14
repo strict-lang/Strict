@@ -18185,6 +18185,32 @@
     %result = func.call @strict_environment(%key) : (!llvm.ptr) -> f64
     return %result : f64
   }
+  // the process id in a Number, 0 when it is none (below 1 or above the largest id; kill(-1) would reach every process)
+  func.func private @strict_process_number(%id: f64) -> i32 {
+    %one = arith.constant 1.0 : f64
+    %largest = arith.constant 2147483647.0 : f64
+    %isAbove = arith.cmpf oge, %id, %one : f64
+    %isBelow = arith.cmpf ole, %id, %largest : f64
+    %isId = arith.andi %isAbove, %isBelow : i1
+    %zero = arith.constant 0.0 : f64
+    %valid = arith.select %isId, %id, %zero : f64
+    %number = arith.fptosi %valid : f64 to i32
+    return %number : i32
+  }
+  llvm.mlir.global internal constant @strict_process_not_stopped("\13\00\00\00\00\00\00\00\13\00\00\00\00\00\00\00ProcessNotStopped: \00") : !llvm.array<36 x i8>
+  // the id of the process it stopped, ProcessNotStopped when there was none to stop
+  func.func private @strict_process_stop(%self: f64, %id: f64) -> f64 {
+    %number = func.call @strict_process_number(%id) : (f64) -> i32
+    %isEnded = func.call @strict_process_ended(%number) : (i32) -> i1
+    cf.cond_br %isEnded, ^stopped, ^failed
+  ^stopped:
+    return %id : f64
+  ^failed:
+    %notStoppedLengths = llvm.mlir.addressof @strict_process_not_stopped : !llvm.ptr
+    %idText = func.call @strict_number_text(%id) : (f64) -> f64
+    %notStopped = func.call @strict_file_error(%notStoppedLengths, %idText) : (!llvm.ptr, f64) -> f64
+    return %notStopped : f64
+  }
   func.func private @strict_environment(%key: !llvm.ptr) -> f64 {
     %setting = llvm.call @getenv(%key) : (!llvm.ptr) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr

@@ -1,12 +1,12 @@
 has path Text
 constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
-constant Pair = EmissionCache.Separator + "a\nx" + EmissionCache.Separator + "b\ny"
+constant Pair = EmissionCache.Separator + "a\nx" + EmissionCache.Separator + "b\ny" + EmissionCache.Separator
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
 	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
-	File(Written.path).ReadText.IndexOf(EmissionCache.Separator + "b\ny" + EmissionCache.Separator + "c\nz") >= 0
+	File(Written.path).ReadText is Pair + EmissionCache.Separator + "c\nz" + EmissionCache.Separator
 	Written.Save(List(Text) + "c", List(Text) + "z", EmissionCache.Counting.Parse(Pair)).Length is 1
-	File(Written.path).ReadText.Trim is (EmissionCache.Separator + "c\nz").Trim
+	File(Written.path).ReadText is EmissionCache.Separator + "c\nz" + EmissionCache.Separator
 	Written.Save(("a", "b"), ("x", "y"), EmissionCache.Counting.Parse(Pair)).Length is 2
 	Written.Save(List(Text) + "c", List(Text) + "z", Dictionary(Text, Text)).Length is 1
 	if stored.Length is 0
@@ -28,7 +28,8 @@ Append(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text
 			added.Add(EmissionCache.Separator + value + "\n")
 			added.Add(emitted(index))
 			updated(value) = emitted(index)
-	added.Length > 0 and File(path).Append(Text.Combine(added, "")) is Error then Failed else updated
+	sealed = Text.Combine(added, "") + EmissionCache.Separator
+	added.Length > 0 and File(path).Append(sealed) is Error then Failed else updated
 Failed Error slow
 	File(path).Delete
 	Error("FileNotWritten: " + path)
@@ -43,5 +44,5 @@ Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 			lines.Add(header + value)
 			lines.Add(emitted(index))
 			current(value) = emitted(index)
-	WholeFile(path).Write(lines)
+	WholeFile(path).Write(Text.Combine(lines, "\n") + EmissionCache.Separator)
 	current

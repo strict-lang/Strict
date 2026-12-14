@@ -37,6 +37,9 @@ OperatingSystem Text
 Current Process
 	Process.Current.IsAvailable
 	Process("")
+Stop(id Number) Number slow
+	Process.Stop(0) is Error("ProcessNotStopped: 0")
+	Error("ProcessNotStopped: " + id)
 Wait(seconds Number) slow
 Collect
 Elapsed Number
@@ -60,6 +63,8 @@ Variable(name Text) Text
 	Process.Variable("StrictVariableNeverSet") is ""
 	Process.Variable("PATH").Length > 0
 	Error("Process.Variable needs the native runtime to read " + name)
+ChangeVariable(name Text, setting Text) slow
+	Error("Process.ChangeVariable needs the native runtime to set " + name + " to " + setting)
 Input Text slow
 	""
 InputLine Text slow

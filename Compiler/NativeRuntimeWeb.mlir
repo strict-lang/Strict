@@ -302,6 +302,8 @@
   llvm.func @qsort(!llvm.ptr, i32, i32, !llvm.ptr)
   llvm.func @strcasecmp(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @getenv(!llvm.ptr) -> !llvm.ptr
+  llvm.func @setenv(!llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.func @unsetenv(!llvm.ptr) -> i32
   llvm.func @stat(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @localtime(!llvm.ptr) -> !llvm.ptr
   llvm.mlir.global internal constant @strict_separator_path("\01\00\00\00\00\00\00\00\01\00\00\00\00\00\00\00/\00") : !llvm.array<18 x i8>
@@ -684,6 +686,29 @@
   func.func private @strict_text_of(%global: !llvm.ptr) -> f64 {
     %bits = func.call @strict_bits(%global) : (!llvm.ptr) -> f64
     return %bits : f64
+  }
+  func.func private @strict_process_ended(%number: i32) -> i1 {
+    %no = arith.constant false
+    return %no : i1
+  }
+  // children started afterwards inherit it, an empty value removes the variable
+  func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
+    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %setting = func.call @strict_text_ptr(%value) : (f64) -> !llvm.ptr
+    %first = llvm.load %setting : !llvm.ptr -> i8
+    %end = arith.constant 0 : i8
+    %isEmpty = arith.cmpi eq, %first, %end : i8
+    cf.cond_br %isEmpty, ^remove, ^set
+  ^remove:
+    %removed = llvm.call @unsetenv(%key) : (!llvm.ptr) -> i32
+    cf.br ^done
+  ^set:
+    %replace = arith.constant 1 : i32
+    %changed = llvm.call @setenv(%key, %setting, %replace) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    cf.br ^done
+  ^done:
+    %none = arith.constant 0.0 : f64
+    return %none : f64
   }
   func.func private @strict_process_launch(%path: f64, %arguments: f64) -> f64 {
     %notStartedLengths = llvm.mlir.addressof @strict_process_not_started : !llvm.ptr

@@ -78,6 +78,7 @@
   llvm.func @GetFileAttributesA(!llvm.ptr) -> i32
   llvm.func @CreateDirectoryA(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @getenv(!llvm.ptr) -> !llvm.ptr
+  llvm.func @_putenv_s(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @GetLocaleInfoA(i32, i32, !llvm.ptr, i32) -> i32
   llvm.func @SearchPathA(!llvm.ptr, !llvm.ptr, !llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @GetTempPathA(i32, !llvm.ptr) -> i32
@@ -90,6 +91,7 @@
   llvm.func @GetExitCodeProcess(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @GetProcessTimes(!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
   llvm.func @CloseHandle(!llvm.ptr) -> i32
+  llvm.func @OpenProcess(i32, i32, i32) -> !llvm.ptr
   llvm.func @DeleteFileA(!llvm.ptr) -> i32
   llvm.func @GetModuleFileNameA(!llvm.ptr, !llvm.ptr, i32) -> i32
   llvm.func @GetFileAttributesExA(!llvm.ptr, i32, !llvm.ptr) -> i32
@@ -1072,6 +1074,37 @@
   }
   // Process.Launched: a hidden child in its own process group that inherits no handles and is not waited for, outside
   // the job of strict_child_joined (breakaway, again inside it when an outer job does not allow that)
+  // ends the process of id (0 is none) and waits up to 5 s until it is gone
+  func.func private @strict_process_ended(%number: i32) -> i1 {
+    %none = arith.constant 0 : i32
+    %no = arith.constant false
+    %isNumber = arith.cmpi ne, %number, %none : i32
+    cf.cond_br %isNumber, ^open, ^done
+  ^open:
+    %terminateAndWait = arith.constant 1048577 : i32
+    %process = llvm.call @OpenProcess(%terminateAndWait, %none, %number) : (i32, i32, i32) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %isOpen = llvm.icmp "ne" %process, %null : !llvm.ptr
+    cf.cond_br %isOpen, ^terminate, ^done
+  ^terminate:
+    %exitCode = arith.constant 1 : i32
+    %ended = llvm.call @TerminateProcess(%process, %exitCode) : (!llvm.ptr, i32) -> i32
+    %patience = arith.constant 5000 : i32
+    %waited = llvm.call @WaitForSingleObject(%process, %patience) : (!llvm.ptr, i32) -> i32
+    %closed = llvm.call @CloseHandle(%process) : (!llvm.ptr) -> i32
+    %isEnded = arith.cmpi ne, %ended, %none : i32
+    return %isEnded : i1
+  ^done:
+    return %no : i1
+  }
+  // children started afterwards inherit it, an empty value removes the variable (_putenv_s also updates getenv)
+  func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
+    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %setting = func.call @strict_text_ptr(%value) : (f64) -> !llvm.ptr
+    %changed = llvm.call @_putenv_s(%key, %setting) : (!llvm.ptr, !llvm.ptr) -> i32
+    %none = arith.constant 0.0 : f64
+    return %none : f64
+  }
   func.func private @strict_process_launch(%path: f64, %arguments: f64) -> f64 {
     %startupSize = arith.constant 104 : i64
     %startupLength = arith.constant 104 : i32

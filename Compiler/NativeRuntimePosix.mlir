@@ -68,6 +68,8 @@
   llvm.func @qsort(!llvm.ptr, i64, i64, !llvm.ptr)
   llvm.func @strcasecmp(!llvm.ptr, !llvm.ptr) -> i32
   llvm.func @getenv(!llvm.ptr) -> !llvm.ptr
+  llvm.func @setenv(!llvm.ptr, !llvm.ptr, i32) -> i32
+  llvm.func @unsetenv(!llvm.ptr) -> i32
   llvm.func @access(!llvm.ptr, i32) -> i32
   llvm.func @mkstemp(!llvm.ptr) -> i32
   llvm.func @close(i32) -> i32
@@ -867,6 +869,44 @@
     return %number : f64
   }
   // Process.Launched: a forked child in its own session runs the program through the shell with no terminal, unwaited
+  // kills the process of id (0 is none) and reaps it when it is a child
+  func.func private @strict_process_ended(%child: i32) -> i1 {
+    %none = arith.constant 0 : i32
+    %no = arith.constant false
+    %isChild = arith.cmpi ne, %child, %none : i32
+    cf.cond_br %isChild, ^kill, ^done
+  ^kill:
+    %killSignal = arith.constant 9 : i32
+    %killed = llvm.call @kill(%child, %killSignal) : (i32, i32) -> i32
+    %isKilled = arith.cmpi eq, %killed, %none : i32
+    cf.cond_br %isKilled, ^reap, ^done
+  ^reap:
+    %null = llvm.mlir.zero : !llvm.ptr
+    %reaped = llvm.call @waitpid(%child, %null, %none) : (i32, !llvm.ptr, i32) -> i32
+    %yes = arith.constant true
+    return %yes : i1
+  ^done:
+    return %no : i1
+  }
+  // children started afterwards inherit it, an empty value removes the variable
+  func.func private @strict_process_changevariable(%self: f64, %name: f64, %value: f64) -> f64 {
+    %key = func.call @strict_text_ptr(%name) : (f64) -> !llvm.ptr
+    %setting = func.call @strict_text_ptr(%value) : (f64) -> !llvm.ptr
+    %first = llvm.load %setting : !llvm.ptr -> i8
+    %end = arith.constant 0 : i8
+    %isEmpty = arith.cmpi eq, %first, %end : i8
+    cf.cond_br %isEmpty, ^remove, ^set
+  ^remove:
+    %removed = llvm.call @unsetenv(%key) : (!llvm.ptr) -> i32
+    cf.br ^done
+  ^set:
+    %replace = arith.constant 1 : i32
+    %changed = llvm.call @setenv(%key, %setting, %replace) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    cf.br ^done
+  ^done:
+    %none = arith.constant 0.0 : f64
+    return %none : f64
+  }
   func.func private @strict_process_launch(%path: f64, %arguments: f64) -> f64 {
     %none = arith.constant 0 : i32
     %failure = arith.constant 127 : i32

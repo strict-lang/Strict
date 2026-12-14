@@ -79,9 +79,11 @@ HeadName(node Node) Text
 	TypePaths.HeadName(Parser(Tokenizer("Item(1).Scaled").Tokens).Parse) is "Item"
 	TypePaths.HeadName(Parser(Tokenizer("Item.Zero").Tokens).Parse) is "Item"
 	TypePaths.HeadName(Node(NodeKind.Number, "2")) is ""
+	TypePaths.HeadName(Parser(Tokenizer("Item.Zero to Text").Tokens).Parse) is "Item"
 	if node.Kind is in (NodeKind.Identifier, NodeKind.Call)
 		return node.text
-	node.Kind is in ("Member", "MethodCall", "Index") and node.children.Length > 0 then HeadName(node.children(0)) else ""
+	isNested = node.Kind is in ("Member", "MethodCall", "Index", NodeKind.Binary)
+	isNested and node.children.Length > 0 then HeadName(node.children(0)) else ""
 Resolve(prefix Text, head Text) Text
 	Sample.Resolve("A", "Item") is "Item"
 	Sample.Resolve("B", "Item") is "B/Item"
