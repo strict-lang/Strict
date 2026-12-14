@@ -27,10 +27,18 @@ constant diamond = ("A.One||B.Read", "A.Two||B.Read", "A.Top||A.One,A.Two")
 constant Reached = ("File.ReadLines|slow|", "Reader.Loaded||File.ReadLines", "Reader.Shown||Reader.Loaded", "Reader.Twice||Number.+")
 Collect(paths Texts, markers Texts) Texts slow
 	InputOutputs.Collect(List(Text), Slowly).Length is 0
+	Settle(RecordsOf(paths), markers)
+Pair(paths Texts) List(Texts) slow
+	InputOutputs.Pair(List(Text)).Length is 2
+	records = RecordsOf(paths)
+	callers = Callers(records)
+	(Spread(callers, Seeds(records, Slowly)), Spread(callers, Seeds(records, Natively)))
+RecordsOf(paths Texts) Texts slow
+	InputOutputs.RecordsOf(List(Text)).Length is 0
 	mutable records = List(Mutable(Text))
 	for Parse(paths, Read(paths))
 		records = records + value
-	Settle(records, markers)
+	records
 Read(paths Texts) List(Texts) slow
 	InputOutputs.Read(List(Text) + "Validators/InputOutputs.strict").First.First.StartsWith("has inference")
 	for paths
@@ -90,12 +98,41 @@ Callers(records Texts) Dictionary(Text, Texts)
 	InputOutputs.Callers(Reached)("Reader.Loaded") is ("Reader.Shown")
 	"Reader.Twice" is not in InputOutputs.Callers(Reached)
 	InputOutputs.Callers(diamond)("B.Read") is ("A.One", "A.Two")
-	mutable callers = Dictionary(Text, Texts)
-	for records
-		caller = SureMethods.Key(value)
-		for SureMethods.CallList(value)
-			callers(value) = (value is in callers then callers(value) else List(Text)) + caller
-	callers
+	slots = Slots(records)
+	mutable heads = List(Mutable(Number)) + Missing(slots.Length)
+	mutable prevs = List(Mutable(Number))
+	mutable sources = List(Mutable(Text))
+	for record, target in records, SureMethods.CallList(record)
+		slot = slots(target)
+		prevs.Add(heads(slot))
+		heads(slot) = sources.Length
+		sources.Add(SureMethods.Key(record))
+	CombineChains(slots, heads, prevs, sources)
+Slots(records Texts) Dictionary(Text, Number)
+	InputOutputs.Slots(Reached)("Reader.Loaded") >= 0
+	mutable slots = Dictionary(Text, Number)
+	for record, target in records, SureMethods.CallList(record)
+		if target is not in slots
+			slots(target) = slots.Length
+	slots
+Missing(count Number) Numbers
+	InputOutputs.Missing(2) is (-1, -1)
+	for count
+		-1
+CombineChains(slots Dictionary(Text, Number), heads Numbers, prevs Numbers, sources Texts) Dictionary(Text, Texts)
+	InputOutputs.CombineChains(Dictionary(("B", 0)), List(Number) + 0, List(Number) + -1, List(Text) + "A")("B") is ("A")
+	mutable calling = Dictionary(Text, Texts)
+	for slots.keysAndValues
+		calling(value.Key) = Chain(heads(value.Value), prevs, sources)
+	calling
+Chain(head Number, prevs Numbers, sources Texts) Texts
+	InputOutputs.Chain(1, (-1, 0), ("A", "B")) is ("A", "B")
+	mutable cursor = head
+	mutable parts = List(Mutable(Text))
+	for as long as cursor >= 0
+		parts.Add(sources(cursor))
+		cursor = prevs(cursor)
+	parts.Reverse
 Spread(callers Dictionary(Text, Texts), seeds Texts) Texts
 	InputOutputs.Spread(InputOutputs.Callers(Reversed), List(Text) + "File.ReadLines").Length is 3
 	InputOutputs.Spread(InputOutputs.Callers(diamond), List(Text) + "B.Read") is ("B.Read", "A.One", "A.Two", "A.Top")

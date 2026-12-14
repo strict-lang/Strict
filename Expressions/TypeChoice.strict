@@ -22,13 +22,18 @@ Chosen(files Texts, source Text) Texts
 	Plain.Chosen(("../Ben/Asking/Kata.strict", "../Other/Kata.strict"), "./Core/Use.strict").Length is 2
 	Plain.Chosen(("./LogoApp/Scene.strict", "./LogoApp/Scene.strict"), "./LogoApp/Game.strict").Length is 2
 	TypeChoice("has scene Starfall/Scene").Chosen(worldScenes, "Examples/Worlds/Catalog.strict") is (worldScenes.Last)
-	names = Names(files)
-	mutable counts = Dictionary(Text, Number)
-	for names
-		counts(value) = (value is in counts then counts(value) else 0) + 1
+	Filter(files, Names(files), source)
+Filter(files Texts, names Texts, source Text) Texts
+	Plain.Filter(Project, Plain.Names(Project), "./LogoApp/Game.strict").Length is 2
+	mutable resolved = Dictionary(Text, Text)
+	mutable packs = Dictionary(Text, Texts)
 	for files
-		best = counts(names(index)) > 1 then Best(FindSameName(files, names, names(index)), source) else value
-		if best is "" or best is value or IsQualified(value)
+		name = names(index)
+		if name is not in resolved
+			many = names.Count(name) > 1
+			packs(name) = many then Packages(name.Replace(strictExtension, "")) else List(Text)
+			resolved(name) = many then Best(FindSameName(files, names, name), source, packs(name), true) else value
+		if resolved(name) is "" or resolved(name) is value or IsQualified(value, packs(name), true)
 			value
 Names(files Texts) Texts
 	Plain.Names("x\\Scene.strict") is ("Scene.strict")
@@ -44,7 +49,7 @@ FindSameName(files Texts, names Texts, name Text) Texts
 	for files
 		if names(index) is name
 			value
-Best(candidates Texts, source Text) Text
+Best(candidates Texts, source Text, packed = List(Text), isPacked = false) Text
 	Qualified.Best(Scenes, "./Content/Catalog.strict") is "./WebWars/Scene.strict"
 	Plain.Best(Scenes, "./Content/Catalog.strict") is ""
 	Both.Best(Scenes, "./Content/Catalog.strict") is ""
@@ -52,10 +57,11 @@ Best(candidates Texts, source Text) Text
 	if candidates.Length <= 1
 		return candidates.Length is 1 then candidates.First else ""
 	short = Path(candidates.First.Replace("\\", "/")).FileName.RemoveExtension.text
+	known = isPacked then packed else Packages(short)
 	same = InFolder(candidates, Path(source.Replace("\\", "/")).PathOnly.text, false)
-	if same.Length > 0 and (Packages(short).Length is 0 or FolderTypes.HasBare(lines, short))
+	if same.Length > 0 and (known.Length is 0 or FolderTypes.HasBare(lines, short))
 		return same.Length is 1 then same.First else ""
-	qualified = Qualifying(candidates)
+	qualified = Qualifying(candidates, known, true)
 	if candidates.Length is 1 or qualified.Length > 0
 		return candidates.Length is 1 then candidates.First else (qualified.Length is 1 then qualified.First else "")
 	local = IsSibling(source) then List(Text) else Own(candidates)
@@ -85,13 +91,15 @@ Root(candidates Texts) Text
 				return ""
 			rooted = value
 	rooted
-Qualifying(candidates Texts) Texts
+Qualifying(candidates Texts, packed = List(Text), isPacked = false) Texts
 	Qualified.IsQualified("x\\WebWars\\Scene.strict")
 	Both.Qualifying(Scenes) is Scenes
+	first = candidates.Length is 0 then "" else Names(List(Text) + candidates.First).First
+	known = isPacked or first is "" then packed else Packages(first.Replace(strictExtension, ""))
 	for candidates
-		if IsQualified(value)
+		if IsQualified(value, known, true)
 			value
-IsQualified(path Text) Boolean
+IsQualified(path Text, packed = List(Text), isPacked = false) Boolean
 	Qualified.IsQualified("./WebWars/Scene.strict")
 	Plain.IsQualified("./WebWars/Scene.strict") is false
 	TypeChoice(("has a WebWars/Scenery", "\tlet b = \"WebWars/Scene\"")).IsQualified("./WebWars/Scene.strict") is false
@@ -99,7 +107,7 @@ IsQualified(path Text) Boolean
 	parts = path.Replace("\\", "/").Split("/")
 	folder = parts.Length > 1 then parts(parts.Length - 2) else ""
 	prefix = parts.Length > 2 then parts(parts.Length - 3) + "/" + folder else folder
-	qualified = Packages(parts.Last.Replace(strictExtension, ""))
+	qualified = isPacked then packed else Packages(parts.Last.Replace(strictExtension, ""))
 	folder is in qualified or prefix is in qualified
 Ambiguous(names Texts, path Text) Texts
 	Plain.Ambiguous(("Scene", "Scene", "Unit", "Unit"), "A").Length is 1

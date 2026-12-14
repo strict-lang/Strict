@@ -94,11 +94,12 @@ Seal(source Text) Numbers
 Hash(path Text) Number
 	BinarySources.Hash("./Missing.strict") is 0
 	BinarySources.Hash("./Any.strict") is HashCode(File("./Any.strict").ReadText).number
+	kept = Memo.Texts(path, hashText)
+	if kept.Length > 0
+		return kept.First to Number
 	if File(path).Exists is false
 		return 0
-	kept = Memo.Texts(path, hashText)
-	fresh = kept.Length > 0 then List(Text) else List(Text) + (HashCode(File(path).ReadText).number to Text)
-	(kept.Length > 0 then kept else Memo.Keep(path, hashText, fresh)).First to Number
+	Memo.Keep(path, hashText, List(Text) + (HashCode(File(path).ReadText).number to Text)).First to Number
 IsListed(source Text) Boolean slow
 	BinarySources(List(Text)).IsListed("./Missing.strict")
 	BinarySources(List(Text)).IsListed("./Any.strict") is false

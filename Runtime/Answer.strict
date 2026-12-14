@@ -25,7 +25,8 @@ Stamped(started Number) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
 	Answer(Character, stamps = Dictionary(("./Number.strict", 5))).Stamped(Time.Now).stamps("./Number.strict") is 5
-	pruned = DropStamps(UnusedGenerated)
+	unused = UnusedGenerated
+	pruned = unused.Length is 0 then value else DropStamps(unused)
 	mutable stamped = pruned.stamps
 	mutable noted = pruned.mentions
 	mutable signed = pruned.signs
@@ -97,8 +98,10 @@ Forget(names Texts) Dictionary(Text, TypeEntry)
 	kept
 Changed Texts
 	Character.Stamped(0).Changed is ("Character", "Number")
+	root = TypeSource.Root
+	prefix = root is "." then "" else root.Lower + "/"
 	for stamps
-		if BinarySources.Stamp(value.Key) is not value.Value
+		if BinarySources.Stamp(value.Key, prefix) is not value.Value
 			Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
 Head(changed Texts) Texts slow
 	Character.Head(List(Text) + "Number") is ("Number") and Character.Head(List(Text)).Length is 0
