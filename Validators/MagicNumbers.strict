@@ -2,32 +2,59 @@ has lines Texts
 constant noMethods = Scope(List(Text), List(Text))
 constant Upper = MagicNumbers(("Upper Character", "	Character(\"a\").Upper is \"A\"", "	if number is in Range(97, 123)", "		return Character(number - 32)", "	value"))
 constant Plain = MagicNumbers(("Run Number", "	Run is 300", "	constant Width = 320", "	let total = 3 + 100", "	total * 1000 + 0.5 + Width"))
+constant played = MagicNumbers(("Run", "	Run is 3", "	Play(\"Tower\")", "	Play(\"Tower\") + \"ab\" + \"ab\" + \"Menu\" + \"Menu\""))
+constant constantText = "constant "
+constant textRule = "TextMustBeNamedConstant"
 Issues List(ValidationIssue)
 	Upper.Issues.Length is 2
 	Upper.Issues.First to Text is "NumberMustBeNamedConstant: 97, name it with a constant"
 	Upper.Issues.Last.Line is 3
 	Plain.Issues.Length is 0
+	played.Issues.First to Text is "TextMustBeNamedConstant: \"Tower\" is used again, name it with a constant"
+	played.Issues.Length is 2 and played.Issues.Last.Line is 4
 	mutable issues = List(Mutable(ValidationIssue))
+	mutable seen = List(Mutable(Text))
+	for ProductionLines
+		code = lines(value).Trim
+		issues = issues + Numbers(code, value + 1)
+		for Texts(code)
+			if value is in seen
+				issues.Add(ValidationIssue(textRule, value + " is used again, name it with a constant", outer.value + 1))
+			seen.Add(value)
+	issues
+ProductionLines Numbers
+	Upper.ProductionLines is (2, 3, 4)
+	mutable found = List(Mutable(Number))
 	for lines
 		if TypeShape(lines).IsMethodHeader(value)
-			issues = issues + Body(index)
-	issues
-Body(header Number) List(ValidationIssue)
-	Upper.Body(0).Length is 2
-	MagicNumbers(("Run", "	Run is 300", "	300")).Body(0).Length is 1
-	mutable issues = List(Mutable(ValidationIssue))
+			found = found + Body(index)
+	found
+Texts(code Text) Texts
+	Plain.Texts("Play(\"Tower\") + \"ab\" + \"\"") is (List(Text) + "\"Tower\"")
+	for Tokenizer(code).Tokens
+		if value.StartsWith("\"") and value.Length > 4
+			value
+Body(header Number) Numbers
+	Upper.Body(0) is (2, 3, 4)
+	MagicNumbers(("Run", "	Run is 300", "	300")).Body(0) is (List(Number) + 2)
+	MagicNumbers(("Run", "	Run is 3", "	constant Ab = 2", "	Play(Ab, 97) is 3", "	1")).Body(0) is (List(Number) + 4)
+	mutable found = List(Mutable(Number))
 	last = FileCheck.LastLine(lines, header)
 	methods = TypeShape(lines).MethodScope
 	mutable isTest = true
 	for Range(header + 1, last + 1)
 		code = lines(value).Trim
-		isTest = isTest and value < last and Duplicates.IsTest(code, lines) and IsPlainCall(code, methods) is false
-		if isTest is false and code.StartsWith("constant ") is false
-			issues = issues + Numbers(code, value + 1)
-	issues
+		isTest = isTest and value < last and IsTestLine(code, methods)
+		if isTest is false and code.StartsWith(constantText) is false
+			found.Add(value)
+	found
+IsTestLine(code Text, methods Scope) Boolean
+	Plain.IsTestLine("constant Ab = 2", noMethods) and Plain.IsTestLine("Ab is 2", noMethods)
+	Plain.IsTestLine("Label(97)", noMethods) is false
+	code.StartsWith(constantText) or Duplicates.IsTest(code, lines) and IsPlainCall(code, methods) is false
 IsPlainCall(code Text, methods Scope) Boolean
-	MagicNumbers(("Run", "	Label(97)", "	1")).Body(0).Length is 1
-	MagicNumbers(("IsOdd(number Number) Boolean", "	IsOdd(97)", "	number")).Body(0).Length is 0
+	MagicNumbers(("Run", "	Label(97)", "	1")).Issues.Length is 1
+	MagicNumbers(("IsOdd(number Number) Boolean", "	IsOdd(97)", "	number")).Issues.Length is 0
 	(Plain.IsPlainCall("Label(97).IsShown", noMethods) or Plain.IsPlainCall("A(1) is A(1)", noMethods)) is false
 	(Plain.IsPlainCall("A(1) < A(2)", noMethods) or Plain.IsPlainCall("A(1) > A(2)", noMethods)) is false
 	(Plain.IsPlainCall("Label", noMethods) or Plain.IsPlainCall("A.B(1)", noMethods)) is false
@@ -53,8 +80,8 @@ IsMagic(token Text) Boolean
 	(token.Length is 1 or token is "0.5" or IsPowerOfTen(token) or IsPowerOfTwo(token to Number)) is false
 IsPowerOfTen(token Text) Boolean
 	Plain.IsPowerOfTen("100") and Plain.IsPowerOfTen("0.01") and Plain.IsPowerOfTen("101") is false
-	MagicNumbers(("Run Boolean", "	value is 97")).Body(0).Length is 1
-	MagicNumbers(("Run", "	Run is 300", "	let a = 33", "	a is 97", "	a")).Body(0).Length is 2
+	MagicNumbers(("Run Boolean", "	value is 97")).Issues.Length is 1
+	MagicNumbers(("Run", "	Run is 300", "	let a = 33", "	a is 97", "	a")).Issues.Length is 2
 	Plain.IsMagic("Width") is false
 	token.Replace(".", "").Replace("0", "") is "1"
 IsPowerOfTwo(number Number) Boolean
