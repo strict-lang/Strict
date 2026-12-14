@@ -59,6 +59,8 @@ bootstrap=1
 [ -x strict ] && stage=seed && bootstrap=
 seeded=strict${stage:+.stage$stage}
 STRICT_STAGE=$stage STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
+# a seed from after the stages moved into obj writes its stage there, it runs from the root like an older seed's
+if [ -n "$stage" ] && [ -x obj/$seeded ]; then mv -f obj/$seeded $seeded; fi
 rm -f Compiler/NativeCompiler Compiler/NativeCompiler.$platform.ll Compiler/NativeCompiler.$platform.llvm.mlir Compiler/NativeCompiler.$platform.mlir
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
 STRICT_BOOTSTRAP=$bootstrap ./$seeded build strict

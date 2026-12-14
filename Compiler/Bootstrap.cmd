@@ -4,12 +4,15 @@ rem needs mlir-opt, mlir-translate and clang; the seed has no GPU code, so its c
 setlocal
 cd /d "%~dp0"
 if "%~1"==":part" goto :part
+rem check: only proves the seed builds the current sources into obj, nothing is replaced (CheckBootstrap)
+set "CHECK="
+if /i "%~1"=="check" set "CHECK=1"
 rem every finished step prints the time since the previous one, like 12.3s: Lowered the seed's MLIR, and the total at the end
 call :clock
 set "BEGUN=%CENTI%"
 echo The bootstrap first lowers the seed MLIR (10s), translates it to LLVM IR (7s), compiles it in parallel (8s) and uses the seed to build the new strict executable (2+ minutes). Then all tests and checks run and a GPU optimized build is made (5+ minutes).
 rem an old strict server would answer the new strict.exe
-if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
+if not defined CHECK if exist ..\strict.exe ..\strict.exe stop >nul 2>&1
 rem the install checks run strict by name, it is on the PATH (README)
 set "PATH=%~dp0..;%PATH%"
 
@@ -239,9 +242,12 @@ set "SEEDED=strict.exe"
 if exist strict.exe set "SEEDED=strict.stageseed.exe"
 if exist strict.exe set "STRICT_STAGE=seed"
 if not exist strict.exe set "STRICT_BOOTSTRAP=1"
+if defined CHECK goto :check
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
 Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || goto :failed
 set "STRICT_STAGE="
+rem a seed from after the stages moved into obj writes its stage there, it runs from the root like an older seed's
+if exist obj\strict.stageseed.exe move /y obj\strict.stageseed.exe strict.stageseed.exe >nul
 del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
 set "STRICT_GPU=%GPU%"
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
@@ -254,6 +260,17 @@ if exist strict.stageseed.exe echo strict.stageseed.exe is still running, delete
 :built
 call :took %BEGUN%
 echo Total: %SECONDS%s %CD%\strict.exe
+exit /b 0
+:check
+set "STRICT_STAGE=seedcheck"
+set "STRICT_SERVER=0"
+Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows
+set "BUILT=%ERRORLEVEL%"
+del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
+if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
+if not "%BUILT%"=="0" goto :failed
+call :took %BEGUN%
+echo Total: %SECONDS%s, the seed builds the current sources
 exit /b 0
 :failed
 call :took %BEGUN%

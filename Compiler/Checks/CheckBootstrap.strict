@@ -11,14 +11,24 @@ constant badCall = "    %1 = call @strict_process_runtools(%a, %b, %c, %d) : (f6
 constant badCalls = List(Text) + badCall
 constant stringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"    func.call @strict_process_runtools(%a\\00\")"
 constant callPrefixes = ("%", "call ", "func.call ", "llvm.call ")
+constant seedSeconds = 600
+constant seedCheck = "/c Compiler\\Bootstrap.cmd check"
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
 	arities = RuntimeArities(runtime)
 	problem = Mismatch(File("Compiler/Bootstrap.mlir").ReadLines, arities)
 	if problem is not ""
 		return Error(problem)
+	seeded = Seeded
+	if seeded is not ""
+		return Error(seeded)
 	logger.Log("CheckBootstrap passed: " + arities.Length + " runtime natives match Compiler/Bootstrap.mlir")
 	0
+Seeded Text slow
+	if Intermediates.IsWindows is false
+		return ""
+	ran = Process.RunTool(Intermediates.Shell, seedCheck, seedSeconds)
+	ran.exitCode is 0 then "" else "BootstrapSeedFails: " + (ran.Output + ran.error).Trim
 RuntimeArities(lines Texts) Dictionary(Text, Number)
 	CheckBootstrap.RuntimeArities(runtimeLines)("strict_process_runtools") is 5
 	CheckBootstrap.RuntimeArities(runtimeLines)("strict_parallel_worth") is 2
