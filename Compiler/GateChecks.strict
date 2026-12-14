@@ -39,10 +39,10 @@ SiblingRefusal(prefetched = List(ProcessResult)) Text slow
 	for cmds.Length > 0 then Process.RunTools(Intermediates.Shell, cmds, siblingSeconds, repos) else prefetched
 		output = value.Output + value.error
 		issues = SiblingIssues(dotDotSlash + repos(index), value.exitCode is 0 then List(Text) else IssuesOf(output))
-		repo = repos(index)
-		isNew = issues.IsRefused(value.exitCode) and IsNewFailure(repo, output)
-		if isNew and Alone.Again(SiblingCommand(repo, target), repo, value, siblingSeconds).exitCode is not 0
-			return "sibling check " + repos(index) + ": " + Text.Combine(output.Trim.Lines, " ")
+		isNew = issues.IsRefused(value.exitCode) and IsNewFailure(repos(index), output)
+		again = isNew then Alone.Again(SiblingCommand(repos(index), target), repos(index), value, siblingSeconds) else value
+		if isNew and again.exitCode is not 0 and IsNewFailure(repos(index), again.Output + again.error)
+			return "sibling check " + repos(index) + ": " + Text.Combine((again.Output + again.error).Trim.Lines, " ")
 	""
 ExistingSiblings Texts
 	"Missing" is not in Missing.ExistingSiblings
