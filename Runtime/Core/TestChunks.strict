@@ -35,17 +35,18 @@ Singles List(Texts)
 	Spread.Singles.Length is 4 and Spread.Singles(1).First is "b"
 	for files
 		List(Text) + value
-Commands(threads Number, root Text) Texts slow
+Commands(threads Number, root Text, isAlways = false) Texts slow
 	Directory.Create("obj/output/Chunked") is not Error
 	Chunked.Commands(8, ".").Length is 2
 	File(Chunked.Locate(1)).ReadText is "obj/output/Chunked/B.strict"
 	Spread.Commands(4, ".").Length is 0
+	TestChunks(List(Text) + "obj/output/Chunked/A.strict", List(Number) + 100).Commands(4, ".", true).Length is 1
 	count = Count(threads)
-	if count < 2
+	if count < 2 and isAlways is false
 		return List(Text)
 	folder = Path(files.First).PathOnly.text
 	Directory.Create(folder + "/obj")
-	for Cut(count)
+	for Cut(count.Maximum(1))
 		File(Locate(index)).Write(value)
 		"test \"" + folder + "\" \"" + root + "\" unit --no-recursive files:" + Locate(index)
 Locate(index Number) Text
@@ -57,3 +58,28 @@ Clear(count Number) slow
 	File(Chunked.Locate(1)).Exists is false
 	for Range(0, count)
 		File(Locate(value)).Delete
+Groups(folders Texts) List(TestChunks)
+	Spread.Groups(List(Text) + ".").First.files.Length is 4
+	for folders
+		Pick(value)
+Pick(folder Text) TestChunks
+	Spread.Pick(".").files is ("./a", "./b", "./c", "./d")
+	mutable matched = List(Mutable(Text))
+	mutable lengths = List(Mutable(Number))
+	for files
+		dir = Path(value).PathOnly.text
+		if (dir is "" then "." else dir) is folder
+			matched.Add(dir is "" then "./" + value else value)
+			if lines.Length > index
+				lengths.Add(lines(index))
+	TestChunks(matched, lengths)
+WriteAll(groups List(TestChunks), threads Number, root Text) Texts slow
+	TestChunks.WriteAll(List(TestChunks), 8, ".").Length is 0
+	mutable commands = List(Mutable(Text))
+	for groups
+		commands = commands + value.Commands(threads, root, true)
+	commands
+ClearAll(groups List(TestChunks), threads Number) slow
+	TestChunks.ClearAll(List(TestChunks), 8) is not Error
+	for groups
+		value.Clear(value.Count(threads).Maximum(1))

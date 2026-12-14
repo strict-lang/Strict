@@ -43,9 +43,15 @@ Pending(files Texts, isMutating Boolean, isFull = false) Texts slow
 	Folders.Pending(List(Text) + pendingPath, true).Length is 1
 	NamedFiles.IsUsing and BinaryFile(NamedFiles.UsingProject.source).Save(pendingBytes) is not Error
 	Folders.Pending((pendingPath, NamedFiles.UsingProject.source), false) is (NamedFiles.UsingProject.source)
-	listed = files.Length <= 1 then NamedFiles.None else NamedFiles.Project(files)
-	named = files.Length is 1 then NamedFiles.None else listed.Stamped(files)
-	changed = Changes(files, named)
+	if files.Length is 0
+		return files
+	if files.Length is 1
+		isCurrent = isMutating is false or MutationCache(files.First, isFull).IsCurrent
+		return isCurrent then Execute.Stale(files) else files
+	listed = NamedFiles.Project(files)
+	heads = listed.Heads(files)
+	named = listed.StampedHeads(files, heads)
+	changed = Changes(files, named, heads)
 	for files
 		if changed(index) or isMutating and MutationCache(value, isFull).IsCurrent is false
 			value
@@ -53,15 +59,15 @@ Normalize(files Texts) Texts
 	Folders.Normalize(("Math/Size.strict", "./A.strict")) is ("./Math/Size.strict", "./A.strict")
 	for files
 		FileCompiler.Normalize(value)
-Changes(paths Texts, named = NamedFiles.None) List(Boolean) slow
+Changes(paths Texts, named = NamedFiles.None, heads = List(List(ZipEntry))) List(Boolean) slow
 	Folders.Changes(List(Text) + "Missing.strict") is (true)
 	pendingFile.Save(pendingBytes) is not Error
 	Folders.Changes(("Missing.strict", pendingPath)) is (true, false)
 	for paths
 		cache = BinaryFile(FileCompiler.Normalize(value))
-		entries = cache.Head(File(cache.Path).ReadBytes)
+		entries = heads.Length > index then heads(index) else cache.Head(File(cache.Path).ReadBytes)
 		isTested = cache.IsCurrent(entries, named.stamps) and BinaryLinks(cache).IsTested(entries)
-		Execute.IsEdited(value) or isTested is false or named.IsListed(cache, entries) is false
+		Execute.IsEdited(value) or isTested is false or named.IsChecked(cache, entries) is false
 Nightly(folder Text, root Text) Number slow
 	Folders.Nightly("Missing", ".") is 0
 	RunFolders(Commands(test, Execute("*").Stale(SourceFiles.Plain.Folder(folder)), root, false, false, true))
@@ -129,23 +135,25 @@ Verify(pending Texts, root Text, isSplit = true) Number slow
 	Folders.Verify(List(Text), ".") is 0
 	folders = Directories(pending)
 	threads = Process.Executed(0)
-	if folders.Length > 1 and Width(threads) > 1
-		return RunFolders(Separately(Commands(test, folders, root)), Width(threads))
 	chunks = TestChunks(pending, isSplit then Lines(pending) else List(Number))
+	if folders.Length > 1 and Width(threads) > 1
+		return VerifyTree(chunks.Groups(folders), threads, root)
 	commands = chunks.Commands(threads, root)
 	if commands.Length < 2
 		return Execute.Failures(pending, pending, root, false).code
 	failed = RunFolders(commands, commands.Length)
 	chunks.Clear(commands.Length)
 	failed
+VerifyTree(groups List(TestChunks), threads Number, root Text) Number slow
+	Folders.VerifyTree(List(TestChunks), 8, ".") is 0
+	share = (threads / groups.Length.Minimum(Width(threads)).Maximum(1)).Floor.Maximum(1)
+	failed = RunFolders(TestChunks.WriteAll(groups, share, root), Width(threads))
+	TestChunks.ClearAll(groups, share)
+	failed
 Lines(files Texts) Numbers slow
 	Folders.Lines(List(Text) + "Math/Size.strict").First > 10
 	for files
 		File(value).ReadLines.Length
-Separately(commands Texts) Texts
-	Folders.Separately(List(Text) + "test \"a\"") is ("test \"a\" --no-recursive")
-	for commands
-		value + " --no-recursive"
 Directories(paths Texts) Texts
 	Folders.Directories(("a/b.strict", "a/c.strict", "d/e.strict")) is ("a", "d")
 	Folders.Directories(List(Text) + "b.strict") is (".")
