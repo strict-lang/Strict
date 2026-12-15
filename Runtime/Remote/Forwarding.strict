@@ -31,6 +31,7 @@ constant windows = "Windows"
 constant serverText = "server"
 constant number12700 = "127.0.0.1"
 constant test = "test"
+constant check = "check"
 constant aStrict = "a.strict"
 Forward(arguments Texts) Number
 	Sample.Forward(List(Text) + "format") is Unserved
@@ -119,22 +120,22 @@ IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "stop") and Sample.IsForwarded(("build", "strict")) is false
 	Sample.IsForwarded((test, aStrict)) or Process.Variable("STRICT_SERVER") is "0"
 	Sample.IsForwarded((test, aStrict, "native")) or Process.Variable("STRICT_SERVER") is "0"
-	Sample.IsForwarded((test, aStrict, "lines")) is false and Sample.IsForwarded(("check", ".", "rule:a")) is false
-	Sample.IsForwarded((test, "Math", ".", "unit", "--no-recursive", "files:a.txt")) is false
-	Sample.IsForwarded((run, "-c", "logger.Log(Process.Input)")) is false
+	Sample.IsForwarded((test, aStrict, "lines")) is false and Sample.IsForwarded((check, ".", "rule:a")) is false
+	Sample.IsForwarded((test, "Math", "files:a")) is false and Sample.IsForwarded((check, ".", "validate")) is false
+	Sample.IsForwarded((run, "-c", "logger.Log(Process.Input)")) is false and Sample.IsForwarded((check, ".")) is false
 	File(Reading).Write("Run\n\tlogger.Log(Process.Input)") is not Error and Sample.IsForwarded((run, Reading)) is false
 	File(Calling).Write("Run\n\tReading.Run") is not Error and Sample.IsForwarded((run, Calling)) is false
 	command = arguments.Length > 0 then arguments(0) else ""
 	isScript = command is run and arguments.Length > 1 and File(arguments(1)).Exists
-	folder = isScript then Path(arguments(1)).PathOnly.text else ""
 	code = Scripted.IsCode(arguments) then arguments(2) else isScript then File(arguments(1)).ReadText else ""
-	isInput = InputReach.Reads(code, folder)
-	isListed = arguments.Length > 0 and (arguments.Last.StartsWith("files:") or arguments.Last.StartsWith("rule:"))
+	isInput = InputReach.Reads(code, isScript then Path(arguments(1)).PathOnly.text else "")
+	isFolder = command is check and (arguments.Length is 1 or Directory.Exists(arguments(1)))
+	last = arguments.Length > 0 then arguments.Last else ""
+	isListed = isFolder or last is "validate" or last.StartsWith("files:") or last.StartsWith("rule:")
 	isLocal = "lines" is in arguments or "-" is in arguments or isInput or isListed
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
-	isServed = command is in (test, "check", "build", run) and isLocal is false and isOptedOut is false
-	isDirect = ServerFamily.IsDirectBuild(arguments)
-	command is Resident.Stopping or isServed and isDirect is false
+	isServed = command is in (test, check, "build", run) and isLocal is false and isOptedOut is false
+	command is Resident.Stopping or isServed and ServerFamily.IsDirectBuild(arguments) is false
 Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
 	isWindows = Process.OperatingSystem is windows

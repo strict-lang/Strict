@@ -9,7 +9,7 @@ constant noFiles = List(Text)
 Run(sources SourceFiles, reached Texts) Number slow
 	Directory.Create(dir) is not Error
 	ValidateParts(".", dir, checkedDirs).Run(SourceFiles("."), noFiles) is 0
-	width = parts.Length > 1 then Folders.Width(Process.Executed(0)) else 0
+	width = parts.Length > 1 then Folders.Width(ServerFamily.Threads) else 0
 	started = Process.Elapsed
 	mutable issues = 0
 	stale = Pending(sources, reached, width > 1)

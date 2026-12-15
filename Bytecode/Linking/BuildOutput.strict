@@ -17,7 +17,9 @@ CopyStage(base Text) slow
 	BuildOutput.CopyStage("obj/output/Missing.stage2") is not Error
 	name = Path(base).FileName.text
 	if name is in ("Strict.stage2", "Strict.stage3") and File(base + mlirExtension).Exists
-		WholeFile(base.Substring(0, base.LastIndexOf(".")) + mlirExtension).Write(File(base + mlirExtension).ReadBytes)
+		target = base.Substring(0, base.LastIndexOf(".")) + mlirExtension
+		File(target).Delete
+		File(base + mlirExtension).Rename(target)
 Deliver(base Text) Text
 	BuildOutput.Deliver("./Examples/obj/Sum") is "./Examples/Sum"
 	BuildOutput.Deliver("./obj/Strict") is "./Strict"

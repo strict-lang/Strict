@@ -13,6 +13,16 @@ constant stringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"
 constant callPrefixes = ("%", "call ", "func.call ", "llvm.call ")
 constant seedSeconds = 600
 constant seedCheck = "/c Compiler\\Bootstrap.cmd check"
+constant seedInputs = (
+	"Compiler/Bootstrap.cmd",
+	"Compiler/Bootstrap.mlir",
+	"Compiler/NativeRuntime.mlir",
+	"Compiler/NativeRuntimeWindows.mlir",
+	"Compiler/WindowsClang.c",
+	"Networking/native/Socket.c"
+)
+constant cachedSeed = "obj/NativeCompiler.seedcheck.exe"
+constant cachedStamp = "obj/NativeCompiler.seedcheck.stamp"
 constant validCmd = "set \"STRICT_STAGE=seed\"\n.\\strict.stageseed.exe build Compiler/Strict.strict"
 constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n./$seeded build Compiler/Strict.strict"
 Run Number
@@ -30,7 +40,12 @@ Run Number
 Seeded Text slow
 	if Intermediates.IsWindows is false
 		return ""
+	stamp = CodegenStamp(".").Sum(seedInputs, 0)
+	if File(cachedStamp).Exists is false or File(cachedStamp).ReadText is not stamp
+		File(cachedSeed).Delete
 	ran = Process.RunTool(Intermediates.Shell, seedCheck, seedSeconds)
+	if ran.exitCode is 0 and File(cachedSeed).Exists
+		File(cachedStamp).Write(stamp)
 	ran.exitCode is 0 then "" else "BootstrapSeedFails: " + (ran.Output + ran.error).Trim
 Scripts(windows Text, unix Text) Text
 	CheckBootstrap.Scripts(validCmd, validSh) is ""

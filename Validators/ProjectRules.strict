@@ -28,7 +28,7 @@ Issues(rules Text, files Texts, folder = "") Number native
 		return 0
 	prefix = ValidateCheck.Stamp(files, List(Text))
 	stale = Stale(rules, all, prefix)
-	if stale.Length < 2 or folder is "" or Folders.Width(Process.Executed(0)) < 2
+	if stale.Length < 2 or folder is "" or Folders.Width(ServerFamily.Threads) < 2
 		return Serial(rules, stale, files, prefix)
 	Parallel(folder, stale)
 Stale(rules Text, all Texts, prefix Text) Texts slow
@@ -45,7 +45,7 @@ Serial(rules Text, items Texts, files Texts, prefix Text) Number native
 	issues
 Parallel(folder Text, rules Texts) Number native
 	ProjectRules(".").Parallel(Fixture, List(Text) + (Fixture + "Validators/GetPrefix.strict")) is 1
-	options = ToolOptions(Process.ToolSeconds, limit = Folders.Width(Process.Executed(0)))
+	options = ToolOptions(Process.ToolSeconds, limit = Folders.Width(ServerFamily.Threads))
 	mutable issues = 0
 	for Process.RunToolBatch(Runner, Commands(folder, rules), options)
 		logged = (value.Output + value.error).Replace("\r", "").Trim

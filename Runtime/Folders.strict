@@ -1,6 +1,7 @@
 constant Batch = 128
 constant CrashExitCode = 128
-constant maxChildren = 8
+constant maxChildren = 24
+constant workerBytes = 4e8
 constant pendingPath = "./obj/output/Pending/Go.strict"
 constant pendingFile = BinaryFile(pendingPath)
 constant pendingFolder = Directory.Create("./obj/output/Pending") is not Error
@@ -122,8 +123,9 @@ Remove(folder Text) Number
 	removed
 RunFolders(arguments Texts, width = Batch) Number
 	Folders.RunFolders(List(Text)) is 0
+	limit = ToolRunner.Wave(GpuMemory.HostAvailable, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
 	mutable failed = 0
-	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = width))
+	for Process.RunToolBatch(Process.Current.executable, arguments, ToolOptions(Process.ToolSeconds, limit = limit))
 		logged = (value.Output + value.error).Replace("\r", "").Trim
 		if logged is not ""
 			logger.Log(logged)
@@ -139,21 +141,21 @@ Fail(exitCode Number) Number
 Verify(pending Texts, root Text, isSplit = true) Number slow
 	Folders.Verify(List(Text), ".") is 0
 	folders = Directories(pending)
-	threads = Process.Executed(0)
+	width = Width(ServerFamily.Threads)
 	chunks = TestChunks(pending, isSplit then Lines(pending) else List(Number))
-	if folders.Length > 1 and Width(threads) > 1
-		return VerifyTree(chunks.Groups(folders), threads, root)
-	commands = chunks.Commands(threads, root)
+	if folders.Length > 1 and width > 1
+		return VerifyTree(chunks.Groups(folders), width, root)
+	commands = chunks.Commands(width, root)
 	if commands.Length < 2
 		return Execute.Failures(pending, pending, root, false).code
-	failed = RunFolders(commands, commands.Length)
+	failed = RunFolders(commands, width)
 	chunks.Clear(commands.Length)
 	failed
-VerifyTree(groups List(TestChunks), threads Number, root Text) Number slow
+VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
 	Folders.VerifyTree(List(TestChunks), 8, ".") is 0
-	share = (threads / groups.Length.Minimum(Width(threads)).Maximum(1)).Floor.Maximum(1)
-	failed = RunFolders(TestChunks.WriteAll(groups, share, root), Width(threads))
-	TestChunks.ClearAll(groups, share)
+	budget = (width * 2).Maximum(groups.Length)
+	failed = RunFolders(TestChunks.WriteAll(groups, budget, root), width)
+	TestChunks.ClearAll(groups, budget)
 	failed
 Lines(files Texts) Numbers slow
 	Folders.Lines(List(Text) + "Math/Size.strict").First > 10
@@ -170,7 +172,7 @@ Directories(paths Texts) Texts
 			found.Add(named)
 	found
 Width(cores Number) Number
-	Folders.Width(96) is 8
-	Folders.Width(6) is 3
+	Folders.Width(96) is maxChildren
+	Folders.Width(6) is 6
 	Folders.Width(1) is 0
-	(cores / 2).Floor.Minimum(maxChildren)
+	cores < 2 then 0 else cores.Minimum(maxChildren)

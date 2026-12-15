@@ -72,14 +72,14 @@ Alongside(gate GateChecks, isStaged Boolean) List(ProcessResult) slow
 	Sample.Alongside(GateChecks("no.exe"), false).Length is (Intermediates.IsWindows then 6 else 0)
 	checks = Intermediates.IsWindows then gate.Commands else List(Text)
 	labels = Intermediates.IsWindows then gate.Chosen else List(Text)
-	staging = isStaged then Prepare(target, 2) else ""
-	runner = ToolRunner(Intermediates.Shell)
-	checked = runner.Waves(checks, Intermediates.CommandBytes, labels)
-	second = List(Text) + "Second stage"
-	built = isStaged then runner.Waves(List(Text) + staging, Intermediates.CommandBytes, second) else List(ProcessResult)
+	cut = (checks.Length - 1).Maximum(0)
+	first = ToolRunner(Intermediates.Shell).Waves(checks.Slice(0, cut), Intermediates.CommandBytes, labels.Slice(0, cut))
+	tail = (isStaged then List(Text) + Prepare(target, 2) else List(Text)) + checks.Slice(cut, checks.Length - cut)
+	names = (isStaged then List(Text) + "Second stage" else List(Text)) + labels.Slice(cut, labels.Length - cut)
+	second = ToolRunner(Intermediates.Shell).Waves(tail, Intermediates.CommandBytes, names)
 	if isStaged and File(Module).Exists is false and File(Earlier(2)).Exists
 		File(Earlier(2)).Rename(Module)
-	built + checked
+	isStaged then List(ProcessResult) + second.First + first + second.Slice(1, second.Length - 1) else first + second
 Stage(builder Text, stage Number) ProcessResult slow
 	IsPrepared and File(Sample.Module).Write("a") is not Error
 	Sample.Stage("obj/output/Fixed/missing.exe", 2).exitCode is not 0

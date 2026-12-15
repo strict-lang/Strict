@@ -1,15 +1,16 @@
 has files Texts
 has lines Numbers
 constant childLines = 600
+constant chunkLines = 300
 constant Chunked = TestChunks(("obj/output/Chunked/A.strict", "obj/output/Chunked/B.strict"), (600, 600))
 constant Spread = TestChunks(("a", "b", "c", "d"), (900, 300, 600, 600))
-Count(threads Number) Number
+Count(limit Number) Number
 	Spread.Count(64) is 4
-	Spread.Count(8) is 2
-	Spread.Count(4) is 1
+	Spread.Count(2) is 2
+	Spread.Count(1) is 1
 	TestChunks(("a", "b"), (100, 200)).Count(64) is 1
 	TestChunks(("a", "b", "c"), (300, 300, 300)).Count(64) is 3
-	lines.Sum < childLines then 1 else (threads / 4).Floor.Minimum(files.Length).Maximum(1)
+	lines.Sum < childLines then 1 else (lines.Sum / chunkLines).Floor.Minimum(limit).Minimum(files.Length).Maximum(1)
 Cut(count Number) List(Texts)
 	Spread.Cut(2) is (("a", "b"), ("c", "d"))
 	Spread.Cut(4).Length is 4 and Spread.Cut(4)(2).First is "c"
@@ -35,13 +36,13 @@ Singles List(Texts)
 	Spread.Singles.Length is 4 and Spread.Singles(1).First is "b"
 	for files
 		List(Text) + value
-Commands(threads Number, root Text, isAlways = false) Texts slow
+Commands(limit Number, root Text, isAlways = false) Texts slow
 	Directory.Create("obj/output/Chunked") is not Error
-	Chunked.Commands(8, ".").Length is 2
+	Chunked.Commands(2, ".").Length is 2
 	File(Chunked.Locate(1)).ReadText is "obj/output/Chunked/B.strict"
-	Spread.Commands(4, ".").Length is 0
-	TestChunks(List(Text) + "obj/output/Chunked/A.strict", List(Number) + 100).Commands(4, ".", true).Length is 1
-	count = Count(threads)
+	Spread.Commands(1, ".").Length is 0
+	TestChunks(List(Text) + "obj/output/Chunked/A.strict", List(Number) + 100).Commands(1, ".", true).Length is 1
+	count = Count(limit)
 	if count < 2 and isAlways is false
 		return List(Text)
 	folder = Path(files.First).PathOnly.text
@@ -73,13 +74,19 @@ Pick(folder Text) TestChunks
 			if lines.Length > index
 				lengths.Add(lines(index))
 	TestChunks(matched, lengths)
-WriteAll(groups List(TestChunks), threads Number, root Text) Texts slow
+Share(groups List(TestChunks), group TestChunks, budget Number) Number
+	TestChunks.Share(List(TestChunks) + Spread, Spread, 4) is 4
+	mutable total = 0
+	for groups
+		total = total + value.lines.Sum.Maximum(childLines)
+	total <= 0 then 1 else (group.lines.Sum.Maximum(childLines) * budget / total).Round.Maximum(1)
+WriteAll(groups List(TestChunks), budget Number, root Text) Texts slow
 	TestChunks.WriteAll(List(TestChunks), 8, ".").Length is 0
 	mutable commands = List(Mutable(Text))
 	for groups
-		commands = commands + value.Commands(threads, root, true)
+		commands = commands + value.Commands(Share(groups, value, budget), root, true)
 	commands
-ClearAll(groups List(TestChunks), threads Number) slow
+ClearAll(groups List(TestChunks), budget Number) slow
 	TestChunks.ClearAll(List(TestChunks), 8) is not Error
 	for groups
-		value.Clear(value.Count(threads).Maximum(1))
+		value.Clear(value.Count(Share(groups, value, budget)).Maximum(1))

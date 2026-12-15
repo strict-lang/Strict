@@ -45,6 +45,7 @@ constant narrowKnown = Dictionary(
 constant Narrow = LinkSeed(Linker(Linker.Hello, Known = narrowKnown, covered = LinkFresh.CoveredByType(narrowKnown)))
 constant EmptyMap = Dictionary(Text, Texts)
 constant grownRound = LinkRound(Narrow.linker, (Linker.Go, runOnly), List(Text) + "Strict/A:")
+constant repeatedRound = LinkRound(grownRound, targeted = (("Strict/B.Run", "Strict/C.Two"), List(Text)))
 constant helloLogger = "Strict/Bytecode/HelloLogger"
 constant flooring = LinkRound(
 	Linker.Hello,
@@ -81,10 +82,13 @@ Round(entry TypeEntry) LinkRound
 	Narrow.Round(runOnly).signatures is ("Strict/B:Run", "Strict/C:Two")
 	start = Step(entry, EmptyMap)
 	Wave(LinkRound(linker, List(TypeEntry) + entry, List(Text)), start, Keys(start))
-Grow(previous LinkRound, next LinkRound) LinkRound
+Grow(previous LinkRound, next LinkRound, pass = 0) LinkRound
 	Sample.Grow(LinkRound.Single, LinkRound.Single) is LinkRound.Single
 	Narrow.Grow(LinkRound.Single, grownRound).entries.Length is 4
-	fresh = next.signatures - previous.signatures
+	Narrow.Grow(LinkRound.Single, repeatedRound).targeted is repeatedRound.targeted
+	Narrow.Grow(LinkRound.Single, grownRound, 3) is grownRound
+	isRepeated = pass > 2 or next.targeted.Length > 0 and next.targeted.First.Length > next.entries.First.Invoked.Length
+	fresh = isRepeated then List(Text) else next.signatures - previous.signatures
 	if linker.covered.Length is 0 or fresh.Length is 0 or next.signatures.Length >= LinkFresh.ExpandLimit
 		return next
 	start = ToUsed(next.signatures)

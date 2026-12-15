@@ -45,7 +45,7 @@ IsSingleBatch(pending Texts, root Text) Boolean slow
 	if execute.isMutating or execute.isFull or Folders.Directories(pending).Length > 1
 		return false
 	lines = execute.listed is "" then Folders.Lines(pending) else List(Number)
-	TestChunks(pending, lines).Commands(Process.Executed(0), root).Length < 2
+	TestChunks(pending, lines).Commands(Folders.Width(ServerFamily.Threads), root).Length < 2
 RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
 	refuseFirst.code is 0 and File(refuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber + 1") is not Error

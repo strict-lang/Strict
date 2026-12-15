@@ -9,6 +9,7 @@ constant Quick = ("Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compi
 constant Programs = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer") + Quick
 constant Missing = GateChecks("no.exe")
 constant heavyCheck = "test Compiler native"
+constant compilerCheck = "check Compiler"
 constant dependencyChecks = ("check Expressions", "check Bytecode", "check Runtime")
 constant Alone = ToolRunner(Intermediates.Shell)
 constant Passing = List(Text) + "/c exit 0"
@@ -80,14 +81,13 @@ IssuesOf(output Text) Texts
 UncheckChecks(checks Texts) Text slow
 	Missing.UncheckChecks(List(Text)) is ""
 	repos = isFull then ExistingSiblings else List(Text)
-	if checks.Length is 0 and repos.Length is 0
-		return ""
-	logger.Log(Intermediates.Checking(checks))
-	if isFull is false or repos.Length is 0 or heavyCheck is not in checks
-		return RunWave(checks, repos)
+	if checks.Length + repos.Length > 0
+		logger.Log(Intermediates.Checking(checks))
+	if (isFull then repos.Length > 0 and heavyCheck is in checks else compilerCheck is in checks) is false
+		return RunWave(checks, repos, isFull then 4 else 0)
 	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
 	later = checks - Intermediates.Thorough - Intermediates.Guarded - dependencyChecks
-	both = deps is "" then RunWave(checks - dependencyChecks - later, repos, 4) else deps
+	both = deps is "" then RunWave(checks - dependencyChecks - later, repos, isFull then 4 else 0) else deps
 	both is "" then RunWave(later, List(Text)) else both
 RunWave(active Texts, repos Texts, limit = 0) Text slow
 	Missing.RunWave(List(Text), List(Text)) is ""

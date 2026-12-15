@@ -200,6 +200,7 @@ set "PATH=%CLANG_DIR%;%MSYS_BIN%;%PATH%"
 if exist "%PROBE_C%" del "%PROBE_C%"
 if exist "%PROBE_EXE%" del "%PROBE_EXE%"
 if exist "%TOOL_CHECK%" del "%TOOL_CHECK%"
+if defined CHECK if exist "%~dp0..\obj\NativeCompiler.seedcheck.exe" goto :check_cached
 call :clock
 set "MARK=%CENTI%"
 if not "%TARGET_FLAGS%"=="" goto :gnu_mlir
@@ -265,15 +266,31 @@ if not exist strict.exe goto :failed
 call :took %BEGUN%
 echo Total: %SECONDS%s %CD%\strict.exe
 exit /b 0
+:check_cached
+cd ..
+set "STRICT_GPU=0"
+goto :check_run
 :check
+if not exist obj mkdir obj
+move /y Compiler\NativeCompiler.exe obj\NativeCompiler.seedcheck.exe >nul
+:check_run
+robocopy . obj\output\SeedCheck *.strict *.mlir *.c *.cpp *.h *.flags *.metal *.js *.html *.cmd *.sh *.txt *.json *.csv *.xml /MIR /MAX:5000000 /XD .git .github .claude artifacts obj Release Tools /XF Bootstrap.mlir /R:2 /W:1 /NFL /NDL /NJH /NJS /NP >nul
+if errorlevel 8 goto :failed
+if not exist obj\output\SeedCheck\obj mkdir obj\output\SeedCheck\obj
+if exist obj\windows-link copy /y obj\windows-link obj\output\SeedCheck\obj\windows-link >nul
 set "STRICT_STAGE=seedcheck"
 set "STRICT_SERVER=0"
-Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows
+pushd obj\output\SeedCheck
+if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
+"%~dp0..\obj\NativeCompiler.seedcheck.exe" build Compiler/Strict.strict . windows
 set "BUILT=%ERRORLEVEL%"
-del Compiler\NativeCompiler.exe
 if not exist obj\strict.stageseedcheck.exe set "BUILT=1"
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
-if not "%BUILT%"=="0" goto :failed
+popd
+if not "%BUILT%"=="0" (
+    if exist obj\NativeCompiler.seedcheck.exe del obj\NativeCompiler.seedcheck.exe
+    goto :failed
+)
 call :took %BEGUN%
 echo Total: %SECONDS%s, the seed builds the current sources
 exit /b 0

@@ -131,6 +131,10 @@ Target Number
 	isAndroid then Platform.Android else (isWeb then Platform.Web else Platform.Current)
 IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	NativeBuild.IsUnchanged("obj/output/missing", "module {\n}", Toolchain.OnWindows) is false
+	NativeBuild.IsUnchanged("obj/Strict.stage3", "module {\n}", Toolchain.OnWindows)
+	File("obj/Strict.stage3.mlir").ReadText is "module {\n}"
+	if Path(base).FileName.text is "Strict.stage3"
+		return File(base + mlirExtension).Write(mlir) is not Error
 	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
 	isCross is false and LinkStamp(base, tools).IsCurrent(mlir)
 Rebuilt(base Text, mlir Text, tools Toolchain) Text slow

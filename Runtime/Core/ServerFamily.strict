@@ -31,3 +31,10 @@ LimitPool slow
 		Process.ChangeVariable(strictServeThreads, serveThreads)
 		ignore(Process.Executed)
 		Process.ChangeVariable(strictServeThreads, "")
+Threads Number
+	ServerFamily.Threads >= 1
+	executed = Process.Executed(0)
+	if Process.Variable(Resident.Settings(1)) is not ""
+		return executed
+	processors = Process.Variable("NUMBER_OF_PROCESSORS") to Number
+	processors is Error or processors <= executed then executed else processors
