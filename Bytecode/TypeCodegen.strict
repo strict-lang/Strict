@@ -47,6 +47,21 @@ constant Defaulted = TypeCodegen(
 )
 constant Rebuilt = Parser(Tokenizer("Greeter(Greeter(\"a\"), text = \"b\")").Tokens).Parse
 constant PlainGenerator = ValueCodegen(NoTypes, Unscoped, CallTarget(NoTypes, TypeShape(List(Text)), "", List(Text)))
+constant SeededTypes = ("Strict/Execute", "Strict/Seed")
+constant Seeded = TypeCodegen(
+	"Strict/App",
+	("Run Execute", "\tseeded = Execute(1)", "\tseeded.Verify"),
+	TypeInference(
+		KnownTypes(
+			SeededTypes,
+			(Scope(List(Text) + "Verify", List(Text) + "Execute"), KnownTypes.NoMembers),
+			(KnownTypes.NoMembers, KnownTypes.NoMembers),
+			(Scope((Implicit.From, "from types"), ("base", "Number")), KnownTypes.NoMembers)
+		),
+		(KnownTypes.NoMembers, KnownTypes.NoMembers)
+	),
+	SeededTypes
+)
 Entry TypeEntry slow
 	Texted.Methods("to").Length is 1
 	Hello.Entry is TypeEntry(TypeEntry.HelloLogger, methods = MethodEntry(MethodEntry.HelloRun, instructions = Greeted))
@@ -154,6 +169,7 @@ Method(start Number, generator ValueCodegen = TypeCodegen.PlainGenerator) Method
 	Iterating.Method(1).instructions(0).texts.First is "Strict/List(Number)"
 	Iterating.Method(1).returnType is "Strict/Iterator(Number)"
 	(Grid.Method(2).instructions(5).texts, Grid.Method(2).instructions(6).texts) is (("index"), ("outer.index"))
+	Seeded.Method(0).instructions(5).texts.First is "Strict/Execute"
 	header = HeaderTokens(Tokenizer(lines(start)).Tokens)
 	chosen = generator.target.fullName is "" then Generator else generator
 	scope = MethodScope(header, chosen.target)

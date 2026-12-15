@@ -114,9 +114,9 @@ Killing(executable Text, isWindows Boolean) Text
 	Forwarding.Killing("/a/strict", false) is Searching + "/a/strict" + Ending
 	isWindows then finding + executable.Replace("/", "\\") + Serving else Searching + executable + Ending
 IsForwarded(arguments Texts) Boolean
-	Sample.IsForwarded(List(Text) + "format") is false
+	Sample.IsForwarded(List(Text) + "format") is false and Sample.IsForwarded(("build", "full")) is false
 	Sample.IsForwarded(("build", aStrict)) or Process.Variable("STRICT_SERVER") is "0"
-	Sample.IsForwarded(List(Text) + "stop")
+	Sample.IsForwarded(List(Text) + "stop") and Sample.IsForwarded(("build", "strict")) is false
 	Sample.IsForwarded((test, aStrict)) or Process.Variable("STRICT_SERVER") is "0"
 	Sample.IsForwarded((test, aStrict, "native")) or Process.Variable("STRICT_SERVER") is "0"
 	Sample.IsForwarded((test, aStrict, "lines")) is false
@@ -133,7 +133,8 @@ IsForwarded(arguments Texts) Boolean
 	isLocal = "lines" is in arguments or "-" is in arguments or isInput or isListed
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
 	isServed = command is in (test, "check", "build", run) and isLocal is false and isOptedOut is false
-	command is Resident.Stopping or isServed
+	isDirect = ServerFamily.IsDirectBuild(arguments)
+	command is Resident.Stopping or isServed and isDirect is false
 Start(server Resident, arguments Texts) Number
 	executable = Process.Current.executable
 	isWindows = Process.OperatingSystem is windows

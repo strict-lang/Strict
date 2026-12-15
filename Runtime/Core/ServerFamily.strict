@@ -1,4 +1,5 @@
 has variables Text
+constant strict = "strict"
 Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
@@ -7,4 +8,18 @@ Owner(executable Text) Text
 	ServerFamily.Owner("C:/s/strict.exe") is "" and ServerFamily.Owner("C:/s/strict.stage1.exe") is "strict.stage1"
 	ServerFamily.Owner("/s/strict") is ""
 	name = Path(TypeFolders.FileType(executable)).RemoveExtension.text
-	name is "strict" then "" else name
+	name is strict then "" else name
+IsDirectBuild(arguments Texts) Boolean
+	ServerFamily.IsDirectBuild(("build", strict))
+	ServerFamily.IsDirectBuild(("build", "Compiler/Strict.strict"))
+	ServerFamily.IsDirectBuild(("build", "Compiler/Strict"))
+	ServerFamily.IsDirectBuild(("build", "full"))
+	ServerFamily.IsDirectBuild(("build", "a.strict", "full"))
+	ServerFamily.IsDirectBuild(("build", "a.strict")) is false
+	ServerFamily.IsDirectBuild(("test", strict)) is false
+	if arguments.Length is 0 or arguments(0) is not "build"
+		return false
+	if "full" is in arguments
+		return true
+	target = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
+	target is in (strict, "strict.strict") or target.EndsWith("/strict.strict") or target.EndsWith("/strict")

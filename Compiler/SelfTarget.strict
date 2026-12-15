@@ -5,15 +5,23 @@ IsRoot Boolean
 	Here.IsRoot
 	elsewhere.IsRoot is false
 	TypeSource.Absolute(build.root).Lower is Directory.Current.Replace("\\", "/").Lower
-IsSelfBuild(arguments Texts) Boolean
+IsSelfBuild(arguments Texts, folder = "") Boolean
 	Here.IsSelfBuild(("build", "Strict.strict"))
 	Here.IsSelfBuild(List(Text) + "build")
 	Here.IsSelfBuild(("build", "Examples/Sum.strict")) is false
 	Here.IsSelfBuild(("test", "Strict.strict")) is false
 	elsewhere.IsSelfBuild(("build", ".")) is false
+	Here.IsSelfBuild(("build", "full"), TypeSource.Absolute("."))
+	Here.IsSelfBuild(("build", "full"), "obj/output") is false
+	current = folder is "" then IsRoot else TypeSource.Absolute(build.root).Lower is folder.Replace("\\", "/").Lower
 	second = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	isBuild = arguments.Length > 0 and arguments(0) is "build"
-	IsRoot and isBuild and (second is in SelfBuild.BuildOptions or second.EndsWith("strict.strict") or second is ".")
+	current and isBuild and (second is in SelfBuild.BuildOptions or second.EndsWith("strict.strict") or second is ".")
+IsDirect(resident Resident, request Text, arguments Texts) Boolean
+	Here.IsDirect(Resident("."), Resident.Request("obj/output", ("build", "strict")), ("build", "strict"))
+	Here.IsDirect(Resident("."), Resident.Request(Directory.Current, List(Text) + "build"), List(Text) + "build")
+	Here.IsDirect(Resident("."), Resident.Request("obj/output", ("build", "a.strict")), ("build", "a.strict")) is false
+	ServerFamily.IsDirectBuild(arguments) or IsSelfBuild(arguments, resident.Folder(request))
 IsUpToDate(arguments Texts) Boolean slow
 	Here.IsUpToDate(("build", "full")) is false
 	Here.IsUpToDate(("build", "Examples/Sum.strict")) is false

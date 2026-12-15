@@ -33,7 +33,7 @@ Run(arguments Texts) Number
 		logger.Log(Process.Current.executable + " is up to date, no source changed since it was built")
 		return 0
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
-	forwarded = Forwarding(resident.root).Forward(passed)
+	forwarded = target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
 	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
 	target.Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow
@@ -66,7 +66,8 @@ Reply(resident Resident, request Text, socket Number, cache AnswerCache) AnswerC
 		return cache
 	arguments = resident.Arguments(request)
 	isStopping = arguments is (Resident.Stopping)
-	isAnswered = isStopping is false and resident.IsCurrent(request, Resident.Variables)
+	isDirect = SelfTarget(SelfBuild(resident.root, Resident.OwnExecutable)).IsDirect(resident, request, arguments)
+	isAnswered = isStopping is false and isDirect is false and resident.IsCurrent(request, Resident.Variables)
 	started = isAnswered and Scripted.IsRun(arguments) is false then Time.Now else 0
 	key = cache.Key(resident.Folder(request), arguments)
 	last = cache.Last(resident.Folder(request), arguments)
