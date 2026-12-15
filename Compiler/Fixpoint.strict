@@ -77,14 +77,20 @@ Alongside(gate GateChecks, isStaged Boolean) List(ProcessResult) slow
 	checked = runner.Waves(checks, Intermediates.CommandBytes, labels)
 	second = List(Text) + "Second stage"
 	built = isStaged then runner.Waves(List(Text) + staging, Intermediates.CommandBytes, second) else List(ProcessResult)
+	if isStaged and File(Module).Exists is false and File(Earlier(2)).Exists
+		File(Earlier(2)).Rename(Module)
 	built + checked
 Stage(builder Text, stage Number) ProcessResult slow
 	IsPrepared and File(Sample.Module).Write("a") is not Error
 	Sample.Stage("obj/output/Fixed/missing.exe", 2).exitCode is not 0
 	File(Sample.Earlier(1)).ReadText is "a" and File(Sample.Module).Exists is false
-	Process.RunTool(Intermediates.Shell, Prepare(builder, stage))
+	ran = Process.RunTool(Intermediates.Shell, Prepare(builder, stage))
+	if File(Module).Exists is false and File(Earlier(stage)).Exists
+		File(Earlier(stage)).Rename(Module)
+	ran
 Prepare(builder Text, stage Number) Text slow
 	IsPrepared and Sample.Prepare("a.exe", 3).IndexOf("STRICT_STAGE=3") > 0
+	File(Earlier(stage)).Delete
 	File(Earlier(stage - 1)).Delete
 	if File(Module).Exists
 		File(Module).Rename(Earlier(stage - 1))

@@ -16,12 +16,15 @@ Deliver(base Text) Text
 	BuildOutput.Deliver("./Examples/obj/Sum") is "./Examples/Sum"
 	BuildOutput.Deliver("./obj/Strict") is "./Strict"
 	BuildOutput.Deliver("./Compiler/obj/Strict") is "./Strict"
+	BuildOutput.Deliver("./Compiler/obj/Strict.stage2") is "./Strict"
 	BuildOutput.Deliver("./Math/obj/Tests.test") is "./Math/obj/Tests.test"
 	BuildOutput.Deliver("obj/output/Sum") is "obj/output/Sum"
 	BuildOutput.Deliver("./Compiler/Checks/obj/CheckMemo") is "./Compiler/Checks/obj/CheckMemo"
 	BuildOutput.Deliver("Bytecode/obj/FileCompiler") is "Bytecode/obj/FileCompiler"
-	if base.EndsWith(commandBase)
-		return base.Substring(0, base.Length - commandBase.Length) + "/Strict"
+	at = base.IndexOf(commandBase)
+	tail = at < 0 then "x" else base.Substring(at + commandBase.Length)
+	if tail is "" or tail.StartsWith(".stage")
+		return base.Substring(0, at) + "/Strict"
 	slash = base.LastIndexOf("/")
 	isObj = base.EndsWith(testExtension) is false and slash >= 4 and base.Substring(slash - 4, 4) is objFolder
 	if base.Replace("./", "").Split("/").First is in internal

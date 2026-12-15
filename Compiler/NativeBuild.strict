@@ -26,6 +26,7 @@ constant mlirExtension = ".mlir"
 constant closeBrace = "\n}"
 constant obj = "/obj/"
 constant emittedExtension = ".emitted"
+constant strictStage = "STRICT_STAGE"
 Folder NativeFolder
 	NativeBuild(gated = Logged).Folder.gated is Logged
 	NativeBuild(selection = "A").Folder.selection is "A"
@@ -41,7 +42,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	cached = cache
 	CodegenStamp(root).Pending(path)
 	isProgram = isTesting is false and IsProgram(path)
-	base = Output(path, isProgram)
+	base = Output(path, isProgram, Process.Variable(strictStage))
 	beside = Path(base).PathOnly.text + obj + Path(base).FileName.text
 	objects = base.IndexOf(obj) >= 0 then base else beside
 	compiled = Folder.Module(path, root, isCounting, isProgram, Target, sources)
@@ -157,7 +158,7 @@ Link(base Text, tools Toolchain) Text slow
 	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
 	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
-	stage = Intermediates.Stage(Process.Variable("STRICT_STAGE"))
+	stage = Intermediates.Stage(Process.Variable(strictStage))
 	target = Intermediates.Target(executable, isSwapped, stage)
 	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
 	isReplaced = stage is "" and isSwapped and built.StartsWith(builtText)
@@ -175,14 +176,17 @@ CrossBuild(base Text, program Text, tools Toolchain, isCounting Boolean)
 	logger.Log(crossed)
 	if crossed.StartsWith(builtText) is false
 		return Error("CrossBuildFailed")
-Output(path Text, isProgram Boolean) Text
+Output(path Text, isProgram Boolean, stage = "") Text
 	NativeBuild.Output("Character.strict", false) is "./obj/Character.test"
 	NativeBuild.Output("C:/s/A.strict", true) is "C:/s/obj/A"
+	NativeBuild.Output("C:/s/Compiler/Strict.strict", true, "2") is "C:/s/Compiler/obj/Strict.stage2"
 	NativeBuild.Output("Math", false) is "./Math/obj/Tests.test"
 	if Directory.Exists(path)
 		return FileCompiler.Normalize(path) + "/obj/Tests.test"
 	intermediate = BuildOutput.Intermediate(path)
-	intermediate.Substring(0, intermediate.Length - 7) + (isProgram then "" else ".test")
+	stem = intermediate.Substring(0, intermediate.Length - 7) + (isProgram then "" else ".test")
+	staged = Intermediates.Stage(stage)
+	isProgram and Path(path).FileName.text is "Strict.strict" and staged is not "" then stem + ".stage" + staged else stem
 Mlir(program Text, root Text, platform Number) Text native
 	NativeBuild.Mlir("module {\n}", ".", Platform.Linux).Length > 100000
 	NativeBuild.Mlir("module {\n}", ".", Platform.MacOS).IndexOf("llvm.func @strict_opendir(") > 0

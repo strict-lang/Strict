@@ -119,8 +119,11 @@ Current(executable Text) Text slow
 	Output.Promote(Process.Current.executable) is not Error
 	Output.Current(Process.Current.executable) is "codegen " + Output.Hashed
 	Output.Current("obj/output/missing.exe") is Output.Current("obj/output/renamed.exe")
+	modified = File(executable).Modified
 	recorded = BinarySources.Recall(root + objStrictCodegen, executable)
-	recorded is "" then "built " + File(executable).Modified else "codegen " + recorded
+	stamp = recorded is "" then "built " + modified else "codegen " + recorded
+	stage = Process.Variable("STRICT_STAGE")
+	stage is "" or stage is "0" then stamp else stamp + " " + stage + " " + modified
 Keep(proven Text, executable Text) slow
 	Directory.Create(Kept.root + "/obj") is not Error and File(keptExe).Write("new") is not Error
 	File(Kept.root + objStrictCodegen).Write("11\n" + File(keptExe).Modified) is not Error
