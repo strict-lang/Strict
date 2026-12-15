@@ -27,7 +27,12 @@ IsEnabled Boolean
 CacheFile Text
 	NativeCache(test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
-	NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))) + ".nativecache"
+	NativeCache(build, ("Examples/Sum.strict", ".", "windows")).CacheFile is "./Examples/obj/Sum.windows.nativecache"
+	constant WebEdit = NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit"))
+	WebEdit.CacheFile is "./Examples/obj/Sum.edit.web.nativecache"
+	options = command is build then NativeCompiler.Options(rest).Sorted else List(Text)
+	suffix = options.Length is 0 then "" else "." + Text.Combine(options, ".")
+	NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))) + suffix + ".nativecache"
 Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYMBOLS")) Text
 	Adding.Key.StartsWith("4\t" + BinarySources.CompilerStamp + "\t")
 	Adding.Key("0") is not Adding.Key("all")
