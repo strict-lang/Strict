@@ -17,13 +17,23 @@ Of(names Texts, packed Texts) Texts slow
 	"Size" is in Pair.Of(List(Text) + "FoldedCopying", List(Text) + "FoldedCopying")
 	"FoldedDeeper" is in FoldedNames(Pair.sources, Pair.Files).Of(List(Text) + "FoldedCopying", List(Text))
 	files = mapped.Length > 0 then mapped else Files
-	mutable reached = (names + Mention(packed, files)).Unique
-	mutable start = 0
-	for as long as start < reached.Length
-		fresh = reached.Slice(start, reached.Length - start)
-		start = reached.Length
-		reached = (reached + Fold(fresh, files)).Unique
-	reached
+	Expand(packed.Length > 0 then names + Mention(packed, files) else names, files)
+Expand(seed Texts, files Dictionary(Text, Text)) Texts
+	IsWritten and "FoldedDeeper" is in Pair.Expand(List(Text) + "FoldedCopying", Pair.Files)
+	mutable seen = Dictionary(Text, Boolean)
+	mutable pending = seed
+	for as long as pending.Length > 0
+		mutable fresh = List(Mutable(Text))
+		for pending
+			if value is not in seen
+				seen(value) = true
+				fresh.Add(value)
+		pending = Fold(fresh, files)
+	Collect(seen)
+Collect(seen Dictionary(Text, Boolean)) Texts
+	FoldedNames(List(Text)).Collect(Dictionary(("A", true))) is ("A")
+	for seen.keysAndValues
+		value.Key
 Files Dictionary(Text, Text)
 	Pair.Files("FoldedDeeper") is Deeper
 	FoldedNames(List(Text) + "a.csv").Files.Length is 0
