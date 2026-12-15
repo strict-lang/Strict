@@ -79,9 +79,8 @@ Next(round LinkRound) LinkRound slow
 	targets = invoked + completed.Forward(invoked)
 	signed = Signatures(Linkable(BaseTypes(round.UsedTypes, targets), round.signatures), targets)
 	homed = isFast then completed else LinkHomes(completed).Homing(signed)
-	kept = isFast then signed else LinkHomes(homed).Widen(signed, homed.linker.Homes)
 	first = targets.Length is invoked.Length then completed.entries.First else Complete(completed.entries, targets).First
-	homed.Advanced((List(TypeEntry) + first) + homed.Entries(kept), kept)
+	homed.Advanced((List(TypeEntry) + first) + homed.Entries(signed), signed)
 Complete(entries List(TypeEntry), targets Texts) List(TypeEntry) slow
 	Sample.Complete(Go, List(Text)).Length is 1
 	Sample.Complete((Go, Counted), List(Text))(1) is Counted

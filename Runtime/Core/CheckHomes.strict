@@ -1,6 +1,7 @@
 has logger
 constant Folder = "obj/TestHomes"
 constant deepCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two Number", "	Deep(1).Two is 3", "	number + 2")
+constant changedCode = ("has number", "One Number", "	Deep(1).One is 2", "	number + 1", "Two(extra Text) Number", "	Deep(1).Two(\"a\") is 4", "	number + extra.Length + 2")
 constant Head = List(Text) + "has number"
 constant Home = BinaryFile("./" + Folder + "/Deep.strict")
 constant firstText = "First"
@@ -12,6 +13,7 @@ Run Number
 	Use(firstText, "One")
 	Use(second, "Two")
 	CheckStale
+	CheckChanged
 	CheckBroken
 	Directory.Delete(Folder)
 	logger.Log("Programs linked from stale and broken homes are the same")
@@ -29,6 +31,17 @@ CheckStale slow
 	again = Methods(firstText)
 	if again is not first
 		return Error("StaleHomeChangesProgram: " + first + " methods, then " + again)
+	if Home.Types(Home.Unpack(File(Home.Path).ReadBytes)).First.methods.Length is not 2
+		return Error("StaleHomeLostOffered")
+CheckChanged slow
+	File(Folder + "/Deep.strict").Write(changedCode)
+	if Methods(firstText) is not Methods(firstText) or Methods(firstText) is 0
+		return Error("UnchangedCallerFailed")
+	if Methods(second) is not 0
+		return Error("ChangedSignatureNotRefused")
+	Use(second, "Two(\"a\")")
+	if Methods(second) is 0
+		return Error("UpdatedSignatureNotLinked")
 CheckBroken slow
 	deep = Home.Types(Home.Unpack(File(Home.Path).ReadBytes)).First
 	call = InstructionEntry.Invoke(0, ("Strict/Missing", "Go", "Strict/Number"), List(Number), -1)

@@ -1,6 +1,5 @@
 has round LinkRound
 constant Single = LinkHomes(LinkRound.Single)
-constant Housed = BinaryLinks.Home.Unpack(BinaryLinks.Home.Pack(BinaryLinks.Empty, List(TypeEntry) + BinaryLinks.Homed, List(Text)))
 constant unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
 constant HeadedBody = "obj/output/HeadedBody.strict"
 constant HasHeadedBody = File(HeadedBody).Write(("Body Number", "\t1", "Run Number", "\tBody.WorldScale")) is not Error
@@ -45,12 +44,11 @@ Saved LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Places.Length is 0
 	if round.entries.Length is not round.signatures.Length + 1
 		return round
-	isStale = IsStale
 	grown = Grows
 	for round.signatures
 		if grown(index).Length > 0
 			BinaryFile(round.linker.Places(Signature(value).Type)).Save(grown(index))
-	isStale then Rehome.Link(round.entries, round.signatures) else round
+	round
 Rehome Linker
 	LinkHomes(LinkRound.Forgotten).Rehome.Homes("Strict/Logger").Name is "HelloLogger"
 	mutable homes = round.linker.Homes
@@ -75,8 +73,10 @@ Grows List(Bytes)
 	stamps = round.linker.Sourced.Indexed
 	folded = FoldedNames(round.linker.Sourced.sources).Prepared
 	verified = round.linker.Sourced.IsUnchanged
+	stale = Stale
+	compiler = stale.Length > 0 then LinkCompile(round.linker).WithInferences(stale) else LinkCompile.Sample
 	for round.signatures
-		Grew(value, round.entries(index + 1), stamps, folded, verified)
+		Grew(value, Widen(value, round.entries(index + 1), compiler), stamps, folded, verified)
 Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded = FoldedNames.Empty, verified = false) Bytes
 	Single.Grew("Strict/Missing:Go", TypeEntry.HelloLogger).Length is 0
 	File(BinaryLinks.User.file.Path).Exists is false
@@ -97,27 +97,28 @@ SourceNames(source Text, entry TypeEntry, packed = List(Text), folded = FoldedNa
 		short = TypeEntry.ShortName(value)
 		names = names + (short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("(")))
 	(folded.mapped.Length > 0 then folded else FoldedNames(round.linker.Sourced.sources)).Of(names, packed)
-Extend(signature Text, head List(ZipEntry)) Text
-	Single.Extend("Strict/A:Go", Housed) is "Strict/A:Go;Run"
-	Single.Extend("Strict/A:Run", Housed) is "Strict/A:Run"
-	Single.Extend("Strict/A:Go", List(ZipEntry)) is "Strict/A:Go"
-	isCoded = head.Length > 1 and head(1).Name.EndsWith(".bytecode")
-	names = Signature(signature).Names
-	added = (isCoded then EntryDecoder.Of(head(1).content).Offered else List(Text)).Unique - names
-	separator = names.Length > 0 then ";" else ""
-	added.Length is 0 then signature else signature + separator + Text.Combine(added, ";")
-Widen(signed Texts, homes Dictionary(Text, TypeEntry)) Texts slow
-	Single.Widen(List(Text) + "Strict/Missing:Go", unclaimed) is ("Strict/Missing:Go")
-	Single.Widen(List(Text) + "Strict/A:Go", Dictionary(Text, TypeEntry)) is ("Strict/A:Go")
-	for signed
+Stale Texts
+	Single.Stale.Length is 0
+	for round.signatures
 		type = Signature(value).Type
-		type is in homes and homes(type).Name is "" then Extend(value, Head(type)) else value
-IsStale Boolean slow
-	Single.IsStale is false
-	for round.linker.Homes.keysAndValues
-		if value.Value.Name is "" and Head(value.Key).Length > 0
-			return true
-	false
+		if type is in round.linker.Places and round.linker.Homes(type).Name is ""
+			value
+Widen(signature Text, entry TypeEntry, compiler LinkCompile) TypeEntry slow
+	Single.Widen("Strict/Missing:Go", TypeEntry.HelloLogger, LinkCompile.Sample) is TypeEntry.HelloLogger
+	type = Signature(signature).Type
+	if type is not in round.linker.Places or round.linker.Homes(type).Name is not ""
+		return entry
+	extra = Extra(type, entry)
+	if extra.Length is 0
+		return entry
+	added = compiler.Compile(type, extra)
+	added is Error then entry else TypeEntry(entry.Name, entry.members, entry.methods + added.methods)
+Extra(type Text, entry TypeEntry) Texts slow
+	Single.Extra("Strict/Missing", TypeEntry.HelloLogger).Length is 0
+	head = Head(type)
+	if head.Length < 2 or head(1).Name.EndsWith(".bytecode") is false
+		return List(Text)
+	EntryDecoder.Of(head(1).content).Offered.Unique - BinaryLinks.User.CollectNames(entry)
 Head(type Text) List(ZipEntry) slow
 	Single.Head("Strict/Missing").Length is 0
 	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
