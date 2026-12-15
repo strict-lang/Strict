@@ -2,32 +2,76 @@ has root Text
 constant Fixture = "Examples/ProjectRule/"
 constant validators = "./Validators"
 constant strictFiles = "*.strict"
+constant strictExtension = ".strict"
+constant objFolder = "/obj"
 Check(folder Text) Number slow
 	ProjectRules(".").Check(Fixture) is 0
 	if File("./Any.strict").Exists or Directory.Exists(validators) is false
 		return 0
-	if folder.EndsWith(".strict")
-		return Issues(validators, SourceFiles(root).Of(FileCompiler.Normalize(folder)))
+	Issues(validators, TreeFiles(folder), folder)
+One(folder Text, rule Text) Number slow
+	ProjectRules(".").One(Fixture, Fixture + "Validators/GetPrefix.strict") is 1
+	Count(Path(rule).PathOnly.text, rule, TreeFiles(folder))
+TreeFiles(folder Text) Texts slow
+	ProjectRules(".").TreeFiles(Fixture).Length > 0
+	if folder.EndsWith(strictExtension)
+		return SourceFiles(root).Of(FileCompiler.Normalize(folder))
 	mutable files = List(Mutable(Text))
 	for ResolveCheck.Tree(folder)
 		files = files + Directory.Files(value, strictFiles)
-	Issues(validators, files)
-Issues(rules Text, files Texts) Number native
+	files
+Issues(rules Text, files Texts, folder = "") Number native
 	ProjectRules(".").Issues(Fixture + "Validators", List(Text) + (Fixture + "Crate.strict")) is 1
 	ProjectRules(".").Issues("Examples/Missing", List(Text) + (Fixture + "Crate.strict")) is 0
+	all = Directory.Exists(rules) then Directory.Files(rules, strictFiles) else List(Text)
+	if all.Length is 0
+		return 0
+	prefix = ValidateCheck.Stamp(files, List(Text))
+	stale = Stale(rules, all, prefix)
+	if stale.Length < 2 or folder is "" or Folders.Width(Process.Executed(0)) < 2
+		return Serial(rules, stale, files, prefix)
+	Parallel(folder, stale)
+Stale(rules Text, all Texts, prefix Text) Texts slow
+	ProjectRules(".").Stale("Missing", List(Text) + "A", "0").Length is 1
+	for all
+		stamp = File(StampPath(rules, value))
+		if stamp.Exists is false or stamp.ReadText is not Key(value, prefix)
+			value
+Serial(rules Text, items Texts, files Texts, prefix Text) Number native
+	ProjectRules(".").Serial("Examples/Missing", List(Text), List(Text), "") is 0
 	mutable issues = 0
-	for Directory.Exists(rules) then Directory.Files(rules, strictFiles) else List(Text)
-		issues = issues + Count(rules, value, files)
+	for items
+		issues = issues + Count(rules, value, files, prefix)
 	issues
-Count(rules Text, rule Text, files Texts) Number native
+Parallel(folder Text, rules Texts) Number native
+	ProjectRules(".").Parallel(Fixture, List(Text) + (Fixture + "Validators/GetPrefix.strict")) is 1
+	options = ToolOptions(Process.ToolSeconds, limit = Folders.Width(Process.Executed(0)))
+	mutable issues = 0
+	for Process.RunToolBatch(Runner, Commands(folder, rules), options)
+		logged = (value.Output + value.error).Replace("\r", "").Trim
+		if logged is not ""
+			logger.Log(logged)
+		issues = issues + (value.exitCode < 0 then 1 else value.exitCode)
+	issues
+Commands(folder Text, rules Texts) Texts
+	ProjectRules(".").Commands(".", List(Text) + "A").First is "check \".\" \".\" \"rule:A\""
+	for rules
+		"check \"" + folder + "\" \"" + root + "\" \"rule:" + value + "\""
+StampPath(rules Text, rule Text) Text
+	ProjectRules(".").StampPath("A", "B/C.strict") is "A/obj/C.strict.stamp"
+	rules + objFolder + "/" + Path(rule).FileName.text + ".stamp"
+Key(rule Text, prefix Text) Text slow
+	ProjectRules(".").Key("Missing.strict", "h") is "h\nMissing.strict|0"
+	prefix + "\n" + rule + "|" + BinarySources.Stamp(rule)
+Count(rules Text, rule Text, files Texts, prefix = "") Number native
 	ProjectRules(".").Count(Fixture + "Validators", Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	File(Fixture + "Validators/obj/GetPrefix.strict.stamp").Exists
-	key = ValidateCheck.Stamp(files + rule, List(Text))
-	stamp = File(rules + "/obj/" + Path(rule).FileName.text + ".stamp")
+	key = Key(rule, prefix is "" then ValidateCheck.Stamp(files, List(Text)) else prefix)
+	stamp = File(StampPath(rules, rule))
 	isCurrent = stamp.Exists then stamp.ReadText is key else false
 	found = isCurrent then 0 else RunRule(rule, files)
 	if found is 0 and isCurrent is false
-		Directory.Create(rules + "/obj")
+		Directory.Create(rules + objFolder)
 		stamp.Write(key)
 	found
 RunRule(rule Text, files Texts) Number native
@@ -49,16 +93,18 @@ IsNative(rule Text) Boolean slow
 		if isHeader and value.StartsWith("constant ") is false and value.EndsWith(" native")
 			return true
 	false
+Runner Text
+	ProjectRules(".").Runner.EndsWith("strict") or ProjectRules(".").Runner.EndsWith("strict.exe")
+	executable = Process.Current.executable
+	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
+	Path(executable).FileName.text.StartsWith("strict") then executable else root + "/strict" + extension
 RunNative(rule Text, files Texts) Number native
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text)) is 0
 	ProjectRules(".").RunNative(Fixture + "Validators/GetPrefix.strict", List(Text) + (Fixture + "Crate.strict")) is 1
-	executable = Process.Current.executable
-	extension = Process.OperatingSystem is "Windows" then ".exe" else ""
-	runner = Path(executable).FileName.text.StartsWith("strict") then executable else root + "/strict" + extension
 	mutable joined = "\"" + rule + "\""
 	for files
 		joined = joined + " \"" + value + "\""
-	result = Process.RunTool(runner, joined)
+	result = Process.RunTool(Runner, joined)
 	if result.Output.Trim is not ""
 		logger.Log(result.Output.Trim)
 	if result.error.Trim is not ""

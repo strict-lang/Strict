@@ -119,7 +119,7 @@ IsForwarded(arguments Texts) Boolean
 	Sample.IsForwarded(List(Text) + "stop") and Sample.IsForwarded(("build", "strict")) is false
 	Sample.IsForwarded((test, aStrict)) or Process.Variable("STRICT_SERVER") is "0"
 	Sample.IsForwarded((test, aStrict, "native")) or Process.Variable("STRICT_SERVER") is "0"
-	Sample.IsForwarded((test, aStrict, "lines")) is false
+	Sample.IsForwarded((test, aStrict, "lines")) is false and Sample.IsForwarded(("check", ".", "rule:a")) is false
 	Sample.IsForwarded((test, "Math", ".", "unit", "--no-recursive", "files:a.txt")) is false
 	Sample.IsForwarded((run, "-c", "logger.Log(Process.Input)")) is false
 	File(Reading).Write("Run\n\tlogger.Log(Process.Input)") is not Error and Sample.IsForwarded((run, Reading)) is false
@@ -129,7 +129,7 @@ IsForwarded(arguments Texts) Boolean
 	folder = isScript then Path(arguments(1)).PathOnly.text else ""
 	code = Scripted.IsCode(arguments) then arguments(2) else isScript then File(arguments(1)).ReadText else ""
 	isInput = InputReach.Reads(code, folder)
-	isListed = arguments.Length > 0 and arguments.Last.StartsWith("files:")
+	isListed = arguments.Length > 0 and (arguments.Last.StartsWith("files:") or arguments.Last.StartsWith("rule:"))
 	isLocal = "lines" is in arguments or "-" is in arguments or isInput or isListed
 	isOptedOut = Process.Variable("STRICT_SERVER") is "0"
 	isServed = command is in (test, "check", "build", run) and isLocal is false and isOptedOut is false
