@@ -1,6 +1,12 @@
 # Benchmarks
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
+## 2026-12-15
+- Self-build pre-gate timing (`Strict.strict`, `STRICT_STAGE=99`, `STRICT_BOOTSTRAP=1`, `STRICT_BUILD_PROFILE=1` on `dda4297a` -> `0ca5518c`):
+  - Cold frontend/emission (`dda4297a` after `AD42F7D1` install stamp change): **`68.3 s`** total (`Verified 35.38 s` with `Linking 737 dependency types: 25.97 s` and `bytecode cache write: 1.23 s`; `Frontend done: 1.12 s`; `MLIR emission: 22.78 s` with serial `Emission / function bodies (6,293 functions): 21.12 s` after `a09ecf92`; `Host lowering: 1.70 s`; `Tool clang.exe: 0.31 s`; `Linking: 0.46 s`).
+  - Warm two-file code edit (`EmissionFile.strict` + `NativeCache.strict`, `6,232/6,293` emission cache hits): **`18.9 s`** total (`Verified 2.80 s` with `Linking 725 types: 0.98 s` and `bytecode cache write: 1.10 s`; `Frontend done: 0.97 s`; `MLIR emission: 2.55 s` with `1.06 s` function bodies; `Host lowering: 4.26 s`; `Host clang (19 jobs): 0.69 s`; `Linking: 3.62 s`).
+- Mode-keyed `NativeCache` & non-release `Outputs` + `EmissionFile.Save` `3x` threshold (`Compiler/NativeCache.strict` `0ca5518c` + `2f3eda1c`, `30` unit & `32` native; `Compiler/Mlir/EmissionFile.strict` `c17298f1`, `12` native): `CacheFile` now appends sorted `NativeCompiler.Options(rest)` on `build` (`*.windows.nativecache`, `*.web.nativecache`, `*.edit.web.nativecache`), `Outputs` skips `FindReleases` when no release target option is active (`- fast - edit - web`), and `EmissionFile.Save` compacts at `keys.Length * 3` instead of `keys.Length * 2` (`StarfallDefense.emitted` retains `2,390` entries / `61.3 MB` across alternating `web` + `local`). `Examples/Sum.strict` (`stage99` `local -> web -> local -> web`): `0.0183 s` (`Sum.exe`) and `0.0155 s` (`Sum.html`) cache hits; `DeltaEngine/Games/StarfallDefense/StarfallDefense.strict` (`stage99`, `STRICT_SERVER=0`): `local` after `web` dropped from `9.7 s` (`Compiler build cache miss: 0.1302 s` from `/Release/Content/**`, `7.15 s` MLIR emission) to **`0.1186 s`** `Compiler build cache hit` (**`81.8x`**).
+
 ## 2026-12-14
 - Installed `ab43f27e` measurements (`STRICT_SERVER=0`, clean `DeltaEngine` `13a154cc`):
   - Clean warm `DeltaEngine strict check .`: **`12.12 s` wall** (`06.0 s` `Check tests`, `33 excused by RuleExceptions.txt`, `EC=3` on `2` pre-existing `Games/SoulCraft/SoulCraft.strict` `NameNotFound: Showcase` issues).
