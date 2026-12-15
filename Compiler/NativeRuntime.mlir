@@ -19504,6 +19504,7 @@
   }
   // a number stored into a Bytes list (format 9): its whole part like a C cast, below 0 is 0, above 255 is 255
   llvm.mlir.global internal constant @strict_threads_name("\0E\00\00\00\00\00\00\00\0E\00\00\00\00\00\00\00STRICT_THREADS\00") : !llvm.array<31 x i8>
+  llvm.mlir.global internal constant @strict_serve_threads_name("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00STRICT_SERVE_THREADS\00") : !llvm.array<37 x i8>
   llvm.mlir.global internal constant @strict_threads_refused("Error: StrictThreadsMustBeOneToProcessors: STRICT_THREADS is %s, this computer has %lld logical processors\0A\00") : !llvm.array<108 x i8>
   // how many threads a STRICT_THREADS text asks for: 0 the default (also an empty text), -1 when it is no number or not
   // between 1 and the logical processors (TestBudget.Threads asks the same, no thread is started)
@@ -19554,9 +19555,10 @@
     cf.cond_br %isTaken, ^chosen, ^refused
   ^chosen:
     %isDefault = arith.cmpi eq, %parsed, %zero : i64
+    cf.cond_br %isDefault, ^serveDefault, ^explicit
+  ^explicit:
     %limited = arith.minsi %parsed, %most : i64
-    %chosen = arith.select %isDefault, %standard, %limited : i64
-    return %chosen : i64
+    return %limited : i64
   ^refused:
     %message = llvm.mlir.addressof @strict_threads_refused : !llvm.ptr
     %printed = llvm.call @printf(%message, %text, %processors) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr, !llvm.ptr, i64) -> i32
@@ -19565,6 +19567,21 @@
     llvm.call @exit(%code) : (i32) -> ()
     return %standard : i64
   ^unset:
+    cf.br ^serveDefault
+  ^serveDefault:
+    %serveNameLengths = llvm.mlir.addressof @strict_serve_threads_name : !llvm.ptr
+    %serveName = llvm.getelementptr %serveNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %serveText = llvm.call @getenv(%serveName) : (!llvm.ptr) -> !llvm.ptr
+    %hasServe = llvm.icmp "ne" %serveText, %null : !llvm.ptr
+    cf.cond_br %hasServe, ^parseServe, ^useStandard
+  ^parseServe:
+    %serveParsed = func.call @strict_threads_chosen(%serveText, %processors) : (!llvm.ptr, i64) -> i64
+    %zeroServe = arith.constant 0 : i64
+    %isPositive = arith.cmpi sgt, %serveParsed, %zeroServe : i64
+    %capped = arith.minsi %serveParsed, %standard : i64
+    %served = arith.select %isPositive, %capped, %standard : i64
+    return %served : i64
+  ^useStandard:
     return %standard : i64
   }
   func.func private @strict_byte_packed(%number: f64) -> i8 attributes {llvm.passthrough = ["alwaysinline"]} {

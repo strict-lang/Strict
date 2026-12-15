@@ -41,6 +41,7 @@ Host(command Text, arguments Texts, resident Resident) slow
 		mutable coordinator = Coordinator
 		return coordinator.Serve
 	if command is serve
+		ServerFamily("").LimitPool
 		return Serve(arguments.Length > 1 then Resident(resident.root, arguments(1)) else resident)
 	if command is status
 		return Coordinator.Report

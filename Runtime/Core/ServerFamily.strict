@@ -1,5 +1,7 @@
 has variables Text
 constant strict = "strict"
+constant strictServeThreads = "STRICT_SERVE_THREADS"
+constant serveThreads = "4"
 Name Text
 	ServerFamily("		").Name is "" and ServerFamily("8	").Name.StartsWith("e")
 	ServerFamily("8	").Name is not ServerFamily("4	").Name
@@ -23,3 +25,9 @@ IsDirectBuild(arguments Texts) Boolean
 		return true
 	target = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	target is in (strict, "strict.strict") or target.EndsWith("/strict.strict") or target.EndsWith("/strict")
+LimitPool slow
+	ServerFamily("").LimitPool is not Error and Process.Variable(strictServeThreads) is ""
+	if Process.Variable(Resident.Settings(1)) is ""
+		Process.ChangeVariable(strictServeThreads, serveThreads)
+		ignore(Process.Executed)
+		Process.ChangeVariable(strictServeThreads, "")
