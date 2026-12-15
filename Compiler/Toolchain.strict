@@ -30,6 +30,7 @@ constant closeColon = "): "
 constant emcc = "emcc"
 constant binText = "/bin/"
 constant toolsText = "/Tools/"
+constant testExtension = ".test"
 Locate(name Text, isCached = true) Text
 	OnWindows.Locate("noSuchStrictTool") is ""
 	Toolchain(Platform.Windows, ".").Locate(clang) is Toolchain(Platform.Windows, ".").Locate(clang, false)
@@ -63,10 +64,16 @@ Executable(base Text) Text
 	OnWindows.Executable("./Math/obj/Tests.test") is "./Math/obj/Tests.test.exe"
 	OnLinux.Executable("./Examples/obj/ProcessImage") is "./Examples/ProcessImage"
 	Toolchain(OnWindows, isWeb = true).Executable("./A/obj/B") is "./A/Release/Web/B.html"
+	Toolchain(OnWindows, isReleased = true).Executable("./Examples/obj/Sum") is "./Examples/Release/Windows/Sum.exe"
+	Toolchain(OnWindows, isReleased = true).Executable("./Compiler/obj/Strict") is "./strict.exe"
 	if isWeb
 		return BuildOutput.ReleasePath(base, "Web") + ".html"
 	program = BuildOutput.Deliver(base)
 	isCommand = Path(program).FileName.text is "Strict"
+	folder = Path(program).PathOnly.text
+	isDemo = program.EndsWith("Demo") and File(folder + "/" + Path(folder).FileName.text + ".strict").Exists
+	if isReleased and isCommand is false and base.EndsWith(testExtension) is false and isDemo is false
+		return BuildOutput.ReleasePath(base, Platform.NameOf(platform)) + Extension
 	(isCommand then program.Substring(0, program.Length - 6) + "strict" else program) + Extension
 Missing(names Texts) Texts
 	OnLinux.Missing("noSuchStrictTool") is ("noSuchStrictTool")
@@ -126,6 +133,7 @@ Build(base Text, executable Text) Text
 	resource = files.StartsWith(clang) then files else NativeSources(natives).Resource(base, platform, root)
 	if resource.StartsWith("llvm-rc failed") or resource.StartsWith("clang failed")
 		return resource
+	Directory.Create(Path(executable).PathOnly.text)
 	linking = Inputs(base) + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
 	linked = LldLink(value).Run(linking)
 	linked.HasFailed then "clang failed: " + linked.error + linked.Output else "Built " + executable
@@ -148,7 +156,7 @@ Importing(base Text) Text
 	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Strict") is OnWindows.Importing("a/obj/Sum")
 	none = isWeb or WindowsLink.IsGnu is false then noImports else WindowsLink.GnuNoImports
 	edited = isWeb or WindowsLink.IsGnu is false then Edited else WindowsLink.GnuEdited
-	base.EndsWith(".test") then none else isReleased and base.EndsWith("/Strict") is false then "" else edited
+	base.EndsWith(testExtension) then none else isReleased and base.EndsWith("/Strict") is false then "" else edited
 Bitcode(part Text) Text
 	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" -march=") or WindowsLink.IsGnu
 	WindowsLink.IsGnu is false or OnWindows.Bitcode("p").IndexOf("--sysroot=C:/msys64/ucrt64") > 0

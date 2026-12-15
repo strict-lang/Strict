@@ -14,6 +14,7 @@ constant test = "test"
 constant strictStage = "STRICT_STAGE"
 constant fastText = "fast"
 constant editText = "edit"
+constant windowsText = "windows"
 IsEnabled Boolean
 	NativeCache(test, ("Math", ".", "native")).IsEnabled
 	NativeCache(test, ("Math/Vector2.strict", ".", "native")).IsEnabled
@@ -25,11 +26,11 @@ IsEnabled Boolean
 	isSource = Directory.Exists(rest(0)) or File(rest(0)).Exists and File(rest(0)).Modified is not 0
 	if isSource is false or command is test and TestRequest(rest).Selection is not in ("", "*")
 		return false
-	(NativeCompiler.Options(rest) - "native" - "unit" - fastText - editText - "windows" - "linux" - webText).Length is 0
+	(NativeCompiler.Options(rest) - "native" - "unit" - fastText - editText - windowsText - "linux" - webText).Length is 0
 CacheFile Text
 	NativeCache(test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
-	NativeCache(build, ("Examples/Sum.strict", ".", "windows")).CacheFile is "./Examples/obj/Sum.windows.nativecache"
+	NativeCache(build, ("Examples/Sum.strict", ".", windowsText)).CacheFile is "./Examples/obj/Sum.windows.nativecache"
 	constant WebEdit = NativeCache(build, ("Examples/Sum.strict", ".", webText, "edit"))
 	WebEdit.CacheFile is "./Examples/obj/Sum.edit.web.nativecache"
 	options = command is build then NativeCompiler.Options(rest).Sorted else List(Text)
@@ -43,11 +44,12 @@ Key(gpu = Process.Variable("STRICT_GPU"), symbols = Process.Variable("STRICT_SYM
 	"4\t" + BinarySources.CompilerStamp + "\t" + gpu + "\t" + symbols + "\t" + command + "\t" + Text.Combine(rest, "\t")
 Output Text
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).Output is "./Examples/Release/Web/Sum.html"
+	NativeCache(build, ("Examples/Sum.strict", ".", windowsText)).Output is "./Examples/Release/Windows/Sum.exe"
 	program = command is build and NativeBuild.IsProgram(rest(0))
 	base = NativeBuild.Output(rest(0), program)
 	if webText is in NativeCompiler.Options(rest)
 		return Release(base).Parent + "/Release/Web/" + Path(base).FileName.text + htmlExtension
-	Toolchain(Platform.Current, rest(1)).Executable(base)
+	Toolchain(Platform.Current, rest(1), isReleased = windowsText is in NativeCompiler.Options(rest)).Executable(base)
 Stamp(path Text) Text
 	NativeCache.Stamp("obj/output/missing") is "unknown"
 	NativeCache.Stamp(Process.Current.executable).Length is 16

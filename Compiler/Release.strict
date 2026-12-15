@@ -42,8 +42,8 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	if isWeb
 		return Refresh(Parent + "/Release/Web", Parent + "/Release/Web/Content", base, List(Text))
 	if isReleased or isCrossing
-		NativePackage(isCrossing)
-NativePackage(isCrossing Boolean)
+		NativePackage(isCrossing, isReleased)
+NativePackage(isCrossing Boolean, isReleased = false)
 	if ContentBuilder(Parent).Source is not ""
 		Content(Parent + releaseContent)
 	ending = Platform.Current is Platform.Windows then ".exe" else ""
@@ -52,7 +52,8 @@ NativePackage(isCrossing Boolean)
 	if Platform.Current is Platform.MacOS
 		return MacOSBundle(base).Ship
 	folder = Parent + "/Release/" + Platform.NameOf(Platform.Current)
-	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), List(Text) + ending)
+	isDirect = isReleased and Path(BuildOutput.Deliver(base)).FileName.text is not "Strict"
+	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), isDirect then List(Text) else List(Text) + ending)
 	linux = Parent + "/Release/Linux"
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
 		Refresh(linux, linux + contentText, BuildOutput.Deliver(base), List(Text) + ".shell.html")
