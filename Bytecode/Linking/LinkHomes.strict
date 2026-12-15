@@ -73,10 +73,11 @@ Settle(entries List(TypeEntry), signatures Texts) LinkRound slow
 Grows List(Bytes)
 	Single.Grows.Length is Single.round.signatures.Length
 	stamps = round.linker.Sourced.Indexed
-	folded = FoldedNames(round.linker.Sourced.sources, FoldedNames(round.linker.Sourced.sources).Files)
+	folded = FoldedNames(round.linker.Sourced.sources).Prepared
+	verified = round.linker.Sourced.IsUnchanged
 	for round.signatures
-		Grew(value, round.entries(index + 1), stamps, folded)
-Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded = FoldedNames(List(Text))) Bytes
+		Grew(value, round.entries(index + 1), stamps, folded, verified)
+Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded = FoldedNames.Empty, verified = false) Bytes
 	Single.Grew("Strict/Missing:Go", TypeEntry.HelloLogger).Length is 0
 	File(BinaryLinks.User.file.Path).Exists is false
 	type = Signature(signature).Type
@@ -86,7 +87,8 @@ Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded 
 	own = round.linker.Homes(type)
 	if own.Name is not "" and links.Add(own, entry).Length is 0
 		return List(Byte)
-	links.Grown(own, entry, SourceNames(links.file.source, entry, List(Text), folded), round.linker.Sourced, stamps)
+	needed = SourceNames(links.file.source, entry, List(Text), folded)
+	links.Grown(own, entry, needed, round.linker.Sourced, stamps, folded, verified)
 SourceNames(source Text, entry TypeEntry, packed = List(Text), folded = FoldedNames(List(Text))) Texts
 	"Number" is in Single.SourceNames("./Math/Vector2.strict", TypeEntry.HelloLogger)
 	HasHeadedBody and "Body" is in Single.SourceNames(HeadedBody, TypeEntry.HelloLogger)

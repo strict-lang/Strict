@@ -1,6 +1,12 @@
 has sources Texts
 has mapped Dictionary(Text, Text) = Dictionary(Text, Text)
+has grouped Dictionary(Text, Text) = Dictionary(Text, Text)
+has extras Texts = List(Text)
+has heads Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Kind = "folded"
+constant Empty = FoldedNames(List(Text))
+constant strictExtension = ".strict"
+constant lineBreak = "\n"
 constant Deeper = "obj/output/FoldedDeeper.strict"
 constant Copying = "obj/output/FoldedCopying.strict"
 constant IsWritten = File(Copying).Write(("constant Copy = FoldedDeeper.Base", "Run Number", "	Size.One")) is not Error
@@ -23,9 +29,49 @@ Files Dictionary(Text, Text)
 	FoldedNames(List(Text) + "a.csv").Files.Length is 0
 	mutable files = Dictionary(Text, Text)
 	for sources
-		if value.EndsWith(".strict")
+		if value.EndsWith(strictExtension)
 			files(TypeFolders.FileType(value)) = value
 	files
+Prepared FoldedNames
+	Pair.Prepared.Matching(List(Text) + "FoldedDeeper") is (Deeper)
+	files = Files
+	FoldedNames(sources, files, Groups, NonStrict, HeadMap(files))
+Groups Dictionary(Text, Text)
+	Pair.Groups("FoldedDeeper") is Deeper
+	mutable result = Dictionary(Text, Text)
+	for sources
+		if value.EndsWith(strictExtension)
+			name = TypeFolders.FileType(value)
+			result(name) = name is in result then result(name) + lineBreak + value else value
+	result
+NonStrict Texts
+	FoldedNames(("a.csv", Deeper)).NonStrict is ("a.csv")
+	for sources
+		if value.EndsWith(strictExtension) is false
+			value
+HeadMap(files Dictionary(Text, Text)) Dictionary(Text, Texts)
+	IsWritten and "FoldedDeeper" is in Pair.HeadMap(Pair.Files)(Copying)
+	mutable result = Dictionary(Text, Texts)
+	for files.keysAndValues
+		result(value.Value) = Head(value.Value)
+	result
+HasSources Boolean
+	FoldedNames(List(Text)).HasSources is false and Pair.Prepared.HasSources
+	grouped.Length > 0 or extras.Length > 0
+Matching(names Texts) Texts
+	Pair.Prepared.Matching(List(Text) + "FoldedDeeper") is (Deeper)
+	FoldedNames(("A/X.strict", "B/X.strict", "a")).Prepared.Matching(("Xs", "M")) is ("a", "A/X.strict", "B/X.strict")
+	mutable found = extras
+	for names
+		plural = value.EndsWith("s") then FoundMatches(value.Substring(0, value.Length - 1)) else List(Text)
+		found = found + FoundMatches(value) + plural
+	found.Unique
+FoundMatches(name Text) Texts
+	Pair.Prepared.FoundMatches("FoldedDeeper") is (Deeper)
+	if name is not in grouped
+		return List(Text)
+	entry = grouped(name)
+	entry.IndexOf(lineBreak) < 0 then List(Text) + entry else entry.Split(lineBreak)
 Mention(names Texts, files Dictionary(Text, Text)) Texts
 	Pair.Mention(List(Text) + "Missing", Pair.Files).Length is 0
 	mutable found = List(Text)
@@ -35,10 +81,12 @@ Mention(names Texts, files Dictionary(Text, Text)) Texts
 	found
 Fold(names Texts, files Dictionary(Text, Text)) Texts
 	IsWritten and "FoldedDeeper" is in Pair.Fold(List(Text) + "FoldedCopying", Pair.Files)
-	mutable found = List(Text)
+	mutable found = List(Mutable(Text))
 	for names
 		if value is in files
-			found = found + Head(files(value))
+			file = files(value)
+			for file is in heads then heads(file) else Head(file)
+				found.Add(value)
 	found
 Head(file Text) Texts
 	IsWritten and "FoldedDeeper" is in Pair.Head(Copying) and "Size" is not in Pair.Head(Copying)
