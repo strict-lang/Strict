@@ -105,23 +105,24 @@ InferenceOf(type Text) TypeInference slow
 	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
 		return linker.main.inference
 	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference, linker.Sourced.Indexed)
-WithInferences(fresh Texts) LinkCompile slow
+WithInferences(fresh Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
 	Sample.WithInferences(List(Text) + "Strict/Logger:").inferences.Length is 0
+	Sample.WithInferences(List(Text) + "Strict/Logger:", Dictionary(("./Any.strict", 1))).inferences.Length is 0
 	files = linker.Sourced.sources
 	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
 		return value
-	CollectInferences(fresh, files)
-CollectInferences(fresh Texts, files Texts) LinkCompile slow
+	CollectInferences(fresh, files, stamps)
+CollectInferences(fresh Texts, files Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
 	Sample.CollectInferences(List(Text) + "Strict/Logger:", FileCompiler.Logging).inferences.Length is 1
-	disk = InferenceDisk(linker.root)
-	mutable byKey = Dictionary(Text, TypeInference)
+	types = FreshTypes(fresh)
+	mutable sources = List(Mutable(Text))
+	for types
+		sources.Add(linker.SourcePath(value))
+	indexed = stamps.Length > 0 then stamps else linker.Sourced.Indexed
+	loaded = InferenceOrder(linker.root).Each(sources, files, linker.main.inference, indexed)
 	mutable byType = Dictionary(Text, TypeInference)
-	for FreshTypes(fresh)
-		chosen = disk.ChosenFiles(linker.SourcePath(value), files)
-		key = chosen is files then "" else disk.CachePath(chosen)
-		if key is not "" and key is not in byKey
-			byKey(key) = InferenceOrder(linker.root).Load(chosen, files, linker.main.inference, linker.Sourced.Indexed)
-		byType(value) = key is "" then linker.main.inference else byKey(key)
+	for types
+		byType(value) = loaded(index)
 	LinkCompile(linker, byType)
 FreshTypes(fresh Texts) Texts
 	Sample.FreshTypes(("Strict/Logger:Log", "Strict/Logger:Run")) is ("Strict/Logger")

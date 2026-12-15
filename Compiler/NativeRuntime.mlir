@@ -6895,8 +6895,7 @@
   }
   // pages from the pool or a freed run hold old words, which would keep dead objects alive and point from old objects
   // to young ones no card knows about: they are cleared; a list passes where its items end as list (above 32), it is
-  // scanned only up to there (word 7), one with a tail of numbers after its items (flat and record blocks) is not
-  // cleared at all, its maker fills header and items itself
+  // scanned and cleared only up to there (word 7), any tail of numbers after its items is left untouched
   func.func private @strict_gc_large_alloc(%size: i64, %list: i64) -> !llvm.ptr {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
@@ -6910,9 +6909,7 @@
     %isTailed = arith.cmpi ugt, %list, %textLists : i64
     %kind = arith.select %isTailed, %zero, %list : i64
     %scanEnd = arith.select %isTailed, %list, %zero : i64
-    %hasTail = arith.cmpi ult, %list, %size : i64
-    %listClear = arith.select %hasTail, %zero, %list : i64
-    %clearBytes = arith.select %isTailed, %listClear, %size : i64
+    %clearBytes = arith.select %isTailed, %list, %size : i64
     // more than 1 TB is a wrong size (a count read from a file, a bad length), it fails at once with the stack
     %terabyte = arith.constant 1099511627776 : i64
     %isHuge = arith.cmpi ugt, %size, %terabyte : i64
@@ -7514,6 +7511,15 @@
   ^none:
     return %unset, %zero, %zero, %false, %false : !llvm.ptr, i64, i64, i1, i1
   }
+  func.func private @strict_gc_large_scanned(%markSlot: !llvm.ptr, %size: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %zero = arith.constant 0 : i64
+    %scanEndSlot = llvm.getelementptr %markSlot[5] : (!llvm.ptr) -> !llvm.ptr, i64
+    %scanEnd = llvm.load %scanEndSlot : !llvm.ptr -> i64
+    %isTailed = arith.cmpi ne, %scanEnd, %zero : i64
+    %untailed = arith.minui %size, %scanEnd : i64
+    %scanned = arith.select %isTailed, %untailed, %size : i64
+    return %scanned : i64
+  }
   // the start and end of the large object the tagged value points into (0, 0 for a small one), it is marked now; a
   // large object scans only up to its last reference of the scan before while nothing was written into it (header
   // bytes 52-55: those words plus one, 0 unknown) and never past the end of the items of a number tail (word 7)
@@ -7569,11 +7575,7 @@
     %knownBytes = arith.shli %knownWords, %three : i64
     %fewer = arith.minui %knownBytes, %located#2 : i64
     %knownScan = arith.select %unknown, %located#2, %fewer : i64
-    %scanEndSlot = llvm.getelementptr %located#0[5] : (!llvm.ptr) -> !llvm.ptr, i64
-    %scanEnd = llvm.load %scanEndSlot : !llvm.ptr -> i64
-    %isTailed = arith.cmpi ne, %scanEnd, %zero : i64
-    %untailed = arith.minui %knownScan, %scanEnd : i64
-    %scanBytes = arith.select %isTailed, %untailed, %knownScan : i64
+    %scanBytes = func.call @strict_gc_large_scanned(%located#0, %knownScan) : (!llvm.ptr, i64) -> i64
     %hasReferences = arith.cmpi ne, %scanBytes, %zero : i64
     cf.cond_br %hasReferences, ^scan(%scanBytes : i64), ^done(%start, %end : i64, i64)
   ^scan(%scanSize: i64):
@@ -9286,7 +9288,8 @@
     %hasReferences = arith.cmpi ne, %holds, %noFlags : i16
     cf.cond_br %hasReferences, ^release, ^free
   ^release:
-    func.call @strict_rc_release(%object, %located#2) : (i64, i64) -> ()
+    %releaseBytes = func.call @strict_gc_large_scanned(%located#0, %located#2) : (!llvm.ptr, i64) -> i64
+    func.call @strict_rc_release(%object, %releaseBytes) : (i64, i64) -> ()
     cf.br ^free
   ^free:
     func.call @strict_rc_forget_device(%object) : (i64) -> ()
@@ -10006,7 +10009,8 @@
     cf.cond_br %walked, ^walk, ^done
   ^walk:
     %payload = arith.addi %header, %payloadOffset : i64
-    func.call @strict_rc_walk_object(%payload, %size, %step) : (i64, i64, i32) -> ()
+    %scannedSize = func.call @strict_gc_large_scanned(%markSlot, %size) : (!llvm.ptr, i64) -> i64
+    func.call @strict_rc_walk_object(%payload, %scannedSize, %step) : (i64, i64, i32) -> ()
     cf.br ^done
   ^done:
     return
@@ -10527,7 +10531,8 @@
     %largeOld = arith.cmpi ne, %largeMark, %zero : i64
     %payloadOffset = arith.constant 64 : i64
     %payload = arith.addi %header, %payloadOffset : i64
-    %payloadEnd = arith.addi %payload, %payloadSize : i64
+    %scannedSize = func.call @strict_gc_large_scanned(%largeMarkSlot, %payloadSize) : (!llvm.ptr, i64) -> i64
+    %payloadEnd = arith.addi %payload, %scannedSize : i64
     %cardEnd = arith.addi %start, %card : i64
     %largeLow = arith.maxui %start, %payload : i64
     %largeHigh = arith.minui %cardEnd, %payloadEnd : i64
@@ -15004,6 +15009,22 @@
     %located:5 = func.call @strict_gc_locate(%object) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
     cf.cond_br %located#3, ^unscanned, ^done
   ^unscanned:
+    %scannedBytes = func.call @strict_gc_large_scanned(%located#0, %located#2) : (!llvm.ptr, i64) -> i64
+    %scannedEnd = arith.addi %located#1, %scannedBytes : i64
+    %nine = arith.constant 9 : i64
+    %cardPad = arith.constant 511 : i64
+    %firstOffset = arith.subi %located#1, %base : i64
+    %firstCard = arith.shrui %firstOffset, %nine : i64
+    %endOffset = arith.subi %scannedEnd, %base : i64
+    %paddedEnd = arith.addi %endOffset, %cardPad : i64
+    %endCard = arith.shrui %paddedEnd, %nine : i64
+    %cardCount = arith.subi %endCard, %firstCard : i64
+    %cardsSlot = llvm.mlir.addressof @strict_gc_cards : !llvm.ptr
+    %cardsBits = llvm.load %cardsSlot : !llvm.ptr -> i64
+    %cards = llvm.inttoptr %cardsBits : i64 to !llvm.ptr
+    %cardStart = llvm.getelementptr %cards[%firstCard] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %cleanByte = arith.constant 0 : i32
+    %cleaned = llvm.call @memset(%cardStart, %cleanByte, %cardCount) : (!llvm.ptr, i32, i64) -> !llvm.ptr
     %scannedSlot = llvm.getelementptr %located#0[36] : (!llvm.ptr) -> !llvm.ptr, i8
     %noWords = arith.constant 1 : i32
     llvm.store %noWords, %scannedSlot : i32, !llvm.ptr
@@ -15587,6 +15608,12 @@
     %isAlone = arith.cmpi eq, %count, %expected : i32
     cf.cond_br %isAlone, ^reuse, ^fresh
   ^reuse:
+    cf.cond_br %located#3, ^reuseLarge, ^reuseClear
+  ^reuseLarge:
+    %reuseScannedSlot = llvm.getelementptr %located#0[36] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %zeroCount, %reuseScannedSlot : i32, !llvm.ptr
+    cf.br ^reuseClear
+  ^reuseClear:
     func.call @strict_list_cleared(%holder, %held, %flatCount) : (!llvm.ptr, f64, f64) -> ()
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %zero, %usedSlot : f64, !llvm.ptr
@@ -18754,6 +18781,8 @@
     %reusable = arith.andi %isOwn, %isFull : i1
     cf.cond_br %reusable, ^reuse, ^fresh
   ^reuse:
+    %unknownScan = arith.constant 0 : i32
+    llvm.store %unknownScan, %scannedSlot : i32, !llvm.ptr
     func.call @strict_records_forget(%object) : (i64) -> ()
     func.call @strict_rc_forget_device(%object) : (i64) -> ()
     return %source : f64

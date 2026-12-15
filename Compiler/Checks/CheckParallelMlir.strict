@@ -75,6 +75,36 @@ constant mlirParts = (
 	" i64\n~crc_pin(%a) : (i64) -> ()\n%z = ~a0.0 : f64\nreturn %z : f64\n}"
 )
 constant m39 = "\nfunc.func @test_released() {\n~cgc_release() : () -> ()\nreturn\n}"
+constant recordRcParts = (
+	"\n~crc_counted() : () -> ()\n%s96 = ~a96 : i64\n%bx = ~calloc(%s96) : (i64) -> ~p\n",
+	"%bxb = ~cbits(%bx) : (~p) -> f64\n~cpin(%bxb) : (f64) -> ()\nfunc.call @test_seed_dirty(%bx) : (~p) -> ()\n",
+	"%vw1 = func.call @test_use_record_lists() : () -> f64\n~crc_reclaim() : () -> ()\n%fl = ~atrue\n",
+	"~cgc_run(%fl) : (i1) -> ()\n%lvb = ~l%bx : ~p -> f64\n%lv = ~cptr(%lvb) : (f64) -> ~p\n",
+	"%ls1 = ~g%lv[1] : (~p) -> ~p, i64\n%v42 = ~l%ls1 : ~p -> i64\n%m42 = ~a42 : i64\n",
+	"%ok1 = arith.cmpi eq, %v42, %m42 : i64\n%vwi = ~clist_items(%vw1) : (f64) -> ~p\n",
+	"%aps = ~g%vwi[1] : (~p) -> ~p, f64\n%apb = ~l%aps : ~p -> f64\n%ap = ~cptr(%apb) : (f64) -> ~p\n",
+	"%v77 = ~l%ap : ~p -> i64\n%m77 = ~a77 : i64\n%ok2 = arith.cmpi eq, %v77, %m77 : i64\n",
+	"%ok = arith.andi %ok1, %ok2 : i1\n%z0 = ~a0 : i64\n%hw = llvm.ptrtoint %hl : ~p to i64\n",
+	"%res = arith.select %ok, %hw, %z0 : i64\nreturn %res : i64\n}",
+	"\nfunc.func private @test_seed_dirty(%bx: ~p) attributes {llvm.passthrough = [\"noinline\"]} {\n",
+	"%s96 = ~a96 : i64\n%lv = ~calloc(%s96) : (i64) -> ~p\n%m42 = ~a42 : i64\n%ls1 = ~g%lv[1] : (~p) -> ~p, i64\n",
+	"~s%m42, %ls1 : i64, ~p\n%lvb = ~cbits(%lv) : (~p) -> f64\n~s%lvb, %bx : f64, ~p\n",
+	"~crc_written_in(%bx, %bx) : (~p, ~p) -> ()\n%c4k = ~a4000.0 : f64\n%z = ~a0.0 : f64\n",
+	"%bg = ~clist_new(%c4k, %z) : (f64, f64) -> f64\n%bgp = ~cptr(%bg) : (f64) -> ~p\n",
+	"%bgi = ~clist_items(%bg) : (f64) -> ~p\n%s200 = ~g%bgi[200] : (~p) -> ~p, f64\n~s%lvb, %s200 : f64, ~p\n",
+	"~crc_written_in(%s200, %bgp) : (~p, ~p) -> ()\n%s1000 = ~g%bgi[1000] : (~p) -> ~p, f64\n",
+	"~s%lvb, %s1000 : f64, ~p\n~crc_written_in(%s1000, %bgp) : (~p, ~p) -> ()\n~crc_dead(%bg, %z) : (f64, f64) -> ()\n",
+	"return\n}\nfunc.func private @test_use_record_lists() -> f64 attributes {llvm.passthrough = [\"noinline\"]} {\n",
+	"%c300 = ~a300.0 : f64\n%c12 = ~a12.0 : f64\n%o1 = ~a1.0 : f64\n%z = ~a0.0 : f64\n%s96 = ~a96 : i64\n",
+	"%rl = ~crecord_list_new(%c300, %c12) : (f64, f64) -> f64\n%ex = ~calloc(%s96) : (i64) -> ~p\n",
+	"%exb = ~cbits(%ex) : (~p) -> f64\n%rl2 = ~clist_push(%rl, %exb) : (f64, f64) -> f64\n",
+	"~crc_dead(%rl2, %z) : (f64, f64) -> ()\n%rl3 = ~crecord_list_new(%c300, %c12) : (f64, f64) -> f64\n",
+	"%it3 = ~clist_items(%rl3) : (f64) -> ~p\n%it3s1 = ~g%it3[1] : (~p) -> ~p, f64\n~cgc_card(%it3s1) : (~p) -> ()\n",
+	"%inl = ~g%it3[300] : (~p) -> ~p, f64\n%inlb = ~cbits(%inl) : (~p) -> f64\n~s%inlb, %it3 : f64, ~p\n",
+	"%rl4 = ~clist_filled(%rl3, %o1) : (f64, f64) -> f64\n%ap = ~calloc(%s96) : (i64) -> ~p\n%m77 = ~a77 : i64\n",
+	"~s%m77, %ap : i64, ~p\n%apb = ~cbits(%ap) : (~p) -> f64\n%vw1 = ~clist_add(%rl4, %apb) : (f64, f64) -> f64\n",
+	"~cpin(%vw1) : (f64) -> ()\nreturn %vw1 : f64\n}"
+)
 constant survivedLines = "%by = arith.subi %tp, %bp : i64\n%st = ~lvolatile %k : ~p -> i64\n%pr = arith.cmpi eq, %st, %aw : i64"
 constant szA1024I64O = "%sz = ~a1024 : i64\n%o = ~a1 : i64"
 constant tsMadStrictGc = "%ts = ~mad@strict_gc_top : ~p\n%tp = ~l%ts : ~p -> i64"
@@ -248,8 +278,7 @@ CardsTail Text
 	out = out + "%tg = ~calloc(%sz) : (i64) -> ~p\n%tw = llvm.ptrtoint %tg : ~p to i64"
 	out = out + "%sl = ~g%hl[2] : (~p) -> ~p, i64\n~s%tw, %sl : i64, ~p\n~crc_pin(%tw) : (i64) -> ()"
 	out = out + "~crc_mark_all() : () -> ()\n%yg = ~afalse\n~cgc_run(%yg) : (i1) -> ()"
-	out = out + "%fl = ~atrue\n~cgc_run(%fl) : (i1) -> ()\n%hw = llvm.ptrtoint %hl : ~p to i64\nreturn %hw : i64\n}"
-	"\n" + Text.Combine(out, "\n")
+	"\n" + Text.Combine(out, "\n") + Text.Combine(recordRcParts, "")
 ToolsPart Text
 	CheckParallelMlir.ToolsPart.Length > 0
 	mutable out = List(Text)

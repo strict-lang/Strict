@@ -13,10 +13,13 @@ constant stringGlobal = List(Text) + "  llvm.mlir.global internal constant @s(\"
 constant callPrefixes = ("%", "call ", "func.call ", "llvm.call ")
 constant seedSeconds = 600
 constant seedCheck = "/c Compiler\\Bootstrap.cmd check"
+constant validCmd = "set \"STRICT_STAGE=seed\"\n.\\strict.stageseed.exe build Compiler/Strict.strict"
+constant validSh = "STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler\n./$seeded build Compiler/Strict.strict"
 Run Number
 	runtime = File("Compiler/NativeRuntime.mlir").ReadLines + File("Compiler/NativeRuntimeWindows.mlir").ReadLines
 	arities = RuntimeArities(runtime)
-	problem = Mismatch(File("Compiler/Bootstrap.mlir").ReadLines, arities)
+	scripts = Scripts(File("Compiler/Bootstrap.cmd").ReadText, File("Compiler/bootstrap.sh").ReadText)
+	problem = Mismatch(File("Compiler/Bootstrap.mlir").ReadLines, arities) + scripts
 	if problem is not ""
 		return Error(problem)
 	seeded = Seeded
@@ -29,6 +32,15 @@ Seeded Text slow
 		return ""
 	ran = Process.RunTool(Intermediates.Shell, seedCheck, seedSeconds)
 	ran.exitCode is 0 then "" else "BootstrapSeedFails: " + (ran.Output + ran.error).Trim
+Scripts(windows Text, unix Text) Text
+	CheckBootstrap.Scripts(validCmd, validSh) is ""
+	CheckBootstrap.Scripts("if exist strict.exe set \"STRICT_STAGE=seed\"", validSh).StartsWith("BootstrapScript:")
+	CheckBootstrap.Scripts(validCmd, "[ -x strict ] && stage=seed").StartsWith("BootstrapScript:")
+	CheckBootstrap.Scripts(File("Compiler/Bootstrap.cmd").ReadText, File("Compiler/bootstrap.sh").ReadText) is ""
+	isCmdStaged = "\nset \"STRICT_STAGE=seed\"\n" is in "\n" + windows
+	isCmdBuilt = "strict.stageseed.exe build Compiler/Strict.strict" is in windows
+	isShStaged = "\nSTRICT_STAGE=seed " is in "\n" + unix and "./$seeded build Compiler/Strict.strict" is in unix
+	isCmdStaged and isCmdBuilt and isShStaged then "" else "BootstrapScript: seed stage must stay isolated from strict"
 RuntimeArities(lines Texts) Dictionary(Text, Number)
 	CheckBootstrap.RuntimeArities(runtimeLines)("strict_process_runtools") is 5
 	CheckBootstrap.RuntimeArities(runtimeLines)("strict_parallel_worth") is 2

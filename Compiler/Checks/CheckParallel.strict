@@ -153,8 +153,9 @@ RanPostModes(folder Text, exe Text, threads Text) slow
 		if res.exitCode is not 0
 			return Error("PostModeFailed " + value + ": " + res.Output + res.error)
 	chk = Process.RunTool(exe, "checked", shortSeconds)
-	if chk.exitCode is not 0 or "Reference counts checked: 0 too low" is not in chk.Output
-		return Error(checked)
+	badOut = "Reference counts checked: 0 too low" is not in chk.Output or "Verify:" is in chk.Output
+	if chk.exitCode is not 0 or badOut or "would free" is in chk.Output
+		return Error(checked + ": " + chk.Output)
 	CheckedToolShares(folder, exe)
 	CheckedPoolFailure(folder)
 CheckedToolShares(folder Text, exe Text) slow

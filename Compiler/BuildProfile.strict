@@ -1,4 +1,8 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
+constant stagePkg = "obj/output/StagePkg"
+constant stageSkip = "obj/output/StageSkip"
+constant pkgTools = Toolchain(Platform.Current, stagePkg)
+constant skipTools = Toolchain(Platform.Current, stageSkip)
 IsCurrent(cache NativeCache, phase = "Compiler build cache") Boolean
 	started = Process.Elapsed
 	current = cache.IsCurrent
@@ -49,9 +53,21 @@ Inline(types List(TypeEntry)) List(TypeEntry)
 	split = StructLanes(inlined).Split
 	Phases.Report("Frontend / struct lanes", before)
 	split
-Package(build NativeBuild, base Text, tools Toolchain)
-	if build.isFast
+Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable("STRICT_STAGE"))
+	Directory.Create(stagePkg + "/obj") is not Error
+	File(stagePkg + "/strict" + pkgTools.Extension).Write("x") is not Error
+	File(stagePkg + "/obj/Strict.sources.pending").Write("9") is not Error
+	BuildProfile.Package(NativeBuild(false), stagePkg + "/Compiler/obj/Strict", pkgTools, "") is not Error
+	BinarySources.Recall(stagePkg + "/obj/Strict.sources", stagePkg + "/strict" + pkgTools.Extension) is "9"
+	Directory.Create(stageSkip) is not Error
+	Directory.Delete(stageSkip + "/Release") is not Error or true
+	File(stageSkip + "/App" + skipTools.Extension).Write("x") is not Error
+	BuildProfile.Package(NativeBuild(false, isReleased = true), stageSkip + "/App", skipTools, "2") is not Error
+	Directory.Exists(stageSkip + "/Release") is false
+	if build.isFast or Intermediates.Stage(stage) is not ""
 		return
+	if Path(base).FileName.text is "Strict"
+		CodegenStamp(tools.root).Promote(tools.Executable(base))
 	started = Process.Elapsed
 	Release(base).Package(tools.isWeb, build.isCrossing, build.Target, build.isReleased)
 	Phases.Report("Packaging", started)

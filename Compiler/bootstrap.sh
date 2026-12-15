@@ -44,7 +44,7 @@ for part in 0 1 2 3 4 5 6 7; do
 done
 for process in $compiling; do wait $process; done
 clang NativeCompiler.$platform.part?.o ../Networking/native/Socket.c -I . -o NativeCompiler -O1 -march=native -Wno-override-module $linked
-rm -f NativeCompiler.$platform.part*
+rm -f NativeCompiler.$platform.part* NativeCompiler.$platform.ll NativeCompiler.$platform.llvm.mlir NativeCompiler.$platform.mlir
 done_step "Compiled the seed compiler in 8 parts side by side"
 cd ..
 # linux builds a release compiler: a long garbage collection warns instead of stopping
@@ -54,16 +54,18 @@ if [ "$(uname)" = Darwin ]; then
 fi
 # a strict that is here stays until a new one is built: the seed builds a stage beside it.
 # A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped
-stage=
 bootstrap=1
-[ -x strict ] && stage=seed && bootstrap=
-seeded=strict${stage:+.stage$stage}
-STRICT_STAGE=$stage STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
+[ -x strict ] && bootstrap=
+seeded=strict.stageseed
+STRICT_STAGE=seed STRICT_GPU=0 ./Compiler/NativeCompiler build Compiler/Strict.strict . $release
+rm -f Compiler/NativeCompiler
 # a seed from after the stages moved into obj writes its stage there, it runs from the root like an older seed's
-if [ -n "$stage" ] && [ -x obj/$seeded ]; then mv -f obj/$seeded $seeded; fi
-rm -f Compiler/NativeCompiler Compiler/NativeCompiler.$platform.ll Compiler/NativeCompiler.$platform.llvm.mlir Compiler/NativeCompiler.$platform.mlir
+if [ -x obj/$seeded ]; then mv -f obj/$seeded $seeded; fi
+if [ ! -x $seeded ]; then echo "$seeded not found"; exit 1; fi
 # the seed compiler is old and builds without GPU code, the new strict builds itself fully
 # every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
-STRICT_SERVER=0 STRICT_DEADLINE=0 STRICT_BOOTSTRAP=$bootstrap ./$seeded build strict
-if [ -n "$stage" ]; then ./$seeded stop >/dev/null 2>&1 || true; rm -f $seeded; fi
+STRICT_SERVER=0 STRICT_DEADLINE=0 STRICT_BOOTSTRAP=$bootstrap ./$seeded build Compiler/Strict.strict
+./$seeded stop >/dev/null 2>&1 || true
+rm -f $seeded
+if [ ! -x strict ]; then echo "strict not found"; exit 1; fi
 printf 'Total: %ds %s/strict\n' $(($(date +%s) - begun)) "$(pwd)"

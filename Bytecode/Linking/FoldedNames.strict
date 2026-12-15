@@ -71,11 +71,24 @@ HasSources Boolean
 Matching(names Texts) Texts
 	Pair.Prepared.Matching(List(Text) + "FoldedDeeper") is (Deeper)
 	FoldedNames(("A/X.strict", "B/X.strict", "a")).Prepared.Matching(("Xs", "M")) is ("a", "A/X.strict", "B/X.strict")
-	mutable found = extras
+	mutable seen = Dictionary(Text, Boolean)
+	mutable unique = List(Mutable(Text))
+	for extras + CandidatePaths(names)
+		if value is not in seen
+			seen(value) = true
+			unique.Add(value)
+	unique
+CandidatePaths(names Texts) Texts
+	Pair.Prepared.CandidatePaths(List(Text) + "FoldedDeeper") is (Deeper)
+	FoldedNames(("A/X.strict", "B/X.strict")).Prepared.CandidatePaths(List(Text) + "Xs") is ("A/X.strict", "B/X.strict")
+	mutable found = List(Mutable(Text))
 	for names
-		plural = value.EndsWith("s") then FoundMatches(value.Substring(0, value.Length - 1)) else List(Text)
-		found = found + FoundMatches(value) + plural
-	found.Unique
+		name = value
+		for FoundMatches(name)
+			found.Add(value)
+		for name.EndsWith("s") then FoundMatches(name.Substring(0, name.Length - 1)) else List(Text)
+			found.Add(value)
+	found
 FoundMatches(name Text) Texts
 	Pair.Prepared.FoundMatches("FoldedDeeper") is (Deeper)
 	if name is not in grouped

@@ -231,37 +231,37 @@ ping -n 2 127.0.0.1 >nul
 for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.done goto :parts_wait
 for /l %%P in (0,1,7) do if not exist NativeCompiler.part%%P.ok goto :part_failed
 "%COMPILE_CLANG%" NativeCompiler.part0.o NativeCompiler.part1.o NativeCompiler.part2.o NativeCompiler.part3.o NativeCompiler.part4.o NativeCompiler.part5.o NativeCompiler.part6.o NativeCompiler.part7.o ..\Networking\native\Socket.c -I . -lws2_32 -o NativeCompiler.exe -O1 -march=native -Wno-override-module %TARGET_FLAGS% %LINK_FLAGS% || exit /b 1
-del /q NativeCompiler.part*
+del /q NativeCompiler.part* NativeCompiler.ll NativeCompiler.llvm.mlir NativeCompiler.mlir
 call :done "Compiled the seed compiler in 8 parts side by side"
 cd ..
 set "GPU=%STRICT_GPU%"
 set "STRICT_GPU=0"
 rem a strict.exe that is here stays until a new one passed the install checks: the seed builds a stage beside it.
 rem A first bootstrap has nothing to keep, its second stage is the proof and the install checks are skipped
-set "SEEDED=strict.exe"
-if exist strict.exe set "SEEDED=strict.stageseed.exe"
-if exist strict.exe set "STRICT_STAGE=seed"
 if not exist strict.exe set "STRICT_BOOTSTRAP=1"
 if defined CHECK goto :check
+set "STRICT_STAGE=seed"
 rem windows builds a release compiler: a long garbage collection warns instead of stopping
 Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows || goto :failed
 set "STRICT_STAGE="
+del Compiler\NativeCompiler.exe
 rem a seed from after the stages moved into obj writes its stage there, it runs from the root like an older seed's
 if exist obj\strict.stageseed.exe move /y obj\strict.stageseed.exe strict.stageseed.exe >nul
-del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
+if not exist strict.stageseed.exe echo strict.stageseed.exe not found
+if not exist strict.stageseed.exe goto :failed
 set "STRICT_GPU=%GPU%"
 rem the seed compiler is old and builds without GPU code, the new strict.exe builds itself fully
 rem every cache is cold after the seed, its checks take longer than the usual 600 s limit of a check
 set "STRICT_DEADLINE=0"
 rem a strict server would link over the running strict.exe instead of building strict.new.exe (bugs.md)
 set "STRICT_SERVER=0"
-.\%SEEDED% build strict || goto :failed
-if "%SEEDED%"=="strict.exe" goto :built
+.\strict.stageseed.exe build Compiler/Strict.strict || goto :failed
 .\strict.stageseed.exe stop >nul 2>&1
 rem stop returns before the server has ended, Windows refuses to delete a running executable
 for /l %%N in (1,1,20) do if exist strict.stageseed.exe (del strict.stageseed.exe 2>nul & if exist strict.stageseed.exe ping -n 2 127.0.0.1 >nul)
 if exist strict.stageseed.exe echo strict.stageseed.exe is still running, delete it when it has ended
-:built
+if not exist strict.exe echo strict.exe not found
+if not exist strict.exe goto :failed
 call :took %BEGUN%
 echo Total: %SECONDS%s %CD%\strict.exe
 exit /b 0
@@ -270,13 +270,15 @@ set "STRICT_STAGE=seedcheck"
 set "STRICT_SERVER=0"
 Compiler\NativeCompiler.exe build Compiler/Strict.strict . windows
 set "BUILT=%ERRORLEVEL%"
-del Compiler\NativeCompiler.exe Compiler\NativeCompiler.ll Compiler\NativeCompiler.llvm.mlir Compiler\NativeCompiler.mlir
+del Compiler\NativeCompiler.exe
+if not exist obj\strict.stageseedcheck.exe set "BUILT=1"
 if exist obj\strict.stageseedcheck.exe del obj\strict.stageseedcheck.exe
 if not "%BUILT%"=="0" goto :failed
 call :took %BEGUN%
 echo Total: %SECONDS%s, the seed builds the current sources
 exit /b 0
 :failed
+if exist Compiler\NativeCompiler.exe del Compiler\NativeCompiler.exe
 call :took %BEGUN%
 echo Total: %SECONDS%s, the bootstrap failed
 exit /b 1

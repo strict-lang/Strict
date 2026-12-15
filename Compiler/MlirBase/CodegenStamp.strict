@@ -25,10 +25,11 @@ ExecutableHash Number slow
 	HashCode(Current(Process.Current.executable)).number % Range
 Inputs Texts slow
 	"./Compiler/NativeRuntime.mlir" is in CodegenStamp(".").Inputs
+	"./Compiler/Bootstrap.mlir" is not in CodegenStamp(".").Inputs
 	"./Validators/Inlines.strict" is in CodegenStamp(".").Inputs
 	"./Networking/native/Socket.c" is in CodegenStamp(".").Inputs
 	"./Compiler/MlirBase/CallGraph.strict" is in CodegenStamp(".").Inputs
-	mutable files = Directory.Files(root, strictFiles) + Directory.Files(root + "/Compiler", "*.mlir")
+	mutable files = Directory.Files(root, strictFiles) + Directory.Files(root + "/Compiler", "NativeRuntime*.mlir")
 	for CoreFolders + ExtraFolders
 		native = root + "/" + value + "/native"
 		files = files + Directory.Files(root + "/" + value, strictFiles) + Directory.Files(native, "*.c")
@@ -51,7 +52,8 @@ Hashes(files Texts) Dictionary(Text, Number) slow
 	hashes
 Hash(file Text) Number slow
 	Output.Hash("List.strict") is Output.Hashes("List.strict")("List.strict")
-	HashCode(file + "|" + File(file).ReadText).number % Range
+	Output.Hash("List.strict") is not Output.Hash("./List.strict")
+	(HashCode(file).number * HashCode.Multiplier + HashCode(File(file).ReadText).number) % Range
 FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources

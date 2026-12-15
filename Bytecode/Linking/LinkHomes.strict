@@ -78,7 +78,7 @@ Grows List(Bytes)
 	folded = FoldedNames(round.linker.Sourced.sources).Prepared
 	verified = round.linker.Sourced.IsUnchanged
 	stale = Stale
-	compiler = stale.Length > 0 then LinkCompile(round.linker).WithInferences(stale) else LinkCompile.Sample
+	compiler = stale.Length > 0 then LinkCompile(round.linker).WithInferences(stale, stamps) else LinkCompile.Sample
 	for round.signatures
 		Grew(value, Widen(value, round.entries(index + 1), compiler), stamps, folded, verified)
 Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded = FoldedNames.Empty, verified = false) Bytes
@@ -96,10 +96,12 @@ Grew(signature Text, entry TypeEntry, stamps = Dictionary(Text, Number), folded 
 SourceNames(source Text, entry TypeEntry, packed = List(Text), folded = FoldedNames(List(Text))) Texts
 	"Number" is in Single.SourceNames("./Math/Vector2.strict", TypeEntry.HelloLogger)
 	HasHeadedBody and "Body" is in Single.SourceNames(HeadedBody, TypeEntry.HelloLogger)
-	mutable names = SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
+	mutable names = List(Mutable(Text))
+	for SourceFiles(".").Mention(source) + SourceFiles(".").Heads(List(Text) + source)
+		names.Add(value)
 	for round.linker.UsedTypes(List(TypeEntry) + entry)
 		short = TypeEntry.ShortName(value)
-		names = names + (short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("(")))
+		names.Add(short.IndexOf("(") < 0 then short else short.Substring(0, short.IndexOf("(")))
 	(folded.mapped.Length > 0 then folded else FoldedNames(round.linker.Sourced.sources)).Of(names, packed)
 Stale Texts
 	Single.Stale.Length is 0
