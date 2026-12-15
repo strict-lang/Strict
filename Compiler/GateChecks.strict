@@ -83,12 +83,12 @@ UncheckChecks(checks Texts) Text slow
 	if checks.Length is 0 and repos.Length is 0
 		return ""
 	logger.Log(Intermediates.Checking(checks))
-	if isFull and repos.Length > 0 and heavyCheck is in checks
-		first = checks - (dependencyChecks + heavyCheck)
-		early = RunWave(first, List(Text))
-		deps = early is "" then RunWave(checks - (first + heavyCheck), List(Text)) else early
-		return deps is "" then RunWave(List(Text) + heavyCheck, repos, 4) else deps
-	RunWave(checks, repos)
+	if isFull is false or repos.Length is 0 or heavyCheck is not in checks
+		return RunWave(checks, repos)
+	deps = RunWave(checks - (checks - dependencyChecks), List(Text))
+	later = checks - Intermediates.Thorough - Intermediates.Guarded - dependencyChecks
+	both = deps is "" then RunWave(checks - dependencyChecks - later, repos, 4) else deps
+	both is "" then RunWave(later, List(Text)) else both
 RunWave(active Texts, repos Texts, limit = 0) Text slow
 	Missing.RunWave(List(Text), List(Text)) is ""
 	if active.Length is 0 and repos.Length is 0
