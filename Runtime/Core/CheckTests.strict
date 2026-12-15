@@ -191,7 +191,7 @@ SharedCount(output Text) Number
 RunTests(arguments Text, variables Texts) ProcessResult slow
 	win = Process.OperatingSystem is windows
 	exe = "\"" + Process.Find(Tool).executable + "\" "
-	cmd = variables(win then 0 else 1) + exe + arguments
+	cmd = variables(win then 0 else 1) + exe + arguments + (win then " <NUL" else " </dev/null")
 	Process.RunTool(win then cmdText else "sh", win then "/c " + cmd else "-c \"" + cmd + "\"", ToolSeconds)
 CheckPass(res ProcessResult, needle Text, tag Text)
 	CheckPass(ProcessResult(0, "ok", ""), "ok", "A") is not Error and CheckPass(ProcessResult(1, "", ""), "", "A") is Error
