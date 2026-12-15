@@ -6,12 +6,18 @@ constant testExtension = ".test"
 constant runtime = ".runtime."
 constant sharedFolder = "/shared"
 constant shippedExtension = ".shipped"
+constant mlirExtension = ".mlir"
 Intermediate(path Text) Text
 	BuildOutput.Intermediate("Examples\Sum.strict") is "./Examples/obj/Sum.strict"
 	BuildOutput.Intermediate("C:/s/A") is "C:/s/obj/A"
 	normalized = FileCompiler.Normalize(path)
 	slash = normalized.LastIndexOf("/")
 	normalized.Substring(0, slash) + objFolder + normalized.Substring(slash)
+CopyStage(base Text) slow
+	BuildOutput.CopyStage("obj/output/Missing.stage2") is not Error
+	name = Path(base).FileName.text
+	if name is in ("Strict.stage2", "Strict.stage3") and File(base + mlirExtension).Exists
+		WholeFile(base.Substring(0, base.LastIndexOf(".")) + mlirExtension).Write(File(base + mlirExtension).ReadBytes)
 Deliver(base Text) Text
 	BuildOutput.Deliver("./Examples/obj/Sum") is "./Examples/Sum"
 	BuildOutput.Deliver("./obj/Strict") is "./Strict"
