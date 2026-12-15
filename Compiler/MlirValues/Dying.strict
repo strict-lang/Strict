@@ -26,6 +26,13 @@ constant Guarding = ("a", "b %t#same, x", "c", "d")
 constant Guard = "    %t#sv = llvm.load %v_start : !llvm.ptr -> f64"
 constant Unset = ("    %t#sz = arith.cmpf oeq, %t#o, %zero : f64", "    %t#sa = arith.ori %t#same, %t#ss : i1")
 constant Kept = (List(Text) + "    %t#ss = arith.cmpf oeq, %t#o, %t#sv : f64") + Unset + "    %t#sk = arith.ori %t#sa, %t#sz : i1"
+constant Leaked = EmitFunction(
+	Appended.Pushed.function,
+	method = MethodEntry(
+		Appended.Pushed.function.method,
+		instructions = Appended.Pushed.function.method.instructions.Slice(0, 5) + Appended.InvokeCall
+	)
+)
 Seed(name Text) Text
 	Dying(Seeding, 0).Seed("moved") is "start"
 	Dying(Ownership.Moving, 0).Seed("moved") is ""
@@ -120,8 +127,11 @@ Adder(name Text) Text
 	Dying(Seeding, 0).Adder("forResult") is "strict_list_push"
 	Dying(Seeding, 0).Adder("listResult3") is "strict_list_push"
 	Dying(Appended.Pushed.function, 3).Adder("text") is "strict_list_push"
+	Dying(Leaked, 3).Adder("text") is "strict_list_add_owned"
 	isOwned = Ownership(function).IsOwned(name) or Carried(function).IsCarried(name)
-	isFilled = isOwned then Appended(function, position).IsFilled(name) else false
+	appended = Appended(function, position)
+	isFilled = isOwned then appended.IsFilled(name) else false
 	if name is "forResult" or name.StartsWith("listResult") or isFilled
 		return "strict_list_push"
-	isOwned then "strict_list_add_owned" else "strict_list_add"
+	isAppended = appended.IsList(name) and appended.IsLocal(name) and Seed(name) is ""
+	isOwned or isAppended then "strict_list_add_owned" else "strict_list_add"

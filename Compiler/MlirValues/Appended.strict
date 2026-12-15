@@ -38,26 +38,115 @@ constant Passed = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(R
 constant Fills = (InstructionType.InvokeWriteToList, InstructionType.IndexCall, InstructionType.StoreConstantToVariable)
 constant Joining = pushing + (Piece(0), InstructionEntry.Binary(InstructionType.Add, (4, 1, 5)), InstructionEntry.Return(5))
 constant Joined = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Lists, instructions = Joining)), 3)
+constant InvokeCall = InstructionEntry.Invoke(5, ("Strict/Text", "Create", "Strict/Holding"), List(Number) + 4, 4)
+constant Escaping = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = Start + Reload + InvokeCall)), 4)
+constant Rewritten = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = Start + Reload + InvokeCall + Start.Slice(0, 2))), 4)
+constant LoopedSteps = List(InstructionEntry) + InstructionEntry.LoopBegin(0, -1) + Start + Reload + InvokeCall + InstructionEntry.Jump(InstructionType.LoopEnd, 1)
+constant Looped = Appended(EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = LoopedSteps)), 5)
+constant ChainedAdd = (InstructionEntry.LoadText(4, "c"), InstructionEntry.Binary(InstructionType.Add, (3, 4, 5)), InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 5, "text"))
+constant ChainedSteps = Start.Slice(0, 5) + ChainedAdd + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 6, "text") + InstructionEntry.Return(6)
+constant Chained = EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = ChainedSteps))
+constant BlockedSteps = Start.Slice(0, 5) + InstructionEntry.Named(InstructionType.LoadVariableToRegister, 4, "text") + ChainedAdd.Slice(1, 2) + InstructionEntry.Return(5)
+constant Blocked = EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = BlockedSteps))
+constant Truncated = EmitFunction(Shape, EmitFunction.Shape, MethodEntry(Returned, instructions = Start.Slice(0, 5) + InstructionEntry.Return(3)))
+constant CheckedStep = InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 3)
+constant FromCall = MethodEntry(
+	Returned,
+	instructions = (
+		InstructionEntry.LoadText(1, "a"),
+		InstructionEntry.Invoke(0, ("Strict/Text", "from", "Strict/Text"), List(Number) + 1, 1),
+		Stored
+	) + Piece + Added + Reload + InstructionEntry.Return(4)
+)
+constant SharedCall = MethodEntry(
+	Returned,
+	instructions = (
+		InstructionEntry.LoadText(1, "a"),
+		InstructionEntry.Invoke(0, ("Strict/Text", "Get", "Strict/Text"), List(Number) + 1, 1),
+		Stored
+	) + Piece + Added + Reload + InstructionEntry.Return(4)
+)
 constant harmless = (InstructionType.Add, InstructionType.Equal, InstructionType.NotEqual, InstructionType.Return)
 constant Values = ("Number", "Boolean", "None")
+constant Writes = (
+	InstructionType.StoreConstantToVariable,
+	InstructionType.StoreRegisterToVariable,
+	InstructionType.Set,
+	InstructionType.InvokeWriteToList,
+	InstructionType.InvokeWriteToTable,
+	InstructionType.InvokeRemove
+)
 IsOwned Boolean
 	Growing.IsOwned
 	Aliased.IsOwned is false
 	Seeded.IsOwned is false
 	Appended(Growing.function, 3).IsOwned is false
 	Filling.IsOwned
+	Escaping.IsOwned
+	Rewritten.IsOwned is false
+	Looped.IsOwned is false
+	Appended(Chained, 4).IsOwned
+	Appended(Blocked, 4).IsOwned is false
 	entry = function.method.instructions(position)
 	Name is not "" and Spent(function, position).IsUnread(entry.payload(1)) and IsLocal(Name)
 Name Text
 	Growing.Name is "text"
 	Appended(Growing.function, 3).Name is ""
-	entry = function.method.instructions(position)
-	if position + 1 >= function.method.instructions.Length or entry.kind is not InstructionType.Add
+	Appended(Chained, 4).Name is "text"
+	Appended(Chained, 6).Name is "text"
+	Appended(Blocked, 4).Name is ""
+	Appended(Truncated, 4).Name is ""
+	head = Head(position)
+	if head is Number.NotFound
 		return ""
-	next = function.method.instructions(position + 1)
-	name = Ownership(function).Load(position, entry.payload(1))
-	isStored = next.kind is InstructionType.StoreRegisterToVariable and next.payload(0) is entry.payload(3)
-	(isStored and name is not "" then next.texts(0) is name else false) then name else ""
+	name = Ownership(function).Load(head, function.method.instructions(head).payload(1))
+	name is "" then "" else ChainTarget(head, name, LoadReuse(function.method.instructions))
+Head(at Number) Number
+	Growing.Head(4) is 4
+	Appended(Chained, 6).Head(6) is 4
+	Growing.Head(3) is Number.NotFound
+	Appended(Blocked, 5).Head(5) is Number.NotFound
+	steps = function.method.instructions
+	entry = steps(at)
+	if entry.kind is not InstructionType.Add
+		return Number.NotFound
+	if Ownership(function).Load(at, entry.payload(1)) is not ""
+		return at
+	writer = KindFacts(function).Writer(at, entry.payload(1))
+	fromAdd = writer >= 0 then steps(writer).kind is InstructionType.Add else false
+	isStep = fromAdd and steps(writer).payload(3) is entry.payload(1)
+	isStep and entry.payload(2) is not entry.payload(1) then Head(writer) else Number.NotFound
+ChainTarget(head Number, name Text, reuse LoadReuse) Text
+	Growing.ChainTarget(4, "text", LoadReuse(Growing.function.method.instructions)) is "text"
+	Appended(Chained, 4).ChainTarget(4, "text", LoadReuse(ChainedSteps)) is "text"
+	Appended(Chained, 6).ChainTarget(4, "text", LoadReuse(ChainedSteps)) is "text"
+	Appended(Blocked, 4).ChainTarget(4, "text", LoadReuse(BlockedSteps)) is ""
+	Appended(Truncated, 4).ChainTarget(4, "text", LoadReuse(Truncated.method.instructions)) is ""
+	mutable target = reuse.instructions(head).payload(3)
+	for Range(head + 1, reuse.instructions.Length)
+		step = reuse.instructions(value)
+		if step.kind is InstructionType.StoreRegisterToVariable and step.payload(0) is target
+			if step.texts(0) is name
+				return value > position then name else ""
+		target = NextTarget(step, name, target, reuse)
+		if target is Number.NotFound
+			return ""
+	""
+NextTarget(step InstructionEntry, name Text, target Number, reuse LoadReuse) Number
+	Growing.NextTarget(ChainedAdd(1), "text", 3, LoadReuse(ChainedSteps)) is 5
+	Growing.NextTarget(Piece(0), "text", 3, LoadReuse(BlockedSteps)) is Number.NotFound
+	Growing.NextTarget(InstructionEntry.LoadText(4, "c"), "text", 3, LoadReuse(ChainedSteps)) is 3
+	Growing.NextTarget(InstructionEntry.Return(3), "text", 3, LoadReuse(ChainedSteps)) is Number.NotFound
+	Growing.NextTarget(CheckedStep, "text", 3, LoadReuse(ChainedSteps)) is 3
+	if step.kind is InstructionType.CheckError
+		return target
+	if step.kind is InstructionType.Add and step.payload(1) is target and step.payload(2) is not target
+		return step.payload(3)
+	isFlow = step.kind >= InstructionType.Return and step.kind <= InstructionType.JumpToIdIfTrue
+	isReadOrWritten = target is in reuse.Reads(step) or reuse.Write(step) is target
+	isLoaded = step.kind is InstructionType.LoadVariableToRegister or step.kind is in Writes
+	isNamed = isLoaded and (step.texts.Length > 0 then step.texts(0) is name else false)
+	isFlow or isReadOrWritten or isNamed then Number.NotFound else target
 Seed Text
 	Filling.Seed is "numbers"
 	Holder.Seed is "numbers" and Holder.IsOwned
@@ -88,23 +177,45 @@ IsKept(entry InstructionEntry, at Number) Boolean
 	Growing.IsKept(Reload, 6)
 	Aliased.IsKept(Reload, 6) is false
 	Filling.IsKept(Stored, 1)
+	Appended(EmitFunction(Shape, EmitFunction.Shape, FromCall), 5).IsKept(Stored, 2)
+	Appended(EmitFunction(Shape, EmitFunction.Shape, SharedCall), 5).IsKept(Stored, 2) is false
 	if entry.kind is InstructionType.LoadVariableToRegister
 		return IsRead(at, entry.payload(0))
 	writer = KindFacts(function).Writer(at, entry.payload(0))
 	made = writer >= 0 then function.method.instructions(writer) else InstructionEntry.Return(0)
 	if made.kind is InstructionType.LoadVariableToRegister
 		return IsList(entry.texts(0)) and Instances(function, 0).IsSeed(made.texts(0))
-	made.kind is InstructionType.LoadConstantToRegister or IsHarmless(made, writer)
+	if made.kind is InstructionType.Invoke and FreshSlots(function).IsCall(writer, 0)
+		return true
+	made.kind is in (InstructionType.LoadConstantToRegister, InstructionType.Add) or IsHarmless(made, writer)
 IsRead(at Number, register Number) Boolean
 	Growing.IsRead(2, 1)
 	Aliased.IsRead(6, 4) is false
 	steps = function.method.instructions
 	reuse = LoadReuse(steps)
+	name = steps(at).texts.Length > 0 then steps(at).texts(0) else ""
 	for Range(at + 1, steps.Length)
-		if register is in reuse.Reads(steps(value)) and IsHarmless(steps(value), value) is false
+		if register is in reuse.Reads(steps(value)) and IsAllowableRead(steps(value), value, name) is false
 			return false
 		if reuse.Write(steps(value)) is register
 			return true
+	true
+IsAllowableRead(step InstructionEntry, at Number, name Text) Boolean
+	Growing.IsAllowableRead(Added(0), 4, "text")
+	Escaping.IsAllowableRead(InvokeCall, 7, "text")
+	Escaping.IsAllowableRead(Kept, 7, "text") is false
+	Escaping.IsAllowableRead(InvokeCall, 7, "") is false
+	Rewritten.IsAllowableRead(InvokeCall, 7, "text") is false
+	Looped.IsAllowableRead(InvokeCall, 8, "text") is false
+	Looped.IsAllowableRead(InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 4), 8, "text")
+	if IsHarmless(step, at) or step.kind is InstructionType.CheckError
+		return true
+	if name is "" or step.kind is InstructionType.StoreRegisterToVariable or WholeFunction(function).IsInsideLoop(at)
+		return false
+	for Range(at, function.method.instructions.Length)
+		other = function.method.instructions(value)
+		if other.kind is in Writes and (other.texts.Length > 0 then other.texts(0) is name else false)
+			return false
 	true
 IsHarmless(entry InstructionEntry, at Number) Boolean
 	Growing.IsHarmless(Added(0), 4)
