@@ -3,6 +3,8 @@ has folder Text
 constant Checking = KnownTypes(("Checker", "MockCheck"), (KnownTypes.NoMembers, Scope("checker", "Checker")), (Scope("IsChecked", "Boolean"), Scope("IsChecked", "Boolean")), (Scope(" trait", "true"), KnownTypes.NoMembers))
 constant mockEntry = TypeEntry("Strict/A/MockCheck", List(MemberEntry) + MemberEntry("checker", "Strict/A/Checker", List(InstructionEntry), false), List(MethodEntry))
 constant Unset = (KnownTypes.NoMembers, KnownTypes.NoMembers)
+constant traitKey = " trait"
+constant trueText = "true"
 constant Partial = TraitLinks(
 	TypeInference(
 		KnownTypes(
@@ -26,17 +28,28 @@ constant Local = TraitLinks.Linking.Holders(List(TypeEntry) + TypeEntry("MockChe
 Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Implementers(List(Text) + "Strict/A/Checker.IsChecked", mocks) is ("Strict/A/MockCheck.IsChecked")
 	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", mocks).Length is 0
-	holders = Holders(entries)
+	traits = Traits(targets)
+	holders = traits.Length > 0 then Holders(entries, traits) else Dictionary(Text, Texts)
 	mutable found = List(Mutable(Text))
 	for targets
-		dot = value.LastIndexOf(".")
-		owner = dot > 0 then value.Substring(0, dot) else ""
-		method = value.Substring(dot + 1, value.Length - dot - 1)
+		owner = value.LastIndexOf(".") > 0 then value.Substring(0, value.LastIndexOf(".")) else ""
+		method = owner is "" then "" else value.Substring(owner.Length + 1, value.Length - owner.Length - 1)
 		for owner is in holders then holders(owner) else List(Text)
 			if inference.types.MethodsOf(TypeEntry.ShortName(value)).TypeOf(method) is not ""
 				found.Add(value + "." + method)
 	found
-Holders(entries List(TypeEntry)) Dictionary(Text, Texts)
+Traits(targets Texts) Texts
+	Linking.Traits(List(Text) + "Strict/A/Checker.IsChecked") is ("Strict/A/Checker")
+	Linking.Traits(List(Text) + "Strict/A/MockCheck.IsChecked").Length is 0
+	mutable owners = List(Mutable(Text))
+	for targets
+		dot = value.LastIndexOf(".")
+		owner = dot > 0 then value.Substring(0, dot) else ""
+		if owner is not "" and owner is not in owners
+			if inference.types.ParameterScope(TypeEntry.ShortName(owner)).TypeOf(traitKey) is trueText
+				owners.Add(owner)
+	owners
+Holders(entries List(TypeEntry), traits = List(Text)) Dictionary(Text, Texts)
 	Linking.Holders(mocks)("Strict/A/Checker") is ("Strict/A/MockCheck")
 	Linking.Holders(List(TypeEntry) + TypeEntry.HelloLogger).Length is 0
 	Local("Strict/A/Checker") is ("Strict/A/MockCheck") and Partial.Holders(mocks).Length is 0
@@ -44,14 +57,18 @@ Holders(entries List(TypeEntry)) Dictionary(Text, Texts)
 	for entries
 		holder = value.Name.IndexOf("/") < 0 then folder + "/" + value.Name else value.Name
 		for value.members
-			isRoot = value.typeName.StartsWith("Strict/") and value.typeName.LastIndexOf("/") is 6
-			if isRoot then false else IsImplementing(holder, value.typeName)
+			if IsWanted(holder, value.typeName, traits)
 				holders(value.typeName) = (value.typeName is in holders then holders(value.typeName) else List(Text)) + holder
 	holders
+IsWanted(holder Text, trait Text, traits Texts) Boolean
+	Linking.IsWanted("Strict/A/MockCheck", "Strict/A/Checker", List(Text))
+	isRoot = trait.StartsWith("Strict/") and trait.LastIndexOf("/") is 6
+	isListed = traits.Length is 0 or trait is in traits
+	isRoot is false and isListed and IsImplementing(holder, trait)
 IsImplementing(holder Text, trait Text) Boolean
 	Linking.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker")
 	Partial.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker") is false
 	Limited.IsImplementing("Strict/A/MockCheck", "Strict/A/Checker")
-	if inference.types.ParameterScope(TypeEntry.ShortName(trait)).TypeOf(" trait") is not "true"
+	if inference.types.ParameterScope(TypeEntry.ShortName(trait)).TypeOf(traitKey) is not trueText
 		return false
 	BranchTypes(inference).IsCovering(TypeEntry.ShortName(holder), TypeEntry.ShortName(trait))

@@ -71,9 +71,13 @@ Entries(signed Texts) List(TypeEntry) slow
 	Cached.Entries(List(Text) + "Strict/Logger:").First is Rooted("Strict/Logger:")
 	Moved.Entries(List(Text) + "Strict/Logger:").First.Name is "Strict/Logger"
 	Twice.Entries(Twice.signatures).First is Linker.Go
+	if signed is signatures and entries.Length is signatures.Length + 1
+		return entries.Slice(1, entries.Length - 1)
 	positions = ResolveCheck.Positions(signatures)
-	fresh = LinkFresh(value, ResolveCheck.Positions(Types), linker.covered)
-	compiled = fresh.Precompile(signed, positions)
+	probe = LinkFresh(value, LinkFresh.Unplaced, linker.covered).Probe(signed, positions).Unique
+	earliest = probe.Length > 0 then ResolveCheck.Positions(Types) else LinkFresh.Unplaced
+	fresh = LinkFresh(value, earliest, linker.covered)
+	compiled = probe.Length > 0 then fresh.Precompile(signed, positions, probe) else LinkFresh.Nothing
 	for signed
 		fresh.Entry(value, positions, compiled)
 Forward(targets Texts, seen Texts = List(Text)) Texts
@@ -224,14 +228,10 @@ Advanced(advanced List(TypeEntry), signed Texts) LinkRound
 Repeating(earlier List(LinkRound)) LinkRound
 	Advancing.Repeating((Twice, Texting)).Targets is ("Strict/B.Go")
 	Advancing.Repeating((Advancing, Texting)).Targets is (List(Text) + "Strict/B.Go") + Texting.Targets
-	targets = Targets.Unique
-	mutable isRepeated = false
-	mutable cycle = List(Mutable(Text))
-	for earlier
-		isSame = IsSettled(value) and (value.Targets.Unique - targets).Length is 0
-		isRepeated = isRepeated or isSame and (targets - value.Targets.Unique).Length is 0
-		cycle = isRepeated then cycle + value.Targets else cycle
-	if isRepeated is false or targeted.Length is not entries.Length
-		return LinkRound(linker, entries, signatures, targeted, used)
+	if targeted.Length is not entries.Length
+		return value
+	cycle = LinkFresh(value, LinkFresh.Unplaced).Cycle(earlier)
+	if cycle.Length is 0
+		return value
 	widened = (targeted.First + cycle).Unique
-	LinkRound(linker, entries, signatures, (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1), used)
+	LinkRound(value, targeted = (List(Texts) + widened) + targeted.Slice(1, targeted.Length - 1))

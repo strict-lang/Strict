@@ -4,6 +4,7 @@ has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
 constant Nothing = Dictionary(Text, TypeEntry)
 constant Unknown = BinaryLinks.Unknown
 constant Unplaced = Dictionary(Text, Number)
+constant ExpandLimit = 200
 constant Earliest = Dictionary(("Strict/Logger", 0))
 constant Logging = List(Text) + "Strict/Logger:"
 constant Single = LinkFresh(LinkRound.Single, Unplaced)
@@ -24,17 +25,21 @@ Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Te
 	if signature is in positions
 		return round.entries(positions(signature) + 1)
 	known = Covering(signature)
-	if known is not ""
-		return TypeEntry(round.linker.Known(known), Name = round.linker.main.Local(Signature(signature).Type))
-	Fresh(signature, compiled(signature))
-Precompile(signed Texts, positions Dictionary(Text, Number)) Dictionary(Text, TypeEntry) slow
+	if known is ""
+		return Fresh(signature, compiled(signature))
+	found = round.linker.Known(known)
+	names = Signature(signature).Names
+	keep = known is signature or round.entries.Length >= ExpandLimit
+	methods = keep then found.methods else BinaryLinks.User.Pick(found, names)
+	TypeEntry(round.linker.main.Local(Signature(signature).Type), found.members, methods)
+Precompile(signed Texts, positions Dictionary(Text, Number), fresh = List(Text)) Dictionary(Text, TypeEntry) slow
 	Single.Precompile(Logging, Unplaced)("Strict/Logger:").Name is "Strict/Logger"
-	fresh = Probe(signed, positions).Unique
-	compile = LinkCompile(round.linker).WithInferences(fresh)
-	absents = Absents(compile, fresh)
-	generated = Generate(compile, fresh, absents, ReadPrepared(compile, fresh, absents))
+	targets = fresh.Length > 0 then fresh else Probe(signed, positions).Unique
+	compile = LinkCompile(round.linker).WithInferences(targets)
+	absents = Absents(compile, targets)
+	generated = Generate(compile, targets, absents, ReadPrepared(compile, targets, absents))
 	mutable compiled = Dictionary(Text, TypeEntry)
-	for fresh
+	for targets
 		compiled.Add(value, generated(index))
 	compiled
 Absents(compile LinkCompile, fresh Texts) List(Texts)
@@ -132,3 +137,15 @@ CoveredByType(known Dictionary(Text, TypeEntry)) Dictionary(Text, Texts)
 			result(type) = List(Text)
 		result(type) = result(type) + value.Key
 	result
+Cycle(earlier List(LinkRound)) Texts
+	LinkFresh(LinkRound.Advancing, Unplaced).Cycle((LinkRound.Twice, LinkRound.Texting)).Length is 0
+	LinkFresh(LinkRound.Advancing, Unplaced).Cycle((LinkRound.Advancing, LinkRound.Texting)).First is "Strict/B.Go"
+	mutable targets = List(Text)
+	mutable cycle = List(Mutable(Text))
+	for earlier
+		if cycle.Length > 0 or round.IsSettled(value)
+			targets = targets.Length > 0 then targets else round.Targets.Unique
+			other = cycle.Length > 0 then targets else value.Targets.Unique
+			if cycle.Length > 0 or (other - targets).Length is 0 and (targets - other).Length is 0
+				cycle = cycle + value.Targets
+	cycle

@@ -56,8 +56,13 @@ Pick(own TypeEntry, names Texts) List(MethodEntry)
 	User.Pick(Converter, ("Missing", "Texted")) is List(MethodEntry) + Texted
 	User.Pick(Converter, ("to", "to Text")) is List(MethodEntry) + Converter.methods.First
 	mutable picked = List(Mutable(MethodEntry))
+	mutable seen = List(Mutable(Number))
 	for names
-		picked = picked + (Matching(own, value) - picked)
+		target = value
+		for own.methods
+			if index is not in seen and IsNamed(value, target)
+				seen.Add(index)
+				picked.Add(value)
 	picked
 Matching(own TypeEntry, name Text) List(MethodEntry)
 	User.Matching(Converter, "to Text") is List(MethodEntry) + Converter.methods.First

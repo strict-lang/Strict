@@ -2,6 +2,71 @@ has linker Linker
 constant Sample = LinkSeed(Linker(Linker.Knowing, covered = LinkFresh.CoveredByType(Linker.Knowing.Known)))
 constant helloLog = InstructionEntry.Invoke(0, ("Strict/Bytecode/HelloLogger", "Log", "None"), List(Number), -1)
 constant Called = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry("Run", List(MemberEntry), "None", helloLog))
+constant runOnly = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry("Go", List(MemberEntry), "None", InstructionEntry.Invoke(0, ("Strict/B", "Run", "None"), List(Number), -1)))
+constant narrowKnown = Dictionary(
+	(
+		"Strict/B:Go;Run",
+		TypeEntry(
+			"Strict/B",
+			List(MemberEntry),
+			(
+				MethodEntry(
+					"Go",
+					List(MemberEntry),
+					"None",
+					InstructionEntry.Invoke(0, ("Strict/A", "One", "None"), List(Number), -1)
+				),
+				MethodEntry(
+					"Run",
+					List(MemberEntry),
+					"None",
+					InstructionEntry.Invoke(0, ("Strict/C", "Two", "None"), List(Number), -1)
+				)
+			)
+		)
+	),
+	(
+		"Strict/A:One",
+		TypeEntry(
+			"Strict/A",
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry("One", List(MemberEntry), "None", List(InstructionEntry))
+		)
+	),
+	(
+		"Strict/C:Two",
+		TypeEntry(
+			"Strict/C",
+			List(MemberEntry),
+			List(MethodEntry) + MethodEntry("Two", List(MemberEntry), "None", List(InstructionEntry))
+		)
+	)
+)
+constant Narrow = LinkSeed(Linker(Linker.Hello, Known = narrowKnown, covered = LinkFresh.CoveredByType(narrowKnown)))
+constant EmptyMap = Dictionary(Text, Texts)
+constant grownRound = LinkRound(Narrow.linker, (Linker.Go, runOnly), List(Text) + "Strict/A:")
+constant helloLogger = "Strict/Bytecode/HelloLogger"
+constant flooring = LinkRound(
+	Linker.Hello,
+	(
+		TypeEntry(
+			Linker.Go,
+			methods = MethodEntry(
+				Linker.Go.methods.First,
+				instructions = InstructionEntry.Invoke(0, ("Strict/Character", "Floor", "Strict/Number"), List(Number), -1)
+			)
+		),
+		TypeEntry.CharacterEntry
+	),
+	List(Text) + "Strict/Character:Floor"
+)
+constant floorSeed = LinkSeed(
+	Linker(
+		Linker.Hello,
+		Known = Dictionary(("Strict/Number:Floor", Linker.Go)),
+		covered = Dictionary(("Strict/Number", List(Text) + "Strict/Number:Floor"))
+	)
+)
 Seed(entries List(TypeEntry), signatures Texts) LinkRound
 	LinkSeed(Linker.Sample).Seed(Linker.Go, List(Text)).entries.Length is 1
 	LinkSeed(Linker.Knowing).Seed(Called, List(Text)).entries.Length is 2
@@ -13,25 +78,126 @@ Round(entry TypeEntry) LinkRound
 	Sample.Round(Linker.Go).entries.Length is 1
 	Sample.Round(Called).entries.Length is 2
 	Sample.Round(Called).signatures is ("Strict/Bytecode/HelloLogger:")
-	mutable signed = List(Mutable(Text))
-	mutable seen = Dictionary(Text, Boolean)
-	for Range(0, linker.Known.Length + 1)
-		if value > signed.Length
-			return LinkRound(linker, (List(TypeEntry) + entry) + Entries(signed), signed)
-		current = value is 0 then entry else linker.Known(signed(value - 1))
-		for Unseen(Targets(current), seen)
-			seen(value) = true
-			signed.Add(linker.covered(value).First)
-	LinkRound(linker, (List(TypeEntry) + entry) + Entries(signed), signed)
-Entries(signed Texts) List(TypeEntry)
-	Sample.Entries(List(Text) + "Strict/Bytecode/HelloLogger:").First.Name is "HelloLogger"
-	for signed
-		TypeEntry(linker.Known(value), Name = linker.main.Local(Signature(value).Type))
-Unseen(targets Texts, seen Dictionary(Text, Boolean)) Texts
-	Sample.Unseen(List(Text) + "Strict/Bytecode/HelloLogger", Dictionary(Text, Boolean)) is ("Strict/Bytecode/HelloLogger")
-	for targets
-		if value is not in seen and value is in linker.covered
-			value
+	Narrow.Round(runOnly).signatures is ("Strict/B:Run", "Strict/C:Two")
+	start = Step(entry, EmptyMap)
+	Wave(LinkRound(linker, List(TypeEntry) + entry, List(Text)), start, Keys(start))
+Grow(previous LinkRound, next LinkRound) LinkRound
+	Sample.Grow(LinkRound.Single, LinkRound.Single) is LinkRound.Single
+	Narrow.Grow(LinkRound.Single, grownRound).entries.Length is 4
+	fresh = next.signatures - previous.signatures
+	if linker.covered.Length is 0 or fresh.Length is 0 or next.signatures.Length >= LinkFresh.ExpandLimit
+		return next
+	start = ToUsed(next.signatures)
+	seeds = Seeds(next, fresh, start)
+	seeds.Length is 0 then next else Wave(next, Merge(start, seeds), Keys(seeds))
+Seeds(next LinkRound, fresh Texts, start Dictionary(Text, Texts)) Dictionary(Text, Texts)
+	Sample.Seeds(LinkRound.Single, List(Text), EmptyMap).Length is 0
+	Narrow.Seeds(grownRound, grownRound.signatures, EmptyMap)("Strict/B") is ("Go", "Run")
+	positions = ResolveCheck.Positions(next.signatures)
+	mutable found = Step(next.entries.First, start)
+	for fresh
+		merged = Merge(start, found)
+		found = Merge(found, Step(next.entries(positions(value) + 1), merged))
+	found
+Wave(base LinkRound, start Dictionary(Text, Texts), frontier Texts) LinkRound
+	Sample.Wave(LinkRound(Linker.Hello, List(TypeEntry) + Linker.Go, List(Text)), EmptyMap, List(Text)).entries.Length is 1
+	mutable used = start
+	mutable added = EmptyMap
+	for Range(0, 16)
+		used = Expand(used, value is 0 then frontier else Keys(added))
+		round = used.Length >= LinkFresh.ExpandLimit then All(base) else AsRound(base, used)
+		added = used.Length >= LinkFresh.ExpandLimit then EmptyMap else Extra(round, used)
+		if added.Length is 0
+			return round
+		used = Merge(used, added)
+	AsRound(base, used)
+All(base LinkRound) LinkRound
+	Sample.All(LinkRound.Single).entries.Length is 2
+	positions = ResolveCheck.Positions(base.signatures)
+	mutable keys = List(Mutable(Text)) + base.signatures
+	mutable values = List(Mutable(TypeEntry)) + base.entries.Slice(1, base.entries.Length - 1)
+	for linker.Known.keysAndValues
+		if value.Key is not in positions
+			keys.Add(value.Key)
+			values.Add(TypeEntry(value.Value, Name = linker.main.Local(Signature(value.Key).Type)))
+	LinkRound(base.linker, (List(TypeEntry) + base.entries.First) + values, keys)
+Expand(start Dictionary(Text, Texts), queue Texts) Dictionary(Text, Texts)
+	Sample.Expand(Dictionary((helloLogger, List(Text))), List(Text) + helloLogger).Length > 0
+	mutable work = List(Mutable(Text)) + queue
+	mutable used = start
+	for Range(0, linker.Known.Length * 6 + 1)
+		if value >= work.Length or used.Length >= LinkFresh.ExpandLimit
+			return used
+		for Step(Pick(work(value), used(work(value))), used).keysAndValues
+			used(value.Key) = value.Value
+			work.Add(value.Key)
+	used
+Extra(round LinkRound, used Dictionary(Text, Texts)) Dictionary(Text, Texts)
+	Sample.Extra(LinkRound.Single, EmptyMap).Length is 0
+	floorSeed.Extra(flooring, EmptyMap)("Strict/Number") is ("Floor")
+	invoked = round.Targets.Unique
+	folder = Path(linker.main.fullName).PathOnly.text
+	traited = TraitLinks(linker.main.inference, folder).Implementers(invoked, round.entries)
+	extra = traited + round.Forward(invoked + traited)
+	extra.Length is 0 then EmptyMap else Add(linker.BaseTypes(List(Text), extra), linker.UsedMethods(extra), used)
+AsRound(base LinkRound, used Dictionary(Text, Texts)) LinkRound
+	Sample.AsRound(LinkRound.Cached, Dictionary((helloLogger, List(Text)))).entries.Length is 2
+	positions = ResolveCheck.Positions(base.signatures)
+	mutable keys = List(Mutable(Text))
+	mutable values = List(Mutable(TypeEntry))
+	for used.keysAndValues
+		sig = value.Key + ":" + Text.Combine(value.Value.Sorted, ";")
+		keys.Add(sig)
+		values.Add(sig is in positions then base.entries(positions(sig) + 1) else Entry(value.Key, value.Value))
+	LinkRound(base.linker, (List(TypeEntry) + base.entries.First) + values, keys)
+Entry(type Text, names Texts) TypeEntry
+	Sample.Entry(helloLogger, List(Text)).Name is "HelloLogger"
+	TypeEntry(Pick(type, names), Name = linker.main.Local(type))
+ToUsed(signatures Texts) Dictionary(Text, Texts)
+	Sample.ToUsed(List(Text) + "Strict/B:Go")("Strict/B") is ("Go")
+	mutable map = Dictionary(Text, Texts)
+	for signatures
+		parsed = Signature(value)
+		map(parsed.Type) = parsed.Names
+	map
+Merge(used Dictionary(Text, Texts), added Dictionary(Text, Texts)) Dictionary(Text, Texts)
+	Sample.Merge(EmptyMap, Dictionary(("a", List(Text) + "Run")))("a") is ("Run")
+	mutable next = used
+	for added.keysAndValues
+		next(value.Key) = value.Value
+	next
+Cover(type Text, names Texts) Text
+	Sample.Cover("Strict/Bytecode/HelloLogger", List(Text)) is "Strict/Bytecode/HelloLogger:"
+	for linker.covered(type)
+		if (names - Signature(value).Names).Length is 0
+			return value
+	linker.covered(type).First
+Pick(type Text, names Texts) TypeEntry
+	Sample.Pick(helloLogger, List(Text)).Name is "HelloLogger"
+	cover = Cover(type, names)
+	found = linker.Known(cover)
+	coveredNames = Signature(cover).Names
+	keepAll = (names - coveredNames).Length is 0 and names.Length is coveredNames.Length
+	keepAll then found else TypeEntry(found, methods = BinaryLinks.User.Pick(found, names))
+Step(current TypeEntry, used Dictionary(Text, Texts)) Dictionary(Text, Texts)
+	Sample.Step(Called, EmptyMap)("Strict/Bytecode/HelloLogger").Length is 0
+	Add(Targets(current), linker.UsedMethods(current.Invoked), used)
+Add(types Texts, usedMethods Dictionary(Text, Texts), used Dictionary(Text, Texts)) Dictionary(Text, Texts)
+	Sample.Add(List(Text) + "Strict/Bytecode/HelloLogger", EmptyMap, EmptyMap)("Strict/Bytecode/HelloLogger").Length is 0
+	mutable next = Dictionary(Text, Texts)
+	for types
+		if value is in linker.covered
+			wanted = value is in usedMethods then usedMethods(value) else List(Text)
+			prior = value is in used then used(value) else List(Text)
+			combined = ((value is in next then next(value) else prior) + wanted).Unique
+			added = combined - (combined - Signature(Cover(value, combined)).Names)
+			if value is not in used or added.Length > prior.Length
+				next(value) = added
+	next
+Keys(map Dictionary(Text, Texts)) Texts
+	Sample.Keys(Dictionary(("a", List(Text)))) is ("a")
+	for map.keysAndValues
+		value.Key
 Targets(current TypeEntry) Texts
 	Sample.Targets(Called) is ("Strict/Bytecode/HelloLogger")
 	name = current.Name.IndexOf("/") < 0 then linker.main.fullName else current.Name

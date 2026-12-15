@@ -62,7 +62,7 @@ Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 		if IsSettled(next, round.IsSettled(next), started)
 			return isFast then next else LinkHomes(next).Settle(entries, signatures)
 		earlier.Add(round)
-		round = next.Repeating(earlier)
+		round = LinkSeed(next.linker).Grow(round, next.Repeating(earlier))
 	round
 IsSettled(next LinkRound, complete Boolean, started Number) Boolean
 	Phases.Report("Frontend / link pass (" + next.entries.Length + " types, complete " + complete + ")", started)
@@ -96,10 +96,9 @@ Linkable(types Texts, signatures Texts) Texts
 	mutable linked = Dictionary(Text, Boolean)
 	for signatures
 		linked(Signature(value).Type) = true
-	for Known.keysAndValues
-		linked(Signature(value.Key).Type) = true
+	extra = covered.Length is 0 and Known.Length > 0 then LinkFresh.CoveredByType(Known) else covered
 	for types
-		if value is in linked
+		if value is in linked or value is in extra
 			value
 		else if IsLinkable(value)
 			value
