@@ -8320,12 +8320,18 @@
   }
   // counts the references stored in [start, start + bytes) of the object starting at container
   func.func private @strict_rc_range(%start: !llvm.ptr, %bytes: i64, %container: i64) {
-    %zero = arith.constant 0 : i64
     %eight = arith.constant 8 : i64
     %words = arith.divui %bytes, %eight : i64
     %any = func.call @strict_rc_any(%start, %words) : (!llvm.ptr, i64) -> i1
     cf.cond_br %any, ^counted, ^done
   ^counted:
+    %busy = func.call @strict_rc_busy() : () -> i1
+    cf.cond_br %busy, ^words, ^hold
+  ^hold:
+    %holdsFlag = arith.constant 4 : i16
+    func.call @strict_rc_flag(%container, %holdsFlag) : (i64, i16) -> ()
+    cf.br ^words
+  ^words:
     func.call @strict_rc_words(%start, %words, %container) : (!llvm.ptr, i64, i64) -> ()
     cf.br ^done
   ^done:
@@ -17075,7 +17081,82 @@
   ^done(%result: f64):
     return %result : f64
   }
-  func.func private @strict_dictionary_flat_clone(%dictionary: f64, %length: f64, %needed: f64, %nextLength: f64) -> (f64, !llvm.ptr, !llvm.ptr) {
+  // hands over counted item references and holds/device flags from an owned unshared srcView to its grown copyView
+  // after table reuse ran, clearing srcView so neither GC nor @strict_rc_dead releases the transferred entries
+  func.func private @strict_dictionary_handover(%srcView: !llvm.ptr, %srcHolder: !llvm.ptr, %srcItems: !llvm.ptr, %copyBytes: i64, %copyAddr: i64) -> i1 {
+    %zero = arith.constant 0 : i64
+    %fZero = arith.constant 0.0 : f64
+    %noFlags = arith.constant 0 : i16
+    %false = arith.constant false
+    %true = arith.constant true
+    %enabledSlot = llvm.mlir.addressof @strict_rc_enabled : !llvm.ptr
+    %enabled = llvm.load %enabledSlot : !llvm.ptr -> i64
+    %isDisabled = arith.cmpi eq, %enabled, %zero : i64
+    %busy = func.call @strict_rc_busy() : () -> i1
+    %skipRc = arith.ori %isDisabled, %busy : i1
+    cf.cond_br %skipRc, ^fallback, ^locateSrc
+  ^locateSrc:
+    %srcAddr = llvm.ptrtoint %srcView : !llvm.ptr to i64
+    %located:5 = func.call @strict_gc_locate(%srcAddr) : (i64) -> (!llvm.ptr, i64, i64, i1, i1)
+    %unset = llvm.mlir.zero : !llvm.ptr
+    %found = llvm.icmp "ne" %located#0, %unset : !llvm.ptr
+    %isStart = arith.cmpi eq, %located#1, %srcAddr : i64
+    %usable = arith.andi %found, %isStart : i1
+    cf.cond_br %usable, ^checkSrc, ^fallback
+  ^checkSrc:
+    %counter = func.call @strict_rc_counter(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
+    %count = llvm.load %counter : !llvm.ptr -> i32
+    %zeroCount = arith.constant 0 : i32
+    %isCounted = arith.cmpi ne, %count, %zeroCount : i32
+    %flags = func.call @strict_rc_flags(%located#0, %located#1, %located#3) : (!llvm.ptr, i64, i1) -> !llvm.ptr
+    %flagByte = llvm.load %flags : !llvm.ptr -> i16
+    %badFlags = arith.constant 162 : i16
+    %hasBad = arith.andi %flagByte, %badFlags : i16
+    %isBad = arith.cmpi ne, %hasBad, %noFlags : i16
+    %reject = arith.ori %isCounted, %isBad : i1
+    cf.cond_br %reject, ^fallback, ^checkHolds
+  ^checkHolds:
+    %holdsFlag = arith.constant 4 : i16
+    %held = arith.andi %flagByte, %holdsFlag : i16
+    %isHeld = arith.cmpi ne, %held, %noFlags : i16
+    cf.cond_br %isHeld, ^transfer, ^noRefs
+  ^noRefs:
+    return %true : i1
+  ^transfer:
+    %copyInfo:2 = func.call @strict_rc_container_flags(%copyAddr) : (i64) -> (!llvm.ptr, i1)
+    cf.cond_br %copyInfo#1, ^fallback, ^moveRefs
+  ^moveRefs:
+    %transferMask = arith.constant 68 : i16
+    %transferredFlags = arith.andi %flagByte, %transferMask : i16
+    %copyOldFlags = llvm.load %copyInfo#0 : !llvm.ptr -> i16
+    %copyNewFlags = arith.ori %copyOldFlags, %transferredFlags : i16
+    llvm.store %copyNewFlags, %copyInfo#0 : i16, !llvm.ptr
+    %clearSrcMask = arith.constant -85 : i16
+    %srcNewFlags = arith.andi %flagByte, %clearSrcMask : i16
+    llvm.store %srcNewFlags, %flags : i16, !llvm.ptr
+    %zeroByte = arith.constant 0 : i32
+    %wiped = llvm.call @memset(%srcItems, %zeroByte, %copyBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %tableSlot = llvm.getelementptr %srcHolder[4] : (!llvm.ptr) -> !llvm.ptr, f64
+    %tableBits = llvm.load %tableSlot : !llvm.ptr -> f64
+    %tableInt = arith.bitcast %tableBits : f64 to i64
+    %tableTarget = func.call @strict_rc_target(%tableInt) : (i64) -> i64
+    %beforeSrc = arith.cmpi ult, %tableTarget, %located#1 : i64
+    %srcEnd = arith.addi %located#1, %located#2 : i64
+    %afterSrc = arith.cmpi uge, %tableTarget, %srcEnd : i64
+    %outsideTable = arith.ori %beforeSrc, %afterSrc : i1
+    %hasTarget = arith.cmpi ne, %tableTarget, %zero : i64
+    %externalTable = arith.andi %hasTarget, %outsideTable : i1
+    cf.cond_br %externalTable, ^dropTable, ^doneTransfer
+  ^dropTable:
+    func.call @strict_rc_drop(%tableTarget, %located#1) : (i64, i64) -> ()
+    llvm.store %fZero, %tableSlot : f64, !llvm.ptr
+    cf.br ^doneTransfer
+  ^doneTransfer:
+    return %true : i1
+  ^fallback:
+    return %false : i1
+  }
+  func.func private @strict_dictionary_flat_clone(%dictionary: f64, %length: f64, %needed: f64, %nextLength: f64, %canHandover: i1) -> (f64, !llvm.ptr, !llvm.ptr) {
     %zero = arith.constant 0.0 : f64
     %one = arith.constant 1.0 : f64
     %two = arith.constant 2.0 : f64
@@ -17120,8 +17201,6 @@
     cf.cond_br %hasItems, ^copy, ^finish
   ^copy:
     %done = llvm.call @memcpy(%dstItems, %srcItems, %copyBytes) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
-    %containerAddr = llvm.ptrtoint %copyView : !llvm.ptr to i64
-    func.call @strict_rc_range(%dstItems, %copyBytes, %containerAddr) : (!llvm.ptr, i64, i64) -> ()
     cf.br ^finish
   ^finish:
     llvm.store %cap, %copyFlat : f64, !llvm.ptr
@@ -17175,6 +17254,17 @@
     func.call @strict_dictionary_fill(%copyTable, %count) : (!llvm.ptr, i64) -> ()
     cf.br ^made
   ^made:
+    cf.cond_br %hasItems, ^rcItems, ^doneClone
+  ^rcItems:
+    %copyAddr = llvm.ptrtoint %copyView : !llvm.ptr to i64
+    cf.cond_br %canHandover, ^tryHandover, ^countRefs
+  ^tryHandover:
+    %handedOver = func.call @strict_dictionary_handover(%srcView, %srcHolder, %srcItems, %copyBytes, %copyAddr) : (!llvm.ptr, !llvm.ptr, !llvm.ptr, i64, i64) -> i1
+    cf.cond_br %handedOver, ^doneClone, ^countRefs
+  ^countRefs:
+    func.call @strict_rc_range(%dstItems, %copyBytes, %copyAddr) : (!llvm.ptr, i64, i64) -> ()
+    cf.br ^doneClone
+  ^doneClone:
     %result = func.call @strict_bits(%copyView) : (!llvm.ptr) -> f64
     return %result, %copyView, %copyFlat : f64, !llvm.ptr, !llvm.ptr
   }
@@ -17310,7 +17400,8 @@
     llvm.store %nextVersion, %versions : i64, !llvm.ptr
     return %dictionary : f64
   ^flatCopyWrite:
-    %clonedWrite:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %found#6, %found#6) : (f64, f64, f64, f64) -> (f64, !llvm.ptr, !llvm.ptr)
+    %noHandover = arith.constant false
+    %clonedWrite:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %found#6, %found#6, %noHandover) : (f64, f64, f64, f64, i1) -> (f64, !llvm.ptr, !llvm.ptr)
     %copySlot = llvm.getelementptr %clonedWrite#2[%valIdx] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     func.call @strict_rc_put(%copySlot, %value) : (!llvm.ptr, f64) -> ()
     return %clonedWrite#0 : f64
@@ -17362,7 +17453,11 @@
     return %newerBits : f64
   ^cloneAdd:
     %nextLen = arith.addf %found#6, %fOne : f64
-    %cloned:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %nextLen, %nextLen) : (f64, f64, f64, f64) -> (f64, !llvm.ptr, !llvm.ptr)
+    %srcBlock = func.call @strict_dictionary_block(%found#3) : (!llvm.ptr) -> !llvm.ptr
+    %isAlone = llvm.icmp "eq" %found#2, %srcBlock : !llvm.ptr
+    %ownedNewest = arith.andi %owned, %newest : i1
+    %canHandover = arith.andi %ownedNewest, %isAlone : i1
+    %cloned:3 = func.call @strict_dictionary_flat_clone(%dictionary, %found#6, %nextLen, %nextLen, %canHandover) : (f64, f64, f64, f64, i1) -> (f64, !llvm.ptr, !llvm.ptr)
     %base = arith.muli %found#7, %two : i64
     %keyAt = arith.addi %base, %one : i64
     %valAt = arith.addi %keyAt, %one : i64

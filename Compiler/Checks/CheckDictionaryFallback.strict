@@ -1,4 +1,7 @@
 constant expectedText = "((1, 5), (2, 6), (3, 7), (4, 8))"
+constant grownCount = 36
+constant copyCount = 64
+constant firstHeldKey = "held_0"
 IsPairListFallbackKept Boolean
 	CheckDictionaryFallback.IsPairListFallbackKept
 	mutable dict = Dictionary((1, 5), (2, 6))
@@ -23,3 +26,21 @@ IsFlatTextSetCloned Boolean
 	for dict
 		total = total + value(0).Length + value(1).Length
 	dict("b") is "2" and copy("b") is "9" and total is 8 and dict.Length is 4
+IsOwnedTextGrownCleanly Boolean
+	CheckDictionaryFallback.IsOwnedTextGrownCleanly
+	mutable dict = Dictionary(Text, Text)
+	for grownCount
+		dict = dict.Add("key_" + index, "val_" + index)
+	dict.Length is grownCount and dict("key_0") is "val_0" and dict("key_8") is "val_8" and dict("key_35") is "val_35"
+IsCopiedNumberSetReleased Boolean
+	CheckDictionaryFallback.IsCopiedNumberSetReleased
+	mutable source = Dictionary(Text, Number)
+	for 4
+		source = source.Add("held_" + index, index)
+	mutable last = 0
+	for copyCount
+		mutable copy = source
+		copy(firstHeldKey) = index
+		last = copy(firstHeldKey)
+		copy = Dictionary(Text, Number)
+	last is copyCount - 1 and source(firstHeldKey) is 0 and source.Length is 4
