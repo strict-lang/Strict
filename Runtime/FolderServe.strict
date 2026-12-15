@@ -5,6 +5,13 @@ constant refuseFile = refuseDir + "/Go.strict"
 constant refuseReady = Directory.Create(refuseDir) is not Error and File(refuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber") is not Error
 constant refuseFirst = refuseReady then Sample.RunBatch(List(Text) + refuseFile, ".", true, List(Text)) else Answer(1, Dictionary(Text, TypeEntry))
 constant refuseRun = Execute(known = refuseFirst.known, inferred = refuseFirst.inferred, sourceStamps = refuseFirst.stamps)
+constant refuseDepDir = "obj/FolderRefuseDep"
+constant refuseDepFile = refuseDepDir + "/Dep.strict"
+constant refuseUseFile = refuseDepDir + "/Use.strict"
+constant refuseDepReady = Directory.Create(refuseDepDir) is not Error and File(refuseDepFile).Write("Two Number\n\tDep.Two is 1\n\t1") is not Error
+constant refuseDepBoth = refuseDepReady and File(refuseUseFile).Write("Go Number\n\tUse.Go is 1\n\tDep.Two") is not Error
+constant refuseDepFirst = refuseDepBoth then Sample.RunEach((refuseDepFile, refuseUseFile), ".", true) else Answer(1, Dictionary(Text, TypeEntry))
+constant refuseDepHost = Execute(known = refuseDepFirst.known, inferred = refuseDepFirst.inferred, sourceStamps = refuseDepFirst.stamps)
 constant sumSources = BinarySources(Execute.Source(List(Text) + "Examples/Sum.strict", ".", List(Text))).Stamped
 Serve(folder Text, root Text, isQuiet = false, sources Texts = List(Text)) Answer slow
 	Sample.Serve("Missing", ".").code is 1
@@ -43,15 +50,19 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
 	refuseFirst.code is 0 and File(refuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber + 1") is not Error
 	FolderServe(refuseRun).RunBatch(List(Text) + refuseFile, ".", true, List(Text)).code is 1
+	refuseDepFirst.code is 0 and refuseDepFirst.inferred.decoded.Length is 1
+	File(refuseDepFile).Write("Two(extra Text) Number\n\tDep.Two(\"a\") is 1\n\t1 + extra.Length") is not Error
+	FolderServe(refuseDepHost).RunBatch(List(Text) + refuseUseFile, ".", true, List(Text)).code is 1
+	FolderServe(refuseDepHost).RunEach((refuseDepFile, refuseUseFile), ".", true).code is 1
 	if pending.Length > 1 and sources.Length is 0
 		return RunEach(pending, root, isQuiet)
-	discovered = execute.Source(pending, root, sources)
-	VerifyBatch(pending, root, isQuiet, BinarySources(discovered).Stamped(execute.sourceStamps))
+	discovered = Execute(execute, sourceStamps = Dictionary(Text, Number)).Source(pending, root, sources)
+	VerifyBatch(pending, root, isQuiet, BinarySources(discovered).Stamped)
 VerifyBatch(pending Texts, root Text, isQuiet Boolean, checked BinarySources) Answer slow
 	Sample.VerifyBatch(List(Text) + "Examples/Sum.strict", ".", true, sumSources).code is 0
 	mutable host = Seed(checked, pending, root)
 	joined = Infer(checked.sources, pending)
-	types = FolderServe(host).LoadTypes(checked.sources, pending, joined, root)
+	types = FolderServe(host).LoadTypes(checked.sources, pending, joined, root, checked.stamps)
 	mutable failed = 0
 	for pending
 		if pending.Length > 1
@@ -60,7 +71,8 @@ VerifyBatch(pending Texts, root Text, isQuiet Boolean, checked BinarySources) An
 		host = Execute(host, known = got.known)
 		failed = failed + LogVerified(got, value, isQuiet)
 	saved = LinkCache(root).Save(checked, host.known, pending, failed)
-	Answer(saved, host.known, files = checked.sources, inferred = joined, stamps = host.sourceStamps)
+	nextInferred = IsFit(checked.sources, pending) then joined else joined.Keep(checked.sources, checked.stamps, types)
+	Answer(saved, host.known, files = checked.sources, inferred = nextInferred, stamps = host.sourceStamps)
 LogVerified(got Answer, path Text, isQuiet Boolean) Number
 	Sample.LogVerified(Answer(0, Dictionary(Text, TypeEntry)), "Examples/Sum.strict", true) is 0
 	if got.code is 0 and isQuiet is false and execute.quietUntil is 0
@@ -78,16 +90,21 @@ IsFit(files Texts, pending Texts) Boolean
 Infer(files Texts, pending Texts) InferenceCache
 	Sample.Infer(List(Text), List(Text)).entries.Length is 0
 	IsFit(files, pending) then execute.inferred.Of(files, FileCompiler.Normalize(pending.First)) else execute.inferred
-LoadTypes(files Texts, pending Texts, joined InferenceCache, root Text) TypeInference slow
+LoadTypes(files Texts, pending Texts, joined InferenceCache, root Text, stamps = List(Number)) TypeInference slow
 	Sample.LoadTypes(List(Text), List(Text), InferenceCache.None, ".").types.names.Length is 0
-	IsFit(files, pending) then joined.Result.joined else InferenceDisk(root).Load(files, execute.sourceStamps)
+	cached = IsFit(files, pending) then joined.Result.joined else joined.Find(files, stamps)
+	cached.types.names.Length > 0 then cached else InferenceDisk(root).Load(files, execute.sourceStamps)
 RunEach(pending Texts, root Text, isQuiet Boolean) Answer slow
 	Sample.RunEach(("Examples/Sum.strict", "Examples/Greeter.strict"), ".", true).code is 0
-	mutable current = execute
+	isFresh = execute.sourceStamps.Length is 0 or AnswerCache.AreFresh(execute.sourceStamps)
+	clean = Execute(execute, known = Dictionary(Text, TypeEntry), inferred = InferenceCache.None)
+	mutable current = isFresh then execute else Execute(clean, sourceStamps = Dictionary(Text, Number))
 	mutable failed = 0
 	for pending
 		ignore(TestBudget.Rest(index - pending.Length))
-		ran = FolderServe(current).RunBatch(List(Text) + value, root, isQuiet, List(Text))
+		discovered = current.Source(List(Text) + value, root, List(Text))
+		checked = BinarySources(discovered).Stamped(current.sourceStamps)
+		ran = FolderServe(current).VerifyBatch(List(Text) + value, root, isQuiet, checked)
 		current = Execute(current, known = ran.known, inferred = ran.inferred, sourceStamps = ran.stamps)
 		failed = failed + ran.code
 	Answer(failed, current.known, inferred = current.inferred, stamps = current.sourceStamps)
