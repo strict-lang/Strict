@@ -21,19 +21,21 @@ constant Character = Answer(0, Known, ".", Dictionary(Text, Number), Sources)
 constant Warm = Answer(0, Known, emission = EmissionMemory.Empty.Keep(EmissionSlot.Missing, Dictionary(("k", "v"))))
 constant Logging = Answer(Character, inferred = InferenceCache.Logged)
 constant loggerLines = ("has textWriter", "Log(message Any)", "	textWriter.Write(message to Text)", "Capture(isCapturing Boolean) Text slow", "	\"\"")
-Stamped(started Number) Answer
+constant SampleStamps = Dictionary(("./Number.strict", 5))
+Stamped(started Number, verified = Dictionary(Text, Number)) Answer
 	Character.Stamped(Time.Now).Fresh(".").Length is 1
 	Character.Stamped(0).Fresh(".").Length is 0
-	Answer(Character, stamps = Dictionary(("./Number.strict", 5))).Stamped(Time.Now).stamps("./Number.strict") is 5
-	unused = UnusedGenerated
-	pruned = unused.Length is 0 then value else DropStamps(unused)
+	Answer(Character, stamps = SampleStamps).Stamped(Time.Now).stamps("./Number.strict") is 5
+	Answer(Character, stamps = SampleStamps).Stamped(0, SampleStamps).stamps("./Number.strict") is 5
+	Answer(Character, stamps = SampleStamps).Stamped(0).stamps("./Number.strict") is -1
+	pruned = DropStamps(UnusedGenerated)
 	mutable stamped = pruned.stamps
 	mutable noted = pruned.mentions
 	mutable signed = pruned.signs
 	for files
-		isLate = File(value).Modified >= started
-		if isLate or value is not in stamped
-			stamped(value) = isLate then -1 else BinarySources.Stamp(value)
+		stamp = FrontendStamp.KeepStamp(value, started, stamped, verified)
+		if stamp >= Number.NotFound
+			stamped(value) = stamp
 			noted(value) = SourceFiles(".").Mention(value)
 			signed(value) = Sign(value)
 	Answer(pruned, stamps = stamped, mentions = noted, signs = signed)
@@ -42,10 +44,10 @@ UnusedGenerated Texts
 	Answer(Character, stamps = Dictionary(("./obj/Character.strict", 1))).UnusedGenerated.Length is 0
 	mutable stale = List(Mutable(Text))
 	for stamps
-		isObj = value.Key.StartsWith("./obj/") or value.Key.IndexOf("/obj/") >= 0
-		short = Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
-		if isObj and value.Key is not in files and Forget(List(Text) + short).Length is known.Length
-			stale.Add(short)
+		if (value.Key.StartsWith("./obj/") or value.Key.IndexOf("/obj/") >= 0) and value.Key is not in files
+			short = Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "")
+			if Forget(List(Text) + short).Length is known.Length
+				stale.Add(short)
 	stale
 Fresh(current Text) Dictionary(Text, TypeEntry)
 	Character.Fresh("elsewhere").Length is 0
@@ -67,15 +69,16 @@ Keep(current Text) Answer
 	Answer(base, known = fresh, Types = kept, signatures = same then signatures else List(Text), trial = keptTrial)
 DropStamps(changed Texts) Answer
 	Character.Stamped(0).DropStamps(List(Text) + "Character").stamps.Length is 1
+	Character.Stamped(0).DropStamps(List(Text)).stamps.Length is 2
 	mutable keptStamps = Dictionary(Text, Number)
 	mutable keptMentions = Dictionary(Text, Texts)
 	mutable keptSigns = Dictionary(Text, Text)
-	for stamps
+	for changed.Length is 0 then Dictionary(Text, Number) else stamps
 		if Path(value.Key).FileName.text.Replace(RunnerText.StrictExtension, "") is not in changed
 			keptStamps(value.Key) = value.Value
 			keptMentions(value.Key) = value.Key is in mentions then mentions(value.Key) else List(Text)
 			keptSigns(value.Key) = value.Key is in signs then signs(value.Key) else ""
-	Answer(value, stamps = keptStamps, mentions = keptMentions, signs = keptSigns)
+	changed.Length is 0 then value else Answer(value, stamps = keptStamps, mentions = keptMentions, signs = keptSigns)
 IsReused(names Texts) Boolean
 	Character.IsReused(List(Text) + "Number")
 	Answer(Character, Types = Pair).IsReused(List(Text) + "Character") is false

@@ -13,6 +13,8 @@ constant midFirst = File(midPath).Write("Run Number\n\t1") is not Error then Bin
 constant CompilerStamp = Identify(Process.Current.executable)
 constant strictExtension = ".strict"
 constant hashText = "hash"
+constant stampProject = "stamp1"
+constant stampBase = "stamp0"
 Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
@@ -42,12 +44,17 @@ Stamp(path Text, prefix = "*", changed = -1) Number
 	midFirst > 0 and File(midPath).Write("Run Number\n\t2") is not Error and BinarySources.Stamp(midPath) is not midFirst
 	BinarySources.Track(midPath) is BinarySources.Stamp(midPath)
 	BinarySources.Stamp("./Any.strict", "", File("./Any.strict").Modified) is BinarySources.Stamp("./Any.strict")
-	modified = changed < 0 then File(path).Modified else changed
 	root = prefix is "*" then TypeSource.Root else ""
 	resolved = prefix is "*" then (root is "." then "" else root.Lower + "/") else prefix
 	isProject = resolved is "" or path.Replace("\\", "/").Lower.StartsWith(resolved) is false
+	memoKind = isProject then stampProject else stampBase
+	cached = changed < 0 then Memo.Texts(path, memoKind) else List(Text)
+	if cached.Length > 0
+		return cached(0) to Number
+	modified = changed < 0 then File(path).Modified else changed
 	content = modified > 0 and isProject and path.EndsWith(strictExtension) then Hash(path).Absolute else 0
-	Mark((modified * 1000).Floor + content, File(path).Length)
+	mark = Mark((modified * 1000).Floor + content, File(path).Length)
+	changed < 0 and mark > 0 then Memo.Keep(path, memoKind, List(Text) + (mark to Text)).First to Number else mark
 Indexed Dictionary(Text, Number)
 	Mixed.Indexed("./Examples/List.strict") is 3
 	BinarySources(List(Text) + "./Any.strict").Indexed("./Any.strict") is Stamp("./Any.strict")

@@ -2,6 +2,7 @@ has executable Text
 constant Current = FrontendStamp(Process.Current.executable).Value
 constant Built = "obj/output/Frontend/strict.exe"
 constant Ready = Directory.Create("obj/output/Frontend/obj") is not Error and File(Built).Write("built") is not Error
+constant sampleStamp = Dictionary(("./Any.strict", 5))
 Value Number
 	FrontendStamp("obj/output/Missing/strict.exe").Value is 0
 	Ready and File("obj/output/Frontend/obj/Strict.frontend").Write("7\n" + File(Built).Modified) is not Error
@@ -9,3 +10,10 @@ Value Number
 	folder = Path(executable).PathOnly.text
 	recorded = BinarySources.Recall((folder is "" then "." else folder) + "/obj/Strict.frontend", executable)
 	recorded is "" then BinarySources.Identify(executable) else recorded to Number
+KeepStamp(file Text, started Number, stamped Dictionary(Text, Number), verified Dictionary(Text, Number)) Number
+	FrontendStamp.KeepStamp("./Any.strict", 0, sampleStamp, sampleStamp) is Number.NotFound - 1
+	FrontendStamp.KeepStamp("./Any.strict", 0, sampleStamp, Dictionary(Text, Number)) is Number.NotFound
+	if file is in stamped and stamped(file) >= 0 and file is in verified and verified(file) is stamped(file)
+		return Number.NotFound - 1
+	isLate = File(file).Modified >= started
+	isLate then Number.NotFound else (file is in stamped then Number.NotFound - 1 else BinarySources.Stamp(file))
