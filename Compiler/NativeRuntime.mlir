@@ -6040,9 +6040,7 @@
     %sizeSlot = llvm.getelementptr %sizes[0, %sizeClass] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<33 x i64>
     %objectSize = llvm.load %sizeSlot : !llvm.ptr -> i64
     %cursorSlot = func.call @strict_gc_lane_slot(%class) : (i64) -> !llvm.ptr
-    %endSlotOffset = arith.constant 64 : i64
-    %endSlotClass = arith.addi %class, %endSlotOffset : i64
-    %endSlot = func.call @strict_gc_lane_slot(%endSlotClass) : (i64) -> !llvm.ptr
+    %endSlot = llvm.getelementptr %cursorSlot[64] : (!llvm.ptr) -> !llvm.ptr, i64
     cf.br ^try
   ^try:
     %cursor = llvm.load %cursorSlot : !llvm.ptr -> i64
@@ -6052,13 +6050,15 @@
     cf.cond_br %fits, ^take, ^refill
   ^take:
     llvm.store %next, %cursorSlot : i64, !llvm.ptr
-    %pointer = llvm.inttoptr %cursor : i64 to !llvm.ptr
+    cf.br ^allocated(%cursor : i64)
+  ^allocated(%address: i64):
+    %pointer = llvm.inttoptr %address : i64 to !llvm.ptr
     // objects below 256 bytes stay with the collector, freeing each one costs more than sweeping them
     %freedSize = arith.constant 256 : i64
     %isFreed = arith.cmpi uge, %objectSize, %freedSize : i64
     cf.cond_br %isFreed, ^remember, ^taken
   ^remember:
-    func.call @strict_rc_remember(%cursor) : (i64) -> ()
+    func.call @strict_rc_remember(%address) : (i64) -> ()
     cf.br ^taken
   ^taken:
     return %pointer : !llvm.ptr
@@ -6066,13 +6066,35 @@
     %busy = func.call @strict_rc_busy() : () -> i1
     cf.cond_br %busy, ^lockedRefill, ^plainRefill
   ^plainRefill:
+    %zero = arith.constant 0 : i64
+    %allocatedSlot = llvm.mlir.addressof @strict_rc_allocated : !llvm.ptr
+    %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
+    %limitSlot = llvm.mlir.addressof @strict_reclaim_bytes : !llvm.ptr
+    %limit = llvm.load %limitSlot : !llvm.ptr -> i64
+    %underLimit = arith.cmpi ult, %allocated, %limit : i64
+    %recycled = llvm.mlir.addressof @strict_rc_recycled : !llvm.ptr
+    %headSlot = llvm.getelementptr %recycled[0, %class] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x i64>
+    %head = llvm.load %headSlot : !llvm.ptr -> i64
+    %hasRecycled = arith.cmpi ne, %head, %zero : i64
+    %canPop = arith.andi %underLimit, %hasRecycled : i1
+    cf.cond_br %canPop, ^popRecycled, ^slowRefill
+  ^popRecycled:
+    %recycledPtr = llvm.inttoptr %head : i64 to !llvm.ptr
+    %link = llvm.load %recycledPtr : !llvm.ptr -> i64
+    %following = func.call @strict_gc_unlink(%link) : (i64) -> i64
+    llvm.store %following, %headSlot : i64, !llvm.ptr
+    llvm.store %zero, %recycledPtr : i64, !llvm.ptr
+    %markerSlot = llvm.getelementptr %recycledPtr[1] : (!llvm.ptr) -> !llvm.ptr, i64
+    llvm.store %zero, %markerSlot : i64, !llvm.ptr
+    cf.br ^allocated(%head : i64)
+  ^slowRefill:
     func.call @strict_rc_refill(%class) : (i64) -> ()
     cf.br ^try
   ^lockedRefill:
     func.call @strict_gc_poll_due() : () -> ()
     %laneHead = func.call @strict_rc_lane_head(%class) : (i64) -> !llvm.ptr
-    %recycled = func.call @strict_rc_take_from(%class, %laneHead) : (i64, !llvm.ptr) -> i1
-    cf.cond_br %recycled, ^try, ^busyRefill
+    %recycledLocked = func.call @strict_rc_take_from(%class, %laneHead) : (i64, !llvm.ptr) -> i1
+    cf.cond_br %recycledLocked, ^try, ^busyRefill
   ^busyRefill:
     func.call @strict_gc_refill_busy(%class) : (i64) -> ()
     cf.br ^try
@@ -6092,9 +6114,14 @@
     return %chosen : i64
   }
   func.func private @strict_rc_refill(%class: i64) {
-    %limit = func.call @strict_reclaim_limit() : () -> i64
     %allocatedSlot = llvm.mlir.addressof @strict_rc_allocated : !llvm.ptr
     %allocated = llvm.load %allocatedSlot : !llvm.ptr -> i64
+    %baseSlot = llvm.mlir.addressof @strict_reclaim_bytes : !llvm.ptr
+    %base = llvm.load %baseSlot : !llvm.ptr -> i64
+    %underBase = arith.cmpi ult, %allocated, %base : i64
+    cf.cond_br %underBase, ^recycle, ^checkLimit
+  ^checkLimit:
+    %limit = func.call @strict_reclaim_limit() : () -> i64
     %isDue = arith.cmpi uge, %allocated, %limit : i64
     cf.cond_br %isDue, ^reclaim, ^recycle
   ^reclaim:
@@ -6122,7 +6149,7 @@
   ^done:
     return
   }
-  func.func private @strict_gc_link(%object: i64) -> i64 {
+  func.func private @strict_gc_link(%object: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %flag = arith.constant -9223372036854775808 : i64
@@ -6135,7 +6162,7 @@
     %result = arith.select %isNull, %zero, %encoded : i64
     return %result : i64
   }
-  func.func private @strict_gc_unlink(%link: i64) -> i64 {
+  func.func private @strict_gc_unlink(%link: i64) -> i64 attributes {llvm.passthrough = ["alwaysinline"]} {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %mask = arith.constant 9223372036854775807 : i64
