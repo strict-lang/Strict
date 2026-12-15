@@ -129,3 +129,22 @@ Head(type Text) List(ZipEntry) slow
 	Single.Head("Strict/Missing").Length is 0
 	file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(type)))
 	File(file.Path).Exists then file.Head(File(file.Path).ReadBytes) else List(ZipEntry)
+Seed(files Texts, root Text) slow
+	Single.Seed(FileCompiler.Logging, ".") is not Error
+	sources = BinarySources(files).Stamped
+	cached = LinkCache(root).At(files, sources.stamps, Dictionary(Text, TypeEntry), false)
+	if cached.Length >= (files.Length - 32).Maximum(1)
+		return
+	stamps = sources.Indexed
+	named = NamedFiles.Of(files)
+	mutable known = Dictionary(Text, TypeEntry)
+	for files
+		claimed = ClaimHome(FileCompiler.Normalize(value), root, named, stamps)
+		if claimed.Name is not ""
+			known(claimed.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(claimed).Sorted, ";")) = claimed
+	ignore(LinkCache(root).Save(sources, known, List(Text), 0))
+ClaimHome(source Text, root Text, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry slow
+	Single.ClaimHome("./Missing.strict", ".", NamedFiles.None, Dictionary(Text, Number)).Name is ""
+	file = BinaryFile(source)
+	own = File(file.Path).Exists then Claim(file, named, stamps) else BinaryLinks.Unknown
+	own.Name is "" then own else TypeEntry(own, Name = FileCompiler.FullName(source, root))

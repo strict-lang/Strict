@@ -1,6 +1,6 @@
 constant Batch = 128
 constant CrashExitCode = 128
-constant maxChildren = 24
+constant maxChildren = 16
 constant workerBytes = 4e8
 constant pendingPath = "./obj/output/Pending/Go.strict"
 constant pendingFile = BinaryFile(pendingPath)
@@ -173,6 +173,6 @@ Directories(paths Texts) Texts
 	found
 Width(cores Number) Number
 	Folders.Width(96) is maxChildren
-	Folders.Width(6) is 6
+	Folders.Width(6) is 3
 	Folders.Width(1) is 0
-	cores < 2 then 0 else cores.Minimum(maxChildren)
+	(cores / 2).Floor.Minimum(maxChildren)

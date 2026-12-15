@@ -69,14 +69,18 @@ IsNewFailure(repo Text, output Text) Boolean slow
 	prior.exitCode is 0 or (found - pending - IssuesOf(prior.Output + prior.error)).Length > 0
 IssuesOf(output Text) Texts
 	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
+	Missing.IssuesOf("Test failed: x in Go at A.strict:line 2 (1.5 ms)") is ("Test failed: x in Go at A.strict:line 2")
+	Missing.IssuesOf("Test too slow: x in Go at A.strict:line 2 (201 ms)") is ("Test too slow: x in Go at A.strict:line 2")
 	Missing.IssuesOf("Test passed: a in Go at A.strict:line 2 (1 ms)\n\tat Go in B.strict:line 3").Length is 0
 	Missing.IssuesOf("./B.strict:line 1: X\n./A.strict:line 1: Y") is ("./A.strict:line 1: Y", "./B.strict:line 1: X")
 	mutable issues = List(Mutable(Text))
 	for output.Lines
 		isPlaced = value.IndexOf(line) > 0 and value.Split(line).First.IndexOf(" ") < 0
-		isFail = value.StartsWith("Test failed:") or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
+		isTest = value.StartsWith("Test failed:") or value.StartsWith("Test too slow:")
+		isFail = isTest or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
+		at = isTest and value.EndsWith(" ms)") then value.LastIndexOf(" (") else -1
 		if isPlaced or isFail
-			issues.Add(value)
+			issues.Add(at > 0 then value.Substring(0, at) else value)
 	issues.Sorted
 UncheckChecks(checks Texts) Text slow
 	Missing.UncheckChecks(List(Text)) is ""

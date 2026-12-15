@@ -6,6 +6,7 @@ constant Many = "*"
 constant Small = 150
 constant Helped = MlirCallers(MlirParts.Helped.split).Measure(MlirParts.Helped.starts)
 constant Sized = MlirCallers(MlirParts.Helped.split, Dictionary(("Ab_B_0", 9), ("Cd_B_0", 9), ("Ab_D_0", 900)))
+constant Places = MlirCallers(MlirParts.Helped.split, Dictionary(("strict_places_fill", 9)))
 Measure(lines Numbers) MlirCallers
 	Helped.sizes("Ab_Help_0") is 5 and Helped.kinds("Ab_Help_0") is "Ab"
 	Helped.units("Ab_Go_0") is MlirParts.Helped.split.Owner(MlirParts.Going.First)
@@ -34,7 +35,8 @@ Note(callers Dictionary(Text, Text), caller Text, callee Text) Dictionary(Text, 
 	Sized.Note(Dictionary(("Ab_B_0", "Ab_C_0")), "Ab_A_0", "Ab_B_0")("Ab_B_0") is Many
 	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Ab_D_0").Length is 0
 	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Cd_B_0").Length is 0
-	if callee is not in sizes or sizes(callee) > Small or callee is caller
+	Places.Note(Dictionary(Text, Text), "strict_a", "strict_places_fill").Length is 0
+	if callee is not in sizes or sizes(callee) > Small or callee is caller or callee is in MlirSplit.ProgramMade
 		return callers
 	if Kind(callee) is not Kind(caller)
 		return callers

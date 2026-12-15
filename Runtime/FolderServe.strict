@@ -8,7 +8,7 @@ constant refuseRun = Execute(known = refuseFirst.known, inferred = refuseFirst.i
 constant refuseDepDir = "obj/FolderRefuseDep"
 constant refuseDepFile = refuseDepDir + "/Dep.strict"
 constant refuseUseFile = refuseDepDir + "/Use.strict"
-constant refuseDepReady = Directory.Create(refuseDepDir) is not Error and File(refuseDepFile).Write("Two Number\n\tDep.Two is 1\n\t1") is not Error
+constant refuseDepReady = Directory.Create(refuseDepDir) is not Error and File(refuseDepFile).Write("Two Number\n\tUse.Go is 1\n\t1") is not Error
 constant refuseDepBoth = refuseDepReady and File(refuseUseFile).Write("Go Number\n\tUse.Go is 1\n\tDep.Two") is not Error
 constant refuseDepFirst = refuseDepBoth then Sample.RunEach((refuseDepFile, refuseUseFile), ".", true) else Answer(1, Dictionary(Text, TypeEntry))
 constant refuseDepHost = Execute(known = refuseDepFirst.known, inferred = refuseDepFirst.inferred, sourceStamps = refuseDepFirst.stamps)
@@ -51,7 +51,7 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	refuseFirst.code is 0 and File(refuseFile).Write("Go(number Number) Number\n\tGo(1) is 1\n\tnumber + 1") is not Error
 	FolderServe(refuseRun).RunBatch(List(Text) + refuseFile, ".", true, List(Text)).code is 1
 	refuseDepFirst.code is 0 and refuseDepFirst.inferred.decoded.Length is 1
-	File(refuseDepFile).Write("Two(extra Text) Number\n\tDep.Two(\"a\") is 1\n\t1 + extra.Length") is not Error
+	File(refuseDepFile).Write("Two(extra Text) Number\n\tDep.Two(\"a\") is 2\n\t1 + extra.Length") is not Error
 	FolderServe(refuseDepHost).RunBatch(List(Text) + refuseUseFile, ".", true, List(Text)).code is 1
 	FolderServe(refuseDepHost).RunEach((refuseDepFile, refuseUseFile), ".", true).code is 1
 	if pending.Length > 1 and sources.Length is 0

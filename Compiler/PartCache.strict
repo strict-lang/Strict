@@ -3,7 +3,9 @@ constant Copied = "obj/output/PartCopy"
 constant Recall = "obj/output/PartRecall"
 constant Kept = "obj/output/PartKeep"
 constant Fresh = "obj/output/PartFresh/fresh-0"
-constant Limit = 800
+constant Limit = 2400
+constant corePackages = ("/Runtime", "/Expressions", "/Bytecode", "/Validators", "/Compiler", "/Math")
+constant extraPackages = ("/Regex", "/Json", "/Compression", "/Binary", "/Networking")
 constant Program = "  func.func @Sum_Run() {\n"
 constant baseNames = "baseNames"
 constant slashSlash = "\n// "
@@ -93,17 +95,20 @@ IsShared(index Number, owned Text, folder Text) Boolean
 	PartCache(".").IsShared(8, "  func.func @Sum_Run() {\n", ".") is false
 	index < MlirSplit.RuntimeParts then true else IsBase(owned, folder)
 IsBase(owned Text, folder Text) Boolean
-	PartCache(".").IsBase("  func.func @List_First() {\n", ".")
+	PartCache(".").IsBase("  func.func @List_First() {\n}", ".")
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n", ".")
+	PartCache(".").IsBase("  func.func @Ownership_Run() {\n", ".")
 	PartCache(".").IsBase("  func.func @Sum_Run() {\n", ".") is false
 	PartCache(".").IsBase("  func.func @Sum_Run() {", ".") is false
+	PartCache(".").IsBase("  llvm.mlir.global @lSum_Run_0() : f64\n", ".") is false
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n  func.func @Sum_Run() {\n", ".") is false
-	names = FindNames(folder)
+	known = Mentions.MarkNames(FindNames(folder))
 	mutable at = 0
 	for as long as at < owned.Length
 		next = owned.IndexOf("\n", at)
-		line = next < 0 then owned.Substring(at) else owned.Substring(at, next - at)
-		if IsDeclared(line) and IsForeign(MlirSplit.Sample.Name(line), names)
+		isHead = at + 3 < owned.Length and (owned(at + 2) is "f" or owned(at + 2) is "l")
+		line = isHead then owned.Substring(at, (next < 0 then owned.Length else next) - at) else ""
+		if line is not "" and IsDeclared(line) and IsForeignKnown(MlirSplit.Sample.Name(line), known)
 			return false
 		at = next < 0 then owned.Length else next + 1
 	true
@@ -112,19 +117,24 @@ IsForeign(name Text, names Texts) Boolean
 	PartCache(".").IsForeign("List_First", ("List", "Text")) is false
 	PartCache(".").IsForeign("strict_list_new", List(Text)) is false
 	IsRuntime(name) then false else MlirSplit.Sample.FindType(name) is not in names
+IsForeignKnown(name Text, known Dictionary(Text, Boolean)) Boolean
+	PartCache(".").IsForeignKnown("Sum_Run", Mentions.MarkNames(("List", "Text")))
+	PartCache(".").IsForeignKnown("List_First", Mentions.MarkNames(("List", "Text"))) is false
+	PartCache(".").IsForeignKnown("strict_list_new", Dictionary(Text, Boolean)) is false
+	IsRuntime(name) then false else MlirSplit.Sample.FindType(name) is not in known
 FindNames(folder Text) Texts
 	"List" is in PartCache(".").FindNames(".")
 	"TypeCodegen" is in PartCache(".").FindNames(".")
+	"Ownership" is in PartCache(".").FindNames(".")
 	"Sum" is not in PartCache(".").FindNames(".")
 	cached = Memo.Texts(folder, baseNames)
 	if cached.Length > 0
 		return cached
-	mutable found = List(Mutable(Text))
-	for ("", "/Runtime", "/Expressions", "/Bytecode", "/Validators", "/Compiler")
-		sub = folder + value
-		if Directory.Exists(sub)
-			for Directory.Files(sub, "*.strict")
-				found.Add(Path(value).FileName.text.Replace(".strict", ""))
+	mutable files = Directory.Exists(folder) then Directory.Files(folder, "*.strict") else List(Text)
+	for corePackages + extraPackages
+		if Directory.Exists(folder + value)
+			files = files + SourceFiles.Plain.Folder(folder + value, true)
+	found = ResolveCheck.TypeNames(files)
 	found.Length is 0 then found else Memo.Keep(folder, baseNames, found)
 IsDeclared(line Text) Boolean
 	PartCache(".").IsDeclared("  func.func @A() {")
@@ -135,9 +145,13 @@ IsDeclared(line Text) Boolean
 	isFunction or line.StartsWith("  llvm.mlir.global ")
 IsRuntime(name Text) Boolean
 	PartCache(".").IsRuntime("strict_new")
+	PartCache(".").IsRuntime("dp2459204_911142529") and PartCache(".").IsRuntime("dl3409790_260440785_0")
+	PartCache(".").IsRuntime("dp0") is false and PartCache(".").IsRuntime("da1_2") is false
+	PartCache(".").IsRuntime("dp_1") is false and PartCache(".").IsRuntime("dpx_1") is false
 	PartCache(".").IsRuntime("strict_places_fill") is false
 	PartCache(".").IsRuntime("List_First") is false
-	name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
+	isPool = (name.StartsWith("dp") or name.StartsWith("dl")) and name.IndexOf("_") > 2 and name(2) is in "0123456789"
+	isPool or name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
 IsFresh(part Text, since Number) Boolean slow
 	Directory.Create("obj/output/PartFresh") is not Error
 	File(Fresh + ".o").Write("a".Bytes) is not Error

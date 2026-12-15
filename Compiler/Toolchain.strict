@@ -166,8 +166,11 @@ Bitcode(part Text) Text
 	Toolchain(Platform.Windows, ".", target = " --target=x").Bitcode("p").IndexOf(" --target=x -march=") > 0
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\"" + WebBuild.Target)
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
+	OnWindows.Bitcode("p-127").EndsWith(" -O0") and OnWindows.Bitcode("p").EndsWith(Optimization)
+	Toolchain(OnWindows, isReleased = true).Bitcode("p-127").EndsWith(Optimization)
 	chosen = isWeb or platform is not Platform.Windows or target is not "" then target else WindowsLink.Target
-	native = chosen + Optimized.Replace(nativeText, cpu)
+	isPlaces = IsThin is false and part.EndsWith("-" + (Parts - 1))
+	native = chosen + (isPlaces then Optimized.Replace(Optimization, " -O0") else Optimized).Replace(nativeText, cpu)
 	flags = isWeb then WebBuild.Target + WebBuild.Lowering + Optimization else native
 	"-c " + (IsThin then "-flto=thin " else "") + "-x ir " + Quote(part) + oText + Quote(part + ".o") + flags
 IsThin Boolean
@@ -203,7 +206,7 @@ Lower(base Text, kept = "", parts = 1) Text
 	OnWindows.Lower("obj/output/missing").StartsWith("mlir-opt failed")
 	if parts > 1 and File(base + mlirExtension).Exists
 		split = MlirSplit(File(base + mlirExtension).ReadLines)
-		return MlirParts(split).Laid.Lower(base, Toolchain(platform, root, natives, isWeb, cpu, target))
+		return MlirParts(split).Laid.Lower(base, value)
 	privatized = kept is "" then "" else " --symbol-privatize=exclude=" + kept
 	lowering = Quote(base + mlirExtension) + privatized + MlirSplit.Single + base + ".llvm.mlir\""
 	lowered = ToolRunner(Locate("mlir-opt")).Execute(lowering)

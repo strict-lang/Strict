@@ -125,7 +125,7 @@ Packages(file Text) Texts
 	stored = Memo.Keep(file, kind, found.Length is 0 then List(Text) + Nothing else found)
 	found.Length is 0 then List(Text) else stored
 Heads(files Texts) Texts
-	SourceFiles(".").Heads(List(Text) + "./Bytecode/Linking/LinkHomes.strict") is ("Rehome")
+	SourceFiles(".").Heads(List(Text) + "./Bytecode/Linking/BinarySources.strict") is ("Stamped")
 	constant kind = "heads"
 	mutable heads = List(Mutable(Text))
 	for files

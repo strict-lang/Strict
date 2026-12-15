@@ -22,8 +22,7 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	mutable chunks = List(Mutable(Texts))
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
-		max = folders.Length > 1 then (index is 0 then Size + 4 else Size * 2 + 4) else Size
-		limit = isParallel then max else paths.Length
+		limit = isParallel then Size else paths.Length
 		count = paths.Length is 0 or limit is 0 then 0 else ((paths.Length + limit - 1) / limit).Floor
 		size = count > 1 and folders.Length > 1 then ((paths.Length + count - 1) / count).Floor else limit
 		for Range(0, count)
@@ -116,6 +115,7 @@ WriteInference(chunks List(Texts), root Text, path Text) native
 	for chunk, file in chunks, chunk
 		all.Add(file)
 	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
+	LinkHomes.Single.Seed(files, root)
 	inf = ResolveCheck.Inference(files)
 	mutable texts = files + inf.types.names
 	mutable counts = (files.Length, inf.types.names.Length)
