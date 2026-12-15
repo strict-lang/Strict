@@ -12,6 +12,8 @@ constant htmlExtension = ".html"
 constant content = "/Content/**"
 constant test = "test"
 constant strictStage = "STRICT_STAGE"
+constant fastText = "fast"
+constant editText = "edit"
 IsEnabled Boolean
 	NativeCache(test, ("Math", ".", "native")).IsEnabled
 	NativeCache(test, ("Math/Vector2.strict", ".", "native")).IsEnabled
@@ -23,7 +25,7 @@ IsEnabled Boolean
 	isSource = Directory.Exists(rest(0)) or File(rest(0)).Exists and File(rest(0)).Modified is not 0
 	if isSource is false or command is test and TestRequest(rest).Selection is not in ("", "*")
 		return false
-	(NativeCompiler.Options(rest) - "native" - "unit" - "fast" - "edit" - "windows" - "linux" - webText).Length is 0
+	(NativeCompiler.Options(rest) - "native" - "unit" - fastText - editText - "windows" - "linux" - webText).Length is 0
 CacheFile Text
 	NativeCache(test, ("Math", ".", "native")).CacheFile is "./Math/obj/Tests.test.nativecache"
 	NativeCache(build, ("Examples/Sum.strict", ".")).CacheFile is "./Examples/obj/Sum.nativecache"
@@ -133,6 +135,7 @@ Value(path Text) Text
 	Text.Combine(files.Sorted, "\t")
 Outputs Texts
 	ContentBuilder.HasPacked and Packing.Outputs.Length is 1
+	"./Examples/Release/Content/**" is not in NativeCache(build, ("Examples/Sum.strict", ".")).Outputs
 	base = NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0)))
 	release = Release(base)
 	mutable files = List(Text) + Output
@@ -144,7 +147,8 @@ Outputs Texts
 	for Release.Sidecars
 		if File(base + value).Exists
 			files = files + (base + value)
-	rest(0).EndsWith(ContentBuilder.Ending) then files else files + FindReleases(release.Parent)
+	releases = (NativeCompiler.Options(rest) - fastText - editText - webText).Length > 0
+	releases and rest(0).EndsWith(ContentBuilder.Ending) is false then files + FindReleases(release.Parent) else files
 FindReleases(parent Text) Texts
 	NativeCache(build, ("Examples/Sum.strict", ".")).FindReleases("obj/output/Missing").Length is 2
 	NativeCache(build, ("Examples/Sum.strict", ".", "windows")).IsEnabled
