@@ -11,6 +11,7 @@ constant strictExtension = ".strict"
 constant anyStrict = "./Any.strict"
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
+	SourceFiles(".").Of("./Compiler/MlirValues/Tails.strict") is SourceFiles(".").Of("./Compiler/MlirValues/Spent.strict")
 	"./Math/Size.strict" is in SourceFiles(".").Of("./Math/Vector2.strict", List(Text) + "Math/Size.strict")
 	"./Xml/Xml.strict" is in SourceFiles(".").Of("./Xml")
 	cached = SourceDisk(root).ReadSingle(path, others, known)
@@ -22,7 +23,8 @@ Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts
 			start = Add(start, List(Text) + FileCompiler.Normalize(value))
 	base = Directory.Files(root is "." and File(anyStrict).Exists is false then TypeSource.Root else root, strictFiles)
 	found = Traverse(Add(IndexPaths(start, base), base), start, base, List(Text), types, others.Length is 0)
-	SourceDisk(root).WriteSingle(path, others, found)
+	rest = found.Length > base.Length then found.Slice(base.Length, found.Length - base.Length).Sorted else List(Text)
+	SourceDisk(root).WriteSingle(path, others, found.Length > base.Length then base + rest else found)
 Folder(path Text, isRecursive = true) Texts
 	Plain.Folder("./Math").Length > 10
 	Plain.Folder("./Math/Vector2.strict").Length is 0

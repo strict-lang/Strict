@@ -1,5 +1,5 @@
 has root Text
-constant Version = 2
+constant Version = 3
 constant strictFiles = "*.strict"
 constant objFolder = "/obj"
 constant objPrefix = "./obj/"
@@ -58,7 +58,7 @@ Read(normalized Text, known = Dictionary(Text, Number)) Texts slow
 Unpack(content Text, known = Dictionary(Text, Number)) Texts
 	Sample.Unpack("").Length is 0
 	Sample.Unpack("bad\n").Length is 0
-	Sample.Unpack("2 " + FrontendStamp.Current + " " + HashCode(".").Absolute + " -1 1 0\na\nb").Length is 0
+	Sample.Unpack(Version + " " + FrontendStamp.Current + " " + HashCode(".").Absolute + " -1 1 0\na\nb").Length is 0
 	Sample.Unpack(Text.Combine(ValidHead + (1, 1), " ") + "\n" + SampleFile).Length is 0
 	split = content.IndexOf("\n")
 	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
