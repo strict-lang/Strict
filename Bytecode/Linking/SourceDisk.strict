@@ -84,7 +84,7 @@ IsValid(lines Texts, meta Numbers, known = Dictionary(Text, Number)) Boolean
 Write(normalized Text, reached Texts) Texts slow
 	if reached.Length is 0
 		return reached
-	dirs = DistinctFolders(reached, normalized)
+	dirs = WorkspaceFolders(normalized, reached)
 	meta = (Version, FrontendStamp.Current, HashCode(root).Absolute, reached.Length, dirs.Length)
 	allMeta = meta + DirHash(Directory.Directories(root)) + FileStamps(reached) + DirStamps(dirs)
 	cachePath = CachePath(normalized)
@@ -92,6 +92,14 @@ Write(normalized Text, reached Texts) Texts slow
 	ignore(WholeFile(cachePath).Write(Text.Combine(allMeta, " ") + "\n" + Text.Combine(reached + dirs, "\n")))
 	ignore(SourceScans.SaveFiles(reached))
 	reached
+WorkspaceFolders(normalized Text, reached Texts) Texts slow
+	Sample.WorkspaceFolders(SampleFile, List(Text) + SampleFile) is List(Text) + "./obj"
+	constant emptyRoot = "./obj/W"
+	Directory.Create(emptyRoot + "/Empty") is not Error
+	emptyRoot + "/Empty" is in SourceDisk(emptyRoot).WorkspaceFolders(emptyRoot + "/A.strict", List(Text))
+	distinct = DistinctFolders(reached, normalized)
+	watch = File(root + "/Any.strict").Exists is false then root else File("./Any.strict").Exists is false then "." else ""
+	watch is "" then distinct else (distinct + watch + TypeFolders.None.Folders(watch)).Unique
 Stamp(path Text) Number
 	Sample.Stamp("./Missing.strict") is 0
 	Sample.Stamp("./Any.strict") > 0
