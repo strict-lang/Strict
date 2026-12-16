@@ -6,6 +6,21 @@ With(name Text) EntryNames
 Index(name Text) Number
 	EntryNames("a", "b").Index("b") is 1
 	names.Index(name)
+Of(raw Texts) EntryNames
+	EntryNames.Of(("a", "b", "a", "c", "b")).names is ("a", "b", "c")
+	mutable seen = Dictionary(Text, Boolean)
+	mutable unique = List(Mutable(Text))
+	for raw
+		if value is not in seen
+			seen(value) = true
+			unique.Add(value)
+	EntryNames(unique)
+Positions Dictionary(Text, Number)
+	EntryNames("a", "b").Positions("b") is 1
+	mutable map = Dictionary(Text, Number)
+	for names
+		map(value) = index
+	map
 Integers Numbers
 	EntryNames("a", "bc").Integers is (6, 2, 1, 97, 2, 98, 99)
 	mutable integers = List(Mutable(Number))
@@ -29,3 +44,11 @@ ByType(files Texts) Dictionary(Text, Text)
 	for files
 		map(ResolveCheck.TypeName(value)) = value
 	map
+EncodeTypes(kept Dictionary(Text, TypeEntry)) List(Numbers)
+	EntryNames.EncodeTypes(Dictionary(("a", TypeEntry.HelloLogger))).First is TypeEntry.HelloLogger.Bytes
+	for kept.keysAndValues
+		value.Value.Bytes
+Lengths(blocks List(Numbers)) Numbers
+	EntryNames.Lengths(((1, 2), (3, 4, 5))) is (2, 3)
+	for blocks
+		value.Length

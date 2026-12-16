@@ -89,9 +89,10 @@ Several(programs Texts) Error
 	Error("SeveralPrograms: run one of " + Text.Combine(programs) + " with strict <file>")
 SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 	FolderBuild(List(Text) + NativeFolder.Hellos.First).SeedLinks(NativeFolder.Greeting, ".") is NativeFolder.Greeting
-	if given.Length is 0
+	isRelative = given.Length > 0 and given(0).StartsWith("./") is false
+	files = isRelative then SourceFiles(root).Of(FileCompiler.Normalize(given(0)), given) else given
+	if files.Length is 0 or InferenceOrder.IsSeeded(LinkCache(root), BinarySources(files).Stamped, merged.Length)
 		return merged
-	files = given(0).StartsWith("./") then given else SourceFiles(root).Of(FileCompiler.Normalize(given(0)), given)
 	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
 	mutable known = Dictionary(Text, TypeEntry)
 	for merged

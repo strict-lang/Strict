@@ -61,7 +61,11 @@ IsPlain(name Text) Boolean
 	Carrying.IsPlain("listResult0") is false and Carrying.IsPlain("index") is false
 	Mixed.IsCarried("kept") and Mixed.IsCarried("count") is false and Reading.IsCarried("kept")
 	escaping.IsCarried("kept") is false and Looping.IsCarried("kept") is false and Summed.IsCarried("kept") is false
-	isTemporary = name is in Ownership.Temporaries or name.StartsWith("listResult") or name.StartsWith(conditional)
+	constant runnerMethod = MethodEntry(Carrying.function.method, Name = TestCodegen.Runner)
+	Carried(EmitFunction(Carrying.function, method = runnerMethod)).IsPlain(ErrorCodegen.Tested) is false
+	isRunnerTested = function.method.Name is TestCodegen.Runner and name is ErrorCodegen.Tested
+	isTemp = isRunnerTested or name is in Ownership.Temporaries or name.StartsWith("listResult")
+	isTemporary = isTemp or name.StartsWith(conditional)
 	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
 	(isTemporary or isOuter) is false
 IsKeptRead(at Number, name Text, depth Number) Boolean

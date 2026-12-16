@@ -75,3 +75,25 @@ AreUnique(files Texts, inference TypeInference) Boolean
 				return false
 		return true
 	ResolveCheck.TypeNames(files).Unique.Length is files.Length
+IsSeeded(cache LinkCache, sourced BinarySources, count Number) Boolean slow
+	LinkCache.IsSaved and InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(LinkCache.Many, LinkCache.ManySigned), 1)
+	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(FileCompiler.Logging, (1, 2, 3)), 1) is false
+	files = sourced.sources
+	if files.Length < InferenceDisk.MinimumFiles
+		return false
+	base = cache.Base(files)
+	hasBase = base.Length < InferenceDisk.MinimumFiles or base.Length is files.Length or File(cache.CachePath(base)).Exists
+	hasBase and cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps) >= count
+MainEntries(host FileCompiler, paths Texts, files Texts) List(TypeEntry)
+	constant seededHost = FileCompiler(isChecked = true, Inferred = InferenceDisk.Logged)
+	Sample.MainEntries(seededHost, List(Text) + "./Logger.strict", FileCompiler.Logging).First.Name is "Logger"
+	isReady = host.isChecked and host.Inferred.types.names.Length > 0 and AreUnique(files, host.Inferred)
+	for paths
+		isReady then BuildEntry(host, FileCompiler.Normalize(value), files) else BinaryLinks.Unknown
+BuildEntry(host FileCompiler, source Text, files Texts) TypeEntry
+	constant seededHost = FileCompiler(Inferred = InferenceDisk.Logged)
+	Sample.BuildEntry(seededHost, "./Logger.strict", FileCompiler.Logging).Name is "Logger"
+	main = MethodGroups.BuildMain(host, source, root, host.Inferred, files)
+	canCache = host.isOptimizing and Linker.IsChecking is false and main.fullName is in host.Covered
+	cached = canCache then host.Known(host.Covered(main.fullName).Last) else BinaryLinks.Unknown
+	FrontProfile.CachedEntry(TestCodegen(main, host.isQuiet, host.selection), cached)

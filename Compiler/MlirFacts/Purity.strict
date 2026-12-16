@@ -57,7 +57,7 @@ constant Hosting = TypeEntry("Strict/Runtime/Hosted", List(MemberEntry), List(Me
 constant Written = MethodEntry(StepFacts.Timed, instructions = StepFacts.Timed.instructions.Slice(0, 4) + StepFacts.Effects + Writing.method.instructions + StepFacts.Timed.instructions.Slice(5, 2))
 constant Setting = EmitFunction(Doubling.function, method = MethodEntry(Checking, instructions = List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7))))
 constant Gate = TypeEntry("Strict/Runtime/Foreign", List(MemberEntry), List(MethodEntry) + MethodEntry(Writing.method, Name = "Called"))
-constant processReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected")
+constant processReads = ("from", "Elapsed", "Id", "MemoryUsed", "OperatingSystem", "Find", "Current", "FilesRead", "Expired", "Entered", "Left", "IsRedirected", "Variable")
 constant Key = "pure|"
 constant Pooled = "pooled|"
 constant pooledHost = EmitFunction(Doubling.function, safeCalls = Dictionary((Pooled + "Hosted_Result_0", 1)))
@@ -212,6 +212,7 @@ AreLocal(callees List(EmitFunction)) Boolean
 IsExternalSafe(kind Text, method Text) Boolean
 	Doubling.IsExternalSafe(file, "ReadLines") and Doubling.IsExternalSafe(testBudget, "Entered")
 	Doubling.IsExternalSafe(file, "from") and Doubling.IsExternalSafe("Number", "Random") is false
+	Purity(Doubling.function, 2, true).IsExternalSafe("Process", "Variable")
 	Purity(Doubling.function, 2, true).IsExternalSafe(file, "ReadLines")
 	Purity(Doubling.function, 2, true).IsExternalSafe(file, "Write") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Socket", "Connect") is false

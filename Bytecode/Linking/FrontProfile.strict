@@ -6,12 +6,14 @@ constant prePath = "obj/output/Pre"
 constant preSource = "./obj/output/PreSelf.strict"
 constant preLines = ("has item PreSelf", "Self PreSelf", "\titem")
 constant filesText = " files)"
-Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry), host = FileCompiler) TypeEntry
+Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry), host = FileCompiler, ready = BinaryLinks.Unknown) TypeEntry
 	FrontProfile.Entry(Running, false, true).Name is "A"
 	FrontProfile.Entry(Running, true, true).methods.Length is 2
 	constant cachedRun = TypeEntry("Strict/A", List(MemberEntry) + MemberEntry.SevenMember, Running.Entry.methods)
 	constant seeded = MethodGroups.Prepare(FileCompiler(Known = Dictionary(("Strict/A:Run", cachedRun))), List(Text), ".")
 	FrontProfile.Entry(Running, true, true, host = seeded).members is cachedRun.members
+	if ready.Name is not ""
+		return ready
 	started = Process.Elapsed
 	canCache = withTests and host.isOptimizing and Linker.IsChecking is false and main.fullName is in host.Covered
 	cached = canCache then host.Known(host.Covered(main.fullName).Last) else BinaryLinks.Unknown

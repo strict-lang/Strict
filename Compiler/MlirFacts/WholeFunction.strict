@@ -80,6 +80,8 @@ IsWhole Boolean
 	Remaining.IsWhole
 	sevenths.IsWhole
 	WholeFunction(WholeText.Sample.function).IsWhole
+	constant runnerRow = MethodEntry(Row.function.method, Name = TestCodegen.Runner)
+	WholeFunction(EmitFunction(Row.function, method = runnerRow)).IsWhole is false
 	IsCallable(0) and WholeTypes(function).IsExact
 IsCallable(depth Number) Boolean
 	Row.IsCallable(0)
@@ -88,7 +90,8 @@ IsCallable(depth Number) Boolean
 	isReturned = returned is in (strictNumber, "Strict/Boolean") or KindShapes(function).IsPacked(returned)
 	instructions = function.method.instructions
 	isEnded = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
-	if depth > 3 or isReturned is false or isEnded is false or HasWholeParameters is false
+	isRunner = function.method.Name is TestCodegen.Runner
+	if depth > 3 or isRunner or isReturned is false or isEnded is false or HasWholeParameters is false
 		return false
 	for function.method.instructions
 		if IsAllowed(index, depth) is false

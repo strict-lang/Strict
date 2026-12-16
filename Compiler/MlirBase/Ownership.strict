@@ -79,6 +79,16 @@ constant branchedReread = EmitFunction(
 )
 constant listResult = "listResult"
 constant listPrefix = "List("
+constant runnerFn = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		TestCodegen.Runner,
+		List(MemberEntry),
+		"None",
+		Built.Slice(0, 2) + InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 0, ErrorCodegen.Tested)
+	)
+)
 IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(Growing).IsOwned("seen")
 	Ownership(Shared).IsOwned("seen") is false
@@ -89,7 +99,8 @@ IsOwned(name Text, depth = 0, seed = "") Boolean
 	Ownership(OwnedSlot.Rewriting.function).IsSafeRead(3, "moved")
 	Ownership(MemberSlot.Moved.function).IsSafeRead(2, "entity")
 	Ownership(OwnedSlot.Owner.function).IsOwned("listResult0") is false
-	isItem = name.IndexOf("(") > 0
+	Ownership(runnerFn).IsOwned(ErrorCodegen.Tested) is false
+	isItem = name.IndexOf("(") > 0 or function.method.Name is TestCodegen.Runner and name is ErrorCodegen.Tested
 	isTemporary = isItem or name is in Temporaries or name.StartsWith(listResult) or name.StartsWith("conditional")
 	isOuter = name is in function.Parameters or name is in Traits(function.types).StoredNames(function.type)
 	isTemporary is false and isOuter is false and IsReference(name) and IsContained(name, depth, seed)

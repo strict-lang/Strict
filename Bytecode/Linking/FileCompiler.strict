@@ -9,6 +9,7 @@ has Packages = Dictionary(Text, Text)
 has Groups = Dictionary(Text, Text)
 has Known = Dictionary(Text, TypeEntry)
 has Covered = Dictionary(Text, Texts)
+has Inferred = TypeInference.NoInference
 constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
@@ -29,6 +30,7 @@ constant Tips = " is not in this folder (or in a GitHub repository linked in REA
 constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
 constant noTexts = List(Text)
+constant fastHost = FileCompiler(isSaving = false, isChecked = true)
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry)
 	started = Process.Elapsed
 	files = known.Length > 0 then known else SourceFiles(root).Of(Normalize(path))
@@ -44,7 +46,8 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 		if LinkCache(root).Save(checked, linked.Known(knownTypes), List(Text) + path, 0) > 0
 			return linked.entries
 	linked.entries
-Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound
+Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text), ready = BinaryLinks.Unknown) LinkRound
+	fastHost.Build(Logging.First, ".", Logging, InferenceDisk.Logged, ready = Logged.Last).entries.First is Logged.Last
 	source = Normalize(path)
 	chosen = InferenceOrder.AreUnique(files, inference) then files else InferenceDisk(root).ChosenFiles(source, files)
 	current = InferenceOrder(root).Load(chosen, files, inference, stamped)
@@ -57,7 +60,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	if isParsed is false or isChecked is false and IsResolved(source, current, chosen) is false
 		return Unlinked
 	main = MethodGroups.BuildMain(value, source, root, current, chosen)
-	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value)
+	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready)
 	linker = Linker(root, main, known, sourced, covered = Covered, packages = MethodGroups.SelectGroups(value, chosen))
 	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
 	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)

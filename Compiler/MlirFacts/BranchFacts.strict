@@ -1,6 +1,17 @@
 has function EmitFunction
 has position Number
 constant Copy = BranchFacts(KernelSamples.Copying, 0)
+constant jumpZero = InstructionEntry.Jump(InstructionType.JumpEnd, 0)
+constant repeated = EmitFunction(
+	List(TypeEntry),
+	EmitFunction.Shape,
+	MethodEntry(
+		"Run",
+		List(MemberEntry),
+		"None",
+		(jumpZero, InstructionEntry.Jump(InstructionType.JumpToIdIfFalse, 0), InstructionEntry.Return(0), jumpZero)
+	)
+)
 constant bbText = "^bb"
 Branch(entry InstructionEntry) Texts
 	Copy.Branch(InstructionEntry.Return(0)).First is Copy.function.Unsupport("instruction kind " + InstructionType.Return)
@@ -10,7 +21,7 @@ Branch(entry InstructionEntry) Texts
 		return List(Text)
 	if entry.kind is not in (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue)
 		return List(Text) + function.Unsupport("instruction kind " + entry.kind)
-	target = bbText + JumpEnd(PayloadDecoder(entry).SevenBit(0))
+	target = bbText + JumpEnd(JumpId(entry))
 	next = bbText + (position + 1)
 	branches = entry.kind is InstructionType.JumpToIdIfTrue then target + ", " + next else next + ", " + target
 	flag = Temps(position).Temp("")
@@ -19,7 +30,22 @@ JumpEnd(id Number) Number
 	Copy.JumpEnd(5) is 3
 	BranchFacts(Statements.Loading.function, 0).JumpEnd(1) is 3
 	BranchFacts(Statements.Loading.function, 0).JumpEnd(0) is 2
-	for function.method.instructions
-		if value.kind is InstructionType.JumpEnd and PayloadDecoder(value).SevenBit(0) is id
-			return index
-	function.method.instructions.Length
+	BranchFacts(repeated, 1).JumpEnd(0) is 3
+	steps = function.method.instructions
+	for Range(position + 1, steps.Length)
+		if steps(value).kind is InstructionType.JumpEnd and JumpId(steps(value)) is id
+			return value
+	for Range(0, (position + 1).Minimum(steps.Length))
+		if steps(value).kind is InstructionType.JumpEnd and JumpId(steps(value)) is id
+			return value
+	steps.Length
+JumpId(entry InstructionEntry, at = 0) Number
+	BranchFacts.JumpId(InstructionEntry.Jump(InstructionType.JumpEnd, 7)) is 7
+	BranchFacts.JumpId(InstructionEntry.Jump(InstructionType.JumpEnd, 300)) is 300
+	BranchFacts.JumpId(InstructionEntry.Jump(InstructionType.JumpEnd, 20000)) is 20000
+	base = ByteEncoder.SevenBitBase
+	first = entry.payload(at)
+	if first < base
+		return first
+	second = entry.payload(at + 1)
+	second < base then first - base + second * base else PayloadDecoder(entry).SevenBit(at)

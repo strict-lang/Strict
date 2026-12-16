@@ -11,6 +11,15 @@ constant Other = TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry))
 constant Greeting = List(TypeEntry) + TypeEntry.HelloLogger
 constant NoSources = BinarySources(List(Text))
 constant NoTypes = Dictionary(Text, TypeEntry)
+constant readyHost = MethodGroups.Prepare(FileCompiler(isSaving = false, isChecked = true), FileCompiler.Logging, ".")
+constant prelinked = NativeFolder("**").LinkTypes(
+	"./Logger.strict",
+	".",
+	FileCompiler.Logging,
+	InferenceDisk.Logged,
+	prepared = readyHost,
+	ready = Greeting.First
+)
 Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text)) EmitModule native
 	NativeFolder.Module("Examples/HelloLogger.strict", ".", false, true).entryName is "Run"
 	NativeFolder.Module("Examples/NativeAdd", ".", false, false).types.First.Name.EndsWith("Adder")
@@ -115,26 +124,29 @@ Rounds(paths Texts, root Text, src BinarySources, inference TypeInference) List(
 	load = stamped.Length > 0 and shared.Length is 0
 	initial = load then LinkCache(root).At(src.sources, src.stamps, NoTypes, false) else shared
 	base = FileCompiler(false, selection, isSaving = false, isChecked = isChecked, Known = initial)
-	mutable compiler = stamped.Length > 0 then MethodGroups.Prepare(base, src.sources, root) else base
+	mutable compiler = stamped.Length > 0 then MethodGroups.Prepare(base, src.sources, root, inference) else base
+	entries = InferenceOrder(root).MainEntries(compiler, paths, src.sources)
 	mutable rounds = List(Mutable(LinkRound))
 	for paths
-		linked = LinkTypes(value, root, src.sources, inference, compiler.Known, stamped, compiler)
+		linked = LinkTypes(value, root, src.sources, inference, compiler.Known, stamped, compiler, entries(index))
 		if linked.entries.Length is 0
 			return rounds
 		rounds.Add(linked)
 		compiler = MethodGroups.Advance(compiler, linked)
 	rounds
-LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), prepared = FileCompiler) LinkRound
+LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), prepared = FileCompiler, ready = BinaryLinks.Unknown) LinkRound
 	logger.Capture(true) is ""
 	NativeFolder.LinkTypes("Missing.strict", ".", List(Text), ResolveCheck.Counting).entries.Length is 0
 	logger.Capture(false).IndexOf("FileNotFound: Missing.strict") >= 0
+	prelinked.entries.First is Greeting.First
 	if File(path).Exists is false
 		logger.Log("FileNotFound: " + path)
 		return FileCompiler.Unlinked
 	if selection is "" and Execute.Stale(List(Text) + path).Length is 0
 		return FileCompiler.Unlinked.With(Execute.Load(path, root))
 	base = FileCompiler(false, selection, isSaving = false, isChecked = isChecked)
-	linked = (prepared.Names.Length > 0 then prepared else base).Build(path, root, files, inference, true, known, stamped)
+	chosen = prepared.Names.Length > 0 then prepared else base
+	linked = chosen.Build(path, root, files, inference, true, known, stamped, ready = ready)
 	if linked.entries.Length is 0
 		logger.Log("CompilationFailed: " + path)
 	linked

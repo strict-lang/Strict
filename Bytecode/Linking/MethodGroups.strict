@@ -111,16 +111,17 @@ LookupPackage(packages Dictionary(Text, Text), element Text, package Text) Text
 		return packages(scoped)
 	any = colon + element
 	any is in packages then packages(any) else strictPrefix + element
-Prepare(host FileCompiler, files Texts, root Text) FileCompiler
+Prepare(host FileCompiler, files Texts, root Text, inferred = TypeInference.NoInference) FileCompiler
 	preparedLogging.Names.First is "Strict/Logger"
 	preparedLogging.Packages("Logger") is "Strict/Logger"
 	preparedLogging.Groups(":Logger") is "Strict/Logger"
 	constant rootedHost = FileCompiler(Known = LinkRound.Rooted)
 	MethodGroups.Prepare(rootedHost, FileCompiler.Logging, ".").Covered("Strict/Logger") is ("Strict/Logger:")
+	MethodGroups.Prepare(FileCompiler, FileCompiler.Logging, ".", InferenceDisk.Logged).Inferred is InferenceDisk.Logged
 	names = FileCompiler.FullNames(files, root)
 	headers = MethodHeaders.Packages(names)
 	covered = host.Known.Length > 0 then LinkFresh.CoveredByType(host.Known) else host.Covered
-	FileCompiler(host, Names = names, Packages = headers, Groups = Packages(names), Covered = covered)
+	FileCompiler(host, Names = names, Packages = headers, Groups = Packages(names), Covered = covered, Inferred = inferred)
 ExtendCovered(prior Dictionary(Text, Texts), signatures Texts) Dictionary(Text, Texts)
 	MethodGroups.ExtendCovered(Dictionary(Text, Texts), List(Text) + "Strict/B:Go")("Strict/B") is ("Strict/B:Go")
 	constant seeded = Dictionary(("Strict/B", List(Text) + "Strict/B:Go"))

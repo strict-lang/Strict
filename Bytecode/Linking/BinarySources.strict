@@ -19,16 +19,13 @@ Stamped(known = Dictionary(Text, Number)) BinarySources
 	BinarySources(List(Text) + "./Missing.strict").Stamped.stamps is (0)
 	BinarySources(List(Text) + "./Any.strict").Stamped.stamps.First is Stamp("./Any.strict")
 	BinarySources(List(Text) + "./Any.strict").Stamped(Dictionary(("./Any.strict", 5))).stamps is (5)
+	BinarySources(List(Text) + "./README.md").Stamped.stamps.First > 0 and Memo.Has("./README.md", stampProject)
 	root = TypeSource.Root
 	prefix = root is "." then "" else root.Lower + "/"
 	mutable marks = List(Mutable(Number))
-	mutable modifieds = List(Mutable(Number))
 	for sources
-		isKnown = value is in known
-		modified = isKnown then 0 else File(value).Modified
-		marks.Add(isKnown then known(value) else Stamp(value, prefix, modified))
-		modifieds.Add((modified * 1000).Floor)
-	BinarySources(sources, marks, times = modifieds)
+		marks.Add(value is in known then known(value) else Stamp(value, prefix))
+	BinarySources(sources, marks)
 Read(known Dictionary(Text, Number)) Numbers
 	BinarySources(List(Text) + "./Missing.strict").Read(Dictionary(Text, Number)) is (0)
 	Stamped(known).stamps

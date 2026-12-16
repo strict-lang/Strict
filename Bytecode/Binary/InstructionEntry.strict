@@ -14,15 +14,20 @@ Names(names EntryNames) EntryNames
 Integers(names EntryNames) Numbers
 	InstructionEntry.Print("b").Integers(EntryNames("a", "b")) is (45, 1, 1, 2, 1, 0)
 	ReturnLined.Integers(EntryNames("a")) is (160, 0, 1, 6, 7)
-	mutable integers = List(Mutable(Number))
-	integers.Add(line > 0 then kind + InstructionType.IncludesSourceLine else kind)
+	Encode(names.Positions)
+Encode(positions Dictionary(Text, Number), isSized = false) Numbers
+	InstructionEntry.Print("b").Encode(EntryNames("a", "b").Positions, true) is (6, 45, 1, 1, 2, 1, 0)
+	ReturnLined.Encode(EntryNames("a").Positions) is (160, 0, 1, 6, 7)
+	hasLine = line > 0
+	header = isSized then List(Number) + (3 + texts.Length + payload.Length + (hasLine then 1 else 0)) else List(Number)
+	mutable integers = List(Mutable(Number)) + header + (hasLine then kind + InstructionType.IncludesSourceLine else kind)
 	integers.Add(texts.Length)
 	for texts
-		integers.Add(names.Index(value))
+		integers.Add(positions(value))
 	integers.Add(payload.Length)
 	for payload
 		integers.Add(value < 0 then -2 * value - 1 else 2 * value)
-	line > 0 then integers + line else integers
+	hasLine then integers + line else integers
 Print(text Text) InstructionEntry
 	InstructionEntry.Print("b").payload is (-1, 0)
 	InstructionEntry(InstructionType.Print, text, (-1, 0))

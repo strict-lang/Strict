@@ -40,23 +40,25 @@ constant strictNumber = "Strict/Number"
 constant mutableText = "Mutable("
 Names EntryNames
 	HelloLogger.Names.names is ("HelloLogger", "logger", "Strict/Logger", "Run", TypeName.None, "Hi")
-	mutable result = EntryNames.Empty.With(Name)
-	for members
-		result = value.Names(result)
-	for methods
-		result = value.Names(result)
-	result
+	EntryNames.Of(RawNames)
+RawNames Texts
+	HelloLogger.RawNames is ("HelloLogger", "logger", "Strict/Logger", "Run", TypeName.None, "Hi")
+	mutable raw = List(Mutable(Text)) + Name
+	for member, item in members, member.RawNames
+		raw.Add(item)
+	for method, item in methods, method.RawNames
+		raw.Add(item)
+	raw
 Bytes Numbers
 	HelloLogger.Bytes.Length is 74
 	names = Names
-	mutable integers = names.Integers + names.Index(Name) + members.Length
-	for members
-		member = value.Integers(names)
-		integers = integers + member.Length + member
-	integers = integers + methods.Length
-	for methods
-		method = value.Integers(names)
-		integers = integers + method.Length + method
+	positions = names.Positions
+	mutable integers = List(Mutable(Number)) + names.Integers + positions(Name) + members.Length
+	for member, item in members, member.Encode(positions, true)
+		integers.Add(item)
+	integers.Add(methods.Length)
+	for method, item in methods, method.Encode(positions, true)
+		integers.Add(item)
 	ByteEncoder.Empty.SevenBits(integers).bytes
 Chosen(name Text, count Number, returnType Text, names Texts) Number
 	HelloLogger.Chosen("Run", 0, TypeName.None, List(Text)) is 0

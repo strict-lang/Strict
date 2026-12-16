@@ -57,18 +57,29 @@ Names(names EntryNames) EntryNames
 	for instructions
 		result = value.Names(result)
 	result
+RawNames Texts
+	HelloRun.RawNames is ("Run", "None", "Hi")
+	Logged.RawNames is ("Add", "logger", "Strict/Logger", "Strict/Number")
+	mutable raw = List(Mutable(Text)) + Name
+	for parameter, item in parameters, parameter.RawNames
+		raw.Add(item)
+	raw.Add(declaredType)
+	for step, item in instructions, step.texts
+		raw.Add(item)
+	raw
+Encode(positions Dictionary(Text, Number), isSized = false) Numbers
+	Logged.Encode(EntryNames("Add", "Strict/Number", "logger", "Strict/Logger").Positions, true).First is 9
+	mutable integers = List(Mutable(Number)) + positions(Name) + positions(declaredType) + parameters.Length
+	for parameter, item in parameters, parameter.Encode(positions, true)
+		integers.Add(item)
+	integers.Add(instructions.Length)
+	for step, item in instructions, step.Encode(positions, true)
+		integers.Add(item)
+	isSized then List(Number) + integers.Length + integers else integers
 Integers(names EntryNames) Numbers
 	Logged.Integers(EntryNames("Add", "Strict/Number", "logger", "Strict/Logger")) is (0, 1, 1, 4, 2, 3, 0, 0, 0)
 	HelloRun.Integers(EntryNames("Run", "None", "Hi")) is (0, 1, 0, 2, 7, 173, 1, 2, 2, 1, 0, 3, 4, 32, 0, 1, 0)
-	mutable integers = List(Number) + names.Index(Name) + names.Index(declaredType) + parameters.Length
-	for parameters
-		member = value.Integers(names)
-		integers = integers + member.Length + member
-	integers = integers + instructions.Length
-	for instructions
-		instruction = value.Integers(names)
-		integers = integers + instruction.Length + instruction
-	integers
+	Encode(names.Positions)
 IsInitializer(members List(MemberEntry)) Boolean
 	Initializing.IsInitializer(List(MemberEntry) + MemberEntry.LoggerMember)
 	GoRun.IsInitializer(List(MemberEntry) + MemberEntry.LoggerMember) is false

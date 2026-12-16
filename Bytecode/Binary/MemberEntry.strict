@@ -24,15 +24,26 @@ Names(names EntryNames) EntryNames
 	for initial
 		result = value.Names(result)
 	result
+RawNames Texts
+	LoggerMember.RawNames is ("logger", "Strict/Logger")
+	SevenMember.RawNames is ("a", "b")
+	if initial.Length is 0
+		return (Name, typeName)
+	mutable raw = List(Mutable(Text)) + Name + typeName
+	for step, item in initial, step.texts
+		raw.Add(item)
+	raw
+Encode(positions Dictionary(Text, Number), isSized = false) Numbers
+	LoggerMember.Encode(EntryNames("logger", "Strict/Logger").Positions, true) is (4, 0, 1, 0, 0)
+	flag = (IsConstant then 1 else 0) + Bits * 2 + Count * Byte.Values
+	mutable integers = List(Mutable(Number)) + positions(Name) + positions(typeName) + flag + initial.Length
+	for step, item in initial, step.Encode(positions, true)
+		integers.Add(item)
+	isSized then List(Number) + integers.Length + integers else integers
 Integers(names EntryNames) Numbers
 	LoggerMember.Integers(EntryNames("logger", "Strict/Logger")) is (0, 1, 0, 0)
 	SevenMember.Integers(EntryNames("a", "b")) is (0, 1, 1, 1, 6, 4, 0, 3, 2, 14, 0)
 	MemberEntry("a", "b", List(InstructionEntry), false, 32).Integers(EntryNames("a", "b")) is (0, 1, 64, 0)
 	MemberEntry("a", "b", List(InstructionEntry), false, 32, 3).Integers(EntryNames("a", "b")) is (0, 1, 832, 0)
 	MemberEntry("a", "b", List(InstructionEntry), false, 64).Integers(EntryNames("a", "b")) is (0, 1, 128, 0)
-	flag = (IsConstant then 1 else 0) + Bits * 2 + Count * Byte.Values
-	mutable integers = List(Number) + names.Index(Name) + names.Index(typeName) + flag + initial.Length
-	for initial
-		instruction = value.Integers(names)
-		integers = integers + instruction.Length + instruction
-	integers
+	Encode(names.Positions)
