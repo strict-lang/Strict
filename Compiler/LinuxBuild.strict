@@ -2,6 +2,7 @@ has tools Toolchain
 constant Missing = LinuxBuild(Toolchain.OnWindows)
 constant Target = " --target=x86_64-unknown-linux-gnu"
 constant Sections = " -mllvm -function-sections -mllvm -data-sections"
+constant ltoPrefix = "-r -m elf_x86_64 --lto-O3 --thinlto-jobs=" + ServerFamily.Threads + " -mllvm -mcpu="
 constant linuxExtension = ".linux"
 Build(base Text) Text
 	Missing.Build("obj/output/missing").StartsWith("mlir-opt failed")
@@ -17,12 +18,10 @@ Build(base Text) Text
 	NativeSources(tools.natives).LinuxLink(base, BuildOutput.ReleasePath(base, "Linux"), tools.root)
 Relocatable(base Text) Text
 	Missing.Relocatable("a").EndsWith(" -o \"a.o\"")
-	Missing.Relocatable("a").StartsWith("-r -m elf_x86_64 --lto-O3 --thinlto-jobs=all -mllvm -mcpu=native" + Sections)
+	Missing.Relocatable("a").StartsWith(ltoPrefix + "native" + Sections)
 	Missing.Relocatable("a").IndexOf(" --thinlto-cache-dir=\"a.lto\" --thinlto-cache-policy=prune_interval=0s") > 0
-	policy = " --thinlto-cache-policy=" + Toolchain.LtoCachePolicy
-	cache = " --thinlto-cache-dir=" + tools.Quote(base + ".lto") + policy
-	options = "-r -m elf_x86_64 --lto-O3 --thinlto-jobs=all -mllvm -mcpu=" + tools.cpu + Sections + cache
-	options + tools.PartObjects(base) + " -o " + tools.Quote(base + ".o")
+	cache = " --thinlto-cache-dir=" + tools.Quote(base + ".lto") + " --thinlto-cache-policy=" + Toolchain.LtoCachePolicy
+	ltoPrefix + tools.cpu + Sections + cache + tools.PartObjects(base) + " -o " + tools.Quote(base + ".o")
 WslPath(path Text) Text
 	LinuxBuild.WslPath("C:/code/A") is "/mnt/c/code/A"
 	LinuxBuild.WslPath("D:\\B\\c") is "/mnt/d/B/c"

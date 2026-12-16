@@ -44,6 +44,35 @@ static int drop_argument(const char *arg)
 		|| begins(arg, "--gcc-toolchain=");
 }
 
+static char *lto_jobs(const char *jobs)
+{
+	const char *env = strcmp(jobs, "all") == 0 ? getenv("STRICT_THREADS") : NULL;
+	if (env && *env && atoi(env) > 0)
+		return joined("-Wl,--thinlto-jobs=", env);
+	return joined("-Wl,--thinlto-jobs=", jobs);
+}
+
+static char *lto_dir(const char *prefix, const char *dir)
+{
+	const char *stage = strstr(dir, "/Strict.stage");
+	if (stage && strstr(stage, ".linux") == NULL) {
+		size_t keep = (size_t)(stage - dir) + strlen("/Strict");
+		size_t total = strlen(prefix) + keep + strlen(".lto") + 1;
+		char *text = malloc(total);
+		if (text)
+			snprintf(text, total, "%s%.*s.lto", prefix, (int)keep, dir);
+		return text;
+	}
+	return joined(prefix, dir);
+}
+
+static char *lto_policy(const char *prefix, const char *policy)
+{
+	if (strcmp(policy, "prune_interval=0s:cache_size_bytes=64m") == 0)
+		return joined(prefix, "prune_interval=0s:cache_size_bytes=256m");
+	return joined(prefix, policy);
+}
+
 static char *rewritten(const char *arg, int *drop)
 {
 	*drop = 0;
@@ -55,16 +84,22 @@ static char *rewritten(const char *arg, int *drop)
 		return strdup("-Wl,--no-insert-timestamp");
 	if (begins(arg, "-Wl,/STACK:"))
 		return joined("-Wl,--stack,", arg + strlen("-Wl,/STACK:"));
-	if (strcmp(arg, "-Wl,/opt:lldltojobs=all") == 0)
-		return strdup("-Wl,--thinlto-jobs=all");
+	if (begins(arg, "-Wl,/opt:lldltojobs="))
+		return lto_jobs(arg + strlen("-Wl,/opt:lldltojobs="));
+	if (begins(arg, "-Wl,--thinlto-jobs="))
+		return lto_jobs(arg + strlen("-Wl,--thinlto-jobs="));
 	if (begins(arg, "-Wl,/mllvm:"))
 		return joined("-Wl,-mllvm=", arg + strlen("-Wl,/mllvm:"));
 	if (begins(arg, "-Wl,/lldltocachepolicy:"))
-		return joined("-Wl,--thinlto-cache-policy=", arg + strlen("-Wl,/lldltocachepolicy:"));
+		return lto_policy("-Wl,--thinlto-cache-policy=", arg + strlen("-Wl,/lldltocachepolicy:"));
+	if (begins(arg, "-Wl,--thinlto-cache-policy="))
+		return lto_policy("-Wl,--thinlto-cache-policy=", arg + strlen("-Wl,--thinlto-cache-policy="));
 	if (begins(arg, "-Wl,/lldltocache:"))
-		return joined("-Wl,--thinlto-cache-dir=", arg + strlen("-Wl,/lldltocache:"));
+		return lto_dir("-Wl,--thinlto-cache-dir=", arg + strlen("-Wl,/lldltocache:"));
 	if (begins(arg, "/lldltocache:"))
-		return joined("--thinlto-cache-dir=", arg + strlen("/lldltocache:"));
+		return lto_dir("--thinlto-cache-dir=", arg + strlen("/lldltocache:"));
+	if (begins(arg, "--thinlto-cache-dir="))
+		return lto_dir("--thinlto-cache-dir=", arg + strlen("--thinlto-cache-dir="));
 	return strdup(arg);
 }
 
@@ -216,11 +251,15 @@ static char *prepared(const char *arg)
 
 int main(int argc, char **argv)
 {
-	char **out = malloc((size_t)(argc + 8) * sizeof(char *));
+	char **out = malloc((size_t)(argc + 10) * sizeof(char *));
 	int count = 0;
 	int index;
 	int has_target = 0;
 	int has_static = 0;
+	int is_compile = 0;
+	int is_thin = 0;
+	int is_stage = 0;
+	int has_import = 0;
 	if (!out)
 		return 127;
 	out[count++] = REAL;
@@ -239,8 +278,18 @@ int main(int argc, char **argv)
 			has_target = 1;
 		if (strcmp(arg, "-static-libgcc") == 0)
 			has_static = 1;
+		if (strcmp(arg, "-c") == 0)
+			is_compile = 1;
+		if (strcmp(arg, "-flto=thin") == 0)
+			is_thin = 1;
+		if (strstr(arg, "strict.stage") != NULL)
+			is_stage = 1;
+		if (strstr(arg, "import-instr-limit=") != NULL)
+			has_import = 1;
 		out[count++] = arg;
 	}
+	if (!is_compile && is_thin && is_stage && !has_import)
+		out[count++] = "-Wl,-mllvm=-import-instr-limit=25";
 	if (!has_target) {
 		memmove(out + 3, out + 1, (size_t)(count - 1) * sizeof(char *));
 		out[1] = "--target=x86_64-w64-windows-gnu";

@@ -14,7 +14,7 @@ constant msvcLink = " -Wl,-Brepro -Wl,/STACK:67108864"
 constant GnuTarget = " --target=x86_64-w64-windows-gnu --sysroot=C:/msys64/ucrt64"
 constant gnuLink = " -Wl,--no-insert-timestamp -Wl,--stack,67108864 -static-libgcc -Wl,-Bstatic -lpthread -Wl,-Bdynamic"
 constant gnuDirect = " -fuse-ld=lld"
-constant gnuThin = " -x none -flto=thin -Wl,--thinlto-jobs=all -Wl,-mllvm=-mcpu=native"
+constant gnuThin = " -x none -flto=thin -Wl,--thinlto-jobs=" + ServerFamily.Threads + " -Wl,-mllvm=-mcpu=native"
 constant GnuNoImports = " -Wl,-mllvm=-import-instr-limit=0"
 constant GnuEdited = " -Wl,-mllvm=-import-instr-limit=25"
 constant gnuCache = "--thinlto-cache-dir="
@@ -99,3 +99,10 @@ WithoutLinkerOptions(text Text) Text
 		if value.StartsWith("  llvm.linker_options") is false
 			kept.Add(value)
 	Text.Combine(kept, "\n")
+LtoBase(base Text) Text
+	WindowsLink.LtoBase("./Compiler/obj/Strict.stageseed") is "./Compiler/obj/Strict"
+	WindowsLink.LtoBase("./Compiler/obj/Strict.stage2") is "./Compiler/obj/Strict"
+	WindowsLink.LtoBase("./Compiler/obj/Strict") is "./Compiler/obj/Strict"
+	WindowsLink.LtoBase("a/obj/Sum.stage2") is "a/obj/Sum.stage2"
+	at = base.LastIndexOf("/Strict.stage")
+	at >= 0 then base.Substring(0, at) + "/Strict" else base

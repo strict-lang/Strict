@@ -146,10 +146,13 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	tuned = Toolchain(tools, cpu = isReleased then "x86-64-v3" else "native", isReleased = isReleased, isEdited = isEdited)
 	if IsUnchanged(base, mlir, tuned)
 		return builtText + tuned.Executable(base) + ", unchanged"
+	reused = isAndroid or isIOS or tuned.isWeb then "" else LinkStamp(base, tuned).SeedExecutable(mlir)
 	LinkStamp(base, tuned).Record(mlir)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
-	isAndroid then AndroidBuild(tuned).Link(base) else Link(base, tuned)
+	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(base, tuned, reused)
+	LinkStamp(base, tuned).CleanSeed
+	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)
 	result = ToolRunner(executable).Clean(Process.RunTool(executable, ""))
@@ -160,13 +163,13 @@ RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 		File(executable).Delete
 		File(base + mlirExtension).Delete
 	result.exitCode
-Link(base Text, tools Toolchain) Text slow
+Link(base Text, tools Toolchain, reused = "") Text slow
 	NativeBuild.Link("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	executable = tools.Executable(base)
 	isSwapped = Platform.Current is Platform.Windows and tools.isWeb is false and File(executable).Exists
 	stage = Intermediates.Stage(Process.Variable(strictStage))
 	target = Intermediates.Target(executable, isSwapped, stage)
-	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target)
+	built = tools.isWeb then WebBuild(tools).Link(base, target) else tools.Build(base, target, reused)
 	isReplaced = stage is "" and isSwapped and built.StartsWith(builtText)
 	problem = isReplaced then LinkSweep(executable).Finish(Intermediates.Replace(executable, target, isFull)) else ""
 	kept = File(target).Exists then ", the new build is " + target else ""

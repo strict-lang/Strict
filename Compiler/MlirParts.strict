@@ -207,6 +207,7 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 Lower(base Text, tools Toolchain) Text slow
 	Sample.Lower("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	parted = PartCache.Prefix(base, tools.cpu)
+	LinkStamp(base, tools).AdoptParts(parted)
 	changed = Change(parted, MlirSplit.Single + tools.Bitcode(""), tools.root, PartCache(tools.root).Stamp(tools))
 	File(base + ".ll").Delete
 	shim = Lowering(tools)
@@ -227,7 +228,7 @@ RunTool(tool Text, arguments Texts, tools Toolchain) Text slow
 	Sample.RunTool("noSuchStrictTool", List(Text), Toolchain.OnWindows) is ""
 	if arguments.Length is 0
 		return ""
-	for ToolRunner(tools.Locate(tool)).ExecuteAll(arguments, tool)
+	for ToolRunner(tools.Locate(tool)).ExecuteAll(arguments, tool, ToolRunner.PartBytes)
 		if value.HasFailed
 			return tool + " failed: " + value.error
 	""

@@ -1,6 +1,6 @@
 # Performance
 Tasks only, one line each: what to do next and why. Measurements go into [benchmarks.md](benchmarks.md).
-- Bootstrap build repeats full emission, lowering, and ThinLTO linking in Stage B after Stage A; reuse Stage A MLIR/objects or skip Stage B when sources match, and cut lld link time.
+- Bootstrap Stage A frontend (49 s on 12-core laptop): cut cold 720-type linking and name validation, and refresh Bootstrap.mlir at release so Stage A uses logical-core parts.
 - Hybrid CPUs: measure P-cores only against all logical cores, and schedule heavier MLIR/clang parts on P-cores with lighter parts on E-cores; keep whichever builds faster on laptops.
 - Cold folder check (`check Compiler`): share decoded inference across worker chunks and cache `Mlir*` link passes so cold chunks stop reloading `.inference` and relinking from scratch.
 - `test Compiler native`: cut 33-worker `$Tests` codegen/linking, 10,800-function fresh MLIR body emission, and subprocess-spawning unit tests inside `Tests.test.exe`.

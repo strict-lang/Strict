@@ -27,12 +27,14 @@ IsDirect(resident Resident, request Text, arguments Texts) Boolean
 	Here.IsDirect(Resident("."), Resident.Request(Directory.Current, List(Text) + "build"), List(Text) + "build")
 	Here.IsDirect(Resident("."), Resident.Request("obj/output", ("build", "a.strict")), ("build", "a.strict")) is false
 	ServerFamily.IsDirectBuild(arguments) or IsSelfBuild(arguments, resident.Folder(request))
-IsUpToDate(arguments Texts) Boolean slow
+IsUpToDate(arguments Texts, stage = "\t") Boolean slow
 	Here.IsUpToDate(("build", "full")) is false
 	Here.IsUpToDate(("build", "Examples/Sum.strict")) is false
+	Here.IsUpToDate(List(Text) + "build", "1") is false
 	elsewhere.IsUpToDate(List(Text) + "build") is false
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
-	isInstalled = HoldCheck(build.root).IsInstalled(build.executable)
+	active = Intermediates.Stage(stage is "\t" then Process.Variable("STRICT_STAGE") else stage)
+	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
 	isInstalled and IsSelfBuild(arguments) and "full" is not in arguments and build.IsUnchanged(".")
 IsSeedNeeded(arguments Texts, seedTime = -1, folder = "") Boolean
 	seedReady and SelfTarget(SelfBuild(seedDir, "strict.exe")).IsSeedNeeded(("build", "Strict.strict"), seedFresh, seedAbs)

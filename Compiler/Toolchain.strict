@@ -14,8 +14,8 @@ constant Optimized = " -march=native -Wno-override-module -O3"
 constant Optimization = " -O3"
 constant Parts = ToolRunner.Parts
 constant Direct = " -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib"
-constant LtoCachePolicy = "prune_interval=0s:cache_size_bytes=64m"
-constant Thin = " -x none -flto=thin -Wl,/opt:lldltojobs=all -Wl,/mllvm:-mcpu=native" + Direct
+constant LtoCachePolicy = "prune_interval=0s:cache_size_bytes=256m"
+constant Thin = " -x none -flto=thin -Wl,/opt:lldltojobs=" + ServerFamily.Threads + " -Wl,/mllvm:-mcpu=native" + Direct
 constant noImports = " -Wl,/mllvm:-import-instr-limit=0"
 constant Edited = " -Wl,/mllvm:-import-instr-limit=25"
 constant OnWindows = Toolchain(Platform.Windows, "C:/s")
@@ -31,6 +31,7 @@ constant emcc = "emcc"
 constant binText = "/bin/"
 constant toolsText = "/Tools/"
 constant testExtension = ".test"
+constant builtText = "Built "
 Locate(name Text, isCached = true) Text
 	OnWindows.Locate("noSuchStrictTool") is ""
 	Toolchain(Platform.Windows, ".").Locate(clang) is Toolchain(Platform.Windows, ".").Locate(clang, false)
@@ -120,8 +121,10 @@ Installing(missing Texts) Text
 	where = isWindows then " in a new window" else " in the background (" + root + "/Tools/install.log)"
 	problem = started.HasFailed then ", could not start it: " + started.error else ""
 	Text.Combine(missing, ", ") + " not found, installing them with " + script + where + problem
-Build(base Text, executable Text) Text
+Build(base Text, executable Text, reused = "") Text
 	OnWindows.Build("obj/output/missing", "missing.exe").StartsWith("mlir-opt failed")
+	if LinkStamp(base, value).IsSeedPlaced(reused, executable)
+		return builtText + executable
 	lowered = BuildProfile.Lower(value, base)
 	if lowered is not ""
 		return lowered
@@ -136,7 +139,7 @@ Build(base Text, executable Text) Text
 	Directory.Create(Path(executable).PathOnly.text)
 	linking = Inputs(base) + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
 	linked = LldLink(value).Run(linking)
-	linked.HasFailed then "clang failed: " + linked.error + linked.Output else "Built " + executable
+	linked.HasFailed then "clang failed: " + linked.error + linked.Output else builtText + executable
 Inputs(base Text) Text
 	OnLinux.Inputs("obj/output/missing") is "\"obj/output/missing.ll\""
 	if (platform is Platform.Windows and File(base + llExtension).Exists is false) is false
@@ -144,7 +147,7 @@ Inputs(base Text) Text
 	if PartsCompiled(base) is false
 		return Quote(base + llExtension)
 	parts = PartObjects(base)
-	prefix = WindowsLink.CachePrefix(isWeb) + base + ".lto"
+	prefix = WindowsLink.CachePrefix(isWeb) + WindowsLink.LtoBase(base) + ".lto"
 	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy
 	cache = " -Xlinker " + Quote(prefix) + policy
 	thin = WindowsLink.Thin(isWeb).Replace(nativeText, cpu) + Importing(base) + cache
@@ -154,9 +157,12 @@ Importing(base Text) Text
 	OnWindows.Importing("a/obj/Sum") is (WindowsLink.IsGnu then WindowsLink.GnuEdited else Edited)
 	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Sum") is ""
 	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Strict") is OnWindows.Importing("a/obj/Sum")
+	Toolchain(OnWindows, isReleased = true).Importing("a/obj/Strict.stageseed") is OnWindows.Importing("a/obj/Sum")
+	Toolchain.Thin.IndexOf("lldltojobs=" + ServerFamily.Threads) > 0
 	none = isWeb or WindowsLink.IsGnu is false then noImports else WindowsLink.GnuNoImports
 	edited = isWeb or WindowsLink.IsGnu is false then Edited else WindowsLink.GnuEdited
-	base.EndsWith(testExtension) then none else isReleased and base.EndsWith("/Strict") is false then "" else edited
+	isStrict = WindowsLink.LtoBase(base).EndsWith("/Strict")
+	base.EndsWith(testExtension) then none else isReleased and isStrict is false then "" else edited
 Bitcode(part Text) Text
 	OnWindows.Bitcode("p").StartsWith("-c -x ir \"p\" -o \"p.o\" -march=") or WindowsLink.IsGnu
 	WindowsLink.IsGnu is false or OnWindows.Bitcode("p").IndexOf("--sysroot=C:/msys64/ucrt64") > 0
@@ -186,7 +192,7 @@ PartsCompiled(base Text) Boolean
 		part = parted + "-" + value
 		if File(part).Exists and File(part + ".o").Exists is false
 			compiling.Add(Bitcode(part))
-	for ToolRunner(Locate(clang)).ExecuteAll(compiling, "Host clang (" + compiling.Length + " jobs)")
+	for ToolRunner(Locate(clang)).ExecuteAll(compiling, "Host clang (" + compiling.Length + " jobs)", ToolRunner.PartBytes)
 		if value.HasFailed
 			Logger.Log("clang failed (exit " + value.exitCode + closeColon + value.Output + value.error)
 			return false

@@ -1,6 +1,7 @@
 has base Text
 has tools Toolchain
-constant Released = LinkStamp("obj/output/Linked", Toolchain(Toolchain.OnWindows, cpu = "x86-64-v3"))
+constant releasedCpu = "x86-64-v3"
+constant Released = LinkStamp("obj/output/Linked", Toolchain(Toolchain.OnWindows, cpu = releasedCpu))
 constant Self = LinkStamp("obj/output/Selfed/Strict", Released.tools)
 constant Empty = "module {\n}"
 constant mlirExtension = ".mlir"
@@ -10,6 +11,20 @@ constant firstStep = 131
 constant secondStep = 65599
 constant modulus = 68719476731
 constant tagged = ("", "", "", "", "", "", "", "", "  func.func @List_First() {\n", "  func.func @Sum_Run() {\n")
+constant SeededDir = "obj/output/SeedReuse"
+constant SeededObj = SeededDir + "/obj"
+constant SeededBase = SeededObj + "/Strict"
+constant SeededExe = SeededDir + "/strict.stageseed.exe"
+constant SeededTools = Toolchain(Platform.Windows, SeededDir, cpu = releasedCpu)
+constant SeededStamp = LinkStamp(SeededBase, SeededTools)
+constant stageseed = ".stageseed"
+constant strictStage = "STRICT_STAGE"
+constant seedOwner = "strict.stageseed"
+constant strictName = "Strict"
+constant oExtension = ".o"
+constant ownedExtension = ".owned"
+constant ltoExtension = ".lto"
+constant unset = "\t"
 IsCurrent(mlir Text) Boolean
 	Released.Record(Empty) is not Error
 	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
@@ -25,7 +40,7 @@ IsCurrent(mlir Text) Boolean
 	inputs = (base + mlirExtension, Process.Current.executable, Release(base).Icon) + sources.Files + headers
 	previous = File(base + mlirExtension)
 	isOtherCpu = File(base + cpuExtension).Exists is false or File(base + cpuExtension).ReadText is not tools.cpu
-	isSelf = Path(base).FileName.text is "Strict"
+	isSelf = Path(base).FileName.text is strictName
 	if isSelf or isOtherCpu or previous.Exists is false or sources.IsCurrent(tools.Executable(base), inputs) is false
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
@@ -106,3 +121,63 @@ IsRuntime(name Text) Boolean
 	LinkStamp.IsRuntime("strict_places_fill") is false and LinkStamp.IsRuntime("List_First") is false
 	isPool = (name.StartsWith("dp") or name.StartsWith("dl")) and name.IndexOf("_") > 2 and name(2) is in "0123456789"
 	isPool or name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
+SeedExecutable(mlir Text, stage = unset, current = unset) Text
+	Directory.Create(SeededObj) is not Error
+	LinkStamp(SeededBase + stageseed, SeededTools).Record(Empty) is not Error
+	File(SeededExe).Write("exe") is not Error
+	SeededStamp.SeedExecutable(Empty, "", SeededExe) is SeededExe
+	SeededStamp.SeedExecutable("module {\n  }", "", SeededExe) is ""
+	SeededStamp.SeedExecutable(Empty, "2", SeededExe) is ""
+	SeededStamp.SeedExecutable(Empty, "", "strict.exe") is ""
+	running = current is unset then Process.Current.executable else current
+	active = Intermediates.Stage(stage is unset then Process.Variable(strictStage) else stage)
+	isEligible = active is "" and Path(base).FileName.text is strictName and LldLink.IsUnnamed(base) is false
+	seeded = base + stageseed
+	prior = File(seeded + mlirExtension)
+	isSameCpu = File(seeded + cpuExtension).Exists and File(seeded + cpuExtension).ReadText is tools.cpu
+	if isEligible is false or ServerFamily.Owner(running) is not seedOwner or isSameCpu is false or prior.Exists is false
+		return ""
+	sources = NativeSources(tools.natives)
+	headers = tools.natives.Length is 0 then List(Text) else sources.Inputs(Platform.Current, tools.root)
+	inputs = (seeded + mlirExtension, Release(base).Icon) + sources.Files + headers
+	prior.Length is mlir.Length and sources.IsCurrent(running, inputs) and prior.ReadText is mlir then running else ""
+IsSeedPlaced(source Text, target Text) Boolean slow
+	Directory.Create(SeededDir) is not Error and File(SeededExe).Write("seed") is not Error
+	SeededStamp.IsSeedPlaced(SeededExe, SeededDir + "/strict.new.exe")
+	File(SeededDir + "/strict.new.exe").ReadText is "seed"
+	SeededStamp.IsSeedPlaced("", SeededDir + "/none.exe") is false
+	if source is ""
+		return false
+	Directory.Create(Path(target).PathOnly.text)
+	if PartCache(tools.root).IsCopied(source, target) is false
+		return false
+	Platform.Current is Platform.Windows or Process.RunTool("chmod", "+x \"" + target + "\"").HasSucceeded
+AdoptParts(parted Text, stage = unset)
+	Directory.Create(SeededObj) is not Error
+	constant fromPart = SeededBase + ".stageseed.x86-64-v3-0"
+	File(fromPart + oExtension).Write("obj") is not Error and File(fromPart + ownedExtension).Write("own") is not Error
+	SeededStamp.AdoptParts(PartCache.Prefix(SeededBase, releasedCpu), "") is not Error
+	File(SeededBase + ".x86-64-v3-0.o").ReadText is "obj" and File(fromPart + oExtension).Exists is false
+	active = Intermediates.Stage(stage is unset then Process.Variable(strictStage) else stage)
+	if active is not "" or Path(base).FileName.text is not strictName
+		return
+	seeded = PartCache.Prefix(base + stageseed, tools.cpu)
+	for Toolchain.Parts
+		source = seeded + "-" + value
+		target = parted + "-" + value
+		if File(source + oExtension).Exists and File(source + ownedExtension).Exists
+			File(target + oExtension).Delete
+			File(target + ownedExtension).Delete
+			File(source + oExtension).Rename(target + oExtension)
+			File(source + ownedExtension).Rename(target + ownedExtension)
+CleanSeed(stage = unset, current = unset)
+	Directory.Create(SeededObj) is not Error and File(SeededBase + stageseed + mlirExtension).Write("m") is not Error
+	SeededStamp.CleanSeed("", SeededExe) is not Error
+	File(SeededBase + stageseed + mlirExtension).Exists is false
+	active = Intermediates.Stage(stage is unset then Process.Variable(strictStage) else stage)
+	running = current is unset then Process.Current.executable else current
+	if active is "" and Path(base).FileName.text is strictName and ServerFamily.Owner(running) is seedOwner
+		for Directory.Files(Path(base).PathOnly.text, "Strict.stageseed*")
+			File(value).Delete
+		if Directory.Exists(base + stageseed + ltoExtension)
+			Directory.Delete(base + stageseed + ltoExtension)

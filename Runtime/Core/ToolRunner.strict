@@ -3,6 +3,7 @@ constant IsWindows = Process.OperatingSystem is "Windows"
 constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
 constant jobBytes = 1e9
+constant PartBytes = 2.5e8
 constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
 constant Rerun = "Rerunning "
 constant Beside = " once alone, it failed beside the other checks (exit "
@@ -20,12 +21,12 @@ Execute(arguments Text, phase = "") ProcessResult slow
 	ToolRunner("noSuchStrictTool").Execute("").HasFailed
 	Echo.Execute(Echoed + "a").Output.IndexOf("\r") is -1
 	ExecuteAll(List(Text) + arguments, phase).First
-ExecuteAll(arguments Texts, phase = "") List(ProcessResult) slow
+ExecuteAll(arguments Texts, phase = "", bytes = jobBytes) List(ProcessResult) slow
 	ToolRunner("noSuchStrictTool").ExecuteAll(("", "")).Last.HasFailed
 	Echo.ExecuteAll((Echoed + "a", Echoed + "b")).Last.Output is "b\n"
 	tool = toolText + Path(name).FileName.text + " (" + arguments.Length + " jobs)"
 	started = Process.Elapsed
-	results = Waves(arguments)
+	results = Waves(arguments, bytes)
 	Phases.Report(phase is "" then tool else phase, started)
 	for results
 		Retry(Clean(value), arguments(index))
@@ -68,6 +69,7 @@ Wave(available Number, count Number, bytes = jobBytes, cores Number = ServerFami
 	ToolRunner.Wave(64e9, 128, jobBytes, 12) is 12
 	ToolRunner.Wave(5e8, 64, jobBytes, 12) is 1 and ToolRunner.Wave(8e10, 3, jobBytes, 12) is 3
 	ToolRunner.Wave(8e9, 64, 2e9, 12) is 4
+	ToolRunner.Wave(4.5e9, 12, PartBytes, 12) is 12 and ToolRunner.Wave(4.5e9, 12, jobBytes, 12) is 4
 	limit = count.Minimum(cores.Maximum(1))
 	available <= 0 then limit else (available / bytes).Floor.Clamp(1, limit)
 Parts(cores Number = ServerFamily.Threads) Number
