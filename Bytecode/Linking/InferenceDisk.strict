@@ -29,14 +29,12 @@ Load(files Texts, stamped = Dictionary(Text, Number)) TypeInference slow
 		return ResolveCheck.Inference(files)
 	stamps = BinarySources(files).Stamped(stamped).stamps
 	path = CachePath(files)
-	if File(path).Exists
-		cached = Read(path, files, stamps)
-		if cached.types.names.Length > 0
-			return cached
+	cached = File(path).Exists then Read(path, files, stamps) else SharedInference(root).Load(files, stamps)
+	if cached.types.names.Length > 0
+		return cached
 	leaves = Leaves(files)
-	if leaves.Length > 0
-		return Leaf(files, stamps, leaves)
-	FrontProfile.Rewrite(InferenceDisk(root), InferenceUpdate(path, files, stamps))
+	update = InferenceUpdate(path, files, stamps)
+	leaves.Length > 0 then Leaf(files, stamps, leaves) else FrontProfile.Rewrite(InferenceDisk(root), update)
 ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
 	Sample.ChosenFiles("./B/Only.strict", sharedPair + "./B/Only.strict").First is "./B/Body.strict"
@@ -189,11 +187,7 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	File(oldFile).Write(oldBytes) is not Error
 	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Directory.Create(root + "/obj")
-	mutable texts = List(Mutable(Text)) + files + inference.types.names
-	base = (Version, FrontendStamp.Current, files.Length, inference.types.names.Length)
-	mutable counts = List(Mutable(Number)) + base + stamps + LinkSignature(files).Sigs
-	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
-		counts = counts + (value.names.Length, value.types.Length)
-		texts = texts + value.names + value.types + value.owner
-	WholeFile(path).Write(Text.Combine(counts, " ") + "\n" + Text.Combine(texts, "\n"))
+	formatted = SharedInference(root).Format(files, stamps, inference)
+	WholeFile(path).Write(formatted)
+	SharedInference(root).Save(files, stamps, inference)
 	CachePrune(root).Daily

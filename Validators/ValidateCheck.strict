@@ -1,4 +1,5 @@
 has cached = Dictionary(Text, Number)
+has indexed = SourceFiles.Plain
 constant EmptyPart = "obj/output/EmptyPart"
 constant stampDir = "obj/output/StampFolder"
 constant smellyFile = "obj/CheckAndTest/Smelly.strict"
@@ -61,7 +62,7 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	mutable map = cached
 	for isFile or map.Length > 0 then List(Text) else key.Split("\n")
 		map(value.Split("|").First) = value.IndexOf(".strict|") > 0 then value.Split("|").Last to Number else 0
-	issues = limit + ValidateCheck(map).Fresh(folder, root, mutations, key)
+	issues = limit + ValidateCheck(map, isFile then sources else sources.WithProject).Fresh(folder, root, mutations, key)
 	Phases.Report(ValidatedText + folder, started)
 	issues
 Fresh(at Text, root Text, rules Texts, key Text) Number slow
@@ -75,11 +76,11 @@ Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	mutable stale = files.Length > 1 then Stale(at, files, key) else List(Text)
 	for stale.Length > 0 then List(Text) else files
 		stamp = File(BuildOutput.Intermediate(value) + validatedExtension)
-		if stamp.Exists is false or stamp.ReadText is not Key(value, root, rules, SourceFiles(root))
+		if stamp.Exists is false or stamp.ReadText is not Key(value, root, rules, indexed)
 			stale.Add(value)
 	found = files.Length < 1 or stale.Length > 0 then Check(stale.Length is 1 then stale.First else at, root, rules) else 0
 	for found is 0 then (files.Length is 0 then List(Text) + at else stale + at) else List(Text)
-		WriteStamp(value, value is at then key else Key(value, root, rules, SourceFiles(root)))
+		WriteStamp(value, value is at then key else Key(value, root, rules, indexed))
 	found
 Stale(at Text, files Texts, key Text) Texts slow
 	ValidateCheck.Stale(stampDir, Files(stampDir), "strict.exe|0").Length is 0
@@ -118,7 +119,8 @@ Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found 
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	files = Files(folder)
 	reached = found.Length > 0 then found else (files.Length is 0 then files else sources.Of(files.First, files))
-	Stamp(reached + RuleExceptions.FileName, (Directory.Files(root, strictFiles) - reached) + mutations)
+	unreached = InferenceOrder.Without(Directory.Files(root, strictFiles), reached)
+	Stamp(reached + RuleExceptions.FileName, unreached + mutations)
 Stamp(paths Texts, rules Texts) Text slow
 	ValidateCheck.Stamp(List(Text) + "Missing.strict", List(Text) + "Next") is compilerLine + missing
 	Directory.Create(refuseDir + "/Sub/obj") is not Error and File(refuseReached).Write("Run\n\t2") is not Error

@@ -1,0 +1,162 @@
+has root Text
+constant Sample = SharedInference(".")
+constant probeRoot = "obj/output/SharedInfProbe"
+constant probeDep = probeRoot + "/ProbeDep.strict"
+constant probeUse = probeRoot + "/ProbeUse.strict"
+constant probeOther = probeRoot + "/Other/ProbeDep.strict"
+constant baseTen = Directory.Files(".", "*.strict").Slice(0, 10)
+constant probeReady = Directory.Create(probeRoot + "/Other") is not Error and File(probeDep).Write("Go Number\n\t1") is not Error
+constant probeUseReady = probeReady and File(probeUse).Write("Run Number\n\tProbeDep.Go") is not Error
+constant probeOtherReady = probeUseReady and File(probeOther).Write("Go Number\n\t9") is not Error
+Path(stamp Number = FrontendStamp.Current) Text
+	Sample.Path(7) is "./obj/Shared_7.inference"
+	root + "/obj/Shared_" + stamp + ".inference"
+Format(files Texts, stamps Numbers, inference TypeInference) Text slow
+	Sample.Format(FileCompiler.Logging, (1, 2, 3), InferenceDisk.Logged).StartsWith("5 ")
+	mutable texts = List(Mutable(Text)) + files + inference.types.names
+	base = (InferenceDisk.Version, FrontendStamp.Current, files.Length, inference.types.names.Length)
+	mutable counts = List(Mutable(Number)) + base + stamps + LinkSignature(files).Sigs
+	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
+		counts = counts + (value.names.Length, value.types.Length)
+		texts = texts + value.names + value.types + value.owner
+	Text.Combine(counts, " ") + "\n" + Text.Combine(texts, "\n")
+Save(files Texts, stamps Numbers, inference TypeInference) slow
+	probeOtherReady and File(probeDep).Write("Go Number\n\t1") is not Error
+	constant fullSet = baseTen + probeDep + probeUse
+	constant fullStamps = BinarySources(fullSet).Stamped.stamps
+	SharedInference(probeRoot).Save(fullSet, fullStamps, ResolveCheck.Inference(fullSet)) is not Error
+	constant subSet = baseTen + probeDep
+	SharedInference(probeRoot).Load(subSet, BinarySources(subSet).Stamped.stamps) is ResolveCheck.Inference(subSet)
+	File(probeDep).Write("Go Number\n\t2") is not Error
+	SharedInference(probeRoot).Load(subSet, BinarySources(subSet).Stamped.stamps).types.names.Length is 0
+	File(probeDep).Write("Go Text\n\t\"two\"") is not Error
+	SharedInference(probeRoot).Load(subSet, BinarySources(subSet).Stamped.stamps).types.names.Length is 0
+	constant shadowSet = baseTen + probeOther
+	SharedInference(probeRoot).Load(shadowSet, BinarySources(shadowSet).Stamped.stamps).types.names.Length is 0
+	if files.Length < InferenceDisk.MinimumFiles or InferenceOrder.AreUnique(files, inference) is false
+		return
+	if ShouldWrite(files.Length)
+		Directory.Create(root + "/obj")
+		WholeFile(Path).Write(Format(files, stamps, inference))
+ShouldWrite(fileCount Number) Boolean slow
+	SharedInference("obj/output/MissingInf").ShouldWrite(12)
+	if File(Path).Exists is false
+		return true
+	content = File(Path).ReadText
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	isValid = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
+	isValid is false or fileCount >= meta(2) then true else fileCount * 2 >= meta(2) and IsStale(content, split, meta)
+IsStale(content Text, split Number, meta Numbers) Boolean slow
+	Sample.IsStale("bad", -1, List(Number))
+	if split <= 0 or meta.Length < 4 + meta(2)
+		return true
+	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	texts.Length < meta(2) or BinarySources(texts.Slice(0, meta(2))).Stamped.stamps is not meta.Slice(4, meta(2))
+Load(files Texts, stamps Numbers) TypeInference slow
+	SharedInference("obj/output/MissingInf").Load(FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
+	if files.Length < InferenceDisk.MinimumFiles or File(Path).Exists is false
+		return InferenceDisk.Empty
+	UnpackSubset(File(Path).ReadText, files, stamps)
+UnpackSubset(content Text, files Texts, stamps Numbers) TypeInference
+	constant packed = Sample.Format(FileCompiler.Logging, (10, 20, 30), InferenceDisk.Logged)
+	constant pair = ("./Logger.strict", "./TextWriter.strict")
+	Sample.UnpackSubset(packed, FileCompiler.Logging, (10, 20, 30)) is InferenceDisk.Logged
+	Sample.UnpackSubset(packed, pair, (10, 20)).types.names is ("Logger", "TextWriter")
+	Sample.UnpackSubset(packed, pair, (10, 99)).types.names.Length is 0
+	Sample.UnpackSubset(packed, ("./Other/Logger.strict", "./TextWriter.strict"), (10, 20)).types.names.Length is 0
+	Sample.UnpackSubset("0\n", pair, (10, 20)).types.names.Length is 0
+	split = content.IndexOf("\n")
+	meta = split > 0 then InferenceUpdate.ParseNumbers(content.Substring(0, split)) else List(Number)
+	isHead = meta.Length >= 4 and meta(0) is InferenceDisk.Version and meta(1) is FrontendStamp.Current
+	if isHead is false or meta(2) < files.Length or meta(3) is not meta(2) or meta.Length < 4 + meta(2) * 10
+		return InferenceDisk.Empty
+	texts = content.Substring(split + 1, content.Length - split - 1).Split("\n")
+	counts = meta.Slice(4 + meta(2) * 2, meta(2) * 8)
+	if texts.Length < meta(2) * 6 + counts.Sum or HasUniqueNames(texts.Slice(meta(2), meta(2))) is false
+		return InferenceDisk.Empty
+	positions = Positions(texts.Slice(0, meta(2)), meta.Slice(4, meta(2)), files, stamps)
+	positions.Length is files.Length then Project(files, texts, counts, positions) else InferenceDisk.Empty
+IndexFiles(storedFiles Texts) Dictionary(Text, Number)
+	SharedInference.IndexFiles(("a", "b"))("b") is 1
+	mutable indexed = Dictionary(Text, Number)
+	for storedFiles
+		indexed(value) = index
+	indexed
+Positions(storedFiles Texts, storedStamps Numbers, files Texts, stamps Numbers) Numbers
+	SharedInference.Positions(("a", "b", "c"), (1, 2, 3), ("c", "a"), (3, 1)) is (2, 0)
+	SharedInference.Positions(("a", "b"), (1, 2), ("a", "b"), (1, 9)).Length is 0
+	SharedInference.Positions(("a", "b"), (1, 2), ("a", "x"), (1, 2)).Length is 0
+	storedIndex = IndexFiles(storedFiles)
+	mutable result = List(Mutable(Number))
+	for files
+		if value is not in storedIndex or storedStamps(storedIndex(value)) is not stamps(index)
+			return List(Number)
+		result.Add(storedIndex(value))
+	result
+Project(files Texts, texts Texts, counts Numbers, positions Numbers) TypeInference
+	constant packed = Sample.Format(FileCompiler.Logging, (1, 2, 3), InferenceDisk.Logged)
+	Sample.UnpackSubset(packed, ("./TextWriter.strict", "./Text.strict"), (2, 3)).types.names is ("TextWriter", "Text")
+	total = (counts.Length / 8).Floor
+	storedNames = texts.Slice(total, total)
+	subsetNames = PickNames(storedNames, positions)
+	offsets = ScopeOffsets(counts, total * 2)
+	members = IndexScopes(PickScopes(texts, counts, offsets, OffsetSlots(positions, 0)))
+	if HasPluralShadow(storedNames, subsetNames, members)
+		return InferenceDisk.Empty
+	methods = IndexScopes(PickScopes(texts, counts, offsets, OffsetSlots(positions, total)))
+	parameters = PickScopes(texts, counts, offsets, OffsetSlots(positions, total * 2))
+	constants = PickScopes(texts, counts, offsets, OffsetSlots(positions, total * 3))
+	placed = FolderTypes(files).Positions(subsetNames)
+	TypeInference(KnownTypes(subsetNames, members, methods, parameters, placed), constants)
+PickNames(storedNames Texts, positions Numbers) Texts
+	SharedInference.PickNames(("A", "B", "C"), (2, 0)) is ("C", "A")
+	for positions
+		storedNames(value)
+OffsetSlots(positions Numbers, groupStart Number) Numbers
+	SharedInference.OffsetSlots((1, 3), 10) is (11, 13)
+	for positions
+		groupStart + value
+IndexScopes(scopes List(Scope)) List(Scope)
+	SharedInference.IndexScopes(List(Scope) + Scope("x", "Number")).First.TypeOf("x") is "Number"
+	for scopes
+		value.Indexed
+ScopeOffsets(counts Numbers, start Number) Numbers
+	SharedInference.ScopeOffsets((2, 3, 1, 1), 10) is (10, 16)
+	mutable offset = start
+	mutable result = List(Mutable(Number))
+	for Range(0, (counts.Length / 2).Floor)
+		result.Add(offset)
+		offset = offset + counts(value * 2) + counts(1 + value * 2) + 1
+	result
+PickScopes(texts Texts, counts Numbers, offsets Numbers, slots Numbers) List(Scope)
+	SharedInference.PickScopes(("x", "Number", "A"), (1, 1), List(Number) + 0, List(Number) + 0).First.owner is "A"
+	for slots
+		nameCount = counts(value * 2)
+		typeLength = counts(1 + value * 2)
+		start = offsets(value)
+		ownerName = texts(start + nameCount + typeLength)
+		Scope(texts.Slice(start, nameCount), texts.Slice(start + nameCount, typeLength), owner = ownerName)
+HasUniqueNames(names Texts) Boolean
+	SharedInference.HasUniqueNames(("Logger", "Text"))
+	SharedInference.HasUniqueNames(("A/Body", "B/Body")) is false
+	for names
+		if value.IndexOf("/") >= 0
+			return false
+	true
+HasPluralShadow(storedNames Texts, subsetNames Texts, members List(Scope)) Boolean
+	SharedInference.HasPluralShadow(("Item", "Items"), List(Text) + "Item", List(Scope) + Scope("x", "Items"))
+	SharedInference.HasPluralShadow(("Item", "Items"), List(Text) + "Item", List(Scope) + Scope("x", "Number")) is false
+	subset = Mentions.MarkNames(subsetNames)
+	for storedNames
+		isShadow = value is not in subset and value.EndsWith("s") and value.Substring(0, value.Length - 1) is in subset
+		if isShadow and UsesMemberType(members, value)
+			return true
+	false
+UsesMemberType(members List(Scope), typeName Text) Boolean
+	SharedInference.UsesMemberType(List(Scope) + Scope("x", "Items"), "Items")
+	SharedInference.UsesMemberType(List(Scope) + Scope("x", "Number"), "Items") is false
+	for scope, memberType in members, scope.types
+		if memberType is typeName
+			return true
+	false

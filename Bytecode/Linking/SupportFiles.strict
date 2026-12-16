@@ -16,6 +16,7 @@ constant htmlEnding = ".html"
 constant filesEnding = ".files"
 constant strictEnding = ".strict"
 constant testEnding = ".test"
+constant objEnding = "/obj"
 constant constantPrefix = "constant "
 constant webFolder = "Web"
 constant probeDir = "obj/output/SupportProbe"
@@ -50,7 +51,9 @@ Map(root Text = TypeSource.Root) Dictionary(Text, Text) slow
 	isCompiler = Path(stem).FileName.text is "Strict" and File(stem + strictEnding).Exists is false
 	if base.EndsWith(testEnding) or isCompiler
 		return Dictionary(Text, Text)
-	parent = Release(base).Parent
+	rawParent = Path(stem).PathOnly.text
+	sourceParent = rawParent.EndsWith(objEnding) then rawParent.Substring(0, rawParent.Length - 4) else rawParent
+	parent = sourceParent is "" or sourceParent is "obj" then "." else sourceParent
 	mutable merged = DirectEntries(stem, parent)
 	for CodeEntries(stem, parent, root)
 		merged(value.Key) = value.Value
@@ -78,15 +81,14 @@ Place(releaseFolder Text) slow
 	SupportFiles(probeDir + "/Page", List(Text) + (probeDir + "/Page.strict")).Place(probeDir + "/Out") is not Error
 	File(probeDir + "/Out/Page.shell.html").ReadText is "v2"
 	isWeb = Path(releaseFolder).FileName.text is webFolder
-	packager = Release(base)
 	for Map
 		target = releaseFolder + "/" + value.Key
 		sourceFile = File(value.Value)
 		targetFile = File(target)
 		isChanged = targetFile.Exists is false or targetFile.ReadBytes is not sourceFile.ReadBytes
 		if (isWeb is false or value.Key.EndsWith(shellEnding) is false) and sourceFile.Exists and isChanged
-			packager.Creat(Path(target).PathOnly.text)
-			ignore(packager.IsPlaced(value.Value, target))
+			Directory.Create(Path(target).PathOnly.text)
+			targetFile.Write(sourceFile.ReadBytes)
 DirectEntries(stem Text, parent Text) Dictionary(Text, Text) slow
 	SupportFiles("obj/output/NoDirect").DirectEntries("obj/output/NoDirect", "obj/output").Length is 0
 	mutable found = Dictionary(Text, Text)

@@ -14,11 +14,23 @@ Run(sources SourceFiles, reached Texts) Number slow
 	mutable issues = 0
 	stale = Pending(sources, reached, width > 1)
 	if stale.Length > 1 and width > 1
+		WarmInference(stale, sources)
 		issues = issues + Folders.RunFolders(Folders.Commands("check", stale, root), width)
 		Phases.Report(ValidateCheck.ValidatedText + folder, started)
 	for stale.Length > 1 and width > 1 then noFiles else stale
 		issues = issues + ValidateCheck.Validate(value, root, noFiles, sources, reached)
 	issues + WarmIssues(stale)
+WarmInference(stale Texts, sources SourceFiles) slow
+	ValidateParts(".", dir, checkedDirs).WarmInference(checkedDirs, SourceFiles(".")) is not Error
+	allFiles = AllFiles(stale)
+	if allFiles.Length >= InferenceDisk.MinimumFiles and (FileCompiler.Problems(allFiles) - "").Length is 0
+		ignore(InferenceDisk(root).Load(sources.Of(allFiles.First, allFiles)))
+AllFiles(folders Texts) Texts slow
+	ValidateParts.AllFiles(List(Text) + "Validators/MagicNumbers.strict") is ("Validators/MagicNumbers.strict")
+	mutable found = List(Mutable(Text))
+	for folders
+		found = found + ValidateCheck.Files(value)
+	found
 Pending(sources SourceFiles, reached Texts, checkFresh Boolean) Texts slow
 	Directory.Create(staleDir) is not Error
 	ValidateParts(".", staleDir, staleDirs).Pending(SourceFiles("."), noFiles, true) is staleDirs

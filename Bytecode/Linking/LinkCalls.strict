@@ -18,13 +18,16 @@ Prepare(linker Linker, entries List(TypeEntry), signatures Texts) Linker
 	constant sourcedLinker = Linker(Linker.Hello, Sourced = BinarySources(FileCompiler.Logging))
 	constant prepared = LinkCalls.Prepare(sourcedLinker, List(TypeEntry) + Linker.Go, List(Text))
 	prepared.calls.paths("Strict/Logger") is "./Logger.strict"
+	constant warmLinker = Linker(Linker.Knowing, Sourced = BinarySources(InferenceDisk.TenFiles))
+	LinkCalls.Prepare(warmLinker, List(TypeEntry) + TypeEntry.CharacterEntry, List(Text)).calls.fused.Length is 0
 	sources = linker.Sourced.sources
 	if linker.calls.paths.Length > 0 or sources.Length is 0
 		return linker
 	names = FullNames(linker, sources)
 	mapped = MapPaths(names, sources)
-	isCold = linker.Known.Length is 0 and entries.Length is 1 and signatures.Length is 0
-	ready = isCold and sources.Length >= InferenceDisk.MinimumFiles
+	hasRun = entries.Length is 1 and "Run" is in FrontProfile.Names(entries.First.methods)
+	isCold = (linker.Known.Length is 0 or hasRun and linker.Known.Length * 3 < sources.Length) and entries.Length is 1
+	ready = isCold and signatures.Length is 0 and sources.Length >= InferenceDisk.MinimumFiles
 	built = ready then BuildCold(linker, sources, names, mapped) else LinkCalls(mapped, isChecked = linker.calls.isChecked)
 	Linker(linker, calls = built)
 FullNames(linker Linker, sources Texts) Texts

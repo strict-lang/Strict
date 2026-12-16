@@ -139,17 +139,9 @@ Fail(exitCode Number) Number
 	exitCode >= 0 and exitCode < CrashExitCode then exitCode else 1
 Verify(pending Texts, root Text, isSplit = true) Number slow
 	Folders.Verify(List(Text), ".") is 0
-	folders = Directories(pending)
-	width = Width(ServerFamily.Threads)
-	chunks = TestChunks(pending, isSplit then Lines(pending) else List(Number))
-	if folders.Length > 1 and width > 1
-		return VerifyTree(chunks.Groups(folders), width, root)
-	commands = chunks.Commands(width, root)
-	if commands.Length < 2
-		return Execute.Failures(pending, pending, root, false).code
-	failed = RunFolders(commands, width)
-	chunks.Clear(commands.Length)
-	failed
+	if pending.Length <= 8 and isSplit
+		return pending.Length is 0 then 0 else FolderServe(Execute).RunBatch(pending, root, false, List(Text)).code
+	FolderServe(Execute).VerifyChunks(pending, root, Width(ServerFamily.Threads), isSplit)
 VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
 	Folders.VerifyTree(List(TestChunks), 8, ".") is 0
 	budget = (width * 2).Maximum(groups.Length)
@@ -158,8 +150,10 @@ VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
 	failed
 Lines(files Texts) Numbers slow
 	Folders.Lines(List(Text) + "Math/Size.strict").First > 10
+	constant programWeight = 2400
 	for files
-		File(value).ReadLines.Length
+		lines = File(value).ReadLines
+		"Run" is in TypeShape(lines).MethodScope.names then lines.Length.Maximum(programWeight) else lines.Length
 Directories(paths Texts) Texts
 	Folders.Directories(("a/b.strict", "a/c.strict", "d/e.strict")) is ("a", "d")
 	Folders.Directories(List(Text) + "b.strict") is (".")

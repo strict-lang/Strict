@@ -53,11 +53,56 @@ RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	refuseDepFirst.code is 0 and refuseDepFirst.inferred.decoded.Length is 1
 	File(refuseDepFile).Write("Two(extra Text) Number\n\tDep.Two(\"a\") is 2\n\t1 + extra.Length") is not Error
 	FolderServe(refuseDepHost).RunBatch(List(Text) + refuseUseFile, ".", true, List(Text)).code is 1
+	FolderServe(refuseDepHost).RunBatch((refuseDepFile, refuseUseFile), ".", true, List(Text)).code is 1
 	FolderServe(refuseDepHost).RunEach((refuseDepFile, refuseUseFile), ".", true).code is 1
-	if pending.Length > 1 and sources.Length is 0
-		return RunEach(pending, root, isQuiet)
 	discovered = Execute(execute, sourceStamps = Dictionary(Text, Number)).Source(pending, root, sources)
+	if pending.Length > 1 and sources.Length is 0 and CanBatch(pending, discovered) is false
+		return RunEach(pending, root, isQuiet)
 	VerifyBatch(pending, root, isQuiet, BinarySources(discovered).Stamped)
+CanBatch(pending Texts, discovered Texts) Boolean slow
+	FolderServe.CanBatch(("Examples/Sum.strict", "Math/Size.strict"), ("./Examples/Sum.strict", "./Math/Size.strict"))
+	FolderServe.CanBatch(("A/Same.strict", "B/Same.strict"), ("./A/Same.strict", "./B/Same.strict")) is false
+	if HasEdited(pending) or ResolveCheck.TypeNames(discovered).Unique.Length < discovered.Length
+		return false
+	(FileCompiler.Problems(pending) - "").Length is 0
+HasEdited(paths Texts) Boolean
+	FolderServe.HasEdited(List(Text) + "Examples/Sum.strict") is false
+	for paths
+		if Execute.IsEdited(value)
+			return true
+	false
+VerifyChunks(pending Texts, root Text, width Number, isSplit Boolean) Number slow
+	Sample.VerifyChunks(List(Text), ".", 4, true) is 0
+	seeded = isSplit and width > 1 then Preseed(pending, root) else List(Text)
+	rest = seeded.Length is 2 then pending - seeded.First else pending
+	failedSeed = seeded.Length is 2 then seeded.Last to Number else 0
+	chunks = TestChunks(rest, isSplit then Folders.Lines(rest) else List(Number))
+	if Folders.Directories(rest).Length > 1 and width > 1
+		return failedSeed + Folders.VerifyTree(chunks.Groups(Folders.Directories(rest)), width, root)
+	commands = chunks.Commands(width, root)
+	if commands.Length < 2
+		return failedSeed + (rest.Length is 0 then rest.Length else RunBatch(rest, root, false, List(Text)).code)
+	failed = failedSeed + Folders.RunFolders(commands, width)
+	chunks.Clear(commands.Length)
+	failed
+Preseed(pending Texts, root Text) Texts slow
+	Sample.Preseed(List(Text) + "Examples/Sum.strict", ".").Length is 0
+	if pending.Length < InferenceDisk.MinimumFiles or SharedLinks(root).HasEntries(100)
+		return List(Text)
+	seed = BestProgram(pending, Folders.Directories(pending).First)
+	chosen = List(Text) + seed
+	seed is "" then List(Text) else (seed, Execute.Failures(chosen, chosen, root, false).code to Text)
+BestProgram(pending Texts, topFolder Text) Text slow
+	FolderServe.BestProgram(List(Text) + "Math/Size.strict", "Math") is ""
+	mutable best = ""
+	mutable bestLines = 0
+	for pending
+		dir = Path(value).PathOnly.text
+		lines = (dir is "" then "." else dir) is topFolder then File(value).ReadLines else List(Text)
+		if lines.Length > bestLines and "Run" is in TypeShape(lines).MethodScope.names
+			best = value
+			bestLines = lines.Length
+	best
 VerifyBatch(pending Texts, root Text, isQuiet Boolean, checked BinarySources) Answer slow
 	Sample.VerifyBatch(List(Text) + "Examples/Sum.strict", ".", true, sumSources).code is 0
 	mutable host = Seed(checked, pending, root)

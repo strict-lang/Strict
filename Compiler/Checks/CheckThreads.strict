@@ -37,7 +37,7 @@ CheckTaken(setting Text) slow
 	if result.Output.StartsWith(setting + threadsText) is false
 		return Error("ThreadsNotTaken: " + setting + exit + result.exitCode + " " + result.Output)
 CheckHybridCap slow
-	logical = ServerFamily.Threads
+	logical = GateChecks.Cores(Process.Executed.First, Process.Variable("NUMBER_OF_PROCESSORS"))
 	if logical <= 2
 		return
 	capped = Start("", hybridSample)
