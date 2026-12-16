@@ -2,6 +2,7 @@ constant Logged = (Linker.Counted, TypeEntry.HelloLogger)
 constant Running = TypeCodegen("Strict/A", ("Run Number", "\t1"), ValueCodegen.NoTypes, List(Text))
 constant Emptied = MethodEntry(MethodEntry.GoRun, instructions = List(InstructionEntry))
 constant Tested = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry))
+constant prePath = "obj/output/Pre"
 constant filesText = " files)"
 Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry)) TypeEntry
 	FrontProfile.Entry(Running, false, true).Name is "A"
@@ -66,3 +67,39 @@ Rewrite(disk InferenceDisk, update InferenceUpdate) TypeInference slow
 	disk.Write(update.path, update.files, update.stamps, computed)
 	Phases.Report("Frontend / inference cache rewrite", started)
 	computed
+Finish(round LinkRound, checked List(TypeEntry), isSaving Boolean) LinkRound
+	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, false) is LinkRound.Single
+	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, true) is LinkRound.Single
+	isSaving then LinkHomes(round.With(checked)).Saved else round.With(checked)
+PrepareChunks(files Texts, targets Texts, root Text, path Text) TypeInference slow
+	FrontProfile.PrepareChunks(FileCompiler.Logging, FileCompiler.Logging, ".", prePath).types.names.Length is 3
+	File(prePath + ".checked").Exists
+	LinkHomes.Single.Seed(files, root)
+	inference = ResolveCheck.Inference(files)
+	if IsPrechecked(InferenceOrder(root), files, targets, inference)
+		File(path + ".checked").Write("1")
+	inference
+IsPrechecked(order InferenceOrder, files Texts, targets Texts, inference TypeInference) Boolean slow
+	FrontProfile.IsPrechecked(InferenceOrder.Sample, FileCompiler.Logging, FileCompiler.Logging, InferenceDisk.Logged)
+	mutable wanted = List(Mutable(Text))
+	for targets
+		wanted.Add(FileCompiler.Normalize(value))
+	stamps = BinarySources(files).Stamped.Indexed
+	toCheck = (wanted + BinaryFile.Uncheck(files, stamps)).Unique
+	isClean = (FileCompiler.Problems(toCheck) - "").Length is 0 and HasValidMembers(files, inference)
+	isClean and HasNoIssues(FileCompiler.Issues(toCheck, inference, order.root, files, stamps))
+HasNoIssues(found List(Texts)) Boolean
+	FrontProfile.HasNoIssues(List(Texts) + List(Text))
+	FrontProfile.HasNoIssues(List(Texts) + (List(Text) + "err")) is false
+	for found
+		if value.Length > 0
+			return false
+	true
+HasValidMembers(files Texts, inference TypeInference) Boolean slow
+	FrontProfile.HasValidMembers(FileCompiler.Logging, InferenceDisk.Logged)
+	checker = DefaultCheck(inference)
+	for files
+		hasMembers = checker.HasCheckedMembers(ResolveCheck.TypeName(value))
+		if hasMembers and checker.Members(value, Fusion.Read(value)).Length > 0
+			return false
+	true

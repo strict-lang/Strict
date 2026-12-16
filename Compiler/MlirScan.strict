@@ -7,6 +7,7 @@ constant Helped = MlirScan(MlirParts.Helped.split)
 constant funcFunc = "  func.func "
 constant llvmFunc = "  llvm.func "
 constant closeBrace = "  }"
+constant taggedPieces = ("", "", "", "", "", "", "", "", "  func.func @List_First() {\n", "  func.func @Sum_Run() {\n")
 Run MlirScan
 	Sample.starts is (3, 7) and Sample.ends is (6, 9) and Sample.shared.Length is 2
 	mutable bounds = List(Mutable(Number))
@@ -77,19 +78,20 @@ Symbols(line Text) Texts
 Token(line Text, start Number) Text
 	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1" and Sample.Token("d", 0) is "d"
 	MlirParts(split).Token(line, start)
-Callees(entries Numbers, limits Numbers, item Number) Texts
+Callees(entries Numbers, limits Numbers, item Number, prefix = "@") Texts
 	Sample.Callees(Sample.starts, Sample.ends, 0) is List(Text) + "B"
 	Sample.Callees(Sample.starts, List(Number), 1).Length is 0
+	MlirScan(MlirParts.Pruned).Callees((1, 4), (3, 5), 0, "@strict_") is List(Text) + "strict_used"
 	mutable found = List(Mutable(Text))
 	parts = MlirParts(split)
 	for Range(entries(item) + 1, limits.Length is entries.Length then limits(item) + 1 else split.lines.Length)
 		line = split.lines(value)
 		if line is closeBrace
 			return found
-		mutable at = line.IndexOf("@")
+		mutable at = line.IndexOf(prefix)
 		for as long as at >= 0
 			found.Add(parts.Token(line, at + 1))
-			at = line.IndexOf("@", at + 1)
+			at = line.IndexOf(prefix, at + 1)
 	found
 ScanCallers(callers MlirCallers, keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Text)
 	Helped.ScanCallers(MlirCallers.Helped, MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is "Ab_Go_0"
@@ -120,3 +122,13 @@ Externals(part Number, used Dictionary(Text, Number), placed Numbers, sharedMap 
 			at = sharedMap(value.Key)
 			if placed(at) is not part and shared(at).StartsWith(MlirSplit.Visible)
 				split.Global(shared(at), false)
+PartTags(pieces Texts, root Text, stamp Text, flags Text) Texts
+	MlirScan.PartTags(("  func.func @Sum_Run() {\n", ""), ".", "s", "f").Last is ""
+	MlirScan.PartTags(List(Text) + "a", ".", "s", "f").First is "#" + HashCode("s|fa").number
+	MlirScan.PartTags(List(Text) + "a", ".", "", "f") is ("")
+	MlirScan.PartTags(taggedPieces, ".", "s", "f")(8) is not "" and MlirScan.PartTags(taggedPieces, ".", "s", "f")(9) is ""
+	known = stamp is "" then Dictionary(Text, Boolean) else Mentions.MarkNames(PartCache(root).FindNames(root))
+	prefix = stamp + "|" + flags
+	for pieces
+		isBase = index < MlirSplit.RuntimeParts or PartCache(root).IsBase(value, root, known)
+		stamp is not "" and value is not "" and isBase then "#" + HashCode(prefix + value).number else ""

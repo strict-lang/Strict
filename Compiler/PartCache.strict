@@ -3,6 +3,7 @@ constant Copied = "obj/output/PartCopy"
 constant Recall = "obj/output/PartRecall"
 constant Kept = "obj/output/PartKeep"
 constant Fresh = "obj/output/PartFresh/fresh-0"
+constant Published = "obj/output/PartPublish"
 constant Limit = 2400
 constant corePackages = ("/Runtime", "/Expressions", "/Bytecode", "/Validators", "/Compiler", "/Math")
 constant extraPackages = ("/Regex", "/Json", "/Compression", "/Binary", "/Networking")
@@ -51,19 +52,21 @@ IsCopied(source Text, into Text) Boolean slow
 	File(into).Delete
 	File(temporary).Rename(into) is not Error and File(into).Exists
 IsRecalled(part Text, stamp Text, key Text) Boolean slow
-	Directory.Create("obj/output/PartRecall") is not Error
-	PartCache("obj/output/PartRecall").Open("stamp") is not Error
-	File("obj/output/PartRecall/hit.o").Write("ab".Bytes) is not Error
-	PartCache("obj/output/PartRecall").Keep("obj/output/PartRecall/hit", "stamp", "fa") is not Error
-	File("obj/output/PartRecall/hit.o").Delete is not Error
-	PartCache("obj/output/PartRecall").IsRecalled("obj/output/PartRecall/hit", "stamp", "fa")
-	File("obj/output/PartRecall/hit.o").ReadBytes is "ab".Bytes
-	PartCache("obj/output/PartRecall").IsRecalled("obj/output/PartRecall/hit", "stamp", "other") is false
-	Open(stamp)
-	located = Locate(stamp, key)
+	Directory.Create(Recall) is not Error and PartCache(Recall).Open("stamp") is not Error
+	File(Recall + "/hit.o").Write("ab".Bytes) is not Error
+	PartCache(Recall).Keep(Recall + "/hit", "stamp", "fa") is not Error
+	File(Recall + "/hit.o").Delete is not Error and PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fa")
+	File(Recall + "/hit.o").ReadBytes is "ab".Bytes and File(Recall + "/hit.o").Delete is not Error
+	PartCache(Recall).IsRecalled(Recall + "/hit", "#" + HashCode("stamp|fa").number, "fa")
+	PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "other") is false
+	isTagged = stamp.StartsWith("#")
+	if isTagged is false
+		Open(stamp)
+	located = isTagged then root + toolsPartCache + "/" + stamp.Substring(1) else Locate(stamp, key)
 	if File(located + ".o").Exists is false or File(located + keyExtension).ReadText is not key
 		return false
-	IsCopied(located + ".o", part + ".o") is false then false else PtxCache(part).Save(ownedExtension, key) is not Error
+	File(part + ownedExtension).Delete
+	File(part + ".o").Write(File(located + ".o").ReadBytes) is not Error
 Keep(part Text, stamp Text, key Text) slow
 	Directory.Create("obj/output/PartKeep") is not Error
 	PartCache(Kept).Keep(Kept + "/miss", "s", "k") is not Error
@@ -78,14 +81,20 @@ Keep(part Text, stamp Text, key Text) slow
 		return
 	PtxCache(located).Save(keyExtension, key)
 HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
-	Directory.Create("obj/output/PartPublish") is not Error
-	PartCache("obj/output/PartPublish").HasPublished("obj/output/PartPublish/none", Toolchain.OnWindows)
+	Directory.Create(Published) is not Error and Directory.Delete(Published + toolsPartCache) is not Error or true
+	File(Published + "/p-0").Delete is not Error or true
+	File(Published + "/p-0.o").Write("o".Bytes) is not Error and File(Published + "/p-0.owned").Write("k") is not Error
+	PartCache(Published).HasPublished(Published + "/p", Toolchain.OnWindows)
+	Directory.Files(Published + toolsPartCache, "*.o").Length is 0 and File(Published + "/p-0").Write("ir") is not Error
+	PartCache(Published).HasPublished(Published + "/p", Toolchain.OnWindows)
+	Directory.Files(Published + toolsPartCache, "*.o").Length is 1
 	stamp = Stamp(tools)
 	Trim(Limit)
 	Open(stamp)
 	for Toolchain.Parts
 		part = base + "-" + value
-		text = IsFresh(part, since) and File(part + ownedExtension).Exists then File(part + ownedExtension).ReadText else ""
+		isNew = File(part).Exists and IsFresh(part, since) and File(part + ownedExtension).Exists
+		text = isNew then File(part + ownedExtension).ReadText else ""
 		if text is not "" and IsShared(value, text, root)
 			Keep(part, stamp, text)
 	true
@@ -94,7 +103,7 @@ IsShared(index Number, owned Text, folder Text) Boolean
 	PartCache(".").IsShared(8, "  func.func @List_First() {\n", ".")
 	PartCache(".").IsShared(8, "  func.func @Sum_Run() {\n", ".") is false
 	index < MlirSplit.RuntimeParts then true else IsBase(owned, folder)
-IsBase(owned Text, folder Text) Boolean
+IsBase(owned Text, folder Text, known = Dictionary(Text, Boolean)) Boolean
 	PartCache(".").IsBase("  func.func @List_First() {\n}", ".")
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n", ".")
 	PartCache(".").IsBase("  func.func @Ownership_Run() {\n", ".")
@@ -102,13 +111,13 @@ IsBase(owned Text, folder Text) Boolean
 	PartCache(".").IsBase("  func.func @Sum_Run() {", ".") is false
 	PartCache(".").IsBase("  llvm.mlir.global @lSum_Run_0() : f64\n", ".") is false
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n  func.func @Sum_Run() {\n", ".") is false
-	known = Mentions.MarkNames(FindNames(folder))
+	used = known.Length > 0 then known else Mentions.MarkNames(FindNames(folder))
 	mutable at = 0
 	for as long as at < owned.Length
 		next = owned.IndexOf("\n", at)
 		isHead = at + 3 < owned.Length and (owned(at + 2) is "f" or owned(at + 2) is "l")
 		line = isHead then owned.Substring(at, (next < 0 then owned.Length else next) - at) else ""
-		if line is not "" and IsDeclared(line) and IsForeignKnown(MlirSplit.Sample.Name(line), known)
+		if line is not "" and IsDeclared(line) and IsForeignKnown(MlirSplit.Sample.Name(line), used)
 			return false
 		at = next < 0 then owned.Length else next + 1
 	true

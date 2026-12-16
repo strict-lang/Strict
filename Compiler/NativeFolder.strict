@@ -1,6 +1,7 @@
 has selection Text = ""
 has isRecursive Boolean = true
 has gated List(TypeEntry) = List(TypeEntry)
+has isChecked Boolean = false
 constant Counting = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Initializing = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.Initializing)
 constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
@@ -122,7 +123,8 @@ LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Di
 		return FileCompiler.Unlinked
 	if selection is "" and Execute.Stale(List(Text) + path).Length is 0
 		return FileCompiler.Unlinked.With(Execute.Load(path, root))
-	linked = FileCompiler(false, selection).Build(path, root, files, inference, true, known, stamped)
+	compiler = FileCompiler(false, selection, isSaving = false, isChecked = isChecked)
+	linked = compiler.Build(path, root, files, inference, true, known, stamped)
 	if linked.entries.Length is 0
 		logger.Log("CompilationFailed: " + path)
 	linked

@@ -58,13 +58,13 @@ Reachable(entries Numbers, common Texts, limits = List(Number)) Numbers
 		if not name.StartsWith("strict_") or name is in seen or split.Public(split.lines(value)) is split.lines(value)
 			seen(name) = 0
 			queue.Add(index)
-	Visit(map, queue, seen, entries, limits)
-Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary(Text, Number), entries Numbers, limits = List(Number)) Numbers
+	Visit(map, queue, seen, entries, limits, "@strict_")
+Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary(Text, Number), entries Numbers, limits = List(Number), prefix = "@") Numbers
 	Sample.Visit(Dictionary(("A", 0), ("B", 1)), List(Mutable(Number)) + 0, Dictionary(("A", 0)), (3, 7)) is (3, 7)
 	mutable visited = seen
 	mutable head = 0
 	for as long as head < queue.Length
-		for MlirScan(split).Callees(entries, limits, queue(head))
+		for MlirScan(split).Callees(entries, limits, queue(head), prefix)
 			if value is not in visited and value is in map
 				visited(value) = 0
 				queue.Add(map(value))
@@ -140,11 +140,11 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	if stamp is not ""
 		PartCache(root).Open(stamp)
 	pieces = Pieces
+	tags = MlirScan.PartTags(pieces, root, stamp, flags)
 	mutable changed = List(Mutable(Number))
 	for pieces
-		part = base + "-" + index
-		File(part).Delete
-		if IsRefreshed(part, flags, value, index, root, stamp)
+		File(base + "-" + index).Delete
+		if IsRefreshed(base + "-" + index, flags, value, index, root, tags(index))
 			changed.Add(index)
 	changed
 Pieces Texts
@@ -177,7 +177,7 @@ IsCurrent(part Text, key Text) Boolean slow
 	Sample.IsCurrent("obj/output/Current", "a")
 	Sample.IsCurrent("obj/output/Current", "b") is false
 	Sample.IsCurrent("obj/output/Absent", "a") is false
-	File(part + ".o").Exists and File(part + ownedExtension).Exists and PtxCache(part).Read(ownedExtension) is key
+	File(part + ".o").Exists and File(part + ownedExtension).Exists and File(part + ownedExtension).ReadText is key
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
 	PtxCache("obj/output/Keyed").Save(".o", "compiled") is not Error
 	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
@@ -195,11 +195,11 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 		return false
 	if IsCurrent(part, key)
 		return false
-	cache = PartCache(root)
-	if stamp is not "" and cache.IsShared(index, owned, root) and cache.IsRecalled(part, stamp, key)
+	isShared = stamp.StartsWith("#") or stamp is not "" and PartCache(root).IsShared(index, owned, root)
+	if isShared and PartCache(root).IsRecalled(part, stamp, key)
 		return false
 	File(part + ".o").Delete
-	PtxCache(part).Save(ownedExtension, key)
+	File(part + ownedExtension).Write(key)
 	true
 Lower(base Text, tools Toolchain) Text slow
 	Sample.Lower("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")

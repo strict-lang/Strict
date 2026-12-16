@@ -12,6 +12,7 @@ constant Single = NativeChunks.Of(List(Text) + "Missing.strict", true)
 constant Clashing = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
 constant stampExtension = ".stamp"
 constant inferenceExtension = ".inference"
+constant checkedExtension = ".checked"
 constant strictbinaryExtension = ".strictbinary"
 Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
@@ -67,6 +68,7 @@ Prepare(chunks List(Texts), root Text, base Text) Texts
 	finished = ToolRunner(strict).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)")
 	if jobs.Length > 1
 		File(infPath).Delete
+		File(infPath + checkedExtension).Delete
 	for chunks
 		finished.Length is jobs.Length and IsKept(Chunk(base, index), value, root, stamp) then Chunk(base, index) else ""
 Pending(chunks List(Texts), root Text, base Text, stamp = FrontendStamp(root)) Texts
@@ -108,15 +110,15 @@ CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
 		offset = offset + nLen + tLen + 1
 	count = counts(1)
 	known = KnownTypes(names, scopes.Slice(0, count), scopes.Slice(count, count), scopes.Slice(2 * count, count))
-	NativeFolder(selection, false).CollectAll(paths, root, files, TypeInference(known, scopes.Slice(3 * count, count)))
+	folder = NativeFolder(selection, false, isChecked = File(infPath + checkedExtension).Exists)
+	folder.CollectAll(paths, root, files, TypeInference(known, scopes.Slice(3 * count, count)))
 WriteInference(chunks List(Texts), root Text, path Text) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
 	mutable all = List(Mutable(Text))
 	for chunk, file in chunks, chunk
 		all.Add(file)
 	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
-	LinkHomes.Single.Seed(files, root)
-	inf = ResolveCheck.Inference(files)
+	inf = FrontProfile.PrepareChunks(files, all, root, path)
 	mutable texts = files + inf.types.names
 	mutable counts = (files.Length, inf.types.names.Length)
 	for inf.types.members + inf.types.methods + inf.types.parameters + inf.constants

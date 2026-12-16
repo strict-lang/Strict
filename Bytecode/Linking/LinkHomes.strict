@@ -1,6 +1,7 @@
 has round LinkRound
 constant Single = LinkHomes(LinkRound.Single)
 constant unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
+constant growing = Linker(Linker.Sample, Homes = unclaimed, Places = Dictionary(("Strict/Missing", "a")))
 constant HeadedBody = "obj/output/HeadedBody.strict"
 constant HasHeadedBody = File(HeadedBody).Write(("Body Number", "\t1", "Run Number", "\tBody.WorldScale")) is not Error
 Homing(signed Texts) LinkRound
@@ -44,13 +45,24 @@ Saved LinkRound
 	Single.Saved is LinkRound.Single
 	Single.Homing(List(Text) + "Strict/List(Text):Length").linker.Homes.Length is 0
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Places.Length is 0
-	if round.entries.Length is not round.signatures.Length + 1
+	if round.entries.Length is not round.signatures.Length + 1 or HasGrowth is false
 		return round
 	grown = Grows
 	for round.signatures
 		if grown(index).Length > 0
 			BinaryFile(round.linker.Places(Signature(value).Type)).Save(grown(index))
 	round
+HasGrowth Boolean
+	Single.HasGrowth is false
+	LinkHomes(LinkRound(growing, (Linker.Go, Linker.Go), List(Text) + "Strict/Missing:")).HasGrowth
+	for round.signatures
+		type = Signature(value).Type
+		if type is in round.linker.Places
+			own = round.linker.Homes(type)
+			links = BinaryLinks(BinaryFile(round.linker.Places(type)))
+			if own.Name is "" or links.Add(own, round.entries(index + 1)).Length > 0
+				return true
+	false
 Rehome Linker
 	LinkHomes(LinkRound.Forgotten).Rehome.Homes("Strict/Logger").Name is "HelloLogger"
 	mutable homes = round.linker.Homes
