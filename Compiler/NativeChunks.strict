@@ -97,24 +97,13 @@ Save(output Text, root Text, paths Texts)
 CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
 	NativeChunks("*").CollectCached(cachedInf, NativeFolder.Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
-	dec = EntryDecoder.Of(File(infPath).ReadBytes)
-	texts = dec.names
-	counts = dec.stream.Slice(1 + dec.stream(0), dec.stream.Length - 1 - dec.stream(0))
-	files = texts.Slice(0, counts(0))
-	names = texts.Slice(counts(0), counts(1))
+	decoded = EntryDecoder.Of(File(infPath).ReadBytes)
+	counts = decoded.stream.Slice(1 + decoded.stream(0), decoded.stream.Length - 1 - decoded.stream(0))
 	base = 2 + counts(0)
-	mutable offset = counts(0) + counts(1)
-	mutable scopes = List(Mutable(Scope))
-	for Range(0, 4 * counts(1))
-		nLen = counts(base + value * 2)
-		tLen = counts(base + 1 + value * 2)
-		scopes.Add(Scope(texts.Slice(offset, nLen), texts.Slice(offset + nLen, tLen), owner = texts(offset + nLen + tLen)))
-		offset = offset + nLen + tLen + 1
-	count = counts(1)
-	known = KnownTypes(names, scopes.Slice(0, count), scopes.Slice(count, count), scopes.Slice(2 * count, count))
-	sourced = BinarySources(files, counts.Slice(2, counts(0)))
+	inferred = InferenceDisk.Sample.Build(decoded.names, counts.Slice(base, counts.Length - base), counts(0), counts(1))
+	sourced = BinarySources(decoded.names.Slice(0, counts(0)), counts.Slice(2, counts(0)))
 	folder = NativeFolder(selection, false, isChecked = File(infPath + checkedExtension).Exists)
-	folder.CollectAll(paths, root, sourced, TypeInference(known, scopes.Slice(3 * count, count)))
+	folder.CollectAll(paths, root, sourced, inferred)
 WriteInference(chunks List(Texts), root Text, path Text) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
 	mutable all = List(Mutable(Text))
