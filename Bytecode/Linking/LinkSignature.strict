@@ -21,5 +21,46 @@ Sigs Numbers slow
 Sign(stamps Numbers, excluded Texts) Numbers slow
 	Sample.Sign((1, 2), List(Text) + "Supply") is (1, 0)
 	LinkSignature(List(Text) + "./Any.strict").Sign(List(Number) + 1, List(Text) + "Any") is (SigHash("./Any.strict"))
+	if excluded.Length is 0
+		return stamps
 	for files
 		ResolveCheck.TypeName(value) is in excluded then SigHash(value) else stamps(index)
+Parts(name Text) Texts
+	LinkSignature.Parts("Strict/Logger") is ("Logger")
+	LinkSignature.Parts("Strict/List(Mutable(Text))") is ("List", "Text")
+	LinkSignature.Parts("Strict/Dictionary(Text, Number)") is ("Dictionary", "Text", "Number")
+	for TypeEntry.ShortName(name).Replace("(", ",").Replace(")", "").Split(",")
+		if value.Trim is not ""
+			TypeEntry.ShortName(value.Trim)
+IsOwned(name Text, owned Dictionary(Text, Boolean)) Boolean
+	LinkSignature.IsOwned("Strict/List(Text)", Mentions.MarkNames(("List", "Text")))
+	LinkSignature.IsOwned("Strict/List(Text)", Mentions.MarkNames(List(Text) + "List")) is false
+	for Parts(name)
+		if value is not in owned
+			return false
+	true
+HasAny(name Text, marked Dictionary(Text, Boolean)) Boolean
+	LinkSignature.HasAny("Strict/List(Text)", Dictionary(("Text", true)))
+	LinkSignature.HasAny("Strict/List(Text)", Dictionary(("List", true)))
+	LinkSignature.HasAny("Strict/List(Text)", Dictionary(("Other", true))) is false
+	for Parts(name)
+		if value is in marked
+			return true
+	false
+IsCached(entry TypeEntry, owned Dictionary(Text, Boolean), base Dictionary(Text, Boolean), isProject Boolean) Boolean
+	LinkSignature.IsCached(TypeEntry.HelloLogger, Dictionary(("HelloLogger", true)), Dictionary(Text, Boolean), true)
+	isPlain = isProject and entry.Name.IndexOf("(") < 0
+	IsOwned(entry.Name, owned) and (isPlain or LinkCache.Sample.IsBaseEntry(entry, base))
+Select(known Dictionary(Text, TypeEntry), baseFiles Texts, exclude Texts, isProject Boolean) Dictionary(Text, TypeEntry)
+	LinkSignature(List(Text)).Select(Dictionary(Text, TypeEntry), List(Text), List(Text), false).Length is 0
+	base = Mentions.MarkNames((ResolveCheck.TypeNames(baseFiles) + Mentions.Reserved) - exclude)
+	owned = Mentions.MarkNames(ResolveCheck.TypeNames(files) - exclude)
+	mutable kept = Dictionary(Text, TypeEntry)
+	for known
+		if IsCached(value.Value, owned, base, isProject)
+			kept(value.Key) = value.Value
+	kept
+Keys(known Dictionary(Text, TypeEntry)) Texts
+	LinkSignature.Keys(Dictionary(("a", TypeEntry.HelloLogger))) is ("a")
+	for known
+		value.Key

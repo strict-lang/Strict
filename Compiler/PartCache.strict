@@ -133,7 +133,8 @@ FindNames(folder Text) Texts
 	"TypeCodegen" is in PartCache(".").FindNames(".")
 	"Ownership" is in PartCache(".").FindNames(".")
 	"Sum" is not in PartCache(".").FindNames(".")
-	cached = Memo.Texts(folder, baseNames)
+	self = Process.Current.executable
+	cached = Memo.Texts(self, baseNames + folder)
 	if cached.Length > 0
 		return cached
 	mutable files = Directory.Exists(folder) then Directory.Files(folder, "*.strict") else List(Text)
@@ -141,7 +142,7 @@ FindNames(folder Text) Texts
 		if Directory.Exists(folder + value)
 			files = files + SourceFiles.Plain.Folder(folder + value, true)
 	found = ResolveCheck.TypeNames(files)
-	found.Length is 0 then found else Memo.Keep(folder, baseNames, found)
+	found.Length is 0 then found else Memo.Keep(self, baseNames + folder, found)
 IsFresh(part Text, since Number) Boolean slow
 	Directory.Create("obj/output/PartFresh") is not Error
 	File(Fresh + ".o").Write("a".Bytes) is not Error

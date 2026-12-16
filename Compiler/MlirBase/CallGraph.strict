@@ -8,7 +8,7 @@ constant Running = MethodEntry("Run", List(MemberEntry), "Strict/Number", invoki
 constant Types = (TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + Running), TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry) + Going))
 constant Graph = CallGraph(Types, Dictionary(Text, Number))
 constant Lined = (Graph.Copy(invoking(0), 5, -1), Graph.Copy(invoking(1), 6, -1))
-constant Pinned = (HashCode(invoking).number * Closures.Shift + HashCode(invoking.Reverse).number + HashCode(Graph.Header(Running)).number) % Closures.Limit
+constant Pinned = (HashCode(Graph.Header(Running)).number + (HashCode(Graph.Hashes(invoking)).number * Closures.Shift + HashCode(Graph.Hashes(invoking).Reverse).number) % Closures.Limit) % Closures.Limit
 constant Returning = (Types.First, TypeEntry(Types.Last, methods = List(MethodEntry) + MethodEntry(Going, declaredType = "Strict/Text")))
 constant Shifted = (TypeEntry(Types.First, methods = List(MethodEntry) + MethodEntry(Running, instructions = Lined)), Types.Last)
 from(types List(TypeEntry), marks Dictionary(Text, Number))
@@ -25,11 +25,22 @@ Key(type TypeEntry, method MethodEntry) Text
 Copy(entry InstructionEntry, line Number, target Number) InstructionEntry
 	Copy(invoking(0), 5, 4).line is 5 and Copy(invoking(0), 5, 4).Target is 4
 	InstructionEntry(entry.kind, entry.texts, entry.payload, line, target)
+HashInstruction(entry InstructionEntry) Number
+	Graph.HashInstruction(Lined.First) is Graph.HashInstruction(invoking.First)
+	Graph.HashInstruction(invoking.First) is not Graph.HashInstruction(invoking.Last)
+	mutable hash = ((entry.kind + 1) * HashCode.Multiplier + entry.Target + 2) * HashCode.Multiplier + entry.texts.Length
+	for entry.texts
+		hash = (hash * HashCode.Multiplier + HashCode(value).number) % HashCode.UnsignedRange
+	hash = (hash * HashCode.Multiplier + entry.payload.Length) % HashCode.UnsignedRange
+	for entry.payload
+		coded = (value < 0 then -2 * value - 1 else 2 * value).Floor % HashCode.UnsignedRange
+		hash = (hash * HashCode.Multiplier + coded) % HashCode.UnsignedRange
+	hash
 Hashes(instructions List(InstructionEntry)) Numbers
 	Graph.Hashes(Lined) is Graph.Hashes(invoking)
-	Graph.Hashes(invoking).First is HashCode(invoking.First).number
+	Graph.Hashes(invoking).First is Graph.HashInstruction(invoking.First)
 	for instructions
-		HashCode(InstructionEntry(value.kind, value.texts, value.payload, 0, value.Target)).number
+		HashInstruction(value)
 HashTypes(types List(TypeEntry)) Dictionary(Text, Number)
 	Graph.HashTypes(Types).Length is 2
 	Graph.HashTypes(Types)("A.Run") > 1000000007

@@ -149,7 +149,9 @@ Merge(known List(TypeEntry), added List(TypeEntry)) List(TypeEntry)
 	merged
 Join(type TypeEntry, other TypeEntry) TypeEntry
 	NativeFolder.Join(Counting, Counting).methods.Length is 1
-	known = Signatures(type.methods)
+	if other.methods.Length is 0 or type.methods is other.methods
+		return type
+	known = Mentions.MarkNames(Signatures(type.methods))
 	added = Signatures(other.methods)
 	mutable methods = List(Mutable(MethodEntry)) + type.methods
 	for other.methods

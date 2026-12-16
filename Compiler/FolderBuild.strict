@@ -91,14 +91,13 @@ SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
 	mutable known = Dictionary(Text, TypeEntry)
 	for merged
-		methods = value.Name is in valid then CleanMethods(value.methods) else List(MethodEntry)
-		if methods.Length > 0
-			cleaned = TypeEntry(value, methods = methods)
+		if value.Name is in valid or value.Name.IndexOf("(") >= 0
+			cleaned = TypeEntry(value, methods = Clean(value.methods))
 			known(cleaned.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(cleaned).Sorted, ";")) = cleaned
 	ignore(LinkCache(root).Save(BinarySources(files).Stamped, known, List(Text), 0))
 	merged
-CleanMethods(methods List(MethodEntry)) List(MethodEntry)
-	FolderBuild.CleanMethods(NativeFolder.Counting.methods).Length is 1
+Clean(methods List(MethodEntry)) List(MethodEntry)
+	FolderBuild.Clean(NativeFolder.Counting.methods).Length is 1
 	for methods
 		if value.Name.StartsWith(TestCodegen.Runner) is false
 			value

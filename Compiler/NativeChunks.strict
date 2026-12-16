@@ -1,6 +1,6 @@
 has selection Text = ""
 constant Size = 8
-constant RootSize = 12
+constant RootSize = 7
 constant Saving = "obj/output/Hellos.strictbinary"
 constant Unsaved = "obj/output/Unsaved.strictbinary"
 constant Pended = "obj/output/Pended"
@@ -189,5 +189,8 @@ Decode(output Text, count Number) List(TypeEntry)
 	NativeChunks.Decode(Saving, 2)(1).Name is "Strict/Examples/HelloLogger"
 	if File(output).Exists is false
 		return List(TypeEntry)
-	types = BinaryFile(output).Types(BinaryFile(output).Unpack(File(output).ReadBytes))
+	mutable types = List(Mutable(TypeEntry))
+	for BinaryFile(output).Unpack(File(output).ReadBytes)
+		if value.Name.EndsWith(".bytecode")
+			types.Add(EntryDecoder.Of(value.content).Type)
 	types.Length < count then List(TypeEntry) else types
