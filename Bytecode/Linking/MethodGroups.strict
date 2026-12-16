@@ -6,6 +6,8 @@ constant strictName = "Strict"
 constant strictPrefix = "Strict/"
 constant slash = "/"
 constant colon = ":"
+constant preparedLogging = MethodGroups.Prepare(FileCompiler, FileCompiler.Logging, ".")
+constant builtLogging = MethodGroups.BuildMain(preparedLogging, "./Logger.strict", ".", ValueCodegen.NoTypes, FileCompiler.Logging)
 Grouped Dictionary(Text, Texts)
 	Sample.Grouped("Strict/B") is ("Go", "to Text")
 	Sample.Grouped("Strict/C") is ("Go")
@@ -108,3 +110,20 @@ LookupPackage(packages Dictionary(Text, Text), element Text, package Text) Text
 		return packages(scoped)
 	any = colon + element
 	any is in packages then packages(any) else strictPrefix + element
+Prepare(host FileCompiler, files Texts, root Text) FileCompiler
+	preparedLogging.Names.First is "Strict/Logger"
+	preparedLogging.Packages("Logger") is "Strict/Logger"
+	preparedLogging.Groups(":Logger") is "Strict/Logger"
+	names = FileCompiler.FullNames(files, root)
+	FileCompiler(host, Names = names, Packages = MethodHeaders.Packages(names), Groups = Packages(names))
+BuildMain(host FileCompiler, source Text, root Text, inf TypeInference, chosen = List(Text)) TypeCodegen
+	builtLogging.packages("Logger") is "Strict/Logger"
+	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
+	isSame = host.Names.Length > 0 and host.Names.Length is chosen.Length
+	names = isSame then host.Names else FileCompiler.FullNames(chosen, root)
+	mapped = isSame and host.Packages.Length > 0 then host.Packages else MethodHeaders.Packages(names)
+	TypeCodegen(FileCompiler.FullName(source, root), lines, inf, names, host.isOptimizing, mapped)
+SelectGroups(host FileCompiler, chosen Texts) Dictionary(Text, Text)
+	MethodGroups.SelectGroups(preparedLogging, FileCompiler.Logging)(":Logger") is "Strict/Logger"
+	MethodGroups.SelectGroups(preparedLogging, List(Text)).Length is 0
+	host.Names.Length > 0 and host.Names.Length is chosen.Length then host.Groups else Dictionary(Text, Text)

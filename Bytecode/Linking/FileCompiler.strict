@@ -4,6 +4,9 @@ has isOptimizing = true
 has judged = 0
 has isSaving = true
 has isChecked = false
+has Names = List(Text)
+has Packages = Dictionary(Text, Text)
+has Groups = Dictionary(Text, Text)
 constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
@@ -51,10 +54,10 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, chosen + found))
 	if isParsed is false or isChecked is false and IsResolved(source, current, chosen) is false
 		return Unlinked
-	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
-	main = MethodHeaders(lines).Main(FullName(source, root), current, FullNames(chosen, root), isOptimizing)
+	main = MethodGroups.BuildMain(value, source, root, current, chosen)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds))
-	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures, judged > 0)
+	linker = Linker(root, main, known, sourced, packages = MethodGroups.SelectGroups(value, chosen))
+	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
 	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1

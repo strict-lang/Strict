@@ -1,6 +1,13 @@
 has files Texts
 constant Sample = LinkSignature(("Dep.strict", "Supply.strict"))
 constant sigPath = "obj/output/SigSupply.strict"
+constant subUsed = MemberEntry("item", "Strict/App/Supply", List(InstructionEntry), false)
+constant subList = TypeEntry("Strict/List(Supply)", List(MemberEntry) + subUsed, List(MethodEntry) + MethodEntry.HelloRun)
+constant subEmpty = TypeEntry("Strict/List(Supply)", List(MemberEntry) + subUsed, List(MethodEntry))
+constant subKnown = Dictionary(("Strict/List(Supply):Run", subList), ("Strict/List(Supply):", subEmpty))
+constant listOnly = List(Text) + "./List.strict"
+constant subFiles = ("./List.strict", "App/Supply.strict")
+constant clashFiles = ("./List.strict", "A/Supply.strict", "B/Supply.strict")
 SigHash(path Text) Number slow
 	Sample.SigHash("./Missing.strict") is 0
 	File(path).Exists then HashCode(KeptInference.Empty.Signature(Fusion.Read(path))).Absolute else 0
@@ -33,7 +40,9 @@ Parts(name Text) Texts
 		if value.Trim is not ""
 			TypeEntry.ShortName(value.Trim)
 IsOwned(name Text, owned Dictionary(Text, Boolean)) Boolean
-	LinkSignature.IsOwned("Strict/List(Text)", Mentions.MarkNames(("List", "Text")))
+	LinkSignature.IsOwned("Strict/List(Text)", LinkSignature.MarkOwned(("List", "Text")))
+	LinkSignature.IsOwned("Strict/List(Texts)", LinkSignature.MarkOwned(("List", "Text")))
+	LinkSignature.IsOwned("Strict/List(Texts)", LinkSignature.MarkOwned(("List", "Text"), List(Text) + "Text")) is false
 	LinkSignature.IsOwned("Strict/List(Text)", Mentions.MarkNames(List(Text) + "List")) is false
 	for Parts(name)
 		if value is not in owned
@@ -41,23 +50,63 @@ IsOwned(name Text, owned Dictionary(Text, Boolean)) Boolean
 	true
 HasAny(name Text, marked Dictionary(Text, Boolean)) Boolean
 	LinkSignature.HasAny("Strict/List(Text)", Dictionary(("Text", true)))
+	LinkSignature.HasAny("Strict/List(Texts)", Dictionary(("Text", true)))
 	LinkSignature.HasAny("Strict/List(Text)", Dictionary(("List", true)))
 	LinkSignature.HasAny("Strict/List(Text)", Dictionary(("Other", true))) is false
 	for Parts(name)
-		if value is in marked
+		if Mentions.IsKnown(value, marked)
 			return true
 	false
+Ambiguous(names Texts) Texts
+	LinkSignature.Ambiguous(("A", "B", "A", "TypeName", "TypeNames")) is ("A", "TypeNames")
+	mutable counts = Dictionary(Text, Number)
+	for names
+		counts(value) = (value is in counts then counts(value) else 0) + 1
+	for counts
+		stem = value.Key.EndsWith("s") then value.Key.Substring(0, value.Key.Length - 1) else ""
+		if value.Value > 1 or stem is not "" and stem is in counts
+			value.Key
+MarkOwned(names Texts, exclude = List(Text), isUnique = false) Dictionary(Text, Boolean)
+	"Texts" is in LinkSignature.MarkOwned(("List", "Text"))
+	("Texts" is in LinkSignature.MarkOwned(("List", "Text"), List(Text) + "Text")) is false
+	("TypeNames" is in LinkSignature.MarkOwned(("TypeName", "TypeNames"), isUnique = true)) is false
+	"TypeName" is in LinkSignature.MarkOwned(("TypeName", "TypeNames"), isUnique = true)
+	skipped = Mentions.MarkNames(exclude + (isUnique then Ambiguous(names) else List(Text)))
+	mutable owned = Dictionary(Text, Boolean)
+	for names
+		if value is not in skipped
+			owned(value) = true
+			if value + "s" is not in skipped
+				owned(value + "s") = true
+	owned
+IsProjectGeneric(entry TypeEntry, unique Dictionary(Text, Boolean)) Boolean
+	LinkSignature.IsProjectGeneric(subList, LinkSignature.MarkOwned(("List", "Supply", "None"), isUnique = true))
+	LinkSignature.IsProjectGeneric(subEmpty, LinkSignature.MarkOwned(("List", "Supply", "None"), isUnique = true)) is false
+	if entry.methods.Length is 0 or entry.Name.EndsWith("()")
+		return false
+	for entry.UsedTypes + entry.Name
+		if IsOwned(value, unique) is false
+			return false
+	true
 IsCached(entry TypeEntry, owned Dictionary(Text, Boolean), base Dictionary(Text, Boolean), isProject Boolean) Boolean
 	LinkSignature.IsCached(TypeEntry.HelloLogger, Dictionary(("HelloLogger", true)), Dictionary(Text, Boolean), true)
 	isPlain = isProject and entry.Name.IndexOf("(") < 0
 	IsOwned(entry.Name, owned) and (isPlain or LinkCache.Sample.IsBaseEntry(entry, base))
 Select(known Dictionary(Text, TypeEntry), baseFiles Texts, exclude Texts, isProject Boolean) Dictionary(Text, TypeEntry)
 	LinkSignature(List(Text)).Select(Dictionary(Text, TypeEntry), List(Text), List(Text), false).Length is 0
-	base = Mentions.MarkNames((ResolveCheck.TypeNames(baseFiles) + Mentions.Reserved) - exclude)
-	owned = Mentions.MarkNames(ResolveCheck.TypeNames(files) - exclude)
+	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text), true).Length is 1
+	LinkSignature(clashFiles).Select(subKnown, listOnly, List(Text), true).Length is 0
+	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text) + "Supply", true).Length is 0
+	LinkSignature(subFiles).Select(subKnown, listOnly, List(Text), false).Length is 0
+	names = ResolveCheck.TypeNames(files)
+	baseNames = ResolveCheck.TypeNames(baseFiles)
+	all = names + (Mentions.Reserved - names)
+	base = MarkOwned(baseNames + (Mentions.Reserved - baseNames), exclude)
+	owned = MarkOwned(all, exclude)
+	unique = isProject then MarkOwned(all, exclude, true) else owned
 	mutable kept = Dictionary(Text, TypeEntry)
 	for known
-		if IsCached(value.Value, owned, base, isProject)
+		if IsCached(value.Value, owned, base, isProject) or isProject and IsProjectGeneric(value.Value, unique)
 			kept(value.Key) = value.Value
 	kept
 Keys(known Dictionary(Text, TypeEntry)) Texts

@@ -128,9 +128,11 @@ EndOf(lengths Numbers, start Number, budget Number, reserve Number) Number
 	lengths.Length - reserve
 ByName(shared Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
 	BuildProfile.ByName(FolderBuild.CountedMap)(NativeFolder.Counting.Name) is NativeFolder.Counting
+	BuildProfile.ByName(Dictionary(("Strict/Sub/A:Run", NativeFolder.Counting)))("Strict/Sub/A") is NativeFolder.Counting
 	mutable byName = Dictionary(Text, TypeEntry)
 	for shared
-		byName(value.Value.Name) = value.Value
+		at = value.Key.IndexOf(":")
+		byName(at > 0 then value.Key.Substring(0, at) else value.Value.Name) = value.Value
 	byName
 Pick(byName Dictionary(Text, TypeEntry), name Text, at Number, methods Texts) TypeEntry
 	BuildProfile.Pick(FolderBuild.CountedMap, NativeFolder.Counting.Name, 8, List(Text)).methods.Length is 0
@@ -138,4 +140,4 @@ Pick(byName Dictionary(Text, TypeEntry), name Text, at Number, methods Texts) Ty
 	if name is not in byName
 		return BinaryLinks.Unknown
 	found = byName(name)
-	at < 0 then found else TypeEntry(found.Name, found.members, BinaryLinks.User.Pick(found, methods))
+	at < 0 then TypeEntry(found, Name = name) else TypeEntry(name, found.members, BinaryLinks.User.Pick(found, methods))

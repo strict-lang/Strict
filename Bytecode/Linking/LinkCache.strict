@@ -22,6 +22,7 @@ constant Writer = Dictionary(("Strict/TextWriter:", TypeEntry(TypeEntry.Characte
 constant listMember = MemberEntry("elements", "Strict/List()", List(InstructionEntry), false)
 constant textListEntry = TypeEntry("Strict/List(Text)", List(MemberEntry) + listMember, List(MethodEntry))
 constant textList = Dictionary(("Strict/List(Text):", textListEntry))
+constant textsListEntry = TypeEntry("Strict/List(Texts)", List(MemberEntry) + listMember, List(MethodEntry))
 Load(files Texts, stamps Numbers) Dictionary(Text, TypeEntry) slow
 	Sample.Load(FileCompiler.Logging, (1, 2, 3)).Length is 0
 	Sample.Save(BinarySources(FileCompiler.Logging, (1, 2, 3)), sampleKnown, List(Text) + "Skip.strict", 0) is 0
@@ -79,8 +80,9 @@ KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, Type
 	Sample.KeepBase(FileCompiler.Logging + "App/Skip.strict", sampleKnown).Length is 1
 	baseFiles = Base(files)
 	exclude = ResolveCheck.TypeNames(files - baseFiles)
-	allowed = Mentions.MarkNames((ResolveCheck.TypeNames(baseFiles) + Mentions.Reserved) - exclude)
-	owned = Mentions.MarkNames(ResolveCheck.TypeNames(baseFiles) - exclude)
+	baseNames = ResolveCheck.TypeNames(baseFiles)
+	allowed = LinkSignature.MarkOwned(baseNames + (Mentions.Reserved - baseNames), exclude)
+	owned = LinkSignature.MarkOwned(baseNames, exclude)
 	mutable kept = Dictionary(Text, TypeEntry)
 	for current
 		if LinkSignature.IsOwned(value.Value.Name, owned) and IsBaseEntry(value.Value, allowed)
@@ -124,6 +126,8 @@ KeptCount(known Dictionary(Text, TypeEntry), files Texts, exclude Texts, isProje
 IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = TypeSource.Root) Boolean
 	Sample.IsBaseEntry(sampleLogger, Mentions.MarkNames(("Logger", "TextWriter", "Text", "None")))
 	Sample.IsBaseEntry(textListEntry, Mentions.MarkNames(("List", "Text")))
+	Sample.IsBaseEntry(textsListEntry, LinkSignature.MarkOwned(("List", "Text")))
+	Sample.IsBaseEntry(textsListEntry, LinkSignature.MarkOwned(("List", "Text"), List(Text) + "Text")) is false
 	Sample.IsBaseEntry(subEntry, Mentions.MarkNames(("Supply", "Number"))) is false
 	for used, part in entry.UsedTypes + entry.Name, used.Replace("(", ",").Replace(")", "").Split(",")
 		trimmed = part.Trim
@@ -193,17 +197,19 @@ IsInvalidated(entry TypeEntry, invalid Dictionary(Text, Boolean), paths = Dictio
 	if short is in invalid
 		return false
 	for used, part in entry.UsedTypes + entry.Invoked, used.Replace("(", ",").Replace(")", "").Split(",")
-		if TypeEntry.ShortName(part.Trim.Split(".").First) is in invalid
+		if Mentions.IsKnown(TypeEntry.ShortName(part.Trim.Split(".").First), invalid)
 			return true
 	short is in paths and File(paths(short)).Exists and EntryNames.HasAny(File(paths(short)).ReadText, invalid)
 KeepValid(entries Dictionary(Text, TypeEntry), invalid Dictionary(Text, Boolean), evicted = Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry)
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Supply", true))).Length is 0
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Other", true))).Length is 1
 	Sample.KeepValid(textList, Dictionary(Text, Boolean), Dictionary(("Text", true))).Length is 0
+	Sample.KeepValid(textList, Dictionary(("List(Text)", true))).Length is 0
 	mutable result = Dictionary(Text, TypeEntry)
 	for entries
 		name = value.Value.Name
-		if LinkSignature.HasAny(name, invalid) is false and LinkSignature.HasAny(name, evicted) is false
+		isInvalid = TypeEntry.ShortName(name) is in invalid or LinkSignature.HasAny(name, invalid)
+		if isInvalid is false and LinkSignature.HasAny(name, evicted) is false
 			result(value.Key) = value.Value
 	result
 Header(texts Texts, stamps Numbers, lengths Numbers, sigs = List(Number)) Numbers
