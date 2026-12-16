@@ -12,7 +12,7 @@ constant linuxRelease = "LLVM-23.1.3-Linux-X64"
 constant linuxDownload = "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.3/"
 constant Optimized = " -march=native -Wno-override-module -O3"
 constant Optimization = " -O3"
-constant Parts = 128
+constant Parts = ToolRunner.Parts
 constant Direct = " -fuse-ld=lld -Wl,clang_rt.builtins-x86_64.lib"
 constant LtoCachePolicy = "prune_interval=0s:cache_size_bytes=64m"
 constant Thin = " -x none -flto=thin -Wl,/opt:lldltojobs=all -Wl,/mllvm:-mcpu=native" + Direct
@@ -166,8 +166,8 @@ Bitcode(part Text) Text
 	Toolchain(Platform.Windows, ".", target = " --target=x").Bitcode("p").IndexOf(" --target=x -march=") > 0
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").StartsWith("-c -flto=thin -x ir \"p\" -o \"p.o\"" + WebBuild.Target)
 	Toolchain(OnWindows, isWeb = true).Bitcode("p").EndsWith(WebBuild.Lowering + Optimization)
-	OnWindows.Bitcode("p-127").EndsWith(" -O0") and OnWindows.Bitcode("p").EndsWith(Optimization)
-	Toolchain(OnWindows, isReleased = true).Bitcode("p-127").EndsWith(Optimization)
+	OnWindows.Bitcode("p-" + (Parts - 1)).EndsWith(" -O0") and OnWindows.Bitcode("p").EndsWith(Optimization)
+	Toolchain(OnWindows, isReleased = true).Bitcode("p-" + (Parts - 1)).EndsWith(Optimization)
 	chosen = isWeb or platform is not Platform.Windows or target is not "" then target else WindowsLink.Target
 	isPlaces = IsThin is false and part.EndsWith("-" + (Parts - 1))
 	native = chosen + (isPlaces then Optimized.Replace(Optimization, " -O0") else Optimized).Replace(nativeText, cpu)

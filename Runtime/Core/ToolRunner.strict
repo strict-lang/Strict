@@ -63,11 +63,17 @@ Clean(result ProcessResult) ProcessResult
 	silent = result.HasFailed and result.Output is "" and result.error is ""
 	error = silent then toolText + name + " exited " + result.exitCode + " without output" else result.error
 	ProcessResult(result.exitCode, result.Output.Replace("\r", ""), error.Replace("\r", ""))
-Wave(available Number, count Number, bytes = jobBytes) Number
-	ToolRunner.Wave(0, 64) is 64 and ToolRunner.Wave(8e9, 64) is 8
-	ToolRunner.Wave(5e8, 64) is 1 and ToolRunner.Wave(8e10, 3) is 3
-	ToolRunner.Wave(8e9, 64, 2e9) is 4
-	available <= 0 then count else (available / bytes).Floor.Clamp(1, count)
+Wave(available Number, count Number, bytes = jobBytes, cores Number = ServerFamily.Threads) Number
+	ToolRunner.Wave(0, 64, jobBytes, 12) is 12 and ToolRunner.Wave(8e9, 64, jobBytes, 12) is 8
+	ToolRunner.Wave(64e9, 128, jobBytes, 12) is 12
+	ToolRunner.Wave(5e8, 64, jobBytes, 12) is 1 and ToolRunner.Wave(8e10, 3, jobBytes, 12) is 3
+	ToolRunner.Wave(8e9, 64, 2e9, 12) is 4
+	limit = count.Minimum(cores.Maximum(1))
+	available <= 0 then limit else (available / bytes).Floor.Clamp(1, limit)
+Parts(cores Number = ServerFamily.Threads) Number
+	ToolRunner.Parts(12) is 12 and ToolRunner.Parts(24) is 24 and ToolRunner.Parts(96) is 96
+	ToolRunner.Parts(2) is 4
+	cores.Maximum(4)
 IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(139)
 	ToolRunner.IsCrash(-1073741819)

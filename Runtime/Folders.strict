@@ -1,4 +1,3 @@
-constant Batch = 128
 constant CrashExitCode = 128
 constant maxChildren = 16
 constant workerBytes = 4e8
@@ -121,7 +120,7 @@ Remove(folder Text) Number
 		removed = removed + Remove(value)
 	Directory.Delete(folder)
 	removed
-RunFolders(arguments Texts, width = Batch) Number
+RunFolders(arguments Texts, width Number = ServerFamily.Threads) Number
 	Folders.RunFolders(List(Text)) is 0
 	limit = ToolRunner.Wave(GpuMemory.HostAvailable, width.Minimum(arguments.Length.Maximum(1)), workerBytes)
 	mutable failed = 0

@@ -33,7 +33,8 @@ Run(arguments Texts) Number
 		logger.Log(Process.Current.executable + " is up to date, no source changed since it was built")
 		return 0
 	passed = CommandLimit(Scripted.Pack(arguments)).Armed
-	forwarded = target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
+	unserved = target.IsSelfBuild(arguments) then Forwarding.Unserved else Forwarding(resident.root).Forward(passed)
+	forwarded = target.IsSeedNeeded(arguments) then 1 else unserved
 	code = forwarded is Forwarding.Ended then 1 else forwarded is Error then Log(passed).code else forwarded
 	target.Seed(arguments, code)
 Host(command Text, arguments Texts, resident Resident) slow

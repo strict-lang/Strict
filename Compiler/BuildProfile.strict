@@ -5,6 +5,7 @@ constant pkgTools = Toolchain(Platform.Current, stagePkg)
 constant skipTools = Toolchain(Platform.Current, stageSkip)
 constant subfolderBytes = 80000
 constant rootChunkLimit = 8
+constant strictStage = "STRICT_STAGE"
 IsCurrent(cache NativeCache, phase = "Compiler build cache") Boolean
 	started = Process.Elapsed
 	current = cache.IsCurrent
@@ -35,13 +36,22 @@ Compile(cache NativeCache, emission = EmissionMemory.Empty) Number
 		cache.Save(inputs)
 		Phases.Report("Build stamp write", before)
 	result
-Announce(delivered Text, elapsed Number) Text
-	BuildProfile.Announce("Built ./strict.exe", 562.31) is "Total: 562.3s, strict.exe built"
-	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1) is "Total: 01.0s, A.exe built"
-	BuildProfile.Announce("", 1) is ""
+Announce(delivered Text, elapsed Number, stage = Process.Variable(strictStage), owner = "\t") Text
+	BuildProfile.Announce("Built ./strict.exe", 562.31, "", "") is "Total: 562.3s, strict.exe built"
+	constant seedOut = "Built ./obj/strict.stageseed.exe"
+	BuildProfile.Announce(seedOut, 218.5, "seed", "") is "Seed stage: 218.5s, strict.stageseed.exe built"
+	BuildProfile.Announce("Built ./strict.exe", 156.3, "", "strict.stageseed") is "Final stage: 156.3s, strict.exe built"
+	BuildProfile.Announce("Built ./obj/strict.stage2.exe", 19.4, "2", "") is "Stage 2: 19.4s, strict.stage2.exe built"
+	BuildProfile.Announce("Built ./obj/A.exe, unchanged", 1, "", "") is "Total: 01.0s, A.exe built"
+	BuildProfile.Announce("", 1, "", "") is ""
 	if delivered is ""
 		return ""
-	"Total: " + Phases.Seconds(elapsed) + "s, " + Path(delivered.Substring(6).Split(", ").First).FileName.text + " built"
+	cleaned = Intermediates.Stage(stage)
+	caller = owner is "\t" then ServerFamily.Owner(Process.Current.executable) else owner
+	fromSeed = caller is "strict.stageseed" then "Final stage" else "Total"
+	label = cleaned is "seed" then "Seed stage" else (cleaned is not "" then "Stage " + cleaned else fromSeed)
+	built = Path(delivered.Substring(6).Split(", ").First).FileName.text
+	label + ": " + Phases.Seconds(elapsed) + "s, " + built + " built"
 Runtime(build NativeBuild, program Text, root Text) Text
 	started = Process.Elapsed
 	text = build.Mlir(program, root, build.Target)
@@ -75,7 +85,8 @@ Package(build NativeBuild, base Text, tools Toolchain, stage = Process.Variable(
 	Phases.Report("Packaging", started)
 Lower(tools Toolchain, base Text) Text
 	started = Process.Elapsed
-	lowered = tools.Lower(base, "", tools.platform is Platform.Windows then Toolchain.Parts else 1)
+	parts = tools.platform is Platform.Windows and ServerFamily.Threads >= 4 then Toolchain.Parts else 1
+	lowered = tools.Lower(base, "", parts)
 	Phases.Report("Host lowering and translation", started)
 	lowered
 ChunkCount(paths Texts, limit Number, isSubfolder Boolean) Number

@@ -157,11 +157,13 @@ Prefix(base Text, cpu Text) Text
 Stamp(tools Toolchain) Text
 	PartCache(".").Stamp(Toolchain.OnWindows).IndexOf("mlir-translate") > 0
 	PartCache(".").Stamp(Toolchain.OnWindows).StartsWith(slashSlash)
+	PartCache(".").Stamp(Toolchain.OnWindows).EndsWith(" v2p" + Toolchain.Parts)
 	mutable stamp = ""
 	for ("clang", "mlir-opt", "mlir-translate")
 		path = Process.Find(tools.Locate(value)).executable
 		stamp = stamp + slashSlash + path + " " + File(path).Modified
-	stamp + (tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else "") + " v2"
+	osStamp = tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else ""
+	stamp + osStamp + " v2p" + Toolchain.Parts
 Trim(limit Number) slow
 	Directory.Create("obj/output/PartTrim") is not Error
 	Directory.Create("obj/output/PartTrim/Tools") is not Error
