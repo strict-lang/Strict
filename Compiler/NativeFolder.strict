@@ -8,6 +8,8 @@ constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
 constant runless = List(TypeEntry) + TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry))
 constant Other = TypeEntry("Strict/B", List(MemberEntry), List(MethodEntry))
 constant Greeting = List(TypeEntry) + TypeEntry.HelloLogger
+constant NoSources = BinarySources(List(Text))
+constant NoTypes = Dictionary(Text, TypeEntry)
 Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -1, sources Texts = List(Text)) EmitModule native
 	NativeFolder.Module("Examples/HelloLogger.strict", ".", false, true).entryName is "Run"
 	NativeFolder.Module("Examples/NativeAdd", ".", false, false).types.First.Name.EndsWith("Adder")
@@ -71,7 +73,8 @@ Collect(path Text, root Text) List(TypeEntry)
 			return List(TypeEntry)
 		mains = mains + Leading(value, chunks(index).Length)
 		used = used + value
-	Merge(mains, used)
+	merged = Merge(mains, used)
+	chunks.Length > 1 then FolderBuild(Paths(path)).SeedLinks(merged, root) else merged
 Qualify(types List(TypeEntry), path Text, root Text) List(TypeEntry)
 	NativeFolder.Qualify(Greeting, Hellos.First, ".").First.Name is "Strict/Examples/HelloLogger"
 	NativeFolder.Qualify(List(TypeEntry) + Counting, Hellos.First, ".").First.Name is "Strict/A"
@@ -89,10 +92,13 @@ Order(types List(TypeEntry), count Number) List(TypeEntry)
 		return types
 	rest = types.Slice(count, types.Length - count)
 	Leading(types, count) + rest.SortedBy(EmitLines.Names(rest))
-CollectAll(paths Texts, root Text, files = List(Text), inference TypeInference = ResolveCheck.Counting) List(TypeEntry) native
+CollectAll(paths Texts, root Text, sourced = NoSources, inference TypeInference = ResolveCheck.Counting) List(TypeEntry) native
 	NativeFolder.CollectAll(Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
+	files = sourced.sources
 	usedFiles = files.Length > 0 then files else SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)
-	rounds = Rounds(paths, root, usedFiles, files.Length > 0 then inference else ResolveCheck.Inference(usedFiles))
+	restamped = paths.Length > 1 then BinarySources(usedFiles).Stamped else BinarySources(usedFiles)
+	stamped = sourced.stamps.Length is usedFiles.Length and usedFiles.Length > 0 then sourced else restamped
+	rounds = Rounds(paths, root, stamped, files.Length > 0 then inference else ResolveCheck.Inference(usedFiles))
 	if rounds.Length < paths.Length
 		return List(TypeEntry)
 	mutable mains = List(Mutable(TypeEntry))
@@ -101,14 +107,14 @@ CollectAll(paths Texts, root Text, files = List(Text), inference TypeInference =
 		mains.Add(value.entries.First)
 		used = used + value.entries
 	Qualify(Merge(mains, used), paths.First, root)
-Rounds(paths Texts, root Text, files Texts, inference TypeInference) List(LinkRound)
-	NativeFolder.Rounds(List(Text) + "Missing.strict", ".", List(Text), ResolveCheck.Counting).Length is 0
-	sources = paths.Length > 1 and files.Length > 0 then BinarySources(files).Stamped else BinarySources(List(Text))
-	stamped = sources.Indexed
+Rounds(paths Texts, root Text, sources BinarySources, inference TypeInference) List(LinkRound)
+	NativeFolder.Rounds(List(Text) + "Missing.strict", ".", NoSources, ResolveCheck.Counting).Length is 0
+	isMulti = paths.Length > 1 and sources.sources.Length > 0
+	stamped = isMulti then sources.Indexed else Dictionary(Text, Number)
 	mutable rounds = List(Mutable(LinkRound))
-	mutable known = LinkCache(root).At(sources.sources, sources.stamps, Dictionary(Text, TypeEntry), false)
+	mutable known = isMulti then LinkCache(root).At(sources.sources, sources.stamps, NoTypes, false) else NoTypes
 	for paths
-		linked = LinkTypes(value, root, files, inference, known, stamped)
+		linked = LinkTypes(value, root, sources.sources, inference, known, stamped)
 		if linked.entries.Length is 0
 			return rounds
 		rounds.Add(linked)

@@ -83,3 +83,22 @@ Names(paths Texts, skipped Texts) Texts
 Several(programs Texts) Error
 	FolderBuild(List(Text) + run).Several(("a.strict", "b.strict")).text.StartsWith("SeveralPrograms")
 	Error("SeveralPrograms: run one of " + Text.Combine(programs) + " with strict <file>")
+SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
+	FolderBuild(List(Text) + NativeFolder.Hellos.First).SeedLinks(NativeFolder.Greeting, ".") is NativeFolder.Greeting
+	if given.Length is 0
+		return merged
+	files = SourceFiles(root).Of(FileCompiler.Normalize(given.First), given)
+	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
+	mutable known = Dictionary(Text, TypeEntry)
+	for merged
+		methods = value.Name is in valid then CleanMethods(value.methods) else List(MethodEntry)
+		if methods.Length > 0
+			cleaned = TypeEntry(value, methods = methods)
+			known(cleaned.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(cleaned).Sorted, ";")) = cleaned
+	ignore(LinkCache(root).Save(BinarySources(files).Stamped, known, List(Text), 0))
+	merged
+CleanMethods(methods List(MethodEntry)) List(MethodEntry)
+	FolderBuild.CleanMethods(NativeFolder.Counting.methods).Length is 1
+	for methods
+		if value.Name.StartsWith(TestCodegen.Runner) is false
+			value

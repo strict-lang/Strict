@@ -1,5 +1,6 @@
 has selection Text = ""
 constant Size = 8
+constant RootSize = 12
 constant Saving = "obj/output/Hellos.strictbinary"
 constant Unsaved = "obj/output/Unsaved.strictbinary"
 constant Pended = "obj/output/Pended"
@@ -23,7 +24,8 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	mutable chunks = List(Mutable(Texts))
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
-		limit = isParallel then Size else paths.Length
+		wide = folders.Length > 1 then (index is 0 then RootSize else Size * 2) else Size
+		limit = isParallel then wide else paths.Length
 		count = paths.Length is 0 or limit is 0 then 0 else ((paths.Length + limit - 1) / limit).Floor
 		size = count > 1 and folders.Length > 1 then ((paths.Length + count - 1) / count).Floor else limit
 		for Range(0, count)
@@ -97,21 +99,22 @@ CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
 	NativeChunks("*").CollectCached(cachedInf, NativeFolder.Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
 	dec = EntryDecoder.Of(File(infPath).ReadBytes)
 	texts = dec.names
-	pos = 1 + dec.stream(0)
-	counts = dec.stream.Slice(pos, dec.stream.Length - pos)
+	counts = dec.stream.Slice(1 + dec.stream(0), dec.stream.Length - 1 - dec.stream(0))
 	files = texts.Slice(0, counts(0))
 	names = texts.Slice(counts(0), counts(1))
+	base = 2 + counts(0)
 	mutable offset = counts(0) + counts(1)
 	mutable scopes = List(Mutable(Scope))
 	for Range(0, 4 * counts(1))
-		nLen = counts(2 + value * 2)
-		tLen = counts(3 + value * 2)
+		nLen = counts(base + value * 2)
+		tLen = counts(base + 1 + value * 2)
 		scopes.Add(Scope(texts.Slice(offset, nLen), texts.Slice(offset + nLen, tLen), owner = texts(offset + nLen + tLen)))
 		offset = offset + nLen + tLen + 1
 	count = counts(1)
 	known = KnownTypes(names, scopes.Slice(0, count), scopes.Slice(count, count), scopes.Slice(2 * count, count))
+	sourced = BinarySources(files, counts.Slice(2, counts(0)))
 	folder = NativeFolder(selection, false, isChecked = File(infPath + checkedExtension).Exists)
-	folder.CollectAll(paths, root, files, TypeInference(known, scopes.Slice(3 * count, count)))
+	folder.CollectAll(paths, root, sourced, TypeInference(known, scopes.Slice(3 * count, count)))
 WriteInference(chunks List(Texts), root Text, path Text) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
 	mutable all = List(Mutable(Text))
@@ -120,7 +123,7 @@ WriteInference(chunks List(Texts), root Text, path Text) native
 	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
 	inf = FrontProfile.PrepareChunks(files, root, path)
 	mutable texts = files + inf.types.names
-	mutable counts = (files.Length, inf.types.names.Length)
+	mutable counts = (files.Length, inf.types.names.Length) + BinarySources(files).Stamped.stamps
 	for inf.types.members + inf.types.methods + inf.types.parameters + inf.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner

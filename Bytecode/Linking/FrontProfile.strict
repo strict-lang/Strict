@@ -3,6 +3,8 @@ constant Running = TypeCodegen("Strict/A", ("Run Number", "\t1"), ValueCodegen.N
 constant Emptied = MethodEntry(MethodEntry.GoRun, instructions = List(InstructionEntry))
 constant Tested = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", List(InstructionEntry))
 constant prePath = "obj/output/Pre"
+constant preSource = "./obj/output/PreSelf.strict"
+constant preLines = ("has item PreSelf", "Self PreSelf", "\titem")
 constant filesText = " files)"
 Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry)) TypeEntry
 	FrontProfile.Entry(Running, false, true).Name is "A"
@@ -72,7 +74,9 @@ Finish(round LinkRound, checked List(TypeEntry), isSaving Boolean) LinkRound
 	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, true) is LinkRound.Single
 	isSaving then LinkHomes(round.With(checked)).Saved else round.With(checked)
 PrepareChunks(files Texts, root Text, path Text) TypeInference slow
-	FrontProfile.PrepareChunks(FileCompiler.Logging, ".", prePath).types.names.Length is 3
+	File(prePath + ".checked").Delete is not Error or true
+	File(preSource).Write(preLines) is not Error
+	FrontProfile.PrepareChunks(List(Text) + preSource, ".", prePath).types.names.Length is 1
 	File(prePath + ".checked").Exists
 	LinkHomes.Single.Seed(files, root)
 	inference = InferenceDisk(root).Load(files)
@@ -80,7 +84,8 @@ PrepareChunks(files Texts, root Text, path Text) TypeInference slow
 		File(path + ".checked").Write("1")
 	inference
 IsPrechecked(root Text, files Texts, inference TypeInference) Boolean slow
-	FrontProfile.IsPrechecked(".", FileCompiler.Logging, InferenceDisk.Logged)
+	File(preSource).Write(preLines) is not Error
+	FrontProfile.IsPrechecked(".", List(Text) + preSource, ResolveCheck.Inference(List(Text) + preSource))
 	stamps = BinarySources(files).Stamped.Indexed
 	toCheck = Uncheck(files, stamps)
 	isClean = (FileCompiler.Problems(toCheck) - "").Length is 0 and HasValidMembers(files, inference)

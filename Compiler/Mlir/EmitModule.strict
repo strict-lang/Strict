@@ -108,7 +108,8 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction)) T
 	main = Entry(wired.First, Others(wired), entrySymbol).Main
 	host = outer.Text.Combine(lines + Globals(functions).Lines + table + main + "}", "\n")
 	Phases.Report("Emission / globals and assembly", before)
-	outer.Text.Combine((host, device, platform is Platform.Web then WgslShader.Scripts(functions) else "") - "", "\n")
+	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
+	device is "" and scripts is "" then host else outer.Text.Combine((host, device, scripts) - "", "\n")
 Functions List(EmitFunction) slow
 	Counters.Functions.Length is 1
 	Pair.Functions.Length is 2

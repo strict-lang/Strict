@@ -32,11 +32,15 @@ ProcessStart(id Number) Text slow
 	HoldCheck(".").ProcessStart(99999999) is gone
 	if id <= 0
 		return gone
+	self = Process.Current.executable
+	if id is Process.Id and Memo.Texts(self, FileName + id).Length > 0
+		return Memo.Texts(self, FileName + id).First
 	found = "if($p){$p.StartTime.ToUniversalTime().ToString('o')}else{'" + gone + "'}"
 	script = "$p=Get-Process -Id " + id + " -EA SilentlyContinue;" + found
 	win = Process.RunTool("powershell", "-NoProfile -Command \"" + script + "\"")
 	result = Process.OperatingSystem is "Windows" then win else Process.RunTool("ps", "-p " + id + " -o lstart=")
-	result.Output.Trim is "" and result.exitCode is 1 then gone else result.Output.Trim
+	started = result.Output.Trim is "" and result.exitCode is 1 then gone else result.Output.Trim
+	id is Process.Id and started is not "" then Memo.Keep(self, FileName + id, List(Text) + started).First else started
 IsInstalled(executable Text) Boolean
 	HoldCheck(".").IsInstalled("strict.exe")
 	HoldCheck(".").IsInstalled("strict.stage1.exe") is false

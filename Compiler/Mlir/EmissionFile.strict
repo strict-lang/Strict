@@ -45,5 +45,6 @@ Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 			lines.Add(header + value)
 			lines.Add(emitted(index))
 			current(value) = emitted(index)
-	WholeFile(path).Write(Text.Combine(lines, "\n") + EmissionCache.Separator)
+	lines.Add(header)
+	WholeFile(path).Write(Text.Combine(lines, "\n"))
 	current
