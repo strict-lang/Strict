@@ -39,7 +39,8 @@ IsChanged(at Number, register Number) Boolean
 	if entry.kind is not InstructionType.Invoke or offset < 1 or offset > 1 + PayloadDecoder(entry).ArgumentCount
 		return false
 	changed = ChangeMap(function, at)
-	(offset is 1 or offset - 2 < changed.Callee.parameters.Length) and changed.IsRead(register)
+	isRead = changed.CanChange(entry.texts(0)) and changed.IsRead(register)
+	isRead and (offset is 1 or offset - 2 < changed.Callee.parameters.Length)
 WrittenKind(writer Number) Text
 	Graded.WrittenKind(3) is "Boolean"
 	Graded.WrittenKind(6) is "Shape"

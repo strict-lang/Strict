@@ -57,11 +57,11 @@ Apply(line Text)
 	Sample.Apply("bad") is not Error
 	at = line.IndexOf("\t")
 	file = at > 0 then line.Substring(0, at) else ""
-	if file is not "" and Memo.Has(file, packagesKind) and Memo.Has(file, mentionsKind) and Memo.Has(file, headsKind)
-		return
-	if IsRefused(line)
+	if file is "" or Memo.Has(file, packagesKind) and Memo.Has(file, mentionsKind) and Memo.Has(file, headsKind)
 		return
 	parts = line.Split("\t")
+	if parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(file) to Text)
+		return
 	KeepKind(file, packagesKind, parts(2), false)
 	KeepKind(file, mentionsKind, parts(3), false)
 	KeepKind(file, headsKind, parts(4), true)
@@ -76,10 +76,18 @@ IsRefused(line Text) Boolean
 	parts.Length < 5 or parts(1) is not (SourceDisk(".").Stamp(parts(0)) to Text)
 KeepKind(file Text, kind Text, raw Text, withHead Boolean)
 	SourceScans.KeepKind("./Missing.strict", packagesKind, missingScan, false) is not Error
+	SourceScans.KeepKind(scanMergeKept, "test_heads", "width", true) is not Error
+	Memo.Texts(scanMergeKept, "test_heads") is (Nothing, "width")
 	if raw is missingScan
 		return
-	items = raw is "" then List(Text) else raw.Split(comma)
-	ignore(Memo.Keep(file, kind, withHead then emptyScan + items else (items.Length is 0 then emptyScan else items)))
+	if raw is "" or raw is Nothing and withHead is false
+		ignore(Memo.Keep(file, kind, emptyScan))
+		return
+	if raw.IndexOf(comma) < 0
+		ignore(Memo.Keep(file, kind, withHead then (Nothing, raw) else List(Text) + raw))
+		return
+	items = raw.Split(comma)
+	ignore(Memo.Keep(file, kind, withHead then emptyScan + items else items))
 SaveFiles(files Texts) Texts slow
 	SourceScans.SaveFiles(List(Text)).Length is 0
 	mutable grouped = Dictionary(Text, Texts)

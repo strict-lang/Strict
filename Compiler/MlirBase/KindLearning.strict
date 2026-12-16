@@ -35,6 +35,8 @@ ChangedRegisters(at Number, entry InstructionEntry) Numbers
 	if entry.kind is not InstructionType.Invoke
 		return List(Number)
 	changed = ChangeMap(function, at)
+	if changed.CanChange(entry.texts(0)) is false
+		return List(Number)
 	limit = changed.Callee.parameters.Length
 	for Range(1, 2 + PayloadDecoder(entry).ArgumentCount)
 		reg = entry.payload(0) + value

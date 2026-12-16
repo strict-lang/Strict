@@ -11,6 +11,7 @@ constant gitReady = Directory.Create(gitDir) is not Error and Process.RunTool(gi
 constant Edited = gitReady and File(gitDir + "/Asking/Edited.strict").Write("Go Number\n\t1") is not Error
 constant editedIssue = "./Asking/Edited.strict:line 2: CharacterCountMustBeWithinLimit: 186 > 120"
 constant committedIssue = "./Search/Kept.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120"
+constant cleanReady = SiblingIssues.IsCleanRepoReady
 Pending Texts slow
 	Edited and SiblingIssues(gitDir, (editedIssue, committedIssue)).Pending is (editedIssue)
 	SiblingIssues("obj/output/Missing", List(Text) + committedIssue).Pending.Length is 0
@@ -47,7 +48,7 @@ HasChanges Boolean slow
 IsClean(path Text) Boolean slow
 	SiblingIssues.IsClean("obj/output/Missing") is false
 	Edited and SiblingIssues.IsClean(gitDir + "/Asking/Edited.strict") is false
-	IsCleanRepoReady and SiblingIssues.IsClean(cleanFile) and SiblingIssues.IsClean(cleanDir)
+	cleanReady and SiblingIssues.IsClean(cleanFile) and SiblingIssues.IsClean(cleanDir)
 	SiblingIssues.IsClean(cleanDir + "/obj/Ignored.strict") is false
 	File(cleanFile).Write("Run\n\t1") is not Error and SiblingIssues.IsClean(cleanFile) is false
 	slashed = path.Replace("\\", "/")
@@ -62,7 +63,7 @@ IsClean(path Text) Boolean slow
 	tracked = Process.RunTool(gitTool, gitAt + target + query)
 	tracked.exitCode is 0 and (isFolder is false or tracked.Output.Trim is not "")
 IsCleanRepoReady Boolean slow
-	SiblingIssues.IsCleanRepoReady
+	cleanReady is true
 	ignore(Directory.Delete(cleanDir))
 	Directory.Create(cleanDir + "/obj")
 	ignore(Process.RunTool(gitTool, "init -q " + cleanDir))

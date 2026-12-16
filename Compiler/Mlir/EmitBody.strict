@@ -12,12 +12,17 @@ Text Text
 		signature.Add("%p" + index + ": f64")
 	signed = "(" + outer.Text.Combine(signature, ", ") + ") -> f64"
 	header = "  func.func private @" + function.Symbol + signed + " attributes {llvm.linkage = #llvm.linkage<internal>} {"
+	handed = Handed(function, 0).Slots
+	body = BodyLines(SerialCall(function, -1).Hidden, EmitLines(function), handed.Length > 0)
 	outlined = ParallelEmit(function, 0).Outlined + Cached(function).Wrapper
-	outer.Text.Combine(List(Text) + header + Slots + Tensors(function).Prologue + Body + "  }" + outlined, "\n")
+	outer.Text.Combine(List(Text) + header + AllSlots(handed) + Tensors(function).Prologue + body + "  }" + outlined, "\n")
 Slots Texts
 	Counted.Slots.Length is 17
 	outer.Text.Combine(EmitBody(Groups.Norming.function).Slots).IndexOf("%memo11 = llvm.alloca") > 0
 	outer.Text.Combine(EmitBody(Calls.Shapes).Slots).IndexOf("%handed1 = llvm.alloca") > 0
+	AllSlots(Handed(function, 0).Slots)
+AllSlots(handed Texts) Texts
+	Counted.AllSlots(List(Text)).Length is 17
 	mutable lines = List(Mutable(Text))
 	prefix = EmitFunction.Prologue + EmitFunction.WholeFailure
 	for prefix + "    %flag = llvm.alloca %one x i1 : (i64) -> !llvm.ptr" + Embedded(function).Stacks
@@ -28,7 +33,7 @@ Slots Texts
 		lines.Add(line)
 	for at, line in function.method.instructions.Length, LoopAt(at, function.method.instructions(at))
 		lines.Add(line)
-	lines + GroupMemo(function, 0).Memos + Handed(function, 0).Slots + EmitLines(function).Allocated + Entry
+	lines + GroupMemo(function, 0).Memos + handed + EmitLines(function).Allocated + Entry
 LoopAt(position Number, step InstructionEntry) Texts
 	Counted.LoopAt(0, InstructionEntry.Return(0)).Length is 0
 	step.kind is InstructionType.LoopBegin then LoopSlots(position) else List(Text)
@@ -57,20 +62,20 @@ Body Texts
 	Counted.Body.Last is "    return %zero : f64"
 	EmitBody(EmitLines.Lined).Body.Length > EmitBody(EmitLines.Unlined).Body.Length
 	outer.Text.Combine(EmitBody(PackValues.Listing.function).Body).IndexOf("@strict_two_list(") > 0
-	BodyLines(SerialCall(function, -1).Hidden, EmitLines(function))
-BodyLines(hidden Numbers, counter EmitLines) Texts
+	BodyLines(SerialCall(function, -1).Hidden, EmitLines(function), Handed(function, 0).Slots.Length > 0)
+BodyLines(hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	Counted.BodyLines(List(Number) + 0, EmitLines(EmitFunction.Counter)).Last is "    return %zero : f64"
 	mutable lines = List(Mutable(Text))
-	for at, line in function.method.instructions.Length, StepLines(at, hidden, counter)
+	for at, line in function.method.instructions.Length, StepLines(at, hidden, counter, hasHanded)
 		lines.Add(line)
 	instructions = function.method.instructions
 	isReturning = instructions.Length > 0 and instructions.Last.kind is InstructionType.Return
 	isReturning then lines else lines + counter.End + PlaceSpans(function).EmitReturn(-2)
-StepLines(position Number, hidden Numbers, counter EmitLines) Texts
+StepLines(position Number, hidden Numbers, counter EmitLines, hasHanded = true) Texts
 	Counted.StepLines(0, List(Number) + 0, EmitLines(EmitFunction.Counter)).Length is 0
 	isHidden = hidden.Length > 0 and position is in hidden
-	isHidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position)
-Emit(position Number) Texts
+	isHidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position, hasHanded)
+Emit(position Number, hasHanded = true) Texts
 	Counted.Emit(0).Length is 19
 	EmitBody(FilterEmit.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"
 	EmitBody(FilterEmit.Filtering.function).Emit(7)(3) is "    llvm.store %t7n, %v_forResult : f64, !llvm.ptr"
@@ -81,13 +86,17 @@ Emit(position Number) Texts
 		return kind is InstructionType.LoopBegin then loops.Begin else loops.End
 	if kind > InstructionType.StoreSeparator and kind < InstructionType.BinaryOperatorsSeparator
 		return Statements(function, position).Binary(function.method.instructions(position))
-	isCall = kind is in (InstructionType.Invoke, InstructionType.Print, InstructionType.FieldLoad)
+	changed = ChangeMap(function, position).With(CoreEmit(position, kind))
+	repacked = PackValues(function, position).Repacked
+	packed = repacked.Length is 0 then changed else changed + repacked
+	hasHanded then Handed(function, position).Wrap(packed) else packed
+CoreEmit(position Number, kind Number) Texts
+	Counted.CoreEmit(0, InstructionType.LoadConstantToRegister).Length > 0
+	if kind is in (InstructionType.Invoke, InstructionType.Print, InstructionType.FieldLoad)
+		return Calls(function, position).Emitted
 	lists = ItemLists(function, position)
-	isList = isCall is false and (kind is in Statements.ListKinds or lists.IsElementStore)
-	other = isList then EmitList(lists) else Statements(function, position).Emitted
-	emitted = isCall then Calls(function, position).Emitted else other
-	changed = ChangeMap(function, position).With(emitted)
-	Handed(function, position).Wrap(changed + PackValues(function, position).Repacked)
+	isList = kind is in Statements.ListKinds or lists.IsElementStore
+	isList then EmitList(lists) else Statements(function, position).Emitted
 EmitList(lists ItemLists) Texts
 	"    func.call @strict_rc_written(%t4fp) : (!llvm.ptr) -> ()" is in wired.EmitList(ItemLists(wired.function, 4))
 	EmitBody(StepFacts.Doubling).EmitList(ItemLists(StepFacts.Doubling, 5)) is ItemLists(StepFacts.Doubling, 5).Emitted

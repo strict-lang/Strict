@@ -175,10 +175,7 @@ Callee(type TypeEntry, call InstructionEntry) MethodEntry
 	callee.parameters.Length > call.payload(5 + call.payload(3)) then NoMethod else callee
 Declare(type TypeEntry, call InstructionEntry) MethodEntry
 	Sample.Declare(Shifter, unfilled).Name is "Shift"
-	mutable names = List(Text)
-	for call.texts
-		if index > 2
-			names = names + value
+	names = call.texts.Length > 3 then call.texts.Slice(3, call.texts.Length - 3) else List(Text)
 	type.Callee(call.texts(1), call.payload(5 + call.payload(3)), call.texts(2), names)
 Splice(owner TypeEntry, callee MethodEntry, call InstructionEntry, base Number) InlineSplice
 	Sample.Splice(Listed, First, InstructionEntry.Invoke(1, ("List(Number)", "", ""), List(Number), -1), 2).member is ""

@@ -51,7 +51,10 @@ IsPacked(kind Text) Boolean
 	PackedKinds(PackValues.Halved.function, 0).IsPacked("Halving")
 	PackedKinds(PackValues.Listing.function, 0).IsPacked("Pairing")
 	PackedKinds(PackValues.Listing.function, 0).IsPacked(listNumber) is false
-	IsPair(kind) or KindShapes(function).Count(kind) > 0
+	PackedKinds(PackValues.Listing.function, 0).IsPacked("Number") is false
+	if Instantiation.IsBaseName(kind) or kind.StartsWith("Dictionary(")
+		return false
+	KindShapes(function).IsPairListed(kind) or KindShapes(function).Count(kind) > 0
 PairHelper(entry InstructionEntry, owner Text, name Text) Text
 	PackedKinds(PairSlots.Sample.function, 0).PairHelper(PairSlots.Reading, "Number", "X") is ""
 	if KindShapes(function).IsPaired(owner) is false

@@ -30,12 +30,16 @@ Wrap(emitted Texts) Texts
 	Built.Wrap(List(Text)).Last is "    llvm.store volatile %t1hand, %handed1 : f64, !llvm.ptr"
 	Area.Wrap(List(Text)).First is "    %t2hand1 = llvm.load volatile %handed1 : !llvm.ptr -> f64"
 	Area.Wrap(List(Text)).Last is "    llvm.store volatile %zero, %handed1 : f64, !llvm.ptr"
+	writers = Writers
+	kept = Kept
+	if writers.Length is 0 and kept.Length is 0
+		return emitted
 	mutable reloads = List(Mutable(Text))
 	mutable clears = List(Mutable(Text))
-	for Writers
+	for writers
 		reloads = reloads + Reload(value)
 		clears = clears + ("    llvm.store volatile %zero, %handed" + value + Stored)
-	reloads + emitted + clears + Kept
+	reloads + emitted + clears + kept
 Writers Numbers
 	Area.Writers is (1)
 	steps = function.method.instructions
