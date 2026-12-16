@@ -6,6 +6,7 @@ constant strictName = "Strict"
 constant strictPrefix = "Strict/"
 constant slash = "/"
 constant colon = ":"
+constant uniqueScanLimit = 16
 constant preparedLogging = MethodGroups.Prepare(FileCompiler, FileCompiler.Logging, ".")
 constant builtLogging = MethodGroups.BuildMain(preparedLogging, "./Logger.strict", ".", ValueCodegen.NoTypes, FileCompiler.Logging)
 Grouped Dictionary(Text, Texts)
@@ -147,3 +148,18 @@ SelectGroups(host FileCompiler, chosen Texts) Dictionary(Text, Text)
 	MethodGroups.SelectGroups(preparedLogging, FileCompiler.Logging)(":Logger") is "Strict/Logger"
 	MethodGroups.SelectGroups(preparedLogging, List(Text)).Length is 0
 	host.Names.Length > 0 and host.Names.Length is chosen.Length then host.Groups else Dictionary(Text, Text)
+UniqueTexts(texts Texts) Texts
+	MethodGroups.UniqueTexts(("a", "b", "a", "c", "b")) is ("a", "b", "c")
+	constant twenty = MethodGroups.Prefixes("A/B/C/D/E/F/G/H/I/J") + MethodGroups.Prefixes("A/B/C/D/E/F/G/H/I/J")
+	MethodGroups.UniqueTexts(twenty).Length is 10
+	if texts.Length < uniqueScanLimit
+		return texts.Unique
+	mutable seen = Dictionary(Text, Boolean)
+	for texts
+		if value is not in seen
+			seen(value) = true
+			value
+Keys(map Dictionary(Text, Texts)) Texts
+	MethodGroups.Keys(Dictionary(("a", List(Text)))) is ("a")
+	for map.keysAndValues
+		value.Key

@@ -97,10 +97,12 @@ Others Texts
 	Both.Other(Counted.entry, 1)(0) is "    %selfslot1 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	Both.Other(Counted.entry, 1)(1) is "    %t0e1_oz = arith.constant 8 : i64"
 	Both.Other(Counted.entry, 1)(5) is "    %self1 = llvm.load %selfslot1 : !llvm.ptr -> f64"
-	mutable lines = List(Mutable(Text))
+	for group, line in OtherGroups, group
+		line
+OtherGroups List(Texts)
+	Both.OtherGroups.First.First is "    %selfslot1 = llvm.alloca %one x f64 : (i64) -> !llvm.ptr"
 	for others
-		lines = lines + Other(value, index + 1)
-	lines
+		Other(value, index + 1)
 EntryCall Text
 	Counted.EntryCall is "    %result = func.call @Counter_Run_0(%self) : (f64) -> f64"
 	Framed.EntryCall is "    %result = func.call @Shape_Run_1(%self, %arg0) : (f64, f64) -> f64"

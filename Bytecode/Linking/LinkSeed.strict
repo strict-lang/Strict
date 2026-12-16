@@ -84,7 +84,7 @@ Round(entry TypeEntry) LinkRound
 	Sample.Round(Called).signatures is ("Strict/Bytecode/HelloLogger:")
 	Narrow.Round(runOnly).signatures is ("Strict/B:Run", "Strict/C:Two")
 	start = Step(entry, EmptyMap)
-	Wave(LinkRound(linker, List(TypeEntry) + entry, List(Text)), start, Keys(start))
+	Wave(LinkRound(linker, List(TypeEntry) + entry, List(Text)), start, MethodGroups.Keys(start))
 Grow(previous LinkRound, next LinkRound, pass = 0) LinkRound
 	Sample.Grow(LinkRound.Single, LinkRound.Single) is LinkRound.Single
 	Narrow.Grow(LinkRound.Single, grownRound).entries.Length is 4
@@ -96,7 +96,7 @@ Grow(previous LinkRound, next LinkRound, pass = 0) LinkRound
 		return next
 	start = ToUsed(next.signatures)
 	seeds = Seeds(next, fresh, start)
-	seeds.Length is 0 then next else Wave(next, Merge(start, seeds), Keys(seeds))
+	seeds.Length is 0 then next else Wave(next, Merge(start, seeds), MethodGroups.Keys(seeds))
 Seeds(next LinkRound, fresh Texts, start Dictionary(Text, Texts)) Dictionary(Text, Texts)
 	Sample.Seeds(LinkRound.Single, List(Text), EmptyMap).Length is 0
 	Narrow.Seeds(grownRound, grownRound.signatures, EmptyMap)("Strict/B") is ("Go", "Run")
@@ -111,7 +111,7 @@ Wave(base LinkRound, start Dictionary(Text, Texts), frontier Texts) LinkRound
 	mutable used = start
 	mutable added = EmptyMap
 	for Range(0, 16)
-		used = Expand(used, value is 0 then frontier else Keys(added))
+		used = Expand(used, value is 0 then frontier else MethodGroups.Keys(added))
 		round = used.Length >= LinkFresh.ExpandLimit then All(base) else AsRound(base, used)
 		added = used.Length >= LinkFresh.ExpandLimit then EmptyMap else Extra(round, used)
 		if added.Length is 0
@@ -135,14 +135,15 @@ Expand(start Dictionary(Text, Texts), queue Texts) Dictionary(Text, Texts)
 	for Range(0, linker.Known.Length * 6 + 1)
 		if value >= work.Length or used.Length >= LinkFresh.ExpandLimit
 			return used
-		for Step(Pick(work(value), used(work(value))), used).keysAndValues
+		for Step(Delta(work(value), used), used).keysAndValues
+			names = value.Key is in used then value.Value - used(value.Key) else value.Value
+			work.Add((value.Key is in used then "+" else "") + value.Key + ":" + Text.Combine(names, ";"))
 			used(value.Key) = value.Value
-			work.Add(value.Key)
 	used
 Extra(round LinkRound, used Dictionary(Text, Texts)) Dictionary(Text, Texts)
 	Sample.Extra(LinkRound.Single, EmptyMap).Length is 0
 	floorSeed.Extra(flooring, EmptyMap)("Strict/Number") is ("Floor")
-	invoked = round.Targets.Unique
+	invoked = MethodGroups.UniqueTexts(round.Targets)
 	folder = Path(linker.main.fullName).PathOnly.text
 	traited = TraitLinks(linker.main.inference, folder).Implementers(invoked, round.entries)
 	extra = traited + round.Forward(invoked + traited)
@@ -203,13 +204,23 @@ Add(types Texts, usedMethods Dictionary(Text, Texts), used Dictionary(Text, Text
 			if value is not in used or added.Length > prior.Length
 				next(value) = added
 	next
-Keys(map Dictionary(Text, Texts)) Texts
-	Sample.Keys(Dictionary(("a", List(Text)))) is ("a")
-	for map.keysAndValues
-		value.Key
+Delta(item Text, used Dictionary(Text, Texts)) TypeEntry
+	Narrow.Delta("Strict/B", Dictionary(("Strict/B", ("Go", "Run")))).methods.Length is 2
+	Narrow.Delta("Strict/B:Go;Run", EmptyMap).methods.Length is 2
+	Narrow.Delta("+Strict/B:Run", EmptyMap).methods.Length is 1
+	Narrow.Delta("+Strict/B:Run", EmptyMap).members.Length is 0
+	if item.IndexOf(":") < 0
+		return Pick(item, used(item))
+	isDelta = item.StartsWith("+")
+	parsed = Signature(isDelta then item.Substring(1) else item)
+	if isDelta is false
+		return Pick(parsed.Type, parsed.Names)
+	found = linker.Known(Cover(parsed.Type, parsed.Names))
+	TypeEntry(found.Name, List(MemberEntry), BinaryLinks.User.Pick(found, parsed.Names))
 Targets(current TypeEntry, invoked Texts = List(Text), hasInvoked = false) Texts
 	Sample.Targets(Called) is ("Strict/Bytecode/HelloLogger")
 	Sample.Targets(Called, List(Text) + "Strict/B.Go", true) is ("Strict/B")
 	name = current.Name.IndexOf("/") < 0 then linker.main.fullName else current.Name
 	calls = hasInvoked then invoked else current.Invoked
-	linker.BaseTypes(linker.Elements(current.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/"))), calls)
+	unique = MethodGroups.UniqueTexts(current.UsedTypes)
+	linker.BaseTypes(linker.Elements(unique, name.Substring(0, name.LastIndexOf("/"))), calls)

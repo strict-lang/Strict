@@ -2,7 +2,7 @@ has logger
 constant Marker = "- nightly "
 constant bugsFile = "bugs.md"
 constant dated = 12
-constant Average = "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average"
+constant Average = "(Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter 'Name=''_Total''').PercentProcessorTime"
 constant lastHour = 6
 constant retrySeconds = 900
 constant busyPercent = 10
@@ -57,6 +57,7 @@ GpuLoad Number slow
 	highest
 Percent(text Text) Number
 	Nightly(Logger).Percent(" 7\r") is 7 and Nightly(Logger).Percent("busy") is 100
+	Average.IndexOf("Win32_PerfFormattedData_PerfOS_Processor") > 0
 	trimmed = text.Trim
 	for trimmed
 		if value is not in "0123456789."

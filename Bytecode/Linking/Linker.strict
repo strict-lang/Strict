@@ -73,9 +73,9 @@ Next(round LinkRound) LinkRound slow
 	homeless.Next(LinkRound.Greeting).signatures is ("Strict/Logger:")
 	homeless.Next(LinkRound(Hello, LinkRound.Forwarding, List(Text) + "Strict/W:Code")).entries.First.methods.Length is 2
 	homeless.Next(LinkRound.Greeting).linker.Homes.Length is 0
-	used = round.Targets.Unique
+	used = MethodGroups.UniqueTexts(round.Targets)
 	traited = TraitLinks(main.inference, Path(main.fullName).PathOnly.text).Implementers(used, round.entries)
-	invoked = traited.Length is 0 then used else (used + traited).Unique
+	invoked = traited.Length is 0 then used else MethodGroups.UniqueTexts(used + traited)
 	completed = LinkRound(round, entries = Complete(round.entries, invoked))
 	targets = invoked + completed.Forward(invoked)
 	signed = Signatures(Linkable(BaseTypes(round.UsedTypes, targets), round.signatures), targets)
@@ -134,7 +134,7 @@ BaseTypes(used Texts, targets Texts) Texts
 	mutable types = List(Mutable(Text))
 	for targets
 		types.Add(value.Substring(0, value.LastIndexOf(".")))
-	for (types + used).Unique
+	for MethodGroups.UniqueTexts(types + used)
 		if value is not main.fullName
 			value
 UsedMethods(targets Texts) Dictionary(Text, Texts)
@@ -201,7 +201,7 @@ UsedTypes(entries List(TypeEntry)) Texts
 	mutable types = List(Mutable(Text))
 	for entries
 		name = value.Name.IndexOf("/") < 0 then main.fullName else value.Name
-		for Elements(value.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/")))
+		for Elements(MethodGroups.UniqueTexts(value.UsedTypes), name.Substring(0, name.LastIndexOf("/")))
 			types.Add(value)
 	types
 Elements(types Texts, package Text) Texts

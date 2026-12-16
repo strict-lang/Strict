@@ -39,13 +39,15 @@ Compiling(type Text, methods Texts) TypeEntry slow
 Assemble(type Text, methods Texts, compiled TypeEntry) TypeEntry
 	Housed.Assemble("Strict/Logger", List(Text) + "Run", BinaryLinks.Unknown).methods.Length is 1
 	Housed.Assemble("Strict/Logger", List(Text), Linker.Go) is Linker.Go
+	Housed.Assemble("Strict/Logger", List(Text), BinaryLinks.Unknown).members is TypeEntry.HelloLogger.members
 	Housed.Assemble("Strict/Logger", ("Run", "Add"), Adding).methods.Length is 2
 	Housed.Assemble("Strict/Logger", List(Text) + "Run", Rerun).methods is Rerun.methods
 	Housed.Assemble("Strict/Logger", List(Text) + "Run", Linker.Reading).members is TypeEntry.HelloLogger.members
 	Sample.Assemble("Strict/Logger", List(Text) + "Run", Linker.Reading).members is Linker.Reading.members
-	if methods.Length is 0
-		return compiled
 	own = Own(type)
+	if methods.Length is 0
+		isHomed = compiled.Name is "" and own.Name is not ""
+		return isHomed then TypeEntry(linker.main.Local(type), own.members, List(MethodEntry)) else compiled
 	whole = TypeEntry(own, methods = Keep(own, compiled) + compiled.methods)
 	members = own.Name is "" then compiled.members else own.members
 	TypeEntry(linker.main.Local(type), members, BinaryLinks.User.Pick(whole, methods))
@@ -75,6 +77,8 @@ Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
 	File("obj/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
 	Sample.Prepare("Strict/obj/output/Unended", List(Text)) is Error
+	if methods.Length is 0 and LinkSignature.EmptyCollection(type, type).Name is not ""
+		return List(Text)
 	problem = Problem(linker.SourcePath(type))
 	if problem is not ""
 		return Error(problem)
@@ -95,6 +99,9 @@ IsOptimized(type Text) Boolean
 	linker.main.isOptimizing or type.StartsWith(linker.main.fullName + "(") is false
 Generate(type Text, lines Texts, methods Texts, inference TypeInference) TypeEntry
 	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text), Linker.Sample.main.inference).Name is "Strict/Logger"
+	empty = methods.Length is 0 then LinkSignature.EmptyCollection(type, linker.main.Local(type)) else BinaryLinks.Unknown
+	if empty.Name is not ""
+		return empty
 	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type), linker.main.packages)
 	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
 InferenceOf(type Text) TypeInference slow

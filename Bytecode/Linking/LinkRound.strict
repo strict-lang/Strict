@@ -146,7 +146,7 @@ Unresolved Texts
 	mutable positions = Dictionary(Text, Number)
 	for TypeNames
 		positions(value) = index
-	for Targets.Unique
+	for MethodGroups.UniqueTexts(Targets)
 		if IsMissing(value, List(Text), positions)
 			value
 IsMissing(target Text, seen Texts, positions Dictionary(Text, Number)) Boolean

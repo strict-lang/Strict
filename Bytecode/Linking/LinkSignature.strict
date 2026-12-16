@@ -8,6 +8,12 @@ constant subKnown = Dictionary(("Strict/List(Supply):Run", subList), ("Strict/Li
 constant listOnly = List(Text) + "./List.strict"
 constant subFiles = ("./List.strict", "App/Supply.strict")
 constant clashFiles = ("./List.strict", "A/Supply.strict", "B/Supply.strict")
+constant listPrefix = "Strict/List("
+constant dictPrefix = "Strict/Dictionary("
+constant listMembers = (
+	MemberEntry("iterator", "Strict/Iterator", List(InstructionEntry), false),
+	MemberEntry("elements", "Strict/List()", List(InstructionEntry), false)
+)
 SigHash(path Text) Number slow
 	Sample.SigHash("./Missing.strict") is 0
 	File(path).Exists then HashCode(KeptInference.Empty.Signature(Fusion.Read(path))).Absolute else 0
@@ -113,3 +119,15 @@ Keys(known Dictionary(Text, TypeEntry)) Texts
 	LinkSignature.Keys(Dictionary(("a", TypeEntry.HelloLogger))) is ("a")
 	for known
 		value.Key
+EmptyCollection(type Text, localName Text) TypeEntry
+	LinkSignature.EmptyCollection("Strict/List(MemberEntry)", "List(MemberEntry)").members.Length is 2
+	LinkSignature.EmptyCollection("Strict/List(List(MemberEntry))", "List(List(MemberEntry))").Name is ""
+	constant dictType = "Strict/List(List(Text, MemberEntry))"
+	LinkSignature.EmptyCollection("Strict/Dictionary(Text, MemberEntry)", "D").members.First.typeName is dictType
+	if type.StartsWith(listPrefix) and type.EndsWith(")") and type.IndexOf("(") is type.LastIndexOf("(")
+		return TypeEntry(localName, listMembers, List(MethodEntry))
+	if type.StartsWith(dictPrefix) and type.EndsWith(")") and type.IndexOf(",") > 0
+		inner = type.Substring(dictPrefix.Length, type.Length - dictPrefix.Length - 1)
+		pairs = MemberEntry("keysAndValues", "Strict/List(List(" + inner + "))", List(InstructionEntry), false)
+		return TypeEntry(localName, List(MemberEntry) + pairs, List(MethodEntry))
+	BinaryLinks.Unknown
