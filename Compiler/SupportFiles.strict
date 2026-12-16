@@ -1,0 +1,229 @@
+has base Text
+has givenSources = List(Text)
+constant directEndings = (".shell.html", ".html", ".css", ".js", ".json")
+constant webEndings = (".html", ".js", ".css", ".json", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")
+constant extraEndings = (".ico", ".wasm", ".txt", ".tsv", ".csv", ".xml", ".config", ".woff", ".woff2")
+constant supportEndings = webEndings + extraEndings
+constant buildExcluded = ("obj/", "release/", "artifacts/", "tools/", ".git/", "content/")
+constant dataExcluded = ("input/", "output/", "data/", "memory/", "tasks/", "profiles/", "replays/", "models/", "tinymodels/")
+constant excludedFolders = buildExcluded + dataExcluded
+constant internalFolders = ("./Compiler/", "./Bytecode/", "./Expressions/", "./Runtime/", "./Validators/")
+constant externalSchemes = ("http://", "https://", "data:", "#", "?", "mailto:", "javascript:", "//")
+constant bodyStarts = ("if", "for", "return", "mutable", "let")
+constant attrPrefixes = ("src=\"", "href=\"", "src='", "href='")
+constant shellEnding = ".shell.html"
+constant htmlEnding = ".html"
+constant filesEnding = ".files"
+constant strictEnding = ".strict"
+constant testEnding = ".test"
+constant constantPrefix = "constant "
+constant webFolder = "Web"
+constant probeDir = "obj/output/SupportProbe"
+constant probeApp = probeDir + "/WebApp"
+constant probeCode = (
+	"constant cfg = \"config.json\"",
+	"constant unused = \"fixture.json\"",
+	"Run Number",
+	"\tFile(\"fixture.json\").Exists is true",
+	"\tpage = \"Sub/Panel.shell.html\"",
+	"\tFile(cfg).Length + page.Length"
+)
+constant sampleLines = (
+	"constant used = \"a.html\"",
+	"constant onlyTest = \"b.html\"",
+	"Run Number",
+	"\tonlyTest is \"b.html\"",
+	"\tused.Length"
+)
+Map(root Text = TypeSource.Root) Dictionary(Text, Text) slow
+	Directory.Create(probeDir + "/Sub") is not Error and Directory.Create(probeDir + "/ui") is not Error
+	File(probeApp + strictEnding).Write(probeCode) is not Error
+	File(probeApp + shellEnding).Write("<html><script src=\"ui/app.js?v=1\"></script></html>") is not Error
+	File(probeDir + "/Sub/Panel.shell.html").Write("<html>panel</html>") is not Error
+	File(probeDir + "/ui/app.js").Write("console.log(1)") is not Error
+	File(probeDir + "/config.json").Write("{}") is not Error
+	File(probeDir + "/fixture.json").Write("{\"test\":true}") is not Error
+	constant found = SupportFiles(probeDir + "/obj/WebApp", List(Text) + (probeApp + strictEnding)).Map(".")
+	"WebApp.shell.html" is in found and "Panel.shell.html" is in found and "ui/app.js" is in found
+	"config.json" is in found and "fixture.json" is not in found
+	stem = BuildOutput.Deliver(base)
+	isCompiler = Path(stem).FileName.text is "Strict" and File(stem + strictEnding).Exists is false
+	if base.EndsWith(testEnding) or isCompiler
+		return Dictionary(Text, Text)
+	parent = Release(base).Parent
+	mutable merged = DirectEntries(stem, parent)
+	for CodeEntries(stem, parent, root)
+		merged(value.Key) = value.Value
+	WithHtmlAssets(merged, parent)
+Sources(root Text = TypeSource.Root) Texts slow
+	SupportFiles("Missing/App.test").Sources.Length is 0
+	mutable paths = List(Mutable(Text))
+	for Map(root)
+		if value.Value is not in paths
+			paths.Add(value.Value)
+	paths
+Targets(releaseFolder Text, root Text = TypeSource.Root) Texts slow
+	SupportFiles("Missing/App.test").Targets("Missing/Release/Windows").Length is 0
+	isWeb = Path(releaseFolder).FileName.text is webFolder
+	for Map(root)
+		if isWeb is false or value.Key.EndsWith(shellEnding) is false
+			releaseFolder + "/" + value.Key
+Place(releaseFolder Text) slow
+	Directory.Create(probeDir + "/Out") is not Error
+	File(probeDir + "/Page.shell.html").Write("v1") is not Error
+	File(probeDir + "/Page.strict").Write(("Run Number", "\t0")) is not Error
+	SupportFiles(probeDir + "/Page", List(Text) + (probeDir + "/Page.strict")).Place(probeDir + "/Out") is not Error
+	File(probeDir + "/Out/Page.shell.html").ReadText is "v1"
+	File(probeDir + "/Page.shell.html").Write("v2") is not Error
+	SupportFiles(probeDir + "/Page", List(Text) + (probeDir + "/Page.strict")).Place(probeDir + "/Out") is not Error
+	File(probeDir + "/Out/Page.shell.html").ReadText is "v2"
+	isWeb = Path(releaseFolder).FileName.text is webFolder
+	packager = Release(base)
+	for Map
+		target = releaseFolder + "/" + value.Key
+		sourceFile = File(value.Value)
+		targetFile = File(target)
+		isChanged = targetFile.Exists is false or targetFile.ReadBytes is not sourceFile.ReadBytes
+		if (isWeb is false or value.Key.EndsWith(shellEnding) is false) and sourceFile.Exists and isChanged
+			packager.Creat(Path(target).PathOnly.text)
+			ignore(packager.IsPlaced(value.Value, target))
+DirectEntries(stem Text, parent Text) Dictionary(Text, Text) slow
+	SupportFiles("obj/output/NoDirect").DirectEntries("obj/output/NoDirect", "obj/output").Length is 0
+	mutable found = Dictionary(Text, Text)
+	for directEndings
+		if File(stem + value).Exists
+			found(Path(stem).FileName.text + value) = stem + value
+	manifest = File(stem + filesEnding)
+	for manifest.Exists then manifest.ReadLines else List(Text)
+		cleaned = value.Trim.StartsWith("#") then "" else CleanAsset(value, false)
+		if cleaned is not "" and File(parent + "/" + cleaned).Exists
+			found(cleaned) = parent + "/" + cleaned
+	found
+IsAppSource(file Text, parent Text, root Text) Boolean
+	SupportFiles.IsAppSource("./StrictGen.strict", ".", "C:/Strict")
+	SupportFiles.IsAppSource("C:/Strict/Any.strict", ".", "C:/Strict") is false
+	SupportFiles.IsAppSource("./Compiler/Release.strict", ".", ".") is false
+	SupportFiles.IsAppSource("./Examples/App.strict", "./Examples", ".")
+	slashed = FileCompiler.Normalize(file)
+	if root is not "." and slashed.Lower.StartsWith(FileCompiler.Normalize(root).Lower + "/")
+		return false
+	if parent is not "."
+		return slashed.Lower.StartsWith(FileCompiler.Normalize(parent).Lower + "/")
+	MatchesAny(slashed, internalFolders) is false
+CodeEntries(stem Text, parent Text, root Text) Dictionary(Text, Text) slow
+	SupportFiles("Missing/App").CodeEntries("Missing/App", "Missing", ".").Length is 0
+	mainSource = stem + strictEnding
+	discovered = File(mainSource).Exists then SourceFiles(root).Of(FileCompiler.Normalize(mainSource)) else List(Text)
+	mutable found = Dictionary(Text, Text)
+	for givenSources.Length > 0 then givenSources else discovered
+		folder = Path(value).PathOnly.text
+		for IsAppSource(value, parent, root) then LiteralsOf(ProductionLines(File(value).ReadLines)) else List(Text)
+			resolved = ResolveAsset(value, folder, parent)
+			if resolved.Length is 2
+				found(resolved.First) = resolved.Last
+	found
+ProductionLines(lines Texts) Texts
+	SupportFiles.ProductionLines(sampleLines) is ("constant used = \"a.html\"", "Run Number", "\tused.Length")
+	shape = TypeShape(lines)
+	mutable bodyLines = List(Mutable(Text))
+	for lines
+		if shape.IsMethodHeader(value)
+			bodyLines = bodyLines + MethodProduction(index, lines, shape.IsComputed(value))
+	TopDeclarations(lines, Text.Combine(bodyLines, "\n")) + bodyLines
+TopDeclarations(lines Texts, joined Text) Texts
+	SupportFiles.TopDeclarations(sampleLines, "used") is ("constant used = \"a.html\"")
+	constants = ConstantLines(lines)
+	for lines
+		isConstant = value.StartsWith(constantPrefix)
+		if value.StartsWith("has ") or isConstant and joined.IndexOf(Tokenizer(value).Tokens(1)) >= 0
+			isConstant then constants.Join(index) else value
+MethodProduction(headerIndex Number, lines Texts, isComputed Boolean) Texts
+	SupportFiles.MethodProduction(0, ("Go Number", "\t1 is 1", "\tx = 2", "\tx"), false) is ("Go Number", "\tx = 2", "\tx")
+	header = List(Text) + lines(headerIndex)
+	endLine = isComputed then 0 else LinkCalls.EndOf(headerIndex + 1, lines)
+	if endLine <= headerIndex + 1
+		return header
+	chosen = FirstBodyLine(headerIndex + 1, endLine, lines)
+	header + lines.Slice(chosen, endLine - chosen)
+FirstBodyLine(start Number, endLine Number, lines Texts) Number
+	SupportFiles.FirstBodyLine(1, 3, ("Go Number", "\t1 is 1", "\tx = 2")) is 2
+	mutable lastTop = start
+	for Range(start, endLine)
+		raw = lines(value)
+		tokens = Tokenizer(raw.Trim).Tokens
+		isTop = raw.StartsWith("\t") and raw.StartsWith("\t\t") is false and raw.StartsWith("\t)") is false
+		if isTop and tokens.Length > 0 and (tokens(0) is in bodyStarts or tokens.Length >= 3 and tokens(1) is "=")
+			return value
+		lastTop = isTop then value else lastTop
+	lastTop
+LiteralsOf(lines Texts) Texts
+	constant sample = List(Text) + "page = \"Monitor/BenMonitor.shell.html\" + \"x.strict\""
+	SupportFiles.LiteralsOf(sample) is ("Monitor/BenMonitor.shell.html")
+	mutable found = List(Mutable(Text))
+	for lines
+		parts = value.Split("\"")
+		for Range(1, parts.Length)
+			cleaned = value % 2 is 1 then CleanAsset(parts(value), true) else ""
+			if cleaned is not "" and cleaned is not in found
+				found.Add(cleaned)
+	found
+CleanAsset(raw Text, checkExtension Boolean) Text
+	SupportFiles.CleanAsset("/Monitor/BenMonitor.shell.html?v=1", true) is "Monitor/BenMonitor.shell.html"
+	SupportFiles.CleanAsset("https://strict-lang.org/a.js", true) is ""
+	SupportFiles.CleanAsset("artifacts/Step.jpg", true) is ""
+	SupportFiles.CleanAsset("../secret.json", false) is ""
+	rawTrimmed = raw.Trim
+	if rawTrimmed is "" or MatchesAny(rawTrimmed.Lower, externalSchemes)
+		return ""
+	slashed = rawTrimmed.Split("?").First.Split("#").First.Replace("\\", "/")
+	noDot = slashed.StartsWith("./") then slashed.Substring(2) else slashed
+	trimmed = noDot.StartsWith("/") then noDot.Substring(1) else noDot
+	isBad = trimmed is "" or trimmed.IndexOf("..") >= 0 or trimmed.IndexOf("*") >= 0 or trimmed.IndexOf(":") >= 0
+	if isBad or MatchesAny(trimmed.Lower, excludedFolders)
+		return ""
+	checkExtension is false or MatchesAny(trimmed.Lower, supportEndings, true) then trimmed else ""
+MatchesAny(text Text, patterns Texts, isEnding = false) Boolean
+	SupportFiles.MatchesAny("page.shell.html", supportEndings, true)
+	SupportFiles.MatchesAny("https://x", externalSchemes)
+	for patterns
+		if isEnding then text.EndsWith(value) else text.StartsWith(value)
+			return true
+	false
+ResolveAsset(cleaned Text, folder Text, parent Text) Texts
+	File(probeDir + "/config.json").Write("{}") is not Error
+	SupportFiles.ResolveAsset("config.json", ".", probeDir).First is "config.json"
+	target = cleaned.EndsWith(shellEnding) then Path(cleaned).FileName.text else cleaned
+	inParent = parent + "/" + cleaned
+	if File(inParent).Exists
+		return (target, inParent)
+	inFolder = folder + "/" + cleaned
+	File(inFolder).Exists then (target, inFolder) else List(Text)
+WithHtmlAssets(entries Dictionary(Text, Text), parent Text) Dictionary(Text, Text) slow
+	mutable result = entries
+	for entries
+		htmlFile = File(value.Value)
+		if value.Value.Lower.EndsWith(htmlEnding) and htmlFile.Exists
+			htmlFolder = Path(value.Value).PathOnly.text
+			for HtmlLinks(htmlFile.ReadText)
+				resolved = ResolveAsset(value, htmlFolder, parent)
+				if resolved.Length is 2 and resolved.First is not in result
+					result(resolved.First) = resolved.Last
+	result
+HtmlLinks(html Text) Texts
+	SupportFiles.HtmlLinks("<link href=\"a.css\"><script src='ui/b.js?1'></script>") is ("a.css", "ui/b.js")
+	mutable found = List(Text)
+	for attrPrefixes
+		found = (found + LinksForAttribute(html, value)).Unique
+	found
+LinksForAttribute(html Text, prefix Text) Texts
+	SupportFiles.LinksForAttribute("<script src=\"ui/b.js?1\">", "src=\"") is ("ui/b.js")
+	quote = prefix.Substring(prefix.Length - 1)
+	parts = html.Split(prefix)
+	mutable found = List(Mutable(Text))
+	for Range(1, parts.Length)
+		part = parts(value)
+		end = part.IndexOf(quote)
+		cleaned = end > 0 then CleanAsset(part.Substring(0, end), true) else ""
+		if cleaned is not ""
+			found.Add(cleaned)
+	found

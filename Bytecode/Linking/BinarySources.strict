@@ -142,7 +142,13 @@ Track(path Text) Number
 	BinarySources.Track(Compiled) is BinarySources.Identify(Compiled)
 	BinarySources.Track("./Any.strict") is BinarySources.Stamp("./Any.strict")
 	isCompiler = Path(path).FileName.RemoveExtension.text is "strict"
-	isCompiler then Identify(path) else (path.EndsWith(strictExtension) then Stamp(path) else File(path).Modified)
+	if isCompiler or path.EndsWith(strictExtension)
+		return isCompiler then Identify(path) else Stamp(path)
+	file = File(path)
+	if file.Exists is false
+		return 0
+	content = file.Length > 0 and file.Length <= lengthWrap then HashCode(file.ReadBytes).Absolute else 0
+	Mark((file.Modified * 1000).Floor + content, file.Length)
 Recall(stampFile Text, executable Text) Text
 	BinarySources.Recall("obj/output/Missing/obj/Strict.sources", "strict.exe") is ""
 	stamp = File(stampFile)

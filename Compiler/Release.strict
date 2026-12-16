@@ -33,8 +33,10 @@ Package(isWeb = false, isCrossing = false, platform = -1, isReleased = false)
 	Directory.Exists("obj/output/Windowed/Release") is false
 	File("obj/output/Console.shell.html").Write("<html/>") is not Error
 	Release("obj/output/Console").Package(isReleased = true) is not Error
-	Directory.Exists("obj/output/Release/" + Platform.NameOf(Platform.Current))
-	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").Exists is false
+	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").ReadText is "<html/>"
+	File("obj/output/Console.shell.html").Write("<html>2</html>") is not Error
+	Release("obj/output/Console").Package(isReleased = true) is not Error
+	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/Console.shell.html").ReadText is "<html>2</html>"
 	if platform is in (Platform.Android, Platform.IOS, Platform.IOSSimulator)
 		return MobilePackage(platform)
 	if base.EndsWith(".test")
@@ -56,7 +58,7 @@ NativePackage(isCrossing Boolean, isReleased = false)
 	Refresh(folder, folder + contentText, BuildOutput.Deliver(base), isDirect then List(Text) else List(Text) + ending)
 	linux = Parent + "/Release/Linux"
 	if isCrossing and Platform.Current is Platform.Windows and File(linux + "/" + Label(base)).Exists
-		Refresh(linux, linux + contentText, BuildOutput.Deliver(base), List(Text) + ".shell.html")
+		Refresh(linux, linux + contentText, BuildOutput.Deliver(base), List(Text))
 IsDemo Boolean
 	File("obj/output/A.shell.html").Write("<html/>") is not Error
 	Release(TypeSource.Root + "/Examples/NativeAdd/AtlasDemo").IsDemo
@@ -89,6 +91,7 @@ Refresh(release Text, content Text, stem Text, endings Texts)
 				logger.Log("Release could not replace " + release + "/" + Label(built) + ", is it still running?")
 				return Error("ReleaseNotReplaced")
 	Sidecar(release)
+	SupportFiles(base).Place(release)
 	Mirror(content)
 IsPlaced(source Text, target Text) Boolean
 	temporary = target + "." + 1000000000.Random.Floor + ".tmp"
@@ -107,7 +110,7 @@ Sidecar(release Text)
 	Release("obj/output/Sided").Sidecar("obj/output/Release/Sided") is not Error
 	File("obj/output/Release/Sided/ptx/Sided.ptx").Exists
 	Release("obj/output/obj/A").Package(isReleased = true) is not Error
-	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists is false
+	File("obj/output/Release/" + Platform.NameOf(Platform.Current) + "/A.shell.html").Exists
 	isWeb = Path(release).FileName.text is "Web"
 	if isWeb and Icon is not TypeSource.Root + strictIco and IsPlaced(Icon, release + faviconIco) is false
 		logger.Log("Release could not place " + release + faviconIco)

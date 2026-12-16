@@ -29,7 +29,7 @@ Run Number
 	Prepare(folder, outside)
 	built = Process.RunTool(CheckTests.Tool, buildPrefix + folder + "/NativeOnly.strict", buildSeconds)
 	builtFull = Process.RunTool(CheckTests.Tool, buildPrefix + folder + "/NativeOnly.strict full", buildSeconds)
-	dirty = CheckCleanDirty(outside + "/CleanDirtyRepo") + CheckSelfBuild(outside + "/SelfUpToDate")
+	dirty = CheckRepos(outside)
 	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", buildSeconds)
 	listed = Process.RunTool(CheckTests.Tool, "run " + folder + "/Scripts/Listing.strict", buildSeconds)
 	squared = Process.RunTool(CheckTests.Tool, "run \"" + outside + "/Squaring.strict\"", buildSeconds)
@@ -57,6 +57,9 @@ Problem(built Number, builtFull Number, checked Text, ran Text) Text
 	if "(1, 2)" is not in ran
 		return "ScriptFolderShadowsBaseType: a program Numbers beside a script broke Json.Values in strict run"
 	"=14" is in ran then "" else "OutsideScriptTypeNotLinked: strict run of a script outside the folder missed its type"
+CheckRepos(outside Text) Text slow
+	repoChecks = CheckCleanDirty(outside + "/CleanDirtyRepo") + CheckSelfBuild(outside + "/SelfUpToDate")
+	repoChecks + CheckReleaseFiles.Verify(outside + "/ReleaseFiles")
 CheckCleanDirty(repo Text) Text slow
 	Directory.Create(repo)
 	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))

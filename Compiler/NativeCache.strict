@@ -88,9 +88,10 @@ Inputs(sources Texts) Texts
 	runtimes = Directory.Files(rest(1) + "/Compiler", "NativeRuntime*.mlir")
 	tools = List(Text) + (rest(1) + "/strict" + Toolchain(Platform.Current, rest(1)).Extension)
 	web = WebBuild(Toolchain(Platform.Current, rest(1), isWeb = true))
-	shell = web.Shell(NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0))))
-	extra = shell.EndsWith(".shell.html") then List(Text) + shell else List(Text)
-	webInputs = webText is in NativeCompiler.Options(rest) then (rest(1) + wgsl, rest(1) + Script, shell) else extra
+	base = NativeBuild.Output(rest(0), command is build and NativeBuild.IsProgram(rest(0)))
+	support = command is build then SupportFiles(base, sources).Sources(rest(1)) else List(Text)
+	isWebBuild = webText is in NativeCompiler.Options(rest)
+	webInputs = (isWebBuild then (rest(1) + wgsl, rest(1) + Script, web.Shell(base)) else List(Text)) + support
 	inputs = sources + "*.strict" + runtimes + (tools - Output - Output.Lower) + webInputs + NativeInputs(Folders(sources))
 	isPlain = command is test or source.EndsWith(ContentBuilder.Ending)
 	isPlain then inputs else inputs + (Path(source).PathOnly.text + content)
@@ -156,9 +157,10 @@ FindReleases(parent Text) Texts
 	NativeCache(build, ("Examples/Sum.strict", ".", "windows")).IsEnabled
 	NativeCache(build, ("Examples/Sum.strict", ".", "linux")).IsEnabled
 	NativeCache(build, ("Examples/Sum.strict", ".", webText)).IsEnabled
-	mutable files = List(Text)
+	currentRelease = parent + "/Release/" + Platform.NameOf(Platform.Current)
+	mutable files = SupportFiles(NativeBuild.Output(rest(0), true)).Targets(currentRelease, rest(1))
 	name = Path(Output).FileName.text
-	for (parent + "/Release", parent + "/Release/" + Platform.NameOf(Platform.Current))
+	for (parent + "/Release", currentRelease)
 		files = files + (value + content)
 		if File(value + "/" + name).Exists
 			files = files + (value + "/" + name)

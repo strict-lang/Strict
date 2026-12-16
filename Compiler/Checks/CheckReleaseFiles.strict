@@ -1,0 +1,75 @@
+has logger
+constant buildSeconds = 120
+constant buildPrefix = "build \""
+constant windowsSuffix = "/WebApp.strict\" windows"
+constant webAppFile = "/WebApp.strict"
+constant shellFile = "/WebApp.shell.html"
+constant panelSubFile = "/Sub/Panel.shell.html"
+constant panelOutFile = "/Panel.shell.html"
+constant jsFile = "/ui/app.js"
+constant configFile = "/config.json"
+constant ignoredFile = "/ignored.json"
+constant shellPrefix = "<html><script src=\"ui/app.js\"></script>"
+constant htmlOpen = "<html>"
+constant htmlClose = "</html>"
+constant jsPrefix = "window.ver='"
+constant jsSuffix = "';"
+constant initialVersions = ("v1", "p1", "a1", "{\"v\":1}")
+constant updatedVersions = ("v2", "p2-updated", "a2-longer", "{\"v\":2}")
+constant appLines = (
+	"constant configPath = \"config.json\"",
+	"constant testOnly = \"ignored.json\"",
+	"Run Number",
+	"\ttestOnly is \"ignored.json\"",
+	"\tpanel = \"Sub/Panel.shell.html\"",
+	"\tconfigPath.Length + panel.Length"
+)
+Run Number
+	folder = Directory.Temporary + "/ReleaseFilesCheck" + 1000000.Random.Floor
+	problem = Verify(folder)
+	cleaned = Directory.Delete(folder) is not Error
+	if problem is not ""
+		return Error(problem)
+	if cleaned is false
+		return Error("FolderNotDeleted: " + folder)
+	logger.Log("CheckReleaseFiles passed: windows build copies and updates changed support files")
+	0
+Verify(folder Text) Text slow
+	SeedFiles(folder, initialVersions)
+	first = Process.RunTool(CheckTests.Tool, buildPrefix + folder + windowsSuffix, buildSeconds)
+	if first.exitCode is not 0
+		return "FirstWindowsBuildFailed: " + first.Output + first.error
+	firstProblem = CheckMatches(folder, initialVersions)
+	if firstProblem is not ""
+		return "FirstCopyMismatch: " + firstProblem
+	SeedFiles(folder, updatedVersions)
+	second = Process.RunTool(CheckTests.Tool, buildPrefix + folder + windowsSuffix, buildSeconds)
+	if second.exitCode is not 0
+		return "SecondWindowsBuildFailed: " + second.Output + second.error
+	secondProblem = CheckMatches(folder, updatedVersions)
+	secondProblem is "" then "" else "UpdatedCopyMismatch: " + secondProblem
+SeedFiles(folder Text, versions Texts) slow
+	Directory.Create(folder + "/Sub")
+	Directory.Create(folder + "/ui")
+	appPath = folder + webAppFile
+	if File(appPath).Exists is false
+		File(appPath).Write(appLines)
+		File(folder + ignoredFile).Write("{\"fixture\":true}")
+	File(folder + shellFile).Write(shellPrefix + versions(0) + htmlClose)
+	File(folder + panelSubFile).Write(htmlOpen + versions(1) + htmlClose)
+	File(folder + jsFile).Write(jsPrefix + versions(2) + jsSuffix)
+	File(folder + configFile).Write(versions(3))
+CheckMatches(folder Text, versions Texts) Text slow
+	release = folder + "/Release/" + Platform.NameOf(Platform.Current)
+	if File(release + ignoredFile).Exists
+		return "TestFixtureCopiedToRelease"
+	gotShell = File(release + shellFile).ReadText
+	if gotShell is not shellPrefix + versions(0) + htmlClose
+		return "WebApp.shell.html got: " + gotShell
+	gotPanel = File(release + panelOutFile).ReadText
+	if gotPanel is not htmlOpen + versions(1) + htmlClose
+		return "Panel.shell.html got: " + gotPanel
+	gotJs = File(release + jsFile).ReadText
+	if gotJs is not jsPrefix + versions(2) + jsSuffix
+		return "ui/app.js got: " + gotJs
+	File(release + configFile).ReadText is versions(3) then "" else "config.json stale"
