@@ -6,6 +6,7 @@ has Homes Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
 has Places Dictionary(Text, Text) = Dictionary(Text, Text)
 has isFast Boolean = false
 has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
+has packages Dictionary(Text, Text) = Dictionary(Text, Text)
 constant unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
 constant countRun = MethodEntry(
@@ -224,16 +225,7 @@ Qualify(element Text, package Text) Text
 	Sample.Qualify("MemberEntry", "Strict/Bytecode") is "Strict/Bytecode/Binary/MemberEntry"
 	Sample.Qualify("Logger", "Strict/Bytecode") is "Strict/Logger"
 	Sample.Qualify("MemberEntry", "Strict/Compiler") is "Strict/Bytecode/Binary/MemberEntry"
-	nearby = package + "/" + element
-	if nearby is in main.typeNames or package is "Strict"
-		return nearby is in main.typeNames then nearby else strict + element
-	for main.typeNames
-		if value.StartsWith(package + "/") and value.EndsWith("/" + element)
-			return value
-	for main.typeNames
-		if value.EndsWith("/" + element)
-			return value
-	strict + element
+	MethodGroups.Qualify(packages, main.typeNames, element, package)
 Targets(entries List(TypeEntry)) Texts
 	Sample.Targets(Go) is ("Strict/B.Go")
 	Sample.Targets(Counted) is ("Strict/Range.Count")

@@ -52,7 +52,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 	if isParsed is false or isChecked is false and IsResolved(source, current, chosen) is false
 		return Unlinked
 	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
-	main = TypeCodegen(FullName(source, root), lines, current, FullNames(chosen, root), isOptimizing)
+	main = MethodHeaders(lines).Main(FullName(source, root), current, FullNames(chosen, root), isOptimizing)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds))
 	linked = FrontProfile.Link(Linker(root, main, known, sourced), entry, seeds, signatures, judged > 0)
 	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)

@@ -15,6 +15,7 @@ constant stampExtension = ".stamp"
 constant inferenceExtension = ".inference"
 constant checkedExtension = ".checked"
 constant strictbinaryExtension = ".strictbinary"
+constant noTypes = Dictionary(Text, TypeEntry)
 Of(folders Texts, isParallel Boolean) List(Texts)
 	NativeChunks.Of(("Examples/Sum.strict", "Examples/HelloLogger.strict"), true).Length is 2
 	NativeChunks.Of(List(Text) + "Math", false).Length is 1
@@ -26,19 +27,17 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
 		limit = isParallel then (folders.Length > 1 then (index > 0 then Size * 2 else RootSize) else Size) else paths.Length
 		count = BuildProfile.ChunkCount(paths, limit, isParallel and folders.Length > 1 and index > 0)
-		for Range(0, count)
-			start = folders.Length > 1 then (value * paths.Length / count).Floor else value * limit
-			end = folders.Length > 1 then ((value + 1) * paths.Length / count).Floor else (start + limit).Minimum(paths.Length)
-			chunks.Add(paths.Slice(start, end - start))
+		for BuildProfile.Slices(paths, count, limit, folders.Length > 1)
+			chunks.Add(value)
 	chunks
-Compile(chunks List(Texts), root Text, base Text) List(List(TypeEntry))
+Compile(chunks List(Texts), root Text, base Text, files Texts = List(Text)) List(List(TypeEntry))
 	NativeChunks("*").Compile(List(Texts), ".", "obj/output/Compiled").Length is 0
 	NativeChunks("*").Compile(Clashing, ".", "obj/output/Compiled").First.Length is 0
 	clash = Clash(chunks)
 	if clash is not ""
 		logger.Log(clash)
 		return (List(TypeEntry), List(TypeEntry))
-	loaded = Decodings(Prepare(chunks, root, base), chunks, root)
+	loaded = Decodings(Prepare(chunks, root, base, files), chunks, root, files)
 	for chunks
 		loaded(index).Length > 0 then loaded(index) else NativeFolder(selection, false).CollectAll(value, root)
 Clash(chunks List(Texts)) Text
@@ -57,7 +56,7 @@ Clash(chunks List(Texts)) Text
 Chunk(base Text, index Number) Text
 	NativeChunks.Chunk("./Math/Tests.test", 2) is "./Math/Tests.test-2.strictbinary"
 	base + "-" + index + strictbinaryExtension
-Prepare(chunks List(Texts), root Text, base Text) Texts
+Prepare(chunks List(Texts), root Text, base Text, files Texts = List(Text)) Texts
 	NativeChunks.Prepare(Single, ".", "obj/output/Prepared") is ("")
 	if chunks.Length is 1
 		return List(Text) + ""
@@ -66,7 +65,7 @@ Prepare(chunks List(Texts), root Text, base Text) Texts
 	strict = NativeCompiler.Executable(root, Process.Current.executable)
 	infPath = base + inferenceExtension
 	if jobs.Length > 1
-		WriteInference(chunks, root, infPath)
+		WriteInference(chunks, root, infPath, files)
 	finished = ToolRunner(strict).ExecuteAll(jobs, "Frontend / chunks (" + jobs.Length + " jobs)")
 	if jobs.Length > 1
 		File(infPath).Delete
@@ -89,12 +88,13 @@ Save(output Text, root Text, paths Texts)
 	infPath = dash > 0 and output.EndsWith(".strictbinary") then output.Substring(0, dash) + ".inference" else ""
 	folder = NativeFolder(selection, false)
 	hasInf = infPath is not "" and File(infPath).Exists
-	counted = hasInf then CollectCached(infPath, paths, root) else folder.CollectAll(paths, root)
+	counted = hasInf then CollectCached(infPath, paths, root, output) else folder.CollectAll(paths, root)
 	if counted.Length < paths.Length
 		return Error("ChunkNotCompiled")
-	File(output).Write(FolderBuild((root, hasInf then infPath else "")).PackChunk(output, counted, paths.Length))
+	if hasInf is false
+		File(output).Write(FolderBuild.PackChunk(output, counted, paths.Length))
 	Stamp(output, paths, root, counted, stamp)
-CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
+CollectCached(infPath Text, paths Texts, root Text, output = "") List(TypeEntry) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
 	NativeChunks("*").CollectCached(cachedInf, NativeFolder.Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
 	decoded = EntryDecoder.Of(File(infPath).ReadBytes)
@@ -102,14 +102,15 @@ CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
 	base = 2 + counts(0)
 	inferred = InferenceDisk.Sample.Build(decoded.names, counts.Slice(base, counts.Length - base), counts(0), counts(1))
 	sourced = BinarySources(decoded.names.Slice(0, counts(0)), counts.Slice(2, counts(0)))
-	folder = NativeFolder(selection, false, isChecked = File(infPath + checkedExtension).Exists)
-	folder.CollectAll(paths, root, sourced, inferred)
-WriteInference(chunks List(Texts), root Text, path Text) native
+	shared = paths.Length > 1 then LinkCache(root).At(sourced.sources, sourced.stamps, noTypes, false) else noTypes
+	folder = NativeFolder(selection, false, isChecked = File(infPath + checkedExtension).Exists, shared = shared)
+	FolderBuild.SaveChunk(output, folder.CollectAll(paths, root, sourced, inferred), paths.Length, shared)
+WriteInference(chunks List(Texts), root Text, path Text, knownFiles Texts = List(Text)) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
 	mutable all = List(Mutable(Text))
 	for chunk, file in chunks, chunk
 		all.Add(file)
-	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
+	files = knownFiles.Length > 0 then knownFiles else SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
 	inf = FrontProfile.PrepareChunks(files, root, path)
 	mutable texts = files + inf.types.names
 	mutable counts = (files.Length, inf.types.names.Length) + BinarySources(files).Stamped.stamps
@@ -167,10 +168,10 @@ Stamp(output Text, paths Texts, root Text, types List(TypeEntry), stamp = Fronte
 		inputs.Add(TypeSource(value).Locate(Path(paths.First).PathOnly.text))
 	lines = (List(Text) + Key(paths, root, stamp)) + NativeCache.Adding.Snapshot(inputs.Unique)
 	File(output + stampExtension).Write(Text.Combine(lines, "\n"))
-Decodings(outputs Texts, chunks List(Texts), root = ".") List(List(TypeEntry))
+Decodings(outputs Texts, chunks List(Texts), root = ".", files Texts = List(Text)) List(List(TypeEntry))
 	NativeChunks.Decodings(List(Text) + Unsaved, Single).First.Length is 0
 	NativeChunks.Decodings(List(Text) + "", Single).Length is 1
-	byName = chunks.Length > 1 then FolderBuild.SharedByName(chunks, root) else NativeFolder.NoTypes
+	byName = chunks.Length > 1 then FolderBuild.SharedByName(chunks, root, files) else NativeFolder.NoTypes
 	for outputs
 		Decode(value, chunks(index).Length, byName)
 Decode(output Text, count Number, byName = NativeFolder.NoTypes) List(TypeEntry)

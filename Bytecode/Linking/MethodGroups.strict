@@ -1,6 +1,11 @@
 has types Texts
 has methods Texts
 constant Sample = MethodGroups(("Strict/B", "Strict/C", "Strict/B", "Strict/B"), ("Go", "Go", "to Text", "Go"))
+constant binaryEntry = "Strict/Bytecode/Binary/MemberEntry"
+constant strictName = "Strict"
+constant strictPrefix = "Strict/"
+constant slash = "/"
+constant colon = ":"
 Grouped Dictionary(Text, Texts)
 	Sample.Grouped("Strict/B") is ("Go", "to Text")
 	Sample.Grouped("Strict/C") is ("Go")
@@ -49,3 +54,57 @@ Chain(head Number, prevs Numbers) Texts
 		parts.Add(methods(cursor))
 		cursor = prevs(cursor)
 	parts.Reverse
+Packages(typeNames Texts) Dictionary(Text, Text)
+	MethodGroups.Packages(List(Text) + binaryEntry)(":MemberEntry") is binaryEntry
+	MethodGroups.Packages(List(Text) + binaryEntry)("Strict/Bytecode:MemberEntry") is binaryEntry
+	mutable packages = Dictionary(Text, Text)
+	for typeNames
+		if value is not in packages
+			packages(value) = value
+		for Prefixes(value)
+			if value is not in packages
+				packages(value) = outer.value
+	packages
+Prefixes(full Text) Texts
+	MethodGroups.Prefixes("S/B/M") is (":M", "S:M", "S/B:M")
+	MethodGroups.Prefixes("Plain").Length is 0
+	last = full.LastIndexOf(slash)
+	if last <= 0
+		return List(Text)
+	short = colon + full.Substring(last + 1, full.Length - last - 1)
+	mutable keys = List(Mutable(Text)) + short
+	mutable prefix = ""
+	for full.Substring(0, last).Split(slash)
+		prefix = prefix is "" then value else prefix + slash + value
+		keys.Add(prefix + short)
+	keys
+Qualify(packages Dictionary(Text, Text), typeNames Texts, element Text, package Text) Text
+	constant sample = MethodGroups.Packages(List(Text) + binaryEntry)
+	MethodGroups.Qualify(sample, List(Text), "MemberEntry", "Strict/Bytecode") is binaryEntry
+	MethodGroups.Qualify(sample, List(Text), "Logger", "Strict/Bytecode") is "Strict/Logger"
+	MethodGroups.Qualify(sample, List(Text), "MemberEntry", "Strict/Compiler") is binaryEntry
+	isMapped = packages.Length > 0 and element.IndexOf(slash) < 0
+	isMapped then LookupPackage(packages, element, package) else Fallback(typeNames, element, package)
+Fallback(typeNames Texts, element Text, package Text) Text
+	MethodGroups.Fallback(List(Text) + binaryEntry, "MemberEntry", "Strict/Compiler") is binaryEntry
+	nearby = package + slash + element
+	if nearby is in typeNames or package is strictName
+		return nearby is in typeNames then nearby else strictPrefix + element
+	for typeNames
+		if value.StartsWith(package + slash) and value.EndsWith(slash + element)
+			return value
+	for typeNames
+		if value.EndsWith(slash + element)
+			return value
+	strictPrefix + element
+LookupPackage(packages Dictionary(Text, Text), element Text, package Text) Text
+	constant sample = MethodGroups.Packages(List(Text) + binaryEntry)
+	MethodGroups.LookupPackage(sample, "MemberEntry", strictName) is "Strict/MemberEntry"
+	nearby = package + slash + element
+	if nearby is in packages or package is strictName
+		return nearby is in packages then nearby else strictPrefix + element
+	scoped = package + colon + element
+	if scoped is in packages
+		return packages(scoped)
+	any = colon + element
+	any is in packages then packages(any) else strictPrefix + element

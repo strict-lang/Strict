@@ -4,6 +4,7 @@ constant stageSkip = "obj/output/StageSkip"
 constant pkgTools = Toolchain(Platform.Current, stagePkg)
 constant skipTools = Toolchain(Platform.Current, stageSkip)
 constant subfolderBytes = 80000
+constant rootChunkLimit = 8
 IsCurrent(cache NativeCache, phase = "Compiler build cache") Boolean
 	started = Process.Elapsed
 	current = cache.IsCurrent
@@ -87,10 +88,50 @@ ChunkCount(paths Texts, limit Number, isSubfolder Boolean) Number
 	isSubfolder then byFiles.Maximum(((Bytes(paths) + subfolderBytes - 1) / subfolderBytes).Floor) else byFiles
 Bytes(paths Texts) Number
 	BuildProfile.Bytes(List(Text) + "Compiler/BuildProfile.strict") > 0
-	mutable total = 0
+	FileLengths(paths).Sum
+FileLengths(paths Texts) Numbers
+	BuildProfile.FileLengths(List(Text) + "Compiler/BuildProfile.strict").First > 0
 	for paths
-		total = total + (File(value).Exists then File(value).Length else 0)
-	total
+		File(value).Exists then File(value).Length else 0
+Slices(paths Texts, count Number, limit Number, isMulti Boolean) List(Texts)
+	BuildProfile.Slices(("a", "b", "c"), 2, 2, false) is (("a", "b"), ("c"))
+	BuildProfile.Slices(("a", "b", "c", "d"), 2, 7, true) is (("a", "b"), ("c", "d"))
+	BuildProfile.Slices(Directory.Files("Compiler/MlirValues", "*.strict"), 6, 16, true).Last.Length > 4
+	lengths = isMulti and limit > rootChunkLimit and count > 1 then FileLengths(paths) else List(Number)
+	if lengths.Sum is 0
+		return Proportional(paths, count, limit, isMulti)
+	mutable chunks = List(Mutable(Texts))
+	mutable start = 0
+	for Range(0, count)
+		end = EndOf(lengths, start, lengths.Sum * (value + 1) / count - lengths.Slice(0, start).Sum, count - 1 - value)
+		chunks.Add(paths.Slice(start, end - start))
+		start = end
+	chunks
+Proportional(paths Texts, count Number, limit Number, isMulti Boolean) List(Texts)
+	BuildProfile.Proportional(("a", "b", "c"), 2, 7, true) is (("a"), ("b", "c"))
+	for Range(0, count)
+		start = isMulti then (value * paths.Length / count).Floor else value * limit
+		end = isMulti then ((value + 1) * paths.Length / count).Floor else (start + limit).Minimum(paths.Length)
+		paths.Slice(start, end - start)
+EndOf(lengths Numbers, start Number, budget Number, reserve Number) Number
+	BuildProfile.EndOf((40, 50, 40), 0, 60, 1) is 1
+	BuildProfile.EndOf((40, 40, 40, 40), 2, 40, 1) is 3
+	BuildProfile.EndOf((40, 40, 40), 1, 80, 0) is 3
+	if reserve is 0
+		return lengths.Length
+	mutable sum = 0
+	for Range(start, lengths.Length - reserve)
+		next = sum + lengths(value)
+		if value > start and next - budget > budget - sum
+			return value
+		sum = next
+	lengths.Length - reserve
+ByName(shared Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
+	BuildProfile.ByName(FolderBuild.CountedMap)(NativeFolder.Counting.Name) is NativeFolder.Counting
+	mutable byName = Dictionary(Text, TypeEntry)
+	for shared
+		byName(value.Value.Name) = value.Value
+	byName
 Pick(byName Dictionary(Text, TypeEntry), name Text, at Number, methods Texts) TypeEntry
 	BuildProfile.Pick(FolderBuild.CountedMap, NativeFolder.Counting.Name, 8, List(Text)).methods.Length is 0
 	BuildProfile.Pick(NativeFolder.NoTypes, NativeFolder.Counting.Name, -1, List(Text)).Name is ""

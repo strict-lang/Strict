@@ -95,7 +95,7 @@ IsOptimized(type Text) Boolean
 	linker.main.isOptimizing or type.StartsWith(linker.main.fullName + "(") is false
 Generate(type Text, lines Texts, methods Texts, inference TypeInference) TypeEntry
 	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text), Linker.Sample.main.inference).Name is "Strict/Logger"
-	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type))
+	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type), linker.main.packages)
 	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
 InferenceOf(type Text) TypeInference slow
 	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference

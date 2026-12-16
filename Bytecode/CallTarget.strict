@@ -3,6 +3,7 @@ has shape TypeShape
 has fullName Text
 has typeNames Texts
 has headerLines Dictionary(Text, Texts) = Dictionary(Text, Texts)
+has packages Dictionary(Text, Text) = Dictionary(Text, Text)
 constant NoScope = Scope(("x", "z"), ("y", "w"))
 constant Greeter = TypeShape("has text", "Greet Text", "\t\"Hi \" + text", "Run", "\tGreeter(\"a\").Greet")
 constant NoScopes = (NoScope, NoScope)
@@ -256,8 +257,10 @@ FullName(type Text) Text
 	if type is in (TypeName.None, "Other", TypeName)
 		return type is TypeName.None then type else fullName
 	filled = Instantiation(types).Fill(fullName, type)
-	plural = types.IsPlural(filled) then "Strict/List(" + types.ElementType(filled) + ")" else ""
-	plural is "" then (PackageType(filled) is "" then "Strict/" + filled else PackageType(filled)) else plural
+	if types.IsPlural(filled)
+		return "Strict/List(" + types.ElementType(filled) + ")"
+	packaged = PackageType(filled)
+	packaged is "" then "Strict/" + filled else packaged
 PackageType(type Text) Text
 	Plain.PackageType("Helper") is "Strict/Examples/Helper"
 	Plain.PackageType("Number") is ""
@@ -265,12 +268,8 @@ PackageType(type Text) Text
 	base = types.BaseName(type)
 	arguments = type.Substring(base.Length, type.Length - base.Length)
 	local = fullName.Substring(0, fullName.LastIndexOf("/") + 1) + base
-	if local is in typeNames
-		return local + arguments
-	for typeNames
-		if value.EndsWith("/" + base) or value is base
-			return value + arguments
-	""
+	found = MethodHeaders.FindPackage(packages, typeNames, local, base)
+	found is "" then "" else found + arguments
 TypeName Text
 	Plain.TypeName is "Greeter"
 	Colored.TypeName is "C"

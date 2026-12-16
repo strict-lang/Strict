@@ -91,7 +91,7 @@ SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 	FolderBuild(List(Text) + NativeFolder.Hellos.First).SeedLinks(NativeFolder.Greeting, ".") is NativeFolder.Greeting
 	if given.Length is 0
 		return merged
-	files = SourceFiles(root).Of(FileCompiler.Normalize(given.First), given)
+	files = given(0).StartsWith("./") then given else SourceFiles(root).Of(FileCompiler.Normalize(given(0)), given)
 	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
 	mutable known = Dictionary(Text, TypeEntry)
 	for merged
@@ -105,9 +105,9 @@ Clean(methods List(MethodEntry)) List(MethodEntry)
 	for methods
 		if value.Name.StartsWith(TestCodegen.Runner) is false
 			value
-PackChunk(output Text, counted List(TypeEntry), mainCount Number) Bytes slow
-	FolderBuild(("", "")).PackChunk("obj/output/Chunked.strictbinary", NativeFolder.Greeting, 1).Length > 50
-	byName = InfByName
+PackChunk(output Text, counted List(TypeEntry), mainCount Number, shared = NativeFolder.NoTypes) Bytes slow
+	FolderBuild.PackChunk("obj/output/Chunked.strictbinary", NativeFolder.Greeting, 1).Length > 50
+	byName = BuildProfile.ByName(shared)
 	mutable kept = List(Mutable(TypeEntry))
 	mutable links = List(Mutable(Text))
 	for counted
@@ -117,28 +117,20 @@ PackChunk(output Text, counted List(TypeEntry), mainCount Number) Bytes slow
 		else
 			links.Add(key)
 	BinaryFile(output).Pack(List(Number), kept, links)
-InfByName Dictionary(Text, TypeEntry) slow
-	FolderBuild(("", "")).InfByName.Length is 0
-	if given.Length < 2 or given(1) is "" or File(given(1)).Exists is false
-		return NativeFolder.NoTypes
-	dec = EntryDecoder.Of(File(given(1)).ReadBytes)
-	counts = dec.stream.Slice(1 + dec.stream(0), dec.stream.Length - 1 - dec.stream(0))
-	mutable byName = Dictionary(Text, TypeEntry)
-	for LinkCache(given(0)).At(dec.names.Slice(0, counts(0)), counts.Slice(2, counts(0)), NativeFolder.NoTypes, false)
-		byName(value.Value.Name) = value.Value
-	byName
-SharedByName(chunks List(Texts), root Text) Dictionary(Text, TypeEntry) slow
+SaveChunk(output Text, counted List(TypeEntry), count Number, shared Dictionary(Text, TypeEntry)) List(TypeEntry) slow
+	FolderBuild.SaveChunk("", NativeFolder.Greeting, 1, NativeFolder.NoTypes) is NativeFolder.Greeting
+	if output is not "" and counted.Length >= count
+		File(output).Write(PackChunk(output, counted, count, shared))
+	counted
+SharedByName(chunks List(Texts), root Text, knownFiles Texts = List(Text)) Dictionary(Text, TypeEntry) slow
 	FolderBuild.SharedByName(List(Texts), ".").Length is 0
 	if chunks.Length < 2
 		return NativeFolder.NoTypes
 	mutable all = List(Mutable(Text))
 	for chunk, file in chunks, chunk
 		all.Add(file)
-	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
-	mutable byName = Dictionary(Text, TypeEntry)
-	for LinkCache(root).At(files, BinarySources(files).Stamped.stamps, NativeFolder.NoTypes, false)
-		byName(value.Value.Name) = value.Value
-	byName
+	files = knownFiles.Length > 0 then knownFiles else SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
+	BuildProfile.ByName(LinkCache(root).At(files, BinarySources(files).Stamped.stamps, NativeFolder.NoTypes, false))
 LinkKey(entry TypeEntry, byName Dictionary(Text, TypeEntry)) Text
 	FolderBuild.LinkKey(NativeFolder.Counting, CountedMap) is NativeFolder.Counting.Name
 	FolderBuild.LinkKey(NativeFolder.Other, CountedMap) is ""

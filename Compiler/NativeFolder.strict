@@ -2,6 +2,7 @@ has selection Text = ""
 has isRecursive Boolean = true
 has gated List(TypeEntry) = List(TypeEntry)
 has isChecked Boolean = false
+has shared Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
 constant Counting = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Initializing = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.Initializing)
 constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
@@ -65,7 +66,8 @@ Collect(path Text, root Text) List(TypeEntry)
 	NativeFolder.Collect("Examples/NativeAdd/native", ".").Length is 0
 	folders = Directory.Exists(path) and isRecursive then ResolveCheck.Tree(path) else List(Text) + path
 	chunks = NativeChunks.Of(folders, File(NativeCompiler.Executable(root, Process.Current.executable)).Exists)
-	counted = NativeChunks(selection).Compile(chunks, root, NativeBuild.Output(path, false))
+	files = chunks.Length > 1 then SourceFiles(root).Of(FileCompiler.Normalize(chunks(0)(0)), Paths(path)) else List(Text)
+	counted = NativeChunks(selection).Compile(chunks, root, NativeBuild.Output(path, false), files)
 	mutable mains = List(Mutable(TypeEntry))
 	mutable used = List(Mutable(TypeEntry))
 	for counted
@@ -73,8 +75,7 @@ Collect(path Text, root Text) List(TypeEntry)
 			return List(TypeEntry)
 		mains = mains + Leading(value, chunks(index).Length)
 		used = used + value
-	merged = Merge(mains, used)
-	chunks.Length > 1 then FolderBuild(Paths(path)).SeedLinks(merged, root) else merged
+	chunks.Length > 1 then FolderBuild(files).SeedLinks(Merge(mains, used), root) else Merge(mains, used)
 Qualify(types List(TypeEntry), path Text, root Text) List(TypeEntry)
 	NativeFolder.Qualify(Greeting, Hellos.First, ".").First.Name is "Strict/Examples/HelloLogger"
 	NativeFolder.Qualify(List(TypeEntry) + Counting, Hellos.First, ".").First.Name is "Strict/A"
@@ -107,14 +108,14 @@ CollectAll(paths Texts, root Text, sourced = NoSources, inference TypeInference 
 		mains.Add(value.entries.First)
 		used = used + value.entries
 	Qualify(Merge(mains, used), paths.First, root)
-Rounds(paths Texts, root Text, sources BinarySources, inference TypeInference) List(LinkRound)
+Rounds(paths Texts, root Text, src BinarySources, inference TypeInference) List(LinkRound)
 	NativeFolder.Rounds(List(Text) + "Missing.strict", ".", NoSources, ResolveCheck.Counting).Length is 0
-	isMulti = paths.Length > 1 and sources.sources.Length > 0
-	stamped = isMulti then sources.Indexed else Dictionary(Text, Number)
+	stamped = paths.Length > 1 and src.sources.Length > 0 then src.Indexed else Dictionary(Text, Number)
+	load = stamped.Length > 0 and shared.Length is 0
 	mutable rounds = List(Mutable(LinkRound))
-	mutable known = isMulti then LinkCache(root).At(sources.sources, sources.stamps, NoTypes, false) else NoTypes
+	mutable known = load then LinkCache(root).At(src.sources, src.stamps, NoTypes, false) else shared
 	for paths
-		linked = LinkTypes(value, root, sources.sources, inference, known, stamped)
+		linked = LinkTypes(value, root, src.sources, inference, known, stamped)
 		if linked.entries.Length is 0
 			return rounds
 		rounds.Add(linked)
