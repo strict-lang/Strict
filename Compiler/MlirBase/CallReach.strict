@@ -59,7 +59,7 @@ Callees(function EmitFunction, hasPrecomputed = false, precomputed = List(EmitFu
 	Counting.HasStored
 	key = CalleeGraph(types).Key(function, memory)
 	if memory.HashOf(function.Symbol) is 0
-		memory = memory.Note(function.Symbol, HashCode(function.method.instructions).number)
+		memory = memory.Note(function.Symbol, CalleeGraph.HashInstructions(function.method.instructions))
 	if memory.HasCall(key)
 		return Take(key)
 	callees = hasPrecomputed then precomputed else CalleeGraph(types).Callees(KindLearning(function).Indexed)
@@ -93,9 +93,9 @@ Index(shared Dictionary(Text, Number)) CallReach
 	indexed = map
 	Seal(recursion)
 Touch(made EmitFunction) CallReach
-	HashCode(EmitModule.Counters.Functions.First.method.instructions).number is not 0
+	CalleeGraph.HashInstructions(EmitModule.Counters.Functions.First.method.instructions) is not 0
 	Counting.Touch(EmitModule.Counters.Functions.First).memory.HashOf("Counter_Run_0") is not 0
-	next = HashCode(made.method.instructions).number
+	next = CalleeGraph.HashInstructions(made.method.instructions)
 	prior = memory.HashOf(made.Symbol)
 	memory = memory.Note(made.Symbol, next)
 	if prior is not 0 and prior is not next and memory.Call(dirty) is not "1"
@@ -161,5 +161,5 @@ Shape(type TypeEntry) Text
 	mutable headers = List(Mutable(Text))
 	for type.methods
 		bodiless = value.instructions.Length is 0 then " bodiless" else ""
-		headers.Add(value.Name + (value.parameters to Text) + value.returnType + bodiless)
-	type.Name + (type.members to Text) + Text.Combine(headers, ";")
+		headers.Add(value.Name + "(" + CalleeGraph.DescribeMembers(value.parameters) + ")" + value.returnType + bodiless)
+	type.Name + "|" + CalleeGraph.DescribeMembers(type.members) + "|" + Text.Combine(headers, ";")

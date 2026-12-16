@@ -62,11 +62,15 @@ Stopping Texts
 HasEnded(id Text, tries = 5) Boolean
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.HasEnded("0", 1) is false
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.HasEnded("999999")
+	if id is "0" or id is ""
+		return false
 	isClosed = Process.RunTool(taskkill, "/PID " + id).exitCode is in Stopped
 	isClosed or Process.RunTool(taskkill, "/F /PID " + id).exitCode is in Stopped or IsGone(id, tries)
 IsGone(id Text, tries = 5) Boolean native
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.IsGone("999999")
 	IsWindows is false and Skipped.IsLogged(Windowed) or Missing.IsGone(Process.Id to Text, 1) is false
+	if id is (Process.Id to Text)
+		return false
 	for Range(0, tries)
 		if Process.RunTool("tasklist", "/FI \"PID eq " + id + "\" /NH").Output.IndexOf(" " + id + " ") < 0
 			return true

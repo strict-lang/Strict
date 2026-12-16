@@ -28,14 +28,7 @@ Copy(entry InstructionEntry, line Number, target Number) InstructionEntry
 HashInstruction(entry InstructionEntry) Number
 	Graph.HashInstruction(Lined.First) is Graph.HashInstruction(invoking.First)
 	Graph.HashInstruction(invoking.First) is not Graph.HashInstruction(invoking.Last)
-	mutable hash = ((entry.kind + 1) * HashCode.Multiplier + entry.Target + 2) * HashCode.Multiplier + entry.texts.Length
-	for entry.texts
-		hash = (hash * HashCode.Multiplier + HashCode(value).number) % HashCode.UnsignedRange
-	hash = (hash * HashCode.Multiplier + entry.payload.Length) % HashCode.UnsignedRange
-	for entry.payload
-		coded = (value < 0 then -2 * value - 1 else 2 * value).Floor % HashCode.UnsignedRange
-		hash = (hash * HashCode.Multiplier + coded) % HashCode.UnsignedRange
-	hash
+	CalleeGraph.HashInstruction(entry)
 Hashes(instructions List(InstructionEntry)) Numbers
 	Graph.Hashes(Lined) is Graph.Hashes(invoking)
 	Graph.Hashes(invoking).First is Graph.HashInstruction(invoking.First)
@@ -60,7 +53,7 @@ Mark(hashed Dictionary(Text, Number), marks Dictionary(Text, Number)) Dictionary
 Header(method MethodEntry) Text
 	Graph.Header(Going).StartsWith("Go(")
 	Graph.Header(Going) is not Graph.Header(MethodEntry(Going, declaredType = "Strict/Text"))
-	method.Name + "(" + (method.parameters to Text) + ")" + method.returnType
+	method.Name + "(" + CalleeGraph.DescribeMembers(method.parameters) + ")" + method.returnType
 Call(types List(TypeEntry)) Dictionary(Text, Text)
 	Graph.Call(Types)("A.Run") is ",B.Go"
 	CallIndex(types).Call

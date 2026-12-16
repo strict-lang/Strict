@@ -18,6 +18,9 @@ constant Itemed = EmitFunction(
 	)
 )
 constant Noted = EmissionMemory.Empty.Note("Counter_Run_0", 7)
+constant ZeroedList = List(InstructionEntry) + Itemed.method.instructions.First
+constant Shifted = InstructionEntry(ZeroedList.First.kind, ZeroedList.First.texts, ZeroedList.First.payload, 9, ZeroedList.First.Target)
+constant ShiftedList = List(InstructionEntry) + Shifted
 Call(function EmitFunction, position Number) List(EmitFunction)
 	CalleeGraph(EmitModule.Counters.types).Call(EmitModule.Counters.Functions.First, 0).Length is 0
 	CalleeGraph(List(TypeEntry) + TextOps.Joined.type).Call(TextOps.Joined, 2).Length is 0
@@ -54,4 +57,28 @@ Key(function EmitFunction, memory EmissionMemory) Text
 	CalleeGraph(List(TypeEntry)).Key(EmitFunction.Counter, Noted) is "Counter_Run_0|7"
 	symbol = function.Symbol
 	noted = memory.HashOf(symbol)
-	symbol + "|" + (noted is 0 then HashCode(function.method.instructions).number else noted)
+	symbol + "|" + (noted is 0 then HashInstructions(function.method.instructions) else noted)
+HashInstruction(entry InstructionEntry) Number
+	CalleeGraph.HashInstruction(Shifted) is CalleeGraph.HashInstruction(Itemed.method.instructions.First)
+	CalleeGraph.HashInstruction(Shifted) is not CalleeGraph.HashInstruction(Itemed.method.instructions.Last)
+	mutable hash = ((entry.kind + 1) * HashCode.Multiplier + entry.Target + 2) * HashCode.Multiplier + entry.texts.Length
+	for entry.texts
+		hash = (hash * HashCode.Multiplier + HashCode(value).number) % HashCode.UnsignedRange
+	hash = (hash * HashCode.Multiplier + entry.payload.Length) % HashCode.UnsignedRange
+	for entry.payload
+		coded = (value < 0 then -2 * value - 1 else 2 * value).Floor % HashCode.UnsignedRange
+		hash = (hash * HashCode.Multiplier + coded) % HashCode.UnsignedRange
+	hash
+HashInstructions(instructions List(InstructionEntry)) Number
+	CalleeGraph.HashInstructions(ShiftedList) is CalleeGraph.HashInstructions(ZeroedList)
+	CalleeGraph.HashInstructions(List(InstructionEntry)) is 1
+	mutable hash = 0
+	for instructions
+		hash = (hash * HashCode.Multiplier + HashInstruction(value)) % (HashCode.UnsignedRange - 1)
+	hash + 1
+DescribeMembers(members List(MemberEntry)) Text
+	CalleeGraph.DescribeMembers(TypeEntry.CharacterEntry.members) is "number:Strict/Number:false:1"
+	mutable parts = List(Mutable(Text))
+	for members
+		parts.Add(value.Name + ":" + value.typeName + ":" + value.IsConstant + ":" + HashInstructions(value.initial))
+	Text.Combine(parts, ";")

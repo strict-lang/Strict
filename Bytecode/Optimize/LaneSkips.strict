@@ -37,7 +37,10 @@ IsUntouched(type TypeEntry, method MethodEntry) Boolean
 	IsMentioned(Header(type, method), lanes) is false and IsMentioned(Texts(method), lanes) is false
 Header(type TypeEntry, method MethodEntry) Text
 	Paired.Header(StructLanes.Caller, MethodEntry.CountingLoop).EndsWith("None")
-	(type.members to Text) + (method.parameters to Text) + method.declaredType
+	mutable names = List(Mutable(Text))
+	for type.members + method.parameters
+		names.Add(value.typeName)
+	Text.Combine(names, " ") + " " + method.declaredType
 Texts(method MethodEntry) Text
 	Paired.Texts(MethodEntry.CountingLoop) is not Paired.Texts(StructLanes.Caller.methods.First)
 	mutable parts = List(Mutable(Text))

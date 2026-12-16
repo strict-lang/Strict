@@ -33,7 +33,7 @@ Emit(texts List(EmitFunction)) Texts slow
 	module = EmitModule(module, memory = module.memory.Remember(keysText, Text.Combine(keys, "\n")))
 	stored = Load(module.Cached)
 	emitted = Reuse(texts, keys, stored, started)
-	Save(keys, emitted, stored, module.Cached)
+	module.Store(module.Cached, EmissionFile(module.Cached).Save(keys, emitted, stored))
 	emitted
 Device(all List(EmitFunction)) Text slow
 	Counting.Device(EmitModule.Counters.Functions) is ""
@@ -45,12 +45,13 @@ Device(all List(EmitFunction)) Text slow
 	mutable parts = List(Mutable(Text))
 	for all
 		parts.Add(keys(index) is in stored then stored(keys(index)) else DeviceParts.Part(value))
-	Save(keys, parts, stored, path)
+	module.Store(path, EmissionFile(path).Save(keys, parts, stored))
 	DeviceParts.Assemble(parts)
 Fresh(texts List(EmitFunction)) Texts
 	Counting.Fresh(EmitModule.Counters.Functions).Length is 1
+	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
 	for texts
-		Emission(functions, recursive).Emit(value)
+		emitter.Emit(value)
 Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), started Number) Texts slow
 	isChecked = Process.Variable("STRICT_EMISSION_CHECK") is "1"
 	mutable reused = 0
@@ -62,8 +63,9 @@ Reuse(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text), start
 Match(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(("a", "x"))) is List(Text) + "x"
 	Counting.Match(Counting.functions, List(Text) + "a", Dictionary(Text, Text)).First.IndexOf("@Counter_Run_0(") > 0
+	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
 	for texts
-		keys(index) is in stored then stored(keys(index)) else Emission(functions, recursive).Emit(value)
+		keys(index) is in stored then stored(keys(index)) else emitter.Emit(value)
 Report(reused Number, count Number, isChecked Boolean) Text
 	Counting.Report(0, 2, true) is "Emitting all 2 functions, fresh build: nothing cached to reuse"
 	Counting.Report(1, 2, true) is "1 of 2 functions reused from emission cache, each compared with a fresh emission"
@@ -72,7 +74,7 @@ Report(reused Number, count Number, isChecked Boolean) Text
 	checking = isChecked then ", each compared with a fresh emission" else ""
 	(reused to Text) + " of " + count + " functions reused from emission cache" + checking
 Check(texts List(EmitFunction), keys Texts, stored Dictionary(Text, Text)) Texts slow
-	emitter = Emission(functions, recursive)
+	emitter = Emission(functions, recursive, Mentions.MarkNames(recursive))
 	for texts
 		fresh = emitter.Emit(value)
 		if keys(index) is in stored and stored(keys(index)) is not fresh
@@ -99,8 +101,6 @@ Parse(text Text) Dictionary(Text, Text)
 		if key is not "" and key is not in stored
 			stored = stored.Add(key, value.Substring(end + 1))
 	stored
-Save(keys Texts, emitted Texts, stored Dictionary(Text, Text), path Text) slow
-	module.Store(path, EmissionFile(path).Save(keys, emitted, stored))
 Recall(all List(EmitFunction)) Texts slow
 	Counting.Recall(EmitModule.Counters.Functions) is Counting.Keys(EmitModule.Counters.Functions)
 	Noted.Recall(EmitModule.Counters.Functions) is ("a") and Noted.Recall(List(EmitFunction)).Length is 0
@@ -111,17 +111,20 @@ Keys(texts List(EmitFunction)) Texts slow
 	Counting.Keys(EmitModule.Counters.Functions).First.StartsWith("Counter_Run_0|")
 	Counting.Keys(EmitModule.Counters.Functions).First.EndsWith("|")
 	shared = Share(CodegenStamp(TypeSource.Root).Current(Process.Current.executable))
-	graph = CallGraph(module.types, SafeMarks(functions).Marks)
+	KeyList(texts, CallGraph(module.types, SafeMarks(functions).Marks), shared, Mentions.MarkNames(recursive))
+KeyList(texts List(EmitFunction), graph CallGraph, shared Text, recursed Dictionary(Text, Boolean)) Texts
+	Counting.KeyList(Counting.functions, CallGraph.Graph, "s", Dictionary(Text, Boolean)).Length is 1
 	for texts
 		own = TypeEntry.ShortName(value.type.Name) + "." + value.method.Name
 		callers = WholeFunction(value).IsWhole then graph.Calling(own) else ""
-		Flags(value) + "|" + shared + "|" + graph.Closure(own) + "|" + callers
-Flags(function EmitFunction) Text
+		Flags(value, recursed) + "|" + shared + "|" + graph.Closure(own) + "|" + callers
+Flags(function EmitFunction, recursed = Dictionary(Text, Boolean)) Text
 	Counting.Flags(EmitModule.Counters.Functions.First).StartsWith("Counter_Run_0|")
 	loops = function.FastLoop + "|" + function.Group + "|" + function.Guarded
 	slots = loops + "|" + function.Packing + "|" + function.Float
 	calls = (function.lineSlots to Text) + "|" + function.IsDeferred
-	function.Symbol + "|" + function.Variant + "|" + slots + "|" + calls + "|" + (function.Symbol is in recursive)
+	isRec = recursed.Length > 0 then function.Symbol is in recursed else function.Symbol is in recursive
+	function.Symbol + "|" + function.Variant + "|" + slots + "|" + calls + "|" + isRec
 Share(compiler Text) Text
 	Counting.Share("a").Length > 0
 	Counting.Share("a") is not Counting.Share("b")
@@ -136,4 +139,4 @@ Share(compiler Text) Text
 Layout(type TypeEntry) Text
 	Counting.Layout(EmitModule.Counters.types.First).StartsWith("Strict/Counter|")
 	Counting.Layout(TypeEntry(Counter, methods = List(MethodEntry))) is Counting.Layout(Counter)
-	type.Name + "|" + (type.members to Text)
+	type.Name + "|" + CalleeGraph.DescribeMembers(type.members)
