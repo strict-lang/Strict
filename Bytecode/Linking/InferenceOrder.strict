@@ -64,3 +64,14 @@ Each(sources Texts, files Texts, inference TypeInference, stamps Dictionary(Text
 			byKey(key) = Load(chosen, files, inference, stamps)
 		found.Add(key is "" then inference else byKey(key))
 	found
+AreUnique(files Texts, inference TypeInference) Boolean
+	InferenceOrder.AreUnique(List(Text), TypeInference.NoInference)
+	InferenceOrder.AreUnique(Trials, inferred) is false
+	if files.Length <= 1
+		return true
+	if inference.types.names.Length is files.Length
+		for inference.types.names
+			if value.IndexOf("/") >= 0
+				return false
+		return true
+	ResolveCheck.TypeNames(files).Unique.Length is files.Length

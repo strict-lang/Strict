@@ -102,16 +102,14 @@ InferenceOf(type Text) TypeInference slow
 	if type is in inferences
 		return inferences(type)
 	files = linker.Sourced.sources
-	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
+	if InferenceOrder.AreUnique(files, linker.main.inference)
 		return linker.main.inference
 	InferenceDisk(linker.root).ForFile(linker.SourcePath(type), files, linker.main.inference, linker.Sourced.Indexed)
 WithInferences(fresh Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
 	Sample.WithInferences(List(Text) + "Strict/Logger:").inferences.Length is 0
 	Sample.WithInferences(List(Text) + "Strict/Logger:", Dictionary(("./Any.strict", 1))).inferences.Length is 0
 	files = linker.Sourced.sources
-	if files.Length is 0 or ResolveCheck.TypeNames(files).Unique.Length is files.Length
-		return value
-	CollectInferences(fresh, files, stamps)
+	InferenceOrder.AreUnique(files, linker.main.inference) then value else CollectInferences(fresh, files, stamps)
 CollectInferences(fresh Texts, files Texts, stamps = Dictionary(Text, Number)) LinkCompile slow
 	Sample.CollectInferences(List(Text) + "Strict/Logger:", FileCompiler.Logging).inferences.Length is 1
 	types = FreshTypes(fresh)

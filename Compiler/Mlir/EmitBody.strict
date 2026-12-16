@@ -68,7 +68,8 @@ BodyLines(hidden Numbers, counter EmitLines) Texts
 	isReturning then lines else lines + counter.End + PlaceSpans(function).EmitReturn(-2)
 StepLines(position Number, hidden Numbers, counter EmitLines) Texts
 	Counted.StepLines(0, List(Number) + 0, EmitLines(EmitFunction.Counter)).Length is 0
-	position is in hidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position)
+	isHidden = hidden.Length > 0 and position is in hidden
+	isHidden then List(Text) else function.Label(position) + counter.At(position, "%line") + Emit(position)
 Emit(position Number) Texts
 	Counted.Emit(0).Length is 19
 	EmitBody(FilterEmit.Filtering.function).Emit(5)(2) is "    %t5c = arith.cmpf ogt, %t5a, %t5b : f64"
@@ -78,13 +79,13 @@ Emit(position Number) Texts
 	if kind is in (InstructionType.LoopBegin, InstructionType.LoopEnd)
 		loops = EmitLoops(function, position)
 		return kind is InstructionType.LoopBegin then loops.Begin else loops.End
-	statements = Statements(function, position)
 	if kind > InstructionType.StoreSeparator and kind < InstructionType.BinaryOperatorsSeparator
-		return statements.Binary(function.method.instructions(position))
+		return Statements(function, position).Binary(function.method.instructions(position))
 	isCall = kind is in (InstructionType.Invoke, InstructionType.Print, InstructionType.FieldLoad)
 	lists = ItemLists(function, position)
-	isList = kind is in Statements.ListKinds or lists.IsElementStore
-	emitted = isCall then Calls(function, position).Emitted else isList then EmitList(lists) else statements.Emitted
+	isList = isCall is false and (kind is in Statements.ListKinds or lists.IsElementStore)
+	other = isList then EmitList(lists) else Statements(function, position).Emitted
+	emitted = isCall then Calls(function, position).Emitted else other
 	changed = ChangeMap(function, position).With(emitted)
 	Handed(function, position).Wrap(changed + PackValues(function, position).Repacked)
 EmitList(lists ItemLists) Texts

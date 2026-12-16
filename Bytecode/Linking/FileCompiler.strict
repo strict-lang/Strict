@@ -23,6 +23,7 @@ constant Project = ", run strict in the project folder"
 constant Tips = " is not in this folder (or in a GitHub repository linked in README.md). Fix the typo or link its package."
 constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
+constant noTexts = List(Text)
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry)
 	started = Process.Elapsed
 	files = known.Length > 0 then known else SourceFiles(root).Of(Normalize(path))
@@ -40,11 +41,11 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	linked.entries
 Build(path Text, root Text, files Texts, inference TypeInference, withTests = true, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), seeds = List(TypeEntry), signatures = List(Text)) LinkRound
 	source = Normalize(path)
-	chosen = InferenceDisk(root).ChosenFiles(source, files)
+	chosen = InferenceOrder.AreUnique(files, inference) then files else InferenceDisk(root).ChosenFiles(source, files)
 	current = InferenceOrder(root).Load(chosen, files, inference, stamped)
 	sourced = BinarySources(chosen).Stamped(stamped)
 	isParsed = isChecked or FrontProfile.IsParsed(value, List(Text) + source)
-	missing = isParsed and judged is 0 then Mentions(Fusion.Read(source)).Missing(chosen) else List(Text)
+	missing = isChecked or judged > 0 or isParsed is false then noTexts else Mentions(Fusion.Read(source)).Missing(chosen)
 	if missing.Length > 0
 		found = Locate(source, missing.First)
 		return found.Length is 0 then Unlinked else Unlinked.With(Compile(source, root, withTests, chosen + found))
@@ -58,7 +59,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)
 	FileCompiler.Check(Linker.Sample, List(TypeEntry) + Linker.Go, "./A.strict", ResolveCheck.Counting).Length is 1
 	FileCompiler(isChecked = true).Check(Linker.Sample, Logged, "./A.strict", ResolveCheck.Counting) is Logged
-	sources = isChecked then List(Text) else BinaryFile.Uncheck(Sources(linker, linked, source), linker.Sourced.Indexed)
+	sources = isChecked then noTexts else BinaryFile.Uncheck(Sources(linker, linked, source), linker.Sourced.Indexed)
 	if sources.Length > 0 and FrontProfile.IsParsed(value, sources) is false
 		return List(TypeEntry)
 	mutable failures = 0

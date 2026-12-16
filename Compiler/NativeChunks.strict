@@ -24,12 +24,12 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	mutable chunks = List(Mutable(Texts))
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
-		wide = folders.Length > 1 then (index is 0 then RootSize else Size * 2) else Size
-		limit = isParallel then wide else paths.Length
+		limit = isParallel then (folders.Length > 1 then (index > 0 then Size * 2 else RootSize) else Size) else paths.Length
 		count = paths.Length is 0 or limit is 0 then 0 else ((paths.Length + limit - 1) / limit).Floor
-		size = count > 1 and folders.Length > 1 then ((paths.Length + count - 1) / count).Floor else limit
 		for Range(0, count)
-			chunks.Add(paths.Slice(value * size, (paths.Length - value * size).Clamp(0, size)))
+			start = folders.Length > 1 then (value * paths.Length / count).Floor else value * limit
+			end = folders.Length > 1 then ((value + 1) * paths.Length / count).Floor else (start + limit).Minimum(paths.Length)
+			chunks.Add(paths.Slice(start, end - start))
 	chunks
 Compile(chunks List(Texts), root Text, base Text) List(List(TypeEntry))
 	NativeChunks("*").Compile(List(Texts), ".", "obj/output/Compiled").Length is 0
@@ -171,11 +171,11 @@ StampFor(version Number, stamps Numbers) Number
 	total
 Stamp(output Text, paths Texts, root Text, types List(TypeEntry), stamp = FrontendStamp(root))
 	NativeChunks.Stamp(Unsaved, List(Text) + "Examples/Sum.strict", ".", List(TypeEntry)) is not Error
-	mutable inputs = List(Text)
+	mutable inputs = List(Mutable(Text))
 	for paths
-		inputs = inputs + (Path(value).PathOnly.text + "/*")
+		inputs.Add(Path(value).PathOnly.text + "/*")
 	for types
-		inputs = inputs + TypeSource(value).Locate(Path(paths.First).PathOnly.text)
+		inputs.Add(TypeSource(value).Locate(Path(paths.First).PathOnly.text))
 	lines = (List(Text) + Key(paths, root, stamp)) + NativeCache.Adding.Snapshot(inputs.Unique)
 	File(output + stampExtension).Write(Text.Combine(lines, "\n"))
 Decodings(outputs Texts, chunks List(Texts)) List(List(TypeEntry))
