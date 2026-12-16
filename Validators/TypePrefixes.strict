@@ -5,22 +5,25 @@ constant Rule = "TypeNameMustNotStartWithFolderOrRepo"
 constant Program = ("Run", "\t0")
 constant Delta = "DeltaEngine"
 constant Art = "StarfallDefense/StarfallArt.strict"
+constant comfy = "StrictComfy"
 Issues ValidationIssues
 	TypePrefixes(Art, repo = Delta).Issues.First.target is "StarfallArt starts with Starfall"
 	TypePrefixes("StarfallDefense/StarfallTower.strict", repo = Delta).Issues.Length is 1
 	TypePrefixes("WebWars/WebWarsGround.strict", repo = Delta).Issues.First.target is "WebWarsGround starts with WebWars"
 	TypePrefixes("Graphics3D/DeltaLevel.strict", repo = Delta).Issues.First.target is "DeltaLevel starts with Delta"
 	TypePrefixes("Compiler/StrictHelper.strict", repo = "Strict").Issues.First.target is "StrictHelper starts with Strict"
+	TypePrefixes("StrictComfyJob.strict", repo = comfy).Issues.First.target is "StrictComfyJob starts with StrictComfy"
+	TypePrefixes("StrictGen.strict", repo = comfy).Issues.Length is 0
 	TypePrefixes("StarfallDefense/StarfallDefense.strict", repo = Delta).Issues.Length is 0
-	TypePrefixes("WebWars/WebWars.strict", repo = Delta).Issues.Length is 0
 	TypePrefixes("StarfallDefense/Tower.strict", repo = Delta).Issues.Length is 0
-	TypePrefixes("Runs/Bench.strict", repo = "Ben").Issues.Length is 0
 	TypePrefixes("Compiler/Strict.strict", Program, "Strict").Issues.Length is 0
 	matched = MatchedPrefix
 	issue = ValidationIssue(Rule, TypeName + " starts with " + matched, 1)
 	matched is "" then List(ValidationIssue) else List(ValidationIssue) + issue
 MatchedPrefix Text
 	TypePrefixes("WebWars/WebGround.strict", repo = Delta).MatchedPrefix is "Web"
+	TypePrefixes("WebWars/WebWars.strict", repo = Delta).MatchedPrefix is ""
+	TypePrefixes("Runs/Bench.strict", repo = "Ben").MatchedPrefix is ""
 	typeName = TypeName
 	activeRepo = repo is "" then RepoName else repo
 	folder = FolderName(activeRepo)
@@ -46,10 +49,12 @@ FolderName(fallback Text) Text
 FirstWord(name Text) Text
 	TypePrefixes.FirstWord("StarfallDefense") is "Starfall" and TypePrefixes.FirstWord(Delta) is "Delta"
 	TypePrefixes.FirstWord("WebWars") is "Web" and TypePrefixes.FirstWord("Strict") is "Strict"
+	TypePrefixes.FirstWord(comfy) is comfy
 	for Range(1, name.Length)
 		letter = name(value)
 		if letter.Upper is letter and (letter.Lower is not letter or letter >= Character("0") and letter <= Character("9"))
-			return name.Substring(0, value)
+			word = name.Substring(0, value)
+			return word is "Strict" then name else word
 	name
 HasPrefix(typeName Text, prefix Text) Boolean
 	TypePrefixes.HasPrefix("StarfallTower", "Starfall") and TypePrefixes.HasPrefix("Bench", "Ben") is false
