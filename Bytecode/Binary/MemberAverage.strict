@@ -5,6 +5,7 @@ constant Rg = MemberAverage("Strict/List(Rg)", KnownTypes(("Rg", "Byte"), Bytes,
 constant Averaging = ("has elements Generics", "Average Generic", "\t(1, 2, 6).Average is 3", "\tSum / Length", "Median Number")
 constant Points = (Scope(("X", "Y"), ("Number", "Number")), Scope(("Red", "Title"), ("Byte", "Text")), Bytes(1))
 constant Xy = KnownTypes(("Xy", "Named", "Byte"), Points, Points, Points)
+constant listOpen = "List("
 Element Text
 	Rg.Element is "Rg"
 	MemberAverage("Strict/Number", Rg.types).Element is ""
@@ -12,7 +13,7 @@ Element Text
 	Rg.Replace("Average Generic") is Rg.Lines
 	Rg.Replace(("Average Generic", "Median Number")) is Rg.Lines + "Median Number"
 	Rg.Replace("Median Number") is ("Median Number")
-	start = type.IndexOf("List(")
+	start = type.IndexOf(listOpen)
 	inner = start < 0 then "" else type.Substring(start + 5, type.Length - start - 6)
 	inner.IndexOf(",") >= 0 then "" else TypeEntry.ShortName(inner)
 IsAveraged Boolean
@@ -51,6 +52,8 @@ Replace(lines Texts) Texts
 	Rg.Replace(Averaging)(1) is "Average Rg"
 	Rg.Replace(Averaging).Last is "Median Number"
 	MemberAverage("Strict/List(Byte)", Rg.types).Replace(Averaging) is Averaging
+	if type.IndexOf(listOpen) < 0
+		return lines
 	start = lines.Index("Average Generic")
 	if start < 0 or IsAveraged is false
 		return lines

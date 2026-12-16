@@ -7,6 +7,7 @@ has Places = Dictionary(Text, Text)
 has isFast = false
 has covered = Dictionary(Text, Texts)
 has packages = Dictionary(Text, Text)
+has calls = LinkCalls
 constant unsourced = BinarySources(List(Text))
 constant Go = TypeEntry("A", List(MemberEntry), MethodEntry.GoRun)
 constant countRun = MethodEntry(
@@ -55,11 +56,11 @@ constant strict = "Strict/"
 Link(entries List(TypeEntry), signatures Texts) LinkRound slow
 	Sample.Link(Go, List(Text)).entries.Length is 0
 	Linker(Sample, isFast = true).Link(Go, List(Text)).linker.Homes.Length is 0
-	mutable round = LinkSeed(value).Seed(entries, signatures)
+	mutable round = LinkSeed(LinkCalls.Prepare(value, entries, signatures)).Seed(entries, signatures)
 	mutable earlier = List(Mutable(LinkRound))
 	for as long as true
 		started = Process.Elapsed
-		next = Next(round)
+		next = round.linker.Next(round)
 		if IsSettled(next, round.IsSettled(next), started)
 			return isFast then next else LinkHomes(next).Settle(entries, signatures)
 		earlier.Add(round)
@@ -77,7 +78,7 @@ Next(round LinkRound) LinkRound slow
 	traited = TraitLinks(main.inference, Path(main.fullName).PathOnly.text).Implementers(used, round.entries)
 	invoked = traited.Length is 0 then used else MethodGroups.UniqueTexts(used + traited)
 	completed = LinkRound(round, entries = Complete(round.entries, invoked))
-	targets = invoked + completed.Forward(invoked)
+	targets = calls.Expand(invoked + completed.Forward(invoked))
 	signed = Signatures(Linkable(BaseTypes(round.UsedTypes, targets), round.signatures), targets)
 	homed = isFast then completed else LinkHomes(completed).Homing(signed)
 	first = targets.Length is invoked.Length then completed.entries.First else Complete(completed.entries, targets).First
@@ -118,13 +119,13 @@ IsLinkable(type Text) Boolean
 	Linker(".", emptyTrait).IsLinkable("Strict/ErrorWithValue(Number)")
 	open = type.IndexOf("(")
 	path = SourcePath(type)
-	if File(path).Exists is false
+	if path is not in calls.fused and File(path).Exists is false
 		return false
 	types = main.inference.types
 	base = open < 0 then "" else TypeEntry.ShortName(type.Substring(0, open))
 	if open < 0 or types.IsKnown(base)
 		return open < 0 or types.ParameterScope(base).TypeOf(" trait") is "" or types.MethodsOf(base).names.Length is 0
-	shape = TypeShape(File(path).ReadLines)
+	shape = TypeShape(path is in calls.fused then calls.fused(path) else File(path).ReadLines)
 	shape.IsTrait is false or shape.MethodScope.names.Length is 0
 Signatures(types Texts, targets Texts) Texts
 	Sample.Signatures("Strict/B", "Strict/B.Go") is ("Strict/B:Go")
@@ -189,13 +190,18 @@ SourcePath(type Text) Text
 	Sample.IsNative("Strict/Directory", "Exists")
 	Sample.SourcePath("Strict/Process") is "./Process.strict"
 	Linker(Sample, Sourced = Placed).SourcePath("Strict/Tripling") is "/elsewhere/Tripling.strict"
+	key = strict + SourceName(type)
+	if key is in calls.paths
+		return calls.paths(key)
 	local = "./" + SourceName(type) + strictExtension
 	if File(local).Exists
 		return local
 	rooted = root + "/" + SourceName(type) + strictExtension
-	File(rooted).Exists then rooted else Outside(strict + SourceName(type), rooted)
+	File(rooted).Exists then rooted else Outside(key, rooted)
 Outside(type Text, rooted Text) Text
 	Linker(Sample, Sourced = Placed).Outside("Strict/Missing", "./Missing.strict") is "./Missing.strict"
+	if calls.paths.Length > 0
+		return type is in calls.paths then calls.paths(type) else rooted
 	for Sourced.sources
 		if FileCompiler.FullName(value, root) is type
 			return value

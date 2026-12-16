@@ -142,7 +142,7 @@ Methods(types TypeCodegen, names Texts) List(MethodEntry) slow
 	Growing.Methods(Counting, List(Text)).First.Name is "Started"
 	Growing.Methods(Counting, List(Text) + "Twice").Length is 0 and Unoptimized.Methods(Lettered, List(Text)).Length is 1
 	builtConstants.Methods(builtCode, List(Text)).Length is 1
-	owner = types.Generator.target.TypeName
+	owner = TypeEntry.ShortName(types.fullName)
 	mutable methods = List(Mutable(MethodEntry))
 	for types.lines
 		isConstant = value.StartsWith("constant ") and (value.IndexOf(" = ") > 0 or isOptimizing is false)
@@ -153,7 +153,7 @@ Methods(types TypeCodegen, names Texts) List(MethodEntry) slow
 Method(types TypeCodegen, name Text, line Number) MethodEntry
 	Growing.Method(Counting, "Started", 2).instructions.Last.line is 2
 	Growing.Method(Counting, "Started", 2).returnType is "Strict/Count"
-	owner = types.Generator.target.TypeName
+	owner = TypeEntry.ShortName(types.fullName)
 	header = name + " " + inference.types.MethodsOf(owner).TypeOf(name)
 	body = "\t" + inference.ConstantOf(owner, name)
 	method = TypeCodegen(types, lines = types.lines + header + body, inference = inference).Method(types.lines.Length)

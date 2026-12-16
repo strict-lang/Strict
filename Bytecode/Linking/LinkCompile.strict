@@ -89,13 +89,13 @@ IsOptimized(type Text) Boolean
 	Sample.IsOptimized("Strict/Logger") and Unoptimized.IsOptimized("Strict/Logger")
 	Unoptimized.IsOptimized("Strict/Bytecode/FileCompiler(Number)") is false
 	linker.main.isOptimizing or type.StartsWith(linker.main.fullName + "(") is false
-Generate(type Text, lines Texts, methods Texts, inference TypeInference) TypeEntry
+Generate(type Text, lines Texts, methods Texts, inference TypeInference, withMembers = true) TypeEntry
 	Sample.Generate("Strict/Logger", ("Run", "\t1"), List(Text), Linker.Sample.main.inference).Name is "Strict/Logger"
 	empty = methods.Length is 0 then LinkSignature.EmptyCollection(type, linker.main.Local(type)) else BinaryLinks.Unknown
 	if empty.Name is not ""
 		return empty
 	generator = TypeCodegen(type, lines, inference, linker.main.typeNames, IsOptimized(type), linker.main.packages)
-	TypeEntry(generator.Select(methods), Name = linker.main.Local(type))
+	TypeEntry(generator.Select(methods, withMembers), Name = linker.main.Local(type))
 InferenceOf(type Text) TypeInference slow
 	Sample.InferenceOf("Strict/Logger") is Linker.Sample.main.inference
 	if type is in inferences

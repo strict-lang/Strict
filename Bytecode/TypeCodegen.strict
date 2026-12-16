@@ -69,16 +69,18 @@ Entry TypeEntry slow
 	ConstantMethods.Counting.Methods(List(Text)).Length is 2
 	Specialization.Coding.Methods(List(Text) + Specialization.Halving).Length is 1
 	TypeEntry(Generator.target.TypeName, Members, Methods(List(Text)))
-Select(names Texts) TypeEntry slow
+Select(names Texts, withMembers = true) TypeEntry slow
 	Limit.Select("Run").Name is "Strict/Limit"
 	Limit.Select("Missing").methods.Length is 0
 	Limit.Select(List(Text)).methods.Length is 0
 	Limit.Select("Run").methods.Length is 1
+	Limit.Select("Run", false).members.Length is 0
 	Limit.Select("to Number").methods.Length is 0
 	TypeCodegen("Strict/S", ("W Number", "H Number"), NoTypes, List(Text)).Select(List(Text)).methods.Length is 2
 	TypeCodegen("Strict/B", ("Not Boolean", "\ttrue"), NoTypes, List(Text)).Select(List(Text)).methods.Length is 0
 	membersOnly = names.Length is 0 and TypeShape(lines).IsTrait is false
-	TypeEntry(fullName, Members, membersOnly then List(MethodEntry) else Methods(names))
+	kept = withMembers then Members else List(MemberEntry)
+	TypeEntry(fullName, kept, membersOnly then List(MethodEntry) else Methods(names))
 Generator ValueCodegen
 	Limit.Generator.target.TypeName is "Limit"
 	TypeCodegen("S/List(Number)", "has x Generic", NoTypes, List(Text)).Members.First.typeName is "Strict/Number"
@@ -153,16 +155,17 @@ Methods(names Texts) List(MethodEntry)
 			if names.Length is 0 or tokens.First is in names or converted is in names
 				methods.Add(Method(index, generator))
 	constants = ConstantMethods(inference, isOptimizing).Methods(value, names)
-	methods + constants + Specialization(generator).Methods(value, names) + Starts(names)
-Starts(names Texts) List(MethodEntry)
+	methods + constants + Specialization(generator).Methods(value, names) + Starts(names, generator)
+Starts(names Texts, given ValueCodegen = TypeCodegen.PlainGenerator) List(MethodEntry)
 	Limit.Starts(List(Text)).Length is 0
 	Defaulted.Starts("Count").Length is 0 and Defaulted.Starts(DefaultInstance.Starter).Length is 1
 	Defaulted.Starts(List(Text)).First.instructions(2).texts is ("Strict/Bag", Implicit.From, "Bag", "items")
 	Defaulted.Starts(List(Text)).First.instructions.Last.kind is InstructionType.Return
-	constant generator = Generator
+	if (names.Length is 0 or DefaultInstance.Starter is in names) is false
+		return List(MethodEntry)
+	generator = given.target.fullName is "" then Generator else given
 	type = generator.target.TypeName
-	isAsked = names.Length is 0 or DefaultInstance.Starter is in names
-	if (isAsked and DefaultInstance(generator).HasComputed(type)) is false
+	if DefaultInstance(generator).HasComputed(type) is false
 		return List(MethodEntry)
 	scope = MethodScope(HeaderTokens(DefaultInstance.Starter), generator.target)
 	code = generator.Expression(Node(NodeKind.Call, type), CodeBlock(List(InstructionEntry), 0, 0, scope))

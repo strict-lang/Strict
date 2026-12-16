@@ -65,7 +65,9 @@ Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)
 	for fresh
 		type = Signature(value).Type
 		absent = absents(index)
-		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent, Infer(compile, type)) else Unknown
+		infer = Infer(compile, type)
+		whole = Linker.IsChecking or IsWhole(value) and compile.Own(type).Name is ""
+		IsReady(compile, value, absent) then compile.Generate(type, read(index), absent, infer, whole) else Unknown
 Infer(compile LinkCompile, type Text) TypeInference
 	Single.Infer(LinkCompile.Sample, "Strict/Logger") is Linker.Sample.main.inference
 	constant empty = LinkCompile(Linker.Sample, Dictionary(("Strict/Logger", TypeInference.NoInference)))

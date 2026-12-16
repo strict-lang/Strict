@@ -1,0 +1,175 @@
+has inference TypeInference
+has fullByShort Dictionary(Text, Text)
+has plain Dictionary(Text, Boolean)
+has plainMethods Dictionary(Text, Boolean)
+has guardedArgs Dictionary(Text, Text)
+constant CountLines = ("has number Number", "Increment Count", "\tTwice", "Twice Count", "\tCount(number * 2)")
+constant strictCount = "Strict/Count"
+constant genericsText = "Generics"
+constant traitKey = " trait"
+constant trueText = "true"
+constant guardedText = "guarded"
+constant sampleLinker = Linker(".", TypeCodegen(strictCount, CountLines, TypeInference.Counts, (strictCount, "Strict/Text")))
+constant Sample = LinkScan.Of(sampleLinker, (strictCount, "Strict/Text"))
+Of(linker Linker, names Texts) LinkScan
+	"Count" is in Sample.plain
+	"Count.Twice" is in Sample.plainMethods
+	types = linker.main.inference.types
+	shorts = UniqueShorts(names, ShortCounts(names))
+	plainTypes = PlainTypes(types, shorts)
+	plainSet = PlainMethods(linker, shorts, plainTypes)
+	guarded = GuardedMethods(linker, shorts, plainTypes)
+	LinkScan(linker.main.inference, shorts, plainTypes, plainSet, guarded)
+ShortCounts(names Texts) Dictionary(Text, Number)
+	LinkScan.ShortCounts(("Strict/A/Item", "Strict/B/Item", strictCount))("Item") is 2
+	mutable counts = Dictionary(Text, Number)
+	for names
+		short = TypeEntry.ShortName(value)
+		counts(short) = (short is in counts then counts(short) else 0) + 1
+	counts
+UniqueShorts(names Texts, counts Dictionary(Text, Number)) Dictionary(Text, Text)
+	constant tallied = LinkScan.ShortCounts(("Strict/A/Item", "Strict/B/Item", strictCount, "Strict/Counts"))
+	LinkScan.UniqueShorts(("Strict/A/Item", "Strict/B/Item", strictCount, "Strict/Counts"), tallied).Length is 1
+	mutable shorts = Dictionary(Text, Text)
+	for names
+		short = TypeEntry.ShortName(value)
+		if counts(short) is 1 and short + "s" is not in counts
+			shorts(short) = value
+	shorts
+PlainTypes(types KnownTypes, shorts Dictionary(Text, Text)) Dictionary(Text, Boolean)
+	"Count" is in LinkScan.PlainTypes(KnownTypes.Sample, Dictionary(("Count", strictCount)))
+	LinkScan.PlainTypes(Specialization.Traits, Dictionary(("Counter", "Strict/Counter"))).Length is 0
+	mutable result = Dictionary(Text, Boolean)
+	for shorts.keysAndValues
+		members = types.MembersOf(value.Key).types
+		isTrait = types.ParameterScope(value.Key).TypeOf(traitKey) is trueText
+		if isTrait is false and TypeName.Generic is not in members and genericsText is not in members
+			result(value.Key) = true
+	result
+PlainMethods(linker Linker, shorts Dictionary(Text, Text), plainTypes Dictionary(Text, Boolean)) Dictionary(Text, Boolean)
+	"Count.Increment" is in Sample.plainMethods
+	types = linker.main.inference.types
+	mutable result = Dictionary(Text, Boolean)
+	for plainTypes.keysAndValues
+		owner = value.Key
+		for types.MethodsOf(owner).names
+			if IsCandidate(linker, shorts(owner), owner, value) and ParamGuard(types, owner, value) is "ok"
+				result(owner + "." + value) = true
+	result
+GuardedMethods(linker Linker, shorts Dictionary(Text, Text), plainTypes Dictionary(Text, Boolean)) Dictionary(Text, Text)
+	Sample.guardedArgs.Length is 0
+	types = linker.main.inference.types
+	mutable result = Dictionary(Text, Text)
+	for plainTypes.keysAndValues
+		owner = value.Key
+		for types.MethodsOf(owner).names
+			guard = IsCandidate(linker, shorts(owner), owner, value) then ParamGuard(types, owner, value) else "no"
+			if guard is not "ok" and guard is not "no"
+				result(owner + "." + value) = guard
+	result
+IsCandidate(linker Linker, ownerFull Text, ownerShort Text, method Text) Boolean
+	LinkScan.IsCandidate(sampleLinker, strictCount, "Count", "Increment")
+	LinkScan.IsCandidate(sampleLinker, strictCount, "Count", "from") is false
+	if method.Length is 0 or method.IndexOf("(") >= 0 or method.IndexOf(" ") >= 0
+		return false
+	first = method(0)
+	if first.Upper is first.Lower or first.Upper is not first
+		return false
+	inf = linker.main.inference
+	types = inf.types
+	if inf.ConstantOf(ownerShort, method) is not "" or types.MembersOf(ownerShort).TypeOf(method) is not ""
+		return false
+	types.MethodsOf(ownerShort).Count(method) is 1 and linker.IsNative(ownerFull, method) is false
+ParamGuard(types KnownTypes, ownerShort Text, method Text) Text
+	LinkScan.ParamGuard(KnownTypes.Sample, "Count", "Increment") is "ok"
+	joined = types.ParameterScope(ownerShort).TypeOf(method + " types")
+	if joined is ""
+		return "ok"
+	params = types.ParameterNames(joined)
+	mutable hasGuarded = false
+	for params
+		kind = ParamKind(types, value)
+		if kind is "no"
+			return "no"
+		hasGuarded = hasGuarded or kind is guardedText
+	hasGuarded then (params.Length is 1 then params.First else "no") else "ok"
+ParamKind(types KnownTypes, param Text) Text
+	LinkScan.ParamKind(KnownTypes.Sample, "Number") is "ok"
+	LinkScan.ParamKind(KnownTypes.Sample, TypeName.Generic) is "no"
+	LinkScan.ParamKind(Specialization.Traits, "Counter") is "no"
+	LinkScan.ParamKind(Specialization.Traits, "Tally") is guardedText
+	if param is TypeName.Generic or param is genericsText
+		return "no"
+	if param.IndexOf("(") >= 0 or types.IsPlural(param)
+		return "ok"
+	if types.ParameterScope(param).TypeOf(traitKey) is trueText
+		return "no"
+	members = types.MembersOf(param).types
+	if TypeName.Generic is in members or genericsText is in members
+		return "no"
+	HasTraitMember(types, members) then guardedText else "ok"
+HasTraitMember(types KnownTypes, members Texts) Boolean
+	LinkScan.HasTraitMember(Specialization.Traits, List(Text) + "Counter")
+	LinkScan.HasTraitMember(KnownTypes.Sample, List(Text) + "Number") is false
+	for members
+		if types.ParameterScope(value).TypeOf(traitKey) is trueText
+			return true
+	false
+IsCallable(ownerShort Text, method Text, singleArg = "") Boolean
+	Sample.IsCallable("Count", "Twice")
+	Sample.IsCallable("Count", "Missing") is false
+	key = ownerShort + "." + method
+	key is in plainMethods or key is in guardedArgs and guardedArgs(key) is singleArg
+ReturnOf(ownerShort Text, method Text) Text
+	Sample.ReturnOf("Count", "Twice") is "Count"
+	Sample.ReturnOf("Count", "Missing") is ""
+	if inference.types.MethodsOf(ownerShort).Count(method) is not 1 or inference.ConstantOf(ownerShort, method) is not ""
+		return ""
+	raw = inference.types.MethodsOf(ownerShort).TypeOf(method)
+	raw is in ("", TypeName.List, "Other") then ownerShort else TypeEntry.ShortName(raw)
+SkipArgs(tokens Texts, position Number) Number
+	Sample.SkipArgs(("Twice", "(", "1", ")", ".", "Increment"), 1) is 4
+	Sample.SkipArgs(("Twice", ".", "Increment"), 1) is 1
+	if position < tokens.Length and tokens(position) is "("
+		close = MatchClose(tokens, position)
+		return close > 0 then close + 1 else tokens.Length
+	position
+MatchClose(tokens Texts, openIndex Number) Number
+	Sample.MatchClose(("(", "a", "(", "b", ")", ")"), 0) is 5
+	Sample.MatchClose(("(", "a"), 0) is -1
+	mutable depth = 0
+	for Range(openIndex, tokens.Length)
+		token = tokens(value)
+		depth = depth + (token is "(" then 1 else (token is ")" then -1 else 0))
+		if depth is 0
+			return value
+	Number.NotFound
+ScanType(ownerFull Text, lines Texts) Texts
+	Sample.ScanType(strictCount, CountLines) is ("Strict/Count.Increment\tStrict/Count.Twice")
+	Sample.ScanType("Strict/List(Count)", CountLines).Length is 0
+	ownerShort = TypeEntry.ShortName(ownerFull)
+	if ownerFull.IndexOf("(") >= 0 or ownerShort is not in plain or fullByShort(ownerShort) is not ownerFull
+		return List(Text)
+	shape = TypeShape(lines)
+	mutable rows = List(Mutable(Text))
+	for lines
+		if shape.IsMethodHeader(value)
+			row = ScanHeader(ownerShort, ownerFull, index, lines)
+			if row is not ""
+				rows.Add(row)
+	rows
+ScanHeader(ownerShort Text, ownerFull Text, headerLine Number, lines Texts) Text
+	Sample.ScanHeader("Count", strictCount, 1, CountLines) is "Strict/Count.Increment\tStrict/Count.Twice"
+	method = HeaderName(lines(headerLine))
+	if ReturnOf(ownerShort, method) is ""
+		return ""
+	unique = MethodGroups.UniqueTexts(LinkBody(value, ownerShort, ownerFull).Callees(headerLine, lines))
+	unique.Length is 0 then "" else ownerFull + "." + method + "\t" + Text.Combine(unique, "\t")
+HeaderName(line Text) Text
+	LinkScan.HeaderName("Increment(step Number) Count") is "Increment"
+	LinkScan.HeaderName("Twice Count") is "Twice"
+	LinkScan.HeaderName("Run") is "Run"
+	space = line.IndexOf(" ")
+	paren = line.IndexOf("(")
+	cut = paren >= 0 and (space < 0 or paren < space) then paren else space
+	cut > 0 then line.Substring(0, cut) else line

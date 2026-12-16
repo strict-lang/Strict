@@ -104,11 +104,11 @@ PreparedLines(compile LinkCompile, type Text, methods Texts, current TypeInferen
 	if methods.Length is 0 and LinkSignature.EmptyCollection(type, type).Name is not ""
 		return List(Text)
 	path = compile.linker.SourcePath(type)
-	problem = compile.Problem(path)
+	problem = compile.linker.calls.isChecked then "" else compile.Problem(path)
 	if problem is not ""
 		return List(Text) + (ErrorPrefix + problem)
 	folder = Path(path).PathOnly.text
-	fused = Fusion(Fusion.Read(path), folder).Fused
+	fused = compile.linker.calls.Fuse(path, folder)
 	generator = Automatic(fused, TypeEntry.ShortName(type), Instantiation(current.types))
 	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
 	MemberAverage(type, current.types).Replace(automatic)

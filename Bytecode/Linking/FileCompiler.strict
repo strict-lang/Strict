@@ -64,7 +64,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return Unlinked
 	main = MethodGroups.BuildMain(value, source, root, current, chosen)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds), value, ready)
-	linker = Linker(root, main, known, sourced, covered = Covered, packages = MethodGroups.SelectGroups(value, chosen))
+	linker = LinkCalls.OfHost(Linker(root, main, known, sourced), value, chosen)
 	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
 	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)

@@ -1,0 +1,109 @@
+has paths = Dictionary(Text, Text)
+has fused = Dictionary(Text, Texts)
+has edges = Dictionary(Text, Texts)
+has isChecked = false
+constant Sample = LinkCalls(
+	Dictionary(("Strict/Logger", "./Logger.strict")),
+	Dictionary(("./Logger.strict", ("has text Text", "Log(message Text)", "\t1"))),
+	Dictionary(("Strict/A.Run", List(Text) + "Strict/B.Go"), ("Strict/B.Go", List(Text) + "Strict/C.Done"))
+)
+constant anyMap = Dictionary(("Strict/Any", "./Any.strict"))
+OfHost(base Linker, host FileCompiler, chosen Texts) Linker
+	constant hosted = LinkCalls.OfHost(Linker.Hello, FileCompiler(isChecked = true), FileCompiler.Logging)
+	hosted.calls.isChecked is true
+	checked = LinkCalls(isChecked = host.isChecked)
+	Linker(base, covered = host.Covered, packages = MethodGroups.SelectGroups(host, chosen), calls = checked)
+Prepare(linker Linker, entries List(TypeEntry), signatures Texts) Linker
+	LinkCalls.Prepare(Linker.Hello, List(TypeEntry) + Linker.Go, List(Text)).calls.paths.Length is 0
+	constant sourcedLinker = Linker(Linker.Hello, Sourced = BinarySources(FileCompiler.Logging))
+	constant prepared = LinkCalls.Prepare(sourcedLinker, List(TypeEntry) + Linker.Go, List(Text))
+	prepared.calls.paths("Strict/Logger") is "./Logger.strict"
+	sources = linker.Sourced.sources
+	if linker.calls.paths.Length > 0 or sources.Length is 0
+		return linker
+	names = FullNames(linker, sources)
+	mapped = MapPaths(names, sources)
+	isCold = linker.Known.Length is 0 and entries.Length is 1 and signatures.Length is 0
+	ready = isCold and sources.Length >= InferenceDisk.MinimumFiles
+	built = ready then BuildCold(linker, sources, names, mapped) else LinkCalls(mapped, isChecked = linker.calls.isChecked)
+	Linker(linker, calls = built)
+FullNames(linker Linker, sources Texts) Texts
+	LinkCalls.FullNames(Linker.Hello, List(Text) + "./Logger.strict") is ("Strict/Logger")
+	isSame = linker.main.typeNames.Length is sources.Length
+	isSame then linker.main.typeNames else FileCompiler.FullNames(sources, linker.root)
+MapPaths(names Texts, sources Texts) Dictionary(Text, Text)
+	LinkCalls.MapPaths(List(Text) + "Strict/Logger", List(Text) + "./Logger.strict")("Strict/Logger") is "./Logger.strict"
+	mutable mapped = Dictionary(Text, Text)
+	for names
+		if value is not in mapped
+			mapped(value) = sources(index)
+	mapped
+BuildCold(linker Linker, sources Texts, names Texts, mapped Dictionary(Text, Text)) LinkCalls
+	constant cold = LinkCalls.BuildCold(Linker.Hello, List(Text) + "./Any.strict", List(Text) + "Strict/Any", anyMap)
+	cold.fused.Length is 1
+	allFused = FusedAll(sources)
+	scanner = LinkScan.Of(linker, names)
+	scanned = ScannedAll(scanner, names, allFused)
+	LinkCalls(mapped, MapFused(sources, allFused), ParseEdges(scanned), linker.calls.isChecked)
+FusedAll(sources Texts) List(Texts) slow
+	LinkCalls.FusedAll(List(Text) + "./Any.strict").First.Length > 0
+	for sources
+		Fusion(Fusion.Read(value), Path(value).PathOnly.text).Fused
+ScannedAll(scanner LinkScan, names Texts, allFused List(Texts)) List(Texts)
+	LinkCalls.ScannedAll(LinkScan.Sample, List(Text) + "Strict/Count", List(Texts) + LinkScan.CountLines).First.Length is 1
+	for names
+		scanner.ScanType(value, allFused(index))
+MapFused(sources Texts, allFused List(Texts)) Dictionary(Text, Texts)
+	LinkCalls.MapFused(List(Text) + "./A.strict", List(Texts) + (List(Text) + "Run"))("./A.strict") is ("Run")
+	mutable result = Dictionary(Text, Texts)
+	for sources
+		result(value) = allFused(index)
+	result
+ParseEdges(scanned List(Texts)) Dictionary(Text, Texts)
+	constant parsed = LinkCalls.ParseEdges(List(Texts) + (List(Text) + "Strict/A.Run\tStrict/B.Go\tStrict/C.Done"))
+	parsed("Strict/A.Run") is ("Strict/B.Go", "Strict/C.Done")
+	mutable result = Dictionary(Text, Texts)
+	for group, row in scanned, group
+		parts = row.Split("\t")
+		if parts.Length > 1
+			result(parts.First) = parts.Slice(1, parts.Length - 1)
+	result
+Fuse(path Text, folder Text) Texts
+	Sample.Fuse("./Logger.strict", ".").First is "has text Text"
+	path is in fused then fused(path) else Fusion(Fusion.Read(path), folder).Fused
+Expand(targets Texts) Texts
+	LinkCalls.Expand(List(Text) + "Strict/A.Run") is ("Strict/A.Run")
+	Sample.Expand(List(Text) + "Strict/A.Run") is ("Strict/A.Run", "Strict/B.Go", "Strict/C.Done")
+	edges.Length is 0 or targets.Length is 0 then targets else Walk(targets)
+Walk(targets Texts) Texts
+	Sample.Walk(List(Text) + "Strict/A.Run") is ("Strict/A.Run", "Strict/B.Go", "Strict/C.Done")
+	mutable seen = Mentions.MarkNames(targets)
+	mutable work = List(Mutable(Text)) + targets
+	for Range(0, edges.Length + targets.Length + 1)
+		if value >= work.Length
+			return work
+		for work(value) is in edges then edges(work(value)) else List(Text)
+			if value is not in seen
+				seen(value) = true
+				work.Add(value)
+	work
+EndOf(start Number, lines Texts) Number
+	LinkCalls.EndOf(2, LinkScan.CountLines) is 3
+	for Range(start, lines.Length)
+		if lines(value).StartsWith("\t") is false
+			return value
+	lines.Length
+HasSpecialSyntax(start Number, endLine Number, lines Texts) Boolean
+	LinkCalls.HasSpecialSyntax(0, 1, List(Text) + "\tif item is")
+	LinkCalls.HasSpecialSyntax(0, 1, List(Text) + "\tnext(step) = step + 1")
+	LinkCalls.HasSpecialSyntax(2, 3, LinkScan.CountLines) is false
+	for Range(start, endLine)
+		trimmed = lines(value).Trim
+		tokens = trimmed.IndexOf(") = ") > 0 then Tokenizer(trimmed).Tokens else List(Text)
+		if trimmed.EndsWith(" is") or tokens.Length >= 4 and tokens(1) is "("
+			return true
+	false
+TokenizeRange(start Number, endLine Number, lines Texts) List(Texts)
+	LinkCalls.TokenizeRange(2, 3, LinkScan.CountLines).First.First is "Twice"
+	for Range(start, endLine)
+		Tokenizer(lines(value).Trim).Tokens
