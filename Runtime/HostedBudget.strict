@@ -26,6 +26,9 @@ Measure(arguments List(VmValue)) VmValue
 	Rest.Measure(List(VmValue) + VmValue.OfNumber(-1)).number is 0
 	Finished.Measure(List(VmValue) + VmValue.OfNumber(0)).kind is "Number"
 	Threaded.Measure((VmValue.OfText("128"), VmValue.OfNumber(128))).number is 128
+	TestBudget.Threads("hybrid:8x2x1,16x1x0", 32) is 16 and TestBudget.Threads("hybrid:64x2x0", 128) is 0
+	TestBudget.Threads("hybrid:6x2x2,8x1x1,2x1x0", 22) is 12 and TestBudget.Threads("cpulist:0-15\n", 32) is 16
+	TestBudget.Threads("cpulist:0-7,16-23", 32) is 16 and TestBudget.Threads("cpulist:0-31", 32) is 0
 	if call.MethodName is "Overran"
 		return VmValue.OfText(SlowTests.Overran(arguments(0).number, arguments(1).text))
 	if call.MethodName is "IsRedirected"

@@ -1,10 +1,21 @@
 has logger
 constant Folder = "obj/output/ThreadsCheck"
-constant Program = ("has logger", "Run", "	logger.Log(Process.Executed.First + \" threads \" + Double(200000).Sum)", "Double(count Number) Numbers", "	for count", "		value * 2")
+constant Program = (
+	"has logger",
+	"Run",
+	"\tlogical = Process.Variable(\"NUMBER_OF_PROCESSORS\")",
+	"\tlogger.Log(Process.Executed.First + \" threads \" + logical + \" logical \" + Double(200000).Sum)",
+	"Double(count Number) Numbers",
+	"\tfor count",
+	"\t\tvalue * 2"
+)
 constant Refused = "StrictThreadsMustBeOneToProcessors"
 constant buildSeconds = 60
 constant refusedCode = 2
 constant exit = " exit "
+constant threadsText = " threads "
+constant logicalText = " logical "
+constant hybridSample = "0-1"
 Run Number
 	Directory.Create(Folder)
 	File(Folder + "/Threaded.strict").Write(Program)
@@ -14,18 +25,30 @@ Run Number
 	CheckRefused("3x")
 	CheckTaken("2")
 	CheckTaken("3")
-	logger.Log("A STRICT_THREADS that is no number ends the program before a thread starts")
+	CheckHybridCap
+	logger.Log("A STRICT_THREADS that is no number ends the program, and hybrid P-core cap keeps full wave threads")
 	0
 CheckRefused(setting Text) slow
-	result = Start(setting)
+	result = Start(setting, "")
 	if result.exitCode is not refusedCode or Refused is not in result.Output
 		return Error("ThreadsTaken: " + setting + exit + result.exitCode + " " + result.Output)
 CheckTaken(setting Text) slow
-	result = Start(setting)
-	if result.Output.StartsWith(setting + " threads ") is false
+	result = Start(setting, "")
+	if result.Output.StartsWith(setting + threadsText) is false
 		return Error("ThreadsNotTaken: " + setting + exit + result.exitCode + " " + result.Output)
-Start(setting Text) ProcessResult slow
+CheckHybridCap slow
+	logical = ServerFamily.Threads
+	if logical <= 2
+		return
+	capped = Start("", hybridSample)
+	if capped.Output.StartsWith("2" + threadsText + logical + logicalText) is false
+		return Error("HybridCapNotApplied: " + capped.exitCode + " " + capped.Output)
+	overridden = Start("3", hybridSample)
+	if overridden.Output.StartsWith("3" + threadsText + logical + logicalText) is false
+		return Error("HybridOverrideFailed: " + overridden.exitCode + " " + overridden.Output)
+Start(setting Text, hybrid Text) ProcessResult slow
 	if Process.OperatingSystem is not "Windows"
-		return Process.RunTool("sh", "-c 'STRICT_THREADS=" + setting + " " + Folder + "/Threaded'", buildSeconds)
-	command = "/c set STRICT_THREADS=" + setting + "&& " + Folder.Replace("/", "\\") + "\\Threaded.exe"
-	Process.RunTool("cmd", command, buildSeconds)
+		env = "STRICT_THREADS=" + setting + " STRICT_HYBRID_CPUS=" + hybrid + " "
+		return Process.RunTool("sh", "-c '" + env + Folder + "/Threaded'", buildSeconds)
+	env = "set STRICT_THREADS=" + setting + "&& set STRICT_HYBRID_CPUS=" + hybrid + "&& "
+	Process.RunTool("cmd", "/c " + env + Folder.Replace("/", "\\") + "\\Threaded.exe", buildSeconds)

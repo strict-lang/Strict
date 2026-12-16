@@ -6,6 +6,9 @@ constant seedAbs = TypeSource.Absolute(seedDir)
 constant seedReady = Directory.Create(seedDir) is not Error and File(seedDir + "/strict.exe").Write("x") is not Error
 constant seedFresh = seedReady then File(seedDir + "/strict.exe").Modified + 1 else 1
 constant bootstrapMlir = "/Compiler/Bootstrap.mlir"
+constant strictStage = "STRICT_STAGE"
+constant seedOlder = " is older than Compiler/Bootstrap.mlir"
+constant seedRebuild = ", building strict from that seed"
 IsRoot Boolean
 	Here.IsRoot
 	elsewhere.IsRoot is false
@@ -33,7 +36,7 @@ IsUpToDate(arguments Texts, stage = "\t") Boolean slow
 	Here.IsUpToDate(List(Text) + "build", "1") is false
 	elsewhere.IsUpToDate(List(Text) + "build") is false
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
-	active = Intermediates.Stage(stage is "\t" then Process.Variable("STRICT_STAGE") else stage)
+	active = Intermediates.Stage(stage is "\t" then Process.Variable(strictStage) else stage)
 	isFull = "full" is in arguments or Process.Variable("STRICT_FULL_GATE") is "1"
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
 	isInstalled and IsSelfBuild(arguments) and isFull is false and build.IsUnchanged(".")
@@ -47,6 +50,13 @@ IsSeedNeeded(arguments Texts, seedTime = -1, folder = "") Boolean
 		return false
 	exeTime = File(build.TargetExecutable).Modified
 	exeTime > 0 and (seedTime < 0 then File(build.root + bootstrapMlir).Modified else seedTime) > exeTime
+SeedNotice(stage = Process.Variable(strictStage)) Text
+	Here.SeedNotice("") is Here.build.Shown + seedOlder + seedRebuild
+	Here.SeedNotice("0") is Here.build.Shown + seedOlder + seedRebuild
+	Here.SeedNotice("1").IndexOf("ignoring STRICT_STAGE=1") > 0
+	active = Intermediates.Stage(stage)
+	ignored = ", ignoring STRICT_STAGE=" + active + " to bootstrap and replace " + build.Shown + " from that seed"
+	build.Shown + seedOlder + (active is "" then seedRebuild else ignored)
 Seed(arguments Texts, code Number) Number slow
 	Here.Seed(("build", "Examples/Sum.strict"), 1) is 1
 	Here.Seed(("build", "Strict.strict"), 0) is 0
@@ -54,7 +64,7 @@ Seed(arguments Texts, code Number) Number slow
 	isOlder = File(build.root + bootstrapMlir).Modified > File(build.TargetExecutable).Modified
 	if code is 0 or IsSelfBuild(arguments) is false or isOlder is false
 		return code
-	logger.Log(build.Shown + " is older than Compiler/Bootstrap.mlir, building strict from that seed (about 8 minutes)")
+	logger.Log(SeedNotice)
 	isWindows = Process.OperatingSystem is "Windows"
 	script = TypeSource.Absolute(build.root) + (isWindows then "/Compiler/Bootstrap.cmd" else "/Compiler/bootstrap.sh")
 	shell = isWindows then Process.Variable("ComSpec") else "sh"

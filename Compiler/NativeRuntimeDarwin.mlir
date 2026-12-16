@@ -153,6 +153,13 @@
     return %stream : !llvm.ptr
   }
   func.func private @strict_directory_current(%self: f64) -> f64 {
+    %cached = func.call @strict_folder_cached() : () -> f64
+    %none = arith.constant 0.0 : f64
+    %hasCached = arith.cmpf one, %cached, %none : f64
+    cf.cond_br %hasCached, ^hit, ^query
+  ^hit:
+    return %cached : f64
+  ^query:
     %size = arith.constant 4096 : i64
     %path = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
     %terminator = arith.constant 0 : i8

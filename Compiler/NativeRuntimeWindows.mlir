@@ -142,6 +142,13 @@
     return %stream : !llvm.ptr
   }
   func.func private @strict_directory_current(%self: f64) -> f64 {
+    %cached = func.call @strict_folder_cached() : () -> f64
+    %none = arith.constant 0.0 : f64
+    %hasCached = arith.cmpf one, %cached, %none : f64
+    cf.cond_br %hasCached, ^hit, ^query
+  ^hit:
+    return %cached : f64
+  ^query:
     %size = arith.constant 1024 : i64
     %limit = arith.constant 1023 : i32
     %path = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
@@ -1417,11 +1424,30 @@
   llvm.mlir.global internal @strict_pool_late_signal(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_finish(0 : i64) : i64
   llvm.mlir.global internal @strict_pool_awaiting(0 : i64) : i64
+  llvm.func @GetLogicalProcessorInformationEx(i32, !llvm.ptr, !llvm.ptr) -> i32
+  llvm.mlir.global internal @strict_pool_p_count(0 : i64) : i64
+  llvm.mlir.global internal @strict_pool_p_processors(dense<0> : tensor<512xi32>) : !llvm.array<512 x i32>
   llvm.func @SetThreadIdealProcessorEx(!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
-  // worker index prefers one logical processor, first one per core (even ones), then the second of each core, so a
-  // thread stays on the core and cache holding the items of its lane (strict_pool_run takes them first)
+  // worker index prefers one logical processor, first one per core (on hybrid CPUs only max-EfficiencyClass P-cores),
+  // then the second of each core, so a thread stays on the core and cache holding the items of its lane
   llvm.func @strict_pool_thread(%argument: !llvm.ptr) -> i32 {
     %index = llvm.ptrtoint %argument : !llvm.ptr to i64
+    %one = llvm.mlir.constant(1 : i64) : i64
+    %zero64 = llvm.mlir.constant(0 : i64) : i64
+    %processor = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    %pCountSlot = llvm.mlir.addressof @strict_pool_p_count : !llvm.ptr
+    %pCount = llvm.load %pCountSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hasHybrid = llvm.icmp "sgt" %pCount, %zero64 : i64
+    %inHybrid = llvm.icmp "slt" %index, %pCount : i64
+    %useHybrid = llvm.and %hasHybrid, %inHybrid : i1
+    llvm.cond_br %useHybrid, ^hybridIdeal, ^uniformIdeal
+  ^hybridIdeal:
+    %pTable = llvm.mlir.addressof @strict_pool_p_processors : !llvm.ptr
+    %pEntry = llvm.getelementptr %pTable[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i32>
+    %packedProc = llvm.load %pEntry : !llvm.ptr -> i32
+    llvm.store %packedProc, %processor : i32, !llvm.ptr
+    llvm.br ^setIdeal
+  ^uniformIdeal:
     %all = llvm.mlir.constant(-1 : i16) : i16
     %firstGroup = llvm.mlir.constant(0 : i16) : i16
     %total = llvm.call @GetActiveProcessorCount(%all) : (i16) -> i32
@@ -1429,7 +1455,6 @@
     %totalWide = llvm.zext %total : i32 to i64
     %groupWide = llvm.zext %perGroup : i32 to i64
     %two = llvm.mlir.constant(2 : i64) : i64
-    %one = llvm.mlir.constant(1 : i64) : i64
     %doubled = llvm.mul %index, %two : i64
     %even = llvm.urem %doubled, %totalWide : i64
     %round = llvm.udiv %doubled, %totalWide : i64
@@ -1437,7 +1462,6 @@
     %logical = llvm.add %even, %sibling : i64
     %group = llvm.udiv %logical, %groupWide : i64
     %number = llvm.urem %logical, %groupWide : i64
-    %processor = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
     %groupShort = llvm.trunc %group : i64 to i16
     %numberByte = llvm.trunc %number : i64 to i8
     %zeroByte = llvm.mlir.constant(0 : i8) : i8
@@ -1446,6 +1470,8 @@
     llvm.store %numberByte, %numberSlot : i8, !llvm.ptr
     %reservedSlot = llvm.getelementptr %processor[3] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %zeroByte, %reservedSlot : i8, !llvm.ptr
+    llvm.br ^setIdeal
+  ^setIdeal:
     %self = llvm.call @GetCurrentThread() : () -> !llvm.ptr
     %none = llvm.mlir.zero : !llvm.ptr
     %ideal = llvm.call @SetThreadIdealProcessorEx(%self, %processor, %none) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i32
@@ -1528,20 +1554,63 @@
     %bytes = arith.uitofp %working : i64 to f64
     return %bytes : f64
   }
+  // detects hybrid P-core logical processor count on Windows via GetLogicalProcessorInformationEx(RelationProcessorCore, 0),
+  // returning 0 on homogeneous CPUs (AiServer) so non-hybrid hosts keep their existing default pool count
+  func.func private @strict_windows_hybrid(%logicalTotal: i64) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %zero32 = arith.constant 0 : i32
+    %cap = arith.constant 512 : i64
+    %null = llvm.mlir.zero : !llvm.ptr
+    %envOverride = func.call @strict_hybrid_env(%logicalTotal) : (i64) -> i64
+    %hasEnv = arith.cmpi sge, %envOverride, %zero : i64
+    cf.cond_br %hasEnv, ^done(%envOverride : i64), ^querySize
+  ^querySize:
+    %lenSlot = llvm.alloca %one x i32 : (i64) -> !llvm.ptr
+    llvm.store %zero32, %lenSlot : i32, !llvm.ptr
+    %probed = llvm.call @GetLogicalProcessorInformationEx(%zero32, %null, %lenSlot) : (i32, !llvm.ptr, !llvm.ptr) -> i32
+    %needed32 = llvm.load %lenSlot : !llvm.ptr -> i32
+    %needed = arith.extui %needed32 : i32 to i64
+    %hasBytes = arith.cmpi sgt, %needed, %zero : i64
+    cf.cond_br %hasBytes, ^readInfo(%needed : i64), ^done(%zero : i64)
+  ^readInfo(%allocBytes: i64):
+    %buffer = func.call @strict_malloc(%allocBytes) : (i64) -> !llvm.ptr
+    %ok = llvm.call @GetLogicalProcessorInformationEx(%zero32, %buffer, %lenSlot) : (i32, !llvm.ptr, !llvm.ptr) -> i32
+    %succeeded = arith.cmpi ne, %ok, %zero32 : i32
+    %actual32 = llvm.load %lenSlot : !llvm.ptr -> i32
+    %actual = arith.extui %actual32 : i32 to i64
+    %pTable = llvm.mlir.addressof @strict_pool_p_processors : !llvm.ptr
+    %parsed = arith.select %succeeded, %actual, %zero : i64
+    %pCount = func.call @strict_hybrid_parse(%buffer, %parsed, %pTable, %cap) : (!llvm.ptr, i64, !llvm.ptr, i64) -> i64
+    llvm.call @free(%buffer) : (!llvm.ptr) -> ()
+    %posP = arith.cmpi sgt, %pCount, %zero : i64
+    %lessP = arith.cmpi slt, %pCount, %logicalTotal : i64
+    %isHybrid = arith.andi %posP, %lessP : i1
+    %keptP = arith.select %isHybrid, %pCount, %zero : i64
+    %pCountSlot = llvm.mlir.addressof @strict_pool_p_count : !llvm.ptr
+    llvm.store %keptP, %pCountSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
+    cf.br ^done(%keptP : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
   func.func private @strict_pool_spawn() -> i64 {
     %groups = arith.constant -1 : i16
     %processors = llvm.call @GetActiveProcessorCount(%groups) : (i16) -> i32
     %wide = arith.extui %processors : i32 to i64
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    // three quarters of the logical processors (24 of 32 on a 13900KF): a 4K blur 20% faster than with half, GPT-2 decoding
-    // as fast as with half, with all of them GPT-2 is 20% slower
+    // hybrid CPUs cap the parallel pool at P-core threads (16 of 32 on an 8P+16E laptop) while tool/link waves keep all 32;
+    // homogeneous CPUs (AiServer) keep three quarters of logical processors (96 of 128)
     %two = arith.constant 2 : i64
     %three = arith.constant 3 : i64
     %four = arith.constant 4 : i64
     %triple = arith.muli %wide, %three : i64
     %threeQuarters = arith.divsi %triple, %four : i64
-    %standard = arith.maxsi %threeQuarters, %two : i64
+    %uniformStandard = arith.maxsi %threeQuarters, %two : i64
+    %hybrid = func.call @strict_windows_hybrid(%wide) : (i64) -> i64
+    %isHybrid = arith.cmpi sgt, %hybrid, %zero : i64
+    %hybridStandard = arith.maxsi %hybrid, %two : i64
+    %standard = arith.select %isHybrid, %hybridStandard, %uniformStandard : i64
     %threads = func.call @strict_pool_size(%standard, %wide) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
     %null = llvm.mlir.zero : !llvm.ptr

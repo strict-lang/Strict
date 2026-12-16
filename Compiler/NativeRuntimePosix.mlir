@@ -143,6 +143,13 @@
     return %stream : !llvm.ptr
   }
   func.func private @strict_directory_current(%self: f64) -> f64 {
+    %cached = func.call @strict_folder_cached() : () -> f64
+    %none = arith.constant 0.0 : f64
+    %hasCached = arith.cmpf one, %cached, %none : f64
+    cf.cond_br %hasCached, ^hit, ^query
+  ^hit:
+    return %cached : f64
+  ^query:
     %size = arith.constant 4096 : i64
     %path = func.call @strict_text_room(%size) : (i64) -> !llvm.ptr
     %terminator = arith.constant 0 : i8
@@ -1263,20 +1270,115 @@
     %bytes = arith.uitofp %product : i64 to f64
     return %bytes : f64
   }
+  llvm.mlir.global internal constant @strict_num_processors_var("\14\00\00\00\00\00\00\00\14\00\00\00\00\00\00\00NUMBER_OF_PROCESSORS\00") : !llvm.array<37 x i8>
+  llvm.mlir.global internal constant @strict_int_format("\02\00\00\00\00\00\00\00\02\00\00\00\00\00\00\00%d\00") : !llvm.array<19 x i8>
+  llvm.mlir.global internal constant @strict_cpu_core_path("\1A\00\00\00\00\00\00\00\1A\00\00\00\00\00\00\00/sys/devices/cpu_core/cpus\00") : !llvm.array<43 x i8>
+  llvm.mlir.global internal constant @strict_cpufreq_format("\36\00\00\00\00\00\00\00\36\00\00\00\00\00\00\00/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq\00") : !llvm.array<71 x i8>
+  // detects hybrid P-core logical processor count on Linux (/sys/devices/cpu_core/cpus or heterogeneous cpufreq max cluster)
+  func.func private @strict_posix_hybrid(%processors: i64) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %zero32 = arith.constant 0 : i32
+    %end = arith.constant 0 : i8
+    %envOverride = func.call @strict_hybrid_env(%processors) : (i64) -> i64
+    %hasEnv = arith.cmpi sge, %envOverride, %zero : i64
+    cf.cond_br %hasEnv, ^done(%envOverride : i64), ^sysCpuCore
+  ^sysCpuCore:
+    %bufSize = arith.constant 256 : i64
+    %readMax = arith.constant 255 : i64
+    %buf = llvm.alloca %bufSize x i8 : (i64) -> !llvm.ptr
+    %coreLengths = llvm.mlir.addressof @strict_cpu_core_path : !llvm.ptr
+    %corePath = llvm.getelementptr %coreLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %fd = llvm.call @open(%corePath, %zero32) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32) -> i32
+    %opened = arith.cmpi sge, %fd, %zero32 : i32
+    cf.cond_br %opened, ^readCore(%fd : i32), ^scanFreq
+  ^readCore(%coreFd: i32):
+    %got = llvm.call @read(%coreFd, %buf, %readMax) : (i32, !llvm.ptr, i64) -> i64
+    %closed = llvm.call @close(%coreFd) : (i32) -> i32
+    %safeLen = arith.maxsi %got, %zero : i64
+    %endSlot = llvm.getelementptr %buf[%safeLen] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %end, %endSlot : i8, !llvm.ptr
+    %coreCount = func.call @strict_cpulist_count(%buf) : (!llvm.ptr) -> i64
+    %posCore = arith.cmpi sgt, %coreCount, %zero : i64
+    %lessCore = arith.cmpi slt, %coreCount, %processors : i64
+    %validCore = arith.andi %posCore, %lessCore : i1
+    cf.cond_br %validCore, ^done(%coreCount : i64), ^scanFreq
+  ^scanFreq:
+    %cap = arith.constant 512 : i64
+    %limit = arith.minsi %processors, %cap : i64
+    %huge = arith.constant 9223372036854775807 : i64
+    %pathBuf = llvm.alloca %bufSize x i8 : (i64) -> !llvm.ptr
+    %fmtLengths = llvm.mlir.addressof @strict_cpufreq_format : !llvm.ptr
+    %fmt = llvm.getelementptr %fmtLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    cf.br ^freqLoop(%zero, %huge, %zero, %zero : i64, i64, i64, i64)
+  ^freqLoop(%cpu: i64, %minF: i64, %maxF: i64, %maxCnt: i64):
+    %more = arith.cmpi slt, %cpu, %limit : i64
+    cf.cond_br %more, ^freqOne(%cpu, %minF, %maxF, %maxCnt : i64, i64, i64, i64), ^freqDone(%minF, %maxF, %maxCnt : i64, i64, i64)
+  ^freqOne(%cpuAt: i64, %minAt: i64, %maxAt: i64, %cntAt: i64):
+    %cpu32 = arith.trunci %cpuAt : i64 to i32
+    %printed = llvm.call @strict_print_integer(%pathBuf, %bufSize, %fmt, %cpu32) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %ffd = llvm.call @open(%pathBuf, %zero32) vararg(!llvm.func<i32 (ptr, i32, ...)>) : (!llvm.ptr, i32) -> i32
+    %fOpen = arith.cmpi sge, %ffd, %zero32 : i32
+    %nextCpu = arith.addi %cpuAt, %one : i64
+    cf.cond_br %fOpen, ^readFreq(%ffd, %nextCpu, %minAt, %maxAt, %cntAt : i32, i64, i64, i64, i64), ^freqLoop(%nextCpu, %minAt, %maxAt, %cntAt : i64, i64, i64, i64)
+  ^readFreq(%freqFd: i32, %nCpu: i64, %minCur: i64, %maxCur: i64, %cntCur: i64):
+    %fBytes = arith.constant 31 : i64
+    %fGot = llvm.call @read(%freqFd, %buf, %fBytes) : (i32, !llvm.ptr, i64) -> i64
+    %fClosed = llvm.call @close(%freqFd) : (i32) -> i32
+    %fSafe = arith.maxsi %fGot, %zero : i64
+    %fEnd = llvm.getelementptr %buf[%fSafe] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %end, %fEnd : i8, !llvm.ptr
+    %freq = llvm.call @atoll(%buf) : (!llvm.ptr) -> i64
+    %hasFreq = arith.cmpi sgt, %freq, %zero : i64
+    cf.cond_br %hasFreq, ^updFreq(%freq, %nCpu, %minCur, %maxCur, %cntCur : i64, i64, i64, i64, i64), ^freqLoop(%nCpu, %minCur, %maxCur, %cntCur : i64, i64, i64, i64)
+  ^updFreq(%fVal: i64, %nCpuU: i64, %minU: i64, %maxU: i64, %cntU: i64):
+    %nextMin = arith.minsi %minU, %fVal : i64
+    %isHigher = arith.cmpi sgt, %fVal, %maxU : i64
+    %isEqual = arith.cmpi eq, %fVal, %maxU : i64
+    %incCnt = arith.addi %cntU, %one : i64
+    %eqCnt = arith.select %isEqual, %incCnt, %cntU : i64
+    %nextCnt = arith.select %isHigher, %one, %eqCnt : i64
+    %nextMax = arith.maxsi %maxU, %fVal : i64
+    cf.br ^freqLoop(%nCpuU, %nextMin, %nextMax, %nextCnt : i64, i64, i64, i64)
+  ^freqDone(%finalMinF: i64, %finalMaxF: i64, %finalCnt: i64):
+    %diffF = arith.cmpi sgt, %finalMaxF, %finalMinF : i64
+    %posCnt = arith.cmpi sgt, %finalCnt, %zero : i64
+    %lessCnt = arith.cmpi slt, %finalCnt, %processors : i64
+    %okF1 = arith.andi %diffF, %posCnt : i1
+    %okF = arith.andi %okF1, %lessCnt : i1
+    %resF = arith.select %okF, %finalCnt, %zero : i64
+    cf.br ^done(%resF : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
   func.func private @strict_pool_spawn() -> i64 {
     %onlineSlot = llvm.mlir.addressof @strict_online : !llvm.ptr
     %online = llvm.load %onlineSlot : !llvm.ptr -> i32
     %processors = llvm.call @sysconf(%online) : (i32) -> i64
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    // three quarters of the logical processors (24 of 32 on a 13900KF): a 4K blur 20% faster than with half, GPT-2 decoding
-    // as fast as with half, with all of them GPT-2 is 20% slower
+    %zero32 = arith.constant 0 : i32
+    %numBufSize = arith.constant 32 : i64
+    %numBuf = llvm.alloca %numBufSize x i8 : (i64) -> !llvm.ptr
+    %proc32 = arith.trunci %processors : i64 to i32
+    %intFmtLengths = llvm.mlir.addressof @strict_int_format : !llvm.ptr
+    %intFmt = llvm.getelementptr %intFmtLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %numPrinted = llvm.call @strict_print_integer(%numBuf, %numBufSize, %intFmt, %proc32) : (!llvm.ptr, i64, !llvm.ptr, i32) -> i32
+    %varLengths = llvm.mlir.addressof @strict_num_processors_var : !llvm.ptr
+    %varName = llvm.getelementptr %varLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %exported = llvm.call @setenv(%varName, %numBuf, %zero32) : (!llvm.ptr, !llvm.ptr, i32) -> i32
+    // hybrid CPUs cap the parallel pool at P-core threads (16 of 32) while tool/link waves read NUMBER_OF_PROCESSORS (32);
+    // homogeneous CPUs keep three quarters of logical processors
     %two = arith.constant 2 : i64
     %three = arith.constant 3 : i64
     %four = arith.constant 4 : i64
     %triple = arith.muli %processors, %three : i64
     %threeQuarters = arith.divsi %triple, %four : i64
-    %standard = arith.maxsi %threeQuarters, %two : i64
+    %uniformStandard = arith.maxsi %threeQuarters, %two : i64
+    %hybrid = func.call @strict_posix_hybrid(%processors) : (i64) -> i64
+    %isHybrid = arith.cmpi sgt, %hybrid, %zero : i64
+    %hybridStandard = arith.maxsi %hybrid, %two : i64
+    %standard = arith.select %isHybrid, %hybridStandard, %uniformStandard : i64
     %threads = func.call @strict_pool_size(%standard, %processors) : (i64, i64) -> i64
     %workers = arith.subi %threads, %one : i64
     %null = llvm.mlir.zero : !llvm.ptr

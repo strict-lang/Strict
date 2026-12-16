@@ -224,30 +224,46 @@
   ^done:
     return
   }
-  // folder listings by folder and pattern, kept while the write time of the folder is unchanged and older than 2 s
-  // (the write time granularity of some file systems): a resident strict server lists its project tree only once
-  llvm.mlir.global internal @strict_listing_entries(0.0 : f64) : f64
-  llvm.mlir.global internal @strict_listing_busy(0 : i64) : i64
-  // Memo and listings are kept from pool threads too: one of them reads or writes the entries at a time, a waiting
-  // thread is a safepoint because the holder may allocate and start a young collection
-  func.func private @strict_listing_acquire() {
+  // folder listings and Memo entries sharded 64 ways by key hash (one lock per 64-byte cache line), kept while the write
+  // time of the folder or file is unchanged and older than 2 s: parallel frontend threads do not contend on one spinlock
+  llvm.mlir.global internal @strict_listing_shards(dense<0.0> : tensor<64xf64>) {alignment = 64 : i64} : !llvm.array<64 x f64>
+  llvm.mlir.global internal @strict_listing_locks(dense<0> : tensor<512xi64>) {alignment = 64 : i64} : !llvm.array<512 x i64>
+  llvm.mlir.global internal @strict_listing_count(0 : i64) : i64
+  func.func private @strict_listing_shard(%key: f64) -> i64 {
+    %hash = func.call @strict_hash_text(%key) : (f64) -> i64
+    %mask = arith.constant 63 : i64
+    %shard = arith.andi %hash, %mask : i64
+    return %shard : i64
+  }
+  // Memo and listings are kept from pool threads too: one thread per shard reads or writes at a time, a waiting
+  // thread polls GC and pauses before re-reading so spinning threads do not steal the lock holder's cache line
+  func.func private @strict_listing_acquire(%shard: i64) {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %slot = llvm.mlir.addressof @strict_listing_busy : !llvm.ptr
-    cf.br ^spin
-  ^spin:
+    %shift = arith.constant 3 : i64
+    %lockIndex = arith.shli %shard, %shift : i64
+    %locks = llvm.mlir.addressof @strict_listing_locks : !llvm.ptr
+    %slot = llvm.getelementptr %locks[0, %lockIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i64>
+    cf.br ^try
+  ^try:
     %tried = llvm.cmpxchg %slot, %zero, %one acq_rel acquire : !llvm.ptr, i64
     %taken = llvm.extractvalue %tried[1] : !llvm.struct<(i64, i1)>
     cf.cond_br %taken, ^done, ^wait
   ^wait:
     func.call @strict_gc_poll() : () -> ()
-    cf.br ^spin
+    llvm.call @strict_pause() : () -> ()
+    %held = llvm.load %slot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %free = arith.cmpi eq, %held, %zero : i64
+    cf.cond_br %free, ^try, ^wait
   ^done:
     return
   }
-  func.func private @strict_listing_release() {
+  func.func private @strict_listing_release(%shard: i64) {
     %zero = arith.constant 0 : i64
-    %slot = llvm.mlir.addressof @strict_listing_busy : !llvm.ptr
+    %shift = arith.constant 3 : i64
+    %lockIndex = arith.shli %shard, %shift : i64
+    %locks = llvm.mlir.addressof @strict_listing_locks : !llvm.ptr
+    %slot = llvm.getelementptr %locks[0, %lockIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i64>
     llvm.store %zero, %slot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     return
   }
@@ -255,14 +271,33 @@
   llvm.mlir.global internal constant @strict_listing_folders("\08\00\00\00\00\00\00\00\08\00\00\00\00\00\00\00|folders\00") : !llvm.array<25 x i8>
   func.func private @strict_listing_key(%path: f64, %suffix: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %separatorTextLengths = llvm.mlir.addressof @strict_listing_separator : !llvm.ptr
-    %separatorText = llvm.getelementptr %separatorTextLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %separator = func.call @strict_bits(%separatorText) : (!llvm.ptr) -> f64
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %pipe = arith.constant 124 : i8
     %current = func.call @strict_directory_current(%zero) : (f64) -> f64
-    %rooted = func.call @strict_text_concat(%current, %separator) : (f64, f64) -> f64
-    %placed = func.call @strict_text_concat(%rooted, %path) : (f64, f64) -> f64
-    %separated = func.call @strict_text_concat(%placed, %separator) : (f64, f64) -> f64
-    %key = func.call @strict_text_concat(%separated, %suffix) : (f64, f64) -> f64
+    %curPtr = func.call @strict_text_ptr(%current) : (f64) -> !llvm.ptr
+    %curLen = func.call @strict_text_size(%current) : (f64) -> i64
+    %pathPtr = func.call @strict_text_ptr(%path) : (f64) -> !llvm.ptr
+    %pathLen = func.call @strict_text_size(%path) : (f64) -> i64
+    %sufPtr = func.call @strict_text_ptr(%suffix) : (f64) -> !llvm.ptr
+    %sufLen = func.call @strict_text_size(%suffix) : (f64) -> i64
+    %sum1 = arith.addi %curLen, %pathLen : i64
+    %sum2 = arith.addi %sum1, %sufLen : i64
+    %total = arith.addi %sum2, %two : i64
+    %room = func.call @strict_text_room_filled(%total) : (i64) -> !llvm.ptr
+    %copied0 = llvm.call @memcpy(%room, %curPtr, %curLen) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %pipe1Slot = llvm.getelementptr %room[%curLen] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %pipe, %pipe1Slot : i8, !llvm.ptr
+    %after1 = arith.addi %curLen, %one : i64
+    %pathDst = llvm.getelementptr %room[%after1] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %copied1 = llvm.call @memcpy(%pathDst, %pathPtr, %pathLen) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %atPipe2 = arith.addi %after1, %pathLen : i64
+    %pipe2Slot = llvm.getelementptr %room[%atPipe2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    llvm.store %pipe, %pipe2Slot : i8, !llvm.ptr
+    %after2 = arith.addi %atPipe2, %one : i64
+    %sufDst = llvm.getelementptr %room[%after2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %copied2 = llvm.call @memcpy(%sufDst, %sufPtr, %sufLen) : (!llvm.ptr, !llvm.ptr, i64) -> !llvm.ptr
+    %key = func.call @strict_text_made(%room, %total) : (!llvm.ptr, i64) -> f64
     return %key : f64
   }
   func.func private @strict_directory_files(%self: f64, %path: f64, %pattern: f64) -> f64 {
@@ -307,10 +342,12 @@
     return %key : f64
   }
   func.func private @strict_listing_peek(%key: f64, %needCopy: i1) -> (f64, f64) {
-    func.call @strict_listing_acquire() : () -> ()
+    %shard = func.call @strict_listing_shard(%key) : (f64) -> i64
+    func.call @strict_listing_acquire(%shard) : (i64) -> ()
     %zero = arith.constant 0.0 : f64
     %none = arith.constant -1 : i64
-    %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
+    %shards = llvm.mlir.addressof @strict_listing_shards : !llvm.ptr
+    %entriesSlot = llvm.getelementptr %shards[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
     %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
     %hasEntries = arith.cmpf one, %entries, %zero : f64
     cf.cond_br %hasEntries, ^find, ^miss
@@ -333,14 +370,15 @@
   ^miss:
     cf.br ^done(%zero, %zero : f64, f64)
   ^done(%stamp: f64, %result: f64):
-    func.call @strict_listing_release() : () -> ()
+    func.call @strict_listing_release(%shard) : (i64) -> ()
     return %stamp, %result : f64, f64
   }
   func.func private @strict_memo_cached(%file: f64, %kind: f64, %needCopy: i1) -> f64 {
     %zero = arith.constant 0.0 : f64
-    %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
-    %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
-    %hasEntries = arith.cmpf one, %entries, %zero : f64
+    %none = arith.constant 0 : i64
+    %countSlot = llvm.mlir.addressof @strict_listing_count : !llvm.ptr
+    %count = llvm.load %countSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hasEntries = arith.cmpi sgt, %count, %none : i64
     cf.cond_br %hasEntries, ^check, ^miss
   ^check:
     %key = func.call @strict_memo_key(%file, %kind) : (f64, f64) -> f64
@@ -415,15 +453,17 @@
   }
   // a copy of the listing kept for key when its folder still has stamp, 0 otherwise
   func.func private @strict_listed(%key: f64, %stamp: f64) -> f64 {
-    func.call @strict_listing_acquire() : () -> ()
-    %copy = func.call @strict_listing_find(%key, %stamp) : (f64, f64) -> f64
-    func.call @strict_listing_release() : () -> ()
+    %shard = func.call @strict_listing_shard(%key) : (f64) -> i64
+    func.call @strict_listing_acquire(%shard) : (i64) -> ()
+    %copy = func.call @strict_listing_find(%shard, %key, %stamp) : (i64, f64, f64) -> f64
+    func.call @strict_listing_release(%shard) : (i64) -> ()
     return %copy : f64
   }
-  func.func private @strict_listing_find(%key: f64, %stamp: f64) -> f64 {
+  func.func private @strict_listing_find(%shard: i64, %key: f64, %stamp: f64) -> f64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant -1 : i64
-    %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
+    %shards = llvm.mlir.addressof @strict_listing_shards : !llvm.ptr
+    %entriesSlot = llvm.getelementptr %shards[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
     %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
     %isKeepable = arith.cmpf one, %stamp, %zero : f64
     %hasEntries = arith.cmpf one, %entries, %zero : f64
@@ -451,17 +491,20 @@
   }
   // keeps a copy of listing for key, replacing an older one, when its folder stamp allows it
   func.func private @strict_listing_kept(%key: f64, %stamp: f64, %listing: f64) {
-    func.call @strict_listing_acquire() : () -> ()
-    func.call @strict_listing_store(%key, %stamp, %listing) : (f64, f64, f64) -> ()
-    func.call @strict_listing_release() : () -> ()
+    %shard = func.call @strict_listing_shard(%key) : (f64) -> i64
+    func.call @strict_listing_acquire(%shard) : (i64) -> ()
+    func.call @strict_listing_store(%shard, %key, %stamp, %listing) : (i64, f64, f64, f64) -> ()
+    func.call @strict_listing_release(%shard) : (i64) -> ()
     return
   }
-  func.func private @strict_listing_store(%key: f64, %stamp: f64, %listing: f64) {
+  func.func private @strict_listing_store(%shard: i64, %key: f64, %stamp: f64, %listing: f64) {
     %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1 : i64
     %isKeepable = arith.cmpf one, %stamp, %zero : f64
     cf.cond_br %isKeepable, ^store, ^done
   ^store:
-    %entriesSlot = llvm.mlir.addressof @strict_listing_entries : !llvm.ptr
+    %shards = llvm.mlir.addressof @strict_listing_shards : !llvm.ptr
+    %entriesSlot = llvm.getelementptr %shards[0, %shard] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<64 x f64>
     %entries = llvm.load %entriesSlot : !llvm.ptr -> f64
     %copy = func.call @strict_list_copy(%listing, %zero) : (f64, f64) -> f64
     %stamped = func.call @strict_list_add(%zero, %stamp) : (f64, f64) -> f64
@@ -470,6 +513,8 @@
     %equal = func.constant @strict_text_equal : (f64, f64) -> f64
     %updated = func.call @strict_dictionary_set(%entries, %key, %entry, %hash, %equal) : (f64, f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64
     func.call @strict_listing_moved(%entriesSlot, %entries, %updated) : (!llvm.ptr, f64, f64) -> ()
+    %countSlot = llvm.mlir.addressof @strict_listing_count : !llvm.ptr
+    %added = llvm.atomicrmw add %countSlot, %one acq_rel : !llvm.ptr, i64
     cf.br ^done
   ^done:
     return
@@ -496,11 +541,17 @@
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
     %slot = llvm.mlir.addressof @strict_objectindex_busy : !llvm.ptr
-    cf.br ^spin
-  ^spin:
+    cf.br ^try
+  ^try:
     %tried = llvm.cmpxchg %slot, %zero, %one acq_rel acquire : !llvm.ptr, i64
     %taken = llvm.extractvalue %tried[1] : !llvm.struct<(i64, i1)>
-    cf.cond_br %taken, ^done, ^spin
+    cf.cond_br %taken, ^done, ^wait
+  ^wait:
+    func.call @strict_gc_poll() : () -> ()
+    llvm.call @strict_pause() : () -> ()
+    %held = llvm.load %slot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
+    %free = arith.cmpi eq, %held, %zero : i64
+    cf.cond_br %free, ^try, ^wait
   ^done:
     return
   }
@@ -19559,9 +19610,436 @@
     %chosen = arith.select %isTaken, %parsed, %refused : i64
     return %chosen : i64
   }
+  llvm.mlir.global internal constant @strict_hybrid_cpus_name("\12\00\00\00\00\00\00\00\12\00\00\00\00\00\00\00STRICT_HYBRID_CPUS\00") : !llvm.array<35 x i8>
+  // counts logical CPUs in a Linux sysfs cpulist ("0-15\n", "0-7,16-23"), 0 when empty or malformed
+  func.func private @strict_cpulist_count(%text: !llvm.ptr) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %ten = arith.constant 10 : i64
+    %end = arith.constant 0 : i8
+    %comma = arith.constant 44 : i8
+    %dash = arith.constant 45 : i8
+    %space = arith.constant 32 : i8
+    %digit0 = arith.constant 48 : i8
+    %digit9 = arith.constant 57 : i8
+    cf.br ^skip(%zero, %zero : i64, i64)
+  ^skip(%at: i64, %total: i64):
+    %chSlot = llvm.getelementptr %text[%at] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %ch = llvm.load %chSlot : !llvm.ptr -> i8
+    %isEnd = arith.cmpi eq, %ch, %end : i8
+    cf.cond_br %isEnd, ^done(%total : i64), ^checkSkip(%at, %total, %ch : i64, i64, i8)
+  ^checkSkip(%atS: i64, %totalS: i64, %chS: i8):
+    %isComma = arith.cmpi eq, %chS, %comma : i8
+    %isWhite = arith.cmpi ule, %chS, %space : i8
+    %isSep = arith.ori %isComma, %isWhite : i1
+    %nextAt = arith.addi %atS, %one : i64
+    cf.cond_br %isSep, ^skip(%nextAt, %totalS : i64, i64), ^startFirst(%atS, %totalS, %chS : i64, i64, i8)
+  ^startFirst(%atF: i64, %totalF: i64, %chF: i8):
+    %ge0 = arith.cmpi uge, %chF, %digit0 : i8
+    %le9 = arith.cmpi ule, %chF, %digit9 : i8
+    %isDigit = arith.andi %ge0, %le9 : i1
+    cf.cond_br %isDigit, ^readFirst(%atF, %totalF, %zero : i64, i64, i64), ^done(%zero : i64)
+  ^readFirst(%pos1: i64, %tot1: i64, %acc1: i64):
+    %p1Slot = llvm.getelementptr %text[%pos1] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %c1 = llvm.load %p1Slot : !llvm.ptr -> i8
+    %c1Ge0 = arith.cmpi uge, %c1, %digit0 : i8
+    %c1Le9 = arith.cmpi ule, %c1, %digit9 : i8
+    %c1Dig = arith.andi %c1Ge0, %c1Le9 : i1
+    cf.cond_br %c1Dig, ^stepFirst(%pos1, %tot1, %acc1, %c1 : i64, i64, i64, i8), ^afterFirst(%pos1, %tot1, %acc1, %c1 : i64, i64, i64, i8)
+  ^stepFirst(%pos1S: i64, %tot1S: i64, %acc1S: i64, %c1S: i8):
+    %d1Byte = arith.subi %c1S, %digit0 : i8
+    %d1 = arith.extui %d1Byte : i8 to i64
+    %mul1 = arith.muli %acc1S, %ten : i64
+    %nextAcc1 = arith.addi %mul1, %d1 : i64
+    %nextPos1 = arith.addi %pos1S, %one : i64
+    cf.br ^readFirst(%nextPos1, %tot1S, %nextAcc1 : i64, i64, i64)
+  ^afterFirst(%posA: i64, %totA: i64, %firstVal: i64, %chA: i8):
+    %isDash = arith.cmpi eq, %chA, %dash : i8
+    %afterDash = arith.addi %posA, %one : i64
+    %addedSingle = arith.addi %totA, %one : i64
+    cf.cond_br %isDash, ^startSecond(%afterDash, %totA, %firstVal : i64, i64, i64), ^skip(%posA, %addedSingle : i64, i64)
+  ^startSecond(%pos2Start: i64, %tot2Start: i64, %lowVal: i64):
+    %p2StartSlot = llvm.getelementptr %text[%pos2Start] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %c2Start = llvm.load %p2StartSlot : !llvm.ptr -> i8
+    %c2Ge0 = arith.cmpi uge, %c2Start, %digit0 : i8
+    %c2Le9 = arith.cmpi ule, %c2Start, %digit9 : i8
+    %c2Dig = arith.andi %c2Ge0, %c2Le9 : i1
+    cf.cond_br %c2Dig, ^readSecond(%pos2Start, %tot2Start, %lowVal, %zero : i64, i64, i64, i64), ^done(%zero : i64)
+  ^readSecond(%pos2: i64, %tot2: i64, %low2: i64, %acc2: i64):
+    %p2Slot = llvm.getelementptr %text[%pos2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %c2 = llvm.load %p2Slot : !llvm.ptr -> i8
+    %r2Ge0 = arith.cmpi uge, %c2, %digit0 : i8
+    %r2Le9 = arith.cmpi ule, %c2, %digit9 : i8
+    %r2Dig = arith.andi %r2Ge0, %r2Le9 : i1
+    cf.cond_br %r2Dig, ^stepSecond(%pos2, %tot2, %low2, %acc2, %c2 : i64, i64, i64, i64, i8), ^finishRange(%pos2, %tot2, %low2, %acc2 : i64, i64, i64, i64)
+  ^stepSecond(%pos2S: i64, %tot2S: i64, %low2S: i64, %acc2S: i64, %c2S: i8):
+    %d2Byte = arith.subi %c2S, %digit0 : i8
+    %d2 = arith.extui %d2Byte : i8 to i64
+    %mul2 = arith.muli %acc2S, %ten : i64
+    %nextAcc2 = arith.addi %mul2, %d2 : i64
+    %nextPos2 = arith.addi %pos2S, %one : i64
+    cf.br ^readSecond(%nextPos2, %tot2S, %low2S, %nextAcc2 : i64, i64, i64, i64)
+  ^finishRange(%posEnd: i64, %totEnd: i64, %lowEnd: i64, %highEnd: i64):
+    %validRange = arith.cmpi sge, %highEnd, %lowEnd : i64
+    %diff = arith.subi %highEnd, %lowEnd : i64
+    %span = arith.addi %diff, %one : i64
+    %addedRange = arith.addi %totEnd, %span : i64
+    cf.cond_br %validRange, ^skip(%posEnd, %addedRange : i64, i64), ^done(%zero : i64)
+  ^done(%result: i64):
+    return %result : i64
+  }
+  // STRICT_HYBRID_CPUS overrides OS topology detection in tests: -1 when unset, 0 when non-hybrid, P-core count otherwise
+  func.func private @strict_hybrid_env(%processors: i64) -> i64 {
+    %unset = arith.constant -1 : i64
+    %zero = arith.constant 0 : i64
+    %nameLengths = llvm.mlir.addressof @strict_hybrid_cpus_name : !llvm.ptr
+    %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %setting = llvm.call @getenv(%name) : (!llvm.ptr) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %hasSetting = llvm.icmp "ne" %setting, %null : !llvm.ptr
+    cf.cond_br %hasSetting, ^checkFirst, ^none
+  ^none:
+    return %unset : i64
+  ^checkFirst:
+    %first = llvm.load %setting : !llvm.ptr -> i8
+    %end = arith.constant 0 : i8
+    %isEmpty = arith.cmpi eq, %first, %end : i8
+    cf.cond_br %isEmpty, ^none, ^parse
+  ^parse:
+    %count = func.call @strict_cpulist_count(%setting) : (!llvm.ptr) -> i64
+    %pos = arith.cmpi sgt, %count, %zero : i64
+    %less = arith.cmpi slt, %count, %processors : i64
+    %isHybrid = arith.andi %pos, %less : i1
+    %chosen = arith.select %isHybrid, %count, %zero : i64
+    return %chosen : i64
+  }
+  // parses Windows SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX RelationProcessorCore records: returns 0 when all cores share
+  // the same EfficiencyClass (non-hybrid), else the logical processor count of the max-EfficiencyClass (P-core) tier,
+  // writing packed PROCESSOR_NUMBER entries (one primary per P-core first, then SMT siblings) into outProcessors
+  func.func private @strict_hybrid_parse(%buffer: !llvm.ptr, %bytes: i64, %outProcessors: !llvm.ptr, %capacity: i64) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %sixteen = arith.constant 16 : i64
+    %minHeader = arith.constant 48 : i64
+    %initMin = arith.constant 256 : i64
+    %initMax = arith.constant -1 : i64
+    %relCore = arith.constant 0 : i32
+    %null = llvm.mlir.zero : !llvm.ptr
+    cf.br ^pass1(%zero, %initMin, %initMax : i64, i64, i64)
+  ^pass1(%off1: i64, %minC: i64, %maxC: i64):
+    %end1 = arith.addi %off1, %minHeader : i64
+    %has1 = arith.cmpi sle, %end1, %bytes : i64
+    cf.cond_br %has1, ^rec1(%off1, %minC, %maxC : i64, i64, i64), ^afterPass1(%minC, %maxC : i64, i64)
+  ^rec1(%offR1: i64, %minR1: i64, %maxR1: i64):
+    %rec1Ptr = llvm.getelementptr %buffer[%offR1] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %rel1 = llvm.load %rec1Ptr : !llvm.ptr -> i32
+    %size1Ptr = llvm.getelementptr %rec1Ptr[4] : (!llvm.ptr) -> !llvm.ptr, i8
+    %size1_32 = llvm.load %size1Ptr : !llvm.ptr -> i32
+    %size1 = arith.extui %size1_32 : i32 to i64
+    %validSize1 = arith.cmpi sge, %size1, %minHeader : i64
+    %nextOff1 = arith.addi %offR1, %size1 : i64
+    %fits1 = arith.cmpi sle, %nextOff1, %bytes : i64
+    %ok1 = arith.andi %validSize1, %fits1 : i1
+    cf.cond_br %ok1, ^checkRel1(%rec1Ptr, %rel1, %size1, %nextOff1, %minR1, %maxR1 : !llvm.ptr, i32, i64, i64, i64, i64), ^afterPass1(%minR1, %maxR1 : i64, i64)
+  ^checkRel1(%ptrC1: !llvm.ptr, %relC1: i32, %szC1: i64, %nxtC1: i64, %minC1: i64, %maxC1: i64):
+    %isCore1 = arith.cmpi eq, %relC1, %relCore : i32
+    cf.cond_br %isCore1, ^core1(%ptrC1, %szC1, %nxtC1, %minC1, %maxC1 : !llvm.ptr, i64, i64, i64, i64), ^pass1(%nxtC1, %minC1, %maxC1 : i64, i64, i64)
+  ^core1(%ptrK1: !llvm.ptr, %szK1: i64, %nxtK1: i64, %minK1: i64, %maxK1: i64):
+    %eff1Ptr = llvm.getelementptr %ptrK1[9] : (!llvm.ptr) -> !llvm.ptr, i8
+    %eff1Byte = llvm.load %eff1Ptr : !llvm.ptr -> i8
+    %eff1 = arith.extui %eff1Byte : i8 to i64
+    %gc1Ptr = llvm.getelementptr %ptrK1[30] : (!llvm.ptr) -> !llvm.ptr, i8
+    %gc1_16 = llvm.load %gc1Ptr : !llvm.ptr -> i16
+    %gc1 = arith.extui %gc1_16 : i16 to i64
+    cf.br ^grp1(%zero, %zero, %ptrK1, %szK1, %gc1, %eff1, %nxtK1, %minK1, %maxK1 : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64)
+  ^grp1(%g1: i64, %sum1: i64, %pG1: !llvm.ptr, %szG1: i64, %cntG1: i64, %effG1: i64, %nxtG1: i64, %minG1: i64, %maxG1: i64):
+    %moreG1 = arith.cmpi slt, %g1, %cntG1 : i64
+    %gOff1 = arith.muli %g1, %sixteen : i64
+    %mOff1 = arith.addi %gOff1, %minHeader : i64
+    %fitsG1 = arith.cmpi sle, %mOff1, %szG1 : i64
+    %goG1 = arith.andi %moreG1, %fitsG1 : i1
+    cf.cond_br %goG1, ^readG1(%g1, %sum1, %pG1, %szG1, %cntG1, %effG1, %nxtG1, %minG1, %maxG1, %gOff1 : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64), ^endG1(%sum1, %effG1, %nxtG1, %minG1, %maxG1 : i64, i64, i64, i64, i64)
+  ^readG1(%gR1: i64, %sumR1: i64, %pR1: !llvm.ptr, %szR1: i64, %cntR1: i64, %effR1: i64, %nxtR1: i64, %minR1G: i64, %maxR1G: i64, %gOffR1: i64):
+    %base32 = arith.constant 32 : i64
+    %maskAt1 = arith.addi %base32, %gOffR1 : i64
+    %maskPtr1 = llvm.getelementptr %pR1[%maskAt1] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %mask1 = llvm.load %maskPtr1 : !llvm.ptr -> i64
+    %pop1 = llvm.intr.ctpop(%mask1) : (i64) -> i64
+    %nextSum1 = arith.addi %sumR1, %pop1 : i64
+    %nextG1 = arith.addi %gR1, %one : i64
+    cf.br ^grp1(%nextG1, %nextSum1, %pR1, %szR1, %cntR1, %effR1, %nxtR1, %minR1G, %maxR1G : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64)
+  ^endG1(%threads1: i64, %effEnd1: i64, %nxtEnd1: i64, %minEnd1: i64, %maxEnd1: i64):
+    %active1 = arith.cmpi sgt, %threads1, %zero : i64
+    %candMin = arith.minsi %minEnd1, %effEnd1 : i64
+    %candMax = arith.maxsi %maxEnd1, %effEnd1 : i64
+    %newMin = arith.select %active1, %candMin, %minEnd1 : i64
+    %newMax = arith.select %active1, %candMax, %maxEnd1 : i64
+    cf.br ^pass1(%nxtEnd1, %newMin, %newMax : i64, i64, i64)
+  ^afterPass1(%finalMin: i64, %finalMax: i64):
+    %hasHybrid = arith.cmpi sgt, %finalMax, %finalMin : i64
+    %validMax = arith.cmpi sge, %finalMax, %zero : i64
+    %isHybrid = arith.andi %hasHybrid, %validMax : i1
+    cf.cond_br %isHybrid, ^pass2(%zero, %zero, %zero, %zero : i64, i64, i64, i64), ^notHybrid
+  ^notHybrid:
+    return %zero : i64
+  ^pass2(%phase: i64, %off2: i64, %totalP: i64, %written: i64):
+    %end2 = arith.addi %off2, %minHeader : i64
+    %has2 = arith.cmpi sle, %end2, %bytes : i64
+    cf.cond_br %has2, ^rec2(%phase, %off2, %totalP, %written : i64, i64, i64, i64), ^endPhase(%phase, %totalP, %written : i64, i64, i64)
+  ^endPhase(%phDone: i64, %totDone: i64, %wrDone: i64):
+    %isFirstPhase = arith.cmpi eq, %phDone, %zero : i64
+    cf.cond_br %isFirstPhase, ^pass2(%one, %zero, %totDone, %wrDone : i64, i64, i64, i64), ^doneHybrid(%totDone : i64)
+  ^doneHybrid(%resultP: i64):
+    return %resultP : i64
+  ^rec2(%phR2: i64, %offR2: i64, %totR2: i64, %wrR2: i64):
+    %rec2Ptr = llvm.getelementptr %buffer[%offR2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %rel2 = llvm.load %rec2Ptr : !llvm.ptr -> i32
+    %size2Ptr = llvm.getelementptr %rec2Ptr[4] : (!llvm.ptr) -> !llvm.ptr, i8
+    %size2_32 = llvm.load %size2Ptr : !llvm.ptr -> i32
+    %size2 = arith.extui %size2_32 : i32 to i64
+    %validSize2 = arith.cmpi sge, %size2, %minHeader : i64
+    %nextOff2 = arith.addi %offR2, %size2 : i64
+    %fits2 = arith.cmpi sle, %nextOff2, %bytes : i64
+    %ok2 = arith.andi %validSize2, %fits2 : i1
+    cf.cond_br %ok2, ^checkCore2(%phR2, %rec2Ptr, %rel2, %size2, %nextOff2, %totR2, %wrR2 : i64, !llvm.ptr, i32, i64, i64, i64, i64), ^endPhase(%phR2, %totR2, %wrR2 : i64, i64, i64)
+  ^checkCore2(%phC2: i64, %ptrC2: !llvm.ptr, %relC2: i32, %szC2: i64, %nxtC2: i64, %totC2: i64, %wrC2: i64):
+    %isCore2 = arith.cmpi eq, %relC2, %relCore : i32
+    %eff2Ptr = llvm.getelementptr %ptrC2[9] : (!llvm.ptr) -> !llvm.ptr, i8
+    %eff2Byte = llvm.load %eff2Ptr : !llvm.ptr -> i8
+    %eff2 = arith.extui %eff2Byte : i8 to i64
+    %isMaxTier = arith.cmpi eq, %eff2, %finalMax : i64
+    %takeCore = arith.andi %isCore2, %isMaxTier : i1
+    %gc2Ptr = llvm.getelementptr %ptrC2[30] : (!llvm.ptr) -> !llvm.ptr, i8
+    %gc2_16 = llvm.load %gc2Ptr : !llvm.ptr -> i16
+    %gc2 = arith.extui %gc2_16 : i16 to i64
+    cf.cond_br %takeCore, ^grp2(%zero, %phC2, %ptrC2, %szC2, %gc2, %nxtC2, %totC2, %wrC2 : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64), ^pass2(%phC2, %nxtC2, %totC2, %wrC2 : i64, i64, i64, i64)
+  ^grp2(%g2: i64, %phG2: i64, %pG2: !llvm.ptr, %szG2: i64, %cntG2: i64, %nxtG2: i64, %totG2: i64, %wrG2: i64):
+    %moreG2 = arith.cmpi slt, %g2, %cntG2 : i64
+    %gOff2 = arith.muli %g2, %sixteen : i64
+    %mOff2 = arith.addi %gOff2, %minHeader : i64
+    %fitsG2 = arith.cmpi sle, %mOff2, %szG2 : i64
+    %goG2 = arith.andi %moreG2, %fitsG2 : i1
+    cf.cond_br %goG2, ^readG2(%g2, %phG2, %pG2, %szG2, %cntG2, %nxtG2, %totG2, %wrG2, %gOff2 : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64), ^pass2(%phG2, %nxtG2, %totG2, %wrG2 : i64, i64, i64, i64)
+  ^readG2(%gR2: i64, %phRG2: i64, %pRG2: !llvm.ptr, %szRG2: i64, %cntRG2: i64, %nxtRG2: i64, %totRG2: i64, %wrRG2: i64, %gOffRG2: i64):
+    %base32_2 = arith.constant 32 : i64
+    %base40_2 = arith.constant 40 : i64
+    %maskAt2 = arith.addi %base32_2, %gOffRG2 : i64
+    %grpAt2 = arith.addi %base40_2, %gOffRG2 : i64
+    %maskPtr2 = llvm.getelementptr %pRG2[%maskAt2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %grpPtr2 = llvm.getelementptr %pRG2[%grpAt2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %mask2 = llvm.load %maskPtr2 : !llvm.ptr -> i64
+    %grp16 = llvm.load %grpPtr2 : !llvm.ptr -> i16
+    %grp32 = arith.extui %grp16 : i16 to i32
+    %nextG2 = arith.addi %gR2, %one : i64
+    %nonEmpty = arith.cmpi ne, %mask2, %zero : i64
+    cf.cond_br %nonEmpty, ^emitMask(%nextG2, %phRG2, %pRG2, %szRG2, %cntRG2, %nxtRG2, %totRG2, %wrRG2, %mask2, %grp32 : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i32), ^grp2(%nextG2, %phRG2, %pRG2, %szRG2, %cntRG2, %nxtRG2, %totRG2, %wrRG2 : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64)
+  ^emitMask(%nG: i64, %phE: i64, %pE: !llvm.ptr, %szE: i64, %cntE: i64, %nxtE: i64, %totE: i64, %wrE: i64, %mE: i64, %grpE: i32):
+    %isPhase0 = arith.cmpi eq, %phE, %zero : i64
+    %popE = llvm.intr.ctpop(%mE) : (i64) -> i64
+    %addedTot = arith.addi %totE, %popE : i64
+    %nextTotE = arith.select %isPhase0, %addedTot, %totE : i64
+    %negFirst = arith.subi %zero, %mE : i64
+    %lowBit = arith.andi %mE, %negFirst : i64
+    %sibMask = arith.subi %mE, %lowBit : i64
+    %startBits = arith.select %isPhase0, %lowBit, %sibMask : i64
+    cf.br ^bits(%nG, %phE, %pE, %szE, %cntE, %nxtE, %nextTotE, %wrE, %startBits, %grpE : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i32)
+  ^bits(%nGB: i64, %phB: i64, %pB: !llvm.ptr, %szB: i64, %cntB: i64, %nxtB: i64, %totB: i64, %wrB: i64, %remB: i64, %grpB: i32):
+    %hasBit = arith.cmpi ne, %remB, %zero : i64
+    cf.cond_br %hasBit, ^oneBit(%nGB, %phB, %pB, %szB, %cntB, %nxtB, %totB, %wrB, %remB, %grpB : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i32), ^grp2(%nGB, %phB, %pB, %szB, %cntB, %nxtB, %totB, %wrB : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64)
+  ^oneBit(%nGO: i64, %phO: i64, %pO: !llvm.ptr, %szO: i64, %cntO: i64, %nxtO: i64, %totO: i64, %wrO: i64, %remO: i64, %grpO: i32):
+    %negRem = arith.subi %zero, %remO : i64
+    %lowest = arith.andi %remO, %negRem : i64
+    %below = arith.subi %lowest, %one : i64
+    %bitIdx = llvm.intr.ctpop(%below) : (i64) -> i64
+    %restRem = arith.subi %remO, %lowest : i64
+    %hasOut = llvm.icmp "ne" %outProcessors, %null : !llvm.ptr
+    %roomOut = arith.cmpi slt, %wrO, %capacity : i64
+    %canStore = arith.andi %hasOut, %roomOut : i1
+    cf.cond_br %canStore, ^storeBit(%nGO, %phO, %pO, %szO, %cntO, %nxtO, %totO, %wrO, %restRem, %grpO, %bitIdx : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i32, i64), ^bits(%nGO, %phO, %pO, %szO, %cntO, %nxtO, %totO, %wrO, %restRem, %grpO : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i32)
+  ^storeBit(%nGS: i64, %phS: i64, %pS: !llvm.ptr, %szS: i64, %cntS: i64, %nxtS: i64, %totS: i64, %wrS: i64, %restS: i64, %grpS: i32, %bitS: i64):
+    %bit32 = arith.trunci %bitS : i64 to i32
+    %shift16 = arith.constant 16 : i32
+    %hiBit = arith.shli %bit32, %shift16 : i32
+    %packed = arith.ori %grpS, %hiBit : i32
+    %outSlot = llvm.getelementptr %outProcessors[%wrS] : (!llvm.ptr, i64) -> !llvm.ptr, i32
+    llvm.store %packed, %outSlot : i32, !llvm.ptr
+    %nextWr = arith.addi %wrS, %one : i64
+    cf.br ^bits(%nGS, %phS, %pS, %szS, %cntS, %nxtS, %totS, %nextWr, %restS, %grpS : i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i32)
+  }
+  // synthetic "CoresxThreadsxEfficiency,..." builder for unit-testing strict_hybrid_parse through TestBudget.Threads("hybrid:...", N)
+  func.func private @strict_hybrid_test(%spec: !llvm.ptr) -> i64 {
+    %zero = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %ten = arith.constant 10 : i64
+    %recBytes = arith.constant 48 : i64
+    %maxRecs = arith.constant 128 : i64
+    %bufBytes = arith.constant 6144 : i64
+    %outCap = arith.constant 512 : i64
+    %zero32 = arith.constant 0 : i32
+    %size32 = arith.constant 48 : i32
+    %one16 = arith.constant 1 : i16
+    %end = arith.constant 0 : i8
+    %comma = arith.constant 44 : i8
+    %digit0 = arith.constant 48 : i8
+    %digit9 = arith.constant 57 : i8
+    %buffer = llvm.alloca %bufBytes x i8 : (i64) -> !llvm.ptr
+    %cleared = llvm.call @memset(%buffer, %zero32, %bufBytes) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %out = llvm.alloca %outCap x i32 : (i64) -> !llvm.ptr
+    cf.br ^group(%zero, %zero, %zero : i64, i64, i64)
+  ^group(%pos: i64, %recs: i64, %logical: i64):
+    %cSlot = llvm.getelementptr %spec[%pos] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %ch = llvm.load %cSlot : !llvm.ptr -> i8
+    %isEnd = arith.cmpi eq, %ch, %end : i8
+    cf.cond_br %isEnd, ^run(%recs : i64), ^num1(%pos, %recs, %logical, %zero : i64, i64, i64, i64)
+  ^num1(%p1: i64, %r1: i64, %l1: i64, %v1: i64):
+    %s1 = llvm.getelementptr %spec[%p1] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %c1 = llvm.load %s1 : !llvm.ptr -> i8
+    %g1 = arith.cmpi uge, %c1, %digit0 : i8
+    %u1 = arith.cmpi ule, %c1, %digit9 : i8
+    %d1 = arith.andi %g1, %u1 : i1
+    %np1 = arith.addi %p1, %one : i64
+    cf.cond_br %d1, ^acc1(%np1, %r1, %l1, %v1, %c1 : i64, i64, i64, i64, i8), ^num2(%np1, %r1, %l1, %v1, %zero : i64, i64, i64, i64, i64)
+  ^acc1(%ap1: i64, %ar1: i64, %al1: i64, %av1: i64, %ac1: i8):
+    %db1 = arith.subi %ac1, %digit0 : i8
+    %di1 = arith.extui %db1 : i8 to i64
+    %mv1 = arith.muli %av1, %ten : i64
+    %nv1 = arith.addi %mv1, %di1 : i64
+    cf.br ^num1(%ap1, %ar1, %al1, %nv1 : i64, i64, i64, i64)
+  ^num2(%p2: i64, %r2: i64, %l2: i64, %cores: i64, %v2: i64):
+    %s2 = llvm.getelementptr %spec[%p2] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %c2 = llvm.load %s2 : !llvm.ptr -> i8
+    %g2 = arith.cmpi uge, %c2, %digit0 : i8
+    %u2 = arith.cmpi ule, %c2, %digit9 : i8
+    %d2 = arith.andi %g2, %u2 : i1
+    %np2 = arith.addi %p2, %one : i64
+    cf.cond_br %d2, ^acc2(%np2, %r2, %l2, %cores, %v2, %c2 : i64, i64, i64, i64, i64, i8), ^num3(%np2, %r2, %l2, %cores, %v2, %zero : i64, i64, i64, i64, i64, i64)
+  ^acc2(%ap2: i64, %ar2: i64, %al2: i64, %acores: i64, %av2: i64, %ac2: i8):
+    %db2 = arith.subi %ac2, %digit0 : i8
+    %di2 = arith.extui %db2 : i8 to i64
+    %mv2 = arith.muli %av2, %ten : i64
+    %nv2 = arith.addi %mv2, %di2 : i64
+    cf.br ^num2(%ap2, %ar2, %al2, %acores, %nv2 : i64, i64, i64, i64, i64)
+  ^num3(%p3: i64, %r3: i64, %l3: i64, %cores3: i64, %ways3: i64, %v3: i64):
+    %s3 = llvm.getelementptr %spec[%p3] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %c3 = llvm.load %s3 : !llvm.ptr -> i8
+    %g3 = arith.cmpi uge, %c3, %digit0 : i8
+    %u3 = arith.cmpi ule, %c3, %digit9 : i8
+    %d3 = arith.andi %g3, %u3 : i1
+    %np3 = arith.addi %p3, %one : i64
+    cf.cond_br %d3, ^acc3(%np3, %r3, %l3, %cores3, %ways3, %v3, %c3 : i64, i64, i64, i64, i64, i64, i8), ^emitCores(%p3, %c3, %zero, %r3, %l3, %cores3, %ways3, %v3 : i64, i8, i64, i64, i64, i64, i64, i64)
+  ^acc3(%ap3: i64, %ar3: i64, %al3: i64, %ac3_c: i64, %aw3: i64, %av3: i64, %ac3: i8):
+    %db3 = arith.subi %ac3, %digit0 : i8
+    %di3 = arith.extui %db3 : i8 to i64
+    %mv3 = arith.muli %av3, %ten : i64
+    %nv3 = arith.addi %mv3, %di3 : i64
+    cf.br ^num3(%ap3, %ar3, %al3, %ac3_c, %aw3, %nv3 : i64, i64, i64, i64, i64, i64)
+  ^emitCores(%pE: i64, %chE: i8, %idx: i64, %rE: i64, %lE: i64, %cE: i64, %wE: i64, %effE: i64):
+    %moreC = arith.cmpi slt, %idx, %cE : i64
+    %roomR = arith.cmpi slt, %rE, %maxRecs : i64
+    %doC = arith.andi %moreC, %roomR : i1
+    cf.cond_br %doC, ^writeRec(%pE, %chE, %idx, %rE, %lE, %cE, %wE, %effE : i64, i8, i64, i64, i64, i64, i64, i64), ^afterEmit(%pE, %chE, %rE, %lE : i64, i8, i64, i64)
+  ^writeRec(%pW: i64, %chW: i8, %idxW: i64, %rW: i64, %lW: i64, %cW: i64, %wW: i64, %effW: i64):
+    %offW = arith.muli %rW, %recBytes : i64
+    %recPtr = llvm.getelementptr %buffer[%offW] : (!llvm.ptr, i64) -> !llvm.ptr, i8
+    %szPtr = llvm.getelementptr %recPtr[4] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %size32, %szPtr : i32, !llvm.ptr
+    %effPtr = llvm.getelementptr %recPtr[9] : (!llvm.ptr) -> !llvm.ptr, i8
+    %effByte = arith.trunci %effW : i64 to i8
+    llvm.store %effByte, %effPtr : i8, !llvm.ptr
+    %gcPtr = llvm.getelementptr %recPtr[30] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %one16, %gcPtr : i16, !llvm.ptr
+    %sixtyFour = arith.constant 64 : i64
+    %grpNum = arith.divui %lW, %sixtyFour : i64
+    %bitStart = arith.remui %lW, %sixtyFour : i64
+    %shiftedWays = arith.shli %one, %wW : i64
+    %lowMask = arith.subi %shiftedWays, %one : i64
+    %coreMask = arith.shli %lowMask, %bitStart : i64
+    %maskPtr = llvm.getelementptr %recPtr[32] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.store %coreMask, %maskPtr : i64, !llvm.ptr
+    %grpPtr = llvm.getelementptr %recPtr[40] : (!llvm.ptr) -> !llvm.ptr, i8
+    %grp16W = arith.trunci %grpNum : i64 to i16
+    llvm.store %grp16W, %grpPtr : i16, !llvm.ptr
+    %nextIdx = arith.addi %idxW, %one : i64
+    %nextRW = arith.addi %rW, %one : i64
+    %nextLW = arith.addi %lW, %wW : i64
+    cf.br ^emitCores(%pW, %chW, %nextIdx, %nextRW, %nextLW, %cW, %wW, %effW : i64, i8, i64, i64, i64, i64, i64, i64)
+  ^afterEmit(%pA: i64, %chA: i8, %rA: i64, %lA: i64):
+    %isComma = arith.cmpi eq, %chA, %comma : i8
+    %afterComma = arith.addi %pA, %one : i64
+    cf.cond_br %isComma, ^group(%afterComma, %rA, %lA : i64, i64, i64), ^run(%rA : i64)
+  ^run(%totalRecs: i64):
+    %usedBytes = arith.muli %totalRecs, %recBytes : i64
+    %parsed = func.call @strict_hybrid_parse(%buffer, %usedBytes, %out, %outCap) : (!llvm.ptr, i64, !llvm.ptr, i64) -> i64
+    %hasP = arith.cmpi sgt, %parsed, %zero : i64
+    cf.cond_br %hasP, ^verifySlots(%zero, %parsed : i64, i64), ^doneTest(%parsed : i64)
+  ^verifySlots(%slotAt: i64, %pTotal: i64):
+    %checkCount = arith.minsi %pTotal, %outCap : i64
+    %moreSlots = arith.cmpi slt, %slotAt, %checkCount : i64
+    cf.cond_br %moreSlots, ^checkSlot(%slotAt, %pTotal : i64, i64), ^doneTest(%pTotal : i64)
+  ^checkSlot(%sIdx: i64, %pTot: i64):
+    %slotPtr = llvm.getelementptr %out[%sIdx] : (!llvm.ptr, i64) -> !llvm.ptr, i32
+    %packedVal = llvm.load %slotPtr : !llvm.ptr -> i32
+    %shift16 = arith.constant 16 : i32
+    %mask16 = arith.constant 65535 : i32
+    %grpVal = arith.andi %packedVal, %mask16 : i32
+    %numVal = arith.shrui %packedVal, %shift16 : i32
+    %grp64 = arith.extui %grpVal : i32 to i64
+    %num64 = arith.extui %numVal : i32 to i64
+    %sixtyFour2 = arith.constant 64 : i64
+    %grpBase = arith.muli %grp64, %sixtyFour2 : i64
+    %logicalCpu = arith.addi %grpBase, %num64 : i64
+    %inP = arith.cmpi slt, %logicalCpu, %pTot : i64
+    %nextSIdx = arith.addi %sIdx, %one : i64
+    %badSlot = arith.constant -1 : i64
+    cf.cond_br %inP, ^verifySlots(%nextSIdx, %pTot : i64, i64), ^doneTest(%badSlot : i64)
+  ^doneTest(%res: i64):
+    return %res : i64
+  }
   func.func private @strict_testbudget_threads(%self: f64, %setting: f64, %processors: f64) -> f64 {
     %text = func.call @strict_text_ptr(%setting) : (f64) -> !llvm.ptr
+    %len = func.call @strict_text_size(%setting) : (f64) -> i64
     %most = arith.fptosi %processors : f64 to i64
+    %zero = arith.constant 0 : i64
+    %seven = arith.constant 7 : i64
+    %eight = arith.constant 8 : i64
+    %charC = arith.constant 99 : i8
+    %charH = arith.constant 104 : i8
+    %colon = arith.constant 58 : i8
+    %first = llvm.load %text : !llvm.ptr -> i8
+    %ge8 = arith.cmpi sge, %len, %eight : i64
+    %isC = arith.cmpi eq, %first, %charC : i8
+    %maybeCpu = arith.andi %ge8, %isC : i1
+    cf.cond_br %maybeCpu, ^checkCpu, ^tryHybrid
+  ^checkCpu:
+    %colon7Ptr = llvm.getelementptr %text[7] : (!llvm.ptr) -> !llvm.ptr, i8
+    %colon7 = llvm.load %colon7Ptr : !llvm.ptr -> i8
+    %isCpuPrefix = arith.cmpi eq, %colon7, %colon : i8
+    cf.cond_br %isCpuPrefix, ^runCpu, ^tryHybrid
+  ^runCpu:
+    %cpuSpec = llvm.getelementptr %text[8] : (!llvm.ptr) -> !llvm.ptr, i8
+    %cpuCount = func.call @strict_cpulist_count(%cpuSpec) : (!llvm.ptr) -> i64
+    %cpuPos = arith.cmpi sgt, %cpuCount, %zero : i64
+    %cpuLess = arith.cmpi slt, %cpuCount, %most : i64
+    %cpuHybrid = arith.andi %cpuPos, %cpuLess : i1
+    %cpuRes = arith.select %cpuHybrid, %cpuCount, %zero : i64
+    %cpuFloat = arith.sitofp %cpuRes : i64 to f64
+    return %cpuFloat : f64
+  ^tryHybrid:
+    %ge7 = arith.cmpi sge, %len, %seven : i64
+    %isH = arith.cmpi eq, %first, %charH : i8
+    %maybeHyb = arith.andi %ge7, %isH : i1
+    cf.cond_br %maybeHyb, ^checkHyb, ^plain
+  ^checkHyb:
+    %colon6Ptr = llvm.getelementptr %text[6] : (!llvm.ptr) -> !llvm.ptr, i8
+    %colon6 = llvm.load %colon6Ptr : !llvm.ptr -> i8
+    %isHybPrefix = arith.cmpi eq, %colon6, %colon : i8
+    cf.cond_br %isHybPrefix, ^runHyb, ^plain
+  ^runHyb:
+    %hybSpec = llvm.getelementptr %text[7] : (!llvm.ptr) -> !llvm.ptr, i8
+    %hybRes = func.call @strict_hybrid_test(%hybSpec) : (!llvm.ptr) -> i64
+    %hybFloat = arith.sitofp %hybRes : i64 to f64
+    return %hybFloat : f64
+  ^plain:
     %chosen = func.call @strict_threads_chosen(%text, %most) : (!llvm.ptr, i64) -> i64
     %number = arith.sitofp %chosen : i64 to f64
     return %number : f64
@@ -21545,6 +22023,7 @@
     %name = func.call @strict_text_ptr(%joined) : (f64) -> !llvm.ptr
     return %name : !llvm.ptr
   }
+  llvm.mlir.global internal @strict_process_folder(0 : i64) : i64
   // Directory.Change keeps the absolute folder for this thread, the one before is freed outside of pool jobs
   func.func private @strict_folder_changed(%absolute: !llvm.ptr) {
     %none = arith.constant 0 : i64
@@ -21555,6 +22034,11 @@
     %ownSlot = llvm.mlir.addressof @strict_folder : !llvm.ptr
     %old = llvm.load %ownSlot : !llvm.ptr -> i64
     llvm.store %keptBits, %ownSlot : i64, !llvm.ptr
+    %procText = func.call @strict_text_from(%absolute) : (!llvm.ptr) -> f64
+    %procKept = func.call @strict_kept_sized(%procText) : (f64) -> f64
+    %procBits = arith.bitcast %procKept : f64 to i64
+    %procSlot = llvm.mlir.addressof @strict_process_folder : !llvm.ptr
+    llvm.store %procBits, %procSlot atomic release {alignment = 8 : i64} : i64, !llvm.ptr
     %insideSlot = llvm.mlir.addressof @strict_pool_inside : !llvm.ptr
     %inside = llvm.load %insideSlot : !llvm.ptr -> i64
     %isOutside = arith.cmpi eq, %inside, %none : i64
@@ -21568,20 +22052,53 @@
   ^done:
     return
   }
-  // Directory.Current: a copy of the folder of this thread, %system when none was set
+  // fast path before OS getcwd/GetCurrentDirectoryA: returns this thread's folder or the cached process folder, 0.0 once at start
+  func.func private @strict_folder_cached() -> f64 {
+    %none = arith.constant 0 : i64
+    %zero = arith.constant 0.0 : f64
+    %folder = func.call @strict_folder_own() : () -> i64
+    %isSet = arith.cmpi ne, %folder, %none : i64
+    cf.cond_br %isSet, ^own, ^process
+  ^own:
+    %folderPointer = llvm.inttoptr %folder : i64 to !llvm.ptr
+    %copied = func.call @strict_text_from(%folderPointer) : (!llvm.ptr) -> f64
+    return %copied : f64
+  ^process:
+    %procSlot = llvm.mlir.addressof @strict_process_folder : !llvm.ptr
+    %procBits = llvm.load %procSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %hasProc = arith.cmpi ne, %procBits, %none : i64
+    %procText = arith.bitcast %procBits : i64 to f64
+    %result = arith.select %hasProc, %procText, %zero : f64
+    return %result : f64
+  }
+  // Directory.Current: remembers %system on first call so parallel Memo/Directory lookups do not contend on OS cwd locks
   func.func private @strict_folder_current(%system: f64) -> f64 {
     %none = arith.constant 0 : i64
     %folder = func.call @strict_folder_own() : () -> i64
     %isSet = arith.cmpi ne, %folder, %none : i64
-    cf.cond_br %isSet, ^copy, ^done(%system : f64)
+    cf.cond_br %isSet, ^copy, ^remember
   ^copy:
-    %one = arith.constant 1 : i64
     %folderPointer = llvm.inttoptr %folder : i64 to !llvm.ptr
-    %length = llvm.call @strlen(%folderPointer) : (!llvm.ptr) -> i64
     %copied = func.call @strict_text_from(%folderPointer) : (!llvm.ptr) -> f64
-    cf.br ^done(%copied : f64)
-  ^done(%result: f64):
-    return %result : f64
+    return %copied : f64
+  ^remember:
+    %procSlot = llvm.mlir.addressof @strict_process_folder : !llvm.ptr
+    %existing = llvm.load %procSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %isEmpty = arith.cmpi eq, %existing, %none : i64
+    cf.cond_br %isEmpty, ^store, ^done
+  ^store:
+    %kept = func.call @strict_kept_sized(%system) : (f64) -> f64
+    %keptBits = arith.bitcast %kept : f64 to i64
+    %swapped = llvm.cmpxchg %procSlot, %none, %keptBits acq_rel acquire : !llvm.ptr, i64
+    %won = llvm.extractvalue %swapped[1] : !llvm.struct<(i64, i1)>
+    cf.cond_br %won, ^done, ^freeDup(%kept : f64)
+  ^freeDup(%dup: f64):
+    %dupData = func.call @strict_ptr(%dup) : (f64) -> !llvm.ptr
+    %dupBlock = llvm.getelementptr %dupData[-16] : (!llvm.ptr) -> !llvm.ptr, i8
+    llvm.call @free(%dupBlock) : (!llvm.ptr) -> ()
+    cf.br ^done
+  ^done:
+    return %system : f64
   }
   // File.InMemory of this thread: one block holding the path and the text, set at once so no reader sees a path with
   // the text of another; a pool worker uses the one of the thread that forked its job like strict_output_pooled
