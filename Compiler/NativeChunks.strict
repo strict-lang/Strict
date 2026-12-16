@@ -118,7 +118,7 @@ WriteInference(chunks List(Texts), root Text, path Text) native
 	for chunk, file in chunks, chunk
 		all.Add(file)
 	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
-	inf = FrontProfile.PrepareChunks(files, all, root, path)
+	inf = FrontProfile.PrepareChunks(files, root, path)
 	mutable texts = files + inf.types.names
 	mutable counts = (files.Length, inf.types.names.Length)
 	for inf.types.members + inf.types.methods + inf.types.parameters + inf.constants

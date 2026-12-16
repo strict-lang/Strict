@@ -7,6 +7,7 @@ constant Small = 150
 constant Helped = MlirCallers(MlirParts.Helped.split).Measure(MlirParts.Helped.starts)
 constant Sized = MlirCallers(MlirParts.Helped.split, Dictionary(("Ab_B_0", 9), ("Cd_B_0", 9), ("Ab_D_0", 900)))
 constant Places = MlirCallers(MlirParts.Helped.split, Dictionary(("strict_places_fill", 9)))
+constant funcCall = "func.call @"
 Measure(lines Numbers) MlirCallers
 	Helped.sizes("Ab_Help_0") is 5 and Helped.kinds("Ab_Help_0") is "Ab"
 	Helped.units("Ab_Go_0") is MlirParts.Helped.split.Owner(MlirParts.Going.First)
@@ -28,7 +29,7 @@ Scan Dictionary(Text, Text)
 	for split.lines
 		isStart = value.EndsWith("{") and (value.StartsWith("  func.func ") or value.StartsWith("  llvm.func "))
 		caller = isStart then split.Name(value) else caller
-		callers = value.IndexOf("func.call @") > 0 then Note(callers, caller, split.Name(value)) else callers
+		callers = value.IndexOf(funcCall) > 0 then Note(callers, caller, split.Name(value)) else callers
 	callers
 Note(callers Dictionary(Text, Text), caller Text, callee Text) Dictionary(Text, Text)
 	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Ab_B_0")("Ab_B_0") is "Ab_A_0"
@@ -36,14 +37,39 @@ Note(callers Dictionary(Text, Text), caller Text, callee Text) Dictionary(Text, 
 	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Ab_D_0").Length is 0
 	Sized.Note(Dictionary(Text, Text), "Ab_A_0", "Cd_B_0").Length is 0
 	Places.Note(Dictionary(Text, Text), "strict_a", "strict_places_fill").Length is 0
-	if callee is not in sizes or sizes(callee) > Small or callee is caller or callee is in MlirSplit.ProgramMade
-		return callers
-	if Kind(callee) is not Kind(caller)
+	if IsTracked(caller, callee) is false
 		return callers
 	if callee is not in callers
 		return callers.set(callee, caller)
 	known = callers(callee)
 	callers.set(callee, known is caller or Unit(known) is Unit(caller) then caller else Many)
+IsTracked(caller Text, callee Text) Boolean
+	Sized.IsTracked("Ab_A_0", "Ab_B_0") and Sized.IsTracked("Ab_A_0", "Cd_B_0") is false
+	Sized.IsTracked("Ab_A_0", "Ab_D_0") is false and Places.IsTracked("strict_a", "strict_places_fill") is false
+	isSmall = callee is in sizes and sizes(callee) <= Small and callee is not caller
+	isSmall and callee is not in MlirSplit.ProgramMade and Kind(callee) is Kind(caller)
+DirectCalls(start Number, finish Number) Texts
+	Helped.DirectCalls(1, 4) is ("Ab_Help_0")
+	caller = split.Name(split.lines(start))
+	mutable targets = List(Mutable(Text))
+	for Range(start + 1, finish + 1)
+		line = split.lines(value)
+		if line.IndexOf(funcCall) > 0 and IsTracked(caller, split.Name(line))
+			targets.Add(split.Name(line))
+	targets
+AllCalls(keptStarts Numbers, keptEnds Numbers) List(Texts)
+	Helped.AllCalls(MlirParts.Helped.starts, (4, 8)).First is ("Ab_Help_0")
+	for keptStarts
+		DirectCalls(value, keptEnds(index))
+ScanFunctions(keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Text)
+	Helped.ScanFunctions(MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is "Ab_Go_0"
+	all = AllCalls(keptStarts, keptEnds)
+	mutable found = Dictionary(Text, Text)
+	for keptStarts
+		caller = split.Name(split.lines(value))
+		for all(index)
+			found = Note(found, caller, value)
+	found
 Kind(name Text) Text
 	Helped.Kind("Ab_Go_0") is "Ab" and Helped.Kind("Cd_X_0") is "Cd"
 	name is in kinds then kinds(name) else split.FindType(name)

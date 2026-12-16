@@ -3,7 +3,6 @@ has starts Numbers = List(Number)
 has ends Numbers = List(Number)
 has shared Texts = List(Text)
 constant Sample = MlirScan(MlirSplit.Sample).Run
-constant Helped = MlirScan(MlirParts.Helped.split)
 constant funcFunc = "  func.func "
 constant llvmFunc = "  llvm.func "
 constant closeBrace = "  }"
@@ -65,19 +64,10 @@ BucketList List(Mutable(Texts))
 	Sample.BucketList.Length is Toolchain.Parts
 	for Range(0, Toolchain.Parts)
 		List(Text)
-Symbols(line Text) Texts
-	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols(closeBrace).Length is 0
-	mutable at = line.IndexOf("@")
-	if at < 0
-		return List(Text)
-	mutable symbols = List(Mutable(Text))
-	for as long as at >= 0
-		symbols.Add(Token(line, at + 1))
-		at = line.IndexOf("@", at + 1)
-	symbols
-Token(line Text, start Number) Text
-	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1" and Sample.Token("d", 0) is "d"
-	MlirParts(split).Token(line, start)
+AllCallees(entries Numbers, limits = List(Number), prefix = "@") List(Texts)
+	Sample.AllCallees(Sample.starts, Sample.ends).First is List(Text) + "B"
+	for Range(0, entries.Length)
+		Callees(entries, limits, value, prefix)
 Callees(entries Numbers, limits Numbers, item Number, prefix = "@") Texts
 	Sample.Callees(Sample.starts, Sample.ends, 0) is List(Text) + "B"
 	Sample.Callees(Sample.starts, List(Number), 1).Length is 0
@@ -92,16 +82,6 @@ Callees(entries Numbers, limits Numbers, item Number, prefix = "@") Texts
 		for as long as at >= 0
 			found.Add(parts.Token(line, at + 1))
 			at = line.IndexOf(prefix, at + 1)
-	found
-ScanCallers(callers MlirCallers, keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Text)
-	Helped.ScanCallers(MlirCallers.Helped, MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is "Ab_Go_0"
-	mutable found = Dictionary(Text, Text)
-	for keptStarts
-		caller = split.Name(split.lines(value))
-		for Range(value + 1, keptEnds(index) + 1)
-			line = split.lines(value)
-			if line.IndexOf("func.call @") > 0
-				found = callers.Note(found, caller, split.Name(line))
 	found
 IndexNames(items Texts) Dictionary(Text, Number)
 	Sample.IndexNames(Sample.shared)("t") is 1
@@ -124,11 +104,8 @@ Externals(part Number, used Dictionary(Text, Number), placed Numbers, sharedMap 
 				split.Global(shared(at), false)
 PartTags(pieces Texts, root Text, stamp Text, flags Text) Texts
 	MlirScan.PartTags(("  func.func @Sum_Run() {\n", ""), ".", "s", "f").Last is ""
-	MlirScan.PartTags(List(Text) + "a", ".", "s", "f").First is "#" + HashCode("s|fa").number
+	MlirScan.PartTags(List(Text) + "a", ".", "s", "f").First is LinkStamp.Tag("s", "f", "a")
 	MlirScan.PartTags(List(Text) + "a", ".", "", "f") is ("")
 	MlirScan.PartTags(taggedPieces, ".", "s", "f")(8) is not "" and MlirScan.PartTags(taggedPieces, ".", "s", "f")(9) is ""
 	known = stamp is "" then Dictionary(Text, Boolean) else Mentions.MarkNames(PartCache(root).FindNames(root))
-	prefix = stamp + "|" + flags
-	for pieces
-		isBase = index < MlirSplit.RuntimeParts or PartCache(root).IsBase(value, root, known)
-		stamp is not "" and value is not "" and isBase then "#" + HashCode(prefix + value).number else ""
+	LinkStamp.Tags(pieces, known, stamp, flags)

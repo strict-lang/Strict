@@ -49,35 +49,32 @@ Reachable(entries Numbers, common Texts, limits = List(Number)) Numbers
 	Sample.Reachable(Sample.starts, Sample.shared) is Sample.starts
 	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared).Length is 3
 	MlirParts(Pruned).Reachable(Pruned.Starts, Pruned.Shared, MlirScan(Pruned).Run.ends).Length is 3
-	mutable seen = Used(common)
-	mutable map = Dictionary(Text, Number)
+	used = Used(common)
+	mutable unvisited = Dictionary(Text, Number)
 	mutable queue = List(Mutable(Number))
 	for entries
 		name = split.Name(split.lines(value))
-		map(name) = index
-		if not name.StartsWith("strict_") or name is in seen or split.Public(split.lines(value)) is split.lines(value)
-			seen(name) = 0
+		if not name.StartsWith("strict_") or name is in used or split.Public(split.lines(value)) is split.lines(value)
 			queue.Add(index)
-	Visit(map, queue, seen, entries, limits, "@strict_")
-Visit(map Dictionary(Text, Number), queue List(Mutable(Number)), seen Dictionary(Text, Number), entries Numbers, limits = List(Number), prefix = "@") Numbers
-	Sample.Visit(Dictionary(("A", 0), ("B", 1)), List(Mutable(Number)) + 0, Dictionary(("A", 0)), (3, 7)) is (3, 7)
-	mutable visited = seen
-	mutable head = 0
-	for as long as head < queue.Length
-		for MlirScan(split).Callees(entries, limits, queue(head), prefix)
-			if value is not in visited and value is in map
-				visited(value) = 0
-				queue.Add(map(value))
-		head = head + 1
-	for queue.Sorted
+		else
+			unvisited(name) = index
+	Visit(unvisited, queue, entries, MlirScan(split).AllCallees(entries, limits, "@strict_"))
+Visit(unvisited Dictionary(Text, Number), seeds Numbers, entries Numbers, all List(Texts)) Numbers
+	Sample.Visit(Dictionary(("B", 1)), List(Number) + 0, (3, 7), MlirScan.Sample.AllCallees((3, 7))) is (3, 7)
+	mutable pending = unvisited
+	mutable work = List(Mutable(Number)) + seeds
+	for step, callee in Range(0, entries.Length), step < work.Length then all(work(step)) else List(Text)
+		if callee is in pending and pending(callee) >= 0
+			work.Add(pending(callee))
+			pending(callee) = -1
+	for work.Sorted
 		entries(value)
 Owners(lines Numbers, keptEnds = List(Number)) Numbers
 	MlirParts(MlirSplit.Sample).Owners(3) is (MlirSplit.Sample.Owner(MlirSplit.Sample.lines(3)))
 	Helped.split.Owner(Going.First) is not Helped.split.Owner(Helping.First)
 	Helped.owners.First is Helped.owners.Last
 	measured = MlirCallers(split).Measure(lines)
-	isFast = keptEnds.Length is lines.Length
-	callers = isFast then MlirScan(split).ScanCallers(measured, lines, keptEnds) else measured.Scan
+	callers = keptEnds.Length is lines.Length then measured.ScanFunctions(lines, keptEnds) else measured.Scan
 	for lines
 		split.Owner("  func.func @" + Follow(split.Name(split.lines(value)), callers, 0) + "(")
 Follow(name Text, callers Dictionary(Text, Text), depth Number) Text

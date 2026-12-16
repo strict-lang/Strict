@@ -51,19 +51,34 @@ IsCopied(source Text, into Text) Boolean slow
 		return false
 	File(into).Delete
 	File(temporary).Rename(into) is not Error and File(into).Exists
+FindPath(stamp Text, key Text) Text
+	PartCache("o").FindPath("#42|digest", "fa") is "o/Tools/PartCache/42"
+	PartCache("o").FindPath("#42", "fa") is "o/Tools/PartCache/42"
+	PartCache("o").FindPath("s", "k") is PartCache("o").Locate("s", "k")
+	if stamp.StartsWith("#") is false
+		return Locate(stamp, key)
+	bar = stamp.IndexOf("|")
+	root + toolsPartCache + "/" + (bar > 0 then stamp.Substring(1, bar - 1) else stamp.Substring(1))
+Expect(stamp Text, key Text) Text
+	PartCache.Expect("#42|digest", "fa") is "digest"
+	PartCache.Expect("#42", "fa") is LinkStamp.Digest("fa")
+	PartCache.Expect("s", "fa") is LinkStamp.Digest("fa")
+	bar = stamp.StartsWith("#") then stamp.IndexOf("|") else -1
+	bar > 0 then stamp.Substring(bar + 1) else LinkStamp.Digest(key)
 IsRecalled(part Text, stamp Text, key Text) Boolean slow
 	Directory.Create(Recall) is not Error and PartCache(Recall).Open("stamp") is not Error
 	File(Recall + "/hit.o").Write("ab".Bytes) is not Error
 	PartCache(Recall).Keep(Recall + "/hit", "stamp", "fa") is not Error
 	File(Recall + "/hit.o").Delete is not Error and PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fa")
 	File(Recall + "/hit.o").ReadBytes is "ab".Bytes and File(Recall + "/hit.o").Delete is not Error
-	PartCache(Recall).IsRecalled(Recall + "/hit", "#" + HashCode("stamp|fa").number, "fa")
-	PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "other") is false
-	isTagged = stamp.StartsWith("#")
-	if isTagged is false
+	PartCache(Recall).IsRecalled(Recall + "/hit", LinkStamp.Tag("stamp", "f", "a"), "fa")
+	PartCache(Recall).IsRecalled(Recall + "/hit", "stamp", "fb") is false
+	File(PartCache(Recall).Locate("stamp", "fa") + keyExtension).Write(LinkStamp.Digest("other")) is not Error
+	PartCache(Recall).IsRecalled(Recall + "/bad", "stamp", "fa") is false and File(Recall + "/bad.o").Exists is false
+	if stamp.StartsWith("#") is false
 		Open(stamp)
-	located = isTagged then root + toolsPartCache + "/" + stamp.Substring(1) else Locate(stamp, key)
-	if File(located + ".o").Exists is false or File(located + keyExtension).ReadText is not key
+	located = FindPath(stamp, key)
+	if File(located + ".o").Exists is false or File(located + keyExtension).ReadText is not Expect(stamp, key)
 		return false
 	File(part + ownedExtension).Delete
 	File(part + ".o").Write(File(located + ".o").ReadBytes) is not Error
@@ -75,11 +90,12 @@ Keep(part Text, stamp Text, key Text) slow
 		return
 	Open(stamp)
 	located = Locate(stamp, key)
-	if File(located + keyExtension).Exists and File(located + keyExtension).ReadText is key and File(located + ".o").Exists
+	keyFile = File(located + keyExtension)
+	if File(located + ".o").Exists and keyFile.Exists and keyFile.ReadText is LinkStamp.Digest(key)
 		return
 	if IsCopied(part + ".o", located + ".o") is false
 		return
-	PtxCache(located).Save(keyExtension, key)
+	PtxCache(located).Save(keyExtension, LinkStamp.Digest(key))
 HasPublished(base Text, tools Toolchain, since = 0) Boolean slow
 	Directory.Create(Published) is not Error and Directory.Delete(Published + toolsPartCache) is not Error or true
 	File(Published + "/p-0").Delete is not Error or true
@@ -111,26 +127,7 @@ IsBase(owned Text, folder Text, known = Dictionary(Text, Boolean)) Boolean
 	PartCache(".").IsBase("  func.func @Sum_Run() {", ".") is false
 	PartCache(".").IsBase("  llvm.mlir.global @lSum_Run_0() : f64\n", ".") is false
 	PartCache(".").IsBase("  func.func @TypeCodegen_Run() {\n  func.func @Sum_Run() {\n", ".") is false
-	used = known.Length > 0 then known else Mentions.MarkNames(FindNames(folder))
-	mutable at = 0
-	for as long as at < owned.Length
-		next = owned.IndexOf("\n", at)
-		isHead = at + 3 < owned.Length and (owned(at + 2) is "f" or owned(at + 2) is "l")
-		line = isHead then owned.Substring(at, (next < 0 then owned.Length else next) - at) else ""
-		if line is not "" and IsDeclared(line) and IsForeignKnown(MlirSplit.Sample.Name(line), used)
-			return false
-		at = next < 0 then owned.Length else next + 1
-	true
-IsForeign(name Text, names Texts) Boolean
-	PartCache(".").IsForeign("Sum_Run", ("List", "Text"))
-	PartCache(".").IsForeign("List_First", ("List", "Text")) is false
-	PartCache(".").IsForeign("strict_list_new", List(Text)) is false
-	IsRuntime(name) then false else MlirSplit.Sample.FindType(name) is not in names
-IsForeignKnown(name Text, known Dictionary(Text, Boolean)) Boolean
-	PartCache(".").IsForeignKnown("Sum_Run", Mentions.MarkNames(("List", "Text")))
-	PartCache(".").IsForeignKnown("List_First", Mentions.MarkNames(("List", "Text"))) is false
-	PartCache(".").IsForeignKnown("strict_list_new", Dictionary(Text, Boolean)) is false
-	IsRuntime(name) then false else MlirSplit.Sample.FindType(name) is not in known
+	LinkStamp.IsBase(owned, known.Length > 0 then known else Mentions.MarkNames(FindNames(folder)))
 FindNames(folder Text) Texts
 	"List" is in PartCache(".").FindNames(".")
 	"TypeCodegen" is in PartCache(".").FindNames(".")
@@ -145,22 +142,6 @@ FindNames(folder Text) Texts
 			files = files + SourceFiles.Plain.Folder(folder + value, true)
 	found = ResolveCheck.TypeNames(files)
 	found.Length is 0 then found else Memo.Keep(folder, baseNames, found)
-IsDeclared(line Text) Boolean
-	PartCache(".").IsDeclared("  func.func @A() {")
-	PartCache(".").IsDeclared("  llvm.func @strict_new() {")
-	PartCache(".").IsDeclared("  llvm.mlir.global @t() : f64")
-	PartCache(".").IsDeclared("    return") is false
-	isFunction = (line.StartsWith("  func.func ") or line.StartsWith("  llvm.func ")) and line.EndsWith("{")
-	isFunction or line.StartsWith("  llvm.mlir.global ")
-IsRuntime(name Text) Boolean
-	PartCache(".").IsRuntime("strict_new")
-	PartCache(".").IsRuntime("dp2459204_911142529") and PartCache(".").IsRuntime("dl3409790_260440785_0")
-	PartCache(".").IsRuntime("dp0") is false and PartCache(".").IsRuntime("da1_2") is false
-	PartCache(".").IsRuntime("dp_1") is false and PartCache(".").IsRuntime("dpx_1") is false
-	PartCache(".").IsRuntime("strict_places_fill") is false
-	PartCache(".").IsRuntime("List_First") is false
-	isPool = (name.StartsWith("dp") or name.StartsWith("dl")) and name.IndexOf("_") > 2 and name(2) is in "0123456789"
-	isPool or name.StartsWith("strict_") and name is not in MlirSplit.ProgramMade
 IsFresh(part Text, since Number) Boolean slow
 	Directory.Create("obj/output/PartFresh") is not Error
 	File(Fresh + ".o").Write("a".Bytes) is not Error
@@ -179,7 +160,7 @@ Stamp(tools Toolchain) Text
 	for ("clang", "mlir-opt", "mlir-translate")
 		path = Process.Find(tools.Locate(value)).executable
 		stamp = stamp + slashSlash + path + " " + File(path).Modified
-	stamp + (tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else "")
+	stamp + (tools.platform is Platform.MacOS then slashSlash + File(Process.Current.executable).Modified else "") + " v2"
 Trim(limit Number) slow
 	Directory.Create("obj/output/PartTrim") is not Error
 	Directory.Create("obj/output/PartTrim/Tools") is not Error

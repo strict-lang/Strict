@@ -71,23 +71,28 @@ Finish(round LinkRound, checked List(TypeEntry), isSaving Boolean) LinkRound
 	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, false) is LinkRound.Single
 	FrontProfile.Finish(LinkRound.Single, LinkRound.Single.entries, true) is LinkRound.Single
 	isSaving then LinkHomes(round.With(checked)).Saved else round.With(checked)
-PrepareChunks(files Texts, targets Texts, root Text, path Text) TypeInference slow
-	FrontProfile.PrepareChunks(FileCompiler.Logging, FileCompiler.Logging, ".", prePath).types.names.Length is 3
+PrepareChunks(files Texts, root Text, path Text) TypeInference slow
+	FrontProfile.PrepareChunks(FileCompiler.Logging, ".", prePath).types.names.Length is 3
 	File(prePath + ".checked").Exists
 	LinkHomes.Single.Seed(files, root)
-	inference = ResolveCheck.Inference(files)
-	if IsPrechecked(InferenceOrder(root), files, targets, inference)
+	inference = InferenceDisk(root).Load(files)
+	if IsPrechecked(root, files, inference)
 		File(path + ".checked").Write("1")
 	inference
-IsPrechecked(order InferenceOrder, files Texts, targets Texts, inference TypeInference) Boolean slow
-	FrontProfile.IsPrechecked(InferenceOrder.Sample, FileCompiler.Logging, FileCompiler.Logging, InferenceDisk.Logged)
-	mutable wanted = List(Mutable(Text))
-	for targets
-		wanted.Add(FileCompiler.Normalize(value))
+IsPrechecked(root Text, files Texts, inference TypeInference) Boolean slow
+	FrontProfile.IsPrechecked(".", FileCompiler.Logging, InferenceDisk.Logged)
 	stamps = BinarySources(files).Stamped.Indexed
-	toCheck = (wanted + BinaryFile.Uncheck(files, stamps)).Unique
+	toCheck = Uncheck(files, stamps)
 	isClean = (FileCompiler.Problems(toCheck) - "").Length is 0 and HasValidMembers(files, inference)
-	isClean and HasNoIssues(FileCompiler.Issues(toCheck, inference, order.root, files, stamps))
+	isClean and HasNoIssues(FileCompiler.Issues(toCheck, inference, root, files, stamps))
+Uncheck(files Texts, stamps Dictionary(Text, Number)) Texts slow
+	FrontProfile.Uncheck(List(Text) + "./Missing.strict", Dictionary(Text, Number)) is ("./Missing.strict")
+	named = NamedFiles.Of(files)
+	for files
+		cache = BinaryFile(value)
+		head = File(cache.Path).Exists then cache.Head(File(cache.Path).ReadBytes) else List(ZipEntry)
+		if head.Length is 0 or cache.IsCurrent(head, stamps) is false or named.IsChecked(cache, head) is false
+			value
 HasNoIssues(found List(Texts)) Boolean
 	FrontProfile.HasNoIssues(List(Texts) + List(Text))
 	FrontProfile.HasNoIssues(List(Texts) + (List(Text) + "err")) is false
