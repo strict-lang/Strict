@@ -25,7 +25,7 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	for folders
 		paths = Directory.Exists(value) then Directory.Files(value, "*.strict") else List(Text) + value
 		limit = isParallel then (folders.Length > 1 then (index > 0 then Size * 2 else RootSize) else Size) else paths.Length
-		count = paths.Length is 0 or limit is 0 then 0 else ((paths.Length + limit - 1) / limit).Floor
+		count = BuildProfile.ChunkCount(paths, limit, isParallel and folders.Length > 1 and index > 0)
 		for Range(0, count)
 			start = folders.Length > 1 then (value * paths.Length / count).Floor else value * limit
 			end = folders.Length > 1 then ((value + 1) * paths.Length / count).Floor else (start + limit).Minimum(paths.Length)

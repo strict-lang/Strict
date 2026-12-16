@@ -1,6 +1,8 @@
 has path Text
 constant Written = EmissionFile("obj/output/Keyed/Saved.emitted")
 constant Pair = EmissionCache.Separator + "a\nx" + EmissionCache.Separator + "b\ny" + EmissionCache.Separator
+constant trailingLf = "a\nb\n"
+constant crlfSample = "a\r\nb"
 Save(keys Texts, emitted Texts, stored Dictionary(Text, Text)) Dictionary(Text, Text) slow
 	File(Written.path).Write(Pair) is not Error
 	Written.Save(("a", "c"), ("x", "z"), EmissionCache.Counting.Parse(Pair)).Length is 3
@@ -48,3 +50,15 @@ Whole(keys Texts, emitted Texts) Dictionary(Text, Text) slow
 	lines.Add(header)
 	WholeFile(path).Write(Text.Combine(lines, "\n"))
 	current
+Endings(lf Text, crlf Text) Boolean slow
+	Written.Endings("obj/output/Keyed/lf.txt", "obj/output/Keyed/crlf.txt")
+	lfFile = File(lf)
+	crlfFile = File(crlf)
+	if lfFile.Write("") is Error or lfFile.ReadBytes.Length is not 0 or lfFile.Write(trailingLf) is Error
+		return false
+	if lfFile.ReadBytes is not trailingLf.Bytes or lfFile.Write(crlfSample) is Error or lfFile.Append("\nc") is Error
+		return false
+	crlfFile.Write(crlfSample.Bytes)
+	crlfFile.Write("c\nd")
+	crlfFile.Append("\ne")
+	lfFile.ReadBytes is "a\nb\nc".Bytes and crlfFile.ReadBytes is "c\r\nd\r\ne".Bytes

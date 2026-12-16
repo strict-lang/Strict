@@ -2,6 +2,7 @@
   llvm.func @exit(i32)
   llvm.func @memset(!llvm.ptr, i32, i64) -> !llvm.ptr
   llvm.func @memcmp(!llvm.ptr, !llvm.ptr, i64) -> i32
+  llvm.func @memchr(!llvm.ptr, i32, i64) -> !llvm.ptr
   llvm.func @sin(f64) -> f64
   llvm.func @cos(f64) -> f64
   llvm.func @tan(f64) -> f64
@@ -21962,8 +21963,9 @@
     return %text : f64
   }
   func.func private @strict_file_writetext(%path: f64, %text: f64) -> f64 {
-    %lines = func.call @strict_text_lines(%text) : (f64) -> f64
-    %written = func.call @strict_file_writelines(%path, %lines) : (f64, f64) -> f64
+    %modeLengths = llvm.mlir.addressof @strict_write_mode : !llvm.ptr
+    %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
+    %written = func.call @strict_file_put_text(%path, %text, %mode) : (f64, f64, !llvm.ptr) -> f64
     return %written : f64
   }
   func.func private @strict_file_read_lines(%path: f64) -> f64 {
@@ -22109,11 +22111,46 @@
   }
   // appends the text at the end of the file (created when missing) without reading it, in the file's line endings
   func.func private @strict_file_append(%path: f64, %text: f64) -> f64 {
-    %lines = func.call @strict_text_lines(%text) : (f64) -> f64
     %modeLengths = llvm.mlir.addressof @strict_append_mode : !llvm.ptr
     %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
-    %written = func.call @strict_file_put(%path, %lines, %mode) : (f64, f64, !llvm.ptr) -> f64
+    %written = func.call @strict_file_put_text(%path, %text, %mode) : (f64, f64, !llvm.ptr) -> f64
     return %written : f64
+  }
+  func.func private @strict_file_put_text(%path: f64, %text: f64, %mode: !llvm.ptr) -> f64 {
+    %crlf = func.call @strict_file_crlf(%path) : (f64) -> i1
+    cf.cond_br %crlf, ^split, ^plain
+  ^plain:
+    %pointer = func.call @strict_text_ptr(%text) : (f64) -> !llvm.ptr
+    %length = func.call @strict_text_bytes(%pointer) : (!llvm.ptr) -> i64
+    %start = arith.constant 0 : i64
+    %hasBytes = arith.cmpi sgt, %length, %start : i64
+    cf.cond_br %hasBytes, ^checkCarriage, ^open
+  ^checkCarriage:
+    %carriage = arith.constant 13 : i32
+    %found = llvm.call @memchr(%pointer, %carriage, %length) : (!llvm.ptr, i32, i64) -> !llvm.ptr
+    %null = llvm.mlir.zero : !llvm.ptr
+    %hasCarriage = llvm.icmp "ne" %found, %null : !llvm.ptr
+    cf.cond_br %hasCarriage, ^split, ^open
+  ^open:
+    %file = func.call @strict_file_opened(%path, %mode) : (f64, !llvm.ptr) -> !llvm.ptr
+    %nullFile = llvm.mlir.zero : !llvm.ptr
+    %failed = llvm.icmp "eq" %file, %nullFile : !llvm.ptr
+    %fine = arith.constant true
+    cf.cond_br %failed, ^close(%fine : i1), ^write
+  ^write:
+    cf.cond_br %hasBytes, ^store, ^close(%fine : i1)
+  ^store:
+    %step = arith.constant 1 : i64
+    %stored = llvm.call @fwrite(%pointer, %step, %length, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
+    %complete = arith.cmpi eq, %stored, %length : i64
+    cf.br ^close(%complete : i1)
+  ^close(%allWritten: i1):
+    %result = func.call @strict_file_closed(%file, %path, %allWritten) : (!llvm.ptr, f64, i1) -> f64
+    return %result : f64
+  ^split:
+    %lines = func.call @strict_text_lines(%text) : (f64) -> f64
+    %fallback = func.call @strict_file_put(%path, %lines, %mode) : (f64, f64, !llvm.ptr) -> f64
+    return %fallback : f64
   }
   func.func private @strict_file_put(%path: f64, %lines: f64, %mode: !llvm.ptr) -> f64 {
     %zero = arith.constant 0.0 : f64
@@ -22347,7 +22384,9 @@
     %threads = arith.addi %workers, %one : i64
     %running = arith.minsi %tools, %threads : i64
     %together = arith.maxsi %running, %one : i64
-    %share = arith.divsi %threads, %together : i64
+    %half = arith.shrsi %together, %one : i64
+    %rounded = arith.addi %threads, %half : i64
+    %share = arith.divsi %rounded, %together : i64
     %enough = arith.maxsi %share, %least : i64
     %chosen = arith.select %isSet, %zero, %enough : i64
     return %chosen : i64
