@@ -24,6 +24,7 @@ constant Timed = ("Clock", "Context")
 constant Shared = Inferring(FolderTypes.Accounts, FolderTypes.Sample.shapes, List(Text))
 constant Asking = TypeShape("Ask(limit = Clock.Now(1)) Number", "\tlimit")
 constant Waiting = TypeShape("Wait(limit = Clock.Unlimited) Number", "\tlimit")
+constant noPositions = Dictionary(Text, Number)
 Raw TypeInference
 	deadlined.Raw.types.MembersOf("Clock").TypeOf("deadline") is "Number"
 	deadlined.Raw.types.MembersOf("Context").TypeOf("deadline") is "Number"
@@ -31,25 +32,33 @@ Raw TypeInference
 	None.Raw.constants.Length is 0
 	Shared.Raw.types.MethodsOf("GoogleLogin").TypeOf("Identity") is "Frameworks/Account"
 	implementing.Raw.types.ParameterScope("Mock").TypeOf("from") is "platform"
-	mutable members = List(Mutable(Scope))
-	mutable methods = List(Mutable(Scope))
-	mutable parameters = List(Mutable(Scope))
-	mutable constants = List(Mutable(Scope))
 	folders = FolderTypes(files, shapes).Repeating
 	names = folders.Names
+	positions = folders.Positions(names)
+	members = RawMembers(folders, names, positions)
+	parameters = CrossChanges(names, shapes).Settle(RawParameters(folders, names, members, positions))
+	mutable methods = List(Mutable(Scope))
 	for shapes
-		members.Add(folders.RewriteScope(TypeMembers(value, names), index, names).Indexed.Owned(names(index)))
 		methods.Add(folders.RewriteScope(value.MethodScope, index, names))
-		parameters.Add(folders.RewriteScope(Parameters(value, methods.Last, members.Last, names), index, names))
-		constants.Add(value.ConstantScope)
-	TypeInference(KnownTypes(names, members, methods, CrossChanges(names, shapes).Settle(parameters)), constants)
-TypeMembers(shape TypeShape, names Texts) Scope
+	TypeInference(KnownTypes(names, members, methods, parameters, positions), CrossChanges(names, shapes).Constants)
+RawMembers(folders FolderTypes, names Texts, positions Dictionary(Text, Number)) List(Scope)
+	Writing.RawMembers(FolderTypes(Writers, Writing.shapes), Writing.Raw.types.names, noPositions).Length is 3
+	for shapes
+		folders.RewriteScope(TypeMembers(value, names, positions), index, names).Indexed.Owned(names(index))
+RawParameters(folders FolderTypes, names Texts, members List(Scope), positions Dictionary(Text, Number)) List(Scope)
+	constant folder = FolderTypes(Writers, Writing.shapes)
+	constant rawMembers = Writing.RawMembers(folder, Writing.Raw.types.names, noPositions)
+	Writing.RawParameters(folder, Writing.Raw.types.names, rawMembers, noPositions).Length is 3
+	for shapes
+		methods = folders.RewriteScope(value.MethodScope, index, names)
+		folders.RewriteScope(Parameters(value, methods, members(index), names, positions), index, names)
+TypeMembers(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Scope
 	deadlined.TypeMembers(Clocked(0), Timed).types is ("Number", "Number")
 	deadlined.TypeMembers(Clocked(1), Timed).types is ("Number")
 	scope = shape.MemberScope
 	mutable types = List(Mutable(Text))
 	for scope.types
-		resolved = Resolve(shape, DefaultOf(shape, scope.names(index)), names)
+		resolved = Resolve(shape, DefaultOf(shape, scope.names(index)), names, positions)
 		types.Add(resolved is "" then value else resolved)
 	Scope(scope.names, types)
 DefaultOf(shape TypeShape, member Text) Text
@@ -63,14 +72,16 @@ DefaultOf(shape TypeShape, member Text) Text
 		if isDefault and tokens.Length is 6 and tokens(4) is "."
 			return tokens(3) + "." + tokens(5)
 	""
-Resolve(shape TypeShape, default Text, names Texts) Text
+Resolve(shape TypeShape, default Text, names Texts, positions = Dictionary(Text, Number)) Text
 	deadlined.Resolve(Clocked(0), "Unlimited", Timed) is "Number"
 	deadlined.Resolve(Clocked(1), "Clock.Unlimited", Timed) is "Number"
 	deadlined.Resolve(Clocked(1), "Clock.Missing", Timed) is ""
 	deadlined.Resolve(Clocked(1), "Clock.Now(", Timed) is "Number"
 	deadlined.Resolve(Clocked(1), "", Timed) is ""
 	dot = default.IndexOf(".")
-	position = dot > 0 then names.Index(default.Substring(0, dot)) else -1
+	prefix = dot > 0 then default.Substring(0, dot) else ""
+	indexed = prefix is in positions then positions(prefix) else -1
+	position = dot > 0 then (positions.Length > 0 then indexed else names.Index(prefix)) else -1
 	named = default.Substring(dot + 1, default.Length - dot - 1)
 	dot < 0 then ConstantType(shape, default) else position < 0 then "" else Find(shapes(position), named)
 Find(shape TypeShape, name Text) Text
@@ -86,12 +97,12 @@ Find(shape TypeShape, name Text) Text
 ConstantType(shape TypeShape, name Text) Text
 	deadlined.ConstantType(Clocked(0), "Unlimited") is "Number" and deadlined.ConstantType(Clocked(0), "count") is ""
 	Defaults(shape.lines).ConstantType(name)
-Parameters(shape TypeShape, methods Scope, members Scope, names Texts) Scope
+Parameters(shape TypeShape, methods Scope, members Scope, names Texts, positions = Dictionary(Text, Number)) Scope
 	implementing.Parameters(mocking(1), mocking(1).MethodScope, mocking(1).MemberScope, mocks).TypeOf("from") is "platform"
 	deadlined.Parameters(Waiting, Waiting.MethodScope, Waiting.MemberScope, Timed).TypeOf("Wait types") is "Number"
-	constructors = shape.ConstructorNames(members, Skips(shape, names))
-	Defaults(shape.lines).Of(Extend(shape, methods, names), members, constructors, names)
-Extend(shape TypeShape, methods Scope, names Texts) Scope
+	constructors = shape.ConstructorNames(members, Skips(shape, names, positions))
+	Defaults(shape.lines).Of(Extend(shape, methods, names, positions), members, constructors, names)
+Extend(shape TypeShape, methods Scope, names Texts, positions = Dictionary(Text, Number)) Scope
 	deadlined.Extend(Waiting, Waiting.MethodScope, Timed).TypeOf("Clock.Unlimited") is "Number"
 	deadlined.Extend(Clocked(0), Clocked(0).MethodScope, Timed) is Clocked(0).MethodScope
 	deadlined.Extend(Asking, Asking.MethodScope, Timed).TypeOf("Clock.Now(") is "Number"
@@ -103,9 +114,9 @@ Extend(shape TypeShape, methods Scope, names Texts) Scope
 				if value is "=" and index + 3 < tokens.Length and tokens(index + 2) is "."
 					call = index + 4 < tokens.Length and tokens(index + 4) is "(" then "(" else ""
 					given = tokens(index + 1) + "." + tokens(index + 3) + call
-					scope = scope.With(given, Resolve(shape, given, names))
+					scope = scope.With(given, Resolve(shape, given, names, positions))
 	scope
-Skips(shape TypeShape, names Texts) Texts
+Skips(shape TypeShape, names Texts, positions = Dictionary(Text, Number)) Texts
 	implementing.Skips(mocking(1), mocks) is ("Checker")
 	Bounded.Skips(mocking(1), mocks) is ("Checker")
 	implementing.Skips(TypeShape("has checker Checker", "Run", "\t1"), mocks).Length is 0
@@ -113,7 +124,8 @@ Skips(shape TypeShape, names Texts) Texts
 	implementing.Skips(TypeShape("has mock Mock", "Check(value Text) Boolean", "\ttrue"), mocks).Length is 0
 	mutable skipped = templates
 	for shape.MemberScope.types
-		position = names.Index(value)
+		indexed = value is in positions then positions(value) else -1
+		position = positions.Length > 0 then indexed else names.Index(value)
 		if position >= 0 and shapes(position).IsContract
 			needed = shapes(position).MethodScope.names - shapes(position).ConstantScope.names
 			if (needed - shape.MethodScope.names).Length is 0
@@ -123,11 +135,11 @@ Refine(inference TypeInference) TypeInference
 	None.Refine(ResolveCheck.Counting).types.methods.Length is 0
 	Writing.Refine(Writing.Raw).types.ParameterScope("File").Count("Write") is 3
 	Aliased.Refine(Aliased.Raw).types.ShapeScope("User").TypeOf("Items") is "Items"
-	types = KnownTypes(inference.types, positions = FolderTypes(files, shapes).Positions(inference.types.names))
+	existing = inference.types.positions
+	placed = existing.Length > 0 then existing else FolderTypes(files, shapes).Positions(inference.types.names)
+	types = KnownTypes(inference.types, positions = placed)
 	indexed = TypeInference(types, inference.constants)
-	mutable parameters = List(Mutable(Scope))
-	for shapes
-		parameters.Add(ResolveCheck.OverloadedMembers(types, shapes, types.members(index).types, types.parameters(index)))
+	parameters = CrossChanges(types.names, shapes).Overloads(types)
 	TypeInference(KnownTypes(types, methods = InferScopes(indexed), parameters = parameters), inference.constants)
 InferScopes(indexed TypeInference) List(Scope)
 	Writing.InferScopes(Writing.Raw)(0).owner is "File"

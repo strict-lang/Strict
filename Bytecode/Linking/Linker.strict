@@ -85,10 +85,17 @@ Next(round LinkRound) LinkRound slow
 Complete(entries List(TypeEntry), targets Texts) List(TypeEntry) slow
 	Sample.Complete(Go, List(Text)).Length is 1
 	Sample.Complete((Go, Counted), List(Text))(1) is Counted
+	prefix = main.fullName + "."
+	mutable own = List(Mutable(Text))
+	for targets
+		if value.StartsWith(prefix)
+			own.Add(value)
+	if own.Length is 0
+		return entries
 	automatic = Automatic(main.lines, TypeEntry.ShortName(main.fullName), Instantiation(main.inference.types))
 	options = OptionsCodegen(automatic, Path(SourcePath(main.fullName)).PathOnly.text)
-	completed = options.Complete(main, automatic.Complete(main, entries.First, targets), targets)
-	first = Specialization(main.Generator).Complete(main, completed, targets)
+	completed = options.Complete(main, automatic.Complete(main, entries.First, own), own)
+	first = Specialization(main.Generator).Complete(main, completed, own)
 	(List(TypeEntry) + first) + entries.Slice(1, entries.Length - 1)
 Linkable(types Texts, signatures Texts) Texts
 	Hello.Linkable(("Strict/Logger", "Strict/Missing"), List(Text)) is ("Strict/Logger")

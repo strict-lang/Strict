@@ -26,7 +26,7 @@ Marks(parameters List(Scope)) Scope
 	mutable keys = List(Mutable(Text))
 	for parameters
 		keys = keys + Keys(names(index), value)
-	Scope(keys, Kinds(keys))
+	Scope(keys, Kinds(keys)).Indexed
 Keys(type Text, scope Scope) Texts
 	Sample.Keys("A", Marked.First) is ("A.", "A.Go")
 	(List(Text) + (type + ".")) + Changing(type, scope)
@@ -57,3 +57,11 @@ Refresh(lines Texts, scope Scope, marks Scope) Scope
 			kept.Add(value)
 			types.Add(scope.types(index))
 	Scope(kept, types)
+Constants List(Scope)
+	Sample.Constants.Length is 2
+	for shapes
+		value.ConstantScope
+Overloads(types KnownTypes) List(Scope)
+	CrossChanges(List(Text), List(TypeShape)).Overloads(ResolveCheck.Counting.types).Length is 0
+	for shapes
+		ResolveCheck.OverloadedMembers(types, shapes, types.members(index).types, types.parameters(index))

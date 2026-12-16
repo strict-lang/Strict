@@ -6,8 +6,13 @@ Run(arguments Texts) Number
 	if arguments.Length is 0
 		Write
 	else
-		NativeCompiler.Build(arguments.Slice(1, arguments.Length - 1), List(Text), List(TypeEntry))
+		rest = arguments.Slice(1, arguments.Length - 1)
+		NativeCompiler.Build(rest, List(Text), List(TypeEntry), isClean = IsCleanBuild(rest))
 	0
+IsCleanBuild(rest Texts) Boolean
+	Seed.IsCleanBuild(("obj/output/Missing.strict", ".")) is false
+	Seed.IsCleanBuild(("Compiler/Strict.strict", ".", "full")) is false
+	NativeCompiler.Configure(NativeCompiler.Options(rest)).isFull is false and SiblingIssues.IsClean(rest(0))
 Write
 	if Process.Variable("STRICT_GPU") is not "0"
 		return Error("SeedNeedsStrictGpuZero")

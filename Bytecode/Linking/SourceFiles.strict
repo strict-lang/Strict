@@ -67,9 +67,9 @@ Traverse(known Texts, frontier Texts, reached Texts, searched = List(Text), fold
 	if frontier.Length is 0
 		return reached
 	mutable names = List(Mutable(Text))
-	for frontier
-		names = names + Mention(value)
-	mentioned = names.Unique
+	for InferenceOrder.WarmFiles(value, frontier)
+		names = names + value
+	mentioned = MethodGroups.UniqueTexts(names)
 	before = pool.For(known)
 	unmatched = before.Unmatch(mentioned, searched)
 	local = unmatched.Length is 0 or folders.locals.Length > 0 then folders else TypeFolders.Local(root)
@@ -111,10 +111,17 @@ Reference(folder Text) Texts
 	SourceFiles(".").Reference("./Missing").Length is 0
 	SourceFiles(".").Reference("./obj/Generated").Length is 0
 	isGenerated = folder.StartsWith("./obj/") or folder.IndexOf("/obj/") >= 0
+	files = isGenerated then List(Text) else Directory.Files(folder, strictFiles)
+	ignore(InferenceOrder.WarmFiles(value, files, true))
 	mutable result = List(Mutable(Text))
-	for isGenerated then List(Text) else Directory.Files(folder, strictFiles)
+	for files
 		result = Add(result, Packages(value))
 	result
+Warm(files Texts, withPackages = false) List(Texts) slow
+	"Boolean" is in SourceFiles(".").Warm(List(Text) + "./Boolean.strict", true).First
+	for files
+		warmed = (withPackages then Packages(value).Length else 0) + Heads(List(Text) + value).Length
+		warmed >= 0 then Mention(value) else List(Text)
 Packages(file Text) Texts
 	SourceFiles(".").Packages("./Boolean.strict") is List(Text)
 	constant kind = "packages"

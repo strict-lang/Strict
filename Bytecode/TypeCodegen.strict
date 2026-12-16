@@ -93,9 +93,10 @@ Members List(MemberEntry) slow
 	generator = Generator
 	shape = generator.target.shape
 	methods = shape.MethodScope
+	joined = ConstantLines(lines)
 	for lines
 		if shape.IsMemberLine(value)
-			members.Add(Member(HeaderTokens(Tokenizer(ConstantLines(lines).Join(index)).Tokens), index, methods, generator))
+			members.Add(Member(HeaderTokens(Tokenizer(joined.Join(index)).Tokens), index, methods, generator))
 	members
 Member(header HeaderTokens, line Number, methods Scope, given ValueCodegen = TypeCodegen.PlainGenerator) MemberEntry
 	Hello.Member(Logging, 0, Unscoped).typeName is "Strict/Logger" and Aliased.typeName is "Strict/Text"

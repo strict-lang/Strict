@@ -4,6 +4,7 @@ constant Trials = ("./Trial.strict", "./Examples/Worlds/Arena/Trial.strict", "./
 constant Swapped = (Trials(1), Trials(0), Trials(2))
 constant Kept = (Trials(0), Trials(2), Trials(1))
 constant inferred = ResolveCheck.Inference(Trials)
+constant ErrorPrefix = "\tError:"
 Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(Trials, Trials, inferred) is inferred
 	Sample.Load(Swapped, Trials, inferred) is ResolveCheck.Inference(Swapped)
@@ -97,3 +98,39 @@ BuildEntry(host FileCompiler, source Text, files Texts) TypeEntry
 	canCache = host.isOptimizing and Linker.IsChecking is false and main.fullName is in host.Covered
 	cached = canCache then host.Known(host.Covered(main.fullName).Last) else BinaryLinks.Unknown
 	FrontProfile.CachedEntry(TestCodegen(main, host.isQuiet, host.selection), cached)
+PreparedLines(compile LinkCompile, type Text, methods Texts, current TypeInference) Texts
+	InferenceOrder.PreparedLines(LinkCompile.Sample, "Strict/List(Number)", List(Text), ValueCodegen.NoTypes).Length is 0
+	InferenceOrder.PreparedLines(LinkCompile.Sample, "Strict/Logger", List(Text) + "Log", ValueCodegen.Logging).Length > 0
+	if methods.Length is 0 and LinkSignature.EmptyCollection(type, type).Name is not ""
+		return List(Text)
+	path = compile.linker.SourcePath(type)
+	problem = compile.Problem(path)
+	if problem is not ""
+		return List(Text) + (ErrorPrefix + problem)
+	folder = Path(path).PathOnly.text
+	fused = Fusion(Fusion.Read(path), folder).Fused
+	generator = Automatic(fused, TypeEntry.ShortName(type), Instantiation(current.types))
+	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
+	MemberAverage(type, current.types).Replace(automatic)
+Without(items Texts, excluded Texts) Texts
+	InferenceOrder.Without(("a", "b", "c"), List(Text) + "b") is ("a", "c")
+	if excluded.Length is 0 or items.Length is 0
+		return items
+	known = Mentions.MarkNames(excluded)
+	for items
+		if value is not in known
+			value
+ExistingHomes(linker Linker, missing Texts) Dictionary(Text, Boolean)
+	InferenceOrder.ExistingHomes(Linker.Sample, List(Text) + "Strict/Missing").Length is 0
+	mutable found = Dictionary(Text, Boolean)
+	for missing
+		if File(BinaryFile(FileCompiler.Normalize(linker.SourcePath(value))).Path).Exists
+			found(value) = true
+	found
+WarmFiles(sources SourceFiles, files Texts, withPackages = false) List(Texts) slow
+	"Boolean" is in InferenceOrder.WarmFiles(SourceFiles("."), List(Text) + "./Boolean.strict", true).First
+	if files.Length <= 1
+		return files.Length is 0 then List(Texts) else List(Texts) + sources.Mention(files.First)
+	for SourceDisk(sources.root).DistinctFolders(files, files.First)
+		SourceScans(value).Load
+	sources.Warm(files, withPackages)

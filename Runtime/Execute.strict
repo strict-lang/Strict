@@ -34,6 +34,8 @@ constant linkBad = linkRoot + "/Sub/Bad.strict"
 constant linkFiles = Directory.Files(".", "*.strict") + linkBaseA + linkBaseB
 constant linkDir = Directory.Create(linkRoot + "/Sub") is not Error and File(linkBaseB).Write("Go Number\n\t2") is not Error
 constant linkReady = linkDir and File(linkBaseA).Write("Go Number\n\t1") is not Error
+constant strictStage = "STRICT_STAGE"
+constant seedPrefix = "seed"
 Run(arguments Texts) Number
 	paths = List(Text) + arguments(0)
 	failed = Failures(paths, Stale(paths), arguments(1), true).code
@@ -227,7 +229,8 @@ Load(path Text, root Text, withTests = true, sources Texts = List(Text), isCheck
 	isReady = (withTests or isChecked) and selection is "" and IsEdited(path) is false and NamedFiles.None.IsPassed(path)
 	types = isReady then cache.Current(entries) else List(TypeEntry)
 	Phases.Report("Bytecode cache " + (types.Length > 0 then "hit" else "miss"), started)
-	compiler = FileCompiler(false, selection, isChecked = isChecked)
+	isSeed = Process.Variable(strictStage).StartsWith(seedPrefix)
+	compiler = FileCompiler(false, selection, isSaving = isSeed is false, isChecked = isChecked)
 	types.Length > 0 then types else compiler.Compile(path, root, withTests, sources)
 HasRun(type TypeEntry) Boolean
 	Execute.HasRun(TypeEntry.HelloLogger)

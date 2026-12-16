@@ -189,9 +189,9 @@ Write(path Text, files Texts, stamps Numbers, inference TypeInference) slow
 	File(oldFile).Write(oldBytes) is not Error
 	Sample.Read(oldFile, FileCompiler.Logging, (1, 2, 3)).types.names.Length is 0
 	Directory.Create(root + "/obj")
-	mutable texts = files + inference.types.names
+	mutable texts = List(Mutable(Text)) + files + inference.types.names
 	base = (Version, FrontendStamp.Current, files.Length, inference.types.names.Length)
-	mutable counts = base + stamps + LinkSignature(files).Sigs
+	mutable counts = List(Mutable(Number)) + base + stamps + LinkSignature(files).Sigs
 	for inference.types.members + inference.types.methods + inference.types.parameters + inference.constants
 		counts = counts + (value.names.Length, value.types.Length)
 		texts = texts + value.names + value.types + value.owner

@@ -45,6 +45,8 @@ Load
 	Sample.Load is not Error
 	scanCorruptReady and SourceScans(scanRefuseDir).Load is not Error
 	path = (folder is "" then "." else folder) + scanFile
+	if Memo.Has(path, loadedKind)
+		return
 	if File(path).Exists is false
 		ignore(Memo.Keep(path, loadedKind, emptyScan))
 		return

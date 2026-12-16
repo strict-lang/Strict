@@ -77,17 +77,9 @@ Prepare(type Text, methods Texts) Texts slow
 	Sample.Prepare("Strict/Bytecode/Binary/Crc", List(Text)).Length > 0
 	File("obj/output/Unended.strict").Write("Run\n\tlogger.Log(\"k\n") is not Error
 	Sample.Prepare("Strict/obj/output/Unended", List(Text)) is Error
-	if methods.Length is 0 and LinkSignature.EmptyCollection(type, type).Name is not ""
-		return List(Text)
-	problem = Problem(linker.SourcePath(type))
-	if problem is not ""
-		return Error(problem)
-	folder = Path(linker.SourcePath(type)).PathOnly.text
-	source = Fusion(Fusion.Read(linker.SourcePath(type)), folder).Fused
-	current = InferenceOf(type)
-	generator = Automatic(source, TypeEntry.ShortName(type), Instantiation(current.types))
-	automatic = generator.Lines(methods) + OptionsCodegen(generator, folder).Lines(methods)
-	MemberAverage(type, current.types).Replace(automatic)
+	lines = InferenceOrder.PreparedLines(value, type, methods, InferenceOf(type))
+	isError = lines.Length is 1 and lines.First.StartsWith(InferenceOrder.ErrorPrefix)
+	isError then Error(lines.First.Substring(InferenceOrder.ErrorPrefix.Length)) else lines
 Problem(path Text) Text slow
 	Sample.Problem("./Any.strict") is "" and Sample.Problem("./Any.strict") is ""
 	constant kind = "problem"

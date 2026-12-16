@@ -86,12 +86,14 @@ Forward(targets Texts, seen Texts = List(Text)) Texts
 	Wrapping.Forward(List(Text) + "Strict/Character.Round").Length is 0
 	Chained.Forward(List(Text) + "Strict/Angle.Floor") is ("Strict/Degrees.Floor", "Strict/Number.Floor")
 	indices = Indices
+	if indices.Length is 0
+		return List(Text)
 	mutable forwarded = List(Mutable(Text))
-	for targets - seen
+	for InferenceOrder.Without(targets, seen)
 		target = ForwardedTarget(value, indices)
 		if target is not ""
 			forwarded.Add(target)
-	fresh = (forwarded - seen - targets).Unique
+	fresh = MethodGroups.UniqueTexts(InferenceOrder.Without(forwarded, seen + targets))
 	forwarded + (fresh.Length is 0 then List(Text) else Forward(fresh, seen + targets))
 ForwardedTarget(target Text, indices Dictionary(Text, Number)) Text
 	Wrapping.ForwardedTarget("Strict/Character.Floor", Wrapping.Indices) is "Strict/Number.Floor"
@@ -171,8 +173,10 @@ IsSettled(next LinkRound) Boolean
 	Single.IsSettled(LinkRound(Linker.Sample, List(TypeEntry) + TypeEntry.Converting, List(Text))) is false
 	Twice.IsSettled(Single) is false
 	Twice.IsSettled(LinkRound(Linker.Sample, Twice.entries, List(Text) + "Strict/Other:")) is false
-	isSame = next.signatures.Length is signatures.Length and (next.signatures - signatures).Length is 0
-	isSame and next.entries.First.methods.Length is entries.First.methods.Length
+	sameFirst = next.entries.First.methods.Length is entries.First.methods.Length
+	if next.signatures.Length is not signatures.Length or sameFirst is false
+		return false
+	next.signatures is signatures or InferenceOrder.Without(next.signatures, signatures).Length is 0
 With(linked List(TypeEntry)) LinkRound
 	Single.With(List(TypeEntry)).entries.Length is 0
 	Twice.With(List(TypeEntry)).signatures is ("Strict/Logger:")

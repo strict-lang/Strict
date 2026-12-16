@@ -30,6 +30,8 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 	Linking.Implementers(List(Text) + "Strict/A/Checker.Other", mocks).Length is 0
 	traits = Traits(targets)
 	holders = traits.Length > 0 then Holders(entries, traits) else Dictionary(Text, Texts)
+	if holders.Length is 0
+		return List(Text)
 	mutable found = List(Mutable(Text))
 	for targets
 		owner = value.LastIndexOf(".") > 0 then value.Substring(0, value.LastIndexOf(".")) else ""
@@ -41,11 +43,13 @@ Implementers(targets Texts, entries List(TypeEntry)) Texts
 Traits(targets Texts) Texts
 	Linking.Traits(List(Text) + "Strict/A/Checker.IsChecked") is ("Strict/A/Checker")
 	Linking.Traits(List(Text) + "Strict/A/MockCheck.IsChecked").Length is 0
+	mutable seen = Dictionary(Text, Boolean)
 	mutable owners = List(Mutable(Text))
 	for targets
 		dot = value.LastIndexOf(".")
 		owner = dot > 0 then value.Substring(0, dot) else ""
-		if owner is not "" and owner is not in owners
+		if owner is not "" and owner is not in seen
+			seen(owner) = true
 			if inference.types.ParameterScope(TypeEntry.ShortName(owner)).TypeOf(traitKey) is trueText
 				owners.Add(owner)
 	owners

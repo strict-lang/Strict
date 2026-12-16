@@ -4,19 +4,21 @@ constant unclaimed = Dictionary(("Strict/Missing", BinaryLinks.Unknown))
 constant growing = Linker(Linker.Sample, Homes = unclaimed, Places = Dictionary(("Strict/Missing", "a")))
 constant HeadedBody = "obj/output/HeadedBody.strict"
 constant HasHeadedBody = File(HeadedBody).Write(("Body Number", "\t1", "Run Number", "\tBody.WorldScale")) is not Error
+constant noStamps = Dictionary(Text, Number)
 Homing(signed Texts) LinkRound
 	Single.Homing(List(Text) + "Strict/Missing:Go").linker.Homes("Strict/Missing") is BinaryLinks.Unknown
 	LinkHomes(LinkRound.Cached).Homing(List(Text) + "Strict/Logger:").linker.Homes.Length is 0
 	missing = Unhome(signed)
 	if missing.Length is 0
 		return round
+	existing = InferenceOrder.ExistingHomes(round.linker, missing)
 	stamps = round.linker.Sourced.Indexed
-	named = NamedFiles.Of(round.linker.Sourced.sources)
+	named = existing.Length > 0 then NamedFiles.Of(round.linker.Sourced.sources) else NamedFiles.None
 	mutable homes = round.linker.Homes
 	mutable places = round.linker.Places
 	for missing
 		file = BinaryFile(FileCompiler.Normalize(round.linker.SourcePath(value)))
-		homes(value) = Claim(file, named, stamps)
+		homes(value) = value is in existing then Claim(file, named, stamps) else BinaryLinks.Unknown
 		if file.source is in stamps and stamps(file.source) > 0
 			places(value) = file.source
 	LinkRound(round, linker = Linker(round.linker, Homes = homes, Places = places))
@@ -37,8 +39,8 @@ IsExternalBase(type Text, baseRoot Text = TypeSource.Root) Boolean
 	LinkHomes(LinkRound(Linker(Linker.Sample, Sourced = Linker.Placed))).IsExternalBase("Strict/Tripling", "/elsewhere")
 	baseRoot is not "." and round.linker.SourcePath(type).StartsWith(baseRoot + "/")
 Claim(file BinaryFile, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry
-	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Unknown
-	Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, Dictionary(Text, Number)) is BinaryLinks.Homed
+	Single.Claim(NamedFiles.Probing, NamedFiles.Clashing, noStamps) is BinaryLinks.Unknown
+	BinaryLinks.Written and Single.Claim(BinaryLinks.Home, NamedFiles.Clashing, noStamps) is BinaryLinks.Homed
 	head = file.Head(File(file.Path).ReadBytes)
 	named.IsListed(file, head) then BinaryLinks(file).Claim(head, stamps) else BinaryLinks.Unknown
 Saved LinkRound

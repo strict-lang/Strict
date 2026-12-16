@@ -36,7 +36,11 @@ Precompile(signed Texts, positions Dictionary(Text, Number), fresh = List(Text))
 	targets = fresh.Length > 0 then fresh else Probe(signed, positions).Unique
 	compile = LinkCompile(round.linker).WithInferences(targets)
 	absents = Absents(compile, targets)
-	generated = Generate(compile, targets, absents, ReadPrepared(compile, targets, absents))
+	read = ReadPrepared(compile, targets, absents)
+	for read
+		if value.Length is 1 and value.First.StartsWith(InferenceOrder.ErrorPrefix)
+			return Error(value.First.Substring(InferenceOrder.ErrorPrefix.Length))
+	generated = Generate(compile, targets, absents, read)
 	mutable compiled = Dictionary(Text, TypeEntry)
 	for targets
 		compiled.Add(value, generated(index))
@@ -45,11 +49,14 @@ Absents(compile LinkCompile, fresh Texts) List(Texts)
 	Single.Absents(LinkCompile(Single.round.linker), Logging).Length is 1
 	Homing.Absents(LinkCompile(Homing.round.linker), List(Text) + "Strict/Logger:Run").Length is 1
 	for fresh
-		wanted = Want(value)
-		wanted.Length is 0 then List(Text) else compile.Absent(Signature(value).Type, wanted)
+		type = Signature(value).Type
+		methods = Infer(compile, type).types.MethodsOf(TypeEntry.ShortName(type))
+		Want(value).Length is 0 then List(Text) else BinaryLinks.User.Compilable(compile.Own(type), Want(value), methods)
 ReadPrepared(compile LinkCompile, fresh Texts, absents List(Texts)) List(Texts) slow
 	for fresh
-		IsReady(compile, value, absents(index)) then compile.Prepare(Signature(value).Type, absents(index)) else List(Text)
+		type = Signature(value).Type
+		lines = InferenceOrder.PreparedLines(compile, type, absents(index), Infer(compile, type))
+		IsReady(compile, value, absents(index)) then lines else List(Text)
 Generate(compile LinkCompile, fresh Texts, absents List(Texts), read List(Texts)) List(TypeEntry)
 	constant empty = List(Texts) + List(Text)
 	Single.Generate(LinkCompile(Single.round.linker), List(Text), empty, empty).Length is 0

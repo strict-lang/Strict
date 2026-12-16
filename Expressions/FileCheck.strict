@@ -1,5 +1,6 @@
 has inference TypeInference
 has known Texts
+has knownSet = Dictionary(Text, Boolean)
 constant NoScope = Scope(("x", "z"), ("y", "w"))
 constant NoScopes = (NoScope, NoScope)
 constant NoInference = TypeInference(KnownTypes(("A", "B"), NoScopes, NoScopes, NoScopes), NoScopes)
@@ -94,7 +95,8 @@ Unknown(scoped ScopedStatement, current Scope) Text
 	Counting.Unknown(flagLoop, KnownTypes.NoMembers).StartsWith("NotIterable: flag is a Boolean")
 	if scoped.statement.Kind is NodeKind.Invalid
 		return scoped.statement.text
-	names = UnknownNames(scoped.statement, known + scoped.scope.names + ValueNames(scoped.scope))
+	locals = (knownSet.Length > 0 then List(Text) else known) + scoped.scope.names + ValueNames(scoped.scope)
+	names = UnknownNames(scoped.statement, locals)
 	if names.Length > 0
 		return "NameNotFound: " + names.First
 	bare = BareCalls(inference).First(BareCalls.Names(scoped.statement), scoped.scope, current)
@@ -233,10 +235,11 @@ IsKnown(name Text, names Texts) Boolean
 	IsKnown("b", ("Number", "a")) is false
 	IsKnown("firsts", ("first", "Number")) is false
 	IsKnown("Numberx", ("Number", "a")) is false and IsKnown("Texts", ("Number", "a")) is false
-	if name is "logger" or name is in names
+	if name is "logger" or name is in knownSet or name is in names
 		return true
 	isType = name.EndsWith("s") and name(0).Upper is name(0)
-	isType and name.Substring(0, name.Length - 1) is in names
+	trimmed = isType then name.Substring(0, name.Length - 1) else ""
+	isType and (trimmed is in knownSet or trimmed is in names)
 CheckImplementation(path Text, lines Texts) Texts
 	Counting.CheckImplementation("A.strict", untested + "\tTwice(3) is 6").Length is 1
 	Counting.CheckImplementation("A.strict", untested) is ("A.strict:line 1: ImplementationNotFound: Twice")

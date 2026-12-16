@@ -30,8 +30,10 @@ constant Tips = " is not in this folder (or in a GitHub repository linked in REA
 constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
 constant noTexts = List(Text)
+constant noTypes = Dictionary(Text, TypeEntry)
 constant fastHost = FileCompiler(isSaving = false, isChecked = true)
-Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry)
+Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry) slow
+	fastHost.Compile(Logging.First, ".", false, Logging).First.Name is "Logger"
 	started = Process.Elapsed
 	files = known.Length > 0 then known else SourceFiles(root).Of(Normalize(path))
 	if known.Length is 0
@@ -40,9 +42,10 @@ Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(
 	inference = InferenceDisk(root).Load(files)
 	Phases.Report("Frontend / type inference", before)
 	checked = BinarySources(files).Stamped
-	knownTypes = LinkCache(root).At(files, checked.stamps, Dictionary(Text, TypeEntry), false)
-	linked = Build(path, root, files, inference, withTests, knownTypes, checked.Indexed)
-	if linked.entries.Length > 0
+	knownTypes = isSaving then LinkCache(root).At(files, checked.stamps, noTypes, false) else noTypes
+	prepared = MethodGroups.Prepare(FileCompiler(value, Known = knownTypes), files, root, inference)
+	linked = prepared.Build(path, root, files, inference, withTests, knownTypes, checked.Indexed)
+	if isSaving and linked.entries.Length > 0
 		if LinkCache(root).Save(checked, linked.Known(knownTypes), List(Text) + path, 0) > 0
 			return linked.entries
 	linked.entries
