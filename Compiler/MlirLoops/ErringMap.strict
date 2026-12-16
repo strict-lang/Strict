@@ -41,7 +41,8 @@ Spread(marked Dictionary(Text, Number)) Dictionary(Text, Number)
 	for functions
 		isGiven = Failures.Given + value.Symbol is in marked
 		for isGiven or IsMaking(value.method) then Give(value, isGiven) else List(Text)
-			next(Failures.Given + value) = 1
+			if Failures.Given + value is not in next
+				next(Failures.Given + value) = 1
 	next
 Give(function EmitFunction, isGiven = false) Texts
 	Erring.Give(Failed) is ("Rows_Twice_1")

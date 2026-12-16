@@ -157,8 +157,8 @@ Mains List(TypeEntry)
 		types(value)
 Wire(counted List(EmitFunction)) List(EmitFunction)
 	Pair.Wire(Pair.Functions).Last.body.IsRecursive is false
-	for counted
-		EmitFunction(value, body = BodyEmitter(false))
+	for Range(0, entries.Minimum(counted.Length))
+		EmitFunction(counted(value), body = BodyEmitter(false))
 Others(counted List(EmitFunction)) List(EmitFunction)
 	Pair.Others(Pair.Functions).First.Symbol is "Other_Run_0"
 	for Range(1, entries)

@@ -44,8 +44,10 @@ Pairs(key Text) Text
 	mutable second = key.Length
 	for Range(0, key.Length)
 		code = key(value).number
-		first = (first * firstStep + code) % modulus
-		second = (second * secondStep + code) % modulus
+		nextFirst = first * firstStep + code
+		first = nextFirst - (nextFirst / modulus).Floor * modulus
+		nextSecond = second * secondStep + code
+		second = nextSecond - (nextSecond / modulus).Floor * modulus
 	(key.Length to Text) + ":" + first + ":" + second
 Slices(key Text) Text
 	LinkStamp.Slices("abcdef") is not LinkStamp.Slices("abcdeg")

@@ -12,13 +12,12 @@ Measure(lines Numbers) MlirCallers
 	Helped.sizes("Ab_Help_0") is 5 and Helped.kinds("Ab_Help_0") is "Ab"
 	Helped.units("Ab_Go_0") is MlirParts.Helped.split.Owner(MlirParts.Going.First)
 	MlirCallers(MlirSplit(List(Text) + "module {")).Measure(List(Number)).sizes.Length is 0
-	ends = lines.Length is 0 then lines else lines - lines.First + split.lines.Length
 	mutable sized = Dictionary(Text, Number)
 	mutable typed = Dictionary(Text, Text)
 	mutable owned = Dictionary(Text, Number)
 	for lines
 		name = split.Name(split.lines(value))
-		sized(name) = ends(index) - value
+		sized(name) = (index + 1 < lines.Length then lines(index + 1) else split.lines.Length) - value
 		typed(name) = split.FindType(name)
 		owned(name) = split.Owner(split.lines(value))
 	MlirCallers(split, sized, typed, owned)
@@ -51,25 +50,53 @@ IsTracked(caller Text, callee Text) Boolean
 DirectCalls(start Number, finish Number) Texts
 	Helped.DirectCalls(1, 4) is ("Ab_Help_0")
 	caller = split.Name(split.lines(start))
+	head = caller.Length > 0 and caller(0).Lower is not caller(0) then caller(0).number else 0
 	mutable targets = List(Mutable(Text))
 	for Range(start + 1, finish + 1)
 		line = split.lines(value)
-		if line.IndexOf(funcCall) > 0 and IsTracked(caller, split.Name(line))
-			targets.Add(split.Name(line))
+		if HasCandidate(head, line)
+			callee = split.Name(line)
+			if IsTracked(caller, callee)
+				targets.Add(callee)
 	targets
+HasCandidate(head Number, line Text) Boolean
+	Helped.HasCandidate(65, "    %r = func.call @Ab_Help_0() : () -> f64")
+	Helped.HasCandidate(65, "    %r = func.call @lAb_Help_0() : () -> f64")
+	Helped.HasCandidate(65, "    %r = func.call @Cd_Help_0() : () -> f64") is false
+	Helped.HasCandidate(65, "    %r = func.call @strict_new() : () -> f64") is false
+	Helped.HasCandidate(0, "    %r = func.call @strict_new() : () -> f64")
+	Helped.HasCandidate(65, "    return %r : f64") is false
+	at = line.IndexOf(funcCall)
+	if at <= 0
+		return false
+	start = at + funcCall.Length
+	head is 0 or start + 1 >= line.Length or line(start).number is head or line(start + 1).number is head
 AllCalls(keptStarts Numbers, keptEnds Numbers) List(Texts)
 	Helped.AllCalls(MlirParts.Helped.starts, (4, 8)).First is ("Ab_Help_0")
 	for keptStarts
 		DirectCalls(value, keptEnds(index))
 ScanFunctions(keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Text)
 	Helped.ScanFunctions(MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is "Ab_Go_0"
+	mutable callers = Dictionary(Text, Text)
+	for ScanSlots(keptStarts, keptEnds)
+		callers(value.Key) = value.Value < 0 then Many else split.Name(split.lines(keptStarts(value.Value)))
+	callers
+ScanSlots(keptStarts Numbers, keptEnds Numbers) Dictionary(Text, Number)
+	Helped.ScanSlots(MlirParts.Helped.starts, (4, 8))("Ab_Help_0") is 0
 	all = AllCalls(keptStarts, keptEnds)
-	mutable found = Dictionary(Text, Text)
-	for keptStarts
-		caller = split.Name(split.lines(value))
-		for all(index)
-			found = Note(found, caller, value)
-	found
+	mutable slots = Dictionary(Text, Number)
+	for callerIndex, callee in Range(0, keptStarts.Length), all(callerIndex)
+		known = callee is in slots then slots(callee) else -2
+		slots(callee) = NextSlot(keptStarts, callerIndex, known)
+	slots
+NextSlot(keptStarts Numbers, current Number, known Number) Number
+	Helped.NextSlot(MlirParts.Helped.starts, 0, -2) is 0
+	Helped.NextSlot(MlirParts.Helped.starts, 0, 0) is 0
+	Helped.NextSlot(MlirParts.Helped.starts, 1, 0) is Number.NotFound
+	if known < Number.NotFound or known is current
+		return current
+	previous = known < 0 then Many else split.Name(split.lines(keptStarts(known)))
+	Unit(previous) is Unit(split.Name(split.lines(keptStarts(current)))) then current else Number.NotFound
 Kind(name Text) Text
 	Helped.Kind("Ab_Go_0") is "Ab" and Helped.Kind("Cd_X_0") is "Cd"
 	name is in kinds then kinds(name) else split.FindType(name)

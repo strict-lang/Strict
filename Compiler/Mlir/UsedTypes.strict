@@ -20,7 +20,9 @@ Used List(TypeEntry)
 	UsedTypes(List(TypeEntry) + coupled, List(EmitFunction) + coupling).Used is (coupled)
 	mutable named = Gather(Mentioned)
 	for functions
-		named(Tokens(TypeEntry.ShortName(value.type.Name)).First) = 0
+		short = Tokens(TypeEntry.ShortName(value.type.Name)).First
+		if short is not in named
+			named(short) = 0
 	closed = Close(named)
 	for Shorts
 		if value is in closed
@@ -72,10 +74,9 @@ Close(named Dictionary(Text, Number)) Dictionary(Text, Number)
 	mutable count = -1
 	for as long as closed.Length > count
 		count = closed.Length
-		for shorts
-			if value is in closed
-				for members(index)
-					closed(value) = 0
+		for first, token in Range(0, shorts.Length), shorts(first) is in closed then members(first) else List(Text)
+			if token is not in closed
+				closed(token) = 0
 	closed
 Shorts Texts
 	Probe.Shorts is ("Holder", "Inner", "Spare")

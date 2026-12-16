@@ -16,6 +16,8 @@ constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constan
 constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
 constant Many = MlirCallers.Many
 constant delim = (10, 32, 34, 40, 41, 44, 58, 62, 92, 93, 125)
+constant spaceCode = 32
+constant openParen = 40
 constant zeroCode = 48
 constant nineCode = 57
 constant upperA = 65
@@ -61,7 +63,9 @@ Reachable(entries Numbers, common Texts, limits = List(Number)) Numbers
 	Visit(unvisited, queue, entries, MlirScan(split).AllCallees(entries, limits, "@strict_"))
 Visit(unvisited Dictionary(Text, Number), seeds Numbers, entries Numbers, all List(Texts)) Numbers
 	Sample.Visit(Dictionary(("B", 1)), List(Number) + 0, (3, 7), MlirScan.Sample.AllCallees((3, 7))) is (3, 7)
-	mutable pending = unvisited
+	mutable pending = Dictionary(Text, Number)
+	for unvisited
+		pending(value.Key) = value.Value
 	mutable work = List(Mutable(Number)) + seeds
 	for step, callee in Range(0, entries.Length), step < work.Length then all(work(step)) else List(Text)
 		if callee is in pending and pending(callee) >= 0
@@ -126,6 +130,8 @@ Token(line Text, start Number) Text
 	Sample.Token("a\nb", 0) is "a" and Sample.Token("a-b ", 0) is "a-b"
 	for Range(start, line.Length)
 		ch = line(value).number
+		if ch is openParen or ch is spaceCode
+			return line.Substring(start, value - start)
 		if (ch < lowerA or ch > lowerZ) and ch is not underscore
 			if (ch < upperA or ch > upperZ) and (ch < zeroCode or ch > nineCode) and ch is in delim
 				return line.Substring(start, value - start)

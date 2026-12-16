@@ -41,7 +41,9 @@ Deeper(table Dictionary(Text, Number), depth Number) Dictionary(Text, Number)
 	Rowed.Deeper(Dictionary(Text, Number), 3).Length is Rowed.functions.Length
 	pure = Purities(table, depth)
 	bit = 2 ^ depth
-	mutable next = table
+	mutable next = Dictionary(Text, Number)
+	for table
+		next(value.Key) = value.Value
 	for functions
 		key = Purity.Key + value.Symbol
 		known = key is in next then next(key) else 1
