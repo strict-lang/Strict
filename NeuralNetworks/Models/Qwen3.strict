@@ -3,10 +3,10 @@ has tokens List(Numbers)
 has outputs List(Numbers)
 has norm Numbers
 has theta Number
-has hidden Numbers = List(Number)
-has cacheBits Number = 32
-has rotary Number = 0
-has basis Basis = Basis.None
+has hidden Numbers
+has cacheBits = 32
+has rotary = 0
+has basis = Basis.None
 has progress = ""
 constant Tiny = Qwen3.Loaded("NeuralNetworks/tinyqwen3.gguf", 32)
 constant TinyMixture = Qwen3.Loaded("NeuralNetworks/tinyqwen3moe.gguf", 32)

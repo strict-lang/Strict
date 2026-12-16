@@ -15,8 +15,10 @@ Type Text
 Default Text
 	Count.Default is "1"
 	Sized.Default is "resolution"
+	OptionMember(OptionsCodegen.Settings, "has loras Texts").Default is "List(Text)"
 	at = line.IndexOf(" = ")
-	at < 0 then Name else line.Substring(at + 3, line.Length - at - 3)
+	listed = at < 0 then ListDefault.Of(line) else ""
+	at >= 0 then line.Substring(at + 3, line.Length - at - 3) else (listed is "" then Name else listed)
 Source Texts
 	Kind.Source.First is "constant set"
 	Count.Source.Length is 0

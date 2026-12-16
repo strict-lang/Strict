@@ -1,6 +1,6 @@
 has known Dictionary(Text, Boolean)
-has stamps Dictionary(Text, Number) = Dictionary(Text, Number)
-has files Texts = List(Text)
+has stamps = Dictionary(Text, Number)
+has files Texts
 constant Probing = BinaryFile("./obj/output/NamedProbing.strict")
 constant IsWritten = File(Probing.source).Write(("has number", "Choice Number", "	1", "Go Number", "	Choice.Floor")) is not Error
 constant UsingProject = BinaryFile("./obj/output/UsingProject.strict")

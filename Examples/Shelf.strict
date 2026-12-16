@@ -1,7 +1,7 @@
 has count Number
-has labeled Labeled = Labeled
-has shelf List(Labeled) = List(Labeled)
-has brief Labeled = Labeled.Short
+has labeled = Labeled
+has shelf List(Labeled)
+has brief = Labeled.Short
 Label Text
 	Shelf(4).Label is "Names"
 	labeled.label

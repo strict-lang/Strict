@@ -1,8 +1,8 @@
 has function EmitFunction
 has position Number
-has isParallel Boolean = false
-has allowed Text = ""
-has isShallow Boolean = false
+has isParallel = false
+has allowed = ""
+has isShallow = false
 constant Branches = (InstructionType.Jump, InstructionType.JumpIfTrue, InstructionType.JumpIfFalse, InstructionType.JumpIfNotZero)
 constant Writes = (InstructionType.InvokeWriteToList, InstructionType.InvokeWriteToTable, InstructionType.InvokeRemove)
 constant Doubling = Purity(StepFacts.Doubling, 2)

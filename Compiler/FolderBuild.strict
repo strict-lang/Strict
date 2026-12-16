@@ -132,13 +132,11 @@ SharedByName(chunks List(Texts), root Text, knownFiles Texts = List(Text)) Dicti
 	files = knownFiles.Length > 0 then knownFiles else SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
 	BuildProfile.ByName(LinkCache(root).At(files, BinarySources(files).Stamped.stamps, NativeFolder.NoTypes, false))
 LinkKey(entry TypeEntry, byName Dictionary(Text, TypeEntry)) Text
-	FolderBuild.LinkKey(NativeFolder.Counting, CountedMap) is NativeFolder.Counting.Name
+	FolderBuild.LinkKey(NativeFolder.Counting, CountedMap) is NativeFolder.Counting.Name + ":Run"
 	FolderBuild.LinkKey(NativeFolder.Other, CountedMap) is ""
 	if entry.Name is not in byName or entry.members is not byName(entry.Name).members
 		return ""
 	found = byName(entry.Name)
-	if entry.methods is found.methods
-		return entry.Name
 	if entry.methods.Length is 0
 		return entry.Name + colon
 	names = BinaryLinks.User.CollectNames(entry)

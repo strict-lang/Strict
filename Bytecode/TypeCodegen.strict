@@ -2,8 +2,8 @@ has fullName Text
 has lines Texts
 has inference TypeInference
 has typeNames Texts
-has isOptimizing Boolean = true
-has packages Dictionary(Text, Text) = Dictionary(Text, Text)
+has isOptimizing = true
+has packages = Dictionary(Text, Text)
 constant NoTypes = ValueCodegen.NoTypes
 constant Guarded = ("Run(a = 0 with value > 0) Number", "\ta")
 constant Hello = TypeCodegen("Strict/HelloLogger", ("has logger", "Run", "\tlogger.Log(\"Hi\")"), ValueCodegen.Logging, List(Text))

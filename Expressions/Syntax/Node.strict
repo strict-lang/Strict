@@ -1,7 +1,7 @@
 has Kind Text
 has text
 has children Nodes
-has line Number = 0
+has line = 0
 constant Operators = (Keyword.Then, Keyword.Else, Keyword.Is, Keyword.IsIn, Keyword.IsNot, Keyword.IsNotIn, Keyword.Or, Keyword.Xor, Keyword.And, "<", ">", "<=", ">=", "in", "+", "-", "%", "*", "/", "^", "to")
 constant Precedences = (1, 1, 7, 7, 7, 7, 4, 5, 6, 7, 7, 7, 7, 9, 11, 11, 13, 13, 13, 14, 20)
 constant AdditivePrecedence = 11

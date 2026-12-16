@@ -3,7 +3,7 @@ has position Number
 has registers Text
 has variables Text
 has naturals Text
-has isFlat Boolean = false
+has isFlat = false
 constant Row = WholeStatements(KernelSamples.Row, 0, WholeTypes.Row.Part(0), WholeTypes.Row.Part(1), WholeTypes.Row.Part(2))
 constant Halving = WholeStatements(WholeTypes.Halving.function, 0, WholeTypes.Halving.Part(0), WholeTypes.Halving.Part(1), WholeTypes.Halving.Part(2))
 constant Mixed = WholeStatements(WholeTypes.Reused.function, 3, WholeTypes.Reused.Part(0), WholeTypes.Reused.Part(1), WholeTypes.Reused.Part(2))

@@ -1,16 +1,16 @@
 has code Number
 has known Dictionary(Text, TypeEntry)
-has folder Text = ""
-has stamps Dictionary(Text, Number) = Dictionary(Text, Number)
-has files Texts = List(Text)
-has Types List(TypeEntry) = List(TypeEntry)
-has script ScriptCache = ScriptCache.Empty
-has constants Dictionary(Text, VmValue) = Dictionary(Text, VmValue)
-has inferred InferenceCache = InferenceCache.None
+has folder = ""
+has stamps = Dictionary(Text, Number)
+has files Texts
+has Types List(TypeEntry)
+has script = ScriptCache.Empty
+has constants = Dictionary(Text, VmValue)
+has inferred = InferenceCache.None
 has emission EmissionMemory = EmissionMemory.Empty
-has signatures Texts = List(Text)
-has mentions Dictionary(Text, Texts) = Dictionary(Text, Texts)
-has signs Dictionary(Text, Text) = Dictionary(Text, Text)
+has signatures Texts
+has mentions = Dictionary(Text, Texts)
+has signs = Dictionary(Text, Text)
 has trial TrialMachine = TrialMachine.None
 constant Sources = ("./Character.strict", "./Number.strict")
 constant Pair = (TypeEntry.HelloLogger, TypeEntry.CharacterEntry)

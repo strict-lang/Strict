@@ -1,5 +1,5 @@
 has tools Toolchain
-has isShipped Boolean = false
+has isShipped = false
 constant Nvptx = "--target=nvptx64-nvidia-cuda -O3 -fno-slp-vectorize -S -Wno-override-module -Xclang -target-feature -Xclang +ptx78 -march="
 constant amdgcn = "-mtriple=amdgcn-amd-amdhsa -O3"
 constant codeObject = " -filetype=obj --amdhsa-code-object-version=4 -mcpu="

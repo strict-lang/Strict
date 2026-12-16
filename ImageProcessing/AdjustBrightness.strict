@@ -1,22 +1,20 @@
 has brightness Number with value is not 0
-constant testColor = ColorValue(0.25, 0.5, 0.25)
-constant testImage = Image(Size(1, 1), testColor)
+constant testImage = Image(Size(1, 1), (63.75, 127.5, 63.75, 255))
 constant Increase = 0.25
-Process(image) Image
-	AdjustBrightness(0.25).Process(testImage) is Image(Size(1, 1), ColorValue(0.5, 0.75, 0.5))
-	AdjustBrightness(0.5).Process(Image(Size(1, 1), testColor)) is Image(Size(1, 1), ColorValue(0.75, 1, 0.75))
-	mutable adjusted = image
-	for adjusted.Size
-		adjusted.Colors(index) = GetBrightnessAdjustedColor(adjusted.Colors(index))
-	adjusted
-GetBrightnessAdjustedColor(current ColorValue) ColorValue
-	AdjustBrightness(0.25).GetBrightnessAdjustedColor(testColor) is ColorValue(0.5, 0.75, 0.5)
-	AdjustBrightness(0.5).GetBrightnessAdjustedColor(testColor) is ColorValue(0.75, 1, 0.75)
-	AdjustBrightness(-0.25).GetBrightnessAdjustedColor(testColor) is ColorValue(0, 0.25, 0)
-	ColorValue((current.Red + brightness).Clamp, (current.Green + brightness).Clamp, (current.Blue + brightness).Clamp)
+constant rgbaChannels = 4
+constant alphaChannel = 3
+Process(image Image) Image
+	AdjustBrightness(0.25).Process(testImage) is Image(Size(1, 1), (127.5, 191.25, 127.5, 255))
+	AdjustBrightness(0.5).Process(testImage) is Image(Size(1, 1), (191.25, 255, 191.25, 255))
+	AdjustBrightness(-0.5).Process(testImage) is Image(Size(1, 1), (0, 0, 0, 255))
+	Image(image.Size, Brighten(image.pixels, brightness * Byte.Max))
+Brighten(pixels Numbers, delta Number) Numbers
+	AdjustBrightness(0.25).Brighten((0, 127.5, 255, 200), 63.75) is (63.75, 191.25, 255, 200)
+	for pixels
+		index % rgbaChannels is alphaChannel then value else (value + delta).Clamp(0, Byte.Max)
 Run
 	constant speedUpCalculationsDivisor = 80
 	constant width = 1280 / speedUpCalculationsDivisor
 	constant height = 720 / speedUpCalculationsDivisor
 	image = AdjustBrightness(Increase).Process(Image.Blank(Size(width, height)))
-	logger.Log("Brightness adjustment successful: " + image.Colors(width / 2, height / 2))
+	logger.Log("Brightness adjustment successful: " + image.ValueAt(image.Center))

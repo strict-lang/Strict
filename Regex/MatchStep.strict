@@ -1,8 +1,8 @@
 has Kind Number
-has ranges Numbers = List(Number)
-has isNegated Boolean = false
-has First Number = 0
-has Second Number = 0
+has ranges Numbers
+has isNegated = false
+has First = 0
+has Second = 0
 constant Consume = 0
 constant Split = 1
 constant Jump = 2

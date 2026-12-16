@@ -1,6 +1,6 @@
-mutable groups List(Numbers) = List(Numbers)
-mutable seen Dictionary(Text, Number) = Dictionary(Text, Number)
-mutable pending Numbers = List(Number)
+mutable groups List(Numbers)
+mutable seen = Dictionary(Text, Number)
+mutable pending Numbers
 constant Top = Bank(List(Numbers))
 constant Seeded = Bank(List(Numbers) + (List(Number) + 1), Dictionary(Text, Number), (4, 5))
 Add(key Text, amount Number)

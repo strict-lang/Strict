@@ -1,13 +1,13 @@
 has split MlirSplit
-has starts Numbers = List(Number)
-has declarations Texts = List(Text)
-has owners Numbers = List(Number)
-has shared Texts = List(Text)
-has placed Numbers = List(Number)
-has ends Numbers = List(Number)
-has nowhere Texts = List(Text)
-has sharedMap Dictionary(Text, Number) = Dictionary(Text, Number)
-has declMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has starts Numbers
+has declarations Texts
+has owners Numbers
+has shared Texts
+has placed Numbers
+has ends Numbers
+has nowhere Texts
+has sharedMap = Dictionary(Text, Number)
+has declMap = Dictionary(Text, Number)
 constant Sample = MlirParts(MlirSplit.Sample).Laid
 constant Swapped = MlirParts(Sample, owners = (1, 0))
 constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Sample.split.Own(Sample.starts, (1, 0), 1))

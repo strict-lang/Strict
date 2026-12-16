@@ -1,6 +1,6 @@
 has typeName Text
 has inference TypeInference
-has isOptimizing Boolean = true
+has isOptimizing = true
 constant Counts = TypeInference(KnownTypes.Sample, TypeInference.Limits)
 constant Limits = ConstantFolding("Count", Counts)
 constant Calls = ConstantFolding("Count", TypeInference(KnownTypes.Sample, (Scope(List(Text) + "Empty", List(Text) + "Count(1)"), TypeInference.NoShape)))

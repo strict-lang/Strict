@@ -63,7 +63,8 @@ Mark(types Text, at Number, type Text) Text
 	Sample.Mark("iii", 1, "f") is "ifi"
 	Sample.Mark("-p-", 1, "i") is "-x-"
 	Sample.Mark("-f-", 1, "i") is "-f-"
-	if at < 0
+	Sample.Mark("iii", 1, "-") is "iii"
+	if at < 0 or type is in ("", "-")
 		return types
 	old = types(at) to Text
 	isPointer = old is in ("p", "d", "o", "t") or type is in ("p", "d", "o", "t")

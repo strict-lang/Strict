@@ -1,9 +1,9 @@
 has capacity Number
-has values Numbers = List(Number)
-has added Number = 0
-has sum Number = 0
-has lows MonotonicQueue = MonotonicQueue.Lows
-has highs MonotonicQueue = MonotonicQueue.Highs
+has values Numbers
+has added = 0
+has sum = 0
+has lows = MonotonicQueue.Lows
+has highs = MonotonicQueue.Highs
 constant Pair = MovingWindow(2)
 Added(number Number) MovingWindow
 	Pair.Added(1).Added(3).values is (1, 3)

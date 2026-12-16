@@ -1,5 +1,5 @@
 has folder Text
-has reached Texts = List(Text)
+has reached Texts
 constant Rule = "TypeNamesMustBeUnique"
 constant Twins = ("./A/F.strict", "./A/f.strict")
 constant Reserved = Mentions.Reserved

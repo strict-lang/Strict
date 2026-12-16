@@ -1,5 +1,6 @@
 has source Text
 constant Adding = Trial("has number\nfrom(first Number, second Number)\n\tAddTwoNumbers(2, 3) is 5\n\t5")
+constant trialsFolder = "obj/Trials/"
 Name Text
 	Adding.Name is "AddTwoNumbers"
 	Trial("has input Number\nResult Number\n\tSquareANumber(5).Result is 25\n\tinput * input").Name is "SquareANumber"
@@ -12,9 +13,9 @@ Name Text
 	""
 Located Text
 	Adding.Located is "obj/Trials/AddTwoNumbers/AddTwoNumbers.strict"
-	"obj/Trials/" + Name + "/" + Name + ".strict"
+	trialsFolder + Name + "/" + Name + ".strict"
 Write slow
-	for ("obj", "obj/Trials", "obj/Trials/" + Name)
+	for ("obj", "obj/Trials", trialsFolder + Name)
 		Directory.Create(value)
 	File(Located).Write(source)
 Ran Text slow

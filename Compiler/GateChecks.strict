@@ -1,7 +1,7 @@
 has target Text
-has previous Text = ""
-has isFull Boolean = false
-has checkSiblings Boolean = true
+has previous = ""
+has isFull = false
+has checkSiblings = true
 constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer", "DeltaEngineServer")
 constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant siblingSeconds = 1800

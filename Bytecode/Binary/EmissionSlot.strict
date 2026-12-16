@@ -1,7 +1,7 @@
-has path Text = ""
-has modified Number = -1
-has bytes Number = -1
-has Table Dictionary(Text, Text) = Dictionary(Text, Text)
+has path = ""
+has modified = -1
+has bytes = -1
+has Table = Dictionary(Text, Text)
 constant Empty = EmissionSlot("", -1, -1, Dictionary(Text, Text))
 constant Missing = "Bytecode/Missing.emitted"
 Has(file Text) Boolean

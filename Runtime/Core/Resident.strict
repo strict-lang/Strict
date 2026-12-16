@@ -1,5 +1,5 @@
 has root Text
-has slot Text = ""
+has slot = ""
 constant Version = "strict 4"
 constant Closing = "\n" + BinarySources.CompilerStamp + "\n\n"
 constant Greeting = "ready\n"

@@ -1,6 +1,6 @@
 has expanded Numbers
 has width Number
-has group Number = 256
+has group = 256
 constant Cap = 25
 Rotated BFloat16s
 	SituRotated((0, 0, 0, 0, 1, 1, 1, 1), 4, 4).Rotated is (0, 0, 0, 0)

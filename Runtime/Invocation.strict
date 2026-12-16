@@ -1,8 +1,8 @@
 has entry InstructionEntry
 has Arguments List(VmValue)
 has Instance VmValue
-has Depth Number = 0
-has Resolved Number = -1
+has Depth = 0
+has Resolved = -1
 constant MaxDepth = 20000
 constant MaxSteps = 1000000000000000
 constant firstTraces = 40

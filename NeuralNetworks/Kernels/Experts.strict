@@ -2,11 +2,11 @@ has router Layer
 has expansions List(Layer)
 has contractions List(Layer)
 has used Number
-has gateUps List(Numbers) = List(Numbers)
-has downs List(Numbers) = List(Numbers)
-has basis Basis = Basis.None
-has isSigmoid Boolean = false
-has selectionBias Numbers = List(Number)
+has gateUps List(Numbers)
+has downs List(Numbers)
+has basis = Basis.None
+has isSigmoid = false
+has selectionBias Numbers
 constant Model = Gguf("NeuralNetworks/tinyqwen3moe.gguf")
 constant Tiny = Experts.Loaded(Model, "blk.0.")
 constant sigmoids = Experts(Tiny, isSigmoid = true, selectionBias = (0, 0, 5, 0))

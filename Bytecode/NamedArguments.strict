@@ -57,7 +57,9 @@ Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	isReplacing = isType and TypeEntry.ShortName(values.inference.types.BaseName(copied)) is TypeEntry.ShortName(call.text)
 	if isType is false or isReplacing
 		return call
-	names = values.target.FromNames(call.text)
+	isOver = positional > 0 and positional is call.children.Length and values.target.IsOverloaded(Implicit.From, call.text)
+	args = isOver then ConversionCodegen(values).ArgumentTypes(call, call.text, block) else List(Text)
+	names = values.target.FromNames(call.text, args)
 	Last(call, names) < positional then call else Fill(call, names, positional, block.scope)
 IsConstructor(call Node) Boolean
 	Parts.IsConstructor(Parts.Parse("Part")) is false

@@ -1,8 +1,8 @@
 has weights List(Numbers)
 has biases Numbers
 has activation = Activation.Sigmoid
-has previousWeights List(Numbers) = List(Numbers)
-has previousBiases Numbers = List(Number)
+has previousWeights List(Numbers)
+has previousBiases Numbers
 constant Momentum = 0.5
 constant Unbiased = List(Number) + 0
 constant None = Layer(List(Numbers), List(Number))

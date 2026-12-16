@@ -1,7 +1,7 @@
 has lines Texts
-has path Text = ""
-has names Texts = List(Text)
-has packages Texts = ("Strict")
+has path = ""
+has names Texts
+has packages = ("Strict")
 constant Rule = "UnnecessaryPackagePrefix"
 constant unknownRule = "UnknownPackage"
 constant Sample = QualifiedTypes(("has inf Expressions/TypeInference", "Go(r GameData/SheetRow)", "\t1"), "A.strict", ("TypeInference", "SheetRow"))
@@ -70,3 +70,10 @@ Packages(root Text) Texts slow
 		if short is not in list
 			list.Add(short)
 	list
+All(inference TypeInference) ValidationIssues slow
+	QualifiedTypes(RedundantTypes.SampleLines).All(ResolveCheck.Counting).Length is 4
+	found = RedundantTypes(lines, inference).Found
+	mutable issues = Issues
+	for found.names
+		issues = issues + ValidationIssue(RedundantTypes.Rule, value, found.types(index) to Number)
+	issues

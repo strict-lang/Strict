@@ -1,6 +1,6 @@
 has lines Texts
 has typeName = "Box"
-has inference TypeInference = TypeInference.NoInference
+has inference = TypeInference.NoInference
 constant Rule = "ComposedMemberMustBeDirect"
 constant Sizes = KnownTypes(
 	("Size", "Box"),

@@ -1,0 +1,89 @@
+has lines Texts
+has inference TypeInference = ResolveCheck.Counting
+constant Rule = "RedundantTypeSpecification"
+constant SampleLines = ("has spent Number = 0", "has rush Boolean = false", "has money Numbers = List(Number)", "constant Limit Number = 5")
+constant keptLines = ("has Alpha Byte = 255", "constant doubled = \"ab\".Repeat(2)", "has greeting Text = doubled")
+constant localLines = ("Run Number", "\tmutable spent Number = 0", "\tspent")
+constant sample = RedundantTypes(SampleLines)
+constant kept = RedundantTypes(keptLines)
+constant empty = RedundantTypes(List(Text))
+constant equals = " = "
+constant writeText = ", write "
+constant constantPrefix = "constant "
+Found Scope
+	sample.Found.names.Length is 4
+	sample.Found.names(0) is "has spent Number = 0, write has spent = 0"
+	sample.Found.names(1) is "has rush Boolean = false, write has rush = false"
+	sample.Found.names(2) is "has money Numbers = List(Number), write has money Numbers"
+	sample.Found.names(3) is "constant Limit Number = 5, write constant Limit = 5"
+	kept.Found.names.Length is 0
+	RedundantTypes(localLines).Found.names.First is "mutable spent Number = 0, write mutable spent = 0"
+	shape = TypeShape(lines)
+	defaults = Defaults(lines)
+	mutable targets = List(Mutable(Text))
+	mutable lineNumbers = List(Mutable(Text))
+	for lines
+		issue = index < shape.MembersEnd then MemberIssue(index, shape, defaults) else LocalIssue(value)
+		if issue is not ""
+			targets.Add(issue)
+			lineNumbers.Add((index + 1) to Text)
+	Scope(targets, lineNumbers)
+LocalIssue(line Text) Text
+	empty.LocalIssue("\tmutable spent Number = 0") is "mutable spent Number = 0, write mutable spent = 0"
+	empty.LocalIssue("has spent Number = 0") is ""
+	if line.StartsWith("\t") is false
+		return ""
+	found = Declaration.RedundantLocal(line.Trim)
+	found is "" then "" else found.Substring(Rule.Length + 2)
+MemberIssue(position Number, shape TypeShape, defaults Defaults) Text
+	sample.MemberIssue(0, TypeShape(SampleLines), Defaults(SampleLines)).EndsWith("write has spent = 0")
+	kept.MemberIssue(0, TypeShape(keptLines), Defaults(keptLines)) is ""
+	raw = lines(position)
+	if shape.IsMemberLine(raw) is false
+		return ""
+	line = raw.StartsWith(constantPrefix) then ConstantLines(lines).Join(position) else raw
+	equalAt = line.IndexOf(equals)
+	before = equalAt > 0 then Tokenizer(line.Substring(0, equalAt)).Tokens else List(Text)
+	if before.Length < 3 or before(2) is "/"
+		return ""
+	if before(0) is Keyword.Constant
+		return line + writeText + constantPrefix + before(1) + line.Substring(equalAt)
+	DiagnoseMember(line, equalAt, before, defaults)
+DiagnoseMember(line Text, equalAt Number, before Texts, defaults Defaults) Text
+	sample.DiagnoseMember(SampleLines(2), 17, ("has", "money", "Numbers"), Defaults(SampleLines)).EndsWith("money Numbers")
+	withAt = Constraint.WithStart(line)
+	endAt = withAt > equalAt + 3 then withAt else line.Length
+	rhs = line.Substring(equalAt + 3, endAt - equalAt - 3).Trim
+	withoutDefault = line.Substring(0, equalAt) + (withAt > equalAt + 3 then line.Substring(withAt) else "")
+	listDefault = ListDefault.Of(withoutDefault, inference.types.names)
+	if listDefault is not "" and rhs is listDefault
+		return line + writeText + withoutDefault
+	untyped = before(0) + " " + before(1) + line.Substring(equalAt)
+	declared = HeaderTokens(Tokenizer(line).Tokens).DeclaredType(1)
+	Infer(untyped, rhs, defaults) is declared then line + writeText + untyped else ""
+Infer(untyped Text, rhs Text, defaults Defaults) Text
+	sample.Infer("has spent = 0", "0", Defaults(SampleLines)) is TypeName.Number
+	kept.Infer("has greeting = doubled", "doubled", Defaults(keptLines)) is ""
+	untypedTokens = Tokenizer(untyped).Tokens
+	if defaults.CheckTyped(untypedTokens) is not ""
+		return ""
+	rhsTokens = Tokenizer(rhs).Tokens
+	if rhsTokens.Length is 1
+		return InferSingle(rhsTokens.First, defaults)
+	if rhsTokens.Length is 3 and rhsTokens(1) is "."
+		return InferQualified(rhsTokens(0), rhsTokens(2))
+	"." is in rhsTokens then "" else HeaderTokens(untypedTokens).DeclaredType(1)
+InferSingle(token Text, defaults Defaults) Text
+	empty.InferSingle("0", Defaults(List(Text))) is TypeName.Number
+	empty.InferSingle("Count", Defaults(List(Text))) is "Count"
+	own = defaults.ConstantType(token)
+	if own is not ""
+		return own
+	kind = Parser(List(Text) + token).Leaf(token).Kind
+	if kind is in (TypeName.Number, TypeName.Text, TypeName.Boolean)
+		return kind
+	ListDefault.HasKnown(token, token, inference.types.names) then token else ""
+InferQualified(owner Text, name Text) Text
+	empty.InferQualified("Missing", "None") is ""
+	expression = inference.ConstantOf(owner, name)
+	expression is "" then "" else Defaults(List(Text) + (constantPrefix + name + equals + expression)).ConstantType(name)

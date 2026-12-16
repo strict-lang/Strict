@@ -2,7 +2,7 @@ has names Texts
 has members Scopes
 has methods Scopes
 has parameters Scopes
-has positions Dictionary(Text, Number) = Dictionary(Text, Number)
+has positions = Dictionary(Text, Number)
 constant NoMembers = Scope(List(Text), List(Text))
 constant NoMemberPair = (NoMembers, NoMembers)
 constant Checks = Scope(List(Text) + "IsChecked", List(Text) + "Boolean")

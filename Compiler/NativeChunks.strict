@@ -1,4 +1,4 @@
-has selection Text = ""
+has selection = ""
 constant Size = 8
 constant RootSize = 7
 constant Saving = "obj/output/Hellos.strictbinary"

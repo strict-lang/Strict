@@ -152,6 +152,10 @@ Problem(line Text) Text
 	StatementParser.Problem("x = for y") is forProblem + "x = for y" + forHint
 	StatementParser.Problem("a") is "ParsingFailed: a"
 	StatementParser.Problem("let b = \"a = for b\" + for") is "ParsingFailed: let b = \"a = for b\" + for"
+	StatementParser.Problem("mutable spent Number = 0").StartsWith(Declaration.Rule)
+	redundant = Declaration.RedundantLocal(line)
+	if redundant is not ""
+		return redundant
 	words = Tokenizer(line).Tokens
 	if words.Index(Keyword.For) > 0 and words(words.Index(Keyword.For) - 1) is "="
 		return forProblem + line + forHint

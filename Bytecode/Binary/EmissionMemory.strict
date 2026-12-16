@@ -1,6 +1,6 @@
-has files EmissionSlot = EmissionSlot.Empty
-has device EmissionSlot = EmissionSlot.Empty
-has notes EmissionNotes = EmissionNotes.Empty
+has files = EmissionSlot.Empty
+has device = EmissionSlot.Empty
+has notes = EmissionNotes.Empty
 constant Empty = EmissionMemory(EmissionSlot.Empty, EmissionSlot.Empty, EmissionNotes.Empty)
 constant Noted = "obj/output/Keyed/Noted.emitted"
 constant notesExtension = ".notes"

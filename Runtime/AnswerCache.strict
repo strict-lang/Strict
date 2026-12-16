@@ -1,5 +1,5 @@
-has entries List(Answer) = List(Answer)
-has IsDone Boolean = false
+has entries List(Answer)
+has IsDone = false
 constant Limit = 16
 constant First = Answer(0, Answer.Known, "A")
 constant Second = Answer(0, Answer.Known, "B")

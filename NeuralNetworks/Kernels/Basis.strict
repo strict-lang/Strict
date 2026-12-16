@@ -1,8 +1,8 @@
 has signs List(Numbers)
-has block Number = 1024
-has grouped Boolean = false
-has folded Texts = List(Text)
-has convrot Number = 0
+has block = 1024
+has grouped = false
+has folded Texts
+has convrot = 0
 constant None = Basis(List(Numbers))
 constant Tiny = Basis.Loaded(Gguf("NeuralNetworks/tinyqwen35basis.gguf", 32))
 constant Probe = (1, -2, 3, 0.5, 4, 0, -1, 2)

@@ -1,9 +1,9 @@
 has types List(TypeEntry)
 has entries = 1
 mutable memory EmissionMemory = EmissionMemory.Empty
-mutable indexed Dictionary(Text, EmitFunction) = Dictionary(Text, EmitFunction)
-mutable recursion CallCycles = CallCycles.Idle
-mutable places Dictionary(Text, Number) = Dictionary(Text, Number)
+mutable indexed = Dictionary(Text, EmitFunction)
+mutable recursion = CallCycles.Idle
+mutable places = Dictionary(Text, Number)
 constant Counting = CallReach(EmitFunction.CounterTypes)
 constant Bodied = EmitFunction.CounterTypes.First
 constant Bodiless = TypeEntry(Bodied, methods = MethodEntry(Bodied.methods.First, instructions = List(InstructionEntry)))

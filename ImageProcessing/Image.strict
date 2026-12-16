@@ -1,9 +1,95 @@
 has Size
-mutable Colors List(ColorValue) with Length is Size.Length
+has pixels Numbers
+constant gray = (Color(0, 0, 0), Color(9, 9, 9))
+constant Tiny = Image.FromColors(Size(3, 3), gray + gray + gray + gray + Color(0, 0, 0))
+constant savedPng = "obj/output/ImageSaved.png"
+constant savedJpg = "obj/output/ImageSaved.jpg"
+constant savedPpm = "obj/output/ImageSaved.ppm"
+constant rgbaChannels = 4
+constant rgbChannels = 3
+constant alphaChannel = 3
+constant defaultQuality = 90
+constant ppmExtension = ".ppm"
+Create(width Number, height Number, raw Numbers) Image
+	Image.Create(2, 1, (1, 2, 3, 255, 4, 5, 6, 255)).Width is 2
+	Image(Size(width, height), raw)
 Blank(size Size) Image
-	Image.Blank(Size(2, 1)).Colors.Length is 2
-	Image(size, Black(size.Length))
-Black(count Number) List(ColorValue)
-	Image.Black(1) is List(ColorValue) + ColorValue(0, 0, 0)
-	for count
-		ColorValue(0, 0, 0)
+	Image.Blank(Size(2, 1)).pixels is (0, 0, 0, 255, 0, 0, 0, 255)
+	Image(Size(0, 0)).pixels.Length is 0 and Image.Blank(Size(0, 0)).pixels.Length is 0
+	Image(size, Black(size.Area))
+Black(count Number) Numbers
+	Image.Black(1) is (0, 0, 0, 255)
+	for count * rgbaChannels
+		index % rgbaChannels is alphaChannel then Byte.Max else 0
+Load(path Text) Image slow
+	Image.Load("ImageProcessing/4x4.png").Size is Size(4, 4)
+	Image.Load("ImageProcessing/Digit.jpg").Size is Size(28, 28)
+	Image.Load("ImageProcessing/Progressive.jpg").Size is Size(48, 16)
+	Image.Load("ImageProcessing/Missing.png") is Error
+	if File(path).Exists is false
+		return Error("MissingFile: " + path)
+	if path.Lower.EndsWith(ppmExtension)
+		return Ppm.Load(path)
+	Image(Size(ImageCodec.Width(path), ImageCodec.Height(path)), ImageCodec.Pixels(path, rgbaChannels))
+Save(path Text, quality = defaultQuality) slow
+	Directory.Create("obj/output") is not Error
+	Tiny.Save(savedPng) is not Error and Image.Load(savedPng).pixels is Tiny.pixels
+	Tiny.Save(savedPpm) is not Error and Image.Load(savedPpm).pixels is Tiny.pixels
+	Tiny.Save(savedJpg, 100) is not Error and Image.Load(savedJpg).Size is Tiny.Size
+	lower = path.Lower
+	if lower.EndsWith(ppmExtension)
+		Ppm.Save(value, path)
+	else if lower.EndsWith(".jpg") or lower.EndsWith(".jpeg")
+		ImageCodec.SaveJpeg(path, RgbUnit, Width, quality)
+	else
+		ImageCodec.SavePng(path, pixels / Byte.Max, Width)
+RgbUnit Numbers
+	Image.Create(1, 1, (51, 102, 153, 255)).RgbUnit is (0.2, 0.4, 0.6)
+	for Area * rgbChannels
+		pixels((index / rgbChannels).Floor * rgbaChannels + index % rgbChannels) / Byte.Max
+Colors Colors
+	Image.Create(1, 1, (10, 20, 30, 255)).Colors is List(Color) + Color(10, 20, 30)
+	for Area
+		at = index * rgbaChannels
+		Color(pixels(at), pixels(at + 1), pixels(at + 2), pixels(at + alphaChannel))
+FromColors(size Size, colors Colors) Image
+	Image.FromColors(Size(1, 1), List(Color) + Color(1, 2, 3)).pixels is (1, 2, 3, 255)
+	Image(size, ColorPixels(colors))
+ColorPixels(colors Colors) Numbers
+	Image.ColorPixels(List(Color) + Color(1, 2, 3, 4)) is (1, 2, 3, 4)
+	for colors.Length * rgbaChannels
+		color = colors((index / rgbaChannels).Floor)
+		channel = index % rgbaChannels
+		rgb = channel is 0 then color.Red else channel is 1 then color.Green else color.Blue
+		channel is alphaChannel then color.Alpha else rgb
+Values List(ColorValue)
+	Image.Create(1, 1, (51, 102, 153, 204)).Values is List(ColorValue) + ColorValue(0.2, 0.4, 0.6, 0.8)
+	for Area
+		ValueAt(index)
+ValueAt(pixel Number) ColorValue
+	Image.Create(1, 1, (51, 102, 153, 204)).ValueAt(0) is ColorValue(0.2, 0.4, 0.6, 0.8)
+	at = pixel * rgbaChannels
+	alpha = pixels(at + alphaChannel) / Byte.Max
+	ColorValue(pixels(at) / Byte.Max, pixels(at + 1) / Byte.Max, pixels(at + 2) / Byte.Max, alpha)
+FromValues(size Size, values List(ColorValue)) Image
+	Image.FromValues(Size(1, 1), List(ColorValue) + ColorValue(0.2, 0.4, 0.6, 0.8)).pixels is (51, 102, 153, 204)
+	Image(size, ValuePixels(values))
+ValuePixels(values List(ColorValue)) Numbers
+	Image.ValuePixels(List(ColorValue) + ColorValue(1, 0.5, 0)).First is 255
+	for values.Length * rgbaChannels
+		color = values((index / rgbaChannels).Floor)
+		channel = index % rgbaChannels
+		rgb = channel is 0 then color.Red else channel is 1 then color.Green else color.Blue
+		((channel is alphaChannel then color.Alpha else rgb) * Byte.Max).Round
+Center Number
+	Tiny.Center is 4
+	(Height / 2).Floor * Width + (Width / 2).Floor
+IsInside(pixel Number, x Number, y Number) Boolean
+	Tiny.IsInside(4, 1, -1)
+	Tiny.IsInside(3, -1, 0) is false
+	Tiny.IsInside(2, 0, 1)
+	Tiny.IsInside(6, 0, 1) is false
+	Tiny.IsInside(2, 1, 0) is false and Tiny.IsInside(1, 0, -1) is false and Tiny.IsInside(0, 0, 0)
+	column = pixel % Width + x
+	row = (pixel / Width).Floor + y
+	column >= 0 and column < Width and row >= 0 and row < Height

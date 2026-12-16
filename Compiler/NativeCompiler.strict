@@ -1,6 +1,6 @@
 mutable cached EmissionMemory = EmissionMemory.Empty
-mutable delivered Text = ""
-mutable tested Number = 0
+mutable delivered = ""
+mutable tested = 0
 constant Swapped = PtxCache("obj/output/Swapped")
 constant Mixed = "Mobile target cannot be combined with another platform"
 constant Alone = "fast builds for this computer only, without a platform or other options"

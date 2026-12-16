@@ -1,8 +1,8 @@
 mutable items Numbers
-mutable names Texts = List(Text)
-mutable rows Dictionary(Text, Number) = Dictionary(Text, Number)
-mutable nested List(Numbers) = List(Numbers)
-mutable label Text = ""
+mutable names Texts
+mutable rows = Dictionary(Text, Number)
+mutable nested List(Numbers)
+mutable label = ""
 Make Tray
 	Tray.Make.items.Length is 2
 	mutable made = Dictionary(Text, Number)

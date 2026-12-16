@@ -1,6 +1,6 @@
 has types KnownTypes
 has slot = "0"
-has expanded Texts = List(Text)
+has expanded Texts
 constant Scalars = ("Text", "Boolean", "Error", "ErrorWithValue", "Dictionary")
 constant Plain = Closeness(ValueCodegen.Plain.inference.types)
 constant Deep = "Numberssssssssss"

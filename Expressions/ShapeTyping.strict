@@ -1,5 +1,5 @@
 has inference TypeInference
-has settled Scope = NoScope
+has settled = NoScope
 constant NoScope = Scope(List(Text), List(Text))
 constant NoScopes = (NoScope, NoScope)
 constant Aliasing = "constant a = "

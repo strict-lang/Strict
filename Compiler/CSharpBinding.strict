@@ -1,5 +1,5 @@
 has library HostLibrary
-has source Texts = List(Text)
+has source Texts
 constant Utf8 = "[MarshalAs(UnmanagedType.LPUTF8Str)]"
 constant Thrown = "\t\t\tthrow new InvalidOperationException(Marshal.PtrToStringUTF8(strict_last_error()));"
 constant Policy = CSharpBinding(HostLibrary.Policy)

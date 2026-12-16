@@ -1,5 +1,5 @@
 has first Number
-has second Number = 0
+has second = 0
 CupPair(step Number) CupPair
 	CupPair(1).first is 1
 	CupPair(1).second is 2

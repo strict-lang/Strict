@@ -1,5 +1,5 @@
 mutable high Number
-mutable low Number = 521288629
+mutable low = 521288629
 constant lowMultiplier = 18000
 constant highMultiplier = 36969
 constant HalfRange = 65536

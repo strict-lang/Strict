@@ -1,17 +1,17 @@
 has types List(TypeEntry)
 has type TypeEntry
 has method MethodEntry
-has lineSlots Numbers = List(Number)
-has FastLoop Number = -1
-has Packing Text = ""
-has Float Text = "f64"
-has Group Number = -1
-has Guarded Number = -1
-has typeIndex Dictionary(Text, Number) = Dictionary(Text, Number)
-has safeCalls Dictionary(Text, Number) = Dictionary(Text, Number)
-has IsDeferred Boolean = false
-has Whole Texts = List(Text)
-has kindTable KindTable = KindTable.Empty
+has lineSlots Numbers
+has FastLoop = -1
+has Packing = ""
+has Float = "f64"
+has Group = -1
+has Guarded = -1
+has typeIndex = Dictionary(Text, Number)
+has safeCalls = Dictionary(Text, Number)
+has IsDeferred = false
+has Whole Texts
+has kindTable = KindTable.Empty
 has body Emitting = UnwiredBody
 constant Iterated = Keyword.For
 constant ElementAt = " : (!llvm.ptr, i64) -> !llvm.ptr, "

@@ -7,7 +7,7 @@ has lifted Numbers
 has factors Numbers
 has bases Numbers
 has softcap Number
-has hidden Numbers = List(Number)
+has hidden Numbers
 constant Tiny = Gemma4.Loaded("NeuralNetworks/tinygemma.gguf", 32)
 constant Prompt = (0, 4, 5)
 constant Start = Tiny.Embed(Prompt)

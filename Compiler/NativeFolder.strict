@@ -1,8 +1,8 @@
-has selection Text = ""
-has isRecursive Boolean = true
-has gated List(TypeEntry) = List(TypeEntry)
-has isChecked Boolean = false
-has shared Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
+has selection = ""
+has isRecursive = true
+has gated List(TypeEntry)
+has isChecked = false
+has shared = Dictionary(Text, TypeEntry)
 constant Counting = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.CountingLoop)
 constant Initializing = TypeEntry("Strict/A", List(MemberEntry), List(MethodEntry) + MethodEntry.Initializing)
 constant Hellos = ("Examples/HelloLogger.strict", "Examples/HelloLogger.strict")
@@ -20,7 +20,7 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	types = isProgram then Program(loaded, path, root, sources) else loaded
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
 	symbol = platform is Platform.IOS then "strict_main" else "main"
-	inlined = Order(BuildProfile.Inline(MissingNatives(types, path, root).Stubbed), paths.Length)
+	inlined = BuildProfile.Inline(Order(MissingNatives(types, path, root).Stubbed, paths.Length))
 	Phases.Report("Frontend done", started)
 	EmitModule(inlined, isProgram then "Run" else TestCodegen.Runner, counted, paths.Length, symbol, platform)
 TestFolder(path Text, root Text, sources Texts) List(TypeEntry)

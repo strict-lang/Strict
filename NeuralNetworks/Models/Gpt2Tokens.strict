@@ -1,9 +1,9 @@
 has tokens Texts
 has ids Dictionary(Text, Number)
 has ranks Dictionary(Number, Number)
-has isQwen Boolean = false
-has specials Dictionary(Text, Number) = Dictionary(Text, Number)
-has digits Number = 1
+has isQwen = false
+has specials = Dictionary(Text, Number)
+has digits = 1
 constant Printable = 33
 constant deleteOffset = 94
 constant softHyphenIndex = 67

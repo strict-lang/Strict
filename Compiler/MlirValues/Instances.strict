@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has creating Texts = List(Text)
+has creating Texts
 constant unfilled = InstructionEntry.Invoke(1, ("Strict/Character", "from", "Strict/Character"), List(Number), -1)
 constant Built = InstructionEntry.Invoke(1, ("Strict/Shape", "from", "Strict/Shape", "width"), 0, -1)
 constant Width = InstructionEntry(InstructionType.FieldLoad, "width", (2, 1, -1))

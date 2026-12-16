@@ -133,7 +133,11 @@ IsSelf(type Text) Boolean
 HasComputed(type Text) Boolean
 	Computed.HasComputed("Bag")
 	Owned.HasComputed("Bag") is false
-	for values.inference.types.MembersOf(type).names
+	members = values.inference.types.MembersOf(type).names
+	declaredFrom = values.inference.types.ParameterScope(type).TypeOf(Implicit.From)
+	if declaredFrom is not "" and declaredFrom is not Text.Combine(members, ",")
+		return false
+	for members
 		if NamedArguments(values).IsComputed(type, value)
 			return true
 	false
@@ -144,7 +148,8 @@ Start(type TypeEntry) MethodEntry
 IsReading(type Text, method Text) Boolean
 	bagged.IsReading("Bag", "Count")
 	bagged.IsReading("Plain", "Count") is false
-	values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
+	hasDefaults = ConstantCalls(values.inference).HasDefaults(type)
+	hasDefaults and values.inference.types.ParameterScope(type).TypeOf(method + " reads") is not ""
 IsDetached(node Node, block CodeBlock) Boolean
 	Held.IsDetached(plainly, CodeBlock.Empty.Declare("Plain", "Plain"))
 	Held.IsDetached(plainly, CodeBlock.Empty) is false

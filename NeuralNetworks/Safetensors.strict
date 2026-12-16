@@ -1,6 +1,6 @@
 has path Text
-has bits Number = 32
-has prefix Text = ""
+has bits = 32
+has prefix = ""
 constant Tiny = Safetensors("NeuralNetworks/tiny.safetensors")
 constant Halves = Safetensors("NeuralNetworks/tinyhalves.safetensors")
 constant Bytes = Safetensors("NeuralNetworks/tinyint8.safetensors")

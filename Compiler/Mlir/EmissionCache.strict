@@ -1,8 +1,8 @@
 mutable module EmitModule
 has functions List(EmitFunction)
 has recursive Texts
-mutable kept Texts = List(Text)
-mutable kernel Text = ""
+mutable kept Texts
+mutable kernel = ""
 constant Separator = "\n// strict emission "
 constant Counting = EmissionCache(EmitModule.Counters, EmitModule.Counters.Functions, List(Text))
 constant SafeCounter = EmitFunction(EmitModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))

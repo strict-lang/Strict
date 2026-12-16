@@ -1,5 +1,5 @@
 has model Generic
-has sampling Sampling = Sampling.Plain
+has sampling = Sampling.Plain
 Generate(prompt Numbers, count Number) Numbers slow
 	Generation(Gpt2.Tiny).Generate((1, 2), 4) is (3, 2, 2, 3)
 	Generation(Qwen3.Tiny).Generate((1, 2, 3), 6) is (2, 1, 0, 4, 4, 4)

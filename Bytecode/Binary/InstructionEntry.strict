@@ -1,8 +1,8 @@
 has kind Number
 has texts
 has payload Numbers
-has line Number = 0
-has Target Number = -1
+has line = 0
+has Target = -1
 constant ReturnLined = InstructionEntry(InstructionType.Return, List(Text), List(Number) + 3, 7)
 constant HolderFrom = InstructionEntry.Invoke(1, ("Strict/Holder", "from", "Strict/Holder", "counter"), 0, -1)
 Names(names EntryNames) EntryNames

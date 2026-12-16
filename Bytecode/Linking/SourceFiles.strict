@@ -1,6 +1,6 @@
 has root Text
-has projectFiles Texts = List(Text)
-has types TypeFolders = TypeFolders.None
+has projectFiles Texts
+has types = TypeFolders.None
 constant imaging = List(Text) + "./Compression/Deflate.strict"
 constant Plain = SourceFiles(".")
 constant Nothing = "-"

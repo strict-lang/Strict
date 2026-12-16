@@ -1,6 +1,6 @@
 has vocabularies Numbers
 has multipliers Numbers
-has eos Number = Eos
+has eos = Eos
 constant Eos = 248044
 constant Half = 4294967296
 constant limb = 65536

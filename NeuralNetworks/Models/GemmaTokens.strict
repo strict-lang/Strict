@@ -1,7 +1,7 @@
 has tokens Texts
 has ids Dictionary(Text, Number)
 has ranks Dictionary(Number, Number)
-has specials Dictionary(Text, Number) = Dictionary(Text, Number)
+has specials = Dictionary(Text, Number)
 constant Space = Text.Utf8((226, 150, 129))
 constant Hex = "0123456789ABCDEF"
 constant Pair = 192

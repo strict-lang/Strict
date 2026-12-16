@@ -3,8 +3,8 @@ has hiddenNorm Numbers
 has projection Layer
 has blocks List(Qwen3Block)
 has headNorm Numbers
-has hidden Numbers = List(Number)
-has head List(Numbers) = List(Numbers)
+has hidden Numbers
+has head List(Numbers)
 constant Model = Gguf("NeuralNetworks/tinyqwen35.gguf")
 constant Rows = Model.Rows("token_embd.weight")
 constant Pair = Rows(1) + Rows(2)

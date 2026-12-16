@@ -7,11 +7,11 @@ has norm Numbers
 has projection Layer
 has mlpNorm Numbers
 has experts Experts
-has window Numbers = List(Number)
-has memory Numbers = List(Number)
-has merged Numbers = List(Number)
-has sigmoidGate Boolean = false
-has rates Layer = Layer.None
+has window Numbers
+has memory Numbers
+has merged Numbers
+has sigmoidGate = false
+has rates = Layer.None
 constant Tiny = DeltaBlock.Loaded(Drafter.Model, "blk.0.", Layer.Zeros(16), Basis.None)
 constant Pulse = (1, 2) + Layer.Zeros(30)
 Loaded(model Gguf, prefix Text, zeros Numbers, basis Basis) DeltaBlock slow

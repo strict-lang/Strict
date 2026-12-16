@@ -1,8 +1,8 @@
 has linker Linker
 has entries List(TypeEntry)
 has signatures Texts
-has targeted List(Texts) = List(Texts)
-has used List(Texts) = List(Texts)
+has targeted List(Texts)
+has used List(Texts)
 constant Single = LinkRound(Linker.Sample, List(TypeEntry) + Linker.Go, List(Text))
 constant Twice = LinkRound(Linker.Sample, (Linker.Go, Linker.Go), List(Text) + "Strict/Logger:")
 constant Greeting = LinkRound(Linker.Hello, List(TypeEntry) + TypeEntry.HelloLogger, List(Text))

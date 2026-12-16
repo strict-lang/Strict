@@ -1,5 +1,5 @@
 has high Number
-has low Number = 0
+has low = 0
 constant Product = DoubleDouble(1000000012250000000, 30.625)
 constant Factor = DoubleDouble(1000000009, -0.25)
 +(other) DoubleDouble

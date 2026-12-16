@@ -4,8 +4,8 @@ has attention List(Qwen3Block)
 has feeding HyperStreams
 has experts MappedExperts
 has shared List(Layer)
-has streams Numbers = List(Number)
-has entered Numbers = List(Number)
+has streams Numbers
+has entered Numbers
 constant Flash = HyperStreams.Flash
 constant First = FlashLayer.Loaded(Flash, 0)
 constant Mixed = First.mixing.Mix(HyperStreams.Embedded)

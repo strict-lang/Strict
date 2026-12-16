@@ -2,8 +2,8 @@ has types KnownTypes
 has shape TypeShape
 has fullName Text
 has typeNames Texts
-has headerLines Dictionary(Text, Texts) = Dictionary(Text, Texts)
-has packages Dictionary(Text, Text) = Dictionary(Text, Text)
+has headerLines = Dictionary(Text, Texts)
+has packages = Dictionary(Text, Text)
 constant NoScope = Scope(("x", "z"), ("y", "w"))
 constant Greeter = TypeShape("has text", "Greet Text", "\t\"Hi \" + text", "Run", "\tGreeter(\"a\").Greet")
 constant NoScopes = (NoScope, NoScope)

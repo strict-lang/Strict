@@ -1,5 +1,5 @@
 has entries List(ZipEntry)
-has withChecksums Boolean = true
+has withChecksums = true
 constant dosDate = 20513
 constant Sample = ZipWriter((ZipEntry("a", (104, 105)), ZipEntry("b", (1, 2))))
 Bytes Numbers

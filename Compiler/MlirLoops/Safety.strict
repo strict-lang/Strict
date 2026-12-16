@@ -1,7 +1,7 @@
 has functions List(EmitFunction)
 has edges List(Numbers)
 mutable memory EmissionMemory = EmissionMemory.Empty
-mutable marked List(EmitFunction) = List(EmitFunction)
+mutable marked List(EmitFunction)
 constant Range = 4503599627370496
 constant Rows = (StepFacts.Doubling, EmitFunction(StepFacts.Doubling.types, StepFacts.Rows, StepFacts.Twice), StepFacts.Timing)
 constant Rowed = Safety(Rows, CallCycles(Rows, 1).Edges)

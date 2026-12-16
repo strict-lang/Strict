@@ -1,4 +1,4 @@
-has cached Dictionary(Text, Number) = Dictionary(Text, Number)
+has cached = Dictionary(Text, Number)
 constant EmptyPart = "obj/output/EmptyPart"
 constant stampDir = "obj/output/StampFolder"
 constant smellyFile = "obj/CheckAndTest/Smelly.strict"
@@ -169,7 +169,7 @@ Issues(files Texts, known List(Texts), inference TypeInference, isBase Boolean) 
 		reached = SureChecks(lines, known(2), typeName, inference).Issues + TestFiles(value, lines, known(0)).Issues
 		tested = TestChecks(lines, known(1), typeName).Issues + ComposedMembers(lines, typeName, inference).Issues
 		named = isBase then List(ValidationIssue) else LoopMethods(lines, typeName, inference).Issues
-		qualified = QualifiedTypes(lines, value, projectNames, packages).Issues
+		qualified = QualifiedTypes(lines, value, projectNames, packages).All(inference)
 		cased = ConstantRules(lines).CaseIssues(typeName, inference) + ConstantRules(lines).Product(value, typeName, known(5))
 		found + reached + tested + AccumulatedLoops(lines, typeName, inference).Issues + named + qualified + cased
 Counts(files Texts, found List(List(ValidationIssue)), reached Texts, inference TypeInference) Numbers slow

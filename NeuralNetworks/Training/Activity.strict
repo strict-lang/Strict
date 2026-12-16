@@ -1,5 +1,5 @@
 has model Gpt2
-has sums List(Numbers) = List(Numbers)
+has sums List(Numbers)
 has count = 0
 constant Rising = List(Numbers) + (1, 0, 0, 3)
 Measured(tokenizer Gpt2Tokens, texts Texts) Activity slow

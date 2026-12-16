@@ -1,7 +1,7 @@
 has executable Text
 has target Text
-has isFull Boolean = false
-has checkSiblings Boolean = true
+has isFull = false
+has checkSiblings = true
 constant Sample = Fixpoint("obj/output/Fixed/strict.exe", "obj/output/Fixed/strict.new.exe")
 constant Other = Fixpoint("obj/output/A.exe", "obj/output/A.new.exe")
 constant Shown = 3

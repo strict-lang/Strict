@@ -1,5 +1,5 @@
 has words Numbers
-has at Number = 0
+has at = 0
 Seeded(seed Number) Twister slow
 	Twister.Seeded(5489).Number is 3499211612
 	Twister.Seeded(5489).Next.Number is 581869302

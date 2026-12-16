@@ -1,6 +1,6 @@
 has random PseudoRandom
-has row Numbers = List(Number)
-has rows List(Numbers) = List(Numbers)
+has row Numbers
+has rows List(Numbers)
 Taken(width Number) Draw
 	Draw(PseudoRandom(1)).Taken(2).row.Length is 2
 	Draw(PseudoRandom(1)).Taken(2).Taken(2).row is not Draw(PseudoRandom(1)).Taken(2).row

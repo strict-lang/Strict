@@ -1,5 +1,5 @@
 has folder Text
-has target Text = RuleExceptions.FileName
+has target = RuleExceptions.FileName
 constant Sample = RuleBaseline("Examples/ProjectRule", "obj/output/Baseline.txt")
 Write slow
 	File(Sample.target).Delete is not Error and Sample.Write is not Error and File(Sample.target).Exists

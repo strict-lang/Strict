@@ -1,7 +1,7 @@
 has layers List(DeltaBlock)
-has entered Numbers = List(Number)
-has gates Numbers = List(Number)
-has inputs List(Numbers) = List(Numbers)
+has entered Numbers
+has gates Numbers
+has inputs List(Numbers)
 constant rewindableTokens = 16
 constant None = Hybrid(List(DeltaBlock))
 constant Tiny = Hybrid(List(DeltaBlock) + DeltaBlock.Tiny)

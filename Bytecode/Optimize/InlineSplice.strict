@@ -3,8 +3,8 @@ has call InstructionEntry
 has base Number
 has member Text
 has kept Texts
-has fields Texts = List(Text)
-has scratch Number = -1
+has fields Texts
+has scratch = -1
 constant Sample = InlineSplice(Inliner.First, Inliner.Calling.instructions(1), 2, "elements", List(Text))
 constant Jumps = (InstructionType.JumpToIdIfFalse, InstructionType.JumpToIdIfTrue, InstructionType.JumpEnd)
 constant Squaring = InlineSplice(StructLanes.Squared, StructLanes.Calling(4), 5, "", List(Text), ("real", "imaginary"), 18)

@@ -1,7 +1,7 @@
 has types TypeCodegen
-has isQuiet Boolean = false
-has selection Text = ""
-has kept List(MethodEntry) = List(MethodEntry)
+has isQuiet = false
+has selection = ""
+has kept List(MethodEntry)
 constant Everything = "**"
 constant Unmarked = "*unit"
 constant Fast = "*fast"

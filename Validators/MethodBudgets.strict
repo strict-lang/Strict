@@ -1,6 +1,6 @@
 has lines Texts
-has scale Number = 1
-has typeName Text = ""
+has scale = 1
+has typeName = ""
 constant maxTests = 10
 constant maxLets = 10
 constant maxProduction = 10

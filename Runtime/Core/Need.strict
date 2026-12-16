@@ -1,11 +1,11 @@
-has job Text = ""
-has label Text = ""
-has minimumRam Number = 0
-has idealRam Number = 0
-has minimumVram Number = 0
-has idealVram Number = 0
-has threads Number = 0
-has mode Text = "wait"
+has job = ""
+has label = ""
+has minimumRam = 0
+has idealRam = 0
+has minimumVram = 0
+has idealVram = 0
+has threads = 0
+has mode = "wait"
 constant Tiny = Need(minimumRam = 32, minimumVram = 8)
 constant Small = Need(minimumRam = 4, minimumVram = 2)
 Ram Number

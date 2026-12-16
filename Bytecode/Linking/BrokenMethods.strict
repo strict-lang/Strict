@@ -1,9 +1,9 @@
 has compiler FileCompiler
 has path Text
-has root Text = "."
-has already Texts = List(Text)
-has chosen Texts = List(Text)
-has stamped Dictionary(Text, Number) = Dictionary(Text, Number)
+has root = "."
+has already Texts
+has chosen Texts
+has stamped = Dictionary(Text, Number)
 constant Prefix = "SkippedStub"
 constant lineTag = ":line "
 constant maxRounds = 8

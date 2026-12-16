@@ -1,5 +1,5 @@
 has names Texts
-has line Number = 0
+has line = 0
 constant Grid = CountedIterators(("y", "x"))
 constant Eights = (Node(NodeKind.Number, "8"), Node(NodeKind.Number, "8"))
 constant Cubed = (Node(NodeKind.Number, "2"), Node(NodeKind.Number, "3"), Node(NodeKind.Number, "4"))

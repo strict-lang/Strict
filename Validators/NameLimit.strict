@@ -1,5 +1,5 @@
 has lines Texts
-has typeName Text = ""
+has typeName = ""
 constant Rule = "NameMustHaveTwoToFiftyCharacters"
 constant Most = 50
 constant Axes = ("x", "y", "z", "X", "Y", "Z", "W")

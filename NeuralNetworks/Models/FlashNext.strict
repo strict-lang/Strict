@@ -7,8 +7,8 @@ has head HyperStreams
 has outputs List(Numbers)
 has rope Qwen3
 has history List(Numbers)
-has tokens Numbers = List(Number)
-has streams Numbers = List(Number)
+has tokens Numbers
+has streams Numbers
 constant Tiny = FlashNext.Loaded("NeuralNetworks/tinyqwen4exp.gguf", 32)
 constant Rewound = Tiny.Steps((1, 2, 3), 0).Truncated(Tiny, (1, 2))
 constant generalArchitecture = "general.architecture"

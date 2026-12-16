@@ -1,18 +1,18 @@
-has root Text = ""
-has folder Text = ""
-has files Texts = List(Text)
-has generics Texts = List(Text)
+has root = ""
+has folder = ""
+has files Texts
+has generics Texts
 has inference TypeInference = ResolveCheck.Counting
-has known Dictionary(Text, TypeEntry) = Dictionary(Text, TypeEntry)
-has rawTypes List(TypeEntry) = List(TypeEntry)
-has resolvedTypes List(TypeEntry) = List(TypeEntry)
-has signatures Texts = List(Text)
-has targets Texts = List(Text)
-has typeNames Texts = List(Text)
+has known = Dictionary(Text, TypeEntry)
+has rawTypes List(TypeEntry)
+has resolvedTypes List(TypeEntry)
+has signatures Texts
+has targets Texts
+has typeNames Texts
 has machine Machine = Machine.Hello.Prepared
-has code Number = 0
-has fullNames Texts = List(Text)
-has stamps Numbers = List(Number)
+has code = 0
+has fullNames Texts
+has stamps Numbers
 constant Empty = ScriptCache
 constant columned = ("has count Number", "Double Number", "\tColumns(2).Double is 4", "\tcount * 2")
 constant Doubled = ("Run Number", "\tColumns(3).Double")

@@ -1,8 +1,8 @@
 has types List(TypeEntry)
-has lists Texts = List(Text)
-has fixed Texts = List(Text)
-has skips LaneSkips = LaneSkips.None
-has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has lists Texts
+has fixed Texts
+has skips = LaneSkips.None
+has typeMap = Dictionary(Text, Number)
 constant Sample = LaneFlow((StructLanes.Caller, StructLanes.Pair))
 constant Kept = InstructionEntry.Named(InstructionType.StoreRegisterToVariable, 2, "pair")
 constant Reloaded = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 5, "pair")

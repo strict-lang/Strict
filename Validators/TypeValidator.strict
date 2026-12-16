@@ -1,6 +1,6 @@
 has shape TypeShape
 has mutations Texts
-has typeName Text = ""
+has typeName = ""
 constant reservedNames = ("value", "iterator", "elements", "generic")
 constant Hint = ", capitalize it when other types use it"
 constant Replacing = TypeValidator(TypeShape("has a Number", "has b Number", "Changed(x Number) C", "\tC(1, 2).Changed(3).a is 3", "\tC(value, a = x)"), ("Add", "Remove"), "C")

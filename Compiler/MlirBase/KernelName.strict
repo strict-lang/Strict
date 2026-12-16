@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has Format Number = -1
+has Format = -1
 constant Fixed = "%count: i64, %result: !llvm.ptr, %failed: !llvm.ptr, %source: !llvm.ptr, %columns: i64, %bits: i64"
 Name Text
 	KernelName(StepFacts.Doubling, 2).Name is "Rows_Doubled_1_gpu2"

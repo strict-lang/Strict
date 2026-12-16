@@ -1,6 +1,6 @@
 has functions List(EmitFunction)
 has recursive Texts
-has recursed Dictionary(Text, Boolean) = Dictionary(Text, Boolean)
+has recursed = Dictionary(Text, Boolean)
 Emit(function EmitFunction) Text
 	Emission(EmitModule.NoFunctions, List(Text)).Emit(KernelSamples.Row).IndexOf("alwaysinline") > 0
 	isRec = recursed.Length > 0 then function.Symbol is in recursed else function.Symbol is in recursive

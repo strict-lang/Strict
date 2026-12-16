@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has Format Number = -1
+has Format = -1
 constant Doubling = DeviceEmit(StepFacts.Doubling, 2)
 constant Twice = DeviceEmit(StepFacts.Twicing, 0)
 constant Layering = DeviceEmit(GpuLayerSamples.Layering, 2)

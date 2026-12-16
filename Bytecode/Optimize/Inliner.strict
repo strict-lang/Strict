@@ -1,6 +1,6 @@
 has types List(TypeEntry)
-has isSplitting Boolean = false
-has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has isSplitting = false
+has typeMap = Dictionary(Text, Number)
 constant MadeError = InstructionEntry.Invoke(0, ("Strict/Error", "from", "Strict/Error"), List(Number), -1)
 constant AnyError = InstructionEntry.LoadAnyError(0)
 constant readTested = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, ErrorCodegen.Tested)

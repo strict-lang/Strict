@@ -1,5 +1,5 @@
 has qwen Boolean
-has digits Number = 1
+has digits = 1
 constant gpt = TokenSplitter(false)
 constant Qwen = TokenSplitter(true)
 constant llama = TokenSplitter(true, 3)

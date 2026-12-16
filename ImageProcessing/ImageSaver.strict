@@ -1,26 +1,19 @@
 has path Text
-constant Corner = Image(Size(2, 2), (ColorValue(0, 0, 0), ColorValue(0, 0, 0), ColorValue(0, 0, 0), ColorValue(1, 1, 1)))
-constant Saved = "obj/output/ImageSaverCorner.png"
+constant corner = Image.FromValues(Size(2, 2), (ColorValue(0, 0, 0), ColorValue(0, 0, 0), ColorValue(0, 0, 0), ColorValue(1, 1, 1)))
+constant saved = "obj/output/ImageSaverCorner.png"
+constant savedPpm = "obj/output/ImageSaverCorner.ppm"
 constant striped = "obj/output/ImageSaverStriped.png"
 Save(image Image) slow
 	Directory.Create("obj/output") is not Error
-	ImageSaver(Saved).Save(Corner) is not Error
-	Loader(Saved).Loaded.Colors is Corner.Colors
-	ImageSaver(striped).Save(Image(Size(4, 64), ImageSaver("").Ramp(256))) is not Error
-	Loader(striped).Loaded.Colors is ImageSaver("").Ramp(256)
-	ImageCodec.SavePng(path, Flat(image), image.Width)
+	ImageSaver(saved).Save(corner) is not Error
+	Image.Load(saved).pixels is corner.pixels
+	ImageSaver(savedPpm).Save(corner) is not Error
+	Image.Load(savedPpm).pixels is corner.pixels
+	ImageSaver(striped).Save(Image.FromValues(Size(4, 64), ImageSaver("").Ramp(256))) is not Error
+	Loader(striped).Loaded.Values is ImageSaver("").Ramp(256)
+	image.Save(path)
 Ramp(count Number) List(ColorValue)
 	ImageSaver("").Ramp(2)(1) is ColorValue(1 / Byte.Max, (Byte.Max - 1) / Byte.Max, 1 / Byte.Max)
 	for count
 		shade = index % Byte.Values
 		ColorValue(shade / Byte.Max, (Byte.Max - shade) / Byte.Max, (index * index % Byte.Values) / Byte.Max)
-Flat(image Image) Numbers
-	ImageSaver("").Flat(Image.Blank(Size(1, 1))) is (0, 0, 0, 1)
-	ImageSaver("").Flat(Image(Size(1, 1), List(ColorValue) + ColorValue(0.2, 0.4, 0.6, 0.8))) is (0.2, 0.4, 0.6, 0.8)
-	for image.Colors.Length * 4
-		Channel(image.Colors((index / 4).Floor), index % 4)
-Channel(color ColorValue, channel Number) Number
-	ImageSaver("").Channel(ColorValue(1, 0.5, 0), 1) is 0.5
-	ImageSaver("").Channel(ColorValue(0.2, 0.4, 0.6, 0.8), 3) is 0.8
-	rgb = channel is 0 then color.Red else channel is 1 then color.Green else color.Blue
-	channel is 3 then color.Alpha else rgb

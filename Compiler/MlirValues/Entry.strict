@@ -1,6 +1,6 @@
 has entry EmitFunction
-has others List(EmitFunction) = List(EmitFunction)
-has symbol Text = "main"
+has others List(EmitFunction)
+has symbol = "main"
 constant Counted = Entry(EmitFunction.CountingRun)
 constant Frames = MemberEntry("frames", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
 constant Mixed = Entry(

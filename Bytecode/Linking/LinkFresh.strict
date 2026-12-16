@@ -1,10 +1,10 @@
 has round LinkRound
 has earliest Dictionary(Text, Number)
-has covered Dictionary(Text, Texts) = Dictionary(Text, Texts)
+has covered = Dictionary(Text, Texts)
 constant Nothing = Dictionary(Text, TypeEntry)
 constant Unknown = BinaryLinks.Unknown
 constant Unplaced = Dictionary(Text, Number)
-constant ExpandLimit = 500
+constant ExpandLimit = 5000
 constant Earliest = Dictionary(("Strict/Logger", 0))
 constant Logging = List(Text) + "Strict/Logger:"
 constant Single = LinkFresh(LinkRound.Single, Unplaced)
@@ -29,8 +29,7 @@ Entry(signature Text, positions Dictionary(Text, Number), compiled Dictionary(Te
 		return Fresh(signature, compiled(signature))
 	found = round.linker.Known(known)
 	names = Signature(signature).Names
-	keep = known is signature or round.entries.Length >= ExpandLimit
-	methods = keep then found.methods else BinaryLinks.User.Pick(found, names)
+	methods = known is signature then found.methods else BinaryLinks.User.Pick(found, names)
 	TypeEntry(round.linker.main.Local(Signature(signature).Type), found.members, methods)
 Precompile(signed Texts, positions Dictionary(Text, Number), fresh = List(Text)) Dictionary(Text, TypeEntry) slow
 	Single.Precompile(Logging, Unplaced)("Strict/Logger:").Name is "Strict/Logger"

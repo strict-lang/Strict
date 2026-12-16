@@ -1,5 +1,5 @@
 has lines Texts
-has typeName Text = ""
+has typeName = ""
 constant Rule = "BooleanMethodMustBeAnAssertion"
 constant Hint = ", a Boolean method reads as an assertion: start its name with Is, Are, Has, Can or Should"
 constant Starts = ("Is", "Are", "Has", "Can", "Should")

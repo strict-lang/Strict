@@ -1,5 +1,5 @@
 has path Text
-has isWhole Boolean = false
+has isWhole = false
 constant Steps = 100000
 constant Version = 30
 constant maxRuns = 26

@@ -1,7 +1,7 @@
 has locals Dictionary(Text, Text)
 has folders Dictionary(Text, Text)
 has internals = Dictionary(Text, Text)
-has others Texts = List(Text)
+has others Texts
 constant None = TypeFolders(Dictionary(Text, Text), Dictionary(Text, Text))
 constant Clashing = TypeFolders(Dictionary(("Vector2", "./Math")), Dictionary(("Profile", "./Math")), Dictionary(("Profile", "./Runtime"), ("Coordinator", "./Runtime")))
 constant Single = Dictionary(("A", "."))

@@ -1,5 +1,5 @@
 has types List(TypeEntry)
-has known Dictionary(Text, Number) = unindexed
+has known = unindexed
 constant Key = " trait "
 constant unindexed = Dictionary(Text, Number)
 constant Checking = MethodEntry("IsChecked", List(MemberEntry), "Strict/Boolean", List(InstructionEntry))

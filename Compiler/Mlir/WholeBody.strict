@@ -1,6 +1,6 @@
 has function EmitFunction
-has callers List(EmitFunction) = List(EmitFunction)
-has row Number = -1
+has callers List(EmitFunction)
+has row = -1
 constant Inlined = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"alwaysinline\"]} {"
 constant rowHeader = "_row1(%failed: !llvm.ptr, %p0: !llvm.ptr, %p1: i64, %rx: i64, %ry: i64, %rw: i64)"
 constant Row = WholeBody(KernelSamples.Row)

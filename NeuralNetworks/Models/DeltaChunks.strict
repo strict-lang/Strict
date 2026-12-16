@@ -5,11 +5,11 @@ has chunk Number
 has tokens Number
 has keyed Numbers
 has decayed Numbers
-has memory Numbers = List(Number)
-has logs Numbers = List(Number)
-has attended Numbers = List(Number)
-has corrected Numbers = List(Number)
-has reads Numbers = List(Number)
+has memory Numbers
+has logs Numbers
+has attended Numbers
+has corrected Numbers
+has reads Numbers
 constant Probe = DeltaChunks(
 	2,
 	1,

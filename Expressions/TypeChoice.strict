@@ -1,5 +1,5 @@
 has lines Texts
-has base Texts = List(Text)
+has base Texts
 constant Project = ("./LogoApp/Scene.strict", "./WebWars/Scene.strict", "./WebWars/Unit.strict")
 constant Scenes = ("./LogoApp/Scene.strict", "./WebWars/Scene.strict")
 constant Both = TypeChoice(("has logo LogoApp/Scene", "has web WebWars/Scene", "Loaded Number", "\tweb.Units.Length"))

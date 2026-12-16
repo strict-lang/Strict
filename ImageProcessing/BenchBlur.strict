@@ -1,26 +1,31 @@
-constant Source = "ImageProcessing/Compare/Landscape.ppm"
-constant Target = Source.Replace(".ppm", ".strict.ppm")
-constant Radius = 4
-constant Square = Bitmap(Size(2, 2), (Color(1, 1, 1), Color(2, 2, 2), Color(3, 3, 3), Color(4, 4, 4)), true)
+constant source = "ImageProcessing/Compare/Landscape.ppm"
+constant target = source.Replace(".ppm", ".strict.ppm")
+constant radius = 4
+constant square = Image.FromColors(Size(2, 2), (Color(1, 1, 1), Color(2, 2, 2), Color(3, 3, 3), Color(4, 4, 4)))
 Run
-	bitmap = Ppm.Load(Source)
-	if bitmap is Error
-		logger.Log("Missing " + Source + ", see ImageProcessing/README.md")
+	image = Image.Load(source)
+	if image is Error
+		logger.Log("Missing " + source + ", see ImageProcessing/README.md")
 	else
-		warmup = Blur(bitmap)
-		started = Process.Elapsed
-		blurred = Blur(bitmap)
-		milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
-		difference = warmup is blurred then "" else ", the first call differs"
-		Ppm.Save(Bitmap(bitmap.Size, blurred, bitmap.IsOpaque), Target)
-		logger.Log("Blurred " + bitmap.Width + "x" + bitmap.Height + " in " + milliseconds + " ms" + difference)
-Blur(bitmap Bitmap) Colors
-	BenchBlur.Blur(Bitmap.Tiny)(0) is Color(4, 4, 4)
-	for bitmap.Colors
-		Neighbors(bitmap, index).Average
-Neighbors(bitmap Bitmap, pixel Number) Colors
-	BenchBlur.Neighbors(Bitmap.Tiny, 0).Length is 9
-	BenchBlur.Neighbors(Square, 3) is Square.Colors
-	for y, x in Range(-Radius, Radius + 1), Range(-Radius, Radius + 1)
-		if bitmap.IsInside(pixel, x, y)
-			bitmap.Colors(pixel + x + y * bitmap.Width)
+		logger.Log(SaveBlurred(image))
+SaveBlurred(image Image, outputPath = target) Text slow
+	Directory.Create("obj/output") is not Error
+	BenchBlur.SaveBlurred(square, "obj/output/Blurred.ppm").StartsWith("Blurred 2x2 in ")
+	colors = image.Colors
+	warmup = Blur(image, colors)
+	started = Process.Elapsed
+	blurred = Blur(image, colors)
+	milliseconds = ((Process.Elapsed - started) * 1000).Round(1)
+	difference = warmup is blurred then "" else ", the first call differs"
+	Image.FromColors(image.Size, blurred).Save(outputPath)
+	"Blurred " + image.Width + "x" + image.Height + " in " + milliseconds + " ms" + difference
+Blur(image Image, colors Colors) Colors
+	BenchBlur.Blur(Image.Tiny, Image.Tiny.Colors)(0) is Color(4, 4, 4)
+	for colors
+		Neighbors(image, colors, index).Average
+Neighbors(image Image, colors Colors, pixel Number) Colors
+	BenchBlur.Neighbors(Image.Tiny, Image.Tiny.Colors, 0).Length is 9
+	BenchBlur.Neighbors(square, square.Colors, 3) is square.Colors
+	for y, x in Range(-radius, radius + 1), Range(-radius, radius + 1)
+		if image.IsInside(pixel, x, y)
+			colors(pixel + x + y * image.Width)

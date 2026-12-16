@@ -1,6 +1,6 @@
 has types List(TypeEntry)
 has base = 0
-has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has typeMap = Dictionary(Text, Number)
 constant Offset = MemberEntry("offset", "Strict/Pair", List(InstructionEntry), false, 32)
 constant Counted = MemberEntry("count", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 7)), false)
 constant offsetReal = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "offset"), InstructionEntry(InstructionType.FieldLoad, ("real", "Pair"), (1, 0, -1, -2)), InstructionEntry.Return(1))

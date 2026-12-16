@@ -1,0 +1,58 @@
+constant bases = ("Number", "Text", "Byte", "Boolean", "Character", "Range")
+constant skipped = ("/", "=", Keyword.With)
+constant listPrefix = "List("
+constant lengthText = "Length"
+constant genericText = "generic"
+constant orText = " or "
+constant withText = " with "
+Of(line Text, knownNames Texts = List(Text)) Text
+	ListDefault.Of("has money Numbers") is "List(Number)"
+	ListDefault.Of("mutable items List(Entry)") is "List(Entry)"
+	ListDefault.Of("has colors Colors", ("Color", "KnownTypes")) is "List(Color)"
+	ListDefault.Of("has types KnownTypes", ("Color", "KnownTypes")) is ""
+	ListDefault.Of("has elements Generics") is "" and ListDefault.Of("has characters") is ""
+	ListDefault.Of("has values Numbers with Length is 16") is ""
+	ListDefault.Of("has weights Numbers with value.Bits is 32") is "List(Number)"
+	if (line.StartsWith("has ") or line.StartsWith("mutable ")) is false or line.IndexOf(" = ") >= 0
+		return ""
+	withStart = line.IndexOf(withText)
+	if withStart > 0 and line.Substring(withStart).IndexOf(lengthText) >= 0
+		return ""
+	TypeDefault(DeclaredTypeText(line, withStart), knownNames)
+DeclaredTypeText(line Text, withStart Number) Text
+	ListDefault.DeclaredTypeText("has money Numbers", -1) is "Numbers"
+	ListDefault.DeclaredTypeText("has weights Numbers with value.Bits is 32", 20) is "Numbers"
+	ListDefault.DeclaredTypeText("has characters", -1) is ""
+	head = withStart > 0 then line.Substring(0, withStart) else line
+	tokens = Tokenizer(head).Tokens
+	if tokens.Length < 3 or tokens(2) is in skipped
+		return ""
+	prefix = tokens(0) + " " + tokens(1) + " "
+	head.StartsWith(prefix) then head.Substring(prefix.Length).Trim else ""
+TypeDefault(typeText Text, knownNames Texts) Text
+	ListDefault.TypeDefault("List(Numbers)", List(Text)) is "List(Numbers)"
+	ListDefault.TypeDefault("List(Generic)", List(Text)) is ""
+	ListDefault.TypeDefault("List(Number or Text)", List(Text)) is ""
+	if typeText is "" or typeText.IndexOf(TypeName.Generic) >= 0 or typeText.IndexOf(genericText) >= 0
+		return ""
+	if typeText.StartsWith(listPrefix) and typeText.EndsWith(")")
+		return typeText.IndexOf(orText) >= 0 then "" else typeText
+	PluralDefault(typeText, knownNames)
+PluralDefault(typeText Text, knownNames Texts) Text
+	ListDefault.PluralDefault("Numbers", List(Text)) is "List(Number)"
+	ListDefault.PluralDefault("Dictionary(Text, Texts)", List(Text)) is ""
+	ListDefault.PluralDefault("Package/Nodes", List(Text) + "Node") is "List(Package/Node)"
+	if typeText.Length < 2 or typeText.EndsWith("s") is false or typeText.IndexOf("(") >= 0 or typeText.IndexOf(" ") >= 0
+		return ""
+	shortType = typeText.Split("/").Last
+	singular = typeText.Substring(0, typeText.Length - 1)
+	shortSingular = shortType.Substring(0, shortType.Length - 1)
+	isKnownElement = shortSingular is in bases or HasKnown(singular, shortSingular, knownNames)
+	HasKnown(typeText, shortType, knownNames) is false and isKnownElement then listPrefix + singular + ")" else ""
+HasKnown(full Text, short Text, knownNames Texts) Boolean
+	ListDefault.HasKnown("Limits", "Limits", List(Text) + "Validators/Limits")
+	ListDefault.HasKnown("Nodes", "Nodes", List(Text) + "Node") is false
+	for knownNames
+		if value is full or value is short or value.EndsWith("/" + short)
+			return true
+	false

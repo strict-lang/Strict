@@ -1,8 +1,8 @@
 has mutants Mutants
-has types List(TypeEntry) = List(TypeEntry)
-has ready List(TypeEntry) = List(TypeEntry)
-has methods List(MethodEntry) = List(MethodEntry)
-has budgets Numbers = List(Number)
+has types List(TypeEntry)
+has ready List(TypeEntry)
+has methods List(MethodEntry)
+has budgets Numbers
 constant Sample = MutantRound(Mutants.Sample)
 constant Placed = Resolver(Mutants.Doubled).Resolved
 constant Broken = MethodEntry(Mutants.Twice, Name = TestCodegen.Runner, instructions = Invocation.Failing.methods.First.instructions)

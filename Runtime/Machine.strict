@@ -1,13 +1,13 @@
 has types List(TypeEntry)
-has prototypes ConstantCache = ConstantCache(List(VmValue))
-has folder Text = ""
+has prototypes = ConstantCache(List(VmValue))
+has folder = ""
 has isTracing = false
-has sources Dictionary(Text, Text) = Dictionary(Text, Text)
-has deadline Number = 0
+has sources = Dictionary(Text, Text)
+has deadline = 0
 has isQuiet = false
 has isSampling = false
-has places Dictionary(Text, Number) = Dictionary(Text, Number)
-has quietUntil Number = 0
+has places = Dictionary(Text, Number)
+has quietUntil = 0
 constant Unset = Accessor.Unset
 constant Hello = Machine(List(TypeEntry) + TypeEntry.HelloLogger)
 constant TwiceMethod = MethodEntry("Twice", List(MemberEntry), "Strict/Number", (InstructionEntry.LoadNumber(0, 21), InstructionEntry.Binary(InstructionType.Add, (0, 0, 1)), InstructionEntry.Return(1)))

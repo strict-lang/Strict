@@ -5,9 +5,9 @@ has postMlpNorm Numbers
 has feedForward Experts
 has convolution ShortConvolution = unmixed
 has attention Qwen3Block = unattended
-has gates Layer = Layer.None
-has window Number = 0
-has output Numbers = List(Number)
+has gates = Layer.None
+has window = 0
+has output Numbers
 constant Epsilon = 0.00001
 constant unmixed = ShortConvolution(Layer.None, List(Number), Layer.None, 1)
 constant feeding = Experts.Dense(Layer(((1, 0), (0, 1)), Layer.Unbiased), Layer(((1), (1)), Layer.Unbiased))

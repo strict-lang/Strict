@@ -1,8 +1,8 @@
 has types List(TypeEntry)
 has entryName Text
-has countedFiles Texts = List(Text)
+has countedFiles Texts
 has entries = 1
-has entrySymbol Text = "main"
+has entrySymbol = "main"
 has platform = -1
 has Cached = ""
 mutable memory EmissionMemory = EmissionMemory.Empty

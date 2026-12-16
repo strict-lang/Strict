@@ -1,4 +1,8 @@
+constant Rule = "RedundantTypeSpecification"
 constant equals = " = "
+constant writeText = ", write "
+constant keywords = ("mutable", "constant", "let")
+constant skipped = ("if", "else", "for", "return", "has")
 IsUnspaced(line Text) Boolean
 	IsUnspaced("constant Value =\" a\"")
 	IsUnspaced("constant Value = \" a\"") is false
@@ -6,3 +10,36 @@ IsUnspaced(line Text) Boolean
 	IsUnspaced("constant Looked =Parsed(\"a = 5\")")
 	tokens = Tokenizer(line).Tokens
 	line.Split(equals).Length - Text.Combine(tokens, "").Split(equals).Length < tokens.Count("=")
+RedundantLocal(line Text) Text
+	Declaration.RedundantLocal("mutable spent Number = 0") is Rule + ": mutable spent Number = 0, write mutable spent = 0"
+	Declaration.RedundantLocal("constant rush Boolean = false").EndsWith(", write constant rush = false")
+	Declaration.RedundantLocal("let count Number = 1").EndsWith(", write count = 1")
+	Declaration.RedundantLocal("spent Number = 0").EndsWith(", write spent = 0")
+	Declaration.RedundantLocal("spent = 0") is "" and Declaration.RedundantLocal("a + b = 1") is ""
+	equalAt = line.IndexOf(equals)
+	if equalAt < 0
+		return ""
+	before = Tokenizer(line.Substring(0, equalAt)).Tokens
+	if before.Length < 2 or before.First is in skipped
+		return ""
+	hasKeyword = before.First is in keywords
+	nameAt = hasKeyword then 1 else 0
+	if before.Length <= nameAt + 1 or IsLocalName(before(nameAt)) is false or IsTypeTokens(before, nameAt + 1) is false
+		return ""
+	prefix = hasKeyword and before.First is not "let" then before.First + " " + before(1) else before(nameAt)
+	Rule + ": " + line + writeText + prefix + line.Substring(equalAt)
+IsLocalName(token Text) Boolean
+	Declaration.IsLocalName("spent") and Declaration.IsLocalName("Spent") is false
+	Declaration.IsLocalName("1") is false
+	token.Length > 0 and token(0).Lower is token(0) and token(0).Upper is not token(0)
+IsTypeTokens(tokens Texts, start Number) Boolean
+	Declaration.IsTypeTokens(("mutable", "map", "Dictionary", "(", "Text", ",", "Number", ")"), 2)
+	Declaration.IsTypeTokens(("a", "+", "b"), 1) is false
+	first = tokens(start)
+	if first.Length is 0 or first(0).Upper is not first(0) or first(0).Lower is first(0)
+		return false
+	for Range(start, tokens.Length)
+		token = tokens(value)
+		if token is not in ("(", ")", ",", "/") and Parser(tokens).Leaf(token).Kind is not NodeKind.Identifier
+			return false
+	true

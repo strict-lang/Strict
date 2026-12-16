@@ -2,8 +2,8 @@ has Name Text
 has typeName Text
 has initial List(InstructionEntry)
 has IsConstant Boolean
-has Bits Number = 0
-has Count Number = 0
+has Bits = 0
+has Count = 0
 constant SevenMember = MemberEntry("a", "b", InstructionEntry(InstructionType.Set, List(Text), (1, 7, 0)), true)
 constant LoggerMember = MemberEntry("logger", "Strict/Logger", List(InstructionEntry), false)
 constant RealtimeMember = MemberEntry("Realtime", "Strict/Realtime", List(InstructionEntry), false)

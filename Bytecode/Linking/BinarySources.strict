@@ -1,7 +1,7 @@
 has sources Texts
-has stamps Numbers = List(Number)
-has hash Number = 0
-has times Numbers = List(Number)
+has stamps Numbers
+has hash = 0
+has times Numbers
 constant Listing = TypeEntry("Strict/List(Number)", List(MemberEntry), List(MethodEntry))
 constant Mixed = BinarySources(("./Examples/A.strict", "./Examples/data.csv", "./Examples/List.strict"), (1, 2, 3))
 constant timeWrap = 8589934592

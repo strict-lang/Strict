@@ -1,4 +1,4 @@
-has numbers Numbers = List(Number)
+has numbers Numbers
 constant Epsilon = 0.000001
 Scales(input Numbers, size Number, epsilon Number) Float32s
 	RmsNorm.Scales((3, 4, 0, 1), 2, Epsilon)(1).IsNearlyEqual(1.41421215)

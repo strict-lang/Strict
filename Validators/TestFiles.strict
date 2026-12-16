@@ -1,6 +1,6 @@
 has path Text
 has lines Texts
-has reaching Texts = List(Text)
+has reaching Texts
 constant Saving = TestFiles("Demo/Arena.strict", ("Count Number", "	ArenaProfile.Empty.Saved is not Error", "	1"), List(Text) + "ArenaProfile.Saved")
 constant regexed = TestFiles("Demo/Part.strict", ("constant Letter = Part(1)", "Count Number", "	Letter.Saved(2).First is 2", "	1"), List(Text) + "Arena.Saved")
 constant Listing = TestFiles("Demo/Replays.strict", ("constant Loaded = Replays(Directory.Files(\"Replays\", \"*.replay\"))", "Count Number", "	Count is 1", "	1"))

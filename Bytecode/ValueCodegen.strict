@@ -1,7 +1,7 @@
 has inference TypeInference
 has methods Scope
 has target CallTarget
-has isOptimizing Boolean = true
+has isOptimizing = true
 constant NoNode = Node(NodeKind.Identifier, "x")
 constant NewGreeter = Node(NodeKind.Call, "Greeter")
 constant Boxing = ValueCodegen(TypeInference(CallTarget.Sizes, CallTarget.NoScopes), MethodCodegen.NoScope, CallTarget.Boxed)

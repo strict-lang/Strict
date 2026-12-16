@@ -1,4 +1,4 @@
-has selection Text = ""
+has selection = ""
 constant Lines = ("$Sample A.Run line 2", "x", "$Sample A.Run line 2", "$Sample A.Go line 5")
 constant Shown = 20
 constant Padding = 1000000

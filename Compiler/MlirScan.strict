@@ -1,7 +1,7 @@
 has split MlirSplit
-has starts Numbers = List(Number)
-has ends Numbers = List(Number)
-has shared Texts = List(Text)
+has starts Numbers
+has ends Numbers
+has shared Texts
 constant Sample = MlirScan(MlirSplit.Sample).Run
 constant funcFunc = "  func.func "
 constant llvmFunc = "  llvm.func "

@@ -2,4 +2,4 @@ Run
 	constant width = 1280 / 4
 	constant height = 720 / 4
 	image = AdjustBrightness(AdjustBrightness.Increase).Process(Image.Blank(Size(width, height)))
-	logger.Log("Brightness adjustment successful: " + image.Colors(width / 2, height / 2))
+	logger.Log("Brightness adjustment successful: " + image.ValueAt(image.Center))

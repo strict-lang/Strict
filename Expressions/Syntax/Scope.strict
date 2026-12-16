@@ -1,8 +1,8 @@
 has names Texts
 has types Texts
-has positions Dictionary(Text, Number) = Dictionary(Text, Number)
-has indexed Number = 0
-has owner Text = ""
+has positions = Dictionary(Text, Number)
+has indexed = 0
+has owner = ""
 With(name Text, type Text) Scope
 	Scope(("a", "b"), ("A", "B")).With("c", "C").TypeOf("c") is "C"
 	Scope(names + name, types + type, positions, indexed, owner)

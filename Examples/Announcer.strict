@@ -1,5 +1,5 @@
 has queue Texts
-has spoken Text = ""
+has spoken = ""
 constant pair = Announcer(("a", "b"))
 Advance Announcer
 	pair.Advance.spoken is "a"

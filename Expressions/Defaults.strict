@@ -14,18 +14,20 @@ constant Widths = Defaults(List(Text) + "has width Number with value > 0")
 constant Empty = Defaults(List(Text))
 constant equals = " = "
 constant constantText = "constant "
-Add(scope Scope) Scope
+Add(scope Scope, knownNames Texts = List(Text)) Scope
 	Defaults(("has a Number", "has b Number = 0", "constant C = 3")).Add(KnownTypes.NoMembers).names is ("b default")
 	Defaults(List(Text) + "mutable count = 2 with value > 0").Add(KnownTypes.NoMembers).TypeOf("count default") is "2"
 	Defaults(List(Text) + "has label = \"a with b\"").Add(KnownTypes.NoMembers).TypeOf("label default") is "\"a with b\""
+	Defaults(List(Text) + "has money Numbers").Add(KnownTypes.NoMembers).TypeOf("money default") is "List(Number)"
 	mutable names = List(Mutable(Text))
 	mutable values = List(Mutable(Text))
 	for lines
+		listed = ListDefault.Of(value, knownNames)
 		start = value.IndexOf(equals)
-		if (value.StartsWith("has ") or value.StartsWith("mutable ")) and start > 0
+		if (value.StartsWith("has ") or value.StartsWith("mutable ")) and (start > 0 or listed is not "")
 			end = Constraint.WithStart(value) > start then Constraint.WithStart(value) else value.Length
 			names.Add(HeaderTokens(Tokenizer(value).Tokens).MemberName + " default")
-			values.Add(value.Substring(start + 3, end - start - 3))
+			values.Add(start > 0 then value.Substring(start + 3, end - start - 3) else listed)
 	scope.WithAll(names, values)
 Constructors(scope Scope, names Texts, members Scope) Scope
 	Defaults(List(Text)).Constructors(Custom, ("a", "b"), Paired).TypeOf("from") is "c" and Kept is (Pairs, Custom, Zero)
@@ -39,7 +41,7 @@ Constructors(scope Scope, names Texts, members Scope) Scope
 	for names
 		types.Add(members.TypeOf(value))
 	Scope(("from", "from types"), (Text.Combine(names, ","), Text.Combine(types, ","))).WithAll(scope.names, scope.types)
-Parameters(methods Scope, isContract Boolean) Scope
+Parameters(methods Scope, isContract Boolean, knownNames Texts = List(Text)) Scope
 	Defaults(("A(x Number) N", "\tx")).Parameters(Scope("A", "N"), false).TypeOf("A types") is "Number"
 	"\t types" is not in Defaults(("A(x Number) N", "\tx")).Parameters(Scope("A", "N"), false).names
 	mutable scope = isContract then Scope(List(Text) + " trait", List(Text) + "true") else Scope(List(Text), List(Text))
@@ -49,15 +51,15 @@ Parameters(methods Scope, isContract Boolean) Scope
 			entries = HeaderEntries(HeaderTokens(Tokenizer(value).Tokens), methods).Parameters
 			scope = scope.WithAll(entries.names, entries.types)
 	touched = ChangedParameters(lines).Add(Steps(List(Text)).Members(lines))
-	added = Changes(lines).Add(Changes(lines, true).Add(touched))
+	added = Changes(lines).Add(Changes(lines, true, knownNames = knownNames).Add(touched))
 	scope.WithAll(added.names, added.types)
-Of(methods Scope, members Scope, names Texts) Scope
+Of(methods Scope, members Scope, names Texts, knownNames Texts = List(Text)) Scope
 	Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").TypeOf(Implicit.From) is "x"
 	" constrained" is not in Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").names
 	Widths.Of(KnownTypes.NoMembers, KnownTypes.NoMembers, List(Text)).TypeOf(" constrained") is "true"
 	Adding.Parameters(Named, true).TypeOf(" trait") is "true" and Adding.Parameters(Named, false).TypeOf(" trait") is ""
 	Defaults(("A(x Number) N", "\tA(1) is 1", "\tx")).Parameters(Named, false).TypeOf("A types") is "Number"
-	parameters = Add(Parameters(methods, TypeShape(lines).IsContract))
+	parameters = Add(Parameters(methods, TypeShape(lines).IsContract, knownNames), knownNames)
 	kind = Constraint.Kind(lines)
 	Constructors(kind is "" then parameters else parameters.With(TypeShape.Constrained, kind), names, members)
 ConstantType(name Text) Text

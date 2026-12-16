@@ -3,7 +3,7 @@ has tokens List(Numbers)
 has positions List(Numbers)
 has gain Numbers
 has bias Numbers
-has hidden Numbers = List(Number)
+has hidden Numbers
 constant Tiny = Gpt2.Loaded("NeuralNetworks/tinygpt2.safetensors")
 constant wteWeight = "wte.weight"
 Loaded(path Text, bits = 32) Gpt2 slow

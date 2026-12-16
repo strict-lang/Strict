@@ -1,7 +1,7 @@
 has file Safetensors
 has rotary Number
-has group Number = 256
-has normOffset Number = 1
+has group = 256
+has normOffset = 1
 has label = ""
 constant Tiny = QwenSafetensors(Safetensors("NeuralNetworks/tinyqwen35.safetensors", 32, "model.language_model."), 2, 4)
 constant Opened = QwenSafetensors.Tiny.Load(10000)

@@ -1,8 +1,8 @@
-has coords Numbers = List(Number)
-has features Numbers = List(Number)
-has width Number = 0
-has fit SpectralFit = SpectralFit
-has maximum Number = 8
+has coords Numbers
+has features Numbers
+has width = 0
+has fit = SpectralFit
+has maximum = 8
 constant Pair = SpectralHistory((-1, 0), (1, 2, 3, 4), 2, SpectralFit(1, 0, 1), 2)
 IsReady Boolean
 	Pair.IsReady

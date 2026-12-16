@@ -1,6 +1,7 @@
 has lines Texts
-has isReading Boolean = false
-has others Scope = KnownTypes.NoMembers
+has isReading = false
+has others = KnownTypes.NoMembers
+has knownNames Texts
 constant Summing = ("mutable wide Counter", "Effort Number", "	wide.Effort")
 constant Known = Scope(List(Text) + "Counter.", List(Text) + "known")
 constant Ticking = Changes(("mutable count Number", "has step Number = 1", "Next Number", "\tcount = count + step", "\tcount", "Twice Number", "\tNext + Next", "Size Number", "\tstep", "Half(number Number) Number", "\tnumber / 2"))
@@ -45,10 +46,11 @@ Uses Texts
 IsDefaulted Boolean
 	Reading.IsDefaulted
 	Changes(List(Text) + "has count Number").IsDefaulted is false
+	Changes(List(Text) + "has items Numbers").IsDefaulted
 	for lines
-		if value.IndexOf(equals) > 0
-			if TypeShape(lines).IsMemberLine(value) and value.StartsWith("constant ") is false
-				return true
+		isMember = TypeShape(lines).IsMemberLine(value) and value.StartsWith("constant ") is false
+		if isMember and (value.IndexOf(equals) > 0 or ListDefault.Of(value, knownNames) is not "")
+			return true
 	false
 Find(members Texts, changing Texts) Texts
 	Ticking.Find("count", List(Text)) is ("Next") and Ticking.Find("count", "Next") is ("Next", "Twice")

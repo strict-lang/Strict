@@ -1,7 +1,7 @@
 has isMaximum Boolean
-has ages Numbers = List(Number)
-has first Number = 0
-has last Number = 0
+has ages Numbers
+has first = 0
+has last = 0
 constant Lows = MonotonicQueue(false)
 constant Highs = MonotonicQueue(true)
 Pushed(age Number, values Numbers, capacity Number) MonotonicQueue

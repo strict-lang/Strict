@@ -1,5 +1,5 @@
 has lines Texts
-has typeName Text = ""
+has typeName = ""
 constant Verbs = ("Create", "Delete", "Change", "Write", "Written", "Rename", "Save", "Saved", "Send", "Close", "Remove", "Move", "Copy", "Set", "Edit")
 constant Hint = " writes, so it returns nothing (failures are an Error), read results with another method"
 constant Saving = Writes(("Pixels(path Text) Numbers", "Save(path Text) Number", "Delete(path Text)", "SetPixel(at Number) Boolean", "\tSetPixel(1) is true", "\t1"))

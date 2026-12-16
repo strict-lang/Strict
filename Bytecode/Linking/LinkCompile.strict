@@ -1,5 +1,5 @@
 has linker Linker
-has inferences Dictionary(Text, TypeInference) = Dictionary(Text, TypeInference)
+has inferences = Dictionary(Text, TypeInference)
 constant Sample = LinkCompile(Linker.Sample)
 constant Housed = LinkCompile(Linker.Housed)
 constant Adding = TypeEntry("Strict/Logger", List(MemberEntry), List(MethodEntry) + MethodEntry.Logged)

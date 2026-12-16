@@ -5,8 +5,8 @@ has raw TypeInference
 has refined TypeInference
 has mentioned Texts
 has joined TypeInference
-has tested Text = ""
-has signature Text = ""
+has tested = ""
+has signature = ""
 constant Nothing = ResolveCheck.Counting
 constant Empty = KeptInference("", Inferring.None, List(Number), Nothing, Nothing, List(Text), Nothing)
 constant Pair = ("Logger.strict", "TextWriter.strict")

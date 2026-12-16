@@ -1,5 +1,5 @@
 has text
-has isSpaced Boolean = false
+has isSpaced = false
 constant Object = JsonWriter("{}")
 constant Array = JsonWriter("[]")
 constant spacedObject = JsonWriter("{}", true)

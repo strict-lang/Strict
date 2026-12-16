@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has named Text = ""
+has named = ""
 has SpanListing
 constant Steps = LoopSamples.ListedSteps
 constant Listed = LoopSamples.Listed

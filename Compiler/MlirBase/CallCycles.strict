@@ -1,6 +1,6 @@
 has functions List(EmitFunction)
 has entries Number
-has calls List(Numbers) = List(Numbers)
+has calls List(Numbers)
 constant againCalled = (InstructionEntry.Invoke(0, ("Strict/Looped", "Again", "Strict/Number"), List(Number), -1), InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0), InstructionEntry.Return(0))
 constant Again = MethodEntry("Again", List(MemberEntry), "Strict/Number", againCalled)
 constant Starting = MethodEntry("Run", List(MemberEntry), "Strict/Number", againCalled)

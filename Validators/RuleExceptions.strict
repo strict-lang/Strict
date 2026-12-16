@@ -10,6 +10,7 @@ constant Issued = ValidationIssue(ParameterLimit.Rule, "Go has 5", 3)
 constant Grown = ValidationIssue(ParameterLimit.Rule, "Go has 6", 3)
 constant Other = ValidationIssue("UnusedMemberMustBeRemoved", "count", 1)
 constant Prefixed = ValidationIssue(TypePrefixes.Rule, "A2", 1)
+constant redundant = ValidationIssue(RedundantTypes.Rule, "x", 1)
 constant Sample = RuleExceptions((Going, Letter, "Cup.strict: " + ParameterLimit.Rule + ": Run has 5"))
 constant None = RuleExceptions(List(Text))
 Open(path Text, issues ValidationIssues) ValidationIssues
@@ -34,11 +35,13 @@ Open(path Text, issues ValidationIssues) ValidationIssues
 FilterPrefixes(path Text, issues ValidationIssues, isStrict Boolean = File("./Any.strict").Exists) ValidationIssues
 	None.FilterPrefixes("A/Bag.strict", List(ValidationIssue) + Issued) is (Issued)
 	None.FilterPrefixes("A/A2.strict", List(ValidationIssue) + Prefixed, false).Length is 0
-	if HasPrefixes(isStrict)
+	None.FilterPrefixes("A/B.strict", List(ValidationIssue) + redundant, false).Length is 0
+	if isStrict
 		return issues
+	hasPrefixes = HasPrefixes(false)
 	mutable kept = List(Mutable(ValidationIssue))
 	for issues
-		if value.ruleName is TypePrefixes.Rule
+		if value.ruleName is RedundantTypes.Rule or value.ruleName is TypePrefixes.Rule and hasPrefixes is false
 			logger.Log("Warning: " + ResolveCheck.Locate(path, value.Line, value to Text))
 		else
 			kept.Add(value)

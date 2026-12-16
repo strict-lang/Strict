@@ -1,7 +1,7 @@
 has entries List(KeptInference)
 has Result KeptInference = KeptInference.Empty
-has isVerified Boolean = false
-has decoded List(KeptInference) = List(KeptInference)
+has isVerified = false
+has decoded List(KeptInference)
 constant Limit = 8
 constant None = InferenceCache(List(KeptInference))
 constant Logged = None.Of(KeptInference.Pair, "Logger.strict")

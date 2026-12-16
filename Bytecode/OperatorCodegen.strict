@@ -1,5 +1,5 @@
 has values ValueCodegen
-has isTestLine Boolean = false
+has isTestLine = false
 constant Plain = OperatorCodegen(ValueCodegen.Plain)
 constant Testing = OperatorCodegen(ValueCodegen.Plain, true)
 constant One = Node(NodeKind.Number, "1")

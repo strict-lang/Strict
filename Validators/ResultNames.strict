@@ -1,5 +1,5 @@
 has lines Texts
-has typeName Text = ""
+has typeName = ""
 constant Rule = "MethodNameMustFitItsResult"
 constant Strong = ("Ran", "Run", "Built", "Build", "Sent", "Send", "Made", "Make", "Found", "Find", "Kept", "Keep", "Written", "Write", "Shown", "Show", "Taken", "Take", "Held", "Hold", "Got", "Get")
 constant irregular = Strong + ("Cached", "Cache", "Routed", "Route", "Completed", "Complete", "Embed", "")

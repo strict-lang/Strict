@@ -1,4 +1,4 @@
-has inference TypeInference = TypeInference.NoInference
+has inference = TypeInference.NoInference
 constant Operators = ("+", "-", "*", "/", "%", "^")
 constant Numbered = Scope(("low", "elements"), ("Number", "Numbers"))
 constant Limited = SureCalls(

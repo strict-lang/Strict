@@ -1,6 +1,6 @@
 has position Number
 has isTexted Boolean
-has declared Text = ""
+has declared = ""
 constant Plain = TextListOps(2, false)
 constant Texted = TextListOps(2, true, "List")
 constant f64F64 = ") : (f64) -> f64"

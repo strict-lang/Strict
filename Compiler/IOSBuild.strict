@@ -1,5 +1,5 @@
 has tools Toolchain
-has isSimulator Boolean = false
+has isSimulator = false
 constant simulator = IOSBuild(Toolchain.OnWindows, true)
 constant x8664 = "x86_64"
 constant oText = " -o "

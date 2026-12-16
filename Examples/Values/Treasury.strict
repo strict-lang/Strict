@@ -1,5 +1,5 @@
-mutable groups Dictionary(Number, Numbers) = Dictionary(Number, Numbers)
-mutable pending Dictionary(Number, Numbers) = Dictionary(Number, Numbers)
+mutable groups = Dictionary(Number, Numbers)
+mutable pending = Dictionary(Number, Numbers)
 constant Top = Treasury(Dictionary(Number, Numbers))
 Add(slot Number, amount Number)
 	pending(slot) = Look(pending, slot) + amount

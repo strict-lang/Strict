@@ -2,8 +2,8 @@ has inputs Layer
 has kernel Numbers
 has projection Layer
 has width Number
-has window Numbers = List(Number)
-has output Numbers = List(Number)
+has window Numbers
+has output Numbers
 constant Tiny = ShortConvolution(
 	Layer(((1, 0), (0, 1), (1, 0), (0, 1), (1, 0), (0, 1)), Layer.Unbiased),
 	(0.5, 1, 2, 1),

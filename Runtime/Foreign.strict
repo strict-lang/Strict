@@ -1,6 +1,6 @@
 has call Invocation
 has types List(TypeEntry)
-has folder Text = ""
+has folder = ""
 constant Add = MethodEntry("Add", (MemberEntry("left", "Strict/Number", List(InstructionEntry), false), MemberEntry("right", "Strict/Number", List(InstructionEntry), false)), "Strict/Number", List(InstructionEntry))
 constant Defaulted = MethodEntry("Add", Add.parameters + MemberEntry.SevenMember, "Strict/Number", List(InstructionEntry))
 constant Adder = TypeEntry("Strict/Examples/NativeAdd/Adder", List(MemberEntry), List(MethodEntry) + Add)

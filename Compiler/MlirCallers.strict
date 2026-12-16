@@ -1,7 +1,7 @@
 has split MlirSplit
-has sizes Dictionary(Text, Number) = Dictionary(Text, Number)
-has kinds Dictionary(Text, Text) = Dictionary(Text, Text)
-has units Dictionary(Text, Number) = Dictionary(Text, Number)
+has sizes = Dictionary(Text, Number)
+has kinds = Dictionary(Text, Text)
+has units = Dictionary(Text, Number)
 constant Many = "*"
 constant Small = 150
 constant Helped = MlirCallers(MlirParts.Helped.split).Measure(MlirParts.Helped.starts)

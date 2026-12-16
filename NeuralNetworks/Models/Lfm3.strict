@@ -6,8 +6,8 @@ has slidingBase Number
 has factors Numbers
 has half Number
 has window Number
-has hidden Numbers = List(Number)
-has bos Number = Number.NotFound
+has hidden Numbers
+has bos = Number.NotFound
 constant Unloaded = Lfm3(List(Lfm3Block), List(Numbers), List(Number), 10000, 10000, List(Number), 1, 0)
 constant outputNormWeight = "output_norm.weight"
 constant trueText = "true"

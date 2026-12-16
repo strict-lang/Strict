@@ -1,6 +1,6 @@
 has steps List(MatchStep)
 has text Text
-has firstStep Number = -1
+has firstStep = -1
 constant minusTwo = -2
 constant Plus = Matcher(PatternParser("a+b").Parsed, "xaab")
 constant Grouped = Matcher(PatternParser("(a|b)c").Parsed, "zbc")

@@ -6,9 +6,9 @@ has mlpGain Numbers
 has mlpBias Numbers
 has expansion Layer
 has contraction Layer
-has keys Numbers = List(Number)
-has values Numbers = List(Number)
-has queries Numbers = List(Number)
+has keys Numbers
+has values Numbers
+has queries Numbers
 constant Heads = 12
 constant Weights = Safetensors("NeuralNetworks/tinygpt2.safetensors")
 constant Tiny = Gpt2Block.Loaded(Weights, "h.0.")

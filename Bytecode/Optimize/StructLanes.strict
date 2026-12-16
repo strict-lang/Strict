@@ -1,6 +1,6 @@
-has types List(TypeEntry) = List(TypeEntry)
+has types List(TypeEntry)
 has base = 0
-has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has typeMap = Dictionary(Text, Number)
 constant Real = MemberEntry("real", "Strict/Number", List(InstructionEntry), false)
 constant Imaginary = MemberEntry("imaginary", "Strict/Number", List(InstructionEntry), false)
 constant Made = InstructionEntry.Invoke(12, ("Strict/Pair", "from", "Pair", "real", "imaginary"), (6, 11), -1)

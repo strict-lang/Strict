@@ -1,8 +1,8 @@
 has instructions List(InstructionEntry)
 has kinds Texts
-has writers List(Numbers) = List(Numbers)
-has stores Dictionary(Text, Numbers) = Dictionary(Text, Numbers)
-has hasLoop Boolean = true
+has writers List(Numbers)
+has stores = Dictionary(Text, Numbers)
+has hasLoop = true
 constant Empty = KindTable(List(InstructionEntry), List(Text))
 constant counterCode = EmitFunction.Counter.method.instructions
 constant emptyStores = Dictionary(("a", List(Number) + 0))

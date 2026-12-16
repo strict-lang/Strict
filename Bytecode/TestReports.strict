@@ -1,5 +1,5 @@
 has types TypeCodegen
-has isQuiet Boolean = false
+has isQuiet = false
 constant slowLimit = 1000
 constant stoppedSetup = 3
 constant inTime = InstructionEntry.Binary(InstructionType.GreaterThan, (0, 1))

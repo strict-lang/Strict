@@ -1,10 +1,10 @@
 has edges List(Numbers)
 has weights Numbers
-mutable marks Numbers = List(Number)
-mutable groups Numbers = List(Number)
-mutable stack Numbers = List(Number)
-mutable counted Numbers = List(Number)
-mutable sums Numbers = List(Number)
+mutable marks Numbers
+mutable groups Numbers
+mutable stack Numbers
+mutable counted Numbers
+mutable sums Numbers
 mutable top = 0
 mutable clock = 0
 constant Limit = 4503599627370496

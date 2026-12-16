@@ -1,6 +1,6 @@
-has degree Number = 4
-has ridge Number = 0.1
-has blend Number = 0.5
+has degree = 4
+has ridge = 0.1
+has blend = 0.5
 constant Quadratic = SpectralFit(2, 0.1, 0.5)
 constant Line = SpectralFit(1, 0, 1)
 constant History = (-1, -0.5, 0, 0.5)

@@ -7,12 +7,12 @@ has mlpNorm Numbers
 has experts Experts
 has heads Number
 has groups Number
-has keys Numbers = List(Number)
-has values Numbers = List(Number)
-has queries Numbers = List(Number)
-has hybrid Hybrid = Hybrid.None
-has starts Numbers = List(Number)
-has inputs Numbers = List(Number)
+has keys Numbers
+has values Numbers
+has queries Numbers
+has hybrid = Hybrid.None
+has starts Numbers
+has inputs Numbers
 constant Epsilon = RmsNorm.Epsilon
 constant Tiny = Qwen3Block.Loaded(Gguf("NeuralNetworks/tinyqwen3.gguf"), "blk.0.", 2, Basis.None)
 constant attnQNormWeight = "attn_q_norm.weight"

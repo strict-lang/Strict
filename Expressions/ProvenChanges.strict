@@ -1,5 +1,5 @@
 has types KnownTypes
-has seen Texts = List(Text)
+has seen Texts
 constant Steps = 12
 constant Sample = ProvenChanges(
 	KnownTypes(

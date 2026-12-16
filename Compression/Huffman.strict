@@ -1,6 +1,6 @@
 has counts Numbers
 has symbols Numbers
-has table List(Symbol) = List(Symbol)
+has table List(Symbol)
 constant Sample = Huffman.From((2, 1, 3, 3))
 constant Longest = Huffman((0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1), (5, 9)).Tabled
 constant codeLengthCount = 16

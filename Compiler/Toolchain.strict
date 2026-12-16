@@ -1,7 +1,7 @@
 has platform Number
 has root Text
-has natives Texts = List(Text)
-has isWeb Boolean = false
+has natives Texts
+has isWeb = false
 has cpu = "native"
 has target = ""
 has isReleased = false

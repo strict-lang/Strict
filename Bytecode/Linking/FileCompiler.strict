@@ -1,9 +1,9 @@
-has isQuiet Boolean = false
-has selection Text = ""
-has isOptimizing Boolean = true
-has judged Number = 0
-has isSaving Boolean = true
-has isChecked Boolean = false
+has isQuiet = false
+has selection = ""
+has isOptimizing = true
+has judged = 0
+has isSaving = true
+has isChecked = false
 constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))

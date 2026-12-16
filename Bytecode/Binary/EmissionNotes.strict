@@ -1,9 +1,9 @@
-has compiler Text = ""
-has shape Text = ""
-has calls Dictionary(Text, Text) = Dictionary(Text, Text)
-has direct Dictionary(Text, Number) = Dictionary(Text, Number)
-has heavy Dictionary(Text, Number) = Dictionary(Text, Number)
-has bodies Dictionary(Text, Number) = Dictionary(Text, Number)
+has compiler = ""
+has shape = ""
+has calls = Dictionary(Text, Text)
+has direct = Dictionary(Text, Number)
+has heavy = Dictionary(Text, Number)
+has bodies = Dictionary(Text, Number)
 constant Empty = EmissionNotes("", "", Dictionary(Text, Text), Dictionary(Text, Number), Dictionary(Text, Number), Dictionary(Text, Number))
 constant heavyText = "heavy"
 HasCall(key Text) Boolean

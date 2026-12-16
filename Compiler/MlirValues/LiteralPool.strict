@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has named Text = ""
+has named = ""
 constant Copy = KernelSamples.Copying
 constant AnyError = " = func.call @strict_any_error() : () -> f64"
 constant strictError = "Strict/Error"

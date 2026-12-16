@@ -1,5 +1,5 @@
 has names Texts
-has line Number = 0
+has line = 0
 constant Pairs = NamedIterators(("y", "x"))
 constant Cubes = NamedIterators(("z", "y", "x"))
 constant Sizes = NamedIterators(("height", "width"))

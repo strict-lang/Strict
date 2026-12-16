@@ -1,7 +1,7 @@
 has loop Node
 has constants Texts
-has isNested Boolean = true
-has isShort Boolean = true
+has isNested = true
+has isShort = true
 constant Body = ("Run(steps Number, values Numbers, range Number, isGray Boolean) Number", "\tfor steps + 1")
 constant edged = LoopBody(BodyParser(Body + "\t\tindex is steps then 0 else index / steps").Block(1, 1).children.First, List(Text))
 constant hoisting = LoopBody(BodyParser(Body + "\t\tindex * (1000 / steps)").Block(1, 1).children.First, List(Text))

@@ -1,7 +1,7 @@
 has machine Machine
 has method MethodEntry
-has owner Text = ""
-has depth Number = 0
+has owner = ""
+has depth = 0
 constant ThisSlot = 0
 constant ValueSlot = 1
 constant ResultSlot = 2

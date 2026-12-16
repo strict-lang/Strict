@@ -1,5 +1,5 @@
 has tools Toolchain
-has isShipped Boolean = true
+has isShipped = true
 constant Local = CubinBuild(Toolchain(Platform.Current, "."))
 constant Cubin = "obj/output/Cubin"
 constant outdating = "obj/output/Outdated"

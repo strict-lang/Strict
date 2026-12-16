@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has named Text = ""
+has named = ""
 constant Varying = EmitFunction(List(TypeEntry) + EmitFunction.Shape, EmitFunction.Shape, MethodEntry("Run", List(MemberEntry), "None", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "value"), Instances.Built)))
 constant percentSign = 37
 constant Framing = 17

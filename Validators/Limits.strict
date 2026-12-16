@@ -1,7 +1,7 @@
 has lines Texts
 has isBase Boolean
-has scale Number = 1
-has typeName Text = ""
+has scale = 1
+has typeName = ""
 constant MaxCharacters = 120
 constant maxMethods = 18
 constant maxMembers = 15

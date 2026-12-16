@@ -1,6 +1,6 @@
-has types List(TypeEntry) = List(TypeEntry)
+has types List(TypeEntry)
 has base = 0
-has typeMap Dictionary(Text, Number) = Dictionary(Text, Number)
+has typeMap = Dictionary(Text, Number)
 constant Nested = TypeEntry("Strict/Nested", (MemberEntry("left", "Strict/Pair", List(InstructionEntry), false), MemberEntry("right", "Strict/Pair", List(InstructionEntry), false)), List(MethodEntry))
 constant defaultLow = MemberEntry("low", "Strict/Number", List(InstructionEntry) + InstructionEntry.LoadNumber(0, 0), false)
 constant defaultedType = TypeEntry("Strict/Defaulted", (MemberEntry("high", "Strict/Number", List(InstructionEntry), false), defaultLow), List(MethodEntry))

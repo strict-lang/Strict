@@ -1,4 +1,4 @@
-has Known Dictionary(Number, Number) = Dictionary(Number, Number)
+has Known = Dictionary(Number, Number)
 constant Found = 42
 constant Missing = -1
 constant sharers = 2000

@@ -1,5 +1,5 @@
 has values ValueCodegen
-has borrowing Texts = List(Text)
+has borrowing Texts
 constant Plain = ListCodegen(ValueCodegen.Plain)
 constant Bytes = List(Text) + "Bytes"
 constant Keyed = Node(NodeKind.Identifier, "Key")

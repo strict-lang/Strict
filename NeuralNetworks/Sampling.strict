@@ -2,7 +2,7 @@ has temperature Number
 has topK Number
 has topP Number
 has random PseudoRandom
-has token Number = -1
+has token = -1
 constant Plain = Sampling(0, 0, 1, PseudoRandom(1))
 constant Warm = Sampling(1, 0, 1, PseudoRandom(5))
 constant Paired = Sampling(1, 2, 1, PseudoRandom(3))

@@ -15,7 +15,7 @@ constant Boxed = BareCalls(
 		(None, None, None)
 	)
 )
-constant unmade = ("has numbers Numbers", "has count = 2", "Size(list Numbers) Number", "	Size((1, 2)) is count", "	Size(numbers) is 2", "	list.Length", "All Number", "	All is 0", "	numbers.Length")
+constant unmade = ("has total Number", "has count = 2", "Size(amount Number) Number", "	Size(2) is count", "	Size(total) is 2", "	amount", "All Number", "	All is 0", "	total")
 constant Unbuilt = MethodBodies("Plainer", TypeShape(unmade), FileCheck.Counting.inference)
 constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count")
 constant Nested = ("has box", "has count Number", "Size Number", "	Size is 0", "	box.Twice", "Around Number", "	Around is 0", "	Size + 1", "Maybe Number", "	Maybe is 0", "	count > 0 then box.Twice else 0") + Later
@@ -104,8 +104,8 @@ Instances(bodies MethodBodies, path Text) Texts
 	BareCalls.Instances(Computing, "A").Length is 0 and BareCalls.Instances(Typing, "A").Length is 0
 	BareCalls.Instances(Nesting, "A").Length is 2
 	BareCalls.Instances(Nesting, "A").Last is "A:line 7: MemberNeedsInstance: Around" + MethodHint
-	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: numbers" + Hint
-	names = Unset(bodies.shape.lines) - bodies.inference.types.names
+	BareCalls.Instances(Unbuilt, "A.strict").First is "A.strict:line 5: MemberNeedsInstance: total" + Hint
+	names = Unset(bodies.shape.lines, bodies.inference.types.names) - bodies.inference.types.names
 	statements = names.Length is 0 then List(ScopedStatement) else bodies.Statements
 	readers = Readers(bodies, statements, Select(bodies, names))
 	for statements
@@ -171,11 +171,12 @@ Sure(node Node) Texts
 	for node.children
 		names = names + Sure(value)
 	names
-Unset(lines Texts) Texts
-	BareCalls.Unset(unmade) is ("numbers") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
+Unset(lines Texts, knownNames Texts = List(Text)) Texts
+	BareCalls.Unset(unmade) is ("total") and BareCalls.Unset(("mutable width Number", "has logger")) is ("width")
+	BareCalls.Unset(List(Text) + "has numbers Numbers").Length is 0
 	for lines
 		isMember = value.StartsWith("has ") or value.StartsWith("mutable ")
-		if isMember and value.IndexOf(" = ") < 0 and value is not "has logger"
+		if isMember and value.IndexOf(" = ") < 0 and value is not "has logger" and ListDefault.Of(value, knownNames) is ""
 			HeaderTokens(Tokenizer(value).Tokens).MemberName
 IsTesting(bodies MethodBodies, statements ScopedStatements, at Number) Boolean
 	BareCalls.IsTesting(Unbuilt, Unbuilt.Statements, 1)

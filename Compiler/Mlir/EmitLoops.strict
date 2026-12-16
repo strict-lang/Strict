@@ -1,6 +1,6 @@
 has function EmitFunction
 has position Number
-has isChunk Boolean = false
+has isChunk = false
 constant Counting = EmitLoops(StepFacts.Counting, 0)
 constant Nested = EmitLoops(
 	EmitFunction(

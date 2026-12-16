@@ -1,10 +1,10 @@
-has freeRam Number = 0
-has freeVram Number = 0
-has totalRam Number = 0
-has totalVram Number = 0
-has idleRam Number = 0
-has idleVram Number = 0
-has isBusy Boolean = false
+has freeRam = 0
+has freeVram = 0
+has totalRam = 0
+has totalVram = 0
+has idleRam = 0
+has idleVram = 0
+has isBusy = false
 constant Mebibyte = 1048576
 constant Query = "--query-gpu=memory.total,memory.free --format=csv,noheader,nounits"
 constant Wide = MachineView(freeRam = 16, freeVram = 8, totalRam = 16, totalVram = 8)

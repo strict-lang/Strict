@@ -1,5 +1,5 @@
-has label Text = "Names"
-has names Texts = ("a", "b")
+has label = "Names"
+has names = ("a", "b")
 constant Short = Labeled("Short")
 Described Text
 	Labeled.Described is "Names a b"

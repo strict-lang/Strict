@@ -89,7 +89,8 @@ ConstantType(shape TypeShape, name Text) Text
 Parameters(shape TypeShape, methods Scope, members Scope, names Texts) Scope
 	implementing.Parameters(mocking(1), mocking(1).MethodScope, mocking(1).MemberScope, mocks).TypeOf("from") is "platform"
 	deadlined.Parameters(Waiting, Waiting.MethodScope, Waiting.MemberScope, Timed).TypeOf("Wait types") is "Number"
-	Defaults(shape.lines).Of(Extend(shape, methods, names), members, shape.ConstructorNames(members, Skips(shape, names)))
+	constructors = shape.ConstructorNames(members, Skips(shape, names))
+	Defaults(shape.lines).Of(Extend(shape, methods, names), members, constructors, names)
 Extend(shape TypeShape, methods Scope, names Texts) Scope
 	deadlined.Extend(Waiting, Waiting.MethodScope, Timed).TypeOf("Clock.Unlimited") is "Number"
 	deadlined.Extend(Clocked(0), Clocked(0).MethodScope, Timed) is Clocked(0).MethodScope

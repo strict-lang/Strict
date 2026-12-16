@@ -1,6 +1,6 @@
 has path Text
 has kept List(KeptMethod)
-has results Texts = List(Text)
+has results Texts
 has isWhole = true
 constant Killed = "killed"
 constant TimedOut = "timed out"

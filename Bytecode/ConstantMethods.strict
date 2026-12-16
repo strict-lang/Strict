@@ -1,5 +1,5 @@
 has inference TypeInference
-has isOptimizing Boolean = true
+has isOptimizing = true
 constant Growing = ConstantMethods(
 	TypeInference(
 		KnownTypes(

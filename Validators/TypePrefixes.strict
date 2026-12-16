@@ -1,6 +1,6 @@
 has path Text
-has lines Texts = List(Text)
-has repo Text = ""
+has lines Texts
+has repo = ""
 constant Rule = "TypeNameMustNotStartWithFolderOrRepo"
 constant Program = ("Run", "\t0")
 constant Delta = "DeltaEngine"

@@ -1,7 +1,7 @@
-has count Number = 0
-has IsShared Boolean = false
-has known Dictionary(Text, Boolean) = Dictionary(Text, Boolean)
-has grouped Dictionary(Text, Text) = Dictionary(Text, Text)
+has count = 0
+has IsShared = false
+has known = Dictionary(Text, Boolean)
+has grouped = Dictionary(Text, Text)
 constant Empty = SourcePool
 constant sampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
 constant Sample = Empty.For(sampleFiles)

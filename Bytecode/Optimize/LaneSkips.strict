@@ -2,7 +2,7 @@ has lanes Texts
 has relevant Texts
 has structs Texts
 has fields Texts
-has isChecked Boolean = false
+has isChecked = false
 constant Paired = LaneSkips((StructLanes.Pair, StructLanes.Caller))
 constant Drawn = LaneSkips((StructLanes.Pair, LaneCalls.Drawer))
 constant None = LaneSkips(List(TypeEntry))

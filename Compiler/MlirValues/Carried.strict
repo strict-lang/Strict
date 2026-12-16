@@ -1,5 +1,5 @@
 has function EmitFunction
-has isOwner Boolean = true
+has isOwner = true
 constant Outer = MemberEntry("outer", "Strict/Outer", List(InstructionEntry), false)
 constant Same = MethodEntry("Same", List(MemberEntry) + Outer, "Strict/Outer", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "outer"), InstructionEntry.Return(0)))
 constant Stale = MethodEntry("Stale", Same.parameters, "Strict/Outer", (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "last"), InstructionEntry.Return(0)))

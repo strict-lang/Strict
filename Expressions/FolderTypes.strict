@@ -1,6 +1,6 @@
 has files Texts
-has shapes List(TypeShape) = List(TypeShape)
-has repeated Texts = List(Text)
+has shapes List(TypeShape)
+has repeated Texts
 constant Accounts = ("./Ui/Account.strict", "./Frameworks/GoogleLogin.strict", "./Frameworks/Account.strict")
 constant accountPairs = ("./Ui/Account.strict", "./Frameworks/Account.strict")
 constant Katas = ("./Asking/Kata.strict", "../Ben/Asking/Kata.strict")

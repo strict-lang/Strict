@@ -1,8 +1,8 @@
 has sources Texts
-has mapped Dictionary(Text, Text) = Dictionary(Text, Text)
-has grouped Dictionary(Text, Text) = Dictionary(Text, Text)
-has extras Texts = List(Text)
-has heads Dictionary(Text, Texts) = Dictionary(Text, Texts)
+has mapped = Dictionary(Text, Text)
+has grouped = Dictionary(Text, Text)
+has extras Texts
+has heads = Dictionary(Text, Texts)
 constant Kind = "folded"
 constant Empty = FoldedNames(List(Text))
 constant strictExtension = ".strict"

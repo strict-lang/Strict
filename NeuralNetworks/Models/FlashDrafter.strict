@@ -3,7 +3,7 @@ has embedNorm Numbers
 has hiddenNorm Numbers
 has projection Layer
 has mixer HyperStreams
-has streams Numbers = List(Number)
+has streams Numbers
 constant Tiny = FlashDrafter.Loaded(Gguf("NeuralNetworks/tinyqwen4expmtp.gguf"))
 constant Model = FlashNext.Tiny.Steps((1, 2), 0)
 constant Prepared = Tiny.Primed(Model, (1, 2, 5))

@@ -1,5 +1,5 @@
 has path Text
-has bits Number = 32
+has bits = 32
 constant Tiny = Gguf("NeuralNetworks/tiny.gguf")
 constant quants = Gguf("NeuralNetworks/quants.gguf")
 constant Split = Gguf("NeuralNetworks/tinysplit-00001-of-00003.gguf")

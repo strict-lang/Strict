@@ -1,4 +1,4 @@
-has ignored Texts = List(Text)
+has ignored Texts
 Canonical(path Text) Text
 	DataFiles.Canonical("Tools/../x").Length > 0
 	normalized = FileCompiler.Normalize(path)

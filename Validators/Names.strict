@@ -1,5 +1,5 @@
 has lines Texts
-has typeName Text = ""
+has typeName = ""
 constant Looping = Names(("Filled(value Number) Numbers", "\tfor 3", "\t\tvalue"))
 constant Sample = Names(("has from Text", "constant Number = 3", "ListNumbers Number", "\tlet constant = 1", "\t1"))
 constant Nested = Names(("Pairs Numbers", "\tfor 2", "\t\tfor value + 1", "\t\t\tindex"))

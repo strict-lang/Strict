@@ -1,6 +1,6 @@
 has horizontal Number
 has vertical Number
-has wheel Number = 0
+has wheel = 0
 constant Start = Body(0, 0)
 Scaled Number
 	Body(3, 4).Scaled is 7

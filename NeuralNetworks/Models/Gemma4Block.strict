@@ -3,10 +3,10 @@ has layers List(Layer)
 has scale Number
 has heads Number
 has groups Number
-has window Number = 0
-has source Number = Number.NotFound
-has keys Numbers = List(Number)
-has values Numbers = List(Number)
+has window = 0
+has source = Number.NotFound
+has keys Numbers
+has values Numbers
 constant Epsilon = 0.000001
 constant Norms = ("attn_norm", "attn_q_norm", "attn_k_norm", "post_attention_norm", "ffn_norm", "post_ffw_norm", "post_norm")
 constant Names = ("attn_q", "attn_k+attn_v", "attn_output", "ffn_gate+ffn_up", "ffn_down", "inp_gate", "proj")
