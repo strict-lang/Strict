@@ -95,10 +95,12 @@ Refuse(executable Text, target Text, isFull = false) Text
 	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
 	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
 		return unrunnable
-	refused = Uncheck(executable, target, isFull)
+	folder = Path(executable).PathOnly.text
+	if isFull is false
+		return SiblingIssues.IsClean(folder is "" then "." else folder) then "" else Uncheck(executable, target, false)
+	refused = Uncheck(executable, target, true)
 	stage = Process.Variable(strictStage)
-	result = refused is "" then Fixpoint(executable, target, isFull, isFull is false).Refusal(stage) else refused
-	isFull then gate.Keep(result) else result
+	gate.Keep(refused is "" then Fixpoint(executable, target, true, false).Refusal(stage) else refused)
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("obj/output/A.exe", "obj/output/A.new.exe") is ""
 	Intermediates.Unrunnable("obj/output/strict.exe", "obj/output/missing.new.exe").Length > 0
@@ -171,9 +173,14 @@ Locally(target Text, command Text) Text
 Changes(executable Text) Texts slow
 	Intermediates.Changes("obj/output/Missing/strict.exe").Length is 0
 	Intermediates.Changes("./missing.exe").Length > 0
+	folder = Path(executable).PathOnly.text
+	root = folder is "" then "." else folder
+	isRepo = File(executable).Exists and TypeSource.IsProject(root)
+	dirty = isRepo then SiblingIssues(root, List(Text)).DirtySources else List(Text)
+	if dirty.Length > 0 or isRepo
+		return dirty
 	built = File(executable).Modified
-	root = Path(executable).PathOnly.text
-	for folder, file in sourceFolders, Directory.Files(folder is "" then root else root + "/" + folder, "*.strict")
+	for sub, file in sourceFolders, Directory.Files(sub is "" then root else root + "/" + sub, "*.strict")
 		if File(file).Modified > built
 			file
 Free(executable Text) Text

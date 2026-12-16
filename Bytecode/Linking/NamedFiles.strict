@@ -133,7 +133,7 @@ Keys(listed Dictionary(Text, Boolean)) Texts
 	for listed
 		value.Key
 Lists(paths Texts, heads = List(List(ZipEntry))) List(Texts) slow
-	NamedFiles.None.Lists(List(Text) + "Any.strict").First.First is "./Any.strict"
+	NamedFiles.None.Lists(List(Text) + "Any.strict").First.Last is "./Any.strict"
 	read = heads.Length is paths.Length then heads else Heads(paths)
 	for paths
 		cache = BinaryFile(FileCompiler.Normalize(value))

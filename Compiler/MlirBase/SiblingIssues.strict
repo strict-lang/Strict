@@ -1,7 +1,13 @@
 has folder Text
 has issues Texts
 constant gitDir = "obj/output/SiblingGit"
-constant gitReady = Directory.Create(gitDir) is not Error and Process.RunTool("git", "init -q " + gitDir).exitCode is 0
+constant cleanDir = "obj/output/CleanGit"
+constant cleanFile = cleanDir + "/App.strict"
+constant runZero = "Run\n\t0"
+constant gitTool = "git"
+constant gitAt = "-C \""
+constant porcelain = "\" status --porcelain -uall"
+constant gitReady = Directory.Create(gitDir) is not Error and Process.RunTool(gitTool, "init -q " + gitDir).exitCode is 0
 constant Edited = gitReady and File(gitDir + "/Asking/Edited.strict").Write("Go Number\n\t1") is not Error
 constant editedIssue = "./Asking/Edited.strict:line 2: CharacterCountMustBeWithinLimit: 186 > 120"
 constant committedIssue = "./Search/Kept.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120"
@@ -23,10 +29,48 @@ IsRefused(exitCode Number) Boolean slow
 	exitCode is not 0 and (issues.Length is 0 or (issues - pending).Length > 0)
 Uncommitted Texts slow
 	Edited and "Asking/Edited.strict" is in SiblingIssues(gitDir, List(Text)).Uncommitted
-	status = Process.RunTool("git", "-C \"" + folder + "\" status --porcelain -uall")
+	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
 	for status.exitCode is 0 then status.Output.Lines else List(Text)
 		if value.Length > 3
 			value.Substring(3).Split(" -> ").Last
+DirtySources Texts slow
+	Edited and gitDir + "/Asking/Edited.strict" is in SiblingIssues(gitDir, List(Text)).DirtySources
+	prefix = folder is "." or folder is "" then "" else folder + "/"
+	for Uncommitted
+		if value.EndsWith(".strict") and File(prefix + value).Exists
+			prefix + value
+HasChanges Boolean slow
+	Edited and SiblingIssues(gitDir, List(Text)).HasChanges
+	SiblingIssues("obj/output/Missing", List(Text)).HasChanges
+	status = Process.RunTool(gitTool, gitAt + folder + porcelain)
+	status.exitCode is not 0 or status.Output.Trim is not ""
+IsClean(path Text) Boolean slow
+	SiblingIssues.IsClean("obj/output/Missing") is false
+	Edited and SiblingIssues.IsClean(gitDir + "/Asking/Edited.strict") is false
+	IsCleanRepoReady and SiblingIssues.IsClean(cleanFile) and SiblingIssues.IsClean(cleanDir)
+	SiblingIssues.IsClean(cleanDir + "/obj/Ignored.strict") is false
+	File(cleanFile).Write("Run\n\t1") is not Error and SiblingIssues.IsClean(cleanFile) is false
+	slashed = path.Replace("\\", "/")
+	isFolder = Directory.Exists(slashed)
+	if isFolder is false and File(slashed).Exists is false
+		return false
+	slash = slashed.LastIndexOf("/")
+	target = isFolder then slashed else (slash < 0 then "." else slashed.Substring(0, slash))
+	if SiblingIssues(target, List(Text)).HasChanges
+		return false
+	query = isFolder then "\" ls-files" else "\" ls-files --error-unmatch -- \"" + slashed.Substring(slash + 1) + "\""
+	tracked = Process.RunTool(gitTool, gitAt + target + query)
+	tracked.exitCode is 0 and (isFolder is false or tracked.Output.Trim is not "")
+IsCleanRepoReady Boolean slow
+	SiblingIssues.IsCleanRepoReady
+	ignore(Directory.Delete(cleanDir))
+	Directory.Create(cleanDir + "/obj")
+	ignore(Process.RunTool(gitTool, "init -q " + cleanDir))
+	File(cleanDir + "/.gitignore").Write("obj/\n*.exe\n")
+	File(cleanDir + "/obj/Ignored.strict").Write(runZero)
+	File(cleanFile).Write(runZero)
+	ignore(Process.RunTool(gitTool, gitAt + cleanDir + "\" add .gitignore App.strict"))
+	Process.RunTool(gitTool, gitAt + cleanDir + "\" -c user.name=a -c user.email=a@b commit -q -m init").exitCode is 0
 Path(issue Text) Text
 	SiblingIssues(".", List(Text)).Path(editedIssue) is "Asking/Edited.strict"
 	SiblingIssues(".", List(Text)).Path("Test failed: Go is 1 in Go at Search/A.strict:line 3 (1 ms)") is "Search/A.strict"

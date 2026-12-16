@@ -1,13 +1,13 @@
 has lines Texts
 has folder = ""
-constant neighborSum = ("\t\tif bitmap.IsInside(pixel, x, y)", "\t\t\tsum = sum + bitmap.Colors(pixel + x + y * bitmap.Size.Width).Red", "\tsum")
-constant Sums = ("Sums(bitmap Bitmap, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in Range(-1, 2), Range(-1, 2)") + neighborSum
+constant neighborSum = ("\t\tif image.IsInside(pixel, x, y)", "\t\t\tsum = sum + image.Colors(pixel + x + y * image.Size.Width).Red", "\tsum")
+constant Sums = ("Sums(image Image, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in Range(-1, 2), Range(-1, 2)") + neighborSum
 constant Blurring = Callees(Sums, "ImageProcessing")
 constant Inside = "\tcolumn >= 0 and column < Width and row >= 0 and row < Height"
 Lines(receiver Text, method Text, at Number) Texts
-	Blurring.Lines("bitmap", "IsInside", 4).Last is Inside
-	Blurring.Lines("bitmap", "IsInside", 4).First is "IsInside(pixel Number, x Number, y Number) Boolean"
-	Blurring.Lines("bitmap", "Missing", 4).Length is 0
+	Blurring.Lines("image", "IsInside", 4).Last is Inside
+	Blurring.Lines("image", "IsInside", 4).First is "IsInside(pixel Number, x Number, y Number) Boolean"
+	Blurring.Lines("image", "Missing", 4).Length is 0
 	Blurring.Lines("pixel", "Floor", 4).Length is 0
 	Blurring.Lines("", "Sums", 4) is Sums
 	found = receiver is "" then lines else Source(TypeOf(receiver, at))
@@ -16,17 +16,17 @@ Lines(receiver Text, method Text, at Number) Texts
 			return found.Slice(index, Callees(found, folder).BlockEnd(index) - index)
 	List(Text)
 Source(type Text) Texts
-	Blurring.Source("Bitmap").First is "has Size"
+	Blurring.Source("Image").First is "has Size"
 	Blurring.Source("").Length is 0
 	Blurring.Source("Missing").Length is 0
 	path = folder + "/" + type + ".strict"
 	type is not "" and folder is not "" and File(path).Exists then File(path).ReadLines else List(Text)
 TypeOf(name Text, at Number) Text
-	Blurring.TypeOf("bitmap", 2) is "Bitmap"
+	Blurring.TypeOf("image", 2) is "Image"
 	Blurring.TypeOf("pixel", 2) is "Number"
 	Blurring.TypeOf("nothing", 2) is ""
-	Callees(("has bitmap Bitmap", "Run", "\tbitmap"), "").TypeOf("bitmap", 2) is "Bitmap"
-	Callees(("has bitmap Bitmap", "Run", "\t1", "Other(bitmap Number)", "\t1"), "").TypeOf("bitmap", 4) is "Number"
+	Callees(("has image Image", "Run", "\timage"), "").TypeOf("image", 2) is "Image"
+	Callees(("has image Image", "Run", "\t1", "Other(image Number)", "\t1"), "").TypeOf("image", 4) is "Number"
 	Callees(("has folder = \"\"", "Run", "\tfolder"), "").TypeOf("folder", 2) is "Text"
 	mutable header = 0
 	for at

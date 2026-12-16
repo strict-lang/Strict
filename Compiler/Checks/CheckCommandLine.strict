@@ -7,35 +7,61 @@ constant shadowing = ("has logger", "Run", "\tlogger.Log(1)")
 constant Listing = List(Text) + "logger.Log(Json(\"[1, 2]\").Values to Text)"
 constant SquareSum = ("has number", "Result Number", "\tSquareSum(3).Result is 14", "\tfor Range(1, number + 1)", "\t\tvalue * value")
 constant Squaring = List(Text) + "logger.Log(\"=\" + SquareSum(3).Result)"
+constant brokenApp = ("Run Number", "\t1 is 2", "\t0")
+constant editedApp = ("Run Number", "\t1 is 3", "\t0")
 constant buildSeconds = 120
+constant buildPrefix = "build "
+constant gitTool = "git"
+constant gitAt = "-C \""
 Run Number
 	folder = "Examples/CommandLineCheck" + 1000000.Random.Floor
 	outside = Directory.Temporary + "/CommandLineCheck" + 1000000.Random.Floor
 	Prepare(folder, outside)
-	built = Process.RunTool(CheckTests.Tool, "build " + folder + "/NativeOnly.strict", buildSeconds)
+	built = Process.RunTool(CheckTests.Tool, buildPrefix + folder + "/NativeOnly.strict", buildSeconds)
+	builtFull = Process.RunTool(CheckTests.Tool, buildPrefix + folder + "/NativeOnly.strict full", buildSeconds)
+	dirty = CheckCleanDirty(outside + "/CleanDirtyRepo")
 	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", buildSeconds)
 	listed = Process.RunTool(CheckTests.Tool, "run " + folder + "/Scripts/Listing.strict", buildSeconds)
 	squared = Process.RunTool(CheckTests.Tool, "run \"" + outside + "/Squaring.strict\"", buildSeconds)
 	cleaned = Directory.Delete(folder) is not Error and Directory.Delete(outside) is not Error
-	problem = Problem(built.exitCode, checked.Output, listed.Output + "\n" + squared.Output)
+	problem = dirty + Problem(built.exitCode, builtFull.exitCode, checked.Output, listed.Output + "\n" + squared.Output)
 	if problem is not ""
 		return Error(problem + " with " + CheckTests.Tool)
 	if cleaned is false
 		return Error("FolderNotDeleted: " + folder + " or " + outside)
-	logger.Log("CheckCommandLine passed: build fails on native test failures, check takes every file, run sees its folder")
+	logger.Log("CheckCommandLine passed: build skips native and clean checks, build full gates native, check and run pass")
 	0
-Problem(built Number, checked Text, ran Text) Text
-	CheckCommandLine.Problem(1, "Bad.strict:line 4", "(1, 2)\n=14") is ""
-	CheckCommandLine.Problem(0, "", "").StartsWith("NativeTestFailureBuilt")
-	CheckCommandLine.Problem(1, "Bad.strict:line 4", "=14").StartsWith("ScriptFolderShadowsBaseType")
-	CheckCommandLine.Problem(1, "Bad.strict:line 4", "(1, 2)").StartsWith("OutsideScriptTypeNotLinked")
-	if built is 0
-		return "NativeTestFailureBuilt: a test failing natively did not fail strict build"
+Problem(built Number, builtFull Number, checked Text, ran Text) Text
+	CheckCommandLine.Problem(0, 1, "Bad.strict:line 4", "(1, 2)\n=14") is ""
+	CheckCommandLine.Problem(1, 1, "Bad.strict:line 4", "(1, 2)\n=14").StartsWith("NormalBuildRanNativeTest")
+	CheckCommandLine.Problem(0, 0, "Bad.strict:line 4", "(1, 2)\n=14").StartsWith("FullBuildMissedNativeFailure")
+	CheckCommandLine.Problem(0, 1, "", "(1, 2)\n=14").StartsWith("LaterFileNotChecked")
+	CheckCommandLine.Problem(0, 1, "Bad.strict:line 4", "=14").StartsWith("ScriptFolderShadowsBaseType")
+	CheckCommandLine.Problem(0, 1, "Bad.strict:line 4", "(1, 2)").StartsWith("OutsideScriptTypeNotLinked")
+	if built is not 0
+		return "NormalBuildRanNativeTest: strict build without full ran native tests"
+	if builtFull is 0
+		return "FullBuildMissedNativeFailure: strict build full missed a failing native test"
 	if "Bad.strict:line" is not in checked
 		return "LaterFileNotChecked: strict check of two files did not check the second"
 	if "(1, 2)" is not in ran
 		return "ScriptFolderShadowsBaseType: a program Numbers beside a script broke Json.Values in strict run"
 	"=14" is in ran then "" else "OutsideScriptTypeNotLinked: strict run of a script outside the folder missed its type"
+CheckCleanDirty(repo Text) Text slow
+	Directory.Create(repo)
+	ignore(Process.RunTool(gitTool, "init -q \"" + repo + "\""))
+	File(repo + "/.gitignore").Write("obj/\n*.exe\n")
+	app = repo + "/BrokenApp.strict"
+	File(app).Write(brokenApp)
+	dirtyFirst = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
+	ignore(Process.RunTool(gitTool, gitAt + repo + "\" add .gitignore BrokenApp.strict"))
+	ignore(Process.RunTool(gitTool, gitAt + repo + "\" -c user.name=a -c user.email=a@b commit -q -m init"))
+	cleanBuilt = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
+	File(app).Write(editedApp)
+	dirtyAgain = CheckTests.RunTests(buildPrefix + "\"" + app + "\"", CheckTests.Alone)
+	if dirtyFirst.exitCode is 0 or dirtyAgain.exitCode is 0
+		return "DirtyBuildSkippedCheck: dirty checkout did not check BrokenApp.strict "
+	cleanBuilt.exitCode is 0 then "" else "CleanBuildRanCheck: clean checkout failed on skipped test: " + cleanBuilt.Output
 Prepare(folder Text, outside Text) slow
 	Directory.Create(folder + "/Scripts")
 	Directory.Create(outside)

@@ -16,16 +16,17 @@ Module(path Text, root Text, isCounting Boolean, isProgram Boolean, platform = -
 	NativeFolder.Module("Examples/NativeAdd", ".", false, false).types.First.Name.EndsWith("Adder")
 	started = Process.Elapsed
 	paths = Paths(path)
-	loaded = isCounting or Directory.Exists(path) then Collect(path, root) else TestFolder(path, root, sources)
+	isCollected = isCounting or Directory.Exists(path)
+	loaded = isCollected then Collect(path, root) else TestFolder(path, root, sources, isProgram is false)
 	types = isProgram then Program(loaded, path, root, sources) else loaded
 	counted = isCounting then CountedFiles(paths, root) else List(Text)
 	symbol = platform is Platform.IOS then "strict_main" else "main"
 	inlined = BuildProfile.Inline(Order(MissingNatives(types, path, root).Stubbed, paths.Length))
 	Phases.Report("Frontend done", started)
 	EmitModule(inlined, isProgram then "Run" else TestCodegen.Runner, counted, paths.Length, symbol, platform)
-TestFolder(path Text, root Text, sources Texts) List(TypeEntry)
+TestFolder(path Text, root Text, sources Texts, withTests = true) List(TypeEntry)
 	NativeFolder(gated = Greeting).TestFolder("Missing.strict", ".", List(Text)) is Greeting
-	gated.Length > 0 then gated else Execute(selection).Load(path, root, true, sources)
+	gated.Length > 0 then gated else Execute(selection).Load(path, root, withTests, sources, isChecked)
 Natives(path Text, root Text, types List(TypeEntry)) Texts slow
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Adder) is ("Examples/NativeAdd/native")
 	NativeFolder.Natives("Examples", ".", List(TypeEntry) + Foreign.Shorter).Length is 0

@@ -220,14 +220,15 @@ Mutate(mutants Mutants, linked LinkRound, files Texts, inference TypeInference) 
 	survived = ok then mutants.RunMutants(linked.entries, linker.root, files, inference, deps, sourceStamps, quick) else 0
 	Directory.Change(home)
 	survived
-Load(path Text, root Text, withTests = true, sources Texts = List(Text)) List(TypeEntry)
+Load(path Text, root Text, withTests = true, sources Texts = List(Text), isChecked = false) List(TypeEntry)
 	started = Process.Elapsed
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	entries = cache.Unpack(File(cache.Path).ReadBytes)
-	isReady = withTests and selection is "" and IsEdited(path) is false and NamedFiles.None.IsPassed(path)
+	isReady = (withTests or isChecked) and selection is "" and IsEdited(path) is false and NamedFiles.None.IsPassed(path)
 	types = isReady then cache.Current(entries) else List(TypeEntry)
 	Phases.Report("Bytecode cache " + (types.Length > 0 then "hit" else "miss"), started)
-	types.Length > 0 then types else FileCompiler(false, selection).Compile(path, root, withTests, sources)
+	compiler = FileCompiler(false, selection, isChecked = isChecked)
+	types.Length > 0 then types else compiler.Compile(path, root, withTests, sources)
 HasRun(type TypeEntry) Boolean
 	Execute.HasRun(TypeEntry.HelloLogger)
 	Execute.HasRun(TypeEntry("A", List(MemberEntry), List(MethodEntry))) is false

@@ -3,14 +3,14 @@ has at Number
 constant Blurring = Corners(Unswitching.Blurring, 2)
 Calls Texts
 	Blurring.Calls.Length is 4
-	Blurring.Calls(0) is "bitmap.IsInside(pixel, -1, -1)"
-	Blurring.Calls(1) is "bitmap.IsInside(pixel, 2 - 1, -1)"
-	Blurring.Calls(3) is "bitmap.IsInside(pixel, 2 - 1, 2 - 1)"
+	Blurring.Calls(0) is "image.IsInside(pixel, -1, -1)"
+	Blurring.Calls(1) is "image.IsInside(pixel, 2 - 1, -1)"
+	Blurring.Calls(3) is "image.IsInside(pixel, 2 - 1, 2 - 1)"
 	Corners(Unswitching.Single, 1).Calls.Length is 2 and Corners(Unswitching.Single, 1).Calls(0).StartsWith("f(")
 	for 2 ^ unswitching.LoopNames(at).Length
 		Call(value)
 Call(corner Number) Text
-	Blurring.Call(2) is "bitmap.IsInside(pixel, -1, 2 - 1)"
+	Blurring.Call(2) is "image.IsInside(pixel, -1, 2 - 1)"
 	call = unswitching.Call(at + 1)
 	names = unswitching.LoopNames(at)
 	loops = unswitching.Names(at)

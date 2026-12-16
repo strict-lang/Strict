@@ -4,11 +4,11 @@ constant Blurring = Unswitching(Callees.Sums, "ImageProcessing")
 constant Blurred = Blurring.Lines
 constant hoisting = Blurring.Hoist(2)
 constant Nested = Callees.Sums.Slice(0, 3)
-constant Checked = "\t\t\tif bitmap.IsInside(pixel, x, y)"
+constant Checked = "\t\t\tif image.IsInside(pixel, x, y)"
 constant loopVariables = ("value", "outer", "index")
 constant Single = Unswitching(("Run", "\tfor Range(-1, 2)", "\t\tif f(value, outer)"), "")
-constant Moving = Unswitching(Nested + "\t\tif bitmap.IsInside(pixel, x, y)" + "\t\t\tpixel = pixel + 1", "ImageProcessing")
-constant Mixed = Unswitching(("Sums(bitmap Bitmap, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in 3, Range(-1, 2)", "\t\tif bitmap.IsInside(pixel, x, 0)", "\t\t\tsum = sum + 1", "\tsum"), "ImageProcessing")
+constant Moving = Unswitching(Nested + "\t\tif image.IsInside(pixel, x, y)" + "\t\t\tpixel = pixel + 1", "ImageProcessing")
+constant Mixed = Unswitching(("Sums(image Image, pixel Number) Number", "\tmutable sum = 0", "\tfor y, x in 3, Range(-1, 2)", "\t\tif image.IsInside(pixel, x, 0)", "\t\t\tsum = sum + 1", "\tsum"), "ImageProcessing")
 constant forText = "for "
 constant ifText = "if "
 Lines Texts
@@ -34,7 +34,7 @@ Find(start Number) Number
 	Number.NotFound
 Hoist(at Number) Texts
 	Blurring.Hoist(2).Length is 7
-	hoisting(0).StartsWith("\tif bitmap.IsInside(pixel, -1, -1) and ") and hoisting(3) is "\telse"
+	hoisting(0).StartsWith("\tif image.IsInside(pixel, -1, -1) and ") and hoisting(3) is "\telse"
 	hoisting(2).StartsWith("\t\t\tsum = sum + ")
 	hoisting(1) is "\t\tfor y, x in Range(-1, 2), Range(-1, 2)"
 	tabs = lines(at).Substring(0, BodyParser.Indent(lines(at)))
@@ -61,7 +61,7 @@ IsHoistable(at Number) Boolean
 	isBody and BodyParser.Indent(lines(condition)) is BodyParser.Indent(lines(at)) + 1 and IsMonotone(at)
 IsStatements(condition Number) Boolean
 	Blurring.IsStatements(3)
-	Unswitching(Nested + Checked + "\t\t\t\tbitmap.Colors(pixel)", "ImageProcessing").IsStatements(3) is false
+	Unswitching(Nested + Checked + "\t\t\t\timage.Colors(pixel)", "ImageProcessing").IsStatements(3) is false
 	Unswitching(Nested + Checked, "ImageProcessing").IsStatements(3) is false
 	Moving.IsStatements(3) is false
 	end = Callees(lines, folder).BlockEnd(condition)
@@ -74,7 +74,7 @@ IsIndependent(tokens Texts, checked Texts) Boolean
 	Blurring.IsIndependent(Tokenizer("sum = sum + 1").Tokens, ("pixel", "x"))
 	Blurring.IsIndependent(Tokenizer("let at = pixel").Tokens, ("pixel", "x"))
 	Blurring.IsIndependent(Tokenizer("pixel = pixel + 1").Tokens, ("pixel", "x")) is false
-	Blurring.IsIndependent(Tokenizer("bitmap.Colors(pixel)").Tokens, ("pixel", "x")) is false
+	Blurring.IsIndependent(Tokenizer("image.Colors(pixel)").Tokens, ("pixel", "x")) is false
 	Blurring.IsIndependent(Tokenizer("sum").Tokens, ("pixel", "x")) is false
 	Blurring.IsIndependent(Tokenizer("log.Write(sum)").Tokens, ("pixel", "x")) is false
 	Blurring.IsIndependent(Tokenizer("let pixel = 1").Tokens, ("pixel", "x")) is false
@@ -116,7 +116,7 @@ Bounds(at Number, position Number) Texts
 	parts = Callees(lines, folder).Parts(iterable.Substring(6, iterable.Length - 7))
 	parts.Length is 2 then parts else List(Text)
 Call(at Number) Texts
-	Blurring.Call(3) is ("bitmap", "IsInside", "pixel", "x", "y")
+	Blurring.Call(3) is ("image", "IsInside", "pixel", "x", "y")
 	Blurring.Call(4).Length is 0
 	Unswitching(List(Text) + "\tif IsInside(1)", "").Call(0) is ("", "IsInside", "1")
 	Unswitching(List(Text) + "\tif f(1).Is(value)", "").Call(0).Length is 0
@@ -150,9 +150,9 @@ Arguments(at Number) Texts
 	call.Length < 2 then List(Text) else call.Slice(2, call.Length - 2)
 IsMonotone(at Number) Boolean
 	Blurring.IsMonotone(2)
-	Unswitching(Nested + "\t\tif bitmap.IsInside(pixel, x, 1)", "ImageProcessing").IsMonotone(2)
-	Unswitching(Nested + "\t\tif bitmap.IsInside(pixel, x, index)", "ImageProcessing").IsMonotone(2) is false
-	Unswitching(Nested + "\t\tif bitmap.IsOpaque", "ImageProcessing").IsMonotone(2) is false
+	Unswitching(Nested + "\t\tif image.IsInside(pixel, x, 1)", "ImageProcessing").IsMonotone(2)
+	Unswitching(Nested + "\t\tif image.IsInside(pixel, x, index)", "ImageProcessing").IsMonotone(2) is false
+	Unswitching(Nested + "\t\tif image.IsOpaque", "ImageProcessing").IsMonotone(2) is false
 	call = Call(at + 1)
 	callee = call.Length < 3 then List(Text) else Callees(lines, folder).Lines(call(0), call(1), at)
 	parameters = callee.Length < 2 then List(Text) else HeaderTokens(Tokenizer(callee.First).Tokens).ParameterNames
