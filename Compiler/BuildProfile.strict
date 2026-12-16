@@ -141,3 +141,20 @@ Pick(byName Dictionary(Text, TypeEntry), name Text, at Number, methods Texts) Ty
 		return BinaryLinks.Unknown
 	found = byName(name)
 	at < 0 then TypeEntry(found, Name = name) else TypeEntry(name, found.members, BinaryLinks.User.Pick(found, methods))
+HasMethods(known List(MethodEntry), other List(MethodEntry)) Boolean
+	BuildProfile.HasMethods(NativeFolder.Counting.methods, List(MethodEntry))
+	BuildProfile.HasMethods(NativeFolder.Counting.methods, NativeFolder.Counting.methods)
+	BuildProfile.HasMethods(NativeFolder.Counting.methods, NativeFolder.Initializing.methods) is false
+	for other
+		if HasSignature(known, value) is false
+			return false
+	true
+HasSignature(known List(MethodEntry), target MethodEntry) Boolean
+	BuildProfile.HasSignature(NativeFolder.Counting.methods, NativeFolder.Counting.methods.First)
+	BuildProfile.HasSignature(NativeFolder.Counting.methods, NativeFolder.Initializing.methods.First) is false
+	for known
+		isSame = value.Name is target.Name and value.parameters.Length is target.parameters.Length
+		isTyped = target.parameters.Length is 0 or value.SignatureTypes is target.SignatureTypes
+		if isSame and value.returnType is target.returnType and isTyped
+			return true
+	false

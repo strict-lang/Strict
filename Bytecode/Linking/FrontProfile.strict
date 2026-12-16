@@ -6,13 +6,33 @@ constant prePath = "obj/output/Pre"
 constant preSource = "./obj/output/PreSelf.strict"
 constant preLines = ("has item PreSelf", "Self PreSelf", "\titem")
 constant filesText = " files)"
-Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry)) TypeEntry
+Entry(main TypeCodegen, withTests Boolean, isQuiet Boolean, selection = "", kept = List(MethodEntry), host = FileCompiler) TypeEntry
 	FrontProfile.Entry(Running, false, true).Name is "A"
 	FrontProfile.Entry(Running, true, true).methods.Length is 2
+	constant cachedRun = TypeEntry("Strict/A", List(MemberEntry) + MemberEntry.SevenMember, Running.Entry.methods)
+	constant seeded = MethodGroups.Prepare(FileCompiler(Known = Dictionary(("Strict/A:Run", cachedRun))), List(Text), ".")
+	FrontProfile.Entry(Running, true, true, host = seeded).members is cachedRun.members
 	started = Process.Elapsed
-	entry = withTests then TestCodegen(main, isQuiet, selection, kept).Entry else main.Entry
+	canCache = withTests and host.isOptimizing and Linker.IsChecking is false and main.fullName is in host.Covered
+	cached = canCache then host.Known(host.Covered(main.fullName).Last) else BinaryLinks.Unknown
+	entry = withTests then CachedEntry(TestCodegen(main, isQuiet, selection, kept), cached) else main.Entry
 	Phases.Report("Frontend / main codegen (" + entry.methods.Length + " methods)", started)
 	entry
+CachedEntry(codegen TestCodegen, cached TypeEntry, givenTests = List(MethodEntry), tried = List(Text)) TypeEntry
+	FrontProfile.CachedEntry(TestCodegen.Even, BinaryLinks.Unknown) is TestCodegen.Even.Entry
+	FrontProfile.CachedEntry(TestCodegen.Even, TestCodegen.Even.types.Entry) is TestCodegen.Even.Entry
+	constant emptyEven = TypeEntry("Strict/Even", List(MemberEntry), List(MethodEntry))
+	FrontProfile.CachedEntry(TestCodegen.Even, emptyEven) is TestCodegen.Even.Entry
+	if cached.Name is ""
+		return codegen.Entry
+	tests = givenTests.Length > 0 then givenTests else (codegen.kept.Length > 0 then codegen.kept else codegen.Tests)
+	pool = TypeEntry(TypeEntry.ShortName(codegen.types.fullName), cached.members, cached.methods)
+	current = codegen.Reachable(pool.methods, tests + codegen.Runs(pool.methods))
+	missing = tried.Length >= 8 then List(Text) else LinkSignature.MissingOwn(pool, codegen.types, current, tried)
+	if missing.Length is 0
+		return TypeEntry(pool.Name, pool.members, current)
+	next = TypeEntry(pool.Name, pool.members, pool.methods + codegen.types.Methods(missing))
+	CachedEntry(codegen, next, tests, tried + missing)
 Keep(isJudged Boolean, seeds List(TypeEntry)) List(MethodEntry)
 	FrontProfile.Keep(false, List(TypeEntry)).Length is 0
 	isJudged then Tests(seeds.First.methods) else List(MethodEntry)

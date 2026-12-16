@@ -131,3 +131,32 @@ EmptyCollection(type Text, localName Text) TypeEntry
 		pairs = MemberEntry("keysAndValues", "Strict/List(List(" + inner + "))", List(InstructionEntry), false)
 		return TypeEntry(localName, List(MemberEntry) + pairs, List(MethodEntry))
 	BinaryLinks.Unknown
+Offsets(lengths Numbers, start Number) Numbers
+	LinkSignature.Offsets((3, 5, 2), 10) is (10, 13, 18)
+	LinkSignature.Offsets(List(Number), 4).Length is 0
+	mutable offset = start
+	for lengths
+		current = offset
+		offset = offset + value
+		current
+DecodeTypes(lengths Numbers, offsets Numbers, bytes Numbers) List(TypeEntry)
+	constant helloBytes = TypeEntry.HelloLogger.Bytes
+	LinkSignature.DecodeTypes(List(Number) + helloBytes.Length, List(Number) + 0, helloBytes).First.Name is "HelloLogger"
+	for lengths
+		EntryDecoder.Of(bytes.Slice(offsets(index), value)).Type
+MissingOwn(pool TypeEntry, main TypeCodegen, current List(MethodEntry), tried Texts = List(Text)) Texts
+	constant partial = TypeEntry("Strict/Even", List(MemberEntry), List(MethodEntry))
+	LinkSignature.MissingOwn(partial, TestCodegen.Even.types, TestCodegen.Even.Tests) is ("IsEven")
+	LinkSignature.MissingOwn(TestCodegen.Even.types.Entry, TestCodegen.Even.types, TestCodegen.Even.Tests).Length is 0
+	LinkSignature.MissingOwn(partial, TestCodegen.Even.types, TestCodegen.Even.Tests, List(Text) + "IsEven").Length is 0
+	LinkSignature.MissingOwn(partial, TestCodegen.Running.types, List(MethodEntry)) is ("Run")
+	declared = TypeShape(main.lines).MethodScope.names
+	starter = DefaultInstance.Starter
+	hasStart = tried.Length is 0 and DefaultInstance(main.Generator).HasComputed(TypeEntry.ShortName(main.fullName))
+	roots = tried.Length > 0 then List(Text) else List(Text) + "Run" + (hasStart then List(Text) + starter else List(Text))
+	grouped = Linker.Sample.UsedMethods(TypeEntry(main.fullName, List(MemberEntry), current).Invoked)
+	wanted = MethodGroups.UniqueTexts(roots + (main.fullName is in grouped then grouped(main.fullName) else List(Text)))
+	for wanted - tried
+		isKnown = value is starter or value.IndexOf("(") > 0 or value.StartsWith("to ") or value is in declared
+		if isKnown and value.StartsWith(TestCodegen.Runner) is false and BinaryLinks.User.Matching(pool, value).Length is 0
+			value

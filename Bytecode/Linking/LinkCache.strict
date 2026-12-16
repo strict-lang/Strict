@@ -53,14 +53,15 @@ Read(path Text, files Texts, stamps Numbers, isExact = true) Dictionary(Text, Ty
 Decode(keys Texts, lengths Numbers, bytes Numbers, start Number) Dictionary(Text, TypeEntry)
 	Sample.Decode(List(Text) + "Strict/Logger:", List(Number) + 99, (1, 2, 3), 0).Length is 0
 	Sample.Decode(List(Text), List(Number), List(Number), 0).Length is 0
+	constant pairBytes = (9, 9) + TypeEntry.HelloLogger.Bytes + TypeEntry.CharacterEntry.Bytes
+	constant pairLengths = (TypeEntry.HelloLogger.Bytes.Length, TypeEntry.CharacterEntry.Bytes.Length)
+	Sample.Decode(("Strict/Logger:", "Strict/Character:"), pairLengths, pairBytes, 2).Length is 2
 	if start + lengths.Sum > bytes.Length
 		return Dictionary(Text, TypeEntry)
+	decoded = LinkSignature.DecodeTypes(lengths, LinkSignature.Offsets(lengths, start), bytes)
 	mutable result = Dictionary(Text, TypeEntry)
-	mutable offset = start
 	for keys
-		length = lengths(index)
-		result(value) = EntryDecoder.Of(bytes.Slice(offset, length)).Type
-		offset = offset + length
+		result(value) = decoded(index)
 	result
 At(files Texts, stamps Numbers, current Dictionary(Text, TypeEntry), isSameSet = true) Dictionary(Text, TypeEntry) slow
 	Sample.At(FileCompiler.Logging + "App/Skip.strict", (1, 2, 3, 4), sampleKnown, false).Length is 1

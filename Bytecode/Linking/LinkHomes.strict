@@ -144,8 +144,11 @@ Head(type Text) List(ZipEntry) slow
 Seed(files Texts, root Text) slow
 	Single.Seed(FileCompiler.Logging, ".") is not Error
 	sources = BinarySources(files).Stamped
-	cached = LinkCache(root).At(files, sources.stamps, Dictionary(Text, TypeEntry), false)
-	if cached.Length >= (files.Length - 32).Maximum(1)
+	cache = LinkCache(root)
+	limit = (files.Length - 32).Maximum(1)
+	isMany = files.Length >= InferenceDisk.MinimumFiles
+	stored = isMany then cache.StoredCount(cache.CachePath(files, true), files, sources.stamps) else 0
+	if stored >= limit or cache.At(files, sources.stamps, Dictionary(Text, TypeEntry), false).Length >= limit
 		return
 	stamps = sources.Indexed
 	named = NamedFiles.Of(files)
@@ -154,7 +157,7 @@ Seed(files Texts, root Text) slow
 		claimed = ClaimHome(FileCompiler.Normalize(value), root, named, stamps)
 		if claimed.Name is not ""
 			known(claimed.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(claimed).Sorted, ";")) = claimed
-	ignore(LinkCache(root).Save(sources, known, List(Text), 0))
+	ignore(cache.Save(sources, known, List(Text), 0))
 ClaimHome(source Text, root Text, named NamedFiles, stamps Dictionary(Text, Number)) TypeEntry slow
 	Single.ClaimHome("./Missing.strict", ".", NamedFiles.None, Dictionary(Text, Number)).Name is ""
 	file = BinaryFile(source)
