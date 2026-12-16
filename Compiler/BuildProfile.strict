@@ -91,3 +91,10 @@ Bytes(paths Texts) Number
 	for paths
 		total = total + (File(value).Exists then File(value).Length else 0)
 	total
+Pick(byName Dictionary(Text, TypeEntry), name Text, at Number, methods Texts) TypeEntry
+	BuildProfile.Pick(FolderBuild.CountedMap, NativeFolder.Counting.Name, 8, List(Text)).methods.Length is 0
+	BuildProfile.Pick(NativeFolder.NoTypes, NativeFolder.Counting.Name, -1, List(Text)).Name is ""
+	if name is not in byName
+		return BinaryLinks.Unknown
+	found = byName(name)
+	at < 0 then found else TypeEntry(found.Name, found.members, BinaryLinks.User.Pick(found, methods))

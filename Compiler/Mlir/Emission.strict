@@ -6,5 +6,7 @@ Emit(function EmitFunction) Text
 	isRec = recursed.Length > 0 then function.Symbol is in recursed else function.Symbol is in recursive
 	wired = EmitFunction(function, body = BodyEmitter(isRec))
 	emitted = Entry.Optimize(function.method, EmitBody(KindLearning(wired).Indexed).Text)
+	if WholeFunction(function).IsWhole is false
+		return emitted
 	whole = WholeBody(EmitFunction(function, body = BodyEmitter(true)), functions).Lines
 	whole.Length is 0 then emitted else emitted + "\n" + Text.Combine(whole, "\n")

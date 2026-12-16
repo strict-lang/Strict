@@ -7,6 +7,10 @@ constant Options = ("windows", "linux", "web", "edit", "android", "ios", "fast",
 constant run = "run"
 constant build = "build"
 constant strictExtension = ".strict"
+constant colon = ":"
+constant semicolon = ";"
+constant linksEntry = "links"
+constant CountedMap = Dictionary((NativeFolder.Counting.Name, NativeFolder.Counting))
 IsBare Boolean
 	FolderBuild(List(Text) + build).IsBare and FolderBuild((build, ".", "windows")).IsBare
 	FolderBuild(List(Text) + run).IsBare
@@ -93,7 +97,7 @@ SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 	for merged
 		if value.Name is in valid or value.Name.IndexOf("(") >= 0
 			cleaned = TypeEntry(value, methods = Clean(value.methods))
-			known(cleaned.Name + ":" + Text.Combine(BinaryLinks.User.CollectNames(cleaned).Sorted, ";")) = cleaned
+			known(cleaned.Name + colon + Text.Combine(BinaryLinks.User.CollectNames(cleaned).Sorted, semicolon)) = cleaned
 	ignore(LinkCache(root).Save(BinarySources(files).Stamped, known, List(Text), 0))
 	merged
 Clean(methods List(MethodEntry)) List(MethodEntry)
@@ -101,3 +105,69 @@ Clean(methods List(MethodEntry)) List(MethodEntry)
 	for methods
 		if value.Name.StartsWith(TestCodegen.Runner) is false
 			value
+PackChunk(output Text, counted List(TypeEntry), mainCount Number) Bytes slow
+	FolderBuild(("", "")).PackChunk("obj/output/Chunked.strictbinary", NativeFolder.Greeting, 1).Length > 50
+	byName = InfByName
+	mutable kept = List(Mutable(TypeEntry))
+	mutable links = List(Mutable(Text))
+	for counted
+		key = index >= mainCount and byName.Length > 0 then LinkKey(value, byName) else ""
+		if key is ""
+			kept.Add(value)
+		else
+			links.Add(key)
+	BinaryFile(output).Pack(List(Number), kept, links)
+InfByName Dictionary(Text, TypeEntry) slow
+	FolderBuild(("", "")).InfByName.Length is 0
+	if given.Length < 2 or given(1) is "" or File(given(1)).Exists is false
+		return NativeFolder.NoTypes
+	dec = EntryDecoder.Of(File(given(1)).ReadBytes)
+	counts = dec.stream.Slice(1 + dec.stream(0), dec.stream.Length - 1 - dec.stream(0))
+	mutable byName = Dictionary(Text, TypeEntry)
+	for LinkCache(given(0)).At(dec.names.Slice(0, counts(0)), counts.Slice(2, counts(0)), NativeFolder.NoTypes, false)
+		byName(value.Value.Name) = value.Value
+	byName
+SharedByName(chunks List(Texts), root Text) Dictionary(Text, TypeEntry) slow
+	FolderBuild.SharedByName(List(Texts), ".").Length is 0
+	if chunks.Length < 2
+		return NativeFolder.NoTypes
+	mutable all = List(Mutable(Text))
+	for chunk, file in chunks, chunk
+		all.Add(file)
+	files = SourceFiles(root).Of(FileCompiler.Normalize(all.First), all)
+	mutable byName = Dictionary(Text, TypeEntry)
+	for LinkCache(root).At(files, BinarySources(files).Stamped.stamps, NativeFolder.NoTypes, false)
+		byName(value.Value.Name) = value.Value
+	byName
+LinkKey(entry TypeEntry, byName Dictionary(Text, TypeEntry)) Text
+	FolderBuild.LinkKey(NativeFolder.Counting, CountedMap) is NativeFolder.Counting.Name
+	FolderBuild.LinkKey(NativeFolder.Other, CountedMap) is ""
+	if entry.Name is not in byName or entry.members is not byName(entry.Name).members
+		return ""
+	found = byName(entry.Name)
+	if entry.methods is found.methods
+		return entry.Name
+	if entry.methods.Length is 0
+		return entry.Name + colon
+	names = BinaryLinks.User.CollectNames(entry)
+	BinaryLinks.User.Pick(found, names) is entry.methods then entry.Name + colon + Text.Combine(names, semicolon) else ""
+DecodeEntries(entries List(ZipEntry), byName Dictionary(Text, TypeEntry)) List(TypeEntry)
+	FolderBuild.DecodeEntries(BinaryFile.Packing, NativeFolder.NoTypes).First.Name is TypeEntry.HelloLogger.Name
+	mutable types = List(Mutable(TypeEntry))
+	for entry, item in entries, EntryTypes(entry, byName)
+		if item.Name is ""
+			return List(TypeEntry)
+		types.Add(item)
+	types
+EntryTypes(entry ZipEntry, byName Dictionary(Text, TypeEntry)) List(TypeEntry)
+	FolderBuild.EntryTypes(BinaryFile.Packing(1), NativeFolder.NoTypes).First.Name is TypeEntry.HelloLogger.Name
+	FolderBuild.EntryTypes(ZipEntry(linksEntry, 65), NativeFolder.NoTypes).First.Name is ""
+	if entry.Name.EndsWith(".bytecode")
+		return List(TypeEntry) + EntryDecoder.Of(entry.content).Type
+	if entry.Name is not linksEntry
+		return List(TypeEntry)
+	for ByteEncoder(entry.content).Spell(0, entry.content.Length).Lines
+		at = value.IndexOf(colon)
+		name = at > 0 then value.Substring(0, at) else value
+		methods = at > 0 and at + 1 < value.Length then value.Substring(at + 1).Split(semicolon) else List(Text)
+		BuildProfile.Pick(byName, name, at, methods)

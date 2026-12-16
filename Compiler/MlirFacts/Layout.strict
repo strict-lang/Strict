@@ -139,6 +139,8 @@ Indexed List(MemberEntry)
 	Layout(ParameterSlots.Membered.function).Indexed.Length is 1
 	Layout(ParameterSlots.Reading.function).Indexed.Length is 0
 	Layout(ParameterSlots.Pairs.function).Indexed.Length is 0
+	if function.type.members.Length is 0
+		return List(MemberEntry)
 	layout = Layout(function)
 	isWrapper = layout.Represent(TypeEntry.ShortName(function.type.Name)).StartsWith(list)
 	if KindShapes(function).IsListed(function.type.Name) or (layout.IsStruct(function.type.Name) or isWrapper) is false

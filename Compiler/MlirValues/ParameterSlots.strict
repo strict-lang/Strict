@@ -45,12 +45,21 @@ Hoist(entries List(MemberEntry)) Texts
 	Layout(EmitFunction(List(TypeEntry) + Texting, Texting, Membered.function.method)).Indexed.Length is 0
 	Reading.Hoist(Reading.function.method.parameters).Length is 4
 	Membered.Hoist(memberedLayout.Indexed).First is "    %q_numbers = llvm.load %v_numbers : !llvm.ptr -> f64"
+	if HasList(entries) is false
+		return List(Text)
 	fixed = Layout(function).FixedLists
 	mutable lines = List(Mutable(Text))
 	for entries
 		if value.Name is in fixed
 			lines = lines + function.Load(qText + value.Name, "%v_" + value.Name) + Start(value.Name, qText + value.Name)
 	lines
+HasList(entries List(MemberEntry)) Boolean
+	Reading.HasList(Reading.function.method.parameters)
+	Reading.HasList(List(MemberEntry)) is false
+	for entries
+		if value.typeName.StartsWith("Strict/List(")
+			return true
+	false
 Start(name Text, parameter Text) Texts
 	Reading.Start("numbers", "%p1").First is "    %h_numbers = func.call @strict_list_hoisted(%p1) : (f64) -> !llvm.ptr"
 	Reading.Start("numbers", "%p1").Last is "    %k_numbers = func.call @strict_list_version() : () -> i64"

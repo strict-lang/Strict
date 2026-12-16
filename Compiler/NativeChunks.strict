@@ -38,7 +38,7 @@ Compile(chunks List(Texts), root Text, base Text) List(List(TypeEntry))
 	if clash is not ""
 		logger.Log(clash)
 		return (List(TypeEntry), List(TypeEntry))
-	loaded = Decodings(Prepare(chunks, root, base), chunks)
+	loaded = Decodings(Prepare(chunks, root, base), chunks, root)
 	for chunks
 		loaded(index).Length > 0 then loaded(index) else NativeFolder(selection, false).CollectAll(value, root)
 Clash(chunks List(Texts)) Text
@@ -92,7 +92,7 @@ Save(output Text, root Text, paths Texts)
 	counted = hasInf then CollectCached(infPath, paths, root) else folder.CollectAll(paths, root)
 	if counted.Length < paths.Length
 		return Error("ChunkNotCompiled")
-	File(output).Write(BinaryFile(output).Pack(List(Number), counted, List(Text)))
+	File(output).Write(FolderBuild((root, hasInf then infPath else "")).PackChunk(output, counted, paths.Length))
 	Stamp(output, paths, root, counted, stamp)
 CollectCached(infPath Text, paths Texts, root Text) List(TypeEntry) native
 	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
@@ -178,19 +178,17 @@ Stamp(output Text, paths Texts, root Text, types List(TypeEntry), stamp = Fronte
 		inputs.Add(TypeSource(value).Locate(Path(paths.First).PathOnly.text))
 	lines = (List(Text) + Key(paths, root, stamp)) + NativeCache.Adding.Snapshot(inputs.Unique)
 	File(output + stampExtension).Write(Text.Combine(lines, "\n"))
-Decodings(outputs Texts, chunks List(Texts)) List(List(TypeEntry))
+Decodings(outputs Texts, chunks List(Texts), root = ".") List(List(TypeEntry))
 	NativeChunks.Decodings(List(Text) + Unsaved, Single).First.Length is 0
 	NativeChunks.Decodings(List(Text) + "", Single).Length is 1
+	byName = chunks.Length > 1 then FolderBuild.SharedByName(chunks, root) else NativeFolder.NoTypes
 	for outputs
-		Decode(value, chunks(index).Length)
-Decode(output Text, count Number) List(TypeEntry)
+		Decode(value, chunks(index).Length, byName)
+Decode(output Text, count Number, byName = NativeFolder.NoTypes) List(TypeEntry)
 	NativeChunks.Decode(Unsaved, 1).Length is 0
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Decode(Saving, 2)(1).Name is "Strict/Examples/HelloLogger"
 	if File(output).Exists is false
 		return List(TypeEntry)
-	mutable types = List(Mutable(TypeEntry))
-	for BinaryFile(output).Unpack(File(output).ReadBytes)
-		if value.Name.EndsWith(".bytecode")
-			types.Add(EntryDecoder.Of(value.content).Type)
+	types = FolderBuild.DecodeEntries(BinaryFile(output).Unpack(File(output).ReadBytes), byName)
 	types.Length < count then List(TypeEntry) else types
