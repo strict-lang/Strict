@@ -5,6 +5,7 @@ constant Saving = "obj/output/Hellos.strictbinary"
 constant Unsaved = "obj/output/Unsaved.strictbinary"
 constant Pended = "obj/output/Pended"
 constant cachedInf = "obj/output/Infer.inference"
+constant hellos = List(Texts) + NativeFolder.Hellos
 constant Stamping = "obj/output/Stamping.strictbinary"
 constant hashStep = 31
 constant unrecorded = NativeChunks.StampFor(TypeEntry.FormatVersion, (BinarySources.CompilerStamp, NativeChunks.Settings))
@@ -95,7 +96,7 @@ Save(output Text, root Text, paths Texts)
 		File(output).Write(FolderBuild.PackChunk(output, counted, paths.Length))
 	Stamp(output, paths, root, counted, stamp)
 CollectCached(infPath Text, paths Texts, root Text, output = "") List(TypeEntry) native
-	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
+	NativeChunks("*").WriteInference(hellos, ".", cachedInf) is not Error
 	NativeChunks("*").CollectCached(cachedInf, NativeFolder.Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
 	decoded = EntryDecoder.Of(File(infPath).ReadBytes)
 	counts = decoded.stream.Slice(1 + decoded.stream(0), decoded.stream.Length - 1 - decoded.stream(0))
@@ -106,7 +107,7 @@ CollectCached(infPath Text, paths Texts, root Text, output = "") List(TypeEntry)
 	folder = NativeFolder(selection, false, isChecked = File(infPath + checkedExtension).Exists, shared = shared)
 	FolderBuild.SaveChunk(output, folder.CollectAll(paths, root, sourced, inferred), paths.Length, shared)
 WriteInference(chunks List(Texts), root Text, path Text, knownFiles Texts = List(Text)) native
-	NativeChunks("*").WriteInference(List(Texts) + NativeFolder.Hellos, ".", cachedInf) is not Error
+	File(cachedInf).Exists or NativeChunks("*").WriteInference(hellos, ".", cachedInf) is not Error
 	mutable all = List(Mutable(Text))
 	for chunk, file in chunks, chunk
 		all.Add(file)

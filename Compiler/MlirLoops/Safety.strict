@@ -64,32 +64,37 @@ Calls Dictionary(Text, Number)
 	Gated.Calls("Hosted_Result_0") is 1
 	Tensored.Calls(Tensors.Attending.function.Symbol) is 2
 	Texted.Calls(Purity.Pooled + Numeric.Named.Symbol) is 2
-	flags = Spread(Direct)
-	heavy = Spread(Heavy)
-	pooled = Pooling(functions, edges, Flag(false)).Kinds
-	devices = Spread(Flag(true))
+	keys = Pooling(functions, edges, List(Number)).Keys(memory)
+	flags = Spread(Direct(keys))
+	heavy = Spread(Heavy(keys))
+	pooled = Pooling(functions, edges, Flag(false, keys)).Kinds
+	devices = Spread(Flag(true, keys))
 	mutable calls = Dictionary(Text, Number)
 	for functions
 		calls(value.Symbol) = flags(index) is 1 then 0 else (heavy(index) is 1 then 2 else 1)
 		calls(Purity.Pooled + value.Symbol) = pooled(index)
 		calls(Cost.Reaching + value.Symbol) = devices(index)
 	ErringMap(functions).Mark(calls)
-Direct Numbers
+Direct(givenKeys Texts = List(Text)) Numbers
 	Rowed.Direct is (0, 0, 1)
+	constant seeded = EmissionMemory.Empty.SetFlag(direct, "k1", 1)
+	Safety(Rows, Rowed.edges, seeded).Direct(("k1", "k2", "k3")).First is 1
 	Gated.Direct is (2)
 	dispatching.Direct is (0)
 	pool = Pooling(functions, edges, List(Number))
-	keys = pool.Keys(memory)
+	keys = givenKeys.Length is functions.Length then givenKeys else pool.Keys(memory)
 	raw = pool.Directs(false, memory, keys)
 	for functions
 		if raw(index) < 2 and memory.Flag(direct, keys(index)) is Number.NotFound
 			memory = memory.SetFlag(direct, keys(index), raw(index))
 		raw(index)
-Heavy Numbers
+Heavy(givenKeys Texts = List(Text)) Numbers
 	Rowed.Heavy is (0, 0, 0)
+	constant seeded = EmissionMemory.Empty.SetFlag(heavyText, "k1", 1)
+	Safety(Rows, Rowed.edges, seeded).Heavy(("k1", "k2", "k3")).First is 1
 	Tensored.Heavy is (1)
 	pool = Pooling(functions, edges, List(Number))
-	keys = pool.Keys(memory)
+	keys = givenKeys.Length is functions.Length then givenKeys else pool.Keys(memory)
 	raw = pool.Heavies(false, memory, keys)
 	for functions
 		if memory.Flag(heavyText, keys(index)) is Number.NotFound
@@ -115,8 +120,10 @@ WasHeavy(function EmitFunction, isDevice = false) Boolean
 		if isLoop and (isDevice then GpuCheck(function, index).IsGpu else TokenRows(function, index).Call >= 0)
 			return true
 	false
-Flag(isDevice Boolean) Numbers
+Flag(isDevice Boolean, givenKeys Texts = List(Text)) Numbers
 	Rowed.Flag(false) is (0, 0, 1)
+	constant seeded = EmissionMemory.Empty.SetFlag(direct, "k1" + Purity.Pooled, 1)
+	Safety(Rows, Rowed.edges, seeded).Flag(false, ("k1", "k2", "k3")).First is 1
 	Gated.Flag(false) is (1)
 	Rowed.Flag(true).First is 1 and Rowed.Flag(true)(1) is 0
 	pureCycle.Spread(pureCycle.Flag(false)) is (0, 0)
@@ -124,7 +131,7 @@ Flag(isDevice Boolean) Numbers
 	setCycle.Spread(setCycle.Flag(false)) is (1, 1)
 	writeCycle.Spread(writeCycle.Flag(false)) is (1, 1)
 	pool = Pooling(functions, edges, List(Number))
-	keys = pool.Keys(memory)
+	keys = givenKeys.Length is functions.Length then givenKeys else pool.Keys(memory)
 	raw = isDevice then pool.Heavies(true, memory, keys) else pool.Directs(true, memory, keys)
 	kind = isDevice then heavyText else direct
 	suffix = isDevice then Cost.Reaching else Purity.Pooled

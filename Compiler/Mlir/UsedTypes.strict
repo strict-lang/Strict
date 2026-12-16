@@ -40,12 +40,15 @@ FunctionCalls List(Texts)
 		CallsOf(value)
 CallsOf(function EmitFunction) Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Making).CallsOf(Making) is ("Strict/Spare")
+	constant twice = MethodEntry(Making.method, instructions = Making.method.instructions + Making.method.instructions)
+	UsedTypes(Holding.types, List(EmitFunction) + Making).CallsOf(EmitFunction(Making, method = twice)).Length is 2
 	mutable calls = List(Mutable(Text))
 	for function.method.instructions
 		if value.kind is InstructionType.Invoke
 			calls.Add(value.texts(0))
-			calls.Add(value.texts(2))
-	calls.Unique
+			if value.texts(2) is not value.texts(0)
+				calls.Add(value.texts(2))
+	calls
 Signed Texts
 	UsedTypes(Holding.types, List(EmitFunction) + Holding).Signed is ("Strict/Holder", "None")
 	mutable texts = List(Mutable(Text))
@@ -57,10 +60,13 @@ Signed Texts
 	texts
 Gather(texts Texts) Dictionary(Text, Number)
 	"Inner" is in Probe.Gather(List(Text) + "Strict/List(Inner)") and "value" is not in Probe.Gather(List(Text) + "value")
+	mutable seen = Dictionary(Text, Boolean)
 	mutable named = Dictionary(Text, Number)
-	for text, token in texts.Unique, Tokens(text)
-		if text.IndexOf("/") >= 0
-			named(token) = 0
+	for texts
+		if value.IndexOf("/") >= 0 and value is not in seen
+			seen(value) = true
+			for Tokens(value)
+				named(value) = 0
 	named
 Tokens(text Text) Texts
 	Probe.Tokens("Strict/List(Inner, Text)") is ("Strict", "List", "Inner", "Text", "")

@@ -76,6 +76,14 @@ HashInstructions(instructions List(InstructionEntry)) Number
 	for instructions
 		hash = (hash * HashCode.Multiplier + HashInstruction(value)) % (HashCode.UnsignedRange - 1)
 	hash + 1
+Hashes(listed List(EmitFunction)) Numbers
+	CalleeGraph.Hashes(List(EmitFunction) + Itemed).First is CalleeGraph.HashInstructions(Itemed.method.instructions)
+	for listed
+		HashInstructions(value.method.instructions)
+AllFunctions(shared Dictionary(Text, Number)) List(EmitFunction)
+	CalleeGraph(EmitFunction.CounterTypes).AllFunctions(Dictionary(Text, Number)).First.Symbol is "Counter_Run_0"
+	for type, method in types, type.methods
+		EmitFunction(types, type, method, typeIndex = shared)
 DescribeMembers(members List(MemberEntry)) Text
 	CalleeGraph.DescribeMembers(TypeEntry.CharacterEntry.members) is "number:Strict/Number:false:1"
 	mutable parts = List(Mutable(Text))

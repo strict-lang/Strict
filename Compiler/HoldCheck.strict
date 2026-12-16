@@ -6,7 +6,7 @@ IsHeld Boolean slow
 	HoldCheck("obj/output/Missing").IsHeld is false
 	HoldCheck("obj/output/Held").IsHolding("editing")
 	HoldCheck("obj/output/Held").IsHeld
-	File("obj/output/Held/obj/Strict.hold").Write("99999999 0\nstale") is not Error
+	File("obj/output/Held/obj/Strict.hold").Write(Process.Id + " 0\nstale") is not Error
 	HoldCheck("obj/output/Held").IsHeld is false
 	File("obj/output/Held/obj/Strict.hold").Exists is false
 	if File(root + FileName).Exists is false

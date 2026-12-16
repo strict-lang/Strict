@@ -3,6 +3,8 @@ has functions List(EmitFunction)
 has recursive Texts
 mutable kept Texts
 mutable kernel = ""
+has usedTypes = List(TypeEntry)
+has hasUsed = false
 constant Separator = "\n// strict emission "
 constant Counting = EmissionCache(EmitModule.Counters, EmitModule.Counters.Functions, List(Text))
 constant SafeCounter = EmitFunction(EmitModule.Counters.Functions.First, safeCalls = Dictionary(("Counter_Run_0", 1)))
@@ -21,7 +23,7 @@ HoldDevice(all List(EmitFunction)) EmissionCache slow
 Carry(lines Texts, text Text) EmissionCache
 	Counting.Carry(List(Text) + "module {", "kernel").kept.First is "module {"
 	Counting.Carry(List(Text), "kernel").kernel is "kernel"
-	EmissionCache(module, functions, recursive, lines, text)
+	EmissionCache(module, functions, recursive, lines, text, usedTypes, hasUsed)
 Emit(texts List(EmitFunction)) Texts slow
 	Counting.Emit(EmitModule.Counters.Functions).First.IndexOf("@Counter_Run_0(") > 0
 	Directory.Create("obj/output/Keyed") is not Error
@@ -130,10 +132,11 @@ Share(compiler Text) Text
 	Counting.Share("a") is not Counting.Share("b")
 	Safe.Share("a") is Counting.Share("a")
 	spared.Share("a") is Counting.Share("a")
+	EmissionCache(spared, usedTypes = spared.module.types, hasUsed = true).Share("a") is not Counting.Share("a")
 	Safe.Keys(Safe.functions).First is not Counting.Keys(Counting.functions).First
 	entry = compiler + "|" + module.entryName + "|" + module.entries + "|" + module.entrySymbol
 	mutable sum = Closures.Wide(entry + "|" + module.platform + "|" + (module.countedFiles to Text))
-	for UsedTypes(module.types, functions).Used
+	for hasUsed then usedTypes else UsedTypes(module.types, functions).Used
 		sum = (sum + Closures.Wide(Layout(value))) % Closures.Limit
 	sum to Text
 Layout(type TypeEntry) Text

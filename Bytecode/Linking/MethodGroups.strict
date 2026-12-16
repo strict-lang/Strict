@@ -114,8 +114,28 @@ Prepare(host FileCompiler, files Texts, root Text) FileCompiler
 	preparedLogging.Names.First is "Strict/Logger"
 	preparedLogging.Packages("Logger") is "Strict/Logger"
 	preparedLogging.Groups(":Logger") is "Strict/Logger"
+	constant rootedHost = FileCompiler(Known = LinkRound.Rooted)
+	MethodGroups.Prepare(rootedHost, FileCompiler.Logging, ".").Covered("Strict/Logger") is ("Strict/Logger:")
 	names = FileCompiler.FullNames(files, root)
-	FileCompiler(host, Names = names, Packages = MethodHeaders.Packages(names), Groups = Packages(names))
+	headers = MethodHeaders.Packages(names)
+	covered = host.Known.Length > 0 then LinkFresh.CoveredByType(host.Known) else host.Covered
+	FileCompiler(host, Names = names, Packages = headers, Groups = Packages(names), Covered = covered)
+ExtendCovered(prior Dictionary(Text, Texts), signatures Texts) Dictionary(Text, Texts)
+	MethodGroups.ExtendCovered(Dictionary(Text, Texts), List(Text) + "Strict/B:Go")("Strict/B") is ("Strict/B:Go")
+	constant seeded = Dictionary(("Strict/B", List(Text) + "Strict/B:Go"))
+	MethodGroups.ExtendCovered(seeded, ("Strict/B:Go", "Strict/B:Run"))("Strict/B") is ("Strict/B:Go", "Strict/B:Run")
+	mutable result = prior
+	for signatures
+		type = Signature(value).Type
+		listed = type is in result then result(type) else List(Text)
+		if value is not in listed
+			result(type) = listed + value
+	result
+Advance(host FileCompiler, linked LinkRound) FileCompiler
+	MethodGroups.Advance(FileCompiler, LinkRound.Twice).Known("Strict/Logger:") is Linker.Go
+	MethodGroups.Advance(FileCompiler, LinkRound.Twice).Covered("Strict/Logger") is ("Strict/Logger:")
+	covered = host.Covered.Length > 0 or host.Known.Length is 0 then host.Covered else LinkFresh.CoveredByType(host.Known)
+	FileCompiler(host, Known = linked.Known(host.Known), Covered = ExtendCovered(covered, linked.signatures))
 BuildMain(host FileCompiler, source Text, root Text, inf TypeInference, chosen = List(Text)) TypeCodegen
 	builtLogging.packages("Logger") is "Strict/Logger"
 	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused

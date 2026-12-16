@@ -17,10 +17,11 @@ constant openQuote = "(\""
 constant llvmArray = "\") : !llvm.array<"
 constant colon = " : "
 constant llvmPtrLlvmPtr = " : !llvm.ptr, !llvm.ptr"
-Lines Texts slow
+Lines(usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts slow
 	Counted.Lines.Length is 15
 	outer.Text.Combine(unlabeled.Lines).IndexOf("@dLabeled") < 0
-	used = UsedTypes(functions.First.types, functions).Used
+	outer.Text.Combine(unlabeled.Lines(unlabeled.functions.First.types, true)).IndexOf("@dLabeled") > 0
+	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
 	head = Flatten(FunctionLines(Files)) + DefaultGlobals(functions.First).GlobalsOf(used, Methods)
 	head + ChangeMap.Declarations(functions) + Places
 Flatten(groups List(Texts)) Texts
@@ -84,11 +85,16 @@ Function(function EmitFunction, file Text) Texts
 	where = "  llvm.mlir.global internal constant @w" + function.Symbol + openQuote + content
 	first = where + " : !llvm.array<" + (location.Length - 2 + valued.Size) + xI8
 	based = "  llvm.mlir.global internal constant @l" + function.Symbol + "(" + function.FirstLine + " : i64) : i64"
-	mutable lines = (first, based)
-	for Positions(function)
-		if IsGlobal(function, value)
-			lines = lines + Global(function, value, file)
-	lines + GpuEmit(function, 0).Globals
+	mutable lines = List(Mutable(Text)) + first + based
+	mutable hasLoop = false
+	for function.method.instructions
+		hasLoop = hasLoop or value.kind is InstructionType.LoopBegin
+		if IsGlobal(function, index)
+			lines.Add(Global(function, index, file))
+	for Instances(function, 0).ReferencedConstants
+		if IsGlobal(function, Instances.MemberBase + index)
+			lines.Add(Global(function, Instances.MemberBase + index, file))
+	hasLoop then lines + GpuEmit(function, 0).Globals else lines
 Positions(function EmitFunction) Numbers
 	Counted.Positions(Calls.Shapes).Length is 4
 	mutable positions = List(Mutable(Number))

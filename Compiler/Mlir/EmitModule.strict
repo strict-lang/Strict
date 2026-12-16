@@ -51,7 +51,8 @@ Text Text slow
 	if problem is not ""
 		return problem
 	counted = countedFiles.Length is 0 then functions else EmitLines.Instrument(functions, Mains, countedFiles)
-	Combine(Declare(counted, functions, edges), functions, counted)
+	used = UsedTypes(functions.First.types, functions).Used
+	Combine(Declare(counted, functions, edges, used, true), functions, counted, used, true)
 Problem(functions List(EmitFunction)) Text slow
 	Counters.Problem(Counters.Functions) is ""
 	noRun.Problem(noRun.Functions).StartsWith("unsupported: no Tests method")
@@ -71,7 +72,7 @@ Safe(reachable List(EmitFunction), edges List(Numbers)) List(EmitFunction)
 	ForkCount.Report(functions)
 	Phases.Report("Emission / safety", started)
 	functions
-Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbers)) Texts slow
+Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbers), usedTypes = List(TypeEntry), hasUsed = false) Texts slow
 	Counters.Declare(Counters.Functions, Counters.Functions, List(Numbers) + List(Number)).First is "module {"
 	Looped.Text.IndexOf("^stackChecked") > Looped.Text.IndexOf("@Looped_Again_0(")
 	started = Process.Elapsed
@@ -79,22 +80,23 @@ Declare(texts List(EmitFunction), functions List(EmitFunction), edges List(Numbe
 	Phases.Report("Emission / recursion", started)
 	lines = ("module {", "  llvm.func @printf(!llvm.ptr, ...) -> i32") + TextOps.Declarations
 	bodyStarted = Process.Elapsed
-	emitted = Emit(texts, functions, recursive)
+	emitted = Emit(texts, functions, recursive, usedTypes, hasUsed)
 	Phases.Report("Emission / function bodies (" + texts.Length + functionsText, bodyStarted)
 	before = Process.Elapsed
-	result = lines + emitted + Helpers(functions)
+	result = lines + emitted + Helpers(functions, usedTypes, hasUsed)
 	Phases.Report("Emission / helpers", before)
 	result
-Helpers(functions List(EmitFunction)) Texts
+Helpers(functions List(EmitFunction), usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts
 	outer.Text.Combine(Counters.Helpers(shaped)).IndexOf("strict_equal_Shape") < 0
-	used = UsedTypes(functions.First.types, functions).Used
+	outer.Text.Combine(Counters.Helpers(shaped, shaped.First.types, true)).IndexOf("strict_equal_Shape") > 0
+	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
 	Equality(functions.First, 0).FunctionsOf(used) + AutoMethods(functions.First).FunctionsOf(used)
-Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts) Texts slow
+Emit(texts List(EmitFunction), functions List(EmitFunction), recursive Texts, usedTypes = List(TypeEntry), hasUsed = false) Texts slow
 	Counters.Emit(Counters.Functions, Counters.Functions, List(Text)).First.IndexOf("@Counter_Run_0(") > 0
-	cache = EmissionCache(value, functions, recursive).Hold(texts)
+	cache = EmissionCache(value, functions, recursive, usedTypes = usedTypes, hasUsed = hasUsed).Hold(texts)
 	memory = cache.module.memory
 	cache.kept
-Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction)) Text slow
+Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction), usedTypes = List(TypeEntry), hasUsed = false) Text slow
 	Counters.Combine(List(Text), Counters.Functions, Counters.Functions).EndsWith("}")
 	Scaled.Text.IndexOf(WgslShader.Marker) < Shaded.Text.IndexOf(WgslShader.Marker)
 	table = countedFiles.Length is 0 then List(Text) else EmitLines.Table(functions, Mains, countedFiles)
@@ -106,7 +108,7 @@ Combine(lines Texts, functions List(EmitFunction), counted List(EmitFunction)) T
 	before = Process.Elapsed
 	wired = Wire(counted)
 	main = Entry(wired.First, Others(wired), entrySymbol).Main
-	host = outer.Text.Combine(lines + Globals(functions).Lines + table + main + "}", "\n")
+	host = outer.Text.Combine(lines + Globals(functions).Lines(usedTypes, hasUsed) + table + main + "}", "\n")
 	Phases.Report("Emission / globals and assembly", before)
 	scripts = platform is Platform.Web then WgslShader.Scripts(functions) else ""
 	device is "" and scripts is "" then host else outer.Text.Combine((host, device, scripts) - "", "\n")

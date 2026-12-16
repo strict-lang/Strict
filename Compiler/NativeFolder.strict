@@ -113,16 +113,16 @@ Rounds(paths Texts, root Text, src BinarySources, inference TypeInference) List(
 	NativeFolder.Rounds(List(Text) + "Missing.strict", ".", NoSources, ResolveCheck.Counting).Length is 0
 	stamped = paths.Length > 1 and src.sources.Length > 0 then src.Indexed else Dictionary(Text, Number)
 	load = stamped.Length > 0 and shared.Length is 0
-	base = FileCompiler(false, selection, isSaving = false, isChecked = isChecked)
-	compiler = stamped.Length > 0 then MethodGroups.Prepare(base, src.sources, root) else base
+	initial = load then LinkCache(root).At(src.sources, src.stamps, NoTypes, false) else shared
+	base = FileCompiler(false, selection, isSaving = false, isChecked = isChecked, Known = initial)
+	mutable compiler = stamped.Length > 0 then MethodGroups.Prepare(base, src.sources, root) else base
 	mutable rounds = List(Mutable(LinkRound))
-	mutable known = load then LinkCache(root).At(src.sources, src.stamps, NoTypes, false) else shared
 	for paths
-		linked = LinkTypes(value, root, src.sources, inference, known, stamped, compiler)
+		linked = LinkTypes(value, root, src.sources, inference, compiler.Known, stamped, compiler)
 		if linked.entries.Length is 0
 			return rounds
 		rounds.Add(linked)
-		known = linked.Known(known)
+		compiler = MethodGroups.Advance(compiler, linked)
 	rounds
 LinkTypes(path Text, root Text, files Texts, inference TypeInference, known = Dictionary(Text, TypeEntry), stamped = Dictionary(Text, Number), prepared = FileCompiler) LinkRound
 	logger.Capture(true) is ""

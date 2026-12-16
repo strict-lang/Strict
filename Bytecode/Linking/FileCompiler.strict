@@ -7,6 +7,8 @@ has isChecked = false
 has Names = List(Text)
 has Packages = Dictionary(Text, Text)
 has Groups = Dictionary(Text, Text)
+has Known = Dictionary(Text, TypeEntry)
+has Covered = Dictionary(Text, Texts)
 constant Logging = ("./Logger.strict", "./TextWriter.strict", "./Text.strict")
 constant Unlinked = LinkRound(Linker.Hello, List(TypeEntry), List(Text))
 constant Unoptimized = LoopCodegen(MethodCodegen(ValueCodegen(ValueCodegen.Plain, isOptimizing = false)))
@@ -56,7 +58,7 @@ Build(path Text, root Text, files Texts, inference TypeInference, withTests = tr
 		return Unlinked
 	main = MethodGroups.BuildMain(value, source, root, current, chosen)
 	entry = FrontProfile.Entry(main, withTests, isQuiet, selection, FrontProfile.Keep(judged > 0, seeds))
-	linker = Linker(root, main, known, sourced, packages = MethodGroups.SelectGroups(value, chosen))
+	linker = Linker(root, main, known, sourced, covered = Covered, packages = MethodGroups.SelectGroups(value, chosen))
 	linked = FrontProfile.Link(linker, entry, seeds, signatures, judged > 0)
 	FrontProfile.Finish(linked, Check(linked.linker, linked.entries, source, current), isSaving)
 Check(linker Linker, linked List(TypeEntry), source Text, inference TypeInference) List(TypeEntry)

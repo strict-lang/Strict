@@ -85,17 +85,19 @@ Index(shared Dictionary(Text, Number)) CallReach
 	Counting.Index(Dictionary(Text, Number)).indexed("Counter_Run_0").Symbol is "Counter_Run_0"
 	if indexed.Length > 0
 		return value
+	all = CalleeGraph(types).AllFunctions(shared)
+	hashes = CalleeGraph.Hashes(all)
 	mutable map = Dictionary(Text, EmitFunction)
-	for type, method in types, type.methods
-		made = EmitFunction(types, type, method, typeIndex = shared)
-		map(made.Symbol) = made
-		memory = Touch(made).memory
+	for all
+		map(value.Symbol) = value
+		memory = Touch(value, hashes(index)).memory
 	indexed = map
 	Seal(recursion)
-Touch(made EmitFunction) CallReach
+Touch(made EmitFunction, precomputed = 0) CallReach
 	CalleeGraph.HashInstructions(EmitModule.Counters.Functions.First.method.instructions) is not 0
 	Counting.Touch(EmitModule.Counters.Functions.First).memory.HashOf("Counter_Run_0") is not 0
-	next = CalleeGraph.HashInstructions(made.method.instructions)
+	Counting.Touch(EmitModule.Counters.Functions.First, 9).memory.HashOf("Counter_Run_0") is 9
+	next = precomputed > 0 then precomputed else CalleeGraph.HashInstructions(made.method.instructions)
 	prior = memory.HashOf(made.Symbol)
 	memory = memory.Note(made.Symbol, next)
 	if prior is not 0 and prior is not next and memory.Call(dirty) is not "1"

@@ -210,9 +210,19 @@ ReferencedConstants List(MemberEntry)
 	Instances(Shapes, 1).Construct(Built, "Strict/Character")(0) is "    %t1o = llvm.load %r0 : !llvm.ptr -> f64"
 	Instances(Shapes, 1).Construct(Built, "Strict/Character").Last is "    llvm.store %t1o, %r1 : f64, !llvm.ptr"
 	Instances(Shapes, 0).ReferencedConstants.Length is 0
+	if function.type.members.Length is 0
+		return List(MemberEntry)
+	names = ReferencedNames
 	for function.type.members
-		if value.IsConstant and IsReferenced(value.Name)
+		if value.IsConstant and value.Name is in names
 			value
+ReferencedNames Dictionary(Text, Boolean)
+	"items" is in Instances(ElementOps.Later.function, 2).ReferencedNames
+	mutable names = Dictionary(Text, Boolean)
+	for function.method.instructions
+		if value.kind is InstructionType.LoadVariableToRegister or value.kind is InstructionType.IndexCall
+			names(value.texts(0)) = true
+	names
 IsReferenced(name Text) Boolean
 	Instances(ElementOps.Later.function, 2).IsReferenced("items")
 	Instances(ElementOps.Later.function, 2).IsReferenced("items(0)") is false

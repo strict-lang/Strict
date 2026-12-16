@@ -149,6 +149,7 @@ Extra(round LinkRound, used Dictionary(Text, Texts)) Dictionary(Text, Texts)
 	extra.Length is 0 then EmptyMap else Add(linker.BaseTypes(List(Text), extra), linker.UsedMethods(extra), used)
 AsRound(base LinkRound, used Dictionary(Text, Texts)) LinkRound
 	Sample.AsRound(LinkRound.Cached, Dictionary((helloLogger, List(Text)))).entries.Length is 2
+	Sample.AsRound(LinkRound.Cached, Dictionary((helloLogger, List(Text)))).targeted.Length is 2
 	positions = ResolveCheck.Positions(base.signatures)
 	mutable keys = List(Mutable(Text))
 	mutable values = List(Mutable(TypeEntry))
@@ -156,7 +157,7 @@ AsRound(base LinkRound, used Dictionary(Text, Texts)) LinkRound
 		sig = value.Key + ":" + Text.Combine(value.Value.Sorted, ";")
 		keys.Add(sig)
 		values.Add(sig is in positions then base.entries(positions(sig) + 1) else Entry(value.Key, value.Value))
-	LinkRound(base.linker, (List(TypeEntry) + base.entries.First) + values, keys)
+	base.Advanced((List(TypeEntry) + base.entries.First) + values, keys)
 Entry(type Text, names Texts) TypeEntry
 	Sample.Entry(helloLogger, List(Text)).Name is "HelloLogger"
 	TypeEntry(Pick(type, names), Name = linker.main.Local(type))
@@ -188,7 +189,8 @@ Pick(type Text, names Texts) TypeEntry
 	keepAll then found else TypeEntry(found, methods = BinaryLinks.User.Pick(found, names))
 Step(current TypeEntry, used Dictionary(Text, Texts)) Dictionary(Text, Texts)
 	Sample.Step(Called, EmptyMap)("Strict/Bytecode/HelloLogger").Length is 0
-	Add(Targets(current), linker.UsedMethods(current.Invoked), used)
+	invoked = current.Invoked
+	Add(Targets(current, invoked, true), linker.UsedMethods(invoked), used)
 Add(types Texts, usedMethods Dictionary(Text, Texts), used Dictionary(Text, Texts)) Dictionary(Text, Texts)
 	Sample.Add(List(Text) + "Strict/Bytecode/HelloLogger", EmptyMap, EmptyMap)("Strict/Bytecode/HelloLogger").Length is 0
 	mutable next = Dictionary(Text, Texts)
@@ -205,7 +207,9 @@ Keys(map Dictionary(Text, Texts)) Texts
 	Sample.Keys(Dictionary(("a", List(Text)))) is ("a")
 	for map.keysAndValues
 		value.Key
-Targets(current TypeEntry) Texts
+Targets(current TypeEntry, invoked Texts = List(Text), hasInvoked = false) Texts
 	Sample.Targets(Called) is ("Strict/Bytecode/HelloLogger")
+	Sample.Targets(Called, List(Text) + "Strict/B.Go", true) is ("Strict/B")
 	name = current.Name.IndexOf("/") < 0 then linker.main.fullName else current.Name
-	linker.BaseTypes(linker.Elements(current.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/"))), current.Invoked)
+	calls = hasInvoked then invoked else current.Invoked
+	linker.BaseTypes(linker.Elements(current.UsedTypes.Unique, name.Substring(0, name.LastIndexOf("/"))), calls)
