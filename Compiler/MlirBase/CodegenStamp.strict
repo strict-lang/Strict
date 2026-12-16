@@ -111,10 +111,17 @@ Promote(executable Text) slow
 	Promoting.Promote(Process.Current.executable) is not Error
 	File("obj/output/Promoting/obj/Strict.codegen.pending").Exists is false
 	BinarySources.Recall("obj/output/Promoting/obj/Strict.sources", Process.Current.executable) is Promoting.Built
+	File("obj/output/Promoting/relinked.exe").Write("x") is not Error
+	Promoting.Promote("obj/output/Promoting/relinked.exe") is not Error
+	BinarySources.Recall(Promoting.root + objStrictCodegen, "obj/output/Promoting/relinked.exe") is Promoting.Hashed
+	modified = File(executable).Modified
 	for (objStrictCodegen, objStrictSources, "/obj/Strict.inputs", "/obj/Strict.frontend")
 		pending = File(root + value + ".pending")
+		existing = File(root + value)
+		hash = pending.Exists then pending.ReadText else (existing.Exists then existing.ReadLines.First else "")
+		if hash is not "" and modified > 0
+			existing.Write(hash + "\n" + modified)
 		if pending.Exists
-			File(root + value).Write(pending.ReadText + "\n" + File(executable).Modified)
 			pending.Delete
 Current(executable Text) Text slow
 	Output.Pending("Strict.strict") is not Error
@@ -150,3 +157,14 @@ Adopt(proven Text, executable Text) slow
 	if stamps.Length is 2
 		File(root + objStrictCodegen).Write(stamps(0) + "\n" + File(executable).Modified)
 		File(root + objStrictSources).Write(stamps(1) + "\n" + File(executable).Modified)
+PromoteTarget(executable Text, target Text) slow
+	Output.PromoteTarget("obj/output/app.exe", "obj/output/app.new.exe") is not Error
+	if Path(executable).FileName.RemoveExtension.text is "strict"
+		CodegenStamp(Path(executable).PathOnly.text).Promote(target)
+FinishSwap(executable Text, target Text, old Text) slow
+	Output.FinishSwap("obj/output/app.exe", "obj/output/app.new.exe", "obj/output/app.old.exe") is not Error
+	if File(target).Exists
+		File(old).Rename(executable)
+	else
+		PromoteTarget(executable, executable)
+	File(old).Delete

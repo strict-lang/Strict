@@ -34,8 +34,9 @@ IsUpToDate(arguments Texts, stage = "\t") Boolean slow
 	elsewhere.IsUpToDate(List(Text) + "build") is false
 	SelfTarget(SelfBuild(".", "strict.new.exe")).IsUpToDate(List(Text) + "build") is false
 	active = Intermediates.Stage(stage is "\t" then Process.Variable("STRICT_STAGE") else stage)
+	isFull = "full" is in arguments or Process.Variable("STRICT_FULL_GATE") is "1"
 	isInstalled = HoldCheck(build.root).IsInstalled(build.executable) and active is ""
-	isInstalled and IsSelfBuild(arguments) and "full" is not in arguments and build.IsUnchanged(".")
+	isInstalled and IsSelfBuild(arguments) and isFull is false and build.IsUnchanged(".")
 IsSeedNeeded(arguments Texts, seedTime = -1, folder = "") Boolean
 	seedReady and SelfTarget(SelfBuild(seedDir, "strict.exe")).IsSeedNeeded(("build", "Strict.strict"), seedFresh, seedAbs)
 	SelfTarget(SelfBuild(seedDir, "strict.exe")).IsSeedNeeded(("build", "Strict.strict"), 0, seedAbs) is false

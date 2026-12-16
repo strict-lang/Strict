@@ -9,9 +9,19 @@ constant SquareSum = ("has number", "Result Number", "\tSquareSum(3).Result is 1
 constant Squaring = List(Text) + "logger.Log(\"=\" + SquareSum(3).Result)"
 constant brokenApp = ("Run Number", "\t1 is 2", "\t0")
 constant editedApp = ("Run Number", "\t1 is 3", "\t0")
+constant miniStrict = (
+	"has logger",
+	"Run Number",
+	"\tlines = File(\"obj/Strict.inputs\").ReadLines",
+	"\tisMatch = lines.Length is 2 and lines(1) is (File(Process.Current.executable).Modified to Text)",
+	"\tlogger.Log(isMatch then Process.Current.executable + \" is up to date\" else \"REBUILT\")",
+	"\tisMatch then 0 else 1"
+)
 constant buildSeconds = 120
+constant buildCommand = "build"
 constant buildPrefix = "build "
 constant gitTool = "git"
+constant gitInit = "init -q \""
 constant gitAt = "-C \""
 Run Number
 	folder = "Examples/CommandLineCheck" + 1000000.Random.Floor
@@ -19,7 +29,7 @@ Run Number
 	Prepare(folder, outside)
 	built = Process.RunTool(CheckTests.Tool, buildPrefix + folder + "/NativeOnly.strict", buildSeconds)
 	builtFull = Process.RunTool(CheckTests.Tool, buildPrefix + folder + "/NativeOnly.strict full", buildSeconds)
-	dirty = CheckCleanDirty(outside + "/CleanDirtyRepo")
+	dirty = CheckCleanDirty(outside + "/CleanDirtyRepo") + CheckSelfBuild(outside + "/SelfUpToDate")
 	checked = Process.RunTool(CheckTests.Tool, "check " + folder + "/Good.strict " + folder + "/Bad.strict", buildSeconds)
 	listed = Process.RunTool(CheckTests.Tool, "run " + folder + "/Scripts/Listing.strict", buildSeconds)
 	squared = Process.RunTool(CheckTests.Tool, "run \"" + outside + "/Squaring.strict\"", buildSeconds)
@@ -49,7 +59,7 @@ Problem(built Number, builtFull Number, checked Text, ran Text) Text
 	"=14" is in ran then "" else "OutsideScriptTypeNotLinked: strict run of a script outside the folder missed its type"
 CheckCleanDirty(repo Text) Text slow
 	Directory.Create(repo)
-	ignore(Process.RunTool(gitTool, "init -q \"" + repo + "\""))
+	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
 	File(repo + "/.gitignore").Write("obj/\n*.exe\n")
 	app = repo + "/BrokenApp.strict"
 	File(app).Write(brokenApp)
@@ -62,6 +72,32 @@ CheckCleanDirty(repo Text) Text slow
 	if dirtyFirst.exitCode is 0 or dirtyAgain.exitCode is 0
 		return "DirtyBuildSkippedCheck: dirty checkout did not check BrokenApp.strict "
 	cleanBuilt.exitCode is 0 then "" else "CleanBuildRanCheck: clean checkout failed on skipped test: " + cleanBuilt.Output
+CheckSelfBuild(repo Text) Text slow
+	SeedMiniRepo(repo)
+	exe = repo + "/" + Path(CheckTests.Tool).FileName.text
+	home = Directory.Current
+	Directory.Change(repo)
+	first = Process.RunTool(exe, buildCommand, buildSeconds)
+	isCurrent = SelfTarget(SelfBuild(repo, exe)).IsUpToDate(List(Text) + buildCommand, "")
+	second = Process.RunTool(exe, buildCommand, buildSeconds)
+	Directory.Change(home)
+	firstOut = first.Output + first.error
+	if first.exitCode is not 0 or "Checking the new executable:" is in firstOut or "Second stage" is in firstOut
+		return "SelfBuildRanFullGate: normal strict build ran gate checks: " + firstOut
+	if isCurrent is false or second.exitCode is not 0 or "is up to date" is not in (second.Output + second.error)
+		return "SecondSelfBuildNotUpToDate: second strict build did not report up to date: " + second.Output + second.error
+	""
+SeedMiniRepo(repo Text) slow
+	Directory.Create(repo + "/Compiler")
+	Directory.Create(repo + "/Networking/native")
+	for Directory.Files(".", "*.strict") + Directory.Files("Compiler", "NativeRuntime*.mlir")
+		ignore(PartCache.IsCopied(value, repo + "/" + value.Replace("\\", "/").Replace("./", "")))
+	ignore(PartCache.IsCopied("Networking/native/Socket.c", repo + "/Networking/native/Socket.c"))
+	ignore(PartCache.IsCopied(CheckTests.Tool, repo + "/" + Path(CheckTests.Tool).FileName.text))
+	File(repo + "/Compiler/Strict.strict").Write(miniStrict)
+	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
+	for Range(0, 9)
+		File(repo + "/Compiler/Dirty" + value + ".strict").Write("has count = " + value)
 Prepare(folder Text, outside Text) slow
 	Directory.Create(folder + "/Scripts")
 	Directory.Create(outside)

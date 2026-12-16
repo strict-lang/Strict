@@ -73,17 +73,14 @@ Replace(executable Text, target Text, isFull = false) Text
 	File("obj/output/Promoted/obj/Strict.sources.pending").Write("7") is not Error
 	Intermediates.Replace("obj/output/Promoted/strict.exe", "obj/output/Promoted/strict.new.exe").Length > 0
 	BinarySources.Recall("obj/output/Promoted/obj/Strict.sources", "obj/output/Promoted/strict.new.exe") is "7"
-	if Path(executable).FileName.RemoveExtension.text is strict
-		CodegenStamp(Path(executable).PathOnly.text).Promote(target)
+	CodegenStamp.Output.PromoteTarget(executable, target)
 	refused = Refuse(executable, target, isFull)
-	if refused is not ""
+	if refused is not "" or target is executable
 		return refused
 	old = Free(executable)
 	File(executable).Rename(old)
 	File(target).Rename(executable)
-	if File(target).Exists
-		File(old).Rename(executable)
-	File(old).Delete
+	CodegenStamp.Output.FinishSwap(executable, target, old)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse("obj/output/A.exe", "obj/output/A.new.exe") is ""
@@ -93,11 +90,8 @@ Refuse(executable Text, target Text, isFull = false) Text
 	gate = RefusedGate(executable, target)
 	skipped = gate.Forbid(Process.Variable(strictStage), Process.Variable("STRICT_BOOTSTRAP"))
 	unrunnable = Unrunnable(executable, target) + (isFull then "" else gate.Blocked + skipped)
-	if unrunnable is not "" or GateChecks(target, executable, isFull).Skips(executable)
+	if unrunnable is not "" or isFull is false
 		return unrunnable
-	folder = Path(executable).PathOnly.text
-	if isFull is false
-		return SiblingIssues.IsClean(folder is "" then "." else folder) then "" else Uncheck(executable, target, false)
 	refused = Uncheck(executable, target, true)
 	stage = Process.Variable(strictStage)
 	gate.Keep(refused is "" then Fixpoint(executable, target, true, false).Refusal(stage) else refused)

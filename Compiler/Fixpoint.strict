@@ -62,6 +62,7 @@ Clear(stage Number) Text slow
 	Sample.Clear(1) is "" and File(Sample.Proven + ".stamps").Exists
 	File(Proven).Delete
 	File(Earlier(stage)).Rename(Proven)
+	CodegenStamp(Root).Promote(target)
 	CodegenStamp(Root).Keep(Proven, target)
 	for (Earlier(1), Earlier(2), Later(2), Later(3))
 		File(value).Delete
