@@ -4,10 +4,14 @@ constant Inlined = ("\tmutable position = 3", "\tposition + 1", "\tposition = 10
 Block(start Number, depth Number) Node
 	BodyParser("Run", "\tif a", "\t\tb", "\tc").Block(1, 1).children.Length is 2
 	BodyParser("Run", "\tif a", "\t\tb", "\tc").Block(1, 1).Lines("\t") is ("\tif a", "\t\tb", "\tc")
+	BodyParser("Run", "\tA(", "\t\t1", "\t) is 2", "\t3").Block(1, 1).children.Length is 2
+	constants = ConstantLines(lines)
 	mutable statements = List(Mutable(Node))
+	mutable next = start
 	for Range(start, BlockEnd(start, depth))
-		if Indent(lines(value)) is depth
+		if value >= next and Indent(lines(value)) is depth
 			statements.Add(Statement(value, depth))
+			next = constants.End(value) + 1
 	Node(NodeKind.Body, "", statements)
 Method(start Number) Node
 	BodyParser(Positions).Method(1).Lines("\t") is Inlined
@@ -30,13 +34,14 @@ Statement(lineIndex Number, depth Number) Node
 	BodyParser("Run", "\tfor 3", "\t\tvalue").Statement(1, 1).line is 2
 	BodyParser("Run", "\ta", "\tb").Statement(1, 1).children.Length is 0
 	BodyParser("Run", "\ta", "\tb").Statement(2, 1).line is 3
+	BodyParser("Run", "\tif A(", "\t\t1", "\t)", "\t\tb").Statement(1, 1).children.Last.children.First to Text is "b"
 	BodyParser(ConstantLines.Called.lines).Statement(0, 0).children.Last to Text is "Purity(Emit(\"Paired\", 2), 3)"
 	constants = ConstantLines(lines)
 	statement = StatementParser(Tokenizer(constants.Join(lineIndex).Trim).Tokens).ParseStatement
-	isLast = lineIndex + 1 is lines.Length or constants.IsStart(lines(lineIndex))
-	if isLast or Indent(lines(lineIndex + 1)) <= depth
+	after = constants.End(lineIndex) + 1
+	if after is lines.Length or Indent(lines(after)) <= depth
 		return Node(statement.Kind, statement.text, statement.children, lineIndex + 1)
-	Node(statement.Kind, statement.text, statement.children + Block(lineIndex + 1, depth + 1), lineIndex + 1)
+	Node(statement.Kind, statement.text, statement.children + Block(after, depth + 1), lineIndex + 1)
 BlockEnd(start Number, depth Number) Number
 	BodyParser("Run", "\ta", "Other").BlockEnd(1, 1) is 2
 	BodyParser("Run", "\ta", "\t\tb").BlockEnd(1, 1) is 3

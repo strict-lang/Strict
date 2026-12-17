@@ -1,1 +1,0 @@
-- A nested call split Lisp style over several lines (allowed for constants over 120 characters) does not parse in a method line, a test line included: `ParsingFailed: Name(` (reported by Ben).

@@ -18,9 +18,9 @@ End(start Number) Number
 	lines.Length - 1
 IsStart(line Text) Boolean
 	Called.IsStart("constant Pairing = Purity(") and Called.IsStart("constant A = \"\"\"")
-	Called.IsStart("\tconstant Pairing = Purity(") is false
-	Called.IsStart("constant A = B(1)") is false and Called.IsStart("\tPlay(") is false
-	line.StartsWith("constant ") and (line.EndsWith(Quotes) or line.EndsWith("("))
+	Called.IsStart("\tconstant Pairing = Purity(") and Called.IsStart("\tPlay(")
+	Called.IsStart("constant A = B(1)") is false and Called.IsStart("\tPlay(1)") is false
+	line.EndsWith("(") or line.StartsWith("constant ") and line.EndsWith(Quotes)
 TextEnd(start Number) Number
 	Texted.TextEnd(0) is 3 and ConstantLines(List(Text) + "constant A = \"\"\"").TextEnd(0) is 0
 	for Range(start + 1, lines.Length)
@@ -40,6 +40,7 @@ Join(start Number) Text
 	Called.Join(0) is "constant Pairing = Purity(Emit(\"Paired\", 2), 3)"
 	Texted.Join(0) is "constant Launch = \"  %a = 1\\n  %b = \" + Running + \"\\n^end:\""
 	Called.Join(7) is "Run"
+	ConstantLines(("Run", "\tA(", "\t\t1", "\t) is 2")).Join(1) is "\tA(1) is 2"
 	ConstantLines(("constant A = \"\"\"", "Run")).Join(0) is "constant A = \"\"\""
 	end = End(start)
 	if end is start
@@ -82,6 +83,15 @@ Flat Texts
 			joined = Join(index)
 		flat.Add(joined)
 	flat
+Ends Numbers
+	Called.Ends(1) is 6 and Called.Ends(7) is 7 and Called.Ends.Length is 8
+	mutable ends = List(Mutable(Number))
+	mutable end = -1
+	for lines
+		if index > end
+			end = End(index)
+		ends.Add(end)
+	ends
 Unindented Texts
 	ConstantLines(("has a", "Run", "\t1", "constant B = 2")).Unindented is ("has a", "Run", "constant B = 2")
 	ConstantLines(("constant B = (", "\t1", ")", "Run")).Unindented is ("constant B = (1)", "Run")
