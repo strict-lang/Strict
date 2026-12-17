@@ -5,6 +5,7 @@ constant Trials = ("./Trial.strict", "./Examples/Worlds/Arena/Trial.strict", "./
 constant Swapped = (Trials(1), Trials(0), Trials(2))
 constant Kept = (Trials(0), Trials(2), Trials(1))
 constant inferred = ResolveCheck.Inference(Trials)
+constant Counted = TypeEntry(Linker.Go, Name = "Strict/Count")
 constant ErrorPrefix = "\tError:"
 Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(Trials, Trials, inferred) is inferred
@@ -90,6 +91,18 @@ IsSeeded(cache LinkCache, sourced BinarySources, count Number) Boolean slow
 	if hasBase is false or cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps) >= count
 		return hasBase
 	cache.At(files, sourced.stamps, Dictionary(Text, TypeEntry), false).Length >= count * covering
+SeedKey(entry TypeEntry, types KnownTypes, ambiguous = List(Text)) Text
+	InferenceOrder.SeedKey(Linker.Go, KnownTypes.Sample) is "A:Run"
+	InferenceOrder.SeedKey(Counted, KnownTypes.Sample) is "Strict/Count:Run;from"
+	InferenceOrder.SeedKey(Counted, KnownTypes.Sample, List(Text) + "Count") is "Strict/Count:Run"
+	InferenceOrder.SeedKey(TypeEntry(Linker.Go, Name = "Strict/A"), KnownTypes.Sourced) is "Strict/A:Run"
+	constant convertible = TypeEntry(BinaryLinks.Converter, Name = Counted.Name)
+	InferenceOrder.SeedKey(convertible, KnownTypes.Sample) is "Strict/Count:Texted;from;to;to Text"
+	short = TypeEntry.ShortName(entry.Name)
+	isSure = types.IsKnown(types.BaseName(short)) and short.Split("(").First is not in ambiguous
+	asked = isSure then (Implicit.From, "to") else List(Text)
+	implied = asked - BinaryLinks.User.Compilable(entry, asked, types.MethodsOf(short))
+	entry.Name + ":" + Text.Combine((BinaryLinks.User.CollectNames(entry) + implied).Unique.Sorted, ";")
 MainEntries(host FileCompiler, paths Texts, files Texts) List(TypeEntry)
 	constant seededHost = FileCompiler(isChecked = true, Inferred = InferenceDisk.Logged)
 	Sample.MainEntries(seededHost, List(Text) + "./Logger.strict", FileCompiler.Logging).First.Name is "Logger"

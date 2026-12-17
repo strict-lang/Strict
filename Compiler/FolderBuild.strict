@@ -94,11 +94,13 @@ SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 	if files.Length is 0 or InferenceOrder.IsSeeded(LinkCache(root), BinarySources(files).Stamped, merged.Length)
 		return merged
 	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
+	types = InferenceDisk(root).Load(files).types
+	ambiguous = LinkSignature.Ambiguous(ResolveCheck.TypeNames(files))
 	mutable known = Dictionary(Text, TypeEntry)
 	for merged
 		if value.Name is in valid or value.Name.IndexOf("(") >= 0
 			cleaned = TypeEntry(value, methods = Clean(value.methods))
-			known(cleaned.Name + colon + Text.Combine(BinaryLinks.User.CollectNames(cleaned).Sorted, semicolon)) = cleaned
+			known(InferenceOrder.SeedKey(cleaned, types, ambiguous)) = cleaned
 	ignore(LinkCache(root).Save(BinarySources(files).Stamped, known, List(Text), 0))
 	merged
 Clean(methods List(MethodEntry)) List(MethodEntry)
