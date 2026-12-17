@@ -24,24 +24,32 @@ Kept Text
 	SiblingBaseline("../Ben").Kept is "obj/siblings/Ben.issues"
 	home + "/" + Path(folder).FileName.text + ".issues"
 Open slow
-	IsTrialReady and File(Trial.home + owner).Write("1") is not Error and Trial.Open is not Error
-	File(Trial.home + owner).Exists is false and File(Trial.Kept).ReadText is Trial.Key
+	IsTrialReady and File(trialExe).Write("exe") is not Error and Trial.Open is not Error
+	Trial.Keep(standing) is not Error and Trial.Adopt(trialExe, true) is not Error and Trial.Open is not Error
+	Trial.Known(trialExe) is ("a", "b")
+	File(trialFile).Write("Run\n\t5") is not Error and Trial.Open is not Error and File(Trial.Kept).ReadText is Trial.Key
 	Directory.Create(home)
-	File(home + owner).Delete
-	File(Kept).Write(Key)
+	key = Key
+	if Opened is not key
+		File(Kept).Write(key)
+Opened Text
+	SiblingBaseline("obj/output/MissingRepo").Opened is ""
+	lines = File(Kept).Exists then File(Kept).ReadLines else List(Text)
+	lines.Length > 0 then lines(0) else ""
 Keep(issues Text) slow
 	IsTrialReady and Trial.Open is not Error and Trial.Keep(standing) is not Error
 	File(Trial.Kept).ReadText.EndsWith("\na\nb")
 	Trial.Open is not Error and Trial.Keep("") is not Error and File(Trial.Kept).Exists is false
 	Trial.Open is not Error and File(trialFile).Write("Run\n\t200") is not Error and Trial.Keep(standing) is not Error
 	File(Trial.Kept).Exists is false
-	opened = File(Kept).Exists then File(Kept).ReadText else ""
+	opened = Opened
+	File(home + owner).Delete
 	if issues is not "" and opened is not "" and opened is Key
 		File(Kept).Write(opened + "\n" + issues)
 	else
 		File(Kept).Delete
 Adopt(executable Text, isFull Boolean) slow
-	IsTrialReady and File(trialExe).Write("exe") is not Error and Trial.Open is not Error
+	IsTrialReady and File(trialExe).Write("exe") is not Error and Trial.Keep("") is not Error
 	Trial.Adopt(trialExe, false) is not Error and File(Trial.home + owner).Exists is false
 	Trial.Adopt(trialExe, true) is not Error and BinarySources.Recall(Trial.home + owner, trialExe) is "1"
 	File(Trial.home + owner).Write("2") is not Error and Trial.Adopt(trialExe, true) is not Error
