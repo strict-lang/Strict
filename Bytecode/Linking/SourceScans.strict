@@ -38,23 +38,25 @@ Scan(file Text, kind Text) Texts
 	if cached.Length > 0 or file.StartsWith(objPrefix) or file.IndexOf(objFolder) >= 0
 		return cached
 	dir = Path(file).PathOnly.text
-	if Memo.Texts((dir is "" then "." else dir) + scanFile, loadedKind).Length is 0
+	if Memo.Texts(dir is "" then "." else dir, loadedKind).Length is 0
 		SourceScans(dir).Load
 	Memo.Texts(file, kind)
 Load
 	Sample.Load is not Error
 	scanCorruptReady and SourceScans(scanRefuseDir).Load is not Error
-	path = (folder is "" then "." else folder) + scanFile
-	if Memo.Has(path, loadedKind)
+	SourceScans("./Compression").Load is not Error and Memo.Has("./Compression", loadedKind)
+	place = folder is "" then "." else folder
+	path = place + scanFile
+	if Memo.Has(place, loadedKind)
 		return
 	if File(path).Exists is false
-		ignore(Memo.Keep(path, loadedKind, emptyScan))
+		ignore(Memo.Keep(place, loadedKind, emptyScan))
 		return
 	lines = File(path).ReadText.Split("\n")
 	if lines.Length > 0 and lines.First is headerVersion
 		for lines.Slice(1, lines.Length - 1)
 			Apply(value)
-	ignore(Memo.Keep(path, loadedKind, emptyScan))
+	ignore(Memo.Keep(place, loadedKind, emptyScan))
 Apply(line Text)
 	Sample.Apply("bad") is not Error
 	at = line.IndexOf("\t")

@@ -9,6 +9,7 @@ constant strictFiles = "*.strict"
 constant strict = "Strict"
 constant strictExtension = ".strict"
 constant anyStrict = "./Any.strict"
+constant edited = "./obj/output/MentionEdited/Edited.strict"
 Of(path Text, others Texts = List(Text), known = Dictionary(Text, Number)) Texts slow
 	SourceFiles(".").Of("./Missing/A.strict").Length is Directory.Files(".", strictFiles).Length
 	SourceFiles(".").Of("./Compiler/MlirValues/Tails.strict") is SourceFiles(".").Of("./Compiler/MlirValues/Spent.strict")
@@ -143,6 +144,8 @@ Heads(files Texts) Texts
 	heads.Unique
 Mention(file Text) Texts
 	"Number" is in SourceFiles(".").Mention("./Math/Vector2.strict")
+	File(edited).Write("has number\nRun\n\tnumber") is not Error and "Number" is in Plain.Mention(edited)
+	File(edited).Write("has text\nRun\n\ttext") is not Error and "Number" is not in Plain.Mention(edited)
 	constant kind = "mentions"
 	cached = SourceScans.Scan(file, kind)
 	if cached.Length > 0
