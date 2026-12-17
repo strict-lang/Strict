@@ -166,7 +166,7 @@ HasSignature(known List(MethodEntry), target MethodEntry) Boolean
 	BuildProfile.HasSignature(NativeFolder.Counting.methods, NativeFolder.Initializing.methods.First) is false
 	for known
 		isSame = value.Name is target.Name and value.parameters.Length is target.parameters.Length
-		isTyped = target.parameters.Length is 0 or value.SignatureTypes is target.SignatureTypes
-		if isSame and value.returnType is target.returnType and isTyped
+		isUntyped = target.parameters.Length is 0
+		if isSame and value.returnType is target.returnType and (isUntyped or value.SignatureTypes is target.SignatureTypes)
 			return true
 	false
