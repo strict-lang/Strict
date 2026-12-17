@@ -206,13 +206,14 @@ IsInvalidated(entry TypeEntry, invalid Dictionary(Text, Boolean), paths = Dictio
 KeepValid(entries Dictionary(Text, TypeEntry), invalid Dictionary(Text, Boolean), evicted = Dictionary(Text, Boolean)) Dictionary(Text, TypeEntry)
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Supply", true))).Length is 0
 	Sample.KeepValid(Dictionary(("Strict/Dep:", subEntry)), Dictionary(("Other", true))).Length is 1
-	Sample.KeepValid(textList, Dictionary(Text, Boolean), Dictionary(("Text", true))).Length is 0
+	Sample.KeepValid(textList, Dictionary(Text, Boolean), Dictionary(("Text", true))).Length is 1
+	Sample.KeepValid(textList, Dictionary(Text, Boolean), Dictionary(("List", true))).Length is 0
 	Sample.KeepValid(textList, Dictionary(("List(Text)", true))).Length is 0
 	mutable result = Dictionary(Text, TypeEntry)
 	for entries
 		name = value.Value.Name
 		isInvalid = TypeEntry.ShortName(name) is in invalid or LinkSignature.HasAny(name, invalid)
-		if isInvalid is false and LinkSignature.HasAny(name, evicted) is false
+		if isInvalid is false and Mentions.IsKnown(LinkSignature.Parts(name).First, evicted) is false
 			result(value.Key) = value.Value
 	result
 Header(texts Texts, stamps Numbers, lengths Numbers, sigs = List(Number)) Numbers

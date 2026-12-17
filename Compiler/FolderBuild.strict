@@ -11,6 +11,10 @@ constant colon = ":"
 constant semicolon = ";"
 constant linksEntry = "links"
 constant CountedMap = Dictionary((NativeFolder.Counting.Name, NativeFolder.Counting))
+constant packed = ZipEntry(NativeFolder.Counting.Name + ".bytecode", NativeFolder.Counting.Bytes)
+constant linked = ZipEntry(linksEntry, ByteEncoder.Empty.UnicodeBytes(NativeFolder.Counting.Name + ":Run"))
+constant renewing = Dictionary((NativeFolder.Counting.Name, TypeEntry(NativeFolder.Counting, methods = List(MethodEntry) + MethodEntry.HelloRun)))
+constant unsuitable = Dictionary((NativeFolder.Counting.Name, NativeFolder.Initializing))
 IsBare Boolean
 	FolderBuild(List(Text) + build).IsBare and FolderBuild((build, ".", "windows")).IsBare
 	FolderBuild(List(Text) + run).IsBare
@@ -144,23 +148,30 @@ LinkKey(entry TypeEntry, byName Dictionary(Text, TypeEntry)) Text
 		return entry.Name + colon
 	names = BinaryLinks.User.CollectNames(entry)
 	BinaryLinks.User.Pick(found, names) is entry.methods then entry.Name + colon + Text.Combine(names, semicolon) else ""
-DecodeEntries(entries List(ZipEntry), byName Dictionary(Text, TypeEntry)) List(TypeEntry)
+DecodeEntries(entries List(ZipEntry), byName Dictionary(Text, TypeEntry), renewed = NativeFolder.NoTypes, mainCount = 0) List(TypeEntry)
+	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, unsuitable, 1).Length is 2
+	FolderBuild.DecodeEntries((packed, packed), NativeFolder.NoTypes, unsuitable).Length is 0
 	FolderBuild.DecodeEntries(BinaryFile.Packing, NativeFolder.NoTypes).First.Name is TypeEntry.HelloLogger.Name
 	mutable types = List(Mutable(TypeEntry))
-	for entry, item in entries, EntryTypes(entry, byName)
-		if item.Name is ""
-			return List(TypeEntry)
-		types.Add(item)
+	for entries
+		isMain = index <= mainCount
+		for EntryTypes(value, byName, renewed, isMain)
+			if value.Name is ""
+				return List(TypeEntry)
+			types.Add(value)
 	types
-EntryTypes(entry ZipEntry, byName Dictionary(Text, TypeEntry)) List(TypeEntry)
+EntryTypes(entry ZipEntry, byName Dictionary(Text, TypeEntry), renewed = NativeFolder.NoTypes, isMain = false) List(TypeEntry)
 	FolderBuild.EntryTypes(BinaryFile.Packing(1), NativeFolder.NoTypes).First.Name is TypeEntry.HelloLogger.Name
 	FolderBuild.EntryTypes(ZipEntry(linksEntry, 65), NativeFolder.NoTypes).First.Name is ""
+	FolderBuild.EntryTypes(packed, NativeFolder.NoTypes, renewing).First.methods.First is MethodEntry.HelloRun
+	FolderBuild.EntryTypes(linked, CountedMap, renewing).First.methods.First is MethodEntry.HelloRun
+	FolderBuild.EntryTypes(packed, NativeFolder.NoTypes, unsuitable).First.Name is ""
 	if entry.Name.EndsWith(".bytecode")
-		return List(TypeEntry) + EntryDecoder.Of(entry.content).Type
+		return List(TypeEntry) + NativeChunks.Update(EntryDecoder.Of(entry.content).Type, renewed, isMain)
 	if entry.Name is not linksEntry
 		return List(TypeEntry)
 	for ByteEncoder(entry.content).Spell(0, entry.content.Length).Lines
 		at = value.IndexOf(colon)
 		name = at > 0 then value.Substring(0, at) else value
 		methods = at > 0 and at + 1 < value.Length then value.Substring(at + 1).Split(semicolon) else List(Text)
-		BuildProfile.Pick(byName, name, at, methods)
+		BuildProfile.Pick(name is in renewed then renewed else byName, name, at, methods)
