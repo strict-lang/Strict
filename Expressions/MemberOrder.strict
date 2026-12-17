@@ -3,6 +3,7 @@ constant Rule = "ParameterHidesMemberUseDifferentName: "
 constant Shadowed = MemberOrder(("has number", "Twice(number Number) Number", "\tnumber * 2"))
 constant Looped = MemberOrder(("has number", "Twice(index Number) Number", "\tfor 2", "\t\tindex", "\tindex"))
 constant Valued = MemberOrder(("Twice(value Number) Number", "\tvalue * 2"))
+constant Fixed = MemberOrder(("constant low = 1 + 2", "from(low Number)", "\tlow"))
 constant Constructed = MemberOrder(("has number", "from(number Number)", "\tnumber * 2"))
 Misplaced Numbers
 	MemberOrder(("Run", "\t1", "has a")).Misplaced is (2)
@@ -15,6 +16,7 @@ Issues(path Text) Texts
 	MemberOrder(("Run", "\t1", "constant B = 1")).Issues("A.strict") is List(Text) + ResolveCheck.Stray
 	Shadowed.Issues("A") is List(Text) + ("A:line 2: " + Rule + "number")
 	Looped.Issues("A") is List(Text) + ("A:line 2: " + Rule + "index")
+	Fixed.Issues("A") is List(Text) + ("A:line 2: " + Rule + "low")
 	MemberOrder(("has number", "Twice(amount Number) Number", "\tamount * 2")).Issues("A").Length is 0
 	shape = TypeShape(lines)
 	mutable issues = List(Mutable(Text))
@@ -22,9 +24,9 @@ Issues(path Text) Texts
 		issues.Add(ResolveCheck.Locate(path, value + 1, "MembersMustComeBeforeMethods: " + lines(value)))
 	for lines
 		if shape.IsMethodHeader(value)
-			issues = issues + Hide(path, index, shape.MemberScope.names)
+			issues = issues + Hide(path, index, shape.MemberScope.names, shape.ConstantScope.names)
 	issues
-Hide(path Text, at Number, members Texts) Texts
+Hide(path Text, at Number, members Texts, constants = List(Text)) Texts
 	Shadowed.Hide("A", 1, "number") is List(Text) + ("A:line 2: " + Rule + "number")
 	Shadowed.Hide("A", 1, "amount").Length is 0
 	Valued.Hide("A", 0, List(Text)) is List(Text) + ("A:line 1: " + Rule + "value")
@@ -37,7 +39,8 @@ Hide(path Text, at Number, members Texts) Texts
 	hasBody = at + 1 < lines.Length and lines(at + 1).StartsWith("\t")
 	isMethod = lines(at).StartsWith("from(") is false
 	for hasBody then HeaderTokens(Tokenizer(lines(at)).Tokens).ParameterNames else List(Text)
-		if isMethod and value is in members or value is "value" or value is in ("index", "outer") and IsLooping(at)
+		isHiding = value is in constants or isMethod and value is in members
+		if isHiding or value is "value" or value is in ("index", "outer") and IsLooping(at)
 			ResolveCheck.Locate(path, at + 1, Rule + value)
 IsLooping(at Number) Boolean
 	Looped.IsLooping(1) and Shadowed.IsLooping(1) is false

@@ -4,6 +4,7 @@ has typeName = ""
 constant reservedNames = ("value", "iterator", "elements", "generic")
 constant Hint = ", capitalize it when other types use it"
 constant Replacing = TypeValidator(TypeShape("has a Number", "has b Number", "Changed(x Number) C", "\tC(1, 2).Changed(3).a is 3", "\tC(value, a = x)"), ("Add", "Remove"), "C")
+constant Hiding = TypeValidator(TypeShape("constant high = 3 + 4", "Run(low Number) Number", "\thigh = low + 5", "\thigh * high"), "Add")
 constant Computed = TypeValidator(TypeShape("has a Number", "has number = 17 + 4", "Run", "\tnumber"), "Add")
 Sample TypeValidator
 	Sample.mutations.Length is 2
@@ -14,12 +15,14 @@ Validate ValidationIssues
 	TypeValidator(TypeShape("Run", "\tlet first = 5", "\tlet unused = 5", "\tfirst"), "Add").Validate.Length is 3
 	Computed.Validate.Length is 2
 	TypeValidator(TypeShape("Run(spare Number)", "\t3"), "Add").Validate.First.Line is 1
+	Hiding.Validate.Last to Text is "VariableHidesMemberUseDifferentName: high"
+	names = shape.MemberScope.names + shape.ConstantScope.names
 	mutable issues = List(Mutable(ValidationIssue))
 	for shape.lines
 		if shape.IsMethodHeader(value)
 			header = HeaderTokens(Tokenizer(value).Tokens)
 			statements = BodyParser(shape.lines).Method(index + 1).Statements
-			issues = issues + UsageRules(header, statements, shape.MemberScope.names, mutations, index + 1).Issues
+			issues = issues + UsageRules(header, statements, names, mutations, index + 1).Issues
 	MemberIssues + ConstantIssues + issues
 MemberIssues ValidationIssues slow
 	Sample.MemberIssues.Length is 1 and Sample.MemberIssues.First.Line is 1
