@@ -21,7 +21,7 @@ constant missing = "\nMissing.strict|0\nNext"
 constant PartStamp = "/obj/Validated.stamp"
 constant ValidatedText = "Validated "
 constant strictFiles = "*.strict"
-Run(folder Text, root Text) Number slow
+Run(folder Text, root Text) Number native
 	Directory.Create("obj/CheckAndTest") is not Error
 	File(smellyBin).Exists is false or File(smellyBin).Delete is not Error
 	File(smellyFile).Write("Add(x Number) Number\n\tSmelly.Add(2) is 18\n\tx + 15") is not Error
@@ -41,7 +41,7 @@ Run(folder Text, root Text) Number slow
 	issues = issues + Folders.TestFolder(folder, root)
 	Phases.Report("Check tests", tested)
 	issues
-Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Number slow
+Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Number native
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Validate(EmptyPart, ".", List(Text)) is 0
 	File(EmptyPart + PartStamp).Exists
 	File("obj/output/StampSingle/Good.strict").Write("Run\n\t1") is not Error
@@ -65,7 +65,7 @@ Validate(folder Text, root Text, mutations Texts, sources = SourceFiles(root), f
 	issues = limit + ValidateCheck(map, isFile then sources else sources.WithProject).Fresh(folder, root, mutations, key)
 	Phases.Report(ValidatedText + folder, started)
 	issues
-Fresh(at Text, root Text, rules Texts, key Text) Number slow
+Fresh(at Text, root Text, rules Texts, key Text) Number native
 	Directory.Create(EmptyPart) is not Error and ValidateCheck.Fresh(EmptyPart, ".", List(Text), "key") is 0
 	ValidateCheck.Validate(stampDir, ".", List(Text)) is 0 and File(stampDir + "/obj/First.strict.validated").Exists
 	File(stampDir + PartStamp).Delete is not Error
