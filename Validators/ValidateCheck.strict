@@ -76,7 +76,8 @@ Fresh(at Text, root Text, rules Texts, key Text) Number slow
 	mutable stale = files.Length > 1 then Stale(at, files, key) else List(Text)
 	for stale.Length > 0 then List(Text) else files
 		stamp = File(BuildOutput.Intermediate(value) + validatedExtension)
-		if stamp.Exists is false or stamp.ReadText is not Key(value, root, rules, indexed)
+		stamped = stamp.Exists then stamp.ReadText else ""
+		if stamped.StartsWith(CompilerPrefix) is false or stamped is not Key(value, root, rules, indexed)
 			stale.Add(value)
 	found = files.Length < 1 or stale.Length > 0 then Check(stale.Length is 1 then stale.First else at, root, rules) else 0
 	for found is 0 then (files.Length is 0 then List(Text) + at else stale + at) else List(Text)
