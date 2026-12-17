@@ -76,8 +76,8 @@ Wrap(entry InstructionEntry) Texts
 	zero = Temp("o")
 	stored = Traits(function.types).Order(owner)
 	isKind = stored.Length is 1 then Traits(function.types).IsSlot(owner, stored.First) else false
-	value = isKind then Traits(function.types).Id(owner.Name) + ".0" else "0.0"
-	("    " + zero + " = arith.constant " + value + " : " + function.Float, function.Store(zero, "%r" + entry.payload(0)))
+	kind = isKind then Traits(function.types).Id(owner.Name) + ".0" else "0.0"
+	("    " + zero + " = arith.constant " + kind + " : " + function.Float, function.Store(zero, "%r" + entry.payload(0)))
 Spread(argument Number, owner TypeEntry, target Number) Texts
 	Text.Combine(Instances(Spellings, 2).Spread(1, Spelled, 2)).IndexOf("@strict_text_list(%t2o)") > 0
 	Instances(Shapes, 1).Spread(0, EmitFunction.Shape, 1).Length is 2

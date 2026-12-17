@@ -12,6 +12,7 @@ constant Unused = Node(NodeKind.Body, "", (callsNext, Next, Node(NodeKind.Number
 constant Member = Node(NodeKind.Reassignment, "", (Node(NodeKind.Member, "b"), Body))
 constant letNext = Node(NodeKind.Declaration, "let next", List(Node) + Node(NodeKind.Number, "5"))
 constant redeclared = BodyParser(("Run", "\tlet next = 1", "\tnext = 2")).Block(1, 1)
+constant growing = BodyParser("Run", "\tvalue = value + 1").Block(1, 1).children(0)
 constant Changing = Node(NodeKind.Declaration, "mutable next", letNext.children)
 constant naming = Node(NodeKind.Reassignment, "", (callsNext, Body))
 constant letText = "let "
@@ -26,10 +27,10 @@ Inline(body Node, start Number) Node
 	Positions.Define(Node("Reassignment", "", (nextTwo, Body)), List(Text), List(Node)).Kind is "Reassignment"
 	Expand(body, Known(start), List(Node))
 Known(start Number) Texts
-	Definitions(("has count Number", "Add(other Number) Number", "\tother")).Known(2) is ("count", "other", "value")
-	Definitions(("has count Number", "Add(other Number) Number")).Known(0) is ("count", "value")
+	Definitions(("has count Number", "Add(other Number) Number", "\tother")).Known(2) is ("count", "other")
+	Definitions(("has count Number", "Add(other Number) Number")).Known(0) is ("count")
 	header = start > 0 then HeaderTokens(Tokenizer(lines(start - 1)).Tokens).ParameterNames else List(Text)
-	TypeShape(lines).MemberScope.names + header + "value"
+	TypeShape(lines).MemberScope.names + header
 Expand(body Node, known Texts, definitions Nodes) Node
 	Positions.Expand(Body, ("value", "position"), List(Node)).children(1) to Text is "position + 1"
 	Positions.Expand(Node(NodeKind.Body, "", (callsNext, callsNext)), List(Text), List(Node)).children.Length is 2
@@ -69,13 +70,18 @@ Define(statement Node, known Texts, definitions Nodes) Node
 	target = statement.children(0)
 	if target.Kind is in (NodeKind.Identifier, NodeKind.Call) and target.text is in Names(definitions)
 		return Node(NodeKind.Invalid, computedNameMustNot + target.text, List(Node), statement.line)
-	if target.Kind is NodeKind.Identifier and target.text is not in known
+	if target.Kind is NodeKind.Identifier and IsNew(target.text, statement.children.Slice(1, 1), known)
 		return Node(NodeKind.Declaration, letText + target.text, List(Node) + statement.children(1), statement.line)
 	isNew = target.Kind is NodeKind.Call and target.text is not in known and AreNames(target.children)
 	isNew then Node(NodeKind.Computed, target.text, statement.children, statement.line) else statement
+IsNew(name Text, assigned Nodes, known Texts) Boolean
+	Positions.IsNew("value", List(Node) + Branch, List(Text)) and Positions.IsNew("a", List(Node), "a") is false
+	Positions.IsNew(Implicit.Value, List(Node) + Node(NodeKind.Identifier, Implicit.Value), List(Text)) is false
+	name is not in known and (name is not Implicit.Value or IsUsed(name, assigned) is false)
 Redefine(declaration Node, known Texts, definitions Nodes) Node
 	Positions.Redefine(letNext, List(Text), List(Node)).Kind is NodeKind.Declaration
 	Positions.Redefine(letNext, List(Text) + "next", List(Node)).Kind is NodeKind.Reassignment
+	Positions.Redefine(growing, List(Text), List(Node)).Kind is NodeKind.Reassignment
 	Positions.Redefine(letNext, List(Text), List(Node) + Next).text is "ComputedNameMustNotBeAssigned: next"
 	Positions.Redefine(letNext, List(Text), List(Node) + Next).Kind is NodeKind.Invalid
 	Positions.Redefine(letNext, List(Text) + "next", List(Node)).children.First.Kind is NodeKind.Identifier
@@ -84,7 +90,7 @@ Redefine(declaration Node, known Texts, definitions Nodes) Node
 		return Node(NodeKind.Invalid, computedNameMustNot + name, List(Node), declaration.line)
 	target = Node(NodeKind.Identifier, name, List(Node), declaration.line)
 	reassigned = Node(NodeKind.Reassignment, "", (target, declaration.children(0)), declaration.line)
-	name is in known then reassigned else declaration
+	IsNew(name, declaration.children, known) then declaration else reassigned
 Used(statement Node, body Node, position Number) Node
 	Positions.Used(Computed, Body, 1) is Computed
 	Positions.Used(Computed, Node(NodeKind.Body, "", (Next, Branch)), 0) is Computed

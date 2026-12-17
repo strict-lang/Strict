@@ -1,1 +1,0 @@
-- A local named `value` in a type whose only member is not a Text keeps the type of the instance: `has inner Range`, `value = other + "!"`, `other + ", " + value` writes `b, (b!)`, on the VM and natively, any other name gives `b, b!`.

@@ -31,8 +31,8 @@ Spread Text
 	at = text.IndexOf(splitting)
 	type = LlvmType(text.Substring(at + splitting.Length)).Element
 	given = text.Substring(splat.Length, at - splat.Length)
-	value = given is in booleans then given else Scalar(given, type.mlir)
-	given.StartsWith("[") then Unknown else "splat (" + type.Spelled + " " + value + ")"
+	single = given is in booleans then given else Scalar(given, type.mlir)
+	given.StartsWith("[") then Unknown else "splat (" + type.Spelled + " " + single + ")"
 Unknown Text
 	LlvmConstant("a").Unknown is Error("UnknownConstant: a")
 	Error("UnknownConstant: " + text)
