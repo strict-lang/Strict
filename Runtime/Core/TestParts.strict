@@ -9,18 +9,21 @@ constant stopped = ProcessResult(Process.TimedOutExitCode, "c", TimedOut)
 Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	Named.Execute(1, 1).HasSucceeded and Named.Execute(2, 4).Output is not ""
 	count = Count(types, cores)
-	count is 1 then Alone("") else Join(Parts(count))
+	count is 1 then Alone("") else Join(Parts(count, Pieces(count, types)))
 Count(types Number, cores Number) Number
 	Echo.Count(400, 96) is 8 and Echo.Count(400, 12) is 6 and Echo.Count(400, 1) is 1
 	Echo.Count(3, 96) is 3 and Echo.Count(1, 96) is 1
 	(cores / 2).Floor.Clamp(1, 8).Minimum(types)
+Pieces(count Number, types Number) Number
+	Echo.Pieces(2, 400) is 16 and Echo.Pieces(8, 20) is 20
+	(count * 8).Minimum(types)
 Arguments(count Number) Texts
 	Echo.Arguments(2) is ("0 2", "1 2")
 	for count
 		value + " " + count
-Parts(count Number) List(ProcessResult) slow
-	Named.Parts(2).Length is 2
-	arguments = Arguments(count)
+Parts(count Number, pieces Number) List(ProcessResult) slow
+	Named.Parts(2, 3).Length is 3
+	arguments = Arguments(pieces)
 	for Process.RunToolBatch(executable, arguments, ToolOptions(limit, limit = count))
 		IsRepeated(value) then Alone(arguments(index)) else ToolRunner(executable).Clean(value)
 IsRepeated(result ProcessResult) Boolean
