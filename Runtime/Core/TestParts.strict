@@ -11,12 +11,12 @@ Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
 	count = Count(types, cores)
 	count is 1 then Alone("") else Join(Parts(count, Pieces(count, types)))
 Count(types Number, cores Number) Number
-	Echo.Count(400, 96) is 8 and Echo.Count(400, 12) is 6 and Echo.Count(400, 1) is 1
+	Echo.Count(400, 96) is 8 and Echo.Count(400, 12) is 8 and Echo.Count(400, 6) is 4 and Echo.Count(400, 1) is 1
 	Echo.Count(3, 96) is 3 and Echo.Count(1, 96) is 1
-	(cores / 2).Floor.Clamp(1, 8).Minimum(types)
+	(cores * 2 / 3).Floor.Clamp(1, 8).Minimum(types)
 Pieces(count Number, types Number) Number
-	Echo.Pieces(2, 400) is 16 and Echo.Pieces(8, 20) is 20
-	(count * 8).Minimum(types)
+	Echo.Pieces(2, 400) is 10 and Echo.Pieces(8, 20) is 20
+	(count * 5).Minimum(types)
 Arguments(count Number) Texts
 	Echo.Arguments(2) is ("0 2", "1 2")
 	for count

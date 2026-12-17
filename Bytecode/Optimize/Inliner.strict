@@ -52,9 +52,6 @@ Inlined List(TypeEntry)
 	Sample.Inlined.First.methods.First.instructions.Length is 6
 	indexed = typeMap.Length is 0 then TypeIndex(types) else typeMap
 	isSplitting then ExpandedTypes(ExpandedTypes(types, indexed), indexed) else ExpandedTypes(types, indexed)
-Rewritten List(TypeEntry)
-	Sample.Rewritten is TailCalls(Sample.Inlined).Rewritten
-	TailCalls(Inlined).Rewritten
 ExpandedTypes(source List(TypeEntry), map = Dictionary(Text, Number)) List(TypeEntry)
 	Sample.ExpandedTypes(Sample.types).First.methods.First.instructions.Length is 6
 	resolved = map.Length is 0 then TypeIndex(source) else map
@@ -97,6 +94,14 @@ Expand(owner TypeEntry, instructions List(InstructionEntry), depth Number) List(
 	expanded.Length is instructions.Length then instructions else Expand(owner, Loop(expanded), depth - 1)
 Inline(owner TypeEntry, instructions List(InstructionEntry), isWatching Boolean) List(InstructionEntry)
 	Sample.Inline(Caller, Calling.instructions, false).Length is 6
+	Sample.Inline(Caller, Summing, false) is Summing
+	for instructions
+		next = index + 1 < instructions.Length then instructions(index + 1) else value
+		if Inlinable(owner, value, next, isWatching).Name is not ""
+			return Replace(owner, instructions, isWatching)
+	instructions
+Replace(owner TypeEntry, instructions List(InstructionEntry), isWatching Boolean) List(InstructionEntry)
+	Sample.Replace(Caller, Calling.instructions, false) is Sample.Inline(Caller, Calling.instructions, false)
 	mutable result = List(Mutable(InstructionEntry))
 	mutable base = LoadReuse(instructions).RegisterCount
 	for instructions

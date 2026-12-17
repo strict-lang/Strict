@@ -16,7 +16,7 @@ Prepared(types List(TypeEntry), path Text) TrialMachine slow
 	for types.Slice(1, types.Length - 1)
 		kept(value.Name) = value
 	started = Process.Elapsed
-	inlined = Inliner(types).Rewritten
+	inlined = TailCalls(Inliner(types).Inlined).Rewritten
 	Phases.Report("Machine inlining (" + types.Length + " types)", started)
 	before = Process.Elapsed
 	prepared = Machine(Resolver(inlined).Resolved, ConstantCache(List(VmValue)), Path(path).PathOnly.text).Prepared

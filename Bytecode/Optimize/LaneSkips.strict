@@ -96,5 +96,8 @@ IsPlainCall(entry InstructionEntry) Boolean
 	TypeEntry.ShortName(entry.texts(0)) + "." + entry.texts(1) is not in relevant
 Check(type TypeEntry, rewritten MethodEntry, full MethodEntry)
 	Paired.Check(StructLanes.Caller, MethodEntry.CountingLoop, MethodEntry.CountingLoop) is not Error
+	constant checked = LaneSkips(Paired, isChecked = true)
+	constant mismatch = Error("LaneSkipMismatch: Strict/Pair.Run")
+	checked.Check(StructLanes.Pair, MethodEntry.CountingLoop, StructLanes.Squared) is mismatch
 	if isChecked then rewritten.instructions is not full.instructions else false
-		Logger.Log("LaneSkipMismatch: " + type.Name + "." + rewritten.Name)
+		return Error("LaneSkipMismatch: " + type.Name + "." + rewritten.Name)

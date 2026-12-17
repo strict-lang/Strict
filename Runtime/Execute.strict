@@ -258,7 +258,7 @@ Start(types List(TypeEntry), path Text, isTracing = false, isInlining = true, is
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "A.strict", true).isTracing
 	Execute.Start(List(TypeEntry) + TypeEntry.HelloLogger, "A.strict", false, true, true).isSampling
 	started = Process.Elapsed
-	rewritten = isInlining then Inliner(types).Rewritten else TailCalls(types).Rewritten
+	rewritten = TailCalls(isInlining then Inliner(types).Inlined else types).Rewritten
 	Phases.Report("Machine inlining (" + types.Length + " types)", started)
 	before = Process.Elapsed
 	folder = Path(path).PathOnly.text
