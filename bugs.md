@@ -1,2 +1,0 @@
-# Bugs
-- `STRICT_THREADS=1 strict test Compiler native` after one edit fails: `mlir-opt failed (exit 1): cannot open input file ./Compiler/obj/Tests.test.mlir` (one part lowering below 4 threads, a small test folder and a program build fine with 1 thread).

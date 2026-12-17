@@ -213,9 +213,13 @@ PartObjects(base Text) Text
 Lower(base Text, kept = "", parts = 1) Text
 	OnWindows.Lower("obj/output/missing").StartsWith("mlir-opt failed")
 	Toolchain(OnWindows, emitted = "module {\n}").Lower("obj/output/missing", "", 2) is ""
+	File("obj/output/Single.mlir").Delete is not Error
+	Toolchain(OnWindows, emitted = "module {\n}").Lower("obj/output/Single") is ""
 	if parts > 1 and (emitted is not "" or File(base + mlirExtension).Exists)
 		split = MlirSplit(emitted is "" then File(base + mlirExtension).ReadLines else emitted.Lines)
 		return MlirParts(split).Laid.Lower(base, value)
+	if emitted is not ""
+		File(base + mlirExtension).Write(emitted)
 	privatized = kept is "" then "" else " --symbol-privatize=exclude=" + kept
 	lowering = Quote(base + mlirExtension) + privatized + MlirSplit.Single + base + ".llvm.mlir\""
 	lowered = ToolRunner(Locate("mlir-opt")).Execute(lowering)
