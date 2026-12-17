@@ -1,0 +1,14 @@
+has files Texts
+Inputs Texts slow
+	NativeInputs(List(Text) + "./Examples/NativeAdd/Adder.strict").Inputs is ("./Examples/NativeAdd/native/Adder.c")
+	NativeInputs(("./Math/Size.strict", "./Math/Vector2.strict")).Inputs.Length is 0
+	mutable inputs = List(Text)
+	for Places.Unique
+		if Directory.Exists(value)
+			inputs = inputs + Directory.Files(value, "*.c") + Directory.Files(value, "*.h") + Directory.Files(value, "*.m")
+			inputs = inputs + Directory.Files(value, "*.flags")
+	inputs
+Places Texts
+	NativeInputs(("./A/B.strict", "./A/C.strict")).Places is ("./A/native", "./A/native")
+	for files
+		Path(value).PathOnly.text + "/native"
