@@ -90,7 +90,8 @@ Index(shared Dictionary(Text, Number)) CallReach
 	mutable map = Dictionary(Text, EmitFunction)
 	for all
 		map(value.Symbol) = value
-		memory = Touch(value, hashes(index)).memory
+		if memory.HashOf(value.Symbol) is not hashes(index)
+			memory = Touch(value, hashes(index)).memory
 	indexed = map
 	Seal(recursion)
 Touch(made EmitFunction, precomputed = 0) CallReach

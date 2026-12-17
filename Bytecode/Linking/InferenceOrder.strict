@@ -6,6 +6,7 @@ constant Swapped = (Trials(1), Trials(0), Trials(2))
 constant Kept = (Trials(0), Trials(2), Trials(1))
 constant inferred = ResolveCheck.Inference(Trials)
 constant Counted = TypeEntry(Linker.Go, Name = "Strict/Count")
+constant seeding = List(TypeEntry) + TypeEntry(TypeEntry.HelloLogger, Name = "Strict/Logger")
 constant ErrorPrefix = "\tError:"
 Load(chosen Texts, files Texts, inference TypeInference, stamped = Dictionary(Text, Number)) TypeInference slow
 	Sample.Load(Trials, Trials, inferred) is inferred
@@ -78,19 +79,28 @@ AreUnique(files Texts, inference TypeInference) Boolean
 				return false
 		return true
 	ResolveCheck.TypeNames(files).Unique.Length is files.Length
-IsSeeded(cache LinkCache, sourced BinarySources, count Number) Boolean slow
-	LinkCache.IsSaved and InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(LinkCache.Many, LinkCache.ManySigned), 1)
-	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(FileCompiler.Logging, (1, 2, 3)), 1) is false
+IsSeeded(cache LinkCache, sourced BinarySources, types List(TypeEntry)) Boolean slow
+	LinkCache.IsSaved
+	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(LinkCache.Many, LinkCache.ManySigned), seeding)
+	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(FileCompiler.Logging, (1, 2, 3)), seeding) is false
 	constant edited = BinarySources(LinkCache.Many, LinkCache.ManySigned.Slice(0, LinkCache.ManySigned.Length - 1) + 1)
-	InferenceOrder.IsSeeded(LinkCache.Sample, edited, 1) and InferenceOrder.IsSeeded(LinkCache.Sample, edited, 2) is false
+	InferenceOrder.IsSeeded(LinkCache.Sample, edited, seeding + Counted + Linker.Go)
+	InferenceOrder.IsSeeded(LinkCache.Sample, edited, seeding + LinkCache.Writer("Strict/TextWriter:")) is false
 	files = sourced.sources
 	if files.Length < InferenceDisk.MinimumFiles
 		return false
 	base = cache.Base(files)
 	hasBase = base.Length < InferenceDisk.MinimumFiles or base.Length is files.Length or File(cache.CachePath(base)).Exists
+	count = CountKept(cache, files, types)
 	if hasBase is false or cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps) >= count
 		return hasBase
 	cache.At(files, sourced.stamps, Dictionary(Text, TypeEntry), false).Length >= count * covering
+CountKept(cache LinkCache, files Texts, types List(TypeEntry)) Number
+	InferenceOrder.CountKept(LinkCache.Sample, FileCompiler.Logging, seeding + Counted) is 1
+	mutable known = Dictionary(Text, TypeEntry)
+	for types
+		known(value.Name) = value
+	cache.KeptCount(known, files, List(Text), true)
 SeedKey(entry TypeEntry, types KnownTypes, ambiguous = List(Text)) Text
 	InferenceOrder.SeedKey(Linker.Go, KnownTypes.Sample) is "A:Run"
 	InferenceOrder.SeedKey(Counted, KnownTypes.Sample) is "Strict/Count:Run;from"

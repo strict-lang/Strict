@@ -9,10 +9,10 @@ constant build = "build"
 constant strictExtension = ".strict"
 constant colon = ":"
 constant semicolon = ";"
-constant linksEntry = "links"
+constant LinksEntry = "links"
 constant CountedMap = Dictionary((NativeFolder.Counting.Name, NativeFolder.Counting))
 constant packed = ZipEntry(NativeFolder.Counting.Name + ".bytecode", NativeFolder.Counting.Bytes)
-constant linked = ZipEntry(linksEntry, ByteEncoder.Empty.UnicodeBytes(NativeFolder.Counting.Name + ":Run"))
+constant linked = ZipEntry(LinksEntry, ByteEncoder.Empty.UnicodeBytes(NativeFolder.Counting.Name + ":Run"))
 constant renewing = Dictionary((NativeFolder.Counting.Name, TypeEntry(NativeFolder.Counting, methods = List(MethodEntry) + MethodEntry.HelloRun)))
 constant unsuitable = Dictionary((NativeFolder.Counting.Name, NativeFolder.Initializing))
 IsBare Boolean
@@ -95,7 +95,7 @@ SeedLinks(merged List(TypeEntry), root Text) List(TypeEntry) slow
 	FolderBuild(List(Text) + NativeFolder.Hellos.First).SeedLinks(NativeFolder.Greeting, ".") is NativeFolder.Greeting
 	isRelative = given.Length > 0 and given(0).StartsWith("./") is false
 	files = isRelative then SourceFiles(root).Of(FileCompiler.Normalize(given(0)), given) else given
-	if files.Length is 0 or InferenceOrder.IsSeeded(LinkCache(root), BinarySources(files).Stamped, merged.Length)
+	if files.Length is 0 or InferenceOrder.IsSeeded(LinkCache(root), BinarySources(files).Stamped, merged)
 		return merged
 	valid = Mentions.MarkNames(FileCompiler.FullNames(files, root))
 	types = InferenceDisk(root).Load(files).types
@@ -162,13 +162,13 @@ DecodeEntries(entries List(ZipEntry), byName Dictionary(Text, TypeEntry), renewe
 	types
 EntryTypes(entry ZipEntry, byName Dictionary(Text, TypeEntry), renewed = NativeFolder.NoTypes, isMain = false) List(TypeEntry)
 	FolderBuild.EntryTypes(BinaryFile.Packing(1), NativeFolder.NoTypes).First.Name is TypeEntry.HelloLogger.Name
-	FolderBuild.EntryTypes(ZipEntry(linksEntry, 65), NativeFolder.NoTypes).First.Name is ""
+	FolderBuild.EntryTypes(ZipEntry(LinksEntry, 65), NativeFolder.NoTypes).First.Name is ""
 	FolderBuild.EntryTypes(packed, NativeFolder.NoTypes, renewing).First.methods.First is MethodEntry.HelloRun
 	FolderBuild.EntryTypes(linked, CountedMap, renewing).First.methods.First is MethodEntry.HelloRun
 	FolderBuild.EntryTypes(packed, NativeFolder.NoTypes, unsuitable).First.Name is ""
 	if entry.Name.EndsWith(".bytecode")
 		return List(TypeEntry) + NativeChunks.Update(EntryDecoder.Of(entry.content).Type, renewed, isMain)
-	if entry.Name is not linksEntry
+	if entry.Name is not LinksEntry
 		return List(TypeEntry)
 	for ByteEncoder(entry.content).Spell(0, entry.content.Length).Lines
 		at = value.IndexOf(colon)

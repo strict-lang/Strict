@@ -86,12 +86,18 @@ Collect(path Text, root Text) List(TypeEntry)
 		mains = mains + Leading(value, chunks(index).Length)
 		used = used + value
 	chunks.Length > 1 then FolderBuild(files).SeedLinks(Merge(mains, used), root) else Merge(mains, used)
-Qualify(types List(TypeEntry), path Text, root Text) List(TypeEntry)
-	NativeFolder.Qualify(Greeting, Hellos.First, ".").First.Name is "Strict/Examples/HelloLogger"
-	NativeFolder.Qualify(List(TypeEntry) + Counting, Hellos.First, ".").First.Name is "Strict/A"
-	package = Path(FileCompiler.FullName(FileCompiler.Normalize(path), root)).PathOnly.text
+Qualify(types List(TypeEntry), paths Texts, root Text) List(TypeEntry)
+	NativeFolder.Qualify(Greeting, Hellos, ".").First.Name is "Strict/Examples/HelloLogger"
+	NativeFolder.Qualify(Greeting, ("Math/Vector3.strict", Hellos.First), ".").First.Name is "Strict/Examples/HelloLogger"
+	NativeFolder.Qualify(List(TypeEntry) + Counting, Hellos, ".").First.Name is "Strict/A"
+	mutable packages = Dictionary(Text, Text)
+	for paths
+		full = Path(FileCompiler.FullName(FileCompiler.Normalize(value), root))
+		packages(full.FileName.text) = full.PathOnly.text + "/"
 	for types
-		value.Name.IndexOf("/") < 0 then TypeEntry(value, Name = package + "/" + value.Name) else value
+		short = value.Name.Split("(").First
+		owner = short is in packages then short else Path(paths.First).FileName.RemoveExtension.text
+		value.Name.IndexOf("/") < 0 then TypeEntry(value, Name = packages(owner) + value.Name) else value
 Leading(types List(TypeEntry), count Number) List(TypeEntry)
 	NativeFolder.Leading((Counting, Other), 1) is List(TypeEntry) + Counting
 	for Range(0, count)
@@ -118,7 +124,7 @@ CollectAll(paths Texts, root Text, sourced = NoSources, inference TypeInference 
 	for rounds
 		mains.Add(value.entries.First)
 		used = used + value.entries
-	Qualify(Merge(mains, used), paths.First, root)
+	Qualify(Merge(mains, used), paths, root)
 Rounds(paths Texts, root Text, src BinarySources, inference TypeInference) List(LinkRound)
 	NativeFolder.Rounds(List(Text) + "Missing.strict", ".", NoSources, ResolveCheck.Counting).Length is 0
 	stamped = src.stamps.Length > 0 then src.Indexed else Dictionary(Text, Number)

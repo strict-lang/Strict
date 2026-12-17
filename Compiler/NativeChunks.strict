@@ -1,8 +1,10 @@
 has selection = ""
+constant InlineLimit = 64
 constant Size = 8
 constant RootSize = 7
 constant Saving = "obj/output/Hellos.strictbinary"
 constant Unsaved = "obj/output/Unsaved.strictbinary"
+constant plainFile = "obj/output/Plain.strictbinary"
 constant dangling = "obj/output/Dangling.strictbinary"
 constant danglingLink = List(Text) + "Strict/A:Reverse"
 constant Pended = "obj/output/Pended"
@@ -13,7 +15,6 @@ constant scanInf = "obj/output/Scan.inference"
 constant scanning = List(Text) + "Math/ComplexDoubleDouble.strict"
 constant hellos = List(Texts) + NativeFolder.Hellos
 constant Single = NativeChunks.Of(List(Text) + "Missing.strict", true)
-constant Clashing = (List(Text) + "a/P.strict", List(Text) + "b/P.strict")
 constant inferenceExtension = ".inference"
 constant checkedExtension = ".checked"
 constant strictbinaryExtension = ".strictbinary"
@@ -35,8 +36,8 @@ Of(folders Texts, isParallel Boolean) List(Texts)
 	chunks
 Compile(chunks List(Texts), root Text, base Text, files Texts = List(Text), isLast = false) List(List(TypeEntry))
 	NativeChunks("*").Compile(List(Texts), ".", "obj/output/Compiled").Length is 0
-	NativeChunks("*").Compile(Clashing, ".", "obj/output/Compiled").First.Length is 0
-	clash = Clash(chunks)
+	NativeChunks("*").Compile(ClashCheck.SameNames, ".", "obj/output/Compiled").First.Length is 0
+	clash = ClashCheck.SameNamed(chunks)
 	if clash is not ""
 		logger.Log(clash)
 		return (List(TypeEntry), List(TypeEntry))
@@ -61,26 +62,10 @@ HasDiscarded(outputs Texts, loaded List(List(TypeEntry))) Boolean
 			File(outputs(index)).Delete
 			isFound = true
 	isFound
-Clash(chunks List(Texts)) Text
-	NativeChunks.Clash(Single) is ""
-	NativeChunks.Clash(Clashing).StartsWith("SameNamedTypes: P in a/P.strict and b/P.strict, a build keys")
-	mutable seen = Dictionary(Text, Text)
-	for chunks
-		chunk = value
-		for chunk
-			name = Path(value).FileName.text
-			if name is in seen
-				places = name.Replace(".strict", "") + " in " + seen(name) + " and " + value
-				return "SameNamedTypes: " + places + ", a build keys types by their plain name, rename one"
-			seen.Add(name, value)
-	""
-Chunk(base Text, index Number) Text
-	NativeChunks.Chunk("./Math/Tests.test", 2) is "./Math/Tests.test-2.strictbinary"
-	base + "-" + index + strictbinaryExtension
 Outputs(chunks List(Texts), base Text) Texts
 	NativeChunks.Outputs(Single, "./Math/Tests.test") is ("./Math/Tests.test-0.strictbinary")
 	for chunks
-		Chunk(base, index)
+		base + "-" + index + strictbinaryExtension
 Prepare(chunks List(Texts), root Text, base Text, files Texts = List(Text)) List(Texts)
 	NativeChunks.Prepare(Single, ".", "obj/output/Prepared").First is ("")
 	if chunks.Length is 1
@@ -91,7 +76,7 @@ Prepare(chunks List(Texts), root Text, base Text, files Texts = List(Text)) List
 	edited = stamps.Collect(chunks, changes)
 	if edited.Length is 0
 		return Execute(chunks, root, base, changes, files) + edited
-	judged = stamps.Judge(List(Text) + Chunk(base, chunks.Length), List(Texts) + edited, true, stamp)
+	judged = stamps.Judge(List(Text) + Outputs(chunks + edited, base).Last, List(Texts) + edited, true, stamp)
 	Execute(chunks + edited, root, base, changes + judged, files, true) + edited
 Execute(chunks List(Texts), root Text, base Text, changes Texts, files = List(Text), hasEdits = false) List(Texts)
 	NativeChunks.Execute(Single, ".", "obj/output/Executed", List(Text) + "")(1) is ("")
@@ -165,8 +150,32 @@ Decodings(prepared List(Texts), chunks List(Texts), root = ".", files Texts = Li
 	byName = chunks.Length > 1 then FolderBuild.SharedByName(chunks, root, files) else NativeFolder.NoTypes
 	changes = prepared(1)
 	mains = Mains(prepared, chunks)
-	for prepared.First
+	unpacked = Unpack(prepared.First)
+	for Pack(chunks, unpacked, byName)
+		if value.Length > 0
+			File(prepared.First(index)).Write(value)
+	for unpacked
 		Decode(value, chunks(index).Length, byName, Match(changes(index), mains))
+Unpack(outputs Texts) List(List(ZipEntry))
+	NativeChunks.Unpack(List(Text) + Unsaved).First.Length is 0
+	for outputs
+		File(value).Exists then BinaryFile(value).Unpack(File(value).ReadBytes) else List(ZipEntry)
+Pack(chunks List(Texts), unpacked List(List(ZipEntry)), byName Dictionary(Text, TypeEntry), limit = InlineLimit) List(Bytes)
+	File(plainFile + ChunkStamps.StampExtension).Write("") is not Error
+	NativeChunks("*").Save(plainFile, ".", NativeFolder.Hellos) is not Error
+	constant plain = NativeChunks.Unpack(List(Text) + plainFile)
+	constant used = NativeChunks.Decode(plain.First, 2)(2)
+	constant names = Dictionary((used.Name, used))
+	constant relinked = BinaryFile(plainFile).Unpack(NativeChunks.Pack(hellos, plain, names, 0).First)
+	relinked.Last.Name is FolderBuild.LinksEntry and relinked.Length is plain.First.Length
+	NativeChunks.Decode(relinked, 2, names).Last is used
+	NativeChunks.Pack(hellos, List(List(ZipEntry)) + relinked, FolderBuild.CountedMap, 99).First.Length is 0
+	NativeChunks.Pack(hellos, List(List(ZipEntry)) + (plain.First + relinked.Last), names, 0).First.Length > 0
+	for unpacked
+		count = chunks(index).Length
+		isPlain = byName.Length > 0 and value.Length > count + limit
+		types = isPlain then Decode(value, count, byName) else List(TypeEntry)
+		types.Length < count then List(Byte) else FolderBuild.PackChunk("", types, count, byName)
 Mains(prepared List(Texts), chunks List(Texts)) Dictionary(Text, TypeEntry)
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Mains(((Saving, Saving), (helloPath, "")), greeted)(helloPath).Name is helloName
@@ -185,7 +194,7 @@ Lead(output Text, position Number) TypeEntry
 	NativeChunks.Lead(Unsaved, 0).Name is ""
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Lead(Saving, 1).Name is helloName and NativeChunks.Lead(Saving, 99).Name is ""
-	entries = File(output).Exists then BinaryFile(output).Unpack(File(output).ReadBytes) else List(ZipEntry)
+	entries = Unpack(List(Text) + output).First
 	position + 1 < entries.Length then EntryDecoder.Of(entries(position + 1).content).Type else BinaryLinks.Unknown
 Match(changes Text, mains Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
 	NativeChunks.Match("", FolderBuild.CountedMap).Length is 0
@@ -195,16 +204,17 @@ Match(changes Text, mains Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntr
 		main = value is in mains then mains(value) else BinaryLinks.Unknown
 		renewed(main.Name) = main
 	renewed
-Decode(output Text, count Number, byName = NativeFolder.NoTypes, renewed = NativeFolder.NoTypes) List(TypeEntry)
-	NativeChunks.Decode(Unsaved, 1).Length is 0
+Decode(entries List(ZipEntry), count Number, byName = NativeFolder.NoTypes, renewed = NativeFolder.NoTypes) List(TypeEntry)
+	NativeChunks.Decode(List(ZipEntry), 1).Length is 0
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
-	NativeChunks.Decode(Saving, 2)(1).Name is helloName
-	NativeChunks.Decode(Saving, 2, renewed = Dictionary(("", BinaryLinks.Unknown))).Length is 0
+	constant saved = NativeChunks.Unpack(List(Text) + Saving)
+	NativeChunks.Decode(saved.First, 2)(1).Name is helloName
+	NativeChunks.Decode(saved.First, 2, renewed = Dictionary(("", BinaryLinks.Unknown))).Length is 0
 	File(dangling).Write(BinaryFile(dangling).Pack(List(Number), List(TypeEntry), danglingLink)) is not Error
-	NativeChunks.Decode(dangling, 1, FolderBuild.CountedMap).Length is 0
-	if "" is in renewed or File(output).Exists is false
+	NativeChunks.Decode(NativeChunks.Unpack(List(Text) + dangling).First, 1, FolderBuild.CountedMap).Length is 0
+	if "" is in renewed
 		return List(TypeEntry)
-	types = FolderBuild.DecodeEntries(BinaryFile(output).Unpack(File(output).ReadBytes), byName, renewed, count)
+	types = FolderBuild.DecodeEntries(entries, byName, renewed, count)
 	types.Length < count then List(TypeEntry) else types
 Update(type TypeEntry, renewed Dictionary(Text, TypeEntry), isMain Boolean) TypeEntry
 	NativeChunks.Update(NativeFolder.Initializing, NativeFolder.NoTypes, true) is NativeFolder.Initializing
