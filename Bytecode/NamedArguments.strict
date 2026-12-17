@@ -20,8 +20,9 @@ constant Named = Parser(Tokenizer("Part(buffer = 1, mask = 3)").Tokens).Parse
 constant Masked = Parser(Tokenizer("Part(1, mask = 3)").Tokens).Parse
 constant shineTypes = KnownTypes(Types.names, Types.members, Types.methods, (Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "Curve.Flat")), KnownTypes.NoMembers))
 constant shined = NamedArguments(ValueCodegen(TypeInference(shineTypes, CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
-constant Echoing = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "light"))
-constant Echoed = NamedArguments(ValueCodegen(TypeInference(KnownTypes(Types.names, Types.members, Types.methods, (Echoing, KnownTypes.NoMembers)), CallTarget.NoScopes), KnownTypes.NoMembers, Parts.values.target))
+constant Echoing = Constructing.WithAll(("Shine", "Shine light default", "Shine mask default"), ("light,mask", "0", "Glow(light) + Dim"))
+constant Echoed = NamedArguments(ValueCodegen(shined.values, inference = TypeInference(KnownTypes(Types.names, Types.members, List(Scope) + Scope(("Glow", "Dim"), ("Number", "Number")), List(Scope) + Echoing), CallTarget.NoScopes)))
+constant ToGlow = Parts.Parse("light.Shine(5)")
 constant Light = List(Text) + "light"
 constant Five = List(Node) + Node(NodeKind.Number, "5")
 constant Lights = (Scope(List(Text) + "Light", List(Text) + "1"), KnownTypes.NoMembers)
@@ -107,7 +108,7 @@ IsComputed(owner Text, key Text) Boolean
 	fallback = Fallback(owner, key)
 	folding = ConstantFolding(owner, values.inference, values.isOptimizing)
 	fallback is not "" and folding.Unwrap(Parse(fallback)).IsLiteral is false
-Argument(call Node, owner Text, key Text, scope Scope) Node
+Argument(call Node, owner Text, key Text, scope Scope, names = List(Text), given = List(Node), start = 0) Node
 	ownDefaults.Argument(Node(NodeKind.Call, "Part"), "Part", "mask", CallTarget.NoScope) to Text is "Part.Light"
 	Parts.Argument(Masked, "Part", "light", CallTarget.NoScope).text is "0"
 	Parts.Argument(Masked, "Part", "mask", CallTarget.NoScope).text is "3"
@@ -117,7 +118,8 @@ Argument(call Node, owner Text, key Text, scope Scope) Node
 		if value.Kind is NodeKind.Reassignment and value.children(0).text is name
 			return value.children(1)
 	fallback = Fallback(owner, key)
-	fallback is "" then Capture(owner, key, scope) else Qualify(owner, fallback)
+	argument = fallback is "" then Capture(owner, key, scope) else Qualify(owner, fallback)
+	Bound(argument, names, given, start, owner)
 Capture(owner Text, key Text, scope Scope) Node
 	Parts.Capture("Part", "buffer", CallTarget.NoScope).Kind is NodeKind.Identifier
 	Boxing.Capture("Box", "Width", CallTarget.NoScope) to Text is "0"
@@ -179,7 +181,9 @@ Default(call Node, owner Text, start Number, scope Scope) Node
 	shined.Default(Parts.Parse("Shine(1)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(1, Curve.Flat)"
 	Parts.Default(Masked, "Part", 0, CallTarget.NoScope) to Text is "Part(1, mask = 3)"
 	shined.Default(Parts.Parse("Shine(mask = 3)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(0, 3)"
-	Echoed.Default(Parts.Parse("Shine(5)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(5, 5)"
+	Echoed.Default(Parts.Parse("Shine(5)"), "Part", 0, CallTarget.NoScope) to Text is "Shine(5, Glow(5) + Dim)"
+	Echoed.Default(ToGlow, "Part", 1, CallTarget.NoScope) to Text is "light.Shine(5, light.Glow(5) + light.Dim)"
+	Echoed.Default(Parts.Parse("a.Shine(5, mask = Dim)"), "Part", 1, CallTarget.NoScope) to Text is "a.Shine(5, Dim)"
 	if ConstantCalls.IsTypeConstructor(call)
 		return call
 	given = Positional(call) - start
@@ -187,19 +191,25 @@ Default(call Node, owner Text, start Number, scope Scope) Node
 	last = Compute(call, owner, names, given)
 	mutable children = call.children.Slice(0, Positional(call))
 	for Range(given, last + 1)
-		children = children + Bound(Argument(call, owner, call.text + " " + names(value), scope), names, children, start)
+		children = children + Argument(call, owner, call.text + " " + names(value), scope, names, children, start)
 	last < given then call else Node(call.Kind, call.text, children, call.line)
-Bound(node Node, names Texts, given Nodes, start Number) Node
+Bound(node Node, names Texts, given Nodes, start Number, owner = "") Node
 	Parts.Bound(Node(NodeKind.Identifier, "light"), Light, Five, 0) to Text is "5"
 	Parts.Bound(Node(NodeKind.Identifier, "mask"), Light, Five, 0).text is "mask"
 	at = node.Kind is NodeKind.Identifier then names.Index(node.text) + start else -1
 	if at >= start and at < given.Length
 		return given(at)
-	Node(node.Kind, node.text, Rebound(node, names, given, start), node.line)
-Rebound(node Node, names Texts, given Nodes, start Number) Nodes
+	children = Rebound(node, names, given, start, owner)
+	isOwn = start > 0 and values.inference.types.MethodsOf(owner).TypeOf(node.text) is not ""
+	if isOwn and node.Kind is NodeKind.Identifier
+		return Node(NodeKind.Member, node.text, List(Node) + given.First, node.line)
+	if isOwn and node.Kind is NodeKind.Call
+		return Node(NodeKind.MethodCall, node.text, List(Node) + given.First + children, node.line)
+	Node(node.Kind, node.text, children, node.line)
+Rebound(node Node, names Texts, given Nodes, start Number, owner = "") Nodes
 	Parts.Rebound(Parts.Parse("Part(light)"), Light, Five, 0).First.text is "5"
 	for node.children
-		Bound(value, names, given, start)
+		Bound(value, names, given, start, owner)
 Compute(call Node, owner Text, names Texts, given Number) Number
 	shined.Compute(Node(NodeKind.Call, "Shine"), "Part", ("light", "mask"), 2) is 1
 	shined.Compute(Parts.Parse("Shine(light = 1)"), "Part", ("mask", "light"), 0) is 1
