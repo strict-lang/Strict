@@ -10,18 +10,19 @@ constant Passed = ProcessResult(0, "", "")
 constant longLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
 constant twoIssues = ProcessResult(1, longLine.Output + "\n./B.strict:line 1: X", "")
 constant line = ":line "
+constant two = ("MissingA", "MissingB")
+constant alone = List(Text) + "MissingA"
+constant failing = (Passed, longLine)
 Refusal(prefetched = List(ProcessResult)) Text slow
 	Missing.Refusal is "" and Missing.Refusal(List(ProcessResult) + Passed) is ""
 	repos = Existing
 	if target is "no.exe" or prefetched.Length > 0 and repos.Length is 0
 		return ""
 	results = prefetched.Length > 0 then prefetched else Run(repos, target)
-	failed = NewFailures(repos, results)
-	Keep(repos, results, failed)
-	names = Names(repos, failed)
-	again = Repeat(names, results, failed)
-	last = NewFailures(names, again)
-	last.Length is 0 then "" else Told(names(last.First), again(last.First))
+	refused = Refuse(repos, results)
+	ran = Rerun(Names(repos, refused), results, refused)
+	Keep(repos, results, NewFailures(repos, refused, results, ran))
+	Repeat(repos, refused, results, ran)
 Intersect(first ProcessResult, again ProcessResult) ProcessResult
 	Missing.Intersect(longLine, Passed) is Passed
 	Missing.Intersect(longLine, twoIssues) is ProcessResult(1, longLine.Output, "")
@@ -59,12 +60,26 @@ Commands(repos Texts, runner Text) Texts
 Run(repos Texts, runner Text) List(ProcessResult) slow
 	Missing.Run(List(Text), "no.exe").Length is 0
 	repos.Length is 0 then List(ProcessResult) else Process.RunTools(shell, Commands(repos, runner), siblingSeconds, repos)
-Repeat(names Texts, results List(ProcessResult), failed Numbers) List(ProcessResult) slow
-	Missing.Repeat(List(Text), List(ProcessResult), List(Number)).Length is 0
-	for failed
+Rerun(names Texts, results List(ProcessResult), refused Numbers) List(ProcessResult) slow
+	Missing.Rerun(List(Text), List(ProcessResult), List(Number)).Length is 0
+	for refused
 		logger.Log(ToolRunner(shell).Rerunning(names(index), results(value)))
-	for Run(names, target)
-		Intersect(results(failed(index)), value)
+	priors = previous is not "" and File(previous).Exists then Commands(names, previous) else List(Text)
+	labels = (priors.Length > 0 then names else List(Text)) + names
+	commands = priors + Commands(names, target)
+	names.Length is 0 then List(ProcessResult) else Process.RunTools(shell, commands, siblingSeconds, labels)
+Repeat(repos Texts, refused Numbers, results List(ProcessResult), ran List(ProcessResult)) Text slow
+	Missing.Repeat(two, 1, failing, (Passed, twoIssues)).StartsWith("sibling check MissingB")
+	Missing.Repeat(two, 1, failing, (longLine, twoIssues)) is ""
+	Missing.Repeat(alone, 0, List(ProcessResult) + longLine, List(ProcessResult) + longLine).Length > 0
+	failed = NewFailures(repos, refused, results, ran)
+	offset = ran.Length - refused.Length
+	for refused
+		again = Intersect(results(value), ran(offset + index))
+		isRefused = value is in failed and Refuse(repos(value), again).Length > 0
+		if isRefused and (offset is 0 or IsNew(repos(value), again, ran(index)))
+			return Told(repos(value), again)
+	""
 Open(repos Texts) slow
 	Missing.Open(List(Text)) is not Error
 	for repos
@@ -74,18 +89,18 @@ Keep(repos Texts, results List(ProcessResult), failed Numbers) slow
 	for repos
 		isStanding = results(index).exitCode is not 0 and index is not in failed
 		SiblingBaseline(Folder(value)).Keep(isStanding then Text.Combine(IssuesOf(OutputOf(results(index))), "\n") else "")
-NewFailures(repos Texts, results List(ProcessResult)) Numbers slow
-	Missing.NewFailures(("MissingA", "MissingB"), (Passed, longLine)) is (1)
-	Missing.NewFailures(List(Text) + "MissingA", List(ProcessResult) + Passed).Length is 0
-	mutable refused = List(Mutable(Number))
+Refuse(repos Texts, results List(ProcessResult)) Numbers slow
+	Missing.Refuse(two, failing) is (1) and Missing.Refuse(alone, Passed).Length is 0
 	for results
 		issues = SiblingIssues(Folder(repos(index)), IssuesOf(OutputOf(value)))
 		if issues.IsRefused(value.exitCode) and IsCovered(issues, SiblingBaseline(issues.folder).Known(previous)) is false
-			refused.Add(index)
-	hasPrevious = previous is not "" and File(previous).Exists
-	priors = Run(hasPrevious then Names(repos, refused) else List(Text), previous)
+			index
+NewFailures(repos Texts, refused Numbers, results List(ProcessResult), ran List(ProcessResult)) Numbers slow
+	Missing.NewFailures(two, 1, failing, Passed) is (1)
+	Missing.NewFailures(two, 1, (Passed, twoIssues), (longLine, twoIssues)) is (1)
+	Missing.NewFailures(two, 1, failing, (twoIssues, longLine)).Length is 0
 	for refused
-		if hasPrevious is false or IsNew(repos(value), results(value), priors(index))
+		if ran.Length is refused.Length or IsNew(repos(value), results(value), ran(index))
 			value
 IsCovered(found SiblingIssues, known Texts) Boolean slow
 	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), ("b", "a", "c"))
