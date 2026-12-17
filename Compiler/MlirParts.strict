@@ -17,6 +17,9 @@ constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helpi
 constant Many = MlirCallers.Many
 constant unknownLines = MlirSplit.SampleHeader + MlirSplit.CallingFunction + ("  func.func private @B(%p0: f64) -> f64 {", "    llvm.unknown", "  }", "}")
 constant Unknown = MlirParts(MlirParts(MlirSplit(unknownLines)).Laid, owners = (0, 1))
+constant theme = "  llvm.mlir.global internal constant @dCardLayoutApp_theme(\"light\\00\") : !llvm.array<6 x i8>"
+constant rules = ("  func.func private @LayoutAppRules_Go_0() {", "  }", "  func.func private @CardLayoutApp_theme_0() {", "  }", "}")
+constant Themed = MlirParts(MlirSplit(((List(Text) + "module {") + theme) + rules)).Laid
 constant usedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
 constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
 constant Pruned = MlirSplit((List(Text) + "module {") + usedPair + Unused)
@@ -124,6 +127,8 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 Pieces Texts
 	Sample.Pieces.Length is Toolchain.Parts
 	Sample.Pieces(Sample.owners.First).EndsWith(Sample.Keys.First)
+	Text.Combine(Themed.Pieces).Split("@dCardLayoutApp_theme").Length is 2
+	Themed.placed is (Themed.owners.Last)
 	keys = Keys
 	functions = Functions
 	for Range(0, Toolchain.Parts)

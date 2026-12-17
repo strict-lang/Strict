@@ -198,16 +198,20 @@ CheckResult(scoped ScopedStatement, current Scope, lines Texts) Text
 	naming.CheckResult(Counted, Drawers, ("Run", MethodEnd.Falling.lines(1), MethodEnd.Falling.lines(2))) is ""
 	naming.CheckResult(Tail, Drawers, Counting) is Unvalued and naming.CheckResult(argued, Drawers, Running) is Unvalued
 	naming.CheckResult(unreturning, Drawers, Counting) is Unvalued
-	naming.CheckResult(Branched, Drawers, Counting) is Unvalued
-	naming.CheckResult(Assigned, Drawers, Running) is ""
+	constant mixed = Looped.Slice(0, 2) + ("\t\tif value is 5", "\t\t\tvalue", "\t\telse", "\t\t\tDrawn(1)")
+	naming.CheckResult(ScopedStatement(Tail.statement, Named, 5), Drawers, mixed) is Unvalued
+	naming.CheckResult(Branched, Drawers, Counting) is Unvalued and naming.CheckResult(Assigned, Drawers, Running) is ""
 	(naming.CheckResult(Tail, Drawers, Running) + naming.CheckResult(Compared, Drawers, Counting)) is ""
-	naming.CheckResult(unreturning, Drawers, Running) is ""
-	naming.CheckResult(ScopedStatement(Tail.statement, Dropped, 1), Drawers, Counting) is ""
+	naming.CheckResult(ScopedStatement(Tail.statement, Named, 2), Drawers, Looped) is ""
+	constant untaken = ScopedStatement(Tail.statement, Dropped, 1)
+	naming.CheckResult(unreturning, Drawers, Running) + naming.CheckResult(untaken, Drawers, Counting) is ""
 	declared = Declare(lines, scoped.line)
 	if declared is not TypeName.None and (MethodEnd(lines).IsWithoutResult(scoped.line) or IsUnvalued(scoped, lines))
 		name = Header(lines, scoped.line).tokens.First
 		return "MethodMustHaveAResult: " + name + " has none after " + lines(scoped.line).Trim
-	isValue = declared is not TypeName.None and (scoped.statement.Kind is NodeKind.Return or IsTail(scoped, lines))
+	isBranch = lines(MethodEnd(lines).Owner(scoped.line)).Trim.StartsWith("for ") is false
+	isEnd = IsTail(scoped, lines) or isBranch and IsNested(scoped, lines, true)
+	isValue = declared is not TypeName.None and (scoped.statement.Kind is NodeKind.Return or isEnd)
 	names = Resultless(scoped.statement, isValue, scoped.scope, current)
 	names.Length is 0 then "" else "ReturnTypeMismatch: " + names.First + " has no return type, its call gives no value"
 IsUnvalued(scoped ScopedStatement, lines Texts) Boolean
@@ -221,12 +225,14 @@ Resultless(node Node, isValue Boolean, scope Scope, current Scope) Texts
 	naming.Resultless(Branched.statement, false, Named, Drawers).Length is 0
 	naming.Resultless(Branched.statement, true, Named, Drawers) is (List(Text) + "Drawn")
 	(naming.Resultless(Valued, true, Named, Drawers) + naming.Resultless(Ignored, false, Named, Drawers)).Length is 0
+	naming.Resultless(Ignored, true, Named, Drawers) is ("ignore")
 	naming.Resultless(Parser(Tokenizer("Drawn(1) + 1").Tokens).Parse, true, Named, Drawers) is (List(Text) + "Drawn")
 	naming.Resultless(Parser(Tokenizer("Drawn is 0").Tokens).Parse, false, Drawers, Drawers) is (List(Text) + "Drawn")
 	naming.Resultless(Parser(Tokenizer("Drawn is Error then 1 else 0").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	naming.Resultless(Parser(Tokenizer("Drawn(1) is gone").Tokens).Parse, true, Drawers, Drawers).Length is 0
 	isCall = node.Kind is in Calls and scope.TypeOf(node.text) is ""
-	if isValue and isCall and inference.TypeOf(node, scope, current) is TypeName.None
+	isNothing = node.Kind is NodeKind.Ignore or isCall and inference.TypeOf(node, scope, current) is TypeName.None
+	if isValue and isNothing
 		return List(Text) + node.text
 	isChecked = node.text is in ("is", "is not") and inference.TypeOf(node.children(1), scope, current) is TypeName.Error
 	if node.Kind is NodeKind.Body or isChecked

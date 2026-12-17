@@ -107,6 +107,8 @@ Describe(code Number) Text
 	Compared.Describe(0) is "replaced the comparison > with true"
 	Storing.Describe(11) is "removed the 2nd assignment to a"
 	Mutation(MutationKinds.Joined.method).Describe(6) is "replaced text \"a\" with empty text \"\""
+	constant broken = List(InstructionEntry) + InstructionEntry.LoadText(0, "\n")
+	Mutation(MethodEntry(Twice.method, instructions = broken)).Describe(6) is "replaced text \"\\n\" with empty text \"\""
 	kind = code % 8
 	entry = method.instructions((code / 8).Floor)
 	nth = Position(code)
@@ -114,7 +116,7 @@ Describe(code Number) Text
 		return removedThe + nth + "assignment to " + entry.texts.First
 	if kind is 4
 		return removedThe + nth + MutationKinds(method).Subject((code / 8).Floor)
-	"replaced " + Replace(kind, (code / 8).Floor, nth)
+	"replaced " + Replace(kind, (code / 8).Floor, nth).Replace("\n", "\\n")
 Replace(kind Number, position Number, nth Text) Text
 	Twice.Replace(5, 1, "2nd ") is "the 2nd + with -"
 	Mutation(MutationKinds.Compared.method).Replace(1, 0, "") is "the comparison > with false"

@@ -1,4 +1,0 @@
-- A collecting `for` with `if` value `else` a call without a value (`ignore(...)`) is accepted: the VM returns NaN or skips the element, native code adds 0. It should be refused by a check (found 2026-12-17 in `MlirParts.Untranslated`).
-- In Ben `strict test Asking/App.strict native` and `strict test Asking/Inquiry.strict native` report Build FAILED with 0 tests although their test program passes and exits 0.
-- `strict run Compiler/Checks/CheckParallel.strict` fails with `NameNotFound: "}if(...` at line 16, the constant written over several lines; `strict Compiler/Checks/CheckParallel.strict` runs it.
-- A whole-folder native build emits a member twice when a rules type is named like an app: `LayoutAppRules` for `CardLayoutApp` in Solver made `dCardLayoutApp_theme` appear twice (strict.exe dea63ddd; Solver renamed it to `LayoutRules`, see its commits 696ccb0 and 2592532).

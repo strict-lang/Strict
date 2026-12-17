@@ -23,6 +23,7 @@ constant Unbuilt = NativeBuild(false, isReleased = true)
 constant cpuNotice = "llvm.mlir.global internal @strict_gpu_cpu_notice(1 : i64)"
 constant builtText = "Built "
 constant mlirExtension = ".mlir"
+constant noTypesCompiled = "NoTypesCompiled"
 constant closeBrace = "\n}"
 constant obj = "/obj/"
 constant emittedExtension = ".emitted"
@@ -49,7 +50,7 @@ Compile(path Text, root Text, isTesting = false, isCounting = false, sources Tex
 	compiled = Folder(isClean).Module(path, root, isCounting, isProgram, Target, sources)
 	module = EmitModule(compiled, Cached = objects + emittedExtension, memory = cache.Recalled(objects + emittedExtension))
 	if module.types.Length is 0
-		return Error("NoTypesCompiled")
+		return Error(noTypesCompiled)
 	program = Emit(base, root)
 	if program is ""
 		return Error("NoProgramEmitted")
@@ -68,12 +69,14 @@ TestPath(path Text, root Text, isCounting Boolean, sources Texts, emission = Emi
 	built = Compile(path, root, true, isCounting, sources, emission)
 	if built is not Error
 		return RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
-	broken = BrokenMethods(FileCompiler(false, selection), path, root)
-	recovered = Directory.Exists(path) then List(TypeEntry) else broken.Recover("", sources).entries
+	if built is not Error(noTypesCompiled) or Directory.Exists(path)
+		return built
+	recovered = BrokenMethods(FileCompiler(false, selection), path, root).Recover("", sources).entries
 	if recovered.Length is 0
 		return built
-	NativeBuild(value, gated = recovered).Compile(path, root, true, isCounting, sources, emission)
-	code = RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
+	mutable healthy = NativeBuild(value, gated = recovered)
+	healthy.Compile(path, root, true, isCounting, sources, emission)
+	code = healthy.RunBuilt(Output(path, false), Toolchain(Platform.Current, root), path, isCounting)
 	File(Output(path, false) + mlirExtension).Delete
 	1 + code
 Device(program Text, base Text, root Text) Text

@@ -16,6 +16,8 @@ constant stubbedSample = ("A0 Number", "	A0 is 1", "	1", "SkippedStub3 Number", 
 constant memberLines = ("has count Number", "A0 Number", "	count", "A1 Number", "	missing")
 constant blankLines = ("A0 Number", "	1", "", "A1 Number", "	2")
 constant unusedError = "ResultMustBeUsed: 1 + 2 in A.strict:line 2, use"
+constant otherError = "ResultMustBeUsed: 1 + 2 in Logger.strict:line 4, use"
+constant otherIssue = "./Logger.strict:line 4: ResultMustBeUsed: 1 + 2, use"
 constant missingText = "missing:"
 constant typeNotFound = "TypeNotFound: "
 constant number0 = " = 0"
@@ -160,6 +162,7 @@ MethodProblem(main TypeCodegen, tester TestCodegen, block CodeBlock, start Numbe
 	tested is Error then tested.Name else ""
 CodegenIssue(lines Texts, header Number, problem Text) Text
 	Sample.CodegenIssue(("Run", "	1 + 2", "	3"), 0, unusedError) is "A.strict:line 2: ResultMustBeUsed: 1 + 2, use"
+	Sample.CodegenIssue(sampleLines, 0, otherError) is otherIssue
 	Sample.CodegenIssue(("Run", "	for 3"), 0, "LoopBodyMissing: body") is "A.strict:line 2: LoopBodyMissing: body"
 	inPos = problem.IndexOf(" in ")
 	linePos = problem.IndexOf(lineTag)
@@ -169,7 +172,10 @@ CodegenIssue(lines Texts, header Number, problem Text) Text
 	comma = after.IndexOf(",")
 	line = LineFrom(problem)
 	tail = comma < 0 then "" else after.Substring(comma)
-	ResolveCheck.Locate(path, line > 0 then line else header + 1, problem.Substring(0, inPos) + tail)
+	source = problem.Substring(inPos + 4, linePos - inPos - 4)
+	isOwn = path.EndsWith(source) or File("./" + source).Exists is false
+	at = line > 0 then line else header + 1
+	ResolveCheck.Locate(isOwn then path else "./" + source, at, problem.Substring(0, inPos) + tail)
 SnippetLine(lines Texts, header Number, problem Text) Number
 	Sample.SnippetLine(("Run", "	let x = 1", "	for 3"), 0, "LoopBodyMissing: body") is 3
 	Sample.SnippetLine(("Run", "	items.Add(1)", "	0"), 0, "IgnoredCallMustNotChange: items.Add(1), use it") is 2

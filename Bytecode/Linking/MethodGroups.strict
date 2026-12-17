@@ -121,7 +121,8 @@ Prepare(host FileCompiler, files Texts, root Text, inferred = TypeInference.NoIn
 	names = FileCompiler.FullNames(files, root)
 	headers = MethodHeaders.Packages(names)
 	covered = host.Known.Length > 0 then LinkFresh.CoveredByType(host.Known) else host.Covered
-	FileCompiler(host, Names = names, Packages = headers, Groups = Packages(names), Covered = covered, Inferred = inferred)
+	named = FileCompiler(host, Files = files, Names = names, Packages = headers, Groups = Packages(names))
+	FileCompiler(named, Covered = covered, Inferred = inferred)
 ExtendCovered(prior Dictionary(Text, Texts), signatures Texts) Dictionary(Text, Texts)
 	MethodGroups.ExtendCovered(Dictionary(Text, Texts), List(Text) + "Strict/B:Go")("Strict/B") is ("Strict/B:Go")
 	constant seeded = Dictionary(("Strict/B", List(Text) + "Strict/B:Go"))
@@ -140,15 +141,18 @@ Advance(host FileCompiler, linked LinkRound) FileCompiler
 	FileCompiler(host, Known = linked.Known(host.Known), Covered = ExtendCovered(covered, linked.signatures))
 BuildMain(host FileCompiler, source Text, root Text, inf TypeInference, chosen = List(Text)) TypeCodegen
 	builtLogging.packages("Logger") is "Strict/Logger"
+	constant reordered = ("./Text.strict", "./Logger.strict", "./TextWriter.strict")
+	constant built = MethodGroups.BuildMain(preparedLogging, "./Logger.strict", ".", InferenceDisk.Logged, reordered)
+	built.typeNames.First is "Strict/Text"
 	lines = Fusion(Fusion.Read(source), Path(source).PathOnly.text).Fused
-	isSame = host.Names.Length > 0 and host.Names.Length is chosen.Length
+	isSame = host.Files.Length > 0 and host.Files is chosen
 	names = isSame then host.Names else FileCompiler.FullNames(chosen, root)
 	mapped = isSame and host.Packages.Length > 0 then host.Packages else MethodHeaders.Packages(names)
 	TypeCodegen(FileCompiler.FullName(source, root), lines, inf, names, host.isOptimizing, mapped)
 SelectGroups(host FileCompiler, chosen Texts) Dictionary(Text, Text)
 	MethodGroups.SelectGroups(preparedLogging, FileCompiler.Logging)(":Logger") is "Strict/Logger"
 	MethodGroups.SelectGroups(preparedLogging, List(Text)).Length is 0
-	host.Names.Length > 0 and host.Names.Length is chosen.Length then host.Groups else Dictionary(Text, Text)
+	host.Files.Length > 0 and host.Files is chosen then host.Groups else Dictionary(Text, Text)
 UniqueTexts(texts Texts) Texts
 	MethodGroups.UniqueTexts(("a", "b", "a", "c", "b")) is ("a", "b", "c")
 	constant twenty = MethodGroups.Prefixes("A/B/C/D/E/F/G/H/I/J") + MethodGroups.Prefixes("A/B/C/D/E/F/G/H/I/J")

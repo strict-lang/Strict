@@ -138,12 +138,13 @@ BaseTypes(used Texts, targets Texts) Texts
 	Sample.BaseTypes(List(Text), "Strict/Bytecode/FileCompiler.Go") is List(Text)
 	"Strict/B" is not in Sample.UsedMethods(List(Text) + "Strict/C.Go")
 	Sample.BaseTypes(List(Text), "Strict/B.Go") is ("Strict/B")
+	Sample.BaseTypes(List(Text), ("None.to Text", "Strict/B.Go")) is ("Strict/B")
 	Sample.BaseTypes(List(Text) + "Strict/C", "Strict/B.Go") is ("Strict/B", "Strict/C")
 	mutable types = List(Mutable(Text))
 	for targets
 		types.Add(value.Substring(0, value.LastIndexOf(".")))
 	for MethodGroups.UniqueTexts(types + used)
-		if value is not main.fullName
+		if value is not in (main.fullName, TypeName.None)
 			value
 UsedMethods(targets Texts) Dictionary(Text, Texts)
 	Sample.UsedMethods(List(Text) + "Strict/B.Go")("Strict/B") is ("Go")
@@ -183,7 +184,8 @@ SourceName(type Text) Text
 	Sample.IsNative("Strict/Text", "Count") is false
 	Sample.SourceName("Strict/List(Number)") is "List"
 	Sample.SourceName("Strict/Process") is "Process"
-	name = type.Substring(7)
+	Sample.SourceName(TypeName.None) is TypeName.None
+	name = type.StartsWith("Strict/") then type.Substring(7) else type
 	name.IndexOf("(") is -1 then name else name.Substring(0, name.IndexOf("("))
 SourcePath(type Text) Text
 	Sample.IsNative("Strict/File", "ReadLines")

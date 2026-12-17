@@ -139,6 +139,9 @@ CheckWaiting(folder Text) slow
 	if "All tests passed in Runtime/broken/Fine.strict" is not in broken.Output
 		return Error("BrokenFileStoppedFolder: " + broken.Output)
 	CheckFail(broken, "BlockMustHaveLines", "BrokenFile")
+	recovered = folder + "/Halves.strict"
+	File(recovered).Write(Rename("Halves", number004) + ("Halved Number", "	missing"))
+	CheckFail(RunTests(TestCommand(recovered).UnitNative, Pooled), recovered + ", 1 test", "BrokenMethodNative")
 CheckProbe slow
 	Directory.Create(probeFolder)
 	File(probePath).Write(Rename("PolicyProbe", "0.15"))

@@ -4,6 +4,7 @@ has isOptimizing = true
 has judged = 0
 has isSaving = true
 has isChecked = false
+has Files = List(Text)
 has Names = List(Text)
 has Packages = Dictionary(Text, Text)
 has Groups = Dictionary(Text, Text)
