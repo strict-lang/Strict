@@ -1,0 +1,35 @@
+has step LlvmStep
+constant indexed = ", i32 "
+constant placing = " : i32]"
+constant Shuffling = LlvmVector.Read("shufflevector %a, %b [0, 3] : vector<2xf32>")
+Read(line Text) LlvmVector
+	LlvmVector.Read("extractelement %a[%b : i32] : vector<2xf32>").step.operation is "llvm.extractelement"
+	LlvmVector(LlvmStep.Parse(LlvmMath.Names, "    %t = llvm." + line))
+Written Text
+	LlvmVector.Read("extractvector %a").Written is Error("UnknownInstruction: llvm.extractvector %a")
+	if step.operation is "llvm.shufflevector"
+		return Shuffled
+	if step.operation is "llvm.insertelement"
+		return Inserted
+	step.operation is "llvm.extractelement" then Extracted else LlvmMath(step).Written
+Shuffled Text
+	Shuffling.Written is "  %t = shufflevector <2 x float> %a, <2 x float> %b, <2 x i32> <i32 0, i32 3>"
+	open = step.rest.IndexOf(" [")
+	vector = step.Type.Spelled
+	lanes = step.rest.Substring(open + 2, step.rest.IndexOf("]") - open - 2)
+	order = "<" + lanes.Split(", ").Length + " x i32> <i32 " + lanes.Replace(", ", indexed) + ">"
+	step.Define("shufflevector " + step.Combine((vector, vector), step.rest.Substring(0, open)) + ", " + order)
+Inserted Text
+	LlvmVector.Read("insertelement %v, %a[%one : i32] : vector<2xf32>").Written.EndsWith("<2 x float> %a, float %v, i32 1")
+	split = step.rest.IndexOf(", ")
+	placed = step.Type.Element.Spelled + " " + step.Operand(step.rest.Substring(0, split))
+	step.Define("insertelement " + Place(step.rest.Substring(split + 2), ", " + placed))
+Extracted Text
+	LlvmVector.Read("extractelement %a[%one : i32] : vector<2xf32>").Written.EndsWith("<2 x float> %a, i32 1")
+	step.Define("extractelement " + Place(step.rest, ""))
+Place(text Text, inserted Text) Text
+	Shuffling.Place("%a[%one : i32]", ", float %v") is "<2 x float> %a, float %v, i32 1"
+	Shuffling.Place("%a[%one : i64]", "") is Error
+	open = text.IndexOf("[")
+	index = step.Operand(text.Substring(open + 1, text.IndexOf(placing) - open - 1))
+	step.Type.Spelled + " " + step.Operand(text.Substring(0, open)) + inserted + indexed + index

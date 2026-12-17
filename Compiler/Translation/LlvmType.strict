@@ -11,7 +11,7 @@ constant times = " x "
 constant names = ("i1", "i8", "i16", "i32", Integer, "index", "f16", "bf16", "f32", fraction, pointerType, "...")
 constant spellings = ("i1", "i8", "i16", "i32", Integer, Integer, "half", "bfloat", "float", double, Pointer, "...")
 constant sizes = (1, 1, 2, 4, 4, 4, 2, 2, 4, 8, 8, 0)
-constant floats = ("f16", "f32", fraction)
+constant suffixed = ("f16", "f32", fraction, "i32", Integer)
 constant fraction = "f64"
 constant Nothing = "void"
 Spelled Text
@@ -77,4 +77,4 @@ Suffix Text
 	LlvmType("!llvm.ptr").Suffix is Error
 	if mlir.StartsWith(vectorType)
 		return "v" + mlir.Substring(vectorType.Length, Split - vectorType.Length) + Element.Suffix
-	mlir is in floats then mlir else Error("UnknownSuffix: " + mlir)
+	mlir is in suffixed then mlir else Error("UnknownSuffix: " + mlir)

@@ -508,7 +508,7 @@
     %below = llvm.sub %base, %address : i64
     %window = llvm.mlir.constant(1073741824 : i64) : i64
     %isStack = llvm.icmp "ult" %below, %window : i64
-    llvm.cond_br %isStack, ^report, ^crash
+    cf.cond_br %isStack, ^report, ^crash
   ^report:
     %null = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
@@ -1177,7 +1177,7 @@
     %one = llvm.mlir.constant(1 : i64) : i64
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %sleeping = llvm.atomicrmw add %sleepersSlot, %one seq_cst : !llvm.ptr, i64
-    llvm.br ^check
+    cf.br ^check
   ^check:
     %current = llvm.load %jobSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %same = llvm.icmp "eq" %current, %seen : i64
@@ -1189,10 +1189,10 @@
     %same1 = llvm.icmp "eq" %current1, %seen1 : i64
     %still = llvm.and %same, %isQuiet : i1
     %isSleeping = llvm.and %still, %same1 : i1
-    llvm.cond_br %isSleeping, ^sleep, ^leave
+    cf.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
     %waited = llvm.call @pthread_cond_wait(%signal, %lock) : (!llvm.ptr, !llvm.ptr) -> i32
-    llvm.br ^check
+    cf.br ^check
   ^leave:
     %awake = llvm.atomicrmw sub %sleepersSlot, %one seq_cst : !llvm.ptr, i64
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
@@ -1216,22 +1216,22 @@
     %anyone = llvm.icmp "ne" %sleepers, %zero : i64
     %needed = llvm.icmp "sgt" %helpers, %zero : i64
     %waking = llvm.and %anyone, %needed : i1
-    llvm.cond_br %waking, ^wake, ^leave
+    cf.cond_br %waking, ^wake, ^leave
   ^wake:
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
     %everyone = llvm.icmp "sge" %helpers, %sleepers : i64
-    llvm.cond_br %everyone, ^all, ^some(%zero : i64)
+    cf.cond_br %everyone, ^all, ^some(%zero : i64)
   ^all:
     %broadcasted = llvm.call @pthread_cond_broadcast(%signal) : (!llvm.ptr) -> i32
     llvm.return
   ^some(%woken: i64):
     %more = llvm.icmp "slt" %woken, %helpers : i64
-    llvm.cond_br %more, ^single, ^leave
+    cf.cond_br %more, ^single, ^leave
   ^single:
     %signaled = llvm.call @pthread_cond_signal(%signal) : (!llvm.ptr) -> i32
     %next = llvm.add %woken, %one : i64
-    llvm.br ^some(%next : i64)
+    cf.br ^some(%next : i64)
   ^leave:
     llvm.return
   }
@@ -1246,14 +1246,14 @@
     %one = llvm.mlir.constant(1 : i64) : i64
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     llvm.store %one, %awaitingSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
-    llvm.br ^check
+    cf.br ^check
   ^check:
     %done = llvm.load %doneSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %finished = llvm.icmp "sge" %done, %count : i64
-    llvm.cond_br %finished, ^leave, ^sleep
+    cf.cond_br %finished, ^leave, ^sleep
   ^sleep:
     %waited = llvm.call @pthread_cond_wait(%signal, %lock) : (!llvm.ptr, !llvm.ptr) -> i32
-    llvm.br ^check
+    cf.br ^check
   ^leave:
     llvm.store %zero, %awaitingSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
@@ -1266,7 +1266,7 @@
     %zero = llvm.mlir.constant(0 : i64) : i64
     %awaiting = llvm.load %awaitingSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %asleep = llvm.icmp "ne" %awaiting, %zero : i64
-    llvm.cond_br %asleep, ^wake, ^leave
+    cf.cond_br %asleep, ^wake, ^leave
   ^wake:
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
@@ -1405,7 +1405,7 @@
     %wrotePrefix = llvm.call @write(%output, %prefix, %prefixLength) : (i32, !llvm.ptr, i64) -> i64
     %null = llvm.mlir.zero : !llvm.ptr
     %hasError = llvm.icmp "ne" %error, %null : !llvm.ptr
-    llvm.cond_br %hasError, ^described, ^done
+    cf.cond_br %hasError, ^described, ^done
   ^described:
     %describeLengths = llvm.mlir.addressof @strict_metal_s_localizedDescription : !llvm.ptr
     %describe = llvm.getelementptr %describeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1415,7 +1415,7 @@
     %text = llvm.call @strict_metal_message(%description, %utf8) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %length = llvm.call @strlen(%text) : (!llvm.ptr) -> i64
     %wrote = llvm.call @write(%output, %text, %length) : (i32, !llvm.ptr, i64) -> i64
-    llvm.br ^done
+    cf.br ^done
   ^done:
     %newlineLengths = llvm.mlir.addressof @strict_metal_newline : !llvm.ptr
     %newline = llvm.getelementptr %newlineLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1440,7 +1440,7 @@
     %last = llvm.call @strict_metal_pointer(%lastIndex) : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %none = llvm.icmp "eq" %last, %null : !llvm.ptr
-    llvm.cond_br %none, ^done(%success : i32), ^wait
+    cf.cond_br %none, ^done(%success : i32), ^wait
   ^wait:
     %waitNameLengths = llvm.mlir.addressof @strict_metal_s_waitUntilCompleted : !llvm.ptr
     %waitName = llvm.getelementptr %waitNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1450,14 +1450,14 @@
     %status = llvm.call @strict_metal_number(%last, %statusName) : (!llvm.ptr, !llvm.ptr) -> i64
     %errorStatus = llvm.mlir.constant(5 : i64) : i64
     %failed = llvm.icmp "eq" %status, %errorStatus : i64
-    llvm.cond_br %failed, ^report, ^done(%success : i32)
+    cf.cond_br %failed, ^report, ^done(%success : i32)
   ^report:
     %output = llvm.mlir.constant(2 : i32) : i32
     %messageLengths = llvm.mlir.addressof @strict_metal_command_failed : !llvm.ptr
     %message = llvm.getelementptr %messageLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %length = llvm.call @strlen(%message) : (!llvm.ptr) -> i64
     %wrote = llvm.call @write(%output, %message, %length) : (i32, !llvm.ptr, i64) -> i64
-    llvm.br ^done(%failure : i32)
+    cf.br ^done(%failure : i32)
   ^done(%result: i32):
     llvm.return %result : i32
   }
@@ -1487,14 +1487,14 @@
     %copyName = llvm.getelementptr %copyNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %copy = llvm.call @dlsym(%library, %copyName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %noCopy = llvm.icmp "eq" %copy, %null : !llvm.ptr
-    llvm.cond_br %noCopy, ^failed, ^copy
+    cf.cond_br %noCopy, ^failed, ^copy
   ^copy:
     %devices = llvm.call %copy() : !llvm.ptr, () -> !llvm.ptr
     %countNameLengths = llvm.mlir.addressof @strict_metal_s_count : !llvm.ptr
     %countName = llvm.getelementptr %countNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %count = llvm.call @strict_metal_number(%devices, %countName) : (!llvm.ptr, !llvm.ptr) -> i64
     %empty = llvm.icmp "eq" %count, %zero : i64
-    llvm.cond_br %empty, ^failed, ^first
+    cf.cond_br %empty, ^failed, ^first
   ^first:
     %send = llvm.call @strict_metal_pointer(%zero) : (i64) -> !llvm.ptr
     %atNameLengths = llvm.mlir.addressof @strict_metal_s_objectAtIndex : !llvm.ptr
@@ -1524,12 +1524,12 @@
     %newBuffer = llvm.call @strict_metal_selector(%bufferName) : (!llvm.ptr) -> !llvm.ptr
     %buffer = llvm.call %send(%device, %newBuffer, %size, %zero) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, i64, i64) -> !llvm.ptr
     %noBuffer = llvm.icmp "eq" %buffer, %null : !llvm.ptr
-    llvm.cond_br %noBuffer, ^failed, ^addressed
+    cf.cond_br %noBuffer, ^failed, ^addressed
   ^addressed:
     %canAddress = llvm.call %send(%buffer, %responds, %addressSelector) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> i8
     %noAddress = llvm.mlir.constant(0 : i8) : i8
     %isOld = llvm.icmp "eq" %canAddress, %noAddress : i8
-    llvm.cond_br %isOld, ^failed, ^ready
+    cf.cond_br %isOld, ^failed, ^ready
   ^ready:
     %contentsNameLengths = llvm.mlir.addressof @strict_metal_s_contents : !llvm.ptr
     %contentsName = llvm.getelementptr %contentsNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1571,7 +1571,7 @@
     %first = llvm.load %image : !llvm.ptr -> i8
     %nothing = llvm.mlir.constant(0 : i8) : i8
     %isEmpty = llvm.icmp "eq" %first, %nothing : i8
-    llvm.cond_br %isEmpty, ^empty, ^compile
+    cf.cond_br %isEmpty, ^empty, ^compile
   ^empty:
     llvm.return %invalid : i32
   ^compile:
@@ -1596,7 +1596,7 @@
     %compile = llvm.call @strict_metal_selector(%compileName) : (!llvm.ptr) -> !llvm.ptr
     %library = llvm.call %send(%device, %compile, %source, %compileOptions, %errorSlot) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %failed = llvm.icmp "eq" %library, %null : !llvm.ptr
-    llvm.cond_br %failed, ^report, ^keep
+    cf.cond_br %failed, ^report, ^keep
   ^report:
     %error = llvm.load %errorSlot : !llvm.ptr -> !llvm.ptr
     llvm.call @strict_metal_report(%error) : (!llvm.ptr) -> ()
@@ -1634,7 +1634,7 @@
     %written = llvm.call @snprintf(%pattern, %patternSize, %format, %name) vararg(!llvm.func<i32 (ptr, i64, ptr, ...)>) : (!llvm.ptr, i64, !llvm.ptr, !llvm.ptr) -> i32
     %found = llvm.call @strstr(%source, %pattern) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %missing = llvm.icmp "eq" %found, %null : !llvm.ptr
-    llvm.cond_br %missing, ^missing, ^named
+    cf.cond_br %missing, ^missing, ^named
   ^missing:
     llvm.return %notFound : i32
   ^named:
@@ -1647,7 +1647,7 @@
     %functionName = llvm.getelementptr %functionNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %metalFunction = llvm.call @strict_metal_with(%library, %functionName, %nameText) : (!llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %noFunction = llvm.icmp "eq" %metalFunction, %null : !llvm.ptr
-    llvm.cond_br %noFunction, ^failed(%null : !llvm.ptr), ^pipeline
+    cf.cond_br %noFunction, ^failed(%null : !llvm.ptr), ^pipeline
   ^pipeline:
     %errorSlot = llvm.alloca %one x !llvm.ptr : (i64) -> !llvm.ptr
     llvm.store %null, %errorSlot : !llvm.ptr, !llvm.ptr
@@ -1660,7 +1660,7 @@
     %pipeline = llvm.call %send(%device, %newPipeline, %metalFunction, %errorSlot) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %noPipeline = llvm.icmp "eq" %pipeline, %null : !llvm.ptr
     %error = llvm.load %errorSlot : !llvm.ptr -> !llvm.ptr
-    llvm.cond_br %noPipeline, ^failed(%error : !llvm.ptr), ^made
+    cf.cond_br %noPipeline, ^failed(%error : !llvm.ptr), ^made
   ^failed(%reported: !llvm.ptr):
     llvm.call @strict_metal_report(%reported) : (!llvm.ptr) -> ()
     llvm.call @strict_metal_pop(%pool) : (!llvm.ptr) -> ()
@@ -1691,7 +1691,7 @@
     %end = llvm.add %aligned, %bytes : i64
     %size = llvm.call @strict_metal_get(%ten) : (i64) -> i64
     %tooBig = llvm.icmp "ugt" %end, %size : i64
-    llvm.cond_br %tooBig, ^full, ^taken
+    cf.cond_br %tooBig, ^full, ^taken
   ^full:
     llvm.return %outOfMemory : i32
   ^taken:
@@ -1714,10 +1714,10 @@
     %fewer = llvm.sub %live, %one : i64
     llvm.call @strict_metal_put(%twelve, %fewer) : (i64, i64) -> ()
     %none = llvm.icmp "eq" %fewer, %zero : i64
-    llvm.cond_br %none, ^reset, ^done
+    cf.cond_br %none, ^reset, ^done
   ^reset:
     llvm.call @strict_metal_put(%eleven, %zero) : (i64, i64) -> ()
-    llvm.br ^done
+    cf.br ^done
   ^done:
     llvm.return %success : i32
   }
@@ -1741,7 +1741,7 @@
     %zero = llvm.mlir.constant(0 : i64) : i64
     %one = llvm.mlir.constant(1 : i64) : i64
     %hasShared = llvm.icmp "ne" %shared, %noShared : i32
-    llvm.cond_br %hasShared, ^refused, ^start
+    cf.cond_br %hasShared, ^refused, ^start
   ^refused:
     llvm.return %unsupported : i32
   ^start:
@@ -1750,10 +1750,10 @@
     %count = llvm.load %countSlot : !llvm.ptr -> i64
     %slotCount = llvm.mlir.constant(64 : i64) : i64
     %slots = llvm.alloca %slotCount x i64 : (i64) -> !llvm.ptr
-    llvm.br ^copy(%zero : i64)
+    cf.br ^copy(%zero : i64)
   ^copy(%index: i64):
     %more = llvm.icmp "slt" %index, %count : i64
-    llvm.cond_br %more, ^parameter, ^encode
+    cf.cond_br %more, ^parameter, ^encode
   ^parameter:
     %pointerSlot = llvm.getelementptr %parameters[%index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.ptr
     %pointer = llvm.load %pointerSlot : !llvm.ptr -> !llvm.ptr
@@ -1761,7 +1761,7 @@
     %slot = llvm.getelementptr %slots[%index] : (!llvm.ptr, i64) -> !llvm.ptr, i64
     llvm.store %value, %slot : i64, !llvm.ptr
     %next = llvm.add %index, %one : i64
-    llvm.br ^copy(%next : i64)
+    cf.br ^copy(%next : i64)
   ^encode:
     %pool = llvm.call @strict_metal_push() : () -> !llvm.ptr
     %send = llvm.call @strict_metal_pointer(%zero) : (i64) -> !llvm.ptr
@@ -1831,12 +1831,12 @@
     llvm.call @strict_metal_put(%lastIndex, %keptBits) : (i64, i64) -> ()
     %null = llvm.mlir.zero : !llvm.ptr
     %hadOld = llvm.icmp "ne" %old, %null : !llvm.ptr
-    llvm.cond_br %hadOld, ^release, ^done
+    cf.cond_br %hadOld, ^release, ^done
   ^release:
     %releaseNameLengths = llvm.mlir.addressof @strict_metal_s_release : !llvm.ptr
     %releaseName = llvm.getelementptr %releaseNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %released = llvm.call @strict_metal_message(%old, %releaseName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    llvm.br ^done
+    cf.br ^done
   ^done:
     llvm.return
   }
@@ -1927,7 +1927,7 @@
     %last = llvm.call @strict_metal_pointer(%lastIndex) : (i64) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %none = llvm.icmp "eq" %last, %null : !llvm.ptr
-    llvm.cond_br %none, ^done(%success : i32), ^status
+    cf.cond_br %none, ^done(%success : i32), ^status
   ^status:
     %statusNameLengths = llvm.mlir.addressof @strict_metal_s_status : !llvm.ptr
     %statusName = llvm.getelementptr %statusNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -1935,7 +1935,7 @@
     %completed = llvm.mlir.constant(4 : i64) : i64
     %finished = llvm.icmp "sge" %status, %completed : i64
     %result = llvm.select %finished, %success, %notReady : i1, i32
-    llvm.br ^done(%result : i32)
+    cf.br ^done(%result : i32)
   ^done(%answer: i32):
     llvm.return %answer : i32
   }
@@ -1960,21 +1960,21 @@
     %last = llvm.call @strict_metal_pointer(%lastIndex) : (i64) -> !llvm.ptr
     %old = llvm.load %event : !llvm.ptr -> !llvm.ptr
     %hasLast = llvm.icmp "ne" %last, %null : !llvm.ptr
-    llvm.cond_br %hasLast, ^retain, ^store(%null : !llvm.ptr)
+    cf.cond_br %hasLast, ^retain, ^store(%null : !llvm.ptr)
   ^retain:
     %retainNameLengths = llvm.mlir.addressof @strict_metal_s_retain : !llvm.ptr
     %retainName = llvm.getelementptr %retainNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %kept = llvm.call @strict_metal_message(%last, %retainName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    llvm.br ^store(%kept : !llvm.ptr)
+    cf.br ^store(%kept : !llvm.ptr)
   ^store(%recorded: !llvm.ptr):
     llvm.store %recorded, %event : !llvm.ptr, !llvm.ptr
     %hadOld = llvm.icmp "ne" %old, %null : !llvm.ptr
-    llvm.cond_br %hadOld, ^release, ^done
+    cf.cond_br %hadOld, ^release, ^done
   ^release:
     %releaseNameLengths = llvm.mlir.addressof @strict_metal_s_release : !llvm.ptr
     %releaseName = llvm.getelementptr %releaseNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %released = llvm.call @strict_metal_message(%old, %releaseName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    llvm.br ^done
+    cf.br ^done
   ^done:
     %result = llvm.call @strict_metal_succeeded() : () -> i32
     llvm.return %result : i32
@@ -1983,12 +1983,12 @@
     %recorded = llvm.load %event : !llvm.ptr -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %none = llvm.icmp "eq" %recorded, %null : !llvm.ptr
-    llvm.cond_br %none, ^done, ^wait
+    cf.cond_br %none, ^done, ^wait
   ^wait:
     %waitNameLengths = llvm.mlir.addressof @strict_metal_s_waitUntilCompleted : !llvm.ptr
     %waitName = llvm.getelementptr %waitNameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %waited = llvm.call @strict_metal_message(%recorded, %waitName) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
-    llvm.br ^done
+    cf.br ^done
   ^done:
     %result = llvm.call @strict_metal_succeeded() : () -> i32
     llvm.return %result : i32
@@ -2288,7 +2288,7 @@
     %limitSlot = llvm.getelementptr %state[2] : (!llvm.ptr) -> !llvm.ptr, i64
     %limit = llvm.load %limitSlot : !llvm.ptr -> i64
     %isFull = llvm.icmp "sge" %count, %limit : i64
-    llvm.cond_br %isFull, ^full, ^frame
+    cf.cond_br %isFull, ^full, ^frame
   ^full:
     llvm.return %ended : i32
   ^frame:

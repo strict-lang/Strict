@@ -22,6 +22,7 @@ Returned Text
 	if results.StartsWith("(") is false
 		return LlvmType(results).Spelled
 	spelled = LlvmType.SpellAll(results.Substring(1, results.Length - 2))
-	if spelled.Length > 1
-		return "{ " + Text.Combine(spelled, ", ") + " }"
-	spelled.Length is 1 then spelled.First else LlvmType.Nothing
+	spelled.Length > 1 then Together(spelled) else spelled.Length is 1 then spelled.First else LlvmType.Nothing
+Together(types Texts) Text
+	LlvmSignature.Together(("double", "i1")) is "{ double, i1 }"
+	"{ " + Text.Combine(types, ", ") + " }"

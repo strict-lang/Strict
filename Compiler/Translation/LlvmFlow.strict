@@ -1,11 +1,8 @@
 has step LlvmStep
-constant typed = ") : ("
 constant BlockPrefix = "%b."
-constant IntrinsicPrefix = "llvm.intr."
 constant returning = "  ret "
 constant branching = "cf.br"
 constant forking = "cf.cond_br"
-constant arrow = " -> "
 constant Switching = LlvmFlow.Read("    cf.switch %k : i64, [default: ^d, 1: ^bb1]")
 Read(line Text) LlvmFlow
 	LlvmFlow.Read("    %t = func.call @f() : () -> f64").step.rest is "@f() : () -> f64"
@@ -63,37 +60,17 @@ Choose(type Text) Texts
 Returned Text
 	LlvmFlow.Read("    return").Returned is "  ret void"
 	LlvmFlow.Read("    return %one : i64").Returned is "  ret i64 1"
-	LlvmFlow.Read("    return %a, %b : f64, i1").Returned is Error
+	LlvmFlow.Read("    %r = return %a, %b : f64, i1").Returned.EndsWith("  ret { double, i1 } %r.1")
+	LlvmFlow.Read("    %r = return %a, %b : f64, i1").Returned.StartsWith("  %r.0 = insertvalue { double, i1 } poison,")
 	if step.rest is ""
 		return returning + LlvmType.Nothing
-	returning + step.Combine(List(Text) + step.Type.Spelled, step.Listed)
-Called Text
-	LlvmFlow.Read("    %t = func.call @f(%one) : (i64) -> f64").Called is "  %t = call double @f(i64 1)"
-	LlvmFlow.Read("    func.call @f() : () -> ()").Called is "  call void @f()"
-	LlvmFlow.Read("    %t = func.call_indirect %h(%a) : (f64) -> f64").Called is "  %t = call double %h(double %a)"
-	LlvmFlow.Read("    llvm.call @printf(%a) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32").Called is Error
-	LlvmFlow.Read("    %t:2 = func.call @f() : () -> (f64, f64)").Called is Error
-	callee = step.rest.Substring(0, step.rest.IndexOf("("))
-	Call(callee.StartsWith("@") then callee else step.Operand(callee), step.rest.Substring(callee.Length + 1))
-Call(callee Text, text Text) Text
-	LlvmFlow.Read("    %t = func.call").Call("@g", "%a, %b) : (f64, i1) -> i1").EndsWith(" i1 @g(double %a, i1 %b)")
-	closed = text.IndexOf(typed)
-	if closed < 0 or step.result.IndexOf(":") > 0
-		return step.Unknown
-	signature = LlvmSignature(text.Substring(closed + typed.Length - 1))
-	arguments = step.Combine(signature.Parameters, text.Substring(0, closed))
-	called = "call " + signature.Returned + " " + callee + "(" + arguments + ")"
-	step.result is "" then "  " + called else step.Define(called)
-Intrinsic Text
-	LlvmFlow.Read("    %t = llvm.intr.fabs(%a) : (f64) -> f64").Intrinsic is "  %t = call double @llvm.fabs.f64(double %a)"
-	LlvmFlow.Read("    llvm.intr.assume %a : i1").Intrinsic is Error
-	LlvmFlow.Read("    %t = llvm.intr.ctpop(%a) : (i64) -> i64").Intrinsic is Error
-	LlvmFlow.Read("    %t = llvm.call_intrinsic \"llvm.f\"() : () -> !llvm.ptr").Intrinsic is "  %t = call ptr @llvm.f()"
-	if step.rest.StartsWith("\"")
-		open = step.rest.IndexOf("(")
-		return Call("@" + step.rest.Substring(1, open - 2), step.rest.Substring(open + 1))
-	at = step.rest.IndexOf(arrow)
-	if at < 0 or step.rest.StartsWith("(") is false
-		return step.Unknown
-	name = "@llvm." + step.operation.Substring(IntrinsicPrefix.Length) + "."
-	Call(name + LlvmType(step.rest.Substring(at + arrow.Length)).Suffix, step.rest.Substring(1))
+	types = LlvmType.SpellAll(step.rest.Substring(step.rest.LastIndexOf(LlvmStep.OfType) + 3))
+	types.Length is 1 then returning + step.Combine(types, step.Listed) else Collect(types)
+Collect(types Texts) Text
+	LlvmFlow.Read("    %r = return %a, %one : f64, i1").Collect(("double", "i1")).Split("\n").Length is 3
+	together = LlvmSignature.Together(types)
+	mutable lines = List(Mutable(Text))
+	for step.Pair(types, step.Operands(step.Listed))
+		start = together + " " + (index is 0 then "poison" else step.result + "." + (index - 1))
+		lines.Add("  " + step.result + "." + index + " = insertvalue " + start + ", " + value + ", " + index)
+	Text.Combine(lines, "\n") + "\n" + returning + together + " " + step.result + "." + (types.Length - 1)

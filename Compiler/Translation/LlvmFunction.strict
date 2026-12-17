@@ -15,8 +15,9 @@ constant loading = "llvm.load"
 constant addressing = "llvm.getelementptr"
 constant allocating = "llvm.alloca"
 constant exchanging = "llvm.cmpxchg"
+constant updating = "llvm.atomicrmw"
 constant extracting = "llvm.extractvalue"
-constant skipped = ("arith.constant", "llvm.mlir.addressof", "func.constant", "llvm.mlir.zero", "builtin.unrealized_conversion_cast", "llvm.mlir.constant")
+constant skipped = ("arith.constant", "llvm.mlir.addressof", "func.constant", "llvm.mlir.zero", "llvm.mlir.undef", "builtin.unrealized_conversion_cast", "llvm.mlir.constant")
 Header Text
 	Sample.Header is "define double @Go(double %p0) {"
 	Quiet.Header is "define void @G() optnone noinline {"
@@ -42,12 +43,18 @@ Parameters(list Text) Texts
 Attributes(text Text) Text
 	Sample.Attributes(" attributes {llvm.passthrough = [\"noinline\"]}") is " noinline"
 	Sample.Attributes(" attributes {llvm.passthrough = [\"noinline\"], other}") is Error
+	Sample.Attributes(" attributes {llvm.passthrough = [\"cold\", [\"a\", \"b\"]]}") is " cold \"a\"=\"b\""
 	start = text.IndexOf(passing)
-	end = text.IndexOf("]")
+	end = text.LastIndexOf("]")
 	isKnown = start > 0 and text.Substring(0, start) is in (attributed, attributed + memoryPrefix)
 	if isKnown is false or end is not text.Length - 2
 		return Error("UnknownAttributes:" + text)
-	" " + text.Substring(start + passing.Length, end - start - passing.Length).Replace("\"", "").Replace(",", "")
+	listed = text.Substring(start + passing.Length, end - start - passing.Length).Split(", [")
+	" " + listed.First.Replace("\"", "").Replace(",", "") + Text.Combine(Value(listed.Slice(1, listed.Length - 1)), "")
+Value(pairs Texts) Texts
+	Sample.Value("\"a\", \"b\"]") is (" \"a\"=\"b\"")
+	for pairs
+		" " + value.Replace("\", \"", "\"=\"").Replace("]", "")
 Names Dictionary(Text, Text)
 	Sample.Names is Dictionary(("%one", "1.0"))
 	LlvmFunction(("  func.func @G() {", "    %c = llvm.mlir.addressof @cG : !llvm.ptr", "  }")).Names("%c") is "@cG"
@@ -71,11 +78,14 @@ IsNaming(line Text) Boolean
 Name(step LlvmStep) Text
 	Sample.Name(LlvmStep.Parse(NoPhis, "    %z = llvm.mlir.zero : !llvm.ptr")) is "null"
 	Sample.Name(LlvmStep.Parse(NoPhis, "    %z = llvm.mlir.constant(3 : i32) : i32")) is "3"
+	Sample.Name(LlvmStep.Parse(NoPhis, "    %u = llvm.mlir.undef : i64")) is "undef"
 	Sample.Name(LlvmStep.Parse(NoPhis, Casting)) is "%f"
 	if step.operation is "arith.constant"
 		return LlvmConstant(step.rest).Value
 	if step.operation is "llvm.mlir.constant"
 		return LlvmConstant(step.rest.Substring(1, step.rest.IndexOf(")") - 1)).Value
+	if step.operation is "llvm.mlir.undef"
+		return "undef"
 	if step.operation is "llvm.mlir.zero"
 		return step.rest is ": !llvm.ptr" then "null" else step.Unknown
 	step.rest.Substring(0, step.rest.IndexOf(LlvmStep.OfType))
@@ -126,20 +136,36 @@ Translated Text
 	Text.Combine((Header, Entering + ":") + Body(names, Incoming(names)) + "}", "\n")
 Body(names Dictionary(Text, Text), incoming Dictionary(Text, Text)) Texts
 	LlvmFunction(("  func.func @G() {", "", "    // note", "    return", "  }")).Body(NoPhis, NoPhis) is ("  ret void")
+	LlvmFunction(("{", "    // note", "    llvm.fence release", "}")).Body(NoPhis, NoPhis) is ("  fence release")
+	LlvmFunction(("{", "    return %a, %b : f64, i1", "}")).Body(NoPhis, NoPhis).First.EndsWith(" i1 } %return0.1")
 	for lines.Slice(1, lines.Length - 2)
 		if value.StartsWith(blockStart)
 			Open(value, incoming)
+		else if value.StartsWith("    return ")
+			Return(LlvmStep.Parse(names, value), index)
 		else if value is not "" and value.StartsWith("    //") is false and IsNaming(value) is false
 			Write(LlvmStep.Parse(names, value))
+Return(step LlvmStep, line Number) Text
+	Sample.Return(LlvmStep.Parse(NoPhis, "    return %a : f64"), 2) is "  ret double %a"
+	LlvmFlow(LlvmStep(step.names, "%return" + line, step.operation, step.rest)).Returned
 Write(step LlvmStep) Text
 	Sample.Write(LlvmStep.Parse(NoPhis, "    llvm.store %a, %p : f64, !llvm.ptr")) is "  store double %a, ptr %p, align 8"
 	Sample.Write(LlvmStep.Parse(NoPhis, "    return")) is "  ret void"
+	Sample.Write(LlvmStep.Parse(NoPhis, "    llvm.return %a : i64")) is "  ret i64 %a"
+	Sample.Write(LlvmStep.Parse(NoPhis, "    llvm.br ^a")) is Error
+	if step.operation.StartsWith("func.call")
+		return LlvmCall(step).Called
+	if step.operation is "llvm.call"
+		return LlvmCall(step).Invoked
 	if step.operation.StartsWith(memoryPrefix)
 		return WriteMemory(step)
-	if step.operation.StartsWith("func.call")
-		return LlvmFlow(step).Called
 	isFlow = step.operation is "return" or step.operation.StartsWith("cf.")
 	isFlow then LlvmFlow(step).Written else LlvmMath(step).Written
+WriteOther(step LlvmStep) Text
+	Sample.WriteOther(LlvmStep.Parse(NoPhis, "    llvm.return")) is "  ret void"
+	if step.operation is "llvm.return"
+		return LlvmFlow(step).Returned
+	step.operation is "llvm.fence" then LlvmMemory(step).Fenced else LlvmVector(step).Written
 WriteMemory(step LlvmStep) Text
 	Sample.WriteMemory(LlvmStep.Parse(NoPhis, "    %a = llvm.load %p : !llvm.ptr -> i1")).EndsWith("i1, ptr %p, align 1")
 	Sample.WriteMemory(LlvmStep.Parse(NoPhis, "    llvm.unreachable")) is Error
@@ -151,6 +177,6 @@ WriteMemory(step LlvmStep) Text
 		return step.operation is addressing then memory.Addressed else memory.Allocated
 	if step.operation is in (exchanging, extracting)
 		return step.operation is exchanging then memory.Exchanged else memory.Extracted
-	if step.operation.StartsWith(LlvmFlow.IntrinsicPrefix) or step.operation is "llvm.call_intrinsic"
-		return LlvmFlow(step).Intrinsic
-	step.operation is "llvm.call" then LlvmFlow(step).Called else LlvmMath(step).Written
+	if step.operation.StartsWith(LlvmCall.IntrinsicPrefix) or step.operation is "llvm.call_intrinsic"
+		return LlvmCall(step).Intrinsic
+	step.operation is updating then memory.Updated else WriteOther(step)

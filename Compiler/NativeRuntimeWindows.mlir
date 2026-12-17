@@ -617,13 +617,13 @@
     %symbol = llvm.getelementptr %symbolLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %function = llvm.call @GetProcAddress(%library, %symbol) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %missing = llvm.icmp "eq" %function, %null : !llvm.ptr
-    llvm.cond_br %missing, ^done, ^show
+    cf.cond_br %missing, ^done, ^show
   ^show:
     %titleLengths = llvm.mlir.addressof @strict_dialog_title : !llvm.ptr
     %title = llvm.getelementptr %titleLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %flags = llvm.mlir.constant(16 : i32) : i32
     %shown = llvm.call %function(%null, %text, %title, %flags) : !llvm.ptr, (!llvm.ptr, !llvm.ptr, !llvm.ptr, i32) -> i32
-    llvm.br ^done
+    cf.br ^done
   ^done:
     llvm.return
   }
@@ -632,11 +632,11 @@
     %handle = llvm.call @GetStdHandle(%output) : (i32) -> !llvm.ptr
     %null = llvm.mlir.zero : !llvm.ptr
     %windowed = llvm.icmp "eq" %handle, %null : !llvm.ptr
-    llvm.cond_br %windowed, ^write, ^done
+    cf.cond_br %windowed, ^write, ^done
   ^write:
     llvm.call @strict_error_dialog(%text) : (!llvm.ptr) -> ()
-    %size = llvm.mlir.constant(1100 : i32) : i32
-    %path = llvm.alloca %size x i8 : (i32) -> !llvm.ptr
+    %size = llvm.mlir.constant(1100 : i64) : i64
+    %path = llvm.alloca %size x i8 : (i64) -> !llvm.ptr
     %limit = llvm.mlir.constant(1080 : i32) : i32
     %length = llvm.call @GetModuleFileNameA(%null, %path, %limit) : (!llvm.ptr, !llvm.ptr, i32) -> i32
     %offset = llvm.zext %length : i32 to i64
@@ -649,13 +649,13 @@
     %mode = llvm.getelementptr %modeLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %file = llvm.call @fopen(%path, %mode) : (!llvm.ptr, !llvm.ptr) -> !llvm.ptr
     %unopened = llvm.icmp "eq" %file, %null : !llvm.ptr
-    llvm.cond_br %unopened, ^done, ^fill
+    cf.cond_br %unopened, ^done, ^fill
   ^fill:
     %bytes = llvm.call @strlen(%text) : (!llvm.ptr) -> i64
     %one = llvm.mlir.constant(1 : i64) : i64
     %written = llvm.call @fwrite(%text, %one, %bytes, %file) : (!llvm.ptr, i64, i64, !llvm.ptr) -> i64
     %closed = llvm.call @fclose(%file) : (!llvm.ptr) -> i32
-    llvm.br ^done
+    cf.br ^done
   ^done:
     llvm.return
   }
@@ -668,7 +668,7 @@
     %code = llvm.load %record : !llvm.ptr -> i32
     %overflow = llvm.mlir.constant(-1073741571 : i32) : i32
     %isOverflow = llvm.icmp "eq" %code, %overflow : i32
-    llvm.cond_br %isOverflow, ^report, ^search
+    cf.cond_br %isOverflow, ^report, ^search
   ^report:
     %textLengths = llvm.mlir.addressof @strict_overflow_text : !llvm.ptr
     %text = llvm.getelementptr %textLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
@@ -677,7 +677,7 @@
     %null = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
     llvm.call @ExitProcess(%code) : (i32) -> ()
-    llvm.br ^search
+    cf.br ^search
   ^search:
     %continueSearch = llvm.mlir.constant(0 : i32) : i32
     llvm.return %continueSearch : i32
@@ -1381,7 +1381,8 @@
   func.func private @strict_library_call(%path: f64, %symbol: f64, %arguments: f64) -> f64 {
     %name = func.call @strict_named(%path) : (f64) -> !llvm.ptr
     %size = arith.constant 4096 : i32
-    %full = llvm.alloca %size x i8 : (i32) -> !llvm.ptr
+    %room = arith.constant 4096 : i64
+    %full = llvm.alloca %room x i8 : (i64) -> !llvm.ptr
     %noPart = llvm.mlir.zero : !llvm.ptr
     %fullLength = llvm.call @GetFullPathNameA(%name, %size, %full, %noPart) : (!llvm.ptr, i32, !llvm.ptr, !llvm.ptr) -> i32
     %library = llvm.call @LoadLibraryA(%full) : (!llvm.ptr) -> !llvm.ptr
@@ -1440,13 +1441,13 @@
     %hasHybrid = llvm.icmp "sgt" %pCount, %zero64 : i64
     %inHybrid = llvm.icmp "slt" %index, %pCount : i64
     %useHybrid = llvm.and %hasHybrid, %inHybrid : i1
-    llvm.cond_br %useHybrid, ^hybridIdeal, ^uniformIdeal
+    cf.cond_br %useHybrid, ^hybridIdeal, ^uniformIdeal
   ^hybridIdeal:
     %pTable = llvm.mlir.addressof @strict_pool_p_processors : !llvm.ptr
     %pEntry = llvm.getelementptr %pTable[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<512 x i32>
     %packedProc = llvm.load %pEntry : !llvm.ptr -> i32
     llvm.store %packedProc, %processor : i32, !llvm.ptr
-    llvm.br ^setIdeal
+    cf.br ^setIdeal
   ^uniformIdeal:
     %all = llvm.mlir.constant(-1 : i16) : i16
     %firstGroup = llvm.mlir.constant(0 : i16) : i16
@@ -1470,7 +1471,7 @@
     llvm.store %numberByte, %numberSlot : i8, !llvm.ptr
     %reservedSlot = llvm.getelementptr %processor[3] : (!llvm.ptr) -> !llvm.ptr, i8
     llvm.store %zeroByte, %reservedSlot : i8, !llvm.ptr
-    llvm.br ^setIdeal
+    cf.br ^setIdeal
   ^setIdeal:
     %self = llvm.call @GetCurrentThread() : () -> !llvm.ptr
     %none = llvm.mlir.zero : !llvm.ptr
@@ -1648,7 +1649,7 @@
     %shared = llvm.mlir.constant(1 : i32) : i32
     llvm.call @AcquireSRWLockShared(%lock) : (!llvm.ptr) -> ()
     %sleeping = llvm.atomicrmw add %sleepersSlot, %one seq_cst : !llvm.ptr, i64
-    llvm.br ^check
+    cf.br ^check
   ^check:
     %current = llvm.load %jobSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %same = llvm.icmp "eq" %current, %seen : i64
@@ -1660,10 +1661,10 @@
     %same1 = llvm.icmp "eq" %current1, %seen1 : i64
     %still = llvm.and %same, %isQuiet : i1
     %isSleeping = llvm.and %still, %same1 : i1
-    llvm.cond_br %isSleeping, ^sleep, ^leave
+    cf.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
     %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %shared) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32
-    llvm.br ^check
+    cf.br ^check
   ^leave:
     %awake = llvm.atomicrmw sub %sleepersSlot, %one seq_cst : !llvm.ptr, i64
     llvm.call @ReleaseSRWLockShared(%lock) : (!llvm.ptr) -> ()
@@ -1687,22 +1688,22 @@
     %anyone = llvm.icmp "ne" %sleepers, %zero : i64
     %needed = llvm.icmp "sgt" %helpers, %zero : i64
     %waking = llvm.and %anyone, %needed : i1
-    llvm.cond_br %waking, ^wake, ^leave
+    cf.cond_br %waking, ^wake, ^leave
   ^wake:
     llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
     llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
     %everyone = llvm.icmp "sge" %helpers, %sleepers : i64
-    llvm.cond_br %everyone, ^all, ^some(%zero : i64)
+    cf.cond_br %everyone, ^all, ^some(%zero : i64)
   ^all:
     llvm.call @WakeAllConditionVariable(%signal) : (!llvm.ptr) -> ()
     llvm.return
   ^some(%woken: i64):
     %more = llvm.icmp "slt" %woken, %helpers : i64
-    llvm.cond_br %more, ^single, ^leave
+    cf.cond_br %more, ^single, ^leave
   ^single:
     llvm.call @WakeConditionVariable(%signal) : (!llvm.ptr) -> ()
     %next = llvm.add %woken, %one : i64
-    llvm.br ^some(%next : i64)
+    cf.br ^some(%next : i64)
   ^leave:
     llvm.return
   }
@@ -1717,16 +1718,16 @@
     %one = llvm.mlir.constant(1 : i64) : i64
     llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
     llvm.store %one, %awaitingSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
-    llvm.br ^check
+    cf.br ^check
   ^check:
     %done = llvm.load %doneSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %finished = llvm.icmp "sge" %done, %count : i64
-    llvm.cond_br %finished, ^leave, ^sleep
+    cf.cond_br %finished, ^leave, ^sleep
   ^sleep:
     %forever = llvm.mlir.constant(-1 : i32) : i32
     %exclusive = llvm.mlir.constant(0 : i32) : i32
     %slept = llvm.call @SleepConditionVariableSRW(%signal, %lock, %forever, %exclusive) : (!llvm.ptr, !llvm.ptr, i32, i32) -> i32
-    llvm.br ^check
+    cf.br ^check
   ^leave:
     llvm.store %zero, %awaitingSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
     llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
@@ -1739,7 +1740,7 @@
     %zero = llvm.mlir.constant(0 : i64) : i64
     %awaiting = llvm.load %awaitingSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %asleep = llvm.icmp "ne" %awaiting, %zero : i64
-    llvm.cond_br %asleep, ^wake, ^leave
+    cf.cond_br %asleep, ^wake, ^leave
   ^wake:
     llvm.call @AcquireSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
     llvm.call @ReleaseSRWLockExclusive(%lock) : (!llvm.ptr) -> ()
@@ -1841,7 +1842,8 @@
     %nameLengths = llvm.mlir.addressof @strict_gpu_lock_file : !llvm.ptr
     %name = llvm.getelementptr %nameLengths[16] : (!llvm.ptr) -> !llvm.ptr, i8
     %nameBytes = arith.constant 15 : i64
-    "llvm.intr.memcpy"(%end, %name, %nameBytes) <{isVolatile = false}> : (!llvm.ptr, !llvm.ptr, i64) -> ()
+    %isVolatile = arith.constant false
+    llvm.call_intrinsic "llvm.memcpy.p0.p0.i64"(%end, %name, %nameBytes, %isVolatile) : (!llvm.ptr, !llvm.ptr, i64, i1) -> ()
     %access = arith.constant 1073807360 : i32
     %shareRead = arith.constant 1 : i32
     %always = arith.constant 4 : i32

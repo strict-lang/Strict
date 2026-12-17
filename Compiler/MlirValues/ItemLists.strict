@@ -43,7 +43,7 @@ Temp(suffix Text) Text
 	Text.Combine(hoisting.EmitIndex(hoisting.function.method.instructions(1))).Length is 405
 	Text.Combine(ItemLists(Literals, 0).Cache(List(Text), "%x", "pin")).Length is 400
 	Text.Combine(ItemLists(Written, 1).ElementStore(versioning)).Length is 266
-	Text.Combine(ItemLists(Written, 1).ElementStore(Written.method.instructions(1))).Length is 594
+	Text.Combine(ItemLists(Written, 1).ElementStore(Written.method.instructions(1))).Length is 602
 	hoisting.ElementStore(InstructionEntry(InstructionType.StoreRegisterToVariable, "x(i)", 0))(1).Length is 44
 	Text.Combine(ItemLists(Listed, 3).Append(Steps(3))).Length is 216
 	ItemLists(Listed, 2).Emitted is ItemLists(Listed, 2).EmitIndex(Steps(2))

@@ -11,7 +11,7 @@ constant resultStore = "    llvm.store %t2r, %r2 : f64, !llvm.ptr"
 constant searchLines = ("    %t2m = llvm.load %r0 : !llvm.ptr -> f64", argumentLoad, "    %t2r = func.call @strict_text_index(%t2m, %t2a0, %zero) : (f64, f64, f64) -> f64", resultStore)
 constant keyFunctions = ("    %t2m = arith.constant 0.0 : f64", argumentLoad, "    %t2h = func.constant @strict_hash_text : (f64) -> i64", "    %t2e = func.constant @strict_text_equal : (f64, f64) -> f64")
 constant dictionaryGet = "    %t2k = func.call @strict_dictionary_get(%t2m, %t2a0, %t2h, %t2e) : (f64, f64, (f64) -> i64, (f64, f64) -> f64) -> f64"
-constant valueTraced = ("    %t2tw = llvm.mlir.addressof @wNamed_Run_0 : !llvm.ptr", "    %t2twl = arith.constant 0 : i64", "    %t2r = func.call @strict_trace(%t2k, %t2tw, %t2twl) : (f64, !llvm.ptr, i64) -> f64", resultStore)
+constant valueTraced = ("    %t2tw = llvm.mlir.addressof @wNamed_Run_0 : !llvm.ptr", "    %t2twl = arith.constant 200000000 : i64", "    %t2r = func.call @strict_trace(%t2k, %t2tw, %t2twl) : (f64, !llvm.ptr, i64) -> f64", resultStore)
 constant gettingLines = keyFunctions + dictionaryGet + valueTraced
 constant Listing = NativeCalls(Texts, 1)
 constant Grew = NativeCalls(Ownership.Growing, 6).Keying("strict_dictionary_add", ("%m", "%k", "%v"), Ownership.Paired)

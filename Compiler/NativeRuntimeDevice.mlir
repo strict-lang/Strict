@@ -552,13 +552,7 @@
     %usable = arith.andi %linear, %bounded : i1
     cf.cond_br %usable, ^vector, ^scalarStart
   ^vector:
-    cf.switch %bits : i64, [
-      default: ^scalarStart,
-      32: ^single,
-      17: ^brain,
-      16: ^half,
-      64: ^double
-    ]
+    cf.switch %bits : i64, [default: ^scalarStart, 32: ^single, 17: ^brain, 16: ^half, 64: ^double]
   ^single:
     %singlePointer = llvm.getelementptr %data[%index0] : (!llvm.ptr, i64) -> !llvm.ptr, f32
     %singles = llvm.load %singlePointer {alignment = 16 : i64} : !llvm.ptr -> vector<4xf32>
@@ -1295,14 +1289,7 @@
     %fastRow = arith.andi %fast, %rowFits : i1
     cf.cond_br %fastRow, ^dispatch, ^generic(%lane, %zero : i64, f32)
   ^dispatch:
-    cf.switch %rowBits : i64, [
-      default: ^generic(%lane, %zero : i64, f32),
-      4: ^four(%lane32, %zero : i32, f32),
-      6: ^sixes(%lane, %zero : i64, f32),
-      8: ^bytes(%lane, %zero : i64, f32),
-      16: ^halves(%lane, %zero : i64, f32),
-      32: ^singles(%lane, %zero : i64, f32)
-    ]
+    cf.switch %rowBits : i64, [default: ^generic(%lane, %zero : i64, f32), 4: ^four(%lane32, %zero : i32, f32), 6: ^sixes(%lane, %zero : i64, f32), 8: ^bytes(%lane, %zero : i64, f32), 16: ^halves(%lane, %zero : i64, f32), 32: ^singles(%lane, %zero : i64, f32)]
   ^four(%fourUnit: i32, %fourSum: f32):
     %fourMore = arith.cmpi slt, %fourUnit, %fourUnits : i32
     cf.cond_br %fourMore, ^fourBody, ^reduce(%fourSum : f32)
@@ -3247,12 +3234,7 @@
     %zero = arith.constant 0.0 : f32
     %four = arith.constant 4 : i64
     %five = arith.constant 5 : i64
-    cf.switch %rowBits : i64, [
-      default: ^bytes(%lane, %zero : i64, f32),
-      3: ^three(%lane, %zero : i64, f32),
-      4: ^four(%lane, %zero : i64, f32),
-      6: ^six(%lane, %zero : i64, f32)
-    ]
+    cf.switch %rowBits : i64, [default: ^bytes(%lane, %zero : i64, f32), 3: ^three(%lane, %zero : i64, f32), 4: ^four(%lane, %zero : i64, f32), 6: ^six(%lane, %zero : i64, f32)]
   ^three(%threeUnit: i64, %threeSum: f32):
     %unitShift = arith.constant 6 : i64
     %threeUnits = arith.shrui %count, %unitShift : i64

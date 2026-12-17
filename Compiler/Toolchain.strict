@@ -133,12 +133,13 @@ Build(base Text, executable Text, reused = "") Text
 	if ready is not ""
 		return ready
 	system = platform is Platform.Windows then WindowsLink.System(isWeb) else MacOSTools.Link(platform)
-	files = NativeSources(natives).Objects(platform, root, cpu)
+	inputs = Inputs(base)
+	files = inputs.StartsWith(clang) then inputs else NativeSources(natives).Objects(platform, root, cpu)
 	resource = files.StartsWith(clang) then files else NativeSources(natives).Resource(base, platform, root)
 	if resource.StartsWith("llvm-rc failed") or resource.StartsWith("clang failed")
 		return resource
 	Directory.Create(Path(executable).PathOnly.text)
-	linking = Inputs(base) + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
+	linking = inputs + files + resource + oText + Quote(executable) + Optimized.Replace(nativeText, cpu) + system
 	linked = LldLink(value).Run(linking)
 	linked.HasFailed then "clang failed: " + linked.error + linked.Output else builtText + executable
 Inputs(base Text) Text
@@ -146,7 +147,7 @@ Inputs(base Text) Text
 	if (platform is Platform.Windows and File(base + llExtension).Exists is false) is false
 		return Quote(base + llExtension) + (platform is Platform.Windows then WindowsLink.Direct(isWeb) else "")
 	if PartsCompiled(base) is false
-		return Quote(base + llExtension)
+		return "clang failed: the parts of " + base
 	parts = PartObjects(base)
 	prefix = WindowsLink.CachePrefix(isWeb) + WindowsLink.LtoBase(base) + ".lto"
 	policy = WindowsLink.Policy(isWeb) + LtoCachePolicy

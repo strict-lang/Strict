@@ -18,7 +18,7 @@ constant llvmArray = "\") : !llvm.array<"
 constant colon = " : "
 constant llvmPtrLlvmPtr = " : !llvm.ptr, !llvm.ptr"
 Lines(usedTypes List(TypeEntry) = List(TypeEntry), hasUsed = false) Texts slow
-	Counted.Lines.Length is 15
+	Counted.Lines.Length is 14
 	outer.Text.Combine(unlabeled.Lines).IndexOf("@dLabeled") < 0
 	outer.Text.Combine(unlabeled.Lines(unlabeled.functions.First.types, true)).IndexOf("@dLabeled") > 0
 	used = hasUsed then usedTypes else UsedTypes(functions.First.types, functions).Used
@@ -76,16 +76,16 @@ Files Dictionary(Text, Text) slow
 			files.Add(value.type.Name, TypeSource(value.type).Locate(""))
 	files
 Function(function EmitFunction, file Text) Texts
-	Counted.Function(Calls.Shapes, "Shape.strict").Length is 4
-	Counted.Function(Calls.Shapes, "Shape.strict")(1).StartsWith("  llvm.mlir.global internal constant @lShape_Run_0(")
-	Counted.Function(Calls.Shapes, "Shape.strict").First.IndexOf("(\"Shape.Run\\00Shape.strict\\00\")") > 0
+	Counted.Function(Calls.Shapes, "Shape.strict").Length is 3
+	constant lined = EmitFunction(Calls.Shapes, method = Lined)
+	Counted.Function(lined, "Shape.strict").First.EndsWith("Shape.Run\\00Shape.strict\\005\\00" + llvmArray + "25 x i8>")
 	location = TypeSource(function.type).Location(function.method.Name, file)
 	valued = Valued(function)
-	content = location.Replace(inText, number00) + number00 + valued.Named + "\")"
+	first = function.FirstLine to Text
+	content = location.Replace(inText, number00) + number00 + first + number00 + valued.Named + "\")"
 	where = "  llvm.mlir.global internal constant @w" + function.Symbol + openQuote + content
-	first = where + " : !llvm.array<" + (location.Length - 2 + valued.Size) + xI8
-	based = "  llvm.mlir.global internal constant @l" + function.Symbol + "(" + function.FirstLine + " : i64) : i64"
-	mutable lines = List(Mutable(Text)) + first + based
+	located = where + " : !llvm.array<" + (location.Length - 1 + first.Length + valued.Size) + xI8
+	mutable lines = List(Mutable(Text)) + located
 	mutable hasLoop = false
 	for function.method.instructions
 		hasLoop = hasLoop or value.kind is InstructionType.LoopBegin

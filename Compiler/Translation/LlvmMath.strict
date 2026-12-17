@@ -17,7 +17,17 @@ constant Operations = Dictionary(
 	("arith.xori", "xor"),
 	("arith.shli", "shl"),
 	("arith.shrui", "lshr"),
-	("arith.shrsi", "ashr")
+	("arith.shrsi", "ashr"),
+	("arith.negf", "fneg"),
+	("llvm.add", "add"),
+	("llvm.sub", "sub"),
+	("llvm.mul", "mul"),
+	("llvm.udiv", "udiv"),
+	("llvm.urem", "urem"),
+	("llvm.and", "and"),
+	("llvm.or", "or"),
+	("llvm.shl", "shl"),
+	("llvm.lshr", "lshr")
 )
 constant Casts = Dictionary(
 	("arith.trunci", "trunc"),
@@ -31,10 +41,23 @@ constant Casts = Dictionary(
 	("arith.extf", "fpext"),
 	("arith.truncf", "fptrunc"),
 	("llvm.ptrtoint", "ptrtoint"),
-	("llvm.inttoptr", "inttoptr")
+	("llvm.inttoptr", "inttoptr"),
+	("llvm.zext", "zext"),
+	("llvm.trunc", "trunc"),
+	("llvm.fptosi", "fptosi"),
+	("llvm.bitcast", "bitcast")
 )
 constant Comparisons = Dictionary(("arith.cmpf", "fcmp"), ("arith.cmpi", "icmp"), ("llvm.icmp", "icmp"))
-constant Extremes = Dictionary(("arith.maximumf", "maximum"), ("arith.minimumf", "minimum"), ("arith.maxnumf", "maxnum"), ("arith.minnumf", "minnum"))
+constant Extremes = Dictionary(
+	("arith.maximumf", "maximum"),
+	("arith.minimumf", "minimum"),
+	("arith.maxnumf", "maxnum"),
+	("arith.minnumf", "minnum"),
+	("arith.maxsi", "smax"),
+	("arith.minsi", "smin"),
+	("arith.maxui", "umax"),
+	("arith.minui", "umin")
+)
 constant Names = Dictionary(("%one", "1"))
 constant into = " to "
 constant fast = " fastmath<"
@@ -47,6 +70,7 @@ Read(line Text) LlvmMath
 	LlvmMath(LlvmStep.Parse(Names, line))
 Written Text
 	LlvmMath.Read("    %a = arith.addf %b, %c : f64").Written is "  %a = fadd double %b, %c"
+	LlvmMath.Read("    %a = arith.negf %b : f64").Written is "  %a = fneg double %b"
 	LlvmMath.Read("    %a = arith.floordivsi %b, %c : i64").Written.IndexOf("sdiv i64 %b, %c") > 0
 	LlvmMath.Read("    %a = arith.ceildivsi %b, %c").Written is Error("UnknownInstruction: arith.ceildivsi %b, %c")
 	if step.operation is in Operations
@@ -62,6 +86,8 @@ Calculated Text
 	LlvmMath.Read("    %t2 = arith.mulf %a, %b : vector<8xf64>").Calculated is "  %t2 = fmul <8 x double> %a, %b"
 	LlvmMath.Read("    %t = arith.addf %a, %b fastmath<nnan,nsz> : f64").Calculated is "  %t = fadd nnan nsz double %a, %b"
 	LlvmMath.Read("    %t2 = arith.addi %a, %b overflow<nsw> : i64").Calculated is Error
+	LlvmMath.Read("    %t2 = llvm.or disjoint %a, %b : i64").Calculated is Error
+	LlvmMath.Read("    %t2 = llvm.lshr %a, %one : i64").Calculated is "  %t2 = lshr i64 %a, 1"
 	Write(Operations(step.operation), "")
 Write(name Text, kind Text) Text
 	LlvmMath.Read("    %t2 = arith.cmpi slt, %a, %one : i64").Write("icmp", "slt ") is "  %t2 = icmp slt i64 %a, 1"
@@ -104,6 +130,7 @@ Called Text
 	LlvmMath.Read("    %t = arith.maximumf %a, %b : f64").Called.EndsWith("@llvm.maximum.f64(double %a, double %b)")
 	LlvmMath.Read("    %t = arith.minimumf %a, %b : vector<4xf32>").Called.IndexOf("<4 x float> @llvm.minimum.v4f32(") > 0
 	LlvmMath.Read("    %t = arith.maximumf %a, %b fastmath<nnan> : f64").Called is Error
+	LlvmMath.Read("    %t = arith.minui %a, %b : i64").Called.EndsWith("@llvm.umin.i64(i64 %a, i64 %b)")
 	type = step.Type
 	arguments = step.Combine((type.Spelled, type.Spelled), step.Listed)
 	step.Define("call " + type.Spelled + " @llvm." + Extremes(step.operation) + "." + type.Suffix + "(" + arguments + ")")

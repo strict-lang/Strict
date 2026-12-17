@@ -23,11 +23,12 @@ Parse(known Dictionary(Text, Text), line Text) LlvmStep
 	LlvmStep(known, line.Substring(indent, defined - indent), line.Substring(start, close - start), operand)
 Operand(name Text) Text
 	Sample.Operand("%one") is "1" and Sample.Operand("%a") is "%a"
-	Sample.Operand("%a#0") is Error and Sample.Operand("%a weights([1])") is Error and Sample.Operand("@a") is Error
+	Sample.Operand("%a#0") is "%a.0"
+	Sample.Operand("%a weights([1])") is Error and Sample.Operand("@a") is Error
 	if name is in names
 		return names(name)
-	isPlain = name.StartsWith("%") and name.IndexOf("#") < 0 and name.IndexOf(" ") < 0
-	isPlain then name else Error("UnknownOperand: " + name)
+	isPlain = name.StartsWith("%") and name.IndexOf(" ") < 0
+	isPlain then name.Replace("#", ".") else Error("UnknownOperand: " + name)
 Operands(list Text) Texts
 	Sample.Operands("%one, %a") is ("1", "%a")
 	Sample.Operands("").Length is 0

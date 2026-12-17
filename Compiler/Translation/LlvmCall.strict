@@ -1,0 +1,73 @@
+has step LlvmStep
+constant typed = ") : ("
+constant IntrinsicPrefix = "llvm.intr."
+constant arrow = " -> "
+constant variadic = " vararg(!llvm.func<"
+constant calling = "call "
+constant Several = LlvmCall.Read("    %t:2 = func.call @f() : () -> (f64, i1)")
+Read(line Text) LlvmCall
+	LlvmCall.Read("    %t = func.call @f() : () -> f64").step.rest is "@f() : () -> f64"
+	LlvmCall(LlvmStep.Parse(LlvmMath.Names, line))
+Called Text
+	LlvmCall.Read("    %t = func.call @f(%one) : (i64) -> f64").Called is "  %t = call double @f(i64 1)"
+	LlvmCall.Read("    func.call @f() : () -> ()").Called is "  call void @f()"
+	LlvmCall.Read("    %t = func.call_indirect %h(%a) : (f64) -> f64").Called is "  %t = call double %h(double %a)"
+	LlvmCall.Read("    llvm.call @printf(%a) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32").Called is Error
+	Several.Called.Split("\n").First is "  %t.0.all = call { double, i1 } @f()"
+	Several.Called.EndsWith("  %t.1 = extractvalue { double, i1 } %t.0.all, 1")
+	callee = step.rest.Substring(0, step.rest.IndexOf("("))
+	Call(callee.StartsWith("@") then callee else step.Operand(callee), step.rest.Substring(callee.Length + 1))
+Invoked Text
+	LlvmCall.Read("    llvm.call %f(%a) : !llvm.ptr, (f64) -> i32").Invoked is "  call i32 %f(double %a)"
+	LlvmCall.Read("    llvm.call @f() : () -> i32").Invoked is "  call i32 @f()"
+	LlvmCall.Read("    llvm.call @p() vararg(!llvm.func<i8 (...)>) : () -> i8").Invoked is "  call i8 (...) @p()"
+	LlvmCall.Read("    llvm.call fastcc @p(%a) : (!llvm.ptr) -> i32").Invoked is Error
+	start = step.rest.IndexOf(variadic)
+	if start < 0
+		return Passing(step.rest.Replace(") : !llvm.ptr, (", typed)).Called
+	end = step.rest.IndexOf(">)", start)
+	kind = step.rest.Substring(start + variadic.Length, end - start - variadic.Length)
+	called = Passing(step.rest.Substring(0, start) + step.rest.Substring(end + 2)).Called
+	called.Replace(calling + kind.Split(" ").First + " @", calling + kind + " @")
+Passing(rest Text) LlvmCall
+	LlvmCall.Read("    %t = llvm.call @g").Passing("@f").step is LlvmStep(LlvmMath.Names, "%t", "llvm.call", "@f")
+	LlvmCall(LlvmStep(step.names, step.result, step.operation, rest))
+Call(callee Text, text Text) Text
+	LlvmCall.Read("    %t = func.call").Call("@g", "%a, %b) : (f64, i1) -> i1").EndsWith(" i1 @g(double %a, i1 %b)")
+	closed = text.IndexOf(typed)
+	if closed < 0
+		return step.Unknown
+	signature = LlvmSignature(text.Substring(closed + typed.Length - 1))
+	arguments = step.Combine(signature.Parameters, text.Substring(0, closed))
+	called = calling + signature.Returned + " " + callee + "(" + arguments + ")"
+	if step.result.IndexOf(":") > 0 or step.result.IndexOf(",") > 0
+		return Spread(signature.Returned, called)
+	step.result is "" then "  " + called else step.Define(called)
+Spread(type Text, called Text) Text
+	LlvmCall.Read("    %t:1 = func.call").Spread("{ i1 }", "call").EndsWith("\n  %t.0 = extractvalue { i1 } %t.0.all, 0")
+	whole = Results.First + ".all"
+	mutable lines = List(Mutable(Text)) + ("  " + whole + " = " + called)
+	for Results
+		lines.Add("  " + value + " = extractvalue " + type + " " + whole + ", " + index)
+	Text.Combine(lines, "\n")
+Results Texts
+	LlvmCall.Read("    %a, %b = func.call").Results is ("%a", "%b")
+	Several.Results is ("%t.0", "%t.1")
+	marked = step.result.IndexOf(":")
+	if marked < 0
+		return step.result.Split(", ")
+	for step.result.Substring(marked + 1) to Number
+		step.result.Substring(0, marked) + "." + index
+Intrinsic Text
+	LlvmCall.Read("    %t = llvm.intr.fabs(%a) : (f64) -> f64").Intrinsic is "  %t = call double @llvm.fabs.f64(double %a)"
+	LlvmCall.Read("    llvm.intr.assume %a : i1").Intrinsic is Error
+	LlvmCall.Read("    %t = llvm.intr.ctpop(%a) : (i64) -> i64").Intrinsic.EndsWith("call i64 @llvm.ctpop.i64(i64 %a)")
+	LlvmCall.Read("    %t = llvm.call_intrinsic \"llvm.f\"() : () -> !llvm.ptr").Intrinsic is "  %t = call ptr @llvm.f()"
+	if step.rest.StartsWith("\"")
+		open = step.rest.IndexOf("(")
+		return Call("@" + step.rest.Substring(1, open - 2), step.rest.Substring(open + 1))
+	at = step.rest.IndexOf(arrow)
+	if at < 0 or step.rest.StartsWith("(") is false
+		return step.Unknown
+	name = "@llvm." + step.operation.Substring(IntrinsicPrefix.Length) + "."
+	Call(name + LlvmType(step.rest.Substring(at + arrow.Length)).Suffix, step.rest.Substring(1))

@@ -117,7 +117,7 @@ Defaults(callee MethodEntry, count Number) Texts
 	lines
 Print(entry InstructionEntry) Texts
 	Text.Combine(Calls(Hashes, 1).Defaults(Defaulted, 0)).Length is 143
-	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).Length is 554
+	Text.Combine(Counters.Creat(newCounter, PayloadDecoder(newCounter))).Length is 562
 	Calls(Shapes, 3).Print(InstructionEntry.PrintValue("Hi ", 0, false)).Last.IndexOf("@strict_log(") > 0
 	temps = Temps(position)
 	address = indent + temps.Temp("a") + " = llvm.mlir.addressof @s" + function.Symbol + "_" + position + " : !llvm.ptr"

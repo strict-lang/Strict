@@ -5,7 +5,7 @@ constant Publishing = LlvmAccess("%v, %p atomic release {alignment = 8 : i64}", 
 constant Scoped = LlvmAccess("%p {alias_scopes = [#llvm.alias_scope<id = distinct[1]<>, domain = #d>], noalias_scopes = [#x]}", LlvmType("f64"))
 constant volatilePrefix = "volatile "
 constant atomicText = " atomic "
-constant aligning = ", align "
+constant Aligning = ", align "
 constant alignmentText = " {alignment = "
 constant scopesText = " {alias_scopes = [#llvm.alias_scope<id = distinct["
 constant Read = "1"
@@ -27,8 +27,8 @@ Suffix Text
 	Scoped.Suffix is ", align 8, !alias.scope !1, !noalias !4"
 	LlvmAccess("%p {nontemporal}", Plain.type).Suffix is Error
 	if head.IndexOf(" {") < 0 and head.IndexOf(atomicText) < 0
-		return aligning + type.Alignment
-	Ordering + aligning + Aligned + Scopes
+		return Aligning + type.Alignment
+	Ordering + Aligning + Aligned + Scopes
 Ordering Text
 	Plain.Ordering is "" and Publishing.Ordering is " release"
 	start = head.IndexOf(atomicText)

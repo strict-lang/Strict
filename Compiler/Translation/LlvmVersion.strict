@@ -5,13 +5,17 @@ constant calling = ("func.call @f(%a) : (i1) -> ", "func.call_indirect %f(%a) : 
 constant typed = loading + reading + calling
 constant types = ("i1", "i8", "i16", "i32", "i64", "f16", "f32", "f64", "!llvm.ptr", "vector<8xf64>", "!llvm.array<3 x i8>")
 constant storing = ("llvm.store %a, %p : i64, !llvm.ptr", "llvm.cmpxchg %p, %a, %b acq_rel acquire : !llvm.ptr, i64")
-constant making = ("llvm.alloca %n x f64 : (i64) -> !llvm.ptr", "llvm.extractvalue %c[1] : !llvm.struct<(i64, i1)>")
+constant making = ("llvm.alloca %n x f64 : (i64) -> !llvm.ptr", "llvm.extractvalue %c[1] : !llvm.struct<(i64, i1)>", "llvm.atomicrmw add %p, %a acq_rel : !llvm.ptr, i64")
 constant other = ("llvm.intr.fabs(%a) : (f64) -> f64", "arith.floordivsi %a, %b : i64", "cf.switch %k : i64, [default: ^d, 1: ^b]")
-constant Fixed = LlvmVersion(storing + making + other)
+constant invoking = ("llvm.call %f(%a) : !llvm.ptr, (f64) -> i32", "llvm.call @f(%a) vararg(!llvm.func<i32 (ptr, ...)>) : (f64) -> i32")
+constant several = ("  func.func @F() -> (i64, f64) {", "    %a:2 = func.call @F() : () -> (i64, f64)", "    return %a#0, %a#1 : i64, f64", "  }")
+constant Fixed = LlvmVersion(storing + making + other + invoking)
 constant Loading = LlvmVersion("llvm.load %p : !llvm.ptr -> f64")
 Stamp Text
+	LlvmVersion.Fixed.Every.Stamp.StartsWith(" translated ")
 	Loading.Stamp is not LlvmVersion("llvm.load %p : !llvm.ptr -> f32").Stamp
-	translated = Text.Combine(Lines, "\n") + LlvmFunction.Sample.Translated + LlvmModule.Sample.Translate(LlvmModule.Going)
+	functions = LlvmFunction.Sample.Translated + LlvmFunction(several).Translated
+	translated = Text.Combine(Lines, "\n") + functions + LlvmModule.Sample.Translate(LlvmModule.Going)
 	" translated " + translated.Length + ":" + HashCode(translated).number
 Lines Texts
 	Loading.Lines.First is "  %t = load double, ptr %p, align 8"

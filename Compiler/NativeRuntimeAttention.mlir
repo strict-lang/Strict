@@ -9,13 +9,7 @@
     %c1 = llvm.mlir.constant(1 : i32) : i32
     %c2 = llvm.mlir.constant(2 : i32) : i32
     %c3 = llvm.mlir.constant(3 : i32) : i32
-    cf.switch %bits : i64, [
-      default: ^doubles,
-      32: ^singles,
-      16: ^halves,
-      17: ^brains,
-      7: ^bytes
-    ]
+    cf.switch %bits : i64, [default: ^doubles, 32: ^singles, 16: ^halves, 17: ^brains, 7: ^bytes]
   ^brains:
     %brainSlot = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, bf16
     %brains = llvm.load %brainSlot invariant {alignment = 8 : i64} : !llvm.ptr -> vector<4xbf16>
@@ -81,14 +75,7 @@
   // last position and after size, the bits of 32 bit floats or (bits 17) the bfloat16 pairs as loaded: converting them
   // here would wait for the loads before the block computes the current tile
   func.func private @strict_device_attention_fetch(%data: !llvm.ptr, %bits: i64, %first: i32, %positions: i32, %stride: i32, %base: i32, %size: i32, %thread: i32) -> vector<16xi32> attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
-    cf.switch %bits : i64, [
-      default: ^doubles,
-      32: ^singles,
-      16: ^halves,
-      17: ^brains,
-      8: ^eights,
-      7: ^bytes
-    ]
+    cf.switch %bits : i64, [default: ^doubles, 32: ^singles, 16: ^halves, 17: ^brains, 8: ^eights, 7: ^bytes]
   ^eights:
     %eights = func.call @strict_device_attention_fetch_eights(%data, %first, %positions, %stride, %base, %thread) : (!llvm.ptr, i32, i32, i32, i32, i32) -> vector<16xi32>
     return %eights : vector<16xi32>
@@ -714,11 +701,7 @@
   func.func private @strict_device_attention_queries(%queries: !llvm.ptr, %bits: i64, %first: i64, %second: i64, %size: i32, %quad: i32, %scale: f32, %brain: i1) -> vector<32xi32> attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
     %singles = arith.constant 32 : i64
     %brainBits = arith.constant 17 : i64
-    cf.switch %bits : i64, [
-      default: ^double,
-      32: ^single,
-      17: ^brain
-    ]
+    cf.switch %bits : i64, [default: ^double, 32: ^single, 17: ^brain]
   ^single:
     %singlePairs = func.call @strict_device_attention_query(%queries, %singles, %first, %second, %size, %quad, %scale, %brain) : (!llvm.ptr, i64, i64, i64, i32, i32, f32, i1) -> vector<32xi32>
     return %singlePairs : vector<32xi32>
@@ -768,11 +751,7 @@
   }
   // two numbers from at times scale as a 16 bit pair
   func.func private @strict_device_attention_two(%data: !llvm.ptr, %bits: i64, %at: i64, %scale: f32, %brain: i1) -> i32 attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
-    cf.switch %bits : i64, [
-      default: ^double,
-      32: ^single,
-      17: ^brain
-    ]
+    cf.switch %bits : i64, [default: ^double, 32: ^single, 17: ^brain]
   ^single:
     %singleSlot = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f32
     %singleFirst = llvm.load %singleSlot invariant : !llvm.ptr -> f32
@@ -903,11 +882,7 @@
     %known = arith.andi %isWhole, %sameBits : i1
     cf.cond_br %known, ^knownBits, ^anyPrompt
   ^knownBits:
-    cf.switch %keyBits : i64, [
-      default: ^anyPrompt,
-      32: ^knownPrompt,
-      17: ^brainPrompt
-    ]
+    cf.switch %keyBits : i64, [default: ^anyPrompt, 32: ^knownPrompt, 17: ^brainPrompt]
   ^knownPrompt:
     func.call @strict_device_attention_prompt(%result, %queries, %queryBits, %keys, %singleBits, %values, %singleBits, %heads, %groups, %c128, %sequences, %tokens, %positions, %causal, %wide, %valueStart, %valueStep, %halves) : (!llvm.ptr, !llvm.ptr, i64, !llvm.ptr, i64, !llvm.ptr, i64, i32, i32, i32, i32, i32, i32, i1, i64, i32, i32, i1) -> ()
     return
@@ -1855,11 +1830,7 @@
     %empty = llvm.mlir.undef : vector<2xf32>
     %withValue = llvm.insertelement %value, %empty[%c0 : i32] : vector<2xf32>
     %pair = llvm.insertelement %valueNext, %withValue[%c1 : i32] : vector<2xf32>
-    cf.switch %wide : i64, [
-      default: ^single,
-      64: ^double,
-      17: ^brain
-    ]
+    cf.switch %wide : i64, [default: ^single, 64: ^double, 17: ^brain]
   ^brain:
     %brainPair = arith.truncf %pair : vector<2xf32> to vector<2xbf16>
     %brainSlot = llvm.getelementptr %result[%at] : (!llvm.ptr, i64) -> !llvm.ptr, bf16
@@ -1879,13 +1850,7 @@
   }
   // one number at at of a list of doubles, 32 or 16 bit floats, bfloat16 or 8 bit floats (bits 7) as a 32 bit float
   func.func private @strict_device_attention_number(%data: !llvm.ptr, %bits: i64, %at: i64) -> f32 attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
-    cf.switch %bits : i64, [
-      default: ^double,
-      32: ^single,
-      16: ^half,
-      17: ^brain,
-      7: ^byte
-    ]
+    cf.switch %bits : i64, [default: ^double, 32: ^single, 16: ^half, 17: ^brain, 7: ^byte]
   ^double:
     %doubleSlot = llvm.getelementptr %data[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %double = llvm.load %doubleSlot invariant : !llvm.ptr -> f64
@@ -1916,13 +1881,7 @@
     %c0 = llvm.mlir.constant(0 : i32) : i32
     %c1 = llvm.mlir.constant(1 : i32) : i32
     %at64 = arith.extui %at : i32 to i64
-    cf.switch %bits : i64, [
-      default: ^double,
-      32: ^single,
-      16: ^half,
-      17: ^brain,
-      7: ^byte
-    ]
+    cf.switch %bits : i64, [default: ^double, 32: ^single, 16: ^half, 17: ^brain, 7: ^byte]
   ^double:
     %doubleSlot = llvm.getelementptr %data[%at64] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %doubles = llvm.load %doubleSlot invariant {alignment = 16 : i64} : !llvm.ptr -> vector<2xf64>
@@ -1972,11 +1931,7 @@
     %same = arith.cmpi eq, %keyBits, %valueBits : i64
     cf.cond_br %same, ^known, ^mixed
   ^known:
-    cf.switch %keyBits : i64, [
-      default: ^mixed,
-      32: ^single,
-      7: ^byte
-    ]
+    cf.switch %keyBits : i64, [default: ^mixed, 32: ^single, 7: ^byte]
   ^single:
     %singleKeys, %singleValues = func.call @strict_device_attention_loaded(%keys, %singles, %values, %singles, %first, %positionLast, %stride, %base, %size, %row, %quad, %viewOffset, %viewStride) : (!llvm.ptr, i64, !llvm.ptr, i64, i32, i32, i32, i32, i32, i32, i32, i32, i32) -> (vector<16xi32>, vector<16xi32>)
     return %singleKeys, %singleValues : vector<16xi32>, vector<16xi32>

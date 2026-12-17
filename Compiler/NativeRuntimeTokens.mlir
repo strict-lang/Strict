@@ -19,12 +19,7 @@
     %five = arith.constant 5 : i64
     %eight = arith.constant 8 : i64
     %zeros = arith.constant dense<0.0> : vector<4xf32>
-    cf.switch %rowBits : i64, [
-      default: ^bytes(%lane, %zeros : i64, vector<4xf32>),
-      3: ^three(%lane, %zeros : i64, vector<4xf32>),
-      4: ^four(%lane, %zeros : i64, vector<4xf32>),
-      6: ^six(%lane, %zeros : i64, vector<4xf32>)
-    ]
+    cf.switch %rowBits : i64, [default: ^bytes(%lane, %zeros : i64, vector<4xf32>), 3: ^three(%lane, %zeros : i64, vector<4xf32>), 4: ^four(%lane, %zeros : i64, vector<4xf32>), 6: ^six(%lane, %zeros : i64, vector<4xf32>)]
   ^three(%threeUnit: i64, %threeSums: vector<4xf32>):
     %unitShift = arith.constant 6 : i64
     %threeUnits = arith.shrui %count, %unitShift : i64
@@ -1537,12 +1532,7 @@
   ^blockBody:
     %column = arith.shli %index, %eight : i64
     %column32 = arith.trunci %column : i64 to i32
-    cf.switch %rowBits : i64, [
-      default: ^eightBlock,
-      3: ^threeBlock,
-      4: ^fourBlock,
-      6: ^sixBlock
-    ]
+    cf.switch %rowBits : i64, [default: ^eightBlock, 3: ^threeBlock, 4: ^fourBlock, 6: ^sixBlock]
   ^threeBlock:
     %threeBlockBytes = arith.constant 56 : i64
     %threeOffset = arith.muli %index, %threeBlockBytes : i64
@@ -2201,11 +2191,7 @@
   // the scale and minimum of each 32 numbers of the 128 rows from the Q4_K headers in the tile, after it is staged (the
   // token sums are added up when the tokens are put, the scales of 3 bit rows when their rows are)
   func.func private @strict_device_tile_prepare(%thread: i32, %rowBits: i64) attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = ["alwaysinline"]} {
-    cf.switch %rowBits : i64, [
-      default: ^six,
-      3: ^done,
-      4: ^four
-    ]
+    cf.switch %rowBits : i64, [default: ^six, 3: ^done, 4: ^four]
   ^six:
     func.call @strict_device_tile_six_scales(%thread) : (i32) -> ()
     return
@@ -2742,12 +2728,7 @@
     %base = func.call @strict_device_token_base(%bases, %basesCount, %basesBits, %tokenFirst) : (!llvm.ptr, i64, i64, i64) -> i64
     %basedFirst = arith.addi %rowFirst, %base : i64
     %firstData, %rowBits, %firstTotal = func.call @strict_device_row(%rowsData, %basedFirst) : (!llvm.ptr, i64) -> (!llvm.ptr, i64, i64)
-    cf.switch %rowBits : i64, [
-      default: ^anyBits,
-      4: ^fourBits,
-      6: ^sixBits,
-      3: ^threeBits
-    ]
+    cf.switch %rowBits : i64, [default: ^anyBits, 4: ^fourBits, 6: ^sixBits, 3: ^threeBits]
   ^fourBits:
     %fourRowBits = arith.constant 4 : i64
     func.call @strict_device_tiles_staged(%result, %wide, %rowsData, %columns, %input, %inputScales, %width, %rows, %biases, %biasesCount, %biasesBits, %rowFirst, %rowLast, %tokenFirst, %tokenLast, %firstBlock, %blocks, %split, %splits, %tile, %thread, %warpRow, %warpToken, %laneRow, %quad, %firstData, %fourRowBits) : (!llvm.ptr, i1, !llvm.ptr, i64, !llvm.ptr, !llvm.ptr, i64, i64, !llvm.ptr, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i64, i32, i32, i32, i32, i32, !llvm.ptr, i64) -> ()

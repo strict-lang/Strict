@@ -587,7 +587,7 @@
     %below = llvm.sub %base, %address : i64
     %window = llvm.mlir.constant(1073741824 : i64) : i64
     %isStack = llvm.icmp "ult" %below, %window : i64
-    llvm.cond_br %isStack, ^report, ^crash
+    cf.cond_br %isStack, ^report, ^crash
   ^report:
     %null = llvm.mlir.zero : !llvm.ptr
     %flushed = llvm.call @fflush(%null) : (!llvm.ptr) -> i32
@@ -1415,7 +1415,7 @@
     %one = llvm.mlir.constant(1 : i64) : i64
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %sleeping = llvm.atomicrmw add %sleepersSlot, %one seq_cst : !llvm.ptr, i64
-    llvm.br ^check
+    cf.br ^check
   ^check:
     %current = llvm.load %jobSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %same = llvm.icmp "eq" %current, %seen : i64
@@ -1427,10 +1427,10 @@
     %same1 = llvm.icmp "eq" %current1, %seen1 : i64
     %still = llvm.and %same, %isQuiet : i1
     %isSleeping = llvm.and %still, %same1 : i1
-    llvm.cond_br %isSleeping, ^sleep, ^leave
+    cf.cond_br %isSleeping, ^sleep, ^leave
   ^sleep:
     %waited = llvm.call @pthread_cond_wait(%signal, %lock) : (!llvm.ptr, !llvm.ptr) -> i32
-    llvm.br ^check
+    cf.br ^check
   ^leave:
     %awake = llvm.atomicrmw sub %sleepersSlot, %one seq_cst : !llvm.ptr, i64
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
@@ -1454,22 +1454,22 @@
     %anyone = llvm.icmp "ne" %sleepers, %zero : i64
     %needed = llvm.icmp "sgt" %helpers, %zero : i64
     %waking = llvm.and %anyone, %needed : i1
-    llvm.cond_br %waking, ^wake, ^leave
+    cf.cond_br %waking, ^wake, ^leave
   ^wake:
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
     %everyone = llvm.icmp "sge" %helpers, %sleepers : i64
-    llvm.cond_br %everyone, ^all, ^some(%zero : i64)
+    cf.cond_br %everyone, ^all, ^some(%zero : i64)
   ^all:
     %broadcasted = llvm.call @pthread_cond_broadcast(%signal) : (!llvm.ptr) -> i32
     llvm.return
   ^some(%woken: i64):
     %more = llvm.icmp "slt" %woken, %helpers : i64
-    llvm.cond_br %more, ^single, ^leave
+    cf.cond_br %more, ^single, ^leave
   ^single:
     %signaled = llvm.call @pthread_cond_signal(%signal) : (!llvm.ptr) -> i32
     %next = llvm.add %woken, %one : i64
-    llvm.br ^some(%next : i64)
+    cf.br ^some(%next : i64)
   ^leave:
     llvm.return
   }
@@ -1484,14 +1484,14 @@
     %one = llvm.mlir.constant(1 : i64) : i64
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     llvm.store %one, %awaitingSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
-    llvm.br ^check
+    cf.br ^check
   ^check:
     %done = llvm.load %doneSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %finished = llvm.icmp "sge" %done, %count : i64
-    llvm.cond_br %finished, ^leave, ^sleep
+    cf.cond_br %finished, ^leave, ^sleep
   ^sleep:
     %waited = llvm.call @pthread_cond_wait(%signal, %lock) : (!llvm.ptr, !llvm.ptr) -> i32
-    llvm.br ^check
+    cf.br ^check
   ^leave:
     llvm.store %zero, %awaitingSlot atomic seq_cst {alignment = 8 : i64} : i64, !llvm.ptr
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
@@ -1504,7 +1504,7 @@
     %zero = llvm.mlir.constant(0 : i64) : i64
     %awaiting = llvm.load %awaitingSlot atomic seq_cst {alignment = 8 : i64} : !llvm.ptr -> i64
     %asleep = llvm.icmp "ne" %awaiting, %zero : i64
-    llvm.cond_br %asleep, ^wake, ^leave
+    cf.cond_br %asleep, ^wake, ^leave
   ^wake:
     %locked = llvm.call @pthread_mutex_lock(%lock) : (!llvm.ptr) -> i32
     %unlocked = llvm.call @pthread_mutex_unlock(%lock) : (!llvm.ptr) -> i32
@@ -1619,7 +1619,7 @@
     %limitSlot = llvm.getelementptr %state[2] : (!llvm.ptr) -> !llvm.ptr, i64
     %limit = llvm.load %limitSlot : !llvm.ptr -> i64
     %isFull = llvm.icmp "sge" %count, %limit : i64
-    llvm.cond_br %isFull, ^full, ^frame
+    cf.cond_br %isFull, ^full, ^frame
   ^full:
     llvm.return %ended : i32
   ^frame:

@@ -14,10 +14,9 @@ constant f64 = ") -> f64"
 constant closeColonOpen = ") : ("
 constant twl = "twl"
 constant llvmPtr = " : !llvm.ptr"
-constant twa = "twa"
+constant relativeLine = 100000000
+constant unknownLine = 200000000
 constant arithConstant = " = arith.constant "
-constant twb = "twb"
-constant twr = "twr"
 constant number0F64 = ".0 : f64"
 Temp(suffix Text) Text
 	Sample.Temp("p") is "%t3p"
@@ -76,17 +75,13 @@ Trace(operand Text, result Text, helper Text) Texts
 	valued = Valued(function)
 	operands = operand + ", " + Temp("tw") + ", " + Temp(twl) + valued.Operands
 	call = IrText.Indent + result + funcCall + valued.Helper(helper) + "(" + operands + ")"
-	(List(Text) + address) + Line(line) + (call + " : (f64, !llvm.ptr, i64" + valued.Types + f64)
-Line(line Number) Texts
-	Sample.Line(0) is ("    %t3twl = arith.constant 0 : i64")
-	Sample.Line(9).Last is "    %t3twl = arith.addi %t3twb, %t3twr : i64"
-	Sample.Line(9).First is "    %t3twa = llvm.mlir.addressof @l" + Sample.function.Symbol + llvmPtr
-	if line is 0
-		return List(Text) + (IrText.Indent + Temp(twl) + " = arith.constant 0 : i64")
-	base = IrText.Indent + Temp(twa) + " = llvm.mlir.addressof @l" + function.Symbol + llvmPtr
-	loaded = IrText.Indent + Temp(twb) + " = llvm.load " + Temp(twa) + " : !llvm.ptr -> i64"
-	relative = IrText.Indent + Temp(twr) + arithConstant + (line - function.FirstLine) + IrText.OfI64
-	(base, loaded, relative, IrText.Indent + Temp(twl) + " = arith.addi " + Temp(twb) + ", " + Temp(twr) + IrText.OfI64)
+	(address, Line(line), call + " : (f64, !llvm.ptr, i64" + valued.Types + f64)
+Line(line Number) Text
+	Sample.Line(0) is "    %t3twl = arith.constant 200000000 : i64"
+	Sample.Line(9) is "    %t3twl = arith.constant 100000009 : i64"
+	Memory(EmitFunction(Calls.Shapes, method = Globals.Lined), 0).Line(7) is "    %t0twl = arith.constant 100000002 : i64"
+	shown = line is 0 then unknownLine else relativeLine + line - function.FirstLine
+	IrText.Indent + Temp(twl) + arithConstant + shown + IrText.OfI64
 Member(path Text) Numbers
 	Pairing.Member("pair.rest") is (1, 2)
 	dot = path.IndexOf(".")
