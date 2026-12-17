@@ -9,8 +9,10 @@ constant Based = TypeChoice(("Loaded Number", "\tLibrary.Load"), List(Text) + ".
 constant Libraries = ("./Learning/Library.strict", "./Library.strict")
 constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
 constant qualifiedKata = TypeChoice(("has kata Ben/Asking/Kata", "Loaded"))
+constant catalogs = ("../DeltaEngine/Content/Catalog.strict", "../Strict/Examples/Worlds/Catalog.strict")
 constant worldScenes = ("Examples/Worlds/Arena/Scene.strict", "Examples/Worlds/Starfall/Scene.strict")
 constant strictExtension = ".strict"
+constant parent = "../"
 Chosen(files Texts, source Text) Texts
 	Plain.Chosen(Project, "./LogoApp/Game.strict") is ("./LogoApp/Scene.strict", "./WebWars/Unit.strict")
 	Qualified.Chosen(Project, "./Content/Catalog.strict") is ("./WebWars/Scene.strict", "./WebWars/Unit.strict")
@@ -54,6 +56,7 @@ Best(candidates Texts, source Text, packed = List(Text), isPacked = false) Text
 	Plain.Best(Scenes, "./Content/Catalog.strict") is ""
 	Both.Best(Scenes, "./Content/Catalog.strict") is ""
 	Plain.Best(List(Text), "./Content/Catalog.strict") is ""
+	Plain.Best(catalogs, "../DeltaEngine/Games/RocketCommander/RocketCommander.strict") is catalogs.First
 	if candidates.Length <= 1
 		return candidates.Length is 1 then candidates.First else ""
 	short = Path(candidates.First.Replace("\\", "/")).FileName.RemoveExtension.text
@@ -64,7 +67,7 @@ Best(candidates Texts, source Text, packed = List(Text), isPacked = false) Text
 	qualified = Qualifying(candidates, known, true)
 	if candidates.Length is 1 or qualified.Length > 0
 		return candidates.Length is 1 then candidates.First else (qualified.Length is 1 then qualified.First else "")
-	local = IsSibling(source) then List(Text) else Own(candidates)
+	local = Own(candidates, source)
 	local.Length is 1 then local.First else Root(local.Length > 1 then local else candidates)
 InFolder(candidates Texts, folder Text, isOutside Boolean) Texts
 	Plain.InFolder(Scenes, "./LogoApp", false) is List(Text) + "./LogoApp/Scene.strict"
@@ -77,10 +80,16 @@ IsSibling(path Text) Boolean
 	Plain.IsSibling("C:/Strict/Trial.strict")
 	slashed = path.Replace("\\", "/")
 	slashed.StartsWith("../") or slashed.StartsWith("./..") or slashed.IndexOf(":") is 1 or slashed.StartsWith("/")
-Own(candidates Texts) Texts
+Own(candidates Texts, source = "") Texts
 	Plain.Own(Siblings) is List(Text) + "./Core/Kata.strict"
+	Plain.Own(Siblings + "../Other/Kata.strict", "../Ben/Solving/Probe.strict") is List(Text) + "../Ben/Asking/Kata.strict"
+	Plain.Own(Siblings, "C:/Other/Probe.strict").Length is 0
+	parts = source.Replace("\\", "/").Replace("./" + parent, parent).Split("/")
+	repo = parts.Length > 2 and parts(0) is ".." then parent + parts(1) + "/" else ""
+	if repo is "" and IsSibling(source)
+		return List(Text)
 	for candidates
-		if IsSibling(value) is false
+		if repo is "" and IsSibling(value) is false or repo is not "" and value.Replace("\\", "/").StartsWith(repo)
 			value
 Root(candidates Texts) Text
 	Based.Root(Libraries) is "./Library.strict"
