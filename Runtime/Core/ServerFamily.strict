@@ -18,13 +18,20 @@ IsDirectBuild(arguments Texts) Boolean
 	ServerFamily.IsDirectBuild(("build", "full"))
 	ServerFamily.IsDirectBuild(("build", "a.strict", "full"))
 	ServerFamily.IsDirectBuild(("build", "a.strict")) is false
-	ServerFamily.IsDirectBuild(("test", strict)) is false
+	ServerFamily.IsDirectBuild(("test", "Compiler", "native"))
 	if arguments.Length is 0 or arguments(0) is not "build"
-		return false
+		return IsNativeFolder(arguments)
 	if "full" is in arguments
 		return true
 	target = arguments.Length > 1 then arguments(1).Replace("\\", "/").Lower else ""
 	target is in (strict, "strict.strict") or target.EndsWith("/strict.strict") or target.EndsWith("/strict")
+IsNativeFolder(arguments Texts) Boolean
+	ServerFamily.IsNativeFolder(("test", "Compiler", "native"))
+	ServerFamily.IsNativeFolder(("test", "A.strict", "native")) is false
+	ServerFamily.IsNativeFolder(List(Text) + "native") is false
+	if arguments.Length < 3 or arguments(0) is not "test"
+		return false
+	"native" is in arguments and arguments(1).EndsWith(".strict") is false
 LimitPool slow
 	ServerFamily("").LimitPool is not Error and Process.Variable(strictServeThreads) is ""
 	if Process.Variable(Resident.Settings(1)) is ""

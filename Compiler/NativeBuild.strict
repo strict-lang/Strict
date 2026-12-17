@@ -156,7 +156,7 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number
 	executable = tools.Executable(base)
-	result = ToolRunner(executable).Clean(Process.RunTool(executable, "", CommandLimit.Tool))
+	result = TestParts(executable, CommandLimit.Tool).Execute(isCounting then 1 else module.entries)
 	logger.Log(result.Output.Trim)
 	if ToolRunner.IsCrash(result.exitCode) is false
 		logger.Log(TestCounts(result.Output, result.exitCode, module.types).Judge(result.error, CommandLimit.Tool, path))

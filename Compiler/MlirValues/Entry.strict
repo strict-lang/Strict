@@ -17,6 +17,12 @@ constant Mixed = Entry(
 		)
 	)
 )
+constant partParameters = (
+	MemberEntry("part", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 0)), false),
+	MemberEntry("parts", "Strict/Number", List(InstructionEntry) + InstructionEntry.Set(List(Text), (1, 1)), false)
+)
+constant runner = EmitFunction(Testing, method = MethodEntry(Testing.method, parameters = List(MemberEntry)))
+constant Parted = Entry(runner, List(EmitFunction) + runner)
 constant Both = Entry(Counted.entry, List(EmitFunction) + Counted.entry)
 constant Framed = Entry(EmitFunction(List(TypeEntry), EmitFunction.Shape, MethodEntry("Run", List(MemberEntry) + Frames, "Strict/Number", List(InstructionEntry) + InstructionEntry.Return(0))))
 constant Testing = EmitFunction(Framed.entry, method = MethodEntry(Framed.entry.method, Name = TestCodegen.Runner))
@@ -33,6 +39,8 @@ constant poisoning = "    func.call @strict_gc_poison_on() : () -> ()"
 constant Linked = " attributes {llvm.linkage = #llvm.linkage<internal>} {"
 constant Unoptimized = " attributes {llvm.linkage = #llvm.linkage<internal>, llvm.passthrough = [\"optnone\", \"noinline\"]} {"
 constant arg = "%arg"
+constant equals = " = "
+constant assigned = " = arith.constant "
 constant argText = "    %arg"
 constant ofI32 = " : i32"
 constant texts = "Texts"
@@ -50,11 +58,30 @@ Main Texts
 	Starting.Main.Index("    %started = func.call @Shape_$Start_0(%fresh) : (f64) -> f64") > 0
 	Both.Main.Index("    %total1 = func.call @strict_failures(%result, %result1) : (f64, f64) -> f64") > 0
 	"  ^usage:" is in Mixed.Main
+	Parted.Main.Index("    %result1 = scf.if %chosen1 -> (f64) {") > 40
 	constant self = "    %self = llvm.load %selfslot : !llvm.ptr -> f64"
-	prepared = Header + Instance(entry, "") + Arguments + Rejected
 	printed = entry.IsCounted then List(Text) + EmitLines.Print else List(Text)
-	called = prepared + (self, EntryCall) + Others + Code
+	first = Instance(entry, "") + Arguments + Rejected + (self, EntryCall)
+	called = Header + (IsParted then Part + Choose(first, "", 0) else first) + Others + Code
 	called + Finished + unhandled + Exit + printed + ("    return %exit : i32", "  }")
+IsParted Boolean
+	Parted.IsParted and Both.IsParted is false and Entry(Testing).IsParted is false
+	entry.method.Name is TestCodegen.Runner and others.Length > 0
+Part Texts
+	Parted.Part.Last is "    %parts = arith.fptosi %arg1 : f64 to i64" and Parted.Part.Length is 20
+	given = Entry(EmitFunction(entry, method = MethodEntry(entry.method, parameters = partParameters))).Arguments
+	given + ("    %part = arith.fptosi %arg0 : f64 to i64", "    %parts = arith.fptosi %arg1 : f64 to i64")
+Choose(lines Texts, suffix Text, number Number) Texts
+	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(3) is "    %result1 = scf.if %chosen1 -> (f64) {"
+	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(4) is "    %ran1 = 1"
+	Parted.Choose(List(Text) + "    %result = 1", "", 0).First is "    %turn = arith.constant 0 : i64"
+	turn = "    %turn" + suffix + assigned + number + " : i64"
+	owner = "    %owner" + suffix + " = arith.remsi %turn" + suffix + ", %parts : i64"
+	chosen = "    %chosen" + suffix + " = arith.cmpi eq, %owner" + suffix + ", %part : i64"
+	opened = IrText.Indent + result + suffix + " = scf.if %chosen" + suffix + " -> (f64) {"
+	ran = lines.Slice(0, lines.Length - 1) + lines.Last.Replace(result + suffix + equals, "%ran" + suffix + equals)
+	yielded = "    scf.yield %ran" + suffix + " : f64"
+	(turn, owner, chosen, opened) + ran + (yielded, "    } else {", "    scf.yield %zero : f64", "    }")
 Rejected Texts
 	Counted.Rejected.Length is 0
 	Mixed.Rejected(1) is "    %argfailed0 = func.call @strict_unhandled(%arg0) : (f64) -> i1"
@@ -142,7 +169,7 @@ Argument(kind Text, index Number, name Text) Texts
 		return List(Text) + AllArguments(kind, name)
 	parser = kind is "Number" then "strict_text_number" else (kind is "Boolean" then "strict_text_boolean" else "")
 	read = parser is "" then name else name + "text"
-	position = "    %argindex" + index + " = arith.constant " + (index + 1) + ofI32
+	position = "    %argindex" + index + assigned + (index + 1) + ofI32
 	constant signature = ") : (i32, !llvm.ptr, i32) -> f64"
 	argument = IrText.Indent + read + " = func.call @strict_argument(%argc, %argv, %argindex" + index + signature
 	parsed = IrText.Indent + name + funcCall + parser + "(" + read + f64F64
@@ -168,7 +195,8 @@ Other(function EmitFunction, number Number) Texts
 	sum = "    %total" + number + " = func.call @strict_failures" + operands
 	loaded = IrText.Indent + self + " = llvm.load " + slot + " : !llvm.ptr -> f64"
 	allocated = IrText.Indent + slot + llvmAllocaOneX
-	List(Text) + allocated + Instance(function, number to Text) + (loaded, call, sum)
+	called = List(Text) + allocated + Instance(function, number to Text) + (loaded, call)
+	(IsParted then Choose(called, number to Text, number) else called) + sum
 Instance(function EmitFunction, suffix Text) Texts
 	Counted.Instance(Counted.entry, "").Last is "    llvm.store %t0of, %selfslot : f64, !llvm.ptr"
 	Starting.Instance(Starting.entry, "").Last is "    llvm.store %started, %selfslot : f64, !llvm.ptr"

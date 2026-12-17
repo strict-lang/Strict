@@ -1,0 +1,56 @@
+has executable Text
+has limit = 1800
+constant Echo = TestParts(ToolRunner.Echo.name)
+constant TimedOut = "timed out"
+constant failing = ProcessResult(2, "a", "x")
+constant passing = ProcessResult(0, "b", "")
+constant stopped = ProcessResult(Process.TimedOutExitCode, "c", TimedOut)
+Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
+	Echo.Execute(1, 1) is ToolRunner.Echo.Clean(Process.RunTool(Echo.executable, ""))
+	count = Count(types, cores)
+	count is 1 then Alone("") else Join(Parts(count))
+Count(types Number, cores Number) Number
+	Echo.Count(400, 96) is 8 and Echo.Count(400, 12) is 6 and Echo.Count(400, 1) is 1
+	Echo.Count(3, 96) is 3 and Echo.Count(1, 96) is 1
+	(cores / 2).Floor.Clamp(1, 8).Minimum(types)
+Arguments(count Number) Texts
+	Echo.Arguments(2) is ("0 2", "1 2")
+	for count
+		value + " " + count
+Parts(count Number) List(ProcessResult) slow
+	Echo.Parts(2).Length is 2
+	arguments = Arguments(count)
+	for Process.RunToolBatch(executable, arguments, ToolOptions(limit, limit = count))
+		IsRepeated(value) then Alone(arguments(index)) else ToolRunner(executable).Clean(value)
+IsRepeated(result ProcessResult) Boolean
+	Echo.IsRepeated(failing) and Echo.IsRepeated(passing) is false and Echo.IsRepeated(stopped) is false
+	result.HasFailed and IsStopped(result) is false
+Alone(arguments Text) ProcessResult slow
+	TestParts("noSuchStrictTool").Alone("").HasFailed
+	ToolRunner(executable).Clean(Process.RunTool(executable, arguments, limit))
+Join(results List(ProcessResult)) ProcessResult
+	Echo.Join((failing, passing, failing)) is ProcessResult(4, "a\nb\na", "x\nx")
+	Echo.Join((failing, stopped, passing)) is ProcessResult(Process.TimedOutExitCode, "a\nc\nb", TimedOut)
+	Echo.Join((failing, ProcessResult(-1073741819, "d", "y"))) is ProcessResult(-1073741819, "a\nd", "y")
+	Echo.Join((ProcessResult(122, "a", ""), failing)) is ProcessResult(Process.TimedOutExitCode, "a\na", "x")
+	mutable output = List(Mutable(Text))
+	mutable errors = List(Text)
+	mutable code = 0
+	for results
+		output.Add(value.Output.Trim)
+		errors = errors + value.error.Trim
+		code = code + value.exitCode
+	ended = Pick(results)
+	text = Text.Combine(output, "\n")
+	summed = ProcessResult(code, text, Text.Combine(errors - "", "\n"))
+	ended.HasFailed then ProcessResult(ended, Output = text) else summed
+Pick(results List(ProcessResult)) ProcessResult
+	Echo.Pick((failing, stopped, passing)) is stopped and Echo.Pick((failing, passing)).HasSucceeded
+	Echo.Pick(List(ProcessResult) + ProcessResult(139, "", "")).exitCode is 139
+	for results
+		if IsStopped(value) or ToolRunner.IsCrash(value.exitCode)
+			return value
+	passing
+IsStopped(result ProcessResult) Boolean
+	Echo.IsStopped(stopped) and Echo.IsStopped(ProcessResult(Process.TimedOutExitCode, "", "")) is false
+	result.exitCode is Process.TimedOutExitCode and result.error.Trim is TimedOut

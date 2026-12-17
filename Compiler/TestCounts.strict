@@ -7,7 +7,6 @@ constant runners = List(TypeEntry) + TypeEntry("A", List(MemberEntry), List(Meth
 constant Late = TestCounts("Test passed: a\nTest failed: b\n" + Line + " (300 ms)", 2, runners)
 constant Ended = TestCounts("Test failed: b\n" + Line + Stopped + "the rest", 1, runners)
 constant Nested = "Test failed: a in Run at A.strict:line 1\n1 tests failed in A.strict\nTest failed: b in B at B.strict:line 2\n1 tests failed in C"
-constant timedOut = "timed out"
 constant testTooSlow = "Test too slow: "
 Count(start Text) Number
 	Late.Count("Test passed: ") is 1 and Late.Count("Test") is 3
@@ -47,10 +46,11 @@ Summary(path Text) Text
 	failed = IsStopped then OuterFailures.Length + Count("Test error: ") + slow else exitCode
 	Execute.Summary(failed, path, true, slow, IsStopped then Started - Count("Test passed: ") - failed else 0)
 Judge(error Text, limit Number, path Text) Text
-	TestCounts("Test failed: b", 124, runners).Judge(timedOut, 1800, "Folder") is "Tests in Folder timed out after 1800 s"
-	TestCounts("Test failed: b", 124, runners).Judge("", 1800, "Folder") is "124 tests failed in Folder"
-	TestCounts("Test failed: b", 1, runners).Judge(timedOut, 1800, "Folder") is "1 tests failed in Folder"
-	isTimedOut = exitCode is Process.TimedOutExitCode and error is timedOut
+	constant failing = TestCounts("Test failed: b", 124, runners)
+	failing.Judge(TestParts.TimedOut, 1800, "Folder") is "Tests in Folder timed out after 1800 s"
+	failing.Judge("", 1800, "Folder") is "124 tests failed in Folder"
+	TestCounts("Test failed: b", 1, runners).Judge(TestParts.TimedOut, 1800, "Folder") is "1 tests failed in Folder"
+	isTimedOut = exitCode is Process.TimedOutExitCode and error is TestParts.TimedOut
 	isTimedOut then "Tests in " + path + " timed out after " + limit + " s" else Summary(path)
 OuterFailures Texts
 	TestCounts(Nested, 1, runners).OuterFailures is ("Test failed: b in B at B.strict:line 2")
