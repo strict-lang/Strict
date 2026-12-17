@@ -67,6 +67,16 @@ IsList(typeName Text) Boolean
 	ListFits(KnownTypes.Sample).IsList("Counts") and ListFits(KnownTypes.Sample).IsList("List(Count)")
 	ListFits(KnownTypes.Sample).IsList("Count") is false and ListFits(KnownTypes.Sample).IsList(TypeName.List)
 	types.IsPlural(typeName) or typeName.StartsWith(list) or typeName is TypeName.List
+IsUnmapped(argument Text, parameter Text) Boolean
+	constant mapped = "Dictionary(Text, Number)"
+	ListFits(KnownTypes.Sample).IsUnmapped("Counts", mapped) and ListFits(KnownTypes.Sample).IsUnmapped("Count", mapped)
+	ListFits(KnownTypes.Sample).IsUnmapped(TypeName.Text, mapped) and Scaling.IsUnmapped(mapped, mapped) is false
+	Scaling.IsUnmapped(TypeName.Any, mapped) is false and Scaling.IsUnmapped("", mapped) is false
+	Scaling.IsUnmapped(TypeName.Text, TypeName.Text) is false
+	isOpen = argument.StartsWith("Dictionary") or argument is in ("Error", TypeName.Any, TypeName.Generic)
+	if parameter.StartsWith("Dictionary(") is false or isOpen or parameter is in types.MembersOf(argument).types
+		return false
+	argument is in (TypeName.Boolean, TypeName.Number, TypeName.Text) or IsList(argument) or types.IsKnown(argument)
 ReplaceGeneric(instance Text, found Texts) Texts
 	Scaling.ReplaceGeneric("List(Mutable(Number))", List(Text) + TypeName.Generic) is ("Number")
 	Scaling.ReplaceGeneric("Dictionary(Text, Number)", ("Generic", "Generic")) is ("Generic", "Generic")
