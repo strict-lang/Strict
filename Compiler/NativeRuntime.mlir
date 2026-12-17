@@ -20426,11 +20426,8 @@
     %exactLimit = arith.constant 9007199254740992.0 : f64
     %isExact = arith.cmpf olt, %absolute, %exactLimit : f64
     %isWhole = arith.andi %isInteger, %isExact : i1
-    %digitLimit = arith.constant 1.0e15 : f64
-    %isShort = arith.cmpf olt, %absolute, %digitLimit : f64
-    %isDigits = arith.andi %isWhole, %isShort : i1
-    cf.cond_br %isDigits, ^whole, ^classify
-  // whole numbers below 1e15 print as their digits with %.15g too: written directly, no printf and strtod round trip
+    cf.cond_br %isWhole, ^whole, ^classify
+  // exact whole numbers are written directly as their digits, no printf and strtod round trip
   ^whole:
     %wholeValue = arith.fptosi %number : f64 to i64
     %noDigits = arith.constant 0 : i64
@@ -20468,13 +20465,10 @@
     %isLeft = arith.cmpi ne, %left, %noDigits : i64
     cf.cond_br %isLeft, ^digit(%left, %before : i64, i64), ^done
   ^classify:
-    %true = arith.constant true
-    %isFraction = arith.xori %isWhole, %true : i1
-    %isLargeFraction = arith.andi %isLarge, %isFraction : i1
     %isPositive = arith.cmpf ogt, %absolute, %zero : f64
     %isTiny = arith.cmpf ole, %absolute, %tiny : f64
     %isSmall = arith.andi %isPositive, %isTiny : i1
-    %scientific = arith.ori %isLargeFraction, %isSmall : i1
+    %scientific = arith.ori %isLarge, %isSmall : i1
     %first = arith.constant 15 : i32
     cf.cond_br %scientific, ^exponent, ^plain(%first : i32)
   ^plain(%precision: i32):
