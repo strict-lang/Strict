@@ -1,0 +1,60 @@
+has folder Text
+has home = "obj/siblings"
+constant trialRepo = "obj/output/BaselineGit"
+constant trialFile = trialRepo + "/App.strict"
+constant trialExe = "obj/output/Baselines/strict.exe"
+constant Trial = SiblingBaseline(trialRepo, "obj/output/Baselines")
+constant owner = "/owner"
+constant standing = "a\nb"
+constant IsTrialReady = Directory.Create(Trial.home) is not Error and Process.RunTool("git", "init -q " + trialRepo).exitCode is 0
+Key Text slow
+	IsTrialReady and File(trialFile).Write("Run\n\t0") is not Error
+	Trial.Key.IndexOf("branch.oid") > 0
+	constant earlier = Trial.Key
+	Trial.Key is earlier and File(trialFile).Write("Run\n\t10") is not Error and Trial.Key is not earlier
+	SiblingBaseline("obj/output/MissingRepo").Key is ""
+	status = Process.RunTool("git", "-C \"" + folder + "\" status --porcelain=v2 --branch -uall")
+	mutable key = status.Output.Replace("\n", " ")
+	for SiblingIssues(folder, List(Text)).Uncommitted
+		file = File(folder + "/" + value)
+		if file.Exists
+			key = key + file.Modified + " " + file.Length + " "
+	status.exitCode is 0 then key else ""
+Kept Text
+	SiblingBaseline("../Ben").Kept is "obj/siblings/Ben.issues"
+	home + "/" + Path(folder).FileName.text + ".issues"
+Open slow
+	IsTrialReady and File(Trial.home + owner).Write("1") is not Error and Trial.Open is not Error
+	File(Trial.home + owner).Exists is false and File(Trial.Kept).ReadText is Trial.Key
+	Directory.Create(home)
+	File(home + owner).Delete
+	File(Kept).Write(Key)
+Keep(issues Text) slow
+	IsTrialReady and Trial.Open is not Error and Trial.Keep(standing) is not Error
+	File(Trial.Kept).ReadText.EndsWith("\na\nb")
+	Trial.Open is not Error and Trial.Keep("") is not Error and File(Trial.Kept).Exists is false
+	Trial.Open is not Error and File(trialFile).Write("Run\n\t200") is not Error and Trial.Keep(standing) is not Error
+	File(Trial.Kept).Exists is false
+	opened = File(Kept).Exists then File(Kept).ReadText else ""
+	if issues is not "" and opened is not "" and opened is Key
+		File(Kept).Write(opened + "\n" + issues)
+	else
+		File(Kept).Delete
+Adopt(executable Text, isFull Boolean) slow
+	IsTrialReady and File(trialExe).Write("exe") is not Error and Trial.Open is not Error
+	Trial.Adopt(trialExe, false) is not Error and File(Trial.home + owner).Exists is false
+	Trial.Adopt(trialExe, true) is not Error and BinarySources.Recall(Trial.home + owner, trialExe) is "1"
+	File(Trial.home + owner).Write("2") is not Error and Trial.Adopt(trialExe, true) is not Error
+	File(Trial.home + owner).ReadText is "2"
+	if isFull and Directory.Exists(home) and File(home + owner).Exists is false
+		File(home + owner).Write("1\n" + File(executable).Modified)
+Known(executable Text) Texts slow
+	IsTrialReady and File(trialExe).Write("exe") is not Error
+	Trial.Open is not Error and Trial.Keep(standing) is not Error
+	Trial.Known(trialExe).Length is 0
+	Trial.Adopt(trialExe, true) is not Error and Trial.Known(trialExe) is ("a", "b")
+	Trial.Known("obj/output/Missing.exe").Length is 0
+	File(trialFile).Write("Run\n\t3000") is not Error and Trial.Known(trialExe).Length is 0
+	isOwned = File(Kept).Exists and BinarySources.Recall(home + owner, executable) is not ""
+	lines = isOwned then File(Kept).ReadLines else List(Text)
+	lines.Length > 1 and lines(0) is Key then lines.Slice(1, lines.Length - 1) else List(Text)

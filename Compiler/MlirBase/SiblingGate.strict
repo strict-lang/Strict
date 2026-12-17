@@ -1,0 +1,115 @@
+has target Text
+has previous = ""
+has shell = "cmd"
+has cores = 16
+constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer", "DeltaEngineServer")
+constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
+constant siblingSeconds = 1800
+constant Missing = SiblingGate("no.exe")
+constant Passed = ProcessResult(0, "", "")
+constant longLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
+constant twoIssues = ProcessResult(1, longLine.Output + "\n./B.strict:line 1: X", "")
+constant line = ":line "
+Refusal(prefetched = List(ProcessResult)) Text slow
+	Missing.Refusal is "" and Missing.Refusal(List(ProcessResult) + Passed) is ""
+	repos = Existing
+	if target is "no.exe" or prefetched.Length > 0 and repos.Length is 0
+		return ""
+	results = prefetched.Length > 0 then prefetched else Run(repos, target)
+	failed = NewFailures(repos, results)
+	Keep(repos, results, failed)
+	names = Names(repos, failed)
+	again = Repeat(names, results, failed)
+	last = NewFailures(names, again)
+	last.Length is 0 then "" else Told(names(last.First), again(last.First))
+Intersect(first ProcessResult, again ProcessResult) ProcessResult
+	Missing.Intersect(longLine, Passed) is Passed
+	Missing.Intersect(longLine, twoIssues) is ProcessResult(1, longLine.Output, "")
+	Missing.Intersect(longLine, ProcessResult(1, "./B.strict:line 1: X", "")) is Passed
+	Missing.Intersect(longLine, ProcessResult(139, "crash", "")) is ProcessResult(139, "crash", "")
+	issues = IssuesOf(OutputOf(again))
+	shared = issues - (issues - IssuesOf(OutputOf(first)))
+	if again.exitCode is 0 or issues.Length is 0
+		return again
+	shared.Length is 0 then ProcessResult(0, "", "") else ProcessResult(again.exitCode, Text.Combine(shared, "\n"), "")
+Told(repo Text, result ProcessResult) Text
+	Missing.Told("Ben", ProcessResult(1, "a\n", "b\n")) is "sibling check Ben: a b"
+	"sibling check " + repo + ": " + Text.Combine(OutputOf(result).Trim.Lines, " ")
+Existing Texts
+	"Missing" is not in Missing.Existing
+	for Siblings
+		if Directory.Exists(Folder(value)) and Directory.Files(Folder(value), "*.strict").Length > 0
+			value
+Folder(repo Text) Text
+	Missing.Folder("Ben") is "../Ben"
+	"../" + repo
+OutputOf(result ProcessResult) Text
+	Missing.OutputOf(ProcessResult(1, "a", "b")) is "ab"
+	result.Output + result.error
+Names(repos Texts, positions Numbers) Texts
+	Missing.Names(("A", "B", "C"), (2, 0)) is ("C", "A") and Missing.Names(("A", "B"), List(Number)).Length is 0
+	for positions
+		repos(value)
+Commands(repos Texts, runner Text) Texts
+	Missing.Commands(("Ben", "Solver"), "no.exe").Length is 2
+	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf("cd /d \"..\\Ben\"&& set STRICT_GPU=0&&") > 0
+	threads = "set STRICT_THREADS=" + cores.Clamp(1, 16) + "&& \"" + TypeSource.Absolute(runner)
+	for repos
+		"/c cd /d \"..\\" + value + "\"&& " + siblingEnv + threads + "\" check ."
+Run(repos Texts, runner Text) List(ProcessResult) slow
+	Missing.Run(List(Text), "no.exe").Length is 0
+	repos.Length is 0 then List(ProcessResult) else Process.RunTools(shell, Commands(repos, runner), siblingSeconds, repos)
+Repeat(names Texts, results List(ProcessResult), failed Numbers) List(ProcessResult) slow
+	Missing.Repeat(List(Text), List(ProcessResult), List(Number)).Length is 0
+	for failed
+		logger.Log(ToolRunner(shell).Rerunning(names(index), results(value)))
+	for Run(names, target)
+		Intersect(results(failed(index)), value)
+Open(repos Texts) slow
+	Missing.Open(List(Text)) is not Error
+	for repos
+		SiblingBaseline(Folder(value)).Open
+Keep(repos Texts, results List(ProcessResult), failed Numbers) slow
+	Missing.Keep(List(Text), List(ProcessResult), List(Number)) is not Error
+	for repos
+		isStanding = results(index).exitCode is not 0 and index is not in failed
+		SiblingBaseline(Folder(value)).Keep(isStanding then Text.Combine(IssuesOf(OutputOf(results(index))), "\n") else "")
+NewFailures(repos Texts, results List(ProcessResult)) Numbers slow
+	Missing.NewFailures(("MissingA", "MissingB"), (Passed, longLine)) is (1)
+	Missing.NewFailures(List(Text) + "MissingA", List(ProcessResult) + Passed).Length is 0
+	mutable refused = List(Mutable(Number))
+	for results
+		issues = SiblingIssues(Folder(repos(index)), IssuesOf(OutputOf(value)))
+		if issues.IsRefused(value.exitCode) and IsCovered(issues, SiblingBaseline(issues.folder).Known(previous)) is false
+			refused.Add(index)
+	hasPrevious = previous is not "" and File(previous).Exists
+	priors = Run(hasPrevious then Names(repos, refused) else List(Text), previous)
+	for refused
+		if hasPrevious is false or IsNew(repos(value), results(value), priors(index))
+			value
+IsCovered(found SiblingIssues, known Texts) Boolean slow
+	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), ("b", "a", "c"))
+	Missing.IsCovered(SiblingIssues("../Missing", ("a", "b")), List(Text) + "a") is false
+	Missing.IsCovered(SiblingIssues("../Missing", List(Text)), List(Text) + "a") is false
+	Missing.IsCovered(SiblingIssues("../Missing", List(Text)), List(Text)) is false
+	found.issues.Length > 0 and (found.issues - found.Pending - known).Length is 0
+IsNew(repo Text, result ProcessResult, prior ProcessResult) Boolean slow
+	Missing.IsNew("Missing", twoIssues, longLine) and Missing.IsNew("Missing", longLine, twoIssues) is false
+	Missing.IsNew("Missing", longLine, Passed)
+	found = SiblingIssues(Folder(repo), IssuesOf(OutputOf(result)))
+	prior.exitCode is 0 or (found.issues - found.Pending - IssuesOf(OutputOf(prior))).Length > 0
+IssuesOf(output Text) Texts
+	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
+	Missing.IssuesOf("Test failed: x in Go at A.strict:line 2 (1.5 ms)") is ("Test failed: x in Go at A.strict:line 2")
+	Missing.IssuesOf("Test too slow: x in Go at A.strict:line 2 (201 ms)") is ("Test too slow: x in Go at A.strict:line 2")
+	Missing.IssuesOf("Test passed: a in Go at A.strict:line 2 (1 ms)\n\tat Go in B.strict:line 3").Length is 0
+	Missing.IssuesOf("./B.strict:line 1: X\n./A.strict:line 1: Y") is ("./A.strict:line 1: Y", "./B.strict:line 1: X")
+	mutable issues = List(Mutable(Text))
+	for output.Lines
+		isPlaced = value.IndexOf(line) > 0 and value.Split(line).First.IndexOf(" ") < 0
+		isTest = value.StartsWith("Test failed:") or value.StartsWith("Test too slow:")
+		isFail = isTest or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
+		at = isTest and value.EndsWith(" ms)") then value.LastIndexOf(" (") else -1
+		if isPlaced or isFail
+			issues.Add(at > 0 then value.Substring(0, at) else value)
+	issues.Sorted

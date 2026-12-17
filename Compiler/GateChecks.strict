@@ -2,8 +2,6 @@ has target Text
 has previous = ""
 has isFull = false
 has checkSiblings = true
-constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer", "DeltaEngineServer")
-constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant siblingSeconds = 1800
 constant Quick = ("Runtime/Core/CheckHomes", "Runtime/Core/CheckMutants", "Compiler/Checks/CheckCommandLine", "Runtime/Core/CheckCandidates", "Compiler/Checks/CheckThreads", "Compiler/Checks/CheckBootstrap")
 constant Programs = ("Runtime/Core/CheckTests", "Compiler/Checks/CheckParallel", "Runtime/Core/CheckCache", "Runtime/Core/CheckServer") + Quick
@@ -20,8 +18,6 @@ constant slowBytes = 2e10
 constant Rerun = "); strict build full or STRICT_FULL_GATE=1 checks it"
 constant coreCount = GateChecks.Cores(Process.Executed(0), Process.Variable("NUMBER_OF_PROCESSORS"))
 constant isSlowMachine = GateChecks.IsSlow(Process.Variable("STRICT_BOOTSTRAP"), Process.Variable("STRICT_FULL_GATE"), coreCount, GpuMemory.HostTotal)
-constant dotDotSlash = "../"
-constant line = ":line "
 Judge(results List(ProcessResult)) Text slow
 	Missing.Judge(List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.Judge((ProcessResult(0, "", ""), ProcessResult(1, "a\nb", ""))) is "CheckMutants (2 of 6 run): a b"
@@ -29,62 +25,13 @@ Judge(results List(ProcessResult)) Text slow
 		program = Chosen(index)
 		if value.exitCode is not 0 and Alone.Again(Command(program), program, value, siblingSeconds).exitCode is not 0
 			return Stop(Report(index, value.Output + value.error))
-	Stop(isFull and checkSiblings then SiblingRefusal else "")
-SiblingRefusal(prefetched = List(ProcessResult)) Text slow
-	Missing.SiblingRefusal is ""
-	Missing.SiblingRefusal(List(ProcessResult) + ProcessResult(0, "", "")) is ""
-	if target is "no.exe" or prefetched.Length > 0 and ExistingSiblings.Length is 0
-		return ""
-	repos = ExistingSiblings
-	cmds = prefetched.Length is 0 then SiblingCommands(repos, target) else List(Text)
-	for cmds.Length > 0 then Process.RunTools(Intermediates.Shell, cmds, siblingSeconds, repos) else prefetched
-		output = value.Output + value.error
-		issues = SiblingIssues(dotDotSlash + repos(index), value.exitCode is 0 then List(Text) else IssuesOf(output))
-		isNew = issues.IsRefused(value.exitCode) and IsNewFailure(repos(index), output)
-		again = isNew then Alone.Again(SiblingCommand(repos(index), target), repos(index), value, siblingSeconds) else value
-		if isNew and again.exitCode is not 0 and IsNewFailure(repos(index), again.Output + again.error)
-			return "sibling check " + repos(index) + ": " + Text.Combine((again.Output + again.error).Trim.Lines, " ")
-	""
-ExistingSiblings Texts
-	"Missing" is not in Missing.ExistingSiblings
-	for Siblings
-		if Directory.Exists(dotDotSlash + value) and Directory.Files(dotDotSlash + value, "*.strict").Length > 0
-			value
-SiblingCommands(repos Texts, runner Text) Texts
-	Missing.SiblingCommands(List(Text) + "Ben", "no.exe").Length is 1
-	for repos
-		SiblingCommand(value, runner)
-SiblingCommand(repo Text, runner Text) Text
-	Missing.SiblingCommand("Ben", "no.exe").IndexOf("cd /d \"..\\Ben\"&& set STRICT_GPU=0&&") > 0
-	threads = "set STRICT_THREADS=" + coreCount.Clamp(1, 16) + "&& \"" + TypeSource.Absolute(runner)
-	"/c cd /d \"..\\" + repo + "\"&& " + siblingEnv + threads + "\" check ."
-IsNewFailure(repo Text, output Text) Boolean slow
-	Missing.IsNewFailure("Ben", "fail")
-	if previous is "" or File(previous).Exists is false
-		return true
-	cmd = List(Text) + SiblingCommand(repo, previous)
-	prior = Process.RunTools(Intermediates.Shell, cmd, siblingSeconds, List(Text) + repo).First
-	found = IssuesOf(output)
-	pending = SiblingIssues(dotDotSlash + repo, found).Pending
-	prior.exitCode is 0 or (found - pending - IssuesOf(prior.Output + prior.error)).Length > 0
-IssuesOf(output Text) Texts
-	Missing.IssuesOf("ok\n./A.strict:line 1: Err\nTest failed: x") is ("./A.strict:line 1: Err", "Test failed: x")
-	Missing.IssuesOf("Test failed: x in Go at A.strict:line 2 (1.5 ms)") is ("Test failed: x in Go at A.strict:line 2")
-	Missing.IssuesOf("Test too slow: x in Go at A.strict:line 2 (201 ms)") is ("Test too slow: x in Go at A.strict:line 2")
-	Missing.IssuesOf("Test passed: a in Go at A.strict:line 2 (1 ms)\n\tat Go in B.strict:line 3").Length is 0
-	Missing.IssuesOf("./B.strict:line 1: X\n./A.strict:line 1: Y") is ("./A.strict:line 1: Y", "./B.strict:line 1: X")
-	mutable issues = List(Mutable(Text))
-	for output.Lines
-		isPlaced = value.IndexOf(line) > 0 and value.Split(line).First.IndexOf(" ") < 0
-		isTest = value.StartsWith("Test failed:") or value.StartsWith("Test too slow:")
-		isFail = isTest or value.StartsWith("UnresolvedLink:") or value.StartsWith("Error:")
-		at = isTest and value.EndsWith(" ms)") then value.LastIndexOf(" (") else -1
-		if isPlaced or isFail
-			issues.Add(at > 0 then value.Substring(0, at) else value)
-	issues.Sorted
+	Stop(isFull and checkSiblings then Siblings.Refusal else "")
+Siblings SiblingGate
+	Missing.Siblings.target is "no.exe" and Missing.Siblings.cores is coreCount
+	SiblingGate(target, previous, Intermediates.Shell, coreCount)
 UncheckChecks(checks Texts) Text slow
 	Missing.UncheckChecks(List(Text)) is ""
-	repos = isFull then ExistingSiblings else List(Text)
+	repos = isFull then Siblings.Existing else List(Text)
 	if checks.Length + repos.Length > 0
 		logger.Log(Intermediates.Checking(checks))
 	if (isFull then repos.Length > 0 and heavyCheck is in checks else compilerCheck is in checks) is false
@@ -97,12 +44,13 @@ RunWave(active Texts, repos Texts, limit = 0) Text slow
 	Missing.RunWave(List(Text), List(Text)) is ""
 	if active.Length is 0 and repos.Length is 0
 		return ""
-	commands = Intermediates.Commands(target, active) + SiblingCommands(repos, target)
+	Siblings.Open(repos)
+	commands = Intermediates.Commands(target, active) + Siblings.Commands(repos, target)
 	results = ToolRunner(Intermediates.Shell).Waves(commands, Intermediates.CommandBytes, active + repos, limit)
 	failed = CheckFailure(active, commands, results.Slice(0, active.Length))
 	if repos.Length is 0
 		return failed
-	Stop(failed is "" then SiblingRefusal(results.Slice(active.Length, repos.Length)) else failed)
+	Stop(failed is "" then Siblings.Refusal(results.Slice(active.Length, repos.Length)) else failed)
 CheckFailure(active Texts, commands Texts, results List(ProcessResult)) Text slow
 	Missing.CheckFailure(List(Text) + "check X", Passing, List(ProcessResult) + ProcessResult(0, "", "")) is ""
 	Missing.CheckFailure(List(Text) + "check X", Failing, failedCheck).IndexOf("fails strict check X") > 0

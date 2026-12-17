@@ -81,6 +81,7 @@ Replace(executable Text, target Text, isFull = false) Text
 	File(executable).Rename(old)
 	File(target).Rename(executable)
 	CodegenStamp.Output.FinishSwap(executable, target, old)
+	SiblingBaseline(".").Adopt(executable, isFull)
 	File(target).Exists then Used(executable, executable) else Running(executable).Restart(old)
 Refuse(executable Text, target Text, isFull = false) Text
 	Intermediates.Refuse("obj/output/A.exe", "obj/output/A.new.exe") is ""
