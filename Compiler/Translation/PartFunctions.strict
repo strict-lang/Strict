@@ -1,0 +1,38 @@
+has lines Texts
+has headers Texts
+has starts Numbers
+has ends Numbers
+has owners Numbers
+constant Untranslated = "; "
+constant going = ("  func.func @A() -> f64 {", "    %r = func.call @B() : () -> f64", "    return %r : f64", "  }")
+constant unknown = ("  func.func private @B(%p0: f64) -> f64 {", "    llvm.unknown", "  }")
+constant Sample = PartFunctions(going + unknown, (going.First, "  func.func @B(%p0: f64) -> f64 {"), (0, 4), (3, 6), (0, 1))
+Function(index Number) Texts
+	Sample.Function(1) is ("  func.func @B(%p0: f64) -> f64 {", "    llvm.unknown", "  }")
+	(List(Text) + headers(index)) + lines.Slice(starts(index) + 1, ends(index) - starts(index))
+Count(parts Numbers) Number
+	Sample.Count(List(Number)) is 0 and Sample.Count(1) is 3 and Sample.Count((0, 1)) is 7
+	mutable counted = 0
+	for starts
+		if owners(index) is in parts
+			counted = counted + ends(index) - value + 1
+	counted
+Own(part Number) Texts
+	Sample.Own(0) is going and Sample.Own(2).Length is 0
+	mutable owned = List(Text)
+	for starts
+		if owners(index) is part
+			owned = owned + Function(index)
+	owned
+Select(texts Texts, part Number) Texts
+	Sample.Select(("a", "b"), 1).First is "b" and Sample.Select(("a", "b"), 1).Length is 1
+	for texts
+		if owners(index) is part
+			value
+Translate(changed Numbers) Texts
+	Sample.Translate((0, 1)).Last.StartsWith(Untranslated + "Error: UnknownInstruction: llvm.unknown ")
+	Sample.Translate(1).First is ""
+	Sample.Translate(0).First.StartsWith("define double @A() {\nentry.:\n")
+	for starts
+		translated = owners(index) is in changed then LlvmFunction(Function(index)).Translated else ""
+		translated is Error then Untranslated + translated to Text else translated

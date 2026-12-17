@@ -10,21 +10,13 @@ has sharedMap = Dictionary(Text, Number)
 has declMap = Dictionary(Text, Number)
 constant Sample = MlirParts(MlirSplit.Sample).Laid
 constant Swapped = MlirParts(Sample, owners = (1, 0))
-constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Sample.split.Own(Sample.starts, (1, 0), 1))
+constant Second = Swapped.Part(1, List(Text) + MlirSplit.Tricky, Swapped.Functions.Own(1))
 constant Going = ("  func.func @Ab_Go_0() -> f64 {", "    %r = func.call @Ab_Help_0() : () -> f64", "    return %r : f64", "  }")
 constant Helping = ("  func.func @Ab_Help_0() -> f64 {", "    %z = arith.constant 0.0 : f64", "    return %z : f64", "  }")
 constant Helped = MlirParts(MlirSplit(((List(Text) + "module {") + Going + Helping) + "}")).Laid
 constant Many = MlirCallers.Many
-constant delim = (10, 32, 34, 40, 41, 44, 58, 62, 92, 93, 125)
-constant spaceCode = 32
-constant openParen = 40
-constant zeroCode = 48
-constant nineCode = 57
-constant upperA = 65
-constant upperZ = 90
-constant underscore = 95
-constant lowerA = 97
-constant lowerZ = 122
+constant unknownLines = MlirSplit.SampleHeader + MlirSplit.CallingFunction + ("  func.func private @B(%p0: f64) -> f64 {", "    llvm.unknown", "  }", "}")
+constant Unknown = MlirParts(MlirParts(MlirSplit(unknownLines)).Laid, owners = (0, 1))
 constant usedPair = ("  func.func private @A() {", "    func.call @strict_used() : () -> ()", "  }", "  func.func private @strict_used() {", "  }")
 constant Unused = ("  func.func private @strict_unused() {", "    return", "  }", "  func.func @strict_pub() {", "    return", "  }", "}")
 constant Pruned = MlirSplit((List(Text) + "module {") + usedPair + Unused)
@@ -32,6 +24,7 @@ constant cacheDir = "obj/output"
 constant Zero = cacheDir + "/Cached-0"
 constant module = "module {"
 constant ownedExtension = ".owned"
+constant mlirExtension = ".mlir"
 Laid MlirParts
 	Sample.starts is (3, 7)
 	Sample.declarations.Length is 2
@@ -92,16 +85,17 @@ Part(part Number, data Texts, owned Texts) Text
 	Second.StartsWith("module {\n")
 	Second.EndsWith("\n}")
 	Second.IndexOf("module {\n" + MlirSplit.Tricky + "\n") is 0
+	Text.Combine((List(Text) + module) + Outside(part, data, owned) + owned + "}", "\n")
+Outside(part Number, data Texts, owned Texts) Texts
+	Sample.Outside(0, List(Text), List(Text) + "call @B()").Last is "  func.func private @B(f64) -> f64"
 	used = Used(data + owned)
 	if sharedMap.Length is 0 and declMap.Length is 0
-		declared = split.Externals(part, shared, placed, used) + split.Others(declarations, owners, part, used)
-		return Text.Combine((List(Text) + module) + data + declared + owned + "}", "\n")
-	fast = nowhere + MlirScan(split, shared = shared).Externals(part, used, placed, sharedMap)
+		return data + split.Externals(part, shared, placed, used) + split.Others(declarations, owners, part, used)
 	mutable others = List(Mutable(Text))
 	for used
 		if value.Key is in declMap and owners(declMap(value.Key)) is not part
 			others.Add(declarations(declMap(value.Key)))
-	Text.Combine((List(Text) + module) + data + fast + others + owned + "}", "\n")
+	data + nowhere + MlirScan(split, shared = shared).Externals(part, used, placed, sharedMap) + others
 Used(texts Texts) Dictionary(Text, Number)
 	"x_1" is in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  call @x_1(%a)"))
 	"x_1" is not in Sample.Used(("    %a = llvm.mlir.addressof @x_10 : !llvm.ptr", "  }"))
@@ -110,32 +104,9 @@ Used(texts Texts) Dictionary(Text, Number)
 		line = value
 		mutable at = line.IndexOf("@")
 		for as long as at >= 0
-			used(Token(line, at + 1)) = 0
+			used(MlirScan.Token(line, at + 1)) = 0
 			at = line.IndexOf("@", at + 1)
 	used
-Symbols(line Text) Texts
-	Sample.Symbols("  call @x_1(%a) : @y") is ("x_1", "y") and Sample.Symbols("  }").Length is 0
-	mutable at = line.IndexOf("@")
-	if at < 0
-		return List(Text)
-	mutable symbols = List(Mutable(Text))
-	for as long as at >= 0
-		symbols.Add(Token(line, at + 1))
-		at = line.IndexOf("@", at + 1)
-	symbols
-Token(line Text, start Number) Text
-	Sample.Token("@x_1 : !llvm.ptr", 1) is "x_1"
-	Sample.Token("call @B() : () -> f64", 6) is "B"
-	Sample.Token("d", 0) is "d"
-	Sample.Token("a\nb", 0) is "a" and Sample.Token("a-b ", 0) is "a-b"
-	for Range(start, line.Length)
-		ch = line(value).number
-		if ch is openParen or ch is spaceCode
-			return line.Substring(start, value - start)
-		if (ch < lowerA or ch > lowerZ) and ch is not underscore
-			if (ch < upperA or ch > upperZ) and (ch < zeroCode or ch > nineCode) and ch is in delim
-				return line.Substring(start, value - start)
-	line.Substring(start)
 Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	PtxCache("obj/output/Unsplit-0").Save("", "stale") is not Error
 	Sample.Change("obj/output/Unsplit", "a").Length > 0
@@ -147,40 +118,25 @@ Change(base Text, flags Text, root Text = "", stamp Text = "") Numbers slow
 	mutable changed = List(Mutable(Number))
 	for pieces
 		File(base + "-" + index).Delete
-		if IsRefreshed(base + "-" + index, flags, value, index, root, tags(index))
+		if IsWritten(base + "-" + index, flags, value, root, tags(index), index)
 			changed.Add(index)
 	changed
 Pieces Texts
 	Sample.Pieces.Length is Toolchain.Parts
-	Sample.Pieces(0).StartsWith("module") is false
-	if ends.Length is starts.Length
-		return MlirScan(split, shared = shared).Buckets(placed, starts, ends, owners)
+	Sample.Pieces(Sample.owners.First).EndsWith(Sample.Keys.First)
+	keys = Keys
+	functions = Functions
 	for Range(0, Toolchain.Parts)
-		Text.Combine(split.Data(value, shared, placed) + split.Own(starts, owners, value), "\n")
+		Text.Combine(split.Data(value, shared, placed) + functions.Select(keys, value), "\n")
+Keys Texts
+	Sample.Keys.First.IndexOf("@A() -> f64 {\n") is 12
+	Sample.Keys.Last is not Unknown.Keys.Last
+	for starts
+		body = split.lines.Slice(value + 1, ends(index) - value)
+		split.Public(split.lines(value)) + "\n" + LinkStamp.Digest(Text.Combine(body, "\n"))
 Piece(index Number) Text
 	Sample.Piece(0).StartsWith("module {\n") and Sample.Piece(0).EndsWith("\n}")
-	Part(index, split.Data(index, shared, placed), split.Own(starts, owners, index))
-IsRefreshed(part Text, flags Text, key Text, partIndex Number, root Text = "", stamp Text = "") Boolean slow
-	Sample.IsRefreshed("obj/output/Refreshed", "a", Sample.Pieces(Sample.owners.First), Sample.owners.First)
-	File("obj/output/Refreshed.mlir").ReadLines.Length > 4
-	Sample.IsRefreshed("obj/output/RefreshedEmpty", "a", "", 0) is false
-	File("obj/output/RefreshedEmpty.mlir").Exists is false
-	if IsWritten(part, flags, key, root, stamp, partIndex) is false
-		return false
-	used = Used(List(Text) + key)
-	fast = nowhere + MlirScan(split, shared = shared).Externals(partIndex, used, placed, sharedMap)
-	mutable others = List(Mutable(Text))
-	for used
-		if value.Key is in declMap and owners(declMap(value.Key)) is not partIndex
-			others.Add(declarations(declMap(value.Key)))
-	File(part + ".mlir").Write(Text.Combine((List(Text) + module) + fast + others, "\n") + "\n" + key + "\n}")
-	true
-IsCurrent(part Text, key Text) Boolean slow
-	PtxCache("obj/output/Current").Save((".o", ownedExtension), ("compiled", "a")) is not Error
-	Sample.IsCurrent("obj/output/Current", "a")
-	Sample.IsCurrent("obj/output/Current", "b") is false
-	Sample.IsCurrent("obj/output/Absent", "a") is false
-	File(part + ".o").Exists and File(part + ownedExtension).Exists and File(part + ownedExtension).ReadText is key
+	Part(index, split.Data(index, shared, placed), Functions.Own(index))
 IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", index Number = -1) Boolean slow
 	PtxCache("obj/output/Keyed").Save(".o", "compiled") is not Error
 	Sample.IsWritten("obj/output/Keyed", "f", "") is false and File("obj/output/Keyed.o").Exists is false
@@ -196,7 +152,7 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	if owned is ""
 		File(part + ".o").Delete
 		return false
-	if IsCurrent(part, key)
+	if PartCache.IsCurrent(part, key)
 		return false
 	isShared = stamp.StartsWith("#") or stamp is not "" and PartCache(root).IsShared(index, owned, root)
 	if isShared and PartCache(root).IsRecalled(part, stamp, key)
@@ -205,30 +161,53 @@ IsWritten(part Text, flags Text, owned Text, root Text = "", stamp Text = "", in
 	File(part + ownedExtension).Write(key)
 	true
 Lower(base Text, tools Toolchain) Text slow
-	Sample.Lower("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	Unknown.Lower("obj/output/missing", Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	parted = PartCache.Prefix(base, tools.cpu)
 	LinkStamp(base, tools).AdoptParts(parted)
-	changed = Change(parted, MlirSplit.Single + tools.Bitcode(""), tools.root, PartCache(tools.root).Stamp(tools))
+	started = Process.Elapsed
+	flags = LlvmVersion.Fixed.Every.Stamp + tools.Bitcode("")
+	changed = Change(parted, flags, tools.root, PartCache(tools.root).Stamp(tools))
+	Phases.Report("Host parts", started)
 	File(base + ".ll").Delete
 	shim = Lowering(tools)
-	shim.IsUsed(shim.Size(parted, changed)) then shim.Lower(parted, changed) else Translate(parted, changed, tools)
+	functions = Functions
+	if shim.IsUsed(functions.Count(changed)) is false
+		return Translate(parted, changed, tools)
+	for changed
+		part = Part(value, split.Data(value, shared, placed), functions.Own(value))
+		File(parted + "-" + value + mlirExtension).Write(part)
+	shim.Lower(parted, changed)
 Translate(base Text, changed Numbers, tools Toolchain) Text slow
 	Sample.Translate("obj/output/missing", List(Number), Toolchain.OnWindows) is ""
-	Sample.Translate("obj/output/missing", List(Number) + 0, Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	Unknown.Translate("obj/output/missing", List(Number) + 1, Toolchain.OnWindows).StartsWith("mlir-opt failed")
 	mutable optimizing = List(Text)
 	mutable translating = List(Text)
-	for changed
+	for Direct(base, changed)
 		part = base + "-" + value
 		optimizing = optimizing + ("\"" + part + ".mlir\"" + MlirSplit.Single + part + ".llvm.mlir\"")
 		translating = translating + (MlirSplit.Translating + "\"" + part + ".llvm.mlir\" -o \"" + part + "\"")
-	lowered = RunTool("mlir-opt", optimizing, tools)
-	lowered is "" then RunTool("mlir-translate", translating, tools) else lowered
-RunTool(tool Text, arguments Texts, tools Toolchain) Text slow
-	Sample.RunTool("noSuchStrictTool", List(Text) + "", Toolchain.OnWindows).StartsWith("noSuchStrictTool failed")
-	Sample.RunTool("noSuchStrictTool", List(Text), Toolchain.OnWindows) is ""
-	if arguments.Length is 0
-		return ""
-	for ToolRunner(tools.Locate(tool)).ExecuteAll(arguments, tool, ToolRunner.PartBytes)
-		if value.HasFailed
-			return tool + " failed: " + value.error
-	""
+	lowered = Lowering(tools).RunTool("mlir-opt", optimizing)
+	lowered is "" then Lowering(tools).RunTool("mlir-translate", translating) else lowered
+Direct(base Text, changed Numbers) Numbers slow
+	Unknown.Direct("obj/output/Direct", (0, 1)) is (1)
+	File("obj/output/Direct-0").ReadText.IndexOf("\ndeclare double @B(double)\ndefine double @A() {\nentry.:\n") > 0
+	File("obj/output/Direct-1.mlir").ReadText is Unknown.Piece(1)
+	started = Process.Elapsed
+	functions = Functions
+	translated = functions.Translate(changed)
+	Phases.Report("Host translation", started)
+	for changed
+		if IsTranslated(base, value, functions.Own(value), functions.Select(translated, value)) is false
+			value
+IsTranslated(base Text, part Number, owned Texts, translated Texts) Boolean slow
+	Unknown.IsTranslated("obj/output/Direct", 1, Unknown.Functions.Own(1), List(Text) + "; a") is false
+	File("obj/output/Direct-1.mlir").ReadText is Unknown.Piece(1)
+	data = split.Data(part, shared, placed)
+	written = LlvmModule(Outside(part, data, owned)).Translate(translated)
+	if written is Error
+		File(base + "-" + part + mlirExtension).Write(Part(part, data, owned))
+		return false
+	File(base + "-" + part).Write(written) is not Error
+Functions PartFunctions
+	Sample.Functions.Own(Sample.owners.First).First is "  func.func @A() -> f64 {"
+	PartFunctions(split.lines, split.Headers(starts), starts, ends, owners)

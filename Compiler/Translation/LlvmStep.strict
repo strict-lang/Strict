@@ -1,0 +1,61 @@
+has names Dictionary(Text, Text)
+has result Text
+has operation Text
+has rest Text
+constant NoNames = Dictionary(Text, Text)
+constant Sample = LlvmStep(Dictionary(("%one", "1"), ("%t1c", "@c")), "%t2", "arith.addi", "%a, %one : i64")
+constant OfType = " : "
+constant equals = " = "
+Parse(known Dictionary(Text, Text), line Text) LlvmStep
+	LlvmStep.Parse(NoNames, "    %t2 = arith.addi %a, %b : i64") is LlvmStep(NoNames, "%t2", "arith.addi", "%a, %b : i64")
+	LlvmStep.Parse(NoNames, "    return") is LlvmStep(NoNames, "", "return", "")
+	LlvmStep.Parse(NoNames, "    %t = llvm.intr.fabs(%a) : (f64) -> f64").operation is "llvm.intr.fabs"
+	LlvmStep.Parse(NoNames, "    llvm.store %a, %b : f64, !llvm.ptr").rest is "%a, %b : f64, !llvm.ptr"
+	constant indent = 4
+	isNaming = line.Length > indent and line(indent) is "%"
+	defined = isNaming then line.IndexOf(equals) else indent
+	start = isNaming then defined + equals.Length else indent
+	space = line.IndexOf(" ", start)
+	open = line.IndexOf("(", start)
+	ended = space < 0 then line.Length else space
+	close = open >= 0 and open < ended then open else ended
+	operand = close < line.Length and line(close) is " " then line.Substring(close + 1) else line.Substring(close)
+	LlvmStep(known, line.Substring(indent, defined - indent), line.Substring(start, close - start), operand)
+Operand(name Text) Text
+	Sample.Operand("%one") is "1" and Sample.Operand("%a") is "%a"
+	Sample.Operand("%a#0") is Error and Sample.Operand("%a weights([1])") is Error and Sample.Operand("@a") is Error
+	if name is in names
+		return names(name)
+	isPlain = name.StartsWith("%") and name.IndexOf("#") < 0 and name.IndexOf(" ") < 0
+	isPlain then name else Error("UnknownOperand: " + name)
+Operands(list Text) Texts
+	Sample.Operands("%one, %a") is ("1", "%a")
+	Sample.Operands("").Length is 0
+	for CommaList(list).Items
+		Operand(value)
+Combine(types Texts, list Text) Text
+	Sample.Combine(("i64", "double"), "%one, %a") is "i64 1, double %a"
+	Sample.Combine(List(Text) + "i64", "%one, %a") is Error
+	operands = Operands(list)
+	if operands.Length is not types.Length
+		return Error("OperandCountDiffers: " + rest)
+	Text.Combine(Pair(types, operands), ", ")
+Pair(types Texts, operands Texts) Texts
+	Sample.Pair(("i64", "ptr"), ("1", "%a")) is ("i64 1", "ptr %a")
+	for types
+		value + " " + operands(index)
+Define(text Text) Text
+	Sample.Define("add i64 1, 2") is "  %t2 = add i64 1, 2"
+	"  " + result + equals + text
+Unknown Text
+	Sample.Unknown is Error("UnknownInstruction: arith.addi %a, %one : i64")
+	Error("UnknownInstruction: " + operation + " " + rest)
+Listed Text
+	Sample.Listed is "%a, %one"
+	rest.Substring(0, rest.LastIndexOf(OfType))
+Values Texts
+	Sample.Values is ("%a", "1")
+	Operands(Listed)
+Type LlvmType
+	Sample.Type.mlir is "i64"
+	LlvmType(rest.Substring(rest.LastIndexOf(OfType) + OfType.Length))

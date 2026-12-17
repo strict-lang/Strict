@@ -139,7 +139,7 @@ IsUnchanged(base Text, mlir Text, tools Toolchain) Boolean
 	isCross = isAndroid or isIOS or tools.isWeb or LldLink.IsUnnamed(base)
 	isCross is false and LinkStamp(base, tools).IsCurrent(mlir)
 Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
-	NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain.OnWindows).StartsWith("mlir-opt failed")
+	NativeBuild.Rebuilt("obj/output/Written", Broken, Toolchain.OnWindows).StartsWith("clang failed")
 	missing = tools.Missing(tools.isWeb then Toolchain.Needed + "emcc" else Toolchain.Needed)
 	if missing.Length > 0
 		return tools.Installing(missing)

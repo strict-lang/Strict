@@ -1,0 +1,37 @@
+has text Text
+constant splat = "dense<"
+constant splitting = "> : "
+constant booleans = ("true", "false")
+constant eighths = 256
+constant mantissa = 16777216
+Value Text
+	LlvmConstant("1 : i64").Value is "1" and LlvmConstant("true").Value is "true"
+	LlvmConstant("0x3FF0000000000000 : f64").Value is "0x3FF0000000000000" and LlvmConstant("0.1 : f64").Value is "0.1"
+	LlvmConstant("0.5 : f32").Value is "0.5" and LlvmConstant("0x7F800000 : f32").Value is Error
+	LlvmConstant("dense<2.0> : vector<8xf64>").Value is "splat (double 2.0)"
+	LlvmConstant("unit").Value is Error("UnknownConstant: unit")
+	at = text.LastIndexOf(LlvmStep.OfType)
+	if text.StartsWith(splat)
+		return Spread
+	at > 0 then Scalar(text.Substring(0, at), text.Substring(at + 3)) else text is in booleans then text else Unknown
+Scalar(given Text, mlir Text) Text
+	LlvmConstant("").Scalar("5", "i32") is "5" and LlvmConstant("").Scalar("-0.25", "f32") is "-0.25"
+	LlvmConstant("").Scalar("0.1", "f32") is Error and LlvmConstant("").Scalar("70000.5", "f32") is Error
+	LlvmConstant("").Scalar("1.0", "f16") is Error and LlvmConstant("").Scalar("0x3F800000", "f32") is Error
+	if mlir is "f64" or mlir.StartsWith("i")
+		return given
+	if mlir is not "f32" or given.StartsWith("0x")
+		return Unknown
+	scaled = (given to Number) * eighths
+	scaled.Floor is scaled and scaled < mantissa and scaled > -mantissa then given else Unknown
+Spread Text
+	LlvmConstant("dense<[1, 2]> : vector<2xi64>").Spread is Error
+	LlvmConstant("dense<true> : vector<4xi1>").Spread is "splat (i1 true)"
+	at = text.IndexOf(splitting)
+	type = LlvmType(text.Substring(at + splitting.Length)).Element
+	given = text.Substring(splat.Length, at - splat.Length)
+	value = given is in booleans then given else Scalar(given, type.mlir)
+	given.StartsWith("[") then Unknown else "splat (" + type.Spelled + " " + value + ")"
+Unknown Text
+	LlvmConstant("a").Unknown is Error("UnknownConstant: a")
+	Error("UnknownConstant: " + text)

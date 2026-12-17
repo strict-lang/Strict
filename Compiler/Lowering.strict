@@ -1,7 +1,7 @@
 has tools Toolchain
 constant Source = "/Compiler/NativeLower.cpp"
 constant msys = "C:/msys64/ucrt64/"
-constant Budget = 40000
+constant Budget = 1000
 constant Standard = "-shared -s -fuse-ld=lld -O2 -std=c++17 -fno-exceptions"
 constant Flags = Standard + " -D__STDC_CONSTANT_MACROS -D__STDC_FORMAT_MACROS -D__STDC_LIMIT_MACROS"
 constant Linked = "-lpsapi -lshell32 -lole32 -luuid -ladvapi32 -lws2_32 -lntdll -lpthread -lz -l:libzstd.a -lxml2"
@@ -14,7 +14,6 @@ constant tooled = "obj/output/LoweredByTools"
 constant Optimizing = List(Text) + ("\"" + Part + ".mlir\"" + MlirSplit.Single + tooled + ".llvm.mlir\"")
 constant Sharing = List(Text) + ("-shared -fuse-ld=lld" + WindowsLink.Target + " " + Part + ".o -o " + Part + ".dll")
 constant Translating = List(Text) + (MlirSplit.Translating + "\"" + tooled + ".llvm.mlir\" -o \"" + tooled + "\"")
-constant Parts = MlirParts.Sample
 constant Refused = "lowering obj/output/Unlowered-0.mlir failed"
 constant lib = "lib"
 constant failedExtension = ".failed"
@@ -24,24 +23,15 @@ Shim Text slow
 	Host.Shim is not "./Tools/StrictLower.0.dll"
 	source = File(tools.root + Source)
 	tools.root + "/Tools/StrictLower." + (source.Exists then HashCode(source.ReadText).number else 0) + ".dll"
-IsUsed(bytes Number) Boolean slow
+IsUsed(lines Number) Boolean slow
 	Lowering(Toolchain.OnWindows).IsUsed(1) is false
 	Host.IsUsed(0) is false and Host.IsUsed(Budget + 1) is false
 	Lowering(Toolchain(Platform.Windows, ".", isReleased = true)).IsUsed(1) is false
 	Lowering(Toolchain.OnLinux).IsUsed(1) is false
 	File(Host.Shim).Exists is false or Host.IsUsed(Budget)
 	isHost = tools.platform is Platform.Windows and tools.IsThin is false and tools.target is ""
-	isWanted = bytes > 0 and bytes <= Budget and Process.Variable("STRICT_LOWER") is not "tools"
+	isWanted = lines > 0 and lines <= Budget and Process.Variable("STRICT_LOWER") is not "tools"
 	isHost and isWanted and IsBuilt
-Size(base Text, changed Numbers) Number slow
-	File(Part + ".mlir").Write(Tiny) is not Error
-	Host.Size("obj/output/Lowered", List(Number) + 0) is File(Part + ".mlir").Length
-	Host.Size("obj/output/Lowered", (0, 0, 1)) is 2 * File(Part + ".mlir").Length
-	Host.Size("obj/output/Lowered", List(Number)) is 0
-	mutable bytes = 0
-	for changed
-		bytes = bytes + File(base + "-" + value + ".mlir").Length
-	bytes
 IsBuilt Boolean slow
 	Lowering(Toolchain.OnWindows).IsBuilt is false
 	File(Host.Shim).Exists is false or Host.IsBuilt
@@ -78,9 +68,9 @@ Lower(base Text, changed Numbers) Text slow
 	File(Part + ".mlir").Write(Tiny) is not Error
 	File(Host.Shim).Exists is false or Host.Lower("obj/output/Lowered", List(Number) + 0) is ""
 	File(Host.Shim).Exists is false or File(Part + ".o").Exists
-	File(Host.Shim).Exists is false or Parts.RunTool("clang", Sharing, Host.tools) is ""
-	File(Host.Shim).Exists is false or Parts.RunTool("mlir-opt", Optimizing, Host.tools) is ""
-	File(Host.Shim).Exists is false or Parts.RunTool("mlir-translate", Translating, Host.tools) is ""
+	File(Host.Shim).Exists is false or Host.RunTool("clang", Sharing) is ""
+	File(Host.Shim).Exists is false or Host.RunTool("mlir-opt", Optimizing) is ""
+	File(Host.Shim).Exists is false or Host.RunTool("mlir-translate", Translating) is ""
 	File(Host.Shim).Exists is false or File(Part).ReadText is File(tooled).ReadText
 	File("obj/output/Unlowered-0.mlir").Write("module {") is not Error
 	File(Host.Shim).Exists is false or Host.Lower("obj/output/Unlowered", List(Number) + 0).StartsWith(Refused)
@@ -90,4 +80,13 @@ Lower(base Text, changed Numbers) Text slow
 		lowered = shim.Call("strict_lower_target", (shim.TextSlot(base), value, shim.TextSlot(tools.cpu), triple))
 		if shim.TextResult(lowered) is not ""
 			return shim.TextResult(lowered)
+	""
+RunTool(tool Text, arguments Texts) Text slow
+	Host.RunTool("noSuchStrictTool", List(Text) + "").StartsWith("noSuchStrictTool failed")
+	Host.RunTool("noSuchStrictTool", List(Text)) is ""
+	if arguments.Length is 0
+		return ""
+	for ToolRunner(tools.Locate(tool)).ExecuteAll(arguments, tool, ToolRunner.PartBytes)
+		if value.HasFailed
+			return tool + " failed: " + value.error
 	""

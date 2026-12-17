@@ -1,0 +1,80 @@
+has mlir Text
+constant Pointer = "ptr"
+constant double = "double"
+constant Integer = "i64"
+constant pointerType = "!llvm.ptr"
+constant vectorType = "vector<"
+constant ArrayType = "!llvm.array<"
+constant structType = "!llvm.struct<("
+constant closed = ">"
+constant times = " x "
+constant names = ("i1", "i8", "i16", "i32", Integer, "index", "f16", "bf16", "f32", fraction, pointerType, "...")
+constant spellings = ("i1", "i8", "i16", "i32", Integer, Integer, "half", "bfloat", "float", double, Pointer, "...")
+constant sizes = (1, 1, 2, 4, 4, 4, 2, 2, 4, 8, 8, 0)
+constant floats = ("f16", "f32", fraction)
+constant fraction = "f64"
+constant Nothing = "void"
+Spelled Text
+	LlvmType("f64").Spelled is double and LlvmType(pointerType).Spelled is Pointer and LlvmType("bf16").Spelled is "bfloat"
+	LlvmType("(f64, f64) -> f64").Spelled is Pointer and LlvmType("").Spelled is Nothing
+	LlvmType("vector<8xf64>").Spelled is "<8 x double>"
+	LlvmType("!llvm.array<3 x vector<2xi8>>").Spelled is "[3 x <2 x i8>]"
+	LlvmType("!llvm.struct<(i64, i1)>").Spelled is "{ i64, i1 }"
+	LlvmType("tensor<f64>").Spelled is Error
+	if mlir is fraction
+		return double
+	known = names.Index(mlir)
+	known >= 0 then spellings(known) else mlir is "" then Nothing else mlir.StartsWith("(") then Pointer else Nested
+Nested Text
+	LlvmType("vector<4xi8>").Nested is "<4 x i8>"
+	LlvmType("i128").Nested is Error("UnknownType: i128")
+	if mlir.StartsWith(vectorType)
+		return "<" + mlir.Substring(vectorType.Length, Split - vectorType.Length) + times + Element.Spelled + closed
+	if mlir.StartsWith(ArrayType)
+		return "[" + mlir.Substring(ArrayType.Length, Split - ArrayType.Length) + times + Element.Spelled + "]"
+	if mlir.StartsWith(structType)
+		return "{ " + Text.Combine(SpellAll(mlir.Substring(structType.Length, mlir.Length - structType.Length - 2))) + " }"
+	Error("UnknownType: " + mlir)
+Split Number
+	LlvmType("vector<16xf32>").Split is 9
+	LlvmType("!llvm.array<3 x f32>").Split is 13
+	mlir.IndexOf(mlir.StartsWith(vectorType) then "x" else times)
+Element LlvmType
+	LlvmType("vector<16xf32>").Element.mlir is "f32"
+	LlvmType("!llvm.array<3 x f32>").Element.mlir is "f32"
+	start = Split + (mlir.StartsWith(vectorType) then 1 else times.Length)
+	LlvmType(mlir.Substring(start, mlir.Length - start - 1))
+SpellAll(list Text) Texts
+	LlvmType.SpellAll("f64, i1") is (double, "i1")
+	LlvmType.SpellAll("").Length is 0
+	for CommaList(list).Items
+		LlvmType(value).Spelled
+Alignment Number
+	LlvmType("f64").Alignment is 8 and LlvmType(Integer).Alignment is 4 and LlvmType("i1").Alignment is 1
+	LlvmType("!llvm.array<9 x i64>").Alignment is 4
+	LlvmType("vector<8xf64>").Alignment is 64 and LlvmType("vector<3xf32>").Alignment is 16
+	LlvmType("!llvm.struct<(i64, i1)>").Alignment is Error
+	if mlir is fraction
+		return 8
+	known = names.Index(mlir)
+	if known >= 0
+		return sizes(known)
+	if mlir.StartsWith(ArrayType)
+		return Element.Alignment
+	mlir.StartsWith(vectorType) then Width else Error("UnknownAlignment: " + mlir)
+Width Number
+	LlvmType("vector<3xf32>").Width is 16 and LlvmType("vector<2xi64>").Width is 16
+	LlvmType("vector<16xi1>").Width is Error
+	mutable width = Element.mlir is Integer then 8 else Element.mlir is "i1" then 0 else Element.Alignment
+	bytes = width * (mlir.Substring(vectorType.Length, Split - vectorType.Length) to Number)
+	if bytes is 0
+		return Error("UnknownWidth: " + mlir)
+	for as long as width < bytes
+		width = width * 2
+	width
+Suffix Text
+	LlvmType("f64").Suffix is "f64" and LlvmType("vector<8xf32>").Suffix is "v8f32"
+	LlvmType("!llvm.ptr").Suffix is Error
+	if mlir.StartsWith(vectorType)
+		return "v" + mlir.Substring(vectorType.Length, Split - vectorType.Length) + Element.Suffix
+	mlir is in floats then mlir else Error("UnknownSuffix: " + mlir)

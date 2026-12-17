@@ -1,0 +1,32 @@
+has text Text
+Items Texts
+	CommaList("").Items.Length is 0
+	CommaList("%a, %b").Items is ("%a", "%b")
+	CommaList("(f64, f64) -> f64, i64").Items is ("(f64, f64) -> f64", "i64")
+	CommaList("^bb1, ^bb2(%a, %b : i64, f64)").Items is ("^bb1", "^bb2(%a, %b : i64, f64)")
+	if text.IndexOf("(") < 0
+		return text is "" then List(Text) else text.Split(", ")
+	mutable items = List(Mutable(Text))
+	mutable start = 0
+	for Ends
+		items.Add(text.Substring(start, value - start))
+		start = value + 2
+	items
+Ends Numbers
+	CommaList("(a, b), c").Ends is (6, 9)
+	mutable depth = 0
+	mutable ends = List(Mutable(Number))
+	for text
+		depth = value is "(" then depth + 1 else value is ")" then depth - 1 else depth
+		if depth is 0 and value is ","
+			ends.Add(index)
+	ends + text.Length
+Closing(open Number) Number
+	CommaList("f((a) b) c").Closing(1) is 7
+	CommaList("()").Closing(0) is 1
+	mutable depth = 0
+	for Range(open, text.Length)
+		depth = text(value) is "(" then depth + 1 else text(value) is ")" then depth - 1 else depth
+		if depth is 0
+			return value
+	Error("UnclosedParenthesis: " + text)

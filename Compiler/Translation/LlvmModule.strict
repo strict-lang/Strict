@@ -1,0 +1,23 @@
+has lines Texts
+constant readScope = ("!1 = !{!2}", "!2 = distinct !{!2, !3}", "!3 = distinct !{!3, !\"strict\"}")
+constant Scopes = readScope + ("!4 = !{!5}", "!5 = distinct !{!5, !3}")
+constant Going = "define void @Go() {\n}"
+constant Sample = LlvmModule(("  func.func private @Help() -> f64", "  llvm.mlir.global @n(1 : i64) : i64"))
+Translate(functions Texts) Text
+	Sample.Translate(Going).StartsWith("declare double @Help()\n@n = global i64 1\n" + Going + "\n!1 = ")
+	Sample.Translate(Going).EndsWith(Text.Combine(Scopes, "\n") + "\n")
+	Sample.Translate(("a", PartFunctions.Untranslated + "b")) is Error("; b")
+	LlvmModule("  llvm.linker_options [\"a\"]").Translate("a") is Error
+	for functions
+		if value.StartsWith(PartFunctions.Untranslated)
+			return Error(value)
+	Text.Combine(Headers + functions + Scopes + "", "\n")
+Headers Texts
+	Sample.Headers is ("declare double @Help()", "@n = global i64 1")
+	for lines
+		value.StartsWith(LlvmGlobal.Prefix) then LlvmGlobal(value).Translated else Declare(value)
+Declare(line Text) Text
+	Sample.Declare("  llvm.func @puts(!llvm.ptr) -> i32") is "declare i32 @puts(ptr)"
+	Sample.Declare("  llvm.linker_options [\"a\"]") is Error
+	isFunction = line.StartsWith("  func.func ") or line.StartsWith("  llvm.func ")
+	isFunction then "declare " + LlvmFunction(line).Declare(line) else Error("UnknownLine: " + line)

@@ -1,0 +1,54 @@
+has head Text
+has type LlvmType
+constant Plain = LlvmAccess("%p", LlvmType("f64"))
+constant Publishing = LlvmAccess("%v, %p atomic release {alignment = 8 : i64}", LlvmType("i64"))
+constant Scoped = LlvmAccess("%p {alias_scopes = [#llvm.alias_scope<id = distinct[1]<>, domain = #d>], noalias_scopes = [#x]}", LlvmType("f64"))
+constant volatilePrefix = "volatile "
+constant atomicText = " atomic "
+constant aligning = ", align "
+constant alignmentText = " {alignment = "
+constant scopesText = " {alias_scopes = [#llvm.alias_scope<id = distinct["
+constant Read = "1"
+constant Written = "2"
+Pointers Text
+	Plain.Pointers is "%p" and Publishing.Pointers is "%v, %p" and Scoped.Pointers is "%p"
+	LlvmAccess("volatile %v, %p", Plain.type).Pointers is "%v, %p"
+	start = head.StartsWith(volatilePrefix) then volatilePrefix.Length else 0
+	atomic = head.IndexOf(atomicText)
+	end = atomic < 0 then head.IndexOf(" {") else atomic
+	head.Substring(start, (end < 0 then head.Length else end) - start)
+Flags Text
+	Plain.Flags is "" and Publishing.Flags is "atomic "
+	LlvmAccess("volatile %v, %p", Plain.type).Flags is volatilePrefix
+	(head.IndexOf(atomicText) > 0 then "atomic " else "") + (head.StartsWith(volatilePrefix) then volatilePrefix else "")
+Suffix Text
+	Plain.Suffix is ", align 8"
+	Publishing.Suffix is " release, align 8"
+	Scoped.Suffix is ", align 8, !alias.scope !1, !noalias !4"
+	LlvmAccess("%p {nontemporal}", Plain.type).Suffix is Error
+	if head.IndexOf(" {") < 0 and head.IndexOf(atomicText) < 0
+		return aligning + type.Alignment
+	Ordering + aligning + Aligned + Scopes
+Ordering Text
+	Plain.Ordering is "" and Publishing.Ordering is " release"
+	start = head.IndexOf(atomicText)
+	if start < 0
+		return ""
+	end = head.IndexOf(" {")
+	head.Substring(start + atomicText.Length - 1, (end < 0 then head.Length else end) - start - atomicText.Length + 1)
+Aligned Text
+	Publishing.Aligned is "8" and Plain.Aligned is "8" and LlvmAccess("%p {alignment = 32}", Plain.type).Aligned is "32"
+	start = head.IndexOf(alignmentText)
+	if start < 0
+		return type.Alignment to Text
+	head.Substring(start + alignmentText.Length, head.Length - start - alignmentText.Length - 1).Replace(" : i64", "")
+Scopes Text
+	Plain.Scopes is "" and Publishing.Scopes is ""
+	Scoped.Scopes is ", !alias.scope !1, !noalias !4"
+	start = head.IndexOf(scopesText)
+	if start < 0
+		return head.IndexOf(" {") < 0 or head.IndexOf(alignmentText) > 0 then "" else Error("UnknownAttributes: " + head)
+	scope = head(start + scopesText.Length) to Text
+	if scope is not in (Read, Written)
+		return Error("UnknownAliasScope: " + head)
+	scope is Read then ", !alias.scope !1, !noalias !4" else ", !alias.scope !4, !noalias !1"

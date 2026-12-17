@@ -1,5 +1,5 @@
 has root Text
-constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues")
+constant CompilerFolders = ("Compiler", "Compiler/Checks", "Compiler/Mlir", "Compiler/MlirBase", "Compiler/MlirFacts", "Compiler/MlirLoops", "Compiler/MlirValues", "Compiler/Translation")
 constant Folders = CompilerFolders + ("Bytecode", "Bytecode/Binary", "Bytecode/Linking", "Bytecode/Optimize", "Expressions", "Expressions/Project", "Expressions/Syntax")
 constant CoreFolders = Folders + ("Runtime", "Runtime/Core", "Runtime/Remote", "Validators", "Validators/Products", "Validators/Suggestions")
 constant ExtraFolders = ("Math", "Binary", "Compression", "Regex", "Json", "Networking", "NeuralNetworks")

@@ -1,0 +1,71 @@
+has step LlvmStep
+constant loading = " : !llvm.ptr -> "
+constant ofPlace = ", ptr "
+constant counted = ", i64 "
+constant PointerIndex = (LlvmType.Pointer, LlvmType.Integer)
+constant storedTo = ", !llvm.ptr"
+constant addressing = ") -> !llvm.ptr, "
+constant ofPointer = " : (!llvm.ptr"
+constant exchanging = " acq_rel acquire : !llvm.ptr, i64"
+constant exchanged = " acq_rel acquire, align 8"
+constant allocated = " : (i64) -> !llvm.ptr"
+Read(line Text) LlvmMemory
+	LlvmMemory.Read("load %p : !llvm.ptr -> f64").step.result is "%t"
+	LlvmMemory(LlvmStep.Parse(LlvmMath.Names, "    %t = llvm." + line))
+Loaded Text
+	LlvmMemory.Read("load %p : !llvm.ptr -> f64").Loaded is "  %t = load double, ptr %p, align 8"
+	LlvmMemory.Read("load volatile %p : !llvm.ptr -> i1").Loaded.EndsWith("volatile i1, ptr %p, align 1")
+	LlvmMemory.Read("load %p atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64").Loaded.EndsWith("acquire, align 8")
+	at = step.rest.LastIndexOf(loading)
+	access = LlvmAccess(step.rest.Substring(0, at), LlvmType(step.rest.Substring(at + loading.Length)))
+	step.Define("load " + access.Flags + access.type.Spelled + ofPlace + step.Operand(access.Pointers) + access.Suffix)
+Stored Text
+	LlvmMemory.Read("store %one, %p : i64, !llvm.ptr").Stored is "  store i64 1, ptr %p, align 4"
+	LlvmMemory.Read("store volatile %a, %p : f64, !llvm.ptr").Stored.StartsWith("  store volatile double %a, ptr %p")
+	LlvmMemory.Read("store %a, %p atomic release {alignment = 8 : i64} : i64, !llvm.ptr").Stored.EndsWith(", align 8")
+	at = step.rest.LastIndexOf(LlvmStep.OfType)
+	type = LlvmType(step.rest.Substring(at + 3, step.rest.Length - at - 3 - storedTo.Length))
+	access = LlvmAccess(step.rest.Substring(0, at), type)
+	"  store " + access.Flags + step.Combine((type.Spelled, LlvmType.Pointer), access.Pointers) + access.Suffix
+Allocated Text
+	LlvmMemory.Read("alloca %one x f64 : (i64) -> !llvm.ptr").Allocated.EndsWith("alloca double, i64 1, align 8")
+	LlvmMemory.Read("alloca %n x i32 {alignment = 64 : i64} : (i64) -> !llvm.ptr").Allocated.EndsWith("align 64")
+	LlvmMemory.Read("alloca %one x f64 : (i64) -> !llvm.ptr<5>").Allocated is Error
+	if step.rest.EndsWith(allocated) is false
+		return step.Unknown
+	count = step.rest.IndexOf(" x ")
+	marked = step.rest.IndexOf(" {")
+	end = marked < 0 then step.rest.Length - allocated.Length else marked
+	type = LlvmType(step.rest.Substring(count + 3, end - count - 3))
+	aligned = LlvmAccess(step.rest.Substring(0, step.rest.Length - allocated.Length), type).Aligned
+	step.Define("alloca " + type.Spelled + counted + step.Operand(step.rest.Substring(0, count)) + ", align " + aligned)
+Addressed Text
+	LlvmMemory.Read("getelementptr %p[2] : (!llvm.ptr) -> !llvm.ptr, f64").Addressed.EndsWith("double, ptr %p, i32 2")
+	LlvmMemory.Read("getelementptr %p[%i] : (!llvm.ptr, i64) -> !llvm.ptr, i8").Addressed.EndsWith("i8, ptr %p, i64 %i")
+	LlvmMemory.Read("getelementptr %p[0, %i] : (!llvm.ptr, i64) -> !llvm.ptr, f64").Addressed.EndsWith(" 0, i64 %i")
+	LlvmMemory.Read("getelementptr inbounds %p[0] : (!llvm.ptr) -> !llvm.ptr, f64").Addressed is Error
+	open = step.rest.IndexOf("[")
+	close = step.rest.IndexOf("]" + ofPointer)
+	ended = step.rest.IndexOf(addressing)
+	types = close < 0 or ended < 0 then "" else step.rest.Substring(close, ended - close)
+	if types.Replace(", i64", "") is not "]" + ofPointer
+		return step.Unknown
+	element = LlvmType(step.rest.Substring(ended + addressing.Length)).Spelled
+	indexes = Text.Combine(Index(step.rest.Substring(open + 1, close - open - 1).Split(", ")), "")
+	step.Define("getelementptr " + element + ofPlace + step.Operand(step.rest.Substring(0, open)) + indexes)
+Index(list Texts) Texts
+	LlvmMemory.Read("return").Index(("0", "%one")) is (", i32 0", ", i64 1")
+	for list
+		value.StartsWith("%") then counted + step.Operand(value) else ", i32 " + value
+Exchanged Text
+	LlvmMemory.Read("cmpxchg %p, %a, %one" + exchanging).Exchanged is "  %t = cmpxchg ptr %p, i64 %a, i64 1" + exchanged
+	LlvmMemory.Read("cmpxchg %p, %a, %b acq_rel acquire : !llvm.ptr, i32").Exchanged is Error
+	at = step.rest.IndexOf(exchanging)
+	if at < 0
+		return step.Unknown
+	step.Define("cmpxchg " + step.Combine(PointerIndex + LlvmType.Integer, step.rest.Substring(0, at)) + exchanged)
+Extracted Text
+	LlvmMemory.Read("extractvalue %c[1] : !llvm.struct<(i64, i1)>").Extracted.EndsWith("{ i64, i1 } %c, 1")
+	open = step.rest.IndexOf("[")
+	member = step.rest.Substring(open + 1, step.rest.IndexOf("]") - open - 1)
+	step.Define("extractvalue " + step.Type.Spelled + " " + step.Operand(step.rest.Substring(0, open)) + ", " + member)

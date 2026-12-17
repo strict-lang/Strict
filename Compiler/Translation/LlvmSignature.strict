@@ -1,0 +1,27 @@
+has text Text
+constant arrow = " -> "
+constant Adding = LlvmSignature("(f64, i64) -> f64")
+Parameters Texts
+	Adding.Parameters is ("double", "i64")
+	LlvmSignature("() -> ()").Parameters.Length is 0
+	LlvmSignature("(f64, (f64) -> f64) -> (f64, i1)").Parameters is ("double", "ptr")
+	LlvmType.SpellAll(text.Substring(1, Close - 1))
+Close Number
+	Adding.Close is 9
+	LlvmSignature("((f64) -> f64) -> f64").Close is 13
+	closed = text.IndexOf(")")
+	nested = text.IndexOf("(", 1)
+	nested < 0 or nested > closed then closed else CommaList(text).Closing(0)
+Returned Text
+	Adding.Returned is "double"
+	LlvmSignature("() -> ()").Returned is "void" and LlvmSignature("()").Returned is "void"
+	LlvmSignature("(f64) -> (f64)").Returned is "double"
+	LlvmSignature("(f64) -> (f64, i1)").Returned is "{ double, i1 }"
+	start = Close + 1 + arrow.Length
+	results = start < text.Length then text.Substring(start) else ""
+	if results.StartsWith("(") is false
+		return LlvmType(results).Spelled
+	spelled = LlvmType.SpellAll(results.Substring(1, results.Length - 2))
+	if spelled.Length > 1
+		return "{ " + Text.Combine(spelled, ", ") + " }"
+	spelled.Length is 1 then spelled.First else LlvmType.Nothing

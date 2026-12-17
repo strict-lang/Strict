@@ -53,9 +53,9 @@ Slots(types Texts, stale Numbers) Texts
 		Slot(types(value))
 Lower(slots Texts, targets Texts) Text slow
 	Sample.Lower(List(Text), List(Text) + sm75) is ""
-	optimized = MlirParts.RunTool("mlir-opt", Optimizing(slots), builder.tools)
-	translated = optimized is "" then MlirParts.RunTool("mlir-translate", Translating(slots), builder.tools) else optimized
-	translated is "" then MlirParts.RunTool("clang", Compiling(Share(slots), targets), builder.tools) else translated
+	optimized = Lowering(builder.tools).RunTool("mlir-opt", Optimizing(slots))
+	translated = optimized is "" then Lowering(builder.tools).RunTool("mlir-translate", Translating(slots)) else optimized
+	translated is "" then Lowering(builder.tools).RunTool("clang", Compiling(Share(slots), targets)) else translated
 Share(slots Texts) Texts slow
 	for slots
 		File(value + llExtension).Write(PtxCache(value).Read(llExtension).Replace("define internal ", "define linkonce_odr "))

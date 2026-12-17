@@ -1,0 +1,38 @@
+has instructions Texts
+constant loading = ("llvm.load volatile %p : !llvm.ptr -> ", "llvm.load %p atomic acquire {alignment = 8 : i64} : !llvm.ptr -> ")
+constant reading = ("llvm.getelementptr %p[%i, 1] : (!llvm.ptr, i64) -> !llvm.ptr, ", "arith.select %c, %a, %b : ")
+constant calling = ("func.call @f(%a) : (i1) -> ", "func.call_indirect %f(%a) : (i1) -> ")
+constant typed = loading + reading + calling
+constant types = ("i1", "i8", "i16", "i32", "i64", "f16", "f32", "f64", "!llvm.ptr", "vector<8xf64>", "!llvm.array<3 x i8>")
+constant storing = ("llvm.store %a, %p : i64, !llvm.ptr", "llvm.cmpxchg %p, %a, %b acq_rel acquire : !llvm.ptr, i64")
+constant making = ("llvm.alloca %n x f64 : (i64) -> !llvm.ptr", "llvm.extractvalue %c[1] : !llvm.struct<(i64, i1)>")
+constant other = ("llvm.intr.fabs(%a) : (f64) -> f64", "arith.floordivsi %a, %b : i64", "cf.switch %k : i64, [default: ^d, 1: ^b]")
+constant Fixed = LlvmVersion(storing + making + other)
+constant Loading = LlvmVersion("llvm.load %p : !llvm.ptr -> f64")
+Stamp Text
+	Loading.Stamp is not LlvmVersion("llvm.load %p : !llvm.ptr -> f32").Stamp
+	translated = Text.Combine(Lines, "\n") + LlvmFunction.Sample.Translated + LlvmModule.Sample.Translate(LlvmModule.Going)
+	" translated " + translated.Length + ":" + HashCode(translated).number
+Lines Texts
+	Loading.Lines.First is "  %t = load double, ptr %p, align 8"
+	for instructions
+		LlvmFunction.Sample.Write(LlvmStep.Parse(LlvmMath.Names, "    %t = " + value))
+Every LlvmVersion
+	Fixed.Every.instructions.Length > typed.Length * types.Length
+	LlvmVersion(instructions + Typed + Calculations)
+Typed Texts
+	Fixed.Typed.Length is typed.Length * types.Length
+	mutable lines = List(Mutable(Text))
+	for typed
+		start = value
+		for types
+			lines.Add(start + value)
+	lines
+Calculations Texts
+	Fixed.Calculations.First is "arith.addi %a, %b : i64"
+	compared = Extend(LlvmMath.Comparisons, " \"eq\" %a, %b : i64") + Extend(LlvmMath.Extremes, " %a, %b : f64")
+	Extend(LlvmMath.Operations, " %a, %b : i64") + Extend(LlvmMath.Casts, " %a : i32 to i64") + compared
+Extend(operations Dictionary(Text, Text), ending Text) Texts
+	Fixed.Extend(LlvmMath.Extremes, "!").First is "arith.maximumf!"
+	for operations
+		value.Key + ending

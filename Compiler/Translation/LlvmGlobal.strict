@@ -1,0 +1,84 @@
+has line Text
+constant Prefix = "  llvm.mlir.global "
+constant typed = " : "
+constant aligning = ") {alignment = "
+constant escapes = ("\\n", "\\t", "\\\"", "\\\\")
+constant fixed = "constant "
+constant unknown = "UnknownGlobal: "
+constant dense = "dense<"
+constant Texting = LlvmGlobal("  llvm.mlir.global constant @c(\"a (b) : \\0A\\00\") : !llvm.array<11 x i8>")
+constant Aligned = LlvmGlobal("  llvm.mlir.global thread_local @a(dense<0> : tensor<4xi64>) {alignment = 64 : i64} : !llvm.array<4 x i64>")
+constant Nested = LlvmGlobal("  llvm.mlir.global constant @n(\"a) {alignment = 8 : i64} : b\") : !llvm.array<9 x i8>")
+Translated Text
+	Nested.Translated is "@n = constant [9 x i8] c\"a) {alignment = 8 : i64} : b\""
+	Texting.Translated is "@c = constant [11 x i8] c\"a (b) : \\0A\\00\""
+	LlvmGlobal("  llvm.mlir.global external @t() : f64").Translated is "@t = external global double"
+	LlvmGlobal("  llvm.mlir.global internal @n(-2 : i64) : i64").Translated is "@n = internal global i64 -2"
+	Aligned.Translated is "@a = thread_local global [4 x i64] zeroinitializer, align 64"
+	Name + " = " + Flags + Kind.Spelled + Initial + Alignment
+Name Text
+	Texting.Name is "@c"
+	line.Substring(line.IndexOf("@"), Open - line.IndexOf("@"))
+Open Number
+	Aligned.Open is 34
+	line.IndexOf("(")
+Flags Text
+	Texting.Flags is "constant " and Aligned.Flags is "thread_local global "
+	LlvmGlobal("  llvm.mlir.global linkonce @n(2 : i64) : i64").Flags is Error
+	given = line.Substring(Prefix.Length, line.IndexOf("@") - Prefix.Length)
+	rest = given.Replace("external ", "").Replace("internal ", "").Replace(fixed, "").Replace("thread_local ", "")
+	if line.StartsWith(Prefix) is false or rest is not ""
+		return Error(unknown + line)
+	given.Replace(fixed, "") + (given.IndexOf(fixed) >= 0 then fixed else "global ")
+Kind LlvmType
+	Texting.Kind.mlir is "!llvm.array<11 x i8>"
+	Nested.Kind.mlir is "!llvm.array<9 x i8>"
+	LlvmType(line.Substring(line.LastIndexOf(typed) + typed.Length))
+Close Number
+	LlvmGlobal("  @t(\"a)\") : i8").Close is 9 and LlvmGlobal("  @t(1 : i8) : i8").Close is 11
+	line.IndexOf(")", line(Open + 1) is "\"" then line.IndexOf("\"", Open + 2) else Open)
+Alignment Text
+	Texting.Alignment is "" and Aligned.Alignment is ", align 64"
+	Nested.Alignment is ""
+	marked = line.IndexOf(aligning, Close)
+	if marked < 0
+		return ""
+	given = line.Substring(marked + aligning.Length)
+	", align " + given.Substring(0, given.IndexOf(" "))
+Initial Text
+	Aligned.Initial is " zeroinitializer" and LlvmGlobal("  llvm.mlir.global external @t() : f64").Initial is ""
+	LlvmGlobal("  llvm.mlir.global @t(\"a\\n\") : !llvm.array<2 x i8>").Initial is Error
+	LlvmGlobal("  llvm.mlir.global @t(dense<[1, 2]> : tensor<2xi64>) : !llvm.array<2 x i64>").Initial is " [i64 1, i64 2]"
+	given = line.Substring(Open + 1, Close - Open - 1)
+	if given is ""
+		return line.IndexOf(" external ") > 0 then "" else Error(unknown + line)
+	if given.StartsWith("\"")
+		return Escape(given)
+	" " + (given.StartsWith(dense) then Fill(given) else LlvmConstant(given).Value)
+Escape(given Text) Text
+	Texting.Escape("\"a\\00\"") is " c\"a\\00\""
+	Texting.Escape("\"\\\"\"") is Error
+	for escapes
+		if given.IndexOf(value) > 0
+			return Error("UnknownEscape: " + line)
+	" c" + given
+Fill(given Text) Text
+	Aligned.Fill("dense<0.0> : tensor<4xf32>") is "zeroinitializer"
+	LlvmGlobal("  @l() : !llvm.array<2 x i32>").Fill("dense<-1> : tensor<2xi32>") is "[i32 -1, i32 -1]"
+	LlvmGlobal("  @l() : !llvm.array<2 x f32>").Fill("dense<0.1> : tensor<2xf32>") is Error
+	items = given.Substring(dense.Length, given.IndexOf(">") - dense.Length)
+	if items is "0" or items is "0.0"
+		return "zeroinitializer"
+	element = Kind.Element
+	count = Kind.mlir.Substring(LlvmType.ArrayType.Length, Kind.Split - LlvmType.ArrayType.Length) to Number
+	listed = items.StartsWith("[") then items.Substring(1, items.Length - 2).Split(", ") else List(Text) + items
+	"[" + Text.Combine(Repeat(listed, element, count), ", ") + "]"
+Repeat(items Texts, element LlvmType, count Number) Texts
+	Aligned.Repeat(("1", "2"), LlvmType("i8"), 2) is ("i8 1", "i8 2")
+	Aligned.Repeat("3", LlvmType("i8"), 2) is ("i8 3", "i8 3")
+	Aligned.Repeat(("1", "2"), LlvmType("i8"), 3) is Error
+	if items.Length is not 1 and items.Length is not count
+		return Error(unknown + line)
+	for count
+		given = items(items.Length is 1 then 0 else value)
+		element.Spelled + " " + LlvmConstant("").Scalar(given, element.mlir)

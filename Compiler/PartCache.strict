@@ -38,6 +38,12 @@ Locate(stamp Text, key Text) Text
 	PartCache("o").Locate("s", "k").StartsWith("o/Tools/PartCache/")
 	PartCache("o").Locate("s", "k") is not PartCache("o").Locate("t", "k")
 	root + "/Tools/PartCache/" + (HashCode(stamp + "|" + key).number to Text)
+IsCurrent(part Text, key Text) Boolean slow
+	PtxCache("obj/output/Current").Save((".o", ownedExtension), ("compiled", "a")) is not Error
+	PartCache.IsCurrent("obj/output/Current", "a")
+	PartCache.IsCurrent("obj/output/Current", "b") is false
+	PartCache.IsCurrent("obj/output/Absent", "a") is false
+	File(part + ".o").Exists and File(part + ownedExtension).Exists and File(part + ownedExtension).ReadText is key
 IsCopied(source Text, into Text) Boolean slow
 	Directory.Create("obj/output/PartCopy") is not Error
 	PartCache(Copied).IsCopied(Copied + "/missing.o", Copied + "/out.o") is false

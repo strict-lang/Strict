@@ -58,7 +58,7 @@ Main Texts
 	Starting.Main.Index("    %started = func.call @Shape_$Start_0(%fresh) : (f64) -> f64") > 0
 	Both.Main.Index("    %total1 = func.call @strict_failures(%result, %result1) : (f64, f64) -> f64") > 0
 	"  ^usage:" is in Mixed.Main
-	Parted.Main.Index("    %result1 = scf.if %chosen1 -> (f64) {") > 40
+	Parted.Main.Index("  ^after1(%result1: f64):") > 40
 	constant self = "    %self = llvm.load %selfslot : !llvm.ptr -> f64"
 	printed = entry.IsCounted then List(Text) + EmitLines.Print else List(Text)
 	first = Instance(entry, "") + Arguments + Rejected + (self, EntryCall)
@@ -72,16 +72,18 @@ Part Texts
 	given = Entry(EmitFunction(entry, method = MethodEntry(entry.method, parameters = partParameters))).Arguments
 	given + ("    %part = arith.fptosi %arg0 : f64 to i64", "    %parts = arith.fptosi %arg1 : f64 to i64")
 Choose(lines Texts, suffix Text, number Number) Texts
-	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(3) is "    %result1 = scf.if %chosen1 -> (f64) {"
-	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(4) is "    %ran1 = 1"
+	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(3) is "    cf.cond_br %chosen1, ^run1, ^after1(%zero : f64)"
+	Parted.Choose(List(Text) + "    %result1 = 1", "1", 1)(5) is "    %ran1 = 1"
 	Parted.Choose(List(Text) + "    %result = 1", "", 0).First is "    %turn = arith.constant 0 : i64"
 	turn = "    %turn" + suffix + assigned + number + " : i64"
 	owner = "    %owner" + suffix + " = arith.remsi %turn" + suffix + ", %parts : i64"
 	chosen = "    %chosen" + suffix + " = arith.cmpi eq, %owner" + suffix + ", %part : i64"
-	opened = IrText.Indent + result + suffix + " = scf.if %chosen" + suffix + " -> (f64) {"
-	ran = lines.Slice(0, lines.Length - 1) + lines.Last.Replace(result + suffix + equals, "%ran" + suffix + equals)
-	yielded = "    scf.yield %ran" + suffix + " : f64"
-	(turn, owner, chosen, opened) + ran + (yielded, "    } else {", "    scf.yield %zero : f64", "    }")
+	after = "^after" + suffix + "("
+	forked = "    cf.cond_br %chosen" + suffix + ", ^run" + suffix + ", " + after + "%zero : f64)"
+	ran = "%ran" + suffix
+	body = lines.Slice(0, lines.Length - 1) + lines.Last.Replace(result + suffix + equals, ran + equals)
+	joined = ("    cf.br " + after + ran + " : f64)", "  " + after + result + suffix + ": f64):")
+	(turn, owner, chosen, forked, "  ^run" + suffix + ":") + body + joined
 Rejected Texts
 	Counted.Rejected.Length is 0
 	Mixed.Rejected(1) is "    %argfailed0 = func.call @strict_unhandled(%arg0) : (f64) -> i1"

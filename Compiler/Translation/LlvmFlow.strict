@@ -1,0 +1,99 @@
+has step LlvmStep
+constant typed = ") : ("
+constant BlockPrefix = "%b."
+constant IntrinsicPrefix = "llvm.intr."
+constant returning = "  ret "
+constant branching = "cf.br"
+constant forking = "cf.cond_br"
+constant arrow = " -> "
+constant Switching = LlvmFlow.Read("    cf.switch %k : i64, [default: ^d, 1: ^bb1]")
+Read(line Text) LlvmFlow
+	LlvmFlow.Read("    %t = func.call @f() : () -> f64").step.rest is "@f() : () -> f64"
+	LlvmFlow(LlvmStep.Parse(LlvmMath.Names, line))
+Written Text
+	LlvmFlow.Read("    return").Written is "  ret void"
+	LlvmFlow.Read("    cf.assert %c").Written is Error("UnknownInstruction: cf.assert %c")
+	if step.operation is forking
+		return Forked
+	if step.operation is branching
+		return Branched
+	step.operation is "return" then Returned else step.operation is "cf.switch" then Switched else step.Unknown
+Block(target Text) Text
+	LlvmFlow.Block("^bb12") is "bb12" and LlvmFlow.Block("^bb2(%a : f64)") is "bb2"
+	open = target.IndexOf("(")
+	open < 0 then target.Substring(1) else target.Substring(1, open - 1)
+Label(target Text) Text
+	LlvmFlow.Label("^bb12") is "label %b.bb12"
+	"label " + BlockPrefix + Block(target)
+Branched Text
+	LlvmFlow.Read("    cf.br ^bb2(%a : f64)").Branched is "  br label %b.bb2"
+	"  br " + Label(step.rest)
+Forked Text
+	LlvmFlow.Read("    cf.cond_br %c, ^bb1, ^bb2(%a, %b : f64, i64)").Forked is "  br i1 %c, label %b.bb1, label %b.bb2"
+	LlvmFlow.Read("    cf.cond_br %c weights([1, 2]), ^bb1, ^bb2").Forked is Error
+	LlvmFlow.Read("    cf.cond_br %c, ^bb1(%a : f64), ^bb1(%b : f64)").Forked is Error
+	parts = CommaList(step.rest).Items
+	if parts.Length is not 3 or Block(parts(1)) is Block(parts.Last)
+		return step.Unknown
+	"  br i1 " + step.Operand(parts.First) + ", " + Label(parts(1)) + ", " + Label(parts.Last)
+Targets Texts
+	LlvmFlow.Read("    cf.br ^bb2(%a : f64)").Targets is ("^bb2(%a : f64)")
+	LlvmFlow.Read("    cf.cond_br %c, ^bb1, ^bb2(%a : f64)").Targets is ("^bb1", "^bb2(%a : f64)")
+	Switching.Targets is ("^d", "^bb1")
+	if step.operation is branching
+		return List(Text) + step.rest
+	if step.operation is forking
+		return CommaList(step.rest).Items.Slice(1, 2)
+	for Cases
+		value.Substring(value.IndexOf("^"))
+Cases Texts
+	Switching.Cases is ("default: ^d", "1: ^bb1")
+	open = step.rest.IndexOf("[")
+	CommaList(step.rest.Substring(open + 1, step.rest.Length - open - 2)).Items
+Switched Text
+	Switching.Switched is "  switch i64 %k, label %b.d [ i64 1, label %b.bb1 ]"
+	at = step.rest.IndexOf(LlvmStep.OfType)
+	type = LlvmType(step.rest.Substring(at + 3, step.rest.IndexOf(", [") - at - 3)).Spelled
+	start = "  switch " + type + " " + step.Operand(step.rest.Substring(0, at)) + ", " + Label(Targets.First)
+	start + " [ " + Text.Combine(Choose(type), " ") + " ]"
+Choose(type Text) Texts
+	Switching.Choose("i64") is ("i64 1, label %b.bb1")
+	for Cases.Slice(1, Cases.Length - 1)
+		type + " " + value.Substring(0, value.IndexOf(":")) + ", " + Label(value.Substring(value.IndexOf("^")))
+Returned Text
+	LlvmFlow.Read("    return").Returned is "  ret void"
+	LlvmFlow.Read("    return %one : i64").Returned is "  ret i64 1"
+	LlvmFlow.Read("    return %a, %b : f64, i1").Returned is Error
+	if step.rest is ""
+		return returning + LlvmType.Nothing
+	returning + step.Combine(List(Text) + step.Type.Spelled, step.Listed)
+Called Text
+	LlvmFlow.Read("    %t = func.call @f(%one) : (i64) -> f64").Called is "  %t = call double @f(i64 1)"
+	LlvmFlow.Read("    func.call @f() : () -> ()").Called is "  call void @f()"
+	LlvmFlow.Read("    %t = func.call_indirect %h(%a) : (f64) -> f64").Called is "  %t = call double %h(double %a)"
+	LlvmFlow.Read("    llvm.call @printf(%a) vararg(!llvm.func<i32 (ptr, ...)>) : (!llvm.ptr) -> i32").Called is Error
+	LlvmFlow.Read("    %t:2 = func.call @f() : () -> (f64, f64)").Called is Error
+	callee = step.rest.Substring(0, step.rest.IndexOf("("))
+	Call(callee.StartsWith("@") then callee else step.Operand(callee), step.rest.Substring(callee.Length + 1))
+Call(callee Text, text Text) Text
+	LlvmFlow.Read("    %t = func.call").Call("@g", "%a, %b) : (f64, i1) -> i1").EndsWith(" i1 @g(double %a, i1 %b)")
+	closed = text.IndexOf(typed)
+	if closed < 0 or step.result.IndexOf(":") > 0
+		return step.Unknown
+	signature = LlvmSignature(text.Substring(closed + typed.Length - 1))
+	arguments = step.Combine(signature.Parameters, text.Substring(0, closed))
+	called = "call " + signature.Returned + " " + callee + "(" + arguments + ")"
+	step.result is "" then "  " + called else step.Define(called)
+Intrinsic Text
+	LlvmFlow.Read("    %t = llvm.intr.fabs(%a) : (f64) -> f64").Intrinsic is "  %t = call double @llvm.fabs.f64(double %a)"
+	LlvmFlow.Read("    llvm.intr.assume %a : i1").Intrinsic is Error
+	LlvmFlow.Read("    %t = llvm.intr.ctpop(%a) : (i64) -> i64").Intrinsic is Error
+	LlvmFlow.Read("    %t = llvm.call_intrinsic \"llvm.f\"() : () -> !llvm.ptr").Intrinsic is "  %t = call ptr @llvm.f()"
+	if step.rest.StartsWith("\"")
+		open = step.rest.IndexOf("(")
+		return Call("@" + step.rest.Substring(1, open - 2), step.rest.Substring(open + 1))
+	at = step.rest.IndexOf(arrow)
+	if at < 0 or step.rest.StartsWith("(") is false
+		return step.Unknown
+	name = "@llvm." + step.operation.Substring(IntrinsicPrefix.Length) + "."
+	Call(name + LlvmType(step.rest.Substring(at + arrow.Length)).Suffix, step.rest.Substring(1))
