@@ -5,6 +5,7 @@ has cores = 16
 constant Siblings = ("Ben", "DeltaEngine", "StrictComfy", "Solver", "BenServer", "DeltaEngineServer")
 constant siblingEnv = "set STRICT_GPU=0&& set STRICT_SERVER=&& set STRICT_DEADLINE=0&& "
 constant siblingSeconds = 1800
+constant gateEnv = "set STRICT_GATE=1&& "
 constant Missing = SiblingGate("no.exe")
 constant Passed = ProcessResult(0, "", "")
 constant longLine = ProcessResult(1, "./A.strict:line 3: CharacterCountMustBeWithinLimit: 130 > 120", "")
@@ -54,9 +55,11 @@ Names(repos Texts, positions Numbers) Texts
 Commands(repos Texts, runner Text) Texts
 	Missing.Commands(("Ben", "Solver"), "no.exe").Length is 2
 	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf("cd /d \"..\\Ben\"&& set STRICT_GPU=0&&") > 0
+	Missing.Commands(List(Text) + "Ben", "no.exe").First.IndexOf(gateEnv) > 0
+	Missing.Commands(List(Text) + "Ben", "old.exe").First.IndexOf(gateEnv) < 0
 	threads = "set STRICT_THREADS=" + cores.Clamp(1, 16) + "&& \"" + TypeSource.Absolute(runner)
 	for repos
-		"/c cd /d \"..\\" + value + "\"&& " + siblingEnv + threads + "\" check ."
+		"/c cd /d \"..\\" + value + "\"&& " + siblingEnv + (runner is target then gateEnv else "") + threads + "\" check ."
 Run(repos Texts, runner Text) List(ProcessResult) slow
 	Missing.Run(List(Text), "no.exe").Length is 0
 	repos.Length is 0 then List(ProcessResult) else Process.RunTools(shell, Commands(repos, runner), siblingSeconds, repos)

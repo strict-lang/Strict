@@ -6,7 +6,7 @@ constant Needed = TypeEntry(Homed, Name = "Strict/Bytecode/Homed")
 constant Empty = BinarySources(List(Text)).Header
 constant Written = Home.Save(Home.Pack(Empty, List(TypeEntry) + Homed, List(Text))) is not Error
 constant Linking = "../../Bytecode/obj/Homed\tStrict/Bytecode/Homed\tRun"
-constant Extension = ".strictbinary"
+constant Extension = ".strictbinary" + BuildOutput.GateSuffix
 constant Separator = ";"
 constant Texted = MethodEntry(MethodEntry.HelloRun, Name = "Texted", declaredType = "Strict/Text")
 constant Converter = TypeEntry("A", List(MemberEntry), (MethodEntry(Texted, Name = "to"), Texted))

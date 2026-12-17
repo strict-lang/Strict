@@ -6,6 +6,9 @@ constant trialExe = "obj/output/Baselines/strict.exe"
 constant Trial = SiblingBaseline(trialRepo, "obj/output/Baselines")
 constant owner = "/owner"
 constant standing = "a\nb"
+constant gateRoot = "obj/output/GateRoot"
+constant gateKept = gateRoot + "/Ben/obj/Main.strictbinary"
+constant Gated = SiblingBaseline(gateRoot + "/Strict")
 constant IsTrialReady = Directory.Create(Trial.home) is not Error and Process.RunTool("git", "init -q " + trialRepo).exitCode is 0
 Key Text slow
 	IsTrialReady and File(trialFile).Write("Run\n\t0") is not Error
@@ -66,3 +69,30 @@ Known(executable Text) Texts slow
 	isOwned = File(Kept).Exists and BinarySources.Recall(home + owner, executable) is not ""
 	lines = isOwned then File(Kept).ReadLines else List(Text)
 	lines.Length > 1 and lines(0) is Key then lines.Slice(1, lines.Length - 1) else List(Text)
+Settle(repos Texts, isInstalled Boolean) slow
+	Directory.Create(gateRoot + "/Strict") is not Error and Directory.Create(gateRoot + "/Ben/obj") is not Error
+	File(gateKept).Write("old") is not Error and File(gateKept + BuildOutput.GateExtension).Write("new") is not Error
+	Gated.Settle(List(Text) + "Ben", false) is not Error and File(gateKept).ReadText is "old"
+	File(gateKept + BuildOutput.GateExtension).Exists is false
+	File(gateKept + BuildOutput.GateExtension).Write("new") is not Error
+	Gated.Settle(List(Text) + "Ben", true) is not Error
+	File(gateKept).ReadText is "new" and File(gateKept + BuildOutput.GateExtension).Exists is false
+	for Folders(repos)
+		Move(value + "/obj", isInstalled)
+Folders(repos Texts) Texts
+	Gated.Folders(List(Text) + "Ben").First is gateRoot + "/Strict/../Ben"
+	Gated.Folders(List(Text) + "Missing").Length is 1
+	mutable found = List(Text)
+	for repos
+		repo = folder + "/../" + value
+		found = found + repo + ResolveCheck.Tree(repo)
+	found
+Move(objFolder Text, isInstalled Boolean)
+	Gated.Move(gateRoot + "/Missing/obj", true) is not Error
+	for Directory.Files(objFolder, "*" + BuildOutput.GateExtension)
+		plain = value.Substring(0, value.Length - BuildOutput.GateExtension.Length)
+		if isInstalled
+			File(plain).Delete
+			File(value).Rename(plain)
+		else
+			File(value).Delete

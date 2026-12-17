@@ -14,11 +14,11 @@ constant Shaped = GeometryTypes.Sample.lines + SubstringLengths.Short.lines + ("
 constant faulty = Shaped + ParameterLimit.Five.lines + StatusCodes.Stopping.lines + SingleLists.Sample.lines + MagicNumbers.Upper.lines + Branches.Doubled.lines + ErrorDrops.Zeroed.lines + Brackets.Sample.lines + ErrorValues.Reading.lines
 constant Found = ValidateCheck.CheckFile("Web/WebA.strict", faulty, List(Text), false) to Text
 constant strictExtension = ".strict"
-constant validatedExtension = ".validated"
+constant validatedExtension = ".validated" + BuildOutput.GateSuffix
 constant compilerLine = "validators|" + BinarySources.CompilerStamp
 constant CompilerPrefix = compilerLine + "\n"
 constant missing = "\nMissing.strict|0\nNext"
-constant PartStamp = "/obj/Validated.stamp"
+constant PartStamp = "/obj/Validated.stamp" + BuildOutput.GateSuffix
 constant ValidatedText = "Validated "
 constant strictFiles = "*.strict"
 Run(folder Text, root Text) Number native
@@ -105,7 +105,7 @@ WriteStamp(path Text, key Text) slow
 	File(refuseAdded).Rename(refuseUnreached) is not Error
 	ValidateCheck.Key(refuseEmpty, refuseDir, List(Text)) is not File(refuseStamp).ReadText
 	File(refuseUnreached).Delete is not Error
-	stamp = path.EndsWith(".strict") then BuildOutput.Intermediate(path) + ".validated" else path + "/obj/Validated.stamp"
+	stamp = path.EndsWith(strictExtension) then BuildOutput.Intermediate(path) + validatedExtension else path + PartStamp
 	Directory.Create(Path(stamp).PathOnly.text)
 	File(stamp).Write(key)
 Key(folder Text, root Text, mutations Texts, sources = SourceFiles(root), found = List(Text)) Text slow

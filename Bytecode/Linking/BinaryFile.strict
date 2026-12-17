@@ -11,7 +11,7 @@ constant strictbinaryExtension = ".strictbinary"
 Path Text
 	Probe.Path is "./Bytecode/obj/Probe.strictbinary"
 	intermediate = BuildOutput.Intermediate(source)
-	intermediate.Substring(0, intermediate.Length - 7) + strictbinaryExtension
+	intermediate.Substring(0, intermediate.Length - 7) + BinaryLinks.Extension
 Save(bytes Bytes)
 	Probe.Save(Greeting) is not Error and File(Probe.Path).ReadBytes is Greeting
 	WholeFile(Path).Write(bytes)

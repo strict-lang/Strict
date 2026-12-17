@@ -95,7 +95,9 @@ Refuse(executable Text, target Text, isFull = false) Text
 		return unrunnable
 	refused = Uncheck(executable, target, true)
 	stage = Process.Variable(strictStage)
-	gate.Keep(refused is "" then Fixpoint(executable, target, true, false).Refusal(stage) else refused)
+	refusal = gate.Keep(refused is "" then Fixpoint(executable, target, true, false).Refusal(stage) else refused)
+	SiblingBaseline(gate.Folder).Settle(SiblingGate.Siblings, refusal is "")
+	refusal
 Unrunnable(executable Text, target Text) Text
 	Intermediates.Unrunnable("obj/output/A.exe", "obj/output/A.new.exe") is ""
 	Intermediates.Unrunnable("obj/output/strict.exe", "obj/output/missing.new.exe").Length > 0
