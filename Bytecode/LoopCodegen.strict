@@ -229,9 +229,11 @@ Iterate(iterator Node, block CodeBlock) Node
 	Iterating.Iterate(Node(NodeKind.Identifier, "a"), CodeBlock.Empty.Declare("a", "As")).text is "a"
 	Iterating.Iterate(Node(NodeKind.Identifier, "r"), CodeBlock.Empty.Declare("r", TypeName.Range)).text is "r"
 	Iterating.Iterate(Node(NodeKind.Identifier, "m"), CodeBlock.Empty.Declare("m", "List(Number or Text)")).text is "m"
+	Iterating.Iterate(Node(NodeKind.Identifier, "p"), CodeBlock.Empty.Declare("p", "List(List(Text, Number))")).text is "p"
 	type = methods.values.TypeOf(iterator, block)
 	types = methods.values.inference.types
-	if type is TypeName.Range or types.IsPlural(type) or types.ElementType(type).IndexOf(" or ") > 0
+	isList = type.StartsWith("List(") and types.ElementType(type) is not "Unknown"
+	if type is TypeName.Range or types.IsPlural(type) or isList
 		return iterator
 	isIterated = types.MethodsOf(type).TypeOf(Keyword.For).StartsWith("Iterator")
 	isIterated then Node(NodeKind.Member, Keyword.For, iterator) else iterator

@@ -211,10 +211,12 @@ DeclaredType(typeName Text, name Text, depth Number) Text
 	Options.DeclaredType(TypeName.Text, "Parsed", 3) is ""
 	Options.DeclaredType("Settings", "Parsed", 3) is TypeName.Any
 	Options.DeclaredType(TypeName.Text, "to", 3) is TypeName.Text
+	constant table = KnownTypes("Dictionary", Scope("pairs", TypeName.List), NoMembers, NoMembers)
+	table.DeclaredType("Dictionary(Text, Number)", "pairs", 1) is "List(List(Text, Number))"
 	typeMembers = Instantiation(value).Members(typeName, MembersOf(typeName))
 	member = typeMembers.TypeOf(name)
 	if member is not "" and (member is not name or MethodsOf(member).TypeOf(name) is "")
-		return member
+		return Instantiation(value).PairType(typeName, member)
 	if MethodsOf(typeName).TypeOf(name) is not "" or depth is 0
 		return MethodsOf(typeName).TypeOf(name)
 	holder = Holder(typeName, name, depth)

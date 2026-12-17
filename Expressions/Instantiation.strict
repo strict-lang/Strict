@@ -38,6 +38,7 @@ constant Paired = Scope("pair", "Couple(Text, Text)")
 constant generics = "Generics"
 constant unknown = "Unknown"
 constant list = "List("
+constant dictionary = "Dictionary("
 Name(node Node, inference TypeInference, scope Scope, current Scope) Text
 	Pairing.Name(Mixed, Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is "Couple(Text, Number)"
 	Pairing.Name(Node(NodeKind.Call, "Text"), Inferring, KnownTypes.NoMembers, KnownTypes.NoMembers) is ""
@@ -116,6 +117,12 @@ Members(typeName Text, members Scope) Scope
 		argument = IsGeneric(type) then Argument(typeName, value) else type
 		concrete.Add(type is generics then Plural(argument) else argument)
 	Scope(members.names, concrete)
+PairType(typeName Text, member Text) Text
+	Pairing.PairType("Dictionary(Text, Number)", TypeName.List) is "List(List(Text, Number))"
+	Pairing.PairType("Dictionary(Text, Number)", "Number") is "Number"
+	Pairing.PairType("Couple(Text, Number)", TypeName.List) is TypeName.List
+	isPair = member is TypeName.List and typeName.StartsWith(dictionary)
+	isPair then list + list + typeName.Substring(dictionary.Length) + ")" else member
 IsGeneric(type Text) Boolean
 	Pairing.IsGeneric(TypeName.Generic) and Pairing.IsGeneric("Couple") is false
 	Instantiation(KnownTypes("S", Couples.members, Couples.methods, Scope(" trait", "true"))).IsGeneric("S")
