@@ -3,3 +3,11 @@ OfNumber(amount Number) Number
 	Allocations.OfNumber(7) < Allocations.OfNumber(2000)
 	earlier = Process.Executed(5)
 	VmValue.OfNumber(amount).number is amount then Process.Executed(5) else earlier
+InThreads(count Number) Number native
+	Allocations.InThreads(200000) >= 400000
+	earlier = Process.Executed(5)
+	Name(count).Length is count then Process.Executed(5) else earlier
+Name(count Number) Texts
+	Allocations.Name(2) is ("item 0 allocated", "item 1 allocated")
+	for count
+		"item " + value + " allocated"

@@ -77,7 +77,7 @@ CheckCleanDirty(repo Text) Text slow
 	cleanBuilt.exitCode is 0 then "" else "CleanBuildRanCheck: clean checkout failed on skipped test: " + cleanBuilt.Output
 CheckSelfBuild(repo Text) Text slow
 	SeedMiniRepo(repo)
-	exe = repo + "/" + Path(CheckTests.Tool).FileName.text
+	exe = Place(repo, CheckTests.Tool)
 	home = Directory.Current
 	Directory.Change(repo)
 	first = Process.RunTool(exe, buildCommand, buildSeconds)
@@ -90,13 +90,17 @@ CheckSelfBuild(repo Text) Text slow
 	if isCurrent is false or second.exitCode is not 0 or "is up to date" is not in (second.Output + second.error)
 		return "SecondSelfBuildNotUpToDate: second strict build did not report up to date: " + second.Output + second.error
 	""
+Place(repo Text, tool Text) Text
+	CheckCommandLine.Place("a", "./strict.new.exe") is "a/strict.exe"
+	CheckCommandLine.Place("a", "./strict.new") is "a/strict"
+	repo + "/" + Path(tool).FileName.text.Replace(".new", "")
 SeedMiniRepo(repo Text) slow
 	Directory.Create(repo + "/Compiler")
 	Directory.Create(repo + "/Networking/native")
 	for Directory.Files(".", "*.strict") + Directory.Files("Compiler", "NativeRuntime*.mlir")
 		ignore(PartCache.IsCopied(value, repo + "/" + value.Replace("\\", "/").Replace("./", "")))
 	ignore(PartCache.IsCopied("Networking/native/Socket.c", repo + "/Networking/native/Socket.c"))
-	ignore(PartCache.IsCopied(CheckTests.Tool, repo + "/" + Path(CheckTests.Tool).FileName.text))
+	ignore(PartCache.IsCopied(CheckTests.Tool, Place(repo, CheckTests.Tool)))
 	File(repo + "/Compiler/Strict.strict").Write(miniStrict)
 	ignore(Process.RunTool(gitTool, gitInit + repo + "\""))
 	for Range(0, 9)

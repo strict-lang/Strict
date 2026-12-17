@@ -1949,16 +1949,35 @@
     return %elapsed : f64
   }
   // Process.Executed counts once a program asked for it (strict_executed_on): loops and elements of parallel loops on
-  // the CPU (0, 1) and of GPU kernels (2, 3) and allocations (4, strict_gc_allocate), with a relaxed add and no clock so
-  // counting costs nothing measurable
-  llvm.mlir.global internal @strict_executed(dense<0> : tensor<5xi64>) : !llvm.array<5 x i64>
+  // the CPU (0, 1) and of GPU kernels (2, 3) with a relaxed add and no clock, allocations (strict_gc_allocate) in a
+  // cache line per lane: one counter for all threads took 70 % of the time of a build on 96 threads and lost counts
+  llvm.mlir.global internal @strict_executed(dense<0> : tensor<4xi64>) : !llvm.array<4 x i64>
+  llvm.mlir.global internal @strict_allocations(dense<0> : tensor<4096xi64>) {alignment = 64 : i64} : !llvm.array<4096 x i64>
+  func.func private @strict_allocations_taken() -> i64 {
+    %zero = arith.constant 0 : i64
+    %stride = arith.constant 8 : i64
+    %entries = arith.constant 4096 : i64
+    %table = llvm.mlir.addressof @strict_allocations : !llvm.ptr
+    cf.br ^loop(%zero, %zero : i64, i64)
+  ^loop(%entry: i64, %sum: i64):
+    %more = arith.cmpi slt, %entry, %entries : i64
+    cf.cond_br %more, ^lane, ^done
+  ^lane:
+    %slot = llvm.getelementptr %table[0, %entry] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %taken = llvm.atomicrmw xchg %slot, %zero monotonic : !llvm.ptr, i64
+    %added = arith.addi %sum, %taken : i64
+    %next = arith.addi %entry, %stride : i64
+    cf.br ^loop(%next, %added : i64, i64)
+  ^done:
+    return %sum : i64
+  }
   llvm.mlir.global internal @strict_executed_on(0 : i64) : i64
   func.func private @strict_executed_add(%offset: i64, %elements: i64) attributes {llvm.passthrough = ["alwaysinline"]} {
     %one = arith.constant 1 : i64
     %table = llvm.mlir.addressof @strict_executed : !llvm.ptr
-    %loopSlot = llvm.getelementptr %table[0, %offset] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<5 x i64>
+    %loopSlot = llvm.getelementptr %table[0, %offset] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4 x i64>
     %elementOffset = arith.addi %offset, %one : i64
-    %elementSlot = llvm.getelementptr %table[0, %elementOffset] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<5 x i64>
+    %elementSlot = llvm.getelementptr %table[0, %elementOffset] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4 x i64>
     %loops = llvm.load %loopSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %moreLoops = arith.addi %loops, %one : i64
     llvm.store %moreLoops, %loopSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
@@ -1979,7 +1998,7 @@
   func.func private @strict_process_executed(%self: f64) -> f64 {
     %zero = arith.constant 0 : i64
     %one = arith.constant 1 : i64
-    %five = arith.constant 5 : i64
+    %four = arith.constant 4 : i64
     %onSlot = llvm.mlir.addressof @strict_executed_on : !llvm.ptr
     llvm.store %one, %onSlot atomic monotonic {alignment = 8 : i64} : i64, !llvm.ptr
     // the threads this process can use (STRICT_THREADS or the default), also before its first parallel loop
@@ -1991,17 +2010,20 @@
     %table = llvm.mlir.addressof @strict_executed : !llvm.ptr
     cf.br ^loop(%zero, %first : i64, f64)
   ^loop(%index: i64, %built: f64):
-    %more = arith.cmpi slt, %index, %five : i64
+    %more = arith.cmpi slt, %index, %four : i64
     cf.cond_br %more, ^body, ^done
   ^body:
-    %slot = llvm.getelementptr %table[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<5 x i64>
+    %slot = llvm.getelementptr %table[0, %index] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4 x i64>
     %taken = llvm.atomicrmw xchg %slot, %zero monotonic : !llvm.ptr, i64
     %amount = arith.sitofp %taken : i64 to f64
     %added = func.call @strict_list_add(%built, %amount) : (f64, f64) -> f64
     %next = arith.addi %index, %one : i64
     cf.br ^loop(%next, %added : i64, f64)
   ^done:
-    return %built : f64
+    %allocations = func.call @strict_allocations_taken() : () -> i64
+    %allocated = arith.sitofp %allocations : i64 to f64
+    %all = func.call @strict_list_add(%built, %allocated) : (f64, f64) -> f64
+    return %all : f64
   }
   llvm.mlir.global internal constant @strict_line_format("\36\00\00\00\00\00\00\00\36\00\00\00\00\00\00\00Line %s executed %.0f times in %.2f ms (self %.2f ms)\0A\00") : !llvm.array<71 x i8>
   llvm.mlir.global internal @strict_line_callees(0.0 : f64) : f64
@@ -5682,8 +5704,11 @@
     %isCounting = func.call @strict_executed_wanted() : () -> i1
     cf.cond_br %isCounting, ^counting, ^counted
   ^counting:
-    %countSlot = llvm.mlir.addressof @strict_executed : !llvm.ptr
-    %allocationSlot = llvm.getelementptr %countSlot[0, 4] : (!llvm.ptr) -> !llvm.ptr, !llvm.array<5 x i64>
+    %countLane = func.call @strict_gc_lane_index() : () -> i64
+    %laneShift = arith.constant 3 : i64
+    %countEntry = arith.shli %countLane, %laneShift : i64
+    %countSlot = llvm.mlir.addressof @strict_allocations : !llvm.ptr
+    %allocationSlot = llvm.getelementptr %countSlot[0, %countEntry] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
     %allocations = llvm.load %allocationSlot atomic monotonic {alignment = 8 : i64} : !llvm.ptr -> i64
     %nextAllocation = arith.constant 1 : i64
     %moreAllocations = arith.addi %allocations, %nextAllocation : i64

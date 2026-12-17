@@ -213,6 +213,8 @@ IsExternalSafe(kind Text, method Text) Boolean
 	Doubling.IsExternalSafe(file, "ReadLines") and Doubling.IsExternalSafe(testBudget, "Entered")
 	Doubling.IsExternalSafe(file, "from") and Doubling.IsExternalSafe("Number", "Random") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Process", "Variable")
+	Purity(Doubling.function, 2, true).IsExternalSafe("Process", "Executed")
+	Doubling.IsExternalSafe("Process", "Executed") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe(file, "ReadLines")
 	Purity(Doubling.function, 2, true).IsExternalSafe(file, "Write") is false
 	Purity(Doubling.function, 2, true).IsExternalSafe("Socket", "Connect") is false
@@ -223,7 +225,7 @@ IsExternalSafe(kind Text, method Text) Boolean
 	if kind is file or kind is "Directory"
 		return kind is file then method is in fileReads else method is in dirReads
 	if kind is in ("Process", testBudget)
-		return method is in processReads
+		return method is in processReads or isParallel and method is "Executed"
 	if kind is in Hosted.Kinds then kind + "." + method is in HostedMethods.Methods else false
 		return kind is in ("Number", "Degrees", "Ratio", "Vector2", "ConstantCache", testBudget, "Memo")
 	kind is not in ("Library", "TextReader", "TextWriter", "BytesReader", "BytesWriter", "GpuMemory")
