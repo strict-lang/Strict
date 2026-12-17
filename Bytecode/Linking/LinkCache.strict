@@ -86,9 +86,10 @@ KeepBase(files Texts, current Dictionary(Text, TypeEntry)) Dictionary(Text, Type
 	baseNames = ResolveCheck.TypeNames(baseFiles)
 	allowed = LinkSignature.MarkOwned(baseNames + (Mentions.Reserved - baseNames), exclude)
 	owned = LinkSignature.MarkOwned(baseNames, exclude)
+	baseRoot = TypeSource.Root
 	mutable kept = Dictionary(Text, TypeEntry)
 	for current
-		if LinkSignature.IsOwned(value.Value.Name, owned) and IsBaseEntry(value.Value, allowed)
+		if LinkSignature.IsOwned(value.Value.Name, owned) and IsBaseEntry(value.Value, allowed, baseRoot)
 			kept(value.Key) = value.Value
 	kept
 Save(sourced BinarySources, known Dictionary(Text, TypeEntry), exclude Texts, failed Number) Number slow
@@ -141,8 +142,9 @@ IsBaseEntry(entry TypeEntry, allowed Dictionary(Text, Boolean), baseRoot Text = 
 	true
 Base(files Texts) Texts
 	Sample.Base(FileCompiler.Logging + "App/Main.strict").Length is 3
+	baseRoot = TypeSource.Root
 	for files
-		if IsBase(value)
+		if IsBase(value, baseRoot)
 			value
 IsBase(file Text, baseRoot Text = TypeSource.Root) Boolean
 	Sample.IsBase("./Logger.strict") and LinkCache("App").IsBase("App/Main.strict")
@@ -151,8 +153,9 @@ IsBase(file Text, baseRoot Text = TypeSource.Root) Boolean
 	folder is baseRoot or folder is root or baseRoot is not "." and folder.StartsWith(baseRoot + "/")
 BaseStamps(files Texts, stamps Numbers) Numbers
 	Sample.BaseStamps(FileCompiler.Logging + "App/Main.strict", (1, 2, 3, 4)).Length is 3
+	baseRoot = TypeSource.Root
 	for files
-		if IsBase(value)
+		if IsBase(value, baseRoot)
 			stamps(index)
 Write(files Texts, stamps Numbers, known Dictionary(Text, TypeEntry), exclude Texts, isProject = false) slow
 	Sample.Write(FileCompiler.Logging, (1, 2, 3), sampleKnown, List(Text) + "Skip") is not Error

@@ -27,14 +27,15 @@ Unhome(signed Texts) Texts
 	if signed is round.signatures and round.linker.Homes.Length > 0
 		return List(Text)
 	fresh = LinkFresh(round, LinkFresh.Unplaced, round.linker.covered)
+	baseRoot = TypeSource.Root
 	mutable missing = List(Mutable(Text))
 	for signed
 		type = Signature(value).Type
-		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and IsExternalBase(type) is false
+		if type is not in round.linker.Homes and type.IndexOf("(") < 0 and IsExternalBase(type, baseRoot) is false
 			if fresh.Covering(value) is "" and type is not in missing
 				missing.Add(type)
 	missing
-IsExternalBase(type Text, baseRoot Text = TypeSource.Root) Boolean
+IsExternalBase(type Text, baseRoot Text) Boolean
 	Single.IsExternalBase("Strict/Logger", ".") is false
 	LinkHomes(LinkRound(Linker(Linker.Sample, Sourced = Linker.Placed))).IsExternalBase("Strict/Tripling", "/elsewhere")
 	baseRoot is not "." and round.linker.SourcePath(type).StartsWith(baseRoot + "/")

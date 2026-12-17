@@ -23016,6 +23016,16 @@
     %directRes = func.call @strict_process_tools(%context, %zeroI, %lines) : (!llvm.ptr, i64, i64) -> f64
     cf.br ^finish
   ^pooled:
+    // a tool runs for long and its thread only waits: known as a long loop all helpers start theirs at once, not 16 first
+    %bodyPointer = builtin.unrealized_conversion_cast %body : (!llvm.ptr, i64, i64) -> f64 to !llvm.ptr
+    %bodyKey = llvm.ptrtoint %bodyPointer : !llvm.ptr to i64
+    %keyShift = arith.constant 4 : i64
+    %keyHigh = arith.shrui %bodyKey, %keyShift : i64
+    %keyMask = arith.constant 4095 : i64
+    %keyIndex = arith.andi %keyHigh, %keyMask : i64
+    %longTable = llvm.mlir.addressof @strict_pool_long : !llvm.ptr
+    %longSlot = llvm.getelementptr %longTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    llvm.store %bodyKey, %longSlot : i64, !llvm.ptr
     cf.cond_br %hasLimit, ^limited, ^unlimited
   ^limited:
     %limRan = func.call @strict_parallel_ordered(%body, %context, %capped) : ((!llvm.ptr, i64, i64) -> f64, !llvm.ptr, i64) -> f64

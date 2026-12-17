@@ -107,8 +107,9 @@ CollectAll(paths Texts, root Text, sourced = NoSources, inference TypeInference 
 	NativeFolder.CollectAll(Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
 	files = sourced.sources
 	usedFiles = files.Length > 0 then files else SourceFiles(root).Of(FileCompiler.Normalize(paths.First), paths)
-	restamped = paths.Length > 1 then BinarySources(usedFiles).Stamped else BinarySources(usedFiles)
-	stamped = sourced.stamps.Length is usedFiles.Length and usedFiles.Length > 0 then sourced else restamped
+	isStamped = sourced.stamps.Length is usedFiles.Length and usedFiles.Length > 0
+	unstamped = BinarySources(usedFiles)
+	stamped = isStamped then sourced else (paths.Length > 1 then unstamped.Stamped else unstamped)
 	rounds = Rounds(paths, root, stamped, files.Length > 0 then inference else ResolveCheck.Inference(usedFiles))
 	if rounds.Length < paths.Length
 		return List(TypeEntry)
