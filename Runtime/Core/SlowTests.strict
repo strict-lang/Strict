@@ -1,3 +1,4 @@
+constant countKind = "tests"
 constant Recommended = 500
 constant Starting = InstructionEntry.Invoke(1, ("Strict/Runtime/Core/TestBudget", "Start", "Strict/Number", "place", "kind"), (0, 1), -1)
 constant Three = MethodEntry(TestCodegen.Runner, List(MemberEntry), "Strict/Number", (Starting, Starting, Starting))
@@ -56,8 +57,18 @@ CountStored(path Text) Number slow
 	entries = cache.Head(File(cache.Path).ReadBytes)
 	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
 		return Number.NotFound
+	Tally(OwnOffers(cache.Path), entries)
+Tally(memo OwnOffers, entries List(ZipEntry)) Number
+	SlowTests.Tally(OwnOffers("./Boolean.strict"), BinaryFile.Packing) is -1
+	OwnOffers.Stable.Keep(BinaryFile.Packing, countKind, List(Text) + "7") is ("7")
+	SlowTests.Tally(OwnOffers.Stable, BinaryFile.Packing) is 7
+	kept = memo.Find(entries, countKind)
+	if kept.Length > 1
+		return kept(1) to Number
 	decoder = EntryDecoder.Of(entries(1).content)
-	decoder.Has(TestCodegen.Runner) then Count(decoder.Select("", List(Text) + TestCodegen.Runner)) else Number.NotFound
+	runner = TestCodegen.Runner
+	count = decoder.Has(runner) then Count(decoder.Select("", List(Text) + runner)) else Number.NotFound
+	memo.Keep(entries, countKind, List(Text) + (count to Text)).First to Number
 Natives(path Text) Texts slow
 	SlowTests.Natives("Missing.strict").Length is 0
 	for File(path).Exists then File(path).ReadLines else List(Text)

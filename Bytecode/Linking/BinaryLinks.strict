@@ -17,7 +17,6 @@ constant Growing = BinaryFile("./Bytecode/Growing.strict")
 constant Tested = TypeEntry("A", List(MemberEntry), List(MethodEntry) + MethodEntry(Texted, Name = TestCodegen.Runner))
 constant Missing = TypeEntry("Strict/Missing", List(MemberEntry), List(MethodEntry))
 constant Unknown = TypeEntry("", List(MemberEntry), List(MethodEntry))
-constant bytecodeExtension = ".bytecode"
 constant toText = "to "
 Lines(types List(TypeEntry), names Texts, linker Linker) Texts
 	User.Lines((Needed, Missing), (Needed.Name, Missing.Name), Pooled) is ("\tStrict/Bytecode/Homed\tRun", "")
@@ -120,8 +119,7 @@ Claim(entries List(ZipEntry), stamps Dictionary(Text, Number)) TypeEntry
 IsTested(entries List(ZipEntry)) Boolean
 	User.IsTested(BinaryFile.Packing) is false
 	User.IsTested(Home.Unpack(Home.Pack(Empty, List(TypeEntry) + Tested, List(Text))))
-	isCoded = entries.Length > 1 and entries(1).Name.EndsWith(bytecodeExtension)
-	isCoded then EntryDecoder.Of(entries(1).content).Has(TestCodegen.Runner) else false
+	TestCodegen.Runner is in OwnOffers(file.Path).Decode(entries)
 Own(entries List(ZipEntry)) TypeEntry
 	BinaryLinks(BinaryFile.Probe).Own(BinaryFile.Packing) is TypeEntry.HelloLogger
 	BinaryLinks(BinaryFile.Probe).Own(List(ZipEntry)) is Unknown

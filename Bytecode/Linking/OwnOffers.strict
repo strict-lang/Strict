@@ -1,0 +1,33 @@
+has path Text
+constant offeredKind = "offered"
+constant testKind = "offers_test"
+constant Stable = OwnOffers("./Any.strict")
+constant Fresh = OwnOffers("obj/output/OwnOffersFresh.strict")
+constant Other = BinaryFile.Probe.Unpack(BinaryFile.Probe.Pack(BinarySources(List(Text)).Header, List(TypeEntry) + TypeEntry.CharacterEntry, List(Text)))
+constant IsFreshWritten = File(Fresh.path).Write("Run") is not Error
+Find(entries List(ZipEntry), kind Text) Texts
+	Stable.Keep(BinaryFile.Packing, testKind, List(Text) + "A") is ("A")
+	Stable.Find(BinaryFile.Packing, testKind).Last is "A"
+	Stable.Find(Other, testKind).Length is 0
+	IsFreshWritten and Fresh.Keep(BinaryFile.Packing, testKind, List(Text) + "A") is ("A")
+	IsFreshWritten and Fresh.Find(BinaryFile.Packing, testKind).Length is 0
+	stored = Memo.Texts(path, kind)
+	stored.Length > 0 and stored.First is Size(entries) then stored else List(Text)
+Keep(entries List(ZipEntry), kind Text, values Texts) Texts
+	Stable.Keep(BinaryFile.Packing, testKind, List(Text) + "B") is ("B")
+	ignore(Memo.Keep(path, kind, (List(Text) + Size(entries)) + values))
+	values
+Decode(entries List(ZipEntry)) Texts
+	"Run" is in Stable.Decode(BinaryFile.Packing)
+	Stable.Decode(BinaryFile.Packing) is Stable.Decode(BinaryFile.Packing)
+	Stable.Decode(List(ZipEntry)).Length is 0
+	if entries.Length < 2 or entries(1).Name.EndsWith(".bytecode") is false
+		return List(Text)
+	stored = Find(entries, offeredKind)
+	if stored.Length > 0
+		return stored.Slice(1, stored.Length - 1)
+	Keep(entries, offeredKind, EntryDecoder.Of(entries(1).content).Offered)
+Size(entries List(ZipEntry)) Text
+	Stable.Size(BinaryFile.Packing) is (BinaryFile.Packing(1).content.Length to Text)
+	Stable.Size(List(ZipEntry)) is ""
+	entries.Length > 1 then entries(1).content.Length to Text else ""

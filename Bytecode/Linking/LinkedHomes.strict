@@ -116,10 +116,10 @@ Fits(parts Texts, summary Texts, stamps Dictionary(Text, Number)) Boolean
 	asked = parts(2) is "" then List(Text) else parts(2).Split(BinaryLinks.Separator)
 	start = 2 + 2 * names.Length
 	summary.First is baseText or (asked - summary.Slice(start, summary.Length - start)).Length is 0
-AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number), built = 0) Boolean
-	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello)
-	User.AreLinked(Unlinked, EntryDecoder.Hello) is false
-	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello) is false
+AreLinked(links ZipEntry, offered Texts, known = Dictionary(Text, Number), built = 0) Boolean
+	BinaryLinks.Written and User.AreLinked(BinaryLinks.Pointing, EntryDecoder.Hello.Offered)
+	User.AreLinked(Unlinked, EntryDecoder.Hello.Offered) is false
+	User.AreLinked(ZipEntry("links", ByteEncoder.Empty.UnicodeBytes("\tA\tMissing")), EntryDecoder.Hello.Offered) is false
 	lines = ByteEncoder(links.content).Spell(0, links.content.Length).Lines
 	mutable summaries = List(Mutable(Texts))
 	for lines
@@ -129,7 +129,7 @@ AreLinked(links ZipEntry, own EntryDecoder, known = Dictionary(Text, Number), bu
 		parts = value.Split(Tab)
 		isOwn = parts.Length is 3 and parts(0) is ""
 		asked = isOwn and parts(2) is not "" then parts(2).Split(BinaryLinks.Separator) else List(Text)
-		if isOwn then parts(1) is "" or (asked - own.Offered).Length > 0 else Fits(parts, summaries(index), stamps) is false
+		if isOwn then parts(1) is "" or (asked - offered).Length > 0 else Fits(parts, summaries(index), stamps) is false
 			return false
 	true
 IsBaseFresh(parts Texts, built Number) Boolean
