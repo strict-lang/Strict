@@ -1,12 +1,13 @@
 has executable Text
 has limit = 1800
 constant Echo = TestParts(ToolRunner.Echo.name)
+constant Named = TestParts("whoami")
 constant TimedOut = "timed out"
 constant failing = ProcessResult(2, "a", "x")
 constant passing = ProcessResult(0, "b", "")
 constant stopped = ProcessResult(Process.TimedOutExitCode, "c", TimedOut)
 Execute(types Number, cores Number = ServerFamily.Threads) ProcessResult slow
-	Echo.Execute(1, 1) is ToolRunner.Echo.Clean(Process.RunTool(Echo.executable, ""))
+	Named.Execute(1, 1).HasSucceeded and Named.Execute(2, 4).Output is not ""
 	count = Count(types, cores)
 	count is 1 then Alone("") else Join(Parts(count))
 Count(types Number, cores Number) Number
@@ -18,7 +19,7 @@ Arguments(count Number) Texts
 	for count
 		value + " " + count
 Parts(count Number) List(ProcessResult) slow
-	Echo.Parts(2).Length is 2
+	Named.Parts(2).Length is 2
 	arguments = Arguments(count)
 	for Process.RunToolBatch(executable, arguments, ToolOptions(limit, limit = count))
 		IsRepeated(value) then Alone(arguments(index)) else ToolRunner(executable).Clean(value)

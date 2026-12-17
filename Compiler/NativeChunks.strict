@@ -42,7 +42,13 @@ Compile(chunks List(Texts), root Text, base Text, files Texts = List(Text)) List
 		return (List(TypeEntry), List(TypeEntry))
 	loaded = Decodings(Prepare(chunks, root, base, files), chunks, root, files)
 	for chunks
-		loaded(index).Length > 0 then loaded(index) else NativeFolder(selection, false).CollectAll(value, root)
+		loaded(index).Length > 0 then loaded(index) else Renew(Chunk(base, index), value, root)
+Renew(output Text, paths Texts, root Text) List(TypeEntry) native
+	File(dangling).Write("x") is not Error
+	NativeChunks("*").Renew(dangling, NativeFolder.Hellos, ".")(1).Name is "Strict/Examples/HelloLogger"
+	File(dangling).Exists is false
+	File(output).Delete
+	NativeFolder(selection, false).CollectAll(paths, root)
 Clash(chunks List(Texts)) Text
 	NativeChunks.Clash(Single) is ""
 	NativeChunks.Clash(Clashing).StartsWith("SameNamedTypes: P in a/P.strict and b/P.strict, a build keys")
@@ -142,16 +148,6 @@ FrontendStamp(root Text) Number
 	recorded = BinarySources.Recall(root + "/obj/Strict.frontend", Process.Current.executable)
 	identity = recorded is "" then BinarySources.CompilerStamp else recorded to Number
 	StampFor(TypeEntry.FormatVersion, (identity, Settings))
-FrontendList(root Text) Texts
-	"./Bytecode/Linking/BinaryFile.strict" is in NativeChunks.FrontendList(".")
-	"./Expressions/BodyParser.strict" is in NativeChunks.FrontendList(".")
-	"./Validators/AccumulatedLoops.strict" is in NativeChunks.FrontendList(".")
-	"./Compiler/NativeChunks.strict" is in NativeChunks.FrontendList(".")
-	("./Compiler/MlirParts.strict" is in NativeChunks.FrontendList(".")) is false
-	"./Number.strict" is in NativeChunks.FrontendList(".") and "./Text.strict" is in NativeChunks.FrontendList(".")
-	"./Runtime/Core/TestBudget.strict" is in NativeChunks.FrontendList(".")
-	"./Regex/Regex.strict" is in NativeChunks.FrontendList(".")
-	CodegenStamp(root).FrontendSources
 Settings Number
 	NativeChunks.Settings >= 0 and NativeChunks.Settings < 4
 	(Linker.IsChecking then 1 else 0) + (Process.Variable("STRICT_LANES_CHECK") is "1" then 2 else 0)
@@ -182,11 +178,8 @@ Decode(output Text, count Number, byName = NativeFolder.NoTypes) List(TypeEntry)
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Decode(Saving, 2)(1).Name is "Strict/Examples/HelloLogger"
 	File(dangling).Write(BinaryFile(dangling).Pack(List(Number), List(TypeEntry), danglingLink)) is not Error
-	NativeChunks.Decode(dangling, 1, FolderBuild.CountedMap).Length is 0 and File(dangling).Exists is false
+	NativeChunks.Decode(dangling, 1, FolderBuild.CountedMap).Length is 0
 	if File(output).Exists is false
 		return List(TypeEntry)
 	types = FolderBuild.DecodeEntries(BinaryFile(output).Unpack(File(output).ReadBytes), byName)
-	if types.Length >= count
-		return types
-	File(output).Delete
-	List(TypeEntry)
+	types.Length < count then List(TypeEntry) else types

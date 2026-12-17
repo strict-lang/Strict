@@ -57,6 +57,12 @@ Hash(file Text) Number slow
 FrontendSources Texts slow
 	"./Compiler/NativeChunks.strict" is in CodegenStamp(".").FrontendSources
 	"./Compiler/MlirParts.strict" is not in CodegenStamp(".").FrontendSources
+	"./Bytecode/Linking/BinaryFile.strict" is in CodegenStamp(".").FrontendSources
+	"./Expressions/BodyParser.strict" is in CodegenStamp(".").FrontendSources
+	"./Validators/AccumulatedLoops.strict" is in CodegenStamp(".").FrontendSources
+	"./Number.strict" is in CodegenStamp(".").FrontendSources and "./Text.strict" is in CodegenStamp(".").FrontendSources
+	"./Runtime/Core/TestBudget.strict" is in CodegenStamp(".").FrontendSources
+	"./Regex/Regex.strict" is in CodegenStamp(".").FrontendSources
 	for Inputs
 		isFrontend = value.IndexOf(compiler) < 0 or IsCodegen(value, Path(value).FileName.text) is false
 		if value.EndsWith(".strict") and isFrontend
