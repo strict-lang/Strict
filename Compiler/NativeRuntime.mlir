@@ -25616,13 +25616,30 @@
     return
   }
   // a parallel loop whose body reaches tensor or token kernels (MlirPurity.IsReachingGpu) only forks without a usable
-  // GPU (none or STRICT_GPU=0): its pool threads cannot use the GPU and would run those kernels on the CPU
+  // GPU (none or STRICT_GPU=0): its pool threads cannot use the GPU and would run those kernels on the CPU; an untried GPU
+  // is not opened for the question (300 ms, often no kernel runs), a driver library is enough to stay serial
   func.func private @strict_parallel_forkable() -> i1 {
     %true = arith.constant true
     %minimum = func.call @strict_gpu_threshold() : () -> i64
     %never = arith.constant 9223372036854775807 : i64
     %isOff = arith.cmpi eq, %minimum, %never : i64
-    cf.cond_br %isOff, ^done(%true : i1), ^asked
+    cf.cond_br %isOff, ^done(%true : i1), ^tried
+  ^tried:
+    %zero = arith.constant 0 : i64
+    %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
+    %state = llvm.load %stateSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
+    %untried = arith.cmpi eq, %state, %zero : i64
+    cf.cond_br %untried, ^driver, ^asked
+  ^driver:
+    %none = llvm.mlir.zero : !llvm.ptr
+    %false = arith.constant false
+    %nvidia = func.call @strict_gpu_library(%false) : (i1) -> !llvm.ptr
+    %noNvidia = llvm.icmp "eq" %nvidia, %none : !llvm.ptr
+    cf.cond_br %noNvidia, ^amd, ^done(%false : i1)
+  ^amd:
+    %library = func.call @strict_gpu_library(%true) : (i1) -> !llvm.ptr
+    %noLibrary = llvm.icmp "eq" %library, %none : !llvm.ptr
+    cf.br ^done(%noLibrary : i1)
   ^asked:
     %ready = func.call @strict_gpu_ready() : () -> i1
     %free = arith.xori %ready, %true : i1
