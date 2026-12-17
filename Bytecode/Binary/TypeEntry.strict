@@ -152,7 +152,8 @@ JustName Text
 	TypeEntry("Strict/Process", List(MemberEntry), List(MethodEntry)).JustName is "Process"
 	HelloLogger.JustName is "HelloLogger"
 	HelloLogger.ShortName("Strict/List(Strict/X)") is "List(Strict/X)"
-	Name.Substring(Name.LastIndexOf("/") + 1, Name.Length - Name.LastIndexOf("/") - 1)
+	slash = Name.LastIndexOf("/")
+	Name.Substring(slash + 1, Name.Length - slash - 1)
 UsedTypes Texts
 	TypeEntry("A", List(MemberEntry) + MemberEntry.LoggerMember, List(MethodEntry)).UsedTypes is ("Strict/Logger")
 	TypeEntry("A", List(MemberEntry), MethodEntry.Logged).UsedTypes is (strictNumber, "Strict/Logger")

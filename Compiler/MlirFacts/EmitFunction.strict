@@ -31,10 +31,11 @@ Symbol Text
 	EmitFunction(Counter.types, Shape, MethodEntry(Counter.method, Name = "<")).Symbol is "Shape_Less_0"
 	if IsForeign
 		return ForeignName + "_foreign"
-	first = types.Length > 0 and types.First.JustName is type.JustName then types.First.Name else type.Name
-	primary = type.JustName is in typeIndex then types(typeIndex(type.JustName)).Name else first
+	just = type.JustName
+	first = types.Length > 0 and types.First.JustName is just then types.First.Name else type.Name
+	primary = just is in typeIndex then types(typeIndex(just)).Name else first
 	clean = type.Name.StartsWith("Strict/") then type.Name.Substring(7) else type.Name
-	name = Escape(primary is type.Name then type.JustName else clean)
+	name = Escape(primary is type.Name then just else clean)
 	conversion = method.Name is "to" then "_" + Escape(TypeEntry.ShortName(method.returnType)) else ""
 	plain = Escape(method.Name)
 	spelled = method.Name is in operatorNames then operatorWords(operatorNames.Index(method.Name)) else plain
