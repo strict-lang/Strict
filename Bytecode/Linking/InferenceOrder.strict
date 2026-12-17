@@ -1,4 +1,5 @@
 has root Text
+constant covering = 0.98
 constant Sample = InferenceOrder(".")
 constant Trials = ("./Trial.strict", "./Examples/Worlds/Arena/Trial.strict", "./Examples/Worlds/Arena/Ghost.strict")
 constant Swapped = (Trials(1), Trials(0), Trials(2))
@@ -79,12 +80,16 @@ AreUnique(files Texts, inference TypeInference) Boolean
 IsSeeded(cache LinkCache, sourced BinarySources, count Number) Boolean slow
 	LinkCache.IsSaved and InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(LinkCache.Many, LinkCache.ManySigned), 1)
 	InferenceOrder.IsSeeded(LinkCache.Sample, BinarySources(FileCompiler.Logging, (1, 2, 3)), 1) is false
+	constant edited = BinarySources(LinkCache.Many, LinkCache.ManySigned.Slice(0, LinkCache.ManySigned.Length - 1) + 1)
+	InferenceOrder.IsSeeded(LinkCache.Sample, edited, 1) and InferenceOrder.IsSeeded(LinkCache.Sample, edited, 2) is false
 	files = sourced.sources
 	if files.Length < InferenceDisk.MinimumFiles
 		return false
 	base = cache.Base(files)
 	hasBase = base.Length < InferenceDisk.MinimumFiles or base.Length is files.Length or File(cache.CachePath(base)).Exists
-	hasBase and cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps) >= count
+	if hasBase is false or cache.StoredCount(cache.CachePath(files, true), files, sourced.stamps) >= count
+		return hasBase
+	cache.At(files, sourced.stamps, Dictionary(Text, TypeEntry), false).Length >= count * covering
 MainEntries(host FileCompiler, paths Texts, files Texts) List(TypeEntry)
 	constant seededHost = FileCompiler(isChecked = true, Inferred = InferenceDisk.Logged)
 	Sample.MainEntries(seededHost, List(Text) + "./Logger.strict", FileCompiler.Logging).First.Name is "Logger"

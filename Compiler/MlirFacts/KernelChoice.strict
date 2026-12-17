@@ -136,7 +136,10 @@ IsRecordRead(entry InstructionEntry) Boolean
 IsCompiler Boolean
 	KernelChoice(ParallelEmit.Compiling.function, 2).IsCompiler
 	KernelChoice(StepFacts.Doubling, 2).IsCompiler is false
-	function.types.Length > 0 then TypeEntry.ShortName(function.types.First.Name) is "Strict" else false
+	constant Tested = List(TypeEntry) + TypeEntry("Strict/Compiler/AndroidBuild", List(MemberEntry), List(MethodEntry))
+	KernelChoice(EmitFunction(StepFacts.Doubling, types = Tested), 2).IsCompiler
+	first = function.types.Length > 0 then function.types.First.Name else ""
+	TypeEntry.ShortName(first) is "Strict" or first.StartsWith("Strict/Compiler/")
 IsLaneEntry(at Number) Boolean
 	KernelChoice(ByteLanes.Sample.function, 0).IsLaneEntry(3)
 	KernelChoice(ByteLanes.Sample.function, 0).IsLaneEntry(0) is false

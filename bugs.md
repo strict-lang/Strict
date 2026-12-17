@@ -1,0 +1,1 @@
+- `strict check` accepts an argument of a wrong type when it is a constant: `constant Nothing = List(Text)` passed to a parameter `known Dictionary(Text, Number)` has 0 issues, natively it is an AccessViolation (a `TypeInference` constant passed to `LinkCache.At` crashed the compiler).

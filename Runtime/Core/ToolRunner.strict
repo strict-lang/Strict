@@ -3,6 +3,7 @@ constant IsWindows = Process.OperatingSystem is "Windows"
 constant Echo = IsWindows then ToolRunner("cmd") else ToolRunner("echo")
 constant Echoed = IsWindows then "/c echo " else ""
 constant jobBytes = 1e9
+constant leastParts = 96
 constant PartBytes = 2.5e8
 constant flaky = ProcessResult(1, "ok\nTest failed: a\n  got: 2\nw\nx\ny", "z")
 constant Rerun = "Rerunning "
@@ -73,9 +74,8 @@ Wave(available Number, count Number, bytes = jobBytes, cores Number = ServerFami
 	limit = count.Minimum(cores.Maximum(1))
 	available <= 0 then limit else (available / bytes).Floor.Clamp(1, limit)
 Parts(cores Number = ServerFamily.Threads) Number
-	ToolRunner.Parts(12) is 12 and ToolRunner.Parts(24) is 24 and ToolRunner.Parts(96) is 96
-	ToolRunner.Parts(2) is 4
-	cores.Maximum(4)
+	ToolRunner.Parts(12) is 96 and ToolRunner.Parts(128) is 128
+	cores.Maximum(leastParts)
 IsCrash(exitCode Number) Boolean
 	ToolRunner.IsCrash(139)
 	ToolRunner.IsCrash(-1073741819)
