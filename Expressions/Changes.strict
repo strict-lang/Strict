@@ -6,6 +6,7 @@ constant Summing = ("mutable wide Counter", "Effort Number", "	wide.Effort")
 constant Known = Scope(List(Text) + "Counter.", List(Text) + "known")
 constant Ticking = Changes(("mutable count Number", "has step Number = 1", "Next Number", "\tcount = count + step", "\tcount", "Twice Number", "\tNext + Next", "Size Number", "\tstep", "Half(number Number) Number", "\tnumber / 2"))
 constant Reading = Changes(Ticking.lines, true)
+constant filed = ("has Size", "has files Texts")
 constant changes = "changes"
 constant equals = " = "
 Members Texts
@@ -31,6 +32,11 @@ Methods Texts
 Touched Texts
 	Changes(("has count Number", "Next Number", "\tcount"), true).Touched is ("Next")
 	Reading.Touched is Reading.Methods
+	Changes(filed + ("Blank Number", "\tImage(Size(1), files = 2)"), true).Touched.Length is 0
+	Changes(filed + ("Get(at Number) Text", "\tfiles(at)", "First Text", "\tGet(0)"), true).Touched is ("Get", "First")
+	Changes(filed + ("Wide Number", "\tSize.Width"), true).Touched is ("Wide")
+	Changes(filed + ("Look Text", "\tfiles(0)", "Free Number", "\tList(Look)"), true).Touched is ("Look")
+	Changes(filed + ("to Number", "\tfiles.Length", "Read Number", "\tFile(1) to Number"), true).Touched is ("to")
 	members = Members
 	mutable changing = List(Text)
 	mutable found = members.Length is 0 then List(Text) else Find(members, changing)
@@ -125,13 +131,27 @@ IsUsed(tokens Texts, at Number, members Texts, changing Texts) Boolean
 	Ticking.IsUsed(("count", "."), 0, List(Text) + "count", List(Text)) is false
 	Ticking.IsUsed(("count", "+", "Next"), 0, List(Text) + "count", List(Text)) is false
 	token = tokens(at)
-	if at > 0 and tokens(at - 1) is "."
+	if at > 0 and (tokens(at - 1) is "." or isReading and IsTyping(tokens, at))
 		return false
-	if token is in changing or isReading and (token is in members or token is Implicit.Value)
+	isRead = isReading and IsNaming(tokens, at) is false
+	if token is in changing or isRead and (token is in members or token is Implicit.Value)
 		return true
 	next = at + 2 < tokens.Length then tokens(at + 2) else ""
 	isMember = token is in members and at + 1 < tokens.Length and tokens(at + 1) is "." and next.Lower is not next
 	isMember and IsChangingCall(token, next)
+IsTyping(tokens Texts, at Number) Boolean
+	Reading.IsTyping(("a", "to", "Text"), 1) and Reading.IsTyping(("List", "(", "Look", ")"), 2)
+	Reading.IsTyping(("Show", "(", "Look", ")"), 2) is false and Reading.IsTyping(List(Text) + "Look", 0) is false
+	isElement = at > 1 and tokens(at - 1) is "(" and tokens((at - 2).Maximum(0)) is in (TypeName.List, TypeName.Dictionary)
+	isElement or tokens(at) is in ("to", "in")
+IsNaming(tokens Texts, at Number) Boolean
+	Reading.IsNaming(("Image", "(", "files", "=", "2", ")"), 2) and Reading.IsNaming(("Size", "(", "1", ")"), 0)
+	Reading.IsNaming(("files", "=", "2"), 0) is false and Reading.IsNaming(("files", "(", "1", ")"), 0) is false
+	Reading.IsNaming(("Numbers", "(", "1", ")"), 0) is false and Reading.IsNaming(List(Text) + "Size", 0) is false
+	token = tokens(at)
+	next = at + 1 < tokens.Length then tokens(at + 1) else ""
+	isType = token(0).Lower is not token(0) and token.EndsWith("s") is false
+	isType and next is "(" or at > 0 and next is "=" and tokens(at - 1) is in ("(", ",")
 IsChangingCall(member Text, method Text) Boolean
 	Changes(Summing).IsChangingCall("wide", "Effort")
 	Changes(Summing, false, Known).IsChangingCall("wide", "Effort") is false

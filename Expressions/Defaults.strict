@@ -12,6 +12,24 @@ constant Adding = Defaults(("A(x Number) N", "\tx"))
 constant Named = Scope("A", "N")
 constant Widths = Defaults(List(Text) + "has width Number with value > 0")
 constant Empty = Defaults(List(Text))
+constant keyed = (
+	"has data Number",
+	"has Body",
+	"Key(at Number) Number",
+	"	Key(1) is 1",
+	"	data + at",
+	"Deep Number",
+	"	Deep is 2",
+	"	found = Key(1)",
+	"	found",
+	"Free(size Number = 1) Number",
+	"	Free(data) is 1",
+	"	Body.Idle * size"
+)
+constant Keyed = Defaults(keyed)
+constant needs = "needs"
+constant statements = ("\tif ", "\tfor ", "\treturn ", "\tmutable ")
+constant deepIndent = "\t\t"
 constant equals = " = "
 constant constantText = "constant "
 Add(scope Scope, knownNames Texts = List(Text)) Scope
@@ -44,6 +62,7 @@ Constructors(scope Scope, names Texts, members Scope) Scope
 Parameters(methods Scope, isContract Boolean, knownNames Texts = List(Text)) Scope
 	Defaults(("A(x Number) N", "\tx")).Parameters(Scope("A", "N"), false).TypeOf("A types") is "Number"
 	"\t types" is not in Defaults(("A(x Number) N", "\tx")).Parameters(Scope("A", "N"), false).names
+	Keyed.Parameters(Scope("Key", "Number"), false).TypeOf("Key needs") is needs
 	mutable scope = isContract then Scope(List(Text) + " trait", List(Text) + "true") else Scope(List(Text), List(Text))
 	shape = TypeShape(lines)
 	for lines
@@ -51,7 +70,8 @@ Parameters(methods Scope, isContract Boolean, knownNames Texts = List(Text)) Sco
 			entries = HeaderEntries(HeaderTokens(Tokenizer(value).Tokens), methods).Parameters
 			scope = scope.WithAll(entries.names, entries.types)
 	touched = ChangedParameters(lines).Add(Steps(List(Text)).Members(lines))
-	added = Changes(lines).Add(Changes(lines, true, knownNames = knownNames).Add(touched))
+	reading = Changes(lines, true, knownNames = knownNames).Add(Mark(touched))
+	added = Changes(lines).Add(reading)
 	scope.WithAll(added.names, added.types)
 Of(methods Scope, members Scope, names Texts, knownNames Texts = List(Text)) Scope
 	Sampled.Of(Scope("Add", "Number"), Scope("x", "Number"), "x").TypeOf(Implicit.From) is "x"
@@ -120,3 +140,73 @@ NextEnum(line Text, current Number) Number
 		if Parser(tokens).Leaf(tokens(3)).Kind is NodeKind.Number
 			return tokens(3) to Number + 1
 	current
+Needing Texts
+	Keyed.Needing is ("Key", "Deep")
+	Defaults(keyed + ("Key(text) Number", "	1")).Needing.Length is 0
+	Defaults(("has data Number", "*(other) Number", "	data", "Free Number", "	1 * 2")).Needing.Length is 0
+	Defaults(("has data Number", "Twice = data * 2")).Needing is ("Twice")
+	if Changes(lines, true).Members.Length is 0
+		return List(Text)
+	plain = Production
+	if plain.Length is 0
+		return plain
+	TypeShape(plain).IsMemberLine(plain.First) then Changes(plain, true).Touched else List(Text)
+Production Texts
+	Keyed.Production is ("has data", "Key", "	data + at", "Deep", "	found = Key(1)", "	found", "Free", "	Body.Idle * size")
+	names = Headers
+	mutable first = 0
+	mutable kept = List(Mutable(Text))
+	for lines
+		head = value.StartsWith("\t") then "" else Head(value, names)
+		first = value.StartsWith("\t") then first else (head is "" then lines.Length else Begin(index))
+		if head is not "" or index >= first
+			kept.Add(head is "" then value else head)
+	kept
+Headers Texts
+	Keyed.Headers is ("Key", "Deep", "Free") and Defaults(keyed + ("Key(text) Number", "	1")).Headers.Count("Key") is 2
+	shape = TypeShape(lines)
+	for lines
+		if shape.IsMethodHeader(value)
+			Tokenizer(value).Tokens.First
+Head(line Text, names Texts) Text
+	Keyed.Head("has data Number = 1", List(Text)) is "has data" and Keyed.Head("has Body", List(Text)) is ""
+	Keyed.Head("Key(at Number) Number", List(Text) + "Key") is "Key"
+	Keyed.Head("Key(at Number) Number", ("Key", "Key")) is "" and Keyed.Head("to Text", List(Text) + "to") is ""
+	Keyed.Head("Text(at Number) Text", List(Text) + "Text") is ""
+	Keyed.Head("Twice = data * 2", List(Text) + "Twice") is "Twice = data * 2" and Keyed.Head(")", List(Text)) is ""
+	Keyed.Head("constant A = 1", List(Text)) is "" and Keyed.Head("", List(Text)) is ""
+	if line.Trim is ""
+		return ""
+	tokens = Tokenizer(line).Tokens
+	isMember = tokens.First is in (Keyword.Has, Keyword.Mutable)
+	name = isMember then tokens(1) else tokens.First
+	isUpper = name(0).Lower is not name(0)
+	if isMember
+		return isUpper then "" else tokens.First + " " + name
+	if isUpper is false or names.Count(name) > 1 or Instantiation.IsBaseName(name)
+		return ""
+	TypeShape(lines).IsComputed(line) then line else name
+Begin(header Number) Number
+	Keyed.Begin(2) is 4 and Keyed.Begin(5) is 7 and Keyed.Begin(0) is 0
+	mutable last = header
+	for Range(header + 1, FileCheck.LastLine(lines, header) + 1)
+		line = lines(value)
+		if IsStatement(line)
+			return value
+		last = line.StartsWith(deepIndent) or line.StartsWith("\t)") then last else value
+	last
+IsStatement(line Text) Boolean
+	Defaults.IsStatement("\tfound = 1") and Defaults.IsStatement("\tif data > 0")
+	Defaults.IsStatement("\tfor") and Defaults.IsStatement("\tformat(1)") is false
+	Defaults.IsStatement("\tKey(at = 1) is 1") is false and Defaults.IsStatement("\tconstant found = 1") is false
+	Defaults.IsStatement("\t\tfound = 1") is false
+	for statements
+		if line.StartsWith(value) or line is value.TrimEnd
+			return true
+	line.IndexOf(equals) > 0 and line.StartsWith(deepIndent) is false and Tokenizer(line.Trim).Tokens(1) is "="
+Mark(scope Scope) Scope
+	Keyed.Mark(Scope("a", "b")).TypeOf("Key needs") is needs and Keyed.Mark(Scope("a", "b")).TypeOf("Free needs") is ""
+	mutable added = scope
+	for Needing
+		added = added.With(value + " needs", needs)
+	added

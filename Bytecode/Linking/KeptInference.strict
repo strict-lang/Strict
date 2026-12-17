@@ -59,6 +59,10 @@ Signature(lines Texts) Text
 	Empty.Signature(("Go(extra = 1) Number", "\textra")) is not Empty.Signature(("Go(extra = 2) Number", "\textra"))
 	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Text", "\t\"1\""))
 	Empty.Signature(("Go Number", "\t1")) is not Empty.Signature(("Go Number", "\t1", "Extra Number", "\t5"))
+	Empty.Signature(("has a Number", "Go Number", "\t1")) is not Empty.Signature(("has a Number", "Go Number", "\ta"))
+	Describe(lines) + "|" + (Defaults(lines).Needing to Text)
+Describe(lines Texts) Text
+	Empty.Describe(("has a Number", "Go Number", "\t1")) is Empty.Describe(("has a Number", "Go Number", "\ta"))
 	marks = Changes(lines).Methods + "|" + Changes(lines, true).Methods
 	Text.Combine(ConstantLines(lines).Unindented + marks, "\n")
 Mentioned(files Texts, at Number) KeptInference

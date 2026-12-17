@@ -172,7 +172,7 @@ CallIssue(call Node, scope Scope, current Scope) Text
 		return "MethodNotFound: " + instance + "." + call.text + hint
 	fewest = BareCalls(inference).Fewest(instance, call.text)
 	issue = "ArgumentMissing: " + instance + "." + call.text + " got " + (call.children.Length - 1) + " of " + fewest
-	fewest > call.children.Length - 1 then issue else ""
+	fewest > call.children.Length - 1 then issue else BareCalls(inference).Refuse(call, scope, current)
 UnknownMembers(call Node) Texts
 	Counting.UnknownMembers(Parser(Tokenizer("c + cs").Tokens).Parse).Length is 0
 	Counting.UnknownMembers(Parser(Tokenizer("c.Count(size = 2)").Tokens).Parse).Length is 0

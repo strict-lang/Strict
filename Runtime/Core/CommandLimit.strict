@@ -2,6 +2,7 @@ has arguments Texts
 constant unitSeconds = 300
 constant checkSeconds = 600
 constant longSeconds = 1800
+constant daySeconds = 86400
 constant Hint = " s, set STRICT_DEADLINE to more seconds (0 turns it off)"
 constant Unit = CommandLimit(("test", "Math/Size.strict", ".", "unit"))
 constant test = "test"
@@ -18,6 +19,11 @@ Seconds Number
 	isUnit = command is test and isFile and "unit" is in arguments and "native" is not in arguments
 	isLong = command is in (test, "build") and "nightly" is not in arguments
 	isUnit then unitSeconds else (command is "check" then checkSeconds else (isLong then longSeconds else 0))
+Tool(setting = Process.Variable("STRICT_DEADLINE")) Number
+	CommandLimit.Tool("") is longSeconds and CommandLimit.Tool("7200") is 7200
+	CommandLimit.Tool("0") is daySeconds
+	limit = setting is "" then longSeconds else setting to Number
+	limit > 0 then limit else daySeconds
 Armed Texts slow
 	setting = Process.Variable("STRICT_DEADLINE")
 	limit = setting is "" then Seconds else setting to Number

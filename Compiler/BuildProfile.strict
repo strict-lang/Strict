@@ -148,7 +148,8 @@ ByName(shared Dictionary(Text, TypeEntry)) Dictionary(Text, TypeEntry)
 Pick(byName Dictionary(Text, TypeEntry), name Text, at Number, methods Texts) TypeEntry
 	BuildProfile.Pick(FolderBuild.CountedMap, NativeFolder.Counting.Name, 8, List(Text)).methods.Length is 0
 	BuildProfile.Pick(NativeFolder.NoTypes, NativeFolder.Counting.Name, -1, List(Text)).Name is ""
-	if name is not in byName
+	BuildProfile.Pick(FolderBuild.CountedMap, NativeFolder.Counting.Name, 8, ("Run", "Reverse")).Name is ""
+	if name is not in byName or BinaryLinks.User.Absent(byName(name), methods).Length > 0
 		return BinaryLinks.Unknown
 	found = byName(name)
 	at < 0 then TypeEntry(found, Name = name) else TypeEntry(name, found.members, BinaryLinks.User.Pick(found, methods))

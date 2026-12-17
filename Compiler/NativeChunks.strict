@@ -3,6 +3,8 @@ constant Size = 8
 constant RootSize = 7
 constant Saving = "obj/output/Hellos.strictbinary"
 constant Unsaved = "obj/output/Unsaved.strictbinary"
+constant dangling = "obj/output/Dangling.strictbinary"
+constant danglingLink = List(Text) + "Strict/A:Reverse"
 constant Pended = "obj/output/Pended"
 constant cachedInf = "obj/output/Infer.inference"
 constant hellos = List(Texts) + NativeFolder.Hellos
@@ -179,7 +181,12 @@ Decode(output Text, count Number, byName = NativeFolder.NoTypes) List(TypeEntry)
 	NativeChunks.Decode(Unsaved, 1).Length is 0
 	NativeChunks("*").Save(Saving, ".", NativeFolder.Hellos) is not Error
 	NativeChunks.Decode(Saving, 2)(1).Name is "Strict/Examples/HelloLogger"
+	File(dangling).Write(BinaryFile(dangling).Pack(List(Number), List(TypeEntry), danglingLink)) is not Error
+	NativeChunks.Decode(dangling, 1, FolderBuild.CountedMap).Length is 0 and File(dangling).Exists is false
 	if File(output).Exists is false
 		return List(TypeEntry)
 	types = FolderBuild.DecodeEntries(BinaryFile(output).Unpack(File(output).ReadBytes), byName)
-	types.Length < count then List(TypeEntry) else types
+	if types.Length >= count
+		return types
+	File(output).Delete
+	List(TypeEntry)

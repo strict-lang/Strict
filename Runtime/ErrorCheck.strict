@@ -1,6 +1,6 @@
 has entry InstructionEntry
 constant Returning = ErrorCheck(InstructionEntry(InstructionType.CheckError, List(Text), List(Number) + 0, 0, 0))
-constant Testing = ErrorCheck(InstructionEntry(InstructionType.CheckError, List(Text) + "tested", (0, 7, 8, 12)))
+constant Testing = ErrorCheck(InstructionEntry(InstructionType.CheckError, List(Text) + ErrorCodegen.Tested, (0, 7, 8, 12)))
 Next(position Number, checked VmValue, length Number) Number
 	Returning.Next(3, VmValue.Failed, 10) is 10
 	Testing.Next(3, VmValue.Failed, 10) is 12

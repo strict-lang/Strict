@@ -6,8 +6,9 @@ constant inTime = InstructionEntry.Binary(InstructionType.GreaterThan, (0, 1))
 constant Showing = " shown"
 constant Nearing = " near"
 constant Expected = "testExpected"
-constant errorShown = "tested is Error then (tested to Text).Replace((tested to Text).Lines.First, tested.Code) else "
-constant Shown = Parser(Tokenizer(errorShown + "tested.Code").Tokens).Parse
+constant errorText = "(testActual to Text).Replace((testActual to Text).Lines.First, testActual.Code)"
+constant errorShown = "testActual is Error then " + errorText + " else "
+constant Shown = Parser(Tokenizer(errorShown + "testActual.Code").Tokens).Parse
 constant Duration = Parser(Tokenizer("(elapsed < 0 then 0 - elapsed else elapsed).Round(2) + \" ms)\"").Tokens).Parse
 constant Elapsed = Parser(Tokenizer("Process.Elapsed").Tokens).Parse
 constant Even = TestReports(TestCodegen.Even.types)
@@ -29,9 +30,10 @@ constant processing = TestReports(
 	)
 )
 constant gotNumber = TestCodegen.Even.Get(TestCodegen.TestedNumber).scope
-constant plainly = Parser(Tokenizer(errorShown + "tested to Text").Tokens).Parse
+constant plainly = Parser(Tokenizer(errorShown + "testActual to Text").Tokens).Parse
 constant Either = TestCodegen.Counter.Declare(Showing, "Boolean or Text")
 constant Nothing = Parser(Tokenizer(errorShown + "\"None\"").Tokens).Parse
+constant noValue = TestCodegen.Counter.Declare(Showing, "None")
 constant nearNumbers = Even.Near("Numbers", 0)
 constant nearText = nearNumbers.instructions to Text
 constant elapsedParameter = MemberEntry("$elapsed", "Strict/Number", List(InstructionEntry), false)
@@ -74,8 +76,8 @@ Helper(name Text, parameter Text, type Text, expression Node) MethodEntry slow
 	Even.Helper("Got1", ErrorCodegen.Tested, "Number", Shown).Name is "$TestsGot1"
 	Even.Helper("Took", elapsedText, "Number", Duration).returnType is "Strict/Text"
 	Even.Helper("Took", elapsedText, "Number", Duration).parameters is (elapsedParameter)
-	Even.Helpers(TestCodegen.Counter.Declare(Showing, "None")).First is Even.Helper("Got0", "tested", "Error", Nothing)
-	Erring.Helper("Got0", "tested", "Number", Shown).instructions(1) is InstructionEntry.LoadAnyError(1)
+	Even.Helpers(noValue).First is Even.Helper("Got0", ErrorCodegen.Tested, "Error", Nothing)
+	Erring.Helper("Got0", ErrorCodegen.Tested, "Number", Shown).instructions(1) is InstructionEntry.LoadAnyError(1)
 	neutral = Neutral
 	declared = type is TypeName.None then "Error" else type
 	generated = neutral.Expression(expression, CodeBlock.Empty.Declare(parameter, declared))

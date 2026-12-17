@@ -15,6 +15,24 @@ constant Boxed = BareCalls(
 		(None, None, None)
 	)
 )
+constant Static = BareCalls(
+	TypeInference(
+		KnownTypes(Boxed.inference.types, parameters = (Scope("Twice needs", "needs"), None, None)),
+		Boxed.inference.constants
+	)
+)
+constant loggerType = "Logger"
+constant Based = BareCalls(
+	TypeInference(
+		KnownTypes(
+			("Text", loggerType, "Other"),
+			(Scope("characters", "Other"), Scope("textWriter", "Other"), None),
+			(None, None, None),
+			(Scope("Combine needs", "needs"), Scope("Log needs", "needs"), None)
+		),
+		(None, None, None)
+	)
+)
 constant unmade = ("has total Number", "has count = 2", "Size(amount Number) Number", "	Size(2) is count", "	Size(total) is 2", "	amount", "All Number", "	All is 0", "	total")
 constant Unbuilt = MethodBodies("Plainer", TypeShape(unmade), FileCheck.Counting.inference)
 constant Later = ("Late Number", "	Late is 0", "	if count is 0", "		return 0", "	box.Twice", "Listed Number", "	Listed is 0", "	count")
@@ -38,7 +56,9 @@ constant Plain = MethodBodies(
 	),
 	FileCheck.Counting.inference
 )
+constant needsInstance = "MemberNeedsInstance: "
 constant Hint = " is a member, a test reads it from an instance"
+constant staticHint = " reads members and not all have a default, call it on an instance"
 constant MethodHint = " reads a member, a test calls it on an instance"
 Names(node Node) Texts
 	BareCalls.Names(Parser(Tokenizer("Twice(Size) + Count").Tokens).Parse) is ("Size", "Count")
@@ -112,7 +132,24 @@ Instances(bodies MethodBodies, path Text) Texts
 		read = Share(names, Names(value.statement)) + Share(readers, Sure(value.statement))
 		if read.Length > 0 and IsTesting(bodies, statements, index)
 			hint = read.First is in names then Hint else MethodHint
-			ResolveCheck.Locate(path, value.line + 1, "MemberNeedsInstance: " + read.First + hint)
+			ResolveCheck.Locate(path, value.line + 1, needsInstance + read.First + hint)
+Refuse(call Node, scope Scope, current Scope) Text
+	Static.Refuse(FileCheck.Parse("Box.Twice"), None, Owning) is "MemberNeedsInstance: Box.Twice" + staticHint
+	Static.Refuse(FileCheck.Parse("Box.Twice"), Scope("Box", "Box"), Owning) is ""
+	Static.Refuse(FileCheck.Parse("Box.Twice"), None, Scope("Box", "Box")) is ""
+	Boxed.Refuse(FileCheck.Parse("Box.Twice"), None, Owning) is ""
+	Static.Refuse(FileCheck.Parse("Box(count).Twice"), None, Owning) is ""
+	Based.Refuse(FileCheck.Parse("Text.Combine"), None, Owning) is ""
+	Based.Refuse(FileCheck.Parse("Logger.Log"), None, Owning) is ""
+	type = call.children(0).text
+	isTyped = scope.TypeOf(type) is "" and current.TypeOf(type) is "" and inference.ConstantOf(current.owner, type) is ""
+	isName = call.children(0).Kind is in (NodeKind.Identifier, NodeKind.Type) and inference.types.IsKnown(type)
+	isOwn = type is current.owner or Instantiation.IsBaseName(type) or type is loggerType
+	if isTyped is false or isOwn or isName is false
+		return ""
+	isReading = inference.types.ParameterScope(type).TypeOf(call.text + " needs") is not ""
+	isUnset = isReading and ConstantCalls(inference).HasDefaults(type) is false
+	isUnset then needsInstance + type + "." + call.text + staticHint else ""
 Share(names Texts, others Texts) Texts
 	BareCalls.Share(("a", "b"), ("b", "c")) is ("b")
 	for names

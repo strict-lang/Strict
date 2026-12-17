@@ -53,7 +53,7 @@ Judge(head Text, tail Text) Number
 Sign(head Text, tail Text) Text
 	Absent.Sign(Head, "\t1") is Absent.Sign(Head, "\t2")
 	Absent.Sign(Changing, "\t1") is not Absent.Sign(Changing, "\ta = 1")
-	KeptInference.Empty.Signature(Source(head, tail).Lines)
+	KeptInference.Empty.Describe(Source(head, tail).Lines)
 IsPlain(tail Text) Boolean
 	Absent.IsPlain("\ta + 1") and Absent.IsPlain("\tif a\n\t\treturn 1\n\t2") and Absent.IsPlain("\tb = a\n\tb")
 	Absent.IsPlain("\ta is b\n\ta + 1") is false and Absent.IsPlain("\tconstant b = a\n\tb") is false

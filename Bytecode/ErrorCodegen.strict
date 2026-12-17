@@ -1,6 +1,6 @@
 has values ValueCodegen
 constant FailureMarker = " failure"
-constant Tested = "tested"
+constant Tested = "testActual"
 constant ErrorTypes = ("Error", "ErrorWithValue")
 constant Plain = ErrorCodegen(ValueCodegen.Plain)
 constant Greeting = Node(NodeKind.Call, "Greet")
