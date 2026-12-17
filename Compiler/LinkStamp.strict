@@ -25,6 +25,7 @@ constant oExtension = ".o"
 constant ownedExtension = ".owned"
 constant ltoExtension = ".lto"
 constant unset = "\t"
+constant unkeptLength = 100000000
 IsCurrent(mlir Text) Boolean
 	Released.Record(Empty) is not Error
 	File(Released.tools.Executable(Released.base)).Write("exe") is not Error
@@ -45,8 +46,15 @@ IsCurrent(mlir Text) Boolean
 		return false
 	previous.Length is not mlir.Length then false else Text.Combine(previous.ReadLines, "\n") is mlir
 Record(mlir Text)
-	File(base + mlirExtension).Write(mlir)
+	source = File(base + mlirExtension)
+	isKept = IsKept(mlir.Length)
+	isKept then source.Write(mlir) else source.Delete
 	File(base + cpuExtension).Write(tools.cpu)
+IsKept(length Number) Boolean
+	Released.IsKept(unkeptLength)
+	LinkStamp("obj/Tests.test", Released.tools).IsKept(1)
+	LinkStamp("obj/Tests.test", Released.tools).IsKept(unkeptLength) is false
+	length < unkeptLength or base.EndsWith(".test") is false
 Digest(key Text) Text
 	LinkStamp.Digest("fa") is not LinkStamp.Digest("fb") and LinkStamp.Digest("fa") is not LinkStamp.Digest("ga")
 	LinkStamp.Digest("Aa") is not LinkStamp.Digest("BB") and LinkStamp.Digest("b{") is not LinkStamp.Digest("c\\")

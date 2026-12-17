@@ -148,9 +148,10 @@ Rebuilt(base Text, mlir Text, tools Toolchain) Text slow
 		return builtText + tuned.Executable(base) + ", unchanged"
 	reused = isAndroid or isIOS or tuned.isWeb then "" else LinkStamp(base, tuned).SeedExecutable(mlir)
 	LinkStamp(base, tuned).Record(mlir)
+	held = Toolchain(tuned, emitted = mlir)
 	if isIOS
 		return IOSBuild(tuned, isSimulator).Link(base)
-	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(base, tuned, reused)
+	result = isAndroid then AndroidBuild(tuned).Link(base) else Link(base, held, reused)
 	LinkStamp(base, tuned).CleanSeed
 	result
 RunBuilt(base Text, tools Toolchain, path Text, isCounting Boolean) Number

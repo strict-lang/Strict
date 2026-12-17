@@ -14,6 +14,7 @@ constant rowsLoop = (StepFacts.Emptied, InstructionEntry.Named(InstructionType.L
 constant doubledRow = (InstructionEntry.Invoke(2, ("Strict/Rows", "Doubled", "Strict/List(Number)", "numbers"), List(Number) + 1, -1), InstructionEntry.Named(InstructionType.InvokeWriteToList, 2, "forResult"))
 constant Doubler = MethodEntry("Doubler", List(MemberEntry) + rowsMember, "Strict/List(List(Number))", rowsLoop + doubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 4))
 constant untimed = EmitFunction(Purity.Doubling.function, safeCalls = Dictionary(("Rows_Twice_1", 1)))
+constant unreached = Dictionary((Reaching + "Rows_Doubled_1", 0))
 constant Devices = Cost(EmitFunction(List(TypeEntry) + StepFacts.Rows, StepFacts.Rows, Doubler), 2)
 constant Reader = rowsLoop + StepFacts.FileExists + doubledRow + InstructionEntry.Jump(InstructionType.LoopEnd, 5)
 constant slowLoop = Cost(EmitFunction(Doubling.function, method = MethodEntry(Doubling.function.method, declaredType = "Slow(Numbers)")), 2)
@@ -79,15 +80,24 @@ IsReachingGpu Boolean
 	Cost(Devices.function, 2).IsReachingGpu
 	Cost(untimed, 2).IsReachingGpu is false
 	Cost(EmitFunction(untimed, safeCalls = Dictionary((Reaching + "Rows_Twice_1", 1))), 2).IsReachingGpu
+	Cost(EmitFunction(Devices.function, safeCalls = unreached), 2).IsReachingGpu is false
 	for Range(position + 1, function.method.LoopEndOf(position))
-		isCall = function.method.instructions(value).kind is InstructionType.Invoke
-		callees = isCall then CalleeGraph(function.types).Call(function, value) else List(EmitFunction)
-		symbol = callees.Length > 0 then callees.First.Symbol else ""
-		isHeavy = symbol is in function.safeCalls and function.safeCalls(symbol) is 2
-		isReached = Reaching + symbol is in function.safeCalls and function.safeCalls(Reaching + symbol) is 1
-		if isHeavy or isReached
+		isLoop = function.method.instructions(value).kind is InstructionType.LoopBegin
+		if isLoop and GpuCheck(function, value).IsGpu
 			return true
-	IsDevice(function, position + 1, function.method.LoopEndOf(position), 0)
+		callees = CalleeGraph(function.types).Call(function, value)
+		if callees.Length > 0 and IsReached(callees.First)
+			return true
+	false
+IsReached(callee EmitFunction) Boolean
+	Devices.IsReached(Purity.Doubling.function)
+	Cost(untimed, 2).IsReached(EmitFunction(untimed, method = StepFacts.Twice)) is false
+	symbol = callee.Symbol
+	mark = Reaching + symbol
+	if symbol is in function.safeCalls and function.safeCalls(symbol) is 2
+		return true
+	isMarked = mark is in function.safeCalls
+	isMarked then function.safeCalls(mark) is 1 else IsDevice(callee, 0, callee.method.instructions.Length, 1)
 IsUncertain Boolean
 	Devices.IsUncertain
 	Doubling.IsUncertain is false
