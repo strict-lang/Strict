@@ -9,6 +9,8 @@ constant Based = TypeChoice(("Loaded Number", "\tLibrary.Load"), List(Text) + ".
 constant Libraries = ("./Learning/Library.strict", "./Library.strict")
 constant Siblings = ("../Ben/Asking/Kata.strict", "./Core/Kata.strict")
 constant qualifiedKata = TypeChoice(("has kata Ben/Asking/Kata", "Loaded"))
+constant menus = ("./Evolution/Choice.strict", "../DeltaEngine/Games/Menu.strict")
+constant Choosing = TypeChoice(List(Text) + "\tChoices.Length", List(Text) + "C:/Strict/Any.strict")
 constant catalogs = ("../DeltaEngine/Content/Catalog.strict", "../Strict/Examples/Worlds/Catalog.strict")
 constant worldScenes = ("Examples/Worlds/Arena/Scene.strict", "Examples/Worlds/Starfall/Scene.strict")
 constant strictExtension = ".strict"
@@ -24,7 +26,8 @@ Chosen(files Texts, source Text) Texts
 	Plain.Chosen(("../Ben/Asking/Kata.strict", "../Other/Kata.strict"), "./Core/Use.strict").Length is 2
 	Plain.Chosen(("./LogoApp/Scene.strict", "./LogoApp/Scene.strict"), "./LogoApp/Game.strict").Length is 2
 	TypeChoice("has scene Starfall/Scene").Chosen(worldScenes, "Examples/Worlds/Catalog.strict") is (worldScenes.Last)
-	Filter(files, Names(files), source)
+	visible = base.Length > 0 and IsSibling(source) and Own(base).Length is 0 then files - Own(files) else files
+	Filter(visible, Names(visible), source)
 Filter(files Texts, names Texts, source Text) Texts
 	Plain.Filter(Project, Plain.Names(Project), "./LogoApp/Game.strict").Length is 2
 	mutable resolved = Dictionary(Text, Text)
@@ -84,6 +87,8 @@ Own(candidates Texts, source = "") Texts
 	Plain.Own(Siblings) is List(Text) + "./Core/Kata.strict"
 	Plain.Own(Siblings + "../Other/Kata.strict", "../Ben/Solving/Probe.strict") is List(Text) + "../Ben/Asking/Kata.strict"
 	Plain.Own(Siblings, "C:/Other/Probe.strict").Length is 0
+	Choosing.Chosen(menus, "../DeltaEngine/Games/Hud.strict") is (menus.Last)
+	TypeChoice(Choosing.lines, List(Text) + "./Any.strict").Chosen(menus, "../DeltaEngine/Games/Hud.strict") is menus
 	parts = source.Replace("\\", "/").Replace("./" + parent, parent).Split("/")
 	repo = parts.Length > 2 and parts(0) is ".." then parent + parts(1) + "/" else ""
 	if repo is "" and IsSibling(source)

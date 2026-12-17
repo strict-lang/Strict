@@ -6,6 +6,7 @@ constant Empty = SourcePool
 constant sampleFiles = ("./Math/Vector2.strict", "./Any.strict", "./List.strict")
 constant Sample = Empty.For(sampleFiles)
 constant games = "./Games/"
+constant levels = ("../DeltaEngine/Graphics3D/Level.strict", "../DeltaEngine/Games/TorinsTowers/Levels.strict")
 For(files Texts) SourcePool
 	Empty.For(List(Text)).count is 0
 	Sample.count is 3 and Sample.IsShared is false
@@ -23,18 +24,32 @@ Build(files Texts, marked Dictionary(Text, Boolean)) Dictionary(Text, Text)
 	mutable entries = Dictionary(Text, Text)
 	for files
 		name = TypeFolders.FileType(value)
-		if IsIncluded(value, name, marked, game)
+		if IsIncluded(value, name, marked, game, files)
 			entries(name) = name is in entries then entries(name) + "\n" + value else value
 	entries
-IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), game Text) Boolean
+IsIncluded(path Text, name Text, marked Dictionary(Text, Boolean), game Text, files = List(Text)) Boolean
 	Sample.IsIncluded("./Math/Vector2.strict", "Vector2", Sample.known, "")
 	Sample.IsIncluded("./obj/Numbers.strict", "Numbers", Sample.known, "") is false
 	Sample.IsIncluded("../Strict/Runtime/Core/Peers.strict", "Peers", Dictionary(("Peer", true)), "") is false
+	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), "", levels)
+	Sample.IsIncluded(levels.Last, "Levels", Dictionary(("Level", true)), "", levels.Slice(1, 1)) is false
 	singular = name.EndsWith("s") then name.Substring(0, name.Length - 1) else ""
 	place = singular is in marked then FileCompiler.Normalize(path) else "./"
 	other = place.StartsWith(games) and place.Split("/")(2) is not game
-	isBad = Instantiation.IsBaseName(singular) or place.StartsWith("./") is false or place.StartsWith("./..")
+	foreign = place.StartsWith("./") is false or place.StartsWith("./..")
+	isBad = Instantiation.IsBaseName(singular) or foreign and HasSingular(files, place, singular) is false
 	isBad is false and other is false
+HasSingular(files Texts, place Text, singular Text) Boolean
+	Empty.HasSingular(levels, levels.Last, "Level")
+	Empty.HasSingular(levels, "C:/Strict/Runtime/Core/Peers.strict", "Peer") is false
+	parts = FileCompiler.Normalize(place).Split("/")
+	if parts.Length < 4 or parts(1) is not ".."
+		return false
+	project = Text.Combine(parts.Slice(0, 3), "/") + "/"
+	for files
+		if TypeFolders.FileType(value) is singular and FileCompiler.Normalize(value).StartsWith(project)
+			return true
+	false
 Unmatch(mentioned Texts, searched Texts) Texts
 	Sample.Unmatch(("Vector2", "Missing", "Skipped"), List(Text) + "Skipped") is ("Missing")
 	for mentioned
