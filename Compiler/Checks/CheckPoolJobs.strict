@@ -2,12 +2,20 @@ has logger
 constant Words = "has logger\nWords(seed Number) Texts\n\tPoolJobs(Logger).Words(1)(0) is \"w1\"\n\tfor 2\n\t\t\"w\" + (seed + index)\n"
 constant Lengths = "Lengths(round Number) Numbers\n\tPoolJobs(Logger).Lengths(0).Length is 500\n\tfor 500\n\t\tWords(round + index).Length\n"
 constant Rounds = "Run\n\tmutable total = 0\n\tfor 400\n\t\ttotal = total + Lengths(index).Sum\n\tlogger.Log(\"total \" + total)"
+constant Filled = "has logger\nFilled(at Number, count Number) Number\n\tPoolGrowth(Logger).Filled(1, 3) is 3\n\tmutable filled = Dictionary(Number, Number)\n\tfor count\n\t\tfilled(index * 3 + at) = index\n\tfilled.Length\n"
+constant Seconds = "Seconds(dictionaries Number, entries Number) Number\n\tPoolGrowth(Logger).Seconds(2, 3) < 1\n\tstarted = Process.Elapsed\n\ttotal = Lengths(dictionaries, entries).Sum\n\tProcess.Elapsed - started + total * 0.0\n"
+constant Listed = "Lengths(dictionaries Number, entries Number) Numbers\n\tPoolGrowth(Logger).Lengths(2, 3) is (3, 3)\n\tfor dictionaries\n\t\tFilled(index, entries)\n"
+constant Compared = "Run\n\tsmall = Seconds(1280, 400)\n\tlarge = Seconds(64, 8000)\n\tlogger.Log(large < small * 4 + 0.2 then \"grown in place\" else \"copied while growing: \" + large + \" s\")"
 Run Number
 	folder = "Examples/PoolJobsCheck" + 1000000.Random.Floor
 	if Directory.Create(folder) is Error
 		return Error("DirectoryNotCreated")
 	output = CheckMemory.RunBuilt(folder + "/PoolJobs", Words + Lengths + Rounds, CheckMemory.LogEnv, "total 400000")
+	growing = Filled + Seconds + Listed + Compared
+	grown = CheckMemory.RunBuilt(folder + "/PoolGrowth", growing, CheckMemory.LogEnv, "grown in place")
 	Directory.Delete(folder)
+	if grown is Error
+		return grown
 	if output is Error or output.Split("Collection: ").Length > 5
 		return Error("PoolJobsCollectedTooOften: " + output)
 	logger.Log("CheckPoolJobs passed")

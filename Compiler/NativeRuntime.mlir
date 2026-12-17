@@ -4042,6 +4042,8 @@
   llvm.mlir.global internal @strict_pool_cheap(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   // a loop that woke group 1 (keyed by its body like strict_pool_cheap) wakes it at once until a run takes under 2 ms
   llvm.mlir.global internal @strict_pool_long(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
+  // a loop that took 1 to 20 ms is cut coarsely, a longer or unknown one into up to 2048 pieces: neighbours often cost the same
+  llvm.mlir.global internal @strict_pool_medium(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_small(dense<0> : tensor<8192xi64>) : !llvm.array<8192 x i64>
   llvm.mlir.global internal @strict_pool_heavy(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
   llvm.mlir.global internal @strict_pool_computed(dense<0> : tensor<4096xi64>) : !llvm.array<4096 x i64>
@@ -4703,7 +4705,15 @@
     %engaged = arith.minsi %workers, %helperLimit : i64
     %threads = arith.addi %engaged, %one : i64
     %four = arith.constant 4 : i64
-    %workerPieces = arith.muli %threads, %four : i64
+    %coarsePieces = arith.muli %threads, %four : i64
+    %finest = arith.constant 2048 : i64
+    %finePieces = arith.maxsi %coarsePieces, %finest : i64
+    %mediumTable = llvm.mlir.addressof @strict_pool_medium : !llvm.ptr
+    %mediumSlot = llvm.getelementptr %mediumTable[0, %keyIndex] : (!llvm.ptr, i64) -> !llvm.ptr, !llvm.array<4096 x i64>
+    %mediumKey = llvm.load %mediumSlot : !llvm.ptr -> i64
+    %isMedium = arith.cmpi eq, %mediumKey, %bodyKey : i64
+    %isCoarse = arith.ori %isMedium, %isCheap : i1
+    %workerPieces = arith.select %isCoarse, %coarsePieces, %finePieces : i64
     %startedLater = arith.cmpi sgt, %start, %zero : i64
     %p255 = arith.constant 255 : i64
     %p256 = arith.constant 256 : i64
@@ -4814,6 +4824,10 @@
     %markCheap = arith.ori %quick, %probedFirst : i1
     %marked = arith.select %markCheap, %bodyKey, %zero : i64
     llvm.store %marked, %cheapSlot : i64, !llvm.ptr
+    %mediumLimit = arith.constant 2.0e-2 : f64
+    %medium = arith.cmpf olt, %forkSpent, %mediumLimit : f64
+    %mediumMarked = arith.select %medium, %bodyKey, %zero : i64
+    llvm.store %mediumMarked, %mediumSlot : i64, !llvm.ptr
     %shortLimit = arith.constant 2.0e-3 : f64
     %short = arith.cmpf olt, %forkSpent, %shortLimit : f64
     %lastHeavy = llvm.load %heavySlot : !llvm.ptr -> i64
@@ -5833,7 +5847,8 @@
     %tag = arith.select %isInside, %owner, %zero : i64
     return %tag : i64
   }
-  // true when address lies on a small page this thread took or swept in its current pool job or in what its lane
+  // true when address lies on a small page this thread took or swept in its current pool job, in a large block it made
+  // there (a dictionary from about 500 entries on is one, without this each further entry copied it) or in what its lane
   // allocated since the job started from a span it carried into the job, not published through a constant and not
   // marked: a page swept in the job still holds what the last collection kept
   func.func private @strict_gc_mine_page(%address: i64) -> i1 {
@@ -5863,7 +5878,11 @@
     %eight = arith.constant 8 : i64
     %tagged = arith.shli %owner, %eight : i64
     %small = arith.ori %tagged, %expected : i64
-    %isTagged = arith.cmpi eq, %entry, %small : i64
+    %isTaggedSmall = arith.cmpi eq, %entry, %small : i64
+    %largeKind = arith.constant 2 : i64
+    %large = arith.ori %tagged, %largeKind : i64
+    %isTaggedLarge = arith.cmpi eq, %entry, %large : i64
+    %isTagged = arith.ori %isTaggedSmall, %isTaggedLarge : i1
     %kindMask = arith.constant 255 : i64
     %kind = arith.andi %entry, %kindMask : i64
     %isSmall = arith.cmpi eq, %kind, %expected : i64
@@ -7027,7 +7046,10 @@
     %nextSlot = llvm.getelementptr %pagePointer[3] : (!llvm.ptr) -> !llvm.ptr, i64
     llvm.store %previous, %nextSlot : i64, !llvm.ptr
     llvm.store %page, %largeSlot : i64, !llvm.ptr
-    func.call @strict_gc_page_kind(%page, %two) : (i64, i64) -> ()
+    %owner = func.call @strict_gc_owner() : () -> i64
+    %ownerTag = arith.shli %owner, %eight : i64
+    %ownedLarge = arith.ori %ownerTag, %two : i64
+    func.call @strict_gc_page_kind(%page, %ownedLarge) : (i64, i64) -> ()
     %baseSlot = llvm.mlir.addressof @strict_gc_base : !llvm.ptr
     %base = llvm.load %baseSlot : !llvm.ptr -> i64
     %offset = arith.subi %page, %base : i64
