@@ -182,7 +182,8 @@ Loop(entry InstructionEntry, slots List(VmValue), position Number) VmValue
 	failed = Looping.Fail(slots(entry.payload(0)), Ending(entry, slots))
 	if failed.kind is not TypeName.None
 		return Trace(failed, position, slots)
-	restore = VmValue(changing, 0, "", (slots(LoopSlot), slots(IndexSlot)))
+	isOuter = slots(LoopSlot).kind is TypeName.None and slots(IndexSlot).kind is TypeName.None
+	restore = isOuter then Looping.Outside else VmValue(changing, 0, "", (slots(LoopSlot), slots(IndexSlot)))
 	Looping.Begun(restore, slots(entry.payload(0)), Ending(entry, slots), position)
 Enter(entry InstructionEntry, slots List(VmValue), position Number) Number
 	Twice.Enter(InstructionEntry.LoopBegin(2, -1), Listed, 0) is 4
