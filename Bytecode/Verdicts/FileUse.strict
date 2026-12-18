@@ -5,32 +5,53 @@ constant Single = FileUse(BinaryFile("./" + Folder + "/UseMain.strict"))
 constant supplied = "Give Number\n	1\nSpare Number\n	2\n"
 constant tab = "\t"
 constant bytecode = ".bytecode"
-constant giveLine = "UseSupply\tStrict/UseSupply\tGive;to Text"
-constant usedHash = IsWritten(supplied) then Single.Hash(Single.Entries) else 0
+constant GiveLine = "UseSupply\tStrict/UseSupply\tGive;to Text"
+constant separator = "|"
+constant used = Single.Uses(Single.Entries)
+constant usedHash = IsWritten(supplied) then Single.Hash(used) else 0
 constant giving = List(Text) + "Give"
+Names Texts
+	Single.Names.First is Single.cache.source
+	(cache.source, supplyPath, "./Any.strict")
 Header Numbers
 	Directory.Create(Folder) is not Error and File(Single.cache.source).Write("Use Number\n	UseSupply.Give") is not Error
 	Single.Header.Length > 5
-	BinarySources((cache.source, supplyPath, "./Any.strict")).Header
+	BinarySources(Names).Header
 Entries List(ZipEntry)
 	Single.Entries.Length is 3
-	cache.Unpack(cache.Pack(Header, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + giveLine))
+	cache.Unpack(cache.Pack(Header, List(TypeEntry) + TypeEntry.HelloLogger, List(Text) + GiveLine))
 IsWritten(text Text) Boolean
 	Single.IsWritten(supplied)
 	File(supplyPath).Write(text) is not Error
-Hash(entries List(ZipEntry)) Number
-	Single.Hash(List(ZipEntry)) is 0
-	IsWritten(supplied) and File(supplyPath).Delete is not Error and Single.Hash(Single.Entries) is 0
-	IsWritten(supplied) and Single.Hash(Single.Entries) is usedHash
-	IsWritten(supplied.Replace("	2", "	3")) and Single.Hash(Single.Entries) is usedHash
-	IsWritten(supplied.Replace("	1", "	3")) and Single.Hash(Single.Entries) is not usedHash
+Uses(entries List(ZipEntry)) Text
+	Single.Uses(List(ZipEntry)) is ""
+	used.Split(tab) is (Text.Combine(Single.Names, separator), "HelloLogger|Run", "UseSupply|Give|to")
 	if entries.Length < 2
-		return 0
-	names = cache.Root(EntryDecoder.Of(entries.First.content).names)
-	for names
+		return ""
+	mutable uses = Text.Combine(cache.Root(EntryDecoder.Of(entries.First.content).names), separator)
+	for Link(entries)
+		uses = uses + tab + value.Key + separator + Text.Combine(value.Value.Unique, separator)
+	uses
+Hash(uses Text) Number
+	Single.Hash("") is 0
+	IsWritten(supplied) and FileUse(BinaryFile("./Missing.strict")).Hash(used) is 0
+	IsWritten(supplied) and File(supplyPath).Delete is not Error and Single.Hash(used) is 0
+	IsWritten(supplied) and Single.Hash(used) is usedHash and usedHash is not 0
+	IsWritten(supplied.Replace("	2", "	3")) and Single.Hash(used) is usedHash
+	IsWritten(supplied.Replace("	1", "	3")) and Single.Hash(used) is not usedHash
+	IsWritten(supplied) and Single.Hash(used.Replace("|to", "")) is not 0
+	names = uses.Split(tab).First.Split(separator)
+	for names + cache.source
 		if File(value).Exists is false
 			return 0
-	UsedHash(File(cache.source).ReadLines, Parts(names, Link(entries))).Value
+	UsedHash(File(cache.source).ReadLines, Parts(names, Restore(uses.Split(tab)))).Value
+Restore(lists Texts) Dictionary(Text, Texts)
+	Single.Restore(used.Split(tab))("UseSupply") is ("Give", "to") and Single.Restore(List(Text) + "a").Length is 0
+	mutable linked = Dictionary(Text, Texts)
+	for lists.Slice(1, lists.Length - 1)
+		names = value.Split(separator)
+		linked(names.First) = names.Slice(1, names.Length - 1)
+	linked
 Parts(names Texts, linked Dictionary(Text, Texts)) List(UsedPart)
 	Single.Parts((Single.cache.source, "./Any.strict"), Dictionary(Text, Texts)).Length is 1
 	Single.Parts(List(Text) + "./Any.strict", Dictionary(("Any", giving))).First.isLinked
@@ -47,7 +68,7 @@ Link(entries List(ZipEntry)) Dictionary(Text, Texts)
 	for entry, line in entries, SpellLinks(entry, index)
 		parts = line.Split(tab)
 		name = TypeEntry.HelloLogger.Base(parts(1))
-		linked(name) = (name is in linked then linked(name) else List(Text)) + Names(parts(2))
+		linked(name) = (name is in linked then linked(name) else List(Text)) + Offers(parts(2))
 	linked
 SpellLinks(entry ZipEntry, position Number) Texts
 	Single.SpellLinks(ZipEntry("A.bytecode", TypeEntry.HelloLogger.Bytes), 1) is ("\tA\tRun;Run")
@@ -56,7 +77,7 @@ SpellLinks(entry ZipEntry, position Number) Texts
 		offered = Text.Combine(EntryDecoder.Of(entry.content).Offered, BinaryLinks.Separator)
 		return List(Text) + (tab + entry.Name.Replace(bytecode, "") + tab + offered)
 	ByteEncoder(entry.content).Spell(0, entry.Name is "links" then entry.content.Length else 0).Lines
-Names(offered Text) Texts
-	Single.Names("Give;to Text") is ("Give", "to") and Single.Names("") is ("")
+Offers(offered Text) Texts
+	Single.Offers("Give;to Text") is ("Give", "to") and Single.Offers("") is ("")
 	for offered.Split(BinaryLinks.Separator)
 		value.Split(" ").First

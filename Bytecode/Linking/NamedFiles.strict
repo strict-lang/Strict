@@ -144,12 +144,13 @@ Lists(paths Texts, heads = List(List(ZipEntry))) List(Texts) slow
 Rerun(path Text) Text
 	NamedFiles.Rerun("./A/B.strict") is "./A/obj/B.rerun"
 	BinaryFile(FileCompiler.Normalize(path)).Path.Replace(".strictbinary", ".rerun")
-IsPassed(path Text, isRerun = false) Boolean
+IsPassed(path Text, isRerun = false, isKept = false) Boolean
 	Clashing.IsPassed("Missing.strict") is false
 	IsRerunWritten and Clashing.IsPassed(Rerunning.source) is false and Clashing.IsPassed(Rerunning.source, true)
 	IsOtherWritten and Clashing.IsPassed(otherStrict.source, true) is false
+	IsOtherWritten and NamedFiles.None.IsPassed(otherStrict.source, true, true)
 	if isRerun is false and File(Rerun(path)).Exists
 		return false
 	cache = BinaryFile(FileCompiler.Normalize(path))
 	entries = cache.Unpack(File(cache.Path).ReadBytes)
-	cache.IsFresh(entries, stamps) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)
+	(isKept or cache.IsFresh(entries, stamps)) and IsListed(cache, entries) and BinaryLinks(cache).IsTested(entries)

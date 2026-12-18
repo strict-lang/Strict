@@ -8,14 +8,10 @@ Value Number
 	UsedHash("a", List(UsedPart)).Value is 0 and Plain.Value is UsedHash(Plain, parts = spared).Value
 	Tracing.Value is not UsedHash(Tracing, parts = spared).Value
 	words = Words
-	mutable lowered = Dictionary(Text, Boolean)
-	for words
-		lowered(value.Key.Lower) = true
 	mutable sum = 0
 	for parts
 		named = value.typeName + (IsTracing then Text.Combine(value.lines, "\n") else "")
-		hash = HashCode(named).number + value.Hash(words, value.isLinked or value.IsNamed(lowered))
-		sum = (sum * HashCode.Multiplier + hash) % HashCode.UnsignedRange
+		sum = (sum * HashCode.Multiplier + HashCode(named).number + value.Hash(words)) % HashCode.UnsignedRange
 	sum
 IsTracing Boolean
 	Tracing.IsTracing and Plain.IsTracing is false

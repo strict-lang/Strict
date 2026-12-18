@@ -7,12 +7,14 @@ constant SupplyLines = ("has number", "constant Base = 5", "constant Derived = B
 constant Supply = UsedPart("Supply", SupplyLines, List(Text) + "Give", true)
 constant Plain = UsedPart("Supply", SupplyLines)
 constant constantText = "constant "
+constant operator = ("+(other Number) Number", "	number + other")
+constant named = Dictionary(("Spare", true))
 constant none = Dictionary(Text, Boolean)
 Blocks List(SourceBlock)
 	Supply.Blocks.Length is 6 and UsedPart(Supply, split = Plain.Blocks.Slice(0, 2)).Blocks.Length is 2
 	split.Length > 0 then split else BlockSplit(lines).All
 Once UsedPart
-	Plain.Once.split.Length is 6 and Plain.Once.Hash(none, true) is Plain.Hash(none, true)
+	Plain.Once.split.Length is 6 and Plain.Once.Hash(none) is Plain.Hash(none)
 	UsedPart(typeName, lines, linked, isLinked, Blocks)
 Direct Texts
 	Supply.Direct is ("has", "number", "Give", "other", "Number", "Derived")
@@ -30,21 +32,17 @@ Follow(words Dictionary(Text, Boolean)) Texts
 		if value.header.StartsWith(constantText) and value.name is in words
 			found = found + value.Words
 	found.Unique
-IsNamed(lowered Dictionary(Text, Boolean)) Boolean
-	Plain.IsNamed(Dictionary(("supply", true))) and Plain.IsNamed(Dictionary(("supplys", true)))
-	Plain.IsNamed(Dictionary(("give", true))) is false
-	typeName.Lower is in lowered or typeName.Lower + "s" is in lowered
-Hash(words Dictionary(Text, Boolean), isWhole Boolean) Number
-	Plain.Hash(none, false) is Plain.Hash(Dictionary(("Other", true)), false)
-	Plain.Hash(Dictionary(("Spare", true)), false) is not Plain.Hash(none, false)
-	Plain.Hash(Dictionary(("Spare", true)), true) is not Plain.Hash(Dictionary(("Spare", true)), false)
-	Supply.Hash(none, true) is not Plain.Hash(none, true)
+Hash(words Dictionary(Text, Boolean)) Number
+	Plain.Hash(none) is Plain.Hash(Dictionary(("Other", true)))
+	Plain.Hash(named) is not Plain.Hash(none)
+	Plain.Hash(named) is UsedPart(Plain, lines = Plain.lines.Slice(0, 7) + "	number * 2" + operator).Hash(named)
+	Supply.Hash(none) is not Plain.Hash(none)
 	mutable counts = Dictionary(Text, Number)
 	shape = TypeShape(lines)
 	mutable sum = (shape.IsTrait then 1 else 0) + (shape.UsesGenerics then 2 else 0)
 	for Blocks
 		if value.name is in linked or value.isMembers or value.IsOperator or value.name is in words
 			counts(value.name) = (value.name is in counts then counts(value.name) else 0) + 1
-			isBody = isWhole or value.isMembers or value.header.StartsWith(constantText)
+			isBody = value.name is in linked or value.isMembers or value.header.StartsWith(constantText)
 			sum = (sum + value.Hash(isBody, counts(value.name))) % HashCode.UnsignedRange
 	sum

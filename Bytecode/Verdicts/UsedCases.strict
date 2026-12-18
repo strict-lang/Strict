@@ -11,6 +11,8 @@ constant supply = (
 	"Spare Number",
 	"	1 is 1",
 	"	number",
+	"Extra Number",
+	"	number + 5",
 	"+(other Number) Number",
 	"	number + other"
 )
@@ -26,7 +28,7 @@ constant deep = (
 	"More Number",
 	"	count + 1"
 )
-constant user = ("has supply", "Use Number", "	Use is 6", "	supply.Give(2)")
+constant user = ("has supply", "Use Number", "	Use is 6 and Other.Extra is 1", "	supply.Give(2)")
 constant separator = " -> "
 constant newline = "\n"
 constant supplyText = Text.Combine(supply, newline) + newline
@@ -40,13 +42,16 @@ constant Overloads = UsedCases("Spare -> Give Number\n	1\nSpare", "Spare -> from
 constant Operators = UsedCases("Spare -> in(text) Boolean\n	true\nSpare", "Spare -> for Iterator(Number)\n	1\nSpare", "Spare -> -(text)\n	1\nSpare")
 constant Shapes = UsedCases("constant Pace -> constant Red\nconstant Pace", "has number -> has number Generic")
 constant Unused = UsedCases("is 9 -> is 10", "	1 is 1\n	number -> 	number * 2", "Spare -> Rest", "count + 1 -> count + 2", "Height = 7 -> Height = 8")
+constant Named = UsedCases("number + 5 -> number + 6", "number + 5 -> Spare")
+constant Renamed = UsedCases("Extra Number -> Extra(more Number) Number", "Extra Number -> Extra Text")
 constant Moved = UsedCases("Spare Number\n	1 is 1\n	number\n -> ", "Spare -> Rest Number\n	1\nSpare", "has number -> constant Alone = 3\nhas number")
 Unseen Texts
 	Constants.Unseen.Length is 0 and Defaults.Unseen.Length is 0
 	Bodies.Unseen.Length is 0 and Signatures.Unseen.Length is 0
-	Added.Unseen.Length is 0 and Overloads.Unseen.Length is 0
+	Added.Unseen.Length is 0 and Overloads.Unseen.Length is 0 and Renamed.Unseen.Length is 0
 	Operators.Unseen.Length is 0 and Shapes.Unseen.Length is 0
 	Unused.Unseen is Unused.changes and Moved.Unseen is Moved.changes
+	Named.Unseen is Named.changes
 	UsedCases(List(Text) + "missing -> a").Unseen is Error("CaseNotFound: missing")
 	first = Hash(supplyText, deepText)
 	for changes

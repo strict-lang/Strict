@@ -68,7 +68,8 @@ Changes(paths Texts, named = NamedFiles.None, heads = List(List(ZipEntry))) List
 		cache = BinaryFile(FileCompiler.Normalize(value))
 		entries = heads.Length > index then heads(index) else cache.Head(File(cache.Path).ReadBytes)
 		isRerun = File(NamedFiles.Rerun(value)).Exists
-		isTested = isRerun is false and cache.IsCurrent(entries, named.stamps) and BinaryLinks(cache).IsTested(entries)
+		isCurrent = cache.IsCurrent(entries, named.stamps) or VerdictLog.Of(value).IsKept
+		isTested = isRerun is false and isCurrent and BinaryLinks(cache).IsTested(entries)
 		Execute.IsEdited(value) or isTested is false or named.IsChecked(cache, entries) is false
 Nightly(folder Text, root Text) Number slow
 	Folders.Nightly("Missing", ".") is 0

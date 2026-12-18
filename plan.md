@@ -1,4 +1,4 @@
-# Which tests are needed, and a quarter per run (2026-12-18, design, nothing built yet)
+# Which tests are needed, and a quarter per run (2026-12-18, the verdicts of tests are built and only report, the quarter is a design)
 Measured in benchmarks.md (2026-12-18). What decides the design: the test lines are 6 % of the time a file takes, the rest is starting, linking and caching per file. The way to save is to visit fewer files, not fewer lines of each file.
 
 ## Stored verdicts that go stale only for what a file used (agreed 2026-12-18, build it before the quarter)
@@ -9,6 +9,8 @@ Measured in benchmarks.md (2026-12-18). What decides the design: the test lines 
 - Also stale, each with its test: changed default of a parameter or member; a type that moves to another folder or package or takes over a short name; a removed or renamed file; a changed file the tests read; a changed rule file or RuleExceptions.txt; a rule that looks across files (cycles, unused, repeated text); a method reached only through a trait or a function passed as value; a result reused at compile time. Where it is unclear what a file used it is stale.
 - Must stay valid: changed tests or body of a method that is not used, a new unused method, a moved method.
 - Proof: it first only computes both and reports. One day of normal work and 50 replayed commits with 0 differences before it decides anything. The replay reads old versions out of git into obj as plain files (no checkout, no clone) and cleans up. `full`, the install gate and CI leave it out until it held for a week.
+- Built for tests (`Bytecode/Verdicts`, 2026-12-18): 50 commits replayed, 956 runs of files with a changed source, 116 of them with other bytecode, all 116 stale. 603 stay valid, 237 stale without need, 0 wrong. A text in `obj/Verdicts.on` lets it decide, off until the day of normal work is over.
+- Validation: proposed to drop it, it saves 35 ms CPU per file.
 - With it few files are left to rotate. Then the quarter is worth it only for the expensive parts and after a new strict.exe.
 
 ## A quarter per run (owner: 25 %, spread evenly, everything after 4 runs)
