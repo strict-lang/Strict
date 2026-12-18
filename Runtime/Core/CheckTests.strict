@@ -4,11 +4,11 @@ constant Tool = Given is "" then "strict" else Given
 constant probeFolder = "Bytecode/output"
 constant probePath = probeFolder + "/PolicyProbe.strict"
 constant deadlineName = "Test too slow: "
-constant pauseLines = ("constant Seconds = 1", "Pause Number slow", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < Seconds", "		count = count + 1", "	count > 0 then 1 else 0")
+constant pauseLines = ("Pause(seconds Number) Number slow", "	let started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < seconds", "		count = count + 1", "	count > 0 then 1 else 0")
 constant lazyHead = ("has logger", "constant Shared = Created", "Created Text", "	logger.Log(\"fixture computed\")", "	\"seven\"")
 constant lazyTail = ("Check Text", "	LazyFixture.Check is \"seven\"", "	Shared is \"seven\"", "	Shared + Shared is \"sevenseven\"", "	false then Shared else \"seven\"")
-constant sharedBudgetCode = ("constant Shared = SlowWork.Pause", "Check Number", "	SharedBudget.Shared is 1", "	1")
-constant setupBudgetCode = ("Check Number", "	constant sample = SlowWork.Pause", "	sample is 1", "	1 is 1", "	sample is 2", "	1", "Next Number", "	SetupBudget.Next is 4", "	4")
+constant sharedBudgetCode = ("constant Shared = SlowWork.Pause(1)", "Check Number", "	SharedBudget.Shared is 1", "	1")
+constant setupBudgetCode = ("Check Number", "	constant sample = SlowWork.Pause(3)", "	sample is 1", "	1 is 1", "	sample is 2", "	1", "Next Number", "	SetupBudget.Next is 4", "	4")
 constant doubleCode = ("has number", "Doubled Number", "	Doubling(2).Doubled is 4", "	number * 2")
 constant tripleCode = ("has number", "Tripled Number", "	Tripling(0).Tripled is 0", "	number + Doubling(number).Doubled")
 constant sixCode = ("has number", "Sixfolded Number", "	Sixfold(2).Sixfolded is 12", "	Tripling(number).Tripled * 2")
@@ -70,7 +70,7 @@ CheckDeps(folder Text) slow
 		return Error("StaleCacheSurvivedChange")
 CheckBudget(folder Text) slow
 	File(folder + "/SlowWork.strict").Write(pauseLines)
-	File(folder + "/OverBudget.strict").Write(("Delay Number", "	OverBudget.Delay is 1", "	SlowWork.Pause"))
+	File(folder + "/OverBudget.strict").Write(("Delay Number", "	OverBudget.Delay is 1", "	SlowWork.Pause(3)"))
 	overSource = folder + "/OverBudget.strict"
 	CheckFail(RunTests(TestCommand(overSource).Unit, Pooled), deadlineName, "OverBudgetVm")
 	if File(folder + "/obj/OverBudget.strictbinary").Exists

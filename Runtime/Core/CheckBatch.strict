@@ -6,7 +6,7 @@ constant binaryPath = Root + "/obj/MixedBatch.strictbinary"
 constant churnCount = 6
 constant slowBudget = 1.8
 constant Served = ("set STRICT_SERVER=&& set STRICT_SLOT=checkbatch&& ", "env -u STRICT_SERVER STRICT_SLOT=checkbatch ")
-constant spinLines = ("Spin Number", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 0.25", "		count = count + 1", "	count > 0 then 1 else 0")
+constant spinLines = ("Spin Number", "	started = Process.Elapsed", "	mutable count = 0", "	for as long as Process.Elapsed - started < 3", "		count = count + 1", "	count > 0 then 1 else 0")
 constant slowHead = ("Slow0(first Number) Number", "	Slow0(1) is 1", "	Slow0(2) is 2", "	Slow0(3) is 3", "	Slow0(4) is 4", "	Slow0(5) is 5")
 constant slowMore = ("	Slow0(6) is 6", "	Slow0(7) is 7", "	Slow0(8) is 8", "	Slow0(9) is 9", "	Slow0(10) is 10", "	Spin + first - 1")
 constant failLines = ("Fail0(first Number) Number", "	Fail0(1) is 2", "	Fail0(2) is 3", "	first")
