@@ -1,6 +1,9 @@
 # Benchmarks
 Measured results of speed work on Strict itself, newest first. Open tasks are in [performance.md](performance.md), other repositories keep their own numbers.
 
+## 2026-12-18
+- Dictionaries on the Strict VM are hashed (`ValueSearch.KeyCandidate` and `ReplacePair`, the runtime attaches the index of compiled dictionaries to the pair list from 32 pairs on): `strict run`, number keys, `key is in table` plus `table(key)` for the last of 4000 keys 76 to 81 us to 2.5 to 2.9 us, filling 4000 keys 19 to 21 us to 1.9 us per key. 128 keys 4.4 to 4.8 us to 2.4 to 2.9 us, up to 24 keys the same within 5 %. 72,000 random sets, removals and copies 9.6 to 3.5 s. Unit tests with small tables (best of 5, A B): Ben `Search/Bank` 631 to 609 ms, `Asking/SeedLower` 839 to 821 ms, Solver `Language/PythonClass` (best of 3) 420 to 371 ms.
+
 ## 2026-12-17
 - `test Compiler native` with 12 threads (A B A B against the version before, `Tools/PartCache` emptied before each run from scratch, `STRICT_THREADS=12`): from scratch 60.1 and 45.5 to 38.4 and 37.6 s, after one edited method (third run of each) 31.7 to 20.7 s.
   - A module is cut into 96 parts for every machine instead of one per thread: with 12 parts one edited function cost a clang job for 5 MB (8.2 s), now 1.1 s, and the whole runtime was one part. A new small program with 12 threads and an empty part cache 3.2 to 1.1 s, with a filled one 0.8 to 0.6 s. The part count belongs to the stamp of `Tools/PartCache`, so builds with another `STRICT_THREADS` no longer empty it.

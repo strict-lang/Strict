@@ -59,7 +59,7 @@ Change(name Text, pairs VmValue, position Number, arguments List(VmValue)) VmVal
 	Shapes.Change("Remove", Pairs, 0, List(VmValue) + VmValue.OfNumber(1)).items.First.items.First.number is 2
 	Shapes.Change("set", Pairs, 0, (VmValue.OfNumber(1), VmValue.OfNumber(5))).items.First.items.Last.number is 5
 	if name is "set"
-		return VmValue.OfList(Storage(types).Replace(pairs.items, position, VmValue.OfList(arguments)))
+		return VmValue.OfList(ValueSearch(pairs.items).ReplacePair(position, VmValue.OfList(arguments)))
 	mutable kept = List(Mutable(VmValue))
 	for pairs.items
 		if index is not position

@@ -16821,7 +16821,7 @@
   ^insertList:
     %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
     %pair = llvm.load %pairSlot : !llvm.ptr -> f64
-    %listKey = func.call @strict_list_at(%pair, %none) : (f64, i64) -> f64
+    %listKey = func.call @strict_dictionary_list_key(%pair, %hash) : (f64, (f64) -> i64) -> f64
     cf.br ^hashKey(%listKey : f64)
   ^hashKey(%key: f64):
     %keyHash = func.call @strict_dictionary_hashed(%key, %hash) : (f64, (f64) -> i64) -> i64
@@ -17482,24 +17482,23 @@
     %added = func.call @strict_list_add(%dictionary, %pair) : (f64, f64) -> f64
     return %added : f64
   }
-  func.func private @strict_dictionary_update_list(%dictionary: f64, %view: !llvm.ptr, %key: f64, %value: f64, %probed: i64, %isSet: i1, %owned: i1) -> f64 attributes {llvm.passthrough = ["noinline"]} {
-    %zero = arith.constant 0 : i64
+  // replaces a pair by one with an equal key, the hash index stays with the newest version of the list
+  func.func private @strict_dictionary_replace(%dictionary: f64, %at: f64, %pair: f64) -> f64 {
     %nothing = arith.constant 0.0 : f64
-    %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
-    %found = arith.cmpi sge, %probed, %zero : i64
-    cf.cond_br %found, ^replaceList, ^appendList
-  ^replaceList:
+    %view = func.call @strict_ptr(%dictionary) : (f64) -> !llvm.ptr
     %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
     %holderBits = llvm.load %holderSlot : !llvm.ptr -> f64
     %holder = func.call @strict_ptr(%holderBits) : (f64) -> !llvm.ptr
     %indexSlot = llvm.getelementptr %holder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     %indexBits = llvm.load %indexSlot : !llvm.ptr -> f64
-    %at = arith.sitofp %probed : i64 to f64
-    %written = func.call @strict_list_write(%dictionary, %at, %pair) : (f64, f64, f64) -> f64
     %usedSlot = llvm.getelementptr %holder[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %before = llvm.load %usedSlot : !llvm.ptr -> f64
+    %wasNewest = arith.cmpf oge, %before, %nothing : f64
+    %written = func.call @strict_list_write(%dictionary, %at, %pair) : (f64, f64, f64) -> f64
     %used = llvm.load %usedSlot : !llvm.ptr -> f64
-    %inPlace = arith.cmpf olt, %used, %nothing : f64
-    cf.cond_br %inPlace, ^keepIndex, ^doneReplace
+    %isReplaced = arith.cmpf olt, %used, %nothing : f64
+    %inPlace = arith.andi %wasNewest, %isReplaced : i1
+    cf.cond_br %inPlace, ^keepIndex, ^done
   ^keepIndex:
     %newView = func.call @strict_ptr(%written) : (f64) -> !llvm.ptr
     %newHolderSlot = llvm.getelementptr %newView[1] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -17508,8 +17507,19 @@
     %newIndexSlot = llvm.getelementptr %newHolder[3] : (!llvm.ptr) -> !llvm.ptr, f64
     llvm.store %indexBits, %newIndexSlot : f64, !llvm.ptr
     func.call @strict_gc_written(%newIndexSlot) : (!llvm.ptr) -> ()
-    cf.br ^doneReplace
-  ^doneReplace:
+    cf.br ^done
+  ^done:
+    return %written : f64
+  }
+  func.func private @strict_dictionary_update_list(%dictionary: f64, %key: f64, %value: f64, %probed: i64, %isSet: i1, %owned: i1) -> f64 attributes {llvm.passthrough = ["noinline"]} {
+    %zero = arith.constant 0 : i64
+    %nothing = arith.constant 0.0 : f64
+    %pair = func.call @strict_dictionary_pair(%key, %value) : (f64, f64) -> f64
+    %found = arith.cmpi sge, %probed, %zero : i64
+    cf.cond_br %found, ^replaceList, ^appendList
+  ^replaceList:
+    %at = arith.sitofp %probed : i64 to f64
+    %written = func.call @strict_dictionary_replace(%dictionary, %at, %pair) : (f64, f64, f64) -> f64
     return %written : f64
   ^appendList:
     %result = func.call @strict_dictionary_append(%dictionary, %pair, %owned) : (f64, f64, i1) -> f64
@@ -17547,7 +17557,7 @@
     %hasFlatMiss = llvm.icmp "ne" %found#3, %null : !llvm.ptr
     cf.cond_br %hasFlatMiss, ^flatMiss, ^callList
   ^callList:
-    %listUpdated = func.call @strict_dictionary_update_list(%dictionary, %found#2, %key, %value, %found#0, %isSet, %owned) : (f64, !llvm.ptr, f64, f64, i64, i1, i1) -> f64
+    %listUpdated = func.call @strict_dictionary_update_list(%dictionary, %key, %value, %found#0, %isSet, %owned) : (f64, f64, f64, i64, i1, i1) -> f64
     return %listUpdated : f64
   ^replaceFlat:
     %replaceUsedSlot = llvm.getelementptr %found#3[1] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -17659,6 +17669,219 @@
     cf.br ^cloned
   ^cloned:
     return %cloned#0 : f64
+  }
+  // dictionaries of the Strict VM are lists of pairs: a pair and its key are VmValue structs (kind, number, text,
+  // items). The hash follows ValueSearch.IsWanted: a value wrapping one item counts as that item, 0 is -0, a key with
+  // an uncomputed constant or an Error in it has no hash (-1) and may equal any other key with items
+  func.func private @strict_dictionary_list_key(%pair: f64, %hash: (f64) -> i64) -> f64 attributes {llvm.passthrough = ["alwaysinline"]} {
+    %first = arith.constant 0 : i64
+    %value = func.constant @strict_hash_pair : (f64) -> i64
+    %given = builtin.unrealized_conversion_cast %hash : (f64) -> i64 to !llvm.ptr
+    %known = builtin.unrealized_conversion_cast %value : (f64) -> i64 to !llvm.ptr
+    %isValue = llvm.icmp "eq" %given, %known : !llvm.ptr
+    cf.cond_br %isValue, ^whole, ^listed
+  ^whole:
+    return %pair : f64
+  ^listed:
+    %key = func.call @strict_list_at(%pair, %first) : (f64, i64) -> f64
+    return %key : f64
+  }
+  llvm.mlir.global internal constant @strict_error_kind("Strict/Error") : !llvm.array<12 x i8>
+  func.func private @strict_value_is_lazy(%value: !llvm.ptr) -> i1 {
+    %no = arith.constant false
+    %zero = arith.constant 0.0 : f64
+    %kind = llvm.load %value : !llvm.ptr -> f64
+    %unset = arith.cmpf oeq, %kind, %zero : f64
+    cf.cond_br %unset, ^done(%no : i1), ^named
+  ^named:
+    %size = func.call @strict_text_size(%kind) : (f64) -> i64
+    %data = func.call @strict_text_data(%kind) : (f64) -> !llvm.ptr
+    %none = arith.constant 0 : i64
+    %some = arith.cmpi sgt, %size, %none : i64
+    cf.cond_br %some, ^start, ^done(%no : i1)
+  ^start:
+    %byte = llvm.load %data : !llvm.ptr -> i8
+    %dollar = arith.constant 36 : i8
+    %isLazy = arith.cmpi eq, %byte, %dollar : i8
+    %errorSize = arith.constant 12 : i64
+    %isLong = arith.cmpi sge, %size, %errorSize : i64
+    cf.cond_br %isLong, ^compare, ^done(%isLazy : i1)
+  ^compare:
+    %error = llvm.mlir.addressof @strict_error_kind : !llvm.ptr
+    %order = llvm.call @memcmp(%data, %error, %errorSize) : (!llvm.ptr, !llvm.ptr, i64) -> i32
+    %same = arith.constant 0 : i32
+    %isError = arith.cmpi eq, %order, %same : i32
+    cf.br ^done(%isError : i1)
+  ^done(%result: i1):
+    return %result : i1
+  }
+  func.func private @strict_hash_value(%value: f64) -> i64 {
+    %zero = arith.constant 0.0 : f64
+    %none = arith.constant 0 : i64
+    %one = arith.constant 1 : i64
+    %unhashed = arith.constant -1 : i64
+    %unset = arith.cmpf oeq, %value, %zero : f64
+    cf.cond_br %unset, ^lazy, ^present
+  ^lazy:
+    return %unhashed : i64
+  ^present:
+    %pointer = func.call @strict_ptr(%value) : (f64) -> !llvm.ptr
+    %isLazy = func.call @strict_value_is_lazy(%pointer) : (!llvm.ptr) -> i1
+    cf.cond_br %isLazy, ^lazy, ^count
+  ^count:
+    %itemsSlot = llvm.getelementptr %pointer[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %list = llvm.load %itemsSlot : !llvm.ptr -> f64
+    %length = func.call @strict_list_length(%list) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %isLeaf = arith.cmpi eq, %count, %none : i64
+    cf.cond_br %isLeaf, ^leaf, ^nested
+  ^leaf:
+    %textSlot = llvm.getelementptr %pointer[2] : (!llvm.ptr) -> !llvm.ptr, f64
+    %text = llvm.load %textSlot : !llvm.ptr -> f64
+    %isEmpty = arith.cmpf oeq, %text, %zero : f64
+    cf.cond_br %isEmpty, ^number, ^measure
+  ^measure:
+    %size = func.call @strict_text_size(%text) : (f64) -> i64
+    %hasText = arith.cmpi sgt, %size, %none : i64
+    cf.cond_br %hasText, ^text, ^number
+  ^text:
+    %textHash = func.call @strict_hash_text(%text) : (f64) -> i64
+    return %textHash : i64
+  ^number:
+    %numberSlot = llvm.getelementptr %pointer[1] : (!llvm.ptr) -> !llvm.ptr, f64
+    %stored = llvm.load %numberSlot : !llvm.ptr -> f64
+    %unsigned = arith.addf %stored, %zero : f64
+    %numberHash = func.call @strict_hash_number(%unsigned) : (f64) -> i64
+    return %numberHash : i64
+  ^nested:
+    %items = func.call @strict_list_items(%list) : (f64) -> !llvm.ptr
+    cf.br ^loop(%none, %count : i64, i64)
+  ^loop(%at: i64, %hash: i64):
+    %more = arith.cmpi slt, %at, %count : i64
+    cf.cond_br %more, ^next, ^combined
+  ^next:
+    %slot = llvm.getelementptr %items[%at] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %item = llvm.load %slot : !llvm.ptr -> f64
+    %itemHash = func.call @strict_hash_value(%item) : (f64) -> i64
+    %isUnhashed = arith.cmpi eq, %itemHash, %unhashed : i64
+    cf.cond_br %isUnhashed, ^lazy, ^combine
+  ^combine:
+    %isSingle = arith.cmpi eq, %count, %one : i64
+    %thirtyOne = arith.constant 31 : i64
+    %scaled = arith.muli %hash, %thirtyOne : i64
+    %added = arith.addi %scaled, %itemHash : i64
+    %mixed = func.call @strict_hash_mixed(%added) : (i64) -> i64
+    %combined = arith.select %isSingle, %itemHash, %mixed : i64
+    %following = arith.addi %at, %one : i64
+    cf.br ^loop(%following, %combined : i64, i64)
+  ^combined:
+    return %hash : i64
+  }
+  // the key of a pair, null for a list item that is no pair
+  func.func private @strict_value_key(%pair: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %unset = arith.cmpf oeq, %pair, %zero : f64
+    cf.cond_br %unset, ^none, ^present
+  ^present:
+    %pointer = func.call @strict_ptr(%pair) : (f64) -> !llvm.ptr
+    %itemsSlot = llvm.getelementptr %pointer[3] : (!llvm.ptr) -> !llvm.ptr, f64
+    %items = llvm.load %itemsSlot : !llvm.ptr -> f64
+    %length = func.call @strict_list_length(%items) : (f64) -> f64
+    %two = arith.constant 2.0 : f64
+    %isPair = arith.cmpf oeq, %length, %two : f64
+    cf.cond_br %isPair, ^first, ^none
+  ^first:
+    %at = arith.constant 0 : i64
+    %key = func.call @strict_list_at(%items, %at) : (f64, i64) -> f64
+    return %key : f64
+  ^none:
+    return %zero : f64
+  }
+  func.func private @strict_hash_pair(%pair: f64) -> i64 {
+    %key = func.call @strict_value_key(%pair) : (f64) -> f64
+    %hash = func.call @strict_hash_value(%key) : (f64) -> i64
+    return %hash : i64
+  }
+  // the next position after the given one of a pair in the probe chain of this hash
+  func.func private @strict_value_chained(%table: !llvm.ptr, %items: !llvm.ptr, %count: i64, %hash: i64, %after: i64) -> i64 {
+    %one = arith.constant 1 : i64
+    %two = arith.constant 2 : i64
+    %empty = arith.constant 0 : i64
+    %none = arith.constant -1 : i64
+    %size = func.call @strict_dictionary_slots(%table) : (!llvm.ptr) -> i64
+    %mask = arith.subi %size, %one : i64
+    %first = arith.andi %hash, %mask : i64
+    cf.br ^probe(%first : i64)
+  ^probe(%slot: i64):
+    %offset = arith.addi %slot, %two : i64
+    %entrySlot = llvm.getelementptr %table[%offset] : (!llvm.ptr, i64) -> !llvm.ptr, i64
+    %entry = llvm.load %entrySlot : !llvm.ptr -> i64
+    %following = arith.addi %slot, %one : i64
+    %wrapped = arith.andi %following, %mask : i64
+    %free = arith.cmpi eq, %entry, %empty : i64
+    cf.cond_br %free, ^missing, ^candidate
+  ^missing:
+    return %none : i64
+  ^candidate:
+    %position = arith.xori %entry, %none : i64
+    %visible = arith.cmpi slt, %position, %count : i64
+    %later = arith.cmpi sgt, %position, %after : i64
+    %open = arith.andi %visible, %later : i1
+    cf.cond_br %open, ^compare, ^probe(%wrapped : i64)
+  ^compare:
+    %pairSlot = llvm.getelementptr %items[%position] : (!llvm.ptr, i64) -> !llvm.ptr, f64
+    %pair = llvm.load %pairSlot : !llvm.ptr -> f64
+    %pairHash = func.call @strict_hash_pair(%pair) : (f64) -> i64
+    %same = arith.cmpi eq, %pairHash, %hash : i64
+    cf.cond_br %same, ^found, ^probe(%wrapped : i64)
+  ^found:
+    return %position : i64
+  }
+  // the next position after the given one whose key may equal this key, pairs of one hash are chained in their order
+  func.func private @strict_valuesearch_keycandidate(%pairs: f64, %key: f64, %given: f64) -> f64 {
+    %zero = arith.constant 0.0 : f64
+    %one = arith.constant 1 : i64
+    %none = arith.constant -1 : i64
+    %missing = arith.constant -1.0 : f64
+    %after = arith.fptosi %given : f64 to i64
+    %length = func.call @strict_list_length(%pairs) : (f64) -> f64
+    %count = arith.fptosi %length : f64 to i64
+    %next = arith.addi %after, %one : i64
+    %isOver = arith.cmpi sge, %next, %count : i64
+    cf.cond_br %isOver, ^absent, ^hash
+  ^absent:
+    return %missing : f64
+  ^hash:
+    %keyHash = func.call @strict_hash_value(%key) : (f64) -> i64
+    %isUnhashed = arith.cmpi eq, %keyHash, %none : i64
+    cf.cond_br %isUnhashed, ^found(%next : i64), ^search
+  ^search:
+    %hashing = func.constant @strict_hash_pair : (f64) -> i64
+    %table = func.call @strict_dictionary_index(%pairs, %hashing) : (f64, (f64) -> i64) -> !llvm.ptr
+    %items = func.call @strict_list_items(%pairs) : (f64) -> !llvm.ptr
+    %hashed = func.call @strict_value_chained(%table, %items, %count, %keyHash, %after) : (!llvm.ptr, !llvm.ptr, i64, i64, i64) -> i64
+    %unhashed = func.call @strict_value_chained(%table, %items, %count, %none, %after) : (!llvm.ptr, !llvm.ptr, i64, i64, i64) -> i64
+    // -1 as unsigned is above every position
+    %nearest = arith.minui %hashed, %unhashed : i64
+    %isAbsent = arith.cmpi eq, %nearest, %none : i64
+    cf.cond_br %isAbsent, ^absent, ^found(%nearest : i64)
+  ^found(%position: i64):
+    %result = arith.sitofp %position : i64 to f64
+    return %result : f64
+  }
+  func.func private @strict_valuesearch_replacepair(%pairs: f64, %at: f64, %pair: f64) -> f64 {
+    %position = arith.fptosi %at : f64 to i64
+    %replaced = func.call @strict_list_at(%pairs, %position) : (f64, i64) -> f64
+    %oldHash = func.call @strict_hash_pair(%replaced) : (f64) -> i64
+    %newHash = func.call @strict_hash_pair(%pair) : (f64) -> i64
+    %same = arith.cmpi eq, %oldHash, %newHash : i64
+    cf.cond_br %same, ^keep, ^drop
+  ^keep:
+    %kept = func.call @strict_dictionary_replace(%pairs, %at, %pair) : (f64, f64, f64) -> f64
+    return %kept : f64
+  ^drop:
+    %written = func.call @strict_list_write(%pairs, %at, %pair) : (f64, f64, f64) -> f64
+    return %written : f64
   }
   func.func private @strict_dictionary_remove(%dictionary: f64, %key: f64, %hash: (f64) -> i64, %equal: (f64, f64) -> f64) -> f64 {
     %none = arith.constant -1 : i64

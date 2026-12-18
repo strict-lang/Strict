@@ -2,6 +2,7 @@ has function EmitFunction
 has position Number
 constant LengthCall = InstructionEntry.Invoke(1, ("Strict/Text", "Length", "Strict/Number"), List(Number), 0)
 constant Search = InstructionEntry.Invoke(2, ("Strict/Text", "IndexOf", "Strict/Number", "text"), 1, 0)
+constant indexMethods = ("ObjectIndex.Recall", "ObjectIndex.Remember", "ValueSearch.KeyCandidate", "ValueSearch.ReplacePair")
 constant textNames = ("StartsWith", "IndexOf", "LastIndexOf", "Substring", "Upper", "Lower", "Capitalize", "Trim", "TrimStart", "TrimEnd", "Combine", "Bytes", "Utf8")
 constant textSearchHelpers = ("strict_text_starts", "strict_text_index", "strict_text_last_index", "strict_text_substring")
 constant textChangeHelpers = ("strict_text_upper", "strict_text_lower", "strict_text_capitalize", "strict_text_trim", "strict_text_trim_start", "strict_text_trim_end", "strict_text_combine", "strict_text_as_bytes", "strict_text_utf8")
@@ -122,11 +123,12 @@ TypeHelper(kind Text, name Text) Text
 	Helpers(Texts, 1).TypeHelper("Degrees", "Sin") is "strict_degrees_sin"
 	Helpers(Texts, 1).TypeHelper("Memo", "Keep") is "strict_memo_keep"
 	Helpers(Texts, 1).TypeHelper("ObjectIndex", "Recall") is "strict_objectindex_recall"
+	Helpers(Texts, 1).TypeHelper("ValueSearch", "KeyCandidate") is "strict_valuesearch_keycandidate"
 	Helpers(Texts, 1).TypeHelper("Strict", "Test") is ""
 	Helpers(Texts, 1).TypeHelper("System", "Locale") is "strict_system_locale"
 	if kind is "ConstantCache" and name is in ("At", "Store")
 		return name is "At" then "strict_list_get" else "strict_list_set"
-	isIndexed = kind is "ObjectIndex" and name is in ("Recall", "Remember")
+	isIndexed = kind + "." + name is in indexMethods
 	isHosted = kind is in Hosted.Kinds and kind is not "Strict" and kind + "." + name is in HostedMethods.Methods
 	if isHosted is false and isIndexed is false and (kind is not "Memo" or name.StartsWith(TestCodegen.Runner))
 		return kind is "GpuMemory" or kind is "Gpu" and name is "Require" then GpuHelper(name) else Validate(name)
@@ -137,6 +139,7 @@ GpuHelper(name Text) Text
 	Helpers(Texts, 1).TypeHelper("ConstantCache", "Store") is "strict_list_set"
 	Helpers(Texts, 1).TypeHelper("Degrees", "At") is ""
 	Helpers(Texts, 1).TypeHelper("ConstantCache", "Other") is ""
+	Helpers(Texts, 1).TypeHelper("ValueSearch", "Key") is ""
 	Helpers(Texts, 1).TypeHelper("Memo", "$TestsTook") is ""
 	Helpers(Texts, 1).TypeHelper("GpuMemory", "$TestsGot0") is ""
 	Helpers(Texts, 1).GpuHelper("Tune") is "strict_gpu_tune"
