@@ -23,6 +23,9 @@ constant preJsText = ".pre.js"
 constant mlirExtension = ".mlir"
 constant webExtension = ".web"
 constant exiting = "    llvm.call @exit(%exit) : (i32) -> ()\n"
+constant poolStarted = "func.call @strict_pool_started() : () -> i64"
+constant forking = "func.call @strict_parallel_forced() : () -> i1"
+constant threadTotal = "func.call @strict_gc_thread_total() : () -> i64"
 constant oText = " -o "
 constant htmlExtension = ".html"
 Link(base Text, executable Text) Text
@@ -85,6 +88,8 @@ Patch(mlir Text) Text
 	WebBuild.Patch("  llvm.func @free(!llvm.ptr)" + ParameterSlots.ReadScope) is "  llvm.func @free(!llvm.ptr)"
 	WebBuild.Patch("  a\n  b") is "  a\n  b"
 	WebBuild.Patch(Entry.Return) is exiting + Entry.Return
+	WebBuild.Patch(poolStarted + "\n" + threadTotal) is "arith.constant 0 : i64\narith.constant 1 : i64"
+	WebBuild.Patch(forking) is "arith.constant true"
 	WebBuild.Patch(Entry.CollectorStart.First).IndexOf("\"llvm.stacksave.p0\"()") > 0
 	mutable kept = List(Mutable(Text))
 	for mlir.Lines
@@ -93,7 +98,9 @@ Patch(mlir Text) Text
 	mutable sized = Text.Combine(kept, "\n")
 	for Sizes
 		sized = sized.Replace("@" + value + "(", "@strict_c_" + value + "(")
-	started = sized.Replace("\"llvm.addressofreturnaddress.p0\"()", "\"llvm.stacksave.p0\"()")
+	alone = sized.Replace(poolStarted, "arith.constant 0 : i64").Replace(threadTotal, "arith.constant 1 : i64")
+	forked = alone.Replace(forking, "arith.constant true")
+	started = forked.Replace("\"llvm.addressofreturnaddress.p0\"()", "\"llvm.stacksave.p0\"()")
 	started.Replace(Entry.Return, exiting + Entry.Return)
 Declare(line Text) Text
 	WebBuild.Declare("  llvm.func @malloc(i64) -> !llvm.ptr") is "malloc"

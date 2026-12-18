@@ -1,0 +1,9 @@
+has program Text
+constant wanted = "llvm.mlir.global internal constant @strict_gpu_wants(1 : i64)"
+constant unwanted = wanted.Replace("(1 ", "(0 ")
+Fit(runtime Text) Text
+	GpuUse("a").Fit("b\n" + wanted + "\nc") is "b\n" + unwanted + "\nc"
+	GpuUse("func.call @strict_gpu_run(%a)").Fit(wanted) is wanted
+	GpuUse("func.call @strict_rows_web(%a)").Fit(wanted) is wanted
+	isUsing = "call @strict_gpu_" is in program or "@strict_rows_web(" is in program
+	isUsing then runtime else runtime.Replace(wanted, unwanted)

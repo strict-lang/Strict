@@ -23443,7 +23443,21 @@
   llvm.mlir.global internal constant @strict_gpu_amd_names("hipInit\00hipDeviceGet\00hipDevicePrimaryCtxRetain\00hipCtxSetCurrent\00hipModuleLoadDataEx\00hipModuleGetFunction\00hipMalloc\00hipFree\00hipMemcpyHtoD\00hipMemcpyDtoH\00hipModuleLaunchKernel\00hipDeviceSynchronize\00hipMallocHost\00hipHostFree\00hipMemcpyHtoDAsync\00hipMemcpyDtoDAsync\00hipStreamCreateWithFlags\00hipStreamBeginCapture\00hipStreamEndCapture\00hipGraphInstantiateWithFlags\00hipGraphExecUpdate\00hipGraphLaunch\00hipGraphDestroy\00hipGraphExecDestroy\00hipMemGetInfo\00hipStreamQuery\00hipEventCreateWithFlags\00hipEventRecord\00hipEventSynchronize\00hipMemcpyDtoHAsync\00hipStreamSynchronize\00hipFuncSetAttribute\00hipDeviceGetAttribute\00hipStreamWaitEvent\00hipEventQuery\00hipEventElapsedTime\00") : !llvm.array<647 x i8>
   llvm.mlir.global internal @strict_gpu_amd(0 : i64) : i64
   llvm.mlir.global internal constant @strict_gpu_switch("\0A\00\00\00\00\00\00\00\0A\00\00\00\00\00\00\00STRICT_GPU\00") : !llvm.array<27 x i8>
+  // 0 in a release whose program never uses the GPU (NativeBuild.Mlir), the linker then drops all of this GPU code
+  llvm.mlir.global internal constant @strict_gpu_wants(1 : i64) : i64
+  func.func private @strict_gpu_possible() -> i1 {
+    %none = arith.constant 0 : i64
+    %wantsSlot = llvm.mlir.addressof @strict_gpu_wants : !llvm.ptr
+    %wants = llvm.load %wantsSlot : !llvm.ptr -> i64
+    %isPossible = arith.cmpi ne, %wants, %none : i64
+    return %isPossible : i1
+  }
   func.func private @strict_gpu_ready() -> i1 {
+    %isPossible = func.call @strict_gpu_possible() : () -> i1
+    cf.cond_br %isPossible, ^possible, ^impossible
+  ^impossible:
+    return %isPossible : i1
+  ^possible:
     %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
     %state = llvm.load %stateSlot : !llvm.ptr -> i64
     %zero = arith.constant 0 : i64
@@ -28904,8 +28918,10 @@
   func.func private @strict_gpu_tagged(%list: f64) -> i64 {
     %zero = arith.constant 0.0 : f64
     %none = arith.constant 0 : i64
-    %isUnset = arith.cmpf oeq, %list, %zero : f64
-    cf.cond_br %isUnset, ^plain, ^check
+    %isSet = arith.cmpf une, %list, %zero : f64
+    %isPossible = func.call @strict_gpu_possible() : () -> i1
+    %isChecked = arith.andi %isPossible, %isSet : i1
+    cf.cond_br %isChecked, ^check, ^plain
   ^check:
     %view = func.call @strict_ptr(%list) : (f64) -> !llvm.ptr
     %holderSlot = llvm.getelementptr %view[1] : (!llvm.ptr) -> !llvm.ptr, f64
@@ -29043,6 +29059,12 @@
   // the first read on the CPU waits for the GPU and copies the numbers into the host block of the list (a WebGPU buffer
   // of class 255 through strict_gpu_web_get)
   func.func private @strict_gpu_download(%holder: !llvm.ptr) -> !llvm.ptr {
+    %isPossible = func.call @strict_gpu_possible() : () -> i1
+    cf.cond_br %isPossible, ^possible, ^impossible
+  ^impossible:
+    %nowhere = llvm.mlir.zero : !llvm.ptr
+    return %nowhere : !llvm.ptr
+  ^possible:
     %none = arith.constant 0 : i64
     %zero = arith.constant 0.0 : f64
     %eight = arith.constant 8 : i64
@@ -29471,6 +29493,9 @@
     return
   }
   func.func private @strict_gpu_replay() {
+    %isPossible = func.call @strict_gpu_possible() : () -> i1
+    cf.cond_br %isPossible, ^possible, ^done
+  ^possible:
     %none = arith.constant 0 : i64
     %zero32 = arith.constant 0 : i32
     %one = arith.constant 1 : i64
@@ -29825,7 +29850,9 @@
     %graph = llvm.mlir.addressof @strict_gpu_graph : !llvm.ptr
     %capturingSlot = llvm.getelementptr %graph[1] : (!llvm.ptr) -> !llvm.ptr, i64
     %capturing = llvm.load %capturingSlot : !llvm.ptr -> i64
-    %deferring = arith.cmpi eq, %capturing, %three : i64
+    %isThree = arith.cmpi eq, %capturing, %three : i64
+    %isPossible = func.call @strict_gpu_possible() : () -> i1
+    %deferring = arith.andi %isPossible, %isThree : i1
     return %deferring : i1
   }
   // records a launch while deferring (true), false when not deferring or it can not be recorded (then the recorded
