@@ -5,6 +5,7 @@ constant Shown = InstructionEntry.Invoke(2, ("Strict/Character", "to", "Strict/T
 constant Chained = TypeEntry("Strict/Chain", (MemberEntry("text", "Strict/Text", List(InstructionEntry), false), MemberEntry("next", "Strict/Chain", List(InstructionEntry), false)), List(MethodEntry))
 constant Chaining = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Return(0))
 constant Unsettable = EmitFunction(List(TypeEntry) + Chained, Chained, MethodEntry("Rest", List(MemberEntry), "Strict/Chain", Chaining))
+constant Fixed = EmitFunction(Unsettable, types = List(TypeEntry) + TypeEntry("Strict/Chain", List(MemberEntry) + MemberEntry.SevenMember, List(MethodEntry)))
 constant valueLoad = InstructionEntry.Named(InstructionType.LoadVariableToRegister, 1, "value")
 constant Passing = (InstructionEntry.Named(InstructionType.LoadVariableToRegister, 0, "next"), InstructionEntry.Invoke(1, ("Strict/Chain", "from", "Strict/Chain", "next"), 0, -1), InstructionEntry.Return(1))
 constant Listed = EmitFunction(
@@ -88,11 +89,12 @@ IsUnsettable(entry InstructionEntry) Boolean
 	Failures(Unsettable, 0).IsUnsettable(Chaining.Last) is false
 	Failures(Showing, 3).IsUnsettable(valueLoad) is false
 	Failures(Passed, 0).IsUnsettable(Passing.First) is false
+	Failures(Fixed, 0).IsUnsettable(Chaining.First) is false
 	if entry.kind is not InstructionType.LoadVariableToRegister
 		return false
 	for function.type.members
 		if value.Name is entry.texts(0)
-			isInstance = Layout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).members.Length > 0
+			isInstance = Layout(function).IsStruct(value.typeName) and function.TypeOf(value.typeName).Unconstant.Length > 0
 			return value.initial.Length is 0 and isInstance and IsCreating(entry.payload(0)) is false
 	false
 IsCreating(register Number) Boolean

@@ -23453,12 +23453,19 @@
   ^known:
     %warming = arith.constant 3 : i64
     %isWarming = arith.cmpi eq, %state, %warming : i64
-    cf.cond_br %isWarming, ^spin, ^answer(%state : i64)
+    cf.cond_br %isWarming, ^wait, ^answer(%state : i64)
+  ^wait:
+    %noWaitBudget = arith.constant 0.0 : f64
+    %waitEntered = func.call @strict_testbudget_entered(%noWaitBudget) : (f64) -> f64
+    cf.br ^spin
   ^spin:
     llvm.call @strict_pause() : () -> ()
     %again = llvm.load %stateSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %stillWarming = arith.cmpi eq, %again, %warming : i64
-    cf.cond_br %stillWarming, ^spin, ^answer(%again : i64)
+    cf.cond_br %stillWarming, ^spin, ^waited
+  ^waited:
+    %waitLeft = func.call @strict_testbudget_left(%noWaitBudget, %waitEntered) : (f64, f64) -> f64
+    cf.br ^answer(%again : i64)
   ^answer(%final: i64):
     %ready = arith.cmpi eq, %final, %one : i64
     cf.cond_br %ready, ^current, ^unready
@@ -25836,7 +25843,8 @@
   }
   // a parallel loop whose body reaches tensor or token kernels (MlirPurity.IsReachingGpu) only forks without a usable
   // GPU (none or STRICT_GPU=0): its pool threads cannot use the GPU and would run those kernels on the CPU; an untried GPU
-  // is not opened for the question (300 ms, often no kernel runs), a driver library is enough to stay serial
+  // is not opened for the question and a warming one not waited for (300 ms, often no kernel runs), a driver library is
+  // enough to stay serial
   func.func private @strict_parallel_forkable() -> i1 {
     %true = arith.constant true
     %minimum = func.call @strict_gpu_threshold() : () -> i64
@@ -25848,7 +25856,10 @@
     %stateSlot = llvm.mlir.addressof @strict_gpu_state : !llvm.ptr
     %state = llvm.load %stateSlot atomic acquire {alignment = 8 : i64} : !llvm.ptr -> i64
     %untried = arith.cmpi eq, %state, %zero : i64
-    cf.cond_br %untried, ^driver, ^asked
+    %warming = arith.constant 3 : i64
+    %isWarming = arith.cmpi eq, %state, %warming : i64
+    %isUnopened = arith.ori %untried, %isWarming : i1
+    cf.cond_br %isUnopened, ^driver, ^asked
   ^driver:
     %none = llvm.mlir.zero : !llvm.ptr
     %false = arith.constant false
