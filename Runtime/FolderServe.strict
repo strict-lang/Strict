@@ -44,7 +44,7 @@ IsSingleBatch(pending Texts, root Text) Boolean slow
 	Sample.IsSingleBatch(("Math/Size.strict", "Examples/Sum.strict"), ".") is false
 	if execute.isMutating or execute.isFull or Folders.Directories(pending).Length > 1
 		return false
-	lines = execute.listed is "" then Folders.Lines(pending) else List(Number)
+	lines = execute.listed is "" then Folders.Weigh(pending) else List(Number)
 	TestChunks(pending, lines).Commands(Folders.Width(ServerFamily.Threads), root).Length < 2
 RunBatch(pending Texts, root Text, isQuiet Boolean, sources Texts) Answer slow
 	Sample.RunBatch(List(Text) + "Examples/Sum.strict", ".", true, List(Text)).code is 0
@@ -76,7 +76,7 @@ VerifyChunks(pending Texts, root Text, width Number, isSplit Boolean) Number slo
 	seeded = isSplit and width > 1 then Preseed(pending, root) else List(Text)
 	rest = seeded.Length is 2 then pending - seeded.First else pending
 	failedSeed = seeded.Length is 2 then seeded.Last to Number else 0
-	chunks = TestChunks(rest, isSplit then Folders.Lines(rest) else List(Number))
+	chunks = TestChunks(rest, isSplit then Folders.Weigh(rest) else List(Number))
 	if Folders.Directories(rest).Length > 1 and width > 1
 		return failedSeed + Folders.VerifyTree(chunks.Groups(Folders.Directories(rest)), width, root)
 	commands = chunks.Commands(width, root)

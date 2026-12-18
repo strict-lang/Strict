@@ -148,12 +148,23 @@ VerifyTree(groups List(TestChunks), width Number, root Text) Number slow
 	failed = RunFolders(TestChunks.WriteAll(groups, budget, root), width)
 	TestChunks.ClearAll(groups, budget)
 	failed
-Lines(files Texts) Numbers slow
-	Folders.Lines(List(Text) + "Math/Size.strict").First > 10
+Weigh(files Texts) Numbers slow
+	Directory.Create("obj/output/Weighed/obj") is not Error
+	File("obj/output/Weighed/Plain.strict").Write("has number") is not Error
+	File("obj/output/Weighed/Started.strict").Write("Run\n\t1") is not Error
+	File("obj/output/Weighed/Linked.strict").Write("Run\n\t1") is not Error
+	File(BinaryFile("obj/output/Weighed/Linked.strict").Path).Write("a".Repeat(5000)) is not Error
+	Folders.Weigh(("obj/output/Weighed/Plain.strict", "obj/output/Weighed/Started.strict")) is (1, 2400)
+	Folders.Weigh(List(Text) + "obj/output/Weighed/Linked.strict") is (12)
 	constant programWeight = 2400
+	constant storedWeight = 500
 	for files
 		lines = File(value).ReadLines
-		"Run" is in TypeShape(lines).MethodScope.names then lines.Length.Maximum(programWeight) else lines.Length
+		stored = File(BinaryFile(FileCompiler.Normalize(value)).Path).Length
+		if stored > 0
+			lines.Length + (stored / storedWeight).Floor
+		else
+			"Run" is in TypeShape(lines).MethodScope.names then lines.Length.Maximum(programWeight) else lines.Length
 Directories(paths Texts) Texts
 	Folders.Directories(("a/b.strict", "a/c.strict", "d/e.strict")) is ("a", "d")
 	Folders.Directories(List(Text) + "b.strict") is (".")
