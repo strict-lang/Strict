@@ -32,6 +32,7 @@ constant strict = "Strict/"
 constant typeNotFound = "TypeNotFound: "
 constant noTexts = List(Text)
 constant noTypes = Dictionary(Text, TypeEntry)
+constant parent = "../"
 constant fastHost = FileCompiler(isSaving = false, isChecked = true)
 Compile(path Text, root Text, withTests Boolean, known Texts = List(Text)) List(TypeEntry) slow
 	fastHost.Compile(Logging.First, ".", false, Logging).First.Name is "Logger"
@@ -221,11 +222,14 @@ Normalize(path Text) Text
 	Normalize("C:/s/./A.strict") is "C:/s/A.strict"
 	Normalize("C:\\s\\A.strict") is "C:/s/A.strict"
 	Normalize("A.strict") is "./A.strict"
-	Normalize("../DeltaEngine/A.strict") is "./../DeltaEngine/A.strict"
+	Normalize("../DeltaEngine/A.strict") is "../DeltaEngine/A.strict"
+	Normalize("./../DeltaEngine/A.strict") is "../DeltaEngine/A.strict"
 	Normalize(Directory.Current + "/Sub/A.strict") is "./Sub/A.strict"
 	slashed = TypeSource.Relative(path).Replace("\\", "/").Replace("/./", "/")
-	isRelative = slashed.StartsWith("/") is false and slashed.IndexOf(":") < 0
-	isRelative and slashed.StartsWith("./") is false then "./" + slashed else slashed
+	if slashed.StartsWith("/") or slashed.IndexOf(":") >= 0 or slashed.StartsWith(parent)
+		return slashed
+	local = slashed.StartsWith("./") then slashed.Substring(2) else slashed
+	local.StartsWith(parent) then local else "./" + local
 FullName(path Text, root Text) Text
 	FullName("C:/s/Bytecode\\A.strict", "C:/s") is "Strict/Bytecode/A"
 	FullName("./Sub/Game.strict", "C:/s") is "Strict/Sub/Game"

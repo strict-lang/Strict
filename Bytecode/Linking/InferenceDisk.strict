@@ -40,6 +40,8 @@ ChosenFiles(file Text, files Texts) Texts slow
 	Sample.ChosenFiles("Logger.strict", FileCompiler.Logging) is FileCompiler.Logging
 	Sample.ChosenFiles("./B/Only.strict", sharedPair + "./B/Only.strict").First is "./B/Body.strict"
 	Sample.ChosenFiles("./C/Only.strict", sharedPair + "./C/Only.strict").First is "./A/Body.strict"
+	constant besides = ("../A/Body.strict", "../B/Body.strict", "../B/Only.strict")
+	Sample.ChosenFiles(besides.Last, besides).First is besides(1)
 	File(namingFile).Write("Run Number\n\tB/Body.Size") is not Error
 	Sample.ChosenFiles(namingFile, sharedPair + namingFile) is (namingFile, sharedPair(1), sharedPair(0))
 	names = ResolveCheck.TypeNames(files)
