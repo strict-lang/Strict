@@ -10,7 +10,7 @@ Next(position Number, checked VmValue, length Number) Number
 	Testing.Next(3, VmValue.Failed, 10) is 12
 	Returning.Next(3, VmValue.OfNumber(1), 10) is 4
 	ErrorCheck(InstructionEntry.Return(0)).Next(3, VmValue.Failed, 10) is 4
-	if entry.kind is not InstructionType.CheckError or checked.kind is not in VmValue.ErrorKinds
+	if entry.kind is not InstructionType.CheckError or Looping.IsFailed(checked) is false
 		return position + 1
 	entry.texts.Length is 0 then length else entry.payload.Last
 After(position Number, result VmValue, method MethodEntry) Number
@@ -26,7 +26,7 @@ After(position Number, result VmValue, method MethodEntry) Number
 	if isJump and entry.Target is Frame.FlagSlot
 		return ErrorCheck(check).Jump(next, result.IsTrue)
 	isChecked = check.kind is InstructionType.CheckError and check.payload.First is entry.Target
-	isChecked and result.kind is not in VmValue.ErrorKinds then next + 1 else next
+	isChecked and Looping.IsFailed(result) is false then next + 1 else next
 Jump(position Number, isTrue Boolean) Number
 	ErrorCheck(InstructionEntry(InstructionType.JumpToIdIfTrue, List(Text), (0, 7))).Jump(1, true) is 7
 	ErrorCheck(InstructionEntry(InstructionType.JumpToIdIfFalse, List(Text), (0, 7))).Jump(1, true) is 2
@@ -36,7 +36,7 @@ Jump(position Number, isTrue Boolean) Number
 Value(checked VmValue, target VmValue, frame Frame, position Number) VmValue
 	Returning.Value(VmValue.Failed, VmValue.Failed, Frame.Twice, 0).kind is "Strict/Error"
 	Returning.Value(VmValue.OfNumber(1), VmValue.OfNumber(1), Frame.Twice, 0).number is 1
-	if checked.kind is not in VmValue.ErrorKinds
+	if Looping.IsFailed(checked) is false
 		return target
 	IsTracedIn(checked, frame) then checked else frame.Trace(checked, position, List(VmValue))
 IsTracedIn(error VmValue, frame Frame) Boolean

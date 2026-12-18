@@ -2,7 +2,11 @@ OfNumber(amount Number) Number
 	VmValue.OfNumber(1).number is 1
 	Allocations.OfNumber(7) < Allocations.OfNumber(2000)
 	earlier = Process.Executed(5)
-	VmValue.OfNumber(amount).number is amount then Process.Executed(5) else earlier
+	Allocations.Repeat(amount) is 100 * amount then Process.Executed(5) else earlier
+Repeat(amount Number) Number
+	Allocations.Repeat(3) is 300
+	for 100
+		VmValue.OfNumber(amount).number
 Comparing(error VmValue) Number
 	Allocations.Comparing(VmValue.AnyError) < Allocations.Comparing(VmValue.Failed)
 	earlier = Process.Executed(5)

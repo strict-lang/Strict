@@ -192,7 +192,7 @@ Enter(entry InstructionEntry, slots List(VmValue), position Number) Number
 	Twice.Enter(InstructionEntry.LoopBegin(2, -1), Broken, 0) is Twice.method.instructions.Length
 	Twice.Finish(Listed).Index(VmValue.OfNumber(42)) is ResultSlot
 	Twice.Trace(VmValue(strictErrorWithValue, 0, "", (VmValue.Failed, Listed(5))), 0, Listed).items(0).Traces is not ""
-	if entry.kind is InstructionType.Return or slots(LoopSlot).kind is in VmValue.ErrorKinds
+	if entry.kind is InstructionType.Return or Looping.IsFailed(slots(LoopSlot))
 		return method.instructions.Length
 	Looping.IsEmpty(slots(entry.payload(0)), Ending(entry, slots)) then method.LoopEndOf(position) + 1 else position + 1
 Ending(entry InstructionEntry, slots List(VmValue)) VmValue

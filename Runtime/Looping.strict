@@ -81,8 +81,12 @@ Fail(iterable VmValue, ending VmValue) VmValue
 	Fail(VmValue.OfError("a"), VmValue.None).kind is "Strict/Error"
 	Fail(VmValue.OfNumber(3), VmValue.OfError("b")).items.First.text is "b"
 	Fail(VmValue.OfNumber(3), VmValue.OfNumber(5)).kind is TypeName.None
-	failing = iterable.kind is in VmValue.ErrorKinds then iterable else ending
-	failing.kind is in VmValue.ErrorKinds then failing else VmValue.None
+	failing = IsFailed(iterable) then iterable else ending
+	IsFailed(failing) then failing else VmValue.None
+IsFailed(result VmValue) Boolean
+	IsFailed(VmValue.Failed) and IsFailed(VmValue("Strict/ErrorWithValue", 0, "", (VmValue.Failed, VmValue.None)))
+	IsFailed(VmValue.None) is false and IsFailed(VmValue.OfList(VmValue.None, VmValue.None)) is false
+	result.items.Length is 2 and result.kind is in VmValue.ErrorKinds
 IsSpread(kind Number) Boolean
 	IsSpread(InstructionType.LoopEnd) and IsSpread(InstructionType.Invoke)
 	IsSpread(InstructionType.Return) is false
@@ -106,7 +110,7 @@ Close(slots List(VmValue), deadline Number, isDone Boolean) List(VmValue)
 ReturnSlots(slots List(VmValue)) List(VmValue)
 	ReturnSlots(Frame.Broken)(Frame.ResultSlot).kind is "Strict/Error"
 	ReturnSlots(Frame.Listed) is Frame.Listed
-	if slots(Frame.LoopSlot).kind is not in VmValue.ErrorKinds
+	if IsFailed(slots(Frame.LoopSlot)) is false
 		return slots
 	mutable failed = slots
 	failed(Frame.ResultSlot) = slots(Frame.LoopSlot)

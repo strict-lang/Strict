@@ -172,7 +172,7 @@ Construct(type TypeEntry, finished List(VmValue)) VmValue
 	Shapes.Construct(Shape, Frame.Listed).items.First.number is 1
 	Shapes.Construct(Shape, (VmValue.None, VmValue.None, VmValue.OfError("a"))).kind is "Strict/Error"
 	result = finished(Frame.ResultSlot)
-	if result.kind is in VmValue.ErrorKinds
+	if Looping.IsFailed(result)
 		return result
 	natives = value
 	mutable values = List(Mutable(VmValue))
