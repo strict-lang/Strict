@@ -44,6 +44,8 @@ constant kitTypes = KnownTypes(("Kit/Part", "Number"), Types.members, Types.meth
 constant kits = NamedArguments(ValueCodegen(TypeInference(kitTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(kitTypes, CallTarget.Greeter, "Strict/Ui/Panel", List(Text))))
 constant kitCopy = Node(NodeKind.Call, "Kit/Part", (Node(NodeKind.Identifier, "part"), Masked.children(1)))
 constant dictionary = "Dictionary("
+constant hidingTypes = KnownTypes(("Part", "Plain"), (KnownTypes.NoMembers, Scope(List(Text) + "Part", List(Text) + "Part")), Types.methods, Types.parameters)
+constant Hiding = NamedArguments(ValueCodegen(TypeInference(hidingTypes, CallTarget.NoScopes), KnownTypes.NoMembers, CallTarget(hidingTypes, CallTarget.Greeter, "Strict/Plain", List(Text))))
 Arrange(call Node, block CodeBlock, isForced = false) Node slow
 	Parts.Arrange(Masked, CodeBlock.Empty) to Text is "Part(1, 0, 3)"
 	kits.Arrange(kitCopy, CodeBlock.Empty.Declare("part", "Part")).children.Length is 2
@@ -232,9 +234,17 @@ Qualify(owner Text, fallback Text) Node
 	shined.Qualify("Part", "Curve.Flat").Kind is NodeKind.Member
 	Lit.Qualify("Part", "Light") to Text is "Part.Light"
 	Lit.Qualify("Part", "Dark") to Text is "Dark"
+	Hiding.Qualify("Other", "Part").children(0).Kind is NodeKind.Type
+	Hiding.Qualify("Other", "Part(1)").children(0).Kind is NodeKind.Type
+	Hiding.Qualify("Plain", "Part").Kind is NodeKind.Identifier
+	Parts.Qualify("Other", "Number").Kind is NodeKind.Identifier
 	node = Parse(fallback)
-	isOwn = node.Kind is NodeKind.Identifier and values.inference.ConstantOf(owner, node.text) is not ""
-	isOwn then Parse(TypeEntry.ShortName(owner) + "." + fallback) else node
+	if node.Kind is NodeKind.Identifier and values.inference.ConstantOf(owner, node.text) is not ""
+		return Parse(TypeEntry.ShortName(owner) + "." + fallback)
+	isOwner = TypeEntry.ShortName(owner) is TypeEntry.ShortName(values.target.TypeName)
+	called = node.Kind is NodeKind.Identifier then Node(NodeKind.Call, node.text) else node
+	shown = isOwner then node else ConstantFolding(values.target.TypeName, values.inference).Unhidden(called)
+	shown.Kind is NodeKind.Call and called is not node then node else shown
 Parse(text Text) Node
 	Parts.Parse("Curve.Flat").Kind is NodeKind.Member
 	Parser(Tokenizer(text).Tokens).Parse
