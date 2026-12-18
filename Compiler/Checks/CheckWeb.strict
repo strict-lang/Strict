@@ -14,7 +14,7 @@ constant html = ".html"
 constant pageEnd = html + "\""
 constant pagePath = "/Release/Web/WebTwiceApp"
 constant hostCode = ("#include \"strict.h\"", "STRICT_EXPORT double WebTwice_Twice(double self, double number)", "{", "\treturn number * 2;", "}")
-constant randomCode = "emscripten_random() < 2 ? number * 2 : 0"
+constant randomCode = "(emscripten_sleep(1), printf(\"waited\\n\"), emscripten_sleep(1), emscripten_random() < 2 ? number * 2 : 0)"
 constant program = "Compiler/Checks/WebProgram.js \""
 constant printedText = "twice 42"
 Run Number
@@ -56,7 +56,7 @@ Fail(folder Text, node Text) Text slow
 Replace(folder Text) slow
 	for (html, ".js")
 		File(folder + "/WebTwiceApp" + value).Write(File(folder + pagePath + value).ReadBytes)
-	imported = List(Text) + "#include <emscripten.h>" + hostCode
+	imported = ("#include <emscripten.h>", "#include <stdio.h>") + hostCode
 	File(folder + CodeFile).Write(Text.Combine(imported, "\n").Replace("number * 2", randomCode))
 Misname(folder Text) Text slow
 	File(folder + listFile).Write(listed + "skip Content/Gone.txt")
